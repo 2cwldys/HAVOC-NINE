@@ -1,0 +1,12 @@
+// HAVOC 9: the ALPHA GATECRUSHER: the Gatecrusher (gatecrusher_mutant), the strongest of its kind: far tougher, its blows 40% harder and burning with fire and acid by turns (monsters/mutant_variant_alpha).
+// Its model's skin 3 is its own paint.
+#scope server
+{
+	const H9V_NAME "an|Alpha Gatecrusher"
+	const H9V_HP 3300
+	const H9V_EXP 1250
+	const H9V_SKIN 3
+}
+
+#include monsters/gatecrusher_mutant
+#include monsters/mutant_variant_alpha

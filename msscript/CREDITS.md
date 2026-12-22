@@ -54,6 +54,10 @@ Classic team's work (greatguys1's chumtoad among them), renamed and rebalanced f
 (`scripts-classic/README.txt`). Their models are by the Master Sword team and the Master Sword Classic team, released by
 MSRevive (MSRevive/assets, GPLv3), every picture painted again by H9 for the Mars hive (`models/NOTICE.txt`).
 
+The Rust Hound, the Gatecrusher and the Sand Reaper Mutants, each with its toxic, acid and alpha kinds, are H9's own: models,
+animations, paint and scripts (`../export-weapons/strategy/mutants/`, `models/NOTICE.txt`). Their scripts stand on Classic's
+monster base (`scripts-classic/`), and their voices are Master Sword Classic's sounds (MSRevive/assets, GPLv3).
+
 The Lobber Mutant, the hive's rock thrower, and its Crystal kind for the asteroid's mine are Master Sword Classic's Troll Lobber
 (`monsters/troll_lobber.script` and its rock, `items/proj_troll_rock.script`, by **Thothie**), renamed and rebalanced for HAVOC 9
 (`scripts-classic/README.txt`). Its model is Classic's troll (`models/monsters/troll.mdl`, MSRevive/assets, GPLv3), painted again

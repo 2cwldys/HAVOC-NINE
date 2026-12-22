@@ -1,0 +1,202 @@
+// HAVOC 9: the GATECRUSHER: big, slow and armoured. Fists, tusks that throw you, and both fists on the ground, which hurts everybody near it.
+// On a Strategy map it goes for the buildings near it while it has nobody in sight (lurkers.cpp, H9_RAMS).
+// Our own (model and script). The model's events: frame_attack (600) as a blow lands, frame_slam as both fists come down.
+#scope server
+{
+	setvar ANIM_IDLE idle
+	setvar ANIM_WALK walk
+	setvar ANIM_RUN run
+	setvard ANIM_ATTACK attack1
+	setvard ANIM_FLINCH flinch
+	setvard ANIM_DEATH die1
+
+	const ANIM_FIST attack1
+	const ANIM_TUSKS attack2
+	const ANIM_SLAM slam
+
+	setvard NPC_GIVE_EXP 480
+
+	setvard ATTACK_RANGE 96
+	setvard MOVE_RANGE 70
+	setvard ATTACK_MOVERANGE 70
+	setvard ATTACK_HITRANGE 135
+	setvard FLINCH_DAMAGE_THRESHOLD 120
+	setvard FLINCH_CHANCE 10
+	setvard FLINCH_DELAY 12.0
+
+	const DMG_FIST $rand(22,30)
+	const DMG_TUSKS $rand(26,36)
+	const DMG_SLAM 26
+	const SLAM_RADIUS 180
+	const DMG_RAM 240 //at a building (a third of it counts there, STRATEGY.txt 16)
+	const FREQ_SLAM $randf(7.0,12.0)
+	const FREQ_RAM 3.0
+
+	setvard H9_RAMS 1 //lurkers.cpp calls h9_ram for it
+
+	const SOUND_ROAR monsters/guardian/rawr.wav
+	const SOUND_ATTACK1 monsters/troll/trollattack.wav
+	const SOUND_ATTACK2 zombie/claw_miss2.wav
+	const SOUND_HIT zombie/claw_strike2.wav
+	const SOUND_SLAM weapons/mortarhit.wav
+	const SOUND_IDLE1 monsters/troll/trollidle.wav
+	const SOUND_PAIN1 monsters/guardian/pain1.wav
+	const SOUND_STRUCK1 monsters/guardian/struck1.wav
+	const SOUND_DEATH monsters/guardian/death.wav
+
+	const MONSTER_MODEL msscript/monsters/gatecrusher.mdl
+	precache MONSTER_MODEL
+	precache SOUND_DEATH
+	setvard H9V_SKIN_BASE 0
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name a|Gatecrusher
+	setmodel MONSTER_MODEL
+	width 72
+	height 100
+	race demon
+	blood green
+	hp 1500
+	roam 1
+	hearingsensitivity 4
+	setvard HEAR_RANGE_MAX 2500
+	setvard NPC_SIGHT_RANGE 2000
+	setvard HEAR_RANGE_PLAYER 2000
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	if ( $rand(1,2) == 1 ) setvard ANIM_DEATH die2
+	setvard IN_SLAM 0
+	setvard NEXT_SLAM game.time
+	add NEXT_SLAM 4.0
+	setvard NEXT_RAM 0
+}
+
+{ npc_post_spawn
+	takedmg pierce 0.7 //its plates
+	takedmg slash 0.7
+	takedmg blunt 1.0
+	takedmg fire 1.25
+	takedmg poison 0.5
+}
+
+{ cycle_up
+	if !DID_ROAR
+	setvard DID_ROAR 1
+	playsound 0 10 SOUND_ROAR
+}
+
+{ cycle_down
+	setvard DID_ROAR 0
+}
+
+{ npc_selectattack
+	setvard ANIM_ATTACK ANIM_FIST
+	if ( $rand(1,3) == 1 ) setvard ANIM_ATTACK ANIM_TUSKS
+}
+
+{ frame_attack
+	if ( ANIM_ATTACK equals ANIM_TUSKS )
+	{
+		setvard THROWS 1
+		playsound 0 10 SOUND_ATTACK1
+		dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_TUSKS 80% blunt
+	}
+	else
+	{
+		setvard THROWS 0
+		playsound 0 10 SOUND_ATTACK2
+		dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_FIST 80% blunt
+	}
+}
+
+{ game_dodamage
+	if PARAM1
+	playsound 1 10 SOUND_HIT
+	if ( THROWS )
+	{
+		addvelocity PARAM2 $relvel(0,260,320)
+	}
+	else
+	{
+		addvelocity PARAM2 $relvel(0,160,60)
+	}
+	setvard THROWS 0
+}
+
+{ npc_targetsighted
+	if $get(ent_me,isalive)
+	if game.time > NEXT_SLAM
+	if $get(NPCATK_TARGET,range) < 150
+	setvard NEXT_SLAM game.time
+	add NEXT_SLAM FREQ_SLAM
+	callevent do_slam
+}
+
+{ do_slam
+	setvard IN_SLAM 1
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING 1.8
+	setvard NPC_NO_ATTACK 1
+	playanim critical ANIM_SLAM
+	playsound 0 10 SOUND_ATTACK1
+	callevent 1.7 slam_over
+}
+
+{ slam_over
+	setvard IN_SLAM 0
+	setvard NPC_NO_ATTACK 0
+}
+
+{ frame_slam
+	local L_AT $get(ent_me,origin)
+	vectoradd L_AT $relpos($vec(0,$get(ent_me,angles.yaw),0),$vec(0,60,8))
+	playsound 2 10 SOUND_SLAM
+	effect screenshake L_AT 8 90 1.0 500
+	xdodamage L_AT SLAM_RADIUS DMG_SLAM 100% ent_me ent_me none blunt dmgevent:slam
+	if ( RAMMING )
+	{
+		setvard RAMMING 0
+		dodamage RAM_ENT direct DMG_RAM 100% ent_me blunt
+	}
+}
+
+{ slam_dodamage
+	if PARAM1
+	if $get(PARAM2,relationship,ent_me) equals enemy
+	addvelocity PARAM2 $relvel(0,120,240)
+}
+
+// from lurkers.cpp, once a second while no prey is in sight: PARAM1 the nearest point of a building, PARAM2 how far that is, PARAM3 the building
+{ h9_ram
+	if $get(ent_me,isalive)
+	if !IN_SLAM
+	if ( PARAM2 > 100 )
+	{
+		setmovedest PARAM1 60
+	}
+	else
+	{
+		if game.time > NEXT_RAM
+		setvard NEXT_RAM game.time
+		add NEXT_RAM FREQ_RAM
+		setvard RAMMING 1
+		setvard RAM_ENT PARAM3
+		setmovedest PARAM1 9999
+		callevent do_slam
+	}
+}
+
+{ npcatk_hunt
+	if NPCATK_TARGET equals unset
+	if game.time > NEXT_IDLE
+	setvard NEXT_IDLE game.time
+	add NEXT_IDLE $randf(12.0,22.0)
+	playsound 0 8 SOUND_IDLE1
+}
+
+{ game_struck
+	playrandomsound 0 8 SOUND_STRUCK1 SOUND_STRUCK1 SOUND_PAIN1
+}

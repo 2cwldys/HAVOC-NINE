@@ -1,0 +1,218 @@
+// HAVOC 9: the SAND REAPER: it lies buried, only the plates of its back show, and bursts out when somebody comes near. Two scythes and a bite.
+// Badly hurt it digs itself in once more. Nobody near for a while: it comes out by itself and hunts like the others.
+// Our own (model and script). The model's events: frame_dig, frame_buried (burrow), frame_burst (burst), frame_attack, frame_bite.
+#scope server
+{
+	setvar ANIM_IDLE idle
+	setvar ANIM_WALK walk
+	setvar ANIM_RUN run
+	setvard ANIM_ATTACK attack1
+	setvard ANIM_FLINCH flinch
+	setvard ANIM_DEATH die1
+
+	const ANIM_ONE attack1
+	const ANIM_BOTH attack2
+	const ANIM_BURROW burrow
+	const ANIM_BURIED buried
+	const ANIM_BURST burst
+
+	setvard NPC_GIVE_EXP 260
+
+	setvard ATTACK_RANGE 90
+	setvard MOVE_RANGE 62
+	setvard ATTACK_MOVERANGE 62
+	setvard ATTACK_HITRANGE 126
+	setvard FLINCH_DAMAGE_THRESHOLD 70
+	setvard FLINCH_CHANCE 10
+	setvard FLINCH_DELAY 8.0
+
+	const DMG_ONE $rand(15,22)
+	const DMG_BOTH $rand(20,30)
+	const DMG_BITE $rand(7,11)
+	const DMG_BURST 30
+	const BURST_RADIUS 130
+	const WAKE_RANGE 190 //somebody this near: out it comes
+	const BURIED_MOST $randf(25.0,40.0) //seconds it waits
+
+	const SOUND_SWING1 zombie/claw_miss1.wav
+	const SOUND_SWING2 zombie/claw_miss2.wav
+	const SOUND_HIT zombie/claw_strike1.wav
+	const SOUND_BITE monsters/spider/spiderlatch.wav
+	const SOUND_DIG debris/flesh7.wav
+	const SOUND_BURST monsters/zombie1/zo_alert20.wav
+	const SOUND_IDLE1 monsters/spider/spideridle.wav
+	const SOUND_PAIN1 monsters/zombie1/zo_pain2.wav
+	const SOUND_PAIN2 debris/flesh2.wav
+	const SOUND_DEATH monsters/spider/spiderdie.wav
+
+	const MONSTER_MODEL msscript/monsters/sand_reaper.mdl
+	precache MONSTER_MODEL
+	precache SOUND_DEATH
+	setvard H9V_SKIN_BASE 0
+	setvard H9_BURIED 0 //lurkers.cpp: it does not count as stuck while it is 1
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name a|Sand Reaper
+	setmodel MONSTER_MODEL
+	width 48
+	height 96
+	race demon
+	blood green
+	hp 800
+	roam 1
+	hearingsensitivity 6
+	setvard HEAR_RANGE_MAX 2500
+	setvard NPC_SIGHT_RANGE 2000
+	setvard HEAR_RANGE_PLAYER 2000
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	if ( $rand(1,2) == 1 ) setvard ANIM_DEATH die2
+	setvard DUG_AGAIN 0
+}
+
+{ npc_post_spawn
+	callevent wound_normal
+	callevent lie_down
+}
+
+{ wound_normal
+	takedmg all 1.0
+	takedmg pierce 0.85
+	takedmg fire 1.25
+	takedmg poison 0.5
+}
+
+{ dig_in //in sight of somebody: with the digging to be seen
+	if !H9_BURIED
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING 2.0
+	callevent npcatk_suspend_ai
+	roam 0
+	playanim critical ANIM_BURROW
+	callevent 1.15 lie_down
+}
+
+{ frame_dig
+	playsound 2 10 SOUND_DIG
+}
+
+{ lie_down
+	if $get(ent_me,isalive)
+	if !H9_BURIED
+	setvard H9_BURIED 1
+	callevent npcatk_suspend_ai
+	roam 0
+	setidleanim ANIM_BURIED
+	setmoveanim ANIM_BURIED
+	playanim break
+	playanim once ANIM_BURIED
+	height 14
+	takedmg all 0.25
+	setvard BURIED_TILL game.time
+	add BURIED_TILL BURIED_MOST
+	callevent 0.5 watch
+}
+
+{ watch
+	if $get(ent_me,isalive)
+	if H9_BURIED
+	if ( DUG_AGAIN ) givehp 6
+	local L_WHO $get_insphere(player,WAKE_RANGE)
+	local L_OUT 0
+	if ( $get(L_WHO,isalive) ) local L_OUT 1
+	if ( game.time > BURIED_TILL ) local L_OUT 1
+	if ( L_OUT )
+	{
+		if ( $get(L_WHO,isalive) ) setvard WOKE L_WHO
+		callevent burst_out
+	}
+	else
+	{
+		callevent 0.3 watch
+	}
+}
+
+{ burst_out
+	setvard H9_BURIED 0
+	setvard IN_BURST 1
+	height 96
+	callevent wound_normal
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_RUN
+	playanim break
+	playanim critical ANIM_BURST
+	callevent 1.0 burst_over
+}
+
+{ frame_burst
+	playsound 0 10 SOUND_BURST
+	playsound 2 10 SOUND_DIG
+	effect screenshake $get(ent_me,origin) 5 90 0.6 300
+}
+
+{ burst_over
+	setvard IN_BURST 0
+	roam 1
+	callevent npcatk_resume_ai
+	if $get(WOKE,isalive)
+	callevent npcatk_settarget WOKE burst
+	setvard WOKE unset
+}
+
+{ npc_selectattack
+	setvard ANIM_ATTACK ANIM_ONE
+	if ( $rand(1,3) == 1 ) setvard ANIM_ATTACK ANIM_BOTH
+}
+
+{ frame_attack
+	if ( IN_BURST )
+	{
+		playsound 0 10 SOUND_SWING2
+		xdodamage $get(ent_me,origin) BURST_RADIUS DMG_BURST 100% ent_me ent_me none slash dmgevent:burst
+	}
+	else
+	{
+		if ( ANIM_ATTACK equals ANIM_BOTH )
+		{
+			playsound 0 10 SOUND_SWING2
+			dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_BOTH 80% slash
+		}
+		else
+		{
+			playsound 0 10 SOUND_SWING1
+			dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_ONE 80% slash
+		}
+	}
+}
+
+{ frame_bite
+	playsound 1 10 SOUND_BITE
+	dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_BITE 80% pierce
+}
+
+{ burst_dodamage
+	if PARAM1
+	if $get(PARAM2,relationship,ent_me) equals enemy
+	addvelocity PARAM2 $relvel(0,150,220)
+}
+
+{ game_dodamage
+	if PARAM1
+	playsound 1 9 SOUND_HIT
+}
+
+{ game_struck
+	playrandomsound 0 8 SOUND_PAIN1 SOUND_PAIN2 SOUND_PAIN2
+	if !DUG_AGAIN
+	if !H9_BURIED
+	if !IN_BURST
+	if $get(ent_me,isalive)
+	local L_LOW $get(ent_me,maxhp)
+	multiply L_LOW 0.35
+	if $get(ent_me,hp) < L_LOW
+	setvard DUG_AGAIN 1
+	callevent dig_in
+}

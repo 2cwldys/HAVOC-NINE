@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC SAND REAPER: the Sand Reaper (sand_reaper_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint.
+#scope server
+{
+	const H9V_NAME "a|Toxic Sand Reaper"
+	const H9V_HP 1400
+	const H9V_EXP 520
+	const H9V_SKIN 1
+}
+
+#include monsters/sand_reaper_mutant
+#include monsters/mutant_variant_toxic

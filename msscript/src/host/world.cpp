@@ -43,7 +43,10 @@ CBaseEntity *MSHost_Unbind(edict_t *pEdict);
 	"monsters/great_shambler_mutant;monsters/great_shambler_mutant_toxic;monsters/great_shambler_mutant_acid;" \
 	"monsters/great_shambler_mutant_alpha;" \
 	"monsters/tube_mutant;monsters/tube_mutant_toxic;monsters/tube_mutant_acid;monsters/tube_mutant_alpha;" \
-	"monsters/huge_mutant;monsters/huge_mutant_toxic;monsters/huge_mutant_acid;monsters/huge_mutant_alpha;"
+	"monsters/huge_mutant;monsters/huge_mutant_toxic;monsters/huge_mutant_acid;monsters/huge_mutant_alpha;" \
+	"monsters/rust_hound_mutant;monsters/rust_hound_mutant_toxic;monsters/rust_hound_mutant_acid;monsters/rust_hound_mutant_alpha;" \
+	"monsters/gatecrusher_mutant;monsters/gatecrusher_mutant_toxic;monsters/gatecrusher_mutant_acid;monsters/gatecrusher_mutant_alpha;" \
+	"monsters/sand_reaper_mutant;monsters/sand_reaper_mutant_toxic;monsters/sand_reaper_mutant_acid;monsters/sand_reaper_mutant_alpha;"
 
 static bool s_MapStarted;
 static msmode_e s_Mode = MSMODE_OFF;
@@ -198,6 +201,9 @@ void MSHost_MapStart(const char *pszMapName)
 		TokenizeString(pszList && *pszList ? pszList : MSHOST_MONSTERS, Monsters);
 	else if (s_Lurkers)
 		TokenizeString(MSHOST_MUTANTS, Monsters);
+	// and on a Strategy map the adventure's Mutant, the neutral zones' defender (ts_strategy, ST_DEF_MUTANT: msscript_monster_at mutant)
+	if (s_Mode == MSMODE_OFF && !strnicmp(pszMapName, "h9_st_", 6))
+		Monsters.add("monsters/zombie");
 	for (int i = 0; i < Monsters.size(); i++)
 	{
 		ALERT(at_console, "msscript: precaching monster %s\n", Monsters[i].c_str());

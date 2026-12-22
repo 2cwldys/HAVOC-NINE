@@ -1495,7 +1495,8 @@
      mutants, each with its _toxic, _acid and _alpha kind (ant_, soldier_ant_,
      beak_, chumtoad_, demonwing_, big_demonwing_, huge_demonwing_,
      fire_demonwing_, hunter_, horror_, ravenous_, ember_ravenous_,
-     pale_ravenous_, skeleton_, great_shambler_, tube_ and huge_mutant):
+     pale_ravenous_, skeleton_, great_shambler_, tube_, huge_, rust_hound_,
+     gatecrusher_ and sand_reaper_mutant):
      msscript\src\host\world.cpp. Nothing is precached on a map
      msscript does not play.
 
@@ -8658,9 +8659,6 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       ahead
  st_vfx_recoil_roll        2.0        degrees at the first peak, gun fired
                                       abeam
- st_vfx_recoil_arty_pitch  3.5        the artillery truck's rocking, barrel
-                                      ahead
- st_vfx_recoil_arty_roll   2.5        the artillery truck's, barrel abeam
 
  THE COMMAND TRUCK  (st_build.amxx; configs\ts_strategy.cfg; docs\STRATEGY.txt 8.8)
 

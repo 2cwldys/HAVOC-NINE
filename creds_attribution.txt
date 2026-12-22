@@ -283,6 +283,13 @@
       Changes   every model painted again for Havoc 9; scripts renamed and
                 rebalanced for Havoc 9
 
+  The Rust Hound, the Gatecrusher and the Sand Reaper Mutants
+      Made by Havoc 9: models, animations, paint and scripts
+
+      Covers    each with its toxic, acid and alpha kinds
+      Note      their voices are Master Sword Classic's sounds, from
+                msrevive/assets (GPLv3)
+
   Robot grunt's skeleton and animations
       The Specialists' merc player model by Morfeo (model) and Omega (skin)
 

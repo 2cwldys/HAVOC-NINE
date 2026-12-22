@@ -114,12 +114,14 @@ static cvar_t s_Strong = {"msscript_mutants_strong", "0", 0};
 // How often each comes against the others, in a city (a roleplay map) and on any other map, 0: never there; the wide and tall
 // ones only at a big spot. One that comes on other maps must be in world.cpp's MSHOST_MUTANTS, in cities in MSHOST_MONSTERS.
 // The hive's monsters below the first thirteen (models/monsters/lib/hive.mjs) come with their toxic, acid and alpha kinds, each
-// rarer than its own; together they are about a third of what comes in a city and a quarter on the other maps
+// rarer than its own; together they are about a third of what comes in a city and a quarter on the other maps. The last three (Rust Hound,
+// Gatecrusher, Sand Reaper) are our own; at a wide spot about one time in fifteen it is one of them, at another one in thirty
 struct lurkkind_t
 {
 	const char *Script;
 	int City, Other;
 	bool Big;
+	int Pack; // so many come together, as far as there is room under the limit (0: alone). They count as one in the rates
 };
 static const lurkkind_t s_Kinds[] = {
 	{"monsters/leaper_mutant", 120, 120, false},
@@ -203,6 +205,18 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/huge_mutant_toxic", 1, 1, true},
 	{"monsters/huge_mutant_acid", 1, 1, true},
 	{"monsters/huge_mutant_alpha", 1, 1, true},
+	{"monsters/rust_hound_mutant", 14, 14, false, 5},
+	{"monsters/rust_hound_mutant_toxic", 4, 4, false, 4},
+	{"monsters/rust_hound_mutant_acid", 3, 3, false, 4},
+	{"monsters/rust_hound_mutant_alpha", 1, 1, false, 4},
+	{"monsters/gatecrusher_mutant", 6, 6, true},
+	{"monsters/gatecrusher_mutant_toxic", 1, 1, true},
+	{"monsters/gatecrusher_mutant_acid", 1, 1, true},
+	{"monsters/gatecrusher_mutant_alpha", 1, 1, true},
+	{"monsters/sand_reaper_mutant", 10, 10, true},
+	{"monsters/sand_reaper_mutant_toxic", 3, 3, true},
+	{"monsters/sand_reaper_mutant_acid", 2, 2, true},
+	{"monsters/sand_reaper_mutant_alpha", 1, 1, true},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
 // The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped
@@ -222,7 +236,9 @@ static const char *s_StrongBuiltIn[] = {
 	"monsters/skeleton_mutant_alpha", "monsters/great_shambler_mutant", "monsters/great_shambler_mutant_toxic",
 	"monsters/great_shambler_mutant_acid", "monsters/great_shambler_mutant_alpha", "monsters/tube_mutant_toxic",
 	"monsters/tube_mutant_alpha", "monsters/huge_mutant", "monsters/huge_mutant_toxic", "monsters/huge_mutant_acid",
-	"monsters/huge_mutant_alpha",
+	"monsters/huge_mutant_alpha", "monsters/gatecrusher_mutant", "monsters/gatecrusher_mutant_toxic",
+	"monsters/gatecrusher_mutant_acid", "monsters/gatecrusher_mutant_alpha", "monsters/sand_reaper_mutant",
+	"monsters/sand_reaper_mutant_toxic", "monsters/sand_reaper_mutant_acid", "monsters/sand_reaper_mutant_alpha",
 };
 // Each kind's place among the strongest on this map: 0 not one of them, -1 with its own weight, else the weight its line gave
 static int Weight(const lurkkind_t &K, bool Big);
@@ -373,6 +389,13 @@ struct lurker_t
 	char Name[48];
 };
 static lurker_t s_Live[LURK_MAX];
+#define PACK_FOR 8.0f // so long the rest of a pack looks for room near where its first one came
+static struct
+{
+	const char *Kind;
+	int Spot, For, Left;
+	float Until;
+} s_Pack;
 static float s_NextAt, s_NextThink, s_NextGuide;
 
 enum
@@ -861,10 +884,12 @@ static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Ro
 	return UTIL_EntitiesInBox(pList, 4, Feet - Vector(48, 48, 8), Feet + Vector(48, 48, 96), FL_MONSTER | FL_CLIENT) ? NO_ROOM : NO_SPOT;
 }
 
-static bool Place(lurker_t &L, int Node, int For, bool Net)
+static bool Place(lurker_t &L, int Node, int For, bool Net, const char *pszKind = NULL)
 {
 	const lurknode_t &S = s_Nodes[Node];
-	const char *pszKind = PickKind(S.Big);
+	bool First = !pszKind;
+	if (First)
+		pszKind = PickKind(S.Big);
 	CMSMonster *pMonster = MSHost_SpawnMonster(pszKind, S.Origin - Vector(0, 0, LURK_FEET), Vector(0, RANDOM_FLOAT(0, 360), 0));
 	if (!pMonster)
 	{
@@ -897,7 +922,42 @@ static bool Place(lurker_t &L, int Node, int For, bool Net)
 	ALERT(at_console, "msscript: %s lurks at %.0f %.0f %.0f, %.0f units from the nearest player\n", L.Name, At.x, At.y, At.z, Dist);
 	Tell(1, "%s (#%d, hp %.0f) comes at %.0f %.0f %.0f (spot %d) for %s, %.0f units away, %s", L.Name, ENTINDEX(pEdict), pMonster->pev->health, At.x, At.y, At.z, Node + 1,
 		 pFor ? STRING(pFor->pev->netname) : "nobody", Dist, Net ? UTIL_VarArgs("a walk of %.0f", s_Walk[Node]) : "no way known");
+	int Kind = First ? KindOf(pszKind) : -1;
+	if (Kind >= 0 && s_Kinds[Kind].Pack > 1)
+	{
+		s_Pack.Kind = s_Kinds[Kind].Script;
+		s_Pack.Spot = Node;
+		s_Pack.For = For;
+		s_Pack.Left = s_Kinds[Kind].Pack - 1 - RANDOM_LONG(0, 1);
+		s_Pack.Until = gpGlobals->time + PACK_FOR;
+	}
 	return true;
+}
+
+// One more of a pack, at a point beside the spot its first one came at (its links, and theirs), unseen as every other
+static bool ComeWithPack(lurker_t &L)
+{
+	int List[1 + LURK_LINKS + LURK_LINKS * LURK_LINKS], n = 0;
+	List[n++] = s_Pack.Spot;
+	for (int i = 0; i < n && n < (int)(sizeof(List) / sizeof(List[0])) && i <= LURK_LINKS; i++)
+		for (int k = 0; k < s_Nodes[List[i]].nLinks && n < (int)(sizeof(List) / sizeof(List[0])); k++)
+		{
+			int To = s_Nodes[List[i]].Link[k], j = 0;
+			while (j < n && List[j] != To)
+				j++;
+			if (j >= n && (s_Nodes[To].Origin - s_Nodes[s_Pack.Spot].Origin).Length() < 600.0f)
+				List[n++] = To;
+		}
+	for (int i = 0; i < n; i++)
+	{
+		Vector Feet = s_Nodes[List[i]].Origin - Vector(0, 0, LURK_FEET);
+		CBaseEntity *pList[4];
+		if (InSight(Feet, Match()) || UTIL_EntitiesInBox(pList, 4, Feet - Vector(40, 40, 8), Feet + Vector(40, 40, 72), FL_MONSTER | FL_CLIENT))
+			continue;
+		if (Place(L, List[i], s_Pack.For, false, s_Pack.Kind))
+			return true;
+	}
+	return false;
 }
 
 // One mutant, for a player picked by chance, at a spot picked by chance among those that will do for him now
@@ -1095,6 +1155,44 @@ static bool FindPath(lurker_t &L, CMSMonster *pMonster)
 	return true;
 }
 
+// A Gatecrusher (its script's H9_RAMS 1) with nobody in sight goes for a building of either side near it: a Strategy map's (st_build's
+// "st_building" and its MG Tower, "turret"). Its script's h9_ram gets the nearest point of it, how far that is, and the building
+#define RAM_REACH 900.0f
+static bool Rams(CMSMonster *pMonster)
+{
+	if (!MSHost_Strategy() || strcmp(pMonster->GetFirstScriptVar("H9_RAMS"), "1") || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1"))
+		return false;
+	static const char *s_Class[] = {"st_building", "turret"};
+	const Vector &At = pMonster->pev->origin;
+	edict_t *pBest = NULL;
+	Vector To;
+	float Far = RAM_REACH;
+	for (int c = 0; c < 2; c++)
+		for (edict_t *p = FIND_ENTITY_BY_STRING(NULL, "classname", s_Class[c]); p && !FNullEnt(p); p = FIND_ENTITY_BY_STRING(p, "classname", s_Class[c]))
+		{
+			if (p->v.takedamage == DAMAGE_NO || p->v.health <= 0 || p->v.solid == SOLID_NOT || FBitSet(p->v.effects, EF_NODRAW))
+				continue;
+			Vector Near(max(p->v.absmin.x, min(At.x, p->v.absmax.x)), max(p->v.absmin.y, min(At.y, p->v.absmax.y)), At.z);
+			float Dist = (Near - At).Length2D();
+			if (Dist < Far && p->v.absmin.z < At.z + 160 && p->v.absmax.z > At.z - 64)
+			{
+				Far = Dist;
+				pBest = p;
+				To = Near;
+			}
+		}
+	CBaseEntity *pBuilding = pBest ? MSHost_Entity(ENTINDEX(pBest)) : NULL;
+	if (!pBuilding)
+		return false;
+	msstringlist Params;
+	Params.add(VecToString(To));
+	Params.add(UTIL_VarArgs("%.0f", Far));
+	Params.add(EntToString(pBuilding));
+	pMonster->SetScriptVar("NPC_LASTSEEN_POS", VecToString(To));
+	pMonster->CallScriptEvent("h9_ram", &Params);
+	return true;
+}
+
 // It is told whom to hunt, and while it does not see him its script walks to the next point of the way instead of straight at
 // where he was (base_npc_attack_new.script, NPC_LASTSEEN_POS)
 static void Guide(lurker_t &L, CMSMonster *pMonster)
@@ -1107,6 +1205,12 @@ static void Guide(lurker_t &L, CMSMonster *pMonster)
 	if (Now >= L.NextPath)
 	{
 		L.NextPath = Now + RANDOM_FLOAT(0.9f, 1.3f);
+		if (Rams(pMonster))
+		{
+			L.LastCompany = L.BestAt = Now; // at work: neither alone nor stuck
+			L.NextTarget = Now + 1.3f;
+			return;
+		}
 		FindPath(L, pMonster);
 	}
 	if (!strcmp(pMonster->GetFirstScriptVar("NPCATK_TARGET"), "unset"))
@@ -1180,7 +1284,8 @@ void MSLurk_Think()
 			L.Seen |= Seen;
 			if (Near)
 				L.LastCompany = Now;
-			if (Seen || !s_nLinks || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1")) // with somebody: it is not stuck
+			bool Buried = !strcmp(pMonster->GetFirstScriptVar("H9_BURIED"), "1"); // the Sand Reaper, waiting under the ground
+			if (Seen || Buried || !s_nLinks || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1")) // with somebody: it is not stuck
 			{
 				L.Best = 1e9f;
 				L.BestAt = Now;
@@ -1201,6 +1306,17 @@ void MSLurk_Think()
 		L.pMonster = NULL;
 		if (Free < 0)
 			Free = i;
+	}
+	if (s_Pack.Left > 0 && Cap)
+	{
+		if (Now > s_Pack.Until || s_Pack.Until > Now + PACK_FOR || s_Pack.Spot >= s_nNodes) // none beside it unseen, or another map's
+			s_Pack.Left = 0;
+		else if (Alive < Cap && Free >= 0)
+		{
+			if (ComeWithPack(s_Live[Free]))
+				s_Pack.Left--;
+			return;
+		}
 	}
 	if (!Cap || Now < s_NextAt)
 		return;

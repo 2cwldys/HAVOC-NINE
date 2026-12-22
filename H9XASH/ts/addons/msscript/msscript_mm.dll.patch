@@ -804,3 +804,34 @@ History
     msscript\build.mjs plugin from strategy-mode e128b8fa's tree with this change, heavy-job lock.
 
     msscript_mm.dll MD5 : 2c03be36a67568fd2a4f250ba8c662f8
+
+75. Strategy: the soldiers' aim, and what haze and smoke hide from them (2026-12-22; docs\STRATEGY.txt 14.6a and 14.6b, docs\WEATHER.txt 5c;
+    goes with scripts\...\soldier.script as a pair)
+    plugin\guards_calc.h, guards.cpp: on Strategy's maps a faction soldier's round at a player is spread by its skill level (fe3f80af), and
+    with h9_ai_fog 1 no soldier nor zone defender picks or keeps a target farther off than h9_ai_sight (h9_weather's number: how far a
+    player can make out a man now); near that limit the spread is up to twice as wide (H9_SHOT_HAZE, H9_SHOT_BLUR). One who is shot from
+    beyond it turns and walks there. MSGuard_ThroughCloud: a ground vehicle's smoke (vuser2.y 32) hides what is in it or behind it.
+    guards_calc.h's own checks run with the plugin's tests.
+
+76. No mutants on EntMod maps (2026-12-21; e3f3abbc; docs\COMMANDS.txt, msscript_mutants)
+    host\world.cpp, DecideLurkers: a map with "entmap" or "entmod" anywhere in its name gets none and loads none.
+
+77. Three new mutants: the Rust Hound, the Gatecrusher and the Sand Reaper (2026-12-22; docs\MSSCRIPT_MONSTERS.txt; models and how they
+    are made: export-weapons\strategy\mutants)
+    host\world.cpp: the three and their toxic, acid and alpha kinds are in MSHOST_MUTANTS, loaded wherever mutants turn up. plugin\lurkers.cpp:
+    their weights in s_Kinds (hound anywhere, the other two at big spots only; together 3 to 7 in a hundred of all that come). lurkkind_t has
+    Pack: how many come together (s_Pack, ComeWithPack; the hounds, 4 or 5), never past the map's limit of mutants alive. H9_BURIED: a
+    monster that lies buried is not "stuck" and is not sent off for it. Rams(): on Strategy's maps a monster whose script says H9_RAMS 1 and
+    that has nobody in sight is given the nearest building or turret within 900 units (script event h9_ram: point, distance, building).
+
+78. Strategy: the neutral zones' mutant defenders come (2026-12-22; docs\STRATEGY.txt 12.5)
+    host\world.cpp, MSHost_MapStart: an h9_st_ map loads monsters/zombie (the adventure's Mutant) as well. ts_strategy puts it in a mixed or
+    mutant zone with msscript_monster_at mutant, which was refused every time ("no monster "mutant" was loaded on this map"), so such zones
+    had their soldiers only. Other maps load what they did.
+
+    Seen in the game, 2026-12-22 (this DLL, h9_st_rustwater): the three new mutants come when called, walk and die, the Sand Reaper hits a
+    player; every neutral zone has its mutants, they stay in it, go for a player who comes in, walk back when he leaves and count for the
+    capture; in a sandstorm (h9_ai_sight 1792) soldiers fired at 700 to 1,700 units and not at 1,850 or 2,000; two EntMod maps had none.
+    Not seen yet: the hive, the Rust Hound's and the Gatecrusher's blows, and any of the three coming by itself.
+
+    msscript_mm.dll MD5 : 3c3bec43b79a50d4a5ad6199705ce85a

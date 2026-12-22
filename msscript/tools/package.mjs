@@ -33,7 +33,7 @@ MONSTERS.push("monsters/stealth_mutant", "monsters/stealth_mutant_toxic", "monst
   "monsters/brute_mutant", "monsters/brute_mutant_toxic", "monsters/ravager_mutant_acid", "monsters/ravager_mutant_alpha"); // the mutants, in the same default
 // the hive's further mutants, each with its toxic, acid and alpha kinds (src/host/world.cpp, MSHOST_MUTANTS)
 for (const kind of ["ant", "soldier_ant", "beak", "chumtoad", "demonwing", "big_demonwing", "huge_demonwing", "fire_demonwing", "hunter", "horror",
-  "ravenous", "ember_ravenous", "pale_ravenous", "skeleton", "great_shambler", "tube", "huge"])
+  "ravenous", "ember_ravenous", "pale_ravenous", "skeleton", "great_shambler", "tube", "huge", "rust_hound", "gatecrusher", "sand_reaper"])
   MONSTERS.push(...["", "_toxic", "_acid", "_alpha"].map((v) => `monsters/${kind}_mutant${v}`));
 MONSTERS.push("monsters/boss_mech"); // the Mars strike's boss (BO task): its rocket, effects and leash scripts come with it
 MONSTERS.push("monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // bosses for an adventure map's info_ms_boss
