@@ -217,7 +217,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  With h9_ai_fog 1 (the default) no AI sees farther through haze than a player does: once a second the server works out how far a player can
  make out a man right now, from the map's own haze (ts_fog), the weather's fog as the games draw it at this moment, a storm rolling in or out
  included, and the view distance, and writes it to h9_ai_sight (units, 0 no limit). h9_weather_info shows it. It holds on every map, with
- h9_weather 0 too.
+ h9_weather 0 too. The limit is where two thirds of a man are the haze's colour: in a sandstorm on h9_st_rustwater 1,790 units (at 1,600 he
+ is faint, at 2,000 a ghost one finds only by knowing where he stands), in clear air there over 40,000, in roleplay's thick fog about 650.
  * Bots, the soldiers of Apollo RP and Strategy, and what a Strategy side spots with its eyes keep to it: nothing beyond it is aimed at, and
    whoever walks off into the haze is lost. From 60 percent of the distance on they need longer for the first shot and miss more, up to twice
    at the limit.

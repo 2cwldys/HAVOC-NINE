@@ -51,6 +51,8 @@
 	setvard H9_GUN_DMG 14
 	setvard H9_SHOT_PCT SHOT_ACCURACY	//how many of 100 rounds hit a player, and whether he still brings his gun up: the plugin's, in
 	setvard H9_SHOT_HOLD 0				//Strategy only (guards.cpp Steady); elsewhere they stay so
+	setvard H9_SHOT_HAZE 0				//its target is farther off than anybody can make out in the haze (h9_ai_sight): no burst
+	setvard H9_SHOT_BLUR 1				//near that limit: so many times fewer rounds hit (1 to 2)
 	setvard H9_GUN_SOUND SOUND_SHOT
 	setvard H9_GUN_ROUNDS SHOT_ROUNDS
 	setvard H9_GUN_IDLE idle_twohanded
@@ -165,6 +167,7 @@
 	local L_HOLD 0
 	if ( $get(PARAM1,isplayer) ) local L_HOLD H9_SHOT_HOLD
 	if L_HOLD == 0
+	if H9_SHOT_HAZE == 0
 	setvard SHOT_TARGET $get(PARAM1,id)
 	callevent shot_aim
 	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
@@ -210,6 +213,7 @@
 	{
 		local L_PCT SHOT_ACCURACY
 		if ( $get(SHOT_TARGET,isplayer) ) local L_PCT H9_SHOT_PCT
+		divide L_PCT H9_SHOT_BLUR
 		if ( $rand(1,100) <= L_PCT ) local L_HIT 1
 	}
 	local L_END L_TRACE

@@ -119,7 +119,7 @@ stock Float:Wx_Cos(Float:v)
 #define TASK_TRIGGERS 88101
 #define TASK_ACID     88102
 #define TASK_SIGHT    88103
-#define SIGHT_FADED   0.75    // a man is taken as out of sight when so much of him is the haze's colour
+#define SIGHT_FADED   0.65    // out of sight: so much of a man is the haze's colour (Rustwater in a storm: 1,790 units; at 1,600 he is faint, at 2,000 a ghost)
 #define SIGHT_PLACES  256     // places looked at to tell an indoor map from an open one ...
 #define SIGHT_LOOKS   30      // ... so many tries a second
 #define SIGHT_TRIES   600     // ... and so many in all

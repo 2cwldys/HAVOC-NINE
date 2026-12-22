@@ -239,6 +239,7 @@ struct soldier_t
 	float Company;	 // a hunter: when it was last seen or could reach somebody
 	float BestWalk, BestAt; // a hunter: the shortest way it has had, and when
 	int Target;		 // the foe Apollo RP's list gave it, 0: none
+	bool Hazy = false; // haze stands about: its script was last told how far off its foe is in it (Steady)
 	int AimAt = 0;	 // STRATEGY: the person it aims at, since when, when it may fire and when it last saw it (Steady)
 	float AimSince = 0, AimReady = 0, AimSeen = 0;
 	bool Woke;		 // its script's home is set
@@ -715,8 +716,13 @@ static Vector EyesOf(CBaseEntity *pEnt)
 	return pEnt->IsPlayer() ? pEnt->pev->origin + pEnt->pev->view_ofs : pEnt->pev->origin + Vector(0, 0, (pEnt->pev->mins.z + pEnt->pev->maxs.z) / 2);
 }
 
+// h9_ai_sight (h9_weather.sma): how far a player can make out a man through the haze right now, 0 no limit or no such plugin
+static float HazeSight() { return CvarNum("h9_ai_sight", 0); }
+
 static bool Sees(const Vector &From, const Vector &To, edict_t *pIgnore)
 {
+	if (MSGuard_InHaze(HazeSight(), (To - From).Length()))
+		return false;
 	TraceResult tr;
 	UTIL_TraceLine(From, To, ignore_monsters, pIgnore, &tr);
 	return tr.flFraction >= 1.0f;
@@ -1369,6 +1375,18 @@ static msguardfoe_t FoeOf(soldier_t &S, CMSMonster *pBody, CBaseEntity *pFoe, in
 #define GD_AIM_LOST 3.0f // seconds out of sight after which it has to find its aim again
 static void Steady(soldier_t &S, CMSMonster *pBody)
 {
+	// haze, on every map and whatever it fights (its script takes up whoever hurt it by itself): it walks on, and holds its fire until it sees
+	// something (H9_SHOT_HAZE). Near the limit fewer of its rounds hit
+	float Sight = HazeSight(), Blur = 1;
+	if (Sight > 0 || S.Hazy)
+	{
+		CBaseEntity *pNow = Fighting(pBody) ? pBody->RetrieveEntity(pBody->GetFirstScriptVar("NPCATK_TARGET")) : NULL;
+		float Dist = pNow ? (pNow->pev->origin - pBody->pev->origin).Length() : 0;
+		Blur = MSGuard_HazeBlur(Sight, Dist);
+		pBody->SetScriptVar("H9_SHOT_HAZE", MSGuard_InHaze(Sight, Dist) ? 1 : 0);
+		pBody->SetScriptVar("H9_SHOT_BLUR", Blur);
+		S.Hazy = Sight > 0;
+	}
 	if (!MSHost_Strategy())
 		return;
 	float Time = gpGlobals->time;
@@ -1389,7 +1407,7 @@ static void Steady(soldier_t &S, CMSMonster *pBody)
 		}
 		S.AimAt = S.Target;
 		S.AimSince = Time;
-		S.AimReady = Time + RANDOM_FLOAT(A.ReactMin, A.ReactMax);
+		S.AimReady = Time + RANDOM_FLOAT(A.ReactMin, A.ReactMax) * Blur;
 	}
 	if (InSight)
 		S.AimSeen = Time;

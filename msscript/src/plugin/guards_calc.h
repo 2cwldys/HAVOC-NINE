@@ -338,9 +338,24 @@ static inline float MSGuard_AimPercent(const msguardaim_t &A, float Dist, float 
 	return P < 1 ? 1 : P > 95 ? 95 : P;
 }
 
+// THROUGH HAZE (docs\WEATHER.txt, src\include\h9_ai_sight.inc: the same sums). Sight: h9_ai_sight, how far a player can make out a man
+// right now, 0 no limit
+#define MSGUARD_SIGHT_NEAR 0.6f // from this share of it on a soldier is slower and wilder, up to twice at the limit
+static inline bool MSGuard_InHaze(float Sight, float Dist) { return Sight > 0 && Dist > Sight; }
+static inline float MSGuard_HazeBlur(float Sight, float Dist)
+{
+	if (Sight <= 0)
+		return 1;
+	float k = (Dist - Sight * MSGUARD_SIGHT_NEAR) / (Sight * (1 - MSGUARD_SIGHT_NEAR));
+	return k < 0 ? 1.0f : k > 1 ? 2.0f : 1.0f + k;
+}
+
 static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 {
 	msguardaim_t E = MSGuard_AimSkill(1), As = MSGuard_AimSkill(3);
+	Check(!MSGuard_InHaze(0, 9999) && !MSGuard_InHaze(1500, 1500) && MSGuard_InHaze(1500, 1501), "guard haze: nothing past the sight, 0 no limit");
+	Check(MSGuard_HazeBlur(0, 9999) == 1 && MSGuard_HazeBlur(1500, 800) == 1 && fabs(MSGuard_HazeBlur(1500, 1200) - 1.5f) < 0.01f && MSGuard_HazeBlur(1500, 1600) == 2,
+		  "guard haze: twice as slow and wild at the limit");
 	Check(MSGuard_AimPercent(As, 100, 0, false, false, 0, 9) == 60 && MSGuard_AimPercent(As, 1600, 400, true, true, 0, 9) == 60, "guard aim: skill 3 hits 60 of 100 whatever happens");
 	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) - 43) < 0.01f && fabs(MSGuard_AimPercent(E, 1600, 100, false, false, 5, 0) - 14) < 0.01f, "guard aim: 43 near, 14 far");
 	Check(fabs(MSGuard_AimPercent(E, 200, 300, false, false, 5, 0) - 25.8f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 300, true, false, 5, 0) - 21.5f) < 0.01f, "guard aim: a runner x0.6, one in the air x0.5");
