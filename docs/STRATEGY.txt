@@ -1693,6 +1693,19 @@ guesses.
     nothing begins a message inside a message's hook). Cvars: st_vfx_mg, st_vfx_cannon, st_vfx_bullets_max (ts_strategy.cfg).
 
 
+8.13 As built: vehicle friendly fire (cvar st_vehicle_ff, default 0; st_vff.amxx, include\st_vff.inc)
+  * 0: nothing fired from a vehicle (hull and turret MGs, passengers' guns, the tank's shell and its splash, the artillery, rockets)
+    and no vehicle's wheels hurt a teammate, a faction soldier of the side, a friendly vehicle and its crew, or a friendly building,
+    sentry, tower or mech; a teammate's own weapons do nothing to his side's vehicles. 1: all of that hurts its own side. Live.
+  * THE SIDE is the one the shot was fired for (a shell carries it), so a gunner who died, left or changed side changes nothing. An
+    unmanned or AI gun follows the same rule. Shots still stop at friendly things and show their effects; only the damage goes, and a
+    blocked hit pays no credits and counts no kill. A friendly hit let through with 1 is credited to the shell or vehicle: no player.
+  * THE FIRER'S OWN SPLASH keeps the game's rules (it hurts him on foot, never the vehicle it was fired from). mp_friendlyfire still
+    governs men's hand weapons against men. A vehicle blowing up is not its fire and is left as it was.
+  * LIMIT: mp.dll is unchanged, and it never runs a friendly man down while mp_friendlyfire is 0, whatever st_vehicle_ff says.
+  * An enemy's AI or unmanned vehicle gun now damages a sentry (before, only a man's or a monster's shot did).
+
+
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)

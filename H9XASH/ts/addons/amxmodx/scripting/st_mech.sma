@@ -49,6 +49,7 @@
 #include <tsm_api>
 #include <st_api>
 #include <st_side>
+#include <st_vff>
 
 #define PLUGIN  "ST Mech Walker"
 #define VERSION "0.1"
@@ -899,7 +900,12 @@ public ham_walker_hurt(ent, inflictor, attacker, Float:damage, bits)
 	{
 		return HAM_SUPERCEDE;
 	}
-	if (attacker >= 1 && attacker <= g_maxplayers && g_side[r] && st_side(attacker) == g_side[r] && !get_cvar_num("mp_friendlyfire"))
+	new vff = St_VffHit(ent, g_side[r], inflictor, attacker, bits);   // a vehicle's fire: st_vehicle_ff
+	if (vff == ST_VFF_BLOCK)
+	{
+		return HAM_SUPERCEDE;
+	}
+	if (vff != ST_VFF_THROUGH && attacker >= 1 && attacker <= g_maxplayers && g_side[r] && st_side(attacker) == g_side[r] && !get_cvar_num("mp_friendlyfire"))
 	{
 		return HAM_SUPERCEDE; // a teammate's, with friendly fire off
 	}

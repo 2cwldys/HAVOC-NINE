@@ -1426,7 +1426,8 @@ public fw_damage(ent, inflictor, attacker, Float:damage, bits)
 		who = pev(inflictor, pev_owner);
 	}
 	new side = attacker_side(who);
-	if (side == g_side[s])
+	new vff = St_VffHit(ent, g_side[s], inflictor, attacker, bits);   // a vehicle's fire: st_vehicle_ff, by the side it was fired for
+	if (vff == ST_VFF_BLOCK || (vff != ST_VFF_THROUGH && side == g_side[s]))
 	{
 		return HAM_SUPERCEDE;   // its own side's fire does nothing
 	}

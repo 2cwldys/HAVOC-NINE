@@ -1031,6 +1031,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
 | `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
 
+#### st_vff
+
+`src/st_vff.sma`. Config: `ts_strategy.cfg`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_vehicle_ff` | `0` | 1: vehicles' guns, shells and wheels hurt their own side too (st_vff.amxx, docs\STRATEGY.txt 8.13) |
+
 #### st_vfx
 
 `src/st_vfx.sma`. Config: `ts_strategy.cfg`. 8 cvars.

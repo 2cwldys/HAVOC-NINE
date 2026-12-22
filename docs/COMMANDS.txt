@@ -8451,6 +8451,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)
 
+ st_vehicle_ff             0          1: vehicles' guns, shells and wheels hurt
+                                      their own side too (st_vff.amxx,
+                                      docs\STRATEGY.txt 8.13)
  st_vfx_mg                 1          1: the vehicle machine guns draw the Mech
                                       M60's bullet and ribbon
  st_vfx_cannon             1          1: the tank's shell gets a smoke ribbon

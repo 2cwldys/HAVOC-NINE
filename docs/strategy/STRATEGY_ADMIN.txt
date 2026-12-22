@@ -25,6 +25,7 @@ WHAT STRATEGY NEEDS
      st_bots             bot fill: makes way for people
      st_forcewave        the commander's forced respawn wave
      st_vfx              the vehicles' shot effects
+     st_vff              vehicle friendly fire (st_vehicle_ff, off)
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks

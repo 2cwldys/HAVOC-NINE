@@ -34,6 +34,7 @@
 #include <st_api>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_field>
+#include <st_vff>
 #include <st_menu>
 
 #define PLUGIN  "ST Sentry"
@@ -871,11 +872,17 @@ public fw_damage(ent, inflictor, attacker, Float:damage, bits)
 	{
 		who = pev(inflictor, pev_owner);
 	}
+	new vff = St_VffHit(ent, g_side[t], inflictor, attacker, bits);   // a vehicle's fire: st_vehicle_ff
+	if (vff == ST_VFF_BLOCK)
+	{
+		return HAM_SUPERCEDE;
+	}
 	if (who < 1 || damage <= 0.0)
 	{
 		return HAM_SUPERCEDE;
 	}
-	if (who <= g_maxplayers ? side_of(who) == g_side[t] : !by_monster(who))
+	// a vehicle's shot counts with no man behind it too (an AI gunner's, a shell's)
+	if (vff != ST_VFF_THROUGH && !St_VffFoe(g_side[t], inflictor, bits) && (who <= g_maxplayers ? side_of(who) == g_side[t] : !by_monster(who)))
 	{
 		return HAM_SUPERCEDE;
 	}
