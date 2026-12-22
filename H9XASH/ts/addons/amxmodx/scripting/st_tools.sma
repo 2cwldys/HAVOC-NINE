@@ -47,6 +47,7 @@
 #include <fakemeta>
 #include <st_api>
 #include <tsm_api>
+#include <st_side>
 
 #define PLUGIN  "ST Tools"
 #define VERSION "0.1"
@@ -222,7 +223,7 @@ public fw_clientdata_post(id, sendweapons, cd)
 		if (g_hands_mode == 2 && g_have_tsm)
 		{
 			new side = tsm_side_of(id);
-			if (side == 1 || side == 2)
+			if (St_IsSide(side))
 			{
 				want = g_tool_hand[t][side == 1 ? TL_SET_MSR : TL_SET_INS];
 			}
