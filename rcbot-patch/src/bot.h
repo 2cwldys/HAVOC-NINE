@@ -3924,7 +3924,7 @@ public:
 	bool VehThink();
 	// the guns of a flying machine from its seat (CHANGE 43)
 	void AirGunThink(edict_t* pVeh, int iSeat);
-	void GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarget, const air::Aim& now, float fTurret);
+	void GroundGunThink(edict_t* pVeh, const ground::Gun& gun, const ground::Fit& fit, const bool* pUse, edict_t* pTarget, const air::Aim& now, float fTurret);
 
 	// FREE LOCAL MEMORY
 	// free memory of structures inside the bot

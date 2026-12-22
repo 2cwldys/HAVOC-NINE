@@ -1,4 +1,4 @@
-// Golden cases for bot_ground.h (CHANGE 46), against the game library's own tables and sums (reTS/dlls/h9_vehicle_calc.h). No game, no HL SDK.
+// Golden cases for bot_ground.h (CHANGE 46, 47), against the game library's own tables and sums (reTS/dlls/h9_vehicle_calc.h). No game, no HL SDK.
 //   cl /nologo /std:c++17 /EHsc /W4 /I<rcbot dlls folder> /I<repo>\reTS\dlls test_bot_ground.cpp
 #include <cmath>
 #include <cstdio>
@@ -61,7 +61,6 @@ int main()
 			if (g->cannon)
 			{
 				CHECK(t.weapons[0].speed == ground::SHELL_SPEED && std::fabs(t.weapons[0].gravity * 800.0f - ground::SHELL_FALL) < 0.01f && t.weapons[0].radius == ground::SHELL_BLAST);
-				CHECK(t.weapons[0].interval > ground::COAX_TURN && t.weapons[0].interval < ground::SHELL_TURN);
 			}
 		}
 		if (const ground::Gun* c = ground::gunOf(type, true))
@@ -100,6 +99,166 @@ int main()
 			const air::Aim q = ground::aimNow(c, n % 256, 255 - n % 256);
 			CHECK(std::fabs(r.yaw - q.yaw) < 0.01f && std::fabs(r.pitch - q.pitch) < 0.01f);
 		}
+	}
+
+	// ---- every design's guns are the game's, on every type a bot lays: what attack and attack2 fire, from where, how it flies, whose ammunition ----
+	int designs = 0;
+	for (int type = 1; type <= 4; type++)
+		for (int n = 0; n < 10 * 10 * 10; n++)
+		{
+			const int raw[3] = { n % 10, n / 10 % 10, n / 100 };
+			int m[3];
+			bool arty = false;
+			for (int i = 0; i < 3; i++)
+			{
+				m[i] = raw[i] == 9 ? MOUNT_OWN : raw[i];
+				arty = arty || m[i] == h9veh::WP_ARTY;
+			}
+			Type t;
+			if (arty || !MountWeapons(t, type, m))
+				continue;   // the howitzer goes on the artillery alone
+			designs++;
+			const int packed = MountsPacked(m);
+			CHECK(packed != 0);
+			for (int seat = 1; seat < (type == TYPE_TANK ? 3 : 2); seat++)
+			{
+				const ground::Gun& g = *ground::gunOf(type, seat == 2);
+				const ground::Fit f = ground::fitOf(g, packed, 5.5f);
+				int w[2];
+				SeatWeapons(t, 1u << seat, seat, w);
+				CHECK(f.n == (w[0] >= 0) + (w[1] >= 0));
+				for (int i = 0; i < f.n; i++)
+				{
+					const Weapon& x = t.weapons[w[i]];
+					const ground::Shot& s = f.gun[i];
+					CHECK(s.index == w[i] && Same(s.muzzle, x.muzzle) && s.shell() == (x.kind == WPN_CANNON) && s.guided == x.guided);
+					if (s.shell())
+						CHECK(std::fabs(s.fall - x.gravity * 800) < 0.1f && s.blast == x.radius && s.every == (HeavyCannon(x) ? 5.5f : x.interval) &&
+							std::fabs(s.speed / x.speed - (x.salvo > 1 ? 1 + 0.09f * (x.salvo - 1) / 2 : 1)) < 0.001f);
+				}
+			}
+		}
+	for (int type = 1; type <= 4; type++)   // no design: the type's own
+		for (int seat = 1; seat < (type == TYPE_TANK ? 3 : 2); seat++)
+		{
+			const Type& t = TypeOf(type);
+			const ground::Fit f = ground::fitOf(*ground::gunOf(type, seat == 2), 0, 5.5f);
+			int w[2];
+			SeatWeapons(t, 1u << seat, seat, w);
+			CHECK(f.n == (w[0] >= 0) + (w[1] >= 0));
+			for (int i = 0; i < f.n; i++)
+				CHECK(f.gun[i].index == w[i] && Same(f.gun[i].muzzle, t.weapons[w[i]].muzzle) && f.gun[i].shell() == (t.weapons[w[i]].kind == WPN_CANNON));
+		}
+	std::printf("%d designs\n", designs);
+
+	// ---- a designed gun at a target that moves, from a vehicle that moves: the gun laid where the bot wants it, the shell flown as the game flies it ----
+	{
+		const int wps[] = { h9veh::WP_GL, h9veh::WP_LCANNON, h9veh::WP_MISSILE, h9veh::WP_ROCKETS };
+		const char* names[] = { "grenades", "light cannon", "missile", "rockets" };
+		for (int k = 0; k < 4; k++)
+		{
+			const Weapon x = DesignWeapon(wps[k], ON_GUN, TypeOf(TYPE_APC).weapons[0].muzzle);
+			float with = 0, before = 0;
+			int shots = 0, far = 0;
+			for (int n = 0; n < 400; n++)
+			{
+				const ground::Shot s = ground::shotOf(wps[k], 5.5f);
+				const float a0 = Rnd(0, 360) * RAD, r0 = Rnd(500, k == 0 ? 3300.0f : (k == 3 ? 3000.0f : 4500.0f)), a1 = Rnd(0, 360) * RAD, walks = Rnd(0, 350), a2 = Rnd(0, 360) * RAD, drives = Rnd(0, 350);
+				const Vec from = { 0, 0, 107 }, at0 = { std::cos(a0) * r0, std::sin(a0) * r0, Rnd(20, 200) };
+				const Vec moves = { std::cos(a1) * walks, std::sin(a1) * walks, 0 }, own = { std::cos(a2) * drives, std::sin(a2) * drives, 0 };
+				float flight = 0;
+				const Vec aim = s.guided ? at0 : ground::leadShell(from, at0, moves, own, 0, flight, s.speed, s.fall);
+				if (flight < 0)
+				{
+					far++;
+					CHECK(k == 0 && r0 > 1900);   // only the grenade launcher, only far off
+					continue;
+				}
+				for (int old = 0; old < 2; old++)
+				{
+					float f0;
+					const Vec aim2 = old ? ground::leadShell(from, at0, moves, own, 0, f0) : aim;   // as if it had the tank's cannon: CHANGE 46
+					Vec p = from, v = air::unit(aim2 - from) * (x.speed * (x.salvo > 1 ? 1.135f : 1.0f)) + own;
+					float best = 1.0e9f;
+					for (float now = 0; now < 7; now += 0.002f)
+					{
+						const Vec there = at0 + moves * now;
+						best = std::fmin(best, air::len(p - there));
+						v.z -= 800.0f * x.gravity * 0.002f;
+						if (s.guided && !old && air::len(there - p) > 96)   // CH9VehShell::Fly, the gun kept on the target
+						{
+							const float speed = air::len(v), angle = std::acos(Clamp(air::dot(air::unit(v), air::unit(there - p)), -1, 1));
+							if (angle > 0.001f && angle < 1.6f)
+								v = air::unit(air::unit(v) + (air::unit(there - p) - air::unit(v)) * Clamp(1.6f * 0.002f / angle, 0, 1)) * speed;
+						}
+						p = p + v * 0.002f;
+					}
+					(old ? before : with) += best;
+					if (!old)
+						CHECK(best < x.radius * 0.5f);
+				}
+				shots++;
+			}
+			std::printf("%s: mean miss %.0f units, as the tank's cannon %.0f; %d of 400 too far\n", names[k], with / shots, before / shots, far);
+			CHECK(shots > 200 && with <= before + 1);
+		}
+		float flight;
+		ground::leadShell({ 0, 0, 100 }, { 3700, 0, 100 }, {}, {}, 0, flight, 1600, 720);
+		CHECK(flight < 0);
+		ground::leadShell({ 0, 0, 100 }, { 3500, 0, 100 }, {}, {}, 0, flight, 1600, 720);
+		CHECK(flight > 0);
+		// a grenade launcher on the tank's mount goes up 20 degrees: near targets, no far ones; on the APC's farther
+		const air::Hull h = {};
+		const ground::Shot gl = [] { ground::Shot s = ground::shotOf(ground::WP_GL, 5.5f); s.muzzle = { 225, 0, 81 }; return s; }();
+		CHECK(ground::shotReaches(*ground::gunOf(1, false), gl, h, { 1800, 0, 50 }, {}, 0, 0.5f) && !ground::shotReaches(*ground::gunOf(1, false), gl, h, { 3000, 0, 50 }, {}, 0, 0.5f));
+		CHECK(ground::shotReaches(*ground::gunOf(2, false), gl, h, { 3000, 0, 50 }, {}, 0, 0.5f));
+	}
+
+	// ---- which of two guns: all pairs, a minute each ----
+	{
+		const auto minute = [](const int a, const int b, const bool men, int out[2])
+		{
+			ground::Fit f;
+			f.n = 2;
+			f.gun[0] = ground::shotOf(a, 5.5f), f.gun[1] = ground::shotOf(b, 5.5f);
+			const bool use[2] = { true, true };
+			float last[2] = {}, fly[2] = {}, ready[2] = {};
+			out[0] = out[1] = 0;
+			for (int i = 1; i <= 3000; i++)
+			{
+				const float now = i * 0.02f;
+				const int g = ground::next(f, use, men, now, last, fly);
+				for (int k = 0; k < 2; k++)
+					if (ground::leads(f.gun[k], now, last[k], fly[k]))
+						CHECK(g == k);   // nobody leaves a missile in the air
+				if (f.gun[g].shell() && ground::shellShot(now, last[g], f.gun[g].every))
+					last[g] = now, fly[g] = 1.5f;
+				if (now >= ready[g])
+					out[g]++, ready[g] = now + f.gun[g].every;
+			}
+		};
+		int o[2];
+		minute(ground::WP_CANNON, ground::WP_MG, false, o);
+		CHECK(o[0] >= 10 && o[1] == 0);
+		minute(ground::WP_CANNON, ground::WP_MG, true, o);
+		CHECK(o[0] >= 10 && o[1] > 350);
+		std::printf("a minute at men, cannon and coaxial gun: %d shells, %d rounds\n", o[0], o[1]);
+		minute(ground::WP_MG, ground::WP_MISSILE, false, o);
+		CHECK(o[0] == 0 && o[1] >= 11);
+		minute(ground::WP_GL, ground::WP_MISSILE, false, o);
+		CHECK(o[0] >= 20 && o[1] >= 10);
+		minute(ground::WP_LCANNON, ground::WP_GL, false, o);
+		CHECK(o[0] >= 24 && o[1] >= 20);
+		minute(ground::WP_GL, ground::WP_MG, true, o);
+		CHECK(o[0] >= 45);
+		minute(ground::WP_MG, ground::WP_HMG, true, o);
+		CHECK(o[0] > 500);   // and the other button with it
+		ground::Fit f;
+		f.n = 2, f.gun[0] = ground::shotOf(ground::WP_CANNON, 5.5f), f.gun[1] = ground::shotOf(ground::WP_MG, 5.5f);
+		const bool noShells[2] = { false, true }, none[2] = { false, false };
+		const float zero[2] = {};
+		CHECK(ground::next(f, noShells, false, 5, zero, zero) == 1 && ground::next(f, none, false, 5, zero, zero) == -1);
+		CHECK(ground::forArmour(f, none) == false && ground::rangeOf(f, noShells) == 3500.0f);
 	}
 
 	// ---- drive and fire: a target that moves, seen from a vehicle that moves; the bot looks, the game lays the gun, the bot fires ----
@@ -205,32 +364,9 @@ int main()
 	{
 		const Vec from = { 0, 0, 80 }, to = { 4000, 500, 60 };
 		float flight;
-		const Vec aim = ground::leadShell(from, to, {}, {}, 0, flight), top = ground::arcTop(from, to, flight), v = air::unit(aim - from) * ground::SHELL_SPEED;
+		const Vec aim = ground::leadShell(from, to, {}, {}, 0, flight), top = ground::arcAt(from, to, flight, 0.5f), v = air::unit(aim - from) * ground::SHELL_SPEED;
 		const float s = flight / 2;
 		CHECK(air::len(from + v * s + Vec{ 0, 0, -0.5f * ground::SHELL_FALL * s * s } - top) < 10.0f);
-	}
-
-	// ---- cannon and coaxial gun take turns at men; the cannon alone at the rest ----
-	{
-		const ground::Gun &tank = *ground::gunOf(1, false), &apc = *ground::gunOf(2, false);
-		CHECK(!ground::shellNext(apc, true, 5, 0) && !ground::shellNext(apc, false, 5, 0) && ground::shellNext(tank, false, 5, 4.9f));
-		float last = 0, ready = 0;
-		int shells = 0, coax = 0;
-		for (int i = 1; i <= 3000; i++)
-		{
-			const float now = i * 0.02f;
-			if (ground::shellNext(tank, true, now, last))
-			{
-				if (ground::shellShot(now, last))
-					last = now;
-				if (now >= ready)
-					shells++, ready = now + 3.0f;
-			}
-			else
-				coax++;
-		}
-		CHECK(shells >= 17 && coax > 1800);   // a minute: a shell every 3.2 s or so, the coaxial gun two thirds of the time
-		std::printf("a minute at men: %d shells, the coaxial gun %d%% of the time\n", shells, coax / 30);
 	}
 
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);

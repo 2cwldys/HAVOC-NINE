@@ -2893,6 +2893,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
   * rcbot_st_gunners 1 (the default; CHANGE 46, not tried in a game): bot gunners of tanks, APCs, trucks and buggies aim ahead of what moves, fire
     only when the gun points there, and hold fire with their own side in the line. At men a tank's gunner uses the coaxial gun while the cannon loads.
+    A designed vehicle's grenade launcher, light cannon, rockets and missile are aimed with their own figures (CHANGE 47; needs the mp.dll that
+    publishes a design's guns): a grenade in its arc and no farther than it goes, a missile led to the target until it lands. With one gun empty
+    the gunner uses the other.
 
 
 15. THE SCREEN

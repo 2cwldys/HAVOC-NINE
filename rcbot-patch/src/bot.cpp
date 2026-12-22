@@ -13835,7 +13835,8 @@ namespace
 		float fSeen = 0.0f;        // the clock of the last think, so a new map starts clean
 		air::Track own, target;    // how fast its vehicle and its target move (CHANGE 43, 46)
 		float fLaid = 0.0f;        // its gun points at the target since then, 0 it does not
-		float fShell = 0.0f;       // when the tank's gunner last pressed for a shell (CHANGE 46)
+		float fShell[2] = {};      // when it last pressed for a shell of each of its two guns (CHANGE 46, 47)
+		float fFly[2] = {};        // and how long that one flies
 	};
 
 	VehBot g_VehBot[MAX_PLAYERS + 1];
@@ -13854,6 +13855,12 @@ namespace
 
 		return StratIsVehicle(pEnt) ? pEnt->v.iuser3 == 0
 			: std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0;
+	}
+
+	// The ammunition a vehicle has left for one of its weapons.
+	float VehAmmo(const edict_t* pVeh, const int iWeapon)
+	{
+		return iWeapon == 0 ? pVeh->v.vuser1.x : (iWeapon == 1 ? pVeh->v.vuser1.y : (iWeapon == 2 ? pVeh->v.vuser1.z : pVeh->v.vuser2.x));
 	}
 
 	// The seat a bot has in its vehicle, from 1: seats 1 to 4 are published (euser1..4), the rest are passengers'.
@@ -13936,7 +13943,29 @@ bool CBot::VehThink()
 		now = ground::aimNow(*pGun, pVeh->v.controller[pGun->yawByte], pVeh->v.controller[pGun->yawByte + 1]);
 
 	const Vector vEye = pGun != nullptr ? AirBack(air::toWorld(hull, ground::eyeOf(*pGun, now, fTurret))) : pev->origin + pev->view_ofs;
-	const float fRange = objplan::vehRange(iType, iRole);
+	// CHANGE 47: what the seat's guns are (a design has others than the type), and which have ammunition left or a missile to lead
+	const float fLoads = CVAR_GET_FLOAT("h9_veh_tank_reload");
+	const ground::Fit fit = pGun != nullptr ? ground::fitOf(*pGun, pVeh->v.weapons, fLoads > 0.0f ? std::max(1.0f, std::min(fLoads, 30.0f)) : 3.0f) : ground::Fit();
+	bool bUse[2] = { false, false };
+	bool bLeads = false;
+
+	for (int i = 0; i < fit.n; i++)
+	{
+		const bool bInAir = ground::leads(fit.gun[i], fNow, vb.fShell[i], vb.fFly[i]);
+
+		bUse[i] = bInAir || VehAmmo(pVeh, fit.gun[i].index) > 0.0f;
+		bLeads = bLeads || bInAir;
+	}
+
+	if (pGun != nullptr && !bUse[0] && !bUse[1])
+	{
+		vb.iTarget = 0;
+		vb.fAimedSince = 0.0f;
+		return true;   // no gun in its slot, or nothing left to fire
+	}
+
+	const int iFor = ground::forArmour(fit, bUse) ? objplan::VT_TANK : objplan::VT_APC;   // as the tank's gunner chooses, or as one with rounds only
+	const float fRange = pGun != nullptr ? ground::rangeOf(fit, bUse) : objplan::vehRange(iType, iRole);
 
 	if (vb.fNextLook <= fNow)
 	{
@@ -13986,8 +14015,8 @@ bool CBot::VehThink()
 
 			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
 			// what the gun cannot be laid on, and what haze or smoke hides, is no target (CHANGE 46)
-			if (pGun != nullptr && (!ground::reaches(*pGun, ground::aimAt(*pGun, hull, AirVec(vAt), now, fTurret), 0.5f) ||
-				haze::hides(fSight, (vAt - vEye).Length()) || SmokeBetween(vEye, vAt)))
+			if (pGun != nullptr && (!((bUse[0] && ground::shotReaches(*pGun, fit.gun[0], hull, AirVec(vAt), now, fTurret, 0.5f)) ||
+				(bUse[1] && ground::shotReaches(*pGun, fit.gun[1], hull, AirVec(vAt), now, fTurret, 0.5f))) || haze::hides(fSight, (vAt - vEye).Length()) || SmokeBetween(vEye, vAt)))
 				continue;
 
 			TraceResult tr;
@@ -13997,7 +14026,11 @@ bool CBot::VehThink()
 			if (tr.flFraction < 1.0f && tr.pHit != pEnt)
 				continue;
 
-			const float fScore = objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
+			float fScore = pGun != nullptr ? objplan::vehTargetScore((vAt - vEye).Length(), iKind, iFor, objplan::SR_GUNNER)
+				: objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
+
+			if (bLeads && ENTINDEX(pEnt) == vb.iTarget)
+				fScore = -1.0f;   // a missile is on its way to it: it is led there
 
 			if (pBest == nullptr || fScore < fBestScore)
 			{
@@ -14028,7 +14061,7 @@ bool CBot::VehThink()
 
 	if (pGun != nullptr)
 	{
-		GroundGunThink(pVeh, *pGun, pTarget, now, fTurret);
+		GroundGunThink(pVeh, *pGun, fit, bUse, pTarget, now, fTurret);
 		return true;
 	}
 
@@ -14057,7 +14090,7 @@ bool CBot::VehThink()
 // round a frame ahead, a shell as far ahead as it flies and as high as it falls. He fires when the gun, whose angles the vehicle publishes, points
 // there, with nobody of his side in the line; with mp_friendlyfire on no shell either where it would burst beside his own men. At men the tank's
 // gunner lays for the coaxial gun (attack2) while the cannon loads. The arithmetic is ground:: (bot_ground.h).
-void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarget, const air::Aim& now, const float fTurret)
+void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, const ground::Fit& fit, const bool* pUse, edict_t* pTarget, const air::Aim& now, const float fTurret)
 {
 	VehBot& vb = g_VehBot[ENTINDEX(m_pEdict)];
 	const float fNow = gpGlobals->time;
@@ -14066,17 +14099,27 @@ void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarge
 	const air::Vec vOwn = air::track(vb.own, ENTINDEX(pVeh), hull.at, fNow);
 	const air::Vec vEye = air::toWorld(hull, ground::eyeOf(gun, now, fTurret));
 	const air::Vec vPivot = air::toWorld(hull, ground::pivotOf(gun, now, fTurret));
-	const air::Vec vMuzzle = air::toWorld(hull, ground::onGun(gun, gun.muzzle, now, fTurret));
 	const air::Vec vMiddle = AirVec((pTarget->v.absmin + pTarget->v.absmax) * 0.5f);
 	const bool bMan = (pTarget->v.flags & (FL_CLIENT | FL_MONSTER)) != 0;
 	const air::Vec vMoves = (pTarget->v.flags & FL_CLIENT) != 0 ? AirVec(pTarget->v.velocity) : air::track(vb.target, vb.iTarget, vMiddle, fNow);
 	const float fLate = std::max(gpGlobals->frametime, 0.02f);
 	const float fHalf = std::max(std::min(pTarget->v.size.x, pTarget->v.size.y), 16.0f) * 0.5f;
-	const bool bShell = ground::shellNext(gun, bMan, fNow, vb.fShell);
+	const bool bUse[2] = { pUse[0] && ground::shotReaches(gun, fit.gun[0], hull, vMiddle, now, fTurret, -1.0f),
+		pUse[1] && ground::shotReaches(gun, fit.gun[1], hull, vMiddle, now, fTurret, -1.0f) };
+	const int iGun = std::max(ground::next(fit, bUse, bMan, fNow, vb.fShell, vb.fFly), 0);
+	const ground::Shot& shot = fit.gun[iGun];
+	const bool bShell = shot.shell();
+	const air::Vec vMuzzle = air::toWorld(hull, ground::onGun(gun, shot.muzzle, now, fTurret));
 	float fFlight = 0.0f;
-	const air::Vec vAim = bShell ? ground::leadShell(vMuzzle, vMiddle, vMoves, vOwn, fLate, fFlight) : air::leadShot(vMiddle, vMoves, vOwn, fLate);
+	// a missile flies to where the gun points: at the target itself, from the shot until it lands. The rest are led.
+	const air::Vec vAim = bShell && !shot.guided ? ground::leadShell(vMuzzle, vMiddle, vMoves, vOwn, fLate, fFlight, shot.speed, shot.fall)
+		: air::leadShot(vMiddle, vMoves, vOwn, fLate);
+
+	if (shot.guided)
+		fFlight = air::len(vMiddle - vMuzzle) / shot.speed;
+
 	const air::Aim want = ground::aimAt(gun, hull, vAim, now, fTurret);
-	TraceResult tr;
+	TraceResult tr = {};
 
 	const air::Vec vLook = air::lookFor(vEye, vPivot, vAim, [&](const air::Vec& from, const air::Vec& to)
 	{
@@ -14086,7 +14129,7 @@ void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarge
 		return look.fStartSolid ? from : AirVec(look.vecEndPos);
 	}, gun.commander ? air::NEAREST : 0.0f);
 
-	bool bFire = ground::reaches(gun, want, -1.0f) && air::laid(now, want, air::len(vAim - vPivot), bShell ? fHalf * 0.6f : fHalf);
+	bool bFire = fFlight >= 0.0f && VehAmmo(pVeh, shot.index) > 0.0f && ground::reaches(gun, want, -1.0f) && air::laid(now, want, air::len(vAim - vPivot), bShell ? fHalf * 0.6f : fHalf);
 
 	if (!bFire)
 		vb.fLaid = 0.0f;
@@ -14099,22 +14142,30 @@ void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarge
 	if (bFire && bShell)
 	{
 		// where the target will be, along the shell's arc: the first thing met is the target, or close by it, and nothing of its own side
-		const air::Vec vMeet = vMiddle + (vMoves - vOwn) * (fLate + fFlight) + vOwn * fFlight;
-		const air::Vec vTop = ground::arcTop(vMuzzle, vMeet, fFlight);
+		const air::Vec vMeet = shot.guided ? vMiddle : vMiddle + (vMoves - vOwn) * (fLate + fFlight) + vOwn * fFlight;
+		const int iParts = shot.fall * fFlight * fFlight > 400.0f ? 6 : 2;   // a grenade's way is bent: more pieces of it
+		air::Vec vFrom = vMuzzle;
 
-		UTIL_TraceLine(AirBack(vMuzzle), AirBack(vTop), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+		for (int i = 1; i <= iParts; i++)
+		{
+			const air::Vec vTo = ground::arcAt(vMuzzle, vMeet, fFlight, static_cast<float>(i) / static_cast<float>(iParts), shot.fall);
 
-		if (!tr.fStartSolid && tr.flFraction >= 1.0f)
-			UTIL_TraceLine(AirBack(vTop), AirBack(vMeet), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+			UTIL_TraceLine(AirBack(vFrom), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+
+			if (tr.fStartSolid || tr.flFraction < 1.0f)
+				break;
+
+			vFrom = vTo;
+		}
 
 		bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
-			(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMeet)).Length() < ground::SHELL_BLAST * 0.6f);
+			(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMeet)).Length() < shot.blast * 0.6f);
 
 		if (bFire && CVAR_GET_FLOAT("mp_friendlyfire") > 0.0f)
 		{
 			edict_t* pNear = nullptr;
 
-			while (bFire && (pNear = UTIL_FindEntityInSphere(pNear, AirBack(vMeet), ground::SHELL_BLAST)) != nullptr)
+			while (bFire && (pNear = UTIL_FindEntityInSphere(pNear, AirBack(vMeet), shot.blast)) != nullptr)
 				bFire = (pNear->v.flags & (FL_CLIENT | FL_MONSTER)) == 0 || !AirIsOwn(pNear, iSide);
 		}
 	}
@@ -14140,15 +14191,15 @@ void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarge
 	if (!bFire || !objplan::vehMayFire(fNow, vb.fAimedSince))
 		return;
 
-	if (gun.cannon && !bShell)
-		pev->button |= IN_ATTACK2;
-	else
-	{
-		pev->button |= IN_ATTACK;
+	pev->button |= iGun == 0 ? IN_ATTACK : IN_ATTACK2;
 
-		if (gun.cannon && ground::shellShot(fNow, vb.fShell))
-			vb.fShell = fNow;
+	if (bShell && ground::shellShot(fNow, vb.fShell[iGun], shot.every))
+	{
+		vb.fShell[iGun] = fNow;
+		vb.fFly[iGun] = fFlight;
 	}
+	else if (!bShell && fit.n > 1 && bUse[1 - iGun] && !fit.gun[1 - iGun].shell())
+		pev->button |= IN_ATTACK | IN_ATTACK2;   // two guns of rounds on one mount
 }
 
 // THE FLYING MACHINES' GUNS (CHANGE 43). A bot at a door gun, at the Gunship's chin gun or in its pilot's seat (the rocket pods). It fires only at

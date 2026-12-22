@@ -1569,6 +1569,22 @@ A designed tank with another cannon (grenades, missiles) is led as if it had the
 Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables and sums, 19252 checks, 0 failed. Not tried in a game.
 
 ===============================================================================
+CHANGE 47: STRATEGY -- THE GUNNER KNOWS WHAT GUN HE HAS (rcbot-ts-designs.patch)
+===============================================================================
+
+    ground::Fit, Shot, fitOf, next, leadShell (bot_ground.h); CBot::VehThink, GroundGunThink (bot.cpp)
+
+CHANGE 46 aimed every designed vehicle as if it had the type's own guns: a grenade launcher on an APC was fired as an MG, a missile led like a
+shell. mp.dll now publishes what is in a design's slots (pev weapons, reTS MountsPacked; an older one leaves 0 there: the type's own guns, as
+before), and each gun is aimed as it flies: grenades 1600 units a second in a high arc, and only as far as they go (about 2200 units from a tank,
+3500 from an APC); the light cannon as the cannon; rockets 2400 to 3000; a missile is aimed at the target itself and the gun kept on it until it
+lands, because it flies to where the gun points. The first and the second gun can each be the one that fires shells.
+Mended with it: the cannon was reckoned to load in 3 s, but h9_veh_tank_reload is 5.5: the gunner now reads it and uses the coaxial gun at men for
+the whole time between. A gun without ammunition is left for the other one, and with none left he picks no target.
+Under rcbot_st_gunners (1), no new cvar. Not changed: the Gunship's pods and guns (CHANGE 43) are still aimed as its own.
+Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables, all 2916 ways to fill the slots, 36589 checks, 0 failed. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1613,14 +1629,15 @@ REBUILDING
     git apply rcbot-ts-mapgate.patch
     git apply rcbot-ts-hand.patch
     git apply rcbot-ts-gunners.patch
+    git apply rcbot-ts-designs.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-eight together give, file for file, the source in src\;
+In this order. The thirty-nine together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-eight applied to the working
+apply those to the working tree, without --index (all thirty-nine applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-eight, CHANGE 46 included.
+the build of all thirty-nine, CHANGE 47 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
