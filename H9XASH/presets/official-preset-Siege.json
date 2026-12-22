@@ -59,7 +59,7 @@
     {
       "kind": "amxx",
       "file": "ARP_Core.amxx",
-      "sha256": "2d3b98af7c5125f1f2981c3f3e9eafb5e93de4ba09ce69f4647f526623cfd0f4",
+      "sha256": "e57ed9fcbe44f25a11f2fb7993aa8704458ca302b4008b2a6d91e6796515b54f",
       "note": "build 1.74"
     },
     {
@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "1ee2566dfbbe9e3f90518354ef6e4922e4d098bcb1199ef6130db041dc46c1bf",
+      "sha256": "37e9e1180f9ac0a17af66b879e398e73ea7b29a9942ecb4a6cdfc1f65d9f2a15",
       "note": "build 1.74"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "a332d67728401e23087f765043fdfcc1e7c35a8639b83e1d739310d28fad34de",
+      "sha256": "43858e0b758c33bb381f29cf0a079296669c02cf602b039dca8490d218959878",
       "note": "build 1.74"
     },
     {
@@ -335,13 +335,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "4cc9039709504942da3b3dd46818b8d4163ecba281a0e6babb1fd44a48f05ebf",
+      "sha256": "3cdb1f2ffaca39b75903a029cdbc408151c70710b1e5b9ccbaf24049bf5e9892",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "61593c6e05258fae9ed0111ce4c8e52346128614a476614891b53eb5d59a0174",
+      "sha256": "388f4e39d37aa502cf71a0c14473f5c92d374c120e9c43bc3bf2df7367a54ef9",
       "note": "build 1.74"
     },
     {
@@ -425,7 +425,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "da5f54a922bf1958585016c78be0702d4d3fbb81aad15e7a31bf366bbad7b1b5",
+      "sha256": "776f2f43d8093a7bb1ec38d5ae9c3dd7941dd7f168d56b2a39ce7009f2e03688",
       "note": "build 1.74"
     }
   ]

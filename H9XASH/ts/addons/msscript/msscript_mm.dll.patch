@@ -843,3 +843,10 @@ History
     Also in this build: TS's weapon 50, Strategy's sentry kit, is no gear and has no rounds (ammo.cpp, equip.cpp; f7f7eca2).
 
     msscript_mm.dll MD5 : a22ef7a7be1dd3a79b5ba060ce8ac089
+
+80. Strategy: soldiers step aside (2026-12-22; a75d798c; docs\STRATEGY.txt 14)
+    plugin\guards.cpp, lurkers.cpp, place.cpp: a soldier that stands in another body is set beside it, one that is blocked steps aside, and each
+    keeps its own side of the way (st_soldier_aside 1; 0 walks as before). A neutral zone's defenders do not come back once it was captured.
+    Seen on a dedicated server with 40 bots: four minutes of orders and ten minutes of a match.
+
+    msscript_mm.dll MD5 : c1242236b0e2e5f59bc92d9c362c5209
