@@ -307,6 +307,7 @@ new g_home_n[3];
 new g_home[ST_SLOTS];
 new bool:g_resp_open[3];
 new Float:g_wave_next[3];                    // when the side's next timed wave comes, for the status panel; 0 not known
+new Float:g_free_until[ST_SLOTS];            // armed by then: a forced wave st_forcewave has paid for, no respawn price
 new bool:g_was_dead[ST_SLOTS]; // died since the match began: his next arming is a respawn
 new g_sides_sig[ST_SLOTS];     // what the team select window was told last
 new Float:g_sides_at[ST_SLOTS]; // and when it is told again
@@ -401,6 +402,7 @@ public plugin_natives()
 	register_native("st_spawn_list",        "nat_spawn_list");
 	register_native("st_spawn_info",        "nat_spawn_info");
 	register_native("st_can_respawn",       "nat_can_respawn");
+	register_native("st_wave_forced",       "nat_wave_forced");
 	register_native("st_respawn_mode",      "nat_respawn_mode");
 	register_native("st_spawn_choice",      "nat_spawn_choice");
 	register_native("st_spawn_choose",      "nat_spawn_choose");
@@ -3282,7 +3284,8 @@ public tsm_armed(id)
 		return;   // before play: the base, where ts_matchmode put him
 	}
 	new h = spawn_for(id, side);
-	new cost = respawn_price(id);
+	new cost = (get_gametime() < g_free_until[id]) ? 0 : respawn_price(id);
+	g_free_until[id] = 0.0;
 	if (!h || (cost > 0 && g_pool[side] < cost))
 	{
 		if (!h)
@@ -4965,6 +4968,32 @@ public nat_pool_spend(plugin, params)
 		return 0;
 	}
 	pool_change(side, -amount);
+	return 1;
+}
+
+/// st_wave_forced(side): the side's dead about to be brought back by a wave that is paid for already (st_forcewave) cost
+/// nothing as they are armed, and the side's wave timer starts again.
+public nat_wave_forced(plugin, params)
+{
+	new side = get_param(1);
+	if (!g_active || !valid_side(side))
+	{
+		return 0;
+	}
+	new Float:until = get_gametime() + 5.0;
+	new most = get_maxplayers();
+	for (new id = 1; id <= most && id < ST_SLOTS; id++)
+	{
+		if (is_user_connected(id) && !is_user_alive(id) && side_of(id) == side)
+		{
+			g_free_until[id] = until;
+		}
+	}
+	if (g_resp_open[side])
+	{
+		tsm_wave_seconds(side, get_pcvar_float(g_cv_resp_wave));
+		g_wave_next[side] = get_gametime() + get_pcvar_float(g_cv_resp_wave);
+	}
 	return 1;
 }
 

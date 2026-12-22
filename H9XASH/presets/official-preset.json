@@ -255,6 +255,12 @@
     },
     {
       "kind": "amxx",
+      "file": "st_forcewave.amxx",
+      "sha256": "4c2563c800e54659047c0d58e7fee42551613b113702f4413fe3014bd3a4f363",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "st_lance.amxx",
       "sha256": "e442f448883788b6f22f1c23aa1d0b10da013fefa2cdeb6e752170c82bdb6f1c",
       "note": "build 1.74"
@@ -394,7 +400,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "8a86a7a7c0850d45cb796b6e9d9049796c2f1debec73b4f24b6e843bad021db3",
+      "sha256": "aa53dc56bba24926c97814fbd9ad84e77da803e06173c95e2361dde8d36b9127",
       "note": "build 1.74"
     },
     {

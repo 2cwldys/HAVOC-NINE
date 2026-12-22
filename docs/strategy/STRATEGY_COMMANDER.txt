@@ -273,3 +273,8 @@ A COMMANDER'S CHECKLIST
  6. Keep a spare barracks away from the front, so the cut-off rule cannot end you.
  7. Guard the truck. Everything depends on it.
  8. Use marks and the rally point; humans follow dots.
+
+CALLING A WAVE
+When many of your side are waiting to respawn, .forcewave (or the button on your screen) brings them all back at once.
+It costs 500 credits from your pool, needs a standing Barracks and can be used once every 3 minutes (a server may change
+all of it). Nobody who comes back pays a respawn cost.

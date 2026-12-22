@@ -2007,6 +2007,17 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * If the chosen spawn closes before the wave, the player goes to the open spawn nearest to it, and is
     told.
 
+11.3b The commander's forced respawn wave (st_forcewave.amxx; the owner, 2026-12-21)
+  * .forcewave: the commander brings everybody of his side who is waiting back at once, at the side's spawn points
+    (the AI commander through st_force_wave). The match mode's own forced wave does it; the wave timer starts again.
+  * Its one price is st_forcewave_cost (500) from the pool, never under st_respawn_reserve. Those who come back pay
+    no respawn cost. It needs a standing Barracks, st_forcewave_min (1) waiting, and st_forcewave_cooldown (180 s)
+    since the side's last. A refusal costs nothing. st_forcewave 0 turns it off. The side is told how many came back;
+    the enemy is told nothing.
+  * HUD: H9StNote op 14 to the commander of a game with _h9stn 2: byte flags (1 on, 2 usable now), short price / 10,
+    short cooldown left, short cooldown length, byte waiting, string why not. Sent on every change; 0 flags on
+    leaving the chair.
+
 11.4 What a respawn costs (SETTLED: credits from the commander's pool, by default)
   * Class weights, st_class_cost, in tsm_class1..8 order:
       Assault 1 - Engineer 1 - Marksman 1 - Heavy 2 - Breacher 1 - Medic 1 - Officer 2 - Recon 1
@@ -3128,6 +3139,10 @@ countdown.
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
   st_respawn_wave              25     seconds between waves                                           live
+  st_forcewave                 1      the commander's forced wave (11.3b); 0 off                      live
+  st_forcewave_cost            500    its price from the pool                                         live
+  st_forcewave_cooldown        180    seconds between two of one side                                 live
+  st_forcewave_min             1      players who must be waiting                                     live
   st_respawn_min               5      least seconds dead before a wave takes you (PENDING: not        live
                                       registered by the core; ts_matchmode's tsm_respawn_seconds does
                                       this now)

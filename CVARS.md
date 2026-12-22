@@ -783,6 +783,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_reserve` | `30` | seconds a requested vehicle is kept for its requester |
 | `st_veh_scale` | `4` | and this many more for every tier of tsm_scale_players |
 
+#### st_forcewave
+
+`src/st_forcewave.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_forcewave` | `1` | the commander's .forcewave (0 off) |
+| `st_forcewave_cooldown` | `180` | seconds between two of one side |
+| `st_forcewave_cost` | `500` | its price from the side's pool |
+| `st_forcewave_min` | `1` | players who must be waiting |
+
 #### st_lance
 
 `src/st_lance.sma`. Config: `ts_strategy.cfg`. 15 cvars.

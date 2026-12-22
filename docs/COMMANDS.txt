@@ -5149,6 +5149,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Start a vote to remove your side's commander (not the commander
      himself), or vote in the one running. A majority of the side's humans
      removes him (st_mutiny_*).
+ .forcewave                      (h9_st_ maps, commander) everybody of your
+     side who waits comes back now, for st_forcewave_cost credits.
  .spawn  /  st_spawn [n]
      Where you respawn: a menu of your side's usable spawn points, or point
      n (0: automatic, the side's first ready barracks).
@@ -7900,6 +7902,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_start_credits          1500       each side's credits at the countdown
  st_respawn_reserve        150        the commander's purchases cannot take the
                                       pool below this
+ st_forcewave              1          the commander's .forcewave (0 off)
+ st_forcewave_cost         500        its price from the side's pool
+ st_forcewave_cooldown     180        seconds between two of one side
+ st_forcewave_min          1          players who must be waiting
  st_refinery_amount        25         credits a paying refinery adds each tick,
                                       times its node's richness
  st_refinery_tick          10         seconds between refinery and truck ticks

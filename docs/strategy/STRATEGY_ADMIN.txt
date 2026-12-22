@@ -23,6 +23,8 @@ WHAT STRATEGY NEEDS
      st_sentry           the Engineer's sentry turret
      st_factory          the factory and depot            st_vmod         vehicle models by cvar
      st_bots             bot fill: makes way for people
+     st_forcewave        the commander's forced respawn wave
+     st_vfx              the vehicles' shot effects
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks
@@ -131,6 +133,8 @@ VEHICLES AND THE LANCE
     st_factory_per_player 2
     st_factory_cooldown 0
     st_veh_cost_scale 0.75
+  forced wave (the commander's .forcewave): st_forcewave 1, st_forcewave_cost 500, st_forcewave_cooldown 180,
+  st_forcewave_min 1. A mapconfig line such as st_forcewave_cost 800 makes it dearer on that map.
   heat: st_veh_heat_warn 80, st_veh_overheat_time 4, st_veh_throttle_heat 2; stalls: st_veh_stall_time 3
   artillery: st_arty_deploy 6, st_arty_min 2000, st_arty_max 10000, st_arty_damage 300, st_arty_radius 400, st_arty_rate 6
   truck: st_truck_deploy 10, st_truck_enemy_gap 2500, st_truck_slope 15, st_truck_deploy_reach 300 (deploy aboard or this near it; 0 anywhere), st_truck_vehicle 1 (0: a static truck)

@@ -172,6 +172,18 @@ native st_ai_spend(side, amount);
 /** Candidate index (0 and up) of a side's open vote: id the player id, 0 for the AI commander; votes so far. 0 past the last one. */
 native st_vote_candidate(side, index, &id, name[], len, &votes);
 
+/* ---- natives: the forced respawn wave (st_forcewave.amxx, STRATEGY.txt 11.3b) ------------- */
+
+/** Calls the side's forced wave, paid from its pool, if it may be called now (cvar, play, barracks, cooldown, enough waiting,
+ * credits above the reserve): the AI commander's way; a person types .forcewave. @return how many came back, 0 refused. */
+native st_force_wave(side);
+
+/** The wave's price, the seconds of cooldown left and how many wait. @return 1 when st_force_wave would be taken now. */
+native st_force_wave_state(side, &price, &left, &waiting);
+
+/** ts_strategy, for st_forcewave: the side's dead about to be brought back cost nothing as they are armed. */
+native st_wave_forced(side);
+
 /* ---- natives: the credit pool and the tickets (STRATEGY.txt 4.3, 4.4) ------------------------ */
 
 /** The credits side 1 or 2 has. */
