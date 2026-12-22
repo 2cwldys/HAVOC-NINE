@@ -938,7 +938,7 @@ apply_entity(const cls[], bool:from_ini)
 				side = str_to_num(g_kv[i]);
 			}
 		}
-		if (side != 1 && side != 2)
+		if (!St_IsSide(side))
 		{
 			log_amx("[STRATEGY] %s: an info_st_base without team 1 or 2 is left out.", g_mapname);
 			return;
@@ -1561,7 +1561,7 @@ public client_disconnected(id)
 
 set_commander(side, id)
 {
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -1597,7 +1597,7 @@ ai_mode()
 /// The AI takes a side's chair (on; a human in it is out of it), or leaves it. st_ai_commander_changed is sent.
 set_ai(side, bool:on)
 {
-	if (side < 1 || side > 2 || g_ai[side] == on)
+	if (!St_IsSide(side) || g_ai[side] == on)
 	{
 		return;
 	}
@@ -1633,7 +1633,7 @@ side_chair(side)
 /// Whether anybody commands a side: a human or the AI.
 bool:has_commander(side)
 {
-	return side >= 1 && side <= 2 && (g_commander[side] != 0 || g_ai[side]);
+	return St_IsSide(side) && (g_commander[side] != 0 || g_ai[side]);
 }
 
 /// What to call a side's commander: the player's name, the AI's, "" for an empty chair.
@@ -2557,7 +2557,7 @@ bool:mutiny_check(side, bool:final)
 /// Adds amount to a side's credit pool within its bounds; sends st_pool_changed when it moved. Returns the pool now.
 pool_change(side, amount)
 {
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return 0;
 	}
@@ -2574,7 +2574,7 @@ pool_change(side, amount)
 /// Adds tickets to a side, never above st_tickets_cap. Returns the tickets now.
 tickets_change(side, amount)
 {
-	if (side < 1 || side > 2 || g_resp_mode != ST_RESPAWN_TICKETS)
+	if (!St_IsSide(side) || g_resp_mode != ST_RESPAWN_TICKETS)
 	{
 		return 0;
 	}
@@ -3229,7 +3229,7 @@ barracks_ready(side)
 
 bool:can_respawn(side)
 {
-	if (side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (!St_IsSide(side) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return false;
 	}
@@ -3270,7 +3270,7 @@ spawn_for(id, side)
 /// A side's waves on or off as its barracks stand or fall: tsm_wave_seconds -1 stops its timer, its dead wait.
 respawn_update(side)
 {
-	if (side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (!St_IsSide(side) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return;
 	}
@@ -3481,7 +3481,7 @@ place_player(id, h)
 	if (!stand_near(id, pos, pos))
 	{
 		new side = side_of(id);
-		if (side >= 1 && side <= 2 && home_near(id, side) >= 0)
+		if (St_IsSide(side) && home_near(id, side) >= 0)
 		{
 			home_send(id, side);
 			return;
@@ -4245,7 +4245,7 @@ home_update()
 		new bool:waits = alive && g_phase == ST_PHASE_PLAY && !tsm_in_play(id);
 		alive = alive && !waits;
 		g_home[id] = St_HomeKeep(side, g_home[id], alive, g_phase < ST_PHASE_PLAY || waits);
-		if (side < 1 || side > 2 || side == g_home[id] || !alive)
+		if (!St_IsSide(side) || side == g_home[id] || !alive)
 		{
 			continue;
 		}
@@ -4779,7 +4779,7 @@ w_note_short(v)
 /// ts_matchmode brought a side's wave: the next one is an interval from now.
 public tsm_wave(side, number)
 {
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		g_wave_next[side] = get_gametime() + get_pcvar_float(g_cv_resp_wave);
 	}
@@ -5046,7 +5046,7 @@ public cmd_set_cmdr(id, level, cid)
 /// The AI into a side's chair (an admin, a test) or out of it: from the vote to the end of play. Ends the side's vote.
 bool:admin_set_ai(side, bool:on)
 {
-	if (!g_active || side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (!g_active || !St_IsSide(side) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return false;
 	}
@@ -5071,7 +5071,7 @@ bool:admin_set_ai(side, bool:on)
 
 bool:admin_set_commander(side, who)
 {
-	if (side < 1 || side > 2 || !g_active)
+	if (!St_IsSide(side) || !g_active)
 	{
 		return false;
 	}
@@ -5100,7 +5100,7 @@ public cmd_credits(id, level, cid)
 	read_argv(1, arg, charsmax(arg));
 	new side = str_to_num(arg);
 	read_argv(2, arg, charsmax(arg));
-	if (side < 1 || side > 2 || !g_active)
+	if (!St_IsSide(side) || !g_active)
 	{
 		console_print(id, "[STRATEGY] The side is 1 or 2, on a Strategy map.");
 		return PLUGIN_HANDLED;
@@ -5152,7 +5152,7 @@ public cmd_start(id, level, cid)
 
 bool:valid_side(side)
 {
-	return side == 1 || side == 2;
+	return St_IsSide(side);
 }
 
 public nat_active(plugin, params)
@@ -5389,7 +5389,7 @@ public nat_zone_report(plugin, params)
 {
 	new z = get_param(1), owner = get_param(2), taker = get_param(3);
 	new prog = (params >= 4) ? get_param(4) : -1;   // a caller built before the progress was a parameter sends three
-	if (z < 1 || z > g_zone_n || owner < 0 || owner > 2 || taker < 0 || taker > 2)
+	if (z < 1 || z > g_zone_n || owner < 0 || owner > ST_SIDES || taker < 0 || taker > ST_SIDES)
 	{
 		return 0;
 	}
@@ -5519,7 +5519,7 @@ public nat_node_report(plugin, params)
 {
 	new n = get_param(1), owner = get_param(2);
 	new frame = (params >= 3) ? get_param(3) : 0;   // a caller built before the frame was a parameter sends two
-	if (n < 1 || n > g_node_n || owner < 0 || owner > 2 || frame < 0 || frame > 2)
+	if (n < 1 || n > g_node_n || owner < 0 || owner > ST_SIDES || frame < 0 || frame > 2)
 	{
 		return 0;
 	}
