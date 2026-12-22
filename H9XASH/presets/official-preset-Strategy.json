@@ -251,7 +251,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "ebfbeeef6683940c8d5f6650e1195a77980db4179f81bc69d71623f8a4849d64",
+      "sha256": "a231df4dd70b06caedc828b8d73a776e812409c9d6a2821cec9dd46db3a16b53",
       "note": "build 1.74"
     },
     {
@@ -293,7 +293,7 @@
     {
       "kind": "amxx",
       "file": "st_loadout.amxx",
-      "sha256": "76add1beca5e8d4a51dacf26fcd6601d9df6323a58481fb6298806f971fab7ad",
+      "sha256": "26de775be77b6066b6d07c3af38c5afc39fd1fabdb9a38cddca0c1af5e1ed536",
       "note": "build 1.74"
     },
     {
@@ -311,7 +311,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "6243cdbea997ab4a3924c708bf8cfdfe83d92dee4c6becebcb813c49d33d959b",
+      "sha256": "8e6f4339071ee1259d6e46f385b2f726412f8993c9a56b2616ca5eabef6d1d59",
       "note": "build 1.74"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "amxx",
       "file": "st_sentry.amxx",
-      "sha256": "52db0a983671083e7cc6d67b10e0d32882d92bf1d9f0431f194ab287d2710889",
+      "sha256": "388933f30314619c32b3170df8a2750eee8d2d58f8166d8abe270a518841f71a",
       "note": "build 1.74"
     },
     {
@@ -348,6 +348,12 @@
       "kind": "amxx",
       "file": "st_squads.amxx",
       "sha256": "a831d93c4bd8a8e10532b9337bba0860afe5f56785b64ed266c4395e6828f40f",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_supply.amxx",
+      "sha256": "3f01ef19b69f7341523b220613dcd4a6d258d9e628cdf8d6615a48306400ee9d",
       "note": "build 1.74"
     },
     {
@@ -449,7 +455,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "ec9ab4dbabb433f516a10127f669ccd4700182f5ad9071ba0a269354053f5f19",
+      "sha256": "6c39da45af8b3aa97afba4042c123b17dda032aeda62a10f45363d80e51e40b0",
       "note": "build 1.74"
     },
     {
@@ -509,7 +515,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "388f4e39d37aa502cf71a0c14473f5c92d374c120e9c43bc3bf2df7367a54ef9",
+      "sha256": "7dc470dbb889c4c65178d6f7ea1a3b4e547e81ae9ee78c7911baf5b18c2f2252",
       "note": "build 1.74"
     },
     {
