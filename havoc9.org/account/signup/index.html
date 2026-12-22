@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <title>CREATE ACCOUNT -- HAVOC9</title>
+  <title>Create account -- havoc9</title>
   <meta name="description" content="Create a HAVOC 9 account: a name and a password, nothing else">
   <!-- link preview (Open Graph) -->
   <meta property="og:site_name" content="HAVOC 9">
@@ -23,12 +23,10 @@
   <meta name="theme-color" content="#ff4d00">
   <link rel="icon" type="image/gif" href="../../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../../styles.css?v=1208">
-  <link rel="stylesheet" href="../../assets/account.css">
+  <link rel="stylesheet" href="../../styles.css?v=1221">
+  <link rel="stylesheet" href="../../assets/account.css?v=1221">
 </head>
 <body>
-  <div class="scanlines"></div>
-  <div class="vignette"></div>
 
   <nav class="nav" id="nav">
     <div class="nav-inner">
@@ -40,16 +38,16 @@
         <span></span><span></span><span></span>
       </button>
       <ul class="nav-links" id="navLinks">
-        <li><a href="../../index.html">HOME</a></li>
-        <li><a href="../../webclient/index.html">PLAY</a></li>
-        <li><a href="../../downloads/index.html">DOWNLOADS</a></li>
-        <li><a href="../../servers/index.html">SERVERS</a></li>
-        <li><a href="../../forum/index.html">FORUM</a></li>
-        <li><a href="../../community/index.html">COMMUNITIES</a></li>
-        <li><a href="../../media/index.html">MEDIA</a></li>
-        <li><a href="../../join/index.html">JOIN</a></li>
-        <li><a href="../../museum/index.html">MUSEUM</a></li>
-        <li><a href="../../credits/index.html">CREDITS</a></li>
+        <li><a href="../../index.html">Home</a></li>
+        <li><a href="../../webclient/index.html">Play</a></li>
+        <li><a href="../../downloads/index.html">Downloads</a></li>
+        <li><a href="../../servers/index.html">Servers</a></li>
+        <li><a href="../../forum/index.html">Forum</a></li>
+        <li><a href="../../community/index.html">Communities</a></li>
+        <li><a href="../../media/index.html">Media</a></li>
+        <li><a href="../../join/index.html">Join</a></li>
+        <li><a href="../../museum/index.html">Museum</a></li>
+        <li><a href="../../credits/index.html">Credits</a></li>
       </ul>
     </div>
   </nav>
@@ -57,15 +55,13 @@
   <main class="page account-page">
     <div class="container">
       <div class="page-header">
-        <span class="section-label">// ACCOUNT</span>
-        <h1 class="section-title">CREATE ACCOUNT</h1>
-        <div class="title-line"></div>
+        <h1 class="section-title">Create account</h1>
       </div>
 
       <div class="notice-box account-notice" role="note">
         <div class="notice-icon">!</div>
         <div class="notice-body">
-          <strong>ONE PASSWORD. ONE PLACE.</strong>
+          <strong>One password. One place.</strong>
           <p>Make up a new password for HAVOC 9 and use it nowhere else. Not the one for your email, Discord or Steam, and not one you have ever used before. When some other site leaks its passwords, every account that shares one falls with it, and this one would be next.</p>
         </div>
       </div>
@@ -73,23 +69,23 @@
       <div class="account-box">
         <form class="account-form" id="signupForm" novalidate>
           <div class="account-field">
-            <label for="username">USERNAME</label>
+            <label for="username">Username</label>
             <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
             <p class="account-hint">3 to 20 letters, digits and . _ - . Other players see this name.</p>
           </div>
           <div class="account-field">
-            <label for="password">PASSWORD</label>
+            <label for="password">Password</label>
             <input id="password" name="password" type="password" autocomplete="new-password" maxlength="256" required>
             <p class="account-warn"><strong>Only for HAVOC 9.</strong> At least 10 characters. A few unrelated words strung together are easy to remember and hard to guess.</p>
           </div>
           <div class="account-field">
-            <label for="password2">PASSWORD AGAIN</label>
+            <label for="password2">Password again</label>
             <input id="password2" name="password2" type="password" autocomplete="new-password" maxlength="256" required>
           </div>
           <p class="account-error" id="formError" role="alert"></p>
-          <button type="submit" class="btn btn-primary">CREATE ACCOUNT</button>
+          <button type="submit" class="btn btn-primary">Create account</button>
         </form>
-        <p class="account-alt">Have an account? <a href="../login/" data-keep-next>SIGN IN</a></p>
+        <p class="account-alt">Have an account? <a href="../login/" data-keep-next>Sign in</a></p>
       </div>
 
       <div class="account-section">

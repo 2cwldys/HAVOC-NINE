@@ -26,11 +26,11 @@
     ".nav-links a.h9a-cta{color:var(--orange)}",
     ".nav-links a.h9a-cta:hover{color:#fff}",
     "@media (min-width:769px) and (max-width:1180px){.nav-links{gap:1.1rem}.nav-links .h9a-wide{display:none}}",
-    ".h9a-line{font-family:var(--font-mono,monospace);font-size:.85rem;letter-spacing:.1em}",
+    ".h9a-line{font-family:var(--font-body,sans-serif);font-size:0.95rem;}",
     ".h9a-line a{color:#ff4d00}",
     ".nav-links button.h9a-out,.h9a-line button.h9a-out{background:none;border:0;padding:0;margin:0;cursor:pointer;",
     "font-family:var(--font-mono);font-size:.85rem;letter-spacing:.15em;color:var(--text-dim)}",
-    ".h9a-line button.h9a-out{color:#ff4d00;letter-spacing:.1em}",
+    ".h9a-line button.h9a-out{color:#ff4d00;}",
     ".nav-links button.h9a-out:hover,.nav-links button.h9a-out:focus-visible,.h9a-line button.h9a-out:hover{color:var(--orange)}",
     ".nav-links button.h9a-out:disabled,.h9a-line button.h9a-out:disabled{opacity:.5;cursor:default}",
   ].join("");
@@ -59,7 +59,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "h9a-out";
-    button.textContent = "LOG OUT";
+    button.textContent = "Log out";
     button.addEventListener("click", async () => {
       button.disabled = true;
       try {
@@ -104,13 +104,13 @@
       items.push(item(name, "h9a h9a-wide"));
       if (data.user.role === "moderator" || data.user.role === "admin") {
         const onAdminPages = location.pathname.startsWith(root.pathname + "admin/");
-        items.push(item(link(new URL("admin/", root).href, "ADMIN", onAdminPages ? "active" : ""), "h9a"));
+        items.push(item(link(new URL("admin/", root).href, "Admin", onAdminPages ? "active" : ""), "h9a"));
       }
-      items.push(item(link(new URL("account/", root).href, "ACCOUNT", onAccountPages ? "active" : ""), "h9a"));
+      items.push(item(link(new URL("account/", root).href, "Account", onAccountPages ? "active" : ""), "h9a"));
       items.push(item(logoutButton(), "h9a"));
     } else {
-      items.push(item(link(withNext("account/login/"), "SIGN IN"), "h9a"));
-      items.push(item(link(withNext("account/signup/"), "CREATE ACCOUNT", "h9a-cta"), "h9a h9a-wide"));
+      items.push(item(link(withNext("account/login/"), "Sign in"), "h9a"));
+      items.push(item(link(withNext("account/signup/"), "Create account", "h9a-cta"), "h9a h9a-wide"));
     }
     const nav = document.getElementById("navLinks");
     if (nav) for (const li of items) nav.appendChild(li);
@@ -120,13 +120,13 @@
       box.classList.add("h9a-line");
       if (signedIn) {
         box.append("Signed in as " + data.user.username + DOT);
-        box.appendChild(link(new URL("account/", root).href, "ACCOUNT"));
+        box.appendChild(link(new URL("account/", root).href, "Account"));
         box.append(DOT);
         box.appendChild(logoutButton());
       } else {
-        box.appendChild(link(withNext("account/login/"), "SIGN IN"));
+        box.appendChild(link(withNext("account/login/"), "Sign in"));
         box.append(DOT);
-        box.appendChild(link(withNext("account/signup/"), "CREATE ACCOUNT"));
+        box.appendChild(link(withNext("account/signup/"), "Create account"));
       }
     }
   }

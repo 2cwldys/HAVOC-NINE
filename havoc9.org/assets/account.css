@@ -21,12 +21,10 @@
 
 .account-field label {
   display: block;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.18em;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   color: var(--orange);
-  margin-bottom: 0.4rem;
-}
+  margin-bottom: 0.4rem;font-weight:600;}
 
 .account-field input {
   width: 100%;
@@ -35,10 +33,8 @@
   border: 1px solid var(--border);
   border-radius: 0;
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  letter-spacing: 0.04em;
-}
+  font-family: var(--font-body);
+  font-size: 1rem;font-weight:600;}
 
 .account-field input:focus {
   outline: none;
@@ -69,17 +65,14 @@
 
 .account-error {
   min-height: 1.3em;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  letter-spacing: 0.03em;
-  color: #e0603f;
-}
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: #e0603f;font-weight:600;}
 
 .account-done {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  color: #2ecc71;
-}
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: #2ecc71;font-weight:600;}
 
 .account-form .btn {
   width: 100%;
@@ -169,11 +162,9 @@
   background: none;
   border: 1px solid var(--border);
   color: var(--text-dim);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
-  cursor: pointer;
-}
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  cursor: pointer;font-weight:600;}
 
 .account-mini:hover,
 .account-mini:focus-visible {
@@ -226,10 +217,9 @@
   border: 1px solid var(--border);
   border-radius: 0;
   color: var(--text);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: 0.95rem;
-  resize: vertical;
-}
+  resize: vertical;font-weight:600;}
 
 .account-field textarea:focus {
   outline: none;
@@ -253,11 +243,9 @@
   align-items: center;
   gap: 0.6rem;
   margin-top: 1rem;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  letter-spacing: 0.1em;
-  color: var(--text);
-}
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--text);font-weight:600;}
 
 .account-field input[type="file"] {
   padding: 0.55rem 0.6rem;

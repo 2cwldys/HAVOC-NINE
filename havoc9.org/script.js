@@ -94,3 +94,24 @@ document.addEventListener("DOMContentLoaded", () => {
     })
     .catch(function () { /* the site is open when it cannot be asked */ });
 })();
+
+// BACK TO THE TOP: an arrow at the bottom right once the page has been scrolled past one and a half screens.
+(function () {
+  var a = document.createElement("a");
+  a.href = "#";
+  a.className = "to-top";
+  a.setAttribute("aria-label", "Back to the top");
+  a.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>';
+  a.addEventListener("click", function (e) {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    var home = document.querySelector(".nav a");
+    if (home) home.focus({ preventScroll: true });
+  });
+  function show() { a.classList.toggle("is-shown", window.scrollY > window.innerHeight * 1.5); }
+  document.addEventListener("DOMContentLoaded", function () {
+    document.body.appendChild(a);
+    addEventListener("scroll", show, { passive: true });
+    show();
+  });
+})();

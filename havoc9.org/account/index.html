@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://i.imgur.com https://i.redd.it https://i.postimg.cc https://i.ibb.co https://media.giphy.com https://i.giphy.com https://upload.wikimedia.org https://images.steamusercontent.com; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <title>ACCOUNT -- HAVOC9</title>
+  <title>Account -- havoc9</title>
   <meta name="description" content="Your HAVOC 9 account: player id, password, sessions, and what we keep">
   <!-- link preview (Open Graph) -->
   <meta property="og:site_name" content="HAVOC 9">
@@ -23,13 +23,11 @@
   <meta name="theme-color" content="#ff4d00">
   <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../styles.css?v=1208">
-  <link rel="stylesheet" href="../forum/forum.css">
-  <link rel="stylesheet" href="../assets/account.css">
+  <link rel="stylesheet" href="../styles.css?v=1221">
+  <link rel="stylesheet" href="../forum/forum.css?v=1221">
+  <link rel="stylesheet" href="../assets/account.css?v=1221">
 </head>
 <body>
-  <div class="scanlines"></div>
-  <div class="vignette"></div>
 
   <nav class="nav" id="nav">
     <div class="nav-inner">
@@ -41,16 +39,16 @@
         <span></span><span></span><span></span>
       </button>
       <ul class="nav-links" id="navLinks">
-        <li><a href="../index.html">HOME</a></li>
-        <li><a href="../webclient/index.html">PLAY</a></li>
-        <li><a href="../downloads/index.html">DOWNLOADS</a></li>
-        <li><a href="../servers/index.html">SERVERS</a></li>
-        <li><a href="../forum/index.html">FORUM</a></li>
-        <li><a href="../community/index.html">COMMUNITIES</a></li>
-        <li><a href="../media/index.html">MEDIA</a></li>
-        <li><a href="../join/index.html">JOIN</a></li>
-        <li><a href="../museum/index.html">MUSEUM</a></li>
-        <li><a href="../credits/index.html">CREDITS</a></li>
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../webclient/index.html">Play</a></li>
+        <li><a href="../downloads/index.html">Downloads</a></li>
+        <li><a href="../servers/index.html">Servers</a></li>
+        <li><a href="../forum/index.html">Forum</a></li>
+        <li><a href="../community/index.html">Communities</a></li>
+        <li><a href="../media/index.html">Media</a></li>
+        <li><a href="../join/index.html">Join</a></li>
+        <li><a href="../museum/index.html">Museum</a></li>
+        <li><a href="../credits/index.html">Credits</a></li>
       </ul>
     </div>
   </nav>
@@ -58,9 +56,7 @@
   <main class="page account-page">
     <div class="container">
       <div class="page-header">
-        <span class="section-label">// ACCOUNT</span>
-        <h1 class="section-title" id="accountTitle">ACCOUNT</h1>
-        <div class="title-line"></div>
+        <h1 class="section-title" id="accountTitle">Account</h1>
       </div>
 
       <div class="placeholder-box" id="accountLoading">
@@ -68,38 +64,38 @@
       </div>
 
       <div class="placeholder-box" id="accountUnavailable" hidden>
-        <h2>OFFLINE</h2>
+        <h2>Offline</h2>
         <p>The account service is not answering right now. Try again in a minute.</p>
       </div>
 
       <div class="placeholder-box" id="signedOut" hidden>
         <img src="../h9helmet_glitch.gif" alt="Havoc9" class="placeholder-logo">
-        <h2>NOT SIGNED IN</h2>
+        <h2>Not signed in</h2>
         <p>An account is a name and a password, nothing else. It opens the web client and gives you a player id the servers know you by.</p>
         <div class="hero-cta" style="margin-top: 2rem;">
-          <a href="login/" class="btn btn-primary">SIGN IN</a>
-          <a href="signup/" class="btn btn-ghost">CREATE ACCOUNT</a>
+          <a href="login/" class="btn btn-primary">Sign in</a>
+          <a href="signup/" class="btn btn-ghost">Create account</a>
         </div>
       </div>
 
       <div id="signedIn" hidden>
         <div class="feature-list">
-          <div class="feature-row"><span class="feature-label">USERNAME</span><span class="feature-value" id="fUsername"></span></div>
-          <div class="feature-row"><span class="feature-label">ROLE</span><span class="feature-value" id="fRole"></span></div>
-          <div class="feature-row"><span class="feature-label">MEMBER SINCE</span><span class="feature-value" id="fCreated"></span></div>
-          <div class="feature-row"><span class="feature-label">LAST SIGN-IN</span><span class="feature-value" id="fLastLogin"></span></div>
-          <div class="feature-row"><span class="feature-label">PLAYER ID</span><span class="feature-value"><code id="fPlayerId"></code> <button type="button" class="account-mini" id="playerIdShow">SHOW</button> <button type="button" class="account-mini" id="playerIdCopy">COPY</button> <span class="account-done" id="playerIdDone" role="status" hidden></span><span class="account-error" id="playerIdError" role="alert"></span><span class="account-rownote">Only the start is shown so it stays out of screenshots: the full id is what makes a game client count as you. You need it only for enter_userid.cmd: linking the game (below) brings it there by itself.</span></span></div>
-          <div class="feature-row"><span class="feature-label">SIGNED IN ON</span><span class="feature-value" id="fSessions"></span></div>
+          <div class="feature-row"><span class="feature-label">Username</span><span class="feature-value" id="fUsername"></span></div>
+          <div class="feature-row"><span class="feature-label">Role</span><span class="feature-value" id="fRole"></span></div>
+          <div class="feature-row"><span class="feature-label">Member since</span><span class="feature-value" id="fCreated"></span></div>
+          <div class="feature-row"><span class="feature-label">Last sign-in</span><span class="feature-value" id="fLastLogin"></span></div>
+          <div class="feature-row"><span class="feature-label">Player ID</span><span class="feature-value"><code id="fPlayerId"></code> <button type="button" class="account-mini" id="playerIdShow">Show</button> <button type="button" class="account-mini" id="playerIdCopy">Copy</button> <span class="account-done" id="playerIdDone" role="status" hidden></span><span class="account-error" id="playerIdError" role="alert"></span><span class="account-rownote">Only the start is shown so it stays out of screenshots: the full id is what makes a game client count as you. You need it only for enter_userid.cmd: linking the game (below) brings it there by itself.</span></span></div>
+          <div class="feature-row"><span class="feature-label">Signed in on</span><span class="feature-value" id="fSessions"></span></div>
         </div>
 
         <div class="account-section">
-          <h2 class="sub-title">WHAT THE SERVERS SEE</h2>
+          <h2 class="sub-title">What the servers see</h2>
           <p>Your player id stays with this account for good. When you play in the browser, the game sends it to each H9 server mixed with that server's own address, as <code>h9_clientid</code>: every server sees its own value for you, the same one on every visit, and no two servers can match you up by it. Below is what each H9 server sees; a server admin can use it to tell you apart from everyone else.</p>
         </div>
         <div class="account-ids" id="serverIds" style="margin-top: 1.25rem;"></div>
 
         <div class="account-section" id="linkedGames">
-          <h2 class="sub-title">LINKED GAMES</h2>
+          <h2 class="sub-title">Linked games</h2>
           <p>Optional. The downloaded H9XASH client makes up a random id of its own, and that keeps working. To have the servers see the downloaded client and the web client as the same player, link it: press <strong>Link your Account</strong> in its main menu (or type <code>.link</code> in chat on an H9 server), and approve the code it shows on <a href="../link/">havoc9.org/link</a>. The game is handed this account's player id and keeps it protected for its Windows user; nobody types or pastes it.</p>
           <div class="account-ids" id="linkedList" style="margin-top: 1.25rem;"></div>
           <p class="account-error" id="linkedError" role="alert"></p>
@@ -109,116 +105,116 @@
         </div>
 
         <div class="account-section">
-          <h2 class="sub-title">IN GAME AND ONLINE</h2>
+          <h2 class="sub-title">In game and online</h2>
           <p>What havoc9.org knows of you right now: in game on an H9 server, in the web client, on the site, or when you were last seen, with your playtime and the PLAYS IN GAME badge. You always see all of it here; the switches under it decide what others see.</p>
           <div class="account-presence" data-h9-presence="account"></div>
         </div>
 
         <div class="account-section">
-          <h2 class="sub-title">WHAT OTHERS SEE</h2>
+          <h2 class="sub-title">What others see</h2>
           <div class="account-presence" data-h9-presence-settings></div>
         </div>
 
         <div class="account-section" id="discord" hidden>
-          <h2 class="sub-title">DISCORD</h2>
+          <h2 class="sub-title">Discord</h2>
           <p>Link your Discord account to this one, once, and you get the registered role in H9's Discord. Discord shows you what it shares first: your Discord name and number, nothing else.</p>
           <p class="account-note" id="discordState" role="status" hidden></p>
           <div class="account-actions">
-            <button type="button" class="btn btn-primary" id="discordSync" hidden>SYNC YOUR DISCORD</button>
-            <a class="btn btn-ghost" id="discordInvite" target="_blank" rel="noopener" hidden>JOIN H9'S DISCORD</a>
+            <button type="button" class="btn btn-primary" id="discordSync" hidden>Sync your Discord</button>
+            <a class="btn btn-ghost" id="discordInvite" target="_blank" rel="noopener" hidden>Join H9's Discord</a>
           </div>
           <p class="account-error" id="discordError" role="alert"></p>
         </div>
 
         <div class="account-section" id="pictureSection" hidden>
-          <h2 class="sub-title">PROFILE PICTURE</h2>
+          <h2 class="sub-title">Profile picture</h2>
           <div class="account-box">
             <img id="pictureImg" class="account-pic" src="../assets/avatar-default.png" alt="Your profile picture" width="128" height="128">
             <p class="account-small" id="pictureInfo"></p>
             <form class="account-form" id="pictureForm" novalidate>
               <div class="account-field">
-                <label for="pictureFile">A PNG, JPEG, WEBP OR GIF</label>
+                <label for="pictureFile">A PNG, JPEG, WEBP or GIF</label>
                 <input id="pictureFile" name="picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
                 <p class="account-hint" id="pictureRules">It shows beside your forum posts and on your forum profile. The camera, the place and the other details a file carries are removed before it is kept.</p>
               </div>
               <p class="account-error" id="pictureError" role="alert"></p>
-              <button type="submit" class="btn btn-primary">UPLOAD</button>
-              <button type="button" class="btn btn-ghost" id="pictureRemove" hidden>REMOVE PICTURE</button>
+              <button type="submit" class="btn btn-primary">Upload</button>
+              <button type="button" class="btn btn-ghost" id="pictureRemove" hidden>Remove picture</button>
             </form>
           </div>
         </div>
 
         <div class="account-section" id="signatureSection" hidden>
-          <h2 class="sub-title">FORUM SIGNATURE</h2>
+          <h2 class="sub-title">Forum signature</h2>
           <p>A few lines under each of your forum posts. The forum's formatting works in it: **bold**, *italic*, links, and pictures linked from the picture hosts the forum lists (imgur and others), shown from that site. No code blocks or quotes.</p>
           <p class="account-note" id="signatureState" role="status" hidden></p>
           <div class="account-box">
             <form class="account-form" id="signatureForm" novalidate>
               <div class="account-field">
-                <label for="signatureText">YOUR SIGNATURE</label>
+                <label for="signatureText">Your signature</label>
                 <textarea id="signatureText" name="signature" rows="4"></textarea>
                 <p class="account-hint" id="signatureRules"></p>
               </div>
               <div class="account-sig-preview" id="signaturePreview" aria-live="polite"></div>
               <p class="account-error" id="signatureError" role="alert"></p>
               <p class="account-done" id="signatureDone" role="status" hidden>Saved.</p>
-              <button type="submit" class="btn btn-primary">SAVE</button>
+              <button type="submit" class="btn btn-primary">Save</button>
             </form>
           </div>
           <label class="account-check"><input type="checkbox" id="signatureShow"> SHOW SIGNATURES: other members' signatures under their posts</label>
         </div>
 
         <div class="account-section" id="renameSection" hidden>
-          <h2 class="sub-title">CHANGE USERNAME</h2>
+          <h2 class="sub-title">Change username</h2>
           <p>An admin looks at every change. Your sign-in, your player id and your forum posts stay with your account, under the new name. Your old name stays reserved for you for a while, so nobody else can take it and pass as you.</p>
           <p class="account-note" id="renameState" role="status" hidden></p>
           <div class="account-box">
             <form class="account-form" id="renameForm" novalidate>
               <div class="account-field">
-                <label for="renameName">NEW USERNAME</label>
+                <label for="renameName">New username</label>
                 <input id="renameName" name="username" type="text" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
                 <p class="account-hint">3 to 20 letters, digits and . _ - , as at sign-up. A name too close to another player's is refused.</p>
               </div>
               <p class="account-error" id="renameError" role="alert"></p>
-              <button type="submit" class="btn btn-primary">ASK FOR THIS NAME</button>
-              <button type="button" class="btn btn-ghost" id="renameCancel" hidden>CANCEL MY REQUEST</button>
+              <button type="submit" class="btn btn-primary">Ask for this name</button>
+              <button type="button" class="btn btn-ghost" id="renameCancel" hidden>Cancel my request</button>
             </form>
           </div>
         </div>
 
         <div class="account-section">
-          <h2 class="sub-title">CHANGE PASSWORD</h2>
+          <h2 class="sub-title">Change password</h2>
           <div class="account-box">
             <form class="account-form" id="passwordForm" novalidate>
               <input type="text" name="username" autocomplete="username" id="pwUsername" hidden>
               <div class="account-field">
-                <label for="currentPassword">CURRENT PASSWORD</label>
+                <label for="currentPassword">Current password</label>
                 <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="256" required>
               </div>
               <div class="account-field">
-                <label for="newPassword">NEW PASSWORD</label>
+                <label for="newPassword">New password</label>
                 <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" maxlength="256" required>
                 <p class="account-warn"><strong>Pick one used only here.</strong> Never a password from another site, old or new: at least 10 characters, and unique to HAVOC 9.</p>
               </div>
               <div class="account-field">
-                <label for="newPassword2">NEW PASSWORD AGAIN</label>
+                <label for="newPassword2">New password again</label>
                 <input id="newPassword2" name="newPassword2" type="password" autocomplete="new-password" maxlength="256" required>
               </div>
               <p class="account-error" id="formError" role="alert"></p>
               <p class="account-done" id="formDone" role="status" hidden>Password changed. Every other browser signed in to this account has been signed out.</p>
-              <button type="submit" class="btn btn-primary">CHANGE PASSWORD</button>
+              <button type="submit" class="btn btn-primary">Change password</button>
             </form>
           </div>
         </div>
 
         <div class="account-actions">
-          <button type="button" class="btn btn-ghost" id="signOut">SIGN OUT</button>
-          <button type="button" class="btn btn-ghost" id="signOutAll">SIGN OUT EVERYWHERE</button>
+          <button type="button" class="btn btn-ghost" id="signOut">Sign out</button>
+          <button type="button" class="btn btn-ghost" id="signOutAll">Sign out everywhere</button>
         </div>
       </div>
 
       <div class="account-section" id="privacy">
-        <h2 class="sub-title">WHAT WE KEEP, AND WHY</h2>
+        <h2 class="sub-title">What we keep, and why</h2>
         <p>An account here holds:</p>
         <ul>
           <li>your username;</li>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SERVERS — HAVOC9</title>
+  <title>Servers — havoc9</title>
   <meta name="description" content="Live Havoc9 game servers">
   <!-- link preview (Open Graph) -->
   <meta property="og:site_name" content="HAVOC 9">
@@ -22,14 +22,14 @@
   <meta name="theme-color" content="#ff4d00">
   <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../styles.css?v=1208">
+  <link rel="stylesheet" href="../styles.css?v=1221">
   <style>
     /* The map thumbnails: H9's square map pictures (assets/maps/), centred and cropped into the
        table's 64 x 36 box. */
     .server-thumb{object-fit:cover;object-position:center}
     /* A server that stopped answering (h9web's online: false): greyed, until h9web drops it. */
     .server-row-offline{opacity:.45}
-    .server-row-offline .col-players{font-family:var(--font-mono);font-size:.8rem;letter-spacing:.12em}
+    .server-row-offline .col-players{font-family:var(--font-body);font-size:0.95rem;font-weight:600}
     /* A row opens its server's details (its havoc9.org players, their minutes, the map's picture). */
     .server-row{cursor:pointer}
     .server-row:focus{outline:1px solid var(--orange);outline-offset:-1px}
@@ -48,7 +48,7 @@
     .server-detail-pic{width:96px;height:96px;object-fit:cover;object-position:center;border:1px solid var(--border);flex-shrink:0}
     .server-detail-text{display:flex;flex-direction:column;gap:.3rem;min-width:0;flex:1 1 14rem;font-size:.9rem;overflow-wrap:anywhere}
     .server-detail-text .h9-dim{color:var(--text-dim)}
-    .server-detail-list{list-style:none;margin:.2rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-family:var(--font-mono);font-size:.85rem}
+    .server-detail-list{list-style:none;margin:.2rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-family:var(--font-body);font-size:0.95rem;font-weight:600}
     .server-detail-list a{color:var(--orange);text-decoration:none}
     .server-detail-list span{color:var(--text-muted);margin-left:.35rem}
     /* RANKED PLAY under the live table: a quiet note in the page's own type, no box of its own. */
@@ -81,8 +81,6 @@
   </style>
 </head>
 <body>
-  <div class="scanlines"></div>
-  <div class="vignette"></div>
 
   <nav class="nav" id="nav">
     <div class="nav-inner">
@@ -94,16 +92,16 @@
         <span></span><span></span><span></span>
       </button>
       <ul class="nav-links" id="navLinks">
-        <li><a href="../index.html">HOME</a></li>
-        <li><a href="../webclient/index.html">PLAY</a></li>
-        <li><a href="../downloads/index.html">DOWNLOADS</a></li>
-        <li><a href="./index.html" class="active">SERVERS</a></li>
-        <li><a href="../forum/index.html">FORUM</a></li>
-        <li><a href="../community/index.html">COMMUNITIES</a></li>
-        <li><a href="../media/index.html">MEDIA</a></li>
-        <li><a href="../join/index.html">JOIN</a></li>
-        <li><a href="../museum/index.html">MUSEUM</a></li>
-        <li><a href="../credits/index.html">CREDITS</a></li>
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../webclient/index.html">Play</a></li>
+        <li><a href="../downloads/index.html">Downloads</a></li>
+        <li><a href="./index.html" class="active">Servers</a></li>
+        <li><a href="../forum/index.html">Forum</a></li>
+        <li><a href="../community/index.html">Communities</a></li>
+        <li><a href="../media/index.html">Media</a></li>
+        <li><a href="../join/index.html">Join</a></li>
+        <li><a href="../museum/index.html">Museum</a></li>
+        <li><a href="../credits/index.html">Credits</a></li>
       </ul>
     </div>
   </nav>
@@ -111,9 +109,7 @@
   <main class="page">
     <div class="container">
       <div class="page-header">
-        <span class="section-label">// SERVERS</span>
-        <h1 class="section-title">LIVE STATUS</h1>
-        <div class="title-line"></div>
+        <h1 class="section-title">Live status</h1>
       </div>
 
       <!--
@@ -128,11 +124,11 @@
         <table class="server-table">
           <thead>
             <tr>
-              <th class="col-map" scope="col">MAP</th>
-              <th class="col-server" scope="col">SERVER</th>
-              <th class="col-mode" scope="col">MODE</th>
-              <th class="col-players" scope="col">PLAYERS</th>
-              <th class="col-ping" scope="col">PING</th>
+              <th class="col-map" scope="col">Map</th>
+              <th class="col-server" scope="col">Server</th>
+              <th class="col-mode" scope="col">Mode</th>
+              <th class="col-players" scope="col">Players</th>
+              <th class="col-ping" scope="col">Ping</th>
             </tr>
           </thead>
           <tbody id="serverRows">
@@ -146,15 +142,15 @@
       <!-- P2P games: games that players host from their own PC with no port forwarded and chose to list (server cvar h9_p2p_public).
            servers/p2p.js asks h9web's p2p module (/api/p2p/public, h9web/README.txt section 20) and unhides this section only when it answers. -->
       <section id="p2pBoard" class="p2p-board" data-list="/api/p2p/public" data-join="/api/p2p/public/join" data-refresh="15" aria-label="P2P games" hidden>
-        <h2 class="sub-title">P2P GAMES</h2>
+        <h2 class="sub-title">P2P games</h2>
         <p class="p2p-note">Games that players host from their own PC, with no port forwarded. JOIN gives you a one-use invite code for ten minutes. You join through a relay, so the host does not see your address; the host does see that you joined (and your havoc9.org name, if you are signed in) and can remove you.</p>
         <div class="server-board">
           <table class="server-table">
             <thead>
               <tr>
-                <th class="col-map" scope="col">MAP</th>
-                <th class="col-server" scope="col">GAME</th>
-                <th class="col-players" scope="col">PLAYERS</th>
+                <th class="col-map" scope="col">Map</th>
+                <th class="col-server" scope="col">Game</th>
+                <th class="col-players" scope="col">Players</th>
                 <th class="col-ping" scope="col"></th>
               </tr>
             </thead>
@@ -167,14 +163,13 @@
 
       <!-- ranked play: the ladder's tables (ladder/index.html, docs\H9_COMPETITIVE.txt) -->
       <section class="rated-note" aria-label="Ranked play">
-        <span class="section-label">// RANKED PLAY</span>
         <p class="rated-note-text">Ranked servers keep a table of every player who plays with their havoc9.org player id.</p>
-        <a class="btn btn-ghost" href="../ladder/index.html">SEE THE LADDER</a>
+        <a class="btn btn-ghost" href="../ladder/index.html">See the ladder</a>
       </section>
 
       <!-- who's online: a line each for everyone in game, in the web client and on the site (assets/presence.js);
            each server's own havoc9.org players open from its row in the table above -->
-      <h2 class="sub-title">WHO'S ONLINE</h2>
+      <h2 class="sub-title">Who's online</h2>
       <div class="presence-now" data-h9-presence="online"></div>
 
       <a href="https://discord.gg/b76pqqVsNY" target="_blank" rel="noopener" class="discord-cta">
@@ -182,7 +177,7 @@
           <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
         </svg>
         <div class="discord-text">
-          <span class="discord-label">JOIN THE COMMUNITY</span>
+          <span class="discord-label">Join the community</span>
           <span class="discord-name">Discord</span>
         </div>
       </a>
