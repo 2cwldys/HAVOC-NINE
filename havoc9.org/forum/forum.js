@@ -276,7 +276,8 @@
 
   function setTitle(text, label) {
     $("forumTitle").textContent = text;
-    if (label) $("forumLabel").textContent = label;
+    const small = $("forumLabel"); // the small line over the title: not on every page
+    if (label && small) small.textContent = label;
     document.title = text + " · Forum · HAVOC 9";
   }
 
