@@ -38,12 +38,15 @@ new g_state, g_left, g_done, g_economy = 1, g_minutes = 90;
 new g_ump[3];
 new Float:g_since;
 new bool:g_adding;
+new g_favour;                    // the side whose income alone is multiplied, 0 both
 new g_logwas;
 new g_win[3];
 // this match
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
+new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
+new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
-new g_last_minute;
+new g_last_minute, g_secs;
 new g_frames, Float:g_fsum, Float:g_fmax, Float:g_flast, g_slow, g_fw_frame;
 new g_mframes, Float:g_mfsum, Float:g_mfmax;
 
@@ -60,7 +63,7 @@ public native_filter(const name[], index, trap)
 public plugin_init()
 {
 	register_plugin("Strategy AI match", "1.0", "HAVOC 9");
-	register_concmd("amx_st_ai_match", "cmd_match", ADMIN_CFG, "[matches|stop] [economy] [minutes] - STRATEGY: AI commanders play whole matches against each other, for testing");
+	register_concmd("amx_st_ai_match", "cmd_match", ADMIN_CFG, "[matches|stop] [economy] [minutes] [side] - STRATEGY: AI commanders play whole matches against each other, for testing (side: only its income is multiplied)");
 	register_concmd("amx_st_ai_say", "cmd_say", ADMIN_CFG, "<1|2> <text> - STRATEGY: that side's umpire says it, as a person would (.command, .mutiny, .vote ...), for testing");
 	register_concmd("amx_st_ai_bare", "cmd_bare", ADMIN_CFG, "- STRATEGY: puts an entity without private data at every building, which froze the towers' search once (st_sphere.inc), for testing");
 	register_concmd("amx_st_ai_raid", "cmd_raid", ADMIN_CFG, "- STRATEGY: puts up to 4 bots of the other side in front of every finished MG tower, for testing the towers");
@@ -114,6 +117,8 @@ public cmd_match(id, level, cid)
 	g_economy = read_argc() > 2 ? clamp(str_to_num(a), 1, 20) : 1;
 	read_argv(3, a, charsmax(a));
 	g_minutes = read_argc() > 3 ? clamp(str_to_num(a), 5, 600) : 90;
+	read_argv(4, a, charsmax(a));
+	g_favour = read_argc() > 4 ? clamp(str_to_num(a), 0, 2) : 0;
 	g_done = 0;
 	g_win[0] = g_win[1] = g_win[2] = 0;
 	g_logwas = get_cvar_num("st_ai_log");
@@ -482,6 +487,11 @@ match_reset()
 	for (new s = 1; s <= 2; s++)
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
+		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
+	}
+	for (new b = 0; b <= ST_MAX_BUILDINGS; b++)
+	{
+		g_bwas[b] = false;
 	}
 	g_stalls = 0;
 	g_sig = -1;
@@ -501,8 +511,51 @@ zones_of(side)
 	return n;
 }
 
+/// The vehicles' crews and the buildings that fell in the last second.
+play_count()
+{
+	new list[64];
+	for (new s = 1; s <= 2; s++)
+	{
+		new n = st_vehicle_list(s, list, sizeof list);
+		for (new i = 0; i < n; i++)
+		{
+			new ent, type, vs, bool:alive, crew, Float:hp, Float:most;
+			if (list[i] != st_truck_ent(s) && st_vehicle_info(st_vehicle_of(list[i]), ent, type, vs, alive, crew, hp, most) && alive)
+			{
+				g_drv[s] += (crew & 1) ? 1 : 0;
+				g_gun[s] += (crew & 2) ? 1 : 0;
+			}
+		}
+	}
+	new n = min(st_building_max(), ST_MAX_BUILDINGS);
+	for (new b = 1; b <= n; b++)
+	{
+		new side, ent, kind, bool:alive, bool:ready;
+		if (!st_building_info(b, side, ent, kind, alive, ready))
+		{
+			continue;
+		}
+		if (g_bwas[b] && !alive && (side == 1 || side == 2))
+		{
+			g_lost[side]++;
+			say_all("side %d lost a building (kind %d)", side, kind);
+		}
+		g_bwas[b] = alive;
+	}
+}
+
+public st_mark_placed(side, slot, kind, Float:origin[3])
+{
+	if (g_state == TT_PLAY && (side == 1 || side == 2) && kind == ST_MARK_ATTACK)
+	{
+		g_marks[side]++;
+	}
+}
+
 play_second(Float:now)
 {
+	play_count();
 	new secs = st_play_seconds(), sig = 0;
 	for (new s = 1; s <= 2; s++)
 	{
@@ -520,6 +573,7 @@ play_second(Float:now)
 		g_sig_at = now;
 		say_all("STALL: nothing happened for %d s (zones %d:%d, pools %d:%d)", TT_STALL, zones_of(1), zones_of(2), st_pool_get(1), st_pool_get(2));
 	}
+	g_secs = secs;
 	if (secs / 60 != g_last_minute)
 	{
 		g_last_minute = secs / 60;
@@ -546,7 +600,7 @@ public st_match_won(winner, reasons)
 	g_done++;
 	g_left--;
 	g_win[clamp(winner, 0, 2)]++;
-	new secs = st_play_seconds();
+	new secs = g_secs;
 	say_all("SUMMARY match %d: winner %d (reasons %d) after %d:%02d, stalls %d, frame %.1f ms mean, %.0f worst, %d over 50 ms", g_done, winner, reasons,
 		secs / 60, secs % 60, g_stalls, g_frames ? g_fsum / float(g_frames) : 0.0, g_fmax, g_slow);
 	for (new s = 1; s <= 2; s++)
@@ -554,6 +608,7 @@ public st_match_won(winner, reasons)
 		say_all("SUMMARY side %d: placed %d, researched %d, squads %d, vehicles ordered %d built %d lost %d, zones at the most %d now %d, buildings standing %d, kills %d, operations %d won %d failed %d, no place or target %d",
 			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
 			st_building_count(s), g_kills[s], st_ai_state(s, 4), st_ai_state(s, 5), st_ai_state(s, 6), st_ai_state(s, 7));
+		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
 	}
 	go(TT_OVER);
 }
@@ -583,6 +638,10 @@ public ev_death()
 		if (s == 1 || s == 2)
 		{
 			g_kills[s]++;
+			if (st_vehicle_seat(k))
+			{
+				g_seatk[s]++;
+			}
 		}
 	}
 }
@@ -590,7 +649,7 @@ public ev_death()
 /// Every income tick times the economy (refunds and prices stay as they are: only small sums count as income).
 public st_pool_changed(side, pool, delta)
 {
-	if (g_state != TT_PLAY || g_economy < 2 || g_adding || delta <= 0 || delta > 80)
+	if (g_state != TT_PLAY || g_economy < 2 || g_adding || delta <= 0 || delta > 80 || (g_favour && side != g_favour))
 	{
 		return;
 	}

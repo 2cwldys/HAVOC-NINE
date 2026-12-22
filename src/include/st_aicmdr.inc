@@ -26,7 +26,8 @@
 #define ST_AIW_DEPOT      7
 #define ST_AIW_FORWARD    8     // a barracks toward the front: shorter walks
 #define ST_AIW_BARRICADE  9
-#define ST_AIW_KINDS      9
+#define ST_AIW_RADAR      10    // the Radar Mast: once its Research Lab stands (the plugin looks)
+#define ST_AIW_KINDS      10
 
 /* ---- an operation's stages ----------------------------------------------------------------------------------------------- */
 
@@ -194,7 +195,37 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 		}
 		return 60 + danger;
 	}
+	if (want == ST_AIW_RADAR)
+	{
+		if (have > 0 || refineries < 2)
+		{
+			return 0;
+		}
+		return 300;
+	}
 	return 0;
+}
+
+/**
+ * Whether the AI pays for a forced respawn wave: enough of its players wait for it to matter, and it matters now.
+ *   waiting   its dead who wait      living   its players alive      spare   its credits past the reserve and the price
+ *   danger    0 to 100               attacking   its attack is under way
+ */
+stock bool:StAi_ForceWave(waiting, living, spare, danger, bool:attacking)
+{
+	if (spare < 0 || waiting < 5)
+	{
+		return false;
+	}
+	if (waiting * 2 < living)
+	{
+		return false;    // the next free wave is soon enough
+	}
+	if (danger >= 40)
+	{
+		return true;
+	}
+	return attacking && spare >= 600;
 }
 
 /**
@@ -540,10 +571,14 @@ stock StAi_KeepBack(difficulty)
 	return 0;
 }
 
-/// The most vehicles a difficulty keeps.
-stock StAi_VehicleMost(difficulty, bots, cap)
+/// The most vehicles a difficulty keeps; credits that lie about buy some more.
+stock StAi_VehicleMost(difficulty, bots, cap, pool)
 {
 	new n = 2 + difficulty * 2;
+	if (pool > 2500)
+	{
+		n += StAi_Min((pool) / 2500, 4);
+	}
 	n = StAi_Min(n, (bots) / 3 + 1);
 	if (cap > 0)
 	{

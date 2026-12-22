@@ -406,6 +406,11 @@ public task_tick()
 			}
 			continue;
 		}
+		if (is_user_bot(id) && g_pts[id] * 3 >= g_most[id] && !st_vehicle_seat(id) && !in_mech(id))
+		{
+			up(id);   // out of the seat again: a bot does not switch it itself
+			continue;
+		}
 		new Float:hp;
 		pev(id, pev_health, hp);
 		if (hp < g_hp[id])

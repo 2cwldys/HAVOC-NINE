@@ -187,16 +187,16 @@ new bool:g_hints_off[ST_SLOTS], Float:g_hint_at[ST_SLOTS], g_hint_last[ST_SLOTS]
 new g_mkind[3][3], Float:g_mat[3][3][3];
 new g_cworst[SA_JOBS + 2], g_csum[SA_JOBS + 2], g_ccount[SA_JOBS + 2];   // cost_note's
 new Float:g_farok[3];              // from when one builder may be sent far away again
-new g_hung[3];                      // men walked back from a corner they hung on
+new g_omid[3], g_hung[3], g_hops[3];           // men walked back from a corner they hung on, and moved on from one
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
 new g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh;
-new g_maxplayers, bool:g_core = true;
+new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
-new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "depot", "forward barracks", "barricade" };
+new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "depot", "forward barracks", "barricade", "radar mast" };
 new const g_kkind[ST_AIW_KINDS + 1] = { 0, ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_TOWER, ST_KIND_LAB, ST_KIND_FACTORY,
-	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER };
+	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR };
 new const g_opname[][] = { "no operation", "gathering", "flanking", "attacking", "falling back" };
 new const g_rolename[][] = { "free", "attack", "flank", "reserve", "build", "driver", "gunner", "truck" };
 
@@ -219,6 +219,7 @@ public native_filter(const name[], index, trap)
 	{
 		g_core = false;
 	}
+	g_missing = true;   // its answer is 0, which several of them mean as "done": see lance_at
 	return PLUGIN_HANDLED;
 }
 
@@ -741,6 +742,7 @@ job(side, what, Float:now)
 		case SA_J_SQUADS:
 		{
 			squad_job(side);
+			wave_job(side);
 		}
 		case SA_J_VEHICLES:
 		{
@@ -825,7 +827,7 @@ side_begin(side)
 	{
 		g_count[side][i] = 0;
 	}
-	g_hung[side] = 0;
+	g_hung[side] = g_hops[side] = 0;
 	g_farok[side] = 0.0;
 	st_mark_clear(side);   // a human's old marks would draw the artillery's fire
 	ailog(side, "the AI commands: %d credits, net %d points %d links", st_pool_get(side), g_nn, g_nl);
@@ -1203,7 +1205,7 @@ choose_want(side, Float:now)
 	new minutes = st_play_seconds() / 60, pool = st_pool_get(side);
 	for (new w = 1; w <= ST_AIW_KINDS; w++)
 	{
-		if (now < g_wblock[side][w])
+		if (now < g_wblock[side][w] || (w == ST_AIW_RADAR && g_lab[side] < 1))
 		{
 			continue;
 		}
@@ -1659,6 +1661,27 @@ research_job(side)
 
 /* ---- squads ------------------------------------------------------------------------------------------------------------------- */
 
+/// The commander's respawn wave (.forcewave, st_forcewave), when half the side lies dead and it is needed now.
+wave_job(side)
+{
+	new cost, left, waiting, living = 0;
+	if (!st_force_wave_state(side, cost, left, waiting))
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_user_alive(id) && st_side(id) == side)
+		{
+			living++;
+		}
+	}
+	if (StAi_ForceWave(waiting, living, purse(side, 700) - cost, g_danger[side], g_op[side] == ST_AIO_GO) && st_force_wave(side))
+	{
+		ailog(side, "calls a respawn wave (%d waited, %d alive, danger %d, pool %d)", waiting, living, g_danger[side], st_pool_get(side));
+	}
+}
+
 squad_job(side)
 {
 	new alive, queued, most, cost, size;
@@ -1671,7 +1694,8 @@ squad_job(side)
 	{
 		rank += 150;
 	}
-	if (purse(side, rank) >= cost && st_ai_squad(side) == ST_SQUAD_OK)
+	g_missing = false;
+	if (purse(side, rank) >= cost && st_ai_squad(side) == ST_SQUAD_OK && !g_missing)
 	{
 		g_count[side][2]++;
 		ailog(side, "orders a squad (%d of %d soldiers, pool %d)", alive, most, st_pool_get(side));
@@ -1885,7 +1909,7 @@ vehicle_orders(side, Float:now)
 			return;
 		}
 	}
-	new most = StAi_VehicleMost(difficulty(side), g_bots[side], get_cvar_num("st_veh_max"));
+	new most = StAi_VehicleMost(difficulty(side), g_bots[side], get_cvar_num("st_veh_max"), st_pool_get(side));
 	if (st_pool_get(side) > 1500)
 	{
 		most = min(most + 3, max(get_cvar_num("st_veh_max"), 1));   // credits to spare
@@ -1924,7 +1948,8 @@ vehicle_orders(side, Float:now)
 			copy(bname, charsmax(bname), name);
 		}
 	}
-	if (best && purse(side, bs + 60) >= bcost && st_ai_order(side, best) == ST_FAC_OK)
+	g_missing = false;
+	if (best && purse(side, bs + 60) >= bcost && st_ai_order(side, best) == ST_FAC_OK && !g_missing)
 	{
 		g_count[side][3]++;
 		ailog(side, "orders a %s (%d credits, score %d; %d vehicles)", bname, bcost, bs, g_vn[side]);
@@ -2103,10 +2128,14 @@ op_pick(side)
 				worth = 110;
 				copy(name, charsmax(name), "the enemy Research Lab");
 			}
+			case ST_BLD_RADAR:
+			{
+				worth = 90;
+				copy(name, charsmax(name), "the enemy Radar Mast");
+			}
 			case ST_BLD_SENTRY, ST_BLD_PAD:
 			{
-				worth = 10;   // they count for the win as every building does: last
-				copy(name, charsmax(name), "an enemy post");
+				continue;   // they do not count for the win (13.1): shot when met, never a plan of their own
 			}
 			default:
 			{
@@ -2213,7 +2242,7 @@ bool:op_done(side)
 /// The operation's force: how many are in it, how many at its rally point, how many of the flank at theirs.
 op_measure(side)
 {
-	new have = 0, near = 0, flank = 0, fnear = 0;
+	new have = 0, near = 0, flank = 0, fnear = 0, mid = 0;
 	for (new i = 0; i < g_un[side]; i++)
 	{
 		new e = g_ul[side][i], role = g_role[e], w = 1;
@@ -2254,8 +2283,10 @@ op_measure(side)
 		{
 			near += w;
 		}
+		mid += flat(o, g_orally[side]) < 5000.0 ? w : 0;
 	}
 	g_ohave[side] = have;
+	g_omid[side] = mid;
 	g_ofl[side] = flank;
 	g_onear[side] = g_op[side] == ST_AIO_SPLIT ? fnear : near;
 }
@@ -2265,7 +2296,8 @@ op_stage(side, stage)
 	new was = g_op[side];
 	g_op[side] = stage;
 	g_osince[side] = get_gametime();
-	ailog(side, "%s: %s (force %d, %d near, need %d; flank %d)", g_oname[side], g_opname[stage], g_ohave[side], g_onear[side], g_oneed[side], g_ofl[side]);
+	ailog(side, "%s: %s (force %d, %d near, %d within 5000, need %d; flank %d; so far %d walked back, %d moved on)", g_oname[side], g_opname[stage], g_ohave[side], g_onear[side],
+		g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side]);
 	if (stage == ST_AIO_GO)
 	{
 		g_ostart[side] = max(g_ohave[side], 1);
@@ -2839,6 +2871,12 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 		g_rarg[e] = 0;
 		return false;
 	}
+	if (g_slev[e] >= 3 && hop(side, e, o))
+	{
+		g_ssince[e] = now;
+		g_slev[e] = 0;
+		return false;
+	}
 	new Float:to[3], bool:last;
 	if (flat(o, home) < 3000.0)
 	{
@@ -2858,12 +2896,79 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 	return true;
 }
 
+/// The last help for a unit that neither a nearer goal nor the walk back got loose: some way further down its road, while no person and no
+/// enemy is near enough to see it. false when there is no place, or somebody would see it.
+bool:hop(side, e, const Float:o[3])
+{
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_connected(p) && !is_user_bot(p) && is_user_alive(p))
+		{
+			new Float:q[3];
+			pev(p, pev_origin, q);
+			if (flat(q, o) < 3500.0)
+			{
+				return false;
+			}
+		}
+	}
+	new s, order, Float:pt[3], groups;
+	if (!st_unit_info(e, s, order, pt, groups))
+	{
+		return false;
+	}
+	new f = g_role[e] == SA_R_RES ? SA_F_DEF + side - 1 : SA_F_OP + side - 1;
+	if (!g_fready[f])
+	{
+		return false;
+	}
+	new n = node_near(o), Float:low[3], Float:at[3], tr = create_tr2(), bool:done = false;
+	pev(e, pev_absmin, low);
+	for (new i = 0; n && i < 12 && !done; i++)
+	{
+		n = field_next(f, n);
+		if (!n || i < 2)
+		{
+			continue;
+		}
+		node_at(n, at);
+		at[0] += random_float(-120.0, 120.0);
+		at[1] += random_float(-120.0, 120.0);
+		at[2] += 60.0;
+		new Float:down[3];
+		down = at;
+		down[2] -= 260.0;
+		engfunc(EngFunc_TraceHull, at, down, DONT_IGNORE_MONSTERS, HULL_HUMAN, e, tr);
+		new Float:frac;
+		get_tr2(tr, TR_flFraction, frac);
+		if (get_tr2(tr, TR_StartSolid) || get_tr2(tr, TR_AllSolid) || frac >= 1.0 || get_tr2(tr, TR_pHit) > 0)
+		{
+			continue;
+		}
+		get_tr2(tr, TR_vecEndPos, at);
+		at[2] += 1.0 - 36.0 + (o[2] - low[2]);   // the floor there, and its own origin over its feet
+		new Float:still[3];
+		engfunc(EngFunc_SetOrigin, e, at);
+		set_pev(e, pev_velocity, still);
+		g_sat[e][0] = at[0];
+		g_sat[e][1] = at[1];
+		g_rarg[e] = g_role[e] == SA_R_BUILD ? g_rarg[e] : 0;
+		done = true;
+	}
+	free_tr2(tr);
+	if (done)
+	{
+		g_hops[side]++;
+	}
+	return done;
+}
+
 /// What one unit should be doing now. true when it was told something.
 bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 {
 	new Float:at[3], Float:o[3], Float:none[3], role = g_role[e];
 	pev(e, pev_origin, o);
-	if (e > g_maxplayers && (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_DRIVE) && unstick(e, i, side, now, home))
+	if ((role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || (role == SA_R_DRIVE && e > g_maxplayers)) && !(e <= g_maxplayers && st_vehicle_seat(e)) && unstick(e, i, side, now, home))
 	{
 		return false;
 	}
@@ -3351,7 +3456,8 @@ lance_job(side, Float:now)
 
 bool:lance_at(side, const Float:at[3], const what[])
 {
-	if (st_ai_lance(side, at) != ST_LANCE_OK)
+	g_missing = false;
+	if (st_ai_lance(side, at) != ST_LANCE_OK || g_missing)
 	{
 		return false;
 	}
@@ -3588,8 +3694,8 @@ public cmd_status(id, level, cid)
 			len += formatex(line[len], charsmax(line) - len, " %s %d", g_rolename[r], roles[r]);
 		}
 		console_print(id, "[ST AI]   units %d:%s; vehicles %d", g_un[side], line, g_vn[side]);
-		console_print(id, "[ST AI]   so far: placed %d, researched %d, squads %d, vehicles %d, operations %d (won %d, failed %d), stalls %d, men freed %d",
-			g_count[side][0], g_count[side][1], g_count[side][2], g_count[side][3], g_count[side][4], g_count[side][5], g_count[side][6], g_count[side][7], g_hung[side]);
+		console_print(id, "[ST AI]   so far: placed %d, researched %d, squads %d, vehicles %d, operations %d (won %d, failed %d), stalls %d, men walked back %d, moved on %d",
+			g_count[side][0], g_count[side][1], g_count[side][2], g_count[side][3], g_count[side][4], g_count[side][5], g_count[side][6], g_count[side][7], g_hung[side], g_hops[side]);
 	}
 	new line[190], len = 0;
 	for (new i = 0; i < SA_JOBS + 2; i++)

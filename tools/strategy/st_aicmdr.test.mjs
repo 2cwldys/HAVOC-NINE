@@ -151,7 +151,24 @@ test("a request is granted when the pool keeps its reserve and the urgent buildi
 test("difficulty: faster, richer in vehicles, less lying about", () => {
   assert.ok(R.StAi_ThinkTenths(1) > R.StAi_ThinkTenths(2) && R.StAi_ThinkTenths(2) > R.StAi_ThinkTenths(3));
   assert.ok(R.StAi_KeepBack(1) > R.StAi_KeepBack(3));
-  assert.ok(R.StAi_VehicleMost(3, 30, 12) > R.StAi_VehicleMost(1, 30, 12));
-  assert.equal(R.StAi_VehicleMost(3, 30, 2), 2);
-  assert.equal(R.StAi_VehicleMost(3, 0, 12), 1);
+  assert.ok(R.StAi_VehicleMost(3, 30, 12, 0) > R.StAi_VehicleMost(1, 30, 12, 0));
+  assert.equal(R.StAi_VehicleMost(3, 30, 2, 0), 2);
+  assert.equal(R.StAi_VehicleMost(3, 0, 12, 0), 1);
+  assert.ok(R.StAi_VehicleMost(2, 40, 20, 9000) > R.StAi_VehicleMost(2, 40, 20, 500), "credits that lie about buy more vehicles");
+});
+
+test("a Radar Mast once two refineries stand, one and no more", () => {
+  assert.equal(score(R.ST_AIW_RADAR, { ...start, refineries: 1 }), 0);
+  assert.ok(score(R.ST_AIW_RADAR, { ...start, refineries: 2 }) > 0);
+  assert.equal(score(R.ST_AIW_RADAR, { ...start, refineries: 4, have: { 10: 1 } }), 0);
+});
+
+test("a forced wave is paid for when half the side lies dead and it is needed", () => {
+  assert.equal(R.StAi_ForceWave(10, 8, 100, 60, false), true, "the base is pressed");
+  assert.equal(R.StAi_ForceWave(10, 8, 100, 0, false), false, "nothing happens: the next free wave will do");
+  assert.equal(R.StAi_ForceWave(10, 8, 900, 0, true), true, "an attack under way and money to spare");
+  assert.equal(R.StAi_ForceWave(10, 8, 100, 0, true), false);
+  assert.equal(R.StAi_ForceWave(3, 1, 900, 100, true), false, "three men are no wave");
+  assert.equal(R.StAi_ForceWave(6, 25, 900, 100, true), false);
+  assert.equal(R.StAi_ForceWave(20, 2, -1, 100, true), false, "never into the reserve");
 });
