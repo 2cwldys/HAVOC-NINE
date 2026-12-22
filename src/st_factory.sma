@@ -105,7 +105,7 @@ new g_cv_refit_time, g_cv_refit_part, g_cv_refit_refund, g_cv_depot, g_cv_truck_
 new g_cv_rearm; // st_vehicles' st_veh_rearm: percent of a full load a second a depot's or a factory's pad gives (8.9.4)
 new g_cv_tiers, g_cv_win_truck;
 new g_cv_who, g_cv_per, g_cv_cool, g_cv_reach, g_cv_cust_ok, g_cv_refit_ok, g_cv_tankcap;
-new g_cv_allow, g_cv_allow1, g_cv_allow2, g_cv_cscale;   // which vehicles a map offers (st_veh_allow, _1, _2), and the price of all
+new g_cv_allow, g_cv_allow1, g_cv_allow2, g_cv_allow3, g_cv_allow4, g_cv_cscale;   // which vehicles a map offers (st_veh_allow, _1 .. _4), and the price of all
 new g_cv_ccost[ST_CHASSIS + 1], g_cv_ccap[ST_CHASSIS + 1];   // a chassis's price multiplier (st_veh_cost_<key>) and its cap a side (st_veh_max_<key>)   // open buying (8.2): st_factory_who, _per_player, _cooldown, _reach
 new g_fw_requested, g_fw_built;
 
@@ -249,6 +249,8 @@ public plugin_init()
 	g_cv_allow       = register_cvar("st_veh_allow",           "all");
 	g_cv_allow1      = register_cvar("st_veh_allow1",          "");
 	g_cv_allow2      = register_cvar("st_veh_allow2",          "");
+	g_cv_allow3      = register_cvar("st_veh_allow3",          "");      // (sides 3 and 4, when they play)
+	g_cv_allow4      = register_cvar("st_veh_allow4",          "");
 	g_cv_cscale      = register_cvar("st_veh_cost_scale",      "1.0");   // the price of every design, times this (0.5 half, 2 twice)
 	for (new c = 1; c <= ST_CHASSIS; c++)
 	{
@@ -611,7 +613,7 @@ St_ChassisKey(c, out[], len)
 	}
 }
 
-/// Whether the map offers a chassis to a side: its st_veh_allow1 / 2 when that is not empty, else st_veh_allow.
+/// Whether the map offers a chassis to a side: its st_veh_allow1 .. 4 when that is not empty, else st_veh_allow.
 bool:chassis_offered(side, c)
 {
 	if (!tech_offered(side, St_ChassisNeeds(c)))
@@ -621,7 +623,7 @@ bool:chassis_offered(side, c)
 	new list[96];
 	if (St_IsSide(side))
 	{
-		get_pcvar_string(side == 1 ? g_cv_allow1 : g_cv_allow2, list, charsmax(list));
+		get_pcvar_string(side == 1 ? g_cv_allow1 : side == 2 ? g_cv_allow2 : side == 3 ? g_cv_allow3 : g_cv_allow4, list, charsmax(list));
 		trim(list);
 	}
 	else
