@@ -8391,6 +8391,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_bots_free              1          slots kept empty for people to join
  st_bots_join_gap          0.2        seconds between bots put on their sides;
                                       0: the match mode's own
+ st_bot_classes            1          each side's bots are a mix of classes
+                                      within st_class_limits, people first;
+                                      0: all as tsm_bot_class says
  st_empty_reset            60         a match with no person left is
                                       cancelled after this many seconds;
                                       0: never

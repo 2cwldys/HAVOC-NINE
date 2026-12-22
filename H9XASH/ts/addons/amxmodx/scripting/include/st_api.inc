@@ -476,6 +476,12 @@ native st_kit_armour(id);
 /** The seconds a player has played class cls (tsm_classN, 1 and up) this match, alive in ST_PHASE_PLAY. For ranking. */
 native st_class_time(id, cls);
 
+/**
+ * A living player becomes class cls (tsm_classN, 1 and up) in place, with its health, kit, tools and model: before play, or at an Armory of
+ * its side, as the loadout window's Apply does. 1 when it did; 0 for a full class, or anywhere else (tsm_set_class before a spawn then).
+ */
+native st_class_now(id, cls);
+
 /** A player was armed in Strategy as class cls (tsm_classN) on side 1 or 2: at the match going live and at each respawn. For ranking. */
 forward st_class_played(id, cls, side);
 

@@ -17,6 +17,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <tsm_api>
 #include <st_api>
 
 #pragma semicolon 1
@@ -56,6 +57,7 @@ new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held 
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
 new g_last_minute, g_secs;
+new g_armed_as[33 + 32];
 new g_frames, Float:g_fsum, Float:g_fmax, Float:g_flast, g_slow, g_fw_frame;
 new g_mframes, Float:g_mfsum, Float:g_mfmax;
 
@@ -519,6 +521,46 @@ match_reset()
 	g_fsum = g_fmax = g_mfsum = g_mfmax = 0.0;
 }
 
+/// The class a player was last armed as: the body, the kit and the record must agree (st_bot_classes).
+public tsm_armed(id)
+{
+	if (id >= 1 && id < sizeof g_armed_as)
+	{
+		g_armed_as[id] = tsm_class_of(id);
+	}
+}
+
+/// The bots' classes a side, and how many living bots wear another class than the record (the scoreboard) says, or hold no gun.
+say_classes()
+{
+	new most = get_maxplayers(), n[3][10], odd = 0, bare = 0, clip, ammo;
+	for (new id = 1; id <= most; id++)
+	{
+		if (!is_user_connected(id) || !is_user_bot(id))
+		{
+			continue;
+		}
+		new s = st_side(id), c = tsm_class_of(id);
+		if (s < 1 || s > 2 || c < 0 || c > 9)
+		{
+			continue;
+		}
+		n[s][c]++;
+		if (is_user_alive(id) && !st_vehicle_seat(id))
+		{
+			odd += g_armed_as[id] != c ? 1 : 0;
+			new w = get_user_weapon(id, clip, ammo);
+			bare += (w <= 0 || w == 36) ? 1 : 0;
+		}
+	}
+	for (new s = 1; s <= 2; s++)
+	{
+		say_all("classes side %d: Assault %d Engineer %d Marksman %d Heavy %d Breacher %d Medic %d Officer %d Recon %d Mech %d none %d", s, n[s][1],
+			n[s][2], n[s][3], n[s][4], n[s][5], n[s][6], n[s][7], n[s][8], n[s][9], n[s][0]);
+	}
+	say_all("classes: %d living bots armed as another class than their record, %d with empty hands", odd, bare);
+}
+
 zones_of(side)
 {
 	new n = 0, most = st_zone_count();
@@ -619,6 +661,7 @@ play_second(Float:now)
 			g_kills[1], g_kills[2], g_mframes ? g_mfsum / float(g_mframes) : 0.0, g_mfmax);
 		g_mframes = 0;
 		g_mfsum = g_mfmax = 0.0;
+		say_classes();
 	}
 	if (secs >= g_minutes * 60)
 	{

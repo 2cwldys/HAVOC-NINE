@@ -212,7 +212,8 @@ BOTS AND AI
 -----------
 
  * RCBots: st_bots (63) with st_bots_free (1) slots left empty; a bot leaves as each person joins and comes back as he
-   leaves (it sets tsm_bots; st_bots -1 leaves tsm_bots to you). Fewer: st_bots 16. 63 bots cost server and client
+   leaves (it sets tsm_bots; st_bots -1 leaves tsm_bots to you). They play a mix of classes within st_class_limits, with
+   a place of every class kept for people (st_bot_classes 1; 0: all as tsm_bot_class says). Fewer: st_bots 16. 63 bots cost server and client
    time; lower it on a weak machine. They play the zones and objectives, build frames (they hold E),
    clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
    spectators. They never vote or command.

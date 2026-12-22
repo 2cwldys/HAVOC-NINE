@@ -42,6 +42,105 @@ stock St_EmptyStep(waited, running, people, testing, after)
 	return waited + 1;
 }
 
+// THE BOTS' CLASSES (st_bot_classes, docs\STRATEGY.txt 10.5), tsm_class1 to 8: Assault, Combat Engineer, Marksman, Heavy, Breacher, Medic,
+// Officer, Recon.
+#define ST_BC_COUNT 8
+
+/// A class's share of a side's bots in percent; the Assault takes whoever is left, the Officer is left to people.
+stock St_BotClassShare(cls)
+{
+	if (cls == 2)
+	{
+		return 18;   // Combat Engineers: builders, vehicle crews, repairs
+	}
+	if (cls == 4 || cls == 5 || cls == 6)
+	{
+		return 11;   // Heavies, Breachers (demolition charges), Medics
+	}
+	if (cls == 3 || cls == 8)
+	{
+		return 5;    // Marksmen, Recon
+	}
+	return 0;
+}
+
+/// How many of a side's bots should play a class. cap: the class's limit (0 none, below 0 not played); people: on the side; held: people
+/// who play it. While people are on the side one place of a capped class stays open for them beside those they hold.
+stock St_BotClassWant(cls, bots, cap, people, held)
+{
+	new want = (bots * St_BotClassShare(cls) + 50) / 100;
+	if (cap < 0)
+	{
+		return 0;
+	}
+	if (cap > 0)
+	{
+		new room = cap - held;
+		if (people > 0)
+		{
+			room--;
+		}
+		if (want > room)
+		{
+			want = room;
+		}
+	}
+	if (want < 0)
+	{
+		want = 0;
+	}
+	return want;
+}
+
+/// The k-th class filled (0 first): Engineer, Medic, Heavy, Breacher, Marksman, Recon; 0 past the last.
+stock St_BotClassOrder(k)
+{
+	if (k == 0)
+	{
+		return 2;
+	}
+	if (k == 1)
+	{
+		return 6;
+	}
+	if (k == 2)
+	{
+		return 4;
+	}
+	if (k == 3)
+	{
+		return 5;
+	}
+	if (k == 4)
+	{
+		return 3;
+	}
+	if (k == 5)
+	{
+		return 8;
+	}
+	return 0;
+}
+
+/// The class a bot of class cls should play next: its own while the side does not have too many of it, else (or for an Assault, or a bot
+/// with none) the first class in the order that is short, else the Assault. have and want: by class, this side's bots (it included).
+stock St_BotClassNext(cls, have[], want[])
+{
+	if (cls >= 2 && cls <= ST_BC_COUNT && have[cls] <= want[cls])
+	{
+		return cls;
+	}
+	for (new k = 0; k < 6; k++)
+	{
+		new c = St_BotClassOrder(k);
+		if (c != cls && have[c] < want[c])
+		{
+			return c;
+		}
+	}
+	return 1;
+}
+
 /// How readily a bot is taken out (the highest goes): on no side first, then the bigger side's, then on foot, then dead.
 stock St_BotLeaveScore(side, mine, other, aboard, alive)
 {

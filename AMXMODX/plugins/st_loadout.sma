@@ -169,6 +169,7 @@ public plugin_natives()
 	register_native("st_kit_gadget",    "nat_kit_gadget");
 	register_native("st_kit_armour",    "nat_kit_armour");
 	register_native("st_class_time",    "nat_class_time");
+	register_native("st_class_now",     "nat_class_now");
 }
 
 /// ts_strategy's and ts_matchmode's natives may be missing: the plugin then stays inert. st_building_info is asked of the core.
@@ -2460,6 +2461,13 @@ public nat_class_time(plugin, params)
 		return 0;
 	}
 	return g_class_secs[id][c];
+}
+
+/// st_class_now(id, cls): class_now for the plugin that gives the bots their classes (st_bots).
+public nat_class_now(plugin, params)
+{
+	new id = get_param(1);
+	return (active() && valid_id(id) && class_now(id, get_param(2))) ? 1 : 0;
 }
 
 /* ---- the Strategy window's Loadout and Spawn tabs, and the Armory's and the barracks' context rows (st_menu, STRATEGY 15.8) ---- */

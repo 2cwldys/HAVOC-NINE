@@ -2008,6 +2008,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   Strategy sets these at the countdown, in its own st_class_limits. The match-mode tiers then add to them as
   usual, but only to a cap above 0. The Assault is never capped, whatever the lists say: its row in the class
   list reads "no limit".
+  THE BOTS' CLASSES (st_bot_classes 1; not yet run live). Each side's bots are a mix, about 18 in 100 Combat Engineers, 11 each Medics,
+  Heavies and Breachers, 5 each Marksmen and Recon, the rest Assault, within the caps above. On a side of 32 bots: 6, 4, 4, 4, 2, 2 and
+  10. No bot is an Officer. People go first: with a person on the side one place of every capped class stays open, and when people take
+  it a bot of that class changes at its next respawn. A class changes only before play or between two lives, so the body, the kit and
+  the scoreboard agree. What the bots do with it: Engineers build at twice the pace, and the AI commander sends them to the frames
+  first; Medics heal with the medpack (st_medpack_bots); Breachers plant their kit's demolition charges on enemy buildings they stand
+  at; Heavies carry the Red Laser MG42. A bot Heavy is not given the rocket launcher: rcbot aims it at players and turrets only, and
+  only with an M60 beside it. 0: every bot plays the class tsm_bot_class names, as in the other modes; that cvar is never changed.
 
 
 11. RESPAWNING
@@ -3414,10 +3422,12 @@ countdown.
   cl_h9_st_notices_sound       1      a soft sound for each new notice, by its priority
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
 
-18.10c Bots (st_bots.amxx; both live)
+18.10c Bots (st_bots.amxx; all live)
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
   st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
+  st_bot_classes               1      each side's bots are a mix of classes within st_class_limits, people first (10.5); 0: every bot plays what
+                                      tsm_bot_class says
   st_empty_reset               60     a match with no person connected (players, spectators and those still connecting count; HLTV does
                                       not) is cancelled (amx_match_cancel) after this many seconds: a clean lobby, where bots alone wait
                                       for a person. Never during an AI against AI test. 0: never

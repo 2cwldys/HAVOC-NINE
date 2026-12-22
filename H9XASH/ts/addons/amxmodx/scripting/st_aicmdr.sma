@@ -2588,7 +2588,8 @@ role_job(side, Float:now)
 			freeb++;
 		}
 	}
-	// builders: the free bots nearest the frames
+	// builders: the free bots nearest the frames, a Combat Engineer (who builds twice as fast) before others not 4000 units nearer
+	new engineer = tsm_class_of_perk(TSM_PERK_ENGINEER);
 	new want = StAi_BuilderSize(g_frn[side], bots);
 	for (new k = 0; k < g_frn[side] && builders < want; k++)
 	{
@@ -2608,7 +2609,7 @@ role_job(side, Float:now)
 		pev(fr, pev_origin, fo);
 		while (at_it < 2 && builders < want)
 		{
-			new best = -1, Float:bd = 0.0;
+			new best = -1, Float:bd = 0.0, Float:bs = 0.0;
 			for (new i = 0; i < m; i++)
 			{
 				new e = movable[i];
@@ -2623,10 +2624,12 @@ role_job(side, Float:now)
 				{
 					continue;   // a walk of minutes: one who comes nearer does it, or a single one now and then
 				}
-				if (best < 0 || d < bd)
+				new Float:score = (engineer > 0 && tsm_class_of(e) == engineer) ? d - 4000.0 : d;
+				if (best < 0 || score < bs)
 				{
 					best = i;
 					bd = d;
+					bs = score;
 				}
 			}
 			if (best < 0)
