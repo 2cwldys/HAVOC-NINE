@@ -2809,17 +2809,19 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * MEASURED, 2026-12-22, h9_st_rustwater, 40 bots, two matches of 11 minutes, one side with the duties and the other without, then the other way
     round: no better. Badly hurt men well again: 21 with, 18 without (after 8.9 s and 20.3 s); badly hurt men lost: 97 and 82; zones equal. 19 of
     the 27 ways to a wounded man were cut off by another order: st_aicmdr looked at st_duty_has only when it listed its units. It asks before every
-    order now; not run again since. No repair was ever begun there: hardly anything stood damaged.
+    order now; not run again since. No repair was ever begun there: one thing in 22 minutes fell below the 75 percent that counted then, one enemy
+    in sight sent the Engineer away, 25 seconds were too short for a truck, and a lost track was not recognised. Mended since, not tried in a game.
   * A bot MEDIC goes to the wounded of his side, bots, AI soldiers and people alike: below 70 percent of their health, within 1500 units, the
     worst hurt and nearest first, a person before a bot. He heals with the medpack by a person's rules (10.3) until the other has 90 percent
     or his charges are gone. Almost there (350 units), a wounded bot or soldier who neither fights nor is under a player's order stands still
     for him, 8 seconds at most. Nobody is sent where the side sees three enemies or more round the wounded.
   * A bot COMBAT ENGINEER goes to a vehicle that stands still below 75 percent of its health or with a track off, or to such a building or
-    sentry, within 1200 units, one with a crew first, two Engineers at one thing at most, none where the side sees an enemy near. He works
-    with strokes of the Sapper's Torch at a person's pace and reach, and not while he shoots.
+    sentry, within 1200 units, one with a crew first, two Engineers at one thing at most, none where the side sees two enemies near. With no
+    order, or one to defend or hold, he goes for anything below 95 percent within 2500 units. He works with strokes of the Sapper's Torch at
+    a person's pace and reach, not while he shoots, and stays until it is whole (120 seconds at most).
   * WHO HAS THE BOT: a player's order, then a duty, then the AI commander. A duty never takes a bot a player has the say over, one in a
     vehicle or on its way to one, one on the last 1500 units of an attack, one alone on guard, one that fights or is badly hurt itself. It
-    holds a bot 25 seconds at most and st_duty_share (25) percent of a side's bots and soldiers at once. Any other order ends it at once.
+    holds a bot 25 seconds at most (an Engineer at his work 120) and st_duty_share (25) percent of a side's bots and soldiers at once. Any other order ends it at once.
     st_duty_has(unit) answers 1 while it lasts, and st_aicmdr leaves the bot alone for so long.
   * It moves bots through st_units' orders only (move, hold, release) and knows of the enemy what the side sees, no more. st_duty 0: off.
   * SCOUTING (st_duty_scout 0, needs st_duty 1; not run live): a bot RECON goes to the zone, ore node or base nobody of his side has had in sight for

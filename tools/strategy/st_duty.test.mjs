@@ -82,15 +82,20 @@ test("the wounded: who is gone to, and who first", () => {
   assert.ok(h(40, 500, 0, 0, false) < h(40, 500, 0, 2, false), "the safer first");
 });
 
-test("what is damaged: a track off counts at any health, two Engineers at most, no enemy near", () => {
-  const m = D.St_DutyMend;
+test("what is damaged: a track off counts at any health, two Engineers at most, not with two enemies near", () => {
+  const m = (...a) => D.St_DutyMend(...a, false), idle = (...a) => D.St_DutyMend(...a, true);
   assert.equal(m(75, 100, 0, 0, false, false, 0), -1);
   assert.ok(m(100, 100, 0, 0, true, true, 0) >= 0);
-  assert.equal(m(40, 100, 0, 1, false, true, 0), -1);
+  assert.equal(m(40, 100, 0, D.ST_DUTY_MEND_FOES, false, true, 0), -1);
+  assert.ok(m(40, 100, 0, 1, false, true, 0) > m(40, 100, 0, 0, false, true, 0), "one enemy: the safer thing first");
   assert.equal(m(40, 100, 0, 0, false, true, D.ST_DUTY_MEND_CREW), -1);
   assert.equal(m(40, 1201, 0, 0, false, true, 0), -1);
   assert.ok(m(40, 500, 0, 0, false, true, 0) < m(40, 500, 0, 0, false, false, 0), "one with a crew first");
   assert.ok(m(40, 500, 0, 0, false, true, 0) < m(40, 500, 0, 0, false, true, 1), "one nobody works on first");
+  assert.ok(idle(94, 2500, 0, 0, false, false, 0) >= 0, "with nothing better to do he mends what is below 95 percent, farther off");
+  assert.equal(idle(95, 100, 0, 0, false, false, 0), -1);
+  assert.equal(idle(40, 2501, 0, 0, false, false, 0), -1);
+  assert.equal(m(94, 100, 0, 0, false, false, 0), -1, "not off an attack that is on its way");
 });
 
 test("how a duty ends", () => {
@@ -102,10 +107,16 @@ test("how a duty ends", () => {
   assert.equal(e({ charges: 0 }), D.ST_DE_EMPTY);
   assert.equal(e({ foes: 3 }), D.ST_DE_DANGER);
   assert.equal(e({ foes: 3, working: true }), D.ST_DE_GOES_ON, "a heal begun is ended");
-  for (const duty of [D.ST_DUTY_HEAL, D.ST_DUTY_MEND]) assert.equal(e({ duty, working: true, secs: 25 }), D.ST_DE_TIME, "25 seconds at most");
+  assert.equal(e({ working: true, secs: 25 }), D.ST_DE_TIME, "25 seconds at most");
+  assert.equal(e({ duty: D.ST_DUTY_MEND, secs: 25 }), D.ST_DE_TIME, "and for the way to what is damaged");
+  assert.equal(e({ duty: D.ST_DUTY_MEND, working: true, secs: 25 }), D.ST_DE_GOES_ON, "there he works on");
+  assert.equal(e({ duty: D.ST_DUTY_MEND, working: true, secs: D.ST_DUTY_MEND_SECS }), D.ST_DE_TIME);
+  const truck = 8000, second = 25 * 2; // st_repair_rate_vehicle, st_build_eng_rate: from three quarters to whole within one duty
+  assert.ok(D.ST_DUTY_SECS + truck * (D.ST_DUTY_MEND_TO - D.ST_DUTY_MEND_BELOW + 1) / 100 / second <= D.ST_DUTY_MEND_SECS);
   assert.equal(e({ duty: D.ST_DUTY_MEND, left: 100, track: true }), D.ST_DE_GOES_ON, "the track first");
   assert.equal(e({ duty: D.ST_DUTY_MEND, left: 98 }), D.ST_DE_DONE);
-  assert.equal(e({ duty: D.ST_DUTY_MEND, foes: 1 }), D.ST_DE_DANGER);
+  assert.equal(e({ duty: D.ST_DUTY_MEND, foes: 1 }), D.ST_DE_GOES_ON);
+  assert.equal(e({ duty: D.ST_DUTY_MEND, foes: 2, working: true }), D.ST_DE_DANGER);
   assert.equal(e({ duty: D.ST_DUTY_MEND, charges: 0 }), D.ST_DE_GOES_ON, "an Engineer has no charges");
 });
 
@@ -195,4 +206,11 @@ test("a sentry goes to a place the enemy is often seen near and that has none", 
   assert.equal(D.St_SentryWorth(9, 500, 0, 1), -1);
   assert.equal(D.St_SentryWorth(9, D.ST_LAY_FAR + 1, 0, 0), -1);
   assert.ok(D.St_SentryWorth(12, 500, 0, 0) > D.St_SentryWorth(3, 500, 0, 0));
+});
+
+test("the plugin reads the tracks' bits the game library publishes", () => {
+  const veh = fs.readFileSync(path.join(ROOT, "reTS", "dlls", "h9_vehicle.cpp"), "latin1"), sma = fs.readFileSync(path.join(ROOT, "src", "st_duty.sma"), "latin1");
+  assert.match(veh, /pev->vuser2\.y = .*\(m_iTracks & 3\) \* 64\)/);
+  assert.match(sma, /#define DU_TRACKS\s+\(64 \| 128\)/);
+  assert.match(sma, /track = \(floatround\(v\[1\]\) & DU_TRACKS\) != 0/);
 });

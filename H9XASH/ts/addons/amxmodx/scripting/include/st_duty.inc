@@ -33,6 +33,10 @@
 #define ST_DUTY_HEAL_FOES   3     // enemies seen round the wounded from which nobody is sent: the Medic would die beside him
 #define ST_DUTY_MEND_FAR    1200
 #define ST_DUTY_MEND_BELOW  75
+#define ST_DUTY_MEND_IDLE   95    // an Engineer with nothing better to do (no order, or one to defend or hold) mends whatever is below this
+#define ST_DUTY_MEND_IDLE_FAR 2500 // and goes this far for it
+#define ST_DUTY_MEND_FOES   2     // enemies seen round it from which nobody works there: one alone does not send him away
+#define ST_DUTY_MEND_SECS   120   // the longest he works on one thing once he is there: a truck has 8000 points, he mends 50 a second
 #define ST_DUTY_MEND_TO     98
 #define ST_DUTY_MEND_CREW   2     // Engineers at one vehicle or building
 #define ST_DUTY_HIGH        400   // up or down: a floor away is no help near by
@@ -160,23 +164,24 @@ stock St_DutyHeal(left, dist, dz, foes, bool:person)
 	return dist + left * 10 + foes * 200 + (person ? 0 : 400);
 }
 
-/// The same for a damaged vehicle or building. track: a track is off; crewed: somebody sits in it; at_it: Engineers there or on their way.
-stock St_DutyMend(left, dist, dz, foes, bool:track, bool:crewed, at_it)
+/// The same for a damaged vehicle or building. track: a track is off; crewed: somebody sits in it; at_it: Engineers there or on their way; idle: the
+/// Engineer has nothing better to do (St_ScoutFree).
+stock St_DutyMend(left, dist, dz, foes, bool:track, bool:crewed, at_it, bool:idle)
 {
-	new up = dz < 0 ? -dz : dz;
-	if ((left >= ST_DUTY_MEND_BELOW && !track) || left <= 0 || dist > ST_DUTY_MEND_FAR || up > ST_DUTY_HIGH || foes > 0 ||
+	new up = dz < 0 ? -dz : dz, below = idle ? ST_DUTY_MEND_IDLE : ST_DUTY_MEND_BELOW, far = idle ? ST_DUTY_MEND_IDLE_FAR : ST_DUTY_MEND_FAR;
+	if ((left >= below && !track) || left <= 0 || dist > far || up > ST_DUTY_HIGH || foes >= ST_DUTY_MEND_FOES ||
 		at_it >= ST_DUTY_MEND_CREW)
 	{
 		return -1;
 	}
-	return dist + left * 6 + (track ? 0 : 200) + (crewed ? 0 : 200) + at_it * 400;
+	return dist + left * 6 + (track ? 0 : 200) + (crewed ? 0 : 200) + at_it * 400 + foes * 400;
 }
 
 /**
  * Whether a duty goes on (ST_DE_GOES_ON) or how it ended.
  *   there   the one it is for still stands, on its side, and has not gone off
  *   left    its health in percent       track   a track is still off
- *   charges the Medic's                 working he heals at this moment
+ *   charges the Medic's                 working he heals, or stands at what he mends, at this moment
  *   foes    enemies seen round it       secs    since the duty began
  */
 stock St_DutyEnd(duty, bool:there, left, bool:track, charges, bool:working, foes, secs)
@@ -206,9 +211,13 @@ stock St_DutyEnd(duty, bool:there, left, bool:track, charges, bool:working, foes
 		{
 			return ST_DE_DONE;
 		}
-		if (foes > 0)
+		if (foes >= ST_DUTY_MEND_FOES)
 		{
 			return ST_DE_DANGER;
+		}
+		if (working)
+		{
+			return secs >= ST_DUTY_MEND_SECS ? ST_DE_TIME : ST_DE_GOES_ON;
 		}
 	}
 	return secs >= ST_DUTY_SECS ? ST_DE_TIME : ST_DE_GOES_ON;

@@ -59,6 +59,7 @@
 #define DU_EVENT     "events/h9_stwork.sc"
 #define DU_STROKE    1           // iparam2: a stroke of the torch, drawn by the clients
 #define DU_NODRAW    128         // EF_NODRAW: a soldier who rides
+#define DU_TRACKS    (64 | 128)  // pev vuser2.y of a vehicle: its left, its right track is off (1 and 2 are the engine stalled and overheated)
 
 // st_units' and st_build's newer natives, until every st_api.inc has them
 #if !defined st_unit_person
@@ -119,6 +120,7 @@ new g_n_people, g_n_soldiers, g_heals, g_healed_hp, g_most_held;
 new g_n_lost[ST_DUTY_KINDS + 1], g_n_stuck[ST_DUTY_KINDS + 1];    // died before it was there; ran out of time or way before it was there
 new g_n_kind[5];                  // duties that ended done: a bot, a soldier, a person healed; a vehicle, a building or sentry repaired
 new g_told_sum;
+new g_mend_no[4];                 // why an Engineer left a damaged thing alone, a look each: it drives, enemies there, Engineers enough, too far
 
 // what waits for help (st_duty_log 1), duties or not: by entity since when it is badly hurt, 0 not; the sums a side: people and soldiers 0, things 1
 new Float:g_bad_at[DU_ENTS];
@@ -388,7 +390,7 @@ bool:thing(ent, side, &left, &bool:track, &bool:crewed)
 		}
 		new Float:v[3];
 		pev(ent, pev_vuser2, v);
-		track = (floatround(v[1]) & (1 | 2)) != 0 && type != ST_VEH_WALKER;
+		track = (floatround(v[1]) & DU_TRACKS) != 0 && type != ST_VEH_WALKER;
 		crewed = crew != 0;
 	}
 	else
@@ -595,7 +597,7 @@ go_on(e, Float:now)
 		}
 		working = d <= 0.0;
 	}
-	new why = St_DutyEnd(g_duty[e], there, left, track, charges, working && g_duty[e] == ST_DUTY_HEAL && charges > 0, there ? foes_near(at) : 0, secs);
+	new why = St_DutyEnd(g_duty[e], there, left, track, charges, working && (g_duty[e] == ST_DUTY_MEND || charges > 0), there ? foes_near(at) : 0, secs);
 	if (why != ST_DE_GOES_ON)
 	{
 		over(e, why, true, now, left);
@@ -1691,7 +1693,7 @@ find_wounded(e, side, Float:now, &left)
 /// The vehicle, building or sentry an Engineer goes to: 0 none.
 find_damaged(e, side, Float:now, &left)
 {
-	new Float:o[3], best = 0, bests = -1, list[ST_VEH_MAX];
+	new Float:o[3], best = 0, bests = -1, list[ST_VEH_MAX], bool:idle = St_ScoutFree(order_of(e));
 	pev(e, pev_origin, o);
 	new n = st_vehicle_list(side, list, sizeof list), most = st_building_max();
 	for (new i = -most; i < n; i++)
@@ -1710,17 +1712,22 @@ find_damaged(e, side, Float:now, &left)
 			t = list[i];
 		}
 		new l, bool:track, bool:crewed;
-		if ((g_block[e] == t && now < g_block_until[e]) || !thing(t, side, l, track, crewed) || (i >= 0 && !g_stands[t]))
+		if ((g_block[e] == t && now < g_block_until[e]) || !thing(t, side, l, track, crewed) || (l >= (idle ? ST_DUTY_MEND_IDLE : ST_DUTY_MEND_BELOW) && !track))
 		{
 			continue;
 		}
-		if (l >= ST_DUTY_MEND_BELOW && !track)
+		if (i >= 0 && !g_stands[t])
 		{
+			g_mend_no[0]++;
 			continue;
 		}
 		new Float:p[3];
 		box_near(t, o, 0.0, p);
-		new s = St_DutyMend(l, floatround(flat(o, p)), floatround(p[2] - o[2]), foes_near(p), track, crewed, at_it(t, ST_DUTY_MEND));
+		new s = St_DutyMend(l, floatround(flat(o, p)), floatround(p[2] - o[2]), foes_near(p), track, crewed, at_it(t, ST_DUTY_MEND), idle);
+		if (s < 0)
+		{
+			g_mend_no[foes_near(p) >= ST_DUTY_MEND_FOES ? 1 : (at_it(t, ST_DUTY_MEND) >= ST_DUTY_MEND_CREW ? 2 : 3)]++;
+		}
 		if (s >= 0 && (best == 0 || s < bests))
 		{
 			best = t;
@@ -1948,6 +1955,8 @@ public cmd_status(id, level, cid)
 		g_n_people, g_n_soldiers, g_heals, g_healed_hp, g_most_held);
 	console_print(id, "  whole again: %d bots, %d soldiers, %d people healed; %d vehicles, %d buildings or sentries repaired",
 		g_n_kind[0], g_n_kind[1], g_n_kind[2], g_n_kind[3], g_n_kind[4]);
+	console_print(id, "  damaged things an Engineer looked at and left: %d times it drove, %d enemies there, %d Engineers enough, %d too far",
+		g_mend_no[0], g_mend_no[1], g_mend_no[2], g_mend_no[3]);
 	if (get_pcvar_num(g_cv_log))
 	{
 		for (new side = 1; side <= 2; side++)
