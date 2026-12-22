@@ -351,7 +351,7 @@ bool:is_walker(ent)
 
 model_of(side)
 {
-	new s = (side == 1 || side == 2) ? side : 0;
+	new s = (St_IsSide(side)) ? side : 0;
 	return g_model_idx[s] ? s : (g_model_idx[1] ? 1 : 2);
 }
 
@@ -391,7 +391,7 @@ make_walker(side, const Float:origin[3], Float:yaw)
 	ang[1] = yaw;
 	set_pev(ent, pev_angles, ang);
 	g_ent[r] = ent;
-	g_side[r] = (side == 1 || side == 2) ? side : 0;
+	g_side[r] = (St_IsSide(side)) ? side : 0;
 	g_pilot[r] = 0;
 	g_hp[r] = full_hp();
 	g_m60_set[r] = false;
@@ -971,7 +971,7 @@ public ham_pilot_killed(id, killer, gib)
 	pev(id, pev_origin, at);
 	pev(id, pev_angles, ang);
 	boom(at);
-	new k = (g_side[r] == 1 || g_side[r] == 2) ? g_side[r] : 0;
+	new k = (St_IsSide(g_side[r])) ? g_side[r] : 0;
 	if (g_pilot_ok[k])
 	{
 		h9pilot_body(g_pilot_name[k], at, ang[1], 20.0);
