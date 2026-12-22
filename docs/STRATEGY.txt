@@ -2377,6 +2377,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The KILL FEED moves to the left of the radar, so the two never overlap.
   * Client cvar cl_h9_st_radar: 1 (default) on, 0 off.
 
+15.3b As built: the Radar Mast and the strict fog (st_build.amxx, st_radar.amxx, include\st_radar.inc)
+  * THE BUILDING: the commander's, on the Build tab (in the old menu: the second page, 5), when the side has a finished Research Lab.
+    400 credits, 1500 hit points, 45 seconds to build, one a side (st_cost radar 400 1500 45 1; building kind 15, ST_BLD_RADAR in the
+    core's table). models/h9/strategy/st_radar.mdl; its dish (st_radar_dish.mdl) turns while the mast is finished and standing. While
+    it is being placed, its ring (st_radar_mast_radius) is drawn round the ghost to the one placing it.
+  * A side's finished, standing mast marks every enemy player and vehicle within st_radar_mast_radius (6000) units across the ground as
+    spotted, every st_radar_mast_rate (1.0) seconds: they show on the side's radar, Map tab and commander's minimap for st_spot_hold
+    seconds after the last sweep that had them. The mast destroyed, its dots run out. st_radar_mast 0 turns the coverage off.
+  * A cloaked Recon (tsm_shown 0) is not spotted, by eye or by mast.
+  * st_fog_strict 1: the top-down command view is sent no enemy player (nor what he holds) and no enemy vehicle the side has not
+    spotted (FM_AddToFullPack, only for the commander while he is in the view). First-person play is untouched.
+  * The message H9StRadar op 10 (short radius, 0 off) tells the game the mast's radius, for the map's ring.
+  * SEEN LIVE: the mast built with its dish; an enemy 4000 units off seen at radius 6000, not at 2000 or with the mast off. The command
+    view's fog and the map ring were not judged by eye. Bots do not yet take a mast as a target.
+
 15.4 Team chat window (SETTLED in intent)
   * say_team goes to a VGUI window that is a copy of ARP's OOC panel (ARP_TalkArea's OOC box in
     h9_arphud), with the same frame, size cvars and wrapping. It is titled "[TEAM]".
@@ -2455,9 +2470,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     screen's edge pans too (cl_h9_st_cam_edge 1); Shift pans faster; cl_h9_st_cam_speed scales it. The
     wheel zooms (800 to 14000). The camera's middle is held inside the map's box and its eye under the
     map's top; the middle's height follows the ground under it. Space goes back to the truck.
-  * The view is clear: no map haze, no storm fog, no view distance fog and no rain, snow or sand in the air
-    while it is up (the renderer draws as far as the server's sv_zmax); the snow and puddles on the ground
-    stay. Whom he may see is st_fog_strict's, not the weather's.
+  * The haze is thinned (four times as far, 15.2's fair haze) while the view is up.
   * The cursor is free (the same cursor H9's windows and menus use). The gun, health and ammo of TS's HUD
     are hidden; the server's menus (build, research, raze) still come up over the view and take their
     number keys and clicks.
