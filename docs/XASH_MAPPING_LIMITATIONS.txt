@@ -2,10 +2,72 @@ Mapping for H9's Xash: the limits, exactly
 ==========================================
 
 H9XASH runs Xash3D FWGS, which loads maps far past what Valve's GoldSrc takes. H9's
-compilers (export-map\sdhlt-goldsrc-net, and the sdhlt submodule: section 5b) hold a
-map to one engine's limits or the other's, chosen on the command line. This file lists
+compilers (three builds of them: "Which compiler build" below) hold a map to one
+engine's limits or the other's, chosen on the command line. This file lists
 every limit a map meets, from the compiler to the running game, each with its exact
 number and where it comes from.
+
+
+What H9 raised, compared with stock Xash3D and with GoldSrc
+-----------------------------------------------------------
+
+Checked against the code on 2026-12-22. "Stock" is Xash3D FWGS as the xash3d-fwgs submodule has it (commit
+e8d773ea). "H9's engine" is that source plus the patches xash3d-h9-patches\xash.bat applies. GoldSrc is closed
+source: its compiler column is what the compilers enforce for it; its engine column was not checked.
+
+THE COMPILERS. What a map may hold with -engine xash, by the build that compiles it (see "Which compiler build").
+
+                             GoldSrc        release        fork source    file
+                             (-engine       binaries       and net tools  (sdhlt common\)
+                             goldsrc)       (-engine xash)
+  leaves                     32,760         32,760         131,072        bspfile.h MAX_MAP_LEAFS
+  edges                      256,000        256,000        1,048,576      bspfile.h, bspfile.cpp
+  surfedges                  512,000        512,000        2,097,152      bspfile.h, bspfile.cpp
+  t-junction edge points     0x40000        0x40000        0x100000       bspfile.h, sdHLBSP\tjunc.cpp
+  t-junction edges           0x20000        0x20000        0x80000        bspfile.h, sdHLBSP\tjunc.cpp
+  hlcsg's working planes     256 x 1024     256 x 1024     see below      bspfile.h MAX_INTERNAL_MAP_PLANES
+  hlvis past 32,768 portals  -              overruns       fixed          sdHLVIS\flow.cpp
+  node and leaf bounds       +/-32,767      +/-32,767      see below      bspfile.h, sdHLBSP\writebsp.cpp
+    in a BSP2 file
+
+  hlcsg's working planes: 2048 x 1024 in the fork source (d676528), still 256 x 1024 in the net tools' source.
+  Bounds past +/-32,767: in the fork's branch goldsrc since d586258 only (section 7.0).
+
+THE ENGINE.
+
+                             GoldSrc        stock Xash     H9's engine    from
+                             (not checked)
+  players                    32             32             128            slots128 patch
+  how far coordinates reach  +/-4,096       +/-4,096       +/-32,768      bigworld patch, ts\delta.lst
+                                            (+/-32,767 if                 (on by itself for a map past
+                                            a mod asks)                   +/-4,096)
+  one client's frame         -              16,384 bytes   49,152 bytes   framesize patch
+  console command text held  -              32,768 bytes   262,144 bytes  cmdbuf patch (MAX_CMD_TEXT)
+  model and entity numbers   -              as delta.lst   the engine's   deltabits patch
+    on the wire                             says           own limits
+  memory of the 32-bit exe   -              2 GB           4 GB           largeaddress patch
+    on 64-bit Windows
+  PHS (who hears what) in    -              always built   none past        phsbudget patch
+    multiplayer                                            192 MB or 8 GB
+                                                           (section 4)
+
+The last row is a limit H9 added, not one it raised. No patch changes Xash's map lump limits, edicts, precaches,
+lightmap pages, lights, decals or sound channels.
+
+
+Which compiler build
+--------------------
+
+  release binaries  export-map\compilers-xash\sdhlt-v1.3.1-xash\tools\Win64, the fork's release v1.3.1-xash
+                    (commit ab3e98c). The default of H9_VHLT: Rustwater and the space maps are built with it.
+                    It predates 97bd231, 96d868b, d676528 and 692f596.
+  net tools         export-map\sdhlt-goldsrc-net\tools. New Byzantium is built with them. They hold Xash to the
+                    raised leaves, edges, surfedges and t-junction counts.
+  fork source       the sdhlt submodule (the owner's fork, 2cwldys/sdhlt, branch goldsrc). Pinned on branch
+                    strategy-mode at d676528, which has 97bd231, 96d868b and d676528 but not 692f596. Branch main
+                    pins d586258 (checked 2026-12-22), which is goldsrc with 692f596 merged.
+
+A limit over what a build knows shows in its log's "Limits of Xash3D FWGS" table: read the right-hand number.
 
 
 1. Choosing the engine
@@ -27,15 +89,16 @@ force one):
   BSP2       Xash's 32-bit layout, past any 16-bit count (vertexes, nodes, leaves,
              faces, marksurfaces). Xash only.
 
-Steam's Half-Life, HLDS and SMAK's map readers (renders, views, compiled-map checks)
-take version 30 files only.
+Steam's Half-Life and HLDS take version 30 files only. SMAK's map readers take version 30
+and BSP2 (SMAK\core\maps\bsp.mjs).
 
 
 2. What the compilers hold a map to
 -----------------------------------
 
 The arrays are sized for Xash; the limit enforced is the chosen engine's
-(sdhlt common/bspfile.h, and the per-engine table in common/bspfile.cpp).
+(sdhlt common/bspfile.h, and the per-engine table in common/bspfile.cpp). The Xash column is the fork
+source's and the net tools'; the release binaries stop lower in the rows marked * (see "Which compiler build").
 
                           GoldSrc        Xash          Over Xash's limit, the engine
   brushes, in all         32,768         32,768        (compiler only: hlcsg stops)
@@ -46,7 +109,7 @@ The arrays are sized for Xash; the limit enforced is the chosen engine's
   planes                  32,768         131,072       warns
   vertexes                65,535         524,288       warns
   nodes                   32,767         262,144       refuses the map
-  leaves                  32,760         131,072       refuses the map
+  leaves *                32,760         131,072       refuses the map
     world leaves          8,192 (warns)  131,072
   faces                   65,535         262,144       refuses the map
     world faces           32,768         262,144
@@ -55,8 +118,8 @@ The arrays are sized for Xash; the limit enforced is the chosen engine's
     in one hull of one    32,767         32,767        (bsp30ext only; BSP2 has none)
     model
   marksurfaces            65,535         524,288       warns
-  edges                   256,000        1,048,576     warns
-  surfedges               512,000        2,097,152     warns
+  edges *                 256,000        1,048,576     warns
+  surfedges *             512,000        2,097,152     warns
   textures in the map     4,096          4,096         (renderer: 8,192 loaded at once)
   texture data            32 MB          32 MB         warns past 32 MB
   light data              48 MB          48 MB         warns past 32 MB
@@ -66,18 +129,19 @@ The arrays are sized for Xash; the limit enforced is the chosen engine's
                           makes it 1,024 x 1,024 in a BSP2 map (or with r_large_lightmaps 1),
                           so a BSP2 map has 64 times the room. The compiler's count assumes
                           128 x 128.
-  hlbsp t-junction        0x40000        0x100000      (compiler only)
+  hlbsp t-junction *      0x40000        0x100000      (compiler only)
     edge points
-  hlbsp t-junction edges  0x20000        0x80000       (compiler only)
+  hlbsp t-junction edges* 0x20000        0x80000       (compiler only)
 
 Of these, only the brush count (32,768 in all, detail and brush entities included) is
 the same ceiling for both engines. Every other limit in the Xash column is Xash's own,
 read from its common/bspfile.h and its map loader's lump table
 (engine/common/mod_bmodel.c).
 
-The four limits that refuse a map outright are nodes, texinfo, faces and leaves (the
-loader's CHECK_OVERFLOW lumps), plus brush models. Past any other limit it warns in
-the console and loads the map anyway.
+The limits that refuse a map outright are nodes, texinfo, faces, leaves and brush models (the loader's
+CHECK_OVERFLOW lumps). Past any other lump limit it prints a warning and loads the map anyway. Both messages
+show only with developer mode on. Xash's header also names 2,048 textures and 8,192 entities for a map
+(MAX_MAP_TEXTURES, MAX_MAP_ENTITIES); no engine or renderer code reads either.
 
 hlvis and hlrad have limits of their own:
 
@@ -95,7 +159,7 @@ hlvis and hlrad have limits of their own:
 3. How far a map can reach
 --------------------------
 
-  stock GoldSrc         +/-4,096   (the network's origin bits)
+  stock GoldSrc         +/-4,096   (the network's origin bits; not checked)
   H9 on Xash            +/-32,768
 
 H9 widens the network to +/-32,768 in two places:
@@ -111,6 +175,19 @@ User messages from the game DLL keep eighths, as its client reads them.
 
 hlcsg accepts geometry to +/-65,536 (-worldextent), so stay inside +/-32,768 yourself.
 Its "origin outside +/-4096" warnings for entities are GoldSrc's, and harmless on H9.
+
+Still +/-4,096 on H9 (ts\delta.lst): the two ends of a beam that is an entity (startpos, endpos), the size
+of a solid that is not a brush (mins, maxs), and speed (4,096 units a second on each axis).
+
+How far one SEES is a separate matter (docs\VIEW_DISTANCE.txt, docs\NEW_RENDERER.txt):
+
+  the map's far clip     worldspawn MaxRange sets sv_zmax (Xash default 4,096; held to 256 to 16,777,216).
+                         The renderer draws to 1.73 x sv_zmax.
+  a Strategy map         st_viewdist, 60,000 units as shipped, brings sv_zmax down to it (0: the map's own).
+  a player's own         cl_h9_viewdist, nearer only (0, or 4,096 and up), on maps listed in
+                         ts\viewdistance_maps.ini (as shipped: h9_st_*).
+  H9's far culls         with h9_newrenderer 1: h9_nr_model_dist 4,096, h9_nr_shadow_dist 6,144,
+                         h9_nr_water_mirror_dist 4,096 (they change how far things are drawn, not the map).
 
 The bots (RCBot) follow the same reach on Xash (rcbot-patch\README.txt, CHANGE 26): a
 waypoint anywhere within +/-32,768 loads, and a bot looks for its goals across the whole
@@ -147,57 +224,86 @@ ref/gl/gl_local.h, filesystem/gameinfo.c):
                                keep doors and func_walls compact in a big map.
   players                      128 (H9's engine; servers run at 64 by default,
                                docs\PLAYER_LIMIT_128.txt)
+  one client's frame           49,152 bytes on H9 (stock 16,384). A frame past it is thrown away whole.
+  PHS in multiplayer           H9 builds none for a world whose PHS would take more than 192 MB (from about
+                               28,370 world leaves) or whose merging passes 8 GB; every sound then reaches every
+                               player. The console says "PHS not built".
+
+The launch scripts' -num_edicts does nothing: Xash does not read it. The edict number is liblist.gam's and
+gameinfo.txt's.
 
 
 5. A worked example: New Byzantium
 ----------------------------------
 
-h9_tsrp_newbyzantium (export-map\h9_tsrp_newbyzantium), compiled -engine xash, is a
-BSP2 file. Its counts against the Xash column:
+h9_tsrp_newbyzantium (export-map\h9_tsrp_newbyzantium), compiled -engine xash, is a BSP2 file. Counted from
+H9XASH\ts\maps\h9_tsrp_newbyzantium.bsp on 2026-12-22, against the Xash column:
 
-  brushes        29,846 of 32,768   (17,129 world, the rest detail and entities)
-  entities       3,868 compiled; doors, signs, sprites and 240 sounds run
-  leaves         46,737 of 131,072  (world 40,616)
-  vis leaves     4,100 of 32,760, with 6,045 portals
-  faces          128,464 of 262,144
-  nodes          68,121 of 262,144
-  clipnodes      171,493 of 524,288
-  marksurfaces   203,995 of 524,288
-  vertexes       191,717 of 524,288
-  edges          328,893 of 1,048,576
-  surfedges      601,370 of 2,097,152
-  planes         33,415 of 131,072
+  brush models   1,091 of 2,048
+  entities       4,846 in the file (138 of them ambient_generic)
+  leaves         37,863 of 131,072  (world 31,322: past the PHS budget of section 4)
+  faces          109,486 of 262,144
+  nodes          55,128 of 262,144
+  clipnodes      138,364 of 524,288
+  marksurfaces   163,298 of 524,288
+  vertexes       158,334 of 524,288
+  edges          276,414 of 1,048,576  (over the release binaries' 256,000)
+  surfedges      518,463 of 2,097,152  (over the release binaries' 512,000)
+  planes         33,105 of 131,072
+  brushes        29,846 of 32,768   (not checked: an earlier build's count; 17,129 world)
+  vis leaves     4,100 of 32,760, with 6,045 portals   (not checked: an earlier build's)
 
-The brush count is its real ceiling. The city's rooms are carved from rock tile by
-tile, and a floor between stacked rooms is one detail slab, so that it stays under
-32,768.
+It is built with the net tools (city.mjs). The brush count is its real ceiling. The city's rooms are carved
+from rock tile by tile, and a floor between stacked rooms is one detail slab, so that it stays under 32,768.
 
 
 5b. hlcsg's own planes: adv_space_asteroid
 ------------------------------------------
 
-adv_space_asteroid (export-map\adv_space_asteroid, README.txt there), compiled
--engine xash, is a BSP2 file: only H9's engine loads it. It is compiled with the
-sdhlt submodule (sdhlt\ in the repository, the owner's fork of SDHLT). .gitmodules
-has it follow the fork's branch goldsrc, and Dependabot moves it to that branch's
-newest commit, daily (.github\dependabot.yml). H9_VHLT names the folder of the
-built compilers for the asteroid's build.
+adv_space_asteroid (export-map\adv_space_asteroid, README.txt there), compiled -engine xash, is a BSP2 file:
+only H9's engine loads it. The finished map holds 74,687 planes of 131,072, 25,157 brushes and 653 entities
+(the file on disk, build of 2026-12-15). hlcsg needs far more planes while it works: it keeps planes for the
+three sizes of body as well, and the rock has some 23,000 facets. That build, with the release binaries,
+reached 241,170 of their 256 x 1024 (262,144).
 
-The finished map holds about 82,500 planes of 131,072. hlcsg needs far more while it
-works: it keeps planes for the three sizes of body as well, and the rock has some
-23,000 facets. Its working array, MAX_INTERNAL_MAP_PLANES in common\bspfile.h, is
-256 x 1024 and overflows. export-map\adv_space_asteroid\sdhlt-more-planes.patch
-raises it to 2048 x 1024. In sdhlt\, before the compilers are built:
+The fork source raised the working array, MAX_INTERNAL_MAP_PLANES in common\bspfile.h, to 2048 x 1024
+(commit d676528), and the submodule pinned in HAVOC-NINE is at or past it. So
+export-map\adv_space_asteroid\sdhlt-more-planes.patch is no longer needed for a build from the submodule.
+The release binaries and the net tools' source still have 256 x 1024.
 
-  git apply ../export-map/adv_space_asteroid/sdhlt-more-planes.patch
-
-The owner's fork has the change already (branch goldsrc, commit d676528). Once the
-submodule is moved past that commit the patch is not needed, and it goes.
+The sdhlt submodule (sdhlt\ in the repository) follows the fork's branch goldsrc (.gitmodules), and
+Dependabot moves it to that branch's newest commit, daily (.github\dependabot.yml). H9_VHLT names the folder
+of the compilers a map script runs.
 
 Checks of the compiled map, with SMAK:
 
   smak map-check --engine xash     the map against Xash3D's limits
   smak map-reach                   every door, lift and bay reached from the start
+
+
+5c. A second worked example: Rustwater (h9_st_rustwater)
+--------------------------------------------------------
+
+The first Strategy battlefield, 61,440 across, BSP2, built with the release binaries. Counted from
+H9XASH\ts\maps\h9_st_rustwater.bsp on 2026-12-22; the caps are the release binaries', which built it:
+
+  brush models   1
+  entities       576 in the file
+  planes         49,461 of 131,072
+  vertexes       60,508 of 524,288
+  nodes          27,431 of 262,144
+  leaves         14,990 of 32,760
+  faces          50,094 of 262,144
+  clipnodes      96,915 of 524,288   (over GoldSrc's 32,767)
+  marksurfaces   63,737 of 524,288
+  edges          112,735 of 256,000
+  surfedges      223,157 of 512,000
+  texinfo        1,956 of 32,767
+  brushes        19,034 of 32,768    (its README.txt; not in the compiled file)
+  lightmap pages 196 of 256          (its README.txt; pages of 128 x 128, the compiler's count)
+  vis            165 portal leafs, 614 portals   (out\compile.log of 2026-12-19, a build before the shipped one)
+
+Its ground is terrain cells, so brushes and lightmap pages run out long before faces or leaves do.
 
 
 6. Where the numbers come from
@@ -207,8 +313,10 @@ Checks of the compiled map, with SMAK:
   export-map\sdhlt-goldsrc-net\src\sdhlt\common\bspfile.cpp   s_goldsrc and s_xash
   export-map\sdhlt-goldsrc-net\src\sdhlt\sdHLVIS\vis.h        vis leaves, portals
   export-map\sdhlt-goldsrc-net\src\sdhlt\sdHLRAD\qrad.h       patches, light styles
-  sdhlt\src\sdhlt\common\bspfile.h                             the submodule's: the same,
-                                                              MAX_INTERNAL_MAP_PLANES
+  sdhlt\src\sdhlt\                                             the submodule's: the same files; its
+                                                              MAX_INTERNAL_MAP_PLANES is larger
+  xash3d-h9-patches\xash.bat                                   the patches, in the order applied
+  xash3d-h9-patches\patches\PATCH_CHANGELOG.md                 what each patch changes
   xash3d-fwgs\common\bspfile.h                                Xash's map limits
   xash3d-fwgs\engine\common\mod_bmodel.c                      which of them refuse
   xash3d-fwgs\engine\common\protocol.h, common.h              network and edicts
@@ -221,8 +329,21 @@ The changes that let the compilers take Xash's limits carry a "// 2CWLDYS" line 
 the source, each beside what it changed.
 
 
-7. BEYOND +/-32768 (research notes for future Strategy maps; nothing here is built)
------------------------------------------------------------------------------------
+7. BEYOND +/-32768 (research notes for future Strategy maps)
+------------------------------------------------------------
+
+7.0 What has been built since, and what has not (checked 2026-12-22)
+
+  built      node and leaf bounds as floats in BSP2, -worldextent in every tool, and the tools' other ranges
+             growing with it: fork commit 692f596, merged into the fork's goldsrc (d586258) on 2026-12-18.
+             In main's submodule pin. NOT in strategy-mode's pin (d676528), the release binaries or the net tools.
+  not built  wider delta origins: ts\delta.lst still has 19 bits x 8, 21 x 32 and 23 x 128.
+  not built  a wider WRITE_COORD: no new feature bit ((1<<9) is still free), no float or 3-byte coordinate.
+  not built  wider startpos / endpos, mins / maxs or velocity.
+  not built  a farther waypoint reach (RCBot H9_XASH_COORD is 32768) or a wider lurker grid (LURK_CELLS 171).
+  not built  the +/-60,000 test map of 7.5.
+  The limit of a map today is still +/-32,767. The line numbers and estimates in 7.1 to 7.4 are those of
+  2026-12-18 and were not read again.
 
 Written 2026-12-18 from reading the code. No engine was built or run for it. "UNVERIFIED" marks what
 was read but not tested. Engine paths are in xash3d-fwgs\ (a submodule: if it is empty in a worktree, use
@@ -324,7 +445,8 @@ down are not a cap but would be wrong past it.
     binaries the map scripts run (export-map\compilers-xash\sdhlt-v1.3.1-xash\tools\Win64, the default of
     H9_VHLT; export-map\sdhlt-goldsrc-net\tools for h9_tsrp_hive) are not built from the submodule: they are
     replaced from the fork's release zip (its CI's "bundle" job, tools\Win64), on purpose and separately.
-  * Done 2026-12-18 on the fork's branch bigworld-bounds (off goldsrc; not merged, not released yet): node
+  * Done 2026-12-18 on the fork's branch bigworld-bounds (off goldsrc; merged into goldsrc
+    as d586258 the same day, in no release yet): node
     and leaf bounds are float in memory, a v30 file still clamps them to int16, BSP2 writes them as they are,
     and loading a BSP2 keeps its floats (so hlvis and hlrad no longer clamp them either). -worldextent is
     taken by every tool, and winding.cpp's 80,000, hlbsp's 144,000 and hlrad's 131,072 grow with it past
@@ -391,7 +513,7 @@ down are not a cap but would be wrong past it.
       - pmove, MAX_WORLD and bounds: there is no MAX_WORLD or world-box clamp in this Xash (the only
         checks are IS_NAN and the speed cap), none in reTS's pm_shared; nothing to change. Prediction is
         float. The speed fields (velocity 16 bits x 8 = +/-4,096 a second) are NOT a position and stay.
-      - BSP2 node and leaf bounds: hlbsp writes them as clamped shorts today (7.2): the one tool change that
+      - BSP2 node and leaf bounds: hlbsp writes them as clamped shorts today (7.2): the one tool change (made since in the fork: 7.0) that
         is needed. Make g_dnodes / g_dleafs mins/maxs float, or branch the writer to dnode2_t / dleaf2_t
         (bspfile.h:371) in the owner's sdhlt fork; plus -worldextent, and winding.cpp's BOGUS_RANGE
         80,000 (+/-40,000 of face) for anything past +/-65,536 is a rebuild of the tools.
@@ -521,7 +643,7 @@ down are not a cap but would be wrong past it.
      the brief and Rustwater is already past it. More width does not make a better match; more routes
      and zones do. The real caps to design to are 32,767 (not 32,768: the WRITE_COORD short) and, with
      the entity-size, beam and velocity fields of 7.1 (2), +/-4,096 on a beam's end and a unit's speed.
-  2. Fix the cheap faults first, even at +/-30,720: hlbsp's short bounds (7.2: culling past the clamp on
+  2. Fix the cheap faults first, even at +/-30,720: hlbsp's short bounds (fixed since in the fork: 7.0) (7.2: culling past the clamp on
      the map's far corners; check Rustwater's compiled leaves for a node at +/-32,767), the -maxnodesize
      clamp, and the 13-bit beam endpoints in delta.lst if a map's beams (env_beam, lasers) run far.
   3. If a map must be wider (a "Strategy 2", 131,072 across): extend big-world mode, option (a): the
