@@ -327,13 +327,15 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     leaves the base, and get out near the target or where it gets no farther (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
-    come. With many men to spare (9 more than the attack needs on hard, 14 on normal, never on easy) up to 9 of them go against a second
+    come and half of the men on foot are there (vehicles alone take no zone). When that point is far off they first muster at the barracks
+    nearest the target and walk there together: one by one on the long way the mutants get them (both not run). With many men to spare (9 more than the attack needs on hard, 14 on normal, never on easy) up to 9 of them go against a second
     zone meanwhile. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
     up (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
     truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
   * THE WALK. A soldier goes in a straight line, so it is sent along the drive net only as far as a low hull reaches unhindered, round walls
-    and through gates; one that still hangs is walked back and round.
+    and through gates; one that still hangs is walked back and round. The place is remembered: the third time in
+    four minutes it is set on some way down its road when nobody sees it, and a bot goes by the drive net's legs for a while (not run).
   * THE TRUCK is packed up and driven to a zone of its own only while it is being lost to more enemies than it has men there. A truck it
     finds packed up is driven to the base's spot (or where a human sent it from) and deployed.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every

@@ -181,9 +181,9 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 	}
 	if (want == ST_AIW_FORWARD)
 	{
-		if (barracks < 1 || refineries < 2)
+		if (barracks < 1 || refineries < 2 || have > barracks)
 		{
-			return 0;
+			return 0;                   // one at a time: the next is reached from this one once it stands
 		}
 		return 350 - have * 4;   // before a second one at home: every man walks from the foremost
 	}
@@ -411,6 +411,52 @@ stock bool:StAi_Joins(stage, waited, bool:vehicle)
 		return waited < 210;
 	}
 	return waited < 150;
+}
+
+/**
+ * The force at the rally point as the start of an attack counts it: vehicles alone take no zone, so until twice the patience they count only
+ * once half of the men are there too.
+ *   near   the force there, vehicles counted for several     there   the men on foot among it     men   the operation's men on foot
+ */
+stock StAi_NearWithMen(near, there, men, waited, patience)
+{
+	if (waited >= patience * 2 || men < 2 || there * 2 >= men)
+	{
+		return near;
+	}
+	return there;
+}
+
+/// Whether an attack musters at the barracks first: when the rally point (keep steps short of the target) is more than 12 steps on from it.
+stock bool:StAi_Musters(steps, keep)
+{
+	return steps > keep + 12;
+}
+
+/// Whether the muster is over: most of the force is there, or it waited long enough (what is still away comes after it).
+stock bool:StAi_Mustered(near, have, need, waited, patience)
+{
+	if (near >= need && near * 10 >= have * 6)
+	{
+		return true;
+	}
+	return waited >= StAi_Min(patience, 90);
+}
+
+/// How often a unit has hung at this place by now: the same one within 500 units and four minutes.
+stock StAi_HangsHere(times, dist, secs)
+{
+	if (dist < 500 && secs < 240)
+	{
+		return times + 1;
+	}
+	return 1;
+}
+
+/// Whether a unit that hangs is set on along its way: when neither a nearer goal nor the walk back helped, or it hangs here the third time.
+stock bool:StAi_Hops(level, times)
+{
+	return level >= 3 || times >= 3;
 }
 
 /**

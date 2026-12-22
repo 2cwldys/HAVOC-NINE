@@ -185,6 +185,8 @@ new g_obars[3];                     // enemy buildings left in the zone it attac
 new Float:g_idle_log[3];
 new Float:g_onext_op[3];
 new g_ohave[3], g_onear[3], g_ofl[3];
+new bool:g_omus[ST_SIDES + 1], Float:g_ogo[ST_SIDES + 1][3], Float:g_ogop[ST_SIDES + 1];   // it musters at its barracks first; then the rally point, and the patience there
+new g_omen[ST_SIDES + 1], g_othere[ST_SIDES + 1];   // of the force: the men on their feet, and those of them at the rally point
 new g_xkey[3][SA_FAILS], g_xn[3][SA_FAILS], Float:g_xuntil[3][SA_FAILS];
 new Float:g_gather[3];
 // the second group: with men to spare a part of them goes against another zone meanwhile
@@ -204,6 +206,7 @@ enum
 	SA_COSTS
 };
 new g_paid[ST_SIDES + 1][SA_COSTS], g_paidrich[ST_SIDES + 1][SA_COSTS], g_paidmin[ST_SIDES + 1];
+new Float:g_hplace[SA_ENTS][2], Float:g_hlast[SA_ENTS], g_htimes[SA_ENTS];   // where it hung last, when, and how often there
 new Float:g_hsince[SA_ENTS], bool:g_hsaid[SA_ENTS], g_hangs[ST_SIDES + 1];   // since when a unit has not got on, and how many did not for 20 s
 // vehicles
 new Float:g_vsince[ST_VEH_MAX + 1], g_vent[ST_VEH_MAX + 1], bool:g_vrep[ST_VEH_MAX + 1], Float:g_vheld[ST_VEH_MAX + 1];
@@ -2757,7 +2760,7 @@ bool:op_done(side)
 /// The operation's force: how many are in it, how many at its rally point, how many of the flank at theirs.
 op_measure(side)
 {
-	new have = 0, near = 0, flank = 0, fnear = 0, mid = 0, foot = 0;
+	new have = 0, near = 0, flank = 0, fnear = 0, mid = 0, foot = 0, men = 0, there = 0;
 	for (new i = 0; i < g_un[side]; i++)
 	{
 		new e = g_ul[side][i], role = g_role[e], w = 1;
@@ -2797,7 +2800,9 @@ op_measure(side)
 		if (flat(o, g_orally[side]) < SA_NEAR)
 		{
 			near += w;
+			there += role != SA_R_DRIVE ? 1 : 0;
 		}
+		men += role != SA_R_DRIVE ? 1 : 0;
 		mid += flat(o, g_orally[side]) < 5000.0 ? w : 0;
 		foot += role != SA_R_DRIVE && flat(o, g_oat[side]) < 1500.0 && !(e <= g_maxplayers && st_vehicle_seat(e)) ? 1 : 0;
 	}
@@ -2806,6 +2811,8 @@ op_measure(side)
 		g_onfoot[side] = max(g_onfoot[side], foot);
 	}
 	g_ohave[side] = have;
+	g_omen[side] = men;
+	g_othere[side] = there;
 	g_omid[side] = mid;
 	g_ofl[side] = flank;
 	g_onear[side] = g_op[side] == ST_AIO_SPLIT ? fnear : near;
@@ -2816,8 +2823,8 @@ op_stage(side, stage)
 	new was = g_op[side];
 	g_op[side] = stage;
 	g_osince[side] = get_gametime();
-	ailog(side, "%s: %s (force %d, %d near, %d within 5000, need %d; flank %d; so far %d walked back, %d moved on, %d joined an attack under way, %d rode there)", g_oname[side], g_opname[stage],
-		g_ohave[side], g_onear[side], g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side], g_joined[side], g_rode[side]);
+	ailog(side, "%s: %s (force %d, %d near, %d of %d men there, %d within 5000, need %d; flank %d; so far %d walked back, %d moved on, %d joined an attack under way, %d rode there)", g_oname[side], g_opname[stage],
+		g_ohave[side], g_onear[side], g_othere[side], g_omen[side], g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side], g_joined[side], g_rode[side]);
 	if (was == ST_AIO_GO || (stage == ST_AIO_NONE && was == ST_AIO_NONE))
 	{
 		ailog(side, "%s: %d men on foot within 1500 of it at the most", g_oname[side], g_onfoot[side]);
@@ -2927,7 +2934,27 @@ op_job(side, Float:now)
 		}
 	}
 	new waited = floatround(now - g_osince[side]);
-	new next = StAi_OpNext(g_op[side], g_ohave[side], g_onear[side], g_ostart[side], g_oneed[side], waited, floatround(g_gather[side]),
+	new near = g_onear[side];
+	if (g_op[side] == ST_AIO_GATHER)
+	{
+		near = StAi_NearWithMen(near, g_othere[side], g_omen[side], waited, floatround(g_gather[side]));
+		if (g_omus[side])
+		{
+			if (waited < 10 || !StAi_Mustered(near, g_ohave[side], g_oneed[side], waited, floatround(g_gather[side])))
+			{
+				return;
+			}
+			// together, or long enough waited: on to the rally point
+			g_omus[side] = false;
+			ailog(side, "%s: off to the rally point after %d s (%d of %d men, force %d of %d)", g_oname[side], waited, g_othere[side], g_omen[side], g_onear[side], g_ohave[side]);
+			g_orally[side] = g_ogo[side];
+			g_gather[side] = g_ogop[side];
+			g_osince[side] = now;
+			mark(side, SA_M_RALLY, ST_MARK_RALLY, g_orally[side]);
+			return;
+		}
+	}
+	new next = StAi_OpNext(g_op[side], g_ohave[side], near, g_ostart[side], g_oneed[side], waited, floatround(g_gather[side]),
 		g_oflank[side] ? g_ofl[side] : 0, foes_near(side, g_oat[side], 2500.0));
 	if (next != g_op[side])
 	{
@@ -3089,12 +3116,59 @@ op_begin(side)
 	// patience: the walk from the base, and some
 	g_gather[side] = floatclamp(float(way_steps(SA_F_BASE + side - 1, from, base)) * 384.0 / 230.0 + 20.0, 45.0, 130.0);
 	g_oflank[side] = (fail_count(side, op_key(g_okind[side], g_oid[side])) > 0 || g_oneed[side] >= 12) && flank_point(side);
+	g_omus[side] = muster_point(side, keep);
+	if (g_omus[side])
+	{
+		ailog(side, "%s: first together at the barracks, %.0f %.0f", g_oname[side], g_orally[side][0], g_orally[side][1]);
+	}
 	new w[3], bool:tanks = g_vforce[side] > 0;
 	#pragma unused w
 	ailog(side, "%s: gathering at %.0f %.0f %.0f (need %d, patience %.0f, flank %d)", g_oname[side], from[0], from[1], from[2], g_oneed[side], g_gather[side], g_oflank[side]);
 	mark(side, SA_M_ATTACK, ST_MARK_ATTACK, g_oat[side]);
 	mark(side, SA_M_RALLY, ST_MARK_RALLY, g_orally[side]);
 	tell(side, false, "Next: %s. We gather at the rally mark%s.", g_oname[side], tanks ? ", the vehicles too" : "");
+}
+
+/// Where the force musters before it walks to the rally point: a little down the way from the barracks nearest the target, where those who fell
+/// come back. One by one on the long way the mutants get them. false when the rally point is near enough to it.
+bool:muster_point(side, keep)
+{
+	new f = SA_F_OP + side - 1, bn = 0, bf = 0, most = min(st_building_max(), ST_MAX_BUILDINGS);
+	if (!g_fready[f])
+	{
+		return false;
+	}
+	for (new b = 1; b <= most; b++)
+	{
+		new bs, ent, kind, bool:alive, bool:ready, Float:p[3];
+		if (!st_building_info(b, bs, ent, kind, alive, ready) || bs != side || !alive || !ready || kind != ST_BLD_BARRACKS || !pev_valid(ent))
+		{
+			continue;
+		}
+		pev(ent, pev_origin, p);
+		new q = node_near(p), steps = q ? g_field[f][q] : -1;
+		if (steps > 0 && (!bn || steps < bf))
+		{
+			bn = q;
+			bf = steps;
+		}
+	}
+	if (!bn || !StAi_Musters(bf, keep))
+	{
+		return false;
+	}
+	for (new i = 0; i < 4 && bn; i++)
+	{
+		bn = field_next(f, bn);
+	}
+	if (!bn)
+	{
+		return false;
+	}
+	g_ogo[side] = g_orally[side];
+	g_ogop[side] = floatclamp(float(bf - 4 - keep) * 384.0 / 230.0 * 1.25 + 20.0, 45.0, 180.0);
+	node_at(bn, g_orally[side]);
+	return true;
 }
 
 /// A point from which the target can be reached from another direction: false when the ground has none.
@@ -3585,13 +3659,15 @@ walk_origin(e, Float:o[3])
 	o[2] = low[2] + 37.0;
 }
 
-/// Sends a unit to a place (kind, target as st_unit_order's); a soldier with a long way goes leg by leg down field f. true: an order went out.
+/// Sends a unit to a place (kind, target as st_unit_order's); a soldier with a long way goes leg by leg down field f, and so does a bot for a
+/// while after it hung (its own way there led into the wall). true: an order went out.
 bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 {
 	new Float:to[3];
 	to = at;
 	new want = kind, aim = target;
-	if (e > g_maxplayers && g_role[e] != SA_R_DRIVE)
+	new role = g_role[e];
+	if ((e > g_maxplayers && role != SA_R_DRIVE) || (e <= g_maxplayers && get_gametime() < g_sshort[e] && (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_SECOND)))
 	{
 		new Float:o[3], bool:last;
 		walk_origin(e, o);
@@ -3723,14 +3799,20 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 	}
 	if (++g_slev[e] == 1)
 	{
-		// first only a nearer goal
+		// first only a nearer goal. The walk back sets it free and the same road brings it to the same rock again: so the places are remembered
+		new Float:hx = o[0] - g_hplace[e][0], Float:hy = o[1] - g_hplace[e][1];
+		g_htimes[e] = StAi_HangsHere(g_htimes[e], floatround(floatsqroot(hx * hx + hy * hy)), g_hlast[e] > now ? 9999 : floatround(now - g_hlast[e]));
+		g_hplace[e][0] = o[0];
+		g_hplace[e][1] = o[1];
+		g_hlast[e] = now;
 		g_ssince[e] = now;
-		g_sshort[e] = now + 60.0;
+		g_sshort[e] = now + (g_htimes[e] > 1 ? 240.0 : 60.0);
 		g_rarg[e] = 0;
 		return false;
 	}
-	if (g_slev[e] >= 3 && hop(side, e, o))
+	if (StAi_Hops(g_slev[e], g_htimes[e]) && hop(side, e, o))
 	{
+		g_htimes[e] = 0;
 		g_ssince[e] = now;
 		g_slev[e] = 0;
 		return false;
@@ -3748,7 +3830,7 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 	to[1] += random_float(-150.0, 150.0);
 	g_ssince[e] = now;
 	g_sback[e] = now + 9.0;
-	g_sshort[e] = now + 75.0;
+	g_sshort[e] = floatmax(g_sshort[e], now + 75.0);
 	g_hung[side]++;
 	st_unit_order(e, ST_ORDER_MOVE, to);
 	return true;

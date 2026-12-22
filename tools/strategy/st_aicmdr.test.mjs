@@ -152,9 +152,31 @@ test("the gunner puts a track back when nobody is near, and under fire only when
   assert.deepEqual([[0, 0], [1, 0], [1, 1], [2, 0], [2, 5], [2, 6]].map(([off, foes]) => R.StAi_MendsTrack(off, foes)), [false, true, false, true, true, false]);
 });
 
+test("a unit that hangs at the same place again and again is set on along its way", () => {
+  let n = 0;
+  for (const [d, s] of [[9999, 9999], [80, 40], [120, 45]]) n = R.StAi_HangsHere(n, d, s);
+  assert.equal(n, 3);
+  assert.equal(R.StAi_HangsHere(2, 900, 40), 1);
+  assert.equal(R.StAi_HangsHere(2, 100, 400), 1);
+  assert.deepEqual([[1, 1], [2, 2], [3, 1], [2, 3]].map(([l, t]) => !!R.StAi_Hops(l, t)), [false, false, true, true]);
+});
+
+test("a far attack musters at the barracks first, and not for ever", () => {
+  assert.deepEqual([[20, 8], [21, 8], [60, 11]].map(([s, k]) => !!R.StAi_Musters(s, k)), [false, true, true]);
+  assert.deepEqual([[6, 10, 5, 10], [5, 10, 5, 10], [4, 5, 5, 10], [0, 10, 5, 89], [0, 10, 5, 90]].map(([n, h, need, w]) => !!R.StAi_Mustered(n, h, need, w, 130)), [true, false, false, false, true]);
+});
+
+test("an attack does not leave with the vehicles alone while its men are on the way", () => {
+  assert.equal(R.StAi_NearWithMen(22, 1, 10, 60, 100), 1);
+  assert.equal(R.StAi_NearWithMen(22, 5, 10, 60, 100), 22);
+  assert.equal(R.StAi_NearWithMen(22, 1, 10, 200, 100), 22);
+  assert.equal(R.StAi_NearWithMen(15, 0, 1, 10, 100), 15);
+});
+
 test("barracks go toward the front: before a second one at home, and past the cap by taking the hindmost down", () => {
   assert.ok(R.StAi_BuildScore(8, 1, 4, 1, 2, 1, 0, 0, 2, 5, 900) > R.StAi_BuildScore(1, 1, 4, 1, 2, 1, 0, 0, 2, 5, 900));
   assert.equal(R.StAi_BuildScore(8, 4, 4, 4, 2, 1, 0, 0, 2, 5, 900), 0);
+  assert.equal(R.StAi_BuildScore(8, 2, 4, 1, 2, 1, 0, 0, 2, 5, 900), 0);   // one is going up: the next is reached from it
   const leaps = (o = {}) => { const s = { n: 4, cap: 4, places: 9, danger: 0, pool: 2000, ...o }; return R.StAi_Leaps(s.n, s.cap, s.places, s.danger, s.pool, 350); };
   assert.equal(leaps(), true);
   for (const o of [{ n: 3 }, { places: 0 }, { danger: 60 }, { pool: 1000 }, { n: 2, cap: 2 }]) assert.equal(leaps(o), false, JSON.stringify(o));
