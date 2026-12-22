@@ -169,6 +169,12 @@ stock St_MutinyResult(yes, no, voters, pct, bool:final)
 	return 0;
 }
 
+/// Whether a building of the core's table counts for the BUILDINGS goal (13.1): not the sentries (ST_BLD_SENTRY, 11) and pads (ST_BLD_PAD, 12).
+stock bool:St_WinKind(kind)
+{
+	return kind != 11 && kind != 12;
+}
+
 /*
  * The goals (and the wipe) a side meets against the other this second (13.1), as ST_WIN_* bits, out of the ones switched on
  * (flags). Each needs something to be there to count.

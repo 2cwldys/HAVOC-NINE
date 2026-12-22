@@ -29,6 +29,25 @@ stock St_HomeNeed(side, settled, bool:alive, bool:still, near)
 	return (near < 0 || near <= ST_HOME_FAR) ? ST_HOME_OK : ST_HOME_SEND;
 }
 
+#define ST_STUCK_BACK 300.0  // units: a last free place further off than this is another place, and is not used
+#define ST_STUCK_AT   6      // half seconds inside something, without getting anywhere, before he is put beside it
+
+/// Whether a living player is looked at at all: walks: on foot with a solid body; not seated, not in the command view, not held.
+stock bool:St_StuckWatch(bool:walks, bool:seated, bool:view, bool:held)
+{
+	return walks && !seated && !view && !held;
+}
+
+/// A player's half seconds stuck: inside: his body overlaps something solid now; moved: he has come more than a step from where it began.
+stock St_StuckStep(count, bool:inside, bool:moved)
+{
+	if (!inside || moved)
+	{
+		return 0;
+	}
+	return count + 1;
+}
+
 /// What stays of "settled": nothing without a side, nothing after a death before play (the next body is looked at again).
 stock St_HomeKeep(side, settled, bool:alive, bool:before_play)
 {

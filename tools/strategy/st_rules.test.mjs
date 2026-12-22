@@ -261,3 +261,9 @@ test("a decided match is held st_end_time seconds, within 0 and ST_END_MOST (2.5
   assert.equal(R.St_EndHold(-5), 0);
   assert.equal(R.St_EndHold(100000), R.ST_END_MOST);
 });
+
+test("sentries and transporter pads are no part of the BUILDINGS goal, a mast and a tower are (13.1)", () => {
+  assert.equal(R.St_WinKind(11), false);
+  assert.equal(R.St_WinKind(12), false);
+  for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) assert.equal(R.St_WinKind(k), true, `kind ${k}`);
+});

@@ -11,10 +11,10 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (p) => fs.readFileSync(p, "latin1").replace(/\r\n/g, "\n");
 const INC = [path.join(ROOT, "src", "include", "st_home.inc"), path.join(ROOT, "H9XASH/ts/addons/amxmodx/scripting/include/st_home.inc")].find((p) => fs.existsSync(p));
-const js = read(INC).replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(-?\d+)\s*$/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
-  .replace(/^stock (\w+)\(([^)]*)\)/gm, (m, n, a) => `function ${n}(${a.replace(/bool:/g, "")})`);
+const js = read(INC).replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(-?[\d.]+)\s*$/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
+  .replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, n, a) => `function ${n}(${a.replace(/bool:/g, "")})`);
 assert.ok(!/\bstock\b|bool:|Float:/.test(js), "the include holds something this test cannot turn into JavaScript");
-const R = new Function(js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND };")();
+const R = new Function(js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND, St_StuckStep, St_StuckWatch, ST_STUCK_AT };")();
 
 // rustwater's bases: side 1 at y -22300, side 2 at +22400; a player is where he is until he is sent
 const BASE = { 1: -22300, 2: 22400 };
@@ -79,4 +79,21 @@ test("ts_strategy asks these rules twice a second", () => {
   const s = read([path.join(ROOT, "src", "ts_strategy.sma"), path.join(ROOT, "H9XASH/ts/addons/amxmodx/scripting/ts_strategy.sma")].find((p) => fs.existsSync(p)));
   assert.match(s, /public task_foes\(\)\n\{[^}]*\}\n\thome_update\(\);/);
   assert.match(s, /St_HomeNeed\(side, g_home\[id\], alive, pev\(id, pev_movetype\) == MOVETYPE_NOCLIP, near\)/);
+});
+
+test("a body inside something is put beside it after three seconds, one that gets on is left alone", () => {
+  let n = 0;
+  for (let i = 0; i < 5; i++) n = R.St_StuckStep(n, true, false);
+  assert.ok(n < R.ST_STUCK_AT);
+  assert.equal(R.St_StuckStep(n, true, false), R.ST_STUCK_AT);
+  assert.equal(R.St_StuckStep(n, true, true), 0);
+  assert.equal(R.St_StuckStep(n, false, false), 0);
+});
+
+test("nobody seated, in the command view, held by a freeze or flying is ever moved", () => {
+  assert.equal(R.St_StuckWatch(true, false, false, false), true);
+  assert.equal(R.St_StuckWatch(true, true, false, false), false, "in a seat");
+  assert.equal(R.St_StuckWatch(true, false, true, false), false, "in the command view");
+  assert.equal(R.St_StuckWatch(true, false, false, true), false, "the countdown's freeze");
+  assert.equal(R.St_StuckWatch(false, false, false, false), false, "no walking body");
 });

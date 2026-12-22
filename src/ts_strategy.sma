@@ -411,11 +411,15 @@ public plugin_natives()
 	register_native("st_notify_has",        "nat_notify_has");
 }
 
+// st_vehicles' and st_command's (st_api.inc keeps them from the core): asked by stuck_update only, 0 where the plugin is not loaded
+native st_vehicle_seat(id, &seat = 0);
+native bool:st_in_command_view(id);
+
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "st_menu_", 8))
+	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_seat") || equal(name, "st_in_command_view"))
 	{
-		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live)
+		return PLUGIN_HANDLED;   // st_menu missing: the vote and mutiny menus stand (every call is behind st_menu_live); the other two: nobody sits or looks down
 	}
 	if (equal(name, "tsm_", 4))
 	{
@@ -446,7 +450,7 @@ public plugin_init()
 	g_cv_mut_pcool      = register_cvar("st_mutiny_player_cooldown", "300");
 	g_cv_mut_min        = register_cvar("st_mutiny_min_humans",      "2");
 	g_cv_mut_bar        = register_cvar("st_mutiny_bar",             "1");
-	g_cv_ai             = register_cvar("st_ai_commander",           "1");
+	g_cv_ai             = register_cvar("st_ai_commander",           "2");
 	g_cv_start_credits  = register_cvar("st_start_credits",          "1500");
 	g_cv_reserve        = register_cvar("st_respawn_reserve",        "150");
 	g_cv_ref_amount     = register_cvar("st_refinery_amount",        "25");
@@ -1823,7 +1827,7 @@ vote_check(side, bool:final)
 	{
 		return;
 	}
-	if (side_humans(side) == 0 && ai_mode() == 1)
+	if (side_humans(side) == 0 && ai_mode())
 	{
 		// nobody to vote: the AI at once
 		g_ai_barred[side] = false;
@@ -2236,6 +2240,20 @@ public cmd_aicommander(id)
 	{
 		new name[32];
 		get_user_name(id, name, charsmax(name));
+		if (side_humans(side) > 1)
+		{
+			// the others have a say: a vote at once, the AI and whoever stands in it, with this player's vote for the AI
+			log_amx("[STRATEGY] side %d: %s asks for the AI commander: a vote.", side, name);
+			g_ai_barred[side] = false;
+			g_vote_stage[side] = VS_VOTE;
+			g_vote_end[side] = get_gametime() + float(max(get_pcvar_num(g_cv_revote_time), 1));
+			clear_votes(side);
+			g_vote_for[id] = ST_VOTE_AI;
+			show_vote_menus(side);
+			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "%s wants the AI commander for the empty chair: vote with .vote, or stand with .volunteer.", name);
+			vote_check(side, false);
+			return PLUGIN_HANDLED;
+		}
 		log_amx("[STRATEGY] side %d: %s gives the empty chair to the AI.", side, name);
 		ai_takes_chair(side, "takes the empty chair");
 	}
@@ -2616,7 +2634,7 @@ buildings_placed(side)
 	new n = 0;
 	for (new i = 1; i <= g_bld_n; i++)
 	{
-		if (g_bld_side[i] == side)
+		if (g_bld_side[i] == side && St_WinKind(g_bld_kind[i]))
 		{
 			n++;
 		}
@@ -2629,7 +2647,7 @@ buildings_alive(side)
 	new n = 0;
 	for (new i = 1; i <= g_bld_n; i++)
 	{
-		if (g_bld_side[i] == side && g_bld_alive[i])
+		if (g_bld_side[i] == side && g_bld_alive[i] && St_WinKind(g_bld_kind[i]))
 		{
 			n++;
 		}
@@ -2674,7 +2692,7 @@ public task_tick()
 		}
 		// an empty chair whose side has no human left to fill it
 		if (g_vote_stage[s] == VS_NONE && !has_commander(s) && (g_phase == ST_PHASE_COUNTDOWN || g_phase == ST_PHASE_PLAY)
-			&& ai_mode() == 1 && side_humans(s) == 0)
+			&& ai_mode() && side_humans(s) == 0)
 		{
 			ai_takes_chair(s, "commands a side with no human");
 		}
@@ -3309,28 +3327,114 @@ public tsm_armed(id)
 	place_player(id, h);
 }
 
-/// Puts a player on a spawn point: the point itself, else the first free place on a ring around it.
+/**
+ * A free place to stand for a player at a point or near it: the point itself, then rings round it (56 units each, 9 of them), each place
+ * taken on its own floor (uneven ground is no reason to refuse it), with no wall or building between it and the point, and not on top of
+ * anybody.
+ * out: his origin there. false: none, out is left alone.
+ */
+bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9)
+{
+	if (hull_free(id, from))
+	{
+		out[0] = from[0];
+		out[1] = from[1];
+		out[2] = from[2];
+		return true;
+	}
+	new Float:a[3], Float:b[3], Float:eye[3], tr = create_tr2(), bool:ok = false;
+	eye[0] = from[0];
+	eye[1] = from[1];
+	eye[2] = from[2] + 24.0;
+	for (new ring = 0; ring <= rings && !ok; ring++)
+	{
+		new n = ring ? min(ring * 8, 28) : 1;
+		for (new k = 0; k < n && !ok; k++)
+		{
+			new Float:turn = 360.0 / float(n) * float(k) + float(id * 47 % 360);   // not everybody the same way round
+			a[0] = from[0] + floatcos(turn, degrees) * 56.0 * float(ring);
+			a[1] = from[1] + floatsin(turn, degrees) * 56.0 * float(ring);
+			a[2] = from[2] + 44.0;
+			b[0] = a[0];
+			b[1] = a[1];
+			b[2] = from[2] - 160.0;
+			engfunc(EngFunc_TraceHull, a, b, DONT_IGNORE_MONSTERS, HULL_HUMAN, id, tr);
+			new Float:frac, Float:up[3], hit = get_tr2(tr, TR_pHit);
+			get_tr2(tr, TR_flFraction, frac);
+			get_tr2(tr, TR_vecPlaneNormal, up);
+			if (get_tr2(tr, TR_StartSolid) || get_tr2(tr, TR_AllSolid) || frac >= 1.0 || up[2] < 0.7)
+			{
+				continue;
+			}
+			if (hit > 0 && pev_valid(hit) && pev(hit, pev_solid) != SOLID_BSP)
+			{
+				continue;   // a man's head or a vehicle's roof
+			}
+			get_tr2(tr, TR_vecEndPos, a);
+			a[2] += 1.0;
+			if ((ring == 0 || way_clear(id, eye, a)) && hull_free(id, a))
+			{
+				out[0] = a[0];
+				out[1] = a[1];
+				out[2] = a[2];
+				ok = true;
+			}
+		}
+	}
+	free_tr2(tr);
+	return ok;
+}
+
+/// Whether nothing that keeps people out stands between two points: no world, door or building. Other players and vehicles do not count.
+bool:way_clear(id, const Float:from[3], const Float:to[3])
+{
+	new Float:a[3], tr = create_tr2(), bool:ok = false, skip = id;
+	a[0] = from[0];
+	a[1] = from[1];
+	a[2] = from[2];
+	engfunc(EngFunc_TraceLine, a, to, IGNORE_MONSTERS, id, tr);
+	new Float:frac;
+	get_tr2(tr, TR_flFraction, frac);
+	if (frac >= 1.0 && !get_tr2(tr, TR_StartSolid) && !get_tr2(tr, TR_AllSolid))
+	{
+		ok = true;
+		for (new i = 0; i < 6; i++)   // through at most six people and vehicles
+		{
+			engfunc(EngFunc_TraceLine, a, to, DONT_IGNORE_MONSTERS, skip, tr);
+			new hit = get_tr2(tr, TR_pHit);
+			if (hit <= 0 || !pev_valid(hit))
+			{
+				break;
+			}
+			new cls[16];
+			pev(hit, pev_classname, cls, charsmax(cls));
+			if (equal(cls, "st_building") || equal(cls, "turret"))
+			{
+				ok = false;
+				break;
+			}
+			get_tr2(tr, TR_vecEndPos, a);
+			skip = hit;
+		}
+	}
+	free_tr2(tr);
+	return ok;
+}
+
+/// Puts a player on a spawn point or beside it (stand_near); with no room there on a free spot of his side's base.
 place_player(id, h)
 {
-	new Float:pos[3], Float:try[3];
+	new Float:pos[3];
 	pos[0] = g_sp_org[h][0];
 	pos[1] = g_sp_org[h][1];
 	pos[2] = g_sp_org[h][2];
-	new bool:found = hull_free(id, pos);
-	for (new ring = 1; ring <= 3 && !found; ring++)
+	if (!stand_near(id, pos, pos))
 	{
-		for (new k = 0; k < 8 && !found; k++)
+		new side = side_of(id);
+		if (side >= 1 && side <= 2 && home_near(id, side) >= 0)
 		{
-			new Float:a = float(k) * 45.0;
-			try[0] = pos[0] + floatcos(a, degrees) * 48.0 * float(ring);
-			try[1] = pos[1] + floatsin(a, degrees) * 48.0 * float(ring);
-			try[2] = pos[2];
-			if (hull_free(id, try))
-			{
-				pos[0] = try[0];
-				pos[1] = try[1];
-				found = true;
-			}
+			home_send(id, side);
+			return;
 		}
 	}
 	engfunc(EngFunc_SetOrigin, id, pos);
@@ -4023,7 +4127,86 @@ home_update()
 	}
 }
 
-/// On the first free spot of his side's base, each slot beginning at another one; none free: on that one all the same.
+/**
+ * Whoever has stood inside something solid for three seconds without getting anywhere (a vehicle parked on top, two put on one place) is
+ * put back where that player last stood free, else on the nearest free place (stand_near). Never one in a seat, in the command view, held
+ * by a freeze, flying, or crouched where a crouched body fits (St_StuckWatch, and the trace takes the body's own size).
+ */
+stuck_update()
+{
+	static count[ST_SLOTS], Float:at[ST_SLOTS][3], Float:good[ST_SLOTS][3], bool:has[ST_SLOTS];
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_user_alive(id))
+		{
+			count[id] = 0;
+			has[id] = false;   // a new body: the old one's place says nothing
+			continue;
+		}
+		if (!St_StuckWatch(pev(id, pev_movetype) == MOVETYPE_WALK && pev(id, pev_solid) != SOLID_NOT, st_vehicle_seat(id) > 0,
+			st_in_command_view(id), g_phase == ST_PHASE_COUNTDOWN || (pev(id, pev_flags) & FL_FROZEN) != 0))
+		{
+			count[id] = 0;
+			continue;
+		}
+		new Float:o[3], Float:low[3], Float:high[3];
+		pev(id, pev_origin, o);
+		pev(id, pev_mins, low);
+		pev(id, pev_maxs, high);
+		new bool:inside = !body_fits(id, o, (high[2] - low[2] < 60.0) ? HULL_HEAD : HULL_HUMAN);
+		if (!inside)
+		{
+			count[id] = 0;
+			has[id] = true;
+			good[id][0] = o[0];
+			good[id][1] = o[1];
+			good[id][2] = o[2];
+			continue;
+		}
+		new Float:was[3];
+		if (!count[id])
+		{
+			at[id][0] = o[0];
+			at[id][1] = o[1];
+			at[id][2] = o[2];
+		}
+		was[0] = at[id][0];
+		was[1] = at[id][1];
+		was[2] = at[id][2];
+		count[id] = St_StuckStep(count[id], inside, get_distance_f(o, was) > 24.0);
+		if (count[id] < ST_STUCK_AT)
+		{
+			continue;
+		}
+		count[id] = 0;
+		new Float:to[3], Float:still[3];
+		was[0] = good[id][0];
+		was[1] = good[id][1];
+		was[2] = good[id][2];
+		// from where the player last stood free, so that nobody comes out on the other side of a wall; one put into something at once
+		// (a respawn) has no such place yet and goes out from there
+		new bool:back = has[id] && get_distance_f(o, was) < ST_STUCK_BACK;
+		if (back ? stand_near(id, was, to, 3) : stand_near(id, o, to))
+		{
+			engfunc(EngFunc_SetOrigin, id, to);
+			set_pev(id, pev_velocity, still);
+			log_amx("[STRATEGY] %n was stuck at %.0f %.0f %.0f: put %s.", id, o[0], o[1], o[2], back ? "back" : "beside it");
+		}
+	}
+}
+
+/// Whether a body of a hull's size overlaps nothing solid at a point (world, buildings, vehicles, players).
+bool:body_fits(id, const Float:pos[3], hull)
+{
+	new tr = create_tr2();
+	engfunc(EngFunc_TraceHull, pos, pos, DONT_IGNORE_MONSTERS, hull, id, tr);
+	new bool:ok = !get_tr2(tr, TR_StartSolid) && !get_tr2(tr, TR_AllSolid);
+	free_tr2(tr);
+	return ok;
+}
+
+/// On the first free spot of his side's base, each slot beginning at another one; none free: near that one.
 home_send(id, side)
 {
 	new n = g_home_n[side], first = (id * 7) % n, k = first;
@@ -4037,7 +4220,15 @@ home_send(id, side)
 	}
 	new Float:ang[3], Float:still[3];
 	ang[1] = g_home_yaw[side][k];
-	engfunc(EngFunc_SetOrigin, id, g_home_at[side][k]);
+	new Float:to[3];
+	to[0] = g_home_at[side][k][0];
+	to[1] = g_home_at[side][k][1];
+	to[2] = g_home_at[side][k][2];
+	if (!hull_free(id, to))
+	{
+		stand_near(id, to, to);
+	}
+	engfunc(EngFunc_SetOrigin, id, to);
 	set_pev(id, pev_angles, ang);
 	set_pev(id, pev_v_angle, ang);
 	set_pev(id, pev_fixangle, 1);
@@ -4054,6 +4245,7 @@ public task_foes()
 		return;
 	}
 	home_update();
+	stuck_update();
 	new maxp = get_maxplayers();
 	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
 	{
