@@ -1116,6 +1116,12 @@ stock st_reserve_now()
 }
 
 #if !defined ST_CORE
+/// What the side's pool lacks for a price above the respawn reserve: 0 when it can pay (St_CanSpend's rule).
+stock st_credits_short(side, cost)
+{
+	return cost > 0 ? max(cost + st_reserve_now() - st_pool_get(side), 0) : 0;
+}
+
 /*
  * A "place" is a building handle (st_building_info's) of a barracks, a factory or a helipad; place 0 is the home stock. A place
  * inside the home base draws from the home stock (home 1) and needs no delivery. Every native answers 0 while the system is off.

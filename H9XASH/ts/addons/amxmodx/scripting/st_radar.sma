@@ -30,13 +30,15 @@
  *   5 NSTATE  byte n, n x { byte node, byte owner | state << 2 }   state 0 standing or free, 1 a frame, 2 cut off
  *   6 BUILD   byte n, n x { short handle, byte kind, byte side | flags << 2, short x, short y }   flags 1 standing (0 gone), 2 frame, 4 seen
  *   7 UNITS   byte parts (1 first, 2 last), short anchor x, short anchor y, byte n,
- *             n x { byte player (0 none), byte kind | side2 << 3 | age << 4, char dx / 64, char dy / 64, byte yaw / 1.40625 }
+ *             n x { byte player (0 none; a vehicle: 200 + its type ST_VEH_*), byte kind | side2 << 3 | age << 4, char dx / 64, char dy / 64, byte yaw / 1.40625 }
  *             kind 0 teammate, 1 spotted enemy, 2 vehicle, 3 truck, 4 commander, 5 AI soldier; side2 1 for side 2
  *             6 a mutant, 7 an AI soldier that is not of the side (side2 the enemy's; player byte 255 when of no side): to a game whose
  *             _h9st is "12" only, after everything else, the nearest 24 mutants and 64 soldiers
  *   8 MARKS   byte n, n x { byte id, byte kind (1 attack, 2 move, 3 defend, 4 order, 5 rally), short x, short y, short z }
  *             ids 1 to 8 the commander's marks (st_mark_info), 9 to 16 the side's order dots (st_units' st_order_dot: where its AI
  *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
+ *  14 COND    byte n, n x { short handle, byte percent, byte state (st_field.inc ST_BSTATE_*) }   the side's own buildings: how far a frame is
+ *             built, or the health of a finished one; on join and as it changes by 3 or more (11 to 13 are st_supply's, STRATEGY.txt 8.19)
  *   9 NAMES   byte 2, then for side 1 and side 2 { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
  *
@@ -108,6 +110,9 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define OP_UNITS       7
 #define OP_MARKS       8
 #define OP_NAMES       9
+#define OP_COND        14   // the side's own buildings: percent built or healthy, and the state
+#define COND_PER_MSG   40   // 4 bytes each
+#define UNIT_TYPE      200  // a vehicle's player byte: this and its type
 #define OP_MAST        10   // short: the Radar Mast's radius (0: masts cover nothing), for the map's ring
 #define FLAG_ON        1
 #define FLAG_RADAR     2
@@ -168,6 +173,7 @@ new bool:g_have_core = true;       // tsm_shown (the match mode): without it nob
 new g_zstate[ST_MAX_ZONES + 1];    // what each zone's state was last sent as (-1 never)
 new g_nstate[ST_MAX_NODES + 1];
 new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sent; 0 none
+new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last sent; 0 not told
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
 new g_truck_known;                 // bit side: that side has seen the enemy truck
 new Float:g_vseen[ST_VEH_MAX + 1][3]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
@@ -414,6 +420,7 @@ reset_sent()
 	for (new b = 0; b <= MAX_BUILD; b++)
 	{
 		g_bstate[b] = 0;
+		g_cond[b] = 0;
 		g_bknown[b] = 0;
 	}
 	g_truck_known = 0;
@@ -826,6 +833,7 @@ send_all(id)
 	send_zones(id);
 	send_nodes(id);
 	send_buildings(id);
+	send_conds(id, g_side[id], true);
 	send_marks(id);
 	send_mast(id);
 }
@@ -841,6 +849,108 @@ send_mast(id)
 	w_begin(OP_MAST);
 	w_short(g_mast_told[id]);
 	w_send(id);
+}
+
+/// How far a frame is built, or how healthy a finished building is, and its state: percent | state << 8 | 65536; 0 for none.
+cond_of(b, &side)
+{
+	new ent, kind, bool:alive, bool:ready;
+	side = 0;
+	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > 2 || ent <= 0 || !pev_valid(ent))
+	{
+		return 0;
+	}
+	new bst = ready ? pev(ent, pev_iuser2) : 0, Float:part, Float:whole;
+	if (ready)
+	{
+		pev(ent, pev_health, part);
+		pev(ent, pev_max_health, whole);
+		if (whole > 0.0)
+		{
+			part /= whole;
+		}
+		else
+		{
+			part = 1.0;
+		}
+	}
+	else
+	{
+		pev(ent, pev_fuser1, part);
+	}
+	return clamp(floatround(part * 100.0, floatround_floor), ready ? 1 : 0, 100) | ((bst & 3) << 8) | 65536;
+}
+
+/// The side's buildings' conditions: to a player all of them, or (id 0) to the whole side those that changed since they were last sent.
+send_conds(id, side, bool:all)
+{
+	if (side < 1 || side > 2)
+	{
+		return;
+	}
+	new most = min(st_building_max(), MAX_BUILD), n = 0;
+	for (new b = 1; b <= most; b++)
+	{
+		new bside, c = cond_of(b, bside);
+		if (!c || bside != side)
+		{
+			continue;
+		}
+		if (!all)
+		{
+			new was = g_cond[b], now = c & 0xFF;
+			if (was == c || (was && (was >> 8) == (c >> 8) && now != 100 && abs(now - (was & 0xFF)) < 3))
+			{
+				continue;
+			}
+			g_cond[b] = c;
+		}
+		if (!n)
+		{
+			w_begin(OP_COND);
+			w_byte(0);
+		}
+		w_short(b);
+		w_byte(c & 0xFF);
+		w_byte((c >> 8) & 3);
+		if (++n == COND_PER_MSG)
+		{
+			g_buf[1] = n;
+			cond_out(id, side);
+			n = 0;
+		}
+	}
+	if (n)
+	{
+		g_buf[1] = n;
+		cond_out(id, side);
+	}
+}
+
+cond_out(id, side)
+{
+	if (id)
+	{
+		w_send(id);
+	}
+	else
+	{
+		w_send_feed(side);
+	}
+}
+
+changed_conds()
+{
+	for (new b = 1; b <= MAX_BUILD; b++)
+	{
+		new side;
+		if (g_cond[b] && !cond_of(b, side))
+		{
+			g_cond[b] = 0;
+		}
+	}
+	send_conds(0, 1, false);
+	send_conds(0, 2, false);
 }
 
 /* ---- the tick: what changed, and the units --------------------------------------------------------- */
@@ -877,6 +987,7 @@ public task_tick()
 	changed_zones();
 	changed_nodes();
 	changed_buildings();
+	changed_conds();
 	for (new id = 1; id < MAX_SLOTS; id++)
 	{
 		if (g_feed[id])
@@ -1075,7 +1186,7 @@ send_units(id)
 			}
 			age = floatround(now - g_vseen[h][side], floatround_floor);
 		}
-		if (unit(ent, 0, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(ent, UNIT_TYPE + vtype, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_PER_MSG)
 		{
 			units_end(id, false, first);
 			first = false;

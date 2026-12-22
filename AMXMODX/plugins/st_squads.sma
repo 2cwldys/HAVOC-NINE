@@ -898,7 +898,11 @@ public st_menu_build(id, tab, page)
 	new cost = max(get_pcvar_num(g_cv_cost), 0);
 	if (why == ST_SQUAD_OK)
 	{
-		formatex(note, charsmax(note), "%d cr, %d s", cost, get_pcvar_num(g_cv_time));
+		formatex(note, charsmax(note), "%c%d  %d s", 0xA2, cost, get_pcvar_num(g_cv_time));
+	}
+	else if (why == ST_SQUAD_CREDITS)
+	{
+		formatex(note, charsmax(note), "%d credits short", st_credits_short(side, cost));   // (the game's button reads this note)
 	}
 	else
 	{
@@ -908,12 +912,14 @@ public st_menu_build(id, tab, page)
 	new label[28];
 	formatex(label, charsmax(label), "Train a squad of %d", size_now());
 	st_menu_row(why == ST_SQUAD_OK ? STM_ON : 0, label, note, tip, "sqnew");
+	st_menu_verb("Train");
 	if (g_qn[side] > 0)
 	{
 		new pct = St_SquadPercent(g_done[side], g_total[side]);
 		formatex(note, charsmax(note), g_qn[side] > 1 ? "%d%%, %d waiting" : "%d%%", pct, g_qn[side] - 1);
 		st_menu_row(STM_ON | STM_RED | STM_CONFIRM, "Training: cancel the last", note,
 			"The last squad of the queue is called off: all its credits back while it waits, part of them once it trains.", "sqcancel", pct);
+		st_menu_verb("Cancel");
 	}
 	if (g_group[side])
 	{

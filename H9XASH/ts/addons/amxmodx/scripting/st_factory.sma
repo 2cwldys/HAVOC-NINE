@@ -923,7 +923,7 @@ fac_reason(why, out[], len)
 		case ST_FAC_QUEUE: copy(out, len, "Every factory's queue is full.");
 		case ST_FAC_CAP: copy(out, len, "Your side has as many of those as it may (8.1).");
 		case ST_FAC_DESIGN: copy(out, len, "That design cannot be built.");
-		case ST_FAC_CREDITS: copy(out, len, "The pool cannot pay for it above the respawn reserve.");
+		case ST_FAC_CREDITS: copy(out, len, "Not enough credits: the respawn reserve is kept.");
 		case ST_FAC_SUPPLY: copy(out, len, "Not enough supplies at the factory: a truck must bring them.");
 		case ST_FAC_COMMANDER: copy(out, len, "Only the commander buys vehicles: request one (.request).");
 		default: out[0] = 0;
@@ -1149,7 +1149,7 @@ order_design(id, const d[], const name[], requester)
 	new bool:paid = open ? pool_pay_open(side, cost) : (st_pool_spend(id, cost) != 0);
 	if (!paid)
 	{
-		deny(id, "", "The pool cannot pay %d for the %s above the respawn reserve.", cost, name);
+		deny(id, "", "Not enough credits for the %s: it costs %d, and it is %d short.", name, cost, st_credits_short(side, cost));
 		return 0;
 	}
 	new o = queue_add(side, fac, d, name, requester, cost, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)), false);
@@ -1922,7 +1922,7 @@ refit_paid(id, ent, const d[], const name[])
 	}
 	if (price > 0 && !(open ? pool_pay_open(side, price) : (st_pool_spend(id, price) != 0)))
 	{
-		deny(id, "", "The pool cannot pay %d for the refit above the respawn reserve.", price);
+		deny(id, "", "Not enough credits for the refit: it costs %d, and it is %d short.", price, st_credits_short(side, price));
 		return 0;
 	}
 	refit_start(ent, side, cur, d, name);
@@ -3844,7 +3844,7 @@ public cmd_status(id, level, cid)
 
 /* ---- the Strategy window's Vehicles tab, the Team tab's requests, the factory's and depot's context rows (st_menu, STRATEGY 15.8) */
 
-/// A design of the library as a row: to order (the commander) or to request (anyone else). The commander's dear orders ask again.
+/// A design of the library as a row: to order (the commander) or to request (anyone else).
 menu_design_row(id, idx, bool:request)
 {
 	new side = st_side(id);
@@ -3906,6 +3906,17 @@ menu_design_row(id, idx, bool:request)
 		copy(note, charsmax(note), "Cap reached");
 		may = false;
 	}
+	new lacks = (may && (!request || openbuy)) ? st_credits_short(side, cost) : 0;
+	if (may && (!request || openbuy) && !in_play())
+	{
+		copy(note, charsmax(note), "Once the match is live");
+		may = false;
+	}
+	else if (lacks > 0)
+	{
+		formatex(note, charsmax(note), "%d credits short", lacks);   // (the game's button reads this note)
+		may = false;
+	}
 	if (may)
 	{
 		formatex(note, charsmax(note), "%c%d  %d s", 0xA2, cost, secs);
@@ -3918,12 +3929,17 @@ menu_design_row(id, idx, bool:request)
 	{
 		copy(tip, charsmax(tip), "Ask the commander: one click approves it, and it is built and held for you.");
 	}
+	else if (lacks > 0)
+	{
+		formatex(tip, charsmax(tip), "It costs %d. The side has %d, and %d of them stay kept for respawns.", cost, st_pool_get(side), st_reserve_now());
+	}
 	else
 	{
 		formatex(tip, charsmax(tip), "Paid now from the pool, built at the factory with the shortest queue in %d s.", secs);
 	}
 	formatex(action, charsmax(action), "%c%d", request ? 'q' : 'o', idx);
-	st_menu_row(may ? (STM_ON | ((!request || openbuy) && cost >= 600 ? STM_CONFIRM : 0)) : 0, name, note, tip, action);
+	st_menu_row(may ? STM_ON : 0, name, note, tip, action);
+	st_menu_verb((request && !openbuy) ? "Request" : "Order");
 }
 
 public st_menu_build(id, tab, page)
@@ -4024,7 +4040,8 @@ public st_menu_build(id, tab, page)
 		}
 		new cancel[16];
 		formatex(cancel, charsmax(cancel), "x%d", o);
-		st_menu_row(STM_ON, label, note, "Built one at a time at each factory; it rolls out on the pad in front. Click to cancel it (the pool gets the price back, half once begun).", cancel, prog);
+		st_menu_row(STM_ON | STM_RED | STM_CONFIRM, label, note, "Built one at a time; it rolls out on the pad in front. Cancelled: the price comes back, half once begun.", cancel, prog);
+		st_menu_verb("Cancel");
 		shown++;
 	}
 	if (!shown)
@@ -4053,9 +4070,11 @@ public st_menu_build(id, tab, page)
 			formatex(note, charsmax(note), "%s  %c%d", who, 0xA2, g_req_cost[r]);
 			formatex(action, charsmax(action), "ra%d:%d", r, g_req_by[r]);
 			st_menu_row(STM_ON, label, note, "Paid from the pool and built for the player who asked; it is held for them.", action);
+			st_menu_verb("Approve");
 			formatex(label, charsmax(label), "Deny: %s", g_req_name[r]);
 			formatex(action, charsmax(action), "rd%d:%d", r, g_req_by[r]);
 			st_menu_row(STM_ON | STM_RED, label, who, "Say no: they are told.", action);
+			st_menu_verb("Deny");
 		}
 	}
 	// ordering
@@ -4176,8 +4195,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 			g_quiet = false;
 			if (done)
 			{
-				st_menu_note(id, STM_NOTE_DONE, "%s ordered.", name);
-				st_menu_page(id, 0);
+				st_menu_note(id, STM_NOTE_DONE, "%s ordered, %d s.", name, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)));   // the page stays: another can follow
 			}
 			else
 			{
@@ -4188,13 +4206,12 @@ public st_menu_do(id, tab, page, ent, const action[])
 		{
 			if (open_buy_allowed(id))
 			{
-				st_menu_note(id, STM_NOTE_DONE, "%s ordered.", name);
+				st_menu_note(id, STM_NOTE_DONE, "%s ordered, %d s.", name, St_DesignBuildSecs(d, get_pcvar_num(g_cv_slot)));
 			}
 			else
 			{
 				st_menu_note(id, STM_NOTE_DONE, "Asked for a %s: the commander is told.", name);
 			}
-			st_menu_page(id, 0);
 		}
 		else if (open_buy_allowed(id))
 		{

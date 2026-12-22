@@ -80,6 +80,7 @@ native st_medpack_charges(id, &max = 0);
 #define SM_ROWS         12      // rows of a page or a context menu, Back or Close included
 #define SM_LABEL        28
 #define SM_NOTE         34
+#define SM_VERB         16
 #define SM_TIP          96
 #define SM_ACTION       32
 #define SM_CHIPS        6
@@ -107,6 +108,7 @@ native st_medpack_charges(id, &max = 0);
 #define OP_TIP          5
 #define OP_NOTE         6
 #define OP_CLOSE        7
+#define OP_VERBS        8
 #define OP_ZNAMES       15      // H9StNote: the zones' names
 #define NAMES_ROOM      180     // bytes of them in one message
 #define T_ON            1
@@ -207,6 +209,7 @@ new g_bprog[SM_ROWS];
 new g_blabel[SM_ROWS][SM_LABEL];
 new g_bnote[SM_ROWS][SM_NOTE];
 new g_btip[SM_ROWS][SM_TIP];
+new g_bverb[SM_ROWS][SM_VERB];   // what the row's button says it does (st_menu_verb)
 new g_baction[SM_ROWS][SM_ACTION];
 new bool:g_status;
 new g_cn;
@@ -228,6 +231,7 @@ public plugin_natives()
 	register_native("st_menu_open", "nat_open");
 	register_native("st_menu_has", "nat_has");
 	register_native("st_menu_row", "nat_row");
+	register_native("st_menu_verb", "nat_verb");
 	register_native("st_menu_title", "nat_title");
 	register_native("st_menu_chip", "nat_chip");
 	register_native("st_menu_alert", "nat_alert");
@@ -772,6 +776,7 @@ tab_send(id, bool:force)
 		w_tabs(id, ntabs, cmdr);
 		w_chips(id);
 		w_rows(id);
+		w_verbs(id);
 		w_tips(id);
 	}
 	else if (sig_chips != g_sig_chips[id])
@@ -959,6 +964,38 @@ w_rows(id)
 	}
 }
 
+/// The buttons' words, in one message, only when a row has one.
+w_verbs(id)
+{
+	new n = 0, size = 3;
+	for (new i = 0; i < g_bn; i++)
+	{
+		if (g_bverb[i][0] && size + strlen(g_bverb[i]) + 2 <= SM_MSG)
+		{
+			size += strlen(g_bverb[i]) + 2;
+			n++;
+		}
+	}
+	if (!n)
+	{
+		return;
+	}
+	msg_begin(id, g_msg_tab);
+	write_byte(OP_VERBS);
+	write_byte(g_serial[id]);
+	write_byte(n);
+	for (new i = 0; i < g_bn && n > 0; i++)
+	{
+		if (g_bverb[i][0])
+		{
+			write_byte(i);
+			write_string(g_bverb[i]);
+			n--;
+		}
+	}
+	message_end();
+}
+
 w_tips(id)
 {
 	for (new i = 0; i < g_bn; i++)
@@ -1019,6 +1056,7 @@ add_row(plugin, flags, const label[], const note[], const tip[], const action[],
 	copy(g_blabel[g_bn], SM_LABEL - 1, label);
 	copy(g_bnote[g_bn], SM_NOTE - 1, note);
 	copy(g_btip[g_bn], SM_TIP - 1, tip);
+	g_bverb[g_bn][0] = EOS;
 	copy(g_baction[g_bn], SM_ACTION - 1, action);
 	g_bn++;
 }
@@ -1055,6 +1093,7 @@ sig_words(seed)
 		h = sig_str(h, g_blabel[i]);
 		h = sig_str(h, g_bnote[i]);
 		h = sig_str(h, g_btip[i]);
+		h = sig_str(h, g_bverb[i]);
 	}
 	return h;
 }
@@ -2819,7 +2858,7 @@ ctx_send(id, bool:force)
 	write_string(g_title);
 	write_string(g_sub);
 	message_end();
-	new i = 0;
+	new i = 0, key = 0;
 	while (i < g_bn)
 	{
 		new size = 4, cnt = 0;
@@ -2844,7 +2883,10 @@ ctx_send(id, bool:force)
 			copy(label, charsmax(label), g_blabel[k]);
 			copy(note, charsmax(note), g_bnote[k]);
 			write_byte(g_bflags[k] & 15);
-			write_byte(k < 9 ? k + 1 : (k == 9 ? 10 : 0));
+			// a line to read (off, nothing to choose) takes no number key
+			new bool:line = !(g_bflags[k] & STM_ON) && !g_baction[k][0];
+			key += line ? 0 : 1;
+			write_byte(line || key > 10 ? 0 : key);
 			write_string(label);
 			write_string(note);
 		}
@@ -3074,6 +3116,14 @@ public nat_row(plugin, params)
 	get_string(5, action, charsmax(action));
 	add_row(plugin, get_param(1), label, note, tip, action, get_param(6));
 	return 1;
+}
+
+public nat_verb(plugin, params)
+{
+	if (g_building && g_bn > 0 && g_bplugin[g_bn - 1] == plugin)
+	{
+		get_string(1, g_bverb[g_bn - 1], SM_VERB - 1);
+	}
 }
 
 public nat_title(plugin, params)

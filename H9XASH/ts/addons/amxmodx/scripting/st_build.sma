@@ -136,7 +136,7 @@
 #define SB_SND_FIRE   "turret/tu_fire1.wav"
 #define SB_SND_PLACE  "buttons/button9.wav"
 #define SB_KIT_VIEW   "models/h9/v_sentrykit.mdl"   // reTS's weapon 50 in a player's hands (h9_sentrykit): its ghost is the sentry's
-#define SB_KIT_AGAIN  2.4                           // seconds from a placing to the next ghost: the hands lower it (1.33) and draw the next (1.03)
+#define SB_KIT_AGAIN  1.6                           // seconds from a placing to the next ghost: the hands lower it (1.33), then hold the weapon before
 
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
 // row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
@@ -5388,7 +5388,7 @@ public fw_cmdstart(id, uc, seed)
 			{
 				ghost_off(id);
 			}
-			else if (kit_weapon(id) < kits)   // it stands: his hands lower it, then take the next one or the weapon he held before
+			else if (kit_weapon(id) < kits)   // it stands: his hands lower it, then take the weapon he held before (a kit left stays in the bar)
 			{
 				ghost_off(id);
 				g_hold_at[id] = get_gametime() + SB_KIT_AGAIN;
@@ -6023,7 +6023,14 @@ menu_why(id, kind, note[], len)
 	}
 	else if (!pool_can_pay(side, g_kcost[kind]))
 	{
-		copy(note, len, st_phase() == ST_PHASE_PLAY ? "Not enough credits" : "Once the match is live");
+		if (st_phase() == ST_PHASE_PLAY && st_credits_short(side, g_kcost[kind]) > 0)
+		{
+			formatex(note, len, "%d credits short", st_credits_short(side, g_kcost[kind]));   // (the game's button reads this note)
+		}
+		else
+		{
+			copy(note, len, st_phase() == ST_PHASE_PLAY ? "Not enough credits" : "Once the match is live");
+		}
 	}
 }
 
@@ -6069,6 +6076,7 @@ menu_kind_row(id, kind)
 	formatex(tip, charsmax(tip), "%s Click, then place its ghost.", g_ktip[kind]);
 	formatex(action, charsmax(action), "b%d", kind);
 	st_menu_row(why[0] ? 0 : STM_ON, g_kname[kind], note, tip, action);
+	st_menu_verb("Place");
 }
 
 public st_menu_build(id, tab, page)
@@ -6186,8 +6194,20 @@ public st_menu_build(id, tab, page)
 			}
 			else
 			{
-				formatex(note, charsmax(note), "%c%d  %d s", 0xA2, g_res_cost[item], g_res_time[item]);
-				flags = STM_ON | (g_res_cost[item] >= 600 ? STM_CONFIRM : 0);
+				new lacks = st_credits_short(side, g_res_cost[item]);
+				if (st_phase() != ST_PHASE_PLAY)
+				{
+					copy(note, charsmax(note), "Once the match is live");
+				}
+				else if (lacks > 0)
+				{
+					formatex(note, charsmax(note), "%d credits short", lacks);
+				}
+				else
+				{
+					formatex(note, charsmax(note), "%c%d  %d s", 0xA2, g_res_cost[item], g_res_time[item]);
+					flags = STM_ON;
+				}
 			}
 			formatex(tip, charsmax(tip), "%s: %d credits, %d seconds at a finished Research Lab.", g_res_name[item], g_res_cost[item], g_res_time[item]);
 			// what a weapon research opens (st_kits.inc) says more than its name
@@ -6200,6 +6220,7 @@ public st_menu_build(id, tab, page)
 				formatex(tip, charsmax(tip), "%d cr, %d s. Opens: the Heavy's Red Laser MG42, Laser Rifle (Assault, Recon).", g_res_cost[item], g_res_time[item]);
 			}
 			st_menu_row(flags, g_res_name[item], note, tip, action, prog);
+			st_menu_verb("Research");
 		}
 		if (g_res_item[side])
 		{
@@ -6208,6 +6229,7 @@ public st_menu_build(id, tab, page)
 			formatex(label, charsmax(label), "Cancel %s", g_res_name[g_res_item[side]]);
 			formatex(note, charsmax(note), "%c%d back", 0xA2, back);
 			st_menu_row(STM_ON | STM_CONFIRM | STM_RED | STM_GAP, label, note, "Stops it: part of the price comes back.", "rc");
+			st_menu_verb("Cancel");
 		}
 		return;
 	}
@@ -6236,6 +6258,7 @@ public st_menu_build(id, tab, page)
 			{
 				formatex(note, charsmax(note), "razing %.0f s", floatmax(g_until[s] - get_gametime(), 0.0));
 				st_menu_row(here ? STM_ON : 0, label, here ? note : "Go to your truck", "Being razed: choose it to keep it.", action, pctv);
+				st_menu_verb("Keep it");
 			}
 			else
 			{
@@ -6251,6 +6274,7 @@ public st_menu_build(id, tab, page)
 				}
 				st_menu_row(here ? (STM_ON | STM_CONFIRM | STM_RED) : 0, label, here ? note : "Go to your truck",
 					"Razed after a countdown, with no blast; it can be shot meanwhile. Choose it again to keep it.", action, pctv);
+				st_menu_verb("Raze");
 			}
 			shown++;
 		}

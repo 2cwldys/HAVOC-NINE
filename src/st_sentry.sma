@@ -78,7 +78,7 @@ new g_boom, g_blood, g_bloodspray, g_flash, g_trail, g_ribbon;
 new bool:g_bullet;
 
 new g_cv_hp, g_cv_resist, g_cv_range, g_cv_dmg, g_cv_rate, g_cv_spread, g_cv_repair, g_cv_repaircd, g_cv_carry, g_cv_restock;
-new g_cv_scrap_below, g_cv_scrap_refund, g_cv_with_owner, g_cv_torch, g_cv_cmdr;
+new g_cv_scrap_below, g_cv_scrap_refund, g_cv_with_owner, g_cv_torch, g_cv_cmdr, g_cv_bots;
 
 // The sentries, by slot.
 new g_ent[SN_MAX], g_owner[SN_MAX], g_side[SN_MAX], g_cost[SN_MAX], g_target[SN_MAX], g_shots[SN_MAX];
@@ -203,6 +203,7 @@ public plugin_init()
 	g_cv_with_owner   = register_cvar("st_sentry_with_owner",      "1");
 	g_cv_torch        = register_cvar("st_sentry_torch_rate",      "40");
 	g_cv_cmdr         = register_cvar("st_sentry_commander",       "1");
+	g_cv_bots         = register_cvar("st_sentry_bots",            "0");
 
 	if (!g_map)
 	{
@@ -227,10 +228,16 @@ bool:is_engineer(id)
 	return c > 0 && c == tsm_class_of_perk(TSM_PERK_ENGINEER);
 }
 
-/// Who carries and places sentry kits: a Combat Engineer, and his side's commander whatever his class (st_sentry_commander 1).
-bool:carries(id)
+/// Whose the sentries are: a Combat Engineer's, and his side's commander's whatever his class (st_sentry_commander 1).
+bool:sentry_man(id)
 {
 	return is_engineer(id) || (get_pcvar_num(g_cv_cmdr) && st_is_commander(id));
+}
+
+/// Who carries and places sentry kits: those, but no bot while st_sentry_bots is 0 (none of them knows how to place one yet).
+bool:carries(id)
+{
+	return sentry_man(id) && (!is_user_bot(id) || get_pcvar_num(g_cv_bots));
 }
 
 /* ---- the kits ------------------------------------------------------------------------------------------------- */
@@ -986,7 +993,7 @@ public task_glow_off(task)
 /// May id repair sentry t: its owner, or any Combat Engineer or the commander of its side.
 bool:may_repair(id, t)
 {
-	return is_user_alive(id) && side_of(id) == g_side[t] && (id == g_owner[t] || carries(id));
+	return is_user_alive(id) && side_of(id) == g_side[t] && (id == g_owner[t] || sentry_man(id));
 }
 
 /// turret_repair: st_sentry_repair health back, once every st_sentry_repair_cooldown seconds. Says how it went.

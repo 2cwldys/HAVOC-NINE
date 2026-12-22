@@ -86,6 +86,10 @@ native bool:st_menu_has(id);
  * progress 0 to 100 (-1 none; the window's only). */
 native st_menu_row(flags, const label[], const note[] = "", const tip[] = "", const action[] = "", progress = -1);
 
+/** What the row just added does, as one word on its button beside the window's list (15 characters): "Order", "Place", "Research". Without it the
+ * button says what its tab does. A game older than this shows none. */
+native st_menu_verb(const verb[]);
+
 /** Inside st_menu_ctx: the context menu's heading and the line under it (st_menu has put a plain one already). */
 native st_menu_title(const title[], const sub[] = "");
 
