@@ -44,6 +44,8 @@
  ts\sound\music\), and the menu background video from ts\menu_bg_videos.txt (one file
  per line from ts\media\, same format) -- add more .avi files there to have it pick a
  different one each launch. Set ui_background_video 0 to turn the video off entirely.
+ The helmet with the name and the smoke in the main menu: Video options, Menu logo and
+ Menu smoke (ui_menu_logo and ui_menu_smoke, 0 for off).
  Then it runs  HAVOC 9.exe -game ts -console .
 
  Updating
