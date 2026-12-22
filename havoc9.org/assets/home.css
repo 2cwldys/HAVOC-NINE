@@ -97,3 +97,6 @@ h2{font-size:clamp(28px,4vw,50px);font-weight:900}a{color:inherit}img{max-width:
 .helm .halo{position:absolute;inset:0;mix-blend-mode:screen;opacity:var(--lit,.75);background:radial-gradient(circle at var(--lx) var(--ly),#9a3dffcc,#7a1fff55 9%,transparent 24%),radial-gradient(circle at var(--rx) var(--ry),#9a3dffcc,#7a1fff55 9%,transparent 24%)}
 .helm .lens{position:absolute;inset:0;opacity:var(--lit,.85);-webkit-mask:url(home/helm-lens.webp) 0 0/100% 100%;mask:url(home/helm-lens.webp) 0 0/100% 100%;background:radial-gradient(circle at calc(var(--lx) + var(--gx,-3%)) calc(var(--ly) + var(--gy,-2%)),#fff 0,#e3c4ff 3.5%,transparent 10%),radial-gradient(circle at calc(var(--rx) + var(--gx,-3%)) calc(var(--ry) + var(--gy,-2%)),#fff 0,#e3c4ff 3.5%,transparent 10%),linear-gradient(#b86bff,#8a22ff)}
 .helm{--ar:381/489;--lx:35.1%;--ly:55.5%;--rx:69.3%;--ry:56.3%}
+/* the online count under the buttons: its list lies over the page instead of pushing the title up */
+.hero .presence-online{margin-top:18px;text-align:left}.hero .w:has(.h9p-who[open]){z-index:5}.hero:has(.h9p-who[open]){z-index:5;overflow:visible}
+.hero .h9p-who-list{position:absolute;left:0;top:100%;width:min(520px,calc(100vw - 36px));max-height:min(420px,60vh);overflow:auto;box-shadow:0 14px 40px #000a}

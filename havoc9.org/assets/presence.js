@@ -3,9 +3,9 @@
 //
 //   data-h9-presence="now"                        who's playing: each server, its map picture,
 //                                                 "<map> (<mode>)", and the players on it
-//   data-h9-presence="online"                     online now: a line each for in game, in the web
-//                                                 client and on the site, in that order: how many,
-//                                                 and who
+//   data-h9-presence="online"                     how many are online, as a button; it opens who
+//                                                 they are and where: each server with its map
+//                                                 and players, the web client, the site
 //   data-h9-presence="author" data-h9-user="Neo"  a forum post's author: a dot and the state
 //                                                 ("PLAYING ON <server> / <map> (<mode>) / <n>
 //                                                 MIN", "IN THE WEB CLIENT", "ON THE SITE", "LAST
@@ -111,9 +111,19 @@
     ".h9p-names li{display:flex;align-items:center}",
     ".h9p-names .h9p-for{color:var(--text-muted,#98848f);margin-left:.4rem;font-size:.78rem}",
     ".h9p-online{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
-    // online now: its lines (each an .h9p-online) one under the other, the middle of the spot
-    ".h9p-online-box{display:flex;flex-direction:column;align-items:center;gap:.4rem}",
-    ".h9p-online .h9p-count{color:#be8cff}",
+    // online now: the count, and what it opens
+    ".h9p-who{position:relative;display:inline-block;max-width:100%;text-align:left;font-family:var(--font-body,sans-serif)}",
+    ".h9p-who summary{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .9rem;cursor:pointer;list-style:none;font-size:1.05rem;font-weight:600;color:var(--text,#f4e9e2);background:rgba(22,11,28,.8);border:1px solid var(--border,#3a2140);user-select:none}",
+    ".h9p-who summary::-webkit-details-marker{display:none}",
+    ".h9p-who summary .h9p-dot{margin:0}",
+    ".h9p-who summary::after{content:'';width:.45rem;height:.45rem;margin:-.2rem 0 0 .2rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}",
+    ".h9p-who[open] summary::after{margin-top:.25rem;transform:rotate(225deg)}",
+    ".h9p-who summary:hover,.h9p-who[open] summary{border-color:var(--orange,#ff4d00)}",
+    ".h9p-who-list{display:flex;flex-direction:column;gap:1rem;margin-top:.5rem;padding:1rem 1.1rem;background:var(--bg-card,#160b1c);border:1px solid var(--border,#3a2140)}",
+    ".h9p-who-list .h9p-server{flex-direction:row;padding:0;margin:0;background:none;border:0;box-shadow:none}",
+    ".h9p-who-list .h9p-thumb{width:104px;height:auto;aspect-ratio:1024/560;object-fit:cover;align-self:flex-start}",
+    ".h9p-who-list .h9p-where{font-size:1rem;font-weight:600;color:#be8cff}",
+    ".h9p-who-list .h9p-where.is-site{color:var(--orange,#ff4d00)}",
     ".h9p-online .h9p-count.is-site,.h9p-online .h9p-label.is-site{color:var(--orange,#ff4d00)}",
     // the players online, by name: on the online line and in the who's-playing block
     ".h9p-online .h9p-name,.h9p-names .h9p-name{color:#fff}",
@@ -511,27 +521,62 @@
     return box;
   }
 
-  // Online now: a line each for everyone in game, in the web client and on the site, in that order,
-  // the count first and then that group's own names.
-  function renderOnline(data) {
+  // One player in a list: the dot, the name, and the minutes on the server.
+  function whoItem(p, cls) {
+    return el("li", p.verified === false ? { class: "is-unverified", title: UNVERIFIED } : null,
+      el("i", { class: p.verified === false ? "h9p-dot" : "h9p-dot " + cls }), nameLink(p.username, null, p.developer),
+      cls === "is-online" ? el("span", { class: "h9p-for", text: p.verified === false ? "unverified" : typeof p.minutes === "number" ? p.minutes + " min" : "" }) : null);
+  }
+
+  // Who the count stands for and where they are: each server, then those who keep theirs to
+  // themselves, the web client and the site.
+  function whoList(data) {
+    const out = [];
+    for (const s of data.servers || []) {
+      out.push(el("div", { class: "h9p-server" }, picture(s.mapPicture, "h9p-thumb"),
+        el("div", { class: "h9p-server-text" },
+          el("span", { class: "h9p-server-name", text: s.server.name }),
+          gameText(s) ? el("span", { class: "h9p-server-game", text: gameText(s) }) : null,
+          progress(s) ? el("span", { class: "h9p-server-game", text: progress(s) }) : null,
+          el("ul", { class: "h9p-names" }, capped(s.players, (p) => whoItem(p, "is-online"))))));
+    }
+    for (const [list, label, cls] of [[data.elsewhere, "In game, on a server they keep to themselves", "is-online"], [data.web, "In the web client", "is-web"], [data.site, "On the site", "is-site"]]) {
+      if (list && list.length) out.push(el("div", null, el("span", { class: "h9p-where " + cls, text: label }), el("ul", { class: "h9p-names" }, capped(list, (p) => whoItem(p, cls)))));
+    }
+    return out;
+  }
+
+  // Online now: only how many, as a button that opens who and where. Given the element drawn
+  // before, it is brought up to date in place, so it stays open and keeps the keyboard.
+  function renderOnline(data, before) {
     style();
-    const box = el("div", { class: "h9p-online-box" });
-    if (!data) return box;
-    const game = [];
-    for (const s of data.servers || []) for (const p of s.players) game.push(p);
-    for (const p of data.elsewhere || []) game.push(p);
-    const groups = [[game, "In game", "is-online"], [data.web || [], "In the web client", "is-web"], [data.site || [], "On the site", "is-site"]].filter(([l]) => l.length);
-    if (!groups.length) {
-      box.append(el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), "Nobody online right now"));
-      return box;
-    }
-    for (const [list, label, cls] of groups) {
-      const line = el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot " + cls }), el("span", { class: "h9p-count " + cls, text: list.length + " " + label }), ": ");
-      namesInto(line, list);
-      box.append(line);
-    }
+    if (!data) return before || el("div", { class: "h9p-online-box" });
+    let count = [data.elsewhere, data.web, data.site].reduce((n, l) => n + (l ? l.length : 0), 0);
+    let playing = (data.elsewhere || []).length;
+    for (const s of data.servers || []) { count += s.players.length; playing += s.players.length; }
+    if (!count) return el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), "Nobody online right now");
+    const box = before && before.matches("details.h9p-who") ? before
+      : el("details", { class: "h9p-who" }, el("summary"), el("div", { class: "h9p-who-list" }));
+    box.firstChild.replaceChildren(el("i", { class: "h9p-dot " + (playing ? "is-online" : (data.web || []).length ? "is-web" : "is-site") }), count + " online");
+    const list = box.lastChild, had = list.contains(document.activeElement) ? document.activeElement.getAttribute("data-h9-card") : null;
+    list.replaceChildren(...whoList(data));
+    if (had) { const a = [...list.querySelectorAll("[data-h9-card]")].find((n) => n.getAttribute("data-h9-card") === had); if (a) a.focus({ preventScroll: true }); }
     return box;
   }
+
+  function drawOnline(node, data) {
+    const before = node.firstElementChild, now = renderOnline(data, before);
+    if (now !== before) node.replaceChildren(now);
+  }
+
+  // a click beside the open list, or Escape, closes it (not while a player's card lies over the page)
+  document.addEventListener("click", (e) => {
+    for (const d of document.querySelectorAll("details.h9p-who[open]")) if (e.target.isConnected && !d.contains(e.target) && !e.target.closest(".h9p-modal")) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || document.querySelector(".h9p-modal")) return;
+    for (const d of document.querySelectorAll("details.h9p-who[open]")) { d.open = false; d.firstChild.focus(); }
+  });
 
   // The signed-in player's own presence: everything, whatever the privacy switches say.
   function renderAccount(me) {
@@ -775,12 +820,13 @@
     if (live.length) {
       const draw = () => fetchNow().then((data) => {
         for (const n of of("now")) if (data || !n.childNodes.length) n.replaceChildren(renderNow(data));
-        for (const n of of("online")) if (data || !n.childNodes.length) n.replaceChildren(renderOnline(data));
+        for (const n of of("online")) if (data || !n.childNodes.length) drawOnline(n, data);
       });
       work.push(draw());
       for (const n of live) refreshEvery(n, () => fetchNow().then((data) => {
         if (!data) return;
-        n.replaceChildren(n.getAttribute("data-h9-presence") === "now" ? renderNow(data) : renderOnline(data));
+        if (n.getAttribute("data-h9-presence") === "now") n.replaceChildren(renderNow(data));
+        else drawOnline(n, data);
       }));
     }
 
