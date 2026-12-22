@@ -1,0 +1,3273 @@
+{
+"+0button1": [
+"+0button1",
+32,
+32,
+[
+"adv_signal_test",
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+abutton1": [
+"+abutton1",
+32,
+32,
+[
+"adv_signal_test",
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c4a1a_swmpwl": [
+"c4a1a_swmpwl",
+256,
+208,
+[
+"the_betterthanbest_entmap"
+]
+],
+"crys_3top": [
+"crys_3top",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tech_sup": [
+"tech_sup",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_14": [
+"xeno_14",
+256,
+256,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_16d": [
+"xeno_16d",
+192,
+144,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xeno_2w1": [
+"xeno_2w1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_2w1b": [
+"xeno_2w1b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_4c1c": [
+"xeno_4c1c",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_5w2a": [
+"xeno_5w2a",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_6abrd1": [
+"xeno_6abrd1",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_6flr2": [
+"xeno_6flr2",
+160,
+160,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_6w1": [
+"xeno_6w1",
+160,
+112,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_7w1": [
+"xeno_7w1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_7wa": [
+"xeno_7wa",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xeno_muc1a": [
+"xeno_muc1a",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0button2": [
+"+0button2",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0button3": [
+"+0button3",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0buttonlite": [
+"+0buttonlite",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0flickermon": [
+"+0flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0generic_113": [
+"+0generic_113",
+48,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0lab1_cmpm1": [
+"+0lab1_cmpm1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0lab1_cmpm4": [
+"+0lab1_cmpm4",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0lab1_comp9a": [
+"+0lab1_comp9a",
+64,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0lab1_comp9a2": [
+"+0lab1_comp9a2",
+64,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0lab1_door7": [
+"+0lab1_door7",
+16,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0medkit": [
+"+0medkit",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0recharge": [
+"+0recharge",
+128,
+192,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0trrm_trg1": [
+"+0trrm_trg1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0~lab1_acs2": [
+"+0~lab1_acs2",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0~lab1_cau": [
+"+0~lab1_cau",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0~lab1_cmp1": [
+"+0~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+0~light3a": [
+"+0~light3a",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1flickermon": [
+"+1flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1generic_113": [
+"+1generic_113",
+48,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1lab1_cmpm1": [
+"+1lab1_cmpm1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1lab1_cmpm4": [
+"+1lab1_cmpm4",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1lab1_comp9a": [
+"+1lab1_comp9a",
+64,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1lab1_comp9a2": [
+"+1lab1_comp9a2",
+64,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1~lab1_acs2": [
+"+1~lab1_acs2",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+1~lab1_cmp1": [
+"+1~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+2flickermon": [
+"+2flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+2lab1_cmpm1": [
+"+2lab1_cmpm1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+2lab1_cmpm4": [
+"+2lab1_cmpm4",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+2lab1_comp9a": [
+"+2lab1_comp9a",
+64,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+2lab1_comp9a2": [
+"+2lab1_comp9a2",
+64,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+2~lab1_cmp1": [
+"+2~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+3flickermon": [
+"+3flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+3lab1_cmpm1": [
+"+3lab1_cmpm1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+3~lab1_cmp1": [
+"+3~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+4flickermon": [
+"+4flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+4lab1_cmpm1": [
+"+4lab1_cmpm1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+4~lab1_cmp1": [
+"+4~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+5flickermon": [
+"+5flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+5~lab1_cmp1": [
+"+5~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+6flickermon": [
+"+6flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+6~lab1_cmp1": [
+"+6~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+7flickermon": [
+"+7flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+7~lab1_cmp1": [
+"+7~lab1_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+8flickermon": [
+"+8flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+9flickermon": [
+"+9flickermon",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+abutton2": [
+"+abutton2",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+abutton3": [
+"+abutton3",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+abuttonlite": [
+"+abuttonlite",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+ageneric_113": [
+"+ageneric_113",
+48,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+alab1_door7": [
+"+alab1_door7",
+16,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+amedkit": [
+"+amedkit",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+arecharge": [
+"+arecharge",
+128,
+192,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+atrrm_trg1": [
+"+atrrm_trg1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+a~lab1_cau": [
+"+a~lab1_cau",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"+a~light3a": [
+"+a~light3a",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-0c2a4e_w1": [
+"-0c2a4e_w1",
+128,
+160,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-0out_dirt2": [
+"-0out_dirt2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"-0silo2_p2b": [
+"-0silo2_p2b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-1c2a4e_w1": [
+"-1c2a4e_w1",
+128,
+160,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-1out_dirt2": [
+"-1out_dirt2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"-1silo2_p2b": [
+"-1silo2_p2b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-2out_dirt2": [
+"-2out_dirt2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"-2silo2_p2b": [
+"-2silo2_p2b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-3out_dirt2": [
+"-3out_dirt2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"-3silo2_p2b": [
+"-3silo2_p2b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"-4out_dirt2": [
+"-4out_dirt2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"ammo01": [
+"ammo01",
+48,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"ammo02": [
+"ammo02",
+48,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"ammo03": [
+"ammo03",
+16,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"ammo04": [
+"ammo04",
+16,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"babtech_bordl52": [
+"babtech_bordl52",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"babtech_ceil01": [
+"babtech_ceil01",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"babtech_ceil04": [
+"babtech_ceil04",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"babtech_dr1c": [
+"babtech_dr1c",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"babtech_dr4c": [
+"babtech_dr4c",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"barreltop": [
+"barreltop",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"bcrate09a": [
+"bcrate09a",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"bcrate09b": [
+"bcrate09b",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"bcrate09c": [
+"bcrate09c",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"bcrate16": [
+"bcrate16",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"bcrate18": [
+"bcrate18",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"brdly_btile1": [
+"brdly_btile1",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c1a1w1d": [
+"c1a1w1d",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c1a1_flr1": [
+"c1a1_flr1",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c1a1_trim2": [
+"c1a1_trim2",
+144,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c1a3secdr02": [
+"c1a3secdr02",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c1a3yellow": [
+"c1a3yellow",
+80,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c1a4_silo2b": [
+"c1a4_silo2b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c2a4_cmp1": [
+"c2a4_cmp1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c3a1_crate1": [
+"c3a1_crate1",
+256,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c3a1_crate2": [
+"c3a1_crate2",
+256,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c3a1_crate3": [
+"c3a1_crate3",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"c3a2b_reac2e1": [
+"c3a2b_reac2e1",
+128,
+144,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"ca1x_con1b": [
+"ca1x_con1b",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"cardbox4": [
+"cardbox4",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"cardboxtop2": [
+"cardboxtop2",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"chromebar": [
+"chromebar",
+128,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate02b": [
+"crate02b",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate03": [
+"crate03",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate06": [
+"crate06",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate09": [
+"crate09",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate09b": [
+"crate09b",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate09c": [
+"crate09c",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate10": [
+"crate10",
+96,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate12": [
+"crate12",
+96,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate13": [
+"crate13",
+96,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate21": [
+"crate21",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate22": [
+"crate22",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate23": [
+"crate23",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate24": [
+"crate24",
+96,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate25": [
+"crate25",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crate27": [
+"crate27",
+128,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crete1_wall01": [
+"crete1_wall01",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crete2_flr01": [
+"crete2_flr01",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crete3_wall01": [
+"crete3_wall01",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"drkmtlt_bord11": [
+"drkmtlt_bord11",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"drkmtlt_bord12": [
+"drkmtlt_bord12",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"drkmtlt_bord13": [
+"drkmtlt_bord13",
+16,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"drkmtl_scrn3": [
+"drkmtl_scrn3",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"emerglight": [
+"emerglight",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_cch1": [
+"fifties_cch1",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_cch1b": [
+"fifties_cch1b",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_cch2": [
+"fifties_cch2",
+48,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr1": [
+"fifties_dr1",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr3a": [
+"fifties_dr3a",
+80,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr4b": [
+"fifties_dr4b",
+16,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr6a": [
+"fifties_dr6a",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr6a2": [
+"fifties_dr6a2",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr6b": [
+"fifties_dr6b",
+16,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr9": [
+"fifties_dr9",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dr9b": [
+"fifties_dr9b",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dsk1": [
+"fifties_dsk1",
+32,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dsk5a": [
+"fifties_dsk5a",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dsk5b": [
+"fifties_dsk5b",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_dsk5dx": [
+"fifties_dsk5dx",
+32,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_flr02": [
+"fifties_flr02",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_flr04": [
+"fifties_flr04",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_tbl1": [
+"fifties_tbl1",
+64,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_wall08": [
+"fifties_wall08",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_wall12": [
+"fifties_wall12",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_wall14a": [
+"fifties_wall14a",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fifties_wall14v": [
+"fifties_wall14v",
+128,
+128,
+[
+"the_betterthanbest_entmap"
+]
+],
+"fifties_wall14x": [
+"fifties_wall14x",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"fiftsfile1": [
+"fiftsfile1",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"fiftsfile2b": [
+"fiftsfile2b",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"fift_drtemp": [
+"fift_drtemp",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"frostfloor": [
+"frostfloor",
+96,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"frostvat": [
+"frostvat",
+128,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic012": [
+"generic012",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic014h": [
+"generic014h",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic015n": [
+"generic015n",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic015u": [
+"generic015u",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic027": [
+"generic027",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic028": [
+"generic028",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic034": [
+"generic034",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"generic034a": [
+"generic034a",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"generic039": [
+"generic039",
+48,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic102b": [
+"generic102b",
+32,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic103c": [
+"generic103c",
+112,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic104b": [
+"generic104b",
+48,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic105": [
+"generic105",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic105a": [
+"generic105a",
+48,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic105b": [
+"generic105b",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic105c": [
+"generic105c",
+128,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic106": [
+"generic106",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic106a": [
+"generic106a",
+48,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic106b": [
+"generic106b",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic108a": [
+"generic108a",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"generic77": [
+"generic77",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"glassblue1": [
+"glassblue1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"glassblue2": [
+"glassblue2",
+128,
+128,
+[
+"the_betterthanbest_entmap"
+]
+],
+"glass_bright": [
+"glass_bright",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_bluxc1": [
+"lab1_bluxc1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_bluxflr1": [
+"lab1_bluxflr1",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_bluxflr1b": [
+"lab1_bluxflr1b",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_cmpm5": [
+"lab1_cmpm5",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp10f": [
+"lab1_comp10f",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp3": [
+"lab1_comp3",
+64,
+32,
+[
+"the_betterthanbest_entmap"
+]
+],
+"lab1_comp3a": [
+"lab1_comp3a",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp3f": [
+"lab1_comp3f",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp7": [
+"lab1_comp7",
+96,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp7b": [
+"lab1_comp7b",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp9e": [
+"lab1_comp9e",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_comp9e2": [
+"lab1_comp9e2",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_door1": [
+"lab1_door1",
+96,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_gad2": [
+"lab1_gad2",
+80,
+32,
+[
+"the_betterthanbest_entmap"
+]
+],
+"lab1_gad2b": [
+"lab1_gad2b",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_grn1": [
+"lab1_grn1",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_map1": [
+"lab1_map1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_map2": [
+"lab1_map2",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_skr3": [
+"lab1_skr3",
+80,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_stair2b": [
+"lab1_stair2b",
+64,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_s_fl3b": [
+"lab1_s_fl3b",
+96,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab1_w6a": [
+"lab1_w6a",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"lab4_gad3a": [
+"lab4_gad3a",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"medkitedge1": [
+"medkitedge1",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"metal_bord01": [
+"metal_bord01",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"metal_bord06": [
+"metal_bord06",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"metal_wall05b": [
+"metal_wall05b",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"metal_wall05c": [
+"metal_wall05c",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"nwbarrel": [
+"nwbarrel",
+48,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2",
+"xenoncity_final"
+]
+],
+"origin": [
+"origin",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_pave1": [
+"out_pave1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_pave2": [
+"out_pave2",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_rib": [
+"out_rib",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_snbag": [
+"out_snbag",
+96,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_snbagc": [
+"out_snbagc",
+96,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_targt": [
+"out_targt",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_targt2": [
+"out_targt2",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_tnt2": [
+"out_tnt2",
+128,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_tnt3b": [
+"out_tnt3b",
+128,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_wall3a": [
+"out_wall3a",
+96,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_wall3c": [
+"out_wall3c",
+96,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_wall3d": [
+"out_wall3d",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"out_wall4b": [
+"out_wall4b",
+96,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks1a": [
+"pfab_bks1a",
+32,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks1b": [
+"pfab_bks1b",
+32,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks2a": [
+"pfab_bks2a",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks2b": [
+"pfab_bks2b",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks2c": [
+"pfab_bks2c",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks3a": [
+"pfab_bks3a",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks3b": [
+"pfab_bks3b",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_bks3c": [
+"pfab_bks3c",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_crt1a": [
+"pfab_crt1a",
+32,
+32,
+[
+"the_betterthanbest_entmap"
+]
+],
+"pfab_dskdrwr": [
+"pfab_dskdrwr",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_trsh1a": [
+"pfab_trsh1a",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_trsh1b": [
+"pfab_trsh1b",
+32,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_trsh1c": [
+"pfab_trsh1c",
+32,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_trsh1d": [
+"pfab_trsh1d",
+32,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"pfab_vent3": [
+"pfab_vent3",
+32,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"picture0": [
+"picture0",
+80,
+64,
+[
+"the_betterthanbest_entmap"
+]
+],
+"picture8": [
+"picture8",
+128,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"picture9": [
+"picture9",
+96,
+96,
+[
+"the_betterthanbest_entmap"
+]
+],
+"pinup06": [
+"pinup06",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"poster1": [
+"poster1",
+192,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"poster10": [
+"poster10",
+160,
+160,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"poster11": [
+"poster11",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"poster12": [
+"poster12",
+112,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"poster2": [
+"poster2",
+192,
+144,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"poster9": [
+"poster9",
+144,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"prefabbook1": [
+"prefabbook1",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"prefabbook2": [
+"prefabbook2",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"prefabbook3": [
+"prefabbook3",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"prefab_pot1": [
+"prefab_pot1",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"rechargea": [
+"rechargea",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"rechargeb": [
+"rechargeb",
+128,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"rechargec": [
+"rechargec",
+48,
+112,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"recharged": [
+"recharged",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"rechargeedge1": [
+"rechargeedge1",
+16,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"red": [
+"red",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"scroll_conv3": [
+"scroll_conv3",
+128,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"sign1b": [
+"sign1b",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"sign45": [
+"sign45",
+48,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"sign46": [
+"sign46",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"sign87": [
+"sign87",
+96,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"signc2a2_3d": [
+"signc2a2_3d",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"silo2_w3brd": [
+"silo2_w3brd",
+16,
+160,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"steel": [
+"steel",
+80,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"stripes2": [
+"stripes2",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tankrear": [
+"tankrear",
+176,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tankside": [
+"tankside",
+368,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tanktop": [
+"tanktop",
+192,
+304,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tanktrak": [
+"tanktrak",
+32,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tanktur": [
+"tanktur",
+128,
+208,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"tnnl_flr4b": [
+"tnnl_flr4b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"train_und2": [
+"train_und2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk2_back": [
+"trk2_back",
+64,
+112,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk2_front": [
+"trk2_front",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk2_hood": [
+"trk2_hood",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk2_roof": [
+"trk2_roof",
+64,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk2_side": [
+"trk2_side",
+256,
+112,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk_bed": [
+"trk_bed",
+80,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk_bumper": [
+"trk_bumper",
+96,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk_seat": [
+"trk_seat",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk_tire": [
+"trk_tire",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"trk_tread": [
+"trk_tread",
+64,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate10a": [
+"xcrate10a",
+48,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate10b": [
+"xcrate10b",
+80,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate10c": [
+"xcrate10c",
+80,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate10d": [
+"xcrate10d",
+80,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate1a": [
+"xcrate1a",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate1b": [
+"xcrate1b",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate1c": [
+"xcrate1c",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate1d": [
+"xcrate1d",
+80,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate2c": [
+"xcrate2c",
+32,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate2e": [
+"xcrate2e",
+80,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate2f": [
+"xcrate2f",
+80,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate6c": [
+"xcrate6c",
+80,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate7a": [
+"xcrate7a",
+96,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate7b": [
+"xcrate7b",
+64,
+80,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate7c": [
+"xcrate7c",
+96,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"xcrate8": [
+"xcrate8",
+64,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xcrate8b": [
+"xcrate8b",
+64,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xcrate8c": [
+"xcrate8c",
+64,
+64,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xcrate9a": [
+"xcrate9a",
+48,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xcrate9b": [
+"xcrate9b",
+80,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xcrate9c": [
+"xcrate9c",
+80,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"xcrate9d": [
+"xcrate9d",
+80,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"{chainlink": [
+"{chainlink",
+80,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"{fence": [
+"{fence",
+256,
+192,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"{fence2": [
+"{fence2",
+64,
+64,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"{gratestep3": [
+"{gratestep3",
+96,
+96,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"{out_net1b": [
+"{out_net1b",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"{vine1": [
+"{vine1",
+128,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab1_comp3b": [
+"~lab1_comp3b",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab1_comp3c": [
+"~lab1_comp3c",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab1_comp3e": [
+"~lab1_comp3e",
+64,
+32,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab1_comp7b": [
+"~lab1_comp7b",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab1_comp8b": [
+"~lab1_comp8b",
+48,
+128,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab_crt10a": [
+"~lab_crt10a",
+64,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"~lab_crt10b": [
+"~lab_crt10b",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab_crt10c": [
+"~lab_crt10c",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~lab_crt10d": [
+"~lab_crt10d",
+64,
+48,
+[
+"the_betterthanbest_entmap"
+]
+],
+"~lab_crt11a": [
+"~lab_crt11a",
+64,
+48,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"~spotyellow": [
+"~spotyellow",
+16,
+16,
+[
+"the_betterthanbest_entmap",
+"the_betterthanbest_entmap2"
+]
+],
+"crete3_wall02": [
+"crete3_wall02",
+128,
+128,
+[
+"the_betterthanbest_entmap2"
+]
+],
+"flatbed_bumper": [
+"flatbed_bumper",
+192,
+64,
+[
+"the_betterthanbest_entmap2"
+]
+],
+"trk_pipe": [
+"trk_pipe",
+16,
+80,
+[
+"the_betterthanbest_entmap2"
+]
+],
+"+0~drkmtls3": [
+"+0~drkmtls3",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+0~drkmtls4": [
+"+0~drkmtls4",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+0~generic86b": [
+"+0~generic86b",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"+0~lab_crt2": [
+"+0~lab_crt2",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+0~lab_crt7": [
+"+0~lab_crt7",
+64,
+48,
+[
+"xenoncity_final"
+]
+],
+"+0~lab_crt8": [
+"+0~lab_crt8",
+48,
+32,
+[
+"xenoncity_final"
+]
+],
+"+0~light1": [
+"+0~light1",
+64,
+32,
+[
+"xenoncity_final"
+]
+],
+"+0~light5a": [
+"+0~light5a",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"+0~light6a": [
+"+0~light6a",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"+1~lab_crt2": [
+"+1~lab_crt2",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+1~lab_crt7": [
+"+1~lab_crt7",
+64,
+48,
+[
+"xenoncity_final"
+]
+],
+"+1~lab_crt8": [
+"+1~lab_crt8",
+48,
+32,
+[
+"xenoncity_final"
+]
+],
+"+2~lab_crt2": [
+"+2~lab_crt2",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+3~lab_crt2": [
+"+3~lab_crt2",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+a~drkmtls3": [
+"+a~drkmtls3",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+a~drkmtls4": [
+"+a~drkmtls4",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"+a~generic86b": [
+"+a~generic86b",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"+a~light1": [
+"+a~light1",
+64,
+32,
+[
+"xenoncity_final"
+]
+],
+"+a~light4a": [
+"+a~light4a",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"+a~light5a": [
+"+a~light5a",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"+a~light6a": [
+"+a~light6a",
+16,
+16,
+[
+"xenoncity_final"
+]
+],
+"-0silo2_cor2": [
+"-0silo2_cor2",
+128,
+144,
+[
+"xenoncity_final"
+]
+],
+"-1silo2_cor2": [
+"-1silo2_cor2",
+128,
+144,
+[
+"xenoncity_final"
+]
+],
+"-2silo2_cor2": [
+"-2silo2_cor2",
+128,
+144,
+[
+"xenoncity_final"
+]
+],
+"c1a0b_dr3a": [
+"c1a0b_dr3a",
+64,
+112,
+[
+"xenoncity_final"
+]
+],
+"c1a0b_dr3b": [
+"c1a0b_dr3b",
+64,
+112,
+[
+"xenoncity_final"
+]
+],
+"c1a3_dr1": [
+"c1a3_dr1",
+192,
+144,
+[
+"xenoncity_final"
+]
+],
+"c2a2_dr": [
+"c2a2_dr",
+128,
+128,
+[
+"xenoncity_final"
+]
+],
+"fiftsfile1b": [
+"fiftsfile1b",
+32,
+32,
+[
+"xenoncity_final"
+]
+],
+"metal_wall04": [
+"metal_wall04",
+96,
+128,
+[
+"xenoncity_final"
+]
+],
+"skkylitedawn": [
+"skkylitedawn",
+64,
+96,
+[
+"xenoncity_final"
+]
+],
+"~lab1_comp5": [
+"~lab1_comp5",
+32,
+64,
+[
+"xenoncity_final"
+]
+],
+"~light3e": [
+"~light3e",
+64,
+16,
+[
+"xenoncity_final"
+]
+]
+}
