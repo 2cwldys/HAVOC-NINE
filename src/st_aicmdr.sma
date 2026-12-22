@@ -1950,7 +1950,7 @@ vehicle_orders(side, Float:now)
 		{
 			return;   // one at a time
 		}
-		new s = StAi_VehicleScore(chassis, have, g_vn[side], g_arm[side], g_foot[side], crews, g_op[side] != ST_AIO_NONE);
+		new s = StAi_VehicleScore(chassis, have, g_vn[side], g_arm[side], g_foot[side], crews, g_op[side] != ST_AIO_NONE, StAi_Rich(st_pool_get(side)));
 		s = s * 2 + min(cost, 1200) / 40;
 		if (s > bs && s > 40)
 		{

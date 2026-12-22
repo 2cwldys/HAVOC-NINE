@@ -124,7 +124,7 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 		{
 			return 600;
 		}
-		if (have == 1 && refineries >= 5 && pool > 3000)
+		if (have == 1 && ((refineries >= 5 && pool > 3000) || (refineries >= 3 && StAi_Rich(pool) > 0)))
 		{
 			return 200;
 		}
@@ -149,7 +149,7 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 		{
 			return 360 + danger;
 		}
-		if (have < 2 + (danger) / 20 + (minutes) / 5)
+		if (have < 2 + (danger) / 20 + (minutes) / 5 + StAi_Rich(pool) * 2)
 		{
 			return 220 + danger * 3;
 		}
@@ -216,6 +216,10 @@ stock bool:StAi_ForceWave(waiting, living, spare, danger, bool:attacking)
 	if (spare < 0 || waiting < 5)
 	{
 		return false;
+	}
+	if (spare >= 4000 && waiting * 3 >= living)
+	{
+		return true;     // credits lie about: a third of the living is worth it
 	}
 	if (waiting * 2 < living)
 	{
@@ -458,9 +462,9 @@ stock StAi_ChokeScore(traffic, links, towers)
 
 /**
  * How much a chassis suits (0: no). chassis is st_factory.inc's ST_CH_*; have how many of it the side has or has queued, total all.
- *   armour enemy armour seen lately, foot enemy infantry, crews men free for a vehicle, attack whether an attack is planned
+ *   armour enemy armour seen lately, foot enemy infantry, crews men free for a vehicle, attack whether an attack is planned, rich StAi_Rich
  */
-stock StAi_VehicleScore(chassis, have, total, armour, foot, crews, bool:attack)
+stock StAi_VehicleScore(chassis, have, total, armour, foot, crews, bool:attack, rich)
 {
 	if (crews < 2)
 	{
@@ -496,6 +500,10 @@ stock StAi_VehicleScore(chassis, have, total, armour, foot, crews, bool:attack)
 	}
 	if (chassis == 6)                   // artillery: behind an attack
 	{
+		if (rich > 0 && have < 2 && total >= 2)
+		{
+			return 240;                 // credits lie about: two of them, attack or not
+		}
 		if (have >= 1 || total < 2 || !attack)
 		{
 			return 0;
@@ -567,6 +575,20 @@ stock StAi_KeepBack(difficulty)
 	if (difficulty == 2)
 	{
 		return 100;
+	}
+	return 0;
+}
+
+/// How many credits lie about: 0 below 5000, 1 from there, 2 from 9000. More towers, a second factory, artillery, waves then.
+stock StAi_Rich(pool)
+{
+	if (pool >= 9000)
+	{
+		return 2;
+	}
+	if (pool >= 5000)
+	{
+		return 1;
 	}
 	return 0;
 }

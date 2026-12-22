@@ -309,7 +309,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     net from the enemy's base), at narrow points that many ways share. Bots are sent to build the frames.
   * A RADAR MAST once the lab and two refineries stand, and THE FORCED WAVE (11.3b) when at least half its side's players lie dead and its
     base is pressed or its attack is under way (not run).
-  * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit (not run). A unit that stays
+  * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit (not run). From 5000 credits it also
+    builds two more towers than it would (four from 9000), a second factory with three refineries, artillery without an attack, and calls
+    a forced wave when a third of its living players lie dead (not run). A unit that stays
     stuck on its road after three tries of walking back is moved on down the road when no person is within 3500 units (not run).
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A

@@ -128,7 +128,7 @@ test("towers stand at narrow places many ways lead through, not on top of each o
 });
 
 test("vehicles suit the fight, and need men", () => {
-  const v = (c, o = {}) => R.StAi_VehicleScore(c, o.have ?? 0, o.total ?? 0, o.armour ?? 0, o.foot ?? 5, o.crews ?? 6, o.attack ?? true);
+  const v = (c, o = {}) => R.StAi_VehicleScore(c, o.have ?? 0, o.total ?? 0, o.armour ?? 0, o.foot ?? 5, o.crews ?? 6, o.attack ?? true, o.rich ?? 0);
   assert.equal(v(4, { crews: 1 }), 0);
   assert.ok(v(4) > v(1));
   assert.ok(v(5, { armour: 5 }) > v(2, { armour: 5 }));
@@ -171,4 +171,17 @@ test("a forced wave is paid for when half the side lies dead and it is needed", 
   assert.equal(R.StAi_ForceWave(3, 1, 900, 100, true), false, "three men are no wave");
   assert.equal(R.StAi_ForceWave(6, 25, 900, 100, true), false);
   assert.equal(R.StAi_ForceWave(20, 2, -1, 100, true), false, "never into the reserve");
+  assert.equal(R.StAi_ForceWave(8, 22, 4500, 0, false), true, "credits lie about: a third of the living is enough");
+  assert.equal(R.StAi_ForceWave(4, 6, 9000, 0, false), false);
+});
+
+test("credits that lie about: more towers, a second factory with three refineries, artillery without an attack", () => {
+  assert.deepEqual([0, 4999, 5000, 8999, 9000, 60000].map((p) => R.StAi_Rich(p)), [0, 0, 1, 1, 2, 2]);
+  const towers = (have, pool) => R.StAi_BuildScore(4, have, 0, 1, 4, 1, 0, 0, 5, 20, pool);
+  assert.equal(towers(6, 4000), 0);
+  assert.ok(towers(6, 5000) > 0 && towers(8, 5000) === 0 && towers(8, 9000) > 0 && towers(10, 9000) === 0);
+  const factory = (refs, pool) => R.StAi_BuildScore(6, 1, 0, 1, refs, 1, 0, 0, 5, 20, pool);
+  assert.ok(factory(3, 5000) > 0 && factory(3, 4000) === 0 && factory(5, 4000) > 0);
+  const arty = (have, rich) => R.StAi_VehicleScore(6, have, 5, 0, 5, 6, false, rich);
+  assert.ok(arty(0, 0) === 0 && arty(1, 1) > 0 && arty(2, 2) === 0);
 });
