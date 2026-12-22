@@ -1828,6 +1828,12 @@ guesses.
   * Respawns there cost no credits unless st_supply_charge_credits is 1. The command truck is not supplied.
 
 
+8.20 As built: the Helipad (st_build.amxx, building kind 16; not yet seen in a game)
+  * 800 credits, 3000 health, 75 s, one a side (st_cost helipad). Needs a finished Vehicle Factory and Rotor Flight research.
+  * Offered only while st_tech_heli is 1 (default 0). It is the commander's: the command window's Base list, or Research, vehicles,
+    truck (row 6). A deck 480 x 480, 4 high, that helicopters can set down on.
+  * NOT BUILT YET: ordering a helicopter there and rearming on it (st_factory's part), so for now it is only a building.
+
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)
