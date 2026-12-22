@@ -17,6 +17,7 @@
 #include <tsfun>
 #include <tsm_api>
 #include <st_api>
+#include <h9_ai_sight>   // a bot sees no farther than a player could through haze and weather
 #include <st_kits>
 
 #define AA_TICK     0.1
@@ -24,6 +25,7 @@
 #define AA_SLOTS    129
 #define AA_LAUNCHER 41        // TS's weapon id of the rocket launcher
 #define AA_MECH     9         // tsm_class9: its launcher has no lock
+#define AA_LARGE    1.3        // a helicopter is made out this much farther than a man (reTS h9_vehicle_drive.h SIGHT_LARGE)
 #define AA_CONE     0.9945    // the cosine of 6 degrees: how near his sight it must be
 #define AA_FLARES   32        // the vehicle's vuser2.y bit: in its own flares
 
@@ -118,7 +120,7 @@ bool:can_lock(id, ent, const Float:eye[3], const Float:fwd[3], Float:range, &Flo
 	mid[2] += 75.0;
 	xs_sub(mid, eye, to);
 	new Float:far = vector_length(to);
-	if (far > range || far < 1.0)
+	if (far > range || far < 1.0 || (is_user_bot(id) && !H9_SightReach(H9_SightOf() * AA_LARGE, far)))
 	{
 		return false;
 	}
