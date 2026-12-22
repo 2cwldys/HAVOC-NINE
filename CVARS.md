@@ -690,7 +690,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 66 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 67 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -748,6 +748,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tower_classic` | `0` | 1: the old MG Tower (at once, every round true, men only, plain tracer) |
 | `st_tower_damage` | `16` | the MG Tower: damage a round |
 | `st_tower_man` | `1` | 1: a player may take a finished tower's gun (needs the game library's half) |
+| `st_tower_man_back` | `20` | seconds a tower is silent after its own gunner is shot (same half) |
 | `st_tower_range` | `1500` | the MG Tower's range |
 | `st_tower_rate` | `8` | the MG Tower's rounds a second |
 | `st_tower_spread` | `2.0` | a round's cone, degrees (half angle) |

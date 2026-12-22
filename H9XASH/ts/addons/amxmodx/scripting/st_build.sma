@@ -523,6 +523,7 @@ public plugin_init()
 	g_cv_tower_armour = register_cvar("st_tower_armour",          "0");      // 1: tanks and other armour too
 	g_cv_tower_trail  = register_cvar("st_tower_trail_every",     "2");      // draw the M60's bullet for every Nth round
 	g_cv_tower_man    = register_cvar("st_tower_man",             "1");      // 1: a player may take the gun (mp.dll reads it)
+	register_cvar("st_tower_man_back",        "20");                         // seconds until a shot gunner's place is filled (mp.dll reads it)
 	g_cv_bar_enemy    = register_cvar("st_barracks_enemy",        "300");    // a barracks takes nobody while an enemy is this close
 	g_cv_res_refund   = register_cvar("st_research_refund",       "1.0");    // a cancelled research item before progress gives this back
 	g_cv_res_partial  = register_cvar("st_research_refund_partial", "0.5");  // and after
@@ -1375,6 +1376,7 @@ destroy(s, attacker)
 	g_hp[s] = 0.0;
 	set_pev(ent, pev_takedamage, 0.0);
 	set_pev(ent, pev_iuser2, ST_BSTATE_WRECK);
+	set_pev(ent, pev_fuser4, 0.0);
 	look(s);
 	g_until[s] = get_gametime() + floatmax(get_pcvar_float(g_cv_wreck), 1.0);
 }
@@ -1953,6 +1955,13 @@ tower_tick(s, Float:now)
 	if (man)
 	{
 		tower_manned(s, man, now);
+		return;
+	}
+	new Float:back;
+	pev(g_ent[s], pev_fuser4, back);   // mp.dll: its gunner was shot; the gun stands silent until the next man is there
+	if (back > get_gametime())
+	{
+		g_tw_target[s] = 0;
 		return;
 	}
 	if (get_pcvar_num(g_cv_tower_classic))

@@ -658,6 +658,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * HAZE AND WEATHER (h9_ai_sight, include\h9_ai_sight.inc): the MG Tower and the sentries pick and keep no target farther than
     a player could make out. From 60% of that to the limit they take longer for the first shot (the tower up to twice its aim time,
     a sentry up to 0.5 s) and their spread grows up to twice. A manned tower is the player's own shooting.
+  * ITS OWN GUNNER (NOT IN THE GAME YET, the game library's half): the drawn man can be shot; the tower then stands silent for
+    st_tower_man_back (20) seconds, until the next man is there. A player may take the gun meanwhile.
   * st_tower_classic 1 is the old tower.
   * NOT SEEN IN A GAME YET. 60 degrees of pitch leaves a helicopter nearly overhead out of its reach.
 
