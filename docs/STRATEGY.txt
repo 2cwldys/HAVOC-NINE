@@ -2005,7 +2005,8 @@ guesses.
   * ORDERING (st_factory): a Transport helicopter (Rotor Flight) or a Gunship
     (Gunship Armament as well, one a side) is ordered at the side's finished Helipad alone, from the same vehicle list as the rest;
     without one the row reads "Needs a Helipad". Credits and supplies as for every design. It has its own queue, is made on the
-    deck when it is free and waits while a machine stands there. A Helipad destroyed with orders open gives their price back; machines
+    deck when it is free and waits while a machine stands there. The pad's E menu has "Order helicopter" and "Order
+    gunship" (Request.. for a player who may only ask), with the price or why not; .request transport / gunship stay. A Helipad destroyed with orders open gives their price back; machines
     in the air fly on.
   * ON THE DECK (landed, still): repaired at st_depot_repair hp a second with a bar for the pilot, and rearmed as on a factory's pad.
     A flying machine is repaired, rearmed and refitted nowhere else.

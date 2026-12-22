@@ -4140,6 +4140,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 		{
 			st_menu_open(id, st_is_commander(id) ? ST_TAB_VEHICLES : ST_TAB_TEAM, st_is_commander(id) ? 0 : SF_MENU_REQUEST);
 		}
+		else if (equal(action, "heli") || equal(action, "gship"))
+		{
+			st_menu_close(id);
+			request_named(id, equal(action, "heli") ? "transport" : "gunship");
+		}
 		else if (equal(action, "refit"))
 		{
 			st_menu_close(id);
@@ -4243,6 +4248,37 @@ public st_menu_do(id, tab, page, ent, const action[])
 }
 
 /// E on the side's factory or depot, or on a vehicle standing on a pad: the vehicles, the requests, the refit.
+/// A Helipad's E menu: one row for a flying stock design (as .request does it), with its price or why not. Not offered: no row.
+helipad_row(id, side, design, const what[], const action[])
+{
+	new d[ST_DES_CELLS], name[SF_NAME];
+	if (!lib_get(side, design, d, name, charsmax(name)) || !des_chassis(side, d[ST_DES_CHASSIS]))
+	{
+		return;
+	}
+	new label[32], note[24], bool:ok = false;
+	formatex(label, charsmax(label), "%s %s", (st_is_commander(id) || open_buy_allowed(id)) ? "Order" : "Request", what);
+	new check = design_check(side, d);
+	if (check == ST_DCHK_RESEARCH)
+	{
+		copy(note, charsmax(note), "needs research");
+	}
+	else if (check != ST_DCHK_OK)
+	{
+		copy(note, charsmax(note), "not here");
+	}
+	else if (!cap_ok(side, d[ST_DES_CHASSIS]))
+	{
+		copy(note, charsmax(note), "no more allowed");
+	}
+	else
+	{
+		formatex(note, charsmax(note), "%c%d", 0xA2, design_cost(d));
+		ok = true;
+	}
+	st_menu_row(ok ? STM_ON : 0, label, note, "", action);
+}
+
 public st_menu_ctx(id, ent, kind)
 {
 	if (!active() || ent <= 0)
@@ -4256,6 +4292,11 @@ public st_menu_ctx(id, ent, kind)
 		if (k == ST_KIND_FACTORY || k == ST_KIND_HELIPAD)
 		{
 			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : (open_buy_allowed(id) ? "Order a vehicle" : "Request a vehicle"), "", "", "veh");
+		}
+		if (k == ST_KIND_HELIPAD && (side == 1 || side == 2))
+		{
+			helipad_row(id, side, ST_STOCK_TRANSPORT, "helicopter", "heli");
+			helipad_row(id, side, ST_STOCK_GUNSHIP, "gunship", "gship");
 		}
 		if (k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_HELIPAD)
 		{
