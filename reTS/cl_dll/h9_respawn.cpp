@@ -68,7 +68,6 @@ void Fill()
 	s_m.wave = have && st.ext ? st.wave : -1;
 	s_m.wavePeriod = have ? st.wavePeriod : 0;
 	s_m.waiting = have ? st.waiting : 0;
-	s_m.waitNames = have ? st.waitNames : "";
 }
 
 const char* CameraName()

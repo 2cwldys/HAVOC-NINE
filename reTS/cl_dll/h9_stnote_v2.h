@@ -185,7 +185,7 @@ struct V2
 			// the tag at the right end: KILLED YOU, TEAM KILL, a burst's +N, a headshot's mark
 			float tagW = 0;
 			const float cy = y + H / 2;
-			const char* tag = dead ? "KILLED YOU" : (tk ? "TEAM KILL" : nullptr);
+			const char* tag = dead ? ((k.flags & KF_SUICIDE) ? "KILLED YOURSELF" : "KILLED YOU") : (tk ? "TEAM KILL" : nullptr);
 			if (tag)
 			{
 				ui.Text(right - ui.S(14), cy, tag, cmdui::F_DISPLAY, 12, cmdui::BAD, A(255, a), cmdui::AL_RIGHT, 1.4f, true, false);

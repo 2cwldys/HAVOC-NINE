@@ -3189,6 +3189,31 @@ bool H9Vehicle_ClientCommand(edict_t* pEntity)
 	return true;
 }
 
+// The use key looks 64 units round the player (player.cpp PlayerUse); the vehicle's E menu (st_menu) opens at st_menu_range from his eye. Between
+// the two a tap of E did nothing: the vehicle he looks at within that reach is boarded too.
+CBaseEntity* H9Vehicle_AimedAt(CBasePlayer* pPlayer)
+{
+	if (!pPlayer || s_nVehList <= 0)
+		return NULL;
+	const cvar_t* cv = CVAR_GET_POINTER("st_menu_range");
+	const float reach = cv ? cv->value : 0.0f;
+	if (reach <= 0)
+		return NULL;
+	const Vector eye = pPlayer->pev->origin + pPlayer->pev->view_ofs;
+	UTIL_MakeVectors(pPlayer->pev->v_angle);
+	TraceResult tr;
+	UTIL_TraceLine(eye, eye + gpGlobals->v_forward * (reach < 256 ? reach : 256), dont_ignore_monsters, pPlayer->edict(), &tr);
+	if (tr.flFraction >= 1.0f || FNullEnt(tr.pHit))
+		return NULL;
+	CBaseEntity* hit = CBaseEntity::Instance(tr.pHit);
+	for (int i = 0; i < s_nVehList; i++)
+	{
+		if (hit && (CBaseEntity*)s_vehList[i] == hit)
+			return hit;
+	}
+	return NULL;
+}
+
 // The kill feed's name for a vehicle's inflictor (its shell, the vehicle itself), NULL for anything else (multiplay_gamerules.cpp).
 const char* H9Vehicle_KillName(const char* classname)
 {

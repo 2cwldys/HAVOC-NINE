@@ -140,8 +140,8 @@ struct Painter
 		// the figures
 		const int n = d.extra >= 0 ? 3 : 2;
 		const float gap = ui.S(8), bw = (end - in - gap * (n - 1)) / n;
-		const char* const head[3] = {"PLAYERS", "HUMANS", m.extraName};
-		const int val[3] = {d.players, d.humans, d.extra};
+		const char* const head[3] = {"PLAYERS", "BOTS", m.extraName};
+		const int val[3] = {d.humans, d.players - d.humans, d.extra};
 		for (int i = 0; i < n; i++)
 		{
 			const float bx = in + i * (bw + gap);

@@ -100,7 +100,6 @@ struct Model
 	Info info;
 	int side = 0;
 	int wave = -1, wavePeriod = 0, waiting = 0; // from the side's status
-	const char* waitNames = "";
 	bool playing = false;       // the match runs: else he waits for it to begin
 	char killer[48] = {};       // "" nobody known
 	int killerSide = 0;
@@ -191,9 +190,9 @@ struct Painter
 			rest[0] = 0;
 			if (m.weapon[0] && m.info.metres >= 0 && !m.suicide)
 				snprintf(rest, sizeof(rest), "%s  -  %d m", m.weapon, m.info.metres);
-			else if (m.weapon[0])
+			else if (m.weapon[0] && !m.suicide)
 				snprintf(rest, sizeof(rest), "%s", m.weapon);
-			const char* who = m.suicide ? "By your own doing" : m.killer;
+			const char* who = m.suicide ? "You killed yourself" : m.killer;
 			char fit[64];
 			const float rw = rest[0] ? ui.TextW(rest, cmdui::F_MONO, 20) + ui.S(46) : 0;
 			ui.Fit(fit, sizeof(fit), who, cmdui::F_BODY_BOLD, 28, pw - rw - ui.S(30));
@@ -223,11 +222,9 @@ struct Painter
 				cmdui::AL_CENTRE, 0, true, true, W - ui.S(40));
 		if (m.waiting > 0)
 		{
-			snprintf(t, sizeof(t), m.waitNames && m.waitNames[0] ? "%d waiting:  %s" : "%d waiting", m.waiting, m.waitNames);
+			snprintf(t, sizeof(t), "%d waiting", m.waiting);
 			kit.Slab(px, base - ui.S(80) * small, pw, ui.S(36), 8, cmdui::BG, 200);
-			char fit[128];
-			ui.Fit(fit, sizeof(fit), t, cmdui::F_BODY, 21, pw - ui.S(24));
-			ui.Text(cx, base - ui.S(80) * small + ui.S(18), fit, cmdui::F_BODY, 21, cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true);
+			ui.Text(cx, base - ui.S(80) * small + ui.S(18), t, cmdui::F_BODY, 21, cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true);
 		}
 		kit.Panel(L.panel.x, L.panel.y, L.panel.w, L.panel.h, 16);
 		const float in = L.panel.x + ui.S(24), end = L.panel.x + L.panel.w - ui.S(24);

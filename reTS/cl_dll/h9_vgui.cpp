@@ -1300,7 +1300,7 @@ void Frame()
 		p->SetChrome(window ? CH9Surface::TB_CLOSE | CH9Surface::TB_MIN | CH9Surface::TB_ROLL : 0, window && s.rolled);
 		// cl_h9_show_reinforce 0: the list of teammates waiting for the wave (the server's "tsm.wait" panel) stays hidden
 		const bool hidden = s_cvReinforce && s_cvReinforce->value == 0.0f && 0 == strcmp(s.live.id, "tsm.wait") || s.min ||
-			(H9StHud_ObjectiveShown() && 0 == strcmp(s.live.id, "tsm.wait")); // the cluster names who waits
+			(H9Strategy_OnMap() && 0 == strcmp(s.live.id, "tsm.wait")); // Strategy says how many wait, never who
 		p->setVisible(shown && !noHud && s.shown && !hidden);
 		if (shown && !noHud && s.shown && !hidden)
 		{

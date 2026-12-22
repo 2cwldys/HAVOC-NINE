@@ -8,5 +8,8 @@ void H9Vehicle_Precache();                     // PrecacheAllTSWeapons on a Stra
 void H9Vehicle_ServerActivate();               // ServerActivate: from here nothing more may be precached
 void H9Vehicle_ServerDeactivate();             // ServerDeactivate
 bool H9Vehicle_ClientCommand(edict_t* pEntity); // ClientCommand: h9_veh_seat N; true when it was that
+class CBaseEntity;
+class CBasePlayer;
+CBaseEntity* H9Vehicle_AimedAt(CBasePlayer* pPlayer); // PlayerUse found nothing near: the vehicle he looks at, within its E menu's reach
 const char* H9Vehicle_KillName(const char* classname); // the kill feed's name for a vehicle's inflictor, NULL for anything else
 void H9Vehicle_CmdStart(const edict_t* player, const struct usercmd_s* cmd); // CmdStart: a player's command as it starts (a driver's steps his vehicle)

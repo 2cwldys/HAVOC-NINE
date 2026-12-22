@@ -20,6 +20,7 @@
 extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
 void IN_GetMousePos(int* mx, int* my);
 bool H9Board_IsBot(int slot); // vgui_ScorePanel.cpp
+int H9Board_SideOf(int slot);
 
 namespace
 {
@@ -76,7 +77,7 @@ void Fill()
 	{
 		gEngfuncs.pfnGetPlayerInfo(i, &g_PlayerInfoList[i]);
 		const char* name = g_PlayerInfoList[i].name;
-		const int s = g_PlayerExtraInfo[i].teamnumber;
+		const int s = H9Board_SideOf(i);
 		if (!name || !name[0] || (s != 1 && s != 2))
 			continue;
 		Side& d = s_model.side[s];

@@ -41,7 +41,7 @@ int main(int argc, char** argv)
 	Msg many;
 	many.B(OP_SPAWNS).B(9);
 	Check(!ParseSpawns(many.b, many.n, m.info), "nine points are refused");
-	m.side = 1, m.wave = 7, m.wavePeriod = 20, m.waiting = 3, m.waitNames = "you, Enforcer 6, Enforcer 1", m.playing = true, m.killerSide = 2;
+	m.side = 1, m.wave = 7, m.wavePeriod = 20, m.waiting = 3, m.playing = true, m.killerSide = 2;
 	snprintf(m.killer, sizeof(m.killer), "Insurgent 8");
 	snprintf(m.weapon, sizeof(m.weapon), "RPG");
 	for (int shot = 0; shot < 5; shot++)

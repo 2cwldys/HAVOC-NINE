@@ -298,7 +298,7 @@ struct HudPainter
 	}
 
 	// The objective cluster; returns the y under everything it drew. m: the feed (zones, names); s: the side's status, or null (a spectator).
-	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true)
+	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true, float* end = nullptr)
 	{
 		int n = 0, held[3] = {0, 0, 0};
 		for (int i = 1; i <= h9st::MAX_ZONES; i++)
@@ -384,13 +384,15 @@ struct HudPainter
 		kit.Slab(cx - lw / 2, y - ui.S(10), lw, ui.S(18), 5, cmdui::BG, 240, &cmdui::EDGE, 255);
 		ui.Text(cx, y - ui.S(1), lbl, cmdui::F_DISPLAY, 12, cmdui::PURPLE, 255, cmdui::AL_CENTRE, 2, true, false);
 		float yy = y + H + ui.S(10);
+		if (end)
+			*end = yy; // the wave's strip begins here, and the commander's button beside it
 		if (!s || !strips)
 			return yy;
-		// the next wave, and who of the side waits for it
+		// the next wave, and how many of the side wait for it
 		const int left = s->ext && s->wave >= 0 ? s->wave - (int)fmaxf(0.0f, now - s->at) : -1;
 		if (wave && left >= 0)
 		{
-			const bool who = s->waiting > 0 && s->waitNames[0];
+			const bool who = s->waiting > 0; // how many, never who
 			const float cw = ui.S(340), ch = ui.S(who ? 64.0f : 38.0f), wx = cx - cw / 2;
 			kit.Slab(wx, yy, cw, ch, 8, cmdui::BG, 224, &cmdui::EDGE, 230);
 			ui.Icon("spawn", wx + ui.S(12), yy + ui.S(8), ui.S(22), cmdui::WARN);
@@ -399,10 +401,9 @@ struct HudPainter
 			ui.Text(wx + cw - ui.S(14), yy + ui.S(19), t, cmdui::F_MONO, 24, cmdui::WARN, 255, cmdui::AL_RIGHT, 0, true, false);
 			if (who)
 			{
-				char w[96], fit[96];
-				snprintf(w, sizeof(w), "waiting: %s", s->waitNames);
-				ui.Fit(fit, sizeof(fit), w, cmdui::F_BODY, 19, cw - ui.S(58));
-				ui.Text(wx + ui.S(44), yy + ui.S(44), fit, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
+				char w[24];
+				snprintf(w, sizeof(w), "%d waiting", s->waiting);
+				ui.Text(wx + ui.S(44), yy + ui.S(44), w, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
 			}
 			if (s->wavePeriod > 0)
 				kit.SegBar(wx + ui.S(8), yy + ch - ui.S(5), cw - ui.S(16), fmaxf(1, ui.S(2)), (float)left / s->wavePeriod, cmdui::WARN, cmdui::LINE, 6, 2);

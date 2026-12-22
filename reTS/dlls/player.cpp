@@ -29,6 +29,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "h9_shielding.h" // H9: combat shielding
+#include "h9_vehicle.h" // H9: H9Vehicle_AimedAt
 #include "h9_smartlink.h" // H9: the smart guns' locks
 #include "race.h"
 #include "h9_rally_srv.h"
@@ -1772,6 +1773,8 @@ void CBasePlayer::PlayerUse()
 		}
 	}
 	pObject = pClosest;
+	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
+		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
 
 	// Found an object
 	if (pObject)

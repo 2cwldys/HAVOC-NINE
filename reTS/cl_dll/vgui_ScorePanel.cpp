@@ -203,6 +203,19 @@ bool H9Board_IsBot(int slot)
 	return s_PlayerLinked[slot] == 2 || (bot && bot[0] == '1');
 }
 
+// The side a player is on, 1 or 2: by his team's name, which every joiner and every bot is sent at once (TeamInfo); his number comes only with his
+// first score (ScoreInfo).
+int H9Board_SideOf(int slot)
+{
+	if (slot < 1 || slot > MAX_PLAYERS_HUD)
+		return 0;
+	const extra_player_info_t& p = g_PlayerExtraInfo[slot];
+	for (int s = 1; s <= 2 && p.teamname[0]; s++)
+		if ((gViewPort && !stricmp(p.teamname, gViewPort->GetTeamName(s))) || !stricmp(p.teamname, H9Strategy_Model().sideName[s]))
+			return s;
+	return p.teamnumber == 1 || p.teamnumber == 2 ? p.teamnumber : 0;
+}
+
 // ---- H9 LEVELS ----------------------------------------------------------------------------------
 // h9_presence's H9Level message (byte slot, byte level; 255 for none): a proven havoc9.org
 // account's level, Lv 0 to 99 from the H9 ladder (docs/H9_COMPETITIVE.txt), drawn as its badge
@@ -2350,12 +2363,12 @@ void ScorePanel::DrawV2()
 			d.pool = g_iScorePoolLeft[s + 1], d.poolMax = g_iScorePoolStart[s + 1];
 		for (int b = 0; b < m_iNumBlocks; b++)
 		{
-			if (m_Blocks[b].team <= 0 || g_TeamInfo[m_Blocks[b].team].teamnumber != s + 1)
+			if (m_Blocks[b].team <= 0)
 				continue;
 			for (int i = 0; i < m_Blocks[b].count; i++)
 			{
 				const int slot = m_Blocks[b].players[i];
-				if (!g_PlayerInfoList[slot].name)
+				if (!g_PlayerInfoList[slot].name || H9Board_SideOf(slot) != s + 1)
 					continue;
 				d.rows.emplace_back();
 				FillBoardRow(d.rows.back(), slot, sides.commander[s + 1], slot == m_iLastKilledBy && 0 != m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime);

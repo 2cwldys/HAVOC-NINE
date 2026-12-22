@@ -461,7 +461,7 @@ public plugin_init()
 	g_cv_win_wipe       = register_cvar("st_win_wipe",               "0");
 	g_cv_win_hold       = register_cvar("st_win_hold",               "60");
 	g_cv_timelimit      = register_cvar("st_timelimit",              "0");
-	g_cv_resp_wave      = register_cvar("st_respawn_wave",           "10");
+	g_cv_resp_wave      = register_cvar("st_respawn_wave",           "25");
 	g_cv_resp_mode      = register_cvar("st_respawn_mode",           "credits");
 	g_cv_resp_cost      = register_cvar("st_respawn_cost",           "10");
 	g_cv_base_respawn   = register_cvar("st_base_respawn",           "1");
@@ -4343,11 +4343,10 @@ side_income(side)
 	return credits * 60 / max(get_pcvar_num(g_cv_ref_tick), 1);
 }
 
-/// How many of a side are dead and waiting, and the first names of them ("a, b, c").
-side_waiting(side, names[], len)
+/// How many of a side are dead and waiting.
+side_waiting(side)
 {
-	new n = 0, l = 0, maxp = get_maxplayers(), nm[20];
-	names[0] = 0;
+	new n = 0, maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
 		if (!is_user_connected(id) || is_user_alive(id) || side_of(id) != side)
@@ -4355,11 +4354,6 @@ side_waiting(side, names[], len)
 			continue;
 		}
 		n++;
-		get_user_name(id, nm, charsmax(nm));
-		if (l + strlen(nm) + 2 <= len)
-		{
-			l += formatex(names[l], len - l, "%s%s", l ? ", " : "", nm);
-		}
 	}
 	return n;
 }
@@ -4451,8 +4445,7 @@ bool:note_status(id, s, Float:now)
 	w_note_short(holds[3 - s]);
 	write_string(cname);
 	// what the HUD's own clusters add; an older game reads up to the name
-	new names[48];
-	new waiting = side_waiting(s, names, charsmax(names));
+	new waiting = side_waiting(s);
 	new bool:timed = (g_phase == ST_PHASE_PLAY && g_resp_open[s] && g_wave_next[s] > 0.0);
 	write_byte(clamp(tsm_class_of(id), 0, 255));
 	w_note_short(clamp(side_income(s), 0, 32767));
@@ -4460,7 +4453,7 @@ bool:note_status(id, s, Float:now)
 	write_byte(timed ? clamp(floatround(g_wave_next[s] - now, floatround_ceil), 0, 254) : 255);
 	write_byte(clamp(get_pcvar_num(g_cv_resp_wave), 0, 255));
 	write_byte(clamp(waiting, 0, 255));
-	write_string(names);
+	write_string("");   // once the names of who waits: the owner wants the number alone
 	message_end();
 	return true;
 }
