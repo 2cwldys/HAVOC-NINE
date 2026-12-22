@@ -895,7 +895,7 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	g_node[s] = node;
 	g_yaw[s] = yaw;
 	g_maxhp[s] = float(g_khp[kind]);
-	if (St_KindBarricade(kind) && side >= 1 && side <= 2 && st_research_done(side, ST_RES_BARRICADES))
+	if (St_KindBarricade(kind) && St_IsSide(side) && st_research_done(side, ST_RES_BARRICADES))
 	{
 		g_maxhp[s] *= 1.0 + get_pcvar_float(g_cv_bar_res_hp);   // Reinforced Barricades (6.1)
 	}
@@ -975,7 +975,7 @@ build_skin(s, stage)
 	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB ||
 		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR || k == ST_KIND_HELIPAD || k == ST_KIND_AATOWER || k == ST_KIND_SUPPLYDEPOT)
 		&& equal(g_kmodel[k], g_kart[k]);
-	if (nine && g_side[s] >= 1 && g_side[s] <= 2)
+	if (nine && St_IsSide(g_side[s]))
 	{
 		return 3 * g_side[s] + St_StageSkin(stage);
 	}
@@ -1299,7 +1299,7 @@ guards_spawn(s, want, cost)
 guards_reinforce(id)
 {
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		return;
 	}
@@ -1672,7 +1672,7 @@ public task_tick()
 bool:frame_outside(s)
 {
 	new k = g_kind[s];
-	if (k == ST_KIND_REFINERY || k == ST_KIND_SENTRY || k == ST_KIND_PAD || g_side[s] < 1 || g_side[s] > 2)
+	if (k == ST_KIND_REFINERY || k == ST_KIND_SENTRY || k == ST_KIND_PAD || !St_IsSide(g_side[s]))
 	{
 		return false;
 	}
@@ -1694,7 +1694,7 @@ gather_builders(Float:now)
 			continue;
 		}
 		new side = st_side(id);
-		if (side != 1 && side != 2)
+		if (!St_IsSide(side))
 		{
 			continue;
 		}
@@ -1882,7 +1882,7 @@ barracks_gate(s)
 	new bool:enemy = false;
 	for (new id = 1; id <= g_maxplayers && !enemy; id++)
 	{
-		if (!is_user_alive(id) || st_side(id) != 3 - g_side[s])
+		if (!is_user_alive(id) || !St_IsFoe(g_side[s], st_side(id)))
 		{
 			continue;
 		}
@@ -1904,7 +1904,7 @@ bool:tower_may_shoot(s, target, const Float:muzzle[3], Float:at[3])
 	new side = g_side[s];
 	if (target <= g_maxplayers)
 	{
-		if (!is_user_alive(target) || st_side(target) != 3 - side || !tsm_in_play(target))
+		if (!is_user_alive(target) || !St_IsFoe(side, st_side(target)) || !tsm_in_play(target))
 		{
 			return false;
 		}
@@ -2278,7 +2278,7 @@ tower_vehicle(s, target)
 		return 0;
 	}
 	new ent, type, side, bool:alive, crew, Float:hp, Float:hpmax;
-	if (!st_vehicle_info(h, ent, type, side, alive, crew, hp, hpmax) || !alive || ent != target || side != 3 - g_side[s])
+	if (!st_vehicle_info(h, ent, type, side, alive, crew, hp, hpmax) || !alive || ent != target || !St_IsFoe(g_side[s], side))
 	{
 		return 0;
 	}
@@ -2649,7 +2649,7 @@ bool:is_defence(kind)
 bool:at_truck(id)
 {
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return false;
 	}
@@ -2687,7 +2687,7 @@ Float:box_dist(id, ent)
 /// Whether a side's command truck stands (the vehicle, or M1's static one).
 bool:truck_standing(side)
 {
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return false;
 	}
@@ -2818,7 +2818,7 @@ truck_lost(side)
 /// st_vehicles' forward: a vehicle was destroyed (the truck's end is told at once, not at the next tick).
 public st_vehicle_destroyed(ent, type, side, killer)
 {
-	if (active() && (side == 1 || side == 2) && ent == g_truck_veh[side] && !g_truck_dead[side])
+	if (active() && (St_IsSide(side)) && ent == g_truck_veh[side] && !g_truck_dead[side])
 	{
 		truck_lost(side);
 	}
@@ -2861,7 +2861,7 @@ truck_ground(ent)
 truck_toggle(id)
 {
 	new side = st_side(id);
-	if (!active() || (side != 1 && side != 2))
+	if (!active() || (!St_IsSide(side)))
 	{
 		return;
 	}
@@ -2909,7 +2909,7 @@ truck_toggle(id)
 	pev(ent, pev_fuser2, speed);
 	new least = floatround(floatcos(floatclamp(get_pcvar_float(g_cv_truck_slope), 0.0, 89.0), degrees) * 1000.0);
 	new z = zone_of_point(org);
-	new bool:enemyzone = z && st_zone_owner(z) == 3 - side;
+	new bool:enemyzone = z && St_IsFoe(side, st_zone_owner(z));
 	new why = St_TruckDeployWhy(cmdr, st, floatround(speed), truck_ground(ent), least, enemy_dist(side, org), get_pcvar_num(g_cv_truck_gap), enemyzone);
 	if (why != ST_TDEP_OK)
 	{
@@ -2934,7 +2934,7 @@ public cmd_deploy(id)
 	read_argv(1, arg, charsmax(arg));
 	new want = equali(arg, ".deploy") ? 1 : (equali(arg, ".undeploy") ? 2 : 0);
 	new side = st_side(id);
-	if (want && (side == 1 || side == 2) && g_truck_veh[side] && truck_standing(side))
+	if (want && (St_IsSide(side)) && g_truck_veh[side] && truck_standing(side))
 	{
 		new st = g_truck_state[side];
 		if (want == 1 && (st == ST_TRUCK_DEPLOYED || st == ST_TRUCK_DEPLOYING))
@@ -2968,7 +2968,7 @@ public nat_truck_state(plugin, params)
 public nat_truck_rebuild(plugin, params)
 {
 	new side = get_param(1);
-	if (!active() || (side != 1 && side != 2) || truck_standing(side))
+	if (!active() || (!St_IsSide(side)) || truck_standing(side))
 	{
 		return 0;
 	}
@@ -3366,7 +3366,7 @@ enemy_dist(side, const Float:org[3])
 	}
 	// the enemy's command truck (M3: a vehicle, not a slot)
 	new foe = 3 - side;
-	if ((foe == 1 || foe == 2) && g_truck_veh[foe] && truck_standing(foe))
+	if ((St_IsSide(foe)) && g_truck_veh[foe] && truck_standing(foe))
 	{
 		new Float:at[3];
 		pev(g_truck_veh[foe], pev_origin, at);
@@ -3725,7 +3725,7 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 			return ST_PLACE_REACH;
 		}
 		new z = zone_of_point(org);
-		if (z && st_zone_owner(z) == 3 - side)
+		if (z && St_IsFoe(side, st_zone_owner(z)))
 		{
 			return ST_PLACE_ENEMYZONE;
 		}
@@ -4360,7 +4360,7 @@ research_tick()
 /// Reinforced Barricades makes every barricade of the side stronger, those standing too (6.1).
 public st_research_changed(side, item, bool:done)
 {
-	if (!active() || !done || item != ST_RES_BARRICADES || side < 1 || side > 2)
+	if (!active() || !done || item != ST_RES_BARRICADES || !St_IsSide(side))
 	{
 		return;
 	}
@@ -4467,7 +4467,7 @@ public menu_research(id, item)
 	}
 	new side = st_side(id);
 	new what = g_res_keys[id][item + 1];
-	if (!st_is_commander(id) || !at_truck(id) || side < 1 || side > 2)
+	if (!st_is_commander(id) || !at_truck(id) || !St_IsSide(side))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -4660,7 +4660,7 @@ public nat_build_charge(plugin, params)
 		return 0;
 	}
 	new side = (unit <= g_maxplayers) ? st_side(unit) : pev(unit, pev_team);
-	if (side < 1 || side > 2 || pev(unit, pev_deadflag))
+	if (!St_IsSide(side) || pev(unit, pev_deadflag))
 	{
 		return 0;
 	}
@@ -5061,7 +5061,7 @@ public nat_build_raze_at(plugin, params)
 public nat_build_research(plugin, params)
 {
 	new side = get_param(1);
-	if (!active() || side < 1 || side > 2 || !g_res_item[side])
+	if (!active() || !St_IsSide(side) || !g_res_item[side])
 	{
 		set_param_byref(2, 0);
 		set_string(3, "", get_param(4));
@@ -5084,7 +5084,7 @@ open_menu(id)
 	new side = st_side(id);
 	new bool:cmdr = st_is_commander(id);
 	new bool:eng = is_engineer(id);
-	if ((side != 1 && side != 2) || (!cmdr && !eng))
+	if ((!St_IsSide(side)) || (!cmdr && !eng))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot build", "", "Your commander places the buildings and engineers the defences. Help build any frame with your build tool (or hold E on it).");
 		return 0;
@@ -5239,8 +5239,8 @@ more_menu(id)
 	len += formatex(text[len], charsmax(text) - len, "\w2. Reinforce barracks guards  %d cr each^n", get_pcvar_num(g_cv_guard_cost));
 	len += formatex(text[len], charsmax(text) - len, "\w3. Vehicles...^n");
 	keys |= (1 << 0) | (1 << 1) | (1 << 2);
-	new st = (side == 1 || side == 2) ? g_truck_state[side] : ST_TRUCK_DRIVING;
-	if (side >= 1 && side <= 2 && g_truck_veh[side] && !g_truck_dead[side])
+	new st = (St_IsSide(side)) ? g_truck_state[side] : ST_TRUCK_DRIVING;
+	if (St_IsSide(side) && g_truck_veh[side] && !g_truck_dead[side])
 	{
 		new what[48];
 		if (st == ST_TRUCK_DEPLOYED)
@@ -6656,7 +6656,7 @@ public nat_ai_truck(plugin, params)
 	new least = floatround(floatcos(floatclamp(get_pcvar_float(g_cv_truck_slope), 0.0, 89.0), degrees) * 1000.0);
 	new z = zone_of_point(org);
 	new why = St_TruckDeployWhy(true, st, floatround(speed), truck_ground(ent), least, enemy_dist(side, org), get_pcvar_num(g_cv_truck_gap),
-		z && st_zone_owner(z) == 3 - side);
+		z && St_IsFoe(side, st_zone_owner(z)));
 	if (why == ST_TDEP_OK)
 	{
 		g_truck_state[side] = ST_TRUCK_DEPLOYING;
@@ -6671,7 +6671,7 @@ public nat_ai_truck(plugin, params)
 public nat_ai_truck_driver(plugin, params)
 {
 	new side = get_param(1), id = get_param(2);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return 0;
 	}
