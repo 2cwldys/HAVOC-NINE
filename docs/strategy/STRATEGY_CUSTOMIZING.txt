@@ -1,0 +1,127 @@
+STRATEGY CUSTOMIZING -- what a server can change, and where the line goes
+=========================================================================
+
+For hosts. Setting a server up: STRATEGY_ADMIN.txt. Every cvar with its default: CVARS.md and ts_strategy.cfg's own comments.
+Nothing here needs a code change.
+
+
+1. WHERE A SETTING GOES
+-----------------------
+
+  File                                            Holds for
+  ts\addons\amxmodx\configs\ts_strategy.cfg       every Strategy map (the Strategy plugin runs it as each map loads)
+  ts\addons\amxmodx\configs\ts_matchmode.cfg      every match map: side names, class models
+  ts\mapconfigs\<map>.cfg                         that map alone. It runs before the mode takes the map, and wins
+  ts\viewdistance_maps.ini                        which maps let a player's own view distance count
+  addons\amxmodx\configs\h9_weather_maps.ini      what weather each map may have
+
+Under H9XASH. The Strategy files put their own values back on the next map, so a mapconfig never leaks into another map.
+
+
+2. THE SIDES: NAMES, TAGS, SOLDIERS
+-----------------------------------
+
+  tsm_team1_name_h9  tsm_team2_name_h9    the names
+  tsm_team1_tag_h9   tsm_team2_tag_h9     the short tags (MSR, INS)
+  st_side1_model     st_side2_model       the soldiers of squads and barracks guards (list it in arp_h9_models_msr / _ins too)
+  st_mech_model1     st_mech_model2       the Mech walkers; the name must keep "mech_msr" or "mech_ins"
+  st_mech_pilot1     st_mech_pilot2       the pilot thrown from a wreck
+  tsm_class1 .. tsm_class9                the players' class models (each also in mp_teammodels)
+  st_neutral_model                        the zones' neutral defenders
+
+Details: STRATEGY_ADMIN.txt, WHAT THE SIDES ARE CALLED AND WEAR.
+
+
+3. VEHICLES
+-----------
+
+  Which a map offers    st_veh_allow "all", or words of: buggy apc light tank heavy artillery transport gunship walker.
+                        st_veh_allow1 / st_veh_allow2 replace it for one side
+  Price                 st_veh_cost_scale, and st_veh_cost_<word> for each
+  Most of a kind        st_veh_max_<word> (0 the game's cap, -1 no cap), st_veh_max_tanks
+  Models                st_veh_model_<type>, _<type>1, _<type>2; wrecks st_veh_wreck_...; types tank apc truck buggy arty heli
+  Designer's looks      st_veh_looks_<type> "Name=models/.../a.mdl; Other=models/.../b.mdl"
+  Who may buy           st_factory_who 0 anyone of a side, 1 the commander; with 0 also st_factory_per_player, _cooldown,
+                        _custom_approve, _refit_approve
+
+A model must have what mp.dll moves (turret, guns, seats) where mp.dll expects it, or it is refused at the map's start and
+the stock one stays: STRATEGY_VEHICLE_MODELS.txt. The gunship (amx type "gunship") is on with st_gunship 1.
+
+
+4. WEATHER
+----------
+
+  st_sandstorm_every / _for / _first      a sandstorm every so many minutes, for so long, the first after _first
+  st_acidrain_every / _for                acid rain (0 none); it burns whoever stands in the open
+  h9_weather_stormramp                    seconds a storm takes to roll in and pass
+  h9_weather 0|1                          all weather off or on (configs\h9_weather.cfg)
+
+What a map may have at all: its worldspawn key h9_weather, or a line in configs\h9_weather_maps.ini (WEATHER.txt 2).
+
+
+5. VIEW DISTANCE AND HAZE
+-------------------------
+
+  st_viewdist                 the farthest a Strategy map is seen, in units (60000; 0 the map's own)
+  ts\viewdistance_maps.ini    maps where the player's own slider counts (h9_st_* is listed)
+
+The haze follows the limit by itself (VIEW_DISTANCE.txt).
+
+
+6. THE LOADING PICTURE
+----------------------
+
+  ts\gfx\h9maps\<map>.png    1920 x 1080, 8 bits a colour, not interlaced, no title in it. Read from each PLAYER'S own game
+                             (LOADING_PICTURES.txt).
+
+
+7. RULES
+--------
+
+  Flow        st_lobby_time, st_lobby_min_side, st_vote_time, st_countdown, st_timelimit, st_mutiny*
+  Economy     st_start_credits, st_refinery_amount / _tick, st_truck_income, st_credit_cap
+  Respawning  st_respawn_mode credits|tickets|free, st_respawn_cost, st_class_cost, st_respawn_wave, st_respawn_reserve
+  Winning     st_win_nodes, st_win_truck, st_win_zones, st_win_buildings, st_win_hold, st_win_wipe
+  Bots        st_bots (63; -1 leaves tsm_bots to you), st_bots_free, st_bot_classes, st_empty_reset
+  World       st_neutral_defenders / _kind / _respawn, st_mutants, st_mutant_max, st_mutant_every
+  Fire        st_vehicle_ff (0: vehicle weapons spare the own side)
+  Seats       st_veh_take_bot_seat, st_veh_call, st_veh_call_radius, st_veh_call_cooldown
+
+Off until they have been tested in a game:
+  st_supply 1         supplies for respawns and vehicles (STRATEGY.txt 8.19); st_supply.amxx must be in the plugin list
+  st_satchel 1        the satchel charge (8.23); st_antiveh.amxx must be in the plugin list
+  st_rocket_light 1   the light rocket launcher (8.23); also needs mp.dll's part
+
+
+8. TWO MAPCONFIGS
+-----------------
+
+ts\mapconfigs\h9_st_wasteland.cfg -- other sides, no heavy vehicles, shorter sight:
+
+  tsm_team1_name_h9 "Free Army"
+  tsm_team2_name_h9 "Raiders"
+  tsm_team1_tag_h9  "FA"
+  tsm_team2_tag_h9  "RDR"
+  st_side2_model    "XCCPsgts"
+  st_mech_pilot2    "XCCPsgts"
+  st_veh_allow      "buggy apc light transport"
+  st_viewdist       40000
+
+ts\mapconfigs\h9_st_rustwater.cfg -- a rich, long match in foul weather (add to the file that ships):
+
+  st_start_credits    4000
+  st_respawn_wave     20
+  st_sandstorm_every  15
+  st_sandstorm_for    4
+  st_acidrain_every   35
+  st_acidrain_for     3
+  st_veh_cost_scale   0.75
+
+
+9. WHAT CANNOT BE CHANGED BY SETTINGS
+-------------------------------------
+
+  * The sides' COLOURS (blue and red skins, the radar's blue and red).
+  * More than two sides.
+  * Where a vehicle's seats, guns and turrets are: a swapped model is built to them.
+  * The Mech walker's model is read only as the map loads.
