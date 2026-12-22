@@ -1728,3 +1728,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    st_tank_blast: the shot's push on the ground. Tests: vehicle_test and heli_test, all passed.
    DEPLOYED 2026-12-21 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 334958F6DC1A144181849DC0CB303A2AA2A1634B63CB0DE6FE9A40E368D60E61, client.dll SHA256 B5A7BE6EBEDD6078B646839C9F400850FD9B7651365616450F8CF1F6AAAC793A.
+
+153. The armour kinds, mines, anti-air, a shell through a man, the smoke pad (2026-12-21; docs\STRATEGY.txt 7, 8;
+   with client.dll item 363; branch strategy-mode)
+   h9_vehicle.cpp / h9_vehicle_calc.h: reactive, cage and composite armour, smoke grenades and flares, the anti-air vehicle's lock and
+   missiles, the gunship (TYPE_GUNSHIP, not offered yet), mines under a vehicle; CH9VehShell::Bore with h9_veh_shell_gib (1): a direct
+   hit of a tank's shell gibs. client.cpp AddToFullPack: an enemy's mine is sent only to who may see it. The guns on Strategy's
+   buildings shoot as they aim (1ec5a065). Tests: vehicle_test, heli_test, gore_test, all passed.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 2B392B5D0F46F0A60FEA1B13456C299954186D8BFEB02ED9974A510A3DE3E62F, client.dll SHA256 69FBD675195B55BD56F1D2B66D0A8BE8BE8CA16BEB9192A9FB111814CBDDD802.
