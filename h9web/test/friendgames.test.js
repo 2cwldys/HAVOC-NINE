@@ -583,7 +583,7 @@ describe("a browser player's way ends by itself", () => {
     svc.closeServer(SERVER);
     r = await rig();
     r.pass(10); await sleep(30);
-    assert.equal(svc.webGone(SERVER, TRINITY, { why: "kick" }), 1);
+    assert.deepEqual(svc.webGone(SERVER, r.f.flow, { why: "kick" }), { account: 2, ended: 1 });
     assert.equal(r.ended(), "kicked");
     assert.equal(svc.webBack(SERVER, 2), false);
     assert.deepEqual(svc.webOf(SERVER, 2), { ok: false, error: "kicked" });
@@ -595,14 +595,14 @@ describe("a browser player's way ends by itself", () => {
 
   test("kicked, and taken along again by the leader: in; banned: not", async () => {
     let r = await rig();
-    svc.webGone(SERVER, TRINITY, { why: "kick" });
+    svc.webGone(SERVER, r.f.flow, { why: "kick" });
     svc.pardon(1, 2);
     assert.equal(svc.webOf(SERVER, 2).ok, true);
     r = await rig();
-    svc.webGone(SERVER, TRINITY, { why: "ban", minutes: 30 });
+    svc.webGone(SERVER, r.f.flow, { why: "ban", minutes: 30 });
     assert.equal(r.ended(), "kicked");
     svc.pardon(1, 2);
-    svc.webGone(SERVER, TRINITY, { why: "kick" });
+    svc.webGone(SERVER, r.f.flow, { why: "kick" });
     assert.equal(svc.webOf(SERVER, 2).error, "banned", "a kick does not shorten it");
     r.pass(29 * 60);
     assert.equal(svc.barred(SERVER, 2), "banned");
@@ -611,8 +611,8 @@ describe("a browser player's way ends by itself", () => {
   });
 
   test("a ban is of the host, not of the session, and outlives this program", async () => {
-    await rig();
-    svc.webGone(SERVER, TRINITY, { why: "ban", minutes: 0 });
+    const r = await rig();
+    svc.webGone(SERVER, r.f.flow, { why: "ban", minutes: 0 });
     svc.closeServer(SERVER);
     svc.openServer(SERVER, { id: 1, name: "Neo" }, { web: true });
     assert.equal(svc.barred(SERVER, 2), "banned");
@@ -627,33 +627,39 @@ describe("a browser player's way ends by itself", () => {
   });
 
   test("a game's word about somebody who was never in it does nothing", async () => {
-    await rig();
-    svc.forgetAccount(3);
-    assert.equal(svc.webGone(SERVER, { id: 3, name: "Smith" }, { why: "ban", minutes: 0 }), 0);
-    assert.equal(svc.barred(SERVER, 3), "");
+    const first = await rig();
+    // a flow nobody has, and the flow of somebody in another game
+    for (const no of [first.f.flow ^ 1, 0, -1, NaN]) assert.deepEqual(svc.webGone(SERVER, no, { why: "ban", minutes: 0 }), { account: null, ended: 0 });
+    const OTHER = "198.51.100.9:27015";
+    svc.openServer(OTHER, { id: 7, name: "Cypher" }, { web: true });
+    assert.deepEqual(svc.webGone(OTHER, first.f.flow, { why: "ban", minutes: 0 }), { account: null, ended: 0 });
+    svc.closeServer(OTHER);
+    assert.equal(first.ended(), null);
+    assert.equal(svc.barred(SERVER, 2), "");
     assert.deepEqual(kept, []);
     // who was in it is remembered for five minutes, also by the downloaded game's way
     const r = await rig();
     r.f.close();
     r.pass(290); await sleep(30);
-    svc.webGone(SERVER, TRINITY, { why: "ban", minutes: 5 });
+    svc.webGone(SERVER, r.f.flow, { why: "ban", minutes: 5 });
     assert.equal(svc.barred(SERVER, 2), "banned");
     svc.forgetAccount(2);
-    assert.ok(svc.joinServer(SERVER, { id: 4, name: "Tank" }, "Tank"));
-    svc.webGone(SERVER, { id: 4, name: "Tank" }, { why: "kick" });
+    const tank = svc.joinServer(SERVER, { id: 4, name: "Tank" }, "Tank");
+    assert.deepEqual(svc.webGone(SERVER, tank.flow, { why: "left" }), { account: 4, ended: 0 }, "a leave ends no desktop flow");
+    svc.webGone(SERVER, tank.flow, { why: "kick" });
     assert.equal(svc.barred(SERVER, 4), "kicked");
     svc.pardon(1, null);
     const later = await rig();
     later.f.close();
     later.pass(302); await sleep(30);
-    svc.webGone(SERVER, TRINITY, { why: "ban", minutes: 5 });
+    svc.webGone(SERVER, later.f.flow, { why: "ban", minutes: 5 });
     assert.equal(svc.barred(SERVER, 2), "", "too late");
   });
 
   test("the list of who is out: kicks make room for bans, and one bad line of the file loses only itself", async () => {
     const make = (load) => { const o = { saved: null, logs: [] }; o.svc = createService({ bans: { load, save: (l) => { o.saved = l; } }, log: (e, f) => o.logs.push(e), config: { publicUdp: { host: "127.0.0.1", port: port.udp }, allowPrivatePeers: true, limits: { bansPerHost: 5, webFlowsPerSession: 50 } } }); o.svc.openServer(SERVER, { id: 1, name: "Neo" }, { web: true }); return o; };
     const o = make(() => []);
-    const come = (id, why, minutes = 0) => { o.svc.webJoin(o.svc.webOf(SERVER, id).pass, { account: { id, name: "p" + id } }, { data() {}, closed() {} }); o.svc.webGone(SERVER, { id, name: "p" + id }, { why, minutes }); };
+    const come = (id, why, minutes = 0) => { const f = o.svc.webJoin(o.svc.webOf(SERVER, id).pass, { account: { id, name: "p" + id } }, { data() {}, closed() {} }); o.svc.webGone(SERVER, f.flow, { why, minutes }); };
     come(2, "ban");
     for (let i = 10; i < 30; i++) come(i, "kick");
     assert.equal(o.svc.barred(SERVER, 2), "banned");
@@ -669,8 +675,8 @@ describe("a browser player's way ends by itself", () => {
     b.svc.closeServer(SERVER);
     // a list that cannot be had is not written over
     const c = make(() => { throw new Error("no such disk"); });
-    c.svc.webJoin(c.svc.webOf(SERVER, 2).pass, { account: TRINITY }, { data() {}, closed() {} });
-    c.svc.webGone(SERVER, TRINITY, { why: "ban" });
+    const cf = c.svc.webJoin(c.svc.webOf(SERVER, 2).pass, { account: TRINITY }, { data() {}, closed() {} });
+    c.svc.webGone(SERVER, cf.flow, { why: "ban" });
     assert.equal(c.svc.barred(SERVER, 2), "banned");
     assert.equal(c.saved, null);
     c.svc.closeServer(SERVER);
@@ -678,14 +684,29 @@ describe("a browser player's way ends by itself", () => {
 
   test("a report that somebody left does not end the way they came back on", async () => {
     let r = await rig();
-    r.pass(10);
+    const before = r.f.flow;
     r.f.close();
     r = await rig();
-    assert.equal(svc.webGone(SERVER, TRINITY, { why: "left" }), 0);
+    assert.equal(svc.webGone(SERVER, before, { why: "left" }).ended, 0);
     assert.equal(r.ended(), null);
-    r.pass(4);
-    assert.equal(svc.webGone(SERVER, TRINITY, { why: "left" }), 1);
+    assert.equal(svc.webGone(SERVER, r.f.flow, { why: "left" }).ended, 1);
     assert.equal(r.ended(), "left");
+  });
+
+  test("a kick is about who came on that flow, whatever id they carry in the game: the player whose id it is stays", async () => {
+    const r = await rig(); // Trinity, by browser
+    const thief = svc.joinServer(SERVER, { id: 5, name: "Cypher" }, "Cypher"); // carries her id in the game
+    assert.deepEqual(svc.webGone(SERVER, thief.flow, { why: "ban", minutes: 0 }), { account: 5, ended: 1 });
+    assert.equal(r.ended(), null);
+    assert.equal(svc.barred(SERVER, 2), "");
+    assert.equal(svc.barred(SERVER, 5), "banned");
+    // no way to name her by an account or a number that is not a flow
+    for (const no of [TRINITY, 2, "2", undefined, null]) assert.deepEqual(svc.webGone(SERVER, no, { why: "ban", minutes: 0 }), { account: null, ended: 0 });
+    svc.forgetAccount(5);
+  });
+
+  test("a flow's number makes an address and a port, never port 0", async () => {
+    for (let i = 0; i < 3; i++) { const r = await rig(); assert.ok(r.f.flow > 0 && r.f.flow <= 0xffffffff && (r.f.flow & 0xffff) !== 0); r.f.close(); }
   });
 
   test("the browser players' share of the day, and one guest's of it: closed with the reason when it is used", async () => {

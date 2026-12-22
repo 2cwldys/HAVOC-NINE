@@ -15,7 +15,7 @@ import { HttpError } from "./http.js";
 // an admin -- otherwise closing the site would lock out the only people who can reopen it.
 // app.js holds that gate, because it has to run before any route or any file is served.
 // "friendgames" is browser players in games on players' own PCs (friendgames.js). It is the one part that is closed until an admin
-// opens it (or config.site.friendgames is true): turned off again, everybody who came in that way leaves at once.
+// opens it (or config.site.friendgames is true; nothing but true opens it, in the kept file too): turned off again, everybody who came in that way leaves at once.
 export const SITE_PARTS = ["downloads", "webclient", "site", "friendgames"];
 const CLOSED_AT_FIRST = new Set(["friendgames"]);
 const NOTE_MAX = 200;
@@ -43,7 +43,7 @@ export function createSiteFlags({ config, log }) {
       const raw = JSON.parse(fs.readFileSync(file, "utf8"));
       for (const part of SITE_PARTS) {
         const v = raw?.[part];
-        if (v && typeof v === "object") saved[part] = { enabled: v.enabled !== false, note: typeof v.note === "string" ? v.note.slice(0, NOTE_MAX) : "" };
+        if (v && typeof v === "object") saved[part] = { enabled: CLOSED_AT_FIRST.has(part) ? v.enabled === true : v.enabled !== false, note: typeof v.note === "string" ? v.note.slice(0, NOTE_MAX) : "" };
       }
     } catch (e) {
       log?.warn("siteflags.unreadable", { file, error: e.message });

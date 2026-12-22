@@ -243,9 +243,9 @@ export function createFriendGames({ config, auth, siteFlags, events, log, now = 
     isOpen, staff, tooMany, mint, handleUpgrade, stop,
     redeem: (o) => (provider ? provider.webRedeem(o) : Promise.resolve({ ok: false, error: "invalid" })),
     gameOf: (server, accountId) => (provider ? provider.webOf(server, accountId) : { ok: false, error: "away" }),
-    // account { id, name } is out of the host's game, how: { why: left, kick or ban, minutes }. Its way in ends, and with a kick or
-    // a ban what it still holds for that host; a ticket to somebody else's game is not that host's to end
-    gone: (server, account, how) => (isOpen() ? provider.webGone(server, account, how) : 0),
+    // the guest of that flow is out of the host's game, how: { why: left, kick or ban, minutes }. Their way in ends, and with a kick or
+    // a ban what they still hold for that host; a ticket to somebody else's game is not that host's to end. Whose flow it was, or null
+    gone: (server, flow, how) => (isOpen() ? provider.webGone(server, flow, how).account : null),
     has: (server, accountId) => !!provider && provider.webHas(server, accountId),
     back: (server, accountId) => !!provider && provider.webBack(server, accountId),
     barred: (server, accountId) => (provider ? provider.barred(server, accountId) : ""),

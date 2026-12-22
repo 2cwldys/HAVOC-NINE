@@ -116,7 +116,7 @@ describe("a browser player follows their leader into the leader's own game", () 
   const friends = {
     isOpen: () => open, tooMany: () => wait, gameOf: (server) => (server === NEO ? game : { ok: false, error: "away" }),
     mint: (o) => { minted.push(o); return { ticket: "T".repeat(43), seconds: 30 }; },
-    gone: (server, a, how) => { gone.push([server, a.id, a.name, how.why, how.minutes]); return 1; }, has: (server, id) => inWeb.has(server + " " + id),
+    gone: (server, flow, how) => { gone.push([server, flow, how.why, how.minutes]); return server === NEO && flow === 0xa1b2c3d4 ? acc("Trinity") : null; }, has: (server, id) => inWeb.has(server + " " + id),
     back: (server, id) => mayBack.has(server + " " + id), barred: (server, id) => out.get(id) || "", pardon: (host, guest) => pardoned.push([host, guest]),
     staff: (a) => a.role !== "user",
   };
@@ -239,34 +239,35 @@ describe("a browser player follows their leader into the leader's own game", () 
     mayBack.add(NEO + " " + acc("Trinity"));
     assert.equal((await says("Trinity")).state, "in");
     minted.length = 0;
-    const kick = (more) => call(t, "arp/web/gone", NEO, { id: id("Trinity", NEO), ...more });
+    const kick = (more) => call(t, "arp/web/gone", NEO, { flow: "a1b2c3d4", ...more });
     assert.equal((await kick({})).status, 200);
     assert.equal((await says("Trinity")).state, "in", "left by themselves");
     minted.length = 0;
     assert.equal((await kick({ why: "kick" })).status, 200);
     assert.equal((await says("Trinity")).state, "no");
-    assert.deepEqual(gone.splice(0).map((g) => g.slice(2)), [["Trinity", "left", 0], ["Trinity", "kick", 0]]);
+    assert.deepEqual(gone.splice(0), [[NEO, 0xa1b2c3d4, "left", 0], [NEO, 0xa1b2c3d4, "kick", 0]]);
     mayBack.clear();
   });
 
   test("the game reports who is out, after they are out: only its own ways end, and only a signed game may say it", async () => {
     await on(NEO, ADV, "Neo"); // Trinity is not in game there any more
     const tell = (server, more) => call(t, "arp/web/gone", server, more);
-    const r = await tell(NEO, { id: id("Trinity", NEO), why: "ban", minutes: 30 });
+    const r = await tell(NEO, { flow: "a1b2c3d4", why: "ban", minutes: 30 });
     assert.equal(r.status, 200, r.text);
-    assert.deepEqual(gone.pop(), [NEO, acc("Trinity"), "Trinity", "ban", 30]);
-    assert.equal((await tell(NEO, { member: who.Trinity })).status, 200);
-    assert.deepEqual(gone.pop(), [NEO, acc("Trinity"), "Trinity", "left", 0]);
+    assert.deepEqual(gone.pop(), [NEO, 0xa1b2c3d4, "ban", 30]);
+    assert.equal((await tell(NEO, { flow: "a1b2c3d4" })).status, 200);
+    assert.deepEqual(gone.pop(), [NEO, 0xa1b2c3d4, "left", 0]);
     // another server: it can only end the ways into itself
-    assert.equal((await tell(A, { member: who.Trinity, why: "kick" })).status, 200);
+    assert.equal((await tell(A, { flow: "a1b2c3d4", why: "kick" })).status, 200);
     assert.equal(gone.pop()[0], A);
-    // the answer is the same for a number or an id that nobody has
-    assert.deepEqual((await tell(NEO, { member: who.Trinity, why: "ban" })).json, { ok: true });
-    gone.pop();
-    assert.deepEqual((await tell(NEO, { member: "c999999", why: "ban" })).json, { ok: true });
-    assert.deepEqual((await tell(NEO, { id: "f".repeat(32) })).json, { ok: true });
-    for (const bad of [{}, { id: 5 }, { id: "x" }, { member: "a1" }, { member: who.Trinity, why: "bored" }, { member: who.Trinity, why: "ban", minutes: -1 }, { member: who.Trinity, why: "ban", minutes: "5" }]) assert.equal((await tell(NEO, bad)).status, 400, JSON.stringify(bad));
-    const unsigned = await request(t.base, "POST", "/api/presence/arp/web/gone", { body: { v: 1, server: NEO, ts: t.sec(), nonce: "ab".repeat(8), member: who.Trinity }, origin: null, headers: { "x-h9-server": NEO, "x-h9-signature": "0".repeat(64) } });
+    // the answer is the same for a flow that nobody has
+    assert.deepEqual((await tell(NEO, { flow: "a1b2c3d4", why: "ban" })).json, { ok: true });
+    assert.deepEqual((await tell(NEO, { flow: "0000ffff", why: "ban" })).json, { ok: true });
+    gone.length = 0;
+    // no player's id or character: anybody can carry another's id
+    for (const no of [{ member: who.Trinity, why: "ban" }, { id: id("Trinity", NEO), why: "kick" }]) assert.equal((await tell(NEO, no)).status, 400);
+    for (const bad of [{}, { flow: 5 }, { flow: "x" }, { flow: "A1B2C3D4" }, { flow: "a1b2c3d4", why: "bored" }, { flow: "a1b2c3d4", why: "ban", minutes: -1 }, { flow: "a1b2c3d4", why: "ban", minutes: "5" }]) assert.equal((await tell(NEO, bad)).status, 400, JSON.stringify(bad));
+    const unsigned = await request(t.base, "POST", "/api/presence/arp/web/gone", { body: { v: 1, server: NEO, ts: t.sec(), nonce: "ab".repeat(8), flow: "a1b2c3d4" }, origin: null, headers: { "x-h9-server": NEO, "x-h9-signature": "0".repeat(64) } });
     assert.ok(unsigned.status === 401 || unsigned.status === 403, String(unsigned.status));
     assert.equal(gone.length, 0);
   });

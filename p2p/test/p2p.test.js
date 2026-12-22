@@ -268,7 +268,10 @@ test("a revoked invite and a closed session are refused; a kicked joiner is clos
     await until(() => join.ep.helloAcked);
     const closed = new Promise((res) => join.on("closed", res));
     const flow = [...host.flows.keys()][0];
+    const said = [], api = host.api.bind(host);
+    host.api = (p, b) => { said.push([p, b]); return api(p, b); };
     await host.kick(flow);
+    assert.deepEqual(said, [["/v1/host/revoke", { flow, why: "kick" }]], "with the word, so that a flow which has just ended counts too");
     await Promise.race([closed, wait(4000).then(() => { throw new Error("joiner not told"); })]);
     assert.equal(r.svc.stats().flows, 0);
     const inv3 = await host.invite({});

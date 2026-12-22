@@ -20,8 +20,9 @@
 //       The same question from the page of a browser player, with the site's login (cookie and same-origin guard). The rules are my/follow's;
 //       a game that takes no browser players, or that runs a ship, says no. Answers { state: "in", ticket, seconds, name }: the ticket is
 //       lib/friendgames.js's; { state: "wait", seconds, why }; or { state: "no", why }.
-//   POST /api/presence/arp/web/gone  { member: "c<character>" } or { id }, and { why: "left" | "kick" | "ban", minutes }
-//       The leader's own game: that player is no longer in it. A browser player's way in ends with it. Who left (also when nothing is
+//   POST /api/presence/arp/web/gone  { flow: <8 hex>, why: "left" | "kick" | "ban", minutes }
+//       The leader's own game: the guest who came through the relay on that flow is no longer in it. The flow is in the address the game
+//       knows them by (net_h9p2p.c), and the relay knows whose it is. No id: every player can read the others' ids, and carry one. A browser player's way in ends with it. Who left (also when nothing is
 //       said) or lost the line may come back for five minutes, on the follow that let them in. Who was kicked stays out for five
 //       minutes, or until the leader takes them along again; who was banned for the ban's minutes, 0 without an end.
 //
@@ -32,7 +33,7 @@
 
 const FOLLOW_SECONDS = 300, MAX_FOLLOWERS = 7, SILENT_SECONDS = 25;
 const MEMBER = /^c([1-9]\d{0,14})$/;
-const CLIENT_ID = /^(?:[0-9a-f]{32}|[0-9a-z]{7})$/;
+const FLOW = /^[0-9a-f]{8}$/;
 
 export function createArpFollow(c) {
   const { db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey, peers, listenOwner, banned, friends, requireSession } = c;
@@ -155,29 +156,20 @@ export function createArpFollow(c) {
   }));
 
   // A game ends only the ways into itself, and only of who is or was in it by one (service.js webGone). It can name any number, so the
-  // answer is the same whether somebody has it or not
+  // answer is the same whether that is somebody's flow or not
   if (friends) router.post("/api/presence/arp/web/gone", async (req, res, rc) => {
     const { server, body } = await serverCall(req, rc, { write: true, player: false });
-    let id = null;
-    if (typeof body.member === "string" && MEMBER.test(body.member)) {
-      const ch = q.character.get(Number(MEMBER.exec(body.member)[1]));
-      id = ch ? ch.account_id : null;
-    } else if (typeof body.id === "string" && CLIENT_ID.test(body.id.toLowerCase()) && accounts.clientIdIndex) {
-      // by the id alone: who was kicked is not in game there any more
-      id = accounts.clientIdIndex(server).get(body.id.toLowerCase()) ?? null;
-    } else throw new HttpError(400, "bad_request", "member or id.");
+    if (typeof body.flow !== "string" || !FLOW.test(body.flow)) throw new HttpError(400, "bad_request", "flow: 8 hex digits.");
     const why = body.why === undefined ? "left" : body.why, minutes = body.minutes === undefined ? 0 : body.minutes;
     if (!["left", "kick", "ban"].includes(why) || !Number.isInteger(minutes) || minutes < 0) throw new HttpError(400, "bad_request", "why: left, kick or ban; minutes: a whole number.");
-    const done = () => rc.json(200, { ok: true });
-    if (id === null) return done();
-    if (why !== "left") {
+    const id = friends.gone(server, parseInt(body.flow, 16), { why, minutes });
+    if (id !== null && why !== "left") {
       const f = q.of.get(id, now());
       if (f && f.leader_id === listenOwner(server)) q.del.run(id);
       const a = arrived.get(id);
       if (a && a.server === server) arrived.delete(id);
     }
-    friends.gone(server, { id, name: accountName(id) }, { why, minutes });
-    done();
+    rc.json(200, { ok: true });
   }, { csrf: false });
 
   router.post("/api/presence/arp/my/follow", async (req, res, rc) => {

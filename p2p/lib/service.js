@@ -93,7 +93,6 @@ export function ipKey(ip) {
 // a long packet of the engine's own relay code goes as parts (net_h9p2p.c): -9, its id (2), the part (1), how many (1), the bytes
 const PART = 1400, PARTS = 48, PART_MARK = Buffer.from([0xf7, 0xff, 0xff, 0xff]);
 const WEB_PACKET = 4096; // the longest packet a browser's game sends
-const WEB_FRESH = 3000; // ms: a report that somebody left comes sooner than this
 const RECENT_MAX = 256; // ended flows a session remembers
 const WHYS = new Set(["left", "kick", "ban"]);
 const LOST = new Set(["left", "idle", "joiner-left"]); // a browser player's flow that ended so: they may come back for a while
@@ -670,7 +669,8 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
 
   // A joiner's flow: the host hears of it, and the answer is what the joiner's side needs.
   function newFlow(s, { account, label, invite = "", direct, isPublic = false, web = null, inviteHash = "" }) {
-    const flowId = randomId32((n) => flows.has(n) || sessionsByCtl.has(n));
+    // the engine gives a guest an address and a port out of this number (net_h9p2p.c), and port 0 is none
+    const flowId = randomId32((n) => !(n & 0xffff) || flows.has(n) || sessionsByCtl.has(n));
     const f = {
       id: flowId, session: s, kJ: randomKey(), kH: hostFlowKey(s.hostKey, flowId), pairKey: randomKey(),
       jEndpoint: null, jWin: new ReplayWindow(), hWin: new ReplayWindow(), seqToJ: 1, seqToH: 1,
@@ -948,23 +948,18 @@ export function createService({ config: userConfig = {}, auth: userAuth = null, 
     return false;
   }
 
-  // That account is out of the host's game: its browser flow there ends. why: left, kick or ban with its minutes (0: for ever). The
-  // report names no flow, so a leave spares one that is younger than the report can be old: they are back already. It counts only for
-  // who is in that game or was in the last minutes: a game can name any number. How many ended
-  function webGone(server, account, { why = "left", minutes = 0 } = {}) {
-    const s = byServer.get(server);
-    if (!s) return 0;
-    const left = why === "left", own = (f) => !!f && !!f.account && f.account.id === account.id;
-    if (![...s.flows].some((id) => own(flows.get(id))) && !recentAccount(s, (id, a) => a.id === account.id)) return 0;
-    if (!left) return putOut(s, account, why, minutes);
-    let n = 0;
-    for (const id of [...s.flows]) {
-      const f = flows.get(id);
-      if (!own(f) || !f.web || now() - f.createdAt < WEB_FRESH) continue;
-      closeFlow(f, "left");
-      n++;
-    }
-    return n;
+  // The guest of that flow is out of the host's game. why: left, kick or ban with its minutes (0: for ever). The host names the way they
+  // came in on, never an id: anybody can carry another player's id. Whose flow it is stands here, also for some minutes after its end,
+  // and only in that game's own session. A leave ends a browser player's flow and nobody else's: who is back already is on another one.
+  // The answer: { account: its number or null, ended: how many flows }
+  function webGone(server, flow, { why = "left", minutes = 0 } = {}) {
+    const s = byServer.get(server), f = s && flows.get(flow), live = !!f && f.session === s;
+    const account = live ? f.account : s ? recentAccount(s, (id) => id === flow) : null;
+    if (!account) return { account: null, ended: 0 };
+    if (why !== "left") return { account: account.id, ended: putOut(s, account, why, minutes) };
+    if (!live || !f.web) return { account: account.id, ended: 0 };
+    closeFlow(f, "left");
+    return { account: account.id, ended: 1 };
   }
 
   function webHas(server, accountId) {

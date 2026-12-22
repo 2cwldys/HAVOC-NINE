@@ -418,7 +418,7 @@ export class HostHelper extends EventEmitter {
   kick(flow) {
     const hf = this.flows.get(flow);
     if (hf) hf.kicked = true;
-    return this.revoke({ flow });
+    return this.revoke({ flow, why: "kick" }); // with the word, a flow that has just ended counts too
   }
 
   // A browser player is out of the game: why is left, kick or ban, with the ban's minutes (0: for ever). Also when the flow is gone already
