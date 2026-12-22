@@ -17,8 +17,12 @@ Exit 1 while anything is REMAINING (not in the ALLOW list below with its reason)
 THE ONE WINDOW (the owner: "duplicate old vgui and the new vgui, so you have to go through the same menus twice"). A menu of Strategy's
 own plugins (show_menu, menu_display, h9vgui_show_menu, h9vgui_menu_send; not a clear, show_menu(id, 0, ...)) must be the old menu only
 for a game without the Strategy window: its function asks the one decision first (st_menu_has, st_menu_open, has_window or open_window,
-before the call), or says in a "// st-window: fallback -- <why>" line inside it why every way in has asked it already, or why the window
-has no page for it. Any other is UNGATED, and fails the check as REMAINING does.
+before the call), or says in a "// st-window: fallback -- <why>" line inside it why every way in has asked it already. Any other is UNGATED,
+and fails the check as REMAINING does.
+
+THE NEW LOOK. An h9vgui menu (h9vgui_show_menu, h9vgui_menu_send) is drawn in Strategy's own look by the H9 game (reTS cl_dll h9_panel_v2.h),
+so its mark may also say that the window has no page for it. AMX Mod X's own (show_menu, menu_display) is the old text menu: its mark must
+begin "only", the claim that no H9 game with the window ever gets it. Any other is OLDLOOK, and fails the check too.
 """
 import os
 import re
@@ -52,6 +56,7 @@ WINDOW_MENU = re.compile(r"\b(show_menu|menu_display|h9vgui_show_menu|h9vgui_men
 WINDOW_CLEAR = re.compile(r"\bshow_menu\s*\(\s*\w+\s*,\s*0\s*,")
 WINDOW_GUARDS = ("st_menu_has(", "st_menu_open(", "has_window(", "open_window(")
 WINDOW_MARK = "// st-window: fallback --"
+OLD_MENU = re.compile(r"\b(show_menu|menu_display)\s*\(")
 
 
 def plugins(root):
@@ -127,17 +132,18 @@ def classify(name, raw):
         func_at.append(cur)
     found = []
     if STRATEGY.match(name):
-        marked = {func_at[i] for i, r in enumerate(rawlines) if WINDOW_MARK in r and func_at[i]}
+        marked = {func_at[i]: r.split(WINDOW_MARK, 1)[1].strip() for i, r in enumerate(rawlines) if WINDOW_MARK in r and func_at[i]}
         for ln, l in enumerate(lines):
             if not WINDOW_MENU.search(l) or WINDOW_CLEAR.search(l):
                 continue
             fn = func_at[ln]
-            ok = fn in marked
+            asked = False
             for back in range(ln - 1, -1, -1):
-                if ok or func_at[back] != fn:
+                if asked or func_at[back] != fn:
                     break
-                ok = any(g in lines[back] for g in WINDOW_GUARDS)
-            found.append(("WINDOW" if ok else "UNGATED", ln + 1, rawlines[ln].strip()))
+                asked = any(g in lines[back] for g in WINDOW_GUARDS)
+            old = OLD_MENU.search(l) and not asked and fn in marked and not marked[fn].startswith("only")
+            found.append(("OLDLOOK" if old else ("WINDOW" if asked or fn in marked else "UNGATED"), ln + 1, rawlines[ln].strip()))
     for ln, l in enumerate(lines):
         for m in CALL.finditer(l):
             fn = m.group(1)
@@ -193,7 +199,7 @@ def self_test():
         "\tclient_print(id, print_center, \"after a function\");",
         "}",
     ])
-    got = [k for k, _, _ in classify("st_test", src) if k not in ("WINDOW", "UNGATED")]
+    got = [k for k, _, _ in classify("st_test", src) if k not in ("WINDOW", "UNGATED", "OLDLOOK")]
     assert got == ["REMAINING", "NOTICE", "MENU", "REMAINING"], got
     # the one window: a menu with no question first is UNGATED; one after st_menu_open, or in a marked function, or a clear, is not
     win = "\n".join([
@@ -203,6 +209,10 @@ def self_test():
         "d(id)", "{", "\tshow_menu(id, 0, \"^n\", 1);", "}",
     ])
     assert [k for k, _, _ in classify("st_test", win) if k in ("WINDOW", "UNGATED")] == ["UNGATED", "WINDOW", "WINDOW"]
+    # a text menu whose mark does not claim that no window game gets it is the old look; one that does is not
+    look = "a(id)\n{\n\t// st-window: fallback -- %s\n\tshow_menu(id, 1, \"m\");\n}\n"
+    assert [[k for k, _, _ in classify("st_test", look % w) if k in ("WINDOW", "OLDLOOK")] for w in ("the window has no page for it", "only after it refused")] == [
+        ["OLDLOOK"], ["WINDOW"]]
     assert not [k for k, _, _ in classify("ts_matchmode", win) if k in ("WINDOW", "UNGATED")]
     assert [k for k, _, _ in classify("ts_matchmode", src)] == ["ROUTED", "ROUTED", "MENU", "ROUTED"]
     assert [k for k, _, _ in classify("ARP_Core", src)] == ["OFF", "OFF", "MENU", "OFF"]
@@ -230,15 +240,15 @@ def main():
             continue
         for kind, ln, text in classify(name, open(path, encoding="utf-8", errors="replace").read()):
             totals[kind] = totals.get(kind, 0) + 1
-            if kind in ("REMAINING", "UNGATED"):
-                remaining.append("%s.sma:%d: %s" % (name, ln, text[:140]))
+            if kind in ("REMAINING", "UNGATED", "OLDLOOK"):
+                remaining.append("%s %s.sma:%d: %s" % (kind, name, ln, text[:140]))
             elif show:
                 print("  %-9s %s.sma:%d: %s" % (kind, name, ln, text[:120]))
-    order = ["REMAINING", "UNGATED", "WINDOW", "ALLOWED", "NOTICE", "ROUTED", "OFF", "MENU"]
+    order = ["REMAINING", "UNGATED", "OLDLOOK", "WINDOW", "ALLOWED", "NOTICE", "ROUTED", "OFF", "MENU"]
     print("st_hudtext_check: " + ", ".join("%s %d" % (k, totals.get(k, 0)) for k in order) +
           ("; %d plugin(s) without source here: %s" % (len(missing), " ".join(missing)) if missing else ""))
     for r in remaining:
-        print("  REMAINING " + r)
+        print("  " + r)
     return 1 if remaining else 0
 
 
