@@ -1499,7 +1499,7 @@ public SpawnAll()
 }
 
 bool:is_mech_ent(ent)
-	return ent > MAX_PLAYERS && pev_valid(ent) && pev(ent,pev_iuser2) == MX_MAGIC
+	return ent > MaxClients && pev_valid(ent) && pev(ent,pev_iuser2) == MX_MAGIC
 
 rec_of_ent(ent)
 {
@@ -2919,7 +2919,7 @@ model_keep(id)
 power_seq(ent,bool:on)
 {
 	new data[3]
-	if(on && ent >= 1 && ent <= MAX_PLAYERS)
+	if(on && ent >= 1 && ent <= MaxClients)
 	{
 		h9vgui_notice_bar(ent,"mech.power","Powering up",0,1.2,200,160,255,-1.0,0.3)
 		for(new k = 1;k <= 3;k++)
@@ -2948,7 +2948,7 @@ power_seq(ent,bool:on)
 public SeqStep(const data[])
 {
 	new ent = data[0],i = data[1]
-	if(!pev_valid(ent) || (ent <= MAX_PLAYERS && (!is_user_alive(ent) || !g_In[ent])))
+	if(!pev_valid(ent) || (ent <= MaxClients && (!is_user_alive(ent) || !g_In[ent])))
 		return
 
 	new step[STEP]
@@ -3094,12 +3094,12 @@ public fw_postthink_post(id)
 // he takes no weapon from the floor
 public fw_touch(ent,other)
 {
-	new id = ent >= 1 && ent <= MAX_PLAYERS ? ent : (other >= 1 && other <= MAX_PLAYERS ? other : 0)
+	new id = ent >= 1 && ent <= MaxClients ? ent : (other >= 1 && other <= MaxClients ? other : 0)
 	if(!id || !g_In[id])
 		return FMRES_IGNORED
 
 	new thing = id == ent ? other : ent,cls[16]
-	if(thing <= MAX_PLAYERS || !pev_valid(thing))
+	if(thing <= MaxClients || !pev_valid(thing))
 		return FMRES_IGNORED
 	pev(thing,pev_classname,cls,15)
 

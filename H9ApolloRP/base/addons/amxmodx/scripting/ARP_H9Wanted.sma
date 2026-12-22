@@ -597,7 +597,7 @@ striker(by)
 {
 	if(by < 1)
 		return 0
-	if(by > MAX_PLAYERS && pev_valid(by))
+	if(by > MaxClients && pev_valid(by))
 		by = pev(by,pev_owner)
 
 	return by >= 1 && by <= MAX_PLAYERS && is_user_connected(by) ? by : 0
@@ -864,7 +864,7 @@ public CmdSalesmanKilled()
 	new npc = str_to_num(arg)
 	read_argv(2,arg,11)
 	new by = str_to_num(arg)
-	if(!get_pcvar_num(p_On) || !person(by) || npc <= MAX_PLAYERS || !pev_valid(npc) || !runs("ARP_Siege.amxx"))
+	if(!get_pcvar_num(p_On) || !person(by) || npc <= MaxClients || !pev_valid(npc) || !runs("ARP_Siege.amxx"))
 		return PLUGIN_HANDLED
 
 	new prop[64],town[16],name[33]

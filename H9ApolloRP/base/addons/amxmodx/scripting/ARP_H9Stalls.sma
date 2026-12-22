@@ -448,7 +448,7 @@ public FxFullPack(es,e,ent,host,hostflags,player,pSet)
 
 stall_of(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return -1
 	for(new s;s < STALLS;s++)
 		if(g_SOn[s] && (g_SEnt[s] == ent || g_SBox[s] == ent))

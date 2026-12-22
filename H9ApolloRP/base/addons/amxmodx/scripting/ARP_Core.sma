@@ -3181,7 +3181,7 @@ public client_PreThink(id)
 	{
 		get_user_aiming(id,Index,Body,400)
 		Index = H9_SalesmanShop(Index)
-		if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
+		if(Index <= MaxClients || !is_valid_ent(Index))
 			Index = 0
 		else
 		{
@@ -3446,7 +3446,7 @@ H9_TrashOpen(id)
 // H9: the aimed entity is no player and no NPC, who come before a trash can beside them
 bool:H9_NoNpc(Index)
 {
-	if(Index >= 1 && Index <= MAX_PLAYERS)
+	if(Index >= 1 && Index <= MaxClients)
 		return false
 	if(!Index || !is_valid_ent(Index))
 		return true
@@ -3817,7 +3817,7 @@ H9_PlaqueDoor(id,Property,Door)
 // NPC's iuser2 is that body's entity, -1 while he is dead and the shop closed, 0 for an NPC that stands as Apollo RP made it. The body aimed at is its NPC
 H9_SalesmanShop(Index)
 {
-	if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
+	if(Index <= MaxClients || !is_valid_ent(Index))
 		return Index
 
 	static Mark[8]
@@ -4564,7 +4564,7 @@ H9_ItemLook(id)
 GetMsg(id,Index)
 {
 	// H9: a cloaked player (ARP_H9Cloak) is looked through
-	if(Index >= 1 && Index <= MAX_PLAYERS && h9_cloaked(Index))
+	if(Index >= 1 && Index <= MaxClients && h9_cloaked(Index))
 		Index = 0
 
 	// H9: nothing is aimed at (the world: a pack on the floor is too small for the crosshair) or the crosshair is on the pack itself: a dropped item the player
@@ -9851,7 +9851,7 @@ public H9_DoorUse(Door,Caller,Activator,UseType,Float:Value)
 // when it has shut: one press would move a gate twice, the second time some seconds later. Shut, a door's origin is 0. With the flag 32 it stays pressed, and each way is a press.
 H9_PanelBack(Ent)
 {
-	if(Ent <= MAX_PLAYERS || !is_valid_ent(Ent) || !get_pcvar_num(p_Panels))
+	if(Ent <= MaxClients || !is_valid_ent(Ent) || !get_pcvar_num(p_Panels))
 		return 0
 
 	new Classname[16],Float:Vec[3]
@@ -10082,7 +10082,7 @@ bool:H9_FacesZone(id,ent)
 H9_SalesmanMenu(id,Npc)
 {
 	new Body = entity_get_int(Npc,EV_INT_iuser2),Mark[8]
-	if(Body <= MAX_PLAYERS || !is_valid_ent(Body))
+	if(Body <= MaxClients || !is_valid_ent(Body))
 		return 0
 	entity_get_string(Body,EV_SZ_noise1,Mark,7)
 	if(!equal(Mark,"ms_arp"))
@@ -10107,7 +10107,7 @@ H9_SalesmanMenu(id,Npc)
 // H9: ARP_H9Ctx's Shop row on a salesman: the use key on his NPC as it was, his shop (the event NPC_Use, then the NPC's handler)
 public H9_SalesmanUse(id,Npc)
 {
-	if(!is_user_alive(id) || Npc <= MAX_PLAYERS || !is_valid_ent(Npc))
+	if(!is_user_alive(id) || Npc <= MaxClients || !is_valid_ent(Npc))
 		return 0
 
 	static Classname[33],Data[3]

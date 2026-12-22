@@ -1196,7 +1196,7 @@ public CmdSalesmanHurt()
 	new npc = str_to_num(arg)
 	read_argv(2,arg,15)
 	new by = str_to_num(arg)
-	if(by < 1 || by > MAX_PLAYERS || !is_user_connected(by) || npc <= MAX_PLAYERS || !pev_valid(npc))
+	if(by < 1 || by > MAX_PLAYERS || !is_user_connected(by) || npc <= MaxClients || !pev_valid(npc))
 		return PLUGIN_HANDLED
 
 	new Float:at[3]

@@ -2649,7 +2649,7 @@ public MenuPick(id,menu,item)
 
 bench_of(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent) || pev(ent,pev_iuser2) != BN_MAGIC)
+	if(ent <= MaxClients || !pev_valid(ent) || pev(ent,pev_iuser2) != BN_MAGIC)
 		return -1
 	new b = pev(ent,pev_iuser1)
 

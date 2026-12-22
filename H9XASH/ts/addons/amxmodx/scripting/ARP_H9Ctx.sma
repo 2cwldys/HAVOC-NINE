@@ -531,7 +531,7 @@ stock Float:ctx_dist(a,b)
 // whether the entity is a door the use key opens in ARP_Core (a func_door or a func_door_rotating)
 stock bool:door_is(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return false
 
 	new classname[24]
@@ -554,10 +554,10 @@ stock door_prop(ent)
 
 // whether the menu is about a door, and about an NPC of msscript's (neither is a player)
 stock bool:door_menu(target)
-	return target > MAX_PLAYERS && door_is(target)
+	return target > MaxClients && door_is(target)
 
 stock bool:npc_menu(target)
-	return target > MAX_PLAYERS && !door_is(target)
+	return target > MaxClients && !door_is(target)
 
 // the point of the door the player's aim meets, from his eye (the end of the trace get_user_aiming makes)
 stock door_aim_point(id,Float:at[3])
@@ -1732,7 +1732,7 @@ public H9Ctx_Press(id,target)
 // in noise3 (msscript's botfoes.cpp; ARP_Core's H9_IsMsMonster reads them so)
 stock bool:npc_ok(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return false
 
 	new text[16],Float:health
@@ -1798,7 +1798,7 @@ public H9Ctx_NpcPress(id,npc,talk,shop)
 	if(id < 1 || id > MAX_PLAYERS)
 		return 0
 
-	return npc_open(id,npc,talk && shop > MAX_PLAYERS ? NPCT_SHOP : (talk ? NPCT_MS : NPCT_NONE),shop)
+	return npc_open(id,npc,talk && shop > MaxClients ? NPCT_SHOP : (talk ? NPCT_MS : NPCT_NONE),shop)
 }
 
 // msscript: arp_h9_npc_used <npc> <player> <talks>. A press the menu cannot take goes back at once: the use key as it was (msscript_npc_use)

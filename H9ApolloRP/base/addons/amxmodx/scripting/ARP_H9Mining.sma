@@ -748,7 +748,7 @@ rock_add(k,const Float:at[3],Float:yaw)
 
 rock_of(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent) || pev(ent,pev_iuser4) != ROCK_MAGIC)
+	if(ent <= MaxClients || !pev_valid(ent) || pev(ent,pev_iuser4) != ROCK_MAGIC)
 		return -1
 
 	new r = pev(ent,pev_iuser3)
@@ -1012,7 +1012,7 @@ pieces(r,id,n)
 
 	// the picture over the pack goes with it (ARP_Core's iuser3)
 	new icon = pev(pack,pev_iuser3),Float:now[3]
-	if(icon > MAX_PLAYERS && pev_valid(icon))
+	if(icon > MaxClients && pev_valid(icon))
 	{
 		new Float:ip[3]
 		pev(pack,pev_origin,now)

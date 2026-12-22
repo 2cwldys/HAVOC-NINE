@@ -133,7 +133,7 @@ bool:can_add(const Float:at[3],const name[],Float:deep)
 cans_find()
 {
 	new model[96],Float:at[3],bool:all = true
-	for(new ent = MAX_PLAYERS + 1,last = engfunc(EngFunc_NumberOfEntities) + MAX_PLAYERS;ent <= last;ent++)
+	for(new ent = MaxClients + 1,last = engfunc(EngFunc_NumberOfEntities) + MAX_PLAYERS;ent <= last;ent++)
 	{
 		if(!pev_valid(ent))
 			continue

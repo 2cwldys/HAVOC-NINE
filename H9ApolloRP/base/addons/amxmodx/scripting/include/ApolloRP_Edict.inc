@@ -29,7 +29,7 @@ stock ARP_TakeDamage( victim, attacker, inflictor, const classname[], Float:dama
 		if ( ARP_CallEvent( "Edict_Kill", data, 2 ) )
 			return FAILED
 
-		if ( 1 <= victim <= 32 )
+		if ( 1 <= victim <= MaxClients )
 		{
 			ARP_UserKill( victim, 0, attacker )
 			return SUCCEEDED

@@ -286,7 +286,7 @@ public Hurt(id,inflictor,by,Float:damage,bits)
 	if(id >= 1 && id <= MAX_PLAYERS)
 		end(id,"You were hit: your cloak is off.")
 
-	if(by > MAX_PLAYERS && pev_valid(by))
+	if(by > MaxClients && pev_valid(by))
 		by = pev(by,pev_owner)
 	if(by >= 1 && by <= MAX_PLAYERS && by != id)
 		end(by,"You attacked: your cloak is off.")

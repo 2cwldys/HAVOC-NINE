@@ -464,13 +464,13 @@ public Hurt(id,inflictor,by,Float:damage,bits)
 		return HAM_IGNORED
 
 	g_Took[id] = true
-	if(by > MAX_PLAYERS && pev_valid(by))
+	if(by > MaxClients && pev_valid(by))
 	{
 		new owner = pev(by,pev_owner)
 		if(owner >= 1 && owner <= MAX_PLAYERS)
 			by = owner
 	}
-	if(by >= 1 && by <= MAX_PLAYERS)
+	if(by >= 1 && by <= MAX_PLAYERS && by <= MaxClients)
 	{
 		if(by != id)
 		{
@@ -478,7 +478,7 @@ public Hurt(id,inflictor,by,Float:damage,bits)
 			attacked(by)
 		}
 	}
-	else if(by > MAX_PLAYERS && pev_valid(by) && pev(by,pev_flags) & FL_MONSTER)
+	else if(by > MaxClients && pev_valid(by) && pev(by,pev_flags) & FL_MONSTER)
 		hurt(id)
 
 	return HAM_IGNORED

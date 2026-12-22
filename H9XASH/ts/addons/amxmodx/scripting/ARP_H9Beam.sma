@@ -201,7 +201,7 @@ public CmdBeamNpc()
 	new arg[8]
 	read_argv(1,arg,charsmax(arg))
 	new ent = str_to_num(arg)
-	if(!works() || !get_pcvar_num(p_Npc) || ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(!works() || !get_pcvar_num(p_Npc) || ent <= MaxClients || !pev_valid(ent))
 		return PLUGIN_HANDLED
 
 	// a free place, else the oldest arrival gives way
