@@ -10,7 +10,7 @@
 # and nose x -64..152, the tail boom to x -254, the fin's top at z 152, the skids at y +-42.
 #
 # What it makes (into ../source unless told): st_heli.obj and .mtl in GoldSrc's own axes and units, one object per part named
-# "<bone>__<part>"; rig.json (bones root, hull, rotor, tailrotor; attachments; fx points; the parts the wreck loses). Into ../work
+# "<bone>__<part>"; rig.json (bones root, hull, rotor, tailrotor, door_l_yaw, door_l_pitch, door_r_yaw, door_r_pitch; attachments; fx points; the parts the wreck loses). Into ../work
 # (not kept in git): paint_<colour>_<damage>.png, paint_burnt.png, paint_aged_<colour>.png.
 import os, sys, math
 import numpy as np
@@ -145,17 +145,90 @@ def cabin_rings(grow=0.0, n=24):
     return [sect(x, hw, zc, hh, e, n=n, grow=grow) for (x, hw, zc, hh, e) in CABIN]
 
 # the glazing as cells of the cabin: points 0..15 run from the side's mid-height (point 0, z 55) up over the roof, so point 5 to 6
-# is the roof spine; the nose glass is the upper cells on both sides from station x 96 to the tip (two panes, the spine between), and
-# the side windows are point 0 and point 11's cells (the band from the side's mid-height up to z ~72) at the aft and fore stations
+# is the roof spine; the nose glass is the upper cells on both sides from station x 96 to 142 (two panes, the spine between), and
+# the side windows are the lowest two cells beside the pilots, from station x 56 to the windscreen
 def _ri(x):
     return CX.index(x)
 NOSE_GLASS_I = set(range(0, 5)) | set(range(7, 12))
 def glass_cell(ri, i):
-    if ri >= _ri(96) and i in NOSE_GLASS_I:
+    if _ri(96) <= ri < _ri(142) and i in NOSE_GLASS_I:
         return True
-    if (ri == _ri(-40) or ri == _ri(84)) and i in (0, 11):
-        return True
-    return False
+    # the crew doors' windows beside the pilots, two rows of cells high (z 55 to 81)
+    return _ri(56) <= ri < _ri(96) and i in (0, 1, 10, 11)
+
+def floor_half(x):
+    """Half the floor's width at x: the hull's inside at the floor's height."""
+    hw, zc, hh, e = (float(np.interp(x, CX, [q[k] for q in CABIN])) for k in (1, 2, 3, 4))
+    return hw * max(0.0, 1 - min(1.0, abs(25.5 - zc) / hh) ** e) ** (1 / e) - 1.6
+
+def frame_panes(rings):
+    """Trim bars round the glass: along the ring stations and the ring points where glass meets the body, and across the windscreen."""
+    p = part("hull", "pane_frames", "trim", smooth=False)
+    def rod(a, b, r=0.95):
+        lathe(p, a, sub3(b, a), [(0, r), (math.dist(a, b), r)], n=4, phase=math.pi / 4, cap0=False, cap1=False)
+    at = lambda x, i: rings[_ri(x)][i % 24]
+    for x in (96, 120, 142):
+        for run in (range(0, 5), range(7, 12)):
+            for i in run: rod(at(x, i), at(x, i + 1))
+    nose = [96, 108, 120, 126, 142]
+    for i in (0, 5, 7, 12):
+        for a, b in zip(nose, nose[1:]): rod(at(a, i), at(b, i))
+    for lo, mid, hi in ((0, 1, 2), (12, 11, 10)):
+        for a, b in ((56, 84), (84, 96)):
+            rod(at(a, lo), at(b, lo)); rod(at(a, hi), at(b, hi))
+        for x in (56, 84): rod(at(x, lo), at(x, mid)); rod(at(x, mid), at(x, hi))
+
+# the seats: name, bone, hips' x and y, the way they face, a headrest or not. The cushions' tops at z 39, a man's hips (his pelvis) at 43
+GUN_X, GUN_Y, PIN_Z, BORE = 20.0, 26.5, 54.0, 57.4      # the door guns: their column (yaw), the pin on it (pitch), the barrel's height
+SEATS = [("pilot", "hull", (68, 14.5), 0, True), ("copilot", "hull", (68, -14.5), 0, True), ("door_l", "door_l_yaw", (GUN_X, 10.0), 90, False), ("door_r", "door_r_yaw", (GUN_X, -10.0), -90, False),
+         ("passenger_l", "hull", (-26, 15), 0, False), ("passenger_r", "hull", (-26, -15), 0, False)]
+def bucket(name, bone, at, face, head):
+    c, s = math.cos(math.radians(face)), math.sin(math.radians(face))
+    X = lambda q: (at[0] + q[0] * c - q[1] * s, at[1] + q[0] * s + q[1] * c, q[2])
+    swings = bone != "hull"
+    w = 7.4 if swings else 9.0
+    pan = part(bone, f"seat_pan_{name}", "seat", smooth=False)
+    box(pan, -5.5, 12.0, -w, w, 35.5, 39.0, xf=lambda q: X((q[0], q[1], q[2] + max(0.0, q[0]) * 0.13)))
+    back = part(bone, f"seat_back_{name}", "seat", smooth=False)
+    lean = 0.0 if swings else 0.07
+    b1 = -6.2 if swings else -6.8          # a man in his vest is 6 to 7 deep behind the hips
+    box(back, b1 - 3.0, b1, -w, w, 36, 64, xf=lambda q: X((q[0] - (q[2] - 36) * lean, q[1], q[2])))
+    if head:
+        hr = part(bone, f"seat_head_{name}", "seat", smooth=False)
+        box(hr, -13.4, -10.8, -4.5, 4.5, 67, 75, xf=X)
+    fr = part(bone, f"seat_frame_{name}", "trim", smooth=False)
+    if swings:
+        # hung on the gun's column: an arm under the pan, a plate for the feet
+        box(fr, -4, 16.2, -2.2, 2.2, 32.4, 35.5, xf=X)
+        box(fr, 13.5, 24.0, -9.0, 9.0, 25.9, 26.7, xf=X)
+    else:
+        box(fr, -4, 9, -6.5, 6.5, 25.5, 35.5, xf=X, bottom=False, top=False)
+
+def door_gun(s):
+    """One door's gun and its column, for the left door (s 1) or, turned half round, the right one. The column turns (door_*_yaw) with
+    the gunner's seat on it; the gun tilts (door_*_pitch) about a pin at the column's top, right under its grips."""
+    tag = "l" if s > 0 else "r"
+    yb, pb = f"door_{tag}_yaw", f"door_{tag}_pitch"
+    f = (0, s, 0)
+    Q = lambda fwd, left, z: (GUN_X - s * left, s * (GUN_Y + fwd), z)      # forward along the gun, to its left, height
+    def bx(p, f0, f1, l0, l1, z0, z1): prism(p, [Q(f0, l0, z0), Q(f1, l0, z0), Q(f1, l1, z0), Q(f0, l1, z0)], (0, 0, z1 - z0))
+    foot = part("hull", f"pintle_foot_{tag}", "mg")
+    lathe(foot, Q(0, 0, 25.4), (0, 0, 1), [(0, 4.6), (0.9, 4.2), (0.9, 2.4)], n=8, cap0=False, cap1=False)
+    pp = part(yb, f"pintle_{tag}", "mg")
+    lathe(pp, Q(0, 0, 25.4), (0, 0, 1), [(0, 1.8), (24.6, 1.7), (24.8, 2.5), (26.4, 2.5)], n=8, cap0=False)
+    yo = part(yb, f"pintle_yoke_{tag}", "mg", smooth=False)
+    for k in (1, -1): bx(yo, -1.5, 1.5, k * 2.3 - 0.4, k * 2.3 + 0.4, 51.6, 55.4)
+    bx(yo, -1.5, 1.5, -2.7, 2.7, 50.9, 51.7)
+    cr = part(pb, f"cradle_{tag}", "mg", smooth=False)
+    prism(cr, [Q(-1.4, -1.7, 53.0), Q(13.0, -1.7, 53.6), Q(13.0, -1.7, BORE - 2.6), Q(3.4, -1.7, BORE - 2.6), Q(-1.4, -1.7, 55.0)], mul((-s, 0, 0), 3.4))
+    rc = part(pb, f"receiver_{tag}", "mg", smooth=False)
+    bx(rc, 3.4, 18.5, -2.8, 2.8, BORE - 2.8, BORE + 2.6); bx(rc, 6, 15, -2.3, 2.3, BORE + 2.6, BORE + 3.8)
+    V.spade_grips(pb, f"grips_{tag}", Q(3.4, 0, BORE - 0.4), f)
+    V.ring_sight(pb, f"ring_sight_{tag}", Q(7.0, 0, BORE + 3.8), f, 7.6, 4.0)
+    br = part(pb, f"barrel_{tag}", "mg")
+    lathe(br, Q(18.5, 0, BORE), f, [(0, 2.0), (12, 1.9), (12, 1.0), (19.4, 1.0), (19.4, 1.7), (23, 1.7)], n=8)
+    am = part(pb, f"ammo_{tag}", "crate", smooth=False)
+    bx(am, 5.0, 14.0, 2.9, 8.9, BORE - 5.4, BORE + 1.6)
 
 # ------------------------------------------------------------------------------------------------ the rotor arms (blades)
 def arm(hub, U, Vv, N, theta, prof, tip, thick, zone_name):
@@ -184,22 +257,32 @@ def build():
     cells(body, rings, True, lambda ri, i, c: not door_skip(c) and not glass_cell(ri, i), cap_last=True)   # the rounded tip is body paint
     gl = part("hull", "glass", "glass")
     cells(gl, rings, True, lambda ri, i, c: glass_cell(ri, i))
+    frame_panes(rings)
+    # the inside: walls and roof from the cockpit to the back wall, seen through the doors and the glass; the floor; the back wall
+    inner = cabin_rings(-2.4)
     liner = part("hull", "liner", "liner")
-    shell(liner, cabin_rings(-3.0, n=16), out=False, skip=door_skip, cap0=False, cap1=False)
+    cells(liner, inner, False, lambda ri, i, c: _ri(-40) <= ri < _ri(126) and c[2] > 22 and not door_skip(c) and not glass_cell(ri, i))
+    bw = part("hull", "bulkhead", "liner")
+    bw["manual"] = True
+    bw["bm"].faces.new([bw["bm"].verts.new(q) for q in inner[_ri(-40)]])
     fl = part("hull", "floor", "floor")
-    box(fl, DOOR_X[0], DOOR_X[1], -34, 34, 22, 25.5)
-    for s in (1, -1):
-        tag = "l" if s > 0 else "r"
-        lo, hi = sorted((s * 20, s * 34))
-        sb = part("hull", f"bench_{tag}", "seat")
-        box(sb, -4, 40, lo, hi, 26, 34)
-        bk = part("hull", f"bench_back_{tag}", "seat")
-        box(bk, -4, -1, lo, hi, 26, 46)
-        lo, hi = sorted((s * 12, s * 26))
-        ps = part("hull", f"pilot_seat_{tag}", "seat")
-        box(ps, 76, 92, lo, hi, 30, 48)
+    edge = [(x, floor_half(x)) for x in (-40, DOOR_X[0])] + [(x, half_width(x) - 1.8) for x in (DOOR_X[0], 20, DOOR_X[1])] + [(x, floor_half(x)) for x in (DOOR_X[1], 64, 84, 96, 104)]   # in the doorway out to the sill
+    prism(fl, [(x, -y, 22.0) for x, y in edge] + [(x, y, 22.0) for x, y in reversed(edge)], (0, 0, 3.5))
+    for name, bone, at, face, head in SEATS:
+        bucket(name, bone, at, face, head)
     dash = part("hull", "dash", "dash")
-    box(dash, 104, 108.5, -22, 22, 40, 58)
+    prism(dash, [(108, -20, 34), (99, -20, 38), (97, -20, 50), (102, -20, 55.5), (109, -19, 57)], (0, 40, 0))
+    cn = part("hull", "console", "dash")
+    prism(cn, [(99, -4, 25.5), (72, -4, 25.5), (74, -4, 36), (97, -4, 42)], (0, 8, 0))
+    for s, tag in ((1, "l"), (-1, "r")):
+        y = s * 14.5
+        st = part("hull", f"stick_{tag}", "mg")
+        for q0, q1 in (((88, y, 25.5), (83, y, 38)), ((83, y, 38), (82, y, 46.5))):
+            lathe(st, q0, sub3(q1, q0), [(0, 0.7), (math.dist(q0, q1), 0.7)], n=5)
+        lathe(st, (82, y, 45.8), (-0.1, 0, 1), [(0, 1.0), (4.4, 1.2), (5.0, 0.8)], n=6)
+        co = part("hull", f"collective_{tag}", "mg")
+        lathe(co, (60, y + 10.5, 30), (11.8, 0, 18.8), [(0, 0.7), (22.2, 0.7)], n=5)
+        lathe(co, (69.6, y + 10.5, 45.3), (0.53, 0, 0.85), [(0, 1.1), (5.4, 1.1)], n=6)
     # the door opening's frame (trim) and the sliding door, slid back over the skin behind the opening, on its rail above
     for s in (1, -1):
         tag = "l" if s > 0 else "r"
@@ -208,23 +291,11 @@ def build():
             d = part("hull", f"doorframe_{nm}_{tag}", "trim")
             box(d, x0, x1, -2.0, 1.6, z0, z1, xf=(lambda q, s=s: (q[0], s * (half_width(q[0]) + q[1]), q[2])))
         dp = part("hull", f"sliding_door_{tag}", "door")
-        box(dp, 51, 78, -1.0, 1.8, 27, 80, xf=(lambda q, s=s: (q[0], s * (half_width(q[0]) + q[1]), q[2])))
+        box(dp, -37, -9, -1.0, 1.8, 27, 80, xf=(lambda q, s=s: (q[0], s * (half_width(q[0]) + q[1]), q[2])))
         rl = part("hull", f"door_rail_{tag}", "trim")
-        box(rl, -8, 80, -1.0, 2.4, 80.0, 82.0, xf=(lambda q, s=s: (q[0], s * (half_width(q[0]) + q[1]), q[2])))
-    # the door guns, clearly out of each open door: a pintle post through the floor, a receiver, a barrel to y 46 with a flash hider
+        box(rl, -38, 52, -1.0, 2.4, 80.0, 82.0, xf=(lambda q, s=s: (q[0], s * (half_width(q[0]) + q[1]), q[2])))
     for s in (1, -1):
-        tag = "l" if s > 0 else "r"
-        pp = part("hull", f"pintle_{tag}", "mg")
-        lathe(pp, (20, s * 27, 26), (0, 0, 1), [(0, 1.6), (43, 1.6)], n=8)
-        rc = part("hull", f"receiver_{tag}", "mg")
-        lo, hi = sorted((s * 24, s * 35))
-        box(rc, 16.4, 23.6, lo, hi, 68.4, 76)
-        V.spade_grips("hull", f"grips_{tag}", (20, s * 24, 72), (0, s, 0))
-        br = part("hull", f"barrel_{tag}", "mg")
-        lathe(br, (20, s * 30, 72), (0, s, 0), [(0, 1.8), (13, 1.8), (13.2, 2.6), (16, 2.6)], n=8)
-        am = part("hull", f"ammo_{tag}", "crate")
-        lo, hi = sorted((s * 26, s * 31))
-        box(am, 23.6, 29.6, lo, hi, 65, 73)
+        door_gun(s)
     # the engine doghouse: one housing round the mast on the roof, its intakes at the front, exhausts out of the sides at the back
     dh = part("hull", "doghouse", "hull")
     loft(dh, [sect(x, hw, zc, hh, e, n=16) for (x, hw, zc, hh, e) in DOGHOUSE])
@@ -364,11 +435,6 @@ def markings(pc):
     pc.stripes((zone == "blade") & (rad > 196), rad, 6.0)
     trad = np.sqrt((p[:, 0] - TAIL[0]) ** 2 + (p[:, 2] - TAIL[2]) ** 2)
     pc.stripes((zone == "tblade") & (trad > 24), trad, 3.0)
-    # the windscreen's frame: two mullions, the centre post and the sill, in dark trim
-    # the glass's pillar at the station x 96 (where the cabin's glass begins): a thin line a little lighter than the glass
-    gl = zone == "glass"
-    # no line along the sill or the spine: they follow the surface's cells and came out as ragged steps; the panes' own edges are straight
-    pc.col[gl & (np.abs(p[:, 0] - 96) < 0.9)] = C(0.24, 0.25, 0.27)
     # panel seams down the cabin: lines every 48 units; a row of rivets along the sill
     seam = ((zone == "hull") & side & (np.abs(((p[:, 0] + 10) / 48.0) % 1.0 - 0.5) > 0.49))
     pc.col[seam] *= 0.7
@@ -384,11 +450,15 @@ def rig(objs, info):
         {"name": "hull", "parent": "root", "at": [0, 0, 0]},
         {"name": "rotor", "parent": "hull", "at": list(HUB)},
         {"name": "tailrotor", "parent": "hull", "at": list(TAIL)},
+        {"name": "door_l_yaw", "parent": "hull", "at": [GUN_X, GUN_Y, PIN_Z]},
+        {"name": "door_l_pitch", "parent": "door_l_yaw", "at": [GUN_X, GUN_Y, PIN_Z]},
+        {"name": "door_r_yaw", "parent": "hull", "at": [GUN_X, -GUN_Y, PIN_Z]},
+        {"name": "door_r_pitch", "parent": "door_r_yaw", "at": [GUN_X, -GUN_Y, PIN_Z]},
     ]
     # the client keeps the first four (the door guns' muzzles, the exhausts): the flash and the smoke come from those
     att = [
-        {"name": "door_mg_l", "bone": "hull", "at": [20, 46, 72]},
-        {"name": "door_mg_r", "bone": "hull", "at": [20, -46, 72]},
+        {"name": "door_mg_l", "bone": "door_l_pitch", "at": [GUN_X, GUN_Y + 41.5, BORE]},
+        {"name": "door_mg_r", "bone": "door_r_pitch", "at": [GUN_X, -GUN_Y - 41.5, BORE]},
         {"name": "exhaust_l", "bone": "hull", "at": [-52.4, 13.6, 105.7]},
         {"name": "exhaust_r", "bone": "hull", "at": [-52.4, -13.6, 105.7]},
         {"name": "fx_engine_l", "bone": "hull", "at": [-12, 9, 118]},
@@ -410,8 +480,28 @@ def rig(objs, info):
     # antenna and the right skid's straight pieces are gone (the bent right skid is the wreck's alone)
     drops = [o.name for o in objs if (o["bone"] in ("rotor", "tailrotor") and o.name not in ("rotor__hub", "rotor__blade_stub"))
              or o["zone"] == "antenna" or (o.name.startswith("hull__skid_r") and "bent" not in o.name) or o.name.startswith("hull__strut_r")]
-    drops += ["rotor__blade0"]
+    drops += ["rotor__blade0", "hull__glass"]
     only = [o.name for o in objs if o.name.startswith("hull__skid_r_bent") or o.name == "rotor__blade_stub"]
     return {"bones": bones, "attachments": att, "fx": fx_list, "wreck_drops": drops, "wreck_only": only}
 
+def paint_glass(state):
+    """64 x 64, added to what is behind it (no light of its own is black): a faint sheen, two bands of sky; 1 cracked, 2 shattered."""
+    H = W = 64
+    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+    c = np.tile(C(0.045, 0.075, 0.095), (H, W, 1)) * (1.6 - 0.9 * y / H)[..., None]
+    u = (x + y * 0.8) % 48
+    band = np.maximum(np.clip(1 - np.abs(u - 14) / 5, 0, 1), 0.6 * np.clip(1 - np.abs(u - 25) / 2.5, 0, 1))
+    c += band[..., None] * C(0.10, 0.13, 0.15)
+    if state:
+        rng = np.random.default_rng(5)
+        for k in range(3 if state == 1 else 8):
+            cx, cy = rng.uniform(6, 58, 2)
+            d, a = np.hypot(x - cx, y - cy), np.arctan2(y - cy, x - cx)
+            f = np.abs(((a / (2 * np.pi)) * 9 + 0.15 * np.sin(d * 0.9)) % 1.0 - 0.5) * d
+            c[((f > 0.5 * d - 0.45) & (d < (9 if state == 1 else 14))) | ((np.abs(d % 4.2 - 2) < 0.4) & (d < 6))] += 0.26
+            if state == 2: c[d < 3.2 + 2.0 * np.sin(a * 5)] = 0
+    return np.concatenate([np.clip(c, 0, 1), np.ones((H, W, 1), np.float32)], 2)
+
 V.main(sys.modules[__name__], HERE)
+for k in (0, 1, 2):
+    V.write_png(os.path.join(os.path.abspath(V.opt("--work", os.path.join(HERE, "..", "work"))), f"glass_{k}.png"), paint_glass(k))

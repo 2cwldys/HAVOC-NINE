@@ -59,8 +59,8 @@
    "parent": "hull",
    "at": [
     16.0,
-    35.5,
-    62.0
+    26.5,
+    54.0
    ]
   },
   {
@@ -68,8 +68,8 @@
    "parent": "door_l_yaw",
    "at": [
     16.0,
-    35.5,
-    62.0
+    26.5,
+    54.0
    ]
   },
   {
@@ -77,8 +77,8 @@
    "parent": "hull",
    "at": [
     16.0,
-    -35.5,
-    62.0
+    -26.5,
+    54.0
    ]
   },
   {
@@ -86,8 +86,8 @@
    "parent": "door_r_yaw",
    "at": [
     16.0,
-    -35.5,
-    62.0
+    -26.5,
+    54.0
    ]
   }
  ],
@@ -106,8 +106,8 @@
    "bone": "door_l_pitch",
    "at": [
     16.0,
-    71.5,
-    62.3
+    71.7,
+    57.4
    ]
   },
   {
@@ -115,8 +115,8 @@
    "bone": "door_r_pitch",
    "at": [
     16.0,
-    -71.5,
-    62.3
+    -71.7,
+    57.4
    ]
   },
   {
@@ -168,9 +168,9 @@
    "name": "eye_pilot",
    "bone": "hull",
    "at": [
-    73.0,
+    75.0,
     17.0,
-    74.0
+    72.0
    ]
   },
   {
@@ -186,45 +186,45 @@
    "name": "eye_gunner",
    "bone": "hull",
    "at": [
-    73.0,
+    75.0,
     -17.0,
-    74.0
+    72.0
    ]
   },
   {
    "name": "seat_door_l",
-   "bone": "hull",
+   "bone": "door_l_yaw",
    "at": [
     16.0,
-    8.5,
+    10.0,
     43.0
    ]
   },
   {
    "name": "eye_door_l",
-   "bone": "hull",
+   "bone": "door_l_yaw",
    "at": [
     16.0,
-    12.5,
-    74.0
+    20.0,
+    72.0
    ]
   },
   {
    "name": "seat_door_r",
-   "bone": "hull",
+   "bone": "door_r_yaw",
    "at": [
     16.0,
-    -8.5,
+    -10.0,
     43.0
    ]
   },
   {
    "name": "eye_door_r",
-   "bone": "hull",
+   "bone": "door_r_yaw",
    "at": [
     16.0,
-    -12.5,
-    74.0
+    -20.0,
+    72.0
    ]
   },
   {
@@ -240,9 +240,9 @@
    "name": "eye_passenger_l",
    "bone": "hull",
    "at": [
-    -45.0,
+    -43.0,
     15.0,
-    74.0
+    72.0
    ]
   },
   {
@@ -258,9 +258,9 @@
    "name": "eye_passenger_r",
    "bone": "hull",
    "at": [
-    -45.0,
+    -43.0,
     -15.0,
-    74.0
+    72.0
    ]
   },
   {
@@ -509,13 +509,13 @@
     "bone": "door_l_pitch",
     "local": [
      -3.6,
-     -14.2,
-     0.0
+     0.0,
+     3.1
     ],
     "at": [
      12.4,
-     21.3,
-     62.0
+     26.5,
+     57.1
     ],
     "axis": [
      0,
@@ -531,13 +531,13 @@
     "bone": "door_l_pitch",
     "local": [
      3.6,
-     -14.2,
-     0.0
+     0.0,
+     3.1
     ],
     "at": [
      19.6,
-     21.3,
-     62.0
+     26.5,
+     57.1
     ],
     "axis": [
      0,
@@ -553,13 +553,13 @@
     "bone": "door_r_pitch",
     "local": [
      3.6,
-     14.2,
-     0.0
+     0.0,
+     3.1
     ],
     "at": [
      19.6,
-     -21.3,
-     62.0
+     -26.5,
+     57.1
     ],
     "axis": [
      0,
@@ -575,13 +575,13 @@
     "bone": "door_r_pitch",
     "local": [
      -3.6,
-     14.2,
-     0.0
+     0.0,
+     3.1
     ],
     "at": [
      12.4,
-     -21.3,
-     62.0
+     -26.5,
+     57.1
     ],
     "axis": [
      0,
@@ -596,12 +596,12 @@
     "name": "pilot_stick",
     "bone": "hull",
     "local": [
-     88.8,
+     82.8,
      17,
      48.4
     ],
     "at": [
-     88.8,
+     82.8,
      17,
      48.4
     ],
@@ -618,19 +618,19 @@
     "name": "pilot_collective",
     "bone": "hull",
     "local": [
-     79,
+     72,
      28,
-     40.2
+     47.6
     ],
     "at": [
-     79,
+     72,
      28,
-     40.2
+     47.6
     ],
     "axis": [
-     0.8,
+     0.53,
      0,
-     0.6
+     0.85
     ],
     "radius": 1.05,
     "length": 5.8,
@@ -640,12 +640,12 @@
     "name": "gunner_stick",
     "bone": "hull",
     "local": [
-     88.8,
+     82.8,
      -17,
      48.4
     ],
     "at": [
-     88.8,
+     82.8,
      -17,
      48.4
     ],
@@ -662,19 +662,19 @@
     "name": "gunner_collective",
     "bone": "hull",
     "local": [
-     79,
+     72,
      -6,
-     40.2
+     47.6
     ],
     "at": [
-     79,
+     72,
      -6,
-     40.2
+     47.6
     ],
     "axis": [
-     0.8,
+     0.53,
      0,
-     0.6
+     0.85
     ],
     "radius": 1.05,
     "length": 5.8,
@@ -688,22 +688,38 @@
     "bone": "hull",
     "pose": "sit",
     "hidden": false,
+    "face": 0,
     "hip": [
      69.0,
      17.0,
      43
     ],
-    "face": 0,
     "eye": [
-     73.0,
+     75.0,
      17.0,
-     74
+     72
     ],
     "foot": [
      94.0,
      17.0,
      25.0
     ],
+    "hold": "pilot",
+    "lean": -4,
+    "feet": {
+     "l": [
+      -2,
+      3.5,
+      0,
+      0
+     ],
+     "r": [
+      -2,
+      -5,
+      0,
+      -6
+     ]
+    },
     "local": {
      "hip": [
       69.0,
@@ -711,9 +727,9 @@
       43
      ],
      "eye": [
-      73.0,
+      75.0,
       17.0,
-      74
+      72
      ],
      "foot": [
       94.0,
@@ -727,22 +743,38 @@
     "bone": "hull",
     "pose": "sit",
     "hidden": false,
+    "face": 0,
     "hip": [
      69.0,
      -17.0,
      43
     ],
-    "face": 0,
     "eye": [
-     73.0,
+     75.0,
      -17.0,
-     74
+     72
     ],
     "foot": [
      94.0,
      -17.0,
      25.0
     ],
+    "hold": "gunner",
+    "lean": -4,
+    "feet": {
+     "l": [
+      -2,
+      5,
+      0,
+      6
+     ],
+     "r": [
+      -2,
+      -3.5,
+      0,
+      0
+     ]
+    },
     "local": {
      "hip": [
       69.0,
@@ -750,9 +782,9 @@
       43
      ],
      "eye": [
-      73.0,
+      75.0,
       -17.0,
-      74
+      72
      ],
      "foot": [
       94.0,
@@ -763,79 +795,115 @@
    },
    {
     "name": "door_l",
-    "bone": "hull",
+    "bone": "door_l_yaw",
     "pose": "sit",
     "hidden": false,
+    "face": 90,
     "hip": [
      16.0,
-     8.5,
+     10.0,
      43
     ],
-    "face": 90,
     "eye": [
      16.0,
-     12.5,
-     74
+     20.0,
+     72
     ],
     "foot": [
      16.0,
-     33.5,
-     25.0
+     30.0,
+     26.3
     ],
+    "gun": "door_l",
+    "lean": 12,
+    "leanDown": 0.1,
+    "splay": 0.42,
+    "feet": {
+     "l": [
+      0,
+      7,
+      0,
+      10
+     ],
+     "r": [
+      0,
+      -7,
+      0,
+      -10
+     ]
+    },
     "local": {
      "hip": [
-      16.0,
-      8.5,
-      43
+      0.0,
+      -16.5,
+      -11.0
      ],
      "eye": [
-      16.0,
-      12.5,
-      74
+      0.0,
+      -6.5,
+      18.0
      ],
      "foot": [
-      16.0,
-      33.5,
-      25.0
+      0.0,
+      3.5,
+      -27.7
      ]
     }
    },
    {
     "name": "door_r",
-    "bone": "hull",
+    "bone": "door_r_yaw",
     "pose": "sit",
     "hidden": false,
+    "face": -90,
     "hip": [
      16.0,
-     -8.5,
+     -10.0,
      43
     ],
-    "face": -90,
     "eye": [
      16.0,
-     -12.5,
-     74
+     -20.0,
+     72
     ],
     "foot": [
      16.0,
-     -33.5,
-     25.0
+     -30.0,
+     26.3
     ],
+    "gun": "door_r",
+    "lean": 12,
+    "leanDown": 0.1,
+    "splay": 0.42,
+    "feet": {
+     "l": [
+      0,
+      7,
+      0,
+      10
+     ],
+     "r": [
+      0,
+      -7,
+      0,
+      -10
+     ]
+    },
     "local": {
      "hip": [
-      16.0,
-      -8.5,
-      43
+      0.0,
+      16.5,
+      -11.0
      ],
      "eye": [
-      16.0,
-      -12.5,
-      74
+      0.0,
+      6.5,
+      18.0
      ],
      "foot": [
-      16.0,
-      -33.5,
-      25.0
+      0.0,
+      -3.5,
+      -27.7
      ]
     }
    },
@@ -844,22 +912,23 @@
     "bone": "hull",
     "pose": "sit",
     "hidden": false,
+    "face": 0,
     "hip": [
      -49.0,
      15.0,
      43
     ],
-    "face": 0,
     "eye": [
-     -45.0,
+     -43.0,
      15.0,
-     74
+     72
     ],
     "foot": [
      -24.0,
      15.0,
      25.0
     ],
+    "lean": -4,
     "local": {
      "hip": [
       -49.0,
@@ -867,9 +936,9 @@
       43
      ],
      "eye": [
-      -45.0,
+      -43.0,
       15.0,
-      74
+      72
      ],
      "foot": [
       -24.0,
@@ -883,22 +952,23 @@
     "bone": "hull",
     "pose": "sit",
     "hidden": false,
+    "face": 0,
     "hip": [
      -49.0,
      -15.0,
      43
     ],
-    "face": 0,
     "eye": [
-     -45.0,
+     -43.0,
      -15.0,
-     74
+     72
     ],
     "foot": [
      -24.0,
      -15.0,
      25.0
     ],
+    "lean": 6,
     "local": {
      "hip": [
       -49.0,
@@ -906,9 +976,9 @@
       43
      ],
      "eye": [
-      -45.0,
+      -43.0,
       -15.0,
-      74
+      72
      ],
      "foot": [
       -24.0,
@@ -916,6 +986,44 @@
       25.0
      ]
     }
+   }
+  ],
+  "guns": [
+   {
+    "name": "door_l",
+    "yaw": "door_l_yaw",
+    "pitch": "door_l_pitch",
+    "axis": "x",
+    "sign": -1,
+    "pivot": [
+     16.0,
+     26.5,
+     54.0
+    ],
+    "bore": 57.4,
+    "muzzle": [
+     16.0,
+     71.7,
+     57.4
+    ]
+   },
+   {
+    "name": "door_r",
+    "yaw": "door_r_yaw",
+    "pitch": "door_r_pitch",
+    "axis": "x",
+    "sign": 1,
+    "pivot": [
+     16.0,
+     -26.5,
+     54.0
+    ],
+    "bore": 57.4,
+    "muzzle": [
+     16.0,
+     -71.7,
+     57.4
+    ]
    }
   ]
  },
@@ -968,7 +1076,7 @@
    151.0
   ]
  },
- "triangles": 6427,
+ "triangles": 6671,
  "atlas": 512,
  "name": "st_gunship",
  "parts": {
@@ -1547,9 +1655,24 @@
    "zone": "dark",
    "mat": "gear"
   },
+  "door_l_yaw__gun_column": {
+   "bone": "door_l_yaw",
+   "zone": "dark",
+   "mat": "gear"
+  },
   "door_l_yaw__gun_cradle": {
    "bone": "door_l_yaw",
    "zone": "gun",
+   "mat": "gear"
+  },
+  "door_l_pitch__gun_arm": {
+   "bone": "door_l_pitch",
+   "zone": "gun",
+   "mat": "gear"
+  },
+  "door_l_pitch__gun_pin": {
+   "bone": "door_l_pitch",
+   "zone": "steel",
    "mat": "gear"
   },
   "door_l_pitch__gun_receiver": {
@@ -1560,11 +1683,6 @@
   "door_l_pitch__gun_cover": {
    "bone": "door_l_pitch",
    "zone": "gun",
-   "mat": "gear"
-  },
-  "door_l_pitch__gun_pin": {
-   "bone": "door_l_pitch",
-   "zone": "steel",
    "mat": "gear"
   },
   "door_l_pitch__gun_jacket": {
@@ -1580,6 +1698,11 @@
   "door_l_pitch__gun_sight": {
    "bone": "door_l_pitch",
    "zone": "gun",
+   "mat": "gear"
+  },
+  "door_l_pitch__gun_ring_sight": {
+   "bone": "door_l_pitch",
+   "zone": "steel",
    "mat": "gear"
   },
   "door_l_pitch__gun_plate": {
@@ -1635,6 +1758,26 @@
   "hull__seat_head0": {
    "bone": "hull",
    "zone": "seat",
+   "mat": "gear"
+  },
+  "door_l_yaw__seat_pan": {
+   "bone": "door_l_yaw",
+   "zone": "seat",
+   "mat": "gear"
+  },
+  "door_l_yaw__seat_back": {
+   "bone": "door_l_yaw",
+   "zone": "seat",
+   "mat": "gear"
+  },
+  "door_l_yaw__seat_arm": {
+   "bone": "door_l_yaw",
+   "zone": "dark",
+   "mat": "gear"
+  },
+  "door_l_yaw__seat_foot": {
+   "bone": "door_l_yaw",
+   "zone": "dark",
    "mat": "gear"
   },
   "hull__dash": {
@@ -1807,9 +1950,24 @@
    "zone": "dark",
    "mat": "gear"
   },
+  "door_r_yaw__gun_column": {
+   "bone": "door_r_yaw",
+   "zone": "dark",
+   "mat": "gear"
+  },
   "door_r_yaw__gun_cradle": {
    "bone": "door_r_yaw",
    "zone": "gun",
+   "mat": "gear"
+  },
+  "door_r_pitch__gun_arm": {
+   "bone": "door_r_pitch",
+   "zone": "gun",
+   "mat": "gear"
+  },
+  "door_r_pitch__gun_pin": {
+   "bone": "door_r_pitch",
+   "zone": "steel",
    "mat": "gear"
   },
   "door_r_pitch__gun_receiver": {
@@ -1820,11 +1978,6 @@
   "door_r_pitch__gun_cover": {
    "bone": "door_r_pitch",
    "zone": "gun",
-   "mat": "gear"
-  },
-  "door_r_pitch__gun_pin": {
-   "bone": "door_r_pitch",
-   "zone": "steel",
    "mat": "gear"
   },
   "door_r_pitch__gun_jacket": {
@@ -1840,6 +1993,11 @@
   "door_r_pitch__gun_sight": {
    "bone": "door_r_pitch",
    "zone": "gun",
+   "mat": "gear"
+  },
+  "door_r_pitch__gun_ring_sight": {
+   "bone": "door_r_pitch",
+   "zone": "steel",
    "mat": "gear"
   },
   "door_r_pitch__gun_plate": {
@@ -1897,33 +2055,23 @@
    "zone": "seat",
    "mat": "gear"
   },
-  "hull__seat_pan2": {
-   "bone": "hull",
+  "door_r_yaw__seat_pan": {
+   "bone": "door_r_yaw",
    "zone": "seat",
    "mat": "gear"
   },
-  "hull__seat_back2": {
-   "bone": "hull",
+  "door_r_yaw__seat_back": {
+   "bone": "door_r_yaw",
    "zone": "seat",
    "mat": "gear"
   },
-  "hull__seat_frame2": {
-   "bone": "hull",
+  "door_r_yaw__seat_arm": {
+   "bone": "door_r_yaw",
    "zone": "dark",
    "mat": "gear"
   },
-  "hull__seat_pan3": {
-   "bone": "hull",
-   "zone": "seat",
-   "mat": "gear"
-  },
-  "hull__seat_back3": {
-   "bone": "hull",
-   "zone": "seat",
-   "mat": "gear"
-  },
-  "hull__seat_frame3": {
-   "bone": "hull",
+  "door_r_yaw__seat_foot": {
+   "bone": "door_r_yaw",
    "zone": "dark",
    "mat": "gear"
   },

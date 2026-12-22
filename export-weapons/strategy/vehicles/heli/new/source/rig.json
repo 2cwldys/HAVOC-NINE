@@ -35,25 +35,61 @@
     9.0,
     118.0
    ]
+  },
+  {
+   "name": "door_l_yaw",
+   "parent": "hull",
+   "at": [
+    20.0,
+    26.5,
+    54.0
+   ]
+  },
+  {
+   "name": "door_l_pitch",
+   "parent": "door_l_yaw",
+   "at": [
+    20.0,
+    26.5,
+    54.0
+   ]
+  },
+  {
+   "name": "door_r_yaw",
+   "parent": "hull",
+   "at": [
+    20.0,
+    -26.5,
+    54.0
+   ]
+  },
+  {
+   "name": "door_r_pitch",
+   "parent": "door_r_yaw",
+   "at": [
+    20.0,
+    -26.5,
+    54.0
+   ]
   }
  ],
  "attachments": [
   {
    "name": "door_mg_l",
-   "bone": "hull",
+   "bone": "door_l_pitch",
    "at": [
-    20,
-    46,
-    72
+    20.0,
+    68.0,
+    57.4
    ]
   },
   {
    "name": "door_mg_r",
-   "bone": "hull",
+   "bone": "door_r_pitch",
    "at": [
-    20,
-    -46,
-    72
+    20.0,
+    -68.0,
+    57.4
    ]
   },
   {
@@ -334,7 +370,8 @@
   "tailrotor__blade1",
   "tailrotor__blade2",
   "tailrotor__blade3",
-  "rotor__blade0"
+  "rotor__blade0",
+  "hull__glass"
  ],
  "wreck_only": [
   "rotor__blade_stub",
@@ -355,7 +392,7 @@
    152.0
   ]
  },
- "triangles": 3700,
+ "triangles": 4906,
  "atlas": 512,
  "name": "st_heli",
  "parts": {
@@ -367,7 +404,15 @@
    "bone": "hull",
    "zone": "glass"
   },
+  "hull__pane_frames": {
+   "bone": "hull",
+   "zone": "trim"
+  },
   "hull__liner": {
+   "bone": "hull",
+   "zone": "liner"
+  },
+  "hull__bulkhead": {
    "bone": "hull",
    "zone": "liner"
   },
@@ -375,33 +420,109 @@
    "bone": "hull",
    "zone": "floor"
   },
-  "hull__bench_l": {
+  "hull__seat_pan_pilot": {
    "bone": "hull",
    "zone": "seat"
   },
-  "hull__bench_back_l": {
+  "hull__seat_back_pilot": {
    "bone": "hull",
    "zone": "seat"
   },
-  "hull__pilot_seat_l": {
+  "hull__seat_head_pilot": {
    "bone": "hull",
    "zone": "seat"
   },
-  "hull__bench_r": {
+  "hull__seat_frame_pilot": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__seat_pan_copilot": {
    "bone": "hull",
    "zone": "seat"
   },
-  "hull__bench_back_r": {
+  "hull__seat_back_copilot": {
    "bone": "hull",
    "zone": "seat"
   },
-  "hull__pilot_seat_r": {
+  "hull__seat_head_copilot": {
    "bone": "hull",
    "zone": "seat"
+  },
+  "hull__seat_frame_copilot": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "door_l_yaw__seat_pan_door_l": {
+   "bone": "door_l_yaw",
+   "zone": "seat"
+  },
+  "door_l_yaw__seat_back_door_l": {
+   "bone": "door_l_yaw",
+   "zone": "seat"
+  },
+  "door_l_yaw__seat_frame_door_l": {
+   "bone": "door_l_yaw",
+   "zone": "trim"
+  },
+  "door_r_yaw__seat_pan_door_r": {
+   "bone": "door_r_yaw",
+   "zone": "seat"
+  },
+  "door_r_yaw__seat_back_door_r": {
+   "bone": "door_r_yaw",
+   "zone": "seat"
+  },
+  "door_r_yaw__seat_frame_door_r": {
+   "bone": "door_r_yaw",
+   "zone": "trim"
+  },
+  "hull__seat_pan_passenger_l": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__seat_back_passenger_l": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__seat_frame_passenger_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__seat_pan_passenger_r": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__seat_back_passenger_r": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__seat_frame_passenger_r": {
+   "bone": "hull",
+   "zone": "trim"
   },
   "hull__dash": {
    "bone": "hull",
    "zone": "dash"
+  },
+  "hull__console": {
+   "bone": "hull",
+   "zone": "dash"
+  },
+  "hull__stick_l": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__collective_l": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__stick_r": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__collective_r": {
+   "bone": "hull",
+   "zone": "mg"
   },
   "hull__doorframe_top_l": {
    "bone": "hull",
@@ -451,44 +572,76 @@
    "bone": "hull",
    "zone": "trim"
   },
-  "hull__pintle_l": {
+  "hull__pintle_foot_l": {
    "bone": "hull",
    "zone": "mg"
   },
-  "hull__receiver_l": {
-   "bone": "hull",
+  "door_l_yaw__pintle_l": {
+   "bone": "door_l_yaw",
    "zone": "mg"
   },
-  "hull__grips_l": {
-   "bone": "hull",
+  "door_l_yaw__pintle_yoke_l": {
+   "bone": "door_l_yaw",
    "zone": "mg"
   },
-  "hull__barrel_l": {
-   "bone": "hull",
+  "door_l_pitch__cradle_l": {
+   "bone": "door_l_pitch",
    "zone": "mg"
   },
-  "hull__ammo_l": {
-   "bone": "hull",
+  "door_l_pitch__receiver_l": {
+   "bone": "door_l_pitch",
+   "zone": "mg"
+  },
+  "door_l_pitch__grips_l": {
+   "bone": "door_l_pitch",
+   "zone": "mg"
+  },
+  "door_l_pitch__ring_sight_l": {
+   "bone": "door_l_pitch",
+   "zone": "mg"
+  },
+  "door_l_pitch__barrel_l": {
+   "bone": "door_l_pitch",
+   "zone": "mg"
+  },
+  "door_l_pitch__ammo_l": {
+   "bone": "door_l_pitch",
    "zone": "crate"
   },
-  "hull__pintle_r": {
+  "hull__pintle_foot_r": {
    "bone": "hull",
    "zone": "mg"
   },
-  "hull__receiver_r": {
-   "bone": "hull",
+  "door_r_yaw__pintle_r": {
+   "bone": "door_r_yaw",
    "zone": "mg"
   },
-  "hull__grips_r": {
-   "bone": "hull",
+  "door_r_yaw__pintle_yoke_r": {
+   "bone": "door_r_yaw",
    "zone": "mg"
   },
-  "hull__barrel_r": {
-   "bone": "hull",
+  "door_r_pitch__cradle_r": {
+   "bone": "door_r_pitch",
    "zone": "mg"
   },
-  "hull__ammo_r": {
-   "bone": "hull",
+  "door_r_pitch__receiver_r": {
+   "bone": "door_r_pitch",
+   "zone": "mg"
+  },
+  "door_r_pitch__grips_r": {
+   "bone": "door_r_pitch",
+   "zone": "mg"
+  },
+  "door_r_pitch__ring_sight_r": {
+   "bone": "door_r_pitch",
+   "zone": "mg"
+  },
+  "door_r_pitch__barrel_r": {
+   "bone": "door_r_pitch",
+   "zone": "mg"
+  },
+  "door_r_pitch__ammo_r": {
+   "bone": "door_r_pitch",
    "zone": "crate"
   },
   "hull__doghouse": {
@@ -688,11 +841,11 @@
   "grips": [
    {
     "name": "door_l_left",
-    "bone": "hull",
+    "bone": "door_l_pitch",
     "at": [
      16.8,
-     20.6,
-     72
+     26.5,
+     57
     ],
     "axis": [
      0,
@@ -703,18 +856,18 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     16.8,
-     20.6,
-     72
+     -3.2,
+     0.0,
+     3.0
     ]
    },
    {
     "name": "door_l_right",
-    "bone": "hull",
+    "bone": "door_l_pitch",
     "at": [
      23.2,
-     20.6,
-     72
+     26.5,
+     57
     ],
     "axis": [
      0,
@@ -725,18 +878,18 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     23.2,
-     20.6,
-     72
+     3.2,
+     0.0,
+     3.0
     ]
    },
    {
     "name": "door_r_left",
-    "bone": "hull",
+    "bone": "door_r_pitch",
     "at": [
      23.2,
-     -20.6,
-     72
+     -26.5,
+     57
     ],
     "axis": [
      0,
@@ -747,18 +900,18 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     23.2,
-     -20.6,
-     72
+     3.2,
+     0.0,
+     3.0
     ]
    },
    {
     "name": "door_r_right",
-    "bone": "hull",
+    "bone": "door_r_pitch",
     "at": [
      16.8,
-     -20.6,
-     72
+     -26.5,
+     57
     ],
     "axis": [
      0,
@@ -769,18 +922,18 @@
     "length": 6.0,
     "modelled": true,
     "local": [
-     16.8,
-     -20.6,
-     72
+     -3.2,
+     0.0,
+     3.0
     ]
    },
    {
     "name": "pilot_stick",
     "bone": "hull",
     "at": [
-     98,
-     17,
-     56
+     81.8,
+     14.5,
+     48.4
     ],
     "axis": [
      -0.1,
@@ -789,20 +942,42 @@
     ],
     "radius": 1.0,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     98,
-     17,
-     56
+     81.8,
+     14.5,
+     48.4
+    ]
+   },
+   {
+    "name": "pilot_collective",
+    "bone": "hull",
+    "at": [
+     71,
+     25.0,
+     47.6
+    ],
+    "axis": [
+     0.53,
+     0,
+     0.85
+    ],
+    "radius": 1.0,
+    "length": 6.0,
+    "modelled": true,
+    "local": [
+     71,
+     25.0,
+     47.6
     ]
    },
    {
     "name": "copilot_stick",
     "bone": "hull",
     "at": [
-     98,
-     -17,
-     56
+     81.8,
+     -14.5,
+     48.4
     ],
     "axis": [
      -0.1,
@@ -811,11 +986,71 @@
     ],
     "radius": 1.0,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     98,
-     -17,
-     56
+     81.8,
+     -14.5,
+     48.4
+    ]
+   },
+   {
+    "name": "copilot_collective",
+    "bone": "hull",
+    "at": [
+     71,
+     -4.0,
+     47.6
+    ],
+    "axis": [
+     0.53,
+     0,
+     0.85
+    ],
+    "radius": 1.0,
+    "length": 6.0,
+    "modelled": true,
+    "local": [
+     71,
+     -4.0,
+     47.6
+    ]
+   }
+  ],
+  "guns": [
+   {
+    "name": "door_l",
+    "yaw": "door_l_yaw",
+    "pitch": "door_l_pitch",
+    "axis": "x",
+    "sign": -1,
+    "pivot": [
+     20,
+     26.5,
+     54
+    ],
+    "bore": 57.4,
+    "muzzle": [
+     20,
+     68,
+     57.4
+    ]
+   },
+   {
+    "name": "door_r",
+    "yaw": "door_r_yaw",
+    "pitch": "door_r_pitch",
+    "axis": "x",
+    "sign": 1,
+    "pivot": [
+     20,
+     -26.5,
+     54
+    ],
+    "bore": 57.4,
+    "muzzle": [
+     20,
+     -68,
+     57.4
     ]
    }
   ],
@@ -826,37 +1061,53 @@
     "bone": "hull",
     "pose": "sit",
     "hip": [
-     82,
-     17,
-     52
+     68,
+     14.5,
+     43
     ],
     "eye": [
-     88,
-     17,
-     82
+     74,
+     14.5,
+     72
     ],
     "foot": [
-     100,
-     11,
-     32
+     89,
+     14.5,
+     25.5
     ],
     "face": 0,
     "hidden": false,
+    "hold": "pilot",
+    "lean": -4,
+    "feet": {
+     "l": [
+      0,
+      3,
+      0,
+      -4
+     ],
+     "r": [
+      0,
+      -5,
+      0,
+      -4
+     ]
+    },
     "local": {
      "hip": [
-      82,
-      17,
-      52
+      68,
+      14.5,
+      43
      ],
      "eye": [
-      88,
-      17,
-      82
+      74,
+      14.5,
+      72
      ],
      "foot": [
-      100,
-      11,
-      32
+      89,
+      14.5,
+      25.5
      ]
     }
    },
@@ -865,114 +1116,246 @@
     "bone": "hull",
     "pose": "sit",
     "hip": [
-     82,
-     -17,
-     52
+     68,
+     -14.5,
+     43
     ],
     "eye": [
-     88,
-     -17,
-     82
+     74,
+     -14.5,
+     72
     ],
     "foot": [
-     100,
-     -11,
-     32
+     89,
+     -14.5,
+     25.5
     ],
     "face": 0,
     "hidden": false,
-    "local": {
-     "hip": [
-      82,
-      -17,
-      52
+    "hold": "copilot",
+    "lean": -4,
+    "feet": {
+     "l": [
+      0,
+      5,
+      0,
+      4
      ],
-     "eye": [
-      88,
-      -17,
-      82
-     ],
-     "foot": [
-      100,
-      -11,
-      32
+     "r": [
+      0,
+      -3,
+      0,
+      4
      ]
-    }
-   },
-   {
-    "name": "door_l",
-    "bone": "hull",
-    "pose": "crouch",
-    "hip": [
-     20,
-     6.5,
-     42
-    ],
-    "eye": [
-     20,
-     11,
-     73.5
-    ],
-    "foot": [
-     20,
-     8,
-     25.5
-    ],
-    "face": 90,
-    "hidden": false,
+    },
     "local": {
      "hip": [
-      20,
-      6.5,
-      42
+      68,
+      -14.5,
+      43
      ],
      "eye": [
-      20,
-      11,
-      73.5
+      74,
+      -14.5,
+      72
      ],
      "foot": [
-      20,
-      8,
+      89,
+      -14.5,
       25.5
      ]
     }
    },
    {
-    "name": "door_r",
-    "bone": "hull",
-    "pose": "crouch",
+    "name": "door_l",
+    "bone": "door_l_yaw",
+    "pose": "sit",
     "hip": [
      20,
-     -6.5,
-     42
+     10,
+     43
     ],
     "eye": [
      20,
-     -11,
-     73.5
+     20,
+     72
     ],
     "foot": [
      20,
-     -8,
-     25.5
+     29.5,
+     26.7
+    ],
+    "face": 90,
+    "hidden": false,
+    "gun": "door_l",
+    "lean": 12,
+    "leanDown": 0.1,
+    "splay": 0.42,
+    "feet": {
+     "l": [
+      0,
+      7,
+      0,
+      10
+     ],
+     "r": [
+      0,
+      -7,
+      0,
+      -10
+     ]
+    },
+    "local": {
+     "hip": [
+      0.0,
+      -16.5,
+      -11.0
+     ],
+     "eye": [
+      0.0,
+      -6.5,
+      18.0
+     ],
+     "foot": [
+      0.0,
+      3.0,
+      -27.3
+     ]
+    }
+   },
+   {
+    "name": "door_r",
+    "bone": "door_r_yaw",
+    "pose": "sit",
+    "hip": [
+     20,
+     -10,
+     43
+    ],
+    "eye": [
+     20,
+     -20,
+     72
+    ],
+    "foot": [
+     20,
+     -29.5,
+     26.7
     ],
     "face": -90,
     "hidden": false,
+    "gun": "door_r",
+    "lean": 12,
+    "leanDown": 0.1,
+    "splay": 0.42,
+    "feet": {
+     "l": [
+      0,
+      7,
+      0,
+      10
+     ],
+     "r": [
+      0,
+      -7,
+      0,
+      -10
+     ]
+    },
     "local": {
      "hip": [
-      20,
-      -6.5,
-      42
+      0.0,
+      16.5,
+      -11.0
      ],
      "eye": [
-      20,
-      -11,
-      73.5
+      0.0,
+      6.5,
+      18.0
      ],
      "foot": [
-      20,
-      -8,
+      0.0,
+      -3.0,
+      -27.3
+     ]
+    }
+   },
+   {
+    "name": "passenger_l",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     -26,
+     15,
+     43
+    ],
+    "eye": [
+     -20,
+     15,
+     72
+    ],
+    "foot": [
+     -3,
+     15,
+     25.5
+    ],
+    "face": 0,
+    "hidden": false,
+    "lean": -4,
+    "local": {
+     "hip": [
+      -26,
+      15,
+      43
+     ],
+     "eye": [
+      -20,
+      15,
+      72
+     ],
+     "foot": [
+      -3,
+      15,
+      25.5
+     ]
+    }
+   },
+   {
+    "name": "passenger_r",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     -26,
+     -15,
+     43
+    ],
+    "eye": [
+     -20,
+     -15,
+     72
+    ],
+    "foot": [
+     -4,
+     -15,
+     25.5
+    ],
+    "face": 0,
+    "hidden": false,
+    "lean": 6,
+    "local": {
+     "hip": [
+      -26,
+      -15,
+      43
+     ],
+     "eye": [
+      -20,
+      -15,
+      72
+     ],
+     "foot": [
+      -4,
+      -15,
       25.5
      ]
     }

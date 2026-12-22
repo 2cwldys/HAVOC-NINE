@@ -29,8 +29,9 @@ Chin gun     The front gunner's: the code turns the two bones itself, chin_yaw a
              go into the nose. Pointing down, the back of the gun goes up into its mount under the belly; it does not show outside
              or in the cockpit. The muzzle is 40 in front of chin_pitch (attachment 0)
 Bones        root, hull, rotor (0 0 136), tailrotor (-250 9 118), chin_yaw (120 0 29), chin_pitch (120 0 20.5), door_l_yaw and
-             door_l_pitch (16 35.5 62), door_r_yaw and door_r_pitch (16 -35.5 62)
-Attachments  0 muzzle_chin (160 0 20.5), 1 muzzle_door_l, 2 muzzle_door_r (16 +-71.5 62.3), 3 rocket_l, 4 rocket_r (110 +-55 30),
+             door_l_pitch (16 26.5 54), door_r_yaw and door_r_pitch (16 -26.5 54): gun, seat and gunner turn together. Free to 60
+             degrees of yaw either way and 45 down
+Attachments  0 muzzle_chin (160 0 20.5), 1 muzzle_door_l, 2 muzzle_door_r (16 +-71.7 57.4), 3 rocket_l, 4 rocket_r (110 +-55 30),
              5 pipe_l, 6 pipe_r (the exhausts), then seat_* and eye_* of pilot, gunner, door_l, door_r, passenger_l, passenger_r, then
              fx_*. The client keeps the first four; the rest are for the server.
 Crew         source\rig.json "crew_points": the door guns' grips, the sticks, each seat's hip, eye and foot (the form: lib\crew.py)

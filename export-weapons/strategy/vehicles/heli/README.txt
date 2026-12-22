@@ -26,8 +26,12 @@ What reTS reads (dlls\h9_vehicle_calc.h MakeHeli, dlls\h9_heli_move.h Spec)
   hub to the disc's edge (Spec probes, rotorRadius). The seats (six) and the fx points are MakeHeli's.
   SMAK's form warnings (a box with detail on it) are true and expected of a stand-in.
 
-THE DOOR GUNS (2026-12-21; in new\, not installed yet)
------------------------------------------------------
-  Each is a machine gun with two spade grips now (it was a box 16 wide); the muzzles are where they were. The gunner crouches, his eye
-  at z 73.5, so that he looks out under the door's top edge (78). At z 72 the guns sit high for that door: about 62, as on the gunship,
-  would suit a man better, but the game's code has the muzzles' places. rig.json, crew_points.
+THE DOOR GUNS AND THE CREW (2026-12-21; in new\, not installed yet)
+-------------------------------------------------------------------
+  Each door gun turns: bones door_l_yaw and door_l_pitch, door_r_yaw and door_r_pitch at (20, +-26.5, 54), the muzzles at
+  (20, +-68, 57.4), two spade grips at z 57. The gunner's seat hangs on the yaw bone: man, seat and gun go round together.
+  Controllers, as the gunship's: 0 left yaw -65..65, 1 left pitch -50..30 (+ up), 2 right yaw, 3 right pitch. In this narrower door
+  the barrel is free to 52 degrees either way (the frame stops it beyond), down to 45.
+  Six seats, all with a player model in them (rig.json, crew_points; lib\crew.py): the cushions at z 38.7, hips at z 43, feet on
+  the floor at z 25.5. The glass is a bodypart with an additive picture, so that the crew is seen through it.
+  node ..\lib\crewsheet.mjs heli <out.png> draws both helicopters full.

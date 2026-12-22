@@ -115,6 +115,15 @@ def spade_grips(bone, name, back, forward, reach=3.4, spread=3.2, length=6.0, ra
         lathe(p, at(-reach, s * spread, -length / 2), (0, 0, 1), [(0, radius * 0.75), (0.7, radius), (length - 0.7, radius), (length, radius * 0.75)], n=6)
     return p
 
+def ring_sight(bone, name, foot, forward, height, radius=3.4, thick=0.7):
+    """The sight a machine gunner looks through: a ring `radius` wide on a post, its middle `height` over `foot` (on the gun's top)."""
+    f = norm(forward)
+    p = part(bone, name, "mg", smooth=False)
+    lathe(p, foot, (0, 0, 1), [(0, 0.7), (height - radius + 0.2, 0.55)], n=4, phase=math.pi / 4)
+    c = add(foot, (0, 0, height))
+    lathe(p, add(c, mul(f, -thick / 2)), f, [(0, radius - 0.75), (0, radius), (thick, radius), (thick, radius - 0.75), (0, radius - 0.75)], n=10, cap0=False, cap1=False)
+    return p
+
 def finish(p):
     bm = p["bm"]
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)

@@ -78,10 +78,10 @@ POINTS = {
         # each door gunner's seat hangs on his gun's column (door_*_yaw): seat, man and gun go round together
         "grips": [grip("door_l_left", "door_l_pitch", (16.8, 26.5, 57), radius=0.9, modelled=True), grip("door_l_right", "door_l_pitch", (23.2, 26.5, 57), radius=0.9, modelled=True),
                   grip("door_r_left", "door_r_pitch", (23.2, -26.5, 57), radius=0.9, modelled=True), grip("door_r_right", "door_r_pitch", (16.8, -26.5, 57), radius=0.9, modelled=True)]
-                 + [grip(n, "hull", at, ax, modelled=True) for s, w in ((1, "pilot"), (-1, "copilot")) for n, at, ax in ((f"{w}_stick", (81.8, s * 17, 48.4), (-0.1, 0, 1)), (f"{w}_collective", (73, s * 17 + 11, 40.2), (0.8, 0, 0.6)))],
+                 + [grip(n, "hull", at, ax, modelled=True) for s, w in ((1, "pilot"), (-1, "copilot")) for n, at, ax in ((f"{w}_stick", (81.8, s * 14.5, 48.4), (-0.1, 0, 1)), (f"{w}_collective", (71, s * 14.5 + 10.5, 47.6), (0.53, 0, 0.85)))],
         "guns": [gun("door_l", "door_l_yaw", "door_l_pitch", (20, 26.5, 54), 57.4, (20, 68, 57.4), "x", -1), gun("door_r", "door_r_yaw", "door_r_pitch", (20, -26.5, 54), 57.4, (20, -68, 57.4), "x", 1)],
         "wheels": [],
-        "seats": [seat("pilot", "sit", (68, 17, 43), (74, 17, 72), (93, 17, 25.5), hold="pilot", lean=-4), seat("copilot", "sit", (68, -17, 43), (74, -17, 72), (93, -17, 25.5), hold="copilot", lean=-4),
+        "seats": [seat("pilot", "sit", (68, 14.5, 43), (74, 14.5, 72), (89, 14.5, 25.5), hold="pilot", lean=-4, feet={"l": (0, 3, 0, -4), "r": (0, -5, 0, -4)}), seat("copilot", "sit", (68, -14.5, 43), (74, -14.5, 72), (89, -14.5, 25.5), hold="copilot", lean=-4, feet={"l": (0, 5, 0, 4), "r": (0, -3, 0, 4)}),
                   gunner("door_l", "door_l", "sit", (20, 10, 43), (20, 29.5, 26.7), 90, "door_l_yaw", splay=0.42, feet={"l": (0, 7, 0, 10), "r": (0, -7, 0, -10)}),
                   gunner("door_r", "door_r", "sit", (20, -10, 43), (20, -29.5, 26.7), -90, "door_r_yaw", splay=0.42, feet={"l": (0, 7, 0, 10), "r": (0, -7, 0, -10)}),
                   seat("passenger_l", "sit", (-26, 15, 43), (-20, 15, 72), (-3, 15, 25.5), lean=-4), seat("passenger_r", "sit", (-26, -15, 43), (-20, -15, 72), (-4, -15, 25.5), lean=6)]},

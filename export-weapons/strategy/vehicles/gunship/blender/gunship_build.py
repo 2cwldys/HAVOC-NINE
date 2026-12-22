@@ -29,7 +29,9 @@ HUB = (0.0, 0.0, 136.0)
 TAIL = (-250.0, 9.0, 118.0)
 CHIN = (120.0, 0.0, 29.0)            # where the chin turret turns (yaw); its gun tilts at CHIN_P
 CHIN_P = (120.0, 0.0, 20.5)
-DOOR = (16.0, 35.5, 62.0)            # the left door gun's pin: it turns and tilts here; the right one is the same turned half round
+DOOR = (16.0, 26.5, 54.0)            # the left door gun's pin, on top of its column and right under its grips: the column turns here with the
+                                     # gunner's seat on it, the gun tilts here; the right one is the same turned half round
+BORE = 57.4                          # the door gun's barrel over the ground
 POD = (79.0, 55.0, 30.0)             # the middle of the left rocket pod
 FLOOR = 25.0
 DOOR_X = (-30.0, 46.0)
@@ -316,21 +318,28 @@ def build_chin():
 
 def build_door_gun():
     X, Y, Z = DOOR
-    # the post, fixed on the sill, for both sides
-    p = P("hull", "pintle_l", "dark", den=1.2); lathe(p, (X, Y, FLOOR), (0, 0, 1), [(0, 4.2), (1.6, 3.8), (1.8, 1.9), (Z - FLOOR - 6.4, 1.8), (Z - FLOOR - 6.2, 2.7), (Z - FLOOR - 4.6, 2.7)], n=8)
+    # the column's foot, fixed on the floor; the column turns in it and carries the gunner's seat (build_inside)
+    p = P("hull", "pintle_l", "dark", den=1.2); lathe(p, (X, Y, FLOOR), (0, 0, 1), [(0, 4.6), (1.0, 4.2), (1.0, 2.4)], n=8, cap0=False, cap1=False)
     y = "door_l_yaw"; g = "door_l_pitch"
+    p = P(y, "gun_column", "dark", den=1.2); lathe(p, (X, Y, FLOOR), (0, 0, 1), [(0, 1.8), (25.0, 1.7), (25.2, 2.5), (26.6, 2.5)], n=8, cap0=False)
     p = P(y, "gun_cradle", "gun", den=1.6, smooth=False)
-    cbox(p, (X, Y, Z - 4.0), (7.6, 6.0, 1.2))
-    for s in (1, -1): cbox(p, (X + s * 3.4, Y, Z - 1.4), (0.8, 5.0, 4.6))
-    # the gun, along +y: the receiver from the grips to the pin, the jacketed barrel out of the door
+    cbox(p, (X, Y, Z - 2.6), (5.8, 3.0, 0.8))
+    for s in (1, -1): cbox(p, (X + s * 2.5, Y, Z - 0.7), (0.8, 3.0, 3.8))
+    p = P(g, "gun_arm", "gun", den=1.6, smooth=False)
+    prism(p, [(X - 1.7, Y - 1.4, Z - 1.0), (X - 1.7, Y + 13.0, Z - 0.4), (X - 1.7, Y + 13.0, BORE - 2.4), (X - 1.7, Y + 3.8, BORE - 2.4), (X - 1.7, Y - 1.4, Z + 1.0)], (3.4, 0, 0))
+    p = P(g, "gun_pin", "steel"); lathe(p, (X - 3.6, Y, Z), (1, 0, 0), [(0, 0.9), (7.2, 0.9)], n=8)
+    # the gun, along +y, all of it in front of its grips, which are over the pin
+    Y, Z = Y + 14.2, BORE - 0.3
     M = 1.9
     def G(name, zone="gun", **k): return P(g, name, zone, den=k.pop("den", M), **k)
     p = G("gun_receiver", bevel=0.35, smooth=False); box(p, X - 2.5, X + 2.5, Y - 10, Y + 5, Z - 2.6, Z + 2.4)
     p = G("gun_cover", bevel=0.3, smooth=False); box(p, X - 2.2, X + 2.2, Y - 8, Y + 3.4, Z + 2.3, Z + 3.7)
-    p = G("gun_pin", "steel"); lathe(p, (X - 4.4, Y, Z), (1, 0, 0), [(0, 1.1), (8.8, 1.1)], n=8)
-    p = G("gun_jacket", "jacket"); lathe(p, (X, Y + 4.8, Z + 0.3), (0, 1, 0), [(0, 1.9), (0.4, 1.7), (17, 1.6), (17.4, 1.0)], n=10)
-    p = G("gun_barrel"); lathe(p, (X, Y + 21, Z + 0.3), (0, 1, 0), [(0, 0.9), (10, 0.85), (10.2, 1.5), (14.2, 1.7), (14.4, 0.8)], n=8)
-    p = G("gun_sight", smooth=False); cbox(p, (X, Y + 20.4, Z + 3.0), (0.5, 1.0, 3.2)); cbox(p, (X, Y - 6.6, Z + 4.4), (2.0, 0.6, 1.8))
+    p = G("gun_jacket", "jacket"); lathe(p, (X, Y + 4.8, Z + 0.3), (0, 1, 0), [(0, 1.9), (0.4, 1.7), (14, 1.6), (14.4, 1.0)], n=10)
+    p = G("gun_barrel"); lathe(p, (X, Y + 18, Z + 0.3), (0, 1, 0), [(0, 0.9), (8.6, 0.85), (8.8, 1.5), (12.8, 1.7), (13.0, 0.8)], n=8)
+    p = G("gun_sight", smooth=False); cbox(p, (X, Y + 17.4, Z + 3.0), (0.5, 1.0, 3.2))
+    p = G("gun_ring_sight", "steel", smooth=False)                      # the ring he looks through: on a post, its middle 11 over the barrel
+    rod(p, (X, Y - 6.4, Z + 3.4), (X, Y - 6.4, Z + 7.4), 0.55)
+    lathe(p, (X, Y - 6.7, Z + 11.2), (0, 1, 0), [(0, 3.3), (0, 4.0), (0.7, 4.0), (0.7, 3.3), (0, 3.3)], n=12, cap0=False, cap1=False)
     p = G("gun_plate", smooth=False); cbox(p, (X, Y - 10.4, Z), (6.4, 0.9, 5.6))
     p = G("gun_grips", "rubber")
     for s in (1, -1): lathe(p, (X + s * 3.6, Y - 14.2, Z - 2.9), (0, 0, 1), [(0, 1.05), (5.8, 1.05)], n=7)
@@ -351,28 +360,40 @@ def build_door_gun():
 
 SEATS = []
 def build_inside():
-    # one bucket seat, made at the pilot's place facing the nose; the others are its twins
-    def seat(name, at, face, head):
-        SEATS.append((name, at, face))
+    # one bucket seat, made at the pilot's place facing the nose; the others are its twins. The door gunners' hang on their guns' columns
+    def seat(name, at, face, head, bone="hull"):
+        SEATS.append((name, at, face, bone))
         if len(SEATS) == 1:
             x, y, z = at
             p = P("hull", "seat_pan0", "seat", den=0.75, smooth=False); box(p, x - 8.5, x + 9.5, y - 9, y + 9, 35.5, 39)
             p = P("hull", "seat_back0", "seat", den=0.75, smooth=False)
-            box(p, x - 11.5, x - 8.2, y - 9, y + 9, 36, 66, xf=lambda q: (q[0] - (q[2] - 36) * 0.07, q[1], q[2]))
+            box(p, x - 13.0, x - 9.8, y - 9, y + 9, 36, 66, xf=lambda q: (q[0] - (q[2] - 36) * 0.07, q[1], q[2]))
             p = P("hull", "seat_frame0", "dark", den=0.5, smooth=False)
             box(p, x - 7, x + 7, y - 6.5, y + 6.5, FLOOR, 35.5, bottom=False, top=False)
-            p = P("hull", "seat_head0", "seat", den=0.75, smooth=False); box(p, x - 15.2, x - 12.6, y - 4.5, y + 4.5, 68, 76)
+            p = P("hull", "seat_head0", "seat", den=0.75, smooth=False); box(p, x - 16.8, x - 14.2, y - 4.5, y + 4.5, 68, 76)
         else:
             k = len(SEATS) - 1
             a = SEATS[0][1]
             m = Matrix.Translation(at) @ Matrix.Rotation(math.radians(face), 4, "Z") @ Matrix.Translation((-a[0], -a[1], -a[2]))
             for n in ("pan", "back", "frame") + (("head",) if head else ()):
                 twin("hull", f"seat_{n}{k}", f"hull__seat_{n}0", m)
+    def swing_seat(name, s):
+        """A door gunner's seat (s 1 the left door), narrower, on an arm of the gun's column, with a plate for his feet."""
+        X, Y = DOOR[0], DOOR[1]
+        SEATS.append((name, (X, s * 13.0, 39), 90 * s, "door_l_yaw" if s > 0 else "door_r_yaw"))
+        if s < 0:
+            for n in ("pan", "back", "arm", "foot"): twin("door_r_yaw", f"seat_{n}", f"door_l_yaw__seat_{n}", turn("Z", 180, (X, 0, 0)))
+            return
+        h = Y - 16.5          # the hips' y: 16.5 behind the grips
+        p = P("door_l_yaw", "seat_pan", "seat", den=0.75, smooth=False); box(p, X - 7.4, X + 7.4, h - 5.5, h + 12, 35.5, 39, xf=lambda q: (q[0], q[1], q[2] + max(0.0, q[1] - h) * 0.13))
+        p = P("door_l_yaw", "seat_back", "seat", den=0.75, smooth=False); box(p, X - 7.2, X + 7.2, h - 9.2, h - 6.2, 36, 64)
+        p = P("door_l_yaw", "seat_arm", "dark", den=0.6, smooth=False); box(p, X - 2.2, X + 2.2, h - 4, Y - 1.0, 32.4, 35.5)
+        p = P("door_l_yaw", "seat_foot", "dark", den=0.7, smooth=False); box(p, X - 9, X + 9, Y - 3.5, Y + 7, FLOOR + 0.4, FLOOR + 1.3)
     # hips: x, y, the seat's top; the way the seat faces (degrees, 0 the nose)
     seat("pilot", (72, 17, 39), 0, True)
     seat("gunner", (72, -17, 39), 0, True)
-    seat("door_l", (16, 11.5, 39), 90, False)
-    seat("door_r", (16, -11.5, 39), -90, False)
+    swing_seat("door_l", 1)
+    swing_seat("door_r", -1)
     seat("passenger_l", (-46, 15, 39), 0, False)
     seat("passenger_r", (-46, -15, 39), 0, False)
     p = P("hull", "dash", "dash", den=1.1, smooth=False)
@@ -382,12 +403,12 @@ def build_inside():
     for s, t in ((1, "l"), (-1, "r")):
         p = P("hull", f"stick_{t}", "black", den=0.9)
         y = s * 17
-        for a, b in (((94, y, 25), (90, y, 38)), ((90, y, 38), (89, y, 46.5))): rod(p, a, b, 0.7, n=5)
-        lathe(p, (89, y, 46), (-0.1, 0, 1), [(0, 1.0), (4.4, 1.2), (5.0, 0.8)], n=6)
-        p = P("hull", f"collective_{t}", "black", den=0.9); rod(p, (66, y + 11, 30), (80, y + 11, 41), 0.7, n=5)
-        lathe(p, (77, y + 11, 38.7), (1, 0, 0.75), [(0, 1.1), (5.4, 1.1)], n=6)
+        for a, b in (((89, y, 25), (84, y, 38)), ((84, y, 38), (83, y, 46.5))): rod(p, a, b, 0.7, n=5)
+        lathe(p, (83, y, 46), (-0.1, 0, 1), [(0, 1.0), (4.4, 1.2), (5.0, 0.8)], n=6)
+        p = P("hull", f"collective_{t}", "black", den=0.9); rod(p, (61, y + 11, 30), (72.8, y + 11, 48.8), 0.7, n=5)
+        lathe(p, (70.6, y + 11, 45.3), (0.53, 0, 0.85), [(0, 1.1), (5.4, 1.1)], n=6)
     # the ammunition for the door guns between the gunners' seats, a first-aid box and a fire bottle on the back wall
-    p = P("hull", "ammo_stack", "ammo", den=0.9, smooth=False); box(p, 32, 44, -9, 9, FLOOR, 36)
+    p = P("hull", "ammo_stack", "ammo", den=0.9, smooth=False); box(p, 32, 44, -9, 9, FLOOR, 34)
     p = P("hull", "aid_box", "aid", den=1.0, smooth=False); cbox(p, (-60, 0, 66), (3.4, 11, 9))
     p = P("hull", "bottle", "bottle", den=0.8); lathe(p, (-58, 26, 44), (0, 0, 1), [(0, 2.4), (11, 2.4), (13, 1.0), (15, 1.0)], n=8)
 
@@ -770,33 +791,39 @@ def rig(objs):
     loc = lambda b, at: [round(a - w, 3) for a, w in zip(at, world[b])]
     A = lambda n, b, *at: {"name": n, "bone": b, "at": [round(float(c), 3) for c in at]}
     px, py, pz = POD
-    att = [A("muzzle_chin", "chin_pitch", CHIN_P[0] + 40, 0, CHIN_P[2]), A("muzzle_door_l", "door_l_pitch", X, Y + 36, Z + 0.3), A("muzzle_door_r", "door_r_pitch", X, -Y - 36, Z + 0.3),
+    att = [A("muzzle_chin", "chin_pitch", CHIN_P[0] + 40, 0, CHIN_P[2]), A("muzzle_door_l", "door_l_pitch", X, Y + 45.2, BORE), A("muzzle_door_r", "door_r_pitch", X, -Y - 45.2, BORE),
            A("rocket_l", "hull", px + 31, py, pz), A("rocket_r", "hull", px + 31, -py, pz), A("pipe_l", "hull", -61, 29, 112), A("pipe_r", "hull", -61, -29, 112)]
     seats = []
-    for name, (x, y, z), face in SEATS:
+    CREW = {"pilot": {"hold": "pilot", "lean": -4, "feet": {"l": [-2, 3.5, 0, 0], "r": [-2, -5, 0, -6]}}, "gunner": {"hold": "gunner", "lean": -4, "feet": {"l": [-2, 5, 0, 6], "r": [-2, -3.5, 0, 0]}}, "passenger_l": {"lean": -4}, "passenger_r": {"lean": 6},
+            **{f"door_{t}": {"gun": f"door_{t}", "lean": 12, "leanDown": 0.1, "splay": 0.42, "feet": {"l": [0, 7, 0, 10], "r": [0, -7, 0, -10]}} for t in "lr"}}
+    for name, (x, y, z), face, bone in SEATS:
         d = (math.cos(math.radians(face)), math.sin(math.radians(face)))
         hip = (x - d[0] * 3, y - d[1] * 3, z + 4)
-        eye = (hip[0] + d[0] * 4, hip[1] + d[1] * 4, hip[2] + 31)
-        seats.append({"name": name, "bone": "hull", "pose": "sit", "hidden": False, "hip": [round(c, 2) for c in hip], "face": face, "eye": [round(c, 2) for c in eye],
-                      "foot": [round(hip[0] + d[0] * 25, 2), round(hip[1] + d[1] * 25, 2), FLOOR]})
-        att += [A(f"seat_{name}", "hull", *hip), A(f"eye_{name}", "hull", *eye)]
+        ahead, up, reach = (10, 29, 20) if bone != "hull" else (6, 29, 25)
+        eye = (hip[0] + d[0] * ahead, hip[1] + d[1] * ahead, hip[2] + up)
+        foot = (hip[0] + d[0] * reach, hip[1] + d[1] * reach, FLOOR + (1.3 if bone != "hull" else 0))
+        q = {k: [round(c, 2) for c in v] for k, v in (("hip", hip), ("eye", eye), ("foot", foot))}
+        seats.append({"name": name, "bone": bone, "pose": "sit", "hidden": False, "face": face, **q, **CREW[name], "local": {k: loc(bone, v) for k, v in q.items()}})
+        att += [A(f"seat_{name}", bone, *hip), A(f"eye_{name}", bone, *eye)]
     fx = [("engine_l", "hull", (-20, 15, 119), (0, 0, 1), "smoke"), ("engine_r", "hull", (-20, -15, 119), (0, 0, 1), "smoke"), ("pipe_l", "hull", (-61, 29, 112), (-0.75, 0.62, 0.22), "smoke"),
           ("pipe_r", "hull", (-61, -29, 112), (-0.75, -0.62, 0.22), "smoke"), ("boom", "hull", (-150, 0, 97), (0, 0, 1), "smoke"), ("cabin_l", "hull", (8, 38, 80), (0, 1, 0), "sparks"),
           ("cabin_r", "hull", (8, -38, 80), (0, -1, 0), "sparks"), ("nose", "hull", (140, 0, 61), (0, 0, 1), "sparks"), ("tail_rotor", "tailrotor", TAIL, (0, 1, 0), "sparks"), ("main_rotor", "rotor", HUB, (0, 0, 1), "sparks")]
     att += [A(f"fx_{n}", b, *at) for n, b, at, _, _ in fx if n in ("engine_l", "engine_r", "boom", "tail_rotor")]
     G = lambda n, b, at, axis: {"name": n, "bone": b, "local": loc(b, at), "at": [round(c, 3) for c in at], "axis": axis, "radius": 1.05, "length": 5.8, "modelled": True}
     # the gunner faces out: on the left gun his left hand is toward the tail... (looking along +y, the left is -x)
-    hold = [G("door_l_left", "door_l_pitch", (X - 3.6, Y - 14.2, Z), [0, 0, 1]), G("door_l_right", "door_l_pitch", (X + 3.6, Y - 14.2, Z), [0, 0, 1]),
-            G("door_r_left", "door_r_pitch", (X + 3.6, -Y + 14.2, Z), [0, 0, 1]), G("door_r_right", "door_r_pitch", (X - 3.6, -Y + 14.2, Z), [0, 0, 1]),
-            G("pilot_stick", "hull", (88.8, 17, 48.4), [-0.1, 0, 1]), G("pilot_collective", "hull", (79, 28, 40.2), [0.8, 0, 0.6]),
-            G("gunner_stick", "hull", (88.8, -17, 48.4), [-0.1, 0, 1]), G("gunner_collective", "hull", (79, -6, 40.2), [0.8, 0, 0.6])]
+    GZ = BORE - 0.3
+    hold = [G("door_l_left", "door_l_pitch", (X - 3.6, Y, GZ), [0, 0, 1]), G("door_l_right", "door_l_pitch", (X + 3.6, Y, GZ), [0, 0, 1]),
+            G("door_r_left", "door_r_pitch", (X + 3.6, -Y, GZ), [0, 0, 1]), G("door_r_right", "door_r_pitch", (X - 3.6, -Y, GZ), [0, 0, 1]),
+            G("pilot_stick", "hull", (82.8, 17, 48.4), [-0.1, 0, 1]), G("pilot_collective", "hull", (72, 28, 47.6), [0.53, 0, 0.85]),
+            G("gunner_stick", "hull", (82.8, -17, 48.4), [-0.1, 0, 1]), G("gunner_collective", "hull", (72, -6, 47.6), [0.53, 0, 0.85])]
     gone = lambda n: (n.startswith("rotor__") and n not in ("rotor__hub", "rotor__grip0", "rotor__grip2", "rotor__stub0", "rotor__stub2")) or n.startswith("tailrotor__blade") \
         or n in ("hull__antenna", "hull__canopy", "hull__nose_wheel_l", "hull__nose_wheel_r", "hull__nose_axle", "hull__main_wheel_r", "hull__main_axle_r", "hull__endplate_r", "hull__slide_door_r", "hull__slide_window_r", "hull__door_handle_r") \
         or "gun_belt" in n
     names = [o.name for o in objs]
     return {"bones": [{"name": n, "parent": p, "at": list(at)} for n, p, at in bones], "attachments": att,
             "fx": [{"name": n, "bone": b, "at": list(at), "local": loc(b, at), "out": list(out), "for": k} for n, b, at, out, k in fx],
-            "crew_points": {"grips": hold, "wheels": [], "seats": [dict(q, local={k: q[k] for k in ("hip", "eye", "foot")}) for q in seats]},   # the form: ../../lib/crew.py
+            "crew_points": {"grips": hold, "wheels": [], "seats": seats,
+                "guns": [{"name": f"door_{t}", "yaw": f"door_{t}_yaw", "pitch": f"door_{t}_pitch", "axis": "x", "sign": -k, "pivot": [X, k * Y, Z], "bore": BORE, "muzzle": [X, k * (Y + 45.2), BORE]} for k, t in ((1, "l"), (-1, "r"))]},   # the form: ../../lib/crew.py
             "wreck_drops": [n for n in names if gone(n)], "wreck_only": ["rotor__stub0", "rotor__stub2", "root__fallen_blade"]}
 
 # ------------------------------------------------------------------------------------------------ the whole run

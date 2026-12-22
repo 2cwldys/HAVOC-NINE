@@ -147,10 +147,16 @@ export async function vehicle(folder) {
    *  extraBodyparts (optional): [{ name, keep: (part name) => true for its parts }]: bodyparts after the body (1, 2, ...), each of two
    *  submodels, 0 nothing and 1 its parts (an open vehicle's crew, shown only when the seat is taken); the body leaves them out. As
    *  GoldSrc numbers them, body = the sum of (submodel x 2 to the power of (bodypart - 1)) over the extra bodyparts. */
-  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [] }) => {
-    const extra = (name) => extraBodyparts.some((b) => b.keep(name));
+  /** `glass` (optional): { zone, uv: (p) => [u, v from the top], textures: [whole, cracked, shattered, gone] }: the parts of that zone as a bodypart of its own with
+   *  an additive picture, the crew seen through it; the skins of a damage stage, and the burnt one, change it. */
+  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [], glass }) => {
+    const isGlass = (name) => glass && rig.parts[name].zone === glass.zone;
+    const extra = (name) => extraBodyparts.some((b) => b.keep(name)) || isGlass(name);
     const parts = partsOf((name) => !(rig.wreck_only ?? []).includes(name) && !extra(name));
     const extraParts = extraBodyparts.map((b) => partsOf((name) => !(rig.wreck_only ?? []).includes(name) && b.keep(name)));
+    const panes = glass ? partsOf((name) => !(rig.wreck_only ?? []).includes(name) && isGlass(name)) : [];
+    const skins = families();
+    if (glass) skins.forEach((f, i) => { const p = (i + 1) % 10, d = p === BURNT ? 3 : Math.floor(p / 3); if (d) f[glass.textures[0].name] = glass.textures[d]; });
     const mdl = buildMdl({
       name: file,
       bones: BONES,
@@ -160,16 +166,17 @@ export async function vehicle(folder) {
           name: b.name,
           models: [{ name: `${b.name}_none`, meshes: [] }, { name: `${NAME}_${b.name}`, meshes: meshesOf(extraParts[i], body[0], track[0]) }],
         })),
+        ...(glass ? [{ name: "glass", models: [{ name: `${NAME}_glass`, meshes: [{ texture: glass.textures[0], tris: panes.flatMap((p) => p.tris).map((t) => t.map((c) => ({ ...c, uv: Object.assign(glass.uv(c.p), { given: true }) }))) }] }] }] : []),
       ],
       sequences,
       ownNormals: true,
       attachments: attachmentsOf(attachments ?? rig.attachments),
       controllers,
       hitboxes: hitboxesOf(parts),
-      skins: families(),
+      skins,
       quiet: true,
     });
-    return write(file, mdl, [...parts, ...extraParts.flat()]);
+    return write(file, mdl, [...parts, ...extraParts.flat(), ...panes]);
   };
 
   /** The wreck: the parts it keeps (less rig.wreck_drops, with rig.wreck_only), held in `pose`; skins 0 burnt, 1..3 aged per colour. */
