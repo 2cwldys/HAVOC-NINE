@@ -647,7 +647,7 @@ def finish_paint(pc, level, final):
     pc.col = pc.col * (1 + 0.28 * e)[:, None]
     if level:
         hits = V.impacts(s, SEED, [z for z in ("hull", "cowl", "armour", "fin", "wing", "pod", "door") if (pc.zone == z).any()] or list(np.unique(pc.zone)), 34)
-        V.damage(pc, level, hits[: 11 if level == 1 else 34], ("fin", "tailplane"))
+        V.damage(pc, level, hits[: 11 if level == 1 else 34], ("fin", "tailplane") if level == 2 else ())      # only the heavy stage tears the tail
     if final == "burnt": V.burn(pc)
     elif final == "aged": V.age(pc)
     pc.col *= (0.45 + 0.55 * s.open)[:, None] * 1.08
