@@ -1,4 +1,4 @@
-// The shapes and textures of build/*.py on The Specialists' skeleton:   node model.mjs hel_assault [more ...]  -> ../new/<name>/<name>.mdl
+// The shapes and textures of build/*.py on The Specialists' skeleton:   node model.mjs hel_assault [more ...]  -> ../new/<name>/<name>.mdl  (worn.mjs makes the worn ones)
 // From RepuHeavy's file come the bones, the 171 sequences with their events and blends, the hit boxes, the attachments and the four bone
 // controllers; no triangle and no texture of it. Three small bones are added after the last, all children of the neck (Collo), so that the
 // game's code, which knows arms, legs and spine by the skeleton's shape, finds them as before:
@@ -25,12 +25,18 @@ const more = (frames) => {
 };
 const sequences = K.sequences(S).map((s, i) => { const b = Array.from({ length: s.blends }, (_, k) => more(K.readSequence(S, i, k).frames)); return { name: s.name, fps: s.fps, loops: s.loops, flags: s.flags, activity: s.activity, actweight: s.actweight, movement: s.movement, motiontype: s.motiontype, bbmin: s.bbmin, bbmax: s.bbmax, blendtype: s.blendtype, blendstart: s.blendstart, blendend: s.blendend, events: K.events(S, i), frames: b[0], ...(s.blends > 1 ? { blendFrames: b.slice(1) } : {}) }; });
 const names = K.readMdl(S).bones, controllers = K.boneControllers(S).map((c) => ({ ...c, bone: names[c.bone] })), MATERIAL = { hel: "plastic", vrd: "cloth" }; // the new renderer tells the material by a word in the texture's name
-for (const name of process.argv.slice(2)) {
-  const { tris } = JSON.parse(readFileSync(join(SRC, `${name}.json`), "utf8")), p = K.unpng(readFileSync(join(SRC, `${name}.png`))), n = p.width * p.height, step = p.rgba.length / n, rgb = new Uint8Array(n * 3);
+/** The model of source/<from>.json and .png. out: its name; without: numbers of triangles to leave out (a plate that is gone); picture: { width, height, rgb } in place of the .png */
+export function build(from, { out = from, without, picture } = {}) {
+  const J = JSON.parse(readFileSync(join(SRC, `${from}.json`), "utf8")), tris = without ? J.tris.filter((_, i) => !without.has(i)) : J.tris, p = K.unpng(readFileSync(join(SRC, `${from}.png`))), n = p.width * p.height, step = p.rgba.length / n, rgb = new Uint8Array(n * 3);
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = p.rgba[i * step + k];
-  const texture = { ...K.indexed({ width: p.width, height: p.height, rgb }, `${name}_${MATERIAL[name.slice(0, 3)]}.bmp`), flags: 0 }, meshes = [{ texture, tris: tris.map((c) => c.map(([x, y, z, u, v, bone]) => ({ p: [x, y, z], uv: [u, v], bone }))) }];
-  let mdl, smooth; for (smooth of [58, 64, 70, 78]) { mdl = K.setBoneControllers(K.buildMdl({ name: `${name}.mdl`, bones, sequences, bodyparts: [{ name: "body", models: [{ name, meshes }] }], hitboxes: K.hitboxes(S), attachments: K.attachments(S), smooth, eyes: [0, 0, 0], min: [0, 0, 0], max: [0, 0, 0], bbmin: [0, 0, 0], bbmax: [0, 0, 0] }), controllers); if (K.readMdl(mdl).bodyparts.length === 1) break; } // a submodel holds 2048 normals: rounder edges rather than a second mesh
+  const texture = { ...K.indexed(picture ?? { width: p.width, height: p.height, rgb }, `${from}_${MATERIAL[from.slice(0, 3)]}.bmp`), flags: 0 }, meshes = [{ texture, tris: tris.map((c) => c.map(([x, y, z, u, v, bone]) => ({ p: [x, y, z], uv: [u, v], bone }))) }];
+  let mdl, smooth; for (smooth of [58, 64, 70, 78, 84]) { mdl = K.setBoneControllers(K.buildMdl({ name: `${out}.mdl`, bones, sequences, bodyparts: [{ name: "body", models: [{ name: from, meshes }] }], hitboxes: K.hitboxes(S), attachments: K.attachments(S), smooth, eyes: [0, 0, 0], min: [0, 0, 0], max: [0, 0, 0], bbmin: [0, 0, 0], bbmax: [0, 0, 0] }), controllers); if (K.readMdl(mdl).bodyparts.length === 1) break; } // a submodel holds 2048 normals: rounder edges rather than a second mesh
+  return { mdl, smooth, J };
+}
+/** Written and looked at: sizes, the check of SMAK, and whether every bone still moves as in RepuHeavy */
+export function save(name, { mdl, smooth }) {
   mkdirSync(join(NEW, name), { recursive: true }); writeFileSync(join(NEW, name, `${name}.mdl`), mdl);
   const m = K.readMdl(mdl), rep = K.check(mdl, "goldsrc"); let far = 0; for (let i = 0; i < sequences.length; i += 7) for (let f = 0; f < sequences[i].frames.length; f += 5) { const a = K.poseAt(S, i, f), b = K.poseAt(mdl, i, f); for (let j = 0; j < N; j++) for (let r = 0; r < 3; r++) far = Math.max(far, Math.abs(a[j][r][3] - b[j][r][3])); }
   console.log(name, mdl.length, "bytes,", m.bones.length, "bones,", m.bodyparts.map((b) => `${b.models[0].numverts} points, ${b.models[0].meshes.reduce((s, x) => s + x.numtris, 0)} triangles, ${b.models[0].meshes.length} mesh`).join("; "), "| smooth", smooth, "| controllers", K.boneControllers(mdl).length, "| bones off by at most", far.toFixed(4)); console.log(rep.errors, rep.warnings);
 }
+if (process.argv[1] === import.meta.filename) for (const name of process.argv.slice(2)) save(name, build(name));

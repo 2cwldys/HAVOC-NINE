@@ -7,7 +7,7 @@ from body import *
 CX = .23                                              # the skeleton's middle: the right side is the left one mirrored about it
 SH, EL, WR = (9.31, -.69, 58.94), (10.52, -.69, 47.87), (11.61, -2.73, 37.82); HP, KN, AN = (3.95, .37, 39.53), (3.48, -.01, 21.49), (3.03, 1.75, 3.99)
 B = lambda n: "Bip01 " + n
-PIECES = []; GAMMA = 1.06
+PIECES = []; GAMMA = 1.06; GLASS = []                  # the lenses and the visor, for the worn looks (worn.mjs): where the glass is
 class Piece:
     """one part of the game's shape: corners, faces, a flat chart (in units), and the fine shapes that are painted on it"""
     def __init__(s, name, group, ext=1.1, dens=1.0, mirror=False, deep=1.6):
@@ -256,7 +256,9 @@ def pack(size, pad=3):
     return k
 def bake(path, size, samples, sky=(1.25, .42)):
     """the fine shapes with a plain dome of light over them, brighter from above: only shade that is right from every side"""
-    t0 = time.time(); k = pack(1024); print("texture:", round(k, 1), "pixels a unit at 1024,", len(PIECES), "pieces")
+    t0 = time.time(); k = pack(1024)
+    if not samples: return               # only the shape and where it lies in the texture
+    print("texture:", round(k, 1), "pixels a unit at 1024,", len(PIECES), "pieces")
     sc = bpy.context.scene; sc.render.engine = "CYCLES"; c = sc.cycles; c.device = "CPU"; c.samples = samples; c.use_denoising = False; c.max_bounces = 3; c.use_adaptive_sampling = False; sc.render.threads_mode = "FIXED"; sc.render.threads = 4; sc.view_settings.view_transform = "Standard"; sc.render.use_persistent_data = False
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = nt.nodes["Background"]; g = nt.nodes.new("ShaderNodeNewGeometry"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); mr = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(g.outputs["Incoming"], sp.inputs[0]); nt.links.new(sp.outputs[2], mr.inputs[0]); mr.inputs[1].default_value = .8; mr.inputs[2].default_value = -.9; mr.inputs[3].default_value = sky[1]; mr.inputs[4].default_value = sky[0]; nt.links.new(mr.outputs[0], bg.inputs[1]); bg.inputs[0].default_value = (1, 1, 1, 1)
     m = bpy.data.materials.new("bake"); m.use_nodes = True; n = m.node_tree.nodes.new("ShaderNodeTexImage"); m.node_tree.nodes.active = n
@@ -293,14 +295,23 @@ def bake(path, size, samples, sky=(1.25, .42)):
     print("baked in", round(time.time() - t0), "s", flush=True)
 def write(path):
     """every triangle of the figure: [[x, y, z, u, v, bone] * 3]; the pieces of the left side a second time, mirrored"""
-    T = []; flip = {"SX": "DX", "_l": "_r"}
+    T = []; parts = []
     for p in PIECES:
+        U = [q for f in p.px for q in f]; parts.append(dict(name=p.name, material=p.hi[0].data.materials[0].name.split(".")[0] if p.hi else "", box=[round(q, 5) for q in (min(q[0] for q in U), 1 - max(q[1] for q in U), max(q[0] for q in U), 1 - min(q[1] for q in U))], left=[], right=[]))
         for f, uv in zip(p.f, p.px):
-            q = [[*(round(c, 4) for c in p.v[i]), round(u, 6), round(1 - v, 6), p.b[i]] for i, (u, v) in zip(f, uv)]; tri = [[q[0], q[i], q[i + 1]] for i in range(1, len(q) - 1)]
+            t0 = len(T); q = [[*(round(c, 4) for c in p.v[i]), round(u, 6), round(1 - v, 6), p.b[i]] for i, (u, v) in zip(f, uv)]; tri = [[q[0], q[i], q[i + 1]] for i in range(1, len(q) - 1)]
             if len(q) == 4 and (V(q[0][:3]) - V(q[2][:3])).length > (V(q[1][:3]) - V(q[3][:3])).length: tri = [[q[1], q[2], q[3]], [q[1], q[3], q[0]]]
             tri = [t for t in tri if (V(t[1][:3]) - V(t[0][:3])).cross(V(t[2][:3]) - V(t[0][:3])).length > 1e-5]; T += tri
             if getattr(p, "both", False): tri = tri + [t[::-1] for t in tri]; T += tri[len(tri) // 2:]
+            parts[-1]["left"] += range(t0, len(T)); t0 = len(T)
             if p.mirror: T += [[[round(2 * CX - c[0], 4), *c[1:5], c[5].replace("SX", "DX").replace("_l", "_r")] for c in t[::-1]] for t in tri]
-    json.dump(dict(tris=T), open(path, "w")); n = {}
+            parts[-1]["right"] += range(t0, len(T))
+    json.dump(dict(tris=T, parts=parts, glass=GLASS), open(path, "w")); n = {}
     for p in PIECES: n[p.name] = sum(len(f) - 2 for f in p.f) * (2 if p.mirror else 1) * (2 if getattr(p, "both", False) else 1)
     print("triangles", len(T), sorted(n.items(), key=lambda q: -q[1]))
+# ---- used by both sides' classes
+low = lambda p: B("Dorso3") if p.z > 57.5 else "pack" if p.z > 50 else B("Dorso1") if p.z > 46.4 else B("Dorso") if p.z > 42.4 else B("Bacino")      # what hangs down the back: the lower half goes with the hips
+def stripes(n, a, b, bare, scale=1.75):
+    """warning bands, straight as seen from the front or the back"""
+    s = Mat(n); x = s.add("ShaderNodeSeparateXYZ"); s.link(s.co, x.inputs[0]); c = s.mix(s.ramp(s.math("SINE", s.math("MULTIPLY", s.math("ADD", x.outputs[0], x.outputs[2]), scale)), -.08, .08), b, a)
+    e = s.edge(); c = s.mix(s.math("MULTIPLY", s.ramp(s.math("ADD", s.math("MULTIPLY", e, .55), s.math("MULTIPLY", s.noise(.8, 6, .65), .8)), .62, .66), 1), c, bare); return s.done(s.used(c), .5)
