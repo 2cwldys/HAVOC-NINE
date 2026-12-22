@@ -485,7 +485,7 @@ bool:lib_get(side, idx, d[ST_DES_CELLS], name[], len)
 		return true;
 	}
 	new n = idx - ST_STOCKS - 1;
-	if (side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
+	if (!St_IsSide(side) || n < 0 || n >= g_lib_n[side])
 	{
 		return false;
 	}
@@ -496,7 +496,7 @@ bool:lib_get(side, idx, d[ST_DES_CELLS], name[], len)
 
 lib_count(side)
 {
-	return ST_STOCKS + ((side == 1 || side == 2) ? g_lib_n[side] : 0);
+	return ST_STOCKS + ((St_IsSide(side)) ? g_lib_n[side] : 0);
 }
 
 /// A library entry by name (a stock key "tank", a stock or saved design's name); 0 none.
@@ -509,7 +509,7 @@ lib_find(side, const what[])
 			return i;
 		}
 	}
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		for (new i = 0; i < g_lib_n[side]; i++)
 		{
@@ -529,7 +529,7 @@ bool:in_library(side, const d[])
 	{
 		return true;
 	}
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		for (new i = 0; i < g_lib_n[side]; i++)
 		{
@@ -619,7 +619,7 @@ bool:chassis_offered(side, c)
 		return false;
 	}
 	new list[96];
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		get_pcvar_string(side == 1 ? g_cv_allow1 : g_cv_allow2, list, charsmax(list));
 		trim(list);
@@ -659,7 +659,7 @@ design_check(side, const d[])
 	{
 		return (St_StockOf(d) != 0) ? ST_DCHK_CHASSIS : ST_DCHK_MAP;   // a stock design is hidden; a saved one stays in the library, unavailable
 	}
-	new mask = (side == 1 || side == 2) ? st_research_mask(side) : 0;
+	new mask = (St_IsSide(side)) ? st_research_mask(side) : 0;
 	return St_DesignCheck(d, mask, get_pcvar_num(g_cv_custom) != 0, St_StockOf(d) != 0);
 }
 
@@ -2242,7 +2242,7 @@ bool:may_use(id)
 		return false;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		deny(id, "No side", "Join a side first.");
 		return false;
@@ -2521,7 +2521,7 @@ public cmd_design_save(id)
 library_add(id, const d[], const name[])
 {
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		deny(id, "Commander only", "Only the commander saves designs.");
 		return 0;
@@ -2562,7 +2562,7 @@ bool:library_delete(id, idx)
 {
 	new side = st_side(id);
 	new n = idx - ST_STOCKS - 1;
-	if (!st_is_commander(id) || side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
+	if (!st_is_commander(id) || !St_IsSide(side) || n < 0 || n >= g_lib_n[side])
 	{
 		deny(id, "Design", "The stock designs cannot be deleted; only the commander deletes the saved ones.");
 		return false;
@@ -3132,7 +3132,7 @@ bool:tech_offered(side, item)
 		case ST_FRES_CAGE: key = "st_tech_cage";
 		default: return true;
 	}
-	return !cvar_exists(key) || get_cvar_num(key) != 0 || ((side == 1 || side == 2) && St_HasResearch(st_research_mask(side), item));
+	return !cvar_exists(key) || get_cvar_num(key) != 0 || ((St_IsSide(side)) && St_HasResearch(st_research_mask(side), item));
 }
 
 /// Everything a design is made of, as data: the client works out the figures of a changed design from these.
@@ -3443,7 +3443,7 @@ des_tick()
 			continue;
 		}
 		new side = is_user_connected(id) ? st_side(id) : 0;
-		if ((side != 1 && side != 2) || (g_dz_refit[id] && (!pev_valid(g_dz_refit[id]) || pev(g_dz_refit[id], pev_iuser3))))
+		if ((!St_IsSide(side)) || (g_dz_refit[id] && (!pev_valid(g_dz_refit[id]) || pev(g_dz_refit[id], pev_iuser3))))
 		{
 			des_shut(id);
 			continue;
@@ -3479,7 +3479,7 @@ public cmd_des_do(id)
 		return PLUGIN_HANDLED;
 	}
 	new Float:now = get_gametime(), side = st_side(id);
-	if (!g_dz_up[id] || (side != 1 && side != 2) || (now >= g_dz_at[id] && now < g_dz_at[id] + 0.3) || read_argc() < 2 + ST_DES_CELLS)
+	if (!g_dz_up[id] || (!St_IsSide(side)) || (now >= g_dz_at[id] && now < g_dz_at[id] + 0.3) || read_argc() < 2 + ST_DES_CELLS)
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -3950,7 +3950,7 @@ public st_menu_build(id, tab, page)
 		return;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -4294,7 +4294,7 @@ public st_menu_ctx(id, ent, kind)
 		{
 			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : (open_buy_allowed(id) ? "Order a vehicle" : "Request a vehicle"), "", "", "veh");
 		}
-		if (k == ST_KIND_HELIPAD && (side == 1 || side == 2))
+		if (k == ST_KIND_HELIPAD && (St_IsSide(side)))
 		{
 			helipad_row(id, side, ST_STOCK_TRANSPORT, "helicopter", "heli");
 			helipad_row(id, side, ST_STOCK_GUNSHIP, "gunship", "gship");
@@ -4317,7 +4317,7 @@ public st_menu_ctx(id, ent, kind)
 /// The AI's order of a design, paid from its side's pool, for requester (0: the side's own). ST_FAC_OK, or why not.
 ai_buy(side, const d[], const name[], requester)
 {
-	if (!in_play() || (side != 1 && side != 2) || !st_ai_commander(side))
+	if (!in_play() || (!St_IsSide(side)) || !st_ai_commander(side))
 	{
 		return ST_FAC_COMMANDER;
 	}
@@ -4404,7 +4404,7 @@ public nat_ai_order(plugin, params)
 public nat_ai_answer(plugin, params)
 {
 	new side = get_param(1), how = get_param(3);
-	if (!active() || (side != 1 && side != 2) || !st_ai_commander(side))
+	if (!active() || (!St_IsSide(side)) || !st_ai_commander(side))
 	{
 		return 0;
 	}
