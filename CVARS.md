@@ -645,6 +645,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
 
+#### st_aitest
+
+`src/st_aitest.sma`. 1 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_ai_test` | `0` | (no description yet) |
+
 #### st_bots
 
 `src/st_bots.sma`. Config: `ts_strategy.cfg`. 2 cvars.
@@ -1469,7 +1477,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_respawn_cost` | `10` | credits a respawn costs, times the class's weight; 0: free |
 | `st_respawn_mode` | `credits` | how a respawn is paid: credits, tickets or free (read as the map loads) |
 | `st_respawn_reserve` | `150` | the commander's purchases cannot take the pool below this |
-| `st_respawn_wave` | `25` | seconds between a side's respawn waves while it has a barracks (and credits) |
+| `st_respawn_wave` | `10` | seconds between a side's respawn waves while it has a barracks (and credits) |
 | `st_revote_time` | `20` | a replacement vote: seconds of voting |
 | `st_revote_volunteer` | `10` | a replacement vote: seconds to stand |
 | `st_sandstorm_every` | `20` | minutes between sandstorms; 0: the weather is left alone |

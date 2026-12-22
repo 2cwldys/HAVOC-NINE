@@ -56,6 +56,7 @@
 #define SA_FRAMES   8
 #define SA_SPOTS    64
 #define SA_FAILS    8
+#define ST_SLOTS    129            // player ids 1..128
 #define SA_LEG      3200.0         // a soldier's leg
 #define SA_NEAR     900.0          // at the rally point
 #define SA_THREAT   1800.0         // an enemy this near a thing of ours threatens it
@@ -149,6 +150,12 @@ new g_un[3], g_ul[3][SA_UNITS], g_uk[3][SA_UNITS];
 new g_bots[3];
 new g_role[SA_ENTS], g_rser[SA_ENTS], g_rarg[SA_ENTS], g_rop[SA_ENTS];
 new Float:g_rat[SA_ENTS];          // when it got the role
+new Float:g_sat[SA_ENTS][2];       // where it stood when it last got on, and when
+new Float:g_ssince[SA_ENTS];
+new Float:g_hpos[3][3];           // where a side's home is (its truck)
+new g_slev[SA_ENTS];              // how often in a row it was found hanging there
+new Float:g_sback[SA_ENTS];        // on its way out of a corner until then
+new Float:g_sshort[SA_ENTS];       // short legs until then
 new Float:g_onext[SA_ENTS];        // its next order at the earliest
 new g_ser[3];
 new g_ocur[3];                     // the orders' round robin
@@ -175,8 +182,10 @@ new g_tdrv[3], Float:g_tnext[3], bool:g_tgo[3], Float:g_tto[3][3], g_ttry[3], Fl
 new Float:g_lnext_try[3];
 // words
 new Float:g_say[3];
-new bool:g_hints_off[33], Float:g_hint_at[33], g_hint_last[33];
+new bool:g_hints_off[ST_SLOTS], Float:g_hint_at[ST_SLOTS], g_hint_last[ST_SLOTS];
 new g_mkind[3][3], Float:g_mat[3][3][3];
+new g_cworst[SA_JOBS + 2], g_csum[SA_JOBS + 2], g_ccount[SA_JOBS + 2];   // cost_note's
+new g_hung[3];                      // men walked back from a corner they hung on
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
 new g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh;
@@ -572,9 +581,12 @@ public task_tick()
 		net_read();
 		return;
 	}
+	new ms;
 	if (g_net)
 	{
+		ms = tickcount();
 		field_grow();
+		cost_note(SA_JOBS, ms);
 	}
 	if (st_phase() != ST_PHASE_PLAY)
 	{
@@ -594,19 +606,36 @@ public task_tick()
 	}
 	if (ticks % 4 < 2)
 	{
+		ms = tickcount();
 		build_strokes(side);
+		cost_note(SA_JOBS + 1, ms);
 	}
 	if (now < g_next[side])
 	{
 		return;
 	}
 	g_next[side] = floatmax(g_next[side] + float(StAi_ThinkTenths(difficulty(side))) / 10.0 / float(SA_JOBS), now - 0.5);
+	ms = tickcount();
 	job(side, g_job[side], now);
+	cost_note(g_job[side], ms);
 	if (++g_job[side] >= SA_JOBS)
 	{
 		g_job[side] = 0;
 		g_cycle[side]++;
 	}
+}
+
+/// What a piece of its thinking cost the server, in milliseconds: the worst, the sum and the count of each (amx_st_ai prints them).
+cost_note(what, since)
+{
+	new d = tickcount() - since;
+	if (d < 0)
+	{
+		return;
+	}
+	g_cworst[what] = max(g_cworst[what], d);
+	g_csum[what] += d;
+	g_ccount[what]++;
 }
 
 job(side, what, Float:now)
@@ -721,6 +750,7 @@ side_begin(side)
 	{
 		g_count[side][i] = 0;
 	}
+	g_hung[side] = 0;
 	st_mark_clear(side);   // a human's old marks would draw the artillery's fire
 	ailog(side, "the AI commands: %d credits, net %d points %d links", st_pool_get(side), g_nn, g_nl);
 }
@@ -1305,8 +1335,15 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 			return false;
 		}
 		node_at(g_snode[side][i], at);
-		at[0] += random_float(-140.0, 140.0);
-		at[1] += random_float(-140.0, 140.0);
+		// beside the way, never on it: the side's own vehicles and men use it too. A barrier not near home at all
+		new Float:off = random_float(190.0, 300.0) * (random(2) ? 1.0 : -1.0);
+		at[0] += floatcos(g_syaw[side][i] + 90.0, degrees) * off;
+		at[1] += floatsin(g_syaw[side][i] + 90.0, degrees) * off;
+		if (w == ST_AIW_BARRICADE && flat(at, home) < 3500.0)
+		{
+			at[2] += 9000.0;
+			g_sused[side][i] = true;
+		}
 		if (try % 3 == 0)
 		{
 			g_sused[side][i] = true;   // three tries a spot
@@ -1755,6 +1792,10 @@ vehicle_orders(side, Float:now)
 		}
 	}
 	new most = StAi_VehicleMost(difficulty(side), g_bots[side], get_cvar_num("st_veh_max"));
+	if (st_pool_get(side) > 1500)
+	{
+		most = min(most + 3, max(get_cvar_num("st_veh_max"), 1));   // credits to spare
+	}
 	if (g_vn[side] >= most)
 	{
 		return;
@@ -2413,6 +2454,10 @@ role_job(side, Float:now)
 				new Float:o[3];
 				pev(e, pev_origin, o);
 				new Float:d = flat(o, fo);
+				if (d > 14000.0)
+				{
+					continue;   // a walk of minutes: one who comes nearer does it
+				}
 				if (best < 0 || d < bd)
 				{
 					best = i;
@@ -2542,6 +2587,13 @@ bool:has_order(e, kind, const Float:at[3], Float:slack)
 	return order == kind || order == ST_ORDER_HOLD || order == ST_ORDER_DEFEND;
 }
 
+/// A unit's side, 1 or 2 (0 when it is none any more).
+unit_side(e)
+{
+	new s, order, Float:pt[3], groups;
+	return st_unit_info(e, s, order, pt, groups) ? clamp(s, 0, 2) : 0;
+}
+
 /// Sends a unit to a place (kind, target as st_unit_order's); a soldier with a long way goes leg by leg down field f. true: an order went out.
 bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 {
@@ -2552,15 +2604,17 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 	{
 		new Float:o[3], bool:last;
 		pev(e, pev_origin, o);
-		if (flat(o, at) > SA_LEG)
+		// near home in short legs too: a base has walls and one gate, and a long leg ends at the wall
+		new hs = unit_side(e), Float:leg = (get_gametime() < g_sshort[e] || flat(o, g_hpos[hs]) < 3200.0) ? 1000.0 : SA_LEG;
+		if (flat(o, at) > leg)
 		{
 			// a leg under way is walked to its end before the next
 			new s, order, Float:pt[3], groups;
-			if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACKMOVE && g_rarg[e] == f + 1 && flat(o, pt) > 500.0 && flat(o, pt) < SA_LEG + 900.0)
+			if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACKMOVE && g_rarg[e] == f + 1 && flat(o, pt) > (leg < SA_LEG ? 250.0 : 500.0) && flat(o, pt) < leg + 900.0)
 			{
 				return false;
 			}
-			if (field_leg(f, o, SA_LEG, to, last) && !last)
+			if (field_leg(f, o, leg, to, last) && !last)
 			{
 				want = ST_ORDER_ATTACKMOVE;
 				aim = 0;
@@ -2569,7 +2623,7 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 			else if (!last)
 			{
 				// no way known: the straight line's next stretch
-				new Float:k = SA_LEG / flat(o, at);
+				new Float:k = leg / flat(o, at);
 				for (new i = 0; i < 3; i++)
 				{
 					to[i] = o[i] + (at[i] - o[i]) * k;
@@ -2614,6 +2668,7 @@ order_job(side, Float:now)
 		new Float:yaw, Float:bb[4], Float:r;
 		st_base_info(side, home, yaw, bb, r);
 	}
+	g_hpos[side] = home;
 	front = home;
 	if (g_front[side])
 	{
@@ -2636,11 +2691,66 @@ order_job(side, Float:now)
 	}
 }
 
+/// A soldier that has not got on for some seconds hangs on a wall or a rock: it gets a nearer goal first, and if it still hangs it is walked back
+/// (home when that is near, else some way back down the road it came), and then goes on in short legs. true while that has the say.
+bool:unstick(e, i, side, Float:now, const Float:home[3])
+{
+	if (now < g_sback[e])
+	{
+		return true;
+	}
+	new Float:o[3], s, order, Float:pt[3], groups;
+	pev(e, pev_origin, o);
+	new Float:dx = o[0] - g_sat[e][0], Float:dy = o[1] - g_sat[e][1];
+	if (floatsqroot(dx * dx + dy * dy) > 90.0 || !st_unit_info(e, s, order, pt, groups) || order == ST_ORDER_NONE || order == ST_ORDER_HOLD || (g_role[e] == SA_R_DRIVE && order != ST_ORDER_DRIVE)
+		|| flat(o, pt) < 350.0 || (order == ST_ORDER_DEFEND && flat(o, pt) < 900.0) || foes_near(side, o, 2500.0) > 0)
+	{
+		g_sat[e][0] = o[0];
+		g_sat[e][1] = o[1];
+		g_ssince[e] = now;
+		g_slev[e] = 0;
+		return false;
+	}
+	if (now - g_ssince[e] < 10.0)
+	{
+		return false;
+	}
+	if (++g_slev[e] == 1)
+	{
+		// first only a nearer goal
+		g_ssince[e] = now;
+		g_sshort[e] = now + 60.0;
+		g_rarg[e] = 0;
+		return false;
+	}
+	new Float:to[3], bool:last;
+	if (flat(o, home) < 3000.0)
+	{
+		spread(home, 6 + i % 18, 110.0, to);
+	}
+	else if (!field_leg(SA_F_BASE + side - 1, o, 1500.0, to, last))
+	{
+		return false;
+	}
+	to[0] += random_float(-150.0, 150.0);
+	to[1] += random_float(-150.0, 150.0);
+	g_ssince[e] = now;
+	g_sback[e] = now + 9.0;
+	g_sshort[e] = now + 75.0;
+	g_hung[side]++;
+	st_unit_order(e, ST_ORDER_MOVE, to);
+	return true;
+}
+
 /// What one unit should be doing now. true when it was told something.
 bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 {
 	new Float:at[3], Float:o[3], Float:none[3], role = g_role[e];
 	pev(e, pev_origin, o);
+	if (e > g_maxplayers && (role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_DRIVE) && unstick(e, i, side, now, home))
+	{
+		return false;
+	}
 	switch (role)
 	{
 		case SA_R_FREE:
@@ -2768,7 +2878,14 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	new veh = g_rarg[e], h = pev_valid(veh) ? st_vehicle_of(veh) : 0, bool:human;
 	if (!h || driver_of(side, veh, human) != e || human)
 	{
-		return false;   // still on the way to it
+		// still on the way to it; walked out of a corner meanwhile it is told again
+		new s, order, Float:pt[3], groups;
+		if (h && !human && now >= g_sback[e] && !driver_of(side, veh, human) && st_unit_info(e, s, order, pt, groups) && order != ST_ORDER_DRIVE)
+		{
+			pev(veh, pev_origin, pt);
+			return st_unit_order(e, ST_ORDER_DRIVE, pt, veh) == ST_ORDER_GIVEN;
+		}
+		return false;
 	}
 	new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:at[3];
 	st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax);
@@ -3347,10 +3464,45 @@ public cmd_status(id, level, cid)
 			len += formatex(line[len], charsmax(line) - len, " %s %d", g_rolename[r], roles[r]);
 		}
 		console_print(id, "[ST AI]   units %d:%s; vehicles %d", g_un[side], line, g_vn[side]);
-		console_print(id, "[ST AI]   so far: placed %d, researched %d, squads %d, vehicles %d, operations %d (won %d, failed %d), stalls %d",
-			g_count[side][0], g_count[side][1], g_count[side][2], g_count[side][3], g_count[side][4], g_count[side][5], g_count[side][6], g_count[side][7]);
+		console_print(id, "[ST AI]   so far: placed %d, researched %d, squads %d, vehicles %d, operations %d (won %d, failed %d), stalls %d, men freed %d",
+			g_count[side][0], g_count[side][1], g_count[side][2], g_count[side][3], g_count[side][4], g_count[side][5], g_count[side][6], g_count[side][7], g_hung[side]);
+	}
+	new line[190], len = 0;
+	for (new i = 0; i < SA_JOBS + 2; i++)
+	{
+		len += formatex(line[len], charsmax(line) - len, " %d:%d/%.1f", i, g_cworst[i], g_ccount[i] ? float(g_csum[i]) / float(g_ccount[i]) : 0.0);
+	}
+	console_print(id, "[ST AI] cost by job, worst/mean ms:%s", line);
+	new arg[8];
+	read_argv(1, arg, charsmax(arg));
+	if (equali(arg, "units"))
+	{
+		units_print(id);
 	}
 	return PLUGIN_HANDLED;
+}
+
+/// amx_st_ai units: every unit it leads, where it is, what it is for and what it was told.
+units_print(id)
+{
+	for (new side = 1; side <= 2; side++)
+	{
+		for (new i = 0; g_on[side] && i < g_un[side]; i++)
+		{
+			new e = g_ul[side][i], s, order, Float:pt[3], groups;
+			if (!pev_valid(e))
+			{
+				continue;
+			}
+			new Float:o[3], Float:v[3], Float:hp;
+			pev(e, pev_origin, o);
+			pev(e, pev_velocity, v);
+			pev(e, pev_health, hp);
+			st_unit_info(e, s, order, pt, groups);
+			console_print(id, "  %d #%d %s %s hp %.0f at %.0f %.0f %.0f speed %.0f order %d to %.0f %.0f (%.0f away)", side, e, e <= g_maxplayers ? "bot" : "soldier",
+				g_rolename[clamp(g_role[e], 0, 7)], hp, o[0], o[1], o[2], vector_length(v), order, pt[0], pt[1], flat(o, pt));
+		}
+	}
 }
 
 /// st_ai_log(side, const text[]): a line in the AI's log (st_ai_log 1).

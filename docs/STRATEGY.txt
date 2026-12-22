@@ -303,7 +303,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * DIFFICULTY (st_ai_difficulty 1 to 3): how fast it thinks, how much it leaves unspent, how many vehicles it keeps. Never free credits.
   * TESTING. amx_st_ai prints what it sees, wants and does; st_ai_log 1 writes its decisions to logs\st_ai. amx_st_ai_match [matches]
     [economy] [minutes] (st_aitest.amxx) plays AI against AI with nobody on the server and writes a summary of each match there. It
-    takes two slots for its umpires while it runs.
+    takes two slots for its umpires while it runs, and holds the cvar st_ai_test at 1. amx_st_ai units lists the men; amx_st_ai_say,
+    _bare and _raid are for tests of the takeover and the towers. Seen live 2026-12-21, with a bot standing in for the person: .command
+    takes over at once, .resign opens the vote, .aicommander gives the chair to the AI, .mutiny removes it (and it returns, 1).
 
 
 4. THE ECONOMY

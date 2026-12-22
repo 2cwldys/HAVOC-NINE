@@ -139,9 +139,9 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 	}
 	if (want == ST_AIW_TOWER)
 	{
-		if (barracks < 1)
+		if (barracks < 1 || (refineries < 1 && danger < 20))
 		{
-			return 0;
+			return 0;    // the income first
 		}
 		// one early, more as it is pressed or the match goes on
 		if (have == 0 && minutes >= 2)
@@ -188,7 +188,7 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 	}
 	if (want == ST_AIW_BARRICADE)
 	{
-		if (have >= 12 || pool < 600)
+		if (have >= 8 || refineries < 2 || factories < 1 || pool < 900)
 		{
 			return 0;
 		}
@@ -396,14 +396,14 @@ stock StAi_FreeSize(bots)
 	return (bots + 2) / 3;
 }
 
-/// How many builders the side's frames get: two a frame, four at most, never more than a quarter of the bots (one at least).
+/// How many builders the side's frames get: two a frame, four at most, never more than a third of the bots (one at least).
 stock StAi_BuilderSize(frames, bots)
 {
 	if (frames <= 0 || bots <= 0)
 	{
 		return 0;
 	}
-	new most = StAi_Max((bots) / 4, 1);
+	new most = StAi_Max((bots + 1) / 3, 1);
 	return StAi_Min(StAi_Min(frames * 2, 4), most);
 }
 

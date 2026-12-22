@@ -33,6 +33,7 @@ enum
 	TT_OVER
 };
 
+new g_cv_running;
 new g_state, g_left, g_done, g_economy = 1, g_minutes = 90;
 new g_ump[3];
 new Float:g_since;
@@ -60,6 +61,11 @@ public plugin_init()
 {
 	register_plugin("Strategy AI match", "1.0", "HAVOC 9");
 	register_concmd("amx_st_ai_match", "cmd_match", ADMIN_CFG, "[matches|stop] [economy] [minutes] - STRATEGY: AI commanders play whole matches against each other, for testing");
+	register_concmd("amx_st_ai_say", "cmd_say", ADMIN_CFG, "<1|2> <text> - STRATEGY: that side's umpire says it, as a person would (.command, .mutiny, .vote ...), for testing");
+	register_concmd("amx_st_ai_bare", "cmd_bare", ADMIN_CFG, "- STRATEGY: puts an entity without private data at every building, which froze the towers' search once (st_sphere.inc), for testing");
+	register_concmd("amx_st_ai_raid", "cmd_raid", ADMIN_CFG, "- STRATEGY: puts up to 4 bots of the other side in front of every finished MG tower, for testing the towers");
+	g_cv_running = register_cvar("st_ai_test", "0");   // 1 while a test match runs (this plugin sets it): st_bots leaves such a match alone
+	set_pcvar_num(g_cv_running, 0);
 	register_event("DeathMsg", "ev_death", "a");
 }
 
@@ -125,6 +131,7 @@ public cmd_match(id, level, cid)
 go(step)
 {
 	g_state = step;
+	set_pcvar_num(g_cv_running, 1);
 	g_since = get_gametime();
 }
 
@@ -147,6 +154,92 @@ finish()
 	}
 	set_cvar_num("st_ai_log", g_logwas);
 	g_state = TT_OFF;
+	set_pcvar_num(g_cv_running, 0);
+}
+
+// an entity without private data at every building: the bare search over the entities near a point never ended at one
+public cmd_bare(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new n, bside, ent, kind, bool:alive, bool:ready, bare, Float:at[3];
+	for (new b = 1; b <= st_building_max(); b++)
+	{
+		if (!st_building_info(b, bside, ent, kind, alive, ready) || !alive || !pev_valid(ent))
+		{
+			continue;
+		}
+		// made and placed as an ordinary one, then its private data goes: AMXX refuses every call on one that never had any
+		bare = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+		if (bare <= 0)
+		{
+			break;
+		}
+		pev(ent, pev_origin, at);
+		at[2] += 40.0;
+		engfunc(EngFunc_SetOrigin, bare, at);
+		engfunc(EngFunc_FreeEntPrivateData, bare);
+		n++;
+		console_print(id, "[AI test] bare entity %d at building %d (kind %d, side %d, ready %d), pev_valid %d", bare, b, kind, bside, ready, pev_valid(bare));
+	}
+	console_print(id, "[AI test] %d entities without private data put at the buildings", n);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_raid(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new n, bside, ent, kind, bool:alive, bool:ready, Float:at[3], Float:to[3], k, p = 1;
+	for (new b = 1; b <= st_building_max(); b++)
+	{
+		if (!st_building_info(b, bside, ent, kind, alive, ready) || !alive || !ready || kind != ST_BLD_MG_TOWER || !pev_valid(ent))
+		{
+			continue;
+		}
+		pev(ent, pev_origin, at);
+		for (k = 0; p <= get_maxplayers() && k < 4; p++)
+		{
+			if (!is_user_alive(p) || !is_user_bot(p) || p == g_ump[1] || p == g_ump[2] || st_side(p) != 3 - bside)
+			{
+				continue;
+			}
+			to[0] = at[0] + float(k * 80 - 120);
+			to[1] = at[1] + (at[1] > 0.0 ? -450.0 : 450.0);
+			to[2] = at[2] + 60.0;
+			engfunc(EngFunc_SetOrigin, p, to);
+			k++;
+			n++;
+			console_print(id, "[AI test] %n in front of tower %d (side %d)", p, b, bside);
+		}
+	}
+	console_print(id, "[AI test] %d bots put there", n);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_say(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 3))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[4], text[96];
+	read_argv(1, arg, charsmax(arg));
+	read_argv(2, text, charsmax(text));
+	new side = str_to_num(arg);
+	if (side < 1 || side > 2 || !g_ump[side] || !is_user_connected(g_ump[side]))
+	{
+		console_print(id, "[ST AI match] no umpire on that side");
+		return PLUGIN_HANDLED;
+	}
+	umpire_person(g_ump[side]);
+	amxclient_cmd(g_ump[side], "say", text);
+	console_print(id, "[ST AI match] side %d's umpire said %s", side, text);
+	return PLUGIN_HANDLED;
 }
 
 /* ---- the umpires -------------------------------------------------------------------------------------------------------------- */

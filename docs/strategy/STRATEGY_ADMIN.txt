@@ -168,7 +168,7 @@ Strategy status and control
   amx_st_status                          the whole state: phase, commanders, credits, zones, buildings, truck, votes (ADMIN_CFG)
   amx_st_commander <player> | 0 <1|2>    make a player commander, or empty a side's chair
   amx_st_commander ai <1|2>              give a side's chair to the AI commander
-  amx_st_ai                              what the AI commanders see, want and do (ADMIN_KICK)
+  amx_st_ai [units]                      what the AI commanders see, want and do; units: each of their men (ADMIN_KICK)
   amx_st_ai_match [n] [economy] [min]    AI against AI, n matches with nobody on the server, income times economy, a draw after so many
                                          minutes; "stop" ends it. Log and summaries: logs\st_ai. Two free slots are needed (ADMIN_CFG)
   amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
