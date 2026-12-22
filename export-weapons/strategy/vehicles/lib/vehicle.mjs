@@ -18,11 +18,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const VEHICLES = join(HERE, "..");
 export const ROOT = join(VEHICLES, "../../..");
-export const OUT = join(VEHICLES, "../ts/models/h9/strategy");
+export const OUT = process.env.VEH_OUT ?? join(VEHICLES, "../ts/models/h9/strategy"); // VEH_OUT: a build to look at first
 const SMAK_DIR = [process.env.SMAK_DIR, join(ROOT, "SMAK"), "C:/GITStorage/smak"].find((p) => p && existsSync(join(p, "src/index.mjs")));
 if (!SMAK_DIR) throw new Error("SMAK not found: set SMAK_DIR, or initialise the SMAK submodule");
 export const K = await import(pathToFileURL(join(SMAK_DIR, "src/index.mjs")).href);
-const { readObj, buildMdl, indexed, masked, unpng, rgbOf, bmp, check } = K;
+const { readObj, buildMdl, indexed, masked, unpng, unbmp, rgbOf, bmp, check } = K;
 
 export const COLOURS = ["neutral", "msr", "ins"];
 export const BURNT = 9;
@@ -54,10 +54,16 @@ export async function vehicle(folder) {
   const BONE = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
   const REST = BONES.map((b) => [...b.pos, 0, 0, 0]);
   const RAD = Math.PI / 180;
-  const tracked = existsSync(join(WORK, "track_std_0.png"));
+  const tracked = existsSync(join(WORK, "track_std_0.png")) || existsSync(join(SRC, `${NAME}_track.bmp`));
 
   // ---- textures: a paint with holes (alpha) becomes a masked texture
   const texOf = (png, name) => {
+    // without the work folder (it is not in git): the 8-bit picture an earlier build left in source/, texel for texel the same
+    if (!existsSync(join(WORK, png))) {
+      const t = unbmp(readFileSync(join(SRC, name)));
+      const holed = t.palette.length >= 768 && t.palette[765] === 24 && t.palette[766] === 21 && t.palette[767] === 18 && t.pixels.includes(255);
+      return { name, width: t.width, height: t.height, pixels: t.pixels, palette: t.palette, flags: holed ? 64 : 0 };
+    }
     const img = unpng(readFileSync(join(WORK, png)));
     let holes = 0;
     for (let i = 3; i < img.rgba.length; i += 4) if (img.rgba[i] < 128) holes++;
@@ -68,7 +74,7 @@ export async function vehicle(folder) {
   const body = Array.from({ length: 10 }, (_, p) => texOf(paintPng(p), bodyName(NAME, p)));
   const track = tracked ? [0, 1, 2].map((ph) => texOf(`track_std_${ph}.png`, ph ? `${NAME}_track${ph}.bmp` : `${NAME}_track.bmp`)) : [];
   const trackBurnt = tracked ? texOf("track_burnt_0.png", `${NAME}_trackb.bmp`) : null;
-  const aged = COLOURS.map((c) => (existsSync(join(WORK, `paint_aged_${c}.png`)) ? texOf(`paint_aged_${c}.png`, `${NAME}_wreck_${c}.bmp`) : null));
+  const aged = COLOURS.map((c) => (existsSync(join(WORK, `paint_aged_${c}.png`)) || existsSync(join(SRC, `${NAME}_wreck_${c}.bmp`)) ? texOf(`paint_aged_${c}.png`, `${NAME}_wreck_${c}.bmp`) : null));
   const writeTextures = () => {
     for (const t of [...body, ...track, trackBurnt, ...aged].filter(Boolean)) writeFileSync(join(SRC, t.name), bmp(t));
   };
@@ -146,8 +152,10 @@ export async function vehicle(folder) {
   /** The vehicle itself: every part but the wreck's own, every skin family, the rig's attachments (or `attachments`).
    *  extraBodyparts (optional): [{ name, keep: (part name) => true for its parts }]: bodyparts after the body (1, 2, ...), each of two
    *  submodels, 0 nothing and 1 its parts (an open vehicle's crew, shown only when the seat is taken); the body leaves them out. As
-   *  GoldSrc numbers them, body = the sum of (submodel x 2 to the power of (bodypart - 1)) over the extra bodyparts. */
-  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [] }) => {
+   *  GoldSrc numbers them, body = the sum of (submodel x 2 to the power of (bodypart - 1)) over the extra bodyparts.
+   *  A bodypart with `instead: tris` is the other way round: 0 its parts, 1 these triangles (corners { p, uv, bone, n }) in `texture`
+   *  (a track, whole or thrown). `burnt`: { name of such a texture: its picture in the burnt paint }. */
+  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [], burnt = {} }) => {
     const extra = (name) => extraBodyparts.some((b) => b.keep(name));
     const parts = partsOf((name) => !(rig.wreck_only ?? []).includes(name) && !extra(name));
     const extraParts = extraBodyparts.map((b) => partsOf((name) => !(rig.wreck_only ?? []).includes(name) && b.keep(name)));
@@ -156,7 +164,10 @@ export async function vehicle(folder) {
       bones: BONES,
       bodyparts: [
         { name: "body", models: [{ name: NAME, meshes: meshesOf(parts, body[0], track[0]) }] },
-        ...extraBodyparts.map((b, i) => ({
+        ...extraBodyparts.map((b, i) => b.instead ? {
+          name: b.name,
+          models: [{ name: `${NAME}_${b.name}`, meshes: meshesOf(extraParts[i], body[0], track[0]) }, { name: `${NAME}_${b.name}_off`, meshes: [{ texture: b.texture, tris: b.instead }] }],
+        } : ({
           name: b.name,
           models: [{ name: `${b.name}_none`, meshes: [] }, { name: `${NAME}_${b.name}`, meshes: meshesOf(extraParts[i], body[0], track[0]) }],
         })),
@@ -165,11 +176,11 @@ export async function vehicle(folder) {
       ownNormals: true,
       attachments: attachmentsOf(attachments ?? rig.attachments),
       controllers,
-      hitboxes: hitboxesOf(parts),
-      skins: families(),
+      hitboxes: hitboxesOf([...parts, ...extraBodyparts.flatMap((b, i) => (b.instead ? extraParts[i] : []))]),
+      skins: families().map((f, i) => ((i + 1) % 10 === BURNT ? { ...f, ...burnt } : f)),
       quiet: true,
     });
-    return write(file, mdl, [...parts, ...extraParts.flat()]);
+    return write(file, mdl, [...parts, ...extraParts.flat(), ...extraBodyparts.filter((b) => b.instead).map((b) => ({ tris: b.instead }))]);
   };
 
   /** The wreck: the parts it keeps (less rig.wreck_drops, with rig.wreck_only), held in `pose`; skins 0 burnt, 1..3 aged per colour. */
@@ -190,5 +201,5 @@ export async function vehicle(folder) {
     return write(file, mdl, parts);
   };
 
-  return { K, rig, NAME, DIR, SRC, WORK, OUT, BONES, BONE, REST, RAD, tracked, worldOf, minus, frame, partsOf, writeTextures, model, wreck, skinOf };
+  return { K, rig, NAME, DIR, SRC, WORK, OUT, BONES, BONE, REST, RAD, tracked, worldOf, minus, frame, partsOf, writeTextures, model, wreck, skinOf, track, trackBurnt, write };
 }

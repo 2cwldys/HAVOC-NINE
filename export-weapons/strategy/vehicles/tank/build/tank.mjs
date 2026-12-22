@@ -8,7 +8,12 @@
 //                       skin = colour + 3 x damage + 10 x tread phase, or 9 + 10 x phase burnt (see ../README.txt)
 //   st_tank_wreck.mdl   the burnt wreck: the same shape less what burnt or fell off, its right track thrown, posed as it came to rest;
 //                       skins 0 burnt, 1 old and rusted, 2 the same with faded MSR blue, 3 with faded Insurrection red
+//   st_track_piece.mdl  a length of thrown track lying on the ground (skins 0 as the tank's, 1 burnt); its origin on the ground
+// The tracks are body groups: body = 1 x left + 2 x right, 0 whole, 1 shot off (tracks.mjs): 0 both on, 3 both off. With one off the tank's
+// code leans the entity a degree or two to that side (its road wheels then stand on the ground, a track's thickness lower).
+// VEH_OUT=<folder> writes the models there instead.
 import { vehicle } from "../../lib/vehicle.mjs";
+import { remnants, piece } from "./tracks.mjs";
 
 const V = await vehicle("tank");
 const { K, frame } = V;
@@ -61,7 +66,19 @@ export const CONTROLLERS = [
   { bone: "gun", type: MOTION.YR, start: 10, end: -20, rest: 85, index: 1 },
 ];
 
-V.model({ sequences: SEQS, controllers: CONTROLLERS });
+// what hangs on a side whose track is off wears the band's picture under a name of its own, so the tread's phases do not move it
+const left = { ...V.track[0], name: "st_tank_trackoff.bmp" };
+const gone = (side, tag) => ({ name: `track_${tag}`, keep: (n) => n === `track_${tag}__band`, instead: remnants(K, V.rig, side, `track_${tag}`), texture: left });
+V.model({ sequences: SEQS, controllers: CONTROLLERS, extraBodyparts: [gone(1, "l"), gone(-1, "r")], burnt: { [left.name]: V.trackBurnt } });
+{
+  const tris = piece(K, V.rig);
+  V.write("st_track_piece.mdl", K.buildMdl({
+    name: "st_track_piece.mdl", bones: [{ name: "root", parent: -1, pos: [0, 0, 0], rot: [0, 0, 0] }], quiet: true,
+    bodyparts: [{ name: "body", models: [{ name: "st_track_piece", meshes: [{ texture: V.track[0], tris }] }] }],
+    sequences: [{ name: "idle", fps: 10, loops: true, activity: 1, actweight: 1, frames: [[[0, 0, 0, 0, 0, 0]], [[0, 0, 0, 0, 0, 0]]] }],
+    skins: [{ [V.track[0].name]: V.trackBurnt }],
+  }), [{ tris }]);
+}
 V.wreck({
   pose: frame({
     hull: [0, 0, -3.2, 2.2, 0.8, 0],              // down on its broken suspension, listing to the right where the track is gone

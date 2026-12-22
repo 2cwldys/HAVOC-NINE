@@ -59,6 +59,17 @@ coloured a dark char so a filtered edge reads as burnt): GoldSrc and Xash both d
   st_tank_trackb.bmp                                                   the burnt track
   st_tank_wreck_<neutral|msr|ins>.bmp                                  the wreck's old paints (rusted through faded paint)
 
+THE TRACKS OFF (2026-12-21; built into new\, not installed yet: the owner sees new\tracks_sheet.png first)
+---------------------------------------------------------------------------------------------------------
+  body = 1 x left + 2 x right        0 whole (as it always was, texel for texel), 1 the left track off, 2 the right, 3 both
+  A side whose track is off shows its bare road wheels, the sprocket's teeth, a run of links caught over the sprocket and hanging, a
+  short one slipped over the idler (build\tracks.mjs; 378 triangles a side). They wear the band's picture as st_tank_trackoff.bmp, so
+  the tread's phases do not move them; burnt, they are burnt. Every skin works with every body. Later body groups (a crew) go after
+  these two: from 4 on.
+  The wheels then stand 3.5 units above the ground: lean the entity 1.6 degrees to that side and 1.75 down (both off: 3.5 down).
+  st_track_piece.mdl   the loose length for the ground, 148 triangles, 94 x 37 x 13, its origin on the ground; skins 0, 1 burnt.
+  This is the only tracked vehicle: the truck, the APC (8x8), the artillery (6x6) and the buggy run on wheels.
+
 The rig (st_tank.mdl)
 ---------------------
 Bones (each one's place from its parent, at rest; none is turned at rest):
