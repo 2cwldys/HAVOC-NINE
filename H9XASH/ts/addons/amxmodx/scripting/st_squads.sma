@@ -242,7 +242,7 @@ bool:member_add(side, ent)
 why_not(id)
 {
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return ST_SQUAD_NOT_CMDR;
 	}
@@ -379,7 +379,7 @@ drop_queued(side, k, refund)
 cancel_last(id)
 {
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2) || g_qn[side] <= 0)
+	if (!st_is_commander(id) || (!St_IsSide(side)) || g_qn[side] <= 0)
 	{
 		return -1;
 	}
@@ -828,7 +828,7 @@ public cmd_status(id)
 		return PLUGIN_CONTINUE;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -845,7 +845,7 @@ public cmd_admin_squad(id, level, cid)
 	new arg[4];
 	read_argv(1, arg, charsmax(arg));
 	new side = str_to_num(arg);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		console_print(id, "[ST] amx_st_squad <1|2>");
 		return PLUGIN_HANDLED;
@@ -888,7 +888,7 @@ public st_menu_build(id, tab, page)
 		return;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -941,7 +941,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 		return;
 	}
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		return;
 	}
@@ -1006,7 +1006,7 @@ aim_point(id, Float:out[3])
 public nat_ai_squad(plugin, params)
 {
 	new side = get_param(1);
-	if ((side != 1 && side != 2) || !g_have_core || !st_ai_commander(side))
+	if ((!St_IsSide(side)) || !g_have_core || !st_ai_commander(side))
 	{
 		return ST_SQUAD_NOT_CMDR;
 	}
@@ -1017,7 +1017,7 @@ public nat_ai_squad(plugin, params)
 public nat_squad_state(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return 0;
 	}
