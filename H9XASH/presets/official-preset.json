@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "594e36faf8fe5e6801324cfe0409f5cdaf065ccd22cd608b6d48996fbbccc6f3",
+      "sha256": "58948bac91a26ba7266b879c2e8aa8abe8bf3d92ce240e244ada09c6f685656a",
       "note": "build 1.74"
     },
     {
@@ -334,7 +334,7 @@
     {
       "kind": "amxx",
       "file": "st_seats.amxx",
-      "sha256": "18b72ec55fe6b780eff08fb36e0666120f2f298f12e7ed83b3205f77ae205f93",
+      "sha256": "42a1b85ca7788ecddc8672b8d64211747bc110f4856ea662bb35724d15273437",
       "note": "build 1.74"
     },
     {
@@ -370,7 +370,7 @@
     {
       "kind": "amxx",
       "file": "st_units.amxx",
-      "sha256": "5cac148a7ba78ab8974a959c77de0aa414ee97066fc260334d353b585573ee70",
+      "sha256": "676de3d4b11a9184e8472ccaca376711c579c623c5791d2a38d6c24fb77909d9",
       "note": "build 1.74"
     },
     {

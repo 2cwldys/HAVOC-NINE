@@ -3381,3 +3381,15 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Tests: sttab_test, stnote_test, strategy_test, stkeys_test, vidinit_test, vehicle_test, all passed.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 F6ABFEBCB5D52CFD552990579CD8832B1597944E5B7C0777C3B3A14DF55C9ABE, client.dll SHA256 DF76EE9A319B3EE4254C580CF26377C972D418437DC5347607F07717F06AC6F8.
+
+366. Strategy: the class icon in the name plate, and three things of TS put back beside the new HUD (2026-12-22; docs\STRATEGY.txt 15.1, 15.2b,
+   15.10f, 8.12; with mp.dll change 157; branch strategy-mode)
+   h9_stplates*, h9_cmdui* SpriteFrame, entity.cpp: ts_matchmode's class icon stands left of the name in the plate; the one floating over
+   his head is left out while the plate shows it, and one that would lie on another man's plate is drawn beside it.
+   h9_sthud_v2.h DrawCarried, ts_weaponbar.cpp: the row of carried weapons while the bar is shut (cl_showequipment 1 to 3).
+   h9_respawn*, vgui_SpectatorPanel.cpp, vgui_TeamFortressViewport.cpp, hud_spectator.cpp, input.cpp: TS's spectator menu in the
+   watcher's strip's place, with duck or spec_menu, on Strategy maps; other modes as before.
+   h9_fullmap_v2.h: the legend stays with supplies on, SUPPLIES and TRUCKS have panels of their own.
+   Tests: render_stplates, render_sthud_v2, render_respawn_v2, render_fullmap_v2, all passed. Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 A1638DC2A2B99F470FCDAD6FF2ED335800FFDEB2F717BF402CF1CF5997C40816, client.dll SHA256 3A33F6DD62CEC66772F3BF40830A7B8F65EFB282B80259E4E090507A3D73EC3C.

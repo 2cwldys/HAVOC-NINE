@@ -1771,3 +1771,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    read a mark set at the first head hit and never taken back; DeathMsg's flag 2 read the place of the last pellet. Both now ask: this man,
    this moment, a hit in the head. One of a shot's pellets is enough; a later kill by a vehicle, a blast, fire or a fall is none. The
    career's and TSX's own headshot counts read neither and count as before.
+
+157. AI pilots and gunners in helicopters; no use of the old game rules at a map change (2026-12-22; docs\STRATEGY.txt 8.11.8; with client.dll
+   item 366, the plugins st_aicmdr, st_units, st_seats of the same commit and rcbot_mm.dll CHANGE 43 and 44; branch strategy-mode)
+   h9_heli_ai.h, h9_heli_pilot.h, h9_vehicle.cpp, h9_vehicle_ai.h: an AI soldier at the stick takes off, flies to where st_units sends him,
+   lands by it or on a pad, circles, fires a gunship's guns and rockets, drops flares; AI soldiers man the side guns. h9_heli_pilot 1,
+   0: none of it. Test heli_pilot_test, 79 of 79.
+   world.cpp, client.cpp: g_pGameRules is null between the delete in worldspawn and the new rules, and what a queued addbot or kick calls
+   in that gap asks for it (a crash seen once on a 1.74 server).
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 A1638DC2A2B99F470FCDAD6FF2ED335800FFDEB2F717BF402CF1CF5997C40816, client.dll SHA256 3A33F6DD62CEC66772F3BF40830A7B8F65EFB282B80259E4E090507A3D73EC3C.
