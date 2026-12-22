@@ -39,6 +39,7 @@
 #define AV_BLAST_HURT   200.0
 
 new const g_model[] = "models/h9/strategy/st_charge.mdl";
+new const g_wmodel[] = "models/h9/w_satchel.mdl";   // the satchel's own, when installed: origin on its flat back, z off the surface, x to the lid
 new const g_name[] = "Satchel";     // the classname, and so the kill feed's word
 new const g_snd_place[] = "buttons/latchunlocked1.wav";
 new const g_snd_beep[] = "buttons/blip1.wav";
@@ -46,6 +47,10 @@ new const g_snd_beep[] = "buttons/blip1.wav";
 new g_cv_on, g_cv_cost, g_cv_carry, g_cv_max, g_cv_fuse, g_cv_damage, g_cv_building, g_cv_remove;
 new g_cv_rocket, g_cv_rocket_cost, g_cv_rocket_refill, g_cv_ff;
 new bool:g_ready, bool:g_have_st = true, bool:g_have_veh = true;
+new bool:g_has_wmodel;
+new Float:g_show[AV_MAX];                  // placed from the hand: unseen until the view model has let go
+new Float:g_ang[AV_MAX][3];                // how it lies on what carries it, the yaw from that thing's
+new g_out_told[AV_SLOTS];                   // his charges still out, as the game library was told
 new g_spr_boom, g_maxplayers;
 
 new g_ent[AV_MAX], g_side[AV_MAX], g_by[AV_MAX];
@@ -101,6 +106,11 @@ public plugin_precache()
 		return;
 	}
 	precache_model(g_model);
+	g_has_wmodel = file_exists(g_wmodel, true) != 0;
+	if (g_has_wmodel)
+	{
+		precache_model(g_wmodel);
+	}
 	g_spr_boom = precache_model("sprites/zerogxplode.spr");
 	precache_sound(g_snd_place);
 	precache_sound(g_snd_beep);
@@ -154,12 +164,67 @@ bool:in_hand()
 }
 
 /// how: "" the count alone, "select" into his hand, "place" one has left it, "fire" the thumb on the detonator.
-hand_set(id, const how[] = "")
+hand_set(id, const how[] = "-")
 {
 	if (in_hand() && is_user_connected(id) && !is_user_bot(id))
 	{
-		server_cmd("h9_satchel_set %d %d %s", id, g_carry[id], how);
+		// the last word: his charges still out, which keep the detonator in his hand when he carries none
+		g_out_told[id] = charges_out(id);
+		server_cmd("h9_satchel_set %d %d %s %d", id, g_carry[id], how, g_out_told[id]);
 	}
+}
+
+charges_out(id)
+{
+	new n = 0;
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (g_ent[i] && g_by[i] == id)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Turns a charge so that its back lies on the surface of normal n: z along n, x up a wall, else along `along` (the thrower's way).
+orient(ent, const Float:n[3], const Float:along[3], Float:out[3])
+{
+	new Float:f[3], Float:len;
+	f[0] = -n[0] * n[2];
+	f[1] = -n[1] * n[2];
+	f[2] = 1.0 - n[2] * n[2];
+	len = floatsqroot(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+	if (len < 0.1)
+	{
+		new Float:d = along[0] * n[0] + along[1] * n[1] + along[2] * n[2];
+		for (new k = 0; k < 3; k++)
+		{
+			f[k] = along[k] - n[k] * d;
+		}
+		len = floatsqroot(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+	}
+	if (len < 0.001)
+	{
+		return;
+	}
+	for (new k = 0; k < 3; k++)
+	{
+		f[k] /= len;
+	}
+	new Float:ang[3];
+	vector_to_angle(f, ang);
+	// the model's right and up at no roll, then the roll that brings up onto n
+	new Float:right[3], Float:up[3];
+	right[0] = floatsin(ang[1], degrees);
+	right[1] = -floatcos(ang[1], degrees);
+	right[2] = 0.0;
+	up[0] = right[1] * f[2] - right[2] * f[1];
+	up[1] = right[2] * f[0] - right[0] * f[2];
+	up[2] = right[0] * f[1] - right[1] * f[0];
+	ang[2] = floatatan2(n[0] * right[0] + n[1] * right[1], n[0] * up[0] + n[1] * up[1] + n[2] * up[2], degrees);
+	out = ang;
+	set_pev(ent, pev_angles, ang);
 }
 
 public fw_prethink(id)
@@ -548,10 +613,9 @@ place(id)
 		client_print(id, print_center, "Not on your own side's.");
 		return;
 	}
-	new Float:at[3];
+	new Float:at[3], Float:nrm[3] = { 0.0, 0.0, 1.0 };
 	if (frac < 1.0)
 	{
-		new Float:nrm[3];
 		get_tr2(0, TR_vecEndPos, at);
 		get_tr2(0, TR_vecPlaneNormal, nrm);
 		for (new k = 0; k < 3; k++)
@@ -572,7 +636,8 @@ place(id)
 		return;
 	}
 	set_pev(ent, pev_classname, g_name);
-	engfunc(EngFunc_SetModel, ent, g_model);
+	engfunc(EngFunc_SetModel, ent, g_has_wmodel ? g_wmodel : g_model);
+	set_pev(ent, pev_skin, side);   // w_satchel: 1 blue, 2 red
 	set_pev(ent, pev_team, side);
 	set_pev(ent, pev_owner, id);
 	engfunc(EngFunc_SetOrigin, ent, at);
@@ -602,6 +667,15 @@ place(id)
 	g_lit[free] = false;
 	g_placed[free] = now;
 	g_boom[free] = now + floatmax(get_pcvar_float(g_cv_fuse), 1.0);
+	g_show[free] = 0.0;
+	orient(ent, nrm, fwd, g_ang[free]);
+	new model[40];
+	pev(id, pev_viewmodel2, model, charsmax(model));
+	if (in_hand() && equali(model, "models/h9/v_satchel.mdl"))
+	{
+		g_show[free] = now + 0.43;   // the view model carries it that long
+		set_pev(ent, pev_effects, pev(ent, pev_effects) | EF_NODRAW);
+	}
 	g_beep[free] = now;
 	g_carry[id]--;
 	hand_set(id, "place");
@@ -624,6 +698,10 @@ stick(i, target, const Float:at[3], bool:vehicle)
 	g_off[i][0] = dx * c + dy * s;
 	g_off[i][1] = dy * c - dx * s;
 	g_off[i][2] = at[2] - o[2];
+	new Float:own[3];
+	pev(g_ent[i], pev_angles, own);
+	g_ang[i] = own;
+	g_ang[i][1] = own[1] - a[1];
 	set_pev(g_ent[i], pev_movetype, MOVETYPE_NONE);
 	set_pev(g_ent[i], pev_solid, SOLID_NOT);
 	set_pev(g_ent[i], pev_velocity, Float:{ 0.0, 0.0, 0.0 });
@@ -666,6 +744,33 @@ public fw_touch(ent, other)
 			{
 				new Float:at[3];
 				pev(ent, pev_origin, at);
+				// the face it struck, along its flight
+				new Float:v[3], Float:from[3], Float:to[3], Float:frac, Float:len;
+				pev(ent, pev_velocity, v);
+				len = floatsqroot(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+				if (len > 1.0)
+				{
+					for (new k = 0; k < 3; k++)
+					{
+						v[k] /= len;
+						from[k] = at[k] - v[k] * 32.0;
+						to[k] = at[k] + v[k] * 32.0;
+					}
+					engfunc(EngFunc_TraceLine, from, to, DONT_IGNORE_MONSTERS, ent, 0);
+					get_tr2(0, TR_flFraction, frac);
+					if (frac < 1.0)
+					{
+						new Float:n[3];
+						get_tr2(0, TR_vecPlaneNormal, n);
+						get_tr2(0, TR_vecEndPos, at);
+						for (new k = 0; k < 3; k++)
+						{
+							at[k] += n[k] * 2.0;
+						}
+						engfunc(EngFunc_SetOrigin, ent, at);
+						orient(ent, n, v, g_ang[i]);
+					}
+				}
 				stick(i, other, at, vehicle);
 			}
 			break;
@@ -766,10 +871,19 @@ public task_tick()
 		g_hold_told = now;
 		for (new id = 1; id <= g_maxplayers; id++)
 		{
-			if (g_carry[id] > 0 && is_user_alive(id))
+			if (is_user_alive(id) && (g_carry[id] > 0 || charges_out(id) > 0))
 			{
 				hand_set(id);
 			}
+		}
+	}
+	// one of his is gone (blown up, taken off, cleared): told at once, or the detonator stays in his hand
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_out_told[id] > 0 && charges_out(id) != g_out_told[id])
+		{
+			g_out_told[id] = 0;
+			hand_set(id);
 		}
 	}
 	for (new i = 0; i < AV_MAX; i++)
@@ -802,7 +916,16 @@ public task_tick()
 				p[1] = o[1] + g_off[i][0] * s + g_off[i][1] * c;
 				p[2] = o[2] + g_off[i][2];
 				engfunc(EngFunc_SetOrigin, ent, p);
+				new Float:turned[3];
+				turned = g_ang[i];
+				turned[1] += a[1];
+				set_pev(ent, pev_angles, turned);
 			}
+		}
+		if (g_show[i] > 0.0 && now >= g_show[i])
+		{
+			g_show[i] = 0.0;
+			set_pev(ent, pev_effects, pev(ent, pev_effects) & ~EF_NODRAW);
 		}
 		if (now >= g_boom[i])
 		{

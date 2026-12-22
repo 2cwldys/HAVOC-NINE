@@ -1888,7 +1888,9 @@ guesses.
     1 again fills it), the kill feed name "Light Rocket"; client.dll the same clip, name and icon. Not beside a Barrett (same rounds).
   * IN THE HAND (mp.dll's and client.dll's weapon 51, not built yet): with h9_satchel 1 (the library has it and models\h9\
     v_, p_ and w_satchel.mdl are there) a taken satchel is in the hand: attack sticks or throws it, attack2 sets them off.
-    st_antiveh tells the library the count ("h9_satchel_set <player> <count> [select|place|fire]"). Never for a bot.
+    st_antiveh tells the library the count ("h9_satchel_set <player> <count> <select|place|fire|-> <out>"); with none
+    carried and some still lying out, it stays in his hand as the detonator. A charge wears w_satchel.mdl when installed, its back
+    on what it is stuck to, and turns with a vehicle. Never for a bot.
   * Not yet: bots using either or running from a satchel on foot.
 
 9. THE ORBITAL LANCE (laser barrage)
