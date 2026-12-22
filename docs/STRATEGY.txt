@@ -321,7 +321,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     repaired. A new one waits at the base up to 75 s for a bot at its gun (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
-    come. A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
+    come. With many men to spare (9 more than the attack needs on hard, 14 on normal, never on easy) up to 9 of them go against a second
+    zone meanwhile (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
     truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
   * THE WALK. A soldier goes in a straight line, so it is sent along the drive net only as far as a low hull reaches unhindered, round walls

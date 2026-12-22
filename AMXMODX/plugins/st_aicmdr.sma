@@ -35,6 +35,7 @@
 #include <st_squads>
 #include <st_lance>
 #include <st_aicmdr>
+#include <st_side>
 
 #pragma semicolon 1
 
@@ -69,7 +70,8 @@
 #define SA_F_OP     2              // + side - 1: to its operation's target
 #define SA_F_FLANK  4              // ... to its flank's point
 #define SA_F_DEF    6              // ... to what its reserve defends
-#define SA_FIELDS   8
+#define SA_F_SECOND 8              // ... to its second group's zone
+#define SA_FIELDS   10
 
 // a unit's role
 #define SA_R_FREE   0
@@ -80,6 +82,7 @@
 #define SA_R_DRIVE  5
 #define SA_R_GUN    6
 #define SA_R_TRUCK  7
+#define SA_R_SECOND 8              // in the second group
 
 // the jobs, in turn
 enum
@@ -178,6 +181,9 @@ new Float:g_onext_op[3];
 new g_ohave[3], g_onear[3], g_ofl[3];
 new g_xkey[3][SA_FAILS], g_xn[3][SA_FAILS], Float:g_xuntil[3][SA_FAILS];
 new Float:g_gather[3];
+// the second group: with men to spare a part of them goes against another zone meanwhile
+new g_2zone[ST_SIDES + 1], g_2size[ST_SIDES + 1], Float:g_2since[ST_SIDES + 1], Float:g_2next[ST_SIDES + 1], Float:g_2at[ST_SIDES + 1][3];
+new g_2bars[ST_SIDES + 1], g_2name[ST_SIDES + 1][40];
 // vehicles
 new Float:g_vsince[ST_VEH_MAX + 1], g_vent[ST_VEH_MAX + 1], bool:g_vrep[ST_VEH_MAX + 1], Float:g_vheld[ST_VEH_MAX + 1];
 new g_vn[3], g_vforce[3];
@@ -825,6 +831,7 @@ job(side, what, Float:now)
 		case SA_J_OP:
 		{
 			op_job(side, now);
+			second_job(side, now);
 		}
 		case SA_J_ROLES:
 		{
@@ -859,6 +866,8 @@ side_begin(side)
 	g_oplan[side] = false;
 	g_oser[side]++;
 	g_onext_op[side] = now + 20.0;
+	g_2zone[side] = 0;
+	g_2next[side] = now + 60.0;
 	g_want[side] = 0;
 	g_wspot[side] = false;
 	g_wtry[side] = 0;
@@ -2145,7 +2154,7 @@ op_pick(side)
 	for (new z = 1; z <= zones; z++)
 	{
 		new owner = st_zone_owner(z);
-		if (owner == side || (!st_zone_can_take(z, side) && !(owner == 0 && st_zone_defenders(z) > 0)))
+		if (owner == side || z == g_2zone[side] || (!st_zone_can_take(z, side) && !(owner == 0 && st_zone_defenders(z) > 0)))
 		{
 			continue;
 		}
@@ -2503,6 +2512,104 @@ op_job(side, Float:now)
 	}
 }
 
+/// The second group's zone: 0 when no zone but the operation's can be taken by so many men.
+second_pick(side, men)
+{
+	new zones = min(st_zone_count(), ST_MAX_ZONES), best = 0, bs = -9999;
+	for (new z = 1; z <= zones; z++)
+	{
+		if (st_zone_owner(z) == side || !st_zone_can_take(z, side) || (g_okind[side] == ST_AIT_ZONE && z == g_oid[side]))
+		{
+			continue;
+		}
+		new name[40], Float:at[3], Float:radius, Float:height, base, start;
+		st_zone_info(z, name, charsmax(name), at, radius, height, base, start);
+		new fails = fail_count(side, op_key(ST_AIT_ZONE, z)), bars = min(st_zone_barring(z, side), 6);
+		new foes = max(g_zmem[side][z] / 10, st_zone_defenders(z)) + min(bars, 5);
+		if (StAi_NeedForce(ST_AIT_ZONE, foes, fails, aggression(), 40) > men)
+		{
+			continue;   // too much for them
+		}
+		new s = StAi_TargetScore(ST_AIT_ZONE, 60 - bars * 5, steps_from_ours(side, at), foes, fails, 20, aggression());
+		if (s > bs)
+		{
+			best = z;
+			bs = s;
+			g_2at[side] = at;
+			copy(g_2name[side], charsmax(g_2name[]), name);
+		}
+	}
+	return best;
+}
+
+/// The second group is done (won, lost or not needed): its men go with the operation again (role_job).
+second_end(side, const why[], Float:pause)
+{
+	ailog(side, "second group: %s %s", g_2name[side], why);
+	g_2zone[side] = 0;
+	g_2next[side] = get_gametime() + pause;
+}
+
+second_job(side, Float:now)
+{
+	new men = 0, second = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new role = g_role[g_ul[side][i]];
+		men += (role == SA_R_OP || role == SA_R_FLANK) ? 1 : 0;
+		second += role == SA_R_SECOND ? 1 : 0;
+	}
+	new z = g_2zone[side];
+	if (!z)
+	{
+		if (now < g_2next[side] || (g_op[side] != ST_AIO_GATHER && g_op[side] != ST_AIO_GO) || g_danger[side] >= 40)
+		{
+			return;
+		}
+		g_2next[side] = now + 15.0;
+		new size = StAi_SecondSize(men, g_oneed[side], difficulty(side));
+		if (size <= 0)
+		{
+			return;
+		}
+		z = second_pick(side, size);
+		if (!z)
+		{
+			return;
+		}
+		g_2zone[side] = z;
+		g_2size[side] = size;
+		g_2since[side] = now;
+		g_2bars[side] = 99;
+		field_ask(SA_F_SECOND + side - 1, g_2at[side]);
+		ailog(side, "second group: %d of %d men go to %s meanwhile", size, men, g_2name[side]);
+		tell(side, false, "A second group goes to %s meanwhile.", g_2name[side]);
+		return;
+	}
+	if (st_zone_owner(z) == side)
+	{
+		tell(side, false, "%s is ours.", g_2name[side]);
+		second_end(side, "is won", 5.0);
+		return;
+	}
+	if (!st_zone_can_take(z, side))
+	{
+		second_end(side, "cannot be taken any more", 10.0);
+		return;
+	}
+	new ent, bars = st_zone_barring(z, side, 0, ent);
+	if (bars < g_2bars[side] && g_2bars[side] < 99)
+	{
+		g_2since[side] = floatmin(g_2since[side] + 60.0, now);   // it gets on: more time
+	}
+	g_2bars[side] = bars;
+	if (now - g_2since[side] > 300.0 || (!second && now - g_2since[side] > 40.0))
+	{
+		fail_add(side, op_key(ST_AIT_ZONE, z));
+		second_end(side, second ? "takes too long" : "has lost its men", 45.0);
+	}
+}
+
 /// The rally point, the flank, and the start of the gathering.
 op_begin(side)
 {
@@ -2726,7 +2833,7 @@ role_job(side, Float:now)
 			for (new i = 0; i < m; i++)
 			{
 				new e = movable[i];
-				if (!e || e > g_maxplayers || ((g_role[e] == SA_R_OP || g_role[e] == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side]))
+				if (!e || e > g_maxplayers || g_role[e] == SA_R_SECOND || ((g_role[e] == SA_R_OP || g_role[e] == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side]))
 				{
 					continue;
 				}
@@ -2843,6 +2950,7 @@ role_job(side, Float:now)
 			}
 		}
 	}
+	second_roles(side, movable, m);
 	// the crews join too
 	if (g_op[side] == ST_AIO_GATHER)
 	{
@@ -2853,6 +2961,55 @@ role_job(side, Float:now)
 				g_rop[g_ul[side][i]] = g_oser[side];
 			}
 		}
+	}
+}
+
+/// The second group's men: those of the operation nearest its zone, but nobody who is at the operation's target already.
+second_roles(side, const movable[], m)
+{
+	new have = 0;
+	for (new i = 0; i < m; i++)
+	{
+		new e = movable[i];
+		if (e && g_role[e] == SA_R_SECOND)
+		{
+			if (!g_2zone[side])
+			{
+				set_role(e, SA_R_OP);
+				continue;
+			}
+			have++;
+		}
+	}
+	while (g_2zone[side] && have < g_2size[side])
+	{
+		new best = 0, Float:bd = 0.0;
+		for (new i = 0; i < m; i++)
+		{
+			new e = movable[i];
+			if (!e || (g_role[e] != SA_R_OP && g_role[e] != SA_R_FLANK) || !pev_valid(e))
+			{
+				continue;
+			}
+			new Float:o[3];
+			pev(e, pev_origin, o);
+			new Float:d = flat(o, g_2at[side]);
+			if (g_op[side] == ST_AIO_GO && g_rop[e] == g_oser[side] && flat(o, g_oat[side]) < 2500.0)
+			{
+				continue;
+			}
+			if (!best || d < bd)
+			{
+				best = e;
+				bd = d;
+			}
+		}
+		if (!best)
+		{
+			return;
+		}
+		set_role(best, SA_R_SECOND);
+		have++;
 	}
 }
 
@@ -3082,7 +3239,15 @@ bool:hop(side, e, const Float:o[3])
 	{
 		return false;
 	}
-	new f = g_role[e] == SA_R_RES ? SA_F_DEF + side - 1 : SA_F_OP + side - 1;
+	new f = SA_F_OP + side - 1;
+	if (g_role[e] == SA_R_RES)
+	{
+		f = SA_F_DEF + side - 1;
+	}
+	else if (g_role[e] == SA_R_SECOND)
+	{
+		f = SA_F_SECOND + side - 1;
+	}
 	if (!g_fready[f])
 	{
 		return false;
@@ -3133,7 +3298,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 {
 	new Float:at[3], Float:o[3], Float:none[3], role = g_role[e];
 	pev(e, pev_origin, o);
-	if ((role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || (role == SA_R_DRIVE && e > g_maxplayers)) && !(e <= g_maxplayers && st_vehicle_seat(e)) && unstick(e, i, side, now, home))
+	if ((role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_SECOND || (role == SA_R_DRIVE && e > g_maxplayers)) && !(e <= g_maxplayers && st_vehicle_seat(e)) && unstick(e, i, side, now, home))
 	{
 		return false;
 	}
@@ -3229,8 +3394,38 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 			}
 			return attack_with(side, e, i, f);
 		}
+		case SA_R_SECOND:
+		{
+			if (!g_2zone[side])
+			{
+				return false;
+			}
+			return attack_zone(side, e, i, SA_F_SECOND + side - 1, g_2zone[side], g_2at[side]);
+		}
 	}
 	return false;
+}
+
+/// One man's (or driver's) part in the attack on a zone: the enemy's buildings that bar it, then the zone.
+bool:attack_zone(side, e, i, f, z, const Float:where[3])
+{
+	new Float:at[3], ent, bars = st_zone_barring(z, side, 0, ent);
+	at = where;
+	if (bars > 1 && i % 4 == 3)
+	{
+		st_zone_barring(z, side, 1, ent);   // every fourth at the next one
+	}
+	if (ent > 0 && pev_valid(ent) && st_zone_defenders(z) <= 0)
+	{
+		new s, order, Float:pt[3], groups;
+		pev(ent, pev_origin, at);
+		if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACK && flat(pt, at) < 300.0)
+		{
+			return false;
+		}
+		return send(e, ST_ORDER_ATTACK, at, ent, f, 1.0);
+	}
+	return send(e, g_role[e] == SA_R_DRIVE ? ST_ORDER_ATTACKMOVE : ST_ORDER_CAPTURE, at, z, f, 300.0);
 }
 
 /// The attack itself, for a man or a driver.
@@ -3242,22 +3437,7 @@ bool:attack_with(side, e, i, f)
 	{
 		case ST_AIT_ZONE:
 		{
-			new ent, bars = st_zone_barring(g_oid[side], side, 0, ent);
-			if (bars > 1 && i % 4 == 3)
-			{
-				st_zone_barring(g_oid[side], side, 1, ent);   // every fourth at the next one
-			}
-			if (ent > 0 && pev_valid(ent) && st_zone_defenders(g_oid[side]) <= 0)
-			{
-				new s, order, Float:pt[3], groups;
-				pev(ent, pev_origin, at);
-				if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACK && flat(pt, at) < 300.0)
-				{
-					return false;
-				}
-				return send(e, ST_ORDER_ATTACK, at, ent, f, 1.0);
-			}
-			return send(e, g_role[e] == SA_R_DRIVE ? ST_ORDER_ATTACKMOVE : ST_ORDER_CAPTURE, at, g_oid[side], f, 300.0);
+			return attack_zone(side, e, i, f, g_oid[side], g_oat[side]);
 		}
 		case ST_AIT_BUILDING, ST_AIT_TRUCK:
 		{

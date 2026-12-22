@@ -411,6 +411,18 @@ stock StAi_OpNext(stage, have, near, start, need, waited, patience, flank, foes)
 	return ST_AIO_NONE;
 }
 
+/// How many men of an attack go against a second zone at the same time (0: nobody). Only when the first attack keeps all it needs and some
+/// over; an easy commander never does it, a normal one with more to spare than a hard one.
+stock StAi_SecondSize(men, need, difficulty)
+{
+	new over = difficulty >= 3 ? 9 : 14;
+	if (difficulty < 2 || men < need + over)
+	{
+		return 0;
+	}
+	return StAi_Min((men - need) / 2 + 1, 9);
+}
+
 /// Whether an operation ended badly (its target's failures count): it went back, or was gone while it attacked.
 stock bool:StAi_OpFailed(was, now)
 {

@@ -75,6 +75,20 @@ test("the force an attack needs grows with the enemy and its failures, never pas
   assert.equal(n({ av: 2 }), 3);
 });
 
+test("a second group goes only when the first attack keeps what it needs, and never for an easy commander", () => {
+  const s = (men, need, d) => R.StAi_SecondSize(men, need, d);
+  assert.equal(s(60, 5, 1), 0);
+  assert.equal(s(13, 5, 3), 0);
+  assert.equal(s(14, 5, 3), 5);
+  assert.equal(s(18, 5, 2), 0);
+  assert.equal(s(19, 5, 2), 8);
+  assert.equal(s(60, 5, 3), 9);
+  for (const d of [2, 3]) for (let need = 3; need <= 30; need++) for (let men = 0; men <= 64; men++) {
+    const n = s(men, need, d);
+    assert.ok(n === 0 || (n >= 5 && men - n >= need), `men ${men} need ${need} difficulty ${d}: ${n}`);
+  }
+});
+
 const next = (stage, o) => R.StAi_OpNext(stage, o.have ?? 10, o.near ?? 0, o.start ?? 10, o.need ?? 8, o.waited ?? 0, o.patience ?? 60, o.flank ?? 0, o.foes ?? 0);
 test("a group waits for its men, goes together, and turns back from a lost fight", () => {
   const { ST_AIO_GATHER: G, ST_AIO_SPLIT: S, ST_AIO_GO: A, ST_AIO_BACK: B, ST_AIO_NONE: N } = R;
