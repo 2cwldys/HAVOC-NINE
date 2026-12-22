@@ -719,9 +719,34 @@ static Vector EyesOf(CBaseEntity *pEnt)
 // h9_ai_sight (h9_weather.sma): how far a player can make out a man through the haze right now, 0 no limit or no such plugin
 static float HazeSight() { return CvarNum("h9_ai_sight", 0); }
 
+// STRATEGY: the vehicles' smoke clouds that hang now, looked for four times a second: bit 32 of an h9_veh_*'s vuser2.y while it is in its smoke
+#define GD_CLOUDS 16
+static Vector s_Clouds[GD_CLOUDS];
+static int s_nClouds;
+static float s_NextClouds;
+static bool Smoked(const Vector &From, const Vector &To)
+{
+	if (!MSHost_Strategy())
+		return false;
+	if (gpGlobals->time >= s_NextClouds || s_NextClouds > gpGlobals->time + 1)
+	{
+		static const char *s_Classes[] = {"h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty"};
+		s_NextClouds = gpGlobals->time + 0.25f;
+		s_nClouds = 0;
+		for (int c = 0; c < 5; c++)
+			for (edict_t *p = FIND_ENTITY_BY_CLASSNAME(NULL, s_Classes[c]); !FNullEnt(p) && s_nClouds < GD_CLOUDS; p = FIND_ENTITY_BY_CLASSNAME(p, s_Classes[c]))
+				if (((int)p->v.vuser2.y & 32) && p->v.iuser3 != 1) // iuser3 1: a wreck
+					s_Clouds[s_nClouds++] = p->v.origin + Vector(0, 0, 50);
+	}
+	for (int i = 0; i < s_nClouds; i++)
+		if (MSGuard_ThroughCloud((const float *)&From, (const float *)&To, (const float *)&s_Clouds[i]))
+			return true;
+	return false;
+}
+
 static bool Sees(const Vector &From, const Vector &To, edict_t *pIgnore)
 {
-	if (MSGuard_InHaze(HazeSight(), (To - From).Length()))
+	if (MSGuard_InHaze(HazeSight(), (To - From).Length()) || Smoked(From, To))
 		return false;
 	TraceResult tr;
 	UTIL_TraceLine(From, To, ignore_monsters, pIgnore, &tr);
@@ -1378,14 +1403,14 @@ static void Steady(soldier_t &S, CMSMonster *pBody)
 	// haze, on every map and whatever it fights (its script takes up whoever hurt it by itself): it walks on, and holds its fire until it sees
 	// something (H9_SHOT_HAZE). Near the limit fewer of its rounds hit
 	float Sight = HazeSight(), Blur = 1;
-	if (Sight > 0 || S.Hazy)
+	if (Sight > 0 || S.Hazy || s_nClouds > 0)
 	{
 		CBaseEntity *pNow = Fighting(pBody) ? pBody->RetrieveEntity(pBody->GetFirstScriptVar("NPCATK_TARGET")) : NULL;
 		float Dist = pNow ? (pNow->pev->origin - pBody->pev->origin).Length() : 0;
 		Blur = MSGuard_HazeBlur(Sight, Dist);
-		pBody->SetScriptVar("H9_SHOT_HAZE", MSGuard_InHaze(Sight, Dist) ? 1 : 0);
+		pBody->SetScriptVar("H9_SHOT_HAZE", MSGuard_InHaze(Sight, Dist) || (pNow && Smoked(pBody->pev->origin + Vector(0, 0, 28), EyesOf(pNow))) ? 1 : 0);
 		pBody->SetScriptVar("H9_SHOT_BLUR", Blur);
-		S.Hazy = Sight > 0;
+		S.Hazy = Sight > 0 || s_nClouds > 0; // once more when it has cleared
 	}
 	if (!MSHost_Strategy())
 		return;

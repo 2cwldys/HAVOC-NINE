@@ -350,9 +350,33 @@ static inline float MSGuard_HazeBlur(float Sight, float Dist)
 	return k < 0 ? 1.0f : k > 1 ? 2.0f : 1.0f + k;
 }
 
+// A VEHICLE'S SMOKE (reTS h9_vehicle.cpp, "h9_veh_act decoy"): for 6 s a cloud round a ground vehicle, that hides whatever is in it or behind it
+#define MSGUARD_CLOUD 210.0f // its radius, about the middle of the vehicle
+static inline bool MSGuard_ThroughCloud(const float *From, const float *To, const float *Cloud)
+{
+	float D[3], C[3], DD = 0, CD = 0;
+	for (int k = 0; k < 3; k++)
+	{
+		D[k] = To[k] - From[k];
+		C[k] = Cloud[k] - From[k];
+		DD += D[k] * D[k];
+		CD += C[k] * D[k];
+	}
+	float t = DD > 0 ? CD / DD : 0, Off = 0;
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	for (int k = 0; k < 3; k++)
+		Off += (C[k] - D[k] * t) * (C[k] - D[k] * t);
+	return Off <= MSGUARD_CLOUD * MSGUARD_CLOUD;
+}
+
 static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 {
 	msguardaim_t E = MSGuard_AimSkill(1), As = MSGuard_AimSkill(3);
+	{
+		const float O[3] = {0, 0, 0}, F[3] = {1000, 0, 0}, Mid[3] = {500, 100, 50}, Side[3] = {500, 220, 0}, Past[3] = {1300, 0, 0}, At[3] = {1100, 0, 0};
+		Check(MSGuard_ThroughCloud(O, F, Mid) && !MSGuard_ThroughCloud(O, F, Side) && !MSGuard_ThroughCloud(O, F, Past) && MSGuard_ThroughCloud(O, F, At) && MSGuard_ThroughCloud(O, F, O),
+			  "guard smoke: what is behind the cloud or in it is hidden, what is beside it or before it is not");
+	}
 	Check(!MSGuard_InHaze(0, 9999) && !MSGuard_InHaze(1500, 1500) && MSGuard_InHaze(1500, 1501), "guard haze: nothing past the sight, 0 no limit");
 	Check(MSGuard_HazeBlur(0, 9999) == 1 && MSGuard_HazeBlur(1500, 800) == 1 && fabs(MSGuard_HazeBlur(1500, 1200) - 1.5f) < 0.01f && MSGuard_HazeBlur(1500, 1600) == 2,
 		  "guard haze: twice as slow and wild at the limit");

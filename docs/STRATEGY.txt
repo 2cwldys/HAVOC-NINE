@@ -2462,6 +2462,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (h9_ai_sight, docs\WEATHER.txt 5c): in clear air that is farther than any of them looks anyway, in a sandstorm it is not. The Radar Mast
     sees through the storm, but a contact on the radar does not let anybody shoot at what is hidden. Artillery and the laser go by their
     spotter, as before.
+  * A ground vehicle's smoke hides too, for bots and soldiers, while it lasts: what stands in the cloud (210 units about the vehicle) and what
+    is behind it. h9_ai_fog 0 does not change that.
 
 14.7 Squads from the Barracks (st_squads.amxx; include\st_squads.inc)
   * The commander orders a SQUAD of st_squad_size (4) msscript faction soldiers of his side (the Strategy window's Units tab, its page

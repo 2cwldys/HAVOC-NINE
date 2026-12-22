@@ -22,6 +22,30 @@ namespace haze
 		return k < 0.0f ? 1.0f : k > 1.0f ? 2.0f : 1.0f + k;
 	}
 
+	constexpr float CLOUD = 210.0f;     // the radius of a ground vehicle's smoke (reTS h9_vehicle.cpp, "h9_veh_act decoy")
+
+	// Whether the line from one point to another passes through a cloud, or begins or ends in it.
+	inline bool throughCloud(const float* pFrom, const float* pTo, const float* pCloud)
+	{
+		float d[3], c[3], dd = 0.0f, cd = 0.0f, off = 0.0f;
+
+		for (int k = 0; k < 3; k++)
+		{
+			d[k] = pTo[k] - pFrom[k];
+			c[k] = pCloud[k] - pFrom[k];
+			dd += d[k] * d[k];
+			cd += c[k] * d[k];
+		}
+
+		float t = dd > 0.0f ? cd / dd : 0.0f;
+		t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+
+		for (int k = 0; k < 3; k++)
+			off += (c[k] - d[k] * t) * (c[k] - d[k] * t);
+
+		return off <= CLOUD * CLOUD;
+	}
+
 	inline float pause(const float fSight, const float fDist)
 	{
 		return (blur(fSight, fDist) - 1.0f) * PAUSE_MOST;

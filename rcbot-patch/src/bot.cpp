@@ -655,6 +655,42 @@ namespace
 	}
 
 	// VEHICLES (CHANGE 31): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
+	// THE VEHICLES' SMOKE (CHANGE 35): a ground vehicle's cloud hides what is in it and behind it for the 6 s that bit 32 of its vuser2.y is
+	// set. Looked for four times a second.
+	bool SmokeBetween(const Vector& vFrom, const Vector& vTo)
+	{
+		static Vector vClouds[16];
+		static int iClouds = 0;
+		static float fNextLook = 0.0f;
+
+		if (fNextLook <= gpGlobals->time || fNextLook > gpGlobals->time + 1.0f)
+		{
+			static const char* const szClasses[] = { "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty" };
+
+			fNextLook = gpGlobals->time + 0.25f;
+			iClouds = 0;
+
+			for (const char* szClass : szClasses)
+			{
+				edict_t* pEnt = nullptr;
+
+				while (iClouds < 16 && (pEnt = UTIL_FindEntityByClassname(pEnt, szClass)) != nullptr)
+				{
+					if ((static_cast<int>(pEnt->v.vuser2.y) & 32) != 0 && pEnt->v.iuser3 != 1)
+						vClouds[iClouds++] = pEnt->v.origin + Vector(0.0f, 0.0f, 50.0f);
+				}
+			}
+		}
+
+		for (int i = 0; i < iClouds; i++)
+		{
+			if (haze::throughCloud(&vFrom.x, &vTo.x, &vClouds[i].x))
+				return true;
+		}
+
+		return false;
+	}
+
 	bool StratIsVehicle(const edict_t* pEnt)
 	{
 		if (pEnt == nullptr || pEnt->free)
@@ -10562,10 +10598,16 @@ float CBot::DistanceFromEdict(const edict_t* pEntity) const
 	return DistanceFrom(EntityOrigin(pEntity));
 }
 
-// Whether the haze hides this from a player where the bot stands, so from the bot too (CHANGE 35).
+// Whether the haze, or on a Strategy map a vehicle's smoke, hides this from a player where the bot stands, so from the bot too (CHANGE 35).
 bool CBot::InHaze(const edict_t* pEntity) const
 {
-	return pEntity != nullptr && haze::hides(HazeSight(), DistanceFromEdict(pEntity));
+	if (pEntity == nullptr)
+		return false;
+
+	if (haze::hides(HazeSight(), DistanceFromEdict(pEntity)))
+		return true;
+
+	return StratOn() && SmokeBetween(GetGunPosition(), EntityOrigin(pEntity));
 }
 
 bool CBot::FVisible(const edict_t* pEntity)

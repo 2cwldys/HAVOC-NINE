@@ -1420,7 +1420,9 @@ units; 0 or no such cvar: no limit, as before. Nothing beyond it is visible to a
 where stock rcbot counts an enemy as seen while the place it last saw him is (it then goes to that place). From 60 percent of the distance on
 the aim's error grows up to twice, and the first shot at a new enemy waits up to 0.6 s. On every map and in every mode. Bots look
 BOT_VIEW_DISTANCE (2048) far at most, so clear air changes nothing.
-Tested: rcbot-patch\test\test_bot_haze.cpp 10 checks, 0 failed; built (MetaMod Release, Win32, toolset v143). Not seen in a game yet.
+On a Strategy map a ground vehicle's smoke (st_smoke; bit 32 of the h9_veh_*'s vuser2.y while it lasts) hides in the same way whatever stands
+within 210 units of it or behind it (haze::throughCloud, SmokeBetween).
+Tested: rcbot-patch\test\test_bot_haze.cpp 16 checks, 0 failed; built (MetaMod Release, Win32, toolset v143). Not seen in a game yet.
 
 ===============================================================================
 REBUILDING

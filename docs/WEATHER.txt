@@ -223,8 +223,9 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    whoever walks off into the haze is lost. From 60 percent of the distance on they need longer for the first shot and miss more, up to twice
    at the limit.
  * One that is shot at out of the haze turns and goes there, and fires once it sees somebody. A contact on the radar does not let it shoot.
- * The distance is the one out under the open sky; indoors, where a player sees less of the weather's fog, the AI is held to it as well.
- * h9_ai_fog 0: they see through it all, as before.
+ * KNOWN WEAKNESS: it is one number for the whole map, the one out under the open sky. Indoors a player sees less of the weather's fog, but the
+   AI is held to the same number, so in thick fog on a roleplay map bots and guards are a little short-sighted in long halls.
+ * h9_ai_fog 0 turns all of it off: the AI sees through haze, as before.
 
 6. TRYING IT OUT
 ----------------
