@@ -659,6 +659,19 @@ stock bool:StAp_AirGoes(bool:gunship, bool:target, bool:clear, hull, men, secs)
 	return men >= 5 || (men >= 3 && secs >= 20) || (men >= 1 && secs >= 45);
 }
 
+/// Whether it is not sent off yet because a person of the side stands beside it, as if to climb in; near: for how many seconds (below 0: nobody).
+/// One who only stands there does not keep it.
+stock bool:StAp_AirHolds(near)
+{
+	return near >= 0 && near < 6;
+}
+
+/// Whether it still stands where it landed, so that a person aboard can get out: down: the seconds since it landed.
+stock bool:StAp_AirLetsOut(people, down)
+{
+	return people > 0 && down < 10;
+}
+
 /// Whether an aircraft that only waits makes room on the Helipad: the next one is built there, and a hurt one is mended there.
 stock bool:StAp_AirParks(bool:onpad, hull, secs)
 {

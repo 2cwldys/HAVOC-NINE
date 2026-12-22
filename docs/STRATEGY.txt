@@ -1824,7 +1824,10 @@ guesses.
   attack goes in, puts them down some 1,500 short of the place and comes back for the next. The gunship hunts an enemy vehicle seen in the
   last 20 seconds, helps where the side is attacked, and flies attack runs where its men attack. Neither leaves while an Anti-Air Tower it
   knows of stands within st_aa_range of the way, and they turn back when one is found. An idle one moves off the pad after 25 seconds.
-  An aircraft with a person aboard is left to him.
+  PERSONS ABOARD. At the stick he has it to himself: the commander leaves it alone, and for 20 seconds after he left the stick. At a gun or in
+  the cabin he flies along: he counts as one of its men and it goes on its next run as ever. It does not leave within 5 seconds of his
+  getting in (any AI pilot, st_units), nor while somebody of the side has just walked up to it (6 seconds at most). A line tells him where it
+  goes, or that there is no attack yet; where the transport lands it stands 10 seconds for him to get out, then flies home, with him if he stayed.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).

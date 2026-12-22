@@ -241,4 +241,11 @@ test("aircraft the AI commander flies: who gets in, when they leave, when they m
   assert.equal(R.StAp_AirParks(true, 100, 25), true);
   assert.equal(R.StAp_AirParks(true, 94, 99), false, "it is being mended");
   assert.equal(R.StAp_AirParks(false, 100, 99), false);
+  assert.equal(R.StAp_AirHolds(-1), false, "nobody stands beside it");
+  assert.equal(R.StAp_AirHolds(0), true);
+  assert.equal(R.StAp_AirHolds(5), true);
+  assert.equal(R.StAp_AirHolds(6), false, "he only stands there");
+  assert.equal(R.StAp_AirLetsOut(1, 9), true);
+  assert.equal(R.StAp_AirLetsOut(1, 10), false);
+  assert.equal(R.StAp_AirLetsOut(0, 0), false, "nobody to wait for");
 });

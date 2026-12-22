@@ -364,6 +364,10 @@ test("an AI pilot who flies: what he does with an order, when he goes home, when
   assert.equal(R.St_FlyWaits(2, 24), true);
   assert.equal(R.St_FlyWaits(2, 25), false);
   assert.equal(R.St_FlyWaits(0, 0), false);
+  assert.equal(R.St_FlySettles(0), true, "a person has just climbed in");
+  assert.equal(R.St_FlySettles(4), true);
+  assert.equal(R.St_FlySettles(5), false);
+  assert.equal(R.St_FlySettles(-1), false, "no person did");
 });
 
 test("a player's own few while the AI commands: at most st_ai_own_orders, near, nobody else's, no guard, nobody in a seat", () => {

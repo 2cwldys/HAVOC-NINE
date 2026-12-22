@@ -196,6 +196,7 @@ new g_losses[3];
 // aircraft (8.11.8): the enemy's Anti-Air Towers it knows, its own aircraft, how many it had, how many it lost lately and when
 new g_aan[ST_SIDES + 1], Float:g_aaat[ST_SIDES + 1][SA_AAS][3], g_vfly[ST_SIDES + 1], g_flown[ST_SIDES + 1], g_flost[ST_SIDES + 1], Float:g_flostat[ST_SIDES + 1];
 new g_ast[ST_VEH_MAX + 1], Float:g_asince[ST_VEH_MAX + 1], Float:g_atold[ST_VEH_MAX + 1], Float:g_apt[ST_VEH_MAX + 1][3];   // an aircraft: ST_AIR_*, since when, when its pilot was last told, where to
+new Float:g_astick[ST_VEH_MAX + 1], Float:g_anear[ST_VEH_MAX + 1], Float:g_aland[ST_VEH_MAX + 1], Float:g_ahello[ST_VEH_MAX + 1], g_apeople[ST_VEH_MAX + 1];   // ... and persons: one last at its stick, one stands beside it since, landed with one aboard at, tell him at, how many are aboard
 new Float:g_avat[ST_SIDES + 1][3], Float:g_avt[ST_SIDES + 1];   // an enemy vehicle on the ground the side saw, and when
 // its men
 new g_un[3], g_ul[3][SA_UNITS], g_uk[3][SA_UNITS];
@@ -3639,22 +3640,77 @@ air_men(side, veh, bool:landed, Float:now, &in, &coming)
 	}
 }
 
-/// An aircraft without a person in it: a pilot, its guns, riders for an attack, and what it flies for.
+/// The persons aboard an aircraft; stick: one of them flies it.
+air_people(veh, &bool:stick)
+{
+	new n = 0;
+	stick = false;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		new seat;
+		if (is_user_alive(p) && !is_user_bot(p) && st_vehicle_seat(p, seat) == veh)
+		{
+			n++;
+			if (seat == 1)
+			{
+				stick = true;
+			}
+		}
+	}
+	return n;
+}
+
+/// One line to the persons aboard an aircraft the AI flies.
+air_tell(side, veh, const fmt[], any:...)
+{
+	new text[160];
+	vformat(text, charsmax(text), fmt, 4);
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_alive(p) && !is_user_bot(p) && st_vehicle_seat(p) == veh)
+		{
+			st_notify(p, ST_NK_VEHICLE, ST_NL_INFO | ST_NF_PERSONAL, side, "AI pilot", "", "%s", text);
+		}
+	}
+}
+
+/// An aircraft with no person at its stick: a pilot, its guns, riders for an attack, and what it flies for. A person at a gun or in the cabin flies
+/// along: he counts as one of its men, hears where it goes, and has time to get in and out on the ground.
 air_job(side, h, ent, type, hull, Float:now)
 {
 	new bool:gunship = type == ST_VEH_GUNSHIP, bool:human, drv = driver_of(side, ent, human);
-	if (human || !ai_flies(side, gunship))
+	new bool:stick, people = air_people(ent, stick);
+	if (people > g_apeople[h])
 	{
-		return;   // a person's: never touched
+		g_ahello[h] = now + 6.0;
+	}
+	g_apeople[h] = people;
+	if (stick)
+	{
+		g_astick[h] = now;
+	}
+	if (stick || !ai_flies(side, gunship))
+	{
+		return;   // a person flies it: never touched
 	}
 	new Float:at[3], Float:height, Float:pad[3], in, coming;
 	pev(ent, pev_origin, at);
 	pev(ent, pev_fuser4, height);
 	new bool:down = height <= 0.0, bool:haspad = air_pad(side, at, pad);
 	air_men(side, ent, down && g_ast[h] != ST_AIR_READY, now, in, coming);
+	in += people;
+	if (!down || !human_near(side, at, 200.0))
+	{
+		g_anear[h] = 0.0;
+	}
+	else if (g_anear[h] <= 0.0)
+	{
+		g_anear[h] = now;
+	}
 	if (!drv)
 	{
-		if (down && coming < 1 && now >= g_vheld[h] && !human_near(side, at, 350.0) && !pev(ent, pev_iuser4))
+		// one who has just left the stick for another seat, or for a moment, may want it back
+		if (down && coming < 1 && (g_astick[h] <= 0.0 || now - g_astick[h] >= 20.0) && now >= g_vheld[h] && !human_near(side, at, 350.0) && !pev(ent, pev_iuser4))
 		{
 			new e = crew_pick(side, at, false, now);
 			if (e && order_to(e, ST_ORDER_DRIVE, at, ent) == ST_ORDER_GIVEN)
@@ -3707,23 +3763,50 @@ air_job(side, h, ent, type, hull, Float:now)
 				set_role(e, SA_R_AIR, ent);
 				g_dtry[e] = now;
 			}
+			if (people > 0 && !target && g_ahello[h] > 0.0 && now >= g_ahello[h])
+			{
+				g_ahello[h] = 0.0;
+				air_tell(side, ent, gunship ? "The AI flies this gunship: it takes off when there is something to attack." : "The AI flies this transport: it takes off with the next attack.");
+			}
+			if (StAp_AirHolds(g_anear[h] > 0.0 ? floatround(now - g_anear[h], floatround_floor) : -1))
+			{
+				return;   // somebody is about to climb in
+			}
 			if (StAp_AirGoes(gunship, target, clear, hull, in, secs))
 			{
 				g_apt[h] = to;
+				g_aland[h] = 0.0;
 				if (order_to(drv, gunship ? ST_ORDER_ATTACKMOVE : ST_ORDER_UNLOAD, to) == ST_ORDER_GIVEN)
 				{
 					g_atold[h] = now;
 					air_stage(h, gunship ? ST_AIR_FIGHT : ST_AIR_DROP, now);
 					ailog(side, "%s %d takes off for %.0f %.0f with %d men and its pilot", gunship ? "gunship" : "transport", ent, to[0], to[1], in);
+					g_ahello[h] = 0.0;
+					new far = floatround(flat(at, to) / 40.0);
+					if (!gunship)
+					{
+						air_tell(side, ent, "We take off for the attack on %s, %d metres. We land short of it: get out there, or stay and fly home.", g_oname[side], far);
+					}
+					else if (g_op[side] == ST_AIO_GO && flat(to, g_oat[side]) < 100.0)
+					{
+						air_tell(side, ent, "We take off to support the attack on %s, %d metres.", g_oname[side], far);
+					}
+					else
+					{
+						air_tell(side, ent, "We take off against the enemy %d metres from here.", far);
+					}
 				}
 			}
 			else if (haspad && hull < 90 && secs >= 30 && flat(at, pad) >= 260.0)
 			{
 				g_atold[h] = now;
 				g_asince[h] = now;
-				order_to(drv, ST_ORDER_UNLOAD, pad);   // to be mended, once somebody else has left it
+				if (order_to(drv, ST_ORDER_UNLOAD, pad) == ST_ORDER_GIVEN)   // to be mended, once somebody else has left it
+				{
+					air_tell(side, ent, "We fly to the Helipad to be repaired.");
+				}
 			}
-			else if (haspad && StAp_AirParks(flat(at, pad) < 260.0, hull, secs) && coming < 1)
+			else if (haspad && StAp_AirParks(flat(at, pad) < 260.0, hull, secs) && coming < 1 && people < 1)
 			{
 				// beside the pad: the next one is made on it
 				new Float:d = floatmax(flat(pad, g_hpos[side]), 1.0);
@@ -3741,6 +3824,16 @@ air_job(side, h, ent, type, hull, Float:now)
 		}
 		case ST_AIR_DROP:
 		{
+			new bool:landed = down && (order == ST_ORDER_HOLD || order == ST_ORDER_NONE);
+			if (landed && people > 0 && g_aland[h] <= 0.0)
+			{
+				g_aland[h] = now;
+				air_tell(side, ent, "We are down short of %s. Get out now, or stay: in 10 seconds we fly home.", g_oname[side]);
+			}
+			if (landed && StAp_AirLetsOut(people, floatround(now - g_aland[h], floatround_floor)))
+			{
+				return;
+			}
 			if (order == ST_ORDER_HOLD || order == ST_ORDER_NONE || secs > 200 || !air_clear(side, at, g_apt[h]))
 			{
 				ailog(side, "transport %d %s, and turns back", ent, down ? "put its group down" : "could not put its group down");
@@ -3810,6 +3903,11 @@ vehicle_job(side, Float:now)
 			g_ast[h] = ST_AIR_READY;
 			g_asince[h] = now;
 			g_atold[h] = 0.0;
+			g_astick[h] = 0.0;
+			g_anear[h] = 0.0;
+			g_aland[h] = 0.0;
+			g_ahello[h] = 0.0;
+			g_apeople[h] = 0;
 		}
 		new Float:stood[3];
 		pev(ent, pev_origin, stood);

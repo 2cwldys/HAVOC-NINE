@@ -172,6 +172,7 @@ new g_gunseat[SU_MAX_UNITS];         // ... in what flies: the seat of the gun i
 // on his way to the pad or stands on it (g_home: the pad's entity; g_homeat since when, g_homein since he stands, g_homearm his rounds, g_homeup when
 // they last grew)
 new g_airk[SU_MAX_UNITS], g_airt[SU_MAX_UNITS], g_airby[SU_MAX_UNITS], Float:g_airp[SU_MAX_UNITS][3], Float:g_airwait[SU_MAX_UNITS];
+new g_gotveh[ST_VEH_MAX + 1], Float:g_gotat[ST_VEH_MAX + 1];   // per vehicle handle: when a person last took a seat in it (which entity that was)
 new g_home[SU_MAX_UNITS], g_homearm[SU_MAX_UNITS], Float:g_homein[SU_MAX_UNITS], Float:g_homeat[SU_MAX_UNITS], Float:g_homeup[SU_MAX_UNITS];
 new g_cv_home;
 new g_park[SU_MAX_UNITS];            // DRIVERS: the vehicle a soldier was seated in as its AI driver, 0 none
@@ -2027,9 +2028,9 @@ fly_go(u, veh)
 		{
 			g_airwait[u] = get_gametime();
 		}
-		if (St_FlyWaits(coming_aboard(veh), floatround(get_gametime() - g_airwait[u], floatround_floor)))
+		if (St_FlyWaits(coming_aboard(veh), floatround(get_gametime() - g_airwait[u], floatround_floor)) || St_FlySettles(person_since(veh)))
 		{
-			return;   // those who were told to get in first
+			return;   // those who were told to get in first; a person who has just climbed in has a few seconds to change his mind
 		}
 	}
 	g_airwait[u] = 0.0;
@@ -2065,6 +2066,28 @@ fly_go(u, veh)
 		log_message("[STRATEGY] flyer %d of side %d: AI pilot %d, order %d, %s to %d %d, %d aboard", veh, g_side[u], g_ent[u], kind,
 			mode == ST_FLY_GO ? "flies" : (mode == ST_FLY_LAND ? "lands near" : (mode == ST_FLY_PAD ? "lands on the pad" : "circles")), x, y, aboard(veh));
 	}
+}
+
+/// A seat of a vehicle was taken (st_vehicles): a person's is remembered, for the AI pilot who is about to leave.
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	new h = st_vehicle_of(ent);
+	if (in && h >= 1 && h <= ST_VEH_MAX && is_user_connected(id) && !is_user_bot(id))
+	{
+		g_gotveh[h] = ent;
+		g_gotat[h] = get_gametime();
+	}
+}
+
+/// Seconds since a person took a seat in a vehicle, -1 nobody has.
+person_since(veh)
+{
+	new h = st_vehicle_of(veh);
+	if (h < 1 || h > ST_VEH_MAX || g_gotveh[h] != veh || g_gotat[h] > get_gametime())
+	{
+		return -1;
+	}
+	return floatround(get_gametime() - g_gotat[h], floatround_floor);
 }
 
 /// How many are in a vehicle: its seats taken and the soldiers who ride.
