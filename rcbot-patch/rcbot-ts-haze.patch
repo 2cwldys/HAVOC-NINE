@@ -1,0 +1,153 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index f6201e60..bd4dbee5 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -64,6 +64,7 @@
+ #include "bot_weapons.h"
+ #include "perceptron.h"
+ #include "bot_visibles.h"
++#include "bot_haze.h"
+ //#include "megahal.h"
+ #include "actionutility.h"
+ #include "bot_objective.h"
+@@ -440,6 +441,23 @@ namespace
+ 		return pCvar != nullptr ? pCvar->value : fDefault;
+ 	}
+ 
++	// THE HAZE (CHANGE 35): h9_ai_sight, from h9_weather.sma once a second: how far a player can make out a man right now through haze,
++	// weather and view distance; 0: no limit, or a server without it. haze:: (bot_haze.h) is the arithmetic
++	float HazeSight()
++	{
++		static float fSight = 0.0f;
++		static float fNextRead = 0.0f;
++
++		// the clock starts again at each map
++		if (fNextRead <= gpGlobals->time || fNextRead > gpGlobals->time + 1.0f)
++		{
++			fNextRead = gpGlobals->time + 0.5f;
++			fSight = MechCvar("h9_ai_sight", 0.0f);
++		}
++
++		return fSight;
++	}
++
+ 	const MechSettings& MechNow()
+ 	{
+ 		// the clock starts again at each map, so a read due far ahead of it is due now
+@@ -10483,7 +10501,8 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
+ 		const float flY = RANDOM_FLOAT(-fleY, fleY);
+ 		const float flZ = RANDOM_FLOAT(-fleZ, fleZ);
+ 
+-		m_vOffsetVector = Vector(flX, flY, flZ);
++		// near the edge of the haze it aims wilder, up to twice (CHANGE 35)
++		m_vOffsetVector = Vector(flX, flY, flZ) * haze::blur(HazeSight(), DistanceFromEdict(pBotEnemy));
+ 
+ 		if (m_bZoom)
+ 			m_vOffsetVector = m_vOffsetVector * 0.5f;
+@@ -10543,10 +10562,28 @@ float CBot::DistanceFromEdict(const edict_t* pEntity) const
+ 	return DistanceFrom(EntityOrigin(pEntity));
+ }
+ 
++// Whether the haze hides this from a player where the bot stands, so from the bot too (CHANGE 35).
++bool CBot::InHaze(const edict_t* pEntity) const
++{
++	return pEntity != nullptr && haze::hides(HazeSight(), DistanceFromEdict(pEntity));
++}
++
+ bool CBot::FVisible(const edict_t* pEntity)
+ {
+ 	// is this edict visible?
+ 
++	if (InHaze(pEntity))
++	{
++		if (pEntity == m_pEnemy)
++		{
++			RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
++			RemoveCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
++			RemoveCondition(BOT_CONDITION_SEE_ENEMY);
++		}
++
++		return false;
++	}
++
+ 	if (pEntity == m_pEnemy)
+ 	{
+ 		UpdateCondition(BOT_CONDITION_SEE_ENEMY_BODY);
+@@ -18565,6 +18602,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
+ 				}
+ 			}
+ 
++			// gone into the haze: it goes where it last saw him, and shoots no more (CHANGE 35)
++			if (InHaze(m_pEnemy))
++				RemoveCondition(BOT_CONDITION_SEE_ENEMY);
++
+ 			if (HasCondition(BOT_CONDITION_SEE_ENEMY))
+ 			{
+ 				// Do attacking stuff in HERE!!!
+@@ -18577,6 +18618,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
+ 				m_pLastEnemy = m_pEnemy;
+ 				m_vLastSeeEnemyPosition.SetVector(vEnemyOrigin);
+ 
++				// near the edge of the haze it needs a moment longer to be sure of him
++				if (gpGlobals->time < m_fFirstSeeEnemyTime + haze::pause(HazeSight(), fEnemyDist))
++					break;
++
+ 				if (m_pCurrentWeapon && m_pCurrentWeapon->IsMelee())
+ 				{
+ 					if (pev->movetype == MOVETYPE_FLY)
+@@ -19342,7 +19387,7 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
+ 
+ 					RememberPosition(vLastEnemyPosition, m_pEnemy, BOT_REMEMBER_LOST_ENEMY);
+ 					// used to check if enemy has just gone out of FOV
+-					if (FVisible(vLastEnemyPosition))
++					if (FVisible(vLastEnemyPosition) && !InHaze(m_pEnemy))
+ 					{
+ 						UpdateCondition(BOT_CONDITION_SEE_ENEMY);
+ 						m_CurrentLookTask = BOT_LOOK_TASK_FACE_ENEMY;
+diff --git a/dlls/bot.h b/dlls/bot.h
+index f71ef00d..e830970a 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -3960,6 +3960,7 @@ public:
+ 	bool HasUpgraded(int iUpgrade) const;
+ 
+ 	bool FVisible(const edict_t* pEntity);
++	bool InHaze(const edict_t* pEntity) const; // the haze hides it from a player, so from the bot (CHANGE 35)
+ 
+ 	bool FVisible(const Vector& vecOrigin) const;
+ 
+diff --git a/dlls/bot_haze.h b/dlls/bot_haze.h
+new file mode 100644
+index 00000000..0652f429
+--- /dev/null
++++ b/dlls/bot_haze.h
+@@ -0,0 +1,29 @@
++// THROUGH HAZE (CHANGE 35): what a player cannot make out a bot does not see either. The number is h9_weather.sma's cvar h9_ai_sight (units, 0
++// no limit); the sums are those of src\include\h9_ai_sight.inc and msscript's guards_calc.h. No engine in here: test\test_bot_haze.cpp.
++#pragma once
++
++namespace haze
++{
++	constexpr float NEAR_SHARE = 0.6f;  // from this share of the sight on a bot is slower and wilder, up to twice at the limit
++	constexpr float PAUSE_MOST = 0.6f;  // seconds more before the first shot at one it has just taken, at the limit
++
++	inline bool hides(const float fSight, const float fDist)
++	{
++		return fSight > 0.0f && fDist > fSight;
++	}
++
++	inline float blur(const float fSight, const float fDist)
++	{
++		if (fSight <= 0.0f)
++			return 1.0f;
++
++		const float k = (fDist - fSight * NEAR_SHARE) / (fSight * (1.0f - NEAR_SHARE));
++
++		return k < 0.0f ? 1.0f : k > 1.0f ? 2.0f : 1.0f + k;
++	}
++
++	inline float pause(const float fSight, const float fDist)
++	{
++		return (blur(fSight, fDist) - 1.0f) * PAUSE_MOST;
++	}
++}

@@ -1410,6 +1410,19 @@ Release, Win32, toolset v143, 536576 bytes, SHA256 39323F7B44FA3A86984922C6CF9B8
 Not seen in a game yet.
 
 ===============================================================================
+CHANGE 35: HAZE HIDES FROM THE BOTS TOO (rcbot-ts-haze.patch)
+===============================================================================
+
+    haze:: (bot_haze.h, new); HazeSight, CBot::InHaze, CBot::FVisible, CBot::GetAimVector, the normal attack in CBot::Think (bot.cpp)
+
+h9_ai_sight (src\h9_weather.sma, once a second) is how far a player can make out a man right now through haze, weather and view distance, in
+units; 0 or no such cvar: no limit, as before. Nothing beyond it is visible to a bot: no enemy is found there, and the one it has is lost, also
+where stock rcbot counts an enemy as seen while the place it last saw him is (it then goes to that place). From 60 percent of the distance on
+the aim's error grows up to twice, and the first shot at a new enemy waits up to 0.6 s. On every map and in every mode. Bots look
+BOT_VIEW_DISTANCE (2048) far at most, so clear air changes nothing.
+Tested: rcbot-patch\test\test_bot_haze.cpp 10 checks, 0 failed; built (MetaMod Release, Win32, toolset v143). Not seen in a game yet.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1446,14 +1459,15 @@ REBUILDING
     git apply rcbot-ts-drive.patch
     git apply rcbot-ts-friendly.patch
     git apply rcbot-ts-blockers.patch
+    git apply rcbot-ts-haze.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty together give, file for file, the source in src\;
+In this order. The thirty-one together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty applied to the working
+apply those to the working tree, without --index (all thirty-one applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty, CHANGE 34 included.
+the build of the first thirty, CHANGE 34 included; CHANGE 35 is not built into it yet.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

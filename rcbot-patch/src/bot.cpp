@@ -64,6 +64,7 @@
 #include "bot_weapons.h"
 #include "perceptron.h"
 #include "bot_visibles.h"
+#include "bot_haze.h"
 //#include "megahal.h"
 #include "actionutility.h"
 #include "bot_objective.h"
@@ -438,6 +439,23 @@ namespace
 		const cvar_t* pCvar = CVAR_GET_POINTER(szName);
 
 		return pCvar != nullptr ? pCvar->value : fDefault;
+	}
+
+	// THE HAZE (CHANGE 35): h9_ai_sight, from h9_weather.sma once a second: how far a player can make out a man right now through haze,
+	// weather and view distance; 0: no limit, or a server without it. haze:: (bot_haze.h) is the arithmetic
+	float HazeSight()
+	{
+		static float fSight = 0.0f;
+		static float fNextRead = 0.0f;
+
+		// the clock starts again at each map
+		if (fNextRead <= gpGlobals->time || fNextRead > gpGlobals->time + 1.0f)
+		{
+			fNextRead = gpGlobals->time + 0.5f;
+			fSight = MechCvar("h9_ai_sight", 0.0f);
+		}
+
+		return fSight;
 	}
 
 	const MechSettings& MechNow()
@@ -10483,7 +10501,8 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
 		const float flY = RANDOM_FLOAT(-fleY, fleY);
 		const float flZ = RANDOM_FLOAT(-fleZ, fleZ);
 
-		m_vOffsetVector = Vector(flX, flY, flZ);
+		// near the edge of the haze it aims wilder, up to twice (CHANGE 35)
+		m_vOffsetVector = Vector(flX, flY, flZ) * haze::blur(HazeSight(), DistanceFromEdict(pBotEnemy));
 
 		if (m_bZoom)
 			m_vOffsetVector = m_vOffsetVector * 0.5f;
@@ -10543,9 +10562,27 @@ float CBot::DistanceFromEdict(const edict_t* pEntity) const
 	return DistanceFrom(EntityOrigin(pEntity));
 }
 
+// Whether the haze hides this from a player where the bot stands, so from the bot too (CHANGE 35).
+bool CBot::InHaze(const edict_t* pEntity) const
+{
+	return pEntity != nullptr && haze::hides(HazeSight(), DistanceFromEdict(pEntity));
+}
+
 bool CBot::FVisible(const edict_t* pEntity)
 {
 	// is this edict visible?
+
+	if (InHaze(pEntity))
+	{
+		if (pEntity == m_pEnemy)
+		{
+			RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
+			RemoveCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
+			RemoveCondition(BOT_CONDITION_SEE_ENEMY);
+		}
+
+		return false;
+	}
 
 	if (pEntity == m_pEnemy)
 	{
@@ -18565,6 +18602,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 				}
 			}
 
+			// gone into the haze: it goes where it last saw him, and shoots no more (CHANGE 35)
+			if (InHaze(m_pEnemy))
+				RemoveCondition(BOT_CONDITION_SEE_ENEMY);
+
 			if (HasCondition(BOT_CONDITION_SEE_ENEMY))
 			{
 				// Do attacking stuff in HERE!!!
@@ -18576,6 +18617,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 
 				m_pLastEnemy = m_pEnemy;
 				m_vLastSeeEnemyPosition.SetVector(vEnemyOrigin);
+
+				// near the edge of the haze it needs a moment longer to be sure of him
+				if (gpGlobals->time < m_fFirstSeeEnemyTime + haze::pause(HazeSight(), fEnemyDist))
+					break;
 
 				if (m_pCurrentWeapon && m_pCurrentWeapon->IsMelee())
 				{
@@ -19342,7 +19387,7 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 
 					RememberPosition(vLastEnemyPosition, m_pEnemy, BOT_REMEMBER_LOST_ENEMY);
 					// used to check if enemy has just gone out of FOV
-					if (FVisible(vLastEnemyPosition))
+					if (FVisible(vLastEnemyPosition) && !InHaze(m_pEnemy))
 					{
 						UpdateCondition(BOT_CONDITION_SEE_ENEMY);
 						m_CurrentLookTask = BOT_LOOK_TASK_FACE_ENEMY;
