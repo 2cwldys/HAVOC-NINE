@@ -241,7 +241,7 @@ public cmd_raid(id, level, cid)
 		pev(ent, pev_origin, at);
 		for (k = 0; p <= get_maxplayers() && k < 4; p++)
 		{
-			if (!is_user_alive(p) || !is_user_bot(p) || p == g_ump[1] || p == g_ump[2] || st_side(p) != 3 - bside)
+			if (!is_user_alive(p) || !is_user_bot(p) || p == g_ump[1] || p == g_ump[2] || !St_IsFoe(bside, st_side(p)))
 			{
 				continue;
 			}
@@ -268,7 +268,7 @@ public cmd_say(id, level, cid)
 	read_argv(1, arg, charsmax(arg));
 	read_argv(2, text, charsmax(text));
 	new side = str_to_num(arg);
-	if (side < 1 || side > 2 || !g_ump[side] || !is_user_connected(g_ump[side]))
+	if (!St_IsSide(side) || !g_ump[side] || !is_user_connected(g_ump[side]))
 	{
 		console_print(id, "[ST AI match] no umpire on that side");
 		return PLUGIN_HANDLED;
@@ -667,7 +667,7 @@ play_count()
 		new owner = st_zone_owner(z), was = g_zwas[z];
 		if (was >= 0 && owner != was)
 		{
-			if (owner == 1 || owner == 2)
+			if (St_IsSide(owner))
 			{
 				g_flips[owner]++;
 			}
@@ -758,7 +758,7 @@ play_count()
 		{
 			continue;
 		}
-		if (g_bwas[b] && !alive && (side == 1 || side == 2))
+		if (g_bwas[b] && !alive && (St_IsSide(side)))
 		{
 			g_lost[side]++;
 			new by = charge_at(3 - side, g_bat[b], now);
@@ -771,7 +771,7 @@ play_count()
 			pev(ent, pev_origin, g_bat[b]);
 			new Float:hp;
 			pev(ent, pev_health, hp);
-			if (kind == ST_BLD_BARRACKS && (side == 1 || side == 2) && hp < g_bhp[b] - 1.0)
+			if (kind == ST_BLD_BARRACKS && (St_IsSide(side)) && hp < g_bhp[b] - 1.0)
 			{
 				g_burn[side][1]++;
 			}
@@ -865,7 +865,7 @@ charge_at(by, const Float:at[3], Float:now)
 
 public st_mark_placed(side, slot, kind, Float:origin[3])
 {
-	if (g_state == TT_PLAY && (side == 1 || side == 2) && kind == ST_MARK_ATTACK)
+	if (g_state == TT_PLAY && (St_IsSide(side)) && kind == ST_MARK_ATTACK)
 	{
 		g_marks[side]++;
 	}
@@ -945,7 +945,7 @@ public st_match_won(winner, reasons)
 
 public st_vehicle_built(ent, side, requester)
 {
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		g_vbuilt[side]++;
 	}
@@ -953,7 +953,7 @@ public st_vehicle_built(ent, side, requester)
 
 public st_vehicle_destroyed(ent, type, side, killer)
 {
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		g_vlost[side]++;
 	}
@@ -1028,7 +1028,7 @@ public fw_post_think(id)
 public ev_death()
 {
 	new k = read_data(1), v = read_data(2), side = v ? st_side(v) : 0;
-	if (g_state == TT_PLAY && (side == 1 || side == 2))
+	if (g_state == TT_PLAY && (St_IsSide(side)))
 	{
 		new why = death_cause(k, v);
 		g_died[side][why]++;
