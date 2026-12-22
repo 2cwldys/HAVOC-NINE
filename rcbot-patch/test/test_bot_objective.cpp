@@ -853,7 +853,10 @@ static void vehicleCases()
 	CHECK(vehSeatRole(VT_BUGGY, 1) == SR_DRIVER && vehSeatRole(VT_BUGGY, 2) == SR_GUNNER && vehSeatRole(VT_BUGGY, 3) == SR_NONE);
 	CHECK(vehSeatRole(VT_ARTY, 2) == SR_ARTY && !vehSeatFires(SR_ARTY));
 	CHECK(vehRange(VT_BUGGY, SR_GUNNER) == VEH_MG_RANGE && vehRoleNow(VT_BUGGY, 1, false) == SR_DRIVER);
-	CHECK(vehArtyFires(8, 1) && !vehArtyFires(8, 0) && !vehArtyFires(0, 3) && !vehArtyFires(8 | 4, 2) && !vehArtyFires(8 | 16, 2));
+	constexpr int SLOT0 = 1 << 16;   // the gunner's target is the mark in slot 0
+	CHECK(vehArtyFires(8, 1, SLOT0, true) && !vehArtyFires(8, 0, SLOT0, true) && !vehArtyFires(0, 3, SLOT0, true) && !vehArtyFires(8 | 4, 2, SLOT0, true) && !vehArtyFires(8 | 16, 2, SLOT0, true));
+	CHECK(!vehArtyFires(8, 1, 0, true) && !vehArtyFires(8, 3, 0xFFFF, true) && !vehArtyFires(8, 3, 3 << 20, true) && vehArtyFires(8, 3, 8 << 16, true));   // CHANGE 40: his own aim is no target
+	CHECK(vehArtyFires(8, 1, 0, false) && !vehArtyFires(8, 0, SLOT0, false) && !vehArtyFires(0, 3, 0, false));   // no designator plugin: any mark, as before
 	// CHANGE 33: a vehicle is an enemy only of the other side's bots, standing and taking damage: never its own side's (the owner's
 	// playtest: "my same team rcbots attack my own vehicles"), never nobody's, never for a bot of no side, never a wreck
 	CHECK(vehIsEnemy(1, 2, false, true) && vehIsEnemy(2, 1, false, true));

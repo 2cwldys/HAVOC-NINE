@@ -89,9 +89,12 @@ namespace objplan
 	// CHANGE 32: whether the artillery's gunner fires now: reTS publishes its state in pev vuser2 (y bits: 4 deploying, 8 deployed,
 	// 16 packing up; z the side's marks it may fire at). Deployed, settled and with a mark: it holds attack, and the piece fires on its
 	// mark whenever the gun is laid and loaded (st_arty_rate), as a human gunner's attack does.
-	inline bool vehArtyFires(const int stateBits, const int marks)
+	// CHANGE 40: and only while one of them is chosen (pev impulse bits 16..19: the gunner's target, its slot + 1; 0 his own aim, which is wherever
+	// the bot happens to look). st_designator.amxx chooses it for the bot, with nobody of its side near the mark. bChosen: that plugin does so
+	// (st_designator and st_designator_bots 1); without it any mark will do, as before.
+	inline bool vehArtyFires(const int stateBits, const int marks, const int packed, const bool bChosen)
 	{
-		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
+		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0 && (!bChosen || ((packed >> 16) & 15) != 0);
 	}
 
 	// CHANGE 33: a vehicle (reTS h9_veh_*: pev team its side, iuser3 set on a wreck) is an enemy of a bot of side mySide only when it

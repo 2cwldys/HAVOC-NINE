@@ -102,6 +102,12 @@ cvar_t bot_ver_cvar = { BOT_VER_CVAR,BOT_VER,FCVAR_SERVER };
 // 1: a TS bot is made no guns of its own choice at a spawn and buys none, it carries what the mode gives it; st_bots.amxx sets it on a
 // Strategy map (CHANGE 37)
 cvar_t bot_kitonly_cvar = { "rcbot_kit_only", "0", 0 };
+// 1: a bot on foot takes the rocket launcher to the other side's vehicles and buildings on a Strategy map (CHANGE 38)
+cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "0", 0 };   // 0 until a run has shown bots use the launcher well
+// 1: a bot throws the frag grenades of its kit on a Strategy map, at men in a group or behind cover (CHANGE 39)
+cvar_t bot_frags_cvar = { "rcbot_st_frags", "0", 0 };       // 0 until a run has shown the new aim good
+// 1: waypoints that a building or a parked vehicle stands on are left out on a Strategy map (CHANGE 42)
+cvar_t bot_wptfree_cvar = { "rcbot_st_wptfree", "0", 0 };   // 0 until a run has shown it
 
 std::FILE* fpMapConfig = nullptr;
 

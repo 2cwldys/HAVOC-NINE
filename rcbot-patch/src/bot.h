@@ -59,6 +59,7 @@
 #include "bot_menu.h"
 #include "bot_weapons.h"
 #include "bot_mech.h"
+#include "bot_frag.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
@@ -3238,6 +3239,10 @@ public:
 	// Mech weapons (rcbot-patch CHANGE 13, bot.cpp, MECH WEAPONS): a bot that carries the M60 and the Mech rocket launcher
 	// alternates between them in a fight, and fires the launcher itself: one press, at the target's feet, led.
 	bool MechPlay() const;
+	// Infantry with the launcher on Strategy's maps (rcbot-patch CHANGE 38, bot.cpp, INFANTRY ROCKETS)
+	bool RocketMan() const;
+	bool RocketReady() const;
+	bool LauncherPlay() const { return RocketMan() || MechPlay(); }
 	void MechThink();
 	bool MechFire();
 	bool MechFit(const edict_t* pEnemy) const;
@@ -3253,6 +3258,16 @@ public:
 
 	// what it knows of its two weapons, and its own clocks for them (reset at each spawn, SpawnInit)
 	mech::State m_Mech;
+
+	// The frag grenade on Strategy's maps (rcbot-patch CHANGE 39, bot.cpp, FRAGS; bot_frag.h has the rule and the arc)
+	bool FragMan() const;
+	void FragThink();
+	void FragWatch();
+	void FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const;
+	bool FragFriendsNear(const Vector& vPlace) const;
+	int FragGroupAt(const Vector& vPlace);
+
+	frag::State m_Frag;
 
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the

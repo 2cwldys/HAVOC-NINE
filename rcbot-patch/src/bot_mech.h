@@ -31,6 +31,8 @@ namespace mech
 		bool ownRl = false;           // and the launcher
 		int clipRl = -1;              // rounds in the launcher, -1 when not known (counted as loaded)
 		int reserveRl = -1;           // spare rounds of its caliber at the last WeaponInfo, -1 when not known
+		unsigned int owned[2] = { 0, 0 };   // every type in the arsenal, a bit each (CHANGE 38)
+		int otherGun = 0;             // the gun last in hand that was not the launcher (CHANGE 38)
 		int wielded = -1;             // type in hand at the last WeaponInfo, -1 since the last ResetHUD
 		float wieldedAt = LONG_AGO;   // when the type in hand last changed
 
@@ -75,24 +77,66 @@ namespace mech
 			}
 		}
 
+		bool owns(const int type) const
+		{
+			return type > 0 && type < 64 && (owned[type >> 5] & (1u << (type & 31))) != 0;
+		}
+
+		// A gun a man on foot goes back to from his launcher: no blade, no grenade, no thrown knife, no tool, not the launcher itself.
+		static bool isGun(const int type)
+		{
+			return type > 0 && type <= 44 && type != 24 && type != 25 && type != 29 && type != 34 && type != 35 && type != 38 && type != WPN_LAUNCHER;
+		}
+
+		// The gun beside the launcher (CHANGE 38): the one it had in hand last, else the best of what it owns, 0 for none. The first in the
+		// list are what a Strategy kit gives beside a launcher: the MG42, the M60, then rifles, then sidearms.
+		int gunBeside() const
+		{
+			if (isGun(otherGun) && owns(otherGun))
+				return otherGun;
+
+			constexpr int BEST[] = { 42, 32, 5, 13, 27, 15, 40, 23, 39, 19, 6, 7, 4, 20, 26, 11, 3, 22, 12, 1 };
+
+			for (const int type : BEST)
+			{
+				if (owns(type))
+					return type;
+			}
+
+			for (int type = 1; type < 45; type++)
+			{
+				if (isGun(type) && owns(type))
+					return type;
+			}
+
+			return 0;
+		}
+
 		bool isMech() const
 		{
 			return own60 && ownRl;
 		}
 
 		// WStatus: the arsenal gained or lost a weapon type.
-		void onWStatus(const int type, const int owned, const int clip)
+		void onWStatus(const int type, const int has, const int clip)
 		{
+			if (type > 0 && type < 64)
+			{
+				const unsigned int bit = 1u << (type & 31);
+
+				owned[type >> 5] = has != 0 ? (owned[type >> 5] | bit) : (owned[type >> 5] & ~bit);
+			}
+
 			if (type == WPN_M60)
 			{
-				own60 = owned != 0;
+				own60 = has != 0;
 
 				if (!own60 && wielded == WPN_M60)
 					wielded = -1;
 			}
 			else if (type == WPN_LAUNCHER)
 			{
-				ownRl = owned != 0;
+				ownRl = has != 0;
 
 				if (ownRl)
 				{
@@ -114,6 +158,9 @@ namespace mech
 		{
 			if (type != wielded)
 				wieldedAt = now;
+
+			if (isGun(type))
+				otherGun = type;
 
 			wielded = type;
 
@@ -173,6 +220,8 @@ namespace mech
 	};
 
 	// The numbers the rule works with. Defaults are the shipped ones; bot.cpp overrides what a cvar sets.
+	constexpr float AUTO_RELOAD_IDLE_MOST = 3.0f;   // AUTO_RELOAD_IDLE below: the longest the game waits before a dry launcher's reload
+
 	struct Tuning
 	{
 		float dwell = 3.0f;           // tsm_bot_mech_dwell: the least seconds between two switches the bot chose itself
@@ -508,6 +557,38 @@ namespace mech
 
 		d.why = W_HOLD;
 		return d;
+	}
+
+	// INFANTRY WITH THE LAUNCHER (CHANGE 38), on Strategy's maps: a bot's launcher is for enemy vehicles and buildings. The rule is the
+	// Mech's, with the gun beside the launcher in the M60's place: these are its numbers. A rifle does next to nothing to armour, so an
+	// emptied launcher stays in hand for its reload while the target is one for it and no man is a nearer threat (menFirst).
+	inline Tuning infantry(const Tuning& mech, const float reload, const float salvo)
+	{
+		Tuning t = mech;
+
+		t.dwell = 1.5f;
+		t.minFire = 320.0f;
+		t.farFactor = 1.05f;
+		t.maxFire = 2400.0f;
+		t.suppressRange = 0.0f;
+		t.groupFactor = 1.0f;
+		t.floorFire = 320.0f;
+		t.settle = 0.3f;
+		t.reloadAssume = salvo + AUTO_RELOAD_IDLE_MOST + std::min(std::max(reload, 0.5f), 30.0f) + 1.5f;
+		t.reloadWait = t.reloadAssume + 1.0f;
+		return t;
+	}
+
+	// Whether a man in sight comes before a vehicle in sight: he is this near, or the launcher cannot answer the vehicle now.
+	inline bool menFirst(const float man, const bool ready)
+	{
+		return !ready || man < 350.0f;
+	}
+
+	// Whether a rocket can hit what moves at this speed: it has to be where it was aimed when the rocket gets there.
+	inline bool hittable(const float dist, const float targetSpeed, const float rocketSpeed)
+	{
+		return targetSpeed * (dist / std::max(rocketSpeed, 100.0f)) <= 700.0f;
 	}
 
 	// The distance within which a shot lands close enough to the aim point to count: a share of the blast radius.

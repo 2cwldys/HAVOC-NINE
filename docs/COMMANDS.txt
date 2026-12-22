@@ -8585,6 +8585,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       choice, it carries its class's kit only.
                                       st_bots sets it on Strategy maps and puts
                                       it back to 0 after them (rcbot_mm.dll)
+ rcbot_st_frags            0          1: bots throw the frags of their kit on
+                                      Strategy maps (rcbot_mm.dll)
+ rcbot_st_rockets          0          1: bots on foot use the rocket launcher
+                                      against vehicles and buildings, and
+                                      st_antiveh gives it to them
+                                      (rcbot_mm.dll)
+ rcbot_st_wptfree          0          1: bots leave out waypoints that a
+                                      building or a parked vehicle stands on
+                                      (rcbot_mm.dll)
  st_empty_reset            60         a match with no person left is
                                       cancelled after this many seconds;
                                       0: never

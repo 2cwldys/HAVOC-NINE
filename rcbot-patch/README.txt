@@ -1459,9 +1459,51 @@ CHANGE 41: NO WAYPOINT BEHIND A WALL (rcbot-ts-offwall.patch)
 A bot under orders that walks off the waypoints (CHANGE 36) took the nearest waypoint within 3000 units, also one behind a wall, and pushed
 into that wall: at the wall of h9_st_rustwater's north base bots let 12 orders go in one test. A waypoint with something steep within the
 first 200 units of the straight way to it is now left out; with none left the bot walks straight to its mark. The log's line says how often.
-CHANGES 38 to 40 (rockets for men on foot, frags, the artillery's gunner) are not in this build.
 Seen on h9_st_rustwater, 2026-12-22, 40 bots on a dedicated server: in 4 minutes under test orders no bot hung at that wall; in a 10 minute
 match of two AI commanders 2 of 433 walks got nowhere (three matches of 11 minutes without it: 116 of 1756; the AI plugins were older there).
+
+===============================================================================
+CHANGE 38: STRATEGY -- ROCKETS FOR MEN ON FOOT (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    mech::infantry (bot_mech.h); CBot::RocketMan, RocketReady, MechThink, MechFire, FindEnemy (bot.cpp); rcbot_st_rockets (dll.cpp)
+
+While rcbot_st_rockets is 1 a bot on foot with the rocket launcher uses it on a Strategy map against the other side's vehicles and
+buildings, never against men, from 320 to 2400 units, with nobody of its side in the line. st_antiveh gives bots the launcher only then.
+Default 0: not tried in a game.
+
+===============================================================================
+CHANGE 39: STRATEGY -- THE FRAG GRENADE (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    frag:: (bot_frag.h, new); CBot::FragThink, FragWatch, FragCaught (bot.cpp); rcbot_st_frags (dll.cpp)
+
+While rcbot_st_frags is 1 a bot on a Strategy map throws the M61 of its kit with the game's quick throw ("ms_ability grenade"), at two men or
+more who stand or walk, or at one who has just gone behind something, 300 to 900 units off, with nobody of its side near the place. It works
+out the whole flight, its own running and the hops on the floor included, and takes the throw that goes off nearest to the place, within 120
+units; only where a wall stands between it and the blast or from 550 units on. Then it runs for cover.
+A first version without the running and the hops was tried on h9_st_rustwater, 2026-12-22 (40 bots, 11 minutes): 31 thrown, they burst 752
+units from the place on average, 6 kills, one bot killed by its own. The aim above replaces it and has not been tried in a game. Default 0.
+Tested: rcbot-patch\test\test_bot_frag.cpp 1803 checks, 0 failed (the flight at most 62 units from the engine's own steps).
+
+===============================================================================
+CHANGE 40: STRATEGY -- THE ARTILLERY'S GUNNER FIRES AT A CHOSEN MARK (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    vehArtyFires (bot_objective.h); the seats' part of CBot::Think (bot.cpp)
+
+While st_designator and st_designator_bots are 1 (st_designator.amxx) a bot at the artillery's gun fires only while that plugin has chosen a mark
+for it. Otherwise it fires as before, as soon as its side has any mark. Tested: test_bot_objective 195 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 42: STRATEGY -- WAYPOINTS SOMETHING STANDS ON (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    WptUnder, WptsUnder, ObjNow (bot.cpp); rcbot_st_wptfree (dll.cpp)
+
+A building put up on a waypoint, or a vehicle parked on it, is solid, and a bot sent there walks into it for good. While rcbot_st_wptfree is 1 such
+a waypoint has rcbot's flag "unreachable", looked at every 5 seconds, until the way is free again. Do not save a map's waypoints
+meanwhile: the flag would go into the file. The log says how many ("[RCBOT WPT]"). Default 0: not tried in a game.
 
 ===============================================================================
 REBUILDING
@@ -1503,14 +1545,15 @@ REBUILDING
     git apply rcbot-ts-haze.patch
     git apply rcbot-ts-offway.patch
     git apply rcbot-ts-offwall.patch
+    git apply rcbot-ts-gadgets.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-three together give, file for file, the source in src\;
+In this order. The thirty-four together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-three applied to the working
+apply those to the working tree, without --index (all thirty-four applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-three, CHANGE 41 included.
+the build of all thirty-four, CHANGE 42 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
