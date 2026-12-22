@@ -124,11 +124,17 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
                                   (objplan::vehIsEnemy: never the bot's own side's, nobody's, a
                                   wreck, or any out of a Strategy match), and a building or a vehicle
                                   never falls to the breakable rules out of one
+  30. rcbot-ts-blockers.patch     CHANGE 34: bots attack the buildings and barricades that keep their
+                                  side out of a zone (their side's bit in iuser4), and the Radar Mast
+                                  (BK_LAST 20)
 
-Size   : 531968 bytes
-SHA256 : 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174
-MD5    : c2b965af159c15d9e04051506eed06a7
-Latest : 2026-12-19, the twenty-nine patches (CHANGE 33, friendly vehicles), MetaMod Release, Win32, toolset v143, under the
+Size   : 536576 bytes
+SHA256 : 39323F7B44FA3A86984922C6CF9B8683688344B8FF3560C9767B6D4C406428A7
+MD5    : a8668be346afe3d852264430dbb1b083
+Latest : 2026-12-21, the thirty patches (CHANGE 34, zone blockers and the Radar Mast), MetaMod Release, Win32, toolset v143,
+         below-normal priority. test_bot_objective 193 checks, 0 failed. Not yet seen in a game.
+         Before it: 531968 bytes, SHA256 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174:
+         2026-12-19, the twenty-nine patches (CHANGE 33, friendly vehicles), MetaMod Release, Win32, toolset v143, under the
          heavy-job lock (rcbot-upstream with rcbot-patch\src laid over its dlls\, in a worktree of its own).
          Before it: the twenty-eight patches (CHANGE 32), 531968 bytes, SHA256
          D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60, MD5 651d9715c577e497ec3db48556c560fa; and before that
