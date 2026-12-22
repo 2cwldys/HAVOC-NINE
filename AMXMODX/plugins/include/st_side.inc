@@ -7,6 +7,9 @@
 //         squads and the barracks guards); blank: msscript's list of the side (arp_h9_models_msr / _ins). msscript wears a model only when
 //         it precached it as the map loaded, so a model named here belongs in that side's arp_h9_models_* list too.
 //         The Mech walker (st_mech_model1 / 2) and its dead pilot (st_mech_pilot1 / 2, blank: the side's first model of the Assault class, tsm_class1) are st_mech's.
+// SIDES 3 AND 4 have the same cvars with 3 and 4 in the name, placeholders as defaults (tsm_team3_name_h9 "Helion Syndicate", tag HEL;
+//         tsm_team4_name_h9 "Verdant Front", tag VRD), and a colour, "red green blue": st_side3_color / st_side4_color (sides 1 and 2 are
+//         blue and red, fixed). Nothing shows them while ST_SIDES is 2; no model of theirs is read or precached then.
 // A mapconfig (ts\mapconfigs\<map>.cfg) may set every one of them for its map. docs\strategy\STRATEGY_ADMIN.txt has an example.
 #if defined _st_side_included
 	#endinput
@@ -14,6 +17,7 @@
 #define _st_side_included
 
 #define ST_SIDES 2   // how many sides fight (four are planned: write loops and arrays with this, not with 2 or "3 - side")
+#define ST_SIDES_MAX 4   // the sides a host can name and dress: their cvars are there whether or not they fight
 
 /// Whether other is a side that fights side. Nobody's (0) and the neutral defenders' (99) are no enemies here.
 stock bool:St_IsEnemy(side, other)
@@ -137,6 +141,10 @@ stock st_side_soldier_model(side, out[], len)
 stock st_class_side_model(cls, side, out[], len)
 {
 	out[0] = EOS;
+	if (side > 2)
+	{
+		return;   // the line names two sides' models only
+	}
 	new key[16], line[512];
 	formatex(key, charsmax(key), "tsm_class%d", cls);
 	get_cvar_string(key, line, charsmax(line));

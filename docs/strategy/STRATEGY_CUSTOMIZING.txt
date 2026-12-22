@@ -28,6 +28,7 @@ Under H9XASH. The Strategy files put their own values back on the next map, so a
   st_mech_pilot1     st_mech_pilot2       the pilot thrown from a wreck
   tsm_class1 .. tsm_class9                the players' class models (each also in mp_teammodels)
   st_neutral_model                        the zones' neutral defenders
+  sides 3 and 4                           the same cvars with 3 and 4; st_side3_color, st_side4_color
 
 Details: STRATEGY_ADMIN.txt, WHAT THE SIDES ARE CALLED AND WEAR.
 

@@ -7,6 +7,7 @@
  *   st_veh_model_<type>      the hull's model for both sides            st_veh_wreck_<type>      the wreck's, for both sides
  *   st_veh_model_<type>1     side 1 alone (over the line above)         st_veh_wreck_<type>1     the same for the wreck, side 1
  *   st_veh_model_<type>2     side 2 alone                               st_veh_wreck_<type>2     side 2
+ *   (3 and 4 likewise, for sides 3 and 4; read only when those sides fight)
  *
  * a path under the game folder, "models/.../x.mdl". Blank is the stock model. (The Mech walker has its own cvars in st_mech.)
  *
@@ -58,7 +59,7 @@
 #define VM_TASK     74210
 #define VM_LINE     480     // a looks line
 
-new const g_suffix[3][] = { "", "1", "2" };
+new const g_suffix[ST_SIDES_MAX + 1][] = { "", "1", "2", "3", "4" };
 new const g_type_key[VM_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli" };
 new const g_stock_model[VM_TYPES + 1][] = { "", "models/h9/strategy/st_tank.mdl", "models/h9/strategy/st_apc.mdl", "models/h9/strategy/st_truck.mdl",
 	"models/h9/strategy/st_buggy.mdl", "models/h9/strategy/st_arty.mdl", "models/h9/strategy/st_heli.mdl" };
@@ -75,8 +76,8 @@ new g_look_type[VM_LOOKS], g_look_name[VM_LOOKS][24], g_look_path[VM_LOOKS][VM_P
 new g_ok_n;
 new g_ok_path[VM_MAX][VM_PATH];       // the models that passed and were precached
 new g_ok_type[VM_MAX];                 // the type of a hull, 0 a wreck
-new g_cv_model[VM_TYPES + 1][ST_SIDES + 1];      // st_veh_model_<type>, ...1, ...2
-new g_cv_wreck[VM_TYPES + 1][ST_SIDES + 1];
+new g_cv_model[VM_TYPES + 1][ST_SIDES_MAX + 1];  // st_veh_model_<type>, ...1 .. ...4
+new g_cv_wreck[VM_TYPES + 1][ST_SIDES_MAX + 1];
 
 public plugin_precache()
 {
@@ -109,6 +110,11 @@ public plugin_precache()
 		if (!type)
 		{
 			server_print("[ST VMOD] %s: no such vehicle type (tank apc truck buggy arty heli); ignored", key);
+			continue;
+		}
+		// (only the sides in play are precached: a line for a side that does not fight is left alone)
+		if (key_side(key) > ST_SIDES)
+		{
 			continue;
 		}
 		check_and_precache(key, value, type, wreck);
@@ -174,6 +180,13 @@ bool:listed(const path[])
 	return false;
 }
 
+/// The side a model cvar's name ends in ("st_veh_model_tank2" -> 2), 0 for both sides' line.
+key_side(const key[])
+{
+	new c = key[strlen(key) - 1];
+	return isdigit(c) ? c - '0' : 0;
+}
+
 /// The type a cvar's name carries ("st_veh_model_tank2" -> 1), 0 for none.
 key_type(const key[])
 {
@@ -189,7 +202,7 @@ key_type(const key[])
 			formatex(prefix, charsmax(prefix), "st_veh_model_%s", g_type_key[t]);
 		}
 		new len = strlen(prefix);
-		if (equal(key, prefix, len) && (key[len] == 0 || ((key[len] == '1' || key[len] == '2') && key[len + 1] == 0)))
+		if (equal(key, prefix, len) && (key[len] == 0 || (key[len] >= '1' && key[len] <= '0' + ST_SIDES_MAX && key[len + 1] == 0)))
 		{
 			return t;
 		}
@@ -498,7 +511,7 @@ public plugin_init()
 	for (new t = 1; t <= VM_TYPES; t++)
 	{
 		new name[48];
-		for (new s = 0; s < ST_SIDES + 1; s++)
+		for (new s = 0; s < ST_SIDES_MAX + 1; s++)
 		{
 			formatex(name, charsmax(name), "st_veh_model_%s%s", g_type_key[t], g_suffix[s]);
 			g_cv_model[t][s] = register_cvar(name, "");

@@ -504,6 +504,17 @@ public plugin_init()
 	register_cvar("tsm_team2_tag_h9", "");   // side 2's short tag; blank: the capitals of its name, or its first four letters
 	register_cvar("st_side1_model", "");     // the player model of side 1's squad and barracks soldiers (folder of models/player or a .mdl path); blank: msscript's list
 	register_cvar("st_side2_model", "");     // the player model of side 2's squad and barracks soldiers; blank: msscript's list
+	// the same for sides 3 and 4, placeholders a host replaces (ST_SIDES_MAX; nothing shows them while two sides fight)
+	register_cvar("tsm_team3_name", "");
+	register_cvar("tsm_team3_name_h9", "Helion Syndicate");
+	register_cvar("tsm_team3_tag_h9", "HEL");
+	register_cvar("st_side3_model", "");
+	register_cvar("st_side3_color", "230 184 40");   // yellow: "red green blue"
+	register_cvar("tsm_team4_name", "");
+	register_cvar("tsm_team4_name_h9", "Verdant Front");
+	register_cvar("tsm_team4_tag_h9", "VRD");
+	register_cvar("st_side4_model", "");
+	register_cvar("st_side4_color", "70 170 60");   // green: "red green blue"
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");

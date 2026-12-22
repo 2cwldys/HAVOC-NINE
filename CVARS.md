@@ -958,7 +958,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_mech
 
-`src/st_mech.sma`. Config: `ts_strategy.cfg`. 12 cvars.
+`src/st_mech.sma`. Config: `ts_strategy.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -968,8 +968,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mech_m60` | `200` | a new walker's M60 rounds beside the 100 in the gun |
 | `st_mech_model1` | (empty) | Side 1's Mech walker model (a folder of models\player, read as the map loads). |
 | `st_mech_model2` | (empty) | Side 2's Mech walker model, as side 1's. |
+| `st_mech_model3` | (empty) | Side 3's Mech walker model; empty: the neutral walker. No effect while two sides play. |
+| `st_mech_model4` | (empty) | Side 4's, as side 3's. |
 | `st_mech_pilot1` | (empty) | Side 1's dead Mech pilot's model. |
 | `st_mech_pilot2` | (empty) | Side 2's dead Mech pilot's model. |
+| `st_mech_pilot3` | (empty) | Side 3's dead Mech pilot's model. No effect while two sides play. |
+| `st_mech_pilot4` | (empty) | Side 4's dead Mech pilot's model. No effect while two sides play. |
 | `st_mech_reach` | `96` | how near a walker the use key climbs in |
 | `st_mech_resist` | `0.25` | the share of a hit a walker takes (8.5: the Mech's 75 percent off) |
 | `st_mech_rockets` | `12` | a new walker's rockets |
@@ -1229,7 +1233,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vmod
 
-`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 42 cvars.
+`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 66 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1242,39 +1246,63 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_model_apc` | (empty) | the apc's model, both sides |
 | `st_veh_model_apc1` | (empty) | the apc's model, side 1 alone |
 | `st_veh_model_apc2` | (empty) | the apc's model, side 2 alone |
+| `st_veh_model_apc3` | (empty) | the apc's model, side 3 alone (when it plays) |
+| `st_veh_model_apc4` | (empty) | the apc's model, side 4 alone (when it plays) |
 | `st_veh_model_arty` | (empty) | the arty's model, both sides |
 | `st_veh_model_arty1` | (empty) | the arty's model, side 1 alone |
 | `st_veh_model_arty2` | (empty) | the arty's model, side 2 alone |
+| `st_veh_model_arty3` | (empty) | the arty's model, side 3 alone (when it plays) |
+| `st_veh_model_arty4` | (empty) | the arty's model, side 4 alone (when it plays) |
 | `st_veh_model_buggy` | (empty) | the buggy's model, both sides |
 | `st_veh_model_buggy1` | (empty) | the buggy's model, side 1 alone |
 | `st_veh_model_buggy2` | (empty) | the buggy's model, side 2 alone |
+| `st_veh_model_buggy3` | (empty) | the buggy's model, side 3 alone (when it plays) |
+| `st_veh_model_buggy4` | (empty) | the buggy's model, side 4 alone (when it plays) |
 | `st_veh_model_heli` | (empty) | the heli's model, both sides |
 | `st_veh_model_heli1` | (empty) | the heli's model, side 1 alone |
 | `st_veh_model_heli2` | (empty) | the heli's model, side 2 alone |
+| `st_veh_model_heli3` | (empty) | the heli's model, side 3 alone (when it plays) |
+| `st_veh_model_heli4` | (empty) | the heli's model, side 4 alone (when it plays) |
 | `st_veh_model_tank` | (empty) | the tank's model, both sides |
 | `st_veh_model_tank1` | (empty) | the tank's model, side 1 alone |
 | `st_veh_model_tank2` | (empty) | the tank's model, side 2 alone |
+| `st_veh_model_tank3` | (empty) | the tank's model, side 3 alone (when it plays) |
+| `st_veh_model_tank4` | (empty) | the tank's model, side 4 alone (when it plays) |
 | `st_veh_model_truck` | (empty) | the truck's model, both sides |
 | `st_veh_model_truck1` | (empty) | the truck's model, side 1 alone |
 | `st_veh_model_truck2` | (empty) | the truck's model, side 2 alone |
+| `st_veh_model_truck3` | (empty) | the truck's model, side 3 alone (when it plays) |
+| `st_veh_model_truck4` | (empty) | the truck's model, side 4 alone (when it plays) |
 | `st_veh_wreck_apc` | (empty) | the apc's wreck model, both sides |
 | `st_veh_wreck_apc1` | (empty) | the apc's wreck model, side 1 alone |
 | `st_veh_wreck_apc2` | (empty) | the apc's wreck model, side 2 alone |
+| `st_veh_wreck_apc3` | (empty) | the apc's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_apc4` | (empty) | the apc's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_arty` | (empty) | the arty's wreck model, both sides |
 | `st_veh_wreck_arty1` | (empty) | the arty's wreck model, side 1 alone |
 | `st_veh_wreck_arty2` | (empty) | the arty's wreck model, side 2 alone |
+| `st_veh_wreck_arty3` | (empty) | the arty's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_arty4` | (empty) | the arty's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_buggy` | (empty) | the buggy's wreck model, both sides |
 | `st_veh_wreck_buggy1` | (empty) | the buggy's wreck model, side 1 alone |
 | `st_veh_wreck_buggy2` | (empty) | the buggy's wreck model, side 2 alone |
+| `st_veh_wreck_buggy3` | (empty) | the buggy's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_buggy4` | (empty) | the buggy's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_heli` | (empty) | the heli's wreck model, both sides |
 | `st_veh_wreck_heli1` | (empty) | the heli's wreck model, side 1 alone |
 | `st_veh_wreck_heli2` | (empty) | the heli's wreck model, side 2 alone |
+| `st_veh_wreck_heli3` | (empty) | the heli's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_heli4` | (empty) | the heli's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_tank` | (empty) | the tank's wreck model, both sides |
 | `st_veh_wreck_tank1` | (empty) | the tank's wreck model, side 1 alone |
 | `st_veh_wreck_tank2` | (empty) | the tank's wreck model, side 2 alone |
+| `st_veh_wreck_tank3` | (empty) | the tank's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_tank4` | (empty) | the tank's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_truck` | (empty) | the truck's wreck model, both sides |
 | `st_veh_wreck_truck1` | (empty) | the truck's wreck model, side 1 alone |
 | `st_veh_wreck_truck2` | (empty) | the truck's wreck model, side 2 alone |
+| `st_veh_wreck_truck3` | (empty) | the truck's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_truck4` | (empty) | the truck's wreck model, side 4 alone (when it plays) |
 
 #### st_zones
 
@@ -1695,7 +1723,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 67 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 77 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1767,6 +1795,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |
 | `tsm_team2_tag_h9` | (empty) | Side 2's short tag, as side 1's. |
+| `tsm_team3_name` | (empty) | Side 3's name, used when the next is empty. No effect while two sides play. |
+| `tsm_team3_name_h9` | `Helion Syndicate` | Side 3's name (a placeholder a host replaces). No effect while two sides play. |
+| `tsm_team3_tag_h9` | `HEL` | Side 3's short tag; "" the capitals of its name. No effect while two sides play. |
+| `st_side3_model` | (empty) | Side 3's soldier model, as side 1's. No effect while two sides play. |
+| `st_side3_color` | `230 184 40` | Side 3's colour, "red green blue" (yellow). Nothing draws it yet. |
+| `tsm_team4_name` | (empty) | Side 4's name, used when the next is empty. No effect while two sides play. |
+| `tsm_team4_name_h9` | `Verdant Front` | Side 4's name (a placeholder a host replaces). No effect while two sides play. |
+| `tsm_team4_tag_h9` | `VRD` | Side 4's short tag; "" the capitals of its name. No effect while two sides play. |
+| `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
+| `st_side4_color` | `70 170 60` | Side 4's colour, "red green blue" (green). Nothing draws it yet. |
 
 #### ts_survival
 
