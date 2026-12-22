@@ -610,7 +610,11 @@ pick_leaver()
 		if (St_IsSide(side))
 		{
 			mine = count[side];
-			other = count[3 - side];
+			// against the smallest of the other sides
+			for (new foe = St_NextFoe(side, 0), first = foe; foe; foe = St_NextFoe(side, foe))
+			{
+				other = (foe == first) ? count[foe] : min(other, count[foe]);
+			}
 		}
 		new score = St_BotLeaveScore(side, mine, other, (g_have_st && st_vehicle_seat(id, seat) > 0) ? 1 : 0, is_user_alive(id) ? 1 : 0);
 		if (score > bests)
