@@ -546,7 +546,7 @@ flags_now()
 zone_state(z)
 {
 	new owner = st_zone_owner(z);
-	if (owner < 0 || owner > 2)
+	if (owner < 0 || owner > ST_SIDES)
 	{
 		owner = 0;
 	}
@@ -562,7 +562,7 @@ zone_state(z)
 		}
 		pev(r, pev_fuser2, ringProg);
 	}
-	if (taker < 0 || taker > 2 || taker == owner)
+	if (taker < 0 || taker > ST_SIDES || taker == owner)
 	{
 		taker = 0;
 	}
@@ -593,7 +593,7 @@ zone_state(z)
 node_state(n)
 {
 	new owner = st_node_owner(n);
-	if (owner < 0 || owner > 2)
+	if (owner < 0 || owner > ST_SIDES)
 	{
 		owner = 0;
 	}
@@ -610,7 +610,7 @@ node_state(n)
 		if (zone > 0)
 		{
 			new zo = st_zone_owner(zone), zt = st_zone_taker(zone);
-			if (zo == 3 - owner || zt == 3 - owner)
+			if (St_IsFoe(owner, zo) || St_IsFoe(owner, zt))
 			{
 				nst = 2;
 			}
@@ -711,7 +711,7 @@ building_state(b, &ent)
 {
 	new side, kind, bool:alive, bool:ready;
 	ent = 0;
-	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > 2)
+	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || !St_IsSide(side))
 	{
 		return 0;
 	}
@@ -856,7 +856,7 @@ cond_of(b, &side)
 {
 	new ent, kind, bool:alive, bool:ready;
 	side = 0;
-	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > 2 || ent <= 0 || !pev_valid(ent))
+	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || !St_IsSide(side) || ent <= 0 || !pev_valid(ent))
 	{
 		return 0;
 	}
@@ -884,7 +884,7 @@ cond_of(b, &side)
 /// The side's buildings' conditions: to a player all of them, or (id 0) to the whole side those that changed since they were last sent.
 send_conds(id, side, bool:all)
 {
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -1122,7 +1122,7 @@ changed_buildings()
 send_units(id)
 {
 	new side = g_side[id];
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return; // a spectator: the zones and nodes alone
 	}
@@ -1148,7 +1148,7 @@ send_units(id)
 		{
 			kind = (p == commander) ? UNIT_COMMANDER : UNIT_MATE;
 		}
-		else if (ps == 3 - side && g_seen[p] >= 0.0 && now - g_seen[p] <= hold)
+		else if (St_IsFoe(side, ps) && g_seen[p] >= 0.0 && now - g_seen[p] <= hold)
 		{
 			kind = UNIT_ENEMY;
 		}
@@ -1429,7 +1429,7 @@ spot_player(e, Float:now)
 		return;
 	}
 	new side = side_of(e);
-	if ((side != 1 && side != 2) || !shown(e))
+	if ((!St_IsSide(side)) || !shown(e))
 	{
 		return;
 	}
@@ -1480,7 +1480,7 @@ spot_objects()
 	for (new h = 1; h <= vmost; h++)
 	{
 		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
-		if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive || (vside != 1 && vside != 2) || !pev_valid(ent))
+		if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive || (!St_IsSide(vside)) || !pev_valid(ent))
 		{
 			continue;
 		}
@@ -1562,7 +1562,7 @@ mast_sweep(Float:now)
 			continue;
 		}
 		new ps = side_of(p);
-		if (ps != 1 && ps != 2)
+		if (!St_IsSide(ps))
 		{
 			continue;
 		}
@@ -1576,7 +1576,7 @@ mast_sweep(Float:now)
 	for (new h = 1; h <= vmost; h++)
 	{
 		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
-		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && (vside == 1 || vside == 2) && pev_valid(ent))
+		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && (St_IsSide(vside)) && pev_valid(ent))
 		{
 			pev(ent, pev_origin, at);
 			if (mast_covers(3 - vside, at))
@@ -1619,7 +1619,7 @@ list_hostiles()
 	while ((e = engfunc(EngFunc_FindEntityByString, e, "noise1", "ms_guard")) > 0)
 	{
 		new team = pev(e, pev_team);
-		if (team == 1 || team == 2 || team == 99)
+		if (St_IsSide(team) || team == 99)
 		{
 			add_hostile(e, team == 99 ? ST_HOS_NEUTRAL : team);
 		}
@@ -1725,7 +1725,7 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 		return FMRES_IGNORED;
 	}
 	new side = g_fside[host];
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return FMRES_IGNORED;
 	}
@@ -1737,9 +1737,9 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 	new bool:hide = false;
 	if (who >= 1 && who <= get_maxplayers())
 	{
-		hide = who != host && g_fside[who] == 3 - side && !(g_seen[who] >= 0.0 && get_gametime() - g_seen[who] <= get_pcvar_float(g_cv_spot_hold));
+		hide = who != host && St_IsFoe(side, g_fside[who]) && !(g_seen[who] >= 0.0 && get_gametime() - g_seen[who] <= get_pcvar_float(g_cv_spot_hold));
 	}
-	else if (who > 0 && who < sizeof g_veh_side && g_veh_side[who] == 3 - side)
+	else if (who > 0 && who < sizeof g_veh_side && St_IsFoe(side, g_veh_side[who]))
 	{
 		new h = g_veh_of[who];
 		hide = !(g_vseen[h][side] > 0.0 && get_gametime() - g_vseen[h][side] <= get_pcvar_float(g_cv_spot_hold));
@@ -1761,12 +1761,12 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 public nat_side_sees(plugin, params)
 {
 	new side = get_param(1), p = get_param(2);
-	if ((side == 1 || side == 2) && p > get_maxplayers() && p < ENT_MAX && pev_valid(p))
+	if ((St_IsSide(side)) && p > get_maxplayers() && p < ENT_MAX && pev_valid(p))
 	{
 		// an AI soldier (or a mutant), as the radar and the command view show it
 		return (g_hcode[p] == side || (St_Hostile(g_hcode[p], side) && g_hseen[p][side - 1] > 0.0 && get_gametime() - g_hseen[p][side - 1] <= get_pcvar_float(g_cv_spot_hold))) ? 1 : 0;
 	}
-	if ((side != 1 && side != 2) || p < 1 || p >= MAX_SLOTS || !is_user_alive(p))
+	if ((!St_IsSide(side)) || p < 1 || p >= MAX_SLOTS || !is_user_alive(p))
 	{
 		return 0;
 	}
@@ -1775,13 +1775,13 @@ public nat_side_sees(plugin, params)
 	{
 		return 1;
 	}
-	return (ps == 3 - side && g_seen[p] >= 0.0 && get_gametime() - g_seen[p] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
+	return (St_IsFoe(side, ps) && g_seen[p] >= 0.0 && get_gametime() - g_seen[p] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
 }
 
 public nat_side_sees_vehicle(plugin, params)
 {
 	new side = get_param(1), h = get_param(2);
-	if ((side != 1 && side != 2) || h < 1 || h > ST_VEH_MAX)
+	if ((!St_IsSide(side)) || h < 1 || h > ST_VEH_MAX)
 	{
 		return 0;
 	}
@@ -1796,7 +1796,7 @@ public nat_side_sees_vehicle(plugin, params)
 public nat_side_knows_building(plugin, params)
 {
 	new side = get_param(1), b = get_param(2);
-	if ((side != 1 && side != 2) || b < 1 || b > MAX_BUILD)
+	if ((!St_IsSide(side)) || b < 1 || b > MAX_BUILD)
 	{
 		return 0;
 	}
@@ -1811,5 +1811,5 @@ public nat_side_knows_building(plugin, params)
 public nat_side_knows_truck(plugin, params)
 {
 	new side = get_param(1);
-	return ((side == 1 || side == 2) && (g_truck_known & (1 << side))) ? 1 : 0;
+	return ((St_IsSide(side)) && (g_truck_known & (1 << side))) ? 1 : 0;
 }
