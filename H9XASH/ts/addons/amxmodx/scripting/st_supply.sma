@@ -1927,8 +1927,12 @@ crates_tick()
 			set_pev(g_crate[c], pev_rendermode, kRenderTransTexture);
 			set_pev(g_crate[c], pev_renderamt, 255.0);
 		}
-		new other = 3 - g_cr_side[c];
-		if (g_cr_seen[c] & (1 << other))
+		new others = 0;
+		for (new foe = St_NextFoe(g_cr_side[c], 0); foe; foe = St_NextFoe(g_cr_side[c], foe))
+		{
+			others |= 1 << foe;
+		}
+		if ((g_cr_seen[c] & others) == others)
 		{
 			continue;
 		}
@@ -1937,7 +1941,7 @@ crates_tick()
 		o[2] += 24.0;
 		if (enemy_by(g_cr_side[c], o, SP_CRATE_SEE, true))
 		{
-			g_cr_seen[c] |= 1 << other;
+			g_cr_seen[c] |= others;
 		}
 	}
 }
