@@ -1,0 +1,591 @@
+/*
+ * st_aiplan.inc -- STRATEGY: the AI commander's plan (st_aicmdr.sma): the phase of the match, what is built next and why, what is researched, the
+ * jobs that are filled before anybody goes to fight, and what lies in the way of spending. Arithmetic only (tools\strategy\st_aiplan.test.mjs
+ * runs these rules as they stand here). docs\STRATEGY.txt 8.21.
+ *
+ * GPLv3 (src\LICENSE-GPLV3.txt).
+ */
+#if defined _st_aiplan_included
+	#endinput
+#endif
+#define _st_aiplan_included
+
+#define ST_AIDLE  3000        // above this its credits must turn into something
+
+#define ST_PH_NONE     0
+#define ST_PH_OPENING  1   // barracks, two refineries, armory, lab; the nearest zones
+#define ST_PH_ECONOMY  2   // refineries, Logistics Management, a Supply Depot, the factory, a tower at each way in, the radar mast
+#define ST_PH_ARMY     3   // vehicles, research against what the enemy shows, the attacks
+#define ST_PH_FINISH   4   // the Lance and everybody
+
+/**
+ * The phase now. It goes back when what a phase stands on is lost.
+ *   was        the phase until now         minutes   into the match
+ *   barracks, refineries, labs, factories, depots   its finished ones (depots: Supply Depots)
+ *   supplies   whether the match has them (st_supply)        ours, theirs   zones held         credits   its pool
+ */
+stock StAp_Phase(was, minutes, barracks, refineries, labs, factories, depots, bool:supplies, ours, theirs, credits)
+{
+	if (barracks < 1 || refineries < 1)
+	{
+		return ST_PH_OPENING;
+	}
+	if ((labs < 1 || refineries < 2) && minutes < 8)
+	{
+		return ST_PH_OPENING;
+	}
+	if (factories < 1 || labs < 1 || (supplies && depots < 1) || (refineries < 3 && minutes < 12))
+	{
+		return ST_PH_ECONOMY;
+	}
+	if (was == ST_PH_FINISH && ours >= theirs)
+	{
+		return ST_PH_FINISH;      // it goes on until the enemy holds more
+	}
+	if (minutes >= 10 && ours >= theirs + 2)
+	{
+		return ST_PH_FINISH;
+	}
+	if (minutes >= 18 && ours >= theirs && credits >= 8000)
+	{
+		return ST_PH_FINISH;
+	}
+	if (minutes >= 35 && ours >= theirs)
+	{
+		return ST_PH_FINISH;
+	}
+	return ST_PH_ARMY;
+}
+
+/* ---- what is built next --------------------------------------------------------------------------------------------------------------------- */
+
+#define ST_APW_BARRACKS   1    // the numbers of st_aicmdr.inc's ST_AIW_*, and the Supply Depot
+#define ST_APW_REFINERY   2
+#define ST_APW_ARMORY     3
+#define ST_APW_TOWER      4
+#define ST_APW_LAB        5
+#define ST_APW_FACTORY    6
+#define ST_APW_DEPOT      7
+#define ST_APW_FORWARD    8
+#define ST_APW_BARRICADE  9
+#define ST_APW_RADAR      10
+#define ST_APW_SUPPLY     11
+#define ST_APW_AATOWER    12
+
+/**
+ * How much the side wants a building now, 0 not at all; the highest is built (or saved for) next.
+ *   have, cap    how many stand (frames too), how many it may have (0: no cap)       phase   ST_PH_*
+ *   barracks, refineries, factories   its finished ones       nodes   free nodes it can build a refinery on now
+ *   danger       0 to 100       vehicles   it has      credits   its pool
+ *   logistics    Logistics Management is done (and supplies are on)      store   its home stock, per cent of what it holds
+ *   bare         outlying barracks and factories with no Supply Depot in reach        held   a zone it holds is farther forward than its foremost barracks
+ */
+stock StAp_Build(want, have, cap, phase, barracks, refineries, factories, nodes, danger, vehicles, credits, bool:logistics, store, bare, bool:held)
+{
+	if (cap > 0 && have >= cap)
+	{
+		return 0;
+	}
+	new rich = StAp_Min((credits) / 3000, 6);
+	switch (want)
+	{
+		case ST_APW_BARRACKS:
+		{
+			if (have < 1)
+			{
+				return 1000;       // without one nobody comes back
+			}
+			return (have < 2 && phase >= ST_PH_ARMY) ? 330 : 0;
+		}
+		case ST_APW_REFINERY:
+		{
+			if (nodes < 1)
+			{
+				return 0;
+			}
+			if (have < 1)
+			{
+				return 950;
+			}
+			if (have < 2)
+			{
+				return 740;
+			}
+			return have < 5 ? 700 : 480;
+		}
+		case ST_APW_ARMORY:
+		{
+			return (have < 1 && barracks > 0) ? 780 : 0;
+		}
+		case ST_APW_LAB:
+		{
+			return (have < 1 && refineries > 0) ? 760 : 0;
+		}
+		case ST_APW_SUPPLY:
+		{
+			if (!logistics || barracks < 1)
+			{
+				return 0;
+			}
+			if (have < 1)
+			{
+				return store < 60 ? 940 : 860;     // nothing else makes a supply
+			}
+			return bare > 0 ? 640 : 0;
+		}
+		case ST_APW_FACTORY:
+		{
+			if (barracks < 1 || refineries < 2)
+			{
+				return 0;
+			}
+			if (have < 1)
+			{
+				return 720;
+			}
+			return (have < 2 && rich > 0 && phase >= ST_PH_ARMY) ? 430 : 0;
+		}
+		case ST_APW_TOWER:
+		{
+			if (refineries < 1 && danger < 20)
+			{
+				return 0;          // the income first
+			}
+			if (have < 2)
+			{
+				return phase >= ST_PH_ECONOMY ? 560 + danger * 3 : danger * 6;
+			}
+			return have < 3 + (danger) / 20 + rich ? 380 + danger * 3 : 0;
+		}
+		case ST_APW_RADAR:
+		{
+			return (have < 1 && phase >= ST_PH_ECONOMY && refineries > 1) ? 520 : 0;
+		}
+		case ST_APW_FORWARD:
+		{
+			if (phase < ST_PH_ECONOMY || refineries < 2 || have > barracks || !held)
+			{
+				return 0;          // one at a time, and only where a zone of its own covers it
+			}
+			if (have < 2 && danger < 40)
+			{
+				return 730;        // the first one, before the factory: until it stands everybody walks the whole map to every fight
+			}
+			new most = phase == ST_PH_ECONOMY ? 2 : (phase == ST_PH_ARMY ? 3 : 4);
+			return have < most ? 500 - have * 10 : 0;
+		}
+		case ST_APW_DEPOT:
+		{
+			return (have < 1 && factories > 0 && vehicles > 1) ? 600 : 0;
+		}
+		case ST_APW_BARRICADE:
+		{
+			return (have < 2 + rich * 2 && phase >= ST_PH_ARMY && credits > 1500) ? 120 + danger : 0;
+		}
+	}
+	return 0;
+}
+
+/* ---- research ------------------------------------------------------------------------------------------------------------------------------- */
+
+/**
+ * How much a research item (st_kits.inc ST_RES_*) is worth now; the highest is next, 0 never.
+ *   armour, infantry   what it saw of the enemy lately       bars   enemy buildings that stand in its way (or that it knows of)
+ *   losses   vehicles it lost lately     flyers   enemy helicopters seen
+ */
+stock StAp_Research(item, phase, bool:supplies, factories, armour, infantry, bars, losses, flyers, refineries, credits)
+{
+	new rich = StAp_Min((credits) / 3000, 6);
+	if (item >= 8 && item <= 10)
+	{
+		return 20 + rich;          // walkers, helicopters: people's to use
+	}
+	switch (item)
+	{
+		case 20: return supplies ? 1000 : 0;                                       // Logistics Management: without it no supply is ever made again
+		case 1:  return 500 + StAp_Min(infantry, 20) * 6;                          // Field Armour
+		case 2:  return 260 + StAp_Min(infantry, 20) * 4;                          // Improved Arms: three guns only (Engineer, Marksman, Medic)
+		case 3:  return armour > 0 ? 520 + StAp_Min(armour, 6) * 60 : 70;          // Anti-Armour Rockets: against armour only
+		case 4:  return (phase >= ST_PH_ARMY ? 420 : 200) + StAp_Min(bars, 8) * 25;   // Demolitions
+		case 5:  return 60;                                                        // Reinforced Barricades
+		case 6:  return factories > 0 ? 560 : 120;                                 // Heavy Chassis: the tanks
+		case 7:  return 300;                                                       // Ballistics
+		case 11: return (phase == ST_PH_FINISH || rich > 1) ? 640 : 380 + StAp_Min(refineries, 6) * 15;   // Energy Weapons: the Heavies' red laser MG42, the way to the Lance
+		case 12: return (phase == ST_PH_FINISH || rich > 1) ? 700 : 260;           // Orbital Lance
+		case 13: return factories > 0 ? 250 + StAp_Min(losses, 6) * 40 : 60;       // Heavy Hull
+		case 14: return refineries > 2 ? 240 : 0;                                  // Combat Shielding
+		case 15: return 50;                                                        // Smoke and Flares
+		case 16: return factories > 0 ? 150 + StAp_Min(losses, 6) * 30 : 40;       // Reactive Armour
+		case 17: return factories > 0 ? 140 + StAp_Min(losses, 6) * 30 : 40;       // Cage Armour
+		case 18: return 45;                                                        // Mines
+		case 19: return flyers > 0 ? 540 : 30;                                     // Anti-Air
+	}
+	return 40;
+}
+
+/* ---- the jobs ------------------------------------------------------------------------------------------------------------------------------- */
+
+/// The share of its men on foot that goes to fight in an attack, per cent, by phase; less when its own ground is in danger.
+stock StAp_AttackShare(phase, danger)
+{
+	new share = 80;
+	if (phase <= ST_PH_OPENING)
+	{
+		share = 30;
+	}
+	else if (phase == ST_PH_ECONOMY)
+	{
+		share = 40;
+	}
+	else if (phase == ST_PH_ARMY)
+	{
+		share = 60;
+	}
+	return danger >= 40 ? (share) / 2 : share;
+}
+
+/// How many men may stand on posts (guards, zone holders, escorts), of men on foot who do not build: what the attack and the home guard leave.
+stock StAp_PostRoom(men, share, reserve)
+{
+	new take = men * share;
+	return StAp_Max(men - (take) / 100 - reserve, 0);
+}
+
+#define ST_AJ_GUARD   1   // an outlying barracks, Supply Depot or factory
+#define ST_AJ_ZONE    2   // a held zone
+#define ST_AJ_ESCORT  3   // a supply truck on its way
+#define ST_AJ_HELP    4   // a zone being taken, a building being hit: the nearest go back there
+
+/**
+ * How many men a post wants.
+ *   foes     enemies seen near it lately       lost    how often something was lost there lately (a truck, a building)
+ *   front    it is among the two nearest the enemy      phase
+ */
+stock StAp_PostWant(kind, phase, foes, lost, bool:front)
+{
+	if (kind == ST_AJ_ESCORT)
+	{
+		return lost > 0 ? 2 : 0;
+	}
+	if (kind == ST_AJ_HELP)
+	{
+		return StAp_Min(StAp_Max(foes, 1) + 2, 8);
+	}
+	if (kind == ST_AJ_GUARD)
+	{
+		return StAp_Min(2 + lost + (foes) / 3, 5);
+	}
+	if (phase == ST_PH_FINISH && !front)
+	{
+		return foes > 0 ? 1 : 0;       // everybody goes: only what is looked at stays held
+	}
+	return front ? StAp_Min(2 + (foes) / 3, 4) : 1;
+}
+
+/// How urgent a post is: the higher is filled first.
+stock StAp_PostRank(kind, foes, lost, bool:front)
+{
+	new rank = kind == ST_AJ_ESCORT ? 700 : (kind == ST_AJ_GUARD ? 500 : 300);
+	if (kind == ST_AJ_HELP)
+	{
+		rank = 1200;
+	}
+	return rank + StAp_Min(foes, 10) * 20 + StAp_Min(lost, 3) * 60 + (front ? 90 : 0);
+}
+
+/// Whether nothing is built any more at a place where the side lost it so often within the last quarter of an hour.
+stock bool:StAp_PlaceLost(times)
+{
+	return times >= 2;
+}
+
+/// Whether a place is no good now: lost there twice, or once and nobody of its own (guards, men on foot near it) holds it yet.
+stock bool:StAp_PlaceBad(times, guards)
+{
+	return times >= 2 || (times == 1 && guards < 2);
+}
+
+/**
+ * How good a place in or by the base is for a building (the best of a few good ones is taken).
+ *   back    steps of the drive net it lies farther from the enemy's base than the command truck, less than 0: nearer
+ *   walk    units to the truck (or to what a depot serves)      road   units from its edge to the nearest way out, -1 not known
+ *   cover   its own buildings within 1500      lost   lost there lately
+ * The production behind, near the truck and off the road; a depot by the road; the mast in front; the anti-air tower among what it covers.
+ */
+stock StAp_SiteScore(want, back, walk, road, cover, lost)
+{
+	new b = StAp_Min(back, 8), far = StAp_Min(walk, 6000);
+	new s = 500 - (far) / 20 - lost * 120;
+	if (b < -8)
+	{
+		b = -8;
+	}
+	switch (want)
+	{
+		case ST_APW_BARRACKS:
+		{
+			return s + b * 12 + (road >= 0 && road < 900 ? 30 : 0);       // its men walk out, so not too far back
+		}
+		case ST_APW_ARMORY:
+		{
+			return s + b * 20;
+		}
+		case ST_APW_LAB:
+		{
+			return s + b * 28;                                           // nobody has to get there: the safest place
+		}
+		case ST_APW_FACTORY:
+		{
+			return s + b * 16 + (road < 0 ? -200 : (road < 900 ? 90 : 0)); // its vehicles have to reach the road
+		}
+		case ST_APW_DEPOT:
+		{
+			return s + b * 6 + (road < 0 ? -200 : (road < 700 ? 140 : 0)); // damaged vehicles come back to it
+		}
+		case ST_APW_SUPPLY:
+		{
+			return s + b * 10 + (road < 0 ? -200 : (road < 700 ? 140 : 0)); // trucks load and unload there
+		}
+		case ST_APW_RADAR:
+		{
+			return s - b * 18;
+		}
+		case ST_APW_AATOWER:
+		{
+			return s + StAp_Min(cover, 8) * 45;
+		}
+	}
+	return s;
+}
+
+/**
+ * How good a way in is for a tower: traffic the ways of the enemy that pass it, links how open it is, close towers within 700 (it needs no second one),
+ * near towers from 700 to 1700 (each covers the other), assets its refineries, depots and barracks within 1400, lost lately there.
+ */
+stock StAp_TowerSpot(traffic, links, close, near, assets, lost)
+{
+	new open = StAp_Min(links, 8);
+	return 300 + StAp_Min(traffic, 10) * 18 + (8 - open) * 8 - close * 90 + StAp_Min(near, 2) * 25 + StAp_Min(assets, 4) * 22 - lost * 60;
+}
+
+/**
+ * Whether the lab may spend what is saved for a building: it has stood idle for a while and the building is not one the side dies without.
+ *   idle   seconds without a topic       wanted   the score of the building saved for       left   credits left after topic and reserve
+ */
+stock bool:StAp_LabFirst(idle, wanted, left)
+{
+	return left >= 0 && ((idle >= 40 && wanted < 680) || (idle >= 120 && wanted < 940));
+}
+
+/// Whether the lab takes a cheaper topic instead of saving for the best one: idle for a minute, and the other is nearly as useful.
+stock bool:StAp_LabInstead(idle, best, other)
+{
+	return idle >= 60 && other >= 100 && other * 10 >= best * 5;
+}
+
+/**
+ * How many supply trucks a side keeps: one for home, one for each place it has to feed far from home, one more after two losses. A standing number:
+ * a lost one is replaced whatever else goes on. most: st_supply_truck_max.
+ */
+stock StAp_Trucks(far, lost, most)
+{
+	new n = 1 + StAp_Min(far, 3);
+	if (lost >= 2)
+	{
+		n++;
+	}
+	return StAp_Min(n, most);
+}
+
+/// The danger (0 to 100, st_supply_danger) at a place: the enemies seen by it, and the truck lost on the way there since seconds ago (-1 none).
+stock StAp_TruckDanger(foes, since)
+{
+	new d = foes * 20;
+	if (since >= 0 && since < 150)
+	{
+		d += 40;
+	}
+	return d > 100 ? 100 : d;
+}
+
+/**
+ * Whether a gathered attack goes in, once it has the men it needs or its patience is over: nearly half of those sent are together. In the first
+ * trial 29 men were sent, 5 were needed, and it went in with 6 against 13. After twice the patience it goes with those it has.
+ *   near   the force at the rally point       have   the whole force       waited, patience   seconds
+ */
+stock bool:StAp_Together(near, have, waited, patience)
+{
+	return near * 100 >= have * 45 || waited >= patience * 2;
+}
+
+/**
+ * Whether one of an attack that goes in waits a moment for the others: he is far ahead of them, not at the target yet, and sees nobody.
+ *   mine    his steps to the target       pack   the steps within which six of ten of the attack are       foes   enemies near him
+ *   waited  seconds he has waited in this attack already
+ */
+stock bool:StAp_CloseUp(mine, pack, foes, waited)
+{
+	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < 25;
+}
+
+/* ---- judging the match ---------------------------------------------------------------------------------------------------------------------- */
+
+#define ST_AIS_NONE     0
+#define ST_AIS_BUILD    1   // it grows: jobs and buildings first, small attacks
+#define ST_AIS_EXPAND   2   // ground is to be had: the zones
+#define ST_AIS_DEFEND   3   // it is being hit hard: the nearest men back, attacks wait a little
+#define ST_AIS_ATTACK   4   // it is the stronger one, or can afford it
+#define ST_AIS_RECOVER  5   // it lost much: men, a barracks, squads, waves, then again
+
+/**
+ * What it does now, from what it sees. Looked at every few seconds; the last two before the others.
+ *   phase   barracks   ST_PH_* and its finished barracks       danger   0 to 100       alive    of its men, per cent
+ *   own, foes          its force and the most it saw of the enemy's together in the last minutes (men; a vehicle counts several)
+ *   free, ours, theirs zones       lostb   buildings it lost in the last three minutes       credits   its pool
+ */
+stock StAp_Stance(phase, barracks, danger, alive, own, foes, free, ours, theirs, lostb, credits)
+{
+	if (barracks < 1 || lostb >= 2 || (alive < 35 && credits < ST_AIDLE * 3))
+	{
+		return ST_AIS_RECOVER;
+	}
+	if (danger >= 56)
+	{
+		return ST_AIS_DEFEND;
+	}
+	if (phase == ST_PH_FINISH)
+	{
+		return ST_AIS_ATTACK;
+	}
+	if (free > 0 && phase <= ST_PH_ARMY)
+	{
+		return ST_AIS_EXPAND;
+	}
+	if (phase == ST_PH_ARMY && (own * 10 >= foes * 11 || credits >= ST_AIDLE * 2))
+	{
+		return ST_AIS_ATTACK;
+	}
+	if (ours <= theirs && phase >= ST_PH_ECONOMY && own * 10 >= foes * 9)
+	{
+		return ST_AIS_EXPAND;
+	}
+	return ST_AIS_BUILD;
+}
+
+/// Its attack share (StAp_AttackShare) by what it does now.
+stock StAp_StanceShare(share, stance)
+{
+	if (stance == ST_AIS_ATTACK)
+	{
+		return StAp_Min(share + 15, 85);
+	}
+	if (stance == ST_AIS_EXPAND)
+	{
+		return StAp_Max(share, 60);
+	}
+	if (stance == ST_AIS_DEFEND || stance == ST_AIS_RECOVER)
+	{
+		return StAp_Min(share, 40);
+	}
+	return share;
+}
+
+/// Whether no attack begins now: only so long (hold: seconds since the wait began), for a side that waits never wins.
+stock bool:StAp_Waits(stance, hold)
+{
+	return (stance == ST_AIS_RECOVER && hold < 120) || (stance == ST_AIS_DEFEND && hold < 75);
+}
+
+/// What an attack's chances take off its target's score: own the force it could send, foes what stands there. Nothing when it is half as strong again.
+stock StAp_OddsCost(own, foes)
+{
+	if (foes <= 0)
+	{
+		return 0;
+	}
+	new odds = (own * 100) / foes;
+	if (odds >= 150)
+	{
+		return 0;
+	}
+	return StAp_Min((150 - odds) * 3, 360);
+}
+
+/// The force an attack wants on top of StAi_NeedForce: one that failed goes with a quarter more than then; the enemy's base without a vehicle, though there
+/// is a factory, takes six men more. available: never more than nine tenths of it.
+stock StAp_NeedMore(need, fails, before, bool:base, bool:vehicles, factories, available)
+{
+	new n = need;
+	if (fails > 0)
+	{
+		n = StAp_Max(n, (before * 5) / 4);
+	}
+	if (base && !vehicles && factories > 0)
+	{
+		n += 6;
+	}
+	new most = available * 9;
+	return StAp_Max(StAp_Min(n, (most) / 10), 3);
+}
+
+/// Whether a target that beat it is left alone for now: it has no quarter more than what failed, or it failed there three times lately.
+stock bool:StAp_NotAgain(fails, before, available)
+{
+	return fails >= 3 || (fails > 0 && available * 4 < before * 5);
+}
+
+/**
+ * Whether a running attack is called off.
+ *   came   men that got to the target so far     there   of them there now     foes   enemies it sees there
+ *   quiet  seconds since anything was won there (damage to a building, a building less, the zone turning)      secs   it runs
+ */
+stock bool:StAp_CallOff(came, there, foes, quiet, secs)
+{
+	if (secs < 40)
+	{
+		return false;
+	}
+	if (came >= 5 && there * 4 < came && foes > there && quiet >= 20)
+	{
+		return true;              // three of four are gone and more of them stand there than of us
+	}
+	if (quiet >= 60 && there > 0 && foes >= there * 2)
+	{
+		return true;
+	}
+	return quiet >= 100;          // nothing moves there
+}
+
+/// How many Anti-Air Towers it wants: one once an enemy aircraft was seen, more for more of them.
+stock StAp_AaTowers(flyers)
+{
+	return flyers > 0 ? StAp_Min(1 + (flyers) / 2, 3) : 0;
+}
+
+/* ---- the credits ---------------------------------------------------------------------------------------------------------------------------- */
+
+/// The vehicles it may have: more as the credits pile up, never past the server's cap (most); base what its difficulty allows.
+stock StAp_Vehicles(base, most, credits)
+{
+	return StAp_Min(base + StAp_Max((credits) / 1500 - 1, 0), most);
+}
+
+/// Whether it pays for a forced respawn wave out of idle credits: somebody waits, and the rest of the ladder has its share.
+stock bool:StAp_IdleWave(waiting, spare, bool:attacking)
+{
+	if (waiting < 2)
+	{
+		return false;
+	}
+	return spare >= ST_AIDLE + 3000 || (attacking && waiting > 2 && spare >= ST_AIDLE);
+}
+
+stock StAp_Min(a, b)
+{
+	return a < b ? a : b;
+}
+
+stock StAp_Max(a, b)
+{
+	return a > b ? a : b;
+}

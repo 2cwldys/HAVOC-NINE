@@ -27,7 +27,9 @@
 #define ST_AIW_FORWARD    8     // a barracks toward the front: shorter walks
 #define ST_AIW_BARRICADE  9
 #define ST_AIW_RADAR      10    // the Radar Mast: once its Research Lab stands (the plugin looks)
-#define ST_AIW_KINDS      10
+#define ST_AIW_SUPPLY     11    // the Supply Depot (st_supply; research Logistics Management)
+#define ST_AIW_AATOWER    12    // the Anti-Air Tower: once an enemy aircraft was seen
+#define ST_AIW_KINDS      12
 
 /* ---- an operation's stages ----------------------------------------------------------------------------------------------- */
 
@@ -181,11 +183,11 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 	}
 	if (want == ST_AIW_FORWARD)
 	{
-		if (barracks < 1 || refineries < 2)
+		if (barracks < 1 || refineries < 2 || have > barracks)
 		{
-			return 0;
+			return 0;                   // one at a time: the next is reached from this one once it stands
 		}
-		return 340 - have * 20;
+		return 350 - have * 4;   // before a second one at home: every man walks from the foremost
 	}
 	if (want == ST_AIW_BARRICADE)
 	{
@@ -207,12 +209,25 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 }
 
 /**
+ * Whether a barracks behind the others is taken down for one farther forward.
+ *   finished   its finished barracks    cap   how many it may have    places   open points farther forward
+ */
+stock bool:StAi_Leaps(finished, cap, places, danger, pool, cost)
+{
+	return cap >= 3 && finished >= cap && places > 0 && danger < 40 && pool >= cost + 800;
+}
+
+/**
  * Whether the AI pays for a forced respawn wave: enough of its players wait for it to matter, and it matters now.
  *   waiting   its dead who wait      living   its players alive      spare   its credits past the reserve and the price
  *   danger    0 to 100               attacking   its attack is under way
  */
 stock bool:StAi_ForceWave(waiting, living, spare, danger, bool:attacking)
 {
+	if (spare >= 12000 && waiting >= 2 && attacking)
+	{
+		return true;     // nothing else to spend them on
+	}
 	if (spare < 0 || waiting < 3 || (waiting < 5 && spare < 8000))
 	{
 		return false;
@@ -340,6 +355,38 @@ stock StAi_NeedForce(kind, foes, fails, aggr, available)
 	return StAi_Max(StAi_Min(need, StAi_Pct(available, 85)), 3);
 }
 
+/// Tenths of a second until a unit is told again: when it could be near the end of a leg this long (a soldier is there at 420 units, and runs 260 a
+/// second), at most 4 seconds.
+stock StAi_OrderWait(dist)
+{
+	new left = (dist - 420) * 10;
+	return StAi_Max(StAi_Min((left) / 260, 40), 5);
+}
+
+/**
+ * Whether the crew of an AI's vehicle that stands gets out and goes on foot: nobody sits in one that goes nowhere while the others fight.
+ *   still    seconds it stands              most   how long that may be (0: for ever)      foes  enemies its gun could reach
+ *   driver   for the one at the wheel       sent   whether it was told to go somewhere     mending   it stands for repairs
+ */
+stock bool:StAi_CrewOut(still, most, foes, bool:driver, bool:sent, bool:mending)
+{
+	if (most <= 0 || foes > 0 || mending)
+	{
+		return false;
+	}
+	if (driver)
+	{
+		return sent && still >= most * 2;    // it waits at the wheel for the next attack, but not in one that is stuck
+	}
+	return still >= most;
+}
+
+/// For how long nobody gets in again after the crew left it for the times-th time without its having got on.
+stock StAi_CrewStays(times)
+{
+	return StAi_Min(StAi_Max(times, 1) * 90, 360);
+}
+
 /**
  * Whether a man who rides in an AI's vehicle gets out now.
  *   stage     the operation's (his is whether he belongs to it)     away    the vehicle's way to the target      still   seconds it stands
@@ -402,6 +449,67 @@ stock bool:StAi_Joins(stage, waited, bool:vehicle)
 		return waited < 210;
 	}
 	return waited < 150;
+}
+
+/**
+ * The force at the rally point as the start of an attack counts it: vehicles alone take no zone, so until twice the patience they count only
+ * once half of the men are there too.
+ *   near   the force there, vehicles counted for several     there   the men on foot among it     men   the operation's men on foot
+ */
+stock StAi_NearWithMen(near, there, men, waited, patience)
+{
+	if (waited >= patience * 2 || men < 2 || there * 2 >= men)
+	{
+		return near;
+	}
+	return there;
+}
+
+/**
+ * Whether everybody goes against the enemy's base now: the credits lie about and nothing is left to spend them on.
+ *   rich     StAi_Rich      idle   nothing to build      full   as many vehicles as it may have      zones   those it holds      danger   0 to 100
+ */
+stock bool:StAi_Storms(rich, bool:idle, bool:full, zones, danger)
+{
+	return rich >= 2 && idle && full && zones >= 2 && danger < 40;
+}
+
+/// Whether a side has the vehicles it will get: as many as it may have, or at least four and none ordered for two minutes (no crew, no design that pays).
+stock bool:StAi_Armed(have, most, since)
+{
+	return have >= most || (have >= 4 && (since >= 120 || since < 0));
+}
+
+/// Whether an attack musters at the barracks first: when the rally point (keep steps short of the target) is more than 12 steps on from it.
+stock bool:StAi_Musters(steps, keep)
+{
+	return steps > keep + 12;
+}
+
+/// Whether the muster is over: most of the force is there, or it waited long enough (what is still away comes after it).
+stock bool:StAi_Mustered(near, have, need, waited, patience)
+{
+	if (near >= need && near * 10 >= have * 6)
+	{
+		return true;
+	}
+	return waited >= StAi_Min(patience, 90);
+}
+
+/// How often a unit has hung at this place by now: the same one within 500 units and four minutes.
+stock StAi_HangsHere(times, dist, secs)
+{
+	if (dist < 500 && secs < 240)
+	{
+		return times + 1;
+	}
+	return 1;
+}
+
+/// Whether a unit that hangs is set on along its way: when neither a nearer goal nor the walk back helped, or it hangs here the third time.
+stock bool:StAi_Hops(level, times)
+{
+	return level >= 3 || times >= 3;
 }
 
 /**
@@ -608,15 +716,15 @@ stock StAi_VehicleScore(chassis, have, total, armour, foot, crews, bool:attack, 
 	}
 	if (chassis == 1)                   // buggy: scouts, early
 	{
-		if (have >= 2)
+		if (have >= 2 + (rich > 1 ? 1 : 0))
 		{
 			return 0;
 		}
-		return 120 - total * 25;
+		return StAi_Max(120 - total * 25, rich > 1 ? 60 : 0);   // credits lie about and the tanks are at their limit: one more of the others
 	}
 	if (chassis == 2)                   // APC: carries men and spawns them
 	{
-		if (have >= 2)
+		if (have >= 2 + (rich > 1 ? 1 : 0))
 		{
 			return 0;
 		}
@@ -636,7 +744,7 @@ stock StAi_VehicleScore(chassis, have, total, armour, foot, crews, bool:attack, 
 	}
 	if (chassis == 6)                   // artillery: behind an attack
 	{
-		if (rich > 0 && have < 2 && total >= 2)
+		if (rich > 0 && have < (rich > 1 ? 3 : 2) && total >= 2)
 		{
 			return 240;                 // credits lie about: two of them, attack or not
 		}

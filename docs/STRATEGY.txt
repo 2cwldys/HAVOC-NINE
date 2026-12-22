@@ -338,16 +338,35 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
   * THE WALK. A soldier goes in a straight line, so it is sent along the drive net only as far as a low hull reaches unhindered, round walls
     and through gates; one that still hangs is walked back and round. The place is remembered: the third time in
-    four minutes it is set on some way down its road when nobody sees it, and a bot goes by the drive net's legs for a while (not run).
+    four minutes it is set on some way down its road when nobody sees it (no enemy, no player and no spectator), and a bot goes by the drive net's legs for a while (not run).
   * THE TRUCK is packed up and driven to a zone of its own only while it is being lost to more enemies than it has men there. A truck it
     finds packed up is driven to the base's spot (or where a human sent it from) and deployed.
+  * FOUR JOBS AT ONCE (one ten minute run, 40 bots, 2026-12-22: building, research and attacks together; no supply run seen yet, and what
+    was changed after it, marked (*), has not run): building, research, supplies and the war each have their own share of the credits and their own turn, so
+    none of them waits for another. The reason of each placement and each research goes to its log.
+      Where a building goes: up to eight good places are weighed by what the building is for: near the front or near home, how far
+      people walk, the road, what covers it, and whether one was lost there. No second one goes where one was lost before a guard stands there.
+      (*) The factory's ground is kept free from the start, as it is the biggest and its vehicles need a way out. The first forward barracks
+      comes before the factory, and before towers unless it is hard pressed: until it stands everybody walks the whole map.
+      Research: the laboratory is not left idle while the pool can pay. What it wants most comes first; when that costs too
+      much for now, the next best it can pay for.
+      Supplies (st_supply 1): Logistics Management and the first Supply Depot at home early, one more for a forward base, and trucks by the
+      number and distance of the buildings to feed; (*) a missing one is paid before towers when a place runs low. A truck goes round a place
+      where one was lost.
+  * GATHERING (not run): an attack goes in when nearly half of those sent are together, or after twice its patience.
+  * CLOSING UP (seen to happen in that run, 45 times in seven minutes): men and vehicles far ahead of their attack wait for the rest, 25 seconds at the most.
+  * WHO SITS TOO LONG gets out: a gunner in a vehicle that stands with no enemy near after st_ai_veh_wait (40) seconds, the driver of a
+    stuck one after twice that; 0: never.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
     st_ai_notice_every seconds), and now and then a suggestion that fits them (st_ai_hints; .aihints turns them off for oneself).
   * DIFFICULTY (st_ai_difficulty 1 to 3): how fast it thinks, how much it leaves unspent, how many vehicles it keeps. Never free credits.
   * TESTING. amx_st_ai prints what it sees, wants and does; st_ai_log 1 writes its decisions to logs\st_ai. amx_st_ai_match [matches]
     [economy] [minutes] (st_aitest.amxx) plays AI against AI with nobody on the server and writes a summary of each match there. It
-    takes two slots for its umpires while it runs, and holds the cvar st_ai_test at 1. amx_st_ai units lists the men; amx_st_ai_say,
-    _bare and _raid are for tests of the takeover and the towers. Seen live 2026-12-21, with a bot standing in for the person: .command
+    takes two slots for its umpires while it runs, and holds the cvar st_ai_test at 1. Every attack ends with a line that says how many
+    set out on foot, how many came within 1500 of the target, the seconds it was under fire and the damage done; each death by a roaming
+    mutant says the order the player had and how many friends were near. amx_st_ai units lists the men; amx_st_ai_say,
+    _bare and _raid are for tests of the takeover and the towers. st_ai_oldplan (0) gives a side (1, 2; 3 both) the plan of before, to
+    measure the new one against it; the log's MEASURE lines have the numbers of both. Seen live 2026-12-21, with a bot standing in for the person: .command
     takes over at once, .resign opens the vote, .aicommander gives the chair to the AI, .mutiny removes it (and it returns, 1).
 
 
@@ -3424,6 +3443,10 @@ countdown.
   st_ai_hints                  60     seconds between two suggestions to a player; 0 none             live
   st_ai_notice_every           25     seconds between two lines of its plan to its side               live
   st_ai_log                    0      1: its decisions to logs\st_ai                                  live
+  st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
+  st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
+                                      the driver of a stuck one twice that; 0 for ever
+  st_ai_oldplan                0      tests only: the side (3: both) that plays the plan of before    live
 
 18.2 Commander
   st_cmd_menu_reach            512    M1: the commander's menu works within this of his deployed truck live

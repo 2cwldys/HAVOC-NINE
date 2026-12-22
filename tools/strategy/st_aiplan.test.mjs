@@ -1,0 +1,209 @@
+// The AI commander's plan without a game: include\st_aiplan.inc itself (the phase, what is built next, research, the jobs, the credits), turned into
+// JavaScript by st_units.test.mjs's toJs and run against a table of situations.
+//
+//   node --test tools/strategy/st_aiplan.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { toJs } from "./st_units.test.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const R = toJs(fs.readFileSync(path.join(ROOT, "src", "include", "st_aiplan.inc"), "latin1"));
+const { ST_PH_OPENING: O, ST_PH_ECONOMY: E, ST_PH_ARMY: A, ST_PH_FINISH: F } = R;
+const NAME = { 1: "barracks", 2: "refinery", 3: "armory", 4: "tower", 5: "lab", 6: "factory", 7: "repair depot", 8: "forward barracks", 9: "barricade", 10: "radar", 11: "supply depot" };
+const CAP = { 1: 4, 2: 0, 3: 3, 4: 8, 5: 1, 6: 2, 7: 2, 8: 4, 9: 0, 10: 1, 11: 3 };
+
+const phase = (s) => R.StAp_Phase(s.was ?? 0, s.minutes ?? 0, s.barracks ?? 1, s.refineries ?? 0, s.labs ?? 0, s.factories ?? 0, s.depots ?? 0, s.supplies ?? true, s.ours ?? 1, s.theirs ?? 1, s.credits ?? 1000);
+/** What it builds next in a situation. */
+const next = (s) => {
+  let best = 0, bs = 0;
+  for (let w = 1; w <= 11; w++) {
+    const have = w === 8 ? (s.have[1] ?? 0) : (s.have[w] ?? 0);
+    const v = R.StAp_Build(w, have, CAP[w], s.phase, s.have[1] ?? 0, s.have[2] ?? 0, s.have[6] ?? 0, s.nodes ?? 1, s.danger ?? 0, s.vehicles ?? 0, s.credits ?? 1000, s.logistics ?? false, s.stock ?? 100, s.bare ?? 0, s.held ?? false);
+    if (v > bs) { bs = v; best = w; }
+  }
+  return NAME[best] ?? "nothing";
+};
+
+test("the phases, and back again when what they stand on is lost", () => {
+  assert.equal(phase({}), O);
+  assert.equal(phase({ refineries: 2, minutes: 3 }), O, "no lab yet");
+  assert.equal(phase({ refineries: 2, labs: 1, minutes: 3 }), E);
+  assert.equal(phase({ refineries: 1, minutes: 9 }), E, "the opening does not last for ever");
+  assert.equal(phase({ refineries: 3, labs: 1, factories: 1, minutes: 8 }), E, "no Supply Depot yet");
+  assert.equal(phase({ refineries: 3, labs: 1, factories: 1, depots: 1, minutes: 8 }), A);
+  assert.equal(phase({ refineries: 3, labs: 1, factories: 1, supplies: false, minutes: 8 }), A, "a match without supplies needs none");
+  assert.equal(phase({ refineries: 3, labs: 1, factories: 1, depots: 1, minutes: 12, ours: 5, theirs: 2 }), F);
+  assert.equal(phase({ was: F, refineries: 3, labs: 1, factories: 1, depots: 1, minutes: 12, ours: 3, theirs: 3 }), F);
+  assert.equal(phase({ was: F, refineries: 3, labs: 1, factories: 1, depots: 1, minutes: 12, ours: 2, theirs: 3 }), A);
+  assert.equal(phase({ was: F, refineries: 3, labs: 1, factories: 0, depots: 1, minutes: 30, ours: 5, theirs: 1 }), E, "the factory lost");
+  assert.equal(phase({ was: A, barracks: 0, refineries: 3, labs: 1, factories: 1, depots: 1, minutes: 30 }), O);
+});
+
+test("the opening's order, one after the other", () => {
+  const have = { 1: 1 }, order = [];
+  for (let i = 0; i < 4; i++) { const n = next({ phase: O, have }); order.push(n); const w = Object.keys(NAME).find((k) => NAME[k] === n); have[w] = (have[w] ?? 0) + 1; }
+  assert.deepEqual(order, ["refinery", "armory", "lab", "refinery"]);
+});
+
+test("a table of situations: what is built next", () => {
+  const base = { 1: 1, 2: 2, 3: 1, 5: 1 };
+  for (const [want, s, why] of [
+    ["barracks", { phase: O, have: { 2: 3 } }, "nobody comes back without one"],
+    ["factory", { phase: E, have: base }, "the factory before the third refinery"],
+    ["supply depot", { phase: E, have: base, logistics: true }, "as soon as it may"],
+    ["supply depot", { phase: E, have: { ...base, 6: 1 }, logistics: true, stock: 40 }, "the stock runs low"],
+    ["refinery", { phase: E, have: { ...base, 6: 1, 11: 1 }, logistics: true }, "every node it can take"],
+    ["tower", { phase: E, have: { ...base, 6: 1, 11: 1 }, nodes: 0, logistics: true }],
+    ["radar", { phase: E, have: { ...base, 4: 2, 6: 1, 11: 1 }, nodes: 0, logistics: true }],
+    ["forward barracks", { phase: E, have: { ...base, 4: 2, 6: 1, 10: 1, 11: 1 }, nodes: 0, logistics: true, held: true }],
+    ["forward barracks", { phase: E, have: { ...base, 11: 1 }, logistics: true, held: true }, "the first one before the factory: everybody walks the whole map until it stands"],
+    ["supply depot", { phase: E, have: { ...base, 1: 2, 4: 2, 6: 1, 10: 1, 11: 1 }, nodes: 0, logistics: true, bare: 1 }, "one for the forward barracks"],
+    ["repair depot", { phase: A, have: { ...base, 4: 2, 6: 1, 10: 1, 11: 1 }, nodes: 0, vehicles: 3 }],
+    ["tower", { phase: A, have: { ...base, 4: 3, 6: 1, 7: 1, 10: 1, 11: 1 }, nodes: 0, vehicles: 3, danger: 60, held: true }, "pressed hard: towers before another barracks"],
+    ["tower", { phase: A, have: { ...base, 1: 2, 4: 5, 6: 2, 7: 1, 10: 1, 11: 2 }, nodes: 0, credits: 9000 }, "credits lie about"],
+  ]) assert.equal(next(s), want, why ?? want);
+  assert.notEqual(next({ phase: E, have: { ...base, 4: 2, 6: 1, 10: 1, 11: 1 }, nodes: 0, held: false }), "forward barracks", "no zone of its own there: none");
+});
+
+test("research: Logistics Management first where supplies are on, rockets only once armour was seen", () => {
+  const cost = Array.from({ length: 20 }, (_, i) => i + 1);
+  const order = (s) => { const done = new Set(), out = []; const need = { 12: 11, 9: 8, 10: 9 };
+    while (out.length < (s.n ?? 3)) { let b = 0, bs = 0; for (const i of cost) { if (done.has(i) || (need[i] && !done.has(need[i]))) continue;
+      const v = R.StAp_Research(i, s.phase, s.supplies ?? true, s.factories ?? 1, s.armour ?? 0, s.infantry ?? 5, s.bars ?? 0, s.losses ?? 0, 0, s.refineries ?? 3, s.credits ?? 1500); if (v > bs) { b = i; bs = v; } } done.add(b); out.push(b); } return out; };
+  assert.equal(order({ phase: E })[0], 20);
+  assert.ok(!order({ phase: E, supplies: false, n: 19 }).includes(20), "a match without supplies has no use for it");
+  assert.ok(!order({ phase: E, n: 6 }).includes(3), "no armour seen: no rockets yet");
+  assert.ok(order({ phase: A, armour: 3, n: 3 }).includes(3));
+  assert.deepEqual(order({ phase: F, n: 3 }).slice(1), [11, 12], "the way to the Lance");
+  assert.ok(order({ phase: A, bars: 8, n: 4 }).includes(4), "buildings bar the way: demolitions");
+});
+
+test("the jobs: posts first, then the attack, by phase and danger", () => {
+  assert.deepEqual([O, E, A, F].map((p) => R.StAp_AttackShare(p, 0)), [30, 40, 60, 80]);
+  assert.equal(R.StAp_AttackShare(A, 50), 30, "in danger half of them stay");
+  assert.deepEqual([O, E, A, F].map((p) => R.StAp_PostRoom(20, R.StAp_AttackShare(p, 0), 3)), [11, 9, 5, 1]);
+  assert.equal(R.StAp_PostRoom(3, 80, 3), 0);
+  const { ST_AJ_GUARD: G, ST_AJ_ZONE: Z, ST_AJ_ESCORT: S } = R;
+  assert.deepEqual([R.StAp_PostWant(S, E, 0, 0, false), R.StAp_PostWant(S, E, 0, 1, false)], [0, 2], "an escort after a truck was lost");
+  assert.equal(R.StAp_PostWant(G, E, 0, 0, false), 2);
+  assert.equal(R.StAp_PostWant(G, E, 6, 1, false), 5);
+  assert.deepEqual([[E, 0, true], [E, 0, false], [F, 0, false], [F, 3, false]].map(([p, f, fr]) => R.StAp_PostWant(Z, p, f, 0, fr)), [2, 1, 0, 1]);
+  assert.ok(R.StAp_PostRank(S, 0, 1, false) > R.StAp_PostRank(G, 0, 0, true) && R.StAp_PostRank(G, 0, 0, false) > R.StAp_PostRank(Z, 0, 0, true));
+  assert.deepEqual([0, 1, 2].map((n) => R.StAp_PlaceLost(n)), [false, false, true]);
+});
+
+test("credits that lie about: more vehicles, then waves", () => {
+  assert.deepEqual([0, 3000, 6000, 20000].map((c) => R.StAp_Vehicles(5, 12, c)), [5, 6, 8, 12]);
+  assert.equal(R.StAp_IdleWave(1, 20000, true), false);
+  assert.equal(R.StAp_IdleWave(2, 6000, false), true);
+  assert.equal(R.StAp_IdleWave(3, 3000, true), true);
+  assert.equal(R.StAp_IdleWave(3, 2900, true), false);
+});
+
+test("what it does now: a table of situations", () => {
+  const S = (o) => { const s = { phase: A, bar: 1, danger: 0, alive: 80, own: 20, foes: 15, free: 0, ours: 4, theirs: 4, lost: 0, credits: 1500, ...o };
+    return R.StAp_Stance(s.phase, s.bar, s.danger, s.alive, s.own, s.foes, s.free, s.ours, s.theirs, s.lost, s.credits); };
+  for (const [want, s, why] of [
+    ["EXPAND", { phase: O, free: 5, ours: 1, theirs: 1 }, "free zones"],
+    ["EXPAND", { phase: A, free: 1 }],
+    ["ATTACK", {}, "the stronger one"],
+    ["BUILD", { own: 10, foes: 20 }, "the weaker one grows"],
+    ["ATTACK", { own: 10, foes: 20, credits: 7000 }, "it can afford it"],
+    ["DEFEND", { danger: 60 }], ["DEFEND", { danger: 60, free: 2 }],
+    ["RECOVER", { bar: 0, danger: 80 }], ["RECOVER", { lost: 2 }], ["RECOVER", { alive: 20 }],
+    ["ATTACK", { alive: 20, credits: 12000 }, "rich: waves bring them back"],
+    ["ATTACK", { phase: F, own: 5, foes: 40 }],
+    ["BUILD", { phase: E, ours: 5, theirs: 4 }],
+    ["EXPAND", { phase: E, ours: 3, theirs: 4 }, "behind, and strong enough"],
+  ]) assert.equal(S(s), R["ST_AIS_" + want], why ?? want + JSON.stringify(s));
+  assert.equal(R.StAp_Waits(R.ST_AIS_RECOVER, 60), true); assert.equal(R.StAp_Waits(R.ST_AIS_RECOVER, 130), false, "it never waits for ever");
+  assert.equal(R.StAp_Waits(R.ST_AIS_DEFEND, 80), false); assert.equal(R.StAp_Waits(R.ST_AIS_BUILD, 0), false);
+  assert.deepEqual([R.ST_AIS_ATTACK, R.ST_AIS_EXPAND, R.ST_AIS_DEFEND, R.ST_AIS_BUILD].map((s) => R.StAp_StanceShare(60, s)), [75, 60, 40, 60]);
+});
+
+test("where it attacks: the odds, and not the same failed attack again", () => {
+  assert.deepEqual([[20, 0], [15, 10], [10, 10], [5, 20]].map(([a, b]) => R.StAp_OddsCost(a, b)), [0, 0, 150, 360]);
+  assert.equal(R.StAp_NotAgain(0, 0, 3), false);
+  assert.equal(R.StAp_NotAgain(1, 12, 14), true, "hardly more than last time");
+  assert.equal(R.StAp_NotAgain(1, 12, 15), false, "a quarter more");
+  assert.equal(R.StAp_NotAgain(3, 12, 40), true, "three times: somewhere else first");
+  assert.equal(R.StAp_NeedMore(8, 1, 12, false, true, 1, 30), 15);
+  assert.equal(R.StAp_NeedMore(10, 0, 0, true, false, 1, 30), 16, "the base without vehicles");
+  assert.equal(R.StAp_NeedMore(10, 0, 0, true, false, 0, 30), 10, "there is no factory");
+  assert.equal(R.StAp_NeedMore(20, 0, 0, false, true, 1, 10), 9, "never more than it has");
+});
+
+test("an attack is called off when it fails, not when it is hard", () => {
+  assert.equal(R.StAp_CallOff(12, 2, 6, 25, 60), true, "most are gone");
+  assert.equal(R.StAp_CallOff(12, 2, 6, 5, 60), false, "but it still does damage");
+  assert.equal(R.StAp_CallOff(12, 6, 6, 25, 60), false);
+  assert.equal(R.StAp_CallOff(3, 0, 6, 30, 60), false, "they are only arriving");
+  assert.equal(R.StAp_CallOff(8, 4, 9, 65, 120), true);
+  assert.equal(R.StAp_CallOff(8, 6, 0, 100, 160), true, "nothing moves there");
+  assert.equal(R.StAp_CallOff(12, 0, 20, 39, 39), false, "too early to say");
+});
+
+test("answers: the nearest back to a zone being taken before all other posts, Anti-Air to aircraft", () => {
+  const { ST_AJ_HELP: H, ST_AJ_ESCORT: S } = R;
+  assert.deepEqual([0, 3, 20].map((f) => R.StAp_PostWant(H, A, f, 0, false)), [3, 5, 8]);
+  assert.ok(R.StAp_PostRank(H, 0, 0, false) > R.StAp_PostRank(S, 9, 3, false));
+  assert.deepEqual([0, 1, 2, 9].map((n) => R.StAp_AaTowers(n)), [0, 1, 2, 3]);
+  assert.ok(R.StAp_Research(19, A, true, 1, 0, 5, 0, 0, 1, 3, 1500) > R.StAp_Research(1, A, true, 1, 0, 5, 0, 0, 1, 3, 1500));
+});
+
+test("where it builds: the best of a few places, by what the building is for", () => {
+  const S = (w, back, walk, road, cover = 0, lost = 0) => R.StAp_SiteScore(R["ST_APW_" + w], back, walk, road, cover, lost);
+  assert.ok(S("LAB", 4, 1500, 2000) > S("LAB", -3, 1200, 300), "the lab behind the truck");
+  assert.ok(S("FACTORY", 1, 1500, 500) > S("FACTORY", 5, 1500, 3000), "a factory where its vehicles reach the road");
+  assert.ok(S("SUPPLY", 0, 1500, 400) > S("SUPPLY", 4, 1500, 2500), "a depot by the road");
+  assert.ok(S("RADAR", -3, 1500, -1) > S("RADAR", 3, 1500, -1), "the mast in front");
+  assert.ok(S("AATOWER", 0, 1500, -1, 6) > S("AATOWER", 3, 1500, -1, 1), "the anti-air tower among its buildings");
+  assert.ok(S("BARRACKS", 2, 1500, 500, 0, 0) > S("BARRACKS", 2, 1500, 500, 0, 1), "not where one was lost");
+  assert.equal(S("LAB", 20, 0, -1), S("LAB", 8, 0, -1), "far behind is far enough");
+});
+
+test("no second loss in one place: never without a guard first", () => {
+  assert.deepEqual([[0, 0], [1, 0], [1, 1], [1, 2], [2, 9]].map(([l, g]) => R.StAp_PlaceBad(l, g)), [false, true, true, false, true]);
+});
+
+test("towers cover the ways in, what matters, and each other", () => {
+  const T = R.StAp_TowerSpot;
+  assert.ok(T(6, 5, 0, 1, 3, 0) > T(6, 5, 0, 0, 0, 0));
+  assert.ok(T(6, 5, 1, 0, 3, 0) < T(4, 5, 0, 1, 1, 0), "no second one in the same spot");
+  assert.ok(T(8, 5, 0, 0, 1, 0) > T(2, 5, 0, 0, 1, 0));
+  assert.ok(T(6, 5, 0, 1, 2, 1) < T(6, 5, 0, 1, 2, 0));
+});
+
+test("the lab does not stand idle while the side can pay", () => {
+  assert.equal(R.StAp_LabFirst(10, 500, 400), false, "a building may be next");
+  assert.equal(R.StAp_LabFirst(45, 500, 400), true);
+  assert.equal(R.StAp_LabFirst(45, 900, 400), false, "a building it needs");
+  assert.equal(R.StAp_LabFirst(45, 720, 400), false, "the first factory, a refinery, the first forward barracks");
+  assert.equal(R.StAp_LabFirst(130, 900, 400), true);
+  assert.equal(R.StAp_LabFirst(999, 990, 400), false, "one it dies without");
+  assert.equal(R.StAp_LabFirst(130, 0, -1), false);
+  assert.equal(R.StAp_LabInstead(61, 400, 210), true); assert.equal(R.StAp_LabInstead(61, 400, 150), false); assert.equal(R.StAp_LabInstead(20, 400, 399), false);
+});
+
+test("supply routes are a standing job: so many trucks, and what an ambush changes", () => {
+  assert.deepEqual([[0, 0], [1, 0], [3, 0], [1, 2], [5, 3]].map(([f, l]) => R.StAp_Trucks(f, l, 4)), [1, 2, 4, 3, 4]);
+  assert.equal(R.StAp_Trucks(3, 0, 3), 3);
+  assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
+});
+
+test("an attack goes in together: the one far ahead waits, but never under fire, at the target or for long", () => {
+  const C = R.StAp_CloseUp;
+  assert.equal(C(8, 13, 0, 0), true);
+  assert.equal(C(8, 11, 0, 0), false, "near enough");
+  assert.equal(C(8, 13, 1, 0), false, "he sees an enemy"); assert.equal(C(4, 20, 0, 0), false, "he is there"); assert.equal(C(8, 13, 0, 25), false);
+});
+
+test("a gathered attack goes in when nearly half of those sent are together", () => {
+  assert.equal(R.StAp_Together(6, 29, 99, 98), false, "the first trial's Furnace Nine");
+  assert.equal(R.StAp_Together(14, 29, 60, 98), true);
+  assert.equal(R.StAp_Together(6, 29, 196, 98), true, "not for ever");
+  assert.equal(R.StAp_Together(3, 5, 50, 98), true, "a small one as before");
+});

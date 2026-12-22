@@ -667,7 +667,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. 8 cvars.
+`src/st_aicmdr.sma`. 11 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -677,7 +677,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
+| `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
+| `st_ai_oldplan` | `0` | tests only: the side (3: both) that plays the plan of before |
+| `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
 
 #### st_aitest
@@ -1657,7 +1660,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
 | `st_acidrain_every` | `0` | minutes between acid rains (h9_weather_set acidrain), never during a sandstorm or in the minute before one; 0: none. |
 | `st_acidrain_for` | `3` | minutes each acid rain falls |
-| `st_ai_commander` | `1` | the AI commander, not yet installed (3.8): 1 when voted in, when nobody stood and on a side with no human; 2 not when nobody stood; 0 never |
+| `st_ai_commander` | `1` | the AI commander (3.8): 1 when voted in, when nobody stood and on a side with no human; 2 not when nobody stood; 0 never |
 | `st_base_respawn` | `1` | 1: before play a side respawns at its base, barracks or not, free |
 | `st_class_cost` | `1,1,1,2,1,1,2,1` | class weights for a respawn, tsm_class1..8 next |
 | `st_countdown` | `10` | seconds from the vote to the play |

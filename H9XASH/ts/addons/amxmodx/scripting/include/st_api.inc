@@ -1131,6 +1131,9 @@ native st_supply_truck(ent, &load, &cap, &driver, &from, &to);   // driver: a pl
 native st_supply_order(side, truck, from, to, amount);
 native st_supply_truck_buy(side);                                // another truck at home from the pool; 1 ok
 native st_supply_danger(side, place, percent);                   // 0..100, forgotten after 60 s; 100: no truck is sent there
+/** st_supply: a truck the AI drives goes by way of a place first (another road, after an ambush): forgotten there (600 units), after 90 s or when
+ *  its order ends. 1 taken. */
+native st_supply_via(side, truck, const Float:via[3]);
 native st_supply_price(veh_type);                                // supplies an ST_VEH_* costs; 0 off
 native st_supply_check(side, ent);                               // the stock at a building (home: the home stock); -1 off
 native st_supply_take(side, ent, amount);                        // 1 taken from it

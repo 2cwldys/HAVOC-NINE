@@ -166,6 +166,13 @@ test("a far attack musters at the barracks first, and not for ever", () => {
   assert.deepEqual([[6, 10, 5, 10], [5, 10, 5, 10], [4, 5, 5, 10], [0, 10, 5, 89], [0, 10, 5, 90]].map(([n, h, need, w]) => !!R.StAi_Mustered(n, h, need, w, 130)), [true, false, false, false, true]);
 });
 
+test("everybody goes against the enemy's base only when nothing else is left for the credits", () => {
+  const storms = (o = {}) => { const s = { rich: 2, idle: true, full: true, zones: 2, danger: 0, ...o }; return !!R.StAi_Storms(s.rich, s.idle, s.full, s.zones, s.danger); };
+  assert.ok(R.StAi_Armed(10, 10, 0) && R.StAi_Armed(9, 10, 120) && !R.StAi_Armed(9, 10, 119) && !R.StAi_Armed(3, 10, 900));   // match 8 stood at 9 of 10
+  assert.equal(storms(), true);
+  for (const o of [{ rich: 1 }, { idle: false }, { full: false }, { zones: 1 }, { danger: 40 }]) assert.equal(storms(o), false, JSON.stringify(o));
+});
+
 test("an attack does not leave with the vehicles alone while its men are on the way", () => {
   assert.equal(R.StAi_NearWithMen(22, 1, 10, 60, 100), 1);
   assert.equal(R.StAi_NearWithMen(22, 5, 10, 60, 100), 22);
@@ -256,6 +263,7 @@ test("a forced wave is paid for when half the side lies dead and it is needed", 
   assert.equal(R.StAi_ForceWave(10, 8, 900, 0, true), true, "an attack under way and money to spare");
   assert.equal(R.StAi_ForceWave(10, 8, 100, 0, true), false);
   assert.equal(R.StAi_ForceWave(3, 1, 900, 100, true), false, "three men are no wave");
+  assert.ok(R.StAi_ForceWave(2, 20, 12000, 0, true) && !R.StAi_ForceWave(2, 20, 12000, 0, false));   // match 8: 20,000 lay about
   assert.equal(R.StAi_ForceWave(6, 25, 900, 100, true), false);
   assert.equal(R.StAi_ForceWave(20, 2, -1, 100, true), false, "never into the reserve");
   assert.equal(R.StAi_ForceWave(8, 22, 4500, 0, false), true, "credits lie about: a third of the living is enough");
@@ -282,5 +290,22 @@ test("credits that lie about: more towers, a second factory with three refinerie
   const factory = (refs, pool) => R.StAi_BuildScore(6, 1, 0, 1, refs, 1, 0, 0, 5, 20, pool);
   assert.ok(factory(3, 5000) > 0 && factory(3, 4000) === 0 && factory(5, 4000) > 0);
   const arty = (have, rich) => R.StAi_VehicleScore(6, have, 5, 0, 5, 6, false, rich);
-  assert.ok(arty(0, 0) === 0 && arty(1, 1) > 0 && arty(2, 2) === 0);
+  assert.ok(arty(0, 0) === 0 && arty(1, 1) > 0 && arty(2, 1) === 0 && arty(2, 2) > 0 && arty(3, 2) === 0);
+});
+
+test("the next order comes when a unit is near the end of the last, not 4 seconds later", () => {
+  assert.deepEqual([0, 420, 600, 1000, 3200].map((d) => R.StAi_OrderWait(d)), [5, 5, 6, 22, 40], "tenths of a second");
+});
+
+test("nobody sits in a vehicle that goes nowhere", () => {
+  const out = (still, o = {}) => R.StAi_CrewOut(still, o.most ?? 40, o.foes ?? 0, o.driver ?? false, o.sent ?? false, o.mending ?? false);
+  assert.equal(out(39), false);
+  assert.equal(out(40), true, "the gunner of one that stands");
+  assert.equal(out(400, { foes: 1 }), false, "with an enemy in reach the gun is needed");
+  assert.equal(out(400, { driver: true }), false, "a driver without an order waits at the wheel");
+  assert.equal(out(79, { driver: true, sent: true }), false);
+  assert.equal(out(80, { driver: true, sent: true }), true, "stuck on its way");
+  assert.equal(out(400, { mending: true }), false);
+  assert.equal(out(400, { most: 0 }), false);
+  assert.deepEqual([0, 1, 2, 9].map((n) => R.StAi_CrewStays(n)), [90, 90, 180, 360]);
 });

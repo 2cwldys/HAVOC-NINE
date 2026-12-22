@@ -49,13 +49,15 @@ new g_win[3];
 #define DC_NEUTRAL 3
 #define DC_TOWER 4
 #define DC_SEAT 5
-#define DC_MUTANT 6   // a roaming one, or one that guards a zone
-#define DC_OTHER 7
-#define DC_KINDS 8
+#define DC_MUTANT 6   // a roaming one
+#define DC_ZONEMUT 7  // a mutant that stands guard in a neutral zone
+#define DC_OTHER 8
+#define DC_KINDS 9
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
 new g_resp[3], g_respbad[3], g_age[130];   // respawns, those whose body overlapped something solid two seconds later, and each one's seconds alive
+new g_mword[130], g_mmates[130], g_malone[3][2];      // each player's order and friends within 900 units a second ago; deaths by roaming mutants alone, with friends near
 new g_burn[3][2], g_low[3], Float:g_thp[3], Float:g_bhp[ST_MAX_BUILDINGS + 1];   // seconds a side's truck and its barracks were losing health, the truck's lowest percent
-new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
+new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mby[4097], g_mbld[4097] = { -1, ... }, Float:g_mhp[4097], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
@@ -74,12 +76,26 @@ public native_filter(const name[], index, trap)
 	return PLUGIN_HANDLED;
 }
 
+public cmd_empty(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	st_ai_commander_set(1, false);
+	st_ai_commander_set(2, false);
+	console_print(id, "[ST AI match] the AI commands: side 1 %s, side 2 %s", st_ai_commander(1) ? "yes" : "no", st_ai_commander(2) ? "yes" : "no");
+	return PLUGIN_HANDLED;
+}
+
 public plugin_init()
 {
+	server_cmd("log on");   // the bot DLL's counts go to the server's log
 	register_plugin("Strategy AI match", "1.0", "HAVOC 9");
 	register_concmd("amx_st_ai_match", "cmd_match", ADMIN_CFG, "[matches|stop] [economy] [minutes] [side] - STRATEGY: AI commanders play whole matches against each other, for testing (side: only its income is multiplied)");
 	register_concmd("amx_st_ai_say", "cmd_say", ADMIN_CFG, "<1|2> <text> - STRATEGY: that side's umpire says it, as a person would (.command, .mutiny, .vote ...), for testing");
 	register_concmd("amx_st_ai_bare", "cmd_bare", ADMIN_CFG, "- STRATEGY: puts an entity without private data at every building, which froze the towers' search once (st_sphere.inc), for testing");
+	register_concmd("amx_st_ai_empty", "cmd_empty", ADMIN_CFG, "- STRATEGY: the AI leaves both chairs of a running match (set st_ai_commander 0 before it), for testing a person's orders");
 	register_concmd("amx_st_ai_raid", "cmd_raid", ADMIN_CFG, "- STRATEGY: puts up to 4 bots of the other side in front of every finished MG tower, for testing the towers");
 	g_cv_running = register_cvar("st_ai_test", "0");   // 1 while a test match runs (this plugin sets it): st_bots leaves such a match alone
 	set_pcvar_num(g_cv_running, 0);
@@ -294,7 +310,7 @@ umpire_person(id)
 umpire_ghost(id)
 {
 	umpire_person(id);
-	if (is_user_alive(id))
+	if (is_user_alive(id) && !(cvar_exists("st_ai_umpire_body") && get_cvar_num("st_ai_umpire_body")))   // (another test plugin uses them as persons)
 	{
 		set_pev(id, pev_takedamage, 0.0);
 		set_pev(id, pev_solid, SOLID_NOT);
@@ -503,7 +519,7 @@ match_reset()
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
-		g_burn[s][0] = g_burn[s][1] = g_resp[s] = g_respbad[s] = 0;
+		g_burn[s][0] = g_burn[s][1] = g_resp[s] = g_respbad[s] = g_malone[s][0] = g_malone[s][1] = 0;
 		g_low[s] = 100;
 		g_thp[s] = 0.0;
 		g_flips[s] = g_freed[s] = g_mines[s][0] = g_mines[s][1] = g_mkills[s] = 0;
@@ -576,6 +592,47 @@ say_classes()
 	say_all("classes: %d living bots armed as another class than their record, %d with empty hands%s%s%s%s", odd, bare, odd ? ";" : "", who, bare ? "; empty:" : "", idle);
 }
 
+/// Every living bot's weapons against its class's kit; each: a line for each bot too.
+say_kits(bool:each)
+{
+	new most = get_maxplayers(), live = 0, more = 0, less = 0, none = 0, clip, ammo, who[140];
+	for (new id = 1; id <= most; id++)
+	{
+		if (!is_user_connected(id) || !is_user_bot(id) || !is_user_alive(id) || st_side(id) < 1)
+		{
+			continue;
+		}
+		new extra, missing;
+		live++;
+		if (st_kit_look(id, extra, missing) < 0)
+		{
+			none++;
+			format(who, charsmax(who), "%s %d(no class)", who, id);
+			continue;
+		}
+		more += extra ? 1 : 0;
+		less += missing ? 1 : 0;
+		if (extra || missing)
+		{
+			format(who, charsmax(who), "%s %d(c%d +%d -%d)", who, id, tsm_class_of(id), extra, missing);
+		}
+		if (each)
+		{
+			new own[100];
+			for (new w = 1; w < 64; w++)
+			{
+				if (st_kit_owns(id, w))
+				{
+					format(own, charsmax(own), "%s %d", own, w);
+				}
+			}
+			say_all("kit of %d: side %d class %d owns%s, in hand %d, not its kit's %d, missing %d", id, st_side(id), tsm_class_of(id), own,
+				get_user_weapon(id, clip, ammo), extra, missing);
+		}
+	}
+	say_all("kits: %d living bots, wrong %d (with no class %d, with a gun not their kit's %d), a gun lost %d;%s", live, none + more, none, more, less, who);
+}
+
 zones_of(side)
 {
 	new n = 0, most = st_zone_count();
@@ -630,6 +687,7 @@ play_count()
 			continue;
 		}
 		new s = st_side(id);
+		march_note(id, s);
 		if (++g_age[id] != 2 || s < 1 || s > 2 || st_vehicle_seat(id))
 		{
 			continue;
@@ -662,8 +720,34 @@ play_count()
 			g_mines[t][pev(c, pev_owner) > 0 ? 0 : 1]++;   // a soldier's has no owner
 			g_mside[c] = t;
 			pev(c, pev_origin, g_mat[c]);
+			g_mby[c] = pev(c, pev_owner);
+			g_mbld[c] = charge_on(3 - t, g_mat[c]);
+			if (g_mbld[c] > 0)
+			{
+				say_all("side %d: a charge is planted by %d on building %d", t, g_mby[c], g_mbld[c]);
+			}
+			else
+			{
+				charge_beside(t, g_mby[c], g_mat[c]);
+			}
+		}
+		if (g_mbld[c] > 0)
+		{
+			new os, oe, ok, bool:oa, bool:ord;
+			g_mhp[c] = st_building_info(g_mbld[c], os, oe, ok, oa, ord) && oa && pev_valid(oe) ? hp_of(oe) : 0.0;
 		}
 		g_mseen[c] = now;
+	}
+	for (new k = 1; k < sizeof g_mseen; k++)
+	{
+		if (g_mbld[k] >= 0 && g_mseen[k] > 0.0 && g_mseen[k] < now)
+		{
+			new os, oe, ok, bool:oa, bool:ord;
+			new Float:left = g_mbld[k] > 0 && st_building_info(g_mbld[k], os, oe, ok, oa, ord) && oa && pev_valid(oe) ? hp_of(oe) : 0.0;
+			say_all("side %d: the charge of %d went off on building %d (kind %d): health %.0f before, %.0f after; the one who planted it %s", g_mside[k], g_mby[k], g_mbld[k], ok, g_mhp[k], left,
+				g_mby[k] < 1 ? "was a soldier" : is_user_alive(g_mby[k]) ? "lives" : "is dead");
+			g_mbld[k] = -1;
+		}
 	}
 	new n = min(st_building_max(), ST_MAX_BUILDINGS);
 	for (new b = 1; b <= n; b++)
@@ -703,6 +787,60 @@ play_count()
 			g_low[s] = min(g_low[s], floatround(hp * 100.0 / most));
 		}
 	}
+}
+
+Float:hp_of(e)
+{
+	new Float:h;
+	pev(e, pev_health, h);
+	return h;
+}
+
+/// The building of a side a charge lies on: the nearest one's middle within 450 units, 0 for none.
+/// Says what a charge that is on none of the enemy's buildings lies beside: the nearest building of anybody (side 0 too), and the enemy's truck.
+charge_beside(t, by, const Float:at[3])
+{
+	new ent = 0, best = 0, Float:bd = 99999.0, Float:o[3];
+	while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", "st_building")) > 0)
+	{
+		pev(ent, pev_origin, o);
+		o[2] = at[2];
+		if (get_distance_f(o, at) < bd)
+		{
+			bd = get_distance_f(o, at);
+			best = ent;
+		}
+	}
+	new truck = st_truck_ent(3 - t), Float:td = -1.0;
+	if (truck > 0 && pev_valid(truck))
+	{
+		pev(truck, pev_origin, o);
+		o[2] = at[2];
+		td = get_distance_f(o, at);
+	}
+	say_all("side %d: a charge is planted by %d on no building of the enemy, at %.0f %.0f %.0f: nearest building side %d kind %d state %d, %.0f away; the enemy truck %.0f away", t, by, at[0], at[1], at[2],
+		best ? pev(best, pev_team) : -1, best ? pev(best, pev_iuser1) : 0, best ? pev(best, pev_iuser2) : 0, best ? bd : -1.0, td);
+}
+
+charge_on(side, const Float:at[3])
+{
+	new best = 0, Float:bd = 450.0, n = min(st_building_max(), ST_MAX_BUILDINGS);
+	for (new b = 1; b <= n; b++)
+	{
+		new s, e, k, bool:a, bool:r, Float:o[3];
+		if (!st_building_info(b, s, e, k, a, r) || !a || s != side || !pev_valid(e))
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		o[2] = at[2];
+		if (get_distance_f(o, at) < bd)
+		{
+			bd = get_distance_f(o, at);
+			best = b;
+		}
+	}
+	return best;
 }
 
 /// Whether a side's charge that lay by a building was gone (so it went off) within the last seconds.
@@ -752,6 +890,10 @@ play_second(Float:now)
 		g_sig_at = now;
 		say_all("STALL: nothing happened for %d s (zones %d:%d, pools %d:%d)", TT_STALL, zones_of(1), zones_of(2), st_pool_get(1), st_pool_get(2));
 	}
+	if (g_secs < 10 && secs >= 10)
+	{
+		say_kits(true);
+	}
 	g_secs = secs;
 	if (secs / 60 != g_last_minute)
 	{
@@ -763,6 +905,7 @@ play_second(Float:now)
 		g_mframes = 0;
 		g_mfsum = g_mfmax = 0.0;
 		say_classes();
+		say_kits(g_last_minute == 1 || g_last_minute == 5 || g_last_minute == 15);
 	}
 	if (secs >= g_minutes * 60)
 	{
@@ -789,9 +932,10 @@ public st_match_won(winner, reasons)
 			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
 			st_building_count(s), g_kills[s], st_ai_state(s, 4), st_ai_state(s, 5), st_ai_state(s, 6), st_ai_state(s, 7));
 		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
-		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, mutants %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
-			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_MUTANT], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
+		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, roaming mutants %d, zone mutants %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
+			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_MUTANT], g_died[s][DC_ZONEMUT], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
 		say_all("SUMMARY side %d: its truck was losing health for %d s (%d%% at the least), its barracks for %d s", s, g_burn[s][0], g_low[s], g_burn[s][1]);
+		say_all("SUMMARY side %d: killed by a roaming mutant alone %d, with friends within 900 %d", s, g_malone[s][0], g_malone[s][1]);
 		say_all("SUMMARY side %d: respawns %d, standing in something two seconds later %d", s, g_resp[s], g_respbad[s]);
 		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d; enemy buildings that fell as one went off %d", s, g_mines[s][0], g_mines[s][1], g_mkills[s]);
 	}
@@ -815,6 +959,24 @@ public st_vehicle_destroyed(ent, type, side, killer)
 }
 
 /// What killed a player: DC_*.
+/// What a player is ordered to do now and how many of its side stand within 900 units: read as a mutant kills it.
+march_note(id, s)
+{
+	new side, order, Float:pt[3], groups, Float:o[3], Float:m[3];
+	g_mword[id] = st_unit_info(id, side, order, pt, groups) ? order : 0;
+	g_mmates[id] = 0;
+	pev(id, pev_origin, o);
+	for (new k = 1; k <= get_maxplayers(); k++)
+	{
+		if (k == id || k == g_ump[1] || k == g_ump[2] || !is_user_alive(k) || st_side(k) != s)
+		{
+			continue;
+		}
+		pev(k, pev_origin, m);
+		g_mmates[id] += (get_distance_f(o, m) < 900.0) ? 1 : 0;
+	}
+}
+
 death_cause(k, v)
 {
 	if (k >= 1 && k <= get_maxplayers() && k != v)
@@ -844,7 +1006,11 @@ death_cause(k, v)
 	}
 	new model[48];
 	pev(by, pev_model, model, charsmax(model));
-	if (equal(mark, "ms_placed") || containi(model, "/monsters/") >= 0)
+	if (equal(mark, "ms_placed"))
+	{
+		return DC_ZONEMUT;
+	}
+	if (containi(model, "/monsters/") >= 0)
 	{
 		return DC_MUTANT;
 	}
@@ -865,6 +1031,13 @@ public ev_death()
 	{
 		new why = death_cause(k, v);
 		g_died[side][why]++;
+		if (why == DC_MUTANT)
+		{
+			new Float:at[3];
+			pev(v, pev_origin, at);
+			g_malone[side][g_mmates[v] > 0]++;
+			say_all("a mutant killed %d of side %d: order %d, friends near %d, at %.0f %.0f %.0f", v, side, g_mword[v], g_mmates[v], at[0], at[1], at[2]);
+		}
 		if (why == DC_OTHER)
 		{
 			new by = pev(v, pev_dmg_inflictor), cls[24], word[24], mark[24], model[48], Float:o[3], owner = 0, team = 0;
