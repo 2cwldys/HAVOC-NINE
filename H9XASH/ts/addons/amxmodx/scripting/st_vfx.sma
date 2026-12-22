@@ -88,6 +88,7 @@ new g_q_veh[VX_QUEUE];          // the vehicle that fired it
 
 // THE HULL'S RECOIL: a damped kick drawn onto the tank's angles in what each client is sent (AddToFullPack), so the hull's real angles,
 // position and collision are never touched. Only while a kick is alive is the forward registered.
+#define VX_RC_AXLE      110.0   // the artillery truck turns about its rear wheels: lifted by this much times the sine of its pitch
 #define VX_RC_MAX       8
 #define VX_RC_LIFE      0.9     // seconds a kick is followed (it is 2 percent of itself by 0.7)
 #define VX_RC_DECAY     5.5     // 1/s: the spring's damping (zeta 0.35 at 2.5 Hz)
@@ -97,7 +98,8 @@ new g_rc_ent[VX_RC_MAX];
 new Float:g_rc_t0[VX_RC_MAX];
 new Float:g_rc_pitch[VX_RC_MAX], Float:g_rc_roll[VX_RC_MAX];
 new g_rc_fw;                    // the forward's handle, 0 while no kick is alive
-new g_cv_recoil, g_cv_rc_pitch, g_cv_rc_roll;
+new g_cv_recoil, g_cv_rc_pitch, g_cv_rc_roll, g_cv_rc_apitch, g_cv_rc_aroll;
+new Float:g_rc_axle[VX_RC_MAX];
 new g_q_n;
 new bool:g_task;
 
@@ -184,9 +186,11 @@ public plugin_init()
 	g_cv_cannon = register_cvar("st_vfx_cannon",      "1");    // 1: the tank's shell gets the smoke ribbon, the barrel its cloud and dust
 	g_cv_ground   = register_cvar("st_vfx_ground",       "1");    // 1: the tank's blast kicks up the ground round it (dust, snow, sand, puddle rings)
 	g_cv_arty     = register_cvar("st_vfx_arty",         "1");    // 1: the artillery's shell draws its arc in smoke, its gun a big cloud and dust
-	g_cv_recoil   = register_cvar("st_vfx_recoil",       "1");    // 1: the tank's hull rocks when its gun fires
+	g_cv_recoil   = register_cvar("st_vfx_recoil",       "1");    // 1: the tank's hull and the artillery truck rock when their gun fires
 	g_cv_rc_pitch = register_cvar("st_vfx_recoil_pitch", "2.4");  // degrees at the first peak, a gun fired straight ahead (nose up)
 	g_cv_rc_roll  = register_cvar("st_vfx_recoil_roll",  "2.0");  // degrees at the first peak, a gun fired abeam (the hull rolls away from the barrel)
+	g_cv_rc_apitch = register_cvar("st_vfx_recoil_arty_pitch", "3.5");  // the artillery truck's: it squats on its rear, however high the barrel
+	g_cv_rc_aroll = register_cvar("st_vfx_recoil_arty_roll", "2.5");
 	g_cv_max    = register_cvar("st_vfx_bullets_max", "40");   // bullets in the air at once, all vehicles: past it the plain tracer goes out
 	if (g_on)
 	{
@@ -293,7 +297,7 @@ public msg_te(msg_id, msg_dest, msg_entity)
 		{
 			return PLUGIN_CONTINUE;
 		}
-		if (arty ? !get_pcvar_num(g_cv_arty) : (!get_pcvar_num(g_cv_cannon) && !get_pcvar_num(g_cv_recoil) && !get_pcvar_num(g_cv_ground)))
+		if (arty ? (!get_pcvar_num(g_cv_arty) && !get_pcvar_num(g_cv_recoil)) : (!get_pcvar_num(g_cv_cannon) && !get_pcvar_num(g_cv_recoil) && !get_pcvar_num(g_cv_ground)))
 		{
 			return PLUGIN_CONTINUE;
 		}
@@ -320,15 +324,17 @@ public msg_te(msg_id, msg_dest, msg_entity)
 		{
 			v[k] /= len;
 		}
+		if (arty && !get_pcvar_num(g_cv_arty))
+		{
+			recoil_start(pev(ent, pev_owner), v, true);   // no ribbon: mp.dll's trail stays, the truck still rocks
+			return PLUGIN_CONTINUE;
+		}
 		g_q_kind[g_q_n] = arty ? VX_CMD_ARTY : VX_CMD_CANNON;
 		g_q_a[g_q_n] = o;
 		g_q_b[g_q_n] = v;
 		g_q_ent[g_q_n] = ent;
 		g_q_veh[g_q_n] = pev(ent, pev_owner);
-		if (!arty)
-		{
-			recoil_start(g_q_veh[g_q_n], v);
-		}
+		recoil_start(g_q_veh[g_q_n], v, arty);
 		g_q_n++;
 		arm_task();
 		if (arty)
@@ -845,7 +851,7 @@ ground_fx(veh, Float:dir[3])
 
 /// A shell was fired by vehicle veh along dir (a unit vector): the hull pitches nose up for a gun fired ahead and rolls away from the
 /// barrel for one fired abeam, as the gun's direction relative to the hull's yaw says, and settles back as a damped spring.
-recoil_start(veh, const Float:dir[3])
+recoil_start(veh, const Float:dir[3], bool:arty)
 {
 	if (!get_pcvar_num(g_cv_recoil) || veh < 1 || !pev_valid(veh))
 	{
@@ -853,7 +859,8 @@ recoil_start(veh, const Float:dir[3])
 	}
 	new Float:ang[3];
 	pev(veh, pev_angles, ang);
-	new Float:horiz = floatsqroot(dir[0] * dir[0] + dir[1] * dir[1]);
+	// the tank's kick shrinks as the barrel is raised; the artillery's goes by the barrel's heading alone, or a high arc would not move it
+	new Float:horiz = arty ? 1.0 : floatsqroot(dir[0] * dir[0] + dir[1] * dir[1]);
 	new Float:rel = floatatan2(dir[1], dir[0], degrees) - ang[1];
 	new slot = -1;
 	for (new i = 0; i < VX_RC_MAX; i++)
@@ -875,8 +882,9 @@ recoil_start(veh, const Float:dir[3])
 	g_rc_ent[slot] = veh;
 	g_rc_t0[slot] = get_gametime();
 	// a studio model's pitch is positive nose down: nose up is minus; a positive roll is the hull's right side down
-	g_rc_pitch[slot] = -get_pcvar_float(g_cv_rc_pitch) * floatcos(rel, degrees) * horiz;
-	g_rc_roll[slot] = get_pcvar_float(g_cv_rc_roll) * floatsin(rel, degrees) * horiz;
+	g_rc_axle[slot] = arty ? VX_RC_AXLE : 0.0;
+	g_rc_pitch[slot] = -get_pcvar_float(arty ? g_cv_rc_apitch : g_cv_rc_pitch) * floatcos(rel, degrees) * horiz;
+	g_rc_roll[slot] = get_pcvar_float(arty ? g_cv_rc_aroll : g_cv_rc_roll) * floatsin(rel, degrees) * horiz;
 	if (!g_rc_fw)
 	{
 		g_rc_fw = register_forward(FM_AddToFullPack, "fw_atfp_post", 1);
@@ -925,6 +933,13 @@ public fw_atfp_post(es, e, ent, host, hostflags, player, pSet)
 			a[0] += g_rc_pitch[i] * x;
 			a[2] += g_rc_roll[i] * x;
 			set_es(es, ES_Angles, a);
+			if (g_rc_axle[i] > 0.0)
+			{
+				new Float:o[3];
+				get_es(es, ES_Origin, o);
+				o[2] += g_rc_axle[i] * floatabs(floatsin(g_rc_pitch[i] * x, degrees));
+				set_es(es, ES_Origin, o);
+			}
 			break;
 		}
 	}

@@ -1145,7 +1145,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vfx
 
-`src/st_vfx.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+`src/st_vfx.sma`. Config: `ts_strategy.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1155,6 +1155,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_vfx_ground` | `1` | 1: the server's clouds round a firing tank; skipped while st_tank_blast is above 0 |
 | `st_vfx_mg` | `1` | 1: the vehicle machine guns draw the Mech M60's bullet and ribbon |
 | `st_vfx_recoil` | `1` | 1: the tank's hull rocks when its gun fires (drawn only) |
+| `st_vfx_recoil_arty_pitch` | `3.5` | the artillery truck's rocking, barrel ahead |
+| `st_vfx_recoil_arty_roll` | `2.5` | the artillery truck's, barrel abeam |
 | `st_vfx_recoil_pitch` | `2.4` | degrees at the first peak, gun fired ahead |
 | `st_vfx_recoil_roll` | `2.0` | degrees at the first peak, gun fired abeam |
 

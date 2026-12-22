@@ -116,7 +116,9 @@ test("a design's checks (8.9.1 to 8.9.4, 8.9.8): weight, plates, slots, research
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_HEAVY), 1 << 6, true, true), R.ST_DCHK_RESEARCH, "the heavy tank needs Heavy Hull");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_APC), 0, true, true), R.ST_DCHK_OK, "the APC needs only a factory");
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_BUGGY), 0, true, true), R.ST_DCHK_OK, "the buggy needs only a factory (M3, third pass)");
-  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_GUNSHIP), ALL, true, true), R.ST_DCHK_CHASSIS, "helicopters are M4");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_GUNSHIP), ALL, true, true), R.ST_DCHK_OK, "the gunship is built at the Helipad");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_TRANSPORT), ALL, true, true), R.ST_DCHK_OK, "the transport too");
+  assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_GUNSHIP), 0, true, true), R.ST_DCHK_RESEARCH, "and needs its research");
   const heavy = design(R.ST_CH_APC, R.ST_EN_STANDARD, 4, 4, 4, R.ST_WP_GL, R.ST_WP_HMG);
   assert.equal(R.St_DesignWeight(heavy), 21, "16 plates and 2.5 t of guns: 10.5 t");
   assert.equal(R.St_DesignCheck(heavy, ALL, true, false), R.ST_DCHK_WEIGHT, "over the APC's 10 t");
@@ -371,7 +373,8 @@ test("the chassis a vehicle exists for, and the reTS type each is built as", () 
   assert.equal(R.St_ChassisType(R.ST_CH_BUGGY), R.ST_FVEH_BUGGY);
   assert.equal(R.St_ChassisType(R.ST_CH_APC), R.ST_FVEH_APC);
   for (const c of [R.ST_CH_LIGHT, R.ST_CH_MEDIUM, R.ST_CH_HEAVY]) assert.equal(R.St_ChassisType(c), R.ST_FVEH_TANK);
-  for (const c of [R.ST_CH_TRANSPORT, R.ST_CH_GUNSHIP]) assert.equal(R.St_ChassisType(c), 0, "no helicopter yet");
+  assert.equal(R.St_ChassisType(R.ST_CH_TRANSPORT), R.ST_FVEH_HELI);
+  assert.equal(R.St_ChassisType(R.ST_CH_GUNSHIP), R.ST_FVEH_GUNSHIP);
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_BUGGY), ALL, true, true), 0, "the stock Buggy can be built");
   assert.equal(R.St_ChassisType(R.ST_CH_ARTILLERY), R.ST_FVEH_ARTY);
   assert.equal(R.St_DesignCheck(stock(R.ST_STOCK_ARTILLERY), ALL, true, true), 0, "the stock Artillery can be built");

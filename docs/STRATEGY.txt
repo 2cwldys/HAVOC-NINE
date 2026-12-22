@@ -881,7 +881,7 @@ guesses.
                                                  only), S
   Walker (Mech)   350   (8.5)   --       198     2 arms (8.9.4)       --      1       --       30   2          Walker Program
   Transport heli  600   1400    8 t     1200     S                     2      8      14/s      50   1          Rotor Flight (M4)
-  Gunship         700   1600   10 t     1300     M, S                  3      2      14/s      60   1          Gunship Armament (M4)
+  Gunship         700   1600   10 t     1300     M, M                  3      2      14/s      60   1          Gunship Armament (M4)
   Command truck   not customisable (8.8)
 
   * Build time is the chassis's, plus st_veh_build_slot (3) seconds for each filled weapon slot.
@@ -1758,6 +1758,9 @@ guesses.
     the arc so that it shows from the ground (holding mp.dll's ribbon back): short beam pieces along the shell's own path, drawn every
     0.2 s from the muzzle, thinner at both ends and ended where the shell burst. Also three puffs along the barrel and, with
     st_vfx_ground 1, the dust round the gun. It finds the shell by class h9_veh_artyshell and life 12.
+  * THE HULL ROCKS (st_vfx_recoil 1; drawn only, the vehicle's place and aim do not move): the tank by st_vfx_recoil_pitch / _roll
+    (2.4 / 2.0 degrees), less the higher its barrel; the artillery truck by st_vfx_recoil_arty_pitch / _roll (3.5 / 2.5), squatting
+    on its rear wheels, however high the barrel (also with st_vfx_arty 0).
   * THE GROUND UNDER THE GUN (mp.dll, cvar st_tank_blast, default 1, 0 to 2.5, 0 off): with each shot of the tank's gun (strength 1,
     a light gun 0.5) and the artillery's (1.4) mp.dll traces 170 units down from the muzzle and sends H9Blast (the point, the heading,
     the strength; 8 bytes, the PVS). Each game draws it by what lies there (client.dll, h9_weather_blast.inl): snow in puffs, a
@@ -1857,7 +1860,13 @@ guesses.
   * 800 credits, 3000 health, 75 s, one a side (st_cost helipad). Needs a finished Vehicle Factory and Rotor Flight research.
   * Offered only while st_tech_heli is 1 (default 0). It is the commander's: the command window's Base list, or Research, vehicles,
     truck (row 6). A deck 480 x 480, 4 high, that helicopters can set down on.
-  * NOT BUILT YET: ordering a helicopter there and rearming on it (st_factory's part), so for now it is only a building.
+  * ORDERING (st_factory; st_tech_heli 0 by default, not yet run in a game): a Transport helicopter (Rotor Flight) or a Gunship
+    (Gunship Armament as well, one a side) is ordered at the side's finished Helipad alone, from the same vehicle list as the rest;
+    without one the row reads "Needs a Helipad". Credits and supplies as for every design. It has its own queue, is made on the
+    deck when it is free and waits while a machine stands there. A Helipad destroyed with orders open gives their price back; machines
+    in the air fly on.
+  * ON THE DECK (landed, still): repaired at st_depot_repair hp a second with a bar for the pilot, and rearmed as on a factory's pad.
+    A flying machine is repaired, rearmed and refitted nowhere else.
 
 8.21 As built: the Anti-Air Tower (st_build.amxx, building kind 17; not yet seen in a game)
   * 500 credits, 1200 health, 30 s, st_aa_tower_max (2) a side. Needs a finished Barracks and Anti-Air research; an Engineer

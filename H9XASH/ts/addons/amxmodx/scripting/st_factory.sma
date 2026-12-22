@@ -845,10 +845,10 @@ sup_back(o)
 }
 
 /// The side's factory with room in its queue and the least in it, one with `need` supplies before one without; 0 none.
-pick_factory(side, need = 0)
+pick_factory(side, need = 0, kind = ST_BLD_FACTORY)
 {
 	new facs[16];
-	new n = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
+	new n = side_buildings(side, kind, facs, sizeof facs);
 	new best = 0, bestn = 0;
 	for (new i = 0; i < n; i++)
 	{
@@ -870,10 +870,16 @@ pick_factory(side, need = 0)
 	return best;
 }
 
-bool:has_factory(side)
+bool:has_factory(side, kind = ST_BLD_FACTORY)
 {
 	new facs[2];
-	return side_buildings(side, ST_BLD_FACTORY, facs, 1) > 0;
+	return side_buildings(side, kind, facs, 1) > 0;
+}
+
+/// The building a design is made at: the Helipad for what flies, else the Vehicle Factory.
+design_kind(const d[])
+{
+	return St_TypeFlies(St_ChassisType(d[ST_DES_CHASSIS])) ? ST_BLD_HELIPAD : ST_BLD_FACTORY;
 }
 
 /* ---- ordering ------------------------------------------------------------------------------------------------------------ */
@@ -882,9 +888,10 @@ bool:has_factory(side)
 order_why(side, const d[], &fac)
 {
 	fac = 0;
-	if (!has_factory(side))
+	new kind = design_kind(d);
+	if (!has_factory(side, kind))
 	{
-		return ST_FAC_NOFACTORY;
+		return kind == ST_BLD_HELIPAD ? ST_FAC_NOHELIPAD : ST_FAC_NOFACTORY;
 	}
 	if (design_check(side, d) != ST_DCHK_OK)
 	{
@@ -895,7 +902,7 @@ order_why(side, const d[], &fac)
 		return ST_FAC_CAP;
 	}
 	new need = sup_price(d);
-	fac = pick_factory(side, need);
+	fac = pick_factory(side, need, kind);
 	if (!fac)
 	{
 		return ST_FAC_QUEUE;
@@ -912,6 +919,7 @@ fac_reason(why, out[], len)
 	switch (why)
 	{
 		case ST_FAC_NOFACTORY: copy(out, len, "Your side has no finished Vehicle Factory.");
+		case ST_FAC_NOHELIPAD: copy(out, len, "It needs a Helipad: your side has none finished.");
 		case ST_FAC_QUEUE: copy(out, len, "Every factory's queue is full.");
 		case ST_FAC_CAP: copy(out, len, "Your side has as many of those as it may (8.1).");
 		case ST_FAC_DESIGN: copy(out, len, "That design cannot be built.");
@@ -977,15 +985,20 @@ open_count(id)
 
 /// Why an open purchase is refused to a player now (ST_OPEN_*), 0 none: not at the factory, too many of his own, too soon after the last.
 /// A refit makes no new vehicle (no per-player count) and may be made at a Repair Depot, whose pad takes refits too.
-open_why(id, bool:refit)
+open_why(id, bool:refit, kind = ST_BLD_FACTORY)
 {
-	new Float:gap = building_gap(id, ST_BLD_FACTORY);
+	new Float:gap = building_gap(id, kind);
 	if (refit)
 	{
 		new Float:dg = building_gap(id, ST_BLD_DEPOT);
 		if (dg >= 0.0 && (gap < 0.0 || dg < gap))
 		{
 			gap = dg;
+		}
+		new Float:pg = building_gap(id, ST_BLD_HELIPAD);
+		if (pg >= 0.0 && (gap < 0.0 || pg < gap))
+		{
+			gap = pg;
 		}
 	}
 	new Float:wait = g_last_buy[id] + get_pcvar_float(g_cv_cool) - get_gametime();
@@ -1000,7 +1013,7 @@ open_reason(why, id, out[], len)
 {
 	switch (why)
 	{
-		case ST_OPEN_FAR: formatex(out, len, "Stand at your side's Vehicle Factory (within %d units) to order a vehicle.", get_pcvar_num(g_cv_reach));
+		case ST_OPEN_FAR: formatex(out, len, "Stand at your side's Vehicle Factory, or its Helipad for what flies (within %d units), to order.", get_pcvar_num(g_cv_reach));
 		case ST_OPEN_MANY: formatex(out, len, "You have %d vehicle%s ordered or standing already: that is all one player may have.", open_count(id), open_count(id) == 1 ? "" : "s");
 		case ST_OPEN_SOON: formatex(out, len, "Wait %d more seconds before you order again.", floatround(g_last_buy[id] + get_pcvar_float(g_cv_cool) - get_gametime(), floatround_ceil));
 		default: out[0] = 0;
@@ -1121,7 +1134,7 @@ order_design(id, const d[], const name[], requester)
 	}
 	if (open)
 	{
-		new why2 = open_why(id, false);
+		new why2 = open_why(id, false, design_kind(d));
 		if (why2)
 		{
 			new text[96];
@@ -1224,9 +1237,10 @@ queue_tick()
 			continue;
 		}
 		new fac = g_ord_fac[o];
-		if (!factory_stands(g_ord_side[o], fac))
+		new kind = design_kind(g_ord_d[o]);   // a truck order's design is empty: the factory's
+		if (!factory_stands(g_ord_side[o], fac, kind))
 		{
-			new other = pick_factory(g_ord_side[o]);
+			new other = pick_factory(g_ord_side[o], 0, kind);
 			if (other)
 			{
 				g_ord_fac[o] = other;
@@ -1236,7 +1250,7 @@ queue_tick()
 			{
 				sup_back(o);
 				st_pool_add(g_ord_side[o], g_ord_cost[o]);
-				st_notify(ST_TO_SIDE(g_ord_side[o]), ST_NK_CREDITS, ST_NL_WARN, g_ord_side[o], "Order lost", "", "The factory fell: the %s's %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
+				st_notify(ST_TO_SIDE(g_ord_side[o]), ST_NK_CREDITS, ST_NL_WARN, g_ord_side[o], "Order lost", "", "The %s fell: the %s's %d credits are back in the pool.", kind == ST_BLD_HELIPAD ? "Helipad" : "factory", g_ord_name[o], g_ord_cost[o]);
 				g_ord_used[o] = false;
 			}
 		}
@@ -1260,10 +1274,10 @@ queue_tick()
 	}
 }
 
-bool:factory_stands(side, fac)
+bool:factory_stands(side, fac, kind)
 {
 	new facs[16];
-	new n = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
+	new n = side_buildings(side, kind, facs, sizeof facs);
 	for (new i = 0; i < n; i++)
 	{
 		if (facs[i] == fac)
@@ -1343,6 +1357,28 @@ design_keys(const d[], const name[], out[], len)
 		mount_of(d, 1), mount_of(d, 2), mount_of(d, 3), d[ST_DES_ARMOUR], d[ST_DES_DEFENCE] == ST_DEF_SMOKE ? ST_SMOKE_CHARGES : 0, tag);
 }
 
+/// The middle of a Helipad's deck. false while a vehicle stands on it: the new machine waits.
+bool:deck_spot(pad, Float:out[3], &Float:yaw)
+{
+	new Float:ang[3];
+	pev(pad, pev_origin, out);
+	pev(pad, pev_angles, ang);
+	yaw = ang[1];
+	out[2] += float(ST_DECK_LIFT);
+	new list[ST_VEH_MAX];
+	new n = st_vehicle_list(0, list, ST_VEH_MAX, true);
+	for (new i = 0; i < n; i++)
+	{
+		new Float:o[3];
+		pev(list[i], pev_origin, o);
+		if (dist2d(o, out) < float(ST_PAD_REACH) && floatabs(o[2] - out[2]) < 200.0)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 type_name(const d[], out[], len)
 {
 	switch (St_ChassisType(d[ST_DES_CHASSIS]))
@@ -1363,6 +1399,14 @@ type_name(const d[], out[], len)
 		{
 			copy(out, len, "walker");
 		}
+		case ST_FVEH_HELI:
+		{
+			copy(out, len, "heli");
+		}
+		case ST_FVEH_GUNSHIP:
+		{
+			copy(out, len, "gunship");
+		}
 		default:
 		{
 			copy(out, len, "tank");
@@ -1374,7 +1418,17 @@ roll_out(o)
 {
 	new side = g_ord_side[o], fac = g_ord_fac[o];
 	new Float:spot[3], Float:yaw;
-	pad_spot(fac, spot, yaw);
+	if (design_kind(g_ord_d[o]) == ST_BLD_HELIPAD)
+	{
+		if (!deck_spot(fac, spot, yaw))
+		{
+			return;   // the deck is taken: the order stays at the head of the queue
+		}
+	}
+	else
+	{
+		pad_spot(fac, spot, yaw);
+	}
 	g_ord_used[o] = false;
 	if (g_ord_truck[o])
 	{
@@ -1485,7 +1539,7 @@ request_add(id, const d[], const name[], refit)
 		return order_design(id, d, name, id);
 	}
 	new check = design_check(side, d);
-	new why = St_RequestWhy(st_is_commander(id), refit ? true : has_factory(side), waiting_of(id), get_pcvar_num(g_cv_req_max), check);
+	new why = St_RequestWhy(st_is_commander(id), refit ? true : has_factory(side, design_kind(d)), waiting_of(id), get_pcvar_num(g_cv_req_max), check);
 	if (why == ST_REQ_COMMANDER)
 	{
 		deny(id, "Request", "You are the commander: order it from .factory.");
@@ -1493,7 +1547,14 @@ request_add(id, const d[], const name[], refit)
 	}
 	if (why == ST_REQ_NOFACTORY)
 	{
-		deny(id, "No factory", "Your side has no finished Vehicle Factory.");
+		if (design_kind(d) == ST_BLD_HELIPAD)
+		{
+			deny(id, "No Helipad", "It needs a Helipad: your side has none finished.");
+		}
+		else
+		{
+			deny(id, "No factory", "Your side has no finished Vehicle Factory.");
+		}
 		return 0;
 	}
 	if (why == ST_REQ_DESIGN)
@@ -1677,9 +1738,43 @@ refit_price(ent, const d[])
 	return St_RefitPrice(design_cost(d), design_cost(cur));
 }
 
+/// A flying one landed and still on a Helipad's deck of its side.
+bool:on_deck(ent, side)
+{
+	new Float:vel[3], Float:org[3];
+	pev(ent, pev_velocity, vel);
+	if (vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2] > SF_STOPPED * SF_STOPPED)
+	{
+		return false;
+	}
+	pev(ent, pev_origin, org);
+	new list[16];
+	new n = side_buildings(side, ST_BLD_HELIPAD, list, sizeof list);
+	for (new i = 0; i < n; i++)
+	{
+		new Float:at[3];
+		pev(list[i], pev_origin, at);
+		if (dist2d(at, org) <= float(ST_PAD_REACH) && floatabs(org[2] - at[2]) < 80.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool:flying_ent(ent)
+{
+	new type = pev(ent, pev_iuser1);
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+}
+
 /// Whether a vehicle stands on a pad of its side (a finished depot's or factory's), stopped.
 bool:on_pad(ent, side)
 {
+	if (flying_ent(ent))
+	{
+		return on_deck(ent, side);
+	}
 	new Float:speed;
 	pev(ent, pev_fuser2, speed);
 	if (floatabs(speed) > SF_STOPPED)
@@ -1949,6 +2044,28 @@ depot_tick()
 	if (rate <= 0)
 	{
 		return;
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		new list[ST_VEH_MAX];
+		new n = st_vehicle_list(side, list, ST_VEH_MAX);
+		for (new i = 0; i < n; i++)
+		{
+			new Float:hp, Float:most;
+			pev(list[i], pev_health, hp);
+			pev(list[i], pev_max_health, most);
+			if (hp >= most || most <= 0.0 || !flying_ent(list[i]) || !on_deck(list[i], side))
+			{
+				continue;
+			}
+			st_vehicle_fix(list[i], float(rate));
+			new pilot = pev(list[i], pev_euser1);
+			if (pilot > 0 && pilot <= g_maxplayers && is_user_connected(pilot) && !is_user_bot(pilot))
+			{
+				st_notify_progress(pilot, ST_LIVE_BUILD, ST_NK_FACTORY, ST_NL_INFO, clamp(floatround(1000.0 * (hp + float(rate)) / most), 0, 1000), 1.5,
+					"Repairing on the Helipad");
+			}
+		}
 	}
 	for (new side = 1; side <= 2; side++)
 	{
@@ -2924,9 +3041,10 @@ public menu_design(id, item)
 #define DZ_S_REFIT     8
 #define DZ_S_STOCKONLY 16
 
-new const g_type_model[ST_FVEH_HELI + 1][] = { "", "models/h9/strategy/st_tank.mdl", "models/h9/strategy/st_apc.mdl", "models/h9/strategy/st_truck.mdl",
-	"models/h9/strategy/st_buggy.mdl", "models/h9/strategy/st_arty.mdl", "models/h9/strategy/st_heli.mdl" };
-new const g_type_key[ST_FVEH_HELI + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli" };
+new const g_type_model[ST_FVEH_GUNSHIP + 1][] = { "", "models/h9/strategy/st_tank.mdl", "models/h9/strategy/st_apc.mdl", "models/h9/strategy/st_truck.mdl",
+	"models/h9/strategy/st_buggy.mdl", "models/h9/strategy/st_arty.mdl", "models/h9/strategy/st_heli.mdl",
+	"", "models/h9/strategy/st_gunship.mdl" };
+new const g_type_key[ST_FVEH_GUNSHIP + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship" };
 
 /// His game draws the designer: its userinfo says _h9stn 2.
 bool:has_window(id)
@@ -3123,9 +3241,9 @@ des_parts(id, side)
 		message_end();
 	}
 	new type, name[SF_NAME], path[96];
-	for (type = ST_FVEH_TANK; type <= ST_FVEH_HELI; type++)
+	for (type = ST_FVEH_TANK; type <= ST_FVEH_GUNSHIP; type++)
 	{
-		if (type != ST_FVEH_TRUCK)
+		if (type != ST_FVEH_TRUCK && type != ST_FVEH_WALKER)
 		{
 			new model[64];
 			stock_look(side, type, model, charsmax(model));
@@ -3762,6 +3880,11 @@ menu_design_row(id, idx, bool:request)
 			copy(note, charsmax(note), "Needs a Factory");
 			may = false;
 		}
+		else if (why == ST_FAC_NOHELIPAD)
+		{
+			copy(note, charsmax(note), "Needs a Helipad");
+			may = false;
+		}
 		else if (why == ST_FAC_CAP)
 		{
 			copy(note, charsmax(note), "Cap reached");
@@ -3885,6 +4008,10 @@ public st_menu_build(id, tab, page)
 		new left = (g_ord_start[o] > 0.0) ? floatround(g_ord_start[o] + float(g_ord_secs[o]) - get_gametime(), floatround_ceil) : g_ord_secs[o];
 		new prog = (g_ord_start[o] > 0.0) ? clamp(100 - 100 * max(left, 0) / max(g_ord_secs[o], 1), 0, 100) : 0;
 		formatex(note, charsmax(note), g_ord_start[o] > 0.0 ? "%d s left" : "waiting", max(left, 0));
+		if (g_ord_start[o] > 0.0 && left <= 0 && design_kind(g_ord_d[o]) == ST_BLD_HELIPAD)
+		{
+			copy(note, charsmax(note), "deck taken");
+		}
 		new who[32];
 		if (g_ord_for[o] && is_user_connected(g_ord_for[o]))
 		{
@@ -4109,11 +4236,11 @@ public st_menu_ctx(id, ent, kind)
 	if (kind == ST_CTX_BUILDING)
 	{
 		new k = pev(ent, pev_iuser1);
-		if (k == ST_KIND_FACTORY)
+		if (k == ST_KIND_FACTORY || k == ST_KIND_HELIPAD)
 		{
 			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : (open_buy_allowed(id) ? "Order a vehicle" : "Request a vehicle"), "", "", "veh");
 		}
-		if (k == ST_KIND_FACTORY || k == ST_KIND_DEPOT)
+		if (k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_HELIPAD)
 		{
 			new v = refit_target(id);
 			st_menu_row(v ? (STM_ON | STM_MORE) : 0, "Refit a vehicle", v ? "" : "Park it on the pad", "", "refit");

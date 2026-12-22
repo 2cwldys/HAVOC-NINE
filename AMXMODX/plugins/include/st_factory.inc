@@ -273,11 +273,11 @@ stock St_ChassisSlot(c, slot)
 	}
 	if (slot == 2)
 	{
-		if (c == ST_CH_APC || c == ST_CH_HEAVY)
+		if (c == ST_CH_APC || c == ST_CH_HEAVY || c == ST_CH_GUNSHIP)
 		{
 			return ST_SLOT_M;
 		}
-		if (c == ST_CH_LIGHT || c == ST_CH_MEDIUM || c == ST_CH_ARTILLERY || c == ST_CH_GUNSHIP)
+		if (c == ST_CH_LIGHT || c == ST_CH_MEDIUM || c == ST_CH_ARTILLERY)
 		{
 			return ST_SLOT_S;
 		}
@@ -443,7 +443,21 @@ stock St_ChassisType(c)
 	{
 		return ST_FVEH_TANK;
 	}
+	if (c == ST_CH_TRANSPORT)
+	{
+		return ST_FVEH_HELI;
+	}
+	if (c == ST_CH_GUNSHIP)
+	{
+		return ST_FVEH_GUNSHIP;
+	}
 	return 0;
+}
+
+/// A type that flies: ordered, repaired and rearmed at the Helipad alone.
+stock bool:St_TypeFlies(type)
+{
+	return type == ST_FVEH_HELI || type == ST_FVEH_GUNSHIP;
 }
 
 /// A chassis's own cap per side (8.9.1); the tanks share St_TankCap in all besides.
@@ -1163,6 +1177,7 @@ stock St_StockOf(const d[])
 
 #define ST_FACTORY_PAD     320  // a factory's pad: this far in front of its middle, along its yaw (where its vehicles roll out)
 #define ST_DEPOT_PAD       240  // a Repair and Refit Depot's: this far in front of its middle
+#define ST_DECK_LIFT       8    // a Helipad's deck stands this far over its origin, and the machine is made on it
 #define ST_PAD_REACH       260  // a vehicle this near a pad's point, across the floor, stands on it (repair, rearm, refit)
 
 // Why the factory will not take an order (St_FactoryWhy); ST_FAC_OK when it will.
@@ -1174,7 +1189,8 @@ stock St_StockOf(const d[])
 #define ST_FAC_CREDITS     5    // the pool cannot pay above the respawn reserve
 #define ST_FAC_COMMANDER   6    // only the commander buys (8.2)
 #define ST_FAC_SUPPLY      7    // not enough supplies at the factory (st_supply, 11.5): wait for a delivery
-#define ST_FAC_COUNT       8
+#define ST_FAC_NOHELIPAD   8    // a helicopter or gunship, and no finished Helipad of the side
+#define ST_FAC_COUNT       9
 
 /// The side's overall cap (8.1): st_veh_max, plus st_veh_scale for every tier of the core's player tiers (the truck does not count).
 stock St_VehOverallCap(most, scale, tier)

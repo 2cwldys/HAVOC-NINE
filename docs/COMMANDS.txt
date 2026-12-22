@@ -8658,6 +8658,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       ahead
  st_vfx_recoil_roll        2.0        degrees at the first peak, gun fired
                                       abeam
+ st_vfx_recoil_arty_pitch  3.5        the artillery truck's rocking, barrel
+                                      ahead
+ st_vfx_recoil_arty_roll   2.5        the artillery truck's, barrel abeam
 
  THE COMMAND TRUCK  (st_build.amxx; configs\ts_strategy.cfg; docs\STRATEGY.txt 8.8)
 
