@@ -42,7 +42,16 @@ new g_favour;                    // the side whose income alone is multiplied, 0
 new g_logwas;
 new g_win[3];
 // this match
+#define DC_BOT 0
+#define DC_PERSON 1
+#define DC_SOLDIER 2
+#define DC_NEUTRAL 3
+#define DC_TOWER 4
+#define DC_SEAT 5
+#define DC_OTHER 6
+#define DC_KINDS 7
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
+new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3];   // deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
@@ -488,10 +497,19 @@ match_reset()
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
+		g_flips[s] = g_freed[s] = 0;
+		for (new c = 0; c < DC_KINDS; c++)
+		{
+			g_died[s][c] = 0;
+		}
 	}
 	for (new b = 0; b <= ST_MAX_BUILDINGS; b++)
 	{
 		g_bwas[b] = false;
+	}
+	for (new z = 1; z <= ST_MAX_ZONES; z++)
+	{
+		g_zwas[z] = -1;
 	}
 	g_stalls = 0;
 	g_sig = -1;
@@ -527,6 +545,24 @@ play_count()
 				g_gun[s] += (crew & 2) ? 1 : 0;
 			}
 		}
+	}
+	new zones = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= zones; z++)
+	{
+		new owner = st_zone_owner(z), was = g_zwas[z];
+		if (was >= 0 && owner != was)
+		{
+			if (owner == 1 || owner == 2)
+			{
+				g_flips[owner]++;
+			}
+			else if (was == 1 || was == 2)
+			{
+				g_freed[3 - was]++;
+			}
+			say_all("zone %d: side %d -> %d", z, was, owner);
+		}
+		g_zwas[z] = owner;
 	}
 	new n = min(st_building_max(), ST_MAX_BUILDINGS);
 	for (new b = 1; b <= n; b++)
@@ -609,6 +645,8 @@ public st_match_won(winner, reasons)
 			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
 			st_building_count(s), g_kills[s], st_ai_state(s, 4), st_ai_state(s, 5), st_ai_state(s, 6), st_ai_state(s, 7));
 		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
+		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
+			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
 	}
 	go(TT_OVER);
 }
@@ -629,9 +667,39 @@ public st_vehicle_destroyed(ent, type, side, killer)
 	}
 }
 
+/// What killed a player: DC_*.
+death_cause(k, v)
+{
+	if (k >= 1 && k <= get_maxplayers() && k != v)
+	{
+		return st_vehicle_seat(k) ? DC_SEAT : (is_user_bot(k) ? DC_BOT : DC_PERSON);
+	}
+	new by = pev(v, pev_dmg_inflictor);
+	if (by <= get_maxplayers() || !pev_valid(by))
+	{
+		return DC_OTHER;
+	}
+	new cls[24], mark[16];
+	pev(by, pev_classname, cls, charsmax(cls));
+	pev(by, pev_noise1, mark, charsmax(mark));
+	if (equal(mark, "ms_guard"))
+	{
+		return pev(by, pev_team) == 99 ? DC_NEUTRAL : DC_SOLDIER;
+	}
+	if (equal(cls, "turret"))
+	{
+		return DC_TOWER;
+	}
+	return equal(cls, "h9_veh", 6) ? DC_SEAT : DC_OTHER;
+}
+
 public ev_death()
 {
-	new k = read_data(1), v = read_data(2);
+	new k = read_data(1), v = read_data(2), side = v ? st_side(v) : 0;
+	if (g_state == TT_PLAY && (side == 1 || side == 2))
+	{
+		g_died[side][death_cause(k, v)]++;
+	}
 	if (g_state == TT_PLAY && k >= 1 && k <= get_maxplayers() && k != v)
 	{
 		new s = st_side(k);

@@ -1156,6 +1156,10 @@ sense_units(side)
 		{
 			continue;
 		}
+		if (e <= g_maxplayers && st_seat_busy(e))
+		{
+			continue;   // a person called it to a vehicle or took its seat (st_seats): not the AI's just now
+		}
 		if (g_rser[e] != was)
 		{
 			g_role[e] = SA_R_FREE;
