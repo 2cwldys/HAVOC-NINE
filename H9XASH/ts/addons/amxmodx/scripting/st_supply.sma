@@ -78,9 +78,9 @@ new g_cv_drop_pct, g_cv_drop_secs, g_cv_crate_fetch;
 new g_msg;                              // H9StRadar (st_radar's), 0 when it is not there
 new g_rows[3][SP_ROWS][SP_ROW], g_nrows[3];
 new bool:g_rows_changed[3];
-new g_row_side[33];                     // the side whose list a player's game has, 0 none
-new g_trk_side[33], g_crate_side[33];   // ... and whose trucks and crates it was last sent any of
-new Float:g_click[33];
+new g_row_side[MAX_PLAYERS + 1];        // the side whose list a player's game has, 0 none
+new g_trk_side[MAX_PLAYERS + 1], g_crate_side[MAX_PLAYERS + 1];   // ... and whose trucks and crates it was last sent any of
+new Float:g_click[MAX_PLAYERS + 1];
 new g_crate_model[64];
 new g_crate[SP_CRATES], g_cr_amount[SP_CRATES], g_cr_side[SP_CRATES], g_cr_secs[SP_CRATES], g_cr_seen[SP_CRATES];
 
@@ -1533,7 +1533,7 @@ bool:reads_lists(id)
 /// st_radar told this player HELLO: his game starts clean, so he is sent the whole again.
 public st_radar_hello(id)
 {
-	if (id > 0 && id <= 32)
+	if (id > 0 && id <= MAX_PLAYERS)
 	{
 		g_row_side[id] = g_trk_side[id] = g_crate_side[id] = 0;
 	}
