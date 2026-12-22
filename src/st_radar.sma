@@ -1436,16 +1436,23 @@ spot_player(e, Float:now)
 	new Float:range = get_pcvar_float(g_cv_spot_range);
 	new Float:at[3], Float:view[3];
 	pev(e, pev_origin, at);
-	if (side_sees(3 - side, at, e, range))
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		g_seen[e] = now;
-		return;
+		if (side_sees(foe, at, e, range))
+		{
+			g_seen[e] = now;
+			return;
+		}
 	}
 	pev(e, pev_view_ofs, view);
 	at[2] += view[2];
-	if (side_sees(3 - side, at, e, range))
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		g_seen[e] = now;
+		if (side_sees(foe, at, e, range))
+		{
+			g_seen[e] = now;
+			return;
+		}
 	}
 }
 
@@ -1461,17 +1468,15 @@ spot_objects()
 		{
 			continue;
 		}
-		new bside = (s >> 8) & 3, other = 3 - bside;
-		if (g_bknown[b] & (1 << other))
-		{
-			continue;
-		}
-		new Float:o[3];
+		new bside = (s >> 8) & 3, Float:o[3];
 		pev(ent, pev_origin, o);
 		o[2] += 48.0;
-		if (side_sees(other, o, ent, range))
+		for (new foe = St_NextFoe(bside, 0); foe; foe = St_NextFoe(bside, foe))
 		{
-			g_bknown[b] |= 1 << other;
+			if (!(g_bknown[b] & (1 << foe)) && side_sees(foe, o, ent, range))
+			{
+				g_bknown[b] |= 1 << foe;
+			}
 		}
 	}
 	// the enemy's vehicles: seen now (they move: the sighting lasts st_spot_hold seconds, as a man's)
@@ -1487,24 +1492,30 @@ spot_objects()
 		new Float:o[3];
 		pev(ent, pev_origin, o);
 		o[2] += 48.0;
-		if (side_sees(3 - vside, o, ent, range))
+		for (new foe = St_NextFoe(vside, 0); foe; foe = St_NextFoe(vside, foe))
 		{
-			g_vseen[h][3 - vside] = now;
+			if (side_sees(foe, o, ent, range))
+			{
+				g_vseen[h][foe] = now;
+			}
 		}
 	}
 	for (new s = 1; s <= ST_SIDES; s++)
 	{
-		new t = st_truck_ent(s), other = 3 - s;
-		if (t <= 0 || !pev_valid(t) || (g_truck_known & (1 << other)))
+		new t = st_truck_ent(s);
+		if (t <= 0 || !pev_valid(t))
 		{
 			continue;
 		}
 		new Float:o[3];
 		pev(t, pev_origin, o);
 		o[2] += 48.0;
-		if (side_sees(other, o, t, range))
+		for (new foe = St_NextFoe(s, 0); foe; foe = St_NextFoe(s, foe))
 		{
-			g_truck_known |= 1 << other;
+			if (!(g_truck_known & (1 << foe)) && side_sees(foe, o, t, range))
+			{
+				g_truck_known |= 1 << foe;
+			}
 		}
 	}
 }
@@ -1567,9 +1578,12 @@ mast_sweep(Float:now)
 			continue;
 		}
 		pev(p, pev_origin, at);
-		if (mast_covers(3 - ps, at))
+		for (new foe = St_NextFoe(ps, 0); foe; foe = St_NextFoe(ps, foe))
 		{
-			g_seen[p] = now;
+			if (mast_covers(foe, at))
+			{
+				g_seen[p] = now;
+			}
 		}
 	}
 	new vmost = min(st_vehicle_max(), ST_VEH_MAX);
@@ -1579,9 +1593,12 @@ mast_sweep(Float:now)
 		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && (St_IsSide(vside)) && pev_valid(ent))
 		{
 			pev(ent, pev_origin, at);
-			if (mast_covers(3 - vside, at))
+			for (new foe = St_NextFoe(vside, 0); foe; foe = St_NextFoe(vside, foe))
 			{
-				g_vseen[h][3 - vside] = now;
+				if (mast_covers(foe, at))
+				{
+					g_vseen[h][foe] = now;
+				}
 			}
 		}
 	}
