@@ -789,7 +789,10 @@ public task_tick()
 	ms = tickcount();
 	new pool = st_pool_get(side), kind = pay_kind(side, g_job[side]);
 	job(side, g_job[side], now);
-	paid(side, kind, pool);
+	if (g_job[side] != SA_J_SQUADS)
+	{
+		paid(side, kind, pool);   // squads and waves count their own
+	}
 	cost_note(g_job[side], ms);
 	if (++g_job[side] >= SA_JOBS)
 	{
@@ -798,7 +801,7 @@ public task_tick()
 	}
 }
 
-/// What a job's spending counts as: the place jobs' by what is wanted (before the job, which forgets it), the wave's in job itself.
+/// What a job's spending counts as: the place jobs' by what is wanted (before the job, which forgets it).
 pay_kind(side, what)
 {
 	switch (what)
@@ -811,10 +814,6 @@ pay_kind(side, what)
 		case SA_J_RESEARCH:
 		{
 			return SA_C_RESEARCH;
-		}
-		case SA_J_SQUADS:
-		{
-			return SA_C_WAVE;
 		}
 		case SA_J_VEHICLES:
 		{
@@ -911,7 +910,9 @@ job(side, what, Float:now)
 			new pool = st_pool_get(side);
 			squad_job(side);
 			paid(side, SA_C_SQUAD, pool);
+			pool = st_pool_get(side);
 			wave_job(side);
+			paid(side, SA_C_WAVE, pool);
 		}
 		case SA_J_VEHICLES:
 		{
