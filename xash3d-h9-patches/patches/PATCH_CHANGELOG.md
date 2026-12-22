@@ -143,6 +143,8 @@ about the first kind:
 | 94 | `engine-h9-printhook.patch` | `engine/client/parse/cl_parse.c` (`CL_H9PrintHooked` new, `CL_ParseCommonHLMessage`'s `svc_print`) | a client.dll that hooks the `H9Print` user message gets each line the server prints to its console (`svc_print`) as well, through `CL_DispatchUserMessage`, after the console has it; a client.dll that does not hook it changes nothing. Strategy's notices show the server console's `say` and the like as a popup with it (client.dll item 244). After #93 |
 | 95 | `engine-h9-consolemenu.patch` | `engine/client/cl_view.c` (`V_RenderView`) | the console opened over the pause menu has the game behind it. The menu is not drawn under an open console, and the world was not drawn while the menu was up, so nothing painted there: the last menu frame stayed and the HUD's see-through rows added up to white. After `engine-h9-joinscreen.patch` |
 | 96 | `mainui-h9-webupdate.patch` | `menus/Configuration.cpp` (`CMenuOptions::_Init`) | Options has no Update row in the browser build, which is always the site's current one; the desktop keeps it. After `mainui-h9-windows.patch` |
+| 100 | `engine-h9-menupreview.patch` | `ref/gl/gl_fbo.c` (`GL_BindInsetTarget` new, `GL_BindScreenTarget`), `ref/gl/gl_rmain.c` (`R_SetupGL`), `ref/gl/gl_local.h` | the player models' 3D preview in Customize is drawn over the menu. A view without the world was drawn into the scene's target, and the whole target, black but for the model, was copied over the menu. After `engine-h9-newrenderer.patch` |
+| 101 | `engine-h9-goggles.patch` | `ref/gl/gl_newrender.c` (`nr_studio_words`) | with `h9_newrenderer 1` a skin named goggles is cloth, goggles_frame plastic and soft_arms cloth: goggles.bmp is the Recon's whole mask, which shone like a visor. The lens is goggles_glass.bmp, glass by its own word |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3518,3 +3520,13 @@ untouched.
 
 Seen in the game (2026-12-22): ts_lobby and alexandria_msr_b5, h9_newrenderer 1, a soldier with glowing eyes before a wall, glass and
 water: the halo shows, no square. The view against Rustwater's sky was covered by a window in that run and is taken again.
+
+### 2026-12-22 -- engine-h9-farcull.patch, mainui-h9-viewdist.patch; engine-h9-menupreview.patch and engine-h9-goggles.patch (new)
+
+What changed: h9_r_studio_lodpx is 1 by default (it was 0). Under TriFog's kind 3 (the view distance) `R_AllowFog( false )` keeps the fog
+in black instead of taking it off, so additive sprites, beams and triangles fade with the haze; every other fog is as it was. Video
+options' View distance slider stands under Brightness with the rows closer, Auto scale HUD under the test picture, and its hint alone on
+a line below all options. For the two new patches see rows 100 and 101.
+
+Why: far models were the bulk of a large map's polygons; a zone's ring shone white through the nearest haze; the slider's hint was drawn
+over Texture filtering; the 3D preview blacked out the menu; the Recon's mask was a mirror in the new renderer.

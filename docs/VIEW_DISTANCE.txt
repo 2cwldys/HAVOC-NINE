@@ -8,7 +8,7 @@ ends where the view ends, so no edge shows, and the renderer draws nothing the h
 
 1. FOR PLAYERS: THE SLIDER
 --------------------------
-  Video options > View distance. The cvar is cl_h9_viewdist.
+  Video options > View distance, under Brightness. The cvar is cl_h9_viewdist.
 
     cvar             default   saved   range
     cl_h9_viewdist   0         yes     0, or 4096 and up (units)
@@ -90,14 +90,13 @@ ends where the view ends, so no edge shows, and the renderer draws nothing the h
                                            what decides it once a second; 0 off
     h9_r_studio_minpx    8         no      a model that is not a player or a creature is not drawn when its
                                            bounding sphere covers fewer pixels than this; 0 draws all
-    h9_r_studio_lodpx    0         no      a far model is drawn with fewer triangles, none of its corners moved
-                                           more than this many pixels (try 1); 0 draws every model whole. Off
-                                           until its pictures and frame rates are proven
+    h9_r_studio_lodpx    1         no      a far model is drawn with fewer triangles, none of its corners moved
+                                           more than this many pixels; 0 draws every model whole
     h9_nr_shadow_dist    6144      yes     with h9_newrenderer 1, a lamp whose reach ends farther than this
                                            from the eye casts no shadow map (its light stays)
     h9_nr_model_dist     4096      yes     with h9_newrenderer 1, farther models are drawn by the old path
 
-  h9_r_studio_minpx is not saved so that a new default reaches everyone; set it in a cfg to keep another.
+  h9_r_studio_minpx and h9_r_studio_lodpx are not saved so that a new default reaches everyone; set them in a cfg to keep another.
 
   Measured on h9_st_rustwater (listen server + a capture client, 1920 x 1080, fixed cameras, r_speeds):
 

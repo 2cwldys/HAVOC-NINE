@@ -741,10 +741,10 @@ index 4b1942f..f37d577 100644
  		int i;
  		while(( i = *( ptricmds++ )))
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index d103af2..31f05cc 100644
+index d103af2..ad3f29b 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
-@@ -53,7 +53,7 @@ atmosphere, so it is drawn whatever gl_fog says. So is the weather's (TriFog wit
+@@ -53,19 +53,27 @@ atmosphere, so it is drawn whatever gl_fog says. So is the weather's (TriFog wit
  */
  qboolean R_FogAllowed( void )
  {
@@ -753,7 +753,28 @@ index d103af2..31f05cc 100644
  }
  
  void R_AllowFog( qboolean allowed )
-@@ -353,6 +353,66 @@ static float R_GetFarClip( void )
+ {
++	// H9: under the view distance's haze (TriFog's kind 3) what adds light keeps the fog, in black: it adds less and less and
++	// nothing at the haze's end. Without it a capture zone's ring shone through the haze as if none were there (engine-h9-farcull.patch)
++	static const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
++
+ 	if( allowed )
+ 	{
++		if( glState.isFogEnabled && RI.fogCustom == 3 )
++			pglFogfv( GL_FOG_COLOR, RI.fogColor );
+ 		if( glState.isFogEnabled && R_FogAllowed( ))
+ 			pglEnable( GL_FOG );
+ 	}
+ 	else
+ 	{
+-		if( glState.isFogEnabled )
++		if( glState.isFogEnabled && RI.fogCustom == 3 )
++			pglFogfv( GL_FOG_COLOR, black );
++		else if( glState.isFogEnabled )
+ 			pglDisable( GL_FOG );
+ 	}
+ }
+@@ -353,6 +361,66 @@ static float R_GetFarClip( void )
  	return 2048.0f;
  }
  
@@ -820,7 +841,7 @@ index d103af2..31f05cc 100644
  /*
  ===============
  R_SetupFrustum
-@@ -879,6 +939,7 @@ static void R_DrawEntitiesOnList( void )
+@@ -879,6 +947,7 @@ static void R_DrawEntitiesOnList( void )
  {
  	tr.blend = 1.0f;
  	GL_CheckForErrors();
@@ -828,7 +849,7 @@ index d103af2..31f05cc 100644
  
  	// first draw solid entities
  	for( int i = 0; i < tr.draw_list->num_solid_entities && !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ); i++ )
-@@ -945,7 +1006,9 @@ static void R_DrawEntitiesOnList( void )
+@@ -945,7 +1014,9 @@ static void R_DrawEntitiesOnList( void )
  
  	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
  	{
@@ -838,7 +859,7 @@ index d103af2..31f05cc 100644
  	}
  
  	GL_CheckForErrors();
-@@ -954,6 +1017,7 @@ static void R_DrawEntitiesOnList( void )
+@@ -954,6 +1025,7 @@ static void R_DrawEntitiesOnList( void )
  	{
  		pglShadeModel( GL_SMOOTH ); // H9: the weather's clouds have a colour at each corner; a model drawn before leaves flat shading
  		gEngfuncs.pfnDrawNormalTriangles();
@@ -846,7 +867,7 @@ index d103af2..31f05cc 100644
  	}
  
  	GL_CheckForErrors();
-@@ -978,6 +1042,9 @@ static void R_DrawEntitiesOnList( void )
+@@ -978,6 +1050,9 @@ static void R_DrawEntitiesOnList( void )
  
  		if( tr.blend <= 0.0f ) continue;
  
@@ -856,7 +877,7 @@ index d103af2..31f05cc 100644
  		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
  			continue;
  
-@@ -1002,6 +1069,7 @@ static void R_DrawEntitiesOnList( void )
+@@ -1002,6 +1077,7 @@ static void R_DrawEntitiesOnList( void )
  			break;
  		}
  	}
@@ -864,7 +885,7 @@ index d103af2..31f05cc 100644
  
  	GL_CheckForErrors();
  
-@@ -1009,6 +1077,7 @@ static void R_DrawEntitiesOnList( void )
+@@ -1009,6 +1085,7 @@ static void R_DrawEntitiesOnList( void )
  	{
  		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
  		gEngfuncs.pfnDrawTransparentTriangles ();
@@ -872,7 +893,7 @@ index d103af2..31f05cc 100644
  	}
  
  	GL_CheckForErrors();
-@@ -1016,7 +1085,9 @@ static void R_DrawEntitiesOnList( void )
+@@ -1016,7 +1093,9 @@ static void R_DrawEntitiesOnList( void )
  	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
  	{
  		R_AllowFog( false );
@@ -882,7 +903,7 @@ index d103af2..31f05cc 100644
  		R_AllowFog( true );
  	}
  
-@@ -1026,6 +1097,7 @@ static void R_DrawEntitiesOnList( void )
+@@ -1026,6 +1105,7 @@ static void R_DrawEntitiesOnList( void )
  
  	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
  		R_DrawViewModel();
@@ -1002,7 +1023,7 @@ index 7f2872c..853059f 100644
  	for( int i = 0; i < WORLDMODEL->numleafs; i++ )
 diff --git a/ref/gl/gl_h9lod.c b/ref/gl/gl_h9lod.c
 new file mode 100644
-index 0000000..57798c0
+index 0000000..c5f2e6f
 --- /dev/null
 +++ b/ref/gl/gl_h9lod.c
 @@ -0,0 +1,453 @@
@@ -1038,7 +1059,7 @@ index 0000000..57798c0
 +#define LOD_A_FRAME	3	// copies made in one frame at most, so that none is felt
 +#define LOD_LEAST	96	// a submodel with fewer triangles is left as it is
 +
-+CVAR_DEFINE_AUTO( h9_r_studio_lodpx, "0", 0, "a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved" );
++CVAR_DEFINE_AUTO( h9_r_studio_lodpx, "1", 0, "a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved" );
 +
 +typedef struct lod_entry_s
 +{

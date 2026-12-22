@@ -7,9 +7,10 @@ Rebuilt 2026-12-21 again with the view distance folded into engine-h9-farcull.pa
 Rebuilt 2026-12-21 (later): engine-h9-farcull.patch's h9_r_studio_minpx defaults to 8 and is not saved (queue item 4c: the new renderer's far epoly). Built with waf from the chain's materialized tree; the diff below is the chain's with that one line changed.
 Rebuilt 2026-12-22: engine-h9-farcull.patch again: no dark box behind a see-through sprite, beam, particle or flash over the sky with h9_newrenderer 1 (#29: they leave the sky's mark in the picture's alpha as it is; an additive sprite sent as a blended one is added), and far models with fewer triangles (gl_h9lod.c, h9_r_studio_lodpx, 0 = off by default). The change against the diff below is appended at this file's end.
 Rebuilt 2026-12-22 (later): engine-h9-farcull.patch again: the halo round glowing skins (r_bloom) adds its colour only, no longer its alpha, so no dark square round a soldier with glowing eyes before the sky with h9_newrenderer 1 (#29).
-Size          : 1577984 bytes
-SHA256        : F6836254BF3CC8DF4ED8D05901864BC7C7BBD59D0B0A3A36DA7E1FF16C54B6BC
-MD5           : 19896FECF70FCADE49C162ECC032D9DE
+Rebuilt 2026-12-22 (night): engine-h9-farcull.patch: far models with fewer triangles by default (h9_r_studio_lodpx 1), and under the view distance's haze what adds light (a capture zone's ring, glows, tracers) fades with it (R_AllowFog); engine-h9-menupreview.patch (new): the menu's 3D preview is drawn over the menu, which stayed black; engine-h9-goggles.patch (new): a skin named goggles is cloth and its frame plastic in h9_newrenderer 1, not a mirror. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1580032 bytes
+SHA256        : D19AC3C64AB216FB0EAB37C407C38EB554FBCD09654F23E7A81EA919C989ECDC
+MD5           : E6BD18AF69E0C3CDB413A92545858B54
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

@@ -1,0 +1,165 @@
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index e46688b..900caa9 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -378,6 +378,7 @@ void GL_FreeRenderTargets( void );
+ void GL_GetSceneTargetSize( int *width, int *height );
+ void GL_BindSceneTarget( void );
+ void GL_BindScreenTarget( void );
++qboolean GL_BindInsetTarget( const int *viewport );
+ void GL_BindWindowTarget( void );
+ void GL_PresentScreenTarget( void );
+ qboolean GL_GlowBegin( void );
+@@ -389,6 +390,7 @@ static inline void GL_CheckRenderTargets( void ) { }
+ static inline void GL_FreeRenderTargets( void ) { }
+ static inline void GL_BindSceneTarget( void ) { }
+ static inline void GL_BindScreenTarget( void ) { }
++static inline qboolean GL_BindInsetTarget( const int *viewport ) { (void)viewport; return false; }
+ static inline void GL_BindWindowTarget( void ) { }
+ static inline void GL_PresentScreenTarget( void ) { }
+ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -768,6 +770,8 @@ typedef struct
+ 	qboolean		stencilEnabled;
+ 	qboolean		in2DMode;
+ 	qboolean		sceneTargetDrawn;
++	qboolean		insetDrawn; // H9 (engine-h9-menupreview.patch): inset[] of the multisampled target goes to the screen target
++	int		inset[4];
+ 	vec2_t		offset2D;
+ 
+ 	polyoffset_state_t polyoffset_state[2];
+diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
+index de6eb3d..0168fc1 100644
+--- a/ref/gl/gl_fbo.c
++++ b/ref/gl/gl_fbo.c
+@@ -134,6 +134,7 @@ void GL_FreeRenderTargets( void )
+ 	GL_FreeRenderTarget( &tr.targets.scene );
+ 	GL_FreeRenderTarget( &tr.targets.screen );
+ 	glState.sceneTargetDrawn = false;
++	glState.insetDrawn = false;
+ }
+ 
+ static int GL_SceneTargetSamples( void )
+@@ -245,6 +246,7 @@ void GL_CheckRenderTargets( void )
+ 		tr.targets.glowDrawn = false;
+ 		pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.screen.fbo );
+ 		glState.sceneTargetDrawn = false;
++		glState.insetDrawn = false;
+ 		return;
+ 	}
+ 
+@@ -554,7 +556,8 @@ static void GL_ComposeGlow( void )
+ ================
+ GL_BindSceneTarget
+ 
+-binds the surface 3D passes draw into
++binds the surface 3D passes draw into. H9 (engine-h9-menupreview.patch): that something was drawn into it is noted by R_SetupGL,
++not here: R_Set2DMode( false ) comes before the menu's preview too, which is no picture of the world
+ ================
+ */
+ void GL_BindSceneTarget( void )
+@@ -566,8 +569,57 @@ void GL_BindSceneTarget( void )
+ 		pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.msaa.fbo );
+ 	else
+ 		pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.scene.fbo );
++}
++
++// H9 (engine-h9-menupreview.patch): one box of a target into the same box of another of the same size (x, y, width, height from the bottom left)
++static void GL_BlitBox( GLuint src, GLuint dst, const int *box )
++{
++	const int x = box[0], y = box[1], x2 = box[0] + box[2], y2 = box[1] + box[3];
++
++	pglBindFramebuffer( GL_READ_FRAMEBUFFER, src );
++	pglBindFramebuffer( GL_DRAW_FRAMEBUFFER, dst );
++	pglBlitFramebuffer( x, y, x2, y2, x, y, x2, y2, GL_COLOR_BUFFER_BIT, GL_NEAREST );
++}
++
++/*
++================
++GL_BindInsetTarget
++
++H9 (engine-h9-menupreview.patch): a view without the world (the menu's 3D preview of a player model) is drawn over what the menu has
++painted so far. The scene's way to the screen copies its whole picture, so the menu went black round the preview. This view goes
++into the screen's own target instead; with r_scene_msaa, into the multisampled one, over a copy of the menu's picture there, and
++only its box comes back (GL_BindScreenTarget), so that its edges stay smooth. No bloom, no composite. viewport is the pass's own,
++from the window's bottom left. False without render targets, or when the world was drawn in this frame's scene and not yet shown
++================
++*/
++qboolean GL_BindInsetTarget( const int *viewport )
++{
++	const gl_rendertarget_t *msaa = &tr.targets.msaa, *screen = &tr.targets.screen;
++
++	if( !GL_RenderTargetsActive( ) || glState.sceneTargetDrawn )
++		return false;
++
++	if( !msaa->fbo || msaa->width != screen->width || msaa->height != screen->height || !GL_Support( GL_FRAMEBUFFER_BLIT_EXT ))
++	{
++		pglBindFramebuffer( GL_FRAMEBUFFER, screen->fbo );
++		return true;
++	}
+ 
+-	glState.sceneTargetDrawn = true;
++	glState.inset[0] = bound( 0, viewport[0], screen->width );
++	glState.inset[1] = bound( 0, viewport[1], screen->height );
++	glState.inset[2] = bound( 0, viewport[2], screen->width - glState.inset[0] );
++	glState.inset[3] = bound( 0, viewport[3], screen->height - glState.inset[1] );
++
++	// a single-sampled picture cannot be blitted into a multisampled one: it is drawn there, in the box alone
++	pglBindFramebuffer( GL_FRAMEBUFFER, msaa->fbo );
++	pglEnable( GL_SCISSOR_TEST );
++	pglScissor( glState.inset[0], glState.inset[1], glState.inset[2], glState.inset[3] );
++	GL_DrawTargetQuad( screen, screen->width, screen->height, GL_NEAREST );
++	pglDisable( GL_SCISSOR_TEST );
++	pglDepthMask( GL_TRUE );
++	pglEnable( GL_DEPTH_TEST );
++	glState.insetDrawn = true;
++	return true;
+ }
+ 
+ /*
+@@ -626,6 +678,12 @@ void GL_BindScreenTarget( void )
+ 
+ 		glState.sceneTargetDrawn = false;
+ 	}
++	else if( glState.insetDrawn ) // through the scene's target: a multisampled picture is resolved between two of one format
++	{
++		GL_BlitBox( tr.targets.msaa.fbo, tr.targets.scene.fbo, glState.inset );
++		GL_BlitBox( tr.targets.scene.fbo, screen->fbo, glState.inset );
++	}
++	glState.insetDrawn = false;
+ 
+ 	pglBindFramebuffer( GL_FRAMEBUFFER, screen->fbo );
+ }
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+index 31f05cc..7fb38c1 100644
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -622,9 +622,27 @@ void R_SetupGL( qboolean set_gl_state )
+ 	if( !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
+ 	{
+ 		int scene_width, scene_height;
++		// H9 (engine-h9-menupreview.patch): the menu's 3D preview is drawn over the menu, not into the scene
++		qboolean inset = false;
+ 
+-		GL_BindSceneTarget();
+-		GL_GetSceneTargetSize( &scene_width, &scene_height );
++		if( !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) && !( tr.rotation & 1 ))
++		{
++			const int box[4] = { RI.rvp.viewport[0], gpGlobals->height - RI.rvp.viewport[1] - RI.rvp.viewport[3], RI.rvp.viewport[2], RI.rvp.viewport[3] };
++
++			inset = GL_BindInsetTarget( box );
++		}
++
++		if( inset )
++		{
++			scene_width = gpGlobals->width;
++			scene_height = gpGlobals->height;
++		}
++		else
++		{
++			GL_BindSceneTarget();
++			glState.sceneTargetDrawn = GL_RenderTargetsActive();
++			GL_GetSceneTargetSize( &scene_width, &scene_height );
++		}
+ 
+ 		// set up viewport (main, playersetup)
+ 		int x = RI.rvp.viewport[0] * scene_width / gpGlobals->width;

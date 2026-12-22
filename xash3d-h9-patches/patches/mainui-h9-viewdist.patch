@@ -1,18 +1,22 @@
 diff --git a/menus/VideoOptions.cpp b/menus/VideoOptions.cpp
-index cc4b1e2..9953995 100644
+index cc4b1e2..81d5ea1 100644
 --- a/menus/VideoOptions.cpp
 +++ b/menus/VideoOptions.cpp
-@@ -65,6 +65,9 @@ public:
+@@ -65,6 +65,13 @@ public:
  	CMenuCheckBox	hudscale;
  	CMenuCheckBox	smooth; // msr-web: r_scene_msaa
  	CMenuCheckBox	bloom;  // msr-web: r_bloom
-+	CMenuSlider	viewdist; // H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch)
++	// H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch): a slider with its value written beside the bar
++	class CMenuViewDist : public CMenuSlider
++	{
++		void Draw() override;
++	} viewdist;
 +	void ViewDistGet();
 +	void ViewDistSet();
  	CMenuYesNoMessageBox	msgBox;
  
  	HIMAGE		hTestImage;
-@@ -97,6 +100,40 @@ void CMenuVidOptions::GetConfig( void )
+@@ -97,6 +104,56 @@ void CMenuVidOptions::GetConfig( void )
  	brightness.SetOriginalValue( val2 );
  }
  
@@ -50,42 +54,119 @@ index cc4b1e2..9953995 100644
 +	else EngFuncs::CvarSetValue( "cl_h9_viewdist", floor( RemapVal( Q_min( pos, H9_VD_SERVER ), 0.0f, H9_VD_SERVER, H9_VD_NEAR, H9_VD_FAR ) / 1024.0f + 0.5f ) * 1024.0f );
 +}
 +
++void CMenuVidOptions::CMenuViewDist::Draw( void )
++{
++	float v = EngFuncs::GetCvarFloat( "cl_h9_viewdist" );
++	int units = (int)Q_max( v, H9_VD_NEAR );
++	char text[24];
++
++	CMenuSlider::Draw();
++
++	if( v <= 0.0f )
++		Q_strncpy( text, L( "Full" ), sizeof( text ));
++	else snprintf( text, sizeof( text ), "%d,%03d", units / 1000, units % 1000 );
++
++	UI_DrawString( font, m_scPos.x + m_scSize.w + 12 * uiStatic.scaleX, m_scPos.y + ( m_scSize.h - m_scChSize ) / 2, 110 * uiStatic.scaleX, m_scChSize,
++		text, uiColorWhite, m_scChSize, QM_LEFT, ETF_SHADOW | ETF_NOSIZELIMIT );
++}
++
  void CMenuVidOptions::SaveAndPopMenu( void )
  {
  #if LEGACY_VIEWSIZE
-@@ -170,7 +207,7 @@ void CMenuVidOptions::_Init( void )
+@@ -170,10 +227,11 @@ void CMenuVidOptions::_Init( void )
  	banner.SetPicture( ART_BANNER );
  
  	testImage.iFlags = QMF_INACTIVE;
 -	testImage.SetRect( 390, 225, 480, 450 );
-+	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: the view distance goes under it
++	testImage.SetRect( 390, 225, 400, 375 ); // H9: smaller, the same shape: three boxes go under it
  	testImage.SetPicture( ART_GAMMA );
  
- 	int height = 280;
-@@ -234,6 +271,14 @@ void CMenuVidOptions::_Init( void )
- 	bloom.szName = L( "Glow of magic" );
- 	bloom.SetCoord( 640, 690 );
+-	int height = 280;
++	// H9: the rows stand closer than Xash's 60 and 50: with the view distance in the column it still ends over the hint line at 720
++	int height = 268;
  
-+	// H9 (mainui-h9-viewdist.patch): the view distance, under the test picture
+ #if LEGACY_VIEWSIZE
+ 	screenSize.szName = L( "Screen size" );
+@@ -189,50 +247,58 @@ void CMenuVidOptions::_Init( void )
+ 	gammaIntensity.Setup( 0.0, 1.0, 0.025 );
+ 	gammaIntensity.onChanged = VoidCb( &CMenuVidOptions::UpdateConfig );
+ 	gammaIntensity.onCvarGet = VoidCb( &CMenuVidOptions::GetConfig );
+-	height += 60;
++	height += 55;
+ 
+ 	brightness.SetCoord( 72, height );
+ 	brightness.szName = L( "GameUI_Brightness" );
+ 	brightness.Setup( 0, 1.0, 0.025 );
+ 	brightness.onChanged = VoidCb( &CMenuVidOptions::UpdateConfig );
+ 	brightness.onCvarGet = VoidCb( &CMenuVidOptions::GetConfig );
+-	height += 60;
++	height += 55;
++
++	// H9 (mainui-h9-viewdist.patch): the view distance, under the brightness
 +	viewdist.szName = L( "View distance" );
-+	viewdist.szStatusText = L( "Applies on large maps listed in viewdistance_maps.ini (Strategy maps): how far you see, never farther than the server allows. Right: as far as it allows" );
-+	viewdist.SetCoord( 390, 625 );
++	viewdist.szStatusText = L( "How far you see on very large maps. Less is faster." );
++	viewdist.SetCoord( 72, height );
 +	viewdist.Setup( 0.0f, 1.0f, 0.025f );
 +	viewdist.onChanged = VoidCb( &CMenuVidOptions::ViewDistSet );
 +	viewdist.onCvarGet = VoidCb( &CMenuVidOptions::ViewDistGet );
-+
++	height += 55;
+ 
+ 	done.szName = L( "GameUI_OK" );
+ 	done.SetCoord( 72, height );
+ 	done.SetPicture( PC_DONE );
+ 	done.onReleased = VoidCb( &CMenuVidOptions::SaveAndPopMenu );
+-	height += 60;
++	height += 52;
+ 
+ 	detailtex.szName = L( "Detail textures" );
+ 	detailtex.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	vbo.szName = L( "Use VBO" );
+ 	vbo.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	swwater.szName = L( "Water ripples" );
+ 	swwater.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	overbright.szName = L( "Overbrights" );
+ 	overbright.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	filtering.szName = L( "Texture filtering" );
+ 	filtering.SetCoord( 72, height );
+-	height += 50;
++	height += 44;
+ 
+ 	hudscale.szName = L( "Auto scale HUD" );
+-	hudscale.SetCoord( 72, height );
+-	height += 50;
++	hudscale.SetCoord( 390, 614 ); // H9: the column is full with the view distance in it
+ 
+ 	// msr-web: the column is full: these two go under the test picture
+ 	smooth.szName = L( "Smooth edges" );
+-	smooth.SetCoord( 390, 690 );
++	smooth.SetCoord( 390, 658 );
+ 	bloom.szName = L( "Glow of magic" );
+-	bloom.SetCoord( 640, 690 );
++	bloom.SetCoord( 640, 658 );
+ 
  	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
  	msgBox.onNegative.pExtra = &hudscale;
- 	SET_EVENT_MULTI( msgBox.onNegative,
-@@ -295,6 +340,7 @@ void CMenuVidOptions::_Init( void )
- 	AddItem( hudscale );
- 	AddItem( smooth );
- 	AddItem( bloom );
+@@ -287,6 +353,7 @@ void CMenuVidOptions::_Init( void )
+ #endif
+ 	AddItem( gammaIntensity );
+ 	AddItem( brightness );
 +	AddItem( viewdist );
- 	AddItem( testImage );
- 
- #if LEGACY_VIEWSIZE
-@@ -312,6 +358,7 @@ void CMenuVidOptions::_Init( void )
+ 	AddItem( detailtex );
+ 	AddItem( vbo );
+ 	AddItem( swwater );
+@@ -312,6 +379,7 @@ void CMenuVidOptions::_Init( void )
  	hudscale.LinkCvar( "hud_scale" );
  	smooth.LinkCvar( "r_scene_msaa" );
  	bloom.LinkCvar( "r_bloom" );
