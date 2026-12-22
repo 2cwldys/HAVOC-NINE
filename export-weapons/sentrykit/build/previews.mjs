@@ -1,116 +1,65 @@
-// The sentry kit's pictures in previews\ (SMAK's renderer; the game's first-person eye: 16:9, fov 90, as gameEye gives it). The skins:
-// 0 neutral (olive, amber lamp), 1 blue (Republic), 2 red (Insurrection). Every picture is from the current build; the folder is cleared first.
-//   node export-weapons/sentrykit/build/previews.mjs [--out <folder>]
-//   v_sentrykit_idle_<skin>.png          first person, 1280 x 720, the idle (frame 0), skins neutral, blue and red
-//   v_sentrykit_draw_middle.png          the draw's middle frame (neutral)
-//   v_sentrykit_place_middle.png         the place's push (its peak, frame 8) (neutral)
-//   v_sentrykit_holster_middle.png       the holster's frame 8 (neutral)
-//   p_sentrykit_hand_<player>_<skin>.png in a player's hands: the p_ model's bones take the player's of the same name, the player in
-//                                        idle_twohanded, from the right, three quarters in front and the left
-//   w_sentrykit_floor_<skin>.png         on the floor, from above and from the side
-//   sentrykit_beside_turret.png          the packed kit (neutral, on the floor) beside the placed turret (blue, at rest)
-// Takes the heavy-job lock (export-map/heavy.mjs).
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from "node:fs";
+// The sentry kit's pictures, by the game's own eye (16:9, fov 90) and from outside: previews\sheet.png, each picture 960 wide, from the built
+// models. A player's poses are drawn looking straight ahead (halfway between the game's look-down and look-up blends).
+//   node export-weapons/sentrykit/build/previews.mjs [--models <folder>] [--out <folder>]
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { heavyLock } from "../../../export-map/heavy.mjs";
-
-heavyLock("sentrykit previews (export-weapons/sentrykit/build/previews.mjs)");
-const K = await import(pathToFileURL(fileURLToPath(new URL("../../../SMAK/src/index.mjs", import.meta.url))).href);
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const a = process.argv.slice(2);
-const out = a.includes("--out") ? a[a.indexOf("--out") + 1] : here("../previews");
-const dir = here("../ts/models/h9");
-const players = here("../../../H9XASH/ts/models/player");
-const turretFile = here("../../../H9XASH/ts/models/tsm_turret_blue.mdl");
+import { fileURLToPath } from "node:url";
+import { K } from "./bake.mjs";
+import * as A from "../../../SMAK/make/animate.mjs";
+const here = (p) => fileURLToPath(new URL(p, import.meta.url)), a = process.argv.slice(2);
+const get = (k, d) => (a.includes(k) ? a[a.indexOf(k) + 1] : d);
+const dir = get("--models", here("../ts/models/h9")), out = get("--out", here("../previews")), game = here("../../../H9XASH/ts/models");
 mkdirSync(out, { recursive: true });
-for (const f of readdirSync(out)) if (f.endsWith(".png")) unlinkSync(join(out, f));
+const SKIN = ["neutral", "blue (Republic)", "red (Insurrection)"], W = 960, H = 540, BG = [104, 100, 96];
+const [v, p, w] = ["v", "p", "w"].map((k) => readFileSync(join(dir, `${k}_sentrykit.mdl`)));
 
-const SKINS = [["neutral", 0], ["blue", 1], ["red", 2]];
-const save = (file, img) => { writeFileSync(join(out, file), K.png(img.width, img.height, img.rgba)); return join(out, file); };
-const v = readFileSync(join(dir, "v_sentrykit.mdl"));
-const p = readFileSync(join(dir, "p_sentrykit.mdl"));
-const w = readFileSync(join(dir, "w_sentrykit.mdl"));
-const first = { view: "first", screen: "16:9", fov: 90, width: 1280, height: 720 };
-const written = [];
-
-// first person: the idle in all three skins, then the middle of the draw, the place's push and the holster (neutral)
-const seqIndex = (name) => K.sequences(v).findIndex((s) => s.name === name);
-const midOf = (name) => Math.floor(K.sequences(v)[seqIndex(name)].frames / 2);
-for (const [name, skin] of SKINS) written.push(save(`v_sentrykit_idle_${name}.png`, K.render(v, { ...first, seq: 0, frame: 0, skin })));
-written.push(save("v_sentrykit_draw_middle.png", K.render(v, { ...first, seq: seqIndex("draw"), frame: midOf("draw"), skin: 0 })));
-written.push(save("v_sentrykit_place_middle.png", K.render(v, { ...first, seq: seqIndex("place"), frame: 8, skin: 0 })));
-written.push(save("v_sentrykit_holster_middle.png", K.render(v, { ...first, seq: seqIndex("holster"), frame: 8, skin: 0 })));
-
-// the same models' tris, each texture given its own pixels, so several models can be drawn in one picture
-function ownTris(src, opts) {
-  const info = K.readMdl(src);
-  const { tris, pose } = K.posed(src, opts);
-  const cache = new Map();
-  for (const t of tris) {
+/** A model's triangles, each texture with its own pixels, so that several models are drawn in one picture. */
+function own(src, o) {
+  const info = K.readMdl(src), r = K.posed(src, o), seen = new Map();
+  for (const t of r.tris) {
     const n = t.tex?.name;
     if (!n) continue;
-    if (!cache.has(n)) {
-      const i = info.textures.findIndex((x) => x.name === n);
-      const tx = K.textureOf(src, i);
-      const rgba = new Uint8Array(tx.width * tx.height * 4);
-      for (let k = 0; k < tx.pixels.length; k++) {
-        const c = tx.pixels[k] * 3;
-        rgba.set([tx.palette[c], tx.palette[c + 1], tx.palette[c + 2], 255], k * 4);
-      }
-      cache.set(n, { ...info.textures[i], rgba, width: tx.width, height: tx.height });
+    if (!seen.has(n)) {
+      const i = info.textures.findIndex((x) => x.name === n), x = K.textureOf(src, i), rgba = new Uint8Array(x.width * x.height * 4);
+      for (let k = 0; k < x.pixels.length; k++) { const c = x.pixels[k] * 3; rgba.set([x.palette[c], x.palette[c + 1], x.palette[c + 2], 255], k * 4); }
+      seen.set(n, { ...info.textures[i], rgba, width: x.width, height: x.height });
     }
-    t.tex = cache.get(n);
+    t.tex = seen.get(n);
   }
-  return { tris, pose, info };
+  return { ...r, info };
 }
-/** The p_ model's triangles in the player's hands: each of its bones takes the posed player's bone of that name. */
-function heldTris(player, pSrc, seq, frame, skin) {
-  const pl = ownTris(player, { seq, frame });
-  const pInfo = K.readMdl(pSrc);
-  const rest = K.posed(pSrc, { seq: 0, frame: 0 }).pose;
-  const pose = pInfo.bones.map((name, b) => {
-    const k = pl.info.bones.indexOf(name);
-    return k >= 0 ? pl.pose[k] : rest[b];
-  });
-  return [...pl.tris, ...ownTris(pSrc, { pose, skin }).tris];
+function level(player, seq, frame) {
+  const list = K.sequences(player), i = list.findIndex((s) => s.name === seq), rig = A.rigOf(player);
+  const at = (b) => A.poseOfValues(rig, K.frameValues(player, i, frame, b));
+  return A.matricesOf(rig, (list[i].blends ?? 1) > 1 ? A.between(at(0), at(1), 0.5) : at(0));
 }
-
-// in a player's hands, in each skin (the two-handed grip the MP5K's row gives)
-for (const [label, file] of [["merc", `${players}/merc/merc.mdl`], ["MSR_Recon", `${players}/MSR_Recon/MSR_Recon.mdl`], ["RHEngineer", `${players}/RHEngineer/RHEngineer.mdl`]]) {
-  if (!existsSync(file)) continue;
-  const player = readFileSync(file);
-  for (const [skinName, skin] of SKINS) {
-    const shots = [];
-    for (const view of [{ view: "side", yaw: 180 }, { view: "orbit", yaw: 40, pitch: 8 }, { view: "side" }]) {
-      const tris = heldTris(player, p, "idle_twohanded", 0, skin);
-      shots.push(K.render(null, { ...view, tris, width: 640, height: 720, background: [96, 98, 104] }));
-    }
-    written.push(save(`p_sentrykit_hand_${label}_${skinName}.png`, K.tile(shots, 3, ["right side", "three quarters, in front", "left side"])));
-  }
+function held(player, seq, skin) {
+  const P = own(player, { pose: level(player, seq, 0) }), bones = K.readMdl(p).bones, rest = K.posed(p, { seq: 0, frame: 0 }).pose;
+  return [...P.tris, ...own(p, { pose: bones.map((n, b) => { const k = P.info.bones.indexOf(n); return k >= 0 ? P.pose[k] : rest[b]; }), skin }).tris];
 }
-
-// on the floor, in each skin: from above and from the side
-for (const [skinName, skin] of SKINS) {
-  const a1 = K.render(w, { view: "top", width: 640, height: 480, skin });
-  const b1 = K.render(w, { view: "side", ground: "low", width: 640, height: 480, skin });
-  written.push(save(`w_sentrykit_floor_${skinName}.png`, K.tile([a1, b1], 2, ["from above", "from the side"])));
+const shots = [], names = [];
+const put = (name, img) => { shots.push(img); names.push(name); };
+const eye = (seq, frame, skin) => K.render(v, { view: "first", screen: "16:9", fov: 90, width: W, height: H, seq, frame, skin });
+for (const [seq, frame, what] of [[0, 0, "idle"], [3, 23, "place, going down"]]) for (const s of [0, 1, 2]) put(`${what}: ${SKIN[s]}`, eye(seq, frame, s));
+for (const [player, seq, skin] of [["MSR_Recon", "idle_twohanded", 1], ["merc", "aim_twohanded", 2]]) {
+  const tris = held(readFileSync(join(game, `player/${player}/${player}.mdl`)), seq, skin);
+  for (const [n, o] of [["three quarters", { view: "orbit", yaw: 40, pitch: 8 }], ["left", { view: "side" }], ["right", { view: "side", yaw: 180 }]])
+    put(`${player}, ${seq}: ${n}`, K.render(null, { ...o, tris, width: W, height: H * 1.5, zoom: 1.05, background: BG }));
 }
-
-// the packed kit (neutral, on the floor) beside the placed turret (blue, at rest): the turret at the origin, the kit to its right
 {
-  const turret = ownTris(readFileSync(turretFile), { seq: 0, frame: 0 }).tris;
-  const kit = ownTris(w, { seq: 0, frame: 0, skin: 0 }).tris;
-  const shift = (tris, dx, dy) => { for (const t of tris) for (const c of t.c) c.p = [c.p[0] + dx, c.p[1] + dy, c.p[2]]; return tris; };
-  const kitBox = (() => {
-    const xs = kit.flatMap((t) => t.c.map((c) => c.p));
-    return [0, 1].map((k) => (Math.min(...xs.map((q) => q[k])) + Math.max(...xs.map((q) => q[k]))) / 2);
-  })();
-  shift(kit, -kitBox[0] + 52, -kitBox[1] - 6);
-  const all = [...turret, ...kit];
-  const views = [{ view: "side", yaw: 0, ground: "low" }, { view: "orbit", yaw: 32, pitch: 12 }, { view: "top" }];
-  const shots = views.map((o) => K.render(null, { ...o, tris: all, width: 640, height: 640, background: [96, 98, 104] }));
-  written.push(save("sentrykit_beside_turret.png", K.tile(shots, 3, ["side, the floor's line", "three quarters", "from above"])));
+  const turret = own(readFileSync(join(game, "tsm_turret_blue.mdl")), { seq: 1, frame: 0 }).tris;
+  const span = (q, i) => q.reduce(([lo, hi], t) => t.c.reduce(([l, h], c) => [Math.min(l, c.p[i]), Math.max(h, c.p[i])], [lo, hi]), [1e9, -1e9]);
+  [0, 1, 2].forEach((skin) => {
+    const kit = own(w, { seq: 0, frame: 0, skin }).tris, gap = span(turret, 1)[1] + 5 - span(kit, 1)[0];
+    for (const q of kit) for (const c of q.c) c.p = [c.p[0], c.p[1] + gap, c.p[2]];
+    const all = [...turret, ...kit], mid = [0, 1, 2].map((i) => span(all, i).reduce((x, y) => x + y) / 2);
+    put(`w_, ${SKIN[skin]}, beside the placed turret`, K.render(null, { view: "orbit", yaw: [150, 215, 145][skin], pitch: 14, target: mid, tris: all, width: W, height: H * 1.4, zoom: 1.35, background: BG }));
+  });
 }
-
-for (const f of written) console.log(f);
+// rows of three, each row its own height
+const rows = [];
+for (let i = 0; i < shots.length; i += 3) rows.push(K.tile(shots.slice(i, i + 3), 3, names.slice(i, i + 3)));
+const total = rows.reduce((s, r) => s + r.height, 0), rgba = new Uint8Array(rows[0].width * total * 4);
+let y = 0;
+for (const r of rows) { rgba.set(r.rgba, y * r.width * 4); y += r.height; }
+writeFileSync(join(out, "sheet.png"), K.png(rows[0].width, total, rgba));
