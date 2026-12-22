@@ -195,6 +195,10 @@ public native_filter(const name[], index, trap)
 	{
 		return PLUGIN_HANDLED;   // st_vehicles missing: nobody boards (st_vehicle_seat answers 0)
 	}
+	if (equal(name, "st_build_charge"))
+	{
+		return PLUGIN_HANDLED;   // st_build missing, or one without it: soldiers plant no charges
+	}
 	if (equal(name, "st_", 3))
 	{
 		g_have_core = false;
@@ -939,6 +943,10 @@ check_orders()
 		if (kind == ST_ORDER_ATTACK)
 		{
 			gone = !enemy_building(g_target[u], side);
+			if (!gone && !unit_drives(u))
+			{
+				st_build_charge(g_ent[u], g_target[u]);   // at the wall: rifles do next to nothing to a building
+			}
 		}
 		else if (kind == ST_ORDER_FOLLOW)
 		{

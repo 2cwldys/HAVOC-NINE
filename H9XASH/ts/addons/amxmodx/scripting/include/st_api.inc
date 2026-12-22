@@ -530,6 +530,12 @@ native st_build_menu(id);
  */
 native st_build_work(id, ent, rate = 0);
 
+/**
+ * An AI soldier (its entity) or a bot at an enemy building, frame or command truck plants a demolition charge on it: a soldier one every
+ * st_ai_charge_gap seconds, a bot those of its kit (st_kit_gadget). 1 when it did, 0 (out of reach, none left, three lie there already).
+ */
+native st_build_charge(unit, ent);
+
 /* ---- st_build's natives for the commander's top-down view (st_command.amxx calls them; docs\STRATEGY.txt 15.7) ---- */
 // In the view his eyes are a camera over the map: the ghost of what he places stands at the point under his cursor, which the client
 // sends (st_cmd_aim), not at his aim. Every rule of st_build holds unchanged: the commander only, at his truck, the pool, the ground.
@@ -578,7 +584,7 @@ native st_truck_rebuild(side, const Float:origin[3], Float:yaw);
 
 // The kinds st_build gives the core's building table for the match mode's own pieces an Engineer places from the construction
 // kit (ts_matchmode's sentry turret and transporter pad), beside the ST_BLD_* above, so that the radar shows them. They are
-// defences, not base buildings: the core should leave them out of st_win_buildings (13.1 names turrets among the exceptions).
+// defences, not base buildings: the core leaves them out of st_win_buildings and st_building_count (St_WinKind; 13.1).
 #define ST_BLD_SENTRY       11
 #define ST_BLD_PAD          12
 

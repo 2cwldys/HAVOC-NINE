@@ -7904,10 +7904,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       included, for a mutiny
  st_mutiny_bar             1          1: a commander voted out cannot stand in
                                       the next vote
- st_ai_commander           1          the AI commander, not yet installed (3.8):
-                                      1 also when nobody stood or a side has
-                                      no human; 2 only when voted or brought
-                                      in; 0 never
+ st_ai_commander           2          the AI commander, not yet installed (3.8):
+                                      2 when voted in, or on a side with no
+                                      human; 1 also when nobody stood and
+                                      nobody voted; 0 never
  st_ai_difficulty          2          1 easy to 3 hard: how fast it thinks,
                                       what it leaves unspent, how many
                                       vehicles it keeps
@@ -8180,6 +8180,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_demo_fuse              8          seconds on a demolition charge
  st_demo_damage            600        a demolition charge's damage to the
                                       building it is on
+ st_ai_charge_gap          40         seconds between two charges of one AI
+                                      soldier at a building (0 none)
 
  STRATEGY'S AI AS UNITS  (st_units.amxx; its cvars are in configs\ts_strategy.cfg)
 

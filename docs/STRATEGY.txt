@@ -84,6 +84,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     late joiner, a side change, in the lobby and in play): one who is more than 1500 units from every
     info_player_team spot and spawn point of that side is put on a free info_player_team spot of it. Before
     play the same is done after each death. A map without those spots keeps the game library's places.
+  * NOBODY STANDS INSIDE ANYTHING (ts_strategy, stand_near and stuck_update; NOT YET RUN LIVE). A respawn tries the spawn point, then
+    places in rings round it (up to about 500 units), each on its own floor, with no wall or building between, not on anybody's head;
+    with none free the player goes to the side's base. Whoever still overlaps something solid (a parked vehicle, another player) for
+    three seconds without getting anywhere is put back where that player last stood free, or beside it; one who never stood free in this
+    life goes to the nearest free place. Never anybody in a seat or a walker, in the command view, frozen, flying, or crouched where a
+    crouched body fits. The server's log names each: "was stuck at".
   * Players can damage each other, and a death costs nothing (no credits). Buildings, frames and trucks
     take no damage. Nobody can build, research or spend.
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
@@ -112,7 +118,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The candidate with the most votes wins. A tie goes to the candidate who volunteered first.
   * Volunteers but no votes cast: the earliest volunteer becomes commander.
   * THE AI COMMANDER (3.8) stands in every vote beside the volunteers (st_ai_commander 1 or 2). A human goes before it at a
-    tie. With st_ai_commander 1 it takes the chair when nobody stood and nobody voted, and at once on a side with no human.
+    tie. It takes the chair at once on a side with no human; with st_ai_commander 1 also when nobody stood and nobody voted.
   * No volunteers at all and st_ai_commander 0 or 2: the menu becomes a DRAFT that lists every human of the side, for
     st_vote_draft_time (15) more seconds. If the draft ends with no votes, the chair stays empty.
   * EMPTY CHAIR: any human of the side can type .command to take it, first come, first served, unless
@@ -280,9 +286,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     STATUS 2026-12-21: rule-tested and run in short AI against AI matches with 14 and 30 bots; NOT installed (no line in plugins.ini, no
     .amxx). Not seen live yet: a win, a gunner in the seat, a vehicle's attack, 63 bots, and what is marked (not run) below.
     While st_aicmdr.amxx is not loaded the AI stands in no vote and takes no chair, whatever st_ai_commander says.
-  * WHO CHOOSES IT. st_ai_commander 1 (the default): it is a candidate in every vote (2.2, 3.7), it takes the chair when nobody stood
-    and nobody voted, and it commands a side with no human. 2: only when it is voted for or brought in. 0: never. Any human of the
-    side brings it into an empty chair with .aicommander (or the Team tab); an admin with amx_st_commander ai <1|2>.
+  * WHO CHOOSES IT. st_ai_commander 2 (the default): it is a candidate in every vote (2.2, 3.7) and commands only when it is voted in; a
+    side with no human on it, where nobody could vote, it commands at once. 1: it also takes the chair when nobody stood and nobody voted.
+    0: never. It never takes the chair from a person. For an empty chair a human of the side asks with .aicommander (or the Team tab): alone
+    on the side the AI takes it at once, else a vote opens with that player's vote for the AI (not run); an admin: amx_st_commander ai <1|2>.
   * TAKING OVER FROM IT. .command (or .volunteer, or the Team tab) while it commands: a side's only human takes over at once; on a side
     of more a replacement vote (3.7) opens, and it goes on commanding until that is decided. The human goes on with everything it built,
     began or ordered; its marks go, its units are released and its drivers stand. It takes over from a human in the same way: what
@@ -297,6 +304,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     use, the factory, the lab, an armory, towers, a depot, a barracks toward the front, barriers) and saves for the best. Base buildings go
     round the truck, not into narrow ways. Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
     net from the enemy's base), at narrow points that many ways share. Bots are sent to build the frames.
+  * A RADAR MAST once the lab and two refineries stand, and THE FORCED WAVE (11.3b) when at least half its side's players lie dead and its
+    base is pressed or its attack is under way (not run).
+  * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit (not run). A unit that stays
+    stuck on its road after three tries of walking back is moved on down the road when no person is within 3500 units (not run).
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be
@@ -304,8 +315,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
     come. A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
-    truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, sentries and posts
-    last, as they count for the win too; with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
+    truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
+    a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
   * THE WALK. A soldier goes in a straight line, so it is sent along the drive net only as far as a low hull reaches unhindered, round walls
     and through gates (not run); one that still hangs is walked back and round.
   * THE TRUCK is packed up and driven to a zone of its own only while it is being lost to more enemies than it has men there. A truck it
@@ -1900,6 +1911,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
     300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
     seconds. It beeps faster as the fuse runs down.
+      - THE AI'S CHARGES (st_build_charge; NOT YET RUN LIVE): rifles do next to nothing to a building, so a soldier
+        whose order is to attack one plants a charge as it stands at its wall, one every st_ai_charge_gap (40)
+        seconds, three at most on one building at a time; a bot plants those of its kit. On the enemy command
+        truck too, for half the damage; a truck that drives off leaves the charge behind.
   * COMBAT SHIELDING (every class; research 14; st_shield.amxx, include\st_shield.inc; NOT YET RUN LIVE). Apollo
     RP's worn field (docs\ARP_SHIELDING.txt) as a kit gadget: the same field, sounds and rules of the game
     library (reTS dlls\h9_shielding.cpp), blue for side 1 and yellow for side 2.
@@ -3049,7 +3064,7 @@ countdown.
   st_countdown                 10     seconds of countdown before going live                          next
   st_end_time                  15     seconds a decided match is held before the match mode takes it  live
                                       back (2.5); 0 at once, at most 120
-  st_ai_commander              1      the AI commander (3.8): 1 also when nobody stood or no human    live
+  st_ai_commander              2      the AI commander (3.8): 1 also when nobody stood and voted      live
                                       is on the side; 2 only when voted in or brought in; 0 never
   st_ai_difficulty             2      1 easy to 3 hard: how fast it thinks, what it leaves unspent,   live
                                       how many vehicles it keeps
@@ -3243,6 +3258,7 @@ countdown.
   st_apc_gap                   1000   least distance between two of a side's deployed APCs            live
   st_demo_fuse                 8      seconds on a demolition charge                                  live
   st_demo_damage               600    demolition charge damage to buildings                           live
+  st_ai_charge_gap             40     seconds between two charges of one AI soldier; 0 none           live
   st_tech_shield               1      combat shielding: 0 hides its research and its option           live
   st_shield_cost               75     credits a spawn with it takes from the side's pool              next
   st_shield_points             150    damage a full one takes                                         next

@@ -213,12 +213,16 @@ new g_res_keys[SB_SLOTS][10];
 
 // DEMOLITION CHARGES (the Breacher's kit gadget, st_kit_gadget): planted on an enemy building, they go off st_demo_fuse later.
 #define SB_DEMO_MAX 32
+#define SB_DEMO_HERE 3   // the AI's charges on one building at a time
 #define SB_DEMO_MDL "models/h9/strategy/st_charge.mdl"
 new g_demo_ent[SB_DEMO_MAX];
 new g_demo_slot[SB_DEMO_MAX];
 new g_demo_by[SB_DEMO_MAX];
 new Float:g_demo_at[SB_DEMO_MAX];
 new g_demo_used[SB_SLOTS];
+new g_demo_veh[SB_DEMO_MAX];              // on a command truck: its entity, no slot
+new g_cv_ai_charge;
+new Float:g_unit_charge[4097];             // by entity: when that soldier last planted one
 new bool:g_demo_mdl;
 
 new bool:g_have_core = true;
@@ -345,6 +349,7 @@ public plugin_natives()
 	register_native("st_build_count", "nat_build_count");
 	register_native("st_research_item", "nat_research_item");
 	register_native("st_build_work", "nat_build_work");
+	register_native("st_build_charge", "nat_build_charge");
 	// the commander's top-down view (st_command.amxx; st_api.inc's block of st_build's natives)
 	register_native("st_build_aim", "nat_build_aim");
 	register_native("st_build_place", "nat_build_place");
@@ -507,6 +512,7 @@ public plugin_init()
 	g_cv_res_partial  = register_cvar("st_research_refund_partial", "0.5");  // and after
 	g_cv_bar_res_hp   = register_cvar("st_barricade_research_hp", "0.5");    // Reinforced Barricades: this much more health
 	g_cv_demo_fuse    = register_cvar("st_demo_fuse",             "8");      // seconds on a demolition charge
+	g_cv_ai_charge    = register_cvar("st_ai_charge_gap",         "40");     // seconds between two charges of one AI soldier; 0 none
 	g_cv_demo_damage  = register_cvar("st_demo_damage",           "600");    // its damage to the building it is on
 	g_cv_eng_turrets  = register_cvar("st_eng_turret_max",        "6");      // the match mode's sentry turrets a side may have
 	g_cv_guards       = register_cvar("st_barracks_guards",       "2");      // free soldiers beside a barracks when it finishes building
@@ -4118,6 +4124,17 @@ demo_plant(id)
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Demolition", "", "Aim at an enemy building to plant a charge.");
 		return;
 	}
+	if (!charge_put(id, side, s, g_ent[s]))
+	{
+		return;
+	}
+	g_demo_used[id]++;
+	st_notify(id, ST_NK_DEMOLITION, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Charge planted", "", "Charge planted on the %s: %.0f s. Get clear.", g_kname[g_kind[s]], get_pcvar_float(g_cv_demo_fuse));
+}
+
+/// A charge on target (slot s, or the command truck with s -1) at the point nearest by, a player or a soldier of side. Its number + 1, 0 none free.
+charge_put(by, side, s, target)
+{
 	new c = -1;
 	for (new i = 0; i < SB_DEMO_MAX; i++)
 	{
@@ -4129,18 +4146,18 @@ demo_plant(id)
 	}
 	if (c < 0)
 	{
-		return;
+		return 0;
 	}
 	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
 	if (ent <= 0)
 	{
-		return;
+		return 0;
 	}
-	// on the side of the building nearest him
+	// on the side of the building nearest the one who plants it
 	new Float:p[3], Float:a[3], Float:b[3], Float:at[3];
-	pev(id, pev_origin, p);
-	pev(g_ent[s], pev_absmin, a);
-	pev(g_ent[s], pev_absmax, b);
+	pev(by, pev_origin, p);
+	pev(target, pev_absmin, a);
+	pev(target, pev_absmax, b);
 	for (new k = 0; k < 3; k++)
 	{
 		at[k] = floatclamp(p[k], a[k], b[k]);
@@ -4152,19 +4169,107 @@ demo_plant(id)
 	}
 	set_pev(ent, pev_movetype, SB_MT_NONE);
 	set_pev(ent, pev_solid, SB_SOLID_NOT);
-	set_pev(ent, pev_owner, id);
+	if (by <= g_maxplayers)
+	{
+		set_pev(ent, pev_owner, by);
+	}
+	set_pev(ent, pev_team, side);   // a soldier may be dead when it goes off: the charge says whose it is
 	engfunc(EngFunc_SetOrigin, ent, at);
 	g_demo_ent[c] = ent;
 	g_demo_slot[c] = s;
-	g_demo_by[c] = id;
+	g_demo_veh[c] = (s < 0) ? target : 0;
+	g_demo_by[c] = by;
 	g_demo_at[c] = get_gametime() + floatmax(get_pcvar_float(g_cv_demo_fuse), 1.0);
-	g_demo_used[id]++;
 	emit_sound(ent, CHAN_ITEM, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
-	st_notify(id, ST_NK_DEMOLITION, ST_NL_WARN | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Charge planted", "", "Charge planted on the %s: %.0f s. Get clear.", g_kname[g_kind[s]], get_pcvar_float(g_cv_demo_fuse));
-	if (g_side[s] == 1 || g_side[s] == 2)
+	new whose = 3 - side;
+	if (s < 0 || g_side[s] == whose)
 	{
-		st_notify(ST_TO_SIDE(g_side[s]), ST_NK_DEMOLITION, ST_NL_ALERT, g_side[s], "Demolition charge", "", "A demolition charge is on your %s!", g_kname[g_kind[s]]);
+		st_notify(ST_TO_SIDE(whose), ST_NK_DEMOLITION, ST_NL_ALERT, whose, "Demolition charge", "# demolition charges on our buildings", "A demolition charge is on your %s!",
+			(s < 0) ? "command truck" : g_kname[g_kind[s]]);
 	}
+	return c + 1;
+}
+
+/**
+ * st_build_charge(unit, ent): an AI soldier or a bot at an enemy building, frame or command truck (within st_eng_range of it) plants a
+ * demolition charge there, as the Breacher does with .demo. A soldier has one every st_ai_charge_gap seconds, a bot those of its kit. At
+ * most SB_DEMO_HERE lie on one thing at a time. 1 when it did.
+ */
+public nat_build_charge(plugin, params)
+{
+	new unit = get_param(1), ent = get_param(2);
+	if (!active() || st_phase() != ST_PHASE_PLAY || unit < 1 || !pev_valid(unit) || ent <= g_maxplayers || !pev_valid(ent))
+	{
+		return 0;
+	}
+	new side = (unit <= g_maxplayers) ? st_side(unit) : pev(unit, pev_team);
+	if (side < 1 || side > 2 || pev(unit, pev_deadflag))
+	{
+		return 0;
+	}
+	new s = slot_of(ent);
+	if (s < 0)
+	{
+		if (ent != st_truck_ent(3 - side) || !st_truck_alive(3 - side))
+		{
+			return 0;
+		}
+	}
+	else if (g_side[s] == side || g_state[s] == ST_BSTATE_WRECK)
+	{
+		return 0;
+	}
+	new Float:p[3], Float:a[3], Float:b[3];
+	pev(unit, pev_origin, p);
+	pev(ent, pev_absmin, a);
+	pev(ent, pev_absmax, b);
+	new Float:dx = floatmax(floatmax(a[0] - p[0], p[0] - b[0]), 0.0), Float:dy = floatmax(floatmax(a[1] - p[1], p[1] - b[1]), 0.0);
+	if (floatsqroot(dx * dx + dy * dy) > get_pcvar_float(g_cv_eng_range) + 48.0 || p[2] < a[2] - 120.0 || p[2] > b[2] + 120.0)
+	{
+		return 0;
+	}
+	new here = 0;
+	for (new i = 0; i < SB_DEMO_MAX; i++)
+	{
+		if (g_demo_ent[i] && ((s >= 0 && g_demo_slot[i] == s) || (s < 0 && g_demo_veh[i] == ent)))
+		{
+			here++;
+		}
+	}
+	if (here >= SB_DEMO_HERE)
+	{
+		return 0;
+	}
+	if (unit <= g_maxplayers)
+	{
+		new amount = 0;
+		if (st_kit_gadget(unit, amount) != ST_GADGET_DEMO || g_demo_used[unit] >= amount)
+		{
+			return 0;
+		}
+		if (!charge_put(unit, side, s, ent))
+		{
+			return 0;
+		}
+		g_demo_used[unit]++;
+		return 1;
+	}
+	new Float:gap = get_pcvar_float(g_cv_ai_charge), Float:now = get_gametime();
+	if (gap <= 0.0 || unit >= sizeof g_unit_charge)
+	{
+		return 0;
+	}
+	new Float:last = g_unit_charge[unit];
+	if (last > 0.0 && now >= last && now - last < gap)
+	{
+		return 0;
+	}
+	if (!charge_put(unit, side, s, ent))
+	{
+		return 0;
+	}
+	g_unit_charge[unit] = now;
+	return 1;
 }
 
 demo_drop(c)
@@ -4225,7 +4330,18 @@ demo_tick(Float:now)
 		new by = g_demo_by[c];
 		if (s >= 0 && g_ent[s] && g_state[s] != ST_BSTATE_WRECK)
 		{
-			ExecuteHamB(Ham_TakeDamage, g_ent[s], ent, (by >= 1 && is_user_connected(by)) ? by : ent, get_pcvar_float(g_cv_demo_damage), SB_DMG_BLAST);
+			ExecuteHamB(Ham_TakeDamage, g_ent[s], ent, (by >= 1 && by <= g_maxplayers && is_user_connected(by)) ? by : ent, get_pcvar_float(g_cv_demo_damage), SB_DMG_BLAST);
+		}
+		else if (s < 0 && g_demo_veh[c] && pev_valid(g_demo_veh[c]) && !pev(g_demo_veh[c], pev_iuser3))
+		{
+			// a truck that drove off meanwhile left the charge behind
+			new Float:lo[3], Float:hi[3];
+			pev(g_demo_veh[c], pev_absmin, lo);
+			pev(g_demo_veh[c], pev_absmax, hi);
+			if (org[0] > lo[0] - 200.0 && org[0] < hi[0] + 200.0 && org[1] > lo[1] - 200.0 && org[1] < hi[1] + 200.0)
+			{
+				ExecuteHamB(Ham_TakeDamage, g_demo_veh[c], ent, (by >= 1 && by <= g_maxplayers && is_user_connected(by)) ? by : ent, get_pcvar_float(g_cv_demo_damage) * 0.5, SB_DMG_BLAST);   // half to a vehicle
+			}
 		}
 		blast(ent, org);
 		demo_drop(c);
