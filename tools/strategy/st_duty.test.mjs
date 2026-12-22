@@ -214,3 +214,67 @@ test("the plugin reads the tracks' bits the game library publishes", () => {
   assert.match(sma, /#define DU_TRACKS\s+\(64 \| 128\)/);
   assert.match(sma, /track = \(floatround\(v\[1\]\) & DU_TRACKS\) != 0/);
 });
+
+const F = D.ST_RG_FULL, L = D.ST_RG_LOW, E = D.ST_RG_EMPTY;
+
+test("rounds: one gun with enough is enough, all empty is empty, blades alone need none", () => {
+  assert.equal(D.St_GunLow(0, 120), E);
+  assert.equal(D.St_GunLow(24, 120), L);
+  assert.equal(D.St_GunLow(25, 120), F);
+  assert.equal(D.St_RoundsLeft(2, 0, 1, true), F, "the pistol is full");
+  assert.equal(D.St_RoundsLeft(2, 1, 1, true), L);
+  assert.equal(D.St_RoundsLeft(2, 2, 0, true), L);
+  assert.equal(D.St_RoundsLeft(2, 0, 2, true), E);
+  assert.equal(D.St_RoundsLeft(0, 0, 0, true), E, "he lost his guns");
+  assert.equal(D.St_RoundsLeft(0, 0, 0, false), F, "he never had one");
+});
+
+test("not everybody at once: a sixth of the bots, at least one, at most six, never a whole side of two or more", () => {
+  assert.deepEqual([1, 5, 6, 12, 20, 36, 64].map((n) => D.St_RearmMost(n)), [1, 1, 1, 2, 3, 6, 6]);
+  for (let n = 2; n <= 128; n++) assert.ok(D.St_RearmMost(n) < n);
+});
+
+const arm = (rounds, o = {}) => { const a = { busy: false, person: false, seated: false, fights: false, foes: 0, order: 0, away: 0, mates: 1, ...o };
+  return D.St_RearmTake(rounds, a.busy, a.person, a.seated, a.fights, a.foes, a.order, a.away, a.mates); };
+
+test("who goes for rounds: a player's order, a vehicle and another duty always win", () => {
+  assert.equal(arm(F), D.ST_DT_LOADED);
+  for (const r of [L, E]) {
+    assert.equal(arm(r), D.ST_DT_OK);
+    assert.equal(arm(r, { person: true }), D.ST_DT_PERSON);
+    assert.equal(arm(r, { busy: true }), D.ST_DT_BUSY);
+    assert.equal(arm(r, { seated: true }), D.ST_DT_VEHICLE);
+    assert.equal(arm(r, { order: order("BOARD") }), D.ST_DT_VEHICLE);
+  }
+});
+
+test("nearly empty he stays in a fight, an attack and on a lonely guard; with nothing left he goes", () => {
+  const cases = [{ fights: true }, { foes: 1 }, { order: order("ATTACK"), away: 500 }, { order: order("HOLD"), mates: 0 }];
+  for (const c of cases) {
+    assert.notEqual(arm(L, c), D.ST_DT_OK, JSON.stringify(c));
+    assert.equal(arm(E, c), D.ST_DT_OK, JSON.stringify(c));
+  }
+});
+
+test("the nearest Armory within reach, none the enemy stands round", () => {
+  assert.equal(D.St_RearmWorth(D.ST_REARM_FAR + 1, 0), -1);
+  assert.equal(D.St_RearmWorth(100, D.ST_REARM_FOES), -1);
+  assert.ok(D.St_RearmWorth(100, 0) < D.St_RearmWorth(900, 0));
+});
+
+test("the way for rounds ends: he has them, the Armory is gone, the enemy is there, his time is over", () => {
+  const e = (o = {}) => { const a = { there: true, full: false, foes: 0, at: false, secs: 1, ...o }; return D.St_RearmEnd(a.there, a.full, a.foes, a.at, a.secs); };
+  assert.equal(e(), D.ST_DE_GOES_ON);
+  assert.equal(e({ full: true, there: false }), D.ST_DE_DONE);
+  assert.equal(e({ there: false }), D.ST_DE_GONE);
+  assert.equal(e({ foes: D.ST_REARM_FOES }), D.ST_DE_DANGER);
+  assert.equal(e({ secs: D.ST_REARM_SECS }), D.ST_DE_TIME);
+  assert.equal(e({ at: true, secs: D.ST_REARM_WAIT }), D.ST_DE_TIME);
+  assert.equal(e({ at: true, secs: D.ST_REARM_WAIT - 1 }), D.ST_DE_GOES_ON);
+});
+
+test("he waits at the Armory longer than it takes to serve him again", () => {
+  const sma = fs.readFileSync(path.join(ROOT, "src", "st_loadout.sma"), "latin1");
+  assert.ok(D.ST_REARM_WAIT > Number(/"st_loadout_resupply",\s+"(\d+)"/.exec(sma)[1]));
+  assert.match(sma, /CreateMultiForward\("st_rearmed"/);
+});

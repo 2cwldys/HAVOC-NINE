@@ -2828,7 +2828,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       eight soldiers, 400 units, he stands              2.6 s         2.1 s         0.3 s
 
 
-14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). OFF by default (st_duty 0)
+14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). OFF by default (st_duty 0), but for ROUNDS (st_duty_rearm 1)
   * MEASURED, 2026-12-22, h9_st_rustwater, 40 bots, two matches of 11 minutes, one side with the duties and the other without, then the other way
     round: no better. Badly hurt men well again: 21 with, 18 without (after 8.9 s and 20.3 s); badly hurt men lost: 97 and 82; zones equal. 19 of
     the 27 ways to a wounded man were cut off by another order: st_aicmdr looked at st_duty_has only when it listed its units. It asks before every
@@ -2855,6 +2855,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     vehicle drive in the last 7 minutes, within 3000 units of something of his side, never in a base, 300 units from another mine; and
     stands a sentry (st_sentry_bots 1) at a building or zone of his side, turned to where most enemies near it were seen. By a person's own commands, so
     price, research and caps are a person's.
+  * ROUNDS (st_duty_rearm 1, the default, also with st_duty 0; not tried in a game): a bot whose guns are all empty, or who lost them, goes to the
+    nearest finished Armory of his side within 5000 units, waits there for the restock a person gets (st_loadout_resupply, 30 seconds between two)
+    and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
+    alone on guard. A sixth of a side's bots at once (at least one, at most six), the empty first. No Armory in reach, or three enemies round it: he
+    goes on with his blade. A player's order comes first and ends it; bots in vehicles and Mechs are left alone.
   * amx_st_duty prints who is out and the map's numbers; the log has them once a minute.
 
 14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). OFF by default (st_designator 0), not yet run live
@@ -3997,6 +4002,7 @@ countdown.
   st_duty                      0      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
   st_duty_scout                0      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  0      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty_rearm                1      a bot with empty guns goes to an Armory for rounds, also with st_duty 0 (14.14) live
   st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live
   st_duty_log                  0      1: a line in the log for every such duty that ends                           live
   st_designator                0      the target designator works (14.15)                                          live

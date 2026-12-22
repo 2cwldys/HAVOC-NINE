@@ -19,7 +19,8 @@
 #define ST_DUTY_SCOUT       4   // a Recon goes where nobody of his side has looked for a while, looks, and comes back
 #define ST_DUTY_MINE        5   // a Combat Engineer lays an anti-tank mine where the side has seen enemy vehicles drive
 #define ST_DUTY_SENTRY      6   // a Combat Engineer stands a sentry at a place of his side, towards where the enemy comes from
-#define ST_DUTY_KINDS       6
+#define ST_DUTY_REARM       7   // any bot whose guns are empty goes to an Armory of his side for rounds
+#define ST_DUTY_KINDS       7
 
 #define ST_DUTY_SECS        25    // the longest a duty holds a bot
 #define ST_DUTY_WAIT_SECS   8     // the longest somebody waits for his Medic
@@ -69,6 +70,19 @@
 #define ST_LAY_SENTRY_GAP   700   // another sentry this near: the place has one
 #define ST_LAY_SEEN_LEAST   3     // so many sightings near a place are worth a sentry
 
+// for rounds to an Armory (st_duty_rearm)
+#define ST_RG_FULL          0     // St_GunLow: this gun has rounds enough
+#define ST_RG_LOW           1
+#define ST_RG_EMPTY         2
+#define ST_REARM_LOW        20    // percent of the most it had in this life: a gun with so little is nearly empty
+#define ST_REARM_FAR        5000  // the farthest Armory anybody walks to
+#define ST_REARM_FOES       3     // enemies seen round it from which nobody goes there
+#define ST_REARM_SECS       75    // the longest way
+#define ST_REARM_WAIT       35    // the longest he stands there for his rounds: an Armory serves the same man once in st_loadout_resupply (30) seconds
+#define ST_REARM_GAP        30    // seconds before he goes again, however it ended
+#define ST_REARM_EACH       6     // one of so many bots of a side may be out for rounds at once
+#define ST_REARM_MOST       6     // and never more than this
+
 // the parts of a trip
 #define ST_SP_OUT           0
 #define ST_SP_LOOK          1
@@ -87,6 +101,7 @@
 #define ST_DT_FIGHTS        5   // it shoots, or was hit just now
 #define ST_DT_HURT          6   // it needs a Medic itself
 #define ST_DT_BUSY          7   // a duty holds it, or its last one is only just over
+#define ST_DT_LOADED        8   // it has rounds enough
 
 // how a duty ended (St_DutyEnd)
 #define ST_DE_GOES_ON       0
@@ -312,4 +327,82 @@ stock St_SentryWorth(seen, dist, guns, foes)
 	}
 	new times = seen > 20 ? 20 : seen;
 	return times * 200 + ST_LAY_FAR - dist;
+}
+
+/// How one gun stands: rounds in it and to spare, and the most it had since he was armed.
+stock St_GunLow(rounds, most)
+{
+	if (rounds <= 0)
+	{
+		return ST_RG_EMPTY;
+	}
+	return rounds * 100 <= most * ST_REARM_LOW ? ST_RG_LOW : ST_RG_FULL;
+}
+
+/// How a bot stands: guns he carries, how many of them are low, how many empty, and whether he had a gun since he was armed. One gun with rounds
+/// enough is enough. No gun at all counts as empty only for one who had one: a kit of blades alone needs no rounds.
+stock St_RoundsLeft(guns, low, empty, bool:had)
+{
+	if (guns <= 0)
+	{
+		return had ? ST_RG_EMPTY : ST_RG_FULL;
+	}
+	if (empty >= guns)
+	{
+		return ST_RG_EMPTY;
+	}
+	return low + empty >= guns ? ST_RG_LOW : ST_RG_FULL;
+}
+
+/// How many bots of a side may be out for rounds at once: never all of them.
+stock St_RearmMost(bots)
+{
+	new n = (bots) / ST_REARM_EACH;
+	return n < 1 ? 1 : (n > ST_REARM_MOST ? ST_REARM_MOST : n);
+}
+
+/**
+ * Whether a bot may go for rounds (ST_DT_OK) or why not. rounds: St_RoundsLeft; foes: enemies the side sees near him; the rest as St_DutyTake.
+ * With nothing left to fire he goes from anywhere but a vehicle or a player's order; nearly empty he stays in a fight, an attack's last way and a
+ * lonely guard.
+ */
+stock St_RearmTake(rounds, bool:busy, bool:person, bool:seated, bool:fights, foes, order, away, mates)
+{
+	if (rounds == ST_RG_FULL)
+	{
+		return ST_DT_LOADED;
+	}
+	if (rounds == ST_RG_EMPTY)
+	{
+		return St_DutyTake(busy, person, seated, false, order, ST_DUTY_LAST_WAY + 1, 1, 100);
+	}
+	return St_DutyTake(busy, person, seated, fights || foes > 0, order, away, mates, 100);
+}
+
+/// How far an Armory is worth the walk (the nearest is gone to), -1 not at all.
+stock St_RearmWorth(dist, foes)
+{
+	return (dist > ST_REARM_FAR || foes >= ST_REARM_FOES) ? -1 : dist;
+}
+
+/**
+ * Whether the way for rounds goes on (ST_DE_GOES_ON) or how it ended.
+ *   there   the Armory still stands      full    he has rounds again
+ *   foes    enemies seen round it        at_it   he stands at it     secs    in this part (the way, the wait)
+ */
+stock St_RearmEnd(bool:there, bool:full, foes, bool:at_it, secs)
+{
+	if (full)
+	{
+		return ST_DE_DONE;
+	}
+	if (!there)
+	{
+		return ST_DE_GONE;
+	}
+	if (foes >= ST_REARM_FOES)
+	{
+		return ST_DE_DANGER;
+	}
+	return secs >= (at_it ? ST_REARM_WAIT : ST_REARM_SECS) ? ST_DE_TIME : ST_DE_GOES_ON;
 }

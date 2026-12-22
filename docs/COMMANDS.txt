@@ -5257,7 +5257,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
       Marks the point you look at for your side's artillery for 30 seconds (the target designator), as holding attack2 on it for a
       second does. For a key of your own: bind <key> st_designate.
  amx_st_duty [side <0|1|2>]      (admin, ADMIN_KICK; side: ADMIN_CFG)
-      The bots that are out to heal or repair (st_duty.amxx), and the map's numbers. side 1 or 2: a test, only that side's bots
+      The bots that are out to heal, to repair or for rounds (st_duty.amxx), and the map's numbers. side 1 or 2: a test, only that side's bots
       have duties until the map ends; 0: both.
  amx_st_designator               (admin, ADMIN_KICK)
       The designator marks that stand (st_designator.amxx), and the map's numbers.
@@ -8643,6 +8643,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_duty_lay               0          with st_duty 1: bot Engineers lay mines and
                                       stand sentries where the enemy was seen to
                                       come; 0: not
+ st_duty_rearm             1          1: a bot whose guns are empty goes to the
+                                      nearest Armory of its side for rounds and
+                                      comes back; also with st_duty 0; 0: not
  st_duty_log               0          1: a line in the log for every duty that
                                       ends, and once a minute how long the
                                       wounded and the damaged waited

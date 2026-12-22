@@ -15,6 +15,10 @@
  *   an enemy vehicle drive (never in a base, not beside another mine), a sentry at a building or zone of his side towards where most enemies near it were
  *   seen. By a person's own commands: st_mine; turret and st_build's ghost, so research, price, kits and caps hold as for anybody.
  *
+ *   ANY BOT whose guns are empty goes to the nearest Armory of his side (st_duty_rearm, 1, also with st_duty 0), within ST_REARM_FAR units, waits there
+ *   for his rounds (st_loadout's restock, as a person's) and is given back; nearly empty (ST_REARM_LOW percent) he goes only when no enemy is near. A
+ *   sixth of a side's bots at once, at least one. With no Armory in reach he goes on with his blade.
+ *
  * WHO HAS THE BOT. A player's order, then a duty, then the AI commander. A duty never takes a bot a player has the say over (st_unit_person),
  * one in a vehicle or on its way to one, one on the last 1500 units of an attack, one alone on guard, one in a fight or badly hurt itself
  * (St_DutyTake). It holds a bot ST_DUTY_SECS seconds at most (a scout ST_SCOUT_OUT and back) and st_duty_share percent (never over 25) of a side's bots and soldiers at once,
@@ -26,7 +30,7 @@
  * THE NUMBERS. With st_duty_log 1 it also counts, with the duties on and with st_duty 0 alike, how long everybody who fell below ST_DUTY_HEAL_BELOW
  * percent stayed there and how it ended (whole again, dead), and the same for the vehicles, buildings and sentries: what the duties are measured by.
  *
- * st_duty 0 turns it off (st_medic still heals who is within a bot Medic's reach). amx_st_duty prints who does what and the numbers of the map.
+ * st_duty 0 turns all but the way for rounds off (st_medic still heals who is within a bot Medic's reach). amx_st_duty prints who does what and the numbers of the map.
  *
  * ONLY IN STRATEGY: off an h9_st_ map there is no task. ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt).
  */
@@ -40,6 +44,7 @@
 #include <h9_ai_sight>
 #include <st_duty>
 #include <st_side>
+#include <tsfun>
 
 #define PLUGIN  "ST Duty"
 #define VERSION "0.1"
@@ -59,6 +64,7 @@
 #define DU_STANDS    24.0        // a vehicle that moved less in a second stands
 #define DU_EVENT     "events/h9_stwork.sc"
 #define DU_STROKE    1           // iparam2: a stroke of the torch, drawn by the clients
+#define DU_GUNS      45          // TS's weapons 1 to 44
 #define DU_NODRAW    128         // EF_NODRAW: a soldier who rides
 #define DU_TRACKS    (64 | 128)  // pev vuser2.y of a vehicle: its left, its right track is off (1 and 2 are the engine stalled and overheated)
 
@@ -74,7 +80,7 @@ new bool:g_on;
 new g_event;
 new g_maxplayers;
 new bool:g_have_st = true, bool:g_have_tsm = true, bool:g_have_medic = true, bool:g_have_person = true, bool:g_have_guard = true;
-new bool:g_have_busy = true, bool:g_have_sentry = true;
+new bool:g_have_busy = true, bool:g_have_sentry = true, bool:g_have_state = true;
 new g_cv_on, g_cv_share, g_cv_log, g_cv_range, g_cv_scout, g_cv_tower;
 
 // by entity
@@ -104,6 +110,9 @@ new Float:g_sight[ST_SIDES + 1][DU_SIGHTS][3], Float:g_sight_at[ST_SIDES + 1][DU
 new Float:g_lay[DU_IDS][3], Float:g_lay_yaw[DU_IDS], Float:g_lay_from[DU_IDS];   // an Engineer's spot, the sentry's facing, his work there begun at
 new g_n_laid, g_n_stood, g_n_refused;
 new g_cv_lay, g_cv_smax;
+// rounds, by bot: the most each gun had since he was armed, what is left (ST_RG_*), when he may go for more
+new g_gun_most[DU_IDS][DU_GUNS], bool:g_had_gun[DU_IDS], g_rounds[DU_IDS], Float:g_rearm_at[DU_IDS], bool:g_rearmed[DU_IDS];
+new g_cv_rearm, g_cv_arange, g_n_rearmed;
 new g_known[ST_SIDES + 1], g_known_of[ST_SIDES + 1];          // and enemy buildings the side knows, of how many that stood
 
 new g_only;                       // a test (amx_st_duty side <1|2>): only this side's bots have duties, 0 both
@@ -131,7 +140,7 @@ new Float:g_w_secs[ST_SIDES + 1][2], Float:g_w_most[ST_SIDES + 1][2];
 new Float:g_wait_log;
 new Float:g_told_log;
 
-new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry" };
+new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry", "rearm" };
 new const g_ename[ST_DE_KINDS + 1][] = { "goes on", "done", "gone", "no charge", "time", "danger", "another order", "died", "no way" };
 
 public plugin_natives()
@@ -172,6 +181,11 @@ public native_filter(const name[], index, trap)
 		g_have_medic = false;
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "ts_weaponstate"))
+	{
+		g_have_state = false;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "tsm_", 4))
 	{
 		g_have_tsm = false;
@@ -205,6 +219,7 @@ public plugin_init()
 	g_cv_log   = register_cvar("st_duty_log",   "0");    // 1: a line in the log for every duty that ends
 	g_cv_scout = register_cvar("st_duty_scout", "0");    // 1: bot Recons scout where nobody of their side has looked for a while; 0: not
 	g_cv_lay   = register_cvar("st_duty_lay",   "0");    // 1: bot Engineers lay mines and stand sentries where the enemy comes; 0: not
+	g_cv_rearm = register_cvar("st_duty_rearm", "1");    // 1: a bot whose guns are empty goes to an Armory of its side; 0: not. Also with st_duty 0
 	register_concmd("amx_st_duty", "cmd_status", ADMIN_KICK, "[side <0|1|2>] - STRATEGY: who is out to heal or repair, and the map's numbers; side: a test, only that side has duties until the map ends (0: both)");
 	if (g_on)
 	{
@@ -218,6 +233,7 @@ public plugin_cfg()
 	g_cv_range = get_cvar_pointer("st_medpack_range");
 	g_cv_tower = get_cvar_pointer("st_tower_range");
 	g_cv_smax = get_cvar_pointer("st_eng_turret_max");
+	g_cv_arange = get_cvar_pointer("st_loadout_armory_range");
 }
 
 /// The mode is played now, duties or not.
@@ -226,9 +242,15 @@ bool:playing()
 	return g_on && g_have_st && g_have_tsm && st_active() && st_phase() == ST_PHASE_PLAY;
 }
 
+/// The duties, all but the way for rounds.
 bool:active()
 {
 	return playing() && get_pcvar_num(g_cv_on) > 0;
+}
+
+bool:rearms()
+{
+	return playing() && g_have_state && get_pcvar_num(g_cv_rearm) > 0;
 }
 
 /* ---- what is where ------------------------------------------------------------------------------------------------ */
@@ -448,7 +470,12 @@ over(e, why, bool:let_go, Float:now, left = 0)
 	g_n_end[duty][why]++;
 	if (duty != ST_DUTY_WAIT)
 	{
-		if (g_there_at[e] <= 0.0 && duty < ST_DUTY_MINE && (why == ST_DE_TIME || why == ST_DE_NOWAY))
+		if (duty == ST_DUTY_REARM)
+		{
+			g_rearm_at[e] = now + float(ST_REARM_GAP);
+			g_n_rearmed += why == ST_DE_DONE ? 1 : 0;
+		}
+		if (g_there_at[e] <= 0.0 && (duty < ST_DUTY_MINE || duty == ST_DUTY_REARM) && (why == ST_DE_TIME || why == ST_DE_NOWAY))
 		{
 			g_block[e] = what;
 			g_block_until[e] = now + float(ST_DUTY_BLOCK);
@@ -572,6 +599,11 @@ go_on(e, Float:now)
 		lay_on(e, side, now);
 		return;
 	}
+	if (g_duty[e] == ST_DUTY_REARM)
+	{
+		rearm_on(e, side, t, now);
+		return;
+	}
 	if (g_duty[e] == ST_DUTY_HEAL)
 	{
 		there = patient(t, side);
@@ -626,6 +658,231 @@ go_on(e, Float:now)
 	if (g_duty[e] == ST_DUTY_HEAL)
 	{
 		stand_still(e, t, side, now);
+	}
+}
+
+/* ---- rounds from an Armory --------------------------------------------------------------------------------------- */
+
+/// A gun that fires rounds: no hands, grenade, blade, flag, mining laser or rocket launcher (its rocket is bought, not restocked).
+bool:is_gun(w)
+{
+	return w >= 1 && w < DU_GUNS && w != 24 && w != 25 && w != 29 && w != 34 && w != 35 && w != 38 && w != 41;
+}
+
+/// Once a second: how many rounds each bot has left.
+look_rounds()
+{
+	new mech = tsm_class_of_perk(TSM_PERK_MECH);
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (!is_user_connected(p) || !is_user_bot(p))
+		{
+			continue;
+		}
+		if (!is_user_alive(p) || (mech > 0 && tsm_class_of(p) == mech))
+		{
+			rounds_new(p);
+			continue;
+		}
+		new guns = 0, low = 0, empty = 0, info[TSWS_SIZE];
+		for (new w = 1; w < DU_GUNS; w++)
+		{
+			if (!is_gun(w) || !ts_weaponstate(p, w, info))
+			{
+				if (!g_have_state)
+				{
+					return;
+				}
+				continue;
+			}
+			new left = max(info[TSWS_CLIP], 0) + max(info[TSWS_RESERVE], 0);
+			g_gun_most[p][w] = max(g_gun_most[p][w], left);
+			if (g_gun_most[p][w] <= 0)
+			{
+				continue;   // one that never had a round is no gun to go for rounds with
+			}
+			guns++;
+			g_had_gun[p] = true;
+			switch (St_GunLow(left, g_gun_most[p][w]))
+			{
+				case ST_RG_LOW: low++;
+				case ST_RG_EMPTY: empty++;
+			}
+		}
+		g_rounds[p] = St_RoundsLeft(guns, low, empty, g_had_gun[p]);
+	}
+}
+
+/// Whether a bot of the side looked at is short of rounds or on his way for some.
+bool:rounds_short(side)
+{
+	for (new i = 0; i < g_units; i++)
+	{
+		if (g_unit[i] <= g_maxplayers && g_rounds[g_unit[i]] != ST_RG_FULL)
+		{
+			return true;
+		}
+	}
+	return at_side(side, ST_DUTY_REARM) > 0;
+}
+
+/// Armed anew, or dead: what he had before counts no more.
+rounds_new(id)
+{
+	arrayset(g_gun_most[id], 0, DU_GUNS);
+	g_had_gun[id] = false;
+	g_rounds[id] = ST_RG_FULL;
+}
+
+/// st_loadout armed him again: an Armory's restock, or a new kit.
+public st_rearmed(id)
+{
+	if (id < 1 || id >= DU_IDS)
+	{
+		return;
+	}
+	rounds_new(id);
+	g_rearmed[id] = true;
+}
+
+/// An Armory of the side that stands and works.
+bool:armory(ent, side)
+{
+	if (ent <= g_maxplayers || !pev_valid(ent))
+	{
+		return false;
+	}
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, be, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, be, kind, alive, ready) && be == ent)
+		{
+			return alive && ready && bs == side && kind == ST_BLD_ARMORY;
+		}
+	}
+	return false;
+}
+
+/// The Armory a bot goes to for rounds: 0 none.
+find_armory(e, side, Float:now)
+{
+	new Float:o[3], Float:p[3], best = 0, bests = -1;
+	pev(e, pev_origin, o);
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (!st_building_info(b, bs, ent, kind, alive, ready) || !alive || !ready || bs != side || kind != ST_BLD_ARMORY || !pev_valid(ent)
+			|| (g_block[e] == ent && now < g_block_until[e]))
+		{
+			continue;
+		}
+		pev(ent, pev_origin, p);
+		new s = St_RearmWorth(floatround(get_distance_f(o, p)), foes_near(p));
+		if (s >= 0 && (best == 0 || s < bests))
+		{
+			best = ent;
+			bests = s;
+		}
+	}
+	return best;
+}
+
+/// Whether a bot goes for rounds now, and to which Armory: 0 not.
+rearm_take(e, side, Float:now)
+{
+	new us, order, groups, Float:pt[3], Float:o[3];
+	if (g_rounds[e] == ST_RG_FULL || now < g_rearm_at[e] || !is_user_alive(e) || !st_unit_info(e, us, order, pt, groups) || (g_have_busy && st_seat_busy(e)))
+	{
+		return 0;
+	}
+	pev(e, pev_origin, o);
+	if (St_RearmTake(g_rounds[e], g_duty[e] != ST_DUTY_NONE, persons(e, side, order), st_vehicle_seat(e) != 0, fights(e, now), foes_near(o), order,
+		order == ST_ORDER_NONE ? 0 : floatround(flat(o, pt)), order == ST_ORDER_NONE ? 1 : mates_near(e, pt)) != ST_DT_OK)
+	{
+		return 0;
+	}
+	return find_armory(e, side, now);
+}
+
+/// Once a second for the side looked at: one more of its bots goes for rounds, the empty before the nearly empty.
+rearm_new(side, Float:now)
+{
+	new bots = 0;
+	for (new i = 0; i < g_units; i++)
+	{
+		bots += g_unit[i] <= g_maxplayers ? 1 : 0;
+	}
+	if (!bots || at_side(side, ST_DUTY_REARM) >= St_RearmMost(bots))
+	{
+		return;
+	}
+	for (new want = ST_RG_EMPTY; want >= ST_RG_LOW; want--)
+	{
+		for (new i = 0; i < g_units; i++)
+		{
+			new e = g_unit[(i + floatround(now)) % g_units];
+			if (e > g_maxplayers || g_rounds[e] != want)
+			{
+				continue;
+			}
+			new what = rearm_take(e, side, now);
+			if (what)
+			{
+				g_rearmed[e] = false;
+				begin(e, ST_DUTY_REARM, what, 0, now);
+				go_on(e, now);
+				return;
+			}
+		}
+	}
+}
+
+/// On his way for rounds, or at the Armory, once a second.
+rearm_on(e, side, t, Float:now)
+{
+	new bool:there = armory(t, side), bool:at_it = g_there_at[e] > 0.0, Float:o[3], Float:p[3], Float:at[3];
+	pev(e, pev_origin, o);
+	if (there)
+	{
+		pev(t, pev_origin, p);
+		box_near(t, o, 12.0, at);
+	}
+	new why = St_RearmEnd(there, g_rearmed[e] || g_rounds[e] == ST_RG_FULL, there ? foes_near(p) : 0, at_it,
+		floatround(now - (at_it ? g_there_at[e] : g_since[e]), floatround_floor));
+	if (why != ST_DE_GOES_ON)
+	{
+		over(e, why, true, now);
+		return;
+	}
+	new Float:reach = (g_cv_arange ? get_pcvar_float(g_cv_arange) : 256.0) - 16.0;
+	if (get_distance_f(o, p) <= reach)
+	{
+		if (!at_it)
+		{
+			g_there_at[e] = now;
+			g_n_there[ST_DUTY_REARM]++;
+			g_walk[ST_DUTY_REARM] += now - g_since[e];
+			if (!give(e, ST_ORDER_HOLD, o))
+			{
+				over(e, ST_DE_NOWAY, false, now);
+			}
+		}
+		return;
+	}
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups))
+	{
+		over(e, ST_DE_DIED, false, now);
+		return;
+	}
+	if (St_DutyTell(g_told_at[e] > 0.0, floatround(flat(o, at)), 0, floatround((now - g_told_at[e]) * 10.0), order == ST_ORDER_HOLD || order == ST_ORDER_NONE, false))
+	{
+		if (!give(e, ST_ORDER_MOVE, at))
+		{
+			over(e, ST_DE_NOWAY, false, now);
+			return;
+		}
+		g_told_at[e] = now;
 	}
 }
 
@@ -1374,18 +1631,33 @@ public think()
 	{
 		waits(now);
 	}
-	if (!active())
+	new bool:duties = active(), bool:rounds = rearms();
+	if (!duties)
 	{
-		drop_all(now);
+		drop_all(now, rounds);
+	}
+	if (rounds)
+	{
+		look_rounds();
+	}
+	else
+	{
+		drop_kind(ST_DUTY_REARM, now);
+	}
+	if (!duties && !rounds)
+	{
 		return;
 	}
 	new medics = tsm_class_of_perk(TSM_PERK_MEDIC), engineers = tsm_class_of_perk(TSM_PERK_ENGINEER);
 	new recons = get_pcvar_num(g_cv_scout) ? tsm_class_of_perk(TSM_PERK_RECON) : 0;
-	if (!g_places)
+	if (duties)
 	{
-		places_read();
+		if (!g_places)
+		{
+			places_read();
+		}
+		look_vehicles();
 	}
-	look_vehicles();
 	for (new e = 1; e < DU_ENTS; e++)
 	{
 		if (g_duty[e] != ST_DUTY_NONE && (!pev_valid(e) || !body_left(e)))
@@ -1414,10 +1686,17 @@ public think()
 			}
 			g_hp[e] = h;
 		}
+		if (!duties && !rounds_short(side))
+		{
+			continue;   // nobody of it is short of rounds
+		}
 		look_foes(side);
-		places_look(side, now);
-		sightings(side, now);
-		if (get_pcvar_num(g_cv_log))
+		if (duties)
+		{
+			places_look(side, now);
+			sightings(side, now);
+		}
+		if (duties && get_pcvar_num(g_cv_log))
 		{
 			sight_count(side, now);
 		}
@@ -1428,7 +1707,11 @@ public think()
 				go_on(g_unit[i], now);
 			}
 		}
-		new most = St_DutyMost(g_units, get_pcvar_num(g_cv_share)), given = 0;
+		if (rounds && (!g_only || g_only == side))
+		{
+			rearm_new(side, now);
+		}
+		new most = duties ? St_DutyMost(g_units, get_pcvar_num(g_cv_share)) : 0, given = 0;
 		for (new i = 0; i < g_units && given < DU_NEW && held() < most && (!g_only || g_only == side); i++)
 		{
 			new e = g_unit[(i + floatround(now)) % g_units];
@@ -1802,7 +2085,20 @@ public work()
 	}
 }
 
-drop_all(Float:now)
+/// Nobody does this duty any more.
+drop_kind(duty, Float:now)
+{
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (g_duty[p] == duty)
+		{
+			over(p, ST_DE_GONE, g_have_st && pev_valid(p) != 0, now);
+		}
+	}
+}
+
+/// The duties are off; keep: all but the ways for rounds.
+drop_all(Float:now, bool:keep)
 {
 	g_places = 0;   // a new match begins with everything looked at
 	for (new i = 0; i < DU_SIGHTS; i++)
@@ -1812,7 +2108,7 @@ drop_all(Float:now)
 	}
 	for (new e = 1; e < DU_ENTS; e++)
 	{
-		if (g_duty[e] != ST_DUTY_NONE)
+		if (g_duty[e] != ST_DUTY_NONE && !(keep && g_duty[e] == ST_DUTY_REARM))
 		{
 			over(e, ST_DE_GONE, g_have_st && pev_valid(e) != 0, now);
 		}
@@ -1854,6 +2150,8 @@ public client_disconnected(id)
 	}
 	g_hp[id] = 0;
 	g_hurt_at[id] = 0.0;
+	rounds_new(id);
+	g_rearm_at[id] = 0.0;
 	g_free_at[id] = 0.0;
 	g_block[id] = 0;
 }
@@ -1878,6 +2176,10 @@ line(duty, text[], len)
 	else if (duty == ST_DUTY_SCOUT)
 	{
 		n += formatex(text[n], len - n, ", %d places looked at, %d turned back before that, %d came home, %d died before they looked", g_n_seen, g_n_turned, g_n_home, g_n_lost[duty]);
+	}
+	else if (duty == ST_DUTY_REARM)
+	{
+		n += formatex(text[n], len - n, ", %d got their rounds, on the way %d died and %d got stuck", g_n_rearmed, g_n_lost[duty], g_n_stuck[duty]);
 	}
 	else if (duty != ST_DUTY_WAIT)
 	{
@@ -1938,7 +2240,8 @@ public cmd_status(id, level, cid)
 		console_print(id, "[ST DUTY] duties for %s.", g_only == 0 ? "both sides" : (g_only == 1 ? "side 1 alone" : "side 2 alone"));
 		return PLUGIN_HANDLED;
 	}
-	console_print(id, "[ST DUTY] %s, natives: person %d guard %d medpack %d", active() ? "on" : "off", g_have_person, g_have_guard, g_have_medic);
+	console_print(id, "[ST DUTY] %s, for rounds to an Armory %s, natives: person %d guard %d medpack %d rounds %d", active() ? "on" : "off", rearms() ? "on" : "off", g_have_person,
+		g_have_guard, g_have_medic, g_have_state);
 	for (new e = 1; e < DU_ENTS; e++)
 	{
 		if (g_duty[e] != ST_DUTY_NONE)
