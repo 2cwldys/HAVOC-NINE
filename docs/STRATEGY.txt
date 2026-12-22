@@ -365,6 +365,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
       where one was lost.
   * GATHERING (not run): an attack goes in when nearly half of those sent are together, or after twice its patience.
   * CLOSING UP (seen to happen in that run, 45 times in seven minutes): men and vehicles far ahead of their attack wait for the rest, 25 seconds at the most.
+  * VEHICLES THAT STAND WITH THEIR CREW (match 9: up to 5 of 9 stood at their base or before a building; compiled and tested, not tried in a
+    game). One that gets no nearer to where it was sent for 45 s, or whose pilot gave up, drives to a place beside its way first, then on; the
+    third time its crew goes on foot. For repairs it goes back only when the side has a finished depot (nothing else mends it), to the nearest
+    one nobody is on the way to, for 220 s at the most. One without a job does not wait on the factory's or a depot's pad: it drives down the
+    way to the front, each to a place of its own. At the rally point they stand farther apart. The pilot's own part: 8.10.10, mp.dll change 151.
   * WHO SITS TOO LONG gets out: a gunner in a vehicle that stands with no enemy near after st_ai_veh_wait (40) seconds, the driver of a
     stuck one after twice that; 0: never.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
@@ -1486,6 +1491,20 @@ guesses.
   Tests: vehicle_drive_test.cpp TestTraffic (a column of three through a one-hull ford; head on at that ford, one gives way; head on in
   the open, both keep right and never touch; a truck parked across the way, and a wreck: round them, untouched; a friend on foot in
   the way).
+  ROUND THE BUILDINGS (mp.dll change 151; tested without a game, not tried in one). The drive net knows nothing of what the sides build. The
+  pilot met a building as traffic, waited on it as on a parked vehicle, and asked for the same way again: in match 9 vehicles stood
+  before their own side's buildings for minutes. Now:
+  - a way goes round the buildings, frames and barricades of its own side and nobody's from the start: every link of the net that comes
+    within 88 of one's footprint is closed to that side (DriveNet::SetBlocks, set again only when something was built or fell); when
+    that closes every way it goes over the bare net;
+  - the other side's buildings it does not know. One that stands across its way within its look it plans round at once, and its side's
+    pilots know it from then on (six such ways without headway at the most); one it was sent to is no obstacle;
+  - near what never moves it steers for no farther a point of its way than it reaches in a straight line, so that it cuts no corner, and
+    passes a wall closer; only what is before its nose counts as in its way, a wall along its side or at its tail does not;
+  - turning on the spot with its tail against a wall it first drives a little on (or back); a wait goes on counting while it looks about;
+  - the same order given again does not begin its tries anew, and h9_veh_pilot <vehicle> status prints its line whole.
+  Tests: vehicle_drive_test.cpp TestBuildings (a base of four buildings on Rustwater's lattice: 16 s where it took 85, untouched; buildings
+  it knows nothing of; an APC; out of a yard with one open end, where it stood for ever; up to a building it was sent to; every way closed).
   NOT DONE: an msscript soldier takes no passenger's or gunner's seat (it drives; the AI gunner lays the gun for it); no formation
   driving (each vehicle has its own way; a column follows).
 

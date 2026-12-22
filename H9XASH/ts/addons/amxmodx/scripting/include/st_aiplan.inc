@@ -640,6 +640,33 @@ stock StAp_PushWorth(bool:barracks, bool:chained, dist)
 	return s;
 }
 
+/* ---- vehicles that stand with their crew inside (3.8) ----------------------------------------------------------------------------------------- */
+
+/**
+ * What becomes of a vehicle its driver was told to drive somewhere: 0 it drives on, 1 to a place beside its way first, then on, 2 the crew goes on foot.
+ *   gaveup   its pilot stands (stuck, no way)      idle   seconds since it last got nearer      level   how often it was sent aside since then
+ */
+stock StAp_VehJam(bool:gaveup, idle, level)
+{
+	if (!gaveup && idle < 45)
+	{
+		return 0;
+	}
+	return level >= 2 ? 2 : 1;
+}
+
+/// Whether a damaged vehicle goes back: only where a finished depot mends it, and not for ever (secs: since it turned back; again: since it last gave that up, -1 never).
+stock bool:StAp_VehMends(bool:wants, depots, secs, again)
+{
+	return wants && depots > 0 && secs < 220 && (again < 0 || again >= 120);
+}
+
+/// Whether a crewed vehicle without a job makes room: it stands at a factory or a depot (beside), or among the buildings of its base, for some seconds.
+stock bool:StAp_VehParks(bool:beside, bool:home, still)
+{
+	return still >= (beside ? 6 : 20) && (beside || home);
+}
+
 /// How many Anti-Air Towers it wants: one once an enemy aircraft was seen, more for more of them.
 stock StAp_AaTowers(flyers)
 {

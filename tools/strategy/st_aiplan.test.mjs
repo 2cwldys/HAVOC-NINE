@@ -212,6 +212,15 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("vehicles that stand with their crew: aside twice, then on foot; repairs only where a depot is; room at the factory", () => {
+  const J = R.StAp_VehJam;
+  assert.deepEqual([[false, 44, 0], [false, 45, 0], [true, 0, 0], [true, 5, 1], [true, 5, 2], [false, 60, 2]].map((a) => J(...a)), [0, 1, 1, 1, 2, 2]);
+  const M = (...a) => !!R.StAp_VehMends(...a);
+  assert.equal(M(true, 1, 0, -1), true); assert.equal(M(true, 0, 0, -1), false, "nothing mends it there");
+  assert.equal(M(true, 1, 220, -1), false, "it does not get to the pad"); assert.equal(M(true, 1, 0, 60), false); assert.equal(M(true, 1, 0, 120), true); assert.equal(M(false, 1, 0, -1), false);
+  assert.deepEqual([[true, true, 6], [true, false, 5], [false, true, 19], [false, true, 20], [false, false, 99]].map((a) => !!R.StAp_VehParks(...a)), [true, false, false, true, false]);
+});
+
 test("the final push: when it begins, when it stops, the waves", () => {
   const P = (o = {}) => { const s = { m: 20, bar: 1, danger: 0, own: 30, foes: 25, ours: 4, theirs: 4, left: 12, ...o }; return !!R.StAp_Pushes(s.m, s.bar, s.danger, s.own, s.foes, s.ours, s.theirs, s.left); };
   assert.equal(P(), false, "level at 20 minutes: not yet");

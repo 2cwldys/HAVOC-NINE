@@ -257,7 +257,11 @@ void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again
 	if (again && !m_pilot.wedged) // a vehicle in its way is no crater: the net stays as it is (mp.dll change 141)
 		net.MarkBad(m_pilot.stallAt, PILOT_BAD_RADIUS, gpGlobals->time + PILOT_BAD_TIME);
 	V3 way[MAX_WAY];
-	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time);
+	const int team = (int)pev->team;
+	if (again && m_pilot.metEnt)
+		PilotMet(m_pilot.metEnt, team);
+	BuildingsOnNet(net); // round what stands there now (mp.dll change 151)
+	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time, team == 1 || team == 2 ? 1u << team : 0u, PILOT_ROUND);
 	s_lastPlan = gpGlobals->time;
 	if (again)
 		PilotReplanned(m_pilot, way, n);
@@ -277,6 +281,13 @@ void CH9Vehicle::PilotGoTo(const Vector& goal, float arrive, float share)
 	}
 	if (m_bDeployed && SlowDeploy(T()))
 		Deploy(false); // the artillery packs up before it drives
+	// told again what it is doing: it goes on, and its tries count on (an order given again and again never let it find that it is stuck)
+	if (m_pilot.state == PILOT_DRIVE && Dist2D(m_pilot.goal, W(goal)) < 96.0f && fabsf(m_pilot.goal.z - goal.z) < 96.0f)
+	{
+		m_pilot.arrive = arrive > 32 ? arrive : PILOT_ARRIVE;
+		m_pilot.share = Clamp(share, 0.1f, 1.0f);
+		return;
+	}
 	PilotPlan(W(goal), arrive, share, false);
 	UpdateFields();
 	pev->nextthink = gpGlobals->time;
@@ -357,10 +368,13 @@ void CH9Vehicle::PilotStatus()
 	const Pilot& p = m_pilot;
 	CBaseEntity* ai = AiDriver();
 	CBasePlayer* bot = Crew(DriverSeat(T()));
+	char who[40], ahead[32]; // UTIL_VarArgs has one buffer: a call within a call wrote over the line
+	snprintf(who, sizeof(who), ai ? "AI driver #%d" : (bot ? "a bot" : "nobody AI"), ai ? ai->entindex() : 0);
+	snprintf(ahead, sizeof(ahead), p.trouble < 1e8f ? "%.0f ahead" : "none", p.trouble);
 	g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh #%d %s at %.0f %.0f %.0f speed %.0f: pilot %s (%s), goal %.0f %.0f %.0f, way %d/%d, %.0f left, "
 		"trouble %s, backs %d, new ways %d, side points %d\n", entindex(), T().title, pev->origin.x, pev->origin.y, pev->origin.z, m_mo.speed,
-		states[p.state >= 0 && p.state < 6 ? p.state : 0], ai ? UTIL_VarArgs("AI driver #%d", ai->entindex()) : (bot ? "a bot" : "nobody AI"),
-		p.goal.x, p.goal.y, p.goal.z, p.at, p.n, p.left, p.trouble < 1e8f ? UTIL_VarArgs("%.0f ahead", p.trouble) : "none", p.backs, p.replans,
+		states[p.state >= 0 && p.state < 6 ? p.state : 0], who,
+		p.goal.x, p.goal.y, p.goal.z, p.at, p.n, p.left, ahead, p.backs, p.replans,
 		p.detours));
 }
 

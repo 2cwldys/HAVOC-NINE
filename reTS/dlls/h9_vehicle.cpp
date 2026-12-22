@@ -950,6 +950,7 @@ bool H9Veh_StepPasses(edict_t* pentTouched, edict_t* pentOther)
 // pev vuser1; mp.dll change 148). Found four times a second over all the edicts (a building goes up or comes down in that time).
 #define H9VEH_STATICS 512
 static Other s_statics[H9VEH_STATICS];
+static int s_staticSide[H9VEH_STATICS]; // a Strategy building's team (0: nobody's), -1: the map's own set piece
 static int s_nStatics = 0;
 static float s_staticsAt = -1;
 static void ListStatics()
@@ -965,11 +966,69 @@ static void ListStatics()
 			continue;
 		const char* cls = STRING(e->v.classname);
 		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
+		s_staticSide[s_nStatics] = prop ? -1 : e->v.team;
 		if ((prop || trap) && PropOther(STRING(e->v.model), W(e->v.origin), e->v.angles, i, s_statics[s_nStatics]))
 			s_nStatics++;
 		else if (H9Veh_Footprinted(e) && BuildingOther(W(e->v.origin), e->v.angles, e->v.vuser1, i, s_statics[s_nStatics]))
 			s_nStatics++;
 	}
+}
+
+// The buildings on the drive net (h9_vehicle_ai.h PilotPlan): a pilot's way goes round those of its own side and nobody's from the start;
+// the other side's it finds by meeting them, as it cannot know them. Set again only when what stands has changed.
+struct MetBuilding { int ent; unsigned sides; V3 at; };
+static MetBuilding s_met[64]; // the other side's buildings an AI's vehicle ran into: its side knows them from then on
+static int s_nMet = 0;
+static void PilotMet(int ent, int side)
+{
+	for (int i = 0; i < s_nStatics; i++)
+	{
+		if (s_statics[i].ent != ent || side < 1 || side > 2)
+			continue;
+		for (int k = 0; k < s_nMet; k++)
+			if (s_met[k].ent == ent && Dist2D(s_met[k].at, s_statics[i].origin) < 1.0f)
+			{
+				s_met[k].sides |= 1u << side;
+				return;
+			}
+		MetBuilding& m = s_met[s_nMet < 64 ? s_nMet++ : ent & 63];
+		m.ent = ent;
+		m.sides = 1u << side;
+		m.at = s_statics[i].origin;
+		return;
+	}
+}
+static unsigned MetBy(const Other& o)
+{
+	for (int k = 0; k < s_nMet; k++)
+		if (s_met[k].ent == o.ent && Dist2D(s_met[k].at, o.origin) < 1.0f)
+			return s_met[k].sides;
+	return 0;
+}
+static void BuildingsOnNet(const DriveNet& net)
+{
+	static unsigned s_sig = 0;
+	static const DriveNet* s_net = NULL;
+	ListStatics();
+	unsigned sig = (unsigned)net.Count() * 31u + 17u;
+	for (int i = 0; i < s_nStatics; i++)
+		if (s_staticSide[i] >= 0)
+			sig = sig * 16777619u ^ ((unsigned)s_statics[i].ent * 8191u + (unsigned)(int)s_statics[i].origin.x * 131u + (unsigned)(int)s_statics[i].origin.y * 7u + (unsigned)(int)s_statics[i].yaw + MetBy(s_statics[i]) * 524287u);
+	if (sig == s_sig && s_net == &net && (net.shut.size() == net.links.size()))
+		return;
+	s_sig = sig;
+	s_net = &net;
+	std::vector<DriveNet::Block> list;
+	for (int i = 0; i < s_nStatics; i++)
+	{
+		if (s_staticSide[i] < 0 || s_statics[i].height < 34.0f)
+			continue; // the map's own pieces are in its net already; a pad is driven over
+		DriveNet::Block b;
+		b.o = s_statics[i];
+		b.sides = s_staticSide[i] == 1 || s_staticSide[i] == 2 ? (1u << s_staticSide[i]) | MetBy(s_statics[i]) : ~0u;
+		list.push_back(b);
+	}
+	net.SetBlocks(list.empty() ? NULL : &list[0], (int)list.size(), PILOT_ROUND);
 }
 
 // The vehicles whose hulls may come within `reach` of `at`, but `self`'s, nearest first (h9_vehicle_move.h World::Others); then the
@@ -1028,7 +1087,32 @@ static int OthersOfVehicles(const CBaseEntity* self, const V3& at, float reach, 
 // men on foot of `self`'s side near it (players and msscript soldiers) as boxes 40 across.
 static int TrafficNear(CBaseEntity* self, const V3& at, float reach, Other* out, int max)
 {
-	int n = OthersNear(self, at, reach, out, max);
+	// the vehicles, then the nearest of what stands (in a base more stands within its reach than there is room for), four places left for men
+	int n = OthersOfVehicles(self, at, reach, out, max);
+	ListStatics();
+	float far = -1;
+	for (int last = -1; n < max - 4 && n < MAX_OTHERS;)
+	{
+		int best = -1;
+		float bd = 0;
+		for (int i = 0; i < s_nStatics; i++)
+		{
+			const Other& o = s_statics[i];
+			const float d = Dist2D(o.origin, at) - sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth);
+			if (d > reach || fabsf(o.origin.z - at.z) > 512.0f || (last >= 0 && (d < far || (d == far && i <= last))))
+				continue;
+			if (best < 0 || d < bd)
+			{
+				best = i;
+				bd = d;
+			}
+		}
+		if (best < 0)
+			break;
+		out[n++] = s_statics[best];
+		last = best;
+		far = bd;
+	}
 	const int side = self ? (int)self->pev->team : 0;
 	if (side != 1 && side != 2)
 		return n;

@@ -712,12 +712,23 @@ struct Traffic
 	std::vector<Car> cars;
 	std::vector<std::pair<V3, V3>> walls;
 	DriveNet net; // empty: straight
+	std::vector<DriveNet::Block> met; // those of them it ran into
+	bool blockKnown(int ent) const
+	{
+		for (const DriveNet::Block& k : net.blocks)
+			if (k.o.ent == ent)
+				return true;
+		return false;
+	}
+	std::vector<Other> built; // buildings: everybody's others
+	unsigned knows = 0;       // the bit of the side whose buildings the net knows
 	float worst = 0, rammed = 0, seconds = 0;
 	int struck = 0;
 	Lane world(int self)
 	{
 		Lane w;
 		w.walls = walls;
+		w.others = built;
 		for (const Car& c : cars)
 		{
 			if (c.ent == self)
@@ -753,7 +764,7 @@ struct Traffic
 		if (!parked && !wreck)
 		{
 			V3 way[MAX_WAY];
-			const int n = PlanWay(net, c.b.origin, goal, way, MAX_WAY);
+			const int n = PlanWay(net, c.b.origin, goal, way, MAX_WAY, 0, 0, knows, PILOT_ROUND);
 			PilotGo(c.p, way, n, goal, PILOT_ARRIVE, 1.0f);
 			c.p.ent = c.ent;
 			c.p.side = side;
@@ -776,7 +787,18 @@ struct Traffic
 				if (c.p.wantPlan)
 				{
 					V3 way[MAX_WAY];
-					const int n = PlanWay(net, c.b.origin, c.goal, way, MAX_WAY);
+					if (!built.empty() && !c.p.wedged)
+						net.MarkBad(c.p.stallAt, 320, seconds + 120);
+					for (const Other& o : built) // the one it met: from now on it knows it
+						if (c.p.metEnt == o.ent && !blockKnown(o.ent))
+						{
+							DriveNet::Block k;
+							k.o = o;
+							k.sides = knows = 2;
+							met.push_back(k);
+							net.SetBlocks(&met[0], (int)met.size(), PILOT_ROUND);
+						}
+					const int n = PlanWay(net, c.b.origin, c.goal, way, MAX_WAY, 0, seconds, knows, PILOT_ROUND);
 					PilotReplanned(c.p, way, n);
 				}
 				const int btn = PilotStep(c.p, *c.t, TypeTop(*c.t), c.b, &w, dt);
@@ -807,8 +829,8 @@ struct Traffic
 			if (getenv("DRIVE_TRACE") && (int)(seconds / dt) % 50 == 0)
 				for (const Car& c : cars)
 					if (!c.parked && !c.wreck && !c.man)
-						printf("    %5.1f s #%d %6.0f %6.0f yaw %4.0f v %4.0f st %d traffic %5.0f tv %4.0f swerve %4.0f yield %d onc %d wait %.1f backs %d\n", seconds, c.ent, c.b.origin.x,
-							c.b.origin.y, c.b.yaw, c.b.mo.speed, c.p.state, c.p.traffic > 1e8f ? -1 : c.p.traffic, c.p.trafficSpeed, c.p.swerve, c.p.yieldTo, c.p.oncoming, c.p.waited, c.p.backs);
+						printf("    %5.1f s #%d %6.0f %6.0f yaw %4.0f v %4.0f st %d traffic %5.0f tv %4.0f swerve %4.0f yield %d onc %d wait %.1f backs %d clear %d look %.2f behind %.0f\n", seconds, c.ent, c.b.origin.x,
+							c.b.origin.y, c.b.yaw, c.b.mo.speed, c.p.state, c.p.traffic > 1e8f ? -1 : c.p.traffic, c.p.trafficSpeed, c.p.swerve, c.p.yieldTo, c.p.oncoming, c.p.waited, c.p.backs, c.p.wayClear, c.p.lookShare, c.p.behind > 1e8f ? -1 : c.p.behind);
 			if (!any)
 				break;
 		}
@@ -821,6 +843,95 @@ struct Traffic
 		return n;
 	}
 };
+
+// Buildings on the ground a net runs over (mp.dll change 151): the way goes round those its side knows, and one met unawares is got round
+static void TestBuildings()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	const Type& apc = TypeOf(TYPE_APC);
+	char what[220];
+	// a lattice 384 apart, as Rustwater's net is, flat, x 0 to 6144, y -1920 to 1920
+	std::string text;
+	char line[80];
+	const int NX = 17, NY = 11;
+	for (int y = 0; y < NY; y++)
+		for (int x = 0; x < NX; x++)
+			text += (snprintf(line, sizeof(line), "way %d %d 36\n", x * 384, y * 384 - 1920), line);
+	for (int y = 0; y < NY; y++)
+		for (int x = 0; x < NX; x++)
+		{
+			const int i = y * NX + x + 1;
+			const int to[4] = {x + 1 < NX ? i + 1 : 0, y + 1 < NY ? i + NX : 0, x + 1 < NX && y + 1 < NY ? i + NX + 1 : 0, x > 0 && y + 1 < NY ? i + NX - 1 : 0};
+			for (int k = 0; k < 4; k++)
+				if (to[k])
+					text += (snprintf(line, sizeof(line), "link %d %d\n", i, to[k]), line);
+		}
+	DriveNet net;
+	net.Parse(text.c_str(), (int)text.size());
+	// a base: a row of buildings with a gap, a barricade, across the straight way
+	auto building = [](float x, float y, float yaw, float hl, float hw, unsigned sides) {
+		DriveNet::Block b;
+		b.o.origin = Make(x, y, -2);
+		b.o.yaw = yaw;
+		b.o.halfLength = hl;
+		b.o.halfWidth = hw;
+		b.o.height = 200;
+		b.o.mass = WRECK_MASS;
+		b.o.wreck = true;
+		b.o.ent = 500 + (int)x;
+		b.sides = sides;
+		return b;
+	};
+	std::vector<DriveNet::Block> list = {building(1500, 0, 0, 230, 260, 2), building(1500, 560, 20, 200, 200, 2), building(2700, -300, 45, 260, 180, 2), building(3900, 100, 90, 300, 40, 2)};
+	for (int k = 0; k < 4; k++) // the building's side with the net told; with a side that does not know them; an APC; a U it stands in
+	{
+		Traffic tr;
+		tr.net = net;
+		const bool known = k != 1;
+		std::vector<DriveNet::Block> here = list;
+		V3 from = Make(0, 40, 0);
+		if (k == 3)
+		{
+			here = {building(1400, 0, 90, 700, 60, 2), building(900, 600, 0, 500, 60, 2), building(900, -600, 0, 500, 60, 2)};
+			from = Make(900, 0, 0);
+		}
+		if (known)
+			tr.net.SetBlocks(&here[0], (int)here.size(), PILOT_ROUND);
+		tr.knows = 2;
+		for (const DriveNet::Block& b : here)
+			tr.built.push_back(b.o);
+		tr.add(k == 2 ? apc : tank, from, 0, Make(5600, 0, 0), 1);
+		if (getenv("DRIVE_SAY"))
+			for (int i = 0; i < tr.cars[0].p.n; i++)
+				printf("      way %.0f %.0f\n", tr.cars[0].p.way[i].x, tr.cars[0].p.way[i].y);
+		tr.Run(120);
+		snprintf(what, sizeof(what), "%s: there (%d) after %.0f s, struck %d times", k == 0 ? "round its own side's buildings" : k == 1 ? "past buildings it knows nothing of" :
+			k == 2 ? "an APC round them" : "out of a yard with one open end", tr.Arrived(), tr.seconds, tr.struck);
+		if (getenv("DRIVE_SAY"))
+			printf("    %s\n", what);
+		Expect(tr.Arrived() == 1 && (!known || tr.struck == 0) && tr.seconds < (known ? 45 : 90), what);
+	}
+	// sent to a building itself: up to it, and there
+	{
+		Traffic tr;
+		tr.net = net;
+		tr.built.push_back(building(3000, 0, 0, 250, 250, 2).o);
+		tr.add(apc, Make(0, 0, 0), 0, Make(3000, 0, 0), 1);
+		tr.cars[0].p.arrive = 300;
+		tr.Run(60);
+		snprintf(what, sizeof(what), "sent to a building: it stands before it (%d, %.0f from its middle, %.0f s, struck %d)", tr.Arrived(), Dist2D(tr.cars[0].b.origin, Make(3000, 0, 0)), tr.seconds, tr.struck);
+		if (getenv("DRIVE_SAY"))
+			printf("    %s\n", what);
+		Expect(tr.Arrived() == 1 && tr.seconds < 40, what);
+	}
+	// every way closed: it still sets out (and meets them)
+	std::vector<DriveNet::Block> wall = {building(3000, 0, 90, 4000, 60, 2)};
+	net.SetBlocks(&wall[0], 1, PILOT_ROUND);
+	V3 way[MAX_WAY];
+	Expect(PlanWay(net, Make(0, 0, 0), Make(5600, 0, 0), way, MAX_WAY, 600, 0, 2, PILOT_ROUND) >= 2, "no way round: over the bare net");
+	net.SetBlocks(NULL, 0, PILOT_ROUND);
+	Expect(!net.Crossed(Make(0, 0, 0), Make(5600, 0, 0), 2, 88), "the buildings gone: the way is open again");
+}
 
 static void TestTraffic()
 {
@@ -912,6 +1023,7 @@ int main()
 	TestStates();
 	TestReplanAndGunner();
 	TestTraffic();
+	TestBuildings();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);
 	return g_failed;
 }
