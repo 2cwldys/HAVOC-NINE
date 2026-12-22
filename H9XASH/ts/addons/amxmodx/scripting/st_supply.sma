@@ -58,53 +58,53 @@ new g_cv_ai, g_cv_vehicles, g_cv_price[ST_VEH_TYPES + 1];
 new g_cv_depot_cap, g_cv_depot_reach, g_cv_depot_rate;
 new g_made[SP_PLACES];                  // what a depot has made of its next whole supply, hundredths
 new bool:g_fresh;                       // the first look at the places of a match: what stands then starts full
-new bool:g_loading[3][SP_TR];           // standing at a depot it came to empty: it takes on there
-new Float:g_told_low[3];                // when the commander was last told to build a depot
+new bool:g_loading[ST_SIDES + 1][SP_TR];           // standing at a depot it came to empty: it takes on there
+new Float:g_told_low[ST_SIDES + 1];                // when the commander was last told to build a depot
 new g_depot_side[SP_PLACES];            // a standing depot's side, 0: no depot (its loss is told)
 
 new bool:g_live;                        // the system is running this round
 new bool:g_have_menu = true;
 new g_maxplayers, g_seconds;
-new g_home[3];                          // hundredths of a supply at each side's home
-new Float:g_home_at[3][3];
-new bool:g_home_known[3];
+new g_home[ST_SIDES + 1];                          // hundredths of a supply at each side's home
+new Float:g_home_at[ST_SIDES + 1][3];
+new bool:g_home_known[ST_SIDES + 1];
 new g_stock[SP_PLACES];                 // an outlying place's supplies; -1 none of its own
 new bool:g_warned[SP_PLACES];
 new g_used[SP_PLACES][SP_BUCKETS];
-new g_danger[3][SP_PLACES];
-new Float:g_danger_until[3][SP_PLACES];
-new Float:g_truck_back[3];              // when the free truck is given again
+new g_danger[ST_SIDES + 1][SP_PLACES];
+new Float:g_danger_until[ST_SIDES + 1][SP_PLACES];
+new Float:g_truck_back[ST_SIDES + 1];              // when the free truck is given again
 new g_fw_delivered, g_fw_lost;
 
 // names, the clients' lists, lost cargo
 new g_pname[SP_PLACES][SP_NAME];        // each place as the notices call it
 new g_cv_drop_pct, g_cv_drop_secs, g_cv_crate_fetch;
 new g_msg;                              // H9StRadar (st_radar's), 0 when it is not there
-new g_rows[3][SP_ROWS][SP_ROW], g_nrows[3];
-new bool:g_rows_changed[3];
+new g_rows[ST_SIDES + 1][SP_ROWS][SP_ROW], g_nrows[ST_SIDES + 1];
+new bool:g_rows_changed[ST_SIDES + 1];
 new g_row_side[MAX_PLAYERS + 1];        // the side whose list a player's game has, 0 none
 new g_trk_side[MAX_PLAYERS + 1], g_crate_side[MAX_PLAYERS + 1];   // ... and whose trucks and crates it was last sent any of
 new Float:g_click[MAX_PLAYERS + 1];
 new g_crate_model[64];
 new g_crate[SP_CRATES], g_cr_amount[SP_CRATES], g_cr_side[SP_CRATES], g_cr_secs[SP_CRATES], g_cr_seen[SP_CRATES];
 new bool:g_cr_hand[SP_CRATES], g_cr_age[SP_CRATES];   // put down by hand, and how long ago
-new g_hold[3][SP_TR];                   // seconds since a lorry was unloaded or filled by hand, 0 not held
-new Float:g_hold_at[3][SP_TR][3];
+new g_hold[ST_SIDES + 1][SP_TR];                   // seconds since a lorry was unloaded or filled by hand, 0 not held
+new Float:g_hold_at[ST_SIDES + 1][SP_TR][3];
 new g_cv_hand_secs, g_cv_hand_wait, g_cv_crate_truck;
 
 // the trucks, by side and slot
 new g_hud_hold;   // the line that says what the crate or lorry he looks at holds
-new g_truck[3][SP_TR], g_cargo[3][SP_TR], g_driver[3][SP_TR], g_idle[3][SP_TR], g_stuck[3][SP_TR];
-new g_moved[3][SP_TR];                  // the second supplies last moved into or out of it, 0 never
-new g_spot[3][SP_TR];                   // the next place round it tried for a driver (St_SupplySpotTurn)
-new g_goal[3][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place (-2 a way point)
-new Float:g_via[3][SP_TR][3];           // st_supply_via: a point an AI truck passes first
-new Float:g_via_until[3][SP_TR];        // ... until this game time (0 none)
-new g_from[3][SP_TR], g_to[3][SP_TR];   // the order: g_to -1 none
-new g_amount[3][SP_TR];                 // the order's amount still to unload, 0 as many as fit
-new g_given[3][SP_TR], g_at_place[3][SP_TR];   // what it has put down where it stands
-new Float:g_until[3][SP_TR];
-new Float:g_last[3][SP_TR][3];
+new g_truck[ST_SIDES + 1][SP_TR], g_cargo[ST_SIDES + 1][SP_TR], g_driver[ST_SIDES + 1][SP_TR], g_idle[ST_SIDES + 1][SP_TR], g_stuck[ST_SIDES + 1][SP_TR];
+new g_moved[ST_SIDES + 1][SP_TR];                  // the second supplies last moved into or out of it, 0 never
+new g_spot[ST_SIDES + 1][SP_TR];                   // the next place round it tried for a driver (St_SupplySpotTurn)
+new g_goal[ST_SIDES + 1][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place (-2 a way point)
+new Float:g_via[ST_SIDES + 1][SP_TR][3];           // st_supply_via: a point an AI truck passes first
+new Float:g_via_until[ST_SIDES + 1][SP_TR];        // ... until this game time (0 none)
+new g_from[ST_SIDES + 1][SP_TR], g_to[ST_SIDES + 1][SP_TR];   // the order: g_to -1 none
+new g_amount[ST_SIDES + 1][SP_TR];                 // the order's amount still to unload, 0 as many as fit
+new g_given[ST_SIDES + 1][SP_TR], g_at_place[ST_SIDES + 1][SP_TR];   // what it has put down where it stands
+new Float:g_until[ST_SIDES + 1][SP_TR];
+new Float:g_last[ST_SIDES + 1][SP_TR][3];
 
 public plugin_init()
 {
@@ -449,7 +449,7 @@ zones_held(side)
 
 reset()
 {
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		g_home[side] = get_pcvar_num(g_cv_home_start) * ST_SUP_PART;
 		for (new k = 0; k < SP_TR; k++)
@@ -505,7 +505,7 @@ stand_down()
 	{
 		st_spawn_supply(h, -1, false);
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		for (new k = 0; k < SP_TR; k++)
 		{
@@ -543,7 +543,7 @@ public task_second()
 			g_used[p][slot] = 0;
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		g_home[side] = min(g_home[side] + St_SupplyMade(1000, get_pcvar_num(g_cv_rate), zones_held(side), get_pcvar_num(g_cv_zone_pct)),
 			home_cap(side) * ST_SUP_PART);
@@ -551,12 +551,12 @@ public task_second()
 	name_places();
 	places_tick();
 	g_fresh = false;
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		tell_low(side);
 	}
 	spawns_tick();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		if (!g_truck[side][0])
 		{

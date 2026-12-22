@@ -81,7 +81,7 @@
 #define MDL_GIBS        "models/mechgibs.mdl"
 
 new g_side_model[3][32] = { "mech_bm_bot", "mech_msr_bot", "mech_ins_bot" };   // the walker's player model per side (st_mech_model1 / st_mech_model2 change the two sides)
-new g_pilot_name[3][32];       // the dead pilot's model per side (0 free, 1, 2): st_mech_pilot1 / st_mech_pilot2, else tsm_class1's, else h9_mechpilot.inc's
+new g_pilot_name[ST_SIDES + 1][32];       // the dead pilot's model per side (0 free, 1, 2): st_mech_pilot1 / st_mech_pilot2, else tsm_class1's, else h9_mechpilot.inc's
 new const g_hit_snd[][] = { "debris/metal1.wav", "debris/metal2.wav", "debris/metal3.wav", "debris/metal4.wav", "debris/metal5.wav" };
 new const g_spark_snd[][] = { "buttons/spark1.wav", "buttons/spark3.wav", "buttons/spark4.wav", "buttons/spark5.wav", "buttons/spark6.wav" };
 
@@ -118,9 +118,9 @@ new const g_power_off[][STEP] =
 new bool:g_on_ok[sizeof g_power_on], bool:g_off_ok[sizeof g_power_off];
 new bool:g_hit_ok[sizeof g_hit_snd], bool:g_spark_ok[sizeof g_spark_snd];
 new bool:g_snd_thrust, bool:g_snd_boom, bool:g_snd_down;
-new g_model_idx[3];             // the three Mech models (0: not on disk)
+new g_model_idx[ST_SIDES + 1];             // the three Mech models (0: not on disk)
 new g_spr_flash, g_spr_smoke, g_spr_bigdust, g_spr_billow, g_spr_boom, g_mdl_gibs;
-new bool:g_pilot_ok[3];
+new bool:g_pilot_ok[ST_SIDES + 1];
 
 // the walkers: slot 0 .. SW_MAX - 1
 new g_ent[SW_MAX];              // its entity (0: a free slot)
@@ -206,7 +206,7 @@ models_read()
 	copy(g_pilot_name[0], charsmax(g_pilot_name[]), H9PILOT_FREE);
 	copy(g_pilot_name[1], charsmax(g_pilot_name[]), H9PILOT_MSR);
 	copy(g_pilot_name[2], charsmax(g_pilot_name[]), H9PILOT_INS);
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		get_pcvar_string(cv[s - 1], word, charsmax(word));
 		trim(word);
@@ -237,7 +237,7 @@ public plugin_precache()
 		return;
 	}
 	models_read();
-	for (new s = 0; s < 3; s++)
+	for (new s = 0; s < ST_SIDES + 1; s++)
 	{
 		new path[96];
 		formatex(path, charsmax(path), "models/player/%s/%s.mdl", g_side_model[s], g_side_model[s]);
@@ -249,7 +249,7 @@ public plugin_precache()
 	g_spr_billow = sprite_ok("sprites/black_smoke1.spr");
 	g_spr_boom = sprite_ok("sprites/zerogxplode.spr");
 	g_mdl_gibs = sprite_ok(MDL_GIBS);
-	for (new s = 0; s < 3; s++)
+	for (new s = 0; s < ST_SIDES + 1; s++)
 	{
 		g_pilot_ok[s] = h9pilot_precache(g_pilot_name[s]);
 	}

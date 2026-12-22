@@ -160,7 +160,7 @@ new Float:g_seen[MAX_SLOTS];       // when an enemy was last seen by the other s
 // the Radar Mast and the strict fog (STRATEGY.txt 15.3b)
 #define MAST_MAX 8
 new g_cv_mast, g_cv_mast_radius, g_cv_mast_rate, g_cv_fog;
-new g_mast_n[3], Float:g_mast_at[3][MAST_MAX][3];
+new g_mast_n[ST_SIDES + 1], Float:g_mast_at[ST_SIDES + 1][MAST_MAX][3];
 new Float:g_mast_next;
 new g_mast_told[MAX_SLOTS];        // the radius each fed player was last told
 new g_fw_hello;                    // st_radar_hello(id): a player was told HELLO
@@ -176,7 +176,7 @@ new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sen
 new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last sent; 0 not told
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
 new g_truck_known;                 // bit side: that side has seen the enemy truck
-new Float:g_vseen[ST_VEH_MAX + 1][3]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
+new Float:g_vseen[ST_VEH_MAX + 1][ST_SIDES + 1]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
 new g_cv_mast_mutants, g_cv_mast_soldiers;
 new g_hos[HOSTILE_MAX], g_nhos;    // the living AI soldiers and mutants, listed again at each mast sweep
@@ -498,7 +498,7 @@ names(id)
 {
 	w_begin(OP_NAMES);
 	w_byte(2);
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new name[32], tag[8];
 		st_side_name(s, name, charsmax(name));
@@ -1068,7 +1068,7 @@ changed_nodes()
 changed_buildings()
 {
 	new most = min(st_building_max(), MAX_BUILD);
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new n = 0;
 		w_begin(OP_BUILD);
@@ -1107,7 +1107,7 @@ changed_buildings()
 	{
 		new ent, s = building_state(b, ent);
 		new told = 0;
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			if (side_has(b, s, side))
 			{
@@ -1195,7 +1195,7 @@ send_units(id)
 		}
 	}
 	// the trucks: his own, and the enemy's once his side has seen it
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new t = st_truck_ent(s);
 		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known & (1 << side))))
@@ -1492,7 +1492,7 @@ spot_objects()
 			g_vseen[h][3 - vside] = now;
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new t = st_truck_ent(s), other = 3 - s;
 		if (t <= 0 || !pev_valid(t) || (g_truck_known & (1 << other)))
@@ -1594,7 +1594,7 @@ mast_sweep(Float:now)
 			continue;
 		}
 		pev(e, pev_origin, at);
-		for (new s = 1; s <= 2; s++)
+		for (new s = 1; s <= ST_SIDES; s++)
 		{
 			if (St_Hostile(g_hcode[e], s) && mast_covers(s, at))
 			{
@@ -1671,7 +1671,7 @@ spot_hostiles(Float:now, Float:rate)
 		}
 		pev(e, pev_origin, at);
 		at[2] += 24.0;
-		for (new s = 1; s <= 2; s++)
+		for (new s = 1; s <= ST_SIDES; s++)
 		{
 			// seen a moment ago (by a mast, say): no trace is spent on it
 			if (St_Hostile(g_hcode[e], s) && !(g_hseen[e][s - 1] > 0.0 && now - g_hseen[e][s - 1] < rate) && side_sees(s, at, e, range))

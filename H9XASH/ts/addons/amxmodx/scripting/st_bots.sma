@@ -586,7 +586,7 @@ empty_check()
 /// The bot to take out: the bigger side's, never a commander, on foot before aboard, dead before alive. 0 none.
 pick_leaver()
 {
-	new most = get_maxplayers(), count[3], side;
+	new most = get_maxplayers(), count[ST_SIDES + 1], side;
 	for (new id = 1; id <= most; id++)
 	{
 		if (is_user_connected(id))

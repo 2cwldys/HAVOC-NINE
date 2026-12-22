@@ -101,6 +101,7 @@
 #include <st_field>     // ST_BSTATE_WRECK
 #include <st_menu>      // .units opens the Strategy window's Units tab where the game draws it (docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
+#include <st_side>
 
 #define PLUGIN  "ST Units"
 #define VERSION "0.1"
@@ -187,9 +188,9 @@ new g_sel[SU_SLOTS][SU_SEL_CAP];
 new g_seln[SU_SLOTS];
 new g_picked[SU_SLOTS];              // the group he picked last, 0 none
 new g_page[SU_SLOTS];                // the text menu's page
-new g_mark_group[3];                 // by side: the group a mark orders when nothing is selected, 0 none
-new Float:g_mark[3][3];
-new bool:g_mark_ok[3];
+new g_mark_group[ST_SIDES + 1];                 // by side: the group a mark orders when nothing is selected, 0 none
+new Float:g_mark[ST_SIDES + 1][3];
+new bool:g_mark_ok[ST_SIDES + 1];
 new bool:g_all_mark;                 // the mark being put down is ALL ATTACK's: it orders nobody by itself
 new Float:g_all_asked[SU_SLOTS];     // when he asked for ALL ATTACK the first time, 0 not
 new Float:g_all_at[SU_SLOTS][3];     // ... and where
@@ -197,9 +198,9 @@ new g_officer[SU_SLOTS];             // the Officer a bot follows (.follow, ts_m
 new g_cv_marksend;
 
 // The order dots of each side, as st_order_dot gives them.
-new g_dotn[3];
-new g_dotkind[3][SU_MAX_DOTS];
-new Float:g_dot[3][SU_MAX_DOTS][3];
+new g_dotn[ST_SIDES + 1];
+new g_dotkind[ST_SIDES + 1][SU_MAX_DOTS];
+new Float:g_dot[ST_SIDES + 1][SU_MAX_DOTS][3];
 
 new g_buf[192], g_len;
 
@@ -1985,7 +1986,7 @@ bool:pad_open(veh, pad, const Float:at[3])
 		}
 	}
 	new list[ST_VEH_MAX];
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
 		for (new i = 0; i < n; i++)
@@ -2351,7 +2352,7 @@ public task_tick()
 		help_build();
 	}
 	build_dots();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new id = st_commander(side);
 		if (id > 0 && id <= g_maxplayers && is_user_connected(id))
@@ -3520,7 +3521,7 @@ help_build()
 	{
 		return;
 	}
-	new free[3], used[3];
+	new free[ST_SIDES + 1], used[ST_SIDES + 1];
 	for (new u = 0; u < g_n; u++)
 	{
 		if (g_person[u] && handle[u])
@@ -4304,7 +4305,7 @@ public cmd_status(id, level, cid)
 			g_kind[u] == ST_UNIT_BOT ? "bot" : "soldier", g_side[u], g_groups[u], name, g_pt[u][0], g_pt[u][1], g_pt[u][2], g_target[u],
 			g_post[u] ? " (st_order)" : "");
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		console_print(id, "  side %d: %d order dots, marks order %s %d", side, g_dotn[side], g_mark_group[side] ? "group" : "the selection",
 			g_mark_group[side]);

@@ -45,6 +45,7 @@
 #include <st_api>
 #include <h9_uinfo>
 #include <st_vprofile>
+#include <st_side>
 
 #define PLUGIN  "ST Vehicle Models"
 #define VERSION "0.1"
@@ -74,8 +75,8 @@ new g_look_type[VM_LOOKS], g_look_name[VM_LOOKS][24], g_look_path[VM_LOOKS][VM_P
 new g_ok_n;
 new g_ok_path[VM_MAX][VM_PATH];       // the models that passed and were precached
 new g_ok_type[VM_MAX];                 // the type of a hull, 0 a wreck
-new g_cv_model[VM_TYPES + 1][3];      // st_veh_model_<type>, ...1, ...2
-new g_cv_wreck[VM_TYPES + 1][3];
+new g_cv_model[VM_TYPES + 1][ST_SIDES + 1];      // st_veh_model_<type>, ...1, ...2
+new g_cv_wreck[VM_TYPES + 1][ST_SIDES + 1];
 
 public plugin_precache()
 {
@@ -497,7 +498,7 @@ public plugin_init()
 	for (new t = 1; t <= VM_TYPES; t++)
 	{
 		new name[48];
-		for (new s = 0; s < 3; s++)
+		for (new s = 0; s < ST_SIDES + 1; s++)
 		{
 			formatex(name, charsmax(name), "st_veh_model_%s%s", g_type_key[t], g_suffix[s]);
 			g_cv_model[t][s] = register_cvar(name, "");

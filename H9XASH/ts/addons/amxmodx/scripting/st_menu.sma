@@ -145,7 +145,7 @@ new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy"
 new const g_tab_name[ST_TABS][] = { "Loadout", "Spawn", "Team", "Build", "Vehicles", "Research", "Units", "Raze", "Map" };
 // the order the window shows them in: the map, the player's three, the commander's five
 new const g_tab_order[ST_TABS] = { ST_TAB_MAP, ST_TAB_LOADOUT, ST_TAB_SPAWN, ST_TAB_TEAM, ST_TAB_BUILD, ST_TAB_VEHICLES, ST_TAB_RESEARCH, ST_TAB_UNITS, ST_TAB_RAZE };
-new g_side_name[3][32];                 // the sides' names, as the match mode names them (st_side.inc), read again every few seconds
+new g_side_name[ST_SIDES + 1][32];                 // the sides' names, as the match mode names them (st_side.inc), read again every few seconds
 
 new g_cv_on, g_cv_ctx, g_cv_wrist, g_cv_range, g_cv_hold, g_cv_tap, g_cv_rate;
 new g_msg_tab, g_msg_ctx;
@@ -308,7 +308,7 @@ public plugin_precache()
 /// The sides' names: tsm_team1_name_h9 / tsm_team2_name_h9 (a mapconfig may change them), else tsm_team1_name / tsm_team2_name.
 public names_read()
 {
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		st_side_name(s, g_side_name[s], charsmax(g_side_name[]));
 	}

@@ -39,6 +39,7 @@
 #include <st_kits>
 #include <h9_ai_sight>
 #include <st_duty>
+#include <st_side>
 
 #define PLUGIN  "ST Duty"
 #define VERSION "0.1"
@@ -95,15 +96,15 @@ new bool:g_stands[DU_ENTS];
 // scouts, by player; the places worth a look, and when each side last had one of them in sight
 new g_part[DU_IDS], Float:g_part_at[DU_IDS], bool:g_cloaked_once[DU_IDS];
 new Float:g_place[DU_PLACES + 1][3], g_place_zone[DU_PLACES + 1], g_place_node[DU_PLACES + 1], g_place_base[DU_PLACES + 1], g_places;
-new Float:g_looked[DU_PLACES + 1][3];
+new Float:g_looked[DU_PLACES + 1][ST_SIDES + 1];
 new g_n_turned, g_n_home, g_n_seen;     // scouts that turned back before they looked; that came home; places looked at by one
-new g_cover[3], g_cover_of[3];          // st_duty_log: places looked at within ST_SCOUT_OLD seconds, of how many looks
+new g_cover[ST_SIDES + 1], g_cover_of[ST_SIDES + 1];          // st_duty_log: places looked at within ST_SCOUT_OLD seconds, of how many looks
 // where the side saw the enemy: a place, when last, how often, a vehicle or a man
-new Float:g_sight[3][DU_SIGHTS][3], Float:g_sight_at[3][DU_SIGHTS], g_sight_n[3][DU_SIGHTS], bool:g_sight_car[3][DU_SIGHTS];
+new Float:g_sight[ST_SIDES + 1][DU_SIGHTS][3], Float:g_sight_at[ST_SIDES + 1][DU_SIGHTS], g_sight_n[ST_SIDES + 1][DU_SIGHTS], bool:g_sight_car[ST_SIDES + 1][DU_SIGHTS];
 new Float:g_lay[DU_IDS][3], Float:g_lay_yaw[DU_IDS], Float:g_lay_from[DU_IDS];   // an Engineer's spot, the sentry's facing, his work there begun at
 new g_n_laid, g_n_stood, g_n_refused;
 new g_cv_lay, g_cv_smax;
-new g_known[3], g_known_of[3];          // and enemy buildings the side knows, of how many that stood
+new g_known[ST_SIDES + 1], g_known_of[ST_SIDES + 1];          // and enemy buildings the side knows, of how many that stood
 
 new g_only;                       // a test (amx_st_duty side <1|2>): only this side's bots have duties, 0 both
 new bool:g_giving;                // this plugin gives the order: the end of the old one is no one else's doing
@@ -125,8 +126,8 @@ new g_mend_no[4];                 // why an Engineer left a damaged thing alone,
 // what waits for help (st_duty_log 1), duties or not: by entity since when it is badly hurt, 0 not; the sums a side: people and soldiers 0, things 1
 new Float:g_bad_at[DU_ENTS];
 new g_bad_side[DU_ENTS], g_bad_what[DU_ENTS];
-new g_w_whole[3][2], g_w_lost[3][2];
-new Float:g_w_secs[3][2], Float:g_w_most[3][2];
+new g_w_whole[ST_SIDES + 1][2], g_w_lost[ST_SIDES + 1][2];
+new Float:g_w_secs[ST_SIDES + 1][2], Float:g_w_most[ST_SIDES + 1][2];
 new Float:g_wait_log;
 new Float:g_told_log;
 
@@ -1019,7 +1020,7 @@ Float:mines_near(side, const Float:at[3], &count)
 
 bool:in_a_base(const Float:at[3])
 {
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new Float:o[3], Float:yaw, Float:barracks[4], Float:radius;
 		if (st_base_info(side, o, yaw, barracks, radius) && get_distance_f(o, at) < (radius > 0.0 ? radius : 1200.0) + 60.0)
@@ -1392,7 +1393,7 @@ public think()
 			over(e, ST_DE_DIED, false, now);
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		g_units = st_units_list(side, g_unit, DU_UNITS);
 		for (new i = 0; i < g_units; i++)
@@ -1532,7 +1533,7 @@ waits(Float:now)
 			wait_one(p, st_side(p), 0, body_left(p), ST_DUTY_HEAL_BELOW, now);
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new list[DU_UNITS], n = st_units_list(side, list, sizeof list, ST_UNIT_SOLDIER), l, bool:track, bool:crewed;
 		for (new i = 0; i < n; i++)
@@ -1563,7 +1564,7 @@ waits(Float:now)
 	{
 		g_wait_log = now;
 		new text[320];
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			wait_line(side, text, charsmax(text));
 			log_amx("[ST DUTY] %s", text);
@@ -1959,7 +1960,7 @@ public cmd_status(id, level, cid)
 		g_mend_no[0], g_mend_no[1], g_mend_no[2], g_mend_no[3]);
 	if (get_pcvar_num(g_cv_log))
 	{
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			wait_line(side, text, charsmax(text));
 			console_print(id, "  %s", text);

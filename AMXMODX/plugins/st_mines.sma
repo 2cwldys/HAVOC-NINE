@@ -22,6 +22,7 @@
 #include <st_api>
 #include <st_kits>
 #include <st_menu>
+#include <st_side>
 
 #define MN_MAX      64           // mines on the map at once
 #define MN_SLOTS    129
@@ -45,7 +46,7 @@ new g_mdl, g_spr_boom, g_maxplayers;
 
 new g_ent[MN_MAX], g_mside[MN_MAX], g_by[MN_MAX], g_paid[MN_MAX];
 new Float:g_at[MN_MAX][3], Float:g_live_at[MN_MAX];
-new g_count[3];
+new g_count[ST_SIDES + 1];
 
 // a man at work: 0 none, 1 laying, 2 lifting (g_what the mine)
 new g_work[MN_SLOTS], g_what[MN_SLOTS];
@@ -250,7 +251,7 @@ bool:spot(id, side, Float:at[3], Float:ang[3], why[], len)
 			return false;
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new Float:base[3], Float:yaw, Float:bar[4], Float:radius;
 		if (st_base_info(s, base, yaw, bar, radius))
