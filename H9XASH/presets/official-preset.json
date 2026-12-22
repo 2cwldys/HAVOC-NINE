@@ -321,6 +321,12 @@
     },
     {
       "kind": "amxx",
+      "file": "st_vfx.amxx",
+      "sha256": "cbd60322d6ed84195c8b2ad370fc5eb35ff4de8808697d840cc065cf616b48b8",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "st_vmod.amxx",
       "sha256": "15c3637ae9e66e8a2b3e2d333d599d99bfa33555304fb2c86436ee2269ad9d2f",
       "note": "build 1.74"

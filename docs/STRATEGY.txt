@@ -1640,6 +1640,46 @@ guesses.
   as the cannon's shell fired along the nose, heat and ammunition from M3's item 4, and an answer on the
   ground: the tank commander's MG and the MG tower are what could reach it today (untried); a guided
   missile is the open design question.
+8.12 As built: the vehicles' shot effects (st_vfx.amxx)
+  The owner: "Can the mech m60 trails also be applied to all vehicle MG trails in strategy mode, and can there be a trail from tank
+  shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
+  no plugin sees a shot as an event; st_vfx reads and holds back the engine's temporary entities (register_message on SVC_TEMPENTITY)
+  and draws over them. mp.dll is NOT changed. Strategy maps only (h9_st_): it precaches and hooks nothing elsewhere.
+  * THE MECH'S M60 TRACER (ts_matchmode.sma, mech_gun_fx and turret_trail) is not a TE_TRACER: it is a bullet, an info_target in
+    models/bullet.mdl, flown from the muzzle to where the round lands at 2000 units a second, with TE_BEAMFOLLOW on it using H9's
+    own sprites/h9_bullet_trail.spr: life 1 (a tenth of a second, a ribbon about 200 units behind the bullet), width 2, a warm
+    white (255 247 230), brightness 255, sent to those who see the muzzle (PVS); its muzzle flash is TE_SPRITE of
+    sprites/h9_minigun_flash.spr, scale 3.0, brightness 230. (TE_TRACER is its fallback when the bullet model is missing.)
+  * EVERY VEHICLE MG: the tank's coaxial and pintle MGs, the APC's, the truck's, the buggy's and the helicopter's two door guns
+    all fire through one routine, which sends a TE_TRACER from the muzzle to the round's end (in the engine's world: any hit or the
+    4096-unit range) every third round (a gun fires 9 a second: three tracers a second, like tracer ammunition). st_vfx holds back
+    a TE_TRACER that begins within 320 units of a vehicle (h9_veh_*) and flies the Mech's bullet and ribbon over the same line
+    instead (st_vfx_mg 1). When it cannot (st_vfx_bullets_max, 40, bullets in the air at once for all vehicles, or the engine is
+    within 64 places of its entity limit) the plain tracer goes out as the game library sent it, so the effect never costs an
+    entity the engine does not have. The Mech's own M60 is ts_matchmode's, unchanged.
+  * THE TANK'S GUN: mp.dll already sends an orange TE_BEAMFOLLOW on the shell (laserbeam, 0.4 s), a muzzle flash, a light and one
+    puff of smoke at the barrel's end. st_vfx adds (st_vfx_cannon 1): the H9 rocket's smoke ribbon (sprites/h9_rocket_smoke.spr,
+    life 2 s, width 5, grey) on the shell, to everyone as mp.dll's own tracer goes; three puffs along the line of fire past the
+    barrel's end (the vehicles' st_smoke sprite, scales 3.6 to 4.8), and a puff of dust off the ground (sprites/dust.spr) where a line
+    down from 120 units ahead of the muzzle meets it. It finds the shell by its TE_BEAMFOLLOW (class h9_veh_shell, life 4: the
+    artillery's has life 12 and is left alone). Its muzzle is where the shell is made, which is mp.dll's own muzzle of the gun
+    (the model's gun pivot and the weapon's offset), so it follows the barrel as it traverses and elevates.
+  * THE ARTILLERY'S GUN (st_vfx_arty 1): mp.dll sends a thin pale TE_BEAMFOLLOW on its shell (life 1.2 s, width 4). st_vfx adds
+    the rocket's smoke ribbon (life 4 s, width 22) so that the arc shows from the ground, three puffs along the barrel and, with
+    st_vfx_ground 1, the dust round the gun. A shell that climbs into the sky is hidden by mp.dll and its ribbon ends there; the
+    ribbon is begun again when the shell comes back under the sky. It finds the shell by class h9_veh_artyshell and life 12.
+  * THE GROUND UNDER THE GUN (mp.dll, cvar st_tank_blast, default 1, 0 to 2.5, 0 off): with each shot of the tank's gun (strength 1,
+    a light gun 0.5) and the artillery's (1.4) mp.dll traces 170 units down from the muzzle and sends H9Blast (the point, the heading,
+    the strength; 8 bytes, the PVS). Each game draws it by what lies there (client.dll, h9_weather_blast.inl): snow in puffs, a
+    puddle in rings and spray, sand and dry ground in dust, wet ground in a low spray. While it is above 0, st_vfx_ground's clouds
+    stay away. Rockets do not send it.
+  * BITS THROWN UP (dust, snow, drops) are TE_SPRITETRAIL, which adds the sprite to the picture: dust.spr and gun_smoke_add.spr
+    are additive, and TE_SPRITE_SPRAY drew each bit of them as a black square (seen live 2026-12-21, gone with the trail).
+  * COST: an MG tracer is one TE_BEAMFOLLOW and one entity for dist/2000 seconds, to the muzzle's PVS; a tank shot is one broadcast
+    TE_BEAMFOLLOW and four PVS TE_SMOKEs, once in 3 seconds. A message is sent in the frame after it was held back (a 0.01 s task:
+    nothing begins a message inside a message's hook). Cvars: st_vfx_mg, st_vfx_cannon, st_vfx_bullets_max (ts_strategy.cfg).
+
+
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)

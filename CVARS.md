@@ -973,9 +973,24 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
 | `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
 
+#### st_vfx
+
+`src/st_vfx.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_vfx_arty` | `1` | 1: the artillery's shell draws its arc in smoke (4 s); a big cloud and dust at the gun |
+| `st_vfx_bullets_max` | `40` | those bullets in the air at once, all vehicles |
+| `st_vfx_cannon` | `1` | 1: the tank's shell gets a smoke ribbon and the barrel a cloud |
+| `st_vfx_ground` | `1` | 1: the server's clouds round a firing tank; skipped while st_tank_blast is above 0 |
+| `st_vfx_mg` | `1` | 1: the vehicle machine guns draw the Mech M60's bullet and ribbon |
+| `st_vfx_recoil` | `1` | 1: the tank's hull rocks when its gun fires (drawn only) |
+| `st_vfx_recoil_pitch` | `2.4` | degrees at the first peak, gun fired ahead |
+| `st_vfx_recoil_roll` | `2.0` | degrees at the first peak, gun fired abeam |
+
 #### st_vmod
 
-`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 36 cvars.
+`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 42 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
