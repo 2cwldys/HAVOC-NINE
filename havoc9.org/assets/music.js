@@ -1,10 +1,10 @@
 // The site's music, on every page but the web client's: one track, over and over, quietly.
 // The button beside the smoke's mutes and unmutes it: remembered in this browser (localStorage "h9music").
 // It is on from the start, but browsers allow no sound before the visitor's first click or key on the site, so it is heard
-// from then on. From page to page it goes on where it was (sessionStorage "h9music-t"), and it rests in a
+// from then on. From page to page it goes on where it was (sessionStorage "h9music-t"), at once and without the slow fade in; it rests in a
 // hidden tab. Nothing is downloaded while it is muted.
 (() => {
-  const TRACK = new URL("yellowplanetreversed.mp3?v=1", document.currentScript.src).href, VOLUME = 0.6, FADE = 1500, QUIET = 0.01; // never 0: Firefox starts a silent track without a click and stops it once it is heard
+  const TRACK = new URL("yellowplanetreversed.mp3?v=1", document.currentScript.src).href, VOLUME = 0.6, FADE = 1500, BACK = 150, QUIET = 0.01; // never 0: Firefox starts a silent track without a click and stops it once it is heard
   const START = 18; // seconds: the reversed track begins with a fade out, nearly silent until here; it starts and starts over here
   const read = (box, key) => { try { return window[box].getItem(key); } catch { return null; } };
   const keep = (box, key, value) => { try { window[box].setItem(key, value); } catch { /* storage refused: it is not remembered */ } };
@@ -12,7 +12,7 @@
   if (!bar) return;
   const wanted = () => read("localStorage", "h9music") !== "off";
   const button = document.createElement("button");
-  let on = wanted(), audio = null, fade = 0;
+  let on = wanted(), audio = null, fade = 0, slow = !read("sessionStorage", "h9music-t");
   const playing = () => !!audio && !audio.paused;
   const show = () => {
     button.setAttribute("aria-pressed", String(on)); button.title = on ? (playing() ? "Mute the music" : "The music starts with your first click") : "Play the music";
@@ -27,12 +27,13 @@
   }
   function rise() {
     clearInterval(fade);
-    const since = performance.now();
+    const since = performance.now(), length = slow ? FADE : BACK;
+    slow = false;
     fade = setInterval(() => {
-      const k = Math.min((performance.now() - since) / FADE, 1);
+      const k = Math.min((performance.now() - since) / length, 1);
       audio.volume = Math.max(QUIET, VOLUME * k);
       if (k === 1) clearInterval(fade);
-    }, 50);
+    }, 25);
   }
   function play() {
     if (!on || document.hidden || playing()) return;
@@ -46,6 +47,7 @@
   const listen = yes => ["pointerup", "click", "keydown"].forEach(n => (yes ? addEventListener : removeEventListener)(n, first, true));
   function turn(want, remember) {
     on = want;
+    slow = remember;
     if (remember) keep("localStorage", "h9music", on ? "on" : "off");
     if (on) play(); else { listen(false); rest(); }
   }
