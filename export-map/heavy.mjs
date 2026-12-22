@@ -64,6 +64,8 @@ export function lockFile(ini = heavySettings()) {
 // oldest ticket whose process is alive may take the lock, so a job that has waited longest goes next instead of whoever
 // polls first. Tickets of processes that are gone are cleared by the next waiter. Takers that don't know the queue
 // (PowerShell builds, rcbot_vis.mjs) still take the free lock as before.
+// H9_HEAVY_FIRST=1 for one run puts its ticket before all others: for a short job that everyone agreed goes first. The job that
+// holds the lock is never cut short.
 const queueDir = (lock) => lock + ".queue";
 function ticketsOf(dir) {
   let names = [];
@@ -90,7 +92,7 @@ export function heavyLock(what, options = {}) {
   const takeTicket = () => {
     if (ticket) return;
     mkdirSync(QUEUE, { recursive: true, mode: 0o700 });
-    ticket = join(QUEUE, `${Date.now()}-${process.pid}.ticket`);
+    ticket = join(QUEUE, `${process.env.H9_HEAVY_FIRST === "1" ? 1 : Date.now()}-${process.pid}.ticket`);
     try { closeSync(openSync(ticket, "wx", 0o600)); } catch { ticket = ""; return; }
     process.on("exit", dropTicket);
   };
