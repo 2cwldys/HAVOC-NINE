@@ -109,7 +109,7 @@ export function createArpTravel(c) {
   // The port as it is now, or null.
   function openPort(p) {
     const v = p && !p.closed ? port(p.server) : null;
-    return v && v.map === p.map ? { server: p.server, name: v.name, map: p.map, humans: v.humans || 0, max: v.max || 0 } : null;
+    return v && v.map === p.map ? { server: p.server, name: v.name, map: p.map, humans: v.humans || 0, max: v.max || 0, web: v.web ? 1 : 0 } : null;
   }
 
   // The character that asks, and the ship: docked here, this server's, and the character's to fly. A ship that is in orbit
@@ -194,7 +194,7 @@ export function createArpTravel(c) {
       if (!v || !adventureMap(v.map)) continue;
       const humans = v.humans || 0;
       if (v.max && v.max - humans < room) continue;
-      out.push({ server: r.server, name: v.name, map: v.map, humans, max: v.max || 0, own: listenOwner(r.server) ? 1 : 0 });
+      out.push({ server: r.server, name: v.name, map: v.map, humans, max: v.max || 0, own: listenOwner(r.server) ? 1 : 0, web: v.web ? 1 : 0 });
     }
     out.sort((x, y) => x.own - y.own || y.humans - x.humans || (x.name < y.name ? -1 : 1));
     rc.json(200, { ok: true, servers: out.slice(0, 48) });

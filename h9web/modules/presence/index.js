@@ -448,7 +448,8 @@ export function createPresence(deps) {
   const arp = createArp({
     db, router, auth, accounts, serverAuth, enrollment, community, preset, limit, ipKey, audit, log, now, transaction: tx,
     http: deps.http, settings: s, serverName: (key) => serverView(key).name, dataDir: deps.dataDir,
-    portInfo: (key) => (serverView(key).listed && !privateServer(key) ? serverInfo(key) : null),
+    // web: the browser game reaches it, as its relay sends to the servers of servers.json alone (lib/relay.js)
+    portInfo: (key) => (serverView(key).listed && !privateServer(key) ? { ...serverInfo(key), web: servers && servers.get(key) ? 1 : 0 } : null),
     peers: deps.peers || null,
     friends: deps.friends || null,
   });
