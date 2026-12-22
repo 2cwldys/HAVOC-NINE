@@ -8383,6 +8383,20 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_steal              0          1: the enemy may climb into a side's
                                       vehicles (8.2)
  st_gunship                1          0: no gunship is made (8.16)
+ st_satchel                0          1: the satchel charge is offered (8.23)
+ st_satchel_cost           150        its price
+ st_satchel_carry          2          carried at once
+ st_satchel_max            12         out at once, a side
+ st_satchel_fuse           12         seconds until it goes off
+ st_satchel_damage         700        to the vehicle it sits on
+ st_satchel_building       400        to the building it sits on
+ st_satchel_remove         3          seconds to take one off
+ st_rocket_light           0          1: the light launcher is offered
+ st_rocket_light_cost      100        its price
+ st_rocket_light_refill    40         price of filling it
+ st_rocket_light_spare     2          rockets beside the loaded one
+ st_rocket_light_damage    400        a rocket's damage
+ st_rocket_light_reload    8          seconds to reload
  st_veh_tracks             1          0: no track is ever shot off (8.22)
  st_veh_track_hp           150        damage a track takes before it comes off
  st_veh_track_share        0.5        share of a hit on a bare side's lower

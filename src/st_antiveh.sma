@@ -1,0 +1,758 @@
+/*
+ * st_antiveh.sma -- STRATEGY: the satchel charge and the light rocket launcher, taken at an Armory (docs\STRATEGY.txt 8.23), on
+ * ts_strategy. Both OFF by default until their models and the game library's part are there.
+ *
+ * TAKING. E on the side's Armory ("Take a satchel", "Take a light rocket"), or st_take_satchel / st_take_rocket beside it. Paid from the
+ * side's pool, never into the respawn reserve. Lost at death.
+ *
+ * THE SATCHEL. st_satchel (say .satchel): stuck to the vehicle, wall or building he looks at within reach, else thrown a short way. It goes
+ * off after st_satchel_fuse, or when he says st_satchel_fire. It beeps and blinks. A vehicle it sits on carries it, its crew is told, its
+ * bots get out. An enemy Combat Engineer beside it takes it off with st_satchel. Its classname, "Satchel", is its name in the kill feed.
+ *
+ * THE LIGHT ROCKET is weapon 41 with one rocket loaded and st_rocket_light_spare more: mp.dll's part ("h9_rocket_light <player> <0|1>",
+ * 1 again fills it), offered only while mp.dll has the cvar h9_rocket_light.
+ *
+ * ASCII only. GPLv3 (src\LICENSE-GPLV3.txt).
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <hamsandwich>
+#include <tsfun>
+#include <tsx>
+#include <tsm_api>
+#include <st_api>
+#include <st_field>
+#include <st_menu>
+#include <st_antiveh>
+#include <st_sphere>
+
+#define AV_SLOTS        129
+#define AV_MAX          32          // satchels out at once
+#define AV_TICK         0.05
+#define AV_TASK         75801
+#define AV_LAUNCHER     41          // TS's weapon id of the rocket launcher
+#define AV_REACH        96.0
+#define AV_THROW        500.0
+#define AV_BLAST        200.0       // men this near are hurt
+#define AV_BLAST_HURT   200.0
+
+new const g_model[] = "models/h9/strategy/st_charge.mdl";
+new const g_name[] = "Satchel";     // the classname, and so the kill feed's word
+new const g_snd_place[] = "buttons/latchunlocked1.wav";
+new const g_snd_beep[] = "buttons/blip1.wav";
+
+new g_cv_on, g_cv_cost, g_cv_carry, g_cv_max, g_cv_fuse, g_cv_damage, g_cv_building, g_cv_remove;
+new g_cv_rocket, g_cv_rocket_cost, g_cv_rocket_refill, g_cv_reserve, g_cv_ff;
+new bool:g_ready, bool:g_have_st = true, bool:g_have_veh = true;
+new g_spr_boom, g_maxplayers;
+
+new g_ent[AV_MAX], g_side[AV_MAX], g_by[AV_MAX];
+new g_on_ent[AV_MAX];                       // the vehicle or building it sits on, 0 the world or still flying
+new Float:g_off[AV_MAX][3];                 // where on it, in its own frame (ahead, left, up)
+new Float:g_placed[AV_MAX], Float:g_boom[AV_MAX], Float:g_beep[AV_MAX];
+new bool:g_lit[AV_MAX];
+
+new g_carry[AV_SLOTS];                      // satchels on him
+new bool:g_light[AV_SLOTS];                 // his launcher is the light one
+new g_work[AV_SLOTS], Float:g_from[AV_SLOTS], Float:g_stand[AV_SLOTS][3];   // taking one off: its entity
+
+public plugin_natives()
+{
+	set_native_filter("native_filter");
+	register_library("st_antiveh");
+	register_native("st_av_light", "nat_light");
+}
+
+public native_filter(const name[], index, trap)
+{
+	if (equal(name, "st_vehicle_", 11))
+	{
+		g_have_veh = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_menu_", 8))
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
+	{
+		g_have_st = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+/// st_av_light(id): whether the launcher he carries is the light one (no lock-on: st_aa).
+public nat_light(plugin, params)
+{
+	new id = get_param(1);
+	return id >= 1 && id < AV_SLOTS && g_light[id];
+}
+
+public plugin_precache()
+{
+	new map[40];
+	get_mapname(map, charsmax(map));
+	if (!equali(map, "h9_st_", 6) || !file_exists(g_model, true))
+	{
+		return;
+	}
+	precache_model(g_model);
+	g_spr_boom = precache_model("sprites/zerogxplode.spr");
+	precache_sound(g_snd_place);
+	precache_sound(g_snd_beep);
+	g_ready = true;
+}
+
+public plugin_init()
+{
+	register_plugin("ST Anti-Vehicle", "0.1", "HAVOC 9");
+	g_cv_on = register_cvar("st_satchel", "0");                 // 1: the satchel charge is offered
+	g_cv_cost = register_cvar("st_satchel_cost", "150");        // credits from the side's pool
+	g_cv_carry = register_cvar("st_satchel_carry", "2");        // on a man at once
+	g_cv_max = register_cvar("st_satchel_max", "12");           // out at once, a side
+	g_cv_fuse = register_cvar("st_satchel_fuse", "12");         // seconds until it goes off by itself
+	g_cv_damage = register_cvar("st_satchel_damage", "700");    // to the vehicle it sits on
+	g_cv_building = register_cvar("st_satchel_building", "400"); // to the building it sits on
+	g_cv_remove = register_cvar("st_satchel_remove", "3");      // seconds an enemy Engineer takes to take one off
+	g_cv_rocket = register_cvar("st_rocket_light", "0");        // 1: the light launcher is offered (needs mp.dll's part)
+	g_cv_rocket_cost = register_cvar("st_rocket_light_cost", "100");
+	g_cv_rocket_refill = register_cvar("st_rocket_light_refill", "40");   // the price of filling one he has
+	register_cvar("st_rocket_light_spare", "2");                // mp.dll reads these three by name
+	register_cvar("st_rocket_light_damage", "400");
+	register_cvar("st_rocket_light_reload", "8");
+	g_maxplayers = get_maxplayers();
+	if (!g_ready)
+	{
+		return;
+	}
+	register_clcmd("st_take_satchel", "cmd_take_satchel", -1, "- take a satchel charge at your Armory");
+	register_clcmd("st_take_rocket", "cmd_take_rocket", -1, "- take or fill a light rocket launcher at your Armory");
+	register_clcmd("st_satchel", "cmd_satchel", -1, "- stick or throw a satchel; an enemy Engineer: take one off");
+	register_clcmd("st_satchel_fire", "cmd_fire", -1, "- set off your satchels");
+	register_clcmd("say .satchel", "cmd_satchel");
+	register_clcmd("say_team .satchel", "cmd_satchel");
+	register_forward(FM_Touch, "fw_touch");
+	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
+	set_task(AV_TICK, "task_tick", AV_TASK, _, _, "b");
+}
+
+public plugin_cfg()
+{
+	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
+	g_cv_ff = get_cvar_pointer("st_vehicle_ff");
+}
+
+bool:active()
+{
+	return g_ready && g_have_st && st_active();
+}
+
+bool:friendly_fire()
+{
+	return g_cv_ff && get_pcvar_num(g_cv_ff) != 0;
+}
+
+/* ---- taking one at the Armory ---------------------------------------------------------------------------------------------------- */
+
+bool:at_armory(id)
+{
+	new side = st_side(id), Float:me[3], Float:at[3];
+	pev(id, pev_origin, me);
+	new most = st_building_max();
+	for (new b = 1; b <= most; b++)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && kind == ST_KIND_ARMORY && bs == side && alive && ready && pev_valid(ent))
+		{
+			pev(ent, pev_origin, at);
+			if (get_distance_f(me, at) <= get_cvar_float("st_loadout_armory_range"))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool:has_launcher(id)
+{
+	new list[32], num = 0;
+	get_user_weapons(id, list, num);
+	for (new i = 0; i < num; i++)
+	{
+		if (list[i] == AV_LAUNCHER)
+		{
+			return true;
+		}
+	}
+	new clip, ammo, mode, extra;
+	return ts_getuserwpn(id, clip, ammo, mode, extra) == AV_LAUNCHER;
+}
+
+price(id, what)
+{
+	if (what == ST_AV_ROCKET)
+	{
+		return get_pcvar_num(g_light[id] ? g_cv_rocket_refill : g_cv_rocket_cost);
+	}
+	return get_pcvar_num(g_cv_cost);
+}
+
+bool:rocket_offered()
+{
+	return get_pcvar_num(g_cv_rocket) != 0 && cvar_exists("h9_rocket_light");   // mp.dll's part is there
+}
+
+take_why(id, what)
+{
+	new side = st_side(id), bool:rocket = what == ST_AV_ROCKET;
+	new bool:on = rocket ? rocket_offered() : (get_pcvar_num(g_cv_on) != 0);
+	new have = rocket ? ((!g_light[id] && has_launcher(id)) ? 1 : 0) : g_carry[id];
+	new most = rocket ? 1 : get_pcvar_num(g_cv_carry);
+	return St_AvTakeWhy(what, on && side >= 1 && st_phase() == ST_PHASE_PLAY, is_user_alive(id) != 0, at_armory(id), have, most,
+		side >= 1 ? st_pool_get(side) : 0, price(id, what), g_cv_reserve ? get_pcvar_num(g_cv_reserve) : 0);
+}
+
+public cmd_take_satchel(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	take(id, ST_AV_SATCHEL);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_take_rocket(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	take(id, ST_AV_ROCKET);
+	return PLUGIN_HANDLED;
+}
+
+take(id, what)
+{
+	new why = take_why(id, what);
+	new const text[][] = { "", "Not offered now.", "Not while dead.", "Go to your side's Armory.", "You carry all the satchels you can.",
+		"You have a launcher already.", "Your side is short of credits." };
+	if (why != ST_AV_OK)
+	{
+		client_print(id, print_center, "%s", text[why]);
+		return;
+	}
+	new cost = price(id, what);
+	st_pool_add(st_side(id), -cost);
+	if (what == ST_AV_ROCKET)
+	{
+		new bool:had = g_light[id];
+		g_light[id] = true;
+		server_cmd("h9_rocket_light %d 1", id);
+		server_exec();
+		if (!had)
+		{
+			ts_giveweapon(id, AV_LAUNCHER, 0, 0);
+		}
+		client_print(id, print_chat, "[ST] Light rocket launcher %s: no lock-on. %d credits.", had ? "filled" : "taken", cost);
+		return;
+	}
+	g_carry[id]++;
+	client_print(id, print_chat, "[ST] Satchel (%d carried): st_satchel sticks or throws it, st_satchel_fire sets it off. %d credits.", g_carry[id], cost);
+}
+
+public st_menu_ctx(id, ent, kind)
+{
+	if (!active() || kind != ST_CTX_BUILDING || ent <= 0 || !pev_valid(ent) || pev(ent, pev_iuser1) != ST_KIND_ARMORY || !is_user_alive(id))
+	{
+		return;
+	}
+	new note[24];
+	if (get_pcvar_num(g_cv_on))
+	{
+		formatex(note, charsmax(note), "%c%d, %d of %d", 0xA2, price(id, ST_AV_SATCHEL), g_carry[id], get_pcvar_num(g_cv_carry));
+		st_menu_row(g_carry[id] < get_pcvar_num(g_cv_carry) ? STM_ON : 0, "Take a satchel", note, "Sticks to a vehicle, wall or building.", "av_satchel");
+	}
+	if (rocket_offered())
+	{
+		formatex(note, charsmax(note), "%c%d", 0xA2, price(id, ST_AV_ROCKET));
+		st_menu_row((g_light[id] || !has_launcher(id)) ? STM_ON : 0, g_light[id] ? "Fill the light rocket" : "Take a light rocket", note, "Light anti-vehicle launcher, no lock-on.", "av_rocket");
+	}
+}
+
+public st_menu_do(id, tab, page, ent, const action[])
+{
+	if (active() && equal(action, "av_satchel"))
+	{
+		take(id, ST_AV_SATCHEL);
+	}
+	else if (active() && equal(action, "av_rocket"))
+	{
+		take(id, ST_AV_ROCKET);
+	}
+}
+
+/* ---- placing, taking off, going off ----------------------------------------------------------------------------------------------- */
+
+forget(id)
+{
+	g_carry[id] = 0;
+	g_work[id] = 0;
+	if (g_light[id])
+	{
+		g_light[id] = false;
+		server_cmd("h9_rocket_light %d 0", id);
+	}
+}
+
+public fw_spawn(id)
+{
+	if (g_ready && id >= 1 && id <= g_maxplayers)
+	{
+		forget(id);
+	}
+}
+
+public client_disconnected(id)
+{
+	forget(id);
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (g_by[i] == id)
+		{
+			g_by[i] = 0;
+		}
+	}
+}
+
+drop(i)
+{
+	if (g_ent[i] && pev_valid(g_ent[i]))
+	{
+		engfunc(EngFunc_RemoveEntity, g_ent[i]);
+	}
+	g_ent[i] = 0;
+}
+
+clear_all()
+{
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		drop(i);
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		forget(id);
+	}
+}
+
+public st_match_start()
+{
+	clear_all();
+}
+
+public st_match_won(winner, reasons)
+{
+	clear_all();
+}
+
+/// The side of the thing a satchel can sit on (a vehicle or a building), -1 when ent is neither.
+target_side(ent, &bool:vehicle)
+{
+	vehicle = false;
+	if (ent <= g_maxplayers || !pev_valid(ent))
+	{
+		return -1;
+	}
+	if (g_have_veh && st_vehicle_of(ent) > 0)
+	{
+		vehicle = true;
+		return pev(ent, pev_team);
+	}
+	new most = st_building_max();
+	for (new b = 1; b <= most; b++)
+	{
+		new side, e, kind, bool:alive, bool:ready;
+		if (st_building_info(b, side, e, kind, alive, ready) && e == ent && alive)
+		{
+			return side;
+		}
+	}
+	return -1;
+}
+
+/// The enemy satchel within reach, -1 none.
+near_enemy(id)
+{
+	new Float:me[3], Float:at[3], Float:best = AV_REACH, found = -1, side = st_side(id);
+	pev(id, pev_origin, me);
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (g_ent[i] && pev_valid(g_ent[i]) && g_side[i] != side)
+		{
+			pev(g_ent[i], pev_origin, at);
+			new Float:d = get_distance_f(me, at);
+			if (d < best)
+			{
+				best = d;
+				found = i;
+			}
+		}
+	}
+	return found;
+}
+
+public cmd_satchel(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!is_user_alive(id) || st_phase() != ST_PHASE_PLAY || (g_have_veh && st_vehicle_seat(id) > 0))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new i = near_enemy(id), cls = tsm_class_of(id);
+	if (i >= 0 && cls > 0 && cls == tsm_class_of_perk(TSM_PERK_ENGINEER))
+	{
+		g_work[id] = g_ent[i];
+		g_from[id] = get_gametime();
+		pev(id, pev_origin, g_stand[id]);
+		client_print(id, print_center, "Taking the satchel off: stand still.");
+		return PLUGIN_HANDLED;
+	}
+	place(id);
+	return PLUGIN_HANDLED;
+}
+
+place(id)
+{
+	new side = st_side(id), n = 0, free = -1;
+	if (!get_pcvar_num(g_cv_on) || side < 1 || g_carry[id] <= 0)
+	{
+		client_print(id, print_center, "You carry no satchel: take one at your Armory.");
+		return;
+	}
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (!g_ent[i])
+		{
+			free = i;
+		}
+		else if (g_side[i] == side)
+		{
+			n++;
+		}
+	}
+	if (free < 0 || n >= get_pcvar_num(g_cv_max))
+	{
+		client_print(id, print_center, "Your side has all its satchels out.");
+		return;
+	}
+	new Float:eye[3], Float:ofs[3], Float:ang[3], Float:fwd[3], Float:end[3], Float:frac;
+	pev(id, pev_origin, eye);
+	pev(id, pev_view_ofs, ofs);
+	pev(id, pev_v_angle, ang);
+	engfunc(EngFunc_MakeVectors, ang);
+	global_get(glb_v_forward, fwd);
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += ofs[k];
+		end[k] = eye[k] + fwd[k] * AV_REACH;
+	}
+	engfunc(EngFunc_TraceLine, eye, end, DONT_IGNORE_MONSTERS, id, 0);
+	get_tr2(0, TR_flFraction, frac);
+	new hit = get_tr2(0, TR_pHit), bool:vehicle;
+	new hs = frac < 1.0 ? target_side(hit, vehicle) : -1;
+	if (hs == side && !friendly_fire())
+	{
+		client_print(id, print_center, "Not on your own side's.");
+		return;
+	}
+	new Float:at[3];
+	if (frac < 1.0)
+	{
+		new Float:nrm[3];
+		get_tr2(0, TR_vecEndPos, at);
+		get_tr2(0, TR_vecPlaneNormal, nrm);
+		for (new k = 0; k < 3; k++)
+		{
+			at[k] += nrm[k] * 2.0;
+		}
+	}
+	else
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			at[k] = eye[k] + fwd[k] * 24.0;
+		}
+	}
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+	if (ent <= 0)
+	{
+		return;
+	}
+	set_pev(ent, pev_classname, g_name);
+	engfunc(EngFunc_SetModel, ent, g_model);
+	set_pev(ent, pev_team, side);
+	set_pev(ent, pev_owner, id);
+	engfunc(EngFunc_SetOrigin, ent, at);
+	if (frac < 1.0)
+	{
+		set_pev(ent, pev_movetype, MOVETYPE_NONE);
+		set_pev(ent, pev_solid, SOLID_NOT);
+	}
+	else
+	{
+		new Float:vel[3];
+		for (new k = 0; k < 3; k++)
+		{
+			vel[k] = fwd[k] * AV_THROW;
+		}
+		vel[2] += 120.0;
+		engfunc(EngFunc_SetSize, ent, Float:{ -4.0, -4.0, 0.0 }, Float:{ 4.0, 4.0, 6.0 });
+		set_pev(ent, pev_movetype, MOVETYPE_TOSS);
+		set_pev(ent, pev_solid, SOLID_TRIGGER);
+		set_pev(ent, pev_velocity, vel);
+	}
+	new Float:now = get_gametime();
+	g_ent[free] = ent;
+	g_side[free] = side;
+	g_by[free] = id;
+	g_on_ent[free] = 0;
+	g_lit[free] = false;
+	g_placed[free] = now;
+	g_boom[free] = now + floatmax(get_pcvar_float(g_cv_fuse), 1.0);
+	g_beep[free] = now;
+	g_carry[id]--;
+	emit_sound(ent, CHAN_ITEM, g_snd_place, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
+	if (hs >= 0)
+	{
+		stick(free, hit, at, vehicle);
+	}
+}
+
+/// The satchel rides on the thing from here on. A vehicle's crew is told; its bots get out, unless it flies.
+stick(i, target, const Float:at[3], bool:vehicle)
+{
+	new Float:o[3], Float:a[3];
+	pev(target, pev_origin, o);
+	pev(target, pev_angles, a);
+	new Float:c = floatcos(a[1], degrees), Float:s = floatsin(a[1], degrees);
+	new Float:dx = at[0] - o[0], Float:dy = at[1] - o[1];
+	g_on_ent[i] = target;
+	g_off[i][0] = dx * c + dy * s;
+	g_off[i][1] = dy * c - dx * s;
+	g_off[i][2] = at[2] - o[2];
+	set_pev(g_ent[i], pev_movetype, MOVETYPE_NONE);
+	set_pev(g_ent[i], pev_solid, SOLID_NOT);
+	set_pev(g_ent[i], pev_velocity, Float:{ 0.0, 0.0, 0.0 });
+	if (!vehicle)
+	{
+		return;
+	}
+	new type = pev(target, pev_iuser1);
+	new bool:flies = type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_alive(id) || pev(id, pev_owner) != target)
+		{
+			continue;
+		}
+		if (!is_user_bot(id))
+		{
+			client_print(id, print_center, "A SATCHEL IS ON YOUR VEHICLE: get out! An Engineer can take it off.");
+		}
+		else if (!flies)
+		{
+			st_vehicle_unboard(id);
+		}
+	}
+}
+
+/// A thrown one lands on a vehicle or a building.
+public fw_touch(ent, other)
+{
+	if (!g_ready || ent <= g_maxplayers || !pev_valid(ent) || other <= g_maxplayers)
+	{
+		return FMRES_IGNORED;
+	}
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (g_ent[i] == ent && !g_on_ent[i])
+		{
+			new bool:vehicle, side = target_side(other, vehicle);
+			if (side >= 0 && (side != g_side[i] || friendly_fire()))
+			{
+				new Float:at[3];
+				pev(ent, pev_origin, at);
+				stick(i, other, at, vehicle);
+			}
+			break;
+		}
+	}
+	return FMRES_IGNORED;
+}
+
+public cmd_fire(id)
+{
+	if (!active() || !is_user_alive(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new Float:now = get_gametime();
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (g_ent[i] && g_by[i] == id && St_SatchelArmed(g_placed[i], now))
+		{
+			g_boom[i] = now;
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+burst(i)
+{
+	new ent = g_ent[i], on = g_on_ent[i], side = g_side[i], by = g_by[i], Float:at[3];
+	pev(ent, pev_origin, at);
+	g_ent[i] = 0;
+	engfunc(EngFunc_MessageBegin, MSG_PVS, SVC_TEMPENTITY, at, 0);
+	write_byte(TE_EXPLOSION);
+	engfunc(EngFunc_WriteCoord, at[0]);
+	engfunc(EngFunc_WriteCoord, at[1]);
+	engfunc(EngFunc_WriteCoord, at[2] + 20.0);
+	write_short(g_spr_boom);
+	write_byte(30);
+	write_byte(15);
+	write_byte(0);
+	message_end();
+	if (by < 1 || !is_user_connected(by) || st_side(by) != side)
+	{
+		by = ent;
+	}
+	new bool:vehicle;
+	if (on && target_side(on, vehicle) >= 0)
+	{
+		ExecuteHamB(Ham_TakeDamage, on, ent, by, get_pcvar_float(vehicle ? g_cv_damage : g_cv_building), DMG_BLAST);
+	}
+	// men close by
+	new other = 0;
+	while ((other = st_sphere_next(other, at, AV_BLAST)) > 0)
+	{
+		new bool:player = other <= g_maxplayers;
+		if (!pev_valid(other) || (player ? !is_user_alive(other) : !(pev(other, pev_flags) & FL_MONSTER)))
+		{
+			continue;
+		}
+		if ((player ? st_side(other) : pev(other, pev_team)) == side && other != by && !get_cvar_num("mp_friendlyfire"))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(other, pev_origin, o);
+		new Float:hurt = St_SatchelHurt(get_distance_f(at, o), AV_BLAST, AV_BLAST_HURT);
+		if (hurt > 0.0)
+		{
+			ExecuteHamB(Ham_TakeDamage, other, ent, by, hurt, DMG_BLAST);
+		}
+	}
+	engfunc(EngFunc_RemoveEntity, ent);
+}
+
+/// The beep's lamp: a red glow shell on, off.
+blink(i)
+{
+	g_lit[i] = !g_lit[i];
+	set_pev(g_ent[i], pev_renderfx, g_lit[i] ? kRenderFxGlowShell : kRenderFxNone);
+	set_pev(g_ent[i], pev_renderamt, g_lit[i] ? 40.0 : 0.0);
+	set_pev(g_ent[i], pev_rendercolor, Float:{ 255.0, 0.0, 0.0 });
+}
+
+public task_tick()
+{
+	if (!g_have_st)
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		new ent = g_ent[i];
+		if (!ent)
+		{
+			continue;
+		}
+		if (!pev_valid(ent))
+		{
+			g_ent[i] = 0;
+			continue;
+		}
+		new on = g_on_ent[i];
+		if (on)
+		{
+			if (!pev_valid(on))
+			{
+				g_on_ent[i] = 0;
+				set_pev(ent, pev_movetype, MOVETYPE_TOSS);
+			}
+			else
+			{
+				new Float:o[3], Float:a[3], Float:p[3];
+				pev(on, pev_origin, o);
+				pev(on, pev_angles, a);
+				new Float:c = floatcos(a[1], degrees), Float:s = floatsin(a[1], degrees);
+				p[0] = o[0] + g_off[i][0] * c - g_off[i][1] * s;
+				p[1] = o[1] + g_off[i][0] * s + g_off[i][1] * c;
+				p[2] = o[2] + g_off[i][2];
+				engfunc(EngFunc_SetOrigin, ent, p);
+			}
+		}
+		if (now >= g_boom[i])
+		{
+			burst(i);
+			continue;
+		}
+		if (now >= g_beep[i])
+		{
+			g_beep[i] = now + St_SatchelBeep(g_boom[i] - now);
+			emit_sound(ent, CHAN_ITEM, g_snd_beep, 0.8, ATTN_NORM, 0, PITCH_NORM);
+			blink(i);
+		}
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_work[id])
+		{
+			taking_off(id, now);
+		}
+	}
+}
+
+taking_off(id, Float:now)
+{
+	new ent = g_work[id], i = 0;
+	while (i < AV_MAX && g_ent[i] != ent)
+	{
+		i++;
+	}
+	new Float:p[3];
+	if (is_user_alive(id))
+	{
+		pev(id, pev_origin, p);
+	}
+	if (i >= AV_MAX || !is_user_alive(id) || get_distance_f(p, g_stand[id]) > 16.0 || (pev(id, pev_button) & IN_ATTACK))
+	{
+		g_work[id] = 0;
+		return;
+	}
+	if (now - g_from[id] >= get_pcvar_float(g_cv_remove))
+	{
+		g_work[id] = 0;
+		drop(i);
+		client_print(id, print_center, "The satchel is off.");
+	}
+}

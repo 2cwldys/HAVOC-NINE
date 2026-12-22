@@ -1856,6 +1856,19 @@ guesses.
     read st_veh_tracks, st_veh_track_hp, st_veh_track_share. An AI commander's gunner (a bot) gets out to fix
     one when no enemy it knows of is near, with both off also under fire, while the vehicle stands (not run).
 
+8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both OFF, not seen in a game)
+  * Both are taken at the side's Armory (E on it, or st_take_satchel / st_take_rocket beside it), paid from the pool, never into the
+    respawn reserve. No research, any class. Lost at death.
+  * SATCHEL (st_satchel 1): 150 credits, two carried. st_satchel (say .satchel) sticks it to the vehicle, wall or building looked at
+    within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
+    close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
+    st_satchel (3 s). The kill feed says "Satchel". Own side's: only with st_vehicle_ff 1.
+  * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 400 a rocket, 8 s to reload, filled for 40, no lock-on.
+    Needs mp.dll's part and is offered only when mp.dll registers the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" (1: that
+    player's launcher holds one rocket and st_rocket_light_spare, one a pull, st_rocket_light_damage and _reload, never dropped;
+    1 again fills it), the kill feed name "Light Rocket"; client.dll the same clip, name and icon.
+  * Not yet: the satchel as a held weapon, bots using either or running from a satchel on foot.
+
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)

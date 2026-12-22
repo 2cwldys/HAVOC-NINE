@@ -677,6 +677,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `st_ai_test` | `0` | (no description yet) |
 
+#### st_antiveh
+
+`src/st_antiveh.sma`. Config: `ts_strategy.cfg`. 14 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_rocket_light` | `0` | 1: the light launcher is offered |
+| `st_rocket_light_cost` | `100` | 1: the light rocket launcher is offered (needs mp.dll's part). |
+| `st_rocket_light_damage` | `400` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
+| `st_rocket_light_refill` | `40` | price of filling it |
+| `st_rocket_light_reload` | `8` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
+| `st_rocket_light_spare` | `2` | rockets beside the loaded one |
+| `st_satchel` | `0` | 1: the satchel charge is offered (8.23) |
+| `st_satchel_building` | `400` | to the building it sits on |
+| `st_satchel_carry` | `2` | Carried by one man at once, and out at once for a side. |
+| `st_satchel_cost` | `150` | 1: the satchel is offered at the Armory. |
+| `st_satchel_damage` | `700` | to the vehicle it sits on |
+| `st_satchel_fuse` | `12` | seconds until it goes off |
+| `st_satchel_max` | `12` | out at once, a side |
+| `st_satchel_remove` | `3` | seconds to take one off |
+
 #### st_bots
 
 `src/st_bots.sma`. Config: `ts_strategy.cfg`. 5 cvars.

@@ -36,6 +36,9 @@ new g_target[AA_SLOTS];          // the helicopter he is on, 0 none
 new Float:g_since[AA_SLOTS];
 new Float:g_beep[AA_SLOTS];
 
+native st_av_light(id);            // st_antiveh: the launcher he carries is the light one, which does not lock
+new bool:g_have_light = true;
+
 public plugin_natives()
 {
 	set_native_filter("native_filter");
@@ -43,6 +46,11 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
+	if (equal(name, "st_av_light"))
+	{
+		g_have_light = false;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "st_vehicle_", 11))
 	{
 		g_have_veh = false;
@@ -100,7 +108,7 @@ bool:armed(id)
 		return false;
 	}
 	new clip, ammo, mode, extra;
-	return ts_getuserwpn(id, clip, ammo, mode, extra) == AA_LAUNCHER;
+	return ts_getuserwpn(id, clip, ammo, mode, extra) == AA_LAUNCHER && !(g_have_light && st_av_light(id));
 }
 
 /// The helicopter or the gunship (the entity carries its ST_VEH_* type).
