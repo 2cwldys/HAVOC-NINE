@@ -47,6 +47,7 @@ IN A VEHICLE
   F                cycle the seat's weapon group: first, second, both (a seat with two guns)
   Q or middle mouse  deploy / pack up the artillery (driver or gunner)
   R                camera: the seat's eye or from behind (a helicopter defaults to behind)
+  G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
 
 HELICOPTER (stand-in, not buyable; UNTESTED)
@@ -89,6 +90,7 @@ THE COMMANDER'S VIEW
   1 to 9                  pick an AI group; double-tap moves the camera to it (rules sheet)
   Ctrl + 1 to 9           save the selection as a group
   , and . / Ctrl + wheel  turn the ghost 15 degrees
+  G, twice                FORCE WAVE: brings your side's waiting soldiers back now (500 credits, every 180 s)
   Escape                  closes the menu, then drops the tool, ghost or selection, then opens the game menu
   M                       the Strategy window, also in the view
 
@@ -98,7 +100,8 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   ------------------------  ------------------------------------------------------------------------------
   .menu                     the Strategy window
   .loadout  .kit            the kit and spawn window
-  .shield                   combat shielding on or off (the command st_shield, for a key); not yet run live
+  .shield                   combat shielding on or off (the command st_shield, for a key); its entry in the weapon bar does the same
+  .mine                     Combat Engineer: lay a mine, or lift the one beside you (the command st_mine, for a key)
   .spawn [n]                choose your respawn point
   .volunteer  .unvolunteer  stand for / withdraw from commander
   .vote                     the menu of the vote open on your side
@@ -146,4 +149,7 @@ CLIENT CVARS (each player's own)
   cl_h9_sttab 1             the Strategy window on the menu key; 0 the server's text menu
   cl_h9_veh_chase 0         vehicle camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
   cl_h9_veh_predict 1       predict your own vehicle's movement
+  cl_h9_st_chatsound 1      a soft sound on other players' chat; 2 team chat only, 0 the game's own; cl_h9_st_chatsound_volume 0.5
+  cl_h9_st_uiscale 1        the size of Strategy's screens and HUD
+  cl_h9_veh_dust 2          snow, sand and dirt behind vehicles; 1 half, 0 none
   cl_h9_veh_marks 1         track and tyre marks (0 off)

@@ -44,9 +44,7 @@ A model of your own for a vehicle: STRATEGY_VEHICLE_MODELS.txt.
 What can actually be bought today. The factory sells the stock designs APC, Light tank, Tank, Heavy tank, Buggy, Artillery
 and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter and Gunship are NOT
 BUILT as purchases: no Helipad exists and their design rows are hidden. A stand-in helicopter can be spawned by an admin.
-IMPORTANT: the Research Lab in this build does not offer Ballistics, Walker Program, Rotor Flight or Gunship Armament
-(they are marked "not in this milestone"), so artillery and the Mech cannot be bought through play yet unless an admin grants
-the research (amx_st_research). See STRATEGY_RESEARCH.txt.
+The Research Lab does not offer Rotor Flight and Gunship Armament yet. See STRATEGY_RESEARCH.txt.
 
 
 DAMAGE AND HEALTH RULES
@@ -60,6 +58,8 @@ DAMAGE AND HEALTH RULES
  * OPEN SEATS can be shot: the buggy's two seats (a round that hits a rider hurts him, not the buggy). Closed seats are safe.
  * DESTROYED: an explosion of 200 damage within 300 units, everyone aboard killed (st_veh_crew_dies 1; at 0 they are put out
    beside it), and a wreck for 60 seconds. Wrecks block nothing for the cap.
+ * SHELLS AND PEOPLE. Whom a tank's or artillery's shell or a rocket strikes and kills is blown apart, and three in four of those
+   killed close beside a shell (h9_veh_shell_gib 1; the server's gore on).
  * RAMMING. Two vehicles closing faster than 120 units a second hurt each other by mass. Infantry in the path is pushed aside, and
    over 90 units a second it is run over (a tank at 300 does about 210 damage).
  * Friendly fire follows mp_friendlyfire. The enemy can never enter your vehicles (st_veh_steal 0).
@@ -101,6 +101,10 @@ WHAT EACH VEHICLE IS
 
 THE PARTS (designs)
 -------------------
+
+ARMOUR TYPES, one for the whole vehicle. A plate: steel 0.5 t, 10 credits, 150 armour. Reactive (Reactive Armour) 0.75 t, 20
+credits, 150: 60% off the first rocket on each facing, and it hurts men standing within 150. Cage (Cage Armour) 0.25 t, 8 credits, 75:
+40% off every rocket while any of it stands. SMOKE LAUNCHERS (Smoke and Flares), 0.5 t, 60 credits: 2 charges, back at a depot.
 
 From milestone M3 a vehicle is built from a DESIGN: a chassis, an engine, armour plates on each facing, and weapons in the
 chassis's slots. The stock designs above are always in the library. A side can save up to 16 more, kept on the server in

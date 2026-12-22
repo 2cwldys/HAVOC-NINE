@@ -566,7 +566,7 @@ apply_design(ent, const classname[], const design[])
 		}
 		if (equali(key, "hull") || equali(key, "plates") || equali(key, "power") || equali(key, "weight") || equali(key, "maxweight") ||
 			equali(key, "top") || equali(key, "design") || equali(key, "heatout") || equali(key, "stall") || equali(key, "throttle") ||
-			equali(key, "mounts"))
+			equali(key, "mounts") || equali(key, "plating") || equali(key, "decoys"))
 		{
 			kv_set(ent, classname, key, value);
 		}

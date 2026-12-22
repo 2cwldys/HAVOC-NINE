@@ -6009,6 +6009,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  0: the window holds team chat only and global
                                  chat stays in the chat area. H9's client.dll;
                                  saved
+ cl_h9_st_chatsound 0|1|2        Strategy: a soft sound when another player
+                                 writes in chat (1); 2 for team chat only; 0
+                                 the game's own sound. Not for bots, muted
+                                 players, commands or the server's own lines.
+                                 H9's client.dll; saved
+ cl_h9_st_chatsound_volume <0-1>  how loud it is (0.5). H9's client.dll; saved
+ cl_h9_st_uiscale <0.75-1.5>     the size of Strategy's screens and HUD (1).
+                                 H9's client.dll; saved
+ cl_h9_shield 0|1                combat shielding: 1 the shells round players
+                                 are drawn, 0 not. H9's client.dll; saved
+ cl_h9_shield_own <0-2>          how strongly you see your own shell in first
+                                 person (1); 0 the weapon bar's figure alone.
+                                 H9's client.dll; saved
  cl_h9_st_cam_pitch <35-90>      Strategy's commander's view: how far down
                                  the camera looks (60; 90 straight down).
                                  H9's client.dll; saved (docs\STRATEGY.txt
@@ -6064,8 +6077,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  facing, guns, seats, the crosshair and where
                                  the gun points): 1 on, 0 off. H9's
                                  client.dll; saved
- cl_h9_veh_fx 0|1                exhaust from every vehicle in view and dust
-                                 at speed: 1 on, 0 off. H9's client.dll; saved
+ cl_h9_veh_fx 0|1                exhaust from every vehicle in view, and what
+                                 its wheels throw up: 1 on, 0 off. H9's
+                                 client.dll; saved
+ cl_h9_veh_dust 0|1|2            what a vehicle's wheels and tracks throw up:
+                                 snow, sand or dirt in the ground's own
+                                 colour, spray on wet ground (2); 1 half as
+                                 much, 0 none. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 8.12)
  cl_h9_veh_marks 0|1             Strategy's vehicles: 1 track and tyre marks
                                  on the ground behind every vehicle in view
                                  (a tank's links, the wheels' ribbons), 0 none.
@@ -6497,6 +6516,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  its time elsewhere (50: marks and pools 22
                                  seconds, lumps 15). 5 to 100. Saved. H9's
                                  client.dll
+ cl_h9_gore_gibscale <size>      the size of those gibs (0.5; 1 as Half-Life
+                                 has them). H9's client.dll; saved
  cl_h9_gore_headgibs <count>    the gibs a burst head throws besides its own
                                  pieces (8): a skull, bones and meat. 0 none, at
                                  most 16. Saved. H9's client.dll
@@ -8018,8 +8039,38 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_kit_weapon             (empty)    the construction kit the commander and the
                                       Engineers carry outside the kit, likewise;
                                       the shipped config sets 48, the kit
+ st_tech_arty              1          the Lab offers Ballistics; 0: not, nor the
+                                      artillery it opens (docs\STRATEGY.txt 7)
+ st_tech_walker            1          Walker Program and the walker, likewise
+ st_tech_heli              0          Rotor Flight; 0 until the Helipad is there
+ st_tech_gunship           0          Gunship Armament, likewise
+ st_tech_smoke             1          Smoke and Flares and the smoke launchers
+ st_tech_reactive          1          Reactive Armour and its plates
+ st_tech_cage              1          Cage Armour and its plates
+ st_tech_mines             1          Mines (docs\STRATEGY.txt 8.14)
+ st_mine_cost              60         credits a mine
+ st_mine_max               10         mines standing at once, a side
+ st_mine_damage            400        damage to the vehicle over it
+ st_mine_see               300        units from which the other side sees it
+ st_mine_time              2.5        seconds to lay or lift one
+ st_aa                     1          0: nothing locks on to a helicopter
+                                      (docs\STRATEGY.txt 8.15)
+ st_tech_aa                1          Anti-Air, once helicopters are offered
+ st_aa_heavy_lock          1.5        seconds the rocket launcher needs to lock;
+                                      0: it has no lock
+ st_aa_range               6000       units a lock reaches
+ st_aa_lock_time           2.0        seconds an anti-air tower needs
+ st_aa_damage              800        a missile's damage to a helicopter
+ st_heli_flares            2          charges of flares a helicopter carries
+ st_heli_flare_time        20         seconds for one to come back
+ st_chat_sound             1          0: players' games keep their chat sound
+                                      (cl_h9_st_chatsound) off here
+ h9_veh_shell_gib          1          a tank's or artillery's shell blows apart
+                                      whom it strikes and kills, and most of
+                                      those beside it; a rocket whom it strikes
+                                      (docs\STRATEGY.txt 8.17); 0 as any blast
  st_tech_shield            1          combat shielding (docs\STRATEGY.txt 10.3;
-                                      st_shield.amxx, not yet installed): 0, its
+                                      st_shield.amxx): 0, its
                                       research and its option are not there
  st_shield_cost            75         credits a spawn with it takes from the
                                       side's pool; a short pool: he spawns

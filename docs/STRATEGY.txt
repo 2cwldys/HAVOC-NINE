@@ -681,10 +681,17 @@ guesses.
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (the Radar Mast is not
                                                                                                     built yet: 11 alone, M4)
   13  Heavy Hull              The heavy tank chassis (8.9.1); added with vehicle designs    500    90  6
-  14  Combat Shielding        The shield in every class's gadget slot (10.3); not in the    1500   240  11
-                              research list while st_tech_shield is 0
+  14  Combat Shielding        The shield in every class's gadget slot (10.3)               1500   240  11
+  15  Smoke and Flares        The designer's smoke launchers (8.9.11)                       400    90  3
+  16  Reactive Armour         Reactive plates (8.9.11)                                      500    90  4
+  17  Cage Armour             Cage plates (8.9.11)                                          250    60  3
+  18  Mines                   The Combat Engineer's anti-tank mines (8.14)                  400    90  4
+  19  Anti-Air                The rocket launcher's lock on helicopters (8.15)              400    90  3
 
-  * The whole tree costs 9,400 credits. That is about 15 minutes of a typical side's spare income (4.5),
+  * Each of 7 to 10 and 14 to 19 has a cvar (st_tech_arty, _walker, _heli, _gunship, _shield, _smoke, _reactive, _cage, _mines, _aa).
+    At 0 the Lab does not offer it and the designer and the Build tab do not show what only it opens. Rotor Flight and Gunship
+    Armament are 0 until the Helipad stands; Anti-Air is not offered while both are.
+  * The whole tree costs 11,350 credits. That is about 15 minutes of a typical side's spare income (4.5),
     but in practice 25 minutes or more, because buildings, vehicles and lost refineries compete for the
     same credits. A side has to choose an order: armour, air or infantry.
   * Rough timing (the sums are in 4.5): with 1,500 starting credits and a typical opening (the start
@@ -955,8 +962,7 @@ guesses.
     still comes at about minute 9 to 11. The most a full heavy tank can cost is about 1,500 (Performance
     engine, cannon, missile launcher, MG, 8/6/4 plates), about 2.4 minutes of a typical side's spare
     income (+637 a minute, 4.5). The vehicle caps, not the prices, stay the real limit on armour.
-  * The research tree, with Heavy Hull and Combat Shielding, costs 9,400 credits: about 15 minutes of typical spare
-    income.
+  * The whole research tree costs 11,350 credits: about 18 minutes of typical spare income.
 
 8.9.8 The design library (SETTLED: the commander still buys)
   * Each side has a LIBRARY: the stock designs, which cannot be deleted, plus up to st_design_max (16)
@@ -983,8 +989,8 @@ guesses.
     (.refit, a vehicle's E menu) it starts from the vehicle and offers its chassis alone. A game without the window gets the text menu.
     The messages are H9StNote ops 10 (a part), 11 (the state), 12 (a library row) and 13 (an answer); a click sends "st_des_do <what>
     <cells> [name]" and the server checks the whole design again.
-  * A DESIGN is 11 numbers: chassis, engine, plates front, sides and rear, the three slots, defence, armour type, look. The defence and
-    armour columns are 0 today (the parts of the research to come); designs.ini rows of 8 numbers from before are still read.
+  * A DESIGN is 11 numbers: chassis, engine, plates front, sides and rear, the three slots, defence, armour type, look (8.9.11). designs.ini
+    rows of 8 numbers from before are still read.
   * THE WEAPONS REALLY MOUNT (h9_vehicle_calc.h MountWeapons; the vehicle key "mounts" "<slot 1> <slot 2> <slot 3>", ST_WP_* numbers):
     the turret fires what the design has in its slots, each with its own round, rate, ammunition, reload and heat, and the crew's HUD,
     bots and the vehicle's effects use those. 0 is an empty slot, 255 the type's own gun left as it is. A refit swaps them.
@@ -1014,6 +1020,18 @@ guesses.
   Under a third of its health it smokes and sparks at its fx points; under a fifth of its hull it burns.
   A destroyed vehicle becomes its WRECK model (st_<v>_wreck.mdl: skin 0 burnt, 1..3 old and rusted, by
   colour). The skins are HAVOC 9's own art (made by script in Blender and SMAK).
+
+8.9.11 As built: armour types and smoke (research 15, 16, 17)
+  One type for the whole vehicle, chosen beside the plates; the plate counts stay the design's.
+    type      a plate               what it does to a rocket or a missile on that facing
+    steel     0.5 t, 10 cr, 150     nothing
+    reactive  0.75 t, 20 cr, 150    60% off the first; the charge bursts outward and hurts men within 150 (60 at most, both sides' by
+                                    st_vehicle_ff's rule). The facing has its charge again once its armour is repaired whole
+    cage      0.25 t, 8 cr, 75      40% off every one, while any of the facing's armour stands
+  Tank shells, artillery and bullets meet all three as plain armour.
+  SMOKE LAUNCHERS, a defence part (0.5 t, 60 credits; not on helicopters or the walker): 2 charges, G in the driver's seat. The
+  cloud hides the vehicle from towers and AI guns for 6 seconds and ends a guided missile's hold on it; another charge after 1.5
+  seconds. They come back at a depot's or a factory's pad, in about 10 seconds. The crew's HUD counts them.
 
 8.10 As built: the vehicle framework (M3, first pass) and the factory, the truck and AI seats (second pass)
   What exists now. The first pass (8.10.1 to 8.10.7) made the vehicles; the second (8.10.9) the Vehicle
@@ -1730,6 +1748,11 @@ guesses.
     stay away. Rockets do not send it.
   * BITS THROWN UP (dust, snow, drops) are TE_SPRITETRAIL, which adds the sprite to the picture: dust.spr and gun_smoke_add.spr
     are additive, and TE_SPRITE_SPRAY drew each bit of them as a black square (seen live 2026-12-21, gone with the trail).
+  * WHAT THE WHEELS THROW UP (client.dll h9_vehdust.cpp; cl_h9_veh_dust 2, 1 half, 0 none; cl_h9_veh_fx 0 none): behind both rear wheels
+    or tracks of every ground vehicle that moves, by what lies there: snow white, sand and dirt in the colour of the map's own ground
+    texture, spray on wet ground, nothing on bare concrete or metal. More with speed and weight, a little from a tank that pivots;
+    nothing standing or in the air. It grows, thins and drifts with the wind, is lit as the ground is, and there is a cap for all
+    vehicles together with less far away.
   * COST: an MG tracer is one TE_BEAMFOLLOW and one entity for dist/2000 seconds, to the muzzle's PVS; a tank shot is one broadcast
     TE_BEAMFOLLOW and four PVS TE_SMOKEs, once in 3 seconds. A message is sent in the frame after it was held back (a 0.01 s task:
     nothing begins a message inside a message's hook). Cvars: st_vfx_mg, st_vfx_cannon, st_vfx_bullets_max (ts_strategy.cfg).
@@ -1746,6 +1769,43 @@ guesses.
     governs men's hand weapons against men. A vehicle blowing up is not its fire and is left as it was.
   * LIMIT: mp.dll is unchanged, and it never runs a friendly man down while mp_friendlyfire is 0, whatever st_vehicle_ff says.
   * An enemy's AI or unmanned vehicle gun now damages a sentry (before, only a man's or a monster's shot did).
+
+8.14 As built: anti-tank mines (st_mines.amxx; research 18)
+  * A Combat Engineer lays one: "Lay a mine" in the Build tab, .mine, or st_mine on a key. He stands still 2.5 seconds; it costs 60 credits;
+    10 a side. On open level ground only, not near either base or another mine.
+  * An enemy vehicle over it takes 400 to the belly, which wears the rear plates. Men, friendly vehicles and a helicopter in the air do not
+    set it off. Any explosion beside it does.
+  * The other side sees it from 300 units; an Engineer of either side lifts it with the same command. Its own side gets the credits back.
+  * It uses the demolition charge's model until a mine's own (models\h9\strategy\st_mine.mdl) is there. amx_st_mines [clear] lists them.
+
+8.15 As built: anti-air (st_aa.amxx, mp.dll; research 19)
+  * THE ROCKET LAUNCHER (the Heavy's): with the research, the sight held on an enemy helicopter within 6000 units for 1.5 seconds locks.
+    The rocket fired then follows it. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
+  * A missile does 800: two bring down a transport, three a gunship. It turns 126 degrees a second, so a hard turn close by sheds it.
+  * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds.
+  * mp.dll has the missile for an anti-air tower too (h9_veh_missile); the tower is not built yet. The Mech's launcher has no lock.
+
+8.16 The gunship (mp.dll and client.dll: h9_veh_gunship; not offered yet)
+  Pilot: a salvo of 8 rockets, 4 from each wing. Gunner: the heavy MG under the nose. Two door gunners with an MG each. 1600 hull, lighter
+  and quicker than the transport. It waits for its model and the Helipad (st_tech_gunship 0).
+
+8.17 As built: shells and bodies (mp.dll, cvar h9_veh_shell_gib, default 1)
+  * Whom a tank's or artillery's shell or a rocket STRIKES and kills is blown apart: the gore's own pieces and blood, no body left whole.
+    Of those killed close beside a shell (the inner quarter of its blast) three in four are. Farther off as any blast does it.
+  * Players, bots and soldiers alike. h9_gore 0 leaves bodies whole, and a player's low violence settings show no pieces. A shield that
+    keeps him alive keeps him whole. Kill credit is unchanged.
+  * POINT BLANK: a man or a wall between the hull and the muzzle, in the barrel's line, is hit.
+
+8.19 As built: supplies (st_supply.amxx, include\st_supply.inc; st_supply 0, the default, is off; not yet run in a game)
+  * The home base makes st_supply_rate (12) supplies a minute, st_supply_zone_pct (10) percent more for each zone held, into a home
+    stock of at most st_supply_home_cap (200), starting at st_supply_home_start (60). A barracks within st_supply_home_radius (2500)
+    of home draws from it.
+  * Every other barracks has its own stock: st_supply_barracks_start (10) when new, at most st_supply_barracks_cap (30). One respawn
+    spends one; empty, nobody respawns there. The side is told when one runs low or empty.
+  * Each side gets a supply truck (st_supply_truck_type) at home; a lost one is given again after st_supply_truck_respawn (90)
+    seconds, its cargo gone. Standing at home it loads, standing within 500 of an own barracks it unloads, st_supply_load_rate (10) a
+    second, up to st_supply_truck_cap (60). With st_supply_ai 1 a soldier drives it while no player does.
+  * Respawns there cost no credits unless st_supply_charge_credits is 1. The command truck is not supplied.
 
 
 9. THE ORBITAL LANCE (laser barrage)
@@ -3201,6 +3261,25 @@ countdown.
                                       cvars.
 
 18.6 Vehicles, the Lance
+  st_tech_arty, st_tech_walker 1      0: Ballistics, Walker Program not offered, nor what they open   live
+  st_tech_heli, st_tech_gunship 0     1: Rotor Flight, Gunship Armament offered                       live
+  st_tech_smoke, _reactive,    1      0: Smoke and Flares, Reactive Armour, Cage Armour not offered   live
+    _cage
+  st_tech_mines                1      0: no Mines research and nobody lays one (8.14)                 live
+  st_mine_cost                 60     credits a mine                                                  live
+  st_mine_max                  10     mines standing at once, a side                                  live
+  st_mine_damage               400    a mine's damage to the vehicle over it                          live
+  st_mine_see                  300    units from which the other side sees one                        live
+  st_mine_time                 2.5    seconds to lay or lift one                                      live
+  st_aa                        1      0: nothing locks on to a helicopter (8.15)                      live
+  st_tech_aa                   1      0: Anti-Air not offered                                         live
+  st_aa_heavy_lock             1.5    seconds the rocket launcher needs; 0: no lock                   live
+  st_aa_range                  6000   units a lock reaches                                            live
+  st_aa_lock_time              2.0    seconds an anti-air tower needs                                 live
+  st_aa_damage                 800    a missile's damage to a helicopter                              live
+  st_heli_flares               2      charges of flares a helicopter carries                          map
+  st_heli_flare_time           20     seconds for one to come back                                    map
+  h9_veh_shell_gib             1      mp.dll: whom a shell kills is blown apart (8.17); 0: any blast  live
   st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
   st_veh_scale                 4      more vehicles for each player tier                              live
   st_veh_queue                 3      orders a factory holds besides the one it builds (0 no limit)   live
@@ -3402,6 +3481,8 @@ countdown.
   st_menu_rate                 12     menu commands a player's game may send a second                 live
   st_map_pings                 4      pings a player may make on the map in ten seconds; 0 none        live
 
+  st_chat_sound                1      0: no chat sound of Strategy's own for anybody (18.10a)            map
+
 18.10b The world
   st_sandstorm_every           20     minutes between sandstorms (h9_weather_set sandstorm); 0 =      live
                                       the weather is left alone
@@ -3417,6 +3498,13 @@ countdown.
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
   cl_h9_st_radar               1      the top-right radar on or off (15.3)
   cl_h9_st_radar_range         4000   the radar's radius in units: 2000, 4000 or 8000
+  cl_h9_st_chatsound           1      a soft sound (sound\arp\ooc.wav) on another player's chat line, at most two a second; 2 team
+                                      chat only, 0 the game's own sound. The server's st_chat_sound 0 turns it off for all
+  cl_h9_st_chatsound_volume    0.5    how loud
+  cl_h9_st_uiscale             1      the size of the screens and the HUD (0.75 to 1.5)
+  cl_h9_shield                 1      the shells of combat shielding are drawn (10.3)
+  cl_h9_shield_own             1      one's own in first person, 0 to 2
+  cl_h9_veh_dust               2      what the wheels throw up (8.12)
   cl_h9_teamchat_global        1      global chat also shown in the team chat window, in team colours
   cl_h9_st_cam_pitch           60     the commander's view: degrees down, 90 straight down, 35 lowest (15.7)
   cl_h9_st_cam_dist            5000   the commander's view: the distance it starts at (800 to 14000)

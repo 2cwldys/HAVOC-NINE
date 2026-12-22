@@ -40,7 +40,7 @@ export function toJs(src) {
 }
 
 const R = toJs(fs.readFileSync(INC, "latin1"));
-const ALL = (1 << 14) - 2; // every research item done
+const ALL = (1 << 20) - 2; // every research item done
 const stock = (n) => { const d = new Array(R.ST_DES_CELLS).fill(0); assert.equal(R.St_StockDesign(n, d), 1); return d; };
 const design = (c, e, f, s, r, w1 = 0, w2 = 0, w3 = 0) => { const d = new Array(R.ST_DES_CELLS).fill(0); R.St_DesignSet(d, c, e, f, s, r, w1, w2, w3); return d; };
 
@@ -48,7 +48,8 @@ test("the include turns into JavaScript, every rule there", () => {
   for (const f of ["St_ChassisCost", "St_ChassisHull", "St_ChassisMaxWt", "St_ChassisTop", "St_ChassisSlot", "St_ChassisSlots", "St_ChassisPlates",
     "St_ChassisHeatOut", "St_ChassisBuild", "St_ChassisNeeds", "St_ChassisType", "St_ChassisCap", "St_ChassisTank", "St_EngineCostPct", "St_EnginePower",
     "St_EngineHeatPct", "St_EngineRearPct", "St_EngineStall", "St_EngineNeeds", "St_WeaponSize", "St_WeaponWeight", "St_WeaponCost", "St_WeaponHeat",
-    "St_WeaponNeeds", "St_DesignPlates", "St_DesignWeight", "St_DesignCost", "St_SpeedFactor", "St_DesignTop", "St_DesignHeat", "St_DesignHeatOut",
+    "St_WeaponNeeds", "St_PlateQuarters", "St_PlateCost", "St_PlateArmour", "St_PlateNeeds", "St_DefenceWeight", "St_DefenceCost", "St_DefenceNeeds",
+    "St_ChassisDefence", "St_DesignPlates", "St_DesignWeight", "St_DesignCost", "St_SpeedFactor", "St_DesignTop", "St_DesignHeat", "St_DesignHeatOut",
     "St_DesignOverheat", "St_DesignBuildSecs", "St_DesignArmour", "St_HasResearch", "St_DesignCheck", "St_DesignSame", "St_DesignChanges",
     "St_DesignCopy", "St_DesignSet", "St_StockDesign", "St_StockOf", "St_VehOverallCap", "St_VehCapOk", "St_QueueRoom", "St_BuildLeft", "St_BuildPct",
     "St_RequestWhy", "St_OpenBuyWhy", "St_OpenNeedsApproval", "St_VehListAllows", "St_VehKeyChassis", "St_RequestLives", "St_ReserveAllows", "St_RefitPrice", "St_RefitRefund", "St_RefitNeedsApproval", "St_RefitSecs", "St_RefitAllowed",
@@ -137,6 +138,30 @@ test("a design's checks (8.9.1 to 8.9.4, 8.9.8): weight, plates, slots, research
   assert.equal(R.St_DesignCost(dear), 1470);
   assert.equal(R.St_DesignWeight(dear), 37, "18.5 t");
   assert.equal(R.St_DesignCheck(dear, ALL, true, false), R.ST_DCHK_OK, "within the heavy chassis's 24 t");
+});
+
+test("the plates' kinds and the smoke (8.9.11): weight, cost, armour, research, and which chassis takes them", () => {
+  const d = stock(R.ST_STOCK_TANK);
+  d[R.ST_DES_ARMOUR] = R.ST_ARM_REACTIVE;
+  d[R.ST_DES_DEFENCE] = R.ST_DEF_SMOKE;
+  assert.equal(R.St_DesignWeight(d), 24, "9 plates at 0.75 t, 0.25 t over counted as a half, the weapons 4.5 t, the smoke 0.5 t");
+  assert.equal(R.St_DesignCost(d), 826 + 90 + 60);
+  assert.equal(R.St_DesignArmour(d, 0), 600);
+  assert.equal(R.St_DesignCheck(d, ALL, true, false), R.ST_DCHK_OK);
+  assert.equal(R.St_DesignCheck(d, 1 << 6, true, false), R.ST_DCHK_RESEARCH);
+  assert.equal(R.St_DesignCheck(d, (1 << 6) | (1 << 16), true, false), R.ST_DCHK_RESEARCH, "the smoke's own research");
+  assert.equal(R.St_DesignCheck(d, (1 << 6) | (1 << 16) | (1 << 15), true, false), R.ST_DCHK_OK);
+  assert.equal(R.St_DesignCheck(d, ALL, false, false), R.ST_DCHK_CUSTOM);
+  d[R.ST_DES_ARMOUR] = R.ST_ARM_CAGE;
+  assert.equal(R.St_DesignWeight(d), 15);
+  assert.equal(R.St_DesignCost(d), 826 - 18 + 60);
+  assert.equal(R.St_DesignArmour(d, 0), 300, "a cage has half the points");
+  d[R.ST_DES_ARMOUR] = 3;
+  assert.equal(R.St_DesignCheck(d, ALL, true, false), R.ST_DCHK_PART);
+  assert.equal(R.St_ChassisDefence(R.ST_CH_TRANSPORT), false, "a helicopter has its flares");
+  const w = stock(R.ST_STOCK_WALKER);
+  w[R.ST_DES_ARMOUR] = R.ST_ARM_CAGE;
+  assert.equal(R.St_DesignCheck(w, ALL, true, false), R.ST_DCHK_PART);
 });
 
 test("build time (8.9.1): the chassis's, plus st_veh_build_slot a filled slot", () => {
@@ -275,7 +300,7 @@ test("refits (8.9.9): the difference, approval only for a dearer one, half back 
   assert.equal(R.St_RefitAllowed(tank, [...tank]), false);
   const odd = [...tank];
   odd[R.ST_DES_ARMOUR] = 1;
-  assert.equal(R.St_DesignCheck(odd, 0x3fff, true, false), R.ST_DCHK_PART, "no such armour type yet");
+  assert.equal(R.St_DesignCheck(odd, 0x3fff, true, false), R.ST_DCHK_RESEARCH, "the reactive plates' research");
   assert.equal(R.St_RefitAllowed(tank, up), true);
   assert.equal(R.St_RefitAllowed(tank, light), false, "another chassis");
   assert.equal(R.St_RefitAllowed(tank, tank), false, "the same design");

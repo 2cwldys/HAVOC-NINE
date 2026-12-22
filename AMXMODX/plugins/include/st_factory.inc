@@ -12,7 +12,7 @@
  * power in percent (Standard 100). The research items are st_kits.inc's ST_RES_* numbers, a side's finished ones a mask (bit item).
  *
  * A DESIGN is ST_DES_CELLS integers: chassis, engine, plates front, side, rear, weapons in slots 1 to 3 (ST_WP_*, 0 an empty slot), the
- * defence part, the armour type (0 none, plain plates) and the look (0 the stock model; st_vmod's list): the look is no rule's business.
+ * defence part (ST_DEF_*, 0 none), the armour type (ST_ARM_*, 0 plain plates) and the look (0 the stock model; st_vmod's list): the look is no rule's business.
  * The sheet's numbers are first guesses (8.9: all numbers are first guesses); a change here is a change of the rules sheet.
  *
  * GPLv3, as the rest of the plugins (LICENSE.md).
@@ -79,9 +79,20 @@
 #define ST_FRES_GUNSHIP    10
 #define ST_FRES_ENERGY     11
 #define ST_FRES_HULL       13   // Heavy Hull: the heavy tank
+#define ST_FRES_SMOKE      15   // Smoke and Flares
+#define ST_FRES_REACTIVE   16
+#define ST_FRES_CAGE       17
 
-// One plate (st_plate_weight 0.5 t, st_plate_cost 10, st_plate_armour 150).
-#define ST_PLATE_WEIGHT    1
+// The defence parts and the plates' kinds (8.9.11): the numbers reTS's "plating" key takes.
+#define ST_DEF_SMOKE       1    // smoke launchers: two charges, back at the depot
+#define ST_DEFENCES        1
+#define ST_SMOKE_CHARGES   2
+#define ST_ARM_PLAIN       0
+#define ST_ARM_REACTIVE    1    // a facing takes most of the first rocket
+#define ST_ARM_CAGE        2    // light bars: some of every rocket
+#define ST_ARMOURS         2
+
+// One plain plate (0.5 t); St_PlateQuarters, St_PlateCost and St_PlateArmour have the other kinds'.
 #define ST_PLATE_COST      10
 #define ST_PLATE_ARMOUR    150
 
@@ -685,6 +696,90 @@ stock St_WeaponNeeds(w)
 	return 0;
 }
 
+/// A plate's weight by its kind, in QUARTER-tons: plain 0.5 t, reactive 0.75 t, cage 0.25 t.
+stock St_PlateQuarters(k)
+{
+	if (k == ST_ARM_REACTIVE)
+	{
+		return 3;
+	}
+	if (k == ST_ARM_CAGE)
+	{
+		return 1;
+	}
+	return 2;
+}
+
+stock St_PlateCost(k)
+{
+	if (k == ST_ARM_REACTIVE)
+	{
+		return 20;
+	}
+	if (k == ST_ARM_CAGE)
+	{
+		return 8;
+	}
+	return ST_PLATE_COST;
+}
+
+/// The armour points of one plate.
+stock St_PlateArmour(k)
+{
+	if (k == ST_ARM_CAGE)
+	{
+		return 75;
+	}
+	return ST_PLATE_ARMOUR;
+}
+
+stock St_PlateNeeds(k)
+{
+	if (k == ST_ARM_REACTIVE)
+	{
+		return ST_FRES_REACTIVE;
+	}
+	if (k == ST_ARM_CAGE)
+	{
+		return ST_FRES_CAGE;
+	}
+	return 0;
+}
+
+/// A defence part's weight in half-tons.
+stock St_DefenceWeight(p)
+{
+	if (p == ST_DEF_SMOKE)
+	{
+		return 1;
+	}
+	return 0;
+}
+
+stock St_DefenceCost(p)
+{
+	if (p == ST_DEF_SMOKE)
+	{
+		return 60;
+	}
+	return 0;
+}
+
+stock St_DefenceNeeds(p)
+{
+	if (p == ST_DEF_SMOKE)
+	{
+		return ST_FRES_SMOKE;
+	}
+	return 0;
+}
+
+/// Whether a chassis takes defence parts: the helicopters carry their flares already, the walker is as it is.
+stock bool:St_ChassisDefence(c)
+{
+	return c != ST_CH_WALKER && c != ST_CH_TRANSPORT && c != ST_CH_GUNSHIP;
+}
+
 /* ---- a design --------------------------------------------------------------------------------------------------------- */
 
 /// The plates a design carries in all: the sides count twice (8.9.3).
@@ -693,10 +788,13 @@ stock St_DesignPlates(const d[])
 	return d[ST_DES_FRONT] + 2 * d[ST_DES_SIDE] + d[ST_DES_REAR];
 }
 
-/// What a design weighs, in half-tons: its weapons and its plates (the engine is part of the chassis).
+/// What a design weighs, in half-tons: its weapons, its defence part and its plates, a quarter-ton over counted as a half (the engine is
+/// part of the chassis).
 stock St_DesignWeight(const d[])
 {
-	new wt = St_DesignPlates(d) * ST_PLATE_WEIGHT;
+	new quarters = St_DesignPlates(d) * St_PlateQuarters(d[ST_DES_ARMOUR]);
+	new wt = (quarters + 1) / 2;
+	wt += St_DefenceWeight(d[ST_DES_DEFENCE]);
 	for (new s = 0; s < ST_SLOTS_MAX; s++)
 	{
 		wt += St_WeaponWeight(d[ST_DES_W1 + s]);
@@ -718,7 +816,7 @@ stock St_DesignCost(const d[])
 	{
 		cost += St_WeaponCost(d[ST_DES_W1 + s]);
 	}
-	return cost + St_DesignPlates(d) * ST_PLATE_COST;
+	return cost + St_DefenceCost(d[ST_DES_DEFENCE]) + St_DesignPlates(d) * St_PlateCost(d[ST_DES_ARMOUR]);
 }
 
 /// The speed factor in thousandths: power x (1.25 - 0.5 x load), kept between 0.4 and 1.15 (8.9.2). Load is the weight over the most.
@@ -803,15 +901,16 @@ stock St_DesignBuildSecs(const d[], slotsecs)
 /// The armour on a facing (0 front, 1 side, 2 rear), points.
 stock St_DesignArmour(const d[], facing)
 {
+	new points = St_PlateArmour(d[ST_DES_ARMOUR]);
 	if (facing == 0)
 	{
-		return d[ST_DES_FRONT] * ST_PLATE_ARMOUR;
+		return d[ST_DES_FRONT] * points;
 	}
 	if (facing == 1)
 	{
-		return d[ST_DES_SIDE] * ST_PLATE_ARMOUR;
+		return d[ST_DES_SIDE] * points;
 	}
-	return d[ST_DES_REAR] * ST_PLATE_ARMOUR;
+	return d[ST_DES_REAR] * points;
 }
 
 /// Whether a side's research mask has an item (0: always).
@@ -835,7 +934,7 @@ stock bool:St_HasResearch(mask, item)
 #define ST_DCHK_RESEARCH    7    // a part's research is not finished
 #define ST_DCHK_CUSTOM      8    // st_veh_custom 0 and it is not a stock design
 #define ST_DCHK_MAP         9    // a saved design of a chassis the map does not offer (st_veh_allow): shown as unavailable, never deleted
-#define ST_DCHK_PART        10   // no such defence part or armour type
+#define ST_DCHK_PART        10   // no such defence part or armour type, or not on that chassis
 #define ST_DCHK_COUNT       11
 
 /*
@@ -859,9 +958,13 @@ stock St_DesignCheck(const d[], mask, bool:custom, bool:isstock)
 	{
 		return ST_DCHK_SLOT; // the walker is the stock Walker alone: its own arms, no plates, no engine to choose (8.9.4)
 	}
-	if (d[ST_DES_DEFENCE] != 0 || d[ST_DES_ARMOUR] != 0)
+	if (d[ST_DES_DEFENCE] < 0 || d[ST_DES_DEFENCE] > ST_DEFENCES || d[ST_DES_ARMOUR] < 0 || d[ST_DES_ARMOUR] > ST_ARMOURS)
 	{
-		return ST_DCHK_PART; // none is built yet: the cells wait for their research
+		return ST_DCHK_PART;
+	}
+	if ((d[ST_DES_DEFENCE] != 0 && !St_ChassisDefence(c)) || (d[ST_DES_ARMOUR] != 0 && St_ChassisPlates(c) == 0))
+	{
+		return ST_DCHK_PART;
 	}
 	new most = St_ChassisPlates(c);
 	for (new f = ST_DES_FRONT; f <= ST_DES_REAR; f++)
@@ -910,6 +1013,10 @@ stock St_DesignCheck(const d[], mask, bool:custom, bool:isstock)
 		{
 			return ST_DCHK_RESEARCH;
 		}
+	}
+	if (!St_HasResearch(mask, St_DefenceNeeds(d[ST_DES_DEFENCE])) || !St_HasResearch(mask, St_PlateNeeds(d[ST_DES_ARMOUR])))
+	{
+		return ST_DCHK_RESEARCH;
 	}
 	if (!custom && !isstock)
 	{

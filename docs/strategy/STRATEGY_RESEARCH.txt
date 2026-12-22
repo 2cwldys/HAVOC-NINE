@@ -1,4 +1,4 @@
-STRATEGY RESEARCH TREE -- the 13 items, what each unlocks, and which the lab offers today
+STRATEGY RESEARCH TREE -- the 19 items, what each unlocks, and which the lab offers today
 ==========================================================================================
 
 For commanders and admins. The Research Lab and the research menu are described in STRATEGY_COMMANDER.txt; what the vehicles
@@ -26,26 +26,28 @@ How research works.
   5   Reinforced Barricades   wall sections (and gates, not built); +50% health for all   250    60  --      yes
                               barricades
   6   Heavy Chassis           the light and medium tank chassis                           700   120  --      yes
-  7   Ballistics              self-propelled artillery                                    600   120  6*      NO
-  8   Walker Program          the Mech walker                                             800   150  6*      NO
-  9   Rotor Flight            the Helipad and the transport helicopter                    900   150  Fact.*  NO
-  10  Gunship Armament        the gunship                                                 900   150  9*      NO
+  7   Ballistics              self-propelled artillery                                    600   120  6       yes
+  8   Walker Program          the Mech walker                                             800   150  6       yes
+  9   Rotor Flight            the Helipad and the transport helicopter                    900   150  --      not yet
+  10  Gunship Armament        the gunship                                                 900   150  9       not yet
   11  Energy Weapons          the laser rifle for Assault and Recon; the Fusion cell      600   120  2       yes
                               engine
   12  Orbital Lance           the commander's laser barrage                              1200   180  11      yes
   13  Heavy Hull              the heavy tank chassis                                      500    90  6       yes
-  14  Combat Shielding        the shield as a gadget for every class (not yet run live)   1500   240  11      yes
+  14  Combat Shielding        the shield as a gadget for every class                      1500   240  11      yes
+  15  Smoke and Flares        the vehicles' smoke launchers                               400    90  3       yes
+  16  Reactive Armour         reactive plates                                             500    90  4       yes
+  17  Cage Armour             cage plates                                                 250    60  3       yes
+  18  Mines                   the Combat Engineer's anti-tank mines                       400    90  4       yes
+  19  Anti-Air                the rocket launcher's lock on helicopters                   400    90  3       not yet
 
-* From the rules sheet: the building plugin does not list items 7 to 10 at all yet (see the notes).
-
-The whole tree costs 9,400 credits. A side has to choose an order: armour, air or infantry.
+The whole tree costs 11,350 credits. A side has to choose an order: armour, air or infantry.
 
 Notes on the table.
- * The rules sheet lists Ballistics as needing 6, Walker Program as needing 6, Rotor Flight as needing the Vehicle Factory,
-   Gunship Armament as needing 9; in this build items 7 to 10 are marked "not in this milestone" in the research table, so the
-   Research Lab does NOT list them. A side therefore cannot yet research Ballistics, Walker Program, Rotor Flight or Gunship
-   Armament through play. The factory still gates artillery and the walker on them. To test them, an admin grants the research:
-   amx_st_research <1|2> <item> [1|0]. This is the biggest gap in the tree today.
+ * Rotor Flight and Gunship Armament are off (st_tech_heli 0, st_tech_gunship 0) until the Helipad can order a helicopter, and
+   Anti-Air with them. An admin can grant any item: amx_st_research <1|2> <item> [1|0].
+ * Items 7 to 10 and 14 to 19 have a cvar each, st_tech_ and arty, walker, heli, gunship, shield, smoke, reactive, cage, mines, aa.
+   At 0 the lab does not offer the item, and the designer and the Build tab do not show what only it opens.
  * Item 12 needs item 11 (not the Radar Mast, which is NOT BUILT).
  * Which kit options a research item opens is in STRATEGY.txt 10.2 and the LOADOUT tab greys each locked option with what it needs.
  * Timing from the rules sheet's sums: with the usual opening, the first tank at about minute 9 to 11 and the Lance at about
@@ -60,8 +62,12 @@ What each item does in practice.
  * HEAVY CHASSIS is the gateway to tanks and is the first big spend. HEAVY HULL adds the heavy tank.
  * COMBAT SHIELDING is the dearest item. It lets every class carry a shield in place of its gadget: 150 points of damage taken,
    75 credits from the pool at each spawn with it. It is worth it for a rich side late in the match.
+ * BALLISTICS and the WALKER PROGRAM open the artillery and the Mech walker at the factory.
+ * SMOKE AND FLARES: two charges of smoke for a designed vehicle. They hide it from towers and AI guns and shake off a missile.
+ * REACTIVE ARMOUR takes 60% off the first rocket on each side of the vehicle, CAGE ARMOUR 40% off every one while it stands.
+ * MINES: 400 damage to the vehicle that drives over one. 60 credits each, 10 a side.
  * ENERGY WEAPONS gives the laser rifle and a hotter engine; it is the step to the Orbital Lance.
  * ORBITAL LANCE: see STRATEGY_COMMANDER.txt. 600 credits a shot with a 240-second cooldown.
 
-Admin and testing: amx_st_research <1|2> <item 1-14|all> [1|0] marks research finished or not for a side (ADMIN_CFG). amx_st_kit
+Admin and testing: amx_st_research <1|2> <item 1-19|all> [1|0] marks research finished or not for a side (ADMIN_CFG). amx_st_kit
 shows each side's research. The research cvars are st_research_refund (1.0) and st_research_refund_partial (0.5).

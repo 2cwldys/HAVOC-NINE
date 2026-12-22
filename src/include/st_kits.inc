@@ -61,7 +61,12 @@
 #define ST_RES_LANCE         12
 #define ST_RES_HEAVY_HULL    13
 #define ST_RES_SHIELD        14
-#define ST_RES_COUNT         14
+#define ST_RES_SMOKE         15   // Smoke and Flares: the designer's smoke launchers (8.9.11)
+#define ST_RES_REACTIVE      16   // Reactive Armour
+#define ST_RES_CAGE          17   // Cage Armour
+#define ST_RES_MINES         18   // Mines (st_mines)
+#define ST_RES_ANTIAIR       19   // Anti-Air
+#define ST_RES_COUNT         19
 
 // The columns of a row.
 #define ST_KF_CLASS   0

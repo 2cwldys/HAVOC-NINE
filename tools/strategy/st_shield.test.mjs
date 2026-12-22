@@ -62,7 +62,7 @@ test("the research has the same number, name and price wherever it is written", 
   assert.equal(names(build)[14], '"Combat Shielding"');
   const row = (k) => build.match(new RegExp(`g_res_${k}\\[[^\\]]*\\] = \\{([^}]*)\\}`))[1].split(",").map(Number);
   assert.deepEqual([row("cost")[14], row("time")[14], row("need")[14]], [1500, 240, 11]);
-  assert.equal(row("cost").reduce((a, b) => a + b), 9400, "the docs' total");
+  assert.equal(row("cost").reduce((a, b) => a + b), 11350, "the docs' total");
   assert.ok(load.indexOf('"st_shield_", 10') < load.indexOf('equal(name, "st_", 3)'), "the filter's shield branch comes before the catch-all");
 });
 

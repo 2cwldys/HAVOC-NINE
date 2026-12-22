@@ -195,16 +195,19 @@ new g_ad_kind[SB_ADOPT_MAX];
 new g_ad_side[SB_ADOPT_MAX];
 new g_ad_handle[SB_ADOPT_MAX];
 
-// RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. M1 offers items 1-5 and 11;
-// the rest wait for the vehicles (need -1 here). What is finished is st_loadout's to keep (st_research_set).
-#define SB_RES_ITEMS 14
+// RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. What is finished is st_loadout's to
+// keep (st_research_set). An item with a cvar in g_res_cvar is offered while that is not 0 (14, 18 and 19: their plugins register them).
+#define SB_RES_ITEMS 19
 new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
-	"Orbital Lance", "Heavy Hull", "Combat Shielding" };
-new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500, 1500 };
-new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90, 240 };
+	"Orbital Lance", "Heavy Hull", "Combat Shielding",
+	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air" };
+new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500, 1500, 400, 500, 250, 400, 400 };
+new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90, 240, 90, 90, 60, 90, 90 };
 // M3: Heavy Chassis and Heavy Hull (the tanks); M4: Orbital Lance after Energy Weapons (st_lance.amxx; the Radar Mast is not built yet)
-new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 2, 11, 6, 11 };
+new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, 6, 6, 0, 9, 2, 11, 6, 11, 3, 4, 3, 4, 3 };
+new const g_res_cvar[SB_RES_ITEMS + 1][] = { "", "", "", "", "", "", "", "st_tech_arty", "st_tech_walker", "st_tech_heli", "st_tech_gunship", "",
+	"", "", "st_tech_shield", "st_tech_smoke", "st_tech_reactive", "st_tech_cage", "st_tech_mines", "st_tech_aa" };
 new g_res_item[3];
 new g_res_work[3];
 new g_res_full[3];
@@ -510,6 +513,13 @@ public plugin_init()
 	g_cv_bar_enemy    = register_cvar("st_barracks_enemy",        "300");    // a barracks takes nobody while an enemy is this close
 	g_cv_res_refund   = register_cvar("st_research_refund",       "1.0");    // a cancelled research item before progress gives this back
 	g_cv_res_partial  = register_cvar("st_research_refund_partial", "0.5");  // and after
+	register_cvar("st_tech_arty",     "1");   // research 7, Ballistics: 0 not offered in the Lab, and what only it opens is gone
+	register_cvar("st_tech_walker",   "1");   // 8, Walker Program
+	register_cvar("st_tech_heli",     "0");   // 9, Rotor Flight: 0 until the Helipad can order a helicopter
+	register_cvar("st_tech_gunship",  "0");   // 10, Gunship Armament: the same
+	register_cvar("st_tech_smoke",    "1");   // 15, Smoke and Flares
+	register_cvar("st_tech_reactive", "1");   // 16, Reactive Armour
+	register_cvar("st_tech_cage",     "1");   // 17, Cage Armour
 	g_cv_bar_res_hp   = register_cvar("st_barricade_research_hp", "0.5");    // Reinforced Barricades: this much more health
 	g_cv_demo_fuse    = register_cvar("st_demo_fuse",             "8");      // seconds on a demolition charge
 	g_cv_ai_charge    = register_cvar("st_ai_charge_gap",         "40");     // seconds between two charges of one AI soldier; 0 none
@@ -3940,7 +3950,7 @@ public cmd_research(id)
 	return PLUGIN_HANDLED;
 }
 
-/// The commander's research menu: each item M1 offers, its cost and time, done, under way or what it needs; and cancelling.
+/// The commander's research menu: the first seven items not done, their cost and time, under way or what they need; and cancelling.
 research_menu(id)
 {
 	// st-window: fallback -- a non-commander's research list (the window's Research tab is the commander's); the commander's .research opens the tab (cmd_research)
@@ -3965,18 +3975,14 @@ research_menu(id)
 	for (new item = 1; item <= SB_RES_ITEMS && key <= 7; item++)
 	{
 		new need = res_need(item);
-		if (need < 0)
+		if (need < 0 || st_research_done(side, item))
 		{
-			continue;   // not in this milestone
+			continue;   // seven rows: what is done makes room for what is next
 		}
 		g_res_keys[id][key] = item;
 		new state_text[40];
 		new bool:may = false;
-		if (st_research_done(side, item))
-		{
-			copy(state_text, charsmax(state_text), "done");
-		}
-		else if (g_res_item[side] == item)
+		if (g_res_item[side] == item)
 		{
 			formatex(state_text, charsmax(state_text), "%d%%%s", St_CapPercent(g_res_work[side], g_res_full[side]), lab ? "" : ", paused");
 		}
@@ -4048,10 +4054,14 @@ research_cancel(id, side)
 	return back;
 }
 
-/// What an item needs first: 0 nothing, -1 not offered here (combat shielding without st_shield, or with st_tech_shield 0).
+/// What an item needs first: 0 nothing, -1 not offered here (its st_tech_ cvar 0, or its plugin not loaded).
 res_need(item)
 {
-	if (item == 14 && (!cvar_exists("st_tech_shield") || get_cvar_num("st_tech_shield") == 0))
+	if (item == ST_RES_ANTIAIR && res_need(9) < 0 && res_need(10) < 0)
+	{
+		return -1;   // no helicopter to shoot at
+	}
+	if (g_res_cvar[item][0] && (!cvar_exists(g_res_cvar[item]) || get_cvar_num(g_res_cvar[item]) == 0))
 	{
 		return -1;
 	}

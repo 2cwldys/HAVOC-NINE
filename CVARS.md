@@ -218,7 +218,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gore_bodyblood` | `1` | blood on bodies at all (1): where they were hit, splashed on bystanders, on boots and on your own hands, in both renderers; 0 none, the pools, sprays and prints stay | client library |
 | `cl_h9_gore_dm` | `50` | how long the blood lasts on a map of TS's own deathmatch (its name begins ts_), in percent of its time elsewhere (50: marks and pools 22 seconds, lumps 15). | client library |
 | `cl_h9_gore_footprints` | `1` | feet that stepped in blood leave prints, left and right, each fainter than the last, for about 22 steps in the blood's own colour (1); running smears them, crouching keeps them | client library |
-| `cl_h9_gore_gibscale` | `0.5` | the size of a burst head's gibs (1: Half-Life's own) | client library |
+| `cl_h9_gore_gibscale` | `0.5` | the size of those gibs (0.5; 1 as Half-Life has them). | client library |
 | `cl_h9_gore_hands` | `1` | blood on your own first-person hands (1). | client library |
 | `cl_h9_gore_headgibs` | `8` | the gibs a burst head throws besides its own pieces (8): a skull, bones and meat. | client library |
 | `cl_h9_gore_log` | `0` | each of its messages in the console (0) | client library |
@@ -272,8 +272,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_rankwin` | `1` | a recruiter's "Ranks and promotion" as a window (1), where the server has it (arp_h9_ranks_window); 0: its menu, as with h9_customvgui 0. | client library |
 | `cl_h9_rarity_sheen` | `1` | a rolled weapon's brief pass of light in its grade's colour, now and then (0 none, up to 3 stronger) | client library |
 | `cl_h9_scoreboard_scroll` | `1` | a scoreboard column too long for the board even at its shortest rows scrolls (1): the mouse wheel, or PgUp/PgDn, while the board is held open -- the column under the pointer, | client library |
-| `cl_h9_shield` | `1` | H9: the shells of combat shielding are drawn | client library |
-| `cl_h9_shield_own` | `1` | H9: how strongly I see my own in first person (0 to 2) | client library |
+| `cl_h9_shield` | `1` | combat shielding: 1 the shells round players are drawn, 0 not. | client library |
+| `cl_h9_shield_own` | `1` | how strongly you see your own shell in first person (1); 0 the weapon bar's figure alone. | client library |
 | `cl_h9_shiptravel` | `1` | your game goes along when the ship you are aboard flies to another server or to open space (1); 0: it stays on this server | client library |
 | `cl_h9_shovepose` | `1` | a shove or a press (h9_shovemod) moves the player's arms, in your own view and on every player you see (1); 0: no arm moves for either. | client library |
 | `cl_h9_show_reinforce` | `1` | the line that counts down this side's next respawn wave (1); 0 hides it, whatever the server's tsm_show_reinforce says | client library |
@@ -282,6 +282,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_cam_edge` | `1` | the commander's view: 1 the cursor at the screen's edge pans; 0 not. | client library |
 | `cl_h9_st_cam_pitch` | `60` | Strategy's commander's view: how far down the camera looks (60; 90 straight down). | client library |
 | `cl_h9_st_cam_speed` | `1` | the commander's view: how fast it pans (1). | client library |
+| `cl_h9_st_chatsound` | `1` | Strategy: a soft sound when another player writes in chat (1); 2 for team chat only; 0 the game's own sound. | client library |
+| `cl_h9_st_chatsound_volume` | `0.5` | how loud it is (0.5). | client library |
 | `cl_h9_st_markers` | `1` | Strategy's world markers, 1 the glow and the icons, 2 the icons alone, 0 off | client library |
 | `cl_h9_st_notices` | `1` | Strategy's notices as popups (1): the side's news (a vehicle or building lost, a zone taken, research done, the commander, the Lance...) as toasts under the radar at the | client library |
 | `cl_h9_st_notices_max` | `3` | the notices on show at once (3); more wait in one "more notices" toast and the history. | client library |
@@ -291,7 +293,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
 | `cl_h9_st_ui` | `1` | (no description yet) | client library |
-| `cl_h9_st_uiscale` | `1` | (no description yet) | client library |
+| `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
 | `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |
 | `cl_h9_teamchat` | `1` | the team chat window (1): say_team in a window of its own, a copy of ARP's OOC panel (its size is cl_h9_arphud_ooc_wide, _lines and _msglines), titled [TEAM]; your say_team | client library |
 | `cl_h9_teamchat_global` | `1` | 1: global chat is shown in the team chat window too, "[ALL]" before it, each name in its team's colour, and not in the chat area; 0: the window holds team chat only and global | client library |
@@ -315,7 +317,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_uinfo_pack` | `1` | 1 (default): H9's one-flag userinfo keys (_h9corpse, _h9wx, _msabil, ...) go to a server that reads it as ONE key, _h9f, which leaves room in the userinfo for TS's team key; 0 sends | client library |
 | `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
 | `cl_h9_veh_debug` | `0` | Strategy's vehicles: 1 writes the state of the driver's prediction on his HUD. | client library |
-| `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view and dust at speed: 1 on, 0 off. | client library |
+| `cl_h9_veh_dust` | `2` | what a vehicle's wheels and tracks throw up: snow, sand or dirt in the ground's own colour, spray on wet ground (2); 1 half as much, 0 none. | client library |
+| `cl_h9_veh_fx` | `1` | exhaust from every vehicle in view, and what its wheels throw up: 1 on, 0 off. | client library |
 | `cl_h9_veh_hud` | `1` | the vehicle crew's HUD (hull, armour by facing, guns, seats, the crosshair and where the gun points): 1 on, 0 off. | client library |
 | `cl_h9_veh_lerp` | `1` | Strategy's vehicles: 1 another player's vehicle is drawn between its packets, so that it moves evenly; 0 where the last packet had it. | client library |
 | `cl_h9_veh_marks` | `1` | Strategy's vehicles: 1 track and tyre marks on the ground behind every vehicle in view (a tank's links, the wheels' ribbons), 0 none. | client library |
@@ -419,6 +422,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
 | `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks (STRATEGY.txt 8.10.10) | server library |
 | `h9_veh_pilot_debug` | `0` | 1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console | server library |
+| `h9_veh_shell_gib` | `1` | a tank's or artillery's shell blows apart whom it strikes and kills, and most of those beside it; a rocket whom it strikes (docs\STRATEGY.txt 8.17); 0 as any blast | server library |
 | `mp_flashlight` | `0` | the L key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
 | `mp_racelaps` | `0` | laps of a race; 0: what the map says (its race_rules entity) | server library |
@@ -632,6 +636,21 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_weather_region` | (empty) | the place: a country ("DE") or a climate ("desert", "cold south"; both are in configs\h9_weather_regions.ini). |
 | `h9_weather_stormramp` | `25` | seconds a Strategy map's sandstorm (an h9_st_ map in a match) takes to roll in and to pass |
 
+#### st_aa
+
+`src/st_aa.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_aa` | `1` | 0: nothing locks on to a helicopter (docs\STRATEGY.txt 8.15) |
+| `st_aa_damage` | `800` | a missile's damage to a helicopter |
+| `st_aa_heavy_lock` | `1.5` | seconds the rocket launcher needs to lock; 0: it has no lock |
+| `st_aa_lock_time` | `2.0` | seconds an anti-air tower needs |
+| `st_aa_range` | `6000` | units a lock reaches |
+| `st_heli_flare_time` | `20` | seconds for one to come back |
+| `st_heli_flares` | `2` | charges of flares a helicopter carries |
+| `st_tech_aa` | `1` | Anti-Air, once helicopters are offered |
+
 #### st_aicmdr
 
 `src/st_aicmdr.sma`. 8 cvars.
@@ -669,7 +688,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 58 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 65 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -715,6 +734,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_research_refund` | `1.0` | refund for research cancelled before it made progress |
 | `st_research_refund_partial` | `0.5` | refund for research cancelled after |
 | `st_start_barracks` | `1` | 1: each side starts with a free, finished barracks at its base |
+| `st_tech_arty` | `1` | the Lab offers Ballistics; 0: not, nor the artillery it opens (docs\STRATEGY.txt 7) |
+| `st_tech_cage` | `1` | Cage Armour and its plates |
+| `st_tech_gunship` | `0` | Gunship Armament, likewise |
+| `st_tech_heli` | `0` | Rotor Flight; 0 until the Helipad is there |
+| `st_tech_reactive` | `1` | Reactive Armour and its plates |
+| `st_tech_smoke` | `1` | Smoke and Flares and the smoke launchers |
+| `st_tech_walker` | `1` | Walker Program and the walker, likewise |
 | `st_tower_aim_time` | `0.5` | seconds from picking a target to the first round |
 | `st_tower_armour` | `0` | 1: tanks and other armour too |
 | `st_tower_classic` | `0` | 1: the old MG Tower (at once, every round true, men only, plain tracer) |
@@ -902,12 +928,26 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_menu_tap` | `0.3` | a press of E shorter than this is a tap (on a building, a frame or a node; on a teammate or a unit any press opens it) |
 | `st_menu_wrist` | `1` | 1: the wrist comes up with the window (h9_anim on for the map) |
 
-#### st_radar
+#### st_mines
 
-`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 12 cvars.
+`src/st_mines.sma`. Config: `ts_strategy.cfg`. 6 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_mine_cost` | `60` | The research and the mines; a mine's price, how many a side may have, its damage to the vehicle over it, the units the other side sees it from, the seconds to lay or lift one. |
+| `st_mine_damage` | `400` | damage to the vehicle over it |
+| `st_mine_max` | `10` | mines standing at once, a side |
+| `st_mine_see` | `300` | units from which the other side sees it |
+| `st_mine_time` | `2.5` | seconds to lay or lift one |
+| `st_tech_mines` | `1` | Mines (docs\STRATEGY.txt 8.14) |
+
+#### st_radar
+
+`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 13 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_chat_sound` | `1` | 0: players' games keep their chat sound (cl_h9_st_chatsound) off here |
 | `st_fog_strict` | `1` | 1: the commander's top-down view shows only the enemy players and vehicles his side has spotted; 0 shows all |
 | `st_markers_allow` | `1` | 1: the clients may draw the world markers; 0: the feed tells them not to |
 | `st_radar` | `1` | 1: st_radar.amxx feeds the clients' radar, world markers and team chat window (the message H9StRadar, to a game whose _h9st is 1); 0: nothing is sent |
@@ -945,7 +985,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_shield
 
-`src/st_shield.sma`. 7 cvars.
+`src/st_shield.sma`. Config: `ts_strategy.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -955,7 +995,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_shield_recharge` | `5` | points a second that come back; 0 never |
 | `st_shield_toggle` | `1.0` | seconds to switch it on or off |
 | `st_shield_wrist` | `1` | the left wrist comes up as it is switched |
-| `st_tech_shield` | `1` | combat shielding (docs\STRATEGY.txt 10.3; st_shield.amxx, not yet installed): 0, its research and its option are not there |
+| `st_tech_shield` | `1` | combat shielding (docs\STRATEGY.txt 10.3; st_shield.amxx): 0, its research and its option are not there |
 
 #### st_squads
 
@@ -972,27 +1012,6 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_squad_size` | `4` | soldiers a squad has (1 to 6) |
 | `st_squad_time` | `20` | seconds a squad trains at one Barracks |
 | `st_squads` | `1` | 1: the commander orders squads at the Barracks (docs\STRATEGY.txt 14.7); 0 none |
-
-#### st_supply
-
-`src/st_supply.sma`. 14 cvars.
-
-| Cvar | Default | What it does |
-|---|---|---|
-| `st_supply` | `0` | (no description yet) |
-| `st_supply_ai` | `1` | (no description yet) |
-| `st_supply_barracks_cap` | `30` | (no description yet) |
-| `st_supply_barracks_start` | `10` | (no description yet) |
-| `st_supply_charge_credits` | `0` | (no description yet) |
-| `st_supply_home_cap` | `200` | (no description yet) |
-| `st_supply_home_radius` | `2500` | (no description yet) |
-| `st_supply_home_start` | `60` | (no description yet) |
-| `st_supply_load_rate` | `10` | (no description yet) |
-| `st_supply_rate` | `12` | (no description yet) |
-| `st_supply_truck_cap` | `60` | (no description yet) |
-| `st_supply_truck_respawn` | `90` | (no description yet) |
-| `st_supply_truck_type` | `truck` | (no description yet) |
-| `st_supply_zone_pct` | `10` | (no description yet) |
 
 #### st_units
 

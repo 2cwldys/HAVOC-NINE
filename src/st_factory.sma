@@ -90,9 +90,12 @@ new const g_stock_name[ST_STOCKS + 1][] = { "", "Buggy", "APC", "Light tank", "T
 new const g_stock_key[ST_STOCKS + 1][] = { "", "buggy", "apc", "light", "tank", "heavy", "artillery", "transport", "gunship", "walker" };
 new const g_dchk[ST_DCHK_COUNT][] = { "it can be built", "no vehicle of that chassis yet", "no such engine", "too many plates on a facing",
 	"a weapon does not fit its slot", "no such weapon", "too heavy for the chassis", "its research is not finished",
-	"only the stock designs (st_veh_custom 0)", "this map does not offer that vehicle (st_veh_allow)", "no such defence part or armour" };
-new const g_res_short[14][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions", "Reinforced Barricades",
-	"Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons", "Orbital Lance", "Heavy Hull" };
+	"only the stock designs (st_veh_custom 0)", "this map does not offer that vehicle (st_veh_allow)", "that defence part or armour does not go on it" };
+new const g_res_short[18][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions", "Reinforced Barricades",
+	"Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons", "Orbital Lance", "Heavy Hull", "Combat Shielding",
+	"Smoke and Flares", "Reactive Armour", "Cage Armour" };
+new const g_def_name[ST_DEFENCES + 1][] = { "None", "Smoke launchers" };
+new const g_arm_name[ST_ARMOURS + 1][] = { "Plate", "Reactive plate", "Cage" };
 
 new bool:g_have_core = true;
 new g_maxplayers;
@@ -603,6 +606,10 @@ St_ChassisKey(c, out[], len)
 /// Whether the map offers a chassis to a side: its st_veh_allow1 / 2 when that is not empty, else st_veh_allow.
 bool:chassis_offered(side, c)
 {
+	if (!tech_offered(side, St_ChassisNeeds(c)))
+	{
+		return false;
+	}
 	new list[96];
 	if (side == 1 || side == 2)
 	{
@@ -1278,7 +1285,7 @@ wear_look(ent, const d[])
 	}
 }
 
-/// The design's string for st_vehicle_spawn (st_vehicles' keys: hull, plates, power, weight, maxweight, top, mounts, design).
+/// The design's string for st_vehicle_spawn (st_vehicles' keys: hull, plates, power, weight, maxweight, top, mounts, plating, decoys, design).
 design_keys(const d[], const name[], out[], len)
 {
 	new c = d[ST_DES_CHASSIS];
@@ -1286,11 +1293,11 @@ design_keys(const d[], const name[], out[], len)
 	copy(tag, charsmax(tag), name);
 	replace_all(tag, charsmax(tag), " ", "_");
 	// the engine's heat out, stall chance and throttle heat (8.9.2, 8.9.5): heatout in heat a second, stall in percent, throttle a factor
-	formatex(out, len, "hull %d plates %d %d %d power %.2f weight %.1f maxweight %.1f top %d heatout %.1f stall %d throttle %d mounts %d %d %d design %s",
+	formatex(out, len, "hull %d plates %d %d %d power %.2f weight %.1f maxweight %.1f top %d heatout %.1f stall %d throttle %d mounts %d %d %d plating %d decoys %d design %s",
 		St_ChassisHull(c), d[ST_DES_FRONT], d[ST_DES_SIDE], d[ST_DES_REAR], float(St_EnginePower(d[ST_DES_ENGINE])) / 100.0,
 		float(St_DesignWeight(d)) / 2.0, float(St_ChassisMaxWt(c)) / 2.0, St_ChassisTop(c), float(St_DesignHeatOut(d)) / 10.0,
 		St_EngineStall(d[ST_DES_ENGINE]), d[ST_DES_ENGINE] == ST_EN_PERFORMANCE ? 2 : 1,
-		mount_of(d, 1), mount_of(d, 2), mount_of(d, 3), tag);
+		mount_of(d, 1), mount_of(d, 2), mount_of(d, 3), d[ST_DES_ARMOUR], d[ST_DES_DEFENCE] == ST_DEF_SMOKE ? ST_SMOKE_CHARGES : 0, tag);
 }
 
 type_name(const d[], out[], len)
@@ -2751,7 +2758,7 @@ designer_open(id, bool:keep)
 		{
 			need = St_WeaponNeeds(d[ST_DES_W1 + sl]);
 		}
-		len += formatex(text[len], charsmax(text) - len, "\rIt needs %s.^n^n", (need > 0 && need <= 13) ? g_res_short[need] : "research");
+		len += formatex(text[len], charsmax(text) - len, "\rIt needs %s.^n^n", (need > 0 && need < sizeof g_res_short) ? g_res_short[need] : "research");
 	}
 	else
 	{
@@ -2947,6 +2954,24 @@ des_need(mask, item)
 	return (item > 0 && item < sizeof g_res_short && !St_HasResearch(mask, item)) ? item : 0;
 }
 
+/// Whether a part's research is offered (st_build's st_tech_ cvars) or done all the same: a part without it is not shown.
+bool:tech_offered(side, item)
+{
+	new key[24];
+	switch (item)
+	{
+		case ST_FRES_BALLISTICS: key = "st_tech_arty";
+		case ST_FRES_WALKER: key = "st_tech_walker";
+		case ST_FRES_ROTOR: key = "st_tech_heli";
+		case ST_FRES_GUNSHIP: key = "st_tech_gunship";
+		case ST_FRES_SMOKE: key = "st_tech_smoke";
+		case ST_FRES_REACTIVE: key = "st_tech_reactive";
+		case ST_FRES_CAGE: key = "st_tech_cage";
+		default: return true;
+	}
+	return !cvar_exists(key) || get_cvar_num(key) != 0 || ((side == 1 || side == 2) && St_HasResearch(st_research_mask(side), item));
+}
+
 /// Everything a design is made of, as data: the client works out the figures of a changed design from these.
 des_parts(id, side)
 {
@@ -3011,17 +3036,46 @@ des_parts(id, side)
 		write_string(g_res_short[need]);
 		message_end();
 	}
-	// the defence parts and armour types: none but the plain ones yet, so the window shows neither slot
-	for (new g = DZ_G_DEFENCE; g <= DZ_G_ARMOUR; g++)
+	new on = 0;
+	for (new c = 1; c <= ST_CHASSIS; c++)
 	{
-		des_part(id, g, 0, 0);
+		if (St_ChassisDefence(c))
+		{
+			on |= 1 << c;
+		}
+	}
+	for (new p = 0; p <= ST_DEFENCES; p++)
+	{
+		if (!tech_offered(side, St_DefenceNeeds(p)))
+		{
+			continue;
+		}
+		need = des_need(mask, St_DefenceNeeds(p));
+		des_part(id, DZ_G_DEFENCE, p, need ? 1 : 0);
 		write_byte(0);
+		write_short(St_DefenceCost(p));
+		write_byte(St_DefenceWeight(p));
 		write_short(0);
+		write_short(p ? on : 0xFFFF);
+		write_string(g_def_name[p]);
+		write_string(g_res_short[need]);
+		message_end();
+	}
+	for (new k = 0; k <= ST_ARMOURS; k++)
+	{
+		if (!tech_offered(side, St_PlateNeeds(k)))
+		{
+			continue;
+		}
+		need = des_need(mask, St_PlateNeeds(k));
+		des_part(id, DZ_G_ARMOUR, k, need ? 1 : 0);
 		write_byte(0);
-		write_short(0);
+		write_short(St_PlateCost(k));
+		write_byte(St_PlateQuarters(k));   // one plate's quarter-tons and points
+		write_short(St_PlateArmour(k));
 		write_short(0xFFFF);
-		write_string(g == DZ_G_DEFENCE ? "None" : "Plate");
-		write_string("");
+		write_string(g_arm_name[k]);
+		write_string(g_res_short[need]);
 		message_end();
 	}
 	new type, name[SF_NAME], path[96];

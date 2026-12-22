@@ -19,7 +19,7 @@
  *                                                          An enemy building or truck seen so is known to the side for the match.
  *
  * THE MESSAGE H9StRadar (registered here, size -1); byte 0 the op; coordinates whole units in a short, never write_coord:
- *   1 HELLO   byte version (1), byte flags (1 on, 2 radar, 4 markers), byte the player's side, byte st_spot_hold
+ *   1 HELLO   byte version (1), byte flags (1 on, 2 radar, 4 markers, 8 no ping for chat), byte the player's side, byte st_spot_hold
  *   2 ZONES   byte n, n x { byte zone, byte letter, short x, short y, short z, short radius }
  *   3 ZSTATE  byte n, n x { byte zone, byte owner | taker << 2 | base << 4 | 64 defended, byte progress (0-100, 255 unknown), byte defenders }
  *   4 NODES   byte n, n x { byte node, short x, short y, short z, byte zone, byte home }
@@ -105,6 +105,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define FLAG_ON        1
 #define FLAG_RADAR     2
 #define FLAG_MARKERS   4
+#define FLAG_QUIETCHAT 8
 #define UNIT_MATE      0
 #define UNIT_ENEMY     1
 #define UNIT_VEHICLE   2
@@ -130,7 +131,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define TASK_JOIN      83200  // + player
 
 new g_msg;
-new g_cv_on, g_cv_rate, g_cv_spot_range, g_cv_spot_hold, g_cv_spot_rate, g_cv_send_range, g_cv_markers, g_cv_radar;
+new g_cv_on, g_cv_rate, g_cv_spot_range, g_cv_spot_hold, g_cv_spot_rate, g_cv_send_range, g_cv_markers, g_cv_radar, g_cv_chat_sound;
 new bool:g_feed[MAX_SLOTS];        // this player gets the feed (human, _h9st 1, told HELLO)
 new g_side[MAX_SLOTS];             // the side he was last told
 new Float:g_seen[MAX_SLOTS];       // when an enemy was last seen by the other side; -1 never
@@ -192,6 +193,7 @@ public plugin_init()
 	g_cv_on = register_cvar("st_radar", "1");
 	g_cv_radar = register_cvar("st_radar_allow", "1");
 	g_cv_markers = register_cvar("st_markers_allow", "1");
+	g_cv_chat_sound = register_cvar("st_chat_sound", "1");            // a ping in the players' games when somebody writes in the chat
 	g_cv_rate = register_cvar("st_radar_rate", "0.5");
 	g_cv_send_range = register_cvar("st_radar_send_range", "8000");
 	g_cv_spot_range = register_cvar("st_spot_range", "3000");
@@ -487,6 +489,10 @@ flags_now()
 	if (get_pcvar_num(g_cv_markers))
 	{
 		f |= FLAG_MARKERS;
+	}
+	if (!get_pcvar_num(g_cv_chat_sound))
+	{
+		f |= FLAG_QUIETCHAT;
 	}
 	return f;
 }

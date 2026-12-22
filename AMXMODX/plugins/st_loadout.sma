@@ -114,7 +114,8 @@ new const g_class_name[ST_KIT_CLASSES + 1][] = {"", "Assault", "Combat Engineer"
 new const g_slot_name[ST_SLOT_COUNT + 1][] = {"", "Primary", "Secondary", "Gadget", "Armour"};
 new const g_res_name[ST_RES_COUNT + 1][] = {"", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
-	"Orbital Lance", "Heavy Hull", "Combat Shielding"};
+	"Orbital Lance", "Heavy Hull", "Combat Shielding",
+	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air"};
 new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
 	"Akimbo Berettas", "SOCOM-MK23", "Akimbo MK23", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "Akimbo Mini-Uzi",
 	"Skorpion", "Barrett M82A1", "MP7-PDW", "SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 frag", "Combat Knife", "Mossberg 500",
@@ -261,7 +262,7 @@ public plugin_init()
 	register_clcmd("st_loadout_menu",   "cmd_loadout", 0, "- the Strategy kit and spawn window");
 
 	register_clcmd("st_spawn_at",       "cmd_spawn_at", 0, "<n> - where you respawn: spawn point n, 0 the one nearest the front");
-	register_concmd("amx_st_research", "cmd_research", ADMIN_CFG, " <1|2> <item 1-14|all> [1|0] - mark a side's research finished (or not)");
+	register_concmd("amx_st_research", "cmd_research", ADMIN_CFG, " <1|2> <item 1-19|all> [1|0] - mark a side's research finished (or not)");
 	register_concmd("amx_st_kit",       "cmd_kit",      ADMIN_CFG, " [player] - a player's Strategy kit, class time and vault key");
 
 	register_menucmd(register_menuid(MENU_MAIN),  1023, "main_key");
