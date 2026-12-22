@@ -154,7 +154,8 @@ export function createArpSpace(c) {
     const { server, account, body } = await serverCall(req, rc, { write: true });
     ownGame(server, account);
     if (body.password !== undefined && (typeof body.password !== "string" || !PASSWORD.test(body.password))) throw new HttpError(400, "bad_request", "password: 1 to 32 letters and digits.");
-    const r = peers ? peers.openServer(server, { id: account.id, name: account.username }) : null;
+    // web: that game takes browser players (1.75 on; a game that does not say so cannot show who is one, so it takes none)
+    const r = peers ? peers.openServer(server, { id: account.id, name: account.username }, { web: body.web === 1 }) : null;
     if (!r) throw new HttpError(503, "no_relay", "havoc9.org's relay is not running, or is full.");
     if (body.password === undefined) passwords.delete(server);
     else passwords.set(server, body.password);

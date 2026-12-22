@@ -77,7 +77,7 @@ export function createPeers() {
   let p = null;
   return Object.freeze({
     set: (provider) => { p = provider; },
-    openServer: (server, account) => (p ? p.openServer(server, account) : null),
+    openServer: (server, account, how) => (p ? p.openServer(server, account, how) : null),
     closeServer: (server) => { if (p) p.closeServer(server); },
     joinServer: (server, account, label) => (p ? p.joinServer(server, account, label) : null),
     carries: (server) => !!p && p.carries(server),
@@ -103,7 +103,7 @@ export function withAliases({ clientIdIndex, verifyIdProof, peers }) {
   };
 }
 
-export async function loadModules({ names, dir, router, db, auth, accounts, audit, events, config, log, backupDir, servers, status, clientIds, confirmAdmin, dataKey, linkAccount }) {
+export async function loadModules({ names, dir, router, db, auth, accounts, audit, events, config, log, backupDir, servers, status, clientIds, confirmAdmin, dataKey, linkAccount, friends }) {
   const peers = createPeers();
   const ids = withAliases({ clientIdIndex: clientIds ? clientIds.clientIdIndex : undefined, verifyIdProof: accounts.verifyIdProof, peers });
   const serverView = servers ? serversHook({ servers, status }) : null;
@@ -167,6 +167,8 @@ export async function loadModules({ names, dir, router, db, auth, accounts, audi
       dataKey: dataKey || null,
       servers: serverView,
       peers,
+      // browser players in a game on a player's own PC (lib/friendgames.js): tickets, and who is let go
+      friends: friends || null,
       events,
       log: mlog,
       settings: Object.freeze({ ...(config.moduleSettings[name] || {}) }),

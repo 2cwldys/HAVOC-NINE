@@ -26,7 +26,7 @@ export const KEYS = { [A]: crypto.randomBytes(32).toString("hex"), [B]: crypto.r
 export const hmacHex = (key, text) => crypto.createHmac("sha256", key).update(text).digest("hex");
 export const randomHex = (n) => crypto.randomBytes(n).toString("hex");
 
-export async function app(settings = {}, { peers = null, byLinkToken } = {}) {
+export async function app(settings = {}, { peers = null, byLinkToken, friends = null } = {}) {
   const t = await startApp({ limits: CORE_ROOMY }, { servers: [{ name: "Hive", address: A }, { name: "Port", address: B }, { name: "Other", address: C }] });
   const clock = { ms: Date.now() };
   migrate(t.app.db, "presence", MIGRATIONS, {});
@@ -42,6 +42,7 @@ export async function app(settings = {}, { peers = null, byLinkToken } = {}) {
       clientIdIndex: t.app.clientIds.clientIdIndex, verifyIdProof: core.verifyIdProof, nameInUse: core.nameInUse, byLinkToken,
     },
     peers,
+    friends,
     servers: serversHook({ servers: t.app.servers, status: t.app.status }),
     events: t.app.events,
     audit: t.app.audit,

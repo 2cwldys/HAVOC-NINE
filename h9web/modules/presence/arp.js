@@ -579,7 +579,7 @@ export function createArp(deps) {
       q.lease.run(server, t + s.leaseSeconds, server, ch.id);
       if (!holder) record(account, ch, server, "claim", { slot, money: ch.money, bank: ch.bank, rev: ch.rev, ...(unsafeExit ? { unsafeExit } : {}) });
       out = { status: 200, body: { ok: true, leaseSeconds: s.leaseSeconds, renewSeconds: s.renewSeconds, ck: s.ck, piecepayCap: s.piecepayCap, character: characterView(q.byId.get(ch.id), t, true),
-        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...(unsafeExit ? { unsafeExit } : {}), ...factions.of(ch) } };
+        member: "c" + ch.id, account: "a" + account.id, bars: bars.of([ch], t), ships: ships.of(ch, t), ...(aboard ? { aboard } : {}), ...(followers ? { follow: followers } : {}), ...(follow.web(account, server) ? { web: 1 } : {}), ...(unsafeExit ? { unsafeExit } : {}), ...factions.of(ch) } };
     });
     rc.json(out.status, out.body);
   }, { csrf: false });
@@ -823,7 +823,7 @@ export function createArp(deps) {
   const squads = createArpSquads({ db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, serverName });
   const space = createArpSpace({ squads, offList, openPort: travel.openPort, lost: travel.lost, db, router, tx, HttpError, s, now, record, serverCall, playerAccount, slotOf, characterOrThrow, mustHold, leasedBy, ships, port, serverName, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
-  const follow = createArpFollow({ relayPassword: (server) => space.relayPassword(server), db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey,
+  const follow = createArpFollow({ friends: deps.friends || null, requireSession: deps.auth ? deps.auth.requireSession : null, relayPassword: (server) => space.relayPassword(server), db, router, tx, HttpError, now, record, serverCall, slotOf, characterOrThrow, mustHold, leasedBy, accounts, limit, ipKey,
     peers: deps.peers || null, listenOwner, banned: (id) => community.sanctioned(id, null, "ban") });
 
   const desk = createArpAdmin({ db, router, tx, HttpError, s, q, accounts, now, whole, record, siteAdmin, audit, leasedBy, serverName, factions, ships, ITEM });

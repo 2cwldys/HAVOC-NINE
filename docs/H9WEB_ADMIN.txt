@@ -322,7 +322,10 @@
    admin panel   SITE tab (admins)       CLOSE IT / OPEN IT for each part, with a note visitors see while it is closed (200 characters)
    API           GET /api/site (anyone) the state; POST /api/admin/site { "part": "downloads", "enabled": false, "note": "..." } (admin)
 
- The third part, "site", is MAINTENANCE MODE: it closes the whole site rather than one area. A visitor gets havoc9.org/maintenance.html
+ "friendgames" is browser players in games on players' own PCs (docs\P2P_HOSTING.txt). It is the one part that starts CLOSED, and
+ "friendgames": true in config.json's "site" starts it open. Closed again, whoever came in that way is out within two seconds.
+
+ The part "site" is MAINTENANCE MODE: it closes the whole site rather than one area. A visitor gets havoc9.org/maintenance.html
  wherever they go (503, the H9 helmet and "This website is currently under maintenance"), with the admin's note under it when there is
  one, and the header leads nowhere. Caddy serves it from the same gate the other parts use (vps\windows\Caddyfile.template,
  gate_maintenance), and h9web holds non-page requests itself (lib/app.js).

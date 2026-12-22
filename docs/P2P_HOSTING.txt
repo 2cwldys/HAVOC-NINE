@@ -108,6 +108,46 @@
      shown at /api/servers. havoc9.org\HAVOC_NINE_MASTER_SERVER.txt
      describes it. It lists only servers it can query.
 
+ Browser players (havoc9.org/webclient) see no P2P games at all, listed or
+ not. They come in by a host's invite code, or behind the leader of their
+ group in roleplay (docs\ARP_TAGS.txt).
+   * Only where the relay runs on the site itself (the h9web module), and only
+     while the site's part "friendgames" is open. It is CLOSED until an admin
+     opens it: the admin panel, or POST /api/admin/site. Closed again, every
+     browser player in such a game is out within two seconds.
+   * Only into a game that says it takes them: h9_p2p_web 1 (1.75 or newer).
+   * The code gives a ticket, not a connection: half a minute, once, for that
+     account and login. The ticket opens one path to one game. The page names
+     no address, and gets none of the host's; the host gets none of theirs.
+   * At most 4 in one game, with limits of their own (limits.web... in
+     p2p\lib\service.js): they take nothing from the other friends' budget.
+   * The path ends with a kick, a ban, a leave, the host's session, the
+     player's sign-in, or 60 seconds without a word from either side.
+   * Who may come back, by account (service.js, bars):
+       lost the line, or left    5 minutes long, on the code or the follow that
+                                 let them in, spent or not
+       kicked                    not for 5 minutes, or until the host makes a new
+                                 invite, or their leader takes them along again
+       banned                    not for the ban's time, in no game of that host,
+                                 by no invite; h9_p2p_unban lifts it
+     The game's server says which it was (_h9sv_outs, engine-h9-outs.patch);
+     with an engine without that list the game takes no browser players and says
+     so in its log. A ban counts when it is given within a minute after they
+     left, and only for who was in that game. The bans are kept in
+     data/modules/p2p/bans.json (account numbers and names); a file that cannot
+     be read is moved aside (bans.json.unreadable-...), never written over.
+   * All of this is by account. Somebody with the downloaded game who is not
+     signed in can use any open code, a banned player too: only an invite that
+     needs an account (h9_p2p_invite <label> account, or
+     h9_p2p_require_account 1) keeps them out.
+   * Taking back an invite, or all, also ends a ticket made from it that is not
+     used yet.
+   * Of the host's daily relay traffic a quarter is for browser players, and of
+     that a quarter for one of them. Used up, their path closes and says so.
+   * Moderators and admins of the site get no ticket: a stranger's game would
+     run in the page that holds their login. They use the downloaded game.
+   * How it is built: the head of h9web\lib\friendgames.js.
+
 
  3. WHAT THE IN-GAME BROWSER NEEDS
  ---------------------------------

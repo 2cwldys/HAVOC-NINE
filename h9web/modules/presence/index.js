@@ -450,6 +450,7 @@ export function createPresence(deps) {
     http: deps.http, settings: s, serverName: (key) => serverView(key).name, dataDir: deps.dataDir,
     portInfo: (key) => (serverView(key).listed && !privateServer(key) ? serverInfo(key) : null),
     peers: deps.peers || null,
+    friends: deps.friends || null,
   });
 
   // A refused report is logged once a minute per server and reason, and never with its body,
@@ -1879,6 +1880,7 @@ export default {
       accounts: ctx.accounts,
       servers: ctx.servers || null,
       peers: ctx.peers || null,
+      friends: ctx.friends || null,
       events: ctx.events,
       audit: ctx.audit || null,
       log: ctx.log,

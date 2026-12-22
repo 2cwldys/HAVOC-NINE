@@ -282,7 +282,7 @@ test("kick: the friend is removed at once and the plugin is told; revoke kills a
     const closed = new Promise((res) => j.once("closed", res));
     await until(() => readOut(r.dir).find((l) => l.type === "joiner"));
     const k = cmd(r.dir, "kick 1");
-    await until(() => outHas(r.dir, "status", /^kicked 1$/, k));
+    await until(() => outHas(r.dir, "status", /^kicked 1: they have no account/, k));
     await until(() => outHas(r.dir, "left", /^1 kicked$/));
     await closed;
     const bad = cmd(r.dir, "kick 9");
@@ -558,4 +558,49 @@ test("idle exit: a game that never shows up ends the helper on its own, a disabl
     for (let i = 0; i < 6; i++) { writeState(r2.dir, { enabled: 0 }); await wait(300); }
     assert.equal(gone, false, "h9_p2p 0 is not a reason to leave");
   } finally { await r2.stop(); }
+});
+
+test("out: a browser player who left, was kicked or was banned; the word may come after they are gone; unban lets them in again", async () => {
+  const r = await rig();
+  const guest = { id: 7, name: "mike" };
+  // the way h9web lets a browser player in (h9web/lib/friendgames.js)
+  const come = async (code) => {
+    const p = await r.svc.webRedeem({ ip: "127.0.0.1", code, account: guest });
+    if (!p.ok) return p;
+    const f = r.svc.webJoin(p.pass, { account: guest, label: "mike" }, { data() {}, closed(why) { f.why = why; } });
+    return f;
+  };
+  const number = async () => { const l = await until(() => outHas(r.dir, "joiner", new RegExp("^\\d+ \\S+ mike .* web=.*$")) && readOut(r.dir).filter((x) => x.type === "joiner" && / web=/.test(x.text)).pop()); return Number(l.text.split(" ")[0]); };
+  try {
+    writeState(r.dir, { web: 1 });
+    await openPath(r, { web: 1 });
+    const a = await inviteCode(r);
+    let f = await come(a.code);
+    assert.ok(f.flow, JSON.stringify(f));
+    let n = await number();
+    cmd(r.dir, "out " + n + " left 0");
+    await until(() => f.why);
+    assert.equal(f.why, "left");
+    await until(() => outHas(r.dir, "left", new RegExp("^" + n + " ")));
+    f = await come(a.code);
+    assert.ok(f.flow, "back on the same code: " + JSON.stringify(f));
+    await until(async () => (await number()) !== n);
+    n = await number();
+    f.close(); // the page is quicker
+    await until(() => outHas(r.dir, "left", new RegExp("^" + n + " ")));
+    cmd(r.dir, "out " + n + " ban 30");
+    const b = await inviteCode(r);
+    await until(async () => (await come(b.code)).error === "banned");
+    let k = cmd(r.dir, "unban");
+    await until(() => outHas(r.dir, "status", /^out: mike \(ban, 30 min\)$/, k));
+    k = cmd(r.dir, "unban trinity");
+    await until(() => outHas(r.dir, "status", /^nobody of that name is out$/, k));
+    k = cmd(r.dir, "unban mike");
+    await until(() => outHas(r.dir, "status", /^may come in again: mike$/, k));
+    k = cmd(r.dir, "unban");
+    await until(() => outHas(r.dir, "status", /^nobody is out$/, k));
+    f = await come(b.code);
+    assert.ok(f.flow, JSON.stringify(f));
+    f.close();
+  } finally { await r.stop(); }
 });

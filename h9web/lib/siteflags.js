@@ -14,13 +14,16 @@ import { HttpError } from "./http.js";
 // they arrive, and the only things still answered are what it takes to sign in and prove you are
 // an admin -- otherwise closing the site would lock out the only people who can reopen it.
 // app.js holds that gate, because it has to run before any route or any file is served.
-export const SITE_PARTS = ["downloads", "webclient", "site"];
+// "friendgames" is browser players in games on players' own PCs (friendgames.js). It is the one part that is closed until an admin
+// opens it (or config.site.friendgames is true): turned off again, everybody who came in that way leaves at once.
+export const SITE_PARTS = ["downloads", "webclient", "site", "friendgames"];
+const CLOSED_AT_FIRST = new Set(["friendgames"]);
 const NOTE_MAX = 200;
 
 export function createSiteFlags({ config, log }) {
   const file = path.join(config.dataDir, "site-flags.json");
   const start = {};
-  for (const part of SITE_PARTS) start[part] = config.site?.[part] !== false;
+  for (const part of SITE_PARTS) start[part] = CLOSED_AT_FIRST.has(part) ? config.site?.[part] === true : config.site?.[part] !== false;
   let stamp = null;
   let saved = {};
 

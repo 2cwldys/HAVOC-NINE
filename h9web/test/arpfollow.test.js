@@ -109,3 +109,176 @@ describe("tagged players follow their leader into his own game", () => {
     assert.equal((await claim("Neo", NEO)).json.follow, undefined);
   });
 });
+
+describe("a browser player follows their leader into the leader's own game", () => {
+  let t, open = true, game = { ok: true, pass: "P1", name: "Neo's game" }, wait = 0;
+  const minted = [], gone = [], pardoned = [], inWeb = new Set(), mayBack = new Set(), out = new Map();
+  const friends = {
+    isOpen: () => open, tooMany: () => wait, gameOf: (server) => (server === NEO ? game : { ok: false, error: "away" }),
+    mint: (o) => { minted.push(o); return { ticket: "T".repeat(43), seconds: 30 }; },
+    gone: (server, a, how) => { gone.push([server, a.id, a.name, how.why, how.minutes]); return 1; }, has: (server, id) => inWeb.has(server + " " + id),
+    back: (server, id) => mayBack.has(server + " " + id), barred: (server, id) => out.get(id) || "", pardon: (host, guest) => pardoned.push([host, guest]),
+    staff: (a) => a.role !== "user",
+  };
+  const relayed = [];
+  const peers = {
+    set() {}, aliasOf: () => null, closeServer() {}, carries: (s) => s === NEO, silent: () => 0,
+    openServer(server, account, more) { relayed.push(more); return { udp: "relay.test:27248", flow: 7, key: "ab".repeat(32), alias: "240.72.57.1:2000" }; },
+    joinServer() { throw new Error("a browser player gets no relay words"); },
+  };
+  const who = {}, cookie = {};
+  const id = (name, server) => clientIdFor(pidOf(t, name), server);
+  const acc = (name) => t.app.accounts.getByUsername(name).id;
+  const on = (server, map, ...names) => report(t, server, names.map((n, i) => player(t, n, server, i + 1, DEV[n])), { map });
+  const claim = (name, server) => call(t, "arp/claim", server, { id: id(name, server), slot: 1 });
+  const release = (name, server) => call(t, "arp/release", server, { id: id(name, server), slot: 1 });
+  const ask = async (name, more = {}) => request(t.base, "POST", "/api/presence/arp/my/follow-web", { body: {}, cookie: cookie[name], ...more });
+  const says = async (name) => { const r = await ask(name); assert.equal(r.status, 200, r.text); return r.json; };
+
+  before(async () => {
+    t = await app({}, { peers, friends });
+    for (const n of Object.keys(DEV)) cookie[n] = await signup(t.base, n);
+    listen(t, NEO, "Neo");
+    await on(A, HIVE, "Neo", "Trinity", "Smith", "Morpheus");
+    for (const n of Object.keys(DEV)) {
+      assert.equal((await call(t, "arp/create", A, { id: id(n, A), slot: 1, name: n + " One" })).status, 200);
+      who[n] = (await claim(n, A)).json.member;
+    }
+  });
+  after(async () => { await t.close(); });
+
+  test("without a login, or from another site, there is no answer", async () => {
+    assert.equal((await ask("Trinity", { cookie: undefined })).status, 401);
+    assert.equal((await ask("Trinity", { origin: "https://evil.example" })).status, 403);
+    assert.equal((await ask("Trinity", { origin: null })).status, 403);
+    assert.equal(minted.length, 0);
+  });
+
+  test("who the leader did not name gets no ticket; who is named waits for the leader's game", async () => {
+    assert.equal((await says("Trinity")).state, "no");
+    assert.equal((await call(t, "arp/follow", A, { id: id("Neo", A), slot: 1, followers: [who.Trinity] })).status, 200);
+    assert.deepEqual(await says("Trinity"), { state: "wait", seconds: 5, why: "Waiting for Neo's game" });
+    assert.deepEqual(pardoned, [[acc("Neo"), acc("Trinity")]], "named again: a kick before is forgiven, the leader's own and no other");
+    t.app.accounts.setRole(acc("Trinity"), "moderator");
+    const staff = await says("Trinity");
+    t.app.accounts.setRole(acc("Trinity"), "user");
+    assert.equal(staff.state, "no");
+    assert.match(staff.why, /downloaded game/);
+    for (const n of ["Smith", "Morpheus", "Neo"]) assert.equal((await says(n)).state, "no", n);
+    assert.equal(minted.length, 0);
+  });
+
+  test("the leader's game says whether it takes browser players; one that says nothing takes none", async () => {
+    await release("Neo", A);
+    await on(NEO, ADV, "Neo");
+    assert.equal((await claim("Neo", NEO)).status, 200);
+    const relay = (more) => call(t, "arp/space/relay", NEO, { id: id("Neo", NEO), slot: 1, ...more });
+    for (const [more, want] of [[{}, false], [{ web: 0 }, false], [{ web: "1" }, false], [{ web: true }, false], [{ web: 1 }, true]]) {
+      assert.equal((await relay(more)).status, 200);
+      assert.deepEqual(relayed.pop(), { web: want }, JSON.stringify(more));
+    }
+  });
+
+  test("every reason has its words, and none names an address", async () => {
+    const all = [];
+    const see = async (state, re) => { const r = await says("Trinity"); all.push(JSON.stringify(r)); assert.equal(r.state, state, JSON.stringify(r)); assert.match(r.why, re); };
+    game = { ok: false, error: "no-browsers" };
+    await see("no", /takes no browser players/);
+    game = { ok: false, error: "full" };
+    await see("no", /no room/);
+    game = { ok: false, error: "away" };
+    await see("wait", /let you in/);
+    game = { ok: false, error: "day-cap" };
+    await see("no", /no traffic left/);
+    out.set(acc("Trinity"), "kicked");
+    await see("no", /has removed you/);
+    out.set(acc("Trinity"), "banned");
+    await see("no", /has banned you/);
+    out.clear();
+    game = { ok: true, pass: "P1", name: "Neo's game" };
+    wait = 9;
+    await see("wait", /Too many tries/);
+    wait = 0;
+    open = false;
+    await see("no", /cannot follow/);
+    open = true;
+    assert.equal(minted.length, 0);
+    for (const s of all) assert.doesNotMatch(s, /\d+\.\d+\.\d+\.\d+|relay\.test/);
+  });
+
+  test("a leader who flies a ship: no", async () => {
+    assert.equal((await call(t, "arp/space/relay", NEO, { id: id("Neo", NEO), slot: 1, web: 1, password: "abc12" })).status, 200);
+    const r = await says("Trinity");
+    assert.equal(r.state, "no");
+    assert.doesNotMatch(JSON.stringify(r), /abc12/);
+    assert.equal((await call(t, "arp/space/relay", NEO, { id: id("Neo", NEO), slot: 1, web: 1 })).status, 200);
+  });
+
+  test("the named player gets a ticket for that session, their account and their login", async () => {
+    assert.deepEqual(await says("Trinity"), { state: "in", ticket: "T".repeat(43), seconds: 30, name: "Neo" });
+    const m = minted.pop();
+    assert.equal(m.account.id, acc("Trinity"));
+    assert.equal(m.pass, "P1");
+    assert.ok(m.tokenHash);
+    assert.equal((await says("Smith")).state, "no");
+    assert.equal(minted.length, 0);
+  });
+
+  test("in the leader's game: the claim says who came by browser, from the relay and not from the player", async () => {
+    await release("Trinity", A);
+    await on(NEO, ADV, "Neo", "Trinity");
+    inWeb.add(NEO + " " + acc("Trinity"));
+    assert.equal((await claim("Trinity", NEO)).json.web, 1);
+    inWeb.clear();
+    assert.equal((await claim("Trinity", NEO)).json.web, undefined);
+    assert.equal((await says("Trinity")).state, "no", "arrived: the follow is over");
+    assert.equal(minted.length, 0);
+  });
+
+  test("lost the line: back on the same follow while the relay says so, as the same character; not after a kick", async () => {
+    mayBack.add(NEO + " " + acc("Trinity"));
+    assert.equal((await says("Trinity")).state, "in");
+    minted.length = 0;
+    const kick = (more) => call(t, "arp/web/gone", NEO, { id: id("Trinity", NEO), ...more });
+    assert.equal((await kick({})).status, 200);
+    assert.equal((await says("Trinity")).state, "in", "left by themselves");
+    minted.length = 0;
+    assert.equal((await kick({ why: "kick" })).status, 200);
+    assert.equal((await says("Trinity")).state, "no");
+    assert.deepEqual(gone.splice(0).map((g) => g.slice(2)), [["Trinity", "left", 0], ["Trinity", "kick", 0]]);
+    mayBack.clear();
+  });
+
+  test("the game reports who is out, after they are out: only its own ways end, and only a signed game may say it", async () => {
+    await on(NEO, ADV, "Neo"); // Trinity is not in game there any more
+    const tell = (server, more) => call(t, "arp/web/gone", server, more);
+    const r = await tell(NEO, { id: id("Trinity", NEO), why: "ban", minutes: 30 });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(gone.pop(), [NEO, acc("Trinity"), "Trinity", "ban", 30]);
+    assert.equal((await tell(NEO, { member: who.Trinity })).status, 200);
+    assert.deepEqual(gone.pop(), [NEO, acc("Trinity"), "Trinity", "left", 0]);
+    // another server: it can only end the ways into itself
+    assert.equal((await tell(A, { member: who.Trinity, why: "kick" })).status, 200);
+    assert.equal(gone.pop()[0], A);
+    // the answer is the same for a number or an id that nobody has
+    assert.deepEqual((await tell(NEO, { member: who.Trinity, why: "ban" })).json, { ok: true });
+    gone.pop();
+    assert.deepEqual((await tell(NEO, { member: "c999999", why: "ban" })).json, { ok: true });
+    assert.deepEqual((await tell(NEO, { id: "f".repeat(32) })).json, { ok: true });
+    for (const bad of [{}, { id: 5 }, { id: "x" }, { member: "a1" }, { member: who.Trinity, why: "bored" }, { member: who.Trinity, why: "ban", minutes: -1 }, { member: who.Trinity, why: "ban", minutes: "5" }]) assert.equal((await tell(NEO, bad)).status, 400, JSON.stringify(bad));
+    const unsigned = await request(t.base, "POST", "/api/presence/arp/web/gone", { body: { v: 1, server: NEO, ts: t.sec(), nonce: "ab".repeat(8), member: who.Trinity }, origin: null, headers: { "x-h9-server": NEO, "x-h9-signature": "0".repeat(64) } });
+    assert.ok(unsigned.status === 401 || unsigned.status === 403, String(unsigned.status));
+    assert.equal(gone.length, 0);
+  });
+
+  test("the way ends after five minutes", async () => {
+    await release("Neo", NEO);
+    await on(A, HIVE, "Neo", "Smith");
+    await claim("Neo", A);
+    assert.equal((await claim("Smith", A)).status, 200);
+    assert.equal((await call(t, "arp/follow", A, { id: id("Neo", A), slot: 1, followers: [who.Smith] })).status, 200);
+    assert.equal((await says("Smith")).state, "wait");
+    t.advance(301);
+    assert.equal((await says("Smith")).state, "no");
+  });
+});

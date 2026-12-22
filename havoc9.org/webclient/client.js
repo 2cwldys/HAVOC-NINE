@@ -166,6 +166,7 @@
     play.textContent = "Play";
     play.addEventListener("click", () => launch(null));
     box.appendChild(play);
+    inviteField(box);
     if (!servers.length) return;
     const line = document.createElement("p");
     line.className = "dim";
@@ -184,6 +185,41 @@
       line.appendChild(a);
     });
     box.appendChild(line);
+  }
+
+  // A friend's code for their own game (h9_p2p_invite): shown while the site takes browser players there (GET /api/site)
+  async function inviteField(box) {
+    try {
+      const r = await fetch(new URL("../api/site", location.href).href, { cache: "no-cache" });
+      const j = r.ok ? await r.json() : null;
+      if (!j || !j.friendgames || !j.friendgames.enabled || started) return;
+    } catch (e) { return; }
+    const form = document.createElement("form");
+    form.style.cssText = "flex-basis: 100%; margin: 0.8rem 0 0; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; justify-content: center;";
+    const label = document.createElement("label");
+    label.className = "dim";
+    label.style.fontSize = "0.85rem";
+    label.textContent = "Invited to a friend's game?";
+    const field = document.createElement("input");
+    field.type = "text";
+    field.placeholder = "H9-XXXXX-XXXXX";
+    field.maxLength = 20;
+    field.autocomplete = "off";
+    field.spellcheck = false;
+    field.setAttribute("aria-label", "Invite code");
+    field.style.cssText = "width: 11rem; padding: 0.55rem 0.7rem; background: rgba(0,0,0,0.35); color: inherit; border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; font: inherit; text-transform: uppercase;";
+    const go = document.createElement("button");
+    go.type = "submit";
+    go.className = "btn btn-ghost";
+    go.textContent = "Join";
+    form.append(label, field, go);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const code = field.value.trim();
+      if (code) launch({ invite: code });
+      else field.focus();
+    });
+    box.appendChild(form);
   }
 
   async function launch(server) {
@@ -325,6 +361,7 @@
       printErr: note,
       locateFile: (name) => new URL(name, engineBase).href,
       net: relayNet(settings.relay),
+      friend,
       video: pageVideo(() => config.FS, () => menuVideo && menuVideo.path),
       motd: motdOverlay(),
       travel: travelReach(),
@@ -480,7 +517,10 @@
       setInterval(() => saveConfig(true), 15000);
       for (const c of settings.commands || []) command(c);
       chainFeed();
-      if (server) command("connect " + server.address);
+      if (server && server.invite) {
+        friend.invite(server.invite);
+        command("h9_web_friend"); // the game's library waits for the answer and connects
+      } else if (server) command("connect " + server.address);
       else startMenuMusic(warm);
     };
     run();
@@ -745,6 +785,142 @@
       },
     };
   }
+
+  // A friend's game on their own PC (h9web/lib/friendgames.js), by an invite code or with the player's group. The site says yes with a
+  // ticket, good for half a minute and once; the ticket is the first message on a WebSocket of its own, which then belongs to that one
+  // game. Its address is made up by the site: the engine connects to it, and what the engine sends there goes on that socket and
+  // nothing else does (relayNet asks takes() for every datagram). The game's library asks state() (reTS cl_dll/h9_travel.cpp): "" or
+  // "wait|why", "go|address|name", "in|address|name", "no|why", "over|why|1" (1: back() may lead in again). The ticket is never shown,
+  // logged or kept.
+  const FRIEND_WHY = {
+    4440: "The way into this game was not open any more", 4441: "This game has ended, or it does not answer", 4442: "The host has removed you",
+    4443: "The host takes no browser players", 4444: "This game has no room for another browser player", 4445: "You joined again from another tab",
+    4446: "Browser players cannot join friends' games now", 4408: "The connection was silent for too long", 4429: "The connection sent too much",
+    4447: "This game has no traffic left for browser players today", 4448: "Moderators and admins cannot join friends' games in the browser",
+    4449: "The host has banned you from their games", 4450: "You are out of this game",
+    4401: "You are signed out", 4403: "This account is suspended",
+  };
+  const friend = (() => {
+    let state = "", ws = null, at = null, sock = null, turn = 0;
+    let asked = false; // this page asked for a game, and the library has not heard it yet
+    let last = null; // the way into the last game, for back(): its code, or "group"
+    let inside = false; // the engine may still hold something of a friend's game: until it is connected elsewhere
+    const clean = (t) => String(t || "").replace(/[^\x20-\x7e]|[|"';]/g, " ").trim().slice(0, 120);
+    const set = (kind, ...more) => { state = [kind, ...more.map(clean)].join("|"); };
+    const post = async (path, body) => {
+      const r = await fetch(new URL("../api/" + path, location.href).href, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      let j = null;
+      try { j = await r.json(); } catch (e) { /* no JSON: the status says enough */ }
+      return { status: r.status, json: j || {} };
+    };
+    const drop = () => {
+      const old = ws;
+      // what that game sent and the engine has not read is thrown away
+      if (sock) sock.inbox.length = 0;
+      ws = null;
+      at = null;
+      sock = null;
+      if (old) { try { old.close(); } catch (e) { /* closed */ } }
+    };
+
+    // The ticket's socket. The first answer is six bytes, the address of the game
+    function open(ticket, name) {
+      drop();
+      const url = new URL(wsUrl(settings.relay || "relay"));
+      url.searchParams.set("friend", "1");
+      const w = new WebSocket(url.href);
+      let joined = false;
+      w.binaryType = "arraybuffer";
+      ws = w;
+      w.onopen = () => { w.send(ticket); ticket = ""; };
+      w.onmessage = (e) => {
+        if (w !== ws || !(e.data instanceof ArrayBuffer) || e.data.byteLength < 6) return;
+        const p = new Uint8Array(e.data);
+        if (!joined) {
+          joined = true;
+          at = p.slice(0, 6);
+          inside = true;
+          set("go", at.slice(0, 4).join(".") + ":" + ((at[4] << 8) | at[5]), name);
+          return;
+        }
+        if (sock && !sock.closed && sock.inbox.length < 1024) sock.inbox.push(p);
+      };
+      w.onclose = (e) => {
+        if (w !== ws) return;
+        drop();
+        note("net: the friend's game closed the way, code " + e.code);
+        const lost = !FRIEND_WHY[e.code] || e.code === 4450 || e.code === 4408;
+        if (joined) set("over", FRIEND_WHY[e.code] || "The connection to this game was lost", lost ? "1" : "");
+        else set("no", FRIEND_WHY[e.code] || "The connection to this game was lost");
+        if (!lost) last = null;
+      };
+    }
+
+    return {
+      state: () => state,
+      // in a friend's game, on the way there or out, or out and not connected anywhere else yet
+      here: () => inside || !!at || /^(go|in|over)\|/.test(state),
+      // the game is connected to another server
+      elsewhere() { if (!at) inside = false; },
+      // true once after invite(): a server can send the library's command, this page's word it cannot
+      asked() { const a = asked; asked = false; return a; },
+      // the game has read "go" and connects
+      taken() { if (state.startsWith("go|")) state = "in" + state.slice(2); },
+      // the game has read "no" or "over", or left
+      leave() { turn++; drop(); state = ""; },
+      // with the group: asked again every few seconds until the leader's game is up, two minutes at most
+      async follow() {
+        const mine = ++turn, until = Date.now() + 120000;
+        drop();
+        last = "group";
+        set("wait", "Waiting for your leader's game");
+        while (mine === turn) {
+          let wait = 5;
+          try {
+            const r = await post("presence/arp/my/follow-web", {});
+            if (mine !== turn) return;
+            const j = r.json;
+            if (r.status === 200 && j.state === "in") return open(String(j.ticket), j.name);
+            if (r.status === 200 && j.state === "no") return set("no", j.why);
+            if (r.status !== 200 && r.status !== 429) return set("no", "HAVOC 9 does not let this game follow now");
+            if (j.why) set("wait", j.why);
+            wait = Math.min(15, Math.max(2, Number(j.seconds) || 5));
+          } catch (e) { /* asked again */ }
+          if (Date.now() > until) return set("no", "Your leader's game did not open in time");
+          await new Promise((res) => setTimeout(res, wait * 1000));
+        }
+      },
+      // by a host's code
+      async invite(code) {
+        const mine = ++turn;
+        drop();
+        asked = true;
+        last = String(code);
+        set("wait", "Asking for the way into your friend's game");
+        let r = null;
+        try { r = await post("p2p/web/invite", { code: String(code) }); } catch (e) { /* told below */ }
+        if (mine !== turn) return;
+        if (r && r.status === 200 && r.json.ok) return open(String(r.json.ticket), r.json.name);
+        set("no", (r && r.json.message) || "HAVOC 9 does not answer. Try again in a moment");
+      },
+      // into the game that was lost, for as long as the site lets this player back. false: there is none
+      back() {
+        if (!last || at) return false;
+        if (last === "group") this.follow();
+        else this.invite(last);
+        asked = false;
+        return true;
+      },
+      // relayNet: a datagram for the friend's game goes on its socket. true: taken
+      takes(from, frame) {
+        if (!at) return false;
+        for (let i = 0; i < 6; i++) if (frame[i] !== at[i]) return false;
+        sock = from;
+        if (ws && ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 262144) ws.send(frame);
+        return true;
+      },
+    };
+  })();
 
   // The server browser's chain, which the game on a PC draws from havoc9.org's list (engine cl_h9auth.c,
   // docs\H9_PRESENCE.txt section 4d): green beside a server the site vouches for, red beside every other. The engine
@@ -1203,6 +1379,12 @@
 
     function show(m) {
       hide();
+      // a friend's own game: a picture or page from an address of the host's choice would tell the host this player's IP address.
+      // The engine shows the text MOTD
+      if (friend.here()) {
+        note("page: no splash MOTD in a friend's game");
+        return false;
+      }
       const isPage = !!m && m.type === "page";
       const page = m && m.page ? address(m.page, false) : null;
       const pic = !isPage && m && m.image ? address(m.image, true) : null;
@@ -1385,6 +1567,10 @@
         frame[4] = h[addr + 2];
         frame[5] = h[addr + 3];
         frame.set(h.subarray(buf, buf + len), 6);
+        if (friend.takes(sock, frame)) {
+          stats.sent++;
+          return len;
+        }
         const ws = link(sock);
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(frame);

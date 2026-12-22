@@ -934,6 +934,7 @@
   const SITE_PARTS = [
     ["downloads", "The download area", "Closed, the pages grey it out and the server refuses its files."],
     ["webclient", "The web client", "Closed, its page and its relay of the game's traffic are refused."],
+    ["friendgames", "Browser players in friends' games", "Open, the web client takes a host's invite code, and browser players can follow their group into a player's own game. That game is run by a stranger, in the page that holds the player's sign-in: read docs\\P2P_HOSTING.txt before you open it. Closed, whoever is in one leaves at once."],
     // Last on purpose: this one closes everything, so it should not sit under the cursor on the
     // way to the other two.
     ["site", "The whole site (maintenance)", "Closed, every visitor gets the maintenance page and the header leads nowhere. Signing in keeps working and an admin still browses normally, or there would be no way back in."],
@@ -945,6 +946,7 @@
     if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
     for (const [part, title, what] of SITE_PARTS) {
       const s = res.data[part];
+      if (!s) continue; // the service is older than this page
       const note = el("input", { type: "text", maxlength: "200", value: s.note || "", placeholder: "A note visitors see while it is closed (optional)", "aria-label": title + " note" });
       const msg = el("p", { class: "forum-row-meta", text: what });
       const button = el("button", { type: "button", class: "btn btn-ghost", text: s.enabled ? "Close it" : "Open it" });
