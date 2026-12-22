@@ -14,7 +14,18 @@ const sides = Number(inc.match(/#define ST_SIDES (\d+)/)[1]);
 const js = ["St_IsEnemy", "St_IsSide", "St_IsFoe"].map((n) => `function ${n}(${rule(n)[1]}) {${rule(n)[2]}}`).join("\n");
 const [isEnemy, isSide, isFoe] = new Function("ST_SIDES", js + "\nreturn [St_IsEnemy, St_IsSide, St_IsFoe];")(sides);
 
+const next = inc.match(/stock St_NextFoe\(([^)]*)\)\s*\{([\s\S]*?)\n\}/);
+const nextFoe = new Function("ST_SIDES", "St_IsFoe", `return function (${next[1]}) {${next[2].replace(/\bnew /g, "let ")}}`)(sides, isFoe);
+
 const ALL = [0, 1, 2, 99];
+
+test("a loop over the enemies runs once, over 3 - side, and not at all for nobody or the neutrals", () => {
+  for (const side of ALL) {
+    const seen = [];
+    for (let foe = nextFoe(side, 0); foe; foe = nextFoe(side, foe)) seen.push(foe);
+    assert.deepEqual(seen, side === 1 || side === 2 ? [3 - side] : [], `${side}`);
+  }
+});
 
 test("two sides fight", () => assert.equal(sides, 2));
 

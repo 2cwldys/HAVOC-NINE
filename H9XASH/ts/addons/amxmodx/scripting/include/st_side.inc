@@ -34,6 +34,19 @@ stock bool:St_IsFoe(side, other)
 	return St_IsSide(side) && St_IsEnemy(side, other);
 }
 
+/// The next side after "after" (0: the first) that fights side, 0 when there is no more. For two sides: 3 - side, once.
+stock St_NextFoe(side, after)
+{
+	for (new n = after + 1; n <= ST_SIDES; n++)
+	{
+		if (St_IsFoe(side, n))
+		{
+			return n;
+		}
+	}
+	return 0;
+}
+
 /// A side's (1 or 2) name in out.
 stock st_side_name(side, out[], len)
 {
