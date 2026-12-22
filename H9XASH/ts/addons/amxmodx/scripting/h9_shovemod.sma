@@ -11,6 +11,7 @@
 #define PRESS_GAP 0.5 // seconds a player's use of a button or a door must rest before it presses again (a held use key presses once)
 
 new cShove, cCooldown, cInUse, cPress
+new bool:g_strategy // an h9_st_ map
 new gLastShove[MAX_PLAYERS + 1]
 new Float:gLastUse[MAX_PLAYERS + 1]
 new g_ShoveSound[] = "h9/shove/shove.wav"
@@ -34,6 +35,9 @@ public plugin_precache()
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR)
+	new map[32]
+	get_mapname(map, charsmax(map))
+	g_strategy = bool:equali(map, "h9_st_", 6)
 	register_clcmd("say /shove", "shovePlayer")
 	cShove = register_cvar("shove_force", "7")
 	cCooldown = register_cvar("shove_cooldown", "10")
@@ -84,6 +88,9 @@ public Forward_PlayerPreThink(id)
 	// On an ARP map the use key opens the ARP context menu (Shove is an entry there), so don't
 	// also fire the raw use-key shove -- that would double up with ARP's own use handling.
 	if(get_cvar_num("arp_h9_ctxmenu"))
+		return PLUGIN_CONTINUE
+	// the same on a Strategy map: st_menu's use-key menu on a teammate or a soldier has a Shove row of its own
+	if(g_strategy && get_cvar_num("st_menu_ctx"))
 		return PLUGIN_CONTINUE
 	if(pev( id, pev_button ) & IN_USE && !(pev( id, pev_oldbuttons ) & IN_USE ) & !is_user_bot(id))
 		shovePlayer(id)
@@ -197,6 +204,15 @@ shove_row(id, const handler[])
 		formatex(note, 33, "wait %ds", remain)
 	}
 	ARP_H9CtxAdd("Shove", handler, ok, note)
+}
+
+// Seconds before `id` may shove again, for another plugin's menu row
+public h9_shove_wait(id)
+{
+	if(id < 1 || id > MaxClients)
+		return 0
+	new remain = get_pcvar_num(cCooldown) - (get_systime() - gLastShove[id])
+	return remain > 0 ? remain : 0
 }
 
 public ctx_shove(id, target)

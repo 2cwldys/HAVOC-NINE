@@ -2917,8 +2917,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     would board with counts as on the vehicle, the crosshair on it or not (within 64 of it and before the player, as the game's own use
     key reaches), so a hold for the menu never boards. Holding E on open ground inside a zone opens the zone's.
   * What it offers:
-      teammate      Heal (only when st_medpack_can_heal: the Medic's medpack, its charges in the note, st_medic.amxx)
-      AI unit       the commander's orders to it: follow me, hold here, defend this spot, release (an RCBot teammate too)
+      teammate      Heal (only when st_medpack_can_heal: the Medic's medpack, its charges in the note, st_medic.amxx), Shove
+                    (h9_shovemod's, with its wait in the note; on an h9_st_ map with these menus the use key alone shoves nobody)
+      AI unit       for everyone of the side Heal and Shove, on a soldier as on a bot; below them the commander's orders to it:
+                    follow me, hold here, defend this spot, release (an RCBot teammate too)
+  * A SOLDIER UNDER THE CROSSHAIR reads as a teammate does ("Soldier / AI soldier / N HP" over a bar, within 2000 units;
+    tsm_hover_info 0 none); an enemy's shows nothing. Not yet seen in a game.
       vehicle       Drive (the truck's for the commander only), Gunner, Passenger / Second gun with the seats free; Refit on a pad
       truck         Command view (the commander, with why not), deploy or pack up, the Strategy menu
       building      its name, health and percent; Repair it (hold E) when hurt; Change kit (Armory), Respawn here (Barracks),

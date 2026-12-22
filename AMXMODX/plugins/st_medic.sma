@@ -15,6 +15,8 @@
  * hit; a scratch does not stop him), either dies, leaves, changes side or takes a vehicle seat, or the match ends. A patient who is
  * full by its end (another medic, an Armory) costs nothing either.
  *
+ * A SOLDIER of the side (msscript's faction AI) is healed by the same rules from the use key's menu; its patient is its entity.
+ *
  * WHO MAY HEAL WHOM (st_medpack_can_heal answers this without a word; st_medpack_heal says why not, with the medpack's buzz):
  *   the medic: alive, a Medic (tsm_class_of_perk(TSM_PERK_MEDIC)), not in a vehicle seat, not already channelling, his cooldown
  *              over, a charge left;
@@ -231,6 +233,69 @@ player_side(id)
 	return (side == 1 || side == 2) ? side : 0;
 }
 
+/// One of msscript's faction soldiers, living and in the open (one riding in a vehicle is not drawn: nobody reaches him).
+bool:soldier(ent)
+{
+	if (ent <= g_maxplayers || !pev_valid(ent) || pev(ent, pev_deadflag) != DEAD_NO)
+	{
+		return false;
+	}
+	new mark[16], Float:hp;
+	pev(ent, pev_noise1, mark, charsmax(mark));
+	pev(ent, pev_health, hp);
+	return equal(mark, "ms_guard") && hp > 0.0 && !(pev(ent, pev_effects) & EF_NODRAW);
+}
+
+/// A patient: a player by his slot, or a soldier by its entity.
+bool:patient_alive(t)
+{
+	return (t > g_maxplayers) ? soldier(t) : (valid_id(t) && is_user_alive(t) != 0);
+}
+
+patient_side(t)
+{
+	if (t <= g_maxplayers)
+	{
+		return player_side(t);
+	}
+	new side = pev(t, pev_team);
+	return (side == 1 || side == 2) ? side : 0;
+}
+
+patient_hp(t)
+{
+	if (t <= g_maxplayers)
+	{
+		return get_user_health(t);
+	}
+	new Float:hp;
+	pev(t, pev_health, hp);
+	return floatround(hp, floatround_ceil);
+}
+
+patient_max(t)
+{
+	if (t <= g_maxplayers)
+	{
+		return max_health(t);
+	}
+	new Float:most;
+	pev(t, pev_max_health, most);
+	return max(floatround(most), patient_hp(t));
+}
+
+patient_name(t, name[], len)
+{
+	if (t <= g_maxplayers)
+	{
+		get_user_name(t, name, len);
+	}
+	else
+	{
+		copy(name, len, "the soldier");
+	}
+}
+
 max_health(id)
 {
 	new hp = tsm_class_hp(id);
@@ -263,7 +328,7 @@ why_not(medic, target)
 {
 	new bool:on = active();
 	new bool:ok_medic = on && valid_id(medic) && is_medic(medic);
-	new bool:palive = valid_id(target) && is_user_alive(target) != 0;
+	new bool:palive = patient_alive(target);
 	new bool:self = target == medic;
 	new dist = 0, bool:same = true, bool:pseated = false, bool:mech = false, hp = 0, top = 100, bool:taken = false;
 	if (ok_medic && palive)
@@ -271,14 +336,14 @@ why_not(medic, target)
 		if (!self)
 		{
 			new side = player_side(medic);
-			same = side != 0 && player_side(target) == side;
+			same = side != 0 && patient_side(target) == side;
 			dist = floatround(distance(medic, target));
-			pseated = is_seated(target);
+			pseated = target <= g_maxplayers && is_seated(target);
 		}
 		new mcls = tsm_class_of_perk(TSM_PERK_MECH);
-		mech = mcls > 0 && tsm_class_of(target) == mcls;
-		hp = get_user_health(target);
-		top = max_health(target);
+		mech = target <= g_maxplayers && mcls > 0 && tsm_class_of(target) == mcls;
+		hp = patient_hp(target);
+		top = patient_max(target);
 		taken = healer_of(target) != 0;
 	}
 	return St_MedWhy(on, ok_medic, ok_medic && is_user_alive(medic) != 0, ok_medic && is_seated(medic), ok_medic && g_patient[medic] != 0,
@@ -294,9 +359,9 @@ deny(medic, target, why)
 		return;
 	}
 	new name[32];
-	if (valid_id(target))
+	if (patient_alive(target))
 	{
-		get_user_name(target, name, charsmax(name));
+		patient_name(target, name, charsmax(name));
 	}
 	switch (why)
 	{
@@ -337,7 +402,7 @@ play(medic, patient, kind, Float:f1, flags = FEV_RELIABLE)
 		return;
 	}
 	new Float:origin[3], Float:angles[3];
-	pev(valid_id(patient) ? patient : medic, pev_origin, origin);
+	pev(patient_alive(patient) ? patient : medic, pev_origin, origin);
 	pev(medic, pev_v_angle, angles);
 	engfunc(EngFunc_PlaybackEvent, flags, medic, g_event, 0.0, origin, angles, f1, 0.0, patient, kind, 0, 0);
 }
@@ -429,8 +494,12 @@ land_heal(medic)
 {
 	new target = g_patient[medic];
 	g_patient[medic] = 0;
-	new cur = get_user_health(target);
-	new given = St_MedAmount(cur, max_health(target), get_pcvar_num(g_cv_heal), get_pcvar_num(g_cv_self), target == medic);
+	if (!patient_alive(target))
+	{
+		return;
+	}
+	new cur = patient_hp(target);
+	new given = St_MedAmount(cur, patient_max(target), get_pcvar_num(g_cv_heal), get_pcvar_num(g_cv_self), target == medic);
 	new after = cur + given;
 	if (given <= 0)
 	{
@@ -440,7 +509,16 @@ land_heal(medic)
 		send_status(medic);
 		return;
 	}
-	set_user_health(target, after);
+	if (target > g_maxplayers)
+	{
+		// msscript keeps a soldier's health of its own beside the engine's: its command sets both
+		server_cmd("msscript_npc_heal %d %d", target, given);
+		server_exec();
+	}
+	else
+	{
+		set_user_health(target, after);
+	}
 	g_charges[medic] = St_MedChargesAfter(g_charges[medic], false, 0);
 	new Float:now = get_gametime();
 	g_ready_at[medic] = now + get_pcvar_float(g_cv_cooldown);
@@ -461,18 +539,18 @@ land_heal(medic)
 		else
 		{
 			new name[32];
-			get_user_name(target, name, charsmax(name));
+			patient_name(target, name, charsmax(name));
 			st_notify(medic, ST_NK_MEDIC, ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Healed", "", "Healed %s +%d HP   Medpack %d/%d", name, given, g_charges[medic], most);
 		}
 	}
-	if (target != medic && is_user_connected(target) && !is_user_bot(target) && st_notify_has(target))
+	if (target != medic && target <= g_maxplayers && is_user_connected(target) && !is_user_bot(target) && st_notify_has(target))
 	{
 		// the patient hears who healed him (new, H9 games only: an old game never had this line)
 		new mname[32];
 		get_user_name(medic, mname, charsmax(mname));
 		st_notify(target, ST_NK_MEDIC, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Healed", "", "%s healed you: +%d HP.", mname, given);
 	}
-	if (g_fw_healed != -1)
+	if (g_fw_healed != -1 && target <= g_maxplayers)   // its listeners take a player
 	{
 		new ret;
 		ExecuteForward(g_fw_healed, ret, medic, target, given);
@@ -511,11 +589,11 @@ public task_tick()
 		if (target != 0)
 		{
 			new bool:malive = is_user_connected(m) && is_user_alive(m);
-			new bool:palive = is_user_connected(target) && is_user_alive(target);
+			new bool:palive = patient_alive(target);
 			new bool:both = malive && palive;
 			new hp = malive ? get_user_health(m) : 0;
-			new why = St_MedBreak(on, malive, palive, !both || target == m || player_side(target) == player_side(m),
-				both && (is_seated(m) || (target != m && is_seated(target))), (both && target != m) ? floatround(distance(m, target)) : 0,
+			new why = St_MedBreak(on, malive, palive, !both || target == m || patient_side(target) == player_side(m),
+				both && (is_seated(m) || (target != m && target <= g_maxplayers && is_seated(target))), (both && target != m) ? floatround(distance(m, target)) : 0,
 				floatround(leash), g_last_hp[m] - hp, hard);
 			switch (why)
 			{

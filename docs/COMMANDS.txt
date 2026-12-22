@@ -9391,7 +9391,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  SHOVING  (h9_shovemod.amxx)
 
  /shove   (chat)
-     Pushes the player in front of you. On a roleplay map it is an entry of the use key's menu on a player as well (arp_h9_ctxmenu).
+     Pushes the player in front of you. On a roleplay map it is an entry of the use key's menu on a player as well (arp_h9_ctxmenu);
+     on a Strategy map of the use key's menu on a teammate, a bot or a soldier of your side (st_menu_ctx).
 
  shove_allow_inuse <0|1>   (cvar, default 1)
      1: the use key alone shoves, where that menu is off. 0: only /shove does.

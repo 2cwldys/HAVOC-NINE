@@ -87,6 +87,9 @@ native st_medpack_charges(id, &max = 0);
 #define SM_MSG          188     // bytes of one user message
 #define SM_TICK         0.5     // seconds between refreshes of what is open
 #define SM_TASK         72901
+#define SM_AIM_TASK     72902
+#define SM_AIM_TICK     0.25    // the soldier readout under the crosshair
+#define SM_AIM_REACH    2000.0
 #define SM_CONFIRM      3.0     // a context menu's confirm row waits this long for the second choice
 #define SM_SEL_MAX      32
 #define SM_PING_GAP     1.0     // seconds between two pings of one player
@@ -332,6 +335,7 @@ public plugin_init()
 	g_fw_status = CreateMultiForward("st_menu_status", ET_IGNORE, FP_CELL);
 
 	set_task(SM_TICK, "task_tick", SM_TASK, _, _, "b");
+	set_task(SM_AIM_TICK, "task_aim", SM_AIM_TASK, _, _, "b");
 }
 
 bool:active()
@@ -1242,7 +1246,7 @@ own_action(id, const action[], ent)
 	}
 	if (equal(action, "heal"))
 	{
-		if (g_have_medpack && ent >= 1 && ent <= g_maxplayers && st_medpack_can_heal(id, ent) && st_medpack_heal(id, ent))
+		if (g_have_medpack && ent >= 1 && st_medpack_can_heal(id, ent) && st_medpack_heal(id, ent))
 		{
 			ctx_close(id, CTXC_DONE);
 		}
@@ -1250,6 +1254,12 @@ own_action(id, const action[], ent)
 		{
 			w_note(id, STM_NOTE_REFUSED, "You cannot heal him now.");
 		}
+		return;
+	}
+	if (equal(action, "shove"))
+	{
+		ctx_close(id, CTXC_DONE);
+		shove(id, ent);
 		return;
 	}
 	if (equal(action, "take", 4) || equal(action, "botsout") || equal(action, "crew"))
@@ -1821,6 +1831,95 @@ zone_mark(id, kind)
 
 /* ---- this plugin's context rows: seats, the heal, the commander's orders, a zone's marks -------------------------------------- */
 
+/// One of the side's faction soldiers under the crosshair reads as a teammate does (ts_matchmode's readout is for players alone):
+/// what he is and his health, over a bar in the colour of how well he is. An enemy's shows nothing.
+public task_aim()
+{
+	if (!active() || !get_cvar_num("tsm_hover_info"))
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_alive(id) || is_user_bot(id) || pev(id, pev_owner) > 0 || g_mode[id] == MODE_CTX || st_in_command_view(id))
+		{
+			continue;
+		}
+		new Float:eye[3], Float:ofs[3], Float:ang[3], Float:dir[3], Float:end[3];
+		pev(id, pev_origin, eye);
+		pev(id, pev_view_ofs, ofs);
+		pev(id, pev_v_angle, ang);
+		engfunc(EngFunc_MakeVectors, ang);
+		global_get(glb_v_forward, dir);
+		for (new k = 0; k < 3; k++)
+		{
+			eye[k] += ofs[k];
+			end[k] = eye[k] + dir[k] * SM_AIM_REACH;
+		}
+		engfunc(EngFunc_TraceLine, eye, end, 0, id, 0);
+		new e = get_tr2(0, TR_pHit);
+		if (e <= g_maxplayers || !pev_valid(e) || pev(e, pev_deadflag) != DEAD_NO)
+		{
+			continue;
+		}
+		new mark[16], Float:hp, Float:most;
+		pev(e, pev_noise1, mark, charsmax(mark));
+		pev(e, pev_health, hp);
+		pev(e, pev_max_health, most);
+		if (!equal(mark, "ms_guard") || pev(e, pev_team) != st_side(id) || hp <= 0.0)
+		{
+			continue;
+		}
+		new permille = clamp(floatround(hp * 1000.0 / floatmax(most, hp)), 0, 1000);
+		new text[64];
+		formatex(text, charsmax(text), "Soldier^nAI soldier^n%d HP", floatround(hp, floatround_ceil));
+		if (h9vgui_supported(id) && get_cvar_num("tsm_hover_plaque"))
+		{
+			h9vgui_notice_bar(id, "aim", text, permille, 0.45, permille >= 600 ? 96 : 236, permille >= 600 ? 200 : (permille >= 300 ? 204 : 96),
+				permille >= 600 ? 120 : (permille >= 300 ? 84 : 96), -1.0, 0.56);
+		}
+		else
+		{
+			set_hudmessage(120, 220, 120, -1.0, 0.56, 0, 0.0, 0.4, 0.0, 0.0, 1);
+			show_hudmessage(id, "%s", text);
+		}
+	}
+}
+
+/// Seconds before he may shove again (h9_shovemod's cooldown); -1 when that plugin does not run.
+shove_wait(id)
+{
+	new plugin = is_plugin_loaded("h9_shovemod.amxx", true);
+	if (plugin < 0)
+	{
+		return -1;
+	}
+	new func = get_func_id("h9_shove_wait", plugin), ret = -1;
+	if (func >= 0 && callfunc_begin_i(func, plugin) == 1)
+	{
+		callfunc_push_int(id);
+		ret = callfunc_end();
+	}
+	return ret;
+}
+
+/// h9_shovemod's shove, on a player or on one of msscript's soldiers (which msscript moves itself).
+shove(id, ent)
+{
+	new plugin = is_plugin_loaded("h9_shovemod.amxx", true);
+	if (plugin < 0 || ent <= 0 || !pev_valid(ent) || (ent <= g_maxplayers && !is_user_alive(ent)))
+	{
+		return;
+	}
+	new func = get_func_id(ent <= g_maxplayers ? "ctx_shove" : "ctx_shove_npc", plugin);
+	if (func >= 0 && callfunc_begin_i(func, plugin) == 1)
+	{
+		callfunc_push_int(id);
+		callfunc_push_int(ent);
+		callfunc_end();
+	}
+}
+
 public st_menu_ctx(id, ent, kind)
 {
 	new side = st_side(id);
@@ -1829,12 +1928,22 @@ public st_menu_ctx(id, ent, kind)
 	{
 		case ST_CTX_PLAYER, ST_CTX_UNIT:
 		{
-			if (kind == ST_CTX_PLAYER && g_have_medpack && st_medpack_can_heal(id, ent))
+			if (g_have_medpack && st_medpack_can_heal(id, ent))
 			{
 				new most = 0, note[SM_NOTE];
 				new left = st_medpack_charges(id, most);
 				formatex(note, charsmax(note), most > 0 ? "medpack %d/%d" : "medpack", left, most);
 				add_row(g_self, STM_ON, "Heal", note, "", "heal", -1);
+			}
+			new wait = shove_wait(id);
+			if (wait >= 0)
+			{
+				new note[SM_NOTE];
+				if (wait > 0)
+				{
+					formatex(note, charsmax(note), "wait %ds", wait);
+				}
+				add_row(g_self, wait > 0 ? 0 : STM_ON, "Shove", note, "", "shove", -1);
 			}
 			if (cmdr && g_have_units)
 			{
@@ -2427,7 +2536,7 @@ ctx_refresh(id)
 	new kind = g_ctx_kind[id];
 	if (ent > 0)
 	{
-		if (!pev_valid(ent) || (ent <= g_maxplayers && !is_user_alive(ent)) || (kind >= ST_CTX_BUILDING && kind <= ST_CTX_FRAME && pev(ent, pev_iuser2) == ST_BSTATE_WRECK))
+		if (!pev_valid(ent) || (ent <= g_maxplayers && !is_user_alive(ent)) || (kind == ST_CTX_UNIT && ent > g_maxplayers && pev(ent, pev_deadflag) != DEAD_NO) || (kind >= ST_CTX_BUILDING && kind <= ST_CTX_FRAME && pev(ent, pev_iuser2) == ST_BSTATE_WRECK))
 		{
 			ctx_close(id, CTXC_TARGET);
 			return;
