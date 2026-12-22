@@ -39,6 +39,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_field>
 #include <h9_vgui>      // the capture bar on an H9 game
@@ -556,7 +557,7 @@ side_buildings_in(z, side)
 	new n = 0;
 	new ent = -1;
 	new cls[16];
-	while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, g_org[z], g_rad[z] + 64.0)) > 0)
+	while ((ent = st_sphere_next(ent, g_org[z], g_rad[z] + 64.0)) > 0)
 	{
 		if (!pev_valid(ent) || pev(ent, pev_team) != side)
 		{

@@ -35,6 +35,7 @@
 #include <amxmodx>
 #include <fakemeta>
 #include <st_api>
+#include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_menu>
 #include <st_squads>
@@ -531,7 +532,7 @@ squad_out(side, barracks)
 		// the soldiers standing here before, so that the new ones are told from them
 		new before[32], nb = 0;
 		new ent = g_maxplayers;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, SQ_FIND)) > 0 && nb < sizeof(before))
+		while ((ent = st_sphere_next(ent, feet, SQ_FIND)) > 0 && nb < sizeof(before))
 		{
 			if (soldier_of(ent, side))
 			{
@@ -544,7 +545,7 @@ squad_out(side, barracks)
 		server_exec();
 		new made[ST_SQUAD_MOST], n = 0;
 		ent = g_maxplayers;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, SQ_FIND)) > 0 && n < want)
+		while ((ent = st_sphere_next(ent, feet, SQ_FIND)) > 0 && n < want)
 		{
 			if (!soldier_of(ent, side))
 			{
@@ -722,7 +723,7 @@ start_soldiers_out(side, want)
 		}
 		new before[32], nb = 0;
 		new ent = g_maxplayers;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, SQ_FIND)) > 0 && nb < sizeof(before))
+		while ((ent = st_sphere_next(ent, feet, SQ_FIND)) > 0 && nb < sizeof(before))
 		{
 			if (soldier_of(ent, side))
 			{
@@ -736,7 +737,7 @@ start_soldiers_out(side, want)
 		server_exec();
 		new got = 0;
 		ent = g_maxplayers;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, SQ_FIND)) > 0 && got < batch && n < want)
+		while ((ent = st_sphere_next(ent, feet, SQ_FIND)) > 0 && got < batch && n < want)
 		{
 			if (!soldier_of(ent, side))
 			{

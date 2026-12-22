@@ -45,6 +45,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_field>
 #include <st_menu>
@@ -1961,7 +1962,7 @@ aim_body(id, side, const Float:eye[3], const Float:dir[3], Float:range, &ent)
 	}
 	new best = 0, bestKind = 0, Float:bestT = range + 1.0;
 	new e = 0;
-	while ((e = engfunc(EngFunc_FindEntityInSphere, e, eye, range + 40.0)) > 0)
+	while ((e = st_sphere_next(e, eye, range + 40.0)) > 0)
 	{
 		if (e == id || !pev_valid(e))
 		{
@@ -2037,7 +2038,7 @@ aim_vehicle(id, side, const Float:eye[3], const Float:dir[3], &ent)
 	pev(id, pev_origin, me);
 	new best = 0, Float:bestDot = SM_USE_DOT;
 	new e = g_maxplayers;
-	while ((e = engfunc(EngFunc_FindEntityInSphere, e, me, SM_USE_RADIUS)) > 0)
+	while ((e = st_sphere_next(e, me, SM_USE_RADIUS)) > 0)
 	{
 		if (!pev_valid(e))
 		{

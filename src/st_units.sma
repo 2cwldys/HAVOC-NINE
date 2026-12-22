@@ -91,6 +91,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <st_api>
+#include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_field>     // ST_BSTATE_WRECK
 #include <st_menu>      // .units opens the Strategy window's Units tab where the game draws it (docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
@@ -484,7 +485,7 @@ building_near(const Float:at[3], side)
 {
 	new best = 0, Float:bestd = SU_BUILDING_NEAR;
 	new ent = g_maxplayers;
-	while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, at, 2048.0)) > 0)
+	while ((ent = st_sphere_next(ent, at, 2048.0)) > 0)
 	{
 		if (!enemy_building(ent, side))
 		{

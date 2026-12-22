@@ -86,6 +86,7 @@
 #include <hamsandwich>
 #include <tsm_api>
 #include <st_api>
+#include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
@@ -1076,7 +1077,7 @@ guards_spawn(s, want, cost)
 		server_cmd("msscript_soldier %d %d %d %d 1%s", side, floatround(feet[0]), floatround(feet[1]), floatround(feet[2]) + 4, marg);
 		server_exec();
 		new ent = 0, found = 0;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, feet, 96.0)) > 0)
+		while ((ent = st_sphere_next(ent, feet, 96.0)) > 0)
 		{
 			if (!guard_alive(ent, side) || pev(ent, pev_iuser3) != -1)
 			{
@@ -1768,7 +1769,7 @@ tower_tick(s, Float:now)
 		}
 	}
 	new other = -1;
-	while ((other = engfunc(EngFunc_FindEntityInSphere, other, muzzle, get_pcvar_float(g_cv_tower_range))) > 0)
+	while ((other = st_sphere_next(other, muzzle, get_pcvar_float(g_cv_tower_range))) > 0)
 	{
 		if (other <= g_maxplayers || !tower_may_shoot(s, other, muzzle, at))
 		{
@@ -2512,7 +2513,7 @@ bool:fixture_near(kind, const Float:org[3])
 	at[1] = org[1];
 	at[2] = org[2] + 30.0;
 	new Float:r = floatmax(g_khx[kind], g_khy[kind]) + 48.0;
-	while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, at, r)) > 0)
+	while ((ent = st_sphere_next(ent, at, r)) > 0)
 	{
 		if (!pev_valid(ent))
 		{

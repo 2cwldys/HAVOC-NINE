@@ -32,6 +32,7 @@
 #include <hamsandwich>
 #include <tsm_api>
 #include <st_api>
+#include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_field>
 #include <st_menu>
 
@@ -567,7 +568,7 @@ seek(t, const Float:muzzle[3])
 	if (cvar_exists("msscript_hostiles") && get_cvar_num("msscript_hostiles") > 0)
 	{
 		new ent = -1;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, muzzle, get_pcvar_float(g_cv_range))) > 0)
+		while ((ent = st_sphere_next(ent, muzzle, get_pcvar_float(g_cv_range))) > 0)
 		{
 			if (ent <= g_maxplayers || !can_shoot(t, ent, muzzle))
 			{
