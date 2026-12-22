@@ -478,6 +478,19 @@ static void CheckChat()
 	ChatLine spec = ParseSay("\x02Ghost: hi", 6, "Ghost", 0);
 	CHECK(NameColour(spec).r == NEUTRAL.r && NameColour(t).b == MSR.b && NameColour(a).r == INS.r);
 
+	// the ping: another player's line only, team chat alone with 2, one in half a second; off, or a host's no, the game's own sound
+	float last = -10.0f;
+	CHECK(ChatSound(CHAT_ALL, false, false, false, 1, false, 5.0f, last) == SOUND_PING && last == 5.0f);
+	CHECK(ChatSound(CHAT_TEAM, false, false, false, 1, false, 5.4f, last) == SOUND_NONE && last == 5.0f);
+	CHECK(ChatSound(CHAT_TEAM, false, false, false, 1, false, 5.5f, last) == SOUND_PING);
+	CHECK(ChatSound(CHAT_ALL, false, false, false, 1, false, 0.2f, last) == SOUND_PING); // a new map's clock
+	CHECK(ChatSound(CHAT_ALL, true, false, false, 1, false, 9.0f, last) == SOUND_NONE);
+	CHECK(ChatSound(CHAT_ALL, false, true, false, 1, false, 9.0f, last) == SOUND_NONE);
+	CHECK(ChatSound(CHAT_ALL, false, false, true, 1, false, 9.0f, last) == SOUND_NONE);
+	CHECK(ChatSound(CHAT_ALL, false, false, false, 2, false, 9.0f, last) == SOUND_NONE && ChatSound(CHAT_TEAM, false, false, false, 2, false, 9.0f, last) == SOUND_PING);
+	CHECK(ChatSound(CHAT_OTHER, false, false, false, 1, false, 20.0f, last) == SOUND_GAME && ChatSound(CHAT_ALL, false, false, false, 0, false, 20.0f, last) == SOUND_GAME);
+	CHECK(ChatSound(CHAT_ALL, false, false, false, 1, true, 20.0f, last) == SOUND_GAME);
+
 	// the routes: with the window up team chat goes to it alone; global too with cl_h9_teamchat_global 1, else it stays in the chat area
 	ChatRoute r = Route(CHAT_TEAM, true, false);
 	CHECK(r.window && !r.chatArea);

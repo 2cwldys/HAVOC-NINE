@@ -288,6 +288,26 @@ static void TestKeys()
 	Expect(fabsf(p.b.pitch + S.tiltForward) < 0.2f, "W leans the nose down by the type's tilt");
 	Expect(least > -S.tiltForward - 0.3f, "without overshoot");
 	Expect(top > 1000 && top < 1350, "its top speed is 1000 to 1350");
+	// the gunship's Spec: the same keys, a tenth quicker and steady with them
+	{
+		const Spec& g = SpecOf(TYPE_GUNSHIP);
+		Pilot q(&map);
+		q.Hover(800);
+		for (int i = 0; i < 3000; i++)
+		{
+			Events ev;
+			FlyStep(g, q.env, map, q.b, InputOf(BTN_FORWARD, LookOfYaw(0), true), 0.01f, ev);
+		}
+		const float fast = Len(q.b.vel);
+		printf("  the gunship's top speed %.0f\n", fast);
+		Expect(fast > top * 1.04f && fast < top * 1.25f, "the gunship is a little quicker");
+		for (int i = 0; i < 600; i++)
+		{
+			Events ev;
+			FlyStep(g, q.env, map, q.b, InputOf(0, LookOfYaw(0), true), 0.01f, ev);
+		}
+		Expect(Len(q.b.vel) < 30 && !q.b.grounded, "keys let go, it stops and hovers");
+	}
 	Expect(at3 > 550, "three seconds reach 550");
 	Expect(h0 - lowest < 30 && highest - h0 < 30, "the height holds within 30 through the dash");
 	Expect(fabsf(p.b.vel.y) < 1, "straight");

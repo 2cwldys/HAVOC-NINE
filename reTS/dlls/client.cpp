@@ -1405,6 +1405,11 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		(ent != host))
 		return 0;
 
+	// a mine (st_mines.amxx: iuser4 H9_SEEN_NEAR): the other side's players have it only from within fuser4 units
+	const int H9_SEEN_NEAR = 0x4D494E45; // 'MINE'
+	if (ent->v.iuser4 == H9_SEEN_NEAR && ent->v.team != host->v.team && (ent->v.origin - host->v.origin).Length() > ent->v.fuser4)
+		return 0;
+
 	// Ignore ents without valid / visible models
 	if (0 == ent->v.modelindex || !STRING(ent->v.model))
 		return 0;

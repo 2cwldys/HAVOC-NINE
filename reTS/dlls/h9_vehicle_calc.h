@@ -89,8 +89,9 @@ enum
 	TYPE_BUGGY, // the light buggy (M3, third pass)
 	TYPE_ARTY,  // the self-propelled artillery piece (8.4; M3, third pass)
 	TYPE_HELI,  // the helicopter (8.11; M4's flight spike): DRIVE_AIR, flown by h9_heli_move.h
+	TYPE_WALKER,  // no row (HasRow): the Mech walker's pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5); st_api.inc's number
+	TYPE_GUNSHIP, // the armed helicopter (8.16)
 	TYPE_COUNT
-	// the Mech walker is no row here: its pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5)
 };
 enum
 {
@@ -155,6 +156,7 @@ struct Weapon
 	float heat;       // heat a shot (8.9.4, 8.9.5)
 	int salvo;        // rounds that leave at one shot (the rocket pod's 4); 1 for the rest
 	bool guided;      // flies to where the gun points until it lands (the missile)
+	float apart;      // a salvo's two rows: this far to each side of the muzzle (0: a pod's 7)
 };
 
 struct Seat
@@ -169,6 +171,7 @@ struct Seat
 	float pitchMin;     // that gun's elevation, degrees from the turret's level
 	float pitchMax;
 	bool open;          // an open seat (8.1): a bullet that strikes the rider (OpenSeatHit) hurts him, and blasts reach him
+	float yawMax;       // that gun's reach to each side of ahead, degrees; 0 all round
 };
 
 struct Fx
@@ -256,6 +259,7 @@ inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, f
 	w.heat = kind == WPN_MG ? 0.4f : (kind == WPN_ARTY ? 20.0f : 18.0f);
 	w.salvo = 1;
 	w.guided = false;
+	w.apart = 0;
 	return w;
 }
 
@@ -273,6 +277,7 @@ inline Seat SeatOf(const char* name, int role, int eyeOn, V3 eye, V3 sit, bool t
 	s.pitchMin = pitchMin;
 	s.pitchMax = pitchMax;
 	s.open = open;
+	s.yawMax = 0;
 	return s;
 }
 
@@ -764,12 +769,45 @@ inline Type MakeHeli()
 	return t;
 }
 
+// The gunship (8.16): the transport's flight, lighter and quicker (h9_heli_move.h's Spec for it); the pilot's rocket pods on the stub wings, laid a
+// little off the nose by his look, the gunner's heavy MG under the nose, an MG at each open door, two who only ride.
+inline Type MakeGunship()
+{
+	Type t = MakeHeli();
+	t.classname = "h9_veh_gunship";
+	t.title = "Gunship";
+	t.model = "models/h9/strategy/st_gunship.mdl";
+	t.wreck = "models/h9/strategy/st_gunship_wreck.mdl";
+	t.mass = 6;
+	t.chassisTop = 1250;
+	t.hull = 1600;
+	t.plates[0] = 2, t.plates[1] = 1, t.plates[2] = 1;
+	t.bulletScale = 0.10f;
+	t.heatOut = 14;
+	t.nWeapons = 4;
+	t.weapons[0] = Wpn("Rocket Pods", WPN_CANNON, ON_HULL, Make(40, 0, 58), 150, 200, 8.0f, 0.02f, 2400, 0.08f, 0);
+	t.weapons[0].ammo = 24, t.weapons[0].heat = 30, t.weapons[0].salvo = 8, t.weapons[0].apart = 52;
+	t.weapons[1] = Wpn("Chin MG", WPN_MG, ON_HULL, Make(112, 0, 26), 60, 0, 1.0f / 6.0f, 0.012f, 0, 0, 2);
+	t.weapons[1].ammo = 300, t.weapons[1].heat = 1.5f;
+	t.weapons[2] = Wpn("Door MG (left)", WPN_MG, ON_HULL, Make(20, 46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.weapons[3] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(20, -46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(96, 20, 82), Make(84, 20, 40), false, 0, -25, 12);
+	t.seats[0].yawMax = 10;
+	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(100, -20, 78), Make(84, -20, 40), false, 1, -70, 12);
+	t.seats[1].yawMax = 110;
+	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, 34, 84), Make(14, 30, 40), false, 2, -60, 20, true);
+	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, -34, 84), Make(14, -30, 40), false, 3, -60, 20, true);
+	return t;
+}
+
 // The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
 inline const Type& TypeOf(int type)
 {
-	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli()};
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli(), MakeTank(), MakeGunship()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
 }
+
+inline bool HasRow(int type) { return type > TYPE_NONE && type < TYPE_COUNT && type != TYPE_WALKER; }
 
 // ---- a design's weapons (8.9.4) --------------------------------------------------------------------------------------------------
 
@@ -820,6 +858,12 @@ inline bool MountOf(int type, int slot, Mount& m)
 		m.muzzle = t.weapons[0].muzzle;
 		if (slot == 1) // on the cab's roof, the driver's
 			m.on = ON_HULL, m.muzzle = Make(124, 24, 108), m.seat = 0, m.pitchMin = -8, m.pitchMax = 40;
+		return true;
+	}
+	if (type == TYPE_GUNSHIP && slot >= 0 && slot < 3) // the pilot's pods, the gunner's under the nose, the doors' (a pair: MountWeapons)
+	{
+		m.on = ON_HULL, m.muzzle = t.weapons[slot].muzzle, m.seat = slot;
+		m.pitchMin = t.seats[slot].pitchMin, m.pitchMax = t.seats[slot].pitchMax;
 		return true;
 	}
 	if ((type == TYPE_BUGGY || type == TYPE_TRUCK) && slot == 0)
@@ -902,7 +946,15 @@ inline bool MountWeapons(Type& t, int type, const int w[MOUNT_SLOTS])
 			t.seats[m.seat].weapon = t.nWeapons;
 			t.seats[m.seat].pitchMin = m.pitchMin, t.seats[m.seat].pitchMax = m.pitchMax;
 		}
+		if (type == TYPE_GUNSHIP && s == 0 && !own && t.weapons[t.nWeapons].salvo > 1) // a pod under each wing: twice the salvo
+			t.weapons[t.nWeapons].salvo = 8, t.weapons[t.nWeapons].interval = 8, t.weapons[t.nWeapons].apart = row.weapons[0].apart;
 		t.nWeapons++;
+		if (type == TYPE_GUNSHIP && s == 2 && t.nWeapons < MAX_VEH_WEAPONS) // the other door's
+		{
+			t.weapons[t.nWeapons] = t.weapons[t.nWeapons - 1];
+			t.weapons[t.nWeapons].muzzle.y = -m.muzzle.y;
+			t.seats[3].weapon = t.nWeapons++;
+		}
 	}
 	return true;
 }
@@ -913,7 +965,7 @@ inline int TypeByClassname(const char* name)
 	if (!name)
 		return TYPE_NONE;
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
-		if (strcmp(TypeOf(i).classname, name) == 0)
+		if (HasRow(i) && strcmp(TypeOf(i).classname, name) == 0)
 			return i;
 	return TYPE_NONE;
 }
@@ -923,13 +975,13 @@ inline int TypeByName(const char* name)
 {
 	if (!name || !*name)
 		return TYPE_NONE;
-	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli"};
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli", "-", "gunship"};
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		const char *a = name, *b = names[i];
 		while (*a && *b && ((*a | 0x20) == *b))
 			a++, b++;
-		if (!*a && !*b)
+		if (!*a && !*b && HasRow(i))
 			return i;
 	}
 	const char* full = "artillery"; // the artillery's long name too
@@ -988,11 +1040,11 @@ inline float HealthShare(const Health& h)
 
 // The facing a hit lands on (8.9.3). `from` is the way from the vehicle to where the hit came from, in the hull's frame (x ahead, y
 // left, z up). Within 45 degrees of the nose the front, within 45 of the tail the rear, the rest the sides. Splash from within 30
-// degrees of straight above (artillery, a grenade on the roof) lands on the rear, the thinnest.
+// degrees of straight above (artillery, a grenade on the roof) or straight below (a mine) lands on the rear, the thinnest.
 inline int HitFacing(V3 from, bool splash)
 {
 	const float flat = sqrtf(from.x * from.x + from.y * from.y);
-	if (splash && from.z > 0 && atan2f(flat, from.z) < 30 * RAD)
+	if (splash && atan2f(flat, fabsf(from.z)) < 30 * RAD)
 		return FACE_REAR;
 	if (flat < 1e-4f)
 		return FACE_REAR; // straight above or below: the roof and the belly count as the rear
@@ -1056,6 +1108,117 @@ inline float Repair(Health& h, float amount)
 		left -= put;
 	}
 	return amount - left;
+}
+
+// ---- the armour's kind and the decoys (docs\STRATEGY.txt 8.9.11; the keys "plating" and "decoys") -------------------------------------
+
+// Numbered as st_factory.inc's ST_AR_*. Reactive: each facing takes most of the first rocket that strikes it, its charge bursting outward;
+// cage: half a steel plate's points, but bars that spoil every rocket while any of them stand.
+enum
+{
+	PLATE_STEEL,
+	PLATE_REACTIVE,
+	PLATE_CAGE,
+	PLATE_COUNT
+};
+const float REACTIVE_TAKES = 0.6f, CAGE_TAKES = 0.4f; // of a rocket's or a missile's damage
+const float REACTIVE_REACH = 150, REACTIVE_HURT = 60; // the burst: men within that of the plate, at most that damage
+struct Plating
+{
+	int kind;
+	bool spent[FACE_COUNT]; // a reactive facing that has burst: plain plates until its armour is whole again
+};
+inline float PlatePoints(int kind, float steel) { return kind == PLATE_CAGE ? steel * 0.5f : steel; }
+// What a rocket or a missile leaves to do to a facing; burst: a reactive charge went off on it.
+inline float RocketLeft(Plating& p, const Health& h, int facing, float damage, bool& burst)
+{
+	burst = false;
+	if (facing < 0 || facing >= FACE_COUNT || h.armour[facing] <= 0)
+		return damage;
+	if (p.kind == PLATE_REACTIVE && !p.spent[facing])
+	{
+		p.spent[facing] = burst = true;
+		return damage * (1 - REACTIVE_TAKES);
+	}
+	return p.kind == PLATE_CAGE ? damage * (1 - CAGE_TAKES) : damage;
+}
+// After a repair: a facing whose armour is whole has its charge again.
+inline void PlatingMend(Plating& p, const Health& h)
+{
+	for (int i = 0; i < FACE_COUNT; i++)
+		if (h.armourMax[i] > 0 && h.armour[i] >= h.armourMax[i] - 0.5f)
+			p.spent[i] = false;
+}
+// The burst's harm to a man `dist` from the plate.
+inline float ReactiveHarm(float dist) { return dist >= REACTIVE_REACH ? 0 : REACTIVE_HURT * (1 - 0.5f * dist / REACTIVE_REACH); }
+
+// An anti-air missile's flight (st_aa.amxx's towers and launchers): its new velocity, turned at most SEEK_TURN a second to where the target will
+// be when it gets there. A target a hard turn abeam gets away from it.
+const float SEEK_SPEED = 1700, SEEK_TURN = 2.2f, SEEK_FUSE = 90, SEEK_DAMAGE = 800;
+inline V3 SeekTurn(V3 vel, V3 to, V3 targetVel, float dt)
+{
+	const float speed = sqrtf(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z), dist = sqrtf(to.x * to.x + to.y * to.y + to.z * to.z);
+	if (speed < 1 || dist < 1)
+		return vel;
+	const float lead = dist / speed > 2 ? 2 : dist / speed;
+	V3 aim = Make(to.x + targetVel.x * lead, to.y + targetVel.y * lead, to.z + targetVel.z * lead);
+	const float len = sqrtf(aim.x * aim.x + aim.y * aim.y + aim.z * aim.z);
+	if (len < 1)
+		return vel;
+	const V3 a = Make(vel.x / speed, vel.y / speed, vel.z / speed), b = Make(aim.x / len, aim.y / len, aim.z / len);
+	const float angle = acosf(Clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1, 1)), step = SEEK_TURN * dt;
+	if (angle < 0.001f || angle > 1.8f) // it flew by: straight on
+		return vel;
+	// along the great circle from a to b, by the step
+	const float k = step >= angle ? 1.0f : step / angle, sn = sinf(angle);
+	const float p = sn > 0.01f ? sinf((1 - k) * angle) / sn : 1 - k, q = sn > 0.01f ? sinf(k * angle) / sn : k;
+	return Make((a.x * p + b.x * q) * speed, (a.y * p + b.y * q) * speed, (a.z * p + b.z * q) * speed);
+}
+
+// Smoke on a ground vehicle, flares on a helicopter: `most` charges, one back every `refill` seconds (0: at the depot alone).
+struct Decoys
+{
+	int have, most;
+	float refill, next;
+	float depot; // a depot's shares towards the next charge
+};
+const float SMOKE_TIME = 6, DECOY_GAP = 1.5f; // seconds the smoke hides it; between two charges
+inline void DecoysInit(Decoys& d, int most, float refill)
+{
+	d.most = d.have = most > 0 ? (most > 9 ? 9 : most) : 0;
+	d.refill = refill > 0 ? refill : 0;
+	d.next = -1;
+	d.depot = 0;
+}
+// A depot gives `share` of a full load: a charge comes back whole. True when it took any of it.
+inline bool DecoyRearm(Decoys& d, float share)
+{
+	if (d.have >= d.most || !(share > 0))
+	{
+		d.depot = 0;
+		return false;
+	}
+	d.depot += share * d.most;
+	while (d.depot > 0.999f && d.have < d.most)
+		d.have++, d.depot -= 1;
+	return true;
+}
+inline bool DecoyUse(Decoys& d, float now)
+{
+	if (d.have <= 0)
+		return false;
+	d.have--;
+	if (d.refill > 0 && d.next < 0)
+		d.next = now + d.refill;
+	return true;
+}
+inline void DecoyTick(Decoys& d, float now)
+{
+	if (d.next < 0 || now < d.next)
+		return;
+	if (d.have < d.most)
+		d.have++;
+	d.next = d.have < d.most ? now + d.refill : -1;
 }
 
 // The damage shown (as the Mech's, ts_mechwarrior.sma mw_wear): 0 whole, 1 under two thirds of the health, 2 under a third.
@@ -1326,6 +1489,14 @@ inline V3 Mounted(const Type& t, int on, V3 at, float turretYaw, float gunPitch)
 	if (on == ON_TURRET)
 		return TurnYaw(at, t.turretPivot, turretYaw);
 	return at;
+}
+// Where a weapon's barrel begins: straight behind its muzzle, over the pivot it pitches about (a seat's own gun: at its muzzle)
+inline V3 Bore(const Type& t, const Weapon& w, float turretYaw, float gunPitch)
+{
+	V3 at = w.muzzle;
+	if (w.on == ON_GUN && at.x > t.gunPivot.x)
+		at.x = t.gunPivot.x;
+	return Mounted(t, w.on, at, turretYaw, gunPitch);
 }
 // The way the gun points in the hull's frame: elevation `pitch` (+ up) over the turret's yaw (+ left).
 inline V3 GunDir(float yaw, float pitch)

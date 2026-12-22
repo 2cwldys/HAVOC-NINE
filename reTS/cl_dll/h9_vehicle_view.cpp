@@ -30,6 +30,7 @@
 #include "h9_cmdui_engine.h"
 #include "h9_sthud.h"      // H9StHud_On: Strategy's look
 #include "h9_vehhud_v2.h"
+#include "h9_vehdust.h" // the dust and spray behind the wheels (cl_h9_veh_dust)
 #include "h9_vehdes.h" // H9VehDes_LookType: whose model a look is
 #include "h9_commander_view.h" // H9Commander_Hurt: the command seat's red edge when the truck is hit
 #include "h9_racefx_calc.h" // the rally cars' mark segments, their ring and their fade (racefx::PlaceSegment), used for the tracks and tyres
@@ -47,8 +48,6 @@ const float CHASE_UP = 40.0f;        // the chase camera's look point over the h
 const float CHASE_BACK = 1.6f;       // and its distance, in hull lengths
 const int FX_MAX = 48;               // vehicles in view at once that get exhaust and dust
 const float EXHAUST_GAP = 0.22f;     // seconds between two puffs of one exhaust
-const float DUST_GAP = 0.09f;        // and two clouds of dust
-const float DUST_SPEED = 90.0f;      // the least speed that raises dust
 
 cvar_t* s_cvChase;
 cvar_t* s_cvHud;
@@ -79,7 +78,10 @@ struct Seated
 	// heat, ammunition, weapon groups (8.9.4 to 8.9.6): his two weapons' rounds (-1 none, 32767 endless), the heat, his group mode
 	int ammo[2] = {-1, -1}, heat = 0, group = 1;
 	bool twoGroups = false;
+	int decoys = 255, decoysMost = 0;    // smoke (a helicopter: flares) left and carried, 255 none
+	int threat = 0, threatShare = 0;     // 1 a lock is coming on, 2 a missile is on its way; the lock's share, 255 done
 	float nextWarn = 0; // the heat warning's next tone
+	float nextThreat = 0; // an anti-air lock's next beep
 	float lastTotal = 0; // the truck's hull and armour at the last H9VehHud (the command seat's red edge)
 	bool hasHud = false;
 };
@@ -95,13 +97,15 @@ bool InHq()
 {
 	return s_s.seat >= 0 && s_s.type > TYPE_NONE && s_s.type < TYPE_COUNT && TypeOf(s_s.type).seats[s_s.seat].role == ROLE_HQ;
 }
-int s_iSmoke, s_iDust;
+int s_iSmoke;
 bool s_bSprites;
 
 struct FxState
 {
 	int ent;
-	float nextExhaust, nextDust;
+	float nextExhaust;
+	H9VehWheel wheel[2]; // the dust behind the rear left and right (h9_vehdust.h)
+	bool backwards;      // it reverses
 	float lastSeen;
 	Track track; // its places as the packets brought them
 	racefx::WheelTrail trail[2]; // its marks in the making: the left and right rear wheels, or the tracks' rear ends
@@ -234,6 +238,11 @@ int MsgHud(const char* pszName, int iSize, void* pbuf)
 	const int group = READ_BYTE();
 	s_s.group = group & 0x0f;
 	s_s.twoGroups = (group & 0x10) != 0;
+	const bool more = iSize >= 45; // a server from before the decoys ends here
+	s_s.decoys = more ? READ_BYTE() : 255;
+	s_s.decoysMost = more ? READ_BYTE() : 0;
+	s_s.threat = more ? READ_BYTE() : 0;
+	s_s.threatShare = more ? READ_BYTE() : 0;
 	// in the command seat: a hit on the truck is a hit on him, the view's red edge (his body itself takes none in a closed seat)
 	const float total = s_s.hull + s_s.armour[0] + s_s.armour[1] + s_s.armour[2] + s_s.armour[3];
 	if (InHq() && s_s.hasHud && total < s_s.lastTotal - 0.5f)
@@ -290,7 +299,9 @@ FxState* SlotOf(int ent, float now)
 	{
 		fx = oldest;
 		fx->ent = ent;
-		fx->nextExhaust = fx->nextDust = now;
+		fx->nextExhaust = now;
+		fx->wheel[0] = fx->wheel[1] = H9VehWheel();
+		fx->backwards = false;
 		fx->track.Reset();
 		fx->trail[0].Break();
 		fx->trail[1].Break();
@@ -468,9 +479,6 @@ void LoadSprites()
 	s_iSmoke = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/h9/st_smoke.spr");
 	if (!s_iSmoke)
 		s_iSmoke = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/steam1.spr");
-	s_iDust = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/steam1.spr");
-	if (!s_iDust)
-		s_iDust = s_iSmoke;
 }
 
 // A puff of a white index-alpha sprite, blended, in the colour given (the sprite's alpha is its shape, the colour its tint).
@@ -558,6 +566,12 @@ public:
 			s_s.nextWarn = now + (v.overheat ? 0.7f : 1.2f);
 			gEngfuncs.pfnPlaySoundByName("h9/vehicles/heat_warn.wav", v.overheat ? 0.55f : 0.4f);
 		}
+		// an anti-air lock beeps, faster as it closes; a missile on its way beeps without a break
+		if (s_s.threat && s_s.hasHud && now >= s_s.nextThreat)
+		{
+			s_s.nextThreat = now + (s_s.threat > 1 ? 0.13f : 0.5f - 0.25f * s_s.threatShare / 255.0f);
+			gEngfuncs.pfnPlaySoundByName(s_s.threat > 1 ? "buttons/blip2.wav" : "buttons/blip1.wav", s_s.threat > 1 ? 0.8f : 0.5f);
+		}
 		// what it is doing: a stalled engine first, then the artillery's legs, then its speed
 		const int dep = s_s.dep < 4 ? s_s.dep : 0;
 		const bool legs = SlowDeploy(t) && s_s.dep != 255;
@@ -576,6 +590,9 @@ public:
 		else
 			snprintf(state, sizeof(state), "%d km/h", (int)(abs(s_bPredicted ? (int)s_flShownSpeed : s_s.speed) * 0.09144f + 0.5f)); // 39.37 units a metre
 		v.state = state;
+		if (s_s.decoysMost > 0 && s_s.decoys <= s_s.decoysMost)
+			v.flares = s_s.decoys, v.flaresMax = s_s.decoysMost, v.decoyName = t.drive == DRIVE_AIR ? "FLARES" : "SMOKE";
+		v.threat = s_s.threat, v.threatShare = s_s.threat == 1 ? s_s.threatShare / 255.0f : -1.0f;
 		v.seats = KeySeats(t) < 8 ? KeySeats(t) : 8;
 		for (int i = 0; i < v.seats; i++)
 			v.armed[i] = t.seats[i].turret || t.seats[i].weapon >= 0;
@@ -593,6 +610,8 @@ public:
 			hint("M2", s_s.marks ? "next mark" : "no marks");
 		if (s_s.twoGroups)
 			hint("F", s_s.group == GROUP_BOTH ? "both guns" : "one gun");
+		if (v.flares >= 0 && me.role != ROLE_PASSENGER)
+			hint("G", t.drive == DRIVE_AIR ? "flares" : "smoke");
 		hint("R", "camera");
 		hint("E", "out");
 		p.Draw(v, flash);
@@ -843,6 +862,7 @@ void H9Veh_Init()
 	s_cvChase = CVAR_CREATE("cl_h9_veh_chase", "0", FCVAR_ARCHIVE); // Strategy's vehicles: 0 the view from the seat's eye, 1 from behind the vehicle
 	s_cvHud = CVAR_CREATE("cl_h9_veh_hud", "1", FCVAR_ARCHIVE);     // Strategy's vehicles: 1 the crew's HUD (hull, armour, guns, seats), 0 none
 	s_cvFx = CVAR_CREATE("cl_h9_veh_fx", "1", FCVAR_ARCHIVE);       // Strategy's vehicles: 1 exhaust and dust from every vehicle in view, 0 none
+	H9VehDust_Init(); // cl_h9_veh_dust
 	s_cvLerp = CVAR_CREATE("cl_h9_veh_lerp", "1", FCVAR_ARCHIVE);   // Strategy's vehicles: 1 another's vehicle is drawn between its packets (even), 0 where the last one had it
 	s_cvDebug = CVAR_CREATE("cl_h9_veh_debug", "0", 0);             // Strategy's vehicles: 1 a line on the driver's HUD about his vehicle's prediction
 	s_cvMarks = CVAR_CREATE("cl_h9_veh_marks", "1", FCVAR_ARCHIVE); // Strategy's vehicles: 1 track and tyre marks on the ground behind them, 0 none
@@ -1006,6 +1026,13 @@ bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 			ServerCmd("h9_veh_act deploy");
 		return true;
 	}
+	if (0 == strcmp(binding, "useitems") && s_s.decoysMost > 0)
+	{
+		// G: smoke round a ground vehicle that carries it, a helicopter's flares (h9_vehicle.cpp Decoy)
+		if (down)
+			ServerCmd("h9_veh_act decoy");
+		return true;
+	}
 	if (0 == strcmp(binding, "+reload"))
 	{
 		if (down)
@@ -1066,6 +1093,16 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 		if (a.time - b.time > 0.0001)
 			speed = Len(Make(a.origin.x - b.origin.x, a.origin.y - b.origin.y, 0)) / (float)(a.time - b.time);
 	}
+	// which way it goes over the ground
+	if (predicted)
+		fx->backwards = predictedSpeed < 0;
+	else if (track.n > 1)
+	{
+		const Track::At& a = track.at[track.head];
+		const Track::At& b = track.at[(track.head + TRACK_KEEP - 1) % TRACK_KEEP];
+		const float yaw = ent->angles[1] * 0.01745329f;
+		fx->backwards = (a.origin.x - b.origin.x) * cosf(yaw) + (a.origin.y - b.origin.y) * sinf(yaw) < 0;
+	}
 	const bool running = ent->curstate.framerate != 0 || speed > 5; // an empty vehicle's engine is off (its idle stands still)
 	const Type& t = TypeOf(type);
 	if (running && now >= fx->nextExhaust)
@@ -1080,14 +1117,28 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 			Puff(p, s_iSmoke, gEngfuncs.pfnRandomFloat(0.25f, 0.4f), 0.35f, 1.2f, 35, 64, 62, 58); // a dark exhaust grey
 		}
 	}
-	if (speed > DUST_SPEED && t.drive != DRIVE_AIR && now >= fx->nextDust) // (a helicopter has no wheels on the ground)
+	// the dust and the spray (h9_vehdust.h): behind both rear wheels or both tracks; a helicopter has no wheels on the ground
+	if (t.drive != DRIVE_AIR)
 	{
-		fx->nextDust = now + DUST_GAP;
+		float turn = 0;
+		if (track.n > 1)
+		{
+			const Track::At& a = track.at[track.head];
+			const Track::At& b = track.at[(track.head + TRACK_KEEP - 1) % TRACK_KEEP];
+			if (a.time - b.time > 0.0001)
+				turn = AngleDiff(a.angles[1], b.angles[1]) / (float)(a.time - b.time);
+		}
 		float along[4], across[4];
 		GroundPoints(t, along, across);
-		const int i = gEngfuncs.pfnRandomLong(2, 3); // a rear wheel or the tracks' rear ends
-		const V3 p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(along[i] - 10, across[i], 6));
-		Puff(p, s_iDust, Clamp(0.3f + speed / 1200.0f, 0.3f, 0.8f), Clamp(speed / 900.0f, 0.12f, 0.4f), 1.4f, 20, 196, 176, 146); // the ground's dust
+		const float yaw = ent->angles[1] * 0.01745329f, sign = fx->backwards ? 1.0f : -1.0f;
+		const float back[3] = {cosf(yaw) * sign, sinf(yaw) * sign, 0};
+		for (int k = 0; k < 2; k++)
+		{
+			const int i = fx->backwards ? k : 2 + k; // reversing, the front ones are the last over the ground
+			const V3 p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(along[i], across[i], 0));
+			const float at[3] = {p.x, p.y, p.z};
+			H9VehDust_Wheel(fx->wheel[k], at, back, speed, turn, t.drive == DRIVE_TRACKED, (float)t.mass, s_s.seat >= 0 && s_s.ent == ent->index);
+		}
 	}
 }
 

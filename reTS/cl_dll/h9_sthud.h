@@ -16,6 +16,11 @@ struct H9StBarCell
 {
 	int type, clip, reserve;
 };
+// a cell that is no weapon: his combat shield, while he has one (H9StNote op 16). Taking it sends st_shield; the weapon stays in hand.
+const int H9ST_BAR_SHIELD = 1000;
+bool H9StHud_ShieldMsg(const void* buf, int size);
+bool H9StHud_ShieldHave();
+void H9StHud_ShieldGone(); // a new map, until the server says
 void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
 // From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
 void H9StHud_Objective();

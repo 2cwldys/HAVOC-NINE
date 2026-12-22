@@ -113,6 +113,9 @@ static float s_budget[MAX_PLAYERS + 1], s_budgetTime[MAX_PLAYERS + 1];
 static int s_frameBytes[MAX_PLAYERS + 1];
 static float s_blastTime;
 static Vector s_blastAt;
+static float s_burstTime, s_burstInner, s_burstChance; // H9Gore_Burst, for the frame it was told in
+static Vector s_burstAt;
+static edict_t* s_burstOn;
 static unsigned int s_seed;
 
 static bool On() { return h9_gore.value != 0; }
@@ -221,7 +224,8 @@ void H9Gore_MapStart()
 		s_budgetTime[i] = 0;
 		s_frameBytes[i] = 0;
 	}
-	s_blastTime = -1;
+	s_blastTime = s_burstTime = -1;
+	s_burstOn = nullptr;
 	ForgetSkeletons();
 }
 
@@ -763,6 +767,15 @@ static void Decide(Victim& v, edict_t* ed, int what)
 	{
 		cuts = Roll(b, n, seed);
 		pile = Worn(b, n, v.taken, cuts);
+		if (what == GOREMSG_DEATH && s_burstTime == gpGlobals->time)
+		{
+			// how far the blast was from his box
+			const Vector lo = ed->v.absmin, hi = ed->v.absmax;
+			Vector to;
+			for (int k = 0; k < 3; k++)
+				to[k] = s_burstAt[k] < lo[k] ? lo[k] - s_burstAt[k] : (s_burstAt[k] > hi[k] ? s_burstAt[k] - hi[k] : 0.0f);
+			pile |= Burst(b, n, ed == s_burstOn, to.Length(), s_burstInner, s_burstChance, seed, cuts);
+		}
 		// a creature with nothing to lose loses pieces, by the same numbers, as if the blow had found a limb
 		bool any = false;
 		for (int p = 0; p < PART_N; p++)
@@ -1402,6 +1415,15 @@ void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttac
 		parts[bestPart] = flDamage;
 	TakeBlow(*best, ed, pevAttacker, pevAttacker, parts, bestPart >= 0 ? 0 : flDamage, bitsDamageType);
 	Decide(*best, ed, GOREMSG_BODY);
+}
+
+void H9Gore_Burst(const Vector& vecAt, float flInner, float flChance, CBaseEntity* pDirect)
+{
+	s_burstTime = gpGlobals->time;
+	s_burstAt = vecAt;
+	s_burstInner = flInner;
+	s_burstChance = flChance;
+	s_burstOn = pDirect != nullptr ? pDirect->edict() : nullptr;
 }
 
 void H9Gore_Blast(const Vector& vecAt, float flDamage, float flInner, float flOuter)

@@ -63,6 +63,7 @@ enum
 	FLAG_ON = 1,
 	FLAG_RADAR = 2,
 	FLAG_MARKERS = 4,
+	FLAG_QUIETCHAT = 8, // the host wants no ping for chat (st_chat_sound 0)
 };
 enum
 {
@@ -264,7 +265,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 		Clear(m);
 		m.msgs = msgs;
 		m.bad = bad;
-		m.flags = flags & 7;
+		m.flags = flags & 15;
 		m.on = (flags & FLAG_ON) != 0;
 		m.side = side <= 2 ? side : 0;
 		m.hold = hold > 0 && hold <= 60 ? hold : 5;
@@ -939,6 +940,28 @@ inline ChatRoute Route(int kind, bool windowUp, bool global)
 		r.chatArea = false;
 	}
 	return r;
+}
+
+// The sound of a line a player said, on a Strategy map. want: cl_h9_st_chatsound (0 the game's own chat sound, 1 all chat, 2 team chat only);
+// hostQuiet: the server's st_chat_sound 0. last: when the last ping sounded (kept by the caller).
+enum
+{
+	SOUND_GAME = 0, // the game's own (misc/talk.wav), as everywhere else
+	SOUND_NONE,
+	SOUND_PING,
+};
+const float CHATPING_GAP = 0.5f;
+
+inline int ChatSound(int kind, bool mine, bool bot, bool muted, int want, bool hostQuiet, float now, float& last)
+{
+	if (kind == CHAT_OTHER || want <= 0 || hostQuiet)
+		return SOUND_GAME;
+	if (mine || bot || muted || (want >= 2 && kind != CHAT_TEAM))
+		return SOUND_NONE;
+	if (now >= last && now - last < CHATPING_GAP)
+		return SOUND_NONE;
+	last = now;
+	return SOUND_PING;
 }
 
 // The name's colour of a line: the speaker's team's (grey for a spectator).

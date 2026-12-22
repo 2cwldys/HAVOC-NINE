@@ -314,7 +314,7 @@ void CH9Vehicle::AiGunScan()
 		}
 		else if (!strncmp(cls, "h9_veh_", 7) && strcmp(cls, "h9_veh_shell"))
 		{
-			if (team != 3 - side || e->pev->iuser3)
+			if (team != 3 - side || e->pev->iuser3 || ((int)e->pev->vuser2.y & 32)) // a wreck; one in its own smoke
 				continue;
 			kind = GUN_VEHICLE;
 		}

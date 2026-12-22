@@ -28,6 +28,7 @@ float s_flShown = -1.0f; // when the objective cluster was last drawn
 int s_x, s_y, s_w, s_h;
 h9vote::Vote s_vote; // his side's vote, once a second while one stands
 float s_flVoteShown = -1.0f;
+h9sthud::Shield s_shield; // his combat shield, for the weapon bar
 h9force::State s_force; // his FORCE WAVE, while he commands
 h9force::Box s_forceBox;
 float s_flForceShown = -1.0f;
@@ -176,6 +177,12 @@ void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, 
 		for (int r = 0; r < counts[c]; r++)
 		{
 			const H9StBarCell& in = cells[c][r];
+			if (in.type == H9ST_BAR_SHIELD)
+			{
+				b.cell[c][r] = h9sthud::Bar::Cell();
+				h9sthud::ShieldCell(s_shield, in.type, b.cell[c][r]);
+				continue;
+			}
 			const s_weapon_info* wi = get_weapon_info((tsweapon_t)in.type);
 			h9sthud::Bar::Cell& o = b.cell[c][r];
 			o.type = in.type;
@@ -249,6 +256,19 @@ bool H9StHud_VoteMsg(const void* buf, int size)
 		return false;
 	s_vote.at = gHUD.m_flTime;
 	return true;
+}
+
+bool H9StHud_ShieldMsg(const void* buf, int size)
+{
+	return h9sthud::ParseShield(buf, size, s_shield);
+}
+bool H9StHud_ShieldHave()
+{
+	return s_shield.have && H9StHud_On();
+}
+void H9StHud_ShieldGone()
+{
+	s_shield = h9sthud::Shield();
 }
 
 bool H9StHud_ForceMsg(const void* buf, int size)

@@ -269,7 +269,7 @@ void CHudSayText::SayTextPrint(const char* pszBuf, int iBufSize, int clientIndex
 	}
 
 	m_iFlags |= HUD_ACTIVE;
-	PlaySound("misc/talk.wav", 1);
+	H9TeamChat_Sound(pszBuf, clientIndex); // H9: misc/talk.wav, or Strategy's ping
 
 	Y_START = ScreenHeight - 60 - (line_height * (MAX_LINES + 2));
 }

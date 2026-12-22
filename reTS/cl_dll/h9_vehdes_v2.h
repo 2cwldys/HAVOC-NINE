@@ -65,7 +65,6 @@ enum
 };
 const int SLOTS = 3, MAX_CHASSIS = 12, MAX_PARTS = 17, MAX_LOOKS = 24, MAX_LIB = 32, NAME = 24, PATH = 96;
 const int LOOK_NOTE = 255; // a G_LOOK part that names a model's type alone
-const int PLATE_COST = 10, PLATE_ARMOUR = 150; // half-tons: a plate weighs 1
 
 struct Chassis
 {
@@ -79,7 +78,7 @@ struct Part
 {
 	bool have = false, locked = false;
 	char name[NAME] = {}, need[NAME] = {};
-	int cost = 0, weight = 0, heat = 0, size = 0;     // a weapon, a defence part, an armour type (cost, weight: a plate's extra)
+	int cost = 0, weight = 0, heat = 0, size = 0;     // a weapon, a defence part (half-tons); an armour type: one plate's cost, QUARTER-tons and points
 	int costPct = 0, power = 0, heatPct = 100;        // an engine
 	uint16_t on = 0xFFFF;                             // the chassis it fits, a bit each
 };
@@ -268,6 +267,14 @@ inline const Part& PartOf(const Data& t, int group, int i)
 	static const Part none;
 	return i >= 0 && i < MAX_PARTS && t.PartsOf(group)[i].have ? t.PartsOf(group)[i] : none;
 }
+// What a defence part or an armour type does, for the foot line ("" plain).
+inline const char* PartSays(int group, int i)
+{
+	static const char* const armour[] = {"", "60% off the first rocket on a face, and its burst hurts men beside it", "40% off every rocket, half the armour"};
+	if (group == G_ARMOUR && i >= 0 && i < 3)
+		return armour[i];
+	return group == G_DEFENCE && i == 1 ? "smoke breaks missile aim, two charges a trip to the depot" : "";
+}
 inline int Plates(const uint8_t* d) { return d[D_FRONT] + 2 * d[D_SIDE] + d[D_REAR]; }
 inline Sum Work(const Data& t, const uint8_t* d)
 {
@@ -277,8 +284,8 @@ inline Sum Work(const Data& t, const uint8_t* d)
 		return s;
 	const Part &e = PartOf(t, G_ENGINE, d[D_ENGINE]), &df = PartOf(t, G_DEFENCE, d[D_DEFENCE]), &ar = PartOf(t, G_ARMOUR, d[D_ARMOUR]);
 	const int plates = Plates(d);
-	s.cost = c->cost + c->cost * e.costPct / 100 + plates * (PLATE_COST + ar.cost) + df.cost;
-	s.weight = plates * (1 + ar.weight) + df.weight;
+	s.cost = c->cost + c->cost * e.costPct / 100 + plates * ar.cost + df.cost;
+	s.weight = (plates * ar.weight + 1) / 2 + df.weight;
 	s.heat = df.heat;
 	s.secs = c->secs;
 	for (int i = 0; i < SLOTS; i++)
@@ -300,7 +307,7 @@ inline Sum Work(const Data& t, const uint8_t* d)
 	f = f < 400 ? 400 : (f > 1150 ? 1150 : f);
 	s.top = c->top * f / 1000;
 	for (int i = 0; i < 3; i++)
-		s.armour[i] = d[D_FRONT + i] * PLATE_ARMOUR;
+		s.armour[i] = d[D_FRONT + i] * ar.heat;
 	s.heatOut = c->heatOut * e.heatPct / 100;
 	if (s.heat > s.heatOut)
 		s.over = 1000 / (s.heat - s.heatOut);
@@ -863,7 +870,7 @@ struct Painter
 			else if (list[i] || group != G_WEAPON)
 			{
 				if (group == G_ARMOUR)
-					snprintf(t, sizeof(t), "%.1ft  \xA2%d", (1 + p.weight) / 2.0f, PLATE_COST + p.cost);
+					snprintf(t, sizeof(t), "%.2gt  \xA2%d", p.weight / 4.0f, p.cost);
 				else if (list[i])
 					snprintf(t, sizeof(t), "%.1ft  %.1f  \xA2%d", p.weight / 2.0f, p.heat / 10.0f, p.cost);
 				else
@@ -973,7 +980,11 @@ struct Painter
 		}
 		if (seats)
 			ui.Icon("seat", sx - ui.S(24), top + ui.S(33), ui.S(18), cmdui::MUTED), sx -= ui.S(30);
-		ui.Text(x, top + ui.S(42), t, cmdui::F_BODY_BOLD, 28, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, true, sx - x - ui.S(6));
+		const float room = sx - x - ui.S(6);
+		int px = 28;
+		while (px > 20 && ui.TextW(t, cmdui::F_BODY_BOLD, (float)px) > room)
+			px--;
+		ui.Text(x, top + ui.S(42), t, cmdui::F_BODY_BOLD, px, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, true, room);
 		const Verdict v = Judge(m.t, m.d, t, sizeof(t), tip, sizeof(tip));
 		const bool ok = v == V_OK;
 		const cmdui::Rgb vc = ok ? cmdui::GOOD : (v == V_RESEARCH ? cmdui::WARN : cmdui::BAD);
@@ -1086,8 +1097,10 @@ struct Painter
 		if (Hovered(m, alt) && (m.hover.kind == HIT_PART || m.hover.kind == HIT_ENGINE))
 		{
 			const Sum a = Work(m.t, m.d), b = Work(m.t, alt);
-			const Part& p = m.hover.kind == HIT_ENGINE ? m.t.engine[m.hover.index] : m.t.PartsOf(m.slot == SLOT_ARMOUR ? G_ARMOUR : (m.slot == SLOT_DEFENCE ? G_DEFENCE : G_WEAPON))[m.hover.index];
-			char what[64] = "";
+			const int group = m.hover.kind == HIT_ENGINE ? G_ENGINE : (m.slot == SLOT_ARMOUR ? G_ARMOUR : (m.slot == SLOT_DEFENCE ? G_DEFENCE : G_WEAPON));
+			const Part& p = m.t.PartsOf(group)[m.hover.index];
+			char what[128] = "";
+			snprintf(what, sizeof(what), "%s", PartSays(group, m.hover.index));
 			auto add = [&](const char* s) {
 				const size_t n = strlen(what);
 				snprintf(what + n, sizeof(what) - n, "%s%s", n ? ", " : "", s);

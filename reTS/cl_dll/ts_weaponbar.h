@@ -69,7 +69,7 @@ private:
 	HSPRITE m_hIcon[TSW_COUNT];      // sprites/weapons/<name>.spr handle (0 if none)
 
 	bool m_selecting = false;        // the select menu is open (this+0x73c)
-	int m_selType = -1;              // highlighted tsweapon_t (the cursor's cell, -1 when empty)
+	int m_selType = -1;              // highlighted tsweapon_t (the cursor's cell, -1 when empty), or H9ST_BAR_SHIELD
 	int m_selRow = 0;                // cursor row (this+0x740)
 	int m_selCol = 0;                // cursor column (this+0x744)
 	float m_selTime = 0;             // last input time (for the auto-close timeout)

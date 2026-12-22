@@ -404,6 +404,27 @@ static void RuleItself()
 		CHECK(!Worn(hit, never, t, cuts) && cuts.count == 0);
 		CHECK(Worn(hit, n, t, cuts) && cuts.count == PART_N);
 	}
+	{ // a shell that kills (h9_veh_shell_gib)
+		Blow hit = OneHit(KIND_BLAST, -1, 350);
+		Cuts cuts;
+		int burst = 0;
+		for (unsigned int seed = 0; seed < 4000; seed++)
+		{
+			memset(&cuts, 0, sizeof(cuts));
+			CHECK(Burst(hit, n, true, 999, 50, 0.75f, seed, cuts) && cuts.count == PART_N); // struck by it: always
+			memset(&cuts, 0, sizeof(cuts));
+			const bool did = Burst(hit, n, false, 49, 50, 0.75f, seed, cuts);
+			CHECK(cuts.count == (did ? PART_N : 0));
+			burst += did;
+			CHECK(!Burst(hit, n, false, 51, 50, 0.75f, seed, cuts) && !Burst(hit, n, false, 0, 50, 0.0f, seed, cuts));
+		}
+		CHECK(burst > 2880 && burst < 3120);
+		Numbers never = n;
+		never.all = 0;
+		CHECK(!Burst(hit, never, true, 0, 50, 1, 1, cuts));
+		Blow shot = OneHit(KIND_OTHER, -1, 350);
+		CHECK(!Burst(shot, n, true, 0, 50, 1, 1, cuts));
+	}
 	// a fist's blow on a body (a punch, a kick, a pistol whip) counts at Numbers::fist of its damage: a limb comes off after many punches,
 	// after fewer slashes of a blade (the blade's dice aside); a head bursts; nothing at fist 0, and never on somebody alive
 	{

@@ -11,5 +11,12 @@ bool H9Vehicle_ClientCommand(edict_t* pEntity); // ClientCommand: h9_veh_seat N;
 class CBaseEntity;
 class CBasePlayer;
 CBaseEntity* H9Vehicle_AimedAt(CBasePlayer* pPlayer); // PlayerUse found nothing near: the vehicle he looks at, within its E menu's reach
+// an anti-air missile (h9_veh_missile, a rocket launcher's rocket with a lock): the vehicle a player's launcher has a lock on now, NULL none; the
+// missile's turn towards it (false: lost, fly on straight; near: go off); what one does to what it was after (st_aa_damage)
+class EHANDLE;
+CBaseEntity* H9VehSeekOf(CBaseEntity* pPlayer);
+bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& near_);
+float H9VehSeekDamage();
+bool H9VehShellGib(); // h9_veh_shell_gib: whom a shell or a rocket strikes and kills bursts (H9Gore_Burst)
 const char* H9Vehicle_KillName(const char* classname); // the kill feed's name for a vehicle's inflictor, NULL for anything else
 void H9Vehicle_CmdStart(const edict_t* player, const struct usercmd_s* cmd); // CmdStart: a player's command as it starts (a driver's steps his vehicle)

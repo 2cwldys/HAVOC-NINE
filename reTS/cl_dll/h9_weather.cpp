@@ -1576,3 +1576,33 @@ bool H9Weather_Puddle(const float* point)
 {
 	return s_have && s_sky && wxground::PuddleAt(point[0], point[1], s_lieWater * (1.0f - s_lieSnow)) && s_field.Shows(V3(point[0], point[1], point[2] + 4.0f));
 }
+
+bool H9Weather_Lies(const float* point, bool* snow, bool* sand, bool* puddle, bool* wet)
+{
+	*snow = *sand = *puddle = *wet = false;
+	if (!s_have || !s_sky)
+		return false;
+	const bool open = s_field.Shows(V3(point[0], point[1], point[2] + 4.0f), FOOT_SLACK);
+	const int lies = wxground::FootAcross(point[0], point[1], false, point[0], point[1], open, s_lieSnow, s_lieSand, GroundShown() ? s_lieWater : 0.0f, 0);
+	*snow = lies == wxground::FOOT_SNOW;
+	*sand = lies == wxground::FOOT_SAND;
+	*puddle = lies == wxground::FOOT_PUDDLE;
+	*wet = open && s_lieWater > 0.25f;
+	return *snow || *sand || *puddle || *wet;
+}
+
+void H9Weather_Wind(float* x, float* y)
+{
+	*x = s_have && s_sky ? s_now.windX : 0.0f;
+	*y = s_have && s_sky ? s_now.windY : 0.0f;
+}
+
+void H9Weather_Spray(const float* point, const float* velocity, float size, bool ring)
+{
+	if (!SplashesOn())
+		return;
+	const V3 at(point[0], point[1], point[2]);
+	if (ring)
+		BlastRing(at, size * 1.6f);
+	BlastDrop(at + V3(0, 0, 1), V3(velocity[0], velocity[1], velocity[2]), size);
+}

@@ -787,8 +787,107 @@ static void TestMounts()
 	}
 }
 
+// The armour's kinds and the decoys (8.9.11).
+static void Near(float a, float b, float within, const char* what) { Expect(fabsf(a - b) <= within, what); }
+static void TestPlatingDecoys()
+{
+	const int plates[3] = {2, 1, 1};
+	Health h;
+	bool burst = false;
+	HealthInit(h, 1000, plates, PlatePoints(PLATE_REACTIVE, 150));
+	Plating p = {};
+	p.kind = PLATE_REACTIVE;
+	Expect(h.armour[FACE_FRONT] == 300 && PlatePoints(PLATE_CAGE, 150) == 75, "a reactive plate has a steel one's points, a cage half");
+	Near(RocketLeft(p, h, FACE_FRONT, 400, burst), 160, 0.01f, "a reactive facing takes 60% off the first rocket");
+	Expect(burst, "its charge bursts");
+	Near(RocketLeft(p, h, FACE_FRONT, 400, burst), 400, 0.01f, "the second rocket does all of it");
+	Expect(!burst, "no second burst");
+	RocketLeft(p, h, FACE_LEFT, 400, burst);
+	Expect(burst, "every facing has its own charge");
+	h.armour[FACE_FRONT] = 10;
+	PlatingMend(p, h);
+	Expect(p.spent[FACE_FRONT] && !p.spent[FACE_LEFT], "a charge comes back only with the facing's armour whole");
+	h.armour[FACE_FRONT] = 300;
+	PlatingMend(p, h);
+	Expect(!p.spent[FACE_FRONT], "repaired whole, it is armed again");
+	h.armour[FACE_REAR] = 0;
+	Near(RocketLeft(p, h, FACE_REAR, 400, burst), 400, 0.01f, "no plates left, no help");
+	Plating c = {};
+	c.kind = PLATE_CAGE;
+	for (int i = 0; i < 3; i++)
+		Near(RocketLeft(c, h, FACE_FRONT, 100, burst), 60, 0.01f, "a cage takes 40% off every rocket");
+	Expect(ReactiveHarm(0) == REACTIVE_HURT && ReactiveHarm(REACTIVE_REACH) == 0, "the burst hurts men near it alone");
+	Expect(HitFacing(Make(10, 3, -60), true) == FACE_REAR && HitFacing(Make(150, 0, -60), true) == FACE_FRONT, "a mine under the belly meets the rear plates");
+	// an anti-air missile: it meets a helicopter flying across, a hard turn right after gets away
+	V3 at = Make(0, 0, 0), vel = Make(0, 0, SEEK_SPEED), heli = Make(3000, 0, 1500);
+	const V3 fly = Make(0, 1200, 0);
+	float nearest = 1e9f;
+	for (float clock = 0; clock < 8; clock += 0.02f)
+	{
+		const V3 to = Make(heli.x - at.x, heli.y - at.y, heli.z - at.z);
+		nearest = fminf(nearest, sqrtf(to.x * to.x + to.y * to.y + to.z * to.z));
+		vel = SeekTurn(vel, to, fly, 0.02f);
+		at = Make(at.x + vel.x * 0.02f, at.y + vel.y * 0.02f, at.z + vel.z * 0.02f);
+		heli.y += fly.y * 0.02f;
+	}
+	Expect(nearest < SEEK_FUSE, "a missile meets a helicopter that flies straight on");
+	Near(sqrtf(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z), SEEK_SPEED, 5, "it keeps its speed");
+	// the gunship: four crew guns and two seats more; a design's three slots are its pods, its nose and the pair of doors
+	const Type& gs = TypeOf(TYPE_GUNSHIP);
+	Expect(TypeByName("gunship") == TYPE_GUNSHIP && TypeByName("-") == TYPE_NONE && TypeByClassname("h9_veh_gunship") == TYPE_GUNSHIP && !HasRow(TYPE_WALKER), "the gunship's row");
+	Expect(gs.nSeats == 6 && gs.weapons[0].salvo == 8 && gs.seats[4].weapon < 0 && gs.seats[5].weapon < 0, "a gunship's seats");
+	Type own;
+	const int fit[MOUNT_SLOTS] = {WP_ROCKETS, WP_HMG, WP_MG}, bare[MOUNT_SLOTS] = {WP_MISSILE, WP_NONE, WP_NONE};
+	Expect(MountWeapons(own, TYPE_GUNSHIP, fit) && own.nWeapons == 4 && own.weapons[0].salvo == 8 && own.seats[2].weapon == 2 && own.seats[3].weapon == 3 &&
+		own.weapons[2].muzzle.y == -own.weapons[3].muzzle.y, "its design's guns: the doors' are a pair");
+	Expect(MountWeapons(own, TYPE_GUNSHIP, bare) && own.nWeapons == 1 && own.seats[0].weapon == 0 && own.weapons[0].guided && own.seats[1].weapon < 0 && own.seats[3].weapon < 0,
+		"empty slots have no gun");
+	Decoys d;
+	DecoysInit(d, 2, 0);
+	Expect(DecoyUse(d, 1) && DecoyUse(d, 2) && !DecoyUse(d, 3), "two charges");
+	DecoyTick(d, 1000);
+	Expect(d.have == 0, "smoke comes back at the depot alone");
+	for (int k = 0; k < 4; k++)
+		Expect(DecoyRearm(d, 0.1f), "the pad's tenths add up");
+	Expect(d.have == 0, "not yet a charge");
+	DecoyRearm(d, 0.1f);
+	Expect(d.have == 1, "five tenths: one of the two");
+	DecoyRearm(d, 1);
+	Expect(d.have == 2 && !DecoyRearm(d, 1), "full");
+	DecoyUse(d, 1), DecoyUse(d, 2);
+	DecoysInit(d, 2, 20);
+	DecoyUse(d, 0), DecoyUse(d, 5);
+	DecoyTick(d, 19);
+	Expect(d.have == 0, "a flare is not back early");
+	DecoyTick(d, 20);
+	Expect(d.have == 1, "a flare after 20 seconds");
+	DecoyTick(d, 40);
+	Expect(d.have == 2 && d.next < 0, "then the other");
+}
+
+// The shell's way from the gun's pivot (somebody pressed against the hull is in it): straight behind the muzzle at every lay
+static void TestBore()
+{
+	for (int type = TYPE_TANK; type < TYPE_COUNT; type++) // each row
+	{
+		const Type& t = TypeOf(type);
+		for (int i = 0; i < MAX_VEH_WEAPONS; i++)
+			for (int lay = 0; lay < 24 && t.weapons[i].kind != WPN_NONE && t.weapons[i].on == ON_GUN; lay++)
+			{
+				const float yaw = lay * 15.0f, pitch = -6.0f + lay;
+				const V3 back = Bore(t, t.weapons[i], yaw, pitch), muzzle = Mounted(t, ON_GUN, t.weapons[i].muzzle, yaw, pitch);
+				const V3 way = Sub(muzzle, back), dir = GunDir(yaw, pitch);
+				const float along = way.x * dir.x + way.y * dir.y + way.z * dir.z, all = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z);
+				Expect(along > 0.99f * all, "the barrel runs along the gun");
+				Expect(t.weapons[i].kind != WPN_CANNON || type != TYPE_TANK || all > 100, "and the tank's is long");
+			}
+	}
+}
+
 int main()
 {
+	TestBore();
+	TestPlatingDecoys();
 	TestMounts();
 	TestTable();
 	TestDesign();

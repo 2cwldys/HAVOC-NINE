@@ -85,11 +85,39 @@ struct Bar
 		int clip = 0, reserve = -1, full = 0; // reserve -1: not known, the clip alone is shown
 		bool gun = false, stack = false;      // a gun's clip and reserve; a stackable's count; neither: a blade or a tool
 		bool held = false;
+		const char* icon = nullptr; // no weapon but a thing he switches: the kit's icon in the picture's place ...
+		const char* say = nullptr;  // ... and its state as text, with the gauge of clip over full
+		bool on = false, dim = false;
 	};
 	Cell cell[COLS][ROWS];
 	int n[COLS] = {};
 	int selCol = -1, selRow = -1; // the cursor: a column and its row in cell[][], -1 none
 };
+// His combat shield, H9StNote op 16 from st_shield: byte 16, byte flags (1 he has one, 2 it is on, 4 it is being switched, 8 he cannot now),
+// short points left, short most. No shield: the bar has no entry for it.
+const int OP_SHIELD = 16;
+struct Shield
+{
+	bool have = false, on = false, busy = false, blocked = false;
+	int left = 0, most = 0;
+};
+inline bool ParseShield(const void* buf, int size, Shield& s)
+{
+	const unsigned char* p = (const unsigned char*)buf;
+	if (!p || size < 6 || p[0] != OP_SHIELD)
+		return false;
+	s.have = (p[1] & 1) != 0, s.on = (p[1] & 2) != 0, s.busy = (p[1] & 4) != 0, s.blocked = (p[1] & 8) != 0;
+	s.left = p[2] | p[3] << 8, s.most = p[4] | p[5] << 8;
+	if (s.left <= 0 || s.most <= 0)
+		s.have = false; // broken
+	return true;
+}
+inline void ShieldCell(const Shield& s, int type, Bar::Cell& c)
+{
+	c.type = type, c.name = "Combat Shielding", c.icon = "defend", c.on = s.on, c.dim = s.blocked;
+	c.clip = s.left, c.full = s.most;
+	c.say = s.busy ? "..." : (s.on ? "ON" : "OFF");
+}
 // a weapon's picture (the engine's part draws the sprite): its middle, its width and height
 typedef void (*PictureFn)(void* ctx, int type, float cx, float cy, float w, float h, cmdui::Rgb c, int a);
 
@@ -257,11 +285,17 @@ struct HudPainter
 					ui.Grad(x + 1, y + ui.S(8), cw - 2, ui.S(32), cmdui::ORANGE, 46, cmdui::ORANGE, 0);
 				if (w.held)
 					ui.Rect(x, y + ui.S(9), fmaxf(2, ui.S(3)), ch - ui.S(18), cmdui::PURPLE, 255);
-				const bool counted = w.gun || w.stack;
+				const bool counted = w.gun || w.stack || w.icon;
 				const float frac = w.full > 0 ? (float)w.clip / w.full : (w.clip > 0 ? 1.0f : 0.0f);
 				const bool out = counted && w.clip <= 0;
 				const cmdui::Rgb ac = out ? cmdui::BAD : (counted && frac < 0.4f ? cmdui::WARN : cmdui::TEXT);
-				if (picture)
+				if (w.icon)
+				{
+					const float ph = fminf(ui.S(38), ch - ui.S(34));
+					ui.Icon(w.icon, x + cw / 2 - ph / 2, y + ui.S(5), ph, w.dim ? cmdui::FAINT : (sel ? cmdui::WHITE : (w.on ? cmdui::SIDE1 : cmdui::MUTED)));
+					ui.Text(x + cw - ui.S(10), y + ui.S(16), w.say, cmdui::F_DISPLAY, 12, w.dim ? cmdui::FAINT : (w.on ? cmdui::GOOD : cmdui::MUTED), 255, cmdui::AL_RIGHT, 1, true, false);
+				}
+				else if (picture)
 				{
 					const float ph = fminf(ui.S(44), ch - ui.S(32));
 					picture(ctx, w.type, x + cw / 2, y + ui.S(3) + ph / 2, ph * 128.0f / 48.0f, ph, sel ? cmdui::WHITE : (out ? cmdui::BAD : cmdui::Mix(cmdui::TEXT, cmdui::MUTED, 0.4f)), 255);
@@ -270,7 +304,7 @@ struct HudPainter
 				if (w.gun && w.reserve >= 0)
 					snprintf(t, sizeof(t), "%d / %d", w.clip, w.reserve);
 				else if (counted)
-					snprintf(t, sizeof(t), "%d", w.clip);
+					snprintf(t, sizeof(t), "%d", w.clip); // the shield's points too
 				const float ty = y + ch - ui.S(20);
 				float tw = 0;
 				if (t[0])
@@ -287,7 +321,8 @@ struct HudPainter
 		}
 		// what the buttons do, as wide as the bar
 		kit.Slab(bx, foot - ui.S(30), W, ui.S(30), 6, cmdui::BG, 214, &cmdui::LINE, 255);
-		static const char* const hint[4][2] = {{"CLICK", "take it"}, {"RIGHT CLICK", "drop it"}, {"WHEEL", "next"}, {"0", "close"}};
+		const bool sw = b.selCol >= 0 && b.selRow >= 0 && b.selRow < b.n[b.selCol] && b.cell[b.selCol][b.selRow].icon;
+		const char* const hint[4][2] = {{"CLICK", !sw ? "take it" : (b.cell[b.selCol][b.selRow].on ? "switch it off" : "switch it on")}, {"RIGHT CLICK", sw ? "close" : "drop it"}, {"WHEEL", "next"}, {"0", "close"}};
 		for (int i = 0; i < 4; i++)
 		{
 			const float kw = fmaxf(ui.S(20), ui.TextW(hint[i][0], cmdui::F_MONO, 12) + ui.S(12)), tw = (float)ui.TextW(hint[i][1], cmdui::F_BODY, 18);

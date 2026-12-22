@@ -125,12 +125,23 @@ struct Spec
 	// the map's fence (Env): the most it flies toward it is this much of the room left, a second, so that it slows and stops at it;
 	// past it, it is brought back the same way
 	float fenceGain = 0.6f;
+	int type = TYPE_HELI;          // whose row (h9_vehicle_calc.h) its hull is
 };
 
-inline const Spec& SpecOf()
+inline Spec GunshipSpec()
 {
-	static const Spec s;
+	Spec s;
+	s.type = TYPE_GUNSHIP;
+	s.dragAhead1 = 0.09f, s.dragAhead2 = 0.00024f; // sleeker: a tenth quicker
+	s.attitude = 4.8f;
+	s.yawFollow = 4.6f, s.yawRate = 130.0f;
+	s.tiltForward = 28.0f, s.tiltSide = 28.0f;
 	return s;
+}
+inline const Spec& SpecOf(int type = TYPE_HELI)
+{
+	static const Spec s, gunship = GunshipSpec();
+	return type == TYPE_GUNSHIP ? gunship : s;
 }
 
 // What the map and the load ask of it this step (the server's; told to the pilot's client in the wire).
@@ -354,7 +365,7 @@ inline void Travel(const Spec& s, World& w, Body& b, float dt, Events& ev, bool&
 	const V3 up = Apply(rot, Make(0, 0, 1));
 	// the ground vehicles and wrecks near it, met hull against hull (h9_vehicle_move.h Sweep): the cabin's box at its heading, from
 	// the skids to the top of the cabin (the map's traces leave the vehicles out)
-	const Type& self = TypeOf(TYPE_HELI);
+	const Type& self = TypeOf(s.type);
 	for (int bump = 0; bump < 3; bump++)
 	{
 		const float length = Len(left);
@@ -498,7 +509,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 
 	// the vehicles, wrecks and buildings near it (the travel meets them, the flare sees their roofs)
 	Near list;
-	const Near* near = Gather(TypeOf(TYPE_HELI), w, b.origin, Len(b.vel) * dt + 64.0f, list);
+	const Near* near = Gather(TypeOf(s.type), w, b.origin, Len(b.vel) * dt + 64.0f, list);
 	V3 ground;
 	float least;
 	const float height = HeightOver(s, w, b, ground, least, near);

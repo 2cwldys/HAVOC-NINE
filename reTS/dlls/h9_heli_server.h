@@ -139,7 +139,7 @@ void CH9Vehicle::AirSpawn()
 {
 	CH9HeliWorld world(edict());
 	m_air = h9heli::Held();
-	h9heli::Place(h9heli::SpecOf(), world, m_air.b, W(pev->origin), pev->angles.y);
+	h9heli::Place(h9heli::SpecOf(m_iType), world, m_air.b, W(pev->origin), pev->angles.y);
 	TraceResult up;
 	UTIL_TraceLine(pev->origin + Vector(0, 0, 64), pev->origin + Vector(0, 0, 20000), ignore_monsters, edict(), &up);
 	m_air.ceiling = up.vecEndPos.z - 1300; // full collective holds a hover two thirds up the fade (1,000), under the rotor's height
@@ -153,7 +153,7 @@ void CH9Vehicle::AirSpawn()
 // thing a body meets there (the clip, else the sky). Its body and rotor stay inside.
 void CH9Vehicle::AirFence()
 {
-	const float room = h9heli::SpecOf().rotorRadius + 40;
+	const float room = h9heli::SpecOf(m_iType).rotorRadius + 40;
 	const Vector from(pev->origin.x, pev->origin.y, m_air.ceiling);
 	static const float way[4][2] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
 	for (int i = 0; i < 4; i++)
@@ -178,7 +178,7 @@ void CH9Vehicle::AirMen()
 	if (now < m_air.menAt + 0.05f && now >= m_air.menAt)
 		return;
 	m_air.menAt = now;
-	const h9heli::Spec& s = h9heli::SpecOf();
+	const h9heli::Spec& s = h9heli::SpecOf(m_iType);
 	const h9heli::Body& b = m_air.b;
 	const float speed = h9heli::Len(b.vel);
 	if (speed < 40 && b.rotor < 0.3f)
@@ -225,7 +225,7 @@ void CH9Vehicle::AirMen()
 // pilot aboard whose commands do not come it holds itself; with nobody the rotor runs down). What it struck is dealt as damage.
 void CH9Vehicle::AirStep(int player, float dt)
 {
-	const h9heli::Spec& s = h9heli::SpecOf();
+	const h9heli::Spec& s = h9heli::SpecOf(m_iType);
 	CH9HeliWorld world(edict());
 	const bool pilot = Crew(DriverSeat(T())) != NULL;
 	const bool his = pilot && player > 0 && player < 256;
@@ -365,7 +365,7 @@ bool CH9Vehicle::AirWreckFall()
 	m_air.lastFall = now;
 	if (dt > 0)
 	{
-		const h9heli::Spec& s = h9heli::SpecOf();
+		const h9heli::Spec& s = h9heli::SpecOf(m_iType);
 		CH9HeliWorld world(edict());
 		h9heli::Events ev;
 		m_air.b.rotor = 0;

@@ -22,7 +22,8 @@
 #include "h9_stnote_v2.h"      // the same in the UI v2 look (cl_h9_st_ui 1)
 #include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame
 #include "h9_cmdhud_v2.h"      // h9cmd::v2::Lay: the same view in the UI v2 look
-#include "h9_sthud.h"          // H9StHud_VoteMsg
+#include "h9_sthud.h"          // H9StHud_VoteMsg, H9StHud_ShieldMsg
+#include "h9_sthud_v2.h"       // OP_SHIELD
 #include "h9_vote_v2.h"
 #include "h9_force_v2.h"
 #include "h9_fullmap.h"
@@ -221,6 +222,12 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 	if (first == h9force::OP_FORCE)
 	{
 		if (!H9StHud_ForceMsg(pbuf, iSize))
+			s_feed.refused++;
+		return 1;
+	}
+	if (first == h9sthud::OP_SHIELD)
+	{
+		if (!H9StHud_ShieldMsg(pbuf, iSize))
 			s_feed.refused++;
 		return 1;
 	}

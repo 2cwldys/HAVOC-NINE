@@ -20,11 +20,13 @@
 #include "h9_teamchat_v2.h"     // the chat in Strategy's UI v2 look (client.dll item 256)
 #include "h9_cmdui_engine.h"    // H9CmdUi_On, H9CmdUi_Frame
 #include "h9_commander_view.h"  // H9Commander_IsUp: the commander's own lines
+#include "voice_status.h"       // whom the player has muted
 
 #include <stdio.h>
 #include <string.h>
 
 bool CL_IsDead();
+bool H9Board_IsBot(int slot); // vgui_ScorePanel.cpp
 
 namespace
 {
@@ -39,6 +41,8 @@ const int DET_R = 166, DET_G = 154, DET_B = 192;
 const int RAIL_R = 133, RAIL_G = 98, RAIL_B = 178;
 
 cvar_t* s_cvOn;     // cl_h9_teamchat: the team chat window, 1 in Strategy, 2 in every team mode too, 0 never
+cvar_t* s_cvPing;   // cl_h9_st_chatsound: a ping for a player's line in Strategy, 1 all chat, 2 team chat only, 0 the game's own sound
+cvar_t* s_cvPingVol; // cl_h9_st_chatsound_volume
 cvar_t* s_cvGlobal; // cl_h9_teamchat_global: 1 global chat in the window too, in team colours; 0 team chat only
 ChatLog s_log;
 bool s_bTyping;
@@ -432,8 +436,32 @@ bool H9TeamChat_Take(const char* text, int clientIndex)
 	}
 	s_flLineAt = gEngfuncs.GetClientTime();
 	s_bDirty = true;
-	PlaySound("misc/talk.wav", 1);
+	H9TeamChat_Sound(text, clientIndex);
 	return !route.chatArea;
+}
+
+void H9TeamChat_Sound(const char* text, int clientIndex)
+{
+	static float last = -10.0f;
+	int sound = SOUND_GAME, kind = CHAT_OTHER;
+	if (H9Strategy_Active() && s_cvPing && text)
+	{
+		kind = ParseSay(text, clientIndex, nullptr, 0).kind;
+		cl_entity_t* local = gEngfuncs.GetLocalPlayer();
+		const bool known = clientIndex > 0 && clientIndex <= MAX_PLAYERS_HUD;
+		sound = ChatSound(kind, local && local->index == clientIndex, known && H9Board_IsBot(clientIndex),
+			known && GetClientVoiceMgr()->IsPlayerBlocked(clientIndex), (int)s_cvPing->value, (H9Strategy_Model().flags & FLAG_QUIETCHAT) != 0,
+			gEngfuncs.GetClientTime(), last);
+	}
+	if (sound == SOUND_GAME)
+		PlaySound("misc/talk.wav", 1);
+	else if (sound == SOUND_PING)
+	{
+		float vol = s_cvPingVol ? s_cvPingVol->value : 0.5f;
+		vol = vol < 0.0f ? 0.0f : (vol > 1.0f ? 1.0f : vol);
+		gEngfuncs.pfnPlaySoundByNameAtPitch("arp/ooc.wav", vol, kind == CHAT_TEAM ? 106 : 100);
+		gEngfuncs.Con_DPrintf("chat ping: player %d, %s, volume %.2f\n", clientIndex, kind == CHAT_TEAM ? "team" : "all", vol);
+	}
 }
 
 bool H9TeamChat_KeyInput(bool down, int keynum, const char* binding)
@@ -546,6 +574,8 @@ void H9TeamChat_Init()
 	memset(&s_log, 0, sizeof(s_log));
 	s_hist.Clear();
 	s_cvOn = CVAR_CREATE("cl_h9_teamchat", "1", FCVAR_ARCHIVE);
+	s_cvPing = CVAR_CREATE("cl_h9_st_chatsound", "1", FCVAR_ARCHIVE);
+	s_cvPingVol = CVAR_CREATE("cl_h9_st_chatsound_volume", "0.5", FCVAR_ARCHIVE);
 	s_cvGlobal = CVAR_CREATE("cl_h9_teamchat_global", "1", FCVAR_ARCHIVE);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);

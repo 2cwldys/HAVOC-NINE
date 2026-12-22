@@ -181,6 +181,7 @@ target_sources(client PRIVATE
 	GameStudioModelRenderer.cpp
 	geiger.cpp
 	h9_weather.cpp
+	h9_vehdust.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -421,6 +422,8 @@ target_sources(client PRIVATE
 	h9_keymap.h
 	h9_keymap_calc.h
 	h9_weather.h
+	h9_vehdust.h
+	h9_vehdust_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
@@ -805,6 +808,14 @@ add_executable(ctxanim_test EXCLUDE_FROM_ALL
 	h9_ctxanim_table.h)
 target_include_directories(ctxanim_test PRIVATE . ../common)
 set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
+# What wheels and tracks throw up (h9_vehdust_calc.h): the ground's kind from its texture and the weather, the colour, how much at what speed.
+#   cmake --build <dir> --target vehdust_test --config Release, then run vehdust_test
+add_executable(vehdust_test EXCLUDE_FROM_ALL
+	tests/vehdust_test.cpp
+	h9_vehdust_calc.h)
+target_include_directories(vehdust_test PRIVATE . ../common)
+set_target_properties(vehdust_test PROPERTIES CXX_STANDARD 17)
 
 # How another player holds the ARP Flashlight (h9_flashlightpose_calc.h): the swing's curve, the torch's place and way, and with a folder the
 # right arm found and posed on every player model; "pose" writes one out for a picture.

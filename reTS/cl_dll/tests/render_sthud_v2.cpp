@@ -75,11 +75,14 @@ int main(int argc, char** argv)
 			put(0, 48, "Construction kit", 1, -1, 0, false, false);
 			put(0, 25, "Combat knife", 1, -1, 0, false, false);
 			put(0, 0, "Kung fu", 1, -1, 0, false, false);
+			Shield sh;
+			sh.have = sh.on = true, sh.left = 74, sh.most = 100;
+			ShieldCell(sh, 1000, b.cell[0][b.n[0]++]);
 			put(1, 1, "Glock-18", 19, 57, 19, true, false);
 			put(2, 7, "MP5K", 30, 210, 30, true, true);
 			put(2, 23, "UMP", 8, 75, 25, true, false);
 			put(3, 5, "M4A1", 0, 60, 30, true, false);
-			b.selCol = 2, b.selRow = 1;
+			b.selCol = std::string(argc > 6 ? argv[6] : "") == "shield" ? 0 : 2, b.selRow = b.selCol ? 1 : 3;
 			p.DrawBar(b, Picture, &ui);
 		}
 		static const char* const name[4] = {"sthud_foot", "sthud_placing", "sthud_hurt", "sthud_bar"};

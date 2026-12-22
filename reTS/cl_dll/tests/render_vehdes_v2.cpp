@@ -79,7 +79,13 @@ static void Fill(Model& m, int researched)
 	for (const Wp& w : WP)
 		Put(d, Msg().B(OP_PART).B(G_WEAPON).B(w.i).B(w.need[0] && !((researched >> 6) & 1) ? P_LOCKED : 0).B(w.size).W(w.cost).B(w.wt).W(w.heat).W(w.i == 8 ? 1 << 6 : 0xFFFF).T(w.name).T(w.need));
 	Put(d, Msg().B(OP_PART).B(G_DEFENCE).B(0).B(0).B(0).W(0).B(0).W(0).W(0xFFFF).T("None").T(""));
-	Put(d, Msg().B(OP_PART).B(G_ARMOUR).B(0).B(0).B(0).W(0).B(0).W(0).W(0xFFFF).T("Plate").T(""));
+	Put(d, Msg().B(OP_PART).B(G_ARMOUR).B(0).B(0).B(0).W(10).B(2).W(150).W(0xFFFF).T("Plate").T(""));
+	if ((researched >> 16) & 1) // the reactive plates and the smoke are researched
+	{
+		Put(d, Msg().B(OP_PART).B(G_DEFENCE).B(1).B(0).B(0).W(60).B(1).W(0).W(0x7E).T("Smoke launchers").T(""));
+		Put(d, Msg().B(OP_PART).B(G_ARMOUR).B(1).B(0).B(0).W(20).B(3).W(150).W(0xFFFF).T("Reactive plate").T(""));
+		Put(d, Msg().B(OP_PART).B(G_ARMOUR).B(2).B(P_LOCKED).B(0).W(8).B(1).W(75).W(0xFFFF).T("Cage").T("Cage Armour"));
+	}
 	const struct { int type; const char* model; } look[] = {{1, "models/h9/strategy/st_tank.mdl"}, {2, "models/h9/strategy/st_apc.mdl"}, {4, "models/h9/strategy/st_buggy.mdl"}, {5, "models/h9/strategy/st_arty.mdl"}};
 	for (const auto& l : look)
 		Put(d, Msg().B(OP_PART).B(G_LOOK).B(0).B(0).B(l.type).T("Stock").T(l.model));
@@ -148,6 +154,21 @@ int main(int argc, char** argv)
 		CHECK(Judge(m.t, m.d, head, 96, tip, 96) == V_OK && Work(m.t, m.d).weight == 44);
 		Take(m, {3, 2, 4, 4, 4, 4, 1, 0});
 		CHECK(Judge(m.t, m.d, head, 96, tip, 96) == V_HEAVY);
+		// the armour's kind and the smoke: st_factory.inc's own figures (tools\strategy\st_factory.test.mjs has the same ones)
+		static Model a;
+		Fill(a, 0x1007F);
+		Take(a, {4, 2, 4, 2, 1, 5, 1, 0, 1, 1, 0});
+		{
+			const Sum v = Work(a.t, a.d);
+			CHECK(v.cost == 826 + 60 + 90 && v.weight == 9 + 14 + 1 && v.armour[0] == 600);
+			CHECK(Judge(a.t, a.d, head, 96, tip, 96) == V_OK);
+		}
+		a.d[D_ARMOUR] = 2;
+		{
+			const Sum v = Work(a.t, a.d);
+			CHECK(v.cost == 826 + 60 - 18 && v.weight == 9 + 5 + 1 && v.armour[0] == 300);
+			CHECK(Judge(a.t, a.d, head, 96, tip, 96) == V_RESEARCH && 0 == strcmp(head, "Needs Cage Armour"));
+		}
 		// research
 		static Model r;
 		Fill(r, 0);
@@ -166,8 +187,8 @@ int main(int argc, char** argv)
 		PutDesign(m, d);
 		CHECK(!Press(m, HIT_CHASSIS, 1) && !Press(m, HIT_LIB, 0) && Press(m, HIT_LIB, 6));
 	}
-	static const char* const name[6] = {"vehdes_stock", "vehdes_heavy", "vehdes_locked", "vehdes_load", "vehdes_name", "vehdes_refit"};
-	for (int shot = 0; shot < 6; shot++)
+	static const char* const name[7] = {"vehdes_stock", "vehdes_heavy", "vehdes_locked", "vehdes_load", "vehdes_name", "vehdes_refit", "vehdes_armour"};
+	for (int shot = 0; shot < 7; shot++)
 	{
 		RasterGfx g(W, H, argv[1]);
 		cmdui::Ui ui(g);
@@ -175,7 +196,7 @@ int main(int argc, char** argv)
 		PicSet pics(ReadGame, Upload);
 		static Model m;
 		m = Model();
-		Fill(m, shot == 2 ? 0x07 : 0x7F);
+		Fill(m, shot == 2 ? 0x07 : (shot == 6 ? 0x1007F : 0x7F));
 		Take(m, {4, 2, 4, 2, 1, 5, 1, 0});
 		if (shot == 0)
 			m.hover.kind = HIT_PART, m.hover.index = 4;
@@ -189,6 +210,8 @@ int main(int argc, char** argv)
 			Take(m, {4, 3, 3, 1, 1, 4, 1, 0}), m.t.numLib = 6, m.mode = M_NAME, snprintf(m.name, sizeof(m.name), "Ortega's Run");
 		if (shot == 5)
 			m.t.flags = S_REFIT | S_ORDERS, memcpy(m.t.was, m.d, CELLS), m.d[D_ENGINE] = 3, m.slot = 1;
+		if (shot == 6)
+			Take(m, {4, 2, 4, 2, 1, 5, 1, 0, 1, 1, 0}), m.slot = SLOT_ARMOUR, m.hover.kind = HIT_PART, m.hover.index = 1;
 		Painter p(ui, pics);
 		p.Draw(m);
 		while (pics.Pump(ui))

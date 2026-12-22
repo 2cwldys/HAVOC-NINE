@@ -93,6 +93,8 @@ static const char* const s_spriteName[] = {
 	"sapperstorch", "buildkit", // 47, 48: Strategy's tools, their own pictures (export-weapons/sapperstorch, buildkit)
 	"medpack", // 49: Strategy's medpack, its own picture (export-weapons/medpack, through smartpistol's hudsprite.mjs)
 };
+// Strategy: his combat shield is the last cell of the tools' column while he has one (h9_sthud.h H9ST_BAR_SHIELD)
+static const int SHIELD_COL = 1, SHIELD_ROW = 16;
 static const int TSW_COUNT_LOCAL = sizeof(s_weaponColumn) / sizeof(s_weaponColumn[0]);
 // A weapon's column and row on the bar: TS's, unless an adventure map's server said which slot holds it (ms/weaponslots.cpp)
 static int ColumnOf(int t)
@@ -187,7 +189,7 @@ void CHudTSWeaponBar::Think()
 		// RIGHT-CLICK during select = DROP the highlighted weapon (original client.dll sends
 		// "drop_<type>", mirroring the left-click "weapon_<type>"). Then close the menu and swallow
 		// the held +attack2 so it doesn't leak into secondary fire on the weapon we keep.
-		if (m_selType >= 0)
+		if (m_selType >= 0 && m_selType < TSW_COUNT)
 		{
 			char cmd[32];
 			sprintf(cmd, "drop_%d\n", m_selType);
@@ -203,6 +205,7 @@ void CHudTSWeaponBar::Think()
 
 bool CHudTSWeaponBar::VidInit()
 {
+	H9StHud_ShieldGone();
 	MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
 	for (short& r : s_iReserve)
 		r = -1;
@@ -284,7 +287,7 @@ bool CHudTSWeaponBar::MsgFunc_ClipInfo(const char* pszName, int iSize, void* pbu
 // restricts to that HUD column (slot select); colOnly<0 = any. Returns the type, or -1 if none.
 int CHudTSWeaponBar::FindOwned(int from, bool fNext, int colOnly) const
 {
-	int order[TSW_COUNT];
+	int order[TSW_COUNT + 1];
 	int n = 0, cur = -1;
 	for (int col = 1; col <= 5; col++)
 	{
@@ -309,6 +312,12 @@ int CHudTSWeaponBar::FindOwned(int from, bool fNext, int colOnly) const
 				cur = n;
 			order[n++] = t;
 		}
+		if (col == SHIELD_COL && H9StHud_ShieldHave())
+		{
+			if (from == H9ST_BAR_SHIELD)
+				cur = n;
+			order[n++] = H9ST_BAR_SHIELD;
+		}
 	}
 	if (n == 0)
 		return -1;
@@ -328,6 +337,8 @@ int CHudTSWeaponBar::CellType(int row, int col) const
 		if (m_iClip[t] >= 0 && RowOf(t) == row && ColumnOf(t) == col)
 			return t;
 	}
+	if (row == SHIELD_ROW && col == SHIELD_COL && H9StHud_ShieldHave())
+		return H9ST_BAR_SHIELD;
 	return -1;
 }
 
@@ -339,6 +350,11 @@ void CHudTSWeaponBar::SetCursor(int t)
 	{
 		m_selRow = RowOf(t);
 		m_selCol = ColumnOf(t);
+	}
+	else if (t == H9ST_BAR_SHIELD)
+	{
+		m_selRow = SHIELD_ROW;
+		m_selCol = SHIELD_COL;
 	}
 }
 
@@ -470,14 +486,15 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 	m_selRow = row;
 	do
 	{
-		if (CellType(row, slot) != -1)
+		const int at = CellType(row, slot);
+		if (at != -1 && at != H9ST_BAR_SHIELD) // at once and with no look: the keys walk the weapons, the wheel reaches the shield
 			break;
 		if (++row > 16)
 			row = 0;
 	} while (m_selRow != row);
 	m_selRow = row;
 	const int t = CellType(row, slot);
-	if (t >= 0)
+	if (t >= 0 && t < TSW_COUNT)
 	{
 		sprintf(cmd, "weapon_%i", t);
 		ServerCmd(cmd);
@@ -492,7 +509,9 @@ void CHudTSWeaponBar::Commit()
 {
 	// client.dll's think (0x1004d2b6) sends weapon_<type> for the cursor's cell whenever it holds a
 	// weapon, the one already in hand included.
-	if (m_selType >= 0)
+	if (m_selType == H9ST_BAR_SHIELD)
+		ServerCmd("st_shield\n");
+	else if (m_selType >= 0)
 	{
 		char cmd[24];
 		sprintf(cmd, "weapon_%d\n", m_selType);
@@ -556,6 +575,11 @@ void CHudTSWeaponBar::DrawStrategyBar()
 				continue;
 			if (col == m_selCol && row == m_selRow)
 				selRow = counts[col - 1];
+			if (t == H9ST_BAR_SHIELD)
+			{
+				cells[col - 1][counts[col - 1]++] = {t, 0, 0};
+				continue;
+			}
 			const int cal = get_weapon_info((tsweapon_t)t)->iCaliber;
 			const int reserve = t == g_iTSActiveWeapon ? gHUD.m_TSAmmo.Reserve() : (cal > 0 && cal < TS_NUM_CALIBERS ? s_iReserve[cal] : -1);
 			cells[col - 1][counts[col - 1]++] = {t, m_iClip[t], reserve};

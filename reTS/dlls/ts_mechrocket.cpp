@@ -23,6 +23,8 @@
 #include "gamerules.h" // g_pGameRules: who the blast may hurt
 #include "game.h"      // the h9_mechrocket cvars
 #include "ts_mechrocket.h"
+#include "h9_gore.h"    // H9Gore_Burst
+#include "h9_vehicle.h" // the anti-air lock (H9VehSeek)
 
 #include <string.h>
 #include <math.h>
@@ -273,12 +275,21 @@ public:
 	int ObjectCaps() override { return CBaseEntity::ObjectCaps() & ~FCAP_ACROSS_TRANSITION; }
 
 	static CMechRocket *Create(entvars_t *pevOwner, const Vector &vecOrigin, const Vector &vecDir);
+	void SeekAfter(CBaseEntity *pTarget)
+	{
+		m_hSeek = pTarget;
+		if (pTarget)
+			pev->nextthink = gpGlobals->time + 0.03f;
+	}
 
 private:
 	void Detonate();
 
 	bool m_bDetonated = false;
 	float m_flDie = 0.0f; // the time it goes off in the air
+	EHANDLE m_hSeek;      // Strategy's anti-air lock: the helicopter it is after
+	EHANDLE m_hStruck;    // it reached it
+	EHANDLE m_hTouched;   // whom it struck, for the gore
 };
 
 void CMechRocket::Spawn()
@@ -336,6 +347,9 @@ void CMechRocket::RocketTouch(CBaseEntity *pOther)
 		return;
 	if (pOther && pOther->edict() == pev->owner)
 		return;
+	if (pOther && m_hSeek != 0 && pOther == (CBaseEntity *)m_hSeek)
+		m_hStruck = pOther;
+	m_hTouched = pOther;
 
 	// the sky is not a target: a rocket that reaches it is gone, with no blast
 	const float flSpeed = pev->velocity.Length();
@@ -361,6 +375,22 @@ void CMechRocket::RocketThink()
 	if (gpGlobals->time >= m_flDie)
 	{
 		Detonate();
+		return;
+	}
+	if (m_hSeek != 0)
+	{
+		bool bNear = false;
+		CBaseEntity *pTarget = m_hSeek;
+		Vector vecVelocity = pev->velocity;
+		if (H9VehSeek(m_hSeek, pev->origin, vecVelocity, 0.03f, bNear) && bNear)
+		{
+			m_hStruck = pTarget;
+			Detonate();
+			return;
+		}
+		pev->velocity = vecVelocity;
+		pev->angles = UTIL_VecToAngles(vecVelocity);
+		pev->nextthink = gpGlobals->time + 0.03f;
 		return;
 	}
 	pev->nextthink = gpGlobals->time + 0.1f;
@@ -419,11 +449,27 @@ void CMechRocket::Detonate()
 	if (bSpare)
 		pOwner->pev->takedamage = DAMAGE_NO;
 
+	// an anti-air lock's rocket that reached its helicopter: that hit whole, and the splash spares it then
+	CBaseEntity *pStruck = m_hStruck;
+	float flStruck = DAMAGE_NO;
+	if (pStruck && pStruck->pev->takedamage != DAMAGE_NO)
+	{
+		pStruck->TakeDamage(pev, pevOwner, H9VehSeekDamage(), DMG_BLAST | DMG_NEVERGIB);
+		flStruck = pStruck->pev->takedamage;
+		pStruck->pev->takedamage = DAMAGE_NO;
+	}
+	else
+		pStruck = NULL;
+
+	if (H9VehShellGib())
+		H9Gore_Burst(vecBlast, 0.0f, 0.0f, m_hTouched);
 	TSExplosion(vecBlast, pev, pevOwner, h9_mechrocket_damage.value, DMG_BLAST | DMG_NEVERGIB, flRadius * 0.25f,
 		flRadius);
 
 	if (bSpare)
 		pOwner->pev->takedamage = flOwnerTakeDamage;
+	if (pStruck && pStruck->pev->takedamage == DAMAGE_NO && pStruck->IsAlive())
+		pStruck->pev->takedamage = flStruck;
 
 	// the players the blast leaves alive are pushed (the ones it kills get TS's own death launch)
 	MechRocketPush(vecBlast, vecFlight, pev, pevOwner, flRadius * 0.25f, flRadius);
@@ -470,7 +516,9 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 	if (tr.flFraction < 1.0f)
 		vecStart = tr.vecEndPos - vecDir * 2.0f;
 
-	CMechRocket::Create(pPlayer->pev, vecStart, vecDir);
+	CMechRocket *pRocket = CMechRocket::Create(pPlayer->pev, vecStart, vecDir);
+	if (pRocket)
+		pRocket->SeekAfter(H9VehSeekOf(pPlayer));
 
 	if (!s_bLaunchSound)
 		return;

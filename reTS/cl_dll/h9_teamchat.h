@@ -19,6 +19,10 @@ void H9TeamChat_Init();
 // area as well.
 bool H9TeamChat_Take(const char* text, int clientIndex);
 
+// The sound of a chat line, once a line: on a Strategy map the ping (sound/arp/ooc.wav, cl_h9_st_chatsound; the server's st_chat_sound), team
+// chat a little higher than global; elsewhere, for the server's own lines and with the ping off the game's own misc/talk.wav.
+void H9TeamChat_Sound(const char* text, int clientIndex);
+
 // From TeamFortressViewport::KeyInput: true when the window took the key (the game does not see it). The say_team key starts typing while
 // the window is shown (in the UI v2 look the say key too, to everyone); while typing it takes every key pressed (Escape cancels, Enter
 // sends; in the UI v2 look TAB switches the channel and PGUP / PGDN and the wheel scroll), and lets every release through.

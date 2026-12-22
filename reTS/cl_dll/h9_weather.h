@@ -36,3 +36,8 @@ void H9Weather_Shatter(const float* middle);
 void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing);
 bool H9Weather_Sky(const float* point);
 bool H9Weather_Puddle(const float* point);
+// For the vehicles' dust (h9_vehdust.cpp): what the weather has laid on the ground at a point (false: nothing); the wind, units a second; and
+// drops off a wet ground there, `size` 1 a boot's.
+bool H9Weather_Lies(const float* point, bool* snow, bool* sand, bool* puddle, bool* wet);
+void H9Weather_Wind(float* x, float* y);
+void H9Weather_Spray(const float* point, const float* velocity, float size, bool ring);

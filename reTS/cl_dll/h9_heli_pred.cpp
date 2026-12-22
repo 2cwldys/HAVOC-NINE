@@ -31,6 +31,7 @@ cvar_t* s_cvPredict; // cl_h9_veh_predict, the ground vehicles' own (h9_vehicle_
 cvar_t* s_cvChase;
 bool s_bInited;
 bool s_bPilot;
+int s_iType = TYPE_HELI; // the one he flies: a gunship has its own Spec
 int s_iEnt;
 h9heli::Predictor s_pred;
 float s_flLastRun = -1;
@@ -137,6 +138,8 @@ void H9HeliPred_Seat(int ent, int type, bool pilot)
 	pilot = pilot && H9HeliPred_IsAir(type);
 	const bool same = pilot && s_bPilot && ent == s_iEnt;
 	s_bPilot = pilot;
+	if (pilot)
+		s_iType = type;
 	s_iEnt = ent;
 	if (!same)
 	{
@@ -165,7 +168,7 @@ bool H9HeliPred_PlayerMove(struct playermove_s* ppmove)
 	if (!On())
 		return true;
 	PmWorld world(ppmove);
-	const h9heli::Spec& s = h9heli::SpecOf();
+	const h9heli::Spec& s = h9heli::SpecOf(s_iType);
 	const int tag = ppmove->runfuncs ? TagOfCmd(ppmove->cmd.impact_position[0]) : 0;
 	if (!tag || ppmove->dead)
 	{

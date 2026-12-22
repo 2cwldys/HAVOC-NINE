@@ -66,6 +66,9 @@ enum ImageKind
 typedef int (*ImageFn)(void* ctx, int kind, int id, int size);
 
 // A picture brought to size x size: each pixel the mean of what it covers, weighed by its alpha.
+constexpr cmdui::Rgb BOT_BACK = {186, 174, 204}; // under a bot's helmet
+constexpr cmdui::Rgb BOT_WORD = {206, 190, 218}; // "BOT" where a player's ping is
+
 inline void Shrink(const unsigned char* src, int w, int h, int size, std::vector<unsigned char>& out)
 {
 	out.assign((size_t)size * size * 4, 0);
@@ -320,9 +323,9 @@ struct Painter
 		const float av = floorf(h) - 4, ax = floorf(x + P(6)), ay = floorf(y) + 1; // whole pixels: the pictures are made at this size
 		int tex = image ? image(ctx, r.bot ? IMG_BOT : IMG_PICTURE, r.slot, (int)av) : 0;
 		if (r.bot)
-			ui.Rect(ax, ay, av, av, cmdui::BG, 200);
+			ui.Rect(ax, ay, av, av, BOT_BACK, r.dead ? 170 : 255); // the helmet is a dark drawing: it stands on a light plate, as a picture does
 		if (tex)
-			Picture(tex, ax, ay, av, av, r.dead ? 130 : 255);
+			Picture(tex, ax, ay, av, av, r.dead ? (r.bot ? 200 : 130) : 255);
 		else if (!r.bot)
 		{
 			ui.Rect(ax, ay, av, av, cmdui::Mix(col, cmdui::BG, 0.6f), 255);
@@ -414,7 +417,7 @@ struct Painter
 			else if (i == C_LIVES)
 				snprintf(t, sizeof(t), "%d/%d", r.lives, r.livesMax);
 			else if (i == C_PING && r.bot)
-				snprintf(t, sizeof(t), "BOT"), c = cmdui::MUTED, px = 14;
+				snprintf(t, sizeof(t), "BOT"), c = r.dead ? cmdui::MUTED : BOT_WORD, px = 14;
 			else if (i == C_PING && !r.me)
 				c = r.ping < 60 ? cmdui::GOOD : (r.ping < 160 ? cmdui::WARN : cmdui::BAD);
 			ui.Text(edge[i], mid, t, cmdui::F_MONO, F(px), c, 255, cmdui::AL_RIGHT, 0, true, false);

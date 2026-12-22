@@ -39,6 +39,7 @@ struct Veh
 	int threat = 0;           // 1: something is locking on to it, 2: a missile is on its way
 	float threatShare = -1;   // the lock's progress, -1 none
 	int flares = -1, flaresMax = 0; // charges left; -1: it has none
+	const char* decoyName = "FLARES"; // "SMOKE" on the ground
 	struct Hint { char key[12]; const char* what; } hint[5];
 	int hints = 0;
 };
@@ -173,7 +174,7 @@ struct Painter
 			float fx = right - ui.S(18);
 			for (int i = v.flaresMax - 1; i >= 0; i--, fx -= ui.S(15))
 				ui.Circle(fx - ui.S(5), sy, ui.S(5), i < v.flares ? cmdui::ORANGE : cmdui::LINE, 255);
-			ui.Text(fx - ui.S(2), sy, "FLARES", cmdui::F_DISPLAY, 11, v.flares ? cmdui::MUTED : cmdui::BAD, 255, cmdui::AL_RIGHT, 2, true, false);
+			ui.Text(fx - ui.S(2), sy, v.decoyName, cmdui::F_DISPLAY, 11, v.flares ? cmdui::MUTED : cmdui::BAD, 255, cmdui::AL_RIGHT, 2, true, false);
 		}
 		ui.Rect(x + ui.S(18), y + H - ui.S(42), W - ui.S(36), 1, cmdui::LINE, 255);
 		// the keys
