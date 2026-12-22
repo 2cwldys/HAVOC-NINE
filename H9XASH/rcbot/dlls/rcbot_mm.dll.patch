@@ -135,11 +135,15 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   34. rcbot-ts-gadgets.patch      CHANGES 38 to 40 and 42: launcher, frags, the artillery's gunner, waypoints
                                   under buildings; switches rcbot_st_rockets, rcbot_st_frags, rcbot_st_wptfree, all 0
   35. rcbot-ts-air.patch          CHANGE 43: the guns of the Helicopter and the Gunship; rcbot_st_air 1
+  36. rcbot-ts-mapgate.patch      CHANGE 44: an "rcbot addbot" that comes while a map loads waits for ServerActivate
 
-Size   : 570368 bytes
-SHA256 : E42A602CBC9CCFAE0A9FB1D6BA60A12363013FA376EFAE0884ACA70F2783FAA3
-MD5    : 5df23c4bea4fc4e1094b8123a840964b
-Latest : 2026-12-22, the thirty-five patches (CHANGE 43), MetaMod Release, Win32, toolset v143. test_bot_air 20812 checks, 0 failed.
+Size   : 573440 bytes
+SHA256 : D48A9E2EAC22727CC8AD1579273CF157AD85E5733AD2A4845210D1E031CA2D4C
+MD5    : 26eb850a604566fe5a7a4e4e90eeca2b
+Latest : 2026-12-22, the thirty-six patches (CHANGE 44), MetaMod Release, Win32, toolset v143. test_bot_mapgate 110 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 570368 bytes, SHA256 E42A602CBC9CCFAE0A9FB1D6BA60A12363013FA376EFAE0884ACA70F2783FAA3,
+         MD5 5df23c4bea4fc4e1094b8123a840964b: 2026-12-22, the thirty-five patches (CHANGE 43), MetaMod Release, Win32, toolset v143. test_bot_air 20812 checks, 0 failed.
          This exact DLL had not run when it was committed.
          Before it: 556544 bytes, SHA256 7DC470DBB889C4C65178D6F7EA1A3B4E547E81AE9EE78C7911BAF5B18C2F2252,
          MD5 de4937f8e3838ee05562277eab581225: 2026-12-22, the thirty-four patches (CHANGES 38 to 40 and 42), MetaMod Release, Win32, toolset v143. test_bot_frag 1803 checks,

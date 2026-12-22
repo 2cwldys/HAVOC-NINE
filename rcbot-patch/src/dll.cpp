@@ -75,6 +75,7 @@
 #include "waypoint.h"
 #include "bot_commands.h"
 #include "bot_briefcase.h"
+#include "bot_mapgate.h"
 
 #ifndef RCBOT_META_BUILD
 extern GETENTITYAPI other_GetEntityAPI;
@@ -195,6 +196,9 @@ void GameDLLInit()
 ///////////////////////////////////////////////////////////////////
 int DispatchSpawn(edict_t* pent)
 {
+	if (std::strcmp(STRING(pent->v.classname), "worldspawn") == 0)
+		gBotMapGate.MapDown();   // the old map's game rules go now: no bot joins until ServerActivate (CHANGE 44)
+
 	if (gpGlobals->deathmatch)
 	{
 		char* pClassname = const_cast<char*>(STRING(pent->v.classname));
@@ -1089,6 +1093,7 @@ void ClientUserInfoChanged(edict_t* pEntity, char* infobuffer)
 void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 {
 	std::memset(gBotGlobals.m_iJoiningClients, 0, sizeof(int) * MAX_PLAYERS);
+	gBotMapGate.MapUp();
 
 	//	gBotGlobals.m_iJoiningClients = 0;
 #ifdef RCBOT_META_BUILD
@@ -1106,6 +1111,7 @@ void ServerDeactivate()
 	// free our memory, I call it local meaning not everywhere,
 	// since we are only changing maps, not quitting the game
 	// usually when this function is called...
+	gBotMapGate.MapDown();
 	gBotGlobals.FreeLocalMemory();
 
 	gBotGlobals.m_bNetMessageStarted = false;
@@ -1178,6 +1184,10 @@ void PlayerPostThink(edict_t* pEntity)
 void StartFrame()
 {
 	gBotGlobals.StartFrame();
+
+	std::string sKept;
+	if (gBotMapGate.Next(sKept))   // a bot asked for while the map loaded (CHANGE 44)
+		SERVER_COMMAND(const_cast<char*>(sKept.c_str()));
 
 #ifdef RCBOT_META_BUILD
 	RETURN_META(MRES_IGNORED);

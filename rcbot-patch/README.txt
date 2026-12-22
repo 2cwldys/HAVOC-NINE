@@ -1522,6 +1522,19 @@ a parked one for CHANGE 42. rcbot_st_air 0: bots there only ride. Default 1.
 Tested: rcbot-patch\test\test_bot_air.cpp against reTS's own tables and sums, 20812 checks, 0 failed. Not tried in a game.
 
 ===============================================================================
+CHANGE 44: NO BOT JOINS WHILE A MAP LOADS (rcbot-ts-mapgate.patch)
+===============================================================================
+
+    CBotMapGate (bot_mapgate.h, new); RCBot_ServerCommand (bot_commands.cpp); DispatchSpawn, ServerActivate, ServerDeactivate, StartFrame (dll.cpp)
+
+The game's worldspawn deletes the old map's game rules, and InstallGameRules runs the engine's whole command buffer (exec game.cfg and
+SERVER_EXECUTE) before it makes the new ones. An "rcbot addbot" that a plugin of the old map had queued ran right there: the game's
+ClientConnect called into the deleted rules and the server crashed with a call to address 0 (a 1.74 test server, once, on changelevel;
+found from the four return addresses). Now the command is kept while no map runs, up to 32 of them, and carried out one a frame after
+ServerActivate. The game's own half, setting g_pGameRules to null after the delete, is not in this patch.
+Tested: rcbot-patch\test\test_bot_mapgate.cpp, 110 checks, 0 failed. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1563,14 +1576,15 @@ REBUILDING
     git apply rcbot-ts-offwall.patch
     git apply rcbot-ts-gadgets.patch
     git apply rcbot-ts-air.patch
+    git apply rcbot-ts-mapgate.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-five together give, file for file, the source in src\;
+In this order. The thirty-six together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-five applied to the working
+apply those to the working tree, without --index (all thirty-six applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-five, CHANGE 43 included.
+the build of all thirty-six, CHANGE 44 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
