@@ -1,0 +1,379 @@
+diff --git a/engine/server/server.h b/engine/server/server.h
+--- a/engine/server/server.h
++++ b/engine/server/server.h
+@@ -611,6 +611,7 @@
+ // sv_filter.c
+ //
+ void SV_InitFilter( void );
++void SV_H9Gone( const sv_client_t *cl );
+ qboolean SV_CheckIP( netadr_t *adr );
+ qboolean SV_CheckID( const char *id );
+ 
+diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
+--- a/engine/server/sv_client.c
++++ b/engine/server/sv_client.c
+@@ -795,6 +795,8 @@
+ 
+ 	if( cl->state == cs_zombie )
+ 		return;	// already dropped
++
++	SV_H9Gone( cl );
+ 
+ 	if( !crash )
+ 	{
+diff --git a/engine/server/sv_filter.c b/engine/server/sv_filter.c
+--- a/engine/server/sv_filter.c
++++ b/engine/server/sv_filter.c
+@@ -33,13 +33,170 @@
+ 
+ static cidfilter_t *cidfilter = NULL;
+ 
++/*
++H9: A BAN BY ID HOLDS
++
++The plugins know a player as "ID_" and the first 31 of the id's 32 characters (SV_GetClientIDString). amx_ban, amx_addban and amx_unban cut
++their texts after 31 characters, so banid and removeid get "ID_" and 28 of them: 28 are enough here to mean one player. amx_ban sends the ban a
++frame after the kick, when the player is gone: those who left in the last minute are remembered here. banned.cfg, which writeid writes, is read
++before the first use of the list. It is read as a list and never run as a config, and only whole ids count in it.
++*/
++#define H9_ID_LEN    28
++#define H9_GONES     32
++#define H9_GONE_TIME 60.0
++
++typedef struct
++{
++	int      userid;    // 0: free
++	double   at;
++	netadr_t adr;
++	string   id;
++} h9gone_t;
++
++static h9gone_t h9gones[H9_GONES];
++static int h9gonenext;
++static qboolean h9idsread;
++
++// the id without what the engines and plugins put before it
++static const char *SV_H9BareID( const char *id )
++{
++	if( !Q_strnicmp( id, "STEAM_", 6 ) || !Q_strnicmp( id, "VALVE_", 6 ))
++		id += 6;
++	if( !Q_strnicmp( id, "XASH_", 5 ))
++		id += 5;
++	if( !Q_strnicmp( id, "ID_", 3 ))
++		id += 3;
++	return id;
++}
++
++// one player's id, enough of it (28 to 32 characters)
++static qboolean SV_H9WholeID( const char *id )
++{
++	size_t len = 0;
++
++	for( ; id[len]; len++ )
++	{
++		if( !isdigit((byte)id[len] ) && !( id[len] >= 'a' && id[len] <= 'f' ))
++			return false;
++	}
++
++	return len >= H9_ID_LEN && len <= 32;
++}
++
++// the same player: all that both texts hold of the id, and that is enough
++static qboolean SV_H9SameID( const char *a, const char *b )
++{
++	size_t len1 = Q_strlen( a ), len2 = Q_strlen( b );
++	size_t len = Q_min( len1, len2 );
++
++	return len >= H9_ID_LEN && !Q_strncmp( a, b, len );
++}
++
++// SV_DropClient, for every player
++void SV_H9Gone( const sv_client_t *cl )
++{
++	h9gone_t *g = &h9gones[h9gonenext];
++
++	if( FBitSet( cl->flags, FCL_FAKECLIENT ) || cl->state < cs_connected || !cl->userid )
++		return;
++
++	g->userid = cl->userid;
++	g->at = host.realtime;
++	g->adr = cl->netchan.remote_address;
++	Q_strncpy( g->id, Info_ValueForKey( cl->useragent, "uuid" ), sizeof( g->id ));
++	h9gonenext = ( h9gonenext + 1 ) % H9_GONES;
++}
++
++// a player who is here, with that id
++static qboolean SV_H9HasID( const sv_client_t *cl, const char *id )
++{
++	return cl->state >= cs_connected && !FBitSet( cl->flags, FCL_FAKECLIENT ) && SV_H9SameID( id, Info_ValueForKey( cl->useragent, "uuid" ));
++}
++
++// who left within the last minute, by the user id
++static const h9gone_t *SV_H9FindGone( int userid )
++{
++	for( int i = 0; i < H9_GONES; i++ )
++	{
++		if( h9gones[i].userid == userid && h9gones[i].id[0] && host.realtime - h9gones[i].at <= H9_GONE_TIME )
++			return &h9gones[i];
++	}
++
++	return NULL;
++}
++
++static void SV_H9AddID( const char *id, float endtime )
++{
++	cidfilter_t *filter = Mem_Malloc( host.mempool, sizeof( cidfilter_t ));
++
++	filter->endTime = endtime;
++	filter->next = cidfilter;
++	Q_strncpy( filter->id, id, sizeof( filter->id ));
++	cidfilter = filter;
++}
++
++static void SV_H9ReadIDs( void )
++{
++	const char *name = Cvar_VariableString( "bannedcfgfile" );
++	char *text, *line, *next;
++	int banned = 0, other = 0;
++
++	if( h9idsread )
++		return;
++	h9idsread = true;
++
++	if( !( text = (char *)FS_LoadFile( name, NULL, true )))
++		return;
++
++	for( line = text; line && *line; line = next )
++	{
++		char word[4][MAX_VA_STRING / 8];
++		char *p = line;
++		int n;
++
++		if(( next = Q_strchr( line, '\n' )))
++			*next++ = '\0';
++
++		for( n = 0; n < 4 && p; n++ )
++		{
++			if( !( p = COM_ParseFile( p, word[n], sizeof( word[n] ))))
++				break;
++		}
++
++		if( n < 3 || Q_stricmp( word[0], "banid" ))
++			continue;
++
++		const char *id = SV_H9BareID( word[2] );
++		cidfilter_t *had = cidfilter;
++
++		if( Q_atof( word[1] ) != 0.0f || !SV_H9WholeID( id ))
++		{
++			other++;
++			continue;
++		}
++
++		while( had && !SV_H9SameID( had->id, id ))
++			had = had->next;
++
++		if( !had )
++		{
++			SV_H9AddID( id, 0.0f );
++			banned++;
++		}
++	}
++
++	Mem_Free( text );
++	if( banned || other )
++		Con_Printf( "%s: %d players banned by id, %d other lines left out\n", name, banned, other );
++}
++
+ static void SV_RemoveID( const char *id )
+ {
+ 	cidfilter_t *prevfilter = NULL;
+ 
+ 	for( cidfilter_t *filter = cidfilter; filter; filter = filter->next )
+ 	{
+-		if( Q_strcmp( filter->id, id ))
++		if( !SV_H9SameID( filter->id, id ))
+ 		{
+ 			prevfilter = filter;
+ 			continue;
+@@ -63,11 +220,10 @@
+ {
+ 	qboolean ret = false;
+ 
++	SV_H9ReadIDs();
++
+ 	for( cidfilter_t *filter = cidfilter; filter; filter = filter->next )
+ 	{
+-		int len1 = Q_strlen( id ), len2 = Q_strlen( filter->id );
+-		int len = Q_min( len1, len2 );
+-
+ 		while( filter->endTime && host.realtime > filter->endTime )
+ 		{
+ 			char *fid = filter->id;
+@@ -77,7 +233,7 @@
+ 				return false;
+ 		}
+ 
+-		if( !Q_strncmp( id, filter->id, len ))
++		if( SV_H9SameID( id, filter->id ))
+ 		{
+ 			ret = true;
+ 			break;
+@@ -91,6 +247,7 @@
+ {
+ 	float time = Q_atof( Cmd_Argv( 1 ));
+ 	const char *id = Cmd_Argv( 2 );
++	const h9gone_t *gone = NULL;
+ 	sv_client_t *cl = NULL;
+ 
+ 	if( time )
+@@ -102,53 +259,56 @@
+ 		return;
+ 	}
+ 
+-	if( !svs.clients )
+-	{
+-		Con_Reportf( S_ERROR "banid: no players\n" );
+-		return;
+-	}
++	SV_H9ReadIDs();
+ 
+ 	if( id[0] == '#' )
+ 	{
+-		Con_Printf( S_ERROR "banid: not supported\n" );
+-		return;
+-#if 0
+ 		int i = Q_atoi( &id[1] );
+ 
+-		cl = SV_ClientById( i );
++		cl = svs.clients && i > 0 ? SV_ClientById( i ) : NULL;
++
++		if( cl && ( FBitSet( cl->flags, FCL_FAKECLIENT ) || cl->state < cs_connected ))
++			cl = NULL;
+ 
+ 		if( !cl )
++			gone = i > 0 ? SV_H9FindGone( i ) : NULL;
++
++		if( !cl && !gone )
+ 		{
+ 			Con_Printf( S_ERROR "banid: no such player with userid %d\n", i );
+ 			return;
+ 		}
+-#endif
++	}
++	else if( SV_H9WholeID( SV_H9BareID( id )))
++	{
++		// everybody with that id, here, just gone or never seen (amx_addban): a second connection with the same id takes no ban away
++		id = SV_H9BareID( id );
+ 	}
+ 	else
+ 	{
+ 		size_t len;
+ 		int i;
+ 
+-		if( !Q_strnicmp( id, "STEAM_", 6 ) || !Q_strnicmp( id, "VALVE_", 6 ))
+-			id += 6;
+-		if( !Q_strnicmp( id, "XASH_", 5 ))
+-			id += 5;
+-
++		id = SV_H9BareID( id );
+ 		len = Q_strlen( id );
+ 
+-		for( i = 0; i < svs.maxclients; i++ )
++		for( i = 0; svs.clients && len && i < svs.maxclients; i++ )
+ 		{
+ 			if( FBitSet( svs.clients[i].flags, FCL_FAKECLIENT ))
+ 				continue;
+ 
+-			if( svs.clients[i].state != cs_spawned )
++			if( svs.clients[i].state < cs_connected )
+ 				continue;
+ 
+-			if( !Q_strncmp( id, Info_ValueForKey( svs.clients[i].useragent, "uuid" ), len ))
++			if( Q_strncmp( id, Info_ValueForKey( svs.clients[i].useragent, "uuid" ), len ))
++				continue;
++
++			if( cl )
+ 			{
+-				cl = &svs.clients[i];
+-				break;
++				Con_Printf( S_ERROR "banid: more than one player's id begins with %s\n", id );
++				return;
+ 			}
++			cl = &svs.clients[i];
+ 		}
+ 
+ 		if( !cl )
+@@ -158,22 +318,34 @@
+ 		}
+ 	}
+ 
+-	id = Info_ValueForKey( cl->useragent, "uuid" );
++	if( cl )
++		id = Info_ValueForKey( cl->useragent, "uuid" );
++	else if( gone )
++		id = gone->id;
++
++	if( !SV_H9WholeID( id ))
++	{
++		Con_Printf( S_ERROR "banid: this player has no id\n" );
++		return;
++	}
+ 
+ 	SV_RemoveID( id );
+-
+-	cidfilter_t *filter = Mem_Malloc( host.mempool, sizeof( cidfilter_t ));
+-	filter->endTime = time;
+-	filter->next = cidfilter;
+-	Q_strncpy( filter->id, id, sizeof( filter->id ));
+-	cidfilter = filter;
+-
+-	if( cl && !Q_stricmp( Cmd_Argv( Cmd_Argc() - 1 ), "kick" ))
+-		Cbuf_AddTextf( "kick #%d \"Kicked and banned\"\n", cl->userid );
++	SV_H9AddID( id, time );
++
++	if( !Q_stricmp( Cmd_Argv( Cmd_Argc() - 1 ), "kick" ))
++	{
++		for( int i = 0; svs.clients && i < svs.maxclients; i++ )
++		{
++			if( SV_H9HasID( &svs.clients[i], cidfilter->id ))
++				Cbuf_AddTextf( "kick #%d \"Kicked and banned\"\n", svs.clients[i].userid );
++		}
++	}
+ }
+ 
+ static void SV_ListID_f( void )
+ {
++	SV_H9ReadIDs();
++
+ 	Con_Reportf( "id ban list\n" );
+ 	Con_Reportf( "-----------\n" );
+ 
+@@ -209,12 +381,17 @@
+ 		return;
+ 	}
+ 
+-	SV_RemoveID( id );
++	SV_H9ReadIDs();
++	SV_RemoveID( SV_H9BareID( id ));
+ }
+ 
+ static void SV_WriteID_f( void )
+ {
+-	file_t *f = FS_Open( Cvar_VariableString( "bannedcfgfile" ), "w", false );
++	file_t *f;
++
++	SV_H9ReadIDs(); // or the bans of the file are lost
++
++	f = FS_Open( Cvar_VariableString( "bannedcfgfile" ), "w", false );
+ 
+ 	if( !f )
+ 	{
+@@ -259,6 +436,7 @@
+ 	}
+ 
+ 	cidfilter = NULL;
++	h9idsread = false;
+ }
+ 
+ /*
