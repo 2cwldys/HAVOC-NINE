@@ -76,6 +76,14 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * Starts at map load, and after each match ends.
   * Players join a side, pick a class and a kit (section 10), and walk their own base. Each side's command
     truck stands deployed at its base spot (info_st_base).
+  * Everybody stands in the base of his own side (BUILT, ts_strategy, include\st_home.inc; not yet run
+    live). The game library puts a player who has no side yet on an info_player_deathmatch, and those lie in
+    both bases; bots join before the first person picks a side and get theirs later, and a side change does
+    not kill in Strategy (mp_teamchange_spectate 0), so they stayed where they were. Twice a second
+    ts_strategy looks at each player who is alive with a side he did not have before (a bot, a person, a
+    late joiner, a side change, in the lobby and in play): one who is more than 1500 units from every
+    info_player_team spot and spawn point of that side is put on a free info_player_team spot of it. Before
+    play the same is done after each death. A map without those spots keeps the game library's places.
   * Players can damage each other, and a death costs nothing (no credits). Buildings, frames and trucks
     take no damage. Nobody can build, research or spend.
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to

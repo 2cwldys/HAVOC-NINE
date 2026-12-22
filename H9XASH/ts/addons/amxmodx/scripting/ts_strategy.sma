@@ -121,6 +121,7 @@
 #define ST_CORE
 #include <st_api>
 #include <st_side>
+#include <st_home>   // who is sent to his own side's base, and when
 #include <st_menu>   // the Strategy window's Team tab (st_menu.amxx, docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 #include <h9_vgui>  // the warmup bar's status slot, "tsm.bar" (lobby_bar)
@@ -298,6 +299,12 @@ new Float:g_sp_org[ST_MAX_SPAWNS + 1][3];
 new Float:g_sp_yaw[ST_MAX_SPAWNS + 1];
 new g_sp_ent[ST_MAX_SPAWNS + 1];
 new g_spawn_choice[ST_SLOTS];
+// A side's own base: the map's info_player_team1 / 2 (home_load), and the side each player was last found or put right for (home_update).
+#define ST_HOME_SPOTS 64
+new Float:g_home_at[3][ST_HOME_SPOTS][3];
+new Float:g_home_yaw[3][ST_HOME_SPOTS];
+new g_home_n[3];
+new g_home[ST_SLOTS];
 new bool:g_resp_open[3];
 new Float:g_wave_next[3];                    // when the side's next timed wave comes, for the status panel; 0 not known
 new bool:g_was_dead[ST_SLOTS]; // died since the match began: his next arming is a respawn
@@ -629,6 +636,7 @@ public task_claim()
 	}
 	apply_class_costs();
 	tsm_spawn_open_clear(0);   // the mode decides where waves land: the base (tier 0) until a barracks takes them (tsm_armed)
+	home_load();
 	set_phase(ST_PHASE_LOBBY);
 	set_task(1.0, "task_tick", ST_TASK_TICK, "", 0, "b");
 	set_task(0.5, "task_foes", ST_TASK_FOES, "", 0, "b");
@@ -1484,6 +1492,7 @@ public client_putinserver(id)
 	if (id > 0 && id < ST_SLOTS)
 	{
 		g_line[id] = ++g_line_seq;
+		g_home[id] = 0;
 		g_sides_at[id] = 0.0;
 		g_vote_for[id] = 0;
 		g_volunteer[id] = 0;
@@ -3926,6 +3935,112 @@ players_in_zone(z)
 	return n;
 }
 
+/* ---- everybody in his own base (2.1; st_home.inc) --------------------------------------------------- */
+
+/// The map's spots of each side: the game library's own team spawns.
+home_load()
+{
+	new cls[24], ent, Float:ang[3];
+	for (new s = 1; s <= 2; s++)
+	{
+		g_home_n[s] = 0;
+		formatex(cls, charsmax(cls), "info_player_team%d", s);
+		ent = -1;
+		while (g_home_n[s] < ST_HOME_SPOTS && (ent = engfunc(EngFunc_FindEntityByString, ent, "classname", cls)) > 0)
+		{
+			pev(ent, pev_origin, g_home_at[s][g_home_n[s]]);
+			g_home_at[s][g_home_n[s]][2] += 1.0;   // as the game library does
+			pev(ent, pev_angles, ang);
+			g_home_yaw[s][g_home_n[s]] = ang[1];
+			g_home_n[s]++;
+		}
+	}
+}
+
+/// Units from a player to the nearest spot of a side: its base's, or a spawn point of its own (a barracks); -1 when the map has none.
+home_near(id, side)
+{
+	if (!g_home_n[side])
+	{
+		return -1;
+	}
+	new Float:at[3], Float:best = 99999.0;
+	pev(id, pev_origin, at);
+	for (new i = 0; i < g_home_n[side]; i++)
+	{
+		best = floatmin(best, get_distance_f(at, g_home_at[side][i]));
+	}
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h] && g_sp_side[h] == side)
+		{
+			best = floatmin(best, get_distance_f(at, g_sp_org[h]));
+		}
+	}
+	return floatround(best);
+}
+
+/// A player with a side he did not have, or in a new body before play, who stands far from that side's base is put into it.
+home_update()
+{
+	static was;
+	if (g_phase == ST_PHASE_LOBBY && was != ST_PHASE_LOBBY)
+	{
+		arrayset(g_home, 0, sizeof(g_home));   // a new lobby: everybody's place is looked at again
+	}
+	was = g_phase;
+	new maxp = get_maxplayers();
+	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+	{
+		if (!is_user_connected(id) || is_user_hltv(id))
+		{
+			g_home[id] = 0;
+			continue;
+		}
+		new side = tsm_side_of(id), bool:alive = is_user_alive(id) != 0;
+		g_home[id] = St_HomeKeep(side, g_home[id], alive, g_phase < ST_PHASE_PLAY);
+		if (side < 1 || side > 2 || side == g_home[id] || !alive)
+		{
+			continue;
+		}
+		new near = home_near(id, side);
+		switch (St_HomeNeed(side, g_home[id], alive, pev(id, pev_movetype) == MOVETYPE_NOCLIP, near))
+		{
+			case ST_HOME_OK:
+			{
+				g_home[id] = side;
+			}
+			case ST_HOME_SEND:
+			{
+				g_home[id] = side;
+				home_send(id, side);
+				log_amx("[STRATEGY] %n (side %d) stood %d units from that side's base: put into it.", id, side, near);
+			}
+		}
+	}
+}
+
+/// On the first free spot of his side's base, each slot beginning at another one; none free: on that one all the same.
+home_send(id, side)
+{
+	new n = g_home_n[side], first = (id * 7) % n, k = first;
+	for (new i = 0; i < n; i++)
+	{
+		if (hull_free(id, g_home_at[side][(first + i) % n]))
+		{
+			k = (first + i) % n;
+			break;
+		}
+	}
+	new Float:ang[3], Float:still[3];
+	ang[1] = g_home_yaw[side][k];
+	engfunc(EngFunc_SetOrigin, id, g_home_at[side][k]);
+	set_pev(id, pev_angles, ang);
+	set_pev(id, pev_v_angle, ang);
+	set_pev(id, pev_fixangle, 1);
+	set_pev(id, pev_velocity, still);
+}
+
 /* ---- the AI soldiers' foes ------------------------------------------------------------------------ */
 
 /// arp_h9_guard_foes, "1:<ids>;2:<ids>": each side's soldiers shoot the living players and bots of the other team. Also notes who is dead.
@@ -3935,6 +4050,7 @@ public task_foes()
 	{
 		return;
 	}
+	home_update();
 	new maxp = get_maxplayers();
 	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
 	{

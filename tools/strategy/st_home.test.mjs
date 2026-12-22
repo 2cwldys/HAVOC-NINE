@@ -1,0 +1,82 @@
+// Who is sent to his own side's base, and when: include\st_home.inc itself, turned into JavaScript (st_units.test.mjs's toJs would do the
+// same) and played through the ways a player gets a side.
+//
+//   node --test tools/strategy/st_home.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const read = (p) => fs.readFileSync(p, "latin1").replace(/\r\n/g, "\n");
+const INC = [path.join(ROOT, "src", "include", "st_home.inc"), path.join(ROOT, "H9XASH/ts/addons/amxmodx/scripting/include/st_home.inc")].find((p) => fs.existsSync(p));
+const js = read(INC).replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(-?\d+)\s*$/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
+  .replace(/^stock (\w+)\(([^)]*)\)/gm, (m, n, a) => `function ${n}(${a.replace(/bool:/g, "")})`);
+assert.ok(!/\bstock\b|bool:|Float:/.test(js), "the include holds something this test cannot turn into JavaScript");
+const R = new Function(js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND };")();
+
+// rustwater's bases: side 1 at y -22300, side 2 at +22400; a player is where he is until he is sent
+const BASE = { 1: -22300, 2: 22400 };
+function player(y) {
+  const p = { y, side: 0, home: 0, alive: true, still: false, sent: 0 };
+  p.look = (lobby = true) => {
+    p.home = R.St_HomeKeep(p.side, p.home, p.alive, lobby);
+    const r = R.St_HomeNeed(p.side, p.home, p.alive, p.still, p.side ? Math.abs(p.y - BASE[p.side]) : -1);
+    if (r !== R.ST_HOME_WAIT) p.home = p.side;
+    if (r === R.ST_HOME_SEND) { p.y = BASE[p.side]; p.sent++; }
+    return r;
+  };
+  return p;
+}
+
+test("a bot that came in without a side at the MSR base and becomes an Insurgent goes to the Insurgents' base, once", () => {
+  const b = player(BASE[1]);
+  assert.equal(b.look(), R.ST_HOME_WAIT, "no side yet: left alone");
+  b.side = 2;
+  assert.equal(b.look(), R.ST_HOME_SEND);
+  assert.equal(b.y, BASE[2]);
+  b.y = 0;   // walks out of his base
+  for (let i = 0; i < 5; i++) assert.equal(b.look(i < 2), R.ST_HOME_WAIT);
+  assert.equal(b.sent, 1);
+});
+
+test("one who already stands in his base stays where he is", () => {
+  const b = player(BASE[1] + 900); b.side = 1;
+  assert.equal(b.look(), R.ST_HOME_OK);
+  assert.equal(b.y, BASE[1] + 900);
+});
+
+test("a side change, in the lobby and in play, sends him over; a late joiner too", () => {
+  for (const lobby of [true, false]) {
+    const p = player(BASE[1]); p.side = 1; p.look(lobby); p.side = 2;
+    assert.equal(p.look(lobby), R.ST_HOME_SEND);
+    p.side = 1;
+    assert.equal(p.look(lobby), R.ST_HOME_SEND);
+  }
+});
+
+test("a death: before play the new body is looked at again, in play it is the wave's business", () => {
+  const p = player(BASE[1]); p.side = 1; p.look();
+  p.alive = false; assert.equal(p.look(), R.ST_HOME_WAIT); p.alive = true; p.y = BASE[2];
+  assert.equal(p.look(), R.ST_HOME_SEND);
+  p.alive = false; p.look(false); p.alive = true; p.y = 0;   // a medic's revive, a barracks far out
+  assert.equal(p.look(false), R.ST_HOME_WAIT);
+});
+
+test("in a vehicle he is left alone until he is out; dead he waits; a map without spots changes nothing", () => {
+  const p = player(BASE[1]); p.side = 2; p.still = true;
+  assert.equal(p.look(false), R.ST_HOME_WAIT); p.still = false;
+  assert.equal(p.look(false), R.ST_HOME_SEND);
+  assert.equal(R.St_HomeNeed(2, 0, false, false, 40000), R.ST_HOME_WAIT);
+  assert.equal(R.St_HomeNeed(2, 0, true, false, -1), R.ST_HOME_OK);
+  assert.equal(R.St_HomeNeed(2, 0, true, false, R.ST_HOME_FAR), R.ST_HOME_OK);
+  assert.equal(R.St_HomeNeed(2, 0, true, false, R.ST_HOME_FAR + 1), R.ST_HOME_SEND);
+  assert.equal(R.St_HomeNeed(3, 0, true, false, 40000), R.ST_HOME_WAIT);
+});
+
+test("ts_strategy asks these rules twice a second", () => {
+  const s = read([path.join(ROOT, "src", "ts_strategy.sma"), path.join(ROOT, "H9XASH/ts/addons/amxmodx/scripting/ts_strategy.sma")].find((p) => fs.existsSync(p)));
+  assert.match(s, /public task_foes\(\)\n\{[^}]*\}\n\thome_update\(\);/);
+  assert.match(s, /St_HomeNeed\(side, g_home\[id\], alive, pev\(id, pev_movetype\) == MOVETYPE_NOCLIP, near\)/);
+});
