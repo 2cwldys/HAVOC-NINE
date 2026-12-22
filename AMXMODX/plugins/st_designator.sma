@@ -25,6 +25,7 @@
 #include <st_api>
 #include <h9_ai_sight>
 #include <st_designator>
+#include <st_side>
 
 #define PLUGIN  "ST Designator"
 #define VERSION "0.1"
@@ -272,7 +273,7 @@ bool:still_there(ent, side, Float:foot[3])
 	pev(ent, pev_health, hp);
 	if (ent <= g_maxplayers)
 	{
-		if (!is_user_alive(ent) || st_side(ent) != 3 - side)
+		if (!is_user_alive(ent) || !St_IsFoe(side, st_side(ent)))
 		{
 			return false;
 		}
@@ -280,12 +281,12 @@ bool:still_there(ent, side, Float:foot[3])
 	else if (st_vehicle_of(ent))
 	{
 		new e, type, vs, bool:alive, crew, Float:most;
-		if (!st_vehicle_info(st_vehicle_of(ent), e, type, vs, alive, crew, hp, most) || !alive || vs != 3 - side)
+		if (!st_vehicle_info(st_vehicle_of(ent), e, type, vs, alive, crew, hp, most) || !alive || !St_IsFoe(side, vs))
 		{
 			return false;
 		}
 	}
-	else if (hp <= 0.0 || pev(ent, pev_team) != 3 - side)
+	else if (hp <= 0.0 || !St_IsFoe(side, pev(ent, pev_team)))
 	{
 		return false;
 	}
@@ -463,7 +464,7 @@ men_round(id, side, const Float:at[3])
 	new n = 0, list[DS_UNITS], Float:mid[3], Float:foot[3], dist;
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (is_user_connected(p) && is_user_alive(p) && st_side(p) == 3 - side && !st_vehicle_seat(p))
+		if (is_user_connected(p) && is_user_alive(p) && St_IsFoe(side, st_side(p)) && !st_vehicle_seat(p))
 		{
 			middle(p, mid, foot);
 			n += get_distance_f(mid, at) <= float(ST_DES_MEN_NEAR) && in_sight(id, p, mid, dist) ? 1 : 0;
