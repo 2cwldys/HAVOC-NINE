@@ -33,7 +33,8 @@ public:
 	bool VidInit() override;
 	bool Draw(float flTime) override;
 	void DrawBar(bool passive); // client.dll 0x1004e030
-	void DrawStrategyBar();     // H9 Strategy: the same select in the command look (h9_sthud_v2.h)
+	void DrawStrategyBar(int level);
+	int ShowEquipment() const;     // H9 Strategy: the same select in the command look (h9_sthud_v2.h)
 	void Think() override; // FIRE-commits the highlighted weapon while the select menu is open
 	void Reset() override;
 	bool MsgFunc_WStatus(const char* pszName, int iSize, void* pbuf);

@@ -1997,7 +1997,8 @@ guesses.
       - On foot, looking at a crate or your side's supply truck close by, the screen says what it holds.
   * ON THE MAP (client.dll, the full map and the MAP tab; own side only, only with st_supply 1): each place's stock beside its mark,
     amber under a third, red and blinking when empty; the supply trucks with their load and where they go; the lost crates. On the
-    full map a list SUPPLIES / TRUCKS stands where the legend stood.
+    full map SUPPLIES is a panel of its own under the legend and TRUCKS one under the zones; the legend, the keys and the zoom are
+    lower then, with all their lines.
   * SENT TO THE GAMES (for the map and the list): three ops of the message H9StRadar, only to a game whose
     _h9st is "12", only its own side's, at most once a second.
       11 SUPPLY     byte parts (1 first, 2 last), byte n (at most 18 a part), n x { short place (the building's handle as in BUILD,
@@ -2884,6 +2885,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * "CMDR <name>" ("CMDR --" when the chair is empty);
   * the clock, only when st_timelimit is set;
   * the vote or mutiny bar while one runs.
+  WHAT HE CARRIES (client.dll h9_sthud_v2.h DrawCarried): while the weapon bar is shut a row of the carried weapons' pictures stands
+  over the weapon's box at the bottom right, in the bar's order with the columns' keys, a line of the clip under a gun, red when it is
+  empty, the combat shield too. TS's own switch: cl_showequipment 1 faint (default), 2, 3 full, 0 none. Fists are left out as in TS.
 
 15.2 World markers (SETTLED in intent)
   * Each CAPTURE ZONE has a soft glow on the ground and a sprite icon standing over its centre, showing:
@@ -3287,6 +3291,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     ("7 waiting", never their names), a card for each spawn point (1 the one nearest the front, then up to 8; a closed one says why) and
     your kit. H9StNote op 7 (the state) and op 8 (the points), once a second; a pick is st_spawn_at <handle>.
   * WATCHING: one strip at the bottom: whom you watch, the camera, the keys.
+    TS's spectator menu (its black bar with the buttons camera, options, next and previous player) takes the strip's place with the DUCK
+    key, and goes with it again; spec_menu 1 and 0 do the same. Only with the cards put away (0) or for one without a side: while the
+    cards are up duck does nothing. In every other mode the menu is as it was: spec_menu alone.
   * A VOTE (commander or mutiny) is a strip under the zones, answered with F1 to F4; no window opens. H9StNote op 9 once a second;
     the answers are st_vote_for <user id> (0 the AI commander), st_volunteer and st_mutiny_say <1|2>.
   * THE COMMANDER's top-down view has the FORCE WAVE button (11.3b), key G, with its price and cooldown.

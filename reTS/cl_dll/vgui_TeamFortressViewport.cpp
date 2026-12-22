@@ -1217,7 +1217,7 @@ void TeamFortressViewport::UpdateSpectatorPanel()
 
 	m_bCharSelUp = MSCharSel_IsUp(); // its buttons are where the bar would be
 	if (0 != g_iUser1 && !m_bCharSelUp && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission &&
-		!H9Respawn_OwnsWatch()) // don't draw in dev_overview mode (nohud == 0 = HUD on)
+		(!H9Respawn_OwnsWatch() || H9Respawn_SpecMenuUp())) // don't draw in dev_overview mode (nohud == 0 = HUD on)
 	{
 		char bottomText[128];
 		char helpString2[128];
@@ -1234,10 +1234,13 @@ void TeamFortressViewport::UpdateSpectatorPanel()
 			m_pSpectatorPanel->setVisible(true); // show spectator panel, but
 			m_pSpectatorPanel->ShowMenu(false);	 // dsiable all menus/buttons
 
-			snprintf(tempString, sizeof(tempString) - 1, "%c%s", HUD_PRINTCENTER, CHudTextMessage::BufferedLocaliseTextString("#Spec_Duck"));
-			tempString[sizeof(tempString) - 1] = '\0';
+			if (!H9Respawn_OwnsWatch()) // H9 Strategy: its strip names the key
+			{
+				snprintf(tempString, sizeof(tempString) - 1, "%c%s", HUD_PRINTCENTER, CHudTextMessage::BufferedLocaliseTextString("#Spec_Duck"));
+				tempString[sizeof(tempString) - 1] = '\0';
 
-			gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(tempString) + 1, tempString);
+				gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(tempString) + 1, tempString);
+			}
 		}
 
 		// The bar's two lines as client.dll's UpdateSpectatorPanel (0x10063870) builds them. The help

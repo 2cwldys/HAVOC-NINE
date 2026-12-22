@@ -560,19 +560,32 @@ bool CHudTSWeaponBar::Draw(float flTime)
 	}
 	if (H9StHud_On())
 	{
-		// Strategy's bar (previews ui_v2\\19b): only while the select is open
+		// Strategy's bar (previews ui_v2\\19b) while the select is open, else the row of what he carries (cl_showequipment)
 		if (H9StNote_Live(2)) // a ghost stands: a click places it, so the bar and its hints go
 			CloseSelect();
 		if (m_selecting && 0 == gEngfuncs.pDemoAPI->IsPlayingback())
-			DrawStrategyBar();
+			DrawStrategyBar(0);
+		else if (const int level = ShowEquipment())
+			DrawStrategyBar(level);
 		return true;
 	}
 	DrawBar(!m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback());
 	return true;
 }
 
+// cl_showequipment while it is 1, 2 or 3, else 0: the shut bar draws nothing
+int CHudTSWeaponBar::ShowEquipment() const
+{
+	static cvar_t* s_showequip = nullptr;
+	if (s_showequip == nullptr)
+		s_showequip = gEngfuncs.pfnGetCvarPointer("cl_showequipment");
+	const int mode = s_showequip != nullptr ? (int)s_showequip->value : 1;
+	return mode >= 1 && mode <= 3 ? mode : 0;
+}
+
 // The grid's owned weapons column by column in row order, and where the cursor is among them, for Strategy's bar.
-void CHudTSWeaponBar::DrawStrategyBar()
+// level: 0 the open bar, else the shut one's cl_showequipment.
+void CHudTSWeaponBar::DrawStrategyBar(int level)
 {
 	static H9StBarCell cells[5][17];
 	int counts[5] = {}, selRow = -1;
@@ -595,7 +608,10 @@ void CHudTSWeaponBar::DrawStrategyBar()
 			cells[col - 1][counts[col - 1]++] = {t, m_iClip[t], reserve};
 		}
 	}
-	H9StHud_Bar(cells, counts, m_selCol - 1, selRow, g_iTSActiveWeapon, m_hIcon);
+	if (level > 0)
+		H9StHud_Carried(cells, counts, g_iTSActiveWeapon, m_hIcon, level);
+	else
+		H9StHud_Bar(cells, counts, m_selCol - 1, selRow, g_iTSActiveWeapon, m_hIcon);
 }
 
 // client.dll 0x1004e030. Passively the bar draws only for cl_showequipment 1, 2 or 3, every colour

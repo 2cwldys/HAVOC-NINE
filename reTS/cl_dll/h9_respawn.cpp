@@ -3,6 +3,7 @@
 #include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "vgui_TeamFortressViewport.h"
+#include "vgui_SpectatorPanel.h"
 #include "keydefs.h"
 #include "player_info.h"
 #include "h9_cmdui_engine.h"
@@ -31,6 +32,7 @@ using namespace h9respawn;
 Model s_m;
 bool s_bAway;    // the cards are put away: he watches
 bool s_bWasUp;
+bool s_bSpecMenu; // TS's spectator menu stands in the strip's place
 bool s_bWasDead;
 
 bool Dead()
@@ -48,6 +50,26 @@ bool Fresh()
 bool Covered()
 {
 	return H9StTab_IsUp() || H9TeamSel_IsUp() || H9Commander_IsUp() || (gViewPort && gViewPort->IsScoreBoardVisible());
+}
+
+// The strip shows, and TS's menu may take its place
+bool CanSpecMenu()
+{
+	return Look() && Dead() && g_iUser1 != 0 && gViewPort && gViewPort->m_pSpectatorPanel && 0 == gHUD.m_pCvarNoHud->value && !Covered() && (s_bAway || !Fresh());
+}
+void SetSpecMenu(bool open)
+{
+	open = open && CanSpecMenu();
+	if (open == s_bSpecMenu || !gViewPort || !gViewPort->m_pSpectatorPanel)
+		return;
+	s_bSpecMenu = open;
+	gViewPort->UpdateSpectatorPanel(); // the bar comes, or goes with its buttons
+	if (open)
+	{
+		gViewPort->m_pSpectatorPanel->ShowMenu(true);
+		s_bSpecMenu = gViewPort->m_pSpectatorPanel->isVisible();
+	}
+	gViewPort->UpdateCursorState();
 }
 
 // the key a command is on, in capitals; what stands for it when it is on none
@@ -87,12 +109,13 @@ const char* CameraName()
 void DrawStrip()
 {
 	Watch w;
-	static char cam[24], next[24], extra[80];
+	static char cam[24], next[24], menu[24], extra[80];
 	KeyFor("+jump", "SPACE", cam, sizeof(cam));
 	const char* note = H9Vgui_NoticeText("tsm.spec");
 	// a dead player's attack key goes from one of his side to the next (ts_matchmode, while its notice stands); else observer.cpp's forward key
 	KeyFor(note ? "+attack" : "+forward", note ? "MOUSE1" : "W", next, sizeof(next));
-	w.camKey = cam, w.nextKey = next;
+	KeyFor("+duck", "CTRL", menu, sizeof(menu));
+	w.camKey = cam, w.nextKey = next, w.menuKey = menu;
 	w.camera = CameraName();
 	if (g_iUser2 >= 1 && g_iUser2 <= MAX_PLAYERS_HUD && g_iUser1 != 3)
 	{
@@ -157,7 +180,7 @@ public:
 		if (H9VidInit_Resize())
 			return true;
 		s_m = Model();
-		s_bAway = s_bWasDead = false;
+		s_bAway = s_bWasDead = s_bSpecMenu = false;
 		return true;
 	}
 	void Think() override
@@ -171,6 +194,8 @@ public:
 			s_m.suicide = 0;
 		}
 		s_bWasDead = dead;
+		if (s_bSpecMenu && !CanSpecMenu())
+			SetSpecMenu(false);
 		const bool up = H9Respawn_IsUp();
 		if (up != s_bWasUp)
 		{
@@ -192,7 +217,7 @@ public:
 			s_m.hover = g_iVisibleMouse ? Build(ui, s_m).At((float)mx, (float)my) : -1;
 			h9respawn::Painter(ui).Draw(s_m, (float)H9StHud_ObjectiveBottom());
 		}
-		else if (g_iUser1 != 0)
+		else if (g_iUser1 != 0 && !s_bSpecMenu)
 			DrawStrip();
 		return true;
 	}
@@ -209,6 +234,23 @@ void H9Respawn_Init()
 bool H9Respawn_OwnsWatch()
 {
 	return Look() && Dead();
+}
+
+bool H9Respawn_SpecMenuUp()
+{
+	return s_bSpecMenu;
+}
+bool H9Respawn_SpecMenu(bool open)
+{
+	if (!H9Respawn_OwnsWatch())
+		return false;
+	SetSpecMenu(open);
+	return true;
+}
+void H9Respawn_Duck()
+{
+	if (s_bSpecMenu || CanSpecMenu())
+		SetSpecMenu(!s_bSpecMenu);
 }
 
 bool H9Respawn_Msg(int op, const void* buf, int size)

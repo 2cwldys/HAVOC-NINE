@@ -30,6 +30,7 @@
 #include "h9_keymap.h" // H9 key layouts: H9Keys_Event
 #include "h9_stkeys.h" // H9 Strategy: H9StKeys_Event, F4 gives orders to nearby AI
 #include "ms/eventlog.h" // H9: MSEventLog_Key, PgUp and PgDn through the event log
+#include "h9_respawn.h" // H9 Strategy: H9Respawn_Duck
 #include "h9_commander_view.h" // H9 Strategy: H9Commander_IsUp, the commander's top-down view
 #include "h9_vehicle_view.h" // H9 Strategy: H9Veh_InSeat, a vehicle's seat
 #include "h9_vehicle_pred.h" // H9 Strategy: H9VehPred_CreateMove, the driver's commands carry a tag
@@ -557,6 +558,7 @@ void IN_JumpUp() { KeyUp(&in_jump); }
 void IN_DuckDown()
 {
 	KeyDown(&in_duck);
+	H9Respawn_Duck(); // H9 Strategy: TS's spectator menu, for one who watches
 	gHUD.m_Spectator.HandleButtonsDown(IN_DUCK);
 }
 void IN_DuckUp() { KeyUp(&in_duck); }

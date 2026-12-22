@@ -922,11 +922,13 @@ struct Painter
 		kit.Tooltip(x, y, up, tip.body, nullptr, 0, wRef);
 	}
 
-	// The supplies' list, which stands in the legend's place on the full map (the tooltips say what the icons are).
+	// With supplies on, the full map has two panels more: SUPPLIES in the right column under the legend, TRUCKS in the left one under the zones.
+	// The legend, the keys and the zoom are lower then, and the zones' rows, nothing of them is left out.
 	static const int LIST_ROWS = 7, LIST_TRUCKS = 3;
+	static constexpr float LEGEND_H = 378, KEYS_H = 242, ZOOM_H = 112, PANEL_GAP = 14, SUP_Y = LEGEND_H + PANEL_GAP, SUP_H = 226, SUP_ROW = 26, TRUCKS_H = 134;
 	static bool ListRow(cmdui::Ui& ui, const Layout& l, int i, float& x, float& y, float& w, float& h)
 	{
-		x = l.rx + ui.S(16), w = ui.S(l.pw - 32), h = ui.S(36), y = l.top + ui.S(50 + i * 38.0f);
+		x = l.rx + ui.S(16), w = ui.S(l.pw - 32), h = ui.S(SUP_ROW - 2), y = l.top + ui.S(SUP_Y + 39 + i * SUP_ROW);
 		return i < LIST_ROWS;
 	}
 	void List(const Scene& sc, const Layout& l, bool commander)
@@ -936,12 +938,12 @@ struct Painter
 		int order[h9sup::MAX_ROWS];
 		const int n = h9sup::Order(s, order), shown = n > LIST_ROWS ? LIST_ROWS : n;
 		char t[64];
-		kit.Panel(l.rx, l.top, ui.S(l.pw), ui.S(476));
+		kit.Panel(l.rx, l.top + ui.S(SUP_Y), ui.S(l.pw), ui.S(SUP_H));
 		if (n > shown)
 			snprintf(t, sizeof(t), "+%d more", n - shown);
 		else
 			snprintf(t, sizeof(t), "%s", commander ? "click: send a truck" : "");
-		kit.Caption(x, l.top + ui.S(29), "SUPPLIES", r, t[0] ? t : nullptr);
+		kit.Caption(x, l.top + ui.S(SUP_Y + 23), "SUPPLIES", r, t[0] ? t : nullptr);
 		for (int i = 0; i < shown; i++)
 		{
 			const h9sup::Row& row = s.rows[order[i]];
@@ -949,23 +951,29 @@ struct Painter
 			ListRow(ui, l, i, bx, by, bw, bh);
 			const bool hot = commander && row.place > 0 && sc.mx >= bx && sc.mx < bx + bw && sc.my >= by && sc.my < by + bh;
 			const cmdui::Rgb c = StockCol(row);
-			kit.Slab(bx, by, bw, bh, 5, hot ? cmdui::RAISED : cmdui::SURFACE, hot ? 255 : 170, hot ? &cmdui::ORANGE : nullptr, 255);
+			kit.Slab(bx, by, bw, bh, 4, hot ? cmdui::RAISED : cmdui::SURFACE, hot ? 255 : 170, hot ? &cmdui::ORANGE : nullptr, 255);
 			PlaceName(sc, row.place, t, sizeof(t));
 			char v2[24];
 			snprintf(v2, sizeof(v2), "%d/%d", row.amount, row.cap);
-			const float mid = by + bh / 2 - ui.S(2), vw = ui.TextW(v2, cmdui::F_MONO, 17);
-			ui.Text(bx + ui.S(10), mid, t, cmdui::F_BODY_BOLD, 18, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, bw - vw - ui.S(30));
-			ui.Text(bx + bw - ui.S(10), mid, v2, cmdui::F_MONO, 17, c, 255, cmdui::AL_RIGHT, 0, true, false);
-			ui.Rect(bx + ui.S(10), by + bh - ui.S(5), bw - ui.S(20), fmaxf(2, ui.S(2)), cmdui::LINE, 255);
-			ui.Rect(bx + ui.S(10), by + bh - ui.S(5), (bw - ui.S(20)) * h9sup::Share(row), fmaxf(2, ui.S(2)), c, 255);
+			const float mid = by + bh / 2 - ui.S(1.5f), vw = (float)ui.TextW(v2, cmdui::F_MONO, 15);
+			ui.Text(bx + ui.S(10), mid, t, cmdui::F_BODY_BOLD, 16, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, bw - vw - ui.S(30));
+			ui.Text(bx + bw - ui.S(10), mid, v2, cmdui::F_MONO, 15, c, 255, cmdui::AL_RIGHT, 0, true, false);
+			ui.Rect(bx + ui.S(10), by + bh - ui.S(3), bw - ui.S(20), fmaxf(2, ui.S(2)), cmdui::LINE, 255);
+			ui.Rect(bx + ui.S(10), by + bh - ui.S(3), (bw - ui.S(20)) * h9sup::Share(row), fmaxf(2, ui.S(2)), c, 255);
 		}
-		const float ty = l.top + ui.S(50 + LIST_ROWS * 38.0f + 14);
-		snprintf(t, sizeof(t), s.nTrucks ? "%d" : "none", s.nTrucks);
-		kit.Caption(x, ty, "TRUCKS", r, t);
+	}
+	void Trucks(const Scene& sc, const Layout& l, float y)
+	{
+		const h9sup::Model& s = *sc.sup;
+		const float x = l.lx + ui.S(24), r = l.lx + ui.S(l.pw - 24);
+		char t[64];
+		kit.Panel(l.lx, y, ui.S(l.pw), ui.S(TRUCKS_H));
+		snprintf(t, sizeof(t), s.nTrucks > LIST_TRUCKS ? "%d, +%d more" : (s.nTrucks ? "%d" : "none"), s.nTrucks, s.nTrucks - LIST_TRUCKS);
+		kit.Caption(x, y + ui.S(23), "TRUCKS", r, t);
 		for (int i = 0; i < s.nTrucks && i < LIST_TRUCKS; i++)
 		{
 			const h9sup::Truck& k = s.trucks[i];
-			const float cy = ty + ui.S(34 + i * 38.0f);
+			const float cy = y + ui.S(53 + i * 30.0f);
 			char p[64], v2[24];
 			ui.Icon("truck", x - ui.S(2), cy - ui.S(11), ui.S(22), cmdui::ORANGE);
 			if (k.to >= 0)
@@ -1041,7 +1049,9 @@ struct Painter
 		const h9st::Model& m = *sc.m;
 		const float w = ui.S(l.pw), x = l.lx + ui.S(24), r = l.lx + w - ui.S(24);
 		float y = l.top;
-		kit.Panel(l.lx, y, w, ui.S(640));
+		const bool trucks = sc.sup && sc.sup->On();
+		const float less = trucks ? TRUCKS_H + PANEL_GAP : 0;
+		kit.Panel(l.lx, y, w, ui.S(640 - less));
 		char t[48];
 		ui.Text(x, y + ui.S(36), "MAP", cmdui::F_DISPLAY, 26, cmdui::TEXT, 255, cmdui::AL_LEFT, 4, true, false);
 		snprintf(t, sizeof(t), "%s", sd.map);
@@ -1057,7 +1067,7 @@ struct Painter
 		if (n)
 		{
 			// nine rows at the preview's height; a map with more has lower ones
-			const float room = 520, step = fminf(57, room / n), h = step - fminf(7, step * 0.13f), size = step > 40 ? 22.0f : (step > 26 ? 18.0f : 14.0f);
+			const float room = 520 - less, step = fminf(57, room / n), h = step - fminf(7, step * 0.13f), size = step > 40 ? 22.0f : (step > 26 ? 18.0f : 14.0f);
 			int row = 0;
 			for (int i = 1; i <= h9st::MAX_ZONES; i++)
 			{
@@ -1087,6 +1097,8 @@ struct Painter
 					kit.SegBar(x + ui.S(56), ry + ui.S(h - 8), r - x - ui.S(68), ui.S(3), z.progress / 100.0f, cmdui::WARN, cmdui::LINE, 6, 2);
 			}
 		}
+		if (trucks)
+			Trucks(sc, l, y + ui.S(640 - less + PANEL_GAP));
 		y += ui.S(664);
 		kit.Panel(l.lx, y, w, ui.S(158));
 		auto line = [&](int i, const char* what, const char* value, cmdui::Rgb c) {
@@ -1126,15 +1138,16 @@ struct Painter
 		const cmdui::Rgb own = cmdui::SideCol(sc.m->side ? sc.m->side : 1), foe = cmdui::SideCol(sc.m->side ? 3 - sc.m->side : 2);
 		float y = l.top;
 		const bool list = sc.sup && sc.sup->On();
+		const float legH = list ? LEGEND_H : 476, legY = list ? 51.0f : 63.0f, legRow = list ? 25.0f : 32.0f, small = list ? fminf(size, 18) : size, cap = list ? 23.0f : 29.0f;
+		kit.Panel(l.rx, y, w, ui.S(legH));
+		kit.Caption(x, y + ui.S(cap), "LEGEND", r);
 		if (list)
 			List(sc, l, sd.commander);
-		else
-			kit.Panel(l.rx, y, w, ui.S(476)), kit.Caption(x, y + ui.S(29), "LEGEND", r);
 		static const char* const what[] = {"You, the way you look", "Your side's soldiers", "Your commander", "Your side's vehicles", "Your side's buildings", "Headquarters",
 			"A Radar Mast's reach", "Enemies your side has seen", "Their AI soldiers", "Mutants", "Seen a moment ago, fading", "Zone being taken", "Commander's marks"};
-		for (int i = 0; i < 13 && !list; i++)
+		for (int i = 0; i < 13; i++)
 		{
-			const float cy = y + ui.S(63 + i * 32.0f), cx = x + ui.S(18);
+			const float cy = y + ui.S(legY + i * legRow), cx = x + ui.S(18);
 			switch (i)
 			{
 			case 0: Arrow(cx, cy, ui.S(24), 20, cmdui::WHITE); break;
@@ -1154,20 +1167,20 @@ struct Painter
 			case 11: ui.Arc(cx, cy, ui.S(9), -90, 137, fmaxf(2, ui.S(3)), cmdui::WARN, 255); break;
 			case 12: ui.Icon("attack", cx - ui.S(11), cy - ui.S(11), ui.S(22), cmdui::ORANGE); break;
 			}
-			ui.Text(x + ui.S(48), cy, what[i], cmdui::F_BODY, size, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, r - x - ui.S(48));
+			ui.Text(x + ui.S(48), cy, what[i], cmdui::F_BODY, small, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, r - x - ui.S(48));
 		}
-		y += ui.S(500);
-		kit.Panel(l.rx, y, w, ui.S(322));
-		kit.Caption(x, y + ui.S(29), "KEYS", r);
+		y += list ? ui.S(SUP_Y + SUP_H + PANEL_GAP) : ui.S(500);
+		kit.Panel(l.rx, y, w, ui.S(list ? KEYS_H : 322));
+		kit.Caption(x, y + ui.S(cap), "KEYS", r);
 		const char* const key[6][2] = {{"WHEEL", "zoom to the cursor"}, {"DRAG", "move the map"}, {"CLICK", sd.commander ? "mark or ping" : "ping it for your side"},
 			{"HOME", "whole map / where you are"}, {"W A S D", "you keep walking"}, {"N", "close  (ESC too)"}};
 		for (int i = 0; i < 6; i++)
 		{
-			const float ky = y + ui.S(54 + i * 42.0f), kw = kit.Keycap(x, ky, key[i][0], 28, cmdui::ST_NORMAL, 15);
-			ui.Text(x + kw + ui.S(12), ky + ui.S(14), key[i][1], cmdui::F_BODY, size, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, r - x - kw - ui.S(12));
+			const float keyH = list ? 25.0f : 28.0f, ky = y + ui.S(list ? 42 + i * 32.0f : 54 + i * 42.0f), kw = kit.Keycap(x, ky, key[i][0], keyH, cmdui::ST_NORMAL, list ? 14.0f : 15.0f);
+			ui.Text(x + kw + ui.S(12), ky + ui.S(keyH / 2), key[i][1], cmdui::F_BODY, small, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, r - x - kw - ui.S(12));
 		}
-		y += ui.S(346);
-		kit.Panel(l.rx, y, w, ui.S(154));
+		y += list ? ui.S(KEYS_H + PANEL_GAP) : ui.S(346);
+		kit.Panel(l.rx, y, w, ui.S(list ? ZOOM_H : 154));
 		char t[24];
 		ui.Text(x, y + ui.S(28), "ZOOM", cmdui::F_DISPLAY, 12, cmdui::MUTED, 255, cmdui::AL_LEFT, 2, true, false);
 		snprintf(t, sizeof(t), "%.1fx", Zoom(v, sc.whole));
@@ -1179,12 +1192,12 @@ struct Painter
 		for (int s : step)
 			if (s * 39.37f / unitsPx <= most)
 				m = s;
-		const float len = m * 39.37f / unitsPx, by = y + ui.S(90), b = fmaxf(2, ui.S(3));
+		const float len = m * 39.37f / unitsPx, by = y + ui.S(list ? 68 : 90), b = fmaxf(2, ui.S(3));
 		ui.Rect(x, by, len, b, cmdui::TEXT, 255);
 		ui.Rect(x, by - ui.S(8), b, ui.S(8) + b, cmdui::TEXT, 255);
 		ui.Rect(x + len - b, by - ui.S(8), b, ui.S(8) + b, cmdui::TEXT, 255);
 		snprintf(t, sizeof(t), "%d m", m);
-		ui.Text(x, by + ui.S(24), t, cmdui::F_MONO, 17, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
+		ui.Text(x, by + ui.S(list ? 21 : 24), t, cmdui::F_MONO, 17, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
 	}
 
 	// The Map tab's button to the full map, in the square's lower right corner.

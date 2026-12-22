@@ -21,6 +21,8 @@ const int H9ST_BAR_SHIELD = 1000;
 bool H9StHud_ShieldMsg(const void* buf, int size);
 bool H9StHud_ShieldHave();
 void H9StHud_ShieldGone(); // a new map, until the server says
+// The same cells while the bar is shut: TS's passive bar in the new look (cl_showequipment 1 to 3 the level), over the weapon's cluster.
+void H9StHud_Carried(const H9StBarCell (*cells)[17], const int* counts, int heldType, const HSPRITE* icons, int level);
 void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons);
 // From Strategy's HUD element (h9_strategy_hud.cpp): the zones, the clock, the next wave, what wants the side.
 void H9StHud_Objective();

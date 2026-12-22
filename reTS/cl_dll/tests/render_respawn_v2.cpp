@@ -54,7 +54,7 @@ int main(int argc, char** argv)
 		Painter p(ui);
 		Model x = m;
 		Watch w;
-		w.name = "Enforcer 6", w.side = 1, w.camera = "First person", w.cards = true;
+		w.name = "Enforcer 6", w.side = 1, w.camera = "First person", w.cards = true, w.menuKey = "CTRL";
 		if (shot == 0)
 			x.hover = 1;
 		if (shot == 1)

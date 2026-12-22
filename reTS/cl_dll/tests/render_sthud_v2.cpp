@@ -15,10 +15,38 @@ static void Zone(h9st::Model& m, int i, int owner, int taker, int progress)
 	z.have = true, z.letter = (char)('A' + i - 1), z.owner = owner, z.taker = taker, z.progress = progress;
 }
 
-// the sprites are the engine's: a bar where the picture stands
-static void Picture(void* ctx, int, float cx, float cy, float w, float h, cmdui::Rgb c, int a)
+// the sprites are the engine's: w<type>.pgm (128 x 48, how bright) of the fonts folder where there is one, else a bar where the picture stands
+static std::string s_folder;
+static void Picture(void* ctx, int type, float cx, float cy, float w, float h, cmdui::Rgb c, int a)
 {
-	((cmdui::Ui*)ctx)->Rect(cx - w * 0.3f, cy - h * 0.12f, w * 0.6f, h * 0.24f, c, a / 2);
+	cmdui::Ui& ui = *(cmdui::Ui*)ctx;
+	static unsigned char pix[64][128 * 48];
+	static char have[64];
+	if (type >= 0 && type < 64 && !have[type])
+	{
+		have[type] = 2;
+		if (FILE* f = fopen((s_folder + "/w" + std::to_string(type) + ".pgm").c_str(), "rb"))
+		{
+			fseek(f, -128 * 48, SEEK_END);
+			have[type] = fread(pix[type], 1, sizeof(pix[type]), f) == sizeof(pix[type]) ? 1 : 2;
+			fclose(f);
+		}
+	}
+	if (type < 0 || type >= 64 || have[type] != 1)
+	{
+		ui.Rect(cx - w * 0.3f, cy - h * 0.12f, w * 0.6f, h * 0.24f, c, a / 2);
+		return;
+	}
+	const int W = (int)(w + 0.5f), H = (int)(h + 0.5f), x0 = (int)(cx - w / 2 + 0.5f), y0 = (int)(cy - h / 2 + 0.5f);
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+		{
+			int sum = 0, n = 0;
+			for (int v = y * 48 / H; v <= ((y + 1) * 48 - 1) / H; v++)
+				for (int u = x * 128 / W; u <= ((x + 1) * 128 - 1) / W; u++)
+					sum += pix[type][v * 128 + u], n++;
+			ui.Rect((float)(x0 + x), (float)(y0 + y), 1, 1, c, sum / n * a / 255);
+		}
 }
 
 int main(int argc, char** argv)
@@ -28,6 +56,7 @@ int main(int argc, char** argv)
 		fprintf(stderr, "render_sthud_v2 <fonts> <out folder> [backdrop.ppm|-] [W H]\n");
 		return 2;
 	}
+	s_folder = argv[1];
 	const int W = argc > 5 ? atoi(argv[4]) : 1920, H = argc > 5 ? atoi(argv[5]) : 1080;
 	static h9st::Model m;
 	h9st::Clear(m);
@@ -65,7 +94,7 @@ int main(int argc, char** argv)
 		p.DrawObjective(m, &st, "rustwater", true, 0.0f);
 		p.DrawVitals(v);
 		p.DrawWeapon(w);
-		if (shot == 3)
+		if (shot != 1)
 		{
 			Bar b;
 			auto put = [&](int c, int type, const char* name, int clip, int reserve, int full, bool gun, bool held) {
@@ -83,7 +112,10 @@ int main(int argc, char** argv)
 			put(2, 23, "UMP", 8, 75, 25, true, false);
 			put(3, 5, "M4A1", 0, 60, 30, true, false);
 			b.selCol = std::string(argc > 6 ? argv[6] : "") == "shield" ? 0 : 2, b.selRow = b.selCol ? 1 : 3;
-			p.DrawBar(b, Picture, &ui);
+			if (shot == 3)
+				p.DrawBar(b, Picture, &ui);
+			else
+				p.DrawCarried(b, Picture, &ui, shot == 0 ? 1 : 3); // cl_showequipment
 		}
 		static const char* const name[4] = {"sthud_foot", "sthud_placing", "sthud_hurt", "sthud_bar"};
 		char size[32];

@@ -121,6 +121,7 @@ struct Watch
 	const char* extra = "";  // "You come in with the next wave"
 	const char* camKey = "SPACE";
 	const char* nextKey = "MOUSE1";
+	const char* menuKey = ""; // TS's spectator menu opens on it
 	bool canFollow = true;
 	bool cards = false;      // his spawn cards are put away: 0 brings them back
 	int wave = -1;
@@ -305,13 +306,15 @@ struct Painter
 		const float nw = free ? 0 : ui.TextW(name, cmdui::F_BODY_BOLD, 27) + ui.S(18);
 		const float cw = w.camera[0] && !free ? ui.TextW(w.camera, cmdui::F_BODY, 20) + ui.S(22) : 0;
 		struct Hint { const char* key; const char* what; };
-		Hint hint[3];
+		Hint hint[4];
 		int n = 0;
 		if (w.canFollow && !free)
 			hint[n++] = {w.nextKey, "next player"};
 		hint[n++] = {w.camKey, "camera"};
 		if (w.cards)
 			hint[n++] = {"0", "spawn points"};
+		if (w.menuKey[0])
+			hint[n++] = {w.menuKey, "menu"};
 		float kw = 0;
 		for (int i = 0; i < n; i++)
 			kw += fmaxf(ui.S(24), ui.TextW(hint[i].key, cmdui::F_MONO, 13) + ui.S(12)) + ui.S(8) + ui.TextW(hint[i].what, cmdui::F_BODY, 20) + ui.S(20);

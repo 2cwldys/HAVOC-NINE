@@ -6,6 +6,7 @@
 //=============================================================================
 
 #include "hud.h"
+#include "h9_respawn.h" // H9 Strategy: H9Respawn_SpecMenu
 #include "cl_util.h"
 #include "cl_entity.h"
 #include "triangleapi.h"
@@ -159,7 +160,9 @@ void SpectatorMenu()
 		return;
 	}
 
-	gViewPort->m_pSpectatorPanel->ShowMenu(atoi(gEngfuncs.Cmd_Argv(1)) != 0);
+	const bool open = atoi(gEngfuncs.Cmd_Argv(1)) != 0;
+	if (!H9Respawn_SpecMenu(open)) // H9 Strategy: in the place of its own strip
+		gViewPort->m_pSpectatorPanel->ShowMenu(open);
 }
 
 void ToggleScores()

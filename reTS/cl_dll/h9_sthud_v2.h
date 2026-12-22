@@ -332,6 +332,58 @@ struct HudPainter
 		}
 	}
 
+	// What he carries while the bar is shut (TS's passive bar, cl_showequipment 1 faint, 2, 3 full): a row of the weapons' pictures over the
+	// weapon's cluster, in the bar's order, each column's key at its first one, a line of the clip under a gun, red with an empty one. Fists
+	// are left out as TS does. More than a row holds go on in one over it. Returns its top.
+	static const int CARRY_ROW = 7;
+	float DrawCarried(const Bar& b, PictureFn picture, void* ctx, int level)
+	{
+		const float over = ui.G().Height() - ui.S(28 + 104 + 8), W = ui.S(400), x0 = ui.G().Width() - ui.S(28) - W;
+		int n = 0;
+		for (int c = 0; c < Bar::COLS; c++)
+			for (int r = 0; r < b.n[c]; r++)
+				n += b.cell[c][r].type != 0;
+		if (level < 1 || level > 3 || n == 0)
+			return over;
+		const float k = level == 1 ? 0.65f : (level == 2 ? 0.82f : 1.0f);
+		const int rows = (n + CARRY_ROW - 1) / CARRY_ROW, first = n < CARRY_ROW ? n : CARRY_ROW;
+		const float pad = ui.S(8), cw = (W - 2 * pad) / CARRY_ROW, ch = ui.S(38), w = first * cw + 2 * pad, x = x0 + W - w, h = rows * ch + ui.S(8), y = over - h;
+		kit.Slab(x, y, w, h, 8, cmdui::BG, (int)(206 * k), &cmdui::EDGE, (int)(200 * k));
+		int i = 0;
+		for (int c = 0; c < Bar::COLS; c++)
+		{
+			bool key = true;
+			for (int r = 0; r < b.n[c]; r++)
+			{
+				const Bar::Cell& g = b.cell[c][r];
+				if (g.type == 0)
+					continue;
+				const float cx = x + pad + (i % CARRY_ROW) * cw, cy = y + ui.S(4) + (i / CARRY_ROW) * ch;
+				i++;
+				const bool counted = g.gun || g.stack || g.icon;
+				const float frac = g.full > 0 ? (float)g.clip / g.full : (g.clip > 0 ? 1.0f : 0.0f);
+				const cmdui::Rgb col = counted && g.clip <= 0 ? cmdui::BAD : (g.held ? cmdui::WHITE : cmdui::Mix(cmdui::TEXT, cmdui::MUTED, 0.4f));
+				if (g.icon)
+					ui.Icon(g.icon, cx + cw / 2 - ui.S(12), cy + ui.S(6), ui.S(24), g.dim ? cmdui::FAINT : (g.on ? cmdui::SIDE1 : cmdui::MUTED), (int)(255 * k));
+				else if (picture)
+					picture(ctx, g.type, cx + cw / 2, cy + ui.S(17), cw - ui.S(4), (cw - ui.S(4)) * 48.0f / 128.0f, col, (int)(255 * k));
+				if (key)
+				{
+					const char t[2] = {(char)('1' + c), 0};
+					ui.Text(cx + ui.S(3), cy + ui.S(6), t, cmdui::F_MONO, 12, cmdui::MUTED, (int)(255 * k), cmdui::AL_LEFT, 0, true, false);
+					key = false;
+				}
+				if (counted)
+				{
+					const float bw = cw - ui.S(12), by = cy + ch - ui.S(6), bh = fmaxf(2, ui.S(2));
+					ui.Rect(cx + ui.S(6), by, bw, bh, cmdui::LINE, (int)(255 * k));
+					ui.Rect(cx + ui.S(6), by, bw * (frac > 1 ? 1 : frac), bh, frac < 0.4f ? cmdui::WARN : (g.held ? cmdui::ORANGE : cmdui::MUTED), (int)(255 * k));
+				}
+			}
+		}
+		return y;
+	}
+
 	// The objective cluster; returns the y under everything it drew. m: the feed (zones, names); s: the side's status, or null (a spectator).
 	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true, float* end = nullptr)
 	{
