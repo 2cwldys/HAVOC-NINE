@@ -155,7 +155,7 @@
     {
       "kind": "amxx",
       "file": "h9_presence.amxx",
-      "sha256": "4ebc3dd51d55b1cdd85e0841094521be56b208b6ceaef1a4b8d0b96a8720f921",
+      "sha256": "7fd0adf7437671b38e63e5c67b825b8ab3a24c54d5af1d92c1e153f31367400e",
       "note": "build 1.74"
     },
     {
@@ -245,7 +245,7 @@
     {
       "kind": "amxx",
       "file": "ts_advertise.amxx",
-      "sha256": "098cff0aefed59a88c155bde3d8d8c687ea5f65ea09f65deb7219dfb9948ac6b",
+      "sha256": "257ba4a03f18fb5f665ab6790826e38ce85b9c7a321b5708a1cd93a4124f1cd3",
       "note": "build 1.74"
     },
     {

@@ -236,6 +236,8 @@
  The other cvars (h9_presence.cfg):
    h9_presence_url        default https://game.havoc9.org/api/presence/report (a DNS-only name with an IPv4 address and
                         no IPv6 one: a server enrolls from its IPv4 address, and havoc9.org itself is answered over IPv6 too)
+                        Looked at again before every call, so it may be emptied while a map runs: nothing is sent then. An address without a
+                        host, with a bad port or with a space in it counts as none (http:// only for 127.0.0.1 and localhost)
    h9_presence_interval   seconds between reports, 30 to 600 (default 60)
    h9_presence_challenge  1: the id proof (section 8); the default. With 0 no
                           one is proven and an announced id can be copied

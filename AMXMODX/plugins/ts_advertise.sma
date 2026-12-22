@@ -232,7 +232,8 @@ cmd_advertise(id)
 	get_pcvar_string(g_cv_channel, channel, charsmax(channel));
 	trim(token);
 	trim(channel);
-	if (!token[0] || !channel[0])
+	// a channel is a Discord id, digits only: easy_http 1.4.0 crashes the whole game on an address curl cannot read, a space in it is enough
+	if (!token[0] || !channel[0] || !is_str_num(channel))
 	{
 		client_print(id, print_chat, "[ADVERT] Discord is not configured on this server.");
 		return;

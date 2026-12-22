@@ -600,14 +600,55 @@ bool:can_listen(id)
 	return equal(can, "1") != 0;
 }
 
-/** Whether h9_presence_url can be used. */
+/**
+ * Whether h9_presence_url can be used: scheme, host, a port where one is given, and nothing curl refuses after it. Asked
+ * before every call, not once at the map's start: the cvar may be emptied while the map runs, and easy_http 1.4.0 crashes
+ * the whole game on an address it finds no host in.
+ */
 bool:url_ok()
 {
 	new url[192];
 	get_pcvar_string(g_cv_url, url, charsmax(url));
 	trim(url);
+	new at = equal(url, "https://", 8) ? 8 : equal(url, "http://", 7) ? 7 : 0;
+	if (!at)
+	{
+		return false;
+	}
+	new i = at;
+	while (isalnum(url[i]) || url[i] == '.' || url[i] == '-')
+	{
+		i++;
+	}
 	// http:// only to this machine (a test site): the /enroll reply carries the server's key, and a report is signed, not secret
-	return equal(url, "https://", 8) || equal(url, "http://127.0.0.1", 16) || equal(url, "http://localhost", 16);
+	if (i == at || (at == 7 && !(i - at == 9 && (equal(url[at], "127.0.0.1", 9) || equal(url[at], "localhost", 9)))))
+	{
+		return false;
+	}
+	if (url[i] == ':')
+	{
+		new port = 0, digits = 0;
+		for (i++; isdigit(url[i]) && digits < 6; i++, digits++)
+		{
+			port = port * 10 + url[i] - '0';
+		}
+		if (port < 1 || port > 65535)
+		{
+			return false;
+		}
+	}
+	if (url[i] && url[i] != '/')
+	{
+		return false;
+	}
+	for (; url[i]; i++)
+	{
+		if (url[i] <= ' ' || url[i] > '~')
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 /** a.b.c.d:port, digits only. */
@@ -880,7 +921,7 @@ forget_proof(id)
  */
 challenge(id)
 {
-	if (!g_ready || !(get_pcvar_num(g_cv_challenge) || get_pcvar_num(g_cv_require) == 1) || g_fetching[id])
+	if (!g_ready || !url_ok() || !(get_pcvar_num(g_cv_challenge) || get_pcvar_num(g_cv_require) == 1) || g_fetching[id])
 	{
 		return;
 	}
@@ -1999,6 +2040,12 @@ public task_enroll()
 	{
 		return;
 	}
+	// the address was taken away after the map's start: nothing is sent, and looked at again in a minute
+	if (!url_ok())
+	{
+		set_task(60.0, "task_enroll", TASK_ENROLL);
+		return;
+	}
 	if (g_listen)
 	{
 		// a listen server enrolls afresh each time, with its own player still in game. A key that went live from the
@@ -2023,6 +2070,10 @@ public task_enroll()
 /** Asks h9web for a key for this server's own address (the caller's IP and this port). */
 send_enroll()
 {
+	if (!url_ok())
+	{
+		return;
+	}
 	new port = get_cvar_num("hostport");
 	if (port <= 0)
 	{
@@ -2145,7 +2196,7 @@ send_listen_proof(id, const nonce[], const devmask[], const proof[])
 {
 	new cid[40];
 	get_user_info(id, "h9_clientid", cid, charsmax(cid));
-	if (strlen(cid) != 32 || !hex_ok(cid))
+	if (strlen(cid) != 32 || !hex_ok(cid) || !url_ok())
 	{
 		forget_key();
 		wait_more();
@@ -2172,6 +2223,10 @@ send_listen_proof(id, const nonce[], const devmask[], const proof[])
 /** Asks whether h9web has seen the code (and checks again when it is time). */
 send_enroll_status()
 {
+	if (!url_ok())
+	{
+		return;
+	}
 	new url[200], body[192], sig[65], nonce[17];
 	api_url(url, charsmax(url), "/enroll/status");
 	make_nonce(nonce);
@@ -2624,10 +2679,14 @@ public nat_server_id(plugin, params)
 
 public nat_api(plugin, params)
 {
+	// nothing while h9_presence_url cannot be used: the plugins that call this send only to an address with a scheme
 	new url[200];
-	api_url(url, charsmax(url), "");
+	if (url_ok())
+	{
+		api_url(url, charsmax(url), "");
+	}
 	set_string(1, url, get_param(2));
-	return 1;
+	return url[0] != 0;
 }
 
 /**
