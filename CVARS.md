@@ -611,10 +611,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_weather
 
-`src/h9_weather.sma`. Config: `h9_weather.cfg`. 20 cvars.
+`src/h9_weather.sma`. Config: `h9_weather.cfg`. 22 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `h9_ai_fog` | `1` | 1: bots, soldiers, towers and vehicles' gunners see no farther through haze, fog and sandstorms than a player does, on every map: no target is taken or kept beyond that, and near |
+| `h9_ai_sight` | `0` | read only, the server writes it every second: how far a player can make out a man right now, in units; 0 no limit. |
 | `h9_weather` | `0` | 1: weather under the open sky, by the season and the server's country. |
 | `h9_weather_acid` | `0` | Acid rain: so many percent of the rain the season brings is acid rain instead (green, with a green fog), four hours of it at a time. |
 | `h9_weather_acid_damage` | `1` | damage of one burn of acid rain. |
