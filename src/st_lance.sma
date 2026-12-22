@@ -482,7 +482,7 @@ why_not(id, side, Float:at[3], bool:point)
 fire(id, const Float:where[3])
 {
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return ST_LANCE_NOT_CMDR;
 	}
@@ -600,7 +600,7 @@ start(side, id, const Float:at[3])
 		{
 			st_notify(p, ST_NK_LANCE, ST_NL_WARN, side, "Orbital strike", "", "%s fired the Orbital Lance: it strikes in %.0f s.", name, warn);
 		}
-		else if (ps == 3 - side)
+		else if (St_IsFoe(side, ps))
 		{
 			st_notify(p, ST_NK_LANCE, ST_NL_ALERT, side, "Enemy orbital strike", "", "ENEMY ORBITAL STRIKE INBOUND: get out of the red ring (%.0f s).",
 				warn);
@@ -1245,7 +1245,7 @@ state_flags(side, id)
 send_state(id, bool:force)
 {
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -1537,7 +1537,7 @@ public nat_fire(plugin, params)
 public nat_state(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		set_param_byref(2, 0);
 		return ST_LANCE_OFF;
@@ -1560,7 +1560,7 @@ public nat_ai_lance(plugin, params)
 	new side = get_param(1);
 	new Float:at[3];
 	get_array_f(2, at, 3);
-	if (!on_map() || (side != 1 && side != 2) || !st_ai_commander(side))
+	if (!on_map() || (!St_IsSide(side)) || !st_ai_commander(side))
 	{
 		return ST_LANCE_OFF;
 	}
