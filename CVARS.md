@@ -167,7 +167,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9upd` | (empty) | H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached, 3 the check is off (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_build` | (empty) | H9: the build havoc9.org publishes (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_have` | (empty) | H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
-| `_h9upd_info` | (empty) | H9: the patch's size, or what files differ, for the menu's hint (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
+| `_h9upd_info` | (empty) | H9: the patch's size, what files differ, or why the site's certificate was refused, for the menu's hint (set by the engine, cl_h9update.c) | `engine-h9-tlsverify.patch` |
 | `_h9upd_msg` | (empty) | H9: why the last h9_update could not start, empty for none (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_msgn` | `0` | H9: how many times h9_update could not start, for the menu (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 

@@ -1,0 +1,19 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 3d69754..2bffe68 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -370,7 +370,13 @@ public:
+ 				SetNameAndStatus( L( "Repair Game" ), m_hint );
+ 				break;
+ 			case UNREACHABLE:
+-				SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
++				// the engine's reason, when it was the site's certificate
++				if( m_info[0] )
++				{
++					snprintf( m_hint, sizeof( m_hint ), L( "%s. Download the update from the website" ), m_info );
++					SetNameAndStatus( L( "Unreachable" ), m_hint );
++				}
++				else SetNameAndStatus( L( "Unreachable" ), L( "havoc9.org can't be reached to check for updates" ));
+ 				break;
+ 			case OFF:
+ 				SetNameAndStatus( L( "Updates Off" ), L( "The update check is off (cl_h9_updatecheck 0)" ));

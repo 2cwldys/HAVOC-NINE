@@ -1,4 +1,4 @@
-# pristine.ps1 -- puts xash3d-fwgs (and its three patched submodules) back to the pinned commits
+# pristine.ps1 -- puts xash3d-fwgs (and its four patched submodules) back to the pinned commits
 # before xash.bat applies the patch chain, so the chain always applies to the tree it was cut for.
 #
 # Why: a build leaves the chain applied in the working tree. Forty links of the chain are edited
@@ -18,7 +18,7 @@ param(
 	[Parameter(Mandatory = $true)] [string]$Backup
 )
 $ErrorActionPreference = 'Stop'
-$subs = @('3rdparty/library_suffix', '3rdparty/mainui', '3rdparty/freevgui')
+$subs = @('3rdparty/library_suffix', '3rdparty/mainui', '3rdparty/freevgui', '3rdparty/mbedtls/mbedtls')
 
 function Invoke-Git([string]$dir, [string[]]$gitArgs) {
 	$out = & git -C $dir @gitArgs
@@ -39,7 +39,7 @@ foreach ($s in $subs) {
 		Write-Host "          once whatever is on $have is kept elsewhere; this script never moves a commit."
 		exit 1
 	}
-	$repos += @{ Name = ($s -replace '^3rdparty/', ''); Dir = $dir; Ignore = @() }
+	$repos += @{ Name = (Split-Path $s -Leaf); Dir = $dir; Ignore = @() }
 }
 $repos += @{ Name = 'engine'; Dir = $Fwgs; Ignore = @('--ignore-submodules=all') }
 

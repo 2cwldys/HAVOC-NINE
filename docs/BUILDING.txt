@@ -97,9 +97,10 @@
    resolves it.
 
    FROM A FRESH CLONE, before the first engine build, bring in the submodule
-   and its three patched nested submodules:
+   and its four patched nested submodules:
        git submodule update --init xash3d-fwgs
        git -C xash3d-fwgs submodule update --init 3rdparty/mainui 3rdparty/freevgui 3rdparty/library_suffix
+       git -C xash3d-fwgs submodule update --init --recursive 3rdparty/mbedtls/mbedtls
    Then "xash.bat engine" applies the patches and builds (it needs the usual
    deps below: SDL2, which it fetches, and the MSVC toolchain; the FFmpeg
    headers it compiles against are committed). Check the
@@ -260,6 +261,12 @@
    values pinned in build-linux.sh, and installs easy_http_amxx_i386.so, the CA
    bundle and its MIT license (linux\LICENSE-AMXXEASYHTTP.txt). It carries no
    .patch note: it is the release as published.
+   FOR PLUGIN WRITERS: easy_http 1.4.0 ends the whole game (an access
+   violation in its own thread) when it is given an address it cannot read:
+   one without a host ("/enroll"), with a space in it, or with a port above
+   65535. An address from a cvar may be empty, so check it before every
+   ezhttp_ call: http:// or https://, a host, a port of 1 to 65535, no space.
+   h9_presence.sma and ts_advertise.sma do that; copy theirs.
    H9XASH-linux\ is the build's output, not a second copy of the game: the game's
    content stays in H9XASH, and the three files the build derives from H9XASH's own
    (ts\gameinfo.txt, ts\liblist.gam, ts\addons\metamod\plugins.ini) are made again

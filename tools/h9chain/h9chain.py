@@ -18,7 +18,7 @@ if __name__ == "__main__" and (__package__ is None or __package__ == ""):
     __package__ = "h9chain"
 
 from . import gitio, report, verdicts                       # noqa: E402
-from .chainparse import TARGETS, parse_chain, parse_patch   # noqa: E402
+from .chainparse import SUBDIR, TARGETS, parse_chain, parse_patch   # noqa: E402
 from .errors import Environment, Internal, Usage            # noqa: E402
 from .workarea import WorkArea                              # noqa: E402
 
@@ -195,12 +195,14 @@ class Config(object):
     def pristine_worktree(self, target):
         if target == "engine":
             return self.engine_root
-        return os.path.join(self.engine_root, "3rdparty", target)
+        return os.path.join(self.engine_root, "3rdparty",
+                            *SUBDIR.get(target, target).split("/"))
 
     def dev_worktree(self, target):
         if target == "engine":
             return self.dev_root
-        return os.path.join(self.dev_root, "3rdparty", target)
+        return os.path.join(self.dev_root, "3rdparty",
+                            *SUBDIR.get(target, target).split("/"))
 
     def state_path(self):
         return os.path.join(self.work, "state.json")

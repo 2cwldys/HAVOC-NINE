@@ -143,6 +143,9 @@ about the first kind:
 | 94 | `engine-h9-printhook.patch` | `engine/client/parse/cl_parse.c` (`CL_H9PrintHooked` new, `CL_ParseCommonHLMessage`'s `svc_print`) | a client.dll that hooks the `H9Print` user message gets each line the server prints to its console (`svc_print`) as well, through `CL_DispatchUserMessage`, after the console has it; a client.dll that does not hook it changes nothing. Strategy's notices show the server console's `say` and the like as a popup with it (client.dll item 244). After #93 |
 | 95 | `engine-h9-consolemenu.patch` | `engine/client/cl_view.c` (`V_RenderView`) | the console opened over the pause menu has the game behind it. The menu is not drawn under an open console, and the world was not drawn while the menu was up, so nothing painted there: the last menu frame stayed and the HUD's see-through rows added up to white. After `engine-h9-joinscreen.patch` |
 | 96 | `mainui-h9-webupdate.patch` | `menus/Configuration.cpp` (`CMenuOptions::_Init`) | Options has no Update row in the browser build, which is always the site's current one; the desktop keeps it. After `mainui-h9-windows.patch` |
+| 97 | `engine-h9-tlsverify.patch` | `engine/common/http/net_http_tls.c` and `.h` (`HTTP_TlsRefused`, `HTTP_TlsForget`, `HTTP_TlsRefuseNoList`, `HTTP_TlsSeen`, `HTTP_TlsRefuse` new, `HTTP_TlsNew`, `HTTP_TlsHandshake`), `engine/common/http/net_http_xash.c` and `engine/common/net_ws.h` (`HTTP_MemoryRefused` new), `engine/client/cl_h9update.c` (`H9Upd_Received`) | without a readable list of trusted certificates no https request goes out (it went on unchecked, except H9's own calls); a refused certificate is named in the console with who signed it, and `_h9upd_info` carries the reason for the player. After `engine-h9-motd.patch` and `engine-h9-update.patch` |
+| 98 | `mbedtls-h9-emptyaki.patch` | `3rdparty/mbedtls/mbedtls`: `library/x509_crt.c` (`x509_get_authority_key_id`) | a certificate whose authority key identifier is an empty sequence is read, not refused: Avast's scanner root is such a one |
+| 99 | `mainui-h9-tlsreason.patch` | `menus/Main.cpp` (the update button's hint) | "Unreachable" says why when it was the certificate. After `mainui-h9-update.patch` |
 | 100 | `engine-h9-menupreview.patch` | `ref/gl/gl_fbo.c` (`GL_BindInsetTarget` new, `GL_BindScreenTarget`), `ref/gl/gl_rmain.c` (`R_SetupGL`), `ref/gl/gl_local.h` | the player models' 3D preview in Customize is drawn over the menu. A view without the world was drawn into the scene's target, and the whole target, black but for the model, was copied over the menu. After `engine-h9-newrenderer.patch` |
 | 101 | `engine-h9-goggles.patch` | `ref/gl/gl_newrender.c` (`nr_studio_words`) | with `h9_newrenderer 1` a skin named goggles is cloth, goggles_frame plastic and soft_arms cloth: goggles.bmp is the Recon's whole mask, which shone like a visor. The lens is goggles_glass.bmp, glass by its own word |
 | 102 | `engine-h9-outs.patch` | `engine/server/sv_filter.c` (`SV_H9NoteOut`, `SV_H9PutOut` new, `SV_BanID_f`, `SV_AddIP_f`, `SV_InitIDFilter`), `sv_client.c` (`SV_KickPlayer`), `server.h`, `engine/common/net_h9p2p.c` (`H9P_NewGuest`) | `_h9sv_outs`: who was kicked or banned and until when, for the server's plugins, a kick written before the game hears of the drop. Server only, read only, no address and no id in it. And a guest of havoc9.org's relay is 127.100.x.y:port, the 32 bits of x.y and the port being the number of their flow, so that ARP_H9Central names who was put out by the way they came. After `engine-h9-banid.patch` (row 105) |
@@ -3523,6 +3526,21 @@ untouched.
 
 Seen in the game (2026-12-22): ts_lobby and alexandria_msr_b5, h9_newrenderer 1, a soldier with glowing eyes before a wall, glass and
 water: the halo shows, no square. The view against Rustwater's sky was covered by a window in that run and is taken again.
+
+### 2026-12-22 -- engine-h9-tlsverify.patch, mbedtls-h9-emptyaki.patch and mainui-h9-tlsreason.patch (new)
+
+What changed: see rows 97 to 99. mbedTLS is a fifth repository of the chain, two folders deep (`3rdparty/mbedtls/mbedtls`), so
+`pristine.ps1`, `tools\h9chain` and `:dllpatch` for xash.dll know it now.
+
+Why: on a PC whose Avast scans HTTPS the game could not reach havoc9.org although h9_cacerts.ps1 had put Avast's root in the list.
+The root has an empty authority key identifier, which RFC 5280 (4.2.1.1) allows and OpenSSL takes; mbedTLS 4.1.0 read past its end
+and left the root out, with nothing but a developer message.
+
+Verified offline (2026-12-22): Avast's own root and its certificate for havoc9.org, checked with the engine's mbedTLS and config:
+refused before, accepted after; a root made for the test with the same empty field: the same. The engine's net_http_tls.c against a
+local TLS server, over pipes: good list connects; missing, empty, broken and cut-off list, unknown signer, expired certificate and
+another site's name are refused, the server got no request. `http_tls_insecure 1` still connects. The chain applies clean from the
+pin (tools\webclient-tree.mjs, 107 patches), the submodule untouched.
 
 ### 2026-12-22 -- engine-h9-farcull.patch, mainui-h9-viewdist.patch; engine-h9-menupreview.patch and engine-h9-goggles.patch (new)
 
