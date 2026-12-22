@@ -52,12 +52,12 @@ new g_win[3];
 #define DC_OTHER 6
 #define DC_KINDS 7
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
-new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3];   // deaths by what killed them, zones taken and enemy zones broken
+new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
 new g_last_minute, g_secs;
-new g_armed_as[33 + 32];
+new g_armed_as[33 + 32], Float:g_fall[130];
 new g_frames, Float:g_fsum, Float:g_fmax, Float:g_flast, g_slow, g_fw_frame;
 new g_mframes, Float:g_mfsum, Float:g_mfmax;
 
@@ -81,6 +81,7 @@ public plugin_init()
 	g_cv_running = register_cvar("st_ai_test", "0");   // 1 while a test match runs (this plugin sets it): st_bots leaves such a match alone
 	set_pcvar_num(g_cv_running, 0);
 	register_event("DeathMsg", "ev_death", "a");
+	register_forward(FM_PlayerPreThink, "fw_post_think");
 }
 
 say_all(const fmt[], any:...)
@@ -499,7 +500,7 @@ match_reset()
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
-		g_flips[s] = g_freed[s] = 0;
+		g_flips[s] = g_freed[s] = g_mines[s][0] = g_mines[s][1] = 0;
 		for (new c = 0; c < DC_KINDS; c++)
 		{
 			g_died[s][c] = 0;
@@ -610,6 +611,17 @@ play_count()
 		}
 		g_zwas[z] = owner;
 	}
+	// the demolition charges that lie there now and did not a second ago
+	new c = 0, Float:now = get_gametime();
+	while ((c = engfunc(EngFunc_FindEntityByString, c, "classname", "st_charge")) > 0 && c < sizeof g_mseen)
+	{
+		new t = pev(c, pev_team);
+		if ((t == 1 || t == 2) && (g_mseen[c] <= 0.0 || now - g_mseen[c] > 2.5 || g_mseen[c] > now))
+		{
+			g_mines[t][pev(c, pev_owner) > get_maxplayers() ? 1 : 0]++;
+		}
+		g_mseen[c] = now;
+	}
 	new n = min(st_building_max(), ST_MAX_BUILDINGS);
 	for (new b = 1; b <= n; b++)
 	{
@@ -694,6 +706,7 @@ public st_match_won(winner, reasons)
 		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
 		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
 			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
+		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d", s, g_mines[s][0], g_mines[s][1]);
 	}
 	go(TT_OVER);
 }
@@ -740,12 +753,31 @@ death_cause(k, v)
 	return equal(cls, "h9_veh", 6) ? DC_SEAT : DC_OTHER;
 }
 
+public fw_post_think(id)
+{
+	new Float:v[3];
+	pev(id, pev_velocity, v);
+	g_fall[id] = v[2] < -200.0 ? v[2] : 0.0;
+}
+
 public ev_death()
 {
 	new k = read_data(1), v = read_data(2), side = v ? st_side(v) : 0;
 	if (g_state == TT_PLAY && (side == 1 || side == 2))
 	{
-		g_died[side][death_cause(k, v)]++;
+		new why = death_cause(k, v);
+		g_died[side][why]++;
+		if (why == DC_OTHER)
+		{
+			new by = pev(v, pev_dmg_inflictor), cls[24], word[24], Float:o[3];
+			if (by > 0 && pev_valid(by))
+			{
+				pev(by, pev_classname, cls, charsmax(cls));
+			}
+			read_data(4, word, charsmax(word));
+			pev(v, pev_origin, o);
+			say_all("death: %d of side %d, killer %d, weapon '%s', inflictor %d '%s', %.0f a second down, at %.0f %.0f %.0f", v, side, k, word, by, cls, -g_fall[v], o[0], o[1], o[2]);
+		}
 	}
 	if (g_state == TT_PLAY && k >= 1 && k <= get_maxplayers() && k != v)
 	{
