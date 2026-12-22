@@ -53,6 +53,7 @@
 #include <hamsandwich>
 #include <st_api>
 #include <st_menu>   // the truck's context row: the command view (docs\STRATEGY.txt 15.8)
+#include <st_side>
 
 #define PLUGIN  "ST Command"
 #define VERSION "0.1"
@@ -189,7 +190,7 @@ why_not(id, reason[], len)
 {
 	reason[0] = 0;
 	new side = st_side(id);
-	if (!is_user_alive(id) || (side != 1 && side != 2))
+	if (!is_user_alive(id) || (!St_IsSide(side)))
 	{
 		copy(reason, len, "You are not in play.");
 	}
@@ -419,7 +420,7 @@ public fw_cmdstart(id, uc, seed)
 	if ((pressed & SC_IN_USE) && pev(id, pev_deadflag) == SC_DEAD_NO && st_is_commander(id))
 	{
 		new side = st_side(id);
-		new truck = (side == 1 || side == 2) ? st_truck_ent(side) : 0;
+		new truck = (St_IsSide(side)) ? st_truck_ent(side) : 0;
 		if (truck > 0 && pev_valid(truck) && pev(id, pev_owner) != truck && looks_at_truck(id, truck))
 		{
 			new bool:was = g_view[id];
@@ -673,7 +674,7 @@ public cmd_mark(id)
 		return PLUGIN_CONTINUE;
 	}
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only your side's commander puts down marks.");
 		return PLUGIN_HANDLED;
@@ -742,7 +743,7 @@ public cmd_unmark(id)
 		return PLUGIN_CONTINUE;
 	}
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -793,7 +794,7 @@ send_view(id, bool:on)
 {
 	new side = st_side(id);
 	new Float:o[3];
-	new truck = (side == 1 || side == 2) ? st_truck_ent(side) : 0;
+	new truck = (St_IsSide(side)) ? st_truck_ent(side) : 0;
 	if (truck > 0 && pev_valid(truck))
 	{
 		pev(truck, pev_origin, o);
@@ -814,7 +815,7 @@ send_view(id, bool:on)
 send_state(id)
 {
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
