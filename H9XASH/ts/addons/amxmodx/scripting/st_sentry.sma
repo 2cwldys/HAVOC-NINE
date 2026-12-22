@@ -32,6 +32,7 @@
 #include <hamsandwich>
 #include <tsm_api>
 #include <st_api>
+#include <h9_ai_sight>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_field>
 #include <st_vff>
@@ -81,6 +82,8 @@ new g_cv_scrap_below, g_cv_scrap_refund, g_cv_with_owner, g_cv_torch, g_cv_cmdr;
 
 // The sentries, by slot.
 new g_ent[SN_MAX], g_owner[SN_MAX], g_side[SN_MAX], g_cost[SN_MAX], g_target[SN_MAX], g_shots[SN_MAX];
+new Float:g_slow_until[SN_MAX];   // h9_ai_sight: no first shot before this
+#define SN_HAZE_WAIT  0.5   // seconds more at the very edge of sight
 new Float:g_hp[SN_MAX], Float:g_repair_at[SN_MAX], Float:g_ready_at[SN_MAX], Float:g_seek_at[SN_MAX], Float:g_shot_at[SN_MAX];
 new Float:g_yaw[SN_MAX];
 
@@ -538,7 +541,7 @@ bool:can_shoot(t, id, const Float:muzzle[3])
 	}
 	new Float:at[3];
 	aim_point(id, at);
-	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_range))
+	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
 	{
 		return false;
 	}
@@ -678,7 +681,7 @@ public task_remove(ent)
 }
 
 /// turret_fire: one shot out of the barrels' end, spread by st_sentry_spread degrees; only the other side and monsters are hurt.
-fire(t, const Float:pivot[3], Float:yaw, Float:pitch)
+fire(t, const Float:pivot[3], Float:yaw, Float:pitch, Float:blur)
 {
 	new ent = g_ent[t];
 	new Float:dir[3];
@@ -717,7 +720,7 @@ fire(t, const Float:pivot[3], Float:yaw, Float:pitch)
 		write_byte(60);
 		message_end();
 	}
-	new Float:spread = floattan(get_pcvar_float(g_cv_spread), degrees);
+	new Float:spread = floattan(get_pcvar_float(g_cv_spread), degrees) * blur;
 	for (new k = 0; k < 3; k++)
 	{
 		dir[k] += random_float(-spread, spread);
@@ -810,6 +813,10 @@ public task_sentries()
 			if (best && best != target)
 			{
 				emit_sound(ent, CHAN_ITEM, SN_PING, 0.8, ATTN_NORM, 0, PITCH_NORM);
+				// a target near the edge of sight: a moment before the first shot
+				new Float:far[3];
+				aim_point(best, far);
+				g_slow_until[t] = now + (H9_SightBlur(H9_SightOf(), get_distance_f(muzzle, far)) - 1.0) * SN_HAZE_WAIT;
 			}
 			target = best;
 			g_target[t] = best;
@@ -841,7 +848,7 @@ public task_sentries()
 		set_pev(ent, pev_controller_1, floatround((60.0 - pitch) * 255.0 / 120.0));
 		sequence(ent, SN_SEQ_FIRE);
 		new Float:rate = get_pcvar_float(g_cv_rate);
-		if (rate <= 0.0)
+		if (rate <= 0.0 || now < g_slow_until[t])
 		{
 			continue;
 		}
@@ -852,7 +859,7 @@ public task_sentries()
 		}
 		while (g_shot_at[t] <= now)
 		{
-			fire(t, pivot, wyaw, pitch);
+			fire(t, pivot, wyaw, pitch, H9_SightBlur(H9_SightOf(), get_distance_f(muzzle, at)));
 			g_shot_at[t] += gap;
 		}
 	}

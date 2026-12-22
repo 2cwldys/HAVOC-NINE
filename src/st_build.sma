@@ -86,6 +86,7 @@
 #include <hamsandwich>
 #include <tsm_api>
 #include <st_api>
+#include <h9_ai_sight>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_tower>
@@ -1861,7 +1862,7 @@ bool:tower_may_shoot(s, target, const Float:muzzle[3], Float:at[3])
 			at[k] = (mins[k] + maxs[k]) / 2.0;
 		}
 	}
-	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range))
+	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
 	{
 		return false;
 	}
@@ -1971,7 +1972,7 @@ tower_tick(s, Float:now)
 	tower_head(s, g_tw_yaw[s], g_tw_pitch[s]);
 	new Float:rate = get_pcvar_float(g_cv_tower_rate);
 	if (rate <= 0.0 || now < g_shot_at[s]
-		|| !St_TowerReady(now - g_tw_since[s], get_pcvar_float(g_cv_tower_aim), St_TowerOff(g_tw_yaw[s], want_yaw), floatabs(g_tw_pitch[s] - want_pitch)))
+		|| !St_TowerReady(now - g_tw_since[s], get_pcvar_float(g_cv_tower_aim) * H9_SightBlur(H9_SightOf(), get_distance_f(muzzle, aim)), St_TowerOff(g_tw_yaw[s], want_yaw), floatabs(g_tw_pitch[s] - want_pitch)))
 	{
 		return;
 	}
@@ -2041,7 +2042,7 @@ bool:tower_target_at(s, target, const Float:muzzle[3], Float:at[3])
 		{
 			at[k] = (mins[k] + maxs[k]) / 2.0;
 		}
-		if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range))
+		if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
 		{
 			return false;
 		}
@@ -2130,6 +2131,10 @@ tower_round(s, const Float:muzzle[3], const Float:aim[3], by)
 	ay[1] = dir[2] * ax[0] - dir[0] * ax[2];
 	ay[2] = dir[0] * ax[1] - dir[1] * ax[0];
 	new Float:cone = floattan(floatclamp(get_pcvar_float(g_cv_tower_spread), 0.0, 20.0), degrees);
+	if (by == ent)
+	{
+		cone *= H9_SightBlur(H9_SightOf(), get_distance_f(muzzle, aim));   // its own shooting is wilder at the edge of sight
+	}
 	new Float:r = cone * floatsqroot(random_float(0.0, 1.0)), Float:a = random_float(0.0, 360.0);
 	new Float:end[3];
 	for (new k = 0; k < 3; k++)
