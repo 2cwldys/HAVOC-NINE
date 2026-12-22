@@ -106,7 +106,7 @@
               "</td>" +
               '<td class="col-mode"><span class="mode-tag' + (siege ? " mode-siege" : "") + '">'
                 + escapeHtml(mode) + "</span></td>" +
-              '<td class="col-players">' + (down ? "OFFLINE" : playersText(s)) + "</td>" +
+              '<td class="col-players">' + (down ? "Offline" : playersText(s)) + "</td>" +
               '<td class="col-ping"><span class="' + pingClass(s.ping_ms) + '">' + pingText(down ? null : s.ping_ms) + "</span></td>" +
             "</tr>"
           );

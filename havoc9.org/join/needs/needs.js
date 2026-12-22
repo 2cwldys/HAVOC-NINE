@@ -25,7 +25,7 @@
     const view = await r.json();
     status.hidden = true;
     if (view.page && view.page.title) {
-      $("needsTitle").textContent = view.page.title.toUpperCase();
+      $("needsTitle").textContent = view.page.title;
       document.title = view.page.title.toUpperCase() + " -- HAVOC9";
     }
     window.H9ForumRender.needs(view, $("needsPage"));

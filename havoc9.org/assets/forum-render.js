@@ -248,7 +248,7 @@
     intro.addEventListener("input", later);
     const buttons = el("div", "panel-actions");
     buttons.append(
-      act("ADD ITEM", () => {
+      act("Add item", () => {
         addRow({ category: "other", status: "needed", title: "", description: "" });
         redraw();
       }),
@@ -399,7 +399,7 @@
     const buttons = el("div", "panel-actions");
     buttons.append(
       // a new release goes on top: the list reads newest first, and that is the one being written
-      act("ADD RELEASE", () => {
+      act("Add release", () => {
         addRow({ kind: "release", version: "", date: "", title: "", body: "" }, true);
         redraw();
       }),

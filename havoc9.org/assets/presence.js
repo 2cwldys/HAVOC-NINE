@@ -249,7 +249,7 @@
   }
 
   function badge(view) {
-    return view && view.badge ? el("span", { class: "h9p-badge", title: "Seen in game with this account", text: "PLAYS IN GAME" }) : null;
+    return view && view.badge ? el("span", { class: "h9p-badge", title: "Seen in game with this account", text: "Plays in game" }) : null;
   }
 
   // An ELO rating in thousands, as the forum shows it beside the badge: one decimal under 10K, a
@@ -345,14 +345,14 @@
     if (!view) return "";
     if (view.state === "game" && view.playing) {
       const p = view.playing;
-      const parts = p.server ? ["PLAYING ON " + p.server.name] : ["IN GAME"];
+      const parts = p.server ? ["Playing on " + p.server.name] : ["In game"];
       if (p.server && gameText(p)) parts.push(gameText(p));
-      if (typeof p.minutes === "number") parts.push(p.minutes + " MIN");
-      return parts.join(" / ") + (p.verified === false ? DOT + "UNVERIFIED" : "");
+      if (typeof p.minutes === "number") parts.push(p.minutes + " min");
+      return parts.join(" / ") + (p.verified === false ? DOT + "Unverified" : "");
     }
-    if (view.state === "web") return "IN THE WEB CLIENT";
-    if (view.state === "site") return "ON THE SITE";
-    if (view.lastSeen) return "LAST SEEN " + ago(view.lastSeen).toUpperCase();
+    if (view.state === "web") return "In the web client";
+    if (view.state === "site") return "On the site";
+    if (view.lastSeen) return "Last seen " + ago(view.lastSeen);
     return "";
   }
 
@@ -371,7 +371,7 @@
     if (!view) return null;
     const text = stateText(view);
     const line = el("span", { class: "h9p-line" }, badge(view),
-      view.playtimeSeconds > 0 ? el("span", { text: duration(view.playtimeSeconds).toUpperCase() + " PLAYED" }) : null);
+      view.playtimeSeconds > 0 ? el("span", { text: duration(view.playtimeSeconds) + " played" }) : null);
     if (!text && !line.childNodes.length) return null;
     style();
     const box = el("span", { class: "h9p-author" });
@@ -386,7 +386,7 @@
   function statusLine(view) {
     const text = stateText(view);
     // with the playtime shown, a zero means never; hidden, it says nothing either way
-    if (!text) return el("div", { class: "h9p-status" }, el("i", { class: "h9p-dot" }), view.playtimeSeconds === 0 && !view.badge ? "NOT SEEN IN GAME YET" : "OFFLINE");
+    if (!text) return el("div", { class: "h9p-status" }, el("i", { class: "h9p-dot" }), view.playtimeSeconds === 0 && !view.badge ? "Not seen in game yet" : "Offline");
     return el("div", { class: statusClass(view), title: view.playing && view.playing.verified === false ? UNVERIFIED : null }, dot(view), text);
   }
 
@@ -414,12 +414,12 @@
     if (detail) body.append(el("div", { class: "h9p-detail", text: detail }));
     const top = Array.isArray(view.servers) && view.servers.length ? view.servers[0] : null;
     const facts = [
-      view.playtimeSeconds !== null && view.playtimeSeconds !== undefined ? ["PLAYTIME", duration(view.playtimeSeconds)] : null,
-      view.firstSeen ? ["FIRST SEEN", day(view.firstSeen)] : null,
-      top ? ["MOST PLAYED", top.server.name + DOT + duration(top.seconds)] : null,
+      view.playtimeSeconds !== null && view.playtimeSeconds !== undefined ? ["Playtime", duration(view.playtimeSeconds)] : null,
+      view.firstSeen ? ["First seen", day(view.firstSeen)] : null,
+      top ? ["Most played", top.server.name + DOT + duration(top.seconds)] : null,
     ];
     if (facts.some(Boolean)) body.append(rows(facts));
-    body.append(el("div", { class: "h9p-links" }, el("a", { href: profileHref(username), text: "FORUM PROFILE" })));
+    body.append(el("div", { class: "h9p-links" }, el("a", { href: profileHref(username), text: "Forum profile" })));
     return card;
   }
 
@@ -434,8 +434,8 @@
     const box = el("div", { class: "h9p-rank" });
     if (!rank) return box;
     const level = Number.isInteger(rank.level) ? rank.level : null;
-    const season = rank.season ? "SEASON " + rank.season.number + (rank.season.started ? ", SINCE " + day(rank.season.started).toUpperCase() : "") : "";
-    box.append(el("span", { class: "h9p-sub", text: "RANK" }),
+    const season = rank.season ? "Season " + rank.season.number + (rank.season.started ? ", since " + day(rank.season.started) : "") : "";
+    box.append(el("span", { class: "h9p-sub", text: "Rank" }),
       el("div", { class: "h9p-rank-head" }, levelBadge(level, 72),
         el("div", { class: "h9p-rank-title" },
           level !== null ? el("span", { class: "h9p-rank-level", text: "LV " + level }) : null,
@@ -444,16 +444,16 @@
     const h9 = rank.h9 || null;
     const played = !!h9 && h9.matches > 0;
     box.append(rows([
-      h9 ? ["H9 LADDER", h9.elo + DOT + "#" + h9.place] : null,
-      ["MATCHES", played ? h9.matches + DOT + h9.wins + " WON" + DOT + h9.losses + " LOST" : "NONE YET"],
+      h9 ? ["H9 ladder", h9.elo + DOT + "#" + h9.place] : null,
+      ["Matches", played ? h9.matches + DOT + h9.wins + " won" + DOT + h9.losses + " lost" : "None yet"],
       h9 && (h9.kills || h9.deaths || h9.assists) ? (Number.isInteger(h9.assists)
         ? ["K / D / A", h9.kills + " / " + h9.deaths + " / " + h9.assists + DOT + "K/D " + Number(h9.kd).toFixed(2)]
         : ["K / D", h9.kills + " / " + h9.deaths + DOT + Number(h9.kd).toFixed(2)]) : null,
-      rank.strategy ? ["STRATEGY", rank.strategy.elo + DOT + "#" + rank.strategy.place + DOT + rank.strategy.wins + " WON" + DOT + rank.strategy.losses + " LOST"] : null,
-      ["CAREER XP", String(rank.xp || 0)],
+      rank.strategy ? ["Strategy", rank.strategy.elo + DOT + "#" + rank.strategy.place + DOT + rank.strategy.wins + " won" + DOT + rank.strategy.losses + " lost"] : null,
+      ["Career XP", String(rank.xp || 0)],
     ]));
     if (!played) box.append(el("p", { class: "h9p-quiet", text: "No ranked matches yet this season." }));
-    if (name) box.append(el("div", { class: "h9p-links" }, el("a", { href: ladderHref(name), text: "ON THE LADDER" })));
+    if (name) box.append(el("div", { class: "h9p-links" }, el("a", { href: ladderHref(name), text: "On the ladder" })));
     return box;
   }
 
@@ -502,7 +502,7 @@
         el("span", { class: "h9p-server-game", text: "on a server they keep to themselves" }),
         el("ul", { class: "h9p-names" }, capped(elsewhere, who)))));
     }
-    for (const [list, label, cls] of [[data && data.web, "IN THE WEB CLIENT", "is-web"], [data && data.site, "ON THE SITE", "is-site"]]) {
+    for (const [list, label, cls] of [[data && data.web, "In the web client", "is-web"], [data && data.site, "On the site", "is-site"]]) {
       if (!list || !list.length) continue;
       const line = el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot " + cls }), el("span", { class: "h9p-label " + cls, text: label }), ": ");
       namesInto(line, list);
@@ -520,9 +520,9 @@
     const game = [];
     for (const s of data.servers || []) for (const p of s.players) game.push(p);
     for (const p of data.elsewhere || []) game.push(p);
-    const groups = [[game, "IN GAME", "is-online"], [data.web || [], "IN THE WEB CLIENT", "is-web"], [data.site || [], "ON THE SITE", "is-site"]].filter(([l]) => l.length);
+    const groups = [[game, "In game", "is-online"], [data.web || [], "In the web client", "is-web"], [data.site || [], "On the site", "is-site"]].filter(([l]) => l.length);
     if (!groups.length) {
-      box.append(el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), "NOBODY ONLINE RIGHT NOW"));
+      box.append(el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), "Nobody online right now"));
       return box;
     }
     for (const [list, label, cls] of groups) {
@@ -559,7 +559,7 @@
       if (text) body.append(el("div", { class: "h9p-detail", text }));
     }
     if ((me.sessions || []).length) {
-      body.append(el("span", { class: "h9p-sub", text: "LATEST SESSIONS" }));
+      body.append(el("span", { class: "h9p-sub", text: "Latest sessions" }));
       body.append(el("ul", { class: "h9p-list" }, me.sessions.slice(0, 5).map((x) =>
         el("li", { text: x.server.name + DOT + duration(x.seconds) + DOT + ago(x.ended) + (x.name ? DOT + "as " + x.name : "") + (x.via === "web" ? DOT + "in the browser" : "") }))));
     }
@@ -574,11 +574,11 @@
 
   // The privacy switches, for the ACCOUNT page: each saved as soon as it is changed.
   const SWITCHES = [
-    ["game", "SHOW THAT I'M IN GAME", "Others see when you are in game on an H9 server."],
-    ["where", "SHOW WHICH SERVER AND MAP", "With the above: which server, map and mode, with the map's picture."],
-    ["web", "SHOW WHEN I'M IN THE WEB CLIENT", "Others see when the web client is open and you are in its menu."],
-    ["site", "SHOW WHEN I'M ON THE SITE", "Others see when you used havoc9.org in the last few minutes, signed in."],
-    ["playtime", "SHOW MY PLAYTIME", "Your playtime and the PLAYS IN GAME badge."],
+    ["game", "Show that I'm in game", "Others see when you are in game on an H9 server."],
+    ["where", "Show which server and map", "With the above: which server, map and mode, with the map's picture."],
+    ["web", "Show when I'm in the web client", "Others see when the web client is open and you are in its menu."],
+    ["site", "Show when I'm on the site", "Others see when you used havoc9.org in the last few minutes, signed in."],
+    ["playtime", "Show my playtime", "Your playtime and the PLAYS IN GAME badge."],
     ["lastSeen", "SHOW \"LAST SEEN\"", "When you are none of the above: when you were last seen, in what you show."],
   ];
 
@@ -670,7 +670,7 @@
     closeCard();
     opener = document.activeElement;
     const content = el("div", null, el("div", { class: "h9p-card" }, el("div", { class: "h9p-card-body" }, el("span", { class: "h9p-quiet", text: "Loading " + name + "..." }))));
-    const close = el("button", { type: "button", class: "h9p-modal-close", text: "CLOSE" });
+    const close = el("button", { type: "button", class: "h9p-modal-close", text: "Close" });
     close.addEventListener("click", closeCard);
     const box = el("div", { class: "h9p-modal-box" }, close, content);
     modal = el("div", { class: "h9p-modal", role: "dialog", "aria-modal": "true", "aria-label": name + "'s player card" }, box);

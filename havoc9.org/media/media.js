@@ -80,7 +80,7 @@
   function video(id, title, big) {
     if (!VIDEO_ID.test(String(id))) return el("div", { class: "media-video" });
     const thumb = el("img", { src: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg", alt: "", loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
-    const play = el("button", { type: "button", class: "media-play", "aria-label": "Play " + title }, thumb, el("span", { class: "media-play-mark", text: "PLAY" }));
+    const play = el("button", { type: "button", class: "media-play", "aria-label": "Play " + title }, thumb, el("span", { class: "media-play-mark", text: "Play" }));
     const box = el("div", { class: "media-video" + (big ? " is-big" : "") }, play);
     play.addEventListener("click", () => {
       box.textContent = "";
@@ -106,12 +106,12 @@
       box.append(el("button", { type: "button", class: "forum-act", text: p.pinned ? "UNPIN" : "PIN", on: { click: () => go("PATCH", { pinned: !p.pinned }) } }));
       box.append(el("button", { type: "button", class: "forum-act", text: p.hidden ? "UNHIDE" : "HIDE", on: { click: () => go("PATCH", { hidden: !p.hidden }) } }));
     }
-    if (p.can.remove) box.append(el("button", { type: "button", class: "forum-act is-danger", text: "REMOVE", on: { click: () => go("DELETE", undefined, "Remove this media post for good?") } }));
+    if (p.can.remove) box.append(el("button", { type: "button", class: "forum-act is-danger", text: "Remove", on: { click: () => go("DELETE", undefined, "Remove this media post for good?") } }));
     return box.childNodes.length ? box : null;
   }
 
   function tags(p) {
-    return [p.pinned ? el("span", { class: "forum-tag is-hot", text: "PINNED" }) : null, p.hidden ? el("span", { class: "forum-tag is-off", text: "HIDDEN" }) : null];
+    return [p.pinned ? el("span", { class: "forum-tag is-hot", text: "Pinned" }) : null, p.hidden ? el("span", { class: "forum-tag is-off", text: "Hidden" }) : null];
   }
 
   // WRITE / PREVIEW over a text (the forum's tabs): draw(text) answers what it shows as once
@@ -135,7 +135,7 @@
         pane.replaceChildren(el("p", { class: "forum-removed", text: "Nothing to show yet." }));
         return;
       }
-      pane.replaceChildren(el("p", { class: "forum-row-meta", text: "PREVIEW..." }));
+      pane.replaceChildren(el("p", { class: "forum-row-meta", text: "Preview..." }));
       const got = await draw(area.value);
       if (mine === asked) pane.replaceChildren(typeof got === "string" ? el("p", { class: "forum-error", role: "alert", text: got }) : got);
     };
@@ -181,11 +181,11 @@
     const error = el("p", { class: "forum-error", role: "alert" });
     const descTabs = writeOrPreview(desc, previewDescription);
     const form = el("form", { class: "forum-compose media-compose", novalidate: true, hidden: true },
-      el("label", { class: "forum-label", text: "POST A VIDEO" }), title, url, descTabs.tabs, desc, descTabs.pane,
+      el("label", { class: "forum-label", text: "Post a video" }), title, url, descTabs.tabs, desc, descTabs.pane,
       el("p", { class: "forum-row-meta", text: "A YouTube link: youtube.com/watch?v=, youtu.be/, /shorts/ or /embed/. The page shows its picture; the video loads from YouTube (youtube-nocookie.com) only when someone presses play." }),
       error, el("div", { class: "forum-compose-actions" },
-        el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "CANCEL", on: { click: () => { form.hidden = true; } } }),
-        el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "POST" })));
+        el("button", { type: "button", class: "btn btn-ghost btn-sm", text: "Cancel", on: { click: () => { form.hidden = true; } } }),
+        el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Post" })));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       error.textContent = "";
@@ -196,14 +196,14 @@
       }
       location.href = link({ p: r.data.post.id });
     });
-    const open = el("button", { type: "button", class: "btn btn-primary btn-sm", text: "POST A VIDEO", on: { click: () => { form.hidden = false; title.focus(); } } });
+    const open = el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Post a video", on: { click: () => { form.hidden = false; title.focus(); } } });
     return [open, form];
   }
 
   function searchBox(value) {
     const q = el("input", { class: "forum-input", type: "search", name: "q", maxlength: 100, placeholder: "Search titles", "aria-label": "Search titles" });
     q.value = value || "";
-    const form = el("form", { class: "media-search", role: "search", action: link() }, q, el("button", { type: "submit", class: "btn btn-ghost btn-sm", text: "SEARCH" }));
+    const form = el("form", { class: "media-search", role: "search", action: link() }, q, el("button", { type: "submit", class: "btn btn-ghost btn-sm", text: "Search" }));
     return form;
   }
 
@@ -216,14 +216,14 @@
     main.textContent = "";
     const head = el("div", { class: "media-head" }, searchBox(""));
     if (d.viewer.signedIn && !d.viewer.postingBlocked) head.prepend(...composer());
-    else if (!d.viewer.signedIn) head.prepend(el("p", { class: "forum-row-meta" }, el("a", { href: signIn(), text: "SIGN IN" }), " to post a video or to comment."));
+    else if (!d.viewer.signedIn) head.prepend(el("p", { class: "forum-row-meta" }, el("a", { href: signIn(), text: "Sign in" }), " to post a video or to comment."));
     main.append(head);
     const list = el("div", { class: "media-list" });
     for (const p of [...d.pinned, ...d.posts]) list.append(card(p, front));
     if (!list.childNodes.length) list.append(el("p", { class: "forum-empty", text: "No videos yet." }));
     main.append(list);
     if (d.archive.length) {
-      const arch = el("div", { class: "media-archive" }, el("h2", { class: "sub-title", text: "ARCHIVE" }),
+      const arch = el("div", { class: "media-archive" }, el("h2", { class: "sub-title", text: "Archive" }),
         el("p", { class: "forum-row-meta", text: "Older videos, by month." }));
       const ul = el("ul", { class: "media-months" });
       for (const a of d.archive) ul.append(el("li", null, el("a", { href: link({ y: a.year, m: a.month }), text: MONTHS[a.month - 1] + " " + a.year }), " (" + a.posts + ")"));
@@ -246,7 +246,7 @@
     if (r.status !== 200) return status(problem(r), true);
     status("");
     const d = r.data;
-    $("mediaTitle").textContent = (MONTHS[d.month - 1] + " " + d.year).toUpperCase();
+    $("mediaTitle").textContent = (MONTHS[d.month - 1] + " " + d.year);
     const main = $("mediaMain");
     main.textContent = "";
     main.append(el("p", { class: "media-back" }, el("a", { href: link(), text: "< MEDIA" })));
@@ -275,7 +275,7 @@
     const actions = el("div", { class: "media-tools" });
     if (c.can.edit) {
       actions.append(el("button", {
-        type: "button", class: "forum-act", text: "EDIT",
+        type: "button", class: "forum-act", text: "Edit",
         on: {
           click: () => {
             const area = el("textarea", { class: "forum-textarea", rows: 3, maxlength: 2000, "aria-label": "Your comment" });
@@ -283,7 +283,7 @@
             const editTabs = writeOrPreview(area, previewComment(c.id));
             const error = el("p", { class: "forum-error", role: "alert" });
             const save = el("button", {
-              type: "button", class: "btn btn-primary btn-sm", text: "SAVE",
+              type: "button", class: "btn btn-primary btn-sm", text: "Save",
               on: {
                 click: async () => {
                   const r = await call("PATCH", "media/comments/" + c.id, { body: area.value });
@@ -300,7 +300,7 @@
     }
     if (c.can.remove) {
       actions.append(el("button", {
-        type: "button", class: "forum-act is-danger", text: "REMOVE",
+        type: "button", class: "forum-act is-danger", text: "Remove",
         on: {
           click: async () => {
             if (!confirm("Remove this comment?")) return;
@@ -321,8 +321,8 @@
     const d = r.data;
     const p = d.post;
     const again = () => one(id);
-    $("mediaTitle").textContent = p.title.toUpperCase();
-    document.title = p.title + " -- MEDIA -- HAVOC9";
+    $("mediaTitle").textContent = p.title;
+    document.title = p.title + " · Media · HAVOC 9";
     const main = $("mediaMain");
     main.textContent = "";
     const desc = descNode(p.content);
@@ -332,7 +332,7 @@
       desc, tools(p, () => (p.can.moderate ? again() : (location.href = link()))) || "");
     const section = el("section", { class: "media-comments" }, el("h2", { class: "sub-title", text: "COMMENTS (" + p.comments + ")" }));
     if (!d.viewer.signedIn) {
-      section.append(el("p", { class: "forum-note" }, el("a", { href: signIn(), text: "SIGN IN" }), " to read and write comments."));
+      section.append(el("p", { class: "forum-note" }, el("a", { href: signIn(), text: "Sign in" }), " to read and write comments."));
     } else {
       for (const c of d.comments || []) section.append(commentNode(c, again));
       const pg = pager(d.commentPage, d.commentPages, (n) => link({ p: id, page: n }));
@@ -344,7 +344,7 @@
         const error = el("p", { class: "forum-error", role: "alert" });
         const newTabs = writeOrPreview(area, previewComment(null));
         const form = el("form", { class: "forum-compose", novalidate: true }, newTabs.tabs, area, newTabs.pane, error,
-          el("div", { class: "forum-compose-actions" }, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "COMMENT" })));
+          el("div", { class: "forum-compose-actions" }, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Comment" })));
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           error.textContent = "";

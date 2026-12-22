@@ -15,7 +15,7 @@
         if (res.status !== 404) return;
         var card = btn.closest(".download-card");
         if (card) card.classList.add("h9-missing");
-        btn.textContent = "NOT AVAILABLE YET";
+        btn.textContent = "Not available yet";
         btn.setAttribute("aria-disabled", "true");
         btn.removeAttribute("href");
         Array.prototype.forEach.call(document.querySelectorAll("a[href='" + file + "']"), function (a) {

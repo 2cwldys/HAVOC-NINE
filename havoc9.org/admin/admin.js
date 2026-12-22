@@ -89,8 +89,8 @@
       const pass = el("input", { class: "forum-input", type: "password", autocomplete: "current-password", "aria-label": "Your own password" });
       const form = el("form", { class: "panel-confirm" },
         el("p", { class: "forum-row-meta", text: why + " Type your own password: it goes with this one action and is not kept." }),
-        field("YOUR PASSWORD", pass),
-        el("div", { class: "panel-actions" }, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "CONFIRM" }), button("CANCEL", () => finish(null))));
+        field("Your password", pass),
+        el("div", { class: "panel-actions" }, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Confirm" }), button("Cancel", () => finish(null))));
       const finish = (value) => {
         form.remove();
         if (openPrompt === close) openPrompt = null;
@@ -111,9 +111,9 @@
   function pagerButtons(d, go) {
     if (!(d.pages > 1)) return null;
     return el("div", { class: "panel-actions" },
-      d.page > 1 ? button("< NEWER", () => go(d.page - 1)) : null,
-      el("span", { class: "forum-row-meta", text: "PAGE " + d.page + " OF " + d.pages }),
-      d.page < d.pages ? button("OLDER >", () => go(d.page + 1)) : null);
+      d.page > 1 ? button("< newer", () => go(d.page - 1)) : null,
+      el("span", { class: "forum-row-meta", text: "Page " + d.page + " of " + d.pages }),
+      d.page < d.pages ? button("Older >", () => go(d.page + 1)) : null);
   }
 
   // ---- tabs --------------------------------------------------------------------------------------
@@ -154,10 +154,10 @@
     const res = await call("GET", "forum/reports?status=" + status + "&page=" + page);
     section.textContent = "";
     section.append(el("div", { class: "panel-actions" },
-      button(status === "open" ? "SHOW CLOSED REPORTS" : "SHOW OPEN REPORTS", () => showReports(section, status === "open" ? "closed" : "open"))));
+      button(status === "open" ? "Show closed reports" : "Show open reports", () => showReports(section, status === "open" ? "closed" : "open"))));
     if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
     const d = res.data;
-    const list = box((status === "open" ? "OPEN REPORTS" : "CLOSED REPORTS") + " (" + d.total + ")");
+    const list = box((status === "open" ? "Open reports" : "Closed reports") + " (" + d.total + ")");
     for (const r of d.reports) {
       const msg = note();
       const outcome = input({ maxlength: 200, placeholder: "What was done (optional)", "aria-label": "Outcome" });
@@ -172,11 +172,11 @@
         r.closed ? el("p", { class: "forum-row-meta", text: "Closed by " + (r.closed.by || "?") + DOT + when(r.closed.at) + DOT + r.closed.outcome }) : null);
       if (!r.closed) {
         item.append(el("div", { class: "panel-actions" }, outcome,
-          button("DISMISS", async () => {
+          button("Dismiss", async () => {
             const res2 = await call("POST", "forum/reports/" + r.id + "/close", { outcome: outcome.value || undefined });
             if (say(msg, res2, "Closed.")) showReports(section, status, page);
           }),
-          r.post.removed ? null : button("REMOVE THE POST", async () => {
+          r.post.removed ? null : button("Remove the post", async () => {
             if (!confirm("Remove this post? Readers see that a moderator removed it; it can be restored.")) return;
             const res2 = await call("DELETE", "forum/posts/" + r.post.id);
             if (say(msg, res2, "Removed.")) showReports(section, status, page);
@@ -193,7 +193,7 @@
   async function showForum(section, page = 1) {
     section.textContent = "";
     const res = await call("GET", "forum/removed?page=" + page);
-    const removed = box("REMOVED THREADS");
+    const removed = box("Removed threads");
     if (res.status !== 200) removed.append(el("p", { class: "forum-error", text: problem(res) }));
     else {
       for (const t of res.data.threads) {
@@ -202,7 +202,7 @@
           el("div", { class: "panel-item-head" },
             el("a", { href: threadHref(t.id), text: t.title }),
             el("span", { text: (t.category || "") + DOT + (t.removed === "empty" ? "every post removed" : "removed by a moderator") + DOT + (t.by ? "by " + t.by.username : "") })),
-          el("div", { class: "panel-actions" }, t.removed === "moderator" ? button("RESTORE", async () => {
+          el("div", { class: "panel-actions" }, t.removed === "moderator" ? button("Restore", async () => {
             const r2 = await call("POST", "forum/threads/" + t.id + "/restore", {});
             if (say(msg, r2, "Restored.")) showForum(section, page);
           }) : el("span", { class: "forum-row-meta", text: "Restore one of its posts (open the thread) to bring it back." })), msg));
@@ -217,7 +217,7 @@
 
   async function categoriesBox(section) {
     const res = await call("GET", "forum/categories");
-    const wrap = box("CATEGORIES");
+    const wrap = box("Categories");
     if (res.status !== 200) return wrap.append(el("p", { class: "forum-error", text: problem(res) })), wrap;
     const cats = res.data.categories;
     for (const c of cats) {
@@ -233,18 +233,18 @@
       const moveTo = el("select", { class: "forum-select", "aria-label": "Move its threads to" }, el("option", { value: "", text: "(keep threads: refuse if any)" }),
         cats.filter((x) => x.slug !== c.slug).map((x) => el("option", { value: x.slug, text: "move threads to " + x.name })));
       wrap.append(el("div", { class: "panel-item" },
-        el("div", { class: "panel-item-head" }, el("span", { text: c.slug + DOT + c.threads + " threads" + DOT + c.posts + " posts" }), c.visible ? null : el("span", { class: "forum-tag is-off", text: "HIDDEN" })),
-        el("div", { class: "panel-grid" }, field("NAME", name), field("DESCRIPTION", desc), field("WHO STARTS THREADS", starts), field("WHO REPLIES", replies),
+        el("div", { class: "panel-item-head" }, el("span", { text: c.slug + DOT + c.threads + " threads" + DOT + c.posts + " posts" }), c.visible ? null : el("span", { class: "forum-tag is-off", text: "Hidden" })),
+        el("div", { class: "panel-grid" }, field("Name", name), field("Description", desc), field("Who starts threads", starts), field("Who replies", replies),
           el("label", null, visible, " VISIBLE TO EVERYONE (unticked: staff only)")),
         el("div", { class: "panel-actions" },
-          button("SAVE", async () => {
+          button("Save", async () => {
             const r2 = await call("PATCH", "forum/categories/" + c.slug, { name: name.value, description: desc.value, startRole: starts.value, replyRole: replies.value, visible: visible.checked });
             if (say(msg, r2, "Saved.")) showForum(section);
           }, "primary"),
-          button("UP", async () => say(msg, await call("PATCH", "forum/categories/" + c.slug, { move: "up" }), "Moved.") && showForum(section)),
-          button("DOWN", async () => say(msg, await call("PATCH", "forum/categories/" + c.slug, { move: "down" }), "Moved.") && showForum(section)),
+          button("Up", async () => say(msg, await call("PATCH", "forum/categories/" + c.slug, { move: "up" }), "Moved.") && showForum(section)),
+          button("Down", async () => say(msg, await call("PATCH", "forum/categories/" + c.slug, { move: "down" }), "Moved.") && showForum(section)),
           moveTo,
-          button("DELETE", async () => {
+          button("Delete", async () => {
             if (!confirm("Delete the category " + c.name + "?" + (moveTo.value ? " Its threads move first." : ""))) return;
             const r2 = await call("DELETE", "forum/categories/" + c.slug, moveTo.value ? { moveTo: moveTo.value } : undefined);
             if (say(msg, r2, "Deleted.")) showForum(section);
@@ -258,10 +258,10 @@
     const visible = el("input", { type: "checkbox", "aria-label": "Visible to everyone" });
     visible.checked = true;
     const msg = note();
-    wrap.append(el("div", { class: "panel-item" }, el("h3", { text: "ADD A CATEGORY" }),
-      el("div", { class: "panel-grid" }, field("ADDRESS (a-z 0-9 -)", slug), field("NAME", name), field("DESCRIPTION", desc), field("WHO STARTS THREADS", starts), field("WHO REPLIES", replies),
-        el("label", null, visible, " VISIBLE TO EVERYONE")),
-      el("div", { class: "panel-actions" }, button("ADD", async () => {
+    wrap.append(el("div", { class: "panel-item" }, el("h3", { text: "Add a category" }),
+      el("div", { class: "panel-grid" }, field("ADDRESS (a-z 0-9 -)", slug), field("Name", name), field("Description", desc), field("Who starts threads", starts), field("Who replies", replies),
+        el("label", null, visible, " visible to everyone")),
+      el("div", { class: "panel-actions" }, button("Add", async () => {
         const r2 = await call("POST", "forum/categories", { slug: slug.value, name: name.value, description: desc.value, startRole: starts.value, replyRole: replies.value, visible: visible.checked });
         if (say(msg, r2, "Added.")) showForum(section);
       }, "primary")), msg));
@@ -297,10 +297,10 @@
     days.value = "1";
     const reason = input({ maxlength: 200, "aria-label": "Reason (the player reads it)" });
     const msg = note();
-    return box("SUSPEND AN ACCOUNT",
+    return box("Suspend an account",
       el("p", { class: "forum-row-meta", text: me.admin ? "No sign-in, no web client, no posting. Leave DAYS empty for no end (asks for your password)." : "No sign-in, no web client, no posting, for 1 to " + me.modSuspendMaxDays + " days. Players only." }),
-      el("div", { class: "panel-grid" }, field("USERNAME", name), field("DAYS", days), field("REASON (THE PLAYER READS IT)", reason)),
-      el("div", { class: "panel-actions" }, button("SUSPEND", async (ev) => {
+      el("div", { class: "panel-grid" }, field("Username", name), field("Days", days), field("Reason (the player reads it)", reason)),
+      el("div", { class: "panel-actions" }, button("Suspend", async (ev) => {
         const body = { reason: reason.value };
         if (days.value !== "") body.days = Number(days.value);
         else {
@@ -319,10 +319,10 @@
     const days = el("input", { class: "forum-input", type: "number", min: "0.01", step: "any", "aria-label": "Days" });
     const reason = input({ maxlength: 300, "aria-label": "Reason (the player reads it)" });
     const msg = note();
-    const wrap = box("POSTING ON THE FORUM",
+    const wrap = box("Posting on the forum",
       el("p", { class: "forum-row-meta", text: "Turning posting off stops new threads, replies, edits and picture changes. The account still signs in, reads and plays. Leave DAYS empty for no end date." }),
-      el("div", { class: "panel-grid" }, field("USERNAME", name), field("DAYS (OPTIONAL)", days), field("REASON (THE PLAYER READS IT)", reason)),
-      el("div", { class: "panel-actions" }, button("TURN POSTING OFF", async () => {
+      el("div", { class: "panel-grid" }, field("Username", name), field("Days (optional)", days), field("Reason (the player reads it)", reason)),
+      el("div", { class: "panel-actions" }, button("Turn posting off", async () => {
         const body = { reason: reason.value };
         if (days.value !== "") body.days = Number(days.value);
         const r = await call("POST", "forum/restrictions/" + encodeURIComponent(name.value.trim()), body);
@@ -335,7 +335,7 @@
           el("div", { class: "panel-item-head" }, el("a", { href: userHref(x.username), text: x.username }),
             el("span", { text: (x.until ? "until " + when(x.until) : "no end date") + DOT + "by " + (x.by || "?") })),
           el("p", { text: "Reason: " + x.reason }),
-          x.can.lift ? el("div", { class: "panel-actions" }, button("TURN POSTING BACK ON", async () => {
+          x.can.lift ? el("div", { class: "panel-actions" }, button("Turn posting back on", async () => {
             if (say(m2, await call("DELETE", "forum/restrictions/" + encodeURIComponent(x.username)), "Posting is on.")) showAccounts(section);
           })) : null, m2));
       }
@@ -349,9 +349,9 @@
     name.value = preset;
     const reason = input({ maxlength: 300, "aria-label": "Reason (optional)" });
     const msg = note();
-    return box("REMOVE A PROFILE PICTURE",
-      el("div", { class: "panel-grid" }, field("USERNAME", name), field("REASON (OPTIONAL)", reason)),
-      el("div", { class: "panel-actions" }, button("REMOVE PICTURE", async () => {
+    return box("Remove a profile picture",
+      el("div", { class: "panel-grid" }, field("Username", name), field("Reason (optional)", reason)),
+      el("div", { class: "panel-actions" }, button("Remove picture", async () => {
         const r = await call("POST", "forum/avatars/" + encodeURIComponent(name.value.trim()) + "/remove", { reason: reason.value || undefined });
         say(msg, r, r.data.changed ? "Removed." : "That account has no picture.");
       }, "danger")), msg);
@@ -370,8 +370,8 @@
     let timer = null;
     let latest = 0;
     const status = (x) => [
-      x.suspended ? el("span", { class: "forum-tag is-off", text: "SUSPENDED " + (x.suspended.until ? "UNTIL " + when(x.suspended.until).toUpperCase() : "WITH NO END") }) : null,
-      x.postingOff ? el("span", { class: "forum-tag", text: "POSTING OFF " + (x.postingOff.until ? "UNTIL " + when(x.postingOff.until).toUpperCase() : "WITH NO END") }) : null,
+      x.suspended ? el("span", { class: "forum-tag is-off", text: "Suspended " + (x.suspended.until ? "Until " + when(x.suspended.until) : "With no end") }) : null,
+      x.postingOff ? el("span", { class: "forum-tag", text: "Posting off " + (x.postingOff.until ? "Until " + when(x.postingOff.until) : "With no end") }) : null,
     ];
     const run = async (page = 1) => {
       const mine = ++latest;
@@ -383,7 +383,7 @@
       if (mine !== latest) return;
       out.textContent = "";
       if (r.status !== 200) return out.append(el("p", { class: "forum-error", text: problem(r) }));
-      const table = el("table", { class: "panel-table" }, el("tr", null, ["USERNAME", "ROLE", "JOINED", "LAST SIGN-IN", ""].map((h) => el("th", { text: h }))));
+      const table = el("table", { class: "panel-table" }, el("tr", null, ["Username", "Role", "Joined", "Last sign-in", ""].map((h) => el("th", { text: h }))));
       for (const x of r.data.accounts) {
         table.append(el("tr", null,
           el("td", null, button(x.username, () => onPick(x.username))),
@@ -401,9 +401,9 @@
     });
     for (const s of [sort, role, show]) s.addEventListener("change", () => run());
     run();
-    return box(me.admin ? "ACCOUNTS" : "PLAYERS",
+    return box(me.admin ? "Accounts" : "Players",
       el("p", { class: "forum-row-meta", text: me.admin ? "Every account, newest first. Click a name to open it." : "The players you may act on, newest first. Click a name to fill it in below." }),
-      el("div", { class: "panel-grid" }, field("NAME", q), field("SORT", sort), me.admin ? field("ROLE", role) : null, field("SHOW", show)),
+      el("div", { class: "panel-grid" }, field("Name", q), field("Sort", sort), me.admin ? field("Role", role) : null, field("Show", show)),
       out);
   }
 
@@ -418,11 +418,11 @@
       const res = await call("POST", "admin/accounts/" + encodeURIComponent(a.username) + "/" + path, body);
       if (say(msg, res, okText)) (after || again)(res);
     };
-    const rows = [["ROLE", ROLE_WORDS[a.role] || a.role], ["MADE", when(a.created)], ["LAST SIGN-IN", when(a.lastLogin)],
-      ["PASSWORD CHANGED", when(a.passwordChanged)], ["NAME CHANGED", when(a.usernameChanged)], ["SIGNED IN ON", a.sessions + " browsers"],
-      ["SUSPENDED", a.suspended ? (a.suspended.until ? "until " + when(a.suspended.until) : "with no end") + (a.suspended.reason ? ": " + a.suspended.reason : "") : "no"]];
-    if (r.data.rename) rows.push(["NAME REQUEST", r.data.rename.from + " -> " + r.data.rename.to + " (waiting)"]);
-    const panel = box("ACCOUNT: " + a.username.toUpperCase(),
+    const rows = [["Role", ROLE_WORDS[a.role] || a.role], ["Made", when(a.created)], ["Last sign-in", when(a.lastLogin)],
+      ["Password changed", when(a.passwordChanged)], ["Name changed", when(a.usernameChanged)], ["Signed in on", a.sessions + " browsers"],
+      ["Suspended", a.suspended ? (a.suspended.until ? "until " + when(a.suspended.until) : "with no end") + (a.suspended.reason ? ": " + a.suspended.reason : "") : "no"]];
+    if (r.data.rename) rows.push(["Name request", r.data.rename.from + " -> " + r.data.rename.to + " (waiting)"]);
+    const panel = box("Account: " + a.username,
       el("div", { class: "feature-list" }, rows.map(([k, v]) => el("div", { class: "feature-row" }, el("span", { class: "feature-label", text: k }), el("span", { class: "feature-value", text: v })))),
       el("p", { class: "forum-row-meta" }, el("a", { href: userHref(a.username), text: "Forum profile" })));
     if (r.data.can.act) {
@@ -434,20 +434,20 @@
       const confirmName = input({ maxlength: 20, placeholder: "type " + a.username + " to delete", "aria-label": "Type the username to delete" });
       panel.append(
         el("div", { class: "panel-actions" },
-          a.suspended ? button("LIFT THE SUSPENSION", () => act("unsuspend", {}, "No longer suspended.")) : null,
-          button("SIGN OUT EVERYWHERE", () => act("sessions", {}, "Signed out everywhere.")),
-          button("RESET PASSWORD", async (ev) => {
+          a.suspended ? button("Lift the suspension", () => act("unsuspend", {}, "No longer suspended.")) : null,
+          button("Sign out everywhere", () => act("sessions", {}, "Signed out everywhere.")),
+          button("Reset password", async (ev) => {
             const password = await askPassword(ev.target, "Resetting " + a.username + "'s password needs your own password.");
             if (password !== null) act("password", { password }, "New password made.", (res) => {
-            again().then(() => detail.prepend(box("NEW PASSWORD FOR " + a.username.toUpperCase() + " (SHOWN THIS ONCE)", el("p", { class: "panel-secret", text: res.data.newPassword }),
+            again().then(() => detail.prepend(box("New password for " + a.username + " (shown this once)", el("p", { class: "panel-secret", text: res.data.newPassword }),
               el("p", { class: "forum-row-meta", text: "Send it privately (a direct message, never a channel); they change it under ACCOUNT. Every session of the account has ended." }))));
             });
           }, "danger")),
-        el("div", { class: "panel-actions" }, role, button("SET ROLE", async (ev) => {
+        el("div", { class: "panel-actions" }, role, button("Set role", async (ev) => {
           const password = await askPassword(ev.target, "Changing " + a.username + "'s role needs your own password.");
           if (password !== null) act("role", { role: role.value, password }, "Role set.");
         })),
-        el("div", { class: "panel-actions" }, confirmName, button("DELETE THE ACCOUNT", async (ev) => {
+        el("div", { class: "panel-actions" }, confirmName, button("Delete the account", async (ev) => {
           if (!confirm("Delete " + a.username + " for good? Nothing brings it back.")) return;
           const password = await askPassword(ev.target, "Deleting " + a.username + " needs your own password.");
           if (password === null) return;
@@ -459,9 +459,9 @@
     } else {
       panel.append(el("p", { class: "forum-row-meta", text: "This account's role is the same as yours or above: nothing here acts on it." }));
     }
-    const trail = el("table", { class: "panel-table" }, el("tr", null, ["WHEN", "WHO", "WHAT", "ON", "DETAILS"].map((h) => el("th", { text: h }))));
+    const trail = el("table", { class: "panel-table" }, el("tr", null, ["When", "Who", "What", "On", "Details"].map((h) => el("th", { text: h }))));
     for (const e of r.data.audit) trail.append(el("tr", null, [when(e.at), e.by || "-", e.action, e.target || "-", [e.subject, e.detail].filter(Boolean).join(DOT) || "-"].map((v) => el("td", { text: v }))));
-    const trailHead = el("h3", { class: "forum-section", text: "ITS AUDIT TRAIL" });
+    const trailHead = el("h3", { class: "forum-section", text: "Its audit trail" });
     panel.append(trailHead, el("div", { class: "panel-wrap" }, trail));
     detail.append(panel);
     // Each box goes in above the audit trail, before this heading: the first ".forum-section" in the
@@ -482,12 +482,12 @@
     const r = await call("GET", "forum/developers/" + encodeURIComponent(name));
     if (r.status !== 200) return null;
     const msg = note();
-    const box = el("div", null, el("h3", { class: "forum-section", text: "DEVELOPER" }));
+    const box = el("div", null, el("h3", { class: "forum-section", text: "Developer" }));
     const draw = (on) => {
       box.textContent = "";
-      box.append(el("h3", { class: "forum-section", text: "DEVELOPER" }),
+      box.append(el("h3", { class: "forum-section", text: "Developer" }),
         el("p", { text: on ? name + " is a developer: a purple name on the forum, and an editor of What we need." : name + " is not a developer." }),
-        el("div", { class: "panel-actions" }, button(on ? "REMOVE DEVELOPER" : "MAKE DEVELOPER", async () => {
+        el("div", { class: "panel-actions" }, button(on ? "Remove developer" : "Make developer", async () => {
           const res = await call(on ? "DELETE" : "POST", "forum/developers/" + encodeURIComponent(name), on ? undefined : {});
           if (say(msg, res, on ? "No longer a developer." : "Now a developer.")) draw(!on);
         }, on ? "danger" : null)), msg);
@@ -506,7 +506,7 @@
   async function linkedGames(name, again) {
     const r = await call("GET", "link/accounts/" + encodeURIComponent(name) + "/devices");
     if (r.status === 404 && !(r.data && r.data.error === "not_found")) return null;
-    const box = el("div", null, el("h3", { class: "forum-section", text: "LINKED GAMES" }));
+    const box = el("div", null, el("h3", { class: "forum-section", text: "Linked games" }));
     if (r.status !== 200) {
       box.append(el("p", { class: "forum-error", text: problem(r) }));
       return box;
@@ -531,18 +531,18 @@
       const res = await call("POST", "link/accounts/" + encodeURIComponent(name) + "/devices/" + path, { password, note: why.value.trim() });
       if (say(msg, res, "Revoked.")) again();
     };
-    const head = ["GAME", "SYSTEM", "LINKED", "LAST SEEN", "SITE"];
+    const head = ["Game", "System", "Linked", "Last seen", "Site"];
     if (act) head.push("");
     const table = el("table", { class: "panel-table" }, el("tr", null, head.map((h) => el("th", { text: h }))));
     for (const g of games) {
       const cells = [g.label + (g.device ? DOT + g.device : ""), g.os || "-", when(g.linked), when(g.lastSeen), g.site || "-"].map((v) => el("td", { text: v }));
-      if (act) cells.push(el("td", null, button("REVOKE", (ev) => revoke(ev, g.id + "/revoke", "the " + g.label + " game"), "danger")));
+      if (act) cells.push(el("td", null, button("Revoke", (ev) => revoke(ev, g.id + "/revoke", "the " + g.label + " game"), "danger")));
       table.append(el("tr", null, cells));
     }
     box.append(el("div", { class: "panel-wrap" }, table));
     if (act) {
-      box.append(field("NOTE FOR THE AUDIT LOG", why),
-        el("div", { class: "panel-actions" }, button("REVOKE ALL", (ev) => revoke(ev, "revoke-all", "every game linked to " + name), "danger")), msg);
+      box.append(field("Note for the audit log", why),
+        el("div", { class: "panel-actions" }, button("Revoke all", (ev) => revoke(ev, "revoke-all", "every game linked to " + name), "danger")), msg);
     } else {
       box.append(el("p", { class: "forum-row-meta", text: "Only an admin revokes a linked game, and never on an account of their own role or above." }));
     }
@@ -553,7 +553,7 @@
   function linkedGamesLookup(preset) {
     const name = input({ maxlength: 20, value: preset || "", "aria-label": "Username" });
     const out = el("div");
-    const form = el("form", { class: "panel-actions" }, name, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "SHOW" }));
+    const form = el("form", { class: "panel-actions" }, name, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Show" }));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       out.textContent = "";
@@ -562,7 +562,7 @@
       const games = await linkedGames(n, () => {});
       out.append(games || el("p", { class: "forum-row-meta", text: "Linking is not on this site." }));
     });
-    return box("LINKED GAMES", el("p", { class: "forum-row-meta", text: "The games linked to an account, as its owner sees them on the ACCOUNT page." }), form, out);
+    return box("Linked games", el("p", { class: "forum-row-meta", text: "The games linked to an account, as its owner sees them on the ACCOUNT page." }), form, out);
   }
 
   // An account's RANK (compete.js): the career level and its experience, the next level's, each
@@ -573,7 +573,7 @@
   async function rankBox(name, again) {
     const r = await call("GET", "presence/compete/accounts/" + encodeURIComponent(name));
     if (r.status === 404 && !(r.data && r.data.error === "not_found")) return null;
-    const box = el("div", null, el("h3", { class: "forum-section", text: "RANK" }));
+    const box = el("div", null, el("h3", { class: "forum-section", text: "Rank" }));
     if (r.status !== 200) {
       box.append(el("p", { class: "forum-error", text: problem(r) }));
       return box;
@@ -583,7 +583,7 @@
     box.append(el("p", { text: "Lv " + (rk.level === null ? "0" : rk.level) + DOT + d.xp.total + " career XP" + (d.xp.adjusted ? " (" + (d.xp.adjusted > 0 ? "+" : "") + d.xp.adjusted + " of it adjusted)" : "") +
       (d.next ? DOT + "Lv " + d.next.level + " at " + d.next.xp + " XP" : "") + (rk.elo !== null && rk.elo !== undefined ? DOT + "H9 ladder MATCH rating " + rk.elo : "") + DOT + "season " + rk.season.number }));
     if (rk.ladders.length) {
-      const table = el("table", { class: "panel-table" }, el("tr", null, ["TABLE", "LADDER", "RATING", "#", "MATCHES", "WON / LOST", "KILLS / DEATHS", "K/D"].map((h) => el("th", { text: h }))));
+      const table = el("table", { class: "panel-table" }, el("tr", null, ["Table", "Ladder", "Rating", "#", "Matches", "Won / lost", "Kills / deaths", "K/D"].map((h) => el("th", { text: h }))));
       for (const l of rk.ladders) {
         table.append(el("tr", null, [l.name, l.ladder.toUpperCase(), l.elo, "#" + l.place, l.matches, l.wins + " / " + l.losses,
           l.kills + " / " + l.deaths + (Number.isInteger(l.assists) ? " / " + l.assists + " A" : ""), Number(l.kd).toFixed(2)].map((v) => el("td", { text: String(v) }))));
@@ -593,12 +593,12 @@
       box.append(el("p", { class: "forum-row-meta", text: "No table yet this season." }));
     }
     if (d.adjustments.length) {
-      const adj = el("table", { class: "panel-table" }, el("tr", null, ["WHEN", "WHO", "WHAT", "FROM", "TO", "NOTE"].map((h) => el("th", { text: h }))));
+      const adj = el("table", { class: "panel-table" }, el("tr", null, ["When", "Who", "What", "From", "To", "Note"].map((h) => el("th", { text: h }))));
       for (const x of d.adjustments) {
         const what = x.field === "xp" ? "career XP" : (x.table || "a table") + " " + String(x.ladder || "").toUpperCase() + " rating";
         adj.append(el("tr", null, [when(x.at), x.by || "-", what, x.before, x.after, x.note].map((v) => el("td", { text: String(v) }))));
       }
-      box.append(el("h4", { text: "ADJUSTMENTS" }), el("div", { class: "panel-wrap" }, adj));
+      box.append(el("h4", { text: "Adjustments" }), el("div", { class: "panel-wrap" }, adj));
     }
     if (!d.can.adjust) {
       box.append(el("p", { class: "forum-row-meta", text: "Only an admin adjusts a rank, and never their own account's or another admin's." }));
@@ -613,8 +613,8 @@
       el("option", { value: "set", text: "set it to" }), el("option", { value: "by", text: "move it by (below 0 takes away)" }));
     const amount = input({ inputmode: "numeric", placeholder: "a whole number", "aria-label": "Amount" });
     const why = input({ maxlength: 200, placeholder: "why (the audit log keeps it)", "aria-label": "Note for the audit log" });
-    box.append(el("div", { class: "panel-grid" }, field("ADJUST", what), field("HOW", how), field("AMOUNT", amount), field("NOTE", why)),
-      el("div", { class: "panel-actions" }, button("ADJUST THE RANK", async (ev) => {
+    box.append(el("div", { class: "panel-grid" }, field("Adjust", what), field("How", how), field("Amount", amount), field("Note", why)),
+      el("div", { class: "panel-actions" }, button("Adjust the rank", async (ev) => {
         const n = Number(amount.value.trim());
         if (!Number.isInteger(n)) return say(msg, { status: 400, data: { message: "The amount is a whole number." } });
         if (why.value.trim().length < 3) return say(msg, { status: 400, data: { message: "Say why, in 3 characters or more: the audit log keeps it." } });
@@ -633,7 +633,7 @@
   function rankLookup(preset) {
     const name = input({ maxlength: 20, value: preset || "", "aria-label": "Username" });
     const out = el("div");
-    const form = el("form", { class: "panel-actions" }, name, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "SHOW" }));
+    const form = el("form", { class: "panel-actions" }, name, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Show" }));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       out.textContent = "";
@@ -642,7 +642,7 @@
       const rank = await rankBox(n, () => {});
       out.append(rank || el("p", { class: "forum-row-meta", text: "Rated play is not on this site." }));
     });
-    return box("RANK", el("p", { class: "forum-row-meta", text: "An account's career level, its experience and its tables, and every adjustment an admin made." }), form, out);
+    return box("Rank", el("p", { class: "forum-row-meta", text: "An account's career level, its experience and its tables, and every adjustment an admin made." }), form, out);
   }
 
   async function discordOf(name, again) {
@@ -651,11 +651,11 @@
     const link = r.data.link;
     const msg = note();
     const reason = input({ maxlength: 200, placeholder: "Why (optional)", "aria-label": "Reason" });
-    return el("div", null, el("h3", { class: "forum-section", text: "DISCORD" }),
+    return el("div", null, el("h3", { class: "forum-section", text: "Discord" }),
       link
         ? el("div", null,
           el("p", { text: "Linked to " + link.displayName + " (Discord user " + link.discordUser + ") since " + when(link.linked) + DOT + "role " + link.role }),
-          el("div", { class: "panel-actions" }, reason, button("FREE THE LINK", async () => {
+          el("div", { class: "panel-actions" }, reason, button("Free the link", async () => {
             if (!confirm("Free " + name + "'s Discord link? The registered role is taken away, and the player can link another Discord account.")) return;
             if (say(msg, await call("POST", "discord/links/" + encodeURIComponent(name) + "/free", { reason: reason.value || undefined }), "Freed.")) again();
           }, "danger")), msg)
@@ -666,13 +666,13 @@
     const r = await call("GET", "discord/admin");
     if (r.status !== 200) return null;
     const d = r.data;
-    if (!d.enabled) return box("DISCORD", el("p", { class: "forum-row-meta", text: "Discord linking is off: no secrets file, or no client id or guild id in config.json (README.txt, section 18)." }));
+    if (!d.enabled) return box("Discord", el("p", { class: "forum-row-meta", text: "Discord linking is off: no secrets file, or no client id or guild id in config.json (README.txt, section 18)." }));
     const msg = note();
     const last = d.lastReconcile;
-    return box("DISCORD",
+    return box("Discord",
       el("p", { text: d.links + " linked" + DOT + d.pending + " waiting for the player to join" + (d.freeing ? DOT + d.freeing + " roles still to take back" : "") }),
       el("p", { class: "forum-row-meta", text: "The reconcile runs every " + d.reconcileMinutes + " minutes" + (last ? "; last " + when(last.at) + ": " + last.given + " given, " + last.taken + " taken, " + last.failed + " failed" : "") + "." }),
-      el("div", { class: "panel-actions" }, button("RECONCILE NOW", async () => {
+      el("div", { class: "panel-actions" }, button("Reconcile now", async () => {
         const res = await call("POST", "discord/reconcile", {});
         const sum = res.data && res.data.summary;
         say(msg, res, sum ? "Done: " + sum.given + " given, " + sum.taken + " taken, " + sum.pending + " waiting, " + sum.failed + " failed." : "Done.");
@@ -685,12 +685,12 @@
     const res = await call("GET", "admin/renames?status=" + status + "&page=" + page);
     section.textContent = "";
     section.append(el("div", { class: "panel-actions" },
-      button(status === "pending" ? "SHOW DECIDED" : "SHOW WAITING", () => showRenames(section, status === "pending" ? "decided" : "pending")),
+      button(status === "pending" ? "Show decided" : "Show waiting", () => showRenames(section, status === "pending" ? "decided" : "pending")),
       el("span", { class: "forum-row-meta", text: status === "pending"
         ? "SHOW DECIDED lists the requests already approved, denied or cancelled, the latest first."
         : "SHOW WAITING goes back to the requests that wait for a decision." })));
     if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
-    const list = box(status === "pending" ? "WAITING FOR A DECISION (" + res.data.total + ")" : "DECIDED (" + res.data.total + ")",
+    const list = box(status === "pending" ? "Waiting for a decision (" + res.data.total + ")" : "Decided (" + res.data.total + ")",
       el("p", { class: "forum-row-meta", text: status === "pending"
         ? "A player asked for each of these names under ACCOUNT. APPROVE checks the name again (if someone took it, or one like it, meanwhile, it fails) and asks for your password; the old name stays reserved for its owner for a while. DENY sends the player your reason."
         : "Requests already decided, or cancelled by the player." }));
@@ -701,13 +701,13 @@
         el("div", { class: "panel-item-head" }, el("span", { text: r.from + " -> " + r.to }), el("span", { text: (ROLE_WORDS[r.role] || r.role) + DOT + "asked " + when(r.created) })),
         r.status === "pending"
           ? el("div", { class: "panel-actions" },
-            button("APPROVE", async (ev) => {
+            button("Approve", async (ev) => {
               const password = await askPassword(ev.target, "Approving " + r.from + " -> " + r.to + " changes the name at once and needs your own password.");
               if (password === null) return;
               if (say(msg, await call("POST", "admin/renames/" + r.id + "/approve", { password }), "Approved.")) showRenames(section, status, page);
             }, "primary"),
             reason,
-            button("DENY", async () => {
+            button("Deny", async () => {
               if (say(msg, await call("POST", "admin/renames/" + r.id + "/deny", { reason: reason.value || undefined }), "Denied.")) showRenames(section, status, page);
             }, "danger"))
           : el("p", { class: "forum-row-meta", text: r.status.toUpperCase() + DOT + when(r.decided) + (r.decidedBy ? DOT + "by " + r.decidedBy : "") + (r.reason ? DOT + r.reason : "") }),
@@ -719,7 +719,7 @@
 
   // ---- presence (the presence module's admin hooks: modules/presence/README.txt) ------------------------
 
-  const FLAG_WORDS = { second_device: "SECOND DEVICE", concurrent: "TWO PLACES AT ONCE", bad_proof: "BAD PROOF", stale_proof: "STALE PROOF" };
+  const FLAG_WORDS = { second_device: "Second device", concurrent: "Two places at once", bad_proof: "Bad proof", stale_proof: "Stale proof" };
   const STATE_WORDS = { game: "In game", web: "In the web client", site: "On the site", offline: "Offline" };
   const shortDevice = (d) => (d ? d.slice(0, 12) + "..." : "-");
   const presenceApi = (name, rest) => "presence/admin/accounts/" + encodeURIComponent(name) + (rest || "");
@@ -733,11 +733,11 @@
     const res = await call("GET", "presence/admin/flags?status=" + status + "&page=" + page);
     section.textContent = "";
     if (res.status === 404) {
-      return section.append(box("PRESENCE", el("p", { class: "forum-row-meta", text: "The presence module is not loaded: add \"presence\" to \"modules\" in config.json (h9web/modules/presence/README.txt)." })));
+      return section.append(box("Presence", el("p", { class: "forum-row-meta", text: "The presence module is not loaded: add \"presence\" to \"modules\" in config.json (h9web/modules/presence/README.txt)." })));
     }
     const detail = el("div");
     const name = input({ maxlength: 64, placeholder: "a username", "aria-label": "Username" });
-    const form = el("form", { class: "panel-actions" }, name, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "OPEN" }));
+    const form = el("form", { class: "panel-actions" }, name, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Open" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       if (name.value.trim()) presenceAccount(detail, name.value.trim());
@@ -747,11 +747,11 @@
       presenceAccount(detail, n);
       if (typeof form.scrollIntoView === "function") form.scrollIntoView({ block: "start" });
     };
-    section.append(box("AN ACCOUNT'S PRESENCE",
+    section.append(box("An account's presence",
       el("p", { class: "forum-row-meta", text: "Where an account is now, its devices, and its player id: allow or unbind a device, reset the id, or move it to another account." }),
       form), detail);
     section.append(el("div", { class: "panel-actions" },
-      [["open", "OPEN FLAGS"], ["resolved", "RESOLVED"], ["all", "ALL"]].map(([s, label]) => {
+      [["open", "Open flags"], ["resolved", "Resolved"], ["all", "All"]].map(([s, label]) => {
         const b = button(label, () => showPresence(section, s));
         if (s === status) b.className += " is-on";
         b.setAttribute("aria-pressed", s === status ? "true" : "false");
@@ -759,7 +759,7 @@
       })));
     if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
     const d = res.data;
-    const list = box((status === "open" ? "OPEN FLAGS" : status === "resolved" ? "RESOLVED FLAGS" : "ALL FLAGS") + " (" + d.total + ")",
+    const list = box((status === "open" ? "Open flags" : status === "resolved" ? "Resolved flags" : "All flags") + " (" + d.total + ")",
       el("p", { class: "forum-row-meta", text: "SECOND DEVICE: an install that is not the account's proved its player id, and was refused. A second PC of theirs looks like that (a network the account has used makes it likely): ALLOW THIS DEVICE. A leaked id looks like that too: reset the id. TWO PLACES AT ONCE: only the first place counted. BAD PROOF or STALE PROOF: a game sent an answer that does not match the id, or answers an old challenge (a copied id, most likely)." }));
     for (const f of d.flags) list.append(flagItem(f, () => showPresence(section, status, page), look));
     if (!d.flags.length) list.append(el("p", { class: "forum-empty", text: "Nothing here." }));
@@ -780,25 +780,25 @@
     ].filter(Boolean).join(DOT);
     const item = el("div", { class: "panel-item" },
       el("div", { class: "panel-item-head" }, el("span", { text: f.username + DOT + (FLAG_WORDS[f.kind] || String(f.kind).toUpperCase()) }),
-        el("span", { text: f.status === "open" ? "OPEN" : "RESOLVED " + when(f.resolved) })),
+        el("span", { text: f.status === "open" ? "Open" : "Resolved " + when(f.resolved) })),
       f.detail ? el("p", { text: f.detail }) : null,
       el("p", { class: "forum-row-meta", text: facts }));
     if (f.status !== "open") {
       if (f.note) item.append(el("p", { class: "forum-row-meta", text: "Note: " + f.note }));
     } else {
       const why = input({ maxlength: 300, placeholder: "A note (the audit log keeps it)", "aria-label": "Note" });
-      const actions = el("div", { class: "panel-actions" }, why, button("RESOLVE", async () => {
+      const actions = el("div", { class: "panel-actions" }, why, button("Resolve", async () => {
         if (say(msg, await call("POST", "presence/admin/flags/" + f.id + "/resolve", { note: why.value || undefined }), "Resolved.")) again();
       }));
       if (f.kind === "second_device" && f.device) {
-        actions.append(button("ALLOW THIS DEVICE", async () => {
+        actions.append(button("Allow this device", async () => {
           if (!confirm("Let this device count as " + f.username + "? Only for a device you know is theirs; a leaked id is reset instead.")) return;
           if (say(msg, await call("POST", presenceApi(f.username, "/devices/" + f.device + "/allow"), { note: why.value || undefined }), "Allowed.")) again();
         }));
       }
       item.append(actions);
     }
-    if (look) item.append(el("div", { class: "panel-actions" }, button("OPEN " + f.username.toUpperCase(), () => look(f.username))));
+    if (look) item.append(el("div", { class: "panel-actions" }, button("Open " + f.username, () => look(f.username))));
     item.append(msg);
     return item;
   }
@@ -811,13 +811,13 @@
     const msg = note();
     const again = (text) => presenceAccount(detail, a.username, text);
     const why = input({ maxlength: 300, placeholder: "Why (optional; the audit log keeps it)", "aria-label": "Note for the audit log" });
-    const rows = [["STATE", STATE_WORDS[a.state] || a.state], ["PLAYTIME", duration(a.playtimeSeconds) + (a.badge ? DOT + "PLAYS IN GAME" : "")],
-      ["FIRST SEEN", when(a.firstSeen)], ["LAST SEEN", when(a.lastSeen)], ["NETWORKS", a.networks + " seen lately, kept only as keyed hashes"]];
-    const panel = box("PRESENCE: " + a.username.toUpperCase(),
+    const rows = [["State", STATE_WORDS[a.state] || a.state], ["Playtime", duration(a.playtimeSeconds) + (a.badge ? DOT + "Plays in game" : "")],
+      ["First seen", when(a.firstSeen)], ["Last seen", when(a.lastSeen)], ["Networks", a.networks + " seen lately, kept only as keyed hashes"]];
+    const panel = box("Presence: " + a.username,
       done ? el("p", { class: "forum-done", text: done }) : null,
       el("div", { class: "feature-list" }, rows.map(([k, v]) => el("div", { class: "feature-row" }, el("span", { class: "feature-label", text: k }), el("span", { class: "feature-value", text: v })))));
 
-    panel.append(el("h3", { class: "forum-section", text: "NOW" }));
+    panel.append(el("h3", { class: "forum-section", text: "Now" }));
     if (!a.online.length) panel.append(el("p", { class: "forum-row-meta", text: "Not in game anywhere." }));
     for (const o of a.online) {
       panel.append(el("p", { text: [o.server ? o.server.name : "a server", [o.map, o.mode].filter(Boolean).join(" / "), String(o.state || "").toUpperCase(),
@@ -825,8 +825,8 @@
         o.device ? "device " + shortDevice(o.device) : null].filter(Boolean).join(DOT) }));
     }
     if ((a.sessions || []).length) {
-      panel.append(el("h3", { class: "forum-section", text: "LATEST SESSIONS" }));
-      const st = el("table", { class: "panel-table" }, el("tr", null, ["SERVER", "STARTED", "ENDED", "COUNTED", "NAME IN GAME", "FROM"].map((h) => el("th", { text: h }))));
+      panel.append(el("h3", { class: "forum-section", text: "Latest sessions" }));
+      const st = el("table", { class: "panel-table" }, el("tr", null, ["Server", "Started", "Ended", "Counted", "Name in game", "From"].map((h) => el("th", { text: h }))));
       for (const x of a.sessions) {
         st.append(el("tr", null, [x.server.name, when(x.started), when(x.ended), duration(x.seconds), x.name || "-",
           x.via === "web" ? "the browser" : x.via === "game" ? "the game" : "-"].map((v) => el("td", { text: v }))));
@@ -834,14 +834,14 @@
       panel.append(el("div", { class: "panel-wrap" }, st));
     }
 
-    panel.append(el("h3", { class: "forum-section", text: "DEVICES" }),
+    panel.append(el("h3", { class: "forum-section", text: "Devices" }),
       el("p", { class: "forum-row-meta", text: "Each install that proved this account's player id, as a hash. The first one is bound; more are allowed from a SECOND DEVICE flag. UNBIND takes one away: with none left, the next install to prove the id is bound." }));
     const devMsg = note();
-    const table = el("table", { class: "panel-table" }, el("tr", null, ["DEVICE", "STATUS", "FIRST SEEN", "LAST SEEN", ""].map((h) => el("th", { text: h }))));
+    const table = el("table", { class: "panel-table" }, el("tr", null, ["Device", "Status", "First seen", "Last seen", ""].map((h) => el("th", { text: h }))));
     for (const d of a.devices) {
       table.append(el("tr", null, el("td", { text: shortDevice(d.device), title: d.device }), el("td", { text: String(d.status).toUpperCase() }),
         el("td", { text: when(d.firstSeen) }), el("td", { text: when(d.lastSeen) }),
-        el("td", null, button("UNBIND", async () => {
+        el("td", null, button("Unbind", async () => {
           if (!confirm("Unbind this device from " + a.username + "? It stops counting as them.")) return;
           const res = await call("POST", presenceApi(a.username, "/devices/" + d.device + "/unbind"), { note: why.value || undefined });
           if (say(devMsg, res, "Unbound.")) again("Device " + shortDevice(d.device) + " unbound.");
@@ -850,18 +850,18 @@
     panel.append(a.devices.length ? el("div", { class: "panel-wrap" }, table) : el("p", { class: "forum-empty", text: "No device has proved this account's id yet." }), devMsg);
 
     if (a.flags.length) {
-      panel.append(el("h3", { class: "forum-section", text: "ITS FLAGS" }));
+      panel.append(el("h3", { class: "forum-section", text: "Its flags" }));
       for (const f of a.flags) panel.append(flagItem(f, () => again(), null));
     }
 
-    panel.append(el("h3", { class: "forum-section", text: "PLAYER ID" }), field("NOTE FOR THE AUDIT LOG", why));
+    panel.append(el("h3", { class: "forum-section", text: "Player ID" }), field("Note for the audit log", why));
     const keep = el("input", { type: "checkbox" });
     keep.checked = true;
     const resetConfirm = input({ maxlength: 20, placeholder: "type " + a.username, "aria-label": "Type the username to reset its player id" });
     panel.append(
       el("p", { class: "forum-row-meta", text: "RESET gives " + a.username + " a new player id. The old one, and every h9_clientid made from it, stops working at once, so a leaked id dies. Their open sessions end, and every game linked to the account is unlinked. 'Link your Account' in the game's main menu links it again and fetches the new id by itself (or they copy it from their ACCOUNT page into enter_userid.cmd); the web client uses it by itself." }),
       el("div", { class: "panel-actions" }, resetConfirm, el("label", { class: "forum-row-meta" }, keep, " keep the bound device"),
-        button("RESET THE PLAYER ID", async (ev) => {
+        button("Reset the player ID", async (ev) => {
           if (!confirm("Reset " + a.username + "'s player id? The old one stops working at once.")) return;
           const password = await askPassword(ev.target, "Resetting " + a.username + "'s player id needs your own password.");
           if (password === null) return;
@@ -872,11 +872,11 @@
     const to = input({ maxlength: 20, placeholder: "the account that gets the id", "aria-label": "Move the player id to" });
     const moveConfirm = input({ maxlength: 20, placeholder: "type " + a.username, "aria-label": "Type the username to move its player id" });
     panel.append(
-      el("p", { class: "forum-note" }, el("strong", { text: "MOVE DISCARDS THE OTHER ACCOUNT'S OWN PLAYER ID. " }),
+      el("p", { class: "forum-note" }, el("strong", { text: "Move discards the other account's own player ID. " }),
         "MOVE gives " + a.username + "'s player id, with its presence history and devices, to another account: the same install, unchanged, then counts as that account (a player whose game ended up on the wrong account). " +
         a.username + " gets a new player id. The other account's old player id is thrown away for good: any game set up with it stops counting as anyone, and nothing brings it back."),
       el("div", { class: "panel-actions" }, to, moveConfirm,
-        button("MOVE THE PLAYER ID", async (ev) => {
+        button("Move the player ID", async (ev) => {
           const target = to.value.trim();
           if (!target) return say(msg, { status: 400, data: { message: "Type the account that gets the player id." } });
           if (!confirm("Move " + a.username + "'s player id to " + target + "? " + target + "'s own player id is discarded and cannot be brought back.")) return;
@@ -903,10 +903,10 @@
     const d = res.data;
     const link = el("a", { href: new URL("join/needs/", root).href, text: "the page" });
     if (!d.canEdit) {
-      return section.append(box("WHAT WE NEED", el("p", { class: "forum-row-meta" }, "You do not edit ", link, " on this site (the forum's needsEditors).")));
+      return section.append(box("What we need", el("p", { class: "forum-row-meta" }, "You do not edit ", link, " on this site (the forum's needsEditors).")));
     }
     const editor = el("div");
-    section.append(box("WHAT WE NEED", el("p", { class: "forum-row-meta" }, "What the team is looking for, on ", link, "."), editor));
+    section.append(box("What we need", el("p", { class: "forum-row-meta" }, "What the team is looking for, on ", link, "."), editor));
     window.H9ForumRender.needsEditor(editor, d, call);
   }
 
@@ -922,21 +922,21 @@
     const d = res.data;
     const link = el("a", { href: new URL("downloads/", root).href, text: "the downloads page" });
     if (!d.canEdit) {
-      return section.append(box("PATCH NOTES", el("p", { class: "forum-row-meta" }, "You do not edit the notes on ", link, " (the forum's patchNotesEditors).")));
+      return section.append(box("Patch notes", el("p", { class: "forum-row-meta" }, "You do not edit the notes on ", link, " (the forum's patchNotesEditors).")));
     }
     const editor = el("div");
-    section.append(box("PATCH NOTES", el("p", { class: "forum-row-meta" }, "What changed in each release, on ", link, "."), editor));
+    section.append(box("Patch notes", el("p", { class: "forum-row-meta" }, "What changed in each release, on ", link, "."), editor));
     window.H9ForumRender.patchNotesEditor(editor, d, call);
   }
 
   // ---- site: which parts of the site are open (h9web's lib/siteflags.js) ----
 
   const SITE_PARTS = [
-    ["downloads", "THE DOWNLOAD AREA", "Closed, the pages grey it out and the server refuses its files."],
-    ["webclient", "THE WEB CLIENT", "Closed, its page and its relay of the game's traffic are refused."],
+    ["downloads", "The download area", "Closed, the pages grey it out and the server refuses its files."],
+    ["webclient", "The web client", "Closed, its page and its relay of the game's traffic are refused."],
     // Last on purpose: this one closes everything, so it should not sit under the cursor on the
     // way to the other two.
-    ["site", "THE WHOLE SITE (MAINTENANCE)", "Closed, every visitor gets the maintenance page and the header leads nowhere. Signing in keeps working and an admin still browses normally, or there would be no way back in."],
+    ["site", "The whole site (maintenance)", "Closed, every visitor gets the maintenance page and the header leads nowhere. Signing in keeps working and an admin still browses normally, or there would be no way back in."],
   ];
 
   async function showSite(section) {
@@ -947,7 +947,7 @@
       const s = res.data[part];
       const note = el("input", { type: "text", maxlength: "200", value: s.note || "", placeholder: "A note visitors see while it is closed (optional)", "aria-label": title + " note" });
       const msg = el("p", { class: "forum-row-meta", text: what });
-      const button = el("button", { type: "button", class: "btn btn-ghost", text: s.enabled ? "CLOSE IT" : "OPEN IT" });
+      const button = el("button", { type: "button", class: "btn btn-ghost", text: s.enabled ? "Close it" : "Open it" });
       button.addEventListener("click", async () => {
         button.disabled = true;
         const r = await call("POST", "admin/site", { part, enabled: !s.enabled, note: note.value });
@@ -957,29 +957,29 @@
           msg.textContent = problem(r);
         }
       });
-      section.append(box(title, el("p", { class: "forum-row-meta", text: s.enabled ? "OPEN" : "CLOSED" }), note, button, msg));
+      section.append(box(title, el("p", { class: "forum-row-meta", text: s.enabled ? "Open" : "Closed" }), note, button, msg));
     }
   }
 
   // ---- levels: the career's Lv 0-99, the ranked servers, the seasons (h9web's modules/presence/compete.js) ----
 
   const LEVEL_FIELDS = [
-    ["matchXp", "XP A MATCH OR DEATHMATCH MAP PLAYED OUT"],
-    ["winXp", "MORE FOR A RATED WIN"],
-    ["killXp", "XP A KILL OF A PROVEN PLAYER"],
-    ["characterXp", "XP A CHARACTER'S NEW LEVEL, TIMES THE LEVEL"],
-    ["kdaMin", "LOWEST KILLS-TO-DEATHS FACTOR"],
-    ["kdaMax", "HIGHEST KILLS-TO-DEATHS FACTOR"],
-    ["eloMultMin", "LOWEST RATING FACTOR"],
-    ["eloMultMax", "HIGHEST RATING FACTOR"],
-    ["xpBase", "THE CURVE: XP FOR LV 2"],
-    ["xpPower", "THE CURVE: ITS STEEPNESS (1 TO 5)"],
+    ["matchXp", "XP a match or deathmatch map played out"],
+    ["winXp", "More for a rated win"],
+    ["killXp", "XP a kill of a proven player"],
+    ["characterXp", "XP a character's new level, times the level"],
+    ["kdaMin", "Lowest kills-to-deaths factor"],
+    ["kdaMax", "Highest kills-to-deaths factor"],
+    ["eloMultMin", "Lowest rating factor"],
+    ["eloMultMax", "Highest rating factor"],
+    ["xpBase", "The curve: XP for lv 2"],
+    ["xpPower", "The curve: its steepness (1 to 5)"],
   ];
 
   async function showLevels(section) {
     const res = await call("GET", "presence/compete/levels");
     section.textContent = "";
-    if (res.status === 404) return section.append(box("LEVELS", el("p", { class: "forum-row-meta", text: "Rated play is not on this site." })));
+    if (res.status === 404) return section.append(box("Levels", el("p", { class: "forum-row-meta", text: "Rated play is not on this site." })));
     if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
     const { settings, defaults } = res.data;
     const zero = el("select", { class: "forum-select", "aria-label": "Lv 0" },
@@ -987,7 +987,7 @@
       el("option", { value: "yes", text: "Show Lv 0 (the default)" }));
     zero.value = settings.showZero ? "yes" : "no";
     const inputs = {};
-    const grid = el("div", { class: "panel-grid" }, field("AN ACCOUNT WITH NO EXPERIENCE", zero));
+    const grid = el("div", { class: "panel-grid" }, field("An account with no experience", zero));
     for (const [k, label] of LEVEL_FIELDS) {
       inputs[k] = input({ value: String(settings[k]), inputmode: "decimal", "aria-label": label });
       grid.append(field(label + " (" + defaults[k] + ")", inputs[k]));
@@ -997,22 +997,22 @@
     const drawEstimate = (e) => {
       estimate.textContent = "";
       if (!e) return;
-      const table = el("table", { class: "panel-table" }, el("tr", null, ["LEVEL", "CAREER XP", "ROUGH HOURS OF ACTIVE PLAY"].map((h) => el("th", { text: h }))));
+      const table = el("table", { class: "panel-table" }, el("tr", null, ["Level", "Career XP", "Rough hours of active play"].map((h) => el("th", { text: h }))));
       for (const x of e.levels) table.append(el("tr", null, ["Lv " + x.level, String(x.xp), x.hours === null ? "-" : String(x.hours)].map((v) => el("td", { text: v }))));
-      estimate.append(el("h3", { class: "forum-section", text: "THE ROAD TO 99, AT THESE SETTINGS" }),
+      estimate.append(el("h3", { class: "forum-section", text: "The road to 99, at these settings" }),
         el("p", { class: "forum-row-meta", text: "A typical active hour: " + e.typical.matches + " matches or deathmatch maps, " + Math.round(e.typical.ratedShare * 100) + "% of them with a result rated on the H9 ladder and " +
           Math.round(e.typical.winShare * 100) + "% of those won, and " + e.typical.kills + " kills of proven players, at a kills-to-deaths factor of 1 and a rating of 1000: about " + e.typical.xpPerHour + " XP an hour." }),
         el("div", { class: "panel-wrap" }, table));
     };
     drawEstimate(res.data.estimate);
-    const save = button("SAVE, AND WORK OUT EVERY LEVEL AGAIN", async () => {
+    const save = button("Save, and work out every level again", async () => {
       const body = { showZero: zero.value === "yes" };
       for (const [k] of LEVEL_FIELDS) body[k] = inputs[k].value.trim();
       const r = await call("POST", "presence/compete/levels", body);
       msg.textContent = r.status === 200 ? "Saved: " + r.data.accounts + " accounts' levels worked out again." : problem(r);
       if (r.status === 200) drawEstimate(r.data.estimate);
     }, "primary");
-    section.append(box("LEVELS",
+    section.append(box("Levels",
       el("p", { class: "forum-row-meta", text: "Every account's badge is its career level, Lv 0 to 99: its overall experience, on top of the compts ELO rating, which stays the skill figure (ELO beside the badge on the forum, on the ladder and in .rank). It shows in game by the name on the scoreboard, on the forum, on profiles and on the ladder, for every account: no privacy switch hides it. An account with no experience is Lv 0, shown unless you say otherwise below." }),
       el("p", { class: "forum-row-meta", text: "Experience: each kill of a proven player, and each match or deathmatch map a proven player plays out (half its rounds and not leaving; on a deathmatch map, there at its end after 5 minutes or more of it) gives (XP a match + more for a win, when the result is rated on the H9 ladder and won) x the player's kills-to-deaths factor x their rating / 1000, each factor kept between its lowest and highest. Bots, bot kills and players whose game proves nothing give nothing; roleplay maps and UNRANKED servers give nothing at all. Lv = 1 + (experience / the XP for Lv 2) ^ (1 / the steepness), from 1 to 99: it only rises, a voided match's experience is taken back, and a season's reset keeps it." }),
       grid, el("div", { class: "panel-actions" }, save), msg, estimate));
@@ -1026,7 +1026,7 @@
   async function serversBox() {
     const r = await call("GET", "presence/compete/servers?all=1");
     const msg = note();
-    const out = box("RANKED SERVERS", el("p", { class: "forum-row-meta", text: "Every enrolled server is ranked: its matches count for its own table, its community's ladder (where the community's staff count it) and the H9 ladder. UNRANKED: from now on, none of its matches count; with VOID PAST MATCHES its matches from the time given are taken back too, one void each." }));
+    const out = box("Ranked servers", el("p", { class: "forum-row-meta", text: "Every enrolled server is ranked: its matches count for its own table, its community's ladder (where the community's staff count it) and the H9 ladder. UNRANKED: from now on, none of its matches count; with VOID PAST MATCHES its matches from the time given are taken back too, one void each." }));
     if (r.status !== 200) {
       out.append(el("p", { class: "forum-error", text: problem(r) }));
       return out;
@@ -1035,7 +1035,7 @@
       out.append(el("p", { class: "forum-row-meta", text: "No server is enrolled yet." }));
       return out;
     }
-    const table = el("table", { class: "panel-table" }, el("tr", null, ["SERVER", "STATE", "LAST MATCH", ""].map((h) => el("th", { text: h }))));
+    const table = el("table", { class: "panel-table" }, el("tr", null, ["Server", "State", "Last match", ""].map((h) => el("th", { text: h }))));
     for (const sv of r.data.servers) {
       const from = input({ type: "date", "aria-label": "Void from" });
       const to = input({ type: "date", "aria-label": "Void to" });
@@ -1051,12 +1051,12 @@
           return;
         }
         const res = await call("POST", "presence/compete/servers/" + encodeURIComponent(sv.serverId), body);
-        if (say(msg, res, unranked ? "UNRANKED" + (res.data && res.data.voided ? ": " + res.data.voided + " matches voided." : ".") : "Ranked again.")) out.replaceWith(await serversBox());
+        if (say(msg, res, unranked ? "Unranked" + (res.data && res.data.voided ? ": " + res.data.voided + " matches voided." : ".") : "Ranked again.")) out.replaceWith(await serversBox());
       };
       const actions = sv.unranked
-        ? el("td", null, button("RANK IT AGAIN", () => set(false, false)))
-        : el("td", null, button("MARK UNRANKED", () => set(true, false), "danger"),
-          el("details", null, el("summary", { text: "AND VOID PAST MATCHES" }), el("div", { class: "panel-actions" }, from, to, typed, button("UNRANKED + VOID", () => set(true, true), "danger"))));
+        ? el("td", null, button("Rank it again", () => set(false, false)))
+        : el("td", null, button("Mark unranked", () => set(true, false), "danger"),
+          el("details", null, el("summary", { text: "And void past matches" }), el("div", { class: "panel-actions" }, from, to, typed, button("Unranked + void", () => set(true, true), "danger"))));
       table.append(el("tr", null, el("td", { text: sv.name }), el("td", { text: sv.unranked ? "UNRANKED since " + when(sv.unrankedAt) : "ranked" }), el("td", { text: when(sv.lastMatch) || "-" }), actions));
     }
     out.append(el("div", { class: "panel-wrap" }, table), msg);
@@ -1071,7 +1071,7 @@
     const cur = res.status === 200 ? res.data.current : null;
     const typed = input({ placeholder: "type RESET", "aria-label": "Type RESET to confirm", autocomplete: "off" });
     const msg = el("p", { class: "forum-row-meta" });
-    const go = button("RESET THE COMPETITIVE SEASON", async () => {
+    const go = button("Reset the competitive season", async () => {
       if (typed.value.trim() !== "RESET") {
         msg.textContent = "Type RESET to confirm.";
         return;
@@ -1082,10 +1082,10 @@
         : problem(r);
       typed.value = "";
     }, "danger");
-    return box("COMPETITIVE SEASON",
+    return box("Competitive season",
       el("p", { class: "forum-row-meta", text: cur ? "Season " + cur.number + ", since " + when(cur.started) + "." : "The season could not be read." }),
       el("p", { class: "forum-row-meta", text: "A reset ends this season: its final standings stay on the ladder as Season " + (cur ? cur.number : "N") + ", and everyone starts the next one unrated, from the normal starting rating. The career levels and their experience stay: they are each account's over every season. h9web copies its database into the data folder's backups first. It cannot be undone from here." }),
-      el("div", { class: "panel-grid" }, field("CONFIRM", typed)), el("div", { class: "panel-actions" }, go), msg,
+      el("div", { class: "panel-grid" }, field("Confirm", typed)), el("div", { class: "panel-actions" }, go), msg,
       seasonOneBox(cur));
   }
 
@@ -1095,20 +1095,20 @@
   function seasonOneBox(cur) {
     const typed = input({ placeholder: "type SEASON 1", "aria-label": "Type SEASON 1 to confirm", autocomplete: "off" });
     const msg = el("p", { class: "forum-row-meta" });
-    const go = button("SET THE SEASONS BACK TO SEASON 1", async () => {
-      if (typed.value.trim() !== "SEASON 1") {
+    const go = button("Set the seasons back to season 1", async () => {
+      if (typed.value.trim() !== "Season 1") {
         msg.textContent = "Type SEASON 1 to confirm.";
         return;
       }
-      const r = await call("POST", "presence/compete/season/restart", { confirm: "SEASON 1" });
+      const r = await call("POST", "presence/compete/season/restart", { confirm: "Season 1" });
       msg.textContent = r.status === 200
         ? "Season " + r.data.was + " is Season 1 now, and the archived seasons are gone. The database was copied first to " + r.data.backup + " (the data folder's backups)."
         : problem(r);
       typed.value = "";
     }, "danger");
-    return el("div", null, el("h3", { class: "forum-section", text: "BACK TO SEASON 1" }),
+    return el("div", null, el("h3", { class: "forum-section", text: "Back to season 1" }),
       el("p", { class: "forum-row-meta", text: "Every archived season goes, with its final standings, and the season under way" + (cur ? " (Season " + cur.number + ")" : "") + " becomes Season 1 from when it started: its tables, the levels and the career experience stay as they are. h9web copies its database into the data folder's backups first. It cannot be undone from here." }),
-      el("div", { class: "panel-grid" }, field("CONFIRM", typed)), el("div", { class: "panel-actions" }, go), msg);
+      el("div", { class: "panel-grid" }, field("Confirm", typed)), el("div", { class: "panel-actions" }, go), msg);
   }
 
   // ---- central admins -----------------------------------------------------------------------------------------
@@ -1137,22 +1137,22 @@
         names.replaceChildren(...r.data.accounts.slice(0, 10).map((x) => el("option", { value: x.username })));
       }, 250);
     });
-    const form = el("form", { class: "panel-actions" }, name, names, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "MAKE CENTRAL ADMIN" }));
+    const form = el("form", { class: "panel-actions" }, name, names, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Make central admin" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const who = name.value.trim();
       if (who) set("PUT", who, { flags: "*" }, who + " is a central admin.");
     });
-    const table = el("table", { class: "panel-table" }, el("tr", null, ["USERNAME", "RIGHTS", "ADDED", ""].map((h) => el("th", { text: h }))));
+    const table = el("table", { class: "panel-table" }, el("tr", null, ["Username", "Rights", "Added", ""].map((h) => el("th", { text: h }))));
     for (const x of res.data.site) table.append(el("tr", null, el("td", { text: x }), el("td", { text: "all" }), el("td", { text: "site admin" }), el("td")));
     for (const x of res.data.admins.filter((a) => !res.data.site.includes(a.username))) {
       table.append(el("tr", null, el("td", { text: x.username }), el("td", { text: x.flags === "*" ? "all" : "letters " + x.flags }),
         el("td", { text: when(x.added) + (x.addedBy ? " by " + x.addedBy : "") }),
-        el("td", null, button("REMOVE", () => {
+        el("td", null, button("Remove", () => {
           if (confirm("Take the central admin rights of " + x.username + " away?")) set("DELETE", x.username, {}, x.username + " is no central admin any more.");
         }, "danger"))));
     }
-    section.append(box("CENTRAL ADMINS",
+    section.append(box("Central admins",
       el("p", { class: "forum-row-meta", text: "They have the roleplay admin commands on every server that uses the central database, and their characters do not die for good. Who is on this list has a CENTRAL ADMIN tag on the forum. A change reaches somebody who is playing within a minute or so. Site admins always have this." }),
       form, msg, el("div", { class: "panel-wrap" }, table)));
   }
@@ -1165,16 +1165,16 @@
     section.textContent = "";
     const q = input({ maxlength: 64, placeholder: "a username (who acted, or was acted on)", "aria-label": "Filter by name" });
     q.value = name;
-    const form = el("form", { class: "panel-actions" }, q, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "FILTER" }));
+    const form = el("form", { class: "panel-actions" }, q, el("button", { type: "submit", class: "btn btn-primary btn-sm", text: "Filter" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       showAudit(section, 1, q.value.trim());
     });
     section.append(form);
     if (res.status !== 200) return section.append(el("p", { class: "forum-error", text: problem(res) }));
-    const table = el("table", { class: "panel-table" }, el("tr", null, ["WHEN", "WHO", "WHAT", "ON", "DETAILS"].map((h) => el("th", { text: h }))));
+    const table = el("table", { class: "panel-table" }, el("tr", null, ["When", "Who", "What", "On", "Details"].map((h) => el("th", { text: h }))));
     for (const e of res.data.entries) table.append(el("tr", null, [when(e.at), e.by || "-", e.action, e.target || "-", [e.subject, e.detail].filter(Boolean).join(DOT) || "-"].map((v) => el("td", { text: v }))));
-    section.append(box("AUDIT LOG (KEPT " + res.data.retentionDays + " DAYS)", el("div", { class: "panel-wrap" }, table)), pagerButtons(res.data, (n) => showAudit(section, n, name)) || "");
+    section.append(box("Audit log (kept " + res.data.retentionDays + " days)", el("div", { class: "panel-wrap" }, table)), pagerButtons(res.data, (n) => showAudit(section, n, name)) || "");
   }
 
   // ---- start -----------------------------------------------------------------------------------------------
@@ -1186,7 +1186,7 @@
       const login = new URL("account/login/", root);
       login.searchParams.set("next", "admin/");
       status.textContent = "";
-      status.append("Sign in first: ", el("a", { href: login.href, text: "SIGN IN" }), ".");
+      status.append("Sign in first: ", el("a", { href: login.href, text: "Sign in" }), ".");
       return;
     }
     if (res.status !== 200) {

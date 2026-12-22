@@ -151,13 +151,13 @@ describe("havoc9.org: the ELO figure beside the career badge", () => {
       h9: { elo: 1102, place: 1, matches: 3, wins: 2, losses: 1, kills: 9, deaths: 4, headshots: 2, assists: null, kd: 2.25 },
     };
     const text = P.renderRank(rank, { name: "Neo" }).textContent;
-    for (const want of ["LV 16", "1.1K ELO", "SEASON 2", "H9 LADDER", "1102", "#1", "2 WON", "1 LOST", "9 / 4", "CAREER XP", "3200"]) {
+    for (const want of ["LV 16", "1.1K ELO", "Season 2", "H9 ladder", "1102", "#1", "2 won", "1 lost", "9 / 4", "Career XP", "3200"]) {
       assert.ok(text.includes(want), want + " in " + text);
     }
     const none = P.renderRank({ season: { number: 1, started: null }, level: 0, rule: "career", xp: 0, h9: null }).textContent;
-    assert.ok(none.includes("LV 0") && none.includes("CAREER XP"), none);
-    assert.ok(!none.includes("ELO") && !none.includes("H9 LADDER"), "no rating yet, no figure: " + none);
-    assert.ok(!none.includes("STRATEGY"), "no Strategy rating, no line: " + none);
+    assert.ok(none.includes("LV 0") && none.includes("Career XP"), none);
+    assert.ok(!none.includes("ELO") && !none.includes("H9 ladder"), "no rating yet, no figure: " + none);
+    assert.ok(!none.includes("Strategy"), "no Strategy rating, no line: " + none);
   });
 
   test("the RANK block's STRATEGY line: the H9 ladder's Strategy rating, place and record, beside the MATCH one", () => {
@@ -166,7 +166,7 @@ describe("havoc9.org: the ELO figure beside the career badge", () => {
       strategy: { elo: 1170, place: 3, matches: 2, wins: 2, losses: 0, kills: 4, deaths: 1, headshots: 0, assists: null, kd: 4 },
     };
     const text = P.renderRank(rank, { name: "Neo" }).textContent;
-    for (const want of ["STRATEGY", "1170", "#3", "2 WON", "0 LOST"]) assert.ok(text.includes(want), want + " in " + text);
+    for (const want of ["Strategy", "1170", "#3", "2 won", "0 lost"]) assert.ok(text.includes(want), want + " in " + text);
   });
 });
 
@@ -181,7 +181,7 @@ describe("havoc9.org: the admin panel's account page", () => {
     const inserts = body.match(/panel\.insertBefore\([^;]*\);/g) || [];
     assert.equal(inserts.length, 4, inserts.join(" "));
     for (const s of inserts) assert.ok(s.endsWith(", trailHead);"), s);
-    assert.match(body, /const trailHead = el\("h3", \{ class: "forum-section", text: "ITS AUDIT TRAIL" \}\);/);
+    assert.match(body, /const trailHead = el\("h3", \{ class: "forum-section", text: "Its audit trail" \}\);/);
     assert.match(body, /panel\.append\(trailHead, /);
   });
 });
@@ -225,11 +225,11 @@ describe("havoc9.org: the ladder page shows Strategy", () => {
       },
       "/servers": { servers: [] },
     });
-    for (const want of ["Strategy", "STRATEGY: rated when each side has 4 proven players", "5 / 4", "ZONES", "BUILDINGS", "COMMANDED", "16 MIN",
+    for (const want of ["Strategy", "STRATEGY: rated when each side has 4 proven players", "5 / 4", "Zones", "Buildings", "Commanded", "16 min",
       "12 bots on this side: not rated", "8 bots on this side: not rated"]) {
       assert.ok(text.includes(want), want + " in " + text);
     }
-    assert.ok(!text.includes("ROUNDS"), "a Strategy match shows time, not rounds");
+    assert.ok(!text.includes("Rounds"), "a Strategy match shows time, not rounds");
   });
 
   test("the STRATEGY table is a tab of its own, read with &ladder=strategy, with its wins and losses", async () => {
@@ -242,6 +242,6 @@ describe("havoc9.org: the ladder page shows Strategy", () => {
       "/seasons": { current: { number: 1, started: null, ended: null }, past: [] },
     });
     assert.ok(asked.some((a) => a.startsWith("board?") && a.includes("ladder=strategy")), asked.join(" "));
-    for (const want of ["MATCH", "STRATEGY", "DEATHMATCH", "THE H9 LADDER", "STRATEGY is its own rating", "1101", "1 / 0"]) assert.ok(text.includes(want), want + " in " + text);
+    for (const want of ["Match", "Strategy", "Deathmatch", "The H9 ladder", "STRATEGY is its own rating", "1101", "1 / 0"]) assert.ok(text.includes(want), want + " in " + text);
   });
 });

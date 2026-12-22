@@ -5,13 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- frames only over https: a server's splash MOTD page (client.js, motdOverlay) -->
   <meta http-equiv="Content-Security-Policy" content="frame-src https:">
-  <title>Web client -- havoc9</title>
+  <title>Web client · HAVOC 9</title>
   <meta name="description" content="HAVOC 9 in the browser: the H9XASH web client">
   <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../assets/fonts/fonts.css">
+  <link rel="stylesheet" href="../styles.css?v=1222">
   <style>
     /* The game, over the whole window and above the site's scanlines and vignette. */
     .webclient-stage {
@@ -130,9 +128,9 @@
 
       <div class="placeholder-box">
         <img src="../h9helmet_glitch.gif" alt="Havoc9" class="placeholder-logo">
-        <h2 id="webclientTitle">In preparation</h2>
-        <p id="webclientText">HAVOC 9 in your browser is being prepared. The H9XASH engine and the game's own client still have to be built for WebAssembly; this page starts the game as soon as they are published here.</p>
-        <p class="dim" id="webclientDetail">Until then, play with the native H9XASH client.</p>
+        <h2 id="webclientTitle">Getting the game ready</h2>
+        <p id="webclientText">If this stays here, the web client is being updated. It looks again by itself.</p>
+        <p class="dim" id="webclientDetail">You can play with the downloaded game meanwhile.</p>
         <noscript><p class="dim">The web client needs JavaScript.</p></noscript>
         <div class="hero-cta" id="webclientActions" style="margin-top: 2rem;">
           <a href="../downloads/index.html" class="btn btn-primary">Get the client</a>
@@ -215,10 +213,10 @@
     </div>
   </div>
 
-  <script src="../script.js?v=1221"></script>
-  <script src="../assets/account.js?v=1221"></script>
-  <script src="./auth.js"></script>
-  <script src="./canvas.js"></script>
-  <script src="./client.js"></script>
+  <script src="../script.js?v=1222"></script>
+  <script src="../assets/account.js?v=1222"></script>
+  <script src="./auth.js?v=1222"></script>
+  <script src="./canvas.js?v=1222"></script>
+  <script src="./client.js?v=1222"></script>
 </body>
 </html>

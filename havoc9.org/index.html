@@ -4,26 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HAVOC 9</title>
-  <meta name="description" content="HAVOC9 — A highly modified The Specialists 3.0. Strategy, siege, team elimination, roleplay, adventure, team deathmatch, deathmatch, capture the uplink, wave survival, mech warrior, assault, capture the flag, race and rally, entmod.">
+  <meta name="description" content="A heavily modified The Specialists 3.0. Command an army in Strategy, go your own way in Roleplay, explore in Adventure, or pick from eleven more modes.">
   <!-- link preview (Open Graph) -->
-  <meta property="og:site_name" content="HAVOC 9">
+  <meta property="og:site_name" content="havoc9.org">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://havoc9.org/">
-  <meta property="og:title" content="HAVOC 9">
-  <meta property="og:description" content="HAVOC9 — A highly modified The Specialists 3.0. Strategy, siege, team elimination, roleplay, adventure, team deathmatch, deathmatch, capture the uplink, wave survival, mech warrior, assault, capture the flag, race and rally, entmod.">
-  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg?v=2">
+  <meta property="og:title" content="HAVOC 9: The Specialists 3.0, heavily modified">
+  <meta property="og:description" content="Command an army in Strategy, go your own way in Roleplay, explore in Adventure, or pick from eleven more modes.">
+  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="HAVOC 9: The Specialists 3.0, heavily modified">
+  <meta property="og:image:alt" content="HAVOC 9: play free, right in your browser">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg?v=2">
-  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg?v=2">
+  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg?v=3">
   <meta property="og:image:type" content="image/jpeg">
   <meta name="theme-color" content="#ff4d00">
   <link rel="icon" type="image/gif" href="./h9helmet_glitch.gif">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="./styles.css?v=1221">
-  <link rel="stylesheet" href="assets/home.css?v=1221">
+  <link rel="stylesheet" href="./styles.css?v=1222">
+  <link rel="stylesheet" href="assets/home.css?v=1222">
 </head>
 <body>
   <nav class="nav" id="nav">
@@ -96,8 +96,8 @@ const $=i=>document.getElementById(i),L=$("list");
 function show(m,b){for(const x of L.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);$("pic").src=m[1];$("name").textContent=m[0];$("text").replaceChildren(...m[2].split(/(?<=[.!?])\s+/).map(t=>{const e=document.createElement("span");e.className="ln";e.textContent=t;return e}));$("facts").replaceChildren(...Object.entries(m[3]).map(([k,v])=>{const d=document.createElement("div"),t=document.createElement("dt"),e=document.createElement("dd");t.textContent=k;e.textContent=v;d.append(t,e);return d}))}
 let first;for(const [g,ms] of G){const d=document.createElement("div");d.className="grp";const h=document.createElement("h3");h.textContent=g;d.append(h);for(const m of ms){const b=document.createElement("button");b.textContent=m[0];b.onclick=()=>show(m,b);d.append(b);first??=[m,b]}L.append(d)}
 show(...first);}</script>
-  <script src="./script.js?v=1221"></script>
-  <script src="./assets/account.js?v=1221"></script>
-  <script src="./assets/presence.js"></script>
+  <script src="./script.js?v=1222"></script>
+  <script src="./assets/account.js?v=1222"></script>
+  <script src="./assets/presence.js?v=1222"></script>
 </body>
 </html>

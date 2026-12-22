@@ -138,7 +138,7 @@
       $("fLastLogin").textContent = day(a.lastLogin, true);
       shortPlayerId = a.playerIdShort + "...";
       $("fPlayerId").textContent = shortPlayerId;
-      $("playerIdShow").textContent = "SHOW";
+      $("playerIdShow").textContent = "Show";
       $("fSessions").textContent = a.sessions + (a.sessions === 1 ? " browser" : " browsers");
       $("pwUsername").value = a.username;
       const box = $("serverIds");
@@ -179,15 +179,15 @@
     }
 
     $("playerIdShow").addEventListener("click", async () => {
-      if ($("playerIdShow").textContent === "HIDE") {
+      if ($("playerIdShow").textContent === "Hide") {
         $("fPlayerId").textContent = shortPlayerId;
-        $("playerIdShow").textContent = "SHOW";
+        $("playerIdShow").textContent = "Show";
         return;
       }
       const id = await fullPlayerId();
       if (!id) return;
       $("fPlayerId").textContent = id;
-      $("playerIdShow").textContent = "HIDE";
+      $("playerIdShow").textContent = "Hide";
     });
 
     $("playerIdCopy").addEventListener("click", async () => {
@@ -271,7 +271,7 @@
         const revoke = document.createElement("button");
         revoke.type = "button";
         revoke.className = "account-mini";
-        revoke.textContent = "REVOKE";
+        revoke.textContent = "Revoke";
         revoke.addEventListener("click", async () => {
           $("linkedError").textContent = "";
           if (!window.confirm("Revoke " + g.label + ", linked " + day(g.linked) + "? It finds out the next time it starts, and gets an id of its own again.")) return;

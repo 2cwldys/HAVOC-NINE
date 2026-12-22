@@ -117,13 +117,13 @@
     line.appendChild(document.createTextNode(")"));
     codeBox.appendChild(line);
     codeBox.appendChild(node("p", "p2p-code-text", "It joins the game for you, or prints the one line to type in the game's console." + (data.password ? " This game has a password: ask its host." : "")));
-    var copy = node("button", "btn btn-ghost p2p-join", "COPY CODE");
+    var copy = node("button", "btn btn-ghost p2p-join", "Copy code");
     copy.type = "button";
     copy.addEventListener("click", function () {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(data.code).then(function () { copy.textContent = "COPIED"; }, function () { copy.textContent = "SELECT THE CODE ABOVE"; });
+        navigator.clipboard.writeText(data.code).then(function () { copy.textContent = "Copied"; }, function () { copy.textContent = "Select the code above"; });
       } else {
-        copy.textContent = "SELECT THE CODE ABOVE";
+        copy.textContent = "Select the code above";
       }
     });
     codeBox.appendChild(copy);
@@ -145,7 +145,7 @@
     }).then(function (res) {
       button.disabled = false;
       if (res.status === 200 && res.data && res.data.code) return showCode(s, res.data);
-      if (res.status === 401) return say("This game needs a havoc9.org account. Sign in, then press JOIN again.", { text: "SIGN IN", href: "../account/login/index.html" });
+      if (res.status === 401) return say("This game needs a havoc9.org account. Sign in, then press JOIN again.", { text: "Sign in", href: "../account/login/index.html" });
       if (res.status === 429) return say("Slow down: try again in " + (res.retry || 60) + " seconds.");
       if (res.status === 404) { say("This game is not taking guests right now: it may have closed, or be full."); return refresh(); }
       say("The invite could not be made just now. Try again in a moment.");

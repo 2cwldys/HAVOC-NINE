@@ -115,7 +115,7 @@
       return;
     }
     if (!webgl2()) {
-      say("WEBGL 2 NEEDED", "This browser cannot draw the game: it offers no WebGL 2.",
+      say("WebGL 2 needed", "This browser cannot draw the game: it offers no WebGL 2.",
         "Use a current Chrome, Edge or Firefox with hardware acceleration turned on.");
       return;
     }
@@ -152,14 +152,14 @@
   // as soon as the game is up.
   function offer() {
     const servers = (settings.servers || []).filter((s) => s && s.address);
-    say("PLAY IN YOUR BROWSER", "HAVOC 9 runs in this tab: no download, no install. Find a server in the game's menu, as in H9XASH.",
+    say("Play in your browser", "HAVOC 9 runs in this tab: no download, no install. Find a server in the game's menu, as in H9XASH.",
       "The first start fetches the game files it needs and takes a while; the browser keeps them for the next.");
     const box = $("webclientActions");
     box.textContent = "";
     const play = document.createElement("button");
     play.type = "button";
     play.className = "btn btn-primary";
-    play.textContent = "PLAY";
+    play.textContent = "Play";
     play.addEventListener("click", () => launch(null));
     box.appendChild(play);
     if (!servers.length) return;
@@ -1129,7 +1129,7 @@
       row.appendChild(el("p", "", "Open this address in a new tab?"));
       row.appendChild(el("p", "motd-site", "Site: " + url.hostname));
       row.appendChild(el("p", "motd-url", url.href));
-      const go = el("a", "btn btn-primary", "OPEN IN NEW TAB");
+      const go = el("a", "btn btn-primary", "Open in new tab");
       go.href = url.href;
       go.target = "_blank";
       go.rel = "noopener noreferrer";
@@ -1137,7 +1137,7 @@
       go.addEventListener("click", () => setTimeout(() => row.replaceWith(foot), 0));
       const actions = el("div", "motd-actions");
       actions.appendChild(go);
-      actions.appendChild(button("CANCEL", "btn-ghost", () => row.replaceWith(foot)));
+      actions.appendChild(button("Cancel", "btn-ghost", () => row.replaceWith(foot)));
       row.appendChild(actions);
       foot.replaceWith(row);
       go.focus();
@@ -1163,7 +1163,7 @@
       titles.appendChild(el("div", "motd-title", String(m.title || "") || "Message of the day"));
       titles.appendChild(el("div", "motd-source", isPage ? "Web page at " + page.hostname : "Picture from " + pic.hostname));
       head.appendChild(titles);
-      head.appendChild(button("CLOSE (ESC)", "btn-ghost", close));
+      head.appendChild(button("Close (esc)", "btn-ghost", close));
       const body = el("div", "motd-body");
       const foot = el("div", "motd-actions");
       if (page) foot.appendChild(button((isPage ? "OPEN IN NEW TAB (" : "OPEN PAGE (") + page.hostname + ")", "btn-ghost", () => confirmRow(foot, page)));
