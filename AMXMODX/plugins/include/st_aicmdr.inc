@@ -213,13 +213,17 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
  */
 stock bool:StAi_ForceWave(waiting, living, spare, danger, bool:attacking)
 {
-	if (spare < 0 || waiting < 5)
+	if (spare < 0 || waiting < 3 || (waiting < 5 && spare < 8000))
 	{
 		return false;
 	}
 	if (spare >= 4000 && waiting * 3 >= living)
 	{
 		return true;     // credits lie about: a third of the living is worth it
+	}
+	if (spare >= 8000 && attacking)
+	{
+		return true;     // so many that they are worth less than the half minute
 	}
 	if (waiting * 2 < living)
 	{
@@ -337,6 +341,70 @@ stock StAi_NeedForce(kind, foes, fails, aggr, available)
 }
 
 /**
+ * Whether a man who rides in an AI's vehicle gets out now.
+ *   stage     the operation's (his is whether he belongs to it)     away    the vehicle's way to the target      still   seconds it stands
+ *   driver    somebody is at its wheel                          mending it goes back for repairs
+ */
+stock bool:StAi_GetsOut(stage, bool:his, away, still, bool:driver, bool:mending)
+{
+	if (!driver || mending)
+	{
+		return true;
+	}
+	if (!his || stage != ST_AIO_GO)
+	{
+		return false;    // it rides on: the next attack is a drive away
+	}
+	if (away <= 1800)
+	{
+		return true;
+	}
+	return still >= 12;    // it got no farther: on foot from here
+}
+
+/// Whether the gunner gets out to put a track back: off how many are off, foes how many enemies are near. With both off it goes nowhere anyway.
+stock bool:StAi_MendsTrack(off, foes)
+{
+	if (off >= 2)
+	{
+		return foes < 6;
+	}
+	return off > 0 && foes <= 0;
+}
+
+/// How many more men a vehicle at the base takes along: an APC's free seats, two of them kept for people, nobody for another one.
+stock StAi_Riders(bool:apc, taken)
+{
+	if (!apc)
+	{
+		return 0;
+	}
+	return StAi_Max(4 - taken, 0);
+}
+
+/**
+ * Whether a man or a vehicle that is not in the running operation joins it: while the group gathers, and after it went (those who came
+ * back in a respawn wave, a vehicle just built). Not in its last half minute: the way there takes longer.
+ *   waited     seconds in this stage     vehicle    it drives, so it is there sooner
+ */
+stock bool:StAi_Joins(stage, waited, bool:vehicle)
+{
+	if (stage == ST_AIO_GATHER)
+	{
+		return true;
+	}
+	if (stage != ST_AIO_GO)
+	{
+		return false;
+	}
+	if (vehicle)
+	{
+		return waited < 210;
+	}
+	return waited < 150;
+}
+
+/**
  * The next stage of an operation.
  *   have      its force now             near     of it, at the rally point (GATHER) or the flank at its own point (SPLIT)
  *   start     its force as it went      need     what it was to have
@@ -445,10 +513,21 @@ stock StAi_ReserveSize(n, danger, aggr)
 	return r;
 }
 
-/// How many RCBots stay with their own plan (they build, clear and capture by themselves): a third.
-stock StAi_FreeSize(bots)
+/// How many RCBots stay with their own plan (they build, clear and capture by themselves): a third, a sixth when credits lie about (StAi_Rich):
+/// then the towers guard the base and the attacks are bigger.
+stock StAi_FreeSize(bots, rich)
 {
+	if (rich > 0)
+	{
+		return (bots + 5) / 6;
+	}
 	return (bots + 2) / 3;
+}
+
+/// st_ai_aggression for a side with so many credits lying about (StAi_Rich): it goes for the enemy's base sooner and keeps fewer men back.
+stock StAi_Push(aggr, rich)
+{
+	return StAi_Min(aggr + rich * 25, 100);
 }
 
 /// The free ground between two things (squares: their middles and half their sizes), as a vehicle needs it to drive between them. Less than 0:

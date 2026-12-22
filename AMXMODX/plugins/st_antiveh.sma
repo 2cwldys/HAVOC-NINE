@@ -176,6 +176,21 @@ bool:at_armory(id)
 	return false;
 }
 
+/// The launcher shares its rounds with the Barrett (the reserve is by caliber): mp.dll refuses it then, so nothing is charged.
+bool:has_barrett(id)
+{
+	new list[32], num = 0;
+	get_user_weapons(id, list, num);
+	for (new i = 0; i < num; i++)
+	{
+		if (list[i] == TSW_M82A1)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool:has_launcher(id)
 {
 	new list[32], num = 0;
@@ -243,6 +258,11 @@ take(id, what)
 	if (why != ST_AV_OK)
 	{
 		client_print(id, print_center, "%s", text[why]);
+		return;
+	}
+	if (what == ST_AV_ROCKET && !g_light[id] && has_barrett(id))
+	{
+		client_print(id, print_center, "Drop the Barrett first: it takes the launcher's rounds.");
 		return;
 	}
 	new cost = price(id, what);

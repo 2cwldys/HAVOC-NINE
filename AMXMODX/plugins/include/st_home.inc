@@ -33,6 +33,7 @@ stock St_HomeNeed(side, settled, bool:alive, bool:still, near)
 }
 
 #define ST_STUCK_BACK 300.0  // units: a last free place further off than this is another place, and is not used
+#define ST_STUCK_RINGS 6     // the furthest ring a rescue that did not help begins at
 #define ST_STUCK_AT   6      // half seconds inside something, without getting anywhere, before he is put beside it
 
 /// Whether a living player is looked at at all: walks: on foot with a solid body; not seated, not in the command view, not held.
@@ -49,6 +50,24 @@ stock St_StuckStep(count, bool:inside, bool:moved)
 		return 0;
 	}
 	return count + 1;
+}
+
+/**
+ * How far out the next rescue looks (rings of 56 units; 0: where that player last stood free will do). The same place again within half a
+ * minute: that free place was no more than a hair away from what holds the player, so each time it is a step further.
+ *   last   the rescue before looked so far     again   it was here, a moment ago
+ */
+stock St_StuckRing(last, bool:again)
+{
+	if (!again)
+	{
+		return 0;
+	}
+	if (last >= ST_STUCK_RINGS)
+	{
+		return ST_STUCK_RINGS;
+	}
+	return last + 1;
 }
 
 /// What stays of "settled": nothing without a side, nothing after a death before play (the next body is looked at again).
