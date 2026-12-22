@@ -657,10 +657,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_bots
 
-`src/st_bots.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+`src/st_bots.sma`. Config: `ts_strategy.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_bot_classes` | `1` | each side's bots are a mix of classes within st_class_limits, people first; 0: all as tsm_bot_class says |
 | `st_bots` | `63` | (h9_st_ maps) bots the server is filled with, slots allowing: one leaves as each person joins; -1 leaves tsm_bots alone |
 | `st_bots_free` | `1` | slots kept empty for people to join |
 | `st_bots_join_gap` | `0.2` | seconds between bots put on their sides; 0: the match mode's own |
@@ -2942,4 +2943,11 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_travel_wait` | `30` | 30 seconds before an exit asks again after a no | `msscript/src/plugin/travel.cpp` |
 | `msscript_uniform_got` | (empty) | ARP_Uniforms' answer to arp_h9_uniform_of (UniformOf) | `msscript/src/plugin/charwindow.cpp` |
 | `msscript_wear` | `100` | how many full clips a gun fires from new to broken; 0: nothing wears (only with the inventory shared with Apollo RP) | `msscript/src/plugin/equip.cpp` |
+| `st_soldier_crowd` | `-1` | so many shoot at one person their best, the rest half as well; 0 all (-1: skill's) | `msscript/src/plugin/guards.cpp` |
+| `st_soldier_damage` | `-1` | times arp_h9_guard_damage, on a person (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
+| `st_soldier_far` | `-1` | and at 1600 units (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
+| `st_soldier_near` | `-1` | percent of their rounds that hit a person within 300 units (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
+| `st_soldier_react` | `-1` | seconds from seeing a person to the first round, up to 0.4 more (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
+| `st_soldier_skill` | `1` | how well msscript's soldiers shoot at people on a Strategy map: 1 easy, 2 the middle, 3 as in Apollo RP (STRATEGY 14.8) | `msscript/src/plugin/guards.cpp` |
+| `st_soldier_steady` | `-1` | seconds until a soldier aims its best (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
 
