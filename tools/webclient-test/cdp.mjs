@@ -40,7 +40,7 @@ export async function launch({ browser, profile, port = 9444, size = "1280,800",
     ...(headless ? ["--headless=new"] : []),
     // --disable-extensions: the browser's own add-ons (a Discord presence extension among them) run scripts in the page, throw errors of
     // their own into the test's exception list and draw popups over its screenshots
-    `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+    `--remote-debugging-port=${port}`, `--user-data-dir=${path.resolve(profile)}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions",
     "--autoplay-policy=no-user-gesture-required", `--window-size=${size}`,
     // the tests judge pictures and the engine's own account of itself, and a test run is heard through the speakers of the PC it runs
     // on: silent unless H9_TEST_SOUND is set (the audio backend's own checks)
