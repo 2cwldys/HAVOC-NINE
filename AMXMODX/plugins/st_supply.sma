@@ -219,7 +219,7 @@ public plugin_cfg()
 
 bool:good_side(side)
 {
-	return side == 1 || side == 2;
+	return St_IsSide(side);
 }
 
 /* ---- the places -------------------------------------------------------------------------------------------------- */
@@ -1947,7 +1947,7 @@ bool:enemy_by(side, const Float:at[3], Float:reach, bool:sight)
 {
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
-		if (!is_user_alive(id) || pev(id, pev_team) != 3 - side)
+		if (!is_user_alive(id) || !St_IsFoe(side, pev(id, pev_team)))
 		{
 			continue;
 		}
