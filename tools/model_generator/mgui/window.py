@@ -327,7 +327,8 @@ class Window:
         back = ([l for l in lines if l.startswith("backdrop:")] or [""])[-1]
         guess = ([l for l in lines if l.startswith("guessed:")] or [""])[-1]
         self.lbl_back.config(text=back + ("\n" + guess if guess else ""), fg=BAD if "LEFT" in back or "NOT CHECKED" in back else MUTED if guess else GOOD)
-        self.status.set("Made." if code == 0 else "The make failed or a check failed (see the log).")
+        loop = next((l for l in lines if l.startswith(("STILL BROKEN", "STILL UNKNOWN"))), "")
+        self.status.set("The make failed or a check failed (see the log)." if code else (loop + " (the places: see the log)")[:200] if loop else "Made.")
         self.show_model("sides")
 
     # ---- 4 ------------------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
     h9modelgen.py make PICTURE [PICTURE ...] --out DIR [--name NAME] [--views front,front-right,right,back,back-right]
                   [--shape carve|triposr|blender|auto] [--weights makehuman|auto] [--from-blend NAME.blend] [--blender EXE]
                   [--triangles 2000] [--size 512] [--voxels 160] [--donor X.mdl] [--game TS_DIR] [--pose match]
-                  [--no-mdl] [--no-repair] [--no-even-light] [--fill mirror|surface] [--dither] [--no-check-pictures] [--no-preview] [--quiet]
+                  [--no-mdl] [--no-mend] [--loop-steps N] [--loop-minutes M] [--no-repair] [--no-even-light] [--fill mirror|surface] [--dither] [--no-check-pictures] [--no-preview] [--quiet]
 
 Exit code 0: it worked (and SMAK's check passed); 1: the job failed or the check failed; 2: the command line was wrong.
 ASCII only.
@@ -69,6 +69,11 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-parts", action="store_true", help="no part outlines (the arms are not parted along them)")
     ap.add_argument("--no-compare", action="store_true", help="with TripoSR, do not make the carving-only model beside it")
     ap.add_argument("--no-shaping", action="store_true", help="no shaping of the carved body (mirror trim, rounded cross-sections)")
+    ap.add_argument("--no-mend", action="store_true", help="no mend in Blender after the self-repair (rings of points cut where the "
+                                                            "joints bend; done by itself when Blender is found, kept only when better)")
+    ap.add_argument("--loop-steps", type=int, default=None, metavar="N", help="the repair loop: at most this many steps (default 40; 0: no loop). "
+                    "What is broken is mended place by place, each step kept only when better, until nothing is over the limits")
+    ap.add_argument("--loop-minutes", type=float, default=None, metavar="M", help="... and at most this many minutes (default 3)")
     ap.add_argument("--no-repair", action="store_true", help="no self-repair of the mesh, the rig and the texture (on by default)")
     ap.add_argument("--dither", action="store_true", help="dither the 256 colour texture")
     ap.add_argument("--no-check-pictures", action="store_true", help="do not write NAME_check")
@@ -102,7 +107,8 @@ def main(argv=None) -> int:
                     repair=not a.no_repair, shaping=not a.no_shaping, shape=a.shape, compare=not a.no_compare, device=a.device,
                     part_outlines=not a.no_parts, parts_dir=a.parts, blender=a.blender,
                     weights=a.weights, from_blend=a.from_blend,
-                    export_blend=a.blend, polish=a.polish, focus=a.focus)
+                    export_blend=a.blend, polish=a.polish, focus=a.focus, mend=not a.no_mend, loop_steps=a.loop_steps,
+                    loop_minutes=a.loop_minutes)
     except Exception as e:  # noqa: BLE001
         if os.environ.get("H9MODELGEN_TRACE"):
             raise
@@ -127,6 +133,15 @@ def main(argv=None) -> int:
         print("self-repair: before %s" % RP.line(r["repair"]["before"]))
         print("self-repair: after  %s" % RP.line(r["repair"]["after"]))
         print("self-repair kept: %s" % (", ".join(n for n, k, _ in r["repair"]["tried"] if k) or "nothing"))
+    md = r.get("mend")
+    if md:
+        g = md.get("rings") or {}
+        print("mend in Blender: %s" % ("%s: deformation over every animation %.3f -> %.3f" % (g["plan"], g["before"], g["after"]) if md["kept"]
+                                       else "nothing kept (%s)" % (md.get("why") or "no plan was better")))
+    if r.get("loop"):
+        from mg import heal as HL
+        lp = r["loop"]
+        print("\n".join(HL.words(lp)) if not lp.get("failed") else "STILL UNKNOWN whether anything is broken: the repair loop failed (%s)" % lp["failed"])
     from mg import checks as CK
     for l in CK.matte_lines(r["views"]):
         print(l)

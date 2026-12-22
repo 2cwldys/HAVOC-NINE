@@ -54,7 +54,8 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
          mdl: bool = True, even_light: bool = True, fill: str = "mirror", check_pictures: bool = True, dither: bool = False,
          preview: bool = True, log=print, repair: bool = True, shaping: bool = True, shape: str = "carve",
          compare: bool = True, device: str = "auto", part_outlines: bool = True, parts_dir: str | None = None,
-         blender: str | None = None, weights: str = "makehuman", from_blend: str | None = None, export_blend: bool | None = None, polish: float = 0.0, focus: str = "") -> dict:
+         blender: str | None = None, weights: str = "makehuman", from_blend: str | None = None, export_blend: bool | None = None, polish: float = 0.0, focus: str = "",
+         mend: bool = True, loop_steps: int | None = None, loop_minutes: float | None = None) -> dict:
     """from_blend: a NAME.blend this make wrote before, fixed by hand (h9modelgen finish): its mesh and weights are taken as they
     are (the pictures still give the paint); the shape is blender."""
     t0 = time.time()
@@ -183,6 +184,11 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             if polish > 0:
                 from mg import polish as PO
                 bound, r["polish"] = PO.run(made, bound, log, polish, fl)
+            rr["after"] = RP.rescore(rr["after"], made, bound)
+            if mend and rr["after"].vparts is not None:
+                made, bound = _mend(r, rr, made, bound, sk, vs, triangles, out, name, blender, fl, log)
+                if loop_steps != 0:
+                    made, bound = _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, loop_steps, loop_minutes, log)
         for n in bound.notes:
             log("  " + n)
         if export_blend is None:                       # by default: when Blender is there (the model folder, BLENDER_PATH, installed)
@@ -190,6 +196,13 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             export_blend = BL.find(blender) is not None
         if export_blend:
             from mg import hullblend as HB
+            if repair:                             # what `mend` and `finish NAME.blend` need later (mg/touch.py)
+                from mg import touch as TC
+                try:
+                    TC.save(out, name, made, bound, rr["after"], skeleton, vs, triangles)
+                    files["state"] = os.path.join(TC.folder(out, name), "state.npz")
+                except OSError as e:
+                    log("state: not written (%s)" % e)
             try:
                 files["blend"] = HB.export(made, bound, sk, out, name, blender, log)
                 log("blend: %s (the made mesh with its bones, for hand fixes: h9modelgen finish)" % files["blend"])
@@ -260,13 +273,68 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
     r["guessed"] = DP.line(vs)
     if r["guessed"]:
         log(r["guessed"])
+    if r.get("loop") and r["loop"].get("broken") and preview and "state" in files:
+        from mg import heal as HL
+        try:
+            for p in HL.pictures(r["loop"], out, name):
+                log("still broken: %s" % p)
+        except Exception as e:  # noqa: BLE001
+            log("no picture of the broken places (%s)" % str(e).splitlines()[0][:160])
     rp = os.path.join(out, name + "_report.json")
     with open(rp, "w", encoding="ascii") as f:
         json.dump(report(r), f, indent=1)
     files["report"] = rp
     r["seconds"] = time.time() - t0
-    log("done in %.1f s" % r["seconds"])
+    broken = r.get("loop") and not r["loop"]["repaired"]
+    log("%s in %.1f s" % ("made, but NOT FINISHED: see what is still broken above," if broken else "done", r["seconds"]))
     return r
+
+
+def _mend(r, rr, made, bound, sk, vs, triangles, out, name, blender, focus, log):
+    """The mend in Blender (mg/blmend.py), when Blender is there: (made, bound), better or as they were. Never fails a make."""
+    from mg import blender as BL
+    from mg import blmend as BLM
+    from mg import repair as RP
+    if BL.find(blender) is None:
+        log("mend: skipped, no Blender found (the self-repair's own mesh stays)")
+        r["mend"] = {"kept": False, "why": "no Blender"}
+        return made, bound
+    try:
+        made2, bound2, vp, r["mend"] = BLM.run(made, bound, vs, rr["after"], triangles, out, name, blender, log, focus)
+    except Exception as e:  # noqa: BLE001  (an extra: without it the self-repair's own mesh stays)
+        log("mend: skipped (%s)" % str(e).splitlines()[0][:200])
+        r["mend"] = {"kept": False, "why": str(e).splitlines()[0][:200]}
+        return made, bound
+    if r["mend"]["kept"]:
+        st = RP.rescore(rr["after"], made2, bound2, vp)
+        st = RP.clean_backdrop(st, vs, rr["tried"], log)
+        rr["after"] = st
+        made, bound = st.made, st.bound
+    return made, bound
+
+
+def _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, steps, minutes, log):
+    """The repair loop (mg/heal.py): what is still broken mended place by place, or named. (made, bound), better or as they were; the model
+    as it was before the loop is kept (undo). Never fails a make."""
+    from mg import heal as HL
+    from mg import repair as RP
+    from mg import touch as TC
+    w = TC.Work(made, bound, rr["after"].vparts, vs, triangles, out, name, blender)
+    try:
+        w2, r["loop"] = HL.run(w, HL.STEPS if steps is None else steps, HL.MINUTES if minutes is None else minutes, log)
+        if r["loop"]["kept"]:
+            TC.write(w, skeleton, lambda m: None, blend=False)
+            TC._keep(out, name)
+            log("repair loop: the model before it is kept in %s" % TC._undo_dirs(out, name)[0][-1])
+    except Exception as e:  # noqa: BLE001  (an extra: without it the model stays as it was, and says it was not looked at)
+        log("repair loop: stopped by a fault of its own, nothing changed (%s)" % str(e).splitlines()[0][:200])
+        r["loop"] = {"repaired": False, "kept": 0, "broken": [], "failed": str(e).splitlines()[0][:200]}
+        return made, bound
+    if w2 is not w:
+        st = RP.rescore(rr["after"], w2.made, w2.bound, w2.vparts)
+        rr["after"] = st = RP.clean_backdrop(st, vs, rr["tried"], log)
+        return st.made, st.bound
+    return made, bound
 
 
 def outlines_only(pictures: list, out: str, name: str | None = None, views: list | None = None, game: str | None = None,
@@ -413,6 +481,8 @@ def report(r: dict) -> dict:
                       "worst": r["shaping"]["after"]["worst"]}},
         "self_repair": None,
         "checks": r.get("checks"),
+        "mend": r.get("mend"),
+        "repair_loop": r.get("loop"),
         "guessed": r.get("guessed") or None,
         "shape": r.get("shape"),
         "triposr": r.get("triposr"),

@@ -62,6 +62,7 @@ class Carved:
     legs: list | None = None     # depth.py: [(points, triangles)] of legs that stand in a long coat as pieces of their own, in the pictures' voxels
     depths: dict | None = None   # body.arm_depths: per arm (front's y, back's y) at each height of its seam, in the pictures' voxels
     hands: dict | None = None    # hand.fit: the built hands per side, in the pictures' voxels like the seams
+    worn: dict | None = None     # worn.find: a thing on the back (a tank, a pack), in the pictures' voxels
     seams: list | None = None    # body.arm_seams: per arm (lowest height, height past the last, the line's x at each, backdrop shown, side, outward,
                                  # {"front", "back": the line as that picture shows it, "depth": where one gives way to the other})
 

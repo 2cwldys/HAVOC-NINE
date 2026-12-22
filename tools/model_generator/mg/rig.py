@@ -319,7 +319,7 @@ def smooth_bones(bone: np.ndarray, e: np.ndarray, passes: int = 2) -> np.ndarray
 
 PART_ROLES = {"head": ("head", "neck"), "torso": ("spine", "pelvis", "clavicle", "neck"), "skirt": ("pelvis", "thigh", "spine"),
               "arm": ("clavicle", "upperarm", "forearm"), "hand": ("hand", "finger", "forearm"), "leg": ("thigh", "calf", "pelvis"),
-              "foot": ("foot", "toe", "calf")}
+              "foot": ("foot", "toe", "calf"), "worn": ("spine",)}
 
 
 def _allowed(sk, part: str) -> np.ndarray:
@@ -379,6 +379,12 @@ def assign(mdl: Mdl, sk: SK.Skel, p: np.ndarray, faces: np.ndarray, recipe: dict
     if recipe.get("cloth") and vp is not None:
         bone = cloth_bones(sk, up, bone, vp)
     bone = head_bones(sk, up, bone)
+    if vp is not None:
+        # a tank or a pack is stiff: all of it on the uppermost spine bone
+        from mg import parts as PT
+        spine = [b for b in set(sk.carrier.tolist()) if sk.role[b] == "spine"]
+        if spine:
+            bone[vp == PT.INDEX["worn"]] = max(spine, key=lambda b: sk.org[b][2])
     return bone[wid]
 
 

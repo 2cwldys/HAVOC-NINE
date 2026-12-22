@@ -4,10 +4,12 @@ H9MODELGEN -- THE COMMAND LINE
     py -3 h9modelgen.py make ...              from the source (run.cmd / run.sh use the .venv setup made)
     h9modelgen make --help                    every option
     h9modelgen finish NAME.blend PICTURE ... --out DIR --name NAME
-                                              a --shape blender make's .blend, fixed by hand, made again (FINISH below)
+                                              a make's .blend, fixed by hand, made again (FINISH below)
+    h9modelgen repair NAME.mdl [--steps N] [--minutes M] [--undo] [--blender EXE]
+                                              the repair loop on a made model again (REPAIR below)
     h9modelgen --check                        what was found: numpy, Pillow, the BMP generator, Node, SMAK, the skeleton,
                                               TripoSR, the pose model, Blender, the base body
-    h9modelgen --selftest [--work DIR] [--shape blender]   draw known models from five sides, make them again, compare
+    h9modelgen --selftest [--work DIR] [--shape blender] [--only synthetic | skeletonmodel]   draw known models from five sides, make them again, compare
     py -3 h9modelgen.py --fetch-triposr       download TripoSR's files into model\triposr (setup does it; resumes; checks
                                               every file's size and hash)
     py -3 h9modelgen.py --fetch-base          download MakeHuman's base body into model\base (setup --with-blender does it)
@@ -19,6 +21,7 @@ The whole flow: docs\MODEL_GENERATOR.txt.
 Exit codes:  0 it worked (for --selftest: every check passed)
              1 the job failed, or SMAK's check of the .mdl failed (a message says which)
              2 the command line was wrong (nothing was done)
+             3 (repair) the model is still broken; it says where
 
 
 MAKE
@@ -71,6 +74,9 @@ MAKE
                       With TripoSR the guess is not shaped (it has no carved corners); the carving-only model still is.
   --no-repair         no self-repair (README.txt, SELF-REPAIR). By default it runs on every make, donor or not: the rig, the
                       mesh and the texture, each try kept only when it helps; about two minutes.
+  --no-mend           no rings cut round the joints in Blender after the sweep (README.txt MEND; needs Blender, else it is left out).
+  --loop-steps N      the repair loop (README.txt REPAIR LOOP) tries at most N steps (default 40; 0: no loop).
+  --loop-minutes M    ... and runs at most M minutes (default 3). It ends sooner when nothing is broken any more.
   --polish MINUTES    after the self-repair and the sweep (every animation played, the seam bones chosen again part by part),
                       keep mending the bones for this many minutes (default 0: off): a local search, numpy only, no network,
                       nothing downloaded, no tokens (README.txt POLISH).
@@ -117,8 +123,20 @@ What it prints, the lines to read:
     blender body: deformation 0.60, webs 20, joints 2.07 units off, ...   with --shape blender, its scores
 
 
-FINISH (fix a Blender body by hand)
+REPAIR (the repair loop again)
 ------
+    h9modelgen repair D:\models\hero.mdl --minutes 10
+    h9modelgen repair D:\models\hero.mdl --undo          the files before the last repair or mend
+
+  For a model this tool made, where the make wrote it (it needs NAME_blender\state.npz, written when Blender is found). Every make
+  runs the loop by itself; this runs it again, longer, or after a hand fix.
+
+
+FINISH (fix the model by hand in Blender)
+------
+    h9modelgen finish D:\models\hero.blend               after any make but --shape blender: no pictures needed
+
+  With --shape blender:
     h9modelgen make turnaround.png --out D:\models --name hero --shape blender
     ... open D:\models\hero.blend in Blender (or drive a live Blender through the Blender MCP), fix it, save ...
     h9modelgen finish D:\models\hero.blend turnaround.png --out D:\models --name hero
@@ -133,12 +151,19 @@ MCP (an AI drives it)
 ---
     h9modelgen mcp [--work DIR] [--game TS_DIR]      stdio; files go to DIR\NAME (default "H9 models" in the home folder)
 
-  guide     how it works: topics workflow, pictures, limits, skeleton, blender
+  guide     how it works: topics workflow, pictures, limits, skeleton, blender, mend
   views     pictures=[paths] (views optional): the figures and the side guessed for each, in reading order. Fast; writes
             nothing. Call it first.
   make      pictures=[paths], name, views, triangles, size, voxels, donor, game, pose, mdl=true, repair=true, even_light,
             fill, out: the whole job. Answers with the log (the lines above), the files and pictures of the made model
             (before and after the self-repair, and the walk). shape=blender and weights as --shape and --weights.
+            The repair loop runs in it; loop_steps, loop_minutes as above.
+  repair    name (out, steps, minutes): the repair loop on a made model, one call: REPAIRED, NOTHING BROKEN or STILL BROKEN,
+            where and what was tried, with pictures.
+  areas     name: the body's areas, the worst first. Where to look.
+  look_at   name, area, animation, frame, sides: a picture aimed at that area.
+  mend      name, area, how, amount, by, to: one change to one area, with the numbers and pictures before and after; how=undo
+            takes the last one back (README.txt MEND BY AREA).
   finish    blend, pictures=[paths], name, out (views, game, donor): FINISH above.
   look      path: a picture this tool wrote (NAME_preview.png, a check picture, the texture)
 
@@ -152,4 +177,5 @@ H9MODELGEN_TRACE=1   on a failure, show the full Python traceback instead of one
 H9BMPGEN_DIR         the H9 BMP Generator's folder, when it is not tools\bmp_generator beside this one.
 H9SMAK               SMAK's folder (the one holding src\index.mjs), when it is not the repository's SMAK submodule.
 H9NODE               node.exe, when it is not on PATH.
+H9BLENDERMCP         rust-blender-mcp's program, when it is not in %LOCALAPPDATA%\rust-blender-mcp\bin. Optional.
 BLENDER_PATH         Blender's program for --shape blender, before the portable one and the installed ones.

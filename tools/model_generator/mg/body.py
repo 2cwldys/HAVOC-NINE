@@ -1460,6 +1460,7 @@ def seam_parts(c, made, vparts):
 
 SPLINTER = 14.0        # trim_arms: splinters are looked for this near (voxels) to an arm's line
 TRIM_SLACK = 1.15      # trim_arms: an arm's cross-section is its outlines' ellipse, this much larger
+TRIM_DEEP = 1.3        # ... and an arm is never deeper than this many times its own width (the side view sees the body behind it)
 
 
 def trim_arms(c, sk, bound, made, views, labels, log=print):
@@ -1467,7 +1468,9 @@ def trim_arms(c, sk, bound, made, views, labels, log=print):
     view's outline is the body's), less what the three quarter views take off: a ghost in front of and behind the hand, which
     the side view then paints with the trousers. Where the front (or the back) shows the arm free of the body, every voxel of
     it outside the ellipse of its outlines (across from the front, in depth from the side view; an arm the side view does not
-    see takes the other's) goes, unless a picture's outline would lose it. Returns (occupancy, voxels taken away)."""
+    see takes the other's) goes, unless a picture's outline would lose it. An arm that was cut off the body along its line is free over
+    the line's whole length, and where the side view's outline is deeper than an arm of that width can be, the band found for the arm
+    (arm_depths) says where in it the arm lies. Returns (occupancy, voxels taken away)."""
     from mg import parts as PT
     from mg import shape as SH
     fi, si = _view_near(views, (0.0, 180.0)), _view_near(views, (90.0, 270.0))
@@ -1521,12 +1524,14 @@ def trim_arms(c, sk, bound, made, views, labels, log=print):
         if d is depth[other] and seam and c.depths and side in c.depths:
             d = {k: (y0, y1) for k, y0, y1 in zip(range(seam[0][0], seam[0][1]), *c.depths[side])}
         free = [k for k, t in a.items() if t[2]]
-        if not free or not d:
+        if not d or not (free or seam):
             continue
-        top = max(free)
+        top = max(free + ([seam[0][1] - 1] if seam else []))
+        band = {k: 0.5 * (y0 + y1) for k, y0, y1 in zip(range(seam[0][0], seam[0][1]), *c.depths[side])} if seam and c.depths and side in c.depths else {}
         ks = [k for k in sorted(a) if k <= top]
         dk = np.array(sorted(d))
-        done = 0
+        done = capped = 0
+        hand_row = lambda k: bool(seam) and k < seam[0][0] + SEAM_HAND * nz      # noqa: E731  (a hand is thin from the front and wide from the side)
         # the outlines per height, the median of a few heights either side and then evened (an outline's step is not the arm's)
         span = []
         for k in ks:
@@ -1536,6 +1541,11 @@ def trim_arms(c, sk, bound, made, views, labels, log=print):
         span = np.stack([np.convolve(np.pad(q, 4, mode="edge"), g / g.sum(), mode="valid") for q in np.array(span).T], axis=1)
         for k, (y0, y1, _, _) in zip(ks, span):
             x0, x1, _ = a[k]
+            most = TRIM_DEEP * max(x1 - x0, 3.0)
+            if y1 - y0 > most and band and not hand_row(k):
+                m = float(np.clip(band[min(band, key=lambda q: abs(q - k))], y0 + 0.5 * most, y1 - 0.5 * most))
+                y0, y1 = m - 0.5 * most, m + 0.5 * most
+                capped += 1
             rx, ry = TRIM_SLACK * max(0.5 * (x1 - x0), 1.5), TRIM_SLACK * max(0.5 * (y1 - y0), 1.5)
             X, Y = P[:, :, k, 0], P[:, :, k, 1]
             mine = ins[:, :, k] & (X >= x0 - 0.5) & (X <= x1 + 0.5)
@@ -1543,7 +1553,7 @@ def trim_arms(c, sk, bound, made, views, labels, log=print):
             cand[:, :, k] |= mine & (e > 1.0)
             soft[:, :, k] = np.where(mine, np.clip((1.0 - e) * ry, -0.5, 0.5), soft[:, :, k])
             done += 1
-        info.append("%s arm: %d heights" % ({"L": "left", "R": "right"}[side], done))
+        info.append("%s arm: %d heights%s" % ({"L": "left", "R": "right"}[side], done, ", %d of them held to the arm's own width" % capped if capped else ""))
     if not cand.any():
         return c.occupancy, 0
     bins = SH._ray_bins(c, views)
@@ -1742,6 +1752,11 @@ def coat_slit(c, sk, bound, made, back: bool = True, front: bool = False, log=pr
 # ---- on the mesh -------------------------------------------------------------------------------------------------------------
 def webs(bound, sk) -> int:
     """Triangles that join an arm bone to a torso or leg bone farther down the arm than ARM_FROM of the upper arm."""
+    return int(web_faces(bound, sk).sum())
+
+
+def web_faces(bound, sk) -> np.ndarray:
+    """... which of the faces they are (a mask)."""
     wid, first, _ = RG.welded(bound.pos, bound.faces)
     wf = wid[bound.faces]
     B = bound.bone[first]
@@ -1752,7 +1767,7 @@ def webs(bound, sk) -> int:
     body = np.isin(tk, ["torso", "leg"]).any(axis=1)
     cand = arm & body
     if not cand.any():
-        return 0
+        return cand
     cen = P[wf[cand]].mean(axis=1)
     far = np.zeros(len(cen), dtype=bool)
     for side in ("L", "R"):
@@ -1767,7 +1782,9 @@ def webs(bound, sk) -> int:
             fs = [s for s in sk.segments if s[0] == f][0]
             fd, _ = SK.seg_dist(cen, fs[1], fs[2])
         far |= ((t > ARM_FROM) & (d < 3 * sk.radius["arm"])) | (fd < 3 * sk.radius["arm"])
-    return int(far.sum())
+    out = np.zeros(len(wf), dtype=bool)
+    out[np.nonzero(cand)[0][far]] = True
+    return out
 
 
 def _rings(P, B, sk):

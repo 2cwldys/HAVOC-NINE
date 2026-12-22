@@ -28,10 +28,10 @@ from PIL import Image
 from mg import rig as RG
 from mg import skel as SK
 
-PARTS = ("none", "head", "torso", "skirt", "arm L", "arm R", "hand L", "hand R", "leg L", "leg R", "foot L", "foot R")
+PARTS = ("none", "head", "torso", "skirt", "arm L", "arm R", "hand L", "hand R", "leg L", "leg R", "foot L", "foot R", "worn")
 PART_COLOURS = {"none": (0, 0, 0), "head": (240, 200, 160), "torso": (60, 110, 220), "skirt": (40, 170, 170),
                 "arm L": (230, 70, 60), "arm R": (250, 150, 40), "hand L": (250, 230, 60), "hand R": (200, 240, 120),
-                "leg L": (150, 80, 200), "leg R": (220, 120, 220), "foot L": (90, 60, 40), "foot R": (150, 110, 80)}
+                "leg L": (150, 80, 200), "leg R": (220, 120, 220), "foot L": (90, 60, 40), "foot R": (150, 110, 80), "worn": (205, 210, 225)}
 INDEX = {p: i for i, p in enumerate(PARTS)}
 ROLE_PART = {"head": "head", "neck": "head", "spine": "torso", "pelvis": "torso", "clavicle": "torso",
              "upperarm": "arm", "forearm": "arm", "hand": "hand", "finger": "hand",

@@ -34,9 +34,11 @@ RUNNING IT
     py -3 h9modelgen.py --selftest     draw known models from five sides, make them again, compare (exit 0 = passed);
                                        --work DIR keeps its files
     py -3 h9modelgen.py make ...       the job. CLI.txt is the manual.
-    py -3 h9modelgen.py finish NAME.blend PICTURE ... --out DIR --name NAME
-                                       a --shape blender make's NAME.blend, fixed by hand in Blender, made again
-    py -3 h9modelgen.py mcp            the MCP server (stdio) for an AI client: guide, views, make, finish, look
+    py -3 h9modelgen.py finish NAME.blend     NAME.blend, fixed by hand in Blender and saved, made into the model again. For a
+                                       --shape blender make also the same pictures, --out DIR and --name NAME
+    py -3 h9modelgen.py repair NAME.mdl       the repair loop on a made model again (--steps N, --minutes M); --undo: back
+    py -3 h9modelgen.py mcp            the MCP server (stdio) for an AI client: guide, views, make, areas, look_at, mend, repair,
+                                       finish, look
 
     py -3 h9modelgen.py make turnaround.png --out D:\models --name officer
     py -3 h9modelgen.py make turnaround.png --out D:\models --name officer --views front,front-right,right,back,back-right
@@ -96,6 +98,11 @@ WHAT IT DOES
              and always judged, so the model is mended for the movements you care about. Numpy only: no network, no model
              download, no tokens; the seed is fixed, so the same model and time give the same result. It is a search, not a
              neural net. mg\polish.py.
+8d MEND      When Blender is found (MEND below): clean rings of points cut round the elbows, knees, ankles, hips and shoulders, so
+             a bent joint folds in one line instead of tearing. In several sets; the best is kept only when the model stretches less
+             over all the animations with nothing else worse. --no-mend turns it off. Without Blender the step is left out.
+8e REPAIR    The repair loop: what is still broken is mended place by place until nothing is, or it says what still is (REPAIR LOOP
+    LOOP     below). --loop-steps 0 turns it off.
 9  CHECK     The made mesh's outline against each picture, the look against the pictures (colour off, bad pixels, shape
              off; the BMP generator's), SMAK's check, and the .mdl read back with another reader (its points, posed as bound,
              against the mesh put in).
@@ -114,6 +121,10 @@ Written to the --out folder:
   with --shape blender, also:
     NAME.blend           the body, its armature and its weights in Blender, to fix by hand (h9modelgen finish)
     NAME_blender\        what went to Blender and came back (body.npz, bound.npz, frame.json, finish.log)
+  when Blender is found, also:
+    NAME_blender\state.npz    the made model as the tool holds it, for repair, mend and finish
+    NAME_blender\undo_N\      the files before each mend, the last ten; undo_1 of a make is the model before its repair loop
+    NAME_broken_<area>.png    only when something is still broken: a picture of each such place, in the pose it is worst in
   with TripoSR, also:
     NAME_compare_pictures.png  for each view: the picture, the carving-only model, the TripoSR model
     NAME_compare_sides.png     the two six-view sheets, carving only above TripoSR
@@ -183,6 +194,56 @@ What no picture sees is always mirrored from the other side where that was seen 
 from what was seen: never grey. The look cannot judge what no picture shows, so that is a rule, not a try.
 
 
+MEND (after the sweep, in Blender)
+----
+In GoldSrc a point follows one bone, so a joint bends in one line, and it bends well only when the points stand in rings round the
+limb there. The cut-down puts them anywhere. mg\blmend.py asks a Blender in the background to cut two rings round each joint,
+one on each side of it (mg\bl\mend.py), takes other points off elsewhere so the triangle budget holds, hangs each ring on its
+bone and paints the model again. Several sets of joints are tried; each is measured over the sweep's 150 poses. One is kept only when the
+deformation goes down and the turned triangles, the webs, the regions of the body, the outlines and the look are not worse beyond a
+stated allowance. The shape stays the pictures' own: Blender only cuts, it supplies no body.
+Hand-made models of the game, measured the same way: 0.08 to 0.52. The log and NAME_report.json ("mend") say what was tried.
+An arm that hangs on the chest's bones and does not move is found here too: the self-repair counts the limb bones that carry
+points, and an arm is cut off the body again when that brings bones back.
+
+
+REPAIR LOOP
+-----------
+The last step of a make, and "h9modelgen repair NAME.mdl" or the MCP tool "repair" on a model made before (mg\heal.py):
+    measure   32 areas of the body (head, face, chest, back, each shoulder, elbow, hand, knee ...) over the sweep's poses; open
+              edges; triangles joining an arm to the body; limb bones without points; triangles turned over; crumpled places; the
+              outline against every picture
+    pick      the worst thing over its limit
+    mend      the next way for it: open edges are closed; a limb without points gets them back; an arm joined to the body is
+              parted; a place that stretches gets rings at its joint, its seam points' bones chosen again, its points put on
+              one bone, or is smoothed
+    measure again: the step is kept only when that thing is better and nothing else is worse (the pictures included; a joint may
+              pass up to half of the stretch it lost on to its neighbours, never more in all than before). Else it is undone and
+              the next way is tried
+It ends when nothing is over the limits, when every way was tried on what is left, or at the cap: --loop-steps (40) or
+--loop-minutes (3). Then it says one of
+    NOTHING BROKEN     nothing was over the limits
+    REPAIRED           things were broken, none is now
+    STILL BROKEN, not finished     where, by how much, what was tried, with a picture of each place. The make's last line then says
+                       NOT FINISHED, and "h9modelgen repair" ends with exit code 3
+The limits are the game's own: what nine in ten of 21 hand-made models stay under in that area, and a quarter more. "Repaired" means
+inside those limits, not perfect: look at the pictures. The loop has no way to mend a wrong shape (an outline far off the pictures)
+or paint; it says so. The model before the loop is kept: h9modelgen repair NAME.mdl --undo.
+
+
+MEND BY AREA (you or an AI choose the place)
+------------
+The MCP tools "areas", "look_at" and "mend" (mg\touch.py): list the areas, the worst first; look at one, in any animation, from any
+side; change that one area; look again; undo when it is not better. The changes are done in a Blender of the tool's own, in the
+background, through rust-blender-mcp when it is installed (%LOCALAPPDATA%\rust-blender-mcp\bin, or H9BLENDERMCP), else in a plain
+background Blender. Blenders that are already open are never touched. Nothing goes over the network.
+    smooth, spikes, push, move, holes     the surface there
+    bone, one, seams, limb                which bone its points follow
+    ring                                  clean rings at a joint
+    blend                                 NAME.blend taken as it is now, after changes by hand
+Every mend answers with the numbers and pictures before and after. The last ten can be undone.
+
+
 PART OUTLINES
 -------------
 Every view's figure is divided into the character's parts: head, torso, the skirt of a long garment (a coat below the
@@ -243,6 +304,7 @@ Every make runs a check for each fault seen so far, with a limit, and says plain
     face profile   how far the nose tip falls short of the side picture's (voxels)          2.0
     face texture   share of the head's pixels far off the pictures' colour (a doubled eye) 6%
     texture        share of texels no picture saw squarely (filled from around)            35%
+    broken places  areas the repair loop left over its limits                              0
 
 TRIPOSR
 -------
@@ -285,8 +347,9 @@ under the arms, the back of a coat's flare) and it bends like a body.
   run h9modelgen finish NAME.blend with the same pictures, --out and --name: the mesh and its weights are taken as they are,
   painted from the pictures again, and the .mdl is written again.
 
-  NAME.blend on every other make too: the carve path's own result (the pictures' shape, after its self-repair and sweep)
-  as NAME.blend, the skeleton as an armature and one vertex group a bone, nothing changed, for the same hand fixes. Written
+  NAME.blend on every other make too: the carve path's own result (the pictures' shape, after its repairs) as NAME.blend, the
+  skeleton as an armature and one vertex group a bone, one point a place, for the same hand fixes. After one: h9modelgen
+  finish NAME.blend, no pictures needed (where the make wrote it). Written
   whenever Blender is found (--no-blend: never); a make never fails for want of it.
 
   The model folder: what setup fetches (Blender in model\blender, the base body in model\base) lives in model\ beside
@@ -339,7 +402,7 @@ LIMITS
 
 FILES
 -----
-    h9modelgen.py        entry point (make, finish, parts, mcp, --check, --selftest)
+    h9modelgen.py        entry point (make, finish, repair, parts, mcp, --check, --selftest)
     mg\                  views (the figures), carve (the visual hull, surface nets, Taubin), cut (the cut-down), mesh
                          (scale, layout, paint, files), parts (the part outlines), hand (the built hands), checks, unwrap (a copy of the playermodel maker's), rig (skeleton, pose, bones), skel (the
                          skeleton's bones by name, segments, joints), deform (the deformation measure), body (the body's
@@ -349,7 +412,9 @@ FILES
                          checked by size and hash), triposr_files.json (the list of TripoSR's files), basemesh
                          (MakeHuman's base body: mesh, targets, rig, weights), basefit (its fit to the pictures), blender
                          (Blender found, fetched and run), blbody (the Blender body, start to end), bl\finish.py (run inside
-                         Blender), base_files.json and blender_files.json (what --with-blender fetches)
+                         Blender), blmend and bl\mend.py (the rings at the joints), touch and
+                         bl\touch.py (mends by area), heal (the repair loop), toolkit (rust-blender-mcp, driven by the tool),
+                         smak_look.mjs (aimed pictures), base_files.json and blender_files.json (what --with-blender fetches)
     model\triposr\       TripoSR's code, weights and configs when setup installed them (not in the repository)
     model\base\, model\blender\   the base body and the portable Blender when setup fetched them (not in the repository)
     requirements.txt, requirements-triposr.txt    what setup installs (the second only after a yes)

@@ -1,7 +1,9 @@
 """H9 Model Generator -- AI pictures of a character in, a GoldSrc / The Specialists playermodel (.mdl) out.
 
     py -3 h9modelgen.py make PICTURE ... --out DIR [options]     the whole job (CLI.txt)
-    py -3 h9modelgen.py finish NAME.blend PICTURE ... --out DIR   a --shape blender make's .blend, fixed by hand, made again
+    py -3 h9modelgen.py repair NAME.mdl [--steps N --minutes M]   the repair loop on a made model again (--undo: the files before it)
+    py -3 h9modelgen.py finish NAME.blend                         a made model's .blend, fixed by hand, made into the model again
+    py -3 h9modelgen.py finish NAME.blend PICTURE ... --out DIR   the same for a --shape blender make
     py -3 h9modelgen.py mcp [--work DIR] [--game TS_DIR]          the MCP server (stdio) for an AI client
     py -3 h9modelgen.py parts PICTURE ... --out DIR [--views ...]  only the part outlines, to correct before a make
     py -3 h9modelgen.py window                                    the window (also: no arguments at all)
@@ -9,7 +11,7 @@
     py -3 h9modelgen.py --fetch-triposr                           download TripoSR's files (optional; setup does it)
     py -3 h9modelgen.py --fetch-base                              download MakeHuman's base body (for --shape blender)
     py -3 h9modelgen.py --fetch-blender                           download a portable Blender into model\\blender
-    py -3 h9modelgen.py --selftest [--work DIR] [--keep] [--shape blender]   render known models from five sides, make them again, compare
+    py -3 h9modelgen.py --selftest [--work DIR] [--keep] [--shape blender] [--only synthetic]   render known models from five sides, make them again, compare
 
 numpy and Pillow do the work; the H9 BMP Generator (tools\\bmp_generator) is imported for the cut-out and the painting, and SMAK
 (run with Node) writes the .mdl. Written for Python 3.10 or newer. ASCII only.
@@ -55,6 +57,8 @@ def check(say=print) -> int:
     from mg import blender, basemesh
     say("Blender      : %s" % blender.status())
     say("base body    : %s" % basemesh.status())
+    from mg import toolkit
+    say("toolkit      : %s" % toolkit.status())
     return 1 if bad else 0
 
 
@@ -70,12 +74,49 @@ def main() -> int:
         return cli.main(argv[1:])
     if argv and argv[0] == "finish":
         # h9modelgen finish NAME.blend PICTURE [PICTURE ...] --out DIR [make's options]: the .blend fixed by hand, made again
+        if len(argv) == 2 and argv[1].lower().endswith(".blend"):
+            from mg import touch
+            try:
+                r = touch.take(argv[1])
+            except Exception as e:  # noqa: BLE001
+                print("failed: %s" % e, file=sys.stderr)
+                return 1
+            print(r["said"])
+            for k, v in r["before"].items():
+                print("%-26s %s -> %s" % (k, v, r["after"].get(k)))
+            print("before and after: %s" % r["picture"])
+            return 0
         if len(argv) < 2 or not argv[1].lower().endswith(".blend"):
-            print("usage: h9modelgen finish NAME.blend PICTURE [PICTURE ...] --out DIR [--name NAME] [make's options]",
+            print("usage: h9modelgen finish NAME.blend   (a carved model's, where the make wrote it)\n"
+                  "       h9modelgen finish NAME.blend PICTURE [PICTURE ...] --out DIR [--name NAME] [make's options]",
                   file=sys.stderr)
             return 2
         from mg import cli
         return cli.main(argv[2:] + ["--from-blend", argv[1], "--shape", "blender"])
+    if argv and argv[0] == "repair":
+        import argparse as _ap
+        from mg import heal
+        p = _ap.ArgumentParser(prog="h9modelgen repair", description="the repair loop on a made model (NAME.mdl where the make wrote it)")
+        p.add_argument("mdl")
+        p.add_argument("--steps", type=int, default=heal.STEPS)
+        p.add_argument("--minutes", type=float, default=heal.MINUTES)
+        p.add_argument("--blender", default=None)
+        p.add_argument("--undo", action="store_true", help="put back the files before the last repair or mend")
+        a = p.parse_args(argv[1:])
+        out, name = os.path.dirname(os.path.abspath(a.mdl)), os.path.splitext(os.path.basename(a.mdl))[0]
+        try:
+            if a.undo:
+                from mg import touch
+                print(touch.undo(out, name))
+                return 0
+            r = heal.repair(out, name, a.steps, a.minutes, a.blender)
+        except Exception as e:  # noqa: BLE001
+            print("failed: %s" % e, file=sys.stderr)
+            return 1
+        for f in r["broken"]:
+            if f.get("picture"):
+                print("picture of the %s: %s" % (f["area"], f["picture"]))
+        return 0 if r["repaired"] else 3
     if argv and argv[0] == "parts":
         import argparse as _ap
         p = _ap.ArgumentParser(prog="h9modelgen parts", description="only the part outlines, to correct by hand before a make")
@@ -108,6 +149,7 @@ def main() -> int:
     ap.add_argument("--keep", action="store_true", help="with --selftest, keep its files")
     ap.add_argument("--shape", default="carve", choices=("carve", "blender"), help="with --selftest, the body its makes use")
     ap.add_argument("--game", default=None, help="with --selftest, the game's ts folder (for its models\\player.mdl)")
+    ap.add_argument("--only", default=None, choices=("synthetic", "skeletonmodel"), help="with --selftest, one of its two makes (half the time)")
     ap.add_argument("--fetch-triposr", action="store_true",
                     help="download TripoSR's code, weights and configs into model\\triposr (setup does this), check them, exit")
     ap.add_argument("--fetch-pose", action="store_true",
@@ -152,7 +194,7 @@ def main() -> int:
     if args.selftest:
         from mg import selftest
         try:
-            return 0 if selftest.run(print, work=args.work, keep=args.keep, game=args.game, shape=args.shape) else 1
+            return 0 if selftest.run(print, work=args.work, keep=args.keep, game=args.game, shape=args.shape, only=args.only) else 1
         except Exception:  # noqa: BLE001
             import traceback
             traceback.print_exc()

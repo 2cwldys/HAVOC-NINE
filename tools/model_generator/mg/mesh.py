@@ -378,18 +378,22 @@ def _own_pixels(fr, tri_parts, lab, X, Y, tops=None):
     arm or hand, everything else's only where it has neither, and nothing's where the outline is not sure (parts.UNSURE, below 0).
     (A hand drawn a little thinner than the picture's would otherwise leave its rim painted on the thigh behind it, and the
     trousers on the hand.) tops: how high each arm was taken off the body; above that arm and body are one surface, and a strap
-    that runs over both is painted as it is seen."""
+    that runs over both is painted as it is seen. A triangle with corners on both is that surface as well, wherever it is: either's
+    pixels will do (else a torn line of the vest's colour runs round a sleeve where the shoulder begins)."""
     mine = limb_of(fr, tri_parts)
+    t = _limb_table()[np.asarray(tri_parts, dtype=np.int64)]
+    low, high = t.min(axis=1)[fr.tid], t.max(axis=1)[fr.tid]
+    also = np.where(high == mine, low, high)                         # the other of the two parts its corners are of (or the same one)
     L = np.where(lab < 0, -1, _limb_table()[np.maximum(lab, 0).astype(np.int64)])
     h, w = lab.shape
     c = np.clip(np.floor(X).astype(np.int64), 0, w - 1)
     r = np.clip(np.floor(Y).astype(np.int64), 0, h - 1)
     here = L[r, c]
-    ok = here == mine
+    ok = (here == mine) | (here == also)
     # a pixel beside another part's is a blend of the two: only pixels whose neighbours are their own part's (or backdrop) count
     for dr, dc in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         rr, cc = np.clip(r + dr, 0, h - 1), np.clip(c + dc, 0, w - 1)
-        ok &= (L[rr, cc] == mine) | (lab[rr, cc] == 0)
+        ok &= (L[rr, cc] == mine) | (L[rr, cc] == also) | (lab[rr, cc] == 0)
     if tops is not None:
         t = np.array([-np.inf, tops[0], tops[1]])
         limit = np.maximum(t[mine], np.where(here > 0, t[np.maximum(here, 0)], np.where(here < 0, t.max(), -np.inf)))
@@ -427,7 +431,7 @@ def round_body(fr, col, W, rest, tri_parts, height, plain=False):
     from mg import parts as PT
     group = np.zeros(len(PT.PARTS), dtype=np.int64)
     for p, i in PT.INDEX.items():
-        group[i] = 1 if p == "head" else 0 if p in ("none", "torso", "skirt") else (2 if p.endswith("L") else 3) + (2 if p.startswith(("arm", "hand")) else 0)
+        group[i] = 6 if p == "worn" else 1 if p == "head" else 0 if p in ("none", "torso", "skirt") else (2 if p.endswith("L") else 3) + (2 if p.startswith(("arm", "hand")) else 0)
     g = group[np.asarray(tri_parts, dtype=np.int64)]
     tg = np.where(g[:, 1] == g[:, 2], g[:, 1], g[:, 0])              # two of the three corners', else the first's
     of = tg[fr.tid]

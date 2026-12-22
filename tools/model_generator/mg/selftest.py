@@ -22,7 +22,13 @@ the result measured against what was drawn.
   Pictures with transparency (transparent(), drawn shapes): black under the soft edge never reaches the colours, a haze and specks go,
   a hole eaten into the shirt is filled when it holds a colour and the gaps stay open, a painted checkerboard and a transparent frame
   fall back to the ordinary cut-out, and a set may mix them.
-  And the MCP server answers initialize and tools/list with its four tools.
+    * the mend in Blender (mg/blmend.py), when Blender is there: it ran, and what it kept is no worse; without Blender (tried by hiding it)
+      the model stays as the self-repair left it
+    * a mend by area (mg/touch.py), when Blender is there: the areas listed, a picture aimed at one, one area smoothed and the .mdl
+      written again, and undo puts every file back byte for byte
+    * the repair loop (mg/heal.py): the make's own ran; the made-up character broken on purpose (a torn elbow, an arm on the chest's bones, a
+      hole) comes out mended, in more than one step; with crumpled legs and 4 steps allowed it stops at the cap and says STILL BROKEN
+  And the MCP server answers initialize and tools/list with its tools.
 ASCII only.
 """
 from __future__ import annotations
@@ -108,8 +114,9 @@ def _normalised(tris: np.ndarray, height: float) -> np.ndarray:
 SKIN, SHIRT, COAT, LEGS = (205, 150, 120), (236, 236, 232), (150, 40, 40), (40, 60, 130)
 
 
-def _drawn(side: str, big: int = 4):
-    """A figure of drawn shapes, 240 x 480: (rgb, how solid 0..1, its white shirt). Gaps between the arms and the body and between the legs."""
+def _drawn(side: str, big: int = 4, tank: bool = False):
+    """A figure of drawn shapes, 240 x 480: (rgb, how solid 0..1, its white shirt). Gaps between the arms and the body and between the legs.
+    tank: with a grey rod on the back, 24 wide and 28 deep."""
     from PIL import ImageDraw
     W, H = 240, 480
     im, al, sh = (Image.new(m, (W * big, H * big), 0) for m in ("RGB", "L", "L"))
@@ -135,6 +142,8 @@ def _drawn(side: str, big: int = 4):
         put("rectangle", (98, 90, 142, 290), COAT)
         put("rectangle", (104, 280, 136, 450), LEGS)
     put("ellipse", (98, 30, 142, 95), SKIN)
+    if tank and side != "front":
+        put("rectangle", {"back": (108, 130, 132, 240), "right": (70, 130, 98, 240), "left": (142, 130, 170, 240)}[side], (150, 152, 158))
     im, al, sh = (np.asarray(q.resize((W, H), Image.BOX)) for q in (im, al, sh))
     a = al.astype(np.float64) / 255.0
     rgb = np.clip(im / np.maximum(a, 1e-3)[..., None], 0, 255)
@@ -232,7 +241,112 @@ def _mcp_round(result):
             lambda line: None)
     answers = [json.loads(x) for x in stdout.getvalue().decode("ascii").splitlines() if x.strip()]
     names = sorted(t["name"] for a in answers if a.get("id") == 2 for t in a["result"]["tools"])
-    result(names == ["guide", "look", "make", "views"], "the MCP server answers initialize and tools/list: %s" % ", ".join(names))
+    result(names == ["areas", "finish", "guide", "look", "look_at", "make", "mend", "repair", "views"], "the MCP server answers initialize and tools/list: %s" % ", ".join(names))
+
+
+def _mends(tag, r, say, result):
+    """The mend of the make r, the same make's without Blender, and a mend by area."""
+    from mg import blender as BL
+    from mg import pipeline as PL
+    from mg import toolkit as TK
+    from mg import touch as T
+    rr, md, made, bound = r["repair"], r.get("mend") or {}, r["made"], r["bound"]
+    if BL.find() is None:
+        result(md.get("why") == "no Blender", "%s: no Blender here: the mend was left out and said so (the mends by area are not tested)" % tag)
+        return
+    g = md.get("rings") or {}
+    result("rings" in md and (not md["kept"] or g["after"] < g["before"]), "%s: the mend in Blender: %s" % (
+        tag, "%s kept, deformation over every animation %.3f -> %.3f" % (g.get("plan"), g["before"], g["after"]) if md.get("kept") else
+        "ran, nothing kept (%s)" % (md.get("why") or "no plan was better")))
+    find, lines = BL.find, []
+    try:
+        BL.find = lambda given=None: None
+        m2, b2 = PL._mend({}, rr, made, bound, bound.skel.mdl, r["views"], 2000, os.path.dirname(r["files"]["mdl"]), tag, None, [], lines.append)
+    finally:
+        BL.find = find
+    result(m2 is made and b2 is bound and "no Blender" in " ".join(lines), "%s: with Blender hidden the model stays as it was: %s" % (tag, "; ".join(lines)))
+    out = os.path.dirname(r["files"]["mdl"])
+
+    def files():
+        return {p: open(p, "rb").read() for p in T._files(out, tag)}
+    was = files()
+    rows = T.areas(out, tag)
+    pic = T.look(out, tag, "left knee", "run")
+    r2 = T.mend(out, tag, "left knee", "smooth", 2, log=lambda m: say("      " + m))
+    now = files()
+    changed = [os.path.splitext(p)[1] for p in was if now.get(p) != was[p]]
+    said = T.undo(out, tag)
+    result(len(rows) > 20 and os.path.isfile(pic) and os.path.isfile(r2["picture"]) and ".mdl" in changed and files() == was,
+           "%s: %d areas (worst: %s %.2f); the left knee smoothed with %s: %s; undone, every file as before (%s)"
+           % (tag, len(rows), rows[0][0], rows[0][1], r2["with"], r2["said"], said))
+    result(TK.find() is None or r2["with"] == "the Blender toolkit", "%s: the Blender toolkit: %s" % (tag, TK.status()))
+
+
+def broken_on_purpose(w):
+    """A made model (mg/touch.py's Work) with a torn left elbow (its points on either bone at random), the right arm on the chest's bones, and
+    a hole in the back; and the number of open edges the hole has."""
+    import copy
+    from mg import mesh as M
+    from mg import touch as T
+    made, bound, sk = w.made, copy.copy(w.bound), w.bound.skel
+    rng = np.random.default_rng(5)
+    wid, first, _ = T.RG.welded(bound.pos, made.faces)
+    B = bound.bone.copy()
+    elbow = np.nonzero(T.points_of("left elbow", made, bound))[0]
+    B[elbow] = np.where(rng.random(len(first))[wid[elbow]] < 0.5, sk.bone("upperarm", "L"), sk.bone("forearm", "L"))
+    arm = [b for b in range(len(sk.role)) if str(sk.side[b]) == "R" and sk.kind[b] == "arm"]
+    chest = T.points_of("chest", made, bound)
+    B[np.isin(B, arm)] = int(np.bincount(bound.bone[chest]).argmax())
+    bound.bone = B
+    m2 = copy.copy(made)
+    back = T.points_of("back", made, bound)
+    c = made.pos[back].mean(axis=0)
+    near = np.linalg.norm(made.pos[made.faces].mean(axis=1) - (c + [0.0, 3.0, 0.0]), axis=1)
+    m2.faces = np.delete(made.faces, np.argsort(near)[:4], axis=0)
+    m2.subject = M.subject(m2.name, m2.paint_pos(), m2.uv, m2.faces, m2.size, m2.height)
+    bound.faces = m2.faces
+    return w.but(m2, bound, w.vparts), M.edges(m2.faces, m2.pos)[0]
+
+
+def _loop(tag, r, say, result):
+    """The repair loop on models broken on purpose: one that can be mended, one that cannot."""
+    import copy
+    from mg import blender as BL
+    from mg import heal as H
+    from mg import mesh as M
+    from mg import touch as T
+    lp = r.get("loop") or {}
+    result(bool(lp) and not lp.get("failed"), "%s: the repair loop of the make: %s" % (tag, H.words(lp)[0] if lp and not lp.get("failed") else lp.get("failed")))
+    if BL.find() is None:
+        say("      %s: no Blender here: the loop's own tests are left out" % tag)
+        return
+    tell = lambda m: say("      " + m)  # noqa: E731
+    out = os.path.dirname(r["files"]["mdl"])
+    good = T.Work(r["made"], r["bound"], r["repair"]["after"].vparts, r["views"], 2000, out, tag)
+    was = {(f["kind"], f["area"]) for f in H.faults(H.Measured(good))}
+    w, edges = broken_on_purpose(good)
+    m0 = H.Measured(w)
+    kinds = {f["kind"] for f in H.faults(m0)}
+    w2, rep = H.run(w, 40, 30.0, tell)          # capped by steps, not by the clock: a busy PC must not change the answer
+    m1 = H.Measured(w2)
+    # (the made-up figure is a crude one: a few of its areas are over the limits as made, and one just over it after this is no failure)
+    left = [f for f in H.faults(m1) if (f["kind"], f["area"]) not in was and not (f["kind"] == "deform" and f["value"] <= 1.15 * f["limit"])]
+    result({"hole", "no bone", "deform"} <= kinds and not left and rep["kept"] > 1 and m1.holes == 0 and m1.coverage == 12 and T.fits(w2) is None
+           and rep["repaired"] == (not H.faults(m1)),
+           "%s broken on purpose (a torn elbow, an arm on the chest's bones, a hole of %d edges): %d steps, %d kept: deformation %.3f -> %.3f, "
+           "open edges %d -> %d, limb bones with points %d -> %d%s; it says: %s" % (tag, edges, rep["steps"], rep["kept"], m0.deform, m1.deform, m0.holes, m1.holes,
+           m0.coverage, m1.coverage, "; NOT mended: " + ", ".join(f["area"] for f in left) if left else "", H.words(rep)[0]))
+    # crumpled legs: no way of the loop's can bring them back
+    m3, b3 = copy.copy(r["made"]), copy.copy(r["bound"])
+    wid, first, _ = T.RG.welded(b3.pos, m3.faces)
+    legs = m3.pos[:, 2] < 0.4 * m3.height
+    m3.pos = m3.pos + np.where(legs[:, None], np.random.default_rng(6).normal(0.0, 3.0, (len(first), 3))[wid], 0.0)
+    b3.pos = T.RG.to_model(m3.pos, b3.fit.xf)
+    m3.subject = M.subject(m3.name, m3.paint_pos(), m3.uv, m3.faces, m3.size, m3.height)
+    _, rep = H.run(good.but(m3, b3, good.vparts), 4, 30.0, tell)
+    said = H.words(rep)
+    result(not rep["repaired"] and rep["stopped"].startswith("the cap of 4 steps") and rep["steps"] == 4 and said[0].startswith("STILL BROKEN") and len(said) > 1
+           and any(f["tried"] for f in rep["broken"]), "%s with crumpled legs, 4 steps allowed: it stops and says so: %s" % (tag, " / ".join(x.strip() for x in said[:3])))
 
 
 def _where_seen(made):
@@ -324,11 +438,74 @@ def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game, shape: 
     pv = r.get("previews", [])
     result(len(pv) >= 5 and all(os.path.isfile(x) for x in pv), "%s: %d before and after pictures written (%s)"
            % (tag, len(pv), ", ".join(os.path.basename(x) for x in pv)))
+    _mends(tag, r, say, result)
+    if tag == "synthetic":
+        _loop(tag, r, say, result)
     return r
 
 
-def run(say=print, work: str | None = None, keep: bool = False, game: str | None = None, shape: str = "carve") -> bool:
-    """shape: the body every make here uses (carve, or blender: MakeHuman's base body bound in Blender)."""
+def coloured(result, tmp: str):
+    """A strongly coloured backdrop that is lighter in the figure's gaps than round it, and a figure in a colour near it."""
+    from mg import views as VW
+    B = np.array((48.0, 1.0, 91.0))
+    yy, xx = np.mgrid[0:480, 0:240]
+    glow = np.exp(-((xx - 120.0) ** 2 + (yy - 200.0) ** 2) / (2 * 45.0 ** 2))[..., None]
+    rng = np.random.default_rng(5)
+    under = B * (1.0 + 0.45 * glow) + 22.0 * glow + rng.normal(0, 1.0, (480, 240, 3))
+    lost, over = [], []
+    for tint in (False, True):
+        vs = []
+        for s in ("front", "back"):
+            rgb, a, _ = _drawn(s)
+            if tint:                                    # violet cloth, greyer than the backdrop: it stays
+                rgb = 0.35 * rgb + 0.65 * np.array((95.0, 70.0, 120.0))
+            p = os.path.join(tmp, "hue_%s.png" % s)
+            Image.fromarray(np.clip(rgb * a[..., None] + under * (1.0 - a[..., None]), 0, 255).astype(np.uint8)).save(p)
+            vs.append((p, a > 0.5))
+        got = VW.from_pictures([p for p, _ in vs], ["front", "back"], lambda m: None)
+        for v, (_, t) in zip(got, vs):
+            t = t[np.ix_(np.nonzero(t.any(axis=1))[0], np.nonzero(t.any(axis=0))[0])]
+            m = v.alpha > 0.5
+            m = m[np.ix_(np.nonzero(m.any(axis=1))[0], np.nonzero(m.any(axis=0))[0])]
+            h, w = max(m.shape[0], t.shape[0]), max(m.shape[1], t.shape[1])
+            m, t = (np.pad(q, ((0, h - q.shape[0]), (0, w - q.shape[1]))) for q in (m, t))
+            (over if tint else lost).append(float((m & t).sum()) / float((m | t).sum()))
+    result(min(lost) >= 0.97 and min(over) >= 0.97, "a violet backdrop that glows in the gaps: outlines %.3f; cloth of a greyer violet stays: %.3f" % (min(lost), min(over)))
+
+
+def worn(result):
+    """A rod on the back: found, cut to its width, and nothing found on the same figure without it."""
+    from mg import carve as C
+    from mg import views as VW
+    from mg import worn as WN
+    said, wide = [], {}
+    for tank in (True, False):
+        vs = []
+        for s in ("front", "left", "back", "right"):
+            rgb, a, _ = _drawn(s, tank=tank)
+            vs.append(VW.measure(VW.View(s, VW.angle_of(s), rgb.astype(np.uint8), a.astype(np.float32))))
+        c = C.carve(vs, log=lambda m: None)
+        item = WN.find(c, vs, None, 0.85 * c.voxels, said.append)
+        if not tank:
+            wide["none"] = item is None
+            continue
+        if item is None:
+            wide.update(was=0.0, now=0.0, cut=0)
+            continue
+        P, k = C.centres(c), int(0.62 * c.voxels)
+        F, n = WN.cut(c, item, vs)
+        for key, occ in (("was", c.occupancy), ("now", F)):
+            on = (occ[:, :, k] > 0) & (P[:, :, k, 1] > item["rear"][k - item["z"][0]] - 3.0)
+            wide[key] = float(np.ptp(P[:, :, k, 0][on]) + 1.0) if on.any() else 0.0
+        wide["cut"] = n
+    true = 24.0 / 420.0 * C.VOXELS
+    result(wide["none"] and wide["cut"] > 0 and wide["was"] > 2.0 * true and abs(wide["now"] - true) <= 3.0,
+           "a rod on the back: %.1f voxels wide as carved, %.1f after (it is %.1f); without it nothing is found: %s (%s)"
+           % (wide["was"], wide["now"], true, wide["none"], said[0].strip() if said else ""))
+
+
+def run(say=print, work: str | None = None, keep: bool = False, game: str | None = None, shape: str = "carve", only: str | None = None) -> bool:
+    """only: synthetic or skeletonmodel, one of the two makes. shape: the body every make here uses (carve, or blender: MakeHuman's base body bound in Blender)."""
     from core import model as MD
     from core import testmodel as TM
     from mg import smak as SK
@@ -345,15 +522,19 @@ def run(say=print, work: str | None = None, keep: bool = False, game: str | None
     t_all = time.time()
     try:
         transparent(result, tmp)
+        coloured(result, tmp)
+        worn(result)
         miss = SK.available()
         skel = paths.default_skeleton(game)
         result(miss is None and skel is not None, "SMAK %s, node %s, skeleton %s" % (paths.smak(), paths.node(), skel))
         if miss is None and skel is not None:
             pos, faces, uv, part, texs = TM.character(1.3, 256)
             sub = MD.load(TM.write_mdl(os.path.join(tmp, "synthetic.mdl"), pos, faces, uv, part, texs))
-            _one("synthetic", sub, [s.own for s in sub.slots], tmp, say, result, True, game, shape)
+            if only != "skeletonmodel":
+                _one("synthetic", sub, [s.own for s in sub.slots], tmp, say, result, True, game, shape)
             skm = MD.load(str(skel), pose="seq:1:0")
-            _one("skeletonmodel", skm, [s.own for s in skm.slots], tmp, say, result, False, game, shape)
+            if only != "synthetic":
+                _one("skeletonmodel", skm, [s.own for s in skm.slots], tmp, say, result, False, game, shape)
         _mcp_round(result)
     finally:
         if not keep and not work:

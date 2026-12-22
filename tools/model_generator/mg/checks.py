@@ -564,6 +564,10 @@ def run(r, triangles: int) -> list:
             zl, zh = float(st.bound.pos[:, 2].min()), float(st.bound.pos[:, 2].max())
             fl = _flare(made, r["views"], (hem - zl) / max(zh - zl, 1e-9))
             add("hem flare", round(fl, 3), FLARE, fl <= FLARE, "a long garment's width at its hem against the picture's (worst view)")
+    lp = r.get("loop")
+    if lp:
+        add("broken places", len(lp["broken"]) if not lp.get("failed") else -1, 0, bool(lp["repaired"]),
+            "areas the repair loop could not bring within the limits of the game's own models: " + (", ".join(f["area"] for f in lp["broken"]) or "none"))
     bgc = _background(made, r["views"])
     add("background in the outline", round(bgc, 4), BACKGROUND, bgc <= BACKGROUND,
         "the model covering the picture's backdrop (between the arms and the body, between the legs), worst view")
