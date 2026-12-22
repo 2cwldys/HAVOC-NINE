@@ -1426,6 +1426,31 @@ Tested: rcbot-patch\test\test_bot_haze.cpp 16 checks, 0 failed; built (MetaMod R
 h9_st_rustwater 2026-12-22: in a storm (limit 1792) bots fired up to 1700 units and not at 1850 or 2000 (but for one shot the moment it was put there). The smoke is not seen in a game yet.
 
 ===============================================================================
+CHANGE 36: UNDER ORDERS, OFF THE WAYPOINTS (rcbot-ts-offway.patch)
+===============================================================================
+
+    OffCount, OffLog, OffStepsSafe, CBot::ObjectiveTask (bot.cpp)
+
+A path starts at a waypoint in sight within REACHABLE_RANGE of the bot. A bot with a Strategy order (st_order) that is farther from all of
+them got no path and stood there, order after order. It now walks straight: to its mark when that is within 900 units, else to the nearest
+waypoint (up to 3000), and to the other of the two when it gets nowhere. It looks 144 units ahead for a drop, water, slime or lava and
+turns up to 105 degrees round it, or stops. Bots without an order, and every other mode, are as before.
+The log counts it once a minute ("[RCBOT OFF] walks off the waypoints").
+Seen in a match of two AI commanders on h9_st_rustwater, 2026-12-22, 40 bots, 41 minutes: 2390 walks begun, 2166 came to a waypoint, 205 to
+the mark, 155 times a bot got nowhere and tried the other place. No drop was met there.
+
+===============================================================================
+CHANGE 37: THE CLASS'S KIT AND NO OTHER GUN (rcbot-ts-offway.patch)
+===============================================================================
+
+    rcbot_kit_only (dll.cpp); the spawn's own guns, the buying and the picking up of guns in CBot::Think (bot.cpp)
+
+rcbot makes every bot three guns of its own choice at each spawn. While the new cvar rcbot_kit_only is 1 it makes and buys none, and a bot
+picks a gun up only when it has nothing to shoot with. Default 0: as before. st_bots.amxx sets it to 1 on Strategy's maps, where the class
+gives the guns, and back to 0 when the map ends.
+Seen in the same match: no bot with a gun that was not its class's.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1463,14 +1488,15 @@ REBUILDING
     git apply rcbot-ts-friendly.patch
     git apply rcbot-ts-blockers.patch
     git apply rcbot-ts-haze.patch
+    git apply rcbot-ts-offway.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-one together give, file for file, the source in src\;
+In this order. The thirty-two together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-one applied to the working
+apply those to the working tree, without --index (all thirty-two applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-one, CHANGE 35 included.
+the build of all thirty-two, CHANGE 37 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

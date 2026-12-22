@@ -529,6 +529,8 @@ namespace
 	constexpr float OBJ_ASK_AGAIN = 2.0f;             // seconds before a bot asks for another path
 	constexpr int OBJ_ASKS_PER_MARK = 3;              // paths a bot asks for toward one mark before it just walks
 	constexpr float OBJ_PROGRESS_DISTANCE = 64.0f;    // walking straight, this far from where it last got to is progress
+	constexpr float OBJ_OFF_FAR = 3000.0f;            // OFF THE WAYPOINTS (CHANGE 36): the nearest waypoint is looked for this far
+	constexpr float OBJ_OFF_STRAIGHT = 900.0f;        // a mark no farther than this is walked to first
 	constexpr float OBJ_PROGRESS_TIME = 5.0f;         // seconds without progress before it gives its post up
 	constexpr float OBJ_BLOCK_FOR = 25.0f;            // a post given up is not taken again for this long
 	constexpr float OBJ_HURT_GRACE = 1.5f;            // a carrier hurt this lately fights back
@@ -768,9 +770,90 @@ namespace
 		float fBlockedUntil[OBJ_MAX_BLOCKED] = { 0.0f, 0.0f, 0.0f, 0.0f };
 		bool bCmd = false;                 // the post is the commander's order (CHANGE 30), not the plan's
 		int iCmdSerial = 0;                // and that order's serial
+		float fNextOff = 0.0f;             // OFF THE WAYPOINTS (CHANGE 36): when it looks again whether one is in reach
+		bool bOff = false;                 // none is: no path can start here, it walks straight
+		bool bOffAlt = false;              // to the other of the two places it can walk to: the mark, or the nearest waypoint
+		int iOffWpt = -1;                  // that waypoint
+		float fNextLook = 0.0f;            // when it looks for a drop ahead again
+		Vector vOffTo = Vector(0, 0, 0);   // where it walks to until then
 	};
 
 	ObjBot g_ObjBot[MAX_PLAYERS + 1];
+
+	// OFF THE WAYPOINTS (CHANGE 36), counted for the log since the map began: walks begun, those that came to a waypoint in reach, those
+	// that came to the mark, times a bot got nowhere and tried the other place, turns made for a drop or water, stops with no safe way.
+	struct OffCount
+	{
+		int nBegun = 0;
+		int nToWpt = 0;
+		int nToMark = 0;
+		int nNowhere = 0;
+		int nTurned = 0;
+		int nNoWay = 0;
+		float fNextLog = 0.0f;
+		int nLogged = 0;
+	};
+
+	OffCount g_Off;
+
+	// Written once a minute while it changes. The clock starts again at each map: so do the numbers.
+	void OffLog(const float fNow)
+	{
+		if (g_Off.fNextLog > fNow + 61.0f)
+			g_Off = OffCount();
+
+		if (fNow < g_Off.fNextLog)
+			return;
+
+		g_Off.fNextLog = fNow + 60.0f;
+
+		const int nAll = g_Off.nBegun + g_Off.nToWpt + g_Off.nToMark + g_Off.nNowhere + g_Off.nTurned + g_Off.nNoWay;
+
+		if (nAll == g_Off.nLogged)
+			return;
+
+		g_Off.nLogged = nAll;
+		UTIL_LogPrintf("[RCBOT OFF] walks off the waypoints: %d begun, %d came to a waypoint, %d to the mark; %d times nowhere, %d turned from a drop, %d stopped at one\n",
+			g_Off.nBegun, g_Off.nToWpt, g_Off.nToMark, g_Off.nNowhere, g_Off.nTurned, g_Off.nNoWay);
+	}
+
+	// Whether the next steps from a place in a flat direction are on ground: no fall that hurts, no water, slime or lava. What stands in
+	// the way ends the look: that is no drop.
+	bool OffStepsSafe(edict_t* pBot, const Vector& vFrom, const Vector& vDir)
+	{
+		constexpr float STEPS[3] = { 40.0f, 88.0f, 144.0f };
+		constexpr float FALL_MOST = 170.0f;            // from the bot's middle down to the next ground's middle
+
+		TraceResult tr;
+		float fZ = vFrom.z;
+
+		for (const float fStep : STEPS)
+		{
+			const Vector vAt = Vector(vFrom.x + vDir.x * fStep, vFrom.y + vDir.y * fStep, fZ + 20.0f);
+
+			TRACE_HULL(Vector(vFrom.x, vFrom.y, fZ + 20.0f), vAt, ignore_monsters, human_hull, pBot, &tr);
+
+			if (tr.fStartSolid || tr.fAllSolid || tr.flFraction < 1.0f)
+				return true;
+
+			TRACE_HULL(vAt, vAt - Vector(0.0f, 0.0f, FALL_MOST + 20.0f), ignore_monsters, human_hull, pBot, &tr);
+
+			if (tr.fStartSolid || tr.fAllSolid)
+				return true;
+
+			if (tr.flFraction >= 1.0f)
+				return false;
+
+			const int iContents = POINT_CONTENTS(tr.vecEndPos);
+
+			if (iContents == CONTENTS_WATER || iContents == CONTENTS_SLIME || iContents == CONTENTS_LAVA)
+				return false;
+
+			fZ = tr.vecEndPos.z;
+		}
+
+		return true;
+	}
 
 	// COMMANDED ORDERS (CHANGE 30). st_units.amxx publishes the order of each bot that Strategy's commander has given one on an entity
 	// of its own, classname st_order (objplan::Order says its fields; docs\BOT_OBJECTIVES.txt 2.7). Read once a second, only while the
@@ -4696,7 +4779,7 @@ void CBot::Think()
 
 				/// doesn't work... ??
 				// a roaming citizen buys nothing (CHANGE 8)
-				if (gBotGlobals.IsMod(MOD_TS) && !IsRoamer())
+				if (gBotGlobals.IsMod(MOD_TS) && !IsRoamer() && CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f)   // (CHANGE 37)
 				{
 					FakeClientCommand(m_pEdict, "buy");
 					FakeClientCommand(m_pEdict, "menuselect 7"); // buy random
@@ -4869,7 +4952,8 @@ void CBot::Think()
 
 			// a roaming citizen is armed only when tsrp_roambots_weapons says so (CHANGE 8)
 			// H9 (CHANGE 28): each value picks its weapon through H9_TSBotWeapon (bot_weapons.h), never TS's briefcase
-			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed))
+			// Where rcbot_kit_only is 1 (Strategy) a bot carries its class's kit, given by the mode, and none of these (CHANGE 37)
+			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed) && CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f)
 			{
 				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(0)));
 				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(1)));
@@ -7546,7 +7630,56 @@ void CBot::ObjRunTask(bool& bDone)
 	const bool bNearMark = fFlat <= OBJ_STRAIGHT_FLAT && std::fabs(fDz) <= OBJ_STRAIGHT_HEIGHT;
 	bool bAsk = false;
 
-	if (!bNearMark && fNow >= st.fNextAsk)
+	// OFF THE WAYPOINTS (CHANGE 36). A path starts at a waypoint in sight within REACHABLE_RANGE of the bot (BOT_TASK_FIND_PATH). On a
+	// big map a commanded bot is often farther from all of them, having walked straight to a point of its last order: every path it
+	// asked for failed, and it stood there, order after order. It walks straight instead, to its mark when that is near, else to the
+	// nearest waypoint, and to the other of the two when it gets nowhere.
+	if (st.bCmd && !bNearMark && (fNow >= st.fNextOff || st.fNextOff > fNow + 2.0f))
+	{
+		const bool bWas = st.bOff;
+
+		st.fNextOff = fNow + 1.0f;
+		st.bOff = WaypointLocations.NearestWaypoint(vOrigin, REACHABLE_RANGE, m_iLastFailedWaypoint) == -1;
+		st.iOffWpt = -1;
+
+		if (st.bOff)
+		{
+			float fBest = OBJ_OFF_FAR;
+
+			for (int i = 0; i < num_waypoints; i++)
+			{
+				if (!ObjWaypointUsable(i))
+					continue;
+
+				const float f = (WaypointOrigin(i) - vOrigin).Length();
+
+				if (f < fBest)
+				{
+					fBest = f;
+					st.iOffWpt = i;
+				}
+			}
+		}
+		else
+			st.bOffAlt = false;
+
+		if (st.bOff && !bWas)
+			g_Off.nBegun++;
+		else if (!st.bOff && bWas)
+			g_Off.nToWpt++;
+	}
+
+	if (st.bCmd && st.bOff && bNearMark)
+	{
+		st.bOff = false;
+		g_Off.nToMark++;
+	}
+
+	OffLog(fNow);
+
+	const bool bOff = st.bCmd && st.bOff && !bNearMark;
+
+	if (!bOff && !bNearMark && fNow >= st.fNextAsk)
 	{
 		if (bTrack)
 		{
@@ -7577,7 +7710,57 @@ void CBot::ObjRunTask(bool& bDone)
 	}
 
 	// straight to the mark: the last of the way, or a mark no path leads to; a bot that gets nowhere gives the post up
-	SetMoveVector(vMark);
+	if (bOff)
+	{
+		// no waypoint vouches for the ground here: it looks for a drop or water ahead and walks round it
+		if (fNow >= st.fNextLook || st.fNextLook > fNow + 1.0f)
+		{
+			st.fNextLook = fNow + 0.2f;
+
+			const Vector vTo = st.iOffWpt >= 0 && (fFlat > OBJ_OFF_STRAIGHT) != st.bOffAlt ? WaypointOrigin(st.iOffWpt) : vMark;
+			Vector vDir = Vector(vTo.x - vOrigin.x, vTo.y - vOrigin.y, 0.0f);
+			const float fLength = vDir.Length();
+
+			st.vOffTo = vTo;
+
+			if (fLength > 1.0f && (pev->flags & FL_ONGROUND) != 0)
+			{
+				constexpr float TURNS[7] = { 0.0f, 35.0f, -35.0f, 70.0f, -70.0f, 105.0f, -105.0f };
+				bool bSafe = false;
+
+				vDir = vDir / fLength;
+
+				for (const float fTurn : TURNS)
+				{
+					const float fRad = fTurn * 0.0174533f;
+					const Vector vTry = Vector(vDir.x * std::cos(fRad) - vDir.y * std::sin(fRad), vDir.x * std::sin(fRad) + vDir.y * std::cos(fRad), 0.0f);
+
+					if (!OffStepsSafe(m_pEdict, vOrigin, vTry))
+						continue;
+
+					bSafe = true;
+
+					if (fTurn != 0.0f)
+					{
+						g_Off.nTurned++;
+						st.vOffTo = vOrigin + vTry * 160.0f;
+					}
+
+					break;
+				}
+
+				if (!bSafe)
+				{
+					g_Off.nNoWay++;
+					st.vOffTo = vOrigin;
+				}
+			}
+		}
+
+		SetMoveVector(st.vOffTo);
+	}
+	else
+		SetMoveVector(vMark);
 
 	if (!st.bWalking)
 	{
@@ -7599,6 +7782,11 @@ void CBot::ObjRunTask(bool& bDone)
 			st.nAsks = 0;
 			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
 			st.bWalking = false;
+			st.bOffAlt = !st.bOffAlt;
+
+			if (bOff)
+				g_Off.nNowhere++;
+
 			return;
 		}
 
@@ -12222,13 +12410,14 @@ bool CBot::CanPickup(const edict_t* pPickup) const
 		// tsm_bot_powerups keeps the bots off them (BotPowerupsAllowed, CHANGE 10).
 		if (std::strncmp(szClassname, "ts_powerup", 10) == 0)
 			return BotPowerupsAllowed();
-		if (std::strcmp(szClassname, "ts_groundweapon") == 0)
+		if (std::strcmp(szClassname, "ts_groundweapon") == 0 && CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f)
 			return true;
 		// a weapon somebody let go of or had knocked out of his hands (TS's WorldGun, taken with USE, which this task presses near it):
 		// only while the bot holds nothing, or a gun with no round in it and none to load, so a disarmed bot goes back for a gun lying
 		// near it and else fights with what it carries (GetBestWeaponId passes over the empty ones; one whose clip is empty is
 		// reloaded) (CHANGE 24)
-		if (std::strcmp(szClassname, "WorldGun") == 0)
+		// With rcbot_kit_only that goes for the guns of the map's making as well (CHANGE 37)
+		if (std::strcmp(szClassname, "WorldGun") == 0 || std::strcmp(szClassname, "ts_groundweapon") == 0)
 			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || (m_pCurrentWeapon != nullptr && m_pCurrentWeapon->OutOfAmmo());
 	}
 	break;

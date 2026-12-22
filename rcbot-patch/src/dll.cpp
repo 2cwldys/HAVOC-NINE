@@ -99,6 +99,9 @@ extern CWaypointVisibilityTable WaypointVisibility;
 extern CWaypointLocations WaypointLocations;
 
 cvar_t bot_ver_cvar = { BOT_VER_CVAR,BOT_VER,FCVAR_SERVER };
+// 1: a TS bot is made no guns of its own choice at a spawn and buys none, it carries what the mode gives it; st_bots.amxx sets it on a
+// Strategy map (CHANGE 37)
+cvar_t bot_kitonly_cvar = { "rcbot_kit_only", "0", 0 };
 
 std::FILE* fpMapConfig = nullptr;
 
