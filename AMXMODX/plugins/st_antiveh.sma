@@ -68,6 +68,7 @@ new g_work[AV_SLOTS], Float:g_from[AV_SLOTS], Float:g_stand[AV_SLOTS][3];   // t
 
 // the class kit (st_satchel_kit, st_rocket_light_kit)
 new g_cv_kit, g_cv_rocket_kit;
+new bool:g_have_kit = true;                 // st_loadout's word on what a player owns
 new bool:g_have_res = true;                 // st_loadout's research is there
 new Float:g_kit_at[AV_SLOTS];               // when his kit items are seen to, 0 not due
 new g_kit_left[AV_SLOTS], g_kit_held[AV_SLOTS];   // this life's kit satchels: still to give (-1 not read yet), on him
@@ -92,6 +93,11 @@ public native_filter(const name[], index, trap)
 	}
 	if (equal(name, "st_menu_", 8))
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_kit_owns"))
+	{
+		g_have_kit = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_research_done"))
@@ -307,34 +313,27 @@ bool:at_armory(id)
 	return false;
 }
 
+/// Whether he has a gun, in his hand or not. The game's weapon list cannot say: every TS gun is its one weapon (get_user_weapons
+/// gives 16 whatever he carries). st_loadout keeps what the game tells his client he owns.
+bool:owns_gun(id, w)
+{
+	if (g_have_kit && st_kit_owns(id, w))
+	{
+		return true;
+	}
+	new clip, ammo, mode, extra;
+	return ts_getuserwpn(id, clip, ammo, mode, extra) == w;
+}
+
 /// The launcher shares its rounds with the Barrett (the reserve is by caliber): mp.dll refuses it then, so nothing is charged.
 bool:has_barrett(id)
 {
-	new list[32], num = 0;
-	get_user_weapons(id, list, num);
-	for (new i = 0; i < num; i++)
-	{
-		if (list[i] == TSW_M82A1)
-		{
-			return true;
-		}
-	}
-	return false;
+	return owns_gun(id, TSW_M82A1);
 }
 
 bool:has_launcher(id)
 {
-	new list[32], num = 0;
-	get_user_weapons(id, list, num);
-	for (new i = 0; i < num; i++)
-	{
-		if (list[i] == AV_LAUNCHER)
-		{
-			return true;
-		}
-	}
-	new clip, ammo, mode, extra;
-	return ts_getuserwpn(id, clip, ammo, mode, extra) == AV_LAUNCHER;
+	return owns_gun(id, AV_LAUNCHER);
 }
 
 price(id, what)

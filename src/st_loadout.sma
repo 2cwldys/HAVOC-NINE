@@ -791,8 +791,8 @@ tool_weapons(id, wpn[], clips[], most)
 }
 
 /*
- * The tools after ts_matchmode's arm (task_armour), each one the engine's weapon list does not show him carrying (TS's own weapons sit
- * in its one arsenal, so after a spawn that is all three), and then the weapon he held back in his hands, as TS leaves the last one
+ * The tools after ts_matchmode's arm (task_armour), each one he does not own yet (the game's messages say which, owns(); after a
+ * spawn that is all three), and then the weapon he held back in his hands, as TS leaves the last one
  * given selected ("weapon_<id>" is the game's own select).
  */
 give_tools(id)
@@ -803,19 +803,13 @@ give_tools(id)
 	{
 		return;
 	}
-	new wl[32], wn;
-	get_user_weapons(id, wl, wn);
 	new clip, ammo, mode, extra;
 	new held = ts_getuserwpn(id, clip, ammo, mode, extra);
 	new gave = 0;
 	for (new i = 0; i < n; i++)
 	{
-		new bool:have = false;
-		for (new k = 0; k < wn && !have; k++)
-		{
-			have = (wl[k] == wpn[i]);
-		}
-		if (!have)
+		// what he owns as the game told his client: the game's weapon list holds only TS's one gun item
+		if (!owns(id, wpn[i]) && wpn[i] != held)
 		{
 			ts_setuserslots(id, 999);
 			if (ts_giveweapon(id, wpn[i], clips[i], 0))
