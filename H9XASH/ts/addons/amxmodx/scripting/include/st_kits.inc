@@ -44,6 +44,7 @@
 #define ST_GADGET_DEMO       5   // demolition charges (Breacher), amount of them
 #define ST_GADGET_HEAL       6   // the Medic's heal with E (his perk)
 #define ST_GADGET_RADIO      7   // the Officer's respawn radio
+#define ST_GADGET_SHIELD     8   // combat shielding, every class (st_shield.amxx)
 
 // The research items (STRATEGY.txt 7), the numbers st_research_done takes. A side's finished research is a mask, bit (1 << item).
 #define ST_RES_FIELD_ARMOUR  1
@@ -59,7 +60,8 @@
 #define ST_RES_ENERGY        11
 #define ST_RES_LANCE         12
 #define ST_RES_HEAVY_HULL    13
-#define ST_RES_COUNT         13
+#define ST_RES_SHIELD        14
+#define ST_RES_COUNT         14
 
 // The columns of a row.
 #define ST_KF_CLASS   0
@@ -73,7 +75,7 @@
 #define ST_KF_GADGET  8
 #define ST_KF_AMOUNT  9
 #define ST_KIT_W      10
-#define ST_KIT_ROWS   63
+#define ST_KIT_ROWS   71
 
 // STRATEGY.txt 10.2, row by row. Weapon ids: docs\WEAPON_DAMAGES.txt.
 stock const St_Kit[] = {
@@ -87,6 +89,7 @@ stock const St_Kit[] = {
 	1, 2, 0,  14, 0, 2,  0, 0, 0, 0,     // Five-seveN x2
 	1, 3, 0,  24, 0, 0,  0, 0, 1, 1,     // 1 frag
 	1, 3, 4,  24, 0, 1,  0, 0, 1, 2,     // 2 frags, Demolitions
+	1, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	1, 4, 0,  0, 0, 0,   0, 0, 0, 0,     // no armour
 	1, 4, 1,  0, 0, 0,   0, 0, 0, 50,    // Kevlar 50, Field Armour
 	// 2 COMBAT ENGINEER
@@ -96,6 +99,7 @@ stock const St_Kit[] = {
 	2, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
 	2, 3, 0,  0, 0, 0,   0, 0, 2, 1,     // the sentry turret (.turret)
 	2, 3, 0,  0, 0, 0,   0, 0, 3, 3,     // the ammo pack: 3 more spare clips for teammates
+	2, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	2, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	2, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 3 MARKSMAN
@@ -104,6 +108,7 @@ stock const St_Kit[] = {
 	3, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
 	3, 2, 0,  12, 0, 2,  0, 0, 0, 0,     // Desert Eagle x2
 	3, 3, 0,  0, 0, 0,   0, 0, 4, 1,     // the target designator
+	3, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	3, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	3, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 4 HEAVY
@@ -113,6 +118,7 @@ stock const St_Kit[] = {
 	4, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
 	4, 3, 0,  24, 0, 0,  0, 0, 1, 1,     // 1 frag
 	4, 3, 4,  24, 0, 1,  0, 0, 1, 2,     // 2 frags, Demolitions
+	4, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	4, 4, 0,  0, 0, 0,   0, 0, 0, 50,    // armour 50, the class's own
 	4, 4, 1,  0, 0, 0,   0, 0, 0, 100,   // heavy armour 100, Field Armour
 	// 5 BREACHER
@@ -124,6 +130,7 @@ stock const St_Kit[] = {
 	5, 2, 0,  33, 0, 2,  0, 0, 0, 0,     // Sawed-off x2
 	5, 3, 0,  0, 0, 0,   0, 0, 5, 1,     // 1 demolition charge
 	5, 3, 4,  0, 0, 0,   0, 0, 5, 3,     // 3 demolition charges, Demolitions
+	5, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	5, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	5, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 6 MEDIC
@@ -132,6 +139,7 @@ stock const St_Kit[] = {
 	6, 1, 0,  3, 0, 3,   0, 0, 0, 0,     // Mini-Uzi x3
 	6, 2, 0,  25, 0, 0,  0, 0, 0, 0,     // Combat Knife
 	6, 3, 0,  0, 0, 0,   0, 0, 6, 1,     // heal with E
+	6, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	6, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	6, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 7 OFFICER
@@ -139,6 +147,7 @@ stock const St_Kit[] = {
 	7, 1, 0,  6, 0, 3,   0, 0, 0, 0,     // MP5SD x3
 	7, 2, 0,  1, 0, 4,   34, 0, 0, 0,    // Glock-18 x4 and the Katana
 	7, 3, 0,  0, 0, 0,   0, 0, 7, 1,     // the respawn radio
+	7, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	7, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	7, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 8 RECON (no Kevlar: the cloak is his armour)
@@ -147,6 +156,7 @@ stock const St_Kit[] = {
 	8, 1, 11, 40, 0, 3,  0, 0, 0, 0,     // Laser Rifle x3, Energy Weapons
 	8, 2, 0,  12, 0, 2,  34, 0, 0, 0,    // Desert Eagle x2 and the Katana
 	8, 3, 0,  0, 0, 0,   0, 0, 4, 1,     // the target designator
+	8, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
 	8, 4, 0,  0, 0, 0,   0, 0, 0, 0
 };
 
@@ -192,6 +202,20 @@ stock St_KitRow(cls, slot, opt)
 		}
 	}
 	return -1;
+}
+
+/// The option of a class's gadget slot that carries a gadget; 0 (the default) when it has none.
+stock St_KitGadgetOpt(cls, gadget)
+{
+	new n = St_KitCount(cls, ST_SLOT_GADGET);
+	for (new opt = 1; opt < n; opt++)
+	{
+		if (St_KitField(St_KitRow(cls, ST_SLOT_GADGET, opt), ST_KF_GADGET) == gadget)
+		{
+			return opt;
+		}
+	}
+	return 0;
 }
 
 /// A research item's bit in a side's mask; 0 for no item.

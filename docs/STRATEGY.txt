@@ -423,7 +423,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
       - The sums still hold: the neutrals cost a side about 200 credits and about half a minute of tempo
         in the first 5 minutes.
   * The first tank (Heavy Chassis 700 + tank 800 = 1,500) can follow at about minute 9 to 11. Taking all
-    thirteen research items (7,900) takes about 12 to 13 minutes of a typical side's spare income.
+    fourteen research items (9,400) takes about 15 minutes of a typical side's spare income.
   * At 64 a side the truck income (414) still roughly covers ordinary dying (370). Refinery income does
     not grow with players, so big matches have fewer vehicles per head. That is a first guess to look at
     in the 128 test.
@@ -651,8 +651,10 @@ guesses.
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (the Radar Mast is not
                                                                                                     built yet: 11 alone, M4)
   13  Heavy Hull              The heavy tank chassis (8.9.1); added with vehicle designs    500    90  6
+  14  Combat Shielding        The shield in every class's gadget slot (10.3); not in the    1500   240  11
+                              research list while st_tech_shield is 0
 
-  * The whole tree costs 7,900 credits. That is about 12 to 13 minutes of a typical side's spare income (4.5),
+  * The whole tree costs 9,400 credits. That is about 15 minutes of a typical side's spare income (4.5),
     but in practice 25 minutes or more, because buildings, vehicles and lost refineries compete for the
     same credits. A side has to choose an order: armour, air or infantry.
   * Rough timing (the sums are in 4.5): with 1,500 starting credits and a typical opening (the start
@@ -923,7 +925,7 @@ guesses.
     still comes at about minute 9 to 11. The most a full heavy tank can cost is about 1,500 (Performance
     engine, cannon, missile launcher, MG, 8/6/4 plates), about 2.4 minutes of a typical side's spare
     income (+637 a minute, 4.5). The vehicle caps, not the prices, stay the real limit on armour.
-  * The research tree, with Heavy Hull, now costs 7,900 credits: about 12 to 13 minutes of typical spare
+  * The research tree, with Heavy Hull and Combat Shielding, costs 9,400 credits: about 15 minutes of typical spare
     income.
 
 8.9.8 The design library (SETTLED: the commander still buys)
@@ -1836,6 +1838,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
      Gadget      target designator (10.3) [default]
      Armour      none (no Kevlar: the cloak is his armour)
 
+  EVERY CLASS     Gadget, in place of the one above: combat shielding [R14] (10.3). It costs the frags, the sentry
+                  turret or ammo pack, the designator or the charges. The build tool, the Medic's medpack, the
+                  Officer's radio and the commander's and Engineers' construction kit are outside the slot and stay.
+
   The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
   which is the SOCOM. CLASSES.txt is out of date there.
 
@@ -1847,6 +1853,22 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     it. It goes off st_demo_fuse (8) seconds later for st_demo_damage (600) to buildings and barricades,
     300 to vehicles and 150 within 200 to players. An enemy engineer disarms it by holding E for 3
     seconds. It beeps faster as the fuse runs down.
+  * COMBAT SHIELDING (every class; research 14; st_shield.amxx, include\st_shield.inc; NOT YET RUN LIVE). Apollo
+    RP's worn field (docs\ARP_SHIELDING.txt) as a kit gadget: the same field, sounds and rules of the game
+    library (reTS dlls\h9_shielding.cpp), blue for side 1 and yellow for side 2.
+      - Each spawn with it takes st_shield_cost (75) credits from the side's pool, in play only. A pool that is
+        short keeps nobody from spawning: he spawns without it and is told. A kit changed in place (an Armory)
+        gives none before the next spawn; changing away from it takes it off.
+      - .shield (or a key bound to st_shield) switches it on and off: the left wrist comes up and it is done
+        after st_shield_toggle (1) second. A weapon wheel item is to do the same; it needs a weapon id in the
+        game library and is NOT BUILT. Off, there is no field and it takes nothing. Switching gives no points.
+      - It takes st_shield_points (150) damage in all, before the armour. The points come back at
+        st_shield_recharge (5) a second, on or off, st_shield_delay (8) seconds after the last hit. At 0 it is
+        destroyed: gone until he spawns with a new one. Death loses it too.
+      - In a vehicle's seat and in the Mech it goes down and keeps its points. A Recon's cloak hides the field.
+      - Bots: st_shield_bots (25) percent of the spawns of a side's bots take it once it is researched; theirs is
+        up from the spawn. The AI commander researches it late, with three refineries or more.
+      - st_tech_shield 0: the research and the option are not shown and nobody has one.
   * RESPAWN RADIO (Officer): see 11.2.
   * THE MEDPACK (Medic; weapon 49, export-weapons\medpack; st_medic.amxx; AS BUILT 2026-12-18). H9's own field
     medkit: an off-white hard case on a graphite frame held by a pistol grip, a green pulse display on top, a
@@ -3119,6 +3141,14 @@ countdown.
   st_apc_gap                   1000   least distance between two of a side's deployed APCs            live
   st_demo_fuse                 8      seconds on a demolition charge                                  live
   st_demo_damage               600    demolition charge damage to buildings                           live
+  st_tech_shield               1      combat shielding: 0 hides its research and its option           live
+  st_shield_cost               75     credits a spawn with it takes from the side's pool              next
+  st_shield_points             150    damage a full one takes                                         next
+  st_shield_recharge           5      points a second that come back; 0 never                         next
+  st_shield_delay              8      seconds without a hit before they do                            next
+  st_shield_toggle             1.0    seconds to switch it on or off                                  live
+  st_shield_wrist              1      the left wrist comes up as it is switched                       live
+  st_shield_bots               25     percent of bots' spawns that take it                            next
   st_medpack_weapon            49     the medpack every Medic carries (the config's; empty: none)      next
   st_medpack_heal              40     health a medpack heal gives (never past the class's health)     live
   st_medpack_self              50     a self-heal, percent of a heal                                  live

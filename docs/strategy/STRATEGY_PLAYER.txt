@@ -44,7 +44,16 @@ each class is remembered on that server.
 
 Better weapons and gadgets unlock with research on the commander's side (see STRATEGY_RESEARCH.txt): Field Armour gives the
 Kevlar slot, Improved Arms the second-tier primaries, Anti-Armour Rockets the Heavy's launcher, Demolitions more charges and
-frags, Energy Weapons the laser rifle. Class caps per side apply (for example Engineer 6, Marksman 3, Heavy 4, Recon 4).
+frags, Energy Weapons the laser rifle.
+
+COMBAT SHIELDING (not yet run live). Once your side has researched it, every class may carry it as the gadget, in place of the
+frags, turret, designator or charges. Each spawn with it costs your side 75 credits; when the pool is short you spawn without it.
+Say .shield (or bind a key to st_shield) to switch it on and off; that takes a second. While it is on, a blue field (yellow for the
+second side) takes 150 points of damage before your armour does. The points come back slowly after 8 seconds without a hit, on or
+off. At 0 it is destroyed, and you have a new one at your next spawn. It is off in a vehicle and in the Mech, and a cloaked Recon's
+field is not seen.
+
+Class caps per side apply (for example Engineer 6, Marksman 3, Heavy 4, Recon 4).
 
 A changed kit takes effect at your next spawn, at once while you stand at an Armory (or in your base in the lobby), and at a
 Barracks only in the first 5 seconds after you spawn there. A class picked before the match is in play (lobby, vote,

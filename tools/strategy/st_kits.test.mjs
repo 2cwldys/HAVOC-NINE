@@ -35,7 +35,7 @@ export function toJs(src) {
 
 const K = toJs(fs.readFileSync(INC, "latin1"));
 const P = K.ST_SLOT_PRIMARY, S = K.ST_SLOT_SECONDARY, G = K.ST_SLOT_GADGET, A = K.ST_SLOT_ARMOUR;
-const ALL = (1 << 14) - 2;   // every research item, 1 to 13
+const ALL = (1 << 15) - 2;   // every research item, 1 to 14
 const has = (...items) => items.reduce((m, i) => m | K.St_ResearchBit(i), 0);
 const row = (cls, slot, opt) => K.St_KitRow(cls, slot, opt);
 const f = (r, col) => K.St_KitField(r, col);
@@ -128,6 +128,19 @@ test("research gates the better kit (7, 10.2)", () => {
   assert.equal(K.St_KitPick(5, G, 1, has(4)), 1, "three charges with Demolitions");
   assert.equal(K.St_KitPick(1, G, 1, has(4)), 1, "a second frag with Demolitions");
   assert.equal(f(row(1, G, 1), K.ST_KF_CLIPS), 1, "two frags is 24:1");
+});
+
+test("combat shielding: the last gadget of every class, behind its own research, for the slot's default", () => {
+  for (let cls = 1; cls <= K.ST_KIT_CLASSES; cls++) {
+    const opt = K.St_KitGadgetOpt(cls, K.ST_GADGET_SHIELD), r = row(cls, G, opt);
+    assert.equal(opt, K.St_KitCount(cls, G) - 1, `class ${cls}: the last option (kit_count hides it by that)`);
+    assert.ok(opt >= 1, `class ${cls}: never the default`);
+    assert.equal(f(r, K.ST_KF_NEED), K.ST_RES_SHIELD);
+    assert.equal(f(r, K.ST_KF_WPN), 0, "no weapon in the slot");
+    assert.equal(K.St_KitPick(cls, G, opt, ALL & ~has(14)), 0, "not without its research");
+    assert.equal(K.St_KitPick(cls, G, opt, has(14)), opt);
+  }
+  assert.equal(K.St_KitGadgetOpt(1, K.ST_GADGET_TURRET), 0, "a gadget the class has not");
 });
 
 test("a saved or picked option is checked every time", () => {

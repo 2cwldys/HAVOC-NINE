@@ -34,10 +34,11 @@ How research works.
                               engine
   12  Orbital Lance           the commander's laser barrage                              1200   180  11      yes
   13  Heavy Hull              the heavy tank chassis                                      500    90  6       yes
+  14  Combat Shielding        the shield as a gadget for every class (not yet run live)   1500   240  11      yes
 
 * From the rules sheet: the building plugin does not list items 7 to 10 at all yet (see the notes).
 
-The whole tree costs 7,900 credits. A side has to choose an order: armour, air or infantry.
+The whole tree costs 9,400 credits. A side has to choose an order: armour, air or infantry.
 
 Notes on the table.
  * The rules sheet lists Ballistics as needing 6, Walker Program as needing 6, Rotor Flight as needing the Vehicle Factory,
@@ -57,8 +58,10 @@ What each item does in practice.
  * ANTI-ARMOUR ROCKETS makes the Heavy a tank hunter and lets the factory fit a missile launcher.
  * DEMOLITIONS gives Breachers 3 charges.
  * HEAVY CHASSIS is the gateway to tanks and is the first big spend. HEAVY HULL adds the heavy tank.
+ * COMBAT SHIELDING is the dearest item. It lets every class carry a shield in place of its gadget: 150 points of damage taken,
+   75 credits from the pool at each spawn with it. It is worth it for a rich side late in the match.
  * ENERGY WEAPONS gives the laser rifle and a hotter engine; it is the step to the Orbital Lance.
  * ORBITAL LANCE: see STRATEGY_COMMANDER.txt. 600 credits a shot with a 240-second cooldown.
 
-Admin and testing: amx_st_research <1|2> <item 1-13|all> [1|0] marks research finished or not for a side (ADMIN_CFG). amx_st_kit
+Admin and testing: amx_st_research <1|2> <item 1-14|all> [1|0] marks research finished or not for a side (ADMIN_CFG). amx_st_kit
 shows each side's research. The research cvars are st_research_refund (1.0) and st_research_refund_partial (0.5).

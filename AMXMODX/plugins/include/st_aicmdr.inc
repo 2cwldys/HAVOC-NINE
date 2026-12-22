@@ -241,6 +241,14 @@ stock StAi_ResearchScore(item, armour, infantry, factories, losses, buildings, r
 	{
 		return 120 + StAi_Min(refineries, 6) * 30;
 	}
+	if (item == 14)                     // Combat Shielding: dear, when the money comes in by itself
+	{
+		if (refineries < 3)
+		{
+			return 0;
+		}
+		return 40 + StAi_Min(refineries, 8) * 5;
+	}
 	if (item == 13)                     // Heavy Hull
 	{
 		if (factories < 1)

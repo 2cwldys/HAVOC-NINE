@@ -5153,6 +5153,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Where you respawn: a menu of your side's usable spawn points, or point
      n (0: automatic, the side's first ready barracks).
 
+ .shield  /  st_shield
+     Switches your combat shielding on or off (docs\STRATEGY.txt 10.3).
+
  amx_st_status                   (admin, ADMIN_CFG)
      The mode's whole state: its build, the phase, the respawn mode, each
      side's commander, credits, tickets, zones, refineries, buildings,
@@ -5249,7 +5252,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      last kit of each class is kept on this server under your havoc9.org id.
      TS's buy menu does nothing on a Strategy map.
 
- amx_st_research <1|2> <item 1-13|all> [1|0]   (admin, ADMIN_CFG)
+ amx_st_research <1|2> <item 1-14|all> [1|0]   (admin, ADMIN_CFG)
      Mark a side's research item finished (1, the default) or not, to test
      the kits until the Research Lab runs research (STRATEGY.txt 7).
  amx_st_kit [player]             (admin, ADMIN_CFG)
@@ -7989,6 +7992,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_kit_weapon             (empty)    the construction kit the commander and the
                                       Engineers carry outside the kit, likewise;
                                       the shipped config sets 48, the kit
+ st_tech_shield            1          combat shielding (docs\STRATEGY.txt 10.3;
+                                      st_shield.amxx, not yet installed): 0, its
+                                      research and its option are not there
+ st_shield_cost            75         credits a spawn with it takes from the
+                                      side's pool; a short pool: he spawns
+                                      without it
+ st_shield_points          150        damage a full one takes
+ st_shield_recharge        5          points a second that come back; 0 never
+ st_shield_delay           8          seconds without a hit before they do
+ st_shield_toggle          1.0        seconds to switch it on or off
+ st_shield_wrist           1          the left wrist comes up as it is switched
+ st_shield_bots            25         percent of the bots' spawns that take it
+                                      once the side has researched it
  st_medpack_weapon         (empty)    the medpack every Medic carries outside the
                                       kit, likewise; the shipped config sets 49,
                                       the medpack (its heals are st_medic's)

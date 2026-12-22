@@ -807,7 +807,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_loadout
 
-`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 12 cvars.
+`src/st_loadout.sma`. Config: `ts_strategy.cfg`. 13 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -822,6 +822,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_loadout_resupply` | `30` | seconds between a player's resupplies at an Armory |
 | `st_loadout_spawn_window` | `5` | seconds after a spawn in which a changed kit goes on at once |
 | `st_medpack_weapon` | (empty) | the medpack every Medic carries outside the kit, likewise; the shipped config sets 49, the medpack (its heals are st_medic's) |
+| `st_shield_bots` | `25` | percent of the bots' spawns that take it once the side has researched it |
 | `st_tool_weapon` | (empty) | the build tool every player carries outside the kit: a weapon id or "id:count"; the shipped config sets 47, the Sapper's Torch |
 
 #### st_mech
@@ -913,6 +914,20 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_sentry_spread` | `1.5` | degrees a round strays live |
 | `st_sentry_torch_rate` | `40` | health a second the Sapper's Torch gives back, anyone of its live side |
 | `st_sentry_with_owner` | `1` | 1: it blows up when its Engineer dies (the match mode's rule) live |
+
+#### st_shield
+
+`src/st_shield.sma`. 7 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_shield_cost` | `75` | credits a spawn with it takes from the side's pool; a short pool: he spawns without it |
+| `st_shield_delay` | `8` | seconds without a hit before they do |
+| `st_shield_points` | `150` | damage a full one takes |
+| `st_shield_recharge` | `5` | points a second that come back; 0 never |
+| `st_shield_toggle` | `1.0` | seconds to switch it on or off |
+| `st_shield_wrist` | `1` | the left wrist comes up as it is switched |
+| `st_tech_shield` | `1` | combat shielding (docs\STRATEGY.txt 10.3; st_shield.amxx, not yet installed): 0, its research and its option are not there |
 
 #### st_squads
 
@@ -1492,7 +1507,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_respawn_cost` | `10` | credits a respawn costs, times the class's weight; 0: free |
 | `st_respawn_mode` | `credits` | how a respawn is paid: credits, tickets or free (read as the map loads) |
 | `st_respawn_reserve` | `150` | the commander's purchases cannot take the pool below this |
-| `st_respawn_wave` | `10` | seconds between a side's respawn waves while it has a barracks (and credits) |
+| `st_respawn_wave` | `25` | seconds between a side's respawn waves while it has a barracks (and credits) |
 | `st_revote_time` | `20` | a replacement vote: seconds of voting |
 | `st_revote_volunteer` | `10` | a replacement vote: seconds to stand |
 | `st_sandstorm_every` | `20` | minutes between sandstorms; 0: the weather is left alone |

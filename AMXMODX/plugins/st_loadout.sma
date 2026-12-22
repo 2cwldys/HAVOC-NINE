@@ -77,6 +77,7 @@
 #include <tsm_api>
 #include <st_api>
 #include <st_field>
+#include <st_shield>
 #include <st_menu>
 #include <h9_vgui>
 #include <h9_clientid>
@@ -113,7 +114,7 @@ new const g_class_name[ST_KIT_CLASSES + 1][] = {"", "Assault", "Combat Engineer"
 new const g_slot_name[ST_SLOT_COUNT + 1][] = {"", "Primary", "Secondary", "Gadget", "Armour"};
 new const g_res_name[ST_RES_COUNT + 1][] = {"", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
-	"Orbital Lance", "Heavy Hull"};
+	"Orbital Lance", "Heavy Hull", "Combat Shielding"};
 new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
 	"Akimbo Berettas", "SOCOM-MK23", "Akimbo MK23", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "Akimbo Mini-Uzi",
 	"Skorpion", "Barrett M82A1", "MP7-PDW", "SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 frag", "Combat Knife", "Mossberg 500",
@@ -123,12 +124,14 @@ new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", 
 
 new g_killer[KIT_SLOTS], g_kill_m[KIT_SLOTS];   // who killed him last (0 nobody) and from how many metres, for the respawn screen
 new g_cv_on, g_cv_block_buy, g_cv_open_death, g_cv_open_spawn, g_cv_window, g_cv_armory_range, g_cv_resupply, g_cv_days;
-new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack;
+new g_cv_limits, g_cv_tool, g_cv_ckit, g_cv_medpack, g_cv_shield_bots;
 
 new bool:g_have_st = true;     // ts_strategy is loaded (its natives are bound)
 new bool:g_have_tsm = true;    // ts_matchmode is loaded
 new bool:g_have_bld = true;    // the core registers st_building_info (asked of it; see include\st_api.inc)
 new bool:g_have_medic = true;  // st_medic is loaded (st_medpack_refill is bound)
+new bool:g_have_shield = true; // st_shield is loaded (st_shield_arm is bound)
+new bool:g_bot_shield[KIT_SLOTS]; // this life the bot takes the shield as its gadget (rolled at each arm)
 new bool:g_have_sentry = true; // st_sentry is loaded (st_sentry_restock is bound)
 new bool:g_claimed = false;    // this map is Strategy's and the claim has been seen
 new g_vault = INVALID_HANDLE;
@@ -180,6 +183,11 @@ public native_filter(const name[], index, trap)
 		g_have_medic = false;
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "st_shield_", 10))
+	{
+		g_have_shield = false;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "st_sentry_", 10))
 	{
 		g_have_sentry = false;
@@ -225,6 +233,7 @@ public plugin_init()
 	g_cv_tool          = register_cvar("st_tool_weapon",            "");
 	g_cv_ckit          = register_cvar("st_kit_weapon",             "");
 	g_cv_medpack       = register_cvar("st_medpack_weapon",         "");
+	g_cv_shield_bots   = register_cvar("st_shield_bots",            "25");
 
 	// TS's equipment menu: what it sends (ts_matchmode's cmd_blockbuy lists the same). rst_cfg is ts_matchmode's wash: passed.
 	register_clcmd("tkw",     "cmd_block_buy");
@@ -251,7 +260,7 @@ public plugin_init()
 	register_clcmd("st_loadout_menu",   "cmd_loadout", 0, "- the Strategy kit and spawn window");
 
 	register_clcmd("st_spawn_at",       "cmd_spawn_at", 0, "<n> - where you respawn: spawn point n, 0 the one nearest the front");
-	register_concmd("amx_st_research", "cmd_research", ADMIN_CFG, " <1|2> <item 1-13|all> [1|0] - mark a side's research finished (or not)");
+	register_concmd("amx_st_research", "cmd_research", ADMIN_CFG, " <1|2> <item 1-14|all> [1|0] - mark a side's research finished (or not)");
 	register_concmd("amx_st_kit",       "cmd_kit",      ADMIN_CFG, " [player] - a player's Strategy kit, class time and vault key");
 
 	register_menucmd(register_menuid(MENU_MAIN),  1023, "main_key");
@@ -606,12 +615,39 @@ kit_row(id, cls, slot)
 	if (is_user_bot(id))
 	{
 		opt = (slot == ST_SLOT_ARMOUR) ? St_KitBest(cls, slot, mask) : 0;
+		if (slot == ST_SLOT_GADGET && g_bot_shield[id])
+		{
+			opt = St_KitPick(cls, slot, St_KitGadgetOpt(cls, ST_GADGET_SHIELD), mask);
+		}
 	}
 	else
 	{
 		opt = St_KitPick(cls, slot, g_want[id][cls][slot], mask);
 	}
 	return St_KitRow(cls, slot, opt);
+}
+
+/// Combat shielding is in this game: st_shield is loaded and st_tech_shield is on. Else its option is not shown.
+bool:shield_here()
+{
+	return g_have_shield && st_shield_here() != 0;
+}
+
+/// How many options of a slot are shown: the shield is each class's last gadget (st_kits.inc).
+kit_count(cls, slot)
+{
+	new all = St_KitCount(cls, slot);
+	return (slot == ST_SLOT_GADGET && all > 1 && St_KitGadgetOpt(cls, ST_GADGET_SHIELD) == all - 1 && !shield_here()) ? all - 1 : all;
+}
+
+/// The player's shield as his kit has it: at a spawn (spawned) a new one, for the side's credits; a kit put on in place gives none before the next spawn.
+arm_shield(id, bool:spawned)
+{
+	new amount;
+	if (g_have_shield)
+	{
+		st_shield_arm(id, kit_gadget(id, amount) == ST_GADGET_SHIELD, spawned);
+	}
 }
 
 /// A tool cvar ("id" or "id:count") into a weapon and its count; 0 for none.
@@ -755,6 +791,10 @@ public tsm_loadout(id, spec[], len)
 	{
 		return PLUGIN_CONTINUE;
 	}
+	if (is_user_bot(id))
+	{
+		g_bot_shield[id] = St_ShieldBot(shield_here(), get_pcvar_num(g_cv_shield_bots), random_num(0, 99));
+	}
 	new wpn[TSM_LOADOUT_MAX], clips[TSM_LOADOUT_MAX];
 	new n = kit_weapons(id, cls, wpn, clips, TSM_LOADOUT_MAX, false);
 	new p = 0;
@@ -831,6 +871,7 @@ public task_armour(task)
 	if (valid_id(id) && is_user_alive(id) && active())
 	{
 		apply_armour(id);
+		arm_shield(id, true);
 		give_tools(id);
 	}
 }
@@ -869,6 +910,7 @@ give_now(id)
 		give_one(id, wpn[i], clips[i], bonus, cap, pct);
 	}
 	apply_armour(id);
+	arm_shield(id, false);
 }
 
 /*
@@ -985,6 +1027,19 @@ kit_label(row, side, out[], len)
 		case ST_GADGET_RADIO:
 		{
 			copy(out, len, "Respawn radio");
+			return;
+		}
+		case ST_GADGET_SHIELD:
+		{
+			new price = cvar_exists("st_shield_cost") ? get_cvar_num("st_shield_cost") : 0;
+			if (price > 0)
+			{
+				formatex(out, len, "Combat shielding (%d a spawn)", price);
+			}
+			else
+			{
+				copy(out, len, "Combat shielding");
+			}
 			return;
 		}
 	}
@@ -1949,7 +2004,7 @@ show_slot(id, slot)
 	new cls = edit_class(id), side = player_side(id);
 	new mask = (side >= 1) ? g_research[side] : 0;
 	new cur = St_KitPick(cls, slot, g_want[id][cls][slot], mask);
-	new n = St_KitCount(cls, slot);
+	new n = kit_count(cls, slot);
 	new text[512], len = 0, keys = (1 << 9), label[40];
 	g_slot_open[id] = slot;
 	len += formatex(text[len], charsmax(text) - len, "\y%s: %s^n^n", g_slot_name[slot], g_class_name[cls]);
@@ -2135,10 +2190,11 @@ public cmd_turret(id)
 	{
 		return PLUGIN_CONTINUE;
 	}
-	new amount;
-	if (kit_gadget(id, amount) == ST_GADGET_AMMO)
+	new amount, gadget = kit_gadget(id, amount);
+	if (gadget == ST_GADGET_AMMO || gadget == ST_GADGET_SHIELD)
 	{
-		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No turret", "", "Your kit carries the ammo pack, not the turret: change your gadget with .loadout.");
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No turret", "", "Your kit carries the %s, not the turret: change your gadget with .loadout.",
+			gadget == ST_GADGET_AMMO ? "ammo pack" : "combat shielding");
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
@@ -2546,7 +2602,7 @@ menu_options(id, slot)
 	new cls = edit_class(id), side = player_side(id);
 	new mask = (side >= 1) ? g_research[side] : 0;
 	new cur = St_KitPick(cls, slot, g_want[id][cls][slot], mask);
-	new n = St_KitCount(cls, slot);
+	new n = kit_count(cls, slot);
 	new label[40], note[34], action[8], tip[96];
 	for (new opt = 0; opt < n && opt < 9; opt++)
 	{

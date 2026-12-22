@@ -184,14 +184,14 @@ new g_ad_handle[SB_ADOPT_MAX];
 
 // RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. M1 offers items 1-5 and 11;
 // the rest wait for the vehicles (need -1 here). What is finished is st_loadout's to keep (st_research_set).
-#define SB_RES_ITEMS 13
+#define SB_RES_ITEMS 14
 new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
-	"Orbital Lance", "Heavy Hull" };
-new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500 };
-new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90 };
+	"Orbital Lance", "Heavy Hull", "Combat Shielding" };
+new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500, 1500 };
+new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90, 240 };
 // M3: Heavy Chassis and Heavy Hull (the tanks); M4: Orbital Lance after Energy Weapons (st_lance.amxx; the Radar Mast is not built yet)
-new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 2, 11, 6 };
+new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 2, 11, 6, 11 };
 new g_res_item[3];
 new g_res_work[3];
 new g_res_full[3];
@@ -2286,9 +2286,10 @@ bool:may_place(id, kind)
 	if (kind == ST_KIND_SENTRY)
 	{
 		new amount;
-		if (is_engineer(id) && st_kit_gadget(id, amount) == ST_GADGET_AMMO)
+		new gadget = is_engineer(id) ? st_kit_gadget(id, amount) : ST_GADGET_NONE;
+		if (gadget == ST_GADGET_AMMO || gadget == ST_GADGET_SHIELD)
 		{
-			return false;   // an Engineer whose kit carries the ammo pack has no turret (st_loadout, 10.2)
+			return false;   // an Engineer whose kit carries the ammo pack or the shield has no turret (st_loadout, 10.2)
 		}
 		if (!is_engineer(id) && !get_cvar_num("st_sentry_commander"))
 		{
@@ -3568,7 +3569,7 @@ research_menu(id)
 	}
 	for (new item = 1; item <= SB_RES_ITEMS && key <= 7; item++)
 	{
-		new need = g_res_need[item];
+		new need = res_need(item);
 		if (need < 0)
 		{
 			continue;   // not in this milestone
@@ -3652,12 +3653,22 @@ research_cancel(id, side)
 	return back;
 }
 
+/// What an item needs first: 0 nothing, -1 not offered here (combat shielding without st_shield, or with st_tech_shield 0).
+res_need(item)
+{
+	if (item == 14 && (!cvar_exists("st_tech_shield") || get_cvar_num("st_tech_shield") == 0))
+	{
+		return -1;
+	}
+	return g_res_need[item];
+}
+
 /// The commander starts research item what: ST_PLACE_OK, ST_PLACE_CREDITS when the pool cannot pay, ST_PLACE_NEEDS for anything else
 /// (another under way, no Lab, done, its need not done, not in this milestone).
 research_start(id, side, what)
 {
 	if (what < 1 || what > SB_RES_ITEMS || g_res_item[side] || !lab_ready(side) || st_research_done(side, what)
-		|| (g_res_need[what] > 0 && !st_research_done(side, g_res_need[what])) || g_res_need[what] < 0)
+		|| (res_need(what) > 0 && !st_research_done(side, res_need(what))) || res_need(what) < 0)
 	{
 		return ST_PLACE_NEEDS;
 	}
@@ -4982,7 +4993,7 @@ public st_menu_build(id, tab, page)
 		new tip[96];
 		for (new item = 1; item <= SB_RES_ITEMS; item++)
 		{
-			new need = g_res_need[item];
+			new need = res_need(item);
 			if (need < 0)
 			{
 				continue;   // not in this milestone: hidden, not greyed (19)
@@ -5489,6 +5500,6 @@ public nat_research_item(plugin, params)
 	set_string(2, g_res_name[item], get_param(3));
 	set_param_byref(4, g_res_cost[item]);
 	set_param_byref(5, g_res_time[item]);
-	set_param_byref(6, max(g_res_need[item], 0));
-	return g_res_need[item] < 0 ? -1 : 1;
+	set_param_byref(6, max(res_need(item), 0));
+	return res_need(item) < 0 ? -1 : 1;
 }

@@ -95,6 +95,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   ------------------------  ------------------------------------------------------------------------------
   .menu                     the Strategy window
   .loadout  .kit            the kit and spawn window
+  .shield                   combat shielding on or off (the command st_shield, for a key); not yet run live
   .spawn [n]                choose your respawn point
   .volunteer  .unvolunteer  stand for / withdraw from commander
   .vote                     the menu of the vote open on your side

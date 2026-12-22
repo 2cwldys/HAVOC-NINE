@@ -140,6 +140,8 @@ VEHICLES AND THE LANCE
 INFANTRY AND SPAWNING
   st_class_limits "0,6,3,4,4,4,0,4", st_start_barracks 1, st_base_respawn 1, st_radio_* (the Officer's radio), st_apc_wave 6,
   st_apc_gap 1000, st_demo_fuse 8, st_demo_damage 600, st_medpack_* (heal 40, channel 1.5, charges 4, cooldown 4 ...)
+  combat shielding (st_shield.amxx, not yet installed): st_tech_shield 1 (0: no research, no option), st_shield_cost 75,
+  st_shield_points 150, st_shield_recharge 5, st_shield_delay 8, st_shield_toggle 1.0, st_shield_wrist 1, st_shield_bots 25
 
 ZONES AND WINNING
   st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
@@ -173,7 +175,7 @@ Strategy status and control
                                          minutes; "stop" ends it. Log and summaries: logs\st_ai. Two free slots are needed (ADMIN_CFG)
   amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
   amx_st_end <0|1|2>                     end the match now; that side wins, 0 a draw
-  amx_st_research <1|2> <item 1-13|all> [1|0]   mark research finished or not
+  amx_st_research <1|2> <item 1-14|all> [1|0]   mark research finished or not
   amx_st_kit [player]                    kits, research, class time, spawn pick
   amx_st_zones, amx_st_buildings         every zone / building in detail (ADMIN_KICK)
   amx_st_menu                            who has the Strategy window open
