@@ -1129,6 +1129,7 @@ void CH9Vehicle::Spawn()
 		return;
 	}
 	m_bMounts = m_bMounts && MountWeapons(m_own, m_iType, m_iMounts);
+	pev->weapons = m_bMounts ? MountsPacked(m_iMounts) : 0; // for the bots' gunners
 	const Type& t = T();
 	SET_MODEL(edict(), m_iType == TYPE_SUPPLY && s_a.supplyStand ? TypeOf(TYPE_TRUCK).model : t.model);
 	pev->movetype = MOVETYPE_NONE; // it moves itself, in its think

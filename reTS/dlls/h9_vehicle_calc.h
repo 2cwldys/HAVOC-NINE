@@ -1066,6 +1066,16 @@ inline bool MountWeapons(Type& t, int type, const int w[MOUNT_SLOTS])
 	return true;
 }
 
+// What a design has in its slots, for the bots (rcbot-patch CHANGE 47): 4 bits a slot; 0 all: the type's own guns. 1: empty, WP_* + 1, 15: the
+// type's own gun in this slot.
+inline int MountsPacked(const int w[MOUNT_SLOTS])
+{
+	int packed = 0;
+	for (int s = 0; s < MOUNT_SLOTS; s++)
+		packed |= (w[s] == MOUNT_OWN ? 15 : (w[s] <= WP_NONE || w[s] >= WP_COUNT ? 1 : w[s] + 1)) << (4 * s);
+	return packed;
+}
+
 // The type a classname names (h9_veh_tank ..), TYPE_NONE for none.
 inline int TypeByClassname(const char* name)
 {
