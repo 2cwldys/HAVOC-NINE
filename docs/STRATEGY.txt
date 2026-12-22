@@ -2919,6 +2919,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - the holder's colour: grey neutral, blue MSR, red Insurgents;
       - a ring that fills with capture progress, amber while it is being taken;
       - a skull and the defenders' count while neutral defenders hold it (12.5).
+    The glow lies 2 units over the floor under the zone's point, like the zone's ring (a node's too); before it hung 4 units over
+    the point itself, on Rustwater 12 over the pad, and tinted the feet and wheels standing in it.
   * Each RESOURCE NODE has a smaller glow and icon:
       - a grey diamond when it is free;
       - your side's colour over your refinery, or a red ring on it when that refinery is cut off;

@@ -29,9 +29,12 @@
 #include "h9_radar_v2.h"       // UI v2: the radar's octagon frame (client.dll item 252)
 #include "event_api.h"
 #include "pm_defs.h"
+#include "pmtrace.h"
 
 #include <string.h>
 #include <stdio.h>
+
+extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engine's
 
 namespace
 {
@@ -43,7 +46,8 @@ const char* const GLOW_SPRITE = "sprites/h9_ctxglow.spr";
 const float ZONE_GLOW = 0.8f;      // a zone's glow: this share of its radius
 const float NODE_GLOW = 150.0f;    // a node's, in units
 const float GLOW_STRENGTH = 0.45f; // how bright the glows are added
-const float GLOW_LIFT = 4.0f;      // units over the place the server gives
+const float GLOW_LIFT = 2.0f;      // units over the floor under the place the server gives, as st_zones' ring
+const float GLOW_REACH = 512.0f;   // how far down that floor is looked for
 
 Model s_m;
 cvar_t* s_cvRadar;   // cl_h9_st_radar: Strategy's radar at the top right, 1 on (2 also on another map whose server sends the feed), 0 off
@@ -59,6 +63,8 @@ char s_level[64];
 bool s_bStMap;
 bool s_bRadarShown; // drawn this frame: the kill feed stands left of it
 RadarBox s_box;
+struct GlowFloor { bool have; float x, y, z, floor; };
+GlowFloor s_floor[MAX_ZONES + MAX_NODES + 2]; // the floor under each glow, traced once a place
 int s_iMarkerSpr, s_iGlowSpr; // handles on this map, 0 not loaded
 float s_flSprTry;
 Overview s_ov;          // the map's overview (gfx/overviews/<map>.spr and .txt), 15.9
@@ -79,6 +85,7 @@ void CheckLevel()
 	s_bStMap = StrategyMap(level);
 	Clear(s_m);
 	s_iMarkerSpr = s_iGlowSpr = 0;
+	memset(s_floor, 0, sizeof(s_floor));
 	s_flSprTry = 0;
 	s_ov = Overview();
 	s_iOverviewSpr = 0;
@@ -435,6 +442,26 @@ public:
 };
 CHudH9Strategy s_Hud;
 
+// The height a glow is laid at. The place the server gives is the map's point, and that may hang over the floor (Rustwater's bases: 8 units):
+// a glow laid there is a sheet in the air that tints the feet and wheels standing in it. No floor under it: the place itself.
+float GlowHeight(int slot, float x, float y, float z)
+{
+	GlowFloor& f = s_floor[slot];
+	if (!f.have || f.x != x || f.y != y || f.z != z)
+	{
+		float from[3] = {x, y, z + 16.0f}, to[3] = {x, y, z - GLOW_REACH};
+		pmtrace_t tr;
+		memset(&tr, 0, sizeof(tr));
+		const int hull = pmove != nullptr ? pmove->usehull : 0; // given back: a hull left set leaks into the game's own traces
+		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+		gEngfuncs.pEventAPI->EV_PlayerTrace(from, to, PM_WORLD_ONLY, -1, &tr);
+		gEngfuncs.pEventAPI->EV_SetTraceHull(hull);
+		const bool hit = tr.fraction < 1.0f && 0 == tr.startsolid && 0 == tr.allsolid;
+		f = GlowFloor{hit, x, y, z, hit ? tr.endpos[2] : z};
+	}
+	return f.floor + GLOW_LIFT;
+}
+
 // A flat square on the ground, the glow sprite added in a colour.
 void GroundGlow(struct model_s* spr, float x, float y, float z, float half, const Rgb& c, float strength)
 {
@@ -472,7 +499,7 @@ void H9Strategy_DrawWorld()
 			continue;
 		const float dx = z.x - local->origin[0], dy = z.y - local->origin[1], a = MarkerAlpha(sqrtf(dx * dx + dy * dy));
 		if (a > 0.0f)
-			GroundGlow(spr, z.x, z.y, z.z + GLOW_LIFT, z.radius * ZONE_GLOW, SideColour(z.owner), GLOW_STRENGTH * a);
+			GroundGlow(spr, z.x, z.y, GlowHeight(i, z.x, z.y, z.z), z.radius * ZONE_GLOW, SideColour(z.owner), GLOW_STRENGTH * a);
 	}
 	for (int i = 1; i <= MAX_NODES; i++)
 	{
@@ -481,7 +508,7 @@ void H9Strategy_DrawWorld()
 			continue;
 		const float dx = n.x - local->origin[0], dy = n.y - local->origin[1], a = MarkerAlpha(sqrtf(dx * dx + dy * dy));
 		if (a > 0.0f)
-			GroundGlow(spr, n.x, n.y, n.z + GLOW_LIFT, NODE_GLOW, SideColour(n.owner), GLOW_STRENGTH * a);
+			GroundGlow(spr, n.x, n.y, GlowHeight(MAX_ZONES + i, n.x, n.y, n.z), NODE_GLOW, SideColour(n.owner), GLOW_STRENGTH * a);
 	}
 	gEngfuncs.pTriAPI->End();
 	gEngfuncs.pTriAPI->RenderMode(kRenderNormal);
