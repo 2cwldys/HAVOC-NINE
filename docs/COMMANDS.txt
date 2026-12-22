@@ -8088,8 +8088,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       met before the match is won
  st_timelimit              0          minutes; then more goals, zones, paying
                                       refineries, value standing; 0: no limit
- st_neutral_defenders      3          neutral defenders holding each field zone
+ st_neutral_defenders      6          neutral defenders holding each field zone
                                       at the countdown; 0: none
+ st_neutral_gun            ak47 m16 aug m4  their rifles, one a post in turn
  st_neutral_kind           soldiers   soldiers, mutants or mixed (half and half,
                                       rounded towards soldiers)
  st_neutral_respawn        0          0: cleared defenders never come back;

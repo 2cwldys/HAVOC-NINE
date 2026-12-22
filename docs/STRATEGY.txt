@@ -2500,9 +2500,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   barracks, and from radios and APCs while a barracks stands (11.0).
 
 12.5 Neutral defenders (SETTLED in intent; the numbers are first guesses)
-  * At the countdown, every FIELD zone gets st_neutral_defenders (3) neutral defenders, of the kind
+  * At the countdown, every FIELD zone gets st_neutral_defenders (6) neutral defenders, of the kind
     st_neutral_kind says:
-      soldiers  (the default) msscript soldiers on no side, with the guard kit
+      soldiers  (the default) msscript soldiers on no side, with rifles (st_neutral_gun, one a post in turn: AK47,
+                M16A4, AUG, M4A1; a pistol behind it)
       mutants   msscript mutants (lurkers)
       mixed     half and half, rounded towards soldiers
     BASE zones never get defenders. A map can change the count or the kind for one zone (20.2).
@@ -3842,7 +3843,8 @@ countdown.
   st_zone_buildings            1      enemy buildings in a zone first (12.2): 2 not barricades, 0 base    live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
-  st_neutral_defenders         3      neutral defenders in each field zone at the countdown; 0 = none next
+  st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
+  st_neutral_gun  ak47 m16 aug m4     their rifles, one a post in turn (guards.ini names each)         next
   st_neutral_kind              soldiers  soldiers, mutants or mixed (12.5)                            next
   st_neutral_respawn           0      seconds an empty neutral zone waits to get its defenders back;  live
                                       0 = never

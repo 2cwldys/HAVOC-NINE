@@ -86,7 +86,8 @@
  * st_neutral_kind (or the zone's own kind key, and its defenders key for the count) says who they are: soldiers, mutants or
  * mixed (half and half, rounded towards soldiers). The mutants are msscript_monster_at ST_DEF_MUTANT, tagged with the zone's
  * number and leashed to its radius plus ST_DEF_LEASH; msscript_monster_at_end sends them off. The soldiers wear st_neutral_model
- * (the green soldier, models/player/soldier), and fight both teams' players and soldiers from the foes line.
+ * (the green soldier, models/player/soldier), and fight both teams' players and soldiers from the foes line. Each post carries
+ * one rifle of st_neutral_gun, the posts taking them in turn; the map's guards.ini must name every one (gun <name>).
  *
  * ROAMING MUTANTS (16). st_mutants 1: msscript's match mutants, st_mutant_max alive at once (at most 32), one about every
  * st_mutant_every seconds; this map's values are put back as it ends (roaming_mutants).
@@ -175,6 +176,7 @@ new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_t
 new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit;
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
+new g_cv_def_gun;                               // st_neutral_gun
 new g_cv_viewdist; // st_viewdist: the farthest a Strategy map is seen (apply_view_distance)
 new Float:g_map_zmax;      // the map's own sv_zmax before st_viewdist (apply_view_distance)
 new Float:g_viewdist_was;  // the st_viewdist last applied
@@ -489,7 +491,8 @@ public plugin_init()
 	g_cv_base_respawn   = register_cvar("st_base_respawn",           "1");
 	g_cv_foes           = register_cvar("st_foes",                   "1");
 	g_cv_hud            = register_cvar("st_hud",                    "1");
-	g_cv_def_count      = register_cvar("st_neutral_defenders",      "3");
+	g_cv_def_count      = register_cvar("st_neutral_defenders",      "6");
+	g_cv_def_gun        = register_cvar("st_neutral_gun",            "ak47 m16 aug m4");
 	g_cv_def_kind       = register_cvar("st_neutral_kind",           "soldiers");
 	g_cv_def_respawn    = register_cvar("st_neutral_respawn",        "0");
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
@@ -3831,10 +3834,12 @@ defenders_on(z)
 		new Float:at[3];
 		new Float:yaw = float(k) * 360.0 / float(posts);
 		ring_point(z, yaw, (posts > 1) ? 0.35 : 0.0, at);
-		new count = min(left, ST_DEF_EACH);
+		new count = min((left + posts - k - 1) / (posts - k), ST_DEF_EACH);   // shared out: six stand as three and three
 		left -= count;
 		g_post_zone[post] = z;
-		server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d %s %d - ^"Wasteland Defender^"", post, at[0], at[1], at[2], yaw + 180.0, ST_NEUTRAL, model, count);
+		new gun[16];
+		neutral_gun(z + k, gun, charsmax(gun));
+		server_cmd("msscript_guard_post %d %.0f %.0f %.0f %.0f %d %s %d %s ^"Wasteland Defender^"", post, at[0], at[1], at[2], yaw + 180.0, ST_NEUTRAL, model, count, gun);
 		sent += count;
 	}
 
@@ -3905,6 +3910,20 @@ neutral_model(out[], len)
 	{
 		formatex(out, len, "models/player/%s/%s.mdl", word, word);
 	}
+}
+
+/// The gun of the n-th post: the words of st_neutral_gun in turn (msscript's POST GUNS: TS's number or a p_ model's name); "-": none.
+neutral_gun(n, out[], len)
+{
+	new text[96], word[6][16];
+	get_pcvar_string(g_cv_def_gun, text, charsmax(text));
+	new count = parse(text, word[0], 15, word[1], 15, word[2], 15, word[3], 15, word[4], 15, word[5], 15);
+	if (count <= 0 || !word[0][0])
+	{
+		copy(out, len, "-");
+		return;
+	}
+	copy(out, len, word[n % min(count, 6)]);
 }
 
 /// A zone's defenders called off: their posts go, and the soldiers walk off and go once nobody sees them.
