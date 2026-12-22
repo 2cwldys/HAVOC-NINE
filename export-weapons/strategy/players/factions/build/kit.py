@@ -7,11 +7,11 @@ from body import *
 CX = .23                                              # the skeleton's middle: the right side is the left one mirrored about it
 SH, EL, WR = (9.31, -.69, 58.94), (10.52, -.69, 47.87), (11.61, -2.73, 37.82); HP, KN, AN = (3.95, .37, 39.53), (3.48, -.01, 21.49), (3.03, 1.75, 3.99)
 B = lambda n: "Bip01 " + n
-PIECES = []; GAMMA = 1.06; GLASS = []                  # the lenses and the visor, for the worn looks (worn.mjs): where the glass is
+PIECES = []; GAMMA = 1.06; INNER = (.016, .016, .017); GLASS = []                  # the lenses and the visor, for the worn looks (worn.mjs): where the glass is
 class Piece:
     """one part of the game's shape: corners, faces, a flat chart (in units), and the fine shapes that are painted on it"""
     def __init__(s, name, group, ext=1.1, dens=1.0, mirror=False, deep=1.6):
-        s.name, s.group, s.ext, s.dens, s.mirror, s.deep = name, group, ext, dens, mirror, deep; s.v, s.b, s.f, s.uv, s.hi = [], [], [], [], []; s.w = s.h = 0
+        s.name, s.group, s.ext, s.dens, s.mirror, s.deep = name, group, ext, dens, mirror, deep; s.v, s.b, s.f, s.uv, s.hi = [], [], [], [], []; s.w = s.h = 0; s.soft = False; s.twin = None                # twin: a skirt's part below this height is there from inside too
         PIECES.append(s)
     def add(s, p, bone): s.v.append(V(p)); s.b.append(bone(V(p)) if callable(bone) else bone); return len(s.v) - 1
     def face(s, idx, uv): s.f.append(tuple(idx)); s.uv.append([tuple(q) for q in uv])
@@ -78,7 +78,39 @@ def lo_plate(name, group, tube, t, a, bone, nu=2, nv=2, off=.25, th=.45, cut=(0,
         if rims[side[q]]: s.face((G[a_[0]][a_[1]], low[a_][0], low[b_][0], G[b_[0]][b_[1]]), [P(*a_), low[a_][1], low[b_][1], P(*b_)])
     f = s.f[0]; nn = (s.v[f[1]] - s.v[f[0]]).cross(s.v[f[3]] - s.v[f[0]]); cen = tube.frame((t[0] + t[1]) / 2)[0]
     if nn.dot((s.v[f[0]] + s.v[f[2]]) / 2 - cen) < 0: s.f = [q[::-1] for q in s.f]; s.uv = [q[::-1] for q in s.uv]
+    if all(rims): s.low = [[low[(i, j)][0] for j in range(m + 1)] for i in (0, n)], [[low[(i, j)][0] for i in range(n + 1)] for j in (0, m)]
     return s.chart()
+def seal(s):
+    """The game does not draw the back of a face: an open part would be seen through. So every open edge gets faces on its inside, in the dark
+    corner of the texture: a plate an underside that follows it, a hollow end or an open back a lid. Cloth is drawn from both sides instead."""
+    if getattr(s, "both", False) or getattr(s, "open", False): return []
+    key = {}; one = [key.setdefault(tuple(round(c, 3) for c in p), i) for i, p in enumerate(s.v)]; E = set()
+    for f in s.f:
+        q = [one[i] for i in f]; q = [a for i, a in enumerate(q) if a != q[i - 1]]; E |= {(q[i - 1], a) for i, a in enumerate(q)}
+    way = {b: a for a, b in E if (b, a) not in E}; T = []                                     # the edges with one face only, turned round
+    if getattr(s, "low", None):
+        (A, D), (l, r) = s.low
+        if len(l) > 2 and len({s.b[i] for i in A + D + l}) > 1:                                # it bends with the body: so does its underside, row by row
+            rows = [A, *([a, b] for a, b in zip(l[1:-1], r[1:-1])), D]; T = []
+            for P_, Q_ in zip(rows, rows[1:]):
+                i = j = 0
+                while i < len(P_) - 1 or j < len(Q_) - 1:
+                    if j == len(Q_) - 1 or i < len(P_) - 1 and (i + 1) / (len(P_) - 1) <= (j + 1) / (len(Q_) - 1): T.append((P_[i], P_[i + 1], Q_[j])); i += 1
+                    else: T.append((P_[i], Q_[j + 1], Q_[j])); j += 1
+        else: T = [t for j in range(len(A) - 1) for t in ((A[j], A[j + 1], D[j + 1]), (A[j], D[j + 1], D[j]))] + [(l[0], l[i + 1], l[i]) for i in range(1, len(l) - 1)] + [(r[0], r[i], r[i + 1]) for i in range(1, len(r) - 1)]
+        return T if sum((way.get(one[a]) == one[b]) - (way.get(one[b]) == one[a]) for a, b in zip(A, A[1:])) > 0 else [t[::-1] for t in T]
+    while way:
+        L = [next(iter(way))]
+        while L[-1] in way:
+            b = way.pop(L[-1])
+            if b == L[0]: break
+            L.append(b)
+        lo, hi, flip = 0, len(L) - 1, True                                                    # a strip across, not a fan: no slivers
+        while hi - lo > 1:
+            if flip: T.append((L[lo], L[lo + 1], L[hi])); lo += 1
+            else: T.append((L[lo], L[hi - 1], L[hi])); hi -= 1
+            flip = not flip
+    return T
 def lo_box(name, group, c, size, bone, rot=None, taper=None, skip="", **k):
     """five or six faces, folded out round the outer one (+y of the box); skip: faces that nobody sees, of -y +y -x +x -z +z as b f l r d u"""
     s = Piece(name, group, **k); x, y, z = (q / 2 for q in size); M = Matrix.Translation(V(c)) @ (rot.to_4x4() if rot else Matrix.Identity(4)); tx, ty = taper or (1, 1); C = {}
@@ -132,7 +164,7 @@ def CLOTH(name, group, tube, mat, bone, span=(0, 360), hem=lambda a: 1.0, na=12,
     o = obj(name, vs, [(i * n2 + q, i * n2 + (q + 1) % n2, (i + 1) * n2 + (q + 1) % n2, (i + 1) * n2 + q) for i in range(n1) for q in range(n2 if ring else n2 - 1)], mat); fixn(o); c = tube.frame(.5)[0]; f = o.data.polygons[len(o.data.polygons) // 2]
     if f.normal.dot(f.center - V((c.x, c.y, f.center.z))) < 0: o.data.flip_normals()
     mod(o, "SOLIDIFY", thickness=th, offset=0); mod(o, "SUBSURF", levels=1, render_levels=1)
-    s = Piece(name, group, ext=ext, deep=deep, **k); s.both = both; R = []; L = sum((tube.at(.6, A(q + 1, na)) - tube.at(.6, A(q, na))).length for q in range(na if ring else na - 1)); D = (tube.at(1, (span[0] + span[1]) / 2) - tube.at(0, (span[0] + span[1]) / 2)).length
+    s = Piece(name, group, ext=ext, deep=deep, **k); s.both = both and "cloth"; R = []; L = sum((tube.at(.6, A(q + 1, na)) - tube.at(.6, A(q, na))).length for q in range(na if ring else na - 1)); D = (tube.at(1, (span[0] + span[1]) / 2) - tube.at(0, (span[0] + span[1]) / 2)).length
     for i in range(nt + 1):
         r = []
         for q in range(na): a = A(q, na); f = i / nt; h = H(a, .5) - (.02 if q % 2 and i == nt else 0); r.append((s.add(tube.at(f * h, a, lift + .2 * f), bone), (q / (na if ring else na - 1) * L, f * h * D)))
@@ -195,7 +227,7 @@ def BOOT(name, mat, sole, h=8.0, top=2.25, toe=None, lod=8):
     for i in range(2, 5): j = n - 1 - i; a, b_ = i, i + 1; s.face((R[2][a], R[2][b_], R[2][n - 1 - b_], R[2][j]), [(cum[-1] + 3 + r2[q].x - c.x, -r2[q].y + c.y) for q in (a, b_, n - 1 - b_, j)])   # the toe cap's upper side
     ang = [180, 135, 45, -45, -135]; ang = [175, 110, 35, -35, -110, -175]; T0 = [s.add(sh.at(0, a_), bn) for a_ in ang]; T1 = [s.add(sh.at(1, a_), bn) for a_ in ang]; FR = s.add(sh.at(1, 0), bn); cen = V(P(.35, h - .25)); IN = [s.add(cen + (V(sh.at(1, a_)) - cen) * V((.6, .6, 0)), bn) for a_ in ang]
     lo_ = [R[2][0], R[2][1], R[2][2], R[2][n - 3], R[2][n - 2], R[2][n - 1]]; w = 2 * math.pi * 2.3 / 6; ox = 0; oy = 5.2
-    for q in range(6): j = (q + 1) % 6; s.face((lo_[q], lo_[j], T0[j], T0[q]), [(ox + q * w, oy), (ox + (q + 1) * w, oy), (ox + (q + 1) * w, oy + 1.6), (ox + q * w, oy + 1.6)]); y0, y1 = oy + 1.6, oy + h - 3.4; m_ = q == 2; s.face((T0[q], T0[j], T1[j], *([FR] if m_ else []), T1[q]), [(ox + q * w, y0), (ox + (q + 1) * w, y0), (ox + (q + 1) * w, y1), *([(ox + (q + .5) * w, y1)] if m_ else []), (ox + q * w, y1)]); s.face((T1[q], *([FR] if m_ else []), T1[j], IN[j], IN[q]), [(ox + q * w, y1), *([(ox + (q + .5) * w, y1)] if m_ else []), (ox + (q + 1) * w, y1), (ox + (q + 1) * w, y1 + .8), (ox + q * w, y1 + .8)])
+    for q in range(6): j = (q + 1) % 6; s.face((lo_[q], lo_[j], T0[j], T0[q]), [(ox + q * w, oy), (ox + (q + 1) * w, oy), (ox + (q + 1) * w, oy + 1.6), (ox + q * w, oy + 1.6)]); y0, y1 = oy + 1.6, oy + h - 3.4; m_ = q == 2; c4 = [(T0[q], (ox + q * w, y0)), (T0[j], (ox + (q + 1) * w, y0)), (T1[j], (ox + (q + 1) * w, y1)), (T1[q], (ox + q * w, y1))]; f4 = (FR, (ox + (q + .5) * w, y1)); [s.face([a_[0] for a_ in f], [a_[1] for a_ in f]) for f in ((c4[0], c4[1], f4), (c4[1], c4[2], f4), (c4[3], c4[0], f4)) if m_] or s.face([a_[0] for a_ in c4], [a_[1] for a_ in c4]); s.face((T1[q], *([FR] if m_ else []), T1[j], IN[j], IN[q]), [(ox + q * w, y1), *([(ox + (q + .5) * w, y1)] if m_ else []), (ox + (q + 1) * w, y1), (ox + (q + 1) * w, y1 + .8), (ox + q * w, y1 + .8)])
     sx = cum[-1] + 7.5
     for i in range(5): a, b_ = i, i + 1; s.face((R[0][b_], R[0][a], R[0][n - 1 - a], R[0][n - 1 - b_]), [(sx + r0[q].x - c.x, -r0[q].y + c.y) for q in (b_, a, n - 1 - a, n - 1 - b_)])
     out(s); s.chart(); s.hi += hs; return s, ft, P
@@ -256,6 +288,9 @@ def pack(size, pad=3):
     return k
 def bake(path, size, samples, sky=(1.25, .42)):
     """the fine shapes with a plain dome of light over them, brighter from above: only shade that is right from every side"""
+    s = Piece("inner", "inner"); s.ghost = True; s.f = [tuple(s.add(q, "") for q in ((0, -90, 0), (2.4, -90, 0), (2.4, -90, 2.4), (0, -90, 2.4)))]; s.uv = [[(0, 0), (2.4, 0), (2.4, 2.4), (0, 2.4)]]; s.chart(); s.hi.append(box("inner", (1.2, -89.5, 1.2), (3.4, 1, 3.4), plain("inner", INNER, .9), 0))      # what is seen inside a part
+    for i, m_ in enumerate(dict.fromkeys(p.hi[0].data.materials[0] for p in PIECES if getattr(p, "both", 0) == "cloth" and p.hi)):         # the inside of cloth: a plain patch of it, without its emblem, in the shade (it looks down)
+        x = 70 + 12 * i; s = Piece("in_" + m_.name, "in_" + m_.name); s.ghost = True; s.f = [tuple(s.add(q, "") for q in ((x, -84, 0), (x, -90, 0), (x + 6, -90, 0), (x + 6, -84, 0)))]; s.uv = [[(0, 6), (0, 0), (6, 0), (6, 6)]]; s.chart(); s.hi.append(box(s.name, (x + 3, -87, .5), (8, 8, 1), m_, 0))
     t0 = time.time(); k = pack(1024)
     if not samples: return               # only the shape and where it lies in the texture
     print("texture:", round(k, 1), "pixels a unit at 1024,", len(PIECES), "pieces")
@@ -295,20 +330,33 @@ def bake(path, size, samples, sky=(1.25, .42)):
     print("baked in", round(time.time() - t0), "s", flush=True)
 def write(path):
     """every triangle of the figure: [[x, y, z, u, v, bone] * 3]; the pieces of the left side a second time, mirrored"""
-    T = []; parts = []
+    T = []; parts = []; inner = []; g = next(p for p in PIECES if p.name == "inner"); gu = [sum(q[i] for q in g.px[0]) / 4 for i in (0, 1)]; gr = .32 * (max(q[0] for q in g.px[0]) - min(q[0] for q in g.px[0]))
     for p in PIECES:
         U = [q for f in p.px for q in f]; parts.append(dict(name=p.name, material=p.hi[0].data.materials[0].name.split(".")[0] if p.hi else "", box=[round(q, 5) for q in (min(q[0] for q in U), 1 - max(q[1] for q in U), max(q[0] for q in U), 1 - min(q[1] for q in U))], left=[], right=[]))
         for f, uv in zip(p.f, p.px):
             t0 = len(T); q = [[*(round(c, 4) for c in p.v[i]), round(u, 6), round(1 - v, 6), p.b[i]] for i, (u, v) in zip(f, uv)]; tri = [[q[0], q[i], q[i + 1]] for i in range(1, len(q) - 1)]
             if len(q) == 4 and (V(q[0][:3]) - V(q[2][:3])).length > (V(q[1][:3]) - V(q[3][:3])).length: tri = [[q[1], q[2], q[3]], [q[1], q[3], q[0]]]
             tri = [t for t in tri if (V(t[1][:3]) - V(t[0][:3])).cross(V(t[2][:3]) - V(t[0][:3])).length > 1e-5]; T += tri
-            if getattr(p, "both", False): tri = tri + [t[::-1] for t in tri]; T += tri[len(tri) // 2:]
+            n_ = len(tri); lay = lambda t: t
+            if getattr(p, "both", 0) == "cloth" and p.hi:
+                h = [q for q in next(q for q in PIECES if q.name == "in_" + p.hi[0].data.materials[0].name).px[0]]; b_ = [(min(q[i] for q in h), max(q[i] for q in h)) for i in (0, 1)]; a_ = [(min(q[i] for q in U), max(q[i] for q in U)) for i in (0, 1)]; at = lambda q, i: b_[i][0] + (b_[i][1] - b_[i][0]) * (.08 + .84 * (q - a_[i][0]) / (a_[i][1] - a_[i][0]))
+                lay = lambda t: [[*c[:3], round(at(c[3], 0), 6), round(1 - at(1 - c[4], 1), 6), c[5]] for c in t]
+            if getattr(p, "both", False) or p.twin and all(c[2] < p.twin for t in tri for c in t): tri = tri + [lay(t[::-1]) for t in tri]; T += tri[n_:]
+            if getattr(p, "ghost", False): del T[t0:]; continue
+            inner += range(t0 + n_, len(T))
             parts[-1]["left"] += range(t0, len(T)); t0 = len(T)
             if p.mirror: T += [[[round(2 * CX - c[0], 4), *c[1:5], c[5].replace("SX", "DX").replace("_l", "_r")] for c in t[::-1]] for t in tri]
+            if p.mirror: inner += range(t0 + n_, len(T))
             parts[-1]["right"] += range(t0, len(T))
-    json.dump(dict(tris=T, parts=parts, glass=GLASS), open(path, "w")); n = {}
+        for f in [] if getattr(p, "ghost", False) else seal(p):
+            t = [[*(round(c, 4) for c in p.v[i]), round(gu[0] + gr * math.cos(2.1 * k), 6), round(1 - gu[1] - gr * math.sin(2.1 * k), 6), p.b[i]] for k, i in enumerate(f)]
+            if (V(t[1][:3]) - V(t[0][:3])).cross(V(t[2][:3]) - V(t[0][:3])).length < 1e-4: continue
+            parts[-1]["left"].append(len(T)); inner.append(len(T)); T.append(t)
+            if p.mirror: parts[-1]["right"].append(len(T)); inner.append(len(T)); T.append([[round(2 * CX - c[0], 4), *c[1:5], c[5].replace("SX", "DX").replace("_l", "_r")] for c in t[::-1]])
+    soft = [i for p, q in zip(PIECES, parts) if p.soft for i in q["left"] + q["right"]]
+    json.dump(dict(tris=T, parts=parts, glass=GLASS, inner=inner, soft=soft), open(path, "w")); n = {}
     for p in PIECES: n[p.name] = sum(len(f) - 2 for f in p.f) * (2 if p.mirror else 1) * (2 if getattr(p, "both", False) else 1)
-    print("triangles", len(T), sorted(n.items(), key=lambda q: -q[1]))
+    print("triangles", len(T), "of them inside", len(inner), sorted(n.items(), key=lambda q: -q[1]))
 # ---- used by both sides' classes
 low = lambda p: B("Dorso3") if p.z > 57.5 else "pack" if p.z > 50 else B("Dorso1") if p.z > 46.4 else B("Dorso") if p.z > 42.4 else B("Bacino")      # what hangs down the back: the lower half goes with the hips
 def stripes(n, a, b, bare, scale=1.75):
