@@ -2454,6 +2454,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (never below the respawn reserve). With too few credits it brings as many as it can pay for.
   * When the Barracks is destroyed its guards stay, as ordinary soldiers. Strategy maps only.
 
+14.6b Haze and sandstorms hide from the AI too
+  * With h9_ai_fog 1 (the default) bots, soldiers and a side's spotting see no farther than a player can make out a man at that moment
+    (h9_ai_sight, docs\WEATHER.txt 5c): in clear air that is farther than any of them looks anyway, in a sandstorm it is not. The Radar Mast
+    sees through the storm, but a contact on the radar does not let anybody shoot at what is hidden. Artillery and the laser go by their
+    spotter, as before.
+
 14.7 Squads from the Barracks (st_squads.amxx; include\st_squads.inc)
   * The commander orders a SQUAD of st_squad_size (4) msscript faction soldiers of his side (the Strategy window's Units tab, its page
     "Squads and drivers"; or .squad), dressed in the side's models and colours as every soldier of the side is. It costs st_squad_cost

@@ -14,7 +14,8 @@
  *                                                          each player's units
  *   every st_spot_rate seconds (1.0), spread over frames:  SPOTTING. An enemy player is spotted while any living player or bot of the other
  *                                                          side has a clear line from his eyes to the enemy's eyes or middle within
- *                                                          st_spot_range units. He stays on the side's radar st_spot_hold seconds after
+ *                                                          st_spot_range units, and no farther than the haze lets a player see
+ *                                                          (h9_ai_sight, h9_weather.sma). He stays on the side's radar st_spot_hold seconds after
  *                                                          the last sight (5), with his age, so the client fades him over the last second.
  *                                                          An enemy building or truck seen so is known to the side for the match.
  *
@@ -52,6 +53,7 @@
 #include <st_side>
 #include <st_radar>
 #include <tsm_api>
+#include <h9_ai_sight> // h9_ai_sight: nobody spots farther than the haze lets a player see
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "st_radar"
@@ -1161,9 +1163,15 @@ public task_spot()
 	}
 }
 
-// Whether any living player or bot of `side` sees the point within range: a clear line from his eyes.
+// Whether any living player or bot of `side` sees the point within range: a clear line from his eyes, and no farther than the haze lets
+// anybody make out a man (h9_ai_sight; the Radar Mast's sweep goes through haze).
 bool:side_sees(side, const Float:at[3], skip, Float:range)
 {
+	new Float:sight = H9_SightOf();
+	if (sight > 0.0 && sight < range)
+	{
+		range = sight;
+	}
 	new Float:eye[3], Float:view[3], tr = create_tr2();
 	new bool:seen = false;
 	for (new v = 1; v < MAX_SLOTS && !seen; v++)
