@@ -119,6 +119,11 @@ SKYBOXES ARE COVERED TOO, by a pass of their own. gfx\env\ holds 25 sets of six 
 any wad, bsp, mdl or spr, so extract.mjs never sees them. tools\texpack\skies.py makes each set
 4x into materials\gfx\env (section 5). The 25 are 366 MB of the pack.
 
+A SKY OF OUR OWN goes in tools\texpack\skies_own\<set>\ as rt bk lf ft up dn .png: skies.py places those
+six in place of an upscale, without the model. tsccity_ (ts_lobby) is one: its 256 px city came out of
+the upscaler as crooked boxes, so it is a city built in Blender (city.py beside the pictures). Players
+without HD textures keep the original.
+
 GLASS IS NOT UPSCALED BUT DRAWN NEW. The old glass textures are dirty streaks, and four times the size
 is four times the dirt. tools\texpack\art.mjs makes clear panes with a soft reflection for glass_med,
 glass_bright, glass_dark and h9p_glass; place.mjs puts them in place of the upscale. How clear a pane is

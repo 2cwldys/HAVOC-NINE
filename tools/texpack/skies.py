@@ -23,6 +23,10 @@ same way. Which face is beside which is read from the pictures, not assumed.
     py -3 skies.py --max-drift 5             a tighter ceiling on how far a face may move from its source
     py -3 skies.py --preview D:\\temp\\sky    also write a contact sheet and 1:1 crops per set
 
+Skies of our own. A set with its six pictures in skies_own\\<set>\\ (rt.png, bk.png, ... square, all one
+size) is not upscaled: those pictures become the HD set as they are. That needs no model and no
+graphics card. For a sky whose original is too small to come out well (tsccity_, ts_lobby's city).
+
 Resumable and a delta: a set whose pictures, model and settings have not changed since it was made is
 skipped. It takes the project's heavy-job lock for the run, like upscale.py.
 
@@ -58,6 +62,21 @@ ALGORITHM = "sky1"
 # the 25 sets: crisp dots, skylines and clouds sit at 2 to 6.5 and look right; a grainy ground came
 # back as dark veins at 17 and a noisy floor as crackle at 9.
 DRIFT_LIMIT = 6.5
+# our own pictures for a set, used in place of an upscale (see the top)
+OWN = HERE / "skies_own"
+OWN_RECIPE = "own1"
+
+
+def own_faces(stem):
+    """The six pictures of skies_own/<set>, or None. A set that is there but not whole is an error, never half used."""
+    folder = OWN / stem.lower()
+    if not folder.is_dir():
+        return None
+    faces = {suf: sk.load_rgb(folder / (suf + ".png")) for suf in sk.SUFFIXES if (folder / (suf + ".png")).is_file()}
+    shapes = {f.shape for f in faces.values()}
+    if len(faces) != 6 or len(shapes) != 1 or len({*next(iter(shapes))[:2]}) != 1:
+        raise ValueError("%s: six square pictures of one size are needed (rt bk lf ft up dn .png)" % folder)
+    return faces
 
 
 def recipe_of(model_path, args):
@@ -165,13 +184,40 @@ def main():
         print("no complete sky set in %s" % src_dir)
         return 2
 
-    model_path = Path(args.model)
-    if not model_path.is_file():
-        print("no model at %s" % model_path)
-        return 2
-    rid, model_sha = recipe_of(model_path, args)
     man_path = Path(args.work) / "sky-manifest.json"
     man = load_manifest(man_path)
+
+    own_todo = []
+    for s in list(sets):
+        faces = own_faces(s.stem)
+        if faces is None:
+            continue
+        sets.remove(s)
+        key = source_key(faces)
+        state = "current" if (not args.redo and current(man, s, OWN_RECIPE, key, dest_dir)) else "to do"
+        print("  %-14s %dx%d  our own pictures  %s" % (s.stem, *faces["rt"].shape[:2], state))
+        if state == "to do":
+            own_todo.append((s, faces, key))
+    if not args.list:
+        for s, faces, key in own_todo:
+            rows = {}
+            for suf in sk.SUFFIXES:
+                path = dest_dir / s.out_name(suf)
+                sk.save_tga_rgb(path, faces[suf])
+                rows[suf] = {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            man.setdefault("sets", {})[s.stem.lower()] = {"recipe": OWN_RECIPE, "source": key, "faces": rows}
+            save_manifest(man_path, man)
+            print("  %-14s placed in %s" % (s.stem, dest_dir))
+        own_todo = []
+        if not sets:
+            print("done.")
+            return 0
+
+    model_path = Path(args.model)
+    if sets and not model_path.is_file():
+        print("no model at %s" % model_path)
+        return 2
+    rid, model_sha = recipe_of(model_path, args) if sets else ("-", "-")
     print("recipe %s (model %s...), %d set(s), into %s" % (rid, model_sha[:12], len(sets), dest_dir))
 
     todo = []
@@ -184,7 +230,8 @@ def main():
         if state == "to do":
             todo.append((s, faces, key))
     if args.list or not todo:
-        print("nothing to do." if not todo else "%d set(s) to do." % len(todo))
+        n = len(todo) + len(own_todo)
+        print("nothing to do." if not n else "%d set(s) to do." % n)
         return 0
 
     import torch
