@@ -1075,6 +1075,8 @@ native st_supply_give(side, ent, amount);                        // put back (a 
  *  what it holds. 0 none in reach (or a place inside the home base, or off). A depot itself is a place of kind ST_BLD_SUPPLYDEPOT. */
 native st_supply_from(place, &depot, &amount);
 
+native st_supply_crates(side, list[], max);                      // crates of lost cargo the side knows; how many
+native st_supply_crate(crate, &amount, &owner, Float:at[3], &secs); // 0 gone; owner: the side that lost it
 forward st_supply_delivered(side, place, amount);
 forward st_supply_truck_lost(side, ent, to, load);
 #endif

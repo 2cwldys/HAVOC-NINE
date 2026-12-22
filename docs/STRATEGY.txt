@@ -1917,7 +1917,7 @@ guesses.
       13 SUPCRATES  byte n, n x { short x, short y, byte amount, byte the side that lost it }: the side's own lost crates and the
                     enemy's it has found (a player within 1500 who sees one). Every second while any, then once n 0.
   * The commander's click on a place sends "st_sup_send <place>": the next free truck goes there (once a second at most).
-  * For other plugins (st_api.inc): st_supply_places/place/from/trucks/truck/order/truck_buy/danger/price/check/take/give and the forwards
+  * For other plugins (st_api.inc): st_supply_places/place/from/trucks/truck/order/truck_buy/danger/price/check/take/give/crates/crate and the forwards
     st_supply_delivered and st_supply_truck_lost.
 
 

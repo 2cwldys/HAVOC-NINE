@@ -171,6 +171,8 @@ public plugin_natives()
 	register_native("st_supply_take", "nat_take");
 	register_native("st_supply_give", "nat_give");
 	register_native("st_supply_from", "nat_from");
+	register_native("st_supply_crates", "nat_crates");
+	register_native("st_supply_crate", "nat_crate");
 }
 
 public native_filter(const name[], index, trap)
@@ -2159,6 +2161,41 @@ public nat_from()
 	}
 	set_param_byref(2, d);
 	set_param_byref(3, g_stock[d]);
+	return 1;
+}
+
+/// st_supply_crates(side, list[], max): the crates of lost cargo the side knows (its own, and the enemy's it has found). How many.
+public nat_crates()
+{
+	new side = get_param(1), most = get_param(3), list[SP_CRATES], n = 0;
+	for (new c = 0; g_live && good_side(side) && c < SP_CRATES && n < most; c++)
+	{
+		if (crate_ok(c) && (g_cr_seen[c] & (1 << side)))
+		{
+			list[n++] = c + 1;
+		}
+	}
+	if (n)
+	{
+		set_array(2, list, n);
+	}
+	return n;
+}
+
+/// st_supply_crate(crate, &amount, &owner, Float:at[3], &secs): 0 when it is gone.
+public nat_crate()
+{
+	new c = get_param(1) - 1;
+	if (!g_live || c < 0 || c >= SP_CRATES || !crate_ok(c))
+	{
+		return 0;
+	}
+	new Float:o[3];
+	pev(g_crate[c], pev_origin, o);
+	set_param_byref(2, g_cr_amount[c]);
+	set_param_byref(3, g_cr_side[c]);
+	set_array_f(4, o, 3);
+	set_param_byref(5, g_cr_secs[c]);
 	return 1;
 }
 
