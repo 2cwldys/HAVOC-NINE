@@ -340,27 +340,35 @@ static cvar_t s_AimCvar[] = {
 	{"st_soldier_crowd", "-1", FCVAR_SERVER},  // so many shoot at one person their best, the others half as well; 0 all
 	{"st_soldier_damage", "-1", FCVAR_SERVER}, // times arp_h9_guard_damage, on a person
 };
+// Asked by name: Metamod registers a copy, so the struct's own value never leaves its default
+static float AimNum(int i)
+{
+	static cvar_t *s_p[sizeof(s_AimCvar) / sizeof(s_AimCvar[0])];
+	if (!s_p[i])
+		s_p[i] = CVAR_GET_POINTER(s_AimCvar[i].name);
+	return s_p[i] ? s_p[i]->value : (float)atof(s_AimCvar[i].string);
+}
 static msguardaim_t AimSkill()
 {
-	msguardaim_t A = MSGuard_AimSkill((int)s_AimCvar[0].value);
-	if (s_AimCvar[1].value >= 0)
+	msguardaim_t A = MSGuard_AimSkill((int)AimNum(0));
+	if (AimNum(1) >= 0)
 	{
-		A.Near = s_AimCvar[1].value;
+		A.Near = AimNum(1);
 		A.Far = A.Far < 0 ? A.Near : A.Far;
 	}
-	if (s_AimCvar[2].value >= 0 && A.Near >= 0)
-		A.Far = s_AimCvar[2].value;
-	if (s_AimCvar[3].value >= 0)
+	if (AimNum(2) >= 0 && A.Near >= 0)
+		A.Far = AimNum(2);
+	if (AimNum(3) >= 0)
 	{
-		A.ReactMin = s_AimCvar[3].value;
+		A.ReactMin = AimNum(3);
 		A.ReactMax = A.ReactMin > 0 ? A.ReactMin + 0.4f : 0;
 	}
-	if (s_AimCvar[4].value >= 0)
-		A.Steady = s_AimCvar[4].value;
-	if (s_AimCvar[5].value >= 0)
-		A.Crowd = (int)s_AimCvar[5].value;
-	if (s_AimCvar[6].value >= 0)
-		A.Damage = s_AimCvar[6].value;
+	if (AimNum(4) >= 0)
+		A.Steady = AimNum(4);
+	if (AimNum(5) >= 0)
+		A.Crowd = (int)AimNum(5);
+	if (AimNum(6) >= 0)
+		A.Damage = AimNum(6);
 	return A;
 }
 
@@ -370,7 +378,7 @@ static int s_Wars[2 * GD_WARS], s_nWars;
 static std::string s_WarsFrom;
 static int s_AimsLeft; // STRATEGY: looks left in this frame
 
-static bool WarsOn() { return MSHost_Strategy() || s_WarsCvar.value != 0; }
+static bool WarsOn() { return MSHost_Strategy() || CVAR_GET_FLOAT(s_WarsCvar.name) != 0; }
 
 static int TeamOfEnt(int Id, void *)
 {
@@ -3111,8 +3119,12 @@ static void FoeCounts(soldier_t &S, CMSMonster *pBody, int &nListed, int &nNear,
 		}
 }
 
+bool MSLoot_Instanced(); // pickups.cpp
 static void Cmd_Guards()
 {
+	msguardaim_t A = AimSkill();
+	SERVER_PRINT(UTIL_VarArgs("settings as read now: aim skill %d (near %.0f, far %.0f, react %.1f, steady %.1f, crowd %d, damage x%.2f), wars %d, boss loot %s\n", (int)AimNum(0), A.Near, A.Far,
+							  A.ReactMin, A.Steady, A.Crowd, A.Damage, WarsOn(), MSLoot_Instanced() ? "each its own" : "anyone's"));
 	int nPosts = 0;
 	for (int n = 1; n <= GD_POSTS; n++)
 		nPosts += s_Posts[n].Used;

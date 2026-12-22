@@ -810,10 +810,12 @@ static int Weight(const lurkkind_t &K, bool Big)
 {
 	return K.Big && !Big ? 0 : MSHost_Mode() == MSMODE_RP ? K.City : K.Other;
 }
+// By name, as the other cvars here: Metamod registers a copy, so the struct's own value never leaves its default
+static float StrongShare() { return CVAR_GET_FLOAT(s_Strong.name); }
 // Strong: only the strongest kinds (msscript_mutants_strong's share); none of them fits this spot, then any kind
 static const char *PickKind(bool Big)
 {
-	bool Strong = s_Strong.value > 0 && RANDOM_LONG(1, 100) <= (int)s_Strong.value;
+	bool Strong = StrongShare() > 0 && RANDOM_LONG(1, 100) <= (int)StrongShare();
 	for (int Pass = Strong ? 0 : 1; Pass < 2; Pass++)
 	{
 		int Sum = 0;
@@ -1332,7 +1334,7 @@ static void Cmd_Show()
 	SERVER_PRINT(UTIL_VarArgs("mutants (%s): at most %d, one every %.0f s on average: %d %s spots on %s, %d points with %d links, the next one due in %.0f s\n",
 							  MSHost_Mode() == MSMODE_RP ? "roleplay" : WaveSurvival() ? "Wave Survival, the roleplay rates" : Match() ? "a match" : MSHost_ModeName(), Most(), Every(), s_nSpots,
 							  s_Learn ? "learned" : "dark", STRING(gpGlobals->mapname), s_nNodes, s_nLinks, max(0.0f, s_NextAt - gpGlobals->time)));
-	SERVER_PRINT(UTIL_VarArgs("  the strongest: %d kinds, from %s; msscript_mutants_strong %.0f percent of those that come\n", s_nStrong, s_StrongFrom, s_Strong.value));
+	SERVER_PRINT(UTIL_VarArgs("  the strongest: %d kinds, from %s; msscript_mutants_strong %.0f percent of those that come\n", s_nStrong, s_StrongFrom, StrongShare()));
 	SERVER_PRINT(UTIL_VarArgs("  in %.1f minutes: %d attempts, %d came (%.1f a minute), %d killed, %d went by themselves\n", Minutes, s_Tries, s_Came, s_Came / Minutes, s_Died, s_Went));
 	for (int i = 0; i < LURK_MAX; i++)
 		if (CMSMonster *pMonster = Living(s_Live[i]))

@@ -56,6 +56,7 @@ enum // as abilities.cpp's AB_FLAG_*
 	IMP_FLAG_BLOCKED = 4,
 };
 
+// Read by name: Metamod registers a copy, so the struct's own value never leaves its default
 static cvar_t s_Anywhere = {"msscript_implant_anywhere", "0", FCVAR_SERVER | FCVAR_UNLOGGED};
 static cvar_t s_RpActives = {"msscript_implant_rp_actives", "0", FCVAR_SERVER | FCVAR_UNLOGGED};
 static cvar_t s_GotCvar = {"msscript_implant_got", "", FCVAR_SERVER | FCVAR_UNLOGGED}; // the answer of msscript_implant_open
@@ -297,7 +298,7 @@ void MSImplant_Doctor(CBasePlayer *pPlayer, bool On)
 static bool MayInstall(CBasePlayer *pPlayer, msstring &Why)
 {
 	impstate_t *St = State(pPlayer);
-	if (s_Anywhere.value != 0 || (St && St->Doctor))
+	if (CVAR_GET_FLOAT(s_Anywhere.name) != 0 || (St && St->Doctor))
 		return true;
 	Why = "Only a doctor can install or remove implants.";
 	return false;
@@ -420,7 +421,7 @@ static bool Use(CBasePlayer *pPlayer, int Which, msstring &Why)
 		Why = "Not while dead.";
 		return false;
 	}
-	if (RoleplayMap() && s_RpActives.value == 0)
+	if (RoleplayMap() && CVAR_GET_FLOAT(s_RpActives.name) == 0)
 	{
 		Why = "Active implants are off in the city.";
 		return false;
@@ -569,7 +570,7 @@ static void Hud(CBasePlayer *pPlayer, impstate_t &St)
 	MSImpLoad_Step(St.Load, Now);
 	int Load = (int)(St.Load.Load + 0.5f);
 	int LoadFlags = (MSImpLoad_Locked(St.Load, Now) ? IMP_LOAD_OVERLOAD : 0) | (St.Load.Load > MSIMP_GLITCH ? IMP_LOAD_HIGH : 0);
-	bool Blocked = !Alive(pPlayer) || MSImpLoad_Locked(St.Load, Now) || Used(pPlayer) > Capacity(pPlayer) || (RoleplayMap() && s_RpActives.value == 0);
+	bool Blocked = !Alive(pPlayer) || MSImpLoad_Locked(St.Load, Now) || Used(pPlayer) > Capacity(pPlayer) || (RoleplayMap() && CVAR_GET_FLOAT(s_RpActives.name) == 0);
 	int Slots[MSIMP_ACTIVES], n = Actives(pPlayer, Slots);
 	int Flags[MSIMP_ACTIVES];
 	// what changes the picture beyond the client's own clock: the load by steps of 4, the flags, a cooldown or effect begun
@@ -770,7 +771,7 @@ static void Status()
 		Shown++;
 	}
 	SERVER_PRINT(UTIL_VarArgs("msscript: implants on %s (mode %s), anywhere %g, rp actives %g, %d players with a character\n", STRING(gpGlobals->mapname), MSHost_ModeName(),
-		s_Anywhere.value, s_RpActives.value, Shown));
+		CVAR_GET_FLOAT(s_Anywhere.name), CVAR_GET_FLOAT(s_RpActives.name), Shown));
 }
 static void Cmd_Implant()
 {

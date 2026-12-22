@@ -2622,10 +2622,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     price above the respawn reserve; its squads attack-move to the nearest zone its side does not hold.
   * An admin orders one for a side with amx_st_squad <1|2>: the same rules and price, from the pool, with no commander needed.
 
-14.8 HOW WELL THE SOLDIERS SHOOT AT PEOPLE (msscript_mm.dll, guards.cpp Steady; the owner, 2026-12-21; NOT YET RUN LIVE)
+14.8 HOW WELL THE SOLDIERS SHOOT AT PEOPLE (msscript_mm.dll, guards.cpp Steady; the owner, 2026-12-21)
   * On Strategy's maps only, and only at players and bots. At another soldier, a mutant, a building or a vehicle a round hits as before
     (60 of 100), so the war between the soldiers and their charges is not slowed. Apollo RP and the adventure maps are as before.
-  * st_soldier_skill 1 (the default), 2 or 3. Numbers of their own over it: the cvars below, -1 the skill's.
+  * st_soldier_skill 1 (the default), 2 or 3. Numbers of their own over it: the cvars below, -1 the skill's. A change counts at once
+    (before 2026-12-22 the DLL kept to the defaults whatever was set); msscript_guards prints the numbers in use. How each level feels to
+    a player has not been judged in a match.
                                                         1 easy        2 middle      3 as before
       rounds that hit within 300 units                  43 of 100     50            60
       at 1600 units (evenly less in between)            14            20            60

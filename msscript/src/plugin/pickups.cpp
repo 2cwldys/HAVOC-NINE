@@ -329,6 +329,7 @@ static void BossDrops(CMSMonster *pMonster, CBasePlayer *pKiller)
 static cvar_t s_Fuel = {"msscript_fuel", "100", FCVAR_SERVER};
 // A strike boss's gear (BossDrops): 1 instanced, each piece its player's alone (the final boss's one for each player, the mini-boss's
 // its killer's); 0 shared, anyone takes any. Registered with msscript_fuel
+// Read by name: Metamod registers a copy, so the struct's own value never leaves its default
 static cvar_t s_BossLoot = {"msscript_boss_loot", "1", FCVAR_SERVER};
 void MSPickups_RegisterFuel() // plugin.cpp
 {
@@ -337,7 +338,8 @@ void MSPickups_RegisterFuel() // plugin.cpp
 }
 
 // The owner of a boss's piece for this player: his userid with msscript_boss_loot 1, so a new player in his slot is not him; 0 anyone
-int MSLoot_OwnerFor(CBasePlayer *pPlayer) { return s_BossLoot.value != 0 && pPlayer ? GETPLAYERUSERID(pPlayer->edict()) : 0; }
+bool MSLoot_Instanced() { return CVAR_GET_FLOAT(s_BossLoot.name) != 0; } // msscript_guards says it too
+int MSLoot_OwnerFor(CBasePlayer *pPlayer) { return MSLoot_Instanced() && pPlayer ? GETPLAYERUSERID(pPlayer->edict()) : 0; }
 
 // Whether this player may take a piece that is Owner's (a userid; 0 anyone's): its owner, or anyone once he is not on the server
 bool MSLoot_MayTake(int Owner, CBasePlayer *pPlayer)

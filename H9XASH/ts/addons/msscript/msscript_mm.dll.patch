@@ -834,4 +834,12 @@ History
     capture; in a sandstorm (h9_ai_sight 1792) soldiers fired at 700 to 1,700 units and not at 1,850 or 2,000; two EntMod maps had none.
     Not seen yet: the hive, the Rust Hound's and the Gatecrusher's blows, and any of the three coming by itself.
 
-    msscript_mm.dll MD5 : 3c3bec43b79a50d4a5ad6199705ce85a
+79. Settings that never counted (2026-12-22; docs\STRATEGY.txt 14.8)
+    Metamod registers a COPY of a plugin's cvar, so one that is read from the plugin's own struct stays at its default for ever. Now read by
+    name: st_soldier_skill, _near, _far, _react, _steady, _crowd, _damage and msscript_soldier_wars (plugin\guards.cpp), msscript_boss_loot
+    (pickups.cpp), msscript_implant_anywhere and msscript_implant_rp_actives (implants.cpp), msscript_mutants_strong (lurkers.cpp).
+    msscript_guards prints the first nine as they count now. Seen on a running server (h9_tsrp_hive): each changed at the console, read
+    by the DLL, put back.
+    Also in this build: TS's weapon 50, Strategy's sentry kit, is no gear and has no rounds (ammo.cpp, equip.cpp; f7f7eca2).
+
+    msscript_mm.dll MD5 : a22ef7a7be1dd3a79b5ba060ce8ac089
