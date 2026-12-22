@@ -1,0 +1,14 @@
+diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
+index c6e08258..22e3a31e 100644
+--- a/engine/client/cl_view.c
++++ b/engine/client/cl_view.c
+@@ -432,7 +432,8 @@ void V_RenderView( void )
+ 	ref_viewpass_t	rvp;
+ 	int		viewnum = 0;
+ 
+-	if( !cl.video_prepped || ( !ui_renderworld.value && UI_IsVisible() && !cl.background && !CL_H9Join_Up( ))) // H9: the join screen waits over the world's first frames
++	// H9: the menu under an open console is not drawn (UI_UpdateMenu), so the world is: nothing else would paint over the last frame
++	if( !cl.video_prepped || ( !ui_renderworld.value && UI_IsVisible() && cls.key_dest != key_console && !cl.background && !CL_H9Join_Up( ))) // H9: the join screen waits over the world's first frames
+ 		return; // still loading
+ 
+ 	V_CalcViewRect ();	// compute viewport rectangle

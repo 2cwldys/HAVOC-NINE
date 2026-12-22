@@ -217,6 +217,8 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-farcull.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-printhook.patch" || exit /b 1
     call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-viewdist.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-consolemenu.patch" || exit /b 1
+    call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-webupdate.patch" || exit /b 1
 )
 
 REM Configured once; waf reconfigures by itself when a wscript changes.

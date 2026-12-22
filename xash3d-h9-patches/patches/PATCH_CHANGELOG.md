@@ -141,6 +141,8 @@ about the first kind:
 | 92 | `engine-h9-nullmodel.patch` | `ref/gl/gl_rmain.c` (`R_EntityHasModel` new; `R_DrawEntitiesOnList`'s solid, sprite and translucent loops), `ref/gl/gl_studio.c` (`R_FindParentEntity`) | an entity on the draw list whose model is gone by the time the list is drawn is left out of the frame instead of ending the game with Host_Error "assert failed at ...gl_rmain.c:858" (the solid loop; 898 the sprites, 949 the translucent one); developer 1 names it (index, modelindex and the model that index names, player, rendermode, origin), once a second at most. A parent (MOVETYPE_FOLLOW) without a model is not drawn under its child. Upstream already skipped a player without a model outside the world view. After #91, the last of the chain |
 | 93 | `engine-h9-farcull.patch` | `ref/gl/gl_h9water.c` (`Water_MirrorNear` new, `Water_PickPlane`, `R_H9WaterMirrorModels` new), `ref/gl/gl_newrender.c` (cvars `h9_nr_model_dist` and `h9_nr_water_mirror_dist`, `NR_ModelFar` new, `R_NewRenderStudioBegin`, `R_NewRenderShadowCaster`), `ref/gl/gl_studio.c` (`R_StudioFarCulled` new, `R_StudioComputeBBox`), `ref/gl/gl_fbo.c` (`GL_GlowBegin`), `ref/gl/gl_backend.c` (`R_H9SpeedsLog` new, `GL_BackendStartFrame`, `GL_BackendEndFrame`), `ref/gl/gl_opengl.c` (cvar `h9_r_speedslog`), `gl_local.h` | the far view of an open map: the new renderer's planar water mirror only for water within `h9_nr_water_mirror_dist` (4096) of the eye, and in it only the models within twice that (the mirror is the whole scene drawn again: on Rustwater the toxic pools had it re-draw the whole valley whenever one was in sight); a model farther than `h9_nr_model_dist` (4096) is drawn by the old path alone, without the new renderer's second per-vertex pass, its lamp and probe search, or its triangles among the shadow casters; `GL_GlowBegin` is not used from a pass into a target of its own (the mirror, a probe), whose rest it drew into the scene target; `h9_r_speedslog 1` prints the frame rate, the slowest frame, the 3D view's CPU time and r_speeds' counts once a second. After #92 |
 | 94 | `engine-h9-printhook.patch` | `engine/client/parse/cl_parse.c` (`CL_H9PrintHooked` new, `CL_ParseCommonHLMessage`'s `svc_print`) | a client.dll that hooks the `H9Print` user message gets each line the server prints to its console (`svc_print`) as well, through `CL_DispatchUserMessage`, after the console has it; a client.dll that does not hook it changes nothing. Strategy's notices show the server console's `say` and the like as a popup with it (client.dll item 244). After #93 |
+| 95 | `engine-h9-consolemenu.patch` | `engine/client/cl_view.c` (`V_RenderView`) | the console opened over the pause menu has the game behind it. The menu is not drawn under an open console, and the world was not drawn while the menu was up, so nothing painted there: the last menu frame stayed and the HUD's see-through rows added up to white. After `engine-h9-joinscreen.patch` |
+| 96 | `mainui-h9-webupdate.patch` | `menus/Configuration.cpp` (`CMenuOptions::_Init`) | Options has no Update row in the browser build, which is always the site's current one; the desktop keeps it. After `mainui-h9-windows.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3475,6 +3477,21 @@ the submodule untouched.
 Why: the owner's "add a viewdistance_maps.ini file ... and then the options in the main menu settings lets them tweak it, regardless if
 map youre on or not supports it". The rule that decides is client.dll's (item 340: ts/viewdistance_maps.ini, h9vd::MapListed,
 tested in reTS\cl_dll\tests\viewdist_test.cpp); the engine is unchanged.
+
+### 2026-12-21 -- engine-h9-consolemenu.patch and mainui-h9-webupdate.patch (new)
+
+What changed: `V_RenderView` returned while `UI_IsVisible()`, which stays true when the console is opened over the pause menu, and
+`UI_UpdateMenu` draws no menu while the console has the keyboard. Now the world is drawn whenever the console has the keyboard. The white
+boxes at the left were the rows of a server menu: see-through fills added onto a frame nobody cleared. The second patch compiles
+Options' Update row out of the browser build.
+
+Why: seen in the web client on 2026-12-21, while the menu's smear was checked (that one was the page's, client.js).
+
+Verified: the whole chain applies clean from the pin (tools\webclient-tree.mjs, 104 patches), the submodule untouched. The code of the
+first patch is shared, so the desktop has the same fault by reading; the desktop has not been built or run with it.
+In the browser (local package and server, Edge, 2026-12-22): the console over the main menu, over the join screen and its file list, over the
+pause menu, and in the main menu after a game: full picture each time, no old frame, no white boxes, the menu or the game as before once it
+is closed; Options has no Update row. Not seen: other browsers, the live site signed in.
 
 ### 2026-12-22 -- engine-h9-farcull.patch: no dark box behind see-through things over the sky (#29); far models with fewer triangles, off
 
