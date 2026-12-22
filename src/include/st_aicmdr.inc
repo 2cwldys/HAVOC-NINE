@@ -337,6 +337,60 @@ stock StAi_NeedForce(kind, foes, fails, aggr, available)
 }
 
 /**
+ * Whether a man who rides in an AI's vehicle gets out now.
+ *   stage     the operation's (his is whether he belongs to it)     away    the vehicle's way to the target      still   seconds it stands
+ *   driver    somebody is at its wheel                          mending it goes back for repairs
+ */
+stock bool:StAi_GetsOut(stage, bool:his, away, still, bool:driver, bool:mending)
+{
+	if (!driver || mending)
+	{
+		return true;
+	}
+	if (!his || stage != ST_AIO_GO)
+	{
+		return false;    // it rides on: the next attack is a drive away
+	}
+	if (away <= 1800)
+	{
+		return true;
+	}
+	return still >= 12;    // it got no farther: on foot from here
+}
+
+/// How many more men a vehicle at the base takes along: an APC's free seats, two of them kept for people, nobody for another one.
+stock StAi_Riders(bool:apc, taken)
+{
+	if (!apc)
+	{
+		return 0;
+	}
+	return StAi_Max(4 - taken, 0);
+}
+
+/**
+ * Whether a man or a vehicle that is not in the running operation joins it: while the group gathers, and after it went (those who came
+ * back in a respawn wave, a vehicle just built). Not in its last half minute: the way there takes longer.
+ *   waited     seconds in this stage     vehicle    it drives, so it is there sooner
+ */
+stock bool:StAi_Joins(stage, waited, bool:vehicle)
+{
+	if (stage == ST_AIO_GATHER)
+	{
+		return true;
+	}
+	if (stage != ST_AIO_GO)
+	{
+		return false;
+	}
+	if (vehicle)
+	{
+		return waited < 210;
+	}
+	return waited < 150;
+}
+
+/**
  * The next stage of an operation.
  *   have      its force now             near     of it, at the rally point (GATHER) or the flank at its own point (SPLIT)
  *   start     its force as it went      need     what it was to have

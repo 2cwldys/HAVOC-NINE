@@ -49,8 +49,9 @@ new g_win[3];
 #define DC_NEUTRAL 3
 #define DC_TOWER 4
 #define DC_SEAT 5
-#define DC_OTHER 6
-#define DC_KINDS 7
+#define DC_MUTANT 6   // a roaming one, or one that guards a zone
+#define DC_OTHER 7
+#define DC_KINDS 8
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
 new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
@@ -735,8 +736,8 @@ public st_match_won(winner, reasons)
 			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
 			st_building_count(s), g_kills[s], st_ai_state(s, 4), st_ai_state(s, 5), st_ai_state(s, 6), st_ai_state(s, 7));
 		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
-		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
-			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
+		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, mutants %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
+			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_MUTANT], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
 		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d; enemy buildings that fell as one went off %d", s, g_mines[s][0], g_mines[s][1], g_mkills[s]);
 	}
 	go(TT_OVER);
@@ -785,6 +786,12 @@ death_cause(k, v)
 	if (equal(cls, "turret"))
 	{
 		return DC_TOWER;
+	}
+	new model[48];
+	pev(by, pev_model, model, charsmax(model));
+	if (equal(mark, "ms_placed") || containi(model, "/monsters/") >= 0)
+	{
+		return DC_MUTANT;
 	}
 	return equal(cls, "h9_veh", 6) ? DC_SEAT : DC_OTHER;
 }

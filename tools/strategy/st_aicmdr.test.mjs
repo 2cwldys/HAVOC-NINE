@@ -124,6 +124,30 @@ test("a group waits for its men, goes together, and turns back from a lost fight
   assert.equal(R.StAi_OpFailed(G, N), false);
 });
 
+test("who comes back from the dead and a new vehicle join an attack under way, but not one that ends soon", () => {
+  const { ST_AIO_GATHER: G, ST_AIO_SPLIT: S, ST_AIO_GO: A, ST_AIO_BACK: B, ST_AIO_NONE: N } = R;
+  assert.equal(R.StAi_Joins(G, 200, false), true);
+  assert.equal(R.StAi_Joins(A, 100, false), true);
+  assert.equal(R.StAi_Joins(A, 150, false), false, "a walk of two minutes would come too late");
+  assert.equal(R.StAi_Joins(A, 200, true), true, "a vehicle is there in time");
+  assert.equal(R.StAi_Joins(A, 210, true), false);
+  for (const stage of [S, B, N]) assert.equal(R.StAi_Joins(stage, 0, true), false);
+});
+
+test("who rides in an AI's vehicle gets out at the target, not before, and never stays in one that is going nowhere", () => {
+  const { ST_AIO_GATHER: G, ST_AIO_GO: A, ST_AIO_NONE: N } = R;
+  const out = (stage, o) => R.StAi_GetsOut(stage, o.in ?? true, o.away ?? 9000, o.still ?? 0, o.driver ?? true, o.mending ?? false);
+  assert.equal(out(G, {}), false);
+  assert.equal(out(A, {}), false, "on the way");
+  assert.equal(out(A, { away: 1800 }), true, "there");
+  assert.equal(out(A, { still: 12 }), true, "it got no farther");
+  assert.equal(out(N, { still: 60 }), false, "between two attacks it waits in the vehicle");
+  assert.equal(out(N, { driver: false }), true);
+  assert.equal(out(G, { mending: true }), true);
+  assert.equal(out(A, { in: false, away: 100 }), false);
+  assert.deepEqual([[true, 0], [true, 3], [true, 6], [false, 0]].map(([apc, n]) => R.StAi_Riders(apc, n)), [4, 1, 0, 0]);
+});
+
 test("every stage ends: no operation can run for ever", () => {
   for (const have of [0, 1, 5, 20]) for (const near of [0, have >> 1, have]) {
     let stage = R.ST_AIO_GATHER, waited = 0, t = 0;

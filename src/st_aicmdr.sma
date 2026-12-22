@@ -216,6 +216,9 @@ new g_mkind[3][3], Float:g_mat[3][3][3];
 new g_cworst[SA_JOBS + 2], g_csum[SA_JOBS + 2], g_ccount[SA_JOBS + 2];   // cost_note's
 new Float:g_farok[3];              // from when one builder may be sent far away again
 new g_omid[3], g_hung[3], g_hops[3];           // men walked back from a corner they hung on, and moved on from one
+new Float:g_ridet[SA_ENTS], g_ride[SA_ENTS];    // a man sent to ride in a vehicle: when, and in which
+new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3];   // since when a vehicle stands, where it was; men who rode
+new g_joined[3];                               // men and vehicles who joined an attack under way
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
 new g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh;
@@ -223,6 +226,8 @@ new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
 new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "depot", "forward barracks", "barricade", "radar mast" };
+// by ST_BLD_* (st_building_info's kinds, not the ST_KIND_* of the place menu)
+new const g_bname[13][] = { "building", "barracks", "refinery", "armory", "factory", "lab", "radar mast", "depot", "helipad", "tower", "rocket tower", "sentry", "pad" };
 new const g_kkind[ST_AIW_KINDS + 1] = { 0, ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_TOWER, ST_KIND_LAB, ST_KIND_FACTORY,
 	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR };
 new const g_opname[][] = { "no operation", "gathering", "flanking", "attacking", "falling back" };
@@ -1000,7 +1005,7 @@ side_begin(side)
 	{
 		g_count[side][i] = 0;
 	}
-	g_hung[side] = g_hops[side] = g_hangs[side] = 0;
+	g_hung[side] = g_hops[side] = g_hangs[side] = g_joined[side] = g_rode[side] = 0;
 	g_paidmin[side] = 0;
 	for (new i = 0; i < SA_COSTS; i++)
 	{
@@ -1184,9 +1189,7 @@ sense_assets(side, Float:now)
 		}
 		if (g_fsince[b] > 0.0)
 		{
-			new kname[24], kc, kcap, Float:kx, Float:ky;
-			st_build_kind(kind, kname, charsmax(kname), kc, kcap, kx, ky);
-			ailog(side, "a %s is finished, %.0f s after its frame (%d frames, %d builders wanted)", kname, now - g_fsince[b], g_frn[side], StAi_BuilderSize(g_frn[side], g_bots[side]));
+			ailog(side, "a %s is finished, %.0f s after its frame (%d frames, %d builders wanted)", g_bname[clamp(kind, 0, sizeof g_bname - 1)], now - g_fsince[b], g_frn[side], StAi_BuilderSize(g_frn[side], g_bots[side]));
 			g_fsince[b] = 0.0;
 		}
 		new Float:hp, Float:at[3], name[24];
@@ -2146,7 +2149,15 @@ vehicle_job(side, Float:now)
 		{
 			g_vent[h] = ent;
 			g_vsince[h] = now;
+			g_vstill[h] = now;
 			g_vrep[h] = false;
+		}
+		new Float:stood[3];
+		pev(ent, pev_origin, stood);
+		if (flat(stood, g_vwas[h]) > 120.0)
+		{
+			g_vwas[h] = stood;
+			g_vstill[h] = now;
 		}
 		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_WALKER)
 		{
@@ -2629,8 +2640,8 @@ op_stage(side, stage)
 	new was = g_op[side];
 	g_op[side] = stage;
 	g_osince[side] = get_gametime();
-	ailog(side, "%s: %s (force %d, %d near, %d within 5000, need %d; flank %d; so far %d walked back, %d moved on)", g_oname[side], g_opname[stage], g_ohave[side], g_onear[side],
-		g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side]);
+	ailog(side, "%s: %s (force %d, %d near, %d within 5000, need %d; flank %d; so far %d walked back, %d moved on, %d joined an attack under way, %d rode there)", g_oname[side], g_opname[stage],
+		g_ohave[side], g_onear[side], g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side], g_joined[side], g_rode[side]);
 	if (stage == ST_AIO_GO)
 	{
 		g_obars[side] = 0;
@@ -2989,6 +3000,11 @@ role_job(side, Float:now)
 	{
 		new e = g_ul[side][i], role = g_role[e];
 		new bool:bot = g_uk[side][i] == ST_UNIT_BOT;
+		if (bot && st_vehicle_seat(e))
+		{
+			seated(side, e);
+			role = g_role[e];
+		}
 		if (role == SA_R_BUILD)
 		{
 			if (!in_list(g_fre[side], g_frn[side], g_rarg[e]) || now - g_rat[e] > 150.0 || (bot && builder_hangs(e, now)))
@@ -3029,7 +3045,12 @@ role_job(side, Float:now)
 			bots++;
 			if (st_vehicle_seat(e))
 			{
-				continue;   // riding with a person
+				// with a person, who has the say; or in an AI's vehicle, to the operation
+				if ((role == SA_R_OP || role == SA_R_FLANK) && g_rop[e] != g_oser[side] && StAi_Joins(g_op[side], floatround(now - g_osince[side]), true))
+				{
+					g_rop[e] = g_oser[side];
+				}
+				continue;
 			}
 		}
 		movable[m++] = e;
@@ -3117,6 +3138,7 @@ role_job(side, Float:now)
 	}
 	new wres = StAi_ReserveSize(max(left - wfree, 0), g_danger[side], aggression());
 	new bool:open = g_op[side] <= ST_AIO_GATHER;
+	new running = floatround(now - g_osince[side]);
 	new flank = 0, wflank = g_oflank[side] ? (left - wfree - wres) / 3 : 0;
 	for (new i = 0; i < m; i++)
 	{
@@ -3179,19 +3201,120 @@ role_job(side, Float:now)
 				g_rop[e] = g_oser[side];
 			}
 		}
+		else if (role == SA_R_OP && g_rop[e] != g_oser[side] && StAi_Joins(g_op[side], running, false))
+		{
+			g_rop[e] = g_oser[side];   // back from the dead: after the others
+			g_onext[e] = 0.0;
+			g_joined[side]++;
+		}
 	}
 	second_roles(side, movable, m);
 	// the crews join too
-	if (g_op[side] == ST_AIO_GATHER)
+	if (StAi_Joins(g_op[side], running, true))
 	{
 		for (new i = 0; i < n; i++)
 		{
-			if (g_role[g_ul[side][i]] == SA_R_DRIVE)
+			new e = g_ul[side][i];
+			if (g_role[e] == SA_R_DRIVE && g_rop[e] != g_oser[side])
 			{
-				g_rop[g_ul[side][i]] = g_oser[side];
+				g_rop[e] = g_oser[side];
+				g_joined[side] += g_op[side] == ST_AIO_GO ? 1 : 0;
 			}
 		}
 	}
+	ride_job(side, now);
+}
+
+/// A bot in a vehicle no person is in: the gun comes first, whichever seat it got; the others are the operation's men and ride to it.
+seated(side, e)
+{
+	new seat, veh = st_vehicle_seat(e, seat), bool:human;
+	if (!veh || seat == 1 || g_role[e] == SA_R_TRUCK)
+	{
+		return;
+	}
+	driver_of(side, veh, human);
+	if (human)
+	{
+		return;
+	}
+	if (seat > 2 && !(pev(veh, pev_iuser2) & 2) && st_vehicle_board(e, veh, 2))
+	{
+		seat = 2;
+	}
+	if (seat == 2 || pev(veh, pev_iuser1) != ST_VEH_APC)
+	{
+		if (g_role[e] != SA_R_GUN || g_rarg[e] != veh)
+		{
+			set_role(e, SA_R_GUN, veh);
+		}
+		return;
+	}
+	if (g_role[e] != SA_R_OP && g_role[e] != SA_R_FLANK)
+	{
+		set_role(e, SA_R_OP);
+		g_rop[e] = 0;
+	}
+}
+
+/// Men of the operation at an APC that is still at the base ride with it: faster, and the mutants on the way do not get them.
+ride_job(side, Float:now)
+{
+	if (!StAi_Joins(g_op[side], floatround(now - g_osince[side]), true))
+	{
+		return;
+	}
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if (g_role[e] != SA_R_DRIVE || !pev_valid(g_rarg[e]) || pev(g_rarg[e], pev_iuser1) != ST_VEH_APC)
+		{
+			continue;
+		}
+		new veh = g_rarg[e], h = st_vehicle_of(veh), Float:at[3], bool:human;
+		pev(veh, pev_origin, at);
+		if (!h || g_vrep[h] || flat(at, g_hpos[side]) > SA_HOME || flat(at, g_oat[side]) < 6000.0 || driver_of(side, veh, human) != e || human)
+		{
+			continue;
+		}
+		new taken = 0, crew = pev(veh, pev_iuser2);
+		for (new s = 2; s < 8; s++)
+		{
+			taken += (crew >> s) & 1;
+		}
+		new want = StAi_Riders(true, taken + riders_coming(side, veh, now));
+		for (new k = 0; k < g_un[side] && want > 0; k++)
+		{
+			new m = g_ul[side][k];
+			if (m > g_maxplayers || g_role[m] != SA_R_OP || st_vehicle_seat(m) || (g_ride[m] && now - g_ridet[m] < 60.0))
+			{
+				continue;
+			}
+			new Float:o[3];
+			pev(m, pev_origin, o);
+			if (flat(o, at) < 1500.0 && st_unit_order(m, ST_ORDER_BOARD, at, veh) == ST_ORDER_GIVEN)
+			{
+				g_ride[m] = veh;
+				g_ridet[m] = now;
+				want--;
+			}
+		}
+	}
+}
+
+/// How many are on their way to ride in a vehicle: 20 seconds each, then it is not waited for.
+riders_coming(side, veh, Float:now)
+{
+	new n = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if (e <= g_maxplayers && g_ride[e] == veh && now - g_ridet[e] < 20.0 && now >= g_ridet[e] && !st_vehicle_seat(e))
+		{
+			n++;
+		}
+	}
+	return n;
 }
 
 /// The second group's men: those of the operation nearest its zone, but nobody who is at the operation's target already.
@@ -3543,6 +3666,29 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 {
 	new Float:at[3], Float:o[3], Float:none[3], role = g_role[e];
 	pev(e, pev_origin, o);
+	if (e <= g_maxplayers && role != SA_R_DRIVE && role != SA_R_GUN && role != SA_R_TRUCK)
+	{
+		new veh = st_vehicle_seat(e), bool:human;
+		if (veh)
+		{
+			new drv = driver_of(side, veh, human), h = st_vehicle_of(veh);
+			pev(veh, pev_origin, at);
+			if (human || !h || !StAi_GetsOut(g_op[side], g_rop[e] == g_oser[side], floatround(flat(at, g_oat[side])), floatround(now - g_vstill[h]), drv > 0, g_vrep[h]))
+			{
+				return false;   // it rides
+			}
+			g_ride[e] = 0;
+			g_rode[side]++;
+			st_vehicle_unboard(e);
+			g_onext[e] = 0.0;
+			return false;   // its order follows, on its feet
+		}
+		new s, order, Float:pt[3], groups;
+		if (g_ride[e] && now - g_ridet[e] < 20.0 && now >= g_ridet[e] && st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_BOARD)
+		{
+			return false;   // on its way to the vehicle
+		}
+	}
 	if ((role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_SECOND || (role == SA_R_DRIVE && e > g_maxplayers)) && !(e <= g_maxplayers && st_vehicle_seat(e)) && unstick(e, i, side, now, home))
 	{
 		return false;
@@ -3732,6 +3878,14 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		if (flat(at, home) < SA_HOME)
 		{
 			return false;   // new and still at the base: the next wave brings a bot for the gun
+		}
+	}
+	if (type == ST_VEH_APC && riders_coming(side, veh, now) > 0)
+	{
+		pev(veh, pev_origin, at);
+		if (flat(at, home) < SA_HOME)
+		{
+			return false;   // men are climbing in
 		}
 	}
 	new f = SA_F_OP + side - 1;

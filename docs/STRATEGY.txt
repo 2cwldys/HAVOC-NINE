@@ -306,28 +306,30 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * THE BASE. It scores what it could build (include\st_aicmdr.inc StAi_BuildScore: a barracks if none, refineries on every node it may
     use, the factory, the lab, an armory, towers, a depot, a barracks toward the front, barriers) and saves for the best. Base buildings go
     round the truck, not into narrow ways, never on the ways out (from the truck and from each factory's pad through the gate) and with
-    room for a tank between two of them (not run). Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
+    room for a tank between two of them. Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
     net from the enemy's base), at narrow points that many ways share. Bots are sent to build the frames.
   * A RADAR MAST once the lab and two refineries stand, and THE FORCED WAVE (11.3b) when at least half its side's players lie dead and its
     base is pressed or its attack is under way (not run).
-  * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit (not run). From 5000 credits it also
+  * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit. From 5000 credits it also
     builds two more towers than it would (four from 9000), a second factory with three refineries, artillery without an attack, and calls
     a forced wave when a third of its living players lie dead (not run). Its soldiers walk along the road
     and over ground that goes on under them, never straight over a cliff's edge; two builders go to a frame, six at most, and one that
-    does not get there in 20 s is replaced (not run). A unit that stays
+    does not get there in 20 s is replaced. A unit that stays
     stuck on its road after three tries of walking back is moved on down the road when no person within 3500 units can see it (not run).
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be
-    repaired. A new one waits at the base up to 75 s for a bot at its gun (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
+    repaired. A new one waits at the base up to 75 s for a bot at its gun. A bot in it takes the gun's seat first; four more ride in an APC that
+    leaves the base, and get out near the target or where it gets no farther (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
     come. With many men to spare (9 more than the attack needs on hard, 14 on normal, never on easy) up to 9 of them go against a second
-    zone meanwhile (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
+    zone meanwhile. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
+    up (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
     truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
   * THE WALK. A soldier goes in a straight line, so it is sent along the drive net only as far as a low hull reaches unhindered, round walls
-    and through gates (not run); one that still hangs is walked back and round.
+    and through gates; one that still hangs is walked back and round.
   * THE TRUCK is packed up and driven to a zone of its own only while it is being lost to more enemies than it has men there. A truck it
     finds packed up is driven to the base's spot (or where a human sent it from) and deployed.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
