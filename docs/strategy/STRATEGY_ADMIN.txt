@@ -26,6 +26,11 @@ WHAT STRATEGY NEEDS
      st_forcewave        the commander's forced respawn wave
      st_vfx              the vehicles' shot effects
      st_vff              vehicle friendly fire (st_vehicle_ff, off)
+     st_shield           combat shielding                 st_mines        anti-tank mines
+     st_aa               anti-air                         st_seats        people and bots share seats
+     st_antiveh          satchel, light launcher (off)    st_supply       supplies (off)
+     st_aicmdr           the AI commander                 st_duty         bot duties (off)
+     st_designator       the target designator (off)
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks
@@ -94,7 +99,7 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_difficulty 2      1 easy, 2 normal, 3 hard (st_ai_difficulty1 and st_ai_difficulty2 for one side: 0 the common one)
   st_ai_aggression 50     0 careful to 100 bold
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
-  st_ai_heli 1, st_ai_gunship 1: it orders aircraft and its AI flies them; 0: aircraft are left to the players
+  st_ai_heli 1, st_ai_gunship 1: whether it may use aircraft. It orders none yet: the AI does not fly
   Any of them may be set in a map's ts\mapconfigs\<map>.cfg.
 
 ECONOMY
@@ -146,8 +151,25 @@ VEHICLES AND THE LANCE
 INFANTRY AND SPAWNING
   st_class_limits "0,6,3,4,4,4,0,4", st_start_barracks 1, st_base_respawn 1, st_radio_* (the Officer's radio), st_apc_wave 6,
   st_apc_gap 1000, st_demo_fuse 8, st_demo_damage 600, st_medpack_* (heal 40, channel 1.5, charges 4, cooldown 4 ...)
-  combat shielding (st_shield.amxx, not yet installed): st_tech_shield 1 (0: no research, no option), st_shield_cost 75,
+  combat shielding (st_shield.amxx): st_tech_shield 1 (0: no research, no option), st_shield_cost 75,
   st_shield_points 150, st_shield_recharge 5, st_shield_delay 8, st_shield_toggle 1.0, st_shield_wrist 1, st_shield_bots 25
+
+SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Management and the Supply Depot.
+  st_supply 0, st_supply_rate 0, st_supply_zone_pct 10, st_supply_home_cap 200, st_supply_home_start 200,
+  st_supply_home_radius 2500, st_supply_barracks_cap 30, st_supply_barracks_start 10, st_supply_place_cap 60,
+  st_supply_place_start 20, st_supply_depot_cap 200, st_supply_depot_reach 1500, st_supply_depot_rate 12
+  trucks: st_supply_truck_cap 60, st_supply_load_rate 10, st_supply_truck_respawn 90, st_supply_truck_cost 150,
+  st_supply_truck_max 3, st_supply_ai 1 (a soldier drives an empty one); vehicles: st_supply_vehicles 1, st_supply_veh_*
+  crates: st_supply_drop_pct 50, st_supply_drop_secs 120, st_supply_crate_fetch 2500, st_supply_hand_secs 600,
+  st_supply_hand_wait 300, st_supply_crate_truck 400; st_supply_charge_credits 0 (1: respawns cost credits as well)
+
+BOT DUTIES AND GADGETS (all off; STRATEGY.txt 14.14 to 14.16)
+  st_duty 0             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 0
+                        (Recons scout) and st_duty_lay 0 (Engineers lay mines and sentries; sentries need st_sentry_bots 1)
+  st_designator 0       1: the Marksman's and Recon's target designator marks targets for the artillery
+  st_satchel 0, st_rocket_light 0   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
+  rcbot_st_frags, rcbot_st_rockets, rcbot_st_wptfree (0): bots use frags, rockets and clear waypoints; rcbot_st_air 1: bots
+  in a helicopter's gun seats fire
 
 ZONES AND WINNING
   st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
@@ -182,7 +204,7 @@ Strategy status and control
                                          minutes; "stop" ends it. Log and summaries: logs\st_ai. Two free slots are needed (ADMIN_CFG)
   amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
   amx_st_end <0|1|2>                     end the match now; that side wins, 0 a draw
-  amx_st_research <1|2> <item 1-14|all> [1|0]   mark research finished or not
+  amx_st_research <1|2> <item 1-20|all> [1|0]   mark research finished or not
   amx_st_kit [player]                    kits, research, class time, spawn pick
   amx_st_zones, amx_st_buildings         every zone / building in detail (ADMIN_KICK)
   amx_st_menu                            who has the Strategy window open
@@ -192,6 +214,7 @@ Strategy status and control
 
 Vehicles
   amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter)
+                                         (also gunship and supply)
   amx_st_vehicle remove | list           remove the one you aim at; list the table
   amx_st_walker [side] | list            a Mech walker at your aim
 
@@ -219,7 +242,7 @@ BOTS AND AI
    a place of every class kept for people (st_bot_classes 1; 0: all as tsm_bot_class says). Fewer: st_bots 16. 63 bots cost server and client
    time; lower it on a weak machine. They play the zones and objectives, build frames (they hold E),
    clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
-   spectators. They never vote or command.
+   spectators. Bots never vote or stand: a side with no human is led by the AI commander.
  * st_soldier_skill 1 easy (the default), 2 the middle, 3 as in Apollo RP: how well msscript's soldiers shoot at people (STRATEGY.txt 14.8).
  * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (0 to 16; 0 by
    default) gives each side that many at the countdown, beside its start Barracks, as its AI units. As a match goes back to the
@@ -304,8 +327,11 @@ tools\amxx_msgbegin_check.py, tools\st_models_check.py), which CI runs.
                                             buildings stand in it (st_zone_buildings). amx_st_zones says why.
   Nobody can build                          The chair is empty, the truck is packed up, or the pool is at the respawn reserve.
   The client shows a plain menu, no window  cl_h9_sttab 0, or an old client.dll. sttab_hello needs H9's client.dll.
-  Research for artillery / walker cannot    The lab does not list items 7 to 10 yet (STRATEGY_RESEARCH.txt). Use amx_st_research.
-  be started
+  Research for artillery / walker cannot    They need Heavy Chassis first; at st_tech_arty 0 or st_tech_walker 0 the item is not
+  be started                                offered.
+  No AI takes an empty chair                st_ai_commander 0, or st_aicmdr.amxx not loaded. amx_st_ai shows what it does;
+                                            st_ai_log 1 writes its decisions to logs\st_ai.
+  No Supply Depot or Logistics Management   st_supply is 0.
 
 Never put real passwords, tokens or addresses in a mapconfig or a doc that goes to a public repository (tools\secret-scan.mjs and
 tools\lint-public-docs.mjs check).

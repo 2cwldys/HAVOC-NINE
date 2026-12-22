@@ -36,15 +36,20 @@ each class is remembered on that server.
   Combat Engineer  100     1.00   builds and repairs faster;        UMP (MSR) / PPSh-41 (Ins)
                                   defences
   Marksman         85      1.00   target designator                 Barrett M82A1
-  Heavy            200     0.60   armour 50, regeneration           Red Laser MG42
+  Heavy            200     0.60   armour 50, regeneration           M60E3
   Breacher         125     1.00   demolition charges                Benelli M3
   Medic            100     1.00   the medpack                       Glock-20C (and the medpack)
   Officer          100     1.00   respawn radio, .follow bots       Laser Rifle
   Recon            75      1.20   cloak, target designator          STEYR-AUG
 
 Better weapons and gadgets unlock with research on the commander's side (see STRATEGY_RESEARCH.txt): Field Armour gives the
-Kevlar slot, Improved Arms the second-tier primaries, Anti-Armour Rockets the Heavy's launcher, Demolitions more charges and
-frags, Energy Weapons the laser rifle.
+Kevlar slot, Improved Arms more primaries (Engineer, Marksman, Medic), Anti-Armour Rockets the Heavy's launcher, Demolitions
+more charges and frags, Energy Weapons the laser rifle (Assault, Recon) and the Heavy's Red Laser MG42.
+
+Open from the start:
+  Assault    your side's rifle first, then the other side's (M4A1, AK47), M16A4, STEYR-AUG; a choice of eight pistols
+  Heavy      M60E3 (the Red Laser MG42 and the rocket launcher need research)
+  Breacher   Benelli M3, SPAS-12, Mossberg 500, USAS-12
 
 COMBAT SHIELDING (not yet run live). Once your side has researched it, every class may carry it as the gadget, in place of the
 frags, turret, designator or charges. Each spawn with it costs your side 75 credits; when the pool is short you spawn without it.
@@ -202,10 +207,34 @@ The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHIC
    stays 60 seconds.
  * MECH WALKER. Tap E on one to climb in; your own kit is put away and returned when you climb out. Built at the factory.
  * HELICOPTER. Ordered at your side's Helipad after Rotor Flight research (the gunship: Gunship Armament). Assist controls: mouse looks, W/S nose down/up, A/D bank, jump up, duck
-   down, E out.
+   down, E out. One transport and one gunship a side, six seats each; the pilot's G drops flares against missiles. The
+   transport has two door gunners; the gunship adds rocket pods for the pilot and a chin gun. Bots in a gun seat fire it.
+ * SUPPLY TRUCK. On a server with supplies on (see SUPPLIES below): a driver and one beside him, no weapons.
+ * BOTS IN YOUR VEHICLE. .ai or F4, "Get in my vehicle", calls the AI near you; .botsout puts them out, .takeseat takes a
+   bot's seat.
+ * RUNNING OVER. A vehicle faster than 120 units a second runs people over; the faster and heavier it is, the more it hurts.
 
 Vehicles in this build were last seen driven by AI in a real match; a human crewing a purchased vehicle with the design
 screens is UNTESTED in a full game.
+
+
+SUPPLIES (a server switch, off by default: st_supply 1)
+-------------------------------------------------------
+
+With supplies on, a side needs goods as well as credits.
+
+ * Each side starts with a full HOME STOCK. After that only SUPPLY DEPOTS make more.
+ * A respawn takes one supply from your barracks, and no credits. An empty barracks brings nobody back ("NO SUPPLIES").
+ * A vehicle costs supplies on top of its credits.
+ * Buildings near home draw on the home stock. Every building farther off has its own, filled by SUPPLY TRUCKS. A soldier
+   drives a truck that no player is in.
+ * By hand: hold E on your side's supply truck, "Unload crates here"; E on a crate puts it in your side's truck near it; E on
+   a Supply Depot, "Load the truck".
+ * A destroyed supply truck leaves part of its load in crates. Either side can take them.
+ * The map (M and N) shows each place's stock, amber when low and blinking red when empty, your side's trucks with their
+   loads, and the lost crates, with a list beside it.
+
+The numbers are in STRATEGY.txt 8.19.
 
 
 THE STRATEGY WINDOW (M)
@@ -251,6 +280,8 @@ open ground inside a zone for the zone's menu.
   frame      Build it up (hold E); Raze (commander)
   node       free or taken, its richness; Place a refinery (commander)
   zone       its holder; marks for the commander
+  vehicle+   also a bot's seat, call a crew, bots out
+  supplies   (st_supply 1) your supply truck: Unload crates here; a crate: into your truck; a Supply Depot: Load the truck
 
 The menu closes when its target dies, leaves, or is too far away.
 
@@ -276,8 +307,8 @@ RADAR, MARKERS, DOTS AND PINGS
  * TEAM CHAT. say_team goes to a [TEAM] window; global chat appears in it too, in team colours (cl_h9_teamchat_global 0 keeps
    global chat in the normal chat area). It is on screen only while you type and for 10 seconds after a line arrives.
  * NOTIFICATIONS. Building under attack, zone taken or lost, vote results, vehicle destroyed, "the commander's mark", and the
-   like arrive as HUD lines and chat lines today. A notification popup system is being built; when it lands this page will
-   say what each popup is. TODO.
+   like arrive as HUD lines and chat lines today. Most also show as popups under the radar, three at a time (cl_h9_st_notices 0 turns
+   the popups off).
 
 The HUD strip at the top shows the zone letters in their holders' colours, credits, net income a minute and refineries
 paying ("2,840 cr +612/min Ref 4/5"), the goals line, "CMDR <name>", a clock if the server set a time limit, and any vote.
@@ -294,8 +325,7 @@ commander cannot stand in the next vote. Bots do not vote.
 
 If you want the chair, say .volunteer in the lobby, or .command when the chair is empty.
 
-Nobody wants it? (Not yet installed, 2026-12-21: this holds once it is.)
-The AI COMMANDER takes it, or vote for it (.vote), or put it into an empty chair with .aicommander. It never gives you
+Nobody wants it? The AI COMMANDER takes it, or vote for it (.vote), or put it into an empty chair with .aicommander. It never gives you
 orders: follow its marks (attack, rally, defend) if you like. It answers vehicle requests. Its suggestions to you go off and on with
 .aihints. While it commands you may order up to 4 AI near you yourself (follow, hold, attack what you look at, get in your vehicle). Say .command to take over from it: at once when you are your side's only player, else by a vote.
 

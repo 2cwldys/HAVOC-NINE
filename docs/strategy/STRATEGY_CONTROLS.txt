@@ -32,8 +32,9 @@ EVERYONE, ON FOOT
   N                         the full-screen map, open and close (bind h9_st_map to use another key): wheel zooms, drag moves,
                             HOME shows the whole map or where you are, a click pings or marks, ESC closes; you can keep walking
   F1 to F4                  answer the vote strip under the zones
-  F4 (no vote up)           orders to the AI near you: get in my vehicle, follow, hold, attack, help build (a bind of your own
-                            on F4 stays; the key is under STRATEGY in the controls menu; chat: .ai)
+  F4 (no vote up)           NEARBY AI, orders to your side's bots and soldiers near you: get in my vehicle, follow me, hold
+                            here, attack what I look at, help build, all out of my vehicle, back to the commander (a bind
+                            of your own on F4 stays; the key is under STRATEGY in the controls menu; chat: .ai)
   1 to 8 (menu open)        a menu's rows
   Jump, held, falling       with 400 units or more under you: the parachute; the movement keys steer, letting go closes it
   Use, at your MG Tower     a tap takes its gun (hold: the menu); attack fires, the mouse aims; a tap gets you down
@@ -54,6 +55,15 @@ IN A VEHICLE
   R                camera: the seat's eye or from behind (a helicopter defaults to behind)
   G                driver: smoke, when the vehicle carries it (a helicopter: flares)
   Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
+                     also: take a bot's seat, call a crew, put the bots out
+
+SUPPLIES (only when the server has st_supply 1)
+
+  Key / action                    What it does
+  ------------------------------  ------------------------------------------------------------------------
+  Hold E on your supply truck     Unload crates here: its load goes on the ground beside it
+  E on a crate                    into your side's supply truck standing near
+  E on a Supply Depot             Load the truck: fills your side's supply truck beside it
 
 HELICOPTER
 
@@ -64,6 +74,8 @@ HELICOPTER
   A / D            bank and slide left / right
   Jump             up (hold to take off after the rotor has spun up, 4 s)
   Duck             down (hold to land)
+  G                pilot: flares (2; each comes back after 20 seconds)
+  Attack           gunners; the gunship's pilot fires the rocket pods
   R                camera, behind or seat's eye
   E                out (even in the air)
 
@@ -106,6 +118,11 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .menu                     the Strategy window
   .loadout  .kit            the kit and spawn window
   .shield                   combat shielding on or off (the command st_shield, for a key); its entry in the weapon bar does the same
+  .ai    (st_nearby)        the NEARBY AI menu (F4)
+  .takeseat .botsout .crew  take a bot's seat; put the bots out of your vehicle; call bots to crew it (st_takeseat,
+                            st_botsout, st_crew for keys)
+  .aicommander              give your side's empty chair to the AI commander
+  .aihints                  the AI commander's suggestions to you, off or on
   .mine                     Combat Engineer: lay a mine, or lift the one beside you (the command st_mine, for a key)
   .spawn [n]                choose your respawn point
   .volunteer  .unvolunteer  stand for / withdraw from commander
@@ -114,8 +131,8 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .resign                   the commander steps down
   .mutiny                   start (or vote in) a vote to remove the commander
   .forfeit                  the core's forfeit vote
-  .request <design>         ask for a vehicle (apc, light, tank, heavy, buggy, artillery, walker, a library name;
-                            alone: the list)
+  .request <design>         ask for a vehicle (apc, light, tank, heavy, buggy, artillery, walker, transport,
+                            gunship, a library name; alone: the list)
   .build                    the construction kit's menu (same as the kit's left mouse)
   .turret                   the sentry kit in your hands (Engineer or commander, with a kit): left click places, right click or R
                             turns 15 degrees, another weapon puts it away

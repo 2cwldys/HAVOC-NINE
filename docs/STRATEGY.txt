@@ -1,7 +1,8 @@
 STRATEGY -- the rules sheet for owner approval: two sides, two commanders, a wasteland to hold
 =============================================================================================
 
-Status: DRAFT FOR APPROVAL. Nothing here is built yet. The deeper M1 code waits for the owner's yes.
+Status: the mode is built and installed. The sections marked "As built" say how it works; some parts have not been tried in a
+full match, and say so.
 Guides: the friendly how-to pages (overview, player, commander, buildings, vehicles, research, admin, mapping, controls) are in
 docs\strategy: start at STRATEGY_OVERVIEW.txt. This sheet is the rules; they say what is built and what is not.
 
@@ -287,8 +288,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The new commander can raze whatever the old one placed, at the normal refund (3.4).
 
 3.8 The AI COMMANDER (st_aicmdr.amxx; the owner, 2026-12-21)
-    STATUS 2026-12-21: rule-tested and run in short AI against AI matches with 14 and 30 bots; NOT installed (no line in plugins.ini, no
-    .amxx). Not seen live yet: a win, a gunner in the seat, a vehicle's attack, 63 bots, and what is marked (not run) below.
+    STATUS 2026-12-21: rule-tested and run in short AI against AI matches with 14 and 30 bots; installed. Not seen live yet: a win, a gunner in the seat, a vehicle's attack, 63 bots, and what is marked (not run) below.
     While st_aicmdr.amxx is not loaded the AI stands in no vote and takes no chair, whatever st_ai_commander says.
   * WHO CHOOSES IT. st_ai_commander 1 (the default): it is a candidate in every vote (2.2, 3.7) and takes the chair when nobody stood,
     after a commander left as well (3.7), so that a side is never without one; a side with no human on it, where nobody could vote, it
@@ -729,8 +729,7 @@ guesses.
   10  Gunship Armament        The gunship                                                  900   150  9
   11  Energy Weapons          The Heavy's Red Laser MG42 (42); the laser rifle (40) for
                               the Assault and the Recon                                     600   120  2
-  12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (the Radar Mast is not
-                                                                                                    built yet: 11 alone, M4)
+  12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (not the Radar Mast)
   13  Heavy Hull              The heavy tank chassis (8.9.1); added with vehicle designs    500    90  6
   14  Combat Shielding        The shield in every class's gadget slot (10.3)               1500   240  11
   15  Smoke and Flares        The designer's smoke launchers (8.9.11)                       400    90  3
@@ -853,7 +852,7 @@ guesses.
     (10000) units. A mark can come from three places:
       - the gunner's own aim, within his sight;
       - a Marksman's or Recon's target designator mark (10.3);
-      - the commander's attack mark, but only while the side has a Radar Mast.
+      - the commander's attack mark (st_arty_radar 1: not a target).
   * AN AI GUNNER takes a mark only when it is in range and nobody of his side, no vehicle and no building of it stands within
     st_arty_radius + st_arty_spread + 50 (600) of it; a designator's mark goes first. He keeps a good mark, looks again once a
     second, and holds his fire while there is none.
@@ -1502,7 +1501,7 @@ guesses.
     deploy to the end of a pack-up it cannot move (turning back halfway goes from where the legs are). Not deployed,
     the gun rests in its travel lock over the cab and cannot fire.
   - TARGET: its gunner's own aim (the point he looks at, within his sight; not the sky) or one of the side's MARKS:
-    the commander's attack marks (unless st_arty_radar 1: 8.4 wants a Radar Mast for them, and none is built yet) and
+    the commander's attack marks (st_arty_radar 1: not these) and
     the players' order marks (st_units' dots: the spotters'). attack2 picks the next (his aim, then each mark in slot
     order). st_vehicles hands reTS the side's marks as they change (h9_veh_marks).
   - THE ARC: the shell flies 4 s at the least range (st_arty_min, 2000) up to 6 s at the most (st_arty_max, 10000):
@@ -2084,8 +2083,7 @@ guesses.
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)
 
   WHO, WHERE
-  * The commander's ability once Orbital Lance is researched (7, item 12: after Energy Weapons; the Radar Mast is not built yet, so
-    it is not asked for). Only the side's commander, only in play, one strike a side at a time.
+  * The commander's ability once Orbital Lance is researched (7, item 12: after Energy Weapons; no Radar Mast is asked for). Only the side's commander, only in play, one strike a side at a time.
   * Cost: st_barrage_cost (600) credits from the pool, which keeps the respawns' reserve. Cooldown: st_barrage_cooldown (240) seconds,
     counted from the firing; the commander hears a chime and reads "The Orbital Lance is ready" when it is over.
   * The point needs a floor under it; it may not lie within st_barrage_own_gap (1000) of the side's own command truck; and the side

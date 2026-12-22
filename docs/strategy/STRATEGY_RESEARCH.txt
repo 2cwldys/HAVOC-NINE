@@ -1,4 +1,4 @@
-STRATEGY RESEARCH TREE -- the 19 items, what each unlocks, and which the lab offers today
+STRATEGY RESEARCH TREE -- the 20 items, what each unlocks, and which the lab offers today
 ==========================================================================================
 
 For commanders and admins. The Research Lab and the research menu are described in STRATEGY_COMMANDER.txt; what the vehicles
@@ -17,8 +17,8 @@ How research works.
   --  ----------------------  ---------------------------------------------------------  ----  ----  ------  -----------
   1   Field Armour            Kevlar armour slot (50) for every class but Recon; Heavy    300    60  --      yes
                               armour 100
-  2   Improved Arms           second-tier primaries (M16A4, STEYR-AUG, SPAS-12,           400    90  --      yes
-                              Mossberg 500, USAS-12, MP7-PDW)
+  2   Improved Arms           more primaries: Benelli M3 (Engineer), STEYR-AUG            400    90  --      yes
+                              (Marksman), MP7-PDW (Medic)
   3   Anti-Armour Rockets     the Heavy's rocket launcher; the missile launcher part;     400    90  --      yes
                               (the Rocket Tower, not built)
   4   Demolitions             Breacher charges 1 to 3; a second frag for Assault and      350    60  --      yes
@@ -30,8 +30,8 @@ How research works.
   8   Walker Program          the Mech walker                                             800   150  6       yes
   9   Rotor Flight            the Helipad and the transport helicopter                    900   150  --      yes
   10  Gunship Armament        the gunship                                                 900   150  9       yes
-  11  Energy Weapons          the laser rifle for Assault and Recon; the Fusion cell      600   120  2       yes
-                              engine
+  11  Energy Weapons          the laser rifle for Assault and Recon; the Heavy's Red      600   120  2       yes
+                              Laser MG42; the Fusion cell engine
   12  Orbital Lance           the commander's laser barrage                              1200   180  11      yes
   13  Heavy Hull              the heavy tank chassis                                      500    90  6       yes
   14  Combat Shielding        the shield as a gadget for every class                      1500   240  11      yes
@@ -40,23 +40,25 @@ How research works.
   17  Cage Armour             cage plates                                                 250    60  3       yes
   18  Mines                   the Combat Engineer's anti-tank mines                       400    90  4       yes
   19  Anti-Air                the rocket launcher's lock on helicopters                   400    90  3       yes
+                              and the Anti-Air Tower
+  20  Logistics Management    the Supply Depot (only with st_supply 1)                    500    60  --      with supplies
 
-The whole tree costs 11,350 credits. A side has to choose an order: armour, air or infantry.
+The first 19 items cost 11,350 credits, Logistics Management 500 more. A side has to choose an order: armour, air or infantry.
 
 Notes on the table.
  * Rotor Flight and Gunship Armament are offered (st_tech_heli 1, st_tech_gunship 1), and Anti-Air with them.
    An admin can grant any item: amx_st_research <1|2> <item> [1|0].
  * Items 7 to 10 and 14 to 19 have a cvar each, st_tech_ and arty, walker, heli, gunship, shield, smoke, reactive, cage, mines, aa.
    At 0 the lab does not offer the item, and the designer and the Build tab do not show what only it opens.
- * Item 12 needs item 11 (not the Radar Mast, which is NOT BUILT).
+ * Item 12 needs item 11 (not the Radar Mast).
  * Which kit options a research item opens is in STRATEGY.txt 10.2 and the LOADOUT tab greys each locked option with what it needs.
  * Timing from the rules sheet's sums: with the usual opening, the first tank at about minute 9 to 11 and the Lance at about
    minute 25 to 35.
 
 What each item does in practice.
  * FIELD ARMOUR makes your soldiers tougher: every class except the Recon (whose cloak is his armour) may put on Kevlar.
- * IMPROVED ARMS opens the better guns. Engineers get the Benelli M3, Breachers the SPAS-12, Mossberg and USAS-12, Medics the
-   MP7-PDW, Assault the M16A4 and STEYR-AUG.
+ * IMPROVED ARMS opens the better guns. Engineers get the Benelli M3, Marksmen the STEYR-AUG, Medics the MP7-PDW. (Breachers
+   and Assault have their guns from the start.)
  * ANTI-ARMOUR ROCKETS makes the Heavy a tank hunter and lets the factory fit a missile launcher.
  * DEMOLITIONS gives Breachers 3 charges.
  * HEAVY CHASSIS is the gateway to tanks and is the first big spend. HEAVY HULL adds the heavy tank.
@@ -69,5 +71,5 @@ What each item does in practice.
  * ENERGY WEAPONS gives the laser rifle and a hotter engine; it is the step to the Orbital Lance.
  * ORBITAL LANCE: see STRATEGY_COMMANDER.txt. 600 credits a shot with a 240-second cooldown.
 
-Admin and testing: amx_st_research <1|2> <item 1-19|all> [1|0] marks research finished or not for a side (ADMIN_CFG). amx_st_kit
+Admin and testing: amx_st_research <1|2> <item 1-20|all> [1|0] marks research finished or not for a side (ADMIN_CFG). amx_st_kit
 shows each side's research. The research cvars are st_research_refund (1.0) and st_research_refund_partial (0.5).

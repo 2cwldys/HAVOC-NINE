@@ -16,7 +16,7 @@ REQUIREMENTS (STRATEGY.txt 20)
   Size              playable area 16,000 to 24,000 units across in the brief; Rustwater is 61,440 across (inside the
                     +-32,768 bigworld limit with 2,048 spare). Compiled as BSP2.
   Bases             at least 12,000 units apart (Rustwater: 43,300)
-  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 19,076)
+  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 19,034)
   Brush models      at most 400
   Entities          at most 800 at run time (a full 128-player match must fit under the 2048-entity send cap; see
                     PLAYER_LIMIT_128.txt). Rustwater uses 580.
@@ -32,7 +32,7 @@ REQUIREMENTS (STRATEGY.txt 20)
                     faction art from any studied game.
 
 Hold the line on budgets: check the brush, plane, leaf and lightmap counts as you go. Rustwater's counts (out/counts.json) are a
-model of what a big map costs: 19,076 of 26,000 brushes, 52,275 of 131,072 planes, 196 of 256 lightmap pages (the next limit to
+model of what a big map costs: 19,034 of 26,000 brushes, 49,461 of 131,072 planes, 196 of 256 lightmap pages (the next limit to
 watch).
 
 

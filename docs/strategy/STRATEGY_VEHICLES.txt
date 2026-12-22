@@ -31,7 +31,9 @@ Health is hull plus armour plates (a plate gives 150 armour on its facing; sides
                                                                                   (1200 effective)
   Transport     air lift for 6            6 seats                                1050    ~1000 790  1    Rotor Flight
   helicopter                                                                              (stand-in)
-  Gunship       air attack                pilot + gunner                         --      --    1120  1    Gunship Armament
+  Gunship       air attack                pilot, gunner, 2 door gunners,         2350   ~1250 1120  1    Gunship Armament
+                                          2 passengers
+  Supply truck  carries supplies          driver; 1 passenger; unarmed           4000    320   150   3    st_supply 1
   Command truck the HQ on wheels          driver (commander); gunner (ring MG);  8000    350   free  1    the side's
                                           2 passengers; command seat
 
@@ -44,6 +46,10 @@ A model of your own for a vehicle: STRATEGY_VEHICLE_MODELS.txt.
 What can actually be bought today. The factory sells the stock designs APC, Light tank, Tank, Heavy tank, Buggy, Artillery
 and Walker, plus a side's saved designs, each gated by research (see below). The Transport helicopter (Rotor Flight) and
 the Gunship (Gunship Armament) are ordered at a finished Helipad. See STRATEGY_RESEARCH.txt.
+The supply truck is not a design: each side has one free and the commander buys more (the price above).
+
+SUPPLIES. With st_supply 1 a vehicle also costs supplies from the factory or Helipad that builds it: tank 20, APC 10, buggy 5,
+artillery 15, helicopter 20, walker 15, gunship 25 (st_supply_veh_*). The command truck and the supply truck cost none.
 
 
 DAMAGE AND HEALTH RULES
@@ -96,7 +102,10 @@ WHAT EACH VEHICLE IS
    enemy buildings, and its fifth seat is the command seat.
  * TRANSPORT HELICOPTER. A stand-in model: six seats (pilot, co-pilot, two door gunners, two passengers), hull 600, plates 1/1/0,
    1050 health, bullets do half. Ordered at a Helipad. See HELICOPTERS below.
- * GUNSHIP. Ordered at a Helipad after Gunship Armament.
+ * GUNSHIP. Ordered at a Helipad after Gunship Armament. The pilot fires rocket pods, the gunner a heavy MG under the nose that
+   follows his look, and two door gunners an MG each; two more only ride. Bullets do 10%.
+ * SUPPLY TRUCK. The command truck's chassis, unarmed: hull 4000, top speed 320. Its load shows on the bed. Destroyed, it
+   leaves crates.
 
 
 THE PARTS (designs)
@@ -198,6 +207,13 @@ HELICOPTERS
 Ordered at a Helipad; an admin can also spawn one (amx_st_vehicle heli, or h9_heli_spawn). A player flying one in a match is
 UNTESTED, and it does not collide with players, other vehicles or props.
 
+ * The AI does not fly helicopters yet, and the AI commander orders none.
+ * One transport and one gunship a side.
+ * Flares: the pilot presses G. Two of them (st_heli_flares), each back after 20 seconds (st_heli_flare_time). They shake off a
+   missile and break a lock.
+ * Anti-air: the Anti-Air research gives the rocket launcher a lock on helicopters, and lets a side place Anti-Air Towers.
+ * Bots in a gun seat fire it (rcbot_st_air 1); they never leave a seat by themselves.
+
  * Controls (the assist): the mouse looks and the nose follows; W/S nose down/up so it flies forward/back; A/D bank and
    slide; jump up (420 a second); duck down (360 a second); no key brakes to a hover; R toggles the camera; E leaves (even in
    the air). The rotor needs 4 seconds from a stop; then hold jump. Hold duck to land: it flares and touches down.
@@ -211,8 +227,9 @@ AI, DRIVING AND THE DRIVE NET
 
  * Bots and AI soldiers can be put at a wheel by the commander (DRIVE). They drive by the map's DRIVE NET (maps\<map>_drive.txt),
    else msscript's net, else straight. At most 6 AI drivers a side (st_ai_drivers). A vehicle with an AI at its wheel and no
-   gunner lays and fires its turret itself (h9_veh_ai_gunner 1). An AI-driven artillery piece fires at a mark of its side.
- * AI soldiers cannot ride as passengers or gunners, only drive. Bots (RCBots) can take passenger, gunner and the tank
-   commander's seats on their own.
+   gunner lays and fires its turret itself (h9_veh_ai_gunner 1). An AI-driven artillery piece fires at a mark of its side, and
+   holds its fire while anyone or anything of its side is near the mark.
+ * Bots (RCBots) take passenger, gunner and the tank commander's seats on their own. AI soldiers ride as passengers and man a
+   turret's gun (h9_veh_soldier_gun 1). NEARBY AI (.ai, F4) calls them into your vehicle.
  * Admins: amx_st_vehicle, amx_st_walker, amx_st_factory and the h9_veh_* and h9_heli_* commands are in STRATEGY_ADMIN.txt.
  * Map makers: the drive net is in STRATEGY_MAPPING.txt.

@@ -107,7 +107,7 @@ players. MSR holds Firebase Halcyon in the south, the Insurrectionists Camp Rust
     console for more or fewer. With no human on a side the bots keep to spectators: a bot joins a
     side only once a human has picked one (STRATEGY.txt 8.10.10).
  4. Join a side and pick a class. Type .volunteer to stand for commander, or let the vote run its course. Bots never
-    command; a side with no human commander has no commander until a human types .command.
+    stand or vote; a side with no human is led by the AI commander (st_ai_commander), and .command takes over from it.
  5. When the countdown ends, play. Open the Strategy window with M at any time.
 
 For friends to join over the internet, see P2P_HOSTING.txt and P2P_JOIN.txt. For a dedicated server, see

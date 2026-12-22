@@ -5174,29 +5174,24 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      truck, barracks and votes; every zone (holder, links, defenders), base,
      node and spawn point.
  .aicommander  /  st_aicommander
-     (Not yet installed.)
      Give your side's empty commander's chair to the AI commander
      (docs\STRATEGY.txt 3.8). .command takes over from it.
  .aihints  /  st_aihints
-     (Not yet installed.)
      The AI commander's suggestions to you, off or on.
  amx_st_commander <player>  /  amx_st_commander 0 <1|2>   (admin)
      Make a player the commander of the player's side, or empty a side's chair.
  amx_st_commander ai <1|2>       (admin)
-     (Not yet installed.)
      Give a side's chair to the AI commander.
  amx_st_ai [units]               (admin, ADMIN_KICK)
-     (Not yet installed.)
      What the AI commanders see, want and do; "units": each of their men,
      with place, role, order and the way still to go.
  amx_st_ai_match [matches] [economy] [minutes]   (admin, ADMIN_CFG)
-     (Not yet installed.)
      AI commanders play whole matches against each other with nobody on the
      server, income times economy, a draw after so many minutes (90);
      "stop" ends it. Decisions and summaries go to logs\st_ai. Two free
      player slots are needed.
  amx_st_ai_say <1|2> <text>  /  amx_st_ai_bare  /  amx_st_ai_raid  /  amx_st_ai_empty
-     (Not yet installed; ADMIN_CFG. _say needs a running amx_st_ai_match.)
+     (ADMIN_CFG. _say needs a running amx_st_ai_match.)
      Tests: that side's umpire says a line as a person would (.command,
      .mutiny, .vote); an entity without private data at every building
      (st_sphere.inc); enemy bots in front of every finished MG tower; the AI
@@ -5282,9 +5277,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      last kit of each class is kept on this server under your havoc9.org id.
      TS's buy menu does nothing on a Strategy map.
 
- amx_st_research <1|2> <item 1-14|all> [1|0]   (admin, ADMIN_CFG)
+ amx_st_research <1|2> <item 1-20|all> [1|0]   (admin, ADMIN_CFG)
      Mark a side's research item finished (1, the default) or not, to test
-     the kits until the Research Lab runs research (STRATEGY.txt 7).
+     (STRATEGY.txt 7).
  amx_st_kit [player]             (admin, ADMIN_CFG)
      st_loadout's build, each side's research, and a player's kit, class
      time, spawn pick and vault key.
@@ -5297,7 +5292,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      may place (the commander: the Barracks, Refinery, Armory and Research
      Lab at his command truck, and anything else; an Engineer: the
      defences, the MG Tower, the match mode's sentry turret and
-     transporter pad, and the barricades), and for the commander razing
+     transporter pad, and the barricades; sentries go
+     anywhere there is room), and for the commander razing
      and research. A pick puts a ghost of it at
      your aim, green where it may stand and red where not, the reason under
      it: 1 places it (the pool pays its whole cost), 2 and 3 turn it, 0
@@ -5496,7 +5492,30 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  by itself until it catches. F in a seat with two guns: attack fires the
  first, the second, or both.
 
- amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [<side 0-2>]   (admin, ADMIN_CFG)
+ Seats shared with bots (st_seats.amxx; docs\STRATEGY.txt 8.18):
+ st_takeseat  /  .takeseat       take a seat a bot or soldier of your side
+                                 holds (also in the vehicle's E menu)
+ st_botsout  /  .botsout         every bot and soldier out of your vehicle
+ st_crew  /  .crew               call the idle bots near to its free seats
+
+ Helicopters: the pilot's G drops flares (st_heli_flares,
+ st_heli_flare_time).
+
+ Supplies (st_supply.amxx, only with st_supply 1; docs\STRATEGY.txt 8.19):
+ st_supply_buytruck              (commander) another supply truck
+ st_sup_send <place>             (commander) the next free supply truck to a
+                                 place; sent by a click on it in the map
+ E on a crate or a Supply Depot, or held on your side's supply truck, loads
+ and unloads by hand.
+
+ Armory items (st_antiveh.amxx; docs\STRATEGY.txt 8.23; off: st_satchel 0,
+ st_rocket_light 0):
+ st_take_satchel  /  st_take_rocket   take one at your side's Armory
+ st_satchel  /  .satchel         stick or throw a satchel; an enemy Combat
+                                 Engineer takes one off
+ st_satchel_fire                 set off your satchels
+
+ amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
      (0 neutral: anyone may climb in). Only on a Strategy map.
  amx_st_vehicle remove           (admin, ADMIN_CFG)
@@ -5511,7 +5530,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      the designer, refits, deletes saved designs, and (st_win_truck 0, truck
      destroyed) buys a new command truck; a player requests, designs, refits
  .request <design> / st_request <design>   ask the commander for a vehicle
-     (buggy, apc, light, tank, heavy, artillery, walker, or a library design's name; alone: the list).
+     (buggy, apc, light, tank, heavy, artillery, walker, transport, gunship,
+     or a library design's name; alone: the list).
      The commander's own .request orders it at once
  .requests / st_requests          (commander) the oldest waiting request,
      one key to approve (2: approve and save his design), 3 deny, 4 the next
@@ -5586,8 +5606,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_veh_ai_gunner <0|1>          (cvar, default 1) a vehicle with an AI at
                                  its wheel whose turret nobody lays lays and
                                  fires it itself; AI artillery deploys and
-                                 fires on its side's marks (STRATEGY.txt
-                                 8.10.10)
+                                 fires on its side's marks, never near its
+                                 own side (STRATEGY.txt 8.10.10)
  h9_veh_list                     (server console) every vehicle: entity,
                                  type, side, place, health, seats taken
  st_tank_blast <0..2.5>          (cvar, default 1) how strongly a tank's or an

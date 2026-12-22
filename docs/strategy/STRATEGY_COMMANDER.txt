@@ -20,9 +20,15 @@ BECOMING COMMANDER
    Nobody volunteered: a draft menu lists every human of the side for 15 seconds.
  * EMPTY CHAIR. If nobody was chosen, any human of the side can type .command (first come, first served), unless
    mutinied out this match, or .aicommander to give it to the AI.
- * THE AI COMMANDER stands in every vote. When nobody stands and nobody votes it takes the chair: it builds, researches, orders
+ * THE AI COMMANDER stands in every vote (st_ai_commander 1, the default; 2: only when voted in or on a side with no human;
+   0: never). It never takes the chair from a person, and .mutiny removes it too. When nobody stands and nobody votes, and on a
+   side with no human, it takes the chair: it builds, researches, orders
    vehicles and leads the side's AI by the same rules and prices as you. Take over from it with .command: at once when you are alone
    on your side, else by a vote (it commands until the vote is over). You get its base, its frames, its research and its queue.
+ * WHAT IT DOES BY ITSELF. Places its buildings and sends bots to build them, takes refinery nodes, researches, orders ground
+   vehicles and crews them, sends squads and bots to defend and attack, fires the Orbital Lance, calls waves, and runs supplies
+   when they are on. It keeps to your rules, prices and caps, gets no free credits and sees only what its side's radar shows.
+   It never orders people: you see its marks and a line saying what comes next.
  * Bots never vote.
 
 LEAVING THE CHAIR
@@ -63,6 +69,8 @@ LIMITS ON YOU
    being taken.
  * Not within 1200 of an enemy building or frame, inside a zone the enemy holds, inside a no-build volume, on a slope over 30
    degrees, or overlapping a player, vehicle or building.
+ * Sentries are the exception to the limits above: they go anywhere there is room for one. MG Towers, barricades and
+   buildings keep them.
  * At most 4 unbuilt frames at a time (barricade frames have their own cap, 60 pieces). One placement a second.
  * You work from the truck's command seat. Away from it you are an ordinary soldier who can chat, mark and see the pool.
 
@@ -178,8 +186,14 @@ opens the factory: the queue with progress, the oldest player request (approve o
  * THE DEPOT repairs vehicles on its pad for free, 50 hp a second.
  * ABANDONED vehicles (nobody aboard, 2000+ units from any teammate for 3 minutes) are recycled for 25% of their cost.
 
-The transport helicopter and gunship are ordered at a Helipad (Rotor Flight, Gunship Armament). The Mech walker and
-artillery need research items the lab does not offer yet (see STRATEGY_RESEARCH.txt). Admins can grant research.
+The transport helicopter and gunship are ordered at a Helipad (Rotor Flight, Gunship Armament). One of each a side. Artillery needs
+Ballistics and the Mech walker the Walker Program, both after Heavy Chassis (STRATEGY_RESEARCH.txt). Admins can grant research.
+The ORDER window says how many credits you are short; cancelling an order asks twice.
+
+SUPPLIES (when the server has st_supply 1). Research Logistics Management, then place Supply Depots: only they add supplies.
+Respawns take them from barracks, and vehicles from the factory or Helipad that builds them. Trucks carry them forward: you
+get one free, can buy more (150 credits, 3 in all), and can click a place on the map to send the next one there, or use "Send
+a supply truck" in that building's menu. See STRATEGY_PLAYER.txt and STRATEGY.txt 8.19.
 
 
 THE AI: SQUADS, UNITS AND ORDERS
@@ -220,8 +234,8 @@ which takes them out of his squad.
    are not built.
  * AI DRIVERS. At most 6 per side. Put a unit at a wheel with DRIVE, the window's "Take the nearest wheels", or "Get an AI
    driver" on a vehicle's menu; not the command truck. They drive by the map's drive net. This has been seen working in a real
-   test match (STRATEGY.txt 8.10.10). An AI soldier cannot take a passenger or gunner seat, but the AI gunner lays a tank's
-   turret for a driver on its own.
+   test match (STRATEGY.txt 8.10.10). AI soldiers can also ride and man a turret's gun, and the AI gunner lays a tank's
+   turret for a driver on its own. AI artillery holds its fire while anyone or anything of its side is near the mark.
 
 MARKS AND THE RALLY POINT. A side has 8 marks (attack red, defend blue, move green, rally white). A new mark within 512 of one
 of its kind moves that one. The whole side sees them as dots and on the radar. A mark orders the selection, or with nothing

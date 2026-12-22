@@ -27,8 +27,10 @@ BUILDINGS
   Repair and Refit  300   2000    40     2    Vehicle Factory               BUILT
    Depot
   MG Tower          150   1000    20     8    Barracks                      BUILT
-  Radar Mast        400   1500    45     1    Research Lab                  NOT BUILT
+  Radar Mast        400   1500    45     1    Research Lab                  BUILT
   Helipad           800   3000    75     1    Factory + Rotor Flight        BUILT
+  Anti-Air Tower    500   1200    30     2    Barracks + Anti-Air           BUILT
+  Supply Depot      300   2000    40     3    Logistics Management          BUILT (st_supply 1)
   Rocket Tower      350   1200    35     6    Anti-Armour Rockets           NOT BUILT
 
 The Vehicle Factory and Depot costs and health are in the factory plugin; the others are the st_cost lines of the config. The
@@ -55,9 +57,13 @@ What each does:
  * MG TOWER. An anti-infantry gun on a post: 16 a round, 8 rounds a second, range 1500. One of your side's soldiers stands at it. Shoot
    him and it is silent for 20 seconds; a player of its side can take the gun with a tap of E.
    Never fires at a cloaked Recon.
- * RADAR MAST (NOT BUILT). Would show enemy players and vehicles within 6000 on the side's map. Until it exists, artillery and
-   the Orbital Lance use players' designator marks and the side's own sight instead.
+ * RADAR MAST. While it stands, every enemy player, vehicle and AI soldier and every mutant within 6000 shows on your side's
+   radar and map (st_radar_mast_radius). A cloaked Recon does not.
  * HELIPAD. Helicopters are ordered, repaired and rearmed here (the transport; the gunship with Gunship Armament).
+ * ANTI-AIR TOWER. Fires guided missiles at an enemy helicopter or gunship it can see, after a lock the crew is warned of.
+   Flares break it. An Engineer places it too.
+ * SUPPLY DEPOT. Only on a server with st_supply 1. Makes 12 supplies a minute (more for each zone held) and holds 200;
+   barracks, factories and Helipads within 1500 draw from it first. The commander places it.
  * ROCKET TOWER (NOT BUILT). Would fire one 200-damage rocket every 3 seconds at vehicles and helicopters, range 2500.
  * SENTRY TURRET. Strategy's copy of the match mode's turret (st_sentry.amxx), placed from one of an Engineer's kits: take the
    Sentry Kit in hand (or .turret), then left click at the ghost (R turns it). 16 a round, 8 rounds a second, range 1200, armour turns aside half of every hit.
@@ -91,6 +97,8 @@ FRAMES, DAMAGE AND LOSS
 WHERE THINGS CAN BE PLACED
 --------------------------
 
+ * SENTRIES go anywhere there is room for one: no build area, enemy zone, enemy distance or no-build volume applies to them.
+   Everything else, the MG Tower too, keeps the limits below.
  * Inside 4000 units of the deployed truck, or 2500 of a finished barracks. A refinery may instead go on any free node in a zone
    the side holds, or a neutral zone that is cleared and not being taken.
  * Never within 1200 units of an enemy building or frame, inside an enemy-held zone, inside a func_st_nobuild volume, on a
