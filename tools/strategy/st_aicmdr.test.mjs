@@ -118,7 +118,7 @@ test("the side's AI is shared out: some free, some in reserve, more when pressed
   assert.ok(R.StAi_ReserveSize(20, 100, 50) >= 11);
   assert.ok(R.StAi_ReserveSize(20, 0, 0) > R.StAi_ReserveSize(20, 0, 100));
   assert.equal(R.StAi_ReserveSize(4, 0, 100), 1);
-  assert.deepEqual([[0, 9], [1, 1], [1, 9], [3, 30], [2, 0]].map(([f, b]) => R.StAi_BuilderSize(f, b)), [0, 1, 2, 4, 0]);
+  assert.deepEqual([[0, 9], [1, 1], [1, 9], [3, 30], [2, 0]].map(([f, b]) => R.StAi_BuilderSize(f, b)), [0, 1, 2, 6, 0]);
 });
 
 test("towers stand at narrow places many ways lead through, not on top of each other", () => {
@@ -173,6 +173,16 @@ test("a forced wave is paid for when half the side lies dead and it is needed", 
   assert.equal(R.StAi_ForceWave(20, 2, -1, 100, true), false, "never into the reserve");
   assert.equal(R.StAi_ForceWave(8, 22, 4500, 0, false), true, "credits lie about: a third of the living is enough");
   assert.equal(R.StAi_ForceWave(4, 6, 9000, 0, false), false);
+});
+
+test("how far a point is off a straight walk, in tenths squared", () => {
+  assert.equal(R.StAi_OffLine(0, 0, 3000, 0, 1500, 200), 400);
+  assert.equal(R.StAi_OffLine(0, 0, 3000, 0, -300, 400), 2500, "before its start");
+  assert.equal(R.StAi_OffLine(0, 0, 3000, 0, 3300, 0), 900, "past its end");
+  assert.equal(R.StAi_OffLine(4224, 20000, 4224, 20000, 4224, 20100), 100, "no length");
+  // from the north base's yard over the cliff to the lane: the ramp's middle is far off that line, the ramp's own line is not
+  assert.ok(R.StAi_OffLine(5400, 20900, 4224, 17000, 4224, 19200) > 17 * 17);
+  assert.ok(R.StAi_OffLine(4300, 20900, 4224, 17000, 4224, 19200) < 17 * 17);
 });
 
 test("credits that lie about: more towers, a second factory with three refineries, artillery without an attack", () => {

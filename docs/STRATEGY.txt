@@ -311,8 +311,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     base is pressed or its attack is under way (not run).
   * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit (not run). From 5000 credits it also
     builds two more towers than it would (four from 9000), a second factory with three refineries, artillery without an attack, and calls
-    a forced wave when a third of its living players lie dead (not run). A unit that stays
-    stuck on its road after three tries of walking back is moved on down the road when no person is within 3500 units (not run).
+    a forced wave when a third of its living players lie dead (not run). Its soldiers walk along the road
+    and over ground that goes on under them, never straight over a cliff's edge; two builders go to a frame, six at most, and one that
+    does not get there in 20 s is replaced (not run). A unit that stays
+    stuck on its road after three tries of walking back is moved on down the road when no person within 3500 units can see it (not run).
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be

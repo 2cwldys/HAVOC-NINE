@@ -439,7 +439,29 @@ stock StAi_FreeSize(bots)
 	return (bots + 2) / 3;
 }
 
-/// How many builders the side's frames get: two a frame, four at most, never more than a third of the bots (one at least).
+/// How far a point (px, py) is off the straight line from a to b, squared, in the units' tenths (so that it fits a cell); its ends count too.
+stock StAi_OffLine(ax, ay, bx, by, px, py)
+{
+	new dx = (bx - ax) / 10, dy = (by - ay) / 10, qx = (px - ax) / 10, qy = (py - ay) / 10;
+	new len = dx * dx + dy * dy, dot = qx * dx + qy * dy;
+	if (len > 0 && dot > 0)
+	{
+		if (dot >= len)
+		{
+			qx -= dx;
+			qy -= dy;
+		}
+		else
+		{
+			new part = StAi_Max((len) / 1000, 1), t = (dot) / part;   // thousandths of the way
+			qx -= (dx * t) / 1000;
+			qy -= (dy * t) / 1000;
+		}
+	}
+	return qx * qx + qy * qy;
+}
+
+/// How many builders the side's frames get: two a frame, six at most, never more than a third of the bots (one at least).
 stock StAi_BuilderSize(frames, bots)
 {
 	if (frames <= 0 || bots <= 0)
@@ -447,7 +469,7 @@ stock StAi_BuilderSize(frames, bots)
 		return 0;
 	}
 	new most = StAi_Max((bots + 1) / 3, 1);
-	return StAi_Min(StAi_Min(frames * 2, 4), most);
+	return StAi_Min(StAi_Min(frames * 2, 6), most);
 }
 
 /**

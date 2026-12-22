@@ -134,6 +134,7 @@ new g_frn[3], g_fre[3][SA_FRAMES];
 new g_front[3];                    // its zone nearest the enemy's base
 new g_kbld[3];                     // enemy buildings it knows
 new Float:g_bhp[ST_MAX_BUILDINGS + 1];
+new Float:g_fsince[ST_MAX_BUILDINGS + 1];   // since when it is a frame (0: it is none), for the log
 // what threatens it
 new g_danger[3];                   // 0 to 100
 new g_tfoes[3];                    // the worst threat: enemies there (0 none), its place and name
@@ -151,6 +152,7 @@ new g_un[3], g_ul[3][SA_UNITS], g_uk[3][SA_UNITS];
 new g_bots[3];
 new g_role[SA_ENTS], g_rser[SA_ENTS], g_rarg[SA_ENTS], g_rop[SA_ENTS];
 new Float:g_rat[SA_ENTS];          // when it got the role
+new Float:g_bat[130][2], Float:g_bsince[130], Float:g_bno[130];   // a builder: where it stood last, since when, not one again before
 new Float:g_sat[SA_ENTS][2];       // where it stood when it last got on, and when
 new Float:g_ssince[SA_ENTS];
 new Float:g_hpos[3][3];           // where a side's home is (its truck)
@@ -549,6 +551,39 @@ bool:walk_clear(e, const Float:from[3], const Float:to[3])
 	return hit > 0 && pev_valid(hit) && ((pev(hit, pev_flags) & FL_MONSTER) || st_vehicle_of(hit) > 0);
 }
 
+/// Whether the ground goes along under a straight walk: no edge to fall off and no bank too steep to climb. The line of sight alone runs out
+/// over a base's cliff to the road below it, and the soldiers who followed it stood on the ledge for the rest of the match.
+bool:walk_ground(const Float:from[3], const Float:to[3])
+{
+	new Float:len = flat(from, to), n = floatround(len / 96.0, floatround_ceil);
+	if (n < 1)
+	{
+		return true;
+	}
+	new Float:top[3], Float:low[3], Float:z = from[2], Float:frac, tr = create_tr2(), bool:ok = true, Float:most = len / float(n) * 0.95 + 18.0;
+	for (new i = 0; i <= n && ok; i++)
+	{
+		new Float:k = float(i) / float(n);
+		top[0] = low[0] = from[0] + (to[0] - from[0]) * k;
+		top[1] = low[1] = from[1] + (to[1] - from[1]) * k;
+		top[2] = z + (i ? most : 8.0);
+		low[2] = z - most - 60.0;
+		engfunc(EngFunc_TraceLine, top, low, IGNORE_MONSTERS, 0, tr);
+		get_tr2(tr, TR_flFraction, frac);
+		if (get_tr2(tr, TR_StartSolid) || frac >= 1.0)
+		{
+			ok = false;
+			break;
+		}
+		new Float:at[3];
+		get_tr2(tr, TR_vecEndPos, at);
+		ok = !i || at[2] + 37.0 > z - most;
+		z = at[2] + 37.0;
+	}
+	free_tr2(tr);
+	return ok;
+}
+
 /// The net's point a walk begins at: of the nearest few the nearest one that can be walked to straight, else the nearest.
 node_from(e, const Float:from[3])
 {
@@ -580,7 +615,7 @@ node_from(e, const Float:from[3])
 	for (new i = 0; i < cnt; i++)
 	{
 		node_at(near[i], at);
-		if (walk_clear(e, from, at))
+		if (walk_clear(e, from, at) && walk_ground(from, at))
 		{
 			return near[i];
 		}
@@ -602,32 +637,66 @@ bool:field_leg(f, const Float:from[3], Float:reach, Float:out[3], &bool:last, e 
 	{
 		return false;
 	}
-	new Float:at[3], hidden = 0;
+	new Float:at[3], hidden = 0, way[42], ways = 1, good = 0;
 	node_at(n, out);
+	way[0] = n;
 	for (new i = 0; i < 40; i++)
 	{
 		new m = field_next(f, n);
 		if (!m)
 		{
 			last = hidden == 0;
-			return true;
+			break;
 		}
 		node_at(m, at);
 		if (flat(from, at) > reach)
 		{
-			return true;
+			break;
 		}
 		n = m;
-		if (e && !walk_clear(e, from, at))
+		way[ways++] = m;
+		if (!e)
+		{
+			good = ways - 1;
+			continue;
+		}
+		if (!walk_clear(e, from, at) || !along(from, at, way, ways - 1))
 		{
 			if (++hidden >= 3)
 			{
-				return true;   // round a corner: this leg ends before it
+				break;   // round a corner: this leg ends before it
 			}
 			continue;
 		}
 		hidden = 0;
-		out = at;
+		good = ways - 1;
+	}
+	// the farthest of them with ground all the way, else nearer ones
+	while (e && good > 0)
+	{
+		node_at(way[good], at);
+		if (walk_ground(from, at))
+		{
+			break;
+		}
+		last = false;
+		good = good > 3 ? good / 2 : good - 1;
+	}
+	node_at(way[good], out);
+	return true;
+}
+
+/// Whether the points of a way between its first and the n-th lie near the straight line from one place to another (170 units): the road is
+/// under it then. The first is where the walk joins the road, beside the line as like as not.
+bool:along(const Float:from[3], const Float:to[3], const way[], n)
+{
+	new ax = floatround(from[0]), ay = floatround(from[1]), bx = floatround(to[0]), by = floatround(to[1]);
+	for (new i = 1; i < n; i++)
+	{
+		if (StAi_OffLine(ax, ay, bx, by, floatround(g_nx[way[i]]), floatround(g_ny[way[i]])) > 17 * 17)
+		{
+			return false;
+		}
 	}
 	return true;
 }
@@ -1000,7 +1069,18 @@ sense_assets(side, Float:now)
 				g_fre[side][g_frn[side]++] = ent;
 			}
 			g_bhp[b] = 0.0;
+			if (g_fsince[b] <= 0.0 || g_fsince[b] > now)
+			{
+				g_fsince[b] = now;
+			}
 			continue;
+		}
+		if (g_fsince[b] > 0.0)
+		{
+			new kname[24], kc, kcap, Float:kx, Float:ky;
+			st_build_kind(kind, kname, charsmax(kname), kc, kcap, kx, ky);
+			ailog(side, "a %s is finished, %.0f s after its frame (%d frames, %d builders wanted)", kname, now - g_fsince[b], g_frn[side], StAi_BuilderSize(g_frn[side], g_bots[side]));
+			g_fsince[b] = 0.0;
 		}
 		new Float:hp, Float:at[3], name[24];
 		pev(ent, pev_health, hp);
@@ -2532,6 +2612,39 @@ bool:flank_point(side)
 
 /* ---- the roles -------------------------------------------------------------------------------------------------------------------- */
 
+/// Whether a builder does not get to its frame: it sits in a vehicle, or has stood 20 s away from it. Another one is sent, this one not again
+/// for a minute.
+bool:builder_hangs(e, Float:now)
+{
+	new Float:o[3], Float:a[3], Float:b[3];
+	if (e > g_maxplayers)
+	{
+		return false;
+	}
+	if (st_vehicle_seat(e))
+	{
+		return true;
+	}
+	pev(e, pev_origin, o);
+	pev(g_rarg[e], pev_absmin, a);
+	pev(g_rarg[e], pev_absmax, b);
+	new Float:dx = floatmax(floatmax(a[0] - o[0], o[0] - b[0]), 0.0), Float:dy = floatmax(floatmax(a[1] - o[1], o[1] - b[1]), 0.0);
+	new Float:mx = o[0] - g_bat[e][0], Float:my = o[1] - g_bat[e][1];
+	if (floatsqroot(dx * dx + dy * dy) < 160.0 || floatsqroot(mx * mx + my * my) > 120.0 || g_bsince[e] < g_rat[e] || g_bsince[e] > now)
+	{
+		g_bat[e][0] = o[0];
+		g_bat[e][1] = o[1];
+		g_bsince[e] = now;
+		return false;
+	}
+	if (now - g_bsince[e] < 20.0)
+	{
+		return false;
+	}
+	g_bno[e] = now + 60.0;
+	return true;
+}
+
 role_job(side, Float:now)
 {
 	new n = g_un[side], bots = 0, movable[SA_UNITS], m = 0, freeb = 0, builders = 0;
@@ -2541,7 +2654,7 @@ role_job(side, Float:now)
 		new bool:bot = g_uk[side][i] == ST_UNIT_BOT;
 		if (role == SA_R_BUILD)
 		{
-			if (!in_list(g_fre[side], g_frn[side], g_rarg[e]) || now - g_rat[e] > 150.0)
+			if (!in_list(g_fre[side], g_frn[side], g_rarg[e]) || now - g_rat[e] > 150.0 || (bot && builder_hangs(e, now)))
 			{
 				set_role(e, SA_R_FREE);
 				role = SA_R_FREE;
@@ -2620,6 +2733,10 @@ role_job(side, Float:now)
 				new Float:o[3];
 				pev(e, pev_origin, o);
 				new Float:d = flat(o, fo);
+				if (now < g_bno[e] && g_bno[e] < now + 61.0)
+				{
+					continue;   // it did not get to a frame just now
+				}
 				if (d > 14000.0 && (at_it || now < g_farok[side]))
 				{
 					continue;   // a walk of minutes: one who comes nearer does it, or a single one now and then
@@ -2930,6 +3047,20 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 	return true;
 }
 
+/// Whether a person could see a place: nothing of the map between the eyes and it.
+bool:in_view(id, const Float:q[3], const Float:at[3])
+{
+	new Float:eye[3], Float:to[3], Float:frac, tr = create_tr2();
+	eye = q;
+	eye[2] += 28.0;
+	to = at;
+	to[2] += 20.0;
+	engfunc(EngFunc_TraceLine, eye, to, IGNORE_MONSTERS, id, tr);
+	get_tr2(tr, TR_flFraction, frac);
+	free_tr2(tr);
+	return frac >= 0.99;
+}
+
 /// The last help for a unit that neither a nearer goal nor the walk back got loose: some way further down its road, while no person and no
 /// enemy is near enough to see it. false when there is no place, or somebody would see it.
 bool:hop(side, e, const Float:o[3])
@@ -2940,7 +3071,7 @@ bool:hop(side, e, const Float:o[3])
 		{
 			new Float:q[3];
 			pev(p, pev_origin, q);
-			if (flat(q, o) < 3500.0)
+			if (flat(q, o) < 600.0 || (flat(q, o) < 3500.0 && in_view(p, q, o)))
 			{
 				return false;
 			}
