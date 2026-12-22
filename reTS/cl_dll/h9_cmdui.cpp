@@ -222,6 +222,79 @@ bool Ui::Picture(const char* file, float x, float y, int times, Rgb c, int a)
 	return true;
 }
 
+bool Ui::SpriteFrame(const char* file, int frame, float x, float y, int px, int a)
+{
+	const int SIDE = 64;
+	if (plain || a <= 0 || frame < 0 || px < 4 || px > SIDE)
+		return false;
+	int tex = -1;
+	for (const Fra& f : fras)
+		if (f.frame == frame && f.px == px && !strcmp(f.file, file))
+			tex = f.tex;
+	if (tex < 0)
+	{
+		tex = 0;
+		std::vector<uint8_t> f;
+		auto I = [&](size_t at) { return at + 4 <= f.size() ? (int)(f[at] | f[at + 1] << 8 | f[at + 2] << 16 | (unsigned)f[at + 3] << 24) : 0; };
+		if (gfx.LoadFile(file, f) && f.size() > 42 && !memcmp(f.data(), "IDSP", 4) && I(4) == 2)
+		{
+			const bool holes = I(12) == 3; // the palette's last colour is nothing
+			const int colours = f[40] | f[41] << 8;
+			const uint8_t* pal = &f[42];
+			size_t at = 42 + (size_t)colours * 3;
+			for (int k = 0, n = I(28); k < n && at + 20 <= f.size(); k++)
+			{
+				const int w = I(at + 12), h = I(at + 16);
+				if (I(at) != 0 || w < 1 || h < 1 || w > 256 || h > 256 || at + 20 + (size_t)w * h > f.size())
+					break;
+				if (k == frame)
+				{
+					std::vector<uint8_t> rgba((size_t)SIDE * SIDE * 4, 0);
+					const uint8_t* src = &f[at + 20];
+					const int big = w > h ? w : h;
+					for (int yy = 0; yy < px; yy++)
+						for (int xx = 0; xx < px; xx++)
+						{
+							// 8 by 8 looks inside the pixel; the clear ones give it no colour
+							int c[3] = {0, 0, 0}, got = 0;
+							for (int j = 0; j < 64; j++)
+							{
+								const int sx = (int)((xx + ((j & 7) + 0.5f) / 8) * big / px) - (big - w) / 2, sy = (int)((yy + ((j >> 3) + 0.5f) / 8) * big / px) - (big - h) / 2;
+								const int i = sx < 0 || sy < 0 || sx >= w || sy >= h ? -1 : src[sy * w + sx];
+								if (i < 0 || i >= colours || (holes && i == 255))
+									continue;
+								for (int q = 0; q < 3; q++)
+									c[q] += pal[i * 3 + q];
+								got++;
+							}
+							uint8_t* d = &rgba[((size_t)yy * SIDE + xx) * 4];
+							for (int q = 0; q < 3; q++)
+								d[q] = (uint8_t)(got ? c[q] / got : 0);
+							d[3] = (uint8_t)(got * 255 / 64);
+						}
+					char name[48];
+					const char* tail = strrchr(file, '/');
+					snprintf(name, sizeof(name), "h9ui_%s_%d_%d", tail ? tail + 1 : file, frame, px);
+					tex = gfx.Upload(name, SIDE, SIDE, rgba.data());
+					break;
+				}
+				at += 20 + (size_t)w * h;
+			}
+		}
+		fras.push_back({file, frame, px, tex}); // kept even when there is none, so it is not looked for every frame
+	}
+	if (!tex)
+		return false;
+	const float x0 = floorf(x + 0.5f), y0 = floorf(y + 0.5f), x1 = x0 + px, y1 = y0 + px, u = (float)px / SIDE;
+	const Rgb white = {255, 255, 255};
+	Vtx q[6];
+	Quad(q, x0, y0, x1, y0, x1, y1, x0, y1, white, a, white, a, white, a, white, a);
+	q[1].u = q[2].u = q[4].u = u;
+	q[2].v = q[4].v = q[5].v = u;
+	Emit(tex, q, 6, false);
+	return true;
+}
+
 int Ui::TextW(const char* s, int face, float refPx, float track)
 {
 	if (!s || !*s)

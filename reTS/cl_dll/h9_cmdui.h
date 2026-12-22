@@ -386,6 +386,10 @@ public:
 	// screen's, its top left at x, y. False when there is no such picture (or no textures): the caller draws something else.
 	bool Picture(const char* file, float x, float y, int times, Rgb c, int a);
 
+	// One frame of a sprite file (.spr, 8 bit, single frames, 256 px a side at most), averaged down to px pixels square (64 at most), its top left
+	// at x, y, in its own colours. False when there is no such frame (or no textures).
+	bool SpriteFrame(const char* file, int frame, float x, float y, int px, int a);
+
 	// the atlases kept (rebaked when the scale changes)
 	Atlas* AtlasFor(int face, int px);
 
@@ -418,6 +422,12 @@ private:
 		int tex, w, h;
 	};
 	std::vector<Pic> pics;
+	struct Fra
+	{
+		const char* file; // the caller's literal
+		int frame, px, tex;
+	};
+	std::vector<Fra> fras;
 
 	void Emit(int tex, Vtx* v, int n, bool add)
 	{

@@ -163,7 +163,7 @@ Server-side commands for admins are in STRATEGY_ADMIN.txt; the complete list is 
 CLIENT CVARS (each player's own)
 
   cl_h9_st_markers 1        world markers: 1 glow and icons, 2 icons only, 0 off
-  cl_h9_st_plates 1         names and health over your side; 0 the old green names
+  cl_h9_st_plates 1         names, class icons and health over your side; 0 the old green names
   cl_h9_ui_opacity 1        how solid the panels are (0.3 to 1)
   cl_h9_heli_sounds 1       the helicopters' full sound
   cl_h9_st_radar 1          the radar; cl_h9_st_radar_range 4000 (2000, 4000, 8000)

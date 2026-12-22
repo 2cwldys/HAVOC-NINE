@@ -2887,6 +2887,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Over a teammate: his name and a health bar. Over a vehicle of one's side: its kind, who drives it, its hull. Under the crosshair the
     full plate: class, or everybody aboard. Nearest first, 8 at most, none over another; fading with distance (people 700 to 1800 units,
     vehicles 1400 to 3200) and in the haze; not through walls. None in the commander's view, on the full map or with the scoreboard up.
+  * His class's icon (ts_matchmode's sprites/tsm_class.spr, tsm_class_icons) stands left of the name in the plate. The same icon floating
+    over his head is left out while his plate shows it, and fades as the plate comes; where he has no plate (too far, behind a wall, his
+    plate gave way to a nearer man's, cl_h9_st_plates 0, every other mode) it floats as ever, and where it would lie on another man's
+    plate it is drawn beside that plate, clear of every plate, star and other icon.
   * A star in the side's colour stands over its commander, farther than the plates, and on the radar and the map. In a vehicle it is on
     the vehicle's plate. An AI commander has no body, so no star. st_cmd_star 0: none.
   * The other side gets none of it: the server sends health and who commands to one's own side only (delta.lst: health).

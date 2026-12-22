@@ -18,6 +18,7 @@
 #include "h9_implantfx.h" // H9ImplantFx_CreateEntities (the Sandevistan's afterimages)
 #include "h9_medpack_fx.h" // H9Medpack_CreateEntities (Strategy's heal beams and motes)
 #include "h9_chatbubble.h" // H9ChatBubble_HideEntity, H9ChatBubble_NoteEntity (the typing sprite over a player writing)
+#include "h9_stplates.h" // H9StPlates_HideIcon (Strategy: the class icon is in the name plate)
 #include "h9_racefx.h" // H9RaceFx_NoteEntity (a race car this frame, for its marks, spray and lights)
 #include "h9_rallycar.h" // H9RallyCar_AddEntity (rally mode: a player that is a car, its tilt and wheels)
 #include "h9_body.h" // H9Body_CreateEntities, H9Body_IsBody (the first-person body, cl_h9_body)
@@ -84,6 +85,8 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	if (H9ChatBubble_HideEntity(modelname))
 		return 0;
 	H9ChatBubble_NoteEntity(ent, modelname);
+	if (H9StPlates_HideIcon(ent, modelname)) // H9 Strategy: the class icon over a head, shown in his name plate (h9_stplates.cpp)
+		return 0;
 	H9RaceFx_NoteEntity(ent, modelname);
 	H9Veh_NoteEntity(ent, modelname); // H9 Strategy: a vehicle's exhaust and dust (h9_vehicle_view.cpp)
 	H9RallyCar_AddEntity(type, ent); // H9 rally mode: a player that is a car (its box says so)

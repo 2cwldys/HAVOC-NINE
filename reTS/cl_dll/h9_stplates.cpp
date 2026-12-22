@@ -52,6 +52,12 @@ int s_aimed;
 int s_cmdr;         // the side's commander as the radar's feed last named him, 0 none
 float s_cmdrAt;
 Item s_item[kItems];
+struct Said // of a player's plate as it was last drawn: what is left of the class icon that floats over his head
+{
+	float left, at;
+	Vector where;
+};
+Said s_said[MAX_PLAYERS_HUD + 1];
 
 Seen& SeenOf(int ent, float now)
 {
@@ -124,9 +130,11 @@ bool Stand(Item& it, const Vector& at, float now, float dt)
 	it.x = (1.0f + screen[0]) * 0.5f * ScreenWidth;
 	it.y = (1.0f - screen[1]) * 0.5f * ScreenHeight;
 	it.dist = (at - v_origin).Length();
+	const Vector up = at + Vector(0, 0, 10);
+	it.unit = 0 == gEngfuncs.pTriAPI->WorldToScreen((float*)&up, screen) ? fabsf(it.y - (1.0f - screen[1]) * 0.5f * ScreenHeight) / 10.0f : 0.0f;
 	it.fog = H9Weather_FogBefore(it.dist);
 	it.clear = 1.0f;
-	if (h9plate::PlateAlpha(it) <= 0.0f && h9plate::StarAlpha(it) <= 0.0f)
+	if (h9plate::PlateAlpha(it) <= 0.0f && h9plate::StarAlpha(it) <= 0.0f && h9plate::IconAlpha(it) <= 0.0f)
 		return false;
 	Seen& s = SeenOf(it.id, now);
 	if (now >= s.next || s.next > now + 1.0f)
@@ -155,10 +163,11 @@ void Man(int player, cl_entity_t* e, int cmdr, int side, int& n, float now, floa
 	it.health = e->curstate.health > 100 ? 100 : (e->curstate.health < 0 ? 0 : e->curstate.health);
 	Vector at = e->origin;
 	at.z += e->curstate.usehull == 1 ? 30.0f : 46.0f;
+	it.icon = g_PlayerExtraInfo[player].h9class;
 	if (!Stand(it, at, now, dt))
 		return;
 	snprintf(it.name, sizeof(it.name), "%s", name);
-	const int cls = g_PlayerExtraInfo[player].h9class;
+	const int cls = h9plate::ClassOf(it.icon);
 	if (it.star)
 		snprintf(it.sub, sizeof(it.sub), "%s", "COMMANDER");
 	else if (cls > 0)
@@ -225,6 +234,8 @@ public:
 	bool VidInit() override
 	{
 		memset(s_seen, 0, sizeof(s_seen));
+		for (Said& s : s_said)
+			s.left = 1.0f, s.at = -1.0f;
 		s_nCars = s_aimed = s_cmdr = 0;
 		s_cmdrAt = 0;
 		return true;
@@ -264,6 +275,13 @@ public:
 		gEngfuncs.pEventAPI->EV_PopPMStates();
 		if (n > 0)
 			h9plate::Painter(H9CmdUi_Frame()).Draw(s_item, n);
+		for (int i = 0; i < n; i++)
+			if (!s_item[i].car && s_item[i].id <= MAX_PLAYERS_HUD)
+			{
+				Said& s = s_said[s_item[i].id];
+				s.left = h9plate::FloatLeft(s_item[i]), s.at = now;
+				s.where = gEngfuncs.GetEntityByIndex(s_item[i].id)->origin;
+			}
 		s_aimed = 0;
 		return true;
 	}
@@ -283,6 +301,33 @@ void H9StPlates_NoteVehicle(const cl_entity_t* ent)
 			return;
 	if (s_nCars < kCars)
 		s_cars[s_nCars++] = ent->index;
+}
+
+// ts_matchmode's sprite stands right over its owner. Its state names him with five bits alone (delta.lst), so of the players those fit the one
+// it stands over is taken.
+bool H9StPlates_HideIcon(cl_entity_t* ent, const char* modelname)
+{
+	if (modelname == nullptr || 0 != strcmp(modelname, H9PLATE_SPRITE))
+		return false;
+	const float now = gEngfuncs.GetClientTime();
+	const Said* his = nullptr;
+	float best = 96.0f; // he runs on between two frames, no farther
+	for (int i = 1; i <= MAX_PLAYERS_HUD; i++)
+	{
+		const Said& s = s_said[i];
+		const int own = ent->curstate.owner;
+		if (((i & 31) != own && (own != 31 || i < 31)) || s.at < 0 || now < s.at || now - s.at > 0.25f)
+			continue;
+		const float d = (ent->origin - s.where).Length2D();
+		if (d < best)
+			best = d, his = &s;
+	}
+	if (his == nullptr || his->left >= 0.99f)
+		return false;
+	if (his->left <= 0.02f)
+		return true;
+	ent->curstate.renderamt = (int)(255 * his->left);
+	return false;
 }
 
 void H9StPlates_Aimed(int ent)
