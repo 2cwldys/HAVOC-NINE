@@ -8671,6 +8671,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_supply_veh_walker      15         supplies a mech walker costs
  st_supply_veh_gunship     25         supplies a gunship costs
  st_supply_buytruck        -          command: the commander buys a supply truck
+ st_sup_send               -          command <place>: the commander sends the next
+                                      free supply truck there (a click on the map)
+ st_supply_drop_pct        50         percent of a destroyed truck's load left as
+                                      crates either side's truck can take; 0 none
+ st_supply_drop_secs       120        seconds the crates lie
+ st_supply_crate_fetch     2500       an empty AI truck goes for a safe crate this
+                                      near; 0 never
  st_veh_looks_arty         ""         looks the designer offers for the arty
  st_veh_looks_heli         ""         looks the designer offers for the heli
 

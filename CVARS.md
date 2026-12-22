@@ -1068,7 +1068,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_supply
 
-`src/st_supply.sma`. Config: `ts_strategy.cfg`. 29 cvars.
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 32 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1077,9 +1077,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_supply_barracks_cap` | `30` | most an outlying barracks holds |
 | `st_supply_barracks_start` | `10` | a new outlying barracks' stock |
 | `st_supply_charge_credits` | `0` | 1: a respawn costs credits as well |
+| `st_supply_crate_fetch` | `2500` | an empty AI truck goes for a safe crate this near; 0 never |
 | `st_supply_depot_cap` | `200` | what a Supply Depot holds |
 | `st_supply_depot_rate` | `12` | supplies a depot makes a minute |
 | `st_supply_depot_reach` | `1500` | buildings this near a depot draw from it first |
+| `st_supply_drop_pct` | `50` | percent of a destroyed truck's load left as crates either side's truck can take; 0 none |
+| `st_supply_drop_secs` | `120` | seconds the crates lie |
 | `st_supply_home_cap` | `200` | most the home stock holds |
 | `st_supply_home_radius` | `2500` | a barracks this near home uses the home stock |
 | `st_supply_home_start` | `200` | home stock at the start |

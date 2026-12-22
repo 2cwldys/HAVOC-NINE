@@ -1895,6 +1895,28 @@ guesses.
     after 180 s. With st_supply_ai 1 a soldier drives a truck no player is in, to its order's place, else to the place in most need
     (less to one reported dangerous by st_supply_danger).
   * The side is told of a delivery, a lost truck and a barracks low or empty. The stock shows as SUPPLIES beside the credits.
+  * PLACE NAMES: every notice says where: "Barracks at Tailings is low: 4 of 30" (the nearest zone's name, "home" in the home base;
+    "Barracks 2 at Tailings" where two of a side would read the same).
+  * LOST CARGO (not seen in a game): a supply truck DESTROYED leaves st_supply_drop_pct (50) percent of its load as crates round the
+    wreck, one for each 10 supplies, at most 3; a truck scrapped, razed or removed, or an empty one, leaves none. A supply truck of
+    either side standing within 200 takes what it has room for; the rest stays. The crates lie st_supply_drop_secs (120) seconds,
+    blink for the last 15, block nothing and cannot be damaged (at most 12 lie at once). Notices: "Supply truck lost near ...: 30
+    supplies lie there for 120 seconds", "The enemy took 30 of your supplies", "30 supplies taken from the enemy". An empty AI truck
+    goes for a crate within st_supply_crate_fetch (2500) that its side has found and no enemy is within 1000 of. Model:
+    models/h9/strategy/st_supplycrate.mdl (body 0 small up to 5, 1 medium up to 10, 2 large); until it is installed,
+    models/h9/cargo_crate.mdl.
+  * SENT TO THE GAMES (for the map and the list; client.dll must draw it): three ops of the message H9StRadar, only to a game whose
+    _h9st is "12", only its own side's, at most once a second.
+      11 SUPPLY     byte parts (1 first, 2 last), byte n (at most 18 a part), n x { short place (the building's handle as in BUILD,
+                    0 the home stock), short amount, short cap, byte bits (1 depot, 2 low: a fifth or less, 4 empty, 8 makes none:
+                    a frame or being razed), byte rate (a depot and home with a home depot: made a minute, 0 full; else used in the
+                    last 180 s), short depot (the one it draws from first, -1 none) }. The home stock first; places in the home base
+                    are left out. Sent after each HELLO and when anything in it changes; n 0 clears it.
+      12 SUPTRUCKS  byte n, n x { short entity, short x, short y, short load, short cap, short from, short to (places, 0 home, -1
+                    none), byte driver (0 none, 1-128 a player, 255 a soldier) }. Every second while a truck lives, then once n 0.
+      13 SUPCRATES  byte n, n x { short x, short y, byte amount, byte the side that lost it }: the side's own lost crates and the
+                    enemy's it has found (a player within 1500 who sees one). Every second while any, then once n 0.
+  * The commander's click on a place sends "st_sup_send <place>": the next free truck goes there (once a second at most).
   * For other plugins (st_api.inc): st_supply_places/place/from/trucks/truck/order/truck_buy/danger/price/check/take/give and the forwards
     st_supply_delivered and st_supply_truck_lost.
 

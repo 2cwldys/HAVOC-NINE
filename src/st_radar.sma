@@ -157,6 +157,7 @@ new g_cv_mast, g_cv_mast_radius, g_cv_mast_rate, g_cv_fog;
 new g_mast_n[3], Float:g_mast_at[3][MAST_MAX][3];
 new Float:g_mast_next;
 new g_mast_told[MAX_SLOTS];        // the radius each fed player was last told
+new g_fw_hello;                    // st_radar_hello(id): a player was told HELLO
 new g_viewers;                     // commanders in the top-down view now
 new bool:g_viewing[MAX_SLOTS];
 new g_fside[MAX_SLOTS];            // every player's side, for the pack filter
@@ -235,6 +236,7 @@ public plugin_init()
 
 public plugin_cfg()
 {
+	g_fw_hello = CreateMultiForward("st_radar_hello", ET_IGNORE, FP_CELL);
 	// configs/st_radar.cfg: the server's own settings
 	new file[160];
 	get_configsdir(file, charsmax(file));
@@ -476,6 +478,9 @@ hello(id, flags, side)
 	w_byte(side);
 	w_byte(hold < 1 ? 1 : (hold > 60 ? 60 : hold));
 	w_send(id);
+	// his game starts clean: st_supply sends its lists again
+	new ret;
+	ExecuteForward(g_fw_hello, ret, id);
 }
 
 /// NAMES: byte 2, then for side 1 and 2 { byte length, the name's bytes, byte length, the tag's bytes }: what the sides are called (st_side.inc), for

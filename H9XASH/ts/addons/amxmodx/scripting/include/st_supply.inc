@@ -94,3 +94,46 @@ stock St_SupplyScore(claim, used, danger)
 	new score = claim + ((used > 30) ? 30 : used) - danger / 2;
 	return (score < 0) ? 0 : score;
 }
+
+/// How much of a destroyed truck's load lies round its wreck: pct percent of it.
+stock St_SupplyDrop(cargo, pct)
+{
+	if (cargo <= 0 || pct <= 0)
+	{
+		return 0;
+	}
+	return (pct >= 100) ? cargo : cargo * pct / 100;
+}
+
+/// The crates that is in: one for each 10 supplies or part of them, at most 3.
+stock St_SupplyCrateCount(amount)
+{
+	if (amount <= 0)
+	{
+		return 0;
+	}
+	new n = (amount + 9) / 10;
+	return (n > 3) ? 3 : n;
+}
+
+/// What crate i of n holds of amount: the same in each, what does not divide in the first ones.
+stock St_SupplyCrateShare(amount, n, i)
+{
+	if (n <= 0 || i < 0 || i >= n)
+	{
+		return 0;
+	}
+	return amount / n + ((i < amount % n) ? 1 : 0);
+}
+
+/// The crate model's body for what it holds: 0 small (up to 5), 1 medium (up to 10), 2 large.
+stock St_SupplyCrateBody(amount)
+{
+	return (amount <= 5) ? 0 : ((amount <= 10) ? 1 : 2);
+}
+
+/// A place's bits in the list: 1 a depot, 2 low (a fifth or less), 4 empty, 8 it makes none (a frame, being razed).
+stock St_SupplyBits(bool:depot, amount, cap, bool:idle)
+{
+	return (depot ? 1 : 0) | ((amount > 0 && amount * 5 <= cap) ? 2 : 0) | ((amount <= 0) ? 4 : 0) | (idle ? 8 : 0);
+}
