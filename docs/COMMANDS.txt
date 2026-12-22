@@ -1398,6 +1398,8 @@
      divided by spaces: "ts_" is every TS map, "ts_ dm_" those and the dm_ maps,
      "" none. Roleplay maps have theirs all the same. It is read as a map
      starts. Set it in server.cfg.
+     An EntMod map ("entmap" or "entmod" in its name) never has any, whatever
+     this says.
 
  msscript_mutants_match <0 to 32>   (cvar, default 6)
      Server cvar: how many mutants may be alive at once in a match, instead of

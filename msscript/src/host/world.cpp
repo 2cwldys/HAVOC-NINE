@@ -84,7 +84,16 @@ static msmode_e DecideMode(const char *pszMap)
 msmode_e MSHost_Mode() { return s_Mode; }
 // Mutants now and then: on a roleplay map, and with msscript_mutants_all on every other map too, as a third side in its game.
 // Not on an adv_ map, which has monsters of its own, nor where msscript_mode is off, nor on a map whose name begins with a
-// word of msscript_mutants_not
+// word of msscript_mutants_not, and never on an EntMod map (the owner, 2026-12-22), a map with "entmap" or "entmod" in its name
+static bool EntModMap(const char *pszMap)
+{
+	for (; pszMap && *pszMap; pszMap++)
+	{
+		if (!strnicmp(pszMap, "entmap", 6) || !strnicmp(pszMap, "entmod", 6))
+			return true;
+	}
+	return false;
+}
 static bool NotHere(const char *pszMap)
 {
 	const char *psz = CVAR_GET_STRING("msscript_mutants_not");
@@ -102,7 +111,7 @@ static bool DecideLurkers(const char *pszMap)
 	if (s_Mode == MSMODE_RP)
 		return true;
 	const char *pszSet = CVAR_GET_STRING("msscript_mode");
-	return s_Mode != MSMODE_ADVENTURE && !NotHere(pszMap) && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
+	return s_Mode != MSMODE_ADVENTURE && !EntModMap(pszMap) && !NotHere(pszMap) && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
 }
 bool MSHost_Lurkers() { return s_Lurkers; }
 // HAVOC 9's Strategy mode (ts_strategy.amxx, docs/STRATEGY.txt): a map named h9_st_, or one whose own mapconfig
