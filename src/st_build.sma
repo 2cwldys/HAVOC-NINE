@@ -5931,7 +5931,7 @@ new const g_ktip[ST_KINDS + 1][] = { "",
 	"The side's radar shows enemies round it (6000 units) while it stands. Needs a Research Lab.",
 	"Where helicopters are built and rearmed. Needs a Factory and Rotor Flight research.",
 	"Guided missiles at enemy helicopters. Needs a Barracks and Anti-Air research.",
-	"Stores supplies for the barracks and factories round it: trucks unload here. Needs Logistics Management." };
+	"Makes and stores supplies; trucks take them to buildings that need them. Needs Logistics Management research." };
 
 /// Why a kind cannot be placed now, before any ground is looked at (the parts of place_check that need no point), as a short note:
 /// "" when it can. The server checks every rule again at the point he places it.
