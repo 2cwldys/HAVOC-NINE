@@ -1451,6 +1451,19 @@ gives the guns, and back to 0 when the map ends.
 Seen in the same match: no bot with a gun that was not its class's.
 
 ===============================================================================
+CHANGE 41: NO WAYPOINT BEHIND A WALL (rcbot-ts-offwall.patch)
+===============================================================================
+
+    OffWalled, OffCount::nWalled, CBot::ObjectiveTask (bot.cpp)
+
+A bot under orders that walks off the waypoints (CHANGE 36) took the nearest waypoint within 3000 units, also one behind a wall, and pushed
+into that wall: at the wall of h9_st_rustwater's north base bots let 12 orders go in one test. A waypoint with something steep within the
+first 200 units of the straight way to it is now left out; with none left the bot walks straight to its mark. The log's line says how often.
+CHANGES 38 to 40 (rockets for men on foot, frags, the artillery's gunner) are not in this build.
+Seen on h9_st_rustwater, 2026-12-22, 40 bots on a dedicated server: in 4 minutes under test orders no bot hung at that wall; in a 10 minute
+match of two AI commanders 2 of 433 walks got nowhere (three matches of 11 minutes without it: 116 of 1756; the AI plugins were older there).
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1489,14 +1502,15 @@ REBUILDING
     git apply rcbot-ts-blockers.patch
     git apply rcbot-ts-haze.patch
     git apply rcbot-ts-offway.patch
+    git apply rcbot-ts-offwall.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-two together give, file for file, the source in src\;
+In this order. The thirty-three together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-two applied to the working
+apply those to the working tree, without --index (all thirty-three applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-two, CHANGE 37 included.
+the build of all thirty-three, CHANGE 41 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
