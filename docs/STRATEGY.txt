@@ -1861,8 +1861,11 @@ guesses.
   * Commands: st_takeseat, st_botsout, st_crew; in chat .takeseat, .botsout, .crew.
 
 8.19 As built: supplies (st_supply.amxx, include\st_supply.inc; st_supply 0, the default, is off; not yet run in a game)
-  * The home base makes st_supply_rate (12) supplies a minute, st_supply_zone_pct (10) percent more for each zone held, into a home
-    stock of at most st_supply_home_cap (200), starting at st_supply_home_start (60).
+  * START: each side's home stock is full (st_supply_home_start 200, the cap st_supply_home_cap), and so is every building that stands
+    as the match begins. The home base makes nothing by itself (st_supply_rate 0; a host may give it a rate).
+  * MADE BY DEPOTS: each finished Supply Depot makes st_supply_depot_rate (12) a minute, st_supply_zone_pct (10) percent more for each
+    zone held, up to what it holds; none while it is a frame, being razed or full. A depot in the home base makes them into the home
+    stock. The commander is told when the home stock is under a quarter and his side has no depot.
   * PLACES: every barracks, factory and helipad. One within st_supply_home_radius (2500) of home draws from the home stock and needs
     no delivery. Every other has its own stock: a barracks starts with st_supply_barracks_start (10), at most
     st_supply_barracks_cap (30); a factory or helipad st_supply_place_start (20), at most st_supply_place_cap (60).
@@ -1878,12 +1881,16 @@ guesses.
     most st_supply_truck_max 3 in all; st_supply_buytruck, or "Another supply truck" on a factory). Standing at home it loads,
     standing within 500 of an own place it unloads, st_supply_load_rate (10) a second, up to st_supply_truck_cap (60). Its load
     level 0 to 3 is set on the entity (pev fuser4) for the model.
+  * The soldier driver loads at home or at the nearest depot with stock, and takes it to the building that needs it most: not to a
+    depot, and not to a building a stocked depot covers. A player's truck that stops at a depot empty takes on, loaded puts down.
+  * THE DEPOT'S MODEL (st_supplydepot.mdl): its goods stand by what it holds (body 0 to 3; a home depot: the home stock). Its lorry
+    lane in front (96 to 262 ahead, 208 each side) may not be built on; the soldier drivers park there when it is free.
   * THE SUPPLY DEPOT (building "Supply Depot", not the Repair Depot; research Logistics Management; not yet seen in a game): 300
     credits, 2000 health, 40 s, 3 a side (st_cost supplydepot), placed by the commander. It holds st_supply_depot_cap (200) and is
     empty when new. Every barracks, factory and helipad of the side within st_supply_depot_reach (1500) draws from it first (the
     nearest that has any), then from its own stock. Trucks unload and load at it as at any place; the soldier drivers fill depots
     first. One inside the home base keeps no stock: it raises the home cap by 200. Destroyed, what it held is lost. Without it a
-    truck unloads straight at a building, as before. Its model is a stand-in until models\h9\strategy\st_supplydepot.mdl is there.
+    truck unloads straight at a building, as before. None of the depot rules has been seen in a game.
   * ORDERS: "Send a supply truck" on the context menu of a place; st_supply_order for plugins. An order ends on delivery, on loss or
     after 180 s. With st_supply_ai 1 a soldier drives a truck no player is in, to its order's place, else to the place in most need
     (less to one reported dangerous by st_supply_danger).

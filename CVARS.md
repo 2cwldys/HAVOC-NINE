@@ -1066,7 +1066,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_supply
 
-`src/st_supply.sma`. Config: `ts_strategy.cfg`. 28 cvars.
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 29 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1076,14 +1076,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_supply_barracks_start` | `10` | a new outlying barracks' stock |
 | `st_supply_charge_credits` | `0` | 1: a respawn costs credits as well |
 | `st_supply_depot_cap` | `200` | what a Supply Depot holds |
+| `st_supply_depot_rate` | `12` | supplies a depot makes a minute |
 | `st_supply_depot_reach` | `1500` | buildings this near a depot draw from it first |
 | `st_supply_home_cap` | `200` | most the home stock holds |
 | `st_supply_home_radius` | `2500` | a barracks this near home uses the home stock |
-| `st_supply_home_start` | `60` | home stock at the start |
+| `st_supply_home_start` | `200` | home stock at the start |
 | `st_supply_load_rate` | `10` | supplies a second, loading and unloading |
 | `st_supply_place_cap` | `60` | most an outlying factory or helipad holds |
 | `st_supply_place_start` | `20` | a new outlying factory's or helipad's stock |
-| `st_supply_rate` | `12` | supplies the home base makes a minute |
+| `st_supply_rate` | `0` | supplies the home base makes a minute by itself (0: only depots) |
 | `st_supply_truck_cap` | `60` | most the supply truck carries |
 | `st_supply_truck_cost` | `150` | credits for another supply truck |
 | `st_supply_truck_max` | `3` | supply trucks a side may have (at most 4) |

@@ -1,8 +1,9 @@
 /*
  * st_supply.sma -- STRATEGY: the supply system (STRATEGY.txt 11.5; include\st_supply.inc the rules).
  *
- * The side's home base (its base zone) makes supplies into a home stock. A PLACE is a barracks, a vehicle factory or a helipad: one
- * inside the home base draws from that stock, every other has its own. A respawn takes one from its barracks (and no credits), a vehicle
+ * A side starts with its home stock full. Only finished SUPPLY DEPOTS make supplies after that (st_supply_depot_rate): an outlying
+ * one into its own store, one inside the home base into the home stock. A PLACE is a barracks, a vehicle factory, a helipad or a
+ * depot: one inside the home base draws from the home stock, every other has its own. A respawn takes one from its barracks (and no credits), a vehicle
  * takes its price from the place that builds it (beside its credits). Supply trucks load at home (or where they are sent from) and unload
  * at a place; a soldier drives one while no player does, to the place that needs it most or to the one ordered.
  * ts_strategy.amxx does the spawning (st_spawn_supply, the forward st_supply_spent); st_factory.amxx asks for a vehicle's price here
@@ -23,7 +24,9 @@
 
 #define SP_TR      4         // truck slots a side: slot 0 the free one, the rest bought
 #define SP_PLACES  (ST_MAX_BUILDINGS + 1)
-#define SP_DEPOT_FIRST 25    // the planner's points for a depot over a building as empty
+#define SP_DEPOT_MODEL "models/h9/strategy/st_supplydepot.mdl"
+#define SP_LANE     179.0    // the lorry lane's middle, in front of a depot
+#define SP_LANE_CLEAR 200.0  // another vehicle this near it: the lane is taken
 #define SP_NEAR    500.0     // a truck this near a place loads or unloads there
 #define SP_STILL   20.0      // units a second: standing
 #define SP_AI_WAIT 5         // seconds an empty-seated truck stands before a soldier takes the wheel
@@ -35,7 +38,11 @@
 new g_cv_on, g_cv_rate, g_cv_zone_pct, g_cv_home_cap, g_cv_home_start, g_cv_home_radius, g_cv_bar_cap, g_cv_bar_start;
 new g_cv_place_cap, g_cv_place_start, g_cv_truck_cap, g_cv_load_rate, g_cv_truck_respawn, g_cv_truck_type, g_cv_truck_cost, g_cv_truck_max;
 new g_cv_ai, g_cv_vehicles, g_cv_price[ST_VEH_TYPES + 1];
-new g_cv_depot_cap, g_cv_depot_reach;
+new g_cv_depot_cap, g_cv_depot_reach, g_cv_depot_rate;
+new g_made[SP_PLACES];                  // what a depot has made of its next whole supply, hundredths
+new bool:g_fresh;                       // the first look at the places of a match: what stands then starts full
+new bool:g_loading[3][SP_TR];           // standing at a depot it came to empty: it takes on there
+new Float:g_told_low[3];                // when the commander was last told to build a depot
 new g_depot_side[SP_PLACES];            // a standing depot's side, 0: no depot (its loss is told)
 
 new bool:g_live;                        // the system is running this round
@@ -65,10 +72,10 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on            = register_cvar("st_supply",                    "0");     // 1: respawns and vehicles need supplies
-	g_cv_rate          = register_cvar("st_supply_rate",               "12");    // supplies the home base makes a minute
+	g_cv_rate          = register_cvar("st_supply_rate",               "0");     // supplies the home base makes a minute by itself (0: none, only depots)
 	g_cv_zone_pct      = register_cvar("st_supply_zone_pct",           "10");    // percent faster for each zone held
 	g_cv_home_cap      = register_cvar("st_supply_home_cap",           "200");
-	g_cv_home_start    = register_cvar("st_supply_home_start",         "60");
+	g_cv_home_start    = register_cvar("st_supply_home_start",         "200");   // the home stock as the match starts
 	g_cv_home_radius   = register_cvar("st_supply_home_radius",        "2500");  // a place this near home draws from the home stock
 	g_cv_bar_cap       = register_cvar("st_supply_barracks_cap",       "30");
 	g_cv_bar_start     = register_cvar("st_supply_barracks_start",     "10");    // a new outlying barracks
@@ -76,6 +83,7 @@ public plugin_init()
 	g_cv_place_start   = register_cvar("st_supply_place_start",        "20");
 	g_cv_depot_cap     = register_cvar("st_supply_depot_cap",          "200");   // what a Supply Depot holds
 	g_cv_depot_reach   = register_cvar("st_supply_depot_reach",        "1500");  // the buildings this near it draw from it first
+	g_cv_depot_rate    = register_cvar("st_supply_depot_rate",         "12");    // supplies a finished depot makes a minute
 	g_cv_truck_cap     = register_cvar("st_supply_truck_cap",          "60");
 	g_cv_load_rate     = register_cvar("st_supply_load_rate",          "10");    // supplies a second, loading and unloading
 	register_cvar("st_supply_charge_credits", "0");                              // 1: a respawn costs credits as well
@@ -306,6 +314,7 @@ reset()
 			truck_clear(side, k);
 		}
 		g_truck_back[side] = 0.0;
+		g_told_low[side] = 0.0;
 		g_home_known[side] = false;
 		for (new p = 0; p < SP_PLACES; p++)
 		{
@@ -322,12 +331,14 @@ reset()
 			g_used[p][k] = 0;
 		}
 	}
+	g_fresh = true;
 	find_homes();
 }
 
 truck_clear(side, k)
 {
 	g_truck[side][k] = 0;
+	g_loading[side][k] = false;
 	g_cargo[side][k] = 0;
 	g_driver[side][k] = 0;
 	g_idle[side][k] = 0;
@@ -387,6 +398,11 @@ public task_second()
 			home_cap(side) * ST_SUP_PART);
 	}
 	places_tick();
+	g_fresh = false;
+	for (new side = 1; side <= 2; side++)
+	{
+		tell_low(side);
+	}
 	spawns_tick();
 	for (new side = 1; side <= 2; side++)
 	{
@@ -417,6 +433,13 @@ places_tick()
 		if (!there || at_home(side, at))
 		{
 			g_stock[p] = -1;
+			if (there && ready && kind == ST_BLD_SUPPLYDEPOT)
+			{
+				// a home depot fills the home stock and keeps none of its own
+				g_depot_side[p] = side;
+				depot_make(side, p, ent, true);
+				depot_look(ent, g_home[side] / ST_SUP_PART, home_cap(side));
+			}
 			continue;
 		}
 		if (!ready)
@@ -428,7 +451,8 @@ places_tick()
 		{
 			if (g_stock[p] < 0)
 			{
-				g_stock[p] = 0;          // a new depot is empty: a truck fills it
+				g_stock[p] = g_fresh ? cap : 0;   // a new one is empty: it makes its own
+				g_made[p] = 0;
 				g_warned[p] = true;
 			}
 			g_depot_side[p] = side;
@@ -441,11 +465,13 @@ places_tick()
 				g_warned[p] = true;
 				st_notify(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_WARN, side, "Depot low", "", "A supply depot is low: %d left.", g_stock[p]);
 			}
+			depot_make(side, p, ent, false);
+			depot_look(ent, g_stock[p], cap);
 			continue;
 		}
 		if (g_stock[p] < 0)
 		{
-			g_stock[p] = min(get_pcvar_num(kind == ST_BLD_BARRACKS ? g_cv_bar_start : g_cv_place_start), cap);
+			g_stock[p] = g_fresh ? cap : min(get_pcvar_num(kind == ST_BLD_BARRACKS ? g_cv_bar_start : g_cv_place_start), cap);
 			g_warned[p] = false;
 		}
 		if (g_stock[p] > cap / 5)
@@ -458,6 +484,114 @@ places_tick()
 			st_notify(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_WARN, side, "Barracks low", "", "A barracks is low on supplies: %d left.", g_stock[p]);
 		}
 	}
+}
+
+/// A finished depot's second of making: into its own store, or the home stock; none while it is full or being razed.
+depot_make(side, p, ent, bool:home)
+{
+	if (pev(ent, pev_iuser2) == ST_BSTATE_RAZING)
+	{
+		return;
+	}
+	new made = St_SupplyMade(1000, get_pcvar_num(g_cv_depot_rate), zones_held(side), get_pcvar_num(g_cv_zone_pct));
+	if (home)
+	{
+		g_home[side] = min(g_home[side] + made, home_cap(side) * ST_SUP_PART);
+		return;
+	}
+	new cap = get_pcvar_num(g_cv_depot_cap);
+	if (g_stock[p] >= cap)
+	{
+		g_made[p] = 0;
+		return;
+	}
+	g_made[p] += made;
+	g_stock[p] = min(g_stock[p] + g_made[p] / ST_SUP_PART, cap);
+	g_made[p] %= ST_SUP_PART;
+}
+
+/// The depot model's goods as its stock stands: body 0 empty, 1 to 3 by thirds. A stand-in model is left alone.
+depot_look(ent, stock_now, cap)
+{
+	new model[64];
+	pev(ent, pev_model, model, charsmax(model));
+	if (!equali(model, SP_DEPOT_MODEL))
+	{
+		return;
+	}
+	new level = St_SupplyLoad(stock_now, cap);
+	if (pev(ent, pev_body) != level)
+	{
+		set_pev(ent, pev_body, level);
+	}
+}
+
+/// The side's commander, when his home stock is low and he has no depot: told now and then.
+tell_low(side)
+{
+	if (g_home[side] / ST_SUP_PART * 4 >= get_pcvar_num(g_cv_home_cap) || get_gametime() < g_told_low[side])
+	{
+		return;
+	}
+	for (new p = 1; p < SP_PLACES; p++)
+	{
+		new s, kind, ent, bool:ready, Float:at[3];
+		if (place_info(p, s, kind, ent, ready, at) && s == side && kind == ST_BLD_SUPPLYDEPOT)
+		{
+			return;
+		}
+	}
+	new id = st_commander(side);
+	if (id > 0 && id <= g_maxplayers && is_user_connected(id))
+	{
+		g_told_low[side] = get_gametime() + 90.0;
+		st_notify(id, ST_NK_RESPAWN, ST_NL_WARN, side, "Supplies low", "", "Supplies are running low: research Logistics Management and build a Supply Depot.");
+	}
+}
+
+/// A depot of the side within reach of a point, at home or not: its entity, 0 none.
+depot_by(side, const Float:at[3])
+{
+	for (new p = 1; p < SP_PLACES; p++)
+	{
+		new s, kind, ent, bool:ready, Float:o[3];
+		if (place_info(p, s, kind, ent, ready, o) && s == side && kind == ST_BLD_SUPPLYDEPOT && ready && get_distance_f(at, o) <= SP_NEAR)
+		{
+			return ent;
+		}
+	}
+	return 0;
+}
+
+/// A point in a depot's own frame (ahead, left), over its floor.
+depot_point(ent, Float:ahead, Float:left, Float:out[3])
+{
+	new Float:o[3], Float:a[3];
+	pev(ent, pev_origin, o);
+	pev(ent, pev_angles, a);
+	new Float:c = floatcos(a[1], degrees), Float:s = floatsin(a[1], degrees);
+	out[0] = o[0] + ahead * c - left * s;
+	out[1] = o[1] + ahead * s + left * c;
+	out[2] = o[2] + 40.0;
+}
+
+/// The lorry lane alongside a depot's dock is free of other vehicles.
+bool:lane_free(const Float:lane[3], veh)
+{
+	new most = st_vehicle_max();
+	for (new h = 1; h <= most; h++)
+	{
+		new ent, type, s, bool:alive, crew, Float:hp, Float:hpmax, Float:o[3];
+		if (st_vehicle_info(h, ent, type, s, alive, crew, hp, hpmax) && ent != veh && pev_valid(ent))
+		{
+			pev(ent, pev_origin, o);
+			if (get_distance_f(o, lane) < SP_LANE_CLEAR)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 /// Every barracks spawn point's stock told to the spawning.
@@ -690,8 +824,28 @@ cargo_tick(side, k, const Float:at[3])
 	new p = place_near(side, at);
 	if (!p)
 	{
+		g_loading[side][k] = false;
 		delivery_done(side, k);
 		return;
+	}
+	if (g_to[side][k] < 0)
+	{
+		new s, kind, ent, bool:ready, Float:o[3];
+		if (place_info(p, s, kind, ent, ready, o) && kind == ST_BLD_SUPPLYDEPOT)
+		{
+			// one that came empty takes on there; one that came loaded puts down
+			if (g_cargo[side][k] == 0 && g_stock[p] > 0)
+			{
+				g_loading[side][k] = true;
+			}
+			if (g_loading[side][k])
+			{
+				new n = St_SupplyMove(g_stock[p], g_cargo[side][k], cap, rate);
+				g_stock[p] -= n;
+				g_cargo[side][k] += n;
+				return;
+			}
+		}
 	}
 	if (g_to[side][k] >= 0 && p == g_from[side][k])
 	{
@@ -756,19 +910,36 @@ pick_goal(side, k, const Float:at[3], Float:goal[3])
 		goal = g_home_at[side];
 		return 0;
 	}
+	if (g_cargo[side][k] <= 0)
+	{
+		// to load: the nearest of home and the depots that has any (home when none has)
+		new from = 0, Float:near = (g_home[side] >= ST_SUP_PART) ? get_distance_f(at, g_home_at[side]) : 1000000.0;
+		goal = g_home_at[side];
+		for (new p = 1; p < SP_PLACES; p++)
+		{
+			if (g_stock[p] <= 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready || kind != ST_BLD_SUPPLYDEPOT)
+			{
+				continue;
+			}
+			if (get_distance_f(at, o) < near)
+			{
+				near = get_distance_f(at, o);
+				from = p;
+				goal = o;
+			}
+		}
+		return from;
+	}
 	new best = 0, score = -1;
 	for (new p = 1; p < SP_PLACES && g_cargo[side][k] > 0; p++)
 	{
-		if (g_stock[p] < 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready)
+		if (g_stock[p] < 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready
+			|| kind == ST_BLD_SUPPLYDEPOT || depot_of(side, o))
 		{
-			continue;
+			continue;   // a depot makes its own, and a building in its reach draws from it
 		}
 		new claim = St_SupplyClaim(g_stock[p], coming_to(side, p, k), place_cap(side, kind, o), floatround(get_distance_f(at, o)));
 		new c = St_SupplyScore(claim, used_of(p), danger_of(side, p));
-		if (c >= 0 && kind == ST_BLD_SUPPLYDEPOT)
-		{
-			c += SP_DEPOT_FIRST;   // filled before the single buildings: it serves several
-		}
 		if (c > score)
 		{
 			score = c;
@@ -797,9 +968,27 @@ driver_out(side, k)
 	{
 		server_cmd("h9_veh_pilot %d stop", veh);
 		server_cmd("h9_veh_aidriver %d 0", veh);
-		new Float:o[3];
+		new Float:o[3], Float:to[3], Float:foot[3];
 		pev(veh, pev_origin, o);
-		server_cmd("msscript_soldier_order %d unload %d %d %d", ent, floatround(o[0]) + 160, floatround(o[1]), floatround(o[2]) + 40);
+		to = o;
+		to[0] += 160.0;
+		to[2] += 40.0;
+		// at a depot: the foot of its ramp, when a man can walk there from the truck (not under a lorry parked in the lane)
+		new depot = depot_by(side, o);
+		if (depot)
+		{
+			depot_point(depot, 106.0, -78.0, foot);
+			new Float:from[3], Float:frac;
+			from = o;
+			from[2] += 40.0;
+			engfunc(EngFunc_TraceHull, from, foot, IGNORE_MONSTERS, HULL_HUMAN, veh, 0);
+			get_tr2(0, TR_flFraction, frac);
+			if (frac >= 1.0)
+			{
+				to = foot;
+			}
+		}
+		server_cmd("msscript_soldier_order %d unload %d %d %d", ent, floatround(to[0]), floatround(to[1]), floatround(to[2]));
 		server_exec();
 	}
 	set_pev(ent, pev_flags, pev(ent, pev_flags) | FL_KILLME);
@@ -887,8 +1076,22 @@ drive_tick(side, k, const Float:at[3], crew)
 	}
 	new Float:goal[3];
 	new to = pick_goal(side, k, at, goal);
+	new Float:arrive = 350.0, stop = 300;
+	new s, kind, ent, bool:ready, Float:o[3];
+	if (to > 0 && place_info(to, s, kind, ent, ready, o) && kind == ST_BLD_SUPPLYDEPOT)
+	{
+		new Float:lane[3];
+		depot_point(ent, SP_LANE, 0.0, lane);
+		if (lane_free(lane, g_truck[side][k]))
+		{
+			goal[0] = lane[0];
+			goal[1] = lane[1];
+			arrive = 120.0;
+			stop = 96;
+		}
+	}
 	new Float:dx = goal[0] - at[0], Float:dy = goal[1] - at[1];
-	if (dx * dx + dy * dy <= 350.0 * 350.0)
+	if (dx * dx + dy * dy <= arrive * arrive)
 	{
 		if (g_goal[side][k] != -1)
 		{
@@ -911,7 +1114,7 @@ drive_tick(side, k, const Float:at[3], crew)
 	{
 		g_goal[side][k] = to;
 		g_stuck[side][k] = 0;
-		server_cmd("h9_veh_pilot %d go %d %d %d 300", g_truck[side][k], floatround(goal[0]), floatround(goal[1]), floatround(goal[2]) + 36);
+		server_cmd("h9_veh_pilot %d go %d %d %d %d", g_truck[side][k], floatround(goal[0]), floatround(goal[1]), floatround(goal[2]) + 36, stop);
 	}
 }
 

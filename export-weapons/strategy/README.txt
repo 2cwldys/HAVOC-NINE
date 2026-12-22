@@ -154,6 +154,8 @@ ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where 
   st_helipad.mdl    Helipad. Deck 480 x 480, top at z 4; steel plate, touchdown circle and H (pale), side-coloured band and corner marks,
                     hazard edges, 32 fullbright edge lamps, tie-down rings. Props only in the corners (all outside radius 250): windsock
                     (110 tall) +x+y, lit fuel bowser -x+y, crates +x-y, fire point -x-y. 2076 triangles. Nine skin families.
+  st_supplydepot.mdl Supply Depot (buildings/supplydepot.mjs, goods.mjs). Box 192 x 192, eaves about 100, mast 171; a lorry lane in
+                    front (x 96..262, y -208..208). Bodypart 1: the goods, 4 models (empty, a third, two thirds, full). Nine skins.
   st_rtower.mdl     Rocket Tower. 68 x 68, 96 tall. Sandbag ring, armoured octagonal pedestal braced to a foot plate, turntable, launcher pod
                     facing +x (2 x 2 tubes, dark mouths at x 30, z 70 and 84), seeker block on top, side-coloured armour plates and badge.
                     1676 triangles. Nine skin families.

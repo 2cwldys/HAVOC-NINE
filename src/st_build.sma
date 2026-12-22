@@ -168,7 +168,7 @@ new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.
 // crane's jib is overhead, so they stand outside it. (export-weapons\strategy\buildings\factory.mjs, depot.mjs)
 new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0, 48.0, 240.0, 34.0, 96.0 };
 new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0, 240.0, 34.0, 96.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0, 100.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0, 122.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
 new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300, 400, 800, 500, 300 };
 new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200, 2000 };
@@ -3095,6 +3095,20 @@ ground_check(id, kind, Float:org[3], Float:yaw)
 }
 
 /// Whether a footprint would overlap a living player or another building (touching is allowed), slot skip aside.
+/// The box of the lane in front of a Supply Depot at org, facing yaw: ahead 96 to 262, 208 each side (the artist's measures).
+lane_box(const Float:org[3], Float:yaw, Float:mins[3], Float:maxs[3])
+{
+	new Float:mid[3], Float:ex, Float:ey;
+	foot_point(org, yaw, 179.0, 0.0, mid);
+	rot_box(83.0, 208.0, yaw, ex, ey);
+	mins[0] = mid[0] - ex;
+	mins[1] = mid[1] - ey;
+	mins[2] = org[2] + 1.0;
+	maxs[0] = mid[0] + ex;
+	maxs[1] = mid[1] + ey;
+	maxs[2] = org[2] + 100.0;
+}
+
 bool:overlaps(kind, const Float:org[3], Float:yaw, skip, placer = 0)
 {
 	new Float:ex, Float:ey;
@@ -3118,6 +3132,36 @@ bool:overlaps(kind, const Float:org[3], Float:yaw, skip, placer = 0)
 		if (a[0] < maxs[0] && b[0] > mins[0] && a[1] < maxs[1] && b[1] > mins[1] && a[2] < maxs[2] && b[2] > mins[2])
 		{
 			return true;
+		}
+	}
+	// a Supply Depot's lorry lane stays free of buildings: the new one's own, and every standing one's
+	new Float:lmins[3], Float:lmaxs[3];
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || s == skip)
+		{
+			continue;
+		}
+		new Float:a[3], Float:b[3];
+		if (kind == ST_KIND_SUPPLYDEPOT)
+		{
+			lane_box(org, yaw, lmins, lmaxs);
+			pev(g_ent[s], pev_absmin, a);
+			pev(g_ent[s], pev_absmax, b);
+			if (a[0] < lmaxs[0] && b[0] > lmins[0] && a[1] < lmaxs[1] && b[1] > lmins[1] && a[2] < lmaxs[2] && b[2] > lmins[2])
+			{
+				return true;
+			}
+		}
+		if (g_kind[s] == ST_KIND_SUPPLYDEPOT)
+		{
+			new Float:at[3];
+			pev(g_ent[s], pev_origin, at);
+			lane_box(at, g_yaw[s], lmins, lmaxs);
+			if (mins[0] < lmaxs[0] && maxs[0] > lmins[0] && mins[1] < lmaxs[1] && maxs[1] > lmins[1] && mins[2] < lmaxs[2] && maxs[2] > lmins[2])
+			{
+				return true;
+			}
 		}
 	}
 	for (new id = 1; id <= g_maxplayers; id++)

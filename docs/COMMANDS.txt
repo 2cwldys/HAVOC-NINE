@@ -8631,15 +8631,17 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_call_cooldown      10         seconds between two calls of one player
  st_supply                 0          1: respawns and vehicles need supplies (st_supply.amxx,
                                       docs\STRATEGY.txt 8.19)
- st_supply_rate            12         supplies the home base makes a minute
+ st_supply_rate            0          supplies the home base makes a
+                                      minute by itself (0: only depots)
  st_supply_zone_pct        10         percent faster for each zone held
  st_supply_home_cap        200        most the home stock holds
- st_supply_home_start      60         home stock at the start
+ st_supply_home_start      200        home stock at the start
  st_supply_home_radius     2500       a barracks this near home uses the home
                                       stock
  st_supply_barracks_cap    30         most an outlying barracks holds
  st_supply_barracks_start  10         a new outlying barracks' stock
  st_supply_depot_cap       200        what a Supply Depot holds
+ st_supply_depot_rate      12         supplies a depot makes a minute
  st_supply_depot_reach     1500       buildings this near a depot draw from
                                       it first
  st_supply_truck_cap       60         most the supply truck carries
