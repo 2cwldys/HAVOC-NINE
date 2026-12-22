@@ -313,7 +313,7 @@ public cmd_mine(id)
 start(id)
 {
 	new side = st_side(id);
-	if (!is_user_alive(id) || side < 1 || side > 2 || st_phase() != ST_PHASE_PLAY || g_work[id])
+	if (!is_user_alive(id) || !St_IsSide(side) || st_phase() != ST_PHASE_PLAY || g_work[id])
 	{
 		return;
 	}
