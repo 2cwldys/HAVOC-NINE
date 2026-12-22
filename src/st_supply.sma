@@ -95,6 +95,7 @@ new g_cv_hand_secs, g_cv_hand_wait, g_cv_crate_truck;
 // the trucks, by side and slot
 new g_hud_hold;   // the line that says what the crate or lorry he looks at holds
 new g_truck[3][SP_TR], g_cargo[3][SP_TR], g_driver[3][SP_TR], g_idle[3][SP_TR], g_stuck[3][SP_TR];
+new g_moved[3][SP_TR];                  // the second supplies last moved into or out of it, 0 never
 new g_goal[3][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place (-2 a way point)
 new Float:g_via[3][SP_TR][3];           // st_supply_via: a point an AI truck passes first
 new Float:g_via_until[3][SP_TR];        // ... until this game time (0 none)
@@ -481,6 +482,7 @@ truck_clear(side, k)
 {
 	g_truck[side][k] = 0;
 	g_loading[side][k] = false;
+	g_moved[side][k] = 0;
 	g_hold[side][k] = 0;
 	g_cargo[side][k] = 0;
 	g_driver[side][k] = 0;
@@ -904,6 +906,10 @@ truck_tick(side, k)
 		truck_lost(side, k);
 		return;
 	}
+	// only a player in the driver's seat takes the wheel from the AI: the vehicle's seat bits (crew) count the AI driver too, and a
+	// passenger rides along
+	new wheel = pev(veh, pev_euser1);
+	crew = (wheel >= 1 && wheel <= g_maxplayers && is_user_connected(wheel)) ? 1 : 0;
 	if (g_to[side][k] >= 0 && get_gametime() > g_until[side][k])
 	{
 		order_end(side, k);
@@ -918,6 +924,10 @@ truck_tick(side, k)
 			crates_take(side, k, at);
 			cargo_tick(side, k, at);
 		}
+	}
+	else if (g_loading[side][k] && !place_near(side, at))
+	{
+		g_loading[side][k] = false;   // it has left the depot it filled at
 	}
 	if (g_hold[side][k])
 	{
@@ -977,6 +987,36 @@ delivery_done(side, k)
 }
 
 /// Standing: load at home (or where it is sent from), unload at an own outlying place.
+/// The place within its reach a standing truck deals with (St_SupplyRank; an order's own two come first), 0 none.
+truck_place(side, k, const Float:at[3])
+{
+	new best = 0, rank = -1;
+	for (new p = 1; p < SP_PLACES; p++)
+	{
+		new s, kind, ent, bool:ready, Float:o[3];
+		if (g_stock[p] < 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready || get_distance_f(at, o) > SP_NEAR)
+		{
+			continue;
+		}
+		new r;
+		if (g_to[side][k] >= 0)
+		{
+			r = (p == g_to[side][k] && g_cargo[side][k] > 0) ? 3 : (p == g_from[side][k] ? 2 : 1);
+		}
+		else
+		{
+			new cap = place_cap(side, kind, o);
+			r = St_SupplyRank(g_cargo[side][k], get_pcvar_num(g_cv_truck_cap), g_loading[side][k], kind == ST_BLD_SUPPLYDEPOT,
+				St_SupplyDepotKeeps(g_stock[p], cap, g_home[side] / ST_SUP_PART), g_stock[p], cap);
+		}
+		if (r > rank)
+		{
+			rank = r;
+			best = p;
+		}
+	}
+	return best;
+}
 cargo_tick(side, k, const Float:at[3])
 {
 	new cap = get_pcvar_num(g_cv_truck_cap), rate = get_pcvar_num(g_cv_load_rate);
@@ -989,6 +1029,7 @@ cargo_tick(side, k, const Float:at[3])
 			new n = St_SupplyMove(g_cargo[side][k], g_home[side] / ST_SUP_PART, home_cap(side), rate);
 			g_home[side] += n * ST_SUP_PART;
 			g_cargo[side][k] -= n;
+			g_moved[side][k] = n > 0 ? g_seconds : g_moved[side][k];
 			if (g_cargo[side][k] == 0)
 			{
 				order_end(side, k);
@@ -1004,10 +1045,11 @@ cargo_tick(side, k, const Float:at[3])
 			new n = St_SupplyMove(g_home[side] / ST_SUP_PART, g_cargo[side][k], cap, most);
 			g_home[side] -= n * ST_SUP_PART;
 			g_cargo[side][k] += n;
+			g_moved[side][k] = n > 0 ? g_seconds : g_moved[side][k];
 		}
 		return;
 	}
-	new p = place_near(side, at);
+	new p = truck_place(side, k, at);
 	if (!p)
 	{
 		g_loading[side][k] = false;
@@ -1029,6 +1071,7 @@ cargo_tick(side, k, const Float:at[3])
 				new n = St_SupplyMove(g_stock[p], g_cargo[side][k], cap, rate);
 				g_stock[p] -= n;
 				g_cargo[side][k] += n;
+				g_moved[side][k] = n > 0 ? g_seconds : g_moved[side][k];
 				return;
 			}
 		}
@@ -1043,6 +1086,7 @@ cargo_tick(side, k, const Float:at[3])
 		new n = St_SupplyMove(g_stock[p], g_cargo[side][k], cap, most);
 		g_stock[p] -= n;
 		g_cargo[side][k] += n;
+		g_moved[side][k] = n > 0 ? g_seconds : g_moved[side][k];
 		return;
 	}
 	if (g_to[side][k] >= 0 && g_to[side][k] != p)
@@ -1061,8 +1105,13 @@ cargo_tick(side, k, const Float:at[3])
 		most = min(most, g_amount[side][k]);
 	}
 	new n = St_SupplyMove(g_cargo[side][k], g_stock[p], place_cap(side, kind, o), most);
+	if (g_at_place[side][k] && g_at_place[side][k] != p)
+	{
+		delivery_done(side, k);   // the one beside it is full: that delivery is told, this one counted by itself
+	}
 	g_stock[p] += n;
 	g_cargo[side][k] -= n;
+	g_moved[side][k] = n > 0 ? g_seconds : g_moved[side][k];
 	g_given[side][k] += n;
 	g_at_place[side][k] = p;
 	new bool:spent = false;
@@ -1273,6 +1322,17 @@ drive_tick(side, k, const Float:at[3], crew)
 			g_idle[side][k] = 0;
 			driver_in(side, k, at);
 		}
+		return;
+	}
+	if (St_SupplyStays(g_seconds, g_moved[side][k]))
+	{
+		// it loads or unloads: it stands until that is done
+		if (g_goal[side][k] != -1)
+		{
+			g_goal[side][k] = -1;
+			server_cmd("h9_veh_pilot %d stop", g_truck[side][k]);
+		}
+		g_stuck[side][k] = 0;
 		return;
 	}
 	new Float:goal[3];

@@ -153,6 +153,27 @@ stock bool:St_SupplyDepotKeeps(amount, cap, home)
 	return amount * 2 < cap && home > 0;
 }
 
+/// Whether a truck that loads or unloads stays where it is: supplies moved for it this second or the one before (moved_at 0: never).
+stock bool:St_SupplyStays(second, moved_at)
+{
+	return moved_at > 0 && second - moved_at <= 1;
+}
+
+/// Which of the places within a truck's reach it deals with, the highest first: the one it takes from (a depot with stock while it is
+/// empty or filling), else the emptiest one it can put down at. A depot it is filling at or has just filled at gets nothing back.
+stock St_SupplyRank(cargo, truck_cap, bool:loading, bool:depot, bool:keeps, amount, cap)
+{
+	if (depot && !keeps && amount > 0 && cargo < truck_cap && (cargo <= 0 || loading))
+	{
+		return 200;
+	}
+	if (cargo <= 0 || cap <= 0 || amount >= cap || (depot && loading))
+	{
+		return 0;
+	}
+	return 1 + (cap - amount) * 100 / cap;
+}
+
 /// The crate model's body for what it holds: 0 small (up to 5), 1 medium (up to 10), 2 large.
 stock St_SupplyCrateBody(amount)
 {
