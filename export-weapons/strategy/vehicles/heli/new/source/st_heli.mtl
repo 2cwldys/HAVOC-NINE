@@ -1,0 +1,8 @@
+# st_heli: the body's atlas and the track band (neutral, whole); the other skins are the st_heli_*.bmp files
+newmtl st_heli
+Kd 1 1 1
+map_Kd st_heli.bmp
+
+newmtl st_heli_track
+Kd 1 1 1
+map_Kd st_heli_track.bmp

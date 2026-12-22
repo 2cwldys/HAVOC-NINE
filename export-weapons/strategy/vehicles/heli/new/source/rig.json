@@ -1,0 +1,679 @@
+{
+ "bones": [
+  {
+   "name": "root",
+   "parent": null,
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "hull",
+   "parent": "root",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rotor",
+   "parent": "hull",
+   "at": [
+    0.0,
+    0.0,
+    136.0
+   ]
+  },
+  {
+   "name": "tailrotor",
+   "parent": "hull",
+   "at": [
+    -250.0,
+    9.0,
+    118.0
+   ]
+  }
+ ],
+ "attachments": [
+  {
+   "name": "door_mg_l",
+   "bone": "hull",
+   "at": [
+    20,
+    46,
+    72
+   ]
+  },
+  {
+   "name": "door_mg_r",
+   "bone": "hull",
+   "at": [
+    20,
+    -46,
+    72
+   ]
+  },
+  {
+   "name": "exhaust_l",
+   "bone": "hull",
+   "at": [
+    -52.4,
+    13.6,
+    105.7
+   ]
+  },
+  {
+   "name": "exhaust_r",
+   "bone": "hull",
+   "at": [
+    -52.4,
+    -13.6,
+    105.7
+   ]
+  },
+  {
+   "name": "fx_engine_l",
+   "bone": "hull",
+   "at": [
+    -12,
+    9,
+    118
+   ]
+  },
+  {
+   "name": "fx_engine_r",
+   "bone": "hull",
+   "at": [
+    -12,
+    -9,
+    118
+   ]
+  },
+  {
+   "name": "fx_boom",
+   "bone": "hull",
+   "at": [
+    -150,
+    0,
+    88
+   ]
+  },
+  {
+   "name": "fx_tail_rotor",
+   "bone": "tailrotor",
+   "at": [
+    -250.0,
+    9.0,
+    118.0
+   ]
+  }
+ ],
+ "fx": [
+  {
+   "name": "engine_l",
+   "bone": "hull",
+   "at": [
+    -12,
+    9,
+    118
+   ],
+   "local": [
+    -12,
+    9,
+    118
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "engine_r",
+   "bone": "hull",
+   "at": [
+    -12,
+    -9,
+    118
+   ],
+   "local": [
+    -12,
+    -9,
+    118
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "exhaust_l",
+   "bone": "hull",
+   "at": [
+    -52.4,
+    13.6,
+    105.7
+   ],
+   "local": [
+    -52.4,
+    13.6,
+    105.7
+   ],
+   "out": [
+    -1,
+    0.2,
+    0.2
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "exhaust_r",
+   "bone": "hull",
+   "at": [
+    -52.4,
+    -13.6,
+    105.7
+   ],
+   "local": [
+    -52.4,
+    -13.6,
+    105.7
+   ],
+   "out": [
+    -1,
+    -0.2,
+    0.2
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "boom",
+   "bone": "hull",
+   "at": [
+    -150,
+    0,
+    88
+   ],
+   "local": [
+    -150,
+    0,
+    88
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "smoke"
+  },
+  {
+   "name": "cabin_l",
+   "bone": "hull",
+   "at": [
+    40,
+    40,
+    60
+   ],
+   "local": [
+    40,
+    40,
+    60
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "cabin_r",
+   "bone": "hull",
+   "at": [
+    40,
+    -40,
+    60
+   ],
+   "local": [
+    40,
+    -40,
+    60
+   ],
+   "out": [
+    0,
+    -1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "skid_l",
+   "bone": "hull",
+   "at": [
+    -20,
+    42,
+    4
+   ],
+   "local": [
+    -20,
+    42,
+    4
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "tail_rotor",
+   "bone": "tailrotor",
+   "at": [
+    -250.0,
+    9.0,
+    118.0
+   ],
+   "local": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "out": [
+    0,
+    1,
+    0
+   ],
+   "for": "sparks"
+  },
+  {
+   "name": "main_rotor",
+   "bone": "rotor",
+   "at": [
+    0.0,
+    0.0,
+    136.0
+   ],
+   "local": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "out": [
+    0,
+    0,
+    1
+   ],
+   "for": "sparks"
+  }
+ ],
+ "wreck_drops": [
+  "hull__antenna",
+  "hull__skid_r0",
+  "hull__skid_r1",
+  "hull__skid_r2",
+  "hull__skid_r3",
+  "hull__strut_r0",
+  "hull__strut_r1",
+  "rotor__grip0",
+  "rotor__blade0",
+  "rotor__grip1",
+  "rotor__blade1",
+  "rotor__grip2",
+  "rotor__blade2",
+  "rotor__grip3",
+  "rotor__blade3",
+  "tailrotor__hub",
+  "tailrotor__blade0",
+  "tailrotor__blade1",
+  "tailrotor__blade2",
+  "tailrotor__blade3",
+  "rotor__blade0"
+ ],
+ "wreck_only": [
+  "rotor__blade_stub",
+  "hull__skid_r_bent0",
+  "hull__skid_r_bent1",
+  "hull__skid_r_bent2",
+  "hull__skid_r_bent3"
+ ],
+ "size": {
+  "min": [
+   -284.0,
+   -230.0,
+   0.83
+  ],
+  "max": [
+   230.0,
+   230.0,
+   152.0
+  ]
+ },
+ "triangles": 3388,
+ "atlas": 512,
+ "name": "st_heli",
+ "parts": {
+  "hull__cabin": {
+   "bone": "hull",
+   "zone": "hull"
+  },
+  "hull__glass": {
+   "bone": "hull",
+   "zone": "glass"
+  },
+  "hull__liner": {
+   "bone": "hull",
+   "zone": "liner"
+  },
+  "hull__floor": {
+   "bone": "hull",
+   "zone": "floor"
+  },
+  "hull__bench_l": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__bench_back_l": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__pilot_seat_l": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__bench_r": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__bench_back_r": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__pilot_seat_r": {
+   "bone": "hull",
+   "zone": "seat"
+  },
+  "hull__dash": {
+   "bone": "hull",
+   "zone": "dash"
+  },
+  "hull__doorframe_top_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_sill_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_fore_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_aft_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__sliding_door_l": {
+   "bone": "hull",
+   "zone": "door"
+  },
+  "hull__door_rail_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_top_r": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_sill_r": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_fore_r": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__doorframe_aft_r": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__sliding_door_r": {
+   "bone": "hull",
+   "zone": "door"
+  },
+  "hull__door_rail_r": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__pintle_l": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__receiver_l": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__barrel_l": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__ammo_l": {
+   "bone": "hull",
+   "zone": "crate"
+  },
+  "hull__pintle_r": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__receiver_r": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__barrel_r": {
+   "bone": "hull",
+   "zone": "mg"
+  },
+  "hull__ammo_r": {
+   "bone": "hull",
+   "zone": "crate"
+  },
+  "hull__doghouse": {
+   "bone": "hull",
+   "zone": "hull"
+  },
+  "hull__intake_rim_l": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__intake_l": {
+   "bone": "hull",
+   "zone": "intake"
+  },
+  "hull__exhaust_l": {
+   "bone": "hull",
+   "zone": "exhaust"
+  },
+  "hull__intake_rim_r": {
+   "bone": "hull",
+   "zone": "trim"
+  },
+  "hull__intake_r": {
+   "bone": "hull",
+   "zone": "intake"
+  },
+  "hull__exhaust_r": {
+   "bone": "hull",
+   "zone": "exhaust"
+  },
+  "hull__mast_fairing": {
+   "bone": "hull",
+   "zone": "hull"
+  },
+  "hull__swash": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__antenna": {
+   "bone": "hull",
+   "zone": "antenna"
+  },
+  "hull__boom": {
+   "bone": "hull",
+   "zone": "hull"
+  },
+  "hull__fin": {
+   "bone": "hull",
+   "zone": "fin"
+  },
+  "hull__tailplane": {
+   "bone": "hull",
+   "zone": "hull"
+  },
+  "hull__tail_light": {
+   "bone": "hull",
+   "zone": "lamp"
+  },
+  "hull__tail_gearbox": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_l0": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_l1": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_l2": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_l3": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__strut_l0": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__strut_l1": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r0": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r1": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r2": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r3": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__strut_r0": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__strut_r1": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__cross_tube0": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__cross_tube1": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "rotor__hub": {
+   "bone": "rotor",
+   "zone": "hub"
+  },
+  "rotor__grip0": {
+   "bone": "rotor",
+   "zone": "hub"
+  },
+  "rotor__blade0": {
+   "bone": "rotor",
+   "zone": "blade"
+  },
+  "rotor__grip1": {
+   "bone": "rotor",
+   "zone": "hub"
+  },
+  "rotor__blade1": {
+   "bone": "rotor",
+   "zone": "blade"
+  },
+  "rotor__grip2": {
+   "bone": "rotor",
+   "zone": "hub"
+  },
+  "rotor__blade2": {
+   "bone": "rotor",
+   "zone": "blade"
+  },
+  "rotor__grip3": {
+   "bone": "rotor",
+   "zone": "hub"
+  },
+  "rotor__blade3": {
+   "bone": "rotor",
+   "zone": "blade"
+  },
+  "tailrotor__hub": {
+   "bone": "tailrotor",
+   "zone": "hub"
+  },
+  "tailrotor__blade0": {
+   "bone": "tailrotor",
+   "zone": "tblade"
+  },
+  "tailrotor__blade1": {
+   "bone": "tailrotor",
+   "zone": "tblade"
+  },
+  "tailrotor__blade2": {
+   "bone": "tailrotor",
+   "zone": "tblade"
+  },
+  "tailrotor__blade3": {
+   "bone": "tailrotor",
+   "zone": "tblade"
+  },
+  "rotor__blade_stub": {
+   "bone": "rotor",
+   "zone": "blade"
+  },
+  "hull__skid_r_bent0": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r_bent1": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r_bent2": {
+   "bone": "hull",
+   "zone": "chassis"
+  },
+  "hull__skid_r_bent3": {
+   "bone": "hull",
+   "zone": "chassis"
+  }
+ }
+}
