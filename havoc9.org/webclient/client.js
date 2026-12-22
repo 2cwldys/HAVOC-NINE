@@ -1672,6 +1672,12 @@
     return net;
   }
 
+  // The two buttons lie over the game's lower right corner, where the weapon in hand is named. They fade while the game
+  // has the mouse, and are back with it: Esc, a menu, the character screen.
+  document.addEventListener("pointerlockchange", () => {
+    $("stage").classList.toggle("mouse-held", document.pointerLockElement === $("canvas"));
+  });
+
   $("stageFull").addEventListener("click", () => {
     const stage = $("stage");
     if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
