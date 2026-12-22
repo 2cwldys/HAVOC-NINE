@@ -652,6 +652,9 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * Each round goes somewhere in a cone of st_tower_spread (2.0) degrees, is traced, and hurts what it meets that is not its own
     side's; a vehicle takes it as any bullet (st_vdmg_bullet_*). One round in st_tower_trail_every is drawn with st_vfx's bullet,
     ribbon and muzzle flash (the engine's tracer where st_vfx is not loaded or its bullet cap is reached).
+  * A MANNED TOWER (st_tower_man 1): while the game library has a player at the gun, the tower picks nothing itself: its head
+    follows his look at the same turning speed and pitch limit, fires while he holds attack at the same rate, damage, range and
+    spread, and the kill is his. Taking the gun (E) is the game library's half: NOT IN THE GAME YET.
   * st_tower_classic 1 is the old tower.
   * NOT SEEN IN A GAME YET. 60 degrees of pitch leaves a helicopter nearly overhead out of its reach.
 
@@ -813,7 +816,7 @@ guesses.
     can land anywhere flat.
   * The gunship cannot carry passengers.
   * Both rearm and repair on their own Helipad.
-  * Ceiling: st_heli_ceiling (2500) units above the ground under it.
+  * Ceiling: h9_heli_ceiling units (0, the default: 1,300 under the sky over where it spawned; 8.11).
 
 8.7 Laser barrages: see section 9.
 
@@ -1804,7 +1807,7 @@ guesses.
     another seat of the same vehicle you change places. A helicopter in the air puts nobody out.
   * PUT THE BOTS OUT (the same menu): every bot and soldier out.
   * CALL A CREW (st_veh_call 1): the side's nearest idle bots within st_veh_call_radius (1500) walk to the free seats and get in; the
-    wheel stays yours. Bots under an order of the commander do not come. The side's people nearby are told. A bot gives up after 25
+    wheel stays yours. Bots under an order of the commander do not come. The side's people nearby are told and see an arrow over it (15 s). A bot gives up after 25
     seconds or if the vehicle drives off, and gets out when you do. One call each st_veh_call_cooldown (10) seconds.
   * Commands: st_takeseat, st_botsout, st_crew; in chat .takeseat, .botsout, .crew.
 
@@ -3337,7 +3340,7 @@ countdown.
   st_arty_damage               300    artillery shell damage                                          live
   st_arty_radius               400    artillery shell radius                                          live
   st_arty_rate                 6      seconds between shells                                          live
-  st_heli_ceiling              2500   helicopter ceiling above the ground                             live
+  h9_heli_ceiling              0      helicopter ceiling (0: 1,300 under the sky at its spawn)        live
   st_truck_deploy              10     seconds to deploy or undeploy the truck                         live
   st_truck_enemy_gap           2500   the truck cannot deploy this close to enemy buildings           live
   st_truck_slope               15     the truck cannot deploy on ground steeper than this, degrees    live

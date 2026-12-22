@@ -181,7 +181,7 @@ new g_cv_rad_truck, g_cv_rad_bar, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_
 new g_cv_bdmg_bullet, g_cv_bdmg_frame, g_cv_bdmg_monster, g_cv_warn, g_cv_wreck, g_cv_bar_max, g_cv_bar_reach, g_cv_frames_max;
 new g_cv_place_cd, g_cv_raze_time, g_cv_raze_refund, g_cv_raze_frame, g_cv_raze_hurt, g_cv_bounty, g_cv_node_wreck, g_cv_cmd_reach;
 new g_cv_start_bar, g_cv_eng_range, g_cv_place_range, g_cv_slope, g_cv_spawn_gap, g_cv_node_gap, g_cv_boom_dmg, g_cv_boom_rad;
-new g_cv_tower_classic, g_cv_tower_aim, g_cv_tower_turn, g_cv_tower_spread, g_cv_tower_vehicles, g_cv_tower_armour, g_cv_tower_trail;
+new g_cv_tower_classic, g_cv_tower_aim, g_cv_tower_turn, g_cv_tower_spread, g_cv_tower_vehicles, g_cv_tower_armour, g_cv_tower_trail, g_cv_tower_man;
 new g_tw_target[SB_MAX], Float:g_tw_since[SB_MAX], Float:g_tw_seen[SB_MAX], Float:g_tw_yaw[SB_MAX], Float:g_tw_pitch[SB_MAX], Float:g_tw_step[SB_MAX];
 new g_tw_round[SB_MAX];
 new g_cv_tower_dmg, g_cv_tower_rate, g_cv_tower_range, g_cv_bar_enemy, g_cv_reserve;
@@ -510,6 +510,7 @@ public plugin_init()
 	g_cv_tower_vehicles = register_cvar("st_tower_vehicles",      "1");      // 1: it shoots manned enemy buggies, trucks, helicopters
 	g_cv_tower_armour = register_cvar("st_tower_armour",          "0");      // 1: tanks and other armour too
 	g_cv_tower_trail  = register_cvar("st_tower_trail_every",     "2");      // draw the M60's bullet for every Nth round
+	g_cv_tower_man    = register_cvar("st_tower_man",             "1");      // 1: a player may take the gun (mp.dll reads it)
 	g_cv_bar_enemy    = register_cvar("st_barracks_enemy",        "300");    // a barracks takes nobody while an enemy is this close
 	g_cv_res_refund   = register_cvar("st_research_refund",       "1.0");    // a cancelled research item before progress gives this back
 	g_cv_res_partial  = register_cvar("st_research_refund_partial", "0.5");  // and after
@@ -1877,8 +1878,49 @@ Float:entity_amt(ent)
 	return amt;
 }
 
+/// The player the game has put at this tower's gun (its pev euser1, mp.dll's), 0 nobody.
+tower_man(s)
+{
+	new man = pev(g_ent[s], pev_euser1);
+	return (get_pcvar_num(g_cv_tower_man) && man >= 1 && man <= g_maxplayers && is_user_alive(man)) ? man : 0;
+}
+
+/// A manned tower: the head follows his look at the tower's own speed, and it fires along the head while he holds attack.
+tower_manned(s, man, Float:now)
+{
+	g_tw_target[s] = 0;
+	new Float:dt = (g_tw_step[s] > 0.0) ? floatclamp(now - g_tw_step[s], 0.0, 0.2) : 0.0;
+	g_tw_step[s] = now;
+	new Float:look[3];
+	pev(man, pev_v_angle, look);
+	new Float:want_pitch = floatclamp(-look[0], -ST_TW_PITCH, ST_TW_PITCH);   // a view's pitch is + down
+	new Float:step = floatmax(get_pcvar_float(g_cv_tower_turn), 10.0) * dt;
+	g_tw_yaw[s] = St_TowerTurn(g_tw_yaw[s], look[1], step);
+	g_tw_pitch[s] += floatclamp(want_pitch - g_tw_pitch[s], -step, step);
+	tower_head(s, g_tw_yaw[s], g_tw_pitch[s]);
+	new Float:rate = get_pcvar_float(g_cv_tower_rate);
+	if (rate <= 0.0 || now < g_shot_at[s] || !(pev(man, pev_button) & IN_ATTACK))
+	{
+		return;
+	}
+	g_shot_at[s] = now + 1.0 / rate;
+	new Float:muzzle[3], Float:aim[3];
+	pev(g_ent[s], pev_origin, muzzle);
+	muzzle[2] += 42.0;
+	aim[0] = muzzle[0] + floatcos(g_tw_yaw[s], degrees) * floatcos(g_tw_pitch[s], degrees) * 1000.0;
+	aim[1] = muzzle[1] + floatsin(g_tw_yaw[s], degrees) * floatcos(g_tw_pitch[s], degrees) * 1000.0;
+	aim[2] = muzzle[2] + floatsin(g_tw_pitch[s], degrees) * 1000.0;
+	tower_round(s, muzzle, aim, man);
+}
+
 tower_tick(s, Float:now)
 {
+	new man = tower_man(s);
+	if (man)
+	{
+		tower_manned(s, man, now);
+		return;
+	}
 	if (get_pcvar_num(g_cv_tower_classic))
 	{
 		tower_classic(s, now);
@@ -1934,7 +1976,7 @@ tower_tick(s, Float:now)
 		return;
 	}
 	g_shot_at[s] = now + 1.0 / rate;
-	tower_round(s, muzzle, aim);
+	tower_round(s, muzzle, aim, g_ent[s]);
 }
 
 /// The head turns: controller 0 the yaw about the body, 1 the pitch (-60 to 60).
@@ -2062,7 +2104,7 @@ tower_pick(s, const Float:muzzle[3], Float:aim[3])
 }
 
 /// One round: somewhere in the cone about the aim, traced; it hurts what it meets that is not its own side's.
-tower_round(s, const Float:muzzle[3], const Float:aim[3])
+tower_round(s, const Float:muzzle[3], const Float:aim[3], by)
 {
 	new ent = g_ent[s], side = g_side[s];
 	new Float:dir[3], Float:len;
@@ -2135,7 +2177,7 @@ tower_round(s, const Float:muzzle[3], const Float:aim[3])
 	}
 	if (foe)
 	{
-		ExecuteHamB(Ham_TakeDamage, hit, ent, ent, get_pcvar_float(g_cv_tower_dmg), SB_DMG_BULLET | SB_DMG_NEVERGIB);
+		ExecuteHamB(Ham_TakeDamage, hit, ent, by, get_pcvar_float(g_cv_tower_dmg), SB_DMG_BULLET | SB_DMG_NEVERGIB);
 	}
 }
 
