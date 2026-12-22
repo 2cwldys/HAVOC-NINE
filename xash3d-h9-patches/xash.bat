@@ -221,6 +221,7 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-webupdate.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-banid.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-outs.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-webmotd.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-menupreview.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-goggles.patch" || exit /b 1
 )
@@ -346,8 +347,8 @@ for /f %%c in ('git -C "%FWGS%" rev-parse --short %PIN% 2^>nul') do set "BASE=%%
     echo           engine-h9-gamemusic.patch, engine-h9-seams.patch
     echo           engine-h9-sharedtex.patch, engine-h9-gamename.patch
     echo           engine-h9-fogplayers.patch, engine-h9-flashlight.patch
-    echo           engine-h9-bloodpools.patch, engine-h9-banid.patch
-    echo           and engine-h9-outs.patch
+    echo           engine-h9-bloodpools.patch, engine-h9-banid.patch,
+    echo           engine-h9-outs.patch and engine-h9-webmotd.patch
     echo h9webview.dll: built from xash3d-h9-patches\webview with the Microsoft Edge WebView2
     echo           SDK ^(h9webview.dll.patch says which, and holds its whole source^)
 )
