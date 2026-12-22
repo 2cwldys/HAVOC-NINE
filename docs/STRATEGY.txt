@@ -1883,7 +1883,8 @@ guesses.
     four-rocket launcher with 4 spare in its place, never both. A second satchel and the light launcher's full spares are bought at
     the Armory, as is either by a man of any other class. No item while st_satchel / st_rocket_light is 0. A re-arm at the Armory
     gives the launcher again (as it refills every gun). A bot Engineer carries his satchel unseen and sticks it on an enemy vehicle
-    or building he stands beside; bots are given no launcher (rcbot aims it at men and turrets only). Rules tested; not seen in a game.
+    or building he stands beside; a bot Heavy is given his launcher only with an rcbot that aims it at vehicles (the cvar
+    rcbot_st_rockets above 0; no built rcbot_mm.dll has it yet). Rules tested; not seen in a game.
   * SATCHEL (st_satchel 1): 150 credits, two carried. st_satchel (say .satchel) sticks it to the vehicle, wall or building looked at
     within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with

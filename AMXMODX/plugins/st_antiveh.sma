@@ -549,8 +549,8 @@ kit(id)
 			hand_set(id);
 		}
 	}
-	// no bot is given a launcher: rcbot aims it at men and turrets only
-	if (is_user_bot(id) || !rocket_offered())
+	// a bot only with an rcbot that aims it at vehicles: an older one aims it at men and turrets only
+	if ((is_user_bot(id) && !bots_aim_rockets()) || !rocket_offered())
 	{
 		return;
 	}
@@ -594,6 +594,13 @@ kit(id)
 		ts_giveweapon(id, AV_LAUNCHER, AV_BIG_SPARE, 0);
 	}
 	g_kit_rl[id] = true;
+}
+
+/// rcbot_mm.dll registers rcbot_st_rockets, 1, once its bots take the launcher to enemy vehicles.
+bool:bots_aim_rockets()
+{
+	new p = get_cvar_pointer("rcbot_st_rockets");
+	return p && get_pcvar_num(p) > 0;
 }
 
 /* A bot Engineer has no weapon to hold (the game library's buttons are not rcbot's): he sticks his satchel on an enemy vehicle or
