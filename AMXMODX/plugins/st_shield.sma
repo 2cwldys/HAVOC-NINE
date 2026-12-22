@@ -23,10 +23,14 @@
 #include <fakemeta>
 #include <st_api>
 #include <st_shield>
+#include <h9_uinfo>   // _h9stn 2: the game draws Strategy's screens
 
 #define SH_SLOTS   129
 #define SH_TICK    0.5
 #define SH_TASK    75301
+#define SH_NOTE    0.25          // the note goes out at most four times a second
+#define SH_NOTE_TASK 75001       // clear of SH_TASK + a slot
+#define OP_SHIELD  16            // H9StNote: byte flags (ST_SHN_*), short points left, short the most (reTS\cl_dll reads it)
 
 // the library's events (arp_h9_shield_ev)
 #define EV_HIT     1
@@ -52,6 +56,9 @@ new Float:g_hit_at[SH_SLOTS];
 new Float:g_hp[SH_SLOTS];
 new Float:g_arm_at[SH_SLOTS];    // when he got this one: the end of the one before may still be told a frame later
 new bool:g_told[SH_SLOTS];       // how it is switched: said once a visit
+new g_msg;                       // H9StNote
+new g_sent_flags[SH_SLOTS] = { -1, ... };   // the last note to that game; -1 none yet
+new g_sent_pts[SH_SLOTS];
 
 public plugin_natives()
 {
@@ -124,6 +131,61 @@ public plugin_init()
 	register_srvcmd("arp_h9_shield_ev", "cmd_event");
 	register_forward(FM_PlaybackEvent, "fw_playback");
 	set_task(SH_TICK, "task_tick", SH_TASK, _, _, "b");
+	g_msg = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
+	register_event("ResetHUD", "ev_resethud", "be");   // a spawn and a full update: the note once more
+	set_task(SH_NOTE, "task_note", SH_NOTE_TASK, _, _, "b");
+}
+
+/* ---- the note to the player's game ----------------------------------------------------------------------------------------------- */
+
+public ev_resethud(id)
+{
+	if (id >= 1 && id < SH_SLOTS)
+	{
+		g_sent_flags[id] = -1;
+	}
+}
+
+bool:note_game(id)
+{
+	new info[8];
+	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
+	return str_to_num(info) >= 2;
+}
+
+/// Four times a second: to each game whose shield changed (its flags, or a whole point), and to one that has just spawned.
+public task_note()
+{
+	if (!g_msg)
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers && id < SH_SLOTS; id++)
+	{
+		if (!is_user_connected(id) || is_user_bot(id))
+		{
+			g_sent_flags[id] = -1;
+			continue;
+		}
+		new flags = St_ShieldFlags(g_has[id], g_up[id], g_busy[id] > 0.0, g_has[id] && st_vehicle_seat(id) != 0, g_has[id] && in_mech(id));
+		new pts = flags ? max(g_pts[id] / 10, 1) : 0;
+		if (flags == g_sent_flags[id] && pts == g_sent_pts[id])
+		{
+			continue;
+		}
+		g_sent_flags[id] = flags;
+		g_sent_pts[id] = pts;
+		if (!note_game(id))
+		{
+			continue;
+		}
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);   // our own message (docs\PITFALLS.txt 2)
+		write_byte(OP_SHIELD);
+		write_byte(flags);
+		write_short(pts);
+		write_short(flags ? g_most[id] / 10 : 0);
+		message_end();
+	}
 }
 
 public client_putinserver(id)
@@ -147,6 +209,7 @@ forget(id)
 		g_hit_at[id] = 0.0;
 		g_arm_at[id] = 0.0;
 		g_told[id] = false;
+		g_sent_flags[id] = -1;
 	}
 }
 

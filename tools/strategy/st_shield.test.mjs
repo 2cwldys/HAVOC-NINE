@@ -65,3 +65,12 @@ test("the research has the same number, name and price wherever it is written", 
   assert.equal(row("cost").reduce((a, b) => a + b), 9400, "the docs' total");
   assert.ok(load.indexOf('"st_shield_", 10') < load.indexOf('equal(name, "st_", 3)'), "the filter's shield branch comes before the catch-all");
 });
+
+test("the note's flags: nothing without a shield, and a seat or a Mech bars the switch", () => {
+  assert.equal(R.St_ShieldFlags(false, true, true, true, true), 0);
+  assert.equal(R.St_ShieldFlags(true, false, false, false, false), 1);
+  assert.equal(R.St_ShieldFlags(true, true, false, false, false), 3);
+  assert.equal(R.St_ShieldFlags(true, true, true, false, false), 7);
+  assert.equal(R.St_ShieldFlags(true, false, false, true, false), 9);
+  assert.equal(R.St_ShieldFlags(true, false, false, false, true), 9);
+});

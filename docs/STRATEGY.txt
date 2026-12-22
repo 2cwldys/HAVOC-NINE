@@ -1860,8 +1860,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
         short keeps nobody from spawning: he spawns without it and is told. A kit changed in place (an Armory)
         gives none before the next spawn; changing away from it takes it off.
       - .shield (or a key bound to st_shield) switches it on and off: the left wrist comes up and it is done
-        after st_shield_toggle (1) second. A weapon wheel item is to do the same; it needs a weapon id in the
-        game library and is NOT BUILT. Off, there is no field and it takes nothing. Switching gives no points.
+        after st_shield_toggle (1) second. Off, there is no field and it takes nothing. Switching gives no points.
+      - The weapon bar's entry is the game's own (client.dll; no weapon id). st_shield tells it with H9StNote op 16,
+        to a game with _h9stn 2: byte flags (1 has one, 2 it is on, 4 being switched, 8 cannot be switched now: a
+        seat, the Mech), short points left, short the most (whole points). It goes out as something changes, at
+        most 4 times a second, and at each spawn; flags 0 takes the entry away. Picking it sends st_shield.
       - It takes st_shield_points (150) damage in all, before the armour. The points come back at
         st_shield_recharge (5) a second, on or off, st_shield_delay (8) seconds after the last hit. At 0 it is
         destroyed: gone until he spawns with a new one. Death loses it too.

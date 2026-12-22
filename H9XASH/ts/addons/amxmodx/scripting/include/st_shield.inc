@@ -56,6 +56,35 @@ stock St_ShieldMay(bool:here, bool:alive, bool:has, bool:seat, bool:mech, bool:b
 	return ST_SHM_OK;
 }
 
+// the note to a player's game (H9StNote op 16): its flags
+#define ST_SHN_HAS        1
+#define ST_SHN_UP         2
+#define ST_SHN_BUSY       4   // it is being switched
+#define ST_SHN_NOT        8   // it cannot be switched now: a vehicle's seat, the Mech
+
+/// The note's flags: 0 without a shield.
+stock St_ShieldFlags(bool:has, bool:up, bool:busy, bool:seat, bool:mech)
+{
+	if (!has)
+	{
+		return 0;
+	}
+	new f = ST_SHN_HAS;
+	if (up)
+	{
+		f |= ST_SHN_UP;
+	}
+	if (busy)
+	{
+		f |= ST_SHN_BUSY;
+	}
+	if (seat || mech)
+	{
+		f |= ST_SHN_NOT;
+	}
+	return f;
+}
+
 /// What a spawn with it takes from the side's pool: 0 before play and with no price, -1 when the pool is short (he spawns without it).
 stock St_ShieldPrice(bool:play, cost, pool)
 {
