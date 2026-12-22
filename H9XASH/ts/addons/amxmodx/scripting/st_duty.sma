@@ -356,12 +356,16 @@ look_foes(side)
 			pev(p, pev_origin, g_foe[g_foes++]);
 		}
 	}
-	new list[DU_UNITS], n = st_units_list(3 - side, list, sizeof list, ST_UNIT_SOLDIER);
-	for (new i = 0; i < n && g_foes < DU_FOES; i++)
+	new list[DU_UNITS];
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		if (pev_valid(list[i]) && st_side_sees(side, list[i]))
+		new n = st_units_list(foe, list, sizeof list, ST_UNIT_SOLDIER);
+		for (new i = 0; i < n && g_foes < DU_FOES; i++)
 		{
-			pev(list[i], pev_origin, g_foe[g_foes++]);
+			if (pev_valid(list[i]) && st_side_sees(side, list[i]))
+			{
+				pev(list[i], pev_origin, g_foe[g_foes++]);
+			}
 		}
 	}
 }
