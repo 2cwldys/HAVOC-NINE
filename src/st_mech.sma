@@ -216,12 +216,20 @@ models_read()
 	{
 		get_pcvar_string(cv_walker[s], word, charsmax(word));
 		trim(word);
+		if (!word[0] && s > 2)
+		{
+			st_faction_model(s, "mech", word, charsmax(word));
+		}
 		if (word[0])
 		{
 			copy(g_side_model[s], charsmax(g_side_model[]), word);
 		}
 		get_pcvar_string(cv_pilot[s], word, charsmax(word));
 		trim(word);
+		if (!word[0] && s > 2)
+		{
+			st_faction_model(s, "pilot", word, charsmax(word));
+		}
 		if (!word[0])
 		{
 			st_class_side_model(1, s, word, charsmax(word));

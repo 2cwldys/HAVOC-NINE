@@ -10,6 +10,8 @@
 // SIDES 3 AND 4 have the same cvars with 3 and 4 in the name, placeholders as defaults (tsm_team3_name_h9 "Helion Syndicate", tag HEL;
 //         tsm_team4_name_h9 "Verdant Front", tag VRD), and a colour, "red green blue": st_side3_color / st_side4_color (sides 1 and 2 are
 //         blue and red, fixed). Nothing shows them while ST_SIDES is 2; no model of theirs is read or precached then.
+//         A side of 3 or 4 may also name a FACTION FILE, st_faction3 / st_faction4 ("hel": configs/strategy/factions/hel.ini; "" none, and
+//         nothing is read). What a host's cvar says goes before the file, the file before the placeholder. A side that does not fight reads none.
 // A mapconfig (ts\mapconfigs\<map>.cfg) may set every one of them for its map. docs\strategy\STRATEGY_ADMIN.txt has an example.
 #if defined _st_side_included
 	#endinput
@@ -18,6 +20,15 @@
 
 #define ST_SIDES 2   // how many sides fight (four are planned: write loops and arrays with this, not with 2 or "3 - side")
 #define ST_SIDES_MAX 4   // the sides a host can name and dress: their cvars are there whether or not they fight
+
+// the placeholders of sides 3 and 4: a cvar still saying one gives way to the side's faction file
+#define ST_SIDE3_NAME   "Helion Syndicate"
+#define ST_SIDE3_TAG    "HEL"
+#define ST_SIDE3_COLOR  "230 184 40"
+#define ST_SIDE4_NAME   "Verdant Front"
+#define ST_SIDE4_TAG    "VRD"
+#define ST_SIDE4_COLOR  "70 170 60"
+#define ST_MODEL_NAME   22   // the longest model folder name a faction file may give
 
 /// Whether other is a side that fights side. Nobody's (0) and the neutral defenders' (99) are no enemies here.
 stock bool:St_IsEnemy(side, other)
@@ -51,7 +62,114 @@ stock St_NextFoe(side, after)
 	return 0;
 }
 
-/// A side's (1 or 2) name in out.
+/// The faction file st_factionN names for side 3 or 4 into path; false when the side has none (or the name is not a plain word).
+stock bool:st_faction_path(side, path[], len)
+{
+	if (side < 3 || side > ST_SIDES_MAX)
+	{
+		return false;
+	}
+	new key[16], code[32];
+	formatex(key, charsmax(key), "st_faction%d", side);
+	new cv = get_cvar_pointer(key);
+	if (!cv)
+	{
+		return false;
+	}
+	get_pcvar_string(cv, code, charsmax(code));
+	trim(code);
+	if (!code[0])
+	{
+		return false;
+	}
+	for (new i = 0; code[i]; i++)
+	{
+		if (!isalnum(code[i]) && code[i] != '_' && code[i] != '-')
+		{
+			return false;
+		}
+	}
+	new dir[96];
+	get_localinfo("amxx_configsdir", dir, charsmax(dir));
+	formatex(path, len, "%s/strategy/factions/%s.ini", dir, code);
+	return true;
+}
+
+/// A key of side 3's or 4's faction file into out; false when there is no file, or it does not say.
+stock bool:st_faction_get(side, const key[], out[], len)
+{
+	out[0] = EOS;
+	new path[160];
+	if (!st_faction_path(side, path, charsmax(path)))
+	{
+		return false;
+	}
+	new f = fopen(path, "rt");
+	if (!f)
+	{
+		return false;
+	}
+	static line[512];
+	new word[16], value[128];
+	while (!feof(f))
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		if (line[0] == '/' && line[1] == '/')
+		{
+			continue;
+		}
+		word[0] = EOS;
+		value[0] = EOS;
+		parse(line, word, charsmax(word), value, charsmax(value));
+		if (equali(word, key))
+		{
+			copy(out, len, value);
+		}
+	}
+	fclose(f);
+	trim(out);
+	return out[0] != EOS;
+}
+
+/// Whether a text is side 3's or 4's placeholder for what (0 name, 1 tag, 2 colour).
+stock bool:st_side_placeholder(side, what, const text[])
+{
+	switch (what)
+	{
+		case 0: return equal(text, side == 3 ? ST_SIDE3_NAME : ST_SIDE4_NAME) != 0;
+		case 1: return equal(text, side == 3 ? ST_SIDE3_TAG : ST_SIDE4_TAG) != 0;
+		default: return equal(text, side == 3 ? ST_SIDE3_COLOR : ST_SIDE4_COLOR) != 0;
+	}
+	return false;
+}
+
+/// Side 3's or 4's colour, red green blue: st_sideN_color when a host changed it, else the faction file's, else the placeholder.
+stock st_side_colour(side, rgb[3])
+{
+	new key[24], text[32], file[32], word[3][8];
+	formatex(key, charsmax(key), "st_side%d_color", side);
+	new cv = get_cvar_pointer(key);
+	if (cv)
+	{
+		get_pcvar_string(cv, text, charsmax(text));
+	}
+	if ((!text[0] || st_side_placeholder(side, 2, text)) && st_faction_get(side, "color", file, charsmax(file)))
+	{
+		copy(text, charsmax(text), file);
+	}
+	if (!text[0])
+	{
+		copy(text, charsmax(text), side == 3 ? ST_SIDE3_COLOR : ST_SIDE4_COLOR);
+	}
+	parse(text, word[0], 7, word[1], 7, word[2], 7);
+	for (new i = 0; i < 3; i++)
+	{
+		rgb[i] = clamp(str_to_num(word[i]), 0, 255);
+	}
+}
+
+/// A side's name in out.
 stock st_side_name(side, out[], len)
 {
 	out[0] = EOS;
@@ -75,6 +193,21 @@ stock st_side_name(side, out[], len)
 	{
 		formatex(out, len, "Side %d", side);
 	}
+	if (side > 2 && st_side_placeholder(side, 0, out))
+	{
+		// the placeholder stands only when the host gave no other name and the faction file has none
+		new other[48];
+		formatex(key, charsmax(key), "tsm_team%d_name", side);
+		cv = get_cvar_pointer(key);
+		if (cv)
+		{
+			get_pcvar_string(cv, other, charsmax(other));
+		}
+		if (other[0] || st_faction_get(side, "name", other, charsmax(other)))
+		{
+			copy(out, len, other);
+		}
+	}
 }
 
 /// A side's short tag in out (at most len - 1 characters).
@@ -88,11 +221,26 @@ stock st_side_tag(side, out[], len)
 	{
 		get_pcvar_string(cv, out, len);
 	}
+	new name[48];
+	if (side > 2 && (!out[0] || st_side_placeholder(side, 1, out)))
+	{
+		// the file's tag; the placeholder's only beside the placeholder's name (another name gives its own letters)
+		new file[8];
+		if (st_faction_get(side, "tag", file, charsmax(file)))
+		{
+			copy(out, len, file);
+			return;
+		}
+		st_side_name(side, name, charsmax(name));
+		if (!st_side_placeholder(side, 0, name))
+		{
+			out[0] = EOS;
+		}
+	}
 	if (out[0])
 	{
 		return;
 	}
-	new name[48];
 	st_side_name(side, name, charsmax(name));
 	new n = 0, bool:start = true;
 	for (new i = 0; name[i] && n < len - 1; i++)
@@ -123,7 +271,23 @@ stock st_side_tag(side, out[], len)
 	}
 }
 
-/// The model folder st_sideN_model names for a side's soldiers, "" when none (msscript's list then).
+/// A model folder a faction file gives under key into out; "" when it gives none, the name is too long, or the model is not installed.
+stock st_faction_model(side, const key[], out[], len)
+{
+	new word[64], path[160];
+	out[0] = EOS;
+	if (!st_faction_get(side, key, word, charsmax(word)) || strlen(word) > ST_MODEL_NAME)
+	{
+		return;
+	}
+	formatex(path, charsmax(path), "models/player/%s/%s.mdl", word, word);
+	if (file_exists(path, true))
+	{
+		copy(out, len, word);
+	}
+}
+
+/// The model folder st_sideN_model names for a side's soldiers (sides 3 and 4: else their faction file's "soldier"), "" when none (msscript's list then).
 stock st_side_soldier_model(side, out[], len)
 {
 	out[0] = EOS;
@@ -135,6 +299,10 @@ stock st_side_soldier_model(side, out[], len)
 		get_pcvar_string(cv, out, len);
 	}
 	trim(out);
+	if (!out[0] && side > 2)
+	{
+		st_faction_model(side, "soldier", out, len);
+	}
 }
 
 /// A model folder name from a line "name;a;b;models;..." of tsm_classN: the side's first model (side 1 or 2; "a,b|c,d"), "" when blank.

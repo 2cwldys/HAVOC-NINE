@@ -440,6 +440,58 @@ public native_filter(const name[], index, trap)
 	return PLUGIN_CONTINUE;
 }
 
+/// What is wrong with a faction file a playing side names, told once a map in the log. A side that does not fight is not looked at.
+public task_faction_check()
+{
+	for (new side = 3; side <= ST_SIDES_MAX; side++)
+	{
+		new path[160];
+		if (!St_IsSide(side) || !st_faction_path(side, path, charsmax(path)))
+		{
+			continue;
+		}
+		new f = fopen(path, "rt");
+		if (!f)
+		{
+			log_amx("st_faction%d: there is no %s", side, path);
+			continue;
+		}
+		static line[512];
+		new word[16], value[128];
+		new const known[][] = { "name", "tag", "color", "emblem", "voice", "hands", "soldier", "mech", "pilot", "class" };
+		while (!feof(f))
+		{
+			fgets(f, line, charsmax(line));
+			trim(line);
+			if (!line[0] || (line[0] == '/' && line[1] == '/'))
+			{
+				continue;
+			}
+			value[0] = EOS;
+			parse(line, word, charsmax(word), value, charsmax(value));
+			new k = 0;
+			while (k < sizeof(known) && !equali(word, known[k]))
+			{
+				k++;
+			}
+			if (k >= sizeof(known))
+			{
+				log_amx("%s: unknown key ^"%s^"", path, word);
+			}
+			else if (value[0] && (equali(word, "soldier") || equali(word, "mech") || equali(word, "pilot")))
+			{
+				new mdl[160];
+				formatex(mdl, charsmax(mdl), "models/player/%s/%s.mdl", value, value);
+				if (strlen(value) > ST_MODEL_NAME || !file_exists(mdl, true))
+				{
+					log_amx("%s: %s ^"%s^" is left out (more than %d letters, or not installed)", path, word, value, ST_MODEL_NAME);
+				}
+			}
+		}
+		fclose(f);
+	}
+}
+
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -506,15 +558,18 @@ public plugin_init()
 	register_cvar("st_side2_model", "");     // the player model of side 2's squad and barracks soldiers; blank: msscript's list
 	// the same for sides 3 and 4, placeholders a host replaces (ST_SIDES_MAX; nothing shows them while two sides fight)
 	register_cvar("tsm_team3_name", "");
-	register_cvar("tsm_team3_name_h9", "Helion Syndicate");
-	register_cvar("tsm_team3_tag_h9", "HEL");
+	register_cvar("tsm_team3_name_h9", ST_SIDE3_NAME);
+	register_cvar("tsm_team3_tag_h9", ST_SIDE3_TAG);
 	register_cvar("st_side3_model", "");
-	register_cvar("st_side3_color", "230 184 40");   // yellow: "red green blue"
+	register_cvar("st_side3_color", ST_SIDE3_COLOR);   // yellow: "red green blue"
 	register_cvar("tsm_team4_name", "");
-	register_cvar("tsm_team4_name_h9", "Verdant Front");
-	register_cvar("tsm_team4_tag_h9", "VRD");
+	register_cvar("tsm_team4_name_h9", ST_SIDE4_NAME);
+	register_cvar("tsm_team4_tag_h9", ST_SIDE4_TAG);
 	register_cvar("st_side4_model", "");
-	register_cvar("st_side4_color", "70 170 60");   // green: "red green blue"
+	register_cvar("st_side4_color", ST_SIDE4_COLOR);   // green: "red green blue"
+	register_cvar("st_faction3", "");   // side 3's faction file (configs/strategy/factions/<this>.ini); "": none
+	register_cvar("st_faction4", "");
+	set_task(8.0, "task_faction_check");   // after the map's config
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
