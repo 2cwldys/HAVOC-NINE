@@ -3530,3 +3530,16 @@ a line below all options. For the two new patches see rows 100 and 101.
 
 Why: far models were the bulk of a large map's polygons; a zone's ring shone white through the nearest haze; the slider's hint was drawn
 over Texture filtering; the 3D preview blacked out the menu; the Recon's mask was a mirror in the new renderer.
+
+### 2026-12-22 -- engine-h9-farcull.patch: no ghost of the last picture in the sky past the haze
+
+What changed: `R_DrawWorld` (ref/gl/gl_rsurf.c) draws the whole sky box while faces behind a fog are left out (`r_h9_fogcull`), by the new
+`R_WholeSkyBox` (ref/gl/gl_warp.c, gl_local.h). Without such a fog nothing changed.
+
+Why: the sky is drawn only where the world has sky faces in view. Those past the haze's end were left out with the rest of the world, nothing
+else drew there, and the colour buffer is not cleared: a band of old hills and soldiers stood under a clear sky once the View distance
+slider was moved.
+
+Verified: h9chain: every link applies plain. In the game on h9_st_rustwater (2026-12-22, 1920x1080, both renderers): clear, overcast, rain and sandstorm, with cl_h9_viewdist 4096, 20480 and 0, the
+view turned from the left and from the right to the same spot, and a picture in the middle of turning: no trace of an earlier picture in the sky. The slider
+moved with the arrow keys in a running game writes the cvar (0 at the right end). Not seen: a night sky (this map has none).

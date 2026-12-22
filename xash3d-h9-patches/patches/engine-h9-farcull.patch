@@ -216,7 +216,7 @@ index 4523f8a..1f70983 100644
  
  			VectorAverage( g->mins, g->maxs, c );
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 8f14c18..e46688b 100644
+index 8f14c18..44a1758 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -339,6 +339,23 @@ void CL_DrawBeams( int fTrans, BEAM *active_beams );
@@ -261,7 +261,15 @@ index 8f14c18..e46688b 100644
  void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview );
  qboolean R_H9WaterSurface( msurface_t *surf, texture_t *tex, float alpha );
  void R_H9WaterDraw( void );
-@@ -869,6 +890,11 @@ extern convar_t	r_novis;
+@@ -555,6 +576,7 @@ void R_AliasInit( void );
+ //
+ void R_AddSkyBoxSurface( msurface_t *fa );
+ void R_ClearSkyBox( void );
++void R_WholeSkyBox( void );
+ void R_DrawSkyBox( void );
+ void R_DrawClouds( void );
+ void R_UnloadSkybox( void );
+@@ -869,6 +891,11 @@ extern convar_t	r_novis;
  extern convar_t	r_nocull;
  extern convar_t	r_lockpvs;
  extern convar_t	r_lockfrustum;
@@ -912,7 +920,7 @@ index d103af2..ad3f29b 100644
  
  	GL_CheckForErrors();
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 8604e3a..82dacef 100644
+index 8604e3a..0d3ad52 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -3553,6 +3553,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
@@ -947,7 +955,13 @@ index 8604e3a..82dacef 100644
  		// h9_newrenderer: its pass draws over the same faces (gl_newrender.c)
  		if( nr_world_collect && !FBitSet( surf->flags, SURF_DRAWSKY ))
  			R_NewRenderAddSurface( surf, R_TextureAnimation( surf ));
-@@ -3828,6 +3839,7 @@ void R_DrawWorld( void )
+@@ -3823,11 +3834,13 @@ void R_DrawWorld( void )
+ 	R_ClearWorldChains();
+ 
+ 	double start = gEngfuncs.pfnTime();
++	r_h9_fogcull = 0.0f;
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
+ 		R_DrawWorldTopView( WORLDMODEL->nodes, RI.frustum.clipFlags );
  	else
  	{
  		R_NewRenderWorldBegin();
@@ -955,6 +969,19 @@ index 8604e3a..82dacef 100644
  		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
  	}
  	double end = gEngfuncs.pfnTime();
+@@ -3848,7 +3861,11 @@ void R_DrawWorld( void )
+ 		R_NewRenderDrawWorld();
+ 		R_DrawTriangleOutlines();
+ 
+-		if( skychain )
++		// H9 (engine-h9-farcull.patch): what was left out past the haze's end took sky faces with it, and nothing painted there:
++		// the picture before stayed. The whole sky, in the haze's colour, behind everything
++		if( r_h9_fogcull > 0.0f )
++			R_WholeSkyBox();
++		if( skychain || r_h9_fogcull > 0.0f )
+ 			R_DrawSkyBox();
+ 	}
+ 
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
 index 15e374c..3e69f8a 100644
 --- a/ref/gl/gl_triapi.c
@@ -999,7 +1026,6 @@ index 15e374c..3e69f8a 100644
  		RI.fogDensity = 0.0f; // what a swim has left there
  
  	// copy fog params
-
 diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
 index 7f2872c..853059f 100644
 --- a/ref/gl/gl_context.c
@@ -1566,3 +1592,24 @@ index 72e2b1f..4ac7730 100644
  		pglDisable( GL_BLEND );
  		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
  		pglEnable( GL_DEPTH_TEST );
+diff --git a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
+index 0258e94..77366ef 100644
+--- a/ref/gl/gl_warp.c
++++ b/ref/gl/gl_warp.c
+@@ -241,6 +241,16 @@ void R_ClearSkyBox( void )
+ 	}
+ }
+ 
++// H9 (engine-h9-farcull.patch): all of the sky's six sides, whatever sky faces the view found
++void R_WholeSkyBox( void )
++{
++	for( int i = 0; i < SKYBOX_MAX_SIDES; i++ )
++	{
++		RI.skyMins[0][i] = RI.skyMins[1][i] = -1.0f;
++		RI.skyMaxs[0][i] = RI.skyMaxs[1][i] = 1.0f;
++	}
++}
++
+ /*
+ =================
+ R_AddSkyBoxSurface
