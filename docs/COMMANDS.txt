@@ -5235,6 +5235,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      repairs as before. On a vehicle or the truck a tap boards it (the
      commander: the command view) as before; HOLD E for its menu (seats,
      refit, deploy). Hold E on open ground in a zone for the zone's.
+ st_nearby  /  .ai               (console / chat)
+     NEARBY AI, for everybody on a Strategy map, on foot or in a vehicle's
+     seat: orders to your side's bots and soldiers near you (get in my
+     vehicle, follow, hold, attack what I look at, help build, all out,
+     back to the commander; docs\STRATEGY.txt 15.8). F4 sends it while
+     neither F4 nor the command has a bind. Again, ESC or 0 closes it.
  sttab_hello <protocol>  /  sttab pick|tab|close <serial> [n]
      Sent by H9's client.dll itself: it draws the window (2: also the map's
      clicks and pings) / a row or a tab chosen, the window closed.
@@ -8754,6 +8760,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_supply_drop_secs       120        seconds the crates lie
  st_supply_crate_fetch     2500       an empty AI truck goes for a safe crate this
                                       near; 0 never
+ st_supply_hand_secs       600        seconds crates put down by hand lie
+ st_supply_hand_wait       300        seconds the AI lorries leave their own
+                                      side's hand-placed crates alone
+ st_supply_crate_truck     400        the use key on a crate loads the own
+                                      lorry this near it
  st_veh_looks_arty         ""         looks the designer offers for the arty
  st_veh_looks_heli         ""         looks the designer offers for the heli
 

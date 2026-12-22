@@ -38,7 +38,11 @@
 #define SP_NAME     48
 #define SP_ROWS     40       // places in one side's supply list (the home stock with them)
 #define SP_ROW      6        // place, amount, cap, bits, rate, depot
-#define SP_CRATES   12       // crates of lost cargo lying at once
+#define SP_CRATES   24       // crates lying at once (lost cargo and what was put down by hand)
+#define SP_CRATE_USE 110.0   // the use key on a crate: this near, and looked at
+#define SP_VIA_NEAR 600.0    // st_supply_via: the way point is passed this near
+#define SP_HOLD_DRIVE 300.0  // a lorry unloaded or filled by hand does nothing by itself until it has driven this far
+#define SP_HOLD_AI  90       // seconds after which an AI lorry that has not moved does so again
 #define SP_CRATE_REACH 200.0 // a standing supply truck this near loads one
 #define SP_CRATE_SEE 1500.0  // an enemy of its owners this near, with a clear line, has found it
 #define SP_CRATE_DANGER 1000.0 // an AI truck does not fetch one with an enemy this near
@@ -83,10 +87,16 @@ new g_trk_side[MAX_PLAYERS + 1], g_crate_side[MAX_PLAYERS + 1];   // ... and who
 new Float:g_click[MAX_PLAYERS + 1];
 new g_crate_model[64];
 new g_crate[SP_CRATES], g_cr_amount[SP_CRATES], g_cr_side[SP_CRATES], g_cr_secs[SP_CRATES], g_cr_seen[SP_CRATES];
+new bool:g_cr_hand[SP_CRATES], g_cr_age[SP_CRATES];   // put down by hand, and how long ago
+new g_hold[3][SP_TR];                   // seconds since a lorry was unloaded or filled by hand, 0 not held
+new Float:g_hold_at[3][SP_TR][3];
+new g_cv_hand_secs, g_cv_hand_wait, g_cv_crate_truck;
 
 // the trucks, by side and slot
 new g_truck[3][SP_TR], g_cargo[3][SP_TR], g_driver[3][SP_TR], g_idle[3][SP_TR], g_stuck[3][SP_TR];
-new g_goal[3][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place
+new g_goal[3][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place (-2 a way point)
+new Float:g_via[3][SP_TR][3];           // st_supply_via: a point an AI truck passes first
+new Float:g_via_until[3][SP_TR];        // ... until this game time (0 none)
 new g_from[3][SP_TR], g_to[3][SP_TR];   // the order: g_to -1 none
 new g_amount[3][SP_TR];                 // the order's amount still to unload, 0 as many as fit
 new g_given[3][SP_TR], g_at_place[3][SP_TR];   // what it has put down where it stands
@@ -128,6 +138,10 @@ public plugin_init()
 	g_cv_drop_pct      = register_cvar("st_supply_drop_pct",           "50");    // percent of a destroyed truck's load left as crates
 	g_cv_drop_secs     = register_cvar("st_supply_drop_secs",          "120");   // seconds the crates lie
 	g_cv_crate_fetch   = register_cvar("st_supply_crate_fetch",        "2500");  // an empty AI truck goes for a safe crate this near (0 never)
+	g_cv_hand_secs     = register_cvar("st_supply_hand_secs",          "600");   // seconds crates put down by hand lie
+	g_cv_hand_wait     = register_cvar("st_supply_hand_wait",          "300");   // seconds AI lorries leave their own side's hand-placed crates alone
+	g_cv_crate_truck   = register_cvar("st_supply_crate_truck",        "400");   // the use key on a crate loads the own lorry this near it
+	register_forward(FM_PlayerPreThink, "fw_prethink");
 	register_clcmd("st_sup_send", "cmd_send", -1, "<place> - the commander: a supply truck to this place");
 	g_maxplayers = get_maxplayers();
 	register_clcmd("st_supply_buytruck", "cmd_buytruck", -1, "- the commander: another supply truck");
@@ -166,6 +180,7 @@ public plugin_natives()
 	register_native("st_supply_order", "nat_order");
 	register_native("st_supply_truck_buy", "nat_truck_buy");
 	register_native("st_supply_danger", "nat_danger");
+	register_native("st_supply_via", "nat_via");
 	register_native("st_supply_price", "nat_price");
 	register_native("st_supply_check", "nat_check");
 	register_native("st_supply_take", "nat_take");
@@ -463,6 +478,7 @@ truck_clear(side, k)
 {
 	g_truck[side][k] = 0;
 	g_loading[side][k] = false;
+	g_hold[side][k] = 0;
 	g_cargo[side][k] = 0;
 	g_driver[side][k] = 0;
 	g_idle[side][k] = 0;
@@ -894,8 +910,20 @@ truck_tick(side, k)
 	pev(veh, pev_velocity, vel);
 	if (vel[0] * vel[0] + vel[1] * vel[1] < SP_STILL * SP_STILL)
 	{
-		crates_take(side, k, at);
-		cargo_tick(side, k, at);
+		if (!g_hold[side][k])
+		{
+			crates_take(side, k, at);
+			cargo_tick(side, k, at);
+		}
+	}
+	if (g_hold[side][k])
+	{
+		g_hold[side][k]++;
+		new d = pev(veh, pev_euser1);
+		if (get_distance_f(at, g_hold_at[side][k]) > SP_HOLD_DRIVE || (g_hold[side][k] > SP_HOLD_AI && !(d >= 1 && d <= g_maxplayers && is_user_connected(d) && !is_user_bot(d))))
+		{
+			g_hold[side][k] = 0;
+		}
 	}
 	// its load as the model shows it (mp.dll sets the supply truck's body from this)
 	set_pev(veh, pev_fuser4, float(St_SupplyLoad(g_cargo[side][k], get_pcvar_num(g_cv_truck_cap))));
@@ -908,6 +936,7 @@ order_end(side, k)
 	g_from[side][k] = 0;
 	g_amount[side][k] = 0;
 	g_goal[side][k] = -1;
+	g_via_until[side][k] = 0.0;
 }
 
 /// The own place a truck stands at (outlying ones only), 0 none.
@@ -988,7 +1017,7 @@ cargo_tick(side, k, const Float:at[3])
 		if (place_info(p, s, kind, ent, ready, o) && kind == ST_BLD_SUPPLYDEPOT)
 		{
 			// one that came empty takes on there; one that came loaded puts down
-			if (g_cargo[side][k] == 0 && g_stock[p] > 0)
+			if (g_cargo[side][k] == 0 && g_stock[p] > 0 && !St_SupplyDepotKeeps(g_stock[p], place_cap(side, kind, o), g_home[side] / ST_SUP_PART))
 			{
 				g_loading[side][k] = true;
 			}
@@ -1077,7 +1106,8 @@ pick_goal(side, k, const Float:at[3], Float:goal[3])
 		goal = g_home_at[side];
 		for (new p = 1; p < SP_PLACES; p++)
 		{
-			if (g_stock[p] <= 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready || kind != ST_BLD_SUPPLYDEPOT)
+			if (g_stock[p] <= 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready || kind != ST_BLD_SUPPLYDEPOT
+				|| St_SupplyDepotKeeps(g_stock[p], place_cap(side, kind, o), g_home[side] / ST_SUP_PART))
 			{
 				continue;
 			}
@@ -1093,13 +1123,21 @@ pick_goal(side, k, const Float:at[3], Float:goal[3])
 	new best = 0, score = -1;
 	for (new p = 1; p < SP_PLACES && g_cargo[side][k] > 0; p++)
 	{
-		if (g_stock[p] < 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready
-			|| kind == ST_BLD_SUPPLYDEPOT || depot_of(side, o))
+		if (g_stock[p] < 0 || !place_info(p, s, kind, ent, ready, o) || s != side || !ready)
 		{
-			continue;   // a depot makes its own, and a building in its reach draws from it
+			continue;
+		}
+		new bool:depot = kind == ST_BLD_SUPPLYDEPOT;
+		if (depot ? !St_SupplyDepotHungry(g_stock[p], place_cap(side, kind, o), used_of(p), get_pcvar_num(g_cv_depot_rate)) : depot_of(side, o) != 0)
+		{
+			continue;   // a depot makes its own unless it is used up faster, and a building in its reach draws from it
 		}
 		new claim = St_SupplyClaim(g_stock[p], coming_to(side, p, k), place_cap(side, kind, o), floatround(get_distance_f(at, o)));
 		new c = St_SupplyScore(claim, used_of(p), danger_of(side, p));
+		if (depot)
+		{
+			c = c * 3 / 4;   // below an empty barracks of the same need
+		}
 		if (c > score)
 		{
 			score = c;
@@ -1237,6 +1275,35 @@ drive_tick(side, k, const Float:at[3], crew)
 	new Float:goal[3];
 	new to = pick_goal(side, k, at, goal);
 	new Float:arrive = 350.0, stop = 300;
+	if (g_via_until[side][k] > 0.0)
+	{
+		new Float:vx = g_via[side][k][0] - at[0], Float:vy = g_via[side][k][1] - at[1];
+		if (get_gametime() >= g_via_until[side][k] || vx * vx + vy * vy <= SP_VIA_NEAR * SP_VIA_NEAR)
+		{
+			g_via_until[side][k] = 0.0;
+			g_goal[side][k] = -1;   // the real goal is sent anew
+		}
+		else
+		{
+			if (get_distance_f(at, g_last[side][k]) < 8.0)
+			{
+				g_stuck[side][k]++;
+			}
+			else
+			{
+				g_stuck[side][k] = 0;
+			}
+			g_last[side][k] = at;
+			if (g_goal[side][k] != -2 || g_stuck[side][k] >= SP_STUCK)
+			{
+				g_goal[side][k] = -2;
+				g_stuck[side][k] = 0;
+				server_cmd("h9_veh_pilot %d go %d %d %d %d", g_truck[side][k], floatround(g_via[side][k][0]), floatround(g_via[side][k][1]),
+					floatround(g_via[side][k][2]) + 36, 96);
+			}
+			return;
+		}
+	}
 	new s, kind, ent, bool:ready, Float:o[3];
 	if (to > 0 && place_info(to, s, kind, ent, ready, o) && kind == ST_BLD_SUPPLYDEPOT)
 	{
@@ -1313,6 +1380,321 @@ crates_clear()
 	}
 }
 
+/// Crate c of `amount` on the ground beside a vehicle at bearing `dir`, short of any wall.
+bool:crate_make(c, side, veh, const Float:o[3], Float:dir, amount, secs, bool:hand)
+{
+	new Float:to[3], Float:at[3], Float:down[3], Float:ang[3], Float:frac;
+	to = o;
+	to[0] += floatcos(dir, degrees) * 160.0;
+	to[1] += floatsin(dir, degrees) * 160.0;
+	engfunc(EngFunc_TraceLine, o, to, IGNORE_MONSTERS, veh, 0);
+	get_tr2(0, TR_flFraction, frac);
+	frac = floatmax(frac - 0.25, 0.0);
+	for (new k = 0; k < 3; k++)
+	{
+		at[k] = o[k] + (to[k] - o[k]) * frac;
+	}
+	down = at;
+	down[2] -= 1024.0;
+	engfunc(EngFunc_TraceLine, at, down, IGNORE_MONSTERS, veh, 0);
+	get_tr2(0, TR_vecEndPos, down);
+	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+	if (!pev_valid(ent))
+	{
+		return false;
+	}
+	set_pev(ent, pev_classname, "st_supply_crate");
+	engfunc(EngFunc_SetModel, ent, g_crate_model);
+	set_pev(ent, pev_movetype, MOVETYPE_NONE);
+	set_pev(ent, pev_solid, SOLID_NOT);
+	ang[1] = dir;
+	set_pev(ent, pev_angles, ang);
+	engfunc(EngFunc_SetOrigin, ent, down);
+	set_pev(ent, pev_body, St_SupplyCrateBody(amount));   // the size it is drawn at
+	g_crate[c] = ent;
+	g_cr_amount[c] = amount;
+	g_cr_side[c] = side;
+	g_cr_seen[c] = 1 << side;
+	g_cr_secs[c] = secs;
+	g_cr_hand[c] = hand;
+	g_cr_age[c] = 0;
+	return true;
+}
+
+/// A crate its own side put down by hand is left to the players for a while: no AI lorry takes it (veh 0: an AI's choosing).
+bool:ai_leaves(c, side, veh)
+{
+	if (!g_cr_hand[c] || g_cr_side[c] != side || g_cr_age[c] >= get_pcvar_num(g_cv_hand_wait))
+	{
+		return false;
+	}
+	new d = veh ? pev(veh, pev_euser1) : 0;
+	return !(d >= 1 && d <= g_maxplayers && is_user_connected(d) && !is_user_bot(d));
+}
+
+/* ---- by hand (the use key) ------------------------------------------------------------------------------------------- */
+
+/// The slot of the side's lorry that is this vehicle, -1 none.
+truck_slot(side, veh)
+{
+	for (new k = 0; k < SP_TR; k++)
+	{
+		if (veh && g_truck[side][k] == veh)
+		{
+			return k;
+		}
+	}
+	return -1;
+}
+
+/// The nearest living lorry of the side within reach of a point, with room for more when asked. -1 none.
+truck_by(side, const Float:at[3], Float:reach, bool:room)
+{
+	new best = -1, Float:near = reach, crew;
+	for (new k = 0; k < SP_TR; k++)
+	{
+		new veh = g_truck[side][k];
+		if (!veh || !pev_valid(veh) || !truck_alive(veh, crew) || (room && g_cargo[side][k] >= get_pcvar_num(g_cv_truck_cap)))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(veh, pev_origin, o);
+		if (get_distance_f(o, at) <= near)
+		{
+			near = get_distance_f(o, at);
+			best = k;
+		}
+	}
+	return best;
+}
+
+bool:standing(veh)
+{
+	new Float:vel[3];
+	pev(veh, pev_velocity, vel);
+	return vel[0] * vel[0] + vel[1] * vel[1] < SP_STILL * SP_STILL;
+}
+
+hold_truck(side, k)
+{
+	g_hold[side][k] = 1;
+	g_loading[side][k] = false;
+	pev(g_truck[side][k], pev_origin, g_hold_at[side][k]);
+	set_pev(g_truck[side][k], pev_fuser4, float(St_SupplyLoad(g_cargo[side][k], get_pcvar_num(g_cv_truck_cap))));
+}
+
+room_for_crates()
+{
+	new n = 0;
+	for (new c = 0; c < SP_CRATES; c++)
+	{
+		if (!crate_ok(c))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// The lorry's whole load on the ground behind and beside it. What is taken off it is exactly what the crates hold.
+unload_crates(id, side, k)
+{
+	new veh = g_truck[side][k], load = g_cargo[side][k];
+	if (load <= 0)
+	{
+		client_print(id, print_center, "The truck is empty.");
+		return;
+	}
+	if (!standing(veh) || !g_crate_model[0])
+	{
+		client_print(id, print_center, "The truck is moving.");
+		return;
+	}
+	new n = St_SupplyHandCount(load, room_for_crates());
+	if (!n)
+	{
+		client_print(id, print_center, "Too many crates lie about already.");
+		return;
+	}
+	new Float:o[3], Float:ang[3], put = 0;
+	pev(veh, pev_origin, o);
+	pev(veh, pev_angles, ang);
+	o[2] += 48.0;
+	new const Float:turns[3] = { 180.0, 90.0, 270.0 };
+	for (new i = 0, c = 0; i < n; i++)
+	{
+		while (c < SP_CRATES && crate_ok(c))
+		{
+			c++;
+		}
+		new share = St_SupplyCrateShare(load, n, i);
+		if (c >= SP_CRATES || !crate_make(c, side, veh, o, ang[1] + turns[i], share, max(get_pcvar_num(g_cv_hand_secs), 1), true))
+		{
+			break;
+		}
+		put += share;
+	}
+	g_cargo[side][k] -= put;
+	order_end(side, k);
+	hold_truck(side, k);
+	client_print(id, print_center, "%d supplies put down in crates.", put);
+}
+
+/// Crate c into the nearest own lorry beside it: what fits is taken, the rest stays.
+load_crate(id, side, c)
+{
+	new Float:at[3], Float:reach = get_pcvar_float(g_cv_crate_truck);
+	pev(g_crate[c], pev_origin, at);
+	new k = truck_by(side, at, reach, true);
+	if (k < 0)
+	{
+		client_print(id, print_center, truck_by(side, at, reach, false) < 0 ? "No supply truck of yours is near these crates." : "The supply truck is full.");
+		return;
+	}
+	new n = St_SupplyMove(g_cr_amount[c], g_cargo[side][k], get_pcvar_num(g_cv_truck_cap), g_cr_amount[c]);
+	g_cargo[side][k] += n;
+	g_cr_amount[c] -= n;
+	new left = g_cr_amount[c];
+	set_pev(g_truck[side][k], pev_fuser4, float(St_SupplyLoad(g_cargo[side][k], get_pcvar_num(g_cv_truck_cap))));
+	if (g_cr_side[c] != side)
+	{
+		st_notify(ST_TO_SIDE(g_cr_side[c]), ST_NK_RESPAWN, ST_NL_ALERT, g_cr_side[c], "Supplies taken", "", "The enemy took %d of your supplies.", n);
+	}
+	if (left <= 0)
+	{
+		crate_gone(c);
+		client_print(id, print_center, "%d supplies loaded into the truck.", n);
+	}
+	else
+	{
+		set_pev(g_crate[c], pev_body, St_SupplyCrateBody(left));
+		client_print(id, print_center, "%d supplies loaded, %d stay in the crate.", n, left);
+	}
+}
+
+/// The depot's store (inside the home base: the home stock) into the own lorry standing beside it.
+load_at_depot(id, side, p, const Float:at[3])
+{
+	new k = truck_by(side, at, SP_NEAR, true);
+	if (k < 0)
+	{
+		client_print(id, print_center, truck_by(side, at, SP_NEAR, false) < 0 ? "No supply truck of yours is beside the depot." : "The supply truck is full.");
+		return;
+	}
+	if (!standing(g_truck[side][k]))
+	{
+		client_print(id, print_center, "The truck is moving.");
+		return;
+	}
+	new bool:home = at_home(side, at), cap = get_pcvar_num(g_cv_truck_cap);
+	new n = St_SupplyMove(home ? g_home[side] / ST_SUP_PART : g_stock[p], g_cargo[side][k], cap, cap);
+	if (n <= 0)
+	{
+		client_print(id, print_center, "The depot is empty.");
+		return;
+	}
+	if (home)
+	{
+		g_home[side] -= n * ST_SUP_PART;
+	}
+	else
+	{
+		g_stock[p] -= n;
+	}
+	g_cargo[side][k] += n;
+	order_end(side, k);
+	hold_truck(side, k);
+	client_print(id, print_center, "%d supplies loaded into the truck.", n);
+}
+
+public fw_prethink(id)
+{
+	if (!g_live || !is_user_alive(id) || is_user_bot(id) || pev(id, pev_owner) > 0 || !(pev(id, pev_button) & IN_USE) || (pev(id, pev_oldbuttons) & IN_USE))
+	{
+		return FMRES_IGNORED;
+	}
+	new side = st_side(id);
+	if (!good_side(side))
+	{
+		return FMRES_IGNORED;
+	}
+	new Float:me[3], Float:ang[3], best = -1, Float:near = SP_CRATE_USE;
+	pev(id, pev_origin, me);
+	pev(id, pev_v_angle, ang);
+	for (new c = 0; c < SP_CRATES; c++)
+	{
+		if (!crate_ok(c))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(g_crate[c], pev_origin, o);
+		new Float:dx = o[0] - me[0], Float:dy = o[1] - me[1], Float:d = floatsqroot(dx * dx + dy * dy);
+		if (d >= near || floatabs(o[2] - me[2]) > 80.0 || (d > 40.0 && (dx * floatcos(ang[1], degrees) + dy * floatsin(ang[1], degrees)) / d < 0.6))
+		{
+			continue;
+		}
+		near = d;
+		best = c;
+	}
+	if (best >= 0)
+	{
+		load_crate(id, side, best);
+	}
+	return FMRES_IGNORED;
+}
+
+/// The truck's row of its E menu: its load, or why it cannot be put down.
+truck_row(side, veh)
+{
+	new k = truck_slot(side, veh);
+	if (k < 0)
+	{
+		return;
+	}
+	new note[24], bool:ok = false;
+	if (!g_cargo[side][k])
+	{
+		copy(note, charsmax(note), "empty");
+	}
+	else if (!standing(veh))
+	{
+		copy(note, charsmax(note), "moving");
+	}
+	else
+	{
+		formatex(note, charsmax(note), "%d of %d", g_cargo[side][k], get_pcvar_num(g_cv_truck_cap));
+		ok = true;
+	}
+	st_menu_row(ok ? STM_ON : 0, "Unload crates here", note, "Its whole load, on the ground in crates.", "sp_unload");
+}
+
+/// A depot's "Load the truck" row.
+depot_row(side, p, const Float:at[3])
+{
+	new k = truck_by(side, at, SP_NEAR, false), note[24], bool:ok = false;
+	new have = at_home(side, at) ? g_home[side] / ST_SUP_PART : g_stock[p];
+	if (k < 0)
+	{
+		copy(note, charsmax(note), "no truck beside it");
+	}
+	else if (g_cargo[side][k] >= get_pcvar_num(g_cv_truck_cap))
+	{
+		copy(note, charsmax(note), "truck full");
+	}
+	else if (have <= 0)
+	{
+		copy(note, charsmax(note), "depot empty");
+	}
+	else
+	{
+		formatex(note, charsmax(note), "takes %d", min(have, get_pcvar_num(g_cv_truck_cap) - g_cargo[side][k]));
+		ok = true;
+	}
+	st_menu_row(ok ? STM_ON : 0, "Load the truck", note, "From this depot's store.", "sp_load");
+}
+
 /// `amount` of a destroyed truck's load on the ground round its wreck: a crate a 10, at most 3. What was put down.
 crates_drop(side, veh, amount)
 {
@@ -1335,9 +1717,10 @@ crates_drop(side, veh, amount)
 				c = j;
 			}
 		}
+		new share = St_SupplyCrateShare(amount, n, i);
 		if (c < 0)
 		{
-			// all lie already: the one with the least time goes
+			// all lie already: this share goes into the one with the least time, so that nothing is lost
 			c = 0;
 			for (new j = 1; j < SP_CRATES; j++)
 			{
@@ -1346,44 +1729,14 @@ crates_drop(side, veh, amount)
 					c = j;
 				}
 			}
-			crate_gone(c);
+			g_cr_amount[c] += share;
+			set_pev(g_crate[c], pev_body, St_SupplyCrateBody(g_cr_amount[c]));
 		}
-		// beside the wreck, short of any wall, then down to the ground
-		new Float:dir = ang[1] + 90.0 + float(i) * 360.0 / float(n), Float:to[3], Float:at[3], Float:down[3], Float:frac;
-		to = o;
-		to[0] += floatcos(dir, degrees) * 160.0;
-		to[1] += floatsin(dir, degrees) * 160.0;
-		engfunc(EngFunc_TraceLine, o, to, IGNORE_MONSTERS, veh, 0);
-		get_tr2(0, TR_flFraction, frac);
-		frac = floatmax(frac - 0.25, 0.0);
-		for (new a = 0; a < 3; a++)
-		{
-			at[a] = o[a] + (to[a] - o[a]) * frac;
-		}
-		down = at;
-		down[2] -= 1024.0;
-		engfunc(EngFunc_TraceLine, at, down, IGNORE_MONSTERS, veh, 0);
-		get_tr2(0, TR_vecEndPos, down);
-		new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
-		if (!pev_valid(ent))
+		else if (!crate_make(c, side, veh, o, ang[1] + 90.0 + float(i) * 360.0 / float(n), share, max(get_pcvar_num(g_cv_drop_secs), 1), false))
 		{
 			break;
 		}
-		set_pev(ent, pev_classname, "st_supply_crate");
-		engfunc(EngFunc_SetModel, ent, g_crate_model);
-		set_pev(ent, pev_movetype, MOVETYPE_NONE);
-		set_pev(ent, pev_solid, SOLID_NOT);
-		ang[1] = dir;
-		ang[0] = ang[2] = 0.0;
-		set_pev(ent, pev_angles, ang);
-		engfunc(EngFunc_SetOrigin, ent, down);
-		set_pev(ent, pev_body, St_SupplyCrateBody(St_SupplyCrateShare(amount, n, i)));   // the size it is drawn at
-		g_crate[c] = ent;
-		g_cr_amount[c] = St_SupplyCrateShare(amount, n, i);
-		g_cr_side[c] = side;
-		g_cr_seen[c] = 1 << side;
-		g_cr_secs[c] = max(get_pcvar_num(g_cv_drop_secs), 1);
-		put += g_cr_amount[c];
+		put += share;
 	}
 	return put;
 }
@@ -1398,6 +1751,7 @@ crates_tick()
 			g_crate[c] = 0;
 			continue;
 		}
+		g_cr_age[c]++;
 		if (--g_cr_secs[c] <= 0)
 		{
 			crate_gone(c);
@@ -1466,7 +1820,7 @@ crates_take(side, k, const Float:at[3])
 		}
 		new Float:o[3];
 		pev(g_crate[c], pev_origin, o);
-		if (get_distance_f(at, o) > SP_CRATE_REACH)
+		if (get_distance_f(at, o) > SP_CRATE_REACH || ai_leaves(c, side, g_truck[side][k]))
 		{
 			continue;
 		}
@@ -1500,7 +1854,7 @@ crate_near(side, const Float:at[3])
 	new best = -1, Float:near = get_pcvar_float(g_cv_crate_fetch);
 	for (new c = 0; c < SP_CRATES; c++)
 	{
-		if (!crate_ok(c) || !(g_cr_seen[c] & (1 << side)))
+		if (!crate_ok(c) || !(g_cr_seen[c] & (1 << side)) || ai_leaves(c, side, 0))
 		{
 			continue;
 		}
@@ -1874,9 +2228,45 @@ public cmd_buytruck(id)
 	return PLUGIN_HANDLED;
 }
 
+/// What a building of the side has, in its E menu, for everyone of the side: a depot's store and what it makes a minute; a barracks', factory's
+/// or helipad's own, and what the depot it draws from first holds.
+stock_rows(p, side, kind, const Float:at[3])
+{
+	new note[34], have = stock_of(side, p, at), cap = place_cap(side, kind, at), bool:home = at_home(side, at);
+	new n = formatex(note, charsmax(note), "%d of %d", have, cap);
+	if (kind == ST_BLD_SUPPLYDEPOT)
+	{
+		new rate = get_pcvar_num(g_cv_depot_rate);
+		rate += rate * zones_held(side) * get_pcvar_num(g_cv_zone_pct) / 100;
+		if (have >= cap)
+		{
+			copy(note[n], charsmax(note) - n, ", full");
+		}
+		else
+		{
+			formatex(note[n], charsmax(note) - n, ", +%d a minute", rate);
+		}
+	}
+	st_menu_row(0, home ? "Supplies at home" : "Supplies", note, "", "");
+	if (home || kind == ST_BLD_SUPPLYDEPOT)
+	{
+		return;
+	}
+	new d = depot_of(side, at, true);
+	if (d)
+	{
+		formatex(note, charsmax(note), "%d", g_stock[d]);
+		st_menu_row(0, "From the depot", note, "", "");
+	}
+}
+
 public st_menu_ctx(id, ent, kind)
 {
-	if (!g_live || !g_have_menu || kind != ST_CTX_BUILDING || ent <= 0 || !st_is_commander(id))
+	if (g_live && g_have_menu && kind == ST_CTX_VEHICLE && ent > 0 && good_side(st_side(id)))
+	{
+		truck_row(st_side(id), ent);
+	}
+	if (!g_live || !g_have_menu || kind != ST_CTX_BUILDING || ent <= 0)
 	{
 		return;
 	}
@@ -1885,11 +2275,23 @@ public st_menu_ctx(id, ent, kind)
 	{
 		return;
 	}
-	new note[24];
-	if (g_stock[p] >= 0)
+	new s, bk, e, bool:ready, Float:at[3];
+	if (place_info(p, s, bk, e, ready, at) && s == side && ready)
 	{
-		formatex(note, charsmax(note), "%d there", g_stock[p]);
-		st_menu_row(STM_ON, "Send a supply truck", note, "The next free truck brings supplies here.", "sp_send");
+		stock_rows(p, side, bk, at);
+		if (bk == ST_BLD_SUPPLYDEPOT)
+		{
+			depot_row(side, p, at);
+		}
+	}
+	if (!st_is_commander(id))
+	{
+		return;
+	}
+	new note[24];
+	if (g_stock[p] >= 0 && bk != ST_BLD_SUPPLYDEPOT)
+	{
+		st_menu_row(STM_ON, "Send a supply truck", "the next free one", "The next free truck brings supplies here.", "sp_send");
 	}
 	if (pev(ent, pev_iuser1) == ST_KIND_FACTORY)
 	{
@@ -1900,11 +2302,33 @@ public st_menu_ctx(id, ent, kind)
 
 public st_menu_do(id, tab, page, ent, const action[])
 {
-	if (!g_live || !st_is_commander(id))
+	if (!g_live || !is_user_alive(id))
 	{
 		return;
 	}
 	new side = st_side(id);
+	if (good_side(side) && equal(action, "sp_unload"))
+	{
+		new k = truck_slot(side, ent);
+		if (k >= 0)
+		{
+			unload_crates(id, side, k);
+		}
+		return;
+	}
+	if (good_side(side) && equal(action, "sp_load"))
+	{
+		new p = place_of_ent(ent), s, bk, e, bool:ready, Float:at[3];
+		if (p && place_info(p, s, bk, e, ready, at) && s == side && ready && bk == ST_BLD_SUPPLYDEPOT)
+		{
+			load_at_depot(id, side, p, at);
+		}
+		return;
+	}
+	if (!st_is_commander(id))
+	{
+		return;
+	}
 	if (equal(action, "sp_send"))
 	{
 		new p = place_of_ent(ent);
@@ -2048,6 +2472,29 @@ public nat_order()
 public nat_truck_buy()
 {
 	return buy_truck(get_param(1));
+}
+
+/// st_supply_via(side, truck, via): an AI-driven truck goes by way of a point first. 1 taken.
+public nat_via(plugin, params)
+{
+	new side = get_param(1), truck = get_param(2);
+	if (!g_live || !good_side(side) || truck <= 0 || !get_pcvar_num(g_cv_ai))
+	{
+		return 0;
+	}
+	new Float:v[3];
+	get_array_f(3, v, 3);
+	for (new k = 0; k < SP_TR; k++)
+	{
+		if (g_truck[side][k] == truck)
+		{
+			g_via[side][k] = v;
+			g_via_until[side][k] = get_gametime() + 90.0;
+			g_goal[side][k] = -1;
+			return 1;
+		}
+	}
+	return 0;
 }
 
 public nat_danger()

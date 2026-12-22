@@ -715,8 +715,8 @@ guesses.
   --  ----------------------  ---------------------------------------------------------  ----  ----  ---------------------
   1   Field Armour            The Kevlar armour slot (50) for every class but the Recon;   300    60  --
                               Heavy armour 100 for the Heavy
-  2   Improved Arms           The second-tier primaries (M16A4, STEYR-AUG, SPAS-12,         400    90  --
-                              Mossberg 500, USAS-12, MP7-PDW; section 10)
+  2   Improved Arms           The Engineer's Benelli M3, the Marksman's STEYR-AUG and       400    90  --
+                              the Medic's MP7-PDW (section 10)
   3   Anti-Armour Rockets     The Heavy's rocket launcher (id 41); the Rocket Tower         400    90  --
   4   Demolitions             Breacher demolition charges 1 -> 3; a second frag for        350    60  --
                               the Assault and the Heavy
@@ -726,7 +726,8 @@ guesses.
   8   Walker Program          The Mech walker                                              800   150  6
   9   Rotor Flight            The Helipad and the transport helicopter                     900   150  Vehicle Factory
   10  Gunship Armament        The gunship                                                  900   150  9
-  11  Energy Weapons          The laser rifle (id 40) for the Assault and the Recon        600   120  2
+  11  Energy Weapons          The Heavy's Red Laser MG42 (42); the laser rifle (40) for
+                              the Assault and the Recon                                     600   120  2
   12  Orbital Lance           The commander's laser barrage (section 9)                   1200   180  11 (the Radar Mast is not
                                                                                                     built yet: 11 alone, M4)
   13  Heavy Hull              The heavy tank chassis (8.9.1); added with vehicle designs    500    90  6
@@ -1916,7 +1917,9 @@ guesses.
     credits, 2000 health, 40 s, 3 a side (st_cost supplydepot), placed by the commander. It holds st_supply_depot_cap (200) and is
     empty when new. Every barracks, factory and helipad of the side within st_supply_depot_reach (1500) draws from it first (the
     nearest that has any), then from its own stock. Trucks unload and load at it as at any place; the soldier drivers fill depots
-    first. One inside the home base keeps no stock: it raises the home cap by 200. Destroyed, what it held is lost. Without it a
+    first (and one far from home that is used up faster than it makes and is under half full is fed like a place, a little below
+    an empty barracks; while under half full and home has stock no truck loads at it). An AI truck may be sent by way of a
+    point first (st_supply_via: another road after an ambush). One inside the home base keeps no stock: it raises the home cap by 200. Destroyed, what it held is lost. Without it a
     truck unloads straight at a building, as before. None of the depot rules has been seen in a game.
   * ORDERS: "Send a supply truck" on the context menu of a place; st_supply_order for plugins. An order ends on delivery, on loss or
     after 180 s. With st_supply_ai 1 a soldier drives a truck no player is in, to its order's place, else to the place in most need
@@ -1932,6 +1935,16 @@ guesses.
     goes for a crate within st_supply_crate_fetch (2500) that its side has found and no enemy is within 1000 of. Model:
     models/h9/strategy/st_supplycrate.mdl (body 0 small up to 5, 1 medium up to 10, 2 large); until it is installed,
     models/h9/cargo_crate.mdl.
+  * BY HAND, with the use key, for any player of a side (not seen in a game):
+      - HOLD E on your side's supply truck: "Unload crates here" puts its whole load on the ground beside it, up to 20 in a crate,
+        at most 3 crates. Grey with the reason when it is empty or moving. That truck does not take crates up by itself again, nor
+        AI-load them, until it has driven 300 away.
+      - E on a crate (your own, lost or enemy): into the nearest supply truck of your side within st_supply_crate_truck (400). Takes
+        what fits, the rest stays; one line says why when nothing goes.
+      - E on a Supply Depot: "Load the truck" fills the nearest own truck beside it from the depot's stock. That truck does not
+        unload there again until it has driven off.
+      - Crates set down by hand lie st_supply_hand_secs (600); the AI drivers leave their own side's alone for st_supply_hand_wait
+        (300). Nothing vanishes: with no room for another crate the load goes into the oldest ones.
   * SENT TO THE GAMES (for the map and the list; client.dll must draw it): three ops of the message H9StRadar, only to a game whose
     _h9st is "12", only its own side's, at most once a second.
       11 SUPPLY     byte parts (1 first, 2 last), byte n (at most 18 a part), n x { short place (the building's handle as in BUILD,
@@ -2118,9 +2131,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   class lines already have. [R n] means research item n unlocks it. Clips are spare clips.
 
   1  ASSAULT     100 hp, speed 1.00, no perk, no cap
-     Primary     M4A1 (5) x3 for MSR / AK47 (13) x3 for Ins [default]; M16A4 (27) x3 [R2];
-                 STEYR-AUG (15) x3 [R2]; Laser Rifle (40) x3 [R11]
-     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2) x2; Five-seveN (14) x2
+     Primary     M4A1 (5) x3 for MSR / AK47 (13) x3 for Ins [default]; the other side's rifle x3;
+                 M16A4 (27) x3; STEYR-AUG (15) x3; Laser Rifle (40) x3 [R11]
+     Secondary   Glock-20C (22) x2 [default]; Beretta 92F (2), Five-seveN (14), Glock-18 (1), SOCOM-MK23 (9),
+                 Desert Eagle (12), Raging Bull (31), Ruger-MK1 (28), x2 each
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      none [default]; Kevlar 50 [R1]
 
@@ -2139,15 +2153,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
      Armour      none [default]; Kevlar 50 [R1]
 
   4  HEAVY       200 hp, armour 50, speed 0.60, perk Regeneration
-     Primary     Red Laser MG42 (42) x2 [default] (M60E3 (32) where the MG42 is not in the game);
-                 M60E3 (32) x2; rocket launcher (41), 4 in the clip and 4 spare [R3]
+     Primary     M60E3 (32) x2 [default]; Red Laser MG42 (42) x2 [R11]; rocket launcher (41), 4 in the clip
+                 and 4 spare [R3]
      Secondary   Glock-20C (22) x2
      Gadget      1 M61 frag (24) [default]; 2 frags [R4]
      Armour      50 [default]; Heavy 100 [R1]
 
   5  BREACHER    125 hp, perk Breacher (breach doors, plant charges)
-     Primary     Benelli M3 (4) x4 [default]; SPAS-12 (20) x4 [R2]; Mossberg 500 (26) x4 [R2];
-                 USAS-12 (11) x3 [R2]
+     Primary     Benelli M3 (4) x4 [default]; SPAS-12 (20) x4; Mossberg 500 (26) x4; USAS-12 (11) x3
      Secondary   Glock-20C (22) x2 [default]; Sawed-off (33) x2
      Gadget      1 demolition charge [default]; 3 charges [R4] (10.3)
      Armour      none [default]; Kevlar 50 [R1]
@@ -2176,6 +2189,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 
   The Breacher's default is the Benelli M3, id 4, as ts_matchmode.cfg has it. docs\CLASSES.txt says id 9,
   which is the SOCOM. CLASSES.txt is out of date there.
+
+  WHAT THE BOTS CARRY. A bot takes its primary and its secondary from the same lists, only what its side's research opens,
+  the same gun for the same bot, so a side carries a mix; never the rocket launcher. A kit saved before the lists grew keeps
+  the same weapons: a Heavy who had the Red Laser MG42 has the M60E3 until Energy Weapons is done, then the MG42 again.
 
 10.3 New gadgets
   * TARGET DESIGNATOR (Marksman, Recon): it replaces the zoom key's second use. Holding attack2 for 1
@@ -2286,8 +2303,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   it a bot of that class changes at its next respawn. A class changes only before play or between two lives, so the body, the kit and
   the scoreboard agree. What the bots do with it: Engineers build at twice the pace, and the AI commander sends them to the frames
   first; Medics heal with the medpack (st_medpack_bots); Breachers plant their kit's demolition charges on enemy buildings they stand
-  at; Heavies carry the Red Laser MG42. A bot Heavy is not given the rocket launcher: rcbot aims it at players and turrets only, and
-  only with an M60 beside it. 0: every bot plays the class tsm_bot_class names, as in the other modes; that cvar is never changed.
+  at; Heavies carry the M60E3, and after Energy Weapons some the Red Laser MG42. A bot Heavy is not given the rocket launcher: rcbot aims it
+  at players and turrets only, and only with an M60 beside it. 0: every bot plays the class tsm_bot_class names, as in the other modes; that cvar is never changed.
   THE BOTS' KITS (the owner, 2026-12-22; seen in a 41 minute match with 40 bots: no foreign gun left). A bot carries its class's kit and nothing else. Until then two things gave it
   other guns: a bot that joined while the match was in play was armed by nobody (the match mode arms at the round's start and at the
   waves), and rcbot made every bot three guns of its own choice at each spawn. Now st_bots looks at each living bot once a second: one
@@ -3061,6 +3078,16 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   CHAT COMMANDS AS SHORTCUTS: .loadout/.kit, .spawn, .vote, .build, .research, .factory/.vehicles, .units open their tab where the game
   draws the window, else the menus they always opened; .volunteer, .mutiny, .resign, .request <name>, .approve, .deny, .raze (at the
   aim), .deploy, .view and the rest act at once as before.
+
+  NEARBY AI (st_menu.amxx's menu; the orders are st_units', 14): orders to the side's own bots and soldiers near a player,
+  for everybody, on foot or from a vehicle's seat.
+  * Key: st_nearby, F4 while F4 has no bind and st_nearby no key (client.dll; nothing is written to a config), chat .ai; a key
+    of the player's own wins. The same again, ESC or 0 closes it. Other modes: nothing. (N is the full-screen map's.)
+  * The head says who would come ("2 soldiers, 1 bot"). Rows, grey with the reason when they cannot be had: Get in my vehicle
+    (the one he sits in, else the one he looks at, else the nearest beside him; its free seats), Follow me, Hold here, Attack what
+    I look at, Help build (the nearest unfinished building), All out of my vehicle, Back to the commander. One line answers: who
+    comes, or why nobody does. At most four per player, the nearest first, none another person has ordered (14).
+  * The first time a player sits in a vehicle with free seats on a map, one notice names his key.
 
 15.9 The map's overview (client.dll items 186 and 230; tools\radar_maker; tools\strategy\overview_sprite.py)
   * export-map\st_overview.mjs draws a map's overview (export-map\<map>\overview.png and overview.json); tools\strategy\

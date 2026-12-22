@@ -6190,6 +6190,15 @@ public st_menu_build(id, tab, page)
 				flags = STM_ON | (g_res_cost[item] >= 600 ? STM_CONFIRM : 0);
 			}
 			formatex(tip, charsmax(tip), "%s: %d credits, %d seconds at a finished Research Lab.", g_res_name[item], g_res_cost[item], g_res_time[item]);
+			// what a weapon research opens (st_kits.inc) says more than its name
+			if (item == 2)      // Improved Arms
+			{
+				formatex(tip, charsmax(tip), "%d cr, %d s. Opens: Engineer's Benelli, Marksman's STEYR, Medic's MP7.", g_res_cost[item], g_res_time[item]);
+			}
+			else if (item == 11)   // Energy Weapons
+			{
+				formatex(tip, charsmax(tip), "%d cr, %d s. Opens: the Heavy's Red Laser MG42, Laser Rifle (Assault, Recon).", g_res_cost[item], g_res_time[item]);
+			}
 			st_menu_row(flags, g_res_name[item], note, tip, action, prog);
 		}
 		if (g_res_item[side])

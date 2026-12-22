@@ -61,6 +61,7 @@
 #define ST_CTX_FRAME     6   // an unbuilt frame of the side
 #define ST_CTX_NODE      7   // a resource node (ent 0; st_menu_ctx_node says which)
 #define ST_CTX_ZONE      8   // open ground inside a zone (ent 0; st_menu_ctx_zone says which)
+#define ST_CTX_NEARBY    9   // NEARBY AI: the side's own bots and soldiers near the player (st_nearby, ent 0)
 
 // the level of an answer (st_menu_note)
 #define STM_NOTE_PLAIN   0

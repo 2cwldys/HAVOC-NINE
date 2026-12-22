@@ -42,7 +42,7 @@ const f = (r, col) => K.St_KitField(r, col);
 
 test("the include turns into JavaScript, every rule there", () => {
   for (const name of ["St_KitField", "St_KitClass", "St_KitCount", "St_KitRow", "St_ResearchBit", "St_ResearchHas", "St_KitOpen",
-    "St_KitPick", "St_KitBest", "St_KitWeapon", "St_ClassOpen", "St_OfficerLimit", "St_KitApplyNow", "St_ApplyKind", "St_NearestSpawn", "St_SpawnDefault"]) {
+    "St_KitPick", "St_KitBest", "St_KitFromV1", "St_KitBotPick", "St_KitWeapon", "St_ClassOpen", "St_OfficerLimit", "St_KitApplyNow", "St_ApplyKind", "St_NearestSpawn", "St_SpawnDefault"]) {
     assert.equal(typeof K[name], "function", name);
   }
   assert.equal(K.St_Kit.length, K.ST_KIT_ROWS * K.ST_KIT_W, "ST_KIT_ROWS rows of ST_KIT_W numbers");
@@ -80,7 +80,7 @@ test("today's class lines are the defaults (ts_matchmode.cfg tsm_class1..8)", ()
   assert.equal(K.St_KitWeapon(row(2, P, 0), 1), 23, "Engineer: UMP");
   assert.equal(K.St_KitWeapon(row(2, P, 0), 2), 39, "Engineer: PPSh-41 for the insurgents");
   assert.equal(K.St_KitWeapon(row(3, P, 0), 2), 18, "Marksman: the Barrett on both sides");
-  assert.equal(K.St_KitWeapon(row(4, P, 0), 1), 42, "Heavy: the red laser MG42");
+  assert.equal(K.St_KitWeapon(row(4, P, 0), 1), 32, "Heavy: the M60E3, open from the start");
   assert.equal(K.St_KitWeapon(row(5, P, 0), 1), 4, "Breacher: the Benelli M3, id 4 (CLASSES.txt's 9 is out of date)");
   assert.equal(f(row(5, P, 0), K.ST_KF_CLIPS), 4);
   assert.equal(K.St_KitWeapon(row(6, P, 0), 1), 22, "Medic: Glock-20C x4");
@@ -115,19 +115,74 @@ test("research gates the better kit (7, 10.2)", () => {
   }
   assert.equal(f(row(4, A, 1), K.ST_KF_AMOUNT), 100, "the Heavy's is 100");
   assert.equal(K.St_KitCount(8, A), 1, "the Recon has no Kevlar: the cloak is his armour");
-  // second-tier primaries behind Improved Arms, the rocket launcher behind its own, the laser rifle behind Energy Weapons
-  assert.equal(K.St_KitPick(1, P, 1, 0), 0, "M16A4 locked");
-  assert.equal(K.St_KitPick(1, P, 1, has(2)), 1, "M16A4 with Improved Arms");
-  assert.equal(K.St_KitPick(1, P, 3, has(2)), 0, "the laser rifle needs Energy Weapons");
-  assert.equal(K.St_KitPick(1, P, 3, has(2, 11)), 3);
+  // what Improved Arms still opens: the Engineer's Benelli, the Marksman's STEYR, the Medic's MP7
+  for (const [cls, opt, wpn] of [[2, 2, 4], [3, 1, 15], [6, 1, 19]]) {
+    assert.equal(K.St_KitWeapon(row(cls, P, opt), 1), wpn);
+    assert.equal(K.St_KitPick(cls, P, opt, 0), 0, `class ${cls}: locked`);
+    assert.equal(K.St_KitPick(cls, P, opt, has(2)), opt, `class ${cls}: Improved Arms`);
+  }
+  const gated = [];
+  for (let r = 0; r < K.ST_KIT_ROWS; r++) if (f(r, K.ST_KF_NEED) === 2) gated.push(f(r, K.ST_KF_WPN));
+  assert.deepEqual(gated, [4, 15, 19], "and nothing else");
+  // the Heavy: the M60 from the start, the red laser MG42 behind Energy Weapons, the launcher behind its own
+  assert.equal(K.St_KitWeapon(row(4, P, 1), 1), 42);
+  assert.equal(K.St_KitPick(4, P, 1, has(2, 3)), 0, "a wanted MG42 is the M60 until the research");
+  assert.equal(K.St_KitPick(4, P, 1, has(11)), 1, "Energy Weapons opens it");
   assert.equal(K.St_KitWeapon(row(4, P, 2), 1), 41, "the Heavy's rocket launcher");
   assert.equal(K.St_KitPick(4, P, 2, has(2)), 0, "not with Improved Arms");
   assert.equal(K.St_KitPick(4, P, 2, has(3)), 2, "with Anti-Armour Rockets");
-  assert.equal(K.St_KitPick(4, P, 1, 0), 1, "the M60 is always open");
+  assert.equal(K.St_KitPick(1, P, 4, has(2)), 0, "the laser rifle needs Energy Weapons");
+  assert.equal(K.St_KitPick(1, P, 4, has(11)), 4);
   assert.equal(f(row(5, G, 1), K.ST_KF_AMOUNT), 3, "three charges");
   assert.equal(K.St_KitPick(5, G, 1, has(4)), 1, "three charges with Demolitions");
   assert.equal(K.St_KitPick(1, G, 1, has(4)), 1, "a second frag with Demolitions");
   assert.equal(f(row(1, G, 1), K.ST_KF_CLIPS), 1, "two frags is 24:1");
+});
+
+test("the Assault's rifles and pistols and the Breacher's shotguns, all open from the start", () => {
+  const list = (cls, slot, side) => Array.from({ length: K.St_KitCount(cls, slot) }, (_, o) => K.St_KitWeapon(row(cls, slot, o), side));
+  assert.deepEqual(list(1, P, 1), [5, 13, 27, 15, 40]);
+  assert.deepEqual(list(1, P, 2), [13, 5, 27, 15, 40], "the other side's rifle second, for either side");
+  assert.deepEqual(list(1, S, 1), [22, 2, 14, 1, 9, 12, 31, 28]);
+  assert.deepEqual(list(5, P, 1), [4, 20, 26, 11]);
+  for (const [cls, slot] of [[1, S], [5, P], [5, S]]) {
+    for (let o = 0; o < K.St_KitCount(cls, slot); o++) assert.equal(f(row(cls, slot, o), K.ST_KF_NEED), 0);
+  }
+  for (let o = 0; o < 4; o++) assert.equal(K.St_KitPick(1, P, o, 0), o);
+});
+
+test("a v1 kit keeps the weapons it had", () => {
+  const old = { 1: [5, 27, 15, 40], 4: [42, 32, 41] };
+  for (const cls of [1, 4]) old[cls].forEach((wpn, o) => {
+    assert.equal(K.St_KitWeapon(row(cls, P, K.St_KitFromV1(cls, P, o)), 1), wpn, `class ${cls} option ${o}`);
+  });
+  for (let o = 0; o < 3; o++) {
+    assert.equal(K.St_KitFromV1(1, S, o), o);
+    assert.equal(K.St_KitFromV1(5, P, o), o);
+    assert.equal(K.St_KitFromV1(4, G, o), o);
+  }
+});
+
+test("bots carry a mix of the open guns, never the launcher, the same gun for the same bot", () => {
+  const all = (1 << 21) - 2;
+  for (let cls = 1; cls <= K.ST_KIT_CLASSES; cls++) {
+    for (const slot of [P, S]) {
+      for (const mask of [0, all]) {
+        const seen = new Set();
+        for (let id = 1; id <= 32; id++) {
+          const o = K.St_KitBotPick(cls, slot, id, mask), r = row(cls, slot, o);
+          assert.ok(K.St_KitOpen(r, mask), `class ${cls} slot ${slot} open`);
+          assert.notEqual(f(r, K.ST_KF_WPN), 41);
+          assert.equal(K.St_KitBotPick(cls, slot, id, mask), o);
+          seen.add(o);
+        }
+        let can = 0;
+        for (let o = 0; o < K.St_KitCount(cls, slot); o++) if (K.St_KitOpen(row(cls, slot, o), mask) && f(row(cls, slot, o), K.ST_KF_WPN) !== 41) can++;
+        assert.equal(seen.size, can, `class ${cls} slot ${slot}: every open gun is carried by someone`);
+      }
+    }
+  }
+  assert.deepEqual([1, 2, 3, 4].map((id) => K.St_KitBotPick(4, P, id, 0)), [0, 0, 0, 0], "before the research every Heavy bot has the M60");
 });
 
 test("combat shielding: the last gadget of every class, behind its own research, for the slot's default", () => {

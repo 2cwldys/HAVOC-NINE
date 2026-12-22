@@ -32,7 +32,7 @@
 
 // The classes that have kits (tsm_class1 to tsm_class8), and the most options one slot has.
 #define ST_KIT_CLASSES    8
-#define ST_KIT_MAXOPT     6
+#define ST_KIT_MAXOPT     8
 
 // The gadgets (STRATEGY.txt 10.2, 10.3). A gadget that is no weapon is done by the plugin that owns it, which reads the
 // player's with st_kit_gadget (st_api.inc): the designator and the radio by their plugins, the demolition charges by st_build.
@@ -81,18 +81,24 @@
 #define ST_KF_GADGET  8
 #define ST_KF_AMOUNT  9
 #define ST_KIT_W      10
-#define ST_KIT_ROWS   71
+#define ST_KIT_ROWS   77
 
 // STRATEGY.txt 10.2, row by row. Weapon ids: docs\WEAPON_DAMAGES.txt.
 stock const St_Kit[] = {
 	// 1 ASSAULT
 	1, 1, 0,  5, 13, 3,  0, 0, 0, 0,     // M4A1 x3 (the insurgents' AK47 x3)
-	1, 1, 2,  27, 0, 3,  0, 0, 0, 0,     // M16A4 x3, Improved Arms
-	1, 1, 2,  15, 0, 3,  0, 0, 0, 0,     // STEYR-AUG x3, Improved Arms
+	1, 1, 0,  13, 5, 3,  0, 0, 0, 0,     // the other side's rifle: AK47 x3 (the insurgents' M4A1 x3)
+	1, 1, 0,  27, 0, 3,  0, 0, 0, 0,     // M16A4 x3
+	1, 1, 0,  15, 0, 3,  0, 0, 0, 0,     // STEYR-AUG x3
 	1, 1, 11, 40, 0, 3,  0, 0, 0, 0,     // Laser Rifle x3, Energy Weapons
 	1, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
 	1, 2, 0,  2, 0, 2,   0, 0, 0, 0,     // Beretta 92F x2
 	1, 2, 0,  14, 0, 2,  0, 0, 0, 0,     // Five-seveN x2
+	1, 2, 0,  1, 0, 2,   0, 0, 0, 0,     // Glock-18 x2
+	1, 2, 0,  9, 0, 2,   0, 0, 0, 0,     // SOCOM-MK23 x2
+	1, 2, 0,  12, 0, 2,  0, 0, 0, 0,     // Desert Eagle x2
+	1, 2, 0,  31, 0, 2,  0, 0, 0, 0,     // Raging Bull x2
+	1, 2, 0,  28, 0, 2,  0, 0, 0, 0,     // Ruger-MK1 x2
 	1, 3, 0,  24, 0, 0,  0, 0, 1, 1,     // 1 frag
 	1, 3, 4,  24, 0, 1,  0, 0, 1, 2,     // 2 frags, Demolitions
 	1, 3, 14, 0, 0, 0,   0, 0, 8, 1,     // combat shielding, Combat Shielding
@@ -118,8 +124,8 @@ stock const St_Kit[] = {
 	3, 4, 0,  0, 0, 0,   0, 0, 0, 0,
 	3, 4, 1,  0, 0, 0,   0, 0, 0, 50,
 	// 4 HEAVY
-	4, 1, 0,  42, 0, 2,  0, 0, 0, 0,     // Red Laser MG42 x2
 	4, 1, 0,  32, 0, 2,  0, 0, 0, 0,     // M60E3 x2
+	4, 1, 11, 42, 0, 2,  0, 0, 0, 0,     // Red Laser MG42 x2, Energy Weapons
 	4, 1, 3,  41, 0, 4,  0, 0, 0, 0,     // the rocket launcher, 4 spare rockets, Anti-Armour Rockets
 	4, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
 	4, 3, 0,  24, 0, 0,  0, 0, 1, 1,     // 1 frag
@@ -129,9 +135,9 @@ stock const St_Kit[] = {
 	4, 4, 1,  0, 0, 0,   0, 0, 0, 100,   // heavy armour 100, Field Armour
 	// 5 BREACHER
 	5, 1, 0,  4, 0, 4,   0, 0, 0, 0,     // Benelli M3 x4
-	5, 1, 2,  20, 0, 4,  0, 0, 0, 0,     // SPAS-12 x4, Improved Arms
-	5, 1, 2,  26, 0, 4,  0, 0, 0, 0,     // Mossberg 500 x4, Improved Arms
-	5, 1, 2,  11, 0, 3,  0, 0, 0, 0,     // USAS-12 x3, Improved Arms
+	5, 1, 0,  20, 0, 4,  0, 0, 0, 0,     // SPAS-12 x4
+	5, 1, 0,  26, 0, 4,  0, 0, 0, 0,     // Mossberg 500 x4
+	5, 1, 0,  11, 0, 3,  0, 0, 0, 0,     // USAS-12 x3
 	5, 2, 0,  22, 0, 2,  0, 0, 0, 0,     // Glock-20C x2
 	5, 2, 0,  33, 0, 2,  0, 0, 0, 0,     // Sawed-off x2
 	5, 3, 0,  0, 0, 0,   0, 0, 5, 1,     // 1 demolition charge
@@ -264,6 +270,73 @@ stock St_KitPick(cls, slot, want, mask)
 	if (want > 0 && want < St_KitCount(cls, slot) && St_KitOpen(St_KitRow(cls, slot, want), mask))
 	{
 		return want;
+	}
+	return 0;
+}
+
+/*
+ * A saved option of a "v1" kit as this table counts it (the same weapon). The Assault's primaries gained the other side's rifle as
+ * option 1; the Heavy's M60 became option 0 and his MG42 option 1.
+ */
+stock St_KitFromV1(cls, slot, opt)
+{
+	if (slot == ST_SLOT_PRIMARY)
+	{
+		if (cls == 1 && opt >= 1)
+		{
+			return opt + 1;
+		}
+		if (cls == 4)
+		{
+			if (opt == 0)
+			{
+				return 1;
+			}
+			if (opt == 1)
+			{
+				return 0;
+			}
+		}
+	}
+	return opt;
+}
+
+/*
+ * A bot's primary or secondary: one of the slot's open guns, the same one for the same seed (his id), so a side carries a mix.
+ * Never the rocket launcher (weapon 41): rcbot fires it only as a Mech.
+ */
+stock St_KitBotPick(cls, slot, seed, mask)
+{
+	new count = St_KitCount(cls, slot);
+	new n = 0;
+	for (new opt = 0; opt < count; opt++)
+	{
+		new row = St_KitRow(cls, slot, opt);
+		if (St_KitOpen(row, mask) && St_KitField(row, ST_KF_WPN) != 41)
+		{
+			n++;
+		}
+	}
+	if (n <= 0 || seed < 0)
+	{
+		return 0;
+	}
+	new k = seed;
+	while (k >= n)
+	{
+		k -= n;
+	}
+	for (new opt = 0; opt < count; opt++)
+	{
+		new row = St_KitRow(cls, slot, opt);
+		if (St_KitOpen(row, mask) && St_KitField(row, ST_KF_WPN) != 41)
+		{
+			if (k == 0)
+			{
+				return opt;
+			}
+			k--;
+		}
 	}
 	return 0;
 }

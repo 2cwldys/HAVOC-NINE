@@ -151,6 +151,8 @@ new g_msg_ping;                  // H9StPing (the map's pings); 0 off a Strategy
 new g_cv_pings;
 new g_fw_build = -1, g_fw_ctx = -1, g_fw_status = -1;
 new g_self;                      // this plugin's id: the rows it adds itself
+new bool:g_have_near = true;     // st_units' st_near_order / st_near_count (NEARBY AI)
+new bool:g_near_told[SM_SLOTS];  // the "call nearby AI" notice was shown on this map
 new g_maxplayers;
 new bool:g_have_core = true;
 new bool:g_have_units = true;
@@ -246,6 +248,11 @@ public native_filter(const name[], index, trap)
 		g_have_medpack = false;   // st_medic is not loaded: no Heal row
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "st_near_", 8))
+	{
+		g_have_near = false;      // st_units has no NEARBY AI orders: the menu says so
+		return PLUGIN_HANDLED;
+	}
 	if (!trap || equal(name, "st_seat_", 8))
 	{
 		return PLUGIN_HANDLED;    // (st_seats not loaded: no seat of a bot's is offered)
@@ -303,6 +310,11 @@ public plugin_init()
 	h9vgui_init("stmenu");
 	g_maxplayers = get_maxplayers();
 	g_self = get_plugin(-1);
+	// NEARBY AI: the client sends st_nearby for F4 while neither has a bind of the player's (h9_fullmap and N are the map's)
+	register_clcmd("st_nearby", "cmd_nearby", 0, "- STRATEGY: call the AI near you (get in, follow, hold, attack, build)");
+	register_clcmd("say .ai", "cmd_nearby");
+	register_clcmd("say_team .ai", "cmd_nearby");
+	set_task(1.0, "task_near_tell", 83409, _, _, "b");
 	names_read();
 	set_task(5.0, "names_read", 83401, _, _, "b");
 
@@ -350,6 +362,10 @@ bool:human(id)
 
 public client_putinserver(id)
 {
+	if (id > 0 && id < SM_SLOTS)
+	{
+		g_near_told[id] = false;
+	}
 	if (id >= 1 && id < SM_SLOTS)
 	{
 		g_proto[id] = 0;
@@ -1212,6 +1228,11 @@ w_note(id, level, const text[])
 
 own_action(id, const action[], ent)
 {
+	if (equal(action, "near", 4))
+	{
+		near_order(id, str_to_num(action[4]));
+		return;
+	}
 	if (equal(action, "close"))
 	{
 		if (g_mode[id] == MODE_TAB)
@@ -1961,6 +1982,10 @@ public st_menu_ctx(id, ent, kind)
 		{
 			vehicle_rows(id, ent, side);
 		}
+		case ST_CTX_NEARBY:
+		{
+			near_rows(id);
+		}
 		case ST_CTX_ZONE:
 		{
 			if (cmdr)
@@ -2562,6 +2587,188 @@ ctx_refresh(id)
 	if (!ctx_send(id, false))
 	{
 		ctx_close(id, CTXC_SERVER);
+	}
+}
+
+/* ---- NEARBY AI: orders to the side's own bots and soldiers near a player, on a key of its own (st_nearby) ------------- */
+
+/// st_nearby / say .ai: the NEARBY AI menu, on foot or from a vehicle's seat; the same again closes it.
+public cmd_nearby(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!human(id) || !is_user_alive(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new side = st_side(id);
+	if (side != 1 && side != 2)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (g_mode[id] == MODE_CTX && g_ctx_kind[id] == ST_CTX_NEARBY)
+	{
+		ctx_close(id, CTXC_DONE);
+		return PLUGIN_HANDLED;
+	}
+	if (g_mode[id] == MODE_CTX)
+	{
+		ctx_close(id, CTXC_SERVER);
+	}
+	ctx_open(id, ST_CTX_NEARBY, 0, 0);
+	return PLUGIN_HANDLED;
+}
+
+/// The vehicle of his side he means: the one he sits in, else the one he looks at, else the nearest within 260 units.
+near_vehicle(id)
+{
+	if (!g_have_veh)
+	{
+		return 0;
+	}
+	new seat, ent = st_vehicle_seat(id, seat);
+	if (ent)
+	{
+		return ent;
+	}
+	new body;
+	get_user_aiming(id, ent, body, 512);
+	if (ent > g_maxplayers && pev_valid(ent) && st_vehicle_of(ent) && pev(ent, pev_team) == st_side(id))
+	{
+		return ent;
+	}
+	new list[32], n = st_vehicle_list(st_side(id), list, sizeof list);
+	new best = 0, Float:bestd = 260.0, Float:me[3], Float:at[3];
+	pev(id, pev_origin, me);
+	for (new i = 0; i < n; i++)
+	{
+		pev(list[i], pev_origin, at);
+		new Float:d = get_distance_f(me, at);
+		if (d < bestd)
+		{
+			bestd = d;
+			best = list[i];
+		}
+	}
+	return best;
+}
+
+/// The free seats behind the wheel of a vehicle, -1 for none there.
+near_free_seats(ent)
+{
+	new h = ent ? st_vehicle_of(ent) : 0;
+	new vent, type, side, bool:alive, crew, Float:hp, Float:maxhp;
+	if (!h || !st_vehicle_info(h, vent, type, side, alive, crew, hp, maxhp) || !alive || type < 1 || type >= sizeof g_seats)
+	{
+		return -1;
+	}
+	new n = 0;
+	for (new s = 2; s <= g_seats[type]; s++)
+	{
+		if (!(crew & (1 << (s - 1))))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// The menu's head and rows (st_menu_ctx).
+near_rows(id)
+{
+	if (!g_have_near)
+	{
+		add_row(g_self, 0, "Nearby AI", "Not on this server", "", "", -1);
+		return;
+	}
+	new mine = 0, bots = 0;
+	new count = st_near_count(id, mine, bots);
+	new soldiers = max(count - bots, 0);
+	if (count > 0)
+	{
+		formatex(g_title, charsmax(g_title), "NEARBY AI");
+		formatex(g_sub, charsmax(g_sub), "%d soldier%s, %d bot%s", soldiers, soldiers == 1 ? "" : "s", bots, bots == 1 ? "" : "s");
+	}
+	else
+	{
+		copy(g_title, charsmax(g_title), "NEARBY AI");
+		copy(g_sub, charsmax(g_sub), "nobody near would come");
+	}
+
+	new veh = near_vehicle(id), free = near_free_seats(veh);
+	new note[SM_NOTE], bool:some = count > 0 || mine > 0;
+	if (free > 0)
+	{
+		formatex(note, charsmax(note), count > 0 ? "free seats: %d" : "nobody near", free);
+	}
+	else
+	{
+		copy(note, charsmax(note), free == 0 ? "no free seat" : "no vehicle of yours near");
+	}
+	add_row(g_self, (free > 0 && count > 0) ? STM_ON : 0, "Get in my vehicle", note, "", "near5", -1);
+	add_row(g_self, some ? STM_ON : 0, "Follow me", some ? "" : "nobody near", "", "near1", -1);
+	add_row(g_self, some ? STM_ON : 0, "Hold here", some ? "" : "nobody near", "", "near2", -1);
+	add_row(g_self, some ? STM_ON : 0, "Attack what I look at", some ? "" : "nobody near", "", "near3", -1);
+	add_row(g_self, some ? STM_ON : 0, "Help build", some ? "nearest unfinished" : "nobody near", "", "near4", -1);
+	add_row(g_self, veh ? STM_ON : 0, "All out of my vehicle", veh ? "" : "no vehicle of yours near", "", "near6", -1);
+	add_row(g_self, mine > 0 ? STM_ON : 0, "Back to the commander", mine > 0 ? "" : "none follows you", "", "near7", -1);
+}
+
+/// A row chosen: the order, then one line that says who takes it or why nobody does.
+near_order(id, what)
+{
+	new why[96], bots = 0;
+	new n = (g_have_near && what >= 1 && what <= 7) ? st_near_order(id, what, why, charsmax(why), bots) : 0;
+	ctx_close(id, CTXC_DONE);
+	if (n <= 0)
+	{
+		if (!why[0])
+		{
+			copy(why, charsmax(why), "Nobody near you can do that.");
+		}
+		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Nearby AI", "near", "%s", why);
+		return;
+	}
+	new soldiers = max(n - bots, 0), who[48], len = 0;
+	who[0] = EOS;
+	if (soldiers > 0)
+	{
+		len = formatex(who, charsmax(who), "%d soldier%s", soldiers, soldiers == 1 ? "" : "s");
+	}
+	if (bots > 0)
+	{
+		formatex(who[len], charsmax(who) - len, "%s%d bot%s", len ? ", " : "", bots, bots == 1 ? "" : "s");
+	}
+	static const does[][] = { "", "follow you", "hold here", "attack", "will help build", "are coming", "got out", "go back to the commander" };
+	static const one[][]  = { "", "follows you", "holds here", "attacks", "will help build", "is coming", "got out", "goes back to the commander" };
+	st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Nearby AI", "near", "%d %s: %s", n, n == 1 ? one[what] : does[what], who);
+}
+
+/// The first time a person sits in a vehicle with a free seat on a map: what calls the AI into it.
+public task_near_tell()
+{
+	if (!active() || !g_have_near || !g_have_veh)
+	{
+		return;
+	}
+	for (new id = 1; id <= g_maxplayers && id < SM_SLOTS; id++)
+	{
+		if (g_near_told[id] || !is_user_connected(id) || !is_user_alive(id) || is_user_bot(id))
+		{
+			continue;
+		}
+		new seat, ent = st_vehicle_seat(id, seat);
+		if (ent && near_free_seats(ent) > 0)
+		{
+			g_near_told[id] = true;
+			// a game of _h9stn 3 or more fills {key:..} with the player's own key (F4 without one); an older one gets the chat form
+			new v[8];
+			h9_uinfo_get(id, "_h9stn", v, charsmax(v));
+			st_notify(id, ST_NK_VEHICLE, ST_NF_PERSONAL, 0, "Nearby AI", "near", "%s: call nearby AI into your vehicle.",
+				str_to_num(v) >= 3 ? "{key:st_nearby|say .ai}" : "say .ai");
+		}
 	}
 }
 

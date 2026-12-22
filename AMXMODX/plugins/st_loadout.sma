@@ -163,6 +163,13 @@ new g_cc_was = -1;                        // tsm_classchange as it was before th
 
 new bool:g_have_supply = true;
 
+/// Respawns are paid with supplies (st_supply is on): a refusal is for want of them, not of credits.
+bool:supply_on(h)
+{
+	new amount = 0, cap = 0;
+	return g_have_supply && st_supply_barracks(h, amount, cap) != 0;
+}
+
 /// "12 of 30 supplies" at a barracks spawn point; "" while st_supply is off.
 supply_note(h, out[], len)
 {
@@ -573,7 +580,7 @@ player_in(id)
 	load_kit(id);
 }
 
-/// The stored kits: "v1:<last class>:<32 digits, the option of each slot of classes 1 to 8>".
+/// The stored kits: "v2:<last class>:<32 digits, the option of each slot of classes 1 to 8>"; a "v1" one is read as the same weapons (St_KitFromV1).
 load_kit(id)
 {
 	if (g_vault == INVALID_HANDLE || !g_key[id][0])
@@ -585,7 +592,8 @@ load_kit(id)
 	{
 		return;
 	}
-	if (!equal(data, "v1:", 3) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
+	new bool:v1 = equal(data, "v1:", 3) != 0;
+	if ((!v1 && !equal(data, "v2:", 3)) || data[4] != ':' || strlen(data) < 5 + ST_KIT_CLASSES * ST_SLOT_COUNT)
 	{
 		return;
 	}
@@ -596,6 +604,10 @@ load_kit(id)
 		for (new s = 1; s <= ST_SLOT_COUNT; s++)
 		{
 			new d = data[p++] - '0';
+			if (v1)
+			{
+				d = St_KitFromV1(c, s, d);
+			}
 			g_want[id][c][s] = (d >= 0 && d < ST_KIT_MAXOPT) ? d : 0;
 		}
 	}
@@ -608,7 +620,7 @@ save_kit(id)
 		return;
 	}
 	new data[64], p;
-	p = formatex(data, charsmax(data), "v1:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
+	p = formatex(data, charsmax(data), "v2:%d:", clamp(g_last_cls[id], 0, ST_KIT_CLASSES));
 	for (new c = 1; c <= ST_KIT_CLASSES; c++)
 	{
 		for (new s = 1; s <= ST_SLOT_COUNT; s++)
@@ -651,6 +663,10 @@ kit_row(id, cls, slot)
 	if (is_user_bot(id))
 	{
 		opt = (slot == ST_SLOT_ARMOUR) ? St_KitBest(cls, slot, mask) : 0;
+		if (slot == ST_SLOT_PRIMARY || slot == ST_SLOT_SECONDARY)
+		{
+			opt = St_KitBotPick(cls, slot, id, mask);
+		}
 		if (slot == ST_SLOT_GADGET && g_bot_shield[id])
 		{
 			opt = St_KitPick(cls, slot, St_KitGadgetOpt(cls, ST_GADGET_SHIELD), mask);
@@ -908,8 +924,25 @@ public task_armour(task)
 	{
 		apply_armour(id);
 		arm_shield(id, true);
+		give_mg42(id);
 		give_tools(id);
 	}
+}
+
+/*
+ * The Heavy's red laser MG42 (42): ts_matchmode's reading of a mode's loadout stops at the launcher (41) and drops it, so it is
+ * handed over here, a moment after the arm; the M60E3 stands in where the game has no MG42.
+ */
+give_mg42(id)
+{
+	new row = kit_row(id, player_class(id), ST_SLOT_PRIMARY);
+	if (row < 0 || St_KitWeapon(row, player_side(id)) != 42)
+	{
+		return;
+	}
+	new w = (cvar_exists("h9_mg42") && (!cvar_exists("h9_customweapons") || get_cvar_num("h9_customweapons"))) ? 42 : 32;
+	new cap = get_cvar_num("tsm_clip_max");
+	give_one(id, w, St_KitField(row, ST_KF_CLIPS), get_cvar_num("tsm_clip_bonus"), cap > 0 ? cap : 6, get_cvar_num("tsm_clip_sparepct"));
 }
 
 apply_armour(id)
@@ -1835,7 +1868,7 @@ show_main(id, time)
 		{
 			new list[ST_MAX_SPAWNS];
 			len += formatex(text[len], charsmax(text) - len, "\r%s^n^n",
-				st_spawn_list(side, list, ST_MAX_SPAWNS) > 0 ? "No credits for a respawn: you wait" : "No barracks: respawn blocked");
+				st_spawn_list(side, list, ST_MAX_SPAWNS) > 0 ? (supply_on(list[0]) ? "No supplies for a respawn: you wait" : "No credits for a respawn: you wait") : "No barracks: respawn blocked");
 		}
 		else
 		{
@@ -2760,7 +2793,7 @@ menu_kit(id)
 		new list[ST_MAX_SPAWNS];
 		if (side >= 1 && phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY && !st_can_respawn(side))
 		{
-			copy(why, charsmax(why), st_spawn_list(side, list, ST_MAX_SPAWNS) > 0 ? "waiting for credits" : "blocked: no barracks");
+			copy(why, charsmax(why), st_spawn_list(side, list, ST_MAX_SPAWNS) > 0 ? (supply_on(list[0]) ? "waiting for supplies" : "waiting for credits") : "blocked: no barracks");
 		}
 		else
 		{
@@ -2823,6 +2856,10 @@ menu_options(id, slot)
 		if (!open)
 		{
 			formatex(note, charsmax(note), "Needs %s", g_res_name[St_KitField(row, ST_KF_NEED)]);
+			if (strlen(note) > 23)   // a row's value holds 23 characters (st_menu)
+			{
+				copy(note, charsmax(note), St_KitField(row, ST_KF_NEED) == 3 ? "Needs Armour Rockets" : "Needs research");
+			}
 			formatex(tip, charsmax(tip), "Opens when your side finishes %s research at its Lab.", g_res_name[St_KitField(row, ST_KF_NEED)]);
 		}
 		else
@@ -3019,7 +3056,13 @@ send_respawn(id)
 	new phase = st_phase(), m = g_killer[id] ? g_kill_m[id] : -1;
 	engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{0.0, 0.0, 0.0}, id);
 	write_byte(KIT_OP_SPAWN);
-	write_byte((phase == ST_PHASE_PLAY && !st_can_respawn(side)) ? 1 : 0);
+	// 1: no respawn; 2 on top: for want of supplies (the client's screen says which)
+	new blocked = (phase == ST_PHASE_PLAY && !st_can_respawn(side)) ? 1 : 0, at[ST_MAX_SPAWNS];
+	if (blocked && st_spawn_list(side, at, ST_MAX_SPAWNS) > 0 && supply_on(at[0]))
+	{
+		blocked |= 2;
+	}
+	write_byte(blocked);
 	write_byte(g_last_pick[id]);
 	write_byte(cls);
 	write_byte(g_killer[id]);

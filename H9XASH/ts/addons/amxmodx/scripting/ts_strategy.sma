@@ -4495,7 +4495,7 @@ hud_tick(Float:now)
 		}
 		if (!g_resp_open[s] && g_phase == ST_PHASE_PLAY)
 		{
-			len += formatex(text[len], charsmax(text) - len, barracks_ready(s) ? "^nNO CREDITS FOR A RESPAWN -- NOBODY RESPAWNS" : "^nNO BARRACKS -- NOBODY RESPAWNS");
+			len += formatex(text[len], charsmax(text) - len, !barracks_ready(s) ? "^nNO BARRACKS -- NOBODY RESPAWNS" : !barracks_supplied(s) ? "^nNO SUPPLIES: NOBODY RESPAWNS" : "^nNO CREDITS FOR A RESPAWN -- NOBODY RESPAWNS");
 		}
 		for (new t = 1; t <= 2; t++)
 		{
@@ -4896,6 +4896,8 @@ bool:note_status(id, s, Float:now)
 	write_byte(clamp(get_pcvar_num(g_cv_resp_wave), 0, 255));
 	write_byte(clamp(waiting, 0, 255));
 	write_string("");   // once the names of who waits: the owner wants the number alone
+	// 1: nobody respawns for want of supplies, not of credits (the client's banner says which)
+	write_byte((g_phase == ST_PHASE_PLAY && !g_resp_open[s] && barracks_ready(s) && !barracks_supplied(s)) ? 1 : 0);
 	message_end();
 	return true;
 }

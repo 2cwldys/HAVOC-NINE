@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_supply.inc"), "latin1").replace(/\r\n/g, "\n")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(\d+)/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (\w+)/gm, "function $1").replace(/\bnew /g, "let ").replace(/bool:/g, "").replace(/return ([^;\n]*\/[^;\n]*);/g, "return Math.trunc($1);").replace(/= ([^;\n]*\/[^;\n]*);/g, "= Math.trunc($1);");
-const [made, move, claim, load, score, homeCap, fromDepot, drop, crates, share, bits, body] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore, St_SupplyHomeCap, St_SupplyFromDepot, St_SupplyDrop, St_SupplyCrateCount, St_SupplyCrateShare, St_SupplyBits, St_SupplyCrateBody];")();
+const [made, move, claim, load, score, homeCap, fromDepot, drop, crates, share, bits, body, hand, hungry, keeps] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore, St_SupplyHomeCap, St_SupplyFromDepot, St_SupplyDrop, St_SupplyCrateCount, St_SupplyCrateShare, St_SupplyBits, St_SupplyCrateBody, St_SupplyHandCount, St_SupplyDepotHungry, St_SupplyDepotKeeps];")();
 
 test("the home base makes supplies by the minute, faster with zones", () => {
   assert.equal(made(60000, 12, 0, 10), 1200);
@@ -84,4 +84,27 @@ test("a place's bits: depot, low at a fifth, empty, makes none", () => {
   assert.equal(bits(false, 7, 30, false), 0);
   assert.equal(bits(true, 0, 200, false), 5);
   assert.equal(bits(true, 0, 200, true), 13);
+});
+
+test("a truck unloaded by hand: the whole load in crates of up to 20, at most three, never more than there is room for", () => {
+  assert.equal(hand(0, 12), 0);
+  assert.equal(hand(60, 0), 0, "no room on the ground: nothing is put down");
+  assert.deepEqual([1, 20, 21, 40, 41, 60, 200].map((l) => hand(l, 12)), [1, 1, 2, 2, 3, 3, 3]);
+  assert.equal(hand(60, 1), 1);
+  for (const [load, room] of [[1, 12], [42, 12], [60, 1], [200, 2]]) {
+    const n = hand(load, room);
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += share(load, n, i);
+    assert.equal(sum, load, "nothing vanishes");
+  }
+});
+
+test("a far depot is fed when it runs down faster than it makes, and is not loaded from until half full", () => {
+  assert.equal(hungry(50, 200, 40, 12), true, "40 used in 180 s against 36 made");
+  assert.equal(hungry(50, 200, 36, 12), false);
+  assert.equal(hungry(100, 200, 90, 12), false, "half full");
+  assert.equal(hungry(-1, 200, 90, 12), false, "a depot in the home base keeps no stock");
+  assert.equal(keeps(99, 200, 10), true);
+  assert.equal(keeps(100, 200, 10), false);
+  assert.equal(keeps(10, 200, 0), false, "home empty: what is there may be taken");
 });

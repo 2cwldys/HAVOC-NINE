@@ -126,6 +126,33 @@ stock St_SupplyCrateShare(amount, n, i)
 	return amount / n + ((i < amount % n) ? 1 : 0);
 }
 
+/// Crates a lorry's whole load is put down in by hand: up to 20 in each, at most 3 and never more than there is room for. 0: nothing, or no room.
+stock St_SupplyHandCount(load, room)
+{
+	if (load <= 0 || room <= 0)
+	{
+		return 0;
+	}
+	new n = (load + 19) / 20;
+	if (n > 3)
+	{
+		n = 3;
+	}
+	return (n > room) ? room : n;
+}
+
+/// A depot far from home that wants feeding: under half full and used faster (used in the last 180 s) than it makes (rate a minute).
+stock bool:St_SupplyDepotHungry(amount, cap, used, rate)
+{
+	return amount >= 0 && amount * 2 < cap && used > rate * 3;
+}
+
+/// Whether a depot is left out as a place to load at: under half full while home has stock, so a truck never takes back what was just brought.
+stock bool:St_SupplyDepotKeeps(amount, cap, home)
+{
+	return amount * 2 < cap && home > 0;
+}
+
 /// The crate model's body for what it holds: 0 small (up to 5), 1 medium (up to 10), 2 large.
 stock St_SupplyCrateBody(amount)
 {
