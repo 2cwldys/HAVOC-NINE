@@ -329,7 +329,7 @@ look_foes(side)
 	g_foes = 0;
 	for (new p = 1; p <= g_maxplayers && g_foes < DU_FOES; p++)
 	{
-		if (is_user_connected(p) && is_user_alive(p) && st_side(p) == 3 - side && st_side_sees(side, p))
+		if (is_user_connected(p) && is_user_alive(p) && St_IsFoe(side, st_side(p)) && st_side_sees(side, p))
 		{
 			pev(p, pev_origin, g_foe[g_foes++]);
 		}
@@ -738,7 +738,7 @@ towers_near(side, const Float:at[3])
 	for (new b = st_building_max(); b >= 1; b--)
 	{
 		new bs, ent, kind, bool:alive, bool:ready;
-		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == 3 - side && (kind == ST_BLD_MG_TOWER || kind == ST_BLD_SENTRY) && pev_valid(ent)
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && St_IsFoe(side, bs) && (kind == ST_BLD_MG_TOWER || kind == ST_BLD_SENTRY) && pev_valid(ent)
 			&& st_side_knows_building(side, b))
 		{
 			pev(ent, pev_origin, o);
@@ -773,7 +773,7 @@ find_place(e, side, Float:now)
 		{
 			continue;
 		}
-		new s = St_ScoutWorth(age, floatround(flat(o, g_place[i])), foes_near(g_place[i]), towers_near(side, g_place[i]), owner == 3 - side, at_it(i, ST_DUTY_SCOUT));
+		new s = St_ScoutWorth(age, floatround(flat(o, g_place[i])), foes_near(g_place[i]), towers_near(side, g_place[i]), St_IsFoe(side, owner), at_it(i, ST_DUTY_SCOUT));
 		if (s > bests)
 		{
 			best = i;
@@ -969,7 +969,7 @@ sightings(side, Float:now)
 	for (new h = 1; h <= ST_VEH_MAX; h++)
 	{
 		new ent, type, vs, bool:alive, crew, Float:hp, Float:most, Float:o[3];
-		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && vs == 3 - side && type != ST_VEH_HELI && type != ST_VEH_GUNSHIP
+		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && St_IsFoe(side, vs) && type != ST_VEH_HELI && type != ST_VEH_GUNSHIP
 			&& pev_valid(ent) && st_side_sees_vehicle(side, h))
 		{
 			pev(ent, pev_origin, o);
@@ -1595,7 +1595,7 @@ sight_count(side, Float:now)
 	for (new b = st_building_max(); b >= 1; b--)
 	{
 		new bs, ent, kind, bool:alive, bool:ready;
-		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == 3 - side)
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && St_IsFoe(side, bs))
 		{
 			g_known_of[side]++;
 			g_known[side] += st_side_knows_building(side, b) ? 1 : 0;
