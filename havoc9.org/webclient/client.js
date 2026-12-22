@@ -321,7 +321,7 @@
       printErr: note,
       locateFile: (name) => new URL(name, engineBase).href,
       net: relayNet(settings.relay),
-      video: pageVideo(() => config.FS, () => menuVideo && menuVideo.name),
+      video: pageVideo(() => config.FS, () => menuVideo && menuVideo.path),
       motd: motdOverlay(),
       travel: travelReach(),
       avatar: avatarFeed(),
@@ -561,11 +561,38 @@
   // complete JPEG pictures, which the browser decodes itself. Any other AVI is refused and the menu
   // keeps its colour background (the packer re-encodes such a menu video to MJPEG when it can).
   // open(path) answers { handle, width, height }, frame() writes the picture due now into the engine's
-  // memory as RGBA when it is a new one, and the menu's video loops at the AVI's own frame rate; any other video (the startup
-  // intro, ts_intro.avi) plays once, and frame() answers -1 when it is over so the engine goes on to the menu.
-  function pageVideo(fs, menuName) {
+  // memory as RGBA when it is a new one, and the menu's video loops at the AVI's own frame rate. A startup video (one that
+  // media/StartupVids.txt names: ts_intro.avi) plays once, and frame() answers -1 when it is over so the engine goes on to the menu.
+  // Every other video is the menu's. It is the one the page picked, whatever name the menu asks for: the menu opens its video on its
+  // first frame, before userconfig.cfg's "wait 4" lets menu_bg_video_resolved.cfg name the pick, so it asks for its default or the last
+  // visit's. It must never end: the menu draws nothing behind its texts for a video that is over, and they pile up on the last picture.
+  function pageVideo(fs, menuPath) {
     const videos = new Map();
     let next = 1;
+    const AHEAD = 6; // pictures decoded ahead of the one due; a 1280 x 720 one is 3.7 MB
+
+    function startupVideos() {
+      try {
+        const text = fs().readFile("/" + settings.gamedir + "/media/StartupVids.txt", { encoding: "utf8" });
+        return text.toLowerCase().split(/\s+/).filter(Boolean).map((n) => n.split(/[\\/]/).pop());
+      } catch (e) {
+        return [];
+      }
+    }
+
+    // Decodes picture i once; until it is here the menu keeps the one before it.
+    function decode(v, i) {
+      if (v.pictures.has(i)) return;
+      v.pictures.set(i, null);
+      const [at, size] = v.frames[i];
+      createImageBitmap(new Blob([v.bytes.subarray(at, at + size)], { type: "image/jpeg" })).then((p) => {
+        if (v.closed || !v.pictures.has(i)) p.close();
+        else v.pictures.set(i, p);
+      }).catch((e) => {
+        if (!v.failed) note("page: " + v.path + ": a frame could not be decoded: " + e.message);
+        v.failed = true;
+      });
+    }
 
     function readAvi(b) {
       const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -593,61 +620,77 @@
 
     return {
       open(path) {
-        let bytes;
-        try {
-          bytes = fs().readFile(path[0] === "/" ? path : "/" + path);
-        } catch (e) {
+        const loop = !startupVideos().includes(path.split("/").pop().toLowerCase());
+        const read = (p) => {
+          try {
+            const bytes = fs().readFile(p[0] === "/" ? p : "/" + p);
+            const avi = readAvi(bytes);
+            if (avi && avi.frames.length && avi.width > 0 && avi.height > 0) return { bytes, avi, path: p };
+          } catch (e) {
+            return null;
+          }
+          note("page: " + p + " is not a Motion-JPEG AVI");
+          return null;
+        };
+        const picked = loop && menuPath ? menuPath() : null;
+        const got = (picked && read(picked)) || read(path);
+        if (!got) {
+          if (loop) note("page: no menu video; the menu keeps its colour background");
           return null;
         }
-        const avi = readAvi(bytes);
-        if (!avi || !avi.frames.length || avi.width <= 0 || avi.height <= 0) {
-          note("page: " + path + " is not a Motion-JPEG AVI; the menu keeps its colour background");
-          return null;
-        }
-        const wanted = String(menuName ? menuName() || "" : "").toLowerCase();
-        const loop = wanted !== "" && path.split("/").pop().toLowerCase() === wanted.split("/").pop();
-        const v = { count: avi.frames.length, frameMs: avi.frameUs / 1000, pictures: null, rgba: [], start: 0, last: -1, ctx: null, closed: false, loop };
-        Promise.all(avi.frames.map(([at, size]) => createImageBitmap(new Blob([bytes.subarray(at, at + size)], { type: "image/jpeg" }))))
-          .then((pictures) => {
-            if (v.closed) pictures.forEach((p) => p.close());
-            else v.pictures = pictures;
-          })
-          .catch((e) => note("page: " + path + ": a frame could not be decoded: " + e.message));
+        const { bytes, avi } = got;
+        const v = { path: got.path, bytes, frames: avi.frames, count: avi.frames.length, frameMs: avi.frameUs / 1000, pictures: new Map(), start: 0, last: -1, ctx: null, black: false, closed: false, failed: false, loop };
+        for (let i = 0; i < Math.min(AHEAD, v.count); i++) decode(v, i);
         const handle = next++;
         videos.set(handle, v);
         return { handle, width: avi.width, height: avi.height };
       },
       frame(handle, heap, dst, width, height) {
         const v = videos.get(handle);
-        if (!v || !v.pictures) return false;
+        if (!v) return false;
         const now = performance.now();
-        if (!v.start) v.start = now;
+        if (!v.ctx) {
+          const c = document.createElement("canvas");
+          c.width = width;
+          c.height = height;
+          v.ctx = c.getContext("2d", { willReadFrequently: true });
+        }
+        const put = () => {
+          heap.set(v.ctx.getImageData(0, 0, width, height).data, dst);
+          return true;
+        };
+        // until its first picture is here, or if none can be decoded, the menu has black behind it and not its own last frame
+        if (v.loop && v.last < 0 && !v.black && !v.pictures.get(0)) {
+          v.black = true;
+          v.ctx.fillRect(0, 0, width, height);
+          return put();
+        }
+        // the clock starts with the first picture
+        if (!v.start) {
+          if (!v.pictures.get(0) && !v.failed) return false;
+          v.start = now;
+        }
         const n = Math.floor((now - v.start) / v.frameMs);
         if (!v.loop && n >= v.count) return -1;
         const i = n % v.count;
-        if (i === v.last) return false;
-        v.last = i;
-        let px = v.rgba[i];
-        if (!px) {
-          if (!v.ctx) {
-            const c = document.createElement("canvas");
-            c.width = width;
-            c.height = height;
-            v.ctx = c.getContext("2d", { willReadFrequently: true });
-          }
-          v.ctx.drawImage(v.pictures[i], 0, 0, width, height);
-          px = v.ctx.getImageData(0, 0, width, height).data;
-          // a short video is kept decoded (H9's: 12 frames of 900 x 387, 17 MB); a long one is not
-          if (v.count * width * height * 4 <= 64 * 1048576) v.rgba[i] = px;
+        // the pictures due next are decoded, the ones gone by are let go
+        for (let k = 0; k < Math.min(AHEAD, v.count); k++) if (v.loop || i + k < v.count) decode(v, (i + k) % v.count);
+        for (const [k, p] of v.pictures) {
+          if ((k - i + v.count) % v.count < AHEAD) continue;
+          if (p) p.close();
+          v.pictures.delete(k);
         }
-        heap.set(px, dst);
-        return true;
+        const picture = v.pictures.get(i);
+        if (i === v.last || !picture) return false;
+        v.last = i;
+        v.ctx.drawImage(picture, 0, 0, width, height);
+        return put();
       },
       close(handle) {
         const v = videos.get(handle);
         if (!v) return;
         v.closed = true;
-        if (v.pictures) v.pictures.forEach((p) => p.close());
+        v.pictures.forEach((p) => p && p.close());
         videos.delete(handle);
       },
     };
