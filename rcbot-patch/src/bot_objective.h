@@ -32,7 +32,7 @@ namespace objplan
 	// M3 (CHANGE 31): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
 	// BK_TRUCK (stratKindState in bot.cpp)
 	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
-		BK_LAB = 10, BK_FACTORY = 13, BK_DEPOT = 14, BK_LAST = 14 };
+		BK_LAB = 10, BK_FACTORY = 13, BK_DEPOT = 14, BK_LAST = 20 };
 	enum : int { BS_FRAME = 0, BS_DONE = 1, BS_RAZING = 2, BS_WRECK = 3 };
 	constexpr int BUILDING_ID_BASE = 0x10000;       // a building's id: this and its edict index, apart from kind * 256 + number
 
@@ -197,6 +197,7 @@ namespace objplan
 		int bkind = 0;
 		int bstate = 0;
 		bool hurt = false;
+		int zblock = 0;           // the sides this building keeps out of a zone (st_zones' iuser4 on it: bit 1 side 1, bit 2 side 2)
 	};
 
 	struct Bot
@@ -613,6 +614,7 @@ namespace objplan
 	}
 
 	constexpr int ST_CLEAR_LEAST = 3;               // a zone's defenders are cleared by this many bots together, or by none
+	constexpr int ST_BLOCKERS_ATTACKED = 3;         // enemy buildings that keep the side out of a zone given attack posts at once
 	constexpr int ST_BARRACKS_ATTACKED = 2;         // enemy barracks given attack posts at once: the nearest the side's zones
 	constexpr int ST_DEFENDED_AT_ONCE = 2;          // own buildings under attack given defenders at once
 	constexpr int ST_BUILDERS = 2;                  // bots on one frame: a couple
@@ -810,6 +812,8 @@ namespace objplan
 		// the buildings
 		const Obj* barracks[64];
 		const Obj* hurt[64];
+		const Obj* blockers[64];
+		int nBlockers = 0;
 		const Obj* frames[64];
 		int nBarracks = 0;
 		int nHurt = 0;
@@ -828,6 +832,8 @@ namespace objplan
 					addDemand(d, n, o, R_ATTACK, 3 * sc, 0.6f);
 				else if (o.bkind == BK_BARRACKS && nBarracks < 64)
 					barracks[nBarracks++] = &o;
+				else if ((o.zblock & side) != 0 && nBlockers < 64)
+					blockers[nBlockers++] = &o;
 			}
 			else if (o.owner == side)
 			{
@@ -865,6 +871,21 @@ namespace objplan
 				addDemand(d, n, o, R_ATTACK, 2 * sc, o.bstate == BS_FRAME ? 1.0f : 0.8f);
 			}
 		}
+
+		// what keeps the side out of a zone, the nearest to the side's zones first (STRATEGY.txt 12.2)
+		std::sort(blockers, blockers + nBlockers, [&](const Obj* a, const Obj* b)
+			{
+				const float da = nearestHeld(objs, nObjs, side, a->x, a->y);
+				const float db = nearestHeld(objs, nObjs, side, b->x, b->y);
+
+				if (da != db)
+					return da < db;
+
+				return a->id < b->id;
+			});
+
+		for (int k = 0; k < nBlockers && k < ST_BLOCKERS_ATTACKED; k++)
+			addDemand(d, n, *blockers[k], R_ATTACK, sc, 0.9f);
 
 		// the truck first, then the lower id
 		std::sort(hurt, hurt + nHurt, [](const Obj* a, const Obj* b)

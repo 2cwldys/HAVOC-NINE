@@ -1398,6 +1398,18 @@ toolset v143, 531968 bytes, SHA256 61593C6E05258FAE9ED0111CE4C8E52346128614A4766
 rcbot-ts-friendly.patch applies to the twenty-eight patches' source and reverses cleanly from rcbot-patch\src.
 
 ===============================================================================
+CHANGE 34: STRATEGY -- WHAT KEEPS A SIDE OUT OF A ZONE, AND THE MAST (rcbot-ts-blockers.patch)
+===============================================================================
+
+    Obj::zblock, ST_BLOCKERS_ATTACKED, strategyDemands, BK_LAST (bot_objective.h); ObjAddBuilding, StratBuildingIsEnemy (bot.cpp)
+
+A side moves no zone while finished enemy buildings stand in it (docs\STRATEGY.txt 12.2); st_zones marks each such building's iuser4
+with the sides it keeps out. A bot without an order attacks up to 3 of them, the nearest to its side's zones first, barricades too.
+BK_LAST is 20 (was 14), so the Radar Mast (kind 15) is a target. Tested: test_bot_objective 193 checks, 0 failed; built (MetaMod
+Release, Win32, toolset v143, 536576 bytes, SHA256 39323F7B44FA3A86984922C6CF9B8683688344B8FF3560C9767B6D4C406428A7).
+Not seen in a game yet.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1433,14 +1445,15 @@ REBUILDING
     git apply rcbot-ts-vehicles.patch
     git apply rcbot-ts-drive.patch
     git apply rcbot-ts-friendly.patch
+    git apply rcbot-ts-blockers.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-nine together give, file for file, the source in src\;
+In this order. The thirty together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all twenty-nine applied to the working
+apply those to the working tree, without --index (all thirty applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all twenty-nine, CHANGE 33 included.
+the build of all thirty, CHANGE 34 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

@@ -684,7 +684,7 @@ namespace
 			return false;
 
 		if (objplan::isBarricade(iKind))
-			return bInTheWay && iOwner != iSide;
+			return (bInTheWay || (pEnt->v.iuser4 & iSide) != 0) && iOwner != iSide;   // or it keeps the side out of a zone
 
 		return (iOwner == 1 || iOwner == 2) && iOwner != iSide;
 	}
@@ -1177,7 +1177,9 @@ namespace
 
 		const bool bHurt = iState == objplan::BS_DONE && !objplan::isBarricade(iKind) && StratBuildingHurt(pEnt, fNow);
 
-		if (iKind != objplan::BK_TRUCK && iKind != objplan::BK_BARRACKS && iState != objplan::BS_FRAME && !bHurt)
+		const int iBlocks = iKind != objplan::BK_TRUCK ? (v.iuser4 & 3) : 0;   // (on the truck iuser4 is who may drive it)
+
+		if (iKind != objplan::BK_TRUCK && iKind != objplan::BK_BARRACKS && iState != objplan::BS_FRAME && !bHurt && iBlocks == 0)
 			return;
 
 		if (g_Obj.nRows >= OBJ_MAX_ROWS)
@@ -1201,6 +1203,7 @@ namespace
 		o.bkind = iKind;
 		o.bstate = iState;
 		o.hurt = bHurt;
+		o.zblock = iBlocks;
 
 		g_Obj.iEdict[iRow] = iIndex;
 		ObjFillBuildingWaypoints(iRow, pEnt);

@@ -698,6 +698,19 @@ static Order order(int slot, int side, int kind, int serial, float x = 0.0f, flo
 	return o;
 }
 
+static void blockerCases()
+{	// STRATEGY.txt 12.2: an enemy building that keeps the side out of a zone is attacked, a barricade too; one that does not is left
+	Obj tower = building(1, 2, BK_TOWER, BS_DONE, 3000, 0);
+	Obj wall = building(2, 2, BK_SANDBAGS, BS_DONE, 3200, 0);
+	Obj far_ = building(3, 2, BK_REFINERY, BS_DONE, 9000, 0);
+	tower.zblock = 1;
+	wall.zblock = 1;
+	auto out = run(MODE_STRATEGY, { lzone(1, 1, 0, 0, 3), tower, wall, far_ }, bots(1, std::vector<float>(8, 0.0f)), noFree());
+	CHECK(countRoleObj(out, R_ATTACK, tower.id) > 0);
+	CHECK(countRoleObj(out, R_ATTACK, wall.id) > 0);
+	CHECK(countRoleObj(out, R_ATTACK, far_.id) == 0);
+}
+
 static void orderCases()
 {
 	{   // the defended zone the links join to the side is cleared, though another is nearer the side's own
@@ -862,7 +875,7 @@ static void vehicleCases()
 	CHECK(!vehUseSecond(VT_TANK, SR_GUNNER, VTK_VEHICLE));
 	CHECK(!vehUseSecond(VT_APC, SR_GUNNER, VTK_INFANTRY));
 	// the factory and the depot are buildings of the plan; the truck stays kind 1
-	CHECK(BK_LAST == 14 && BK_FACTORY == 13 && BK_DEPOT == 14 && !isBarricade(BK_FACTORY));
+	CHECK(BK_LAST == 20 && BK_FACTORY == 13 && BK_DEPOT == 14 && !isBarricade(BK_FACTORY));
 	{
 		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_FACTORY, BS_FRAME, 600, 0) };
 		std::vector<Bot> bs = bots(1, std::vector<float>(8, 100.0f));
@@ -881,6 +894,7 @@ int main()
 	validityCases();
 	strategyCases();
 	orderCases();
+	blockerCases();
 	vehicleCases();
 	timing();
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
