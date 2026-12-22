@@ -27,7 +27,7 @@ const { add, sub, mul } = K.solids, flat = { lamp }, rays = draft ? 6 : 28, fact
 }
 {
   // the right fist is where the MP5K's pistol grip is in its p_ model: the tube's grip goes into it, the tube over the shoulder
-  const P = { scale: 0.95, yaw: 2, pitch: 0, roll: 0, off: [0, -1.2, 0.3], neck: 1.6, ...env("LR_P") }, NECK = P.neck;
+  const P = { scale: 0.95, yaw: 2, pitch: 0, roll: 0, off: [0, -1.2, 0.3], neck: 2.8, ...env("LR_P") }, NECK = P.neck;
   const shape = pictured(launcher({ low: true, neck: NECK }), { size: 384, from: 9, cache: join(src, "layout_low.json"), colour: colourOf, flat, rays, reach: 3 });
   const pSrc = readFileSync(new URL("p_mp5k.mdl", GAME)), info = K.readMdl(pSrc), hand = info.bones.indexOf("Bip01 DX Mano"), inv = K.inverse34(K.posed(pSrc, { seq: 0, frame: 0 }).pose[hand]);
   const boxOf = (s) => { const x = K.posed(s, { seq: 0, frame: 0 }).tris.filter((t) => !K.HANDS.test(t.tex?.name ?? "")).flatMap((t) => t.c.map((c) => c.p)); return [0, 1, 2].map((a) => [Math.min(...x.map((p) => p[a])), Math.max(...x.map((p) => p[a]))]); };

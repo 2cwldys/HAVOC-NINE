@@ -1,0 +1,12 @@
+// The launcher in the soldiers' hands, one picture a pose, for the owner's before/after sheet.   node pose_sheet.mjs <folder> <p_ model before>
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs"; import { fileURLToPath } from "node:url"; import { join } from "node:path";
+import { K } from "../../satchel/build/lib.mjs"; import { playerOf } from "../../satchel/build/hands3.mjs"; import { stand, AIM } from "./pose.mjs"; import { heavyLock } from "../../../export-map/heavy.mjs";
+heavyLock("light rocket launcher pose pictures");
+const [out, old] = process.argv.slice(2), here = (p) => fileURLToPath(new URL(p, import.meta.url)); mkdirSync(out, { recursive: true });
+const now = readFileSync(here("../ts/models/h9/p_lightrocket.mdl")), was = readFileSync(old), heavy = readFileSync(here("../../../H9XASH/ts/models/h9/p_mechrocket.mdl"));
+const HIP = { seq: "aim_twohanded", legs: "idle_twohanded" }, LOW = { seq: "idle_twohanded", legs: "idle_twohanded" }, CROUCH = { seq: "crouch_aim_twohanded", legs: "crouch_idle" };
+const shot = (name, who, p, o, yaw, z = 0) => { const tris = stand(playerOf(who), p, { skin: /^ins/.test(who) ? 2 : 1, ...o }).map((t) => ({ ...t, c: t.c.map((c) => ({ ...c, p: [c.p[0], c.p[1], c.p[2] + z] })) })); writeFileSync(join(out, `${name}.png`), (({ width, height, rgba }) => K.png(width, height, rgba))(K.render(null, { view: "orbit", yaw, pitch: 8, tris, width: 900, height: 1080, zoom: 1.28, target: [3, 0, -3], background: [104, 100, 96], samples: 2 }))); };
+for (const [n, y] of [["front", 40], ["left", 90], ["right", 270], ["back", 215]]) { shot(`rep_before_${n}`, "RepuHeavy", was, HIP, y); shot(`rep_after_${n}`, "RepuHeavy", now, AIM, y); shot(`ins_before_${n}`, "ins_proletarian_red", was, HIP, y); shot(`ins_after_${n}`, "ins_proletarian_red", now, AIM, y); shot(`fem_after_${n}`, "repuheavy_fem_pack", now, AIM, y); shot(`pack_after_${n}`, "RepuHeavy_pack", now, AIM, y); }
+for (const [who, k] of [["RepuHeavy", "rep"], ["ins_proletarian_red", "ins"]]) { shot(`${k}_up`, who, now, { ...AIM, look: 45 }, 300); shot(`${k}_down`, who, now, { ...AIM, look: -45 }, 300); shot(`${k}_crouch`, who, now, CROUCH, 300); shot(`${k}_run`, who, now, { ...AIM, legs: "run2", step: 3 }, 300); shot(`${k}_low`, who, now, LOW, 300); }
+shot("rep_up_before", "RepuHeavy", was, { ...HIP, look: 45 }, 300); shot("rep_down_before", "RepuHeavy", was, { ...HIP, look: -45 }, 300);
+shot("heavy_before", "RepuHeavy", heavy, { ...HIP, skin: 0 }, 300); shot("heavy_after", "RepuHeavy", heavy, { ...AIM, skin: 0 }, 300);
