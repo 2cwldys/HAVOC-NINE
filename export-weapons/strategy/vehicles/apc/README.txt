@@ -37,7 +37,7 @@ Bones
 
 Bone controllers
   0  turret    ZR + RLOOP  -180 .. 180   SetController(0, yaw): 0 ahead, + to the left
-  1  gun       YR          10 .. -45     SetController(1, elevation): -10 .. +45, + up (written backwards: the engine turns the sign)
+  1  gun       YR          26 .. -45     SetController(1, elevation): -26 .. +45, + up (written backwards: the engine turns the sign)
   2  wheel_l1  ZR          -30 .. 30     SetController(2, steer) and SetController(3, steer) with the same value: + to the left.
   3  wheel_r1  ZR          -30 .. 30     Four controllers are all an entity has, so only the first axle steers.
 

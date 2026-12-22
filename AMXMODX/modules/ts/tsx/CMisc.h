@@ -23,14 +23,14 @@
 #define TSX_MAX_PLAYERS 128
 
 #define TSMAX_CUSTOMWPNS		5
-#define TSMAX_WEAPONS			52 + TSMAX_CUSTOMWPNS
+#define TSMAX_WEAPONS			53 + TSMAX_CUSTOMWPNS
 
 // The Specialists 3.0 weapon ids run 0 (kung fu) to 37; TSX adds the thrown knife, which is no game weapon, at 38.
 // H9's reTS has the PPSh-41 at 39, the laser rifle at 40, the Mech rocket launcher at 41, the red laser MG42 at 42, the
 // smart pistol at 43, the smart SMG at 44, the mining laser at 45, the held flashlight at 46 and Strategy's Sapper's Torch,
-// construction kit, medpack and sentry kit at 47 to 50, so no game weapon has the thrown knife's number. The stats keep every weapon's totals
-// in slot 0, so kung fu's own stats go in a slot of their own, after the game's weapons (51 since the sentry kit; 50 since the
-// medpack, 49 since Strategy's first two tools, 47 before them); the custom weapon slots follow it (52 to 56; 51 to 55 before the
+// construction kit, medpack, sentry kit and satchel at 47 to 51, so no game weapon has the thrown knife's number. The stats keep every weapon's totals
+// in slot 0, so kung fu's own stats go in a slot of their own, after the game's weapons (52 since the satchel; 50 since the
+// medpack, 49 since Strategy's first two tools, 47 before them); the custom weapon slots follow it (53 to 57; 51 to 55 before the
 // sentry kit: rank data kept by slot moves).
 #define TSWEAPON_KUNGFU			0
 #define TSWEAPON_TKNIFE			38
@@ -46,7 +46,8 @@
 #define TSWEAPON_BUILDKIT		48
 #define TSWEAPON_MEDPACK		49
 #define TSWEAPON_SENTRYKIT		50
-#define TSWEAPON_KUNGFU_STATS	51
+#define TSWEAPON_SATCHEL		51
+#define TSWEAPON_KUNGFU_STATS	52
 
 
 #if defined(_WIN32)

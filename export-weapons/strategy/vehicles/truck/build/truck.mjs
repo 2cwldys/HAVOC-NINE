@@ -43,11 +43,11 @@ const SEQS = [];
     frames: Array.from({ length: 6 }, (_, f) => frame({ gun: [[0, -1.6, -0.8, -0.3, 0, 0][f], 0, 0, 0, [0, -0.8, -0.4, 0, 0, 0][f], 0] })),
   });
 }
-// 0: the MG ring's yaw (wrapping, -180..180, + left); 1: the MG's elevation, -10 (down) .. +50 (up) as the code passes it;
+// 0: the MG ring's yaw (wrapping, -180..180, + left); 1: the MG's elevation, -30 (down) .. +50 (up) as the code passes it;
 // 2 and 3: the front wheels' steering, -30..30 (+ left), both set to the same value
 export const CONTROLLERS = [
   { bone: "turret", type: MOTION.ZR | MOTION.RLOOP, start: -180, end: 180, rest: 128, index: 0 },
-  { bone: "gun", type: MOTION.YR, start: 10, end: -50, rest: 43, index: 1 },
+  { bone: "gun", type: MOTION.YR, start: 30, end: -50, rest: 43, index: 1 },
   { bone: "wheel_l1", type: MOTION.ZR, start: -30, end: 30, rest: 128, index: 2 },
   { bone: "wheel_r1", type: MOTION.ZR, start: -30, end: 30, rest: 128, index: 3 },
 ];

@@ -62,8 +62,8 @@ Bones
 Bone controllers (as the truck's)
   0  turret    ZR + RLOOP  -180 .. 180   SetController(0, yaw): 0 ahead, + to the left; the ring, shield, gunner and MG clear the
                                          cage all the way round (smak_ring.png)
-  1  gun       YR          10 .. -50     SetController(1, elevation): -10 .. +50, + up (written backwards: the engine turns the sign).
-                                         At -10 it clears the cage all the way round; lower than that it does not
+  1  gun       YR          24 .. -50     SetController(1, elevation): -24 .. +50, + up (written backwards: the engine turns the sign).
+                                         mp.dll keeps it higher where the cage is under it (h9_vehicle_calc.h)
   2  wheel_l1  ZR          -32 .. 32     SetController(2, steer) and SetController(3, steer) with the same value: + to the left
   3  wheel_r1  ZR          -32 .. 32
 

@@ -99,7 +99,8 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	{0,0},
 	// H9: 46 the flashlight (no attachments): its item is ARP_Items' Flashlight, which tells it here (H9_FlashlightItem)
 	{0,0},
-	// H9: 47 to 50, Strategy's Sapper's Torch, construction kit, medpack and sentry kit: no item (they exist on h9_st_ maps alone, never in roleplay)
+	// H9: 47 to 51, Strategy's Sapper's Torch, construction kit, medpack, sentry kit and satchel: no item (they exist on h9_st_ maps alone, never in roleplay)
+	{0,0},
 	{0,0},
 	{0,0},
 	{0,0},
@@ -159,7 +160,8 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	0,//"sapperstorch" (H9: 47, Strategy's build tool, no rounds)
 	0,//"buildkit" (H9: 48, Strategy's construction kit, no rounds)
 	0,//"medpack" (H9: 49, Strategy's Medic tool, no rounds)
-	0//"sentrykit" (H9: 50, Strategy's, no rounds)
+	0,//"sentrykit" (H9: 50, Strategy's, no rounds)
+	0//"satchel" (H9: 51, Strategy's, no rounds)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -215,7 +217,8 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	0,//"sapperstorch" (H9: 47, no rounds)
 	0,//"buildkit" (H9: 48, no rounds)
 	0,//"medpack" (H9: 49, no rounds)
-	0//"sentrykit" (H9: 50, no rounds)
+	0,//"sentrykit" (H9: 50, no rounds)
+	0//"satchel" (H9: 51, no rounds)
 }
 
 new Handle:g_SqlHandle
@@ -383,7 +386,8 @@ public ARP_RegisterItems()
 		{"Mining Laser","Tool; Non-Restricted; Mining Cells. Breaks crystals; barely hurts anyone"},
 		// H9: the flashlight (46) has the item ARP_Items registers, "Flashlight" (H9_FlashlightItem): none here
 		{"",""},
-		// H9: Strategy's tools (47 to 50) are no items at all: st_loadout hands them out on h9_st_ maps
+		// H9: Strategy's tools (47 to 51) are no items at all: st_loadout hands them out on h9_st_ maps
+		{"",""},
 		{"",""},
 		{"",""},
 		{"",""},

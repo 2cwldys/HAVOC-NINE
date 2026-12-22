@@ -52,6 +52,7 @@ DAMAGE AND HEALTH RULES
 
  * Bullets do 10% to the APC, tanks, artillery, gunship and truck (st_vdmg_bullet_armour), and 50% to the buggy and the
    transport helicopter (st_vdmg_bullet_light). Explosions do full damage. The Mech takes 25% of every hit.
+ * A hit rings of metal, as on the Mech; you hear it to about 1,250 units.
  * A hit lands on the FACING it came from: within 45 degrees of the nose is the front, of the tail the rear, the rest the sides.
    Splash from within 30 degrees of straight above (artillery, the Lance, a roof grenade) hits the thin rear armour. A facing's
    plates take the damage until gone, then the hull. At 0 hull the vehicle is destroyed.
@@ -62,7 +63,7 @@ DAMAGE AND HEALTH RULES
  * SHELLS AND PEOPLE. Whom a tank's or artillery's shell or a rocket strikes and kills is blown apart, and three in four of those
    killed close beside a shell (h9_veh_shell_gib 1; the server's gore on).
  * RAMMING. Two vehicles closing faster than 120 units a second hurt each other by mass. Infantry in the path is pushed aside, and
-   over 90 units a second it is run over (a tank at 300 does about 210 damage).
+   over 120 units a second it is run over: 40 damage by a buggy at 200, 115 at 350, about 210 by a tank at 300. The body is thrown.
  * Friendly fire follows mp_friendlyfire. The enemy can never enter your vehicles (st_veh_steal 0).
  * REPAIR. The Sapper's Torch repairs the hull first, then the armour (25 hp a second, Engineers twice that). A depot repairs
    50 hp a second for free.

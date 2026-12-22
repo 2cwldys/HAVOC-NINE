@@ -90,7 +90,7 @@ The haze follows the limit by itself (VIEW_DISTANCE.txt).
 Off until they have been tested in a game:
   st_supply 1         supplies for respawns and vehicles (STRATEGY.txt 8.19); st_supply.amxx must be in the plugin list
   st_satchel 1        the satchel charge (8.23); st_antiveh.amxx must be in the plugin list
-  st_rocket_light 1   the light rocket launcher (8.23); also needs mp.dll's part
+  st_rocket_light 1   the light rocket launcher (8.23)
 
 
 8. TWO MAPCONFIGS

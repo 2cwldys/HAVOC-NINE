@@ -266,6 +266,8 @@ RADAR, MARKERS, DOTS AND PINGS
  * WORLD MARKERS. Each zone has a glow and an icon over its centre (letter, holder colour, a ring that fills as it is
    taken, a skull and count while defended). Each node has its own icon (free, yours, the enemy's, cut off, being built).
    cl_h9_st_markers: 1 glow and icons, 2 icons only, 0 off.
+ * NAME PLATES. Teammates and your side's vehicles carry a name and a health bar; aim at one for more. A star in your side's colour
+   stands over your commander, on the radar too. The enemy sees neither. cl_h9_st_plates 0 turns the plates off.
  * OBJECTIVE DOTS. Small coloured dots with a distance: your own order or the nearest commander mark; zones being taken or
    lost; buildings under attack; frames waiting to be built (Engineers); designator marks. At most 8 at once. The server
    sends every dot.

@@ -56,11 +56,11 @@ const SEQS = [];
     frames: LZ.map((z, f) => frame({ hull: [0, 0, z, 0, -0.25 * z, 0] })),
   });
 }
-// 0: the ring's yaw (wrapping, -180..180, + left); 1: the MG's elevation, -10 (down) .. +50 (up) as the code passes it (written
-// +10..-50 about y: the engine turns the sign); 2 and 3: the front wheels' steering, -32..32 (+ left), both set to the same value
+// 0: the ring's yaw (wrapping, -180..180, + left); 1: the MG's elevation, -24 (down) .. +50 (up) as the code passes it (written
+// +24..-50 about y: the engine turns the sign); 2 and 3: the front wheels' steering, -32..32 (+ left), both set to the same value
 export const CONTROLLERS = [
   { bone: "turret", type: MOTION.ZR | MOTION.RLOOP, start: -180, end: 180, rest: 128, index: 0 },
-  { bone: "gun", type: MOTION.YR, start: 10, end: -50, rest: 43, index: 1 },
+  { bone: "gun", type: MOTION.YR, start: 24, end: -50, rest: 43, index: 1 },
   { bone: "wheel_l1", type: MOTION.ZR, start: -32, end: 32, rest: 128, index: 2 },
   { bone: "wheel_r1", type: MOTION.ZR, start: -32, end: 32, rest: 128, index: 3 },
 ];

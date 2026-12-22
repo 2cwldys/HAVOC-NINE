@@ -190,9 +190,9 @@ def body():
     # the gunner's deck: a locker under a tread plate; the ring's stand on it
     dk = part("hull", "deck", "box")
     box(dk, -56, -14, -22, 22, FLOOR, DECK)
-    # sun shade: a scrap sheet over the driver's half of the roof
+    # sun shade: a scrap sheet hung under the driver's half of the roof, out of the MG's way
     rf = part("hull", "roof_sheet", "scrap")
-    slab(rf, [(MAIN_X + 1, 6, ROOF + 1.7), (23, 6, ROOF + 1.7), (23, 28.5, ROOF + 1.7), (MAIN_X + 1, 28.5, ROOF + 1.7)], (0, 0, 0.7))
+    slab(rf, [(MAIN_X + 1, 6, ROOF - 4.3), (23, 6, ROOF - 4.3), (23, 28.5, ROOF - 4.3), (MAIN_X + 1, 28.5, ROOF - 4.3)], (0, 0, 0.7))
     # the side armour plates on the door bars (thin: they tear), the mesh panels behind them, the jerry cans racked on those
     for s, tag in SIDES:
         sp = part("hull", f"skirt_side_{tag}", "skirt")

@@ -547,9 +547,10 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     His standing sentries stay his and stand on; they go down when he dies (st_sentry_with_owner).
   * IN THE HANDS (H9's reTS weapon 50, the sentry kit): who carries kits has them as a weapon of the tools' column on the
     weapon bar, the number on it is how many. Taking it in hand shows the ghost; the left click lowers one to the ground
-    and the next one comes up, or the weapon he held before when it was the last. .turret and the build window take it in
+    and the weapon he held before comes back, however many kits are left; with the last one gone the kit leaves the weapon
+    bar too. Asking for the next one while one is being lowered draws it. .turret and the build window take it in
     hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Not in a vehicle, a Mech or the
-    command view, where the ghost follows the cursor. A bot never holds it.
+    command view, where the ghost follows the cursor. A bot has no kits (st_sentry_bots 0): none can place one yet.
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
     stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
     kits left and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
@@ -853,6 +854,9 @@ guesses.
       - the gunner's own aim, within his sight;
       - a Marksman's or Recon's target designator mark (10.3);
       - the commander's attack mark, but only while the side has a Radar Mast.
+  * AN AI GUNNER takes a mark only when it is in range and nobody of his side, no vehicle and no building of it stands within
+    st_arty_radius + st_arty_spread + 50 (600) of it; a designator's mark goes first. He keeps a good mark, looks again once a
+    second, and holds his fire while there is none.
   * Each shell does st_arty_damage (300) with st_arty_radius (400). It flies on an arc for 3 to 6 seconds,
     and the side's next shell comes after st_arty_rate (6) seconds. A whistle is heard near the landing
     point 1.5 seconds before impact.
@@ -1080,7 +1084,8 @@ guesses.
     damage  0 whole, 1 damaged (under two thirds of its health), 2 heavily damaged (under a third), as the
             Mech's skins are picked (ts_mechwarrior);
     9       burnt out.
-  Under a third of its health it smokes and sparks at its fx points; under a fifth of its hull it burns.
+  Under two thirds of its health a thin smoke rises from its engine; under a third it smokes thickly and sparks at its fx points; under
+  a fifth of its hull it burns.
   A destroyed vehicle becomes its WRECK model (st_<v>_wreck.mdl: skin 0 burnt, 1..3 old and rusted, by
   colour). The skins are HAVOC 9's own art (made by script in Blender and SMAK).
 
@@ -1128,8 +1133,10 @@ guesses.
   from above on the rear), the facing's plates take it, then the hull. At hull 0: an explosion of 200
   within 300, everyone aboard killed (st_veh_crew_dies 0: put out), and the wreck for st_veh_wreck
   seconds. Ramming another vehicle (closing faster than 120) hurts both, by the other's mass; infantry in
-  the path is pushed aside, and over 90 a second run over: (speed - 90) / 100 x tons x 2.5 (a tank at 300:
-  210). Friendly fire follows mp_friendlyfire, as for players, whatever of the side fires: a player, an msscript soldier, another
+  the path is pushed aside, and over 120 a second run over: (speed - 120) / 2 x the cube root of (tons / 3), so the buggy does 40 at 200
+  and 115 at 350, a 10 t truck 134 at 300; from 20 t on at least (speed - 90) / 100 x tons x 2.5 (a tank at 300: 213). Whoever is hit
+  is thrown, the body stays whole, there is blood and a thud; the vehicle loses a little speed and, at 250 or more, a point of hull,
+  never below half. Friendly fire follows mp_friendlyfire, as for players, whatever of the side fires: a player, an msscript soldier, another
   vehicle, an AI gunner's MG or shell. With it 0 (the default) a side's own fire does nothing to its vehicles, and an AI gunner's shot
   nothing to its side's men (mp.dll change 97); the bots never take their own side's vehicles for enemies (rcbot CHANGE 33).
 
@@ -1140,7 +1147,8 @@ guesses.
   (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
   With a wall behind it the camera first climbs over the hull and comes closer; with no room at all the view is the seat's until there is.
   THE GUN'S SIGHT: from every gunner's seat the eye is behind the ring sight and tips with the gun, so the ring lies round the crosshair,
-  where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test).
+  where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test). A gun that cannot follow the look any farther (its highest,
+  lowest or widest angle) turns the sight red with GUN AT ITS LIMIT.
 
 8.10.3 The view, the client and prediction (client.dll: h9_vehicle_view.cpp, h9_vehicle_pred.cpp)
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
@@ -1787,6 +1795,9 @@ guesses.
   shots and smoke from the tank barrel when fired." The vehicles fire inside mp.dll (reTS h9_vehicle.cpp: FireMg, FireCannon), where
   no plugin sees a shot as an event; st_vfx reads and holds back the engine's temporary entities (register_message on SVC_TEMPENTITY)
   and draws over them. mp.dll is NOT changed. Strategy maps only (h9_st_): it precaches and hooks nothing elsewhere.
+  * HIT, a vehicle rings as the Mech does (mp.dll, CH9Vehicle::Clang): bullets, sentries' and towers' rounds and blades play one of
+    debris/metal1 to 5.wav on it, at most one each 0.09 s, heard to about 1,250 units; a wreck too. No concrete or other surface sound
+    plays over it (client.dll, ev_ts.cpp).
   * THE MECH'S M60 TRACER (ts_matchmode.sma, mech_gun_fx and turret_trail) is not a TE_TRACER: it is a bullet, an info_target in
     models/bullet.mdl, flown from the muzzle to where the round lands at 2000 units a second, with TE_BEAMFOLLOW on it using H9's
     own sprites/h9_bullet_trail.spr: life 1 (a tenth of a second, a ribbon about 200 units behind the bullet), width 2, a warm
@@ -1945,7 +1956,10 @@ guesses.
         unload there again until it has driven off.
       - Crates set down by hand lie st_supply_hand_secs (600); the AI drivers leave their own side's alone for st_supply_hand_wait
         (300). Nothing vanishes: with no room for another crate the load goes into the oldest ones.
-  * SENT TO THE GAMES (for the map and the list; client.dll must draw it): three ops of the message H9StRadar, only to a game whose
+  * ON THE MAP (client.dll, the full map and the MAP tab; own side only, only with st_supply 1): each place's stock beside its mark,
+    amber under a third, red and blinking when empty; the supply trucks with their load and where they go; the lost crates. On the
+    full map a list SUPPLIES / TRUCKS stands where the legend stood.
+  * SENT TO THE GAMES (for the map and the list): three ops of the message H9StRadar, only to a game whose
     _h9st is "12", only its own side's, at most once a second.
       11 SUPPLY     byte parts (1 first, 2 last), byte n (at most 18 a part), n x { short place (the building's handle as in BUILD,
                     0 the home stock), short amount, short cap, byte bits (1 depot, 2 low: a fifth or less, 4 empty, 8 makes none:
@@ -1980,13 +1994,14 @@ guesses.
     locks for st_aa_lock_time (the crew is warned as the lock grows) and fires a guided missile (st_aa_damage), then another
     every st_aa_tower_reload (8) seconds while it holds it.
 
-8.22 Tracks shot off (st_vehicles.amxx; mp.dll's half not built yet, so no track comes off today)
+8.22 Tracks shot off (st_vehicles.amxx, mp.dll)
   * A tracked vehicle loses a track only when that side's armour is 0, to shells, rockets, explosives, charges and mines that hit low.
-    One off: slow, and it pulls to that side. Both off: it cannot move.
+    One off: about a third of its speed, and it pulls to that side. Both off: it cannot move. A piece of the track lies behind it, the
+    HUD's figure shows the bare side, and a full repair at a depot puts it back too.
   * The crew is told. Fixed from outside with the Sapper's Torch, st_veh_track_fix seconds (8), an Engineer st_build_eng_rate times as
     fast; the torch starts over after a second away. The track on the side he stands at first.
-  * For mp.dll: publish the tracks in pev vuser2.y (64 left off, 128 right off), take "h9_veh_track <ent> <0 left|1 right> <0|1 off>",
-    read st_veh_tracks, st_veh_track_hp, st_veh_track_share. An AI commander's gunner (a bot) gets out to fix
+  * mp.dll keeps the tracks in pev vuser2.y (64 left off, 128 right off) and takes "h9_veh_track <ent> <0 left|1 right> <0|1 off>".
+    An AI commander's gunner (a bot) gets out to fix
     one when no enemy it knows of is near, with both off also under fire, while the vehicle stands (not run).
 
 8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both OFF, not seen in a game)
@@ -2004,14 +2019,15 @@ guesses.
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
     st_satchel (3 s). The kill feed says "Satchel". Own side's: only with st_vehicle_ff 1.
   * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 400 a rocket, 8 s to reload, filled for 40, no lock-on.
-    Needs mp.dll's part and is offered only when mp.dll registers the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" (1: gives that
-    player's launcher holds one rocket and st_rocket_light_spare, one a pull, st_rocket_light_damage and _reload, never dropped;
-    1 again fills it), the kill feed name "Light Rocket"; client.dll the same clip, name and icon. Not beside a Barrett (same rounds).
-  * IN THE HAND (mp.dll's and client.dll's weapon 51, not built yet): with h9_satchel 1 (the library has it and models\h9\
-    v_, p_ and w_satchel.mdl are there) a taken satchel is in the hand: attack sticks or throws it, attack2 sets them off.
-    st_antiveh tells the library the count ("h9_satchel_set <player> <count> <select|place|fire|-> <out>"); with none
-    carried and some still lying out, it stays in his hand as the detonator. A charge wears w_satchel.mdl when installed, its back
-    on what it is stuck to, and turns with a vehicle. Never for a bot.
+    Offered only while mp.dll has the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" gives him the launcher (1 again fills
+    it, 0 takes it). It is never dropped, and not given beside the big launcher or a Barrett, whose rounds it shares.
+  * IN THE HAND (weapon 51 of mp.dll and client.dll, group 1 of the weapon bar): a carried satchel is a weapon of its own. Attack
+    sticks or throws it, attack2 sets off all of his. With none carried and some still out he holds the detonator alone; with none
+    out either it leaves his hand. Exists while models\h9\v_, p_ and w_satchel.mdl are there (h9_satchel, the library's, says 1).
+    st_antiveh tells the library "h9_satchel_set <player> <count> <select|place|fire|-> <out>". A charge wears w_satchel.mdl, its
+    back on what it is stuck to, and turns with a vehicle. Never for a bot.
+  * THE LIGHT LAUNCHER has its own model and icon; its reload is seen in the last 3 of its 8 seconds. Soldiers hold both launchers
+    on the shoulder; a Mech keeps its own hold.
   * Not yet: bots using the light launcher, or running from a satchel on foot.
 
 8.24 As built: the parachute (reTS: pm_shared\h9_parachute.h, dlls\h9_parachute.cpp, client.dll h9_parachute_view.cpp)
@@ -2026,6 +2042,18 @@ guesses.
   * Seen: models\h9\strategy\st_parachute.mdl, skins 1 and 2 for the two sides, the pale skin 0 tinted for any other; heard:
     h9\strategy\para_open.wav (tools\make-para-sound.py). "Hold SPACE: parachute" stands on the screen while it can open.
   * st_parachute 0: none. Test: parachute_test. AI soldiers (not bots) have none.
+
+8.25 The helicopters' damage and voices (client.dll h9_helifx.cpp; sounds by tools\make-vehicle-sounds.py)
+  * Under two thirds of its health a helicopter trails light smoke, under one third thick dark smoke with sparks from the engine and
+    the tail; burning, it is black. The smoke follows its path. The transport and the gunship have their own places for it.
+  * The turbine leads on the ground and at a slow rotor; the blades grow louder in a climb and at speed. A start, a shutdown, a rough
+    engine under one third, and a tone for the crew under a fifth. The gunship is deeper. Heard further than a ground vehicle, muffled
+    inside. cl_h9_heli_sounds 0: the blades alone.
+  * THE GUNSHIP'S CHIN GUN follows its gunner's look: 90 degrees to each side, 50 down, 5 up.
+
+8.26 The supply truck (mp.dll: h9_veh_supply, type 9)
+  * A driver and one beside him, no weapons. 10 t, hull 4000, top speed 320, slower to start and turn than the command truck. The model shows its load, empty to full (pev fuser4, 0 to
+    3). Blown up, it throws crates about. Without models\h9\strategy\st_supply.mdl it wears the command truck's body.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
@@ -2828,6 +2856,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     are drawn through walls, like the objective dots.
   * Client cvar cl_h9_st_markers: 1 (default) glow and icons; 2 icons only; 0 off.
 
+15.2b Name plates and the commander's star (client.dll h9_stplates.cpp, h9_stplates_v2.h)
+  * Over a teammate: his name and a health bar. Over a vehicle of one's side: its kind, who drives it, its hull. Under the crosshair the
+    full plate: class, or everybody aboard. Nearest first, 8 at most, none over another; fading with distance (people 700 to 1800 units,
+    vehicles 1400 to 3200) and in the haze; not through walls. None in the commander's view, on the full map or with the scoreboard up.
+  * A star in the side's colour stands over its commander, farther than the plates, and on the radar and the map. In a vehicle it is on
+    the vehicle's plate. An AI commander has no body, so no star. st_cmd_star 0: none.
+  * The other side gets none of it: the server sends health and who commands to one's own side only (delta.lst: health).
+  * cl_h9_st_plates 1; 0: TS's green names and dots, and the server's line under the crosshair.
+
 15.3 The radar (top right) (SETTLED in intent)
   * A round radar at the top right of the screen, turning with the player. It shows a radius of
     cl_h9_st_radar_range (4000) units, and the zoom key steps it through 2000, 4000 and 8000.
@@ -2854,8 +2891,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     a neutral zone (st_radar_mast_soldiers 1). Without a mast they are spotted by eye as an enemy player is: the same range, haze and
     st_spot_hold, at most 16 looked at a tenth of a second (a round takes st_spot_rate seconds or longer). A player is sent the
     nearest 24 mutants and 64 soldiers within st_radar_send_range, as unit kinds 6 (mutant) and 7 (hostile soldier; player byte 255:
-    of no side) in H9StRadar UNITS, only when his game says _h9st "12": an older one would draw them as teammates. NEEDS a client.dll
-    that says so and draws them; until then nothing new shows on radar or map (the command view's fog below works without it).
+    of no side) in H9StRadar UNITS, only when his game says _h9st "12", as H9's does: an older one would draw them as teammates.
   * A cloaked Recon (tsm_shown 0) is not spotted, by eye or by mast.
   * st_fog_strict 1: the top-down command view is sent no enemy player (nor what he holds), no enemy vehicle, no AI soldier that
     is not the side's and no mutant that it has not spotted (FM_AddToFullPack, only for the commander while he is in the view). First-person play is untouched.
@@ -2901,6 +2937,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     between the whole map and where the player stands, ESC closes it, a click marks or pings as above. The movement keys go on working.
     Soldiers and vehicles are drawn over the zones' names. It shows what st_radar sends and no more: an enemy, his headquarters and his
     truck only once the side has seen them. A finished Radar Mast of the side has its reach as a green ring (15.3b).
+    THE MOUSE OVER something names it: a building with its kind and health (own side), a frame with its percent, a vehicle with its
+    type (an enemy's once spotted), a zone, a node, a mark, a crate.
     The zones' names come from st_menu as the game says hello: H9StNote op 15, a count, then a letter and a name each.
   * On ARP and adventure maps, M stays arp_menu exactly as it was: st_menu answers arp_menu only on a map Strategy claimed
     (st_active()) and passes it on everywhere else, where Apollo RP's ARP_Core takes it.
@@ -3008,12 +3046,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     research under way) and QUEUE (vehicles on order).
   * The rows of the tab on show, at most twelve: a number key, a label, a value at the right, a bar of progress where there is one;
     headings group them; the current choice has a green notch. Back (on a page of choices) or Close is always 0.
-  * The detail pane at the right: the row under the mouse (else the first that can be chosen), its value, its bar and percent, its
-    help line wrapped to fit, and what a click does (CLICK: DO IT, CLICK: CHOICES, CLICK TWICE, UNAVAILABLE).
+  * ONE CLICK ON A ROW SELECTS it; nothing is picked at the start. The detail pane at the right shows the picked row (else the one
+    under the mouse), its value, its bar and percent, its help line wrapped to fit, and at its foot the BUTTON that does it, with
+    its word (Order, Build, Research ...; the plugin sends it, op VERBS). The button, Enter, a double click or the row's number key
+    does it. A row that opens a page, Back, Close and the rows beside the map act on one click.
   * The line at the foot: the server's answer (green done, amber refused) or the keys.
   * Rules: the obvious action first; every action a tab and a row away (two clicks), or its number key alone; a greyed row says why
-    when clicked; a costly or destructive row (raze, resign, mutiny, a dear order or research, the truck's pack-up) asks for a second
-    click within 3 s, in red; every click, tab, refusal and answer has its sound; ESC, a right click, a click outside or the menu
+    when clicked; a destructive row (raze, resign, mutiny, cancelling an order or research, the truck's pack-up) asks for a second
+    click on the button within 3 s, in red; an order or research is never asked twice, whatever it costs; every click, tab, refusal and answer has its sound; ESC, a right click, a click outside or the menu
     key closes it. Tab and the arrows step the tabs, the up and down arrows and the wheel the rows, Enter chooses.
   * The same window in the commander's top-down view (flag TOPDOWN); a ghost chosen on BUILD closes it and stands under the cursor
     there, at the aim on foot. While it is up the cursor is the player's and his left wrist comes up with its light, as Apollo RP's
@@ -3122,8 +3162,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (Up, Down, the wheel scroll; N or ESC goes back). The button carries the count of notices not yet seen.
   * THE STATUS PANEL, at the left (what the core printed there as HUD text): the commander ("(you)" in amber), the side's credits,
     the zones and the refineries as cells in each side's colour (ours from the left, theirs from the right, free ones grey), the
-    tickets in tickets mode, and in amber or red what wants the side: a commander vote, a mutiny vote, NO BARRACKS / NO CREDITS:
-    NOBODY RESPAWNS, and either side's TOTAL VICTORY countdown. Not in the commander's view (its strip says the same); it stands
+    tickets in tickets mode, and in amber or red what wants the side: a commander vote, a mutiny vote, NO BARRACKS / NO CREDITS / NO SUPPLIES
+    (st_supply 1: no stock left for a respawn): NOBODY RESPAWNS, and either side's TOTAL VICTORY countdown. Not in the commander's view (its strip says the same); it stands
     above the team chat window while that shows. The server says it once a second; 3 s without it hides it.
   * LIVE BARS under the crosshair (what st_build and st_zones printed there as HUD text): a frame being built, a zone being taken,
     where a building would stand, the Orbital Lance's warning: an icon, the line, a bar and its percent, in four slots.
@@ -3180,7 +3220,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   side's colour, and "+N" for a burst: the same killer with the same weapon within 4 s is one row that counts on, its victim the latest.
   A fresh kill flashes; a row stays hud_deathnotice_time seconds (6) after its last kill; 5 rows at most.
   DeathMsg carries a byte of flags after the weapon's name when one is set (mp.dll change 130): 1 the killer is a monster (as before), 2
-  a headshot (the killer's own shot, the victim's last hit in the head), 4 a vehicle's kill. An older client reads 1 alone; a vehicle
+  a headshot (the killer's own shot or blow, some of it in the victim's head: one pellet is enough; a later kill by a vehicle, a blast,
+  fire or a fall is none), 4 a vehicle's kill. An older client reads 1 alone; a vehicle
   is also known by its weapon's name (Tank Cannon, Artillery, the vehicles' titles).
 
 15.10e Text menus and MOTD windows left (for the UI v2 redesign)
@@ -3599,6 +3640,8 @@ countdown.
   st_sentry_scrap_below        25     percent of its health below which Pick up is refused            live
   st_sentry_scrap_refund       15     percent of its cost Scrap gives back to the side's pool         live
   st_sentry_with_owner         1      1: it blows up when its Engineer dies (the match mode's rule)   live
+  st_sentry_bots               0      1: an Engineer bot is given sentry kits too; none can place     live
+                                      one yet, so 0
   st_sentry_commander          1      1: the commander carries and places sentry kits whatever his    live
                                       class; 0: a Combat Engineer only
   st_barricade_max             60     barricade pieces per side                                       live
@@ -3851,6 +3894,9 @@ countdown.
 
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
+  cl_h9_st_plates              1      name plates over one's side (15.2b)
+  cl_h9_ui_opacity             1      how solid the panels are, 0.3 to 1; text and bars stay solid
+  cl_h9_heli_sounds            1      the helicopters' turbine, hurt engine and warning tone (8.25)
   cl_h9_st_radar               1      the top-right radar on or off (15.3)
   cl_h9_st_radar_range         4000   the radar's radius in units: 2000, 4000 or 8000
   cl_h9_st_chatsound           1      a soft sound (sound\arp\ooc.wav) on another player's chat line, at most two a second; 2 team

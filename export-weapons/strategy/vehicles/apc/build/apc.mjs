@@ -54,12 +54,12 @@ const SEQS = [];
   SEQS.push({ name: "deployed", fps: 10, loops: true, frames: [frame({ ramp: [0, 0, 0, 0, RAMP_OPEN, 0] }), frame({ ramp: [0, 0, 0, 0, RAMP_OPEN, 0] })] });
 }
 
-// 0: the turret's yaw (wrapping, -180..180, + left); 1: the MG's elevation, the code passes -10 (down) .. +45 (up) (written +10..-45
+// 0: the turret's yaw (wrapping, -180..180, + left); 1: the MG's elevation, the code passes -26 (down) .. +45 (up) (written +26..-45
 // about y: SetController turns the sign); 2 and 3: the front wheels' steering, -30..30 degrees about z (+ to the left), both set
 // to the same value (a controller turns one bone; the second axle does not steer)
 export const CONTROLLERS = [
   { bone: "turret", type: MOTION.ZR | MOTION.RLOOP, start: -180, end: 180, rest: 128, index: 0 },
-  { bone: "gun", type: MOTION.YR, start: 10, end: -45, rest: 46, index: 1 },
+  { bone: "gun", type: MOTION.YR, start: 26, end: -45, rest: 46, index: 1 },
   { bone: "wheel_l1", type: MOTION.ZR, start: -30, end: 30, rest: 128, index: 2 },
   { bone: "wheel_r1", type: MOTION.ZR, start: -30, end: 30, rest: 128, index: 3 },
 ];

@@ -5174,15 +5174,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      truck, barracks and votes; every zone (holder, links, defenders), base,
      node and spawn point.
  .aicommander  /  st_aicommander
+     (Not yet installed.)
      Give your side's empty commander's chair to the AI commander
      (docs\STRATEGY.txt 3.8). .command takes over from it.
  .aihints  /  st_aihints
+     (Not yet installed.)
      The AI commander's suggestions to you, off or on.
  amx_st_commander <player>  /  amx_st_commander 0 <1|2>   (admin)
      Make a player the commander of the player's side, or empty a side's chair.
  amx_st_commander ai <1|2>       (admin)
+     (Not yet installed.)
      Give a side's chair to the AI commander.
  amx_st_ai [units]               (admin, ADMIN_KICK)
+     (Not yet installed.)
      What the AI commanders see, want and do; "units": each of their men,
      with place, role, order and the way still to go.
  amx_st_ai_match [matches] [economy] [minutes]   (admin, ADMIN_CFG)
@@ -6043,6 +6047,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  players, commands or the server's own lines.
                                  H9's client.dll; saved
  cl_h9_st_chatsound_volume <0-1>  how loud it is (0.5). H9's client.dll; saved
+ cl_h9_st_plates 0|1             Strategy: name and health over teammates and
+                                 your side's vehicles, more under the
+                                 crosshair (1); 0 the old green names and
+                                 dots. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 15.2b)
+ cl_h9_ui_opacity <0.3-1>        how solid the panels of the HUD and the
+                                 windows are (1; Customize, Game options); text, icons and bars stay
+                                 as they are. H9's client.dll; saved
  cl_h9_st_uiscale <0.75-1.5>     the size of Strategy's screens and HUD (1).
                                  H9's client.dll; saved
  cl_h9_shield 0|1                combat shielding: 1 the shells round players
@@ -6136,6 +6148,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  it, 0 from your seat's eye (R in a helicopter
                                  switches it). H9's client.dll; saved
                                  (docs\STRATEGY.txt 8.11)
+ cl_h9_heli_sounds 0|1           Strategy's helicopters: 1 the turbine, a hurt
+                                 engine and the crew's warning tone, 0 the
+                                 blades alone. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 8.25)
  cl_h9_veh_lerp 0|1              Strategy's vehicles: 1 another player's
                                  vehicle is drawn between its packets, so that
                                  it moves evenly; 0 where the last packet had
@@ -6145,7 +6161,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  client.dll
  _h9st                           the userinfo key through which the server
                                  learns whether this game draws Strategy's
-                                 radar, markers or team chat (1 while any of
+                                 radar, markers or team chat (12 while any of
                                  cl_h9_st_radar, cl_h9_st_markers and
                                  cl_h9_teamchat is not 0). H9's client.dll
  _h9stn                          the userinfo key through which the server
@@ -8180,6 +8196,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       whose _h9st is 1); 0: nothing is sent
  st_radar_allow            1          1: the clients may draw the radar; 0:
                                       the feed tells them not to
+ st_cmd_star               1          1: a star over the side's commander, for
+                                      his own side only (docs\STRATEGY.txt 15.2b)
  st_markers_allow          1          1: the clients may draw the world
                                       markers; 0: the feed tells them not to
  st_radar_rate             0.5        seconds between two sends of the units
@@ -8471,6 +8489,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_rocket_light_spare     2          rockets beside the loaded one
  st_rocket_light_damage    400        a rocket's damage
  st_rocket_light_reload    8          seconds to reload
+ h9_satchel                0/1        set by mp.dll at each map: 1 while the
+                                      satchel's three models are there. The
+                                      command h9_satchel_set <player> <count>
+                                      [select|place|fire|-] [<out>] is the
+                                      plugin's
+ h9_rocket_light           1          mp.dll has the light launcher; the command
+                                      h9_rocket_light <player> <0|1> gives him
+                                      one, fills it, or takes it (console)
  st_rocket_light_kit       1          1: a Heavy spawns with a launcher
                                       (light, or four-rocket once researched)
  st_veh_tracks             1          0: no track is ever shot off (8.22)
