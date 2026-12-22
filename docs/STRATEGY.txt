@@ -624,6 +624,17 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * Placement snaps to 15 degrees. A piece may touch another piece but not overlap it.
   * A barricade is never a win-condition building (13.1).
 
+6.3 As built: how the MG Tower shoots (st_build.amxx, include\st_tower.inc)
+  * It picks a target in clear sight within st_tower_range and within its head's 60 degrees of pitch: a man, soldier or hostile
+    monster first (never a cloaked one); none, a manned enemy buggy, truck or helicopter (st_tower_vehicles; tanks and other armour
+    with st_tower_armour). It keeps it while it stays one; out of sight up to 0.5 s does not start the aim over.
+  * Its head turns at st_tower_turn degrees a second. It fires once the head is within 4 degrees and st_tower_aim_time has passed.
+  * Each round goes somewhere in a cone of st_tower_spread (2.0) degrees, is traced, and hurts what it meets that is not its own
+    side's; a vehicle takes it as any bullet (st_vdmg_bullet_*). One round in st_tower_trail_every is drawn with st_vfx's bullet,
+    ribbon and muzzle flash (the engine's tracer where st_vfx is not loaded or its bullet cap is reached).
+  * st_tower_classic 1 is the old tower.
+  * NOT SEEN IN A GAME YET. 60 degrees of pitch leaves a helicopter nearly overhead out of its reach.
+
 
 7. RESEARCH
 -----------

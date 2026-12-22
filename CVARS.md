@@ -664,7 +664,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 50 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 57 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -709,9 +709,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_research_refund` | `1.0` | refund for research cancelled before it made progress |
 | `st_research_refund_partial` | `0.5` | refund for research cancelled after |
 | `st_start_barracks` | `1` | 1: each side starts with a free, finished barracks at its base |
+| `st_tower_aim_time` | `0.5` | seconds from picking a target to the first round |
+| `st_tower_armour` | `0` | 1: tanks and other armour too |
+| `st_tower_classic` | `0` | 1: the old MG Tower (at once, every round true, men only, plain tracer) |
 | `st_tower_damage` | `16` | the MG Tower: damage a round |
 | `st_tower_range` | `1500` | the MG Tower's range |
 | `st_tower_rate` | `8` | the MG Tower's rounds a second |
+| `st_tower_spread` | `2.0` | a round's cone, degrees (half angle) |
+| `st_tower_trail_every` | `2` | draw one round in this many |
+| `st_tower_turn` | `120` | degrees a second its head turns |
+| `st_tower_vehicles` | `1` | 1: it shoots manned enemy buggies, trucks and helicopters |
 | `st_truck_deploy` | `10` | seconds to deploy or pack up the truck |
 | `st_truck_deploy_reach` | `300` | the commander deploys or packs it up only aboard it or within this of it (0: from anywhere) |
 | `st_truck_enemy_gap` | `2500` | it deploys no nearer an enemy building |

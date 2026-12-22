@@ -377,6 +377,10 @@ native st_spawn_info(spawn, &side, &kind, &bool:ready, Float:origin[3]);
 /** Whether a side can respawn now: it has a ready barracks and, in the credits mode, the credits for one (or, with st_base_respawn 1, the match is not yet in play). */
 native bool:st_can_respawn(side);
 
+/** st_vfx: one round drawn as the vehicles' machine guns are (the Mech's bullet and ribbon), with its muzzle flash if asked. 0: not
+ * drawn here, send your own tracer. */
+native st_vfx_tracer(const Float:from[3], const Float:to[3], bool:flash);
+
 /** The spawn point a player chose: its handle, or 0 for the automatic choice (the side's first ready barracks). */
 native st_spawn_choice(id);
 

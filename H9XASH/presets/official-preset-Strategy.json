@@ -239,7 +239,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "8d10b519ff28c556f31cb4f1a4704a7127fee0a6efdc126d146c49f70ec0dd07",
+      "sha256": "8a8a9318f96f9e76bc5c947c593d59421ed57eb2e9d95af614a7a65b3c76b3e2",
       "note": "build 1.74"
     },
     {

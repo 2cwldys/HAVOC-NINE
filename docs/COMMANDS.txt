@@ -8122,6 +8122,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_tower_damage           16         the MG Tower: damage a round
  st_tower_rate             8          the MG Tower's rounds a second
  st_tower_range            1500       the MG Tower's range
+ st_tower_classic          0          1: the old MG Tower (at once, every
+                                      round true, men only, plain tracer)
+ st_tower_aim_time         0.5        seconds from picking a target to the
+                                      first round
+ st_tower_turn             120        degrees a second its head turns
+ st_tower_spread           2.0        a round's cone, degrees (half angle)
+ st_tower_vehicles         1          1: it shoots manned enemy buggies,
+                                      trucks and helicopters
+ st_tower_armour           0          1: tanks and other armour too
+ st_tower_trail_every      2          draw one round in this many
  st_barracks_enemy         300        a barracks takes no respawns while an
                                       enemy stands this close
  st_barracks_guards        2          free AI soldiers beside a barracks when
