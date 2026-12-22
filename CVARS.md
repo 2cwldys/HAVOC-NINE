@@ -47,6 +47,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
+| `h9_nr_batch` | `0` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before | `engine-h9-nrbatch.patch` |
 | `h9_nr_bloodmodels` | `1` | h9_newrenderer: blood on people, creatures and corpses where they were hit or splashed, on boots and on the first-person hands (0 off, 1 on) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloodpools` | `1` | h9_newrenderer: blood pools as liquid, with depth, a meniscus, ripples and reflections, and wet fresh prints (0 flat as before, 1 on; needs h9_nr_water) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloom` | `1` | h9_newrenderer: a soft glow round bright light and lamps (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
@@ -163,7 +164,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9ships_gen` | `0` | H9: counts the changes of the list of ships (set by the engine, cl_h9ships.c) | `engine-h9-ships.patch` |
 | `_h9srv` | (empty) | H9: the servers havoc9.org names, each with its verdict (set by the engine, cl_h9auth.c) | `engine-h9-serverauth.patch` |
 | `_h9srv_gen` | `0` | H9: 0 until the list of servers was read, then counts its changes (set by the engine, cl_h9auth.c) | `engine-h9-serverauth.patch` |
-| `_h9sv_outs` | (empty) | H9: who was kicked or banned last, for the server's plugins; no client can read or set it (set by the engine, sv_filter.c) | `engine-h9-outs.patch` |
+| `_h9sv_outs` | (empty) | H9: who was kicked or banned last, for the server's plugins (set by the engine, sv_filter.c) | `engine-h9-outs.patch` |
 | `_h9upd` | (empty) | H9: empty not asked yet, 0 up to date, 1 another build is published, 2 havoc9.org could not be reached, 3 the check is off (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_build` | (empty) | H9: the build havoc9.org publishes (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
 | `_h9upd_have` | (empty) | H9: this game's build, h9_release.txt (set by the engine, cl_h9update.c) | `engine-h9-update.patch` |
@@ -231,6 +232,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_gore_trails` | `1` | the wounded drip as they move, more when badly hurt and moving fast, the worst leaving a thin smeared trail; a dragged or crawling body smears (1). | client library |
 | `cl_h9_gore_wade` | `1` | a fresh pool is something to step in (1): a quiet squelch, a few drops kicked up, bloody feet and a smear through it; with h9_newrenderer 1 the pools are drawn as liquid | client library |
 | `cl_h9_heli_chase` | `1` | Strategy's helicopter: 1 your view from behind it, 0 from your seat's eye (R in a helicopter switches it). | client library |
+| `cl_h9_heli_sounds` | `1` | Strategy's helicopters: 1 the turbine, a hurt engine and the crew's warning tone, 0 the blades alone. | client library |
 | `cl_h9_implantfx` | `1` | how strong the implants' screen effects are for you (the Sandevistan's green tint and the trail at the screen's edges): 1 full, 0 off, between them fainter | client library |
 | `cl_h9_implantpose` | `1` | H9: the left hand's gesture when an implant is used, mine and the others' (0 off) | client library |
 | `cl_h9_keys_rally` | `rally` | The key layout while driving: the file ts\h9\keys\&lt;name&gt;.txt. | client library |
@@ -290,6 +292,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_notices` | `1` | Strategy's notices as popups (1): the side's news (a vehicle or building lost, a zone taken, research done, the commander, the Lance...) as toasts under the radar at the | client library |
 | `cl_h9_st_notices_max` | `3` | the notices on show at once (3); more wait in one "more notices" toast and the history. | client library |
 | `cl_h9_st_notices_sound` | `1` | a soft sound for each new notice, by its priority (1); 0 silent. | client library |
+| `cl_h9_st_plates` | `1` | Strategy: name and health over teammates and your side's vehicles, more under the crosshair (1); 0 the old green names and dots. | client library |
 | `cl_h9_st_radar` | `1` | Strategy's round radar at the top right (1): nodes, zones in their holders' colours, your side's players, vehicles, truck and buildings, the enemies your side has spotted and the | client library |
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
@@ -316,6 +319,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_tts_voice_set` | `0` | 1 once this player has a voice of their own, chosen or given at random the first time | client library |
 | `cl_h9_tts_voice_woman` | `0` | which of the voices in cl_h9_tts_voices a woman's voice is; 0 leaves it to the game | client library |
 | `cl_h9_tts_volume` | `1.0` | how loud the voices are, up to the ceiling the game sets | client library |
+| `cl_h9_ui_opacity` | `1` | how solid the panels of the HUD and the windows are (1; Customize, Game options); text, icons and bars stay as they are. | client library |
 | `cl_h9_uinfo_pack` | `1` | 1 (default): H9's one-flag userinfo keys (_h9corpse, _h9wx, _msabil, ...) go to a server that reads it as ONE key, _h9f, which leaves room in the userinfo for TS's team key; 0 sends | client library |
 | `cl_h9_veh_chase` | `0` | Strategy's vehicles: 0 your view from your seat's eye, 1 from behind the vehicle (R in a vehicle switches it). | client library |
 | `cl_h9_veh_crew` | `1` | the people in a vehicle's open seats: 1 each player's own model, his hands on the gun or the wheel; 0 nobody (the buggy keeps its own figures). | client library |
@@ -416,7 +420,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_realfall_curve` | `1.5` | the shape between the two: 1 grows straight with the height, above 1 the last metres hurt most. | server library |
 | `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
 | `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
+| `h9_rocket_light` | `1` | mp.dll has the light launcher; the command h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him one, fills it, or takes it (console) | server library |
 | `h9_sapperstorch` | `1` | the same for Strategy's Sapper's Torch, weapon 47, the build tool: made on h9_st_ maps only, in no buy menu and no class. | server library |
+| `h9_satchel` | `0` | set by mp.dll at each map: 1 while the satchel's three models are there. | server library |
 | `h9_sentrykit` | `1` | the same for Strategy's sentry kit in the hands (weapon 50): h9_st_ maps only; whoever carries sentry kits has it, its number is how many. | server library |
 | `h9_shielding_lib` | `1` | says that this game library has combat shielding, for ARP_H9Shielding: do not change it | server library |
 | `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
@@ -430,6 +436,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_veh_hatch_open` | `1` | the gunners in the hatches of tank, APC and artillery and in the helicopters' doors can be shot; 0 not (docs\STRATEGY.txt 8.1) | server library |
 | `h9_veh_pilot_debug` | `0` | 1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console | server library |
 | `h9_veh_shell_gib` | `1` | a tank's or artillery's shell blows apart whom it strikes and kills, and most of those beside it; a rocket whom it strikes (docs\STRATEGY.txt 8.17); 0 as any blast | server library |
+| `h9_veh_soldier_gun` | `1` | (no description yet) | server library |
 | `h9_veh_tank_reload` | `5.5` | seconds a tank's cannon takes to load the next shell (1 to 30), for people, bots and AI crews | server library |
 | `mp_flashlight` | `0` | the L key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
@@ -535,7 +542,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_p2p_service` | (empty) | the relay's base URL (https:// on the internet) for a helper whose p2p.ini has no service= line; a service= in p2p.ini wins, because the token is for that relay. |
 | `h9_p2p_ttl` | `600` | seconds an invite lives (60 to 900) |
 | `h9_p2p_uses` | `1` | times one invite can be used (1 to 8) |
-| `h9_p2p_web` | `1` | 0: no browser players (havoc9.org/webclient) in this game, by an invite or with a group in roleplay; those who are in leave at once. 1: they may come in with an account, and are marked (browser). |
+| `h9_p2p_web` | `1` | (a setting, 1 at first) your invites are good in the browser game too: havoc9.org/webclient, "Invited to a friend's game?" under Play. |
 
 #### h9_presence
 
@@ -668,7 +675,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. 11 cvars.
+`src/st_aicmdr.sma`. 13 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -677,7 +684,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
 | `st_ai_gunship` | `1` | 0: its AI flies no gunship |
-| `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (needs an mp.dll with the AI pilot) |
+| `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (an mp.dll with the AI pilot is needed) |
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
@@ -782,7 +789,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tech_arty` | `1` | the Lab offers Ballistics; 0: not, nor the artillery it opens (docs\STRATEGY.txt 7) |
 | `st_tech_cage` | `1` | Cage Armour and its plates |
 | `st_tech_gunship` | `1` | Gunship Armament, likewise |
-| `st_tech_heli` | `1` | Rotor Flight: the Helipad and the transport helicopter |
+| `st_tech_heli` | `1` | Rotor Flight: the Helipad and the transport |
 | `st_tech_reactive` | `1` | Reactive Armour and its plates |
 | `st_tech_smoke` | `1` | Smoke and Flares and the smoke launchers |
 | `st_tech_walker` | `1` | Walker Program and the walker, likewise |
@@ -823,7 +830,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_designator` | `0` | 1: the target designator of the Marksman's and Recon's kit works (st_designator.amxx); 0: off, and a bot at the artillery's gun fires at whatever its side marked, as before |
+| `st_designator` | `0` | 1: the target designator of the Marksman's and Recon's kit works (st_designator.amxx); 0: off, and a bot at the artillery's gun fires at whatever its |
 | `st_designator_bots` | `1` | 1: bots with it mark targets for the artillery, and a bot at its gun is given a mark to shell; 0: neither |
 | `st_designator_key` | `1` | 1: attack2 held for a second marks; 0: only the command st_designate |
 | `st_designator_log` | `0` | 1: a line in the log for every mark a bot puts down, and the numbers once a minute |
@@ -835,9 +842,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_duty` | `0` | 1: bot Medics go to the wounded of their side and bot Engineers to its damaged vehicles and buildings (st_duty.amxx); 0: off |
-| `st_duty_lay` | `0` | 1, with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
+| `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
 | `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
-| `st_duty_scout` | `0` | 1, with st_duty 1: bot Recons scout where nobody of their side has looked for a while; 0: not |
+| `st_duty_scout` | `0` | with st_duty 1: bot Recons scout where nobody of their side has looked for a while; 0: not |
 | `st_duty_share` | `25` | percent of a side's bots and soldiers that may be out for this at once (at most 25) |
 
 #### st_factory
@@ -1013,11 +1020,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_radar
 
-`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 15 cvars.
+`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_chat_sound` | `1` | 0: players' games keep their chat sound (cl_h9_st_chatsound) off here |
+| `st_cmd_star` | `1` | 1: a star over the side's commander, for his own side only (docs\STRATEGY.txt 15.2b) |
 | `st_fog_strict` | `1` | 1: the commander's top-down view shows only the enemy players, vehicles, AI soldiers and mutants his side has spotted; 0 shows all |
 | `st_markers_allow` | `1` | 1: the clients may draw the world markers; 0: the feed tells them not to |
 | `st_radar` | `1` | 1: st_radar.amxx feeds the clients' radar, world markers and team chat window (the message H9StRadar, to a game whose _h9st is 1); 0: nothing is sent |
@@ -1046,10 +1054,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_sentry
 
-`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 15 cvars.
+`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_sentry_bots` | `0` | 1: an Engineer bot is given sentry kits too; none can place live one yet, so 0 |
 | `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
 | `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
 | `st_sentry_damage` | `16` | damage a round live |
@@ -1098,7 +1107,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_supply
 
-`src/st_supply.sma`. Config: `ts_strategy.cfg`. 32 cvars.
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 35 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|

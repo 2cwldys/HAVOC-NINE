@@ -5,10 +5,10 @@ The main menu, mainui. engine-mainui.patch (webassembly) and mainui-h9-gamestart
 Rebuilt 2026-12-18 by the same engine build (xash.dll's h9_st_ mode names); this binary's source is the same as before, so it differs from the one before it only as any rebuild does.
 Rebuilt 2026-12-21 with mainui-h9-viewdist.patch: Video options' View distance slider (cl_h9_viewdist). Built with waf from the chain's materialized tree, not by xash.bat: the history below is the earlier build's.
 Rebuilt 2026-12-21 (later): mainui-h9-viewdist.patch's slider from 4096 (the floor) and its hint (viewdistance_maps.ini). Built with waf from the chain's materialized tree.
-Rebuilt 2026-12-22 (night): mainui-h9-viewdist.patch: Video options' View distance slider under Brightness, its hint on a line of its own under all options. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22 (night): mainui-h9-viewdist.patch: Video options' View distance slider under Brightness, its hint on a line of its own under all options; mainui-h9-tlsreason.patch: the update button says why the site was unreachable when it was the certificate. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Size          : 1319424 bytes
-SHA256        : A22BE7CDED052ADAE1934D2096CC0DB5630F9AC95BF7360B23E95C07CB4C25AE
-MD5           : B24FF3585ACFCF7F6FA379AF81B6BAC8
+SHA256        : 35508FC35941BC822E0AE1F3B2325003360037EA32268200CD2EBDF7901DAD0D
+MD5           : 8F8C9BC30212C758269A392EEFF08A18
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

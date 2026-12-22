@@ -3366,3 +3366,18 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_parachute_view.cpp and pm_shared/h9_parachute.h: the parachute. Weapon 50: the Sentry Kit's viewmodel, ghost and bar cell.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 BE17F59D4C1D8C84EE3B8355BE8AD9B7FF2FCE7730CB98660F51BEEEDA228FC2, client.dll SHA256 AA1F8A3F3F083B67AAD65D4FA1C0E8B20422FDECBB3B57902B4776590E350B5E.
+
+365. Strategy: supplies on the map, name plates, one click selects, the badge after a resize, the helicopters' smoke and voices (2026-12-22;
+   docs\STRATEGY.txt 8.12, 8.19, 8.25, 8.26, 15; with mp.dll change 155, the plugins of the same commit; branch strategy-mode)
+   h9_supply_calc.h, h9_fullmap*, h9_sttab*: each place's stock beside its mark, the supply trucks and lost crates, the SUPPLIES / TRUCKS
+   list, a tooltip with the kind of what is under the mouse; the Radar Mast's mutants and AI soldiers (userinfo _h9st "12").
+   h9_sttab*: a click selects a row, its button, Enter or a double click does it (op VERBS). h9_stnote*, h9_respawn_v2.h: NO SUPPLIES;
+   the notices stay clear of the NOTICES button, the line under the crosshair hides under an open window. h9_stplates*: name and health over one's own side and vehicles, the commander's star
+   (cl_h9_st_plates 1). h9_cmdui*: how solid the panels are (cl_h9_ui_opacity 1). h9_vidinit.h: a new size of the window is no new map,
+   so the scoreboard keeps its career levels, pictures and signs, and the seat, implants and shielding stay. h9_stkeys.h: the key's own
+   name in a notice; F4 opens the orders to nearby AI where it is free (st_nearby). h9_helifx*: smoke, sparks, fire, turbine and warning
+   tone of a hurt helicopter (cl_h9_heli_sounds 1). h9_vehicle_view.cpp, h9_vehhud_v2.h: rounds go where the crosshair is, GUN AT ITS
+   LIMIT in red, the tower's camera behind. ev_ts.cpp: no concrete sound over a vehicle that is hit. Weapons 41 (light) and 51 (satchel).
+   Tests: sttab_test, stnote_test, strategy_test, stkeys_test, vidinit_test, vehicle_test, all passed.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 F6ABFEBCB5D52CFD552990579CD8832B1597944E5B7C0777C3B3A14DF55C9ABE, client.dll SHA256 DF76EE9A319B3EE4254C580CF26377C972D418437DC5347607F07717F06AC6F8.

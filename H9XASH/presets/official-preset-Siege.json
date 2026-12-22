@@ -95,7 +95,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "37e9e1180f9ac0a17af66b879e398e73ea7b29a9942ecb4a6cdfc1f65d9f2a15",
+      "sha256": "fae38902eb002602d8c73f52296661ad9e6b1ae5c8e4d48457da3e566e87a39b",
       "note": "build 1.74"
     },
     {
@@ -113,7 +113,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "43858e0b758c33bb381f29cf0a079296669c02cf602b039dca8490d218959878",
+      "sha256": "b7f763b3cf37836cd15e761431668b5245d463e4814f7f8f4b899aef9108fe00",
       "note": "build 1.74"
     },
     {
@@ -341,7 +341,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "7dc470dbb889c4c65178d6f7ea1a3b4e547e81ae9ee78c7911baf5b18c2f2252",
+      "sha256": "e42a602cbc9ccfae0a9fb1d6ba60a12363013fa376efae0884aca70f2783faa3",
       "note": "build 1.74"
     },
     {
@@ -425,7 +425,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "776f2f43d8093a7bb1ec38d5ae9c3dd7941dd7f168d56b2a39ce7009f2e03688",
+      "sha256": "25ad565a243cd5fc1a4de0d6161b03c171301df670e172925b1562f241c41e27",
       "note": "build 1.74"
     }
   ]
