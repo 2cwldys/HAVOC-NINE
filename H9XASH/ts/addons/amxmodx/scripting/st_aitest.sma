@@ -773,6 +773,11 @@ death_cause(k, v)
 	new cls[24], mark[16];
 	pev(by, pev_classname, cls, charsmax(cls));
 	pev(by, pev_noise1, mark, charsmax(mark));
+	if (!equal(mark, "ms_guard") && pev(by, pev_owner) > get_maxplayers() && pev_valid(pev(by, pev_owner)))
+	{
+		by = pev(by, pev_owner);   // a soldier's gun is a thing of its own: whose it is
+		pev(by, pev_noise1, mark, charsmax(mark));
+	}
 	if (equal(mark, "ms_guard"))
 	{
 		return pev(by, pev_team) == 99 ? DC_NEUTRAL : DC_SOLDIER;
@@ -800,14 +805,18 @@ public ev_death()
 		g_died[side][why]++;
 		if (why == DC_OTHER)
 		{
-			new by = pev(v, pev_dmg_inflictor), cls[24], word[24], Float:o[3];
+			new by = pev(v, pev_dmg_inflictor), cls[24], word[24], mark[24], model[48], Float:o[3], owner = 0, team = 0;
 			if (by > 0 && pev_valid(by))
 			{
 				pev(by, pev_classname, cls, charsmax(cls));
+				pev(by, pev_noise1, mark, charsmax(mark));
+				pev(by, pev_model, model, charsmax(model));
+				owner = pev(by, pev_owner);
+				team = pev(by, pev_team);
 			}
 			read_data(4, word, charsmax(word));
 			pev(v, pev_origin, o);
-			say_all("death: %d of side %d, killer %d, weapon '%s', inflictor %d '%s', %.0f a second down, at %.0f %.0f %.0f", v, side, k, word, by, cls, -g_fall[v], o[0], o[1], o[2]);
+			say_all("death: %d of side %d, killer %d, weapon '%s', inflictor %d '%s' '%s' %s (owner %d, team %d), %.0f a second down, at %.0f %.0f %.0f", v, side, k, word, by, cls, mark, model, owner, team, -g_fall[v], o[0], o[1], o[2]);
 		}
 	}
 	if (g_state == TT_PLAY && k >= 1 && k <= get_maxplayers() && k != v)

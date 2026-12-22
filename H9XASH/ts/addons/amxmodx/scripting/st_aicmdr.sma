@@ -60,8 +60,11 @@
 #define ST_SLOTS    129            // player ids 1..128
 #define SA_LEG      3200.0         // a soldier's leg
 #define SA_NEAR     900.0          // at the rally point
+#define SA_LANES    128            // pieces of the ways out of the base it keeps open
+#define SA_LANE     14             // ... so many of the net's steps long
+#define SA_ROOM     200            // half of what a way out needs: the tank is 170 wide and turns
 #define SA_THREAT   1800.0         // an enemy this near a thing of ours threatens it
-#define SA_PROBES   3              // places tried a job
+#define SA_PROBES   4              // places tried a job
 #define SA_HOME     4500.0         // this near the truck a vehicle is still at the base
 #define SA_ORDERS   16             // orders given a job, at the most
 
@@ -183,6 +186,7 @@ new g_xkey[3][SA_FAILS], g_xn[3][SA_FAILS], Float:g_xuntil[3][SA_FAILS];
 new Float:g_gather[3];
 // the second group: with men to spare a part of them goes against another zone meanwhile
 new g_2zone[ST_SIDES + 1], g_2size[ST_SIDES + 1], Float:g_2since[ST_SIDES + 1], Float:g_2next[ST_SIDES + 1], Float:g_2at[ST_SIDES + 1][3];
+new g_ln[ST_SIDES + 1], g_lane[ST_SIDES + 1][SA_LANES][4];   // the ways out of its base: from the truck and each factory's pad
 new g_2bars[ST_SIDES + 1], g_2name[ST_SIDES + 1][40];
 // what it spent since it took the chair, by kind, and how much of it while over 5000 credits lay there (st_ai_log)
 enum
@@ -849,6 +853,18 @@ paid_log(side)
 	ailog(side, "of it with over 5000 there: base %d, towers and barriers %d, research %d, squads %d, waves %d, vehicles %d, else %d; hung for 20 s: %d", g_paidrich[side][SA_C_BASE],
 		g_paidrich[side][SA_C_GUARD], g_paidrich[side][SA_C_RESEARCH], g_paidrich[side][SA_C_SQUAD], g_paidrich[side][SA_C_WAVE], g_paidrich[side][SA_C_VEHICLE],
 		g_paidrich[side][SA_C_OTHER], g_hangs[side]);
+	new crewed = 0;
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if (g_role[e] == SA_R_DRIVE && pev_valid(g_rarg[e]))
+		{
+			new Float:o[3];
+			pev(g_rarg[e], pev_origin, o);
+			crewed += flat(o, g_hpos[side]) < SA_HOME ? 1 : 0;
+		}
+	}
+	ailog(side, "vehicles with a driver still at the base: %d of %d", crewed, g_vn[side]);
 }
 
 /// What a piece of its thinking cost the server, in milliseconds: the worst, the sum and the count of each (amx_st_ai prints them).
@@ -1379,6 +1395,7 @@ choose_want(side, Float:now)
 {
 	new frames, forward_have = 0, best = 0, bs = 0;
 	new minutes = st_play_seconds() / 60, pool = st_pool_get(side);
+	lanes(side);
 	for (new w = 1; w <= ST_AIW_KINDS; w++)
 	{
 		if (now < g_wblock[side][w] || (w == ST_AIW_RADAR && g_lab[side] < 1))
@@ -1534,6 +1551,11 @@ place_job(side, Float:now)
 	{
 		return;
 	}
+	new f = SA_F_BASE + 2 - side;
+	if (g_net && w != ST_AIW_REFINERY && !g_fready[f] && (g_fwant[f] || g_bf == f))
+	{
+		return;   // the ways out are not known yet
+	}
 	if (g_wspot[side])
 	{
 		new Float:at[3];
@@ -1559,11 +1581,137 @@ place_job(side, Float:now)
 			g_want[side] = 0;
 			return;
 		}
+		if (w != ST_AIW_REFINERY && !site_open(side, w, at, yaw, g_wtry[side]))
+		{
+			continue;
+		}
 		if (place_try(side, at, yaw))
 		{
 			return;
 		}
 	}
+}
+
+/// The ways out: from the truck and from each factory's pad down the ways to the enemy's base and to the attack. Nothing is built on them: a
+/// side that walls up its own gate never attacks.
+lanes(side)
+{
+	g_ln[side] = 0;
+	new Float:p[3], truck = st_truck_ent(side), most = min(st_building_max(), ST_MAX_BUILDINGS);
+	if (truck > 0 && pev_valid(truck))
+	{
+		pev(truck, pev_origin, p);
+		lane_from(side, p);
+	}
+	for (new b = 1; b <= most; b++)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && bs == side && alive && kind == ST_BLD_FACTORY && pev_valid(ent))
+		{
+			new Float:ang[3];
+			pev(ent, pev_origin, p);
+			pev(ent, pev_angles, ang);
+			p[0] += floatcos(ang[1], degrees) * float(ST_FACTORY_PAD);
+			p[1] += floatsin(ang[1], degrees) * float(ST_FACTORY_PAD);
+			lane_from(side, p);
+		}
+	}
+}
+
+lane_from(side, const Float:from[3])
+{
+	new start = node_near(from);
+	for (new k = 0; k < 2 && start; k++)
+	{
+		new f = k ? SA_F_OP + side - 1 : SA_F_BASE + 2 - side, n = start;
+		if (!g_fready[f])
+		{
+			continue;
+		}
+		new x = floatround(from[0]), y = floatround(from[1]);
+		for (new i = 0; i < SA_LANE && n && g_ln[side] < SA_LANES; i++)
+		{
+			new j = g_ln[side]++;
+			g_lane[side][j][0] = x;
+			g_lane[side][j][1] = y;
+			x = floatround(g_nx[n]);
+			y = floatround(g_ny[n]);
+			g_lane[side][j][2] = x;
+			g_lane[side][j][3] = y;
+			n = field_next(f, n);
+		}
+	}
+}
+
+/// Whether a thing of a want may stand there for the side's own traffic: off the ways out, with room for a vehicle between it and the
+/// other buildings, and with a factory's pad open to the way out. (The core looks at the ground and its own rules after that.)
+bool:site_open(side, w, const Float:at[3], Float:yaw, try)
+{
+	new name[4], cost, cap, Float:hx, Float:hy;
+	if (!st_build_kind(g_kkind[w], name, charsmax(name), cost, cap, hx, hy))
+	{
+		return false;
+	}
+	new half = floatround(floatmax(hx, hy)), x = floatround(at[0]), y = floatround(at[1]);
+	for (new i = 0; i < g_ln[side]; i++)
+	{
+		if (!StAi_WayOpen(g_lane[side][i][0], g_lane[side][i][1], g_lane[side][i][2], g_lane[side][i][3], x, y, half, SA_ROOM))
+		{
+			return false;
+		}
+	}
+	if (w == ST_AIW_BARRICADE)
+	{
+		return true;
+	}
+	// a factory's way from its pad to the net and on
+	new pn = 0, px[8], py[8];
+	if (w == ST_AIW_FACTORY)
+	{
+		new Float:p[3];
+		p = at;
+		p[0] += floatcos(yaw, degrees) * float(ST_FACTORY_PAD);
+		p[1] += floatsin(yaw, degrees) * float(ST_FACTORY_PAD);
+		new f = SA_F_BASE + 2 - side, n = g_fready[f] ? node_near(p) : 0;
+		px[pn] = floatround(p[0]);
+		py[pn++] = floatround(p[1]);
+		while (n && pn < sizeof px)
+		{
+			px[pn] = floatround(g_nx[n]);
+			py[pn++] = floatround(g_ny[n]);
+			n = field_next(f, n);
+		}
+	}
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), room = try > 80 ? 90 : SA_ROOM;   // a full base: a man's width will do
+	for (new b = 0; b <= most; b++)
+	{
+		new bs, ent = st_truck_ent(side), kind, bool:alive = true, bool:ready;
+		if (b && (!st_building_info(b, bs, ent, kind, alive, ready) || bs != side))
+		{
+			continue;
+		}
+		if (!alive || ent <= 0 || !pev_valid(ent))
+		{
+			continue;
+		}
+		new Float:low[3], Float:high[3];
+		pev(ent, pev_absmin, low);
+		pev(ent, pev_absmax, high);
+		new ox = floatround((low[0] + high[0]) * 0.5), oy = floatround((low[1] + high[1]) * 0.5);
+		new oh = floatround(floatmax(high[0] - low[0], high[1] - low[1]) * 0.5);
+		if (StAi_Gap(x, y, half, ox, oy, oh) < room)
+		{
+			return false;
+		}
+		for (new i = 1; i < pn; i++)
+		{
+			if (!StAi_WayOpen(px[i - 1], py[i - 1], px[i], py[i], ox, oy, oh, 120))
+			{
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 /// The try-th place worth trying for a want: false when there are no more.
@@ -1614,7 +1762,7 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		}
 		node_at(g_snode[side][i], at);
 		// beside the way, never on it: the side's own vehicles and men use it too. A barrier not near home at all
-		new Float:off = random_float(190.0, 300.0) * (random(2) ? 1.0 : -1.0);
+		new Float:off = random_float(240.0, 380.0) * (random(2) ? 1.0 : -1.0);
 		at[0] += floatcos(g_syaw[side][i] + 90.0, degrees) * off;
 		at[1] += floatsin(g_syaw[side][i] + 90.0, degrees) * off;
 		if (w == ST_AIW_BARRICADE && flat(at, home) < 3500.0)
@@ -1657,8 +1805,8 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 			best = field_next(f, best);
 		}
 		node_at(best, at);
-		at[0] += random_float(-420.0, 420.0);
-		at[1] += random_float(-420.0, 420.0);
+		at[0] += random_float(-750.0, 750.0);
+		at[1] += random_float(-750.0, 750.0);
 		if (foes_near(side, at, 2500.0) > 0)
 		{
 			at[2] += 9000.0;   // no: the next try

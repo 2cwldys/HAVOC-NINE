@@ -305,7 +305,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     for a human, it gets no credits, and it knows of the enemy only what its side's radar shows (15.5).
   * THE BASE. It scores what it could build (include\st_aicmdr.inc StAi_BuildScore: a barracks if none, refineries on every node it may
     use, the factory, the lab, an armory, towers, a depot, a barracks toward the front, barriers) and saves for the best. Base buildings go
-    round the truck, not into narrow ways. Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
+    round the truck, not into narrow ways, never on the ways out (from the truck and from each factory's pad through the gate) and with
+    room for a tank between two of them (not run). Towers and barriers go where the enemy's likely ways to its things run (down the map's drive
     net from the enemy's base), at narrow points that many ways share. Bots are sent to build the frames.
   * A RADAR MAST once the lab and two refineries stand, and THE FORCED WAVE (11.3b) when at least half its side's players lie dead and its
     base is pressed or its attack is under way (not run).

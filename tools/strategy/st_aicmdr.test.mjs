@@ -89,6 +89,19 @@ test("a second group goes only when the first attack keeps what it needs, and ne
   }
 });
 
+test("nothing is built on the way out of the base, and a tank fits between two buildings", () => {
+  // the north base of Rustwater: the ramp's top is at 4224 20096, 768 wide; the barracks that shut the gate in the match of 2026-12-21
+  const open = (px, py, half) => R.StAi_WayOpen(4224, 21632, 4224, 18304, px, py, half, 200);
+  assert.equal(open(4190, 20397, 192), false, "the barracks on the ramp's top");
+  assert.equal(open(4224 + 380, 20397, 192), false);
+  assert.equal(open(4224 + 400, 20397, 192), true, "beside the way");
+  assert.equal(open(4224 - 240, 20096, 32), true, "a tower at the gate's side");
+  assert.equal(open(4224, 21632 + 400, 192), true, "behind its start");
+  assert.equal(R.StAi_Gap(0, 0, 100, 500, 0, 100), 300);
+  assert.equal(R.StAi_Gap(0, 0, 100, 150, 120, 100), -50);
+  assert.equal(R.StAi_Gap(500, 90, 60, 0, 0, 40), 400);
+});
+
 const next = (stage, o) => R.StAi_OpNext(stage, o.have ?? 10, o.near ?? 0, o.start ?? 10, o.need ?? 8, o.waited ?? 0, o.patience ?? 60, o.flank ?? 0, o.foes ?? 0);
 test("a group waits for its men, goes together, and turns back from a lost fight", () => {
   const { ST_AIO_GATHER: G, ST_AIO_SPLIT: S, ST_AIO_GO: A, ST_AIO_BACK: B, ST_AIO_NONE: N } = R;

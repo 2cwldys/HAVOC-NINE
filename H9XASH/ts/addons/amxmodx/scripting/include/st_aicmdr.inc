@@ -451,6 +451,29 @@ stock StAi_FreeSize(bots)
 	return (bots + 2) / 3;
 }
 
+/// The free ground between two things (squares: their middles and half their sizes), as a vehicle needs it to drive between them. Less than 0:
+/// they overlap.
+stock StAi_Gap(ax, ay, ahalf, bx, by, bhalf)
+{
+	new dx = ax - bx, dy = ay - by;
+	if (dx < 0)
+	{
+		dx = -dx;
+	}
+	if (dy < 0)
+	{
+		dy = -dy;
+	}
+	return StAi_Max(dx, dy) - ahalf - bhalf;
+}
+
+/// Whether something with this half size at (px, py) leaves the way from a to b open for a vehicle (room: from the way's middle to its side).
+stock bool:StAi_WayOpen(ax, ay, bx, by, px, py, half, room)
+{
+	new r = (half + room) / 10;
+	return StAi_OffLine(ax, ay, bx, by, px, py) >= r * r;
+}
+
 /// How far a point (px, py) is off the straight line from a to b, squared, in the units' tenths (so that it fits a cell); its ends count too.
 stock StAi_OffLine(ax, ay, bx, by, px, py)
 {
