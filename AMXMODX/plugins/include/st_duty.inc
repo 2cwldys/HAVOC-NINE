@@ -1,0 +1,306 @@
+// st_duty.inc -- "GO TO WHO NEEDS YOU" (docs\STRATEGY.txt 14.14): the rules of st_duty.amxx as plain stocks, for the plugin and its test.
+//
+// st_duty.sma gathers what the game says and asks these what follows; they read nothing of the game, so tools\strategy\st_duty.test.mjs
+// turns this file into JavaScript and runs every rule without a server. Keep it to what that test can turn: integers and bools, no Float,
+// no strings, no natives, no tables, a division only in the form "(a) / b".
+//
+// GPLv3, as the rest of the plugins (LICENSE.md).
+
+#if defined _st_duty_included
+	#endinput
+#endif
+#define _st_duty_included
+
+// the duties
+#define ST_DUTY_NONE        0
+#define ST_DUTY_HEAL        1   // a Medic goes to somebody wounded and heals him
+#define ST_DUTY_MEND        2   // a Combat Engineer goes to a damaged vehicle or building and repairs it
+#define ST_DUTY_WAIT        3   // a wounded bot or soldier stands still for the Medic who is almost there
+#define ST_DUTY_SCOUT       4   // a Recon goes where nobody of his side has looked for a while, looks, and comes back
+#define ST_DUTY_MINE        5   // a Combat Engineer lays an anti-tank mine where the side has seen enemy vehicles drive
+#define ST_DUTY_SENTRY      6   // a Combat Engineer stands a sentry at a place of his side, towards where the enemy comes from
+#define ST_DUTY_KINDS       6
+
+#define ST_DUTY_SECS        25    // the longest a duty holds a bot
+#define ST_DUTY_WAIT_SECS   8     // the longest somebody waits for his Medic
+#define ST_DUTY_WAIT_NEAR   350   // the Medic is this near when he is asked to stand still
+#define ST_DUTY_GAP         5     // seconds before a bot whose duty is over gets another
+#define ST_DUTY_BLOCK       30    // and before it tries one again that it could not reach
+
+#define ST_DUTY_HEAL_FAR    1500  // the farthest a Medic goes for somebody
+#define ST_DUTY_HEAL_BELOW  70    // whose health is below this percent
+#define ST_DUTY_HEAL_TO     90    // and he stays until it is this much
+#define ST_DUTY_HEAL_FOES   3     // enemies seen round the wounded from which nobody is sent: the Medic would die beside him
+#define ST_DUTY_MEND_FAR    1200
+#define ST_DUTY_MEND_BELOW  75
+#define ST_DUTY_MEND_TO     98
+#define ST_DUTY_MEND_CREW   2     // Engineers at one vehicle or building
+#define ST_DUTY_HIGH        400   // up or down: a floor away is no help near by
+
+// scouting: a trip is longer than any other duty
+#define ST_SCOUT_OLD        90    // seconds nobody of the side has looked at a place before somebody is sent
+#define ST_SCOUT_OLDEST     600   // older counts no more than this
+#define ST_SCOUT_NEAR       1000  // no trip for a place this near to him
+#define ST_SCOUT_FAR        9000
+#define ST_SCOUT_VIEW       1200  // from here on, with the place in sight, it is looked at
+#define ST_SCOUT_AT         300   // and this near he has looked in any case
+#define ST_SCOUT_LOOK       3     // seconds he stands and looks
+#define ST_SCOUT_OUT        90    // the longest way out
+#define ST_SCOUT_BACK       45    // and back
+#define ST_SCOUT_HOME       500   // so near to something of his own side he is back
+#define ST_SCOUT_FOES       2     // enemies round him from which he turns back
+#define ST_SCOUT_HURT       60    // health in percent below which he turns back
+#define ST_SCOUT_MOST       2     // scouts of a side at once
+#define ST_SCOUT_CLOAK      2500  // he puts his cloak on this near to the place
+
+// mines and sentries: where the side saw the enemy (st_duty.sma's sightings)
+#define ST_LAY_FRESH        420   // seconds a sighting counts
+#define ST_LAY_SETTLED      15    // and it is this old before anybody goes there: they are through
+#define ST_LAY_FAR          2500  // from the Engineer
+#define ST_LAY_OURS         3000  // a mine lies no farther than this from something of his side
+#define ST_LAY_MINE_GAP     300   // from another mine
+#define ST_LAY_MINES        2     // Engineers of a side at mines at once
+#define ST_LAY_SECS         45    // the longest such a duty holds a bot
+#define ST_LAY_WATCH        1500  // enemies seen this near to a place are what its sentry looks for
+#define ST_LAY_SENTRY_GAP   700   // another sentry this near: the place has one
+#define ST_LAY_SEEN_LEAST   3     // so many sightings near a place are worth a sentry
+
+// the parts of a trip
+#define ST_SP_OUT           0
+#define ST_SP_LOOK          1
+#define ST_SP_BACK          2
+#define ST_SP_DONE          3   // home
+
+#define ST_DUTY_LAST_WAY    1500  // an attack this near its point is left alone
+#define ST_DUTY_SELF_BELOW  35    // a bot hurt more than this is sent nowhere
+
+// why a bot is not taken (St_DutyTake)
+#define ST_DT_OK            0
+#define ST_DT_PERSON        1   // a player has the say over it
+#define ST_DT_VEHICLE       2   // it sits in a vehicle or is on its way to one
+#define ST_DT_ATTACK        3   // an attack's last way
+#define ST_DT_GUARD         4   // alone on guard
+#define ST_DT_FIGHTS        5   // it shoots, or was hit just now
+#define ST_DT_HURT          6   // it needs a Medic itself
+#define ST_DT_BUSY          7   // a duty holds it, or its last one is only just over
+
+// how a duty ended (St_DutyEnd)
+#define ST_DE_GOES_ON       0
+#define ST_DE_DONE          1   // healed, repaired
+#define ST_DE_GONE          2   // dead, destroyed, driven off
+#define ST_DE_EMPTY         3   // no charge left
+#define ST_DE_TIME          4   // its time is over
+#define ST_DE_DANGER        5   // the enemy is there
+#define ST_DE_TAKEN         6   // another order came: a player's, the commander's
+#define ST_DE_DIED          7
+#define ST_DE_NOWAY         8   // it could not get there
+#define ST_DE_KINDS         8
+
+/// How many of a side's units duties may hold at once: share percent of them, never more than a quarter.
+stock St_DutyMost(units, share)
+{
+	new pct = share < 0 ? 0 : (share > 25 ? 25 : share);
+	return (units * pct) / 100;
+}
+
+/// Whether an order is a way to a vehicle's seat or out of one (board, unload, drive): st_units.inc's numbers.
+stock bool:St_DutyRides(order)
+{
+	return order == 8 || order == 9 || order == 12;
+}
+
+/**
+ * Whether a duty may take a bot (ST_DT_OK) or why not.
+ *   busy, person, seated, fights  what holds it        order    its order (ST_ORDER_*), away how far it is from that order's point
+ *   mates                         others of its side near the point of its order: a guard who is alone stays
+ *   left                          its own health in percent
+ */
+stock St_DutyTake(bool:busy, bool:person, bool:seated, bool:fights, order, away, mates, left)
+{
+	if (busy)
+	{
+		return ST_DT_BUSY;
+	}
+	if (person)
+	{
+		return ST_DT_PERSON;
+	}
+	if (seated || St_DutyRides(order))
+	{
+		return ST_DT_VEHICLE;
+	}
+	if (order >= 2 && order <= 4 && away <= ST_DUTY_LAST_WAY)
+	{
+		return ST_DT_ATTACK;
+	}
+	if ((order == 5 || order == 6) && mates <= 0)
+	{
+		return ST_DT_GUARD;
+	}
+	if (fights)
+	{
+		return ST_DT_FIGHTS;
+	}
+	if (left < ST_DUTY_SELF_BELOW)
+	{
+		return ST_DT_HURT;
+	}
+	return ST_DT_OK;
+}
+
+/// How little a wounded one is worth the walk (the lowest is gone to first), -1: not at all. left: his health in percent; dist, dz: from the
+/// Medic; foes: enemies the side sees round him; person: a player before a bot at the same need.
+stock St_DutyHeal(left, dist, dz, foes, bool:person)
+{
+	new up = dz < 0 ? -dz : dz;
+	if (left >= ST_DUTY_HEAL_BELOW || left <= 0 || dist > ST_DUTY_HEAL_FAR || up > ST_DUTY_HIGH || foes >= ST_DUTY_HEAL_FOES)
+	{
+		return -1;
+	}
+	return dist + left * 10 + foes * 200 + (person ? 0 : 400);
+}
+
+/// The same for a damaged vehicle or building. track: a track is off; crewed: somebody sits in it; at_it: Engineers there or on their way.
+stock St_DutyMend(left, dist, dz, foes, bool:track, bool:crewed, at_it)
+{
+	new up = dz < 0 ? -dz : dz;
+	if ((left >= ST_DUTY_MEND_BELOW && !track) || left <= 0 || dist > ST_DUTY_MEND_FAR || up > ST_DUTY_HIGH || foes > 0 ||
+		at_it >= ST_DUTY_MEND_CREW)
+	{
+		return -1;
+	}
+	return dist + left * 6 + (track ? 0 : 200) + (crewed ? 0 : 200) + at_it * 400;
+}
+
+/**
+ * Whether a duty goes on (ST_DE_GOES_ON) or how it ended.
+ *   there   the one it is for still stands, on its side, and has not gone off
+ *   left    its health in percent       track   a track is still off
+ *   charges the Medic's                 working he heals at this moment
+ *   foes    enemies seen round it       secs    since the duty began
+ */
+stock St_DutyEnd(duty, bool:there, left, bool:track, charges, bool:working, foes, secs)
+{
+	if (!there)
+	{
+		return ST_DE_GONE;
+	}
+	if (duty == ST_DUTY_HEAL)
+	{
+		if (left >= ST_DUTY_HEAL_TO)
+		{
+			return ST_DE_DONE;
+		}
+		if (charges <= 0 && !working)
+		{
+			return ST_DE_EMPTY;
+		}
+		if (foes >= ST_DUTY_HEAL_FOES && !working)
+		{
+			return ST_DE_DANGER;
+		}
+	}
+	if (duty == ST_DUTY_MEND)
+	{
+		if (left >= ST_DUTY_MEND_TO && !track)
+		{
+			return ST_DE_DONE;
+		}
+		if (foes > 0)
+		{
+			return ST_DE_DANGER;
+		}
+	}
+	return secs >= ST_DUTY_SECS ? ST_DE_TIME : ST_DE_GOES_ON;
+}
+
+/// Whether the bot is told its place (again): never yet, or the one it goes to moved (a little counts when it is near), or it stopped short.
+/// dist: how far it has to go; moved: the place now from the last one told; since: tenths of a second since it was told.
+stock bool:St_DutyTell(bool:told, dist, moved, since, bool:stopped, bool:in_reach)
+{
+	if (!told)
+	{
+		return true;
+	}
+	if (in_reach || since < 10)
+	{
+		return false;
+	}
+	if (stopped)
+	{
+		return true;
+	}
+	return dist > 400 ? moved > 200 : moved > 60;
+}
+
+/// Whether somebody is asked to stand still for his Medic: the Medic is near, no player has the say over him, he does not fight, and he does not
+/// stand already.
+stock bool:St_DutyWaits(medic_dist, bool:person, bool:fights, bool:stands)
+{
+	return medic_dist <= ST_DUTY_WAIT_NEAR && !person && !fights && !stands;
+}
+
+/// Whether a Recon may go scouting: he has no order, or one to defend or to hold. Nobody is taken out of an attack that is on its way.
+stock bool:St_ScoutFree(order)
+{
+	return order == 0 || order == 5 || order == 6;
+}
+
+/// How much a place is worth a scout's trip, -1 not at all (the most is gone to first). age: seconds since anybody of the side looked at it; dist: from
+/// the scout; foes: enemies the side sees there; towers: enemy towers it knows of that reach the place; theirs: the enemy's zone, node or base; sent:
+/// scouts on their way there.
+stock St_ScoutWorth(age, dist, foes, towers, bool:theirs, sent)
+{
+	if (age < ST_SCOUT_OLD || dist < ST_SCOUT_NEAR || dist > ST_SCOUT_FAR || foes > 0 || towers > 0 || sent > 0)
+	{
+		return -1;
+	}
+	new old = age > ST_SCOUT_OLDEST ? ST_SCOUT_OLDEST : age;
+	return old * 20 + (theirs ? 2000 : 0) + ST_SCOUT_FAR - dist;
+}
+
+/// The part of the trip he is in from now on. secs: in this part so far; dist: to the place, on the way back to what is his side's; view: the place
+/// lies in his sight; hit: he lost health since the trip began.
+stock St_ScoutStep(part, dist, bool:view, left, bool:hit, foes, secs)
+{
+	if (part == ST_SP_BACK)
+	{
+		return dist <= ST_SCOUT_HOME ? ST_SP_DONE : ST_SP_BACK;
+	}
+	if (left < ST_SCOUT_HURT || hit || foes >= ST_SCOUT_FOES)
+	{
+		return ST_SP_BACK;
+	}
+	if (part == ST_SP_OUT)
+	{
+		if (dist <= ST_SCOUT_AT || (view && dist <= ST_SCOUT_VIEW))
+		{
+			return ST_SP_LOOK;
+		}
+		return secs >= ST_SCOUT_OUT ? ST_SP_BACK : ST_SP_OUT;
+	}
+	return secs >= ST_SCOUT_LOOK ? ST_SP_BACK : ST_SP_LOOK;
+}
+
+/// How much a spot where an enemy vehicle was seen is worth a mine, -1 nothing. age: seconds since; seen: how often one was seen there; dist: from the
+/// Engineer; ours: from the nearest thing of his side; gap: from the nearest mine; base: it lies in a base; foes: enemies there now.
+stock St_MineWorth(age, seen, dist, ours, gap, bool:base, foes)
+{
+	if (age < ST_LAY_SETTLED || age > ST_LAY_FRESH || dist > ST_LAY_FAR || ours > ST_LAY_OURS || gap < ST_LAY_MINE_GAP || base || foes > 0)
+	{
+		return -1;
+	}
+	new times = seen > 5 ? 5 : seen;
+	return times * 1500 + ST_LAY_FAR - dist;
+}
+
+/// How much a place of the side is worth a sentry, -1 nothing. seen: enemies seen near it lately; dist: from the Engineer; guns: sentries there.
+stock St_SentryWorth(seen, dist, guns, foes)
+{
+	if (seen < ST_LAY_SEEN_LEAST || dist > ST_LAY_FAR || guns > 0 || foes > 0)
+	{
+		return -1;
+	}
+	new times = seen > 20 ? 20 : seen;
+	return times * 200 + ST_LAY_FAR - dist;
+}

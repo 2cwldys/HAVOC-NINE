@@ -1,0 +1,198 @@
+// STRATEGY's bot duties without a game: include\st_duty.inc itself, turned into JavaScript, run against the cases below.
+//
+//   node --test tools/strategy/st_duty.test.mjs
+//
+// The include keeps to what this can turn (integers and bools, no Float, no strings, no natives). A stock it cannot turn fails the first
+// test rather than passing a wrong rule.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const read = (f) => fs.readFileSync([path.join(ROOT, "src", "include", f), path.join(ROOT, "H9XASH", "ts", "addons", "amxmodx", "scripting", "include", f)]
+  .find((p) => fs.existsSync(p)), "latin1");
+
+function toJs(src) {
+  let t = src.replace(/\r\n/g, "\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  t = t.replace(/^#if .*$|^\s*#endinput.*$|^#endif.*$/gm, "").replace(/^#define _\w+_included\s*$/gm, "");
+  t = t.replace(/^#define (\w+)\s+(-?\d+)\s*$/gm, "const $1 = $2;");
+  t = t.replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, name, args) =>
+    "function " + name + "(" + args.split(",").map((a) => a.trim().replace(/^bool:/, "")).filter(Boolean).join(", ") + ")");
+  t = t.replace(/\bnew bool:/g, "let ").replace(/\bnew /g, "let ");
+  t = t.replace(/\(([^()]+)\) \/ (\w+)/g, "Math.trunc(($1) / $2)");
+  if (/\bstock\b|\b(bool|Float):|#\s*\w/.test(t)) throw new Error("the include holds something this test cannot turn into JavaScript");
+  const names = [...t.matchAll(/^(?:function|const) (\w+)/gm)].map((m) => m[1]);
+  return new Function(t + "\nreturn {" + names.join(", ") + "};")();
+}
+
+const D = toJs(read("st_duty.inc"));
+const order = (name) => Number(new RegExp(`#define ST_ORDER_${name}\\s+(\\d+)`).exec(read("st_units.inc"))[1]);
+
+const free = { busy: false, person: false, seated: false, fights: false, order: 0, away: 0, mates: 1, left: 100 };
+const take = (o = {}) => { const a = { ...free, ...o }; return D.St_DutyTake(a.busy, a.person, a.seated, a.fights, a.order, a.away, a.mates, a.left); };
+
+test("a free bot is taken; each thing that holds it stops that", () => {
+  assert.equal(take(), D.ST_DT_OK);
+  assert.equal(take({ busy: true }), D.ST_DT_BUSY);
+  assert.equal(take({ person: true }), D.ST_DT_PERSON);
+  assert.equal(take({ seated: true }), D.ST_DT_VEHICLE);
+  assert.equal(take({ fights: true }), D.ST_DT_FIGHTS);
+  assert.equal(take({ left: D.ST_DUTY_SELF_BELOW - 1 }), D.ST_DT_HURT);
+});
+
+test("a player's order wins over a wound: whatever else is true", () => {
+  for (const o of [{}, { seated: true }, { order: order("MOVE") }, { order: order("ATTACK"), away: 9000 }])
+    assert.equal(take({ person: true, ...o }), D.ST_DT_PERSON);
+});
+
+test("orders by st_units' own numbers: a way to a vehicle, an attack's last way, a lone guard", () => {
+  for (const k of ["BOARD", "UNLOAD", "DRIVE"]) assert.equal(take({ order: order(k), away: 9000 }), D.ST_DT_VEHICLE, k);
+  for (const k of ["ATTACKMOVE", "ATTACK", "CAPTURE"]) {
+    assert.equal(take({ order: order(k), away: D.ST_DUTY_LAST_WAY }), D.ST_DT_ATTACK, k);
+    assert.equal(take({ order: order(k), away: D.ST_DUTY_LAST_WAY + 1 }), D.ST_DT_OK, k);
+  }
+  for (const k of ["DEFEND", "HOLD"]) {
+    assert.equal(take({ order: order(k), mates: 0 }), D.ST_DT_GUARD, k);
+    assert.equal(take({ order: order(k), mates: 1 }), D.ST_DT_OK, k);
+  }
+  assert.equal(take({ order: order("MOVE"), mates: 0 }), D.ST_DT_OK);
+});
+
+test("never more than a quarter of a side, whatever the cvar says", () => {
+  assert.equal(D.St_DutyMost(40, 25), 10);
+  assert.equal(D.St_DutyMost(40, 90), 10);
+  assert.equal(D.St_DutyMost(40, 10), 4);
+  assert.equal(D.St_DutyMost(3, 25), 0);
+  assert.equal(D.St_DutyMost(40, -5), 0);
+  for (let n = 0; n < 130; n++) assert.ok(D.St_DutyMost(n, 25) * 4 <= n);
+});
+
+test("the wounded: who is gone to, and who first", () => {
+  assert.equal(D.St_DutyHeal(70, 100, 0, 0, false), -1, "not hurt enough");
+  assert.equal(D.St_DutyHeal(0, 100, 0, 0, false), -1, "dead");
+  assert.equal(D.St_DutyHeal(30, 1501, 0, 0, true), -1, "too far");
+  assert.equal(D.St_DutyHeal(30, 100, -401, 0, true), -1, "a floor away");
+  assert.equal(D.St_DutyHeal(30, 100, 0, 3, true), -1, "the enemy stands round him");
+  const h = D.St_DutyHeal;
+  assert.ok(h(20, 500, 0, 0, false) < h(60, 500, 0, 0, false), "the worse hurt first");
+  assert.ok(h(40, 300, 0, 0, false) < h(40, 900, 0, 0, false), "the nearer first");
+  assert.ok(h(40, 700, 0, 0, true) < h(40, 500, 0, 0, false), "a person before a bot a little nearer");
+  assert.ok(h(40, 500, 0, 0, false) < h(40, 500, 0, 2, false), "the safer first");
+});
+
+test("what is damaged: a track off counts at any health, two Engineers at most, no enemy near", () => {
+  const m = D.St_DutyMend;
+  assert.equal(m(75, 100, 0, 0, false, false, 0), -1);
+  assert.ok(m(100, 100, 0, 0, true, true, 0) >= 0);
+  assert.equal(m(40, 100, 0, 1, false, true, 0), -1);
+  assert.equal(m(40, 100, 0, 0, false, true, D.ST_DUTY_MEND_CREW), -1);
+  assert.equal(m(40, 1201, 0, 0, false, true, 0), -1);
+  assert.ok(m(40, 500, 0, 0, false, true, 0) < m(40, 500, 0, 0, false, false, 0), "one with a crew first");
+  assert.ok(m(40, 500, 0, 0, false, true, 0) < m(40, 500, 0, 0, false, true, 1), "one nobody works on first");
+});
+
+test("how a duty ends", () => {
+  const e = (o) => { const a = { duty: D.ST_DUTY_HEAL, there: true, left: 50, track: false, charges: 2, working: false, foes: 0, secs: 5, ...o };
+    return D.St_DutyEnd(a.duty, a.there, a.left, a.track, a.charges, a.working, a.foes, a.secs); };
+  assert.equal(e({}), D.ST_DE_GOES_ON);
+  assert.equal(e({ there: false }), D.ST_DE_GONE);
+  assert.equal(e({ left: 90 }), D.ST_DE_DONE);
+  assert.equal(e({ charges: 0 }), D.ST_DE_EMPTY);
+  assert.equal(e({ foes: 3 }), D.ST_DE_DANGER);
+  assert.equal(e({ foes: 3, working: true }), D.ST_DE_GOES_ON, "a heal begun is ended");
+  for (const duty of [D.ST_DUTY_HEAL, D.ST_DUTY_MEND]) assert.equal(e({ duty, working: true, secs: 25 }), D.ST_DE_TIME, "25 seconds at most");
+  assert.equal(e({ duty: D.ST_DUTY_MEND, left: 100, track: true }), D.ST_DE_GOES_ON, "the track first");
+  assert.equal(e({ duty: D.ST_DUTY_MEND, left: 98 }), D.ST_DE_DONE);
+  assert.equal(e({ duty: D.ST_DUTY_MEND, foes: 1 }), D.ST_DE_DANGER);
+  assert.equal(e({ duty: D.ST_DUTY_MEND, charges: 0 }), D.ST_DE_GOES_ON, "an Engineer has no charges");
+});
+
+test("the place is told again only when that helps (each telling starts the bot's way anew)", () => {
+  const t = D.St_DutyTell;
+  assert.equal(t(false, 900, 0, 0, false, false), true);
+  assert.equal(t(true, 900, 150, 50, false, false), false);
+  assert.equal(t(true, 900, 201, 50, false, false), true);
+  assert.equal(t(true, 300, 61, 50, false, false), true);
+  assert.equal(t(true, 100, 0, 50, true, false), true, "it stopped short");
+  assert.equal(t(true, 0, 500, 50, true, true), false, "in reach");
+  assert.equal(t(true, 300, 500, 9, false, false), false, "a second at least between two");
+});
+
+test("he waits only for a Medic who is near, and only when nothing else wants him", () => {
+  assert.equal(D.St_DutyWaits(350, false, false, false), true);
+  assert.equal(D.St_DutyWaits(351, false, false, false), false);
+  assert.equal(D.St_DutyWaits(100, true, false, false), false);
+  assert.equal(D.St_DutyWaits(100, false, true, false), false);
+  assert.equal(D.St_DutyWaits(100, false, false, true), false);
+});
+
+const worth = (o = {}) => { const a = { age: 200, dist: 4000, foes: 0, towers: 0, theirs: false, sent: 0, ...o };
+  return D.St_ScoutWorth(a.age, a.dist, a.foes, a.towers, a.theirs, a.sent); };
+
+test("a scout goes where nobody has looked for long, and not where the side knows of danger or somebody goes already", () => {
+  assert.equal(worth({ age: D.ST_SCOUT_OLD - 1 }), -1);
+  assert.equal(worth({ dist: D.ST_SCOUT_NEAR - 1 }), -1);
+  assert.equal(worth({ dist: D.ST_SCOUT_FAR + 1 }), -1);
+  assert.equal(worth({ foes: 1 }), -1);
+  assert.equal(worth({ towers: 1 }), -1);
+  assert.equal(worth({ sent: 1 }), -1);
+  assert.ok(worth() > 0);
+  assert.ok(worth({ age: 400 }) > worth({ age: 200 }));
+  assert.ok(worth({ dist: 2000 }) > worth({ dist: 6000 }));
+  assert.ok(worth({ theirs: true }) > worth());
+  assert.equal(worth({ age: 5000 }), worth({ age: D.ST_SCOUT_OLDEST }));
+});
+
+test("nobody is taken out of an attack to scout: only a Recon with no order, or one that defends or holds", () => {
+  for (const name of ["DEFEND", "HOLD"]) assert.equal(D.St_ScoutFree(order(name)), true);
+  assert.equal(D.St_ScoutFree(0), true);
+  for (const name of ["MOVE", "ATTACKMOVE", "ATTACK", "CAPTURE", "FOLLOW", "BOARD", "UNLOAD", "DRIVE"]) assert.equal(D.St_ScoutFree(order(name)), false, name);
+});
+
+const step = (part, o = {}) => { const a = { dist: 5000, view: false, left: 100, hit: false, foes: 0, secs: 1, ...o };
+  return D.St_ScoutStep(part, a.dist, a.view, a.left, a.hit, a.foes, a.secs); };
+
+test("a trip: out, a look from where the place is in sight, back, home", () => {
+  assert.equal(step(D.ST_SP_OUT), D.ST_SP_OUT);
+  assert.equal(step(D.ST_SP_OUT, { dist: D.ST_SCOUT_VIEW, view: true }), D.ST_SP_LOOK);
+  assert.equal(step(D.ST_SP_OUT, { dist: D.ST_SCOUT_VIEW + 1, view: true }), D.ST_SP_OUT);
+  assert.equal(step(D.ST_SP_OUT, { dist: D.ST_SCOUT_AT }), D.ST_SP_LOOK);
+  assert.equal(step(D.ST_SP_LOOK, { secs: D.ST_SCOUT_LOOK - 1 }), D.ST_SP_LOOK);
+  assert.equal(step(D.ST_SP_LOOK, { secs: D.ST_SCOUT_LOOK }), D.ST_SP_BACK);
+  assert.equal(step(D.ST_SP_BACK, { dist: D.ST_SCOUT_HOME + 1 }), D.ST_SP_BACK);
+  assert.equal(step(D.ST_SP_BACK, { dist: D.ST_SCOUT_HOME }), D.ST_SP_DONE);
+});
+
+test("a scout who is hit, hurt or found turns back, one who cannot get there gives up, and nothing turns him round on the way home", () => {
+  for (const part of [D.ST_SP_OUT, D.ST_SP_LOOK]) {
+    assert.equal(step(part, { hit: true }), D.ST_SP_BACK);
+    assert.equal(step(part, { left: D.ST_SCOUT_HURT - 1 }), D.ST_SP_BACK);
+    assert.equal(step(part, { foes: D.ST_SCOUT_FOES }), D.ST_SP_BACK);
+  }
+  assert.equal(step(D.ST_SP_OUT, { secs: D.ST_SCOUT_OUT }), D.ST_SP_BACK);
+  assert.equal(step(D.ST_SP_BACK, { hit: true, foes: 9, left: 5 }), D.ST_SP_BACK);
+});
+
+test("a mine goes where vehicles drove, once they are through, not into a base, not beside another, not too far from the side's own ground", () => {
+  const w = (o = {}) => { const a = { age: 60, seen: 1, dist: 1000, ours: 1500, gap: 9999, base: false, foes: 0, ...o };
+    return D.St_MineWorth(a.age, a.seen, a.dist, a.ours, a.gap, a.base, a.foes); };
+  assert.ok(w() > 0);
+  assert.equal(w({ age: D.ST_LAY_SETTLED - 1 }), -1);
+  assert.equal(w({ age: D.ST_LAY_FRESH + 1 }), -1);
+  assert.equal(w({ dist: D.ST_LAY_FAR + 1 }), -1);
+  assert.equal(w({ ours: D.ST_LAY_OURS + 1 }), -1);
+  assert.equal(w({ gap: D.ST_LAY_MINE_GAP - 1 }), -1);
+  assert.equal(w({ base: true }), -1);
+  assert.equal(w({ foes: 1 }), -1);
+  assert.ok(w({ seen: 3, dist: 2400 }) > w({ seen: 1, dist: 100 }));
+});
+
+test("a sentry goes to a place the enemy is often seen near and that has none", () => {
+  assert.equal(D.St_SentryWorth(D.ST_LAY_SEEN_LEAST - 1, 500, 0, 0), -1);
+  assert.equal(D.St_SentryWorth(9, 500, 1, 0), -1);
+  assert.equal(D.St_SentryWorth(9, 500, 0, 1), -1);
+  assert.equal(D.St_SentryWorth(9, D.ST_LAY_FAR + 1, 0, 0), -1);
+  assert.ok(D.St_SentryWorth(12, 500, 0, 0) > D.St_SentryWorth(3, 500, 0, 0));
+});

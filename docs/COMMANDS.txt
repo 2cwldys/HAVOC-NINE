@@ -5246,6 +5246,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      Orbital Lance (as st_lance_at). No z: the floor is found from the top.
  st_map_ping <x> <y> [<z>]
      Sent by the game from a click on the map: a ping for your side.
+ st_designate                    (player, Marksman and Recon)
+      Marks the point you look at for your side's artillery for 30 seconds (the target designator), as holding attack2 on it for a
+      second does. For a key of your own: bind <key> st_designate.
+ amx_st_duty [side <0|1|2>]      (admin, ADMIN_KICK; side: ADMIN_CFG)
+      The bots that are out to heal or repair (st_duty.amxx), and the map's numbers. side 1 or 2: a test, only that side's bots
+      have duties until the map ends; 0: both.
+ amx_st_designator               (admin, ADMIN_KICK)
+      The designator marks that stand (st_designator.amxx), and the map's numbers.
  amx_st_menu                     (admin console)
      Who has the window or a context menu open, and what each game draws.
 
@@ -8539,6 +8547,34 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_bot_classes            1          each side's bots are a mix of classes
                                       within st_class_limits, people first;
                                       0: all as tsm_bot_class says
+ st_duty                   0          1: bot Medics go to the wounded of their
+                                      side and bot Engineers to its damaged
+                                      vehicles and buildings (st_duty.amxx);
+                                      0: off
+ st_duty_share             25         percent of a side's bots and soldiers
+                                      that may be out for this at once (at most
+                                      25)
+ st_duty_scout             0          with st_duty 1: bot Recons scout where
+                                      nobody of their side has looked for a
+                                      while; 0: not
+ st_duty_lay               0          with st_duty 1: bot Engineers lay mines and
+                                      stand sentries where the enemy was seen to
+                                      come; 0: not
+ st_duty_log               0          1: a line in the log for every duty that
+                                      ends, and once a minute how long the
+                                      wounded and the damaged waited
+ st_designator             0          1: the target designator of the Marksman's
+                                      and Recon's kit works
+                                      (st_designator.amxx); 0: off, and a bot at
+                                      the artillery's gun fires at whatever its
+                                      side marked
+ st_designator_bots        1          1: bots with it mark targets for the
+                                      artillery, and a bot at its gun is given a
+                                      mark to shell; 0: neither
+ st_designator_key         1          1: attack2 held for a second marks; 0:
+                                      only the command st_designate
+ st_designator_log         0          1: a line in the log for every mark a bot
+                                      puts down, and the numbers once a minute
  rcbot_kit_only            0          1: rcbot makes a bot no guns of its own
                                       choice, it carries its class's kit only.
                                       st_bots sets it on Strategy maps and puts

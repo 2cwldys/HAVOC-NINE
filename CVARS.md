@@ -814,6 +814,29 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_cmd_view_reach` | `300` | how near the truck's box he must stand to go into the view, and to stay |
 | `st_cmd_view_see` | `8000` | what stands this near his camera's middle is sent to him |
 
+#### st_designator
+
+`src/st_designator.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_designator` | `0` | 1: the target designator of the Marksman's and Recon's kit works (st_designator.amxx); 0: off, and a bot at the artillery's gun fires at whatever its side marked, as before |
+| `st_designator_bots` | `1` | 1: bots with it mark targets for the artillery, and a bot at its gun is given a mark to shell; 0: neither |
+| `st_designator_key` | `1` | 1: attack2 held for a second marks; 0: only the command st_designate |
+| `st_designator_log` | `0` | 1: a line in the log for every mark a bot puts down, and the numbers once a minute |
+
+#### st_duty
+
+`src/st_duty.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_duty` | `0` | 1: bot Medics go to the wounded of their side and bot Engineers to its damaged vehicles and buildings (st_duty.amxx); 0: off |
+| `st_duty_lay` | `0` | 1, with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
+| `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
+| `st_duty_scout` | `0` | 1, with st_duty 1: bot Recons scout where nobody of their side has looked for a while; 0: not |
+| `st_duty_share` | `25` | percent of a side's bots and soldiers that may be out for this at once (at most 25) |
+
 #### st_factory
 
 `src/st_factory.sma`. Config: `ts_strategy.cfg`. 45 cvars.

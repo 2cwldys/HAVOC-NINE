@@ -28,8 +28,9 @@
  * st_medpack_recharge above 0 one comes back on its own every that many seconds.
  *
  * BOTS. RCBot never holds the medpack (its weapon table gives 49 no fire and no priority). Instead, with st_medpack_bots 1, this
- * plugin heals for a bot Medic: once a second he heals the most wounded teammate within reach (below st_medpack_bot_pct of his
- * health), else himself when he is below it, by the same rules and the same channel, which breaks if he walks away.
+ * plugin heals for a bot Medic: once a second he heals the most wounded teammate or AI soldier within reach (below st_medpack_bot_pct
+ * of his health), else himself when he is below it, by the same rules and the same channel, which breaks if he walks away.
+ * Who sends him to the wounded farther off is st_duty.
  *
  * HOW THE GAME AND THE CLIENTS ARE TOLD. reTS (SDK-licensed) and the plugins (GPL) share no code. A press of the medpack plays the
  * event events/h9_stwork.sc with iparam2 3 (TS_STWORK_MEDPACK): invoker the medic, iparam1 the player pointed at (0 none), bparam2 1
@@ -55,6 +56,7 @@
 #include <fun>
 #include <tsm_api>
 #include <st_api>
+#include <st_sphere>  // the walk over the entities near a point
 #include <st_medic>   // the rules themselves (St_MedWhy, St_MedAmount, St_MedBreak ...), tested by tools\strategy\st_medic.test.mjs
 
 #define PLUGIN  "ST Medic"
@@ -693,6 +695,22 @@ public task_bots()
 			if (St_MedBotBetter(left, pct, best, best_left) && distance(m, t) <= range)
 			{
 				best = t;
+				best_left = left;
+			}
+		}
+		// the side's AI soldiers in reach, by the same choice
+		new Float:o[3], ent = 0;
+		pev(m, pev_origin, o);
+		while ((ent = st_sphere_next(ent, o, range)) > 0)
+		{
+			if (!soldier(ent) || patient_side(ent) != side || healer_of(ent) != 0)
+			{
+				continue;
+			}
+			new left = St_MedLeft(patient_hp(ent), patient_max(ent));
+			if (St_MedBotBetter(left, pct, best, best_left) && distance(m, ent) <= range)
+			{
+				best = ent;
 				best_left = left;
 			}
 		}

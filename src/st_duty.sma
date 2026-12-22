@@ -1,0 +1,1960 @@
+/*
+ * st_duty.sma -- STRATEGY: the bots' first duty, "GO TO WHO NEEDS YOU" (docs\STRATEGY.txt 14.14). On ts_strategy (include\st_api.inc).
+ *
+ *   A MEDIC goes to the wounded of his side: bots, AI soldiers and people below ST_DUTY_HEAL_BELOW percent of their health, within
+ *   ST_DUTY_HEAL_FAR units. The heal itself is st_medic's, with every rule a person's has (reach, channel, charges, cooldown). When he is almost
+ *   there, a wounded bot or soldier who neither fights nor is under a player's order stands still for him, ST_DUTY_WAIT_SECS seconds at most.
+ *   A COMBAT ENGINEER goes to a damaged vehicle that stands still (or has a track off), or to a damaged building or sentry of his side, within
+ *   ST_DUTY_MEND_FAR units, and works on it with strokes of the Sapper's Torch at a person's pace and reach (st_vehicle_repair, st_build_work,
+ *   st_sentry_torch), not while he shoots.
+ *   A RECON scouts (st_duty_scout): to the zone, ore node or base that nobody of his side has had in sight for the longest time (ST_SCOUT_OLD seconds
+ *   at least), never where the side sees enemies or knows of a tower that reaches it. He puts his cloak on near it, looks for ST_SCOUT_LOOK seconds from
+ *   ST_SCOUT_VIEW units on, and goes back to the nearest thing of his own side; hurt, hit or with ST_SCOUT_FOES enemies round him he turns back at once.
+ *   What he sees his side sees (st_radar): no news is made up here.
+ *   A COMBAT ENGINEER with nothing to repair lays mines and stands sentries (st_duty_lay) where the enemy comes: a mine on a spot where the side saw
+ *   an enemy vehicle drive (never in a base, not beside another mine), a sentry at a building or zone of his side towards where most enemies near it were
+ *   seen. By a person's own commands: st_mine; turret and st_build's ghost, so research, price, kits and caps hold as for anybody.
+ *
+ * WHO HAS THE BOT. A player's order, then a duty, then the AI commander. A duty never takes a bot a player has the say over (st_unit_person),
+ * one in a vehicle or on its way to one, one on the last 1500 units of an attack, one alone on guard, one in a fight or badly hurt itself
+ * (St_DutyTake). It holds a bot ST_DUTY_SECS seconds at most (a scout ST_SCOUT_OUT and back) and st_duty_share percent (never over 25) of a side's bots and soldiers at once,
+ * those who wait included. Any other order ends it at once. st_duty_has(unit) says so to the others: st_aicmdr leaves such a unit alone.
+ *
+ * The bot walks by st_units' order alone (st_unit_order: MOVE to the place, HOLD for him who waits, RELEASE at the end); nothing here reaches into
+ * rcbot or msscript. What it knows: its own side's people and things, and of the enemy only what the side sees (st_side_sees).
+ *
+ * THE NUMBERS. With st_duty_log 1 it also counts, with the duties on and with st_duty 0 alike, how long everybody who fell below ST_DUTY_HEAL_BELOW
+ * percent stayed there and how it ended (whole again, dead), and the same for the vehicles, buildings and sentries: what the duties are measured by.
+ *
+ * st_duty 0 turns it off (st_medic still heals who is within a bot Medic's reach). amx_st_duty prints who does what and the numbers of the map.
+ *
+ * ONLY IN STRATEGY: off an h9_st_ map there is no task. ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt).
+ */
+
+#include <amxmodx>
+#include <amxmisc>
+#include <fakemeta>
+#include <tsm_api>
+#include <st_api>
+#include <st_kits>
+#include <h9_ai_sight>
+#include <st_duty>
+
+#define PLUGIN  "ST Duty"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+#define DU_UNITS     128
+#define DU_IDS       129       // players 1 to 128 (the loops go to maxplayers)
+#define DU_ENTS      4097        // a duty is kept by entity: a bot's id, a soldier's edict
+#define DU_FOES      128
+#define DU_PLACES    64
+#define DU_SIGHTS    96          // sightings kept a side
+#define DU_NEW       2           // new duties a side and second
+#define DU_FOE_NEAR  600.0       // enemies this near somebody count for him
+#define DU_MATE_NEAR 700.0       // others of the side this near a guard's point
+#define DU_WORK      0.2         // the torch's stroke
+#define DU_REACH     96.0        // and how far a person's reaches
+#define DU_STANDS    24.0        // a vehicle that moved less in a second stands
+#define DU_EVENT     "events/h9_stwork.sc"
+#define DU_STROKE    1           // iparam2: a stroke of the torch, drawn by the clients
+#define DU_NODRAW    128         // EF_NODRAW: a soldier who rides
+
+// st_units' and st_build's newer natives, until every st_api.inc has them
+#if !defined st_unit_person
+native st_unit_person(unit);
+#endif
+#if !defined st_barracks_guard
+native st_barracks_guard(ent);
+#endif
+
+new bool:g_on;
+new g_event;
+new g_maxplayers;
+new bool:g_have_st = true, bool:g_have_tsm = true, bool:g_have_medic = true, bool:g_have_person = true, bool:g_have_guard = true;
+new bool:g_have_busy = true, bool:g_have_sentry = true;
+new g_cv_on, g_cv_share, g_cv_log, g_cv_range, g_cv_scout, g_cv_tower;
+
+// by entity
+new g_duty[DU_ENTS];              // ST_DUTY_*
+new g_for[DU_ENTS];               // whom or what it is for: the patient, the vehicle, the building; he who waits: his Medic
+new Float:g_since[DU_ENTS];
+new g_left0[DU_ENTS];             // the target's health in percent when it began
+new Float:g_told_at[DU_ENTS];     // when it was told its place, 0 not yet
+new Float:g_told[DU_ENTS][3];
+new Float:g_there_at[DU_ENTS];    // when it came within reach, 0 not yet
+new Float:g_free_at[DU_ENTS];     // before this it gets no new duty
+new g_block[DU_ENTS];             // what it could not reach, not again before
+new Float:g_block_until[DU_ENTS];
+new g_hp[DU_ENTS];                // its health at the last look, and when it last lost some
+new Float:g_hurt_at[DU_ENTS];
+new Float:g_was[DU_ENTS][3];      // a vehicle's place at the last look
+new bool:g_stands[DU_ENTS];
+
+// scouts, by player; the places worth a look, and when each side last had one of them in sight
+new g_part[DU_IDS], Float:g_part_at[DU_IDS], bool:g_cloaked_once[DU_IDS];
+new Float:g_place[DU_PLACES + 1][3], g_place_zone[DU_PLACES + 1], g_place_node[DU_PLACES + 1], g_place_base[DU_PLACES + 1], g_places;
+new Float:g_looked[DU_PLACES + 1][3];
+new g_n_turned, g_n_home, g_n_seen;     // scouts that turned back before they looked; that came home; places looked at by one
+new g_cover[3], g_cover_of[3];          // st_duty_log: places looked at within ST_SCOUT_OLD seconds, of how many looks
+// where the side saw the enemy: a place, when last, how often, a vehicle or a man
+new Float:g_sight[3][DU_SIGHTS][3], Float:g_sight_at[3][DU_SIGHTS], g_sight_n[3][DU_SIGHTS], bool:g_sight_car[3][DU_SIGHTS];
+new Float:g_lay[DU_IDS][3], Float:g_lay_yaw[DU_IDS], Float:g_lay_from[DU_IDS];   // an Engineer's spot, the sentry's facing, his work there begun at
+new g_n_laid, g_n_stood, g_n_refused;
+new g_cv_lay, g_cv_smax;
+new g_known[3], g_known_of[3];          // and enemy buildings the side knows, of how many that stood
+
+new g_only;                       // a test (amx_st_duty side <1|2>): only this side's bots have duties, 0 both
+new bool:g_giving;                // this plugin gives the order: the end of the old one is no one else's doing
+
+// a side as it is this second
+new g_unit[DU_UNITS], g_units;
+new Float:g_uo[DU_UNITS][3];
+new Float:g_foe[DU_FOES][3], g_foes;
+
+// the map's numbers: by duty
+new g_n_begun[ST_DUTY_KINDS + 1], g_n_end[ST_DUTY_KINDS + 1][ST_DE_KINDS + 1], g_n_there[ST_DUTY_KINDS + 1], g_n_good[ST_DUTY_KINDS + 1];   // good: percent points of health put back
+new Float:g_walk[ST_DUTY_KINDS + 1];
+new g_n_people, g_n_soldiers, g_heals, g_healed_hp, g_most_held;
+new g_n_lost[ST_DUTY_KINDS + 1], g_n_stuck[ST_DUTY_KINDS + 1];    // died before it was there; ran out of time or way before it was there
+new g_n_kind[5];                  // duties that ended done: a bot, a soldier, a person healed; a vehicle, a building or sentry repaired
+new g_told_sum;
+
+// what waits for help (st_duty_log 1), duties or not: by entity since when it is badly hurt, 0 not; the sums a side: people and soldiers 0, things 1
+new Float:g_bad_at[DU_ENTS];
+new g_bad_side[DU_ENTS], g_bad_what[DU_ENTS];
+new g_w_whole[3][2], g_w_lost[3][2];
+new Float:g_w_secs[3][2], Float:g_w_most[3][2];
+new Float:g_wait_log;
+new Float:g_told_log;
+
+new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry" };
+new const g_ename[ST_DE_KINDS + 1][] = { "goes on", "done", "gone", "no charge", "time", "danger", "another order", "died", "no way" };
+
+public plugin_natives()
+{
+	register_library("st_duty");
+	register_native("st_duty_has", "nat_has");
+	set_native_filter("native_filter");
+}
+
+public native_filter(const name[], index, trap)
+{
+	if (!trap)
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_unit_person"))
+	{
+		g_have_person = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_barracks_guard"))
+	{
+		g_have_guard = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_seat_busy"))
+	{
+		g_have_busy = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_sentry_", 10))
+	{
+		g_have_sentry = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_medpack_", 11))
+	{
+		g_have_medic = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "tsm_", 4))
+	{
+		g_have_tsm = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_", 3))
+	{
+		g_have_st = false;
+		return PLUGIN_HANDLED;
+	}
+	return PLUGIN_CONTINUE;
+}
+
+public plugin_precache()
+{
+	new map[32];
+	get_mapname(map, charsmax(map));
+	g_on = equali(map, "h9_st_", 6) != 0;
+	if (g_on)
+	{
+		g_event = engfunc(EngFunc_PrecacheEvent, 1, DU_EVENT);
+	}
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+	g_maxplayers = get_maxplayers();
+	g_cv_on    = register_cvar("st_duty",       "0");    // 1: bot Medics go to the wounded, bot Engineers to what is damaged; 0: off
+	g_cv_share = register_cvar("st_duty_share", "25");   // percent of a side's bots and soldiers a duty may hold at once (at most 25)
+	g_cv_log   = register_cvar("st_duty_log",   "0");    // 1: a line in the log for every duty that ends
+	g_cv_scout = register_cvar("st_duty_scout", "0");    // 1: bot Recons scout where nobody of their side has looked for a while; 0: not
+	g_cv_lay   = register_cvar("st_duty_lay",   "0");    // 1: bot Engineers lay mines and stand sentries where the enemy comes; 0: not
+	register_concmd("amx_st_duty", "cmd_status", ADMIN_KICK, "[side <0|1|2>] - STRATEGY: who is out to heal or repair, and the map's numbers; side: a test, only that side has duties until the map ends (0: both)");
+	if (g_on)
+	{
+		set_task(1.0, "think", _, _, _, "b");
+		set_task(DU_WORK, "work", _, _, _, "b");
+	}
+}
+
+public plugin_cfg()
+{
+	g_cv_range = get_cvar_pointer("st_medpack_range");
+	g_cv_tower = get_cvar_pointer("st_tower_range");
+	g_cv_smax = get_cvar_pointer("st_eng_turret_max");
+}
+
+/// The mode is played now, duties or not.
+bool:playing()
+{
+	return g_on && g_have_st && g_have_tsm && st_active() && st_phase() == ST_PHASE_PLAY;
+}
+
+bool:active()
+{
+	return playing() && get_pcvar_num(g_cv_on) > 0;
+}
+
+/* ---- what is where ------------------------------------------------------------------------------------------------ */
+
+Float:flat(const Float:a[3], const Float:b[3])
+{
+	return floatsqroot((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
+}
+
+/// A player's or soldier's health in percent of his own; 0 when he is dead.
+body_left(e)
+{
+	new Float:hp, Float:most;
+	pev(e, pev_health, hp);
+	if (hp <= 0.0 || pev(e, pev_deadflag) != DEAD_NO)
+	{
+		return 0;
+	}
+	if (e <= g_maxplayers)
+	{
+		most = float(tsm_class_hp(e));
+	}
+	else
+	{
+		pev(e, pev_max_health, most);
+	}
+	if (most <= 0.0)
+	{
+		most = 100.0;
+	}
+	return max(floatround(hp * 100.0 / most, floatround_floor), 1);
+}
+
+/// A living unit or player of the side: whom a Medic may be sent to.
+bool:patient(e, side)
+{
+	if (e < 1 || e >= DU_ENTS)
+	{
+		return false;
+	}
+	if (e <= g_maxplayers)
+	{
+		new mech = tsm_class_of_perk(TSM_PERK_MECH);
+		return is_user_connected(e) && is_user_alive(e) && st_side(e) == side && !st_vehicle_seat(e) && (mech <= 0 || tsm_class_of(e) != mech);
+	}
+	if (!pev_valid(e) || pev(e, pev_team) != side || (pev(e, pev_effects) & DU_NODRAW))
+	{
+		return false;
+	}
+	new mark[16];
+	pev(e, pev_noise1, mark, charsmax(mark));
+	return equal(mark, "ms_guard") && body_left(e) > 0;
+}
+
+/// Whether it fights: it shoots now, or lost health within three seconds.
+bool:fights(e, Float:now)
+{
+	if (now - g_hurt_at[e] < 3.0 && g_hurt_at[e] > 0.0)
+	{
+		return true;
+	}
+	if (e <= g_maxplayers)
+	{
+		return (pev(e, pev_button) & IN_ATTACK) != 0;
+	}
+	new foe = pev(e, pev_enemy);
+	return foe > 0 && pev_valid(foe) && pev(foe, pev_deadflag) == DEAD_NO;
+}
+
+/// Whether a player has the say over a unit. Where st_units cannot say so, every order on a side with a person in command counts as his.
+bool:persons(e, side, order)
+{
+	if (g_have_person)
+	{
+		new who = st_unit_person(e);
+		if (g_have_person)   // the first call of a native that is missing says so (native_filter)
+		{
+			return who != 0;
+		}
+	}
+	return order != ST_ORDER_NONE && !st_ai_commander(side);
+}
+
+/// The nearest point of a thing's box to a place, `out` units off it, at its foot.
+box_near(ent, const Float:from[3], Float:off, Float:at[3])
+{
+	new Float:lo[3], Float:hi[3];
+	pev(ent, pev_absmin, lo);
+	pev(ent, pev_absmax, hi);
+	at[0] = floatclamp(from[0], lo[0] - off, hi[0] + off);
+	at[1] = floatclamp(from[1], lo[1] - off, hi[1] + off);
+	at[2] = floatclamp(from[2], lo[2] + 20.0, hi[2]);
+}
+
+/// The enemies the side sees now: players and, where st_radar knows them, soldiers.
+look_foes(side)
+{
+	g_foes = 0;
+	for (new p = 1; p <= g_maxplayers && g_foes < DU_FOES; p++)
+	{
+		if (is_user_connected(p) && is_user_alive(p) && st_side(p) == 3 - side && st_side_sees(side, p))
+		{
+			pev(p, pev_origin, g_foe[g_foes++]);
+		}
+	}
+	new list[DU_UNITS], n = st_units_list(3 - side, list, sizeof list, ST_UNIT_SOLDIER);
+	for (new i = 0; i < n && g_foes < DU_FOES; i++)
+	{
+		if (pev_valid(list[i]) && st_side_sees(side, list[i]))
+		{
+			pev(list[i], pev_origin, g_foe[g_foes++]);
+		}
+	}
+}
+
+foes_near(const Float:at[3])
+{
+	new n = 0;
+	for (new i = 0; i < g_foes; i++)
+	{
+		if (get_distance_f(at, g_foe[i]) <= DU_FOE_NEAR)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Others of the side near a place.
+mates_near(e, const Float:at[3])
+{
+	new n = 0;
+	for (new i = 0; i < g_units; i++)
+	{
+		if (g_unit[i] != e && get_distance_f(at, g_uo[i]) <= DU_MATE_NEAR)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// A vehicle, building or sentry to repair, as it is: whether it stands on the side, its health in percent, a track off, somebody in it.
+bool:thing(ent, side, &left, &bool:track, &bool:crewed)
+{
+	left = 0;
+	track = false;
+	crewed = false;
+	if (ent <= g_maxplayers || ent >= DU_ENTS || !pev_valid(ent) || pev(ent, pev_team) != side)
+	{
+		return false;
+	}
+	new h = st_vehicle_of(ent), Float:hp, Float:most;
+	if (h)
+	{
+		new e, type, vs, bool:alive, crew;
+		if (!st_vehicle_info(h, e, type, vs, alive, crew, hp, most) || !alive || vs != side || e != ent)
+		{
+			return false;
+		}
+		new Float:v[3];
+		pev(ent, pev_vuser2, v);
+		track = (floatround(v[1]) & (1 | 2)) != 0 && type != ST_VEH_WALKER;
+		crewed = crew != 0;
+	}
+	else
+	{
+		pev(ent, pev_health, hp);
+		pev(ent, pev_max_health, most);
+	}
+	if (hp <= 0.0 || most <= 0.0)
+	{
+		return false;
+	}
+	left = max(floatround(hp * 100.0 / most, floatround_floor), 1);
+	return true;
+}
+
+/* ---- a duty ------------------------------------------------------------------------------------------------------- */
+
+give(e, order, const Float:at[3])
+{
+	g_giving = true;
+	new got = st_unit_order(e, order, at);
+	g_giving = false;
+	return got == ST_ORDER_GIVEN;
+}
+
+begin(e, duty, what, left, Float:now)
+{
+	g_duty[e] = duty;
+	g_for[e] = what;
+	g_since[e] = now;
+	g_left0[e] = left;
+	g_told_at[e] = 0.0;
+	g_there_at[e] = 0.0;
+	if (duty == ST_DUTY_SCOUT)
+	{
+		g_part[e] = ST_SP_OUT;
+		g_part_at[e] = now;
+		g_cloaked_once[e] = false;
+	}
+	g_n_begun[duty]++;
+}
+
+/// A duty is over. let_go: the unit is given back (not when another order has it already).
+over(e, why, bool:let_go, Float:now, left = 0)
+{
+	new duty = g_duty[e], what = g_for[e];
+	if (duty == ST_DUTY_NONE)
+	{
+		return;
+	}
+	g_duty[e] = ST_DUTY_NONE;
+	g_for[e] = 0;
+	g_free_at[e] = now + float(ST_DUTY_GAP);
+	g_n_end[duty][why]++;
+	if (duty != ST_DUTY_WAIT)
+	{
+		if (g_there_at[e] <= 0.0 && duty < ST_DUTY_MINE && (why == ST_DE_TIME || why == ST_DE_NOWAY))
+		{
+			g_block[e] = what;
+			g_block_until[e] = now + float(ST_DUTY_BLOCK);
+		}
+		g_n_good[duty] += max(left - g_left0[e], 0);
+		if (g_there_at[e] <= 0.0)
+		{
+			g_n_lost[duty] += why == ST_DE_DIED ? 1 : 0;
+			g_n_stuck[duty] += (why == ST_DE_TIME || why == ST_DE_NOWAY) ? 1 : 0;
+		}
+		if (why == ST_DE_DONE && duty < ST_DUTY_SCOUT)
+		{
+			new k = duty == ST_DUTY_MEND ? (st_vehicle_of(what) ? 3 : 4) : (what > g_maxplayers ? 1 : (is_user_bot(what) ? 0 : 2));
+			g_n_kind[k]++;
+		}
+		if (get_pcvar_num(g_cv_log))
+		{
+			log_amx("[ST DUTY] unit %d side %d %s %d: %s after %.1f s, %s, %d%% to %d%%.", e, side_of(e), g_dname[duty], what, g_ename[why], now - g_since[e],
+				g_there_at[e] > 0.0 ? "was there" : "never there", g_left0[e], left);
+		}
+		for (new i = 1; i < DU_ENTS; i++)
+		{
+			if (g_duty[i] == ST_DUTY_WAIT && g_for[i] == e)
+			{
+				over(i, why, true, now);   // his patient need wait no longer
+			}
+		}
+	}
+	if (let_go)
+	{
+		new side, order, groups, Float:pt[3];
+		if (st_unit_info(e, side, order, pt, groups) && (order == ST_ORDER_MOVE || order == ST_ORDER_HOLD) && !persons_now(e))
+		{
+			give(e, ST_ORDER_RELEASE, pt);
+		}
+	}
+}
+
+/// A player's order has it since (st_units says it; without that native no player's order reaches a unit a duty holds unseen).
+bool:persons_now(e)
+{
+	return g_have_person && st_unit_person(e) != 0;
+}
+
+side_of(e)
+{
+	return e <= g_maxplayers ? st_side(e) : pev(e, pev_team);
+}
+
+/// How far a Medic or Engineer still is from being able to work: 0 within reach. at: where he should stand.
+Float:way_left(e, Float:at[3], bool:mark)
+{
+	new Float:o[3], t = g_for[e];
+	pev(e, pev_origin, o);
+	if (g_duty[e] == ST_DUTY_HEAL)
+	{
+		new Float:p[3];
+		pev(t, pev_origin, p);
+		at[0] = p[0];
+		at[1] = p[1];
+		at[2] = p[2];
+		new Float:d = get_distance_f(o, p);
+		if (mark && d > 1.0)
+		{
+			// a little past him, where nothing is in the way: a bot stops up to 96 units short of its point, the medpack reaches 80
+			new Float:past[3], Float:frac;
+			past[0] = p[0] + (p[0] - o[0]) * 34.0 / d;
+			past[1] = p[1] + (p[1] - o[1]) * 34.0 / d;
+			past[2] = p[2];
+			engfunc(EngFunc_TraceLine, p, past, IGNORE_MONSTERS, t, 0);
+			get_tr2(0, TR_flFraction, frac);
+			if (frac >= 1.0)
+			{
+				at[0] = past[0];
+				at[1] = past[1];
+			}
+		}
+		new Float:reach = g_cv_range ? get_pcvar_float(g_cv_range) : 80.0;
+		return d <= reach ? 0.0 : d;
+	}
+	new Float:edge[3];
+	box_near(t, o, 0.0, edge);
+	new Float:d = flat(o, edge);
+	box_near(t, o, 12.0, at);
+	return (d <= DU_REACH && floatabs(o[2] - edge[2]) <= 100.0) ? 0.0 : floatmax(d, 1.0);
+}
+
+/// One duty, looked at once a second.
+go_on(e, Float:now)
+{
+	new side = side_of(e), t = g_for[e], left = 0, bool:track, bool:crewed, bool:there, charges = 1, bool:working;
+	new secs = floatround(now - g_since[e], floatround_floor);
+	if (g_duty[e] == ST_DUTY_WAIT)
+	{
+		new Float:a[3], Float:b[3];
+		there = t >= 1 && t <= g_maxplayers && is_user_alive(t) && g_duty[t] == ST_DUTY_HEAL && g_for[t] == e;
+		if (there)
+		{
+			pev(e, pev_origin, a);
+			pev(t, pev_origin, b);
+			there = get_distance_f(a, b) < 600.0;
+		}
+		if (!there || secs >= ST_DUTY_WAIT_SECS)
+		{
+			over(e, there ? ST_DE_TIME : ST_DE_GONE, true, now);
+		}
+		return;
+	}
+	if (e <= g_maxplayers && st_vehicle_seat(e))
+	{
+		over(e, ST_DE_TAKEN, false, now);
+		return;
+	}
+	if (g_duty[e] == ST_DUTY_SCOUT)
+	{
+		scout_on(e, side, t, now);
+		return;
+	}
+	if (g_duty[e] == ST_DUTY_MINE || g_duty[e] == ST_DUTY_SENTRY)
+	{
+		lay_on(e, side, now);
+		return;
+	}
+	if (g_duty[e] == ST_DUTY_HEAL)
+	{
+		there = patient(t, side);
+		left = there ? body_left(t) : 0;
+		charges = g_have_medic ? st_medpack_charges(e) : 0;
+	}
+	else
+	{
+		there = thing(t, side, left, track, crewed);
+		if (there && st_vehicle_of(t) && !g_stands[t])
+		{
+			there = false;   // it drove off
+		}
+	}
+	new Float:at[3], Float:d = 0.0;
+	if (there)
+	{
+		d = way_left(e, at, true);
+		if (d <= 0.0 && g_there_at[e] <= 0.0)
+		{
+			g_there_at[e] = now;
+			g_n_there[g_duty[e]]++;
+			g_walk[g_duty[e]] += now - g_since[e];
+		}
+		working = d <= 0.0;
+	}
+	new why = St_DutyEnd(g_duty[e], there, left, track, charges, working && g_duty[e] == ST_DUTY_HEAL && charges > 0, there ? foes_near(at) : 0, secs);
+	if (why != ST_DE_GOES_ON)
+	{
+		over(e, why, true, now, left);
+		return;
+	}
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups))
+	{
+		over(e, ST_DE_DIED, false, now, left);
+		return;
+	}
+	if (St_DutyTell(g_told_at[e] > 0.0, floatround(d), floatround(flat(at, g_told[e])), floatround((now - g_told_at[e]) * 10.0),
+		order == ST_ORDER_HOLD || order == ST_ORDER_NONE, d <= 0.0))
+	{
+		if (!give(e, ST_ORDER_MOVE, at))
+		{
+			over(e, ST_DE_NOWAY, false, now, left);
+			return;
+		}
+		g_told_at[e] = now;
+		g_told[e][0] = at[0];
+		g_told[e][1] = at[1];
+		g_told[e][2] = at[2];
+	}
+	if (g_duty[e] == ST_DUTY_HEAL)
+	{
+		stand_still(e, t, side, now);
+	}
+}
+
+/* ---- scouts ------------------------------------------------------------------------------------------------------ */
+
+/// The places of the map worth a look: the zones, the ore nodes, the bases. Everybody can read them off the map.
+places_read()
+{
+	new name[32], Float:o[3], Float:f1, Float:f2, a, b;
+	g_places = 0;
+	for (new z = 1; z <= st_zone_count() && g_places < DU_PLACES; z++)
+	{
+		if (st_zone_info(z, name, charsmax(name), o, f1, f2, a, b))
+		{
+			place_add(o, z, 0, 0);
+		}
+	}
+	for (new n = 1; n <= st_node_count() && g_places < DU_PLACES; n++)
+	{
+		if (st_node_info(n, o, f1, a, b, name, charsmax(name)))
+		{
+			place_add(o, 0, n, 0);
+		}
+	}
+	for (new side = 1; side <= 2 && g_places < DU_PLACES; side++)
+	{
+		new Float:yaw, Float:barracks[4];
+		if (st_base_info(side, o, yaw, barracks, f1))
+		{
+			place_add(o, 0, 0, side);
+		}
+	}
+}
+
+place_add(const Float:o[3], zone, node, base)
+{
+	for (new i = 1; i <= g_places; i++)
+	{
+		if (get_distance_f(o, g_place[i]) < 700.0)
+		{
+			return;   // the same place under another name
+		}
+	}
+	new Float:now = get_gametime();
+	g_places++;
+	g_place[g_places][0] = o[0];
+	g_place[g_places][1] = o[1];
+	g_place[g_places][2] = o[2];
+	g_place_zone[g_places] = zone;
+	g_place_node[g_places] = node;
+	g_place_base[g_places] = base;
+	g_looked[g_places][1] = now;
+	g_looked[g_places][2] = now;
+}
+
+/// Whether a clear line runs from somebody's eye to a man's height over a place.
+bool:view_of(e, const Float:at[3])
+{
+	new Float:eye[3], Float:ofs[3], Float:to[3], Float:frac;
+	pev(e, pev_origin, eye);
+	pev(e, pev_view_ofs, ofs);
+	eye[0] += ofs[0];
+	eye[1] += ofs[1];
+	eye[2] += ofs[2];
+	to[0] = at[0];
+	to[1] = at[1];
+	to[2] = at[2] + 48.0;
+	engfunc(EngFunc_TraceLine, eye, to, IGNORE_MONSTERS, e, 0);
+	get_tr2(0, TR_flFraction, frac);
+	return frac >= 0.97;
+}
+
+/// Once a second for the side looked at: the places somebody of it has in sight.
+places_look(side, Float:now)
+{
+	new Float:sight = H9_SightOf(), Float:reach = float(ST_SCOUT_VIEW);
+	if (sight > 0.0 && sight < reach)
+	{
+		reach = sight;
+	}
+	for (new i = 1; i <= g_places; i++)
+	{
+		if (now - g_looked[i][side] < 4.0 && now >= g_looked[i][side])
+		{
+			continue;   // looked at just now
+		}
+		new bool:seen = false;
+		for (new k = -g_maxplayers; k < g_units && !seen; k++)
+		{
+			new e = k < 0 ? -k : g_unit[k];
+			if (k < 0 ? (!is_user_connected(e) || !is_user_alive(e) || st_side(e) != side) : (e <= g_maxplayers || !pev_valid(e)))
+			{
+				continue;   // the bots are among the players
+			}
+			new Float:o[3];
+			pev(e, pev_origin, o);
+			seen = get_distance_f(o, g_place[i]) <= reach && view_of(e, g_place[i]);
+		}
+		if (seen)
+		{
+			g_looked[i][side] = now;
+		}
+	}
+}
+
+/// Enemy MG towers and sentries the side knows of that reach a place.
+towers_near(side, const Float:at[3])
+{
+	new n = 0, Float:reach = (g_cv_tower ? get_pcvar_float(g_cv_tower) : 1500.0) + 100.0, Float:o[3];
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == 3 - side && (kind == ST_BLD_MG_TOWER || kind == ST_BLD_SENTRY) && pev_valid(ent)
+			&& st_side_knows_building(side, b))
+		{
+			pev(ent, pev_origin, o);
+			n += get_distance_f(o, at) <= reach ? 1 : 0;
+		}
+	}
+	return n;
+}
+
+/// The place a Recon goes to look at, 0 none.
+find_place(e, side, Float:now)
+{
+	new Float:o[3], best = 0, bests = -1, scouts = 0;
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups) || !St_ScoutFree(order))
+	{
+		return 0;
+	}
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		scouts += g_duty[p] == ST_DUTY_SCOUT && is_user_connected(p) && st_side(p) == side ? 1 : 0;
+	}
+	if (scouts >= ST_SCOUT_MOST)
+	{
+		return 0;
+	}
+	pev(e, pev_origin, o);
+	for (new i = 1; i <= g_places; i++)
+	{
+		new age = floatround(now - g_looked[i][side]), owner = g_place_zone[i] ? st_zone_owner(g_place_zone[i]) : (g_place_node[i] ? st_node_owner(g_place_node[i]) : g_place_base[i]);
+		if (age < ST_SCOUT_OLD || owner == side || (g_block[e] == i && now < g_block_until[e]))
+		{
+			continue;
+		}
+		new s = St_ScoutWorth(age, floatround(flat(o, g_place[i])), foes_near(g_place[i]), towers_near(side, g_place[i]), owner == 3 - side, at_it(i, ST_DUTY_SCOUT));
+		if (s > bests)
+		{
+			best = i;
+			bests = s;
+		}
+	}
+	return best;
+}
+
+/// The nearest thing of his own side: a building, a zone it holds, else the base. Its distance, below 0 none.
+Float:home_of(e, side, Float:at[3])
+{
+	new Float:o[3], Float:p[3], Float:best = -1.0, Float:d;
+	pev(e, pev_origin, o);
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == side && pev_valid(ent))
+		{
+			box_near(ent, o, 60.0, p);
+			d = flat(o, p);
+			if (best < 0.0 || d < best)
+			{
+				best = d;
+				at[0] = p[0];
+				at[1] = p[1];
+				at[2] = p[2];
+			}
+		}
+	}
+	for (new i = 1; i <= g_places; i++)
+	{
+		if ((g_place_zone[i] && st_zone_owner(g_place_zone[i]) == side) || g_place_base[i] == side)
+		{
+			d = flat(o, g_place[i]);
+			if (best < 0.0 || d < best)
+			{
+				best = d;
+				at[0] = g_place[i][0];
+				at[1] = g_place[i][1];
+				at[2] = g_place[i][2];
+			}
+		}
+	}
+	return best;
+}
+
+/// He puts his cloak on, by a person's words and rules (ts_matchmode's .cloak).
+cloak(e)
+{
+	if (!g_cloaked_once[e])
+	{
+		g_cloaked_once[e] = true;
+		amxclient_cmd(e, "say", ".cloak");
+	}
+}
+
+/// A scout's trip, looked at once a second.
+scout_on(e, side, place, Float:now)
+{
+	new Float:o[3], Float:at[3], Float:d, part = g_part[e], secs = floatround(now - g_part_at[e], floatround_floor);
+	if (place < 1 || place > g_places)
+	{
+		over(e, ST_DE_GONE, true, now);
+		return;
+	}
+	pev(e, pev_origin, o);
+	if (part == ST_SP_BACK)
+	{
+		d = home_of(e, side, at);
+		if (d < 0.0 || secs >= ST_SCOUT_BACK)
+		{
+			over(e, ST_DE_TIME, true, now);
+			return;
+		}
+	}
+	else
+	{
+		at[0] = g_place[place][0];
+		at[1] = g_place[place][1];
+		at[2] = g_place[place][2];
+		d = flat(o, at);
+		if (d <= float(ST_SCOUT_CLOAK))
+		{
+			cloak(e);
+		}
+	}
+	new next = St_ScoutStep(part, floatround(d), part != ST_SP_BACK && d <= float(ST_SCOUT_VIEW) && view_of(e, at), body_left(e), g_hurt_at[e] > g_since[e],
+		foes_near(o), secs);
+	if (next == ST_SP_DONE)
+	{
+		g_n_home++;
+		over(e, ST_DE_DONE, true, now);
+		return;
+	}
+	if (next != part)
+	{
+		g_part[e] = next;
+		g_part_at[e] = now;
+		g_told_at[e] = 0.0;
+		if (next == ST_SP_LOOK)
+		{
+			g_there_at[e] = now;
+			g_n_there[ST_DUTY_SCOUT]++;
+			g_n_seen++;
+			g_walk[ST_DUTY_SCOUT] += now - g_since[e];
+			g_looked[place][side] = now;
+			if (!give(e, ST_ORDER_HOLD, o))
+			{
+				over(e, ST_DE_NOWAY, false, now);
+			}
+			return;
+		}
+		if (part == ST_SP_OUT)
+		{
+			g_n_turned++;
+			if (secs < ST_SCOUT_OUT)
+			{
+				cloak(e);   // the enemy found him
+			}
+			else
+			{
+				g_block[e] = place;
+				g_block_until[e] = now + 180.0;
+			}
+		}
+		d = home_of(e, side, at);
+	}
+	if (next == ST_SP_LOOK)
+	{
+		return;
+	}
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups))
+	{
+		over(e, ST_DE_DIED, false, now);
+		return;
+	}
+	if (St_DutyTell(g_told_at[e] > 0.0, floatround(d), floatround(flat(at, g_told[e])), floatround((now - g_told_at[e]) * 10.0),
+		order == ST_ORDER_HOLD || order == ST_ORDER_NONE, false))
+	{
+		if (!give(e, ST_ORDER_MOVE, at))
+		{
+			over(e, ST_DE_NOWAY, false, now);
+			return;
+		}
+		g_told_at[e] = now;
+		g_told[e][0] = at[0];
+		g_told[e][1] = at[1];
+		g_told[e][2] = at[2];
+	}
+}
+
+/* ---- mines and sentries -------------------------------------------------------------------------------------------- */
+
+/// One enemy in sight, a man or a vehicle on the ground: his place is remembered.
+sighting(side, const Float:at[3], bool:car, Float:now)
+{
+	new slot = 0, Float:oldest = now + 1.0;
+	for (new i = 0; i < DU_SIGHTS; i++)
+	{
+		if (g_sight_n[side][i] && g_sight_car[side][i] == car && get_distance_f(g_sight[side][i], at) < 250.0)
+		{
+			if (now - g_sight_at[side][i] > 10.0)
+			{
+				g_sight_n[side][i]++;   // another time, not the same one standing there
+			}
+			g_sight_at[side][i] = now;
+			return;
+		}
+		new Float:t = g_sight_n[side][i] ? g_sight_at[side][i] : -1.0;
+		if (t < oldest)
+		{
+			oldest = t;
+			slot = i;
+		}
+	}
+	g_sight[side][slot][0] = at[0];
+	g_sight[side][slot][1] = at[1];
+	g_sight[side][slot][2] = at[2];
+	g_sight_at[side][slot] = now;
+	g_sight_n[side][slot] = 1;
+	g_sight_car[side][slot] = car;
+}
+
+/// Once a second for the side looked at: the enemies it sees (st_side_sees, st_side_sees_vehicle: no others).
+sightings(side, Float:now)
+{
+	for (new i = 0; i < g_foes; i++)
+	{
+		sighting(side, g_foe[i], false, now);
+	}
+	for (new h = 1; h <= ST_VEH_MAX; h++)
+	{
+		new ent, type, vs, bool:alive, crew, Float:hp, Float:most, Float:o[3];
+		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && vs == 3 - side && type != ST_VEH_HELI && type != ST_VEH_GUNSHIP
+			&& pev_valid(ent) && st_side_sees_vehicle(side, h))
+		{
+			pev(ent, pev_origin, o);
+			sighting(side, o, true, now);
+		}
+	}
+}
+
+/// How far a place is from the nearest thing of the side.
+Float:ours_near(side, const Float:at[3])
+{
+	new Float:best = 99999.0, Float:o[3];
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == side && pev_valid(ent))
+		{
+			pev(ent, pev_origin, o);
+			best = floatmin(best, flat(o, at));
+		}
+	}
+	for (new i = 1; i <= g_places; i++)
+	{
+		if ((g_place_zone[i] && st_zone_owner(g_place_zone[i]) == side) || g_place_base[i] == side)
+		{
+			best = floatmin(best, flat(g_place[i], at));
+		}
+	}
+	return best;
+}
+
+/// The nearest mine of the side's own (another side's is not known to it), and how many of its own lie about.
+Float:mines_near(side, const Float:at[3], &count)
+{
+	new e = -1, Float:best = 99999.0, Float:o[3];
+	count = 0;
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", "st_mine")) > 0)
+	{
+		if (pev(e, pev_team) == side)
+		{
+			count++;
+			pev(e, pev_origin, o);
+			best = floatmin(best, get_distance_f(o, at));
+		}
+	}
+	return best;
+}
+
+bool:in_a_base(const Float:at[3])
+{
+	for (new side = 1; side <= 2; side++)
+	{
+		new Float:o[3], Float:yaw, Float:barracks[4], Float:radius;
+		if (st_base_info(side, o, yaw, barracks, radius) && get_distance_f(o, at) < (radius > 0.0 ? radius : 1200.0) + 60.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Whether an Engineer has a mine to lay, and where (g_lay).
+bool:find_mine(e, side, Float:now)
+{
+	if (!st_research_done(side, ST_RES_MINES))
+	{
+		return false;
+	}
+	new Float:o[3], bests = -1, best = -1, count, at_work = 0;
+	pev(e, pev_origin, o);
+	mines_near(side, o, count);
+	new pc = get_cvar_pointer("st_mine_max");
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		at_work += g_duty[p] == ST_DUTY_MINE && is_user_connected(p) && st_side(p) == side ? 1 : 0;
+	}
+	if (at_work >= ST_LAY_MINES || count + at_work >= (pc ? get_pcvar_num(pc) : 10))
+	{
+		return false;
+	}
+	for (new i = 0; i < DU_SIGHTS; i++)
+	{
+		if (!g_sight_n[side][i] || !g_sight_car[side][i])
+		{
+			continue;
+		}
+		new Float:d = flat(o, g_sight[side][i]), age = floatround(now - g_sight_at[side][i]), bool:taken = false;
+		if (d > float(ST_LAY_FAR) || age < ST_LAY_SETTLED || age > ST_LAY_FRESH)
+		{
+			continue;
+		}
+		for (new p = 1; p <= g_maxplayers && !taken; p++)
+		{
+			taken = g_duty[p] == ST_DUTY_MINE && get_distance_f(g_lay[p], g_sight[side][i]) < float(ST_LAY_MINE_GAP);
+		}
+		if (taken || (g_block[e] == DU_ENTS + i && now < g_block_until[e]))
+		{
+			continue;
+		}
+		new n, s = St_MineWorth(age, g_sight_n[side][i], floatround(d), floatround(ours_near(side, g_sight[side][i])), floatround(mines_near(side, g_sight[side][i], n)),
+			in_a_base(g_sight[side][i]), foes_near(g_sight[side][i]));
+		if (s > bests)
+		{
+			best = i;
+			bests = s;
+		}
+	}
+	if (best < 0)
+	{
+		return false;
+	}
+	g_lay[e][0] = g_sight[side][best][0];
+	g_lay[e][1] = g_sight[side][best][1];
+	g_lay[e][2] = g_sight[side][best][2];
+	g_lay_from[e] = 0.0;
+	g_block[e] = DU_ENTS + best;   // whatever comes of it: not the same spot again at once
+	g_block_until[e] = now + 120.0;
+	return true;
+}
+
+/// Sentries of the side near a place; count: all of them.
+guns_near(side, const Float:at[3], &count)
+{
+	new n = 0, Float:o[3];
+	count = 0;
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == side && kind == ST_BLD_SENTRY && pev_valid(ent))
+		{
+			count++;
+			pev(ent, pev_origin, o);
+			n += get_distance_f(o, at) < float(ST_LAY_SENTRY_GAP) ? 1 : 0;
+		}
+	}
+	return n;
+}
+
+/// The enemies seen near a place lately: how many, and the middle of where they were.
+seen_near(side, const Float:at[3], Float:mid[3], Float:now)
+{
+	new n = 0;
+	mid[0] = 0.0;
+	mid[1] = 0.0;
+	mid[2] = 0.0;
+	for (new i = 0; i < DU_SIGHTS; i++)
+	{
+		if (g_sight_n[side][i] && now - g_sight_at[side][i] <= float(ST_LAY_FRESH))
+		{
+			new Float:d = get_distance_f(g_sight[side][i], at);
+			if (d <= float(ST_LAY_WATCH) && d > 200.0)
+			{
+				n += g_sight_n[side][i];
+				for (new k = 0; k < 3; k++)
+				{
+					mid[k] += g_sight[side][i][k] * float(g_sight_n[side][i]);
+				}
+			}
+		}
+	}
+	if (n)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			mid[k] /= float(n);
+		}
+	}
+	return n;
+}
+
+/// Whether an Engineer has a sentry to stand, and where and which way it faces.
+bool:find_sentry(e, side, Float:now)
+{
+	new Float:o[3], count, bests = -1, Float:best[3], Float:mid[3], Float:look[3];
+	if (!g_have_sentry || st_sentry_kits(e) <= 0 || !g_have_sentry)
+	{
+		return false;
+	}
+	pev(e, pev_origin, o);
+	guns_near(side, o, count);
+	if (count >= (g_cv_smax ? get_pcvar_num(g_cv_smax) : 6) || at_side(side, ST_DUTY_SENTRY))
+	{
+		return false;
+	}
+	new most = st_building_max();
+	for (new i = -most; i <= g_places; i++)
+	{
+		new Float:at[3];
+		if (i < 0)
+		{
+			new bs, ent, kind, bool:alive, bool:ready;
+			if (!st_building_info(-i, bs, ent, kind, alive, ready) || !alive || !ready || bs != side || kind == ST_BLD_SENTRY || kind == ST_BLD_PAD || !pev_valid(ent))
+			{
+				continue;
+			}
+			pev(ent, pev_origin, at);
+		}
+		else if (i == 0 || !g_place_zone[i] || st_zone_owner(g_place_zone[i]) != side)
+		{
+			continue;
+		}
+		else
+		{
+			at[0] = g_place[i][0];
+			at[1] = g_place[i][1];
+			at[2] = g_place[i][2];
+		}
+		new n;
+		new s = St_SentryWorth(seen_near(side, at, look, now), floatround(flat(o, at)), guns_near(side, at, n), foes_near(at));
+		if (s > bests)
+		{
+			bests = s;
+			best[0] = at[0];
+			best[1] = at[1];
+			best[2] = at[2];
+			mid[0] = look[0];
+			mid[1] = look[1];
+			mid[2] = look[2];
+		}
+	}
+	if (bests < 0)
+	{
+		return false;
+	}
+	// a little out from the place, towards where they come from; he stands there and the sentry 64 in front of him
+	new Float:yaw = floatatan2(mid[1] - best[1], mid[0] - best[0], degrees), Float:from[3], Float:to[3], Float:frac;
+	from[0] = best[0];
+	from[1] = best[1];
+	from[2] = best[2] + 48.0;
+	to[0] = best[0] + floatcos(yaw, degrees) * 260.0;
+	to[1] = best[1] + floatsin(yaw, degrees) * 260.0;
+	to[2] = from[2];
+	engfunc(EngFunc_TraceLine, to, from, IGNORE_MONSTERS, 0, 0);
+	if (get_tr2(0, TR_StartSolid))
+	{
+		return false;   // a wall stands there
+	}
+	from[0] = to[0];
+	from[1] = to[1];
+	from[2] = to[2] - 200.0;
+	engfunc(EngFunc_TraceLine, to, from, IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	if (frac >= 1.0)
+	{
+		return false;   // a drop
+	}
+	get_tr2(0, TR_vecEndPos, g_lay[e]);
+	g_lay[e][2] += 36.0;
+	g_lay_yaw[e] = yaw;
+	g_lay_from[e] = 0.0;
+	return true;
+}
+
+/// Bots of a side at a kind of duty.
+at_side(side, duty)
+{
+	new n = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		n += g_duty[p] == duty && is_user_connected(p) && st_side(p) == side ? 1 : 0;
+	}
+	return n;
+}
+
+/// An Engineer on his way to lay a mine or stand a sentry, or at it, once a second.
+lay_on(e, side, Float:now)
+{
+	new Float:o[3], duty = g_duty[e], secs = floatround(now - g_since[e], floatround_floor), n;
+	pev(e, pev_origin, o);
+	if (foes_near(o) > 0 || g_hurt_at[e] > g_since[e])
+	{
+		over(e, ST_DE_DANGER, true, now);
+		return;
+	}
+	if (secs >= ST_LAY_SECS)
+	{
+		over(e, ST_DE_TIME, true, now);
+		return;
+	}
+	new Float:d = flat(o, g_lay[e]);
+	if (g_lay_from[e] > 0.0)
+	{
+		// at work: a mine takes st_mine_time seconds, a sentry stands at once
+		if (mines_near(side, o, n) < 110.0)
+		{
+			g_n_laid++;
+			over(e, ST_DE_DONE, true, now);
+		}
+		else if (now - g_lay_from[e] > 5.0)
+		{
+			g_n_refused++;
+			over(e, ST_DE_NOWAY, true, now);
+		}
+		return;
+	}
+	if (d <= 110.0)
+	{
+		if (g_there_at[e] <= 0.0)
+		{
+			g_there_at[e] = now;
+			g_n_there[duty]++;
+			g_walk[duty] += now - g_since[e];
+			give(e, ST_ORDER_HOLD, o);
+			return;
+		}
+		new Float:v[3];
+		pev(e, pev_velocity, v);
+		if (v[0] * v[0] + v[1] * v[1] > 100.0)
+		{
+			return;   // he has not come to a stand
+		}
+		if (duty == ST_DUTY_MINE)
+		{
+			g_lay_from[e] = now;
+			amxclient_cmd(e, "st_mine");
+			return;
+		}
+		new Float:look[3], count, count2;
+		look[1] = g_lay_yaw[e];
+		guns_near(side, o, count);
+		set_pev(e, pev_v_angle, look);
+		set_pev(e, pev_angles, look);
+		amxclient_cmd(e, "turret");   // the ghost, at his feet's level in front of him
+		st_build_place(e);
+		st_build_cancel(e);
+		guns_near(side, o, count2);
+		if (count2 > count)
+		{
+			g_n_stood++;
+			over(e, ST_DE_DONE, true, now);
+		}
+		else
+		{
+			g_n_refused++;
+			g_free_at[e] = now + 30.0;
+			over(e, ST_DE_NOWAY, true, now);
+		}
+		return;
+	}
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups))
+	{
+		over(e, ST_DE_DIED, false, now);
+		return;
+	}
+	if (St_DutyTell(g_told_at[e] > 0.0, floatround(d), 0, floatround((now - g_told_at[e]) * 10.0), order == ST_ORDER_HOLD || order == ST_ORDER_NONE, false))
+	{
+		if (!give(e, ST_ORDER_MOVE, g_lay[e]))
+		{
+			over(e, ST_DE_NOWAY, false, now);
+			return;
+		}
+		g_told_at[e] = now;
+	}
+}
+
+/// The Medic is almost there: a wounded bot or soldier stands still for him.
+stand_still(medic, t, side, Float:now)
+{
+	if (g_duty[t] != ST_DUTY_NONE || now < g_free_at[t] || (t <= g_maxplayers && !is_user_bot(t)) || held() >= St_DutyMost(g_units, get_pcvar_num(g_cv_share)))
+	{
+		return;
+	}
+	new us, order, groups, Float:pt[3], Float:a[3], Float:b[3];
+	if (!st_unit_info(t, us, order, pt, groups))
+	{
+		return;
+	}
+	pev(medic, pev_origin, a);
+	pev(t, pev_origin, b);
+	if (!St_DutyWaits(floatround(get_distance_f(a, b)), persons(t, side, order), fights(t, now), order == ST_ORDER_HOLD))
+	{
+		return;
+	}
+	if (St_DutyTake(false, false, false, false, order, floatround(flat(b, pt)), 1, 100) != ST_DT_OK
+		|| (t > g_maxplayers && g_have_guard && st_barracks_guard(t)))
+	{
+		return;   // on its way to a vehicle, an attack's last way, a barracks' guard
+	}
+	if (give(t, ST_ORDER_HOLD, b))
+	{
+		begin(t, ST_DUTY_WAIT, medic, 0, now);
+	}
+}
+
+/// How many of the side looked at a duty holds now.
+held()
+{
+	new n = 0;
+	for (new i = 0; i < g_units; i++)
+	{
+		n += g_duty[g_unit[i]] != ST_DUTY_NONE ? 1 : 0;
+	}
+	return n;
+}
+
+/// Once a second: both sides, their duties first, then new ones for who is free.
+public think()
+{
+	new Float:now = get_gametime();
+	if (get_pcvar_num(g_cv_log) && playing())
+	{
+		waits(now);
+	}
+	if (!active())
+	{
+		drop_all(now);
+		return;
+	}
+	new medics = tsm_class_of_perk(TSM_PERK_MEDIC), engineers = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	new recons = get_pcvar_num(g_cv_scout) ? tsm_class_of_perk(TSM_PERK_RECON) : 0;
+	if (!g_places)
+	{
+		places_read();
+	}
+	look_vehicles();
+	for (new e = 1; e < DU_ENTS; e++)
+	{
+		if (g_duty[e] != ST_DUTY_NONE && (!pev_valid(e) || !body_left(e)))
+		{
+			over(e, ST_DE_DIED, false, now);
+		}
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		g_units = st_units_list(side, g_unit, DU_UNITS);
+		for (new i = 0; i < g_units; i++)
+		{
+			new e = g_unit[i];
+			if (e < 1 || e >= DU_ENTS)
+			{
+				g_unit[i--] = g_unit[--g_units];
+				continue;
+			}
+			pev(e, pev_origin, g_uo[i]);
+			new Float:hp;
+			pev(e, pev_health, hp);
+			new h = floatround(hp);
+			if (h < g_hp[e] && g_hp[e] > 0)
+			{
+				g_hurt_at[e] = now;
+			}
+			g_hp[e] = h;
+		}
+		look_foes(side);
+		places_look(side, now);
+		sightings(side, now);
+		if (get_pcvar_num(g_cv_log))
+		{
+			sight_count(side, now);
+		}
+		for (new i = 0; i < g_units; i++)
+		{
+			if (g_duty[g_unit[i]] != ST_DUTY_NONE)
+			{
+				go_on(g_unit[i], now);
+			}
+		}
+		new most = St_DutyMost(g_units, get_pcvar_num(g_cv_share)), given = 0;
+		for (new i = 0; i < g_units && given < DU_NEW && held() < most && (!g_only || g_only == side); i++)
+		{
+			new e = g_unit[(i + floatround(now)) % g_units];
+			if (e > g_maxplayers)
+			{
+				continue;
+			}
+			new cls = tsm_class_of(e);
+			if (cls > 0 && ((cls == medics && g_have_medic) || cls == engineers || cls == recons) && take(e, side, now))
+			{
+				new what, left, duty = cls == medics ? ST_DUTY_HEAL : (cls == engineers ? ST_DUTY_MEND : ST_DUTY_SCOUT);
+				what = duty == ST_DUTY_HEAL ? find_wounded(e, side, now, left) : (duty == ST_DUTY_MEND ? find_damaged(e, side, now, left) : find_place(e, side, now));
+				if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lay) && St_ScoutFree(order_of(e)))
+				{
+					duty = find_mine(e, side, now) ? ST_DUTY_MINE : (find_sentry(e, side, now) ? ST_DUTY_SENTRY : ST_DUTY_NONE);
+					what = duty == ST_DUTY_NONE ? 0 : e;
+				}
+				if (what)
+				{
+					begin(e, duty, what, left, now);
+					go_on(e, now);
+					given++;
+					if (duty == ST_DUTY_HEAL && what > g_maxplayers)
+					{
+						g_n_soldiers++;
+					}
+					else if (duty == ST_DUTY_HEAL && !is_user_bot(what))
+					{
+						g_n_people++;
+					}
+				}
+			}
+		}
+		g_most_held = max(g_most_held, held());
+	}
+	tell_log(now);
+}
+
+/// One that may be waiting for help: left its health in percent, 0 dead or gone; below what it counts as badly hurt.
+wait_one(e, side, what, left, below, Float:now)
+{
+	if (g_bad_at[e] > 0.0 && (g_bad_side[e] != side || g_bad_what[e] != what))
+	{
+		g_bad_at[e] = 0.0;   // another one under the same number
+	}
+	if (g_bad_at[e] <= 0.0)
+	{
+		if (left > 0 && left < below)
+		{
+			g_bad_at[e] = now;
+			g_bad_side[e] = side;
+			g_bad_what[e] = what;
+		}
+		return;
+	}
+	if (left > 0 && left < below)
+	{
+		return;
+	}
+	if (left > 0)
+	{
+		new Float:secs = now - g_bad_at[e];
+		g_w_whole[side][what]++;
+		g_w_secs[side][what] += secs;
+		g_w_most[side][what] = floatmax(g_w_most[side][what], secs);
+	}
+	else
+	{
+		g_w_lost[side][what]++;
+	}
+	g_bad_at[e] = 0.0;
+}
+
+/// Once a second with st_duty_log 1: who and what is badly hurt, since when, and how it ended.
+waits(Float:now)
+{
+	for (new e = 1; e < DU_ENTS; e++)
+	{
+		// who was badly hurt and is no more on the lists below: dead or gone
+		if (g_bad_at[e] <= 0.0)
+		{
+			continue;
+		}
+		new l, bool:track, bool:crewed;
+		if (g_bad_what[e] == 0)
+		{
+			l = (e <= g_maxplayers ? is_user_alive(e) != 0 : pev_valid(e) != 0) ? body_left(e) : 0;
+		}
+		else if (!thing(e, g_bad_side[e], l, track, crewed))
+		{
+			l = 0;
+		}
+		if (!l)
+		{
+			wait_one(e, g_bad_side[e], g_bad_what[e], 0, 100, now);
+		}
+	}
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (is_user_connected(p) && is_user_alive(p) && (st_side(p) == 1 || st_side(p) == 2))
+		{
+			wait_one(p, st_side(p), 0, body_left(p), ST_DUTY_HEAL_BELOW, now);
+		}
+	}
+	for (new side = 1; side <= 2; side++)
+	{
+		new list[DU_UNITS], n = st_units_list(side, list, sizeof list, ST_UNIT_SOLDIER), l, bool:track, bool:crewed;
+		for (new i = 0; i < n; i++)
+		{
+			if (list[i] > g_maxplayers && list[i] < DU_ENTS && pev_valid(list[i]))
+			{
+				wait_one(list[i], side, 0, body_left(list[i]), ST_DUTY_HEAL_BELOW, now);
+			}
+		}
+		n = st_vehicle_list(side, list, ST_VEH_MAX);
+		for (new i = 0; i < n; i++)
+		{
+			if (thing(list[i], side, l, track, crewed))
+			{
+				wait_one(list[i], side, 1, l, ST_DUTY_MEND_BELOW, now);
+			}
+		}
+		for (new b = st_building_max(); b >= 1; b--)
+		{
+			new bs, t, kind, bool:alive, bool:ready;
+			if (st_building_info(b, bs, t, kind, alive, ready) && alive && ready && bs == side && kind != ST_BLD_PAD && thing(t, side, l, track, crewed))
+			{
+				wait_one(t, side, 1, l, ST_DUTY_MEND_BELOW, now);
+			}
+		}
+	}
+	if (now - g_wait_log >= 60.0 || now < g_wait_log)
+	{
+		g_wait_log = now;
+		new text[320];
+		for (new side = 1; side <= 2; side++)
+		{
+			wait_line(side, text, charsmax(text));
+			log_amx("[ST DUTY] %s", text);
+		}
+	}
+}
+
+wait_line(side, text[], len)
+{
+	new n = formatex(text, len, "duties %s, side %d", (get_pcvar_num(g_cv_on) > 0 && (!g_only || g_only == side)) ? "on" : "off", side);
+	for (new w = 0; w < 2; w++)
+	{
+		n += formatex(text[n], len - n, "%s %s badly hurt: %d well again after %.1f s (longest %.1f), %d lost", w ? ";" : ":", w ? "vehicles and buildings" : "men",
+			g_w_whole[side][w], g_w_whole[side][w] ? g_w_secs[side][w] / float(g_w_whole[side][w]) : 0.0, g_w_most[side][w], g_w_lost[side][w]);
+	}
+	formatex(text[n], len - n, "; in sight %d%% of the map's places, knew %d%% of the enemy's buildings", g_cover_of[side] ? floatround(float(g_cover[side]) * 100.0 / float(g_cover_of[side])) : 0,
+		g_known_of[side] ? floatround(float(g_known[side]) * 100.0 / float(g_known_of[side])) : 0);
+}
+
+/// With st_duty_log 1, once a second: how much of the map the side has in sight, and how many of the enemy's buildings it knows.
+sight_count(side, Float:now)
+{
+	for (new i = 1; i <= g_places; i++)
+	{
+		g_cover_of[side]++;
+		g_cover[side] += now - g_looked[i][side] < float(ST_SCOUT_OLD) ? 1 : 0;
+	}
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == 3 - side)
+		{
+			g_known_of[side]++;
+			g_known[side] += st_side_knows_building(side, b) ? 1 : 0;
+		}
+	}
+}
+
+/// Whether each vehicle stands: it hardly moved since the last look.
+look_vehicles()
+{
+	new list[ST_VEH_MAX], n = st_vehicle_list(0, list, sizeof list);
+	for (new i = 0; i < n; i++)
+	{
+		new v = list[i];
+		if (v < 1 || v >= DU_ENTS || !pev_valid(v))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(v, pev_origin, o);
+		g_stands[v] = get_distance_f(o, g_was[v]) < DU_STANDS;
+		g_was[v][0] = o[0];
+		g_was[v][1] = o[1];
+		g_was[v][2] = o[2];
+	}
+}
+
+/// Whether a duty may take this bot now.
+bool:take(e, side, Float:now)
+{
+	new us, order, groups, Float:pt[3], Float:o[3];
+	if (!is_user_alive(e) || !st_unit_info(e, us, order, pt, groups) || (g_have_busy && st_seat_busy(e)))
+	{
+		return false;
+	}
+	pev(e, pev_origin, o);
+	return St_DutyTake(g_duty[e] != ST_DUTY_NONE || now < g_free_at[e], persons(e, side, order), st_vehicle_seat(e) != 0, fights(e, now), order,
+		order == ST_ORDER_NONE ? 0 : floatround(flat(o, pt)), order == ST_ORDER_NONE ? 1 : mates_near(e, pt), body_left(e)) == ST_DT_OK;
+}
+
+/// The order a unit has, 0 none.
+order_of(e)
+{
+	new us, order, groups, Float:pt[3];
+	return st_unit_info(e, us, order, pt, groups) ? order : ST_ORDER_MOVE;
+}
+
+/// How many go to him, or are there, for a duty.
+at_it(what, duty)
+{
+	new n = 0;
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		n += g_duty[p] == duty && g_for[p] == what ? 1 : 0;
+	}
+	return n;
+}
+
+/// The wounded one a Medic goes to: 0 nobody.
+find_wounded(e, side, Float:now, &left)
+{
+	if (st_medpack_charges(e) <= 0)
+	{
+		return 0;
+	}
+	new Float:o[3], Float:p[3], best = 0, bests = -1;
+	pev(e, pev_origin, o);
+	for (new i = -g_maxplayers; i < g_units; i++)
+	{
+		new t = i < 0 ? -i : g_unit[i];
+		if (i >= 0 && t <= g_maxplayers)
+		{
+			continue;   // a bot: among the players already
+		}
+		if (t == e || (g_block[e] == t && now < g_block_until[e]) || !patient(t, side))
+		{
+			continue;
+		}
+		new l = body_left(t);
+		if (l >= ST_DUTY_HEAL_BELOW)
+		{
+			continue;
+		}
+		pev(t, pev_origin, p);
+		new s = St_DutyHeal(l, floatround(flat(o, p)), floatround(p[2] - o[2]), foes_near(p), t <= g_maxplayers && !is_user_bot(t));
+		if (s >= 0 && (best == 0 || s < bests) && !at_it(t, ST_DUTY_HEAL))
+		{
+			best = t;
+			bests = s;
+			left = l;
+		}
+	}
+	return best;
+}
+
+/// The vehicle, building or sentry an Engineer goes to: 0 none.
+find_damaged(e, side, Float:now, &left)
+{
+	new Float:o[3], best = 0, bests = -1, list[ST_VEH_MAX];
+	pev(e, pev_origin, o);
+	new n = st_vehicle_list(side, list, sizeof list), most = st_building_max();
+	for (new i = -most; i < n; i++)
+	{
+		new t = 0;
+		if (i < 0)
+		{
+			new bs, kind, bool:alive, bool:ready;
+			if (!st_building_info(-i, bs, t, kind, alive, ready) || !alive || !ready || bs != side || kind == ST_BLD_PAD)
+			{
+				continue;   // a frame is the builders' work
+			}
+		}
+		else
+		{
+			t = list[i];
+		}
+		new l, bool:track, bool:crewed;
+		if ((g_block[e] == t && now < g_block_until[e]) || !thing(t, side, l, track, crewed) || (i >= 0 && !g_stands[t]))
+		{
+			continue;
+		}
+		if (l >= ST_DUTY_MEND_BELOW && !track)
+		{
+			continue;
+		}
+		new Float:p[3];
+		box_near(t, o, 0.0, p);
+		new s = St_DutyMend(l, floatround(flat(o, p)), floatround(p[2] - o[2]), foes_near(p), track, crewed, at_it(t, ST_DUTY_MEND));
+		if (s >= 0 && (best == 0 || s < bests))
+		{
+			best = t;
+			bests = s;
+			left = l;
+		}
+	}
+	return best;
+}
+
+/// Five times a second: who is there works.
+public work()
+{
+	if (!active())
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	for (new e = 1; e <= g_maxplayers; e++)
+	{
+		if (g_duty[e] != ST_DUTY_HEAL && g_duty[e] != ST_DUTY_MEND)
+		{
+			continue;
+		}
+		new t = g_for[e];
+		if (!is_user_alive(e) || !pev_valid(t))
+		{
+			continue;
+		}
+		if (g_duty[e] == ST_DUTY_HEAL)
+		{
+			if (g_have_medic && st_medpack_can_heal(e, t))
+			{
+				st_medpack_heal(e, t);
+			}
+			continue;
+		}
+		new Float:at[3];
+		if ((pev(e, pev_button) & IN_ATTACK) || way_left(e, at, false) > 0.0)
+		{
+			continue;
+		}
+		new worked;
+		if (st_vehicle_of(t))
+		{
+			worked = st_vehicle_repair(e, t);
+		}
+		else if (g_have_sentry && st_sentry_is(t))
+		{
+			worked = st_sentry_torch(e, t);
+		}
+		else
+		{
+			worked = st_build_work(e, t);
+		}
+		if (worked && g_event > 0)
+		{
+			// the sparks and the hiss people see and hear from a torch
+			new Float:o[3], Float:angles[3], Float:hit[3];
+			pev(e, pev_origin, o);
+			box_near(t, o, 0.0, hit);
+			angles[1] = floatatan2(hit[1] - o[1], hit[0] - o[0], degrees);
+			engfunc(EngFunc_PlaybackEvent, 0, e, g_event, 0.0, hit, angles, 0.0, 0.0, t, DU_STROKE, 1, 0);
+		}
+		if (g_there_at[e] <= 0.0)
+		{
+			g_there_at[e] = now;
+			g_n_there[ST_DUTY_MEND]++;
+			g_walk[ST_DUTY_MEND] += now - g_since[e];
+		}
+	}
+}
+
+drop_all(Float:now)
+{
+	g_places = 0;   // a new match begins with everything looked at
+	for (new i = 0; i < DU_SIGHTS; i++)
+	{
+		g_sight_n[1][i] = 0;
+		g_sight_n[2][i] = 0;
+	}
+	for (new e = 1; e < DU_ENTS; e++)
+	{
+		if (g_duty[e] != ST_DUTY_NONE)
+		{
+			over(e, ST_DE_GONE, g_have_st && pev_valid(e) != 0, now);
+		}
+	}
+}
+
+/* ---- what the others say ------------------------------------------------------------------------------------------- */
+
+/// st_units: a unit's order ended. Not by this plugin's own order: a duty that held it is over, whoever has it now keeps it.
+public st_unit_order_end(unit, kind, reason)
+{
+	if (g_giving || unit < 1 || unit >= DU_ENTS || g_duty[unit] == ST_DUTY_NONE)
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	switch (reason)
+	{
+		case ST_END_REPLACED, ST_END_RELEASED: over(unit, ST_DE_TAKEN, false, now);
+		case ST_END_LAPSED: over(unit, ST_DE_NOWAY, false, now);
+		case ST_END_DIED: over(unit, ST_DE_DIED, false, now);
+	}
+}
+
+public st_medpack_healed(medic, target, hp)
+{
+	if (medic >= 1 && medic <= g_maxplayers && is_user_bot(medic))
+	{
+		g_heals++;
+		g_healed_hp += hp;
+	}
+}
+
+public client_disconnected(id)
+{
+	if (g_duty[id] != ST_DUTY_NONE)
+	{
+		over(id, ST_DE_DIED, false, get_gametime());
+	}
+	g_hp[id] = 0;
+	g_hurt_at[id] = 0.0;
+	g_free_at[id] = 0.0;
+	g_block[id] = 0;
+}
+
+/// st_duty_has(unit): 1 while a duty holds this unit.
+public nat_has(plugin, params)
+{
+	new e = get_param(1);
+	return (e >= 1 && e < DU_ENTS && g_duty[e] != ST_DUTY_NONE) ? 1 : 0;
+}
+
+/* ---- the numbers --------------------------------------------------------------------------------------------------- */
+
+line(duty, text[], len)
+{
+	new n = formatex(text, len, "%s: %d begun, %d there after %.1f s", g_dname[duty], g_n_begun[duty], g_n_there[duty],
+		g_n_there[duty] ? g_walk[duty] / float(g_n_there[duty]) : 0.0);
+	if (duty == ST_DUTY_MINE || duty == ST_DUTY_SENTRY)
+	{
+		n += formatex(text[n], len - n, ", %d laid or stood, %d refused (both kinds), %d died on the way", duty == ST_DUTY_MINE ? g_n_laid : g_n_stood, g_n_refused, g_n_lost[duty]);
+	}
+	else if (duty == ST_DUTY_SCOUT)
+	{
+		n += formatex(text[n], len - n, ", %d places looked at, %d turned back before that, %d came home, %d died before they looked", g_n_seen, g_n_turned, g_n_home, g_n_lost[duty]);
+	}
+	else if (duty != ST_DUTY_WAIT)
+	{
+		n += formatex(text[n], len - n, ", %d points of health put back, on the way %d died and %d got stuck", g_n_good[duty], g_n_lost[duty], g_n_stuck[duty]);
+	}
+	for (new k = 1; k <= ST_DE_KINDS; k++)
+	{
+		if (g_n_end[duty][k])
+		{
+			n += formatex(text[n], len - n, ", %s %d", g_ename[k], g_n_end[duty][k]);
+		}
+	}
+}
+
+/// Once a minute while they change.
+tell_log(Float:now)
+{
+	new sum = g_heals;
+	for (new d = 1; d <= ST_DUTY_KINDS; d++)
+	{
+		sum += g_n_begun[d];
+	}
+	if (sum == g_told_sum || (now - g_told_log < 60.0 && now >= g_told_log))
+	{
+		return;
+	}
+	g_told_sum = sum;
+	g_told_log = now;
+	new text[320];
+	for (new d = 1; d <= ST_DUTY_KINDS; d++)
+	{
+		line(d, text, charsmax(text));
+		log_amx("[ST DUTY] %s", text);
+	}
+	log_amx("[ST DUTY] gone to %d people and %d soldiers; bot Medics healed players %d times, %d health; at most %d of a side held at once.",
+		g_n_people, g_n_soldiers, g_heals, g_healed_hp, g_most_held);
+	log_amx("[ST DUTY] whole again: %d bots, %d soldiers, %d people healed; %d vehicles, %d buildings or sentries repaired.",
+		g_n_kind[0], g_n_kind[1], g_n_kind[2], g_n_kind[3], g_n_kind[4]);
+}
+
+public cmd_status(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new text[320], Float:now = get_gametime(), arg[8];
+	read_argv(1, arg, charsmax(arg));
+	if (equali(arg, "side"))
+	{
+		if (!access(id, ADMIN_CFG) && id)
+		{
+			console_print(id, "[ST DUTY] You have no access to this command.");
+			return PLUGIN_HANDLED;
+		}
+		read_argv(2, arg, charsmax(arg));
+		g_only = clamp(str_to_num(arg), 0, 2);
+		console_print(id, "[ST DUTY] duties for %s.", g_only == 0 ? "both sides" : (g_only == 1 ? "side 1 alone" : "side 2 alone"));
+		return PLUGIN_HANDLED;
+	}
+	console_print(id, "[ST DUTY] %s, natives: person %d guard %d medpack %d", active() ? "on" : "off", g_have_person, g_have_guard, g_have_medic);
+	for (new e = 1; e < DU_ENTS; e++)
+	{
+		if (g_duty[e] != ST_DUTY_NONE)
+		{
+			console_print(id, "  unit %d side %d: %s %d for %.0f s, %s", e, side_of(e), g_dname[g_duty[e]], g_for[e], now - g_since[e],
+				g_there_at[e] > 0.0 ? "there" : "on its way");
+		}
+	}
+	for (new d = 1; d <= ST_DUTY_KINDS; d++)
+	{
+		line(d, text, charsmax(text));
+		console_print(id, "  %s", text);
+	}
+	console_print(id, "  gone to %d people and %d soldiers; bot Medics healed players %d times, %d health; at most %d of a side held at once",
+		g_n_people, g_n_soldiers, g_heals, g_healed_hp, g_most_held);
+	console_print(id, "  whole again: %d bots, %d soldiers, %d people healed; %d vehicles, %d buildings or sentries repaired",
+		g_n_kind[0], g_n_kind[1], g_n_kind[2], g_n_kind[3], g_n_kind[4]);
+	if (get_pcvar_num(g_cv_log))
+	{
+		for (new side = 1; side <= 2; side++)
+		{
+			wait_line(side, text, charsmax(text));
+			console_print(id, "  %s", text);
+		}
+	}
+	return PLUGIN_HANDLED;
+}

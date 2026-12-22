@@ -2229,7 +2229,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - CHARGES: st_medpack_charges (4), full at each spawn and refilled by an Armory's resupply;
         st_medpack_recharge (0: off) gives one back every so many seconds.
       - BOTS: RCBot never holds it. With st_medpack_bots (1) st_medic heals for a bot Medic: once a second
-        he heals the most wounded teammate in reach below st_medpack_bot_pct (70) percent, else himself.
+        he heals the most wounded teammate or AI soldier in reach below st_medpack_bot_pct (70) percent, else himself.
+        He goes to the wounded farther off by himself (14.14).
       - THE ONE HEAL (SETTLED 2026-12-18): where Strategy claims the map, ts_matchmode's own Medic E-heal
         is off (st_medic holds tsm_medic_range at 0 there, put back at the map's end: the perk's look reaches
         nobody), so the medpack is the Medic's only heal and E on a teammate is the Strategy context menu's
@@ -2731,6 +2732,48 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       one soldier, 800 units, he runs                   28 s          20 s          6.5 s
       six soldiers, 800 units, he stands                4.1 s         2.3 s         0.3 s
       eight soldiers, 400 units, he stands              2.6 s         2.1 s         0.3 s
+
+
+14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). OFF by default (st_duty 0)
+  * MEASURED, 2026-12-22, h9_st_rustwater, 40 bots, two matches of 11 minutes, one side with the duties and the other without, then the other way
+    round: no better. Badly hurt men well again: 21 with, 18 without (after 8.9 s and 20.3 s); badly hurt men lost: 97 and 82; zones equal. 19 of
+    the 27 ways to a wounded man were cut off by another order: st_aicmdr looked at st_duty_has only when it listed its units. It asks before every
+    order now; not run again since. No repair was ever begun there: hardly anything stood damaged.
+  * A bot MEDIC goes to the wounded of his side, bots, AI soldiers and people alike: below 70 percent of their health, within 1500 units, the
+    worst hurt and nearest first, a person before a bot. He heals with the medpack by a person's rules (10.3) until the other has 90 percent
+    or his charges are gone. Almost there (350 units), a wounded bot or soldier who neither fights nor is under a player's order stands still
+    for him, 8 seconds at most. Nobody is sent where the side sees three enemies or more round the wounded.
+  * A bot COMBAT ENGINEER goes to a vehicle that stands still below 75 percent of its health or with a track off, or to such a building or
+    sentry, within 1200 units, one with a crew first, two Engineers at one thing at most, none where the side sees an enemy near. He works
+    with strokes of the Sapper's Torch at a person's pace and reach, and not while he shoots.
+  * WHO HAS THE BOT: a player's order, then a duty, then the AI commander. A duty never takes a bot a player has the say over, one in a
+    vehicle or on its way to one, one on the last 1500 units of an attack, one alone on guard, one that fights or is badly hurt itself. It
+    holds a bot 25 seconds at most and st_duty_share (25) percent of a side's bots and soldiers at once. Any other order ends it at once.
+    st_duty_has(unit) answers 1 while it lasts, and st_aicmdr leaves the bot alone for so long.
+  * It moves bots through st_units' orders only (move, hold, release) and knows of the enemy what the side sees, no more. st_duty 0: off.
+  * SCOUTING (st_duty_scout 0, needs st_duty 1; not run live): a bot RECON goes to the zone, ore node or base nobody of his side has had in sight for
+    90 seconds or more, 1000 to 9000 units off, the longest unseen first, never where the side sees enemies or knows of a tower that reaches it,
+    two of a side at most. From 2500 units on he is cloaked, he looks for 3 seconds from 1200 units on and comes back; below 60 percent health,
+    hit, or with two enemies round him he turns back at once.
+  * MINES AND SENTRIES (st_duty_lay 0, needs st_duty 1; not run live): a bot ENGINEER with nothing to repair lays a mine where his side saw an enemy
+    vehicle drive in the last 7 minutes, within 3000 units of something of his side, never in a base, 300 units from another mine; and
+    stands a sentry (st_sentry_bots 1) at a building or zone of his side, turned to where most enemies near it were seen. By a person's own commands, so
+    price, research and caps are a person's.
+  * amx_st_duty prints who is out and the map's numbers; the log has them once a minute.
+
+14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). OFF by default (st_designator 0), not yet run live
+  * A bot MARKSMAN or RECON marks what it has in sight and in front of it for a second: three enemies or more together, a vehicle that
+    stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
+    reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
+    bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
+  * A PERSON holds attack2 on a point for a second, or uses st_designate (10.3). His mark stays until its time is over.
+  * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
+    own are slots 0 to 2, the designator's 3 to 7.
+  * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
+    second: a designator's before the commander's attack mark, in the piece's range, none with its own side near. With none it does not fire.
+    With st_designator 0 it fires as before, as soon as its side has any mark.
+    A piece that stands deploys when there is one. The bot DLL's half is rcbot-patch CHANGE 40.
+  * Not done: gunships and the Orbital Lance do not look at designator marks.
 
 
 15. THE SCREEN
@@ -3798,6 +3841,15 @@ countdown.
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
   st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
+  st_duty                      0      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
+  st_duty_scout                0      with st_duty 1: bot Recons scout (14.14)                                     live
+  st_duty_lay                  0      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live
+  st_duty_log                  0      1: a line in the log for every such duty that ends                           live
+  st_designator                0      the target designator works (14.15)                                          live
+  st_designator_bots           1      bots mark targets for the artillery, and shell a mark at its gun             live
+  st_designator_key            1      attack2 held for a second marks; 0: only st_designate                        live
+  st_designator_log            0      1: a line in the log for every mark a bot puts down                          live
   st_bot_classes               1      each side's bots are a mix of classes within st_class_limits, people first (10.5); 0: every bot plays what
                                       tsm_bot_class says
   st_empty_reset               60     a match with no person connected (players, spectators and those still connecting count; HLTV does
