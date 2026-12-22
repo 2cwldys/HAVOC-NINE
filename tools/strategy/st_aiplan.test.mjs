@@ -212,6 +212,14 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("the second front: only with a base, credits and vehicles, and the attack keeps what it needs", () => {
+  const S = R.StAp_SecondFront;
+  assert.equal(S(24, 10, A, 4000, 6, 0), 9); assert.equal(S(40, 10, A, 4000, 6, 0), 12, "never the larger part");
+  for (const a of [[24, 10, E, 4000, 6, 0], [24, 10, A, 2999, 6, 0], [24, 10, A, 4000, 2, 0], [24, 10, A, 4000, 6, 40], [13, 10, A, 4000, 6, 0], [9, 3, A, 4000, 6, 0]]) assert.equal(S(...a), 0);
+  assert.deepEqual([2, 3, 6, 12].map((n) => R.StAp_SecondCars(n)), [0, 1, 2, 3]);
+  assert.ok(R.StAp_RaidWorth(2, 0, 10) > R.StAp_RaidWorth(1, 0, 10)); assert.equal(R.StAp_RaidWorth(0, 0, 10), 0); assert.equal(R.StAp_RaidWorth(2, 7, 10), 0, "too well guarded");
+});
+
 test("vehicles that stand with their crew: aside twice, then on foot; repairs only where a depot is; room at the factory", () => {
   const J = R.StAp_VehJam;
   assert.deepEqual([[false, 44, 0], [false, 45, 0], [true, 0, 0], [true, 5, 1], [true, 5, 2], [false, 60, 2]].map((a) => J(...a)), [0, 1, 1, 1, 2, 2]);

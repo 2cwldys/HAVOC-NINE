@@ -244,6 +244,7 @@ new g_omen[ST_SIDES + 1], g_othere[ST_SIDES + 1];   // of the force: the men on 
 new g_xkey[3][SA_FAILS], g_xn[3][SA_FAILS], Float:g_xuntil[3][SA_FAILS];
 new Float:g_gather[3];
 // the second group: with men to spare a part of them goes against another zone meanwhile
+new g_2ent[ST_SIDES + 1], g_2cars[ST_SIDES + 1], bool:g_v2[ST_VEH_MAX + 1];   // the second front: the building it goes for (its number then stands in g_2zone, above the zones), its vehicles
 new g_2zone[ST_SIDES + 1], g_2size[ST_SIDES + 1], Float:g_2since[ST_SIDES + 1], Float:g_2next[ST_SIDES + 1], Float:g_2at[ST_SIDES + 1][3];
 new g_wayi[SA_NODES], g_wayn[SA_WAYS], Float:g_wayc[SA_WAYS], bool:g_wayb[SA_WAYS];   // drive_ways: the points looked at
 new g_ln[ST_SIDES + 1], g_lane[ST_SIDES + 1][SA_LANES][4];   // the ways out of its base: from the truck and each factory's pad
@@ -1119,7 +1120,8 @@ side_begin(side)
 	g_oplan[side] = false;
 	g_oser[side]++;
 	g_onext_op[side] = now + 20.0;
-	g_2zone[side] = 0;
+	g_2zone[side] = g_2ent[side] = g_2cars[side] = 0;
+	second_cars(side);
 	g_2next[side] = now + 60.0;
 	g_want[side] = 0;
 	g_wspot[side] = false;
@@ -4724,7 +4726,7 @@ op_measure(side)
 				continue;
 			}
 			new h = st_vehicle_of(veh);
-			if (!h || g_vrep[h] || g_rop[e] != g_oser[side])
+			if (!h || g_vrep[h] || g_rop[e] != g_oser[side] || in_second(side, e))
 			{
 				continue;
 			}
@@ -5139,11 +5141,106 @@ second_pick(side, men)
 	return best;
 }
 
+/// The second front's building when no zone can be taken: one of the enemy's refineries or barracks away from his base, known and weakly held. Its number, 0 none.
+second_raid(side, men)
+{
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), best = 0, bs = 0;
+	for (new b = 1; b <= most; b++)
+	{
+		new bs2, ent, kind, bool:alive, bool:ready, Float:at[3];
+		if (!st_building_info(b, bs2, ent, kind, alive, ready) || !alive || bs2 < 1 || bs2 == side || !pev_valid(ent) || !st_side_knows_building(side, b))
+		{
+			continue;
+		}
+		if (g_okind[side] == ST_AIT_BUILDING && g_oid[side] == b)
+		{
+			continue;
+		}
+		pev(ent, pev_origin, at);
+		new foes = foes_near(side, at, 2000.0);
+		if (flat(at, g_oat[side]) < 4000.0 || StAi_NeedForce(ST_AIT_ZONE, foes, fail_count(side, op_key(ST_AIT_BUILDING, b)), aggression(), 40) > men)
+		{
+			continue;   // the attack is there already, or too much for them
+		}
+		new s = StAp_RaidWorth(kind == ST_BLD_REFINERY ? 2 : (kind == ST_BLD_BARRACKS ? 1 : 0), foes, steps_from_ours(side, at));
+		if (s > bs)
+		{
+			best = b;
+			bs = s;
+			g_2at[side][0] = at[0];
+			g_2at[side][1] = at[1];
+			g_2at[side][2] = at[2];
+			g_2ent[side] = ent;
+			copy(g_2name[side], charsmax(g_2name[]), kind == ST_BLD_REFINERY ? "an enemy Refinery" : "an enemy Barracks");
+		}
+	}
+	return best;
+}
+
+/// The vehicles of the second front: those nearest its target that are not in the fight for the other already (g_v2; drive_one, op_measure leave them to it).
+second_cars(side)
+{
+	new most = min(st_vehicle_max(), ST_VEH_MAX), have = 0;
+	for (new pass = 0; pass < 4; pass++)
+	{
+		new best = 0, Float:bd = 0.0;
+		for (new h = 1; h <= most; h++)
+		{
+			new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:at[3];
+			if (!st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax))
+			{
+				g_v2[h] = false;   // its number may come back as another vehicle
+				continue;
+			}
+			if (vs != side)
+			{
+				continue;
+			}
+			if (!g_2zone[side] || !alive || !pev_valid(ent) || !(crew & 1) || g_vrep[h] || (type != ST_VEH_TANK && type != ST_VEH_APC && type != ST_VEH_BUGGY))
+			{
+				g_v2[h] = false;
+				continue;
+			}
+			if (g_v2[h])
+			{
+				have += pass ? 0 : 1;
+				continue;
+			}
+			pev(ent, pev_origin, at);
+			if (g_op[side] == ST_AIO_GO && flat(at, g_oat[side]) < 3500.0)
+			{
+				continue;
+			}
+			new Float:d = flat(at, g_2at[side]);
+			if (!best || d < bd)
+			{
+				best = h;
+				bd = d;
+			}
+		}
+		if (!best || have >= g_2cars[side])
+		{
+			return;
+		}
+		g_v2[best] = true;
+		have++;
+	}
+}
+
+/// Whether a driver's vehicle belongs to the second front.
+bool:in_second(side, e)
+{
+	new h = pev_valid(g_rarg[e]) ? st_vehicle_of(g_rarg[e]) : 0;
+	return h >= 1 && h <= ST_VEH_MAX && g_v2[h] && g_2zone[side] != 0;
+}
+
 /// The second group is done (won, lost or not needed): its men go with the operation again (role_job).
 second_end(side, const why[], Float:pause)
 {
 	ailog(side, "second group: %s %s", g_2name[side], why);
 	g_2zone[side] = 0;
+	g_2ent[side] = g_2cars[side] = 0;
+	second_cars(side);
 	g_2next[side] = get_gametime() + pause;
 }
 
@@ -5164,14 +5261,26 @@ second_job(side, Float:now)
 			return;
 		}
 		g_2next[side] = now + 15.0;
-		new size = StAi_SecondSize(men, g_oneed[side], difficulty(side));
+		new size = StAi_SecondSize(men, g_oneed[side], difficulty(side)), front = 0;
+		if (!oldplan(side) && difficulty(side) >= 2)
+		{
+			front = StAp_SecondFront(men, g_oneed[side], g_phase[side], st_pool_get(side), g_vn[side] - g_vfly[side], g_danger[side]);
+			size = max(size, front);
+		}
 		if (size <= 0)
 		{
 			return;
 		}
-		z = second_pick(side, size);
+		g_2cars[side] = front > 0 ? StAp_SecondCars(g_vn[side] - g_vfly[side]) : 0;
+		z = second_pick(side, size + g_2cars[side] * 3);
+		if (!z && front > 0)
+		{
+			z = second_raid(side, size + g_2cars[side] * 3);
+			z += z ? ST_MAX_ZONES : 0;
+		}
 		if (!z)
 		{
+			g_2cars[side] = 0;
 			return;
 		}
 		g_2zone[side] = z;
@@ -5179,8 +5288,29 @@ second_job(side, Float:now)
 		g_2since[side] = now;
 		g_2bars[side] = 99;
 		field_ask(SA_F_SECOND + side - 1, g_2at[side]);
-		ailog(side, "second group: %d of %d men go to %s meanwhile", size, men, g_2name[side]);
-		tell(side, false, "A second group goes to %s meanwhile.", g_2name[side]);
+		second_cars(side);
+		ailog(side, "second group: %d of %d men and %d vehicles go to %s meanwhile (%d credits)", size, men, g_2cars[side], g_2name[side], st_pool_get(side));
+		tell(side, false, "A second %s goes to %s meanwhile.", g_2cars[side] > 0 ? "front: a group with vehicles" : "group", g_2name[side]);
+		return;
+	}
+	if (g_2cars[side] > 0)
+	{
+		second_cars(side);      // a lost one is replaced
+	}
+	if (z > ST_MAX_ZONES)
+	{
+		new bs, bent, kind, bool:alive, bool:ready;
+		if (!st_building_info(z - ST_MAX_ZONES, bs, bent, kind, alive, ready) || !alive || bs == side || bent != g_2ent[side])
+		{
+			tell(side, false, "%s is down.", g_2name[side]);
+			second_end(side, "is down", 5.0);
+			return;
+		}
+		if (now - g_2since[side] > 300.0 || (!second && now - g_2since[side] > 40.0))
+		{
+			fail_add(side, op_key(ST_AIT_BUILDING, z - ST_MAX_ZONES));
+			second_end(side, second ? "takes too long" : "has lost its men", 45.0);
+		}
 		return;
 	}
 	if (st_zone_owner(z) == side)
@@ -5676,7 +5806,7 @@ role_job(side, Float:now)
 		for (new i = 0; i < n; i++)
 		{
 			new e = g_ul[side][i];
-			if (g_role[e] == SA_R_DRIVE && g_rop[e] != g_oser[side])
+			if (g_role[e] == SA_R_DRIVE && g_rop[e] != g_oser[side] && !in_second(side, e))
 			{
 				g_rop[e] = g_oser[side];
 				g_joined[side] += g_op[side] == ST_AIO_GO ? 1 : 0;
@@ -6563,10 +6693,25 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 			{
 				return false;
 			}
-			return attack_zone(side, e, i, SA_F_SECOND + side - 1, g_2zone[side], g_2at[side]);
+			return second_with(side, e, i);
 		}
 	}
 	return false;
+}
+
+/// A man's or a driver's part in the second front.
+bool:second_with(side, e, i)
+{
+	if (g_2zone[side] <= ST_MAX_ZONES)
+	{
+		return attack_zone(side, e, i, SA_F_SECOND + side - 1, g_2zone[side], g_2at[side]);
+	}
+	new s, order, Float:pt[3], groups;
+	if (!pev_valid(g_2ent[side]) || (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACK && flat(pt, g_2at[side]) < 300.0))
+	{
+		return false;
+	}
+	return send(e, ST_ORDER_ATTACK, g_2at[side], g_2ent[side], SA_F_SECOND + side - 1, 1.0);
 }
 
 /// One man's (or driver's) part in the attack on a zone: the enemy's buildings that bar it, then the zone.
@@ -6705,6 +6850,10 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		{
 			return false;   // men are climbing in
 		}
+	}
+	if (in_second(side, e))
+	{
+		return second_with(side, e, i);
 	}
 	new f = SA_F_OP + side - 1;
 	if (g_rop[e] != g_oser[side] || g_op[side] == ST_AIO_NONE)

@@ -640,6 +640,47 @@ stock StAp_PushWorth(bool:barracks, bool:chained, dist)
 	return s;
 }
 
+/* ---- the second front (3.8): credits that lie about go to war in two places -------------------------------------------------------------------- */
+
+/// How many men of an attack open a second front (0: nobody). The base stands, credits lie about, nobody storms it, and the attack keeps what it needs.
+stock StAp_SecondFront(men, need, phase, credits, vehicles, danger)
+{
+	if (phase < ST_PH_ARMY || credits < ST_AIDLE || danger >= 40 || vehicles < 3 || men < need + 4 || men < 10)
+	{
+		return 0;
+	}
+	return StAp_Min((men - need) / 2 + 2, 12);
+}
+
+/// And how many of its vehicles go with them: never more than a third.
+stock StAp_SecondCars(vehicles)
+{
+	return StAp_Min((vehicles) / 3, 3);
+}
+
+/// What an enemy building away from his base is worth to the second front (0: not its business): the income first, then where his men come back.
+stock StAp_RaidWorth(kind, foes, steps)
+{
+	if (foes > 6)
+	{
+		return 0;
+	}
+	new s = 0;
+	if (kind == 2)
+	{
+		s = 200;                   // a refinery
+	}
+	if (kind == 1)
+	{
+		s = 170;                   // a barracks
+	}
+	if (s < 1)
+	{
+		return 0;
+	}
+	return StAp_Max(s - foes * 15 - StAp_Min(steps, 60) * 2, 1);
+}
+
 /* ---- vehicles that stand with their crew inside (3.8) ----------------------------------------------------------------------------------------- */
 
 /**

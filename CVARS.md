@@ -1161,7 +1161,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_ai_drivers` | `6` | AI drivers a side may have at once (docs\STRATEGY.txt 8.10.10); 0 none |
+| `st_ai_drivers` | `6` | AI drivers a side may have at once; 8 in ts_strategy.cfg (docs\STRATEGY.txt 8.10.10); 0 none |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
 | `st_ai_own_orders` | `4` | AI a player may order while the AI commands (STRATEGY 14.11); 0: none |
 | `st_build_help` | `3000` | free AI this near an unfinished building goes to help build it; 0: none |

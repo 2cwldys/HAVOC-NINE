@@ -334,6 +334,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     run). ATTACK WITH EVERYBODY (not run): once its credits have piled up with every vehicle it may have built, nothing left to build or
     research, two zones or more held and no danger at home, all but a guard of three muster at the foremost barracks and go together, at an enemy
     building first, and straight on to the next target after a won one; after 12 minutes at the most, normal play for 8 minutes.
+    THE SECOND FRONT (compiled and its rules tested, not tried in a game): once its base stands and more than 3000 credits lie about, with
+    three vehicles or more and nobody storming its base, a second group of up to 12 men takes a third of its tanks, APCs and buggies along (three
+    at most) to another zone, or when none can be taken to one of the enemy's refineries or barracks it knows of that hardly anybody guards.
     THE FINAL PUSH (st_ai_push 1; compiled and its rules tested, not tried in a game): it begins when hardly anything of the enemy's stands
     (four buildings or fewer, from minute 12), when it is ahead by two zones and as strong (minute 15), level and nearly as strong (25), or not
     much weaker (40), with a barracks and no storm on its own base; both sides may be at it at once. Then everything that can move goes, a guard
@@ -3960,7 +3963,7 @@ countdown.
   st_ai_own_orders             4      AI a player may order while the AI commands (14.11); 0 none     live
   st_build_help                3000   free AI this near an unfinished building helps (14.12); 0 none  live
   st_ai_leash                  600    how far a defender chases                                       live
-  st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none;           live
+  st_ai_drivers                6      AI drivers a side may have at once (8.10.10; 8 in ts_strategy.cfg); 0 none;           live
                                       pilots are not counted
   st_ai_fly_home               35     an AI pilot goes back to the Helipad below this percent of      not run
                                       his hull, or with no rockets left (8.11.8); 0 never

@@ -8416,7 +8416,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       is selected; 0: none; 64 top
  st_ai_leash               600        how far from its point an AI defender
                                       chases
- st_ai_drivers             6          AI drivers a side may have at once
+ st_ai_drivers             6          AI drivers a side may have at once (8 in ts_strategy.cfg)
                                       (docs\STRATEGY.txt 8.10.10); 0 none.
                                       Pilots are not counted
  st_ai_fly_home            35         an AI pilot turns back to the Helipad

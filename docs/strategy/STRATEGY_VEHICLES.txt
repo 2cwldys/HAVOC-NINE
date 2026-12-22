@@ -226,7 +226,7 @@ AI, DRIVING AND THE DRIVE NET
 -----------------------------
 
  * Bots and AI soldiers can be put at a wheel by the commander (DRIVE). They drive by the map's DRIVE NET (maps\<map>_drive.txt),
-   else msscript's net, else straight. At most 6 AI drivers a side (st_ai_drivers). A vehicle with an AI at its wheel and no
+   else msscript's net, else straight. At most 8 AI drivers a side (st_ai_drivers). A vehicle with an AI at its wheel and no
    gunner lays and fires its turret itself (h9_veh_ai_gunner 1). An AI-driven artillery piece fires at a mark of its side, and
    holds its fire while anyone or anything of its side is near the mark.
  * Bots (RCBots) take passenger, gunner and the tank commander's seats on their own. AI soldiers ride as passengers and man a
