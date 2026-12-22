@@ -178,7 +178,9 @@ for (const n of P.NODES) {
 for (const f of P.FORWARD) if (nearPt(f.at[0], f.at[1]) > NEAR_REQ) force(f.at[0], f.at[1]);
 for (const l of P.landings()) add(...l.at);
 for (const p of P.SETPIECES) for (const it of p.items) { const q = it.at ?? it.from; for (const [dx, dy] of [[260, 0], [-260, 0], [0, 260], [0, -260]]) add(q[0] + dx, q[1] + dy); }
-const wp = pts.filter((p) => !(inBed(p[0], p[1]) && onDeck(p[0]))).map((p) => ({ at: p, links: [] })); // the bed under a deck: the deck's own points stand for it
+// none in the command truck, which is deployed on its base's point (128 by 352, and a body's 36 beside it): bots walked against it
+const inTruck = ([x, y]) => P.BASES.some((b) => Math.abs(x - b.hq[0]) <= 100 && Math.abs(y - b.hq[1]) <= 212);
+const wp = pts.filter((p) => !(inBed(p[0], p[1]) && onDeck(p[0])) && !inTruck(p)).map((p) => ({ at: p, links: [] })); // the bed under a deck: the deck's own points stand for it
 const wb = new Map(); wp.forEach((w, k) => { const kk = key(w.at[0], w.at[1]); if (!wb.has(kk)) wb.set(kk, []); wb.get(kk).push(k); });
 for (const [k, w] of wp.entries()) {
   const near = [];
