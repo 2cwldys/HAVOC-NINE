@@ -5174,19 +5174,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      truck, barracks and votes; every zone (holder, links, defenders), base,
      node and spawn point.
  .aicommander  /  st_aicommander
-     (Not yet installed.)
      Give your side's empty commander's chair to the AI commander
      (docs\STRATEGY.txt 3.8). .command takes over from it.
  .aihints  /  st_aihints
-     (Not yet installed.)
      The AI commander's suggestions to you, off or on.
  amx_st_commander <player>  /  amx_st_commander 0 <1|2>   (admin)
      Make a player the commander of the player's side, or empty a side's chair.
  amx_st_commander ai <1|2>       (admin)
-     (Not yet installed.)
      Give a side's chair to the AI commander.
  amx_st_ai [units]               (admin, ADMIN_KICK)
-     (Not yet installed.)
      What the AI commanders see, want and do; "units": each of their men,
      with place, role, order and the way still to go.
  amx_st_ai_match [matches] [economy] [minutes]   (admin, ADMIN_CFG)
