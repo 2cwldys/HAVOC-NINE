@@ -5,7 +5,7 @@
     python docs\\make_wiki.py --out <clone of the .wiki repo> --clean     the same, removing the pages it finds there first
     python docs\\make_wiki.py --check                                    convert everything, write nothing, report broken links
 
-Docs in the subfolders named in SUBDIRS (docs\\strategy) become pages too, and the Strategy topic of Home lists STRATEGY*.
+Docs in the subfolders named in SUBDIRS (docs\\strategy) become pages too, and the Strategy mode topic of Home lists STRATEGY*.
 Every .txt and .md in docs\\ becomes a page named after its file (ARP_GATE.txt is the page ARP_GATE), and so do the repository's
 README.txt and CVARS.md. Home.md lists them by topic, _Sidebar.md is that list beside every page, and _Footer.md says where the
 pages come from. A plain-text doc is turned into Markdown as it is written in this folder:
@@ -48,7 +48,7 @@ TOPICS = [
     ('Playing and commands', r'^(COMMANDS|CVARS|GAME_MODES|CLASSES|ASSAULT|CAPTURE_THE_FLAG|WEAPON_DAMAGES|LOADOUT_REWORK|RADIO|'
                              r'TEXT_TO_SPEECH|WEATHER|CHAT_BUBBLES|FIRST_PERSON|CONTEXT_ANIMATIONS|INTRO_VIDEO|CUSTOM_.*|'
                              r'H9_VGUI|BOT_OBJECTIVES|PLAYER_LIMIT_128|NEW_RENDERER|RAGDOLLS)$'),
-    ('Strategy', r'^STRATEGY(_.*)?$'),
+    ('Strategy mode', r'^STRATEGY(_.*)?$'),
     ('Apollo RP (roleplay)', r'^(APOLLO_RP|ARP_.*|LEGACY_ROLEPLAY|CENTRAL_DEV_KEY|SPACEDOCK_MEASUREMENTS)$'),
     ('Adventure (msscript)', r'^(MSSCRIPT.*|MS_.*|IMPLANTS|SMART_WEAPONS)$'),
     ('Online, havoc9.org and hosting', r'^(H9_PRESENCE|RICH_PRESENCE|H9_COMMUNITIES|H9_COMPETITIVE|H9_MOTD|HTTP_SERVER_MOTD|H9WEB_.*|'
@@ -59,6 +59,11 @@ TOPICS = [
                                      r'H9_RELEASE|SHIP_A_VERSION|RELEASE_NOTES|ENGINE_DIFFERENTIALS)$'),
 ]
 OTHER = 'Everything else'
+# Topics whose pages have a reading order: these first, the rest after them by name
+FIRST = {
+    'Strategy mode': ['STRATEGY_OVERVIEW', 'STRATEGY_PLAYER', 'STRATEGY_CONTROLS', 'STRATEGY_COMMANDER', 'STRATEGY_BUILDINGS', 'STRATEGY_VEHICLES',
+                      'STRATEGY_RESEARCH', 'STRATEGY_ADMIN', 'STRATEGY_CUSTOMIZING', 'STRATEGY_MAPPING', 'STRATEGY_VEHICLE_MODELS', 'STRATEGY'],
+}
 
 
 def page_name(file_name):
@@ -300,7 +305,8 @@ def build(check_only, out_dir, clean):
         home.append('')
         side.append('**' + t + '**')
         side.append('')
-        for name in sorted(by_topic[t], key=str.lower):
+        first = FIRST.get(t, [])
+        for name in sorted(by_topic[t], key=lambda n: (first.index(n) if n in first else len(first), n.lower())):
             title = titles[name]
             desc = '' if title.replace('_', ' ').lower() == name.replace('_', ' ').lower() else ': ' + prose(title)
             home.append('- [%s](%s)%s' % (name, name, desc))
