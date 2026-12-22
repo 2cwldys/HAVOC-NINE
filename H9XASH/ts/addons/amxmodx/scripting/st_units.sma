@@ -371,7 +371,7 @@ soldier_side(ent)
 	new Float:hp;
 	pev(ent, pev_health, hp);
 	new side = pev(ent, pev_team);
-	return (hp > 0.0 && (side == 1 || side == 2)) ? side : 0;
+	return (hp > 0.0 && (St_IsSide(side))) ? side : 0;
 }
 
 /// A unit seen this tick: kept, or put in the table.
@@ -488,7 +488,7 @@ refresh_units()
 		if (is_user_connected(id) && is_user_bot(id) && is_user_alive(id))
 		{
 			new side = st_side(id);
-			if (side == 1 || side == 2)
+			if (St_IsSide(side))
 			{
 				note_unit(id, ST_UNIT_BOT, side);
 			}
@@ -570,13 +570,13 @@ bool:enemy_building(ent, side)
 	if (equal(cls, "h9_veh_", 7) && !equal(cls, "h9_veh_shell"))
 	{
 		// M3: the command truck (reTS's h9_veh_truck) and the other side's vehicles, standing
-		return pev(ent, pev_team) == 3 - side && !pev(ent, pev_iuser3);
+		return St_IsFoe(side, pev(ent, pev_team)) && !pev(ent, pev_iuser3);
 	}
 	if (!equal(cls, "st_building") && !equal(cls, "turret"))
 	{
 		return false;
 	}
-	if (pev(ent, pev_team) != 3 - side)
+	if (!St_IsFoe(side, pev(ent, pev_team)))
 	{
 		return false;
 	}
@@ -2650,7 +2650,7 @@ order_set(id, out[], bool:or_mark_group)
 {
 	new n = sel_slots(id, out);
 	new side = st_side(id);
-	if (n == 0 && or_mark_group && (side == 1 || side == 2) && g_mark_group[side] > 0)
+	if (n == 0 && or_mark_group && (St_IsSide(side)) && g_mark_group[side] > 0)
 	{
 		for (new u = 0; u < g_n; u++)
 		{
@@ -3003,7 +3003,7 @@ public cmd_mark_group(id)
 	{
 		new g = arg_int(1);
 		new side = st_side(id);
-		if ((g == 0 || St_GroupBit(g)) && (side == 1 || side == 2))
+		if ((g == 0 || St_GroupBit(g)) && (St_IsSide(side)))
 		{
 			g_mark_group[side] = g;
 			if (g)
@@ -3044,7 +3044,7 @@ public cmd_order(id)
 	if (equali(where, "mark"))
 	{
 		new side = st_side(id);
-		if (side < 1 || side > 2 || !g_mark_ok[side])
+		if (!St_IsSide(side) || !g_mark_ok[side])
 		{
 			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No mark", "", "Your side has no mark yet.");
 			return PLUGIN_HANDLED;
@@ -3080,7 +3080,7 @@ public cmd_order(id)
 /// A mark of the commander's (the view's forward): attack, move and defend order his selection, or the side's chosen group.
 public st_mark_placed(side, slot, kind, Float:origin[3])
 {
-	if (!in_play() || (side != 1 && side != 2))
+	if (!in_play() || (!St_IsSide(side)))
 	{
 		return;
 	}
@@ -3551,7 +3551,7 @@ help_build()
 		{
 			continue;   // a player's own helpers count for no half
 		}
-		if (g_side[u] < 1 || g_side[u] > 2)
+		if (!St_IsSide(g_side[u]))
 		{
 			continue;
 		}
@@ -3562,7 +3562,7 @@ help_build()
 	for (new b = 1; b <= most; b++)
 	{
 		new side, ent, kind, bool:alive, bool:ready;
-		if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || ready || side < 1 || side > 2 || !pev_valid(ent) || at_it[b] >= workers || st_ai_commander(side))
+		if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || ready || !St_IsSide(side) || !pev_valid(ent) || at_it[b] >= workers || st_ai_commander(side))
 		{
 			continue;
 		}
@@ -3906,10 +3906,10 @@ show_page(id, page)
 			len += formatex(text[len], charsmax(text) - len, "1. Select all my AI^n2. Select the nearest %d AI^n3. Select AI within %d of my aim^n",
 				SU_NEAREST, floatround(SU_AROUND));
 			len += formatex(text[len], charsmax(text) - len, "4. Select a group...^n5. Order at my aim...^n6. Order at the last mark%s^n",
-				(side >= 1 && side <= 2 && g_mark_ok[side]) ? "..." : " (none yet)");
+				(St_IsSide(side) && g_mark_ok[side]) ? "..." : " (none yet)");
 			len += formatex(text[len], charsmax(text) - len, "7. Save the selection as a group...^n8. Marks order: %s^n9. ALL ATTACK at my aim...^n^n0. Exit",
-				(side >= 1 && side <= 2 && g_mark_group[side]) ? "group" : "the selection");
-			if (side >= 1 && side <= 2 && g_mark_group[side])
+				(St_IsSide(side) && g_mark_group[side]) ? "group" : "the selection");
+			if (St_IsSide(side) && g_mark_group[side])
 			{
 				len += formatex(text[len], charsmax(text) - len, " (%d)", g_mark_group[side]);
 			}
@@ -4004,7 +4004,7 @@ public menu_units(id, key)
 				}
 				case 6:
 				{
-					if (side >= 1 && side <= 2 && g_mark_ok[side])
+					if (St_IsSide(side) && g_mark_ok[side])
 					{
 						show_page(id, PAGE_MARK);
 						return PLUGIN_HANDLED;
@@ -4018,7 +4018,7 @@ public menu_units(id, key)
 				}
 				case 8:
 				{
-					if (side >= 1 && side <= 2)
+					if (St_IsSide(side))
 					{
 						g_mark_group[side] = (g_mark_group[side] + 1) % (ST_GROUPS + 1);
 					}
@@ -4056,7 +4056,7 @@ public menu_units(id, key)
 			static const kinds[] = { ST_ORDER_MOVE, ST_ORDER_ATTACKMOVE, ST_ORDER_ATTACK, ST_ORDER_CAPTURE, ST_ORDER_DEFEND, ST_ORDER_HOLD,
 				ST_ORDER_FOLLOW, ST_ORDER_RELEASE, ST_ORDER_BOARD };
 			new Float:at[3];
-			if (page == PAGE_MARK && side >= 1 && side <= 2)
+			if (page == PAGE_MARK && St_IsSide(side))
 			{
 				at[0] = g_mark[side][0];
 				at[1] = g_mark[side][1];
@@ -4182,7 +4182,7 @@ public nat_unit_person(plugin, params)
 public nat_group_set(plugin, params)
 {
 	new side = get_param(1), group = get_param(2), n = clamp(get_param(4), 0, SU_MAX_UNITS);
-	if (!active() || (side != 1 && side != 2))
+	if (!active() || (!St_IsSide(side)))
 	{
 		return 0;
 	}
@@ -4297,13 +4297,13 @@ public nat_order_all_attack(plugin, params)
 {
 	new side = get_param(1), Float:at[3];
 	get_array_f(3, at, 3);
-	return ((side == 1 || side == 2) && in_play()) ? all_attack(side, get_param(2), at) : -1;
+	return ((St_IsSide(side)) && in_play()) ? all_attack(side, get_param(2), at) : -1;
 }
 
 public nat_order_dot(plugin, params)
 {
 	new side = get_param(1), n = get_param(2);
-	if (!active() || side < 1 || side > 2 || n < 0 || n >= g_dotn[side])
+	if (!active() || !St_IsSide(side) || n < 0 || n >= g_dotn[side])
 	{
 		return ST_DOT_NONE;
 	}
