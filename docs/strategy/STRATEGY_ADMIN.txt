@@ -96,7 +96,7 @@ Not installed yet (2026-12-21): what follows holds once st_aicmdr.amxx is loaded
 ECONOMY
   st_start_credits 1500, st_refinery_amount 25, st_refinery_tick 10, st_truck_income 5, st_truck_income_perplayer 1,
   st_respawn_reserve 150, st_credit_cap 20000, st_kill_bounty 0.25, st_node_wreck_time 30
-  st_respawn_mode credits | tickets | free, st_respawn_cost 10, st_class_cost "1,1,1,2,1,1,2,1", st_respawn_wave 10
+  st_respawn_mode credits | tickets | free, st_respawn_cost 10, st_class_cost "1,1,1,2,1,1,2,1", st_respawn_wave 25
   (tickets mode only: st_tickets_base 300, st_tickets_perplayer 5, st_tickets_cap 2000, st_win_wipe 0 and the others)
 
 BUILDING

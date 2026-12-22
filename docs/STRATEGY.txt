@@ -1887,7 +1887,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     end it sooner with .forfeit.
 
 11.1 Waves
-  * Each side has a respawn wave every st_respawn_wave (10) seconds. A dead player comes back on the next
+  * Each side has a respawn wave every st_respawn_wave (25) seconds. A dead player comes back on the next
     wave after at least st_respawn_min (5) seconds dead. (PENDING: the core does not register
     st_respawn_min. ts_matchmode's tsm_respawn_seconds already does this job, so that is the cvar to set
     for now.)
@@ -3051,7 +3051,7 @@ countdown.
   st_start_barracks            1      each side starts with one free, finished barracks (11.0)        next
   st_base_respawn              1      before play (vote, countdown) a side respawns at its base,      live
                                       barracks or not; 0: the barracks rule holds from the vote on
-  st_respawn_wave              10     seconds between waves                                           live
+  st_respawn_wave              25     seconds between waves                                           live
   st_respawn_min               5      least seconds dead before a wave takes you (PENDING: not        live
                                       registered by the core; ts_matchmode's tsm_respawn_seconds does
                                       this now)

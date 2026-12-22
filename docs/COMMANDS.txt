@@ -7914,7 +7914,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_class_cost             1,1,1,2,1,1,2,1
                                       each class's weight for a respawn, in
                                       tsm_classN order
- st_respawn_wave           10         seconds between a side's respawn waves
+ st_respawn_wave           25         seconds between a side's respawn waves
                                       while it has a barracks (and credits)
  st_base_respawn           1          1: before play a side respawns at its
                                       base, barracks or not, free
