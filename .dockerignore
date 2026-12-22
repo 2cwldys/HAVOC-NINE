@@ -54,8 +54,7 @@ H9XASH/ts/materials
 **/*.env
 **/*.key
 **/*.pem
-!H9XASH/ts/addons/amxmodx/data/amxx_easy_http_cacert.pem
-!H9XASH/valve/cacert.pem
+!H9XASH/ts/addons/amxmodx/data/cacert_mozilla.pem
 !H9XASH-linux/ts/addons/amxmodx/data/amxx_easy_http_cacert.pem
 
 # ---- PLAYER FILES: belong to whoever runs the game -------------------------------------------------

@@ -143,7 +143,7 @@ Port 8061 is TLS-only, so there is no http:// address to fall back to; a plain c
 it is simply dropped.
 
 THE FIX. The engine verifies against valve\cacert.pem, named by the http_tls_cafile cvar and
-built on every launch by h9_cacerts.ps1 from Mozilla's list plus every root this PC trusts. The
+built on every launch by h9_cacerts.ps1 from Mozilla's list (ts\addons\amxmodx\data\cacert_mozilla.pem) plus every root this PC trusts. The
 Sectigo ROOT is in there. The INTERMEDIATE is not, because h9_cacerts.ps1 copies Windows' trusted
 ROOT stores and an intermediate lives in "Intermediate Certification Authorities" instead.
 

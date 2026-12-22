@@ -19,6 +19,7 @@
 # Exit code 0: every check passed.
 
 import argparse
+import base64
 import difflib
 import glob
 import hashlib
@@ -101,6 +102,17 @@ def bsp(version=30, lumps=None, size=204):
     return data + bytes(max(0, size - len(data)))
 
 
+def pem(*names):
+    """A certificate list with one made-up certificate for each name."""
+    body = lambda n: base64.b64encode((n * 40).encode()[:96]).decode()
+    return "# a list\r\n" + "".join("%s\r\n-----BEGIN CERTIFICATE-----\r\n%s\r\n%s\r\n-----END CERTIFICATE-----\r\n"
+                                    % (n, body(n)[:64], body(n)[64:]) for n in names)
+
+
+CERT_LIST = "ts/addons/amxmodx/data/amxx_easy_http_cacert.pem"
+CERT_CLEAN = "ts/addons/amxmodx/data/cacert_mozilla.pem"
+
+
 def make_base(T):
     """The fake H9XASH of the project's own fixture, with the files the scrub, skip and platform rules act on."""
     S = os.path.join(T, "H9XASH")
@@ -135,6 +147,10 @@ def make_base(T):
     w(S, "ts/userconfig.cfg", "echo hi\r\n")
     w(S, "ts/addons/amxmodx/configs/plugins.ini", "x.amxx\r\n")
     w(S, "ts/addons/amxmodx/configs/amxx.cfg", "echo\r\n")
+    # the certificate lists: the clean one, the one a launch made of it on this PC, and compts' clean copy that ships
+    w(S, CERT_CLEAN, pem("root one", "root two"))
+    w(S, CERT_LIST, pem("root one", "root two", "a virus scanner of this PC"))
+    w(T, "compts/" + CERT_LIST, pem("root one", "root two").replace("\r\n", "\n"))
     os.makedirs(os.path.join(S, "ts", "addons", "amxmodx", "logs"), exist_ok=True)
     os.makedirs(os.path.join(S, "ts", "addons", "amxmodx", "data", "vault"), exist_ok=True)
 
@@ -279,6 +295,13 @@ def make_fixtures(FX):
     w(d, "H9XASH/ts/autoexec.cfg", "echo hi\r\necho " + tok + "\r\n")
     w(d, "H9XASH/ts/notes.txt", "https://discord" + ".com/api/webhooks/" + "1" * 18 + "/" + "x" * 20 + "\n")
     w(d, "H9XASH/ts/server_key.pem", "-----BEGIN RSA " + "PRIVATE KEY-----\nAAAA\n-----END RSA " + "PRIVATE KEY-----\n")
+
+    os.remove(os.path.join(derive("nocerts"), "compts", CERT_LIST))
+    os.remove(os.path.join(derive("nocleancerts"), "H9XASH", CERT_CLEAN))
+    d = derive("morecerts")
+    w(d, "compts/" + CERT_LIST, pem("root one", "root two", "a virus scanner of this PC"))
+    w(d, "linux-native/" + CERT_LIST, pem("root two", "an older root"))
+    w(derive("nativecerts"), "linux-native/" + CERT_LIST, pem("root one", "root two"))
 
     d = derive("badbsp")
     w(d, "H9XASH/ts/maps/cut.bsp", bsp(30, {3: (1000, 500)}, size=200))
@@ -727,6 +750,10 @@ def main():
         ("no-launchers", "nolauncher", {"native": nat("nolauncher")}),
         ("web-files", "stock", {"native": nat("stock"), "web": True}),
         ("stop-secrets", "secrets", {"native": nat("secrets")}),
+        ("stop-no-certificates", "nocerts", {"native": nat("nocerts")}),
+        ("stop-no-clean-certificates", "nocleancerts", {"native": nat("nocleancerts")}),
+        ("stop-more-certificates", "morecerts", {"native": nat("morecerts")}),
+        ("native-with-certificates", "nativecerts", {"native": nat("nativecerts")}),
         ("stop-bad-bsp", "badbsp", {"native": nat("badbsp")}),
         ("stop-lfs-pointer", "lfsptr", {"native": nat("lfsptr")}),
     ]
@@ -828,11 +855,23 @@ def main():
         check("is in neither H9XASH nor the overlay" in r.text, tag + "warns")
 
         for case, phrase in (("stop-secrets", "STOPPED, nothing was zipped"), ("stop-bad-bsp", "STOP:"),
-                             ("stop-lfs-pointer", "Git LFS pointer")):
+                             ("stop-lfs-pointer", "Git LFS pointer"),
+                             ("stop-no-certificates", "amxx_easy_http_cacert.pem is missing: it comes from compts"),
+                             ("stop-no-clean-certificates", "cacert_mozilla.pem is missing or holds no certificate"),
+                             ("stop-more-certificates", "is not the clean list: 1 certificate(s) that")):
             r = runs[case][kind]
             heading(tag + case)
             check(r.rc == 1 and not r.zips, tag + "exit 1 and no ZIP written")
             check(phrase in r.text, tag + "says: " + phrase)
+        r = runs["stop-more-certificates"][kind]
+        check(r.text.count("is not the clean list: 1 certificate(s) that") == 2 and "cacert_mozilla.pem does not have, 0 missing" in r.text
+              and "cacert_mozilla.pem does not have, 1 missing" in r.text, tag + "names the package's list and the native build's")
+        r = runs["native-with-certificates"][kind]
+        for z in ("H9XASH.zip", "H9XASH-linux.zip"):
+            d = dict((m["name"], m) for m in read_zip(os.path.join(r.out, z))) if r.rc == 0 else {}
+            got = [d["H9XASH/" + n]["data"] for n in (CERT_LIST, CERT_CLEAN) if "H9XASH/" + n in d]
+            check(len(got) == 2 and all(g.count(b"BEGIN CERTIFICATE") == 2 and b"virus" not in g for g in got),
+                  tag + z + " holds both lists, with the clean certificates and none of this PC's")
         r = runs["stop-secrets"][kind]
         check("Discord bot token" in r.text and "Discord webhook URL" in r.text and "private key" in r.text,
               tag + "names all three hard stops")

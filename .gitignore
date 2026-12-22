@@ -228,6 +228,9 @@ mail.env
 accounts.json
 secrets.json
 *.pem
+# Mozilla's certificate list, which the starters make the game's two lists from. Those two (amxx_easy_http_cacert.pem beside it and
+# valve/cacert.pem) hold the PC's own certificates and stay out.
+!H9XASH/ts/addons/amxmodx/data/cacert_mozilla.pem
 *.ppk
 *.jks
 *.keystore

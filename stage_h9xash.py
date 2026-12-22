@@ -137,10 +137,16 @@ REPLACEMENTS = [
     {'at': 'networking.ini', 'sources': ['xash3d-h9-patches/overlay/networking.ini'], 'fallback': 'scrub'},
     {'at': 'ts/tempdecal.wad', 'sources': ['reTS/game/ts/tempdecal.wad', 'ts3.0/ts/tempdecal.wad'],
      'fallback': 'drop'},
-    # Mozilla's list as shipped: the launchers add the building machine's own certificates to H9XASH's copy
+    # Mozilla's list as shipped: the launchers make H9XASH's copy, with the building machine's own certificates in it, so
+    # H9XASH's is never the one to ship. The final scan checks what went in (certificate_stops)
     {'at': 'ts/addons/amxmodx/data/amxx_easy_http_cacert.pem',
      'sources': ['compts/ts/addons/amxmodx/data/amxx_easy_http_cacert.pem'], 'fallback': 'drop'},
 ]
+
+# The game server's certificate list, and the clean one (Mozilla's, tracked) the launchers make it from on every start.
+CERT_LIST = 'ts/addons/amxmodx/data/amxx_easy_http_cacert.pem'
+CERT_CLEAN = 'ts/addons/amxmodx/data/cacert_mozilla.pem'
+RX_CERT = re.compile(r'-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----', re.DOTALL)
 
 # The Linux launcher, its id tool and their README, in H9XASH from the overlay.
 LINUX_FILES = ['h9xash.sh', 'h9_userid.sh', 'README_LINUX.txt']
@@ -333,6 +339,37 @@ def copy_into_stage(src, dst):
 
 
 # ---- the skip rules -------------------------------------------------------------------
+
+def certificates(path):
+    """The certificates in a list, each once, compared by their content and not by the comments or line ends around them."""
+    if path is None or not os.path.isfile(path):
+        return set()
+    return set(re.sub(r'\s', '', m) for m in RX_CERT.findall(read_latin1(path)))
+
+
+def certificate_stops(stage, linux_native):
+    """The certificate list a package ships must be there and be the clean list, no more and no less: H9XASH's own copy holds
+    the building PC's certificates (an antivirus program's among them), and a server without a list reaches nothing over
+    https. A native Linux build (None: no Linux package) lays its own copy over the stage's, so it is checked too."""
+    clean = certificates(find_path(stage, CERT_CLEAN))
+    if not clean:
+        return ['%s is missing or holds no certificate (it is in version control: git checkout brings it back)' % native(CERT_CLEAN)]
+    places = [(stage, native(CERT_LIST), True)]
+    if linux_native is not None:
+        places.append((linux_native, os.path.join(linux_native, native(CERT_LIST)), False))
+    out = []
+    for folder, shown, must in places:
+        path = find_path(folder, CERT_LIST) if os.path.isdir(folder) else None
+        if path is None or not os.path.isfile(path):
+            if must:
+                out.append('%s is missing: it comes from %s' % (shown, native('compts/' + CERT_LIST)))
+            continue
+        have = certificates(path)
+        if have != clean:
+            out.append('%s is not the clean list: %d certificate(s) that %s does not have, %d missing'
+                       % (shown, len(have - clean), native(CERT_CLEAN), len(clean - have)))
+    return out
+
 
 def get_skip_reason(rel, is_dir):
     """Why a path under H9XASH stays out of the package, or None."""
@@ -1090,6 +1127,8 @@ def stage_main(a):
             warn("%s: no stock copy found beside H9XASH, so this install's own was scrubbed instead (%d lines removed)"
                  % (native(at), n))
         else:
+            if os.path.isfile(dest):    # step 1 copied H9XASH's own, unless a skip rule names it
+                os.remove(dest)
             say('  %s: no stock copy, left out' % native(at))
 
     # ---- the Linux package's own files
@@ -1175,6 +1214,8 @@ def stage_main(a):
         if find_path(source, e) is not None and find_path(stage, e) is None:
             stops.append('%s is in H9XASH but missing from the stage' % native(e))
 
+    stops.extend(certificate_stops(stage, None if a.no_linux else full_path(linux_native)))
+
     if stops:
         say('  STOPPED, nothing was zipped:')
         for s in stops:
@@ -1184,6 +1225,7 @@ def stage_main(a):
         say('  report: ' + report_path)
         return 1
     say('  clean: no tokens, webhooks or private keys; nothing left out came back; essentials present')
+    say("  certificate list: Mozilla's %d certificates and no others" % len(certificates(find_path(stage, CERT_CLEAN))))
 
     # ---- what goes in which package
     say('')

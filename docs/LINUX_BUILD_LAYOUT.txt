@@ -85,12 +85,13 @@
                      nvault, regex, sockets, sqlite, tsfun, tsx) as
                      *_amxx_i386.so: AMX Mod X with reTSX, through AMBuild
      step rcbot      rcbot\dlls\rcbot_mm.so          RCBot with H9's patches
-     (install)       ts\addons\amxmodx\modules\easy_http_amxx_i386.so, its CA
-                     bundle data\amxx_easy_http_cacert.pem and its license
-                     easy_http_LICENSE.txt: AmxxEasyHttp 1.4.0 as its authors
-                     released it (MIT), checked against the SHA-256 pinned in
-                     linux\build-linux.sh; it has no .patch note, it is not
-                     changed
+     (install)       ts\addons\amxmodx\modules\easy_http_amxx_i386.so and its
+                     license easy_http_LICENSE.txt: AmxxEasyHttp 1.4.0 as its
+                     authors released it (MIT), checked against the SHA-256
+                     pinned in linux\build-linux.sh; it has no .patch note, it
+                     is not changed. Its CA bundle
+                     data\amxx_easy_http_cacert.pem is compts' copy of
+                     Mozilla's list, not the release's older one
 
    DERIVED from H9XASH's own files by the step assemble (they exist in both
    trees; the Linux copy equals H9XASH's except for its Linux lines):

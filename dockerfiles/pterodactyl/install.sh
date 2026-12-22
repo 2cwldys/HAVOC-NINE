@@ -84,6 +84,10 @@ find . \( -name '*.so' -o -name 'xashds' -o -name '*.patch' \
           -o -name 'easy_http_LICENSE.txt' -o -name 'amxx_easy_http_cacert.pem' \) \
     -exec cp -a --parents {} /mnt/server/ \;
 cd /mnt/server
+# The web module's certificate list: a clone tracks Mozilla's as cacert_mozilla.pem and has none of its own (each start makes
+# it), so the module's list starts as that. A published package from before that file brings its own.
+CERTS=./ts/addons/amxmodx/data
+[ ! -f "$CERTS/cacert_mozilla.pem" ] || cp -f "$CERTS/cacert_mozilla.pem" "$CERTS/amxx_easy_http_cacert.pem"
 
 # ---- H9XASH-Updater, so the server can be brought up to date in place --------------------------
 # Optional on purpose. The updater is a convenience for the operator -- it updates the install and
@@ -110,6 +114,8 @@ find . -name '*.so' -exec chmod 0644 {} + 2>/dev/null || true
 [ -x ./h9xash_server.sh ]                  || die "no runnable ./h9xash_server.sh after the install"
 [ -f ./ts/liblist.gam ]                    || die "no ts/liblist.gam: the engine would not find the game"
 [ -f ./ts/addons/metamod/plugins.ini ]     || die "no ts/addons/metamod/plugins.ini: Metamod would load nothing"
+grep -q -e '-----BEGIN CERTIFICATE-----' "$CERTS/amxx_easy_http_cacert.pem" \
+                                           || die "no certificate in $CERTS/amxx_easy_http_cacert.pem: nothing would load over https"
 [ -d ./ts/maps ]                           || die "no ts/maps: there is no game content here"
 
 pointers=$(find ./ts -type f \( -name '*.bsp' -o -name '*.mdl' -o -name '*.wad' \) -size -1k \

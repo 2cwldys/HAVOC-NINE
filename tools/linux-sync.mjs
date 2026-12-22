@@ -47,7 +47,7 @@ const STEPS = {
   engine: { libs: ["xashds", "filesystem_stdio.so"], inputs: ["xash3d-h9-patches/patches", "@git:xash3d-fwgs"] },
   amxx: { libs: ["ts/addons/amxmodx/dlls/amxmodx_mm_i386.so", "ts/addons/amxmodx/modules/tsx_amxx_i386.so"], inputs: ["AMXMODX", "linux/dedupe-engine-types.py"] },
   rcbot: { libs: ["rcbot/dlls/rcbot_mm.so"], inputs: ["rcbot-patch/src", "rcbot-patch/rcbot-ts-objectives.patch", "rcbot-patch/rcbot-ts-briefcase.patch"] },
-  assemble: { libs: ["BUILDINFO.txt"], inputs: ["H9XASH/ts/gameinfo.txt", "H9XASH/ts/liblist.gam", "H9XASH/ts/addons/metamod/plugins.ini", "linux/h9xash_server.sh", "linux/build-linux.sh", "linux/LICENSE-AMXXEASYHTTP.txt"] },
+  assemble: { libs: ["BUILDINFO.txt"], inputs: ["H9XASH/ts/gameinfo.txt", "H9XASH/ts/liblist.gam", "H9XASH/ts/addons/metamod/plugins.ini", "linux/h9xash_server.sh", "linux/build-linux.sh", "linux/LICENSE-AMXXEASYHTTP.txt", "compts/ts/addons/amxmodx/data/amxx_easy_http_cacert.pem"] },
 };
 
 function walk(dir, out) {

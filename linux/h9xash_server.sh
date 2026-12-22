@@ -48,20 +48,29 @@ done
 
 # The certificates this machine trusts, as h9_cacerts.ps1 does on Windows: the game checks havoc9.org's certificate against
 # lists of its own (ts/addons/amxmodx/data/amxx_easy_http_cacert.pem for the game server's web module, valve/cacert.pem for
-# the engine, read before the one inside valve/extras.pk3), not against the system's. Each becomes Mozilla's list (everything
-# above the marker line) plus the system's bundle, so a proxy or scanner the system trusts does not cut the game off from
-# havoc9.org. If anything fails, the lists stay as they are.
+# the engine, read before the one inside valve/extras.pk3), not against the system's. Each becomes Mozilla's list
+# (ts/addons/amxmodx/data/cacert_mozilla.pem, only read here) plus the system's bundle, so a proxy or scanner the system
+# trusts does not cut the game off from havoc9.org. The two are made on this machine and are not in version control.
+# Without cacert_mozilla.pem (or with one that holds no certificate) nothing is written and this says so; without a system
+# bundle a missing web module's list becomes Mozilla's alone. If anything else fails, the lists stay as they are.
 h9_cacerts() {
-	local amxx=ts/addons/amxmodx/data/amxx_easy_http_cacert.pem sys='' f out tmp
+	local mozilla=ts/addons/amxmodx/data/cacert_mozilla.pem amxx=ts/addons/amxmodx/data/amxx_easy_http_cacert.pem sys='' f out tmp
 	local marker='# ---- H9: the certificates this PC trusts (h9_cacerts.ps1, on every launch) ----'
-	[ -f "$amxx" ] || return 0
+	[ -d "${amxx%/*}" ] || return 0
+	if ! grep -q -e '-----BEGIN CERTIFICATE-----' "$mozilla" 2>/dev/null; then
+		printf '%s\n' "[h9_cacerts] the certificate lists were left as they are: $mozilla is missing or holds no certificate" >&2
+		return 0
+	fi
 	for f in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem \
 		/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/ssl/cert.pem; do
 		if [ -r "$f" ]; then sys=$f; break; fi
 	done
-	[ -n "$sys" ] || return 0
+	if [ -z "$sys" ]; then
+		[ -f "$amxx" ] || { cp -f -- "$mozilla" "$amxx.h9new" 2>/dev/null && mv -f -- "$amxx.h9new" "$amxx" 2>/dev/null; }
+		return 0
+	fi
 	tmp=$(mktemp 2>/dev/null) || return 0
-	{ awk -v m="$marker" '$0 == m { exit } { sub(/\r$/, ""); print }' "$amxx" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+	{ tr -d '\r' < "$mozilla" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
 	  printf '\n%s\n' "$marker"
 	  grep -v '^#' "$sys"
 	} > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 0; }

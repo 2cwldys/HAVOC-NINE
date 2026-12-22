@@ -253,7 +253,8 @@ $Replacements = @(
     @{ At = 'ts\config.cfg'; From = @('H9XASH\ts\config.stock.cfg', 'reTS\game\ts\config.cfg', 'ts3.0\ts\config.cfg'); Fallback = 'scrub' },
     @{ At = 'networking.ini'; From = @('xash3d-h9-patches\overlay\networking.ini'); Fallback = 'scrub' },
     @{ At = 'ts\tempdecal.wad'; From = @('reTS\game\ts\tempdecal.wad', 'ts3.0\ts\tempdecal.wad'); Fallback = 'drop' },
-    # Mozilla's list as shipped: h9_cacerts.ps1 adds the building PC's own certificates to H9XASH's copy on every launch
+    # Mozilla's list as shipped: h9_cacerts.ps1 makes H9XASH's copy, with the building PC's own certificates in it, so
+    # H9XASH's is never the one to ship. The final scan checks what went in (Get-CertificateStops)
     @{ At = 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'; From = @('compts\ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'); Fallback = 'drop' }
 )
 
@@ -263,6 +264,9 @@ $Essentials = @('HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll',
     'ts\liblist.gam', 'ts\gameinfo.txt', 'ts\delta.lst', 'ts\dlls\mp.dll', 'ts\cl_dlls\client.dll',
     'ts\autoexec.cfg', 'ts\userconfig.cfg', 'ts\addons\metamod\plugins.ini',
     'ts\addons\amxmodx\configs\plugins.ini', 'ts\addons\amxmodx\configs\amxx.cfg')
+# The game server's certificate list, and the clean one (Mozilla's, tracked) h9_cacerts.ps1 makes it from on every launch.
+$CertList = 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'
+$CertClean = 'ts\addons\amxmodx\data\cacert_mozilla.pem'
 # The Linux launcher, its id tool and their README (README_LINUX.txt), in H9XASH from the overlay.
 $LinuxFiles = @('h9xash.sh', 'h9_userid.sh', 'README_LINUX.txt')
 $Essentials += $LinuxFiles
@@ -790,6 +794,7 @@ foreach ($r in $Replacements) {
         $n = Invoke-Scrub $dest $r.At -ResetName
         Warn "$($r.At): no stock copy found beside H9XASH, so this install's own was scrubbed instead ($n lines removed)"
     } else {
+        if (Test-Path -LiteralPath $dest -PathType Leaf) { Remove-Item -LiteralPath $dest -Force }   # step 1 copied H9XASH's own, unless a skip rule names it
         Say "  $($r.At): no stock copy, left out"
     }
 }
@@ -886,6 +891,40 @@ foreach ($e in $Essentials) {
     }
 }
 
+# the certificates in a list, each once, compared by their content and not by the comments or line ends around them
+function Get-Certificates([string]$path) {
+    $set = New-Object 'System.Collections.Generic.HashSet[string]'
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $rx = '(?s)-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----'
+        foreach ($m in [regex]::Matches([IO.File]::ReadAllText($path, $Latin1), $rx)) { [void]$set.Add(($m.Groups[1].Value -replace '\s', '')) }
+    }
+    return , $set
+}
+
+# The certificate list a package ships must be there and be the clean list, no more and no less: H9XASH's own copy holds the
+# building PC's certificates (an antivirus program's among them), and a server without a list reaches nothing over https.
+function Get-CertificateStops {
+    $clean = Get-Certificates (Join-Path $stage $CertClean)
+    if ($clean.Count -eq 0) { "$CertClean is missing or holds no certificate (it is in version control: git checkout brings it back)"; return }
+    $places = @(@{ Dir = $stage; Shown = $CertList; Must = $true })
+    if (-not $NoLinux) {
+        $dir = [IO.Path]::GetFullPath($LinuxNative).TrimEnd('\')
+        $places += @{ Dir = $dir; Shown = (Join-Path $dir $CertList); Must = $false }
+    }
+    foreach ($p in $places) {
+        $file = Join-Path $p.Dir $CertList
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            if ($p.Must) { "$($p.Shown) is missing: it comes from compts\$CertList" }
+            continue
+        }
+        $have = Get-Certificates $file
+        $more = @($have | Where-Object { -not $clean.Contains($_) }).Count
+        $less = @($clean | Where-Object { -not $have.Contains($_) }).Count
+        if ($more -or $less) { "$($p.Shown) is not the clean list: $more certificate(s) that $CertClean does not have, $less missing" }
+    }
+}
+foreach ($s in @(Get-CertificateStops)) { $stops.Add($s) }
+
 function Write-Report {
     New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
     $lines = @($Report) + @('', 'Warnings:') + @(if ($Warnings.Count) { $Warnings | ForEach-Object { "  $_" } } else { '  none' })
@@ -901,6 +940,7 @@ if ($stops.Count -gt 0) {
     exit 1
 }
 Say "  clean: no tokens, webhooks or private keys; nothing left out came back; essentials present"
+Say "  certificate list: Mozilla's $((Get-Certificates (Join-Path $stage $CertClean)).Count) certificates and no others"
 
 # ---- what goes in which package --------------------------------------------------------
 

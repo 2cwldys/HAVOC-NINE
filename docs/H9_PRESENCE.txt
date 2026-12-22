@@ -211,6 +211,12 @@
       same CA bundle in ts/addons/amxmodx/data/; linux\build-linux.sh assemble
       installs both (AmxxEasyHttp 1.4.0, the same version as the Windows
       module; linux\LICENSE-AMXXEASYHTTP.txt).
+      The bundle in H9XASH is not in version control: every launch makes it,
+      and valve\cacert.pem for the engine, from data\cacert_mozilla.pem
+      (Mozilla's list, tracked) and the certificates this PC trusts
+      (h9_cacerts.ps1; h9xash.sh and h9xash_server.sh on Linux). A package
+      ships it clean, and the packagers stop when it is missing or holds
+      any other certificate.
    2. h9_presence.amxx in plugins and in plugins.ini. build.bat builds,
       deploys and registers it with the other plugins.
    3. Nothing more for a dedicated server: the plugin enrolls it by itself
