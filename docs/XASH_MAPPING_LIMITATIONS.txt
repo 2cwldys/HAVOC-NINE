@@ -617,7 +617,8 @@ down are not a cap but would be wrong past it.
 
 (c) Scaling: a smaller player and vehicle scale so the same units feel bigger.
     Not worth it. The player hull is fixed by the engine (host.player_mins / maxs: 32 x 32 x 72 standing,
-    mod_bmodel.c:1974 copies them into the clip hulls) and by the clip hulls hlcsg bakes into every map. Shrinking the world (not the hull) means every
+    mod_bmodel.c:1974 copies them into the clip hulls) and by the clip hulls hlcsg bakes into every map. Shrinking
+    the world (not the hull) means every
     model, weapon, animation, step size (stepsize 16, pm_shared), jump height, bounding box, sound range,
     ladder and door in all of reTS would be rescaled: models are studio files (scale in the .mdl and in
     every vehicle's sequence data and bbox), decals and sprites would be too big, and the physics tuning
