@@ -690,10 +690,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 67 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 69 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_aa_tower_max` | `2` | Anti-Air Towers a side |
+| `st_aa_tower_reload` | `8` | seconds between their missiles |
 | `st_ai_charge_gap` | `40` | seconds between two charges of one AI soldier at a building (0 none) |
 | `st_attack_warn` | `20` | seconds between "under attack" warnings |
 | `st_barracks_enemy` | `300` | a barracks takes no respawns while an enemy stands this close |

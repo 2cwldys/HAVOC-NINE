@@ -8216,6 +8216,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       trucks and helicopters
  st_tower_armour           0          1: tanks and other armour too
  st_tower_trail_every      2          draw one round in this many
+ st_aa_tower_max           2          Anti-Air Towers a side
+ st_aa_tower_reload        8          seconds between their missiles
  st_tower_man              1          1: a player may take a finished tower's
                                       gun (needs the game library's half)
  st_tower_man_back         20         seconds a tower is silent after its

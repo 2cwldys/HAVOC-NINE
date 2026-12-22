@@ -1834,6 +1834,13 @@ guesses.
     truck (row 6). A deck 480 x 480, 4 high, that helicopters can set down on.
   * NOT BUILT YET: ordering a helicopter there and rearming on it (st_factory's part), so for now it is only a building.
 
+8.21 As built: the Anti-Air Tower (st_build.amxx, building kind 17; not yet seen in a game)
+  * 500 credits, 1200 health, 30 s, st_aa_tower_max (2) a side. Needs a finished Barracks and Anti-Air research; an Engineer
+    places it too. Offered only with st_aa 1 (st_aa.amxx loaded).
+  * It takes the nearest enemy helicopter or gunship within st_aa_range that it can see (haze counts, flares hide), turns to it,
+    locks for st_aa_lock_time (the crew is warned as the lock grows) and fires a guided missile (st_aa_damage), then another
+    every st_aa_tower_reload (8) seconds while it holds it.
+
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)
