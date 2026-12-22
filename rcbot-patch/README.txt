@@ -1535,6 +1535,24 @@ ServerActivate. The game's own half, setting g_pGameRules to null after the dele
 Tested: rcbot-patch\test\test_bot_mapgate.cpp, 110 checks, 0 failed. Not tried in a game.
 
 ===============================================================================
+CHANGE 45: A BOT KEEPS ITS OWN GUN (rcbot-ts-hand.patch)
+===============================================================================
+
+    hand:: (bot_hand.h, new); CBot::HandRead, HandThink, the task BOT_TASK_DROP_WEAPON (bot.cpp); WStatus, ResetHUD, H9Reserve (bot_client.cpp)
+
+A bot threw loaded guns away. TS's "drop" throws the gun in the hand, and the bot sent it on what it believed:
+  - any weapon that left its arsenal (a thrown grenade, a foreign gun that a plugin takes off after a spawn) made it believe it held nothing, and
+    that belief counted as an empty gun; until the next message it also fought with its hands while it held a rifle;
+  - a message with no rounds (bare hands at a spawn) queued a "drop" that ran when the kit had already been given.
+And the game sends no message for the last round fired, so a bot never learned that the gun in its hand was empty.
+Now the hand is read from the game itself five times a second (UpdateClientData: the weapon, its clip, its spare rounds, loading or not), and only
+that decides. Without rcbot_kit_only an empty gun is dropped as before, a loaded one never. With it nothing of the kit is thrown away: another gun
+of the kit comes out, then a blade, then the hands, and the first one again when rounds were given back and no enemy is in sight (H9Reserve,
+Strategy's maps). With bare hands and a gun on him (one knocked away) that gun comes out after 6 s, or 1 s with an enemy in sight. Tools, blades,
+grenades and rocket launchers in the hand are let be, and a Mech. A gun knocked out of the hands by a blow is still lost: that is play.
+Tested: rcbot-patch\test\test_bot_hand.cpp, 834 checks, 0 failed. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1577,14 +1595,15 @@ REBUILDING
     git apply rcbot-ts-gadgets.patch
     git apply rcbot-ts-air.patch
     git apply rcbot-ts-mapgate.patch
+    git apply rcbot-ts-hand.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-six together give, file for file, the source in src\;
+In this order. The thirty-seven together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-six applied to the working
+apply those to the working tree, without --index (all thirty-seven applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-six, CHANGE 44 included.
+the build of all thirty-seven, CHANGE 45 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

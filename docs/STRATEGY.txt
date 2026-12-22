@@ -2379,6 +2379,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   nobody armed this life is put on its class and armed where it stands, about a second after it stood up; one whose class was changed is
   armed again; a gun that is not its kit's is taken off and the kit's first gun put in its hands. rcbot makes none while its
   rcbot_kit_only is 1, which st_bots sets on Strategy's maps alone, and then a bot picks a gun up only when it has nothing to shoot with.
+  A bot no longer throws a loaded gun away by mistake (RCBot CHANGE 45, not tried in a game), and an empty one stays on him: he takes out
+  his next gun, then a blade, and the first one again once an Armory has given him rounds.
   A gun knocked out of its hands stays lost. The log says how many were armed and how many guns were taken off. For plugins:
   st_kit_look, st_kit_owns, st_kit_give, st_kit_tidy (st_api.inc).
 

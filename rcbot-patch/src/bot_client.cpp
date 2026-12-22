@@ -131,6 +131,7 @@ void SetupNetMessages()
 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_WeaponInfo());
 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_WStatus());
 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_ResetHUD());
+	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_Reserve());
 
 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_Generic_WeaponList());
 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_Generic_CurrentWeapon());
@@ -340,7 +341,11 @@ void BotClient_TS_WStatus::execute(void* p, const int iIndex)
 	case 1:
 		s_iOwned = *static_cast<int*>(p);
 
-		if (!*static_cast<int*>(p))
+		if (iIndex >= 0 && iIndex < MAX_PLAYERS)
+			gBotGlobals.m_Bots[iIndex].m_Hand.onWStatus(s_iType, s_iOwned != 0);
+
+		// only the one in its hand leaves it with its hands: a grenade thrown from the belt or a gun taken off it does not (CHANGE 45)
+		if (!s_iOwned && gBotGlobals.m_Bots[iIndex].m_pCurrentWeapon != nullptr && gBotGlobals.m_Bots[iIndex].m_pCurrentWeapon->GetID() == s_iType)
 		{
 			CBot* pBot = &gBotGlobals.m_Bots[iIndex];
 			pBot->m_pCurrentWeapon = pBot->m_Weapons.GetWeapon(36);
@@ -363,6 +368,26 @@ void BotClient_TS_ResetHUD::execute(void* p, const int iIndex)
 	}
 
 	gBotGlobals.m_Bots[iIndex].m_Mech.onResetHUD();
+	gBotGlobals.m_Bots[iIndex].m_Hand.reset();
+}
+
+// H9Reserve (reTS on Strategy's maps): BYTE caliber, SHORT its spare rounds
+void BotClient_TS_Reserve::execute(void* p, const int iIndex)
+{
+	static int s_iCaliber;
+
+	if (p == nullptr || iIndex < 0 || iIndex >= MAX_PLAYERS)
+		return;
+
+	switch (gBotGlobals.m_iCurrentMessageState++)
+	{
+	case 0:
+		s_iCaliber = *static_cast<int*>(p);
+		break;
+	case 1:
+		gBotGlobals.m_Bots[iIndex].m_Hand.onReserve(s_iCaliber, *static_cast<int*>(p));
+		break;
+	}
 }
 
 void BotClient_TS_ClipInfo::execute(void* p, const int iIndex)

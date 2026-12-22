@@ -1,0 +1,439 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index d9bebfe..782f7aa 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -66,6 +66,7 @@
+ #include "bot_visibles.h"
+ #include "bot_haze.h"
+ #include "bot_air.h"
++#include "entity_state.h"
+ //#include "megahal.h"
+ #include "actionutility.h"
+ #include "bot_objective.h"
+@@ -4731,37 +4732,71 @@ eClimbType CBot::GetClimbType() const
+ 	return BOT_CLIMB_NONE;
+ }
+ 
+-void CBot::Think()
+-// Bot think
+-// without this function... bots will do nothing!
++// What the bot holds, from the game itself: the numbers a player's own client gets (CHANGE 45).
++hand::Read CBot::HandRead() const
+ {
+-	// ---------------------------------------------------------------------
+-	// The Specialists: drop a weapon that is completely dry.
+-	//
+-	// CanReload() for TS is  !m_iClip && *m_iAmmo1 > 0 , so a weapon with no clip
+-	// AND no reserve is OutOfAmmo() and cannot be reloaded. Stock rcbot has no
+-	// answer for that state: it keeps the empty weapon selected and keeps pulling
+-	// the trigger, which is why bots stand there doing nothing with a gun raised.
+-	//
+-	// Dropping it makes the game hand them the next weapon they are carrying, and
+-	// when there is nothing left that is bare hands -- which is at least a weapon.
+-	//
+-	// Rate limited per bot. 'drop' is a client command and spamming it every frame
+-	// would throw away a weapon the moment it was picked up. The stamp is a static
+-	// array rather than a new CBot member so this patch does not touch bot.h.
+-	if (gBotGlobals.IsMod(MOD_TS) && m_pCurrentWeapon != nullptr
+-		&& m_pCurrentWeapon->OutOfAmmo() && !m_pCurrentWeapon->CanReload())
++	hand::Read r;
++	if (gpGamedllFuncs == nullptr || m_pEdict == nullptr || m_pEdict->pvPrivateData == nullptr)
++		return r;
++
++	clientdata_t cd;
++	std::memset(&cd, 0, sizeof cd);
++	MDLL_UpdateClientData(m_pEdict, 1, &cd);
++
++	constexpr int TS_GUN = 16;   // CTSGun's weapon id: the one item that holds all of TS's weapons
++	if (cd.m_iId != TS_GUN)
++		return r;
++	r.ok = true;
++	r.type = static_cast<int>(cd.vuser3.x);
++	if (r.type != hand::NO_WEAPON)
++	{
++		r.clip = static_cast<int>(cd.vuser4.y);
++		r.reserve = static_cast<int>(cd.vuser2.y);
++		r.reloading = cd.vuser4.z != 0.0f;
++	}
++	return r;
++}
++
++// An empty gun in the hand is dropped, or with rcbot_kit_only put by for another of the kit (CHANGE 45, bot_hand.h).
++void CBot::HandThink()
++{
++	if (m_Hand.nextLook > gpGlobals->time && m_Hand.nextLook < gpGlobals->time + 1.0f)
++		return;
++	m_Hand.nextLook = gpGlobals->time + hand::LOOK_EVERY;
++
++	// a Mech sees to its own two weapons (CHANGE 13)
++	if (pev->fuser4 != 0.0f)
+ 	{
+-		static float s_fNextDryDrop[MAX_PLAYERS + 1] = { 0.0f };
+-		const int iDryIdx = ENTINDEX(m_pEdict);
++		m_Hand.wasSpent = false;
++		return;
++	}
+ 
+-		if (iDryIdx > 0 && iDryIdx <= MAX_PLAYERS && s_fNextDryDrop[iDryIdx] < gpGlobals->time)
+-		{
+-			s_fNextDryDrop[iDryIdx] = gpGlobals->time + 3.0f;
+-			FakeClientCommand(m_pEdict, "drop");
+-		}
++	const hand::Read r = HandRead();
++	const int iKnown = r.type == hand::NO_WEAPON ? 36 : r.type;   // rcbot calls bare hands 36
++
++	// what it believes put right: it fought with its hands while it held a gun, and the other way round
++	if (r.ok && m_pCurrentWeapon != nullptr && m_pCurrentWeapon->GetID() != iKnown && gBotGlobals.m_Weapons.GetWeapon(iKnown) != nullptr)
++	{
++		m_pCurrentWeapon = m_Weapons.GetWeapon(0);
++		m_pCurrentWeapon->SetWeapon(iKnown, nullptr);
++		m_pCurrentWeapon->UpdateWeapon(r.clip);
++		m_pCurrentWeapon->setReserve(r.reserve);
++		m_pCurrentWeapon->checkMaxClip(r.clip);
+ 	}
+ 
++	const bool bEnemy = m_pEnemy != nullptr && HasCondition(BOT_CONDITION_SEE_ENEMY);
++	const hand::Act act = m_Hand.look(r, CVAR_GET_FLOAT("rcbot_kit_only") > 0.0f, bEnemy, gpGlobals->time);
++
++	if (act.kind == hand::DROP)
++		FakeClientCommand(m_pEdict, "drop");
++	else if (act.kind == hand::SELECT)
++		FakeClientCommand(m_pEdict, "weapon_%d", act.type);
++}
++
++void CBot::Think()
++// Bot think
++// without this function... bots will do nothing!
++{
+ 	static TraceResult tr;
+ 
+ 	m_f3dVelocity = (pev->velocity + pev->basevelocity).Length();
+@@ -4982,6 +5017,9 @@ void CBot::Think()
+ 
+ 	m_bNeedToInit = true;
+ 
++	if (gBotGlobals.IsMod(MOD_TS))
++		HandThink();   // the gun in its hand: empty, or none (CHANGE 45)
++
+ 	//if (gBotGlobals.IsMod(MOD_TFC))
+ 	//	m_fMaxSpeed = pev->maxspeed;
+ 
+@@ -13021,7 +13059,7 @@ bool CBot::CanPickup(const edict_t* pPickup) const
+ 		// reloaded) (CHANGE 24)
+ 		// With rcbot_kit_only that goes for the guns of the map's making as well (CHANGE 37)
+ 		if (std::strcmp(szClassname, "WorldGun") == 0 || std::strcmp(szClassname, "ts_groundweapon") == 0)
+-			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || (m_pCurrentWeapon != nullptr && m_pCurrentWeapon->OutOfAmmo());
++			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || m_Hand.wasSpent;   // (CHANGE 45)
+ 	}
+ 	break;
+ 	default:
+@@ -17970,7 +18008,10 @@ void CBot::DoTasks()
+ 		}
+ 		break;
+ 		case BOT_TASK_DROP_WEAPON:
+-			FakeClientCommand(m_pEdict, "drop");
++			// queued on a message that may be out of date by now: TS throws what is in the hand, so only a gun that is empty
++			// (CHANGE 45); with a kit HandThink takes out another instead
++			if (!gBotGlobals.IsMod(MOD_TS) || (CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f && hand::spent(HandRead())))
++				FakeClientCommand(m_pEdict, "drop");
+ 			bDone = true;
+ 			break;
+ 		case BOT_TASK_SECONDARY_ATTACK:
+diff --git a/dlls/bot.h b/dlls/bot.h
+index 7a43a5b..4591677 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -59,6 +59,7 @@
+ #include "bot_menu.h"
+ #include "bot_weapons.h"
+ #include "bot_mech.h"
++#include "bot_hand.h"
+ #include "bot_frag.h"
+ #include "bot_client.h"
+ #include "megahal.h"
+@@ -3259,6 +3260,11 @@ public:
+ 	// what it knows of its two weapons, and its own clocks for them (reset at each spawn, SpawnInit)
+ 	mech::State m_Mech;
+ 
++	// what it holds, from the game itself, and what it does when that is empty (rcbot-patch CHANGE 45, bot_hand.h)
++	hand::Read HandRead() const;
++	void HandThink();
++	hand::State m_Hand;
++
+ 	// The frag grenade on Strategy's maps (rcbot-patch CHANGE 39, bot.cpp, FRAGS; bot_frag.h has the rule and the arc)
+ 	bool FragMan() const;
+ 	void FragThink();
+diff --git a/dlls/bot_client.cpp b/dlls/bot_client.cpp
+index 5a75f0d..5c68a6f 100644
+--- a/dlls/bot_client.cpp
++++ b/dlls/bot_client.cpp
+@@ -131,6 +131,7 @@ void SetupNetMessages()
+ 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_WeaponInfo());
+ 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_WStatus());
+ 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_ResetHUD());
++	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_TS_Reserve());
+ 
+ 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_Generic_WeaponList());
+ 	gBotGlobals.m_NetEntityMessages.AddNetMessage(new BotClient_Generic_CurrentWeapon());
+@@ -340,7 +341,11 @@ void BotClient_TS_WStatus::execute(void* p, const int iIndex)
+ 	case 1:
+ 		s_iOwned = *static_cast<int*>(p);
+ 
+-		if (!*static_cast<int*>(p))
++		if (iIndex >= 0 && iIndex < MAX_PLAYERS)
++			gBotGlobals.m_Bots[iIndex].m_Hand.onWStatus(s_iType, s_iOwned != 0);
++
++		// only the one in its hand leaves it with its hands: a grenade thrown from the belt or a gun taken off it does not (CHANGE 45)
++		if (!s_iOwned && gBotGlobals.m_Bots[iIndex].m_pCurrentWeapon != nullptr && gBotGlobals.m_Bots[iIndex].m_pCurrentWeapon->GetID() == s_iType)
+ 		{
+ 			CBot* pBot = &gBotGlobals.m_Bots[iIndex];
+ 			pBot->m_pCurrentWeapon = pBot->m_Weapons.GetWeapon(36);
+@@ -363,6 +368,26 @@ void BotClient_TS_ResetHUD::execute(void* p, const int iIndex)
+ 	}
+ 
+ 	gBotGlobals.m_Bots[iIndex].m_Mech.onResetHUD();
++	gBotGlobals.m_Bots[iIndex].m_Hand.reset();
++}
++
++// H9Reserve (reTS on Strategy's maps): BYTE caliber, SHORT its spare rounds
++void BotClient_TS_Reserve::execute(void* p, const int iIndex)
++{
++	static int s_iCaliber;
++
++	if (p == nullptr || iIndex < 0 || iIndex >= MAX_PLAYERS)
++		return;
++
++	switch (gBotGlobals.m_iCurrentMessageState++)
++	{
++	case 0:
++		s_iCaliber = *static_cast<int*>(p);
++		break;
++	case 1:
++		gBotGlobals.m_Bots[iIndex].m_Hand.onReserve(s_iCaliber, *static_cast<int*>(p));
++		break;
++	}
+ }
+ 
+ void BotClient_TS_ClipInfo::execute(void* p, const int iIndex)
+diff --git a/dlls/bot_client.h b/dlls/bot_client.h
+index e35b799..ab98ce4 100644
+--- a/dlls/bot_client.h
++++ b/dlls/bot_client.h
+@@ -284,6 +284,19 @@ public:
+ 	void execute(void* p, int iIndex) override; // override base function
+ };
+ 
++// Strategy's maps: the spare rounds of each caliber, on a change (CHANGE 45)
++class BotClient_TS_Reserve : public CBotNetMessage
++{
++public:
++	BotClient_TS_Reserve()
++	{
++		setName("H9Reserve");
++		setMod(MOD_TS);
++	}
++
++	void execute(void* p, int iIndex) override; // override base function
++};
++
+ class BotClient_TS_WeaponInfo : public CBotNetMessage
+ {
+ public:
+diff --git a/dlls/bot_hand.h b/dlls/bot_hand.h
+new file mode 100644
+index 0000000..c6d1ede
+--- /dev/null
++++ b/dlls/bot_hand.h
+@@ -0,0 +1,192 @@
++// H9 (CHANGE 45): what a TS bot really holds, and what it does when that is empty.
++//
++// A bot threw loaded guns away. TS's "drop" throws the gun in the hand, and the bot sent it on what it believed, which was wrong in two ways:
++//   - any weapon that left its arsenal (a thrown grenade, a foreign gun a plugin takes off after a spawn) made it believe that it held
++//     nothing, and that belief (weapon 36 with no clip and no rounds) counted as an empty gun three frames later;
++//   - WeaponInfo with no rounds (bare hands at a spawn, before the kit is given) queued a "drop" that ran when the kit was already there.
++// The other way round it never learned that the gun in its hand had run empty: the game sends no message for the last round fired.
++// So the hand is read from the game itself (UpdateClientData, the numbers a player's own client gets), and only that decides.
++#ifndef BOT_HAND_H
++#define BOT_HAND_H
++
++namespace hand
++{
++	constexpr float LOOK_EVERY = 0.2f;   // between two looks at the hand
++	constexpr float ACT_EVERY = 1.0f;    // between two weapon commands
++	constexpr float DROP_EVERY = 3.0f;   // between two "drop"s, as before
++	constexpr float BARE_CALM = 6.0f;    // bare hands with a gun on him: this long to pick the lost one up again (CHANGE 24), then the other comes out
++	constexpr float BARE_FIGHT = 1.0f;   // the same with an enemy in sight
++
++	// the game's weapon ids (reTS, ts_weapon_info.h)
++	constexpr int NO_WEAPON = 0, FRAG = 24, KNIFE = 25, KATANA = 34, SEAL_KNIFE = 35;
++
++	// A gun: not hands, the grenade, a blade, the flag, a rocket launcher (CHANGE 13 and 39 see to those), the mining laser or a tool.
++	inline bool isGun(const int t)
++	{
++		return t >= 1 && t <= 44 && t != FRAG && t != KNIFE && t != 29 && t != KATANA && t != SEAL_KNIFE && t != 38 && t != 41;
++	}
++
++	inline bool isPistol(const int t)
++	{
++		return t == 1 || t == 2 || t == 8 || t == 9 || t == 10 || t == 12 || t == 14 || t == 21 || t == 22 || t == 28 || t == 30 ||
++			t == 31 || t == 36 || t == 43;
++	}
++
++	struct Read
++	{
++		bool ok = false;         // the game answered
++		int type = 0;
++		int clip = 0;
++		int reserve = 0;
++		bool reloading = false;
++	};
++
++	// no round in the gun and none to load
++	inline bool spent(const Read& r)
++	{
++		return r.ok && isGun(r.type) && !r.reloading && r.clip <= 0 && r.reserve <= 0;
++	}
++
++	enum Kind { NONE, DROP, SELECT };
++
++	struct Act
++	{
++		Kind kind = NONE;
++		int type = 0;
++	};
++
++	struct State
++	{
++		unsigned int owned[2] = { 0, 0 };
++		unsigned int dry[2] = { 0, 0 };
++		int reserve[64];         // of each caliber, -1 not told yet
++		int back = 0;            // the gun put away empty, taken up again when it has rounds
++		bool wasSpent = false;   // the last look said so
++		float nextLook = 0.0f, nextAct = 0.0f, bareSince = -1.0f;
++
++		State() { reset(); }
++
++		static bool bit(const unsigned int* set, const int t) { return t > 0 && t < 64 && (set[t >> 5] & (1u << (t & 31))) != 0; }
++		static void put(unsigned int* set, const int t, const bool on)
++		{
++			if (t > 0 && t < 64)
++				set[t >> 5] = on ? (set[t >> 5] | (1u << (t & 31))) : (set[t >> 5] & ~(1u << (t & 31)));
++		}
++
++		void reset()
++		{
++			owned[0] = owned[1] = dry[0] = dry[1] = 0;
++			for (int& r : reserve)
++				r = -1;
++			back = 0;
++			wasSpent = false;
++			nextLook = nextAct = 0.0f;
++			bareSince = -1.0f;
++		}
++
++		void onWStatus(const int t, const bool has)
++		{
++			put(owned, t, has);
++			put(dry, t, false);
++			if (!has && t == back)
++				back = 0;
++		}
++
++		// H9Reserve (Strategy's maps): more rounds of a caliber than before are a restock. Which gun fires it is not known here: all are tried again.
++		void onReserve(const int caliber, const int rounds)
++		{
++			if (caliber < 0 || caliber >= 64)
++				return;
++			if (reserve[caliber] >= 0 && rounds > reserve[caliber])
++				dry[0] = dry[1] = 0;
++			reserve[caliber] = rounds;
++		}
++
++		// the best gun it owns that is not known to be empty: no pistol if it can be helped; 0 none
++		int gun() const
++		{
++			int pistol = 0;
++			for (int t = 1; t < 64; t++)
++			{
++				if (!isGun(t) || !bit(owned, t) || bit(dry, t))
++					continue;
++				if (!isPistol(t))
++					return t;
++				if (!pistol)
++					pistol = t;
++			}
++			return pistol;
++		}
++
++		int blade() const
++		{
++			return bit(owned, KATANA) ? KATANA : bit(owned, SEAL_KNIFE) ? SEAL_KNIFE : bit(owned, KNIFE) ? KNIFE : NO_WEAPON;
++		}
++
++		// One look. kit: the server gives each bot its kit (rcbot_kit_only): nothing of it is thrown away, an empty gun is put by for
++		// another. Without it an empty gun is dropped, as TS's bots always did, and the game takes out the next.
++		Act look(const Read& r, const bool kit, const bool enemy, const float now)
++		{
++			Act a;
++			if (nextAct > now + 10.0f)
++				nextAct = 0.0f;   // a new map's clock
++			if (bareSince > now)
++				bareSince = -1.0f;
++			wasSpent = spent(r);
++			if (!r.ok)
++				return a;
++			if (r.type != NO_WEAPON)
++				bareSince = -1.0f;
++			else if (bareSince < 0.0f)
++				bareSince = now;
++			if (kit && wasSpent)
++			{
++				put(dry, r.type, true);
++				if (!back)
++					back = r.type;
++			}
++			if (now < nextAct)
++				return a;
++
++			if (!kit)
++			{
++				if (wasSpent)
++				{
++					a.kind = DROP;
++					nextAct = now + DROP_EVERY;
++				}
++				return a;
++			}
++
++			int want = -1;
++			if (wasSpent)
++			{
++				want = gun();
++				if (!want)
++					want = blade();
++			}
++			else if (back && back != r.type && !bit(dry, back) && bit(owned, back) && !enemy && (isGun(r.type) || r.type == blade()))
++			{
++				want = back;
++				back = 0;
++			}
++			else if (back && back == r.type)
++				back = 0;
++			else if (r.type == NO_WEAPON && now - bareSince >= (enemy ? BARE_FIGHT : BARE_CALM))
++			{
++				want = gun();   // one he owns: else his hands are what he has
++				if (!want)
++					want = -1;
++			}
++			if (want >= 0 && want != r.type)
++			{
++				a.kind = SELECT;
++				a.type = want;
++				nextAct = now + ACT_EVERY;
++			}
++			return a;
++		}
++	};
++}
++
++#endif

@@ -66,6 +66,7 @@
 #include "bot_visibles.h"
 #include "bot_haze.h"
 #include "bot_air.h"
+#include "entity_state.h"
 //#include "megahal.h"
 #include "actionutility.h"
 #include "bot_objective.h"
@@ -4731,37 +4732,71 @@ eClimbType CBot::GetClimbType() const
 	return BOT_CLIMB_NONE;
 }
 
+// What the bot holds, from the game itself: the numbers a player's own client gets (CHANGE 45).
+hand::Read CBot::HandRead() const
+{
+	hand::Read r;
+	if (gpGamedllFuncs == nullptr || m_pEdict == nullptr || m_pEdict->pvPrivateData == nullptr)
+		return r;
+
+	clientdata_t cd;
+	std::memset(&cd, 0, sizeof cd);
+	MDLL_UpdateClientData(m_pEdict, 1, &cd);
+
+	constexpr int TS_GUN = 16;   // CTSGun's weapon id: the one item that holds all of TS's weapons
+	if (cd.m_iId != TS_GUN)
+		return r;
+	r.ok = true;
+	r.type = static_cast<int>(cd.vuser3.x);
+	if (r.type != hand::NO_WEAPON)
+	{
+		r.clip = static_cast<int>(cd.vuser4.y);
+		r.reserve = static_cast<int>(cd.vuser2.y);
+		r.reloading = cd.vuser4.z != 0.0f;
+	}
+	return r;
+}
+
+// An empty gun in the hand is dropped, or with rcbot_kit_only put by for another of the kit (CHANGE 45, bot_hand.h).
+void CBot::HandThink()
+{
+	if (m_Hand.nextLook > gpGlobals->time && m_Hand.nextLook < gpGlobals->time + 1.0f)
+		return;
+	m_Hand.nextLook = gpGlobals->time + hand::LOOK_EVERY;
+
+	// a Mech sees to its own two weapons (CHANGE 13)
+	if (pev->fuser4 != 0.0f)
+	{
+		m_Hand.wasSpent = false;
+		return;
+	}
+
+	const hand::Read r = HandRead();
+	const int iKnown = r.type == hand::NO_WEAPON ? 36 : r.type;   // rcbot calls bare hands 36
+
+	// what it believes put right: it fought with its hands while it held a gun, and the other way round
+	if (r.ok && m_pCurrentWeapon != nullptr && m_pCurrentWeapon->GetID() != iKnown && gBotGlobals.m_Weapons.GetWeapon(iKnown) != nullptr)
+	{
+		m_pCurrentWeapon = m_Weapons.GetWeapon(0);
+		m_pCurrentWeapon->SetWeapon(iKnown, nullptr);
+		m_pCurrentWeapon->UpdateWeapon(r.clip);
+		m_pCurrentWeapon->setReserve(r.reserve);
+		m_pCurrentWeapon->checkMaxClip(r.clip);
+	}
+
+	const bool bEnemy = m_pEnemy != nullptr && HasCondition(BOT_CONDITION_SEE_ENEMY);
+	const hand::Act act = m_Hand.look(r, CVAR_GET_FLOAT("rcbot_kit_only") > 0.0f, bEnemy, gpGlobals->time);
+
+	if (act.kind == hand::DROP)
+		FakeClientCommand(m_pEdict, "drop");
+	else if (act.kind == hand::SELECT)
+		FakeClientCommand(m_pEdict, "weapon_%d", act.type);
+}
+
 void CBot::Think()
 // Bot think
 // without this function... bots will do nothing!
 {
-	// ---------------------------------------------------------------------
-	// The Specialists: drop a weapon that is completely dry.
-	//
-	// CanReload() for TS is  !m_iClip && *m_iAmmo1 > 0 , so a weapon with no clip
-	// AND no reserve is OutOfAmmo() and cannot be reloaded. Stock rcbot has no
-	// answer for that state: it keeps the empty weapon selected and keeps pulling
-	// the trigger, which is why bots stand there doing nothing with a gun raised.
-	//
-	// Dropping it makes the game hand them the next weapon they are carrying, and
-	// when there is nothing left that is bare hands -- which is at least a weapon.
-	//
-	// Rate limited per bot. 'drop' is a client command and spamming it every frame
-	// would throw away a weapon the moment it was picked up. The stamp is a static
-	// array rather than a new CBot member so this patch does not touch bot.h.
-	if (gBotGlobals.IsMod(MOD_TS) && m_pCurrentWeapon != nullptr
-		&& m_pCurrentWeapon->OutOfAmmo() && !m_pCurrentWeapon->CanReload())
-	{
-		static float s_fNextDryDrop[MAX_PLAYERS + 1] = { 0.0f };
-		const int iDryIdx = ENTINDEX(m_pEdict);
-
-		if (iDryIdx > 0 && iDryIdx <= MAX_PLAYERS && s_fNextDryDrop[iDryIdx] < gpGlobals->time)
-		{
-			s_fNextDryDrop[iDryIdx] = gpGlobals->time + 3.0f;
-			FakeClientCommand(m_pEdict, "drop");
-		}
-	}
-
 	static TraceResult tr;
 
 	m_f3dVelocity = (pev->velocity + pev->basevelocity).Length();
@@ -4981,6 +5016,9 @@ void CBot::Think()
 		//m_iLastCurrentWaypoint = m_iCurrentWaypointIndex;
 
 	m_bNeedToInit = true;
+
+	if (gBotGlobals.IsMod(MOD_TS))
+		HandThink();   // the gun in its hand: empty, or none (CHANGE 45)
 
 	//if (gBotGlobals.IsMod(MOD_TFC))
 	//	m_fMaxSpeed = pev->maxspeed;
@@ -13021,7 +13059,7 @@ bool CBot::CanPickup(const edict_t* pPickup) const
 		// reloaded) (CHANGE 24)
 		// With rcbot_kit_only that goes for the guns of the map's making as well (CHANGE 37)
 		if (std::strcmp(szClassname, "WorldGun") == 0 || std::strcmp(szClassname, "ts_groundweapon") == 0)
-			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || (m_pCurrentWeapon != nullptr && m_pCurrentWeapon->OutOfAmmo());
+			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || m_Hand.wasSpent;   // (CHANGE 45)
 	}
 	break;
 	default:
@@ -17970,7 +18008,10 @@ void CBot::DoTasks()
 		}
 		break;
 		case BOT_TASK_DROP_WEAPON:
-			FakeClientCommand(m_pEdict, "drop");
+			// queued on a message that may be out of date by now: TS throws what is in the hand, so only a gun that is empty
+			// (CHANGE 45); with a kit HandThink takes out another instead
+			if (!gBotGlobals.IsMod(MOD_TS) || (CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f && hand::spent(HandRead())))
+				FakeClientCommand(m_pEdict, "drop");
 			bDone = true;
 			break;
 		case BOT_TASK_SECONDARY_ATTACK:

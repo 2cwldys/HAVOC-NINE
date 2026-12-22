@@ -284,6 +284,19 @@ public:
 	void execute(void* p, int iIndex) override; // override base function
 };
 
+// Strategy's maps: the spare rounds of each caliber, on a change (CHANGE 45)
+class BotClient_TS_Reserve : public CBotNetMessage
+{
+public:
+	BotClient_TS_Reserve()
+	{
+		setName("H9Reserve");
+		setMod(MOD_TS);
+	}
+
+	void execute(void* p, int iIndex) override; // override base function
+};
+
 class BotClient_TS_WeaponInfo : public CBotNetMessage
 {
 public:

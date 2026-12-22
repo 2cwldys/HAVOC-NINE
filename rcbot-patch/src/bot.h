@@ -59,6 +59,7 @@
 #include "bot_menu.h"
 #include "bot_weapons.h"
 #include "bot_mech.h"
+#include "bot_hand.h"
 #include "bot_frag.h"
 #include "bot_client.h"
 #include "megahal.h"
@@ -3258,6 +3259,11 @@ public:
 
 	// what it knows of its two weapons, and its own clocks for them (reset at each spawn, SpawnInit)
 	mech::State m_Mech;
+
+	// what it holds, from the game itself, and what it does when that is empty (rcbot-patch CHANGE 45, bot_hand.h)
+	hand::Read HandRead() const;
+	void HandThink();
+	hand::State m_Hand;
 
 	// The frag grenade on Strategy's maps (rcbot-patch CHANGE 39, bot.cpp, FRAGS; bot_frag.h has the rule and the arc)
 	bool FragMan() const;
