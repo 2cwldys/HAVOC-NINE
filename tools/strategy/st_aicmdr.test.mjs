@@ -162,9 +162,11 @@ test("every stage ends: no operation can run for ever", () => {
 });
 
 test("the side's AI is shared out: some free, some in reserve, more when pressed", () => {
-  assert.equal(R.StAi_FreeSize(0), 0);
-  assert.equal(R.StAi_FreeSize(1), 1);
-  assert.equal(R.StAi_FreeSize(30), 10);
+  assert.equal(R.StAi_FreeSize(0, 0), 0);
+  assert.equal(R.StAi_FreeSize(1, 0), 1);
+  assert.equal(R.StAi_FreeSize(30, 0), 10);
+  assert.equal(R.StAi_FreeSize(30, 1), 5, "credits lie about: bigger attacks");
+  assert.deepEqual([[50, 0], [50, 1], [50, 2], [90, 2]].map(([a, r]) => R.StAi_Push(a, r)), [50, 75, 100, 100]);
   assert.ok(R.StAi_ReserveSize(20, 0, 50) >= 2);
   assert.ok(R.StAi_ReserveSize(20, 100, 50) >= 11);
   assert.ok(R.StAi_ReserveSize(20, 0, 0) > R.StAi_ReserveSize(20, 0, 100));
@@ -223,7 +225,9 @@ test("a forced wave is paid for when half the side lies dead and it is needed", 
   assert.equal(R.StAi_ForceWave(6, 25, 900, 100, true), false);
   assert.equal(R.StAi_ForceWave(20, 2, -1, 100, true), false, "never into the reserve");
   assert.equal(R.StAi_ForceWave(8, 22, 4500, 0, false), true, "credits lie about: a third of the living is enough");
-  assert.equal(R.StAi_ForceWave(4, 6, 9000, 0, false), false);
+  assert.equal(R.StAi_ForceWave(4, 6, 7000, 0, false), false);
+  assert.equal(R.StAi_ForceWave(3, 20, 8000, 0, true), true, "far too many credits: three men for the attack");
+  assert.equal(R.StAi_ForceWave(3, 20, 8000, 0, false), false);
 });
 
 test("how far a point is off a straight walk, in tenths squared", () => {

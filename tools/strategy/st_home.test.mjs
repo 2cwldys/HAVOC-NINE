@@ -14,7 +14,7 @@ const INC = [path.join(ROOT, "src", "include", "st_home.inc"), path.join(ROOT, "
 const js = read(INC).replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(-?[\d.]+)\s*$/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, n, a) => `function ${n}(${a.replace(/bool:/g, "")})`);
 assert.ok(!/\bstock\b|bool:|Float:/.test(js), "the include holds something this test cannot turn into JavaScript");
-const R = new Function(js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND, St_StuckStep, St_StuckWatch, ST_STUCK_AT };")();
+const R = new Function(js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND, St_StuckStep, St_StuckWatch, St_StuckRing, ST_STUCK_RINGS, ST_STUCK_AT };")();
 
 // rustwater's bases: side 1 at y -22300, side 2 at +22400; a player is where he is until he is sent
 const BASE = { 1: -22300, 2: 22400 };
@@ -103,6 +103,14 @@ test("a body inside something is put beside it after three seconds, one that get
   assert.equal(R.St_StuckStep(n, true, false), R.ST_STUCK_AT);
   assert.equal(R.St_StuckStep(n, true, true), 0);
   assert.equal(R.St_StuckStep(n, false, false), 0);
+});
+
+test("a rescue that did not help looks a step further out each time", () => {
+  let ring = R.St_StuckRing(0, false);
+  assert.equal(ring, 0);
+  for (let i = 1; i <= R.ST_STUCK_RINGS; i++) assert.equal((ring = R.St_StuckRing(ring, true)), i);
+  assert.equal(R.St_StuckRing(ring, true), R.ST_STUCK_RINGS);
+  assert.equal(R.St_StuckRing(ring, false), 0, "somewhere else, or long after");
 });
 
 test("nobody seated, in the command view, held by a freeze or flying is ever moved", () => {

@@ -213,13 +213,17 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
  */
 stock bool:StAi_ForceWave(waiting, living, spare, danger, bool:attacking)
 {
-	if (spare < 0 || waiting < 5)
+	if (spare < 0 || waiting < 3 || (waiting < 5 && spare < 8000))
 	{
 		return false;
 	}
 	if (spare >= 4000 && waiting * 3 >= living)
 	{
 		return true;     // credits lie about: a third of the living is worth it
+	}
+	if (spare >= 8000 && attacking)
+	{
+		return true;     // so many that they are worth less than the half minute
 	}
 	if (waiting * 2 < living)
 	{
@@ -499,10 +503,21 @@ stock StAi_ReserveSize(n, danger, aggr)
 	return r;
 }
 
-/// How many RCBots stay with their own plan (they build, clear and capture by themselves): a third.
-stock StAi_FreeSize(bots)
+/// How many RCBots stay with their own plan (they build, clear and capture by themselves): a third, a sixth when credits lie about (StAi_Rich):
+/// then the towers guard the base and the attacks are bigger.
+stock StAi_FreeSize(bots, rich)
 {
+	if (rich > 0)
+	{
+		return (bots + 5) / 6;
+	}
 	return (bots + 2) / 3;
+}
+
+/// st_ai_aggression for a side with so many credits lying about (StAi_Rich): it goes for the enemy's base sooner and keeps fewer men back.
+stock StAi_Push(aggr, rich)
+{
+	return StAi_Min(aggr + rich * 25, 100);
 }
 
 /// The free ground between two things (squares: their middles and half their sizes), as a vehicle needs it to drive between them. Less than 0:

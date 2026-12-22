@@ -3369,9 +3369,9 @@ public tsm_armed(id)
  * anybody.
  * out: his origin there. false: none, out is left alone.
  */
-bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9)
+bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9, first = 0)
 {
-	if (hull_free(id, from))
+	if (!first && hull_free(id, from))
 	{
 		out[0] = from[0];
 		out[1] = from[1];
@@ -3382,7 +3382,7 @@ bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9)
 	eye[0] = from[0];
 	eye[1] = from[1];
 	eye[2] = from[2] + 24.0;
-	for (new ring = 0; ring <= rings && !ok; ring++)
+	for (new ring = first; ring <= rings && !ok; ring++)
 	{
 		new n = ring ? min(ring * 8, 28) : 1;
 		for (new k = 0; k < n && !ok; k++)
@@ -4174,6 +4174,7 @@ home_update()
 stuck_update()
 {
 	static count[ST_SLOTS], Float:at[ST_SLOTS][3], Float:good[ST_SLOTS][3], bool:has[ST_SLOTS];
+	static ring[ST_SLOTS], Float:put[ST_SLOTS][3], Float:when[ST_SLOTS];   // the rescue before: how far out it looked, where, when
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -4226,8 +4227,17 @@ stuck_update()
 		was[2] = good[id][2];
 		// from where the player last stood free, so that nobody comes out on the other side of a wall; one put into something at once
 		// (a respawn) has no such place yet and goes out from there
-		new bool:back = has[id] && get_distance_f(o, was) < ST_STUCK_BACK;
-		if (back ? stand_near(id, was, to, 3) : stand_near(id, o, to))
+		new Float:now = get_gametime(), Float:there[3];
+		there[0] = put[id][0];
+		there[1] = put[id][1];
+		there[2] = put[id][2];
+		ring[id] = St_StuckRing(ring[id], when[id] > 0.0 && now >= when[id] && now - when[id] < 30.0 && get_distance_f(o, there) < 150.0);
+		put[id][0] = o[0];
+		put[id][1] = o[1];
+		put[id][2] = o[2];
+		when[id] = now;
+		new bool:back = !ring[id] && has[id] && get_distance_f(o, was) < ST_STUCK_BACK;
+		if (back ? stand_near(id, was, to, 3) : stand_near(id, o, to, 9, ring[id]))
 		{
 			engfunc(EngFunc_SetOrigin, id, to);
 			set_pev(id, pev_velocity, still);

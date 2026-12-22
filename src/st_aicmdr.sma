@@ -216,6 +216,7 @@ new g_mkind[3][3], Float:g_mat[3][3][3];
 new g_cworst[SA_JOBS + 2], g_csum[SA_JOBS + 2], g_ccount[SA_JOBS + 2];   // cost_note's
 new Float:g_farok[3];              // from when one builder may be sent far away again
 new g_omid[3], g_hung[3], g_hops[3];           // men walked back from a corner they hung on, and moved on from one
+new g_onfoot[3];                               // of the attack under way: the most men on foot near its target at once
 new Float:g_ridet[SA_ENTS], g_ride[SA_ENTS];    // a man sent to ride in a vehicle: when, and in which
 new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3];   // since when a vehicle stands, where it was; men who rode
 new g_joined[3];                               // men and vehicles who joined an attack under way
@@ -2382,7 +2383,7 @@ steps_from_ours(side, const Float:at[3])
 op_pick(side)
 {
 	new foe = 3 - side, best = 0, bs = -9999;   // however poor, the best there is: a side that waits never wins
-	new aggr = aggression(), zones = min(st_zone_count(), ST_MAX_ZONES), theirs = 0;
+	new aggr = StAi_Push(aggression(), StAi_Rich(st_pool_get(side))), zones = min(st_zone_count(), ST_MAX_ZONES), theirs = 0;
 	for (new z = 1; z <= zones; z++)
 	{
 		if (st_zone_owner(z) == foe)
@@ -2586,7 +2587,7 @@ bool:op_done(side)
 /// The operation's force: how many are in it, how many at its rally point, how many of the flank at theirs.
 op_measure(side)
 {
-	new have = 0, near = 0, flank = 0, fnear = 0, mid = 0;
+	new have = 0, near = 0, flank = 0, fnear = 0, mid = 0, foot = 0;
 	for (new i = 0; i < g_un[side]; i++)
 	{
 		new e = g_ul[side][i], role = g_role[e], w = 1;
@@ -2628,6 +2629,11 @@ op_measure(side)
 			near += w;
 		}
 		mid += flat(o, g_orally[side]) < 5000.0 ? w : 0;
+		foot += role != SA_R_DRIVE && flat(o, g_oat[side]) < 1500.0 && !(e <= g_maxplayers && st_vehicle_seat(e)) ? 1 : 0;
+	}
+	if (g_op[side] == ST_AIO_GO)
+	{
+		g_onfoot[side] = max(g_onfoot[side], foot);
 	}
 	g_ohave[side] = have;
 	g_omid[side] = mid;
@@ -2642,8 +2648,14 @@ op_stage(side, stage)
 	g_osince[side] = get_gametime();
 	ailog(side, "%s: %s (force %d, %d near, %d within 5000, need %d; flank %d; so far %d walked back, %d moved on, %d joined an attack under way, %d rode there)", g_oname[side], g_opname[stage],
 		g_ohave[side], g_onear[side], g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side], g_joined[side], g_rode[side]);
+	if (was == ST_AIO_GO || (stage == ST_AIO_NONE && was == ST_AIO_NONE))
+	{
+		ailog(side, "%s: %d men on foot within 1500 of it at the most", g_oname[side], g_onfoot[side]);
+		g_onfoot[side] = 0;
+	}
 	if (stage == ST_AIO_GO)
 	{
+		g_onfoot[side] = 0;
 		g_obars[side] = 0;
 		g_ostart[side] = max(g_ohave[side], 1);
 		mark(side, SA_M_RALLY, 0, g_orally[side]);
@@ -3127,7 +3139,7 @@ role_job(side, Float:now)
 		}
 	}
 	// the free ones, the reserve, the operation
-	new wfree = StAi_FreeSize(bots), left = 0, res = 0;
+	new rich = StAi_Rich(st_pool_get(side)), wfree = StAi_FreeSize(bots, rich), left = 0, res = 0;
 	for (new i = 0; i < m; i++)
 	{
 		if (movable[i])
@@ -3136,7 +3148,7 @@ role_job(side, Float:now)
 			res += g_role[movable[i]] == SA_R_RES ? 1 : 0;
 		}
 	}
-	new wres = StAi_ReserveSize(max(left - wfree, 0), g_danger[side], aggression());
+	new wres = StAi_ReserveSize(max(left - wfree, 0), g_danger[side], StAi_Push(aggression(), rich));
 	new bool:open = g_op[side] <= ST_AIO_GATHER;
 	new running = floatround(now - g_osince[side]);
 	new flank = 0, wflank = g_oflank[side] ? (left - wfree - wres) / 3 : 0;

@@ -53,6 +53,7 @@ new g_win[3];
 #define DC_OTHER 7
 #define DC_KINDS 8
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
+new g_burn[3][2], g_low[3], Float:g_thp[3], Float:g_bhp[ST_MAX_BUILDINGS + 1];   // seconds a side's truck and its barracks were losing health, the truck's lowest percent
 new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
@@ -501,6 +502,9 @@ match_reset()
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
+		g_burn[s][0] = g_burn[s][1] = 0;
+		g_low[s] = 100;
+		g_thp[s] = 0.0;
 		g_flips[s] = g_freed[s] = g_mines[s][0] = g_mines[s][1] = g_mkills[s] = 0;
 		for (new c = 0; c < DC_KINDS; c++)
 		{
@@ -648,6 +652,23 @@ play_count()
 		if (alive && pev_valid(ent))
 		{
 			pev(ent, pev_origin, g_bat[b]);
+			new Float:hp;
+			pev(ent, pev_health, hp);
+			if (kind == ST_BLD_BARRACKS && (side == 1 || side == 2) && hp < g_bhp[b] - 1.0)
+			{
+				g_burn[side][1]++;
+			}
+			g_bhp[b] = hp;
+		}
+	}
+	for (new s = 1; s <= 2; s++)
+	{
+		new h = st_vehicle_of(st_truck_ent(s)), ent, type, vs, bool:alive, crew, Float:hp, Float:most;
+		if (h && st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && most > 0.0)
+		{
+			g_burn[s][0] += hp < g_thp[s] - 1.0 ? 1 : 0;
+			g_thp[s] = hp;
+			g_low[s] = min(g_low[s], floatround(hp * 100.0 / most));
 		}
 	}
 }
@@ -738,6 +759,7 @@ public st_match_won(winner, reasons)
 		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
 		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, mutants %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
 			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_MUTANT], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
+		say_all("SUMMARY side %d: its truck was losing health for %d s (%d%% at the least), its barracks for %d s", s, g_burn[s][0], g_low[s], g_burn[s][1]);
 		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d; enemy buildings that fell as one went off %d", s, g_mines[s][0], g_mines[s][1], g_mkills[s]);
 	}
 	go(TT_OVER);

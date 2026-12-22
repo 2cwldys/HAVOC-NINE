@@ -86,11 +86,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     play the same is done after each death. A map without those spots keeps the game library's places.
     Whoever comes in as play starts is out of the round until the first wave: a hidden body the match mode may
     keep in either base. It is not moved; the player is looked at when the wave takes him (NOT YET RUN LIVE).
-  * NOBODY STANDS INSIDE ANYTHING (ts_strategy, stand_near and stuck_update; NOT YET RUN LIVE). A respawn tries the spawn point, then
+  * NOBODY STANDS INSIDE ANYTHING (ts_strategy, stand_near and stuck_update). A respawn tries the spawn point, then
     places in rings round it (up to about 500 units), each on its own floor, with no wall or building between, not on anybody's head;
     with none free the player goes to the side's base. Whoever still overlaps something solid (a parked vehicle, another player) for
     three seconds without getting anywhere is put back where that player last stood free, or beside it; one who never stood free in this
-    life goes to the nearest free place. Never anybody in a seat or a walker, in the command view, frozen, flying, or crouched where a
+    life goes to the nearest free place. Stuck there again within half a minute, the player is put further out each time (not run). Never anybody in a seat or a walker, in the command view, frozen, flying, or crouched where a
     crouched body fits. The server's log names each: "was stuck at".
   * Players can damage each other, and a death costs nothing (no credits). Buildings, frames and trucks
     take no damage. Nobody can build, research or spend.
@@ -312,7 +312,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     base is pressed or its attack is under way (not run).
   * WITH CREDITS TO SPARE it orders more vehicles than its difficulty's usual number, up to the side's limit. From 5000 credits it also
     builds two more towers than it would (four from 9000), a second factory with three refineries, artillery without an attack, and calls
-    a forced wave when a third of its living players lie dead (not run). Its soldiers walk along the road
+    a forced wave when a third of its living players lie dead, from 8000 also for three men while it attacks. A sixth of its bots instead of
+    a third then stay free, fewer are kept in reserve, and it goes for the enemy's base sooner (not run). Its soldiers walk along the road
     and over ground that goes on under them, never straight over a cliff's edge; two builders go to a frame, six at most, and one that
     does not get there in 20 s is replaced. A unit that stays
     stuck on its road after three tries of walking back is moved on down the road when no person within 3500 units can see it (not run).
