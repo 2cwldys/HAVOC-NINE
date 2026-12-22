@@ -60,3 +60,8 @@ Building:  node ..\run.mjs truck [model] [mdl] [render] [previews]   (Blender: b
            pictures: build\previews.mjs and the shots in build\shots.txt)
 For the game: precache st_truck.mdl and st_truck_wreck.mdl at map start. Untried in the game: the controllers, the attachments past 3,
 the masked holes, the drive rate.
+
+THE GUNNER'S PLACE (2026-12-21; built into new\, not installed yet)
+------------------------------------------------------------------
+  The ring is wider (36.8 inside), the gun lies forward on its pivot and has two spade grips, so that the gunner stands in the ring and
+  not in its rim or his gun. The gun's pivot and its muzzle are where they were. His place and his hands': rig.json, crew_points.

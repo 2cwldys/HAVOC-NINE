@@ -185,21 +185,22 @@ def gun_house():
         box(rf, TX(x0), TX(x1), -41.8, 41.8, TZ(HOUSE_ROOF - 3.5), TZ(HOUSE_ROOF))
     # the gunner's cupola (open), its hatch lid standing behind it, two vision blocks; the gun-layer's sight on the left cheek
     cu = part("turret", "cupola", "cupola")
-    cc = (2.0, 25.0)
-    lathe(cu, T((cc[0], cc[1], HOUSE_ROOF - 0.4)), (0, 0, 1), [(0, 9.5), (5.5, 9.5), (5.5, 7.6), (0.5, 7.6)], n=10, cap0=False, cap1=False)
+    cc = (0.0, 25.0)
+    lathe(cu, T((cc[0], cc[1], HOUSE_ROOF - 0.4)), (0, 0, 1), [(0, 13.6), (4.8, 13.6), (5.5, 12.8), (5.5, 11.6), (0.9, 11.6)], n=10, cap0=False, cap1=False)
+    lathe(part("turret", "cupola_floor", "inside"), T((cc[0], cc[1], HOUSE_ROOF)), (0, 0, 1), [(0, 11.6), (0.5, 11.6)], n=10, cap0=False)
     for k, a in enumerate((-30.0, 30.0)):
         vb = part("turret", f"cupola_block{k}", "sight")
-        c = (cc[0] + 9.6 * math.cos(math.radians(a)), cc[1] + 9.6 * math.sin(math.radians(a)))
+        c = (cc[0] + 13.7 * math.cos(math.radians(a)), cc[1] + 13.7 * math.sin(math.radians(a)))
         box(vb, TX(c[0] - 1.6), TX(c[0] + 1.6), c[1] - 2.2, c[1] + 2.2, TZ(HOUSE_ROOF + 1.5), TZ(HOUSE_ROOF + 4.5))
     lid = part("turret", "cupola_lid", "hatch")
-    hinge = (cc[0] - 9.5, cc[1], HOUSE_ROOF + 5.5)
-    tilt = math.radians(100)
+    hinge = (cc[0] - 13.4, cc[1], HOUSE_ROOF + 6.0)
+    tilt = math.radians(150)   # it lies well back, out of the gunner's way
     ring = []
     for k in range(10):
         a = 2 * math.pi * k / 10
-        x, y = 8.6 * math.cos(a) + 8.6, 8.6 * math.sin(a)
+        x, y = 11.8 * math.cos(a) + 11.8, 11.8 * math.sin(a)
         ring.append(T((hinge[0] - x * math.cos(math.pi - tilt), hinge[1] + y, hinge[2] + x * math.sin(tilt))))
-    prism(lid, ring, (-1.4, 0, 0))
+    prism(lid, ring, (-1.4 * math.sin(tilt), 0, 1.4 * math.cos(tilt)))
     sg = part("turret", "layer_sight", "sight")
     box(sg, TX(20), TX(30), 29, 37, TZ(HOUSE_ROOF - 0.5), TZ(HOUSE_ROOF + 6),
         xf=lambda q: (q[0] - (q[2] - TZ(HOUSE_ROOF)) * 0.4 if q[0] > TX(25) else q[0], q[1], q[2]))

@@ -596,7 +596,7 @@
    200.38
   ]
  },
- "triangles": 3554,
+ "triangles": 3602,
  "atlas": 512,
  "name": "st_arty",
  "parts": {
@@ -775,6 +775,10 @@
   "turret__cupola": {
    "bone": "turret",
    "zone": "cupola"
+  },
+  "turret__cupola_floor": {
+   "bone": "turret",
+   "zone": "inside"
   },
   "turret__cupola_block0": {
    "bone": "turret",
@@ -1030,7 +1034,52 @@
   }
  },
  "crew_points": {
-  "grips": [],
+  "grips": [
+   {
+    "name": "hatch_left",
+    "bone": "turret",
+    "at": [
+     -47.4,
+     30,
+     131.8
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 0.6,
+    "length": 4.0,
+    "modelled": false,
+    "local": [
+     12.6,
+     30.0,
+     51.8
+    ]
+   },
+   {
+    "name": "hatch_right",
+    "bone": "turret",
+    "at": [
+     -47.4,
+     20,
+     131.8
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 0.6,
+    "length": 4.0,
+    "modelled": false,
+    "local": [
+     12.6,
+     20.0,
+     51.8
+    ]
+   }
+  ],
   "wheels": [
    {
     "name": "driver",
@@ -1099,37 +1148,37 @@
     "bone": "turret",
     "pose": "stand",
     "hip": [
-     -58,
+     -61,
      25,
-     99
+     114
     ],
     "eye": [
-     -55,
-     25,
-     131
-    ],
-    "foot": [
      -58,
      25,
-     67
+     143
+    ],
+    "foot": [
+     -61,
+     25,
+     83
     ],
     "face": 0,
     "hidden": false,
     "local": {
      "hip": [
-      2.0,
+      -1.0,
       25.0,
-      19.0
+      34.0
      ],
      "eye": [
-      5.0,
-      25.0,
-      51.0
-     ],
-     "foot": [
       2.0,
       25.0,
-      -13.0
+      63.0
+     ],
+     "foot": [
+      -1.0,
+      25.0,
+      3.0
      ]
     }
    }

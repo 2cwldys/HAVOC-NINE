@@ -24,7 +24,7 @@ How a vehicle is made
 2. SMAK (<vehicle>\build\<vehicle>.mjs with lib\vehicle.mjs): the paints made 8-bit BMPs (masked where torn), the parts put on
    their bones, the vehicle's sequences and controllers, every skin family, the check for GoldSrc, the .mdl files.
 3. Pictures: lib\render.py (Blender, the .obj with the BMPs) and <vehicle>\build\previews.mjs (SMAK, the .mdl as the game draws it,
-   with lib\look.mjs: the damage grid, a player beside it for scale, the fx points marked).
+   with lib\look.mjs: the damage grid, a player beside it for scale, the fx points marked). lib\gunner.mjs draws a player at a gun, his hands on its grips.
 
 The skins, the same for every vehicle (lib\vehicle.mjs skinOf)
 ----------------------------------------------------------------

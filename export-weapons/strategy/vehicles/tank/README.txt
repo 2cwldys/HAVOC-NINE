@@ -59,6 +59,14 @@ coloured a dark char so a filtered edge reads as burnt): GoldSrc and Xash both d
   st_tank_trackb.bmp                                                   the burnt track
   st_tank_wreck_<neutral|msr|ins>.bmp                                  the wreck's old paints (rusted through faded paint)
 
+THE COMMANDER'S HATCH (2026-12-21; built into new\ with the tracks below, not installed yet)
+------------------------------------------------------------------------------------------
+  The ring is wide enough for a man in armour (24.8 inside, 30 outside, its middle at -54, 25; the dark floor just above the roof),
+  the lid lies well back behind it, and the pintle gun stands on its own post on the roof in front of the ring with two spade grips.
+  Vehicle space at rest: grips (-42.5, 28.2, 110) and (-42.5, 21.8, 110), upright, 6 long; muzzle (-3.5, 25, 111.2); the commander's
+  hip (-57, 25, 93), eye (-54, 25, 122), feet (-58, 25, 69), his knees bent. All of it is in rig.json's crew_points (lib\crew.py).
+  node ..\lib\gunner.mjs draws a player at the gun.
+
 THE TRACKS OFF (2026-12-21; built into new\, not installed yet: the owner sees new\tracks_sheet.png first)
 ---------------------------------------------------------------------------------------------------------
   body = 1 x left + 2 x right        0 whole (as it always was, texel for texel), 1 the left track off, 2 the right, 3 both
@@ -98,7 +106,7 @@ fx list of rig.json below, which needs no attachment at all.
   4 driver_eye     hull    (100, 22, 29)        under the driver's periscopes, front left (world 100, 22, 59)
   5 driver_seat    hull    (88, 22, 0)
   6 gunner_seat    turret  (-2, -24, -14)
-  7 commander_mg   turret  (8.5, 29, 45.8)      the pintle gun's muzzle (the coaxial gun is in the mantlet, right of the main gun)
+  7 commander_mg   turret  (16.5, 25, 49.2)     the pintle gun's muzzle (the coaxial gun is in the mantlet, right of the main gun)
   8 fx_engine      hull    (-100, 0, 36.5)      smoke off the engine deck (world -100, 0, 66.5)
   9 fx_turret_ring hull    (-20, 47, 33)        sparks at the turret ring, left
  10 fx_skirt       hull    (-6, -84, 0)         sparks at the torn right skirt

@@ -215,15 +215,16 @@ def build():
     for s in (1, -1):
         tag = "l" if s > 0 else "r"
         pp = part("hull", f"pintle_{tag}", "mg")
-        lathe(pp, (20, s * 22, 26), (0, 0, 1), [(0, 1.6), (44, 1.6)], n=8)
+        lathe(pp, (20, s * 27, 26), (0, 0, 1), [(0, 1.6), (43, 1.6)], n=8)
         rc = part("hull", f"receiver_{tag}", "mg")
-        lo, hi = sorted((s * 22, s * 34))
-        box(rc, 12, 28, lo, hi, 65, 79)
+        lo, hi = sorted((s * 24, s * 35))
+        box(rc, 16.4, 23.6, lo, hi, 68.4, 76)
+        V.spade_grips("hull", f"grips_{tag}", (20, s * 24, 72), (0, s, 0))
         br = part("hull", f"barrel_{tag}", "mg")
         lathe(br, (20, s * 30, 72), (0, s, 0), [(0, 1.8), (13, 1.8), (13.2, 2.6), (16, 2.6)], n=8)
         am = part("hull", f"ammo_{tag}", "crate")
         lo, hi = sorted((s * 26, s * 31))
-        box(am, 16, 24, lo, hi, 56, 66)
+        box(am, 23.6, 29.6, lo, hi, 65, 73)
     # the engine doghouse: one housing round the mast on the roof, its intakes at the front, exhausts out of the sides at the back
     dh = part("hull", "doghouse", "hull")
     loft(dh, [sect(x, hw, zc, hh, e, n=16) for (x, hw, zc, hh, e) in DOGHOUSE])

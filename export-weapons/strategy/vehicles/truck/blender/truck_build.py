@@ -109,18 +109,21 @@ def body():
 
 def ring():
     rg = part("turret", "ring", "collar")
-    lathe(rg, T((0, 0, -0.5)), (0, 0, 1), [(0, 19), (6, 19), (6, 15), (0, 15)], n=10, cap0=False, cap1=False)
+    lathe(rg, T((0, 0, -0.5)), (0, 0, 1), [(0, 22.5), (6, 22.5), (6, 18.4), (0.9, 18.4)], n=12, cap0=False, cap1=False)
+    lathe(part("turret", "ring_floor", "inside"), T((0, 0, 0)), (0, 0, 1), [(0, 18.4), (0.5, 18.4)], n=12, cap0=False)   # the dark of the cab below
     # a gun shield on the ring, and the pintle post
     sh = part("turret", "shield", "turret", bevel=0.4)
-    plate(sh, T((15, 0, 8)), (1, 0, 0.12), (0, -1, 0), [(-15, -7), (15, -7), (12, 9), (-12, 9)], 1.4)
+    plate(sh, T((19.5, 0, 8)), (1, 0, 0.12), (0, -1, 0), [(-15, -7), (15, -7), (12, 9), (-12, 9)], 1.4)
     po = part("turret", "post", "mg")
-    lathe(po, T((GUN_AT[0], 0, 4)), (0, 0, 1), [(0, 1.6), (GUN_AT[2] - 6, 1.6)], n=6)
+    lathe(po, T((14, 0, 0.5)), (0, 0, 1), [(0, 1.6), (GUN_AT[2] - 2.6, 1.6)], n=6)
     rc = part("gun", "receiver", "mg")
-    box(rc, G((-9, 0, 0))[0], G((9, 0, 0))[0], -3, 3, G((0, 0, -2.5))[2], G((0, 0, 3))[2])
+    # the gun lies forward on its pivot, so that its gunner has room behind it in the ring (the muzzle and the pivot stay as they were)
+    box(rc, G((3, 0, 0))[0], G((16, 0, 0))[0], -3, 3, G((0, 0, -2.5))[2], G((0, 0, 3))[2])
     br = part("gun", "barrel", "mg")
-    lathe(br, G((9, 0, 0.4)), (1, 0, 0), [(0, 1.5), (32, 1.2), (32, 1.8), (37, 1.8)], n=6)
+    lathe(br, G((16, 0, 0.4)), (1, 0, 0), [(0, 1.5), (25, 1.2), (25, 1.8), (30, 1.8)], n=6)
+    V.spade_grips("gun", "grips", G((3, 0, 0.2)), (1, 0, 0))
     am = part("gun", "ammo", "box")
-    box(am, G((-5, 0, 0))[0], G((5, 0, 0))[0], 3, 9, G((0, 0, -5))[2], G((0, 0, 1.5))[2])
+    box(am, G((5, 0, 0))[0], G((14, 0, 0))[0], 3, 9, G((0, 0, -5))[2], G((0, 0, 1.5))[2])
 
 def wheels():
     for s, tag in ((1, "l"), (-1, "r")):

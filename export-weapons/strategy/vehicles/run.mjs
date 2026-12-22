@@ -37,7 +37,7 @@ function run(cmd, list) {
 // --python-exit-code: Blender ends with 0 after a script's error unless told
 const blender = (script, more = []) => {
   if (!existsSync(BLENDER)) throw new Error(`Blender not found at ${BLENDER}: set BLENDER`);
-  return run(BLENDER, ["--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", ...more]);
+  return run(BLENDER, ["--background", "--threads", "4", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", ...more]);
 };
 
 setPriority(process.pid, constants.priority.PRIORITY_BELOW_NORMAL);

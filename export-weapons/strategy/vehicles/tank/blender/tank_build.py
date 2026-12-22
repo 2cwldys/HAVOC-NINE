@@ -165,27 +165,30 @@ def turret():
           n=8, phase=math.pi / 8)
     coax = part("gun", "coax", "mg")
     lathe(coax, G((12, -11, -3)), (1, 0, 0), [(0, 1.6), (9, 1.2)], n=6)
-    # the commander's cupola (left rear) with its hatch open, standing up behind it, and a pintle gun at its front
+    # the commander's cupola (left rear), open inside: a man in armour stands in it with room to turn; its hatch lies back behind it,
+    # and in front of it a pintle gun with spade grips on a post of its own on the roof (lib/crew.py has his place and his hands')
     cu = part("turret", "cupola", "cupola")
-    lathe(cu, T((-34, 25, 32.5)), (0, 0, 1), [(0, 12.5), (6.5, 12.5), (7.5, 11.0)], n=10, cap0=False)
+    lathe(cu, T((-34, 25, 32.5)), (0, 0, 1), [(0, 15.0), (6.5, 15.0), (7.5, 13.8), (7.5, 12.4), (0.9, 12.4)], n=10, cap0=False, cap1=False)
+    lathe(part("turret", "cupola_floor", "inside"), T((-34, 25, 32.9)), (0, 0, 1), [(0, 12.4), (0.5, 12.4)], n=10, cap0=False)
     lid = part("turret", "hatch_open", "hatch")
-    hinge = (-45.5, 25, 40.0)
-    tilt = math.radians(102)   # the lid stands, leaning back a little
+    hinge = (-48.0, 25, 40.6)
+    tilt = math.radians(152)   # the lid lies well back, out of his way
     ring_pts = []
     for k in range(10):
         a = 2 * math.pi * k / 10
-        x, y = 10.5 * math.cos(a) + 10.5, 10.5 * math.sin(a)
+        x, y = 12.6 * math.cos(a) + 12.6, 12.6 * math.sin(a)
         # the lid turned up about its hinge (the y axis through hinge)
         ring_pts.append(T((hinge[0] + x * math.cos(tilt) * 1, hinge[1] + y, hinge[2] + x * math.sin(tilt))))
     # thickness toward the back
     prism(lid, ring_pts, (-1.6 * math.sin(tilt), 0, 1.6 * math.cos(tilt)))
     pin = part("turret", "pintle_mg", "mg")
-    box(pin, T((-26, 0, 0))[0], T((-14, 0, 0))[0], 29 - 2.2, 29 + 2.2, T((0, 0, 43))[2], T((0, 0, 47.5))[2])
-    lathe(pin, T((-14, 29, 45.5)), (1, 0, 0.03), [(0, 0.9), (22, 0.8)], n=6)
+    box(pin, T((-18, 0, 0))[0], T((-6, 0, 0))[0], 25 - 2.2, 25 + 2.2, T((0, 0, 46))[2], T((0, 0, 50.5))[2])
+    V.spade_grips("turret", "pintle_grips", T((-18, 25, 48)), (1, 0, 0), reach=4.5)
+    lathe(pin, T((-6, 25, 48.5)), (1, 0, 0.03), [(0, 0.9), (22, 0.8)], n=6)
     post = part("turret", "pintle_post", "mg")
-    lathe(post, T((-21, 29, 39.5)), (0, 0, 1), [(0, 1.3), (4, 1.3)], n=6)
+    lathe(post, T((-13, 25, 32)), (0, 0, 1), [(0, 3.2), (1.6, 3.0), (2.2, 1.3), (14.5, 1.3)], n=6)
     ammo = part("turret", "pintle_ammo", "box")
-    box(ammo, T((-24, 0, 0))[0], T((-17, 0, 0))[0], 32, 37, T((0, 0, 40))[2], T((0, 0, 45.5))[2])
+    box(ammo, T((-16, 0, 0))[0], T((-9, 0, 0))[0], 27.2, 32.2, T((0, 0, 43))[2], T((0, 0, 48.5))[2])
     # the loader's hatch, shut
     lh = part("turret", "hatch_shut", "hatch")
     lathe(lh, T((-34, -25, 32.6)), (0, 0, 1), [(0, 10.5), (2.0, 9.6)], n=10)
@@ -321,7 +324,7 @@ def rig(objs, info):
         {"name": "driver_eye", "bone": "hull", "at": [100, 22, 59]},
         {"name": "driver_seat", "bone": "hull", "at": [88, 22, 30]},
         {"name": "gunner_seat", "bone": "turret", "at": tw((-2, -24, -14))},
-        {"name": "commander_mg", "bone": "turret", "at": tw((8.5, 29, 45.8))},
+        {"name": "commander_mg", "bone": "turret", "at": tw((16.5, 25, 49.2))},
         # where the damaged tank smokes and sparks (the first of each kind of fx point below)
         {"name": "fx_engine", "bone": "hull", "at": [-100, 0, 66.5]},
         {"name": "fx_turret_ring", "bone": "hull", "at": [-20, 47, 63]},

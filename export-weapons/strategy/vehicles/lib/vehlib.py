@@ -101,6 +101,20 @@ def plate(p, centre, normal, right, outline, thick):
     poly = [add(centre, add(mul(r, a), mul(up, b))) for a, b in outline]
     prism(p, poly, mul(n, thick))
 
+def spade_grips(bone, name, back, forward, reach=3.4, spread=3.2, length=6.0, radius=0.9):
+    """A machine gun's two spade grips: `back` the middle of the gun's back face, `forward` the way the gun points (level). Upright
+    handles `reach` behind the back and `spread` to each side, on a yoke; lib/crew.py says the same places to the game's code."""
+    f = norm(forward)
+    left = (-f[1], f[0], 0.0)
+    at = lambda a, b, z=0.0: add(back, add(mul(f, a), add(mul(left, b), (0.0, 0.0, z))))
+    p = part(bone, name, "mg", smooth=False)
+    e = spread + 0.6
+    prism(p, [at(0.3, -e, -0.8), at(0.3, e, -0.8), at(0.3, e, 0.8), at(0.3, -e, 0.8)], mul(f, -0.9))
+    for s in (1, -1):
+        lathe(p, at(-0.4, s * spread), mul(f, -1), [(0, 0.75), (reach - 0.8, 0.75)], n=4, phase=math.pi / 4, cap0=False, cap1=False)
+        lathe(p, at(-reach, s * spread, -length / 2), (0, 0, 1), [(0, radius * 0.75), (0.7, radius), (length - 0.7, radius), (length, radius * 0.75)], n=6)
+    return p
+
 def finish(p):
     bm = p["bm"]
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
@@ -183,6 +197,7 @@ def surface_samples(objs, width, height, want_track):
     P = np.zeros((height, width, 3), np.float32)
     N = np.zeros((height, width, 3), np.float32)
     OBJ = np.full((height, width), -1, np.int32)
+    thin = []
     for oi, ob in enumerate(objs):
         if bool(ob["track"]) != want_track: continue
         me = ob.data
@@ -206,12 +221,25 @@ def surface_samples(objs, width, height, want_track):
             w2 = 1 - w0 - w1
             eps = 0.02 if want_track else -0.0
             inside = (w0 >= -eps) & (w1 >= -eps) & (w2 >= -eps)
-            if not inside.any(): continue
+            if not inside.any():
+                thin.append((uv, co, nrm, oi))
+                continue
             pts = w0[..., None] * co[0] + w1[..., None] * co[1] + w2[..., None] * co[2]
             sl = (slice(y0, y1 + 1), slice(x0, x1 + 1))
             P[sl][inside] = pts[inside]
             N[sl][inside] = nrm
             OBJ[sl][inside] = oi
+            thin.append((uv, co, nrm, oi)) if abs(den) < 1.6 * max(math.dist(a, b), math.dist(b, c), math.dist(c, a)) else None
+    # a sliver (an antenna's side) may lie between the texels' middles and own none: it would then show its neighbour's paint. Give it
+    # the texels it runs through that nobody has
+    for uv, co, nrm, oi in thin:
+        steps = int(max(math.dist(uv[i], uv[i - 1]) for i in range(3)) * 2) + 2
+        for i in range(steps + 1):
+            for j in range(steps + 1 - i):
+                w = (i / steps, j / steps, 1 - (i + j) / steps)
+                x, y = (int(math.floor(sum(w[k] * uv[k][ax] for k in range(3)))) for ax in (0, 1))
+                if 0 <= x < width and 0 <= y < height and OBJ[y, x] < 0:
+                    P[y, x] = sum(w[k] * co[k] for k in range(3)); N[y, x] = nrm; OBJ[y, x] = oi
     return P, N, OBJ
 
 # ============================================================================================ noise, letters, badges
@@ -477,6 +505,9 @@ class Surface:
             co = np.array([tuple(v.co) for v in o.data.vertices], np.float32)
             lo[i], hi[i] = co.min(0), co.max(0)
         self.lo, self.hi = lo[self.oi], hi[self.oi]
+        # a texel's width on the model, in units (the atlas has one scale for all)
+        same = (OBJ[:, 1:] >= 0) & (OBJ[:, 1:] == OBJ[:, :-1])
+        self.texel = float(np.median(np.linalg.norm(P[:, 1:][same] - P[:, :-1][same], axis=1)))
 
     def rgba(self, col, hole):
         H = W = self.size
@@ -511,11 +542,19 @@ class Paint:
         k = (np.floor(u / width).astype(int) % 2) == 0
         self.col[mask & k] = HAZ_Y
         self.col[mask & ~k] = HAZ_K
+    def drawn(self, mask, a, b, shape):
+        """Paints a mark whose strokes may be about a texel wide: each texel gets the share of it that the shape covers, so that no
+        stroke falls between the texels' middles."""
+        i = np.flatnonzero(mask)
+        if not len(i): return
+        t = self.s.texel
+        cover = sum(shape(a[i] + dx * t, b[i] + dy * t).astype(np.float32) for dx in (-0.4, -0.2, 0, 0.2, 0.4) for dy in (-0.4, -0.2, 0, 0.2, 0.4)) / 25
+        self.col[i] = mix(self.col[i], np.tile(self.look["mark"], (len(i), 1)), 0.9 * np.clip((cover - 0.12) / 0.6, 0, 1))
     def text(self, mask, a, b, height, text=None):
-        self.mark(mask & text_mask(a, b, text or self.number, height))
+        self.drawn(mask, a, b, lambda u, v: text_mask(u, v, text or self.number, height))
     def badge(self, mask, a, b, r):
         if self.look["team"]:
-            self.mark(mask & emblem(a, b, self.look["team"], r))
+            self.drawn(mask, a, b, lambda u, v: emblem(u, v, self.look["team"], r))
 
 def base_paint(pc):
     s = pc.s
@@ -728,6 +767,9 @@ def paint(s, v, colour, level=0, final=None):
         burn(pc)
     elif final == "aged":
         age(pc)
+    # an open hatch's floor is the dark inside of the vehicle, in every paint
+    inside = pc.zone == "inside"
+    pc.col[inside] = C(0.035, 0.035, 0.035); pc.hole[inside] = False
     # a little light from above baked in, so the lower faces read darker in the game's flat model light
     pc.col *= (0.82 + 0.18 * np.clip(pc.n[:, 2] * 0.5 + 0.5, 0, 1))[:, None]
     return s.rgba(pc.col, pc.hole)

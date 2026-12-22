@@ -68,3 +68,8 @@ Building:  node ..\run.mjs apc [model] [mdl] [render] [previews]   (Blender: ble
            pictures: build\previews.mjs and the shots in build\shots.txt)
 For the game: precache st_apc.mdl and st_apc_wreck.mdl at map start. Untried in the game: the controllers, the attachments past 3,
 the masked holes, the drive rate.
+
+THE GUNNER'S PLACE (2026-12-21; built into new\, not installed yet)
+------------------------------------------------------------------
+  The turret has a hatch: a ring 23.6 wide inside behind the gun, its lid lying back. The gun lies forward on its pivot and has two spade
+  grips. The gun's pivot and its muzzle are where they were. The gunner's place and his hands': rig.json, crew_points.

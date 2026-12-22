@@ -98,3 +98,8 @@ Building:  node ..\run.mjs arty [model] [mdl] [render] [previews]   (Blender: bl
            shape's triangles part by part without painting or writing anything.
 For the game: precache st_arty.mdl and st_arty_wreck.mdl at map start. Untried in the game: the controllers, the attachments past 3,
 the masked holes, the drive rate, the deploy timing.
+
+THE GUNNER'S PLACE (2026-12-21; built into new\, not installed yet)
+------------------------------------------------------------------
+  The cupola is wide enough for him (23.2 inside, its middle at 0, 25 of the turret), its lid lies back. He stands on the gun house's
+  floor (world z 83), his knees a little bent; his hands rest on the ring's front. rig.json, crew_points.

@@ -123,9 +123,9 @@
    "name": "commander_mg",
    "bone": "turret",
    "at": [
-    -11.5,
-    29.0,
-    107.8
+    -3.5,
+    25.0,
+    111.2
    ]
   },
   {
@@ -435,6 +435,7 @@
   "track_r__band",
   "turret__hatch_open",
   "turret__pintle_mg",
+  "turret__pintle_grips",
   "turret__pintle_post",
   "turret__pintle_ammo",
   "turret__antenna_whip_l",
@@ -461,7 +462,7 @@
    186.12
   ]
  },
- "triangles": 2756,
+ "triangles": 2956,
  "atlas": 512,
  "name": "st_tank",
  "parts": {
@@ -701,11 +702,19 @@
    "bone": "turret",
    "zone": "cupola"
   },
+  "turret__cupola_floor": {
+   "bone": "turret",
+   "zone": "inside"
+  },
   "turret__hatch_open": {
    "bone": "turret",
    "zone": "hatch"
   },
   "turret__pintle_mg": {
+   "bone": "turret",
+   "zone": "mg"
+  },
+  "turret__pintle_grips": {
    "bone": "turret",
    "zone": "mg"
   },
@@ -804,44 +813,44 @@
     "name": "commander_mg_left",
     "bone": "turret",
     "at": [
-     -46.6,
-     31.8,
-     107.2
+     -42.5,
+     28.2,
+     110
     ],
     "axis": [
      0,
      0,
      1
     ],
-    "radius": 1.0,
+    "radius": 0.9,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     -26.6,
-     31.8,
-     45.2
+     -22.5,
+     28.2,
+     48.0
     ]
    },
    {
     "name": "commander_mg_right",
     "bone": "turret",
     "at": [
-     -46.6,
-     26.2,
-     107.2
+     -42.5,
+     21.8,
+     110
     ],
     "axis": [
      0,
      0,
      1
     ],
-    "radius": 1.0,
+    "radius": 0.9,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     -26.6,
-     26.2,
-     45.2
+     -22.5,
+     21.8,
+     48.0
     ]
    }
   ],
@@ -891,37 +900,37 @@
     "bone": "turret",
     "pose": "stand",
     "hip": [
-     -55,
-     26,
-     82
+     -57,
+     25,
+     93
     ],
     "eye": [
-     -52,
-     26,
-     113
+     -54,
+     25,
+     122
     ],
     "foot": [
-     -55,
-     26,
-     49
+     -58,
+     25,
+     69
     ],
     "face": 0,
     "hidden": false,
     "local": {
      "hip": [
-      -35.0,
-      26.0,
-      20.0
+      -37.0,
+      25.0,
+      31.0
      ],
      "eye": [
-      -32.0,
-      26.0,
-      51.0
+      -34.0,
+      25.0,
+      60.0
      ],
      "foot": [
-      -35.0,
-      26.0,
-      -13.0
+      -38.0,
+      25.0,
+      7.0
      ]
     }
    },

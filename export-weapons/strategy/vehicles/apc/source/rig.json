@@ -556,7 +556,7 @@
    157.44
   ]
  },
- "triangles": 2242,
+ "triangles": 2502,
  "atlas": 512,
  "name": "st_apc",
  "parts": {
@@ -792,6 +792,18 @@
    "bone": "turret",
    "zone": "turret"
   },
+  "turret__hatch_ring": {
+   "bone": "turret",
+   "zone": "cupola"
+  },
+  "turret__hatch_floor": {
+   "bone": "turret",
+   "zone": "inside"
+  },
+  "turret__hatch_lid": {
+   "bone": "turret",
+   "zone": "hatch"
+  },
   "turret__cheek_l": {
    "bone": "turret",
    "zone": "turret"
@@ -824,6 +836,10 @@
    "bone": "gun",
    "zone": "mg"
   },
+  "gun__grips": {
+   "bone": "gun",
+   "zone": "mg"
+  },
   "gun__ammo": {
    "bone": "gun",
    "zone": "box"
@@ -843,8 +859,8 @@
     "name": "mg_left",
     "bone": "gun",
     "at": [
-     7.4,
-     3.8,
+     16.6,
+     3.2,
      104.2
     ],
     "axis": [
@@ -852,12 +868,12 @@
      0,
      1
     ],
-    "radius": 1.0,
+    "radius": 0.9,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     -10.6,
-     3.8,
+     -1.4,
+     3.2,
      0.2
     ]
    },
@@ -865,8 +881,8 @@
     "name": "mg_right",
     "bone": "gun",
     "at": [
-     7.4,
-     -3.8,
+     16.6,
+     -3.2,
      104.2
     ],
     "axis": [
@@ -874,12 +890,12 @@
      0,
      1
     ],
-    "radius": 1.0,
+    "radius": 0.9,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     -10.6,
-     -3.8,
+     -1.4,
+     -3.2,
      0.2
     ]
    }
@@ -952,37 +968,37 @@
     "bone": "turret",
     "pose": "stand",
     "hip": [
-     0,
-     0,
-     82
-    ],
-    "eye": [
      3,
      0,
-     110
+     87
+    ],
+    "eye": [
+     6,
+     0,
+     116
     ],
     "foot": [
+     3,
      0,
-     0,
-     46
+     51
     ],
     "face": 0,
     "hidden": false,
     "local": {
      "hip": [
-      -12.0,
-      0.0,
-      0.0
-     ],
-     "eye": [
       -9.0,
       0.0,
-      28.0
+      5.0
+     ],
+     "eye": [
+      -6.0,
+      0.0,
+      34.0
      ],
      "foot": [
-      -12.0,
+      -9.0,
       0.0,
-      -36.0
+      -31.0
      ]
     }
    },

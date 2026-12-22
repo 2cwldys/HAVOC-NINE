@@ -126,10 +126,17 @@ def turret():
     U = [(15, 8), (9, 15.5), (-16, 15.5), (-21, 11), (-21, -11), (-16, -15.5), (9, -15.5), (15, -8)]
     body = part("turret", "body", "turret", bevel=0.8)
     loft(body, [[T((x, y, 3.5)) for x, y in B], [T((x, y, 16.0)) for x, y in U]])
+    # the gunner's hatch: a low ring, open inside, its lid lying back behind it
+    hx = -9.0
+    lathe(part("turret", "hatch_ring", "cupola"), T((hx, 0, 15.6)), (0, 0, 1), [(0, 13.6), (3.0, 13.6), (3.6, 12.8), (3.6, 11.8), (0.9, 11.8)], n=10, cap0=False, cap1=False)
+    lathe(part("turret", "hatch_floor", "inside"), T((hx, 0, 16.0)), (0, 0, 1), [(0, 11.8), (0.5, 11.8)], n=10, cap0=False)
+    tilt = math.radians(150)
+    prism(part("turret", "hatch_lid", "hatch"), [T((hx - 13.4 + (11.8 * math.cos(a) + 11.8) * math.cos(tilt), 11.8 * math.sin(a), 18.4 + (11.8 * math.cos(a) + 11.8) * math.sin(tilt)))
+                                                 for a in (2 * math.pi * k / 10 for k in range(10))], (-1.4 * math.sin(tilt), 0, 1.4 * math.cos(tilt)))
     # the MG's mount: two cheeks the cradle sits between
     for s in (1, -1):
         ch = part("turret", f"cheek_{'l' if s > 0 else 'r'}", "turret")
-        box(ch, *[T((x, 0, 0))[0] for x in (-2, 12)], *sorted((s * 12.5, s * 15.5)), T((0, 0, 15.5))[2], T((0, 0, 26))[2])
+        box(ch, *[T((x, 0, 0))[0] for x in (3, 14)], *sorted((s * 12.5, s * 15.5)), T((0, 0, 15.5))[2], T((0, 0, 26))[2])
     # smoke dischargers, two a side
     for s, tag in ((1, "l"), (-1, "r")):
         for k in range(2):
@@ -137,13 +144,15 @@ def turret():
             lathe(sm, T((12 - k * 5, s * (16.5 + k), 9 + k)), (0.6, s * 0.5, 0.6), [(0, 2.1), (7, 2.1)], n=6, cap0=False)
     # the gun: receiver, barrel and flash hider, ammunition box, the sight beside it (pitching with it)
     rc = part("gun", "receiver", "mg")
-    box(rc, G((-10, 0, 0))[0], G((10, 0, 0))[0], -3.5, 3.5, G((0, 0, -3))[2], G((0, 0, 3.5))[2])
+    # it lies forward on its pivot, so that the gunner has room behind it (the muzzle and the pivot stay as they were)
+    box(rc, G((2, 0, 0))[0], G((16, 0, 0))[0], -3.5, 3.5, G((0, 0, -3))[2], G((0, 0, 3.5))[2])
     br = part("gun", "barrel", "mg")
-    lathe(br, G((10, 0, 0.5)), (1, 0, 0), [(0, 1.7), (36, 1.3), (36, 2.0), (42, 2.0)], n=6)
+    lathe(br, G((16, 0, 0.5)), (1, 0, 0), [(0, 1.7), (30, 1.3), (30, 2.0), (36, 2.0)], n=6)
+    V.spade_grips("gun", "grips", G((2, 0, 0.2)), (1, 0, 0))
     am = part("gun", "ammo", "box")
-    box(am, G((-6, 0, 0))[0], G((5, 0, 0))[0], 3.5, 10.5, G((0, 0, -5))[2], G((0, 0, 2))[2])
+    box(am, G((4, 0, 0))[0], G((14, 0, 0))[0], 3.5, 10.5, G((0, 0, -5))[2], G((0, 0, 2))[2])
     sg = part("gun", "sight", "sight")
-    box(sg, G((-4, 0, 0))[0], G((9, 0, 0))[0], -11.5, -4.5, G((0, 0, -3))[2], G((0, 0, 5))[2])
+    box(sg, G((4, 0, 0))[0], G((15, 0, 0))[0], -11.5, -4.5, G((0, 0, -3))[2], G((0, 0, 5))[2])
     sc = part("turret", "scrap_front", "scrap", bevel=0.2)
     plate(sc, T((19.6, 0, 9.5)), norm((1, 0, 0.55)), (0, -1, 0), [(-11, -5), (10, -6), (12, 5), (-9, 6)], 1.2)
 

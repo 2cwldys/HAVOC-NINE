@@ -25,3 +25,9 @@ What reTS reads (dlls\h9_vehicle_calc.h MakeHeli, dlls\h9_heli_move.h Spec)
   The flight's collision is not the model: three 64-unit boxes at (0, 0, 32), (125, 0, 50), (-150, 0, 72) and four rays from the
   hub to the disc's edge (Spec probes, rotorRadius). The seats (six) and the fx points are MakeHeli's.
   SMAK's form warnings (a box with detail on it) are true and expected of a stand-in.
+
+THE DOOR GUNS (2026-12-21; in new\, not installed yet)
+-----------------------------------------------------
+  Each is a machine gun with two spade grips now (it was a box 16 wide); the muzzles are where they were. The gunner crouches, his eye
+  at z 73.5, so that he looks out under the door's top edge (78). At z 72 the guns sit high for that door: about 62, as on the gunship,
+  would suit a man better, but the game's code has the muzzles' places. rig.json, crew_points.

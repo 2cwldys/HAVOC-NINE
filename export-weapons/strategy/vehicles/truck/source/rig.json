@@ -441,6 +441,7 @@
   "turret__shield",
   "gun__receiver",
   "gun__barrel",
+  "gun__grips",
   "gun__ammo"
  ],
  "wreck_only": [
@@ -460,7 +461,7 @@
    181.53
   ]
  },
- "triangles": 2262,
+ "triangles": 2424,
  "atlas": 512,
  "name": "st_truck",
  "parts": {
@@ -608,6 +609,10 @@
    "bone": "turret",
    "zone": "collar"
   },
+  "turret__ring_floor": {
+   "bone": "turret",
+   "zone": "inside"
+  },
   "turret__shield": {
    "bone": "turret",
    "zone": "turret"
@@ -621,6 +626,10 @@
    "zone": "mg"
   },
   "gun__barrel": {
+   "bone": "gun",
+   "zone": "mg"
+  },
+  "gun__grips": {
    "bone": "gun",
    "zone": "mg"
   },
@@ -695,8 +704,8 @@
     "name": "mg_left",
     "bone": "gun",
     "at": [
-     64.4,
-     3.4,
+     73.6,
+     3.2,
      134.2
     ],
     "axis": [
@@ -704,12 +713,12 @@
      0,
      1
     ],
-    "radius": 1.0,
+    "radius": 0.9,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     -9.6,
-     3.4,
+     -0.4,
+     3.2,
      0.2
     ]
    },
@@ -717,8 +726,8 @@
     "name": "mg_right",
     "bone": "gun",
     "at": [
-     64.4,
-     -3.4,
+     73.6,
+     -3.2,
      134.2
     ],
     "axis": [
@@ -726,12 +735,12 @@
      0,
      1
     ],
-    "radius": 1.0,
+    "radius": 0.9,
     "length": 6.0,
-    "modelled": false,
+    "modelled": true,
     "local": [
-     -9.6,
-     -3.4,
+     -0.4,
+     -3.2,
      0.2
     ]
    }
@@ -804,37 +813,37 @@
     "bone": "turret",
     "pose": "stand",
     "hip": [
-     57,
+     61,
      0,
-     113
+     117
     ],
     "eye": [
-     60,
+     64,
      0,
-     141
+     146
     ],
     "foot": [
-     57,
+     61,
      0,
-     77
+     81
     ],
     "face": 0,
     "hidden": false,
     "local": {
      "hip": [
-      -13.0,
+      -9.0,
       0.0,
-      -5.0
+      -1.0
      ],
      "eye": [
-      -10.0,
+      -6.0,
       0.0,
-      23.0
+      28.0
      ],
      "foot": [
-      -13.0,
+      -9.0,
       0.0,
-      -41.0
+      -37.0
      ]
     }
    },
