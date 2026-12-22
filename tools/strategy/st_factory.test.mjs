@@ -56,7 +56,7 @@ test("the include turns into JavaScript, every rule there", () => {
     "St_AiSeat", "St_AiSeatOf"]) {
     assert.equal(typeof R[f], "function", f);
   }
-  assert.equal(R.ST_DES_CELLS, 8);
+  assert.equal(R.ST_DES_CELLS, 11);
 });
 
 test("the stock designs price, weigh and run as 8.9.7 says", () => {
@@ -267,6 +267,15 @@ test("refits (8.9.9): the difference, approval only for a dearer one, half back 
   assert.equal(R.St_RefitRefund(R.St_DesignCost(up), R.St_DesignCost(tank), 50), 0);
   assert.equal(R.St_DesignChanges(tank, up), 2, "the engine and the front");
   assert.equal(R.St_RefitSecs(R.St_DesignChanges(tank, up), 10, 2), 14);
+  const painted = [...tank];
+  painted[R.ST_DES_LOOK] = 3;
+  assert.equal(R.St_DesignSame(tank, painted), true, "a look makes no other design");
+  assert.equal(R.St_DesignChanges(tank, painted), 0);
+  assert.equal(R.St_RefitAllowed(tank, painted), true, "a look alone may be fitted");
+  assert.equal(R.St_RefitAllowed(tank, [...tank]), false);
+  const odd = [...tank];
+  odd[R.ST_DES_ARMOUR] = 1;
+  assert.equal(R.St_DesignCheck(odd, 0x3fff, true, false), R.ST_DCHK_PART, "no such armour type yet");
   assert.equal(R.St_RefitAllowed(tank, up), true);
   assert.equal(R.St_RefitAllowed(tank, light), false, "another chassis");
   assert.equal(R.St_RefitAllowed(tank, tank), false, "the same design");

@@ -11,7 +11,8 @@
  * UNITS. Weight in HALF-TONS (a plate's 0.5 t is 1), heat in TENTHS a second, speed in units a second, a share in percent, an engine's
  * power in percent (Standard 100). The research items are st_kits.inc's ST_RES_* numbers, a side's finished ones a mask (bit item).
  *
- * A DESIGN is ST_DES_CELLS integers: chassis, engine, plates front, side, rear, weapons in slots 1 to 3 (ST_WP_*, 0 an empty slot).
+ * A DESIGN is ST_DES_CELLS integers: chassis, engine, plates front, side, rear, weapons in slots 1 to 3 (ST_WP_*, 0 an empty slot), the
+ * defence part, the armour type (0 none, plain plates) and the look (0 the stock model; st_vmod's list): the look is no rule's business.
  * The sheet's numbers are first guesses (8.9: all numbers are first guesses); a change here is a change of the rules sheet.
  *
  * GPLv3, as the rest of the plugins (LICENSE.md).
@@ -64,7 +65,10 @@
 #define ST_DES_SIDE        3    // on each side: they count twice
 #define ST_DES_REAR        4
 #define ST_DES_W1          5    // weapons in slots 1, 2, 3: ST_DES_W1 + slot - 1
-#define ST_DES_CELLS       8
+#define ST_DES_DEFENCE     8    // a defence part, 0 none
+#define ST_DES_ARMOUR      9    // the plates' kind, 0 plain
+#define ST_DES_LOOK        10   // the model it wears, 0 the stock one: never part of the rules
+#define ST_DES_CELLS       11
 
 // The research items this file asks for (st_kits.inc's ST_RES_*, spelled out so this file stands alone).
 #define ST_FRES_ROCKETS    3
@@ -831,7 +835,8 @@ stock bool:St_HasResearch(mask, item)
 #define ST_DCHK_RESEARCH    7    // a part's research is not finished
 #define ST_DCHK_CUSTOM      8    // st_veh_custom 0 and it is not a stock design
 #define ST_DCHK_MAP         9    // a saved design of a chassis the map does not offer (st_veh_allow): shown as unavailable, never deleted
-#define ST_DCHK_COUNT       10
+#define ST_DCHK_PART        10   // no such defence part or armour type
+#define ST_DCHK_COUNT       11
 
 /*
  * Every rule of a design (8.9.1 to 8.9.4, 8.9.8), checked again by the server whatever the menu showed: mask is the side's finished
@@ -853,6 +858,10 @@ stock St_DesignCheck(const d[], mask, bool:custom, bool:isstock)
 		d[ST_DES_W1 + 2]))
 	{
 		return ST_DCHK_SLOT; // the walker is the stock Walker alone: its own arms, no plates, no engine to choose (8.9.4)
+	}
+	if (d[ST_DES_DEFENCE] != 0 || d[ST_DES_ARMOUR] != 0)
+	{
+		return ST_DCHK_PART; // none is built yet: the cells wait for their research
 	}
 	new most = St_ChassisPlates(c);
 	for (new f = ST_DES_FRONT; f <= ST_DES_REAR; f++)
@@ -909,10 +918,10 @@ stock St_DesignCheck(const d[], mask, bool:custom, bool:isstock)
 	return ST_DCHK_OK;
 }
 
-/// Whether two designs are the same, cell for cell.
+/// Whether two designs are the same, their looks apart.
 stock bool:St_DesignSame(const a[], const b[])
 {
-	for (new i = 0; i < ST_DES_CELLS; i++)
+	for (new i = 0; i < ST_DES_LOOK; i++)
 	{
 		if (a[i] != b[i])
 		{
@@ -922,11 +931,11 @@ stock bool:St_DesignSame(const a[], const b[])
 	return true;
 }
 
-/// The parts a refit changes (8.9.9: each changed engine, weapon or facing): 0 for the same design.
+/// The parts a refit changes (8.9.9: each changed engine, weapon or facing): 0 for the same design; the look costs no time.
 stock St_DesignChanges(const a[], const b[])
 {
 	new n = 0;
-	for (new i = ST_DES_ENGINE; i < ST_DES_CELLS; i++)
+	for (new i = ST_DES_ENGINE; i < ST_DES_LOOK; i++)
 	{
 		if (a[i] != b[i])
 		{
@@ -945,7 +954,7 @@ stock St_DesignCopy(d[], const from[])
 	}
 }
 
-/// Writes a design from its parts.
+/// Writes a design from its parts, no defence part, plain plates, the stock look.
 stock St_DesignSet(d[], c, e, front, side, rear, w1, w2, w3)
 {
 	d[ST_DES_CHASSIS] = c;
@@ -956,6 +965,9 @@ stock St_DesignSet(d[], c, e, front, side, rear, w1, w2, w3)
 	d[ST_DES_W1] = w1;
 	d[ST_DES_W1 + 1] = w2;
 	d[ST_DES_W1 + 2] = w3;
+	d[ST_DES_DEFENCE] = 0;
+	d[ST_DES_ARMOUR] = 0;
+	d[ST_DES_LOOK] = 0;
 }
 
 /* ---- the stock designs (8.9.7) ---------------------------------------------------------------------------------------- */
@@ -1354,14 +1366,14 @@ stock St_RefitSecs(changes, base, part)
 	return base + part * n;
 }
 
-/// Whether a vehicle may be refitted to a design: the same chassis, a different design.
+/// Whether a vehicle may be refitted to a design: the same chassis, a different design or look.
 stock bool:St_RefitAllowed(const from[], const to[])
 {
 	if (from[ST_DES_CHASSIS] != to[ST_DES_CHASSIS])
 	{
 		return false;
 	}
-	return !St_DesignSame(from, to);
+	return from[ST_DES_LOOK] != to[ST_DES_LOOK] || !St_DesignSame(from, to);
 }
 
 /* ---- the command truck (8.8) ---------------------------------------------------------------------------------------- */

@@ -955,6 +955,23 @@ guesses.
     commander sees it in full, and can approve it once, or approve it and save it to the library. Each
     player can have st_veh_request_max (1) request waiting.
 
+  * AS BUILT, the designer's window (client.dll h9_vehdes_v2.h, h9_vehdes.cpp; st_factory.amxx): the chassis at the left with their
+    research, in the middle the vehicle's own model with its slots, at the right the parts that fit the slot chosen, under it the plates
+    a facing, the live sums and the server's verdict. A part under research is shown locked with the research's name and unlocks as it
+    is done, the window open. The list of parts is the server's: a new weapon, engine or chassis in include\st_factory.inc shows
+    without a client change. SAVE asks a name in the window; LOAD lists the library. Anyone may open it (.designer, the VEHICLES
+    tab); saving and deleting are the commander's, ordering follows st_factory_who and st_factory_custom_approve. Opened by a refit
+    (.refit, a vehicle's E menu) it starts from the vehicle and offers its chassis alone. A game without the window gets the text menu.
+    The messages are H9StNote ops 10 (a part), 11 (the state), 12 (a library row) and 13 (an answer); a click sends "st_des_do <what>
+    <cells> [name]" and the server checks the whole design again.
+  * A DESIGN is 11 numbers: chassis, engine, plates front, sides and rear, the three slots, defence, armour type, look. The defence and
+    armour columns are 0 today (the parts of the research to come); designs.ini rows of 8 numbers from before are still read.
+  * THE WEAPONS REALLY MOUNT (h9_vehicle_calc.h MountWeapons; the vehicle key "mounts" "<slot 1> <slot 2> <slot 3>", ST_WP_* numbers):
+    the turret fires what the design has in its slots, each with its own round, rate, ammunition, reload and heat, and the crew's HUD,
+    bots and the vehicle's effects use those. 0 is an empty slot, 255 the type's own gun left as it is. A refit swaps them.
+  * THE LOOK is a model of the same type a host offers (st_veh_looks_<type>, docs\strategy\STRATEGY_VEHICLE_MODELS.txt section 10). It
+    is kept with a saved design by its path; a look the host no longer offers falls back to the stock model.
+
 8.9.9 Refits
   * A vehicle parked on a REPAIR AND REFIT DEPOT, or on its factory's pad, can be REFITTED to any design
     of the SAME chassis, from the library or a new one.

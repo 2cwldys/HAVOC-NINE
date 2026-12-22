@@ -1064,6 +1064,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_veh_looks_apc` | (empty) | looks the designer offers for the apc |
+| `st_veh_looks_arty` | (empty) | looks the designer offers for the arty |
+| `st_veh_looks_buggy` | (empty) | looks the designer offers for the buggy |
+| `st_veh_looks_heli` | (empty) | looks the designer offers for the heli |
+| `st_veh_looks_tank` | (empty) | looks the designer offers for the tank |
+| `st_veh_looks_truck` | (empty) | looks the designer offers for the truck |
 | `st_veh_model_apc` | (empty) | the apc's model, both sides |
 | `st_veh_model_apc1` | (empty) | the apc's model, side 1 alone |
 | `st_veh_model_apc2` | (empty) | the apc's model, side 2 alone |

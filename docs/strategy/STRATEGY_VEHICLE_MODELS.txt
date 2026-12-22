@@ -50,7 +50,7 @@ client.dll also holds the same type table (the view's eye, the prediction): the 
 
 st_vmod.amxx runs one function, profile_check, on every model a cvar names, at the map's start. Another plugin can ask the same:
 st_vmodel_check(path, type, wreck, reason, len) in include\st_api.inc (library st_vmod; type is st_vehicles' number 1 tank, 2 apc, 3 truck,
-4 buggy, 5 arty, 6 heli). The designer's "Look" choice is meant to call it. The profile is include\st_vprofile.inc, written from the type table
+4 buggy, 5 arty, 6 heli). The designer's looks (section 10) pass it too. The profile is include\st_vprofile.inc, written from the type table
 by node tools\strategy\gen_vprofile.mjs; node --test tools\strategy fails when the table changed and the include did not.
 
 A hull model is REFUSED when any of these fails, checked in this order:
@@ -292,7 +292,6 @@ Common mistakes, and what shows:
   * The skin and body of a swapped model cannot be set per side by a cvar: mp.dll writes them every frame (SkinOf; CrewBody). A side's colour
     comes from the model's own skin families, so a recoloured model (swapped palettes) is how "other-coloured tanks" are made.
   * The wreck is changed a tenth of a second after mp.dll puts its own on (st_vehicle_destroyed): the stock wreck may show for a frame.
-  * The designer's "Look" choice (a host list of models per chassis offered in the factory) will call st_vmodel_check; it is not built.
 
 
 9. SOUNDS AND SPRITES
@@ -302,3 +301,20 @@ The engine, rev and movement loops of each type are the type table's (h9/vehicle
 sound and the effects' sprites are mp.dll's (s_a: muzzleflash2.spr or muzzle1.spr, laserbeam.spr for the shell's trail, sprites\h9\st_smoke.spr). They
 are files of the game: replacing the file with a same-named one swaps them for every server that ships it. A cvar for them does not exist
 (they are precached by name inside mp.dll); the tracers and trails the plugins add are the ones in STRATEGY.txt 8.12.
+
+
+10. LOOKS THE DESIGNER OFFERS
+------------------------------
+
+st_veh_looks_<type> lists models players may choose in the vehicle designer (LOOK), beside the stock one. Each is checked and precached as
+in section 3 and read from the config files at the map's start as in section 4:
+
+  st_veh_looks_tank  "Winter=models/mymod/tank_winter.mdl; Old iron=models/mymod/tank_old.mdl"
+
+  * 16 looks in all types together, a name of 23 characters, a line of 479. One that fails the check is refused with an [ST VMOD] line in the
+    log and is not offered.
+  * A look changes the model alone: price, weight, box, guns and speed stay the design's. It is the same for both sides, coloured by its own
+    skin families.
+  * A saved design keeps its look by the model's path. When the host takes the look off the list, the design wears the stock model.
+  * A player whose game lacks the file sees the stock model of the type.
+  * The wreck is the type's (st_veh_wreck_<type>).

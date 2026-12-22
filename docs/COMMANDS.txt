@@ -5484,9 +5484,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  .requests / st_requests          (commander) the oldest waiting request,
      one key to approve (2: approve and save his design), 3 deny, 4 the next
  .approve / .deny / st_approve / st_deny   (commander) answer the oldest
- .designer / st_designer          the designer: chassis, engine, plates on
-     each facing, a weapon in each slot, with cost, weight, speed, armour,
-     heat and the server's verdict; 9 orders, requests or saves it
+ .designer / st_designer          the designer's window: a chassis, an engine,
+     plates a facing, a weapon in each slot, a look; order or request it, the
+     commander saves it by name. A game without the window: a text menu of
+     the same parts, with cost, weight, speed, armour, heat and the server's
+     verdict; 9 orders, requests or saves it
+ st_des_do <what> <11 numbers> [name]   sent by the designer's window
+ st_spawn_at <n>                  sent by the respawn screen: respawn at spawn
+     point n, 0 the one nearest the front
+ st_vote_for <user id>            sent by the vote strip: your vote for that
+     candidate, 0 the AI commander
+ st_mutiny_say <1|2>              sent by the vote strip: yes or no to the
+     mutiny open on your side
  st_design_save <name>            (the designer's "save": the commander saves
      its design to the side's library; letters, digits, spaces)
  .refit / st_refit                refit the vehicle you sit in (or stand at),
@@ -8467,6 +8476,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_wreck_heli         ""         the heli's wreck model, both sides
  st_veh_wreck_heli1        ""         the heli's wreck model, side 1 alone
  st_veh_wreck_heli2        ""         the heli's wreck model, side 2 alone
+
+ Models the designer offers as a design's LOOK, beside the stock one:
+ "Name=models/.../a.mdl; Other=models/.../b.mdl" (16 in all)
+ st_veh_looks_tank         ""         looks the designer offers for the tank
+ st_veh_looks_apc          ""         looks the designer offers for the apc
+ st_veh_looks_truck        ""         looks the designer offers for the truck
+ st_veh_looks_buggy        ""         looks the designer offers for the buggy
+ st_veh_looks_arty         ""         looks the designer offers for the arty
+ st_veh_looks_heli         ""         looks the designer offers for the heli
 
  THE VEHICLES' SHOT EFFECTS  (st_vfx.amxx; configs\ts_strategy.cfg;
  docs\STRATEGY.txt 8.12)

@@ -101,6 +101,8 @@ native st_medpack_charges(id, &max = 0);
 #define OP_TIP          5
 #define OP_NOTE         6
 #define OP_CLOSE        7
+#define OP_ZNAMES       15      // H9StNote: the zones' names
+#define NAMES_ROOM      180     // bytes of them in one message
 #define T_ON            1
 #define T_ALERT         2
 #define T_CMDR          4
@@ -385,7 +387,60 @@ public cmd_hello(id)
 	new arg[8];
 	read_argv(1, arg, charsmax(arg));
 	g_proto[id] = clamp(str_to_num(arg), 0, 99);
+	send_zone_names(id);
 	return PLUGIN_HANDLED;
+}
+
+/*
+ * The zones' names for the full map and the Map tab (reTS\cl_dll\h9_fullmap_v2.h): H9StNote op 15, a count, then each zone's letter and its
+ * name as a string; as many messages as they need, each under NAMES_ROOM bytes.
+ */
+send_zone_names(id)
+{
+	static msg;
+	if (!msg)
+	{
+		msg = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
+	}
+	new v[8];
+	h9_uinfo_get(id, "_h9stn", v, charsmax(v));
+	if (msg <= 0 || !active() || str_to_num(v) < 2)
+	{
+		return;
+	}
+	new letters[64], names[64][24], n, room, total = st_zone_count();
+	new Float:origin[3], Float:radius, Float:height, base, start;
+	for (new z = 1; z <= total + 1; z++)
+	{
+		new letter, size;
+		if (z <= total && n < sizeof(letters))
+		{
+			letter = st_zone_info(z, names[n], charsmax(names[]), origin, radius, height, base, start);
+			size = letter ? strlen(names[n]) + 2 : 0;
+		}
+		if (n && (z > total || room + size > NAMES_ROOM || n >= sizeof(letters)))
+		{
+			engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{ 0.0, 0.0, 0.0 }, id);
+			write_byte(OP_ZNAMES);
+			write_byte(n);
+			for (new i = 0; i < n; i++)
+			{
+				write_byte(letters[i]);
+				write_string(names[i]);
+			}
+			message_end();
+			if (letter)
+			{
+				copy(names[0], charsmax(names[]), names[n]);
+			}
+			n = room = 0;
+		}
+		if (letter)
+		{
+			letters[n++] = letter;
+			room += size;
+		}
+	}
 }
 
 /*

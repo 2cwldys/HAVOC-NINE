@@ -537,10 +537,10 @@ spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
 	return ent;
 }
 
-/// The design string: words, "key value" (plates takes three values), each handed to reTS as a key.
+/// The design string: words, "key value" (plates and mounts take three values), each handed to reTS as a key.
 apply_design(ent, const classname[], const design[])
 {
-	new rest[160], left[160], key[16], value[48];
+	new rest[256], left[256], key[16], value[48];
 	copy(rest, charsmax(rest), design);
 	trim(rest);
 	while (rest[0])
@@ -551,7 +551,7 @@ apply_design(ent, const classname[], const design[])
 		{
 			break;
 		}
-		new parts = equali(key, "plates") ? 3 : 1;
+		new parts = (equali(key, "plates") || equali(key, "mounts")) ? 3 : 1;
 		value[0] = 0;
 		for (new i = 0; i < parts && rest[0]; i++)
 		{
@@ -565,7 +565,8 @@ apply_design(ent, const classname[], const design[])
 			add(value, charsmax(value), word);
 		}
 		if (equali(key, "hull") || equali(key, "plates") || equali(key, "power") || equali(key, "weight") || equali(key, "maxweight") ||
-			equali(key, "top") || equali(key, "design") || equali(key, "heatout") || equali(key, "stall") || equali(key, "throttle"))
+			equali(key, "top") || equali(key, "design") || equali(key, "heatout") || equali(key, "stall") || equali(key, "throttle") ||
+			equali(key, "mounts"))
 		{
 			kv_set(ent, classname, key, value);
 		}
@@ -581,7 +582,7 @@ public nat_spawn(plugin, params)
 	{
 		return 0;
 	}
-	new name[24], design[160], Float:origin[3];
+	new name[24], design[256], Float:origin[3];
 	get_string(1, name, charsmax(name));
 	get_array_f(3, origin, 3);
 	if (params >= 5)

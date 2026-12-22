@@ -797,6 +797,12 @@ native st_vehicle_rearm(ent, Float:share);
  */
 native st_vmodel_check(const path[], type, bool:wreck, reason[], len);
 
+/** The n-th look the designer offers (from 1; st_veh_looks_<type>, read while the map loads): its type (as above), name and model. 0: no more. */
+native st_vmodel_look(n, &type, name[], nlen, path[], plen);
+
+/** Puts the n-th look on a vehicle of its type; its box, guns and seats stay. 1 when it wears it. */
+native st_vmodel_put(ent, n);
+
 /**
  * A design as the server sees it for this player's side (st_factory.amxx): design is the d[ST_DES_CELLS] the St_Design* stocks of
  * <st_factory> take. cost: its price with the map's multipliers (st_veh_cost_*); secs: its build time; refit: the difference to pay

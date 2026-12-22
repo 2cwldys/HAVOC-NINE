@@ -167,8 +167,9 @@ opens the factory: the queue with progress, the oldest player request (approve o
  * REQUESTS. A player's .request <design> reaches you as a menu (1 approve, 2 approve and save a player's own design, 3 deny,
    4 next) or a line on your screen; .requests, .approve and .deny answer the oldest. Approving pays from the pool. A
    requested vehicle is reserved for the requester for 30 seconds. A request lapses after 120 seconds.
- * DESIGNS. The designer (a text menu today) sets chassis, engine, armour plates per facing and weapons, and shows cost, weight
-   against the maximum, top speed, hull, armour and heat. You save up to 16 designs per side; they are kept on the server
+ * DESIGNS. The designer (.designer) sets chassis, engine, armour plates per facing, a weapon in each slot and the vehicle's look, and
+   shows cost, weight against the maximum, top speed, hull, armour and heat. Parts still under research are shown locked with the
+   research's name. The vehicle is built with the weapons you put in. You save up to 16 designs per side; they are kept on the server
    between matches. Details and the parts tables are in STRATEGY_VEHICLES.txt.
  * REFITS. A stopped vehicle parked on a depot or a factory pad can be refitted to another design of the same chassis
    (.refit). A dearer design is a request you approve; a cheaper one starts at once and gives back half the difference. A refit

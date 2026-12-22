@@ -27,6 +27,13 @@
  * The muzzle, seat and effect points are NOT read from the model: they are the type table's, in the model's space (reTS
  * export-weapons/strategy/vehicles/<type>/source/rig.json), so a model that puts them elsewhere shows the effects off its guns.
  *
+ * LOOKS. Models the vehicle designer offers beside the type's own (LOOK, STRATEGY.txt 8.9): a line a type,
+ *
+ *   st_veh_looks_<type>      "Name=models/.../a.mdl; Other name=models/.../b.mdl"      (VM_LOOKS in all, a name of 23 characters)
+ *
+ * read, checked and precached as above: one that does not fit is refused with a line in the log and is not offered. st_factory asks for the
+ * list and puts a design's look on its vehicle (st_vmodel_look, st_vmodel_put).
+ *
  * ONLY IN STRATEGY: nothing is read, precached or hooked off an h9_st_ map.
  *
  * Written to the same rules as ts_matchmode.sma: ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt).
@@ -36,6 +43,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <st_api>
+#include <h9_uinfo>
 #include <st_vprofile>
 
 #define PLUGIN  "ST Vehicle Models"
@@ -45,6 +53,9 @@
 #define VM_TYPES    6       // st_vehicles' types 1..6: tank apc truck buggy arty heli
 #define VM_MAX      24      // models named at the map's start
 #define VM_PATH     96
+#define VM_LOOKS    16      // looks offered in all
+#define VM_TASK     74210
+#define VM_LINE     480     // a looks line
 
 new const g_suffix[3][] = { "", "1", "2" };
 new const g_type_key[VM_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli" };
@@ -57,8 +68,12 @@ new const g_need_skin[VM_TYPES + 1] = { 0, 30, 10, 10, 10, 10, 10 };   // skin f
 new g_on;
 // the config files' model lines (globals: too big for the plugin's stack, which overran and took the server down)
 new g_line_names[64][48], g_line_values[64][VM_PATH];
+new g_look_line[VM_TYPES + 1][VM_LINE];   // st_veh_looks_<type> as the config files have it
+new g_look_n;
+new g_look_type[VM_LOOKS], g_look_name[VM_LOOKS][24], g_look_path[VM_LOOKS][VM_PATH];
 new g_ok_n;
 new g_ok_path[VM_MAX][VM_PATH];       // the models that passed and were precached
+new g_ok_type[VM_MAX];                 // the type of a hull, 0 a wreck
 new g_cv_model[VM_TYPES + 1][3];      // st_veh_model_<type>, ...1, ...2
 new g_cv_wreck[VM_TYPES + 1][3];
 
@@ -97,6 +112,65 @@ public plugin_precache()
 		}
 		check_and_precache(key, value, type, wreck);
 	}
+	for (new t = 1; t <= VM_TYPES; t++)
+	{
+		read_looks(t);
+	}
+}
+
+/// The looks of a type's line, each checked and precached; one that does not fit is not offered.
+read_looks(type)
+{
+	new key[48], one[128], left[VM_LINE], rest[VM_LINE], name[24], path[VM_PATH];
+	formatex(key, charsmax(key), "st_veh_looks_%s", g_type_key[type]);
+	copy(rest, charsmax(rest), g_look_line[type]);
+	while (rest[0])
+	{
+		copy(left, charsmax(left), rest);
+		strtok(left, one, charsmax(one), rest, charsmax(rest), ';', 1);
+		trim(one);
+		if (!one[0])
+		{
+			continue;
+		}
+		name[0] = 0;
+		path[0] = 0;
+		strtok(one, name, charsmax(name), path, charsmax(path), '=', 1);
+		trim(name);
+		trim(path);
+		if (!name[0] || !path[0])
+		{
+			server_print("[ST VMOD] %s: ^"%s^" is not Name=models/.../x.mdl; ignored", key, one);
+			continue;
+		}
+		if (g_look_n >= VM_LOOKS)
+		{
+			server_print("[ST VMOD] %s: %d looks at most; %s ignored", key, VM_LOOKS, name);
+			return;
+		}
+		check_and_precache(key, path, type, false);
+		if (!listed(path))
+		{
+			continue;
+		}
+		g_look_type[g_look_n] = type;
+		copy(g_look_name[g_look_n], charsmax(g_look_name[]), name);
+		copy(g_look_path[g_look_n], charsmax(g_look_path[]), path);
+		g_look_n++;
+	}
+}
+
+/// Whether a model passed the checks and was precached.
+bool:listed(const path[])
+{
+	for (new i = 0; i < g_ok_n; i++)
+	{
+		if (equali(g_ok_path[i], path))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 /// The type a cvar's name carries ("st_veh_model_tank2" -> 1), 0 for none.
@@ -130,7 +204,8 @@ scan_file(const path[], bool:valve, names[][], values[][], n)
 	{
 		return n;
 	}
-	new line[200], key[48], value[VM_PATH];
+	static line[VM_LINE + 64], value[VM_LINE];   // too big for the stack
+	new key[48];
 	while (!feof(f))
 	{
 		fgets(f, line, charsmax(line));
@@ -142,6 +217,17 @@ scan_file(const path[], bool:valve, names[][], values[][], n)
 		key[0] = 0;
 		value[0] = 0;
 		parse(line, key, charsmax(key), value, charsmax(value));
+		if (equali(key, "st_veh_looks_", 13))
+		{
+			for (new t = 1; t <= VM_TYPES; t++)
+			{
+				if (equali(key[13], g_type_key[t]))
+				{
+					copy(g_look_line[t], charsmax(g_look_line[]), value);
+				}
+			}
+			continue;
+		}
 		if (!equali(key, "st_veh_model_", 13) && !equali(key, "st_veh_wreck_", 13))
 		{
 			continue;
@@ -341,6 +427,41 @@ public plugin_natives()
 {
 	register_library("st_vmod");
 	register_native("st_vmodel_check", "nat_vmodel_check");
+	register_native("st_vmodel_look", "nat_vmodel_look");
+	register_native("st_vmodel_put", "nat_vmodel_put");
+}
+
+/// st_vmodel_look(n, &type, name[], nlen, path[], plen): the n-th look offered (from 1); 0 when there is none.
+public nat_vmodel_look(plugin, params)
+{
+	new n = get_param(1) - 1;
+	if (n < 0 || n >= g_look_n)
+	{
+		return 0;
+	}
+	set_param_byref(2, g_look_type[n]);
+	set_string(3, g_look_name[n], get_param(4));
+	set_string(5, g_look_path[n], get_param(6));
+	return 1;
+}
+
+/// st_vmodel_put(ent, n): the n-th look on a vehicle of its type, its box kept. 1 when it wears it.
+public nat_vmodel_put(plugin, params)
+{
+	new ent = get_param(1), n = get_param(2) - 1;
+	if (!g_on || n < 0 || n >= g_look_n || ent < 1 || !pev_valid(ent) || pev(ent, pev_iuser3))
+	{
+		return 0;
+	}
+	new cls[24], mine[24];
+	pev(ent, pev_classname, cls, charsmax(cls));
+	formatex(mine, charsmax(mine), "h9_veh_%s", g_type_key[g_look_type[n]]);
+	if (!equal(cls, mine))
+	{
+		return 0;
+	}
+	set_model_keep_box(ent, g_look_path[n]);
+	return 1;
 }
 
 check_and_precache(const key[], const path[], type, bool:wreck)
@@ -364,6 +485,7 @@ check_and_precache(const key[], const path[], type, bool:wreck)
 		return;
 	}
 	precache_model(path);
+	g_ok_type[g_ok_n] = wreck ? 0 : type;
 	copy(g_ok_path[g_ok_n], VM_PATH - 1, path);
 	g_ok_n++;
 	server_print("[ST VMOD] %s ^"%s^": fits the %s%s, precached%s%s", key, path, g_type_key[type], wreck ? "'s wreck" : "", why[0] ? "; " : "", why);
@@ -381,6 +503,48 @@ public plugin_init()
 			g_cv_model[t][s] = register_cvar(name, "");
 			formatex(name, charsmax(name), "st_veh_wreck_%s%s", g_type_key[t], g_suffix[s]);
 			g_cv_wreck[t][s] = register_cvar(name, "");
+		}
+		formatex(name, charsmax(name), "st_veh_looks_%s", g_type_key[t]);
+		register_cvar(name, "");   // read from the files while the map loads (read_looks): the cvar is there so the config's line is known
+	}
+}
+
+/// A joining player's game is told whose models these are (its tracks, exhaust and dust go by the type; h9_vehdes.h LookType).
+public client_putinserver(id)
+{
+	if (g_on && g_ok_n && !is_user_bot(id))
+	{
+		remove_task(id + VM_TASK);
+		set_task(5.0, "tell_types", id + VM_TASK);
+	}
+}
+
+public tell_types(taskid)
+{
+	new id = taskid - VM_TASK, info[4];
+	if (!is_user_connected(id))
+	{
+		return;
+	}
+	h9_uinfo_get(id, "_h9stn", info, charsmax(info));
+	if (info[0] < '2' || info[0] > '9')
+	{
+		return;
+	}
+	new msg = engfunc(EngFunc_RegUserMsg, "H9StNote", -1);
+	for (new i = 0; i < g_ok_n; i++)
+	{
+		if (g_ok_type[i])
+		{
+			engfunc(EngFunc_MessageBegin, MSG_ONE, msg, Float:{0.0, 0.0, 0.0}, id);
+			write_byte(10);    // a part (st_factory.sma DZ_PART), group look, 255: its type alone
+			write_byte(5);
+			write_byte(255);
+			write_byte(0);
+			write_byte(g_ok_type[i]);
+			write_string("");
+			write_string(g_ok_path[i]);
+			message_end();
 		}
 	}
 }
@@ -401,15 +565,12 @@ want(type, side, bool:wreck, out[], len)
 	}
 }
 
-/// Whether a model passed the checks and was precached.
+/// Whether a model may be put on now; a line in the log when not.
 bool:usable(const path[], const key[])
 {
-	for (new i = 0; i < g_ok_n; i++)
+	if (listed(path))
 	{
-		if (equali(g_ok_path[i], path))
-		{
-			return true;
-		}
+		return true;
 	}
 	server_print("[ST VMOD] %s ^"%s^" was not named, valid, in configs\ts_strategy.cfg or the map's mapconfig when the map loaded: it needs a map change; the stock model stays", key, path);
 	return false;

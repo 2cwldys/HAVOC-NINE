@@ -245,6 +245,8 @@ OVERRIDES = {
 # Descriptions kept from the reviewed CVARS.md where the sources give only a fragment or a sentence shared by
 # several cvars. Used as they stand, not cut to one sentence.
 OVERRIDES.update({
+    'st_tank_blast': "how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\\STRATEGY.txt 8.12)",
+    'h9_heli_fence': "1: a Strategy helicopter is held inside the players' clip round the map (docs\\STRATEGY.txt 8.11.2); 0: it flies on past it",
     'h9_heli_ceiling': "the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\\STRATEGY.txt 8.11)",
     'cl_h9_heli_chase': "Strategy's helicopter: 1 your view from behind it, 0 from your seat's eye (R in a helicopter switches it).",
     'h9_veh_pilot_debug': "1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console",
@@ -488,7 +490,7 @@ def module_cvars():
     rows = {}
     # h9_* names, the race mode's mp_* ones, reTS's two team switches and mp_flashlight (Half-Life's name; TS 3.0 has no such cvar,
     # reTS adds it for the F key). TS's own mp_* cvars are not ours and are not listed
-    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate|mp_flashlight)"\s*,\s*"([^"]*)"')
+    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|st_[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate|mp_flashlight)"\s*,\s*"([^"]*)"')
     for path in tracked("reTS/dlls/*.cpp", "reTS/dlls/*.h"):
         source = text_of(path)
         for m in server.finditer(source):
@@ -554,7 +556,8 @@ _CHASSIS = ("buggy", "apc", "light", "tank", "heavy", "artillery", "walker", "tr
 FAMILIES = {
     "st_factory": [(["st_veh_cost_" + k for k in _CHASSIS], "1.0"), (["st_veh_max_" + k for k in _CHASSIS], "0")],
     "st_vmod": [(["st_veh_%s_%s%s" % (k, t, side) for t in ("tank", "apc", "truck", "buggy", "arty", "heli")
-                  for k in ("model", "wreck") for side in ("", "1", "2")], "")],
+                  for k in ("model", "wreck") for side in ("", "1", "2")] +
+                 ["st_veh_looks_" + t for t in ("tank", "apc", "truck", "buggy", "arty", "heli")], "")],
 }
 
 
