@@ -269,7 +269,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The new commander can raze whatever the old one placed, at the normal refund (3.4).
 
 3.8 The AI COMMANDER (st_aicmdr.amxx; the owner, 2026-12-21)
-    STATUS 2026-12-21: written, compiled and rule-tested, NOT YET RUN LIVE and not installed (no line in plugins.ini, no .amxx).
+    STATUS 2026-12-21: rule-tested and run in short AI against AI matches with 14 and 30 bots; NOT installed (no line in plugins.ini, no
+    .amxx). Not seen live yet: a win, a gunner in the seat, a vehicle's attack, 63 bots, and what is marked (not run) below.
     While st_aicmdr.amxx is not loaded the AI stands in no vote and takes no chair, whatever st_ai_commander says.
   * WHO CHOOSES IT. st_ai_commander 1 (the default): it is a candidate in every vote (2.2, 3.7), it takes the chair when nobody stood
     and nobody voted, and it commands a side with no human. 2: only when it is voted for or brought in. 0: never. Any human of the
@@ -291,11 +292,14 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be
-    repaired. Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
+    repaired. A new one waits at the base up to 75 s for a bot at its gun (not run). Players' requests are granted when the pool can pay beside a building it needs badly; a refit asked for is turned down.
   * THE WAR. A third of the bots stay free (their own plan builds, clears, captures and guards); some build, some crew, some are a reserve
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
     come. A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
-    truck once it is ahead (st_ai_aggression makes that earlier). The Lance is fired at a building under attack or a crowd it sees.
+    truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, sentries and posts
+    last, as they count for the win too; with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
+  * THE WALK. A soldier goes in a straight line, so it is sent along the drive net only as far as a low hull reaches unhindered, round walls
+    and through gates (not run); one that still hangs is walked back and round.
   * THE TRUCK is packed up and driven to a zone of its own only while it is being lost to more enemies than it has men there. A truck it
     finds packed up is driven to the base's spot (or where a human sent it from) and deployed.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every

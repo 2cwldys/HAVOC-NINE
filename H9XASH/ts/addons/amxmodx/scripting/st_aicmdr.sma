@@ -61,6 +61,7 @@
 #define SA_NEAR     900.0          // at the rally point
 #define SA_THREAT   1800.0         // an enemy this near a thing of ours threatens it
 #define SA_PROBES   3              // places tried a job
+#define SA_HOME     4500.0         // this near the truck a vehicle is still at the base
 #define SA_ORDERS   16             // orders given a job, at the most
 
 // the way fields
@@ -185,6 +186,7 @@ new Float:g_say[3];
 new bool:g_hints_off[ST_SLOTS], Float:g_hint_at[ST_SLOTS], g_hint_last[ST_SLOTS];
 new g_mkind[3][3], Float:g_mat[3][3][3];
 new g_cworst[SA_JOBS + 2], g_csum[SA_JOBS + 2], g_ccount[SA_JOBS + 2];   // cost_note's
+new Float:g_farok[3];              // from when one builder may be sent far away again
 new g_hung[3];                      // men walked back from a corner they hung on
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
@@ -520,27 +522,91 @@ field_next(f, n)
 	return 0;
 }
 
-/// Where a walk of about reach units from a place toward a field's goal gets to: false without a way. last: the goal is within it.
-bool:field_leg(f, const Float:from[3], Float:reach, Float:out[3], &bool:last)
+/// Whether a man walks straight from one place to another (both a standing player's origin): a low hull at the height of the chest, so that
+/// steps and stones do not count; people, soldiers and vehicles in the way do not either. e: the one who walks.
+bool:walk_clear(e, const Float:from[3], const Float:to[3])
+{
+	new Float:a[3], Float:z[3], tr = create_tr2(), Float:part;
+	a = from;
+	z = to;
+	a[2] += 14.0;
+	z[2] += 14.0;
+	engfunc(EngFunc_TraceHull, a, z, DONT_IGNORE_MONSTERS, HULL_HEAD, e, tr);
+	get_tr2(tr, TR_flFraction, part);
+	new hit = get_tr2(tr, TR_pHit);
+	free_tr2(tr);
+	if (part >= 0.99)
+	{
+		return true;
+	}
+	if (hit > 0 && hit <= g_maxplayers)
+	{
+		return true;
+	}
+	return hit > 0 && pev_valid(hit) && ((pev(hit, pev_flags) & FL_MONSTER) || st_vehicle_of(hit) > 0);
+}
+
+/// The net's point a walk begins at: of the nearest few the nearest one that can be walked to straight, else the nearest.
+node_from(e, const Float:from[3])
+{
+	new c = cell_of(from[0], from[1]), cx = c % SA_GRID, cy = c / SA_GRID, near[6], Float:nd[6], cnt = 0;
+	for (new y = max(cy - 1, 0); y <= min(cy + 1, SA_GRID - 1); y++)
+	{
+		for (new x = max(cx - 1, 0); x <= min(cx + 1, SA_GRID - 1); x++)
+		{
+			for (new n = g_ghead[y * SA_GRID + x]; n; n = g_gnext[n])
+			{
+				new Float:dx = g_nx[n] - from[0], Float:dy = g_ny[n] - from[1], Float:dz = floatabs(g_nz[n] - from[2]);
+				new Float:d = dx * dx + dy * dy + (dz > 200.0 ? dz * dz * 4.0 : 0.0), i = cnt < 6 ? cnt++ : 5;
+				if (i == 5 && cnt == 6 && near[5] && d >= nd[5])
+				{
+					continue;
+				}
+				while (i > 0 && nd[i - 1] > d)
+				{
+					near[i] = near[i - 1];
+					nd[i] = nd[i - 1];
+					i--;
+				}
+				near[i] = n;
+				nd[i] = d;
+			}
+		}
+	}
+	new Float:at[3];
+	for (new i = 0; i < cnt; i++)
+	{
+		node_at(near[i], at);
+		if (walk_clear(e, from, at))
+		{
+			return near[i];
+		}
+	}
+	return cnt ? near[0] : node_near(from);
+}
+
+/// Where a walk of about reach units from a place toward a field's goal gets to: false without a way. last: the goal is within it. With e (who
+/// walks) the leg ends at the last point that can be walked to straight: a soldier goes in a straight line and does not find a gate by itself.
+bool:field_leg(f, const Float:from[3], Float:reach, Float:out[3], &bool:last, e = 0)
 {
 	last = false;
 	if (!g_fready[f])
 	{
 		return false;
 	}
-	new n = node_near(from);
+	new n = e ? node_from(e, from) : node_near(from);
 	if (!n || g_field[f][n] < 0)
 	{
 		return false;
 	}
-	new Float:at[3];
+	new Float:at[3], hidden = 0;
 	node_at(n, out);
 	for (new i = 0; i < 40; i++)
 	{
 		new m = field_next(f, n);
 		if (!m)
 		{
-			last = true;
+			last = hidden == 0;
 			return true;
 		}
 		node_at(m, at);
@@ -548,8 +614,17 @@ bool:field_leg(f, const Float:from[3], Float:reach, Float:out[3], &bool:last)
 		{
 			return true;
 		}
-		out = at;
 		n = m;
+		if (e && !walk_clear(e, from, at))
+		{
+			if (++hidden >= 3)
+			{
+				return true;   // round a corner: this leg ends before it
+			}
+			continue;
+		}
+		hidden = 0;
+		out = at;
 	}
 	return true;
 }
@@ -751,6 +826,7 @@ side_begin(side)
 		g_count[side][i] = 0;
 	}
 	g_hung[side] = 0;
+	g_farok[side] = 0.0;
 	st_mark_clear(side);   // a human's old marks would draw the artillery's fire
 	ailog(side, "the AI commands: %d credits, net %d points %d links", st_pool_get(side), g_nn, g_nl);
 }
@@ -1169,6 +1245,16 @@ choose_want(side, Float:now)
 	g_wscore[side] = bs;
 }
 
+/// Forgets the last look over the nodes: none counts as free until the next one is through.
+node_again(side)
+{
+	g_nnow[side] = 0;
+	g_nbest[side] = 0;
+	g_ncur[side] = 0;
+	g_nfree[side] = 0;
+	g_nbestd[side] = 0.0;
+}
+
 /// Looks over the map's nodes, a few a job: how many it could put a refinery on now, and the best of them.
 node_scan(side)
 {
@@ -1236,6 +1322,10 @@ bool:place_try(side, const Float:at[3], Float:yaw)
 		{
 			g_wblock[side][w] = get_gametime() + 15.0;
 		}
+		else if (w == ST_AIW_REFINERY)
+		{
+			node_again(side);   // that node is taken: the next want waits for a new look
+		}
 		g_want[side] = 0;
 		g_wspot[side] = false;
 		return true;
@@ -1275,7 +1365,11 @@ place_job(side, Float:now)
 		new Float:at[3], Float:yaw;
 		if (++g_wtry[side] > 120 || !candidate(side, w, g_wtry[side], at, yaw))
 		{
-			g_wblock[side][w] = now + 45.0;
+			g_wblock[side][w] = now + (w == ST_AIW_REFINERY ? 10.0 : 45.0);
+			if (w == ST_AIW_REFINERY)
+			{
+				node_again(side);
+			}
 			g_count[side][7]++;
 			ailog(side, "finds no place for a %s (%d tries): something else first", g_kname[w], g_wtry[side]);
 			g_want[side] = 0;
@@ -1757,7 +1851,7 @@ vehicle_job(side, Float:now)
 				{
 					pev(e, pev_origin, o);
 				}
-				if (e && flat(o, at) < 3000.0 && st_unit_order(e, ST_ORDER_BOARD, at, ent) == ST_ORDER_GIVEN)
+				if (e && flat(o, at) < (flat(at, g_hpos[side]) < SA_HOME ? 6000.0 : 3000.0) && st_unit_order(e, ST_ORDER_BOARD, at, ent) == ST_ORDER_GIVEN)
 				{
 					set_role(e, SA_R_GUN, ent);
 				}
@@ -1920,7 +2014,7 @@ steps_from_ours(side, const Float:at[3])
 
 op_pick(side)
 {
-	new foe = 3 - side, best = 0, bs = 0;
+	new foe = 3 - side, best = 0, bs = -9999;   // however poor, the best there is: a side that waits never wins
 	new aggr = aggression(), zones = min(st_zone_count(), ST_MAX_ZONES), theirs = 0;
 	for (new z = 1; z <= zones; z++)
 	{
@@ -1976,10 +2070,13 @@ op_pick(side)
 	for (new b = 1; b <= most; b++)
 	{
 		new bside, ent, kind, bool:alive, bool:ready;
-		if (!st_building_info(b, bside, ent, kind, alive, ready) || !alive || bside != foe || !pev_valid(ent) || !st_side_knows_building(side, b)
-			|| kind == ST_BLD_SENTRY || kind == ST_BLD_PAD)
+		if (!st_building_info(b, bside, ent, kind, alive, ready) || !alive || bside != foe || !pev_valid(ent))
 		{
 			continue;
+		}
+		if (!st_side_knows_building(side, b) && g_zown[side] < zones)
+		{
+			continue;   // with every zone its own there is nowhere left to hide a building
 		}
 		known++;
 		new Float:at[3], worth = 60, name[40];
@@ -2005,6 +2102,11 @@ op_pick(side)
 			{
 				worth = 110;
 				copy(name, charsmax(name), "the enemy Research Lab");
+			}
+			case ST_BLD_SENTRY, ST_BLD_PAD:
+			{
+				worth = 10;   // they count for the win as every building does: last
+				copy(name, charsmax(name), "an enemy post");
 			}
 			default:
 			{
@@ -2454,9 +2556,9 @@ role_job(side, Float:now)
 				new Float:o[3];
 				pev(e, pev_origin, o);
 				new Float:d = flat(o, fo);
-				if (d > 14000.0)
+				if (d > 14000.0 && (at_it || now < g_farok[side]))
 				{
-					continue;   // a walk of minutes: one who comes nearer does it
+					continue;   // a walk of minutes: one who comes nearer does it, or a single one now and then
 				}
 				if (best < 0 || d < bd)
 				{
@@ -2473,6 +2575,11 @@ role_job(side, Float:now)
 				freeb--;
 			}
 			set_role(movable[best], SA_R_BUILD, fr);
+			if (bd > 14000.0)
+			{
+				g_farok[side] = now + 60.0;
+				g_rat[movable[best]] = now + 120.0;   // time for the walk
+			}
 			movable[best] = 0;
 			at_it++;
 			builders++;
@@ -2594,6 +2701,15 @@ unit_side(e)
 	return st_unit_info(e, s, order, pt, groups) ? clamp(s, 0, 2) : 0;
 }
 
+/// Where a unit stands, as a standing player's origin (a soldier's own origin may be at its feet).
+walk_origin(e, Float:o[3])
+{
+	pev(e, pev_origin, o);
+	new Float:low[3];
+	pev(e, pev_absmin, low);
+	o[2] = low[2] + 37.0;
+}
+
 /// Sends a unit to a place (kind, target as st_unit_order's); a soldier with a long way goes leg by leg down field f. true: an order went out.
 bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 {
@@ -2603,18 +2719,18 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 	if (e > g_maxplayers && g_role[e] != SA_R_DRIVE)
 	{
 		new Float:o[3], bool:last;
-		pev(e, pev_origin, o);
+		walk_origin(e, o);
 		// near home in short legs too: a base has walls and one gate, and a long leg ends at the wall
 		new hs = unit_side(e), Float:leg = (get_gametime() < g_sshort[e] || flat(o, g_hpos[hs]) < 3200.0) ? 1000.0 : SA_LEG;
-		if (flat(o, at) > leg)
+		if (flat(o, at) > leg || (flat(o, at) > (kind == ST_ORDER_ATTACK ? 1300.0 : 500.0) && g_fready[f] && !walk_clear(e, o, at)))
 		{
 			// a leg under way is walked to its end before the next
 			new s, order, Float:pt[3], groups;
-			if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACKMOVE && g_rarg[e] == f + 1 && flat(o, pt) > (leg < SA_LEG ? 250.0 : 500.0) && flat(o, pt) < leg + 900.0)
+			if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACKMOVE && g_rarg[e] == f + 1 && flat(o, pt) > (leg < SA_LEG || flat(o, at) < SA_LEG ? 200.0 : 500.0) && flat(o, pt) < leg + 900.0)
 			{
 				return false;
 			}
-			if (field_leg(f, o, leg, to, last) && !last)
+			if (field_leg(f, o, leg, to, last, e) && !last)
 			{
 				want = ST_ORDER_ATTACKMOVE;
 				aim = 0;
@@ -2623,7 +2739,7 @@ bool:send(e, kind, const Float:at[3], target, f, Float:slack = 250.0)
 			else if (!last)
 			{
 				// no way known: the straight line's next stretch
-				new Float:k = leg / flat(o, at);
+				new Float:k = floatmin(leg / flat(o, at), 1.0);
 				for (new i = 0; i < 3; i++)
 				{
 					to[i] = o[i] + (at[i] - o[i]) * k;
@@ -2728,7 +2844,7 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 	{
 		spread(home, 6 + i % 18, 110.0, to);
 	}
-	else if (!field_leg(SA_F_BASE + side - 1, o, 1500.0, to, last))
+	else if (!field_leg(SA_F_BASE + side - 1, o, 1500.0, to, last, e))
 	{
 		return false;
 	}
@@ -2899,6 +3015,14 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	if (!(crew & 2) && gunner && now - g_rat[gunner] < 45.0)
 	{
 		return false;   // it waits for its gunner
+	}
+	if (!(crew & 2) && type != ST_VEH_ARTY && now - g_vsince[h] < 75.0 && pev_valid(veh))
+	{
+		pev(veh, pev_origin, at);
+		if (flat(at, home) < SA_HOME)
+		{
+			return false;   // new and still at the base: the next wave brings a bot for the gun
+		}
 	}
 	new f = SA_F_OP + side - 1;
 	if (g_rop[e] != g_oser[side] || g_op[side] == ST_AIO_NONE)

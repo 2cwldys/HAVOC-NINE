@@ -295,8 +295,13 @@ umpire_ghost(id)
 public fw_frame()
 {
 	new Float:t = get_gametime();
-	static real;
+	static real, was_alive, was_ents;
 	new now = tickcount();   // thousandths
+	new living, ents = engfunc(EngFunc_NumberOfEntities);
+	for (new p = 1; p <= get_maxplayers(); p++)
+	{
+		living += is_user_alive(p) ? 1 : 0;
+	}
 	if (g_flast > 0.0 && t > g_flast)
 	{
 		new Float:d = float(now - real);
@@ -312,10 +317,19 @@ public fw_frame()
 			{
 				g_slow++;
 			}
+			if (d > 80.0 && g_state == TT_PLAY)
+			{
+				// what came or went in that frame: a wave, soldiers, a vehicle. The clock is for a look at the other logs
+				new clock[12];
+				get_time("%H:%M:%S", clock, charsmax(clock));
+				say_all("slow frame: %.0f ms at %s, players alive %d (change %d), entities %d (change %d)", d, clock, living, living - was_alive, ents, ents - was_ents);
+			}
 		}
 	}
 	g_flast = t;
 	real = now;
+	was_alive = living;
+	was_ents = ents;
 	for (new s = 1; s <= 2; s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
