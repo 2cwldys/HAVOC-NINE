@@ -41,6 +41,7 @@
 #include <st_api>
 #include <st_menu>
 #include <st_lance>
+#include <st_side>
 
 #define PLUGIN  "ST Lance"
 #define VERSION "0.1"
@@ -111,26 +112,26 @@ new Float:g_told_at[SL_SLOTS];   // the last centre line of the warning a game w
 new g_state_sig[SL_SLOTS];       // the STATE he was last sent
 
 // per side: the strike under way
-new bool:g_busy[3];
-new g_id[3];                     // its message id (1, 2)
-new g_by[3];                     // the commander who fired it
-new g_ent[3];                    // the info_target at the mark: the sounds' source and the beams' inflictor
-new Float:g_mark[3][3];
-new g_ring[3], g_radius[3], g_blast[3], g_n[3], g_seed[3], g_next[3], g_spread_ms[3];
-new Float:g_damage[3];
-new Float:g_fire_at[3];          // when the first beam lands (the warning's end)
-new Float:g_alarm_at[3];
-new bool:g_charged[3];
-new Float:g_ring_at[3];          // the next fallback ring
-new Float:g_end_at[3];
-new Float:g_cool_until[3];
-new bool:g_ready_told[3];
+new bool:g_busy[ST_SIDES + 1];
+new g_id[ST_SIDES + 1];                     // its message id (1, 2)
+new g_by[ST_SIDES + 1];                     // the commander who fired it
+new g_ent[ST_SIDES + 1];                    // the info_target at the mark: the sounds' source and the beams' inflictor
+new Float:g_mark[ST_SIDES + 1][3];
+new g_ring[ST_SIDES + 1], g_radius[ST_SIDES + 1], g_blast[ST_SIDES + 1], g_n[ST_SIDES + 1], g_seed[ST_SIDES + 1], g_next[ST_SIDES + 1], g_spread_ms[ST_SIDES + 1];
+new Float:g_damage[ST_SIDES + 1];
+new Float:g_fire_at[ST_SIDES + 1];          // when the first beam lands (the warning's end)
+new Float:g_alarm_at[ST_SIDES + 1];
+new bool:g_charged[ST_SIDES + 1];
+new Float:g_ring_at[ST_SIDES + 1];          // the next fallback ring
+new Float:g_end_at[ST_SIDES + 1];
+new Float:g_cool_until[ST_SIDES + 1];
+new bool:g_ready_told[ST_SIDES + 1];
 // the units walked out of the ring, and what they were doing
-new g_flee_n[3];
-new g_flee_unit[3][SL_FLEE_MAX];
-new g_flee_order[3][SL_FLEE_MAX];
-new Float:g_flee_pt[3][SL_FLEE_MAX][3];
-new Float:g_flee_to[3][SL_FLEE_MAX][3];
+new g_flee_n[ST_SIDES + 1];
+new g_flee_unit[ST_SIDES + 1][SL_FLEE_MAX];
+new g_flee_order[ST_SIDES + 1][SL_FLEE_MAX];
+new Float:g_flee_pt[ST_SIDES + 1][SL_FLEE_MAX][3];
+new Float:g_flee_to[ST_SIDES + 1][SL_FLEE_MAX][3];
 
 new const g_why_text[ST_LANCE_REASONS + 1][] = {
 	"Fire.",
@@ -628,7 +629,7 @@ public task_tick()
 		return;
 	}
 	new Float:now = get_gametime();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		if (!g_busy[side])
 		{
@@ -988,7 +989,7 @@ flee_start(side)
 		return;
 	}
 	new ring = g_ring[side];
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new units[64];
 		new n = st_units_list(s, units, sizeof(units));
@@ -1293,7 +1294,7 @@ public cmd_hello(id)
 		return PLUGIN_HANDLED;
 	}
 	new Float:now = get_gametime();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		if (!g_busy[side] || now >= g_fire_at[side])
 		{
@@ -1380,7 +1381,7 @@ aim_point(id, Float:out[3])
 public cmd_status(id, level, cid)
 {
 	console_print(id, "[ST Lance] build %s; on this map %s; st_barrage %d", SL_BUILD, on_map() ? "yes" : "no", get_pcvar_num(g_cv_on));
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		console_print(id, "  side %d: researched %d, strike %s, cooldown %d s, ring %d", side, on_map() && researched(side) ? 1 : 0,
 			g_busy[side] ? "UNDER WAY" : "none", cooling_left(side), ring_of());
@@ -1493,7 +1494,7 @@ public st_phase_changed(old, now)
 	if (now == ST_PHASE_VOTE || now == ST_PHASE_LOBBY || now == ST_PHASE_OFF)
 	{
 		// a new match: no strike, no cooldown
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			finish(side);
 			g_cool_until[side] = 0.0;

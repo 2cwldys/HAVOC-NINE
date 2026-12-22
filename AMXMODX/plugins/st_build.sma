@@ -227,10 +227,10 @@ new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, 6, 6, 0, 9, 2, 1
 new const g_res_cvar[SB_RES_ITEMS + 1][] = { "", "", "", "", "", "", "", "st_tech_arty", "st_tech_walker", "st_tech_heli", "st_tech_gunship", "",
 	"", "", "st_tech_shield", "st_tech_smoke", "st_tech_reactive", "st_tech_cage", "st_tech_mines", "st_tech_aa",
 	"st_supply" };
-new g_res_item[3];
-new g_res_work[3];
-new g_res_full[3];
-new g_res_paid[3];
+new g_res_item[ST_SIDES + 1];
+new g_res_work[ST_SIDES + 1];
+new g_res_full[ST_SIDES + 1];
+new g_res_paid[ST_SIDES + 1];
 new g_res_keys[SB_SLOTS][10];
 
 // DEMOLITION CHARGES (the Breacher's kit gadget, st_kit_gadget): planted on an enemy building, they go off st_demo_fuse later.
@@ -278,14 +278,14 @@ new g_stage[SB_MAX];
 new bool:g_outside[SB_MAX];  // a frame outside every build area of its side (the truck packed up, 8.8): it is not built up
 new g_wcount[SB_MAX];
 new g_wrate[SB_MAX][SB_WMAX];
-new g_truck_slot[3];         // the M1 static truck's slot (st_truck_vehicle 0, or no vehicle could be made), -1 none
+new g_truck_slot[ST_SIDES + 1];         // the M1 static truck's slot (st_truck_vehicle 0, or no vehicle could be made), -1 none
 // THE DRIVABLE COMMAND TRUCK (M3, 8.8): reTS's h9_veh_truck, made through st_vehicles. It is the side's st_truck (the core's win
 // target, the radar's, the view's), deploys and undeploys (ST_TRUCK_*), and only the commander drives it (h9_veh_driver).
-new g_truck_veh[3];          // its entity, 0 none
-new g_truck_state[3];        // ST_TRUCK_*
-new Float:g_truck_until[3];  // when a deploy or undeploy ends
-new g_truck_driver[3];       // the h9_veh_driver value last set (who may drive: the commander; -1 nobody)
-new bool:g_truck_dead[3];    // its destruction was told
+new g_truck_veh[ST_SIDES + 1];          // its entity, 0 none
+new g_truck_state[ST_SIDES + 1];        // ST_TRUCK_*
+new Float:g_truck_until[ST_SIDES + 1];  // when a deploy or undeploy ends
+new g_truck_driver[ST_SIDES + 1];       // the h9_veh_driver value last set (who may drive: the commander; -1 nobody)
+new bool:g_truck_dead[ST_SIDES + 1];    // its destruction was told
 new bool:g_have_veh = true;  // st_vehicles is loaded (st_vehicle_spawn); cleared by the native filter
 new bool:g_have_sentry = true;   // st_sentry is loaded (st_sentry_place); cleared by the native filter
 new g_cv_truck_veh, g_cv_truck_deploy, g_cv_truck_gap, g_cv_truck_slope, g_cv_truck_reach;
@@ -309,8 +309,8 @@ new Float:g_gorg[SB_SLOTS][3];
 new Float:g_gyaw[SB_SLOTS];
 new Float:g_place_at[SB_SLOTS];
 new g_ai_side;                 // place_check's side while the AI commander asks (no player: the block at the end); 0 a player's
-new Float:g_ai_place_at[3];    // its placing cooldown, a side
-new g_ai_driver[3];            // the bot it lets drive the command truck
+new Float:g_ai_place_at[ST_SIDES + 1];    // its placing cooldown, a side
+new g_ai_driver[ST_SIDES + 1];            // the bot it lets drive the command truck
 new g_tool_ent[SB_SLOTS];
 new g_tool_rate[SB_SLOTS];
 new Float:g_tool_until[SB_SLOTS];
@@ -687,7 +687,7 @@ public st_phase_changed(old, now)
 		// A new match: the core has cleared its buildings, trucks and spawn points; the base set stands again (registered from the vote on).
 		clear_all();
 		base_set(now == ST_PHASE_VOTE);
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			g_res_item[side] = 0;
 		}
@@ -711,7 +711,7 @@ clear_all()
 	}
 	g_truck_slot[1] = -1;
 	g_truck_slot[2] = -1;
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		if (g_truck_veh[side] && pev_valid(g_truck_veh[side]))
 		{
@@ -742,7 +742,7 @@ clear_all()
 /// Each side's truck at its base and its free start barracks.
 base_set(bool:report)
 {
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new Float:org[3], Float:yaw, Float:bar[4], Float:radius;
 		new has = st_base_info(side, org, yaw, bar, radius);
@@ -1453,7 +1453,7 @@ drop(s)
 	}
 	g_ent[s] = 0;
 	dish_drop(s);
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		if (g_truck_slot[side] == s)
 		{
@@ -2762,7 +2762,7 @@ truck_driver(side)
 truck_tick()
 {
 	new Float:now = get_gametime();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new ent = g_truck_veh[side];
 		if (!ent)
@@ -4339,7 +4339,7 @@ bool:lab_ready(side)
 
 research_tick()
 {
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new item = g_res_item[side];
 		if (!item || !lab_ready(side))

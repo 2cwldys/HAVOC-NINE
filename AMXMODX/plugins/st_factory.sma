@@ -52,6 +52,7 @@
 #include <st_factory>
 #include <st_field>
 #include <st_menu>   // the Strategy window's Vehicles tab and the request rows of its Team tab (docs\STRATEGY.txt 15.8)
+#include <st_side>
 
 #define PLUGIN  "ST Factory"
 #define VERSION "0.1"
@@ -109,10 +110,10 @@ new g_cv_ccost[ST_CHASSIS + 1], g_cv_ccap[ST_CHASSIS + 1];   // a chassis's pric
 new g_fw_requested, g_fw_built;
 
 // The library: saved designs a side (the stock ones are include\st_factory.inc's).
-new g_lib_n[3];
-new g_lib_name[3][SF_LIB][SF_NAME];
-new g_lib_d[3][SF_LIB][ST_DES_CELLS];
-new g_lib_look[3][SF_LIB][96];         // the look's model as the file has it, kept while the server does not offer it
+new g_lib_n[ST_SIDES + 1];
+new g_lib_name[ST_SIDES + 1][SF_LIB][SF_NAME];
+new g_lib_d[ST_SIDES + 1][SF_LIB][ST_DES_CELLS];
+new g_lib_look[ST_SIDES + 1][SF_LIB][96];         // the look's model as the file has it, kept while the server does not offer it
 
 // The queues.
 new bool:g_ord_used[SF_ORD];
@@ -401,7 +402,7 @@ library_save()
 	}
 	fputs(f, "; STRATEGY's design libraries (st_factory.amxx; docs\STRATEGY.txt 8.9.8): the designs each side's commanders saved.^n");
 	fputs(f, "; ^"name^" ^"chassis engine front side rear weapon1 weapon2 weapon3 defence armour^" ^"look's model^" (include\st_factory.inc's numbers).^n");
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		fprintf(f, "^n[%s]^n", side == 1 ? "msr" : "ins");
 		for (new i = 0; i < g_lib_n[side]; i++)
@@ -2027,7 +2028,7 @@ depot_tick()
 	new Float:share = g_cv_rearm ? get_pcvar_float(g_cv_rearm) / 100.0 : 0.1;
 	if (share > 0.0)
 	{
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			new list[ST_VEH_MAX];
 			new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2045,7 +2046,7 @@ depot_tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new list[ST_VEH_MAX];
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2067,7 +2068,7 @@ depot_tick()
 			}
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new depots[16];
 		new nd = side_buildings(side, ST_BLD_DEPOT, depots, sizeof depots);
@@ -3835,7 +3836,7 @@ public cmd_status(id, level, cid)
 				g_bv_refit_end[b] > 0.0 ? " (refitting)" : "");
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		console_print(id, "  library %d: %d saved", side, g_lib_n[side]);
 	}

@@ -82,6 +82,7 @@
 #include <h9_vgui>
 #include <h9_clientid>
 #include <h9_uinfo>
+#include <st_side>
 
 #define PLUGIN  "TS Strategy Loadout"
 #define VERSION "0.1"
@@ -139,8 +140,8 @@ new g_vault = INVALID_HANDLE;
 new g_fw_research = -1, g_fw_played = -1, g_fw_rearmed = -1;
 new g_own[KIT_SLOTS][2];       // the weapons a player owns, a bit each, as the game told his client (WStatus)
 
-new g_research[3];             // each side's finished research (bit 1 << item)
-new g_front[3];                // each side's spawn point nearest the front (a core handle; 0 none), every second
+new g_research[ST_SIDES + 1];             // each side's finished research (bit 1 << item)
+new g_front[ST_SIDES + 1];                // each side's spawn point nearest the front (a core handle; 0 none), every second
 
 // Per player.
 new g_want[KIT_SLOTS][ST_KIT_CLASSES + 1][ST_SLOT_COUNT + 1];   // the option he chose for each class and slot (0 the default)
@@ -417,7 +418,7 @@ public st_phase_changed(old, now)
 	if (now == ST_PHASE_VOTE)
 	{
 		// a new match: research and the class time start again
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			g_research[side] = 0;
 		}
@@ -484,7 +485,7 @@ class_limit(cls)
 	if (cls == tsm_class_of_perk(TSM_PERK_OFFICER) && lim == 0)
 	{
 		new most = 0;
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			most = max(most, side_count(side));
 		}
@@ -1427,12 +1428,12 @@ public task_tick()
 	}
 	claim();
 	new phase = st_phase();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		g_front[side] = front_spawn(side);
 	}
 
-	new Float:arm[3][KIT_ARMORIES * 3], narm[3];
+	new Float:arm[ST_SIDES + 1][KIT_ARMORIES * 3], narm[ST_SIDES + 1];
 	if (g_have_bld)
 	{
 		find_armories(arm, narm);
