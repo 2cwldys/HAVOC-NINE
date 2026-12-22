@@ -34,6 +34,8 @@
 #define AV_TASK         75801
 #define AV_LAUNCHER     41          // TS's weapon id of the rocket launcher
 #define AV_REACH        96.0
+#define AV_BOT_LOOK     220.0       // how far off a bot's eye looks for a thing to stick his satchel on
+#define AV_BIG_SPARE    4           // the four-rocket launcher's spare rockets, as st_kits' row
 #define AV_THROW        500.0
 #define AV_BLAST        200.0       // men this near are hurt
 #define AV_BLAST_HURT   200.0
@@ -64,6 +66,16 @@ new Float:g_hold_next[AV_SLOTS], Float:g_hold_told;   // the satchel in the hand
 new bool:g_light[AV_SLOTS];                 // his launcher is the light one
 new g_work[AV_SLOTS], Float:g_from[AV_SLOTS], Float:g_stand[AV_SLOTS][3];   // taking one off: its entity
 
+// the class kit (st_satchel_kit, st_rocket_light_kit)
+new g_cv_kit, g_cv_rocket_kit;
+new bool:g_have_res = true;                 // st_loadout's research is there
+new Float:g_kit_at[AV_SLOTS];               // when his kit items are seen to, 0 not due
+new g_kit_left[AV_SLOTS], g_kit_held[AV_SLOTS];   // this life's kit satchels: still to give (-1 not read yet), on him
+new bool:g_kit_rl[AV_SLOTS];                // this life's kit launcher is given
+new bool:g_light_kit[AV_SLOTS];             // his light one came with the class, not from the Armory
+new bool:g_rebuy[AV_SLOTS];                 // a bought light one went with a re-arm: given again
+new Float:g_bot_next;                       // the bots' satchels looked at next
+
 public plugin_natives()
 {
 	set_native_filter("native_filter");
@@ -80,6 +92,11 @@ public native_filter(const name[], index, trap)
 	}
 	if (equal(name, "st_menu_", 8))
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_research_done"))
+	{
+		g_have_res = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
@@ -134,6 +151,8 @@ public plugin_init()
 	register_cvar("st_rocket_light_spare", "2");                // mp.dll reads these three by name
 	register_cvar("st_rocket_light_damage", "400");
 	register_cvar("st_rocket_light_reload", "8");
+	g_cv_kit = register_cvar("st_satchel_kit", "1");            // satchels a Combat Engineer spawns with (0 none)
+	g_cv_rocket_kit = register_cvar("st_rocket_light_kit", "1");   // 1: a Heavy spawns with a launcher
 	g_maxplayers = get_maxplayers();
 	if (!g_ready)
 	{
@@ -392,6 +411,7 @@ take(id, what)
 			return;
 		}
 		g_light[id] = true;
+		g_light_kit[id] = false;
 		client_print(id, print_chat, "[ST] Light rocket launcher %s: no lock-on. %d credits.", had ? "filled" : "taken", cost);
 		return;
 	}
@@ -410,12 +430,12 @@ public st_menu_ctx(id, ent, kind)
 	if (get_pcvar_num(g_cv_on))
 	{
 		formatex(note, charsmax(note), "%c%d, %d of %d", 0xA2, price(id, ST_AV_SATCHEL), g_carry[id], get_pcvar_num(g_cv_carry));
-		st_menu_row(g_carry[id] < get_pcvar_num(g_cv_carry) ? STM_ON : 0, "Take a satchel", note, "Sticks to a vehicle, wall or building.", "av_satchel");
+		st_menu_row(g_carry[id] < get_pcvar_num(g_cv_carry) ? STM_ON : 0, "Take a satchel", note, "Sticks to a vehicle or building. Engineers spawn with one.", "av_satchel");
 	}
 	if (rocket_offered())
 	{
 		formatex(note, charsmax(note), "%c%d", 0xA2, price(id, ST_AV_ROCKET));
-		st_menu_row((g_light[id] || !has_launcher(id)) ? STM_ON : 0, g_light[id] ? "Fill the light rocket" : "Take a light rocket", note, "Light anti-vehicle launcher, no lock-on.", "av_rocket");
+		st_menu_row((g_light[id] || !has_launcher(id)) ? STM_ON : 0, g_light[id] ? "Fill the light rocket" : "Take a light rocket", note, "Light anti-vehicle rockets, no lock-on. Heavies spawn with it.", "av_rocket");
 	}
 }
 
@@ -447,6 +467,194 @@ forget(id)
 		g_light[id] = false;
 		server_cmd("h9_rocket_light %d 0", id);
 	}
+	g_kit_at[id] = 0.0;
+	g_kit_left[id] = -1;
+	g_kit_held[id] = 0;
+	g_kit_rl[id] = false;
+	g_light_kit[id] = false;
+	g_rebuy[id] = false;
+}
+
+/* ---- the class kit: an Engineer's satchel, a Heavy's launcher ---------------------------------------------------------------- */
+
+/// ts_matchmode armed him: the kit items follow its arm.
+public tsm_armed(id)
+{
+	kit_due(id, 0.5);
+}
+
+/// st_loadout stripped and armed him again (an Armory, a class change): the launcher went with it.
+public st_rearmed(id)
+{
+	if (!active() || id < 1 || id > g_maxplayers)
+	{
+		return;
+	}
+	if (g_light[id])
+	{
+		g_rebuy[id] = !g_light_kit[id];
+		g_light[id] = false;
+		server_cmd("h9_rocket_light %d 0", id);
+	}
+	g_kit_rl[id] = false;
+	kit_due(id, 0.3);
+}
+
+kit_due(id, Float:after)
+{
+	if (g_ready && id >= 1 && id <= g_maxplayers)
+	{
+		g_kit_at[id] = get_gametime() + after;
+	}
+}
+
+/// The light launcher in his hands, with `spare` rockets beyond the loaded one. False when the game library gave none.
+bool:give_light(id, spare)
+{
+	new was = get_cvar_num("st_rocket_light_spare");
+	set_cvar_num("st_rocket_light_spare", spare);
+	server_cmd("h9_rocket_light %d 1", id);
+	server_exec();
+	set_cvar_num("st_rocket_light_spare", was);
+	g_light[id] = has_launcher(id);
+	return g_light[id];
+}
+
+kit(id)
+{
+	new phase = st_phase(), side = st_side(id);
+	if (!active() || !is_user_alive(id) || side < 1 || phase < ST_PHASE_COUNTDOWN || phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	new cls = tsm_class_of(id);
+	if (get_pcvar_num(g_cv_on))
+	{
+		new bool:eng = cls > 0 && cls == tsm_class_of_perk(TSM_PERK_ENGINEER);
+		if (g_kit_left[id] < 0)
+		{
+			g_kit_left[id] = max(get_pcvar_num(g_cv_kit), 0);
+		}
+		new back = St_AvKitBack(eng, g_kit_held[id], g_carry[id]);
+		new give = St_AvKitGive(eng, g_kit_left[id], g_carry[id], get_pcvar_num(g_cv_carry));
+		if (!eng)
+		{
+			g_kit_held[id] = 0;
+		}
+		g_carry[id] += give - back;
+		g_kit_left[id] += back - give;
+		g_kit_held[id] += give;
+		if (give || back || g_carry[id] > 0)
+		{
+			hand_set(id);
+		}
+	}
+	// no bot is given a launcher: rcbot aims it at men and turrets only
+	if (is_user_bot(id) || !rocket_offered())
+	{
+		return;
+	}
+	if (g_rebuy[id])
+	{
+		g_rebuy[id] = false;
+		if (!has_launcher(id) && !has_barrett(id) && give_light(id, get_cvar_num("st_rocket_light_spare")))
+		{
+			g_kit_rl[id] = true;
+			return;
+		}
+	}
+	new bool:big = g_have_res && st_research_done(side, ST_RES_ROCKETS);
+	new what = St_AvKitLauncher(true, get_pcvar_num(g_cv_rocket_kit), cls == ST_AV_CLASS_HEAVY, g_kit_rl[id], big);
+	if (!what || has_barrett(id))
+	{
+		return;
+	}
+	if (what == 1)
+	{
+		if (has_launcher(id))
+		{
+			g_kit_rl[id] = true;
+		}
+		else if (give_light(id, 1))
+		{
+			g_light_kit[id] = true;
+			g_kit_rl[id] = true;
+		}
+		return;
+	}
+	if (g_light[id])
+	{
+		g_light[id] = false;
+		server_cmd("h9_rocket_light %d 0", id);
+		server_exec();
+	}
+	if (!has_launcher(id))
+	{
+		ts_setuserslots(id, 999);
+		ts_giveweapon(id, AV_LAUNCHER, AV_BIG_SPARE, 0);
+	}
+	g_kit_rl[id] = true;
+}
+
+/* A bot Engineer has no weapon to hold (the game library's buttons are not rcbot's): he sticks his satchel on an enemy vehicle or
+   building he stands beside, and walks on. */
+bot_satchels()
+{
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_carry[id] <= 0 || !is_user_alive(id) || !is_user_bot(id) || (g_have_veh && st_vehicle_seat(id) > 0))
+		{
+			continue;
+		}
+		new Float:eye[3], Float:ofs[3], Float:at[3], Float:dir[3], Float:end[3], Float:frac;
+		pev(id, pev_origin, eye);
+		pev(id, pev_view_ofs, ofs);
+		for (new k = 0; k < 3; k++)
+		{
+			eye[k] += ofs[k];
+		}
+		new side = st_side(id), ent = g_maxplayers;
+		while ((ent = st_sphere_next(ent, eye, AV_BOT_LOOK)) > 0)
+		{
+			new bool:vehicle, hs = target_side(ent, vehicle);
+			if (hs < 1 || hs == side || carries_one(ent, side))
+			{
+				continue;
+			}
+			// towards its middle, a little over its floor: what the trace meets within a reach is what he sticks it on
+			pev(ent, pev_origin, at);
+			at[2] += 24.0;
+			new Float:len = get_distance_f(eye, at);
+			if (len < 1.0)
+			{
+				continue;
+			}
+			for (new k = 0; k < 3; k++)
+			{
+				dir[k] = (at[k] - eye[k]) / len;
+				end[k] = eye[k] + dir[k] * AV_REACH;
+			}
+			engfunc(EngFunc_TraceLine, eye, end, DONT_IGNORE_MONSTERS, id, 0);
+			get_tr2(0, TR_flFraction, frac);
+			if (frac < 1.0 && get_tr2(0, TR_pHit) == ent)
+			{
+				place(id, dir);
+				break;
+			}
+		}
+	}
+}
+
+bool:carries_one(target, side)
+{
+	for (new i = 0; i < AV_MAX; i++)
+	{
+		if (g_ent[i] && g_on_ent[i] == target && g_side[i] == side)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 public fw_spawn(id)
@@ -493,6 +701,11 @@ clear_all()
 public st_match_start()
 {
 	clear_all();
+	// those armed in the countdown are alive already: their kit items again
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		kit_due(id, 0.5);
+	}
 }
 
 public st_match_won(winner, reasons)
@@ -569,7 +782,7 @@ public cmd_satchel(id)
 	return PLUGIN_HANDLED;
 }
 
-place(id)
+place(id, const Float:aim[3] = { 0.0, 0.0, 0.0 })
 {
 	new side = st_side(id), n = 0, free = -1;
 	if (!get_pcvar_num(g_cv_on) || side < 1 || g_carry[id] <= 0)
@@ -599,6 +812,10 @@ place(id)
 	pev(id, pev_v_angle, ang);
 	engfunc(EngFunc_MakeVectors, ang);
 	global_get(glb_v_forward, fwd);
+	if (aim[0] != 0.0 || aim[1] != 0.0 || aim[2] != 0.0)
+	{
+		fwd = aim;
+	}
 	for (new k = 0; k < 3; k++)
 	{
 		eye[k] += ofs[k];
@@ -876,6 +1093,19 @@ public task_tick()
 				hand_set(id);
 			}
 		}
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (g_kit_at[id] > 0.0 && now >= g_kit_at[id])
+		{
+			g_kit_at[id] = 0.0;
+			kit(id);
+		}
+	}
+	if (st_phase() == ST_PHASE_PLAY && get_pcvar_num(g_cv_on) && (now >= g_bot_next || now < g_bot_next - 1.0))
+	{
+		g_bot_next = now + 0.5;
+		bot_satchels();
 	}
 	// one of his is gone (blown up, taken off, cleared): told at once, or the detonator stays in his hand
 	for (new id = 1; id <= g_maxplayers; id++)

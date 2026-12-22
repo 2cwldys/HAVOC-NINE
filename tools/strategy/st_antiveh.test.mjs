@@ -39,3 +39,23 @@ test("the satchel's fuse, beep and blast", () => {
   assert.equal(R.St_SatchelHurt(100, 200, 200), 100);
   assert.equal(R.St_SatchelHurt(200, 200, 200), 0);
 });
+
+test("the class kit: an Engineer's satchel once a life, without duplicates", () => {
+  assert.equal(R.St_AvKitGive(true, 1, 0, 2), 1);
+  assert.equal(R.St_AvKitGive(false, 1, 0, 2), 0);
+  assert.equal(R.St_AvKitGive(true, 0, 0, 2), 0, "given already");
+  assert.equal(R.St_AvKitGive(true, 1, 2, 2), 0, "no more than he may carry");
+  assert.equal(R.St_AvKitGive(true, 2, 1, 2), 1);
+  assert.equal(R.St_AvKitBack(false, 1, 2), 1, "another class gives the kit's one back, keeps the bought one");
+  assert.equal(R.St_AvKitBack(false, 1, 0), 0, "a used one is not asked back");
+  assert.equal(R.St_AvKitBack(true, 1, 1), 0);
+});
+
+test("the class kit: a Heavy's launcher, light or four-rocket, never both", () => {
+  assert.equal(R.St_AvKitLauncher(true, 1, true, false, false), 1);
+  assert.equal(R.St_AvKitLauncher(true, 1, true, false, true), 2);
+  assert.equal(R.St_AvKitLauncher(true, 1, true, true, false), 0, "once a life");
+  assert.equal(R.St_AvKitLauncher(true, 1, false, false, false), 0);
+  assert.equal(R.St_AvKitLauncher(true, 0, true, false, false), 0);
+  assert.equal(R.St_AvKitLauncher(false, 1, true, false, false), 0, "no light launcher on the server: no kit item");
+});

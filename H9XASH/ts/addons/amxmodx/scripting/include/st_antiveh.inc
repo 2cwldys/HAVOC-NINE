@@ -46,6 +46,38 @@ stock St_AvTakeWhy(what, bool:on, bool:alive, bool:at_armory, have, most, pool, 
 	return ST_AV_OK;
 }
 
+#define ST_AV_CLASS_HEAVY   4   // st_kits' Heavy rows
+
+/// The class kit's satchels to give: what is left of this life's (st_satchel_kit), to a Combat Engineer only.
+stock St_AvKitGive(bool:engineer, left, carry, most)
+{
+	if (!engineer || left <= 0 || carry >= most)
+	{
+		return 0;
+	}
+	return left < most - carry ? left : most - carry;
+}
+
+/// Satchels of the kit taken back from one who is no Engineer any more (kept for this life, given again if he is one again).
+stock St_AvKitBack(bool:engineer, held, carry)
+{
+	if (engineer || held <= 0 || carry <= 0)
+	{
+		return 0;
+	}
+	return held < carry ? held : carry;
+}
+
+/// The Heavy's kit launcher: 0 none, 1 the light one, 2 the four-rocket one (researched). Never both; once a life (given).
+stock St_AvKitLauncher(bool:on, kit, bool:heavy, bool:given, bool:research)
+{
+	if (!on || kit <= 0 || !heavy || given)
+	{
+		return 0;
+	}
+	return research ? 2 : 1;
+}
+
 /// Whether its owner may set a satchel off: at least a second after it was placed.
 stock bool:St_SatchelArmed(Float:placed, Float:now)
 {

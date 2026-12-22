@@ -492,6 +492,10 @@ native st_class_now(id, cls);
 /** A player was armed in Strategy as class cls (tsm_classN) on side 1 or 2: at the match going live and at each respawn. For ranking. */
 forward st_class_played(id, cls, side);
 
+/** A living player was stripped and armed again with his class's kit (an Armory, the spawn window, a class change): what another
+ *  plugin had given him is gone and is its to give again (st_antiveh). */
+forward st_rearmed(id);
+
 #endif
 
 /* =================================================================================================================== */

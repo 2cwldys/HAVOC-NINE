@@ -136,7 +136,7 @@ new bool:g_bot_shield[KIT_SLOTS]; // this life the bot takes the shield as its g
 new bool:g_have_sentry = true; // st_sentry is loaded (st_sentry_restock is bound)
 new bool:g_claimed = false;    // this map is Strategy's and the claim has been seen
 new g_vault = INVALID_HANDLE;
-new g_fw_research = -1, g_fw_played = -1;
+new g_fw_research = -1, g_fw_played = -1, g_fw_rearmed = -1;
 
 new g_research[3];             // each side's finished research (bit 1 << item)
 new g_front[3];                // each side's spawn point nearest the front (a core handle; 0 none), every second
@@ -294,6 +294,7 @@ public plugin_init()
 
 	g_fw_research = CreateMultiForward("st_research_changed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	g_fw_played   = CreateMultiForward("st_class_played",     ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
+	g_fw_rearmed  = CreateMultiForward("st_rearmed",          ET_IGNORE, FP_CELL);
 }
 
 public plugin_cfg()
@@ -931,6 +932,11 @@ give_now(id)
 	}
 	apply_armour(id);
 	arm_shield(id, false);
+	if (g_fw_rearmed != -1)
+	{
+		new ret;
+		ExecuteForward(g_fw_rearmed, ret, id);
+	}
 }
 
 /*
@@ -2493,9 +2499,9 @@ public nat_class_now(plugin, params)
 
 new const g_class_tip[ST_KIT_CLASSES + 1][] = {"",
 	"Rifles and grenades: the front line.",
-	"Builds and repairs twice as fast; places towers, barricades, a sentry.",
+	"Builds, repairs twice as fast, places defences; carries a satchel.",
 	"A long rifle, and the designator that marks targets.",
-	"The heavy guns: holds a line and breaks vehicles.",
+	"Heavy guns and a rocket launcher: holds a line, breaks vehicles.",
 	"Shotguns and demolition charges for enemy buildings.",
 	"Heals teammates with the medpack (E on a teammate).",
 	"Carries the respawn radio: one per eight players.",

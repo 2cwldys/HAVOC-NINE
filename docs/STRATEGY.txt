@@ -1878,6 +1878,12 @@ guesses.
 8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both OFF, not seen in a game)
   * Both are taken at the side's Armory (E on it, or st_take_satchel / st_take_rocket beside it), paid from the pool, never into the
     respawn reserve. No research, any class. Lost at death.
+  * CLASS KIT, free, at every spawn and class change, once a life: a Combat Engineer has st_satchel_kit (1) satchels; a Heavy has
+    the light launcher with 1 rocket loaded and 1 spare (st_rocket_light_kit 1), or, once Anti-Armour Rockets is researched, the
+    four-rocket launcher with 4 spare in its place, never both. A second satchel and the light launcher's full spares are bought at
+    the Armory, as is either by a man of any other class. No item while st_satchel / st_rocket_light is 0. A re-arm at the Armory
+    gives the launcher again (as it refills every gun). A bot Engineer carries his satchel unseen and sticks it on an enemy vehicle
+    or building he stands beside; bots are given no launcher (rcbot aims it at men and turrets only). Rules tested; not seen in a game.
   * SATCHEL (st_satchel 1): 150 credits, two carried. st_satchel (say .satchel) sticks it to the vehicle, wall or building looked at
     within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
@@ -1891,7 +1897,7 @@ guesses.
     st_antiveh tells the library the count ("h9_satchel_set <player> <count> <select|place|fire|-> <out>"); with none
     carried and some still lying out, it stays in his hand as the detonator. A charge wears w_satchel.mdl when installed, its back
     on what it is stuck to, and turns with a vehicle. Never for a bot.
-  * Not yet: bots using either or running from a satchel on foot.
+  * Not yet: bots using the light launcher, or running from a satchel on foot.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
