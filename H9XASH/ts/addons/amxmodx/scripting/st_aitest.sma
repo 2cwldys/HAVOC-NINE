@@ -19,6 +19,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_side>
 
 #pragma semicolon 1
 
@@ -36,7 +37,7 @@ enum
 
 new g_cv_running;
 new g_state, g_left, g_done, g_economy = 1, g_minutes = 90;
-new g_ump[3];
+new g_ump[ST_SIDES + 1];
 new Float:g_since;
 new bool:g_adding;
 new g_favour;                    // the side whose income alone is multiplied, 0 both
@@ -53,12 +54,12 @@ new g_win[3];
 #define DC_ZONEMUT 7  // a mutant that stands guard in a neutral zone
 #define DC_OTHER 8
 #define DC_KINDS 9
-new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
-new g_resp[3], g_respbad[3], g_age[130];   // respawns, those whose body overlapped something solid two seconds later, and each one's seconds alive
-new g_mword[130], g_mmates[130], g_malone[3][2];      // each player's order and friends within 900 units a second ago; deaths by roaming mutants alone, with friends near
-new g_burn[3][2], g_low[3], Float:g_thp[3], Float:g_bhp[ST_MAX_BUILDINGS + 1];   // seconds a side's truck and its barracks were losing health, the truck's lowest percent
-new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mby[4097], g_mbld[4097] = { -1, ... }, Float:g_mhp[4097], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
-new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
+new g_built[ST_SIDES + 1], g_lost[ST_SIDES + 1], g_vbuilt[ST_SIDES + 1], g_vlost[ST_SIDES + 1], g_zones_most[ST_SIDES + 1], g_kills[ST_SIDES + 1], g_stalls;
+new g_resp[ST_SIDES + 1], g_respbad[ST_SIDES + 1], g_age[130];   // respawns, those whose body overlapped something solid two seconds later, and each one's seconds alive
+new g_mword[130], g_mmates[130], g_malone[ST_SIDES + 1][2];      // each player's order and friends within 900 units a second ago; deaths by roaming mutants alone, with friends near
+new g_burn[ST_SIDES + 1][2], g_low[ST_SIDES + 1], Float:g_thp[ST_SIDES + 1], Float:g_bhp[ST_MAX_BUILDINGS + 1];   // seconds a side's truck and its barracks were losing health, the truck's lowest percent
+new g_died[ST_SIDES + 1][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[ST_SIDES + 1], g_freed[ST_SIDES + 1], g_mines[ST_SIDES + 1][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mby[4097], g_mbld[4097] = { -1, ... }, Float:g_mhp[4097], g_mkills[ST_SIDES + 1], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
+new g_drv[ST_SIDES + 1], g_gun[ST_SIDES + 1], g_seatk[ST_SIDES + 1], g_marks[ST_SIDES + 1];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
 new g_last_minute, g_secs;
@@ -180,7 +181,7 @@ finish()
 		unregister_forward(FM_StartFrame, g_fw_frame, 0);
 		g_fw_frame = 0;
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
 		{
@@ -366,7 +367,7 @@ public fw_frame()
 	real = now;
 	was_alive = living;
 	was_ents = ents;
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
 		{
@@ -387,7 +388,7 @@ public task_second()
 		case TT_SEATS:
 		{
 			new seated = 0;
-			for (new s = 1; s <= 2; s++)
+			for (new s = 1; s <= ST_SIDES; s++)
 			{
 				if (g_ump[s] && !is_user_connected(g_ump[s]) && waited < 10)
 				{
@@ -442,7 +443,7 @@ public task_second()
 			}
 			else if (phase == ST_PHASE_VOTE || phase == ST_PHASE_COUNTDOWN)
 			{
-				for (new s = 1; s <= 2; s++)
+				for (new s = 1; s <= ST_SIDES; s++)
 				{
 					if (!st_ai_commander(s))
 					{
@@ -494,7 +495,7 @@ public task_second()
 			}
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
 		{
@@ -515,7 +516,7 @@ bots_on(side)
 
 match_reset()
 {
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
@@ -556,7 +557,7 @@ public tsm_armed(id)
 /// The bots' classes a side, and how many living bots wear another class than the record (the scoreboard) says, or hold no gun.
 say_classes()
 {
-	new most = get_maxplayers(), n[3][10], odd = 0, bare = 0, clip, ammo, who[160], idle[120];
+	new most = get_maxplayers(), n[ST_SIDES + 1][10], odd = 0, bare = 0, clip, ammo, who[160], idle[120];
 	for (new id = 1; id <= most; id++)
 	{
 		if (!is_user_connected(id) || !is_user_bot(id))
@@ -584,7 +585,7 @@ say_classes()
 			}
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		say_all("classes side %d: Assault %d Engineer %d Marksman %d Heavy %d Breacher %d Medic %d Officer %d Recon %d Mech %d none %d", s, n[s][1],
 			n[s][2], n[s][3], n[s][4], n[s][5], n[s][6], n[s][7], n[s][8], n[s][9], n[s][0]);
@@ -647,7 +648,7 @@ zones_of(side)
 play_count()
 {
 	new list[64];
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new n = st_vehicle_list(s, list, sizeof list);
 		for (new i = 0; i < n; i++)
@@ -777,7 +778,7 @@ play_count()
 			g_bhp[b] = hp;
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new h = st_vehicle_of(st_truck_ent(s)), ent, type, vs, bool:alive, crew, Float:hp, Float:most;
 		if (h && st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && most > 0.0)
@@ -874,7 +875,7 @@ play_second(Float:now)
 {
 	play_count();
 	new secs = st_play_seconds(), sig = 0;
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		g_zones_most[s] = max(g_zones_most[s], zones_of(s));
 		sig = sig * 31 + zones_of(s) * 7 + st_building_count(s) * 101 + st_ai_state(s, 4) * 1009 + g_vbuilt[s];
@@ -926,7 +927,7 @@ public st_match_won(winner, reasons)
 	new secs = g_secs;
 	say_all("SUMMARY match %d: winner %d (reasons %d) after %d:%02d, stalls %d, frame %.1f ms mean, %.0f worst, %d over 50 ms", g_done, winner, reasons,
 		secs / 60, secs % 60, g_stalls, g_frames ? g_fsum / float(g_frames) : 0.0, g_fmax, g_slow);
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		say_all("SUMMARY side %d: placed %d, researched %d, squads %d, vehicles ordered %d built %d lost %d, zones at the most %d now %d, buildings standing %d, kills %d, operations %d won %d failed %d, no place or target %d",
 			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
@@ -1082,7 +1083,7 @@ public st_pool_changed(side, pool, delta)
 
 public client_disconnected(id)
 {
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (g_ump[s] == id)
 		{
