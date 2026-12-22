@@ -983,18 +983,20 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_radar
 
-`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 13 cvars.
+`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 15 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_chat_sound` | `1` | 0: players' games keep their chat sound (cl_h9_st_chatsound) off here |
-| `st_fog_strict` | `1` | 1: the commander's top-down view shows only the enemy players and vehicles his side has spotted; 0 shows all |
+| `st_fog_strict` | `1` | 1: the commander's top-down view shows only the enemy players, vehicles, AI soldiers and mutants his side has spotted; 0 shows all |
 | `st_markers_allow` | `1` | 1: the clients may draw the world markers; 0: the feed tells them not to |
 | `st_radar` | `1` | 1: st_radar.amxx feeds the clients' radar, world markers and team chat window (the message H9StRadar, to a game whose _h9st is 1); 0: nothing is sent |
 | `st_radar_allow` | `1` | 1: the clients may draw the radar; 0: the feed tells them not to |
 | `st_radar_mast` | `1` | 1: a side's finished Radar Mast shows it every enemy player and vehicle within st_radar_mast_radius; 0 the mast covers nothing |
+| `st_radar_mast_mutants` | `1` | 1: the mast also shows its side the mutants in its radius. |
 | `st_radar_mast_radius` | `6000` | units across the ground from the mast |
 | `st_radar_mast_rate` | `1.0` | seconds between two sweeps of the masts |
+| `st_radar_mast_soldiers` | `1` | 1: the mast also shows its side the enemy and neutral AI soldiers in its radius |
 | `st_radar_rate` | `0.5` | seconds between two sends of the units and of what changed (at least 0.2) |
 | `st_radar_send_range` | `8000` | units round a player within which his side's units are sent (at most 8128) |
 | `st_spot_hold` | `5` | seconds a spotted enemy stays on the side's radar after the last sight |

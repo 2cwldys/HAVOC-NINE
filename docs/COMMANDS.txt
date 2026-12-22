@@ -8169,9 +8169,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       nothing
  st_radar_mast_radius      6000       units across the ground from the mast
  st_radar_mast_rate        1.0        seconds between two sweeps of the masts
+ st_radar_mast_mutants     1          1: the mast also shows its side the
+                                      mutants in its radius. They and hostile AI
+                                      soldiers show only to a game whose _h9st
+                                      is "12" (a newer client.dll)
+ st_radar_mast_soldiers    1          1: the mast also shows its side the enemy
+                                      and neutral AI soldiers in its radius
  st_fog_strict             1          1: the commander's top-down view shows
-                                      only the enemy players and vehicles his
-                                      side has spotted; 0 shows all
+                                      only the enemy players, vehicles, AI
+                                      soldiers and mutants his side has
+                                      spotted; 0 shows all
 
  STRATEGY'S ZONES  (st_zones.amxx; its cvars are in configs\ts_strategy.cfg)
 

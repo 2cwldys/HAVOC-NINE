@@ -18,6 +18,9 @@
  *                                                          (h9_ai_sight, h9_weather.sma). He stays on the side's radar st_spot_hold seconds after
  *                                                          the last sight (5), with his age, so the client fades him over the last second.
  *                                                          An enemy building or truck seen so is known to the side for the match.
+ *                                                          The AI soldiers not of a side and the mutants are spotted by the same rule,
+ *                                                          at most 16 a tenth of a second, and by a Radar Mast (st_radar_mast_soldiers,
+ *                                                          st_radar_mast_mutants). st_fog_strict keeps the unspotted out of the command view.
  *
  * THE MESSAGE H9StRadar (registered here, size -1); byte 0 the op; coordinates whole units in a short, never write_coord:
  *   1 HELLO   byte version (1), byte flags (1 on, 2 radar, 4 markers, 8 no ping for chat), byte the player's side, byte st_spot_hold
@@ -29,6 +32,8 @@
  *   7 UNITS   byte parts (1 first, 2 last), short anchor x, short anchor y, byte n,
  *             n x { byte player (0 none), byte kind | side2 << 3 | age << 4, char dx / 64, char dy / 64, byte yaw / 1.40625 }
  *             kind 0 teammate, 1 spotted enemy, 2 vehicle, 3 truck, 4 commander, 5 AI soldier; side2 1 for side 2
+ *             6 a mutant, 7 an AI soldier that is not of the side (side2 the enemy's; player byte 255 when of no side): to a game whose
+ *             _h9st is "12" only, after everything else, the nearest 24 mutants and 64 soldiers
  *   8 MARKS   byte n, n x { byte id, byte kind (1 attack, 2 move, 3 defend, 4 order, 5 rally), short x, short y, short z }
  *             ids 1 to 8 the commander's marks (st_mark_info), 9 to 16 the side's order dots (st_units' st_order_dot: where its AI
  *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
@@ -113,6 +118,14 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define UNIT_VEHICLE   2
 #define UNIT_TRUCK     3
 #define UNIT_COMMANDER 4
+// 5 is the client's AI soldier of the own side (not sent). 6 and 7 go only to a game whose _h9st is "12" (knows_hostiles).
+#define UNIT_MUTANT    6   // a mutant; its side bit means nothing
+#define UNIT_FOE_AI    7   // an AI soldier not of the side: side bit the enemy's; player byte 255 when it is of no side (a neutral zone's)
+#define HOSTILE_MAX    256 // AI soldiers and mutants kept track of
+#define ENT_MAX        2048
+#define MUTANTS_SENT   24  // the nearest of them to the player
+#define SOLDIERS_SENT  64
+#define SPOT_HOSTILES  16  // the most the spotting looks at in one turn
 #define BLD_STANDING   1
 #define BLD_FRAME      2
 #define BLD_SEEN       4
@@ -157,6 +170,11 @@ new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) 
 new g_truck_known;                 // bit side: that side has seen the enemy truck
 new Float:g_vseen[ST_VEH_MAX + 1][3]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
+new g_cv_mast_mutants, g_cv_mast_soldiers;
+new g_hos[HOSTILE_MAX], g_nhos;    // the living AI soldiers and mutants, listed again at each mast sweep
+new g_hcode[ENT_MAX];              // ... and what each is: its side, ST_HOS_NEUTRAL, ST_HOS_MUTANT, 0 none
+new Float:g_hseen[ENT_MAX][2];     // when side 1 and side 2 last saw it; 0 never
+new g_hnext;                       // the next of them the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
 
@@ -205,6 +223,8 @@ public plugin_init()
 	g_cv_mast_radius = register_cvar("st_radar_mast_radius", "6000");  // how far round a finished mast enemies show
 	g_cv_mast_rate = register_cvar("st_radar_mast_rate", "1.0");      // seconds between two sweeps of the masts
 	g_cv_fog = register_cvar("st_fog_strict", "1");                   // the commander's view shows only enemies his side has spotted
+	g_cv_mast_mutants = register_cvar("st_radar_mast_mutants", "1");    // the mast shows its side the mutants in its ring
+	g_cv_mast_soldiers = register_cvar("st_radar_mast_soldiers", "1");  // ... and the AI soldiers not of its side
 	register_forward(FM_AddToFullPack, "fw_fog_pack", 0);
 	for (new i = 0; i < MAX_SLOTS; i++)
 	{
@@ -393,6 +413,10 @@ reset_sent()
 		g_bknown[b] = 0;
 	}
 	g_truck_known = 0;
+	for (new e = 0; e < ENT_MAX; e++)
+	{
+		g_hseen[e][0] = g_hseen[e][1] = 0.0;
+	}
 	for (new h = 0; h <= ST_VEH_MAX; h++)
 	{
 		g_vseen[h][0] = g_vseen[h][1] = g_vseen[h][2] = 0.0;
@@ -1064,8 +1088,81 @@ send_units(id)
 			units_begin(me, first);
 		}
 	}
+	if (knows_hostiles(id))
+	{
+		send_hostiles(id, side, me, reach, now, hold, n, first);
+	}
 	g_buf[6] = n;
 	units_end(id, true, first);
+}
+
+// A game that draws UNIT_MUTANT and UNIT_FOE_AI says _h9st "12"; an older one says "1" and would take them for teammates.
+bool:knows_hostiles(id)
+{
+	new info[4];
+	h9_uinfo_get(id, "_h9st", info, charsmax(info));
+	return info[0] == '1' && info[1] == '2';
+}
+
+// The AI soldiers and mutants his side has spotted, round him: the nearest SOLDIERS_SENT and MUTANTS_SENT.
+send_hostiles(id, side, const Float:me[3], Float:reach, Float:now, Float:hold, &n, &bool:first)
+{
+	static cand[HOSTILE_MAX], Float:dist[HOSTILE_MAX];
+	new count = 0, Float:o[3];
+	for (new i = 0; i < g_nhos; i++)
+	{
+		new e = g_hos[i];
+		if (!St_Hostile(g_hcode[e], side) || g_hseen[e][side - 1] <= 0.0 || now - g_hseen[e][side - 1] > hold
+			|| !pev_valid(e) || pev(e, pev_deadflag) != DEAD_NO)
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		if (floatabs(o[0] - me[0]) > reach || floatabs(o[1] - me[1]) > reach)
+		{
+			continue;
+		}
+		cand[count] = e;
+		dist[count] = (o[0] - me[0]) * (o[0] - me[0]) + (o[1] - me[1]) * (o[1] - me[1]);
+		count++;
+	}
+	new mutants = 0, soldiers = 0;
+	while (count > 0 && (mutants < MUTANTS_SENT || soldiers < SOLDIERS_SENT))
+	{
+		new best = 0;
+		for (new k = 1; k < count; k++)
+		{
+			if (dist[k] < dist[best])
+			{
+				best = k;
+			}
+		}
+		new e = cand[best], code = g_hcode[e];
+		count--;
+		cand[best] = cand[count];
+		dist[best] = dist[count];
+		if (code == ST_HOS_MUTANT ? mutants >= MUTANTS_SENT : soldiers >= SOLDIERS_SENT)
+		{
+			continue;
+		}
+		new kind = UNIT_FOE_AI, who = code == ST_HOS_NEUTRAL ? 255 : 0;
+		if (code == ST_HOS_MUTANT)
+		{
+			kind = UNIT_MUTANT;
+			mutants++;
+		}
+		else
+		{
+			soldiers++;
+		}
+		if (unit(e, who, kind, 3 - side, floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_PER_MSG)
+		{
+			units_end(id, false, first);
+			first = false;
+			n = 0;
+			units_begin(me, first);
+		}
+	}
 }
 
 units_begin(const Float:me[3], bool:first)
@@ -1145,8 +1242,10 @@ public task_spot()
 	if (now >= g_mast_next || g_mast_next - now > 30.0)
 	{
 		g_mast_next = now + floatmax(get_pcvar_float(g_cv_mast_rate), 0.2);
+		list_hostiles();
 		mast_sweep(now);
 	}
+	spot_hostiles(now, rate);
 	for (new k = 0; k < per; k++)
 	{
 		if (g_spot_next > maxp)
@@ -1364,6 +1463,101 @@ mast_sweep(Float:now)
 			}
 		}
 	}
+	new mutants = get_pcvar_num(g_cv_mast_mutants), soldiers = get_pcvar_num(g_cv_mast_soldiers);
+	for (new i = 0; i < g_nhos; i++)
+	{
+		new e = g_hos[i];
+		if (!St_MastTakes(g_hcode[e], mutants, soldiers))
+		{
+			continue;
+		}
+		pev(e, pev_origin, at);
+		for (new s = 1; s <= 2; s++)
+		{
+			if (St_Hostile(g_hcode[e], s) && mast_covers(s, at))
+			{
+				g_hseen[e][s - 1] = now;
+			}
+		}
+	}
+}
+
+/* ---- AI soldiers and mutants ------------------------------------------------------------------------------ */
+
+// The living ones: msscript's soldiers (noise1 ms_guard: team a side, or 99 a zone's of no side) and every other monster that fights
+// players (noise3 ms_hostile, msscript's mark for RCBot). Two walks of the entities by name, once a sweep.
+list_hostiles()
+{
+	for (new i = 0; i < g_nhos; i++)
+	{
+		g_hcode[g_hos[i]] = 0;
+	}
+	g_nhos = 0;
+	new e = get_maxplayers();
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "noise1", "ms_guard")) > 0)
+	{
+		new team = pev(e, pev_team);
+		if (team == 1 || team == 2 || team == 99)
+		{
+			add_hostile(e, team == 99 ? ST_HOS_NEUTRAL : team);
+		}
+	}
+	e = get_maxplayers();
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "noise3", "ms_hostile")) > 0)
+	{
+		new mark[16];
+		pev(e, pev_noise1, mark, charsmax(mark));
+		if (!equal(mark, "ms_guard"))
+		{
+			add_hostile(e, ST_HOS_MUTANT);
+		}
+	}
+}
+
+add_hostile(e, code)
+{
+	new Float:hp;
+	if (e >= ENT_MAX || g_nhos >= HOSTILE_MAX || g_hcode[e] || !pev_valid(e))
+	{
+		return;
+	}
+	pev(e, pev_health, hp);
+	if (hp <= 0.0 || pev(e, pev_deadflag) != DEAD_NO || (pev(e, pev_effects) & EF_NODRAW))
+	{
+		return;
+	}
+	g_hcode[e] = code;
+	g_hos[g_nhos++] = e;
+}
+
+// By eye, as an enemy player is: a few of them a turn, a whole round in st_spot_rate seconds or more.
+spot_hostiles(Float:now, Float:rate)
+{
+	new per = St_SpotShare(g_nhos, rate, SPOT_HOSTILES);
+	new Float:range = get_pcvar_float(g_cv_spot_range);
+	new Float:at[3];
+	for (new k = 0; k < per; k++)
+	{
+		if (g_hnext >= g_nhos)
+		{
+			g_hnext = 0;
+		}
+		new e = g_hos[g_hnext++];
+		if (!pev_valid(e) || !g_hcode[e])
+		{
+			continue;
+		}
+		pev(e, pev_origin, at);
+		at[2] += 24.0;
+		for (new s = 1; s <= 2; s++)
+		{
+			// seen a moment ago (by a mast, say): no trace is spent on it
+			if (St_Hostile(g_hcode[e], s) && !(g_hseen[e][s - 1] > 0.0 && now - g_hseen[e][s - 1] < rate) && side_sees(s, at, e, range))
+			{
+				g_hseen[e][s - 1] = now;
+			}
+		}
+	}
 }
 
 // Who is in the command view, and which entities are whose vehicles: the pack filter only reads these.
@@ -1427,6 +1621,10 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 	{
 		new h = g_veh_of[who];
 		hide = !(g_vseen[h][side] > 0.0 && get_gametime() - g_vseen[h][side] <= get_pcvar_float(g_cv_spot_hold));
+	}
+	else if (who > 0 && who < ENT_MAX && St_Hostile(g_hcode[who], side))
+	{
+		hide = !(g_hseen[who][side - 1] > 0.0 && get_gametime() - g_hseen[who][side - 1] <= get_pcvar_float(g_cv_spot_hold));
 	}
 	if (!hide)
 	{
