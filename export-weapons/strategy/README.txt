@@ -143,6 +143,9 @@ ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where 
                     ridge), a rack, pallets, a forklift, a floodlight mast (171). The supply lorry (st_supply) stands ALONGSIDE it in a flat
                     lane in front: x 96..262, y -208..208, its middle at x 179. Bodypart 1 "stock": 0 empty, 1 a third, 2 two thirds, 3 full
                     (the lorry's own goods, buildings/goods.mjs). 360 x 416 overall. 2000 to 3160 triangles. Nine skin families.
+  st_supplycrate.mdl What a destroyed supply lorry leaves (node buildings/supplycrate.mjs <file.mdl>; not in models.mjs). A heap of the lorry's
+                    goods, scorched, on a pallet in a patch of ash that goes 14 under the ground (no gap on a slope up to about 27
+                    degrees). Bodypart 1 "heap": 0 small, 1 medium, 2 large. About 50 across, 30 to 38 high. 290 to 396 triangles. One skin.
   st_radar.mdl      Radar Mast. 105 x 90, 224 tall. Plinth, an equipment shelter (clad steel, air unit, whip, door, side-coloured eave band and
                     badge) and two cabinets beside the foot, a tapering lattice mast (four legs, rungs, X bracing, aviation orange bands)
                     whose AXIS IS THE MODEL ORIGIN, ladder on -x, a platform near the top, a cable run, two fullbright lamps on arms and a

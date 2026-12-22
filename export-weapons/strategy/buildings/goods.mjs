@@ -24,5 +24,16 @@ function squared(list) {
 }
 const turned = (T, r) => { const c = Math.cos(r), s = Math.sin(r); return T.map((t) => t.map((q) => ({ ...q, p: [q.p[0] * c - q.p[1] * s, q.p[0] * s + q.p[1] * c, q.p[2]] }))); }; // prettier-ignore
 export const PIECES = [...groups.values()].map(squared);
-/** Piece n with its foot's middle at (x, y, z), turned `yaw` degrees. */
-export const put = (n, x, y, z = 0, yaw = 0) => turned(PIECES[n].tris, (yaw * Math.PI) / 180).map((t) => t.map((q) => ({ ...q, p: [q.p[0] + x, q.p[1] + y, q.p[2] + z] })));
+/** Piece n with its foot's middle at (x, y, z), turned `yaw` degrees; `tip` lays it over about x first (90: on its side), `size` scales it. */
+export function put(n, x, y, z = 0, yaw = 0, { tip = 0, size = 1 } = {}) {
+  let T = PIECES[n].tris;
+  if (tip) {
+    const h = PIECES[n].size[2]; // laid over, its underside shows, which the lorry's load leaves out: its lid again, the other way round
+    T = [...T, ...T.filter((t) => t.every((q) => q.p[2] > h - 1.5)).map((t) => [...t].reverse().map((q) => ({ ...q, p: [q.p[0], q.p[1], h - q.p[2]] })))];
+    const c = Math.cos((tip * Math.PI) / 180), s = Math.sin((tip * Math.PI) / 180);
+    T = T.map((t) => t.map((q) => ({ ...q, p: [q.p[0], q.p[1] * c - q.p[2] * s, q.p[1] * s + q.p[2] * c] })));
+    const P = T.flat().map((q) => q.p), low = Math.min(...P.map((p) => p[2])), mid = (Math.min(...P.map((p) => p[1])) + Math.max(...P.map((p) => p[1]))) / 2;
+    T = T.map((t) => t.map((q) => ({ ...q, p: [q.p[0], q.p[1] - mid, q.p[2] - low] })));
+  }
+  return turned(T, (yaw * Math.PI) / 180).map((t) => t.map((q) => ({ ...q, p: [q.p[0] * size + x, q.p[1] * size + y, q.p[2] * size + z] })));
+}
