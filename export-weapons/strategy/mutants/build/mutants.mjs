@@ -1,10 +1,12 @@
 // The .mdl of one of the three new mutants from what the two steps before left in ../source:
 //   blender --background --factory-startup --python ../blender/creatures.py -- hound|breaker|reaper    the shape and its picture (mesh_, tex_)
 //   python ../blender/anims.py [hound|breaker|reaper]                                                  the sequences (anims_, not in git)
+//   blender --background --factory-startup --python ../blender/relight.py -- hound|breaker|reaper    paints what was covered in the picture
 //   node mutants.mjs hound|breaker|reaper [out folder] [picture.png]                                   ../new/rust_hound.mdl, gatecrusher.mdl, sand_reaper.mdl
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"; import { join } from "node:path";
 const HERE = import.meta.dirname, SRC = join(HERE, "../source");
 const { K } = await import("../../vehicles/lib/vehicle.mjs");
+const { heavyLock } = await import("../../../../export-map/heavy.mjs"); heavyLock("mutants: model");
 const n = process.argv[2], OUT = process.argv[3] ?? join(HERE, "../new"), FILE = { hound: "rust_hound", breaker: "gatecrusher", reaper: "sand_reaper" }[n], J = (f) => JSON.parse(readFileSync(f, "utf8"));
 const mesh = J(join(SRC, `mesh_${n}.json`)), anims = J(join(SRC, `anims_${n}.json`)), N = mesh.bones.map((b) => b.name), at = mesh.bones.map((b) => b.at), par = mesh.bones.map((b) => N.indexOf(b.parent));
 // a bone's place in its parent, from the turns and shifts of both (3 x 4, rest space to world); the angles as GoldSrc turns them: about x, then y, then z
@@ -38,6 +40,18 @@ const tris = mesh.t.map((t) => t.map(([v, u, w]) => ({ p: mesh.v[v], uv: [u, 1 -
     for (const i of broad) tris.push([tris[i][0], tris[i][2], tris[i][1]]);
   }
   console.log(`  ${pieces} open plates, ${more} triangles for their inner sides`);
+}
+// what else shows its back in some frame (a plate's rim from within, the open end of a limb where it bends off the body) gets its inner side as well
+// (the mesh's faces run the other way round than the file's; three pixels in one picture or more: at a body's outline a face turned away shows through now and then)
+{
+  const { VIEWS, W, H, see, frameOf } = await import("./see.mjs"), rot = ([x, y, z, w], v) => { const t = [y * v[2] - z * v[1], z * v[0] - x * v[2], x * v[1] - y * v[0]].map((q) => q * 2); return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]]; }, qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  const own = tris.map((t) => [t[0], t[2], t[1]].map((c) => { const b = N.indexOf(c.bone); return [b, c.p.map((v, k) => v - at[b][k])]; })), seen = new Map();
+  for (const s of sequences) for (const F of s.frames) {
+    const B = []; F.forEach((v, i) => { const q = quat(v.slice(3)), p = v.slice(0, 3); if (par[i] < 0) B.push([q, p]); else { const [Q, P] = B[par[i]]; B.push([qmul(Q, q), rot(Q, p).map((x, k) => x + P[k])]); } });
+    const T = own.map((t) => t.map(([b, p]) => rot(B[b][0], p).map((x, k) => x + B[b][1][k]))), fr = frameOf(T);
+    for (const v of VIEWS) { const { face, back } = see(T, fr, v), n = new Map(); for (let o = 0; o < W * H; o++) if (back[o]) n.set(face[o] - 1, (n.get(face[o] - 1) ?? 0) + 1); for (const [i, k] of n) seen.set(i, Math.max(k, seen.get(i) ?? 0)); }
+  }
+  const more = [...seen].filter(([, n]) => n >= +(process.env.SEEN ?? 3)).map(([i]) => i).sort((a, b) => a - b); for (const i of more) tris.push([tris[i][0], tris[i][2], tris[i][1]]); console.log(`  ${more.length} more inner sides`);
 }
 const g = (b) => (/head|jaw|petal|neck/.test(b) ? 1 : /chest/.test(b) ? 2 : /root|pelvis|waist|tail/.test(b) ? 3 : /arm|fore|hand|blade|dig|spade/.test(b) ? (b.endsWith("L") ? 4 : 5) : b.endsWith("L") ? 6 : 7);
 const boxes = N.map((b, i) => { const P = mesh.v.filter((_, k) => mesh.b[k] === i).map((p) => p.map((v, k) => v - at[i][k])); if (!P.length || /leg\d/.test(b)) return null; return { bone: b, group: g(b), min: [0, 1, 2].map((k) => Math.min(...P.map((p) => p[k]))), max: [0, 1, 2].map((k) => Math.max(...P.map((p) => p[k]))) }; }).filter(Boolean);
