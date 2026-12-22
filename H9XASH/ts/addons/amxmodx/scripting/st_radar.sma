@@ -50,6 +50,8 @@
 #include <fakemeta>
 #include <st_api>
 #include <st_side>
+#include <st_radar>
+#include <tsm_api>
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "st_radar"
@@ -99,6 +101,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define OP_UNITS       7
 #define OP_MARKS       8
 #define OP_NAMES       9
+#define OP_MAST        10   // short: the Radar Mast's radius (0: masts cover nothing), for the map's ring
 #define FLAG_ON        1
 #define FLAG_RADAR     2
 #define FLAG_MARKERS   4
@@ -123,6 +126,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define MAX_BUILD      256
 #define TASK_TICK      83100
 #define TASK_SPOT      83101
+#define TASK_FOG       83102
 #define TASK_JOIN      83200  // + player
 
 new g_msg;
@@ -130,6 +134,19 @@ new g_cv_on, g_cv_rate, g_cv_spot_range, g_cv_spot_hold, g_cv_spot_rate, g_cv_se
 new bool:g_feed[MAX_SLOTS];        // this player gets the feed (human, _h9st 1, told HELLO)
 new g_side[MAX_SLOTS];             // the side he was last told
 new Float:g_seen[MAX_SLOTS];       // when an enemy was last seen by the other side; -1 never
+
+// the Radar Mast and the strict fog (STRATEGY.txt 15.3b)
+#define MAST_MAX 8
+new g_cv_mast, g_cv_mast_radius, g_cv_mast_rate, g_cv_fog;
+new g_mast_n[3], Float:g_mast_at[3][MAST_MAX][3];
+new Float:g_mast_next;
+new g_mast_told[MAX_SLOTS];        // the radius each fed player was last told
+new g_viewers;                     // commanders in the top-down view now
+new bool:g_viewing[MAX_SLOTS];
+new g_fside[MAX_SLOTS];            // every player's side, for the pack filter
+new g_veh_side[2048];              // a live vehicle's entity to its side
+new g_veh_of[2048];                // ... and to its handle
+new bool:g_have_core = true;       // tsm_shown (the match mode): without it nobody is cloaked
 new g_zstate[ST_MAX_ZONES + 1];    // what each zone's state was last sent as (-1 never)
 new g_nstate[ST_MAX_NODES + 1];
 new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sent; 0 none
@@ -161,6 +178,11 @@ public native_filter(const name[], index, trap)
 	{
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "tsm_", 4))
+	{
+		g_have_core = false;
+		return PLUGIN_HANDLED;
+	}
 	return PLUGIN_CONTINUE;
 }
 
@@ -175,6 +197,11 @@ public plugin_init()
 	g_cv_spot_range = register_cvar("st_spot_range", "3000");
 	g_cv_spot_hold = register_cvar("st_spot_hold", "5");
 	g_cv_spot_rate = register_cvar("st_spot_rate", "1.0");
+	g_cv_mast = register_cvar("st_radar_mast", "1");                  // the Radar Mast covers its side (0 off)
+	g_cv_mast_radius = register_cvar("st_radar_mast_radius", "6000");  // how far round a finished mast enemies show
+	g_cv_mast_rate = register_cvar("st_radar_mast_rate", "1.0");      // seconds between two sweeps of the masts
+	g_cv_fog = register_cvar("st_fog_strict", "1");                   // the commander's view shows only enemies his side has spotted
+	register_forward(FM_AddToFullPack, "fw_fog_pack", 0);
 	for (new i = 0; i < MAX_SLOTS; i++)
 	{
 		g_seen[i] = -1.0;
@@ -194,6 +221,7 @@ public plugin_cfg()
 		server_exec();
 	}
 	set_task(0.1, "task_spot", TASK_SPOT, _, _, "b");
+	set_task(0.2, "task_fog", TASK_FOG, _, _, "b");
 	schedule_tick();
 }
 
@@ -756,6 +784,20 @@ send_all(id)
 	send_nodes(id);
 	send_buildings(id);
 	send_marks(id);
+	send_mast(id);
+}
+
+mast_radius()
+{
+	return get_pcvar_num(g_cv_mast) ? get_pcvar_num(g_cv_mast_radius) : 0;
+}
+
+send_mast(id)
+{
+	g_mast_told[id] = mast_radius();
+	w_begin(OP_MAST);
+	w_short(g_mast_told[id]);
+	w_send(id);
 }
 
 /* ---- the tick: what changed, and the units --------------------------------------------------------- */
@@ -766,6 +808,13 @@ public task_tick()
 	if (!mode_on())
 	{
 		return;
+	}
+	for (new p = 1; p < MAX_SLOTS; p++)
+	{
+		if (g_feed[p] && is_user_connected(p) && g_mast_told[p] != mast_radius())
+		{
+			send_mast(p);
+		}
 	}
 	// a team change: the whole picture again for that player
 	for (new id = 1; id < MAX_SLOTS; id++)
@@ -1085,6 +1134,11 @@ public task_spot()
 	{
 		g_spot_round = now;
 	}
+	if (now >= g_mast_next || g_mast_next - now > 30.0)
+	{
+		g_mast_next = now + floatmax(get_pcvar_float(g_cv_mast_rate), 0.2);
+		mast_sweep(now);
+	}
 	for (new k = 0; k < per; k++)
 	{
 		if (g_spot_next > maxp)
@@ -1140,7 +1194,7 @@ spot_player(e, Float:now)
 		return;
 	}
 	new side = side_of(e);
-	if (side != 1 && side != 2)
+	if ((side != 1 && side != 2) || !shown(e))
 	{
 		return;
 	}
@@ -1218,6 +1272,154 @@ spot_objects()
 			g_truck_known |= 1 << other;
 		}
 	}
+}
+
+/* ---- the Radar Mast and the strict fog (STRATEGY.txt 15.3b) --------------------------------------------- */
+
+// A cloaked Recon is not seen, by eye or by mast.
+bool:shown(id)
+{
+	return !g_have_core || tsm_shown(id) != 0;
+}
+
+mast_covers(side, const Float:at[3])
+{
+	new Float:r = get_pcvar_float(g_cv_mast_radius);
+	for (new i = 0; i < g_mast_n[side]; i++)
+	{
+		if (St_InMast(at[0] - g_mast_at[side][i][0], at[1] - g_mast_at[side][i][1], r))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// The sides' finished masts, and every enemy player and vehicle inside their rings marked as seen now.
+mast_sweep(Float:now)
+{
+	g_mast_n[1] = 0;
+	g_mast_n[2] = 0;
+	if (!get_pcvar_num(g_cv_mast))
+	{
+		return;
+	}
+	new most = min(st_building_max(), MAX_BUILD);
+	for (new b = 1; b <= most; b++)
+	{
+		new s, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, s, ent, kind, alive, ready) && kind == ST_BLD_RADAR && alive && ready && (s == 1 || s == 2)
+			&& g_mast_n[s] < MAST_MAX && ent > 0 && pev_valid(ent))
+		{
+			pev(ent, pev_origin, g_mast_at[s][g_mast_n[s]]);
+			g_mast_n[s]++;
+		}
+	}
+	if (!g_mast_n[1] && !g_mast_n[2])
+	{
+		return;
+	}
+	new maxp = get_maxplayers(), Float:at[3];
+	for (new p = 1; p <= maxp; p++)
+	{
+		if (!is_user_alive(p) || !shown(p))
+		{
+			continue;
+		}
+		new ps = side_of(p);
+		if (ps != 1 && ps != 2)
+		{
+			continue;
+		}
+		pev(p, pev_origin, at);
+		if (mast_covers(3 - ps, at))
+		{
+			g_seen[p] = now;
+		}
+	}
+	new vmost = min(st_vehicle_max(), ST_VEH_MAX);
+	for (new h = 1; h <= vmost; h++)
+	{
+		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
+		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && (vside == 1 || vside == 2) && pev_valid(ent))
+		{
+			pev(ent, pev_origin, at);
+			if (mast_covers(3 - vside, at))
+			{
+				g_vseen[h][3 - vside] = now;
+			}
+		}
+	}
+}
+
+// Who is in the command view, and which entities are whose vehicles: the pack filter only reads these.
+public task_fog()
+{
+	g_viewers = 0;
+	if (!mode_on() || !get_pcvar_num(g_cv_fog))
+	{
+		return;
+	}
+	new maxp = get_maxplayers();
+	for (new p = 1; p <= maxp; p++)
+	{
+		g_fside[p] = is_user_connected(p) ? side_of(p) : 0;
+		g_viewing[p] = is_user_connected(p) && !is_user_bot(p) && st_in_command_view(p);
+		if (g_viewing[p])
+		{
+			g_viewers++;
+		}
+	}
+	if (!g_viewers)
+	{
+		return;
+	}
+	arrayset(g_veh_side, 0, sizeof g_veh_side);
+	new vmost = min(st_vehicle_max(), ST_VEH_MAX);
+	for (new h = 1; h <= vmost; h++)
+	{
+		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
+		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && ent > 0 && ent < sizeof g_veh_side)
+		{
+			g_veh_side[ent] = vside;
+			g_veh_of[ent] = h;
+		}
+	}
+}
+
+/// The command view's camera sends him nothing of the enemy his side has not spotted: players, what they hold, vehicles.
+public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
+{
+	if (!g_viewers || host < 1 || host >= MAX_SLOTS || !g_viewing[host] || ent == host)
+	{
+		return FMRES_IGNORED;
+	}
+	new side = g_fside[host];
+	if (side != 1 && side != 2)
+	{
+		return FMRES_IGNORED;
+	}
+	new who = ent;
+	if (!player && pev_valid(ent) && pev(ent, pev_movetype) == MOVETYPE_FOLLOW)
+	{
+		who = pev(ent, pev_aiment);
+	}
+	new bool:hide = false;
+	if (who >= 1 && who <= get_maxplayers())
+	{
+		hide = who != host && g_fside[who] == 3 - side && !(g_seen[who] >= 0.0 && get_gametime() - g_seen[who] <= get_pcvar_float(g_cv_spot_hold));
+	}
+	else if (who > 0 && who < sizeof g_veh_side && g_veh_side[who] == 3 - side)
+	{
+		new h = g_veh_of[who];
+		hide = !(g_vseen[h][side] > 0.0 && get_gametime() - g_vseen[h][side] <= get_pcvar_float(g_cv_spot_hold));
+	}
+	if (!hide)
+	{
+		return FMRES_IGNORED;
+	}
+	forward_return(FMV_CELL, 0);
+	return FMRES_SUPERCEDE;
 }
 
 /* ---- what a side knows, for the plugins that decide for it (the AI commander, 3.8): exactly what its radar shows ---- */

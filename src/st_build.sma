@@ -135,34 +135,42 @@
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
 // row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
 new const g_kkey[ST_KINDS + 1][] = { "", "truck", "barracks", "refinery", "armory", "tower", "sandbags", "barrier", "hedgehog", "wall", "lab", "sentry", "pad",
-	"factory", "depot" };
+	"factory", "depot", "radar" };
+// the Radar Mast's dish: its own model, turning on the mast's turntable while the mast is finished and standing
+#define SB_DISH_MODEL  "models/h9/strategy/st_radar_dish.mdl"
+#define SB_DISH_Z      224.0
+#define SB_DISH_TURN   45.0   // degrees a second
+#define SB_SPR_RING    "sprites/laserbeam.spr"
+new bool:g_dish_ok, g_spr_ring;
+new g_dish[SB_MAX];   // a mast's dish, by building slot
+new Float:g_ring_at[SB_SLOTS];   // when a placer was last drawn the mast's ring
 new const g_kname[ST_KINDS + 1][] = { "", "Command Truck", "Barracks", "Refinery", "Armory", "MG Tower", "Sandbag line", "Concrete barrier",
-	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot" };
+	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot", "Radar Mast" };
 new const g_kart[ST_KINDS + 1][] = { "", "models/h9/strategy/st_truck.mdl", "models/h9/strategy/st_barracks.mdl", "models/h9/strategy/st_refinery.mdl",
 	"models/h9/strategy/st_armory.mdl", "models/h9/strategy/st_tower.mdl", "models/h9/strategy/st_sandbags.mdl", "models/h9/strategy/st_barrier.mdl",
 	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "",
-	"models/h9/strategy/st_factory.mdl", "models/h9/strategy/st_depot.mdl" };
+	"models/h9/strategy/st_factory.mdl", "models/h9/strategy/st_depot.mdl", "models/h9/strategy/st_radar.mdl" };
 new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/craftbench.mdl", "models/arp/smelter.mdl", "models/arp/gunbench.mdl",
 	"models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl",
-	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl" };
-new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0 };
+	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl", "models/h9/homebox.mdl" };
+new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0, 3.0 };
 // Footprints: half the length (x, along the model) and width (y), and the height. The five base buildings are the art's measured
 // sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin. The Vehicle Factory
 // is its hall with the control room and plant room either side, to the eaves (320x288x176); its apron (2.5 high, out to ST_FACTORY_PAD)
 // is driven on and its crane runway is overhead (186 up), so both stand outside the box on purpose. The Repair Depot is its service
 // yard (128x224x100: pumps, tanks, store, crane pedestal); its bay in front (flat, centred on ST_DEPOT_PAD) is driven on and the
 // crane's jib is overhead, so they stand outside it. (export-weapons\strategy\buildings\factory.mjs, depot.mjs)
-new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0 };
-new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0 };
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0, 48.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
-new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300 };
-new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000 };
-new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40 };
-new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2 };
+new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300, 400 };
+new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500 };
+new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45 };
+new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1 };
 // The kind the core's building table is told (st_building_register): st_api.inc's ST_BLD_* (st_loadout finds the Armories by it).
 new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD,
-	ST_BLD_FACTORY, ST_BLD_DEPOT };
+	ST_BLD_FACTORY, ST_BLD_DEPOT, ST_BLD_RADAR };
 new g_kmodel[ST_KINDS + 1][64];   // what the precache found
 new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
@@ -418,6 +426,12 @@ public plugin_precache()
 		precache_model("models/tsm_tpad_2.mdl");
 	}
 	g_spr_boom = precache_model(SB_SPR_BOOM);
+	g_dish_ok = file_exists(SB_DISH_MODEL, true) != 0;
+	if (g_dish_ok)
+	{
+		precache_model(SB_DISH_MODEL);
+	}
+	g_spr_ring = precache_model(SB_SPR_RING);
 	g_spr_smoke = precache_model(SB_SPR_SMOKE);
 	precache_sound(SB_SND_BOOM);
 	precache_sound(SB_SND_METAL);
@@ -630,6 +644,7 @@ clear_all()
 				engfunc(EngFunc_RemoveEntity, g_ent[s]);
 			}
 			g_ent[s] = 0;
+			dish_drop(s);
 		}
 	}
 	g_truck_slot[1] = -1;
@@ -890,7 +905,7 @@ build_skin(s, stage)
 {
 	new k = g_kind[s];
 	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB ||
-		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT)
+		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR)
 		&& equal(g_kmodel[k], g_kart[k]);
 	if (nine && g_side[s] >= 1 && g_side[s] <= 2)
 	{
@@ -916,10 +931,92 @@ set_solid(ent, solid)
 	engfunc(EngFunc_SetOrigin, ent, org);
 }
 
+/// A Radar Mast's dish: there while the mast is finished and standing (being razed from finished too), in its skin.
+dish_sync(s)
+{
+	new bool:want = g_dish_ok && g_kind[s] == ST_KIND_RADAR && equal(g_kmodel[ST_KIND_RADAR], g_kart[ST_KIND_RADAR])
+		&& (g_state[s] == ST_BSTATE_DONE || (g_state[s] == ST_BSTATE_RAZING && g_prev[s] == ST_BSTATE_DONE));
+	if (!want)
+	{
+		dish_drop(s);
+		return;
+	}
+	if (!g_dish[s] || !pev_valid(g_dish[s]))
+	{
+		new dish = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+		if (!dish || !pev_valid(dish))
+		{
+			return;
+		}
+		set_pev(dish, pev_classname, "st_radar_dish");
+		engfunc(EngFunc_SetModel, dish, SB_DISH_MODEL);
+		set_pev(dish, pev_solid, SOLID_NOT);
+		set_pev(dish, pev_movetype, MOVETYPE_NOCLIP);
+		new Float:at[3], Float:turn[3];
+		pev(g_ent[s], pev_origin, at);
+		at[2] += SB_DISH_Z;
+		engfunc(EngFunc_SetOrigin, dish, at);
+		turn[1] = SB_DISH_TURN;
+		set_pev(dish, pev_avelocity, turn);
+		g_dish[s] = dish;
+	}
+	set_pev(g_dish[s], pev_skin, build_skin(s, g_stage[s]));
+}
+
+dish_drop(s)
+{
+	if (g_dish[s] && pev_valid(g_dish[s]))
+	{
+		engfunc(EngFunc_RemoveEntity, g_dish[s]);
+	}
+	g_dish[s] = 0;
+}
+
+/// The mast being placed: the ring of what it will cover, drawn to the one placing it.
+radar_ring(id)
+{
+	new Float:r = get_cvar_pointer("st_radar_mast_radius") ? get_cvar_float("st_radar_mast_radius") : 0.0;
+	if (r <= 0.0 || !g_spr_ring || !g_ghost[id] || !pev_valid(g_ghost[id]) || get_gametime() < g_ring_at[id])
+	{
+		return;
+	}
+	g_ring_at[id] = get_gametime() + 1.0;
+	new Float:o[3], Float:a[3], Float:b[3];
+	pev(g_ghost[id], pev_origin, o);
+	for (new i = 0; i < 32; i++)
+	{
+		a[0] = o[0] + r * floatcos(float(i) * 11.25, degrees);
+		a[1] = o[1] + r * floatsin(float(i) * 11.25, degrees);
+		b[0] = o[0] + r * floatcos(float(i + 1) * 11.25, degrees);
+		b[1] = o[1] + r * floatsin(float(i + 1) * 11.25, degrees);
+		engfunc(EngFunc_MessageBegin, MSG_ONE_UNRELIABLE, SVC_TEMPENTITY, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(TE_BEAMPOINTS);
+		engfunc(EngFunc_WriteCoord, a[0]);
+		engfunc(EngFunc_WriteCoord, a[1]);
+		engfunc(EngFunc_WriteCoord, o[2] + 40.0);
+		engfunc(EngFunc_WriteCoord, b[0]);
+		engfunc(EngFunc_WriteCoord, b[1]);
+		engfunc(EngFunc_WriteCoord, o[2] + 40.0);
+		write_short(g_spr_ring);
+		write_byte(0);     // first frame
+		write_byte(0);     // frame rate
+		write_byte(11);    // life, tenths
+		write_byte(40);    // width
+		write_byte(0);     // noise
+		write_byte(60);    // r
+		write_byte(220);   // g
+		write_byte(120);   // b
+		write_byte(160);   // brightness
+		write_byte(0);     // scroll
+		message_end();
+	}
+}
+
 /// How a building looks: a frame (or a frame being razed) see-through in its side's colour; finished, solid; a wreck, its wrecked skin.
 look(s)
 {
 	new ent = g_ent[s];
+	dish_sync(s);
 	new bool:frame = (g_state[s] == ST_BSTATE_FRAME || (g_state[s] == ST_BSTATE_RAZING && g_prev[s] == ST_BSTATE_FRAME));
 	if (g_state[s] == ST_BSTATE_WRECK)
 	{
@@ -1265,6 +1362,7 @@ drop(s)
 		engfunc(EngFunc_RemoveEntity, g_ent[s]);
 	}
 	g_ent[s] = 0;
+	dish_drop(s);
 	for (new side = 1; side <= 2; side++)
 	{
 		if (g_truck_slot[side] == s)
@@ -2891,6 +2989,10 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	{
 		needs = has_finished(side, ST_KIND_BARRACKS) && has_finished(side, ST_KIND_REFINERY);   // 5.1
 	}
+	else if (kind == ST_KIND_RADAR)
+	{
+		needs = has_finished(side, ST_KIND_LAB);
+	}
 	else if (kind == ST_KIND_DEPOT)
 	{
 		needs = has_finished(side, ST_KIND_FACTORY);
@@ -3129,6 +3231,10 @@ ghosts_tick()
 			continue;
 		}
 		ghost_move(id);
+		if (g_gkind[id] == ST_KIND_RADAR)
+		{
+			radar_ring(id);
+		}
 		if (say && !g_rts[id])   // the top-down view shows the verdict itself
 		{
 			new text[96];
@@ -4231,6 +4337,12 @@ more_menu(id)
 			keys |= (1 << 3);
 		}
 	}
+	new bool:mast = may_place(id, ST_KIND_RADAR);
+	len += formatex(text[len], charsmax(text) - len, "%s5. %s  %d cr^n", mast ? "\w" : "\d", g_kname[ST_KIND_RADAR], g_kcost[ST_KIND_RADAR]);
+	if (mast)
+	{
+		keys |= (1 << 4);
+	}
 	len += formatex(text[len], charsmax(text) - len, "^n\w8. Back^n\w0. Close");
 	h9vgui_show_menu(id, keys, text, -1, "ST More", "stb.more", "Command");
 }
@@ -4258,6 +4370,14 @@ public menu_more(id, item)
 		case 4:
 		{
 			truck_toggle(id);
+		}
+		case 5:
+		{
+			if (may_place(id, ST_KIND_RADAR))
+			{
+				ghost_on(id, ST_KIND_RADAR);
+				place_start(id);
+			}
 		}
 		case 8:
 		{
@@ -4821,7 +4941,8 @@ new const g_ktip[ST_KINDS + 1][] = { "",
 	"The Engineer's sentry turret.",
 	"A transporter pad.",
 	"Builds vehicles. Needs a finished Barracks and Refinery.",
-	"Repairs and refits vehicles on its pad. Needs a Factory." };
+	"Repairs and refits vehicles on its pad. Needs a Factory.",
+	"The side's radar shows enemies round it (6000 units) while it stands. Needs a Research Lab." };
 
 /// Why a kind cannot be placed now, before any ground is looked at (the parts of place_check that need no point), as a short note:
 /// "" when it can. The server checks every rule again at the point he places it.
@@ -4863,6 +4984,11 @@ menu_why(id, kind, note[], len)
 	{
 		needs = has_finished(side, ST_KIND_BARRACKS) && has_finished(side, ST_KIND_REFINERY);
 		copy(need_name, charsmax(need_name), has_finished(side, ST_KIND_BARRACKS) ? "a Refinery" : "a Barracks");
+	}
+	else if (kind == ST_KIND_RADAR)
+	{
+		needs = has_finished(side, ST_KIND_LAB);
+		copy(need_name, charsmax(need_name), "a Research Lab");
 	}
 	else if (kind == ST_KIND_DEPOT)
 	{
@@ -4954,7 +5080,7 @@ public st_menu_build(id, tab, page)
 		side_counts(side, ST_KIND_BARRACKS, frames, bars);
 		formatex(note, charsmax(note), "frames %d of %d", frames, get_pcvar_num(g_cv_frames_max));
 		st_menu_row(STM_HEAD, "Base", note);
-		new const base[] = { ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_LAB, ST_KIND_FACTORY, ST_KIND_DEPOT };
+		new const base[] = { ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_LAB, ST_KIND_RADAR, ST_KIND_FACTORY, ST_KIND_DEPOT };
 		for (new i = 0; i < sizeof base; i++)
 		{
 			menu_kind_row(id, base[i]);

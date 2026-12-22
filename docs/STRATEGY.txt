@@ -2382,6 +2382,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     click PINGS the point for his side: a cyan diamond with his name and the distance on the world, pulsing on the radars, the minimap
     and the map for six seconds, with a blip (st_map_pings in ten seconds, one a second at most; a game without the map's clicks gets
     a chat line naming the nearest zone). st_menu.amxx checks every point again (st_map_mark, st_map_ping; sttab_hello 2).
+  * IN THE NEW LOOK (cl_h9_st_ui 1; client.dll h9_fullmap_v2.h, h9_fullmap.cpp) the MAP tab's map is a square with the letters A to H
+    across and 1 to 8 down, and the same map fills the screen: N opens and closes it (while the player has bound nothing to N; bind a
+    key to h9_st_map otherwise), as does EXPAND on the tab. The wheel zooms to the cursor (up to 8 times), a drag moves it, HOME turns
+    between the whole map and where the player stands, ESC closes it, a click marks or pings as above. The movement keys go on working.
+    Soldiers and vehicles are drawn over the zones' names. It shows what st_radar sends and no more: an enemy, his headquarters and his
+    truck only once the side has seen them. A finished Radar Mast of the side has its reach as a green ring (15.3b).
+    The zones' names come from st_menu as the game says hello: H9StNote op 15, a count, then a letter and a name each.
   * On ARP and adventure maps, M stays arp_menu exactly as it was: st_menu answers arp_menu only on a map Strategy claimed
     (st_active()) and passes it on everywhere else, where Apollo RP's ARP_Core takes it.
 

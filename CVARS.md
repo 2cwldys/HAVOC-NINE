@@ -895,9 +895,13 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_fog_strict` | `1` | 1: the commander's top-down view shows only the enemy players and vehicles his side has spotted; 0 shows all |
 | `st_markers_allow` | `1` | 1: the clients may draw the world markers; 0: the feed tells them not to |
 | `st_radar` | `1` | 1: st_radar.amxx feeds the clients' radar, world markers and team chat window (the message H9StRadar, to a game whose _h9st is 1); 0: nothing is sent |
 | `st_radar_allow` | `1` | 1: the clients may draw the radar; 0: the feed tells them not to |
+| `st_radar_mast` | `1` | 1: a side's finished Radar Mast shows it every enemy player and vehicle within st_radar_mast_radius; 0 the mast covers nothing |
+| `st_radar_mast_radius` | `6000` | units across the ground from the mast |
+| `st_radar_mast_rate` | `1.0` | seconds between two sweeps of the masts |
 | `st_radar_rate` | `0.5` | seconds between two sends of the units and of what changed (at least 0.2) |
 | `st_radar_send_range` | `8000` | units round a player within which his side's units are sent (at most 8128) |
 | `st_spot_hold` | `5` | seconds a spotted enemy stays on the side's radar after the last sight |
@@ -955,6 +959,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_squad_size` | `4` | soldiers a squad has (1 to 6) |
 | `st_squad_time` | `20` | seconds a squad trains at one Barracks |
 | `st_squads` | `1` | 1: the commander orders squads at the Barracks (docs\STRATEGY.txt 14.7); 0 none |
+
+#### st_supply
+
+`src/st_supply.sma`. 14 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_supply` | `0` | (no description yet) |
+| `st_supply_ai` | `1` | (no description yet) |
+| `st_supply_barracks_cap` | `30` | (no description yet) |
+| `st_supply_barracks_start` | `10` | (no description yet) |
+| `st_supply_charge_credits` | `0` | (no description yet) |
+| `st_supply_home_cap` | `200` | (no description yet) |
+| `st_supply_home_radius` | `2500` | (no description yet) |
+| `st_supply_home_start` | `60` | (no description yet) |
+| `st_supply_load_rate` | `10` | (no description yet) |
+| `st_supply_rate` | `12` | (no description yet) |
+| `st_supply_truck_cap` | `60` | (no description yet) |
+| `st_supply_truck_respawn` | `90` | (no description yet) |
+| `st_supply_truck_type` | `truck` | (no description yet) |
+| `st_supply_zone_pct` | `10` | (no description yet) |
 
 #### st_units
 

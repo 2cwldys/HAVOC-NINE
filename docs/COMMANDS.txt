@@ -8330,6 +8330,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       with, slots allowing: one leaves as each
                                       person joins; -1 leaves tsm_bots alone
  st_bots_free              1          slots kept empty for people to join
+ st_bots_join_gap          0.2        seconds between bots put on their sides;
+                                      0: the match mode's own
+ st_empty_reset            60         a match with no person left is
+                                      cancelled after this many seconds;
+                                      0: never
  st_veh_request_time       120        seconds a request waits for the
                                       commander (0 for ever)
  st_design_max             16         saved designs a side's library holds
