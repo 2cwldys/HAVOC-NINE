@@ -1853,7 +1853,8 @@ guesses.
   * The crew is told. Fixed from outside with the Sapper's Torch, st_veh_track_fix seconds (8), an Engineer st_build_eng_rate times as
     fast; the torch starts over after a second away. The track on the side he stands at first.
   * For mp.dll: publish the tracks in pev vuser2.y (64 left off, 128 right off), take "h9_veh_track <ent> <0 left|1 right> <0|1 off>",
-    read st_veh_tracks, st_veh_track_hp, st_veh_track_share. Soldiers and bots do not get out to fix one yet.
+    read st_veh_tracks, st_veh_track_hp, st_veh_track_share. An AI commander's gunner (a bot) gets out to fix
+    one when no enemy it knows of is near, with both off also under fire, while the vehicle stands (not run).
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------

@@ -148,6 +148,10 @@ test("who rides in an AI's vehicle gets out at the target, not before, and never
   assert.deepEqual([[true, 0], [true, 3], [true, 6], [false, 0]].map(([apc, n]) => R.StAi_Riders(apc, n)), [4, 1, 0, 0]);
 });
 
+test("the gunner puts a track back when nobody is near, and under fire only when the vehicle cannot move at all", () => {
+  assert.deepEqual([[0, 0], [1, 0], [1, 1], [2, 0], [2, 5], [2, 6]].map(([off, foes]) => R.StAi_MendsTrack(off, foes)), [false, true, false, true, true, false]);
+});
+
 test("every stage ends: no operation can run for ever", () => {
   for (const have of [0, 1, 5, 20]) for (const near of [0, have >> 1, have]) {
     let stage = R.ST_AIO_GATHER, waited = 0, t = 0;

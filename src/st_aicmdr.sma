@@ -216,6 +216,7 @@ new g_mkind[3][3], Float:g_mat[3][3][3];
 new g_cworst[SA_JOBS + 2], g_csum[SA_JOBS + 2], g_ccount[SA_JOBS + 2];   // cost_note's
 new Float:g_farok[3];              // from when one builder may be sent far away again
 new g_omid[3], g_hung[3], g_hops[3];           // men walked back from a corner they hung on, and moved on from one
+new g_mend[SA_ENTS];                           // the vehicle whose track a gunner is out to put back
 new g_onfoot[3];                               // of the attack under way: the most men on foot near its target at once
 new Float:g_ridet[SA_ENTS], g_ride[SA_ENTS];    // a man sent to ride in a vehicle: when, and in which
 new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3];   // since when a vehicle stands, where it was; men who rode
@@ -785,6 +786,7 @@ public task_tick()
 	{
 		ms = tickcount();
 		build_strokes(side);
+		mend_tracks(side, now);
 		cost_note(SA_JOBS + 1, ms);
 	}
 	if (now < g_next[side])
@@ -1952,6 +1954,58 @@ build_strokes(side)
 		if (e <= g_maxplayers && g_role[e] == SA_R_BUILD && is_user_alive(e) && pev_valid(g_rarg[e]))
 		{
 			st_build_work(e, g_rarg[e]);
+		}
+	}
+}
+
+/// How many tracks a vehicle has lost (mp.dll: vuser2.y 64 the left one, 128 the right one).
+tracks_off(veh)
+{
+	new Float:v[3];
+	pev(veh, pev_vuser2, v);
+	new bits = floatround(v[1]);
+	return ((bits >> 6) & 1) + ((bits >> 7) & 1);
+}
+
+/// The gunner of a vehicle with a track off gets out, mends it as a player does (the Sapper's Torch) and is sent for the gun again.
+mend_tracks(side, Float:now)
+{
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i];
+		if (e > g_maxplayers || g_role[e] != SA_R_GUN || !is_user_alive(e) || !pev_valid(g_rarg[e]))
+		{
+			continue;
+		}
+		new veh = g_rarg[e], off = tracks_off(veh);
+		if (!off)
+		{
+			if (g_mend[e] == veh)
+			{
+				ailog(side, "vehicle %d has its tracks again", veh);
+				set_role(e, SA_R_FREE);   // the nearest man is sent for the gun: this one
+			}
+			g_mend[e] = 0;
+			continue;
+		}
+		new Float:at[3], Float:o[3], bool:human;
+		pev(veh, pev_origin, at);
+		pev(e, pev_origin, o);
+		if (st_vehicle_seat(e) == veh)
+		{
+			driver_of(side, veh, human);
+			if (!human && StAi_MendsTrack(off, foes_near(side, at, 1500.0)) && st_vehicle_unboard(e))
+			{
+				g_mend[e] = veh;
+				g_rat[e] = now;
+				ailog(side, "unit %d gets out to put a track back on vehicle %d", e, veh);
+			}
+		}
+		else if (g_mend[e] == veh && flat(o, at) < 300.0)
+		{
+			g_rat[e] = now;   // this runs every 0.4 s: two strokes of the torch
+			st_vehicle_repair(e, veh);
+			st_vehicle_repair(e, veh);
 		}
 	}
 }
@@ -3880,6 +3934,16 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 		return send(e, ST_ORDER_MOVE, at, 0, SA_F_BASE + side - 1, 200.0);
 	}
 	new gunner = crew_coming(side, veh, SA_R_GUN);
+	if (gunner && g_mend[gunner] == veh)
+	{
+		new s, order, Float:pt[3], groups;
+		if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_HOLD)
+		{
+			return false;
+		}
+		pev(veh, pev_origin, at);
+		return st_unit_order(e, ST_ORDER_HOLD, at) == ST_ORDER_GIVEN;   // it stands while its gunner mends a track
+	}
 	if (!(crew & 2) && gunner && now - g_rat[gunner] < 45.0)
 	{
 		return false;   // it waits for its gunner

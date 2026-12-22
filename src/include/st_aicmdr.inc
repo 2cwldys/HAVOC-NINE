@@ -362,6 +362,16 @@ stock bool:StAi_GetsOut(stage, bool:his, away, still, bool:driver, bool:mending)
 	return still >= 12;    // it got no farther: on foot from here
 }
 
+/// Whether the gunner gets out to put a track back: off how many are off, foes how many enemies are near. With both off it goes nowhere anyway.
+stock bool:StAi_MendsTrack(off, foes)
+{
+	if (off >= 2)
+	{
+		return foes < 6;
+	}
+	return off > 0 && foes <= 0;
+}
+
 /// How many more men a vehicle at the base takes along: an APC's free seats, two of them kept for people, nobody for another one.
 stock StAi_Riders(bool:apc, taken)
 {
