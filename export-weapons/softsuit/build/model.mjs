@@ -1,32 +1,45 @@
 // The Softsuit player model, step 2 of 2: source/mesh.json and source/tex_*.png (shape.py) on The Specialists' skeleton.
-//   node model.mjs [out.mdl] [skeleton.mdl]        default ../new/softsuit/softsuit.mdl, the skeleton of RepuHeavy
+//   node model.mjs [fem] [out.mdl]        ../new/softsuit/softsuit.mdl on RepuHeavy's skeleton; fem: ../new/softsuit_fem/softsuit_fem.mdl on
+//   proletarian_fem_space's, with her own animations
 // From the skeleton's file come the bones, the 171 sequences with their events and blends, the hit boxes and the attachments; no triangle and
-// no texture of it. Eleven bones are added after the last, hose1..hose9 on the upper spine: in every frame each turns part of the way with
-// the head (1/10 to 9/10), so that the hose between mask and tank bends and does not tear;
+// no texture of it. Twelve bones are added after the last: tank, which lies along the back and touches it in every frame; hose1..hose9, each
+// part of the way from the tank to the head (1/10 to 9/10), so that the hose between them bends and does not tear;
 // hem1 and hem2 on the pelvis carry the tunic's hem between the legs.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"; import { join, dirname } from "node:path";
-const HERE = import.meta.dirname, ROOT = join(HERE, "../../.."), SRC = join(HERE, "../source"), OUT = process.argv[2] ?? join(HERE, "../new/softsuit/softsuit.mdl");
+const HERE = import.meta.dirname, ROOT = join(HERE, "../../.."), SRC = join(HERE, "../source"), ARGS = process.argv.slice(2), FEM = ARGS[0] === "fem" && !!ARGS.shift(), NAME = FEM ? "softsuit_fem" : "softsuit", OUT = ARGS[0] ?? join(HERE, `../new/${NAME}/${NAME}.mdl`);
 const K = await import("../../../SMAK/src/index.mjs"), A = K.animate; const { heavyLock } = await import("../../../export-map/heavy.mjs"); heavyLock("softsuit model");
-const S = readFileSync(process.argv[3] ?? join(ROOT, "H9XASH/ts/models/player/RepuHeavy/RepuHeavy.mdl")), mesh = JSON.parse(readFileSync(join(SRC, "mesh.json"), "utf8"));
+const S = readFileSync(join(ROOT, "H9XASH/ts/models/player", FEM ? "proletarian_fem_space/proletarian_fem_space.mdl" : "RepuHeavy/RepuHeavy.mdl")), mesh = JSON.parse(readFileSync(join(SRC, FEM ? "mesh_fem.json" : "mesh.json"), "utf8"));
 const bones = K.bones(S).map(({ name, parent, pos, rot }) => ({ name, parent, pos, rot })), N = bones.length, by = (n) => bones.findIndex((b) => b.name === n), D3 = by("Bip01 Dorso3"), HEAD = by("Bip01 Testa"), parents = [...bones.map((b) => b.parent)];
 
-// the hose's bones: at rest with the upper spine's axes, at the neck's joint
-const { mul34, inverse34, apply34 } = K, rest = K.boneMatrices(bones), pivot = apply34(inverse34(rest[D3]), mesh.pivot), relRest = mul34(inverse34(rest[D3]), rest[HEAD]), back = inverse34(relRest);
-const HOSE = [1, 2, 3, 4, 5, 6, 7, 8, 9], PARTS = HOSE.length + 1;
-for (const k of HOSE) bones.push({ name: `hose${k}`, parent: D3, pos: pivot, rot: [0, 0, 0] });
+const { mul34, inverse34, apply34 } = K, rest = K.boneMatrices(bones), inv = rest.map(inverse34), rotOf = (m) => m.map((r) => r.slice(0, 3)), place = (m, p) => m.map((r, i) => [r[0], r[1], r[2], p[i]]);
+const matOf = ([w, x, y, z]) => [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]];
+const turn = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), mean = (l) => [0, 1, 2].map((i) => l.reduce((s, p) => s + p[i], 0) / l.length);
+/** The motion that turns by the quaternion q and takes the point p to `to`. */
+const motion = (q, p, to) => { const m = matOf(q), t = sub(to, turn(m, p)); return m.map((r, i) => [...r, t[i]]); };
+// the tank and the hose: bones of the upper spine; at rest with its axes, the tank's at its middle, the hose's at the neck's joint
+const HOSE = [1, 2, 3, 4, 5, 6, 7, 8, 9], PARTS = HOSE.length + 1, TANK = mesh.tank, SPINE = ["Bip01 Dorso3", "Bip01 Dorso2", "Bip01 Dorso1"].map(by), touch = TANK.touch.map((t) => ({ ...t, bone: by(t.bone) })), outward = [0, Math.cos(TANK.tilt), -Math.sin(TANK.tilt)];
+const MORE = [{ name: "tank", at: TANK.at }, ...HOSE.map((k) => ({ name: `hose${k}`, at: mesh.pivot }))].map((b) => ({ ...b, rest: place(rest[D3], b.at) }));
+for (const b of MORE) bones.push({ name: b.name, parent: D3, pos: apply34(inv[D3], b.at), rot: [0, 0, 0] });
+/** Where the tank goes in a frame: turned as the back's three upper bones are in the middle, lying on the point of the back that stands out most. */
+const tankOf = (M) => {
+  const X = (j) => mul34(M[j], inv[j]), [a, b, c] = SPINE.map((j) => A.qofMatrix(rotOf(X(j)))), q = A.qslerp(A.qslerp(a, c, 0.5), b, 1 / 3), P = touch.map((t) => apply34(X(t.bone), t.p));
+  const T = motion(q, mean(touch.map((t) => t.p)), mean(P)), n = turn(rotOf(T), outward), off = -Math.min(...touch.map((t, i) => t.gap + dot(n, sub(apply34(T, t.p), P[i]))));
+  return { q, T: T.map((r, i) => [r[0], r[1], r[2], r[3] + n[i] * off]) };
+};
 // the tunic's hem between the legs, before and behind: turns part of the way with the two thighs' middle, so that it lifts in a crouch
 const HIP = by("Bip01 Bacino"), THIGHS = [by("Bip01 SX Coscia"), by("Bip01 DX Coscia")], hemAt = apply34(inverse34(rest[HIP]), mesh.hem), HEM = [0.85, 0.35];
 const thighRest = THIGHS.map((t) => inverse34(mul34(inverse34(rest[HIP]), rest[t])));
 HEM.forEach((_, k) => bones.push({ name: `hem${k + 1}`, parent: HIP, pos: hemAt, rot: [0, 0, 0] }));
 const near = (a, last) => { while (a - last > Math.PI) a -= 2 * Math.PI; while (a - last < -Math.PI) a += 2 * Math.PI; return a; };
 const hosed = (frames) => {
-  let last = [...HOSE, ...HEM].map(() => [0, 0, 0]);
+  let last = [...MORE, ...HEM].map(() => [0, 0, 0]);
+  const angles = (m, k) => (last[k] = A.anglesOf(A.qofMatrix(rotOf(m))).map((v, i) => near(v, last[k][i])));
   return frames.map((f) => {
-    const M = K.poseOfValues(f, parents), moved = mul34(mul34(inverse34(M[D3]), M[HEAD]), back); // what the head does to a point of the spine's space
-    const q = A.qofMatrix(moved.map((r) => r.slice(0, 3))), at = apply34(moved, pivot);
+    const M = K.poseOfValues(f, parents), up = inverse34(M[D3]), { q, T } = tankOf(M), H = mul34(M[HEAD], inv[HEAD]), qh = A.qofMatrix(rotOf(H)), pa = apply34(T, mesh.pivot), pb = apply34(H, mesh.pivot);
+    const more = MORE.map((b, k) => { const w = k / PARTS, m = mul34(up, mul34(k ? motion(A.qslerp(q, qh, w), mesh.pivot, pa.map((v, i) => v + (pb[i] - v) * w)) : T, b.rest)); return [...m.map((r) => r[3]), ...angles(m, k)]; });
     const [ql, qr] = THIGHS.map((t, k) => A.qofMatrix(mul34(mul34(inverse34(M[HIP]), M[t]), thighRest[k]).map((r) => r.slice(0, 3)))), mid = A.qslerp(ql, qr, 0.5);
-    const hem = HEM.map((w, k) => { const e = A.anglesOf(A.qslerp([1, 0, 0, 0], mid, w)).map((v, i) => near(v, last[HOSE.length + k][i])); last[HOSE.length + k] = e; return [...hemAt, ...e]; });
-    return [...f, ...HOSE.map((k) => { const e = A.anglesOf(A.qslerp([1, 0, 0, 0], q, k / PARTS)).map((v, i) => near(v, last[k - 1][i])); last[k - 1] = e; return [...pivot.map((v, i) => v + ((at[i] - v) * k) / PARTS), ...e]; }), ...hem];
+    const hem = HEM.map((w, k) => { const e = A.anglesOf(A.qslerp([1, 0, 0, 0], mid, w)).map((v, i) => near(v, last[MORE.length + k][i])); last[MORE.length + k] = e; return [...hemAt, ...e]; });
+    return [...f, ...more, ...hem];
   });
 };
 const sequences = K.sequences(S).map((s, i) => {
@@ -40,7 +53,7 @@ for (const [t] of new Map(mesh.tris.map(([n]) => [n, 1]))) {
   for (let i = 0; i < p.width * p.height; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = p.rgba[i * step + k];
   meshes.push({ texture: { ...K.indexed({ width: p.width, height: p.height, rgb }, `${t}.bmp`), flags: FLAGS[t] ?? 0 }, tris: mesh.tris.filter(([n]) => n === t).map(([, c]) => c.map(([x, y, z, u, v, bone]) => ({ p: [x, y, z], uv: [u, v], bone }))) });
 }
-const mdl = K.buildMdl({ name: "softsuit.mdl", bones, sequences, bodyparts: [{ name: "body", models: [{ name: "softsuit", meshes }] }], hitboxes: K.hitboxes(S), attachments: K.attachments(S), smooth: 55, eyes: [0, 0, 0], min: [0, 0, 0], max: [0, 0, 0], bbmin: [0, 0, 0], bbmax: [0, 0, 0] });
+const mdl = K.buildMdl({ name: `${NAME}.mdl`, bones, sequences, bodyparts: [{ name: "body", models: [{ name: "softsuit", meshes }] }], hitboxes: K.hitboxes(S), attachments: K.attachments(S), smooth: 55, eyes: [0, 0, 0], min: [0, 0, 0], max: [0, 0, 0], bbmin: [0, 0, 0], bbmax: [0, 0, 0] });
 mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, mdl);
 const m = K.readMdl(mdl), q = K.sequences(mdl); console.log(OUT, mdl.length, "bytes,", m.bones.length, "bones,", q.length, "sequences,", m.bodyparts.map((b) => `${b.models[0].numverts} points, ${b.models[0].meshes.reduce((s, x) => s + x.numtris, 0)} triangles`).join("; "));
 // the skeleton's motion is the file's own: the largest distance of any of its bones in any frame
