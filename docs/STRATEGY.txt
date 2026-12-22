@@ -333,7 +333,16 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     zone meanwhile. On the march they are given a defend at its end, not a move, so that they shoot at the mutants they meet (not
     run). ATTACK WITH EVERYBODY (not run): once its credits have piled up with every vehicle it may have built, nothing left to build or
     research, two zones or more held and no danger at home, all but a guard of three muster at the foremost barracks and go together, at an enemy
-    building first, and straight on to the next target after a won one; after 12 minutes at the most, normal play for 8 minutes. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
+    building first, and straight on to the next target after a won one; after 12 minutes at the most, normal play for 8 minutes.
+    THE FINAL PUSH (st_ai_push 1; compiled and its rules tested, not tried in a game): it begins when hardly anything of the enemy's stands
+    (four buildings or fewer, from minute 12), when it is ahead by two zones and as strong (minute 15), level and nearly as strong (25), or not
+    much weaker (40), with a barracks and no storm on its own base; both sides may be at it at once. Then everything that can move goes, a guard
+    of three stays. Barracks first, then what stands near what just fell, the truck, the rest. A lost attack does not end it: the men come back,
+    the next WAVE goes when three of five are alive again, or after 45 seconds; credits buy respawn waves meanwhile. An attack goes on as long
+    as it does damage. After a wave that brought nothing down the next takes a zone, the one after it goes for the base again. After four of
+    those in a row, with no barracks or with its own base falling it stops for four minutes. Once nothing of the enemy's stands any more, or his
+    base was searched (three men in it for 15 seconds) and is empty, it takes the zones that are left instead of looking there again; with every
+    zone its own it knows where his truck is too. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
     up (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
     truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
@@ -3633,6 +3642,8 @@ countdown.
   st_ai_hints                  60     seconds between two suggestions to a player; 0 none             live
   st_ai_notice_every           25     seconds between two lines of its plan to its side               live
   st_ai_log                    0      1: its decisions to logs\st_ai                                  live
+  st_ai_push                   1      the final push (3.8): everybody, in waves, until nothing of the not run
+                                      enemy's is left; 0: only single attacks
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
                                       the driver of a stuck one twice that; 0 for ever

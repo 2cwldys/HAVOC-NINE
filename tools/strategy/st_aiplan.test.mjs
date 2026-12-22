@@ -212,6 +212,29 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("the final push: when it begins, when it stops, the waves", () => {
+  const P = (o = {}) => { const s = { m: 20, bar: 1, danger: 0, own: 30, foes: 25, ours: 4, theirs: 4, left: 12, ...o }; return !!R.StAp_Pushes(s.m, s.bar, s.danger, s.own, s.foes, s.ours, s.theirs, s.left); };
+  assert.equal(P(), false, "level at 20 minutes: not yet");
+  assert.equal(P({ ours: 6 }), true, "two zones ahead");
+  assert.equal(P({ ours: 6, m: 14 }), false);
+  assert.equal(P({ left: 4, ours: 1 }), true, "hardly anything stands");
+  assert.equal(P({ left: 3, m: 5 }), false, "nobody has much in the opening");
+  assert.equal(P({ m: 25 }), true);
+  assert.equal(P({ m: 41, ours: 2, theirs: 6, own: 20, foes: 25 }), true, "late, and behind in zones: somebody has to end it");
+  assert.equal(P({ m: 41, own: 15 }), false);
+  assert.equal(P({ m: 41, bar: 0 }), false); assert.equal(P({ m: 41, danger: 75 }), false); assert.equal(P({ m: 41, own: 5, foes: 2 }), false);
+  assert.equal(P({ m: 45, own: 27, foes: 27 }) && P({ m: 45, own: 27, foes: 27, ours: 4, theirs: 4 }), true, "both sides at once");
+  const E = R.StAp_PushEnds;
+  assert.deepEqual([[1, 0, 20, 30, 1], [1, 0, 20, 30, 3], [1, 0, 20, 30, 4], [0, 0, 40, 5, 0], [1, 85, 10, 30, 0], [1, 85, 30, 10, 0]].map((a) => !!E(...a)), [false, false, true, true, true, false], "one lost attack does not end it");
+  assert.deepEqual([[59, 10], [60, 10], [20, 45], [20, 44]].map((a) => !!R.StAp_PushReady(...a)), [false, true, true, false]);
+  assert.equal(R.StAp_PushNeed(30, 30), 21); assert.equal(R.StAp_PushNeed(12, 30), 12); assert.equal(R.StAp_PushNeed(12, 3), 3);
+  assert.equal(!!R.StAp_PushStays(10, 1, 20, 9), true, "it still does damage");
+  assert.equal(!!R.StAp_PushStays(60, 1, 5, 9), false); assert.equal(!!R.StAp_PushStays(60, 6, 5, 9), true); assert.equal(!!R.StAp_PushStays(150, 6, 0, 9), false, "stuck is stuck");
+  assert.equal(!!R.StAp_PushWave(5, 15, 0), true); assert.equal(!!R.StAp_PushWave(5, 15, -1), false); assert.equal(!!R.StAp_PushWave(2, 3, 900), false);
+  assert.ok(R.StAp_PushWorth(true, false, 0) > R.StAp_PushWorth(false, false, 0));
+  assert.ok(R.StAp_PushWorth(false, true, 500) > R.StAp_PushWorth(true, true, 9000), "what stands beside the last one before one far away");
+});
+
 test("an attack goes in together: the one far ahead waits, but never under fire, at the target or for long", () => {
   const C = R.StAp_CloseUp;
   assert.equal(C(8, 13, 0, 0), true);

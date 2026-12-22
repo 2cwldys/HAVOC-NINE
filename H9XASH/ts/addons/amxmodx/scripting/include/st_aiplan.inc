@@ -561,6 +561,85 @@ stock bool:StAp_CallOff(came, there, foes, quiet, secs)
 	return quiet >= 100;          // nothing moves there
 }
 
+/* ---- the final push (3.8): everything that can move, wave after wave, until the last building and the truck are gone --------------------------- */
+
+/**
+ * Whether it begins now. Both sides may, at the same time.
+ *   minutes   of play      barracks   its finished ones      danger   0 to 100
+ *   own, foes          its force and the most it saw of the enemy's together lately (men; a vehicle counts several)
+ *   ours, theirs       zones       left   the enemy's buildings that stand, his truck one of them (the HUD tells both sides)
+ * Ahead it begins early; the longer the match, the less it asks for: a side that waits for ever ends nothing.
+ */
+stock bool:StAp_Pushes(minutes, barracks, danger, own, foes, ours, theirs, left)
+{
+	if (barracks < 1 || danger >= 70 || minutes < 12 || own < 6)
+	{
+		return false;
+	}
+	if (left <= 4 && own * 10 >= foes * 7)
+	{
+		return true;               // hardly anything of his stands
+	}
+	if (minutes >= 15 && ours >= theirs + 2 && own >= foes)
+	{
+		return true;
+	}
+	if (minutes >= 25 && ours >= theirs && own * 10 >= foes * 9)
+	{
+		return true;
+	}
+	return minutes >= 40 && own * 10 >= foes * 7;
+}
+
+/// Whether it stops for a while: no barracks to come back from, its base about to fall, or so many waves in a row that brought nothing down (dry).
+stock bool:StAp_PushEnds(barracks, danger, own, foes, dry)
+{
+	return barracks < 1 || dry >= 4 || (danger >= 80 && own < foes);
+}
+
+/// Whether the next wave goes: most of the side is back on its feet (alive: per cent of the men), or it waited long enough.
+stock bool:StAp_PushReady(alive, secs)
+{
+	return alive >= 60 || secs >= 45 || secs < 0;
+}
+
+/// The force a wave wants: what the target asks for, but never more than seven tenths of what there is, so that it goes.
+stock StAp_PushNeed(need, available)
+{
+	new most = available * 7;
+	return StAp_Max(StAp_Min(need, (most) / 10), 3);
+}
+
+/**
+ * Whether a wave goes on though StAi_OpNext or StAp_CallOff would end it.
+ *   quiet   seconds since anything was won there      there   men of it at the target      foes   enemies it sees there      came   got there so far
+ */
+stock bool:StAp_PushStays(quiet, there, foes, came)
+{
+	if (quiet < 45)
+	{
+		return there > 0 || came < 3;      // it does damage, or it is only arriving
+	}
+	return quiet < 150 && there >= 3 && foes < there * 2;
+}
+
+/// Whether credits buy a respawn wave in the push: every one that lets a third of the living come back at once, when the pool can pay (spare).
+stock bool:StAp_PushWave(waiting, living, spare)
+{
+	return spare >= 0 && waiting >= 3 && waiting * 3 >= living;
+}
+
+/// What a building is worth as the push's target on top of the rest: what brings his men back first; near what just fell before far away (dist, chained).
+stock StAp_PushWorth(bool:barracks, bool:chained, dist)
+{
+	new s = barracks ? 80 : 0;
+	if (chained)
+	{
+		s += StAp_Max(160 - (dist) / 50, 0);
+	}
+	return s;
+}
+
 /// How many Anti-Air Towers it wants: one once an enemy aircraft was seen, more for more of them.
 stock StAp_AaTowers(flyers)
 {

@@ -232,6 +232,9 @@ new Float:g_onext_op[3];
 new g_ohave[3], g_onear[3], g_ofl[3];
 // the one attack with everybody (StAi_Storms): until when, not again before; after a won target it goes straight on to the next
 new Float:g_stormto[ST_SIDES + 1], Float:g_stormnext[ST_SIDES + 1], bool:g_chain[ST_SIDES + 1], bool:g_idle[ST_SIDES + 1];
+// the final push (StAp_Pushes): on, when it ended last, waves in a row that brought nothing down, when the last wave was over; the enemy's base searched
+new bool:g_push[ST_SIDES + 1], Float:g_pushoff[ST_SIDES + 1], g_pdry[ST_SIDES + 1], g_waves[ST_SIDES + 1], Float:g_pwait[ST_SIDES + 1], Float:g_pushck[ST_SIDES + 1];
+new Float:g_srat[ST_SIDES + 1], Float:g_searched[ST_SIDES + 1];
 new Float:g_vorder[ST_SIDES + 1];   // when it last ordered a vehicle
 // how an attack went, for the log: the men who set out, those who came within 1500 of the target, seconds its buildings lost health, how much, fallen
 new g_aset[ST_SIDES + 1], g_acame[ST_SIDES + 1], g_asec[ST_SIDES + 1], Float:g_admg[ST_SIDES + 1], g_afell[ST_SIDES + 1], Float:g_anext[ST_SIDES + 1];
@@ -282,7 +285,7 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3]; 
 new g_joined[3];                               // men and vehicles who joined an attack under way
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_old, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_old, g_cv_push, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -330,6 +333,7 @@ public plugin_init()
 	g_cv_hints    = register_cvar("st_ai_hints",        "60");   // seconds between two hints to a player (0: none)
 	g_cv_every    = register_cvar("st_ai_notice_every", "25");   // seconds between two lines of its plan to a side
 	g_cv_log      = register_cvar("st_ai_log",          "0");    // 1: its decisions to logs\st_ai
+	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
 	g_cv_old      = register_cvar("st_ai_oldplan",      "0");    // tests only: this side (3: both) plays the plan of before (no phases, posts or judging)
 	g_cv_vwait    = register_cvar("st_ai_veh_wait",     "40");   // seconds a gunner sits in a vehicle that stands with no enemy near (the driver of a stuck one: twice that); 0: for ever
@@ -1103,6 +1107,10 @@ side_begin(side)
 	g_began[side] = now;
 	g_op[side] = ST_AIO_NONE;
 	g_stormto[side] = g_stormnext[side] = 0.0;
+	g_push[side] = false;
+	g_pushoff[side] = g_pwait[side] = g_pushck[side] = g_srat[side] = 0.0;
+	g_searched[side] = -1000.0;
+	g_pdry[side] = g_waves[side] = 0;
 	g_vorder[side] = get_gametime();
 	g_chain[side] = g_omus[side] = false;
 	g_oplan[side] = false;
@@ -1658,7 +1666,7 @@ measure(side, Float:now)
 		new load, cap, driver, from, to;
 		four[2] = four[2] || (st_supply_truck(trucks[i], load, cap, driver, from, to) && driver && to >= 0);
 	}
-	four[3] = g_op[side] >= ST_AIO_GO || g_stormto[side] > 0.0 || g_danger[side] >= 40;
+	four[3] = g_op[side] >= ST_AIO_GO || storms(side) || g_danger[side] >= 40;
 	for (new i = 0; i < 4; i++)
 	{
 		g_msum[side][9 + i] += four[i] ? dt : 0.0;
@@ -3332,7 +3340,8 @@ wave_job(side)
 		}
 	}
 	new spare = purse(side, 700) - cost;
-	if ((StAi_ForceWave(waiting, living, spare, g_danger[side], g_op[side] == ST_AIO_GO) || (!oldplan(side) && StAp_IdleWave(waiting, spare, g_op[side] == ST_AIO_GO))) && st_force_wave(side))
+	if ((StAi_ForceWave(waiting, living, spare, g_danger[side], g_op[side] == ST_AIO_GO) || (!oldplan(side) && StAp_IdleWave(waiting, spare, g_op[side] == ST_AIO_GO))
+		|| (g_push[side] && StAp_PushWave(waiting, living, spare))) && st_force_wave(side))
 	{
 		ailog(side, "calls a respawn wave (%d waited, %d alive, danger %d, pool %d)", waiting, living, g_danger[side], st_pool_get(side));
 	}
@@ -4218,6 +4227,49 @@ steps_from_ours(side, const Float:at[3])
 	return floatround(best / 384.0);
 }
 
+/// Everybody goes: the attack with everybody (StAi_Storms) or the final push.
+bool:storms(side)
+{
+	return g_stormto[side] > 0.0 || g_push[side];
+}
+
+/// The final push begins, ends, and begins again after four minutes (StAp_Pushes, StAp_PushEnds). One lost attack does not end it.
+push_job(side, Float:now)
+{
+	if (oldplan(side) || (now < g_pushck[side] && g_pushck[side] < now + 10.0))
+	{
+		return;
+	}
+	g_pushck[side] = now + 5.0;
+	new foe = 3 - side, own = g_un[side] + g_vforce[side], left = st_building_count(foe) + (st_truck_alive(foe) ? 1 : 0);
+	if (g_push[side])
+	{
+		if (get_pcvar_num(g_cv_push) < 1 || StAp_PushEnds(g_bar[side], g_danger[side], own, g_fseen[side], g_pdry[side]))
+		{
+			g_push[side] = false;
+			g_chain[side] = false;
+			g_pushoff[side] = now;
+			ailog(side, "THE FINAL PUSH stops: %d waves, the last %d brought nothing down; barracks %d, danger %d, own force %d, enemies seen %d", g_waves[side], g_pdry[side], g_bar[side], g_danger[side], own, g_fseen[side]);
+			tell(side, false, "Commander: that is enough for now. We gather again.");
+		}
+		return;
+	}
+	if (get_pcvar_num(g_cv_push) < 1 || (g_pushoff[side] > 0.0 && now - g_pushoff[side] < 240.0 && now >= g_pushoff[side]))
+	{
+		return;
+	}
+	if (!StAp_Pushes(st_play_seconds() / 60, g_bar[side], g_danger[side], own, g_fseen[side], g_zown[side], g_ztheirs[side], left))
+	{
+		return;
+	}
+	g_push[side] = true;
+	g_stormto[side] = 0.0;
+	g_pdry[side] = g_waves[side] = 0;
+	g_pwait[side] = now - 1000.0;
+	ailog(side, "THE FINAL PUSH: %d min, own force %d, enemies seen %d, zones %d to %d, %d of the enemy's buildings left, danger %d", st_play_seconds() / 60, own, g_fseen[side], g_zown[side], g_ztheirs[side], left, g_danger[side]);
+	tell(side, true, "Everybody, the final push: wave after wave until nothing of theirs stands. %d buildings to go.", left);
+}
+
 op_pick(side)
 {
 	new foe = 3 - side, best = 0, bs = -9999;   // however poor, the best there is: a side that waits never wins
@@ -4226,13 +4278,14 @@ op_pick(side)
 	{
 		storm_end(side, "its time is up");
 	}
-	if (g_stormto[side] <= 0.0 && StAi_Storms(StAi_Rich(st_pool_get(side)), g_idle[side], StAi_Armed(g_vn[side], vehicle_most(side), floatround(now - g_vorder[side])), g_zown[side], g_danger[side]) && (now >= g_stormnext[side] || g_stormnext[side] > now + 900.0))
+	if (!storms(side) && StAi_Storms(StAi_Rich(st_pool_get(side)), g_idle[side], StAi_Armed(g_vn[side], vehicle_most(side), floatround(now - g_vorder[side])), g_zown[side], g_danger[side]) && (now >= g_stormnext[side] || g_stormnext[side] > now + 900.0))
 	{
 		g_stormto[side] = now + 720.0;
 		ailog(side, "EVERYBODY against the enemy's base: %d credits, nothing left to build, %d vehicles", st_pool_get(side), g_vn[side]);
 		tell(side, false, "Everybody: we attack the enemy's base together.");
 	}
-	new bool:storm = g_stormto[side] > 0.0, bool:base_yet = storm || oldplan(side) || (g_phase[side] >= ST_PH_ARMY && g_stance[side] != ST_AIS_EXPAND);   // the enemy's base only once it has an army
+	new bool:storm = storms(side), bool:push = g_push[side], Float:last[3], bool:base_yet = storm || oldplan(side) || (g_phase[side] >= ST_PH_ARMY && g_stance[side] != ST_AIS_EXPAND);   // the enemy's base only once it has an army
+	last = g_oat[side];
 	new own = g_vforce[side];
 	for (new i = 0; i < g_un[side]; i++)
 	{
@@ -4293,6 +4346,10 @@ op_pick(side)
 		new foes = max(g_zmem[side][z] / 10, st_zone_defenders(z)) + min(bars, 5);
 		new far = odds(side, op_key(ST_AIT_ZONE, z), own, foes);
 		new s = StAi_TargetScore(ST_AIT_ZONE, worth, steps_from_ours(side, at), foes, fail_count(side, op_key(ST_AIT_ZONE, z)), lead, aggr) + random(12) - far;
+		if (push && (g_pdry[side] & 1))
+		{
+			s += 700;   // the last wave got nowhere against his base: this one takes ground from him, the next goes there again
+		}
 		if (s > bs)
 		{
 			best = op_key(ST_AIT_ZONE, z);
@@ -4353,8 +4410,13 @@ op_pick(side)
 			}
 		}
 		new foes = foes_near(side, at, 2000.0) + g_bmem[side] / 10;
-		new far = odds(side, op_key(ST_AIT_BUILDING, b), own, foes);
-		new s = StAi_TargetScore(ST_AIT_BUILDING, worth, steps_from_ours(side, at), foes, fail_count(side, op_key(ST_AIT_BUILDING, b)), lead, aggr) + random(12) - far;
+		new far = odds(side, op_key(ST_AIT_BUILDING, b), own, foes), fails = fail_count(side, op_key(ST_AIT_BUILDING, b));
+		if (push)
+		{
+			far = -StAp_PushWorth(kind == ST_BLD_BARRACKS, g_chain[side], floatround(flat(at, last)));   // it has to go: how hard it is, or was, keeps nobody away
+			fails = min(fails, 1);
+		}
+		new s = StAi_TargetScore(ST_AIT_BUILDING, worth, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 600 + min(steps_from_ours(side, at), 200) : 0;
 		if (s > bs)
 		{
@@ -4365,14 +4427,19 @@ op_pick(side)
 		}
 	}
 	new truck = st_truck_ent(foe);
-	if (base_yet && truck > 0 && pev_valid(truck) && st_truck_alive(foe) && st_side_knows_truck(side))
+	if (base_yet && truck > 0 && pev_valid(truck) && st_truck_alive(foe) && (st_side_knows_truck(side) || (g_zown[side] >= zones && !oldplan(side))))   // with every zone its own there is nowhere left to hide it
 	{
 		known++;
 		new Float:at[3];
 		pev(truck, pev_origin, at);
 		new foes = foes_near(side, at, 2000.0) + g_bmem[side] / 10;
-		new far = odds(side, op_key(ST_AIT_TRUCK, 1), own, foes);
-		new s = StAi_TargetScore(ST_AIT_TRUCK, 180, steps_from_ours(side, at), foes, fail_count(side, op_key(ST_AIT_TRUCK, 1)), lead, aggr) + random(12) - far;
+		new far = odds(side, op_key(ST_AIT_TRUCK, 1), own, foes), fails = fail_count(side, op_key(ST_AIT_TRUCK, 1));
+		if (push)
+		{
+			far = -StAp_PushWorth(false, g_chain[side], floatround(flat(at, last)));
+			fails = min(fails, 1);
+		}
+		new s = StAi_TargetScore(ST_AIT_TRUCK, 180, steps_from_ours(side, at), foes, fails, lead, aggr) + random(12) - far;
 		s += storm ? 650 + min(steps_from_ours(side, at), 200) : 0;
 		if (s > bs)
 		{
@@ -4382,7 +4449,9 @@ op_pick(side)
 			op_target(side, ST_AIT_TRUCK, 1, truck, at, "the enemy command truck");
 		}
 	}
-	if (base_yet && (!known || !best))
+	// nothing of his stands any more, or his base was searched and what is left stands elsewhere: the zones, not a walk to an empty base again and again
+	new bool:look = oldplan(side) || ((st_building_count(foe) > 0 || st_truck_alive(foe)) && (now - g_searched[side] > 300.0 || now < g_searched[side]));
+	if (base_yet && look && (!known || !best))
 	{
 		// nothing of the enemy's base found yet: go and look (where that base lies is on everybody's map)
 		new Float:at[3], Float:yaw, Float:bb[4], Float:r;
@@ -4416,6 +4485,10 @@ op_pick(side)
 	{
 		new then, before = fail_force(side, best, then);
 		g_oneed[side] = StAp_NeedMore(g_oneed[side], fail_count(side, best), before, g_okind[side] != ST_AIT_ZONE, g_vforce[side] > 0, g_fac[side], men + g_vforce[side]);
+		if (push)
+		{
+			g_oneed[side] = StAp_PushNeed(g_oneed[side], men + g_vforce[side]);
+		}
 		if (men + g_vforce[side] < StAp_Min(g_oneed[side], 3))
 		{
 			return 0;   // everybody has another job just now: no attack of nobody
@@ -4477,7 +4550,7 @@ bool:op_done(side)
 		}
 		case ST_AIT_SCOUT:
 		{
-			return g_kbld[side] > 0 || st_side_knows_truck(side) != false;
+			return g_kbld[side] > 0 || st_side_knows_truck(side) != false || (g_searched[side] >= g_osince[side] && g_op[side] == ST_AIO_GO);
 		}
 	}
 	return true;
@@ -4561,6 +4634,24 @@ op_measure(side)
 		if (g_okind[side] == ST_AIT_ZONE && st_zone_taker(g_oid[side]) == side)
 		{
 			g_aprog[side] = get_gametime();
+		}
+		if (g_okind[side] == ST_AIT_SCOUT && !oldplan(side))
+		{
+			// three men in the middle of his base for 15 seconds: what they do not see there is not there
+			new Float:t = get_gametime();
+			if (foot < 3)
+			{
+				g_srat[side] = 0.0;
+			}
+			else if (g_srat[side] <= 0.0 || g_srat[side] > t)
+			{
+				g_srat[side] = t;
+			}
+			else if (t - g_srat[side] > 15.0 && g_searched[side] < g_srat[side])
+			{
+				g_searched[side] = t;
+				ailog(side, "the enemy base is searched: nothing stands there");
+			}
 		}
 		target_health(side, 0);
 	}
@@ -4692,17 +4783,25 @@ op_stage(side, stage)
 		fail_add(side, op_key(g_okind[side], g_oid[side]));
 		g_count[side][6]++;
 	}
+	if (g_push[side] && stage != ST_AIO_GO && was != ST_AIO_NONE && (stage == ST_AIO_BACK || stage == ST_AIO_NONE) && was != ST_AIO_BACK)
+	{
+		g_waves[side]++;
+		g_pdry[side] = (was == ST_AIO_GO && g_afell[side] > 0) ? 0 : g_pdry[side] + 1;
+		g_pwait[side] = get_gametime();
+		ailog(side, "wave %d of the final push is over: %d buildings fell, %d waves in a row without one", g_waves[side], was == ST_AIO_GO ? g_afell[side] : 0, g_pdry[side]);
+	}
 	if (stage == ST_AIO_NONE)
 	{
 		mark(side, SA_M_ATTACK, 0, g_oat[side]);
 		mark(side, SA_M_RALLY, 0, g_orally[side]);
-		g_onext_op[side] = get_gametime() + (g_bots[side] > 0 ? 3.0 : 8.0);
+		g_onext_op[side] = get_gametime() + (g_chain[side] && g_push[side] ? 0.5 : (g_bots[side] > 0 ? 3.0 : 8.0));
 		g_oser[side]++;
 	}
 }
 
 op_job(side, Float:now)
 {
+	push_job(side, now);
 	if (g_okind[side] == ST_AIT_BUILDING || g_okind[side] == ST_AIT_TRUCK || g_okind[side] == ST_AIT_SCOUT)
 	{
 		if (g_op[side] == ST_AIO_GO)
@@ -4711,6 +4810,20 @@ op_job(side, Float:now)
 		}
 	}
 	g_bmem[side] = g_bmem[side] * 97 / 100;
+	if (g_okind[side] == ST_AIT_TRUCK && g_op[side] != ST_AIO_NONE && !oldplan(side) && pev_valid(g_oent[side]) && st_side_knows_truck(side))
+	{
+		// it drove on: after it
+		new Float:p[3];
+		pev(g_oent[side], pev_origin, p);
+		if (flat(p, g_oat[side]) > 1500.0)
+		{
+			g_oat[side][0] = p[0];
+			g_oat[side][1] = p[1];
+			g_oat[side][2] = p[2];
+			field_ask(SA_F_OP + side - 1, g_oat[side]);
+			mark(side, SA_M_ATTACK, ST_MARK_ATTACK, g_oat[side]);
+		}
+	}
 	if (g_op[side] == ST_AIO_NONE)
 	{
 		if (g_oplan[side])
@@ -4728,13 +4841,19 @@ op_job(side, Float:now)
 		{
 			return;
 		}
-		if (!oldplan(side) && g_stormto[side] <= 0.0 && now >= g_waitat[side] && StAp_Waits(g_stance[side], floatround(now - g_waitat[side])))
+		if (g_push[side] && !g_chain[side] && !StAp_PushReady(g_alive[side], floatround(now - g_pwait[side])))
+		{
+			g_onext_op[side] = now + 3.0;   // the next wave: when most are back
+			return;
+		}
+		if (!oldplan(side) && !storms(side) && now >= g_waitat[side] && StAp_Waits(g_stance[side], floatround(now - g_waitat[side])))
 		{
 			g_onext_op[side] = now + 5.0;
 			return;
 		}
 		if (!op_pick(side))
 		{
+			g_chain[side] = false;
 			g_onext_op[side] = now + 15.0;
 			g_count[side][7]++;
 			ailog(side, "finds nothing to attack");
@@ -4749,13 +4868,17 @@ op_job(side, Float:now)
 	{
 		g_count[side][5]++;
 		ailog(side, "won: %s", g_oname[side]);
-		g_chain[side] = g_stormto[side] > 0.0 && g_op[side] == ST_AIO_GO;
+		g_chain[side] = storms(side) && g_op[side] == ST_AIO_GO;
+		if (g_push[side] && g_okind[side] != ST_AIT_SCOUT)
+		{
+			g_pdry[side] = 0;
+		}
 		if (g_op[side] == ST_AIO_GO)
 		{
 			target_health(side, 2);
 			attack_report(side);
 		}
-		tell(side, false, "%s %s", g_oname[side], g_okind[side] == ST_AIT_ZONE ? "is ours." : (g_okind[side] == ST_AIT_SCOUT ? "is found." : "is down."));
+		tell(side, false, "%s %s", g_oname[side], g_okind[side] == ST_AIT_ZONE ? "is ours." : (g_okind[side] == ST_AIT_SCOUT ? ((g_kbld[side] > 0 || st_side_knows_truck(side)) ? "is found." : "is searched: nothing stands there.") : "is down."));
 		g_op[side] = ST_AIO_NONE;
 		op_stage(side, ST_AIO_NONE);
 		return;
@@ -4819,6 +4942,15 @@ op_job(side, Float:now)
 			next = ST_AIO_BACK;
 		}
 	}
+	if (g_push[side] && g_op[side] == ST_AIO_GO && next == ST_AIO_BACK && StAp_PushStays(floatround(now - g_aprog[side]), g_anow[side], foes_near(side, g_oat[side], 2500.0), g_acame[side]) && g_ohave[side] > 2)
+	{
+		next = ST_AIO_GO;
+		g_osince[side] = floatmax(g_osince[side], now - 140.0);   // it gets on: those who come back go after the others
+	}
+	if (g_push[side] && g_op[side] == ST_AIO_GATHER && next == ST_AIO_NONE && near >= 3)
+	{
+		next = ST_AIO_GO;            // it never came together: who is there goes, the others after them
+	}
 	if (next != g_op[side])
 	{
 		op_stage(side, next);
@@ -4875,7 +5007,7 @@ second_job(side, Float:now)
 	new z = g_2zone[side];
 	if (!z)
 	{
-		if (g_stormto[side] > 0.0 || now < g_2next[side] || (g_op[side] != ST_AIO_GATHER && g_op[side] != ST_AIO_GO) || g_danger[side] >= 40)
+		if (g_stormto[side] > 0.0 || (g_push[side] && g_okind[side] != ST_AIT_ZONE) || now < g_2next[side] || (g_op[side] != ST_AIO_GATHER && g_op[side] != ST_AIO_GO) || g_danger[side] >= 40)
 		{
 			return;
 		}
@@ -4973,7 +5105,7 @@ op_begin(side)
 	g_orally[side][1] = from[1];
 	g_orally[side][2] = from[2];
 	g_oser[side]++;
-	if (g_chain[side] && g_stormto[side] > 0.0)
+	if (g_chain[side] && storms(side))
 	{
 		// they stand in the enemy's base: straight on to the next, nobody walks back to gather
 		g_chain[side] = g_omus[side] = g_oflank[side] = false;
@@ -5309,7 +5441,7 @@ role_job(side, Float:now)
 		}
 	}
 	new wres = StAi_ReserveSize(max(left - wfree, 0), g_danger[side], StAi_Push(aggression(), rich));
-	if (g_stormto[side] > 0.0)
+	if (storms(side))
 	{
 		wfree = 0;                       // everybody goes, a small guard stays
 		wres = StAi_Min(wres, 3);
@@ -5521,7 +5653,7 @@ posts_job(side, movable[], m, Float:now)
 		on++;
 	}
 	new room = StAp_PostRoom(afoot, StAp_StanceShare(StAp_AttackShare(g_phase[side], g_danger[side]), g_stance[side]), StAp_Min((afoot) / 6, 4));
-	if (g_stormto[side] > 0.0)
+	if (storms(side))
 	{
 		room = StAp_Min(room, (afoot) / 10);
 	}
@@ -6240,6 +6372,10 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 		{
 			new bool:in = g_rop[e] == g_oser[side] && g_op[side] != ST_AIO_NONE;
 			new f = SA_F_OP + side - 1;
+			if (!in && g_chain[side] && g_push[side])
+			{
+				return false;   // the next target comes in a moment: nobody walks back
+			}
 			if (!in)
 			{
 				// between two operations: forward, at the front
