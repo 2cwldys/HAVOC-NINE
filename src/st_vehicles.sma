@@ -57,9 +57,9 @@
 #define SV_TRACK_R      128     // and the right one
 #define SV_FIX_GAP      1.0     // a track's repair starts over after the torch has been away this long
 
-new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty", "h9_veh_heli", "h9_veh_walker", "h9_veh_gunship" };
-new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship" };
-new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship" };
+new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty", "h9_veh_heli", "h9_veh_walker", "h9_veh_gunship", "h9_veh_supply" };
+new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship", "supply" };
+new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck" };
 
 new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
 new g_type[ST_VEH_MAX + 1];
@@ -82,7 +82,7 @@ new Float:g_rearm_at[SV_SLOTS];     // when each Engineer may next rearm a vehic
 
 // THE MENUS (st_menu.inc): what each type's guns hold full (8.9.4; reTS h9_vehicle_calc.h), for the rows' rounds; 0 past its guns
 new const g_full[ST_VEH_TYPES + 1][4] = {
-	{ 0, 0, 0, 0 }, { 30, 300, 300, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 20, 0, 0, 0 }, { 300, 300, 0, 0 }, { 0, 0, 0, 0 }, { 24, 300, 300, 300 }
+	{ 0, 0, 0, 0 }, { 30, 300, 300, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 20, 0, 0, 0 }, { 300, 300, 0, 0 }, { 0, 0, 0, 0 }, { 24, 300, 300, 300 }, { 0, 0, 0, 0 }
 };
 #define SV_PAGE_LIST    41          // the Vehicles tab's page listing the side's vehicles (st_factory builds pages 0 and its own)
 #define SV_ENG_REACH    220.0       // how near a vehicle an Engineer rearms it from
@@ -174,7 +174,7 @@ public plugin_init()
 	register_cvar("st_veh_rearm",         "10");  // percent of a full load a second a depot's or a factory's pad gives (st_factory)
 	g_maxplayers = get_maxplayers();
 
-	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty|heli|walker|gunship> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
+	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
 	register_event("DeathMsg", "ev_death", "a");
 
 	g_fw_spawned   = CreateMultiForward("st_vehicle_spawned", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -1477,7 +1477,7 @@ public cmd_vehicle(id, level, cid)
 	new type = type_by_name(arg);
 	if (!type)
 	{
-		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship> [side 0-2] | remove | list");
+		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [side 0-2] | remove | list");
 		return PLUGIN_HANDLED;
 	}
 	new side = pev(id, pev_team);

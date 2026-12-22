@@ -172,7 +172,7 @@ new g_cv_enabled, g_cv_desc, g_cv_vote_time, g_cv_draft_time, g_cv_vote_major, g
 new g_cv_mutiny, g_cv_mut_grace, g_cv_mut_time, g_cv_mut_ratio, g_cv_mut_cool, g_cv_mut_pcool, g_cv_mut_min, g_cv_mut_bar;
 new g_cv_start_credits, g_cv_ref_amount, g_cv_ref_tick, g_cv_ref_tickets, g_cv_ref_ticket_tick, g_cv_truck_income, g_cv_credit_cap;
 new g_cv_tk_base, g_cv_tk_perplayer, g_cv_tk_cap, g_cv_zone_tickets, g_cv_zone_ticket_tick, g_cv_class_cost;
-new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit, g_cv_reserve;
+new g_cv_win_nodes, g_cv_win_truck, g_cv_win_zones, g_cv_win_bld, g_cv_win_wipe, g_cv_win_hold, g_cv_timelimit;
 new g_cv_resp_wave, g_cv_resp_mode, g_cv_resp_cost, g_cv_base_respawn, g_cv_foes, g_cv_hud;
 new g_cv_def_count, g_cv_def_kind, g_cv_def_respawn, g_cv_def_model, g_cv_storm_every, g_cv_storm_for, g_cv_storm_first;
 new g_cv_viewdist; // st_viewdist: the farthest a Strategy map is seen (apply_view_distance)
@@ -401,6 +401,7 @@ public plugin_natives()
 	register_native("st_truck_alive",       "nat_truck_alive");
 	register_native("st_spawn_add",         "nat_spawn_add");
 	register_native("st_spawn_supply",      "nat_spawn_supply");
+	register_native("st_spawn_ent",         "nat_spawn_ent");
 	register_native("st_spawn_remove",      "nat_spawn_remove");
 	register_native("st_spawn_report",      "nat_spawn_report");
 	register_native("st_spawn_list",        "nat_spawn_list");
@@ -456,7 +457,7 @@ public plugin_init()
 	g_cv_mut_bar        = register_cvar("st_mutiny_bar",             "1");
 	g_cv_ai             = register_cvar("st_ai_commander",           "1");
 	g_cv_start_credits  = register_cvar("st_start_credits",          "1500");
-	g_cv_reserve        = register_cvar("st_respawn_reserve",        "150");
+	register_cvar("st_respawn_reserve",        "150");
 	g_cv_ref_amount     = register_cvar("st_refinery_amount",        "25");
 	g_cv_ref_tick       = register_cvar("st_refinery_tick",          "10");
 	g_cv_ref_tickets    = register_cvar("st_refinery_tickets",       "1");
@@ -3285,6 +3286,10 @@ respawn_update(side)
 	{
 		note(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_ALERT, side, "No respawns", "", "Your side has no barracks: nobody respawns until one is built.");
 	}
+	else if (!barracks_supplied(side))
+	{
+		note(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_ALERT, side, "No respawns", "", "Your barracks have no supplies: nobody respawns until a truck brings some.");
+	}
 	else
 	{
 		note(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_ALERT, side, "No respawns", "", "Your side cannot pay for a respawn (%d credits): nobody respawns until money comes in.", respawn_cost());
@@ -3369,9 +3374,9 @@ public tsm_armed(id)
  * anybody.
  * out: his origin there. false: none, out is left alone.
  */
-bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9)
+bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9, first = 0)
 {
-	if (hull_free(id, from))
+	if (!first && hull_free(id, from))
 	{
 		out[0] = from[0];
 		out[1] = from[1];
@@ -3382,7 +3387,7 @@ bool:stand_near(id, const Float:from[3], Float:out[3], rings = 9)
 	eye[0] = from[0];
 	eye[1] = from[1];
 	eye[2] = from[2] + 24.0;
-	for (new ring = 0; ring <= rings && !ok; ring++)
+	for (new ring = first; ring <= rings && !ok; ring++)
 	{
 		new n = ring ? min(ring * 8, 28) : 1;
 		for (new k = 0; k < n && !ok; k++)
@@ -4174,6 +4179,7 @@ home_update()
 stuck_update()
 {
 	static count[ST_SLOTS], Float:at[ST_SLOTS][3], Float:good[ST_SLOTS][3], bool:has[ST_SLOTS];
+	static ring[ST_SLOTS], Float:put[ST_SLOTS][3], Float:when[ST_SLOTS];   // the rescue before: how far out it looked, where, when
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -4226,8 +4232,17 @@ stuck_update()
 		was[2] = good[id][2];
 		// from where the player last stood free, so that nobody comes out on the other side of a wall; one put into something at once
 		// (a respawn) has no such place yet and goes out from there
-		new bool:back = has[id] && get_distance_f(o, was) < ST_STUCK_BACK;
-		if (back ? stand_near(id, was, to, 3) : stand_near(id, o, to))
+		new Float:now = get_gametime(), Float:there[3];
+		there[0] = put[id][0];
+		there[1] = put[id][1];
+		there[2] = put[id][2];
+		ring[id] = St_StuckRing(ring[id], when[id] > 0.0 && now >= when[id] && now - when[id] < 30.0 && get_distance_f(o, there) < 150.0);
+		put[id][0] = o[0];
+		put[id][1] = o[1];
+		put[id][2] = o[2];
+		when[id] = now;
+		new bool:back = !ring[id] && has[id] && get_distance_f(o, was) < ST_STUCK_BACK;
+		if (back ? stand_near(id, was, to, 3) : stand_near(id, o, to, 9, ring[id]))
 		{
 			engfunc(EngFunc_SetOrigin, id, to);
 			set_pev(id, pev_velocity, still);
@@ -5142,7 +5157,7 @@ public nat_ai_spend(plugin, params)
 {
 	new side = get_param(1), amount = get_param(2);
 	if (!g_active || !valid_side(side) || !g_ai[side] || g_phase != ST_PHASE_PLAY
-		|| !St_CanSpend(g_pool[side], amount, true, get_pcvar_num(g_cv_reserve)))
+		|| !St_CanSpend(g_pool[side], amount, true, st_reserve_now()))
 	{
 		return 0;
 	}
@@ -5195,7 +5210,7 @@ public nat_pool_spend(plugin, params)
 		return 0;
 	}
 	new side = side_of(id);
-	if (!valid_side(side) || !St_CanSpend(g_pool[side], amount, g_commander[side] == id, get_pcvar_num(g_cv_reserve)))
+	if (!valid_side(side) || !St_CanSpend(g_pool[side], amount, g_commander[side] == id, st_reserve_now()))
 	{
 		return 0;
 	}
@@ -5757,6 +5772,13 @@ public nat_spawn_supply(plugin, params)
 	return 1;
 }
 
+/// st_spawn_ent(spawn): the entity the point stands for (a barracks' building), 0 none.
+public nat_spawn_ent(plugin, params)
+{
+	new h = get_param(1);
+	return (h >= 1 && h <= ST_MAX_SPAWNS && g_sp_used[h]) ? g_sp_ent[h] : 0;
+}
+
 /// A side's ready barracks that can take somebody: all of them, less those st_supply has emptied.
 barracks_supplied(side)
 {
@@ -5835,7 +5857,7 @@ public nat_can_respawn(plugin, params)
 
 public nat_respawn_mode(plugin, params)
 {
-	set_param_byref(1, respawn_cost());
+	set_param_byref(1, st_supplies_pay() ? 0 : respawn_cost());
 	return g_resp_mode;
 }
 

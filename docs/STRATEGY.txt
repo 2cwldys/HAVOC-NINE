@@ -1824,14 +1824,28 @@ guesses.
 
 8.19 As built: supplies (st_supply.amxx, include\st_supply.inc; st_supply 0, the default, is off; not yet run in a game)
   * The home base makes st_supply_rate (12) supplies a minute, st_supply_zone_pct (10) percent more for each zone held, into a home
-    stock of at most st_supply_home_cap (200), starting at st_supply_home_start (60). A barracks within st_supply_home_radius (2500)
-    of home draws from it.
-  * Every other barracks has its own stock: st_supply_barracks_start (10) when new, at most st_supply_barracks_cap (30). One respawn
-    spends one; empty, nobody respawns there. The side is told when one runs low or empty.
-  * Each side gets a supply truck (st_supply_truck_type) at home; a lost one is given again after st_supply_truck_respawn (90)
-    seconds, its cargo gone. Standing at home it loads, standing within 500 of an own barracks it unloads, st_supply_load_rate (10) a
-    second, up to st_supply_truck_cap (60). With st_supply_ai 1 a soldier drives it while no player does.
-  * Respawns there cost no credits unless st_supply_charge_credits is 1. The command truck is not supplied.
+    stock of at most st_supply_home_cap (200), starting at st_supply_home_start (60).
+  * PLACES: every barracks, factory and helipad. One within st_supply_home_radius (2500) of home draws from the home stock and needs
+    no delivery. Every other has its own stock: a barracks starts with st_supply_barracks_start (10), at most
+    st_supply_barracks_cap (30); a factory or helipad st_supply_place_start (20), at most st_supply_place_cap (60).
+  * RESPAWNS spend one supply of the barracks and no credits (st_supply_charge_credits 1: credits as well). Empty, nobody respawns
+    there. The spawn screen shows the stock in place of the price. No respawn reserve (st_respawn_reserve) is held back while
+    supplies pay.
+  * VEHICLES cost their credits AND supplies at the factory or helipad that builds them (st_supply_vehicles 1): tank 20, APC 10,
+    buggy 5, artillery 15, helicopter 20, walker 15, gunship 25 (st_supply_veh_*). The command truck and the supply truck cost none.
+    The factory's window shows both; a refusal says what is needed and what is in stock; a stocked factory is picked first. A
+    cancelled order, or a lost factory, gives them back.
+  * THE TRUCK (st_supply_truck_type "supply"; the command truck's body while mp.dll has no such type): one a side free at home, again
+    st_supply_truck_respawn (90) seconds after it is lost, its cargo gone. The commander buys more (st_supply_truck_cost 150, at
+    most st_supply_truck_max 3 in all; st_supply_buytruck, or "Another supply truck" on a factory). Standing at home it loads,
+    standing within 500 of an own place it unloads, st_supply_load_rate (10) a second, up to st_supply_truck_cap (60). Its load
+    level 0 to 3 is set on the entity (pev fuser4) for the model.
+  * ORDERS: "Send a supply truck" on the context menu of a place; st_supply_order for plugins. An order ends on delivery, on loss or
+    after 180 s. With st_supply_ai 1 a soldier drives a truck no player is in, to its order's place, else to the place in most need
+    (less to one reported dangerous by st_supply_danger).
+  * The side is told of a delivery, a lost truck and a barracks low or empty. The stock shows as SUPPLIES beside the credits.
+  * For other plugins (st_api.inc): st_supply_places/place/trucks/truck/order/truck_buy/danger/price/check/take/give and the forwards
+    st_supply_delivered and st_supply_truck_lost.
 
 
 8.20 As built: the Helipad (st_build.amxx, building kind 16; not yet seen in a game)

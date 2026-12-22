@@ -105,6 +105,7 @@
 #define ST_FVEH_HELI       6
 #define ST_FVEH_WALKER     7    // st_mech's walker (8.5), no reTS entity
 #define ST_FVEH_GUNSHIP    8    // the gunship (8.16): no chassis builds it yet (the factory's Helipad order is to come)
+#define ST_FVEH_SUPPLY     9    // the supply truck (11.5): st_supply's, a driver and a man beside him
 #define ST_WALKER_ARMS     180  // what the walker's arms (the M60E3 and the rocket launcher) add to its chassis (8.9.7: the Walker is 530)
 
 /// The chassis's base cost (8.9.1).
@@ -1172,7 +1173,8 @@ stock St_StockOf(const d[])
 #define ST_FAC_DESIGN      4    // the design fails St_DesignCheck
 #define ST_FAC_CREDITS     5    // the pool cannot pay above the respawn reserve
 #define ST_FAC_COMMANDER   6    // only the commander buys (8.2)
-#define ST_FAC_COUNT       7
+#define ST_FAC_SUPPLY      7    // not enough supplies at the factory (st_supply, 11.5): wait for a delivery
+#define ST_FAC_COUNT       8
 
 /// The side's overall cap (8.1): st_veh_max, plus st_veh_scale for every tier of the core's player tiers (the truck does not count).
 stock St_VehOverallCap(most, scale, tier)
@@ -1633,6 +1635,10 @@ stock St_VehSeats(type)
 	{
 		return 6;
 	}
+	if (type == ST_FVEH_SUPPLY)
+	{
+		return 2;
+	}
 	if (type == ST_FVEH_TANK)
 	{
 		return 3;
@@ -1659,7 +1665,7 @@ stock St_VehSeatRole(type, seat)
 	{
 		return ST_ROLE_DRIVER;
 	}
-	if (seat == 2)
+	if (seat == 2 && type != ST_FVEH_SUPPLY)
 	{
 		return ST_ROLE_GUNNER;
 	}

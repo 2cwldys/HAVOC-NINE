@@ -456,7 +456,7 @@ why_not(id, side, Float:at[3], bool:point)
 	new bool:on = on_map() && get_pcvar_num(g_cv_on) != 0;
 	new bool:play = on && st_phase() == ST_PHASE_PLAY;
 	new bool:cmdr = id == 0 || (on && st_is_commander(id) && st_side(id) == side);
-	new reserve = get_cvar_num("st_respawn_reserve");
+	new reserve = st_reserve_now();
 	new bool:inmap = true, bool:gap = true, bool:seen = true;
 	if (point && on)
 	{

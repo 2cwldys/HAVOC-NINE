@@ -81,7 +81,7 @@ new bool:g_have_tstate = true;   // st_build's st_truck_state (M3's drivable tru
 new bool:g_on;                  // active(), as of the last tick (FM_CmdStart reads it)
 new g_maxplayers;
 new g_cv_on, g_cv_reach, g_cv_god, g_cv_see, g_cv_unmark;
-new g_cv_ref_amount, g_cv_ref_tick, g_cv_truck_income, g_cv_frames_max, g_cv_reserve;
+new g_cv_ref_amount, g_cv_ref_tick, g_cv_truck_income, g_cv_frames_max;
 new g_fw_view = -1;
 new g_fw_pack, g_fw_pack_post, g_fw_vis;
 new g_host;                     // the player whose AddToFullPack runs now (0 outside it)
@@ -175,7 +175,6 @@ public plugin_cfg()
 	g_cv_ref_tick     = get_cvar_pointer("st_refinery_tick");
 	g_cv_truck_income = get_cvar_pointer("st_truck_income");
 	g_cv_frames_max   = get_cvar_pointer("st_frames_max");
-	g_cv_reserve      = get_cvar_pointer("st_respawn_reserve");
 }
 
 bool:active()
@@ -886,7 +885,7 @@ send_state(id)
 	write_byte(g_cv_frames_max ? clamp(get_pcvar_num(g_cv_frames_max), 0, 255) : 4);
 	write_byte(min(held, 255));
 	write_byte(min(zones, 255));
-	write_short(g_cv_reserve ? clamp(get_pcvar_num(g_cv_reserve), 0, 32767) : 150);
+	write_short(clamp(st_reserve_now(), 0, 32767));
 	write_byte(clamp(item, 0, 255));
 	write_byte(clamp(pct, 0, 100));
 	write_string(item ? rname : "");

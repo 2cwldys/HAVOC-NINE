@@ -160,6 +160,19 @@ new g_cc_was = -1;                        // tsm_classchange as it was before th
 
 /* ---- natives and the filter ---------------------------------------------------------------------------- */
 
+new bool:g_have_supply = true;
+
+/// "12 of 30 supplies" at a barracks spawn point; "" while st_supply is off.
+supply_note(h, out[], len)
+{
+	new amount = 0, cap = 0;
+	out[0] = 0;
+	if (g_have_supply && st_supply_barracks(h, amount, cap))
+	{
+		formatex(out, len, "%d of %d supplies", amount, cap);
+	}
+}
+
 public plugin_natives()
 {
 	set_native_filter("native_filter");
@@ -179,6 +192,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_menu_", 8))
 	{
 		return PLUGIN_HANDLED;   // st_menu missing: no Strategy window, the menus below stand (every call is behind st_menu_live)
+	}
+	if (equal(name, "st_supply_", 10))
+	{
+		g_have_supply = false;
+		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_medpack_", 11))
 	{
@@ -2660,7 +2678,9 @@ menu_spawns(id)
 		{
 			spawn_name(list[i], where, charsmax(where));
 			formatex(action, charsmax(action), "sp%d", list[i]);
-			st_menu_row(STM_ON | (chosen == list[i] ? STM_SEL : 0), where, chosen == list[i] ? "yours" : "",
+			new left[24];
+			supply_note(list[i], left, charsmax(left));
+			st_menu_row(STM_ON | (chosen == list[i] ? STM_SEL : 0), where, left[0] ? left : (chosen == list[i] ? "yours" : ""),
 				"Respawn here while it stands and no enemy is near it.", action);
 		}
 	}
@@ -2674,7 +2694,12 @@ menu_spawns(id)
 			continue;
 		}
 		spawn_name(h, where, charsmax(where));
-		st_menu_row(0, where, !ready ? "Not ready" : "Enemy near", "Closed while it is unbuilt, packed up or an enemy stands near it.");
+		new amount = 1, cap = 0;
+		if (g_have_supply && !st_supply_barracks(h, amount, cap))
+		{
+			amount = 1;
+		}
+		st_menu_row(0, where, !ready ? "Not ready" : (amount <= 0 ? "No supplies" : "Enemy near"), "Closed while it is unbuilt, packed up or an enemy stands near it.");
 		grey++;
 	}
 }

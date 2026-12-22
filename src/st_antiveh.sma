@@ -44,7 +44,7 @@ new const g_snd_place[] = "buttons/latchunlocked1.wav";
 new const g_snd_beep[] = "buttons/blip1.wav";
 
 new g_cv_on, g_cv_cost, g_cv_carry, g_cv_max, g_cv_fuse, g_cv_damage, g_cv_building, g_cv_remove;
-new g_cv_rocket, g_cv_rocket_cost, g_cv_rocket_refill, g_cv_reserve, g_cv_ff;
+new g_cv_rocket, g_cv_rocket_cost, g_cv_rocket_refill, g_cv_ff;
 new bool:g_ready, bool:g_have_st = true, bool:g_have_veh = true;
 new g_spr_boom, g_maxplayers;
 
@@ -141,7 +141,6 @@ public plugin_init()
 
 public plugin_cfg()
 {
-	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
 	g_cv_ff = get_cvar_pointer("st_vehicle_ff");
 }
 
@@ -213,7 +212,7 @@ take_why(id, what)
 	new have = rocket ? ((!g_light[id] && has_launcher(id)) ? 1 : 0) : g_carry[id];
 	new most = rocket ? 1 : get_pcvar_num(g_cv_carry);
 	return St_AvTakeWhy(what, on && side >= 1 && st_phase() == ST_PHASE_PLAY, is_user_alive(id) != 0, at_armory(id), have, most,
-		side >= 1 ? st_pool_get(side) : 0, price(id, what), g_cv_reserve ? get_pcvar_num(g_cv_reserve) : 0);
+		side >= 1 ? st_pool_get(side) : 0, price(id, what), st_reserve_now());
 }
 
 public cmd_take_satchel(id)

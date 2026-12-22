@@ -26,7 +26,7 @@
 #define OP_WAVE 14
 #define SLOTS   129
 
-new g_cv_on, g_cv_cost, g_cv_cool, g_cv_min, g_cv_reserve;
+new g_cv_on, g_cv_cost, g_cv_cool, g_cv_min;
 new Float:g_ready[3];      // the game time the side's next call is allowed
 new g_shown[3];            // the commander last told, per side
 new g_sum[3];              // what he was told
@@ -82,7 +82,6 @@ public plugin_init()
 
 public plugin_cfg()
 {
-	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
 }
 
 public cmd_wave(id)
@@ -140,7 +139,7 @@ price()
 
 reserve()
 {
-	return g_cv_reserve ? get_pcvar_num(g_cv_reserve) : 0;
+	return st_reserve_now();
 }
 
 left(side)

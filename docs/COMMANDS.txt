@@ -8598,7 +8598,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       seats
  st_veh_call_radius        1500       how far a bot hears the call
  st_veh_call_cooldown      10         seconds between two calls of one player
- st_supply                 0          1: barracks need supplies (st_supply.amxx,
+ st_supply                 0          1: respawns and vehicles need supplies (st_supply.amxx,
                                       docs\STRATEGY.txt 8.19)
  st_supply_rate            12         supplies the home base makes a minute
  st_supply_zone_pct        10         percent faster for each zone held
@@ -8612,8 +8612,21 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_supply_load_rate       10         supplies a second, loading and unloading
  st_supply_charge_credits  0          1: a respawn costs credits as well
  st_supply_truck_respawn   90         seconds before a lost truck is given again
- st_supply_truck_type      truck      the vehicle used as supply truck
+ st_supply_truck_type      supply     the vehicle used as supply truck
  st_supply_ai              1          1: a soldier drives it while no player does
+ st_supply_place_cap       60         most an outlying factory or helipad holds
+ st_supply_place_start     20         a new outlying factory's or helipad's stock
+ st_supply_truck_cost      150        credits for another supply truck
+ st_supply_truck_max       3          supply trucks a side may have (at most 4)
+ st_supply_vehicles        1          0: vehicles cost credits only
+ st_supply_veh_tank        20         supplies a tank costs
+ st_supply_veh_apc         10         supplies an APC costs
+ st_supply_veh_buggy       5          supplies a buggy costs
+ st_supply_veh_arty        15         supplies an artillery piece costs
+ st_supply_veh_heli        20         supplies a helicopter costs
+ st_supply_veh_walker      15         supplies a mech walker costs
+ st_supply_veh_gunship     25         supplies a gunship costs
+ st_supply_buytruck        -          command: the commander buys a supply truck
  st_veh_looks_arty         ""         looks the designer offers for the arty
  st_veh_looks_heli         ""         looks the designer offers for the heli
 

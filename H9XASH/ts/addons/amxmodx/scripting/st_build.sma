@@ -195,7 +195,7 @@ new bool:g_tw_tall;   // the manned tower's model: the gun is 94 up, its muzzle 
 #define SB_TW_PIVOTZ_T 92.0
 #define SB_TW_BORE_T   37.0   // its muzzle from the pivot, along the gun
 #define SB_TW_OVER_T    2.0   // ... and over it
-new g_cv_tower_dmg, g_cv_tower_rate, g_cv_tower_range, g_cv_bar_enemy, g_cv_reserve;
+new g_cv_tower_dmg, g_cv_tower_rate, g_cv_tower_range, g_cv_bar_enemy;
 new g_cv_res_refund, g_cv_res_partial, g_cv_bar_res_hp, g_cv_demo_fuse, g_cv_demo_damage, g_cv_eng_turrets;
 
 // The match mode's own pieces an Engineer placed from the kit (ts_matchmode's sentry turret and transporter pad): watched, so the core
@@ -603,7 +603,6 @@ public plugin_init()
 	}
 	h9vgui_init("stb");
 	g_maxplayers = get_maxplayers();
-	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
 	for (new s = 0; s < SB_MAX; s++)
 	{
 		g_ent[s] = 0;
@@ -3477,7 +3476,7 @@ bool:pool_can_pay(side, cost)
 	{
 		return false;
 	}
-	new reserve = g_cv_reserve ? get_pcvar_num(g_cv_reserve) : 150;
+	new reserve = st_reserve_now();
 	return St_CanSpend(st_pool_get(side), cost, true, reserve);
 }
 

@@ -37,9 +37,9 @@ new const g_model[][] = { "models/h9/strategy/st_mine.mdl", "models/h9/strategy/
 new const g_snd_lay[] = "buttons/latchunlocked1.wav";
 new const g_snd_arm[] = "buttons/blip1.wav";
 // half the body of each vehicle type ST_VEH_* (reTS h9_vehicle_calc.h's length and width); the walker's feet
-new const Float:g_half[ST_VEH_TYPES + 1][2] = { {0.0, 0.0}, {150.0, 85.0}, {150.0, 75.0}, {175.0, 63.0}, {106.0, 54.0}, {180.0, 65.0}, {60.0, 45.0}, {34.0, 34.0}, {60.0, 45.0} };
+new const Float:g_half[ST_VEH_TYPES + 1][2] = { {0.0, 0.0}, {150.0, 85.0}, {150.0, 75.0}, {175.0, 63.0}, {106.0, 54.0}, {180.0, 65.0}, {60.0, 45.0}, {34.0, 34.0}, {60.0, 45.0}, {175.0, 63.0} };
 
-new g_cv_on, g_cv_cost, g_cv_max, g_cv_damage, g_cv_see, g_cv_time, g_cv_reserve;
+new g_cv_on, g_cv_cost, g_cv_max, g_cv_damage, g_cv_see, g_cv_time;
 new bool:g_ready, bool:g_have_st = true, bool:g_have_veh = true;
 new g_mdl, g_spr_boom, g_maxplayers;
 
@@ -104,7 +104,6 @@ public plugin_init()
 	g_cv_damage = register_cvar("st_mine_damage", "400"); // to the vehicle that runs over it
 	g_cv_see = register_cvar("st_mine_see", "300");       // units from which the other side sees it
 	g_cv_time = register_cvar("st_mine_time", "2.5");     // seconds to lay or lift one
-	g_cv_reserve = get_cvar_pointer("st_respawn_reserve");
 	g_maxplayers = get_maxplayers();
 	if (!g_ready)
 	{
@@ -289,7 +288,7 @@ bool:may_lay(id, side, why[], len)
 	{
 		formatex(why, len, "Your side has all its %d mines out.", get_pcvar_num(g_cv_max));
 	}
-	else if (st_pool_get(side) < get_pcvar_num(g_cv_cost) + (g_cv_reserve ? get_pcvar_num(g_cv_reserve) : 0))
+	else if (st_pool_get(side) < get_pcvar_num(g_cv_cost) + st_reserve_now())
 	{
 		formatex(why, len, "A mine costs %d credits: your side is short.", get_pcvar_num(g_cv_cost));
 	}

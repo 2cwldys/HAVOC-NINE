@@ -123,6 +123,8 @@ new g_ord_name[SF_ORD][SF_NAME];
 new g_ord_for[SF_ORD];          // the requester, 0 the commander's own
 new g_ord_by[SF_ORD];           // the player who paid for it with st_factory_who 0 (open buying), else 0
 new g_ord_cost[SF_ORD];
+new g_ord_sup[SF_ORD];          // the supplies taken for it at its factory (st_supply)
+new bool:g_have_supply = true;
 new Float:g_ord_start[SF_ORD];  // 0: waiting
 new g_ord_secs[SF_ORD];
 new g_ord_seq[SF_ORD];
@@ -194,6 +196,11 @@ public native_filter(const name[], index, trap)
 	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vmodel_", 10))
 	{
 		return PLUGIN_HANDLED;   // st_menu missing: the factory's menus stand (every call is behind st_menu_live)
+	}
+	if (equal(name, "st_supply_", 10))
+	{
+		g_have_supply = false;   // st_supply is not loaded: vehicles cost credits only
+		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_research_mask") || equal(name, "st_truck_rebuild") || equal(name, "st_building_info") || equal(name, "st_vehicle_", 11))
 	{
@@ -702,7 +709,7 @@ side_counts(side, c, &count, &tanks, &total)
 	new n = st_vehicle_list(side, list, ST_VEH_MAX);
 	for (new i = 0; i < n; i++)
 	{
-		if (pev_valid(list[i]) && pev(list[i], pev_iuser1) != ST_VEH_TRUCK)
+		if (pev_valid(list[i]) && pev(list[i], pev_iuser1) != ST_VEH_TRUCK && pev(list[i], pev_iuser1) != ST_VEH_SUPPLY)
 		{
 			total++;
 		}
@@ -821,8 +828,24 @@ orders_at(fac)
 	return n;
 }
 
-/// The side's factory with room in its queue and the least in it; 0 none.
-pick_factory(side)
+/// The supplies a design costs (0 while st_supply is off).
+sup_price(const d[])
+{
+	return g_have_supply ? st_supply_price(St_ChassisType(d[ST_DES_CHASSIS])) : 0;
+}
+
+/// An order's supplies back to the factory that took them (one that fell: home).
+sup_back(o)
+{
+	if (g_ord_sup[o] > 0 && g_have_supply)
+	{
+		st_supply_give(g_ord_side[o], g_ord_fac[o], g_ord_sup[o]);
+	}
+	g_ord_sup[o] = 0;
+}
+
+/// The side's factory with room in its queue and the least in it, one with `need` supplies before one without; 0 none.
+pick_factory(side, need = 0)
 {
 	new facs[16];
 	new n = side_buildings(side, ST_BLD_FACTORY, facs, sizeof facs);
@@ -833,6 +856,10 @@ pick_factory(side)
 		if (!St_QueueRoom(q, get_pcvar_num(g_cv_queue)))
 		{
 			continue;
+		}
+		if (need > 0 && st_supply_check(side, facs[i]) < need)
+		{
+			q += 100;   // short of supplies: only when none has them
 		}
 		if (!best || q < bestn)
 		{
@@ -867,10 +894,15 @@ order_why(side, const d[], &fac)
 	{
 		return ST_FAC_CAP;
 	}
-	fac = pick_factory(side);
+	new need = sup_price(d);
+	fac = pick_factory(side, need);
 	if (!fac)
 	{
 		return ST_FAC_QUEUE;
+	}
+	if (need > 0 && st_supply_check(side, fac) < need)
+	{
+		return ST_FAC_SUPPLY;
 	}
 	return ST_FAC_OK;
 }
@@ -884,6 +916,7 @@ fac_reason(why, out[], len)
 		case ST_FAC_CAP: copy(out, len, "Your side has as many of those as it may (8.1).");
 		case ST_FAC_DESIGN: copy(out, len, "That design cannot be built.");
 		case ST_FAC_CREDITS: copy(out, len, "The pool cannot pay for it above the respawn reserve.");
+		case ST_FAC_SUPPLY: copy(out, len, "Not enough supplies at the factory: a truck must bring them.");
 		case ST_FAC_COMMANDER: copy(out, len, "Only the commander buys vehicles: request one (.request).");
 		default: out[0] = 0;
 	}
@@ -981,9 +1014,7 @@ bool:pool_pay_open(side, cost)
 	{
 		return false;
 	}
-	new pc = get_cvar_pointer("st_respawn_reserve");
-	new reserve = pc ? get_pcvar_num(pc) : 150;
-	if (!St_CanSpend(st_pool_get(side), cost, true, reserve))
+	if (!St_CanSpend(st_pool_get(side), cost, true, st_reserve_now()))
 	{
 		return false;
 	}
@@ -1029,6 +1060,7 @@ cancel_order(id, o)
 	new back = (g_ord_start[o] > 0.0) ? g_ord_cost[o] / 2 : g_ord_cost[o];
 	new by = g_ord_by[o] ? g_ord_by[o] : g_ord_for[o];
 	g_ord_used[o] = false;
+	sup_back(o);
 	st_pool_add(side, back);
 	if (by && is_user_connected(by))
 	{
@@ -1080,6 +1112,10 @@ order_design(id, const d[], const name[], requester)
 	{
 		new text[96];
 		fac_reason(why, text, charsmax(text));
+		if (why == ST_FAC_SUPPLY)
+		{
+			formatex(text, charsmax(text), "The %s needs %d supplies here, %d in stock.", name, sup_price(d), st_supply_check(side, fac));
+		}
 		deny(id, "Factory", "%s", text);
 		return 0;
 	}
@@ -1109,6 +1145,11 @@ order_design(id, const d[], const name[], requester)
 		st_pool_add(side, cost);
 		deny(id, "Queue full", "Every queue is full.");
 		return 0;
+	}
+	g_ord_sup[o] = sup_price(d);
+	if (g_ord_sup[o] > 0)
+	{
+		st_supply_take(side, fac, g_ord_sup[o]);
 	}
 	if (open)
 	{
@@ -1152,6 +1193,7 @@ queue_add(side, fac, const d[], const name[], requester, cost, secs, bool:truck)
 		g_ord_secs[o] = secs;
 		g_ord_seq[o] = ++g_seq;
 		g_ord_truck[o] = truck;
+		g_ord_sup[o] = 0;
 		return o;
 	}
 	return -1;
@@ -1192,6 +1234,7 @@ queue_tick()
 			}
 			else
 			{
+				sup_back(o);
 				st_pool_add(g_ord_side[o], g_ord_cost[o]);
 				st_notify(ST_TO_SIDE(g_ord_side[o]), ST_NK_CREDITS, ST_NL_WARN, g_ord_side[o], "Order lost", "", "The factory fell: the %s's %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
 				g_ord_used[o] = false;
@@ -1348,6 +1391,7 @@ roll_out(o)
 	new ent = st_vehicle_spawn(type, side, spot, yaw, keys);
 	if (!ent)
 	{
+		sup_back(o);
 		st_pool_add(side, g_ord_cost[o]);
 		st_notify(ST_TO_SIDE(side), ST_NK_FACTORY, ST_NL_WARN, side, "Order failed", "", "The %s could not roll out: %d credits are back in the pool.", g_ord_name[o], g_ord_cost[o]);
 		return;
@@ -3728,6 +3772,11 @@ menu_design_row(id, idx, bool:request)
 			copy(note, charsmax(note), "Queues are full");
 			may = false;
 		}
+		else if (why == ST_FAC_SUPPLY)
+		{
+			formatex(note, charsmax(note), "%d supplies, %d here", sup_price(d), st_supply_check(side, fac));
+			may = false;
+		}
 	}
 	else if (!cap_ok(side, d[ST_DES_CHASSIS]))
 	{
@@ -3737,6 +3786,10 @@ menu_design_row(id, idx, bool:request)
 	if (may)
 	{
 		formatex(note, charsmax(note), "%c%d  %d s", 0xA2, cost, secs);
+		if (sup_price(d) > 0)
+		{
+			formatex(note, charsmax(note), "%c%d + %d sup  %d s", 0xA2, cost, sup_price(d), secs);
+		}
 	}
 	if (request && !openbuy)
 	{
@@ -4098,6 +4151,11 @@ ai_buy(side, const d[], const name[], requester)
 	{
 		st_pool_add(side, cost);
 		return ST_FAC_QUEUE;
+	}
+	g_ord_sup[o] = sup_price(d);
+	if (g_ord_sup[o] > 0)
+	{
+		st_supply_take(side, fac, g_ord_sup[o]);
 	}
 	if (requester)
 	{

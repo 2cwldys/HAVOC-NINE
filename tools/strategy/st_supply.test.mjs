@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_supply.inc"), "latin1").replace(/\r\n/g, "\n")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(\d+)/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (\w+)/gm, "function $1").replace(/\bnew /g, "let ").replace(/= ([^;\n]*\/[^;\n]*);/g, "= Math.trunc($1);");
-const [made, move, claim] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim];")();
+const [made, move, claim, load, score] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore];")();
 
 test("the home base makes supplies by the minute, faster with zones", () => {
   assert.equal(made(60000, 12, 0, 10), 1200);
@@ -35,4 +35,16 @@ test("the emptiest barracks is served first, the nearer of two equals", () => {
   assert.ok(claim(10, 0, 30, 2000) > claim(10, 0, 30, 9000));
   assert.equal(claim(30, 0, 30, 0), -1);
   assert.equal(claim(10, 20, 30, 0), -1);
+});
+
+test("the truck shows its load in three steps", () => {
+  assert.deepEqual([0, 1, 20, 21, 40, 41, 60].map((n) => load(n, 60)), [0, 1, 1, 2, 2, 3, 3]);
+});
+
+test("use raises a claim, danger lowers it, a dangerous or full place gets no truck", () => {
+  assert.equal(score(50, 10, 0), 60);
+  assert.equal(score(50, 90, 0), 80);
+  assert.equal(score(50, 0, 40), 30);
+  assert.equal(score(50, 0, 100), -1);
+  assert.equal(score(-1, 20, 0), -1);
 });

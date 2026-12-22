@@ -1054,11 +1054,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_supply
 
-`src/st_supply.sma`. Config: `ts_strategy.cfg`. 14 cvars.
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 26 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_supply` | `0` | 1: barracks need supplies (st_supply.amxx, docs\STRATEGY.txt 8.19) |
+| `st_supply` | `0` | 1: respawns and vehicles need supplies (st_supply.amxx, docs\STRATEGY.txt 8.19) |
 | `st_supply_ai` | `1` | 1: a soldier drives it while no player does |
 | `st_supply_barracks_cap` | `30` | most an outlying barracks holds |
 | `st_supply_barracks_start` | `10` | a new outlying barracks' stock |
@@ -1067,10 +1067,22 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_supply_home_radius` | `2500` | a barracks this near home uses the home stock |
 | `st_supply_home_start` | `60` | home stock at the start |
 | `st_supply_load_rate` | `10` | supplies a second, loading and unloading |
+| `st_supply_place_cap` | `60` | most an outlying factory or helipad holds |
+| `st_supply_place_start` | `20` | a new outlying factory's or helipad's stock |
 | `st_supply_rate` | `12` | supplies the home base makes a minute |
 | `st_supply_truck_cap` | `60` | most the supply truck carries |
+| `st_supply_truck_cost` | `150` | credits for another supply truck |
+| `st_supply_truck_max` | `3` | supply trucks a side may have (at most 4) |
 | `st_supply_truck_respawn` | `90` | seconds before a lost truck is given again |
-| `st_supply_truck_type` | `truck` | the vehicle used as supply truck |
+| `st_supply_truck_type` | `supply` | the vehicle used as supply truck |
+| `st_supply_veh_apc` | `10` | supplies an APC costs |
+| `st_supply_veh_arty` | `15` | supplies an artillery piece costs |
+| `st_supply_veh_buggy` | `5` | supplies a buggy costs |
+| `st_supply_veh_gunship` | `25` | supplies a gunship costs |
+| `st_supply_veh_heli` | `20` | supplies a helicopter costs |
+| `st_supply_veh_tank` | `20` | supplies a tank costs |
+| `st_supply_veh_walker` | `15` | supplies a mech walker costs |
+| `st_supply_vehicles` | `1` | 0: vehicles cost credits only |
 | `st_supply_zone_pct` | `10` | percent faster for each zone held |
 
 #### st_units

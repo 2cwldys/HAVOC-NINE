@@ -133,8 +133,8 @@ native st_medpack_charges(id, &max = 0);
 
 // a vehicle's seats (reTS dlls\h9_vehicle_calc.h: the tank 3, the APC 8, the truck 4) and their names
 // by ST_VEH_* (sized by their initialisers: a type past the end reads as 0 seats and "Vehicle", so a new type never breaks the compile)
-new const g_seats[] = { 0, 3, 8, 4, 2, 2, 6, 1, 6 };
-new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship" };
+new const g_seats[] = { 0, 3, 8, 4, 2, 2, 6, 1, 6, 2 };
+new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship", "Supply truck" };
 new const g_tab_name[ST_TABS][] = { "Loadout", "Spawn", "Team", "Build", "Vehicles", "Research", "Units", "Raze", "Map" };
 // the order the window shows them in: the map, the player's three, the commander's five
 new const g_tab_order[ST_TABS] = { ST_TAB_MAP, ST_TAB_LOADOUT, ST_TAB_SPAWN, ST_TAB_TEAM, ST_TAB_BUILD, ST_TAB_VEHICLES, ST_TAB_RESEARCH, ST_TAB_UNITS, ST_TAB_RAZE };
@@ -150,6 +150,7 @@ new g_maxplayers;
 new bool:g_have_core = true;
 new bool:g_have_units = true;
 new bool:g_have_veh = true;
+new bool:g_have_supply = true;
 new bool:g_have_medpack = true;  // st_medic's natives are bound
 new bool:g_claimed;              // the wrist was turned on for this map
 
@@ -247,6 +248,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_unit", 7) || equal(name, "st_group_", 9) || equal(name, "st_sel", 6))
 	{
 		g_have_units = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_supply_", 10))
+	{
+		g_have_supply = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_vehicle_", 11))
@@ -780,6 +786,12 @@ own_chips(side)
 	}
 	formatex(value, charsmax(value), "%d of %d", held, zones);
 	chip(STM_TONE_ACCENT, "ZONES", value);
+	new home = 0, home_cap = 0, cargo = 0, truck = 0;
+	if (g_have_supply && st_supply_info(side, home, home_cap, cargo, truck))
+	{
+		formatex(value, charsmax(value), "%d of %d", home, home_cap);
+		chip(home < home_cap / 10 ? STM_TONE_WARN : STM_TONE_ACCENT, "SUPPLIES", value);
+	}
 	new phase = st_phase();
 	switch (phase)
 	{

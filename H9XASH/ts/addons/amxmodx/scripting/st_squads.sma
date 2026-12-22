@@ -249,7 +249,7 @@ why_not(id)
 	new list[16];
 	return St_SquadWhy(in_play(), st_is_commander(id), barracks_of(side, list, sizeof(list)), members_alive(side), g_qn[side], size_now(),
 		get_pcvar_num(g_cv_max), St_SquadQueueMost(get_pcvar_num(g_cv_queue)), st_pool_get(side), max(get_pcvar_num(g_cv_cost), 0),
-		max(get_cvar_num("st_respawn_reserve"), 0));
+		st_reserve_now());
 }
 
 why_text(why, out[], len)
@@ -323,7 +323,7 @@ admin_squad(side)
 	new list[16];
 	new cost = max(get_pcvar_num(g_cv_cost), 0);
 	new why = St_SquadWhy(in_play(), true, barracks_of(side, list, sizeof(list)), members_alive(side), g_qn[side], size_now(),
-		get_pcvar_num(g_cv_max), St_SquadQueueMost(get_pcvar_num(g_cv_queue)), st_pool_get(side), cost, max(get_cvar_num("st_respawn_reserve"), 0));
+		get_pcvar_num(g_cv_max), St_SquadQueueMost(get_pcvar_num(g_cv_queue)), st_pool_get(side), cost, st_reserve_now());
 	if (why != ST_SQUAD_OK)
 	{
 		return why;
@@ -479,7 +479,7 @@ bot_commanders()
 		}
 		g_bot_next[side] = now + SQ_BOT_EVERY;
 		new cost = max(get_pcvar_num(g_cv_cost), 0);
-		if (st_pool_get(side) < cost * 2 + max(get_cvar_num("st_respawn_reserve"), 0))
+		if (st_pool_get(side) < cost * 2 + st_reserve_now())
 		{
 			continue;
 		}

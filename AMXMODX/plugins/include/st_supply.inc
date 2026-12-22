@@ -51,3 +51,33 @@ stock St_SupplyClaim(stock_now, coming, cap, dist)
 	new score = lacks * 100 / cap - dist / 1000;
 	return (score < 0) ? 0 : score;
 }
+
+/// A truck's load as its model shows it: 0 empty, 1 up to a third, 2 up to two thirds, 3 more.
+stock St_SupplyLoad(cargo, cap)
+{
+	if (cargo <= 0 || cap <= 0)
+	{
+		return 0;
+	}
+	if (cargo * 3 <= cap)
+	{
+		return 1;
+	}
+	if (cargo * 3 <= cap * 2)
+	{
+		return 2;
+	}
+	return 3;
+}
+
+/// A place's claim with what else the planner knows: used (spent there lately, up to 30 points more), danger (0..100: half of it
+/// less, at 100 nobody is sent). -1: no truck there.
+stock St_SupplyScore(claim, used, danger)
+{
+	if (claim < 0 || danger >= 100)
+	{
+		return -1;
+	}
+	new score = claim + ((used > 30) ? 30 : used) - danger / 2;
+	return (score < 0) ? 0 : score;
+}

@@ -729,7 +729,8 @@ native st_seat_busy(bot);
 #define ST_VEH_HELI     6   // the helicopter (M4, reTS TYPE_HELI h9_veh_heli)
 #define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech
 #define ST_VEH_GUNSHIP  8   // the gunship (8.16, reTS TYPE_GUNSHIP h9_veh_gunship): flies as the helicopter does, and fights
-#define ST_VEH_TYPES    8   // the types there are
+#define ST_VEH_SUPPLY   9   // the supply truck (11.5, reTS h9_veh_supply); without it in mp.dll the command truck's body serves
+#define ST_VEH_TYPES    9   // the types there are
 #define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
 #define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
 
@@ -1030,3 +1031,43 @@ native st_ai_state(side, what);
 native st_ai_lance(side, const Float:at[3]);
 
 #endif
+
+/* ---- the supply system (st_supply.amxx, STRATEGY.txt 11.5) -------------------------------------------------------------------- */
+
+/// While st_supply is on a respawn takes supplies, not credits (st_supply_charge_credits 1: both).
+stock bool:st_supplies_pay()
+{
+	return get_cvar_num("st_supply") != 0 && get_cvar_num("st_supply_charge_credits") == 0;
+}
+
+/// The credits the pool keeps back for respawns (st_respawn_reserve): none while supplies pay for them.
+stock st_reserve_now()
+{
+	return st_supplies_pay() ? 0 : max(get_cvar_num("st_respawn_reserve"), 0);
+}
+
+#if !defined ST_CORE
+/*
+ * A "place" is a building handle (st_building_info's) of a barracks, a factory or a helipad; place 0 is the home stock. A place
+ * inside the home base draws from the home stock (home 1) and needs no delivery. Every native answers 0 while the system is off.
+ */
+native st_spawn_ent(spawn);                                      // ts_strategy: the entity a spawn point stands for, 0 none
+native st_supply_places(side, places[], max);                    // how many places (home not listed)
+// used: spent there in the last 180 s; coming: loads already on the way
+native st_supply_place(place, &side, &kind, &amount, &cap, &used, &coming, &bool:home, Float:at[3]);
+native st_supply_trucks(side, ents[], max);                      // living supply trucks
+native st_supply_truck(ent, &load, &cap, &driver, &from, &to);   // driver: a player, a soldier's entity, 0 none; to -1: no order
+// 1 taken. truck 0: any idle one; from 0: home. A truck a player drives keeps the order and shows it to him. It ends on delivery,
+// loss or after 180 s
+native st_supply_order(side, truck, from, to, amount);
+native st_supply_truck_buy(side);                                // another truck at home from the pool; 1 ok
+native st_supply_danger(side, place, percent);                   // 0..100, forgotten after 60 s; 100: no truck is sent there
+native st_supply_price(veh_type);                                // supplies an ST_VEH_* costs; 0 off
+native st_supply_check(side, ent);                               // the stock at a building (home: the home stock); -1 off
+native st_supply_take(side, ent, amount);                        // 1 taken from it
+native st_supply_give(side, ent, amount);                        // put back (a refunded order)
+
+forward st_supply_delivered(side, place, amount);
+forward st_supply_truck_lost(side, ent, to, load);
+#endif
+

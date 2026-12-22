@@ -398,6 +398,12 @@ test("the gunship's seats (8.16): pilot, chin gunner, two door guns, two who rid
   assert.equal(R.St_AiSeat(G, 0b111110, 0, false), 0, "never the pilot's");
 });
 
+test("the supply truck's seats: a driver and a man beside him, no gun", () => {
+  const S = R.ST_FVEH_SUPPLY;
+  assert.equal(R.St_VehSeats(S), 2);
+  assert.equal(R.St_VehSeatRole(S, 2), R.ST_ROLE_PASSENGER);
+});
+
 test("the research mask", () => {
   assert.equal(R.St_HasResearch(0, 0), true, "item 0 always");
   assert.equal(R.St_HasResearch(1 << 13, 13), true);
