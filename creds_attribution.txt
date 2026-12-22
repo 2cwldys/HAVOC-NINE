@@ -305,6 +305,7 @@
       (music, synth code)
 
       Files     ts\media\h9_cdak_bg.avi
+                havoc9.org\assets\home\bg-cdak.mp4 (13 seconds of it)
       Source    "cdak", 4k intro, 1st at Chaos Constructions 2010
                 pouet.net/prod.php?which=55758
       Licence   none stated; used with credit, and removed if the authors ask

@@ -1443,3 +1443,11 @@ p a, li a, dd a { text-underline-offset: 0.2em; }
 .page .h9l-head { align-items: flex-start; }
 .page .h9l .h9l-quiet, .page .h9l-panel h3 { text-align: left; }
 .presence-online .h9p-online-box, .presence-now .h9p-online-box { align-items: flex-start; }
+
+/* The smoke's button at the right end of the header (assets/smoke.js). */
+.smoke-toggle { flex: none; width: 40px; height: 40px; margin-left: 0.75rem; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--orange); }
+.smoke-toggle[aria-pressed="false"] { color: var(--text-muted); }
+.smoke-toggle[aria-pressed="true"] .slash { display: none; }
+.smoke-toggle:hover { color: #fff; }
+.nav-inner .nav-links, .nav-inner .nav-toggle { margin-left: auto; }
+.smoke-toggle:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px #fff; }
