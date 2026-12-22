@@ -170,6 +170,8 @@ new g_sn[3], g_snode[3][SA_SPOTS], g_scount[3][SA_SPOTS], bool:g_sused[3][SA_SPO
 new g_op[3], g_okind[3], g_oid[3], g_oent[3], Float:g_oat[3][3], g_oname[3][40];
 new bool:g_oplan[3];               // the target is chosen, its field grows
 new Float:g_osince[3], g_oser[3], g_ostart[3], g_oneed[3], Float:g_orally[3][3], bool:g_oflank[3], Float:g_ofpt[3][3];
+new g_obars[3];                     // enemy buildings left in the zone it attacks (12.2)
+new Float:g_idle_log[3];
 new Float:g_onext_op[3];
 new g_ohave[3], g_onear[3], g_ofl[3];
 new g_xkey[3][SA_FAILS], g_xn[3][SA_FAILS], Float:g_xuntil[3][SA_FAILS];
@@ -1227,6 +1229,12 @@ choose_want(side, Float:now)
 	{
 		best = 0;   // the frames that stand come first
 	}
+	if (!best && pool > 3000 && now >= g_idle_log[side])
+	{
+		g_idle_log[side] = now + 60.0;
+		ailog(side, "has %d credits and nothing to build (frames %d; barracks %d, refineries %d, free nodes %d, factories %d, vehicles %d of %d)", pool, frames,
+			g_bar[side], g_ref[side], g_nnow[side], g_fac[side], g_vn[side], StAi_VehicleMost(difficulty(side), g_bots[side], get_cvar_num("st_veh_max"), pool));
+	}
 	if (best != g_want[side])
 	{
 		if (best)
@@ -2081,7 +2089,9 @@ op_pick(side)
 		{
 			worth += 20 + aggr / 2;
 		}
-		new foes = max(g_zmem[side][z] / 10, st_zone_defenders(z));
+		new bars = st_zone_barring(z, side);   // the enemy's buildings there have to go first (12.2)
+		worth = max(worth - min(bars, 6) * 5, 20);
+		new foes = max(g_zmem[side][z] / 10, st_zone_defenders(z)) + min(bars, 5);
 		new s = StAi_TargetScore(ST_AIT_ZONE, worth, steps_from_ours(side, at), foes, fail_count(side, op_key(ST_AIT_ZONE, z)), lead, aggr) + random(12);
 		if (s > bs)
 		{
@@ -2300,6 +2310,7 @@ op_stage(side, stage)
 		g_omid[side], g_oneed[side], g_ofl[side], g_hung[side], g_hops[side]);
 	if (stage == ST_AIO_GO)
 	{
+		g_obars[side] = 0;
 		g_ostart[side] = max(g_ohave[side], 1);
 		mark(side, SA_M_RALLY, 0, g_orally[side]);
 		if (g_vforce[side] > 0)
@@ -2383,6 +2394,22 @@ op_job(side, Float:now)
 		return;
 	}
 	op_measure(side);
+	if (g_op[side] == ST_AIO_GO && g_okind[side] == ST_AIT_ZONE)
+	{
+		new ent, bars = st_zone_barring(g_oid[side], side, 0, ent);
+		if (bars < g_obars[side])
+		{
+			g_osince[side] = floatmin(g_osince[side] + 60.0 * float(g_obars[side] - bars), now);   // it gets on: more time
+			ailog(side, "%s: %d enemy building(s) left in it", g_oname[side], bars);
+		}
+		g_obars[side] = bars;
+		if (ent > 0 && pev_valid(ent))
+		{
+			new Float:at[3];
+			pev(ent, pev_origin, at);
+			mark(side, SA_M_ATTACK, ST_MARK_ATTACK, at);   // the artillery and the players see which
+		}
+	}
 	new waited = floatround(now - g_osince[side]);
 	new next = StAi_OpNext(g_op[side], g_ohave[side], g_onear[side], g_ostart[side], g_oneed[side], waited, floatround(g_gather[side]),
 		g_oflank[side] ? g_ofl[side] : 0, foes_near(side, g_oat[side], 2500.0));
@@ -3077,6 +3104,21 @@ bool:attack_with(side, e, i, f)
 	{
 		case ST_AIT_ZONE:
 		{
+			new ent, bars = st_zone_barring(g_oid[side], side, 0, ent);
+			if (bars > 1 && i % 4 == 3)
+			{
+				st_zone_barring(g_oid[side], side, 1, ent);   // every fourth at the next one
+			}
+			if (ent > 0 && pev_valid(ent) && st_zone_defenders(g_oid[side]) <= 0)
+			{
+				new s, order, Float:pt[3], groups;
+				pev(ent, pev_origin, at);
+				if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_ATTACK && flat(pt, at) < 300.0)
+				{
+					return false;
+				}
+				return send(e, ST_ORDER_ATTACK, at, ent, f, 1.0);
+			}
 			return send(e, g_role[e] == SA_R_DRIVE ? ST_ORDER_ATTACKMOVE : ST_ORDER_CAPTURE, at, g_oid[side], f, 300.0);
 		}
 		case ST_AIT_BUILDING, ST_AIT_TRUCK:

@@ -210,7 +210,7 @@ new g_pool[3];
 
 // The commander vote, by side, and each player's part in it.
 new g_vote_stage[3];
-new Float:g_vote_end[3];
+new Float:g_vote_end[3], Float:g_vote_told[3];   // told: the vote whose "nobody is running" was said
 new g_vote_for[ST_SLOTS];      // whom this player voted for (a player id), 0 none
 new g_volunteer[ST_SLOTS];     // the order in which he volunteered (1 the first), 0 not
 new g_vol_seq;
@@ -450,7 +450,7 @@ public plugin_init()
 	g_cv_mut_pcool      = register_cvar("st_mutiny_player_cooldown", "300");
 	g_cv_mut_min        = register_cvar("st_mutiny_min_humans",      "2");
 	g_cv_mut_bar        = register_cvar("st_mutiny_bar",             "1");
-	g_cv_ai             = register_cvar("st_ai_commander",           "2");
+	g_cv_ai             = register_cvar("st_ai_commander",           "1");
 	g_cv_start_credits  = register_cvar("st_start_credits",          "1500");
 	g_cv_reserve        = register_cvar("st_respawn_reserve",        "150");
 	g_cv_ref_amount     = register_cvar("st_refinery_amount",        "25");
@@ -1671,7 +1671,8 @@ commander_lost(side, const why[], bool:bar)
 	}
 	if (g_phase == ST_PHASE_VOTE || g_phase == ST_PHASE_COUNTDOWN || g_phase == ST_PHASE_PLAY)
 	{
-		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Commander gone", "", "Your commander %s %s. Stand for it with .volunteer.", name, why);
+		note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NL_WARN, side, "Commander gone", "", "Your commander %s %s. Stand for it with .volunteer.%s", name, why,
+			ai_mode() == 1 ? " If nobody runs, the AI commander takes over." : "");
 		open_vote(side, true);
 	}
 }
@@ -1847,6 +1848,19 @@ vote_check(side, bool:final)
 	}
 	new ids[ST_VOTE_ITEMS], votes[ST_VOTE_ITEMS], vol[ST_VOTE_ITEMS], line[ST_VOTE_ITEMS];
 	new n = candidates(side, ids, votes, vol, line);
+	if (!final && stage == VS_VOTE && ai_mode() == 1 && g_vote_told[side] != g_vote_end[side])
+	{
+		g_vote_told[side] = g_vote_end[side];   // once a vote
+		new bool:runs = false;
+		for (new i = 0; i < n && !runs; i++)
+		{
+			runs = ids[i] != ST_VOTE_AI;
+		}
+		if (!runs)
+		{
+			note(ST_TO_SIDE(side), ST_NK_VOTE, ST_NL_WARN, side, "Commander vote", "", "Nobody is running: the AI commander takes over. To command yourself: .volunteer");
+		}
+	}
 	new pick = St_VotePick(votes, vol, line, n, side_humans(side), pct_of(g_cv_vote_major), final);
 	if (pick < 0)
 	{
@@ -4147,7 +4161,8 @@ stuck_update()
 			has[id] = false;   // a new body: the old one's place says nothing
 			continue;
 		}
-		if (!St_StuckWatch(pev(id, pev_movetype) == MOVETYPE_WALK && pev(id, pev_solid) != SOLID_NOT, st_vehicle_seat(id) > 0,
+		if (!St_StuckWatch(pev(id, pev_movetype) == MOVETYPE_WALK && pev(id, pev_solid) != SOLID_NOT && (g_phase != ST_PHASE_PLAY || tsm_in_play(id)),
+			st_vehicle_seat(id) > 0,
 			st_in_command_view(id), g_phase == ST_PHASE_COUNTDOWN || (pev(id, pev_flags) & FL_FROZEN) != 0))
 		{
 			count[id] = 0;
