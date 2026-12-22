@@ -960,7 +960,7 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 			// @0x7a434-0x7a5cd: the headshot, knife, katana and coldcock notices, each naming the
 			// killer. The blade notice needs the killer's own blow with a blade out (fire type 3 knife,
 			// 10 katana), not a close-combat one.
-			if (glast_headshot)
+			if (TSWasHeadshot(pVictim->entindex()))
 				TSHudMessageAll(0, 0xff, 0, 1, 20, UTIL_VarArgs("#TS_Headshot #TS_FrgFr %s!", pszKiller));
 			if (pInflictor == pKiller && peKiller->m_pActiveItem && peKiller->m_pActiveItem->m_iId == TSGUN_WEAPON_ID &&
 				((CTSGun*)peKiller->m_pActiveItem)->m_pActiveItem && !glast_closecombat)
@@ -1291,10 +1291,10 @@ void CHalfLifeMultiplay::DeathNotice(CBasePlayer* pVictim, entvars_t* pKiller, e
 	WRITE_BYTE(ENTINDEX(pVictim->edict())); // the victim
 	WRITE_STRING(killer_weapon_name);		// what they were killed by (should this be a string?)
 	// H9: a byte of flags after the name, sent only when one is set (a client that does not know it leaves it unread): 1 the name is a
-	// monster's, the killer's; 2 a headshot (a player's own shot, the last hit in the head); 4 a vehicle's kill (its shell, guns or
+	// monster's, the killer's; 2 a headshot (a player's own shot or blow, some of it in the head); 4 a vehicle's kill (its shell, guns or
 	// tracks: h9_vehicle.cpp). A client older than mp.dll change 130 reads 1 alone (a monster) and takes 2, 4 and 6 for no monster.
 	int deathFlags = H9MonsterName(pKiller) ? 1 : 0;
-	if ((pKiller->flags & FL_CLIENT) != 0 && pevInflictor == pKiller && pVictim->m_LastHitGroup == 1) // HITGROUP_HEAD (monsters.h)
+	if ((pKiller->flags & FL_CLIENT) != 0 && pevInflictor == pKiller && TSHeadHitNow(pVictim->entindex()))
 		deathFlags |= 2;
 	if (pevInflictor && H9Vehicle_KillName(STRING(pevInflictor->classname)))
 		deathFlags |= 4;

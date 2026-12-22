@@ -36,6 +36,26 @@ CTSGameRules *TSGameRules = &s_TSGameRules;
 bool glast_closecombat = false;
 bool glast_coldcock = false;
 bool glast_headshot = false;
+static int s_iHeadVictim = 0;
+static float s_flHeadTime = -1;
+
+void TSNoteHeadHit(int victim, bool bullet)
+{
+	const bool same = victim == s_iHeadVictim && gpGlobals->time == s_flHeadTime;
+	glast_headshot = bullet || (same && glast_headshot); // of one shot's pellets any one in the head is enough
+	s_iHeadVictim = victim;
+	s_flHeadTime = gpGlobals->time;
+}
+
+bool TSHeadHitNow(int victim)
+{
+	return victim == s_iHeadVictim && gpGlobals->time == s_flHeadTime;
+}
+
+bool TSWasHeadshot(int victim)
+{
+	return glast_headshot && TSHeadHitNow(victim);
+}
 
 // TS powerup user messages — registered centrally in LinkUserMessages (UserMessages.cpp),
 // in the original's slot order (see ts_player.h).

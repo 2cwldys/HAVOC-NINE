@@ -370,9 +370,9 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		if (bitsDamageType & 0x8000002)
 		{
 			flDamage *= (bitsDamageType & 0x2000000) ? 1.5f : 2.0f;
-			glast_headshot = true;
 			bHead = true;
 		}
+		TSNoteHeadHit(entindex(), bHead);
 		break;
 	case HITGROUP_LEFTLEG:  // 6
 	case HITGROUP_RIGHTLEG: // 7
