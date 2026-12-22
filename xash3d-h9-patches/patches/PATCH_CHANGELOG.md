@@ -3616,6 +3616,11 @@ A picture that is missing leaves its part out.
 Later the same day: the smoke three times as strong as the website's (`SMOKE_GAIN`), because the menu's film is brighter and busier than the
 website's page and the owner did not see it; the eyes' violet light as before. `ui_menu_smoke_strength` (saved, 1, from 0 to 4) scales both.
 
+And then, asked for by the owner: the smoke comes from all sides. The website's drifts one way, up and to the right, and its large clouds can
+leave a side bare for a long time. Now it drifts inwards from the left, the right, the top and the bottom, each at its own changing pace
+(`DriftIn`), in two layers that take turns every 5 seconds, and `SmokeEven` holds the amount in each of 12 parts of the screen near the right
+one, which rises and falls slowly and at different times. The clouds' own formula, the strength, the eyes' light and the mouse's swirl are unchanged.
+
 Why: asked for by the owner, after the header of havoc9.org.
 
 Verified: h9chain: the link applies plain. In the game's menu (2026-12-22, own folder): the old renderer at 1920x1080 and the new one at 1024x768
@@ -3623,3 +3628,6 @@ and 640x480, the smoke and the logo each switched off, Video options with both b
 no crash, the menu goes without. The smoke beside the website's, out of the game and before it was made stronger: the same clouds, swirl and brightness (red 4.0 to 3.8 of 255 on
 average, 16 at most in both), 0.4 to 0.8 ms of CPU a frame at 60 frames a second. NOT verified yet: the mouse's push and the frame time in the
 game itself, the menu over a running game (left out by code), and the browser build.
+The smoke from all sides: out of the game, over 60 seconds, the four quarters have 13.2, 12.4, 13.3 and 13.9 of 255 on average (before: 17.1, 12.0,
+9.4 and 11.9), at the worst moment one has 2.3 times as much as another (before: 11.7), 1.3 ms of CPU a frame at 60 frames a second (before: 0.7).
+Started once in the menu with the new renderer at 1920x1080, exit 0. Not tried: the frame time in the game.
