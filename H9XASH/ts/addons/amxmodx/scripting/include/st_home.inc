@@ -5,6 +5,8 @@
 // start it places only those who have a side by that moment. So each player is looked at once for every side he gets, as soon as he is
 // alive with it: far from every spot of that side, he is put on a free one of the side's info_player_team spots; near one, he stays.
 // Before play the same is done after each death there. A respawn in play is the wave's and the spawn screen's business (tsm_armed).
+// Whoever comes in as play starts waits for the first wave as a hidden body the match mode may keep in either base: he is not moved then,
+// and is looked at when he is in play (ts_strategy passes alive false and before_play true for him).
 //
 // Whole numbers and bools only: tools\strategy\st_home.test.mjs runs this file as JavaScript.
 

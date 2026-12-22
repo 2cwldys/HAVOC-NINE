@@ -4105,7 +4105,10 @@ home_update()
 			continue;
 		}
 		new side = tsm_side_of(id), bool:alive = is_user_alive(id) != 0;
-		g_home[id] = St_HomeKeep(side, g_home[id], alive, g_phase < ST_PHASE_PLAY);
+		// Out of the round until a wave takes him (whoever came in as it started): a hidden body the match mode keeps anywhere.
+		new bool:waits = alive && g_phase == ST_PHASE_PLAY && !tsm_in_play(id);
+		alive = alive && !waits;
+		g_home[id] = St_HomeKeep(side, g_home[id], alive, g_phase < ST_PHASE_PLAY || waits);
 		if (side < 1 || side > 2 || side == g_home[id] || !alive)
 		{
 			continue;

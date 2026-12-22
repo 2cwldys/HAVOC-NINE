@@ -21,8 +21,9 @@ const BASE = { 1: -22300, 2: 22400 };
 function player(y) {
   const p = { y, side: 0, home: 0, alive: true, still: false, sent: 0 };
   p.look = (lobby = true) => {
-    p.home = R.St_HomeKeep(p.side, p.home, p.alive, lobby);
-    const r = R.St_HomeNeed(p.side, p.home, p.alive, p.still, p.side ? Math.abs(p.y - BASE[p.side]) : -1);
+    const alive = p.alive && !p.waits;
+    p.home = R.St_HomeKeep(p.side, p.home, alive, lobby || !!p.waits);
+    const r = R.St_HomeNeed(p.side, p.home, alive, p.still, p.side ? Math.abs(p.y - BASE[p.side]) : -1);
     if (r !== R.ST_HOME_WAIT) p.home = p.side;
     if (r === R.ST_HOME_SEND) { p.y = BASE[p.side]; p.sent++; }
     return r;
@@ -64,6 +65,16 @@ test("a death: before play the new body is looked at again, in play it is the wa
   assert.equal(p.look(false), R.ST_HOME_WAIT);
 });
 
+test("one who comes in as play starts waits hidden in the wrong base and is looked at when the wave takes him", () => {
+  const p = player(BASE[1]); p.side = 2; p.look();
+  assert.equal(p.sent, 1);
+  p.y = BASE[1]; p.waits = true;   // the match mode spawns him again and keeps him out of the round
+  for (let i = 0; i < 3; i++) assert.equal(p.look(false), R.ST_HOME_WAIT);
+  p.waits = false;
+  assert.equal(p.look(false), R.ST_HOME_SEND);
+  assert.equal(p.look(false), R.ST_HOME_WAIT, "once");
+});
+
 test("in a vehicle he is left alone until he is out; dead he waits; a map without spots changes nothing", () => {
   const p = player(BASE[1]); p.side = 2; p.still = true;
   assert.equal(p.look(false), R.ST_HOME_WAIT); p.still = false;
@@ -79,6 +90,7 @@ test("ts_strategy asks these rules twice a second", () => {
   const s = read([path.join(ROOT, "src", "ts_strategy.sma"), path.join(ROOT, "H9XASH/ts/addons/amxmodx/scripting/ts_strategy.sma")].find((p) => fs.existsSync(p)));
   assert.match(s, /public task_foes\(\)\n\{[^}]*\}\n\thome_update\(\);/);
   assert.match(s, /St_HomeNeed\(side, g_home\[id\], alive, pev\(id, pev_movetype\) == MOVETYPE_NOCLIP, near\)/);
+  assert.match(s, /waits = alive && g_phase == ST_PHASE_PLAY && !tsm_in_play\(id\);/);
 });
 
 test("a body inside something is put beside it after three seconds, one that gets on is left alone", () => {

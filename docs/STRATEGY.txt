@@ -76,14 +76,16 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * Starts at map load, and after each match ends.
   * Players join a side, pick a class and a kit (section 10), and walk their own base. Each side's command
     truck stands deployed at its base spot (info_st_base).
-  * Everybody stands in the base of his own side (BUILT, ts_strategy, include\st_home.inc; not yet run
-    live). The game library puts a player who has no side yet on an info_player_deathmatch, and those lie in
+  * Everybody stands in the base of his own side (BUILT, ts_strategy, include\st_home.inc; seen live in the
+    lobby and the vote). The game library puts a player who has no side yet on an info_player_deathmatch, and those lie in
     both bases; bots join before the first person picks a side and get theirs later, and a side change does
     not kill in Strategy (mp_teamchange_spectate 0), so they stayed where they were. Twice a second
     ts_strategy looks at each player who is alive with a side he did not have before (a bot, a person, a
     late joiner, a side change, in the lobby and in play): one who is more than 1500 units from every
     info_player_team spot and spawn point of that side is put on a free info_player_team spot of it. Before
     play the same is done after each death. A map without those spots keeps the game library's places.
+    Whoever comes in as play starts is out of the round until the first wave: a hidden body the match mode may
+    keep in either base. It is not moved; the player is looked at when the wave takes him (NOT YET RUN LIVE).
   * NOBODY STANDS INSIDE ANYTHING (ts_strategy, stand_near and stuck_update; NOT YET RUN LIVE). A respawn tries the spawn point, then
     places in rings round it (up to about 500 units), each on its own floor, with no wall or building between, not on anybody's head;
     with none free the player goes to the side's base. Whoever still overlaps something solid (a parked vehicle, another player) for
