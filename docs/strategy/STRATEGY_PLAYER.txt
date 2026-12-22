@@ -94,7 +94,7 @@ amber while being taken) and a flag. A map has 6 to 10 zones, with one base zone
 
  * TAKING A ZONE. Stand in it with no living enemy there. One player takes a neutral zone in 30 seconds; each extra player
    makes it faster (up to 6 count). A zone the enemy holds is worn down to neutral first, so it takes twice as long. Both
-   sides in it means nothing moves. Bots and AI soldiers count. Players in vehicles count, except in helicopters.
+   sides in it means nothing moves. Enemy buildings in it, defences and barricades too, have to be destroyed first. Bots and AI soldiers count. Players in vehicles count, except in helicopters.
  * LINKS. A zone can be taken only if it is linked (by the map) to a zone your side holds, so there is a front line.
  * DEFENDED ZONES. At the start every field zone has neutral defenders (soldiers, mutants, or both) that shoot both sides.
    A neutral zone cannot be taken while any defender is alive inside it. Its ring shows grey with a skull and the count

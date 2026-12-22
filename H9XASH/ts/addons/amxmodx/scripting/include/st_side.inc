@@ -13,6 +13,14 @@
 #endif
 #define _st_side_included
 
+#define ST_SIDES 2   // how many sides fight (four are planned: write loops and arrays with this, not with 2 or "3 - side")
+
+/// Whether other is a side that fights side. Nobody's (0) and the neutral defenders' (99) are no enemies here.
+stock bool:St_IsEnemy(side, other)
+{
+	return other >= 1 && other <= ST_SIDES && other != side;
+}
+
 /// A side's (1 or 2) name in out.
 stock st_side_name(side, out[], len)
 {

@@ -89,7 +89,7 @@ COMMANDER AND MUTINY
 
 THE AI COMMANDER (STRATEGY.txt 3.8)
 Not installed yet (2026-12-21): what follows holds once st_aicmdr.amxx is loaded.
-  st_ai_commander 1       1: it stands in every vote and takes a chair nobody wants, and a side with no human; 2: only when it is
+  st_ai_commander 1       1: it stands in every vote and takes the chair when nobody runs, and a side with no human; 2: only when it is
                           voted in or brought in (.aicommander); 0: never
   st_ai_difficulty 2      1 easy, 2 normal, 3 hard (st_ai_difficulty1 and st_ai_difficulty2 for one side: 0 the common one)
   st_ai_aggression 50     0 careful to 100 bold
@@ -295,8 +295,8 @@ tools\amxx_msgbegin_check.py, tools\st_models_check.py), which CI runs.
   Nothing happens on .volunteer / .command  Not a Strategy map, or the phase is wrong. amx_st_status shows the phase.
   Bots stand still / no sides               No human on a side yet. Bots join once a human has picked a side.
   Bots do not drive                         They drive only on the commander's DRIVE order, and need the drive net.
-  A zone cannot be taken                    Defenders alive in it (ring shows a skull), or no linked zone is held, or an enemy
-                                            building stands in a base zone. amx_st_zones says why.
+  A zone cannot be taken                    Defenders alive in it (ring shows a skull), or no linked zone is held, or enemy
+                                            buildings stand in it (st_zone_buildings). amx_st_zones says why.
   Nobody can build                          The chair is empty, the truck is packed up, or the pool is at the respawn reserve.
   The client shows a plain menu, no window  cl_h9_sttab 0, or an old client.dll. sttab_hello needs H9's client.dll.
   Research for artillery / walker cannot    The lab does not list items 7 to 10 yet (STRATEGY_RESEARCH.txt). Use amx_st_research.

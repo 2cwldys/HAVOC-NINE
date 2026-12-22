@@ -107,7 +107,7 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
       vuser1    x: capturers of side 1 inside (players and bots, and msscript soldiers of the side), y: side 2's
       And Strategy's own:
       iuser4    the sides that may move it now, bits: 1 side 1, 2 side 2 (along the links, not while neutral
-                defenders live inside it, not a base zone while a finished building of its side stands in it)
+                defenders live inside it, not while a finished enemy building stands in it: STRATEGY 12.2, 2.6)
       fuser4    the neutral defenders alive inside it: a bot should clear them before it stands in the ring
       vuser2    x: the sides the map's links join to it, bits: 1 side 1, 2 side 2, whether or not neutral defenders live
                 inside it (iuser4 is 0 for both then); a bot reads it to know which side's zones to clear first. 0 outside
@@ -135,6 +135,8 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
                 mode's entities (turret, transporter), as before
       iuser2    0 a frame, 1 finished, 2 being razed, 3 a wreck (no target)
       fuser1    build progress, 0 to 1
+      iuser4    the sides this building keeps from moving the zone it stands in, bits: 1 side 1, 2 side 2 (st_zones, each second; 0:
+                none, or they could not move the zone anyway). On the MG Tower's and the sentry's turret too, not on the truck.
       health, max_health   as the plugin keeps them
       origin, absmin, absmax   its foot and its box
 

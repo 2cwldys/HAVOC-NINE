@@ -10,8 +10,9 @@
  * other side holds is worn to neutral first (the core is told at once: it is nobody's), so it takes twice as long. Both sides
  * inside: contested, nothing moves. Nobody inside: it keeps what it has. A side wins back a zone of its own that was worn.
  *   It moves only if the core lets the side take it (st_zone_can_take): along the map's LINKS (st_zone_links 1: the side holds a
- *   zone linked to it), and not a NEUTRAL zone while its defenders live inside it (st_zone_defenders, 12.5). A side's BASE zone
- *   can be taken only once no finished building of that side but its barricades stands inside it, the truck included.
+ *   zone linked to it), and not a NEUTRAL zone while its defenders live inside it (st_zone_defenders, 12.5). Nor does
+ *   anybody move a zone while a finished enemy building stands in it, defences, barricades and the deployed truck included
+ *   (st_zone_buildings 1; 2 without the barricades; 0 only in the enemy's BASE zone).
  *   Every change of holder, of the side taking it and of its progress is reported to the core (st_zone_report): its refineries are cut off while
  *   the enemy takes or holds the zone (4.2), and the win counts the zones from there. A capture gives each capturer the match's
  *   zone points (st_zone_score 0 none) and, in the tickets mode, the side st_zone_capture_tickets.
@@ -42,6 +43,7 @@
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_field>
+#include <st_factory>   // ST_TRUCK_DEPLOYED
 #include <h9_vgui>      // the capture bar on an H9 game
 #include <tsm_botobj>   // the zones' state for the bots
 
@@ -63,6 +65,7 @@
 #define ZN_RING_2     "sprites/tsm_zone_ring_2.spr"
 #define ZN_RING_CAP   "sprites/tsm_zone_ring_cap.spr"
 #define ZN_RING_PX    56.0
+#define ZN_BLD_MAX    32      // most buildings noted in one zone
 #define ZN_SND_TAKEN  "buttons/bell1.wav"
 #define ZN_SND_LOST   "buttons/button10.wav"
 
@@ -72,7 +75,7 @@
 #define ZN_RENDER_ADD  5
 #define ZN_EF_NODRAW   128
 
-new g_cv_time, g_cv_speedup, g_cv_maxcap, g_cv_links, g_cv_score, g_cv_tickets, g_cv_radius, g_cv_soldiers;
+new g_cv_buildings, g_cv_time, g_cv_speedup, g_cv_maxcap, g_cv_links, g_cv_score, g_cv_tickets, g_cv_radius, g_cv_soldiers;
 
 new Float:g_zero[3];             // a zero vector for set_pev
 new bool:g_have_core = true;    // cleared by the native filter when ts_strategy or ts_matchmode is missing
@@ -98,6 +101,8 @@ new g_told_taker[ST_MAX_ZONES + 1];     // the taker last reported to the core
 new g_told_prog[ST_MAX_ZONES + 1];      // and the progress (0-100, -1 idle)
 new g_block[ST_MAX_ZONES + 1];          // why the side inside does not move it (ST_CAPB_*)
 new g_cnt[ST_MAX_ZONES + 1][3];         // capturers of each side inside at the last tick
+new g_bld_n[ST_MAX_ZONES + 1];         // the buildings standing in each zone, looked at each second (12.2)
+new g_bld_ent[ST_MAX_ZONES + 1][ZN_BLD_MAX], g_bld_side[ST_MAX_ZONES + 1][ZN_BLD_MAX];
 new g_soldiers[ST_MAX_ZONES + 1][3];    // msscript soldiers of each side inside, counted each second
 new g_ring[ST_MAX_ZONES + 1];
 new g_beacon[ST_MAX_ZONES + 1];
@@ -105,6 +110,7 @@ new g_beacon[ST_MAX_ZONES + 1];
 public plugin_natives()
 {
 	set_native_filter("native_filter");
+	register_native("st_zone_barring", "nat_zone_barring");
 }
 
 /// Lets every st_* and tsm_* native be missing instead of refusing to load: called at run time, a missing one answers 0, which every caller reads as "not Strategy".
@@ -170,6 +176,7 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 
+	g_cv_buildings = register_cvar("st_zone_buildings",      "1");      // enemy buildings standing in a zone keep a side from moving it: 1 all, 2 not the barricades, 0 only in a base
 	g_cv_time     = register_cvar("st_zone_time",            "30");     // seconds for one player to take a neutral zone
 	g_cv_speedup  = register_cvar("st_zone_speedup",         "0.5");    // more speed for each further capturer
 	g_cv_maxcap   = register_cvar("st_zone_maxcap",          "6");      // capturers who count toward that speed, at most
@@ -439,6 +446,11 @@ public task_tick()
 	{
 		count_soldiers();
 	}
+	if (g_ticks % 4 == 2)
+	{
+		scan_buildings();
+		flag_buildings();
+	}
 
 	// Who stands in which zone, by side: the nearest zone takes one who stands in several.
 	new cnt[ST_MAX_ZONES + 1][3];
@@ -551,75 +563,150 @@ held_mask(side)
 	return m;
 }
 
-/// Finished buildings of a side (not its barricades; its truck counts) standing inside a zone (12.2: a base zone holds while any does).
-side_buildings_in(z, side)
+/// Whether a position lies inside a zone: its radius across the floor and its height window.
+bool:in_zone(z, const Float:at[3])
 {
-	new n = 0;
-	new ent = -1;
-	new cls[16];
-	while ((ent = st_sphere_next(ent, g_org[z], g_rad[z] + 64.0)) > 0)
+	new Float:dx = at[0] - g_org[z][0], Float:dy = at[1] - g_org[z][1], Float:dz = at[2] - g_org[z][2];
+	return dx * dx + dy * dy <= g_rad[z] * g_rad[z] && dz >= -g_height[z] && dz <= g_height[z];
+}
+
+/// Notes a building in every zone its centre stands in.
+building_note(ent, side)
+{
+	new Float:at[3];
+	pev(ent, pev_origin, at);
+	for (new z = 1; z <= g_zone_n; z++)
 	{
-		if (!pev_valid(ent) || pev(ent, pev_team) != side)
+		if (g_bld_n[z] < ZN_BLD_MAX && in_zone(z, at))
 		{
-			continue;
-		}
-		pev(ent, pev_classname, cls, charsmax(cls));
-		if (!equal(cls, "st_building") && !equal(cls, "turret"))
-		{
-			continue;
-		}
-		new kind = pev(ent, pev_iuser1);
-		if (kind < ST_KIND_TRUCK || kind > ST_KINDS || St_KindBarricade(kind))
-		{
-			continue;
-		}
-		new bstate = pev(ent, pev_iuser2);
-		if (bstate != ST_BSTATE_DONE && bstate != ST_BSTATE_RAZING)
-		{
-			continue;
-		}
-		new Float:at[3];
-		pev(ent, pev_origin, at);
-		new Float:dx = at[0] - g_org[z][0];
-		new Float:dy = at[1] - g_org[z][1];
-		if (dx * dx + dy * dy <= g_rad[z] * g_rad[z])
-		{
-			n++;
+			g_bld_ent[z][g_bld_n[z]] = ent;
+			g_bld_side[z][g_bld_n[z]++] = side;
 		}
 	}
-	// the command truck from M3 is reTS's h9_veh_truck, not an st_building: it counts while it stands
-	new truck = st_truck_ent(side);
-	if (truck > 0 && pev_valid(truck) && st_truck_alive(side))
+}
+
+/// Which buildings stand in which zone (12.2, St_CapCounts), once a second.
+scan_buildings()
+{
+	new mode = get_pcvar_num(g_cv_buildings);
+	for (new z = 1; z <= g_zone_n; z++)
 	{
-		new cls2[16];
-		pev(truck, pev_classname, cls2, charsmax(cls2));
-		if (!equal(cls2, "st_building"))
+		g_bld_n[z] = 0;
+	}
+	new const classes[][] = { "st_building", "turret" };   // the MG Tower and the sentries are turrets
+	for (new c = 0; c < sizeof classes; c++)
+	{
+		new ent = -1;
+		while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", classes[c])) > 0)
 		{
-			new Float:at[3];
-			pev(truck, pev_origin, at);
-			new Float:dx = at[0] - g_org[z][0];
-			new Float:dy = at[1] - g_org[z][1];
-			if (dx * dx + dy * dy <= g_rad[z] * g_rad[z])
+			new side = pev(ent, pev_team);
+			if (side >= 1 && side <= ST_SIDES && St_CapCounts(mode, pev(ent, pev_iuser1), pev(ent, pev_iuser2)))
 			{
-				n++;
+				building_note(ent, side);
 			}
 		}
+	}
+	// the command truck is reTS's h9_veh_truck, not an st_building: it counts deployed, and in its own base however it stands
+	for (new s = 1; s <= ST_SIDES; s++)
+	{
+		new truck = st_truck_ent(s);
+		if (truck <= 0 || !pev_valid(truck) || !st_truck_alive(s))
+		{
+			continue;
+		}
+		new cls[16], Float:at[3];
+		pev(truck, pev_classname, cls, charsmax(cls));
+		if (equal(cls, "st_building"))
+		{
+			continue;
+		}
+		pev(truck, pev_origin, at);
+		new bool:home = false;
+		for (new z = 1; z <= g_zone_n && !home; z++)
+		{
+			home = g_base[z] == s && in_zone(z, at);
+		}
+		if (home || st_truck_state(s) == ST_TRUCK_DEPLOYED)
+		{
+			building_note(truck, s);
+		}
+	}
+}
+
+/// How many enemy buildings keep a side from moving a zone now (St_CapBarring); nth: which of them ent is (from 0).
+barring(z, side, nth = 0, &ent = 0)
+{
+	new n = 0;
+	ent = 0;
+	for (new i = 0; i < g_bld_n[z]; i++)
+	{
+		if (!St_IsEnemy(side, g_bld_side[z][i]) || !pev_valid(g_bld_ent[z][i]))
+		{
+			continue;
+		}
+		if (n == nth)
+		{
+			ent = g_bld_ent[z][i];
+		}
+		n++;
+	}
+	n = St_CapBarring(get_pcvar_num(g_cv_buildings), g_owner[z], side, g_base[z], n);
+	if (nth >= n)
+	{
+		ent = 0;
 	}
 	return n;
 }
 
-/// Why a side would not move a zone now (ST_CAPB_*): the links and the defenders (the core's st_zone_can_take), and a base zone's buildings.
+/// Tells the bots which buildings keep their side out of a zone it could otherwise move: iuser4 of the building, the sides as bits
+/// (docs\BOT_OBJECTIVES.txt 2.6). Not on the truck: a vehicle's iuser4 is who may drive it.
+flag_buildings()
+{
+	new flag[ST_MAX_ZONES + 1];
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		for (new s = 1; s <= ST_SIDES; s++)
+		{
+			if (block_for(z, s) == ST_CAPB_BUILDINGS)
+			{
+				flag[z] |= 1 << (s - 1);
+			}
+		}
+	}
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		for (new i = 0; i < g_bld_n[z]; i++)
+		{
+			new ent = g_bld_ent[z][i], cls[16];
+			pev(ent, pev_classname, cls, charsmax(cls));
+			if (!equal(cls, "h9_veh_", 7))
+			{
+				set_pev(ent, pev_iuser4, flag[z] & ~(1 << (g_bld_side[z][i] - 1)));
+			}
+		}
+	}
+}
+
+/// Why a side would not move a zone now (ST_CAPB_*): the links and the defenders, and the enemy's buildings inside it.
 block_for(z, side)
 {
 	new bool:links = get_pcvar_num(g_cv_links) != 0;
 	new bool:linked = St_CanTake(st_zone_links(z), held_mask(side));
-	new base = g_base[z];
-	new bld = 0;
-	if (base != 0 && base != side && g_owner[z] != side)
+	return St_CapBlock(g_owner[z], side, links, linked, st_zone_defenders(z), barring(z, side));
+}
+
+/// st_zone_barring(zone, side, nth, &ent)
+public nat_zone_barring(plugin, params)
+{
+	new z = get_param(1), side = get_param(2), ent;
+	if (z < 1 || z > g_zone_n || side < 1 || side > ST_SIDES)
 	{
-		bld = side_buildings_in(z, base);
+		set_param_byref(4, 0);
+		return 0;
 	}
-	return St_CapBlock(g_owner[z], side, links, linked, st_zone_defenders(z), base, bld);
+	new n = barring(z, side, max(get_param(3), 0), ent);
+	set_param_byref(4, ent);
+	return n;
 }
 
 /// One tick of one zone (12.2), from g_cnt.
@@ -834,9 +921,10 @@ bars(z, const players[], pnum)
 		formatex(text, charsmax(text), "ZONE %c: TAKE A ZONE LINKED TO IT FIRST", g_letter[z]);
 		r = 200; g = 200; b = 200;
 	}
-	else if (g_block[z] == ST_CAPB_BASE)
+	else if (g_block[z] == ST_CAPB_BUILDINGS)
 	{
-		formatex(text, charsmax(text), "ZONE %c: DESTROY THE BASE'S BUILDINGS FIRST", g_letter[z]);
+		new n = barring(z, St_CapMover(g_cnt[z][1], g_cnt[z][2]));
+		formatex(text, charsmax(text), "ZONE %c: DESTROY %d ENEMY BUILDING%s FIRST", g_letter[z], n, n == 1 ? "" : "S");
 		r = 200; g = 200; b = 200;
 	}
 	else
@@ -895,9 +983,9 @@ public cmd_zones(id, level, cid)
 		ZN_BUILD, g_zone_n, st_phase(), get_pcvar_num(g_cv_links));
 	for (new z = 1; z <= g_zone_n; z++)
 	{
-		console_print(id, "  %c %-20s holder %d, progress %d%% (%s), state %d, taker %d, inside %d/%d, defenders %d, block %d, base %d, links 0x%x, may 0x%x",
+		console_print(id, "  %c %-20s holder %d, progress %d%% (%s), state %d, taker %d, inside %d/%d, defenders %d, enemy buildings for side 1/2 %d/%d, block %d, base %d, links 0x%x, may 0x%x",
 			g_letter[z], g_name[z], g_owner[z], St_CapPercent(g_prog[z], full), g_prog[z] >= 0 ? "+" : "-", g_state[z], g_taker[z],
-			g_cnt[z][1], g_cnt[z][2], st_zone_defenders(z), g_block[z], g_base[z], st_zone_links(z),
+			g_cnt[z][1], g_cnt[z][2], st_zone_defenders(z), barring(z, 1), barring(z, 2), g_block[z], g_base[z], st_zone_links(z),
 			(g_ring[z] > 0 && pev_valid(g_ring[z])) ? pev(g_ring[z], pev_iuser4) : 0);
 	}
 	return PLUGIN_HANDLED;

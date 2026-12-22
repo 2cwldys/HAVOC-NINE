@@ -7904,10 +7904,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       included, for a mutiny
  st_mutiny_bar             1          1: a commander voted out cannot stand in
                                       the next vote
- st_ai_commander           2          the AI commander, not yet installed (3.8):
-                                      2 when voted in, or on a side with no
-                                      human; 1 also when nobody stood and
-                                      nobody voted; 0 never
+ st_ai_commander           1          the AI commander, not yet installed (3.8):
+                                      1 when voted in, when nobody stood and
+                                      on a side with no human; 2 not when
+                                      nobody stood; 0 never
  st_ai_difficulty          2          1 easy to 3 hard: how fast it thinks,
                                       what it leaves unspent, how many
                                       vehicles it keeps
@@ -8102,6 +8102,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_zone_capture_tickets   5          the tickets mode: tickets a capture gives
  st_zone_radius            512        a zone's radius where the map gives none
  st_zone_soldiers          1          1: msscript's soldiers of a side capture
+ st_zone_buildings         1          a zone moves only once the enemy's
+                                      buildings in it are destroyed: 1 all with
+                                      defences and barricades; 2 not the
+                                      barricades; 0 only in the enemy's base
 
  STRATEGY'S BUILDINGS  (st_build.amxx; its cvars are in configs\ts_strategy.cfg)
 

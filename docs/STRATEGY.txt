@@ -120,7 +120,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * The candidate with the most votes wins. A tie goes to the candidate who volunteered first.
   * Volunteers but no votes cast: the earliest volunteer becomes commander.
   * THE AI COMMANDER (3.8) stands in every vote beside the volunteers (st_ai_commander 1 or 2). A human goes before it at a
-    tie. It takes the chair at once on a side with no human; with st_ai_commander 1 also when nobody stood and nobody voted.
+    tie. With st_ai_commander 1 (the default) it takes the chair when nobody stood, without a draft; the side is told as the vote
+    opens: "Nobody is running: the AI commander takes over". With 1 and 2 it takes it at once on a side with no human.
   * No volunteers at all and st_ai_commander 0 or 2: the menu becomes a DRAFT that lists every human of the side, for
     st_vote_draft_time (15) more seconds. If the draft ends with no votes, the chair stays empty.
   * EMPTY CHAIR: any human of the side can type .command to take it, first come, first served, unless
@@ -288,9 +289,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     STATUS 2026-12-21: rule-tested and run in short AI against AI matches with 14 and 30 bots; NOT installed (no line in plugins.ini, no
     .amxx). Not seen live yet: a win, a gunner in the seat, a vehicle's attack, 63 bots, and what is marked (not run) below.
     While st_aicmdr.amxx is not loaded the AI stands in no vote and takes no chair, whatever st_ai_commander says.
-  * WHO CHOOSES IT. st_ai_commander 2 (the default): it is a candidate in every vote (2.2, 3.7) and commands only when it is voted in; a
-    side with no human on it, where nobody could vote, it commands at once. 1: it also takes the chair when nobody stood and nobody voted.
-    0: never. It never takes the chair from a person. For an empty chair a human of the side asks with .aicommander (or the Team tab): alone
+  * WHO CHOOSES IT. st_ai_commander 1 (the default): it is a candidate in every vote (2.2, 3.7) and takes the chair when nobody stood,
+    after a commander left as well (3.7), so that a side is never without one; a side with no human on it, where nobody could vote, it
+    commands at once. 2: only when it is voted in, or on a side with no human. 0: never. It never takes the chair from a person. For an empty chair a human of the side asks with .aicommander (or the Team tab): alone
     on the side the AI takes it at once, else a vote opens with that player's vote for the AI (not run); an admin: amx_st_commander ai <1|2>.
   * TAKING OVER FROM IT. .command (or .volunteer, or the Team tab) while it commands: a side's only human takes over at once; on a side
     of more a replacement vote (3.7) opens, and it goes on commanding until that is decided. The human goes on with everything it built,
@@ -2119,8 +2120,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * LINKS (st_zone_links 1): a zone can be taken only if it is linked (by the map) to a zone the side
     holds, or to the side's base zone. This makes a front line, stops back-capping deep behind enemy lines,
     and gives the AI clear targets.
-  * A BASE zone can be taken only when no finished enemy building other than barricades stands inside it.
-    The truck counts as a building here.
+  * ENEMY BUILDINGS FIRST (st_zone_buildings 1, the owner, 2026-12-21; NOT YET RUN LIVE). A side cannot move a zone, wearing down one
+    the enemy holds, taking a neutral one or winning back its own worn one, while a finished enemy building stands in it: MG Towers,
+    sentries, refineries, the Radar Mast, barricades, the deployed command truck. Not counted: unfinished frames (a cheap frame would lock
+    a zone), mines, transporter pads, wrecks, vehicles and soldiers. What decides is the building's middle, inside the zone's radius and
+    height window. A side's own buildings never hinder it. The bar says "ZONE C: DESTROY 3 ENEMY BUILDINGS FIRST".
+      - 2: the same without the barricades. 0: only the enemy's BASE zone is held so, barricades not counted.
+      - A tank trap has no body for bullets (6.1): blasts bring it down (charges, grenades, rockets, vehicles' guns, artillery).
+      - The AI commander attacks these buildings first, one after the other, sends more troops for them and marks the one it wants down;
+        st_zone_barring tells other plugins which they are. In a base zone its side's truck counts however it stands.
   * A capture gives st_zone_score (5) scoreboard points to each capturer. In tickets mode it also gives
     st_zone_capture_tickets (5) tickets.
 
@@ -2193,7 +2201,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     The HUD shows "<SIDE>: TOTAL VICTORY IN 0:42" to both sides, and the countdown resets if any goal
     slips.
   * The goals feed each other:
-      - A base zone cannot be taken while an enemy building stands in it (12.2), so ZONES needs the enemy
+      - A zone cannot be taken while an enemy building stands in it (12.2), so ZONES needs the enemy
         base cleared.
       - Without its truck a side cannot place anything, so once TRUCK is met, BUILDINGS stays met as
         soon as it is reached.
@@ -3066,7 +3074,7 @@ countdown.
   st_countdown                 10     seconds of countdown before going live                          next
   st_end_time                  15     seconds a decided match is held before the match mode takes it  live
                                       back (2.5); 0 at once, at most 120
-  st_ai_commander              2      the AI commander (3.8): 1 also when nobody stood and voted      live
+  st_ai_commander              1      the AI commander (3.8): 1 also when nobody stood, 2 voted in    live
                                       is on the side; 2 only when voted in or brought in; 0 never
   st_ai_difficulty             2      1 easy to 3 hard: how fast it thinks, what it leaves unspent,   live
                                       how many vehicles it keeps
@@ -3288,6 +3296,7 @@ countdown.
   st_zone_time                 30     seconds for one player to take a neutral zone                   live
   st_zone_speedup              0.5    extra speed for each extra capturer                             live
   st_zone_maxcap               6      most capturers that count                                       live
+  st_zone_buildings            1      enemy buildings in a zone first (12.2): 2 not barricades, 0 base    live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
   st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next

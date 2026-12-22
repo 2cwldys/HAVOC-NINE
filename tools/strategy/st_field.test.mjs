@@ -39,7 +39,7 @@ export function toJs(src) {
 const R = toJs(fs.readFileSync(INC, "latin1"));
 
 test("the include turns into JavaScript, every rule there", () => {
-  for (const f of ["St_CapMover", "St_CapRate", "St_CapFull", "St_CapStep", "St_CapEvent", "St_CapHeld", "St_CapDone", "St_CapBlock",
+  for (const f of ["St_CapMover", "St_CapRate", "St_CapFull", "St_CapStep", "St_CapEvent", "St_CapHeld", "St_CapDone", "St_CapBlock", "St_CapBarring", "St_CapCounts",
     "St_CapPercent", "St_WorkerRate", "St_WorkerCounts", "St_BuildRate", "St_BuildFull", "St_RepairPerSecond", "St_FrameHealthPct", "St_DmgKind", "St_DmgShare",
     "St_DamageStage", "St_StageSkin", "St_Share", "St_RazeRefund", "St_PlaceGround", "St_Clear", "St_PlaceNear", "St_InReach",
     "St_PlaceRefinery", "St_PlaceLimits", "St_SnapYaw", "St_ResearchRefund", "St_KindBarricade"]) {
@@ -90,14 +90,36 @@ test("taking a zone (12.2): one player 30 s, each more faster, an enemy's twice 
 
 test("what stops a side moving a zone: links, defenders, a base's buildings", () => {
   // owner, mover, links on, linked, defenders, base, enemy buildings standing in it
-  assert.equal(R.St_CapBlock(0, 1, true, true, 0, 0, 0), R.ST_CAPB_OK);
-  assert.equal(R.St_CapBlock(0, 1, true, false, 0, 0, 0), R.ST_CAPB_LINK, "no zone of the side linked to it");
-  assert.equal(R.St_CapBlock(0, 1, false, false, 0, 0, 0), R.ST_CAPB_OK, "st_zone_links 0");
-  assert.equal(R.St_CapBlock(0, 1, true, true, 3, 0, 0), R.ST_CAPB_DEFENDED, "neutral, 3 defenders inside");
-  assert.equal(R.St_CapBlock(2, 1, true, true, 3, 0, 0), R.ST_CAPB_OK, "a held zone has no defenders to count");
-  assert.equal(R.St_CapBlock(2, 1, true, true, 0, 2, 1), R.ST_CAPB_BASE, "side 2's base with a building of side 2 standing");
-  assert.equal(R.St_CapBlock(2, 1, true, true, 0, 2, 0), R.ST_CAPB_OK, "everything in it destroyed");
-  assert.equal(R.St_CapBlock(1, 1, true, false, 5, 1, 9), R.ST_CAPB_OK, "its own zone it always wins back");
+  assert.equal(R.St_CapBlock(0, 1, true, true, 0, 0), R.ST_CAPB_OK);
+  assert.equal(R.St_CapBlock(0, 1, true, false, 0, 0), R.ST_CAPB_LINK, "no zone of the side linked to it");
+  assert.equal(R.St_CapBlock(0, 1, false, false, 0, 0), R.ST_CAPB_OK, "st_zone_links 0");
+  assert.equal(R.St_CapBlock(0, 1, true, true, 3, 0), R.ST_CAPB_DEFENDED, "neutral, 3 defenders inside");
+  assert.equal(R.St_CapBlock(2, 1, true, true, 3, 0), R.ST_CAPB_OK, "a held zone has no defenders to count");
+  assert.equal(R.St_CapBlock(2, 1, true, true, 0, 1), R.ST_CAPB_BUILDINGS, "a building of side 2 standing in it");
+  assert.equal(R.St_CapBlock(2, 1, true, true, 0, 0), R.ST_CAPB_OK, "everything in it destroyed");
+  assert.equal(R.St_CapBlock(1, 1, true, false, 5, 0), R.ST_CAPB_OK, "its own zone it always wins back");
+  assert.equal(R.St_CapBlock(1, 1, true, false, 5, 2), R.ST_CAPB_BUILDINGS, "but not with enemy buildings in it");
+  // st_zone_buildings 1 and 2: every zone; 0: the enemy's base only
+  assert.equal(R.St_CapBarring(1, 0, 1, 0, 3), 3, "a neutral field zone the enemy built in");
+  assert.equal(R.St_CapBarring(2, 2, 1, 0, 3), 3);
+  assert.equal(R.St_CapBarring(1, 1, 1, 1, 3), 3, "the side's own worn base");
+  assert.equal(R.St_CapBarring(0, 2, 1, 0, 3), 0, "the old rule: a field zone is free");
+  assert.equal(R.St_CapBarring(0, 2, 1, 2, 3), 3, "the old rule: the enemy's base");
+  assert.equal(R.St_CapBarring(0, 1, 1, 1, 3), 0);
+  // what counts
+  const D = R.ST_BSTATE_DONE;
+  for (const k of ["TRUCK", "BARRACKS", "REFINERY", "ARMORY", "TOWER", "LAB", "SENTRY", "FACTORY", "DEPOT", "RADAR"]) {
+    assert.equal(R.St_CapCounts(1, R["ST_KIND_" + k], D), true, k);
+    assert.equal(R.St_CapCounts(1, R["ST_KIND_" + k], R.ST_BSTATE_FRAME), false, k + "'s frame");
+    assert.equal(R.St_CapCounts(1, R["ST_KIND_" + k], R.ST_BSTATE_WRECK), false, k + "'s wreck");
+  }
+  for (const k of ["SANDBAGS", "BARRIER", "HEDGEHOG", "SCRAPWALL"]) {
+    assert.equal(R.St_CapCounts(1, R["ST_KIND_" + k], D), true, k);
+    assert.equal(R.St_CapCounts(2, R["ST_KIND_" + k], D), false, k + " with 2");
+    assert.equal(R.St_CapCounts(0, R["ST_KIND_" + k], D), false, k + " with 0");
+  }
+  assert.equal(R.St_CapCounts(1, R.ST_KIND_PAD, D), false, "a transporter pad");
+  assert.equal(R.St_CapCounts(1, 0, D), false, "no kind");
 });
 
 test("building up a frame (5.2, SETTLED): everyone builds, engineers faster, the fastest st_build_workers stack; alone it builds at st_build_auto", () => {

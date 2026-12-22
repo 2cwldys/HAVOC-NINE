@@ -170,33 +170,39 @@ stock bool:St_CapDone(owner, mover, prog, full)
 #define ST_CAPB_OK        0
 #define ST_CAPB_LINK      1   // the side holds no zone linked to it (st_zone_links 1)
 #define ST_CAPB_DEFENDED  2   // neutral, and its defenders still live inside it
-#define ST_CAPB_BASE      3   // a base zone with a finished building of its side still standing inside it
+#define ST_CAPB_BUILDINGS 3   // enemy buildings still stand inside it (st_zone_buildings)
 
 /*
- * Whether the mover may move a zone, and if not why (ST_CAPB_*). Its own zone it always may: it wins its hold back. Another's
- * or a neutral zone: along a link (linked: it holds a zone linked to this one; ignored with links false), not a neutral one
- * whose defenders live inside it (defenders), and not a base zone (base: its side; 0 a field zone) while a finished building of
- * the base's side other than a barricade stands in it (buildings; the truck counts).
+ * Whether the mover may move a zone, and if not why (ST_CAPB_*). barring: the enemy's buildings that keep it from doing so
+ * (St_CapBarring); they do so in its own worn zone too. Else its own zone it always may: it wins its hold back. Another's or a neutral
+ * zone: along a link (linked: it holds a zone linked to this one; ignored with links false) and not a neutral one whose defenders live
+ * inside it (defenders).
  */
-stock St_CapBlock(owner, mover, bool:links, bool:linked, defenders, base, buildings)
+stock St_CapBlock(owner, mover, bool:links, bool:linked, defenders, barring)
 {
-	if (owner == mover)
+	if (owner != mover)
 	{
-		return ST_CAPB_OK;
+		if (owner == 0 && defenders > 0)
+		{
+			return ST_CAPB_DEFENDED;
+		}
+		if (links && !linked)
+		{
+			return ST_CAPB_LINK;
+		}
 	}
-	if (owner == 0 && defenders > 0)
+	return (barring > 0) ? ST_CAPB_BUILDINGS : ST_CAPB_OK;
+}
+
+/// How many of the enemy buildings standing in a zone keep the mover from moving it. mode (st_zone_buildings) 1 and 2: all of them; 0:
+/// only those in a base zone of the enemy's (base: whose base it is, 0 a field zone).
+stock St_CapBarring(mode, owner, mover, base, standing)
+{
+	if (mode > 0)
 	{
-		return ST_CAPB_DEFENDED;
+		return standing;
 	}
-	if (links && !linked)
-	{
-		return ST_CAPB_LINK;
-	}
-	if (base != 0 && base != mover && buildings > 0)
-	{
-		return ST_CAPB_BASE;
-	}
-	return ST_CAPB_OK;
+	return (base != 0 && base != mover && owner != mover) ? standing : 0;
 }
 
 /// A zone's progress as a percent of a full hold, 0 to 100, for the bars (prog's size; the sign is whose).
@@ -667,4 +673,19 @@ stock St_SnapYaw(yaw, step)
 stock bool:St_KindBarricade(kind)
 {
 	return kind >= ST_KIND_SANDBAGS && kind <= ST_KIND_SCRAPWALL;
+}
+
+/// Whether a building of a kind keeps its enemies from moving the zone it stands in (St_CapBarring): finished ones, the deployed truck, sentries, and with mode 1 barricades. Never a frame,
+/// a wreck or a transporter pad.
+stock bool:St_CapCounts(mode, kind, bstate)
+{
+	if (bstate != ST_BSTATE_DONE && bstate != ST_BSTATE_RAZING)
+	{
+		return false;
+	}
+	if (kind < ST_KIND_TRUCK || kind > ST_KINDS || kind == ST_KIND_PAD)
+	{
+		return false;
+	}
+	return mode == 1 || !St_KindBarricade(kind);
 }

@@ -256,7 +256,7 @@ WINNING AND LOSING
 
 A side wins by meeting every goal that is on, all at once, for 60 seconds: every node refined and held, the enemy truck
 destroyed, every zone held (both bases included), every enemy building and frame gone (barricades, radios and turrets do not
-count). The HUD shows progress for both sides. A base zone cannot be taken while an enemy building stands in it. With no
+count). The HUD shows progress for both sides. No zone can be taken while a finished enemy building or defence stands in it. With no
 barracks, a side cannot respawn. Protect your truck: with the default, its loss ends the match. An optional time limit decides
 by goals met, then zones held, then paying refineries, then building value.
 

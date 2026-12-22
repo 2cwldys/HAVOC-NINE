@@ -262,6 +262,12 @@ native st_zone_taker(zone);
 /** How far the taker is, 0 to 100 (st_zones passes it to st_zone_report as it goes); -1 when nobody is taking it, or not told. */
 native st_zone_progress(zone);
 
+/**
+ * st_zones: how many enemy buildings standing in a zone keep a side from moving it now (12.2, st_zone_buildings), and the nth of them
+ * (from 0; ent 0 past the last). 0 where st_zones is not loaded.
+ */
+native st_zone_barring(zone, side, nth = 0, &ent = 0);
+
 /** Who holds a zone (0, 1 or 2); -1 for no such zone. */
 native st_zone_owner(zone);
 
