@@ -4,9 +4,11 @@
 // Not offered: extensions (permessage-deflate is never accepted, so frames never carry RSV
 // bits) and subprotocols. Text messages are parsed but the relay refuses them (close 1003).
 // Every frame from the client must be masked; one that is not, a reserved bit, an unknown
-// opcode, a control frame over 125 bytes or in pieces, or a message over maxMessage ends the
-// connection with the matching close code (1002, 1009). Writes past maxPendingBytes waiting
-// on a slow client are dropped (send() returns false): the relay's datagrams are UDP anyway.
+// opcode, a control frame over 125 bytes or in pieces, a message over maxMessage, in more than
+// MAX_PIECES pieces or with an empty piece before its last ends the connection with the matching
+// close code (1002, 1009). Writes past maxPendingBytes waiting on a slow client are dropped
+// (send() returns false, a ping gets no pong): the relay's datagrams are UDP anyway. A client
+// that has closed has LINGER_MS to end the line, then it is cut.
 
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -14,6 +16,8 @@ import { statusText } from "./http.js";
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const EMPTY = Buffer.alloc(0);
+export const MAX_PIECES = 64;
+export const LINGER_MS = 3000;
 export const OPEN = 1;
 export const CLOSING = 2;
 export const CLOSED = 3;
@@ -163,6 +167,7 @@ export class WebSocketConnection extends EventEmitter {
   onDataFrame(opcode, fin, payload) {
     if (opcode === 0) {
       if (this.fragOpcode < 0) return this.fail(1002, "continuation with no message");
+      if (this.fragments.length >= MAX_PIECES || (!fin && !payload.length)) return this.fail(1009, "message in too many pieces");
       this.fragments.push(payload);
       this.fragLen += payload.length;
       if (!fin) return true;
@@ -175,6 +180,7 @@ export class WebSocketConnection extends EventEmitter {
     }
     if (this.fragOpcode >= 0) return this.fail(1002, "new message inside one in pieces");
     if (!fin) {
+      if (!payload.length) return this.fail(1009, "message in too many pieces");
       this.fragOpcode = opcode;
       this.fragments = [payload];
       this.fragLen = payload.length;
@@ -190,7 +196,7 @@ export class WebSocketConnection extends EventEmitter {
 
   onControl(opcode, payload) {
     if (opcode === 9) {
-      if (this.state === OPEN) this.write(encodeFrame(10, payload));
+      if (this.state === OPEN && this.socket.writableLength <= this.maxPendingBytes) this.write(encodeFrame(10, payload));
       return;
     }
     if (opcode === 10) {
@@ -217,6 +223,14 @@ export class WebSocketConnection extends EventEmitter {
     }
     this.state = CLOSING;
     this.socket.end();
+    this.cutLater();
+  }
+
+  // The other side has LINGER_MS to end the line itself
+  cutLater() {
+    if (this.closeTimer) return;
+    this.closeTimer = setTimeout(() => this.socket.destroy(), LINGER_MS);
+    this.closeTimer.unref();
   }
 
   write(frame) {
@@ -236,6 +250,7 @@ export class WebSocketConnection extends EventEmitter {
   fail(code, why) {
     this.failed = true;
     this.buf = EMPTY;
+    this.fragments = [];
     if (this.state === OPEN) {
       this.state = CLOSING;
       this.closeCode = code;
@@ -266,8 +281,7 @@ export class WebSocketConnection extends EventEmitter {
     this.closeCode = code;
     this.closeReason = reason;
     this.sendClose(code, reason);
-    this.closeTimer = setTimeout(() => this.socket.destroy(), 3000);
-    this.closeTimer.unref();
+    this.cutLater();
   }
 
   terminate() {

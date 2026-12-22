@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import net from "node:net";
 import crypto from "node:crypto";
-import { checkUpgrade, acceptUpgrade, refuseUpgrade, encodeFrame, acceptKey, WebSocketConnection } from "../lib/websocket.js";
+import { checkUpgrade, acceptUpgrade, refuseUpgrade, encodeFrame, acceptKey, WebSocketConnection, MAX_PIECES, LINGER_MS } from "../lib/websocket.js";
 
 const MASK = Buffer.from([0x11, 0x22, 0x33, 0x44]);
 
@@ -45,6 +45,7 @@ function reader(socket, initial = Buffer.alloc(0)) {
 describe("websocket server", () => {
   let server;
   let port;
+  let last; // the server's end of the newest connection
   const events = [];
   const open = [];
 
@@ -56,7 +57,8 @@ describe("websocket server", () => {
       const v = checkUpgrade(req);
       if (!v.ok) return refuseUpgrade(socket, v.status, v.headers);
       acceptUpgrade(socket, v.key);
-      const ws = new WebSocketConnection(socket, head, { maxMessage: 1000 });
+      const ws = new WebSocketConnection(socket, head, { maxMessage: 1000, maxPendingBytes: 65536 });
+      last = ws;
       ws.on("message", (m, binary) => {
         events.push({ type: "message", m, binary });
         ws.send(Buffer.concat([Buffer.from(binary ? "bin:" : "txt:"), m]));
@@ -162,6 +164,15 @@ describe("websocket server", () => {
       encodeFrame(2, Buffer.alloc(600), { fin: false, mask: MASK }),
       encodeFrame(0, Buffer.alloc(600), { mask: MASK }),
     ]), 1009],
+    ["an empty piece at the start", () => encodeFrame(2, Buffer.alloc(0), { fin: false, mask: MASK }), 1009],
+    ["an empty piece in the middle", () => Buffer.concat([
+      encodeFrame(2, Buffer.from("a"), { fin: false, mask: MASK }),
+      encodeFrame(0, Buffer.alloc(0), { fin: false, mask: MASK }),
+    ]), 1009],
+    ["one piece more than " + MAX_PIECES, () => Buffer.concat([
+      encodeFrame(2, Buffer.from("a"), { fin: false, mask: MASK }),
+      ...Array.from({ length: MAX_PIECES }, () => encodeFrame(0, Buffer.from("b"), { fin: false, mask: MASK })),
+    ]), 1009],
   ];
   for (const [what, make, code] of failures) {
     test("refused: " + what + " (close " + code + ")", async () => {
@@ -173,6 +184,52 @@ describe("websocket server", () => {
       await r.closed;
     });
   }
+
+  test("a message in the most pieces there may be, the last one empty", async () => {
+    const { socket, r } = await connect();
+    socket.write(Buffer.concat([
+      encodeFrame(2, Buffer.from("a"), { fin: false, mask: MASK }),
+      ...Array.from({ length: MAX_PIECES - 2 }, () => encodeFrame(0, Buffer.from("b"), { fin: false, mask: MASK })),
+      encodeFrame(0, Buffer.alloc(0), { mask: MASK }),
+    ]));
+    assert.equal((await r.next()).payload.toString(), "bin:a" + "b".repeat(MAX_PIECES - 2));
+    socket.destroy();
+  });
+
+  test("pings of a client that reads nothing: no pong waits past the limit", async () => {
+    const { socket } = await connect();
+    const ws = last;
+    socket.pause();
+    const pings = Buffer.concat(Array.from({ length: 1000 }, () => encodeFrame(9, Buffer.alloc(125), { mask: MASK })));
+    let most = 0;
+    for (let i = 0; i < 100; i++) {
+      if (!socket.write(pings)) await new Promise((r) => socket.once("drain", r));
+      most = Math.max(most, ws.bufferedAmount);
+    }
+    await new Promise((r) => setTimeout(r, 200));
+    most = Math.max(most, ws.bufferedAmount);
+    assert.ok(most > 0 && most <= 65536 + 127, "waiting: " + most);
+    socket.destroy();
+  });
+
+  test("a client that closes and keeps the line is cut", async () => {
+    const key = crypto.randomBytes(16).toString("base64");
+    const socket = net.connect({ port, host: "127.0.0.1", allowHalfOpen: true });
+    open.push(socket);
+    await new Promise((r) => socket.once("connect", r));
+    socket.write("GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + "\r\n\r\n");
+    await new Promise((r) => socket.once("data", r));
+    const ws = last, at = Date.now();
+    const over = new Promise((r) => ws.on("close", r));
+    socket.on("error", () => {});
+    socket.on("data", () => {});
+    socket.write(encodeFrame(8, Buffer.from([3, 232]), { mask: MASK }));
+    const more = setInterval(() => socket.write(encodeFrame(9, Buffer.from("x"), { mask: MASK })), 200);
+    assert.equal(await over, 1000);
+    clearInterval(more);
+    const took = Date.now() - at;
+    assert.ok(took >= LINGER_MS - 100 && took < LINGER_MS + 1500, took + " ms");
+  });
 
   test("upgrade requests that are not version 13 or not well formed", async () => {
     const send = (headers) => new Promise((resolve) => {
