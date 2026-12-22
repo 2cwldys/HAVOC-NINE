@@ -696,6 +696,18 @@ forward st_unit_order_end(unit, kind, reason);
 // and hides its body: a later pass). A unit's seat is read back with st_vehicle_seat. h9_veh_driver keeps a driver's seat for one player
 // (the command truck's for its commander).
 
+/* st_seats.amxx (8.14): people and bots share a vehicle's seats. */
+/** Who sits in a seat (1..8): a player, 0 nobody, -1 a soldier. */
+native st_seat_holder(ent, seat);
+/** id takes the seat a bot or soldier of his side holds (0: the best such). 1 when he sits there. */
+native st_seat_take(id, ent, seat = 0);
+/** Every bot and soldier out of the vehicle. How many seats were freed. */
+native st_seat_bots_out(id, ent);
+/** id calls bots to the vehicle's free seats behind the wheel. How many come. */
+native st_seat_call(id, ent);
+/** A bot called to a vehicle or just put out of one: leave it alone. */
+native st_seat_busy(bot);
+
 #define ST_VEH_TANK     1
 #define ST_VEH_APC      2
 #define ST_VEH_TRUCK    3
