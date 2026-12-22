@@ -155,7 +155,7 @@ new g_msg;
 new g_cv_on, g_cv_rate, g_cv_spot_range, g_cv_spot_hold, g_cv_spot_rate, g_cv_send_range, g_cv_markers, g_cv_radar, g_cv_chat_sound, g_cv_star;
 new bool:g_feed[MAX_SLOTS];        // this player gets the feed (human, _h9st 1, told HELLO)
 new g_side[MAX_SLOTS];             // the side he was last told
-new Float:g_seen[MAX_SLOTS];       // when an enemy was last seen by the other side; -1 never
+new Float:g_seen[MAX_SLOTS][ST_SIDES + 1];   // when each side that fights him last saw him, by the side that saw; -1 never
 
 // the Radar Mast and the strict fog (STRATEGY.txt 15.3b)
 #define MAST_MAX 8
@@ -181,7 +181,7 @@ new g_spot_next = 1;               // the next enemy the spotting looks at
 new g_cv_mast_mutants, g_cv_mast_soldiers;
 new g_hos[HOSTILE_MAX], g_nhos;    // the living AI soldiers and mutants, listed again at each mast sweep
 new g_hcode[ENT_MAX];              // ... and what each is: its side, ST_HOS_NEUTRAL, ST_HOS_MUTANT, 0 none
-new Float:g_hseen[ENT_MAX][2];     // when side 1 and side 2 last saw it; 0 never
+new Float:g_hseen[ENT_MAX][ST_SIDES];   // when each side last saw it, [side - 1]; 0 never
 new g_hnext;                       // the next of them the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
@@ -237,7 +237,7 @@ public plugin_init()
 	register_forward(FM_AddToFullPack, "fw_fog_pack", 0);
 	for (new i = 0; i < MAX_SLOTS; i++)
 	{
-		g_seen[i] = -1.0;
+		unseen(i);
 	}
 	reset_sent();
 }
@@ -302,15 +302,24 @@ public client_putinserver(id)
 {
 	g_feed[id] = false;
 	g_side[id] = -1;
-	g_seen[id] = -1.0;
+	unseen(id);
 	remove_task(TASK_JOIN + id);
 	set_task(1.5, "task_join", TASK_JOIN + id);
+}
+
+/// Nobody has seen him.
+unseen(p)
+{
+	for (new side = 0; side <= ST_SIDES; side++)
+	{
+		g_seen[p][side] = -1.0;
+	}
 }
 
 public client_disconnected(id)
 {
 	g_feed[id] = false;
-	g_seen[id] = -1.0;
+	unseen(id);
 	remove_task(TASK_JOIN + id);
 }
 
@@ -362,7 +371,7 @@ public st_phase_changed(old, now)
 		reset_sent();
 		for (new i = 0; i < MAX_SLOTS; i++)
 		{
-			g_seen[i] = -1.0;
+			unseen(i);
 		}
 		for (new id = 1; id < MAX_SLOTS; id++)
 		{
@@ -426,7 +435,10 @@ reset_sent()
 	g_truck_known = 0;
 	for (new e = 0; e < ENT_MAX; e++)
 	{
-		g_hseen[e][0] = g_hseen[e][1] = 0.0;
+		for (new s = 0; s < ST_SIDES; s++)
+		{
+			g_hseen[e][s] = 0.0;
+		}
 	}
 	for (new h = 0; h <= ST_VEH_MAX; h++)
 	{
@@ -1148,7 +1160,7 @@ send_units(id)
 		{
 			kind = (p == commander) ? UNIT_COMMANDER : UNIT_MATE;
 		}
-		else if (St_IsFoe(side, ps) && g_seen[p] >= 0.0 && now - g_seen[p] <= hold)
+		else if (St_IsFoe(side, ps) && g_seen[p][side] >= 0.0 && now - g_seen[p][side] <= hold)
 		{
 			kind = UNIT_ENEMY;
 		}
@@ -1156,7 +1168,7 @@ send_units(id)
 		{
 			continue;
 		}
-		new age = kind == UNIT_ENEMY ? floatround(now - g_seen[p], floatround_floor) : 0;
+		new age = kind == UNIT_ENEMY ? floatround(now - g_seen[p][side], floatround_floor) : 0;
 		if (unit(p, p, kind, ps, age, me, reach))
 		{
 			if (++n == UNITS_PER_MSG)
@@ -1436,22 +1448,21 @@ spot_player(e, Float:now)
 	new Float:range = get_pcvar_float(g_cv_spot_range);
 	new Float:at[3], Float:view[3];
 	pev(e, pev_origin, at);
+	// each side that fights him looks for itself: at his feet, and if not there at his eyes
 	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
 		if (side_sees(foe, at, e, range))
 		{
-			g_seen[e] = now;
-			return;
+			g_seen[e][foe] = now;
 		}
 	}
 	pev(e, pev_view_ofs, view);
 	at[2] += view[2];
 	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		if (side_sees(foe, at, e, range))
+		if (g_seen[e][foe] != now && side_sees(foe, at, e, range))
 		{
-			g_seen[e] = now;
-			return;
+			g_seen[e][foe] = now;
 		}
 	}
 }
@@ -1582,7 +1593,7 @@ mast_sweep(Float:now)
 		{
 			if (mast_covers(foe, at))
 			{
-				g_seen[p] = now;
+				g_seen[p][foe] = now;
 			}
 		}
 	}
@@ -1754,7 +1765,7 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 	new bool:hide = false;
 	if (who >= 1 && who <= get_maxplayers())
 	{
-		hide = who != host && St_IsFoe(side, g_fside[who]) && !(g_seen[who] >= 0.0 && get_gametime() - g_seen[who] <= get_pcvar_float(g_cv_spot_hold));
+		hide = who != host && St_IsFoe(side, g_fside[who]) && !(g_seen[who][side] >= 0.0 && get_gametime() - g_seen[who][side] <= get_pcvar_float(g_cv_spot_hold));
 	}
 	else if (who > 0 && who < sizeof g_veh_side && St_IsFoe(side, g_veh_side[who]))
 	{
@@ -1792,7 +1803,7 @@ public nat_side_sees(plugin, params)
 	{
 		return 1;
 	}
-	return (St_IsFoe(side, ps) && g_seen[p] >= 0.0 && get_gametime() - g_seen[p] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
+	return (St_IsFoe(side, ps) && g_seen[p][side] >= 0.0 && get_gametime() - g_seen[p][side] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
 }
 
 public nat_side_sees_vehicle(plugin, params)
