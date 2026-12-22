@@ -91,7 +91,8 @@ using namespace h9veh;
 #define H9VEH_EXPLODE_DAMAGE 200.0f // 8.1: at 0 health a vehicle explodes, 200 within 300
 #define H9VEH_EXPLODE_RADIUS 300.0f
 
-int g_iH9VehMsg = 0, g_iH9VehHudMsg = 0;
+static cvar_t st_tank_blast = {"st_tank_blast", "1", FCVAR_SERVER}; // how strongly a big gun's shot lifts the ground under it (GroundBlast); 0: not
+int g_iH9VehMsg = 0, g_iH9VehHudMsg = 0, g_iH9BlastMsg = 0;
 int g_iH9VehStMsg = 0; // H9VehSt: the driver's vehicle as the server has it, for his client's prediction (h9_vehicle_move.h)
 static bool s_bServerActive = false; // entities have spawned: nothing more may be precached
 // the helicopter's (h9_heli_server.h, at this file's end)
@@ -104,10 +105,10 @@ void H9Vehicle_Messages()
 	g_iH9VehMsg = REG_USER_MSG("H9Veh", -1);
 	g_iH9VehHudMsg = REG_USER_MSG("H9VehHud", -1);
 	g_iH9VehStMsg = REG_USER_MSG("H9VehSt", -1);
+	g_iH9BlastMsg = REG_USER_MSG("H9Blast", 8);
 	H9Heli_Messages(); // H9HeliSt (h9_heli_server.h)
 }
 void H9Vehicle_ServerActivate() { s_bServerActive = true; }
-void H9Vehicle_ServerDeactivate() { s_bServerActive = false; }
 
 // ---- assets ----------------------------------------------------------------------------------------------------------------------
 
@@ -158,6 +159,13 @@ static struct
 	const char* shell;
 } s_a;
 
+// The level is over: the next one precaches them again, also when it is the same map (a restart).
+void H9Vehicle_ServerDeactivate()
+{
+	s_bServerActive = false;
+	s_a.map[0] = 0;
+}
+
 static const char* SoundIf(bool on, const char* name) { return on ? name : NULL; }
 
 // Everything a vehicle needs, once a map: on a Strategy map from PrecacheAllTSWeapons, else when the map places one.
@@ -201,6 +209,7 @@ void H9Vehicle_Precache()
 	s_a.boom = PRECACHE_MODEL((char*)"sprites/zerogxplode.spr");
 	s_a.steam = H9VehOnDisk("sprites/steam1.spr") ? PRECACHE_MODEL((char*)"sprites/steam1.spr") : s_a.smoke; // an overheated engine's
 	PRECACHE_SOUND((char*)"weapons/357_cock1.wav"); // an empty gun's click
+	PRECACHE_SOUND((char*)"weapons/rocketfire1.wav"); // the missile launcher's and the rocket pod's
 	s_a.beam = PRECACHE_MODEL((char*)"sprites/laserbeam.spr");
 	s_a.flash = PRECACHE_MODEL((char*)(H9VehOnDisk("sprites/muzzleflash2.spr") ? "sprites/muzzleflash2.spr" : "sprites/muzzle1.spr"));
 	s_a.shell = H9VehOnDisk("models/h9/mechrocket.mdl") ? "models/h9/mechrocket.mdl" : "models/shrapnel.mdl";
@@ -278,6 +287,7 @@ public:
 	EHANDLE m_hVehicle; // the vehicle that fired it: its traces pass through it
 	EHANDLE m_hAttacker;
 	float m_flDamage = 0, m_flRadius = 0, m_flGravity = 0;
+	bool m_bGuided = false; // a missile: it turns to where the gun that fired it points
 	float m_flDie = 0;
 	Vector m_vecLast;
 	float m_flLast = 0;
@@ -367,6 +377,9 @@ void CH9VehShell::ArcFly()
 	pev->nextthink = gpGlobals->time + 0.02f;
 }
 
+static bool GunPoint(CBaseEntity* pVehicle, Vector& at); // below CH9Vehicle
+static const float MISSILE_TURN = 1.6f;                  // radians a second a guided missile turns
+
 void CH9VehShell::Fly()
 {
 	const float dt = Clamp(gpGlobals->time - m_flLast, 0, 0.1f);
@@ -391,6 +404,15 @@ void CH9VehShell::Fly()
 		return;
 	}
 	pev->velocity.z -= GRAVITY * m_flGravity * dt;
+	Vector aim;
+	if (m_bGuided && GunPoint(m_hVehicle, aim) && (aim - pev->origin).Length() > 96)
+	{
+		const float speed = pev->velocity.Length();
+		const Vector now = pev->velocity.Normalize(), to = (aim - pev->origin).Normalize();
+		const float angle = acosf(Clamp(DotProduct(now, to), -1, 1));
+		if (angle > 0.001f && angle < 1.6f) // past it already: straight on
+			pev->velocity = (now + (to - now) * Clamp(MISSILE_TURN * dt / angle, 0, 1)).Normalize() * speed;
+	}
 	pev->angles = UTIL_VecToAngles(pev->velocity);
 	m_vecLast = pev->origin;
 	pev->nextthink = gpGlobals->time + 0.02f;
@@ -510,6 +532,8 @@ public:
 	void AirSpawn();
 	void AirStep(int player, float dt);
 	void AirSendState();
+	void AirFence();
+	void AirMen();
 	void AirAnimate(float dt);
 	void AirSounds();
 	bool AirWreckFall();
@@ -528,7 +552,8 @@ public:
 	void PilotSet(int state);
 	void PilotStatus();
 	bool IsWreck() const { return m_bWreck; }
-	const Type& T() const { return TypeOf(m_iType); }
+	const Type& T() const { return m_bMounts ? m_own : TypeOf(m_iType); }
+	Vector AimPoint() const { return m_vecAim; } // where the turret's gun points (a guided missile flies to it)
 	float Speed() const { return m_mo.speed; }
 	Vector Velocity() const;
 
@@ -583,6 +608,9 @@ private:
 	void FreeMen(); // men on foot its box now holds (it turned, it moved onto them): put beside it
 
 	int m_iType = TYPE_NONE;
+	Type m_own = {};         // the type with its design's weapons in its slots (the key "mounts"), when m_bMounts
+	bool m_bMounts = false;
+	int m_iMounts[MOUNT_SLOTS] = {MOUNT_OWN, MOUNT_OWN, MOUNT_OWN};
 	Health m_h;
 	float m_flTop = 400;
 	Turret m_tu;
@@ -892,6 +920,16 @@ bool CH9Vehicle::KeyValue(KeyValueData* pkvd)
 			m_iPlatesKey[2] = r;
 		}
 	}
+	else if (FStrEq(key, "mounts")) // the design's weapon in each slot (WP_*; -1: the type's own gun)
+	{
+		int w[MOUNT_SLOTS] = {-1, -1, -1};
+		if (sscanf(value, "%d %d %d", &w[0], &w[1], &w[2]) == 3)
+		{
+			m_bMounts = true;
+			for (int i = 0; i < MOUNT_SLOTS; i++)
+				m_iMounts[i] = w[i] < 0 || w[i] >= WP_COUNT ? MOUNT_OWN : w[i];
+		}
+	}
 	else if (FStrEq(key, "heatout"))
 		m_flHeatOutKey = atof(value);
 	else if (FStrEq(key, "stall"))
@@ -922,6 +960,7 @@ void CH9Vehicle::Spawn()
 		UTIL_Remove(this);
 		return;
 	}
+	m_bMounts = m_bMounts && MountWeapons(m_own, m_iType, m_iMounts);
 	const Type& t = T();
 	SET_MODEL(edict(), t.model);
 	pev->movetype = MOVETYPE_NONE; // it moves itself, in its think
@@ -1272,6 +1311,8 @@ void CH9Vehicle::SendSeat(CBasePlayer* pPlayer, int seat)
 	WRITE_SHORT((int)Clamp(m_h.hullMax, 0, 32767));
 	for (int i = 0; i < FACE_COUNT; i++)
 		WRITE_SHORT((int)Clamp(m_h.armourMax[i], 0, 32767));
+	for (int w : m_iMounts)
+		WRITE_BYTE(m_bMounts ? w : MOUNT_OWN); // the client's HUD names and lays the same guns
 	MESSAGE_END();
 }
 
@@ -2438,7 +2479,7 @@ bool CH9Vehicle::Spend(int weapon, CBasePlayer* pShooter)
 			Say(pShooter, "Out of ammunition: rearm at a Repair Depot or the factory's pad");
 			return false;
 		}
-		m_iAmmo[weapon]--;
+		m_iAmmo[weapon] = m_iAmmo[weapon] > w.salvo ? m_iAmmo[weapon] - w.salvo : 0;
 	}
 	if (StCvar("st_veh_heat", 1) != 0 && HeatShot(m_heat, w.heat, gpGlobals->time, Clamp(StCvar("st_veh_overheat_time", 4), 0.5f, 60)))
 		Overheated();
@@ -2552,6 +2593,28 @@ bool CH9Vehicle::SetGroup(CBasePlayer* pPlayer, int mode)
 
 // The artillery's shot (8.4): only deployed, on a target in range, the gun laid on its arc and loaded (st_arty_rate). The shell lands
 // within st_arty_spread of the mark (at the greatest range; nearer, less), st_arty_damage within st_arty_radius.
+// The ground under a big gun's muzzle lifts what lies on it, drawn by each game that sees it (client.dll h9_weather_blast.inl). st_tank_blast is
+// how strong, 0 off; share: this gun's.
+static void GroundBlast(edict_t* pVehicle, const Vector& muzzle, const Vector& dir, float share)
+{
+	const float k = Clamp(st_tank_blast.value, 0, 2.5f) * share;
+	if (k <= 0 || !g_iH9BlastMsg)
+		return;
+	const Vector from = muzzle + Vector(dir.x, dir.y, 0) * 24;
+	TraceResult tr;
+	UTIL_TraceLine(from, from - Vector(0, 0, 170), ignore_monsters, pVehicle, &tr);
+	if (tr.fStartSolid || tr.flFraction >= 1.0f)
+		return; // the ground is too far under it
+	const float yaw = UTIL_VecToYaw(dir);
+	MESSAGE_BEGIN(MSG_PVS, g_iH9BlastMsg, tr.vecEndPos + Vector(0, 0, 8));
+	WRITE_COORD(tr.vecEndPos.x);
+	WRITE_COORD(tr.vecEndPos.y);
+	WRITE_COORD(tr.vecEndPos.z);
+	WRITE_BYTE((int)(yaw * 256.0f / 360.0f) & 255);
+	WRITE_BYTE((int)Clamp(k * (1.0f - 0.4f * tr.flFraction) * 100.0f, 1, 250));
+	MESSAGE_END();
+}
+
 void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
 {
 	const Type& t = T();
@@ -2660,6 +2723,7 @@ void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
 		WRITE_BYTE(k < 2 ? 9 : 6);
 		MESSAGE_END();
 	}
+	GroundBlast(edict(), muzzle, dir, 1.4f);
 	Emit(edict(), CHAN_WEAPON, SND_ARTY_FIRE, 1.0f, ATTN_NORM * 0.2f, 96 + RANDOM_LONG(0, 6));
 	UTIL_ScreenShake(muzzle, 10.0f, 100.0f, 0.9f, 900.0f);
 	if (t.seqFire >= 0)
@@ -2707,15 +2771,37 @@ void CH9Vehicle::Fire(int seat, int weapon, CBasePlayer* pShooter)
 		FireMg(w, muzzle, dir, pShooter, weapon);
 }
 
+static bool GunPoint(CBaseEntity* pVehicle, Vector& at)
+{
+	if (!pVehicle || strncmp(STRING(pVehicle->pev->classname), "h9_veh_", 7) != 0)
+		return false;
+	CH9Vehicle* v = static_cast<CH9Vehicle*>(pVehicle);
+	if (v->IsWreck())
+		return false;
+	at = v->AimPoint();
+	return at != g_vecZero;
+}
+
 void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector& dir, CBasePlayer* pShooter)
 {
-	CH9VehShell* pShell = GetClassPtr((CH9VehShell*)NULL);
-	if (pShell)
+	const bool rocket = w.guided || w.salvo > 1, light = !rocket && w.damage < 300; // light: the light cannon and the grenade launcher
+	const Vector right = CrossProduct(dir, Vector(0, 0, 1)).Normalize();
+	for (int k = 0; k < w.salvo; k++)
 	{
-		pShell->pev->origin = muzzle;
-		pShell->pev->angles = UTIL_VecToAngles(dir);
+		CH9VehShell* pShell = GetClassPtr((CH9VehShell*)NULL);
+		if (!pShell)
+			break;
+		// a salvo leaves two abreast, one pair over the other, a little apart in speed and aim: it lands as a string of blasts
+		Vector from = muzzle, way = dir;
+		if (w.salvo > 1)
+			from = from + right * ((k & 1) ? 7 : -7) + Vector(0, 0, k < 2 ? 5 : -5);
+		if (w.spread > 0)
+			way = (way + right * RANDOM_FLOAT(-w.spread, w.spread) + Vector(0, 0, RANDOM_FLOAT(-w.spread, w.spread))).Normalize();
+		pShell->pev->origin = from;
+		pShell->pev->angles = UTIL_VecToAngles(way);
 		pShell->Spawn();
-		pShell->pev->velocity = dir * w.speed + Velocity();
+		pShell->pev->velocity = way * (w.speed * (1 + 0.09f * k)) + Velocity();
+		pShell->m_bGuided = w.guided;
 		pShell->pev->owner = edict();
 		pShell->pev->team = pev->team; // its side, for friendly fire (mp.dll change 97)
 		pShell->m_hVehicle = this;
@@ -2728,12 +2814,12 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 		WRITE_BYTE(TE_BEAMFOLLOW);
 		WRITE_SHORT(pShell->entindex());
 		WRITE_SHORT(s_a.beam);
-		WRITE_BYTE(4);  // life, tenths
-		WRITE_BYTE(3);  // width
-		WRITE_BYTE(255);
-		WRITE_BYTE(210);
-		WRITE_BYTE(140);
-		WRITE_BYTE(200);
+		WRITE_BYTE(rocket ? 9 : 4); // life, tenths
+		WRITE_BYTE(rocket ? 5 : 3); // width
+		WRITE_BYTE(rocket ? 205 : 255);
+		WRITE_BYTE(rocket ? 200 : 210);
+		WRITE_BYTE(rocket ? 195 : 140);
+		WRITE_BYTE(rocket ? 150 : 200);
 		MESSAGE_END();
 	}
 	// the flash, its light, the smoke
@@ -2743,7 +2829,7 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 	WRITE_COORD(muzzle.y + dir.y * 12);
 	WRITE_COORD(muzzle.z + dir.z * 12);
 	WRITE_SHORT(s_a.flash);
-	WRITE_BYTE(25); // scale, tenths
+	WRITE_BYTE(light ? 14 : 25); // scale, tenths
 	WRITE_BYTE(255);
 	MESSAGE_END();
 	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
@@ -2767,10 +2853,17 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 	WRITE_BYTE(30);
 	WRITE_BYTE(10);
 	MESSAGE_END();
-	Emit(edict(), CHAN_WEAPON, SND_CANNON, 1.0f, ATTN_NORM * 0.35f, 95 + RANDOM_LONG(0, 8));
-	// the crew's and the near players' screens shake; the hull rocks in the fire sequence
-	UTIL_ScreenShake(muzzle, 8.0f, 120.0f, 0.6f, 700.0f);
-	if (T().seqFire >= 0)
+	if (rocket)
+		EMIT_SOUND_DYN(edict(), CHAN_WEAPON, "weapons/rocketfire1.wav", 1.0f, ATTN_NORM * 0.5f, 0, 95 + RANDOM_LONG(0, 8));
+	else
+		Emit(edict(), CHAN_WEAPON, SND_CANNON, light ? 0.8f : 1.0f, ATTN_NORM * (light ? 0.6f : 0.35f), (w.speed < 2000 ? 165 : (light ? 122 : 95)) + RANDOM_LONG(0, 8));
+	// the crew's and the near players' screens shake; the hull rocks in the fire sequence (a cannon's own: the tank's)
+	if (!rocket && w.speed > 2000)
+	{
+		UTIL_ScreenShake(muzzle, light ? 4.0f : 8.0f, 120.0f, 0.6f, 700.0f);
+		GroundBlast(edict(), muzzle, dir, light ? 0.5f : 1.0f);
+	}
+	if (T().seqFire >= 0 && TypeOf(m_iType).weapons[0].kind == WPN_CANNON && !rocket && w.speed > 2000 && &w == &T().weapons[0])
 	{
 		pev->sequence = T().seqFire;
 		pev->frame = 0;
@@ -2831,7 +2924,7 @@ void CH9Vehicle::FireMg(const Weapon& w, const Vector& muzzle, const Vector& dir
 	}
 	Emit(edict(), w.on == ON_GUN ? CHAN_WEAPON : CHAN_AUTO, SND_MG, 0.85f, ATTN_NORM, 94 + RANDOM_LONG(0, 12));
 	// the MG's own fire sequence (the APC's and the truck's) while it stands
-	if (T().seqFire >= 0 && T().nWeapons > 0 && T().weapons[0].kind == WPN_MG && fabsf(m_mo.speed) < CRAWL)
+	if (T().seqFire >= 0 && TypeOf(m_iType).weapons[0].kind == WPN_MG && fabsf(m_mo.speed) < CRAWL)
 	{
 		if (pev->sequence != T().seqFire)
 		{
@@ -3377,6 +3470,7 @@ static void CmdList()
 void H9Vehicle_Init()
 {
 	H9Vehicle_AiInit();
+	CVAR_REGISTER(&st_tank_blast);
 	H9Heli_Init(); // h9_heli_ceiling (h9_heli_server.h)
 	g_engfuncs.pfnAddServerCommand("h9_veh_board", CmdBoard);
 	g_engfuncs.pfnAddServerCommand("h9_veh_leave", CmdLeave);

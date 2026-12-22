@@ -2,6 +2,7 @@
 //   render_cmdhud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
 #include "cmdui_raster.h"
 #include "../h9_cmdhud_v2.h"
+#include "../h9_force_v2.h"
 
 #include <stdlib.h>
 #include <string>
@@ -74,7 +75,21 @@ int main(int argc, char** argv)
 		p.MiniBack(at);
 		p.MiniFront(at);
 		p.Buttons(at, shot == 2 ? BTN_LANCE : -1, shot == 0 ? BTN_BUILD : (shot == 1 ? BTN_ATTACK : -1), shot != 2, "1:52", false);
-		p.Info(at.l.info, InfoFor(m, radar, units, TOOL_NONE, 0, -1, h9st::Rgb{242, 232, 247}, h9st::Rgb{154, 134, 168}), c);
+		p.Info(at.l.info, InfoFor(m, radar, units, TOOL_NONE, 0, -1, h9st::Rgb{242, 232, 247}, h9st::Rgb{154, 134, 168}), c, shot == 0 ? v2::CARD_GHOST : v2::CARD_IDLE);
+		h9force::State f;
+		f.have = true, f.price = 5000, f.waiting = 7, f.period = 300;
+		if (shot == 0)
+			f.ready = true;
+		if (shot == 1)
+			f.ready = true, f.armed = 0;
+		if (shot == 2)
+			f.left = 112, snprintf(f.why, sizeof(f.why), "Cooling down");
+		h9force::Draw(ui, f, W / 2 + ui.S(178), ui.S(114), false, 1.0f);
+		// the message as the server writes it
+		const unsigned char msg[] = {14, 3, 0xF4, 1, 0, 0, 0x2C, 1, 7, 0};
+		h9force::State g2;
+		if (!h9force::Parse(msg, sizeof(msg), g2) || g2.price != 5000 || g2.period != 300 || g2.waiting != 7 || !g2.ready || h9force::Parse(msg, 8, g2))
+			printf("FAIL the force wave message\n"), bad++;
 		if (shot == 2)
 			p.HurtEdge(0.7f);
 		static const char* const name[3] = {"cmdhud_ghost", "cmdhud_group", "cmdhud_idle"};

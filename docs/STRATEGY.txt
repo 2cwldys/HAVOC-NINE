@@ -1526,8 +1526,17 @@ guesses.
     rotor windmills in the air it falls through, so it comes down at about 500 a second, not in free
     fall: a hard landing that costs about a third of its health. A pilot still steers it, and one pull
     of jump just over the ground spends the rotor's speed on a cushion (down at about 330: a scratch).
-  - It meets THE MAP AND ITS BRUSHES ONLY (three boxes along the body, four rotor-tip rays, a line down
-    under each box): players, other vehicles and props do not stop it yet. The assist flies by the
+  - THE FENCE (h9_heli_fence 1): it is held inside the players' clip round the map, 270 units short of it. The
+    server finds the clip as the helicopter spawns (a body traced four ways out at the ceiling's height) and sends
+    it in H9HeliSt, so the pilot's client flies the same. It may fly toward the fence at 0.6 of the room left a
+    second at most, so it slows from about 1,700 units off and stops there; past it, it is brought back. The pilot
+    is told once in 5 s: "The edge of the battlefield: turn back".
+  - MEN (the server's alone; they do not stop it): the turning rotor does 200 to a man it touches (a man stands
+    upright under the disc of one on level ground; a rise, a slope or a nose down brings it to him), the hull
+    coming down or flying into him does what a ground vehicle of its mass does at that speed; each at most once in
+    0.4 s. Both throw him aside. Its own side is thrown and not hurt unless friendlyfire is on.
+  - It meets the map, its brushes, Strategy's buildings and other vehicles (three boxes along the body, four
+    rotor-tip rays, a line down under each box). The assist flies by the
     lowest of the three boxes, so that the nose or the boom over a roof is flared for as the skids are.
   Frame rate: a command longer than 16 ms is flown in equal parts, and every lag is stepped exactly, so
   20 and 250 frames a second fly the same flight within 0.3% of its length.
@@ -1546,7 +1555,7 @@ guesses.
   - THE PILOT'S CLIENT PREDICTS IT by the ground vehicles' rule (8.10.3): every command carries a tag; the
     server flies one step for each of the pilot's commands, by the command's own length; his client flies
     the same step at once; the server's word (H9HeliSt, to the pilot alone, unreliable, twenty times a
-    second in flight and five at rest: 62 bytes) says what it had after a tagged command; where that is
+    second in flight and five at rest: 70 bytes) says what it had after a tagged command; where that is
     not what the client had, the later commands are flown again from the server's body and the difference
     is eased out of what is drawn over a tenth of a second. cl_h9_veh_predict 0 turns it off.
   - THE LOOK. The nose follows the view, so each command also carries the view's yaw as a whole number
@@ -1561,7 +1570,7 @@ guesses.
 
 8.11.5 What it costs (measured: heli_test measure, and delta.lst's widths)
   Bandwidth, each helicopter in flight:
-    to its pilot        H9HeliSt, 1.3 kB a second; his commands carry 34 bits more (0.4 kB a second up
+    to its pilot        H9HeliSt, 1.5 kB a second; his commands carry 34 bits more (0.4 kB a second up
                         at 100 commands a second)
     to each client      that has it in view: 21 bytes an update while it moves (13 + 4 bits of header, a
                         bit for each of delta.lst's 53 fields, 3 x 19 bits of place, 3 x 16 of angles):
@@ -1632,11 +1641,8 @@ guesses.
      the one difference found (a roof's edge) was a fault of the model, not of the engine. The pilot's
      prediction has run only in the test; the feel (the camera, the rates, the sounds) needs the owner's
      hands on it, and the numbers of the Spec are there to be tuned.
-  2. It passes through players, vehicles and props. Needed before a match: rotor and hull against
-     vehicles and buildings (the server's traces can take them; the client must then be corrected, as a
-     ram is), and what a rotor does to a man under it.
-  3. The map's fence: a helicopter must be turned back at the players' clip (a soft wall in the Spec's
-     Env, like the ceiling), or it leaves the map and pins at 32,768.
+  2. DONE: vehicles and buildings (mp.dll changes 140 and 146), men under it (8.11.2).
+  3. DONE: the map's fence (8.11.2).
   4. PVS reach (8.11.5), and with it the anti-air balance: bullets do half, there is no missile yet.
   5. A sped-up or stalled pilot: handled as for a driver (the command budget; with no commands for half
      a second it holds itself), but a pilot who disconnects in the air leaves an engine-out landing for
@@ -2470,7 +2476,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     screen's edge pans too (cl_h9_st_cam_edge 1); Shift pans faster; cl_h9_st_cam_speed scales it. The
     wheel zooms (800 to 14000). The camera's middle is held inside the map's box and its eye under the
     map's top; the middle's height follows the ground under it. Space goes back to the truck.
-  * The haze is thinned (four times as far, 15.2's fair haze) while the view is up.
+  * The view is clear: no map haze, no storm fog, no view distance fog and no rain, snow or sand in the air
+    while it is up (the renderer draws as far as the server's sv_zmax); the snow and puddles on the ground
+    stay. Whom he may see is st_fog_strict's, not the weather's.
   * The cursor is free (the same cursor H9's windows and menus use). The gun, health and ammo of TS's HUD
     are hidden; the server's menus (build, research, raze) still come up over the view and take their
     number keys and clicks.
@@ -2701,7 +2709,18 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   H9 game st_menu's window stands for them), st_factory 5, st_build 2, st_units 1 (text menus a game without the Strategy window gets),
   ts_matchmode 3, ts_rtv 1, mapchooser 1, AMX Mod X's own admin menus (plmenu 5, mapsmenu 5, pluginmenu 4, adminvote 4, menufront 2,
   cmdmenu 2, statscfg 1, pausecfg 1, multilingual 1) and three of Apollo RP's (idle on Strategy maps). They are windows, not text
-  popups; the H9 VGUI draws a menu as a panel where the plugin sends its twin (docs\H9_VGUI.txt). Not converted here.
+  popups; the H9 VGUI draws a menu as a panel where the plugin sends its twin (docs\H9_VGUI.txt), on a Strategy map in Strategy's look
+  (client.dll h9_panel_v2.h). The check of 15.10c fails on a text menu of Strategy's own that a game with the window could get.
+
+15.10f The respawn screen, the vote strip and the wave count (st_loadout, ts_strategy; client.dll h9_respawn_v2.h, h9_vote_v2.h, h9_force_v2.h)
+  For a game with cl_h9_st_ui 1 (userinfo _h9stn 2); any other game keeps the window's tabs, the text menus and the spectator notice.
+  * DEAD: who killed you and with what, the seconds to the side's next wave (the bar runs over st_respawn_wave) and how many wait
+    ("7 waiting", never their names), a card for each spawn point (1 the one nearest the front, then up to 8; a closed one says why) and
+    your kit. H9StNote op 7 (the state) and op 8 (the points), once a second; a pick is st_spawn_at <handle>.
+  * WATCHING: one strip at the bottom: whom you watch, the camera, the keys.
+  * A VOTE (commander or mutiny) is a strip under the zones, answered with F1 to F4; no window opens. H9StNote op 9 once a second;
+    the answers are st_vote_for <user id> (0 the AI commander), st_volunteer and st_mutiny_say <1|2>.
+  * THE COMMANDER's top-down view has the FORCE WAVE button (11.3b), key G, with its price and cooldown.
 
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the

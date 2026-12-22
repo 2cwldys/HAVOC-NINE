@@ -550,7 +550,6 @@ static void CheckGates()
 	CHECK(!RadarWanted(1, m, true) && !MarkersWanted(1, m, true));
 	// the fair haze: a Strategy map's fog whatever gl_fog says; elsewhere gl_fog 0 still turns it off; never without the map's fog or the hardware renderer
 	CHECK(MapFogOn(true, true, 0, true) && !MapFogOn(true, true, 0, false) && MapFogOn(true, true, 1, false) && !MapFogOn(false, true, 1, true) && !MapFogOn(true, false, 1, true));
-	CHECK(TOPDOWN_FOG > 1.0f);
 }
 
 // ---- the sample scene -------------------------------------------------------------------------------------------------------------

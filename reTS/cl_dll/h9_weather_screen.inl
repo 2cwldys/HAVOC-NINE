@@ -52,7 +52,7 @@ float ScreenLevel() { return s_cvScreen != nullptr ? Clamp(s_cvScreen->value, 0.
 // The camera is where the weather lands on it: out under the sky, not under water, not a spectator's map.
 bool ScreenOut()
 {
-	if (ScreenLevel() < 0.5f || Hidden() || s_wet)
+	if (ScreenLevel() < 0.5f || Hidden() || FromAbove() || s_wet)
 		return false;
 	return s_field.Falls(s_eye);
 }

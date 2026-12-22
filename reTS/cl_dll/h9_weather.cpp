@@ -27,6 +27,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "pmtrace.h"
 #include "ref_params.h"
 #include "Exports.h"
+#include "parsemsg.h" // H9Blast
 #include "ms/ms_charsel.h"
 
 #include "h9_chatbubble.h" // H9_IsCloaked
@@ -42,6 +43,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "h9_screencopy.h"
 #include "h9_implantfx.h" // H9ImplantFx_SoundSlow
 #include "h9_weather_sky.h"
+#include "h9_strategy_hud.h" // H9Strategy_TopDown
 #include "ms/eventlog.h" // MSEventLog_Line
 
 #include <ctype.h>
@@ -1073,11 +1075,15 @@ void DrawPuffs()
 }
 
 #include "h9_weather_ground.inl"
+#include "h9_weather_blast.inl"
 #include "h9_weather_sand.inl"
 #include "h9_weather_body.inl"
 #include "h9_weather_glass.inl"
 
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
+// Strategy's commander looks down from the sky: nothing of the weather between him and the ground; what lies on it stays
+bool FromAbove() { return H9Strategy_TopDown(); }
+
 bool Hidden() { return !s_have || !s_sky || MSCharSel_IsUp() || g_iUser1 >= 5; }
 
 #include "h9_weather_screen.inl"
@@ -1151,6 +1157,18 @@ void Tell(const Message& was, const Message& is)
 	}
 }
 
+// H9Blast: coord x, y, z of the ground under the muzzle, byte the gun's heading (x 360 / 256), byte the strength (hundredths)
+int MsgFunc_H9Blast(const char* name, int size, void* buf)
+{
+	BEGIN_READ(buf, size);
+	V3 at;
+	at.x = READ_COORD(), at.y = READ_COORD(), at.z = READ_COORD();
+	const int yaw = READ_BYTE(), strength = READ_BYTE();
+	if (READ_OK() && strength > 0)
+		GroundBlast(at, yaw * 6.2831853f / 256.0f, strength / 100.0f);
+	return 1;
+}
+
 int MsgFunc_H9Weather(const char* name, int size, void* buf)
 {
 	if (size < MSG_BYTES)
@@ -1189,6 +1207,7 @@ void H9Weather_Init()
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
 	CVAR_CREATE("_h9wx", "1", 0); // the server sends H9Weather only to a game that says it knows it
 	gEngfuncs.pfnHookUserMsg("H9Weather", MsgFunc_H9Weather);
+	gEngfuncs.pfnHookUserMsg("H9Blast", MsgFunc_H9Blast);
 	Forget();
 }
 
@@ -1311,6 +1330,8 @@ void H9Weather_FogGiven(const float color[3], float start, float end, int how)
 	s_fog.how = how;
 }
 
+void H9Weather_NoFog() { s_fog.on = false; }
+
 int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 {
 	s_fog.on = false;
@@ -1346,6 +1367,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 
 void H9Weather_DrawHud()
 {
+	if (FromAbove())
+		return;
 	DrawScreen(); // what has landed on the screen
 	const float now = gEngfuncs.GetClientTime();
 	if (s_tintAt < 0 || Hidden() || gEngfuncs.pfnFillRGBABlend == nullptr)
@@ -1363,7 +1386,7 @@ void H9Weather_DrawHud()
 
 void H9Weather_DrawClouds()
 {
-	if (Hidden())
+	if (Hidden() || FromAbove())
 		return;
 	const bool match = (s_msg.flags & F_MATCH) != 0;
 	const float haze = Clamp(s_now.fog * FogShare(s_share), 0.0f, 1.0f) * (match ? 0.4f : 0.9f);
@@ -1445,9 +1468,9 @@ void H9Weather_Draw()
 	tri->CullFace(TRI_NONE);
 	const int level = Level();
 	DrawPrints();
-	if (level > 0 && !s_wet && OthersFall())
+	if (level > 0 && !s_wet && (OthersFall() || FromAbove()))
 		DrawSplashes(); // a foot's, in a puddle
-	if (level > 0 && !s_wet && !OthersFall())
+	if (level > 0 && !s_wet && !OthersFall() && !FromAbove())
 	{
 		const float most = (s_msg.flags & F_MATCH) ? MATCH_SNOW : 1.0f;
 		DrawFurthest(SPR_RAIN, s_rainT * RAIN_FAR.speed, s_now.rain, FURTHEST_RAIN_ALPHA * RainBright() * RainSheets(s_now.rain, (s_msg.flags & F_MATCH) != 0), level);

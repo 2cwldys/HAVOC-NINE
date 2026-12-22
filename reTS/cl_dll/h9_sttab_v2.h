@@ -390,20 +390,6 @@ struct Painter
 		ui.Rect((float)b.x, (float)b.y, (float)b.w, (float)b.h, VOIDC, 235);
 		if (mapHook)
 			mapHook(mapUser, b.x, b.y, b.w, b.h);
-		for (int i = 1; i < 8; i++)
-		{
-			ui.Rect(b.x + b.w * i / 8.0f, (float)b.y, 1, (float)b.h, PURPLE, 26);
-			ui.Rect((float)b.x, b.y + b.h * i / 8.0f, (float)b.w, 1, PURPLE, 26);
-		}
-		Pt f[8];
-		const int n = k.Shape(f, (float)b.x, (float)b.y, (float)b.w, (float)b.h, 14, 14);
-		ui.Outline(f, n, ui.Hair() + 0.2f, EDGE, 255);
-		for (int i = 0; i < 8; i++)
-		{
-			char d[4];
-			snprintf(d, sizeof(d), "%d", i + 1);
-			ui.Text(b.x + b.w * (i + 0.5f) / 8.0f, b.y + ui.S(10), d, F_MONO, 14, MUTED, 255, AL_CENTRE, 0, true);
-		}
 	}
 
 	void DrawRow(int i)

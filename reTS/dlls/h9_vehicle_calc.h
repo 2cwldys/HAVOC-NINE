@@ -153,6 +153,8 @@ struct Weapon
 	int tracerEvery;  // a tracer every this many rounds (0 none)
 	int ammo;         // a full load (8.9.4; rounds or shells), refilled at a depot or a factory's pad
 	float heat;       // heat a shot (8.9.4, 8.9.5)
+	int salvo;        // rounds that leave at one shot (the rocket pod's 4); 1 for the rest
+	bool guided;      // flies to where the gun points until it lands (the missile)
 };
 
 struct Seat
@@ -252,6 +254,8 @@ inline Weapon Wpn(const char* name, int kind, int on, V3 muzzle, float damage, f
 	// 8.9.4's load and heat by kind: an MG 300 rounds, 0.4 a round; a cannon 30 shells, 18; the artillery gun 20, 20 (a row may change them)
 	w.ammo = kind == WPN_MG ? 300 : (kind == WPN_ARTY ? 20 : 30);
 	w.heat = kind == WPN_MG ? 0.4f : (kind == WPN_ARTY ? 20.0f : 18.0f);
+	w.salvo = 1;
+	w.guided = false;
 	return w;
 }
 
@@ -765,6 +769,142 @@ inline const Type& TypeOf(int type)
 {
 	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
+}
+
+// ---- a design's weapons (8.9.4) --------------------------------------------------------------------------------------------------
+
+// The designer's weapons, numbered as st_factory.inc's ST_WP_*.
+enum
+{
+	WP_NONE,
+	WP_MG,
+	WP_HMG,
+	WP_GL,
+	WP_LCANNON,
+	WP_CANNON,
+	WP_MISSILE,
+	WP_ROCKETS,
+	WP_ARTY,
+	WP_COUNT
+};
+const int MOUNT_SLOTS = 3, MOUNT_OWN = 255; // MOUNT_OWN: the slot is not the design's to fill, the type's own gun stays (a tank's pintle MG)
+
+// Where a design's weapon slot sits on a type: the turret's guns (ON_GUN), or a seat's own.
+struct Mount
+{
+	int on;
+	V3 muzzle;
+	int seat;                 // the seat that fires it; -1: whoever lays the turret
+	float pitchMin, pitchMax; // a seat's own gun's limits
+};
+inline bool MountOf(int type, int slot, Mount& m)
+{
+	m = Mount();
+	m.seat = -1;
+	m.on = ON_GUN;
+	const Type& t = TypeOf(type);
+	if (type == TYPE_TANK && slot >= 0 && slot < 3)
+	{
+		m.muzzle = t.weapons[slot].muzzle;
+		if (slot == 2)
+			m.on = ON_TURRET, m.seat = 2, m.pitchMin = t.seats[2].pitchMin, m.pitchMax = t.seats[2].pitchMax;
+		return true;
+	}
+	if (type == TYPE_APC && slot >= 0 && slot < 2)
+	{
+		m.muzzle = slot == 0 ? t.weapons[0].muzzle : Make(62, 12, 108); // the second beside the turret's gun
+		return true;
+	}
+	if (type == TYPE_ARTY && slot >= 0 && slot < 2)
+	{
+		m.muzzle = t.weapons[0].muzzle;
+		if (slot == 1) // on the cab's roof, the driver's
+			m.on = ON_HULL, m.muzzle = Make(124, 24, 108), m.seat = 0, m.pitchMin = -8, m.pitchMax = 40;
+		return true;
+	}
+	if ((type == TYPE_BUGGY || type == TYPE_TRUCK) && slot == 0)
+	{
+		m.muzzle = t.weapons[0].muzzle;
+		return true;
+	}
+	return false;
+}
+
+inline Weapon DesignWeapon(int wp, int on, V3 at)
+{
+	Weapon w;
+	switch (wp)
+	{
+	case WP_HMG:
+		w = Wpn("Heavy MG", WPN_MG, on, at, 60, 0, 1.0f / 6.0f, 0.012f, 0, 0, 2);
+		w.ammo = 200, w.heat = 1.5f;
+		break;
+	case WP_GL:
+		w = Wpn("Grenade Launcher", WPN_CANNON, on, at, 110, 250, 1.0f, 0.01f, 1600, 0.9f, 0);
+		w.ammo = 30, w.heat = 6;
+		break;
+	case WP_LCANNON:
+		w = Wpn("Light Cannon", WPN_CANNON, on, at, 200, 120, 2.0f, 0, 4500, 0.25f, 0);
+		w.ammo = 40, w.heat = 10;
+		break;
+	case WP_CANNON:
+		w = Wpn("Cannon", WPN_CANNON, on, at, 350, 200, 3.0f, 0, 4500, 0.25f, 0);
+		break;
+	case WP_MISSILE:
+		w = Wpn("Missile Launcher", WPN_CANNON, on, at, 400, 160, 5.0f, 0, 1700, 0, 0);
+		w.ammo = 10, w.heat = 25, w.guided = true;
+		break;
+	case WP_ROCKETS:
+		w = Wpn("Rocket Pod", WPN_CANNON, on, at, 150, 200, 6.0f, 0.02f, 2400, 0.08f, 0);
+		w.ammo = 24, w.heat = 30, w.salvo = 4;
+		break;
+	case WP_ARTY:
+		w = Wpn("Howitzer", WPN_ARTY, on, at, 300, 400, 6.0f, 0, 0, 0.5f, 0);
+		break;
+	default:
+		w = Wpn("MG", WPN_MG, on, at, 33, 0, 1.0f / 9.0f, 0.018f, 0, 0, 3);
+		break;
+	}
+	return w;
+}
+
+// A type's row with a design's weapons in its slots, in the slots' order; an empty slot has no gun. False (t is the plain row): the type has
+// no slots. The artillery keeps its howitzer at 0, which its laying reads; with that slot empty nobody fires it.
+inline bool MountWeapons(Type& t, int type, const int w[MOUNT_SLOTS])
+{
+	const Type& row = TypeOf(type);
+	t = row;
+	Mount m;
+	if (!MountOf(type, 0, m))
+		return false;
+	t.nWeapons = 0;
+	for (int i = 0; i < t.nSeats; i++)
+		t.seats[i].weapon = -1;
+	for (int s = 0; s < MOUNT_SLOTS && t.nWeapons < MAX_VEH_WEAPONS; s++)
+	{
+		if (!MountOf(type, s, m))
+			continue;
+		const bool own = w[s] == MOUNT_OWN;
+		if (!own && (w[s] <= WP_NONE || w[s] >= WP_COUNT))
+		{
+			if (type == TYPE_ARTY && s == 0)
+			{
+				t.weapons[t.nWeapons] = row.weapons[0];
+				t.weapons[t.nWeapons++].on = ON_HULL;
+			}
+			continue;
+		}
+		if (own && s >= row.nWeapons)
+			continue;
+		t.weapons[t.nWeapons] = own ? row.weapons[s] : DesignWeapon(w[s], m.on, m.muzzle);
+		if (m.seat >= 0)
+		{
+			t.seats[m.seat].weapon = t.nWeapons;
+			t.seats[m.seat].pitchMin = m.pitchMin, t.seats[m.seat].pitchMax = m.pitchMax;
+		}
+		t.nWeapons++;
+	}
+	return true;
 }
 
 // The type a classname names (h9_veh_tank ..), TYPE_NONE for none.

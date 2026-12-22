@@ -50,6 +50,8 @@
 #include "h9_arpinv.h" // H9 ARP inventory: the cursor while its window is up, its keys
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
 #include "h9_sthud.h" // H9StHud_VoteKey
+#include "h9_fullmap.h"
+#include "h9_vehdes.h"
 #include "h9_respawn.h"
 #include "h9_teamsel.h" // H9: the team select window
 #include "h9_sttab.h"  // H9 Strategy tablet: its keys
@@ -1703,6 +1705,8 @@ void TeamFortressViewport::UpdateCursorState()
 	// original lets you click entries, FUN_10038360; cont.69l). A free cursor lets the player click.
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
 		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor() || // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
+		H9FullMap_IsUp() || // H9 Strategy: the full-screen map (h9_fullmap.cpp)
+		H9VehDes_IsUp() || // H9 Strategy: the vehicle designer (h9_vehdes.cpp)
 		H9Respawn_IsUp() || // H9 Strategy: a dead player's spawn cards (h9_respawn.cpp)
 		H9Commander_IsUp()) // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
 	{
@@ -1876,8 +1880,16 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 	if (H9ArpCtx_KeyInput(down, keynum))
 		return false;
 
+	// H9 Strategy: the vehicle designer has every key while it is up, the console's apart (h9_vehdes.cpp).
+	if (H9VehDes_KeyInput(down, keynum))
+		return false;
+
 	// H9 Strategy: the Strategy menu has ESC, the digits, Tab, the arrows, Enter, the wheel and its own key while it is up (h9_sttab.cpp).
 	if (!H9TeamSel_IsUp() && H9StTab_KeyInput(down, keynum, pszCurrentBinding)) // the team select window stands over it
+		return false;
+
+	// H9 Strategy: N opens the full-screen map; while it is up its few keys, the rest stay the game's (h9_fullmap.cpp)
+	if (H9FullMap_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 Strategy: F1 to F4 answer the vote strip (h9_vote_v2.h)

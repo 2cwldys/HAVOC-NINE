@@ -5,6 +5,7 @@
 #include "../h9_board_v2.h"
 
 #include <stdlib.h>
+#include <map>
 #include <set>
 #include <string>
 
@@ -17,6 +18,128 @@ static int s_failed = 0;
 		if (!(x) && s_failed++ < 20) \
 			printf("FAILED line %d: %s\n", __LINE__, #x); \
 	} while (0)
+
+// The game's own pictures for the preview, from a ts folder (the environment's H9_TS): the level badges, the class icons and the signs. The
+// players' pictures are plain portraits made here.
+struct Pics
+{
+	RasterGfx& g;
+	std::string ts;
+	struct Px
+	{
+		int w = 0, h = 0;
+		std::vector<unsigned char> rgba;
+	};
+	std::map<int, Px> src;
+	std::map<std::pair<int, int>, int> tex;
+
+	static std::vector<unsigned char> Read(const std::string& path)
+	{
+		std::vector<unsigned char> d;
+		if (FILE* f = fopen(path.c_str(), "rb"))
+		{
+			unsigned char b[4096];
+			for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;)
+				d.insert(d.end(), b, b + n);
+			fclose(f);
+		}
+		return d;
+	}
+	static Px Tga(const std::string& path)
+	{
+		Px p;
+		const std::vector<unsigned char> d = Read(path);
+		if (d.size() < 18 || d[16] != 32 || (d[2] != 2 && d[2] != 10))
+			return p;
+		p.w = d[12] | d[13] << 8, p.h = d[14] | d[15] << 8;
+		p.rgba.assign((size_t)p.w * p.h * 4, 0);
+		size_t at = 18 + d[0], n = 0;
+		const size_t all = (size_t)p.w * p.h;
+		auto put = [&](size_t from) {
+			const size_t x = n % p.w, y = (d[17] & 0x20) ? n / p.w : p.h - 1 - n / p.w;
+			unsigned char* o = &p.rgba[(y * p.w + x) * 4];
+			o[0] = d[from + 2], o[1] = d[from + 1], o[2] = d[from], o[3] = d[from + 3];
+			n++;
+		};
+		while (n < all && at < d.size())
+		{
+			size_t run = all;
+			bool rle = false;
+			if (d[2] == 10)
+				rle = (d[at] & 0x80) != 0, run = (d[at] & 0x7f) + 1, at++;
+			for (size_t i = 0; i < run && n < all && at + 4 <= d.size(); i++)
+			{
+				put(at);
+				at += rle ? 0 : 4;
+			}
+			at += rle ? 4 : 0;
+		}
+		return p;
+	}
+	void Classes()
+	{
+		const std::vector<unsigned char> d = Read(ts + "/sprites/tsm_class.spr");
+		if (d.size() < 42)
+			return;
+		const int frames = d[28], colors = d[40] | d[41] << 8;
+		size_t at = 42 + colors * 3;
+		for (int f = 0; f < frames && at + 20 <= d.size(); f++)
+		{
+			Px p;
+			p.w = d[at + 12] | d[at + 13] << 8, p.h = d[at + 16] | d[at + 17] << 8;
+			at += 20;
+			if (at + (size_t)p.w * p.h > d.size())
+				return;
+			for (int i = 0; i < p.w * p.h; i++)
+			{
+				const int c = d[at + i];
+				const unsigned char* q = &d[42 + c * 3];
+				p.rgba.insert(p.rgba.end(), {q[0], q[1], q[2], (unsigned char)(c == 255 ? 0 : 255)});
+			}
+			at += (size_t)p.w * p.h;
+			src[IMG_CLASS * 1000 + f + 1] = p;
+		}
+	}
+	static Px Portrait(int id)
+	{
+		Px p;
+		p.w = p.h = 64;
+		const int r = 60 + id * 53 % 150, g = 60 + id * 97 % 150, b = 60 + id * 31 % 150;
+		for (int y = 0; y < 64; y++)
+			for (int x = 0; x < 64; x++)
+			{
+				const int dx = x - 32, dy = y - 25, sy = y - 66;
+				const bool man = dx * dx + dy * dy < 150 || dx * dx * 2 + sy * sy * 2 < 1300;
+				p.rgba.insert(p.rgba.end(), {(unsigned char)(man ? 235 : r), (unsigned char)(man ? 215 : g), (unsigned char)(man ? 190 : b), 255});
+			}
+		return p;
+	}
+	int Get(int kind, int id, int size)
+	{
+		const int key = kind * 1000 + id;
+		if (!src.count(key))
+		{
+			static const char* const sign[5] = {"", "h9_link", "h9_unlink", "h9_medal", "h9_helmet"};
+			src[key] = kind == IMG_LEVEL ? Tga(ts + "/gfx/vgui/h9_levels/lv-" + std::to_string(id) + ".tga")
+				: kind == IMG_BOT		 ? Tga(ts + "/gfx/vgui/h9_bot.tga")
+				: kind == IMG_LINK		 ? Tga(ts + "/gfx/vgui/" + sign[id < 0 || id > 4 ? 0 : id] + ".tga")
+				: kind == IMG_PICTURE	 ? Portrait(id)
+										 : Px();
+		}
+		const Px& p = src[key];
+		if (p.rgba.empty())
+			return 0;
+		int& t = tex[{key, size}];
+		if (!t)
+		{
+			std::vector<unsigned char> cell;
+			Shrink(p.rgba.data(), p.w, p.h, size, cell);
+			t = g.Upload("", size, size, cell.data());
+		}
+		return t;
+	}
+	static int Image(void* ctx, int kind, int id, int size) { return ((Pics*)ctx)->Get(kind, id, size); }
+};
 
 static void Fill(Side& d, int team, int n, int bots, int first, int me, bool commander)
 {
@@ -31,16 +154,18 @@ static void Fill(Side& d, int team, int n, int bots, int first, int me, bool com
 		const int h = (i * 7919 + team * 104729) & 0x7fffffff;
 		r.slot = first + i, r.bot = i % 4 == 3 && bots-- > 0;
 		if (r.bot)
-			snprintf(r.name, sizeof(r.name), "Enforcer %d", i);
+			snprintf(r.name, sizeof(r.name), "%s %d", team == 1 ? "Enforcer" : "Insurgent", i);
 		else
 			snprintf(r.name, sizeof(r.name), "%s", who[h % 16]);
 		r.score = 230 - i * 3 > 0 ? 230 - i * 3 : 0, r.kills = h % 19, r.deaths = h % 16, r.assists = h % 12, r.ping = 18 + h % 160;
 		r.cls = 1 + h % 8, r.level = r.bot || h % 5 == 0 ? -1 : h % 100, r.link = r.bot ? 0 : 1 + h % 2;
 		r.me = i == me, r.dead = h % 6 == 1 && !r.me, r.commander = commander && i == 0, r.talking = i == 4, r.killer = team == 2 && i == 2, r.muted = i == 6;
 		if (r.me)
-			snprintf(r.name, sizeof(r.name), "H9Capture");
+			snprintf(r.name, sizeof(r.name), "H9Capture"), r.level = 42;
 		if (r.dead)
 			snprintf(r.tag, sizeof(r.tag), "DEAD"), r.tagKind = TAG_DEAD;
+		else if (h % 7 == 3)
+			snprintf(r.tag, sizeof(r.tag), "WAIT"), r.tagKind = TAG_WAIT, r.dead = true;
 		else if (h % 9 == 0)
 			snprintf(r.tag, sizeof(r.tag), "3K"), r.tagKind = TAG_GOOD;
 		d.rows.push_back(r);
@@ -126,14 +251,17 @@ int main(int argc, char** argv)
 		cmdui::Ui ui(g);
 		ui.Begin(1.0f);
 		Model m;
-		Fill(m.side[0], 1, s[0], s[0] / 4, 1, s[0] * 2 / 3, true);
+		Fill(m.side[0], 1, s[0], s[0] / 4, 1, s[0] == 32 ? 0 : s[0] * 2 / 3, true); // 32: he commands
 		Fill(m.side[1], 2, s[1], s[1] / 4, 1 + s[0], -1, true);
 		snprintf(m.where, sizeof(m.where), "HAVOC 9 Strategy  /  h9_st_rustwater  /  %d of 128", s[0] + s[1]);
 		snprintf(m.spectators, sizeof(m.spectators), "Lindqvist, Osei, Tamsin");
 		m.numSpectators = 3;
 		const Layout L = Build(ui, m, ui.S(90));
 		std::vector<Hit> hits;
-		Painter(ui, nullptr, nullptr, &hits).Draw(m, L);
+		const char* ts = getenv("H9_TS");
+		Pics pics = {g, ts ? ts : ""};
+		pics.Classes();
+		Painter(ui, ts ? Pics::Image : nullptr, &pics, &hits).Draw(m, L);
 		printf("%d v %d at %dx%d: %d + %d columns of %.0f px, %d rows of %.0f px, scrolls %d, %d rows drawn\n", s[0], s[1], W, H, L.cols[0], L.cols[1], L.colW, L.rowsShown, L.rowH, L.scrollMax,
 			(int)hits.size());
 		char name[64];

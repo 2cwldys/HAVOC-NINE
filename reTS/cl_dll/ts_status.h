@@ -28,6 +28,7 @@
 class CHudTSStatus : public CHudBase
 {
 public:
+	int Armor() const { return m_iArmor; }
 	bool Init() override;
 	bool VidInit() override;
 	bool Draw(float flTime) override;

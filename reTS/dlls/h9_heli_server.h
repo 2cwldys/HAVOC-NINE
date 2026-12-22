@@ -18,6 +18,8 @@ int g_iH9HeliStMsg = 0; // H9HeliSt: the pilot's helicopter as the server has it
 
 static cvar_t h9_heli_ceiling = {"h9_heli_ceiling", "0", FCVAR_SERVER}; // the height (z) above which a helicopter's lift thins; 0: 1,300 under the sky over where it spawned
 
+static cvar_t h9_heli_fence = {"h9_heli_fence", "1", FCVAR_SERVER}; // 1: a helicopter is held inside the players' clip round the map; 0: not
+
 static int s_heliLook[256]; // each player's look as his command starts (H9Heli_CmdStart)
 static int s_heliLast = 0;  // the helicopter h9_heli_spawn last made ("last" to h9_heli_fly and h9_heli_demo)
 
@@ -31,6 +33,7 @@ static void H9Heli_CmdState();
 static void H9Heli_Init()
 {
 	CVAR_REGISTER(&h9_heli_ceiling);
+	CVAR_REGISTER(&h9_heli_fence);
 	g_engfuncs.pfnAddServerCommand("h9_heli_spawn", H9Heli_CmdSpawn);
 	g_engfuncs.pfnAddServerCommand("h9_heli_fly", H9Heli_CmdFly);
 	g_engfuncs.pfnAddServerCommand("h9_heli_demo", H9Heli_CmdDemo);
@@ -104,6 +107,8 @@ h9heli::Env CH9Vehicle::AirEnv()
 		if (Crew(i))
 			aboard++;
 	env.load = T().nSeats > 1 ? Clamp((aboard - 1) / (float)(T().nSeats - 1), 0, 1) : 0;
+	for (int i = 0; i < 4 && h9_heli_fence.value != 0; i++)
+		env.fence[i] = m_air.fence[i];
 	return h9heli::EnvOnWire(env);
 }
 
@@ -140,7 +145,80 @@ void CH9Vehicle::AirSpawn()
 	m_air.ceiling = up.vecEndPos.z - 1300; // full collective holds a hover two thirds up the fade (1,000), under the rotor's height
 	if (m_air.ceiling < pev->origin.z + 400)
 		m_air.ceiling = pev->origin.z + 400;
+	AirFence();
 	AirHold();
+}
+
+// The players' clip round the map, found from over it: four ways out at the ceiling's height, where nothing built stands, to the first
+// thing a body meets there (the clip, else the sky). Its body and rotor stay inside.
+void CH9Vehicle::AirFence()
+{
+	const float room = h9heli::SpecOf().rotorRadius + 40;
+	const Vector from(pev->origin.x, pev->origin.y, m_air.ceiling);
+	static const float way[4][2] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
+	for (int i = 0; i < 4; i++)
+	{
+		const float here = i % 2 ? from.y : from.x, sign = i < 2 ? -1.0f : 1.0f;
+		m_air.fence[i] = sign * h9heli::FENCE_NONE;
+		TraceResult tr;
+		UTIL_TraceHull(from, from + Vector(way[i][0], way[i][1], 0) * 65536, ignore_monsters, large_hull, edict(), &tr);
+		if (tr.fStartSolid || tr.flFraction >= 1)
+			continue;
+		const float end = (i % 2 ? tr.vecEndPos.y : tr.vecEndPos.x) - sign * (room - 32);
+		if ((end - here) * sign > 512) // something nearer is no fence of the map's
+			m_air.fence[i] = end;
+	}
+}
+
+// Men it meets: the turning rotor strikes them, the hull coming down or flying into them crushes them as a ground vehicle does; both throw
+// them aside, which is all its own side gets without friendly fire. The server's alone: they do not stop it.
+void CH9Vehicle::AirMen()
+{
+	const float now = gpGlobals->time;
+	if (now < m_air.menAt + 0.05f && now >= m_air.menAt)
+		return;
+	m_air.menAt = now;
+	const h9heli::Spec& s = h9heli::SpecOf();
+	const h9heli::Body& b = m_air.b;
+	const float speed = h9heli::Len(b.vel);
+	if (speed < 40 && b.rotor < 0.3f)
+		return;
+	CBasePlayer* pPilot = Crew(DriverSeat(T()));
+	entvars_t* pevBy = pPilot ? pPilot->pev : pev;
+	CBaseEntity* pEntity = NULL;
+	while ((pEntity = UTIL_FindEntityInSphere(pEntity, V(b.origin) + Vector(0, 0, 70), s.rotorRadius + 60)) != NULL)
+	{
+		if (pEntity == this || pEntity->pev->solid == SOLID_NOT || !pEntity->IsAlive() || (!pEntity->IsPlayer() && !(pEntity->pev->flags & FL_MONSTER)))
+			continue;
+		const int what = h9heli::Touches(s, b, W(pEntity->pev->absmin + Vector(pEntity->pev->size.x / 2, pEntity->pev->size.y / 2, 0)), pEntity->pev->size.z);
+		if (!what || (what == 1 && speed < 40))
+			continue;
+		const bool friendly = pEntity->IsPlayer() && pev->team && pEntity->pev->team == pev->team && friendlyfire.value == 0;
+		const float damage = friendly ? 0 : (what == 2 ? 200.0f * b.rotor : CrushDamage(speed, T().mass));
+		int slot = -1, oldest = 0; // once per H9VEH_CRUSH_GAP a man
+		for (int i = 0; i < 8; i++)
+		{
+			if (m_iCrushEnt[i] == pEntity->entindex())
+				slot = i;
+			if (m_flCrushAt[i] < m_flCrushAt[oldest])
+				oldest = i;
+		}
+		if (damage > 0 && (slot < 0 || now >= m_flCrushAt[slot] + H9VEH_CRUSH_GAP))
+		{
+			slot = slot < 0 ? oldest : slot;
+			m_iCrushEnt[slot] = pEntity->entindex();
+			m_flCrushAt[slot] = now;
+			pEntity->TakeDamage(pev, pevBy, damage, DMG_CRUSH);
+		}
+		if (pEntity->IsPlayer() && pEntity->IsAlive())
+		{
+			Vector away = pEntity->pev->origin - V(b.origin);
+			away.z = 0;
+			away = away.Length() > 1 ? away.Normalize() : gpGlobals->v_right;
+			pEntity->pev->velocity = away * 220.0f + Vector(b.vel.x, b.vel.y, 0) + Vector(0, 0, what == 2 ? 0.0f : 60.0f);
+			pEntity->pev->flags &= ~FL_ONGROUND;
+		}
+	}
 }
 
 // One step of the flight: a command of the pilot's (`player` his index: his keys and his look), or the think's with none (0: with a
@@ -169,6 +247,12 @@ void CH9Vehicle::AirStep(int player, float dt)
 		m_air.steps++;
 	}
 	AirHold();
+	if (ev.fenced && pilot && gpGlobals->time >= m_air.fenceTold + 5)
+	{
+		m_air.fenceTold = gpGlobals->time;
+		ClientPrint(Crew(DriverSeat(T()))->pev, HUD_PRINTCENTER, "The edge of the battlefield: turn back");
+	}
+	AirMen();
 	bool fatal = false;
 	m_air.hurt += h9heli::DamageOf(s, ev, fatal);
 	const float now = gpGlobals->time;
@@ -214,6 +298,8 @@ void CH9Vehicle::AirSendState()
 	}
 	WRITE_SHORT(w.ceiling);
 	WRITE_BYTE(w.load);
+	for (int f : w.fence)
+		WRITE_SHORT(f);
 	MESSAGE_END();
 }
 

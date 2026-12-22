@@ -11,6 +11,9 @@
 #include "h9_sthud.h"
 #include "h9_sthud_v2.h"
 #include "h9_vote_v2.h"
+#include "h9_fullmap.h"
+#include "h9_force_v2.h"
+#include "h9_respawn.h"        // H9Respawn_IsUp: it has the wave's clock itself
 #include "h9_vehicle_view.h"   // H9Veh_InSeat
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
@@ -25,15 +28,24 @@ float s_flShown = -1.0f; // when the objective cluster was last drawn
 int s_x, s_y, s_w, s_h;
 h9vote::Vote s_vote; // his side's vote, once a second while one stands
 float s_flVoteShown = -1.0f;
+h9force::State s_force; // his FORCE WAVE, while he commands
+h9force::Box s_forceBox;
+float s_flForceShown = -1.0f;
+float s_clusterEnd;      // the objective cluster's lower edge
 int s_voteBottom;
 
+// the scoreboard or the full map covers the screen
+bool Board()
+{
+	return (gViewPort && gViewPort->IsScoreBoardVisible()) || H9FullMap_IsUp();
+}
 bool Since(float at)
 {
 	return at >= 0.0f && gHUD.m_flTime >= at && gHUD.m_flTime - at < 0.25f;
 }
 void DrawVote(float y)
 {
-	if (!H9StHud_On() || !s_vote.Shown(gHUD.m_flTime) || (gViewPort && gViewPort->IsScoreBoardVisible()))
+	if (!H9StHud_On() || !s_vote.Shown(gHUD.m_flTime) || Board())
 		return;
 	s_voteBottom = (int)h9vote::Painter(H9CmdUi_Frame()).Draw(s_vote, gHUD.m_flTime, y);
 	s_flVoteShown = gHUD.m_flTime;
@@ -84,6 +96,11 @@ bool H9StHud_On()
 	return H9CmdUi_On() && H9Strategy_Active();
 }
 
+bool H9StHud_UnderBoard()
+{
+	return H9CmdUi_On() && Board();
+}
+
 void H9StHud_MapName(char* out, size_t cap)
 {
 	const char* level = gEngfuncs.pfnGetLevelName();
@@ -96,6 +113,8 @@ void H9StHud_MapName(char* out, size_t cap)
 
 void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 {
+	if (Board()) // the scoreboard covers the screen
+		return;
 	const h9st::Model& m = H9Strategy_Model();
 	const h9note::Status* s = FreshStatus();
 	h9sthud::Vitals v;
@@ -123,7 +142,7 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 
 void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const char* ammo, int equipped, int active, float melee)
 {
-	if (H9Veh_InSeat()) // the vehicle's cluster stands there (h9_vehicle_view.cpp)
+	if (Board() || H9Veh_InSeat()) // the vehicle's cluster stands there (h9_vehicle_view.cpp)
 		return;
 	const s_weapon_info* wi = get_weapon_info((tsweapon_t)type);
 	h9sthud::Weapon w;
@@ -176,6 +195,8 @@ void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, 
 
 void H9StHud_Objective()
 {
+	if (Board()) // it says the sides, their zones and the map itself
+		return;
 	const h9note::Status* s = FreshStatus();
 	// before the match runs, and for one who has no side, the match bar says it all
 	if (!H9StHud_On() || !s || !s->ext || s->clock <= 0)
@@ -193,8 +214,7 @@ void H9StHud_Objective()
 	if (!wave)
 		wave = gEngfuncs.pfnGetCvarPointer("cl_h9_show_reinforce");
 	cmdui::Ui& ui = H9CmdUi_Frame();
-	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, !wave || wave->value != 0.0f, gHUD.m_flTime, 18,
-		!(gViewPort && gViewPort->IsScoreBoardVisible())); // over the scoreboard the zones and the clock alone
+	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, (!wave || wave->value != 0.0f) && !H9Respawn_IsUp(), gHUD.m_flTime, 18, true, &s_clusterEnd);
 	s_w = (int)ui.S(700);
 	s_x = (ScreenWidth - s_w) / 2;
 	s_y = 0;
@@ -229,6 +249,50 @@ bool H9StHud_VoteMsg(const void* buf, int size)
 		return false;
 	s_vote.at = gHUD.m_flTime;
 	return true;
+}
+
+bool H9StHud_ForceMsg(const void* buf, int size)
+{
+	if (!h9force::Parse(buf, size, s_force))
+		return false;
+	s_force.at = gHUD.m_flTime;
+	return true;
+}
+
+void H9StHud_ForceDraw(int mx, int my)
+{
+	if (!H9StHud_ObjectiveShown() || !s_force.have)
+		return;
+	cmdui::Ui& ui = H9CmdUi_Frame();
+	s_forceBox = h9force::Draw(ui, s_force, ScreenWidth / 2 + ui.S(178), s_clusterEnd, s_forceBox.Has(mx, my), gHUD.m_flTime);
+	s_flForceShown = gHUD.m_flTime;
+}
+
+// The first press arms it, the second within CONFIRM_SECS sends it. A refused one says why on its own face.
+bool H9StHud_ForceKey()
+{
+	if (!Since(s_flForceShown))
+		return false;
+	const float now = gHUD.m_flTime;
+	if (!s_force.ready)
+	{
+		PlaySound("common/wpn_denyselect.wav", 0.5f);
+		return true;
+	}
+	if (s_force.Armed(now))
+	{
+		s_force.armed = -1000;
+		gEngfuncs.pfnServerCmd(".forcewave\n");
+	}
+	else
+		s_force.armed = now;
+	PlaySound("common/wpn_select.wav", 0.6f);
+	return true;
+}
+
+bool H9StHud_ForceClick(int mx, int my)
+{
+	return s_forceBox.Has(mx, my) && H9StHud_ForceKey();
 }
 
 bool H9StHud_VoteKey(bool down, int keynum)

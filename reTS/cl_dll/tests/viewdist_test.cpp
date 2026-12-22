@@ -26,7 +26,6 @@ int main()
 	Check("no nearer than the floor (4096)", Near(Limit(65536, 100), MIN_OWN) && Near(MIN_OWN, 4096));
 	Check("never farther than the server: a player's 200,000 on a 60,000 server is 60,000", Near(Limit(60000 / FAR_CLIP, 200000), 60000));
 	Check("a ceiling change re-clamps: 45,000 then", Near(Limit(45000 / FAR_CLIP, 50000), 45000));
-	Check("the commander's view: 4 times as far", Near(Limit(18500, 20000, 4.0f), 80000));
 	Check("own holds when nearer", OwnHolds(18500, 20000) && !OwnHolds(18500, 40000) && !OwnHolds(18500, 0) && OwnHolds(0, 5000));
 
 	const float sky[3] = {200, 150, 100};

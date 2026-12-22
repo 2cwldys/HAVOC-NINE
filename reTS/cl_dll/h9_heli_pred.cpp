@@ -97,6 +97,8 @@ int MsgState(const char* pszName, int iSize, void* pbuf)
 		f = READ_FLOAT();
 	w.ceiling = READ_SHORT();
 	w.load = READ_BYTE();
+	for (int& f : w.fence)
+		f = READ_SHORT();
 	if (!s_bPilot || !READ_OK())
 		return 1;
 	h9heli::Body b;

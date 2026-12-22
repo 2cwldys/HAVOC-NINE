@@ -34,7 +34,11 @@ struct Veh
 	int heat = 0;
 	bool heatWarn = false, overheat = false;
 	int seat[8] = {};
+	bool armed[8] = {}; // a gun is fired from it
 	int seats = 0;
+	int threat = 0;           // 1: something is locking on to it, 2: a missile is on its way
+	float threatShare = -1;   // the lock's progress, -1 none
+	int flares = -1, flaresMax = 0; // charges left; -1: it has none
 	struct Hint { char key[12]; const char* what; } hint[5];
 	int hints = 0;
 };
@@ -85,6 +89,20 @@ struct Painter
 		ui.Text(x + ui.S(18), y + ui.S(22), t, cmdui::F_DISPLAY, 15, cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true, true, W - sw - ui.S(36));
 		if (!v.have)
 			return y;
+		float head = y;
+		if (v.threat)
+		{
+			const float th = ui.S(44);
+			const cmdui::Rgb c = v.threat > 1 ? cmdui::BAD : cmdui::WARN;
+			head = y - ui.S(10) - th;
+			kit.Slab(x, head, W, th, 10, cmdui::BG, 236, &c, 255);
+			if (v.threat == 1 || !flash)
+				kit.Slab(x, head, W, th, 10, c, v.threat > 1 ? 90 : 40);
+			ui.Icon("alert", x + ui.S(16), head + ui.S(10), ui.S(24), c);
+			ui.Text(x + ui.S(50), head + th / 2, v.threat > 1 ? "MISSILE" : "BEING LOCKED", cmdui::F_DISPLAY, 17, cmdui::TEXT, 255, cmdui::AL_LEFT, 2, true);
+			if (v.threat == 1 && v.threatShare >= 0)
+				kit.SegBar(right - ui.S(136), head + th / 2 - ui.S(4), ui.S(120), ui.S(8), v.threatShare, c, cmdui::LINE, 6, 2);
+		}
 		// the plates round the hull, its nose up
 		const float hx = x + ui.S(70), hy = y + ui.S(100), hw = ui.S(46), hh = ui.S(70);
 		cmdui::Pt p[8];
@@ -145,7 +163,17 @@ struct Painter
 		{
 			char k[4];
 			snprintf(k, sizeof(k), "%d", i + 1);
-			sx += kit.Keycap(sx, sy - ui.S(11), k, 22, v.seat[i] == SEAT_MINE ? cmdui::ST_HOT : (v.seat[i] == SEAT_TAKEN ? cmdui::ST_OFF : cmdui::ST_NORMAL), 13) + ui.S(5);
+			const float kw = kit.Keycap(sx, sy - ui.S(11), k, 22, v.seat[i] == SEAT_MINE ? cmdui::ST_HOT : (v.seat[i] == SEAT_TAKEN ? cmdui::ST_OFF : cmdui::ST_NORMAL), 13);
+			if (v.armed[i])
+				ui.Rect(sx + ui.S(4), sy + ui.S(13), kw - ui.S(8), fmaxf(2, ui.S(2)), cmdui::ORANGE, 255); // a gun is there
+			sx += kw + ui.S(5);
+		}
+		if (v.flares >= 0)
+		{
+			float fx = right - ui.S(18);
+			for (int i = v.flaresMax - 1; i >= 0; i--, fx -= ui.S(15))
+				ui.Circle(fx - ui.S(5), sy, ui.S(5), i < v.flares ? cmdui::ORANGE : cmdui::LINE, 255);
+			ui.Text(fx - ui.S(2), sy, "FLARES", cmdui::F_DISPLAY, 11, v.flares ? cmdui::MUTED : cmdui::BAD, 255, cmdui::AL_RIGHT, 2, true, false);
 		}
 		ui.Rect(x + ui.S(18), y + H - ui.S(42), W - ui.S(36), 1, cmdui::LINE, 255);
 		// the keys
@@ -160,7 +188,7 @@ struct Painter
 			ui.Text(kx, ky, v.hint[i].what, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
 			kx += ui.TextW(v.hint[i].what, cmdui::F_BODY, 19) + ui.S(14);
 		}
-		return y;
+		return head;
 	}
 
 	// The sight: the ring and its cross, and where the gun points (gx, gy) while it is still turning.

@@ -65,6 +65,29 @@ enum ImageKind
 // A picture's texture made for size x size pixels, or 0. ctx is the caller's.
 typedef int (*ImageFn)(void* ctx, int kind, int id, int size);
 
+// A picture brought to size x size: each pixel the mean of what it covers, weighed by its alpha.
+inline void Shrink(const unsigned char* src, int w, int h, int size, std::vector<unsigned char>& out)
+{
+	out.assign((size_t)size * size * 4, 0);
+	const float sx = (float)w / size, sy = (float)h / size;
+	for (int y = 0; y < size; y++)
+		for (int x = 0; x < size; x++)
+		{
+			const float x0 = x * sx, x1 = (x + 1) * sx, y0 = y * sy, y1 = (y + 1) * sy;
+			float r = 0, g = 0, b = 0, a = 0, area = 0;
+			for (int v = (int)y0; v < h && v < y1; v++)
+				for (int u = (int)x0; u < w && u < x1; u++)
+				{
+					const float k = (fminf(x1, u + 1.0f) - fmaxf(x0, (float)u)) * (fminf(y1, v + 1.0f) - fmaxf(y0, (float)v));
+					const unsigned char* p = src + (v * w + u) * 4;
+					r += p[0] * p[3] * k, g += p[1] * p[3] * k, b += p[2] * p[3] * k, a += p[3] * k, area += k;
+				}
+			unsigned char* o = &out[((size_t)y * size + x) * 4];
+			if (a > 0 && area > 0)
+				o[0] = (unsigned char)(r / a + 0.5f), o[1] = (unsigned char)(g / a + 0.5f), o[2] = (unsigned char)(b / a + 0.5f), o[3] = (unsigned char)(a / area + 0.5f);
+		}
+}
+
 struct Hit
 {
 	float x, y, w, h, picture; // picture: how far in from x a click is on the picture
@@ -178,7 +201,7 @@ struct Painter
 	};
 	void Figures(const Model& m, float right, float* edge, float& left)
 	{
-		static const float w[C_COUNT] = {42, 27, 27, 27, 44, 40};
+		static const float w[C_COUNT] = {38, 24, 24, 24, 44, 36};
 		const bool on[C_COUNT] = {true, m.kills, true, m.assists, m.lives, true};
 		float r = right;
 		for (int i = C_COUNT - 1; i >= 0; i--)
@@ -256,17 +279,29 @@ struct Painter
 
 	static const char* ClassIcon(int cls) { return cls == 2 ? "build" : (cls == 6 ? "medic" : (cls == 7 ? "units" : (cls == 3 ? "attack" : "soldier"))); }
 
-	float Tag(float right, float mid, const char* t, cmdui::Rgb c)
+	// A filled badge with dark letters that ends at lim, in what the name leaves free: nothing (false) when it does not fit after from.
+	bool Tag(float& lim, float from, float mid, const char* t, cmdui::Rgb c)
 	{
 		const float w = ui.TextW(t, cmdui::F_DISPLAY, F(9), 0.5f) + P(8);
-		kit.Slab(right - w, mid - P(8), w, P(16), 3, c, 40);
-		ui.Text(right - w / 2, mid, t, cmdui::F_DISPLAY, F(9), c, 255, cmdui::AL_CENTRE, 0.5f, true, false);
-		return right - w - P(3);
+		if (lim - w < from)
+			return false;
+		kit.Slab(lim - w, mid - P(7.5f), w, P(15), 3, c, 235);
+		ui.Text(lim - w / 2, mid, t, cmdui::F_DISPLAY, F(9), cmdui::ON_ORANGE, 255, cmdui::AL_CENTRE, 0.5f, true, false);
+		lim -= w + P(3);
+		return true;
+	}
+
+	// The same badge as a sign in the class icon's place, where the name needs the row: it costs him nothing.
+	void Sign(float x, float mid, const char* icon, cmdui::Rgb c)
+	{
+		const float a = floorf(P(18));
+		kit.Slab(x, mid - a / 2, a, a, 3, c, 255);
+		ui.Icon(icon, x + P(2), mid - a / 2 + P(2), a - P(4), cmdui::ON_ORANGE);
 	}
 
 	void DrawRow(const Model& m, const Row& r, int team, float x, float y, float w, float h, float right, bool odd)
 	{
-		const cmdui::Rgb col = cmdui::SideCol(team), ink = r.dead ? cmdui::FAINT : cmdui::TEXT;
+		const cmdui::Rgb col = cmdui::SideCol(team), ink = r.dead ? cmdui::MUTED : cmdui::TEXT;
 		const float mid = y + h / 2;
 		if (r.me)
 		{
@@ -301,28 +336,70 @@ struct Painter
 			const float li = floorf(P(12));
 			Picture(image(ctx, IMG_LINK, r.link, (int)li), ax + av - li + 1, ay + av - li + 1, li, li);
 		}
-		const float ci = floorf(P(18));
-		tex = image && r.cls > 0 ? image(ctx, IMG_CLASS, r.cls, (int)ci) : 0;
-		if (tex)
-			Picture(tex, floorf(ax + av + P(4)), floorf(mid - ci / 2), ci, ci, r.dead ? 110 : 255);
-		else if (!image)
-			ui.Icon(ClassIcon(r.cls), ax + av + P(5), mid - P(8), P(16), r.dead ? cmdui::FAINT : col);
-		const float bx = floorf(ax + av + P(25));
+		// the figures' left end, then the name's own place: whatever a badge does, the name is measured first and keeps its room
+		float edge[C_COUNT], left;
+		Figures(m, right, edge, left);
+		const float ci = floorf(P(18)), clsX = floorf(ax + av + P(4));
+		float nx = clsX;
+		if (r.cls > 0)
+			nx = clsX + ci + P(3);
+		const float bx = floorf(nx), lv = fminf(floorf(h) - 1, floorf(P(28))); // the career badge: the row's whole height, so that its number can be read
+		if (r.level >= 0)
+			nx = bx + lv + P(3);
+		const float want = (float)ui.TextW(r.name, cmdui::F_BODY_BOLD, F(19));
+		float lim = left - P(2);
+		const float from = nx + want + P(5);
+		const char* sign = nullptr;
+		cmdui::Rgb signCol = cmdui::ORANGE;
+		if (r.commander && !Tag(lim, from, mid, "CMDR", cmdui::ORANGE))
+			sign = "chev";
+		if (r.tag[0])
+		{
+			const cmdui::Rgb tc = r.tagKind == TAG_DEAD ? cmdui::BAD : (r.tagKind == TAG_GOOD ? cmdui::GOOD : cmdui::WARN);
+			if (!Tag(lim, from, mid, r.tag, tc) && !sign)
+				sign = r.tagKind == TAG_DEAD ? "skull" : (r.tagKind == TAG_GOOD ? "attack" : "clock"), signCol = tc;
+		}
+		if (r.muted)
+		{
+			if (!Tag(lim, from, mid, "MUTED", cmdui::BAD))
+				ui.Line(ax, ay + av, ax + av, ay, fmaxf(2, P(2.5f)), cmdui::BAD, 255); // his picture struck through
+		}
+		else if (r.talking && lim - P(16) >= from)
+		{
+			lim -= P(16);
+			const cmdui::Pt p[4] = {{lim, mid - P(3)}, {lim + P(7), mid - P(7)}, {lim + P(7), mid + P(7)}, {lim, mid + P(3)}};
+			ui.Poly(p, 4, cmdui::GOOD, 255);
+			ui.Arc(lim + P(7), mid, P(5), -50, 50, fmaxf(1.5f, P(2)), cmdui::GOOD, 255);
+			lim -= P(3);
+		}
+		else if (r.talking)
+		{
+			const cmdui::Pt p[4] = {{ax, ay}, {ax + av, ay}, {ax + av, ay + av}, {ax, ay + av}};
+			ui.Outline(p, 4, fmaxf(2, P(2)), cmdui::GOOD, 255);
+		}
+		if (sign && r.cls > 0)
+			Sign(clsX, mid, sign, signCol);
+		else if (r.cls > 0)
+		{
+			tex = image ? image(ctx, IMG_CLASS, r.cls, (int)ci) : 0;
+			if (tex)
+				Picture(tex, clsX, floorf(mid - ci / 2), ci, ci, r.dead ? 110 : 255);
+			else if (!image)
+				ui.Icon(ClassIcon(r.cls), clsX + 1, mid - P(8), P(16), r.dead ? cmdui::FAINT : col);
+		}
 		if (r.level >= 0)
 		{
-			tex = image ? image(ctx, IMG_LEVEL, r.level, (int)av) : 0;
+			tex = image ? image(ctx, IMG_LEVEL, r.level, (int)lv) : 0;
 			if (tex)
-				Picture(tex, bx, ay, av, av, r.dead ? 150 : 255);
+				Picture(tex, bx, floorf(y + (h - lv) / 2), lv, lv, r.dead ? 190 : 255);
 			else
 			{
 				char l[8];
 				snprintf(l, sizeof(l), "%d", r.level);
-				ui.Text(bx + av / 2, mid, l, cmdui::F_MONO, F(14), r.me ? cmdui::TEXT : cmdui::PURPLE, 255, cmdui::AL_CENTRE, 0, true, false);
+				ui.Text(bx + lv / 2, mid, l, cmdui::F_MONO, F(14), r.me ? cmdui::TEXT : cmdui::PURPLE, 255, cmdui::AL_CENTRE, 0, true, false);
 			}
 		}
 		// the figures
-		float edge[C_COUNT], left;
-		Figures(m, right, edge, left);
 		char t[24];
 		const int v[C_COUNT] = {r.score, r.kills, r.deaths, r.assists, 0, r.ping};
 		for (int i = 0; i < C_COUNT; i++)
@@ -338,30 +415,13 @@ struct Painter
 				snprintf(t, sizeof(t), "%d/%d", r.lives, r.livesMax);
 			else if (i == C_PING && r.bot)
 				snprintf(t, sizeof(t), "BOT"), c = cmdui::MUTED, px = 14;
-			else if (i == C_PING)
+			else if (i == C_PING && !r.me)
 				c = r.ping < 60 ? cmdui::GOOD : (r.ping < 160 ? cmdui::WARN : cmdui::BAD);
 			ui.Text(edge[i], mid, t, cmdui::F_MONO, F(px), c, 255, cmdui::AL_RIGHT, 0, true, false);
 		}
-		// what stands between the name and the figures
-		float lim = left - P(2);
-		if (r.commander)
-			lim = Tag(lim, mid, "CMDR", cmdui::ORANGE);
-		if (r.tag[0])
-			lim = Tag(lim, mid, r.tag, r.tagKind == TAG_DEAD ? cmdui::BAD : (r.tagKind == TAG_GOOD ? cmdui::GOOD : cmdui::WARN));
-		if (r.muted)
-			lim = Tag(lim, mid, "MUTED", cmdui::BAD);
-		else if (r.talking)
-		{
-			lim -= P(16);
-			const cmdui::Pt p[4] = {{lim, mid - P(3)}, {lim + P(7), mid - P(7)}, {lim + P(7), mid + P(7)}, {lim, mid + P(3)}};
-			ui.Poly(p, 4, cmdui::GOOD, 255);
-			ui.Arc(lim + P(7), mid, P(5), -50, 50, fmaxf(1.5f, P(2)), cmdui::GOOD, 255);
-			lim -= P(3);
-		}
-		const float nx = bx + av + P(5);
 		char fit[72];
 		ui.Fit(fit, sizeof(fit), r.name, cmdui::F_BODY_BOLD, F(19), lim - nx);
-		ui.Text(nx, mid, fit, cmdui::F_BODY_BOLD, F(19), r.commander ? cmdui::ORANGE : ink, 255, cmdui::AL_LEFT, 0, true, false);
+		ui.Text(nx, mid, fit, cmdui::F_BODY_BOLD, F(19), r.commander && !r.me ? cmdui::ORANGE : ink, 255, cmdui::AL_LEFT, 0, true, false);
 		if (hits)
 			hits->push_back({x, y, w, h, ax + av - x, r.slot});
 	}

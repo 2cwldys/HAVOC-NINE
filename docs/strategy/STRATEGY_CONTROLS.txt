@@ -28,6 +28,9 @@ EVERYONE, ON FOOT
   Zoom key                  steps the radar range 2000, 4000, 8000
   say_team                  team chat (the [TEAM] window)
   Click on the MAP tab      ping that point for your side (commander: a mark menu)
+  N                         the full-screen map, open and close (bind h9_st_map to use another key): wheel zooms, drag moves,
+                            HOME shows the whole map or where you are, a click pings or marks, ESC closes; you can keep walking
+  F1 to F4                  answer the vote strip under the zones
   1 to 8 (menu open)        a menu's rows
 
 IN A VEHICLE
@@ -120,6 +123,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .factory  .vehicles       the factory menu
   .requests .approve .deny  answer the oldest vehicle request
   .refit                    refit a stopped vehicle on a pad
+  .designer                 the vehicle designer
   .deploy  .undeploy        the command truck's deploy / pack up
   .units                    the AI units text menu
   .squad                    order a squad of AI soldiers

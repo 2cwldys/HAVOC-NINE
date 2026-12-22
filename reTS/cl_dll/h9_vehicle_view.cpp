@@ -30,6 +30,7 @@
 #include "h9_cmdui_engine.h"
 #include "h9_sthud.h"      // H9StHud_On: Strategy's look
 #include "h9_vehhud_v2.h"
+#include "h9_vehdes.h" // H9VehDes_LookType: whose model a look is
 #include "h9_commander_view.h" // H9Commander_Hurt: the command seat's red edge when the truck is hit
 #include "h9_racefx_calc.h" // the rally cars' mark segments, their ring and their fade (racefx::PlaceSegment), used for the tracks and tyres
 #include "h9_heli_pred.h" // the helicopter's camera cvar (client.dll item 220)
@@ -83,6 +84,9 @@ struct Seated
 	bool hasHud = false;
 };
 Seated s_s;
+Type s_own;          // his vehicle's type with its design's weapons in their slots (MountWeapons), as the server has it
+bool s_bOwn = false;
+const Type& HisType() { return s_bOwn ? s_own : TypeOf(s_s.type); }
 
 // He sits in the command truck's command seat (ROLE_HQ, STRATEGY.txt 15.7): the commander's own top-down view is his camera, keys and
 // screen, so nothing of a seat's is done here for him (no seat's eye, HUD, seat keys or held movement); only the truck's damage is told
@@ -169,6 +173,13 @@ int MsgVeh(const char* pszName, int iSize, void* pbuf)
 	float armour[FACE_COUNT];
 	for (float& a : armour)
 		a = (float)READ_SHORT();
+	int mounts[MOUNT_SLOTS];
+	bool design = false;
+	for (int& w : mounts)
+	{
+		w = READ_BYTE();
+		design = design || w != MOUNT_OWN;
+	}
 	if (seat == 255 || type <= TYPE_NONE || type >= TYPE_COUNT || seat >= TypeOf(type).nSeats)
 	{
 		Out();
@@ -178,6 +189,7 @@ int MsgVeh(const char* pszName, int iSize, void* pbuf)
 	s_s.seat = seat;
 	s_s.ent = ent;
 	s_s.type = type;
+	s_bOwn = design && MountWeapons(s_own, type, mounts);
 	s_s.side = side;
 	s_s.hullMax = hullMax > 0 ? hullMax : 1;
 	for (int i = 0; i < FACE_COUNT; i++)
@@ -359,7 +371,7 @@ void Frame(cl_entity_t* e, const float* viewangles, float frametime)
 	if (now == s_flTuTime)
 		return; // a second pass of the same frame
 	s_flTuTime = now;
-	const Type& t = TypeOf(s_s.type);
+	const Type& t = HisType();
 	V3 origin;
 	float angles[3], steer = 0, speed = 0;
 	bool predicted = false;
@@ -566,6 +578,8 @@ public:
 		v.state = state;
 		v.seats = KeySeats(t) < 8 ? KeySeats(t) : 8;
 		for (int i = 0; i < v.seats; i++)
+			v.armed[i] = t.seats[i].turret || t.seats[i].weapon >= 0;
+		for (int i = 0; i < v.seats; i++)
 			v.seat[i] = i == s_s.seat ? h9vehhud::SEAT_MINE : (SeatTaken(s_s.occupied, i) ? h9vehhud::SEAT_TAKEN : h9vehhud::SEAT_FREE);
 		auto hint = [&](const char* key, const char* what) {
 			if (v.hints >= 5)
@@ -616,7 +630,7 @@ public:
 		cl_entity_t* e = VehicleEntity();
 		if (!e)
 			return true;
-		const Type& t = TypeOf(s_s.type);
+		const Type& t = HisType();
 		const Seat& me = t.seats[s_s.seat];
 		const int W = ScreenWidth, H = ScreenHeight;
 		const int line = gHUD.m_iFontHeight > 0 ? gHUD.m_iFontHeight : 14;
@@ -908,7 +922,7 @@ bool H9Veh_SeatTitle(char* out, int cap)
 {
 	if (!H9Veh_InSeat() || s_s.type <= TYPE_NONE || s_s.type >= TYPE_COUNT)
 		return false;
-	const Type& t = TypeOf(s_s.type);
+	const Type& t = HisType();
 	snprintf(out, cap, "%s / %s", t.seats[s_s.seat].name, t.title);
 	return true;
 }
@@ -925,7 +939,7 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	cl_entity_t* e = VehicleEntity();
 	if (!e)
 		return;
-	const Type& t = TypeOf(s_s.type);
+	const Type& t = HisType();
 	Frame(e, pparams->cl_viewangles, pparams->frametime);
 	float yaw, pitch;
 	TurretOf(e, t, yaw, pitch);
@@ -987,7 +1001,7 @@ bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 	if (0 == strcmp(binding, "+alt1") || 0 == strcmp(binding, "-alt1"))
 	{
 		// Q (and the middle mouse): the artillery's deploy, for its driver or gunner (h9_vehicle.cpp VehicleAct)
-		const Type& t = TypeOf(s_s.type);
+		const Type& t = HisType();
 		if (down && binding[0] == '+' && SlowDeploy(t) && t.seats[s_s.seat].role != ROLE_PASSENGER)
 			ServerCmd("h9_veh_act deploy");
 		return true;
@@ -1005,10 +1019,19 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 {
 	if (!ent || !modelname || ent->index <= 0)
 		return;
-	if (0 != strncmp(modelname, "models/h9/strategy/st_", 22))
+	bool missing = false;
+	int type = H9VehDes_LookType(modelname, &missing); // a look of the designer's, a host's own model
+	if (type <= TYPE_NONE || type >= TYPE_COUNT)
+		type = TYPE_NONE;
+	else if (missing)
+	{
+		// this game has not got the file: the type's stock model
+		if (struct model_s* stock = gEngfuncs.CL_LoadModel(TypeOf(type).model, nullptr))
+			ent->model = stock;
+	}
+	if (type == TYPE_NONE && 0 != strncmp(modelname, "models/h9/strategy/st_", 22))
 		return;
-	int type = TYPE_NONE;
-	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
+	for (int i = TYPE_NONE + 1; type == TYPE_NONE && i < TYPE_COUNT; i++)
 		if (0 == strcmp(modelname, TypeOf(i).model))
 			type = i;
 	if (type == TYPE_NONE)

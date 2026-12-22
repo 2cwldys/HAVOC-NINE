@@ -40,6 +40,8 @@
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
 #include "h9_respawn.h"
 #include "h9_teamsel.h"     // H9: the team select window
+#include "h9_fullmap.h"
+#include "h9_vehdes.h"
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
 #include "h9_cmdui_engine.h" // H9 Strategy UI v2: H9CmdUi_Init, H9CmdUi_Reset, the look of Strategy's screens (client.dll item 250)
@@ -534,6 +536,8 @@ void CHud::Init()
 	H9StNote_Init(); // H9 Strategy: the notices as toasts under the radar, H9StNote, cl_h9_st_notices*, _h9stn, st_notices (h9_stnote.cpp); after the window
 	H9Vgui_InitV2(); // H9: the server's menus, notices and panels in the UI v2 look (h9_vgui.cpp, h9_panel_v2.h); under the team select window
 	H9Respawn_Init(); // H9: a dead player's respawn screen and the watcher's strip on a Strategy map (h9_respawn.cpp)
+	H9FullMap_Init(); // H9 Strategy: the full-screen map, N, h9_st_map (h9_fullmap.cpp)
+	H9VehDes_Init(); // H9 Strategy: the vehicle designer's window (h9_vehdes.cpp); over the Strategy window
 	H9TeamSel_Init(); // H9: the team select window for the side menu on a Strategy map (h9_teamsel.cpp); over the Strategy window
 	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)

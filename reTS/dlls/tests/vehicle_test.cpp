@@ -756,8 +756,37 @@ static void TestExit()
 	Expect(ringOutsideBox == cases, what);
 }
 
+// A design's weapons in a type's slots (st_factory.inc's designs: STRATEGY.txt 8.9.4).
+static void TestMounts()
+{
+	Type t;
+	// the stock tank's design: the cannon and the MG where the type has them, its own pintle MG
+	const int stock[MOUNT_SLOTS] = {WP_CANNON, WP_MG, MOUNT_OWN};
+	const Type& tank = TypeOf(TYPE_TANK);
+	Expect(MountWeapons(t, TYPE_TANK, stock) && t.nWeapons == tank.nWeapons, "the stock design has the type's three guns");
+	for (int i = 0; i < t.nWeapons; i++)
+		Expect(t.weapons[i].kind == tank.weapons[i].kind && t.weapons[i].on == tank.weapons[i].on && t.weapons[i].damage == tank.weapons[i].damage && t.weapons[i].ammo == tank.weapons[i].ammo,
+			"a stock gun is the type's own");
+	Expect(t.seats[2].weapon == 2, "the pintle MG is its seat's");
+	// the missile launcher alone: one gun, guided, no seat's gun left over
+	const int one[MOUNT_SLOTS] = {WP_MISSILE, WP_NONE, WP_NONE};
+	Expect(MountWeapons(t, TYPE_TANK, one) && t.nWeapons == 1 && t.weapons[0].guided && t.weapons[0].salvo == 1 && t.seats[2].weapon == -1, "a tank with a missile launcher alone");
+	const int pod[MOUNT_SLOTS] = {WP_MG, WP_ROCKETS, WP_NONE};
+	Expect(MountWeapons(t, TYPE_APC, pod) && t.nWeapons == 2 && t.weapons[1].salvo == 4 && t.weapons[1].ammo % 4 == 0, "an APC's rocket pod fires four at a time");
+	const int none[MOUNT_SLOTS] = {WP_NONE, WP_NONE, WP_NONE};
+	Expect(MountWeapons(t, TYPE_BUGGY, none) && t.nWeapons == 0, "a buggy with no gun");
+	const int arty[MOUNT_SLOTS] = {WP_ARTY, WP_MG, WP_NONE};
+	Expect(MountWeapons(t, TYPE_ARTY, arty) && t.nWeapons == 2 && t.weapons[0].kind == WPN_ARTY && t.seats[0].weapon == 1, "the artillery's howitzer and its driver's MG");
+	for (int wp = WP_MG; wp < WP_COUNT; wp++)
+	{
+		const Weapon w = DesignWeapon(wp, ON_GUN, Make(0, 0, 0));
+		Expect(w.ammo > 0 && w.interval > 0 && w.heat >= 0 && w.salvo >= 1, "every design weapon has ammunition, a rate and a heat");
+	}
+}
+
 int main()
 {
+	TestMounts();
 	TestTable();
 	TestDesign();
 	TestDamage();

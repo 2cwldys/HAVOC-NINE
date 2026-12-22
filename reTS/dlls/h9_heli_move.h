@@ -122,6 +122,9 @@ struct Spec
 	float scrapeSafe = 240.0f;     // sliding on its skids faster than this
 	float scrapeScale = 0.8f;      // damage a second for each unit a second over it
 	float tipDamage = 420.0f;      // a second with a tip in the map, at full rotor speed
+	// the map's fence (Env): the most it flies toward it is this much of the room left, a second, so that it slows and stops at it;
+	// past it, it is brought back the same way
+	float fenceGain = 0.6f;
 };
 
 inline const Spec& SpecOf()
@@ -131,10 +134,13 @@ inline const Spec& SpecOf()
 }
 
 // What the map and the load ask of it this step (the server's; told to the pilot's client in the wire).
+const float FENCE_NONE = 32767.0f;
 struct Env
 {
 	float ceiling = 4000.0f; // the height (z) above which the lift thins
 	float load = 0.0f;       // 0 empty .. 1 full
+	// where the players' clip lets it fly: least x, least y, most x, most y; FENCE_NONE there is none
+	float fence[4] = {-FENCE_NONE, -FENCE_NONE, FENCE_NONE, FENCE_NONE};
 };
 
 // ---- the body ----------------------------------------------------------------------------------------------------------------------
@@ -208,8 +214,10 @@ struct Events
 	V3 at = {0, 0, 0}; // where the hardest of them was
 	V3 normal = {0, 0, 1};
 	int ent = 0;
+	bool fenced = false; // the map's fence held it back
 	void Add(const Events& e)
 	{
+		fenced = fenced || e.fenced;
 		if (e.landed > landed || e.struck > struck)
 			at = e.at, normal = e.normal, ent = e.ent;
 		landed = Max(landed, e.landed);
@@ -450,6 +458,21 @@ inline void Tips(const Spec& s, World& w, Body& b, float dt, Events& ev)
 	}
 }
 
+// The map's fence: it slows as it comes near, and stands at it.
+inline void Fenced(const Spec& s, const Env& env, Body& b, Events& ev)
+{
+	const float at[2] = {b.origin.x, b.origin.y};
+	float* vel[2] = {&b.vel.x, &b.vel.y};
+	for (int i = 0; i < 2; i++)
+	{
+		const float least = (at[i] - env.fence[i]) * -s.fenceGain, most = (env.fence[i + 2] - at[i]) * s.fenceGain;
+		if (env.fence[i + 2] < FENCE_NONE && *vel[i] > most)
+			*vel[i] = most, ev.fenced = true;
+		else if (env.fence[i] > -FENCE_NONE && *vel[i] < least)
+			*vel[i] = least, ev.fenced = true;
+	}
+}
+
 // One part of a step (no longer than MAX_SUB).
 inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Input& in, float dt, Events& ev)
 {
@@ -587,6 +610,7 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 		b.vel.y = flat.y;
 	}
 
+	Fenced(s, env, b, ev);
 	bool floorHit = false;
 	V3 floorNormal = Make(0, 0, 1);
 	Travel(s, w, b, dt, ev, floorHit, floorNormal, near);
@@ -630,6 +654,25 @@ inline void FlyPart(const Spec& s, const Env& env, World& w, Body& b, const Inpu
 	b.grounded = floorHit;
 }
 
+// What of a man (his feet at `feet`, `tall` high) it touches, the server's to ask: 2 the turning rotor, 1 the hull, 0 nothing.
+inline int Touches(const Spec& s, const Body& b, const V3& feet, float tall)
+{
+	const Mat rot = Rotation(b.pitch, b.yaw, b.roll);
+	const V3 up = Apply(rot, Make(0, 0, 1)), d = Sub(feet, b.origin);
+	if (b.rotor > 0.3f)
+	{
+		const V3 hub = Sub(d, Mul(up, s.rotorZ));
+		const float low = Dot(hub, up), high = low + tall * up.z;
+		const float in = Clamp(-low / Max(high - low, 1), 0, 1); // where along him the disc is nearest
+		const V3 near = Add(hub, Make(0, 0, tall * in));
+		const float off = Dot(near, up);
+		if (fabsf(off) < 8 && Len(Sub(near, Mul(up, off))) < s.rotorRadius + 12)
+			return 2;
+	}
+	const float x = Dot(d, Apply(rot, Make(1, 0, 0))), y = Dot(d, Apply(rot, Make(0, 1, 0))), z = Dot(d, up);
+	return x > -150 && x < 165 && fabsf(y) < 60 && z > -tall && z < 90 ? 1 : 0; // (not one who stands on its roof)
+}
+
 // One step: a command's length (or the server's think), flown in equal parts no longer than MAX_SUB.
 inline void FlyStep(const Spec& s, const Env& env, World& w, Body& b, const Input& in, float dt, Events& ev)
 {
@@ -664,6 +707,9 @@ struct Held
 {
 	Body b;
 	float ceiling = 4000; // Env's, found at its spawn
+	float fence[4] = {-FENCE_NONE, -FENCE_NONE, FENCE_NONE, FENCE_NONE};
+	float fenceTold = -100; // the pilot was told he is at it
+	float menAt = 0;        // men under it were last looked for
 	float hurt = 0;       // damage not yet dealt (a scrape's and a tip's come a little at a time)
 	float lastFall = 0;   // a wreck's fall: the server's time it was last stepped
 	float nextFx = 0;
@@ -686,7 +732,7 @@ enum
 	WIRE_GROUNDED = 1,
 	WIRE_ENGINE = 2 // the engine runs: the pilot's client steps his commands with it, or without
 };
-const int WIRE_BYTES = 62;
+const int WIRE_BYTES = 70;
 
 struct Wire
 {
@@ -695,6 +741,7 @@ struct Wire
 	float f[14] = {}; // origin, vel, yaw, pitch, roll, their rates, collective, rotor: as they are (nothing is rounded)
 	int ceiling = 0;  // whole units
 	int load = 0;     // 0..255
+	int fence[4] = {}; // whole units
 };
 
 inline Wire Pack(int tag, const Body& b, const Env& env)
@@ -708,6 +755,8 @@ inline Wire Pack(int tag, const Body& b, const Env& env)
 		w.f[i] = f[i];
 	w.ceiling = ToShort(env.ceiling);
 	w.load = (int)(Clamp(env.load, 0, 1) * 255.0f + 0.5f);
+	for (int i = 0; i < 4; i++)
+		w.fence[i] = ToShort(env.fence[i]);
 	return w;
 }
 
@@ -728,6 +777,8 @@ inline void Unpack(const Wire& w, Body& b, Env& env)
 	b.engine = (w.flags & WIRE_ENGINE) != 0;
 	env.ceiling = (float)w.ceiling;
 	env.load = w.load / 255.0f;
+	for (int i = 0; i < 4; i++)
+		env.fence[i] = (float)w.fence[i];
 }
 
 // The server's Env as the wire carries it (the server steps with this one too, so that both step the same numbers).

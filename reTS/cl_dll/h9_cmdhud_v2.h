@@ -71,6 +71,36 @@ inline const char* BtnHelp(int b)
 	return b >= 0 && b < BTN_COUNT ? k[b] : "";
 }
 
+// What the card says for what is in hand, and the keys that go with it.
+enum { CARD_ROWS, CARD_IDLE, CARD_GHOST, CARD_MARK, CARD_LANCE, CARD_RAZE, CARD_GROUP };
+struct Hint
+{
+	const char* keys; // apart by a bar: each a key cap
+	const char* label;
+};
+inline int Hints(int what, const Hint*& h, const char*& say)
+{
+	static const Hint idle[] = {{"W|A|S|D", "pan"}, {"WHEEL", "zoom"}, {"CLICK", "select"}, {"DRAG", "select several"}, {"1-9", "pick a group"}, {"CTRL|1-9", "save a group"},
+		{"SPACE", "to the truck"}, {"E", "leave"}};
+	static const Hint ghost[] = {{"CLICK", "place"}, {"R", "turn"}, {"ESC", "put away"}};
+	static const Hint mark[] = {{"CLICK", "put it down"}, {"SHIFT", "keep the tool"}, {"ESC", "drop it"}};
+	static const Hint lance[] = {{"CLICK", "strike there"}, {"ESC", "drop it"}};
+	static const Hint raze[] = {{"CLICK", "one of your buildings"}, {"ESC", "drop it"}};
+	static const Hint group[] = {{"RIGHT CLICK", "move"}, {"CTRL", "attack move"}, {"SHIFT", "queue"}};
+	say = "";
+	switch (what)
+	{
+	case CARD_IDLE: h = idle; return 8;
+	case CARD_GHOST: h = ghost; return 3;
+	case CARD_MARK: h = mark, say = "Your whole side sees it as a dot."; return 3;
+	case CARD_LANCE: h = lance, say = "Both sides see the ring before it hits. Not near your truck, and only where your side sees."; return 2;
+	case CARD_RAZE: h = raze, say = "You confirm it before it falls."; return 2;
+	case CARD_GROUP: h = group; return 3;
+	}
+	h = nullptr;
+	return 0;
+}
+
 // a selected unit on the card
 struct UnitCard
 {
@@ -202,10 +232,38 @@ struct Painter
 		}
 	}
 
+	// Key caps with what they do, as many to a line as fit; the y under them.
+	float KeyLine(const Hint* h, int n, float x, float y, float end)
+	{
+		float px = x;
+		for (int i = 0; i < n; i++)
+		{
+			char cap[4][16];
+			int caps = 0;
+			for (const char* s = h[i].keys; *s && caps < 4;)
+			{
+				const size_t l = strcspn(s, "|");
+				snprintf(cap[caps++], sizeof(cap[0]), "%.*s", (int)l, s);
+				s += l + (s[l] ? 1 : 0);
+			}
+			float w = ui.S(8) + ui.TextW(h[i].label, cmdui::F_BODY, 19);
+			for (int c = 0; c < caps; c++)
+				w += fmaxf(ui.S(24), ui.TextW(cap[c], cmdui::F_MONO, 14) + ui.S(12)) + ui.S(4);
+			if (px > x && px + w > end)
+				px = x, y += ui.S(32);
+			for (int c = 0; c < caps; c++)
+				px += kit.Keycap(px, y, cap[c], 24, cmdui::ST_NORMAL, 14) + ui.S(4);
+			px = (float)ui.Text(px + ui.S(4), y + ui.S(12), h[i].label, cmdui::F_BODY, 19, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false) + ui.S(20);
+		}
+		return y + ui.S(32);
+	}
+
 	// The card at the bottom right: the picked units, or the rows of InfoFor (its first the title, in its colour).
-	void Info(const Rect& r, const InfoRows& rows, const Card& c)
+	void Info(const Rect& r, const InfoRows& rows, const Card& c, int what = CARD_ROWS)
 	{
 		Slab(r);
+		const Hint* hints = nullptr;
+		const char* say = "";
 		const float x = r.x + ui.S(18), end = (float)(r.x + r.w) - ui.S(18), y = (float)r.y;
 		char t[96];
 		if (c.units > 0)
@@ -236,12 +294,13 @@ struct Painter
 				ui.Text(ux + ui.S(32), uy + ui.S(14), fit, cmdui::F_BODY_BOLD, 18, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false);
 				ui.Text(ux + ui.S(32), uy + ui.S(31), c.unit[i].what, cmdui::F_BODY, 15, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false, w - ui.S(38));
 			}
-			ui.Text(x, y + r.h - ui.S(20), "Right click: move   Ctrl: attack move   Shift: queue   Ctrl+1-9: save the group", cmdui::F_BODY, 17, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true,
-				false, end - x);
+			const int n = Hints(CARD_GROUP, hints, say);
+			KeyLine(hints, n, x, y + r.h - ui.S(36), end);
 			return;
 		}
 		float ly = y + ui.S(26);
-		for (int i = 0; i < rows.n; i++)
+		const int nh = Hints(what, hints, say);
+		for (int i = 0; i < (nh ? (what == CARD_GHOST ? 3 : 1) : rows.n); i++)
 		{
 			if (!rows.rows[i][0])
 				continue;
@@ -256,6 +315,15 @@ struct Painter
 			ui.Text(x, ly, t, cmdui::F_BODY, 20, Col(rows.colours[i]), 255, cmdui::AL_LEFT, 0, true, false, end - x);
 			ly += ui.S(26);
 		}
+		if (say[0])
+		{
+			char lines[3][128];
+			const int n = kit.Wrap(say, cmdui::F_BODY, 20, end - x, lines, 3);
+			for (int i = 0; i < n; i++, ly += ui.S(26))
+				ui.Text(x, ly, lines[i], cmdui::F_BODY, 20, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+		}
+		if (nh)
+			KeyLine(hints, nh, x, ly - ui.S(8), end);
 	}
 
 	// The ghost's box on the ground: its four corners on the screen, the name and price under it, the keys or the reason.

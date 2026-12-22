@@ -17,6 +17,7 @@
 #include "h9_strategy_hud.h"  // H9Strategy_Active: the server's HELLO on an h9_st_ map; H9Strategy_MapPick: a click on the map
 #include "h9_stfx.h"          // the side's Orbital Lance for the map's mark menu
 #include "h9_commander_view.h" // the mark menu's CAMERA HERE
+#include "h9_fullmap.h"        // the Map tab's map in the new look, and its EXPAND
 #include "h9_stnote.h"         // the Strategy notices: their NOTICES button and history in the window
 
 #include <stdio.h>
@@ -190,6 +191,13 @@ void OpenedNow()
 // A click on the map tab's map: the world's point under it (h9_strategy_hud.cpp).
 bool MapPickHook(void*, int bx, int by, int bw, int bh, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ)
 {
+	if (H9CmdUi_On())
+	{
+		if (!H9FullMap_TabPick(bx, by, bw, bh, mx, my, wx, wy))
+			return false;
+		haveZ = H9Strategy_Ground(wx, wy, wz);
+		return true;
+	}
 	return H9Strategy_MapPick(bx, by, bw, bh, mx, my, wx, wy, wz, haveZ);
 }
 
@@ -240,7 +248,10 @@ int __MsgFunc_H9StTab(const char* pszName, int iSize, void* pbuf)
 // The map tab's box: Strategy's map (the overview under the radar's drawing, h9_strategy_hud.cpp).
 void DrawMapBox(void*, int x, int y, int w, int h)
 {
-	H9Strategy_DrawMap(x, y, w, h);
+	if (H9CmdUi_On())
+		H9FullMap_DrawTab(x, y, w, h);
+	else
+		H9Strategy_DrawMap(x, y, w, h);
 }
 
 void DrawWindow(float time)
@@ -376,6 +387,15 @@ bool H9StTab_IsUp()
 	return s_md.open;
 }
 
+bool H9StTab_Box(int& x, int& y, int& w, int& h)
+{
+	if (!s_md.open)
+		return false;
+	const arpctx::IRect p = CurrentLayout().panel;
+	x = p.x, y = p.y, w = p.w, h = p.h;
+	return true;
+}
+
 void H9StTab_HandleMouse(int buttons)
 {
 	if (!s_md.open)
@@ -390,6 +410,13 @@ void H9StTab_HandleMouse(int buttons)
 	const sttab::Layout L = CurrentLayout();
 	s_ui.lance = H9StFx_Get().st;
 	s_ui.MouseMove(s_md, L, mx, my);
+	const arpctx::IRect& mb = L.mapBox;
+	if ((pressed & 1) && !(ignored & 1) && L.map && !s_ui.menu.open && H9CmdUi_On() && H9FullMap_TabExpand(mb.x, mb.y, mb.w, mb.h, mx, my))
+	{
+		CloseWindow(true);
+		H9FullMap_Open();
+		return;
+	}
 	for (int b = 0; b < 2; b++)
 	{
 		const int bit = 1 << b;

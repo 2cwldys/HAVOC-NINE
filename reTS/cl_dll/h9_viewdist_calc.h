@@ -32,9 +32,8 @@ const float NEW_START = 0.4f;
 // distance's (always, the sky in it)
 const int FOG_VIEWDIST = 3;
 
-// The distance the player is held to, in units: 0 when nothing holds him (no sv_zmax and no cl_h9_viewdist). topdown: the commander's
-// view from above, whose fog is `scale` times as far (h9st::TOPDOWN_FOG), and so is the distance.
-inline float Limit(float zmax, float own, float scale = 1.0f)
+// The distance the player is held to, in units: 0 when nothing holds him (no sv_zmax and no cl_h9_viewdist).
+inline float Limit(float zmax, float own)
 {
 	float cap = zmax > 0.0f ? zmax * FAR_CLIP : 0.0f;
 	if (own > 0.0f)
@@ -44,7 +43,7 @@ inline float Limit(float zmax, float own, float scale = 1.0f)
 		if (cap <= 0.0f || own < cap)
 			cap = own;
 	}
-	return cap * (scale > 0.0f ? scale : 1.0f);
+	return cap;
 }
 
 // True when the player's own distance is what holds him (it may bring a fog where the map has none).

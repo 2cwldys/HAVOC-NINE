@@ -31,12 +31,22 @@ bool H9Strategy_RadarRect(int& x, int& y, int& w, int& h);
 bool H9Strategy_TopDown();
 void H9Strategy_SetTopDown(bool on);
 
+namespace h9st
+{
+struct Overview;
+}
+// The full map's (h9_fullmap.cpp): the map's overview, its texture laid in a rectangle (false: none), the teammates the engine has put where it
+// has them, and the ground under a point of the map (false: not found, the server finds it).
+const h9st::Overview& H9Strategy_Overview();
+bool H9Strategy_OverviewQuad(float x, float y, float w, float h, float u0, float v0, float u1, float v1);
 // What the feed has said (the zones, nodes, buildings, units, marks): the commander's view draws its minimap from it.
 namespace h9st
 {
 struct Model;
 }
 const h9st::Model& H9Strategy_Model();
+void H9Strategy_Live(h9st::Model& m);
+bool H9Strategy_Ground(float wx, float wy, float& wz);
 
 // The Strategy map (docs\STRATEGY.txt 15.6, 15.9) in a box of the screen: the map's overview under the radar's drawing, north up, the
 // whole field; the player's own arrow where he stands. The Strategy window's map tab draws it (h9_sttab.cpp).

@@ -14,7 +14,7 @@
 #include "ts_emitter.h"
 #include "h9_weather.h" // H9: H9Weather_Fog
 #include "h9_strategy_hud.h" // H9: H9Strategy_Active, the fair haze on Strategy maps
-#include "h9_strategy_calc.h" // H9: MapFogOn, TOPDOWN_FOG
+#include "h9_strategy_calc.h" // H9: MapFogOn
 #include "h9_viewdist_calc.h" // H9: the view distance (client.dll item 340)
 
 #include <stdio.h>
@@ -740,6 +740,13 @@ void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	if (tri == NULL || tri->Fog == NULL)
 		return;
+	// H9 Strategy: the commander's top-down view sees through haze, storm and view distance fog alike (owner, 2026-12-21). Only the picture:
+	// whom he may see is the server's (st_fog_strict), and how far the server's zmax
+	if (H9Strategy_TopDown())
+	{
+		H9Weather_NoFog();
+		return;
+	}
 
 	float color[3] = {0, 0, 0};
 	float start = 0, end = 0;
@@ -754,7 +761,7 @@ void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 		end = gEngfuncs.pfnGetCvarFloat("gl_fog_end");
 	}
 	// Else the map's ts_fog, unless gl_fog is 0, and only in the hardware renderer. H9: on a Strategy map gl_fog cannot switch it off (the fair
-	// haze, h9_strategy_calc.h), and it is thinned while the commander's top-down view is up.
+	// haze, h9_strategy_calc.h).
 	else if (h9st::MapFogOn(g_fog.active, IEngineStudio.IsHardware() == 1, gEngfuncs.pfnGetCvarFloat("gl_fog"), H9Strategy_Active()))
 	{
 		color[0] = g_fog.color[0] * 255.0f;
@@ -762,11 +769,6 @@ void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 		color[2] = g_fog.color[2] * 255.0f;
 		start = g_fog.nearDist;
 		end = g_fog.farDist;
-		if (H9Strategy_TopDown())
-		{
-			start *= h9st::TOPDOWN_FOG;
-			end *= h9st::TOPDOWN_FOG;
-		}
 	}
 	else
 		own = false;
@@ -780,7 +782,7 @@ void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 			s_viewdist = gEngfuncs.pfnGetCvarPointer("cl_h9_viewdist");
 		// the player's own distance counts only on a map listed in ts/viewdistance_maps.ini (worked out once a map, H9Vd_Listed)
 		const float mine = s_viewdist != nullptr && H9Vd_Listed() ? s_viewdist->value : 0.0f;
-		const float limit = h9vd::Limit(zmax, mine, H9Strategy_TopDown() ? h9st::TOPDOWN_FOG : 1.0f);
+		const float limit = h9vd::Limit(zmax, mine);
 		float sky[3] = {128, 128, 128};
 		// where the map has no fog, the player's own distance brings one, and so does a Strategy map's (st_viewdist)
 		const bool bring = h9vd::OwnHolds(zmax, mine) || H9Strategy_Active();

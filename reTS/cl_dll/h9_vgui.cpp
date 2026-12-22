@@ -17,6 +17,7 @@
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
 #include "vgui_H9Panel.h"
 #include "h9_cmdui_engine.h" // H9CmdUi_On, H9CmdUi_Frame: the UI v2 look
+#include "h9_sttab.h"       // H9StTab_Box: the notices at the top stay off the Strategy window
 #include "h9_strategy_hud.h" // H9Strategy_OnMap: where it is worn
 #include "h9_theme.h" // the colour the player gives the panels: h9theme::Init makes the cvars
 #include "h9_windows.h" // where the panels lie: H9Win_Init makes cl_h9_windows
@@ -1189,7 +1190,7 @@ void Frame()
 	int stackX0 = ScreenWidth, stackX1 = 0; // and its sides
 	bool first = true;
 	int mx0, my0 = 0, mw, mh = 0;
-	const bool stratWin = H9Strategy_OnMap() && H9CmdUi_On() && H9Vgui_MenuWindow(mx0, my0, mw, mh);
+	const bool stratWin = H9Strategy_OnMap() && H9CmdUi_On() && (H9StTab_Box(mx0, my0, mw, mh) || H9Vgui_MenuWindow(mx0, my0, mw, mh));
 	for (int k = 0; k < count; k++)
 	{
 		const int i = order[k];

@@ -24,6 +24,7 @@
 #include "h9_stfx_draw.h"
 #include "h9_cmdui_engine.h"   // UI v2: H9CmdUi_On, H9CmdUi_Frame
 #include "h9_sthud.h"           // UI v2: the objective cluster
+#include "h9_fullmap.h"         // UI v2: the full-screen map covers all of it
 #include "h9_marker_v2.h"      // UI v2: the zones, nodes and marks over the world
 #include "h9_radar_v2.h"       // UI v2: the radar's octagon frame (client.dll item 252)
 #include "event_api.h"
@@ -368,7 +369,7 @@ public:
 		if (!s_m.on || TSHud_NoHud() || gHUD.m_iIntermission)
 			return true;
 		H9StHud_Objective();
-		const bool radar = RadarOn(), markers = MarkersOn();
+		const bool radar = RadarOn(), markers = MarkersOn() && !H9FullMap_IsUp();
 		if (!radar && !markers)
 			return true;
 		EnsureSprites();
@@ -388,7 +389,7 @@ public:
 			DrawMarkers(pt, eye, now, topDown);
 			DrawMarks(pt, body);
 		}
-		if (radar && !s_bTopDown)
+		if (radar && !s_bTopDown && !H9StHud_UnderBoard()) // the scoreboard covers it
 		{
 			static Model live; // a copy, with the engine's places for the teammates it has
 			live = s_m;
@@ -554,6 +555,59 @@ void H9Strategy_DrawMap(int x, int y, int w, int h)
 	}
 }
 
+const h9st::Overview& H9Strategy_Overview()
+{
+	CheckLevel();
+	EnsureOverview();
+	return s_ov;
+}
+
+bool H9Strategy_OverviewQuad(float x, float y, float w, float h, float u0, float v0, float u1, float v1)
+{
+	struct model_s* spr = s_ov.have ? SpriteModel(s_iOverviewSpr) : nullptr;
+	triangleapi_s* tri = gEngfuncs.pTriAPI;
+	if (!spr || 0 == tri->SpriteTexture(spr, 0))
+		return false;
+	const float c[4][4] = {{x, y + h, u0, v1}, {x, y, u0, v0}, {x + w, y, u1, v0}, {x + w, y + h, u1, v1}};
+	tri->CullFace(TRI_NONE);
+	tri->RenderMode(kRenderTransTexture);
+	tri->Begin(TRI_QUADS);
+	tri->Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+	for (const auto& p : c)
+	{
+		tri->TexCoord2f(p[2], p[3]);
+		tri->Vertex3f(p[0], p[1], 0);
+	}
+	tri->End();
+	tri->RenderMode(kRenderNormal);
+	tri->CullFace(TRI_FRONT);
+	return true;
+}
+
+void H9Strategy_Live(h9st::Model& m)
+{
+	LiveUnits(m);
+}
+
+// Down from the world's top (the server checks it again).
+bool H9Strategy_Ground(float wx, float wy, float& wz)
+{
+	cl_entity_t* world = gEngfuncs.GetEntityByIndex(0);
+	if (!world || !world->model)
+		return false;
+	pmtrace_t tr;
+	memset(&tr, 0, sizeof(tr));
+	float a[3] = {wx, wy, world->model->maxs[2] - 8.0f}, c[3] = {wx, wy, world->model->mins[2] + 8.0f};
+	gEngfuncs.pEventAPI->EV_PushPMStates();
+	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	gEngfuncs.pEventAPI->EV_PlayerTrace(a, c, PM_WORLD_ONLY, -1, &tr);
+	gEngfuncs.pEventAPI->EV_PopPMStates();
+	if (tr.fraction >= 1.0f || tr.allsolid)
+		return false;
+	wz = tr.endpos[2];
+	return true;
+}
+
 bool H9Strategy_MapPick(int x, int y, int w, int h, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ)
 {
 	haveZ = false;
@@ -566,23 +620,7 @@ bool H9Strategy_MapPick(int x, int y, int w, int h, int mx, int my, float& wx, f
 	const View v = MapView(s_m, s_ov);
 	if (!MapPoint(v, b, (float)mx, (float)my, wx, wy))
 		return false;
-	// the ground there: down from the world's top (the server checks it again)
-	cl_entity_t* world = gEngfuncs.GetEntityByIndex(0);
-	if (world && world->model)
-	{
-		pmtrace_t tr;
-		memset(&tr, 0, sizeof(tr));
-		float a[3] = {wx, wy, world->model->maxs[2] - 8.0f}, c[3] = {wx, wy, world->model->mins[2] + 8.0f};
-		gEngfuncs.pEventAPI->EV_PushPMStates();
-		gEngfuncs.pEventAPI->EV_SetTraceHull(2);
-		gEngfuncs.pEventAPI->EV_PlayerTrace(a, c, PM_WORLD_ONLY, -1, &tr);
-		gEngfuncs.pEventAPI->EV_PopPMStates();
-		if (tr.fraction < 1.0f && !tr.allsolid)
-		{
-			wz = tr.endpos[2];
-			haveZ = true;
-		}
-	}
+	haveZ = H9Strategy_Ground(wx, wy, wz);
 	return true;
 }
 

@@ -15,6 +15,8 @@ void H9StTab_VidInit();
 
 // The window is up: the cursor is the player's, the clicks and the keys are the window's.
 bool H9StTab_IsUp();
+// Its box on the screen while it is up.
+bool H9StTab_Box(int& x, int& y, int& w, int& h);
 
 // From IN_MouseEvent while the cursor is up, before the commander's view: the mouse buttons.
 void H9StTab_HandleMouse(int buttons);

@@ -974,6 +974,47 @@ static Others Watch(V3 base, float rate, float late)
 	return o;
 }
 
+static void TestFence()
+{
+	printf("the map's fence, and the men it meets\n");
+	Map map;
+	Pilot p(&map);
+	p.env.fence[2] = 4000;
+	p.Hover(1500);
+	float hardest = 0, most = 0;
+	for (int i = 0; i < 3000; i++)
+	{
+		const float was = p.b.vel.x;
+		p.Fly(0.01f, BTN_FORWARD, 0);
+		hardest = Max(hardest, (was - p.b.vel.x) / 0.01f);
+		most = Max(most, p.b.origin.x);
+	}
+	printf("  half a minute of W at a fence 4,000 off: %.0f at most, %.0f units a second squared at the hardest\n", most, hardest);
+	Expect(most <= 4000 && p.b.origin.x > 3900 && p.all.struck == 0 && p.all.fenced, "it stops at the fence, unhurt");
+	Expect(hardest < 1000, "and gently");
+	Expect(fabsf(p.Height() - 1500) < 80, "at its height");
+	p.Fly(3, BTN_BACK, 0);
+	Expect(p.b.origin.x < 3700, "it flies away from it freely");
+	p.b.origin.x = 4600, p.b.vel = Make(0, 0, 0);
+	p.Fly(8, 0, 0);
+	Expect(p.b.origin.x < 4100, "one past it is brought back");
+	Env env, on;
+	env.fence[0] = -27600, env.fence[3] = 27601;
+	on = EnvOnWire(env);
+	Expect(on.fence[0] == -27600 && on.fence[3] == 27601 && on.fence[1] == -FENCE_NONE && on.fence[2] == FENCE_NONE, "the fence crosses the wire");
+
+	Body b;
+	b.rotor = 1;
+	Expect(Touches(S, b, Make(200, 0, 0), 72) == 0, "a man walks upright under the turning rotor of one that stands");
+	Expect(Touches(S, b, Make(200, 0, 100), 72) == 2, "one on a rise beside it is in the rotor");
+	Expect(Touches(S, b, Make(270, 0, 100), 72) == 0, "not past its tips");
+	b.pitch = -20;
+	Expect(Touches(S, b, Make(210, 0, 0), 72) == 2, "a nose down sweeps the rotor through a man ahead");
+	b.pitch = 0, b.rotor = 0;
+	Expect(Touches(S, b, Make(200, 0, 100), 72) == 0, "a stopped rotor does nothing");
+	Expect(Touches(S, b, Make(40, 20, -60), 72) == 1 && Touches(S, b, Make(40, 20, -80), 72) == 0 && Touches(S, b, Make(40, 100, 0), 72) == 0, "the hull meets who is under it");
+}
+
 static void TestOthers()
 {
 	printf("anyone else's view\n");
@@ -1164,6 +1205,7 @@ int RunTests(int argc, char** argv)
 	TestPredict(Make(0, 0, 0), "at the origin");
 	TestPredict(Make(30000, -30000, 2000), "at 30,000 -30,000 2,000");
 	TestWire();
+	TestFence();
 	TestOthers();
 	TestFar();
 	printf("%s: %d checks, %d wrong\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);

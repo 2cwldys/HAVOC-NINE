@@ -25,6 +25,7 @@
 #include "h9_stfx.h"      // the Orbital Lance: its state for the LANCE button, its ring under the cursor, the strikes on the minimap
 #include "player_info.h"   // g_PlayerInfoList: the picked bots' names
 #include "h9_cmdui_engine.h"
+#include "h9_sthud.h"      // the FORCE WAVE button
 #include "h9_cmdhud_v2.h"  // the same HUD in the UI v2 look (cl_h9_st_ui 1)
 #include "h9_stfx_draw.h" // and the minimap's mark menu
 
@@ -436,7 +437,10 @@ public:
 		const bool lanceReady = h9fx::Ready(fx.st, now);
 		p.Buttons(at, ButtonAt(at.l, mx, my), ActiveButton(), (s_m.flags & VIEW_BUILD) != 0, lanceReady ? "" : lanceWord, lanceReady);
 		const InfoRows rows = InfoFor(s_m, radar, s_units, s_iTool, s_iMarkKind, s_iSel, h9st::Rgb{242, 232, 247}, h9st::Rgb{154, 134, 168});
-		p.Info(at.l.info, rows, s_m.ghost.kind || s_iTool != TOOL_NONE ? h9cmd::v2::Card() : card);
+		p.Info(at.l.info, rows, s_m.ghost.kind || s_iTool != TOOL_NONE ? h9cmd::v2::Card() : card,
+			s_m.ghost.kind ? h9cmd::v2::CARD_GHOST : (s_iTool == TOOL_MARK ? h9cmd::v2::CARD_MARK : (s_iTool == TOOL_LANCE ? h9cmd::v2::CARD_LANCE
+				: (s_iTool == TOOL_RAZE ? h9cmd::v2::CARD_RAZE : (s_iSel >= 0 ? h9cmd::v2::CARD_ROWS : h9cmd::v2::CARD_IDLE)))));
+		H9StHud_ForceDraw(mx, my);
 		if (!onHud && !s_m.ghost.kind)
 		{
 			if (s_iTool == TOOL_MARK)
@@ -726,6 +730,8 @@ void H9Commander_HandleMouse(int buttons)
 	int wx, wy, ww, wh;
 	if (H9Vgui_MenuWindow(wx, wy, ww, wh) && mx >= wx && mx < wx + ww && my >= wy && my < wy + wh)
 		return; // the server's menu panel has it
+	if ((pressed & 1) && H9CmdUi_On() && H9StHud_ForceClick(mx, my))
+		return;
 	const h9cmd::Layout l = H9CmdUi_On() ? h9cmd::v2::Lay(H9CmdUi_Frame()).l : Lay(ScreenWidth, ScreenHeight);
 	const h9st::Model& radar = Radar();
 	const float now = gEngfuncs.GetClientTime();
@@ -1012,6 +1018,8 @@ bool H9Commander_KeyInput(bool down, int keynum, const char* binding)
 	case 'c':
 		PressButton(BTN_RALLY);
 		return true;
+	case 'g':
+		return H9CmdUi_On() && H9StHud_ForceKey();
 	case 'l':
 		PressButton(BTN_LANCE);
 		return true;

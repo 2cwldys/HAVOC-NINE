@@ -2160,29 +2160,6 @@ struct BoardV2
 	int gen = -1, made = 0;
 } s_v2;
 
-// A picture brought to size x size: each pixel the mean of what it covers, weighed by its alpha.
-void Shrink(const unsigned char* src, int w, int h, int size, std::vector<unsigned char>& out)
-{
-	out.assign((size_t)size * size * 4, 0);
-	const float sx = (float)w / size, sy = (float)h / size;
-	for (int y = 0; y < size; y++)
-		for (int x = 0; x < size; x++)
-		{
-			const float x0 = x * sx, x1 = (x + 1) * sx, y0 = y * sy, y1 = (y + 1) * sy;
-			float r = 0, g = 0, b = 0, a = 0, area = 0;
-			for (int v = (int)y0; v < h && v < y1; v++)
-				for (int u = (int)x0; u < w && u < x1; u++)
-				{
-					const float k = (V_min(x1, u + 1.0f) - V_max(x0, (float)u)) * (V_min(y1, v + 1.0f) - V_max(y0, (float)v));
-					const unsigned char* p = src + (v * w + u) * 4;
-					r += p[0] * p[3] * k, g += p[1] * p[3] * k, b += p[2] * p[3] * k, a += p[3] * k, area += k;
-				}
-			unsigned char* o = &out[((size_t)y * size + x) * 4];
-			if (a > 0 && area > 0)
-				o[0] = (unsigned char)(r / a + 0.5f), o[1] = (unsigned char)(g / a + 0.5f), o[2] = (unsigned char)(b / a + 0.5f), o[3] = (unsigned char)(a / area + 0.5f);
-		}
-}
-
 int BoardImage(void*, int kind, int id, int size)
 {
 	const unsigned char* px = nullptr;
@@ -2233,7 +2210,7 @@ int BoardImage(void*, int kind, int id, int size)
 		if (t.kind == kind && t.id == id && t.size == size && t.from == px)
 			return t.tex;
 	std::vector<unsigned char> cell;
-	Shrink(px, w, h, size, cell);
+	h9board::Shrink(px, w, h, size, cell);
 	char name[48];
 	snprintf(name, sizeof(name), "h9board_%d", s_v2.made++);
 	const int tex = H9Render_MakeUiTexture(name, size, size, cell.data());
@@ -2273,6 +2250,7 @@ void FillBoardRow(h9board::Row& r, int slot, int commander, bool killer)
 	default:
 		tag = award == 11 || TS_PlayerSpectating(slot) ? "WAIT" : "";
 		r.tagKind = h9board::TAG_WAIT;
+		r.dead = tag[0] != 0; // he waits for the wave: the row is dim
 		break;
 	}
 	snprintf(r.tag, sizeof(r.tag), "%s", tag);
@@ -2376,7 +2354,11 @@ void ScorePanel::DrawV2()
 			}
 		}
 	}
-	m.kills = g_bScoreKills, m.assists = g_bScoreAssists, m.lives = g_bScoreLives && !g_bScorePool;
+	m.kills = g_bScoreKills, m.assists = g_bScoreAssists;
+	// the lives only where somebody's are counted: with none the column would be all "-"
+	for (const h9board::Side& d : m.side)
+		for (const h9board::Row& r : d.rows)
+			m.lives = m.lives || (g_bScoreLives && !g_bScorePool && r.livesMax > 0 && r.lives >= 0);
 	size_t at = 0;
 	for (int i = 0; i < m_iNumSpec; i++)
 	{

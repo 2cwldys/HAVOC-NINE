@@ -55,7 +55,7 @@ int main(int argc, char** argv)
 		return 2;
 	const int W = argc > 5 ? atoi(argv[4]) : 1920, H = argc > 5 ? atoi(argv[5]) : 1080;
 	int bad = Votes(argv[1], argv[2], argc > 3 && argv[3][0] != '-' ? argv[3] : nullptr, W, H);
-	for (int shot = 0; shot < 3; shot++)
+	for (int shot = 0; shot < 4; shot++)
 	{
 		RasterGfx g(W, H, argv[1]);
 		if (argc > 3 && argv[3][0] != '-')
@@ -89,11 +89,20 @@ int main(int argc, char** argv)
 		}
 		if (shot == 2)
 			v.title = "APC - Passenger", v.state = "34 km/h", hint("R", "camera"), hint("E", "out");
+		if (shot == 3)
+		{
+			// a helicopter's: six seats, four with a gun, a missile coming, one flare left
+			v.title = "Gunship - Pilot", v.state = "96 km/h", v.guns = 1, v.seats = 6, v.threat = 2, v.flares = 1, v.flaresMax = 2;
+			for (int i = 0; i < 4; i++)
+				v.armed[i] = true;
+			v.gun[0].name = "Rocket pods", v.gun[0].ammo = 24, v.gun[0].key = "M1";
+			hint("F", "flares"), hint("R", "camera"), hint("E", "out");
+		}
 		p.Sight(shot < 2, W / 2.0f + ui.S(shot ? 2.0f : 60.0f), H / 2.0f + ui.S(shot ? 0.0f : 34.0f), shot == 1);
 		const float top = p.Draw(v, false);
 		if (top < H / 2.0f)
 			bad++;
-		static const char* const name[3] = {"veh_artillery", "veh_tank", "veh_passenger"};
+		static const char* const name[4] = {"veh_artillery", "veh_tank", "veh_passenger", "veh_helicopter"};
 		char size[32];
 		snprintf(size, sizeof(size), "_%dx%d.ppm", W, H);
 		g.SavePpm((std::string(argv[2]) + "/" + name[shot] + size).c_str());

@@ -5232,6 +5232,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      rally, the Orbital Lance, a ping; in the top-down view also "camera
      here"). Anyone else: a ping your side sees on its radars and the world
      for a few seconds (st_map_pings in ten seconds, one a second at most).
+ h9_st_map                       (client) the full-screen map, open or close;
+     N does it while nothing is bound to N. Wheel zoom, drag, HOME the whole
+     map or where you stand, ESC closes, a click marks or pings
  st_map_mark <kind> <x> <y> [<z>]
      Sent by the game from the map's mark menu (typed or bound too; the
      commander): 1 attack, 2 move, 3 defend, 5 rally (as st_cmd_mark), 9 the
@@ -5533,10 +5536,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  8.10.10)
  h9_veh_list                     (server console) every vehicle: entity,
                                  type, side, place, health, seats taken
+ st_tank_blast <0..2.5>          (cvar, default 1) how strongly a tank's or an
+                                 artillery piece's shot lifts the ground
+                                 under its muzzle: snow, puddles, sand,
+                                 dust; 0: off, and st_vfx_ground draws its
+                                 clouds instead (docs\STRATEGY.txt 8.12)
  h9_heli_ceiling <z>             (cvar, default 0) the height above which a
                                  Strategy helicopter's lift thins (it tops out
                                  about 1,000 higher); 0: 1,300 under the sky
                                  over where each spawned (docs\STRATEGY.txt 8.11)
+ h9_heli_fence <0|1>             (cvar, default 1) a helicopter is held inside
+                                 the players' clip round the map; 0: it flies
+                                 on past it (docs\STRATEGY.txt 8.11.2)
  h9_heli_spawn <x> <y> <z> [<yaw>] [<side 0-2>] [air]   (server console)
                                  a helicopter there, set down on what is under
                                  it; with air it stays where it is put, in the

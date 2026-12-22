@@ -5,6 +5,8 @@
 
 // True while Strategy's clusters stand in for TS's boxes.
 bool H9StHud_On();
+// The scoreboard is up in the new look: it covers the screen, so the clusters and the radar stay away.
+bool H9StHud_UnderBoard();
 // The map's name as the player reads it: "rustwater" for h9_st_rustwater.
 void H9StHud_MapName(char* out, size_t cap);
 // From CHudTSStatus::Draw, CHudTSAmmo::Draw and CHudTSWeaponBar::Draw, past their own tests of what may be drawn.
@@ -23,5 +25,11 @@ int H9StHud_ObjectiveBottom();
 // A side's vote (h9_vote_v2.h): its message, and F1 to F4 while its strip shows (true: the key was its).
 bool H9StHud_VoteMsg(const void* buf, int size);
 bool H9StHud_VoteKey(bool down, int keynum);
+// The commander's FORCE WAVE button (h9_force_v2.h), beside the next wave's clock: its message; its drawing, from the command view's; a press,
+// by a click on it (true: the click was its) or by its key.
+bool H9StHud_ForceMsg(const void* buf, int size);
+void H9StHud_ForceDraw(int mx, int my);
+bool H9StHud_ForceClick(int mx, int my);
+bool H9StHud_ForceKey();
 // Its rectangle, for what must stand clear of it; false while it does not show.
 bool H9StHud_ObjectiveRect(int& x, int& y, int& w, int& h);

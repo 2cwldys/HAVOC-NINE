@@ -56,6 +56,7 @@ enum
 	OP_UNITS,
 	OP_MARKS,
 	OP_NAMES,
+	OP_MAST, // short: how far a Radar Mast sees, units (0 none)
 };
 enum
 {
@@ -182,6 +183,7 @@ struct Model
 	int flags;     // HELLO's
 	int side;      // the player's own
 	int hold;      // seconds a spotted enemy is held
+	int mast;      // how far a Radar Mast sees, units; 0 not told
 	Zone zones[MAX_ZONES + 1]; // by handle, 1 up
 	Node nodes[MAX_NODES + 1];
 	Building buildings[MAX_BUILDINGS];
@@ -447,6 +449,13 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 				out[f][put] = 0;
 			}
 		}
+		break;
+	}
+	case OP_MAST:
+	{
+		const int reach = r.Short();
+		if (!r.bad)
+			m.mast = reach > 0 ? reach : 0;
 		break;
 	}
 	default:
@@ -1008,8 +1017,8 @@ inline bool StrategyMap(const char* level)
 }
 
 // The FAIR HAZE: on a Strategy map the map's ts_fog is drawn whatever the player's gl_fog says, so nobody switches the haze off in a rated
-// match (only the hardware renderer draws fog at all). While the commander's top-down view is up its distances are TOPDOWN_FOG times as far.
-const float TOPDOWN_FOG = 4.0f;
+// match (only the hardware renderer draws fog at all). The commander's top-down view draws none (TS_ApplyFog): what he may
+// see there is the server's (st_fog_strict).
 
 inline bool MapFogOn(bool mapHasFog, bool hardware, float glFog, bool strategy)
 {

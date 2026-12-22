@@ -24,6 +24,9 @@
 #include "h9_cmdhud_v2.h"      // h9cmd::v2::Lay: the same view in the UI v2 look
 #include "h9_sthud.h"          // H9StHud_VoteMsg
 #include "h9_vote_v2.h"
+#include "h9_force_v2.h"
+#include "h9_fullmap.h"
+#include "h9_vehdes.h"         // the vehicle designer's messages
 #include "h9_respawn.h"        // H9Respawn_Msg: a dead player's spawn points
 #include "h9_sthud.h"          // H9StHud_ObjectiveShown, H9StHud_ObjectiveRect
 
@@ -36,7 +39,7 @@ namespace
 using namespace h9note;
 
 const char* const INFOKEY = "_h9stn";
-const int MSG_RATE = 32;            // H9StNote messages read a second
+const int MSG_RATE = 32;            // notices read a second; what a window or a panel is filled with (its own ops) is not counted: the designer opens with a burst
 const float LIST_SECONDS = 12.0f;   // st_notices shows the history this long
 const float DEMO_SECONDS = 25.0f;   // cl_h9_st_notices_demo draws this long off a Strategy map
 const int LIST_ROWS = 8;            // lines of the history st_notices shows at most
@@ -183,12 +186,7 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 {
 	CheckLevel();
 	const float now = Now();
-	if (now - s_flMsgStart >= 1.0f || now < s_flMsgStart)
-	{
-		s_flMsgStart = now;
-		s_iMsgCount = 0;
-	}
-	if (++s_iMsgCount > MSG_RATE || !On())
+	if (!On())
 		return 1;
 	const int first = iSize > 0 && pbuf ? *(const unsigned char*)pbuf : 0;
 	if (first == OP_STATUS)
@@ -216,6 +214,16 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 			s_feed.refused++;
 		return 1;
 	}
+	if (H9FullMap_Msg(first, pbuf, iSize))
+		return 1;
+	if (H9VehDes_Msg(first, pbuf, iSize))
+		return 1;
+	if (first == h9force::OP_FORCE)
+	{
+		if (!H9StHud_ForceMsg(pbuf, iSize))
+			s_feed.refused++;
+		return 1;
+	}
 	if (first == OP_SIDES)
 	{
 		if (!ParseSides(pbuf, iSize, s_sides))
@@ -237,6 +245,13 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 			s_feed.refused++;
 		return 1;
 	}
+	if (now - s_flMsgStart >= 1.0f || now < s_flMsgStart)
+	{
+		s_flMsgStart = now;
+		s_iMsgCount = 0;
+	}
+	if (++s_iMsgCount > MSG_RATE)
+		return 1;
 	int op = 0;
 	Note n;
 	if (!Parse(pbuf, iSize, op, n))
