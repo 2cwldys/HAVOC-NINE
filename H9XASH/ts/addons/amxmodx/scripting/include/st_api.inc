@@ -579,6 +579,9 @@ native st_build_work(id, ent, rate = 0);
  */
 native st_build_charge(unit, ent);
 
+/** st_build: whether a soldier (its entity) is one of a standing Barracks' own guards (14.6): 1, else 0. */
+native st_barracks_guard(ent);
+
 /* ---- st_build's natives for the commander's top-down view (st_command.amxx calls them; docs\STRATEGY.txt 15.7) ---- */
 // In the view his eyes are a camera over the map: the ghost of what he places stands at the point under his cursor, which the client
 // sends (st_cmd_aim), not at his aim. Every rule of st_build holds unchanged: the commander only, at his truck, the pool, the ground.
@@ -679,6 +682,13 @@ native st_units_list(side, units[], max, kinds = ST_UNIT_ANY);
 native st_unit_info(unit, &side, &order, Float:point[3], &groups);
 
 /**
+ * ALL ATTACK (14.3): an attack mark at the point, and every AI unit of the side goes there whatever its order (St_AllTakes: not the barracks'
+ * guards, an Officer's squad, Engineers at a building, supply truck drivers). by: the commander who asked, told how many go. Nothing is asked
+ * again: the caller has the commander confirm. Returns how many go, -1 when no mark could be put down.
+ */
+native st_order_all_attack(side, by, const Float:at[3]);
+
+/**
  * Gives a unit an order (STRATEGY.txt 14.3), only in ST_PHASE_PLAY:
  *   ST_ORDER_MOVE, ST_ORDER_DEFEND   origin the point (the floor under it is used)
  *   ST_ORDER_ATTACKMOVE              origin a point, or target a zone handle (its middle; its radius the leash)
@@ -691,6 +701,36 @@ native st_unit_info(unit, &side, &order, Float:point[3], &groups);
  * The order it had ends as ST_END_REPLACED. @return ST_ORDER_GIVEN, ST_ORDER_REFUSED or ST_ORDER_NOT_YET.
  */
 native st_unit_order(unit, kind, const Float:origin[3], target = 0);
+
+/** The player who has the say over a unit now: whoever gave the order it has, or the Officer it follows (.follow). 0: nobody, or the mode. While it is
+ *  somebody, st_unit_order refuses the AI commander (st_aicmdr). */
+native st_unit_person(unit);
+
+/** As st_unit_order, given by a player (who has the say over it until it is done or released). */
+native st_unit_order_by(id, unit, kind, const Float:origin[3], target = 0);
+
+/**
+ * A player's order to the AI near (STRATEGY.txt 14.13), at most st_ai_own_orders (4), within 1200: what is ST_NEAR_FOLLOW, _HOLD, _ATTACK (what the player
+ * looks at: an enemy building, a zone, else the ground there), _BUILD (the nearest unfinished building), _BOARD (into the player's vehicle), _OUT (out of
+ * it), _BACK (the commander has them again). Those that follow the player's orders already are taken first. Bots and soldiers.
+ * @return how many take it, bots how many of them are bots (the rest are soldiers); 0: why holds a line for the player.
+ */
+native st_near_order(id, what, why[], len, &bots = 0);
+
+/** How many AI near would take such an order now, bots of them bots; mine: how many have this player's order. */
+native st_near_count(id, &mine, &bots = 0);
+
+/** The AI soldiers that ride in a vehicle's passenger seats (they hold none of st_vehicle_seat's); put_out: they get out, and the one at its gun: how many. */
+native st_riders(veh, bool:put_out = false);
+
+/** Whether an AI soldier could man the vehicle's turret gun now (8.10.10; needs the mp.dll with h9_veh_aigunner). */
+native bool:st_gun_free(veh);
+
+/** The AI soldier at a vehicle's turret gun (its entity), 0 none. */
+native st_gun_man(veh);
+
+/** st_duty: 1 while a duty holds this bot (a Medic on the way to the wounded, an Engineer to what is damaged): the AI commander gives it no order. */
+native st_duty_has(unit);
 
 /** Makes a side's group (1 to ST_GROUPS) exactly these units (others' are skipped). Returns how many are in it. */
 native st_group_set(side, group, const units[], n);
@@ -738,10 +778,12 @@ forward st_unit_order_end(unit, kind, reason);
 native st_seat_holder(ent, seat);
 /** id takes the seat a bot or soldier of his side holds (0: the best such). 1 when he sits there. */
 native st_seat_take(id, ent, seat = 0);
-/** Every bot and soldier out of the vehicle. How many seats were freed. */
-native st_seat_bots_out(id, ent);
-/** id calls bots to the vehicle's free seats behind the wheel. How many come. */
+/** Every bot and soldier out of the vehicle (0: id's own). How many seats were freed. */
+native st_seat_bots_out(id, ent, &bots = 0);
+/** id calls the AI near the vehicle to its free seats behind the wheel: bots to any, soldiers as passengers. How many come. */
 native st_seat_call(id, ent);
+/** The same for the vehicle id sits in, stands beside or left last nearby, at most `most`; why: a line for the player when nobody comes. */
+native st_seat_call_near(id, most, why[], len, &bots = 0);
 /** A bot called to a vehicle or just put out of one: leave it alone. */
 native st_seat_busy(bot);
 
@@ -997,7 +1039,7 @@ native st_sentry_torch(id, ent);
 
 #if !defined ST_CORE
 
-/** st_radar: whether a side sees a player now (its own always; an enemy spotted within st_spot_hold), an enemy vehicle (st_vehicles' handle),
+/** st_radar: whether a side sees a player or an AI soldier (an entity) now (its own always; an enemy spotted within st_spot_hold), an enemy vehicle (st_vehicles' handle),
  * whether it has found an enemy building (the core's handle) or the enemy's command truck. What its radar shows, nothing more. */
 native bool:st_side_sees(side, player);
 native bool:st_side_sees_vehicle(side, handle);

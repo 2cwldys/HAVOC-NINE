@@ -277,6 +277,135 @@ stock bool:St_OrderLapsed(kind, bool:holding, idle, timeout)
 	return idle >= timeout;
 }
 
+#define ST_STUCK_WAIT   0
+#define ST_STUCK_AGAIN  1   // told again: a new way from where it stands
+#define ST_STUCK_ROUND  2   // sent to a point beside what it hangs on, then on
+#define ST_STUCK_NO     3   // it cannot get there: let go, and whoever ordered it is told
+
+/**
+ * What helps a unit that has not got on for secs seconds, after the helps it has had here: told again after 4 seconds, sent round after 7, 11, 15 and 19,
+ * let go after 25.
+ */
+stock St_StuckHelp(secs, helps)
+{
+	if (secs >= 25)
+	{
+		return ST_STUCK_NO;
+	}
+	if (helps == 0)
+	{
+		return secs >= 4 ? ST_STUCK_AGAIN : ST_STUCK_WAIT;
+	}
+	if (helps <= 4 && secs >= 3 + helps * 4)
+	{
+		return ST_STUCK_ROUND;
+	}
+	return ST_STUCK_WAIT;
+}
+
+/** The i-th direction (0 to 5) a unit tries to get round what is before it, degrees off its way: one side, then the other, wider each time. */
+stock St_RoundTurn(nth, i)
+{
+	new turn = 50 + ((i) / 2) * 40;
+	return (nth + i) % 2 == 0 ? turn : -turn;
+}
+
+#define ST_OWN_OK     0
+#define ST_OWN_OTHER  1   // another player's
+#define ST_OWN_GUARD  2   // a barracks guard
+#define ST_OWN_SEAT   3   // it sits in a vehicle
+#define ST_OWN_FULL   4   // the player has as many as st_ai_own_orders allows
+#define ST_OWN_FAR    5   // farther than ST_OWN_REACH
+#define ST_OWN_OFF    6   // st_ai_own_orders 0
+#define ST_OWN_REACH  1200
+
+/**
+ * Whether a player may order an AI of the side while the AI commands (ST_OWN_OK), or why not.
+ *   mine     it has this player's order already      others  another player's       guard, seated  what it does
+ *   count    how many this player has now            most    st_ai_own_orders       dist           from the player
+ */
+stock St_OwnOrder(bool:mine, bool:others, bool:guard, bool:seated, count, most, dist)
+{
+	if (most <= 0)
+	{
+		return ST_OWN_OFF;
+	}
+	if (others)
+	{
+		return ST_OWN_OTHER;
+	}
+	if (guard)
+	{
+		return ST_OWN_GUARD;
+	}
+	if (seated)
+	{
+		return ST_OWN_SEAT;
+	}
+	if (dist > ST_OWN_REACH)
+	{
+		return ST_OWN_FAR;
+	}
+	return (!mine && count >= most) ? ST_OWN_FULL : ST_OWN_OK;
+}
+
+/* what st_near_order asks of the AI near a player (14.13) */
+#define ST_NEAR_FOLLOW  1
+#define ST_NEAR_HOLD    2
+#define ST_NEAR_ATTACK  3   // what the player looks at
+#define ST_NEAR_BUILD   4   // the nearest unfinished building
+#define ST_NEAR_BOARD   5   // into the player's vehicle
+#define ST_NEAR_OUT     6   // out of it
+#define ST_NEAR_BACK    7   // the commander has them again
+#define ST_NEAR_CAP     16
+
+#define ST_NW_OK        0
+#define ST_NW_OTHER     1   // another player's
+#define ST_NW_GUARD     2   // a barracks guard
+#define ST_NW_SEAT      3   // in a vehicle
+#define ST_NW_FAR       4
+#define ST_NW_ORDER     5   // the commander's order, and the player is not the commander
+#define ST_NW_KINDS     6
+
+/**
+ * Whether a unit takes a player's nearby order (ST_NW_OK) or why not.
+ *   mine, others  it has this player's order, another player's       guard, seated  what it does       dist  from the player
+ *   any           the player is the commander, or the AI commands: whatever no other player ordered       loose  it is free (St_UnitFree)
+ */
+stock St_NearWhy(bool:mine, bool:others, bool:guard, bool:seated, dist, bool:any, bool:loose)
+{
+	if (dist > ST_OWN_REACH)
+	{
+		return ST_NW_FAR;
+	}
+	if (seated)
+	{
+		return ST_NW_SEAT;
+	}
+	if (mine)
+	{
+		return ST_NW_OK;
+	}
+	if (guard)
+	{
+		return ST_NW_GUARD;
+	}
+	if (others)
+	{
+		return ST_NW_OTHER;
+	}
+	return (any || loose) ? ST_NW_OK : ST_NW_ORDER;
+}
+
+/**
+ * Whether an AI soldier may man the turret's gun of a vehicle (8.10.10): the DLL can seat it (h9_veh_soldier_gun), a ground vehicle whose second seat is
+ * the gunner's, nobody in that seat and no soldier at the gun or on its way in. A bot or a player who comes later has the seat at once.
+ */
+stock bool:St_SoldierGun(bool:can, bool:gunner, bool:flies, taken, man)
+{
+	return can && gunner && !flies && ((taken >> 1) & 1) == 0 && man <= 0;
+}
+
 /** Whether a distance to the point (whole units) is progress against the best so far (-1: none yet). */
 stock bool:St_OrderProgress(best, dist)
 {
@@ -404,6 +533,62 @@ stock St_DriveEnd(kind, pilot)
 		return ST_END_DONE;
 	}
 	return 0;
+}
+
+// Whose a unit's order is, for the marks that send whoever is free (14.3, a mark with nothing selected)
+#define ST_LOOSE_NOT         0   // the commander's own order
+#define ST_LOOSE_MARK        1   // a mark's with nothing selected: free again once it is there
+#define ST_LOOSE_MODE        2   // the mode's own, a new squad's or a start soldier's: it holds until somebody wants it
+#define ST_LOOSE_HELP        4   // helps to build (14.12): free for whatever comes
+#define ST_LOOSE_ALL         3   // ALL ATTACK's: back to its own play once it is done
+
+/// How many of a side's free AI may help to build at once (14.12): half of them, one when there is but one.
+stock St_HelpMost(units)
+{
+	return (units + 1) / 2;
+}
+
+/**
+ * Whether a unit is free for a mark with nothing selected: without an order, holding where such a mark sent it before, or holding where
+ * the mode itself put it. Whether it may go at all (a guard, an Officer's man, one in a vehicle) is asked before.
+ */
+stock bool:St_UnitFree(order, loose)
+{
+	if (order == ST_ORDER_NONE || loose == ST_LOOSE_HELP)
+	{
+		return true;
+	}
+	if (loose == ST_LOOSE_MODE)
+	{
+		return order == ST_ORDER_HOLD || order == ST_ORDER_DEFEND;
+	}
+	return loose == ST_LOOSE_MARK && order == ST_ORDER_HOLD;
+}
+
+/** How many units such a mark sends: st_mark_send, 0 (none, as before) to 64. */
+stock St_MarkSend(want)
+{
+	if (want < 0)
+	{
+		return 0;
+	}
+	return want > 64 ? 64 : want;
+}
+
+/**
+ * Whether ALL ATTACK sends a unit, whatever its order: everybody but a barracks' guards, the bots of a player's Officer squad, an
+ * Engineer at work on a building, who drives (or walks to) a supply truck, and who rides in a vehicle that somebody drives (it goes with that).
+ */
+stock bool:St_AllTakes(bool:guard, bool:officers, bool:builds, bool:supply, bool:rides)
+{
+	return !guard && !officers && !builds && !supply && !rides;
+}
+
+/** Whether ALL ATTACK goes now: confirmed at once (the window asks for a second click itself), or asked for before, at most within seconds ago
+ * (ago below 0: never). Else the commander is told to ask again. */
+stock bool:St_AllNow(bool:sure, ago, within)
+{
+	return sure || (ago >= 0 && ago <= within);
 }
 
 /** Whether one more AI driver may take a wheel on a side: drivers the side has now, against st_ai_drivers (0: none at all). */

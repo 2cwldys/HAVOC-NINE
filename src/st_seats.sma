@@ -26,6 +26,9 @@ new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
 new g_maxplayers;
 new g_spr_mark;              // the arrow over a vehicle that wants a crew
 new Float:g_held[ST_PEOPLE];          // a bot put out: not before this
+new g_n_bots;                      // of the last call or getting out: how many were bots
+new g_why[96];                     // the last refusal, for whoever asked through a native
+new g_last_veh[ST_PEOPLE];         // the vehicle a person sat in last
 new g_call_veh[ST_PEOPLE];          // a called bot: the vehicle it was called to (0 none)
 new g_call_by[ST_PEOPLE];           // its caller
 new Float:g_call_at[ST_PEOPLE];
@@ -64,6 +67,7 @@ public plugin_natives()
 	register_native("st_seat_take", "nat_take");
 	register_native("st_seat_bots_out", "nat_out");
 	register_native("st_seat_call", "nat_call");
+	register_native("st_seat_call_near", "nat_call_near");
 	register_native("st_seat_busy", "nat_busy");
 	set_native_filter("native_filter");
 }
@@ -96,6 +100,7 @@ public client_disconnected(id)
 	g_held[id] = 0.0;
 	g_call_veh[id] = 0;
 	g_next_call[id] = 0.0;
+	g_last_veh[id] = 0;
 }
 
 public plugin_end()
@@ -167,6 +172,44 @@ his_vehicle(id)
 		if (dist < bestd)
 		{
 			bestd = dist;
+			best = list[i];
+		}
+	}
+	return best;
+}
+
+/// The vehicle an order to get in means: the one he sits in or stands beside, else the one he left last or the nearest within 800 that no other person drives.
+call_vehicle(id)
+{
+	new ent = his_vehicle(id), crew;
+	if (ent)
+	{
+		return ent;
+	}
+	new Float:me[3], Float:o[3];
+	pev(id, pev_origin, me);
+	if (own_vehicle(id, g_last_veh[id], crew))
+	{
+		pev(g_last_veh[id], pev_origin, o);
+		if (get_distance_f(me, o) < 1500.0)
+		{
+			return g_last_veh[id];
+		}
+	}
+	new list[ST_VEH_MAX], best = 0, Float:bestd = 800.0;
+	new n = st_vehicle_list(st_side(id), list, ST_VEH_MAX);
+	for (new i = 0; i < n; i++)
+	{
+		new p = own_vehicle(id, list[i], crew) ? holder(list[i], 1, crew) : -1;
+		if (p < 0 || (p > 0 && !is_user_bot(p)))
+		{
+			continue;
+		}
+		pev(list[i], pev_origin, o);
+		new Float:d = get_distance_f(me, o);
+		if (d < bestd)
+		{
+			bestd = d;
 			best = list[i];
 		}
 	}
@@ -246,6 +289,7 @@ bool:soldiers_off(ent, side)
 
 refuse(id, const why[])
 {
+	copy(g_why, charsmax(g_why), why);
 	client_print(id, print_center, "%s", why);
 	return 0;
 }
@@ -285,7 +329,7 @@ take(id, ent, seat)
 	{
 		return refuse(id, "Leave your own vehicle first.");
 	}
-	if (bot < 0)
+	if (bot < 0 && !(seat == 2 && st_gun_man(ent)))   // (the soldier at the gun makes room by itself)
 	{
 		if (!soldiers_off(ent, st_side(id)))
 		{
@@ -333,7 +377,9 @@ bots_out(id, ent)
 	{
 		return refuse(id, "Nobody gets out in the air.");
 	}
-	new n = 0;
+	new n = st_riders(ent, true);
+	g_n_bots = 0;
+	own_vehicle(id, ent, crew);   // the gun's seat is free now if a soldier had it
 	for (new s = 1; s <= g_count[type]; s++)
 	{
 		if (type == ST_VEH_TRUCK && s == 1 && !st_is_commander(id))
@@ -347,6 +393,7 @@ bots_out(id, ent)
 			st_vehicle_unboard(p);
 			g_held[p] = get_gametime() + float(ST_SEATS_HOLD_SECS);
 			g_call_veh[p] = 0;
+			g_n_bots++;
 			n++;
 		}
 		else if (p < 0 && soldiers_off(ent, st_side(id)))
@@ -405,7 +452,39 @@ tap(id)
 
 /* ---- calling a crew ----------------------------------------------------------------------------------------------------------- */
 
-bool:may_come(p, side, const Float:at[3], radius, &dist)
+/// The order that keeps a unit from coming: another player's always; a commander's, unless the AI commands or it is id's own; 0 none.
+ordered(id, unit, side, order)
+{
+	new who = st_unit_person(unit);
+	if (who == id)
+	{
+		return 0;
+	}
+	if (who > 0)
+	{
+		return max(order, 1);
+	}
+	if (order == ST_ORDER_DRIVE)
+	{
+		return order;
+	}
+	return (st_ai_commander(side) || st_is_commander(id)) ? 0 : order;
+}
+
+/// Whether an AI soldier may come: alive and of the side (the list has no other), no guard, in no vehicle.
+bool:soldier_comes(id, e, side, const Float:at[3], radius, &dist)
+{
+	new s, order, groups, Float:pt[3], Float:o[3];
+	if (!pev_valid(e) || !st_unit_info(e, s, order, pt, groups) || st_barracks_guard(e) || (pev(e, pev_effects) & EF_NODRAW))
+	{
+		return false;
+	}
+	pev(e, pev_origin, o);
+	dist = floatround(get_distance_f(o, at));
+	return St_SeatMayCome(true, s == side, false, ordered(id, e, side, order), order == ST_ORDER_BOARD, dist, radius);
+}
+
+bool:may_come(id, p, side, const Float:at[3], radius, &dist)
 {
 	if (!is_user_connected(p) || !is_user_bot(p))
 	{
@@ -419,14 +498,17 @@ bool:may_come(p, side, const Float:at[3], radius, &dist)
 	new Float:o[3];
 	pev(p, pev_origin, o);
 	dist = floatround(get_distance_f(o, at));
-	return St_SeatMayCome(is_user_alive(p) != 0, st_side(p) == side, st_vehicle_seat(p, seat) != 0, order,
+	return St_SeatMayCome(is_user_alive(p) != 0, st_side(p) == side, st_vehicle_seat(p, seat) != 0, ordered(id, p, side, order),
 		get_gametime() < g_held[p] || g_call_veh[p] != 0, dist, radius);
 }
 
-/// Calls bots to the free seats. How many come.
-call_crew(id, ent)
+/// Calls the AI near to the free seats, at most `most`: bots to the guns first, then a soldier to the turret's gun, then bots and soldiers, whoever is
+/// nearer, as passengers. How many come; g_why: what to tell when nobody does.
+call_crew(id, ent, most = ST_VEH_SEATS)
 {
 	new crew;
+	g_why[0] = 0;
+	g_n_bots = 0;
 	new type = own_vehicle(id, ent, crew);
 	if (!type || !get_pcvar_num(g_cv_call))
 	{
@@ -437,7 +519,13 @@ call_crew(id, ent)
 	{
 		return refuse(id, "You called just now.");
 	}
-	new want = St_SeatsWanted(g_count[type], crew);
+	new want = St_SeatsWanted(g_count[type], crew) - st_riders(ent), ride = 0;
+	for (new s = 2; s <= g_count[type]; s++)
+	{
+		ride += (St_VehSeatRole(type, s) == ST_ROLE_PASSENGER && !(crew & (1 << (s - 1)))) ? 1 : 0;
+	}
+	ride -= st_riders(ent);
+	want = min(want, most);
 	if (want <= 0)
 	{
 		return refuse(id, "No free seat.");
@@ -446,27 +534,64 @@ call_crew(id, ent)
 	new side = st_side(id), radius = get_pcvar_num(g_cv_radius), seat;
 	new Float:at[3];
 	pev(ent, pev_origin, at);
-	new n = 0;
+	new n = 0, guns = St_SeatsWanted(g_count[type], crew) - st_riders(ent) - ride, soldiers[96];
+	new gun = (guns > 0 && st_gun_free(ent)) ? 1 : 0;   // the turret's gun, which a soldier can man too
+	new count = (ride > 0 || gun > 0) ? st_units_list(side, soldiers, sizeof soldiers, ST_UNIT_SOLDIER) : 0;
 	while (n < want)
 	{
 		new best = 0, bestd = 0, dist;
 		for (new p = 1; p <= g_maxplayers; p++)
 		{
-			if (p != id && may_come(p, side, at, radius, dist) && (!best || dist < bestd))
+			if (p != id && may_come(id, p, side, at, radius, dist) && (!best || dist < bestd))
 			{
 				best = p;
 				bestd = dist;
 			}
 		}
-		if (!best || st_unit_order(best, ST_ORDER_BOARD, at, ent) != ST_ORDER_GIVEN)
+		if ((guns <= 0 || !best) && (ride > 0 || gun > 0))
+		{
+			for (new i = 0; i < count; i++)
+			{
+				if (soldier_comes(id, soldiers[i], side, at, radius, dist) && (!best || dist < bestd))
+				{
+					best = soldiers[i];
+					bestd = dist;
+				}
+			}
+		}
+		if (!best || st_unit_order_by(id, best, ST_ORDER_BOARD, at, ent) != ST_ORDER_GIVEN)
 		{
 			break;
+		}
+		if (best > g_maxplayers)
+		{
+			if (gun > 0)   // st_units sees to it from here (ride_step)
+			{
+				gun--;
+				guns--;
+			}
+			else
+			{
+				ride--;
+			}
+			n++;
+			continue;
+		}
+		if (guns > 0)
+		{
+			guns--;
+			gun = min(gun, guns);
+		}
+		else
+		{
+			ride--;
 		}
 		g_call_veh[best] = ent;
 		g_call_by[best] = id;
 		g_call_at[best] = now;
 		g_call_in[best] = st_vehicle_seat(id, seat) == ent;
 		g_call_from[best] = at;
+		g_n_bots++;
 		n++;
 	}
 	new name[32];
@@ -489,7 +614,11 @@ call_crew(id, ent)
 	{
 		mark_vehicle(id, at);
 	}
-	client_print(id, print_center, "%d coming.", n);
+	if (n < 1)
+	{
+		return refuse(id, (ride > 0 || gun > 0) ? "Nobody near is free to come." : "Only the gun is free: that takes a bot or a player, and none near is free.");
+	}
+	client_print(id, print_center, "%d coming to your %s.", n, g_names[type]);
 	return n;
 }
 
@@ -498,6 +627,11 @@ public watch()
 	new Float:now = get_gametime();
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
+		new where, sits = is_user_connected(p) ? st_vehicle_seat(p, where) : 0;
+		if (sits)
+		{
+			g_last_veh[p] = sits;
+		}
 		new ent = g_call_veh[p];
 		if (!ent)
 		{
@@ -519,6 +653,10 @@ public watch()
 			if (st_vehicle_seat(p, seat) == ent)
 			{
 				st_vehicle_unboard(p);
+			}
+			if (boarded && is_user_alive(by) && st_side(by) == st_side(p))
+			{
+				st_unit_order_by(by, p, ST_ORDER_FOLLOW, o, by);   // they got out together: it stays with whoever called it
 			}
 			g_call_veh[p] = 0;
 			g_held[p] = now + float(ST_SEATS_HOLD_SECS);
@@ -571,7 +709,29 @@ public nat_take(plugin, params)
 
 public nat_out(plugin, params)
 {
-	return bots_out(get_param(1), get_param(2));
+	new id = get_param(1), ent = get_param(2);
+	g_n_bots = 0;
+	new n = bots_out(id, ent ? ent : (is_user_connected(id) ? his_vehicle(id) : 0));
+	set_param_byref(3, g_n_bots);
+	return n;
+}
+
+public nat_call_near(plugin, params)
+{
+	new id = get_param(1), ent = is_user_alive(id) ? call_vehicle(id) : 0;
+	new n = 0;
+	if (ent)
+	{
+		g_next_call[id] = 0.0;
+		n = call_crew(id, ent, get_param(2));
+	}
+	else
+	{
+		copy(g_why, charsmax(g_why), "No vehicle of yours is near.");
+	}
+	set_string(3, n ? "" : g_why, get_param(4));
+	set_param_byref(5, n ? g_n_bots : 0);
+	return n;
 }
 
 public nat_call(plugin, params)

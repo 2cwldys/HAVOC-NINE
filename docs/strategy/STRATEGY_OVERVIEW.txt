@@ -69,7 +69,7 @@ A MATCH, START TO FINISH
     vote and are never candidates.
  3. COUNTDOWN. About 10 seconds. Each side's free start barracks appears beside its truck, everyone respawns at their
     base with a full kit, the pools are set, and the commander sits in the truck's command seat.
- 4. LIVE. Every field zone starts neutral and held by neutral defenders (AI soldiers and mutants that shoot BOTH sides).
+ 4. LIVE. Every field zone starts neutral and held by neutral defenders (AI soldiers that shoot BOTH sides).
     Each side pushes out, clears the nearest field zones, takes them, and puts refineries on their nodes. The sides
     usually first meet in the middle after a few minutes of clearing.
  5. END. The winner is shown with how it was won ("TOTAL VICTORY", or the goals that were on, or "WINS ON TIME", or

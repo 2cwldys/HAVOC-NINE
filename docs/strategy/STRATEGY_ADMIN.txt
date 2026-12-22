@@ -150,7 +150,7 @@ INFANTRY AND SPAWNING
 
 ZONES AND WINNING
   st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
-  st_neutral_defenders 6, st_neutral_kind mixed (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
+  st_neutral_defenders 3, st_neutral_kind soldiers (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
   Goals: st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
 
 AI, MUTANTS AND THE SCREEN

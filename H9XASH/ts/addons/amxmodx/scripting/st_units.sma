@@ -58,12 +58,17 @@
  *     unit's queue (st_order_queue orders at the most, include\st_units.inc St_OrderQueueTake) and runs when the orders before it are done;
  *     a unit whose order would never end (none, a done move's hold, defend, follow) takes it at once. Any order without + (and any a
  *     plugin gives, st_unit_order) replaces the order and the queue; a lapse, a death, a release or a lost target empties it.
+ *   st_order_all attack [x y z | aim | mark] [now]  ALL ATTACK there: given the second time within SU_ALL_AGAIN seconds, or at once with now
  *     mode: 0 replace (default), 1 add, 2 toggle; kinds: 1 bots, 2 soldiers, 3 both (default). At most st_select_max units are selected.
  * Every request answers with the message H9StUnits to the commander (below) and a line in his chat when it changed nothing.
  *
  * MARKS (st_mark_placed, the view's): an attack, move or defend mark of the side orders the commander's selection, or, with nothing
  * selected, the group st_mark_group chose: attack on an enemy building is ATTACK, in a zone the side does not hold CAPTURE, else
  * ATTACK-MOVE; move MOVE; defend DEFEND (St_MarkOrder). The last mark of each side is kept for "at the last mark".
+ * NOTHING SELECTED AND NO GROUP CHOSEN: such a mark sends the st_mark_send (6) nearest FREE units instead (free_near: no order of the
+ * commander's, no seat, no barracks guard, nobody an Officer leads), and the commander is told how many go. Never for the AI commander's marks.
+ * ALL ATTACK (st_order_all attack, the .units menu, a zone's rows, st_order_all_attack): one attack mark, and every AI of the side goes there
+ * whatever its order, but for St_AllTakes' few; when it is done they play on by themselves. It is always confirmed.
  *
  * THE MESSAGE H9StUnits (registered here, size -1), to the side's commander whose game says _h9st 1 in its userinfo, at each tick while he
  * commands and at once after a selection request; byte 0 the op:
@@ -90,6 +95,7 @@
 #include <amxmodx>
 #include <amxmisc>
 #include <fakemeta>
+#include <tsm_api>
 #include <st_api>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_field>     // ST_BSTATE_WRECK
@@ -113,9 +119,14 @@
 #define SU_NEAREST       8         // the menu's "the nearest 8" (STRATEGY.txt 14.2, M1)
 #define SU_AROUND        1500.0    // the menu's "within 1500 of my aim"
 #define SU_BUILDING_NEAR 192.0     // a mark or an aim this near an enemy building's box goes for it
+#define SU_GOT_ON      60.0          // STUCK: a unit that came this far got on
+#define SU_ROUND       320.0         // how far a unit goes beside its way to get round something
+#define SU_ROUND_LEAST 120.0         // ... at the least
 #define SU_HOLDING_FAR   800.0     // an attacker this near its building's foot is at it (the lapse clock does not run)
 #define SU_PER_MSG       22        // units in one H9StUnits message: 4 bytes of header and 8 a unit, 180 bytes
 #define SU_OP_UNITS      1
+#define SU_BUILD_NEAR    160.0     // an Engineer this near a frame or a damaged building works on it
+#define SU_ALL_AGAIN     5         // seconds in which ALL ATTACK is asked for again to be given
 #define SU_MENU_TITLE    "ST Units"
 
 // Engine values, spelled out so this file needs nothing beyond fakemeta.
@@ -123,7 +134,7 @@
 #define SU_SOLID_NOT     0
 #define SU_MT_NONE       0
 
-new g_cv_on, g_cv_select_max, g_cv_timeout, g_cv_leash, g_cv_drivers, g_cv_queue;
+new g_cv_help, g_cv_own, g_cv_on, g_cv_select_max, g_cv_timeout, g_cv_leash, g_cv_drivers, g_cv_queue;
 new g_msg;
 new g_maxplayers;
 new bool:g_have_core = true;     // cleared by the native filter when ts_strategy is missing
@@ -144,6 +155,17 @@ new g_best[SU_MAX_UNITS];            // the nearest it has come to its point (wh
 new Float:g_progress_at[SU_MAX_UNITS];
 new g_post[SU_MAX_UNITS];            // a bot's st_order entity, 0 none
 new bool:g_seen[SU_MAX_UNITS];
+new g_person[SU_MAX_UNITS];          // the player whose order it has (0: the mode's or an AI's): it wins until it is done, released or lapses
+new g_by;                            // the player who gives the orders of this moment
+new Float:g_sat[SU_MAX_UNITS][3], Float:g_sats[SU_MAX_UNITS], g_shelp[SU_MAX_UNITS], Float:g_sround[SU_MAX_UNITS];   // STUCK: where it was, since when, the helps it had, on a way round until
+new g_nstuck[2][ST_STUCK_NO + 1];    // how often each help was given: bots, soldiers
+new g_cant[SU_SLOTS], Float:g_cantt[SU_SLOTS];   // whose units could not get there, not told yet; when it was last told
+new g_frame[SU_MAX_UNITS];           // the unfinished building it helps with while ST_LOOSE_HELP
+new g_loose[SU_MAX_UNITS];           // ST_LOOSE_*: whose its order is
+new g_ride[SU_MAX_UNITS];            // RIDERS: the vehicle a soldier rides in, hidden (BOARD), 0 none
+new bool:g_gun[SU_MAX_UNITS];        // ... at its turret's gun (h9_veh_aigunner), not in a passenger seat
+new bool:g_ridein[SU_MAX_UNITS];     // ... whoever called it has sat in that vehicle since
+new Float:g_rideat[SU_MAX_UNITS];    // ... when it got in, or when that player was last in it
 new g_park[SU_MAX_UNITS];            // DRIVERS: the vehicle a soldier was seated in as its AI driver, 0 none
 new Float:g_sent[SU_MAX_UNITS][3];   // DRIVERS: the point its pilot was last sent to
 // THE QUEUE (14.3): the orders waiting behind a unit's order, the next first (kind, target, point x y z)
@@ -161,6 +183,11 @@ new g_page[SU_SLOTS];                // the text menu's page
 new g_mark_group[3];                 // by side: the group a mark orders when nothing is selected, 0 none
 new Float:g_mark[3][3];
 new bool:g_mark_ok[3];
+new bool:g_all_mark;                 // the mark being put down is ALL ATTACK's: it orders nobody by itself
+new Float:g_all_asked[SU_SLOTS];     // when he asked for ALL ATTACK the first time, 0 not
+new Float:g_all_at[SU_SLOTS][3];     // ... and where
+new g_officer[SU_SLOTS];             // the Officer a bot follows (.follow, ts_matchmode's), 0 nobody
+new g_cv_marksend;
 
 // The order dots of each side, as st_order_dot gives them.
 new g_dotn[3];
@@ -175,6 +202,7 @@ public plugin_natives()
 	register_library("st_units");
 	register_native("st_units_list",     "nat_units_list");
 	register_native("st_unit_info",      "nat_unit_info");
+	register_native("st_unit_person", "nat_unit_person");
 	register_native("st_unit_order",     "nat_unit_order");
 	register_native("st_group_set",      "nat_group_set");
 	register_native("st_group_get",      "nat_group_get");
@@ -182,6 +210,13 @@ public plugin_natives()
 	register_native("st_units_selected", "nat_units_selected");
 	register_native("st_units_select",   "nat_units_select");
 	register_native("st_order_dot",      "nat_order_dot");
+	register_native("st_order_all_attack", "nat_order_all_attack");
+	register_native("st_unit_order_by",  "nat_unit_order_by");
+	register_native("st_near_order",     "nat_near_order");
+	register_native("st_near_count",     "nat_near_count");
+	register_native("st_riders",         "nat_riders");
+	register_native("st_gun_free",       "nat_gun_free");
+	register_native("st_gun_man",        "nat_gun_man");
 }
 
 /// Lets every st_* native be missing instead of refusing to load: called at run time, a missing one answers 0, which every caller reads as "not Strategy".
@@ -195,9 +230,13 @@ public native_filter(const name[], index, trap)
 	{
 		return PLUGIN_HANDLED;   // st_vehicles missing: nobody boards (st_vehicle_seat answers 0)
 	}
-	if (equal(name, "st_build_charge"))
+	if (equal(name, "st_build_charge") || equal(name, "st_barracks_guard"))
 	{
-		return PLUGIN_HANDLED;   // st_build missing, or one without it: soldiers plant no charges
+		return PLUGIN_HANDLED;   // st_build missing, or one without it: soldiers plant no charges, no guard is known
+	}
+	if (equal(name, "tsm_", 4))
+	{
+		return PLUGIN_HANDLED;   // ts_matchmode without it: nobody is known as an Officer or an Engineer
 	}
 	if (equal(name, "st_", 3))
 	{
@@ -219,10 +258,13 @@ public plugin_init()
 
 	g_cv_on         = register_cvar("st_units",         "1");
 	g_cv_select_max = register_cvar("st_select_max",    "32");
-	g_cv_timeout    = register_cvar("st_order_timeout", "180");
+	g_cv_timeout    = register_cvar("st_order_timeout", "60");
+	g_cv_own        = register_cvar("st_ai_own_orders", "4");    // how many AI a player may order while the AI commands (0: none)
 	g_cv_leash      = register_cvar("st_ai_leash",      "600");
 	g_cv_drivers    = register_cvar("st_ai_drivers",    "6");     // AI drivers a side may have at once (8.10.10; 0: none)
 	g_cv_queue      = register_cvar("st_order_queue",   "4");     // orders a unit's queue holds (Shift, 14.3; 0: none, at most 8)
+	g_cv_help       = register_cvar("st_build_help",    "3000");  // free AI this near an unfinished building goes to help build it (0: none)
+	g_cv_marksend   = register_cvar("st_mark_send",     "6");     // free AI units a mark sends when nothing is selected (14.3; 0: none, at most 64)
 
 	register_clcmd("st_sel_box",    "cmd_sel_box");
 	register_clcmd("st_sel_pick",   "cmd_sel_pick");
@@ -232,6 +274,15 @@ public plugin_init()
 	register_clcmd("st_group_save", "cmd_group_save");
 	register_clcmd("st_mark_group", "cmd_mark_group");
 	register_clcmd("st_order",      "cmd_order");
+	register_clcmd("st_order_all",  "cmd_order_all");
+	register_clcmd("say .follow",      "cmd_follow");   // ts_matchmode's: heard here only to know whom an Officer leads
+	register_clcmd("say .squad",       "cmd_follow");
+	register_clcmd("say_team .follow", "cmd_follow");
+	register_clcmd("say_team .squad",  "cmd_follow");
+	register_clcmd("say .unfollow",      "cmd_unfollow");
+	register_clcmd("say .dismiss",       "cmd_unfollow");
+	register_clcmd("say_team .unfollow", "cmd_unfollow");
+	register_clcmd("say_team .dismiss",  "cmd_unfollow");
 	register_clcmd("st_units_menu", "cmd_menu");
 	register_clcmd("say .units",      "cmd_menu");
 	register_clcmd("say_team .units", "cmd_menu");
@@ -266,7 +317,14 @@ bool:may_command(id)
 	}
 	if (!st_is_commander(id))
 	{
-		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only your side's commander orders the AI.");
+		if (st_ai_commander(st_side(id)))
+		{
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "The AI commands", "", "The AI commands your side: E on an AI asks it to follow, hold or attack. Say .command to take over.");
+		}
+		else
+		{
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Commander only", "", "Only your side's commander orders the AI.");
+		}
 		return false;
 	}
 	return true;
@@ -331,7 +389,14 @@ note_unit(ent, kind, side)
 		g_post[u] = 0;
 		g_best[u] = -1;
 		g_park[u] = 0;
+		g_ride[u] = 0;
+		g_gun[u] = false;
 		g_qn[u] = 0;
+		g_loose[u] = ST_LOOSE_NOT;
+		g_person[u] = 0;
+		g_sats[u] = 0.0;
+		g_shelp[u] = 0;
+		g_sround[u] = 0.0;
 	}
 	g_seen[u] = true;
 }
@@ -363,6 +428,18 @@ unit_gone(u)
 		g_post[u] = g_post[last];
 		g_seen[u] = g_seen[last];
 		g_park[u] = g_park[last];
+		g_ride[u] = g_ride[last];
+		g_gun[u] = g_gun[last];
+		g_ridein[u] = g_ridein[last];
+		g_rideat[u] = g_rideat[last];
+		g_loose[u] = g_loose[last];
+		g_person[u] = g_person[last];
+		g_sat[u][0] = g_sat[last][0];
+		g_sat[u][1] = g_sat[last][1];
+		g_sats[u] = g_sats[last];
+		g_shelp[u] = g_shelp[last];
+		g_frame[u] = g_frame[last];
+		g_sround[u] = g_sround[last];
 		g_sent[u][0] = g_sent[last][0];
 		g_sent[u][1] = g_sent[last][1];
 		g_sent[u][2] = g_sent[last][2];
@@ -523,6 +600,11 @@ end_order(u, reason)
 	}
 	new ret;
 	ExecuteForward(g_fw_end, ret, g_ent[u], kind, reason);
+	if (reason == ST_END_LAPSED && g_person[u] > 0 && g_person[u] < SU_SLOTS)
+	{
+		g_cant[g_person[u]]++;   // told in the tick, several together
+	}
+	g_person[u] = 0;
 }
 
 /// A bot's st_order entity goes: its order is over for rcbot.
@@ -573,7 +655,7 @@ tell_soldier(u)
 	new leash = floatround(g_leash[u]);
 	switch (g_order[u])
 	{
-		case ST_ORDER_MOVE, ST_ORDER_DRIVE:
+		case ST_ORDER_MOVE, ST_ORDER_DRIVE, ST_ORDER_BOARD:
 		{
 			server_cmd("msscript_soldier_order %d move %d %d %d", ent, x, y, z);
 		}
@@ -608,6 +690,11 @@ apply_order(u, kind, const Float:pt[3], target, Float:radius, Float:leash, bool:
 		end_order(u, ST_END_REPLACED);
 	}
 	g_order[u] = kind;
+	g_loose[u] = ST_LOOSE_NOT;   // whoever gives it for a mark or for the mode says so afterwards
+	g_person[u] = g_by;
+	g_sats[u] = 0.0;
+	g_shelp[u] = 0;
+	g_sround[u] = 0.0;
 	g_pt[u][0] = pt[0];
 	g_pt[u][1] = pt[1];
 	g_pt[u][2] = pt[2];
@@ -648,6 +735,10 @@ release_unit(u, reason)
 		{
 			drive_leave(u);   // out beside its vehicle first; reTS lets the seat go
 		}
+		else if (g_ride[u])
+		{
+			ride_out(u);
+		}
 		server_cmd("msscript_soldier_order %d free 0", g_ent[u]);
 	}
 	drop_post(u);
@@ -674,8 +765,21 @@ order_unit(u, kind, const Float:origin[3], target)
 	new side = g_side[u];
 	new Float:pt[3], Float:radius = 0.0, Float:leash = get_pcvar_float(g_cv_leash);
 	new seat;
-	new riding = (g_kind[u] == ST_UNIT_BOT) ? st_vehicle_seat(g_ent[u], seat) : 0;
+	new riding = (g_kind[u] == ST_UNIT_BOT) ? st_vehicle_seat(g_ent[u], seat) : g_ride[u];
 	new drives = unit_drives(u);
+	if (g_kind[u] == ST_UNIT_SOLDIER && riding && !drives)
+	{
+		if (kind == ST_ORDER_BOARD && target == riding)
+		{
+			return ST_ORDER_GIVEN;   // in it already
+		}
+		ride_out(u);   // any other order: out first; an unload is no more than that
+		riding = 0;
+		if (kind == ST_ORDER_UNLOAD)
+		{
+			kind = ST_ORDER_HOLD;
+		}
+	}
 	if (kind == ST_ORDER_BOARD && riding && !drives)
 	{
 		kind = ST_ORDER_UNLOAD;   // the view's one key: board, or get out when in already
@@ -698,17 +802,13 @@ order_unit(u, kind, const Float:origin[3], target)
 	{
 		case ST_ORDER_BOARD:
 		{
-			if (g_kind[u] != ST_UNIT_BOT)
-			{
-				return ST_ORDER_REFUSED;   // an msscript soldier takes no seat (it is no player)
-			}
 			if (target <= 0)
 			{
 				target = vehicle_near(origin, side);
 			}
-			if (!boardable(target, side))
+			if (!boardable(target, side) || (g_kind[u] == ST_UNIT_SOLDIER && ride_room(target) < 1 && !gun_free(target)))
 			{
-				return ST_ORDER_REFUSED;
+				return ST_ORDER_REFUSED;   // a soldier rides as a passenger, or mans a turret's free gun
 			}
 			pev(target, pev_origin, pt);
 			leash = 0.0;
@@ -821,11 +921,18 @@ order_unit(u, kind, const Float:origin[3], target)
 order_done(u, reason)
 {
 	new kind = g_order[u];
-	new after = St_OrderAfter(kind, reason);
+	new after = St_OrderAfter(kind, reason), loose = g_loose[u], person = g_person[u], by = g_by;
 	end_order(u, reason);
-	if (reason == ST_END_DONE && queue_next(u))
+	g_by = person;   // what waited behind it is the same player's
+	new bool:more = reason == ST_END_DONE && queue_next(u);
+	g_by = by;
+	if (more)
 	{
 		return;   // the next queued order runs (14.3)
+	}
+	if (loose == ST_LOOSE_ALL)
+	{
+		after = ST_ORDER_NONE;   // ALL ATTACK is over for it: its own play goes on from there
 	}
 	if (after == ST_ORDER_NONE)
 	{
@@ -845,6 +952,7 @@ order_done(u, reason)
 	// msscript's soldier already holds its point (with its leash) once there: it is told nothing more
 	apply_order(u, after, pt, after == ST_ORDER_DEFEND ? g_target[u] : 0, after == ST_ORDER_DEFEND ? g_radius[u] : 0.0,
 		after == ST_ORDER_DEFEND ? g_radius[u] : 0.0, false);
+	g_loose[u] = loose;
 }
 
 /* ---- the queue (14.3) -------------------------------------------------------------------------------------------------- */
@@ -920,6 +1028,277 @@ queue_copy(u, from)
 		g_qpt[u][i * 3] = g_qpt[from][i * 3];
 		g_qpt[u][i * 3 + 1] = g_qpt[from][i * 3 + 1];
 		g_qpt[u][i * 3 + 2] = g_qpt[from][i * 3 + 2];
+	}
+}
+
+/* ---- STUCK: a unit with an order that does not get on ------------------------------------------------------------------- */
+
+/// Whether a unit fights just now: it does not get on because it shoots.
+bool:unit_fights(u)
+{
+	new e = g_ent[u];
+	if (g_kind[u] == ST_UNIT_BOT)
+	{
+		return (pev(e, pev_button) & IN_ATTACK) != 0;
+	}
+	new foe = pev(e, pev_enemy);
+	return foe > 0 && pev_valid(foe) && pev(foe, pev_deadflag) == DEAD_NO;
+}
+
+/// Told again as it is: rcbot and msscript work out a new way from where it stands.
+tell_again(u)
+{
+	if (g_kind[u] == ST_UNIT_BOT)
+	{
+		publish(u);
+	}
+	else
+	{
+		tell_soldier(u);
+	}
+}
+
+/// A point beside what a unit hangs on, toward the one side or the other of its way (more to the side with each try): false when it is hemmed in.
+bool:way_round(u, try, const Float:o[3], Float:out[3])
+{
+	new Float:a = floatatan2(g_pt[u][1] - o[1], g_pt[u][0] - o[0], degrees), Float:best = 0.0, tr = create_tr2();
+	for (new i = 0; i < 6 && best < 1.0; i++)
+	{
+		new Float:turn = float(St_RoundTurn(try, i));
+		new Float:from[3], Float:to[3], Float:part, Float:end[3], Float:down[3], Float:fall;
+		from = o;
+		from[2] += 14.0;
+		to[0] = from[0] + floatcos(a + turn, degrees) * SU_ROUND;
+		to[1] = from[1] + floatsin(a + turn, degrees) * SU_ROUND;
+		to[2] = from[2];
+		engfunc(EngFunc_TraceHull, from, to, DONT_IGNORE_MONSTERS, HULL_HEAD, g_ent[u], tr);
+		get_tr2(tr, TR_flFraction, part);
+		if (get_tr2(tr, TR_StartSolid) || get_tr2(tr, TR_AllSolid) || part * SU_ROUND < SU_ROUND_LEAST || part <= best)
+		{
+			continue;
+		}
+		// a floor there, no drop
+		get_tr2(tr, TR_vecEndPos, end);
+		down = end;
+		down[2] -= 160.0;
+		engfunc(EngFunc_TraceLine, end, down, IGNORE_MONSTERS, g_ent[u], tr);
+		get_tr2(tr, TR_flFraction, fall);
+		if (fall >= 1.0)
+		{
+			continue;
+		}
+		best = part;
+		get_tr2(tr, TR_vecEndPos, out);
+	}
+	free_tr2(tr);
+	return best > 0.0;
+}
+
+/// Sends a unit to a point for a moment; its order stays what it is.
+send_round(u, const Float:at[3])
+{
+	if (g_kind[u] == ST_UNIT_SOLDIER)
+	{
+		server_cmd("msscript_soldier_order %d move %d %d %d", g_ent[u], floatround(at[0]), floatround(at[1]), floatround(at[2]) + 36);
+		return;
+	}
+	publish(u);
+	new post = g_post[u];
+	if (post && pev_valid(post))
+	{
+		set_pev(post, pev_iuser2, ST_ORDER_MOVE);
+		set_pev(post, pev_iuser3, 0);
+		set_pev(post, pev_fuser1, 0.0);
+		engfunc(EngFunc_SetOrigin, post, at);
+	}
+}
+
+/// A unit that should be on its way and is not: told again, then sent round what is there, and at the end let go. true when it was let go. The units an
+/// AI commander orders are helped by it (st_aicmdr.sma), with the map's net.
+bool:unstick_unit(u, const Float:o[3], Float:now, bool:holding)
+{
+	if (st_ai_commander(g_side[u]) && !g_person[u])
+	{
+		return false;
+	}
+	if (g_sround[u] > 0.0)
+	{
+		if (now >= g_sround[u])
+		{
+			g_sround[u] = 0.0;
+			tell_again(u);   // round it or not: its order again
+		}
+		return false;
+	}
+	new Float:dx = o[0] - g_sat[u][0], Float:dy = o[1] - g_sat[u][1], bool:on = dx * dx + dy * dy > SU_GOT_ON * SU_GOT_ON;
+	if (holding || g_sats[u] <= 0.0 || now < g_sats[u] || on || unit_fights(u))
+	{
+		g_sat[u][0] = o[0];
+		g_sat[u][1] = o[1];
+		g_sats[u] = now;
+		g_shelp[u] = 0;
+		return false;
+	}
+	new help = St_StuckHelp(floatround(now - g_sats[u], floatround_floor), g_shelp[u]);
+	if (help == ST_STUCK_WAIT)
+	{
+		return false;
+	}
+	g_shelp[u]++;
+	g_nstuck[g_kind[u] == ST_UNIT_BOT ? 0 : 1][help]++;
+	if (help == ST_STUCK_NO)
+	{
+		log_message("[STRATEGY] unit %d (%s) cannot get from %.0f %.0f %.0f to %.0f %.0f: order %d let go", g_ent[u], g_kind[u] == ST_UNIT_BOT ? "bot" : "soldier", o[0], o[1], o[2],
+			g_pt[u][0], g_pt[u][1], g_order[u]);
+		release_unit(u, ST_END_LAPSED);
+		return true;
+	}
+	new Float:at[3];
+	if (help == ST_STUCK_ROUND && way_round(u, g_shelp[u], o, at))
+	{
+		send_round(u, at);
+		g_sround[u] = now + 3.0;
+	}
+	else
+	{
+		tell_again(u);
+	}
+	return false;
+}
+
+/// Whoever gave the orders hears how many could not get there.
+cant_tell()
+{
+	new Float:now = get_gametime();
+	for (new id = 1; id <= g_maxplayers && id < SU_SLOTS; id++)
+	{
+		if (!g_cant[id] || (now >= g_cantt[id] && now - g_cantt[id] < 4.0))
+		{
+			continue;
+		}
+		if (is_user_connected(id) && !is_user_bot(id))
+		{
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Cannot get there", "", "%d of your AI could not get there: free for a new order.", g_cant[id]);
+		}
+		g_cant[id] = 0;
+		g_cantt[id] = now;
+	}
+}
+
+/* ---- a player's own few, while the AI commands -------------------------------------------------------------------------- */
+
+/// How many units have a player's order now.
+own_count(id)
+{
+	new n = 0;
+	for (new u = 0; u < g_n; u++)
+	{
+		n += (g_person[u] == id && g_order[u] != ST_ORDER_NONE) ? 1 : 0;
+	}
+	return n;
+}
+
+/// Why a player may not order a unit while the AI commands: 0 when that is allowed (St_OwnOrder).
+own_why(id, u)
+{
+	new Float:a[3], Float:b[3], who = unit_person(u);
+	pev(id, pev_origin, a);
+	pev(g_ent[u], pev_origin, b);
+	return St_OwnOrder(who == id, who > 0 && who != id, is_guard(u), unit_drives(u) > 0 || unit_rides(u) > 0, own_count(id), get_pcvar_num(g_cv_own),
+		floatround(get_distance_f(a, b)));
+}
+
+own_reason(why, text[], len)
+{
+	switch (why)
+	{
+		case ST_OWN_OTHER: copy(text, len, "another player's");
+		case ST_OWN_GUARD: copy(text, len, "a guard");
+		case ST_OWN_SEAT:  copy(text, len, "in a vehicle");
+		case ST_OWN_FULL:  formatex(text, len, "you lead %d already", get_pcvar_num(g_cv_own));
+		case ST_OWN_FAR:   copy(text, len, "too far away");
+		case ST_OWN_OFF:   copy(text, len, "switched off here");
+		default:           text[0] = 0;
+	}
+}
+
+/// The rows for a player who is not the commander, on an AI of the side.
+own_rows(id, u)
+{
+	new side = g_side[u];
+	if (!st_ai_commander(side))
+	{
+		st_menu_row(0, "Orders", "commander only", "Only your side's commander orders the AI.", "");
+		return;
+	}
+	new why = own_why(id, u), note[32], f = why ? 0 : STM_ON;
+	own_reason(why, note, charsmax(note));
+	st_menu_row(f, "Follow me", note, "It stays with you until you send it back.", "ofollow");
+	st_menu_row(f, "Hold here", note, "It stays where it is until you send it back.", "ohold");
+	st_menu_row((!why && g_mark_ok[side]) ? STM_ON : 0, "Attack our mark", why ? note : (g_mark_ok[side] ? "" : "no mark yet"), "It attacks the side's newest mark.", "omark");
+	if (unit_person(u) == id)
+	{
+		st_menu_row(STM_ON, "Back to the AI commander", "", "The AI commander orders it again.", "oback");
+	}
+	st_menu_row(STM_ON | STM_GAP, "Take command", "the AI commands", "You command your side instead of the AI: at once when you are its only player, else by a vote.", "otake");
+}
+
+/// One of those rows chosen.
+own_do(id, ent, const action[])
+{
+	if (equal(action, "otake"))
+	{
+		st_menu_close(id);
+		amxclient_cmd(id, "say", ".command");
+		return;
+	}
+	new u = unit_of(ent), side = st_side(id);
+	if (u < 0 || g_side[u] != side || !in_play() || !st_ai_commander(side))
+	{
+		st_menu_note(id, STM_NOTE_REFUSED, "It takes no order now.");
+		return;
+	}
+	new why = own_why(id, u), text[32], Float:at[3], bool:ok = false;
+	if (equal(action, "oback"))
+	{
+		if (unit_person(u) == id)
+		{
+			release_unit(u, ST_END_RELEASED);
+			ok = true;
+		}
+	}
+	else if (why)
+	{
+		own_reason(why, text, charsmax(text));
+		st_menu_note(id, STM_NOTE_REFUSED, "It cannot take that: %s.", text);
+		return;
+	}
+	else
+	{
+		g_by = id;
+		if (equal(action, "ofollow"))
+		{
+			ok = order_unit(u, ST_ORDER_FOLLOW, at, id) == ST_ORDER_GIVEN;
+		}
+		else if (equal(action, "ohold"))
+		{
+			ok = order_unit(u, ST_ORDER_HOLD, at, 0) == ST_ORDER_GIVEN;
+		}
+		else if (equal(action, "omark") && g_mark_ok[side])
+		{
+			new target;
+			at[0] = g_mark[side][0];
+			at[1] = g_mark[side][1];
+			at[2] = g_mark[side][2];
+			new order = mark_order(side, ST_MARK_ATTACK, at, target);
+			ok = order != ST_ORDER_NONE && order_unit(u, order, at, target) == ST_ORDER_GIVEN;
+		}
+		g_by = 0;
+	}
+	st_menu_note(id, ok ? STM_NOTE_DONE : STM_NOTE_REFUSED, ok ? "Order given." : "It cannot take that order.");
+	if (ok)
+	{
+		st_menu_close(id);
 	}
 }
 
@@ -1017,6 +1396,10 @@ check_orders()
 			}
 			g_progress_at[u] = now;
 		}
+		if (!veh && kind != ST_ORDER_HOLD && kind != ST_ORDER_UNLOAD && unstick_unit(u, o, now, holding || (kind == ST_ORDER_FOLLOW && dist < 350)))
+		{
+			continue;
+		}
 		new reason = St_OrderEnd(kind, reached, gone, owner, side);
 		if (reason)
 		{
@@ -1076,13 +1459,18 @@ vehicle_near(const Float:at[3], side)
 bool:board_step(u)
 {
 	new veh = g_target[u], side = g_side[u], ent = g_ent[u];
-	new seat;
-	if (st_vehicle_seat(ent, seat) == veh && veh)
+	new seat, bool:soldier = g_kind[u] == ST_UNIT_SOLDIER;
+	if (soldier && g_ride[u])
+	{
+		ride_step(u);
+		return true;   // it rides: nothing else of its order is looked at
+	}
+	if (!soldier && st_vehicle_seat(ent, seat) == veh && veh)
 	{
 		order_done(u, ST_END_DONE);   // it is in (St_OrderAfter: it rides)
 		return true;
 	}
-	if (!boardable(veh, side))
+	if (!boardable(veh, side) || (soldier && ride_room(veh) < 1 && !gun_free(veh)))
 	{
 		release_unit(u, ST_END_LOST);   // gone, a wreck, or full
 		return true;
@@ -1096,7 +1484,25 @@ bool:board_step(u)
 	new Float:dy = floatmax(floatmax(a[1] - me[1], me[1] - b[1]), 0.0);
 	if (dx * dx + dy * dy <= float(ST_BOARD_REACH * ST_BOARD_REACH) && floatabs(me[2] - vo[2]) <= 160.0)
 	{
-		new want = St_AiSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2), 0, false);
+		if (soldier)
+		{
+			server_cmd("msscript_soldier_order %d board %d %d", ent, veh, get_cvar_num("st_veh_crew_dies") ? 1 : 0);
+			server_exec();
+			g_ride[u] = veh;
+			g_ridein[u] = false;
+			g_rideat[u] = get_gametime();
+			g_gun[u] = false;
+			if (gun_free(veh))
+			{
+				gun_take(u);
+			}
+			return true;
+		}
+		new want = g_person[u] ? St_AiSeatOf(pev(veh, pev_iuser1), pev(veh, pev_iuser2), ST_ROLE_GUNNER) : 0;   // called by a player: the gun first
+		if (want <= 0)
+		{
+			want = St_AiSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2), 0, false);
+		}
 		if (want > 0 && st_vehicle_board(ent, veh, want))
 		{
 			order_done(u, ST_END_DONE);
@@ -1107,9 +1513,163 @@ bool:board_step(u)
 	if (get_distance_f(vo, g_pt[u]) > 160.0)
 	{
 		floor_under(vo, g_pt[u]);
-		publish(u);
+		tell_again(u);
 	}
 	return false;
+}
+
+/* ---- RIDERS: AI soldiers in a vehicle's passenger seats (14.6). msscript hides the soldier's body and lets nobody hurt it (its board order); it has no
+ * seat of the game library's, so the free passenger seats are counted here. With the mp.dll that has h9_veh_aigunner it mans the turret's gun when nobody
+ * sits there (h9_vehicle_ai.h lays and fires it); a bot or a player who takes that seat has it at once, and the soldier rides on as a passenger, or gets out. */
+
+/// How many soldiers ride in a vehicle's passenger seats.
+riders(veh)
+{
+	new n = 0;
+	for (new u = 0; u < g_n; u++)
+	{
+		n += (g_ride[u] == veh && veh && !g_gun[u]) ? 1 : 0;
+	}
+	return n;
+}
+
+/// Whether a soldier could man its turret's gun now.
+bool:gun_free(veh)
+{
+	new type = pev(veh, pev_iuser1);
+	return St_SoldierGun(cvar_exists("h9_veh_soldier_gun") && get_cvar_num("h9_veh_soldier_gun") > 0, St_VehSeatRole(type, 2) == ST_ROLE_GUNNER,
+		type == ST_VEH_HELI || type == ST_VEH_GUNSHIP, pev(veh, pev_iuser2), pev(veh, pev_playerclass));
+}
+
+/// A soldier that rides goes to the gun. true when it has it.
+bool:gun_take(u)
+{
+	new veh = g_ride[u];
+	server_cmd("h9_veh_aigunner %d %d", veh, g_ent[u]);
+	server_exec();
+	g_gun[u] = pev(veh, pev_playerclass) == g_ent[u];
+	return g_gun[u];
+}
+
+/// The passenger seats of a vehicle nobody sits or rides in; less than 0 when players took more since.
+ride_room(veh)
+{
+	new type = pev(veh, pev_iuser1), taken = pev(veh, pev_iuser2), n = 0;
+	for (new s = 1; s <= St_VehSeats(type); s++)
+	{
+		n += (St_VehSeatRole(type, s) == ST_ROLE_PASSENGER && ((taken >> (s - 1)) & 1) == 0) ? 1 : 0;
+	}
+	return n - riders(veh);
+}
+
+bool:off_ground(veh)
+{
+	new type = pev(veh, pev_iuser1), Float:o[3], Float:f[3];
+	if (type != ST_VEH_HELI && type != ST_VEH_GUNSHIP)
+	{
+		return false;
+	}
+	pev(veh, pev_origin, o);
+	floor_under(o, f);
+	return o[2] - f[2] > 200.0;
+}
+
+/// A soldier that rides, each tick: it goes where its vehicle goes. Out when the vehicle is gone or a wreck (msscript sees to its body), when a player
+/// took the seat, and when whoever called it got out: then it follows that player.
+ride_step(u)
+{
+	new veh = g_ride[u], who = g_person[u], Float:now = get_gametime(), seat;
+	if (!pev_valid(veh) || !st_vehicle_of(veh) || pev(veh, pev_iuser3))
+	{
+		g_ride[u] = 0;
+		g_gun[u] = false;
+		release_unit(u, ST_END_LOST);
+		return;
+	}
+	g_progress_at[u] = now;
+	new Float:o[3];
+	pev(veh, pev_origin, o);
+	g_pt[u][0] = o[0];
+	g_pt[u][1] = o[1];
+	g_pt[u][2] = o[2];
+	if (g_gun[u] && pev(veh, pev_playerclass) != g_ent[u])
+	{
+		g_gun[u] = false;   // a bot or a player has the seat now
+	}
+	if (!g_gun[u] && gun_free(veh))
+	{
+		gun_take(u);
+	}
+	if (!g_gun[u])   // (the vehicle itself holds the one at the gun in its seat)
+	{
+		o[2] += 44.0;
+		engfunc(EngFunc_SetOrigin, g_ent[u], o);
+	}
+	if (off_ground(veh))
+	{
+		return;   // nobody is put out in the air
+	}
+	if (!g_gun[u] && ride_room(veh) < 0)
+	{
+		release_unit(u, ST_END_LOST);
+		return;
+	}
+	if (who < 1 || who > g_maxplayers)
+	{
+		return;
+	}
+	new bool:there = is_user_alive(who) && st_side(who) == g_side[u];
+	if (there && st_vehicle_seat(who, seat) == veh)
+	{
+		g_ridein[u] = true;
+		g_rideat[u] = now;
+		return;
+	}
+	if (now - g_rideat[u] < (g_ridein[u] ? 2.0 : 60.0))
+	{
+		return;
+	}
+	new Float:none[3], bool:follows = g_ridein[u] && there;
+	release_unit(u, ST_END_DONE);
+	if (follows)
+	{
+		g_by = who;
+		order_unit(u, ST_ORDER_FOLLOW, none, who);
+		g_by = 0;
+	}
+}
+
+/// Out beside its vehicle.
+ride_out(u)
+{
+	new veh = g_ride[u], bool:gun = g_gun[u];
+	g_ride[u] = 0;
+	g_gun[u] = false;
+	if (veh <= g_maxplayers || !pev_valid(veh))
+	{
+		return;
+	}
+	if (gun)
+	{
+		server_cmd("h9_veh_aigunner %d 0", veh);
+	}
+	new at[3];
+	beside_of(veh, at);
+	server_cmd("msscript_soldier_order %d unload %d %d %d", g_ent[u], at[0], at[1], at[2]);
+	server_exec();
+}
+
+/// A point on the right of a vehicle, clear of its box.
+beside_of(veh, at[3])
+{
+	new Float:o[3], Float:ang[3], Float:mx[3];
+	pev(veh, pev_origin, o);
+	pev(veh, pev_angles, ang);
+	pev(veh, pev_maxs, mx);
+	new Float:side = floatmax(mx[0], mx[1]) + 48.0;
+	at[0] = floatround(o[0] + floatsin(ang[1], degrees) * side);
+	at[1] = floatround(o[1] - floatcos(ang[1], degrees) * side);
+	at[2] = floatround(o[2]) + 40;
 }
 
 /// A seated unit with an unload order: out once its vehicle is near the point. true when it is out (done).
@@ -1249,14 +1809,10 @@ drive_leave(u)
 		st_vehicle_unboard(g_ent[u]);
 		return;
 	}
-	new Float:o[3], Float:ang[3], Float:mx[3];
-	pev(veh, pev_origin, o);
-	pev(veh, pev_angles, ang);
-	pev(veh, pev_maxs, mx);
-	new Float:side = floatmax(mx[0], mx[1]) + 48.0;
-	new x = floatround(o[0] + floatsin(ang[1], degrees) * side), y = floatround(o[1] - floatcos(ang[1], degrees) * side);
+	new at[3];
+	beside_of(veh, at);
 	server_cmd("h9_veh_aidriver %d 0", veh);
-	server_cmd("msscript_soldier_order %d unload %d %d %d", g_ent[u], x, y, floatround(o[2]) + 40);
+	server_cmd("msscript_soldier_order %d unload %d %d %d", g_ent[u], at[0], at[1], at[2]);
 	server_exec();
 	g_park[u] = 0;
 }
@@ -1316,6 +1872,10 @@ unload_passengers(veh, const Float:pt[3])
 		if (g_kind[u] == ST_UNIT_BOT && st_vehicle_seat(g_ent[u], seat) == veh && seat != 1)
 		{
 			apply_order(u, ST_ORDER_UNLOAD, pt, veh, 0.0, 0.0, true);
+		}
+		else if (g_kind[u] == ST_UNIT_SOLDIER && g_ride[u] == veh && !off_ground(veh))
+		{
+			release_unit(u, ST_END_DONE);
 		}
 	}
 }
@@ -1384,7 +1944,10 @@ public task_tick()
 	}
 	else
 	{
+		officers_check();
 		check_orders();
+		cant_tell();
+		help_build();
 	}
 	build_dots();
 	for (new side = 1; side <= 2; side++)
@@ -1424,6 +1987,13 @@ public st_phase_changed(old, now)
 
 public st_commander_changed(side, now, old)
 {
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_side[u] == side)
+		{
+			g_person[u] = 0;   // the chair changed hands: whoever has it now orders them
+		}
+	}
 	if (old > 0 && old < SU_SLOTS)
 	{
 		g_seln[old] = 0;
@@ -1872,7 +2442,9 @@ command(id, kind, const Float:at[3], target, bool:queue = false)
 	{
 		target = id;
 	}
+	g_by = id;
 	new given = order_many(units, n, kind, at, target, queue);
+	g_by = 0;
 	if (given == ST_ORDER_NOT_YET)
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Not yet", "", "%s is not yet (a later pass).", name);
@@ -2091,9 +2663,11 @@ public st_mark_placed(side, slot, kind, Float:origin[3])
 	g_mark[side][1] = origin[1];
 	g_mark[side][2] = origin[2];
 	g_mark_ok[side] = true;
-	new zone = zone_at(origin);
-	new building = building_near(origin, side);
-	new order = St_MarkOrder(kind, building > 0, zone > 0 && st_zone_owner(zone) != side);
+	if (g_all_mark || st_ai_commander(side))
+	{
+		return;   // ALL ATTACK orders its units itself, and so does the AI commander
+	}
+	new target, order = mark_order(side, kind, origin, target);
 	if (order == ST_ORDER_NONE)
 	{
 		return;
@@ -2107,8 +2681,760 @@ public st_mark_placed(side, slot, kind, Float:origin[3])
 	new n = order_set(id, units, true);
 	if (n > 0)
 	{
-		order_many(units, n, order, origin, order == ST_ORDER_ATTACK ? building : (order == ST_ORDER_CAPTURE ? zone : 0));
+		g_by = person_of(id);
+		order_many(units, n, order, origin, target);
+		g_by = 0;
 		send_units(id);
+		return;
+	}
+	new most = St_MarkSend(get_pcvar_num(g_cv_marksend));
+	if (g_mark_group[side] > 0 || most == 0 || is_user_bot(id))
+	{
+		return;   // a group is chosen for the marks and nobody of it lives, or marks send nobody by themselves
+	}
+	n = free_near(side, origin, most, units);
+	new given = 0;
+	g_by = person_of(id);
+	for (new i = 0; i < n; i++)
+	{
+		if (order_unit(units[i], order, origin, target) == ST_ORDER_GIVEN)
+		{
+			g_loose[units[i]] = ST_LOOSE_MARK;
+			given++;
+		}
+	}
+	g_by = 0;
+	if (given == 1)
+	{
+		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "On the way", "", "1 of your AI is going.");
+	}
+	else if (given > 1)
+	{
+		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "On the way", "", "%d of your AI are going.", given);
+	}
+	else
+	{
+		st_notify(id, ST_NK_SQUAD, ST_NF_PERSONAL, 0, "Nobody is free", "", "Nobody is free: every AI has an order, a post or a seat.");
+	}
+	send_units(id);
+}
+
+/// A commander who is a person, else 0.
+person_of(id)
+{
+	return (id > 0 && id <= g_maxplayers && is_user_connected(id) && !is_user_bot(id)) ? id : 0;
+}
+
+/// The player who has the say over a unit now: whoever ordered it, or the Officer it follows; 0 nobody.
+unit_person(u)
+{
+	if (g_order[u] != ST_ORDER_NONE && g_person[u])
+	{
+		return g_person[u];
+	}
+	return officers_man(u) ? g_officer[g_ent[u]] : 0;
+}
+
+/// The order a mark means at a place (St_MarkOrder) and its target there: the enemy building or the zone, 0 none.
+mark_order(side, kind, const Float:at[3], &target)
+{
+	new zone = zone_at(at), building = building_near(at, side);
+	new order = St_MarkOrder(kind, building > 0, zone > 0 && st_zone_owner(zone) != side);
+	target = order == ST_ORDER_ATTACK ? building : (order == ST_ORDER_CAPTURE ? zone : 0);
+	return order;
+}
+
+/// The free units of a side nearest a place, at most `most`, into out (table slots). Free: St_UnitFree, not in a vehicle, no barracks
+/// guard, nobody an Officer leads.
+free_near(side, const Float:at[3], most, out[])
+{
+	new Float:dist[SU_MAX_UNITS], n = 0;
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_side[u] != side || !St_UnitFree(g_order[u], g_loose[u]) || unit_rides(u) || unit_drives(u) || is_guard(u) || officers_man(u))
+		{
+			continue;
+		}
+		new Float:o[3];
+		pev(g_ent[u], pev_origin, o);
+		new Float:d = get_distance_f(o, at);
+		if (n == most && d >= dist[n - 1])
+		{
+			continue;
+		}
+		new k = n < most ? n++ : n - 1;
+		while (k > 0 && dist[k - 1] > d)
+		{
+			out[k] = out[k - 1];
+			dist[k] = dist[k - 1];
+			k--;
+		}
+		out[k] = u;
+		dist[k] = d;
+	}
+	return n;
+}
+
+/* ---- NEARBY AI: a player's orders to the AI round about (14.13; the "Nearby AI" menu asks here) ------------------------------ */
+
+/// Whether a player's nearby order may take a unit: 0 yes, else ST_NW_*. The side's commander may take any but a guard; anybody else the free ones, and
+/// under an AI commander whatever no player ordered.
+near_why(id, u)
+{
+	new Float:a[3], Float:b[3], who = unit_person(u);
+	pev(id, pev_origin, a);
+	pev(g_ent[u], pev_origin, b);
+	return St_NearWhy(who == id, who > 0 && who != id, is_guard(u), unit_drives(u) > 0 || unit_rides(u) > 0, floatround(get_distance_f(a, b)),
+		st_is_commander(id) || st_ai_commander(g_side[u]), St_UnitFree(g_order[u], g_loose[u]));
+}
+
+/// The units a nearby order goes to: the player's own followers when there are any (own), else the nearest that may be taken, at most `most`. bad: how
+/// many near ones may not, by ST_NW_*.
+near_units(id, most, out[], bool:own, bad[ST_NW_KINDS])
+{
+	new side = st_side(id), n = 0, Float:dist[ST_NEAR_CAP];
+	most = clamp(most, 0, ST_NEAR_CAP);
+	for (new pass = own ? 0 : 1; pass < 2 && n == 0; pass++)
+	{
+		for (new u = 0; u < g_n; u++)
+		{
+			if (g_side[u] != side || g_ent[u] == id || (pass == 0 && (g_person[u] != id || g_order[u] == ST_ORDER_NONE)))
+			{
+				continue;
+			}
+			new why = near_why(id, u);
+			if (why)
+			{
+				bad[why] += pass ? 1 : 0;
+				continue;
+			}
+			new Float:a[3], Float:b[3];
+			pev(id, pev_origin, a);
+			pev(g_ent[u], pev_origin, b);
+			new Float:d = get_distance_f(a, b);
+			if (n >= most && (n == 0 || d >= dist[n - 1]))
+			{
+				continue;
+			}
+			new k = n < most ? n++ : n - 1;
+			while (k > 0 && dist[k - 1] > d)
+			{
+				out[k] = out[k - 1];
+				dist[k] = dist[k - 1];
+				k--;
+			}
+			out[k] = u;
+			dist[k] = d;
+		}
+	}
+	return n;
+}
+
+near_none(const bad[ST_NW_KINDS], why[], len)
+{
+	if (bad[ST_NW_OTHER])
+	{
+		copy(why, len, "Those near you follow another player.");
+	}
+	else if (bad[ST_NW_ORDER])
+	{
+		copy(why, len, "Those near you have the commander's orders.");
+	}
+	else if (bad[ST_NW_SEAT])
+	{
+		copy(why, len, "Those near you sit in vehicles.");
+	}
+	else if (bad[ST_NW_GUARD])
+	{
+		copy(why, len, "Those near you guard a barracks.");
+	}
+	else
+	{
+		copy(why, len, "No AI of your side is near you.");
+	}
+}
+
+/// The unfinished building of a side nearest a place, within reach: its entity, 0 none.
+frame_near(side, const Float:at[3], Float:reach)
+{
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), best = 0, Float:bd = reach;
+	for (new b = 1; b <= most; b++)
+	{
+		new bs, e, kind, bool:alive, bool:ready, Float:o[3];
+		if (!st_building_info(b, bs, e, kind, alive, ready) || bs != side || !alive || ready || !pev_valid(e))
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		new Float:d = get_distance_f(o, at);
+		if (d < bd)
+		{
+			bd = d;
+			best = e;
+		}
+	}
+	return best;
+}
+
+/// st_near_order(id, what, why[], len): how many take it; why: a line for the player when nobody does.
+near_order(id, what, why[], len, &bots)
+{
+	why[0] = 0;
+	bots = 0;
+	if (!in_play() || !is_user_connected(id) || !is_user_alive(id) || st_side(id) < 1)
+	{
+		copy(why, len, "The AI takes orders only while you play.");
+		return 0;
+	}
+	new most = get_pcvar_num(g_cv_own), side = st_side(id);
+	if (most <= 0)
+	{
+		copy(why, len, "Orders to nearby AI are switched off here.");
+		return 0;
+	}
+	refresh_units();
+	if (what == ST_NEAR_BOARD)
+	{
+		return st_seat_call_near(id, most, why, len, bots);
+	}
+	if (what == ST_NEAR_OUT)
+	{
+		new n = st_seat_bots_out(id, 0, bots);
+		if (n < 1)
+		{
+			copy(why, len, "No AI sits in your vehicle.");
+		}
+		return n;
+	}
+	if (what == ST_NEAR_BACK)
+	{
+		new n = 0;
+		for (new u = g_n - 1; u >= 0; u--)
+		{
+			if (g_side[u] == side && g_person[u] == id && g_order[u] != ST_ORDER_NONE)
+			{
+				bots += g_ent[u] <= g_maxplayers ? 1 : 0;
+				release_unit(u, ST_END_RELEASED);
+				n++;
+			}
+		}
+		if (n < 1)
+		{
+			copy(why, len, "No AI follows your orders now.");
+		}
+		return n;
+	}
+	new Float:at[3], order = 0, target = 0, frame = 0;
+	switch (what)
+	{
+		case ST_NEAR_FOLLOW:
+		{
+			order = ST_ORDER_FOLLOW;
+			target = id;
+		}
+		case ST_NEAR_HOLD:
+		{
+			order = ST_ORDER_HOLD;
+		}
+		case ST_NEAR_ATTACK:
+		{
+			aim_point(id, at);
+			order = mark_order(side, ST_MARK_ATTACK, at, target);
+		}
+		case ST_NEAR_BUILD:
+		{
+			pev(id, pev_origin, at);
+			frame = frame_near(side, at, 2500.0);
+			if (!frame)
+			{
+				copy(why, len, "No unfinished building of your side is near.");
+				return 0;
+			}
+			order = ST_ORDER_MOVE;
+		}
+	}
+	if (!order)
+	{
+		copy(why, len, "Nothing to attack there.");
+		return 0;
+	}
+	new units[ST_NEAR_CAP], bad[ST_NW_KINDS], n = near_units(id, most, units, what != ST_NEAR_FOLLOW, bad), given = 0;
+	for (new i = 0; i < n; i++)
+	{
+		units[i] = g_ent[units[i]];   // an order may move the table's slots
+	}
+	for (new i = 0; i < n; i++)
+	{
+		new u = unit_of(units[i]);
+		if (u < 0)
+		{
+			continue;
+		}
+		if (frame)
+		{
+			spot_beside(frame, g_ent[u], at);
+		}
+		g_qn[u] = 0;
+		g_by = id;
+		if (order_unit(u, order, at, target) == ST_ORDER_GIVEN)
+		{
+			given++;
+			bots += units[i] <= g_maxplayers ? 1 : 0;
+			if (frame)
+			{
+				g_loose[u] = ST_LOOSE_HELP;
+				g_frame[u] = frame;
+			}
+		}
+		g_by = 0;
+	}
+	if (!given)
+	{
+		near_none(bad, why, len);
+	}
+	return given;
+}
+
+public nat_near_order(plugin, params)
+{
+	new why[96], bots = 0, n = active() ? near_order(get_param(1), get_param(2), why, charsmax(why), bots) : 0;
+	set_string(3, why, get_param(4));
+	set_param_byref(5, bots);
+	return n;
+}
+
+/// st_near_count(id, &mine): how many AI near would come; mine: how many have this player's order now.
+public nat_near_count(plugin, params)
+{
+	new id = get_param(1), n = 0, bots = 0;
+	if (!in_play() || id < 1 || id > g_maxplayers || !is_user_connected(id))
+	{
+		set_param_byref(2, 0);
+		set_param_byref(3, 0);
+		return 0;
+	}
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_side[u] == st_side(id) && g_ent[u] != id && !near_why(id, u))
+		{
+			n++;
+			bots += g_ent[u] <= g_maxplayers ? 1 : 0;
+		}
+	}
+	set_param_byref(2, own_count(id));
+	set_param_byref(3, bots);
+	return n;
+}
+
+/// st_unit_order_by(id, unit, kind, origin, target): as st_unit_order, and that player has the say over it.
+public nat_unit_order_by(plugin, params)
+{
+	new Float:at[3], id = get_param(1), u = active() ? unit_of(get_param(2)) : -1;
+	get_array_f(4, at, 3);
+	if (u < 0 || id < 1 || id > g_maxplayers || !is_user_connected(id))
+	{
+		return ST_ORDER_REFUSED;
+	}
+	g_qn[u] = 0;
+	g_by = id;
+	new got = order_unit(u, get_param(3), at, get_param(5));
+	g_by = 0;
+	return got;
+}
+
+/// st_gun_free(veh), st_gun_man(veh): its turret's gun and the AI soldier at it.
+public nat_gun_free(plugin, params)
+{
+	new veh = get_param(1);
+	return (active() && veh > g_maxplayers && pev_valid(veh) && st_vehicle_of(veh) && gun_free(veh)) ? 1 : 0;
+}
+
+public nat_gun_man(plugin, params)
+{
+	new veh = get_param(1);
+	return (active() && veh > g_maxplayers && pev_valid(veh) && st_vehicle_of(veh)) ? pev(veh, pev_playerclass) : 0;
+}
+
+/// st_riders(veh, put_out): how many AI soldiers ride in its passenger seats; put_out 1: they get out, and the one at its gun (not in the air).
+public nat_riders(plugin, params)
+{
+	new veh = get_param(1), n = active() ? riders(veh) : 0;
+	if (active() && veh > 0 && get_param(2) && pev_valid(veh) && !off_ground(veh))
+	{
+		n = 0;
+		for (new u = g_n - 1; u >= 0; u--)
+		{
+			if (g_ride[u] == veh)
+			{
+				n++;
+				release_unit(u, ST_END_RELEASED);
+			}
+		}
+	}
+	return n;
+}
+
+/// The point beside a building's box nearest a unit.
+spot_beside(ent, unit, Float:at[3])
+{
+	new Float:lo[3], Float:hi[3];
+	pev(unit, pev_origin, at);
+	pev(ent, pev_absmin, lo);
+	pev(ent, pev_absmax, hi);
+	at[0] = floatclamp(at[0], lo[0] - 34.0, hi[0] + 34.0);
+	at[1] = floatclamp(at[1], lo[1] - 34.0, hi[1] + 34.0);
+	at[2] = lo[2] + 40.0;
+}
+
+/* ---- BUILDERS: free AI helps to build (14.12) ---------------------------------------------------------------------------- */
+
+/// Every tick: the helpers at a frame work on it. Every second: a helper whose building stands or is gone is let go, and each unfinished building of a
+/// side without an AI commander (which has builders of its own) gets the nearest free units, st_build_workers at the most: nobody with an order, in a fight,
+/// in a seat, on guard or behind an Officer, and never more than half of the free ones. Whatever order comes takes a helper off at once.
+help_build()
+{
+	static ticks;
+	new Float:reach = get_pcvar_float(g_cv_help), bool:second = (++ticks & 1) == 0;
+	new at_it[ST_MAX_BUILDINGS + 1], handle[SU_MAX_UNITS];
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_loose[u] != ST_LOOSE_HELP || g_order[u] == ST_ORDER_NONE)
+		{
+			continue;
+		}
+		new b = frame_of(g_side[u], g_frame[u]);
+		if (!b || (!g_person[u] && (reach <= 0.0 || st_ai_commander(g_side[u]))))
+		{
+			release_unit(u, ST_END_RELEASED);
+			continue;
+		}
+		handle[u] = b;
+		at_it[b]++;
+		if (!unit_fights(u))
+		{
+			st_build_work(g_ent[u], g_frame[u]);   // counts only beside it
+		}
+	}
+	if (!second || reach <= 0.0)
+	{
+		return;
+	}
+	new free[3], used[3];
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_person[u] && handle[u])
+		{
+			continue;   // a player's own helpers count for no half
+		}
+		if (g_side[u] < 1 || g_side[u] > 2)
+		{
+			continue;
+		}
+		used[g_side[u]] += handle[u] ? 1 : 0;
+		free[g_side[u]] += (handle[u] || helps(u)) ? 1 : 0;
+	}
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), workers = clamp(get_cvar_num("st_build_workers"), 1, 8);
+	for (new b = 1; b <= most; b++)
+	{
+		new side, ent, kind, bool:alive, bool:ready;
+		if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || ready || side < 1 || side > 2 || !pev_valid(ent) || at_it[b] >= workers || st_ai_commander(side))
+		{
+			continue;
+		}
+		if (used[side] >= St_HelpMost(free[side]))
+		{
+			continue;
+		}
+		new Float:o[3], Float:at[3], best = -1, Float:bd = reach;
+		pev(ent, pev_origin, o);
+		new zone = zone_at(o);
+		if (zone > 0 && st_zone_taker(zone) > 0 && st_zone_taker(zone) != side)
+		{
+			continue;   // the enemy is taking the ground it stands on: that is a fight, not a building site
+		}
+		for (new u = 0; u < g_n; u++)
+		{
+			if (g_side[u] != side || handle[u] || !helps(u))
+			{
+				continue;
+			}
+			pev(g_ent[u], pev_origin, at);
+			new Float:d = get_distance_f(o, at);
+			if (d < bd)
+			{
+				bd = d;
+				best = u;
+			}
+		}
+		if (best < 0)
+		{
+			continue;
+		}
+		// one a building and second: beside its box, on the side it comes from
+		spot_beside(ent, g_ent[best], at);
+		if (order_unit(best, ST_ORDER_MOVE, at, 0) == ST_ORDER_GIVEN)
+		{
+			g_loose[best] = ST_LOOSE_HELP;
+			g_frame[best] = ent;
+			handle[best] = b;
+			at_it[b]++;
+			used[side]++;
+		}
+	}
+}
+
+/// Whether a unit may be sent to help build.
+bool:helps(u)
+{
+	return St_UnitFree(g_order[u], g_loose[u]) && !unit_rides(u) && !unit_drives(u) && !is_guard(u) && !officers_man(u) && !unit_fights(u);
+}
+
+/// The handle of an unfinished building of a side by its entity, 0 when it is none (any more).
+frame_of(side, ent)
+{
+	new most = min(st_building_max(), ST_MAX_BUILDINGS);
+	for (new b = 1; b <= most; b++)
+	{
+		new bs, e, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, e, kind, alive, ready) && e == ent && bs == side && alive && !ready)
+		{
+			return b;
+		}
+	}
+	return 0;
+}
+
+/* ---- who stays out of it ----------------------------------------------------------------------------------------------- */
+
+/// The vehicle a bot sits in without driving it, 0 none.
+unit_rides(u)
+{
+	new seat, veh = g_kind[u] == ST_UNIT_BOT ? st_vehicle_seat(g_ent[u], seat) : g_ride[u];
+	if (g_kind[u] == ST_UNIT_SOLDIER)
+	{
+		return veh;
+	}
+	return (veh && seat != 1) ? veh : 0;
+}
+
+bool:is_guard(u)
+{
+	return g_kind[u] == ST_UNIT_SOLDIER && st_barracks_guard(g_ent[u]) != 0;
+}
+
+/// Whether a bot follows a player's Officer (.follow).
+bool:officers_man(u)
+{
+	return g_kind[u] == ST_UNIT_BOT && g_ent[u] < SU_SLOTS && g_officer[g_ent[u]] > 0;
+}
+
+/// Whether a player leads a squad now, as ts_matchmode's is_officer: alive, a person, playing the Officer.
+bool:is_officer(id)
+{
+	new perk = tsm_class_of_perk(TSM_PERK_OFFICER);
+	return is_user_connected(id) && is_user_alive(id) && !is_user_bot(id) && perk > 0 && tsm_class_of(id) == perk;
+}
+
+/// .follow (ts_matchmode takes the bots; no native of its says whom): every living bot of his side that follows nobody yet.
+public cmd_follow(id)
+{
+	if (in_play() && is_officer(id))
+	{
+		for (new b = 1; b <= g_maxplayers && b < SU_SLOTS; b++)
+		{
+			if (is_user_connected(b) && is_user_bot(b) && is_user_alive(b) && st_side(b) == st_side(id) && !g_officer[b])
+			{
+				g_officer[b] = id;
+			}
+		}
+	}
+	return PLUGIN_CONTINUE;
+}
+
+public cmd_unfollow(id)
+{
+	if (active() && is_officer(id))
+	{
+		for (new b = 1; b < SU_SLOTS; b++)
+		{
+			if (g_officer[b] == id)
+			{
+				g_officer[b] = 0;
+			}
+		}
+	}
+	return PLUGIN_CONTINUE;
+}
+
+/// A squad ends as ts_matchmode ends it: the bot died, or its Officer did, left the side or plays another class.
+officers_check()
+{
+	for (new b = 1; b <= g_maxplayers && b < SU_SLOTS; b++)
+	{
+		new o = g_officer[b];
+		if (o && (!is_user_connected(b) || !is_user_alive(b) || !is_officer(o) || st_side(b) != st_side(o)))
+		{
+			g_officer[b] = 0;
+		}
+	}
+}
+
+/// Whether a bot is an Engineer at work: a frame or a damaged building of its side within SU_BUILD_NEAR of it.
+bool:at_a_building(u)
+{
+	new perk = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	if (g_kind[u] != ST_UNIT_BOT || perk <= 0 || tsm_class_of(g_ent[u]) != perk)
+	{
+		return false;
+	}
+	new Float:o[3], n = st_building_max();
+	pev(g_ent[u], pev_origin, o);
+	for (new b = 1; b <= n; b++)
+	{
+		new side, ent, kind, bool:alive, bool:ready;
+		if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side != g_side[u] || !pev_valid(ent))
+		{
+			continue;
+		}
+		new Float:hp, Float:most, Float:lo[3], Float:hi[3];
+		pev(ent, pev_health, hp);
+		pev(ent, pev_max_health, most);
+		if (ready && hp >= most)
+		{
+			continue;
+		}
+		pev(ent, pev_absmin, lo);
+		pev(ent, pev_absmax, hi);
+		if (o[0] > lo[0] - SU_BUILD_NEAR && o[0] < hi[0] + SU_BUILD_NEAR && o[1] > lo[1] - SU_BUILD_NEAR && o[1] < hi[1] + SU_BUILD_NEAR)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Whether a vehicle is a supply truck, or the command truck, which ALL ATTACK leaves alone.
+bool:is_truck(veh)
+{
+	new type = pev_valid(veh) ? pev(veh, pev_iuser1) : 0;
+	return type == ST_VEH_SUPPLY || type == ST_VEH_TRUCK;
+}
+
+/* ---- ALL ATTACK (14.3) -------------------------------------------------------------------------------------------------- */
+
+/// Every AI of the side that may go (St_AllTakes) gets the attack a mark there means, and the side sees the mark and the line. How many go; -1
+/// when no mark could be put down.
+all_attack(side, id, const Float:where[3])
+{
+	new Float:at[3];
+	floor_under(where, at);
+	g_all_mark = true;
+	new slot = st_mark_set(side, ST_MARK_ATTACK, at, -1, id);
+	g_all_mark = false;
+	if (slot < 0)
+	{
+		return -1;
+	}
+	refresh_units();
+	new target, order = mark_order(side, ST_MARK_ATTACK, at, target), went = 0;
+	g_by = person_of(id);
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_side[u] != side)
+		{
+			continue;
+		}
+		new drives = unit_drives(u), rides = unit_rides(u);
+		new to = drives ? drives : (g_order[u] == ST_ORDER_DRIVE ? g_target[u] : 0);
+		if (!St_AllTakes(is_guard(u), officers_man(u), at_a_building(u), to > 0 && is_truck(to), rides > 0 && (pev(rides, pev_iuser2) & 1) != 0))
+		{
+			continue;
+		}
+		g_qn[u] = 0;
+		if (order_unit(u, order, at, target) == ST_ORDER_GIVEN)
+		{
+			g_loose[u] = ST_LOOSE_ALL;
+			went++;
+		}
+	}
+	g_by = 0;
+	st_notify(ST_TO_SIDE(side), ST_NK_ATTACK, ST_NF_CENTRE, side, "ALL ATTACK", "", "ALL ATTACK: every AI of your side goes to the attack mark (%d). Go with them.", went);
+	if (id > 0 && id <= g_maxplayers && is_user_connected(id))
+	{
+		send_units(id);
+	}
+	return went;
+}
+
+/// st_order_all attack [x y z | aim | mark] [now]: ALL ATTACK there. Without "now" it is asked for twice, within SU_ALL_AGAIN seconds.
+public cmd_order_all(id)
+{
+	if (!active())
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (!may_command(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new word[16];
+	read_argv(1, word, charsmax(word));
+	if (!equali(word, "attack"))
+	{
+		st_notify(id, ST_NK_INFO, ST_NF_PERSONAL, 0, "st_order_all", "", "st_order_all attack [x y z | aim | mark] [now]");
+		return PLUGIN_HANDLED;
+	}
+	new last[8], Float:at[3], side = st_side(id), argc = read_argc();
+	read_argv(argc - 1, last, charsmax(last));
+	new bool:sure = argc > 2 && equali(last, "now") != 0;
+	read_argv(2, word, charsmax(word));
+	if (equali(word, "mark"))
+	{
+		if (!g_mark_ok[side])
+		{
+			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No mark", "", "Your side has no mark yet.");
+			return PLUGIN_HANDLED;
+		}
+		at[0] = g_mark[side][0];
+		at[1] = g_mark[side][1];
+		at[2] = g_mark[side][2];
+	}
+	else if (argc >= 5)
+	{
+		at[0] = float(arg_int(2));
+		at[1] = float(arg_int(3));
+		at[2] = float(arg_int(4));
+	}
+	else
+	{
+		aim_point(id, at);
+	}
+	all_asked(id, at, sure);
+	return PLUGIN_HANDLED;
+}
+
+/// ALL ATTACK asked for: at once when it is confirmed, else the second time, at the place asked for first.
+all_asked(id, const Float:at[3], bool:sure)
+{
+	new Float:now = get_gametime();
+	new ago = (g_all_asked[id] > 0.0 && g_all_asked[id] <= now) ? floatround(now - g_all_asked[id]) : -1;
+	if (!St_AllNow(sure, ago, SU_ALL_AGAIN))
+	{
+		g_all_asked[id] = now;
+		g_all_at[id][0] = at[0];
+		g_all_at[id][1] = at[1];
+		g_all_at[id][2] = at[2];
+		st_notify(id, ST_NK_ATTACK, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "ALL ATTACK?", "", "ALL ATTACK sends every AI of your side there. Once more within %d seconds to give it.", SU_ALL_AGAIN);
+		return;
+	}
+	new Float:to[3];
+	to[0] = sure ? at[0] : g_all_at[id][0];
+	to[1] = sure ? at[1] : g_all_at[id][1];
+	to[2] = sure ? at[2] : g_all_at[id][2];
+	g_all_asked[id] = 0.0;
+	if (all_attack(st_side(id), id, to) < 0)
+	{
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No mark", "", "No mark now.");
 	}
 }
 
@@ -2119,6 +3445,7 @@ public st_mark_placed(side, slot, kind, Float:origin[3])
 #define PAGE_AIM    2
 #define PAGE_MARK   3
 #define PAGE_SAVE   4
+#define PAGE_ALL    5
 
 public cmd_menu(id)
 {
@@ -2155,13 +3482,18 @@ show_page(id, page)
 				SU_NEAREST, floatround(SU_AROUND));
 			len += formatex(text[len], charsmax(text) - len, "4. Select a group...^n5. Order at my aim...^n6. Order at the last mark%s^n",
 				(side >= 1 && side <= 2 && g_mark_ok[side]) ? "..." : " (none yet)");
-			len += formatex(text[len], charsmax(text) - len, "7. Save the selection as a group...^n8. Marks order: %s^n^n0. Exit",
+			len += formatex(text[len], charsmax(text) - len, "7. Save the selection as a group...^n8. Marks order: %s^n9. ALL ATTACK at my aim...^n^n0. Exit",
 				(side >= 1 && side <= 2 && g_mark_group[side]) ? "group" : "the selection");
 			if (side >= 1 && side <= 2 && g_mark_group[side])
 			{
 				len += formatex(text[len], charsmax(text) - len, " (%d)", g_mark_group[side]);
 			}
-			keys |= MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_3 | MENU_KEY_4 | MENU_KEY_5 | MENU_KEY_6 | MENU_KEY_7 | MENU_KEY_8;
+			keys |= MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_3 | MENU_KEY_4 | MENU_KEY_5 | MENU_KEY_6 | MENU_KEY_7 | MENU_KEY_8 | MENU_KEY_9;
+		}
+		case PAGE_ALL:
+		{
+			len += formatex(text[len], charsmax(text) - len, "\rALL ATTACK\w at your aim^nEvery AI of your side goes there, whatever its order.^n^n1. Give it^n^n0. Back");
+			keys |= MENU_KEY_1;
 		}
 		case PAGE_GROUP, PAGE_SAVE:
 		{
@@ -2266,6 +3598,21 @@ public menu_units(id, key)
 						g_mark_group[side] = (g_mark_group[side] + 1) % (ST_GROUPS + 1);
 					}
 				}
+				case 9:
+				{
+					show_page(id, PAGE_ALL);
+					return PLUGIN_HANDLED;
+				}
+			}
+			show_page(id, PAGE_MAIN);
+		}
+		case PAGE_ALL:
+		{
+			if (item == 1)
+			{
+				new Float:at[3];
+				aim_point(id, at);
+				all_asked(id, at, true);
 			}
 			show_page(id, PAGE_MAIN);
 		}
@@ -2369,7 +3716,41 @@ public nat_unit_order(plugin, params)
 		refresh_units();   // a soldier made this frame (st_squads) is a unit at once
 		u = unit_of(get_param(1));
 	}
-	return queue_order(u, kind, at, params >= 4 ? get_param(4) : 0, false);
+	new file[32], none[2];
+	get_plugin(plugin, file, charsmax(file), none, 0, none, 0, none, 0, none, 0);
+	if (u >= 0 && equal(file, "st_aicmdr.amxx") && unit_person(u))
+	{
+		return ST_ORDER_REFUSED;   // a player's order wins until it is over
+	}
+	if (u >= 0 && (equal(file, "st_menu.amxx") || equal(file, "st_seats.amxx")))
+	{
+		g_by = person_of(st_commander(g_side[u]));   // the menu's rows: a player gives them
+	}
+	else if (u >= 0 && equal(file, "h9_orders.amxx"))
+	{
+		g_by = SU_SLOTS;         // the order test: as a player's
+	}
+	else if (u >= 0 && equal(file, "st_lance.amxx"))
+	{
+		g_by = g_person[u];      // it runs from the Lance and goes on with its order
+	}
+	new got = queue_order(u, kind, at, params >= 4 ? get_param(4) : 0, false);
+	g_by = 0;
+	if (got == ST_ORDER_GIVEN && u >= 0 && u < g_n)
+	{
+		if (equal(file, "st_squads.amxx"))
+		{
+			g_loose[u] = ST_LOOSE_MODE;   // a new squad, the start soldiers: nobody's order yet
+		}
+	}
+	return got;
+}
+
+/// st_unit_person(unit): the player who has the say over it, 0 nobody.
+public nat_unit_person(plugin, params)
+{
+	new u = active() ? unit_of(get_param(1)) : -1;
+	return u >= 0 ? unit_person(u) : 0;
 }
 
 /// st_group_set(side, group, const units[], n): the side's group is exactly these units. Returns how many are in it.
@@ -2487,6 +3868,13 @@ public nat_units_select(plugin, params)
 }
 
 /// st_order_dot(side, n, Float:origin[3]): the side's n-th order dot (0 to 7): its kind (ST_DOT_*), 0 for none.
+public nat_order_all_attack(plugin, params)
+{
+	new side = get_param(1), Float:at[3];
+	get_array_f(3, at, 3);
+	return ((side == 1 || side == 2) && in_play()) ? all_attack(side, get_param(2), at) : -1;
+}
+
 public nat_order_dot(plugin, params)
 {
 	new side = get_param(1), n = get_param(2);
@@ -2584,6 +3972,7 @@ drivers_order(id, const what[])
 	new Float:at[3];
 	aim_point(id, at);
 	new taken[SU_MAX_UNITS], nt = 0;
+	g_by = id;
 	for (new i = 0; i < n; i++)
 	{
 		new u = units[i];
@@ -2620,6 +4009,7 @@ drivers_order(id, const what[])
 			took++;
 		}
 	}
+	g_by = 0;
 	if (st_menu_live())
 	{
 		st_menu_note(id, took ? STM_NOTE_DONE : STM_NOTE_REFUSED, took ? "%d of %d took it." : "None of the selection could.", took, n);
@@ -2629,6 +4019,11 @@ drivers_order(id, const what[])
 
 public st_menu_build(id, tab, page)
 {
+	if (tab == ST_TAB_MAP && page > 0 && active() && st_is_commander(id) && page <= st_zone_count())
+	{
+		st_menu_row(STM_ON | STM_RED | STM_CONFIRM | STM_GAP, "ALL ATTACK here", "every AI", "Every AI of your side goes there, whatever its order; guards and supply trucks stay.", "allzone");
+		return;
+	}
 	if (tab != ST_TAB_UNITS || !active() || !st_is_commander(id))
 	{
 		return;
@@ -2656,6 +4051,7 @@ public st_menu_build(id, tab, page)
 			idle++;
 		}
 	}
+	st_menu_row(STM_ON | STM_RED | STM_CONFIRM, "ALL ATTACK at my aim", "every AI", "Every AI of your side goes there, whatever its order; guards and supply trucks stay.", "allaim");
 	new note[32];
 	formatex(note, charsmax(note), "%d of %d at wheels", drivers_of(side), get_pcvar_num(g_cv_drivers));
 	st_menu_row(STM_HEAD | STM_GAP, "AI drivers", note);
@@ -2672,11 +4068,20 @@ public st_menu_build(id, tab, page)
 
 public st_menu_ctx(id, ent, kind)
 {
-	if (!active() || !st_is_commander(id) || !in_play())
+	if (!active() || !in_play())
 	{
 		return;
 	}
 	new side = st_side(id);
+	if (!st_is_commander(id))
+	{
+		new w = (kind == ST_CTX_UNIT || kind == ST_CTX_PLAYER) ? unit_of(ent) : -1;
+		if (w >= 0 && g_side[w] == side)
+		{
+			own_rows(id, w);
+		}
+		return;
+	}
 	if (kind == ST_CTX_VEHICLE && pev_valid(ent) && pev(ent, pev_team) == side)
 	{
 		new u = driver_of(ent);
@@ -2712,6 +4117,32 @@ public st_menu_do(id, tab, page, ent, const action[])
 		st_menu_page(id, SU_PAGE_MORE);
 		return;
 	}
+	if (equal(action, "allaim") || equal(action, "allzone"))
+	{
+		if (!may_command(id))
+		{
+			return;
+		}
+		new Float:at[3], name[2], Float:r, Float:h, base, start;
+		if (equal(action, "allaim"))
+		{
+			aim_point(id, at);
+		}
+		else if (!st_zone_info(page, name, charsmax(name), at, r, h, base, start))
+		{
+			return;
+		}
+		new went = all_attack(st_side(id), id, at);
+		if (went < 0)
+		{
+			st_menu_note(id, STM_NOTE_REFUSED, "No mark can be put down now.");
+		}
+		else
+		{
+			st_menu_note(id, STM_NOTE_DONE, "ALL ATTACK: %d go.", went);
+		}
+		return;
+	}
 	if (equal(action, "dwheel"))
 	{
 		drivers_order(id, "wheel");
@@ -2728,6 +4159,10 @@ public st_menu_do(id, tab, page, ent, const action[])
 	{
 		drivers_order(id, "out");
 	}
+	else if (tab == -1 && action[0] == 'o')
+	{
+		own_do(id, ent, action);
+	}
 	else if (tab == -1 && may_command(id))
 	{
 		ctx_do(id, ent, action);
@@ -2740,6 +4175,7 @@ ctx_do(id, ent, const action[])
 	new side = st_side(id), bool:ok = false;
 	new Float:me[3];
 	pev(id, pev_origin, me);
+	g_by = id;
 	if (equal(action, "udrive"))
 	{
 		new u = unit_of(ent);
@@ -2801,6 +4237,7 @@ ctx_do(id, ent, const action[])
 			}
 		}
 	}
+	g_by = 0;
 	st_menu_note(id, ok ? STM_NOTE_DONE : STM_NOTE_REFUSED, ok ? "Order given." : "No AI could take that.");
 	if (ok)
 	{

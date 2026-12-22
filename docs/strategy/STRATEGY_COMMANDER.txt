@@ -216,7 +216,7 @@ which takes them out of his squad.
   Drive        a bot or soldier takes a vehicle's driver seat and drives it on the orders above
   Release      back to its own play
 
- * Orders end when done, replaced, after 180 seconds without progress (the unit releases itself), or when the unit dies. When
+ * Orders end when done, replaced, after 60 seconds without progress (25 when it hangs; you are told), or when the unit dies. When
    one is done the next queued order starts; a lapse, a death or a release drops the queue. Build and repair orders for Engineers
    are not built.
  * AI DRIVERS. At most 6 per side. Put a unit at a wheel with DRIVE, the window's "Take the nearest wheels", or "Get an AI
@@ -227,7 +227,10 @@ which takes them out of his squad.
 MARKS AND THE RALLY POINT. A side has 8 marks (attack red, defend blue, move green, rally white). A new mark within 512 of one
 of its kind moves that one. The whole side sees them as dots and on the radar. A mark orders the selection, or with nothing
 selected the group the UNITS tab chose: an attack mark on an enemy building is Attack, in a zone you do not hold Capture,
-otherwise Attack-move. The rally point also decides where the default spawn is "nearest the front". Marks stay until taken
+otherwise Attack-move. With nothing selected and no group chosen, the 6 nearest free AI go (st_mark_send; UNTESTED), and you
+are told how many. ALL ATTACK (UNTESTED) sends every AI of your side to one attack mark, whatever they were told before: .units
+then 9, the UNITS tab's "Squads and drivers", a zone's page on the MAP tab, or st_order_all attack twice. It always asks once more.
+Barracks' guards, an Officer's squad, Engineers at a building and supply trucks stay where they are. The rally point also decides where the default spawn is "nearest the front". Marks stay until taken
 away (right click one with no AI selected, or Delete clears all).
 You can mark from the MAP tab too: click the map, then ATTACK, DEFEND, MOVE or RALLY in the mark menu. Out of the view, a
 mark goes at your aim.

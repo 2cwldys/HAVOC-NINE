@@ -104,6 +104,7 @@
 #define SB_BUILD "0.1-m3truck"
 
 #define SB_MAX         512                // buildings, frames, barricades (the map's included) and trucks on the map
+#define SB_HANDS       32                 // AI soldiers at work at once, both sides together
 #define SB_WMAX        8                  // most builders counted on one frame (st_build_workers is held to it)
 #define SB_TICK        0.1
 #define SB_TICK_MS     100
@@ -181,6 +182,7 @@ new g_kmodel[ST_KINDS + 1][64];   // what the precache found
 new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
 
+new g_hand[SB_HANDS], g_hand_ent[SB_HANDS], g_hand_rate[SB_HANDS], Float:g_hand_until[SB_HANDS];   // AI soldiers at work: on what, how fast, until when
 new g_cv_rad_truck, g_cv_rad_bar, g_cv_enemy_gap, g_cv_workers, g_cv_auto, g_cv_eng_rate, g_cv_repair, g_cv_repair_pause;
 new g_cv_bdmg_bullet, g_cv_bdmg_frame, g_cv_bdmg_monster, g_cv_warn, g_cv_wreck, g_cv_bar_max, g_cv_bar_reach, g_cv_frames_max;
 new g_cv_place_cd, g_cv_raze_time, g_cv_raze_refund, g_cv_raze_frame, g_cv_raze_hurt, g_cv_bounty, g_cv_node_wreck, g_cv_cmd_reach;
@@ -372,6 +374,7 @@ public plugin_natives()
 	register_native("st_build_count", "nat_build_count");
 	register_native("st_research_item", "nat_research_item");
 	register_native("st_build_work", "nat_build_work");
+	register_native("st_barracks_guard", "nat_barracks_guard");
 	register_native("st_build_charge", "nat_build_charge");
 	// the commander's top-down view (st_command.amxx; st_api.inc's block of st_build's natives)
 	register_native("st_build_aim", "nat_build_aim");
@@ -1191,6 +1194,27 @@ guards_living(s)
 	return n;
 }
 
+/// st_barracks_guard(ent): whether a soldier guards a barracks that stands (one whose barracks fell is an ordinary soldier, 14.6).
+public nat_barracks_guard(plugin, params)
+{
+	new ent = get_param(1);
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (!g_ent[s] || g_kind[s] != ST_KIND_BARRACKS)
+		{
+			continue;
+		}
+		for (new i = 0; i < SB_GUARD_MAX; i++)
+		{
+			if (g_guard[s][i] == ent && ent > 0)
+			{
+				return guard_alive(ent, g_side[s]) ? 1 : 0;
+			}
+		}
+	}
+	return 0;
+}
+
 /// Up to want faction soldiers of the barracks' side on clear floor beside it, held at it; each costs cost credits from the pool (0: free,
 /// the pool unchecked). Returns how many came.
 guards_spawn(s, want, cost)
@@ -1545,6 +1569,7 @@ public task_tick()
 	if (play)
 	{
 		gather_builders(now);
+		gather_soldiers(now);
 	}
 	new bool:second = (g_ticks % 10 == 0);
 	for (new s = 0; s < SB_MAX; s++)
@@ -1698,6 +1723,30 @@ gather_builders(Float:now)
 			g_bar_told[id] = now + 0.3;
 			work_bar(id, s);
 		}
+	}
+}
+
+/// The side's AI soldiers told to build or mend (st_build_work): an ordinary builder's speed each, counted among the st_build_workers.
+gather_soldiers(Float:now)
+{
+	new most = clamp(get_pcvar_num(g_cv_workers), 1, SB_WMAX);
+	for (new i = 0; i < SB_HANDS; i++)
+	{
+		if (!g_hand[i])
+		{
+			continue;
+		}
+		new s = now < g_hand_until[i] ? slot_of(g_hand_ent[i]) : -1;
+		if (s < 0 || !guard_alive(g_hand[i], g_side[s]))
+		{
+			g_hand[i] = 0;
+			continue;
+		}
+		if (g_state[s] == ST_BSTATE_WRECK || g_state[s] == ST_BSTATE_RAZING || (g_state[s] == ST_BSTATE_DONE && g_hp[s] >= g_maxhp[s]))
+		{
+			continue;
+		}
+		add_worker(s, St_WorkerRate(false, 100, g_hand_rate[i]), most);
 	}
 }
 
@@ -4798,7 +4847,11 @@ public nat_build_menu(plugin, params)
 public nat_build_work(plugin, params)
 {
 	new id = get_param(1), ent = get_param(2), rate = get_param(3);
-	if (!active() || id < 1 || id > g_maxplayers || !is_user_alive(id) || st_phase() != ST_PHASE_PLAY)
+	if (id > g_maxplayers)
+	{
+		return soldier_works(id, ent, rate);
+	}
+	if (!active() || id < 1 || !is_user_alive(id) || st_phase() != ST_PHASE_PLAY)
 	{
 		return 0;
 	}
@@ -4830,7 +4883,48 @@ public nat_build_work(plugin, params)
 	}
 	g_tool_ent[id] = ent;
 	g_tool_rate[id] = max(rate, 0);
-	g_tool_until[id] = get_gametime() + 0.3;
+	g_tool_until[id] = get_gametime() + (is_user_bot(id) ? 0.7 : 0.3);   // a bot is told every half second
+	return 1;
+}
+
+/// st_build_work for an AI soldier of the side beside ent: it works on it for the next 0.7 s. 1 when it counts.
+soldier_works(id, ent, rate)
+{
+	new s = (active() && st_phase() == ST_PHASE_PLAY && ent > g_maxplayers) ? slot_of(ent) : -1;
+	if (s < 0 || !guard_alive(id, g_side[s]) || g_state[s] == ST_BSTATE_WRECK || g_state[s] == ST_BSTATE_RAZING || (g_state[s] == ST_BSTATE_DONE && g_hp[s] >= g_maxhp[s]))
+	{
+		return 0;
+	}
+	new Float:a[3], Float:b[3], Float:p[3];
+	pev(id, pev_origin, p);
+	pev(ent, pev_absmin, a);
+	pev(ent, pev_absmax, b);
+	new Float:dx = floatmax(floatmax(a[0] - p[0], p[0] - b[0]), 0.0), Float:dy = floatmax(floatmax(a[1] - p[1], p[1] - b[1]), 0.0);
+	if (floatsqroot(dx * dx + dy * dy) > get_pcvar_float(g_cv_eng_range) + 32.0)
+	{
+		return 0;
+	}
+	new slot = -1;
+	for (new i = 0; i < SB_HANDS; i++)
+	{
+		if (g_hand[i] == id)
+		{
+			slot = i;
+			break;
+		}
+		if (!g_hand[i] && slot < 0)
+		{
+			slot = i;
+		}
+	}
+	if (slot < 0)
+	{
+		return 0;
+	}
+	g_hand[slot] = id;
+	g_hand_ent[slot] = ent;
+	g_hand_rate[slot] = max(rate, 0);
+	g_hand_until[slot] = get_gametime() + 0.7;
 	return 1;
 }
 

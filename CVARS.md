@@ -1107,14 +1107,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_units
 
-`src/st_units.sma`. Config: `ts_strategy.cfg`. 6 cvars.
+`src/st_units.sma`. Config: `ts_strategy.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_drivers` | `6` | AI drivers a side may have at once (docs\STRATEGY.txt 8.10.10); 0 none |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
+| `st_ai_own_orders` | `4` | AI a player may order while the AI commands (STRATEGY 14.11); 0: none |
+| `st_build_help` | `3000` | free AI this near an unfinished building goes to help build it; 0: none |
+| `st_mark_send` | `6` | free AI units a mark sends when nothing is selected; 0: none; 64 top |
 | `st_order_queue` | `4` | orders an AI unit's queue holds (Shift, st_order +&lt;kind&gt;); 0: no queue; 8 top |
-| `st_order_timeout` | `180` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
+| `st_order_timeout` | `60` | seconds without progress before an AI order lapses and the unit releases itself; 0: never |
 | `st_select_max` | `32` | most AI units the commander selects at once (64 top) |
 | `st_units` | `1` | 1: the commander orders his side's AI (st_units.amxx); 0: no orders |
 
@@ -1678,10 +1681,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mutiny_player_cooldown` | `300` | seconds before the same player may start another |
 | `st_mutiny_ratio` | `0.5` | Yes must be more than this share of the side's humans, the commander not counted |
 | `st_mutiny_time` | `30` | seconds a mutiny vote is open |
-| `st_neutral_defenders` | `6` | neutral defenders holding each field zone at the countdown; 0: none |
-| `st_neutral_kind` | `mixed` | soldiers, mutants or mixed (half and half, rounded towards soldiers) |
+| `st_neutral_defenders` | `3` | neutral defenders holding each field zone at the countdown; 0: none |
+| `st_neutral_kind` | `soldiers` | soldiers, mutants or mixed (half and half, rounded towards soldiers) |
 | `st_neutral_model` | `soldier` | the defenders' player model (precached by the map's arp\maps\&lt;map&gt;\guards.ini) |
-| `st_neutral_respawn` | `0` | 0: cleared defenders never come back; else seconds a neutral zone stays empty of players before they do |
+| `st_neutral_respawn` | `0` | 0: cleared defenders never come back; else seconds a neutral zone stays empty of players before they do. |
 | `st_refinery_amount` | `25` | credits a paying refinery adds each tick, times its node's richness |
 | `st_refinery_tick` | `10` | seconds between refinery and truck ticks |
 | `st_refinery_ticket_tick` | `20` | the tickets mode: seconds between those |
@@ -3061,6 +3064,7 @@ server cvars: set them in `server.cfg`. The `ms_` ones are Master Sword Classic'
 | `msscript_travel_wait` | `30` | 30 seconds before an exit asks again after a no | `msscript/src/plugin/travel.cpp` |
 | `msscript_uniform_got` | (empty) | ARP_Uniforms' answer to arp_h9_uniform_of (UniformOf) | `msscript/src/plugin/charwindow.cpp` |
 | `msscript_wear` | `100` | how many full clips a gun fires from new to broken; 0: nothing wears (only with the inventory shared with Apollo RP) | `msscript/src/plugin/equip.cpp` |
+| `st_soldier_aside` | `1` | soldiers in one another's way step aside; 0: they walk as before | `msscript/src/plugin/guards.cpp` |
 | `st_soldier_crowd` | `-1` | so many shoot at one person their best, the rest half as well; 0 all (-1: skill's) | `msscript/src/plugin/guards.cpp` |
 | `st_soldier_damage` | `-1` | times arp_h9_guard_damage, on a person (-1: the skill's) | `msscript/src/plugin/guards.cpp` |
 | `st_soldier_far` | `-1` | and at 1600 units (-1: the skill's) | `msscript/src/plugin/guards.cpp` |

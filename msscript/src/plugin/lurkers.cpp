@@ -89,6 +89,7 @@ bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 #define MATCH_FAR 4000.0f
 #define MATCH_BACK 800.0f
 #define MATCH_BOT 256.0f // a bot's eyes do not count, but nothing comes right beside it
+#define MATCH_ZONE 1800.0f // this far from a neutral zone's soldiers at the least (Strategy)
 #define MATCH_RETRY 1.0f
 #define MATCH_ALONE 45.0f
 #define MATCH_STUCK 20.0f
@@ -845,6 +846,7 @@ static int AtSpot(int Spot)
 }
 
 // How far from a team's start a spot has to be: LEARN_START, or less on a map with hardly any floor that far from one
+bool MSGuards_ZoneNear(const Vector &At, float Dist); // guards.cpp
 static float StartRoom()
 {
 	for (float Room = LEARN_START; Room > LEARN_LEAST; Room -= 64)
@@ -877,6 +879,8 @@ static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Ro
 		if (CBasePlayer *pOther = IsMatch ? Anyone(i) : Someone(i))
 			if ((S.Origin - pOther->pev->origin).Length() < (Someone(i) ? Near : MATCH_BOT))
 				return NO_NEAR;
+	if (IsMatch && MSGuards_ZoneNear(S.Origin, MATCH_ZONE)) // Strategy: not beside the soldiers of a neutral zone
+		return NO_NEAR;
 	int PerSpot = (int)CVAR_GET_FLOAT(s_PerSpot.name);
 	if (PerSpot > 0 && AtSpot(Node) >= PerSpot)
 		return NO_TAKEN;
@@ -954,7 +958,7 @@ static bool ComeWithPack(lurker_t &L)
 	{
 		Vector Feet = s_Nodes[List[i]].Origin - Vector(0, 0, LURK_FEET);
 		CBaseEntity *pList[4];
-		if (InSight(Feet, Match()) || UTIL_EntitiesInBox(pList, 4, Feet - Vector(40, 40, 8), Feet + Vector(40, 40, 72), FL_MONSTER | FL_CLIENT))
+		if ((Match() && MSGuards_ZoneNear(s_Nodes[List[i]].Origin, MATCH_ZONE)) || InSight(Feet, Match()) || UTIL_EntitiesInBox(pList, 4, Feet - Vector(40, 40, 8), Feet + Vector(40, 40, 72), FL_MONSTER | FL_CLIENT))
 			continue;
 		if (Place(L, List[i], s_Pack.For, false, s_Pack.Kind))
 			return true;

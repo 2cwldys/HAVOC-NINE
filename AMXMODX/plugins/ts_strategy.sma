@@ -82,7 +82,7 @@
  * (msscript's guard posts of side 99, ST_DEF_EACH a post, and its monsters at a point, sent as the countdown starts), who fight both
  * teams. While any of them is alive inside the zone it cannot be taken (st_zone_can_take, st_zone_defenders). Once they are all
  * dead, or a team takes the zone, their posts are called off and their mutants sent away; with st_neutral_respawn above 0 a
- * neutral zone gets its full set back once no player has been inside it for that many seconds, and never while a side holds it.
+ * neutral zone gets its full set back once no player has been inside it for that many seconds, and never once a side has captured it.
  * st_neutral_kind (or the zone's own kind key, and its defenders key for the count) says who they are: soldiers, mutants or
  * mixed (half and half, rounded towards soldiers). The mutants are msscript_monster_at ST_DEF_MUTANT, tagged with the zone's
  * number and leashed to its radius plus ST_DEF_LEASH; msscript_monster_at_end sends them off. The soldiers wear st_neutral_model
@@ -249,6 +249,10 @@ new g_zone_start[ST_MAX_ZONES + 1];
 new g_zone_def[ST_MAX_ZONES + 1];              // its neutral defenders alive inside it, counted each second
 new bool:g_zone_def_on[ST_MAX_ZONES + 1];      // its guard posts are sent to msscript
 new Float:g_zone_def_back[ST_MAX_ZONES + 1];   // st_neutral_respawn: when they come back (0: not due)
+new bool:g_zone_def_done[ST_MAX_ZONES + 1];    // a side has captured it once: its defenders are gone for the rest of the match
+new g_zone_def_sent[ST_MAX_ZONES + 1];         // how many were sent to it, for the log
+new g_def_held;                                // times a killed one was held back because somebody was near or looked
+new Float:g_def_from, g_def_told;              // the log: when the first were sent, and how many of its four looks are done
 new bool:g_zone_def_seen[ST_MAX_ZONES + 1];    // some of its posted defenders have been seen alive (so none alive means cleared)
 new bool:g_zone_def_mutants[ST_MAX_ZONES + 1]; // mutants were placed for it (msscript_monster_at, tagged with its number)
 new g_zone_mut_sent[ST_MAX_ZONES + 1];         // how many
@@ -485,10 +489,12 @@ public plugin_init()
 	g_cv_base_respawn   = register_cvar("st_base_respawn",           "1");
 	g_cv_foes           = register_cvar("st_foes",                   "1");
 	g_cv_hud            = register_cvar("st_hud",                    "1");
-	g_cv_def_count      = register_cvar("st_neutral_defenders",      "6");
-	g_cv_def_kind       = register_cvar("st_neutral_kind",           "mixed");
+	g_cv_def_count      = register_cvar("st_neutral_defenders",      "3");
+	g_cv_def_kind       = register_cvar("st_neutral_kind",           "soldiers");
 	g_cv_def_respawn    = register_cvar("st_neutral_respawn",        "0");
 	g_cv_def_model      = register_cvar("st_neutral_model",          "soldier");
+	register_srvcmd("st_neutral_killed", "srv_neutral_killed");
+	register_srvcmd("st_neutral_held", "srv_neutral_held");
 	// what the sides are called and wear (st_side.inc): tags are the short form of a name, the models dress the squads' and the barracks'
 	// soldiers ("" msscript's own list of the side); the names themselves are the match mode's tsm_team1_name_h9 / tsm_team2_name_h9
 	register_cvar("tsm_team1_tag_h9", "");   // side 1's short tag for tight places; blank: the capitals of its name (MSR)
@@ -3785,7 +3791,7 @@ kind_word(const word[])
 defenders_on(z)
 {
 	new want = (g_zone_defn[z] >= 0) ? g_zone_defn[z] : get_pcvar_num(g_cv_def_count);
-	if (want <= 0 || g_zone_def_on[z])
+	if (want <= 0 || g_zone_def_on[z] || g_zone_def_done[z])
 	{
 		return;
 	}
@@ -3843,6 +3849,13 @@ defenders_on(z)
 	g_zone_def_mutants[z] = mutants > 0;
 	g_zone_mut_sent[z] = mutants;
 	g_zone_def_on[z] = sent > 0;
+	g_zone_def_sent[z] = sent;
+	if (g_def_from <= 0.0)
+	{
+		g_def_from = get_gametime();
+		g_def_told = 0;
+		g_def_held = 0;
+	}
 	g_zone_def_seen[z] = false;
 }
 
@@ -3924,7 +3937,69 @@ defenders_all_off()
 		}
 		g_zone_def[z] = 0;
 		g_zone_def_back[z] = 0.0;
+		g_zone_def_done[z] = false;
 	}
+	g_def_from = 0.0;
+}
+
+/// st_neutral_killed <post> <x> <y> <z> <by>: msscript's word that a neutral zone's soldier died (guards.cpp).
+public srv_neutral_killed()
+{
+	new word[8], by[48], left = 0;
+	read_argv(1, word, charsmax(word));
+	read_argv(5, by, charsmax(by));
+	new post = str_to_num(word);
+	if (post < 1 || post > ST_DEF_POSTS || !g_post_zone[post])
+	{
+		return PLUGIN_HANDLED;
+	}
+	new z = g_post_zone[post], ent = -1;
+	while ((ent = engfunc(EngFunc_FindEntityByString, ent, "noise1", "ms_guard")) > 0)
+	{
+		new p = pev_valid(ent) ? pev(ent, pev_iuser3) : 0;
+		if (p >= 1 && p <= ST_DEF_POSTS && g_post_zone[p] == z && pev(ent, pev_team) == ST_NEUTRAL && pev(ent, pev_deadflag) == DEAD_NO)
+		{
+			left++;
+		}
+	}
+	log_amx("[STRATEGY] zone %c: one of its soldiers was killed by %s, %d left, %d s after the first stood there.", g_zone_letter[z] ? g_zone_letter[z] : '?', by, left, floatround(get_gametime() - g_def_from));
+	return PLUGIN_HANDLED;
+}
+
+/// st_neutral_held <post> <units>: a killed soldier of a neutral zone would come back, but somebody is that near its place (0: sees it).
+public srv_neutral_held()
+{
+	new word[8];
+	read_argv(1, word, charsmax(word));
+	new post = str_to_num(word);
+	read_argv(2, word, charsmax(word));
+	if (post >= 1 && post <= ST_DEF_POSTS && g_post_zone[post])
+	{
+		new z = g_post_zone[post], near = str_to_num(word);
+		g_def_held++;
+		log_amx("[STRATEGY] zone %c: a killed soldier is held back, somebody %s (%d units); %d times this match.", g_zone_letter[z] ? g_zone_letter[z] : '?', near ? "is near" : "sees the place", near, g_def_held);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// The log: how many of each neutral zone's defenders stand 10 seconds, 2, 5 and 10 minutes after they were sent.
+defenders_log(Float:now, const alive[])
+{
+	new const at[] = { 10, 120, 300, 600 };
+	if (g_def_from <= 0.0 || g_def_told >= sizeof(at) || now - g_def_from < float(at[g_def_told]))
+	{
+		return;
+	}
+	new text[160], len = 0;
+	for (new z = 1; z <= g_zone_n && len < charsmax(text) - 16; z++)
+	{
+		if (g_zone_def_sent[z] > 0)
+		{
+			len += formatex(text[len], charsmax(text) - len, " %c %d of %d%s", g_zone_letter[z] ? g_zone_letter[z] : '?', alive[z], g_zone_def_sent[z], g_zone_def_done[z] ? " (captured)" : "");
+		}
+	}
+	log_amx("[STRATEGY] zone defenders alive after %d s:%s", at[g_def_told], text);
+	g_def_told++;
 }
 
 free_post()
@@ -4024,6 +4099,7 @@ defenders_tick(Float:now)
 			g_zone_def[z]++;
 		}
 	}
+	defenders_log(now, alive);
 	new back = get_pcvar_num(g_cv_def_respawn);
 	for (new z = 1; z <= g_zone_n; z++)
 	{
@@ -5298,13 +5374,14 @@ public nat_zone_report(plugin, params)
 	g_zone_prog[z] = taker ? clamp(prog, -1, 100) : -1;
 	if (was == 0 && owner != 0)
 	{
-		defenders_off(z);   // taken: its defenders are gone for good, or until it is neutral again (st_neutral_respawn)
+		defenders_off(z);   // taken: its defenders are gone for the rest of the match, also when it is neutral again
 		g_zone_def_back[z] = 0.0;
+		g_zone_def_done[z] = true;
 	}
 	else if (was != 0 && owner == 0 && g_zone_base[z] == 0 && g_phase == ST_PHASE_PLAY)
 	{
 		new back = get_pcvar_num(g_cv_def_respawn);
-		g_zone_def_back[z] = (back > 0) ? get_gametime() + float(back) : 0.0;
+		g_zone_def_back[z] = (back > 0 && !g_zone_def_done[z]) ? get_gametime() + float(back) : 0.0;
 	}
 	return 1;
 }

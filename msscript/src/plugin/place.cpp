@@ -12,7 +12,7 @@
 //
 // MONSTERS AT A POINT, for a plugin (Strategy's neutral zone defenders, docs/STRATEGY.txt 12.5):
 //   msscript_monster_at <monster> <x> <y> <z> [tag] [leash]   one monster on the floor under the point (within AT_DROP below it,
-//                              or on it), facing a random way. <monster> as msscript_monster_place names it: only one this map
+//                              or on it; no room there: up to AT_ASIDE beside it), facing a random way. <monster> as msscript_monster_place names it: only one this map
 //                              loaded as it started (a mutant on any map with mutants). tag: a word of up to 23 letters, digits,
 //                              _ or - (default "at") by which its kind are counted and sent off; leash: how far from the point it
 //                              chases (0, the default: as far as its own AI goes). Past the leash it drops its fight, stops its AI
@@ -41,6 +41,7 @@ static cvar_t s_Hide = {"msscript_noclip_hide", "1", 0};
 
 #define AT_MAX 48	   // MONSTERS AT A POINT alive at once
 #define AT_DROP 512.0f // the floor under the point is looked for this far down
+#define AT_ASIDE 192.0f // no room at the point: its monster stands up to this far beside it
 #define AT_BACK 4.0f   // seconds its AI is stopped while it walks back from past its leash
 #define AT_LEAVE 30.0f // seconds one sent off may still be seen
 static cvar_t s_AtAlive = {"msscript_monsters_alive", "", 0};
@@ -267,7 +268,22 @@ static void Cmd_At()
 	}
 	edict_t *pEdict = pMonster->edict();
 	TRACE_MONSTER_HULL(pEdict, pEdict->v.origin, pEdict->v.origin, ignore_monsters, pEdict, &tr);
-	if (tr.fStartSolid || tr.fAllSolid) // no room for it there
+	// no room for it there: the nearest floor with room, up to AT_ASIDE away and with nothing between
+	for (int k = 0; k < 16 && (tr.fStartSolid || tr.fAllSolid); k++)
+	{
+		float Yaw = (k % 8) * (M_PI / 4), Far = k < 8 ? AT_ASIDE / 2 : AT_ASIDE;
+		Vector Try = Spot + Vector(cos(Yaw) * Far, sin(Yaw) * Far, 64);
+		TraceResult Way, Floor;
+		UTIL_TraceLine(Spot + Vector(0, 0, 64), Try, ignore_monsters, NULL, &Way);
+		if (Way.fStartSolid || Way.flFraction < 1.0f)
+			continue;
+		UTIL_TraceLine(Try, Try - Vector(0, 0, 192), ignore_monsters, NULL, &Floor);
+		if (Floor.fStartSolid || Floor.flFraction >= 1.0f)
+			continue;
+		UTIL_SetOrigin(pMonster->pev, Floor.vecEndPos + Vector(0, 0, PLACE_OVER));
+		TRACE_MONSTER_HULL(pEdict, pEdict->v.origin, pEdict->v.origin, ignore_monsters, pEdict, &tr);
+	}
+	if (tr.fStartSolid || tr.fAllSolid)
 	{
 		UTIL_Remove(pMonster);
 		SERVER_PRINT(UTIL_VarArgs("msscript_monster_at: no room for %s at %.0f %.0f %.0f\n", pszScript, Spot.x, Spot.y, Spot.z));

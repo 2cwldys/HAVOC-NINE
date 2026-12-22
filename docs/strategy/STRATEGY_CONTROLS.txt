@@ -135,6 +135,7 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .squad                    order a squad of AI soldiers
   .lance  (st_lance)        fire the Orbital Lance at your aim
   st_cmd_mark <kind>        put a mark at your aim (out of the view)
+  st_order_all attack       ALL ATTACK at your aim: every AI of your side goes (give it twice)
   st_map_mark <kind> x y [z]  a mark from the map (1 attack, 2 move, 3 defend, 5 rally, 9 the Lance)
   st_map_ping x y [z]       a ping
 

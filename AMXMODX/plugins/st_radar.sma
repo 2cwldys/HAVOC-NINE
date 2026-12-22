@@ -1644,6 +1644,11 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 public nat_side_sees(plugin, params)
 {
 	new side = get_param(1), p = get_param(2);
+	if ((side == 1 || side == 2) && p > get_maxplayers() && p < ENT_MAX && pev_valid(p))
+	{
+		// an AI soldier (or a mutant), as the radar and the command view show it
+		return (g_hcode[p] == side || (St_Hostile(g_hcode[p], side) && g_hseen[p][side - 1] > 0.0 && get_gametime() - g_hseen[p][side - 1] <= get_pcvar_float(g_cv_spot_hold))) ? 1 : 0;
+	}
 	if ((side != 1 && side != 2) || p < 1 || p >= MAX_SLOTS || !is_user_alive(p))
 	{
 		return 0;

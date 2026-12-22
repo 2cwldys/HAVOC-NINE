@@ -50,6 +50,29 @@ test("the include turns into JavaScript, every rule there", () => {
   assert.equal(R.ST_UNIT_ANY, R.ST_UNIT_BOT | R.ST_UNIT_SOLDIER);
 });
 
+test("a mark with nothing selected takes free units only", () => {
+  const { ST_ORDER_NONE: NONE, ST_ORDER_HOLD: HOLD, ST_ORDER_DEFEND: DEFEND, ST_ORDER_MOVE: MOVE, ST_ORDER_CAPTURE: CAPTURE } = R;
+  for (const l of [R.ST_LOOSE_NOT, R.ST_LOOSE_MARK, R.ST_LOOSE_MODE, R.ST_LOOSE_ALL]) assert.equal(R.St_UnitFree(NONE, l), true, "no order: free");
+  for (const o of [HOLD, DEFEND, MOVE, CAPTURE]) assert.equal(R.St_UnitFree(o, R.ST_LOOSE_NOT), false, "the commander's own order stands");
+  assert.equal(R.St_UnitFree(HOLD, R.ST_LOOSE_MARK), true, "arrived where a mark sent it");
+  for (const o of [MOVE, CAPTURE, DEFEND]) assert.equal(R.St_UnitFree(o, R.ST_LOOSE_MARK), false, "under way for a mark, or defending one");
+  for (const o of [HOLD, DEFEND]) assert.equal(R.St_UnitFree(o, R.ST_LOOSE_MODE), true, "a new squad at its barracks");
+  assert.equal(R.St_UnitFree(MOVE, R.ST_LOOSE_MODE), false, "on its way to the rally point");
+  for (const o of [MOVE, HOLD]) assert.equal(R.St_UnitFree(o, R.ST_LOOSE_HELP), true, "who helps to build goes at once");
+  assert.deepEqual([0, 1, 2, 7].map((n) => R.St_HelpMost(n)), [0, 1, 1, 4]);
+  assert.deepEqual([-3, 0, 6, 64, 500].map(R.St_MarkSend), [0, 0, 6, 64, 64]);
+});
+
+test("ALL ATTACK takes everybody but the few who stay, and only when confirmed", () => {
+  assert.equal(R.St_AllTakes(false, false, false, false, false), true);
+  for (let i = 0; i < 5; i++) assert.equal(R.St_AllTakes(...[0, 1, 2, 3, 4].map((k) => k === i)), false, "who stays " + i);
+  assert.equal(R.St_AllNow(false, -1, 5), false, "asked for the first time");
+  assert.equal(R.St_AllNow(false, 0, 5), true);
+  assert.equal(R.St_AllNow(false, 5, 5), true);
+  assert.equal(R.St_AllNow(false, 6, 5), false, "too late: asked again");
+  assert.equal(R.St_AllNow(true, -1, 5), true, "a window that asked by itself");
+});
+
 test("the kinds: build waits for a later pass (board and unload are M3's); release and hold need no place", () => {
   assert.equal(R.St_OrderKnown(0), false);
   assert.equal(R.St_OrderKnown(13), false);
@@ -300,4 +323,32 @@ test("the queue (14.3): Shift adds to the end, without Shift an order replaces t
   // a done order is followed by a standing one (St_OrderAfter), so a unit that arrived takes the next Shift order at once
   assert.equal(R.St_OrderStands(R.St_OrderAfter(M, R.ST_END_DONE)), true);
   assert.equal(R.St_OrderStands(R.St_OrderAfter(R.ST_ORDER_CAPTURE, R.ST_END_DONE)), true);
+});
+
+test("STUCK: told again after 4 s, sent round what is there four times, let go after 25 s", () => {
+  let helps = 0; const said = [];
+  for (let t = 0; t <= 25; t++) { const h = R.St_StuckHelp(t, helps); if (h !== R.ST_STUCK_WAIT) { said.push([t, h]); helps++; } }
+  assert.deepEqual(said, [[4, R.ST_STUCK_AGAIN], [7, R.ST_STUCK_ROUND], [11, R.ST_STUCK_ROUND], [15, R.ST_STUCK_ROUND], [19, R.ST_STUCK_ROUND], [25, R.ST_STUCK_NO]]);
+  const turns = [0, 1, 2, 3, 4, 5].map((i) => R.St_RoundTurn(2, i));
+  assert.deepEqual(turns, [50, -50, 90, -90, 130, -130]);
+  assert.equal(R.St_RoundTurn(3, 0), -50, "the next try begins on the other side");
+});
+
+test("a soldier mans a turret's gun only where the DLL can seat it, the seat is the gunner's and nobody has it", () => {
+  const G = (o = {}) => { const s = { can: true, gunner: true, flies: false, taken: 1, man: 0, ...o }; return !!R.St_SoldierGun(s.can, s.gunner, s.flies, s.taken, s.man); };
+  assert.equal(G(), true, "a person drives, the gun is free");
+  assert.deepEqual([{ can: false }, { gunner: false }, { flies: true }, { taken: 3 }, { man: 700 }].map(G), [false, false, false, false, false]);
+  assert.equal(G({ taken: 0b11111101 }), true, "an APC full of passengers still takes one at its gun");
+});
+
+test("a player's own few while the AI commands: at most st_ai_own_orders, near, nobody else's, no guard, nobody in a seat", () => {
+  const own = (o = {}) => R.St_OwnOrder(o.mine ?? false, o.others ?? false, o.guard ?? false, o.seated ?? false, o.count ?? 0, o.most ?? 4, o.dist ?? 200);
+  assert.equal(own(), R.ST_OWN_OK);
+  assert.equal(own({ count: 4 }), R.ST_OWN_FULL);
+  assert.equal(own({ count: 4, mine: true }), R.ST_OWN_OK, "one that is the player's already takes the next order");
+  assert.equal(own({ others: true }), R.ST_OWN_OTHER);
+  assert.equal(own({ guard: true }), R.ST_OWN_GUARD);
+  assert.equal(own({ seated: true }), R.ST_OWN_SEAT);
+  assert.equal(own({ dist: 1201 }), R.ST_OWN_FAR);
+  assert.equal(own({ most: 0 }), R.ST_OWN_OFF);
 });

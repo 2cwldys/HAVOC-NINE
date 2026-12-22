@@ -174,6 +174,7 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define GD_WARS 32			// SOLDIERS AT WAR: pairs of sides kept for a map
 #define FA_LEASH 600.0f		// ORDERS: how far from its point a soldier that holds one chases (STRATEGY.txt, st_ai_leash)
 #define FA_ARRIVE 96.0f		// ORDERS: within this of its point it is there
+#define FA_PASS 120.0f		// ORDERS: this near a point of its way it heads for the next (48, and a run's 240 units a second for GD_AIM)
 #define FA_STRAY 300.0f		// ORDERS: farther than this from its way it is given a new way
 
 enum
@@ -244,6 +245,7 @@ struct soldier_t
 	float AimSince = 0, AimReady = 0, AimSeen = 0;
 	bool Woke;		 // its script's home is set
 	bool Fresh;		 // a new place: it comes at once, seen or not
+	bool Held; // ZONE SOLDIERS: it would come back, and somebody is too near or looks
 	bool Returning;	 // a guard gave up a chase
 	bool Ended;		 // a hunter is walking off by msscript_hunt_end
 	bool Remove;
@@ -267,6 +269,8 @@ struct soldier_t
 	float Leash;		   // how far from its point it chases while it holds it
 	bool Arrived;		   // a move or an attack has come to its point: it holds it now
 	float NextWay;		   // when it may ask for a long way again (MSLurk_LongPath)
+	float NextJam, Aside;  // JAMS: the next look whether it gets on; until when it goes aside
+	Vector JamAt, AsideAt; // where it was at the last look; where aside
 	int Parked;			   // SEATS: the vehicle it rides in, hidden (Strategy's board), 0: none
 	bool ParkDies;		   // it dies with that vehicle (st_veh_crew_dies)
 	int ParkSolid, ParkMove; // its solid and movetype before it boarded
@@ -419,8 +423,17 @@ static const char *SideName(int Side)
 	return Side == 1 ? "Middle Sea Republic soldier" : Side == 2 ? "Insurrection soldier" : Side == 3 ? "Proletarian soldier" : Side == GD_SIDE_NEUTRAL ? "Guard" : "Faction soldier";
 }
 
+// A model's path as long as the engine can keep it (MAX_QPATH, 64 with the end): a longer one is cut, and does not load. Its soldiers had no
+// model on the server: no animation, so no speed, and they stood where they appeared for good, and nobody saw them
+#define GD_PATH_MOST 63
+
 static bool FileThere(const char *pszPath)
 {
+	if (strlen(pszPath) > GD_PATH_MOST)
+	{
+		ALERT(at_console, "msscript: %s is longer than %d characters, the engine cannot load it: not used\n", pszPath, GD_PATH_MOST);
+		return false;
+	}
 	int Size = 0;
 	byte *pFile = LOAD_FILE_FOR_ME((char *)pszPath, &Size);
 	if (!pFile)
@@ -1031,6 +1044,108 @@ static float Damage(const soldier_t &S)
 }
 
 void MSBeam_Arrive(CBaseEntity *pEnt); // charwindow.cpp: the transporter's light as an NPC arrives
+// ZONE SOLDIERS of a Strategy map: the posts of side 99 that ts_strategy.amxx puts at its neutral zones (docs/STRATEGY.txt 12.5).
+#define GD_ZONE_CLEAR 1500.0f // a killed one does not come back while anybody of either team is this near its place
+#define GD_ZONE_EYES 3000.0f  // or sees the place from this near
+#define GD_ZONE_ASIDE 320.0f  // its place is not free: it stands up to this far beside it
+static bool OfZone(const soldier_t &S) { return S.Post && S.Side == GD_SIDE_NEUTRAL && MSHost_Strategy(); }
+
+// Such a post is near: the roaming mutants do not come into being there (lurkers.cpp)
+bool MSGuards_ZoneNear(const Vector &At, float Dist)
+{
+	if (!MSHost_Strategy())
+		return false;
+	for (int n = 1; n <= GD_POSTS; n++)
+		if (s_Posts[n].Used && s_Posts[n].Side == GD_SIDE_NEUTRAL && (s_Posts[n].At - At).Length() < Dist)
+			return true;
+	return false;
+}
+
+// Anybody of either team, a player, a bot or a side's soldier, is near the place or sees it
+static bool ZoneWatched(const Vector &At, float &Near) // Near: how far off the nearest who is within the first distance
+{
+	Near = 0;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		edict_t *pPlayer = LivePlayer(i);
+		if (!pPlayer)
+			continue;
+		float Dist = (pPlayer->v.origin - At).Length();
+		if (Dist < GD_ZONE_CLEAR)
+			Near = Near > 0 ? min(Near, Dist) : max(Dist, 1.0f);
+		TraceResult tr;
+		if (Dist < GD_ZONE_CLEAR || Dist >= GD_ZONE_EYES)
+			continue;
+		UTIL_TraceLine(pPlayer->v.origin + pPlayer->v.view_ofs, At, ignore_monsters, pPlayer, &tr);
+		if (tr.flFraction >= 1.0f)
+			return true;
+	}
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (CMSMonster *pBody = BodyOf(s_Free[i]))
+		{
+			float Dist = (pBody->pev->origin - At).Length();
+			if (Dist < GD_ZONE_CLEAR)
+				Near = Near > 0 ? min(Near, Dist) : max(Dist, 1.0f);
+		}
+	return Near > 0;
+}
+
+// Free ground beside a place that is not free (a rock, a building, another of the post): level enough, dry, not shut in, the nearest
+// first, and first of all one in sight of the post
+static bool RoomBeside(const Vector &Place, const Vector &Post, Vector &Out)
+{
+	for (int Pass = 0; Pass < 2; Pass++)
+		for (float Off = 40; Off <= GD_ZONE_ASIDE; Off += 40)
+			for (int k = 0; k < 12; k++)
+			{
+				float Turn = k * (float)M_PI / 6;
+				Vector Top = Place + Vector(cos(Turn) * Off, sin(Turn) * Off, 72);
+				TraceResult tr;
+				UTIL_TraceHull(Top, Top - Vector(0, 0, 264), ignore_monsters, human_hull, NULL, &tr);
+				if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1.0f || tr.vecPlaneNormal.z < 0.7f)
+					continue;
+				Vector At = tr.vecEndPos + Vector(0, 0, 1);
+				if (!Free(At, NULL) || MSGuards_Wet(At))
+					continue;
+				if (!Pass)
+				{
+					UTIL_TraceLine(At + Vector(0, 0, 28), Post + Vector(0, 0, 60), ignore_monsters, NULL, &tr);
+					if (tr.flFraction < 1.0f)
+						continue;
+				}
+				int Open = 0;
+				for (int w = 0; w < 8; w++)
+				{
+					float Way = w * (float)M_PI / 4;
+					UTIL_TraceHull(At + Vector(0, 0, 18), At + Vector(cos(Way) * 96, sin(Way) * 96, 18), ignore_monsters, human_hull, NULL, &tr);
+					Open += tr.flFraction >= 1.0f && !tr.fStartSolid;
+				}
+				if (Open < 4)
+					continue;
+				Out = At;
+				return true;
+			}
+	return false;
+}
+
+// Whose blow killed it, in a word or two for Strategy's log
+static int KillerOf(entvars_t *pevAttacker);
+static std::string BlowOf(entvars_t *pevAttacker)
+{
+	if (!pevAttacker)
+		return "nobody";
+	edict_t *pBy = ENT(pevAttacker);
+	if (int Killer = KillerOf(pevAttacker))
+		pBy = INDEXENT(Killer);
+	CBaseEntity *pEnt = CBaseEntity::Instance(pBy);
+	CMSMonster *pMonster = pEnt && pEnt->IsMSMonster() && !pEnt->IsPlayer() ? (CMSMonster *)pEnt : NULL;
+	std::string Name = FBitSet(pBy->v.flags, FL_CLIENT) ? STRING(pBy->v.netname) : pMonster ? pMonster->DisplayName() : STRING(pBy->v.classname);
+	for (size_t i = 0; i < Name.size(); i++)
+		if (Name[i] == '"' || Name[i] == ';' || (unsigned char)Name[i] < 32)
+			Name[i] = '_';
+	return Name.empty() ? "nobody" : Name;
+}
+
 static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 {
 	CMSMonster *pBody = MSHost_SpawnMonster(GD_SCRIPT, At - Vector(0, 0, GD_MID), Vector(0, Yaw, 0));
@@ -1058,7 +1173,7 @@ static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 	S.Best = S.BestWalk = 1e9f;
 	S.Away = 0;
 	S.Target = 0;
-	S.Woke = S.Fresh = S.Returning = false;
+	S.Woke = S.Fresh = S.Returning = S.Held = false;
 	S.nPath = S.AtPath = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
@@ -1090,7 +1205,7 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.GunsSet = false;
 	S.GunShown = -1;
 	S.Target = 0;
-	S.Woke = S.Returning = S.Ended = S.Remove = false;
+	S.Woke = S.Returning = S.Ended = S.Remove = S.Held = false;
 	S.Fresh = true;
 	S.Leader = 0;
 	S.LeaderSaw = 0;
@@ -1108,6 +1223,8 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.Leash = 0;
 	S.Arrived = false;
 	S.NextWay = 0;
+	S.NextJam = S.Aside = 0;
+	S.JamAt = S.AsideAt = g_vecZero;
 	S.Parked = 0;
 	S.ParkDies = false;
 	S.ParkSolid = S.ParkMove = 0;
@@ -1161,6 +1278,8 @@ static void Died(CMSMonster *pMonster, entvars_t *pevAttacker)
 		int Killer = KillerOf(pevAttacker);
 		const Vector &At = pMonster->pev->origin;
 		SERVER_COMMAND(UTIL_VarArgs("arp_h9_guard_killed %d %.0f %.0f %.0f %d %d\n", S.Side, At.x, At.y, At.z, Killer, S.Post ? 0 : S.Hunted));
+		if (OfZone(S))
+			SERVER_COMMAND(UTIL_VarArgs("st_neutral_killed %d %.0f %.0f %.0f \"%s\"\n", S.Post, At.x, At.y, At.z, BlowOf(pevAttacker).c_str()));
 		Disarm(S);
 		s_Fallen.push_back(S.Body); // its mark stays until pickups.cpp has seen it (below in the chain), then goes
 		S.Body = NULL;
@@ -1602,8 +1721,19 @@ static void Step(soldier_t &S)
 			S.State = GD_DEAD;
 			S.Until = Time + max(CvarNum("arp_h9_guard_respawn", 300), 5.0f);
 		}
-		if (Time < S.Until || !Free(S.Home, NULL))
+		if (Time < S.Until)
 			return;
+		if (!Free(S.Home, NULL))
+		{
+			if (!OfZone(S) || Time < S.NextLook)
+				return;
+			S.NextLook = Time + GD_LOOK_SEEN;
+			Vector At;
+			if (!RoomBeside(S.Home, s_Posts[S.Post].At, At))
+				return;
+			S.Home = At;
+			S.NextLook = 0;
+		}
 		if (!S.Fresh)
 		{
 			if (Time < S.NextLook)
@@ -1611,6 +1741,14 @@ static void Step(soldier_t &S)
 			S.NextLook = Time + GD_LOOK_SEEN;
 			if (Seen(S.Home))
 				return;
+			float Near;
+			if (OfZone(S) && ZoneWatched(S.Home, Near))
+			{
+				if (!S.Held) // told once a death: the log counts how often this holds one back
+					SERVER_COMMAND(UTIL_VarArgs("st_neutral_held %d %.0f\n", S.Post, Near));
+				S.Held = true;
+				return;
+			}
 		}
 		if (!Spawn(S, S.Home, S.Yaw))
 			S.Until = Time + 60.0f;
@@ -2239,6 +2377,102 @@ static void OrderWay(soldier_t &S, CMSMonster *pBody)
 		S.AtPath++;
 }
 
+// JAMS. Soldiers on one road all aim at the same points of the net: they meet there, and a body that another one stands before, or in, does not
+// move again by itself. So each keeps a little to its own side of the points, and one that does not get on because of somebody else goes aside:
+// put out of a body it stands in (at most 96, onto free ground it could walk to), else round it for a moment.
+#define JAM_LOOK 0.8f
+static cvar_t s_AsideCvar = {"st_soldier_aside", "1", FCVAR_SERVER}; // Strategy only; 0: they walk as before
+static bool AsideOn() { return MSHost_Strategy() && CVAR_GET_FLOAT(s_AsideCvar.name) != 0; }
+static bool Someone(edict_t *pHit) { return pHit && !pHit->free && ENTINDEX(pHit) > 0 && FBitSet(pHit->v.flags, FL_CLIENT | FL_MONSTER); }
+
+// A place beside it where it can stand: From is free of the map between, and there is ground at most 40 under it
+static bool Beside(CMSMonster *pBody, float Yaw, float Far, Vector &To)
+{
+	Vector Here = pBody->pev->origin;
+	Vector At = Here + Vector(cos(Yaw), sin(Yaw), 0) * Far + Vector(0, 0, 18);
+	TraceResult tr;
+	UTIL_TraceLine(Here + Vector(0, 0, 18), At, ignore_monsters, pBody->edict(), &tr);
+	if (tr.fStartSolid || tr.flFraction < 1.0f)
+		return false;
+	UTIL_TraceHull(At, At - Vector(0, 0, 58), dont_ignore_monsters, human_hull, pBody->edict(), &tr);
+	if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1.0f || Someone(tr.pHit))
+		return false;
+	To = tr.vecEndPos + Vector(0, 0, 1);
+	return !Wade(To);
+}
+
+// Whether it goes aside now (true: its order waits); Next: where it wants to go
+static bool Jam(soldier_t &S, CMSMonster *pBody, const Vector &Next)
+{
+	float Time = gpGlobals->time;
+	Vector Here = pBody->pev->origin;
+	if (S.Aside > Time + 5 || S.NextJam > Time + 5)
+		S.Aside = S.NextJam = 0; // another map's clock
+	if (Time < S.Aside)
+	{
+		if ((S.AsideAt - Here).Length2D() > 20)
+		{
+			if (!Walking(pBody) || (pBody->m_MoveDest.Origin - S.AsideAt).Length() > 1.0f)
+				Walk(pBody, S.AsideAt, false);
+			return true;
+		}
+		S.Aside = 0;
+	}
+	if (Time < S.NextJam)
+		return false;
+	bool Moved = (Here - S.JamAt).Length2D() > 12;
+	S.NextJam = Time + JAM_LOOK;
+	S.JamAt = Here;
+	if (Moved)
+		return false;
+	Vector Way = Next - Here;
+	float Yaw = atan2(Way.y, Way.x);
+	const float Side = (ENTINDEX(pBody->edict()) & 1) ? 1.0f : -1.0f;
+	static const float s_Turn[7] = {1.57f, 1.05f, 2.1f, -1.57f, -1.05f, -2.1f, 3.14f};
+	Vector To;
+	if (!Free(Here, pBody->edict()))
+	{
+		TraceResult tr;
+		UTIL_TraceHull(Here, Here + Vector(0, 0, 1), ignore_monsters, human_hull, pBody->edict(), &tr);
+		const bool Map = tr.fStartSolid || tr.fAllSolid;
+		for (int Far = 36; Far <= 96; Far += 20)
+			for (int i = 0; i < 7; i++)
+				if (Beside(pBody, Yaw + s_Turn[i] * Side, (float)Far, To))
+				{
+					ALERT(at_aiconsole, "msscript: soldier %d stood in %s at %.0f %.0f %.0f: put %d aside\n", ENTINDEX(pBody->edict()), Map ? "the map" : "a body", Here.x, Here.y, Here.z, Far);
+					UTIL_SetOrigin(pBody->pev, To);
+					S.nPath = S.AtPath = 0;
+					S.NextWay = 0;
+					return false;
+				}
+		return false;
+	}
+	TraceResult tr;
+	UTIL_TraceHull(Here + Vector(0, 0, 18), Here + Vector(cos(Yaw), sin(Yaw), 0) * 40 + Vector(0, 0, 18), dont_ignore_monsters, human_hull, pBody->edict(), &tr);
+	if (!Someone(tr.pHit))
+		return false;
+	for (int i = 0; i < 7; i++)
+		if (Beside(pBody, Yaw + s_Turn[i] * Side, 64, To))
+		{
+			S.AsideAt = To;
+			S.Aside = Time + 1.2f;
+			Walk(pBody, To, false);
+			return true;
+		}
+	return false;
+}
+
+// Its own side of a point of its way: up to 40 off it, where that is straight from the point and from here
+static Vector OwnSide(CMSMonster *pBody, const Vector &Here, const Vector &Next)
+{
+	int i = ENTINDEX(pBody->edict()) % 5;
+	if (!i || (Next - Here).Length2D() < 96)
+		return Next;
+	float Yaw = i * 1.5708f;
+	Vector Own = Next + Vector(cos(Yaw), sin(Yaw), 0) * 40;
+	return MSLurk_Straight(Next, Own) && MSLurk_Straight(Here, Own) ? Own : Next;
+}
+
 // Its order, while it has no fight: on its way to its point, or back to it
 static void OrderStep(soldier_t &S, CMSMonster *pBody)
 {
@@ -2272,8 +2506,23 @@ static void OrderStep(soldier_t &S, CMSMonster *pBody)
 	if ((!S.nPath || (S.AtPath >= S.nPath && S.nPath >= GD_PATH)) && Time >= S.NextWay)
 		OrderWay(S, pBody);
 	Vector Next = MSLurk_WayPoint(Here, S.OrderAt, S.Path, S.nPath, S.AtPath);
-	if (!Walking(pBody) || (pBody->m_MoveDest.Origin - Next).Length() > 1.0f)
-		Walk(pBody, Next, Far > 400.0f);
+	// it would be at this point before its next step (GD_AIM), stop there (Walk's nearness) and stand until then: on to the next one now,
+	// when that is straight from here
+	if (S.AtPath < S.nPath && (Next - Here).Length2D() < FA_PASS)
+	{
+		Vector After = S.AtPath + 1 < S.nPath ? MSLurk_Point(S.Path[S.AtPath + 1]) : S.OrderAt;
+		if (MSLurk_Straight(Here, After))
+		{
+			S.AtPath++;
+			Next = After;
+		}
+	}
+	bool Own = AsideOn();
+	if (Own && Jam(S, pBody, Next))
+		return;
+	// told again only when the point is another one: its own side of it is looked for once
+	if (!Walking(pBody) || (pBody->m_MoveDest.Origin - Next).Length() > (Own ? 42.0f : 1.0f))
+		Walk(pBody, Own && S.AtPath < S.nPath ? OwnSide(pBody, Here, Next) : Next, Far > 400.0f);
 }
 
 static void FreeStep(soldier_t &S, CMSMonster *pBody)
@@ -3232,6 +3481,7 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_soldier_fired", Cmd_Fired);
 	CVAR_REGISTER(&s_Disarm);
 	CVAR_REGISTER(&s_WarsCvar); // SOLDIERS AT WAR
+	CVAR_REGISTER(&s_AsideCvar); // JAMS
 	for (size_t i = 0; i < sizeof(s_AimCvar) / sizeof(s_AimCvar[0]); i++)
 		CVAR_REGISTER(&s_AimCvar[i]);
 }

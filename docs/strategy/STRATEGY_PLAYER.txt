@@ -96,7 +96,7 @@ amber while being taken) and a flag. A map has 6 to 10 zones, with one base zone
    makes it faster (up to 6 count). A zone the enemy holds is worn down to neutral first, so it takes twice as long. Both
    sides in it means nothing moves. Enemy buildings in it, defences and barricades too, have to be destroyed first. Bots and AI soldiers count. Players in vehicles count, except in helicopters.
  * LINKS. A zone can be taken only if it is linked (by the map) to a zone your side holds, so there is a front line.
- * DEFENDED ZONES. At the start every field zone has neutral defenders (soldiers, mutants, or both) that shoot both sides.
+ * DEFENDED ZONES. At the start every field zone has neutral defenders (soldiers) that shoot both sides; once captured, a zone never gets them back.
    A neutral zone cannot be taken while any defender is alive inside it. Its ring shows grey with a skull and the count
    ("Defended: 4"). Kill them or draw them out, then take it.
  * A capture gives 5 scoreboard points to each capturer.
@@ -296,7 +296,7 @@ If you want the chair, say .volunteer in the lobby, or .command when the chair i
 Nobody wants it? (Not yet installed, 2026-12-21: this holds once it is.)
 The AI COMMANDER takes it, or vote for it (.vote), or put it into an empty chair with .aicommander. It never gives you
 orders: follow its marks (attack, rally, defend) if you like. It answers vehicle requests. Its suggestions to you go off and on with
-.aihints. Say .command to take over from it: at once when you are your side's only player, else by a vote.
+.aihints. While it commands you may order up to 4 AI near you yourself (follow, hold, attack what you look at, get in your vehicle). Say .command to take over from it: at once when you are your side's only player, else by a vote.
 
 
 GOOD HABITS

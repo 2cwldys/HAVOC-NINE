@@ -329,7 +329,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     that defends, and the rest attack together: they gather at a rally point, may send a part round the flank, and go in once enough have
     come and half of the men on foot are there (vehicles alone take no zone). When that point is far off they first muster at the barracks
     nearest the target and walk there together: one by one on the long way the mutants get them (both not run). With many men to spare (9 more than the attack needs on hard, 14 on normal, never on easy) up to 9 of them go against a second
-    zone meanwhile. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
+    zone meanwhile. On the march they are given a defend at its end, not a move, so that they shoot at the mutants they meet (not
+    run). ATTACK WITH EVERYBODY (not run): once its credits have piled up with every vehicle it may have built, nothing left to build or
+    research, two zones or more held and no danger at home, all but a guard of three muster at the foremost barracks and go together, at an enemy
+    building first, and straight on to the next target after a won one; after 12 minutes at the most, normal play for 8 minutes. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
     up (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
     truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
@@ -1858,6 +1861,8 @@ guesses.
   * CALL A CREW (st_veh_call 1): the side's nearest idle bots within st_veh_call_radius (1500) walk to the free seats and get in; the
     wheel stays yours. Bots under an order of the commander do not come. The side's people nearby are told and see an arrow over it (15 s). A bot gives up after 25
     seconds or if the vehicle drives off, and gets out when you do. One call each st_veh_call_cooldown (10) seconds.
+    With too few bots near the side's soldiers come too: they ride as passengers. A soldier at a turret's gun needs an mp.dll with
+    h9_veh_aigunner (h9_veh_soldier_gun 1); without it soldiers only ride.
   * Commands: st_takeseat, st_botsout, st_crew; in chat .takeseat, .botsout, .crew.
 
 8.19 As built: supplies (st_supply.amxx, include\st_supply.inc; st_supply 0, the default, is off; not yet run in a game)
@@ -2405,11 +2410,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   barracks, and from radios and APCs while a barracks stands (11.0).
 
 12.5 Neutral defenders (SETTLED in intent; the numbers are first guesses)
-  * At the countdown, every FIELD zone gets st_neutral_defenders (6) neutral defenders, of the kind
+  * At the countdown, every FIELD zone gets st_neutral_defenders (3) neutral defenders, of the kind
     st_neutral_kind says:
-      soldiers  msscript soldiers on no side, with the guard kit
+      soldiers  (the default) msscript soldiers on no side, with the guard kit
       mutants   msscript mutants (lurkers)
-      mixed     (the default) half and half, rounded towards soldiers: 3 and 3
+      mixed     half and half, rounded towards soldiers
     BASE zones never get defenders. A map can change the count or the kind for one zone (20.2).
   * Defenders fight BOTH sides: players, bots, AI soldiers, vehicles and buildings (buildings at a third
     of normal damage, as mutants do). They never fight each other.
@@ -2422,8 +2427,15 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Respawn: st_neutral_respawn (0) seconds. 0 means cleared defenders never come back. Above 0, a zone that
     is neutral and has had no player of either side in it for that long gets its full set of defenders
     back. A zone a side holds never respawns defenders.
+  * ONCE A SIDE HAS CAPTURED A ZONE, its soldiers are gone for the rest of the match, also when it is neutral again or changes
+    hands (whatever st_neutral_respawn says). One still alive outside it walks off and goes when nobody sees it.
+  * While the zone is neutral and not cleared, a killed soldier comes back after arp_h9_guard_respawn (300) seconds, but not
+    while a player, bot or soldier of either side is within 1500 units of its place, or a player or bot sees it from within 3000.
+  * A soldier whose place is not free (a rock, a building, a comrade) stands on free ground up to 320 units beside it.
+  * Roaming mutants (16) do not come into being within 1800 units of a neutral zone's soldiers.
+  * The log says how many stand after 10 s, 2, 5 and 10 minutes, and who killed each. (All of this: not run live yet.)
   * Killing a defender gives scoreboard points (as a bot kill does), but no credits and no rating.
-  * Budget: on a map with 6 field zones, mixed gives 18 soldiers and 18 mutants. The mutants share
+  * Budget: on a map with 6 field zones, 6 mixed ones a zone give 18 soldiers and 18 mutants. The mutants share
     LURK_MAX 32 with the roaming hordes (st_mutant_max, 12 by default; section 16). If a map would pass 32,
     the extra mutant defenders become soldiers.
   * Milestone: both kinds work in M1. The core sends the soldiers as msscript guard posts of side 99, and
@@ -2590,6 +2602,18 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * A commander's MARK orders his selection, or with nothing selected the group st_mark_group chose: an attack mark on an
     enemy building is Attack, in a zone the side does not hold Capture, else Attack-move; a move mark Move; a defend mark
     Defend. The side's last mark is kept for "at the last mark".
+  * NOTHING SELECTED (the owner, 2026-12-22; not run live). With nothing selected and no group chosen for the marks, an attack, move or
+    defend mark sends the st_mark_send (6; 0: nobody) nearest FREE units, with the order the mark means. Free: a living bot or soldier
+    without an order of the commander's, not in a vehicle, no barracks guard (14.6), not in a player's Officer squad (.follow). A new
+    squad or a start soldier that still holds where the mode put it is free, and so is a unit that arrived where such a mark sent it. The
+    commander reads "6 of your AI are going" or "Nobody is free". The AI commander's own marks send nobody: it orders its units itself.
+  * ALL ATTACK (the owner, 2026-12-22; not run live). st_order_all attack at the aim, a point or the last mark puts one attack mark
+    there, and every AI of the side goes to it, whatever its order, with the vehicles AI drives: the building there is attacked, the zone
+    captured, else an attack-move. Who stays: barracks' guards, an Officer's squad, Engineers within 160 of a frame or a damaged
+    building, supply truck drivers, and who rides in a vehicle that somebody drives (it goes with that). The side reads "ALL ATTACK".
+    When it is done they go on with their own play. It is always confirmed: the command given twice within 5 seconds (or once with
+    now at the end, for a window that asks by itself), a second click in the Strategy window (the Units tab's "Squads and drivers", a zone's
+    page on the MAP tab), a page of its own in the .units menu (9). Plugins: st_order_all_attack.
 
 14.4 How the order reaches the AI
   * msscript soldiers: through msscript_soldier_order, extended with a target point, an attack target and a
@@ -2608,7 +2632,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
 14.5 When an order ends
   * It is done (the point is reached, the target is destroyed, the zone is held).
   * It is replaced by a new order.
-  * It LAPSES after st_order_timeout (180) seconds with no progress, and the unit releases itself.
+  * It LAPSES after st_order_timeout (60) seconds with no progress, or sooner when it cannot get there (14.10), and the unit releases itself.
   * Its unit dies. A respawned unit has no order.
   * BUILT (M2, st_units.inc St_OrderEnd, checked twice a second): a move or attack-move within 96 of its point across the
     floor (and 128 up or down), an attack when its building falls (a wreck, or gone), a capture when the side holds the
@@ -2633,6 +2657,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     spotter, as before.
   * A ground vehicle's smoke hides too, for bots and soldiers, while it lasts: what stands in the cloud (210 units about the vehicle) and what
     is behind it. h9_ai_fog 0 does not change that.
+
+14.6c Units that hang, and a player's own orders (st_units.amxx)
+  14.10 STUCK. A unit under an order that gets no nearer for 4 seconds, with no enemy near, looks for a new way from where it stands; after 7 it
+    goes to a point beside what it hangs on, four times at the most, each time another side; after 25 seconds the order lapses at once and
+    whoever gave it is told. A unit that is seated, frozen, in the Mech, or stands in a tight place on purpose is never moved.
+    Soldiers (guards.cpp): one that stands inside another body is set beside it, 96 units at the most and only on free
+    ground; one that a body blocks walks aside for a second; each keeps its own side of the way, so that they do not walk on one line.
+  14.11 WHILE THE AI COMMANDS a player may give orders to up to st_ai_own_orders (4; 0 none) AI within 1200: such an order comes before the AI
+    commander's until it is done, released or lapsed. No barracks guard, nobody with a seat, nobody who follows another player. A human
+    commander's orders are not touched by this; an Officer's .follow squad stays the Officer's.
+  14.12 HELPERS. On a side without an AI commander the free AI within st_build_help (3000; 0 none) of an unfinished building goes to build it, the
+    nearest first, st_build_workers at a building and never more than half of the free ones. Free: no order, no seat, no guard post,
+    behind no Officer and not in a fight. Any order takes a helper off at once. Nobody is sent where the enemy is taking the ground.
+  14.13 NEARBY AI (st_near_order, for a menu): the AI near a player follows, holds, attacks what the player looks at, builds the nearest
+    unfinished building, gets into the player's vehicle or out of it, or goes back to the commander.
 
 14.7 Squads from the Barracks (st_squads.amxx; include\st_squads.inc)
   * The commander orders a SQUAD of st_squad_size (4) msscript faction soldiers of his side (the Strategy window's Units tab, its page
@@ -3599,6 +3638,7 @@ countdown.
   st_soldier_steady            -1     seconds until a soldier aims its best                           live
   st_soldier_crowd             -1     so many shoot at one person their best; 0 all                   live
   st_soldier_damage            -1     times arp_h9_guard_damage, on a person (-1: the skill's, all)   live
+  st_soldier_aside             1      soldiers in one another's way step aside (14.10); 0: as before   live
   st_tech_shield               1      combat shielding: 0 hides its research and its option           live
   st_shield_cost               75     credits a spawn with it takes from the side's pool              next
   st_shield_points             150    damage a full one takes                                         next
@@ -3629,8 +3669,8 @@ countdown.
   st_zone_buildings            1      enemy buildings in a zone first (12.2): 2 not barricades, 0 base    live
   st_zone_links                1      zones can be taken only along links                             live
   st_zone_score                5      scoreboard points per capturer                                  live
-  st_neutral_defenders         6      neutral defenders in each field zone at the countdown; 0 = none next
-  st_neutral_kind              mixed  soldiers, mutants or mixed (12.5)                               next
+  st_neutral_defenders         3      neutral defenders in each field zone at the countdown; 0 = none next
+  st_neutral_kind              soldiers  soldiers, mutants or mixed (12.5)                            next
   st_neutral_respawn           0      seconds an empty neutral zone waits to get its defenders back;  live
                                       0 = never
   st_neutral_model             soldier  the defenders' player model (a models\player folder or a     next
@@ -3662,7 +3702,10 @@ countdown.
   st_units                     1      the commander orders his side's AI (st_units.amxx; 0 none)      live
   st_select_max                32     most AI selected at once                                        live
   st_order_queue               4      orders a unit's queue holds (Shift; 14.3); 0 none, at most 8     live
-  st_order_timeout             180    seconds without progress before an order lapses                 live
+  st_mark_send                 6      free AI a mark sends with nothing selected (14.3); 0 none        live
+  st_order_timeout             60     seconds without progress before an order lapses                 live
+  st_ai_own_orders             4      AI a player may order while the AI commands (14.11); 0 none     live
+  st_build_help                3000   free AI this near an unfinished building helps (14.12); 0 none  live
   st_ai_leash                  600    how far a defender chases                                       live
   st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none            live
   st_squads                    1      the commander orders squads at the Barracks (14.7); 0 none      live
