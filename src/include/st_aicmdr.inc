@@ -185,7 +185,7 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 		{
 			return 0;
 		}
-		return 340 - have * 20;
+		return 350 - have * 4;   // before a second one at home: every man walks from the foremost
 	}
 	if (want == ST_AIW_BARRICADE)
 	{
@@ -204,6 +204,15 @@ stock StAi_BuildScore(want, have, cap, barracks, refineries, factories, nodes, d
 		return 300;
 	}
 	return 0;
+}
+
+/**
+ * Whether a barracks behind the others is taken down for one farther forward.
+ *   finished   its finished barracks    cap   how many it may have    places   open points farther forward
+ */
+stock bool:StAi_Leaps(finished, cap, places, danger, pool, cost)
+{
+	return cap >= 3 && finished >= cap && places > 0 && danger < 40 && pool >= cost + 800;
 }
 
 /**

@@ -152,6 +152,14 @@ test("the gunner puts a track back when nobody is near, and under fire only when
   assert.deepEqual([[0, 0], [1, 0], [1, 1], [2, 0], [2, 5], [2, 6]].map(([off, foes]) => R.StAi_MendsTrack(off, foes)), [false, true, false, true, true, false]);
 });
 
+test("barracks go toward the front: before a second one at home, and past the cap by taking the hindmost down", () => {
+  assert.ok(R.StAi_BuildScore(8, 1, 4, 1, 2, 1, 0, 0, 2, 5, 900) > R.StAi_BuildScore(1, 1, 4, 1, 2, 1, 0, 0, 2, 5, 900));
+  assert.equal(R.StAi_BuildScore(8, 4, 4, 4, 2, 1, 0, 0, 2, 5, 900), 0);
+  const leaps = (o = {}) => { const s = { n: 4, cap: 4, places: 9, danger: 0, pool: 2000, ...o }; return R.StAi_Leaps(s.n, s.cap, s.places, s.danger, s.pool, 350); };
+  assert.equal(leaps(), true);
+  for (const o of [{ n: 3 }, { places: 0 }, { danger: 60 }, { pool: 1000 }, { n: 2, cap: 2 }]) assert.equal(leaps(o), false, JSON.stringify(o));
+});
+
 test("every stage ends: no operation can run for ever", () => {
   for (const have of [0, 1, 5, 20]) for (const near of [0, have >> 1, have]) {
     let stage = R.ST_AIO_GATHER, waited = 0, t = 0;

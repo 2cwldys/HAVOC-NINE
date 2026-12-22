@@ -356,6 +356,7 @@ public plugin_natives()
 	register_library("st_build");
 	register_native("st_build_menu", "nat_build_menu");
 	register_native("st_ai_place", "nat_ai_place");
+	register_native("st_ai_raze", "nat_ai_raze");
 	register_native("st_ai_research", "nat_ai_research");
 	register_native("st_ai_truck", "nat_ai_truck");
 	register_native("st_ai_truck_driver", "nat_ai_truck_driver");
@@ -3918,6 +3919,12 @@ raze_start(id, s)
 		drop(s);
 		return;
 	}
+	raze_begin(s);
+}
+
+/// The countdown to a building's end begins, and its side is told.
+raze_begin(s)
+{
 	g_prev[s] = g_state[s];
 	g_state[s] = ST_BSTATE_RAZING;
 	g_until[s] = get_gametime() + floatmax(get_pcvar_float(g_cv_raze_time), 0.1);
@@ -6248,6 +6255,29 @@ public nat_ai_place(plugin, params)
 		st_notify(ST_TO_SIDE(side), ST_NK_BUILDING, ST_NL_INFO, side, "Frame placed", "", "The AI commander placed a %s (%d credits). Build it up with your build tool (or hold E on it).", g_kname[kind], cost);
 	}
 	return ST_PLACE_OK;
+}
+
+/// st_ai_raze(side, ent): the AI razes a finished building of its side (never the truck). 1 when it began.
+public nat_ai_raze(plugin, params)
+{
+	new side = get_param(1), ent = get_param(2);
+	if (!active() || !st_ai_commander(side) || st_phase() != ST_PHASE_PLAY || ent <= 0)
+	{
+		return 0;
+	}
+	for (new s = 0; s < SB_MAX; s++)
+	{
+		if (g_ent[s] == ent)
+		{
+			if (g_side[s] != side || g_kind[s] == ST_KIND_TRUCK || g_state[s] != ST_BSTATE_DONE)
+			{
+				return 0;
+			}
+			raze_begin(s);
+			return 1;
+		}
+	}
+	return 0;
 }
 
 /// st_ai_research(side, item): ST_PLACE_OK when it started.

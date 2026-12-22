@@ -317,6 +317,9 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     and over ground that goes on under them, never straight over a cliff's edge; two builders go to a frame, six at most, and one that
     does not get there in 20 s is replaced. A unit that stays
     stuck on its road after three tries of walking back is moved on down the road when no person within 3500 units can see it (not run).
+  * BARRACKS TOWARD THE FRONT (not run): each one stands within reach of the foremost (st_build_radius_barracks), on open ground, as near
+    the enemy's base by the ways as that allows; its side's players respawn there by themselves (11.3). With all four standing it razes the
+    hindmost one on the way (never the start barracks) while its base is quiet and it has 1150 credits, and builds one farther forward.
   * RESEARCH by need: enemy armour seen raises the Anti-Armour Rockets, a factory the Heavy Chassis, many refineries the way to the Lance.
   * VEHICLES. With a factory it orders what suits (st_ai_vehicles 1), sends a soldier or a bot to the wheel and a bot to the gun. A
     vehicle a player sits in, that waits for its requester, or that a player stands beside is left to that player. A damaged one goes back to be

@@ -983,6 +983,9 @@ native bool:st_side_knows_truck(side);
 /** st_build: may the AI's side place a kind (ST_KIND_*) here; commit: the frame stands and is paid. ST_PLACE_OK or the first refusal. */
 native st_ai_place(side, kind, const Float:origin[3], Float:yaw, bool:commit);
 
+/** st_build: the AI's side razes a finished building of its own (ent its entity), as a human commander does (3.4). 1 when it began. */
+native st_ai_raze(side, ent);
+
 /** st_build: starts a research item (ST_RES_*) for the AI's side. ST_PLACE_OK, _CREDITS, or _NEEDS. */
 native st_ai_research(side, item);
 

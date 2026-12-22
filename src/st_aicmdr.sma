@@ -66,6 +66,7 @@
 #define SA_THREAT   1800.0         // an enemy this near a thing of ours threatens it
 #define SA_PROBES   4              // places tried a job
 #define SA_HOME     4500.0         // this near the truck a vehicle is still at the base
+#define SA_FORWARD  14             // no barracks of its own nearer the enemy's base than so many of the net's steps
 #define SA_ORDERS   16             // orders given a job, at the most
 
 // the way fields
@@ -174,6 +175,8 @@ new Float:g_wblock[3][ST_AIW_KINDS + 1];
 new bool:g_wspot[3], Float:g_wat[3][3], Float:g_wyaw[3];
 new g_ncur[3], g_nbest[3], Float:g_nbestd[3], g_nfree[3], g_nnow[3];
 new g_sn[3], g_snode[3][SA_SPOTS], g_scount[3][SA_SPOTS], bool:g_sused[3][SA_SPOTS], Float:g_syaw[3][SA_SPOTS];
+// a barracks toward the front: the points it could stand at, from the foremost one; why the last places tried were refused
+new g_fw[ST_SIDES + 1][SA_SPOTS], g_fwn[ST_SIDES + 1], g_wwhy[ST_SIDES + 1][32], Float:g_leap[ST_SIDES + 1];
 // the operation
 new g_op[3], g_okind[3], g_oid[3], g_oent[3], Float:g_oat[3][3], g_oname[3][40];
 new bool:g_oplan[3];               // the target is chosen, its field grows
@@ -1403,6 +1406,7 @@ choose_want(side, Float:now)
 	new frames, forward_have = 0, best = 0, bs = 0;
 	new minutes = st_play_seconds() / 60, pool = st_pool_get(side);
 	lanes(side);
+	leap(side, now);
 	for (new w = 1; w <= ST_AIW_KINDS; w++)
 	{
 		if (now < g_wblock[side][w] || (w == ST_AIW_RADAR && g_lab[side] < 1))
@@ -1445,6 +1449,10 @@ choose_want(side, Float:now)
 		g_wspot[side] = false;
 		g_wsince[side] = now;
 		g_sn[side] = 0;
+		for (new k = 0; k < 32; k++)
+		{
+			g_wwhy[side][k] = 0;
+		}
 		if (best == ST_AIW_TOWER || best == ST_AIW_BARRICADE)
 		{
 			spots_of_ways(side);
@@ -1547,6 +1555,7 @@ bool:place_try(side, const Float:at[3], Float:yaw)
 		g_wyaw[side] = yaw;
 		return true;
 	}
+	g_wwhy[side][clamp(why, 0, 31)]++;
 	return false;
 }
 
@@ -1584,12 +1593,22 @@ place_job(side, Float:now)
 				node_again(side);
 			}
 			g_count[side][7]++;
-			ailog(side, "finds no place for a %s (%d tries): something else first", g_kname[w], g_wtry[side]);
+			new most = 0;
+			for (new k = 1; k < 32; k++)
+			{
+				if (g_wwhy[side][k] > g_wwhy[side][most])
+				{
+					most = k;
+				}
+			}
+			ailog(side, "finds no place for a %s (%d tries, %d in the way of others, most refused for reason %d, %d times): something else first", g_kname[w], g_wtry[side],
+				g_wwhy[side][0], most, most ? g_wwhy[side][most] : 0);
 			g_want[side] = 0;
 			return;
 		}
 		if (w != ST_AIW_REFINERY && !site_open(side, w, at, yaw, g_wtry[side]))
 		{
+			g_wwhy[side][0]++;
 			continue;
 		}
 		if (place_try(side, at, yaw))
@@ -1787,33 +1806,17 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 	}
 	if (w == ST_AIW_FORWARD && g_fready[SA_F_BASE + 2 - side])
 	{
-		// from the foremost barracks down the way to the enemy's base
-		new f = SA_F_BASE + 2 - side, best = 0, most = min(st_building_max(), ST_MAX_BUILDINGS), Float:p[3];
-		for (new b = 1; b <= most; b++)
+		if (try == 1)
 		{
-			new bs, ent, kind, bool:alive, bool:ready;
-			if (st_building_info(b, bs, ent, kind, alive, ready) && bs == side && alive && ready && kind == ST_BLD_BARRACKS && pev_valid(ent))
-			{
-				pev(ent, pev_origin, p);
-				new n = node_near(p);
-				if (n && g_field[f][n] > 0 && (!best || g_field[f][n] < g_field[f][best]))
-				{
-					best = n;
-				}
-			}
+			forward_list(side);
 		}
-		if (!best || try > 40)
+		if (g_fwn[side] < 1 || try > 60)
 		{
 			return false;
 		}
-		new steps = 6 - (try) / 14;
-		for (new i = 0; i < steps && field_next(f, best); i++)
-		{
-			best = field_next(f, best);
-		}
-		node_at(best, at);
-		at[0] += random_float(-750.0, 750.0);
-		at[1] += random_float(-750.0, 750.0);
+		node_at(g_fw[side][random(g_fwn[side])], at);
+		at[0] += random_float(-90.0, 90.0);
+		at[1] += random_float(-90.0, 90.0);
 		if (foes_near(side, at, 2500.0) > 0)
 		{
 			at[2] += 9000.0;   // no: the next try
@@ -1839,6 +1842,119 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		}
 	}
 	return true;
+}
+
+/// Its finished barracks nearest the enemy's base by the ways (0 none), the one a leap forward can do without (never the start one; 0
+/// none), and how many are finished.
+foremost(side, &rear, &n)
+{
+	new f = SA_F_BASE + 2 - side, best = 0, bf = 0, rf = 0, home = 0, hf = -1, most = min(st_building_max(), ST_MAX_BUILDINGS);
+	rear = 0;
+	n = 0;
+	for (new pass = 0; pass < 2; pass++)
+	{
+		for (new b = 1; b <= most; b++)
+		{
+			new bs, ent, kind, bool:alive, bool:ready, Float:p[3];
+			if (!st_building_info(b, bs, ent, kind, alive, ready) || bs != side || !alive || !ready || kind != ST_BLD_BARRACKS || !pev_valid(ent))
+			{
+				continue;
+			}
+			pev(ent, pev_origin, p);
+			new q = node_near(p), steps = q ? g_field[f][q] : -1;
+			if (steps < 0)
+			{
+				continue;
+			}
+			if (pass == 0)
+			{
+				n++;
+				if (!best || steps < bf)
+				{
+					best = ent;
+					bf = steps;
+				}
+				if (steps > hf)
+				{
+					home = ent;
+					hf = steps;
+				}
+			}
+			else if (ent != best && ent != home && (!rear || steps > rf))
+			{
+				rear = ent;
+				rf = steps;
+			}
+		}
+	}
+	return best;
+}
+
+/// The open points a barracks' reach (st_build_radius_barracks) round the foremost barracks that lie nearest the enemy's base by the ways.
+forward_list(side)
+{
+	new f = SA_F_BASE + 2 - side, rear, n, ent = foremost(side, rear, n);
+	g_fwn[side] = 0;
+	if (!ent || !g_fready[f])
+	{
+		return;
+	}
+	new Float:p[3], Float:reach = floatmax(get_cvar_float("st_build_radius_barracks") - 130.0, 600.0);
+	pev(ent, pev_origin, p);
+	new q = node_near(p), from = q ? g_field[f][q] : -1, low = from - 1;
+	for (new pass = 0; pass < 2; pass++)
+	{
+		for (new i = 1; i <= g_nn && g_fwn[side] < SA_SPOTS; i++)
+		{
+			new steps = g_field[f][i];
+			if (steps < SA_FORWARD || steps > low + (pass ? 3 : -1) || steps >= from - 1 || g_ndeg[i] < 6 || floatabs(g_nx[i] - p[0]) > reach || floatabs(g_ny[i] - p[1]) > reach)
+			{
+				continue;
+			}
+			new Float:x = g_nx[i] - p[0], Float:y = g_ny[i] - p[1];
+			if (x * x + y * y > reach * reach)
+			{
+				continue;
+			}
+			if (!pass)
+			{
+				low = steps;
+			}
+			else
+			{
+				g_fw[side][g_fwn[side]++] = i;
+			}
+		}
+	}
+}
+
+/// With every barracks it may have standing, the hindmost of those on the way gives its place to one farther forward: its men would walk
+/// for minutes from there. The start barracks stays.
+leap(side, Float:now)
+{
+	new name[4], cost, cap, Float:hx, Float:hy, frames;
+	if (now < g_leap[side] || !st_build_kind(ST_KIND_BARRACKS, name, charsmax(name), cost, cap, hx, hy))
+	{
+		return;
+	}
+	g_leap[side] = now + 15.0;
+	new rear, n;
+	if (st_build_count(side, ST_KIND_BARRACKS, frames) < cap || !foremost(side, rear, n) || !rear)
+	{
+		return;
+	}
+	forward_list(side);
+	if (!StAi_Leaps(n, cap, g_fwn[side], g_danger[side], st_pool_get(side), cost))
+	{
+		return;
+	}
+	if (st_ai_raze(side, rear) == 1)
+	{
+		g_leap[side] = now + 60.0;
+		g_wblock[side][ST_AIW_BARRACKS] = now + 60.0;
+		g_wblock[side][ST_AIW_FORWARD] = now + 11.0;
+		ailog(side, "takes a barracks behind the others down for one farther forward");
+	}
 }
 
 /// The points the enemy's ways to the side's things pass, the last stretch of each, and how many ways pass each.
