@@ -20,22 +20,33 @@ const motion = (q, p, to) => { const m = matOf(q), t = sub(to, turn(m, p)); retu
 const HOSE = [1, 2, 3, 4, 5, 6, 7, 8, 9], PARTS = HOSE.length + 1, TANK = mesh.tank, SPINE = ["Bip01 Dorso3", "Bip01 Dorso2", "Bip01 Dorso1"].map(by), touch = TANK.touch.map((t) => ({ ...t, bone: by(t.bone) })), outward = [0, Math.cos(TANK.tilt), -Math.sin(TANK.tilt)];
 const MORE = [{ name: "tank", at: TANK.at }, ...HOSE.map((k) => ({ name: `hose${k}`, at: mesh.pivot }))].map((b) => ({ ...b, rest: place(rest[D3], b.at) }));
 for (const b of MORE) bones.push({ name: b.name, parent: D3, pos: apply34(inv[D3], b.at), rot: [0, 0, 0] });
+// the helmet's shell as an ellipsoid and the tank's upper end; where they would meet, the tank slides down along the back (at most 3 units)
+const spots = (ok) => [...new Map(mesh.tris.flatMap(([t, c]) => c.filter((q) => ok(t, q)).map((q) => [q.slice(0, 3).map((v) => v.toFixed(2)).join(), q.slice(0, 3)]))).values()];
+const SHELL = spots((t) => t === "soft_helmet"), LO = [0, 1, 2].map((k) => Math.min(...SHELL.map((p) => p[k]))), HI = [0, 1, 2].map((k) => Math.max(...SHELL.map((p) => p[k])));
+const END = spots((t, q) => q[5] === "tank" && q[2] > TANK.at[2] + 3), down = [0, -Math.sin(TANK.tilt), -Math.cos(TANK.tilt)], CLEAR = 1.08, SLIDE = 3;
+const slideOf = (M) => {
+  const W = mul34(inverse34(mul34(M[HEAD], inv[HEAD])), tankOf(M).T), free = (s) => END.every((p) => apply34(W, p.map((v, k) => v + down[k] * s)).reduce((d, v, k) => d + ((2 * v - LO[k] - HI[k]) / (HI[k] - LO[k])) ** 2, 0) > CLEAR ** 2);
+  let s = 0; while (s < SLIDE && !free(s)) s += 0.05; return s;
+};
 /** Where the tank goes in a frame: turned as the back's three upper bones are in the middle, lying on the point of the back that stands out most. */
-const tankOf = (M) => {
+const tankOf = (M, slide = 0) => {
   const X = (j) => mul34(M[j], inv[j]), [a, b, c] = SPINE.map((j) => A.qofMatrix(rotOf(X(j)))), q = A.qslerp(A.qslerp(a, c, 0.5), b, 1 / 3), P = touch.map((t) => apply34(X(t.bone), t.p));
   const T = motion(q, mean(touch.map((t) => t.p)), mean(P)), n = turn(rotOf(T), outward), off = -Math.min(...touch.map((t, i) => t.gap + dot(n, sub(apply34(T, t.p), P[i]))));
-  return { q, T: T.map((r, i) => [r[0], r[1], r[2], r[3] + n[i] * off]) };
+  const d = turn(rotOf(T), down); return { q, T: T.map((r, i) => [r[0], r[1], r[2], r[3] + n[i] * off + d[i] * slide]) };
 };
 // the tunic's hem between the legs, before and behind: turns part of the way with the two thighs' middle, so that it lifts in a crouch
 const HIP = by("Bip01 Bacino"), THIGHS = [by("Bip01 SX Coscia"), by("Bip01 DX Coscia")], hemAt = apply34(inverse34(rest[HIP]), mesh.hem), HEM = [0.85, 0.35];
 const thighRest = THIGHS.map((t) => inverse34(mul34(inverse34(rest[HIP]), rest[t])));
 HEM.forEach((_, k) => bones.push({ name: `hem${k + 1}`, parent: HIP, pos: hemAt, rot: [0, 0, 0] }));
 const near = (a, last) => { while (a - last > Math.PI) a -= 2 * Math.PI; while (a - last < -Math.PI) a += 2 * Math.PI; return a; };
+const slid = [];
 const hosed = (frames) => {
   let last = [...MORE, ...HEM].map(() => [0, 0, 0]);
   const angles = (m, k) => (last[k] = A.anglesOf(A.qofMatrix(rotOf(m))).map((v, i) => near(v, last[k][i])));
-  return frames.map((f) => {
-    const M = K.poseOfValues(f, parents), up = inverse34(M[D3]), { q, T } = tankOf(M), H = mul34(M[HEAD], inv[HEAD]), qh = A.qofMatrix(rotOf(H)), pa = apply34(T, mesh.pivot), pb = apply34(H, mesh.pivot);
+  const poses = frames.map((f) => K.poseOfValues(f, parents)), need = poses.map(slideOf), slide = need.map((_, i) => Math.max(...need.map((s, j) => s - 0.4 * Math.abs(i - j)), 0)); // in and out softly
+  if (Math.max(...slide) > 0) slid.push(Math.max(...slide));
+  return frames.map((f, i) => {
+    const M = poses[i], up = inverse34(M[D3]), { q, T } = tankOf(M, slide[i]), H = mul34(M[HEAD], inv[HEAD]), qh = A.qofMatrix(rotOf(H)), pa = apply34(T, mesh.pivot), pb = apply34(H, mesh.pivot);
     const more = MORE.map((b, k) => { const w = k / PARTS, m = mul34(up, mul34(k ? motion(A.qslerp(q, qh, w), mesh.pivot, pa.map((v, i) => v + (pb[i] - v) * w)) : T, b.rest)); return [...m.map((r) => r[3]), ...angles(m, k)]; });
     const [ql, qr] = THIGHS.map((t, k) => A.qofMatrix(mul34(mul34(inverse34(M[HIP]), M[t]), thighRest[k]).map((r) => r.slice(0, 3)))), mid = A.qslerp(ql, qr, 0.5);
     const hem = HEM.map((w, k) => { const e = A.anglesOf(A.qslerp([1, 0, 0, 0], mid, w)).map((v, i) => near(v, last[MORE.length + k][i])); last[MORE.length + k] = e; return [...hemAt, ...e]; });
@@ -60,3 +71,4 @@ const m = K.readMdl(mdl), q = K.sequences(mdl); console.log(OUT, mdl.length, "by
 let far = 0; for (let i = 0; i < q.length; i++) for (let f = 0; f < q[i].frames; f++) { const a = K.poseAt(S, i, f), b = K.poseAt(mdl, i, f); for (let j = 0; j < N; j++) for (let r = 0; r < 3; r++) far = Math.max(far, Math.abs(a[j][r][3] - b[j][r][3])); }
 console.log("largest difference of a bone's place in any frame:", far.toFixed(4));
 const rep = K.check(mdl, "goldsrc"); console.log(rep.errors, rep.warnings);
+console.log("the tank slides down before the helmet in", slid.length, "animations, at most", Math.max(0, ...slid).toFixed(2));

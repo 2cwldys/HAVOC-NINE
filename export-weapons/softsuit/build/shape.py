@@ -301,7 +301,7 @@ lathe(p - d * .4, p + d * .75, [(0, 1.05), (.8, 1.0), (1, .8), (1, 0)], 8, lambd
 boxat(helm.point(0, 160, .1), (1, 0, 0), (0, 1, 0), UP, .75, .75, 1.0, darkbox, TESTA)
 
 # ---- the tank: a steel bottle lying along the back on a pad, two straps round it into the harness, its valves. It is made upright and laid
-# along the back by TT; the bone 'tank' (model.mjs) follows the back in every frame, what holds it (pad, straps, tube) is fast to the body.
+# along the back by TT; the bone 'tank' (model.mjs) follows the back in every frame, its pad too; the straps end on the body.
 def onto(k, x, y):
     lo, hi = (float(np.interp(y, trunk.y, trunk.e[k][:, c])) for c in (0, 1)); s = float(np.clip((x - (lo + hi) / 2) / ((hi - lo) / 2) / .94, -.999, .999)) * (-1 if k else 1); a = math.asin(abs(s) ** (trunk.sq / 2)); return math.copysign(math.pi - a if k else a, s), y
 fr = lambda x, y: onto(0, x, y)
@@ -310,6 +310,7 @@ TX, R0, PAD, LOW = CX, 1.92 if FEM else 2.1, .42, 8; T_ = 'tank'; ZT = lambda y:
 CONTACT = [(CX, float(trunk.point(math.pi, y)[1]), Z(y)) for y in (222, 240, 262, 300, 340, 378, 398)]
 SLOPE = (CONTACT[1][1] - CONTACT[5][1]) / (CONTACT[1][2] - CONTACT[5][2]); BASE = max(y - SLOPE * z for _, y, z in CONTACT); GAPS = [BASE + SLOPE * z - y for _, y, z in CONTACT]  # the line along the back, over its highest points
 TILT = math.atan(SLOPE); Z0 = Z(300); TY = BASE + SLOPE * Z0 + PAD + R0 / math.cos(TILT)
+def UT(p): dy, dz = p[1] - TY, p[2] - Z0; return [float(p[0]), float(TY + dy * math.cos(TILT) - dz * math.sin(TILT)), float(Z0 + dz * math.cos(TILT) + dy * math.sin(TILT))]  # TT's way back
 def TT(p): dy, dz = p[1] - TY, p[2] - Z0; return [float(p[0]), float(TY + dy * math.cos(TILT) + dz * math.sin(TILT)), float(Z0 + dz * math.cos(TILT) - dy * math.sin(TILT))]
 u, v = np.meshgrid((np.arange(256) + .5) / 256, (np.arange(256) + .5) / 256); an = (u - .5) * 2 * math.pi; yt = 206 + v * 188
 TEX[GEAR][0:256, 0:256] = sample(CLEAN, 1002.5 + np.sin(np.where(np.abs(an) > math.pi / 2, np.sign(an) * math.pi - an, an)) * np.interp(yt, [206, 216, 226, 380, 390, 394], [6, 11, 26, 26.5, 21, 14]) * .93, yt)
@@ -319,13 +320,13 @@ def bottle(prof, n=14):
         for i in range(n): quad(GEAR, C(i, yb, rb), C(i + 1, yb, rb), C(i + 1, ya, ra), C(i, ya, ra))
 t0 = len(TRIS)
 bottle([(206, .7), (210, 1.3), (216, R0 - .35), (225, R0), (378, R0), (386, R0 - .35), (391, 1.3), (394, .7)])
-# the pad: fast to the cloth in front, to the bottle behind; soft between them
-ROW = []; padc = lambda x, v: [(196 + (x - 988) * 1.6) / 512, (400 + (v - 262) * 5.6) / 512]
+# the pad: a stiff plate shaped to the back in front and to the bottle behind; it goes with the bottle and is never stretched
+ROW = []; DEEP = 2.0; padc = lambda x, v: [(196 + (x - 988) * 1.6) / 512, (400 + (v - 262) * 5.6) / 512]
 TEX[GEAR][396:462, 192:240] = sample(CLEAN, *np.meshgrid(910 + np.arange(48) * 1.2, 590 + np.arange(66) * 1.0)) * .8  # the pad's cloth
 for i, y in enumerate((212, 236, 268, 306, 346, 384, 404)):
-    e = 1.1 if i in (0, 6) else 0; f = [trunk.corner(*bk(1001 + s * (46 - e * 8), y), -.15) for s in (1, -1)]; hv = 262 + 5 * (i % 3)
+    e = 1.1 if i in (0, 6) else 0; f = [UT(trunk.corner(*bk(1001 + s * (46 - e * 8), y), -.3)[0]) for s in (1, -1)]; f = [[q[0], max(q[1], TY - R0 - DEEP), q[2]] for q in f]; hv = 262 + 5 * (i % 3)
     rear = [([TX + s * (1.75 - e * .3), TY - R0 + .3 - (e and .25), Z(y)], T_) for s in (-1, 1)]
-    ROW.append([(f[0][0], padc(988, hv), f[0][2]), (rear[0][0], padc(996, hv), T_), (rear[1][0], padc(1004, hv), T_), (f[1][0], padc(1012, hv), f[1][2])])
+    ROW.append([(f[0], padc(988, hv), T_), (rear[0][0], padc(996, hv), T_), (rear[1][0], padc(1004, hv), T_), (f[1], padc(1012, hv), T_)])
 for A_, C_ in zip(ROW, ROW[1:]):
     for k in range(3): quad(GEAR, A_[k + 1], C_[k + 1], C_[k], A_[k])
 quad(GEAR, *ROW[0][::-1]); quad(GEAR, *ROW[-1])
