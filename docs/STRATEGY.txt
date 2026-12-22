@@ -1796,7 +1796,10 @@ guesses.
 
 8.16 The gunship (mp.dll and client.dll: h9_veh_gunship; not offered yet)
   Pilot: a salvo of 8 rockets, 4 from each wing. Gunner: the heavy MG under the nose. Two door gunners with an MG each. 1600 hull, lighter
-  and quicker than the transport. It waits for its model and the Helipad (st_tech_gunship 0).
+  and quicker than the transport. No factory orders it yet (st_tech_gunship 0).
+  * The plugins have it as vehicle type 8: seats and their menu rows, the side's gun rounds, anti-air locks it as it does a helicopter,
+    nobody gets out of it in the air, AI soldiers ride it first and man its guns next (never the pilot's seat). st_gunship 0: none is made.
+    A test: amx_st_vehicle gunship. Not seen in a game yet.
 
 8.17 As built: shells and bodies (mp.dll, cvar h9_veh_shell_gib, default 1)
   * Whom a tank's or artillery's shell or a rocket STRIKES and kills is blown apart: the gore's own pieces and blood, no body left whole.

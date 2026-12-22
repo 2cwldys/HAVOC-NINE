@@ -104,6 +104,7 @@
 #define ST_FVEH_ARTY       5
 #define ST_FVEH_HELI       6
 #define ST_FVEH_WALKER     7    // st_mech's walker (8.5), no reTS entity
+#define ST_FVEH_GUNSHIP    8    // the gunship (8.16): no chassis builds it yet (the factory's Helipad order is to come)
 #define ST_WALKER_ARMS     180  // what the walker's arms (the M60E3 and the rocket launcher) add to its chassis (8.9.7: the Walker is 530)
 
 /// The chassis's base cost (8.9.1).
@@ -1628,6 +1629,10 @@ stock St_VehSeats(type)
 	{
 		return 1;
 	}
+	if (type == ST_FVEH_GUNSHIP)
+	{
+		return 6;
+	}
 	if (type == ST_FVEH_TANK)
 	{
 		return 3;
@@ -1658,7 +1663,7 @@ stock St_VehSeatRole(type, seat)
 	{
 		return ST_ROLE_GUNNER;
 	}
-	if (type == ST_FVEH_TANK)
+	if (type == ST_FVEH_TANK || (type == ST_FVEH_GUNSHIP && seat <= 4))   // the gunship's two door guns
 	{
 		return ST_ROLE_GUN;
 	}

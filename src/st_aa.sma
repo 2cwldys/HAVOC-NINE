@@ -103,11 +103,18 @@ bool:armed(id)
 	return ts_getuserwpn(id, clip, ammo, mode, extra) == AA_LAUNCHER;
 }
 
+/// The helicopter or the gunship (the entity carries its ST_VEH_* type).
+bool:flyer(ent)
+{
+	new type = pev(ent, pev_iuser1);
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+}
+
 /// A helicopter he can lock on to: an enemy's, whole, out of its flares, in range and in sight. dot: how near his sight, as a cosine.
 bool:can_lock(id, ent, const Float:eye[3], const Float:fwd[3], Float:range, &Float:dot)
 {
 	new Float:mid[3], Float:v[3], Float:to[3];
-	if (!pev_valid(ent) || pev(ent, pev_iuser1) != ST_VEH_HELI || pev(ent, pev_iuser3) || pev(ent, pev_team) == st_side(id) || pev(ent, pev_team) < 1)
+	if (!pev_valid(ent) || !flyer(ent) || pev(ent, pev_iuser3) || pev(ent, pev_team) == st_side(id) || pev(ent, pev_team) < 1)
 	{
 		return false;
 	}
@@ -152,7 +159,7 @@ public task_tick()
 	new list[ST_VEH_MAX], heli[ST_VEH_MAX], n = st_vehicle_list(0, list, sizeof list), nh;
 	for (new i = 0; i < n; i++)
 	{
-		if (pev_valid(list[i]) && pev(list[i], pev_iuser1) == ST_VEH_HELI)
+		if (pev_valid(list[i]) && flyer(list[i]))
 		{
 			heli[nh++] = list[i];
 		}

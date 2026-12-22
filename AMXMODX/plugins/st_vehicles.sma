@@ -54,9 +54,9 @@
 #define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
 #define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
 
-new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty", "h9_veh_heli", "h9_veh_walker" };
-new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker" };
-new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
+new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty", "h9_veh_heli", "h9_veh_walker", "h9_veh_gunship" };
+new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship" };
+new const g_titles[ST_VEH_TYPES + 1][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship" };
 
 new g_ent[ST_VEH_MAX + 1];          // 0: a free handle
 new g_type[ST_VEH_MAX + 1];
@@ -68,7 +68,7 @@ new g_maxplayers;
 new g_ticks;
 new bool:g_have_core = true;        // the core's natives (ts_strategy); cleared by the native filter when it is missing
 
-new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair;
+new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair, g_cv_gunship;
 new g_cv_eng_rate;                  // st_build's st_build_eng_rate, when it is there
 new g_cv_arty_radar;
 new g_cv_eng_cool;                  // ts_matchmode's tsm_eng_cooldown: an Engineer's rearm of a vehicle waits this long (8.9.4)
@@ -76,7 +76,7 @@ new Float:g_rearm_at[SV_SLOTS];     // when each Engineer may next rearm a vehic
 
 // THE MENUS (st_menu.inc): what each type's guns hold full (8.9.4; reTS h9_vehicle_calc.h), for the rows' rounds; 0 past its guns
 new const g_full[ST_VEH_TYPES + 1][4] = {
-	{ 0, 0, 0, 0 }, { 30, 300, 300, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 20, 0, 0, 0 }, { 300, 300, 0, 0 }, { 0, 0, 0, 0 }
+	{ 0, 0, 0, 0 }, { 30, 300, 300, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 300, 0, 0, 0 }, { 20, 0, 0, 0 }, { 300, 300, 0, 0 }, { 0, 0, 0, 0 }, { 24, 300, 300, 300 }
 };
 #define SV_PAGE_LIST    41          // the Vehicles tab's page listing the side's vehicles (st_factory builds pages 0 and its own)
 #define SV_ENG_REACH    220.0       // how near a vehicle an Engineer rearms it from
@@ -137,6 +137,7 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on         = register_cvar("st_vehicles",            "1");    // 0: no vehicle is spawned or tracked by the plugins
 	g_cv_steal      = register_cvar("st_veh_steal",           "0");    // 1: the enemy may climb into a side's vehicles (8.2)
+	g_cv_gunship    = register_cvar("st_gunship",             "1");    // 0: no gunship is made (8.16)
 	g_cv_wreck      = register_cvar("st_veh_wreck",           "60");   // seconds a wreck stays (8.1)
 	g_cv_crew_dies  = register_cvar("st_veh_crew_dies",       "1");    // 1: everyone aboard dies when it is destroyed (8.1); 0: put out
 	g_cv_repair     = register_cvar("st_repair_rate_vehicle", "25");   // hp a second the Sapper's Torch repairs a vehicle (8.2)
@@ -162,7 +163,7 @@ public plugin_init()
 	register_cvar("st_veh_rearm",         "10");  // percent of a full load a second a depot's or a factory's pad gives (st_factory)
 	g_maxplayers = get_maxplayers();
 
-	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty|heli|walker> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
+	register_concmd("amx_st_vehicle", "cmd_vehicle", ADMIN_CFG, " <tank|apc|truck|buggy|arty|heli|walker|gunship> [side 0-2] | remove | list - STRATEGY: a vehicle at your aim (a test)");
 	register_event("DeathMsg", "ev_death", "a");
 
 	g_fw_spawned   = CreateMultiForward("st_vehicle_spawned", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -495,7 +496,7 @@ kv_set(ent, const classname[], const key[], const value[])
 /// factory's hook: "hull 2600 plates 6 3 2 power 1.25"), or "". Returns its entity, 0 when reTS refused it.
 spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
 {
-	if (type < 1 || type > ST_VEH_TYPES)
+	if (type < 1 || type > ST_VEH_TYPES || (type == ST_VEH_GUNSHIP && !get_pcvar_num(g_cv_gunship)))
 	{
 		return 0;
 	}
@@ -1390,7 +1391,7 @@ public cmd_vehicle(id, level, cid)
 	new type = type_by_name(arg);
 	if (!type)
 	{
-		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2] | remove | list");
+		console_print(id, "[ST] amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship> [side 0-2] | remove | list");
 		return PLUGIN_HANDLED;
 	}
 	new side = pev(id, pev_team);

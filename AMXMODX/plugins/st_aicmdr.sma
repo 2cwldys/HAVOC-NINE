@@ -2148,7 +2148,7 @@ vehicle_job(side, Float:now)
 			g_vsince[h] = now;
 			g_vrep[h] = false;
 		}
-		if (type == ST_VEH_HELI || type == ST_VEH_WALKER)
+		if (type == ST_VEH_HELI || type == ST_VEH_GUNSHIP || type == ST_VEH_WALKER)
 		{
 			continue;   // a player's to use
 		}
@@ -4199,7 +4199,7 @@ hint(side, id)
 		{
 			new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:at[3];
 			if (!st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax) || !alive || vs != side || type == ST_VEH_TRUCK || (crew & 2) || !pev_valid(ent)
-				|| type == ST_VEH_WALKER || type == ST_VEH_HELI)
+				|| type == ST_VEH_WALKER || type == ST_VEH_HELI || type == ST_VEH_GUNSHIP)
 			{
 				continue;
 			}

@@ -8375,6 +8375,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       vehicle
  st_veh_steal              0          1: the enemy may climb into a side's
                                       vehicles (8.2)
+ st_gunship                1          0: no gunship is made (8.16)
  st_veh_wreck              60         seconds a destroyed vehicle's wreck
                                       stays (8.1)
  st_veh_crew_dies          1          1: everyone aboard dies when it is

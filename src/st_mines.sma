@@ -37,7 +37,7 @@ new const g_model[][] = { "models/h9/strategy/st_mine.mdl", "models/h9/strategy/
 new const g_snd_lay[] = "buttons/latchunlocked1.wav";
 new const g_snd_arm[] = "buttons/blip1.wav";
 // half the body of each vehicle type ST_VEH_* (reTS h9_vehicle_calc.h's length and width); the walker's feet
-new const Float:g_half[ST_VEH_TYPES + 1][2] = { {0.0, 0.0}, {150.0, 85.0}, {150.0, 75.0}, {175.0, 63.0}, {106.0, 54.0}, {180.0, 65.0}, {60.0, 45.0}, {34.0, 34.0} };
+new const Float:g_half[ST_VEH_TYPES + 1][2] = { {0.0, 0.0}, {150.0, 85.0}, {150.0, 75.0}, {175.0, 63.0}, {106.0, 54.0}, {180.0, 65.0}, {60.0, 45.0}, {34.0, 34.0}, {60.0, 45.0} };
 
 new g_cv_on, g_cv_cost, g_cv_max, g_cv_damage, g_cv_see, g_cv_time, g_cv_reserve;
 new bool:g_ready, bool:g_have_st = true, bool:g_have_veh = true;

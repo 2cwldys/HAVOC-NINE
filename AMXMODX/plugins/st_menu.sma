@@ -133,8 +133,8 @@ native st_medpack_charges(id, &max = 0);
 
 // a vehicle's seats (reTS dlls\h9_vehicle_calc.h: the tank 3, the APC 8, the truck 4) and their names
 // by ST_VEH_* (sized by their initialisers: a type past the end reads as 0 seats and "Vehicle", so a new type never breaks the compile)
-new const g_seats[] = { 0, 3, 8, 4, 2, 2, 6, 1 };
-new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
+new const g_seats[] = { 0, 3, 8, 4, 2, 2, 6, 1, 6 };
+new const g_type_name[][] = { "Vehicle", "Tank", "APC", "Command truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship" };
 new const g_tab_name[ST_TABS][] = { "Loadout", "Spawn", "Team", "Build", "Vehicles", "Research", "Units", "Raze", "Map" };
 // the order the window shows them in: the map, the player's three, the commander's five
 new const g_tab_order[ST_TABS] = { ST_TAB_MAP, ST_TAB_LOADOUT, ST_TAB_SPAWN, ST_TAB_TEAM, ST_TAB_BUILD, ST_TAB_VEHICLES, ST_TAB_RESEARCH, ST_TAB_UNITS, ST_TAB_RAZE };
@@ -1936,7 +1936,7 @@ vehicle_rows(id, ent, side)
 	{
 		add_row(g_self, STM_ON, "Put the bots out", "", "", "botsout", -1);
 	}
-	if (type < ST_VEH_WALKER && get_cvar_num("st_veh_call") && St_SeatsWanted(seats, crew) > 0)
+	if (type != ST_VEH_WALKER && get_cvar_num("st_veh_call") && St_SeatsWanted(seats, crew) > 0)
 	{
 		add_row(g_self, STM_ON, "Call a crew", "", "", "crew", -1);
 	}

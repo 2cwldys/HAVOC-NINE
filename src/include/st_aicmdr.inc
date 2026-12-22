@@ -573,7 +573,7 @@ stock StAi_VehicleScore(chassis, have, total, armour, foot, crews, bool:attack, 
 /// A vehicle's weight in a force: its share of an infantryman's count, by ST_VEH_* type.
 stock StAi_VehicleForce(type)
 {
-	if (type == 1)
+	if (type == 1 || type == 8)
 	{
 		return 5;
 	}

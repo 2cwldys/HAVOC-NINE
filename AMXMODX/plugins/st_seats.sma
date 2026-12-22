@@ -19,8 +19,8 @@
 
 #define ST_PEOPLE  129     // player ids 1..128
 
-new const g_count[]  = { 0, 3, 8, 4, 2, 2, 6, 1 };   // seats of a type, as st_menu
-new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
+new const g_count[]  = { 0, 3, 8, 4, 2, 2, 6, 1, 6 };   // seats of a type, as st_menu
+new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker", "Gunship" };
 
 new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
 new g_maxplayers;
@@ -114,7 +114,7 @@ own_vehicle(id, ent, &crew)
 	}
 	new h = st_vehicle_of(ent);
 	new vent, type, side, bool:alive, taken, Float:hp, Float:maxhp;
-	if (!h || !st_vehicle_info(h, vent, type, side, alive, taken, hp, maxhp) || !alive || side != st_side(id) || type < 1 || type >= ST_VEH_WALKER)
+	if (!h || !st_vehicle_info(h, vent, type, side, alive, taken, hp, maxhp) || !alive || side != st_side(id) || type < 1 || type == ST_VEH_WALKER || type > ST_VEH_TYPES)
 	{
 		return 0;
 	}
@@ -192,6 +192,11 @@ release(unit)
 	st_unit_order(unit, ST_ORDER_RELEASE, o, 0);
 }
 
+bool:flyer(type)
+{
+	return type == ST_VEH_HELI || type == ST_VEH_GUNSHIP;
+}
+
 /// A bot or soldier leaves its seat: to a free seat behind the wheel, else out beside the vehicle. 0 when it cannot.
 move_off(bot, ent, type, crew)
 {
@@ -200,7 +205,7 @@ move_off(bot, ent, type, crew)
 	{
 		return 0;
 	}
-	if (to <= 0 && type == ST_VEH_HELI && airborne(ent))
+	if (to <= 0 && flyer(type) && airborne(ent))
 	{
 		return 0;   // nobody is put out in the air
 	}
@@ -324,7 +329,7 @@ bots_out(id, ent)
 	{
 		return 0;
 	}
-	if (type == ST_VEH_HELI && airborne(ent))
+	if (flyer(type) && airborne(ent))
 	{
 		return refuse(id, "Nobody gets out in the air.");
 	}

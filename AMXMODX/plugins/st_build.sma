@@ -2211,7 +2211,7 @@ tower_vehicle(s, target)
 	{
 		return 0;   // empty and nobody at the wheel
 	}
-	if (type != ST_VEH_BUGGY && type != ST_VEH_TRUCK && type != ST_VEH_HELI && !get_pcvar_num(g_cv_tower_armour))
+	if (type != ST_VEH_BUGGY && type != ST_VEH_TRUCK && type != ST_VEH_HELI && type != ST_VEH_GUNSHIP && !get_pcvar_num(g_cv_tower_armour))
 	{
 		return 0;
 	}

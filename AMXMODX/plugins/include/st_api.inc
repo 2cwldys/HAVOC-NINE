@@ -728,7 +728,8 @@ native st_seat_busy(bot);
 #define ST_VEH_ARTY     5   // the self-propelled artillery (8.4): deploys, fires on an arc at its gunner's aim or the side's marks
 #define ST_VEH_HELI     6   // the helicopter (M4, reTS TYPE_HELI h9_veh_heli)
 #define ST_VEH_WALKER   7   // the Mech walker (8.5): st_mech.amxx's h9_veh_walker, no reTS entity; its pilot is a player wearing the Mech
-#define ST_VEH_TYPES    7   // the types there are
+#define ST_VEH_GUNSHIP  8   // the gunship (8.16, reTS TYPE_GUNSHIP h9_veh_gunship): flies as the helicopter does, and fights
+#define ST_VEH_TYPES    8   // the types there are
 #define ST_VEH_MAX      64  // vehicles in the table at once, wrecks included
 #define ST_VEH_SEATS    8   // the most seats a vehicle has (the APC)
 

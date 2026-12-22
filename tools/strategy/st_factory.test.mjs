@@ -389,6 +389,15 @@ test("the chassis a vehicle exists for, and the reTS type each is built as", () 
   assert.equal(R.St_DesignCheck(design(R.ST_CH_WALKER, R.ST_EN_STANDARD, 0, 0, 0, R.ST_WP_MG), ALL, true, false), R.ST_DCHK_SLOT, "nor a weapon of the parts");
 });
 
+test("the gunship's seats (8.16): pilot, chin gunner, two door guns, two who ride", () => {
+  const G = R.ST_FVEH_GUNSHIP;
+  assert.equal(R.St_VehSeats(G), 6);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((s) => R.St_VehSeatRole(G, s)),
+    [R.ST_ROLE_DRIVER, R.ST_ROLE_GUNNER, R.ST_ROLE_GUN, R.ST_ROLE_GUN, R.ST_ROLE_PASSENGER, R.ST_ROLE_PASSENGER]);
+  assert.equal(R.St_AiSeat(G, 0, 0, false), 5, "the AI rides first");
+  assert.equal(R.St_AiSeat(G, 0b111110, 0, false), 0, "never the pilot's");
+});
+
 test("the research mask", () => {
   assert.equal(R.St_HasResearch(0, 0), true, "item 0 always");
   assert.equal(R.St_HasResearch(1 << 13, 13), true);
