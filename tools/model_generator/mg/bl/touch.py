@@ -10,15 +10,12 @@ working frame (player units, Z up, the body faces -Y, his left is +X):
     spikes   only points standing far out of their neighbours pulled in (amount: rounds)
     push     out along the surface (amount: units; below 0: in)
     move     every point by "by" (units)
-    holes    open edges closed
-    part     the triangles "drop" (numbers) taken out and the edges they leave closed: what they joined comes apart
     bone     the points hung on "bone"
 The change fades out toward the area's edge. Points in one place (the texture's seams) move as one. Answers with the mesh:
-{"points", "moved", "most", "filled", "pos", "tris", "bone"}. ASCII only.
+{"points", "moved", "most", "pos", "tris", "bone"}. ASCII only.
 """
 import json
 
-import bmesh
 import bpy
 import numpy as np
 
@@ -70,14 +67,6 @@ def _bring(m):
         ob.vertex_groups.new(name=b).add([i for i, x in enumerate(m["bone"]) if x == b], 1.0, "REPLACE")
 
 
-def _close(bm, rim):
-    """Holes with these edges round them closed, the new faces turned as their neighbours are; how many."""
-    got = bmesh.ops.holes_fill(bm, edges=rim, sides=0)["faces"]
-    bmesh.ops.reverse_faces(bm, faces=[f for f in got if sum(1 for e in f.edges if not e.is_contiguous) * 2 > len(f.edges)])
-    bmesh.ops.triangulate(bm, faces=got)
-    return len(got)
-
-
 def touch(ask):
     if "mesh" in ask:
         _bring(ask["mesh"])
@@ -93,7 +82,7 @@ def touch(ask):
         ok = np.array([B[i] in a["bones"] for i in first], dtype=float)
         near = np.bincount(e[:, 0], weights=ok[e[:, 1]], minlength=len(Q)) / cnt[:, 0]
         on = on * ok * np.where(near < 1.0, 0.5 + 0.5 * near, 1.0)
-    R, op, k, filled = Q.copy(), ask["op"], float(ask.get("amount") or 0.0), 0
+    R, op, k = Q.copy(), ask["op"], float(ask.get("amount") or 0.0)
 
     def mean(X):
         out = np.zeros_like(X)
@@ -121,7 +110,7 @@ def touch(ask):
         R += np.clip(k, -6.0, 6.0) * on[:, None] * n
     elif op == "move":
         R += on[:, None] * np.clip(np.array(ask["by"], dtype=float), -12.0, 12.0)
-    elif op not in ("holes", "bone", "part", "none"):
+    elif op not in ("bone", "none"):
         raise ValueError("no such mend: %s" % op)
     me = ob.data
     moved = np.linalg.norm(R - Q, axis=1)
@@ -137,34 +126,9 @@ def touch(ask):
             other.remove(go)
         g.add(go, 1.0, "REPLACE")
         moved = (on > 0.3).astype(float)
-    if op == "part":
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bm.faces.ensure_lookup_table()
-        drop = [bm.faces[i] for i in ask["drop"]]
-        rim = {x for f in drop for x in f.edges}
-        bmesh.ops.delete(bm, geom=drop, context="FACES")
-        rim = [x for x in rim if x.is_valid and x.is_boundary]
-        filled = _close(bm, rim)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-        bm.to_mesh(me)
-        me.update()
-        bm.free()
-        moved = np.ones(1)
-    if op == "holes":
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-3)
-        c = np.array(a["c"])
-        rim = [x for x in bm.edges if x.is_boundary and np.linalg.norm(np.array(ob.matrix_world @ ((x.verts[0].co + x.verts[1].co) * 0.5)) - c) <= a["r"]]
-        if rim:
-            filled = _close(bm, rim)
-            bm.to_mesh(me)
-            me.update()
-        bm.free()
     P2, T2, B2 = _read(ob)
     return {"points": int((moved > 1e-6).sum()), "moved": float(moved[moved > 1e-6].mean()) if (moved > 1e-6).any() else 0.0,
-            "most": float(moved.max(initial=0.0)), "filled": filled,
+            "most": float(moved.max(initial=0.0)),
             "pos": [round(float(x), 5) for x in P2.reshape(-1)], "tris": [int(x) for x in T2.reshape(-1)], "bone": B2}
 
 
@@ -177,7 +141,7 @@ def main():
     r = touch(job["ask"])
     with open(job["out"], "w", encoding="ascii") as f:
         json.dump(r, f)
-    print("H9TOUCH %d points, %d faces filled" % (r["points"], r["filled"]))
+    print("H9TOUCH %d points" % r["points"])
 
 
 main()

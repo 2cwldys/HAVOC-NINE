@@ -76,6 +76,10 @@ def rebone(meas, pos_bound, bone, used, log=print, sk=None, lock=("hand", "finge
     points do not move, a neck point may take it); only: a mask over the welded points, the only ones that may move."""
     P0 = pos_bound[meas.first]
     B = bone[meas.first].copy()
+    both = np.concatenate([meas.edges, meas.edges[:, ::-1]])
+    if sk is not None:
+        from mg import rig as RG
+        B = RG.own_leg(sk, P0, B, both)
     wf = meas.wf
     bones = sorted(set(int(b) for b in np.unique(B)) | set(int(b) for b in used))
     col = np.full(max(bones) + 1, -1, dtype=np.int64)
@@ -131,7 +135,6 @@ def rebone(meas, pos_bound, bone, used, log=print, sk=None, lock=("hand", "finge
     # the hands (and what else lock names) stay one piece on their bones: no point goes onto one or leaves one
     hand_b = set(int(b) for b in range(len(sk.role)) if sk.role[b] in lock) if sk is not None else set()
     keep_b = set(int(b) for b in range(len(sk.role)) if sk.role[b] in keep) if sk is not None else set()
-    changed_any = np.zeros(n, dtype=bool)
     for p in range(PASSES):
         seam = np.array([len(nb[i]) and (B[nb[i]] != B[i]).any() for i in range(n)], dtype=bool)
         moved = 0
@@ -154,11 +157,11 @@ def rebone(meas, pos_bound, bone, used, log=print, sk=None, lock=("hand", "finge
             B[i] = best_c
             if best_c != own:
                 moved += 1
-                changed_any[i] = True
         if not moved:
             break
-    out = B[meas.wid]
-    return out, int(changed_any.sum())
+    if sk is not None:
+        B = RG.own_leg(sk, P0, B, both)
+    return B[meas.wid], int((B != bone[meas.first]).sum())
 
 
 OWN_ORDER = ("hand L", "hand R", "arm L", "arm R", "head", "foot L", "foot R", "leg L", "leg R", "skirt", "torso")

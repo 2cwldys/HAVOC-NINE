@@ -115,6 +115,9 @@ def subject(name: str, pos, uv, faces, size: int, height: float):
     return sub
 
 
+RING_REACH = 4.0        # voxels: how far apart two points of the ring over an armpit may be and still become one
+
+
 def build(carved, views, name: str = "model", height: float = 72.0, triangles: int = 2000, size: int = 512,
           even_light: bool = True, fill: str = "mirror", log=print, evened=None, unwarp=None) -> Made:
     """The carved surface (carved.verts, in voxels) made a game mesh and painted. Each view's place comes from the carving
@@ -138,10 +141,11 @@ def build(carved, views, name: str = "model", height: float = 72.0, triangles: i
         weight[on & ((V - o) @ h["axis"] > 0.12 * h["length"])] = 0.02
         target -= len(h["faces"]) + 20
     limb = C.seam_limbs(carved) if carved.seams else None
-    got = CT.cut(P, carved.faces, target, weight, group=limb, hold=C.RING)
+    got = CT.cut(P, carved.faces, target, weight, group=limb, hold=C.RING, reach=RING_REACH * scale)
     p, f, limb = got if limb is not None else got + (None,)
     p = np.asarray(p, dtype=np.float64)
     f = np.asarray(f, dtype=np.int64)
+    p, f, limb = no_crumbs(p, f, limb)
     if hands:
         from mg import hand as HD
         p, f, limb = HD.graft(p, f, hands, to_work, limb, log)
@@ -158,6 +162,33 @@ def build(carved, views, name: str = "model", height: float = 72.0, triangles: i
         # the carving was reshaped (mg/body.py): paint from where each point was before, in the pictures' frame
         m.pos_paint = (unwarp(m.to_voxels(pos)) - m.off) * scale - np.array([0.0, 0.0, zshift])
     return repaint(m, views, log=log, evened=evened)
+
+
+def no_crumbs(p, f, limb=None, share: float = 0.02):
+    """What the cut down to the budget leaves of a small hollow or a thin web: a flat piece of its own, two sheets back to back with nothing
+    between, floating in or beside the body. Pieces with under `share` of the triangles and next to no volume go."""
+    lab = np.arange(len(p))
+    while True:
+        m = lab.copy()
+        least = lab[f].min(axis=1)
+        for k in range(3):
+            np.minimum.at(m, f[:, k], least)
+        m = m[m]
+        if (m == lab).all():
+            break
+        lab = m
+    piece = lab[f[:, 0]]
+    a, b, c = (p[f[:, k]] - p.mean(axis=0) for k in range(3))
+    vol = np.bincount(piece, np.einsum("ij,ij->i", a, np.cross(b, c)) / 6.0, minlength=len(p))
+    many = np.bincount(piece, minlength=len(p))
+    go = (many < share * len(f)) & (np.abs(vol) < 1e-4 * np.abs(vol).max())
+    if not (go & (many > 0)).any():
+        return p, f, limb
+    f = f[~go[piece]]
+    used = np.unique(f)
+    at = np.zeros(len(p), dtype=np.int64)
+    at[used] = np.arange(len(used))
+    return p[used], at[f], None if limb is None else np.asarray(limb)[used]
 
 
 def shifted(fit, dz: float):

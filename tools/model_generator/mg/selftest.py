@@ -28,6 +28,9 @@ the result measured against what was drawn.
       written again, and undo puts every file back byte for byte
     * the repair loop (mg/heal.py): the make's own ran; the made-up character broken on purpose (a torn elbow, an arm on the chest's bones, a
       hole) comes out mended, in more than one step; with crumpled legs and 4 steps allowed it stops at the cap and says STILL BROKEN
+    * the whole repair of a finished model (heal.repair), through the command line's own code and through a session with the MCP server:
+      the file broken on purpose (no bone controllers, a wrong hit box, triangles facing inward) and the shape (spikes): SMAK's test finds each,
+      SMAK mends the file's, Blender the shape's, SMAK's new test proves it; without Blender the shape's stays and it says STILL BROKEN
   And the MCP server answers initialize and tools/list with its tools.
 ASCII only.
 """
@@ -241,7 +244,7 @@ def _mcp_round(result):
             lambda line: None)
     answers = [json.loads(x) for x in stdout.getvalue().decode("ascii").splitlines() if x.strip()]
     names = sorted(t["name"] for a in answers if a.get("id") == 2 for t in a["result"]["tools"])
-    result(names == ["areas", "finish", "guide", "look", "look_at", "make", "mend", "repair", "views"], "the MCP server answers initialize and tools/list: %s" % ", ".join(names))
+    result(names == ["act", "actions", "areas", "finish", "guide", "look", "look_at", "make", "mend", "repair", "report", "test", "undo", "views"], "the MCP server answers initialize and tools/list: %s" % ", ".join(names))
 
 
 def _mends(tag, r, say, result):
@@ -349,6 +352,184 @@ def _loop(tag, r, say, result):
            and any(f["tried"] for f in rep["broken"]), "%s with crumpled legs, 4 steps allowed: it stops and says so: %s" % (tag, " / ".join(x.strip() for x in said[:3])))
 
 
+def spoil(mdl: str):
+    """A written .mdl broken on purpose, byte by byte (so that SMAK does not test its own work): the bone controllers gone, the first hit box a
+    hundred units off, and every tenth single triangle turned round. How many were turned."""
+    import struct
+    b = bytearray(open(mdl, "rb").read())
+    i32 = lambda at: struct.unpack_from("<i", b, at)[0]  # noqa: E731
+    struct.pack_into("<i", b, 148, 0)                     # numbonecontrollers
+    box = i32(160)                                        # hitboxindex: bone, group, min, max
+    for k in range(2, 8):
+        struct.pack_into("<f", b, box + 4 * k, struct.unpack_from("<f", b, box + 4 * k)[0] + 100.0)
+    n = turned = 0
+    for p in range(i32(204)):
+        part = i32(208) + 76 * p
+        for m in range(i32(part + 64)):
+            model = i32(part + 72) + 112 * m
+            for h in range(i32(model + 72)):
+                at = i32(i32(model + 76) + 20 * h + 4)
+                while True:
+                    c = struct.unpack_from("<h", b, at)[0]
+                    at += 2
+                    if not c:
+                        break
+                    if abs(c) == 3:
+                        n += 1
+                        if n % 10 == 1:
+                            b[at:at + 8], b[at + 8:at + 16] = b[at + 8:at + 16], b[at:at + 8]
+                            turned += 1
+                    at += 8 * abs(c)
+    with open(mdl, "wb") as f:
+        f.write(b)
+    return turned
+
+
+def _spiky(out, tag):
+    """The made model with eight points of the left thigh pulled eight units out, written as a mend writes it."""
+    import copy
+    from mg import mesh as M
+    from mg import touch as T
+    w, meta = T.work_of(out, tag)
+    made, bound = copy.copy(w.made), copy.copy(w.bound)
+    wid, first, _ = T.RG.welded(bound.pos, made.faces)
+    on = np.unique(wid[T.points_of("left thigh", made, bound)])
+    c = made.pos[first[on]].mean(axis=0)
+    out_ = np.zeros((len(first), 3))
+    for k in on[np.linspace(0, len(on) - 1, 8).astype(np.int64)]:
+        d = (made.pos[first[k]] - c) * (1.0, 1.0, 0.0)
+        out_[k] = 8.0 * d / max(np.linalg.norm(d), 1e-6)
+    made.pos = made.pos + out_[wid]
+    if made.pos_paint is not None:
+        made.pos_paint = made.pos_paint + out_[wid]
+    bound.pos = T.RG.to_model(made.pos, bound.fit.xf)
+    made.subject = M.subject(made.name, made.paint_pos(), made.uv, made.faces, made.size, made.height)
+    T.write(w.but(made, bound, w.vparts), meta["skeleton"], lambda m: None)
+
+
+def _cli(argv):
+    """(the exit code, the one JSON object) of `h9modelgen ARGV --json`, by the command line's own code."""
+    import contextlib
+    from mg import cli
+    got, log = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(got), contextlib.redirect_stderr(log):
+        code = cli.on_model(argv[0], argv[1:] + ["--json"])
+    lines = got.getvalue().strip().splitlines()
+    return code, json.loads(lines[-1]) if len(lines) == 1 else {"not one object": lines[:3], "log": log.getvalue()[-400:]}
+
+
+def _flow(tag, r, tmp, say, result):
+    """The whole repair of a finished model, by the command line and by the MCP server."""
+    from mg import blender as BL
+    from mg import smaktest as ST
+    from mg import touch as T
+    src, out = os.path.dirname(r["files"]["mdl"]), os.path.join(tmp, tag + "_flow")
+    shutil.copytree(src, out, ignore=shutil.ignore_patterns("undo_*", "*_check"))
+    mdl = os.path.join(out, tag + ".mdl")
+    row = lambda d, t: next(x for x in d["tests"] if x["test"] == t)  # noqa: E731
+    code, good = _cli(["test", mdl])
+    was = {t["test"] for t in good["tests"] if not t["ok"]}
+    result(code == (3 if was else 0) and len(good["tests"]) >= 14 and os.path.isfile(good["pictures"][0]) and not was - {"torn", "spikes"},
+           "%s: command line, test: exit %d, %d tests%s" % (tag, code, len(good.get("tests", [])), ", not ok as made: " + ", ".join(sorted(was)) if was else ", all ok"))
+    # 1. the file broken: SMAK's
+    n = spoil(mdl)
+    code, bad = _cli(["test", mdl])
+    want = {"controllers", "hitboxes", "winding"}
+    found = {t["test"] for t in bad["tests"] if not t["ok"]}
+    result(code == 3 and want <= found, "%s broken on purpose in the file (no controllers, a hit box off, %d triangles turned): found: %s" % (tag, n, ", ".join(sorted(found - was))))
+    code, rep = _cli(["repair", mdl, "--steps", "0"])
+    by = {s["action"]: (s["done by"], s["kept"]) for s in rep["steps"]}
+    result(all(by.get(a) == ("SMAK", True) for a in ("controllers", "hitboxes", "surface")) and {t["test"] for t in rep["tests"] if not t["ok"]} <= was and code in (0, 3)
+           and (code == 0) == rep["finished"], "%s: repaired by SMAK, proven by its new test: %s; exit %d" % (tag, ", ".join("%s %s" % (a, "kept" if k else "undone") for a, (_, k) in by.items()), code))
+    # 2. the shape broken: Blender's
+    if BL.find() is None:
+        say("      %s: no Blender here: the shape's part of the repair is left out" % tag)
+        return
+    _spiky(out, tag)
+    shape = {p: open(p, "rb").read() for p in T._files(out, tag)}
+    code, bad = _cli(["test", mdl])
+    result(code == 3 and not row(bad, "spikes")["ok"], "%s with spikes on the left thigh: found: %s" % (tag, row(bad, "spikes")["said"]))
+    find = BL.find
+    try:
+        BL.find = lambda given=None: None
+        code, rep = _cli(["repair", mdl, "--minutes", "30"])
+    finally:
+        BL.find = find
+    result(code == 3 and not rep["finished"] and any("Blender" in x for x in rep["left out"]) and any(b["kind"] == "spikes" for b in rep["broken"]),
+           "%s, Blender hidden: still broken and it says so (exit %d): %s" % (tag, code, "; ".join(rep["left out"])[:120]))
+    for p, d in shape.items():
+        with open(p, "wb") as f:
+            f.write(d)
+    code, rep = _cli(["repair", mdl, "--steps", "6", "--minutes", "30"])
+    mine = [s for s in rep["steps"] if s["done by"] == "Blender" and s["kept"] and s["for"] == "spikes"]
+    result(bool(mine) and row(rep, "spikes")["value"] < row(bad, "spikes")["value"] and row(rep, "spikes")["ok"],
+           "%s: mended by Blender, proven by SMAK's new test: %s; %s" % (tag, "; ".join("%s on the %s: %s" % (s["action"], s["where"], s["why"]) for s in mine) or "nothing kept", row(rep, "spikes")["said"]))
+    _mcp_flow(tag, out, mdl, say, result)
+
+
+def _mcp_flow(tag, out, mdl, say, result):
+    """A session with the MCP server: the actions listed, the model broken, tested, one action, undone, repaired, reported; a call taken back."""
+    import threading
+    from core import mcp_protocol as P
+    from mg import mcp
+    from mg import touch as T
+    r, w = os.pipe()
+    r2, w2 = os.pipe()
+    t = threading.Thread(target=P.serve, args=(mcp.tools(out, None), {"name": "h9modelgen", "version": "1"}, mcp.INSTRUCTIONS, os.fdopen(r, "rb"), os.fdopen(w2, "wb"), lambda m: None), daemon=True)
+    t.start()
+    ask, hear, n, told = os.fdopen(w, "wb", 0), os.fdopen(r2, "rb"), [0], []
+
+    def send(m):
+        ask.write((json.dumps({"jsonrpc": "2.0", **m}) + "\n").encode("ascii"))
+
+    def call(tool, stop=False, **a):
+        n[0] += 1
+        send({"id": n[0], "method": "tools/call", "params": {"name": tool, "arguments": dict(a, name=mdl) if tool != "actions" else a, "_meta": {"progressToken": n[0]}}})
+        while True:
+            m = json.loads(hear.readline())
+            if m.get("method") == "notifications/progress":
+                told.append(m["params"]["message"])
+                if stop:                                   # taken back at its first sign of life; a ping shows when the server is through with it
+                    stop = False
+                    send({"method": "notifications/cancelled", "params": {"requestId": n[0]}})
+                    return None
+                continue
+            if m.get("id") == n[0]:
+                c = m["result"]["content"]
+                data = [json.loads(x["text"]) for x in c if x["type"] == "text" and x["text"].startswith("{")]
+                return {"error": m["result"].get("isError"), "text": c[0].get("text", ""), "data": data[0] if data else None, "pictures": sum(x["type"] == "image" for x in c)}
+
+    def files():
+        return {p: open(p, "rb").read() for p in T._files(out, tag)}
+    bad = lambda a: {x["test"] for x in a["data"].get("tests", a["data"].get("tests after", [])) if not x["ok"]}  # noqa: E731
+    try:
+        acts = call("actions")
+        names = [x["action"] for x in acts["data"]["actions"]]
+        spoil(mdl)
+        broken = files()
+        a = call("test")
+        b = call("act", action="controllers")
+        c = call("act", action="rm -rf", area="whole")
+        d = call("act", action="smooth", area="left thigh", strength=4000)
+        u = call("undo")
+        same = files() == broken
+        e = call("repair", steps=0)
+        f = call("report")
+        result("controllers" in names and "ring" in names and "controllers" in bad(a) and a["pictures"] == 1 and "controllers" not in bad(b) and "winding" in bad(b) and same
+               and not {"controllers", "hitboxes", "winding"} & bad(e) and f["data"] is not None and len(told) > 3,
+               "%s, a session with the MCP server: %d actions listed; broken: %s; act controllers: %s left; undo: every file as before; repair: %s left; %d lines of progress; %s" % (
+                   tag, len(names), ", ".join(sorted(bad(a))), ", ".join(sorted(bad(b))), ", ".join(sorted(bad(e))) or "nothing", len(told), u["text"][:60]))
+        result(c["error"] and "no such action" in c["text"] and d["error"] and "strength from" in d["text"] and files() != broken, "%s: the MCP server refuses what is not in the table: %s / %s" % (tag, c["text"][:60], d["text"][:60]))
+        was = files()
+        call("repair", stop=True, steps=5)
+        ask.close()                                        # (the server ends what runs, then itself)
+        t.join(300)
+        result(not t.is_alive() and files() == was, "%s: a repair taken back by the client leaves every file as it was" % tag)
+    finally:
+        if not ask.closed:
+            ask.close()
+
+
 def _where_seen(made):
     """The made mesh where it stood in the pictures: the Blender body is turned onto the skeleton's pose after its fit, and
     paints (and is measured against the pictures) from where it was."""
@@ -441,6 +622,7 @@ def _one(tag, sub, textures, tmp, say, result, check_volume: bool, game, shape: 
     _mends(tag, r, say, result)
     if tag == "synthetic":
         _loop(tag, r, say, result)
+        _flow(tag, r, tmp, say, result)
     return r
 
 

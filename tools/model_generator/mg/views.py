@@ -23,7 +23,6 @@ from mg import paths
 
 paths.bmpgen()
 from core import alpha as AL  # noqa: E402
-from core import cutout as CO  # noqa: E402
 from core import imgops as I  # noqa: E402
 from core import matte as MT  # noqa: E402
 from core import sheet as SH  # noqa: E402
@@ -135,60 +134,6 @@ def fill_holes(v: View) -> int:
         v.alpha = np.where(m, 1.0, v.alpha).astype(np.float32)
         filled += int(m.sum())
     return filled
-
-
-HUE_STRONG = 40.0       # same_hue: a backdrop is a colour when its channels lie at least this far apart (0..255) ...
-HUE_LIGHT = (0.7, 1.6)  # ... the same colour in a glow or a shadow is this many times as strong ...
-HUE_WHITE = (-8.0, 40.0)    # ... with this much white light (0..255) on top ...
-HUE_OFF = 6.0           # ... and at most this far from both together (more when the backdrop itself is noisier)
-HUE_MOST = 0.6          # more than this share of the figure is not a leftover: the figure wears the backdrop's colour
-
-
-def same_hue(v: View) -> int:
-    """Backdrop left round the figure because it is lighter or darker than the rest (a glow, a shadow, a pose's gap): on a strongly
-    coloured backdrop its colour gives it away, whatever its light. Only what hangs together with the cut-away backdrop goes, or a
-    closed gap that is all of that colour. Returns the pixels taken off."""
-    if v.back is None:
-        return 0
-    fig = v.alpha > 0.5
-    B = v.back.astype(np.float64)
-    if not fig.any() or float(np.median(B.max(axis=2) - B.min(axis=2))) < HUE_STRONG:
-        return 0
-    c = v.rgb.astype(np.float64)
-    # c = k B + g white, by least squares at every pixel: k from what is left of both without their means
-    b0, c0 = B - B.mean(axis=2, keepdims=True), c - c.mean(axis=2, keepdims=True)
-    k = (c0 * b0).sum(axis=2) / np.maximum((b0 * b0).sum(axis=2), 1.0)
-    g = c.mean(axis=2) - k * B.mean(axis=2)
-    off = np.abs(c0 - k[..., None] * b0).mean(axis=2)
-    out = v.alpha < 0.05
-    sure = I.erode(out, 3)
-    most = max(HUE_OFF, 1.5 * float(np.percentile(off[sure], 99))) if sure.sum() > 200 else HUE_OFF
-    hue = (k >= HUE_LIGHT[0]) & (k <= HUE_LIGHT[1]) & (g >= HUE_WHITE[0]) & (g <= HUE_WHITE[1]) & (off <= min(most, 2.0 * HUE_OFF))
-    lab, n = I.label(hue | out, 4)
-    if not n:
-        return 0
-    joined = np.zeros(n + 1, dtype=bool)
-    joined[np.unique(lab[out])] = True
-    size = np.bincount(lab.reshape(-1), minlength=n + 1)
-    joined |= size >= max(24.0, 4e-5 * v.height_px ** 2)
-    joined[0] = False
-    gone = fig & joined[lab]
-    lost = int(gone.sum())
-    if not lost or lost > HUE_MOST * fig.sum():
-        return 0
-    new = fig & ~gone
-    # crumbs the cut leaves (mixed pixels round a gap) go with it
-    fl, m = I.label(new, 8)
-    keep = np.bincount(fl.reshape(-1), minlength=m + 1) >= max(12.0, 2e-4 * v.height_px ** 2)
-    keep[0] = False
-    new = keep[fl]
-    a, c2 = CO._edge(new, c, B)
-    v.alpha = np.where(I.dilate(gone, 2), np.where(I.dilate(new, 1), np.minimum(a, np.maximum(v.alpha, new)), 0.0), v.alpha).astype(np.float32)
-    v.alpha[v.alpha < 0.05] = 0.0
-    v.rgb = np.where(I.dilate(gone, 2)[..., None], np.clip(c2, 0, 255), v.rgb).astype(np.uint8)
-    if v.like is not None:
-        v.like = v.like | hue
-    return lost
 
 
 HOLE_SLACK = 0.015      # own_holes: two opposite pictures show a gap at the same place to within this share of the height
@@ -343,10 +288,6 @@ def from_pictures(pictures: list, views: list | None = None, log=print) -> list:
         nf = fill_holes(v) if v.like is None else 0      # the measured cut-out has decided its holes already
         if nf:
             log("views: %s: %d pixels of holes in the cut-out filled (closed all round, not the backdrop's colour)" % (label, nf))
-        nh = same_hue(v)
-        if nh:
-            measure(v)
-            log("views: %s: %d pixels more cut away: the backdrop's own colour, lighter or darker" % (label, nh))
         v.doubt = doubt_mask(v)
         out.append(v)
     if not out:

@@ -251,7 +251,7 @@ def _bones(P, F, w, pl, done, limb, ring, near, sk):
         if j["name"] == "shoulder" and sk.bone("clavicle", j["side"]) is not None:
             # what the arm hangs from: the collar bone's above the joint, as on The Specialists' own models; below it the chest's
             B[(back | r0) & ~past & (P[:, 2] > j["J"][2] - 0.25 * j["r"])] = sk.bone("clavicle", j["side"])
-    return B, good
+    return RG.own_leg(sk, P, B, np.concatenate([e, e[:, ::-1]])), good
 
 
 def _flood(n, e, seed):

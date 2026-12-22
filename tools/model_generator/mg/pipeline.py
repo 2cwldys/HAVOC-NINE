@@ -55,7 +55,7 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
          preview: bool = True, log=print, repair: bool = True, shaping: bool = True, shape: str = "carve",
          compare: bool = True, device: str = "auto", part_outlines: bool = True, parts_dir: str | None = None,
          blender: str | None = None, weights: str = "makehuman", from_blend: str | None = None, export_blend: bool | None = None, polish: float = 0.0, focus: str = "",
-         mend: bool = True, loop_steps: int | None = None, loop_minutes: float | None = None) -> dict:
+         mend: bool = True, loop_steps: int | None = None, loop_minutes: float | None = None, helper=None) -> dict:
     """from_blend: a NAME.blend this make wrote before, fixed by hand (h9modelgen finish): its mesh and weights are taken as they
     are (the pictures still give the paint); the shape is blender."""
     t0 = time.time()
@@ -188,21 +188,21 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
             if mend and rr["after"].vparts is not None:
                 made, bound = _mend(r, rr, made, bound, sk, vs, triangles, out, name, blender, fl, log)
                 if loop_steps != 0:
-                    made, bound = _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, loop_steps, loop_minutes, log)
+                    made, bound = _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, loop_steps, loop_minutes, log, helper)
         for n in bound.notes:
             log("  " + n)
         if export_blend is None:                       # by default: when Blender is there (the model folder, BLENDER_PATH, installed)
             from mg import blender as BL
             export_blend = BL.find(blender) is not None
+        if repair:                                 # what `repair`, `mend` and `finish NAME.blend` need later (mg/touch.py), Blender or not
+            from mg import touch as TC
+            try:
+                TC.save(out, name, made, bound, rr["after"], skeleton, vs, triangles)
+                files["state"] = os.path.join(TC.folder(out, name), "state.npz")
+            except OSError as e:
+                log("state: not written (%s)" % e)
         if export_blend:
             from mg import hullblend as HB
-            if repair:                             # what `mend` and `finish NAME.blend` need later (mg/touch.py)
-                from mg import touch as TC
-                try:
-                    TC.save(out, name, made, bound, rr["after"], skeleton, vs, triangles)
-                    files["state"] = os.path.join(TC.folder(out, name), "state.npz")
-                except OSError as e:
-                    log("state: not written (%s)" % e)
             try:
                 files["blend"] = HB.export(made, bound, sk, out, name, blender, log)
                 log("blend: %s (the made mesh with its bones, for hand fixes: h9modelgen finish)" % files["blend"])
@@ -259,6 +259,7 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
         elif bl_rp and preview:
             r["previews"] = _previews(skeleton, out, name, bl_rp["before"][0], bl_rp["before"][1], bound, after_png, log)
             files.update({"preview_" + os.path.splitext(os.path.basename(p))[0].split("_preview_")[-1]: p for p in r["previews"]})
+        _smak(r, skeleton, triangles, out, name, bound, log)
     if use == "triposr" and compare and mdl:
         r["compare"] = _compare(pictures, out, name, views, r, dict(triangles=triangles, size=size, voxels=voxels, height=height,
                                 donor=donor, game=game, pose=pose, even_light=even_light, fill=fill, dither=dither,
@@ -280,12 +281,13 @@ def make(pictures: list, out: str, name: str | None = None, views: list | None =
                 log("still broken: %s" % p)
         except Exception as e:  # noqa: BLE001
             log("no picture of the broken places (%s)" % str(e).splitlines()[0][:160])
+    broken = bool(r.get("loop") and not r["loop"]["repaired"] or r.get("smak_test") and not r["smak_test"]["ok"])
+    r["finished"] = not broken
     rp = os.path.join(out, name + "_report.json")
     with open(rp, "w", encoding="ascii") as f:
         json.dump(report(r), f, indent=1)
     files["report"] = rp
     r["seconds"] = time.time() - t0
-    broken = r.get("loop") and not r["loop"]["repaired"]
     log("%s in %.1f s" % ("made, but NOT FINISHED: see what is still broken above," if broken else "done", r["seconds"]))
     return r
 
@@ -313,7 +315,34 @@ def _mend(r, rr, made, bound, sk, vs, triangles, out, name, blender, focus, log)
     return made, bound
 
 
-def _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, steps, minutes, log):
+def _smak(r, skeleton, triangles, out, name, bound, log):
+    """SMAK's last word on the written .mdl: tested, what is wrong in the file mended in it, tested again; r["smak_test"], and the loop's report."""
+    from mg import heal as HL
+    from mg import smaktest as ST
+    from mg import touch as TC
+    lp = r.get("loop")
+    try:
+        f = os.path.join(out, name + ".mdl")
+        t = ST.test(f, skeleton, triangles, os.path.join(out, name + "_check"), sk=bound.skel, work=TC.folder(out, name))
+        if not t["ok"]:
+            t, tried = HL.on_file(out, name, skeleton, triangles, t, log, bound.skel)
+            if lp and not lp.get("failed"):
+                lp["tried"] += tried
+                lp["kept"] += sum(x["kept"] for x in tried)
+        r["smak_test"] = t
+        if t.get("picture"):
+            r["files"]["poses"] = t["picture"]
+        if lp and not lp.get("failed"):
+            HL.finish(lp, t)
+            HL.save(lp, out, name)
+        for line in ST.words(t):
+            log(line)
+    except Exception as e:  # noqa: BLE001  (the model is written; that it was not tested is said, and it does not count as finished)
+        log("SMAK's test of the written model did not run (%s): it is NOT known to be good" % str(e).splitlines()[0][:200])
+        r["smak_test"] = {"ok": False, "rows": [], "failed": str(e).splitlines()[0][:200]}
+
+
+def _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, steps, minutes, log, helper=None):
     """The repair loop (mg/heal.py): what is still broken mended place by place, or named. (made, bound), better or as they were; the model
     as it was before the loop is kept (undo). Never fails a make."""
     from mg import heal as HL
@@ -321,7 +350,7 @@ def _loop(r, rr, made, bound, skeleton, vs, triangles, out, name, blender, steps
     from mg import touch as TC
     w = TC.Work(made, bound, rr["after"].vparts, vs, triangles, out, name, blender)
     try:
-        w2, r["loop"] = HL.run(w, HL.STEPS if steps is None else steps, HL.MINUTES if minutes is None else minutes, log)
+        w2, r["loop"] = HL.run(w, HL.STEPS if steps is None else steps, HL.MINUTES if minutes is None else minutes, log, skeleton, helper)
         if r["loop"]["kept"]:
             TC.write(w, skeleton, lambda m: None, blend=False)
             TC._keep(out, name)
@@ -483,6 +512,8 @@ def report(r: dict) -> dict:
         "checks": r.get("checks"),
         "mend": r.get("mend"),
         "repair_loop": r.get("loop"),
+        "smak_test": r.get("smak_test"),
+        "finished": r.get("finished"),
         "guessed": r.get("guessed") or None,
         "shape": r.get("shape"),
         "triposr": r.get("triposr"),

@@ -50,6 +50,22 @@ def bmpgen() -> Path:
     return root
 
 
+def topo():
+    """The playermodel maker's core/topo.py (closing loops of open edges). Loaded by its file: that tool's package is called `core` like the BMP
+    generator's. None when it is not there."""
+    import importlib.util
+    if "h9_pm_topo" in sys.modules:
+        return sys.modules["h9_pm_topo"]
+    p = _first([HERE / "playermodel_gui" / "core" / "topo.py", TOOLS / "playermodel_gui" / "core" / "topo.py"], lambda p: p.is_file())
+    if p is None:
+        return None
+    spec = importlib.util.spec_from_file_location("h9_pm_topo", p)
+    m = importlib.util.module_from_spec(spec)
+    sys.modules["h9_pm_topo"] = m
+    spec.loader.exec_module(m)
+    return m
+
+
 def smak() -> Path | None:
     return _first([os.environ.get("H9SMAK"), HERE / "smak", REPO / "SMAK", TOOLS / "SMAK", REPO.parent / "smak"],
                   lambda p: (p / "src" / "index.mjs").is_file())

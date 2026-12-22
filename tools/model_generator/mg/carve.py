@@ -63,6 +63,7 @@ class Carved:
     depths: dict | None = None   # body.arm_depths: per arm (front's y, back's y) at each height of its seam, in the pictures' voxels
     hands: dict | None = None    # hand.fit: the built hands per side, in the pictures' voxels like the seams
     worn: dict | None = None     # worn.find: a thing on the back (a tank, a pack), in the pictures' voxels
+    apart: tuple | None = None   # part_legs: (heights, the line's x at each) where the legs touch between two gaps and were cut apart
     seams: list | None = None    # body.arm_seams: per arm (lowest height, height past the last, the line's x at each, backdrop shown, side, outward,
                                  # {"front", "back": the line as that picture shows it, "depth": where one gives way to the other})
 
@@ -433,6 +434,63 @@ def surface_nets(F: np.ndarray, lo):
     t2 = np.where(short[:, None], q[:, [0, 2, 3]], q[:, [1, 2, 3]])
     return verts, np.concatenate([t1, t2])
 
+LEGS_LOW, LEGS_TOP = 0.05, 0.5          # part_legs: the legs are looked at between these shares of the height ...
+LEGS_NEAR = 0.06                        # ... a gap belongs to the line between them when it is this near it (of the height)
+
+
+def part_legs(F, voxels):
+    """Knees or thighs that touch in the picture, with a gap shown above and below them, are two legs: (heights, the line between the legs at
+    each) of the touching rows, or None. Seen from the front, on the carving. A coat or a robe has no gap above its hem: nothing there."""
+    R = F.shape[0] / 2.0
+    seen = (F > 0).any(axis=1)
+    gaps = {}
+    for k in range(int(LEGS_LOW * voxels), int(LEGS_TOP * voxels)):
+        on = np.nonzero(seen[:, k])[0]
+        cut = np.nonzero(np.diff(on) > 1)[0]
+        gaps[k] = [0.5 * (on[i] + on[i + 1]) - R + 0.5 for i in cut]
+    shins = [min(g, key=lambda x: abs(x)) for k, g in gaps.items() if g and k < 0.25 * voxels]
+    if len(shins) < 0.1 * voxels:
+        return None
+    x0 = float(np.median(shins))
+    at = {k: min(g, key=lambda x: abs(x - x0)) for k, g in gaps.items() if g}
+    at = {k: x for k, x in at.items() if abs(x - x0) < LEGS_NEAR * voxels}
+    if not at:
+        return None
+    rows = np.asarray([k for k in range(min(at), max(at)) if k not in at], dtype=np.int64)
+    if not len(rows):
+        return None
+    return rows, np.interp(rows, sorted(at), [at[k] for k in sorted(at)])
+
+
+def legs_gap(c) -> np.ndarray | None:
+    """The voxels left out between legs that touch (c.apart): two wide, so the two sides never meet."""
+    if not getattr(c, "apart", None):
+        return None
+    P = centres(c)
+    un = getattr(c, "unwarp", None)
+    if un is not None:
+        P = un(P.reshape(-1, 3)).reshape(P.shape)
+    gap = np.zeros(P.shape[:3], dtype=bool)
+    for k, x in zip(*c.apart):
+        gap[:, :, k] = np.abs(P[:, :, k, 0] - x) <= 1.0
+    return gap
+
+
+def close_legs(V, c):
+    """The two walls of that cut laid side by side again: the legs touch as in the picture and are still two."""
+    if not getattr(c, "apart", None):
+        return V
+    rows, line = c.apart
+    un, V = getattr(c, "unwarp", None), np.asarray(V, dtype=np.float64).copy()
+    if un is not None:
+        V = un(V)
+    d = V[:, 0] - np.interp(V[:, 2], rows + 0.5, line)
+    on = (V[:, 2] > rows[0] + 0.5) & (V[:, 2] < rows[-1] + 0.5) & (np.abs(d) < BLEND)
+    pull = np.clip((BLEND - np.abs(d)) / (BLEND - WALL), 0.0, 1.0)
+    V[on, 0] -= (np.sign(d) * pull * np.maximum(np.abs(d) - 0.03, 0.0))[on]
+    return V if un is None else un.forward(V)
+
+
 def manifold(F: np.ndarray, rounds: int = 6, shut=None) -> np.ndarray:
     """The occupancy with every pinch filled: two inside voxels that touch only along an edge (the other two round that edge
     outside) or only at a corner make the surface touch itself there (an edge of four triangles). The outside voxels of such
@@ -578,15 +636,22 @@ def carve(views: list, voxels: int = VOXELS, align: bool = True, smooth: int = 1
         if nm:
             notes.append("%d voxels put back where a picture's outline had lost its line of sight (a nose's or a toe's tip)" % nm)
             log("mend: %d voxels put back on lines of sight a picture's outline has and the carving had lost" % nm)
-    F = manifold(F)
+    apart = part_legs(F, voxels)
+    c = Carved(None, None, voxels, list(shifts), [s.k for s in sm], [], dropped, notes)
+    c.occupancy, c.R, c.apart = F, R, apart
+    if apart:
+        notes.append("the legs touch between two gaps the pictures show: cut apart there")
+        log("legs: they touch at %d heights between two gaps the pictures show: cut apart there" % len(apart[0]))
+    F = manifold(F, shut=legs_gap(c))
     ov = [s.overlap(s.xview(X.reshape(shape)[body], Y.reshape(shape)[body]), Z.reshape(shape)[body], sh) for s, sh in zip(sm, shifts)]
     log("carve: %d x %d x %d voxels, %d inside; outline overlap per view %s"
         % (shape[0], shape[1], shape[2], kept, ", ".join("%s %.3f" % (v.label, o) for v, o in zip(views, ov))))
     verts, faces = surface_nets(F, (-R, -R, 0.0))
     if smooth:
         verts = taubin(verts, faces, smooth, weight=_smooth_weight(verts, voxels))
+    verts = close_legs(verts, c)
     log("surface: %d points, %d triangles" % (len(verts), len(faces)))
-    c = Carved(verts, faces, voxels, list(shifts), [s.k for s in sm], ov, dropped, notes)
+    c.verts, c.faces, c.overlap = verts, faces, ov
     c.occupancy, c.votes, c.R, c.groups, c.smooth = F.astype(np.float32), votes, R, len(gr), smooth
     return c
 
@@ -596,10 +661,12 @@ def resurface(c: Carved, F: np.ndarray, log=print) -> Carved:
     import copy
     n = copy.copy(c)
     # whatever a repair put there, the cut between the arms and the body stays open
-    n.occupancy = manifold(F.astype(np.float32), shut=seam_gap(c, n.seams, getattr(n, "unwarp", None)) if n.seams else None)
+    shut, legs = seam_gap(c, n.seams, getattr(n, "unwarp", None)) if n.seams else None, legs_gap(n)
+    n.occupancy = manifold(F.astype(np.float32), shut=legs if shut is None else shut if legs is None else shut | legs)
     verts, faces = surface_nets(n.occupancy, (-c.R, -c.R, 0.0))
     if n.smooth:
         verts = taubin(verts, faces, n.smooth, weight=_smooth_weight(verts, n.voxels))
+    verts = close_legs(verts, n)
     if n.seams:
         # the seams are the pictures' lines; a body since scaled across goes back there for it
         un = getattr(n, "unwarp", None)

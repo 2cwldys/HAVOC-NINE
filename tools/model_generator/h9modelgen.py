@@ -1,7 +1,8 @@
 """H9 Model Generator -- AI pictures of a character in, a GoldSrc / The Specialists playermodel (.mdl) out.
 
     py -3 h9modelgen.py make PICTURE ... --out DIR [options]     the whole job (CLI.txt)
-    py -3 h9modelgen.py repair NAME.mdl [--steps N --minutes M]   the repair loop on a made model again (--undo: the files before it)
+    py -3 h9modelgen.py repair NAME.mdl [--steps N --minutes M]   the repair loop on a made model again (--undo: the files before it; --agent; --json)
+    py -3 h9modelgen.py test NAME.mdl                             SMAK's test of a finished model, nothing changed (--json)
     py -3 h9modelgen.py finish NAME.blend                         a made model's .blend, fixed by hand, made into the model again
     py -3 h9modelgen.py finish NAME.blend PICTURE ... --out DIR   the same for a --shape blender make
     py -3 h9modelgen.py mcp [--work DIR] [--game TS_DIR]          the MCP server (stdio) for an AI client
@@ -11,6 +12,7 @@
     py -3 h9modelgen.py --fetch-triposr                           download TripoSR's files (optional; setup does it)
     py -3 h9modelgen.py --fetch-base                              download MakeHuman's base body (for --shape blender)
     py -3 h9modelgen.py --fetch-blender                           download a portable Blender into model\\blender
+    py -3 h9modelgen.py --fetch-agent                             download the optional AI helper into model\\agent (asks first; --remove-agent)
     py -3 h9modelgen.py --selftest [--work DIR] [--keep] [--shape blender] [--only synthetic]   render known models from five sides, make them again, compare
 
 numpy and Pillow do the work; the H9 BMP Generator (tools\\bmp_generator) is imported for the cut-out and the painting, and SMAK
@@ -59,6 +61,8 @@ def check(say=print) -> int:
     say("base body    : %s" % basemesh.status())
     from mg import toolkit
     say("toolkit      : %s" % toolkit.status())
+    from mg import agent
+    say("helper       : %s" % (agent.status() or "the small AI model is there (used only with --agent)"))
     return 1 if bad else 0
 
 
@@ -93,30 +97,9 @@ def main() -> int:
             return 2
         from mg import cli
         return cli.main(argv[2:] + ["--from-blend", argv[1], "--shape", "blender"])
-    if argv and argv[0] == "repair":
-        import argparse as _ap
-        from mg import heal
-        p = _ap.ArgumentParser(prog="h9modelgen repair", description="the repair loop on a made model (NAME.mdl where the make wrote it)")
-        p.add_argument("mdl")
-        p.add_argument("--steps", type=int, default=heal.STEPS)
-        p.add_argument("--minutes", type=float, default=heal.MINUTES)
-        p.add_argument("--blender", default=None)
-        p.add_argument("--undo", action="store_true", help="put back the files before the last repair or mend")
-        a = p.parse_args(argv[1:])
-        out, name = os.path.dirname(os.path.abspath(a.mdl)), os.path.splitext(os.path.basename(a.mdl))[0]
-        try:
-            if a.undo:
-                from mg import touch
-                print(touch.undo(out, name))
-                return 0
-            r = heal.repair(out, name, a.steps, a.minutes, a.blender)
-        except Exception as e:  # noqa: BLE001
-            print("failed: %s" % e, file=sys.stderr)
-            return 1
-        for f in r["broken"]:
-            if f.get("picture"):
-                print("picture of the %s: %s" % (f["area"], f["picture"]))
-        return 0 if r["repaired"] else 3
+    if argv and argv[0] in ("repair", "test"):
+        from mg import cli
+        return cli.on_model(argv[0], argv[1:])
     if argv and argv[0] == "parts":
         import argparse as _ap
         p = _ap.ArgumentParser(prog="h9modelgen parts", description="only the part outlines, to correct by hand before a make")
@@ -160,7 +143,19 @@ def main() -> int:
     ap.add_argument("--fetch-blender", action="store_true",
                     help="download the portable Blender (pinned, hash checked) into model\\blender (setup --with-blender "
                          "does this), exit")
+    ap.add_argument("--fetch-agent", action="store_true",
+                    help="download the optional helper (a small AI model and its runner, about 6.2 GB, pinned, hash checked) into model\\agent: says the "
+                         "size and asks first (setup --with-agent does this), exit")
+    ap.add_argument("--yes", action="store_true", help="with --fetch-agent: do not ask")
+    ap.add_argument("--remove-agent", action="store_true", help="delete what --fetch-agent brought, exit")
     args = ap.parse_args(argv)
+    if args.fetch_agent or args.remove_agent:
+        from mg import agent
+        try:
+            return 0 if (agent.remove() if args.remove_agent else agent.fetch(yes=args.yes)) else 1
+        except Exception as e:  # noqa: BLE001
+            print("fetch failed: %s" % e)
+            return 1
     if args.fetch_blender:
         from mg import blender
         try:

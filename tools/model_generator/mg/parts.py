@@ -29,6 +29,12 @@ from mg import rig as RG
 from mg import skel as SK
 
 PARTS = ("none", "head", "torso", "skirt", "arm L", "arm R", "hand L", "hand R", "leg L", "leg R", "foot L", "foot R", "worn")
+# trousers(): shares of the figure's height
+LEGS_FROM = 0.48       # the gap between the legs is looked for from here down
+LEGS_HIGH = 0.35       # a gap that begins above this is between trouser legs (rig.COAT_MIN below the hips)
+LEGS_GAP = 0.005       # narrower is a crack
+HEM_GAP = 0.03         # under a coat's hem the legs stand at least this far apart at once ...
+HEM_STEP = 1.12        # ... or the figure is this many times as wide above the hem as below it
 PART_COLOURS = {"none": (0, 0, 0), "head": (240, 200, 160), "torso": (60, 110, 220), "skirt": (40, 170, 170),
                 "arm L": (230, 70, 60), "arm R": (250, 150, 40), "hand L": (250, 230, 60), "hand R": (200, 240, 120),
                 "leg L": (150, 80, 200), "leg R": (220, 120, 220), "foot L": (90, 60, 40), "foot R": (150, 110, 80), "worn": (205, 210, 225)}
@@ -142,6 +148,41 @@ def _from_landmarks(caps, sk, lm):
     return out
 
 
+def trousers(views) -> bool:
+    """Whether the front and back outlines show two trouser legs and no long garment: the legs part high up; or lower down, but the gap opens
+    from a point and the figure is as wide above it as below. A coat's hem ends at once: two legs a good way apart, narrower than the coat."""
+    said = []
+    for v in views:
+        if min(v.angle % 180.0, 180.0 - v.angle % 180.0) > 15.0:
+            continue
+        fig = v.alpha > 0.5
+        r = np.nonzero(fig.any(axis=1))[0]
+        if len(r) < 50:
+            continue
+        H, bot = float(np.ptp(r) + 1), int(r.max()) + 1
+        rows = []
+        for z in range(int(LEGS_FROM * H), int(0.04 * H), -1):
+            x = np.nonzero(fig[bot - z])[0]
+            if len(x) < 2:
+                rows.append((0.0, 0.0))
+                continue
+            w, k = float(x[-1] - x[0] + 1), np.nonzero(np.diff(x) > 1)[0]
+            mid = np.abs(0.5 * (x[k] + x[k + 1]) - 0.5 * (x[0] + x[-1])) < 0.2 * w
+            rows.append((w / H, max((x[k + 1] - x[k] - 1)[mid], default=0) / H))
+        w, gap = np.array(rows).T
+        n = lambda s: max(1, int(s * H))          # noqa: E731
+        run = np.convolve(gap >= LEGS_GAP, np.ones(n(0.02)), "valid") >= n(0.02) - 0.5
+        if not run.any():
+            continue                              # closed to the feet: the outline does not tell
+        k = int(np.argmax(run))
+        if LEGS_FROM - k / H > LEGS_HIGH:
+            said.append(True)
+            continue
+        step = float(np.median(w[max(0, k - n(0.03)):max(1, k - n(0.005))])) / max(float(np.median(w[k + n(0.005):k + n(0.03)])), 1e-6)
+        said.append(gap[min(k + n(0.01), len(gap) - 1)] < HEM_GAP and step < HEM_STEP)
+    return bool(said) and all(said)
+
+
 def outlines(views, made, bound, carved=None, log=print, lms=None) -> list:
     """Per view, an (h, w) int8 array of part indices (PARTS; 0 off the figure). lms: landmarks() (computed when None)."""
     if lms is None:
@@ -154,6 +195,10 @@ def outlines(views, made, bound, carved=None, log=print, lms=None) -> list:
     # the long garment, if any (rig.coat_frame on the bound mesh)
     dense, _ = RG._samples(bound.pos[made.faces], np.zeros((len(made.faces), 3), dtype=np.int64), 4)
     _, hips, hem, _ = RG.coat_frame(sk, dense)
+    if hem is not None and trousers(views):
+        # wide trouser legs that touch are cloth between the legs to the carving as well
+        log("parts: the cloth between the legs is trousers by the front and back outlines, no long garment")
+        hem = None
     ankles = [sk.org[b][2] for b in (sk.bone("foot", "L"), sk.bone("foot", "R")) if b is not None]
     ankle = float(np.mean(ankles)) if ankles else None
     out = []

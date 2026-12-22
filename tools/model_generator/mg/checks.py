@@ -86,6 +86,8 @@ def _coat_on_calves(st):
     z = b.pos[:, 2]
     if getattr(st, "vparts", None) is not None:
         skirt = np.asarray(st.vparts) == PT.INDEX["skirt"]
+        if not skirt.any():
+            return None, None                 # the part outlines found no long garment: wide trousers that touch are none
     else:
         skirt = (z <= hips) & (z >= hem)
     if not skirt.any():

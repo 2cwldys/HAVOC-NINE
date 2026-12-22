@@ -5,8 +5,10 @@ H9MODELGEN -- THE COMMAND LINE
     h9modelgen make --help                    every option
     h9modelgen finish NAME.blend PICTURE ... --out DIR --name NAME
                                               a make's .blend, fixed by hand, made again (FINISH below)
-    h9modelgen repair NAME.mdl [--steps N] [--minutes M] [--undo] [--blender EXE]
-                                              the repair loop on a made model again (REPAIR below)
+    h9modelgen test NAME.mdl [--donor X.mdl] [--triangles N] [--json]
+                                              SMAK's test of a finished model, nothing changed (TEST below)
+    h9modelgen repair NAME.mdl [--steps N] [--minutes M] [--agent] [--donor X.mdl] [--blender EXE] [--json] [--undo]
+                                              the whole repair of a made model again (REPAIR below)
     h9modelgen --check                        what was found: numpy, Pillow, the BMP generator, Node, SMAK, the skeleton,
                                               TripoSR, the pose model, Blender, the base body
     h9modelgen --selftest [--work DIR] [--shape blender] [--only synthetic | skeletonmodel]   draw known models from five sides, make them again, compare
@@ -15,13 +17,16 @@ H9MODELGEN -- THE COMMAND LINE
     py -3 h9modelgen.py --fetch-base          download MakeHuman's base body into model\base (setup --with-blender does it)
     py -3 h9modelgen.py --fetch-blender       download the portable Blender 5.3.1 into model\blender (setup --with-blender
                                               does it; Windows and Linux; resumes; checks its size and hash)
+    py -3 h9modelgen.py --fetch-agent [--yes] download the optional AI helper into model\agent, about 6.2 GB (setup --with-agent
+                                              does it; says the size and asks; --yes: do not ask). --remove-agent deletes it
 
 The whole flow: docs\MODEL_GENERATOR.txt.
 
 Exit codes:  0 it worked (for --selftest: every check passed)
              1 the job failed, or SMAK's check of the .mdl failed (a message says which)
              2 the command line was wrong (nothing was done)
-             3 (repair) the model is still broken; it says where
+             3 (make, repair, test) the model is there but still broken; it says where
+             4 (test, repair) it could not be tested, SMAK or Node is missing; nothing was changed
 
 
 MAKE
@@ -77,6 +82,9 @@ MAKE
   --no-mend           no rings cut round the joints in Blender after the sweep (README.txt MEND; needs Blender, else it is left out).
   --loop-steps N      the repair loop (README.txt REPAIR LOOP) tries at most N steps (default 40; 0: no loop).
   --loop-minutes M    ... and runs at most M minutes (default 3). It ends sooner when nothing is broken any more.
+  --agent             the small AI helper chooses the repair loop's next action (optional; README.txt AI HELPER). Not installed: a
+                      note, and the loop's own rules choose as always.
+  --json              print one JSON object at the end and nothing else on stdout; the log goes to stderr (JSON below).
   --polish MINUTES    after the self-repair and the sweep (every animation played, the seam bones chosen again part by part),
                       keep mending the bones for this many minutes (default 0: off): a local search, numpy only, no network,
                       nothing downloaded, no tokens (README.txt POLISH).
@@ -123,13 +131,36 @@ What it prints, the lines to read:
     blender body: deformation 0.60, webs 20, joints 2.07 units off, ...   with --shape blender, its scores
 
 
-REPAIR (the repair loop again)
+TEST (SMAK reads the finished file)
+----
+    h9modelgen test D:\models\hero.mdl
+
+  Nothing is changed. One line a test, ok or FAULT, with the value and the limit: file, skeleton, controllers, hitboxes, attachments,
+  names, texture, triangles, points, winding, normals, bones (without points), holes, spikes, torn (the share of the surface torn long
+  in the worst fixed pose). NAME_test_poses.png beside the model: stand, stand from behind, walk, run, aim up, aim down, crouch.
+  Works on any playermodel .mdl; --donor names the model whose skeleton it should have.
+
+
+REPAIR (test, mend, test again)
 ------
     h9modelgen repair D:\models\hero.mdl --minutes 10
     h9modelgen repair D:\models\hero.mdl --undo          the files before the last repair or mend
 
-  For a model this tool made, where the make wrote it (it needs NAME_blender\state.npz, written when Blender is found). Every make
-  runs the loop by itself; this runs it again, longer, or after a hand fix.
+  For a model this tool made, where the make wrote it (NAME_blender\state.npz beside it). Without that file only what is wrong in the
+  .mdl itself is mended, and the report says so. Every make runs this by itself; this runs it again, longer, or after a hand fix.
+  Written: NAME_repair.json, the poses before and after, a picture of each place still broken.
+
+
+JSON (make, test and repair with --json)
+----
+    ok, exit, finished      ok is true only with exit code 0
+    model                   the .mdl
+    tests                   SMAK's rows: test, ok, value, limit, said
+    broken                  what is still broken: kind, area, value, limit, what, tried, picture
+    steps                   what was tried: for, area, action, where, strength, done by, chosen by, kept, why
+    left out                what could not be done here, in words (no Blender, no SMAK, no work files)
+    pictures, stopped, helper;  repair: before, after, changed, report;  make: files, outlines
+    failed                  the reason, when the job failed
 
 
 FINISH (fix the model by hand in Blender)
@@ -158,14 +189,24 @@ MCP (an AI drives it)
             fill, out: the whole job. Answers with the log (the lines above), the files and pictures of the made model
             (before and after the self-repair, and the walk). shape=blender and weights as --shape and --weights.
             The repair loop runs in it; loop_steps, loop_minutes as above.
-  repair    name (out, steps, minutes): the repair loop on a made model, one call: REPAIRED, NOTHING BROKEN or STILL BROKEN,
+  test      name (out, donor, triangles): SMAK's test, nothing changed: the rows as data and the picture of the poses.
+  actions   the table of named repairs, as data: who does each, area or not, strength, what it is for.
+  act       name, action (area, strength, donor): ONE action of that table, tested before and after. No other change is possible.
+  undo      name: the files before the last act, mend or repair.
+  repair    name (out, steps, minutes, donor, agent): the whole repair in one call: REPAIRED, NOTHING BROKEN or STILL BROKEN,
             where and what was tried, with pictures.
+  report    name: the last repair's report as data.
   areas     name: the body's areas, the worst first. Where to look.
   look_at   name, area, animation, frame, sides: a picture aimed at that area.
   mend      name, area, how, amount, by, to: one change to one area, with the numbers and pictures before and after; how=undo
             takes the last one back (README.txt MEND BY AREA).
   finish    blend, pictures=[paths], name, out (views, game, donor): FINISH above.
   look      path: a picture this tool wrote (NAME_preview.png, a check picture, the texture)
+
+make, finish, mend, act and repair are long: they send notifications/progress when the call has a progressToken and stop on
+notifications/cancelled; the files are then as they were before. One long job at a time; the short tools answer meanwhile.
+No tool runs code or a shell, and none downloads anything. Only .mdl, picture and .blend files are read, and only the output
+folder is written.
 
 Register it (Claude Code, from a console):
     claude mcp add h9modelgen -- "<repo>\tools\model_generator\.venv\Scripts\python.exe" "<repo>\tools\model_generator\h9modelgen.py" mcp --work D:\h9models --game "D:\Games\Half-Life\ts"

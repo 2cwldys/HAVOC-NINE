@@ -38,7 +38,9 @@ OPS = {"smooth": "the area relaxed, its volume kept (amount: rounds, 4)", "spike
        "one": "the area made stiff: all its points on the bone most of them follow already",
        "limb": "a limb's points hung on its own bones (an arm that hangs on the chest and does not move)",
        "ring": "two clean rings of points cut round the joint (shoulder, elbow, wrist, hip, knee, ankle)",
+       "budget": "the mesh cut down to its triangle budget, no point going from one bone's part to another's",
        "blend": "NAME.blend taken as it is now, after changes made to it by hand or with the Blender MCP"}
+NEEDS_BLENDER = ("smooth", "spikes", "push", "move", "bone", "ring", "blend")
 JOINT = {"shoulder": ("upperarm", ("clavicle", "spine")), "elbow": ("forearm", ("upperarm",)), "wrist": ("hand", ("forearm",)),
          "hip": ("thigh", ("pelvis", "spine")), "knee": ("calf", ("thigh",)), "ankle": ("foot", ("calf",))}
 LIMB = {"upper arm": ("upperarm",), "forearm": ("forearm",), "hand": ("hand", "finger"), "thigh": ("thigh",), "shin": ("calf",), "foot": ("foot", "toe")}
@@ -424,9 +426,10 @@ class Work:
 
 def change(w: Work, area: str, op: str, hands: Hands, amount=None, by=None, to=None, s0=None, drop=None):
     """(the changed Work, or None when nothing was to change or the way does not fit, what was done, where): one change, nothing written.
-    drop: with part, a mask over the made mesh's triangles."""
+    drop: with part, a mask over the made mesh's triangles. hands None: no Blender (NEEDS_BLENDER then cannot be done)."""
     from mg import blmend as BLM
     from mg import blrepair as BR
+    from mg import cut as CT
     from mg import hullblend as HB
     from mg import sweep as SW
     made, bound, vs, vparts = w.made, w.bound, w.views, w.vparts
@@ -446,6 +449,9 @@ def change(w: Work, area: str, op: str, hands: Hands, amount=None, by=None, to=N
     if op == "seams":
         s = s0 or w.judge()
         B = np.asarray(BR.rebone(s["meas"], bound.pos, bound.bone, list(bound.skel.used), lambda m: None, bound.skel, SW.LOCK, SW.KEEP, on[s["meas"].first])[0])
+        b2 = copy.copy(bound)
+        b2.bone = B
+        B = np.asarray(SW.tears(made, b2, s["meas"], lambda m: None, on[s["meas"].first])[0])
         n = int((B != bound.bone)[s["meas"].first].sum())
         return (_boned(w, B) if n else None), "%d points follow another bone" % n, how
     if op == "one":
@@ -477,7 +483,13 @@ def change(w: Work, area: str, op: str, hands: Hands, amount=None, by=None, to=N
     blend = os.path.join(w.out, w.name + ".blend") if op == "blend" else None
     if blend and not os.path.isfile(blend):
         raise ValueError("no such .blend: %s" % blend)
-    got, how = hands(ask, None if blend else (made.pos[old], tris, [names[b] for b in bound.bone[old]]), blend)
+    if op in ("holes", "part"):
+        got, how = _caps(ask, made.pos[old], tris, bound.bone[old], names), "the playermodel maker's cap_loops"
+    elif op == "budget":
+        P0, B0 = made.pos[old], bound.bone[old]
+        got, how = {"pos": P0, "tris": tris, "bone": [names[b] for b in B0], "points": len(P0), "moved": 0.0, "most": 0.0}, "numpy"
+    else:
+        got, how = hands(ask, None if blend else (made.pos[old], tris, [names[b] for b in bound.bone[old]]), blend)
     P = np.asarray(got["pos"], dtype=np.float64).reshape(-1, 3)
     F = np.asarray(got["tris"], dtype=np.int64).reshape(-1, 3)
     num = {n: i for i, n in enumerate(names)}
@@ -490,7 +502,7 @@ def change(w: Work, area: str, op: str, hands: Hands, amount=None, by=None, to=N
         said = "%d points changed, %.2f units on average, %.2f at most" % (got["points"], got["moved"], got["most"])
         if op != "blend" and not got["points"]:
             return None, said, how
-    if len(P) == len(old) and _tris(F) == _tris(tris):
+    if op != "budget" and len(P) == len(old) and _tris(F) == _tris(tris):
         # the same points and triangles: the texture's layout stays. What moved is painted from its new place
         P, B = np.where((at >= 0)[:, None], P[at], made.pos), np.where(at >= 0, B[at], bound.bone)
         w2 = _boned(w, B)
@@ -509,13 +521,47 @@ def change(w: Work, area: str, op: str, hands: Hands, amount=None, by=None, to=N
     wid, first, _ = RG.welded(Pm, F)
     f = wid[F]
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-    m2, b2, vp2 = BLM.remake(made, bound, vs, wl, Pm[first], f, B[first], RG._nearest(Pm[first], wl.pos))
+    Pw, Bw = Pm[first], B[first]
+    if op in ("holes", "part", "budget") and len(f) > w.triangles:
+        # what the closing added is taken off elsewhere: no point goes from one bone's part to another's, so the joints stay as they are
+        keep = np.array([BLM.HAND_KEEP if r in ("hand", "finger") else BLM.HEAD_KEEP if r in ("head", "neck") else 1.0 for r in bound.skel.role])
+        n = len(f)
+        Pw, f, Bw = CT.cut(Pw, f, w.triangles, keep[Bw], group=Bw)
+        said = (said + "; " if op != "budget" else "") + "cut down from %d to %d triangles" % (n, len(f))
+    m2, b2, vp2 = BLM.remake(made, bound, vs, wl, Pw, f, Bw, RG._nearest(Pw, wl.pos))
     return w.but(m2, b2, vp2 if vparts is not None else None), said, how
+
+
+def _caps(ask, P, F, B, names):
+    """holes and part: every loop of open edges in the area closed by the playermodel maker's cap_loops (a fan to a new point
+    in the loop's middle). The answer is bl/touch.py's."""
+    TP = paths.topo()
+    if TP is None:
+        raise RuntimeError("tools/playermodel_gui (core/topo.py) is not here to close it")
+    before = {tuple(sorted(x)) for x in TP.boundary_loops(F)}
+    if ask["op"] == "part":
+        F = np.delete(F, ask["drop"], axis=0)
+    loops = [x for x in TP.boundary_loops(F)]
+    c, r = np.array(ask["area"]["c"]), ask["area"]["r"]
+    if ask["op"] == "holes":
+        shut = [not (np.linalg.norm(P[x] - c, axis=1) <= r).any() for x in loops]
+    else:
+        shut = [tuple(sorted(x)) in before for x in loops]          # only what the taking out opened
+    # a loop that is to stay open is hidden from cap_loops behind a lid of its own, taken off again
+    lids = [np.array([[x[0], x[k + 1], x[k]] for k in range(1, len(x) - 1)]) for x, s in zip(loops, shut) if s]
+    G = np.concatenate([F] + lids) if lids else F
+    n = len(P)
+    P2, _, B2, _, G2, caps = TP.cap_loops(P, np.zeros((n, 2)), B, np.zeros((n, 3)), G, np.arange(n), np.zeros((1, 1, 3), dtype=np.uint8))
+    F2 = np.concatenate([F, G2[len(G):]])
+    return {"filled": caps, "pos": P2, "tris": F2, "bone": [names[b] for b in B2], "points": 0, "moved": 0.0, "most": 0.0}
 
 
 def _boned(w, B):
     b2 = copy.copy(w.bound)
-    b2.bone = np.asarray(B, dtype=np.int64)
+    B = np.asarray(B, dtype=np.int64)
+    wid, first, e = RG.welded(w.bound.pos, w.made.faces)
+    own = RG.own_leg(w.bound.skel, w.bound.pos[first], B[first], e)
+    b2.bone = np.where((own != B[first])[wid], own[wid], B)
     return w.but(w.made, b2, w.vparts)
 
 
@@ -589,8 +635,8 @@ def mend(out: str, name: str, area: str, op: str, amount=None, by=None, to=None,
     if op == "push" and not amount:
         raise ValueError("push needs an amount in units (below 0: in)")
     w, meta = work_of(out, name, blender)
-    if BL.find(blender) is None:
-        raise RuntimeError("a mend needs Blender: " + BL.status(blender))
+    if op in NEEDS_BLENDER and BL.find(blender) is None:
+        raise RuntimeError("%s needs Blender: %s" % (op, BL.status(blender)))
     s0 = w.judge()
     before = numbers(w.made, w.bound, w.views, area, s0)
     aimed = aim(w.made, w.bound, area, anim)         # (both pictures from one place, wherever the area's points go)
@@ -604,7 +650,7 @@ def mend(out: str, name: str, area: str, op: str, amount=None, by=None, to=None,
         write(w2, meta["skeleton"], log)
         pic = look(out, name, area, sides=sides or None, mdls=[os.path.join(kept, name + ".mdl"), os.path.join(out, name + ".mdl")],
                    labels=["before", "after"], aimed=aimed)
-    except Exception:
+    except BaseException:                 # (a cancelled job as well: the files are never left half written)
         _back(out, name, kept)
         raise
     return {"before": before, "after": numbers(w2.made, w2.bound, w2.views, area if points_of(area, w2.made, w2.bound).any() else None), "said": said,

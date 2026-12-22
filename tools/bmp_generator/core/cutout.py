@@ -23,7 +23,11 @@ backdrop round the figure and asks every pixel whether it could be a piece of it
 
 Each pass starts from the last one's figure, so it measures the backdrop closer to it. A pass is kept only when fewer pixels are
 wrong under its own measure (backdrop inside the figure, figure outside it); the passes stop when one finds nothing more or is not
-better, at PASSES at most (the report says so when that limit, not a finished search, ended them). The soft edge is drawn last (core/sheet.py _edge_matte).
+better, at PASSES at most (the report says so when that limit, not a finished search, ended them).
+
+After the passes, on a strongly coloured backdrop only, its hue is asked too (_hue): a picture is often lit a little round the figure and in
+its gaps, so what is left there is the backdrop's colour lighter or darker than anywhere it was measured, and no distance from the measured
+colour catches it. Its hue does. The soft edge is drawn last (core/sheet.py _edge_matte).
 
 The report says per pass what was removed and put back, and what is left: pixels of the backdrop's colour still in the figure, in
 spots too small to tell from the figure's own. A backdrop that is not plain (a photo, a scene: more than PLAIN levels of spread)
@@ -56,6 +60,13 @@ SHADOW_DARK = 0.55    # ... and is at least this share of the backdrop's brightn
 DONE = 2e-5           # a pass that changes fewer pixels than this share of the figure's height squared found nothing more
 SPOT = 6              # what is left is counted in spots of at least this many pixels
 LEFT = 5e-4           # ... and is worth a warning from this share of the figure
+HUE_STRONG = 40.0      # _hue: a backdrop is a colour when its channels lie at least this far apart (levels) ...
+HUE_LIGHT = (0.7, 1.6)  # ... the same colour in a glow or a shadow is this many times as strong ...
+HUE_WHITE = (-8.0, 40.0)  # ... with this much white light (levels) on top ...
+HUE_OFF = 6.0          # ... and at most this far from both together (up to twice that when the backdrop itself is noisier)
+HUE_WEAK = 0.4         # beside such pixels it is still backdrop down to this strength (a gap a few pixels wide is all mixed edges) ...
+HUE_WEAK_WHITE = 80.0  # ... and with up to this much white light
+HUE_MOST = 0.6         # more than this share of the figure is not a leftover: the figure wears the backdrop's colour
 KINDS = ("open backdrop", "closed gaps", "rim", "shadow", "compression noise", "specks")
 
 
@@ -237,6 +248,39 @@ def _pieces(m, least):
     return ok[lab], int(ok.sum())
 
 
+def _hue(c, fig, B, tall):
+    """(the figure without what is left of a strongly coloured backdrop because it is lighter or darker than the rest: a glow, a shadow, a
+    gap; the pixels of that hue; how many pixels went). A pixel is c = k B + white: the backdrop's colour k times as strong with white light on
+    top. Only what hangs together with the backdrop goes, or a closed gap that is all of that hue."""
+    none = np.zeros_like(fig)
+    if not fig.any() or float(np.median(B.max(axis=2) - B.min(axis=2))) < HUE_STRONG:
+        return fig, none, 0
+    b0, c0 = B - B.mean(axis=2, keepdims=True), c - c.mean(axis=2, keepdims=True)      # (without white: least squares for k)
+    k = (c0 * b0).sum(axis=2) / np.maximum((b0 * b0).sum(axis=2), 1.0)
+    white = c.mean(axis=2) - k * B.mean(axis=2)
+    off = np.abs(c0 - k[..., None] * b0).mean(axis=2)
+    out = ~I.dilate(fig, 1)
+    sure = I.erode(out, 3)
+    most = max(HUE_OFF, 1.5 * float(np.percentile(off[sure], 99))) if sure.sum() > 200 else HUE_OFF
+    weak = (k >= HUE_WEAK) & (k <= HUE_LIGHT[1]) & (white >= HUE_WHITE[0]) & (white <= HUE_WEAK_WHITE) & (off <= min(most, 2.0 * HUE_OFF))
+    hue = weak & (k >= HUE_LIGHT[0]) & (white <= HUE_WHITE[1])
+    lab, n = I.label(weak | out, 4)
+    joined = np.zeros(n + 1, dtype=bool)
+    joined[np.unique(lab[out])] = True
+    # a closed gap: enough of it in all, and a part of it plainly the backdrop
+    joined |= (np.bincount(lab.reshape(-1), minlength=n + 1) >= max(24.0, 0.5 * PIECE * tall * tall)) \
+        & (np.bincount(lab[hue], minlength=n + 1) >= max(6.0, 0.1 * PIECE * tall * tall))
+    joined[0] = False
+    new = fig & ~joined[lab]
+    if (fig & ~new).sum() > HUE_MOST * fig.sum():
+        return fig, none, 0
+    fl, m = I.label(new, 8)                     # crumbs the cut leaves (mixed pixels round a gap) go with it
+    keep = np.bincount(fl.reshape(-1), minlength=m + 1) >= max(12.0, 2e-4 * tall * tall)
+    keep[0] = False
+    new = keep[fl]
+    return new, hue, int((fig & ~new).sum())
+
+
 def refine(rgb: np.ndarray, alpha: np.ndarray, box=None, passes: int = PASSES, least: float = 0.5):
     """One figure cut again, in passes. rgb (H, W, 3): the whole picture as it came; alpha (h, w): the first cut-out, of the box
     (x, y, w, h) (the whole picture when None). least: the figure may not shrink below this share of the first cut-out (then the
@@ -279,6 +323,9 @@ def refine(rgb: np.ndarray, alpha: np.ndarray, box=None, passes: int = PASSES, l
     if last is None:
         return None
     like, B, spread = last
+    fig, hue, lost = _hue(c, fig, B, tall)
+    if lost:
+        like = like | hue
     a, c2 = _edge(fig, c, B)
     a = np.where(I.dilate(fig, 1), a, 0.0)
     a[a < 0.05] = 0.0
@@ -287,6 +334,7 @@ def refine(rgb: np.ndarray, alpha: np.ndarray, box=None, passes: int = PASSES, l
     rep = {"how": "measured", "spread": round(spread, 2), "passes": done, "left_pixels": left, "left_spots": ns,
            "left_share": round(left / float(max(1, int((a > 0.5).sum()))), 5)}
     rep["stopped_at_limit"] = bool(limit)
+    rep["hue_removed"] = lost
     if limit:                               # what the next pass would find is taken to be as much as the last one found
         rep["left_share"] = max(rep["left_share"], round(done[-1]["removed_total"] / float(max(1, int((a > 0.5).sum()))), 5))
     rep["clean"] = rep["left_share"] <= LEFT and not limit
@@ -308,6 +356,8 @@ def describe(rep: dict | None) -> str:
             continue
         what = ", ".join("%s %d" % (k, v) for k, v in p["removed"].items()) or "nothing"
         parts.append("pass %d removed %s%s" % (n, what, (", put back %d of the figure" % p["put_back"]) if p["put_back"] else ""))
+    if rep.get("hue_removed"):
+        parts.append("%d more by the backdrop's hue, lighter or darker" % rep["hue_removed"])
     end = ("no backdrop left" if rep["clean"] else
            "BACKDROP MAY BE LEFT: the last pass allowed was still finding some" if rep.get("stopped_at_limit") else
            "BACKDROP MAY BE LEFT: %d pixels of its colour in %d spots (or the figure's own colour)" % (rep["left_pixels"], rep["left_spots"]))

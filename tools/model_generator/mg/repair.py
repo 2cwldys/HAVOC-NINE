@@ -165,31 +165,36 @@ def _rule(target, gain_key, allow: dict, why_fmt=None):
     return rule
 
 
-ARM_WEBS = 12           # the most webs the arms' cut may bring when it is what gives the arms their bones
+ARM_WEBS = 12           # the most webs a step wanted for its own sake may bring
+ARM_FREE = {"deform": 0.35, "look": 0.15}       # what freeing stuck arms may cost: the later steps mend bends and webs, none can free an arm
 
 
 def _arms_rule(allow: dict):
     """The keep rule of the arms' cut: the webs fall; or, where the arms are stuck to the body (not all of the limbs' bones carry points:
-    an arm that hangs on the chest has no webs and hardly deforms, it just never moves), the cut gives them their bones and brings few
-    webs."""
+    an arm that hangs on the chest has no webs and hardly deforms, it just never moves), the cut gives them their bones."""
     falls = _rule("webs", "webs", allow)
 
     def rule(c, s):
         ok, why = falls(c, s)
-        if ok or s.scores["coverage"] >= LIMB_BONES or c.scores["webs"] > s.scores["webs"] + ARM_WEBS:
+        if ok or c.scores["coverage"] <= s.scores["coverage"]:
             return ok, why
-        ok, why = _rule("webs", "webs", allow)(c, _with(s, webs=c.scores["webs"] + 1))
+        ok, why = _rule("webs", "webs", ARM_FREE)(c, _with(s, webs=c.scores["webs"] + 1))
         return ok, why.replace("webs %d against %d" % (c.scores["webs"], c.scores["webs"] + 1), "webs %d against %d" % (
             c.scores["webs"], s.scores["webs"])) + ", limb bones with points %d against %d: the arms were stuck to the body" % (
             c.scores["coverage"], s.scores["coverage"])
     return rule
 
 
-def _unless_worse(c, s):
+HUNG_COST = 1.15        # of the deformation: what is hung on the head stretches the one seam to the body more and no longer smears; the sweep after
+#                         this step settles that seam, and the finished model's own checks stay as they are
+
+
+def _unless_worse(c, s, cost=1.08):
     """For what is wanted for its own sake, since no score here sees it (a tank is no hump as wide as the back, an arm no board as deep as
     the chest): kept unless it costs the look, the bend, webs or a hole."""
     a, b, d0, d1 = s.scores["look"]["score"], c.scores["look"]["score"], s.scores["deform"]["score"], c.scores["deform"]["score"]
-    ok = b <= a * 1.05 and d1 <= d0 * 1.08 and c.scores["webs"] <= s.scores["webs"] + ARM_WEBS and c.scores["holes"] <= s.scores["holes"] \
+    # (webs are counted because they stretch: where the stretch itself is no worse, their number says nothing)
+    ok = b <= a * 1.05 and d1 <= d0 * cost and (d1 <= d0 or c.scores["webs"] <= s.scores["webs"] + ARM_WEBS) and c.scores["holes"] <= s.scores["holes"] \
         and c.scores["coverage"] >= s.scores["coverage"]
     return ok, "look %.4g against %.4g, deformation %.4g against %.4g, webs %d against %d" % (b, a, d1, d0, c.scores["webs"], s.scores["webs"])
 
@@ -308,6 +313,10 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
             judge("the thing on the back as wide as the back picture shows it", remade(s0, F),
                   _unless_worse, "%d voxels" % n)
         if seams:
+            from mg import shape as SH
+            F, n = SH.shoulder_quarters(st.carved, views, log)
+            if n:
+                judge("the shoulders' square corners rounded", remade(st, F), _unless_worse, "%d voxels" % n)
             # hands: built ones wherever the pictures show a human hand. A rule, not a try: the outlines cannot give a hand's shape,
             # and no score here sees a split or flat hand
             from mg import hand as HD
@@ -347,9 +356,9 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
         if info:
             judge("arms rebuilt as limbs along the skeleton", remade(st, F), _rule("webs", "webs", {"deform": 0.05, "look": 0.15}),
                   ", ".join("%s %d voxels" % (k, v[0]) for k, v in info.items()))
-    # more cutting round the arms only while too many webs are left: once the seam has freed them it costs more than it gives
-    from mg import checks as CK
-    joined = st.scores["webs"] > (CK.WEBS if seams else 0)
+    # more cutting round the arms only where no seam has freed them: after it these cuts went through the shoulders and the thighs, and the few
+    # triangles left between an armpit and the body are the sweep's work
+    joined = not seams and st.scores["webs"] > 0
     rings = False
     if st.labels is not None and joined:
         F, n = BD.arm_rings(st.carved, st.bound.skel, st.bound, st.made, views, st.labels, log)
@@ -458,6 +467,13 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
         c.made = M.repaint(m2, views, log=lambda m: None)
         c.scores["look"] = M.look(c.made)
         judge("the arms and the body painted each from its own outline", c, _rule("look", "look", {}))
+
+    c = st.copy()
+    c.recipe["hung"] = True
+    c = evaluate(c, look=False, shape=False)
+    if (c.bound.bone != st.bound.bone).any():
+        judge("what hangs on the head (a mask's lower half, a hose) goes with the head", c, lambda c, s: _unless_worse(c, s, HUNG_COST),
+              "%d points" % int((c.bound.bone != st.bound.bone).sum()))
 
     st = clean_backdrop(st, views, tried, log)
 

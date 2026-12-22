@@ -76,6 +76,7 @@ class Window:
         self.v_game = tk.StringVar()
         self.v_polish = tk.StringVar(value="0")
         self.v_focus = tk.StringVar()
+        self.v_agent = tk.BooleanVar(value=False)
         self.v_part = tk.StringVar()
         self.v_brush = tk.IntVar(value=8)
         self.v_view = tk.StringVar()
@@ -158,6 +159,15 @@ class Window:
 
         self._section(left, "3  MAKE")
         ttk.Button(left, text="MAKE THE PLAYERMODEL", style="Accent.TButton", command=self.make).pack(fill="x")
+        row = ttk.Frame(left)
+        row.pack(fill="x", pady=(3, 0))
+        ttk.Button(row, text="Repair it again", command=self.repair).pack(side="left")
+        from mg import agent
+        why = agent.status()
+        self.cb_agent = ttk.Checkbutton(row, text="the small AI helper chooses the repairs", variable=self.v_agent, state="disabled" if why else "normal")
+        self.cb_agent.pack(side="left", padx=6)
+        if why:
+            ttk.Label(left, text="Helper: " + why + ". Everything works without it.", style="Muted.TLabel", wraplength=360).pack(anchor="w")
         self.lbl_checks = tk.Label(left, text="", bg=BG, fg=MUTED, wraplength=360, justify="left", anchor="w")
         self.lbl_checks.pack(fill="x", pady=2)
         self.lbl_back = tk.Label(left, text="", bg=BG, fg=MUTED, wraplength=360, justify="left", anchor="w")
@@ -214,11 +224,11 @@ class Window:
         return a
 
     # ---- jobs ---------------------------------------------------------------------------------------------------------
-    def run_job(self, args, done):
+    def run_job(self, args, done, pictures=True):
         if self.job is not None:
             messagebox.showinfo(TITLE, "A job is running; wait for it to finish.")
             return
-        if not self.pictures:
+        if pictures and not self.pictures:
             messagebox.showinfo(TITLE, "Add the pictures first (1).")
             return
         os.makedirs(self.folder(), exist_ok=True)
@@ -315,6 +325,8 @@ class Window:
             pass
         if self.v_focus.get().strip():
             args += ["--focus", self.v_focus.get().strip()]
+        if self.v_agent.get():
+            args += ["--agent"]
         self.status.set("Making the playermodel ... (a few minutes)")
         self.lbl_checks.config(text="", fg=MUTED)
         self.lbl_back.config(text="", fg=MUTED)
@@ -327,9 +339,22 @@ class Window:
         back = ([l for l in lines if l.startswith("backdrop:")] or [""])[-1]
         guess = ([l for l in lines if l.startswith("guessed:")] or [""])[-1]
         self.lbl_back.config(text=back + ("\n" + guess if guess else ""), fg=BAD if "LEFT" in back or "NOT CHECKED" in back else MUTED if guess else GOOD)
-        loop = next((l for l in lines if l.startswith(("STILL BROKEN", "STILL UNKNOWN"))), "")
-        self.status.set("The make failed or a check failed (see the log)." if code else (loop + " (the places: see the log)")[:200] if loop else "Made.")
+        self._told(code, lines, "Made.")
         self.show_model("sides")
+
+    def _told(self, code, lines, good):
+        """The job's end in the status line: 0 good, 3 the model is there but something is still broken, anything else a failure."""
+        loop = next((l for l in reversed(lines) if l.startswith(("STILL BROKEN", "STILL UNKNOWN", "SMAK's test:"))), "")
+        self.status.set(good if code == 0 else (loop + " (the places: see the log)")[:200] if code == 3 else "It failed, or a check failed (see the log).")
+
+    def repair(self):
+        p = os.path.join(self.folder(), self.name() + ".mdl")
+        if not os.path.isfile(p):
+            messagebox.showinfo(TITLE, "Make the model first (3).")
+            return
+        self.status.set("Testing and repairing ... (a few minutes)")
+        self.run_job(["repair", p] + (["--agent"] if self.v_agent.get() else []),
+                     lambda code, lines: (self._told(code, lines, "Nothing is broken."), self.show_model("sides")), pictures=False)
 
     # ---- 4 ------------------------------------------------------------------------------------------------------------
     def show_model(self, which):
