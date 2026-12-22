@@ -116,8 +116,8 @@
  5. PLAYER MODELS
 --------------------------------------------------------------------------------
 
-  hf_officer and hf_cyberofficer player models
-      Englishbob
+  hf_officer, hf_cyberofficer, hf_gasofficer and hf_lieutenant player models
+      EnglishBob/IcE
 
   MSR_Recon model
       Kron AKA Public Enemy
