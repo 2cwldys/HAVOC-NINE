@@ -53,6 +53,7 @@ new g_win[3];
 #define DC_OTHER 7
 #define DC_KINDS 8
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
+new g_resp[3], g_respbad[3], g_age[130];   // respawns, those whose body overlapped something solid two seconds later, and each one's seconds alive
 new g_burn[3][2], g_low[3], Float:g_thp[3], Float:g_bhp[ST_MAX_BUILDINGS + 1];   // seconds a side's truck and its barracks were losing health, the truck's lowest percent
 new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
@@ -502,7 +503,7 @@ match_reset()
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
-		g_burn[s][0] = g_burn[s][1] = 0;
+		g_burn[s][0] = g_burn[s][1] = g_resp[s] = g_respbad[s] = 0;
 		g_low[s] = 100;
 		g_thp[s] = 0.0;
 		g_flips[s] = g_freed[s] = g_mines[s][0] = g_mines[s][1] = g_mkills[s] = 0;
@@ -619,6 +620,37 @@ play_count()
 			say_all("zone %d: side %d -> %d", z, was, owner);
 		}
 		g_zwas[z] = owner;
+	}
+	// two seconds after a respawn: does the body stand free
+	for (new id = 1; id <= get_maxplayers() && id < sizeof g_age; id++)
+	{
+		if (id == g_ump[1] || id == g_ump[2] || !is_user_alive(id) || !tsm_in_play(id))
+		{
+			g_age[id] = 0;
+			continue;
+		}
+		new s = st_side(id);
+		if (++g_age[id] != 2 || s < 1 || s > 2 || st_vehicle_seat(id))
+		{
+			continue;
+		}
+		g_resp[s]++;
+		new Float:o[3], Float:low[3], Float:high[3], tr = create_tr2();
+		pev(id, pev_origin, o);
+		pev(id, pev_mins, low);
+		pev(id, pev_maxs, high);
+		engfunc(EngFunc_TraceHull, o, o, DONT_IGNORE_MONSTERS, high[2] - low[2] < 60.0 ? HULL_HEAD : HULL_HUMAN, id, tr);
+		if (get_tr2(tr, TR_StartSolid) || get_tr2(tr, TR_AllSolid))
+		{
+			new hit = get_tr2(tr, TR_pHit), cls[24];
+			if (hit > 0 && pev_valid(hit))
+			{
+				pev(hit, pev_classname, cls, charsmax(cls));
+			}
+			g_respbad[s]++;
+			say_all("respawn: %d of side %d stands in something (%d %s) at %.0f %.0f %.0f", id, s, hit, cls, o[0], o[1], o[2]);
+		}
+		free_tr2(tr);
 	}
 	// the demolition charges that lie there now and did not a second ago
 	new c = 0, Float:now = get_gametime();
@@ -760,6 +792,7 @@ public st_match_won(winner, reasons)
 		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, mutants %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
 			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_MUTANT], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
 		say_all("SUMMARY side %d: its truck was losing health for %d s (%d%% at the least), its barracks for %d s", s, g_burn[s][0], g_low[s], g_burn[s][1]);
+		say_all("SUMMARY side %d: respawns %d, standing in something two seconds later %d", s, g_resp[s], g_respbad[s]);
 		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d; enemy buildings that fell as one went off %d", s, g_mines[s][0], g_mines[s][1], g_mkills[s]);
 	}
 	go(TT_OVER);
