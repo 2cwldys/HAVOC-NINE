@@ -40,7 +40,8 @@
 // list where the menu reads it, and avatarFeed fetches each player's picture for the engine. warmFeed fetches the
 // files a join is about to read, so the join does not hold the page still while each one comes.
 //
-// Kept in this browser (localStorage): the player's config.cfg without its id lines (withoutIds),
+// Kept in this browser (localStorage): the player's config.cfg without its id lines (withoutIds), the server browser's favourite and
+// recent servers,
 // the engine's .xash_id and, when no account is signed in, a random H9 client id. A signed-in page
 // hands over the account's player id (window.h9webAccount.playerId) at every start, which becomes
 // cl_h9_userid instead; it is never kept here. The page talks to nothing but this site and its relay.
@@ -53,6 +54,9 @@
     gamedir: "ts", args: [], commands: [], fonts: [], relay: "relay", master: "192.0.2.1:27010", servers: [],
   };
   const KEY = { config: "h9web.config", xashId: "h9web.xash_id", userId: "h9web.userid", defaults: "h9web.defaults" };
+  // the server browser's own lists, files the menu writes beside config.cfg: kept as config.cfg is (saveConfig, playerFiles)
+  const LISTS = ["favorite_servers.lst", "history_servers.lst"];
+  const LIST_MAX = 65536; // characters; a longer one is not kept
   // the stock name and model changed from Sprayer and gordon to Proletarian and proletarian (2026-11-05); see playerFiles
   const DEFAULTS_NOW = "name-model-2026-11-05";
   const $ = (id) => document.getElementById(id);
@@ -399,6 +403,10 @@
     }
     store.set(KEY.defaults, DEFAULTS_NOW);
     if (cfg) own.set(gd + "/config.cfg", withoutIds(cfg));
+    for (const name of LISTS) {
+      const list = store.get("h9web." + name);
+      if (list) own.set(gd + "/" + name, list);
+    }
     const xid = store.get(KEY.xashId);
     if (/^[0-9A-Fa-f]{16}$/.test(xid || "")) own.set(gd + "/.xash_id", xid);
     return own;
@@ -522,6 +530,13 @@
         configKept = text;
       }
     } catch (e) { /* not written yet */ }
+    for (const name of LISTS) {
+      let list = "";
+      try {
+        list = mod.FS.readFile("/" + settings.gamedir + "/" + name, { encoding: "utf8" });
+      } catch (e) { /* none: the menu deletes a list with its last server */ }
+      if (list.length <= LIST_MAX && list !== (store.get("h9web." + name) || "")) store.set("h9web." + name, list);
+    }
     if (ask) command("host_writeconfig");
   }
 
