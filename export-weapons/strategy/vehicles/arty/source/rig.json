@@ -1028,5 +1028,111 @@
    "bone": "root",
    "zone": "turret"
   }
+ },
+ "crew_points": {
+  "grips": [],
+  "wheels": [
+   {
+    "name": "driver",
+    "bone": "hull",
+    "at": [
+     116,
+     24,
+     74
+    ],
+    "normal": [
+     -0.8,
+     0,
+     0.6
+    ],
+    "radius": 8.0,
+    "modelled": false,
+    "local": [
+     116.0,
+     24.0,
+     34.0
+    ]
+   }
+  ],
+  "seats": [
+   {
+    "name": "driver",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     96,
+     24,
+     62
+    ],
+    "eye": [
+     102,
+     24,
+     93
+    ],
+    "foot": [
+     120,
+     24,
+     44
+    ],
+    "face": 0,
+    "hidden": true,
+    "local": {
+     "hip": [
+      96.0,
+      24.0,
+      22.0
+     ],
+     "eye": [
+      102.0,
+      24.0,
+      53.0
+     ],
+     "foot": [
+      120.0,
+      24.0,
+      4.0
+     ]
+    }
+   },
+   {
+    "name": "gunner",
+    "bone": "turret",
+    "pose": "stand",
+    "hip": [
+     -58,
+     25,
+     99
+    ],
+    "eye": [
+     -55,
+     25,
+     131
+    ],
+    "foot": [
+     -58,
+     25,
+     67
+    ],
+    "face": 0,
+    "hidden": false,
+    "local": {
+     "hip": [
+      2.0,
+      25.0,
+      19.0
+     ],
+     "eye": [
+      5.0,
+      25.0,
+      51.0
+     ],
+     "foot": [
+      2.0,
+      25.0,
+      -13.0
+     ]
+    }
+   }
+  ]
  }
 }

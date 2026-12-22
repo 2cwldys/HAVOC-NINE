@@ -63,7 +63,7 @@ THE TRACKS OFF (2026-12-21; built into new\, not installed yet: the owner sees n
 ---------------------------------------------------------------------------------------------------------
   body = 1 x left + 2 x right        0 whole (as it always was, texel for texel), 1 the left track off, 2 the right, 3 both
   A side whose track is off shows its bare road wheels, the sprocket's teeth, a run of links caught over the sprocket and hanging, a
-  short one slipped over the idler (build\tracks.mjs; 378 triangles a side). They wear the band's picture as st_tank_trackoff.bmp, so
+  short one slipped over the idler (build\tracks.mjs; 384 triangles a side). They wear the band's picture as st_tank_trackoff.bmp, so
   the tread's phases do not move them; burnt, they are burnt. Every skin works with every body. Later body groups (a crew) go after
   these two: from 4 on.
   The wheels then stand 3.5 units above the ground: lean the entity 1.6 degrees to that side and 1.75 down (both off: 3.5 down).

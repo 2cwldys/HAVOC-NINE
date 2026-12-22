@@ -688,5 +688,234 @@
    "bone": "root",
    "zone": "crate"
   }
+ },
+ "crew_points": {
+  "grips": [
+   {
+    "name": "mg_left",
+    "bone": "gun",
+    "at": [
+     64.4,
+     3.4,
+     134.2
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 1.0,
+    "length": 6.0,
+    "modelled": false,
+    "local": [
+     -9.6,
+     3.4,
+     0.2
+    ]
+   },
+   {
+    "name": "mg_right",
+    "bone": "gun",
+    "at": [
+     64.4,
+     -3.4,
+     134.2
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 1.0,
+    "length": 6.0,
+    "modelled": false,
+    "local": [
+     -9.6,
+     -3.4,
+     0.2
+    ]
+   }
+  ],
+  "wheels": [
+   {
+    "name": "driver",
+    "bone": "hull",
+    "at": [
+     88,
+     26,
+     80
+    ],
+    "normal": [
+     -0.8,
+     0,
+     0.6
+    ],
+    "radius": 8.5,
+    "modelled": false,
+    "local": [
+     88.0,
+     26.0,
+     40.0
+    ]
+   }
+  ],
+  "seats": [
+   {
+    "name": "driver",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     70,
+     26,
+     64
+    ],
+    "eye": [
+     76,
+     26,
+     95
+    ],
+    "foot": [
+     94,
+     26,
+     46
+    ],
+    "face": 0,
+    "hidden": true,
+    "local": {
+     "hip": [
+      70.0,
+      26.0,
+      24.0
+     ],
+     "eye": [
+      76.0,
+      26.0,
+      55.0
+     ],
+     "foot": [
+      94.0,
+      26.0,
+      6.0
+     ]
+    }
+   },
+   {
+    "name": "gunner",
+    "bone": "turret",
+    "pose": "stand",
+    "hip": [
+     57,
+     0,
+     113
+    ],
+    "eye": [
+     60,
+     0,
+     141
+    ],
+    "foot": [
+     57,
+     0,
+     77
+    ],
+    "face": 0,
+    "hidden": false,
+    "local": {
+     "hip": [
+      -13.0,
+      0.0,
+      -5.0
+     ],
+     "eye": [
+      -10.0,
+      0.0,
+      23.0
+     ],
+     "foot": [
+      -13.0,
+      0.0,
+      -41.0
+     ]
+    }
+   },
+   {
+    "name": "passenger_1",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     70,
+     -26,
+     64
+    ],
+    "eye": [
+     76,
+     -26,
+     95
+    ],
+    "foot": [
+     94,
+     -26,
+     46
+    ],
+    "face": 0,
+    "hidden": true,
+    "local": {
+     "hip": [
+      70.0,
+      -26.0,
+      24.0
+     ],
+     "eye": [
+      76.0,
+      -26.0,
+      55.0
+     ],
+     "foot": [
+      94.0,
+      -26.0,
+      6.0
+     ]
+    }
+   },
+   {
+    "name": "passenger_2",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     20,
+     -30,
+     54
+    ],
+    "eye": [
+     24,
+     -30,
+     85
+    ],
+    "foot": [
+     45,
+     -30,
+     50
+    ],
+    "face": 0,
+    "hidden": false,
+    "local": {
+     "hip": [
+      20.0,
+      -30.0,
+      14.0
+     ],
+     "eye": [
+      24.0,
+      -30.0,
+      45.0
+     ],
+     "foot": [
+      45.0,
+      -30.0,
+      10.0
+     ]
+    }
+   }
+  ]
  }
 }

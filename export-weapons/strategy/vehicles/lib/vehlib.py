@@ -23,6 +23,7 @@
 import bpy, bmesh, math, json, os, sys, struct, zlib
 import numpy as np
 from mathutils import Vector
+import crew
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def opt(name, default):
@@ -802,6 +803,7 @@ def main(v, script_dir):
     size, tris = measure(objs, lambda name: name in rig.get("wreck_only", []))
     rig.update({"size": size, "triangles": tris, "atlas": v.ATLAS, "name": v.NAME,
                 "parts": {o.name: {"bone": o["bone"], "zone": o["zone"]} for o in objs}})
+    crew.add(rig, v.NAME)            # where the crew's hands and bodies go (crew.py)
     print(f"{v.NAME}: {len(objs)} parts, {tris} triangles, {size}")
     s = Surface(objs, v.ATLAS)
     print(f"atlas: {s.filled.mean() * 100:.1f}% of the texels used")

@@ -797,5 +797,173 @@
    "bone": "turret",
    "zone": "scrap"
   }
+ },
+ "crew_points": {
+  "grips": [
+   {
+    "name": "commander_mg_left",
+    "bone": "turret",
+    "at": [
+     -46.6,
+     31.8,
+     107.2
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 1.0,
+    "length": 6.0,
+    "modelled": false,
+    "local": [
+     -26.6,
+     31.8,
+     45.2
+    ]
+   },
+   {
+    "name": "commander_mg_right",
+    "bone": "turret",
+    "at": [
+     -46.6,
+     26.2,
+     107.2
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 1.0,
+    "length": 6.0,
+    "modelled": false,
+    "local": [
+     -26.6,
+     26.2,
+     45.2
+    ]
+   }
+  ],
+  "wheels": [],
+  "seats": [
+   {
+    "name": "driver",
+    "bone": "hull",
+    "pose": "sit",
+    "hip": [
+     84,
+     22,
+     34
+    ],
+    "eye": [
+     90,
+     22,
+     62
+    ],
+    "foot": [
+     108,
+     22,
+     16
+    ],
+    "face": 0,
+    "hidden": true,
+    "local": {
+     "hip": [
+      84.0,
+      22.0,
+      4.0
+     ],
+     "eye": [
+      90.0,
+      22.0,
+      32.0
+     ],
+     "foot": [
+      108.0,
+      22.0,
+      -14.0
+     ]
+    }
+   },
+   {
+    "name": "commander",
+    "bone": "turret",
+    "pose": "stand",
+    "hip": [
+     -55,
+     26,
+     82
+    ],
+    "eye": [
+     -52,
+     26,
+     113
+    ],
+    "foot": [
+     -55,
+     26,
+     49
+    ],
+    "face": 0,
+    "hidden": false,
+    "local": {
+     "hip": [
+      -35.0,
+      26.0,
+      20.0
+     ],
+     "eye": [
+      -32.0,
+      26.0,
+      51.0
+     ],
+     "foot": [
+      -35.0,
+      26.0,
+      -13.0
+     ]
+    }
+   },
+   {
+    "name": "gunner",
+    "bone": "turret",
+    "pose": "sit",
+    "hip": [
+     -22,
+     -24,
+     52
+    ],
+    "eye": [
+     -16,
+     -24,
+     83
+    ],
+    "foot": [
+     2,
+     -24,
+     36
+    ],
+    "face": 0,
+    "hidden": true,
+    "local": {
+     "hip": [
+      -2.0,
+      -24.0,
+      -10.0
+     ],
+     "eye": [
+      4.0,
+      -24.0,
+      21.0
+     ],
+     "foot": [
+      22.0,
+      -24.0,
+      -26.0
+     ]
+    }
+   }
+  ]
  }
 }
