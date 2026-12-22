@@ -145,6 +145,7 @@ about the first kind:
 | 96 | `mainui-h9-webupdate.patch` | `menus/Configuration.cpp` (`CMenuOptions::_Init`) | Options has no Update row in the browser build, which is always the site's current one; the desktop keeps it. After `mainui-h9-windows.patch` |
 | 100 | `engine-h9-menupreview.patch` | `ref/gl/gl_fbo.c` (`GL_BindInsetTarget` new, `GL_BindScreenTarget`), `ref/gl/gl_rmain.c` (`R_SetupGL`), `ref/gl/gl_local.h` | the player models' 3D preview in Customize is drawn over the menu. A view without the world was drawn into the scene's target, and the whole target, black but for the model, was copied over the menu. After `engine-h9-newrenderer.patch` |
 | 101 | `engine-h9-goggles.patch` | `ref/gl/gl_newrender.c` (`nr_studio_words`) | with `h9_newrenderer 1` a skin named goggles is cloth, goggles_frame plastic and soft_arms cloth: goggles.bmp is the Recon's whole mask, which shone like a visor. The lens is goggles_glass.bmp, glass by its own word |
+| 102 | `engine-h9-outs.patch` | `engine/server/sv_filter.c` (`SV_H9NoteOut`, `SV_H9PutOut` new, `SV_BanID_f`, `SV_AddIP_f`, `SV_InitIDFilter`), `sv_client.c` (`SV_KickPlayer`), `server.h`, `engine/common/net_h9p2p.c` (`H9P_NewGuest`) | `_h9sv_outs`: who was kicked or banned and until when, for the server's plugins, a kick written before the game hears of the drop. Server only, read only, no address and no id in it. And a guest of havoc9.org's relay is 127.100.x.y:port, the 32 bits of x.y and the port being the number of their flow, so that ARP_H9Central names who was put out by the way they came. After `engine-h9-banid.patch` (row 105) |
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
@@ -3546,6 +3547,13 @@ through restarts. A temporary ban is not written and ends with the server, as be
 engine: each line "banid 0 <whole id>" is a ban again; lines with any other id (STEAM_..., a part of an id) do nothing, as before, and are
 counted in the console. A ban by a whole id (28 characters or more) holds for every connection with that id, also when several have it at
 the same time, and all of them are named as banned; only a shorter piece that fits two players is refused. listip.cfg (bans by address) is still not read by the engine after a restart; nothing about it was changed.
+
+### 2026-12-22 -- engine-h9-outs.patch: a plugin can tell a kick from somebody who left (new)
+
+What changed: see row 102. It stands after engine-h9-banid.patch in the chain.
+
+Why: a browser player in a friend's own game must not come straight back after a kick or a ban, and a plugin could not tell a kick from
+somebody who left.
 
 ### 2026-12-22 -- engine-h9-farcull.patch: no ghost of the last picture in the sky past the haze
 
