@@ -1878,9 +1878,9 @@ guesses.
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
     st_satchel (3 s). The kill feed says "Satchel". Own side's: only with st_vehicle_ff 1.
   * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 400 a rocket, 8 s to reload, filled for 40, no lock-on.
-    Needs mp.dll's part and is offered only when mp.dll registers the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" (1: that
+    Needs mp.dll's part and is offered only when mp.dll registers the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" (1: gives that
     player's launcher holds one rocket and st_rocket_light_spare, one a pull, st_rocket_light_damage and _reload, never dropped;
-    1 again fills it), the kill feed name "Light Rocket"; client.dll the same clip, name and icon.
+    1 again fills it), the kill feed name "Light Rocket"; client.dll the same clip, name and icon. Not beside a Barrett (same rounds).
   * Not yet: the satchel as a held weapon, bots using either or running from a satchel on foot.
 
 9. THE ORBITAL LANCE (laser barrage)
