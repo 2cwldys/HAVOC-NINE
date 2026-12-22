@@ -21,6 +21,19 @@ stock bool:St_IsEnemy(side, other)
 	return other >= 1 && other <= ST_SIDES && other != side;
 }
 
+/// Whether n is one of the sides that fight (not 0, nobody, nor 99, the neutral defenders).
+stock bool:St_IsSide(n)
+{
+	return n >= 1 && n <= ST_SIDES;
+}
+
+/// Whether side is a side and other one that fights it: for two sides, what "other == 3 - side" asked. St_IsEnemy also answers yes
+/// for a side that is nobody's (0): use that one only where side is known to be a side.
+stock bool:St_IsFoe(side, other)
+{
+	return St_IsSide(side) && St_IsEnemy(side, other);
+}
+
 /// A side's (1 or 2) name in out.
 stock st_side_name(side, out[], len)
 {
