@@ -518,6 +518,7 @@ forward st_rearmed(id);
 #define ST_BLD_HELIPAD      8
 #define ST_BLD_MG_TOWER     9
 #define ST_BLD_ROCKET_TOWER 10
+#define ST_BLD_SUPPLYDEPOT  13   // 11 and 12 are the sentry and the pad, below
 
 #if !defined ST_CORE
 
@@ -1070,6 +1071,9 @@ native st_supply_price(veh_type);                                // supplies an 
 native st_supply_check(side, ent);                               // the stock at a building (home: the home stock); -1 off
 native st_supply_take(side, ent, amount);                        // 1 taken from it
 native st_supply_give(side, ent, amount);                        // put back (a refunded order)
+/** st_supply: the Supply Depot a barracks, factory or helipad of the side draws from first (place numbers, as st_supply_place) and
+ *  what it holds. 0 none in reach (or a place inside the home base, or off). A depot itself is a place of kind ST_BLD_SUPPLYDEPOT. */
+native st_supply_from(place, &depot, &amount);
 
 forward st_supply_delivered(side, place, amount);
 forward st_supply_truck_lost(side, ent, to, load);

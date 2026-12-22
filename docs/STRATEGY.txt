@@ -704,11 +704,12 @@ guesses.
   17  Cage Armour             Cage plates (8.9.11)                                          250    60  3
   18  Mines                   The Combat Engineer's anti-tank mines (8.14)                  400    90  4
   19  Anti-Air                The rocket launcher's lock on helicopters (8.15)              400    90  3
+  20  Logistics Management    The Supply Depot (8.19); offered only while st_supply is 1    500    60  --
 
   * Each of 7 to 10 and 14 to 19 has a cvar (st_tech_arty, _walker, _heli, _gunship, _shield, _smoke, _reactive, _cage, _mines, _aa).
     At 0 the Lab does not offer it and the designer and the Build tab do not show what only it opens. Rotor Flight and Gunship
     Armament are 0 until the Helipad stands; Anti-Air is not offered while both are.
-  * The whole tree costs 11,350 credits. That is about 15 minutes of a typical side's spare income (4.5),
+  * The whole tree costs 11,850 credits. That is about 15 minutes of a typical side's spare income (4.5),
     but in practice 25 minutes or more, because buildings, vehicles and lost refineries compete for the
     same credits. A side has to choose an order: armour, air or infantry.
   * Rough timing (the sums are in 4.5): with 1,500 starting credits and a typical opening (the start
@@ -979,7 +980,7 @@ guesses.
     still comes at about minute 9 to 11. The most a full heavy tank can cost is about 1,500 (Performance
     engine, cannon, missile launcher, MG, 8/6/4 plates), about 2.4 minutes of a typical side's spare
     income (+637 a minute, 4.5). The vehicle caps, not the prices, stay the real limit on armour.
-  * The whole research tree costs 11,350 credits: about 18 minutes of typical spare income.
+  * The whole research tree costs 11,850 credits: about 18 minutes of typical spare income.
 
 8.9.8 The design library (SETTLED: the commander still buys)
   * Each side has a LIBRARY: the stock designs, which cannot be deleted, plus up to st_design_max (16)
@@ -1848,11 +1849,17 @@ guesses.
     most st_supply_truck_max 3 in all; st_supply_buytruck, or "Another supply truck" on a factory). Standing at home it loads,
     standing within 500 of an own place it unloads, st_supply_load_rate (10) a second, up to st_supply_truck_cap (60). Its load
     level 0 to 3 is set on the entity (pev fuser4) for the model.
+  * THE SUPPLY DEPOT (building "Supply Depot", not the Repair Depot; research Logistics Management; not yet seen in a game): 300
+    credits, 2000 health, 40 s, 3 a side (st_cost supplydepot), placed by the commander. It holds st_supply_depot_cap (200) and is
+    empty when new. Every barracks, factory and helipad of the side within st_supply_depot_reach (1500) draws from it first (the
+    nearest that has any), then from its own stock. Trucks unload and load at it as at any place; the soldier drivers fill depots
+    first. One inside the home base keeps no stock: it raises the home cap by 200. Destroyed, what it held is lost. Without it a
+    truck unloads straight at a building, as before. Its model is a stand-in until models\h9\strategy\st_supplydepot.mdl is there.
   * ORDERS: "Send a supply truck" on the context menu of a place; st_supply_order for plugins. An order ends on delivery, on loss or
     after 180 s. With st_supply_ai 1 a soldier drives a truck no player is in, to its order's place, else to the place in most need
     (less to one reported dangerous by st_supply_danger).
   * The side is told of a delivery, a lost truck and a barracks low or empty. The stock shows as SUPPLIES beside the credits.
-  * For other plugins (st_api.inc): st_supply_places/place/trucks/truck/order/truck_buy/danger/price/check/take/give and the forwards
+  * For other plugins (st_api.inc): st_supply_places/place/from/trucks/truck/order/truck_buy/danger/price/check/take/give and the forwards
     st_supply_delivered and st_supply_truck_lost.
 
 

@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_supply.inc"), "latin1").replace(/\r\n/g, "\n")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(\d+)/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (\w+)/gm, "function $1").replace(/\bnew /g, "let ").replace(/= ([^;\n]*\/[^;\n]*);/g, "= Math.trunc($1);");
-const [made, move, claim, load, score] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore];")();
+const [made, move, claim, load, score, homeCap, fromDepot] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore, St_SupplyHomeCap, St_SupplyFromDepot];")();
 
 test("the home base makes supplies by the minute, faster with zones", () => {
   assert.equal(made(60000, 12, 0, 10), 1200);
@@ -47,4 +47,12 @@ test("use raises a claim, danger lowers it, a dangerous or full place gets no tr
   assert.equal(score(50, 0, 40), 30);
   assert.equal(score(50, 0, 100), -1);
   assert.equal(score(-1, 20, 0), -1);
+});
+
+test("a home depot raises the home cap; a draw takes from the depot first", () => {
+  assert.equal(homeCap(200, 0, 200), 200);
+  assert.equal(homeCap(200, 2, 200), 600);
+  assert.equal(fromDepot(20, 120), 20);
+  assert.equal(fromDepot(20, 8), 8, "the rest comes out of the building's own");
+  assert.equal(fromDepot(1, 0), 0);
 });

@@ -115,7 +115,7 @@ new const g_slot_name[ST_SLOT_COUNT + 1][] = {"", "Primary", "Secondary", "Gadge
 new const g_res_name[ST_RES_COUNT + 1][] = {"", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
 	"Orbital Lance", "Heavy Hull", "Combat Shielding",
-	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air"};
+	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air", "Logistics Management"};
 new const g_wpn_name[46][] = {"Kung fu", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K",
 	"Akimbo Berettas", "SOCOM-MK23", "Akimbo MK23", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "Akimbo Mini-Uzi",
 	"Skorpion", "Barrett M82A1", "MP7-PDW", "SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 frag", "Combat Knife", "Mossberg 500",

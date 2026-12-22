@@ -138,7 +138,7 @@
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
 // row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
 new const g_kkey[ST_KINDS + 1][] = { "", "truck", "barracks", "refinery", "armory", "tower", "sandbags", "barrier", "hedgehog", "wall", "lab", "sentry", "pad",
-	"factory", "depot", "radar", "helipad", "aatower" };
+	"factory", "depot", "radar", "helipad", "aatower", "supplydepot" };
 // the Radar Mast's dish: its own model, turning on the mast's turntable while the mast is finished and standing
 #define SB_DISH_MODEL  "models/h9/strategy/st_radar_dish.mdl"
 #define SB_DISH_Z      224.0
@@ -148,33 +148,33 @@ new bool:g_dish_ok, g_spr_ring;
 new g_dish[SB_MAX];   // a mast's dish, by building slot
 new Float:g_ring_at[SB_SLOTS];   // when a placer was last drawn the mast's ring
 new const g_kname[ST_KINDS + 1][] = { "", "Command Truck", "Barracks", "Refinery", "Armory", "MG Tower", "Sandbag line", "Concrete barrier",
-	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot", "Radar Mast", "Helipad", "Anti-Air Tower" };
+	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot", "Radar Mast", "Helipad", "Anti-Air Tower", "Supply Depot" };
 new const g_kart[ST_KINDS + 1][] = { "", "models/h9/strategy/st_truck.mdl", "models/h9/strategy/st_barracks.mdl", "models/h9/strategy/st_refinery.mdl",
 	"models/h9/strategy/st_armory.mdl", "models/h9/strategy/st_tower.mdl", "models/h9/strategy/st_sandbags.mdl", "models/h9/strategy/st_barrier.mdl",
 	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "",
 	"models/h9/strategy/st_factory.mdl", "models/h9/strategy/st_depot.mdl", "models/h9/strategy/st_radar.mdl",
-	"models/h9/strategy/st_helipad.mdl", "models/h9/strategy/st_aatower.mdl" };
+	"models/h9/strategy/st_helipad.mdl", "models/h9/strategy/st_aatower.mdl", "models/h9/strategy/st_supplydepot.mdl" };
 new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/craftbench.mdl", "models/arp/smelter.mdl", "models/arp/gunbench.mdl",
 	"models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl",
-	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl", "models/h9/homebox.mdl", "models/tsm_tpad_1.mdl", "models/tsm_turret_blue.mdl" };
-new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0, 3.0, 5.0, 1.3 };
+	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl", "models/h9/homebox.mdl", "models/tsm_tpad_1.mdl", "models/tsm_turret_blue.mdl", "models/h9/homebox.mdl" };
+new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0, 3.0, 5.0, 1.3, 3.0 };
 // Footprints: half the length (x, along the model) and width (y), and the height. The five base buildings are the art's measured
 // sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin. The Vehicle Factory
 // is its hall with the control room and plant room either side, to the eaves (320x288x176); its apron (2.5 high, out to ST_FACTORY_PAD)
 // is driven on and its crane runway is overhead (186 up), so both stand outside the box on purpose. The Repair Depot is its service
 // yard (128x224x100: pumps, tanks, store, crane pedestal); its bay in front (flat, centred on ST_DEPOT_PAD) is driven on and the
 // crane's jib is overhead, so they stand outside it. (export-weapons\strategy\buildings\factory.mjs, depot.mjs)
-new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0, 48.0, 240.0, 34.0 };
-new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0, 240.0, 34.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0 };
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0, 48.0, 240.0, 34.0, 96.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0, 240.0, 34.0, 96.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0, 100.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
-new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300, 400, 800, 500 };
-new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200 };
-new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45, 75, 30 };
-new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1, 1, 2 };
+new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300, 400, 800, 500, 300 };
+new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200, 2000 };
+new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45, 75, 30, 40 };
+new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1, 1, 2, 3 };
 // The kind the core's building table is told (st_building_register): st_api.inc's ST_BLD_* (st_loadout finds the Armories by it).
 new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD,
-	ST_BLD_FACTORY, ST_BLD_DEPOT, ST_BLD_RADAR, ST_BLD_HELIPAD, ST_BLD_ROCKET_TOWER };
+	ST_BLD_FACTORY, ST_BLD_DEPOT, ST_BLD_RADAR, ST_BLD_HELIPAD, ST_BLD_ROCKET_TOWER, ST_BLD_SUPPLYDEPOT };
 new g_kmodel[ST_KINDS + 1][64];   // what the precache found
 new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
@@ -208,17 +208,18 @@ new g_ad_handle[SB_ADOPT_MAX];
 
 // RESEARCH (7): one item at a time a side, at a finished Research Lab, paid in full as it starts. What is finished is st_loadout's to
 // keep (st_research_set). An item with a cvar in g_res_cvar is offered while that is not 0 (14, 18 and 19: their plugins register them).
-#define SB_RES_ITEMS 19
+#define SB_RES_ITEMS 20
 new const g_res_name[SB_RES_ITEMS + 1][] = { "", "Field Armour", "Improved Arms", "Anti-Armour Rockets", "Demolitions",
 	"Reinforced Barricades", "Heavy Chassis", "Ballistics", "Walker Program", "Rotor Flight", "Gunship Armament", "Energy Weapons",
 	"Orbital Lance", "Heavy Hull", "Combat Shielding",
-	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air" };
-new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500, 1500, 400, 500, 250, 400, 400 };
-new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90, 240, 90, 90, 60, 90, 90 };
+	"Smoke and Flares", "Reactive Armour", "Cage Armour", "Mines", "Anti-Air", "Logistics Management" };
+new const g_res_cost[SB_RES_ITEMS + 1] = { 0, 300, 400, 400, 350, 250, 700, 600, 800, 900, 900, 600, 1200, 500, 1500, 400, 500, 250, 400, 400, 500 };
+new const g_res_time[SB_RES_ITEMS + 1] = { 0, 60, 90, 90, 60, 60, 120, 120, 150, 150, 150, 120, 180, 90, 240, 90, 90, 60, 90, 90, 60 };
 // M3: Heavy Chassis and Heavy Hull (the tanks); M4: Orbital Lance after Energy Weapons (st_lance.amxx; the Radar Mast is not built yet)
-new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, 6, 6, 0, 9, 2, 11, 6, 11, 3, 4, 3, 4, 3 };
+new const g_res_need[SB_RES_ITEMS + 1] = { 0, 0, 0, 0, 0, 0, 0, 6, 6, 0, 9, 2, 11, 6, 11, 3, 4, 3, 4, 3, 0 };
 new const g_res_cvar[SB_RES_ITEMS + 1][] = { "", "", "", "", "", "", "", "st_tech_arty", "st_tech_walker", "st_tech_heli", "st_tech_gunship", "",
-	"", "", "st_tech_shield", "st_tech_smoke", "st_tech_reactive", "st_tech_cage", "st_tech_mines", "st_tech_aa" };
+	"", "", "st_tech_shield", "st_tech_smoke", "st_tech_reactive", "st_tech_cage", "st_tech_mines", "st_tech_aa",
+	"st_supply" };
 new g_res_item[3];
 new g_res_work[3];
 new g_res_full[3];
@@ -961,7 +962,7 @@ build_skin(s, stage)
 {
 	new k = g_kind[s];
 	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB ||
-		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR || k == ST_KIND_HELIPAD || k == ST_KIND_AATOWER)
+		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR || k == ST_KIND_HELIPAD || k == ST_KIND_AATOWER || k == ST_KIND_SUPPLYDEPOT)
 		&& equal(g_kmodel[k], g_kart[k]);
 	if (nine && g_side[s] >= 1 && g_side[s] <= 2)
 	{
@@ -3541,6 +3542,10 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	{
 		needs = aa_offered() && has_finished(side, ST_KIND_BARRACKS) && st_research_done(side, ST_RES_ANTIAIR);
 	}
+	else if (kind == ST_KIND_SUPPLYDEPOT)
+	{
+		needs = supply_offered() && st_research_done(side, ST_RES_LOGISTICS);
+	}
 	else if (kind == ST_KIND_SCRAPWALL)
 	{
 		needs = st_research_done(side, ST_RES_BARRICADES);   // Reinforced Barricades (7)
@@ -4977,6 +4982,12 @@ bool:heli_offered()
 	return get_cvar_num("st_tech_heli") != 0;
 }
 
+/// Whether the match has the supply system (st_supply.amxx, st_supply 1): without it no Supply Depot and no Logistics Management.
+bool:supply_offered()
+{
+	return cvar_exists("st_supply") && get_cvar_num("st_supply") != 0;
+}
+
 /// The commander's second page (M3): research, the barracks guards, the Vehicle Factory (st_factory's menu), the truck's deploy.
 more_menu(id)
 {
@@ -5026,6 +5037,15 @@ more_menu(id)
 			keys |= (1 << 5);
 		}
 	}
+	if (supply_offered())
+	{
+		new bool:store = may_place(id, ST_KIND_SUPPLYDEPOT);
+		len += formatex(text[len], charsmax(text) - len, "%s7. %s  %d cr^n", store ? "\w" : "\d", g_kname[ST_KIND_SUPPLYDEPOT], g_kcost[ST_KIND_SUPPLYDEPOT]);
+		if (store)
+		{
+			keys |= (1 << 6);
+		}
+	}
 	len += formatex(text[len], charsmax(text) - len, "^n\w8. Back^n\w0. Close");
 	h9vgui_show_menu(id, keys, text, -1, "ST More", "stb.more", "Command");
 }
@@ -5067,6 +5087,14 @@ public menu_more(id, item)
 			if (heli_offered() && may_place(id, ST_KIND_HELIPAD))
 			{
 				ghost_on(id, ST_KIND_HELIPAD);
+				place_start(id);
+			}
+		}
+		case 7:
+		{
+			if (supply_offered() && may_place(id, ST_KIND_SUPPLYDEPOT))
+			{
+				ghost_on(id, ST_KIND_SUPPLYDEPOT);
 				place_start(id);
 			}
 		}
@@ -5650,7 +5678,8 @@ new const g_ktip[ST_KINDS + 1][] = { "",
 	"Repairs and refits vehicles on its pad. Needs a Factory.",
 	"The side's radar shows enemies round it (6000 units) while it stands. Needs a Research Lab.",
 	"Where helicopters are built and rearmed. Needs a Factory and Rotor Flight research.",
-	"Guided missiles at enemy helicopters. Needs a Barracks and Anti-Air research." };
+	"Guided missiles at enemy helicopters. Needs a Barracks and Anti-Air research.",
+	"Stores supplies for the barracks and factories round it: trucks unload here. Needs Logistics Management." };
 
 /// Why a kind cannot be placed now, before any ground is looked at (the parts of place_check that need no point), as a short note:
 /// "" when it can. The server checks every rule again at the point he places it.
@@ -5712,6 +5741,11 @@ menu_why(id, kind, note[], len)
 	{
 		needs = aa_offered() && has_finished(side, ST_KIND_BARRACKS) && st_research_done(side, ST_RES_ANTIAIR);
 		copy(need_name, charsmax(need_name), has_finished(side, ST_KIND_BARRACKS) ? "Anti-Air research" : "a Barracks");
+	}
+	else if (kind == ST_KIND_SUPPLYDEPOT)
+	{
+		needs = supply_offered() && st_research_done(side, ST_RES_LOGISTICS);
+		copy(need_name, charsmax(need_name), supply_offered() ? "Logistics Management" : "the supply system");
 	}
 	else if (kind == ST_KIND_SCRAPWALL)
 	{
@@ -5810,6 +5844,10 @@ public st_menu_build(id, tab, page)
 		if (heli_offered())
 		{
 			menu_kind_row(id, ST_KIND_HELIPAD);
+		}
+		if (supply_offered())
+		{
+			menu_kind_row(id, ST_KIND_SUPPLYDEPOT);
 		}
 		formatex(note, charsmax(note), "barricades %d of %d", bars, get_pcvar_num(g_cv_bar_max));
 		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Defences", note, "The MG Tower, sentries and the barricades: an Engineer places them too.", "defs");

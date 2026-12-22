@@ -23,6 +23,7 @@
 
 #define SP_TR      4         // truck slots a side: slot 0 the free one, the rest bought
 #define SP_PLACES  (ST_MAX_BUILDINGS + 1)
+#define SP_DEPOT_FIRST 25    // the planner's points for a depot over a building as empty
 #define SP_NEAR    500.0     // a truck this near a place loads or unloads there
 #define SP_STILL   20.0      // units a second: standing
 #define SP_AI_WAIT 5         // seconds an empty-seated truck stands before a soldier takes the wheel
@@ -34,6 +35,8 @@
 new g_cv_on, g_cv_rate, g_cv_zone_pct, g_cv_home_cap, g_cv_home_start, g_cv_home_radius, g_cv_bar_cap, g_cv_bar_start;
 new g_cv_place_cap, g_cv_place_start, g_cv_truck_cap, g_cv_load_rate, g_cv_truck_respawn, g_cv_truck_type, g_cv_truck_cost, g_cv_truck_max;
 new g_cv_ai, g_cv_vehicles, g_cv_price[ST_VEH_TYPES + 1];
+new g_cv_depot_cap, g_cv_depot_reach;
+new g_depot_side[SP_PLACES];            // a standing depot's side, 0: no depot (its loss is told)
 
 new bool:g_live;                        // the system is running this round
 new bool:g_have_menu = true;
@@ -71,6 +74,8 @@ public plugin_init()
 	g_cv_bar_start     = register_cvar("st_supply_barracks_start",     "10");    // a new outlying barracks
 	g_cv_place_cap     = register_cvar("st_supply_place_cap",          "60");    // an outlying factory or helipad
 	g_cv_place_start   = register_cvar("st_supply_place_start",        "20");
+	g_cv_depot_cap     = register_cvar("st_supply_depot_cap",          "200");   // what a Supply Depot holds
+	g_cv_depot_reach   = register_cvar("st_supply_depot_reach",        "1500");  // the buildings this near it draw from it first
 	g_cv_truck_cap     = register_cvar("st_supply_truck_cap",          "60");
 	g_cv_load_rate     = register_cvar("st_supply_load_rate",          "10");    // supplies a second, loading and unloading
 	register_cvar("st_supply_charge_credits", "0");                              // 1: a respawn costs credits as well
@@ -108,6 +113,7 @@ public plugin_natives()
 	register_native("st_supply_check", "nat_check");
 	register_native("st_supply_take", "nat_take");
 	register_native("st_supply_give", "nat_give");
+	register_native("st_supply_from", "nat_from");
 }
 
 public native_filter(const name[], index, trap)
@@ -146,7 +152,7 @@ bool:at_home(side, const Float:at[3])
 	return g_home_known[side] && dx * dx + dy * dy <= r * r;
 }
 
-/// Building p as a place: a standing barracks, factory or helipad.
+/// Building p as a place: a standing barracks, factory, helipad or Supply Depot.
 bool:place_info(p, &side, &kind, &ent, &bool:ready, Float:at[3])
 {
 	new bool:alive;
@@ -155,7 +161,7 @@ bool:place_info(p, &side, &kind, &ent, &bool:ready, Float:at[3])
 		return false;
 	}
 	if (!alive || !good_side(side) || ent <= 0 || !pev_valid(ent)
-		|| (kind != ST_BLD_BARRACKS && kind != ST_BLD_FACTORY && kind != ST_BLD_HELIPAD))
+		|| (kind != ST_BLD_BARRACKS && kind != ST_BLD_FACTORY && kind != ST_BLD_HELIPAD && kind != ST_BLD_SUPPLYDEPOT))
 	{
 		return false;
 	}
@@ -177,11 +183,52 @@ place_of_ent(ent)
 	return 0;
 }
 
+/// The home stock's cap, the home base's finished depots with it.
+home_cap(side)
+{
+	new n = 0;
+	for (new p = 1; p < SP_PLACES; p++)
+	{
+		new s, kind, ent, bool:ready, Float:at[3];
+		if (place_info(p, s, kind, ent, ready, at) && kind == ST_BLD_SUPPLYDEPOT && s == side && ready && at_home(side, at))
+		{
+			n++;
+		}
+	}
+	return St_SupplyHomeCap(get_pcvar_num(g_cv_home_cap), n, get_pcvar_num(g_cv_depot_cap));
+}
+
+/// The outlying depot a building at `at` draws from: the nearest in reach that has any (empty_too: any at all), 0 none.
+depot_of(side, const Float:at[3], bool:empty_too = false)
+{
+	new best = 0, Float:reach = get_pcvar_float(g_cv_depot_reach);
+	for (new p = 1; p < SP_PLACES; p++)
+	{
+		new s, kind, ent, bool:ready, Float:o[3];
+		if (g_stock[p] < 0 || (!g_stock[p] && !empty_too) || !place_info(p, s, kind, ent, ready, o)
+			|| kind != ST_BLD_SUPPLYDEPOT || s != side || !ready)
+		{
+			continue;
+		}
+		new Float:d = get_distance_f(at, o);
+		if (d <= reach)
+		{
+			reach = d;
+			best = p;
+		}
+	}
+	return best;
+}
+
 place_cap(side, kind, const Float:at[3])
 {
 	if (at_home(side, at))
 	{
-		return get_pcvar_num(g_cv_home_cap);
+		return home_cap(side);
+	}
+	if (kind == ST_BLD_SUPPLYDEPOT)
+	{
+		return get_pcvar_num(g_cv_depot_cap);
 	}
 	return get_pcvar_num(kind == ST_BLD_BARRACKS ? g_cv_bar_cap : g_cv_place_cap);
 }
@@ -269,6 +316,7 @@ reset()
 	{
 		g_stock[p] = -1;
 		g_warned[p] = false;
+		g_depot_side[p] = 0;
 		for (new k = 0; k < SP_BUCKETS; k++)
 		{
 			g_used[p][k] = 0;
@@ -336,7 +384,7 @@ public task_second()
 	for (new side = 1; side <= 2; side++)
 	{
 		g_home[side] = min(g_home[side] + St_SupplyMade(1000, get_pcvar_num(g_cv_rate), zones_held(side), get_pcvar_num(g_cv_zone_pct)),
-			get_pcvar_num(g_cv_home_cap) * ST_SUP_PART);
+			home_cap(side) * ST_SUP_PART);
 	}
 	places_tick();
 	spawns_tick();
@@ -359,7 +407,14 @@ places_tick()
 	for (new p = 1; p < SP_PLACES; p++)
 	{
 		new side, kind, ent, bool:ready, Float:at[3];
-		if (!place_info(p, side, kind, ent, ready, at) || at_home(side, at))
+		new bool:there = place_info(p, side, kind, ent, ready, at);
+		if (g_depot_side[p] && (!there || kind != ST_BLD_SUPPLYDEPOT))
+		{
+			st_notify(ST_TO_SIDE(g_depot_side[p]), ST_NK_RESPAWN, ST_NL_ALERT, g_depot_side[p], "Supply depot lost", "", "A supply depot was destroyed, and what it held with it.");
+			g_depot_side[p] = 0;
+			g_stock[p] = -1;
+		}
+		if (!there || at_home(side, at))
 		{
 			g_stock[p] = -1;
 			continue;
@@ -369,6 +424,25 @@ places_tick()
 			continue;
 		}
 		new cap = place_cap(side, kind, at);
+		if (kind == ST_BLD_SUPPLYDEPOT)
+		{
+			if (g_stock[p] < 0)
+			{
+				g_stock[p] = 0;          // a new depot is empty: a truck fills it
+				g_warned[p] = true;
+			}
+			g_depot_side[p] = side;
+			if (g_stock[p] > cap / 5)
+			{
+				g_warned[p] = false;
+			}
+			else if (!g_warned[p])
+			{
+				g_warned[p] = true;
+				st_notify(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_WARN, side, "Depot low", "", "A supply depot is low: %d left.", g_stock[p]);
+			}
+			continue;
+		}
 		if (g_stock[p] < 0)
 		{
 			g_stock[p] = min(get_pcvar_num(kind == ST_BLD_BARRACKS ? g_cv_bar_start : g_cv_place_start), cap);
@@ -403,7 +477,8 @@ spawns_tick()
 			continue;
 		}
 		new p = place_of_ent(st_spawn_ent(h));
-		st_spawn_supply(h, (p && ready) ? max(g_stock[p], 0) : 0, free);
+		new d = depot_of(side, at);
+		st_spawn_supply(h, (p && ready) ? max(g_stock[p], 0) + (d ? g_stock[d] : 0) : 0, free);
 	}
 }
 
@@ -423,6 +498,16 @@ public st_supply_spent(h)
 	if (at_home(side, at))
 	{
 		g_home[side] = max(g_home[side] - ST_SUP_PART, 0);
+		return;
+	}
+	new d = depot_of(side, at);
+	if (d)
+	{
+		g_used[d][(g_seconds / 30) % SP_BUCKETS]++;
+		if (--g_stock[d] == 0)
+		{
+			st_notify(ST_TO_SIDE(side), ST_NK_RESPAWN, ST_NL_ALERT, side, "Depot empty", "", "A supply depot has run out of supplies.");
+		}
 		return;
 	}
 	if (p && g_stock[p] > 0 && --g_stock[p] == 0)
@@ -581,7 +666,7 @@ cargo_tick(side, k, const Float:at[3])
 		if (g_to[side][k] == 0 && g_from[side][k] > 0)
 		{
 			// brought home: into the home stock
-			new n = St_SupplyMove(g_cargo[side][k], g_home[side] / ST_SUP_PART, get_pcvar_num(g_cv_home_cap), rate);
+			new n = St_SupplyMove(g_cargo[side][k], g_home[side] / ST_SUP_PART, home_cap(side), rate);
 			g_home[side] += n * ST_SUP_PART;
 			g_cargo[side][k] -= n;
 			if (g_cargo[side][k] == 0)
@@ -680,6 +765,10 @@ pick_goal(side, k, const Float:at[3], Float:goal[3])
 		}
 		new claim = St_SupplyClaim(g_stock[p], coming_to(side, p, k), place_cap(side, kind, o), floatround(get_distance_f(at, o)));
 		new c = St_SupplyScore(claim, used_of(p), danger_of(side, p));
+		if (c >= 0 && kind == ST_BLD_SUPPLYDEPOT)
+		{
+			c += SP_DEPOT_FIRST;   // filled before the single buildings: it serves several
+		}
 		if (c > score)
 		{
 			score = c;
@@ -959,7 +1048,7 @@ public nat_info()
 		}
 	}
 	set_param_byref(2, g_home[side] / ST_SUP_PART);
-	set_param_byref(3, get_pcvar_num(g_cv_home_cap));
+	set_param_byref(3, home_cap(side));
 	set_param_byref(4, cargo);
 	set_param_byref(5, truck);
 	return 1;
@@ -976,13 +1065,13 @@ public nat_barracks()
 	if (at_home(side, at))
 	{
 		set_param_byref(2, g_home[side] / ST_SUP_PART);
-		set_param_byref(3, get_pcvar_num(g_cv_home_cap));
+		set_param_byref(3, home_cap(side));
 	}
 	else
 	{
-		new p = place_of_ent(st_spawn_ent(h));
-		set_param_byref(2, p ? max(g_stock[p], 0) : 0);
-		set_param_byref(3, get_pcvar_num(g_cv_bar_cap));
+		new p = place_of_ent(st_spawn_ent(h)), d = depot_of(side, at);
+		set_param_byref(2, (p ? max(g_stock[p], 0) : 0) + (d ? g_stock[d] : 0));
+		set_param_byref(3, get_pcvar_num(g_cv_bar_cap) + (d ? get_pcvar_num(g_cv_depot_cap) : 0));
 	}
 	return 1;
 }
@@ -1099,7 +1188,7 @@ public nat_price()
 	return price_of(get_param(1));
 }
 
-/// The stock a building draws from: the home stock in the home base, else its own. -1 off (or no building of a place's kind).
+/// The stock a building draws from: the home stock in the home base, else its own and its depot's. -1 off (or no building of a place's kind).
 public nat_check()
 {
 	new side = get_param(1), ent = get_param(2);
@@ -1112,7 +1201,12 @@ public nat_check()
 	{
 		return -1;
 	}
-	return stock_of(side, p, at);
+	if (at_home(side, at) || kind == ST_BLD_SUPPLYDEPOT)
+	{
+		return stock_of(side, p, at);
+	}
+	new d = depot_of(side, at);
+	return stock_of(side, p, at) + (d ? g_stock[d] : 0);
 }
 
 /// Takes (n > 0) or puts back (n < 0) at a building; what is put back to a building that fell goes home. 1 when done.
@@ -1130,11 +1224,24 @@ change(side, ent, n)
 	}
 	if (known && !at_home(side, at))
 	{
-		if (n > max(g_stock[p], 0))
+		// out of the depot first, then out of its own; what is put back fills the depot first
+		new d = (kind == ST_BLD_SUPPLYDEPOT) ? 0 : depot_of(side, at, n < 0);
+		new own = max(g_stock[p], 0), held = d ? g_stock[d] : 0;
+		if (n > own + held)
 		{
 			return 0;
 		}
-		g_stock[p] = clamp(max(g_stock[p], 0) - n, 0, place_cap(side, kind, at));
+		new part = 0;
+		if (d)
+		{
+			part = (n > 0) ? St_SupplyFromDepot(n, held) : -St_SupplyFromDepot(-n, get_pcvar_num(g_cv_depot_cap) - held);
+			g_stock[d] -= part;
+			if (part > 0)
+			{
+				g_used[d][(g_seconds / 30) % SP_BUCKETS] += part;
+			}
+		}
+		g_stock[p] = clamp(own - (n - part), 0, place_cap(side, kind, at));
 	}
 	else
 	{
@@ -1142,12 +1249,30 @@ change(side, ent, n)
 		{
 			return 0;
 		}
-		g_home[side] = clamp(g_home[side] - n * ST_SUP_PART, 0, get_pcvar_num(g_cv_home_cap) * ST_SUP_PART);
+		g_home[side] = clamp(g_home[side] - n * ST_SUP_PART, 0, home_cap(side) * ST_SUP_PART);
 	}
 	if (known && n > 0)
 	{
 		g_used[p][(g_seconds / 30) % SP_BUCKETS] += n;
 	}
+	return 1;
+}
+
+/// st_supply_from(place, &depot, &amount): the depot a building draws from first.
+public nat_from()
+{
+	new p = get_param(1), side, kind, ent, bool:ready, Float:at[3];
+	if (!g_live || !place_info(p, side, kind, ent, ready, at) || kind == ST_BLD_SUPPLYDEPOT || at_home(side, at))
+	{
+		return 0;
+	}
+	new d = depot_of(side, at, true);
+	if (!d)
+	{
+		return 0;
+	}
+	set_param_byref(2, d);
+	set_param_byref(3, g_stock[d]);
 	return 1;
 }
 

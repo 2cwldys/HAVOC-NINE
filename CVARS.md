@@ -1056,7 +1056,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_supply
 
-`src/st_supply.sma`. Config: `ts_strategy.cfg`. 26 cvars.
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 28 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1065,6 +1065,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_supply_barracks_cap` | `30` | most an outlying barracks holds |
 | `st_supply_barracks_start` | `10` | a new outlying barracks' stock |
 | `st_supply_charge_credits` | `0` | 1: a respawn costs credits as well |
+| `st_supply_depot_cap` | `200` | what a Supply Depot holds |
+| `st_supply_depot_reach` | `1500` | buildings this near a depot draw from it first |
 | `st_supply_home_cap` | `200` | most the home stock holds |
 | `st_supply_home_radius` | `2500` | a barracks this near home uses the home stock |
 | `st_supply_home_start` | `60` | home stock at the start |

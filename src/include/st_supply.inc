@@ -20,6 +20,19 @@ stock St_SupplyMade(ms, per_min, zones, zone_pct)
 	return base + base * zones * zone_pct / 100;
 }
 
+/// The home stock's cap: the base one and each finished Supply Depot inside the home base on top (a home depot keeps none of its own).
+stock St_SupplyHomeCap(cap, depots, depot_cap)
+{
+	return cap + ((depots > 0) ? depots * depot_cap : 0);
+}
+
+/// Of a draw of n at a building with a depot holding depot: how much comes out of the depot (the rest out of the building's own).
+stock St_SupplyFromDepot(n, depot)
+{
+	new a = (depot > 0) ? depot : 0;
+	return (n < a) ? n : a;
+}
+
 /// What moves from a stock of from into one of to that holds cap: at the most most.
 stock St_SupplyMove(from, to, cap, most)
 {

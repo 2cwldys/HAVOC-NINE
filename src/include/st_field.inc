@@ -661,10 +661,11 @@ stock St_SnapYaw(yaw, step)
 #define ST_KIND_PAD        12   // the match mode's transporter pad (.transporter), likewise
 #define ST_KIND_FACTORY    13   // the Vehicle Factory (M3: st_factory builds the vehicles on its pad)
 #define ST_KIND_DEPOT      14   // the Repair and Refit Depot (M3: repairs and refits the vehicles parked on it)
-#define ST_KIND_RADAR      15   // the Radar Mast (its side's radar sees round it: st_radar); 18 to 20 are kept
+#define ST_KIND_RADAR      15   // the Radar Mast (its side's radar sees round it: st_radar)
 #define ST_KIND_HELIPAD    16   // the Helipad (st_tech_heli; helicopters are built and rearmed there)
 #define ST_KIND_AATOWER    17   // the Anti-Air Tower (research Anti-Air): missiles at enemy helicopters
-#define ST_KINDS           17
+#define ST_KIND_SUPPLYDEPOT 18  // the Supply Depot (st_supply: the store of its base; research Logistics Management); 19 and 20 are kept
+#define ST_KINDS           18
 
 #define ST_BSTATE_FRAME    0    // placed, not yet built up: it does no work
 #define ST_BSTATE_DONE     1    // finished

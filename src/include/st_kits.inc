@@ -66,7 +66,8 @@
 #define ST_RES_CAGE          17   // Cage Armour
 #define ST_RES_MINES         18   // Mines (st_mines)
 #define ST_RES_ANTIAIR       19   // Anti-Air
-#define ST_RES_COUNT         19
+#define ST_RES_LOGISTICS     20   // Logistics Management: the Supply Depot (st_supply)
+#define ST_RES_COUNT         20
 
 // The columns of a row.
 #define ST_KF_CLASS   0
