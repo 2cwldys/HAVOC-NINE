@@ -366,16 +366,8 @@ def markings(pc):
     # the windscreen's frame: two mullions, the centre post and the sill, in dark trim
     # the glass's pillar at the station x 96 (where the cabin's glass begins): a thin line a little lighter than the glass
     gl = zone == "glass"
-    # a thin lighter line round the panes: the pillar at x 96, the sill (the glass's lower edge at the side's mid-height) and the
-    # roof spine's two edges; the angle is the point's place round its cabin section (0 at the side's mid-height, 90 at the roof)
-    zc = np.interp(p[:, 0], CX, [s_[2] for s_ in CABIN]); hh = np.interp(p[:, 0], CX, [s_[3] for s_ in CABIN])
-    hw = np.interp(p[:, 0], CX, CHW)
-    uu = np.sign(p[:, 1]) * np.abs(p[:, 1] / np.maximum(hw, 1e-3))
-    vv = (p[:, 2] - zc) / np.maximum(hh, 1e-3)
-    ang = np.degrees(np.arctan2(vv, uu))
-    frame_line = gl & ((np.abs(p[:, 0] - 96) < 0.9) | (np.abs(ang) < 2.5) | (np.abs(ang - 180) < 2.5)
-                       | (np.abs(ang - 75) < 2.5) | (np.abs(ang - 105) < 2.5))
-    pc.col[frame_line] = C(0.24, 0.25, 0.27)
+    # no line along the sill or the spine: they follow the surface's cells and came out as ragged steps; the panes' own edges are straight
+    pc.col[gl & (np.abs(p[:, 0] - 96) < 0.9)] = C(0.24, 0.25, 0.27)
     # panel seams down the cabin: lines every 48 units; a row of rivets along the sill
     seam = ((zone == "hull") & side & (np.abs(((p[:, 0] + 10) / 48.0) % 1.0 - 0.5) > 0.49))
     pc.col[seam] *= 0.7
