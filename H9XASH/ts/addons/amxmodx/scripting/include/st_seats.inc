@@ -9,6 +9,7 @@
 
 #define ST_SEATS_CALL_SECS   25   // a called bot that has not boarded by then gives up
 #define ST_SEATS_HOLD_SECS   20   // a bot put out of a seat does not come back for this long
+#define ST_SEATS_MARK_SECS   15   // how long the arrow stands over a vehicle that wants a crew
 
 /** Whether a person may take the seat a bot or soldier holds: the command truck's wheel is the commander's. */
 stock bool:St_SeatMayTake(bool:on, bool:truck, seat, bool:commander)

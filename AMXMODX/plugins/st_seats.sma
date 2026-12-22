@@ -17,19 +17,45 @@
 #define VERSION "0.1"
 #define AUTHOR  "tsm"
 
+#define ST_PEOPLE  129     // player ids 1..128
+
 new const g_count[]  = { 0, 3, 8, 4, 2, 2, 6, 1 };   // seats of a type, as st_menu
 new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
 
 new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
 new g_maxplayers;
-new Float:g_held[33];        // a bot put out: not before this
-new g_call_veh[33];          // a called bot: the vehicle it was called to (0 none)
-new g_call_by[33];           // its caller
-new Float:g_call_at[33];
-new bool:g_call_in[33];      // the caller has sat in it since
-new Float:g_use_at[33];      // the use key went down (0: not held, or he sat then)
-new Float:g_call_from[33][3];
-new Float:g_next_call[33];
+new g_spr_mark;              // the arrow over a vehicle that wants a crew
+new Float:g_held[ST_PEOPLE];          // a bot put out: not before this
+new g_call_veh[ST_PEOPLE];          // a called bot: the vehicle it was called to (0 none)
+new g_call_by[ST_PEOPLE];           // its caller
+new Float:g_call_at[ST_PEOPLE];
+new bool:g_call_in[ST_PEOPLE];      // the caller has sat in it since
+new Float:g_use_at[ST_PEOPLE];      // the use key went down (0: not held, or he sat then)
+new Float:g_call_from[ST_PEOPLE][3];
+new Float:g_next_call[ST_PEOPLE];
+
+public plugin_precache()
+{
+	g_spr_mark = precache_model("sprites/downarrow.spr");
+}
+
+/// An arrow over the vehicle, for this player only, ST_SEATS_MARK_SECS long.
+mark_vehicle(p, const Float:at[3])
+{
+	new Float:over[3];
+	over = at;
+	over[2] += 110.0;
+	message_begin_f(MSG_ONE, SVC_TEMPENTITY, over, p);
+	write_byte(TE_GLOWSPRITE);
+	write_coord_f(over[0]);
+	write_coord_f(over[1]);
+	write_coord_f(over[2]);
+	write_short(g_spr_mark);
+	write_byte(ST_SEATS_MARK_SECS * 10);
+	write_byte(8);
+	write_byte(220);
+	message_end();
+}
 
 public plugin_natives()
 {
@@ -451,7 +477,12 @@ call_crew(id, ent)
 		if (get_distance_f(me, at) <= float(radius))
 		{
 			st_notify(p, ST_NK_VEHICLE, ST_NL_INFO, side, "Crew wanted", "", "%s needs a crew: %s, %d seat(s) free.", name, g_names[type], want);
+			mark_vehicle(p, at);
 		}
+	}
+	if (is_user_connected(id))
+	{
+		mark_vehicle(id, at);
 	}
 	client_print(id, print_center, "%d coming.", n);
 	return n;
