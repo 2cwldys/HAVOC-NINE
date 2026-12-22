@@ -77,21 +77,21 @@
 
   <script>{
 const G=[["Take ground",[
-["Siege","assets/maps/lift.png","Attackers break through one objective after another, up to nine of them. Go in the front, slip round the side, or stage a distraction.",{Lives:"Limited",Classes:"9"}],
-["Assault","assets/maps/h9_as_wasteland.png","Wide capture points on big maps. Every point you hold moves your respawns closer to the front.",{Lives:"Shared pool"}],
-["Capture the Uplink","assets/maps/drainage.png","One uplink, one carrier. Only whoever has it can take zones, so everybody wants that player dead.",{Win:"Claim every zone"}],
-["Capture the Flag","assets/maps/drainage.png","Take theirs, get it home, and turn it in on your own pad.",{Win:"3 captures",Lives:"Unlimited"}]]],
+["Siege","assets/home/mode-siege.jpg","Attackers break through one objective after another, up to nine of them. Go in the front, slip round the side, or stage a distraction.",{Lives:"Limited",Classes:"9"}],
+["Assault","assets/home/mode-assault.jpg","Wide capture points on big maps. Every point you hold moves your respawns closer to the front.",{Lives:"Shared pool"}],
+["Capture the Uplink","assets/home/mode-uplink.jpg","One uplink, one carrier. Only whoever has it can take zones, so everybody wants that player dead.",{Win:"Claim every zone"}],
+["Capture the Flag","assets/home/mode-flag.jpg","Take theirs, get it home, and turn it in on your own pad.",{Win:"3 captures",Lives:"Unlimited"}]]],
 ["Win the fight",[
-["Team Elimination","assets/maps/neuropolis.png","Squad against squad. When you're down, your team has to finish it without you.",{Win:"Wipe the other team"}],
-["Mech Warrior","assets/maps/lift.png","One officer a side on foot, and everyone else in a mech.",{"Mech pilots":"3 lives",Officer:"2 lives"}],
-["Team Deathmatch","assets/maps/meridian.png","Fast rounds and The Specialists' gunplay, scored by side.",{Win:"Score for your side"}],
+["Team Elimination","assets/home/mode-elimination.jpg","Squad against squad. When you're down, your team has to finish it without you.",{Win:"Wipe the other team"}],
+["Mech Warrior","assets/home/mode-mech.jpg","One officer a side on foot, and everyone else in a mech.",{"Mech pilots":"3 lives",Officer:"2 lives"}],
+["Team Deathmatch","assets/home/mode-tdm.jpg","Fast rounds and The Specialists' gunplay, scored by side.",{Win:"Score for your side"}],
 ["Deathmatch","assets/maps/ts_lobby.jpg","The Specialists 3.0 as it comes: stunts, two guns and slow motion. No side, so climb the board or get buried under it.",{Win:"Most frags",Maps:"The original TS maps"}]]],
 ["Survive together",[
-["Wave Survival","assets/maps/drainage.png","Hordes of mutants or insurgents keep coming. You can be eliminated. They can't.",{Against:"Mutants or insurgents"}],
+["Wave Survival","assets/home/mode-wave.jpg","Hordes of mutants or insurgents keep coming. You can be eliminated. They can't.",{Against:"Mutants or insurgents"}],
 ["Adventure","assets/home/adventure-cave.jpg","Levels, skills and rolled gear, with locked arenas on the way to a boss.",{Players:"Alone or with friends"}]]],
 ["Make it yours",[
 ["Roleplay","assets/maps/hive.png","A town with its own rules, where staying in character is expected.",{Keeps:"Your character and gear"}],
-["Race and Rally","assets/maps/wasteland.png","Race through checkpoints in order, or tune a car and rally it from the chase, bonnet, TV or interior view.",{Crash:"Back to the last checkpoint"}],
+["Race and Rally","assets/home/mode-rally.jpg","Race through checkpoints in order, or tune a car and rally it from the chase, bonnet, TV or interior view.",{Crash:"Back to the last checkpoint"}],
 ["EntMod","assets/maps/wasteland.png","A building sandbox. Move, spawn, save and reload what the map is made of.",{Tools:"EntMod and HookMod"}]]]];
 const $=i=>document.getElementById(i),L=$("list");
 function show(m,b){for(const x of L.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);$("pic").src=m[1];$("name").textContent=m[0];$("text").replaceChildren(...m[2].split(/(?<=[.!?])\s+/).map(t=>{const e=document.createElement("span");e.className="ln";e.textContent=t;return e}));$("facts").replaceChildren(...Object.entries(m[3]).map(([k,v])=>{const d=document.createElement("div"),t=document.createElement("dt"),e=document.createElement("dd");t.textContent=k;e.textContent=v;d.append(t,e);return d}))}
