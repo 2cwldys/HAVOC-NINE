@@ -2384,7 +2384,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     st_squad_time (20) seconds at the side's finished Barracks nearest the commander when he ordered it, a second Barracks halving it
     and a third making it a third (no faster past three). Squads train one after another; one whose Barracks falls trains at another,
     and with none left the queue's credits come back.
-  * A trained squad comes out beside its Barracks, becomes the side's units at once, joins the group the commander chose for new squads
+  * A trained squad comes out beside its Barracks, a soldier every half second (four in one frame held the server for 160 ms), becomes the side's units at once, joins the group the commander chose for new squads
     (the window's row turns it: none, 1 to 9) and goes to the side's rally point (the window's "Rally new squads at my aim") as a move, or
     else holds beside the Barracks (defend, st_ai_leash). From then on it is the commander's as every soldier: groups, every order, the
     wheels of vehicles (8.10.10).

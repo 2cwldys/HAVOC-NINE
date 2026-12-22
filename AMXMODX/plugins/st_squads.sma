@@ -67,6 +67,8 @@ new g_qbarracks[3][ST_SQUAD_QUEUE_MOST];  // the barracks' entity it trains at
 new g_done[3];                            // tenths the first has trained
 new g_total[3];                           // tenths it takes
 new g_tries[3];
+new g_out[3];                             // of the first, trained: how many of its soldiers are out already, one a tick
+new g_owant[3];                           // of how many
 // the squad soldiers of each side (entity indexes), the group new squads join, the rally point
 new g_mem[3][SQ_MEMBERS];
 new g_group[3];
@@ -346,6 +348,7 @@ start_first(side)
 	new list[16];
 	g_done[side] = 0;
 	g_tries[side] = 0;
+	g_out[side] = 0;
 	g_total[side] = St_SquadTrainTenths(get_pcvar_num(g_cv_time), barracks_of(side, list, sizeof(list)));
 }
 
@@ -434,15 +437,25 @@ public task_tick()
 		{
 			continue;
 		}
-		new made = squad_out(side, g_qbarracks[side][0]);
-		if (made > 0)
+		if (!g_out[side])
 		{
-			st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NF_GOOD, side, "Squad ready", "# squads ready", "A squad of %d soldiers is ready at the Barracks.", made);
-			drop_queued(side, 0, 0);
+			g_owant[side] = size_now();
+		}
+		// one soldier a tick: four made in one frame held the server for 160 ms (measured 2026-12-21), a frame everybody feels
+		if (squad_out(side, g_qbarracks[side][0], 1) > 0)
+		{
+			g_qcost[side][0] -= g_qcost[side][0] / max(g_owant[side] - g_out[side], 1);   // what is out is paid for
+			g_out[side]++;
+			g_tries[side] = 0;
+			if (g_out[side] >= g_owant[side])
+			{
+				st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NF_GOOD, side, "Squad ready", "# squads ready", "A squad of %d soldiers is ready at the Barracks.", g_out[side]);
+				drop_queued(side, 0, 0);
+			}
 		}
 		else if (++g_tries[side] >= SQ_TRIES)
 		{
-			st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NL_WARN, side, "Squad called off", "", "No room beside the Barracks: the squad is called off (%d credits back).", g_qcost[side][0]);
+			st_notify(ST_TO_SIDE(side), ST_NK_SQUAD, ST_NL_WARN, side, "Squad called off", "", "No room beside the Barracks: the rest of the squad is called off (%d credits back).", g_qcost[side][0]);
 			drop_queued(side, 0, g_qcost[side][0]);
 		}
 	}
@@ -504,8 +517,8 @@ bot_commanders()
 	}
 }
 
-/// A trained squad comes out beside its barracks: made, counted, grouped and ordered. Returns how many came (0: no room yet).
-squad_out(side, barracks)
+/// Soldiers of a trained squad come out beside its barracks: made, counted, grouped and ordered. Returns how many came (0: no room yet).
+squad_out(side, barracks, want)
 {
 	if (!pev_valid(barracks))
 	{
@@ -517,7 +530,6 @@ squad_out(side, barracks)
 	pev(barracks, pev_maxs, mx);
 	pev(barracks, pev_angles, ang);
 	new Float:dist = floatmax(floatmax(mx[0], -mn[0]), floatmax(mx[1], -mn[1])) + 96.0;
-	new want = size_now();
 	for (new k = 0; k < 12; k++)
 	{
 		new Float:a = ang[1] - 90.0 + float(k) * 30.0;   // the front first, then round it

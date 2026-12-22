@@ -533,7 +533,7 @@ public tsm_armed(id)
 /// The bots' classes a side, and how many living bots wear another class than the record (the scoreboard) says, or hold no gun.
 say_classes()
 {
-	new most = get_maxplayers(), n[3][10], odd = 0, bare = 0, clip, ammo;
+	new most = get_maxplayers(), n[3][10], odd = 0, bare = 0, clip, ammo, who[160];
 	for (new id = 1; id <= most; id++)
 	{
 		if (!is_user_connected(id) || !is_user_bot(id))
@@ -548,8 +548,12 @@ say_classes()
 		n[s][c]++;
 		if (is_user_alive(id) && !st_vehicle_seat(id))
 		{
-			odd += g_armed_as[id] != c ? 1 : 0;
 			new w = get_user_weapon(id, clip, ammo);
+			if (g_armed_as[id] != c)
+			{
+				odd++;
+				format(who, charsmax(who), "%s %d:%d->%d(gun %d)", who, id, g_armed_as[id], c, w);
+			}
 			bare += (w <= 0 || w == 36) ? 1 : 0;
 		}
 	}
@@ -558,7 +562,7 @@ say_classes()
 		say_all("classes side %d: Assault %d Engineer %d Marksman %d Heavy %d Breacher %d Medic %d Officer %d Recon %d Mech %d none %d", s, n[s][1],
 			n[s][2], n[s][3], n[s][4], n[s][5], n[s][6], n[s][7], n[s][8], n[s][9], n[s][0]);
 	}
-	say_all("classes: %d living bots armed as another class than their record, %d with empty hands", odd, bare);
+	say_all("classes: %d living bots armed as another class than their record, %d with empty hands%s%s", odd, bare, odd ? ";" : "", who);
 }
 
 zones_of(side)
