@@ -1620,7 +1620,10 @@ ai_takes_chair(side, const how[])
 {
 	set_ai(side, true);
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, ST_AI_NAME, "", "The AI commander %s: it builds, researches and leads. .command takes over.", how);
-	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", ST_AI_NAME);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		note(ST_TO_SIDE(foe), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", ST_AI_NAME);
+	}
 	log_amx("[STRATEGY] side %d commander: the AI (%s).", side, how);
 }
 
@@ -1938,7 +1941,10 @@ vote_check(side, bool:final)
 	new name[32];
 	get_user_name(who, name, charsmax(name));
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "Commander elected", "", "Commander: %s (%d vote(s)).", name, votes[pick]);
-	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", name);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		note(ST_TO_SIDE(foe), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", name);
+	}
 	log_amx("[STRATEGY] side %d commander: %s (%d vote(s) of %d human(s)).", side, name, votes[pick], side_humans(side));
 	after_vote();
 }
