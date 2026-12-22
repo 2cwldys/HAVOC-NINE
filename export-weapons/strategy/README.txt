@@ -153,6 +153,10 @@ ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where 
   st_rtower.mdl     Rocket Tower. 68 x 68, 96 tall. Sandbag ring, armoured octagonal pedestal braced to a foot plate, turntable, launcher pod
                     facing +x (2 x 2 tubes, dark mouths at x 30, z 70 and 84), seeker block on top, side-coloured armour plates and badge.
                     1676 triangles. Nine skin families.
+  st_aatower.mdl    Anti-Air Tower (buildings/aatower/, not installed yet: the owner sees it first). 68 x 68, 108 tall. Sandbags, outriggers, armoured
+                    column, a head that turns (controller 0, yaw) with a tracking radar, two boxes of four missiles that tilt (controller 1, elevation
+                    -5..75), a search radar that the idle animation turns. Attachments 0 muzzle_l, 1 muzzle_r, 2 tracker, 3 backblast; sequences 0 idle,
+                    1 fire, 2 off. Skins as every building: 3 x side + stage.
 FORTIFICATIONS (build\fortify.mjs, node buildings\models.mjs writes them too): barricades with THREE skins, stage only (0 intact, 1 damaged,
 2 wrecked), like build\barricades.mjs.
   st_razorwire.mdl  125.5 x 29 x 40 (x -62.8..62.8). Two concertina coils (radius 13 and 6.5 along x) on three X-section pickets, barbs.

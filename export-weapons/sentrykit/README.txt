@@ -23,6 +23,10 @@ WHAT IS HERE
   build/previews.mjs  previews/sheet.png
   source/sentrykit.png, ts/models/h9/{v,p,w}_sentrykit.mdl
 
+THE PLACED TURRET IN NEUTRAL (build/turret_neutral.mjs -> ts/models/tsm_turret_neutral.mdl, previews/turret_sheet.png)
+  The two turrets of the game (ts\models\tsm_turret_blue.mdl, _red.mdl) in olive with amber lamps: same bones, sequences, attachments,
+  controllers and hit boxes, only the pictures are changed. Another side is one more line in its SIDES. Not installed.
+
 HOW TO MAKE THEM AGAIN
   node export-weapons/sentrykit/build/models.mjs        (reads H9XASH/ts/models/{v,p,w}_mp5k.mdl; writes ts/models/h9)
   node export-weapons/sentrykit/build/previews.mjs
