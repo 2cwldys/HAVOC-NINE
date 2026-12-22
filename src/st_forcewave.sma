@@ -92,7 +92,7 @@ public cmd_wave(id)
 		return PLUGIN_CONTINUE;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -113,7 +113,7 @@ public cmd_wave(id)
 public nat_force_wave(plugin, params)
 {
 	new side = get_param(1);
-	if (!g_on || !st_active() || side < 1 || side > 2 || why_now(side, 1) != ST_FW_OK)
+	if (!g_on || !st_active() || !St_IsSide(side) || why_now(side, 1) != ST_FW_OK)
 	{
 		return 0;
 	}
@@ -123,7 +123,7 @@ public nat_force_wave(plugin, params)
 public nat_state(plugin, params)
 {
 	new side = get_param(1);
-	if (!g_on || !st_active() || side < 1 || side > 2)
+	if (!g_on || !st_active() || !St_IsSide(side))
 	{
 		return 0;
 	}
