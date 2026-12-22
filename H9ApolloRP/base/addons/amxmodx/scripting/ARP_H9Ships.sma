@@ -5,6 +5,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Vacuum>
+#include <ApolloRP_H9Web>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
 #include <ApolloRP_VGui>
@@ -424,6 +425,7 @@ new g_MText[1024]
 new g_MLen
 new g_MKeys
 new g_MRow
+new bool:g_MWeb                                  // a row of this menu is dim because the player is in the browser game
 new const g_MName[] = "ARP_H9Ships"
 
 enum
@@ -1708,7 +1710,7 @@ public _Scrap(id,ItemId)
 
 public _Deed(id,ItemId)
 {
-	if(!g_Up || !g_StKnown[id])
+	if(!g_Up || !g_StKnown[id] || web_refuse(id))
 		return
 
 	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
@@ -2582,15 +2584,18 @@ public TouchDoor(door,id)
 	if(i < 0 || leaves(door,ent,id))
 		return PLUGIN_CONTINUE
 
-	new sh[SHIP]
+	new sh[SHIP],bool:web = h9_is_web(id)
 	ArrayGetArray(g_Ships,i,sh)
-	if((crew_rights(id,sh) & RIGHT_BOARD) || guest_has(id,sh[S_NUM]))
+	if(!web && ((crew_rights(id,sh) & RIGHT_BOARD) || guest_has(id,sh[S_NUM])))
 		return PLUGIN_CONTINUE
 
 	if(get_gametime() >= g_NextTouch[id])
 	{
 		g_NextTouch[id] = get_gametime() + 3.0
-		say(id,"%s is locked. Only its owner, crew and guest-pass holders come aboard.",sh[S_NAME])
+		if(web)
+			say(id,H9_WEB_SHIPS)
+		else
+			say(id,"%s is locked. Only its owner, crew and guest-pass holders come aboard.",sh[S_NAME])
 	}
 
 	return PLUGIN_HANDLED
@@ -2621,6 +2626,7 @@ menu_begin(id,const head[])
 	g_MLen = formatex(g_MText,charsmax(g_MText),"\y%s^n",head)
 	g_MKeys = 0
 	g_MRow = 0
+	g_MWeb = false
 	g_Ask[id] = A_NONE
 	for(new k;k < 10;k++)
 	{
@@ -2639,13 +2645,37 @@ menu_line(const fmt[],any:...)
 menu_gap()
 	g_MLen += copy(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n")
 
-// A row on the next free key, 1 to 9. A row that cannot be chosen now (act A_NONE) is dim.
+// Ships are not for a player of the browser game (ApolloRP_H9Web.inc): of these menus they have a port's goods alone, and every other row is a ship's.
+// Whatever is added here later is refused to them until it is named below
+bool:web_cannot(id,act)
+{
+	switch(act)
+	{
+		case A_NONE,A_EXIT,A_PORT,A_BUYS,A_QTY,A_FUEL,A_SUIT_BUY,A_GEAR: return false
+	}
+	return h9_is_web(id)
+}
+
+// The same for what comes by another way than a menu's row: true, and told why
+bool:web_refuse(id)
+{
+	if(!h9_is_web(id))
+		return false
+
+	say(id,H9_WEB_SHIPS)
+	return true
+}
+
+// A row on the next free key, 1 to 9. A row that cannot be chosen now (act A_NONE) is dim. So is one that is not for the browser game, and it says why when pressed.
 menu_row(id,act,arg,const fmt[],any:...)
 {
 	static text[128]
 	vformat(text,charsmax(text),fmt,5)
 	if(g_MRow >= 9)
 		return
+	new bool:web = web_cannot(id,act)
+	if(web)
+		g_MWeb = true
 
 	new k = g_MRow++
 	if(act != A_NONE)
@@ -2654,7 +2684,7 @@ menu_row(id,act,arg,const fmt[],any:...)
 		g_MAct[id][k] = act
 		g_MArg[id][k] = arg
 	}
-	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,act == A_NONE ? "\d%d. %s^n" : "\y%d. \w%s^n",k + 1,text)
+	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,act == A_NONE || web ? "\d%d. %s^n" : "\y%d. \w%s^n",k + 1,text)
 }
 
 // the head of menu_begin is the panel's title: none is given here, or the panel would show it twice (h9vgui_menu_from_text)
@@ -2662,6 +2692,11 @@ menu_show(id,const panel[])
 {
 	g_MKeys |= MENU_KEY_0
 	g_MAct[id][9] = A_EXIT
+	if(g_MWeb)
+	{
+		menu_gap()
+		menu_line(H9_WEB_SHIPS)
+	}
 	formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n\y0. \wClose")
 	arpvgui_show_menu(id,g_MKeys,g_MText,-1,g_MName,panel)
 }
@@ -2685,6 +2720,11 @@ public MenuKey(id,key)
 
 menu_act(id,act,arg)
 {
+	if(web_cannot(id,act))
+	{
+		say(id,H9_WEB_SHIPS)
+		return
+	}
 	switch(act)
 	{
 		case A_PREV,A_NEXT:
@@ -4168,7 +4208,7 @@ public CmdText(id)
 
 	// only the answer to the question he was asked last, about the ship it was asked for
 	g_Ask[id] = A_NONE
-	if(what == A_NONE || !text[0] || !is_user_alive(id) || g_AskShip[id] != g_MShip[id])
+	if(what == A_NONE || !text[0] || !is_user_alive(id) || g_AskShip[id] != g_MShip[id] || web_refuse(id))
 		return PLUGIN_HANDLED
 
 	if(what == A_RENAME && equal(cmd,"arp_ship_name"))
@@ -4512,6 +4552,8 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	new num = box_ship(ent),i = ship_find(num),sh[SHIP],name[33]
 	if(i < 0)
 		return 0
+	if(web_refuse(id))
+		return 1
 
 	ArrayGetArray(g_Ships,i,sh)
 	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
@@ -4541,6 +4583,8 @@ public ARP_BoxMove(id,ent,from,to,num)
 	new ship = box_ship(ent),i = ship_find(ship),sh[SHIP]
 	if(i < 0)
 		return 0
+	if(web_refuse(id))
+		return 1
 
 	ArrayGetArray(g_Ships,i,sh)
 	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
@@ -4569,7 +4613,7 @@ public ARP_BoxMove(id,ent,from,to,num)
 // A game without the inventory window gets menus
 public ARP_BoxMenu(id,ent)
 {
-	if(box_ship(ent) < 1 || !g_StKnown[id])
+	if(box_ship(ent) < 1 || !g_StKnown[id] || web_refuse(id))
 		return
 
 	g_MBox[id] = ent
@@ -5007,6 +5051,8 @@ public _FuelPort(id,ent)
 	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
 		return PLUGIN_HANDLED
 
+	if(web_refuse(id))
+		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	menu_tank(id)
 
@@ -7746,6 +7792,8 @@ public _Terminal(id,ent)
 	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
 		return PLUGIN_HANDLED
 
+	if(web_refuse(id))
+		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	g_AtPad[id] = 0
 	menu_fly(id)
@@ -7759,6 +7807,8 @@ public _Pad(id,ent)
 	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
 		return PLUGIN_HANDLED
 
+	if(web_refuse(id))
+		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	g_AtPad[id] = ent
 	menu_pad(id)
@@ -9045,6 +9095,14 @@ trip_leave(now)
 		for(new id = 1;id <= MAX_PLAYERS;id++)
 			if(is_user_alive(id) && inside(id,lo,hi))
 			{
+				// the browser game cannot follow: said while there is time to step off (net_leave puts out who is still aboard)
+				if(g_FNet && h9_is_web(id))
+				{
+					static stay[160]
+					formatex(stay,charsmax(stay),"The ship leaves in %d s without you: step off now^n%s",left,H9_WEB_ONLY)
+					h9vgui_notice_bar(id,"ship.leave",stay,left * 1000 / length,1.6,255,200,120,-1.0,0.3)
+					continue
+				}
 				h9vgui_notice_bar(id,"ship.leave",text,left * 1000 / length,1.6,200,160,255,-1.0,0.3)
 				if(beam)
 					beam_fx(id,left)
@@ -9607,6 +9665,8 @@ space_take(num)
 public CmdShip(id)
 {
 	if(!g_Up || !is_user_alive(id) || !g_StKnown[id] || !g_Placed)
+		return PLUGIN_HANDLED
+	if(web_refuse(id))
 		return PLUGIN_HANDLED
 
 	new num,n = space_ships(id,num)
@@ -10202,7 +10262,8 @@ net_depart(const sh[SHIP],pilot,now)
 	pev(sh[S_ENT],pev_origin,base)
 	for(new id = 1;id <= MAX_PLAYERS && n < 32;id++)
 	{
-		if(!g_StKnown[id] || g_StKey[id][0] != 'c' || !is_user_alive(id) || !inside(id,lo,hi))
+		// a player of the browser game does not come along: they are no rider
+		if(!g_StKnown[id] || g_StKey[id][0] != 'c' || !is_user_alive(id) || !inside(id,lo,hi) || h9_is_web(id))
 			continue
 		rider_place(id,base,at)
 		len += formatex(text[len],charsmax(text) - len,"%s[^"%s^",1,%.1f,%.1f,%.1f,%.1f,%.1f]",n++ ? "," : "",g_StKey[id],at[0],at[1],at[2],at[3],at[4])
@@ -10265,6 +10326,11 @@ game_to(id,const to[],const name[])
 {
 	if(is_user_bot(id))
 		return
+	if(!equal(to,"aboard") && h9_is_web(id))
+	{
+		say(id,"%s: your game cannot follow, and you stay here. %s",name,H9_WEB_ONLY)
+		return
+	}
 
 	// the ship takes him away: that is no unsafe leave
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Leaving","ARP_H9Central.amxx") == 1)
@@ -10331,6 +10397,19 @@ net_others()
 	return n
 }
 
+// How many are still aboard whose game can follow the ship
+net_followers()
+{
+	new Float:lo[3],Float:hi[3],n
+	pev(g_FEnt,pev_absmin,lo)
+	pev(g_FEnt,pev_absmax,hi)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_alive(id) && !h9_is_web(id) && inside(id,lo,hi))
+			n++
+
+	return n
+}
+
 net_leave(now)
 {
 	new answer[128],gone = now - g_FLeft,wait = net_up() ? NET_LEAVE_UP : NET_LEAVE
@@ -10344,7 +10423,8 @@ net_leave(now)
 		g_HostGo = true
 		net_send(1,g_FShip,net_up(),g_NetName)
 	}
-	if(aboard(g_FEnt) && gone < wait)
+	// once nobody but players of the browser game is left aboard there is nothing to wait for: they are put out onto the pad now
+	if(aboard(g_FEnt) && gone < wait && (gone < 2 || net_followers()))
 	{
 		new Float:lo[3],Float:hi[3],bool:tell = !g_LeaveSaid && gone >= wait - 8
 		g_LeaveSaid |= tell
@@ -10813,6 +10893,8 @@ beam_begin(id)
 		say(id,"You cannot go aboard %s now.",sh[S_NAME])
 		return
 	}
+	if(web_refuse(id))
+		return
 	if(beam_held(id))
 	{
 		say(id,"You are not free to go.")
