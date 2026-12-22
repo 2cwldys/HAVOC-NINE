@@ -755,8 +755,9 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
 
    The web client draws VGUI fonts through the browser's canvas, by family
    name (xash3d-fwgs 3rdparty\freevgui\platform\emscripten\font.cpp:1-60).
-   fonts.txt is read on Windows only, so the web client's menus are in the
-   browser's Arial.
+   The page registers the fonts fonts.txt names before the engine starts, from
+   the package's manifest (havoc9.org\webclient\client.js, loadFonts), so the
+   web client's menus are in Square 721 too.
 
  4. THE DESIGN
  -------------
