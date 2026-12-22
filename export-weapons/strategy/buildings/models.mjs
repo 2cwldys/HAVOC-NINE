@@ -10,12 +10,13 @@ import { lab } from "./lab.mjs";
 import { charge } from "./charge.mjs";
 import { factory } from "./factory.mjs";
 import { depot } from "./depot.mjs";
+import { supplydepot } from "./supplydepot.mjs";
 import { radar, radarDish } from "./radar.mjs";
 import { helipad } from "./helipad.mjs";
 import { rtower } from "./rtower.mjs";
 import { fortifications } from "../build/fortify.mjs";
 
-export const BUILDINGS = [barracks, refinery, armory, tower, lab, charge, factory, depot, radar, radarDish, helipad, rtower];
+export const BUILDINGS = [barracks, refinery, armory, tower, lab, charge, factory, depot, supplydepot, radar, radarDish, helipad, rtower];
 /** The three-skin fortifications (build/fortify.mjs): [{ prop, file }]. */
 export const FORTS = fortifications;
 

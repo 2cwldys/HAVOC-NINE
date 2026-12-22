@@ -170,8 +170,8 @@ function paintPacked(P, paint, level) {
 }
 
 /** Writes the model: parts as meshes of their textures, the skin families, the check, the file. */
-export function propMdl({ name, parts, textures, bodypart = "body", layout = "shared" }) {
-  if (layout === "packed") return packedMdl({ name, parts, textures, bodypart });
+export function propMdl({ name, parts, textures, bodypart = "body", layout = "shared", given, extra }) {
+  if (layout === "packed") return packedMdl({ name, parts, textures, bodypart, given, extra });
   const all = parts.flatMap((p) => p.tris);
   const L = layoutOf(all);
   const families = Math.max(...Object.values(textures).map((t) => t.suffixes.length));
@@ -203,8 +203,10 @@ export function propMdl({ name, parts, textures, bodypart = "body", layout = "sh
   return { mdl, size, triangles: all.length, families, warnings, report };
 }
 
-/** propMdl with the packed layout: each texture's own atlas (its `size`, 256 by default), from its own triangles. */
-function packedMdl({ name, parts, textures, bodypart }) {
+/** propMdl with the packed layout: each texture's own atlas (its `size`, 256 by default), from its own triangles. Beside those:
+ *  `given` { key: [texture, ...] } finished textures by skin family (a hole in the list: the first one), and `extra`, more bodyparts
+ *  [{ name, models: [{ name, meshes: [{ tex: a given key, tris with their uv }] }] }]; a part may wear a given texture too. */
+function packedMdl({ name, parts, textures, bodypart, given = {}, extra = [] }) {
   const all = parts.flatMap((p) => p.tris);
   const L = layoutOf(all);
   const families = Math.max(...Object.values(textures).map((t) => t.suffixes.length));
@@ -229,9 +231,11 @@ function packedMdl({ name, parts, textures, bodypart }) {
       return t.map((c) => ({ p: c.p, uv: packedUV(P[key], c.p, n) }));
     })),
   }));
+  for (const list of Object.values(given)) list.forEach((t, f) => { if (f && t) familyTex[f] = { ...familyTex[f], [list[0].name]: t }; }); // prettier-ignore
+  for (const p of parts) if (given[p.tex]) meshes.push({ texture: given[p.tex][0], tris: p.tris });
   const mdl = buildMdl({
     name: `${name}.mdl`,
-    bodyparts: [{ name: bodypart, models: [{ name, meshes }] }],
+    bodyparts: [{ name: bodypart, models: [{ name, meshes }] }, ...extra.map((b) => ({ name: b.name, models: b.models.map((m) => ({ name: m.name, meshes: m.meshes.map((x) => ({ texture: given[x.tex][0], tris: x.tris })) })) }))],
     skins: families > 1 ? familyTex.slice(1) : undefined,
     smooth: 40,
     quiet: true,
