@@ -592,7 +592,7 @@ pick_leaver()
 		if (is_user_connected(id))
 		{
 			side = g_have_st ? st_side(id) : 0;
-			if (side == 1 || side == 2)
+			if (St_IsSide(side))
 			{
 				count[side]++;
 			}
@@ -607,7 +607,7 @@ pick_leaver()
 		}
 		side = g_have_st ? st_side(id) : 0;
 		new mine = 0, other = 0;
-		if (side == 1 || side == 2)
+		if (St_IsSide(side))
 		{
 			mine = count[side];
 			other = count[3 - side];
