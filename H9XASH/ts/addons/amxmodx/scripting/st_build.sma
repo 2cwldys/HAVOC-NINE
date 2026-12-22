@@ -1387,28 +1387,34 @@ destroy(s, attacker)
 	}
 	unreport(s);
 	new side = g_side[s];
-	new foe = 3 - side;
-	if (attacker >= 1 && attacker <= g_maxplayers && st_side(attacker) == foe)
+	new by = (attacker >= 1 && attacker <= g_maxplayers) ? st_side(attacker) : 0;
+	if (St_IsFoe(side, by))
 	{
 		new bounty = St_Share(g_cost[s], pct(g_cv_bounty));
 		if (bounty > 0)
 		{
-			st_pool_add(foe, bounty);
+			st_pool_add(by, bounty);
 		}
 	}
 	// the side hears of each loss, a barricade's too (they merge: "3 of our buildings destroyed"); the enemy of a building's, not a barricade's
 	if (g_kind[s] == ST_KIND_TRUCK)
 	{
 		st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_ALERT, side, "Truck destroyed", "", "Our command truck was destroyed.");
-		st_notify(ST_TO_SIDE(foe), ST_NK_TRUCK, ST_NL_WARN | ST_NF_GOOD, side, "Enemy truck destroyed", "", "The enemy's command truck was destroyed.");
+		for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+		{
+			st_notify(ST_TO_SIDE(foe), ST_NK_TRUCK, ST_NL_WARN | ST_NF_GOOD, side, "Enemy truck destroyed", "", "The enemy's command truck was destroyed.");
+		}
 	}
 	else
 	{
 		st_notify(ST_TO_SIDE(side), ST_NK_BUILDING, ST_NL_WARN, side, "Building lost", "# of our buildings destroyed", "Your %s was destroyed.", g_kname[g_kind[s]]);
 		if (!St_KindBarricade(g_kind[s]))
 		{
-			st_notify(ST_TO_SIDE(foe), ST_NK_BUILDING, ST_NL_INFO | ST_NF_GOOD, side, "Enemy building destroyed", "# enemy buildings destroyed",
-				"The enemy's %s was destroyed.", g_kname[g_kind[s]]);
+			for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+			{
+				st_notify(ST_TO_SIDE(foe), ST_NK_BUILDING, ST_NL_INFO | ST_NF_GOOD, side, "Enemy building destroyed", "# enemy buildings destroyed",
+					"The enemy's %s was destroyed.", g_kname[g_kind[s]]);
+			}
 		}
 	}
 	g_state[s] = ST_BSTATE_WRECK;
@@ -2812,7 +2818,10 @@ truck_lost(side)
 	g_truck_state[side] = ST_TRUCK_DRIVING;
 	st_truck_report(side, false, false);
 	st_notify(ST_TO_SIDE(side), ST_NK_TRUCK, ST_NL_ALERT, side, "Truck destroyed", "", "Our command truck was destroyed.");
-	st_notify(ST_TO_SIDE(3 - side), ST_NK_TRUCK, ST_NL_WARN | ST_NF_GOOD, side, "Enemy truck destroyed", "", "The enemy's command truck was destroyed.");
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		st_notify(ST_TO_SIDE(foe), ST_NK_TRUCK, ST_NL_WARN | ST_NF_GOOD, side, "Enemy truck destroyed", "", "The enemy's command truck was destroyed.");
+	}
 }
 
 /// st_vehicles' forward: a vehicle was destroyed (the truck's end is told at once, not at the next tick).
@@ -3365,15 +3374,17 @@ enemy_dist(side, const Float:org[3])
 		}
 	}
 	// the enemy's command truck (M3: a vehicle, not a slot)
-	new foe = 3 - side;
-	if ((St_IsSide(foe)) && g_truck_veh[foe] && truck_standing(foe))
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		new Float:at[3];
-		pev(g_truck_veh[foe], pev_origin, at);
-		new Float:d = get_distance_f(org, at);
-		if (best < 0.0 || d < best)
+		if (g_truck_veh[foe] && truck_standing(foe))
 		{
-			best = d;
+			new Float:at[3];
+			pev(g_truck_veh[foe], pev_origin, at);
+			new Float:d = get_distance_f(org, at);
+			if (best < 0.0 || d < best)
+			{
+				best = d;
+			}
 		}
 	}
 	return best < 0.0 ? -1 : floatround(best);
@@ -4638,8 +4649,15 @@ charge_put(by, side, s, target)
 	g_demo_by[c] = by;
 	g_demo_at[c] = get_gametime() + floatmax(get_pcvar_float(g_cv_demo_fuse), 1.0);
 	emit_sound(ent, CHAN_ITEM, SB_SND_PLACE, VOL_NORM, ATTN_NORM, 0, PITCH_NORM);
-	new whose = 3 - side;
-	if (s < 0 || g_side[s] == whose)
+	new whose = s < 0 ? St_NextFoe(side, 0) : g_side[s];   // whose building or truck it lies on
+	for (new foe = whose; s < 0 && foe; foe = St_NextFoe(side, foe))
+	{
+		if (st_truck_ent(foe) == target)
+		{
+			whose = foe;
+		}
+	}
+	if (St_IsFoe(side, whose))
 	{
 		st_notify(ST_TO_SIDE(whose), ST_NK_DEMOLITION, ST_NL_ALERT, whose, "Demolition charge", "# demolition charges on our buildings", "A demolition charge is on your %s!",
 			(s < 0) ? "command truck" : g_kname[g_kind[s]]);
@@ -4667,7 +4685,12 @@ public nat_build_charge(plugin, params)
 	new s = slot_of(ent);
 	if (s < 0)
 	{
-		if (ent != st_truck_ent(3 - side) || !st_truck_alive(3 - side))
+		new foe = St_NextFoe(side, 0);
+		while (foe && (ent != st_truck_ent(foe) || !st_truck_alive(foe)))
+		{
+			foe = St_NextFoe(side, foe);
+		}
+		if (!foe)
 		{
 			return 0;
 		}
