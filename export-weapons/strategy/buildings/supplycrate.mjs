@@ -8,6 +8,7 @@ import { S, block, bar, trisOf, tex, mix, times, fbm, step } from "./lib.mjs";
 import { GOODS, BURNT, put } from "./goods.mjs";
 
 const TOP = 5, SIZE = 0.82; // the pallet's top; the goods' scale
+const DRAWN = { large: 0.9 }; // a heap drawn in as a whole, so that it stays on its pallet
 /** [piece, x, y, z, yaw, tip] */
 const HEAPS = {
   small: [[13, -6, -6, TOP, 5], [5, 16, -5, TOP, 0], [19, 2, 15, TOP, 5], [6, -16, 14, TOP, 30], [35, -7, -5, TOP + 16.6, 25]],
@@ -30,7 +31,7 @@ export function supplycrate() {
     name: "st_supplycrate",
     layout: "packed",
     given: { goods: [{ ...indexed({ width: n, height: GOODS.height, rgb: soot }, "st_scrate_goods.bmp"), flags: 0 }] },
-    extra: [{ name: "heap", models: Object.entries(HEAPS).map(([name, list]) => ({ name, meshes: [{ tex: "goods", tris: list.flatMap(([p, x, y, z, yaw, tip = 0]) => put(p, x, y, z, yaw, { tip, size: SIZE })) }] })) }],
+    extra: [{ name: "heap", models: Object.entries(HEAPS).map(([name, list, k = DRAWN[name] ?? 1]) => ({ name, meshes: [{ tex: "goods", tris: list.flatMap(([p, x, y, z, yaw, tip = 0]) => put(p, x * k, y * k, TOP + (z - TOP) * k, yaw, { tip, size: SIZE * k })) }] })) }],
     parts: [{ tex: "st_scrate_ash", tris: trisOf(ash) }, { tex: "st_scrate_wood", tris: trisOf(wood) }],
     textures: {
       st_scrate_ash: tex("st_scrate_ash", (axis, a, b) => mix(mix([0.2, 0.18, 0.16], [0.09, 0.08, 0.075], step(0.4, 0.65, fbm(a * 0.12, b * 0.12, 51, 3))), [0.42, 0.4, 0.37], 0.6 * step(0.62, 0.8, fbm(a * 0.5, b * 0.5, 53, 3))), 0, [""], { size: 64 }),
