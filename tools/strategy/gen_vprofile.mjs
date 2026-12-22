@@ -11,7 +11,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const SRC = path.join(ROOT, "reTS", "dlls", "h9_vehicle_calc.h");
+const SRC = path.join(ROOT, "reTS", "dlls", "h9_vehicle_calc.h"), FLAGS = path.join(ROOT, "reTS", "dlls", "h9_vehicle_models.h");
+// the type table, after the header it includes that says which models it is for (H9_HATCH_MODELS)
+export const table = () => fs.readFileSync(FLAGS, "utf8") + "\n" + fs.readFileSync(SRC, "utf8");
 const OUTS = [
   path.join(ROOT, "src", "include", "st_vprofile.inc"),
   path.join(ROOT, "AMXMODX", "plugins", "include", "st_vprofile.inc"),
@@ -23,7 +25,25 @@ const num = (s) => Number(s.replace(/f$/, ""));
 const MAKE = /Make\(\s*(-?[\d.]+f?)\s*,\s*(-?[\d.]+f?)\s*,\s*(-?[\d.]+f?)\s*\)/g;
 const pts = (s) => [...s.matchAll(MAKE)].map((m) => [num(m[1]), num(m[2]), num(m[3])]);
 
-export function profileOf(text, fn) {
+// The table keeps what it was before the models with a hatch in "#else": only the lines that are compiled are read.
+export function compiled(text) {
+  const flags = Object.fromEntries([...text.matchAll(/^#define (H9_\w+) (\d+)/gm)].map((m) => [m[1], Number(m[2]) !== 0]));
+  let on = true, inside = false;
+  return text.split("\n").filter((l) => {
+    const m = /^#if (H9_\w+)\s*$/.exec(l);
+    if (m) {
+      if (!(m[1] in flags)) throw new Error(`${m[1]}: no #define of it in the table`);
+      inside = true, on = flags[m[1]];
+      return false;
+    }
+    if (inside && /^#else\b/.test(l)) return (on = !on, false);
+    if (inside && /^#endif\b/.test(l)) return (on = true, inside = false, false);
+    return on;
+  }).join("\n");
+}
+
+export function profileOf(whole, fn) {
+  const text = compiled(whole.replace(/\r\n/g, "\n"));
   const a = text.indexOf(`inline Type ${fn}()`);
   if (a < 0) throw new Error(`${fn} not found in the table`);
   const b = text.indexOf("\ninline ", a + 10);
@@ -86,7 +106,7 @@ export function render(text) {
 }
 
 export function check() {
-  const want = render(fs.readFileSync(SRC, "utf8"));
+  const want = render(table());
   return OUTS.filter((p) => !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== want);
 }
 
@@ -96,7 +116,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (bad.length) { console.error("out of date: " + bad.map((p) => path.relative(ROOT, p)).join(", ")); process.exit(1); }
     console.log("st_vprofile.inc is current");
   } else {
-    const o = render(fs.readFileSync(SRC, "utf8"));
+    const o = render(table());
     for (const p of OUTS) fs.writeFileSync(p, o);
     console.log(`wrote ${OUTS.length} copies`);
   }

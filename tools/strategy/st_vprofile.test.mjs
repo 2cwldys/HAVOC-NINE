@@ -2,16 +2,19 @@
 // the table changed and the include was not written again (node tools/strategy/gen_vprofile.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { check, profileOf, TYPES } from "./gen_vprofile.mjs";
+import { check, compiled, profileOf, table, TYPES } from "./gen_vprofile.mjs";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const TABLE = fs.readFileSync(path.join(ROOT, "reTS", "dlls", "h9_vehicle_calc.h"), "utf8");
+const TABLE = table();
 
 test("st_vprofile.inc and its copies are what the type table gives now", () => {
   assert.deepEqual(check(), [], "run: node tools/strategy/gen_vprofile.mjs");
+});
+
+test("of a part with #else only what is compiled is read", () => {
+  const t = (v) => `#define H9_X ${v}\na\n#if H9_X\nb\n#else\nc\n#endif\nd`;
+  assert.equal(compiled(t(1)), "#define H9_X 1\na\nb\nd");
+  assert.equal(compiled(t(0)), "#define H9_X 0\na\nc\nd");
+  assert.throws(() => compiled("#if H9_NONE\n#endif"), /H9_NONE/);
 });
 
 test("the profiles read what the stock models are (seats, controllers, muzzles)", () => {
@@ -25,6 +28,7 @@ test("the profiles read what the stock models are (seats, controllers, muzzles)"
   assert.equal(P.heli.ctl, 0);
   assert.equal(P.buggy.crew, true, "the buggy's crew are body parts");
   assert.equal(P.tank.points.filter((q) => q.kind === "muzzle").length, 3, "cannon, coaxial MG, pintle MG");
+  for (const [k, p] of Object.entries(P)) assert.equal(p.points.filter((q) => q.kind === "eye").length, p.nSeats, `${k}: one eye for each seat`);
   assert.equal(P.apc.points.filter((q) => q.kind === "exit").length, 6, "the APC's ramp exits");
   assert.equal(P.arty.seq + 1, 9, "nine sequences up to fire_top");
 });
