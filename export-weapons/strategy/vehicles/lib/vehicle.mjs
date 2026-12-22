@@ -154,17 +154,22 @@ export async function vehicle(folder) {
    *  submodels, 0 nothing and 1 its parts (an open vehicle's crew, shown only when the seat is taken); the body leaves them out. As
    *  GoldSrc numbers them, body = the sum of (submodel x 2 to the power of (bodypart - 1)) over the extra bodyparts.
    *  A bodypart with `instead: tris` is the other way round: 0 its parts, 1 these triangles (corners { p, uv, bone, n }) in `texture`
-   *  (a track, whole or thrown). `burnt`: { name of such a texture: its picture in the burnt paint }. */
-  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [], burnt = {} }) => {
-    const extra = (name) => extraBodyparts.some((b) => b.keep(name));
+   *  (a track, whole or thrown). `burnt`: { name of such a texture: its picture in the burnt paint }.
+   *  A bodypart with `models: [{ name, keep, texture, more: [{ texture, tris }] }]` has one submodel for each, 0 first (a load: empty, a
+   *  third ...); its parts lie on `texture` (their material is the "_track" one, which vehlib leaves out of the body's atlas).
+   *  `second`: the picture of the body's own parts of that material, where it is not a track. */
+  const model = ({ sequences, controllers, attachments, file = `${NAME}.mdl`, extraBodyparts = [], burnt = {}, second = track[0] }) => {
+    const keepOf = (b) => b.keep ?? ((name) => b.models.some((m) => m.keep(name)));
+    const extra = (name) => extraBodyparts.some((b) => keepOf(b)(name));
     const parts = partsOf((name) => !(rig.wreck_only ?? []).includes(name) && !extra(name));
-    const extraParts = extraBodyparts.map((b) => partsOf((name) => !(rig.wreck_only ?? []).includes(name) && b.keep(name)));
+    const extraParts = extraBodyparts.map((b) => partsOf((name) => !(rig.wreck_only ?? []).includes(name) && keepOf(b)(name)));
+    const choice = (b) => b.models.map((m) => ({ name: m.name, meshes: [...meshesOf(partsOf(m.keep), body[0], m.texture), ...(m.more ?? [])] }));
     const mdl = buildMdl({
       name: file,
       bones: BONES,
       bodyparts: [
-        { name: "body", models: [{ name: NAME, meshes: meshesOf(parts, body[0], track[0]) }] },
-        ...extraBodyparts.map((b, i) => b.instead ? {
+        { name: "body", models: [{ name: NAME, meshes: meshesOf(parts, body[0], second) }] },
+        ...extraBodyparts.map((b, i) => b.models ? { name: b.name, models: choice(b) } : b.instead ? {
           name: b.name,
           models: [{ name: `${NAME}_${b.name}`, meshes: meshesOf(extraParts[i], body[0], track[0]) }, { name: `${NAME}_${b.name}_off`, meshes: [{ texture: b.texture, tris: b.instead }] }],
         } : ({
@@ -184,13 +189,13 @@ export async function vehicle(folder) {
   };
 
   /** The wreck: the parts it keeps (less rig.wreck_drops, with rig.wreck_only), held in `pose`; skins 0 burnt, 1..3 aged per colour. */
-  const wreck = ({ pose, attachments, sequences, file = `${NAME}_wreck.mdl`, keep = () => true }) => {
+  const wreck = ({ pose, attachments, sequences, file = `${NAME}_wreck.mdl`, keep = () => true, second = trackBurnt }) => {
     const parts = partsOf((name) => !(rig.wreck_drops ?? []).includes(name) && keep(name));
     const skins = aged.filter(Boolean).map((t) => ({ [body[BURNT].name]: t }));
     const mdl = buildMdl({
       name: file,
       bones: BONES,
-      bodyparts: [{ name: "wreck", models: [{ name: file.replace(/\.mdl$/, ""), meshes: meshesOf(parts, body[BURNT], trackBurnt) }] }],
+      bodyparts: [{ name: "wreck", models: [{ name: file.replace(/\.mdl$/, ""), meshes: meshesOf(parts, body[BURNT], second) }] }],
       sequences: sequences ?? [{ name: "idle", fps: 10, loops: true, activity: 1, actweight: 1, frames: [pose, pose] }],
       ownNormals: true,
       attachments: attachmentsOf(attachments ?? []),

@@ -53,7 +53,7 @@ export function own(src, o) {
 }
 
 /** The vehicle or building with bones turned about their own places: aim { bone: [axis, degrees] }. of(bone, p) moves a point given at rest. */
-export function machine(mdl, rig, { skin = 0, aim = {} } = {}) {
+export function machine(mdl, rig, { skin = 0, aim = {}, body = 0 } = {}) {
   const T = new Map(), byName = new Map(rig.bones.map((b) => [b.name, b]));
   const of = (name) => {
     if (T.has(name)) return T.get(name);
@@ -63,7 +63,7 @@ export function machine(mdl, rig, { skin = 0, aim = {} } = {}) {
     T.set(name, r);
     return r;
   };
-  const names = K.bones(mdl).map((b) => b.name), { tris } = own(mdl, { seq: 0, skin });
+  const names = K.bones(mdl).map((b) => b.name), { tris } = own(mdl, { seq: 0, skin, body });
   const go = (name, p) => { const t = of(name); return add(at3(t.m, p), t.d); };
   return { of: go, dir: (name, v) => at3(of(name).m, v), rig, tris: tris.map((t) => ({ ...t, c: t.c.map((c) => ({ ...c, p: go(names[c.bone], c.p), n: c.n && at3(of(names[c.bone]).m, c.n), bone: names[c.bone] })) })) };
 }

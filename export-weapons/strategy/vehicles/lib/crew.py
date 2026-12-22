@@ -1,7 +1,7 @@
 # Where the crew holds and sits, for the vehicles made with vehlib.py: the key "crew_points" of each source/rig.json. The game's code
 # puts players' hands and bodies there. vehlib.main adds it on every build; run by itself (plain Python, no Blender) this script
 # writes it into the rig.json files that are already there:
-#   python crew.py [truck apc buggy arty tank heli]
+#   python crew.py [truck supply apc buggy arty tank heli]
 #
 #   grips    a hand's place on a gun or a stick: bone; at (the vehicle's space, the pose at rest); local (the bone's own space: what
 #            to turn with the bone); axis (the handle's direction, thumb end last); radius; length. modelled: false where the model
@@ -47,6 +47,12 @@ POINTS = {
                   gunner("gunner", "mg", "stand", (58.5, 0, 120), (59, 0, 81)),
                   seat("passenger_1", "sit", (70, -26, 64), (76, -26, 95), (94, -26, 46), hidden=True),
                   seat("passenger_2", "sit", (20, -30, 54), (24, -30, 85), (45, -30, 50))]},
+    "st_supply": {
+        # the cab's windows are open: both men are seen from the chest up, the deck at the windows' foot (z 96) hides their legs
+        "grips": [],
+        "wheels": [{"name": "driver", "bone": "hull", "at": (167, 28, 103), "normal": (-0.62, 0, 0.78), "radius": 9.1, "modelled": True}],
+        "seats": [seat("driver", "sit", (144, 28, 90), (150, 28, 121), (168, 28, 71)),
+                  seat("passenger_1", "sit", (144, -28, 90), (150, -28, 121), (168, -28, 71))]},
     "st_apc": {
         "grips": pair("mg", "gun", 16.6, (-3.2, 3.2), 107.2, radius=0.9, modelled=True),
         "guns": [gun("mg", "turret", "gun", (18, 0, 107), 107.5, (70.5, 0, 107.5))],
@@ -102,7 +108,7 @@ def add(rig, name):
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
-    for v in sys.argv[1:] or ("truck", "apc", "buggy", "arty", "tank", "heli"):
+    for v in sys.argv[1:] or ("truck", "supply", "apc", "buggy", "arty", "tank", "heli"):
         path = os.path.join(here, "..", *(("heli", "new") if v == "heli" else (v,)), "source", "rig.json")
         with open(path, encoding="utf8") as fh: rig = json.load(fh)
         add(rig, rig["name"])
