@@ -3368,7 +3368,8 @@ order_job(side, Float:now)
 		{
 			continue;
 		}
-		if (order_one(side, e, i, now, home, front))
+		// its own number, not its place in the list: that changes with every death, and half the reserve went to and fro
+		if (order_one(side, e, e, now, home, front))
 		{
 			given++;
 			g_onext[e] = now + 4.0;
@@ -3406,7 +3407,9 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 	{
 		g_hsaid[e] = true;
 		g_hangs[side]++;
-		ailog(side, "unit %d (role %d) has not got on for 20 s at %.0f %.0f %.0f, to %.0f %.0f", e, g_role[e], o[0], o[1], o[2], pt[0], pt[1]);
+		new clip, ammo, bool:bot = e <= g_maxplayers;
+		ailog(side, "unit %d (role %d, order %d, class %d, gun %d) has not got on for 20 s at %.0f %.0f %.0f, to %.0f %.0f", e, g_role[e], order, bot ? tsm_class_of(e) : 0,
+			bot ? get_user_weapon(e, clip, ammo) : 0, o[0], o[1], o[2], pt[0], pt[1]);
 	}
 	if (now - g_ssince[e] < 10.0)
 	{
