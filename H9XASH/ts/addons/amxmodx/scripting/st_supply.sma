@@ -96,6 +96,7 @@ new g_cv_hand_secs, g_cv_hand_wait, g_cv_crate_truck;
 new g_hud_hold;   // the line that says what the crate or lorry he looks at holds
 new g_truck[3][SP_TR], g_cargo[3][SP_TR], g_driver[3][SP_TR], g_idle[3][SP_TR], g_stuck[3][SP_TR];
 new g_moved[3][SP_TR];                  // the second supplies last moved into or out of it, 0 never
+new g_spot[3][SP_TR];                   // the next place round it tried for a driver (St_SupplySpotTurn)
 new g_goal[3][SP_TR];                   // where the AI was last sent: -1 nowhere, 0 home, else a place (-2 a way point)
 new Float:g_via[3][SP_TR][3];           // st_supply_via: a point an AI truck passes first
 new Float:g_via_until[3][SP_TR];        // ... until this game time (0 none)
@@ -1252,11 +1253,42 @@ bool:loose_soldier(ent, side)
 }
 
 /// A soldier for the wheel, made beside the truck: the one that was not standing there before.
+/// The next place round the truck where a man can stand, nothing between it and the truck. False: none of them.
+bool:driver_spot(side, k, const Float:at[3], Float:spot[3])
+{
+	new veh = g_truck[side][k], Float:angles[3], Float:from[3], Float:frac;
+	pev(veh, pev_angles, angles);
+	from = at;
+	from[2] += 48.0;
+	for (new i = 0; i < ST_SUP_SPOTS; i++)
+	{
+		new n = g_spot[side][k]++;
+		new Float:turn = angles[1] + float(St_SupplySpotTurn(n)), Float:far = float(St_SupplySpotFar(n));
+		spot[0] = at[0] + floatcos(turn, degrees) * far;
+		spot[1] = at[1] + floatsin(turn, degrees) * far;
+		spot[2] = from[2];
+		engfunc(EngFunc_TraceLine, from, spot, IGNORE_MONSTERS, veh, 0);
+		get_tr2(0, TR_flFraction, frac);
+		if (frac < 1.0)
+		{
+			continue;
+		}
+		engfunc(EngFunc_TraceHull, spot, spot, DONT_IGNORE_MONSTERS, HULL_HUMAN, veh, 0);
+		if (!get_tr2(0, TR_StartSolid) && !get_tr2(0, TR_AllSolid))
+		{
+			spot[2] = at[2] + 16.0;
+			return true;
+		}
+	}
+	return false;
+}
 driver_in(side, k, const Float:at[3])
 {
 	new Float:near[3], before[32], n = 0, ent = 0;
-	near = at;
-	near[0] += 140.0;
+	if (!driver_spot(side, k, at, near))
+	{
+		return;
+	}
 	while (n < sizeof before && (ent = st_sphere_next(ent, near, 160.0)) > 0)
 	{
 		if (loose_soldier(ent, side))
@@ -1266,7 +1298,7 @@ driver_in(side, k, const Float:at[3])
 	}
 	new marg[96];
 	st_side_soldier_arg(side, marg, charsmax(marg));
-	server_cmd("msscript_soldier %d %d %d %d 1%s", side, floatround(at[0]) + 140, floatround(at[1]), floatround(at[2]) + 16, marg);
+	server_cmd("msscript_soldier %d %d %d %d 1%s", side, floatround(near[0]), floatround(near[1]), floatround(near[2]), marg);
 	server_exec();
 	new made = 0;
 	ent = 0;

@@ -174,6 +174,34 @@ stock St_SupplyRank(cargo, truck_cap, bool:loading, bool:depot, bool:keeps, amou
 	return 1 + (cap - amount) * 100 / cap;
 }
 
+#define ST_SUP_SPOTS 8     // places round a truck where its AI driver may be put
+
+/// Place n for the driver: degrees from the way the truck faces (both sides, behind, then farther, then ahead at the corners) ...
+stock St_SupplySpotTurn(n)
+{
+	new i = n % ST_SUP_SPOTS;
+	if (i >= 6)
+	{
+		return (i == 6) ? 45 : -45;
+	}
+	return (i % 3 == 0) ? 90 : ((i % 3 == 1) ? -90 : 180);
+}
+
+/// ... and how far from its middle.
+stock St_SupplySpotFar(n)
+{
+	new i = n % ST_SUP_SPOTS;
+	if (i >= 6)
+	{
+		return 240;
+	}
+	if (i % 3 == 2)
+	{
+		return (i < 3) ? 200 : 300;
+	}
+	return (i < 3) ? 140 : 220;
+}
+
 /// The crate model's body for what it holds: 0 small (up to 5), 1 medium (up to 10), 2 large.
 stock St_SupplyCrateBody(amount)
 {

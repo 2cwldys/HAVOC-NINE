@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_supply.inc"), "latin1").replace(/\r\n/g, "\n")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(\d+)/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (\w+)/gm, "function $1").replace(/\bnew /g, "let ").replace(/bool:/g, "").replace(/return ([^;\n]*\/[^;\n]*);/g, "return Math.trunc($1);").replace(/= ([^;\n]*\/[^;\n]*);/g, "= Math.trunc($1);");
-const [made, move, claim, load, score, homeCap, fromDepot, drop, crates, share, bits, body, hand, hungry, keeps, stays, rank] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore, St_SupplyHomeCap, St_SupplyFromDepot, St_SupplyDrop, St_SupplyCrateCount, St_SupplyCrateShare, St_SupplyBits, St_SupplyCrateBody, St_SupplyHandCount, St_SupplyDepotHungry, St_SupplyDepotKeeps, St_SupplyStays, St_SupplyRank];")();
+const [made, move, claim, load, score, homeCap, fromDepot, drop, crates, share, bits, body, hand, hungry, keeps, stays, rank, turn, far] = new Function(js + "\nreturn [St_SupplyMade, St_SupplyMove, St_SupplyClaim, St_SupplyLoad, St_SupplyScore, St_SupplyHomeCap, St_SupplyFromDepot, St_SupplyDrop, St_SupplyCrateCount, St_SupplyCrateShare, St_SupplyBits, St_SupplyCrateBody, St_SupplyHandCount, St_SupplyDepotHungry, St_SupplyDepotKeeps, St_SupplyStays, St_SupplyRank, St_SupplySpotTurn, St_SupplySpotFar];")();
 
 test("the home base makes supplies by the minute, faster with zones", () => {
   assert.equal(made(60000, 12, 0, 10), 1200);
@@ -143,6 +143,13 @@ test("only a player at the wheel takes it from the AI driver, and it stands whil
   assert.match(sma, /new wheel = pev\(veh, pev_euser1\);\s*crew = /);
   const drive = sma.slice(sma.indexOf("\ndrive_tick("));
   assert.ok(drive.indexOf("St_SupplyStays(") > 0 && drive.indexOf("St_SupplyStays(") < drive.indexOf("pick_goal("));
+});
+
+test("the driver is tried at different places round the truck: both sides, behind, farther", () => {
+  const spots = [...Array(8).keys()].map((n) => turn(n) + ":" + far(n));
+  assert.deepEqual(spots, ["90:140", "-90:140", "180:200", "90:220", "-90:220", "180:300", "45:240", "-45:240"]);
+  assert.equal(turn(8), turn(0));
+  assert.equal(far(13), far(5));
 });
 
 test("a far depot is fed when it runs down faster than it makes, and is not loaded from until half full", () => {
