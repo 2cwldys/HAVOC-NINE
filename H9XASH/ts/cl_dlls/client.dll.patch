@@ -3351,3 +3351,18 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    sign. h9_gore: a shell that goes through a man takes him apart.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 2B392B5D0F46F0A60FEA1B13456C299954186D8BFEB02ED9974A510A3DE3E62F, client.dll SHA256 69FBD675195B55BD56F1D2B66D0A8BE8BE8CA16BEB9192A9FB111814CBDDD802.
+
+364. The crews seen at their guns, watching a driver, the parachute, the flash at a gun's muzzle, the held sentry kit (2026-12-22;
+   docs\STRATEGY.txt 5, 6.3, 8.1, 8.12, 8.24; with mp.dll change 154, tsx_amxx.dll, the vehicle models with hatches, the MG tower with
+   room for a man and the plugins of weapon 50; branch strategy-mode)
+   h9_vehcrew*: whoever sits or stands in the open in a vehicle is drawn as his own player model, hands on the gun, the wheel or his
+   knees (H9VehCrew; cl_h9_veh_crew), with his name when aimed at; an MG tower's man by the same code; one's own body from the seat,
+   without the head; from a gunner's seat the eye is behind the ring sight, so the ring lies round the crosshair (SwivelEye, TowerEye).
+   h9_vehchase_calc.h: the camera behind a vehicle climbs over the hull at a wall and gives way to the seat's view without room.
+   h9_vehicle_view.cpp: seats whose gun turns by itself (tank commander, helicopter doors), a spectator's camera on
+   the vehicle (H9VehSpec), the tower's gun in one's own hands. h9_vehflash*: fire, light and smoke at a vehicle's muzzle (H9VehFire; cl_h9_veh_flash;
+   sprites/h9/st_muzzle.spr). h9_vehdust*: what the wheels throw up, plain to see. h9_vehhud_v2.h: seconds to the next shell, a dark edge
+   round the crosshair's ticks. Tests: vehchase_test, vehcrew_test, vehflash_test, vehdust_test, parachute_test.
+   h9_parachute_view.cpp and pm_shared/h9_parachute.h: the parachute. Weapon 50: the Sentry Kit's viewmodel, ghost and bar cell.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 BE17F59D4C1D8C84EE3B8355BE8AD9B7FF2FCE7730CB98660F51BEEEDA228FC2, client.dll SHA256 AA1F8A3F3F083B67AAD65D4FA1C0E8B20422FDECBB3B57902B4776590E350B5E.

@@ -134,6 +134,8 @@
 #define SB_SND_DONE   "buttons/bell1.wav"
 #define SB_SND_FIRE   "turret/tu_fire1.wav"
 #define SB_SND_PLACE  "buttons/button9.wav"
+#define SB_KIT_VIEW   "models/h9/v_sentrykit.mdl"   // reTS's weapon 50 in a player's hands (h9_sentrykit): its ghost is the sentry's
+#define SB_KIT_AGAIN  2.4                           // seconds from a placing to the next ghost: the hands lower it (1.33) and draw the next (1.03)
 
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
 // row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
@@ -194,6 +196,9 @@ new bool:g_tw_tall;   // the manned tower's model: the gun is 94 up, its muzzle 
 #define SB_TW_PIVOT_T   5.0   // its pitch pivot, out from the middle
 #define SB_TW_PIVOTZ_T 92.0
 #define SB_TW_BORE_T   37.0   // its muzzle from the pivot, along the gun
+#define SB_TW_HANDS     3.0   // a man at the gun turns it this much faster than st_tower_turn
+#define SB_TW_THERE     8.0   // degrees between his look and the gun within which it fires
+#define SB_TW_CLOSE   160.0   // the nearest a round's aim lies from his eye
 #define SB_TW_OVER_T    2.0   // ... and over it
 new g_cv_tower_dmg, g_cv_tower_rate, g_cv_tower_range, g_cv_bar_enemy;
 new g_cv_res_refund, g_cv_res_partial, g_cv_bar_res_hp, g_cv_demo_fuse, g_cv_demo_damage, g_cv_eng_turrets;
@@ -292,6 +297,8 @@ new g_gkind[SB_SLOTS];
 new g_gturn[SB_SLOTS];
 new bool:g_gclick[SB_SLOTS];      // a ghost placed by the mouse (place_start): left click places, right click or reload turns, E cancels
 new g_gmiss[SB_SLOTS];             // of those buttons, the ones the last command came without (fw_cmdstart)
+new bool:g_ghold[SB_SLOTS];       // the ghost of the sentry kit in his hands (weapon 50, h9_sentrykit): out while he holds it; E is his own then
+new Float:g_hold_at[SB_SLOTS];    // no such ghost before this: the placing and the next kit's draw run
 new g_gheld[SB_SLOTS];             // of those presses, the ones still held: kept from the game until he lets go, also once the ghost is gone
 new g_gbtn[SB_SLOTS];              // his buttons at the last command while such a ghost stands (a press is a button new since)
 new g_gwhy[SB_SLOTS];
@@ -1603,6 +1610,7 @@ public task_tick()
 		if (g_state[s] == ST_BSTATE_DONE && g_kind[s] == ST_KIND_TOWER)
 		{
 			tower_tick(s, now);
+			set_pev(g_ent[s], pev_fuser3, g_hp[s] < g_maxhp[s] ? 1.0 : 0.0);   // damaged: a held E repairs it (st_menu)
 		}
 		if (g_kind[s] == ST_KIND_AATOWER)
 		{
@@ -1919,21 +1927,40 @@ tower_manned(s, man, Float:now)
 	new Float:look[3];
 	pev(man, pev_v_angle, look);
 	new Float:want_pitch = floatclamp(-look[0], -ST_TW_PITCH, ST_TW_PITCH);   // a view's pitch is + down
-	new Float:step = floatmax(get_pcvar_float(g_cv_tower_turn), 10.0) * dt;
+	new Float:step = floatmax(get_pcvar_float(g_cv_tower_turn), 10.0) * SB_TW_HANDS * dt;
 	g_tw_yaw[s] = St_TowerTurn(g_tw_yaw[s], look[1], step);
 	g_tw_pitch[s] += floatclamp(want_pitch - g_tw_pitch[s], -step, step);
 	tower_head(s, g_tw_yaw[s], g_tw_pitch[s]);
 	new Float:rate = get_pcvar_float(g_cv_tower_rate);
-	if (rate <= 0.0 || now < g_shot_at[s] || !(pev(man, pev_button) & IN_ATTACK))
+	if (rate <= 0.0 || now < g_shot_at[s] || !(pev(man, pev_button) & IN_ATTACK)
+		|| St_TowerOff(g_tw_yaw[s], look[1]) > SB_TW_THERE || floatabs(g_tw_pitch[s] - want_pitch) > SB_TW_THERE)
 	{
 		return;
 	}
 	g_shot_at[s] = now + 1.0 / rate;
-	new Float:muzzle[3], Float:aim[3];
+	// the round leaves the muzzle for what he sees behind his crosshair (his eye is over the barrel); a thing right before the gun counts as
+	// SB_TW_CLOSE away, so that no round goes sideways
+	new Float:muzzle[3], Float:aim[3], Float:eye[3], Float:ofs[3], Float:dir[3];
+	pev(man, pev_origin, eye);
+	pev(man, pev_view_ofs, ofs);
+	dir[0] = floatcos(look[1], degrees) * floatcos(want_pitch, degrees);
+	dir[1] = floatsin(look[1], degrees) * floatcos(want_pitch, degrees);
+	dir[2] = floatsin(want_pitch, degrees);
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += ofs[k];
+		aim[k] = eye[k] + dir[k] * (get_pcvar_float(g_cv_tower_range) + 400.0);
+	}
+	engfunc(EngFunc_TraceLine, eye, aim, DONT_IGNORE_MONSTERS, g_ent[s], 0);
+	get_tr2(0, TR_vecEndPos, aim);
+	if (get_distance_f(eye, aim) < SB_TW_CLOSE)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			aim[k] = eye[k] + dir[k] * SB_TW_CLOSE;
+		}
+	}
 	tower_muzzle(s, muzzle);
-	aim[0] = muzzle[0] + floatcos(g_tw_yaw[s], degrees) * floatcos(g_tw_pitch[s], degrees) * 1000.0;
-	aim[1] = muzzle[1] + floatsin(g_tw_yaw[s], degrees) * floatcos(g_tw_pitch[s], degrees) * 1000.0;
-	aim[2] = muzzle[2] + floatsin(g_tw_pitch[s], degrees) * 1000.0;
 	tower_round(s, muzzle, aim, man);
 }
 
@@ -3707,6 +3734,7 @@ ghost_on(id, kind)
 	set_pev(g_ghost[id], pev_scale, g_kmscale[kind]);
 	g_gkind[id] = kind;
 	g_gturn[id] = 0;
+	g_ghold[id] = false;
 	if (!g_fw_pack)
 	{
 		g_fw_pack = register_forward(FM_AddToFullPack, "fw_pack", 0);
@@ -3723,6 +3751,7 @@ ghost_off(id)
 	g_ghost[id] = 0;
 	g_gkind[id] = 0;
 	g_gclick[id] = false;
+	g_ghold[id] = false;
 	if (g_fw_pack)
 	{
 		for (new p = 1; p < SB_SLOTS; p++)
@@ -3769,8 +3798,50 @@ ghost_move(id)
 	set_pev(ent, pev_rendercolor, tint);
 }
 
+/// Whether he has the sentry kit in his hands (reTS's weapon 50): by its view model, which a vehicle's seat, a Mech and death take away.
+bool:kit_held(id)
+{
+	new view[40];
+	pev(id, pev_viewmodel2, view, charsmax(view));
+	return bool:equal(view, SB_KIT_VIEW);
+}
+
+/// The sentry kit's weapon can be taken in his hands: reTS has it, he is on foot and has a kit. How many kits, 0 when it cannot.
+kit_weapon(id)
+{
+	if (!g_have_sentry || g_rts[id] || !is_user_alive(id) || is_user_bot(id) || !cvar_exists("h9_sentrykit"))
+	{
+		return 0;
+	}
+	return st_sentry_kits(id);
+}
+
+/// While he holds the sentry kit its ghost is out (green where the turret may stand), and gone when he puts the weapon away.
+kit_hold_tick()
+{
+	for (new id = 1; id <= g_maxplayers && id < SB_SLOTS; id++)
+	{
+		if (!is_user_alive(id) || is_user_bot(id))
+		{
+			continue;
+		}
+		new bool:held = !g_rts[id] && kit_held(id);
+		if (!held && g_ghold[id])
+		{
+			ghost_off(id);
+		}
+		else if (held && !g_ghost[id] && get_gametime() >= g_hold_at[id] && kit_weapon(id) > 0 && may_place(id, ST_KIND_SENTRY))
+		{
+			ghost_on(id, ST_KIND_SENTRY);
+			place_start(id);
+			g_ghold[id] = (g_ghost[id] != 0);
+		}
+	}
+}
+
 ghosts_tick()
 {
+	kit_hold_tick();
 	new bool:say = (g_ticks % 4 == 0);
 	for (new id = 1; id < SB_SLOTS; id++)
 	{
@@ -3793,7 +3864,7 @@ ghosts_tick()
 			new text[96];
 			if (g_gclick[id] && g_gwhy[id] == ST_PLACE_OK)
 			{
-				formatex(text, charsmax(text), "%s (%d cr)  Click: place  R: turn  E: put away", g_kname[g_gkind[id]], g_kcost[g_gkind[id]]);
+				formatex(text, charsmax(text), "%s (%d cr)  Click: place  R: turn%s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_ghold[id] ? "" : "  E: put away");
 			}
 			else
 			{
@@ -4124,9 +4195,24 @@ kit_command(id, kind)
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Engineers only", "", "An Engineer places the defences, from the construction kit (.build).");
 		return PLUGIN_HANDLED;
 	}
-	ghost_on(id, kind);
-	place_start(id);
+	if (kind != ST_KIND_SENTRY || !kit_take(id))
+	{
+		ghost_on(id, kind);
+		place_start(id);
+	}
 	return PLUGIN_HANDLED;
+}
+
+/// The sentry kit into his hands (h9_sentrykit_set), whose ghost then follows him (kit_hold_tick). False when he has no such weapon here.
+bool:kit_take(id)
+{
+	new kits = kit_weapon(id);
+	if (kits <= 0)
+	{
+		return false;
+	}
+	server_cmd("h9_sentrykit_set %d %d select", id, kits);
+	return true;
 }
 
 /* ---- research (7) ---------------------------------------------------------------------------------------- */
@@ -4968,7 +5054,7 @@ public menu_build(id, item)
 	{
 		more_menu(id);
 	}
-	else if (what > 0 && may_place(id, what))
+	else if (what > 0 && may_place(id, what) && !(what == ST_KIND_SENTRY && kit_take(id)))
 	{
 		ghost_on(id, what);
 		place_start(id);
@@ -5114,7 +5200,8 @@ place_start(id)
 	g_gbtn[id] = pev(id, pev_button);   // a press held as it comes out does not place it at once
 }
 
-/// A ghost on foot: left click places it, right click or reload turns it 15 degrees, E puts it away. Those presses go no further (no shot).
+/// A ghost on foot: left click places it, right click or reload turns it 15 degrees, E puts it away (the held sentry kit's: switching
+/// weapons does, and E stays his). Those presses go no further (no shot).
 public fw_cmdstart(id, uc, seed)
 {
 	if (id < 1 || id >= SB_SLOTS || (!g_gclick[id] && !g_gheld[id]))
@@ -5136,25 +5223,36 @@ public fw_cmdstart(id, uc, seed)
 		set_uc(uc, UC_Buttons, raw & ~g_gheld[id]);
 		return FMRES_HANDLED;
 	}
+	new bool:hold = g_ghold[id];
 	if ((btn & IN_ATTACK) && !(old & IN_ATTACK))
 	{
 		// refused (the message says why): it stays out; barricades go one after another
+		new kits = hold ? kit_weapon(id) : 0;
 		if (place_now(id) == ST_PLACE_OK && !St_KindBarricade(g_gkind[id]))
 		{
-			ghost_off(id);
+			if (!hold)
+			{
+				ghost_off(id);
+			}
+			else if (kit_weapon(id) < kits)   // it stands: his hands lower it, then take the next one or the weapon he held before
+			{
+				ghost_off(id);
+				g_hold_at[id] = get_gametime() + SB_KIT_AGAIN;
+				server_cmd("h9_sentrykit_set %d %d place", id, kit_weapon(id));
+			}
 		}
 	}
 	else if (((btn & IN_ATTACK2) && !(old & IN_ATTACK2)) || ((btn & IN_RELOAD) && !(old & IN_RELOAD)))
 	{
 		g_gturn[id] += 15;
 	}
-	else if ((btn & IN_USE) && !(old & IN_USE))
+	else if (!hold && (btn & IN_USE) && !(old & IN_USE))
 	{
 		new kind = g_gkind[id];
 		ghost_off(id);
 		st_notify(id, ST_NK_BUILDING, ST_NF_PERSONAL, 0, g_kname[kind], "", "Put away. The construction kit (.build) takes it out again.");
 	}
-	g_gheld[id] = btn & (IN_ATTACK | IN_ATTACK2 | IN_RELOAD | IN_USE);
+	g_gheld[id] = btn & (hold ? (IN_ATTACK | IN_ATTACK2 | IN_RELOAD) : (IN_ATTACK | IN_ATTACK2 | IN_RELOAD | IN_USE));
 	set_uc(uc, UC_Buttons, raw & ~g_gheld[id]);
 	return FMRES_HANDLED;
 }
@@ -6037,8 +6135,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 			return;
 		}
 		st_menu_close(id);   // the world is his now: the ghost stands at his aim, or under his cursor in the command view
-		ghost_on(id, kind);
-		place_start(id);
+		if (kind != ST_KIND_SENTRY || !kit_take(id))
+		{
+			ghost_on(id, kind);
+			place_start(id);
+		}
 		return;
 	}
 	if (action[0] == 'r' && action[1] == 'c')

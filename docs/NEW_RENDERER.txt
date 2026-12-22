@@ -211,6 +211,8 @@ Far view and fog (both renderers)
     sky behind its clear corners was graded as the world is. R_NewRenderSeeThrough( true ) now closes the alpha channel while such a
     thing is drawn (gl_sprite.c, gl_triapi.c, gl_rpart.c, beams, added-light models and brushes). Anything new that blends over the
     scene between R_NewRenderSeeThroughBegin and End must do the same.
+    The same for r_bloom's halo (GL_ComposeGlow, gl_fbo.c): it adds its colour alone. Its alpha was a dark square, as wide as the blur,
+    round every glowing skin before the sky.
   - h9_r_speedslog 1 prints fps, the slowest frame, wpoly, epoly and models once a second; 2 also the models that drew the most.
 
 Building the engine and checking the chain

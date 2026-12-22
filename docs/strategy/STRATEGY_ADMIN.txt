@@ -12,7 +12,7 @@ WHAT STRATEGY NEEDS
 -------------------
 
  * The H9 game libraries (mp.dll and client.dll built for this branch) and the H9XASH engine. Vehicles, the Sapper's Torch, the
-   construction kit and the medpack are made by the game library and exist on h9_st_ maps only.
+   construction kit, the medpack and the sentry kit are made by the game library and exist on h9_st_ maps only.
  * The plugin set. The Strategy preset's plugin list (H9XASH\presets\plugins.Strategy.ini) loads, besides the usual admin
    plugins and the match-mode core:
 

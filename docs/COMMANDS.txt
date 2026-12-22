@@ -5285,8 +5285,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      aims at (a menu asks first and says the refund); on one being razed it
      keeps it. Only at his truck.
  .turret  /  .transporter  /  turret  /  transporter
-     On a Strategy map: the kit's ghost for the match mode's sentry turret
-     or transporter pad, paid from the pool (st_eng_turret_max a side).
+     On a Strategy map: .turret takes the sentry kit in your hands (weapon
+     50), its ghost before you; .transporter shows the transporter pad's
+     ghost; both paid from the pool (st_eng_turret_max a side).
      Elsewhere the match mode's own, as before.
  .research  /  st_research
      The commander's research menu (at his truck, with a finished Research
@@ -6088,6 +6089,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  colour, spray on wet ground (2); 1 half as
                                  much, 0 none. H9's client.dll; saved
                                  (docs\STRATEGY.txt 8.12)
+ cl_h9_veh_flash 0|1             the fire, light and smoke at the muzzle of a
+                                 vehicle's gun: 1 on, 0 off. H9's client.dll;
+                                 saved (docs\STRATEGY.txt 8.12)
+ cl_h9_veh_crew 0|1              the people in a vehicle's open seats: 1 each
+                                 player's own model, his hands on the gun or
+                                 the wheel; 0 nobody (the buggy keeps its own
+                                 figures). H9's client.dll; saved
  cl_h9_veh_marks 0|1             Strategy's vehicles: 1 track and tyre marks
                                  on the ground behind every vehicle in view
                                  (a tank's links, the wheels' ribbons), 0 none.
@@ -6982,6 +6990,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       to every Medic (st_medpack_weapon). Left
                                       click heals the teammate it points at,
                                       right click heals yourself (st_medic.amxx)
+ h9_sentrykit              1          the same for Strategy's sentry kit in the
+                                      hands (weapon 50): h9_st_ maps only; whoever
+                                      carries sentry kits has it, its number is how
+                                      many. Held, it shows the turret's ghost; left
+                                      click places it, right click or R turns it.
+                                      Plugins count it with the server command
+                                      h9_sentrykit_set <slot> <count> [select|place]
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it
@@ -8071,8 +8086,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_aa_damage              800        a missile's damage to a helicopter
  st_heli_flares            2          charges of flares a helicopter carries
  st_heli_flare_time        20         seconds for one to come back
+ st_parachute              1          0: no parachutes (docs\STRATEGY.txt 8.24)
+ st_parachute_height       400        units under the feet it needs to open
+ st_parachute_speed        200        units a second one falls under it
  st_chat_sound             1          0: players' games keep their chat sound
                                       (cl_h9_st_chatsound) off here
+ h9_veh_tank_reload        5.5        seconds a tank's cannon takes to load the next
+                                      shell (1 to 30), for people, bots and AI crews
+ h9_veh_hatch_open         1          the gunners in the hatches of tank, APC and
+                                      artillery and in the helicopters' doors can be
+                                      shot; 0 not (docs\STRATEGY.txt 8.1)
+ h9_veh_crew_bodies        1          a destroyed vehicle's crew are bodies beside
+                                      it, some in pieces; 0 all in pieces
  h9_veh_shell_gib          1          a tank's or artillery's shell blows apart
                                       whom it strikes and kills, and most of
                                       those beside it; a rocket whom it strikes
@@ -8228,6 +8253,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_aa_tower_reload        8          seconds between their missiles
  st_tower_man              1          1: a player may take a finished tower's
                                       gun (needs the game library's half)
+ st_tower_man_hp           100        health of the soldier at a tower's gun
  st_tower_man_back         20         seconds a tower is silent after its
                                       own gunner is shot (same half)
  st_barracks_enemy         300        a barracks takes no respawns while an

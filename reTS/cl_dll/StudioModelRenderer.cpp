@@ -25,6 +25,8 @@
 #include "h9_flashlightpose.h" // H9: another player's right arm holding the ARP Flashlight, the torch in his fist
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
+#include "h9_parachute_view.h" // H9 Strategy: the canopy in a side's colour
+#include "h9_vehcrew.h" // H9 Strategy: the people in the vehicles' seats (cl_h9_veh_crew)
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
 #include "h9_ragdoll.h" // H9: dead bodies that fall (cl_h9_ragdoll)
 #include "h9_npcgait.h" // H9: a creature in a TS player model walks with its legs and holds its weapon with its upper body (cl_h9_npc_gait)
@@ -214,6 +216,17 @@ void H9BodyLook_Clear()
 {
 	memset(s_bodyLooks, 0, sizeof(s_bodyLooks));
 	s_bodyLook = NULL;
+}
+
+// H9 Strategy: the sentry kit in a player's hands (v_ and p_sentrykit.mdl) wears his side's colours: a skin a side, 0 for neither.
+// -1 for any other model.
+int H9Board_SideOf(int slot); // vgui_ScorePanel.cpp
+static int H9KitSkin(const model_t* model, const studiohdr_t* header, int slot)
+{
+	if (model == NULL || header == NULL || strstr(model->name, "_sentrykit.mdl") == NULL)
+		return -1;
+	const int side = H9Board_SideOf(slot);
+	return side < header->numskinfamilies ? side : 0;
 }
 
 // H9: an armed walker (h9_npcgait.cpp) being drawn: the sequence its upper body is in, and its spine bone; -1 none
@@ -1424,6 +1437,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		return StudioDrawMSFigure(flags);
 	if (H9Gore_IsLimb(IEngineStudio.GetCurrentEntity()))
 		return StudioDrawLimb(flags);
+	if (H9VehCrew_IsCrew(IEngineStudio.GetCurrentEntity()))
+		return StudioDrawCrew(flags);
 	if (MSCharSel_IsUp() && IEngineStudio.GetCurrentEntity() == gEngfuncs.GetViewModel())
 		return false; // no hands over the character screen
 	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
@@ -1577,6 +1592,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	// what gathers on it and falls off it is where the body lies
 	if (h9Creature)
 		H9Ragdoll_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, 0, false, m_nFrameCount);
+	if (h9Creature)
+		H9VehCrew_NoteBones(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, m_nFrameCount); // H9 Strategy: a vehicle: its crew sits on these
 	H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, false); // H9: a human out in the cold breathes (h9_weather.cpp)
 	StudioSaveBones();
 
@@ -1598,6 +1615,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		IEngineStudio.StudioDynamicLight(m_pCurrentEntity, &lighting);
 
 		IEngineStudio.StudioEntityLight(&lighting);
+		H9Para_Tint(m_pCurrentEntity, &lighting);
 
 		// model and frame independant
 		IEngineStudio.StudioSetupLighting(&lighting);
@@ -1626,7 +1644,13 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		// H9 Strategy: the medpack's back screen shows its charges and cooldown (a bodypart's submodel; h9_medpack_fx.cpp)
 		if (m_pCurrentEntity == gEngfuncs.GetViewModel())
 			H9Medpack_ViewBody(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader);
+		// H9 Strategy: the sentry kit in his side's colours
+		const int h9Kit = m_pCurrentEntity == gEngfuncs.GetViewModel() ? H9KitSkin(m_pRenderModel, m_pStudioHeader, H9Sheen_ViewPlayer()) : -1;
+		const int h9Skin = m_pCurrentEntity->curstate.skin;
+		if (h9Kit >= 0)
+			m_pCurrentEntity->curstate.skin = h9Kit;
 		StudioRenderModel();
+		m_pCurrentEntity->curstate.skin = h9Skin;
 		if (h9Sheen)
 			H9Sheen_End(m_pCurrentEntity);
 		if (h9Hands)
@@ -2142,6 +2166,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 			IEngineStudio.StudioSetupLighting(&lighting);
 
+			// H9 Strategy: the sentry kit in his side's colours (saveent puts his own skin back)
+			const int h9Kit = H9KitSkin(pweaponmodel, m_pStudioHeader, m_nPlayerIndex + 1);
+			if (h9Kit >= 0)
+				m_pCurrentEntity->curstate.skin = h9Kit;
 			// H9: the rarity sheen of the weapon he holds (h9_sheen.cpp); saveent puts the entity back below as well
 			const bool h9Sheen = H9Sheen_Begin(m_pCurrentEntity, m_nPlayerIndex + 1, m_clTime);
 			StudioRenderModel();

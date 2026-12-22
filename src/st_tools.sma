@@ -1,5 +1,5 @@
 /*
- * st_tools.sma -- STRATEGY: the two held tools (docs\STRATEGY.txt 5.2), the game's side handed to st_build (include\st_api.inc).
+ * st_tools.sma -- STRATEGY: the held tools (docs\STRATEGY.txt 5.2), the game's side handed to st_build (include\st_api.inc).
  *
  * THE TOOLS are weapons of H9's reTS, made only on a Strategy map (a map named h9_st_: reTS precaches them nowhere else and its
  * arsenal takes them nowhere else). st_loadout hands them out at each spawn, outside the kit's slots (st_tool_weapon,
@@ -7,6 +7,11 @@
  *   47  the SAPPER'S TORCH, every player's: the left mouse button held works on what its flame touches (building a frame up,
  *       repairing a damaged building); the right one is a light whack with it.
  *   48  the CONSTRUCTION KIT, the commander's and every Combat Engineer's: the left mouse button opens the build menu.
+ *
+ *   50  the SENTRY KIT, of whoever carries sentry kits (st_sentry_kits: a Combat Engineer, and with st_sentry_commander 1 his side's
+ *       commander): while it is held st_build shows the turret's ghost, the left mouse button places it, the right one or R turns it.
+ *       Its weapon count follows his kits: this plugin looks every TL_KITS_TICK seconds and tells reTS with its server command
+ *       h9_sentrykit_set. Never a bot's: a bot places through st_build and has no use for it in its hands.
  *
  * HOW THE GAME TELLS US. reTS (SDK-licensed) and the plugins (GPL) meet only through messages, cvars, natives and forwards, never
  * shared code. Neither tool fires a round: each stroke of the torch (every 0.2 seconds while the trigger is held) and each press
@@ -24,7 +29,7 @@
  * the menu with what he may place, or tells him why not. Nothing a client sends reaches this: the event is the server's own.
  *
  * THE TOOLS' HANDS. ts_matchmode draws every weapon's view model with the side's (or the generated) hands, h9_customhands, from
- * its copies under models/matchmode/<set>/; the three Strategy tools (47, 48, 49: the medpack too) are not in its list, so this
+ * its copies under models/matchmode/<set>/; the four Strategy tools (47 to 50: the medpack and the sentry kit too) are not in its list, so this
  * plugin does the same for them, the same way (FM_UpdateClientData: the view model's index in what goes to the player): their
  * copies are precached here, on a Strategy map and where the game library has the tool, from the sets h9_customhands asks for
  * (2: msr, insurgent and default; 0: none; any other: default), and a player holding one sees his side's copy (2: msr for side 1,
@@ -62,12 +67,16 @@ new bool:g_have_sentry = true;  // cleared by the native filter when st_sentry i
 #define TL_SET_MSR      0
 #define TL_SET_INS      1
 #define TL_SET_DEFAULT  2
-#define TL_TOOLS        3
-new const g_tool_view[TL_TOOLS][] = { "h9/v_sapperstorch.mdl", "h9/v_buildkit.mdl", "h9/v_medpack.mdl" };
-new const g_tool_cvar[TL_TOOLS][] = { "h9_sapperstorch", "h9_buildkit", "h9_medpack" };   // reTS registers each where it has the tool
+#define TL_TOOLS        4
+new const g_tool_view[TL_TOOLS][] = { "h9/v_sapperstorch.mdl", "h9/v_buildkit.mdl", "h9/v_medpack.mdl", "h9/v_sentrykit.mdl" };
+new const g_tool_cvar[TL_TOOLS][] = { "h9_sapperstorch", "h9_buildkit", "h9_medpack", "h9_sentrykit" };   // reTS registers each where it has the tool
 new const g_set_dir[TL_HAND_SETS][] = { "msr", "insurgent", "default" };
 new g_tool_idx[TL_TOOLS];                       // the stock view model's index (0: not precached)
 new g_tool_hand[TL_TOOLS][TL_HAND_SETS];        // its copy in each set (0: none)
+#define TL_KITS_TICK    0.3     // seconds between two looks at the players' sentry kits
+#define TL_KITS_AGAIN   2.0     // seconds after which a count is told again: a new life's arsenal starts without the weapon
+new g_kits_told[129];                            // the count reTS was last told; -1 none this life
+new Float:g_kits_at[129];                        // when
 new g_hands_mode;                               // h9_customhands as the precache read it
 
 public plugin_natives()
@@ -165,6 +174,33 @@ public plugin_init()
 				break;
 			}
 		}
+		if (cvar_exists("h9_sentrykit"))
+		{
+			set_task(TL_KITS_TICK, "kits_tick", _, _, _, "b");
+		}
+	}
+}
+
+/// The sentry kits people carry become the weapon's count (h9_sentrykit_set; the same count again is nothing to reTS).
+public kits_tick()
+{
+	new Float:now = get_gametime();
+	new bool:play = g_have_sentry && st_active();
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_connected(id) || is_user_bot(id) || !is_user_alive(id))
+		{
+			g_kits_told[id] = -1;
+			continue;
+		}
+		new kits = play ? st_sentry_kits(id) : 0;
+		if (kits == g_kits_told[id] && now < g_kits_at[id] + TL_KITS_AGAIN)
+		{
+			continue;
+		}
+		g_kits_told[id] = kits;
+		g_kits_at[id] = now;
+		server_cmd("h9_sentrykit_set %d %d", id, kits);
 	}
 }
 

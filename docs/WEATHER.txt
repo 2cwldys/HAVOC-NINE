@@ -222,6 +222,8 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
  * Bots, the soldiers of Apollo RP and Strategy, and what a Strategy side spots with its eyes keep to it: nothing beyond it is aimed at, and
    whoever walks off into the haze is lost. From 60 percent of the distance on they need longer for the first shot and miss more, up to twice
    at the limit.
+ * An AI at a vehicle's gun keeps to it too, with 1.3 times the distance for vehicles, helicopters and buildings, and does not fire
+   through a vehicle's smoke (docs\STRATEGY.txt, THE AI GUNNER). The artillery fires on marks and has no limit.
  * One that is shot at out of the haze turns and goes there, and fires once it sees somebody. A contact on the radar does not let it shoot.
  * KNOWN WEAKNESS: it is one number for the whole map, the one out under the open sky. Indoors a player sees less of the weather's fog, but the
    AI is held to the same number, so in thick fog on a roleplay map bots and guards are a little short-sighted in long halls.

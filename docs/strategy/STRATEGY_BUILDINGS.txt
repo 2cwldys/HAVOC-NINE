@@ -52,14 +52,15 @@ What each does:
  * RESEARCH LAB. Runs research, one item at a time.
  * REPAIR AND REFIT DEPOT. A vehicle on its pad (pad 240 in front) is repaired 50 hp a second for free, rearmed, and may be
    refitted to another design of its chassis.
- * MG TOWER. An anti-infantry gun on a post: 16 a round, 8 rounds a second, range 1500. Reuses the match mode's turret logic.
+ * MG TOWER. An anti-infantry gun on a post: 16 a round, 8 rounds a second, range 1500. One of your side's soldiers stands at it. Shoot
+   him and it is silent for 20 seconds; a player of its side can take the gun with a tap of E.
    Never fires at a cloaked Recon.
  * RADAR MAST (NOT BUILT). Would show enemy players and vehicles within 6000 on the side's map. Until it exists, artillery and
    the Orbital Lance use players' designator marks and the side's own sight instead.
  * HELIPAD (NOT BUILT). Would build and rearm helicopters.
  * ROCKET TOWER (NOT BUILT). Would fire one 200-damage rocket every 3 seconds at vehicles and helicopters, range 2500.
- * SENTRY TURRET. Strategy's copy of the match mode's turret (st_sentry.amxx), placed from one of an Engineer's kits: .turret,
-   then left click at the ghost (R turns it). 16 a round, 8 rounds a second, range 1200, armour turns aside half of every hit.
+ * SENTRY TURRET. Strategy's copy of the match mode's turret (st_sentry.amxx), placed from one of an Engineer's kits: take the
+   Sentry Kit in hand (or .turret), then left click at the ghost (R turns it). 16 a round, 8 rounds a second, range 1200, armour turns aside half of every hit.
    E on it: Repair (+100, once every 30 s; its Engineer or any Engineer of the side), Pick up (its Engineer; back into his kits
    with its health; refused below 25%), Scrap (its Engineer; 15% of its cost back). Kits: 2 an Engineer, given at each spawn
    and at an Armory less his standing sentries; the commander has them too (st_sentry_commander 1). Blows up when its Engineer dies. Cvars: STRATEGY.txt 18.5.

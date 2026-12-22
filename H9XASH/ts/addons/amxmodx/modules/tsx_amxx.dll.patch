@@ -135,3 +135,8 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           A player whose entry cannot be had is simply not ranked. Built with VS 2022 Build Tools, toolset v143, from the SDK
           commits in AMXMODX\H9-SOURCE.txt (hlsdk dd2c6d6, metamod-hl1 18a10db), the same project and settings as the build before.
           478720 bytes, SHA256 : DA5F54A922BF1958585016C78BE0702D4D3FBB81AAD15E7A31BF366BBAD7B1B5.
+
+  modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-21)
+          Weapon 50, Strategy's sentry kit: known by name, a tool like the construction kit (no shots, no statistics of its own); the
+          tables hold one weapon more, so a custom weapon's statistics begin one place later. Built as the build before.
+          478720 bytes, SHA256 : 776F2F43D8093A7BB1EC38D5AE9C3DD7941DD7F168D56B2A39CE7009F2E03688.

@@ -68,6 +68,7 @@ weapon_t weaponData[] = {
 	{ 1,"Sapper's Torch","sappers_torch",1 }, // 47, H9's reTS Strategy build tool (its whack is a melee hit): TSWEAPON_SAPPERSTORCH
 	{ 1,"Construction Kit","construction_kit",1 }, // 48, H9's reTS Strategy build menu, no hit: TSWEAPON_BUILDKIT
 	{ 1,"Medpack","medpack",1 }, // 49, H9's reTS Strategy Medic tool, no hit (its heals are st_medic's): TSWEAPON_MEDPACK
+	{ 1,"Sentry Kit","sentry_kit",1 }, // 50, H9's reTS Strategy turret in the hands, no hit (it is placed): TSWEAPON_SENTRYKIT
 	{ 1,"Kung Fu","kung_fu",2 }, // TSWEAPON_KUNGFU_STATS: kung fu's own stats, slot 0 holds every weapon's 
 };
 

@@ -43,7 +43,8 @@
 *                   hooks for the factory (8.9): hull, plates "F S R", power, weight, maxweight, design (a name kept for the plugin)
 *    pev fields     team the side; iuser1 the type (1 tank, 2 APC, 3 truck); iuser2 the seats taken, a bit each; iuser3 1 once a wreck;
 *                   health the hull and armour left, max_health their whole, armorvalue the armour left; fuser2 the speed, fuser3
-*                   the top speed; enemy the last player who hurt it (its killer, once a wreck); euser1..4 the players in seats 1..4
+*                   the top speed; enemy the last player who hurt it (its killer, once a wreck); euser1..4 the players in seats 1..4;
+*                   movedir a gunner who can be shot (his chest in the world; 0 0 0 nobody): what a bot with a rifle aims at
 *    commands       h9_veh_board <player> <vehicle> [seat 1..8], h9_veh_leave <player>, h9_veh_repair <vehicle> <amount>,
 *                   h9_veh_remove <vehicle>, h9_veh_deploy <vehicle> <0|1>, h9_veh_list, h9_veh_driver <vehicle> <player|0|-1>
 *  Strategy's second M3 pass (st_build's command truck, st_factory's designs): the key "top" (the design's chassis top speed, when the
@@ -63,8 +64,11 @@
 #include "game.h"     // friendlyfire
 #include "decals.h"
 #include "ts_utils.h" // TSExplosion
+#include "ts_gamerules.h" // TSGameRules: the sides' models
 #include "h9_gore.h"  // H9Gore_Burst
 #include "h9_vehicle.h"
+#include "h9_towerman.h"
+#include "pm_shared.h" // OBS_IN_EYE
 #include "h9_vehicle_calc.h"
 #include "h9_vehicle_move.h" // the movement, shared with the driver's client, which predicts it
 #include "h9_vehicle_drive.h" // the AI's driving: the drive net, the way, the pilot (h9_vehicle_ai.h; mp.dll change 95)
@@ -84,6 +88,7 @@ using namespace h9veh;
 #define H9VEH_SND_GAP 0.15f       // the least seconds between two changes of one loop's pitch or volume
 #define H9VEH_FX_GAP 0.6f         // between two puffs of the damage's smoke and sparks
 #define H9VEH_FIRE_GAP 0.35f      // between two flames near death
+#define H9VEH_OVERKILL 0.25f      // a last hit this share of the whole hull past what was left leaves no body of the crew whole
 #define H9VEH_WRECK_SMOKE 25.0f   // seconds a wreck smokes
 #define H9VEH_CRUSH_GAP 0.4f      // the least seconds between two crush hits on one man
 #define H9VEH_RAM_GAP 0.5f        // and two rams
@@ -93,9 +98,14 @@ using namespace h9veh;
 #define H9VEH_EXPLODE_RADIUS 300.0f
 
 static cvar_t h9_veh_shell_gib = {"h9_veh_shell_gib", "1", FCVAR_SERVER}; // whom a shell kills bursts: struck by it always, near it mostly; 0: as any blast
+static cvar_t h9_veh_hatch_open = {"h9_veh_hatch_open", "1", FCVAR_SERVER}; // the gunners in the hatches of armour and in the helicopter's doors can be shot; 0: not
+static cvar_t h9_veh_crew_bodies = {"h9_veh_crew_bodies", "1", FCVAR_SERVER}; // a destroyed vehicle's crew are bodies beside it, some in pieces; 0: all in pieces
+static cvar_t h9_veh_tank_reload = {"h9_veh_tank_reload", "5.5", FCVAR_SERVER}; // seconds a tank's cannon takes to load the next shell (1 to 30)
 static cvar_t st_tank_blast = {"st_tank_blast", "1", FCVAR_SERVER}; // how strongly a big gun's shot lifts the ground under it (GroundBlast); 0: not
 bool H9VehShellGib() { return h9_veh_shell_gib.value != 0; }
-int g_iH9VehMsg = 0, g_iH9VehHudMsg = 0, g_iH9BlastMsg = 0;
+int g_iH9VehMsg = 0, g_iH9VehHudMsg = 0, g_iH9BlastMsg = 0, g_iH9VehCrewMsg = 0;
+static int s_iSpecMsg = 0; // H9VehSpec: whoever watches a man in a vehicle follows the vehicle (H9Veh_Spectate)
+static int s_iFireMsg = 0; // H9VehFire: a gun has fired, for the flash every client draws at its muzzle (cl_dll/h9_vehflash.cpp)
 int g_iH9VehStMsg = 0; // H9VehSt: the driver's vehicle as the server has it, for his client's prediction (h9_vehicle_move.h)
 static bool s_bServerActive = false; // entities have spawned: nothing more may be precached
 // the helicopter's (h9_heli_server.h, at this file's end)
@@ -109,6 +119,9 @@ void H9Vehicle_Messages()
 	g_iH9VehHudMsg = REG_USER_MSG("H9VehHud", -1);
 	g_iH9VehStMsg = REG_USER_MSG("H9VehSt", -1);
 	g_iH9BlastMsg = REG_USER_MSG("H9Blast", 8);
+	g_iH9VehCrewMsg = REG_USER_MSG("H9VehCrew", -1);
+	s_iFireMsg = REG_USER_MSG("H9VehFire", 13);
+	s_iSpecMsg = REG_USER_MSG("H9VehSpec", 7);
 	H9Heli_Messages(); // H9HeliSt (h9_heli_server.h)
 }
 void H9Vehicle_ServerActivate() { s_bServerActive = true; }
@@ -172,6 +185,27 @@ void H9Vehicle_ServerDeactivate()
 static const char* SoundIf(bool on, const char* name) { return on ? name : NULL; }
 
 // Everything a vehicle needs, once a map: on a Strategy map from PrecacheAllTSWeapons, else when the map places one.
+// The side's default player model (mp_teammodels, the first of its list): what an AI at the wheel or the gun looks like. Any number of sides.
+static int s_iSideModel[TS_MAX_TEAMS + 1];
+static char s_szSideModel[TS_MAX_TEAMS + 1][160];
+int H9Vehicle_SideModel(int side) { return side >= 1 && side <= TS_MAX_TEAMS ? s_iSideModel[side] : 0; }
+const char* H9Vehicle_SideModelName(int side) { return H9Vehicle_SideModel(side) ? s_szSideModel[side] : ""; }
+static void PrecacheSideModels()
+{
+	for (int side = 1; side <= TS_MAX_TEAMS; side++)
+	{
+		s_iSideModel[side] = 0;
+		const char* name = TSGameRules ? TSGameRules->m_teamModels[side - 1][0] : "";
+		char path[160];
+		snprintf(path, sizeof(path), "models/player/%s/%s.mdl", name, name);
+		if (*name && H9VehOnDisk(path))
+		{
+			s_iSideModel[side] = PRECACHE_MODEL((char*)STRING(ALLOC_STRING(path)));
+			snprintf(s_szSideModel[side], sizeof(s_szSideModel[side]), "%s", path);
+		}
+	}
+}
+
 void H9Vehicle_Precache()
 {
 	const char* map = STRING(gpGlobals->mapname);
@@ -179,6 +213,8 @@ void H9Vehicle_Precache()
 		return;
 	memset(&s_a, 0, sizeof(s_a));
 	snprintf(s_a.map, sizeof(s_a.map), "%s", map ? map : "");
+	PrecacheSideModels();
+	H9TowerMan_Precache();
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		if (!HasRow(i))
@@ -258,7 +294,12 @@ enum
 };
 
 // A weapon's time between two shots: the artillery's is st_arty_rate (8.4), the rest their row's.
-static float IntervalOf(const Weapon& w) { return w.kind == WPN_ARTY ? Clamp(StCvar("st_arty_rate", w.interval), 1, 120) : w.interval; }
+static float IntervalOf(const Weapon& w)
+{
+	if (w.kind == WPN_ARTY)
+		return Clamp(StCvar("st_arty_rate", w.interval), 1, 120);
+	return HeavyCannon(w) ? Clamp(h9_veh_tank_reload.value, 1, 30) : w.interval;
+}
 
 // The artillery's deploy time (8.4): st_arty_deploy, else its type's.
 static float DeployTimeOf(const Type& t) { return Clamp(StCvar("st_arty_deploy", t.deployTime), 0.5f, 60); }
@@ -588,6 +629,10 @@ public:
 	void PilotSet(int state);
 	void PilotStatus();
 	bool IsWreck() const { return m_bWreck; }
+	bool SeatOpen(int seat) const; // its rider can be hurt (8.1)
+	int StruckRider(const Vector& start, const Vector& end, float& share, bool& head); // the seat whose rider the round's way strikes first, -1 none
+	CBasePlayer* CrewAt(int seat) { return Crew(seat); }
+	int Kind() const { return m_iType; }
 	bool Smoked() const; // in its own smoke (its flares): nothing locks on or lays on it
 	bool Decoy(CBasePlayer* pPlayer);
 	void Threaten(bool missile, float share); // for its crew's HUD: something locks on to it (share 0..1), a missile is after it; held 0.4 s
@@ -605,6 +650,7 @@ private:
 	V3 LocalDir(const Vector& dir) const { return ApplyInverse(Rot(), W(dir)); }
 	void SendSeat(CBasePlayer* pPlayer, int seat);
 	void SendHud(int seat, bool force);
+	void SendCrew();
 	void PlaceCrew();
 	void Drive(float dt);
 	void Settle(float dt);
@@ -624,9 +670,12 @@ private:
 	void Ram(CH9Vehicle* pOther, const Vector& normal);
 	void Aim(float dt);
 	void AimArty(float dt);
+	void AimSeats(float dt);
+	const Swivel* SwivelOfGun(const Weapon& w) const;
 	void DeployTick();
 	void Say(CBasePlayer* pPlayer, const char* text);
 	void FireArty(int weapon, CBasePlayer* pShooter);
+	void SendFire(const Weapon& w, const Vector& muzzle, const Vector& dir);
 	bool Spend(int weapon, CBasePlayer* pShooter);
 	void HeatAndEngine(float dt);
 	void Overheated();
@@ -656,10 +705,12 @@ private:
 	Plating m_plating = {};
 	int m_iPlatingKey = PLATE_STEEL, m_iDecoysKey = 0;
 	Decoys m_decoys = {0, 0, 0, -1, 0};
+	float m_flOver = 0; // how far the last hit went past what was left
 	float m_flSmokeUntil = -1, m_flNextDecoy = 0, m_flNextSmoke = 0;
 	float m_flLockUntil = -1, m_flLockShare = 0, m_flMissileUntil = -1;
 	float m_flTop = 400;
 	Turret m_tu;
+	Turret m_sw[MAX_VEH_SEATS]; // each seat's own gun that turns (SwivelOf); it keeps its last aim when its man leaves
 	Motion m_mo;
 	float m_flYaw = 0, m_flPitch = 0, m_flRoll = 0;
 	float m_flTargetPitch = 0, m_flTargetRoll = 0;
@@ -690,6 +741,8 @@ private:
 	EHANDLE m_hCrew[MAX_VEH_SEATS];
 	int m_iLastButtons[MAX_VEH_SEATS] = {};
 	bool m_bUsePressed[MAX_VEH_SEATS] = {};
+	int m_iCrewSent[MAX_VEH_SEATS] = {}; // what H9VehCrew last said of each seat, and when it says it again
+	float m_flCrewSent = 0;
 	float m_flEntered[MAX_VEH_SEATS] = {};
 	float m_flNextHud[MAX_VEH_SEATS] = {};
 	int m_iHudSum[MAX_VEH_SEATS] = {};
@@ -765,7 +818,8 @@ private:
 	bool PilotArtyMark();
 	void PilotGunFire();
 	EHANDLE m_hAiTarget;        // the AI gunner's target (h9_vehicle_ai.h)
-	float m_flAiScanAt = 0, m_flAiErr = 180, m_flAiLaid = 0, m_flAiDist = 0;
+	float m_flAiScanAt = 0, m_flAiErr = 180, m_flAiLaid = 0, m_flAiDist = 0, m_flAiBlur = 1;
+	float m_flWild = 1; // the spread of the shot being fired, times this (an AI gunner at the edge of what the haze lets him see)
 	Pilot m_pilot;
 	EHANDLE m_hAiDriver;        // an AI driver that is no player (Strategy's msscript soldier)
 	float m_flPilotDebugAt = 0;
@@ -1050,13 +1104,8 @@ void CH9Vehicle::Spawn()
 		AirSpawn(); // a helicopter: on what is under it, else in the air where it was put (h9_heli_server.h)
 	else
 		Settle(0);
-	SetBoneController(0, 0);
-	SetBoneController(1, 0);
-	if (t.drive == DRIVE_WHEELED)
-	{
-		SetBoneController(2, 0);
-		SetBoneController(3, 0);
-	}
+	for (int i = 0; i < 4; i++)
+		SetBoneController(i, 0);
 	pev->skin = SkinOf(pev->team, 0, 0, false, t.treads);
 	UpdateFields();
 	m_flLastThink = gpGlobals->time;
@@ -1169,7 +1218,7 @@ bool CH9Vehicle::Board(CBasePlayer* pPlayer, int seat)
 	pPlayer->pev->solid = SOLID_NOT;
 	pPlayer->pev->movetype = MOVETYPE_NOCLIP;
 	pPlayer->pev->velocity = g_vecZero;
-	pPlayer->pev->takedamage = T().seats[seat].open ? DAMAGE_AIM : DAMAGE_NO; // an open seat's rider can be hurt (8.1)
+	pPlayer->pev->takedamage = SeatOpen(seat) ? DAMAGE_AIM : DAMAGE_NO; // an open seat's rider can be hurt (8.1)
 	pPlayer->pev->owner = edict(); // its traces pass through him
 	m_iLastButtons[seat] = pPlayer->pev->button;
 	m_bUsePressed[seat] = false;
@@ -1331,6 +1380,17 @@ void CH9Vehicle::Leave(CBasePlayer* pPlayer, bool dead)
 		pPlayer->pev->fixangle = 1;
 		pPlayer->EquipWeapon();
 	}
+	else if (h9_veh_crew_bodies.value != 0 && !m_bWreck)
+	{
+		// shot out of his seat: his body falls beside the vehicle from as high as he sat, clear of it
+		TraceResult tr;
+		UTIL_TraceHull(spot, spot + Vector(0, 0, T().height * 0.6f), dont_ignore_monsters, human_hull, pPlayer->edict(), &tr);
+		if (!tr.fStartSolid && !tr.fAllSolid)
+			UTIL_SetOrigin(pPlayer->pev, tr.vecEndPos);
+		Vector out = spot - pev->origin;
+		out.z = 0;
+		pPlayer->pev->velocity = out.Normalize() * RANDOM_FLOAT(60, 110) + Velocity() * 0.5f;
+	}
 	SendSeat(pPlayer, -1);
 	if (T().seats[seat].role == ROLE_PASSENGER && T().seqRampOpen >= 0 && fabsf(m_mo.speed) < CRAWL)
 		m_flRampEnd = gpGlobals->time + 2.0f;
@@ -1346,7 +1406,7 @@ bool CH9Vehicle::SwitchSeat(CBasePlayer* pPlayer, int seat)
 		return false;
 	m_hCrew[seat] = pPlayer;
 	m_hCrew[from] = NULL;
-	pPlayer->pev->takedamage = T().seats[seat].open ? DAMAGE_AIM : DAMAGE_NO;
+	pPlayer->pev->takedamage = SeatOpen(seat) ? DAMAGE_AIM : DAMAGE_NO;
 	m_iLastButtons[seat] = pPlayer->pev->button;
 	m_bUsePressed[seat] = false;
 	m_flEntered[seat] = gpGlobals->time;
@@ -1450,6 +1510,8 @@ void CH9Vehicle::SendHud(int seat, bool force)
 	WRITE_BYTE(m_decoys.most);
 	WRITE_BYTE(threat); // what threatens it: 1 a lock, 2 a missile; the lock's share
 	WRITE_BYTE(threatShare);
+	for (int k = 0; k < 2; k++) // his guns' reload, tenths of a second
+		WRITE_BYTE(w[k] >= 0 ? (int)Clamp(IntervalOf(T().weapons[w[k]]) * 10 + 0.5f, 0, 255) : 0);
 	MESSAGE_END();
 }
 
@@ -1474,6 +1536,100 @@ void CH9Vehicle::PlaceCrew()
 		p->pev->effects |= EF_NODRAW;
 		UTIL_SetOrigin(p->pev, World(T().seats[i].sit)); // he rides at his seat: the sounds and the PVS follow
 	}
+}
+
+// Who sits where, to the clients near it (cl_dll/h9_vehcrew.cpp draws them): when it changes, and twice a second while anyone is aboard.
+// A byte of the seats taken, a byte of those the vehicle's own AI holds; then for each seat a player's number, or 0 and the model of an AI,
+// and the skin and the body. An AI looks like its side's default soldier (PrecacheSideModels).
+void CH9Vehicle::SendCrew()
+{
+	int now[MAX_VEH_SEATS] = {};
+	int mask = 0;
+	CBaseEntity* pAi = AiDriver();
+	const unsigned crew = m_bWreck ? 0 : Occupied();
+	const int side = pev->team >= 1 && pev->team <= TS_MAX_TEAMS ? s_iSideModel[pev->team] : 0;
+	const int ai = side ? -(1 + side) : (pAi ? -(1 + pAi->pev->modelindex + (pAi->pev->skin & 255) * 65536) : 0);
+	auto look = [](CBasePlayer* p) { return p->entindex() | (p->pev->skin & 255) << 8 | (p->pev->body & 255) << 16; };
+	for (int i = 0; i < MAX_VEH_SEATS && i < 8; i++)
+	{
+		if (!(crew & (1u << i)))
+			continue;
+		CBasePlayer* p = Crew(i);
+		now[i] = p ? look(p) : (pAi ? ai : 0);
+		if (now[i])
+			mask |= 1 << i;
+	}
+	// the vehicle's own AI lays the gun (h9_vehicle_ai.h): the empty gunner's seat shows a man of its side
+	int lent = 0;
+	for (int i = 0; i < T().nSeats && i < 8 && !lent && AiGunner(); i++)
+	{
+		if (T().seats[i].role != ROLE_GUNNER || now[i])
+			continue;
+		now[i] = ai;
+		if (now[i])
+			mask |= 1 << i, lent = 1 << i;
+	}
+	const bool changed = memcmp(now, m_iCrewSent, sizeof(now)) != 0;
+	if (!g_iH9VehCrewMsg || (!changed && (!mask || gpGlobals->time < m_flCrewSent)))
+		return;
+	memcpy(m_iCrewSent, now, sizeof(now));
+	m_flCrewSent = gpGlobals->time + 0.5f;
+	MESSAGE_BEGIN(MSG_PVS, g_iH9VehCrewMsg, pev->origin + Vector(0, 0, T().height * 0.5f));
+	WRITE_SHORT(entindex());
+	WRITE_BYTE(mask);
+	WRITE_BYTE(lent);
+	for (int i = 0; i < MAX_VEH_SEATS && i < 8; i++)
+	{
+		if (!(mask & (1 << i)))
+			continue;
+		if (now[i] > 0)
+		{
+			WRITE_BYTE(now[i] & 255);
+			WRITE_BYTE(now[i] >> 8 & 255);
+			WRITE_BYTE(now[i] >> 16 & 255);
+		}
+		else
+		{
+			WRITE_BYTE(0);
+			WRITE_SHORT((-now[i] - 1) & 65535);
+			WRITE_BYTE((-now[i] - 1) >> 16);
+			WRITE_BYTE(0);
+		}
+	}
+	MESSAGE_END();
+}
+
+// Whether a seat's rider can be hurt (8.1): an open seat's; a hatch's or a helicopter door's gunner while h9_veh_hatch_open is on.
+bool CH9Vehicle::SeatOpen(int seat) const
+{
+	if (seat < 0 || seat >= T().nSeats)
+		return false;
+	const Exposed* x = ExposedOf(m_iType, seat);
+	return x && x->hatch ? h9_veh_hatch_open.value != 0 : T().seats[seat].open;
+}
+
+int CH9Vehicle::StruckRider(const Vector& start, const Vector& end, float& share, bool& head)
+{
+	if (m_bWreck)
+		return -1;
+	const V3 from = ApplyInverse(Rot(), W(start - pev->origin)), to = ApplyInverse(Rot(), W(end - pev->origin));
+	int best = -1;
+	share = 2;
+	for (int i = 0; i < T().nSeats && i < MAX_VEH_SEATS; i++)
+	{
+		CBasePlayer* p = SeatOpen(i) ? Crew(i) : NULL;
+		const Exposed* x = p && p->IsAlive() ? ExposedOf(m_iType, i) : NULL;
+		float s = 0;
+		bool h = false;
+		if (x && RiderHit(T(), *x, m_tu.yaw, from, to, s, h, &m_sw[i]) && s < share)
+		{
+			best = i;
+			share = s;
+			head = h;
+			p->pev->takedamage = DAMAGE_AIM; // (h9_veh_hatch_open turned on with him in it)
+		}
+	}
+	return best;
 }
 
 void CH9Vehicle::OnFreeEntPrivateData()
@@ -1678,24 +1834,127 @@ bool CH9Vehicle::OtherOf(Other& o) const
 
 // ---- damage ------------------------------------------------------------------------------------------------------------------------
 
+static CH9Vehicle* RiddenBy(CBaseEntity* pEntity)
+{
+	CBasePlayer* p = pEntity && pEntity->IsPlayer() ? static_cast<CBasePlayer*>(pEntity) : NULL;
+	CBaseEntity* pTank = p ? static_cast<CBaseEntity*>(p->m_pTank) : NULL;
+	for (int i = 0; pTank && i < s_nVehList; i++)
+		if (static_cast<CBaseEntity*>(s_vehList[i]) == pTank)
+		{
+			CH9Vehicle* v = static_cast<CH9Vehicle*>(pTank);
+			return v->SeatOfPlayer(p) >= 0 ? v : NULL;
+		}
+	return NULL;
+}
+
+bool H9Veh_Rides(CBaseEntity* pEntity) { return RiddenBy(pEntity) != NULL; }
+
+// Whoever watches a man in a vehicle follows the vehicle: the man himself is hidden, so his place is not sent. H9VehSpec: the vehicle (0: his
+// target sits in none), its type and the seat, and the way the target looks, twenty times a second.
+void H9Veh_Spectate(CBasePlayer* pPlayer)
+{
+	struct Told
+	{
+		int veh, seat;
+		float next;
+	};
+	static Told s_told[129];
+	const int me = pPlayer->entindex();
+	if (me < 1 || me > 128 || !s_iSpecMsg || (pPlayer->pev->flags & FL_FAKECLIENT) != 0)
+		return;
+	Told& t = s_told[me];
+	const int mode = pPlayer->pev->iuser1;
+	CBaseEntity* pTarget = mode == OBS_CHASE_LOCKED || mode == OBS_CHASE_FREE || mode == OBS_IN_EYE ? UTIL_PlayerByIndex(pPlayer->pev->iuser2) : NULL;
+	CH9Vehicle* v = pTarget && pPlayer->pev->iuser2 > 0 ? RiddenBy(pTarget) : NULL;
+	const int ent = v ? v->entindex() : 0, seat = v ? v->SeatOfPlayer(static_cast<CBasePlayer*>(pTarget)) : 0;
+	const float now = gpGlobals->time;
+	const bool news = ent != t.veh || seat != t.seat || t.next > now + 1.0f; // (a new map's clock)
+	if (v)
+	{
+		// what is near the vehicle is sent to him: his own place goes with it
+		UTIL_SetOrigin(pPlayer->pev, v->pev->origin + Vector(0, 0, TypeOf(v->Kind()).height));
+		pPlayer->pev->velocity = g_vecZero;
+	}
+	if (!news && (!v || now < t.next))
+		return;
+	t.veh = ent, t.seat = seat, t.next = now + 0.05f;
+	float yaw = v ? pTarget->pev->v_angle.y : 0, pitch = v ? pTarget->pev->v_angle.x : 0;
+	yaw -= 360.0f * floorf((yaw + 180.0f) / 360.0f), pitch -= 360.0f * floorf((pitch + 180.0f) / 360.0f);
+	MESSAGE_BEGIN(news ? MSG_ONE : MSG_ONE_UNRELIABLE, s_iSpecMsg, NULL, pPlayer->pev);
+	WRITE_SHORT(ent);
+	WRITE_BYTE(v ? v->Kind() | seat << 4 : 0);
+	WRITE_SHORT((int)(yaw * 90.0f));
+	WRITE_SHORT((int)(pitch * 90.0f));
+	MESSAGE_END();
+}
+
+bool H9Veh_RiderTrace(const Vector& start, const Vector& end, const edict_t* pIgnore, TraceResult* tr)
+{
+	bool struck = false;
+	const float length = (end - start).Length();
+	for (int i = 0; i < s_nVehList && length > 1; i++)
+	{
+		CBaseEntity* pEntity = s_vehList[i];
+		if (!pEntity || pEntity->edict() == pIgnore)
+			continue;
+		CH9Vehicle* v = static_cast<CH9Vehicle*>(pEntity);
+		// far from the round's way: nothing of it can be on it
+		const Vector dir = (end - start) * (1.0f / length), to = v->pev->origin + Vector(0, 0, 60) - start;
+		const float along = DotProduct(to, dir);
+		if (along < -300 || along > length + 300 || (to - dir * along).Length() > 300)
+			continue;
+		float share = 0;
+		bool head = false;
+		const int seat = v->StruckRider(start, end, share, head);
+		CBasePlayer* p = seat >= 0 ? v->CrewAt(seat) : NULL;
+		if (!p || p->edict() == pIgnore || (pIgnore && RiddenBy(CBaseEntity::Instance(const_cast<edict_t*>(pIgnore))) == v))
+			continue;
+		if (share >= tr->flFraction && tr->pHit != v->edict())
+			continue; // something else is before him
+		tr->flFraction = share;
+		tr->vecEndPos = start + (end - start) * share;
+		tr->vecPlaneNormal = dir * -1.0f;
+		tr->pHit = p->edict();
+		tr->iHitgroup = head ? HITGROUP_HEAD : HITGROUP_CHEST;
+		tr->fStartSolid = tr->fAllSolid = 0;
+		struck = true;
+	}
+	return struck;
+}
+
+float H9Veh_BlastShare(CBaseEntity* pEntity, const TraceResult& tr)
+{
+	CH9Vehicle* v = RiddenBy(pEntity);
+	if (!v)
+		return 1;
+	const int seat = v->SeatOfPlayer(static_cast<CBasePlayer*>(pEntity));
+	if (!v->SeatOpen(seat) || (tr.flFraction < 1.0f && tr.pHit != v->edict() && tr.pHit != pEntity->edict()))
+		return 0; // closed in, or something but his vehicle is between
+	const Exposed* x = ExposedOf(v->Kind(), seat);
+	return x && x->hatch ? 0.5f : 1.0f;
+}
+
 void CH9Vehicle::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecDir, TraceResult* ptr, int bitsDamageType)
 {
 	if (m_bWreck)
 		return;
 	if ((bitsDamageType & (DMG_BULLET | DMG_SLASH | DMG_CLUB)) && ptr)
 	{
-		// an open seat (8.1): a round that strikes its rider is his, and the vehicle takes nothing of it
-		const V3 at = ApplyInverse(Rot(), W(ptr->vecEndPos - pev->origin));
-		for (int i = 0; i < T().nSeats; i++)
+		// an open seat (8.1): a round that strikes its rider is his, and the vehicle takes nothing of it. (The game's own guns ask before
+		// they strike, H9Veh_RiderTrace; this is for whoever traced for himself: a knife, an msscript soldier)
+		const Vector dir = vecDir.Normalize();
+		const float on = (bitsDamageType & DMG_BULLET) ? 200.0f : 24.0f;
+		float share = 0;
+		bool head = false;
+		const int seat = StruckRider(ptr->vecEndPos - dir * 100, ptr->vecEndPos + dir * on, share, head);
+		CBasePlayer* pRider = seat >= 0 ? Crew(seat) : NULL;
+		if (pRider)
 		{
-			CBasePlayer* pRider = T().seats[i].open ? Crew(i) : NULL;
-			if (!pRider || !pRider->IsAlive() || pRider->pev->takedamage == DAMAGE_NO)
-				continue;
-			const Seat& s = T().seats[i];
-			if (!OpenSeatHit(s.sit, Mounted(T(), s.eyeOn, s.eye, m_tu.yaw, m_tu.pitch), at, 14.0f))
-				continue;
-			SpawnBlood(ptr->vecEndPos, pRider->BloodColor(), flDamage);
-			AddMultiDamage(pevAttacker, pRider, flDamage, bitsDamageType);
+			TraceResult tr = *ptr;
+			tr.vecEndPos = ptr->vecEndPos - dir * 100 + dir * ((100 + on) * share);
+			tr.iHitgroup = head ? HITGROUP_HEAD : HITGROUP_CHEST;
+			tr.pHit = pRider->edict();
+			pRider->TraceAttack(pevAttacker, flDamage, vecDir, &tr, bitsDamageType);
 			return;
 		}
 	}
@@ -1882,6 +2141,7 @@ bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, flo
 		if (burst)
 			ReactiveBurst(facing);
 	}
+	m_flOver = damage - m_h.armour[facing] - m_h.hull;
 	const float hullTaken = ApplyHit(m_h, facing, damage);
 	if (!m_bStalled && StCvar("st_veh_stall", 1) != 0)
 	{
@@ -1917,11 +2177,14 @@ void CH9Vehicle::Destroy(entvars_t* pevKiller)
 	m_bWreck = true;
 	m_hAiDriver = NULL; // the plugins see the wreck and see to its AI driver (h9_vehicle_ai.h)
 	PilotStop(m_pilot, PILOT_OFF);
+	const float overkill = m_flOver;
 	m_h.hull = 0;
 	StopSounds();
 	const Vector centre = pev->origin + Vector(0, 0, T().height * 0.5f);
-	// the crew: put out, and killed (8.1: everyone aboard dies) unless the "crewdies" key is 0
+	// the crew: put out, and killed (8.1: everyone aboard dies) unless the "crewdies" key is 0. Their bodies are thrown out beside the wreck,
+	// one in four in pieces; all of them after a hit far past what it had left (h9_veh_crew_bodies 0: all, always)
 	entvars_t* pevBlame = pevKiller ? pevKiller : pev;
+	const bool bodies = h9_veh_crew_bodies.value != 0 && overkill < H9VEH_OVERKILL * m_h.hullMax;
 	for (int i = 0; i < MAX_VEH_SEATS; i++)
 	{
 		CBasePlayer* p = Crew(i);
@@ -1930,10 +2193,15 @@ void CH9Vehicle::Destroy(entvars_t* pevKiller)
 		Leave(p, !m_bCrewDies);
 		if (m_bCrewDies && p->IsAlive())
 		{
+			const int how = DMG_BLAST | (bodies && RANDOM_LONG(0, 3) != 0 ? DMG_NEVERGIB : DMG_ALWAYSGIB);
+			Vector out = p->pev->origin - centre;
+			out.z = 0;
 			p->pev->takedamage = DAMAGE_AIM;
-			p->TakeDamage(pev, pevBlame, 1000.0f, DMG_BLAST | DMG_ALWAYSGIB);
+			p->TakeDamage(pev, pevBlame, 1000.0f, how);
 			if (p->IsAlive()) // a teammate's kill with friendly fire off: the blast kills him all the same, blamed on the vehicle
-				p->TakeDamage(pev, pev, 1000.0f, DMG_BLAST | DMG_ALWAYSGIB);
+				p->TakeDamage(pev, pev, 1000.0f, how);
+			if (!p->IsAlive() && (how & DMG_NEVERGIB))
+				p->pev->velocity = out.Normalize() * RANDOM_FLOAT(140, 260) + Vector(0, 0, RANDOM_FLOAT(180, 300));
 		}
 	}
 	// the explosion
@@ -2017,6 +2285,20 @@ void CH9Vehicle::UpdateFields()
 		*slots[i] = p ? p->edict() : NULL;
 	}
 	pev->deadflag = m_bWreck ? DEAD_DEAD : DEAD_NO;
+	pev->movedir = g_vecZero;
+	for (int i = 0; i < T().nSeats && i < MAX_VEH_SEATS && !m_bWreck; i++)
+	{
+		CBasePlayer* p = SeatOpen(i) ? Crew(i) : NULL;
+		const Exposed* x = p && p->IsAlive() ? ExposedOf(m_iType, i) : NULL;
+		if (x)
+		{
+			V3 at = RiderChest(*x);
+			if (const Swivel* w = SwivelOf(m_iType, i))
+				at = TurnYaw(at, w->ring, m_sw[i].yaw);
+			pev->movedir = World(Mounted(T(), x->on, at, m_tu.yaw, 0));
+			break;
+		}
+	}
 	// the AI at the wheel (h9_vehicle_ai.h): the pilot's state, the AI driver, the way left; its goal
 	CBaseEntity* pAi = AiDriver();
 	pev->vuser4 = Vector((float)m_pilot.state, pAi ? (float)pAi->entindex() : 0.0f, m_pilot.state == PILOT_DRIVE ? m_pilot.left : 0.0f);
@@ -2600,8 +2882,11 @@ void CH9Vehicle::Aim(float dt)
 	else
 		turned = PilotGunAim(dt); // nobody lays it: the AI gunner does, with an AI at the wheel (h9_vehicle_ai.h)
 	m_flTurnedFor = turned > 0.05f ? m_flTurnedFor + dt : 0;
-	SetBoneController(0, m_tu.yaw);
-	SetBoneController(1, m_tu.pitch);
+	if (!IsAir()) // (a helicopter has no turret: those two are a door gun's)
+	{
+		SetBoneController(0, m_tu.yaw);
+		SetBoneController(1, m_tu.pitch);
+	}
 	// where the gun points now (the HUD's mark)
 	int w[2];
 	if (p && TurretWeapons(t, w) > 0)
@@ -2611,6 +2896,43 @@ void CH9Vehicle::Aim(float dt)
 		UTIL_TraceLine(muzzle, muzzle + WorldDir(GunDir(m_tu.yaw, m_tu.pitch)) * H9VEH_AIM_RANGE, dont_ignore_monsters, edict(), &tr);
 		m_vecAim = tr.vecEndPos;
 	}
+}
+
+// The seats' own guns that turn: each on what its gunner looks at, whatever the hull and the turret do meanwhile.
+void CH9Vehicle::AimSeats(float dt)
+{
+	const Type& t = T();
+	for (int i = 0; i < t.nSeats && i < MAX_VEH_SEATS; i++)
+	{
+		const Swivel* w = SwivelOf(m_iType, i);
+		if (!w)
+			continue;
+		if (CBasePlayer* p = Crew(i))
+		{
+			const Vector eye = World(SwivelEye(t, *w, m_tu.yaw, m_sw[i]));
+			UTIL_MakeVectors(p->pev->v_angle);
+			TraceResult tr;
+			UTIL_TraceLine(eye, eye + gpGlobals->v_forward * H9VEH_AIM_RANGE, dont_ignore_monsters, edict(), &tr);
+			// (what is close at hand would swing the gun about: no nearer than that along his look)
+			const Vector at = eye + gpGlobals->v_forward * Max((tr.vecEndPos - eye).Length(), SWIVEL_NEAR);
+			SwivelStep(*w, m_sw[i], SwivelWant(*w, t.seats[i], LocalDir(at - World(SwivelAt(t, *w, w->pivot, m_sw[i], m_tu.yaw))), m_tu.yaw), dt);
+		}
+		if (w->yawAt >= 0)
+		{
+			SetBoneController(w->yawAt, m_sw[i].yaw);
+			SetBoneController(w->pitchAt, m_sw[i].pitch);
+		}
+	}
+}
+
+// The seat's gun a weapon is, when it turns in the model.
+const Swivel* CH9Vehicle::SwivelOfGun(const Weapon& w) const
+{
+	const Type& t = T();
+	for (int i = 0; i < t.nSeats && i < MAX_VEH_SEATS && w.on != ON_GUN; i++)
+		if (t.seats[i].weapon >= 0 && &t.weapons[t.seats[i].weapon] == &w)
+			return SwivelOf(m_iType, i);
+	return NULL;
 }
 
 void CH9Vehicle::Weapons()
@@ -2886,39 +3208,19 @@ void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
 		WRITE_BYTE(110);
 		MESSAGE_END();
 	}
-	// the flash, its light, the smoke out of the brake and the dust thrown off the ground round it
-	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
-	WRITE_BYTE(TE_SPRITE);
-	WRITE_COORD(muzzle.x + dir.x * 20);
-	WRITE_COORD(muzzle.y + dir.y * 20);
-	WRITE_COORD(muzzle.z + dir.z * 20);
-	WRITE_SHORT(s_a.flash);
-	WRITE_BYTE(45);
-	WRITE_BYTE(255);
-	MESSAGE_END();
-	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
-	WRITE_BYTE(TE_DLIGHT);
-	WRITE_COORD(muzzle.x);
-	WRITE_COORD(muzzle.y);
-	WRITE_COORD(muzzle.z);
-	WRITE_BYTE(45);
-	WRITE_BYTE(255);
-	WRITE_BYTE(185);
-	WRITE_BYTE(100);
-	WRITE_BYTE(3);
-	WRITE_BYTE(60);
-	MESSAGE_END();
-	for (int k = 0; k < 4; k++)
+	SendFire(w, muzzle, dir);
+	// the dust the shock raises round it
+	for (int k = 0; k < 2; k++)
 	{
-		const Vector puff = k < 2 ? muzzle + dir * (30 + 40 * k) : pev->origin + Vector(RANDOM_FLOAT(-1, 1), RANDOM_FLOAT(-1, 1), 0).Normalize() * RANDOM_FLOAT(140, 220);
+		const Vector puff = pev->origin + Vector(RANDOM_FLOAT(-1, 1), RANDOM_FLOAT(-1, 1), 0).Normalize() * RANDOM_FLOAT(140, 220);
 		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, puff);
 		WRITE_BYTE(TE_SMOKE);
 		WRITE_COORD(puff.x);
 		WRITE_COORD(puff.y);
-		WRITE_COORD(k < 2 ? puff.z - 10 : puff.z + 6);
+		WRITE_COORD(puff.z + 6);
 		WRITE_SHORT(s_a.smoke);
-		WRITE_BYTE(k < 2 ? 45 : 35);
-		WRITE_BYTE(k < 2 ? 9 : 6);
+		WRITE_BYTE(35);
+		WRITE_BYTE(6);
 		MESSAGE_END();
 	}
 	GroundBlast(edict(), muzzle, dir, 1.4f);
@@ -2945,16 +3247,21 @@ void CH9Vehicle::Fire(int seat, int weapon, CBasePlayer* pShooter)
 		return;
 	if (!Spend(weapon, pShooter))
 		return;
-	m_flNextFire[weapon] = gpGlobals->time + w.interval;
+	m_flNextFire[weapon] = gpGlobals->time + IntervalOf(w);
 	Vector muzzle, dir;
 	if (w.on == ON_GUN)
 	{
 		muzzle = World(Mounted(t, ON_GUN, w.muzzle, m_tu.yaw, m_tu.pitch));
 		dir = WorldDir(GunDir(m_tu.yaw, m_tu.pitch));
 	}
+	else if (const Swivel* sw = SwivelOfGun(w))
+	{
+		muzzle = World(SwivelAt(t, *sw, w.muzzle, m_sw[seat], m_tu.yaw));
+		dir = WorldDir(SwivelDir(*sw, m_sw[seat], m_tu.yaw));
+	}
 	else
 	{
-		// a seat's own gun: along his view, held to its elevation from the hull's level
+		// a seat's own gun that does not turn in the model: along his view, held to its elevation from the hull's level
 		muzzle = World(Mounted(t, w.on, w.muzzle, m_tu.yaw, m_tu.pitch));
 		UTIL_MakeVectors(pShooter->pev->v_angle);
 		float yaw, pitch;
@@ -2966,7 +3273,10 @@ void CH9Vehicle::Fire(int seat, int weapon, CBasePlayer* pShooter)
 		dir = WorldDir(GunDir(yaw, pitch));
 	}
 	if (w.kind == WPN_CANNON)
-		FireCannon(w, muzzle, World(Bore(t, w, m_tu.yaw, m_tu.pitch)), dir, pShooter);
+	{
+		const Swivel* sw = SwivelOfGun(w);
+		FireCannon(w, muzzle, World(sw ? SwivelAt(t, *sw, sw->pivot, m_sw[seat], m_tu.yaw) : Bore(t, w, m_tu.yaw, m_tu.pitch)), dir, pShooter);
+	}
 	else
 		FireMg(w, muzzle, dir, pShooter, weapon);
 }
@@ -2996,6 +3306,28 @@ static bool GunPoint(CBaseEntity* pVehicle, Vector& at)
 	return at != g_vecZero;
 }
 
+// A gun has fired: every client that sees it draws the flash and the smoke at its barrel's end as the barrel is drawn there
+// (cl_dll/h9_vehflash.cpp). The muzzle at rest in the model's space; what it is on (ON_, or 8 and the seat whose own gun turns: Swivel);
+// a gun that does not turn in the model also sends its way in the hull's frame.
+void CH9Vehicle::SendFire(const Weapon& w, const Vector& muzzle, const Vector& dir)
+{
+	if (!s_iFireMsg)
+		return;
+	float yaw = 0, pitch = 0;
+	if (w.on != ON_GUN)
+		DirAngles(LocalDir(dir), yaw, pitch);
+	MESSAGE_BEGIN(MSG_PVS, s_iFireMsg, muzzle);
+	WRITE_SHORT(entindex());
+	const Swivel* sw = SwivelOfGun(w);
+	WRITE_BYTE(FireSize(w) | ((sw ? 8 + sw->seat : w.on) << 4));
+	WRITE_COORD(w.muzzle.x);
+	WRITE_COORD(w.muzzle.y);
+	WRITE_COORD(w.muzzle.z);
+	WRITE_SHORT((int)(Wrap180(yaw) * 90));
+	WRITE_SHORT((int)(pitch * 90));
+	MESSAGE_END();
+}
+
 void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector& pivot, const Vector& dir, CBasePlayer* pShooter)
 {
 	const bool rocket = w.guided || w.salvo > 1, light = !rocket && w.damage < 300; // light: the light cannon and the grenade launcher
@@ -3010,8 +3342,9 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 		Vector from = muzzle, way = dir;
 		if (w.salvo > 1)
 			from = from + right * ((k & 1) ? row : -row) + Vector(0, 0, (k & 2) ? -5 : 5);
-		if (w.spread > 0)
-			way = (way + right * RANDOM_FLOAT(-w.spread, w.spread) + Vector(0, 0, RANDOM_FLOAT(-w.spread, w.spread))).Normalize();
+		const float spread = w.spread * m_flWild + (m_flWild - 1) * 0.008f; // (a gun that shoots true has something to grow by)
+		if (spread > 0)
+			way = (way + right * RANDOM_FLOAT(-spread, spread) + Vector(0, 0, RANDOM_FLOAT(-spread, spread))).Normalize();
 		pShell->pev->origin = from;
 		pShell->pev->angles = UTIL_VecToAngles(way);
 		pShell->Spawn();
@@ -3039,37 +3372,7 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 		WRITE_BYTE(rocket ? 150 : 200);
 		MESSAGE_END();
 	}
-	// the flash, its light, the smoke
-	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
-	WRITE_BYTE(TE_SPRITE);
-	WRITE_COORD(muzzle.x + dir.x * 12);
-	WRITE_COORD(muzzle.y + dir.y * 12);
-	WRITE_COORD(muzzle.z + dir.z * 12);
-	WRITE_SHORT(s_a.flash);
-	WRITE_BYTE(light ? 14 : 25); // scale, tenths
-	WRITE_BYTE(255);
-	MESSAGE_END();
-	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
-	WRITE_BYTE(TE_DLIGHT);
-	WRITE_COORD(muzzle.x);
-	WRITE_COORD(muzzle.y);
-	WRITE_COORD(muzzle.z);
-	WRITE_BYTE(28); // radius, tens of units
-	WRITE_BYTE(255);
-	WRITE_BYTE(190);
-	WRITE_BYTE(110);
-	WRITE_BYTE(2);  // life, tenths
-	WRITE_BYTE(60); // decay, tens
-	MESSAGE_END();
-	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
-	WRITE_BYTE(TE_SMOKE);
-	WRITE_COORD(muzzle.x + dir.x * 24);
-	WRITE_COORD(muzzle.y + dir.y * 24);
-	WRITE_COORD(muzzle.z + dir.z * 24 - 10);
-	WRITE_SHORT(s_a.smoke);
-	WRITE_BYTE(30);
-	WRITE_BYTE(10);
-	MESSAGE_END();
+	SendFire(w, muzzle, dir);
 	if (rocket)
 		EMIT_SOUND_DYN(edict(), CHAN_WEAPON, "weapons/rocketfire1.wav", 1.0f, ATTN_NORM * 0.5f, 0, 95 + RANDOM_LONG(0, 8));
 	else
@@ -3090,7 +3393,7 @@ void CH9Vehicle::FireCannon(const Weapon& w, const Vector& muzzle, const Vector&
 	}
 	const int index = (int)(&w - &T().weapons[0]);
 	if (index >= 0 && index < MAX_VEH_WEAPONS)
-		m_flReloadAt[index] = gpGlobals->time + (w.interval > 1.5f ? w.interval - 1.2f : 0.3f);
+		m_flReloadAt[index] = gpGlobals->time + (IntervalOf(w) > 1.5f ? IntervalOf(w) - 1.2f : 0.3f);
 }
 
 void CH9Vehicle::FireMg(const Weapon& w, const Vector& muzzle, const Vector& dirIn, CBasePlayer* pShooter, int weapon)
@@ -3101,9 +3404,11 @@ void CH9Vehicle::FireMg(const Weapon& w, const Vector& muzzle, const Vector& dir
 		right = Vector(1, 0, 0);
 	right = right.Normalize();
 	const Vector up = CrossProduct(right, dir).Normalize();
-	dir = (dir + right * RANDOM_FLOAT(-w.spread, w.spread) + up * RANDOM_FLOAT(-w.spread, w.spread)).Normalize();
+	const float spread = w.spread * m_flWild;
+	dir = (dir + right * RANDOM_FLOAT(-spread, spread) + up * RANDOM_FLOAT(-spread, spread)).Normalize();
 	TraceResult tr;
 	UTIL_TraceLine(muzzle, muzzle + dir * H9VEH_AIM_RANGE, dont_ignore_monsters, edict(), &tr);
+	H9Veh_RiderTrace(muzzle, muzzle + dir * H9VEH_AIM_RANGE, edict(), &tr);
 	CBaseEntity* pHit = tr.pHit ? CBaseEntity::Instance(tr.pHit) : NULL;
 	entvars_t* pevBy = pShooter ? pShooter->pev : pev;
 	if (pHit && tr.flFraction < 1.0f)
@@ -3128,17 +3433,7 @@ void CH9Vehicle::FireMg(const Weapon& w, const Vector& muzzle, const Vector& dir
 		MESSAGE_END();
 	}
 	if (m_iRounds[weapon] % 2 == 0)
-	{
-		MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, muzzle);
-		WRITE_BYTE(TE_SPRITE);
-		WRITE_COORD(muzzle.x + dir.x * 4);
-		WRITE_COORD(muzzle.y + dir.y * 4);
-		WRITE_COORD(muzzle.z + dir.z * 4);
-		WRITE_SHORT(s_a.flash);
-		WRITE_BYTE(5);
-		WRITE_BYTE(220);
-		MESSAGE_END();
-	}
+		SendFire(w, muzzle, dir);
 	Emit(edict(), w.on == ON_GUN ? CHAN_WEAPON : CHAN_AUTO, SND_MG, 0.85f, ATTN_NORM, 94 + RANDOM_LONG(0, 12));
 	// the MG's own fire sequence (the APC's and the truck's) while it stands
 	if (T().seqFire >= 0 && TypeOf(m_iType).weapons[0].kind == WPN_MG && fabsf(m_mo.speed) < CRAWL)
@@ -3412,12 +3707,14 @@ void CH9Vehicle::VehThink()
 		Drive(dt);
 		SendState();
 		Aim(dt);
+		AimSeats(dt);
 		Weapons();
 		Animate(dt);
 		Sounds();
 		Effects();
 	}
 	PlaceCrew();
+	SendCrew();
 	UpdateFields();
 	for (int i = 0; i < MAX_VEH_SEATS; i++)
 		SendHud(i, false);
@@ -3767,6 +4064,9 @@ void H9Vehicle_Init()
 {
 	H9Vehicle_AiInit();
 	CVAR_REGISTER(&h9_veh_shell_gib);
+	CVAR_REGISTER(&h9_veh_hatch_open);
+	CVAR_REGISTER(&h9_veh_crew_bodies);
+	CVAR_REGISTER(&h9_veh_tank_reload);
 	CVAR_REGISTER(&st_tank_blast);
 	H9Heli_Init(); // h9_heli_ceiling (h9_heli_server.h)
 	g_engfuncs.pfnAddServerCommand("h9_veh_board", CmdBoard);

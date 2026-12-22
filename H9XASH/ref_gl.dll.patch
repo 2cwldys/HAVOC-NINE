@@ -6,9 +6,10 @@ Rebuilt 2026-12-21 with engine-h9-farcull.patch: the new renderer's planar water
 Rebuilt 2026-12-21 again with the view distance folded into engine-h9-farcull.patch: the world and models past a linear fog's end are not drawn (h9_r_fogcull), TriFog's kind 3 (the view distance's fog, client.dll item 340), the far-view black boxes round additive sprites gone (TriFog keeps glState.isFogEnabled, #13), far small models left out (h9_r_studio_minpx), far lamps without shadow maps (h9_nr_shadow_dist), h9_r_speedslog 2. Built with waf from the chain's materialized tree (scratchpad opus\fwgs2), not by xash.bat: the history below is the earlier build's.
 Rebuilt 2026-12-21 (later): engine-h9-farcull.patch's h9_r_studio_minpx defaults to 8 and is not saved (queue item 4c: the new renderer's far epoly). Built with waf from the chain's materialized tree; the diff below is the chain's with that one line changed.
 Rebuilt 2026-12-22: engine-h9-farcull.patch again: no dark box behind a see-through sprite, beam, particle or flash over the sky with h9_newrenderer 1 (#29: they leave the sky's mark in the picture's alpha as it is; an additive sprite sent as a blended one is added), and far models with fewer triangles (gl_h9lod.c, h9_r_studio_lodpx, 0 = off by default). The change against the diff below is appended at this file's end.
-Size          : 1579008 bytes
-SHA256        : 75015DEABBF9249760F5FA9A492A7DF7337BA17CA23BB07726F806563B090EA9
-MD5           : F25E994B24B77C8BCA045007A5EBAB13
+Rebuilt 2026-12-22 (later): engine-h9-farcull.patch again: the halo round glowing skins (r_bloom) adds its colour only, no longer its alpha, so no dark square round a soldier with glowing eyes before the sky with h9_newrenderer 1 (#29).
+Size          : 1577984 bytes
+SHA256        : F6836254BF3CC8DF4ED8D05901864BC7C7BBD59D0B0A3A36DA7E1FF16C54B6BC
+MD5           : 19896FECF70FCADE49C162ECC032D9DE
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
@@ -21738,3 +21739,22 @@ index 6e0d074..3e69f8a 100644
  
  	switch( mode )
  	{
+
+==== 2026-12-22 (later): engine-h9-farcull.patch, what changed since the diff above ====
+diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
+index c90a3cc..de6eb3d 100644
+--- a/ref/gl/gl_fbo.c
++++ b/ref/gl/gl_fbo.c
+@@ -539,8 +539,11 @@ static void GL_ComposeGlow( void )
+ 	GL_GlowPass( b, a, wide * 2.6f / a->width, 0.0f, 1.0f, true );
+ 	GL_GlowPass( a, b, 0.0f, wide * 2.6f / a->height, 1.0f, true );
+ 
+-	// over the scene
++	// over the scene. H9: its colour only. The blur's own alpha lay in a wide square round every glowing skin (a pair of eyes), and
++	// h9_newrenderer's composite takes a sky pixel with alpha for the world's: a dark box round a soldier's head (#29, engine-h9-farcull.patch)
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE );
+ 	GL_GlowPass( &tr.targets.scene, a, 0.0f, 0.0f, gain, false );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+ 
+ 	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );

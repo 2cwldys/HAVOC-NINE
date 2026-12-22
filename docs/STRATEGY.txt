@@ -520,10 +520,15 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     st_sentry_respawn_restock 1). If he loses the chair and is no Engineer he can place nothing and gets no kits;
     the ones he carried wait for the chair until his next spawn. Leaving the chair and taking it again gives none.
     His standing sentries stay his and stand on; they go down when he dies (st_sentry_with_owner).
+  * IN THE HANDS (H9's reTS weapon 50, the sentry kit): who carries kits has them as a weapon of the tools' column on the
+    weapon bar, the number on it is how many. Taking it in hand shows the ghost; the left click lowers one to the ground
+    and the next one comes up, or the weapon he held before when it was the last. .turret and the build window take it in
+    hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Not in a vehicle, a Mech or the
+    command view, where the ghost follows the cursor. A bot never holds it.
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
     stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
     cost and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
-    click or reload turns the ghost 15 degrees; E puts it away. Those presses do nothing else until they are let
+    click or reload turns the ghost 15 degrees; another weapon in hand puts it away. Those presses do nothing else until they are let
     go (no shot, no reload, no E menu). st_build's fw_cmdstart; the top-down view keeps its own placing.
   * E ON A SENTRY, its context menu: REPAIR (+st_sentry_repair 100, once every st_sentry_repair_cooldown 30 s;
     its Engineer and, CHOSEN, any Combat Engineer of its side, repair only); PICK UP (its Engineer: back into
@@ -534,10 +539,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * It fires at the other side's players in play and msscript's hostile monsters, never a cloaked Recon; its
     own side's fire does nothing to it; it goes down with its Engineer (st_sentry_with_owner 1), as the match
     mode's does. Its classname is "turret" and its pev_team its side, so the bots shoot an enemy sentry.
-  * NOT YET (owner, 2026-12-21): the sentry as a held item in the weapon wheel (a deploy weapon; a picked-up
-    sentry back in the wheel) needs a weapon id 50 of reTS, client.dll and TSX, and its own view and player
-    models ("someone holding a turret kit"). Until then st_sentry counts the kits and .turret brings out the
-    ghost. An Engineer bot does not place one yet. The transporter pad and the other buildings still use the
+  * NOT YET: an Engineer bot does not place one yet. The transporter pad and the other buildings still use the
     old placing menu (1 place, 2/3 turn, 0 cancel): it is on the UI v2 list.
   The transporter pads are the match mode's own .transporter (callfunc cmd_transporter_console), its
   per-Engineer count (tsm_transporter_per_engineer) lifted for the call: 8 pads a side (st_cost pad).
@@ -661,13 +663,18 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     side's; a vehicle takes it as any bullet (st_vdmg_bullet_*). One round in st_tower_trail_every is drawn with st_vfx's bullet,
     ribbon and muzzle flash (the engine's tracer where st_vfx is not loaded or its bullet cap is reached).
   * A MANNED TOWER (st_tower_man 1): while the game library has a player at the gun, the tower picks nothing itself: its head
-    follows his look at the same turning speed and pitch limit, fires while he holds attack at the same rate, damage, range and
-    spread, and the kill is his. Taking the gun (E) is the game library's half: NOT IN THE GAME YET.
+    follows his look within the same pitch limit and fires while he holds attack, and the kill is his.
   * HAZE AND WEATHER (h9_ai_sight, include\h9_ai_sight.inc): the MG Tower and the sentries pick and keep no target farther than
     a player could make out. From 60% of that to the limit they take longer for the first shot (the tower up to twice its aim time,
     a sentry up to 0.5 s) and their spread grows up to twice. A manned tower is the player's own shooting.
-  * ITS OWN GUNNER (NOT IN THE GAME YET, the game library's half): the drawn man can be shot; the tower then stands silent for
-    st_tower_man_back (20) seconds, until the next man is there. A player may take the gun meanwhile.
+  * THE MAN AT THE GUN (mp.dll h9_towerman.cpp; the tower model with a floor for him): a finished tower shows the side's default soldier
+    at it, hands on the grips, turning with it. What stands over the rail can be shot: st_tower_man_hp (100), three times over in the
+    head. Shot, he falls and the tower is silent for st_tower_man_back (20) seconds; a player may take the gun meanwhile. A frame and a wreck have nobody.
+  * A PLAYER TAKES THE GUN with a tap of E close to a tower of his side, and gets down with a tap; holding E opens the wheel menu (on a
+    damaged tower it repairs). His look aims it three times as fast as it turns by itself, and it fires at what his crosshair is on once
+    the barrel is within 8 degrees of that (the crosshair's corners turn green within 6). The tower's own damage, rate and range. He is
+    hit as the soldier would be, and shot off it he falls beside it; with the tower destroyed he is thrown clear and hurt. Bots do not
+    take it. The enemy's tower and one somebody has say so.
   * st_tower_classic 1 is the old tower.
   * NOT SEEN IN A GAME YET. 60 degrees of pitch leaves a helicopter nearly overhead out of its reach.
 
@@ -738,7 +745,7 @@ guesses.
                    (11.2)                              passengers (8 seats)
   Tank             Main battle tank                    driver, who also fires the       4000    450   800    45    4  Heavy Chassis
                                                        main gun (350, splash 200,
-                                                       one shot every 3 s); gunner
+                                                       one shot every 5.5 s); gunner
                                                        (coaxial MG)
   Artillery        Indirect fire on marks (8.4)        driver; gunner, who fires        1500    400   650    40    2  Ballistics
                                                        when deployed
@@ -756,10 +763,22 @@ guesses.
   * Bullets do st_vdmg_bullet_armour (0.10) to the APC, tank, artillery, gunship and truck, and
     st_vdmg_bullet_light (0.5) to the buggy and the transport helicopter. Explosions do full damage. The
     Mech keeps its own x0.25 against everything.
-  * A rider in an open seat can be shot: the buggy's two seats and the door gunner. Riders in closed seats
-    cannot.
+  * A gunner in the open can be shot: the buggy's two, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
+    artillery and at the helicopters' doors (h9_veh_hatch_open): what shows of him, past the gun's shield. A blast does a man in a
+    hatch or a door half. Riders in closed seats cannot be hurt. Whoever is shot out of his seat falls beside the vehicle; the seat is
+    free at once.
   * At 0 health a vehicle explodes, doing 200 damage within 300 units, and everyone aboard dies. Its wreck
-    stays for 60 seconds.
+    stays for 60 seconds. The crew's bodies lie beside it, one in four in pieces, all after a hit far past what it had left
+    (h9_veh_crew_bodies 1; 0: all in pieces).
+  * THE CREW IS SEEN (client.dll, cl_h9_veh_crew 1): every seat that can be seen into shows the player's own model as he wears it, hands on the
+    gun's grips, the wheel or the stick, chest and head along the gun. An AI at the wheel or the gun wears the side's default model
+    (the first in mp_teammodels). His own seat shows a player his arms, chest and legs, never the inside of his head. The sight on a
+    vehicle names a man in an open seat; for one's own side it names everybody aboard. An enemy is never told who is inside.
+  * THE TANK COMMANDER'S MG turns with his own look (h9_vehicle_calc.h Swivel): all the way round, 10 degrees down to 60 up, relative to
+    the turret, so a turning turret does not swing his aim. The helicopters' door guns the same, 52 degrees to a side (gunship 60), 45
+    down, 20 up. Muzzle, flash and rounds come from the gun as it stands.
+  * WATCHING SOMEBODY IN A VEHICLE (H9VehSpec): the spectator's camera follows the vehicle as it is drawn, not the hidden man: behind
+    it, free round it, or from his seat along his look. The server keeps the spectator at the vehicle, so it is always sent to him.
 
 8.2 Ordering, delivery and ownership
   * WHO BUYS (the owner, 2026-12-21: "anyone can be able to use the vehicle factories and such, a cvar can set it to if its
@@ -933,7 +952,7 @@ guesses.
   Heavy MG          M     1.5 t     80  60 a round                     6 a second   1.5          200   --
   Grenade launcher  S     1.0 t     60  110, splash 250 (the frag's)   1 a second   6             30   --
   Light cannon      M     2.0 t    150  200, splash 120                every 2 s    10            40   --
-  Cannon            L     4.0 t    250  350, splash 200                every 3 s    18            30   --
+  Cannon            L     4.0 t    250  350, splash 200                every 5.5 s  18            30   --
   Missile launcher  M     2.0 t    200  400, guided along the aim      every 5 s    25            10   Anti-Armour Rockets (3)
   Rocket pod        M     1.5 t    150  4 x 150 salvo, splash 200      every 6 s    30 a salvo    24   --
   Artillery gun     L     5.0 t    300  300, splash 400 (8.4)          every 6 s    20            20   Ballistics (7)
@@ -1076,7 +1095,7 @@ guesses.
                   second, -10 to +50), 3-4 Passengers, 5 Command (the commander in his view, 8.10.11). From the second pass it IS the base's command
                   truck (8.10.9).
   Weapons: the cannon is a shell on an arc (4500 a second, a quarter of gravity), 350, splash 200 (whole
-  to a quarter of the radius, then down to nothing: the Mech rocket's falloff), one shot every 3 s, a
+  to a quarter of the radius, then down to nothing: the Mech rocket's falloff), one shot every 5.5 s (h9_veh_tank_reload), a
   direct hit doing the whole 350 to what it struck; the MGs fire 33 a round, 9 a second, with a spread and
   a tracer every third round. Bullets and blades do x0.10 to every vehicle (8.1).
   Damage: a hit lands on its facing (8.9.3: a bullet's own way; a blast's from where it went off, splash
@@ -1093,6 +1112,9 @@ guesses.
   hull). 1-8: to that seat, when it is free. Driver: W/S drive, A/D steer, jump brakes. Gunner and
   commander: the mouse aims, attack (attack2) fires. R: the camera, your seat's eye or behind the vehicle
   (cl_h9_veh_chase). The enemy cannot climb in (st_veh_steal 0).
+  With a wall behind it the camera first climbs over the hull and comes closer; with no room at all the view is the seat's until there is.
+  THE GUN'S SIGHT: from every gunner's seat the eye is behind the ring sight and tips with the gun, so the ring lies round the crosshair,
+  where the rounds go (h9_vehcrew_calc.h SwivelEye; test: vehcrew_test).
 
 8.10.3 The view, the client and prediction (client.dll: h9_vehicle_view.cpp, h9_vehicle_pred.cpp)
   A seated player's view is his seat's eye (rig.json's eyes; the gunner's turns with the turret) with
@@ -1380,6 +1402,9 @@ guesses.
   for half a second, never the cannon at what its own splash would reach. An AI-driven artillery piece that stands with a mark of its
   side deploys and fires on the mark (and packs up when told to drive). Its shots are its bot driver's, else the vehicle's own. A bot
   in the gunner's seat (rcbot CHANGE 31/32) or a human gunner lays it himself.
+  What it sees ends where a player's sight ends in the haze (h9_ai_sight, docs\WEATHER.txt 5c), at 1.3 times that for vehicles and
+  buildings; from 60 percent of it on it lays longer and spreads more. It does not fire through a ground vehicle's smoke, its own
+  included. The artillery fires on marks and has no such limit; human gunners have none.
   RUSTWATER'S DRIVE NET (export-map\h9_st_rustwater\drivenet.mjs, from the map's plan: node drivenet.mjs deploy, then it is in
   H9XASH\ts\maps): a 384 lattice where a hull stands (the ground under it and 160 round it no steeper than 23 degrees; the ramps are 14
   to 21), clear of the set pieces' and landmarks' footprints by 150, the toxic pools by 320 and the channel's walls; links where a hull
@@ -1769,13 +1794,17 @@ guesses.
     stay away. Rockets do not send it.
   * BITS THROWN UP (dust, snow, drops) are TE_SPRITETRAIL, which adds the sprite to the picture: dust.spr and gun_smoke_add.spr
     are additive, and TE_SPRITE_SPRAY drew each bit of them as a black square (seen live 2026-12-21, gone with the trail).
+  * THE FLASH AT THE MUZZLE (client.dll h9_vehflash.cpp; cl_h9_veh_flash 1, 0 none): each shot of a vehicle's gun sends H9VehFire (13
+    bytes, the PVS; an MG's every second round) and each game draws the fire at the barrel's end as it stands there: ahead, out of both
+    sides of the brake, the light on what is near, then the smoke. By size: MG, light cannon, rocket, cannon, howitzer. It replaces
+    TS's muzzle1.spr, too dark a brown to be seen on sand, snow or sky.
   * WHAT THE WHEELS THROW UP (client.dll h9_vehdust.cpp; cl_h9_veh_dust 2, 1 half, 0 none; cl_h9_veh_fx 0 none): behind both rear wheels
     or tracks of every ground vehicle that moves, by what lies there: snow white, sand and dirt in the colour of the map's own ground
     texture, spray on wet ground, nothing on bare concrete or metal. More with speed and weight, a little from a tank that pivots;
     nothing standing or in the air. It grows, thins and drifts with the wind, is lit as the ground is, and there is a cap for all
     vehicles together with less far away.
   * COST: an MG tracer is one TE_BEAMFOLLOW and one entity for dist/2000 seconds, to the muzzle's PVS; a tank shot is one broadcast
-    TE_BEAMFOLLOW and four PVS TE_SMOKEs, once in 3 seconds. A message is sent in the frame after it was held back (a 0.01 s task:
+    TE_BEAMFOLLOW and four PVS TE_SMOKEs, once in 5.5 seconds. A message is sent in the frame after it was held back (a 0.01 s task:
     nothing begins a message inside a message's hook). Cvars: st_vfx_mg, st_vfx_cannon, st_vfx_bullets_max (ts_strategy.cfg).
 
 
@@ -1804,7 +1833,7 @@ guesses.
     The rocket fired then follows it. The pilot hears and sees the lock. Looking away, losing sight of it or its flares end the lock.
   * A missile does 800: two bring down a transport, three a gunship. It turns 126 degrees a second, so a hard turn close by sheds it.
   * FLARES: every helicopter carries 2 charges (G in the pilot's seat), one back every 20 seconds.
-  * mp.dll has the missile for an anti-air tower too (h9_veh_missile); the tower is not built yet. The Mech's launcher has no lock.
+  * mp.dll has the missile for the Anti-Air Tower too (h9_veh_missile). The Mech's launcher has no lock.
 
 8.16 The gunship (mp.dll and client.dll: h9_veh_gunship; not offered yet)
   Pilot: a salvo of 8 rockets, 4 from each wing. Gunner: the heavy MG under the nose. Two door gunners with an MG each. 1600 hull, lighter
@@ -1915,6 +1944,19 @@ guesses.
     carried and some still lying out, it stays in his hand as the detonator. A charge wears w_satchel.mdl when installed, its back
     on what it is stuck to, and turns with a vehicle. Never for a bot.
   * Not yet: bots using the light launcher, or running from a satchel on foot.
+
+8.24 As built: the parachute (reTS: pm_shared\h9_parachute.h, dlls\h9_parachute.cpp, client.dll h9_parachute_view.cpp)
+  * Everybody on a Strategy map has one, free. Falling, with st_parachute_height (400) units under his feet, HOLD jump: it opens, brakes
+    in about 0.4 second and falls at st_parachute_speed (200) units a second, steered with the movement keys (up to 250). Letting go
+    closes it; again after one second, if he is still high enough. It closes on the ground, in water, on a ladder and in a seat.
+  * After getting out of a vehicle: not for 0.4 second, and jump must be pressed anew. A landing under it hurts nobody. Lower than the
+    limit nothing about jump, wall moves or falling is different.
+  * He may shoot; the spread is 1.8 times as wide. The canopy stops no bullet. Bots open it by themselves.
+  * The server decides whether it may open (the physinfo key "para": the speed, 0 no, less than 0 open without a key) and both sides'
+    player movement does the rest, so his own game predicts it. H9Para (2 bytes) tells the others, again each second in the PVS.
+  * Seen: models\h9\strategy\st_parachute.mdl, skins 1 and 2 for the two sides, the pale skin 0 tinted for any other; heard:
+    h9\strategy\para_open.wav (tools\make-para-sound.py). "Hold SPACE: parachute" stands on the screen while it can open.
+  * st_parachute 0: none. Test: parachute_test. AI soldiers (not bots) have none.
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
@@ -3396,6 +3438,9 @@ countdown.
   st_heli_flares               2      charges of flares a helicopter carries                          map
   st_heli_flare_time           20     seconds for one to come back                                    map
   h9_veh_shell_gib             1      mp.dll: whom a shell kills is blown apart (8.17); 0: any blast  live
+  h9_veh_tank_reload           5.5    mp.dll: seconds a tank's cannon takes to load (1 to 30)         live
+  h9_veh_hatch_open            1      mp.dll: hatch and door gunners can be shot (8.1); 0: not    live
+  h9_veh_crew_bodies           1      mp.dll: a destroyed vehicle's crew are bodies (8.1)             live
   st_veh_max                   12     vehicles per side, before player tiers (0 no total)             live
   st_veh_scale                 4      more vehicles for each player tier                              live
   st_veh_queue                 3      orders a factory holds besides the one it builds (0 no limit)   live
@@ -3621,6 +3666,8 @@ countdown.
   cl_h9_shield                 1      the shells of combat shielding are drawn (10.3)
   cl_h9_shield_own             1      one's own in first person, 0 to 2
   cl_h9_veh_dust               2      what the wheels throw up (8.12)
+  cl_h9_veh_flash              1      the fire and smoke at the vehicles' guns (8.12)
+  cl_h9_veh_crew               1      the people in the vehicles' open seats are drawn (8.1)
   cl_h9_teamchat_global        1      global chat also shown in the team chat window, in team colours
   cl_h9_st_cam_pitch           60     the commander's view: degrees down, 90 straight down, 35 lowest (15.7)
   cl_h9_st_cam_dist            5000   the commander's view: the distance it starts at (800 to 14000)

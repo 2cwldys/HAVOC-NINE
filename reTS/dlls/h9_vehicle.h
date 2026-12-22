@@ -18,5 +18,14 @@ CBaseEntity* H9VehSeekOf(CBaseEntity* pPlayer);
 bool H9VehSeek(EHANDLE& target, const Vector& at, Vector& vel, float dt, bool& near_);
 float H9VehSeekDamage();
 bool H9VehShellGib(); // h9_veh_shell_gib: whom a shell or a rocket strikes and kills bursts (H9Gore_Burst)
+// The people in the seats a bullet can reach (h9_vehicle_calc.h ExposedOf). RiderTrace: a round's way from start to end, already traced into
+// tr: when it strikes such a rider before what tr holds (his own vehicle's boxes do not count, they are coarse), tr becomes the hit on him.
+// BlastShare: how much of a blast at `from`, traced to him in tr, he takes: 1 for anyone who rides nothing.
+bool H9Veh_RiderTrace(const Vector& start, const Vector& end, const edict_t* pIgnore, TraceResult* tr);
+float H9Veh_BlastShare(CBaseEntity* pEntity, const TraceResult& tr);
+int H9Vehicle_SideModel(int side);              // the side's default player model as precached this map, 0 none
+const char* H9Vehicle_SideModelName(int side);  // its file
+bool H9Veh_Rides(CBaseEntity* pEntity); // in a vehicle's seat
+void H9Veh_Spectate(CBasePlayer* pPlayer); // each of his commands: a spectator whose target sits in a vehicle is told which (H9VehSpec) and kept beside it
 const char* H9Vehicle_KillName(const char* classname); // the kill feed's name for a vehicle's inflictor, NULL for anything else
 void H9Vehicle_CmdStart(const edict_t* player, const struct usercmd_s* cmd); // CmdStart: a player's command as it starts (a driver's steps his vehicle)

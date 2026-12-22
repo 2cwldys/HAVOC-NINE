@@ -21,6 +21,10 @@ bool H9Veh_SeatTitle(char* out, int cap);
 // From V_CalcRefdef after the normal refdef: his seat's eye (or the chase camera) and his own view angles, the screen's shake kept.
 void H9Veh_ApplyCamera(struct ref_params_s* pparams);
 
+// He watches somebody who sits in a vehicle: the camera follows the vehicle as it is drawn; first person is that seat's eye and that man's
+// aim. False: his target sits in none.
+bool H9Veh_SpectatorCamera(struct ref_params_s* pparams);
+
 // From the slot commands (ammo.cpp TS_MenuTakesSlot): in a seat the number keys 1..8 change seat. True when it took the key.
 bool H9Veh_TakesSlot(int slot);
 
@@ -36,3 +40,15 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname);
 // From the studio renderer's bone controllers: his own vehicle's turret (when he lays it) and steered wheels (when he drives it) as he
 // sees them this frame, in degrees, in place of the entity's bytes. True when `index` (0 turret, 1 gun, 2 and 3 the wheels) is one of those.
 bool H9Veh_Controller(const struct cl_entity_s* ent, int index, float* degrees);
+
+// He sits in this seat of this vehicle and looks out of his own eyes, not from behind it (h9_vehcrew.cpp does not draw him then).
+bool H9Veh_LooksFrom(int vehicle, int seat);
+
+// What a vehicle in view is ("Tank"; null: no vehicle), a seat of it in lower case ("driver"), and the seat he himself has in it (-1 none).
+const char* H9Veh_TitleOf(int vehicle);
+const char* H9Veh_SeatNameOf(int vehicle, int seat);
+int H9Veh_SeatOf(int vehicle);
+
+// Where a point of a vehicle in view (at rest, in its model's space; on: ON_ what it turns with) is drawn this frame, and which way the gun
+// there points: the turret's gun as laid, any other along yaw and pitch in the hull's frame. False when it is not in view.
+bool H9Veh_GunAt(int vehicle, int on, const float at[3], float yaw, float pitch, float pos[3], float dir[3]);

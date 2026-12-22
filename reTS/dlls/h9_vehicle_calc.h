@@ -32,6 +32,8 @@
 #include <math.h>
 #include <string.h>
 
+#include "h9_vehicle_models.h"
+
 namespace h9veh
 {
 const float RAD = 0.017453292f; // a degree, in radians
@@ -158,6 +160,15 @@ struct Weapon
 	bool guided;      // flies to where the gun points until it lands (the missile)
 	float apart;      // a salvo's two rows: this far to each side of the muzzle (0: a pod's 7)
 };
+
+// A tank's big gun, stock or of a design: it loads by h9_veh_tank_reload.
+inline bool HeavyCannon(const Weapon& w) { return w.kind == WPN_CANNON && !w.guided && w.salvo <= 1 && w.damage >= 300; }
+// How large a gun's flash is (H9VehFire; the client's sizes by the same numbers, cl_dll/h9_vehflash_calc.h): an MG's, the light cannon's and the
+// grenade launcher's, a rocket's, the cannon's, the howitzer's.
+inline int FireSize(const Weapon& w)
+{
+	return w.kind == WPN_ARTY ? 4 : (w.kind == WPN_MG ? 0 : (w.guided || w.salvo > 1 ? 2 : (HeavyCannon(w) ? 3 : 1)));
+}
 
 struct Seat
 {
@@ -349,11 +360,19 @@ inline Type MakeTank()
 	t.nWeapons = 3;
 	t.weapons[0] = Wpn("Tank Cannon", WPN_CANNON, ON_GUN, Make(225, 0, 81), 350, 200, 3.0f, 0.0f, 4500, 0.25f, 0);
 	t.weapons[1] = Wpn("Coaxial MG", WPN_MG, ON_GUN, Make(110, -16, 78), 33, 0, 1.0f / 9.0f, 0.015f, 0, 0, 3);
+#if H9_HATCH_MODELS
+	t.weapons[2] = Wpn("Pintle MG", WPN_MG, ON_TURRET, Make(0, 25, 113.4f), 33, 0, 1.0f / 9.0f, 0.025f, 0, 0, 3);
+#else
 	t.weapons[2] = Wpn("Pintle MG", WPN_MG, ON_TURRET, Make(-11.5f, 29, 107.8f), 33, 0, 1.0f / 9.0f, 0.025f, 0, 0, 3);
+#endif
 	t.nSeats = 3;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(100, 22, 59), Make(88, 22, 30));
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-3, -24, 98.5f), Make(-22, -24, 48), true);
-	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-26, 29, 120), Make(-34, 25, 48), false, 2, -10, 60, true);
+#if H9_HATCH_MODELS
+	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-58.5f, 25, 123.05f), Make(-37, 25, 48), false, 2, -10, 60, true);
+#else
+	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-26, 29, 120), Make(-34, 25, 48), false, 2, -10, 60);
+#endif
 	t.drivePerFrame = 0;
 	t.seqIdle = 0;
 	t.seqFire = 1;
@@ -416,17 +435,29 @@ inline Type MakeApc()
 	t.plates[2] = 1;
 	t.bulletScale = 0.10f;
 	t.turretPivot = Make(12, 0, 82);
+#if H9_HATCH_MODELS
+	t.gunPivot = Make(18, 0, 107);
+#else
 	t.gunPivot = Make(18, 0, 104);
+#endif
 	t.traverse = 90;
 	t.elevate = 45;
 	t.gunMin = -10;
 	t.gunMax = 45;
 	t.driverTurret = false;
 	t.nWeapons = 1;
+#if H9_HATCH_MODELS
+	t.weapons[0] = Wpn("APC MG", WPN_MG, ON_GUN, Make(70.5f, 0, 107.5f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
+#else
 	t.weapons[0] = Wpn("APC MG", WPN_MG, ON_GUN, Make(70.5f, 0, 104.5f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
+#endif
 	t.nSeats = 8;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(78, 30, 79), Make(64, 30, 40));
+#if H9_HATCH_MODELS
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(-1.5f, 0, 117.5f), Make(8, -22, 40), true);
+#else
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(27.5f, -8, 105), Make(8, -22, 40), true);
+#endif
 	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(-40, 30, 76), Make(-40, 30, 40));
 	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(-75, 30, 76), Make(-75, 30, 40));
 	t.seats[4] = SeatOf("Passenger 3", ROLE_PASSENGER, ON_HULL, Make(-110, 30, 76), Make(-110, 30, 40));
@@ -512,7 +543,11 @@ inline Type MakeTruck()
 	t.weapons[0] = Wpn("Truck MG", WPN_MG, ON_GUN, Make(120.5f, 0, 134.4f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
 	t.nSeats = 5;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(84, 26, 100), Make(70, 26, 60));
+#if H9_HATCH_MODELS
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(57, 0, 144.5f), Make(64, 0, 80), true, -1, 0, 0, true);
+#else
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(66, 0, 141), Make(64, 0, 80), true, -1, 0, 0, true);
+#endif
 	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(70, -26, 96), Make(70, -26, 60));
 	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 88), Make(20, -30, 52), false, -1, 0, 0, true);
 	t.seats[4] = SeatOf("Command", ROLE_HQ, ON_HULL, Make(60, 0, 100), Make(52, 0, 60)); // in the cab, behind the two front seats: closed
@@ -586,8 +621,13 @@ inline Type MakeBuggy()
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Buggy MG", WPN_MG, ON_GUN, Make(8, 0, 85.4f), 33, 0, 1.0f / 9.0f, 0.022f, 0, 0, 3);
 	t.nSeats = 2;
+#if H9_HATCH_MODELS
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(9.5f, 16, 59), Make(5, 16, 24), false, -1, 0, 0, true);
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(-46.5f, 0, 95.7f), Make(-44, 0, 30), true, -1, 0, 0, true);
+#else
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(8, 16, 62), Make(5, 16, 24), false, -1, 0, 0, true);
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(-34, 0, 96), Make(-44, 0, 30), true, -1, 0, 0, true);
+#endif
 	t.drivePerFrame = 56.5f; // a wheel's turn (113 units round) in 2 seconds at framerate 1
 	t.seqIdle = 0;
 	t.seqDrive = 1;
@@ -667,7 +707,11 @@ inline Type MakeArty()
 	t.weapons[0] = Wpn("Howitzer", WPN_ARTY, ON_GUN, Make(201, 0, 110), 300, 400, 6.0f, 0, 0, 0.5f, 0);
 	t.nSeats = 2;
 	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(100, 24, 94), Make(98, 24, 58));
+#if H9_HATCH_MODELS
+	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-54, 25, 150.5f), Make(-54, 24, 92), true);
+#else
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-50, 24, 131), Make(-54, 24, 92), true);
+#endif
 	t.drivePerFrame = 66; // a wheel's turn (132 units round) in 2 seconds at framerate 1
 	t.seqIdle = 0;
 	t.seqDrive = 1;
@@ -745,15 +789,26 @@ inline Type MakeHeli()
 	t.gunMax = 10;
 	t.driverTurret = false;
 	t.nWeapons = 2;
+	t.nSeats = 6;
+#if H9_HATCH_MODELS
+	t.weapons[0] = Wpn("Door MG (left)", WPN_MG, ON_HULL, Make(20, 68, 57.4f), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.weapons[1] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(20, -68, 57.4f), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(74, 14.5f, 72), Make(68, 14.5f, 43));
+	t.seats[1] = SeatOf("Co-pilot", ROLE_PASSENGER, ON_HULL, Make(74, -14.5f, 72), Make(68, -14.5f, 43));
+	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, 9.5f, 68.6f), Make(20, 10, 43), false, 0, -45, 20, true);
+	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, -9.5f, 68.6f), Make(20, -10, 43), false, 1, -45, 20, true);
+	t.seats[4] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-20, 15, 72), Make(-26, 15, 43));
+	t.seats[5] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-20, -15, 72), Make(-26, -15, 43));
+#else
 	t.weapons[0] = Wpn("Door MG (left)", WPN_MG, ON_HULL, Make(20, 46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
 	t.weapons[1] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(20, -46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
-	t.nSeats = 6;
 	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(96, 20, 82), Make(84, 20, 40));
 	t.seats[1] = SeatOf("Co-pilot", ROLE_PASSENGER, ON_HULL, Make(96, -20, 82), Make(84, -20, 40));
 	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, 34, 84), Make(14, 30, 40), false, 0, -60, 20);
 	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, -34, 84), Make(14, -30, 40), false, 1, -60, 20);
 	t.seats[4] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-30, 30, 84), Make(-36, 30, 40));
 	t.seats[5] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-30, -30, 84), Make(-36, -30, 40));
+#endif
 	t.seqIdle = 0;
 	t.seqDrive = 1;
 	t.treads = false;
@@ -787,16 +842,18 @@ inline Type MakeGunship()
 	t.nWeapons = 4;
 	t.weapons[0] = Wpn("Rocket Pods", WPN_CANNON, ON_HULL, Make(40, 0, 58), 150, 200, 8.0f, 0.02f, 2400, 0.08f, 0);
 	t.weapons[0].ammo = 24, t.weapons[0].heat = 30, t.weapons[0].salvo = 8, t.weapons[0].apart = 52;
-	t.weapons[1] = Wpn("Chin MG", WPN_MG, ON_HULL, Make(112, 0, 26), 60, 0, 1.0f / 6.0f, 0.012f, 0, 0, 2);
+	t.weapons[1] = Wpn("Chin MG", WPN_MG, ON_HULL, Make(160, 0, 20.5f), 60, 0, 1.0f / 6.0f, 0.012f, 0, 0, 2);
 	t.weapons[1].ammo = 300, t.weapons[1].heat = 1.5f;
-	t.weapons[2] = Wpn("Door MG (left)", WPN_MG, ON_HULL, Make(20, 46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
-	t.weapons[3] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(20, -46, 72), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
-	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(96, 20, 82), Make(84, 20, 40), false, 0, -25, 12);
+	t.weapons[2] = Wpn("Door MG (left)", WPN_MG, ON_HULL, Make(16, 71.7f, 57.4f), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.weapons[3] = Wpn("Door MG (right)", WPN_MG, ON_HULL, Make(16, -71.7f, 57.4f), 33, 0, 1.0f / 9.0f, 0.03f, 0, 0, 3);
+	t.seats[0] = SeatOf("Pilot", ROLE_DRIVER, ON_HULL, Make(75, 17, 72), Make(69, 17, 43), false, 0, -25, 12);
 	t.seats[0].yawMax = 10;
-	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(100, -20, 78), Make(84, -20, 40), false, 1, -70, 12);
-	t.seats[1].yawMax = 110;
-	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, 34, 84), Make(14, 30, 40), false, 2, -60, 20, true);
-	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(20, -34, 84), Make(14, -30, 40), false, 3, -60, 20, true);
+	t.seats[1] = SeatOf("Gunner", ROLE_COMMANDER, ON_HULL, Make(75, -17, 72), Make(69, -17, 43), false, 1, -50, 5);
+	t.seats[1].yawMax = 90;
+	t.seats[2] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, 9.5f, 68.3f), Make(16, 10, 43), false, 2, -45, 20, true);
+	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, -9.5f, 68.3f), Make(16, -10, 43), false, 3, -45, 20, true);
+	t.seats[4] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-43, 15, 72), Make(-49, 15, 43));
+	t.seats[5] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-43, -15, 72), Make(-49, -15, 43));
 	return t;
 }
 
@@ -1431,6 +1488,58 @@ inline bool OpenSeatHit(V3 sit, V3 eye, V3 at, float reach)
 	return d.x * d.x + d.y * d.y <= reach * reach && fabsf(d.z) <= reach + 8;
 }
 
+// ---- the rider a bullet can reach ----
+// WHAT SHOWS of each open seat's rider, as the clients draw him (cl_dll/h9_vehcrew_calc.h): his body from `low` (the hips) to `high` (the
+// top of his head), and what is in the way: the hatch's rim (nothing of him under it can be hit, and the shot must come over it), a
+// shield (a gun's, or the open hatch's lid) and, for a man in a door, the side he can be shot from. A hatch gunner is an open seat
+// only while h9_veh_hatch_open is on (Hatch, below); the rest are open always (8.1).
+struct Exposed
+{
+	int type, seat;
+	bool hatch;      // he stands in the hatch of armour (or in a helicopter's door): h9_veh_hatch_open, and half of a blast
+	int on;          // ON_: what his body turns with
+	V3 low, high;    // model space at rest
+	float rim;       // the hatch's rim (0 none)
+	float shieldAt;  // the shield: its middle, degrees to the left of what he turns with; how far to each side; its top
+	float shieldHalf, shieldTop;
+	float doorAt, doorHalf; // the door: a shot from outside this span of directions meets the hull (half 0: from anywhere)
+};
+const float RIDER_REACH = 9; // units from the middle of his body a round still strikes
+const float RIDER_HEAD = 10; // his head: this much under the top
+
+inline const Exposed* ExposedOf(int type, int seat)
+{
+	static const Exposed e[] = {
+#if H9_HATCH_MODELS
+		{TYPE_TANK, 2, true, ON_TURRET, {-57, 25, 99}, {-50, 25, 134}, 102, 180, 36, 113, 0, 0},
+		{TYPE_APC, 1, true, ON_TURRET, {0, 0, 93}, {7, 0, 128}, 98, 0, 40, 111, 0, 0},
+		{TYPE_ARTY, 1, true, ON_TURRET, {-61, 25, 121}, {-57, 25, 156}, 130.5f, 180, 36, 146, 0, 0},
+		{TYPE_HELI, 2, true, ON_HULL, {20, 10, 43}, {20, 18, 79}, 0, 0, 0, 0, 90, 60},
+		{TYPE_HELI, 3, true, ON_HULL, {20, -10, 43}, {20, -18, 79}, 0, 0, 0, 0, -90, 60},
+		{TYPE_TRUCK, 1, false, ON_TURRET, {59, 0, 120}, {66, 0, 155}, 123.5f, 0, 35, 142, 0, 0},
+		{TYPE_BUGGY, 0, false, ON_HULL, {4, 16, 29}, {8, 16, 65}, 0, 0, 0, 0, 0, 0},
+		{TYPE_BUGGY, 1, false, ON_TURRET, {-44, 0, 40}, {-37, 0, 104}, 0, 0, 30, 96, 0, 0},
+#else
+		{TYPE_TRUCK, 1, false, ON_TURRET, {57, 0, 113}, {56, 0, 147}, 123.5f, 0, 35, 142, 0, 0},
+		{TYPE_BUGGY, 0, false, ON_HULL, {1, 16, 28}, {4, 16, 66}, 0, 0, 0, 0, 0, 0},
+		{TYPE_BUGGY, 1, false, ON_TURRET, {-44, 0, 40}, {-40, 0, 100}, 0, 0, 30, 96, 0, 0},
+#endif
+		{TYPE_TRUCK, 3, false, ON_HULL, {20, -30, 54}, {22, -30, 91}, 0, 0, 0, 0, 0, 0},
+		{TYPE_GUNSHIP, 2, false, ON_HULL, {16, 10, 43}, {16, 18, 79}, 0, 0, 0, 0, 90, 55},
+		{TYPE_GUNSHIP, 3, false, ON_HULL, {16, -10, 43}, {16, -18, 79}, 0, 0, 0, 0, -90, 55},
+	};
+	for (const Exposed& x : e)
+		if (x.type == type && x.seat == seat)
+			return &x;
+	return nullptr;
+}
+
+// Where to aim at an exposed rider: his chest at rest, model space (turned with the turret as his row says).
+inline V3 RiderChest(const Exposed& x)
+{
+	return Make(x.low.x + (x.high.x - x.low.x) * 0.72f, x.low.y + (x.high.y - x.low.y) * 0.72f, x.low.z + (x.high.z - x.low.z) * 0.72f);
+}
+
 // ---- frames ----------------------------------------------------------------------------------------------------------------------
 
 // The model's rotation as the engine draws it (StudioSetUpTransform: AngleMatrix of (-pitch, yaw, roll)): m[row][col], the columns
@@ -1490,14 +1599,6 @@ inline V3 Mounted(const Type& t, int on, V3 at, float turretYaw, float gunPitch)
 		return TurnYaw(at, t.turretPivot, turretYaw);
 	return at;
 }
-// Where a weapon's barrel begins: straight behind its muzzle, over the pivot it pitches about (a seat's own gun: at its muzzle)
-inline V3 Bore(const Type& t, const Weapon& w, float turretYaw, float gunPitch)
-{
-	V3 at = w.muzzle;
-	if (w.on == ON_GUN && at.x > t.gunPivot.x)
-		at.x = t.gunPivot.x;
-	return Mounted(t, w.on, at, turretYaw, gunPitch);
-}
 // The way the gun points in the hull's frame: elevation `pitch` (+ up) over the turret's yaw (+ left).
 inline V3 GunDir(float yaw, float pitch)
 {
@@ -1509,21 +1610,163 @@ inline void DirAngles(V3 dir, float& yaw, float& pitch)
 	yaw = atan2f(dir.y, dir.x) / RAD;
 	pitch = atan2f(dir.z, sqrtf(dir.x * dir.x + dir.y * dir.y)) / RAD;
 }
-// A seat's eye in the hull's frame, where the controllers have it.
-inline V3 SeatEye(const Type& t, int seat, float turretYaw, float gunPitch)
-{
-	if (seat < 0 || seat >= t.nSeats)
-		return Make(0, 0, t.height);
-	return Mounted(t, t.seats[seat].eyeOn, t.seats[seat].eye, turretYaw, gunPitch);
-}
-
-// ---- the turret --------------------------------------------------------------------------------------------------------------------
 
 struct Turret
 {
 	float yaw = 0;   // degrees, + left of the nose, -180..180
 	float pitch = 0; // the gun's elevation, + up
 };
+
+// ---- a seat's own gun that turns in the model ----
+// WHAT TURNS: a ring with the gun and the man on it (`ring`, about the upright), and the gun in it (`pivot`). At rest the barrel points `face`
+// degrees to the left of ahead. Its aim (Turret: yaw + left of that, pitch + up) is its gunner's own: worked out from what he looks at for where
+// the hull and the turret stand now, so neither swings it away. The angles go to the clients in the model's controllers, and the man in the
+// seat sees his gun by his own sums (cl_dll/h9_vehicle_view.cpp Frame).
+struct Swivel
+{
+	int type, seat;
+	int on;                 // ON_HULL or ON_TURRET: what the ring sits on
+	int yawAt, pitchAt;     // the controllers (-1: the model has no more of them, the clients turn the bones by their names)
+	float face;
+	V3 ring, pivot;         // model space at rest
+	float yawMost;          // to each side; 180 all round
+	float yawLo, yawHi;     // the controllers' ends, the pitch as + up
+	float pitchLo, pitchHi;
+};
+const float SWIVEL_RATE = 300; // degrees a second a man swings it
+const float SWIVEL_NEAR = 160; // units: nearer than this along his look it points as if the thing stood there
+
+inline const Swivel* SwivelOf(int type, int seat)
+{
+	static const Swivel s[] = {
+#if H9_HATCH_MODELS
+		{TYPE_TANK, 2, ON_TURRET, 2, 3, 0, {-54, 25, 100}, {-37.5f, 25, 113}, 180, -180, 180, -25, 60},
+		{TYPE_HELI, 2, ON_HULL, 0, 1, 90, {20, 26.5f, 54}, {20, 26.5f, 54}, 52, -65, 65, -50, 30},
+		{TYPE_HELI, 3, ON_HULL, 2, 3, -90, {20, -26.5f, 54}, {20, -26.5f, 54}, 52, -65, 65, -50, 30},
+#endif
+		{TYPE_GUNSHIP, 1, ON_HULL, -1, -1, 0, {120, 0, 29}, {120, 0, 20.5f}, 90, -90, 90, -50, 5},
+		{TYPE_GUNSHIP, 2, ON_HULL, 0, 1, 90, {16, 26.5f, 54}, {16, 26.5f, 54}, 60, -65, 65, -50, 30},
+		{TYPE_GUNSHIP, 3, ON_HULL, 2, 3, -90, {16, -26.5f, 54}, {16, -26.5f, 54}, 60, -65, 65, -50, 30},
+	};
+	for (const Swivel& w : s)
+		if (w.type == type && w.seat == seat)
+			return &w;
+	return nullptr;
+}
+
+// A point of the gun (or, with pitch 0, of the man on its ring), given at rest, in the hull's frame.
+inline V3 SwivelAt(const Type& t, const Swivel& w, V3 at, const Turret& aim, float turretYaw)
+{
+	const V3 ahead = TurnYaw(at, w.ring, -w.face), trunnion = TurnYaw(w.pivot, w.ring, -w.face); // the barrel along x
+	return Mounted(t, w.on, TurnYaw(TurnPitch(ahead, trunnion, aim.pitch), w.ring, w.face + aim.yaw), turretYaw, 0);
+}
+inline V3 SwivelDir(const Swivel& w, const Turret& aim, float turretYaw)
+{
+	return GunDir(w.face + aim.yaw + (w.on == ON_TURRET ? turretYaw : 0), aim.pitch);
+}
+// Where the gun should point for the way `dir` (the hull's frame): within the seat's limits.
+inline Turret SwivelWant(const Swivel& w, const Seat& s, V3 dir, float turretYaw)
+{
+	Turret a;
+	DirAngles(dir, a.yaw, a.pitch);
+	a.yaw = Wrap180(a.yaw - w.face - (w.on == ON_TURRET ? turretYaw : 0));
+	if (w.yawMost < 180)
+		a.yaw = Clamp(a.yaw, -w.yawMost, w.yawMost);
+	a.pitch = Clamp(a.pitch, Max(s.pitchMin, w.pitchLo), s.pitchMax < w.pitchHi ? s.pitchMax : w.pitchHi);
+	return a;
+}
+inline void SwivelStep(const Swivel& w, Turret& aim, const Turret& want, float dt)
+{
+	const float most = SWIVEL_RATE * dt;
+	const float d = w.yawMost < 180 ? want.yaw - aim.yaw : AngleDiff(want.yaw, aim.yaw); // (a door gun goes back the way it came)
+	aim.yaw = Wrap180(aim.yaw + Clamp(d, -most, most));
+	aim.pitch += Clamp(want.pitch - aim.pitch, -most, most);
+}
+// The aim out of the two controllers' bytes (animation.cpp SetController wrote them).
+inline Turret SwivelRead(const Swivel& w, int yawByte, int pitchByte)
+{
+	Turret a;
+	a.yaw = w.yawLo + yawByte / 255.0f * (w.yawHi - w.yawLo);
+	a.pitch = w.pitchLo + pitchByte / 255.0f * (w.pitchHi - w.pitchLo);
+	return a;
+}
+
+// Whether a round going from `from` to `to` (the hull's frame) strikes what shows of a rider: `share` of its way there, `head` his head.
+// swivel: the aim of his seat's own gun, which he turns with (none: null)
+inline bool RiderHit(const Type& t, const Exposed& x, float turretYaw, V3 from, V3 to, float& share, bool& head, const Turret* swivel = nullptr)
+{
+	V3 low = x.low, high = x.high;
+	if (const Swivel* w = swivel ? SwivelOf(x.type, x.seat) : nullptr)
+		low = TurnYaw(low, w->ring, swivel->yaw), high = TurnYaw(high, w->ring, swivel->yaw);
+	if (x.rim > low.z)
+		low.z = x.rim;
+	low = Mounted(t, x.on, low, turretYaw, 0);
+	high = Mounted(t, x.on, high, turretYaw, 0);
+	// the nearest points of the round's way and of his body's middle line
+	const V3 d = Sub(to, from), u = Sub(high, low), w = Sub(from, low);
+	const float a = Dot(d, d), b = Dot(d, u), c = Dot(u, u), p = Dot(d, w), q = Dot(u, w), den = a * c - b * b;
+	if (a < 1e-3f || c < 1e-3f)
+		return false;
+	float body = den > 1e-3f * a * c ? Clamp((a * q - b * p) / den, 0, 1) : 0.5f;
+	float way = Clamp((b * body - p) / a, 0, 1);
+	body = Clamp((b * way + q) / c, 0, 1);
+	const V3 at = Add(from, Mul(d, way)), near = Add(low, Mul(u, body)), off = Sub(at, near);
+	const float reach = body * sqrtf(c) > sqrtf(c) - RIDER_HEAD ? RIDER_REACH - 2 : RIDER_REACH, away2 = Dot(off, off);
+	if (away2 > reach * reach)
+		return false;
+	const float length = sqrtf(a);
+	const V3 dir = Mul(d, 1 / length);
+	const float comes = atan2f(-dir.y, -dir.x) / RAD, faces = x.on == ON_HULL ? 0 : turretYaw; // the way it came from
+	if (x.shieldHalf > 0 && at.z < x.shieldTop && fabsf(AngleDiff(comes, faces + x.shieldAt)) <= x.shieldHalf)
+		return false;
+	if (x.doorHalf > 0 && fabsf(AngleDiff(comes, faces + x.doorAt)) > x.doorHalf)
+		return false;
+	// over the rim and the roof round it: a round from below meets the hull first
+	for (float back = 14; x.rim > 0 && back <= 56 && back < way * length; back += 14)
+	{
+		const V3 before = Sub(at, Mul(dir, back));
+		if (fabsf(before.x) < t.length / 2 && fabsf(before.y) < t.width / 2 && before.z < x.rim - (back > 14 ? 5 : 0))
+			return false;
+	}
+	head = at.z > high.z - RIDER_HEAD;
+	share = Clamp(way - sqrtf(reach * reach - away2) / length, 0, 1);
+	return true;
+}
+// Where a weapon's barrel begins: straight behind its muzzle, over the pivot it pitches about (a seat's own gun: at its muzzle)
+inline V3 Bore(const Type& t, const Weapon& w, float turretYaw, float gunPitch)
+{
+	V3 at = w.muzzle;
+	if (w.on == ON_GUN && at.x > t.gunPivot.x)
+		at.x = t.gunPivot.x;
+	return Mounted(t, w.on, at, turretYaw, gunPitch);
+}
+// A seat's eye in the hull's frame, where the controllers have it. A gunner's turns and tips with his gun (ON_GUN), level with the middle of
+// its ring sight: what he aims at stands in the ring at every angle.
+inline V3 SeatEye(const Type& t, int seat, float turretYaw, float gunPitch)
+{
+	if (seat < 0 || seat >= t.nSeats)
+		return Make(0, 0, t.height);
+	return Mounted(t, t.seats[seat].eyeOn, t.seats[seat].eye, turretYaw, gunPitch);
+}
+// The eye of a man at a gun of his own (SwivelOf): it goes round and tips with the gun, so that he always looks through its ring sight. One
+// who only steers a gun outside (no controllers: the gunship's under its nose) sits still.
+inline V3 SwivelEye(const Type& t, const Swivel& w, float turretYaw, const Turret& aim)
+{
+	if (w.yawAt < 0)
+		return Mounted(t, w.on, t.seats[w.seat].eye, turretYaw, 0);
+	return SwivelAt(t, w, t.seats[w.seat].eye, aim, turretYaw);
+}
+// The eye of the man at the MG Tower's gun, over the tower's origin and ahead of it along the gun: in line with its ring sight (at 13, 105),
+// about the gun's pin (5, 92), for the gun's pitch (+ up).
+const float TOWER_NEAR = 6; // degrees between his look and its gun within which a round goes where he looks (st_build.sma's tower_manned: 8)
+inline void TowerEye(float pitch, float& ahead, float& up)
+{
+	const float s = sinf(pitch * RAD), c = cosf(pitch * RAD), x = -12 - 5, z = 105 - 92;
+	ahead = 5 + x * c - z * s;
+	up = 92 + x * s + z * c;
+}
+
+// ---- the turret --------------------------------------------------------------------------------------------------------------------
 
 // One step of the turret toward an aim (the hull's frame): the shorter way round at `traverse` degrees a second, the gun at `elevate`
 // within its limits. Returns how far it turned this step (the traverse's sound runs while it does).

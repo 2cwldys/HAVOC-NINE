@@ -82,7 +82,12 @@ target_sources(hl PRIVATE
 	ts_gun.cpp
 	ts_mechrocket.cpp
 	h9_attach.cpp
+	h9_sentrykit.cpp
 	h9_car.cpp
+	h9_parachute.cpp
+	h9_towerman.cpp
+	h9_towerman.h
+	h9_parachute.h
 	h9_vehicle.cpp
 	h9_vehicle_calc.h
 	h9_vehicle_move.h

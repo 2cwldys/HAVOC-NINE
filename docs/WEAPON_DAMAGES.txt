@@ -2,7 +2,7 @@ WEAPON DAMAGES -- the damage of every weapon, as the game builds it
 =================================================================
 
 Every number here is read from the weapon table the game compiles (reTS dlls\ts_weapon_info.cpp,
-built into both mp.dll and client.dll): 49 weapons, TS 3.0's 38 (ids 0 to 37), the PPSh-41 (id 39), the laser rifle (id 40), the Mech's rocket launcher (id 41, not in the table below: see its paragraph), the red laser MG42 (id 42), the smart pistol (id 43), the smart SMG (id 44), the mining laser (id 45), the flashlight (id 46, a blow only: section 4) and Strategy's three tools, the Sapper's Torch (id 47, a blow only), the construction kit (id 48, nothing) and the medpack (id 49, it heals: no damage).
+built into both mp.dll and client.dll): 50 weapons, TS 3.0's 38 (ids 0 to 37), the PPSh-41 (id 39), the laser rifle (id 40), the Mech's rocket launcher (id 41, not in the table below: see its paragraph), the red laser MG42 (id 42), the smart pistol (id 43), the smart SMG (id 44), the mining laser (id 45), the flashlight (id 46, a blow only: section 4) and Strategy's four tools, the Sapper's Torch (id 47, a blow only), the construction kit (id 48, nothing), the medpack (id 49, it heals: no damage) and the sentry kit (id 50, nothing).
 Id 38 is no game weapon: AMX Mod X's TSX uses it for the throwing knife (section 4), so the game's own
 table leaves it empty. The table's damage is the shipped 'Sparta' value for the 32 firearms, which
 overrides the figure in each weapon's own row; the melee, grenade and briefcase rows keep their own. A
@@ -105,7 +105,8 @@ this is the stock table.
   Neither fires: the torch held works on a building of your side (st_build), its secondary attack is a whack for 15
   (section 4); the kit opens the build menu and hurts nobody. The Medic's medpack (id 49, st_loadout gives it to every
   Medic) hurts nobody either: it heals a teammate (left click) or its holder (right click) by st_medic's rules
-  (docs\STRATEGY.txt 10.3; st_medpack_heal 40 a heal).
+  (docs\STRATEGY.txt 10.3; st_medpack_heal 40 a heal). Nor does the sentry kit (id 50): it is the packed turret a Combat
+  Engineer or the commander holds before he places it (docs\STRATEGY.txt 5.1); what stands then shoots by st_sentry's rules.
 
   The Mech's rocket launcher (id 41) is no gun of the table: a shoulder-fired rocket launcher that only the Mech
   class carries (tsm_class9), in no buy menu and never dropped (the Mech's M60 neither, by any route: tsm_mech_nodrop

@@ -22,18 +22,18 @@ int main(int argc, char** argv)
 	const Rgb rust = {92, 52, 34}, black = {1, 1, 1};
 	const Rgb c = DustColour(DIRT, &rust), s = DustColour(SNOW, &rust), k = DustColour(SAND, &black);
 	CHECK(s.r > 230 && s.b >= s.r && c.r > c.g && c.g > c.b && c.r > rust.r && c.r <= 235 && k.r > k.b && k.r > 150);
-	CHECK(Lit(0) < 0.15f && Lit(255) == 1.0f && Lit(60) < Lit(120));
+	CHECK(Lit(0) < 0.3f && Lit(255) == 1.0f && Lit(60) < Lit(120));
 	// how much
 	CHECK(Lift(0, 0, true) == 0 && Lift(50, 0, true) == 0 && Lift(-300, 0, false) > 0.3f && Lift(900, 0, false) == 1.0f);
 	CHECK(Lift(0, 40, true) > 0 && Lift(0, 40, true) < 0.4f && Lift(0, 40, false) == 0 && Lift(500, 40, true) == Lift(500, 0, true));
 	Puff tank, buggy, own, away, less;
 	CHECK(PuffOf(SAND, 1, 40, 2, 300, false, tank) && PuffOf(SAND, 1, 3, 2, 300, false, buggy) && PuffOf(SAND, 1, 40, 2, 300, true, own));
-	CHECK(tank.scale > buggy.scale * 1.5f && tank.alpha > buggy.alpha && tank.alpha <= 0.3f && own.alpha < tank.alpha);
+	CHECK(tank.scale > buggy.scale * 1.5f && tank.alpha > buggy.alpha && tank.alpha <= 0.45f && own.alpha < tank.alpha);
 	CHECK(PuffOf(SAND, 1, 40, 2, 4000, false, away) && away.gap > tank.gap * 2 && away.life < tank.life && !PuffOf(SAND, 1, 40, 2, 4300, false, away));
 	CHECK(PuffOf(SAND, 1, 40, 1, 300, false, less) && less.gap > tank.gap && less.alpha < tank.alpha);
 	CHECK(!PuffOf(SAND, 1, 40, 0, 300, false, less) && !PuffOf(HARD, 1, 40, 2, 300, false, less) && !PuffOf(WET, 1, 40, 2, 300, false, less) && !PuffOf(SAND, 0, 40, 2, 300, false, less));
 	Puff snow;
-	CHECK(PuffOf(SNOW, 1, 40, 2, 300, false, snow) && snow.alpha <= 0.31f && snow.life > tank.life);
+	CHECK(PuffOf(SNOW, 1, 40, 2, 300, false, snow) && snow.alpha <= 0.48f && snow.life > tank.life);
 	// ten tanks at full speed stay under the cap by themselves, or are held there
 	CHECK(10 * 2 * tank.life / tank.gap > 100 && Room(0) == 1.0f && Room(LIVE_MAX) == 0.0f && Room(LIVE_MAX * 3 / 4) > 1.5f);
 	// one puff

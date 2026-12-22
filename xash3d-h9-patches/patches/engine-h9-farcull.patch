@@ -129,7 +129,7 @@ index 144771c..b9703e8 100644
  		return;
  
 diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
-index ca2243c..c90a3cc 100644
+index ca2243c..de6eb3d 100644
 --- a/ref/gl/gl_fbo.c
 +++ b/ref/gl/gl_fbo.c
 @@ -440,6 +440,11 @@ qboolean GL_GlowBegin( void )
@@ -144,6 +144,19 @@ index ca2243c..c90a3cc 100644
  	pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.glow_msaa.fbo ? tr.targets.glow_msaa.fbo : tr.targets.glow.fbo );
  
  	if( !tr.targets.glowDrawn )
+@@ -534,8 +539,11 @@ static void GL_ComposeGlow( void )
+ 	GL_GlowPass( b, a, wide * 2.6f / a->width, 0.0f, 1.0f, true );
+ 	GL_GlowPass( a, b, 0.0f, wide * 2.6f / a->height, 1.0f, true );
+ 
+-	// over the scene
++	// over the scene. H9: its colour only. The blur's own alpha lay in a wide square round every glowing skin (a pair of eyes), and
++	// h9_newrenderer's composite takes a sky pixel with alpha for the world's: a dark box round a soldier's head (#29, engine-h9-farcull.patch)
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE );
+ 	GL_GlowPass( &tr.targets.scene, a, 0.0f, 0.0f, gain, false );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+ 
+ 	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 index 4523f8a..1f70983 100644
 --- a/ref/gl/gl_h9water.c

@@ -471,7 +471,7 @@ static void TestBuggy()
 	Expect(!OpenSeatHit(sit, sit, Make(sit.x, sit.y, sit.z), 14), "a seat with no height is never struck");
 	// the gunner's eye turns with the ring
 	const V3 eye0 = SeatEye(b, 1, 0, 0), eye90 = SeatEye(b, 1, 90, 0);
-	Expect(Near(eye0.x, -34, 0.01f) && fabsf(eye90.y - eye0.y) > 0.5f, "the gunner's eye turns with the ring");
+	Expect(Near(eye0.x, -46.5f, 0.25f) && fabsf(eye90.y - eye0.y) > 0.5f, "the gunner's eye turns with the ring");
 	Expect(b.seqLand >= 0 && b.landTime > 0.3f, "it bounces on a hard landing");
 	Expect(b.drivePerFrame > 50 && b.drivePerFrame < 60, "its wheels turn 56.5 units a second at framerate 1");
 	Drive d;
@@ -884,9 +884,127 @@ static void TestBore()
 	}
 }
 
+// What a round can strike of an open seat's rider (ExposedOf, RiderHit): the part over the hatch's rim, past the shield, through the door.
+static bool Struck(int type, int seat, V3 from, V3 to, float yaw = 0, bool* head = nullptr, float* share = nullptr)
+{
+	const Exposed* x = ExposedOf(type, seat);
+	float s = -1;
+	bool h = false;
+	const bool hit = x != nullptr && RiderHit(TypeOf(type), *x, yaw, from, to, s, h);
+	if (head)
+		*head = h;
+	if (share)
+		*share = s;
+	return hit && s >= 0 && s <= 1;
+}
+static void TestFireSize()
+{
+	Expect(HeavyCannon(TypeOf(TYPE_TANK).weapons[0]) && !HeavyCannon(TypeOf(TYPE_TANK).weapons[1]) && !HeavyCannon(TypeOf(TYPE_ARTY).weapons[0]), "the tank's cannon loads by h9_veh_tank_reload");
+	Expect(!HeavyCannon(TypeOf(TYPE_GUNSHIP).weapons[0]), "rockets do not");
+	Expect(FireSize(TypeOf(TYPE_TANK).weapons[0]) == 3 && FireSize(TypeOf(TYPE_APC).weapons[0]) == 0 && FireSize(TypeOf(TYPE_ARTY).weapons[0]) == 4 && FireSize(TypeOf(TYPE_GUNSHIP).weapons[0]) == 2, "each gun's flash");
+}
+// The seats' own guns that turn in the model
+static void TestSwivels()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	const Swivel* const c = SwivelOf(TYPE_TANK, 2);
+	const Type& ship = TypeOf(TYPE_GUNSHIP);
+	const Swivel* const left = SwivelOf(TYPE_GUNSHIP, 2);
+	const Swivel* const right = SwivelOf(TYPE_GUNSHIP, 3);
+	const Swivel* const chin = SwivelOf(TYPE_GUNSHIP, 1);
+	Expect(left && right && chin && SwivelOf(TYPE_GUNSHIP, 0) == nullptr && SwivelOf(TYPE_BUGGY, 1) == nullptr, "which seats have one");
+	auto near = [](V3 a, V3 b) { return Len(Sub(a, b)) < 0.05f; };
+	Turret rest, a;
+	Expect(near(SwivelAt(ship, *left, ship.weapons[2].muzzle, rest, 0), ship.weapons[2].muzzle) && near(SwivelDir(*left, rest, 0), Make(0, 1, 0)), "at rest the left door's gun points out");
+	a.yaw = 30;
+	Expect(near(SwivelDir(*left, a, 0), GunDir(120, 0)) && SwivelAt(ship, *left, ship.weapons[2].muzzle, a, 0).x < 0, "turned to its left it points back");
+	a.pitch = -45;
+	Expect(SwivelAt(ship, *left, ship.weapons[2].muzzle, a, 0).z < 30 && SwivelAt(ship, *right, ship.weapons[3].muzzle, a, 0).z < 30, "down is down on both sides");
+	Expect(SwivelWant(*left, ship.seats[2], GunDir(-90, 0), 0).yaw == -left->yawMost || SwivelWant(*left, ship.seats[2], GunDir(-90, 0), 0).yaw == left->yawMost, "a door's gun stops at its frame");
+	Expect(SwivelWant(*right, ship.seats[3], GunDir(-90, 5), 0).yaw == 0 && fabsf(SwivelWant(*right, ship.seats[3], GunDir(-90, 5), 0).pitch - 5) < 0.01f, "the right one's rest");
+	Turret b;
+	b.yaw = -left->yawMost;
+	Turret w;
+	w.yaw = left->yawMost;
+	SwivelStep(*left, b, w, 0.05f);
+	Expect(b.yaw > -left->yawMost && b.yaw < 0, "it swings back through its door, not through the cabin");
+	for (float yaw = -60; yaw <= 60; yaw += 20)
+		Expect(fabsf(SwivelRead(*left, (int)((yaw + 65) / 130 * 255 + 0.5f), 0).yaw - yaw) < 0.3f, "its controller's byte is its yaw");
+	if (!c)
+		return;
+	// the tank commander's: whatever the turret does, it stays where he looks
+	for (float turret = -180; turret < 180; turret += 45)
+	{
+		const Turret t = SwivelWant(*c, tank.seats[2], GunDir(70, 12), turret);
+		Expect(near(SwivelDir(*c, t, turret), GunDir(70, 12)), "the turret does not swing his aim away");
+		const V3 muzzle = SwivelAt(tank, *c, tank.weapons[2].muzzle, t, turret), eye = SwivelEye(tank, *c, turret, t);
+		const V3 out = Sub(muzzle, eye);
+		Expect(Dot(out, GunDir(70, 0)) > 40 && fabsf(Dot(out, GunDir(160, 0))) < 0.1f && near(Sub(out, Mul(GunDir(70, 12), Dot(out, GunDir(70, 12)))), Mul(GunDir(70, -78), 9.65f)), "his eye is behind the gun, in its line, over the barrel by the ring's height");
+	}
+	Expect(near(SwivelAt(tank, *c, tank.weapons[2].muzzle, rest, 0), tank.weapons[2].muzzle) && near(SwivelEye(tank, *c, 0, Turret()), tank.seats[2].eye), "at rest all is where the model has it");
+	a = Turret();
+	SwivelStep(*c, a, SwivelWant(*c, tank.seats[2], GunDir(170, 0), 0), 0.1f);
+	Expect(fabsf(a.yaw - 30) < 0.01f, "it swings at a man's pace");
+	a.yaw = 170, w.yaw = -170, w.pitch = 0;
+	SwivelStep(*c, a, w, 0.02f);
+	Expect(fabsf(a.yaw - 176) < 0.01f, "the short way round");
+	Expect(SwivelWant(*c, tank.seats[2], GunDir(0, -40), 0).pitch == -10 && SwivelWant(*c, tank.seats[2], GunDir(0, 80), 0).pitch == 60, "10 down, 60 up");
+	Expect(fabsf(SwivelRead(*c, 0, 75).pitch) < 0.5f && fabsf(SwivelRead(*c, 0, 255).pitch - 60) < 0.01f, "the pitch's byte");
+	// his body goes round with it: struck where he stands when he aims behind
+	const Exposed* x = ExposedOf(TYPE_TANK, 2);
+	bool head = false;
+	float share = 0;
+	w = Turret(), w.yaw = 180;
+	Expect(RiderHit(tank, *x, 0, Make(-58, 1000, 127), Make(-58, -1000, 127), share, head, &w) && head, "aiming behind, his head is on the ring's other side");
+}
+static void TestRiders()
+{
+	bool head = false;
+	float share = 0;
+	Expect(ExposedOf(TYPE_TANK, 0) == nullptr && ExposedOf(TYPE_TANK, 1) == nullptr && ExposedOf(TYPE_APC, 2) == nullptr, "nobody inside armour can be struck");
+#if H9_HATCH_MODELS
+	// the tank's commander: from the side, the front and high; not under the rim, not through the lid behind him
+	Expect(Struck(TYPE_TANK, 2, Make(-52, 1000, 127), Make(-52, -1000, 127), 0, &head, &share) && head && share > 0.47f && share < 0.49f, "the tank commander's head from the side");
+	Expect(Struck(TYPE_TANK, 2, Make(1000, 26, 112), Make(-1000, 26, 112), 0, &head) && !head, "his chest from ahead");
+	Expect(!Struck(TYPE_TANK, 2, Make(1000, 26, 95), Make(-1000, 26, 95)), "a round under the cupola's rim meets the turret");
+	Expect(!Struck(TYPE_TANK, 2, Make(-1000, 26, 110), Make(1000, 26, 110)), "one from behind meets the hatch's lid");
+	Expect(Struck(TYPE_TANK, 2, Make(1000, 26, 110), Make(-1100, 26, 110), 0) && !Struck(TYPE_TANK, 2, Make(1000, 26, 110), Make(-1000, 26, 110), 180), "turned about, the lid is on the other side");
+	Expect(!Struck(TYPE_TANK, 2, Make(-55, 1000, 114), Make(-55, 200, 114)), "one that ends before him does not");
+	Expect(!Struck(TYPE_TANK, 2, Make(-28, 1000, 114), Make(-28, -1000, 114)), "nor one that goes by");
+	Expect(!Struck(TYPE_TANK, 2, Make(-55, 90, 30), Make(-55, 26, 110)), "nor one from the ground beside the hull: the roof is between");
+	Expect(Struck(TYPE_TANK, 2, Make(-55, 600, 64), Make(-55, 26, 118)), "a man standing some way off reaches his head");
+	// the APC's gunner: his shield ahead, his sides open
+	Expect(!Struck(TYPE_APC, 1, Make(1000, 0, 106), Make(-1000, 0, 106)) && Struck(TYPE_APC, 1, Make(1000, 0, 118), Make(-1000, 0, 118)), "the APC gunner's shield covers all but his head and shoulders");
+	Expect(Struck(TYPE_APC, 1, Make(2, -800, 107), Make(2, 800, 107)), "from the side he can be struck");
+	// the artillery's gunner: his head and shoulders over the roof, the lid behind him
+	Expect(Struck(TYPE_ARTY, 1, Make(-57, 1000, 150), Make(-57, -1000, 150), 0, &head) && head && Struck(TYPE_ARTY, 1, Make(1000, 25, 138), Make(-1000, 25, 138)), "the artillery gunner's head and chest");
+	Expect(!Struck(TYPE_ARTY, 1, Make(1000, 25, 118), Make(-1000, 25, 118)) && !Struck(TYPE_ARTY, 1, Make(-1000, 25, 138), Make(1000, 25, 138)), "not through the roof, nor through the lid");
+	Expect(Struck(TYPE_HELI, 2, Make(20, 900, 72), Make(20, -900, 72)) && !Struck(TYPE_HELI, 2, Make(20, -900, 72), Make(20, 900, 72)), "the left door gunner is struck from the left alone");
+	Expect(Struck(TYPE_HELI, 3, Make(20, -900, 60), Make(20, 900, 60)), "the right one from the right");
+#else
+	Expect(!ExposedOf(TYPE_TANK, 2) && !ExposedOf(TYPE_APC, 1) && !ExposedOf(TYPE_ARTY, 1) && !ExposedOf(TYPE_HELI, 2), "nobody can be shot where nobody is drawn");
+#endif
+	for (int type = 1; type <= TYPE_GUNSHIP; type++)
+		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
+			if (const Exposed* x = ExposedOf(type, s))
+				Expect(RiderChest(*x).z > x->rim && RiderChest(*x).z < x->high.z, "a rider's chest is over his hatch's rim");
+	// the truck's gunner turns with his ring
+	Expect(!Struck(TYPE_TRUCK, 1, Make(1000, 0, 132), Make(-1000, 0, 132)) && Struck(TYPE_TRUCK, 1, Make(1000, -13, 132), Make(-1000, -13, 132), 90), "the truck gunner's shield is where his gun points");
+	// the doors
+	Expect(!Struck(TYPE_GUNSHIP, 2, Make(900, 10, 60), Make(-900, 10, 60)), "the gunship's door gunner: not through the nose");
+	Expect(Struck(TYPE_BUGGY, 0, Make(800, 16, 50), Make(-800, 16, 50)), "the buggy's driver from ahead");
+	for (int type = 1; type <= TYPE_GUNSHIP; type++)
+		for (int s = 0; HasRow(type) && s < TypeOf(type).nSeats; s++)
+			if (TypeOf(type).seats[s].open)
+				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");
+}
+
 int main()
 {
 	TestBore();
+	TestSwivels();
+	TestRiders();
+	TestFireSize();
 	TestPlatingDecoys();
 	TestMounts();
 	TestTable();

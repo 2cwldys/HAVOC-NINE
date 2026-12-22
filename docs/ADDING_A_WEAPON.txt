@@ -3,7 +3,7 @@ ADDING A WEAPON -- the one process for every weapon H9 adds to The Specialists
 
 H9's weapons so far: the PPSh-41 (39), the laser rifle (40), the Mech's rocket launcher (41), the red laser MG42
 (42), the smart pistol (43), the smart SMG (44), the mining laser (45), the flashlight (46), and Strategy's Sapper's Torch (47)
-and construction kit (48) and the Medic's medpack (49), which exist on h9_st_ maps alone (TS_IsStrategyTool, TS_StrategyToolsHere). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
+and construction kit (48), the Medic's medpack (49) and the sentry kit (50), which exist on h9_st_ maps alone (TS_IsStrategyTool, TS_StrategyToolsHere). Each one touches the same places, in every layer of the game. This file lists them in the order to do them,
 with the files and the names in each, and the traps the MG42 found. The folders of the last two (laserrifle\,
 mg42\, each with a README and build\ scripts) are the worked examples.
 

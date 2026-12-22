@@ -17,6 +17,7 @@
 #include "event_api.h"
 #include "ts_attachments.h" // the local laser pass's dots and range
 #include "ts_reticle.h"
+#include "h9_vehcrew.h" // H9VehCrew_AimText
 #include "h9_vgui.h" // H9Look_HideAimName
 #include "player_info.h" // g_PlayerExtraInfo, g_PlayerInfoList
 #include "com_model.h"
@@ -104,6 +105,19 @@ void TS_AimNames()
 					TSHud_DrawString(ScreenWidth / 2, ScreenHeight / 2 - 0x28, ScreenWidth, name, 0x2d, 0xc3, 0x2d);
 			}
 			g_iTSAimTarget = enemy ? 2 : 1;
+		}
+	}
+	else
+	{
+		// H9 Strategy: a man in a vehicle's seat, or who is in a vehicle of his side (h9_vehcrew.cpp)
+		char text[160];
+		bool enemy = false;
+		if (H9VehCrew_AimText((const float*)&eye, (const float*)&fwd, (tr.endpos - eye).Length(), hit != nullptr ? hit->index : 0, text, sizeof(text), &enemy))
+		{
+			const int x = V_max(0, (ScreenWidth - TSHud_StringWidth(text)) / 2);
+			TSHud_DrawString(x, ScreenHeight / 2 - 0x28, ScreenWidth, text, enemy ? 0xc3 : 0x2d, enemy ? 0x2d : 0xc3, 0x2d);
+			if (enemy)
+				g_iTSAimTarget = 2;
 		}
 	}
 	gEngfuncs.pEventAPI->EV_PopPMStates();

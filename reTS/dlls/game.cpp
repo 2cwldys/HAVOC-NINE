@@ -66,6 +66,7 @@ cvar_t h9_flashlight = {"h9_flashlight", "1", FCVAR_SERVER}; // the held flashli
 cvar_t h9_sapperstorch = {"h9_sapperstorch", "1", FCVAR_SERVER}; // Strategy's Sapper's Torch (47) is in this game library
 cvar_t h9_buildkit = {"h9_buildkit", "1", FCVAR_SERVER}; // Strategy's construction kit (48) is in this game library
 cvar_t h9_medpack = {"h9_medpack", "1", FCVAR_SERVER}; // Strategy's medpack (49) is in this game library
+cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -284,8 +285,11 @@ void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_s
 void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 void H9Attach_Init(); // h9_attach.cpp: the held weapon's attachments, the command h9_attach
+void H9SentryKit_Init(); // h9_sentrykit.cpp: Strategy's sentry kit in the hands, the command h9_sentrykit_set
 void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
 void H9Vehicle_Init(); // h9_vehicle.cpp: Strategy's vehicles, the commands h9_veh_board, _leave, _repair, _remove, _deploy, _list
+void H9TowerMan_Init(); // h9_towerman.cpp: Strategy's MG Tower, st_tower_man_hp
+void H9Para_Init(); // h9_parachute.cpp: Strategy's parachute, st_parachute, _height, _speed
 
 void GameDLLInit()
 {
@@ -296,8 +300,11 @@ void GameDLLInit()
 	H9Shielding_Init();
 	H9Gore_Init();
 	H9Attach_Init();
+	H9SentryKit_Init();
 	H9QuickThrow_Init();
 	H9Vehicle_Init();
+	H9TowerMan_Init();
+	H9Para_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);
@@ -354,6 +361,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_sapperstorch);
 	CVAR_REGISTER(&h9_buildkit);
 	CVAR_REGISTER(&h9_medpack);
+	CVAR_REGISTER(&h9_sentrykit);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_realfall);
 	CVAR_REGISTER(&h9_realfall_safe);

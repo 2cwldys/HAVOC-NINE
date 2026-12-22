@@ -1304,21 +1304,22 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_FLASHLIGHT, 0.0f, 0.0f, 0.0f, 0.0f);
   }
 
-  // Strategy's three held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit, medpack). Each
+  // Strategy's four held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit, medpack, sentrykit). Each
   // row starts as its donor's, whole: the models are the donor's with our tool on its bones, so the hands, the draw, the idle, the
   // bash and the third-person grip ("twohanded") are the donor's. Their own: name, models, no shot (no caliber, clip, fire mode,
   // sound, shell, attachment or zoom), no hold stance, no price (TS_IsNotForSale) and no slot (the owner's rule: they take no room
   // of the kit; GetSpeedBySlots does not feel them). Neither fires a round: CTSGun::PrimaryAttack plays events/h9_stwork.sc instead
   // (TS_STWORK_*), which the client draws and the plugin st_tools hands to st_build (the medpack's, st_medic). Only on a Strategy map
   // (TS_StrategyToolsHere). The medpack's donor is the Glock-18: held in one hand ("onehanded"), its draw and idle.
-  for (int k = 0; k < 3; k++)
+  // The sentry kit (h9_sentrykit.cpp) has sequences of its own and counts its kits as a stack (the blades' way: the clip is how many).
+  for (int k = 0; k < 4; k++)
   {
-    static const tsweapon_t ids[3] = {TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK};
-    static const tsweapon_t donors[3] = {TSW_MAC10, TSW_MP5K, TSW_GLOCK18};
-    static const char *const names[3] = {"Sapper's Torch", "Construction Kit", "Medpack"};
-    static const char *const vModels[3] = {"models/h9/v_sapperstorch.mdl", "models/h9/v_buildkit.mdl", "models/h9/v_medpack.mdl"};
-    static const char *const pModels[3] = {"models/h9/p_sapperstorch.mdl", "models/h9/p_buildkit.mdl", "models/h9/p_medpack.mdl"};
-    static const char *const wModels[3] = {"models/h9/w_sapperstorch.mdl", "models/h9/w_buildkit.mdl", "models/h9/w_medpack.mdl"};
+    static const tsweapon_t ids[4] = {TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK, TSW_SENTRYKIT};
+    static const tsweapon_t donors[4] = {TSW_MAC10, TSW_MP5K, TSW_GLOCK18, TSW_MP5K};
+    static const char *const names[4] = {"Sapper's Torch", "Construction Kit", "Medpack", "Sentry Kit"};
+    static const char *const vModels[4] = {"models/h9/v_sapperstorch.mdl", "models/h9/v_buildkit.mdl", "models/h9/v_medpack.mdl", "models/h9/v_sentrykit.mdl"};
+    static const char *const pModels[4] = {"models/h9/p_sapperstorch.mdl", "models/h9/p_buildkit.mdl", "models/h9/p_medpack.mdl", "models/h9/p_sentrykit.mdl"};
+    static const char *const wModels[4] = {"models/h9/w_sapperstorch.mdl", "models/h9/w_buildkit.mdl", "models/h9/w_medpack.mdl", "models/h9/w_sentrykit.mdl"};
     const tsweapon_t id = ids[k];
     s_weapon_info &t = g_weaponInfo[id];
     t = g_weaponInfo[donors[k]];
@@ -1358,8 +1359,18 @@ void compile_weapons_info()
     t.iColdCockAnimHold = -1;
     for (int b = 0; b < 29; b++)
       t.animBlockHold[b] = -1;
-    // the torch's whack is the UMP's bash (its stock forward); the kit and the medpack do not bash (0: no coldcock)
+    // the torch's whack is the UMP's bash (its stock forward); the others do not bash (0: no coldcock)
     t.iColdCockDamage = k == 0 ? TS_SAPPERSTORCH_WHACK : 0;
+    if (id == TSW_SENTRYKIT)
+    {
+      t.iStackable = 1;               // the weapon bar and the HUD show the clip as a count
+      t.iPellets = TS_SENTRYKIT_MOST; // the most one may carry
+      t.iIdleAnim = 0;
+      for (int b = 0; b < 29; b++)
+        t.animBlock[b] = -1; // the donor's numbers mean nothing in the kit's model
+      t.animBlock[0] = 0;
+      t.animBlock[2] = TS_SENTRYKIT_SEQ_DRAW;
+    }
     SetSpartaWeapon(id, 0.0f, 0.0f, 0.0f, 0.0f);
   }
 

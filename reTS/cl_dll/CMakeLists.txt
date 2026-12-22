@@ -182,6 +182,7 @@ target_sources(client PRIVATE
 	geiger.cpp
 	h9_weather.cpp
 	h9_vehdust.cpp
+	h9_vehflash.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
@@ -209,6 +210,8 @@ target_sources(client PRIVATE
 	h9_strategy_hud.cpp
 	h9_commander_view.cpp
 	h9_stfx.cpp
+	h9_vehcrew.cpp
+	h9_parachute_view.cpp
 	h9_vehicle_view.cpp
 	h9_vehicle_pred.cpp
 	h9_teamchat.cpp
@@ -424,6 +427,8 @@ target_sources(client PRIVATE
 	h9_weather.h
 	h9_vehdust.h
 	h9_vehdust_calc.h
+	h9_vehflash.h
+	h9_vehflash_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
@@ -451,6 +456,8 @@ target_sources(client PRIVATE
 	h9_strategy_calc.h
 	h9_strategy_draw.h
 	h9_commander_view.h
+	h9_vehcrew.h
+	h9_vehcrew_calc.h
 	h9_vehicle_view.h
 	../dlls/h9_vehicle_calc.h
 	../dlls/h9_vehicle_move.h
@@ -808,6 +815,32 @@ add_executable(ctxanim_test EXCLUDE_FROM_ALL
 	h9_ctxanim_table.h)
 target_include_directories(ctxanim_test PRIVATE . ../common)
 set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
+# The people in the vehicles' seats (h9_vehcrew_calc.h): every player model posed in every seat of every vehicle, the hands on the guns, the
+# feet on the floor, the arms not stretched; "pose" writes one out for a picture.
+#   cmake --build <dir> --target vehcrew_test --config Release, then run vehcrew_test <game>/models/h9/strategy <game>/models/player
+add_executable(vehcrew_test EXCLUDE_FROM_ALL
+	tests/vehcrew_test.cpp
+	h9_vehcrew_calc.h
+	h9_flashlightpose_calc.h
+	h9_ctxanim_pose.h)
+target_include_directories(vehcrew_test PRIVATE . ../common)
+set_target_properties(vehcrew_test PROPERTIES CXX_STANDARD 17)
+
+# The flash at a vehicle gun's muzzle (h9_vehflash_calc.h): its sizes, how it grows and goes, the way its flames lie.
+#   cmake --build <dir> --target vehflash_test --config Release, then run vehflash_test
+add_executable(vehflash_test EXCLUDE_FROM_ALL
+	tests/vehflash_test.cpp
+	h9_vehflash_calc.h)
+target_include_directories(vehflash_test PRIVATE .)
+set_target_properties(vehflash_test PROPERTIES CXX_STANDARD 17)
+
+# The parachute's rules and movement (pm_shared/h9_parachute.h): when it opens and closes, how it falls.
+#   cmake --build <dir> --target parachute_test --config Release, then run parachute_test
+add_executable(parachute_test EXCLUDE_FROM_ALL
+	tests/parachute_test.cpp
+	../pm_shared/h9_parachute.h)
+set_target_properties(parachute_test PROPERTIES CXX_STANDARD 17)
 
 # What wheels and tracks throw up (h9_vehdust_calc.h): the ground's kind from its texture and the weather, the colour, how much at what speed.
 #   cmake --build <dir> --target vehdust_test --config Release, then run vehdust_test

@@ -55,7 +55,8 @@ DAMAGE AND HEALTH RULES
  * A hit lands on the FACING it came from: within 45 degrees of the nose is the front, of the tail the rear, the rest the sides.
    Splash from within 30 degrees of straight above (artillery, the Lance, a roof grenade) hits the thin rear armour. A facing's
    plates take the damage until gone, then the hull. At 0 hull the vehicle is destroyed.
- * OPEN SEATS can be shot: the buggy's two seats (a round that hits a rider hurts him, not the buggy). Closed seats are safe.
+ * OPEN SEATS can be shot: the buggy's two, the truck's ring and right-hand seat, the men in the hatches of tank, APC and
+   artillery and at a helicopter's doors. You see who is there. Only what shows of him can be hit; the gun's shield covers him. Shot, he falls beside the vehicle and the seat is free. Closed seats are safe.
  * DESTROYED: an explosion of 200 damage within 300 units, everyone aboard killed (st_veh_crew_dies 1; at 0 they are put out
    beside it), and a wreck for 60 seconds. Wrecks block nothing for the cap.
  * SHELLS AND PEOPLE. Whom a tank's or artillery's shell or a rocket strikes and kills is blown apart, and three in four of those
@@ -78,7 +79,7 @@ WHAT EACH VEHICLE IS
    APC of the side, 800 from an enemy building), only while a barracks stands.
  * TANK (medium chassis). Tracked, pivots in place. Hull 2200, plates 4/2/1. Seats: driver, gunner (turret: cannon on attack,
    coaxial MG on attack2), commander (pintle MG, aimed free). The cannon is a shell on an arc: 350 damage, splash 200, one
-   shot every 3 seconds. With the gunner's seat empty the driver lays the turret and fires both. Turret turns 40 degrees a
+   shot every 5.5 seconds. With the gunner's seat empty the driver lays the turret and fires both. Turret turns 40 degrees a
    second. Crushes infantry. Needs Heavy Chassis.
  * LIGHT TANK / HEAVY TANK. The same tank vehicle with the design's own hull, plates and speed. The heavy tank needs Heavy Hull
    too and is limited to 2 per side.
@@ -143,7 +144,7 @@ weight. More armour means more weight, which means less speed.
   Heavy MG          M     1.5 t   80    60 a round                    6 a second   1.5          200   --
   Grenade launcher  S     1.0 t   60    110, splash 250               1 a second   6            30    --
   Light cannon      M     2.0 t   150   200, splash 120               every 2 s    10           40    --
-  Cannon            L     4.0 t   250   350, splash 200               every 3 s    18           30    --
+  Cannon            L     4.0 t   250   350, splash 200               every 5.5 s  18           30    --
   Missile launcher  M     2.0 t   200   400, guided                   every 5 s    25           10    Anti-Armour Rockets
   Rocket pod        M     1.5 t   150   4 x 150 salvo, splash 200     every 6 s    30 a salvo   24    --
   Artillery gun     L     5.0 t   300   300, splash 400               every 6 s    20           20    Ballistics

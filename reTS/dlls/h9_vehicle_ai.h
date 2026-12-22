@@ -279,6 +279,35 @@ bool CH9Vehicle::AiGunner()
 	return seat < 0 || !Crew(seat);
 }
 
+// How far an AI may see now (h9_ai_sight, h9_weather.sma); 0 no limit, also without that plugin.
+static float AiSight()
+{
+	static cvar_t* s_cv = NULL;
+	static float s_looked = -1;
+	if (!s_cv && (s_looked < 0 || gpGlobals->time < s_looked || gpGlobals->time > s_looked + 5))
+	{
+		s_looked = gpGlobals->time;
+		s_cv = CVAR_GET_POINTER("h9_ai_sight");
+	}
+	return s_cv ? s_cv->value : 0;
+}
+
+// The same for what it looks at: a man, or something larger.
+static float AiSightOf(CBaseEntity* e) { return SightOf(AiSight(), e->IsPlayer() || (e->pev->flags & FL_MONSTER) != 0); }
+
+// Whether a ground vehicle's smoke hides `to` from `from` (a helicopter's flares hide nothing).
+static bool SmokeHides(const Vector& from, const Vector& to)
+{
+	for (int i = 0; i < s_nVehList; i++)
+	{
+		CH9Vehicle* v = static_cast<CH9Vehicle*>((CBaseEntity*)s_vehList[i]);
+		if (v && !v->IsWreck() && v->Smoked() && v->T().drive != DRIVE_AIR &&
+			SmokeBetween(W(from), W(to), W(v->pev->origin + Vector(0, 0, v->T().height * 0.5f)), v->T().length * 0.5f + SMOKE_ROUND))
+			return true;
+	}
+	return false;
+}
+
 // Every GUN_LOOK: the best target in sight, or none.
 void CH9Vehicle::AiGunScan()
 {
@@ -327,6 +356,8 @@ void CH9Vehicle::AiGunScan()
 		else
 			continue;
 		const Vector at = (e->pev->absmin + e->pev->absmax) * 0.5f;
+		if (!SightReach(SightOf(AiSight(), kind == GUN_INFANTRY), (at - eye).Length()) || SmokeHides(eye, at))
+			continue; // the haze, or a tank's smoke, hides it from a player as well
 		TraceResult tr;
 		UTIL_TraceLine(eye, at, dont_ignore_monsters, edict(), &tr);
 		if (tr.flFraction < 1.0f && tr.pHit != e->edict())
@@ -375,6 +406,7 @@ float CH9Vehicle::PilotGunAim(float dt)
 	m_flAiErr = Max(fabsf(AngleDiff(wantYaw, m_tu.yaw)), fabsf(wantPitch - m_tu.pitch));
 	m_flAiLaid = m_flAiErr <= 5.0f ? m_flAiLaid + dt : 0;
 	m_flAiDist = (at - pivot).Length();
+	m_flAiBlur = SightBlur(AiSightOf(e), m_flAiDist);
 	return turned;
 }
 
@@ -408,21 +440,30 @@ void CH9Vehicle::PilotGunFire()
 		return;
 	}
 	CBaseEntity* e = m_hAiTarget;
-	if (!e || nw <= 0)
+	if (!e || nw <= 0 || !SightReach(AiSightOf(e), m_flAiDist)) // (it drew back into the haze since the last look)
 		return;
+	const float blur = m_flAiBlur;
 	const bool cannon = t.weapons[w[0]].kind == WPN_CANNON;
 	const int seat = TurretSeat(t, Occupied()) >= 0 ? TurretSeat(t, Occupied()) : DriverSeat(t);
 	const bool infantry = e->IsPlayer() || (e->pev->flags & FL_MONSTER);
 	if (cannon && (!infantry || nw < 2))
 	{
-		if (GunnerFires(m_flAiErr, m_flAiLaid, true, m_flAiDist))
+		if (GunnerFires(m_flAiErr, m_flAiLaid, true, m_flAiDist, blur))
+		{
+			m_flWild = blur;
 			Fire(seat, w[0], by);
+			m_flWild = 1;
+		}
 	}
 	else
 	{
 		const int mg = cannon ? w[1] : w[0];
-		if (mg >= 0 && t.weapons[mg].on == ON_GUN && GunnerFires(m_flAiErr, m_flAiLaid, false, m_flAiDist))
+		if (mg >= 0 && t.weapons[mg].on == ON_GUN && GunnerFires(m_flAiErr, m_flAiLaid, false, m_flAiDist, blur))
+		{
+			m_flWild = blur;
 			Fire(seat, mg, by);
+			m_flWild = 1;
+		}
 	}
 }
 

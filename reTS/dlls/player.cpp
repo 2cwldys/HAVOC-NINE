@@ -30,6 +30,7 @@
 #include "player.h"
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_vehicle.h" // H9: H9Vehicle_AimedAt
+#include "h9_towerman.h" // H9: H9TowerMan_UseKey
 #include "h9_smartlink.h" // H9: the smart guns' locks
 #include "race.h"
 #include "h9_rally_srv.h"
@@ -56,6 +57,7 @@
 #include "ts_player.h" // glast_headshot (TS TraceAttack hitgroup multiplier)
 #define H9UINFO_SERVER
 #include "h9_uinfo.h" // H9UInfo_Announce: this server reads the packed userinfo key _h9f
+#include "h9_parachute.h" // H9 Strategy: H9Para_PreThink
 
 // #define DUCKFIX
 
@@ -1775,6 +1777,8 @@ void CBasePlayer::PlayerUse()
 	pObject = pClosest;
 	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
 		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
+	if (!pObject && H9TowerMan_UseKey(this, (m_afButtonPressed & IN_USE) != 0, (m_afButtonReleased & IN_USE) != 0)) // ... an MG Tower's gun: a tap
+		return;
 
 	// Found an object
 	if (pObject)
@@ -2034,6 +2038,8 @@ void CBasePlayer::PreThink()
 	g_pGameRules->PlayerThink(this);
 
 	H9MechJump(this);
+	H9Veh_Spectate(this); // H9 Strategy: he watches somebody in a vehicle (h9_vehicle.cpp)
+	H9Para_PreThink(this); // H9 Strategy: the parachute (h9_parachute.cpp)
 
 	if (g_fGameOver)
 		return; // intermission or finale

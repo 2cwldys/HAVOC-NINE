@@ -1019,11 +1019,36 @@ inline float GunnerScore(float dist, int kind, bool cannon)
 
 // Whether the AI gunner fires now: laid within its tolerance (the cannon 2.5 degrees, an MG 5) for GUN_SETTLE, and the cannon not at
 // something so near that its own splash would reach it.
-inline bool GunnerFires(float err, float laidFor, bool cannon, float dist)
+inline bool GunnerFires(float err, float laidFor, bool cannon, float dist, float blur = 1)
 {
 	if (cannon && dist < GUN_CANNON_NEAR)
 		return false;
-	return err <= (cannon ? 2.5f : 5.0f) && laidFor >= GUN_SETTLE;
+	return err <= (cannon ? 2.5f : 5.0f) && laidFor >= GUN_SETTLE * blur;
+}
+
+// Haze and weather (the cvar h9_ai_sight, worked out by h9_weather.sma once a second: how far a player can make out a man now, 0 no
+// limit): nothing farther is picked or fired at, and from SIGHT_NEAR of it on the gunner is slower and wilder, twice so at the limit.
+// The same sums as h9_ai_sight.inc's H9_SightReach and H9_SightBlur, which the plugins, the soldiers and the bots go by.
+const float SIGHT_NEAR = 0.6f;
+inline bool SightReach(float sight, float dist) { return sight <= 0 || dist <= sight; }
+inline float SightBlur(float sight, float dist)
+{
+	if (sight <= 0)
+		return 1;
+	return 1 + Clamp((dist - sight * SIGHT_NEAR) / (sight * (1 - SIGHT_NEAR)), 0, 1);
+}
+
+const float SIGHT_LARGE = 1.3f; // a vehicle or a building is made out this much farther than a man
+inline float SightOf(float sight, bool man) { return sight > 0 && !man ? sight * SIGHT_LARGE : sight; }
+
+// A ground vehicle's own smoke (h9_vehicle.cpp Decoy) is a cloud about this far round its hull: a line through it shows nobody, on either
+// side, nor to who stands in it.
+const float SMOKE_ROUND = 60.0f;
+inline bool SmokeBetween(V3 from, V3 to, V3 middle, float round)
+{
+	const V3 d = Sub(to, from), m = Sub(middle, from);
+	const float len2 = Dot(d, d), u = len2 > 1e-3f ? Clamp(Dot(m, d) / len2, 0, 1) : 0;
+	return Len(Sub(m, Mul(d, u))) < round;
 }
 
 // The cannon's lift over the straight line to a target `dist` away, for a shell at `speed` under `gravity` (degrees up).

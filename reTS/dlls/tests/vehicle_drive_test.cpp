@@ -520,6 +520,13 @@ static void TestReplanAndGunner()
 	Expect(GunnerFires(2.0f, GUN_SETTLE, true, 2000) && !GunnerFires(2.0f, GUN_SETTLE * 0.5f, true, 2000), "laid and settled it fires; not before");
 	Expect(!GunnerFires(3.0f, 1.0f, true, 2000) && GunnerFires(3.0f, 1.0f, false, 2000), "the cannon wants 2.5 degrees, an MG 5");
 	Expect(!GunnerFires(0.0f, 1.0f, true, 200), "never the cannon at what its own splash would reach");
+	Expect(SmokeBetween(Make(0, 0, 0), Make(1000, 0, 0), Make(500, 150, 0), 200) && !SmokeBetween(Make(0, 0, 0), Make(1000, 0, 0), Make(500, 250, 0), 200) &&
+		!SmokeBetween(Make(0, 0, 0), Make(1000, 0, 0), Make(1300, 0, 0), 200) && SmokeBetween(Make(0, 0, 0), Make(1000, 0, 0), Make(-100, 0, 0), 200), "smoke: a line through the cloud, or an end in it");
+	Expect(!SightReach(SightOf(1790, true), 1800) && SightReach(SightOf(1790, false), 2320) && !SightReach(SightOf(1790, false), 2330) && SightOf(0, false) == 0,
+		"haze: in Rustwater's storm a man to 1790 units, a tank or a building 1.3 times as far");
+	Expect(SightReach(0, 9000) && SightReach(2000, 2000) && !SightReach(2000, 2001), "haze: no farther than a player sees; 0 no limit");
+	Expect(SightBlur(0, 9000) == 1 && SightBlur(2000, 1200) == 1 && fabsf(SightBlur(2000, 1600) - 1.5f) < 0.001f && SightBlur(2000, 2000) == 2, "haze: slower and wilder from 60 percent of the sight, twice at its end");
+	Expect(!GunnerFires(0, GUN_SETTLE * 1.5f, false, 2000, 2) && GunnerFires(0, GUN_SETTLE * 2, false, 2000, 2), "haze: he takes twice as long at the limit");
 	const float lift = GunnerLift(4500, 4500, 200);
 	Expect(lift > 0.5f && lift < 2.0f, "the cannon's shell needs a small lift at its range (a quarter of gravity)");
 	Expect(GunnerLift(0, 4500, 200) == 0 && GunnerLift(1000, 0, 200) == 0, "no lift for nothing");

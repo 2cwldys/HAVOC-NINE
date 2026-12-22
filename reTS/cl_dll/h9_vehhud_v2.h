@@ -18,6 +18,7 @@ struct Gun
 	const char* name = "";
 	int ammo = -1;      // -1: endless
 	float ready = 1.0f; // 1: it can fire
+	float left = 0;     // seconds until then, for a gun slow enough to say it (0: not said)
 	const char* key = ""; // the button: "M1", "M2", "M1+M2"
 };
 struct Veh
@@ -146,12 +147,15 @@ struct Painter
 			const Gun& g = v.gun[i];
 			const bool empty = g.ammo == 0, ready = g.ready >= 1.0f && !empty;
 			float tx = cx + kit.Keycap(cx, gy - ui.S(11), g.key, 22, cmdui::ST_NORMAL, 13) + ui.S(10);
-			if (g.ammo >= 0)
+			const bool loading = g.left > 0.05f && !empty && !ready;
+			if (loading)
+				snprintf(t, sizeof(t), "%.1f s", g.left);
+			else if (g.ammo >= 0)
 				snprintf(t, sizeof(t), "%d", g.ammo);
 			else
 				t[0] = 0;
 			const float aw = t[0] ? ui.TextW(t, cmdui::F_MONO, 26) + ui.S(12) : 0;
-			ui.Text(end, gy, t, cmdui::F_MONO, 26, empty ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_RIGHT, 0, true);
+			ui.Text(end, gy, t, cmdui::F_MONO, 26, empty ? cmdui::BAD : (loading ? cmdui::WARN : cmdui::TEXT), 255, cmdui::AL_RIGHT, 0, true);
 			ui.Text(tx, gy - ui.S(2), g.name, cmdui::F_BODY_BOLD, 21, empty ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, true, end - aw - tx);
 			ui.Rect(tx, gy + ui.S(12), end - aw - tx, fmaxf(2, ui.S(2)), cmdui::LINE, 255);
 			ui.Rect(tx, gy + ui.S(12), (end - aw - tx) * (g.ready > 1 ? 1 : g.ready), fmaxf(2, ui.S(2)), empty ? cmdui::BAD : (ready ? cmdui::GOOD : cmdui::WARN), 255);
@@ -196,11 +200,16 @@ struct Painter
 	void Sight(bool gun, float gx, float gy, bool on)
 	{
 		const float cx = ui.G().Width() / 2.0f, cy = ui.G().Height() / 2.0f, t = fmaxf(1, ui.S(1.5f)), a = ui.S(7), b = ui.S(20);
-		const cmdui::Rgb c = cmdui::TEXT;
-		ui.Rect(cx - b, cy - t / 2, b - a, t, c, 230);
-		ui.Rect(cx + a, cy - t / 2, b - a, t, c, 230);
-		ui.Rect(cx - t / 2, cy - b, t, b - a, c, 230);
-		ui.Rect(cx - t / 2, cy + a, t, b - a, c, 230);
+		for (int k = 0; k < 2; k++) // a dark edge first, for bright sand and snow
+		{
+			const float o = k ? 0.0f : fmaxf(1, ui.S(1));
+			const cmdui::Rgb c = k ? cmdui::TEXT : cmdui::BG;
+			const int al = k ? 230 : 170;
+			ui.Rect(cx - b - o, cy - t / 2 - o, b - a + 2 * o, t + 2 * o, c, al);
+			ui.Rect(cx + a - o, cy - t / 2 - o, b - a + 2 * o, t + 2 * o, c, al);
+			ui.Rect(cx - t / 2 - o, cy - b - o, t + 2 * o, b - a + 2 * o, c, al);
+			ui.Rect(cx - t / 2 - o, cy + a - o, t + 2 * o, b - a + 2 * o, c, al);
+		}
 		if (!gun)
 			return;
 		const cmdui::Rgb g = on ? cmdui::GOOD : cmdui::ORANGE;

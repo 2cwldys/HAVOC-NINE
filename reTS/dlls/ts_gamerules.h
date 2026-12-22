@@ -38,7 +38,7 @@ class CTSObjectiveManager; // dlls/ts_objectives.h (round objective managers)
 #define TS_MAX_TEAMS    4
 #define TS_TEAMNAME_LEN 32
 #define TS_TEAMMODELS    3  // models per team (the original's +0x38/+0x48/+0x58 in each team record)
-#define TS_TEAMMODEL_LEN 16
+#define TS_TEAMMODEL_LEN 32 // (the original: 16, too short for ins_proletarian_red)
 #define TS_TEAMSPOT_LEN  32 // the team's spawn spot class and its fallback (+0x68/+0x88)
 
 // R1 phase 2: CTSGameRules is a STANDALONE class — base:null, NO vtable, all methods

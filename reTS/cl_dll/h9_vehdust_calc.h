@@ -82,7 +82,7 @@ inline Rgb DustColour(int ground, const Rgb* mean)
 }
 
 // How the light where it stands dims a puff: a sprite drawn blended is not lit by the engine. light: LightAtPoint's, 0 to 255.
-inline float Lit(float light) { return Clamp(0.10f + light / 150.0f, 0.10f, 1.0f); }
+inline float Lit(float light) { return Clamp(0.24f + light / 140.0f, 0.24f, 1.0f); }
 
 const float SPEED_FROM = 60.0f, SPEED_FULL = 620.0f; // units a second
 const float PIVOT_FROM = 18.0f;                      // degrees a second, a tracked vehicle turning on its place
@@ -106,8 +106,9 @@ inline float Lift(float speed, float turn, bool tracked)
 struct Puff
 {
 	float gap = 0; // seconds to the next at this wheel
-	float scale = 0, alpha = 0, life = 0, rise = 0;
+	float scale = 0, alpha = 0, life = 0, rise = 0; // alpha: how much of the ground its middle hides at most
 };
+const float SPRITE_FULL = 0.5f; // st_smoke.spr's own opacity in its middle: 132 of 255
 
 // One puff at one rear wheel. mass: tons (a buggy 3, a tank 40). level: cl_h9_veh_dust. dist: units from the eye. own: the vehicle he sits in.
 inline bool PuffOf(int ground, float lift, float mass, int level, float dist, bool own, Puff& p)
@@ -117,9 +118,9 @@ inline bool PuffOf(int ground, float lift, float mass, int level, float dist, bo
 	const float w = sqrtf(Clamp(mass / 40.0f, 0.05f, 1.2f));
 	const float kind = ground == SNOW ? 1.1f : (ground == SAND ? 1.0f : 0.75f);
 	const float farness = Clamp((dist - 1200.0f) / 3000.0f, 0, 1);
-	p.scale = (0.35f + 0.85f * w) * (0.65f + 0.35f * lift);
-	p.alpha = (0.15f + 0.12f * w) * (0.45f + 0.55f * lift) * kind * (own ? 0.6f : 1.0f);
-	p.life = (0.7f + 0.8f * w) * (0.7f + 0.3f * lift) * (ground == SNOW ? 1.25f : 1.0f) * (1.0f - 0.5f * farness);
+	p.scale = (0.55f + 1.25f * w) * (0.65f + 0.35f * lift);
+	p.alpha = (0.24f + 0.18f * w) * (0.45f + 0.55f * lift) * kind * (own ? 0.6f : 1.0f);
+	p.life = (0.9f + 1.0f * w) * (0.7f + 0.3f * lift) * (ground == SNOW ? 1.25f : 1.0f) * (1.0f - 0.5f * farness);
 	p.rise = (ground == SNOW ? 16.0f : 24.0f) * (0.6f + 0.6f * lift);
 	p.gap = (0.17f - 0.08f * lift) * (1.0f + 2.0f * farness);
 	if (level == 1)

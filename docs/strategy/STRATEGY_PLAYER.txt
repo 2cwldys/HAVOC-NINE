@@ -128,8 +128,9 @@ the MG Tower, the sentry turret and transporter pads), each placed with a ghost,
 paid from the team pool. The pieces and numbers are in STRATEGY_BUILDINGS.txt.
 
 THE SENTRY. A Combat Engineer carries 2 sentry kits (st_sentry_carry), given again at each spawn and at an Armory, less the
-sentries he has standing. .turret shows the sentry's ghost: left click puts it down (100 credits from the pool), right click
-or R turns it 15 degrees, E puts the ghost away. The hint line under the crosshair says the cost and whether it may stand
+sentries he has standing. They are the SENTRY KIT on his weapon bar (weapon 50, beside the tools; the number is how many): take
+it in hand, or type .turret, and the turret's ghost stands before him. Left click puts it down (100 credits from the pool),
+right click or R turns it 15 degrees, another weapon puts it away. The hint line under the crosshair says the cost and whether it may stand
 there. A sentry shoots the other side's players within 1200 units (16 a round, 8 rounds a second), never a cloaked Recon,
 and blows up when its Engineer dies. Aim at it and press E:
   Repair    +100 health, once every 30 seconds. Its Engineer and any Combat Engineer of the side.

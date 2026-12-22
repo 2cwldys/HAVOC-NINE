@@ -27,6 +27,7 @@
 #include "pm_debug.h"
 #include "TS_pm_shared.h"
 #include "h9_rally.h"
+#include "h9_parachute.h" // H9 Strategy: the parachute (docs\STRATEGY.txt 8.24)
 #include <stdio.h>	// NULL
 #include <string.h> // strcpy
 #include <stdlib.h> // atoi
@@ -3180,6 +3181,52 @@ Numtouch and touchindex[] will be set if any of the physents
 were contacted during the move.
 =============
 */
+// H9 Strategy: whether he hangs under his parachute this command: the server lets him (the physinfo key), he is in the air and holds space
+bool g_h9ParaMay = false, g_h9ParaOpen = false; // client.dll: his own, for the hint and the spread
+
+static bool H9ParaNow(const physent_t* pLadder)
+{
+	const int key = atoi(pmove->PM_Info_ValueForKey(pmove->physinfo, h9para::kKey));
+	const bool can = key != 0 && 0 == pmove->dead && pmove->movetype == MOVETYPE_WALK && pmove->onground == -1 && pmove->waterlevel < 1 && !pLadder;
+	const bool open = can && h9para::IsOpen(key, (pmove->cmd.buttons & IN_JUMP) != 0);
+	if (0 != pmove->runfuncs)
+	{
+		g_h9ParaMay = can;
+		g_h9ParaOpen = open;
+	}
+	return open;
+}
+
+static void H9ParaMove()
+{
+	const int key = atoi(pmove->PM_Info_ValueForKey(pmove->physinfo, h9para::kKey));
+	pmove->forward[2] = 0;
+	pmove->right[2] = 0;
+	VectorNormalize(pmove->forward);
+	VectorNormalize(pmove->right);
+	float wish[2];
+	const float full = pmove->maxspeed > 1.0f ? pmove->maxspeed : 1.0f;
+	for (int i = 0; i < 2; i++)
+		wish[i] = (pmove->forward[i] * pmove->cmd.forwardmove + pmove->right[i] * pmove->cmd.sidemove) / full;
+	const float size = sqrt(wish[0] * wish[0] + wish[1] * wish[1]);
+	if (size > 1.0f)
+		wish[0] /= size, wish[1] /= size;
+	float vel[3] = {pmove->velocity[0], pmove->velocity[1], pmove->velocity[2]};
+	h9para::ParaMove(vel, wish, (float)key, pmove->movevars->gravity, pmove->frametime);
+	for (int i = 0; i < 3; i++)
+		pmove->velocity[i] = vel[i];
+	VectorAdd(pmove->velocity, pmove->basevelocity, pmove->velocity);
+	PM_CheckVelocity();
+	PM_FlyMove();
+	VectorSubtract(pmove->velocity, pmove->basevelocity, pmove->velocity);
+	PM_CheckVelocity();
+	PM_CatagorizePosition();
+	PM_CheckWater();
+	if (pmove->onground != -1)
+		pmove->velocity[2] = 0;
+	PM_CheckFalling();
+}
+
 void PM_PlayerMove(qboolean server)
 {
 	physent_t* pLadder = NULL;
@@ -3278,6 +3325,10 @@ void PM_PlayerMove(qboolean server)
 
 	PM_UpdateStepSound();
 
+	const bool para = H9ParaNow(pLadder);
+	if (para)
+		pmove->cmd.buttons &= ~IN_JUMP; // space holds the parachute open: no wall scramble, no jump
+
 	TSHandle(); // TS stunt prediction (dive/prone hull + low view + launch velocity)
 
 	PM_Duck();
@@ -3343,6 +3394,12 @@ void PM_PlayerMove(qboolean server)
 		break;
 
 	case MOVETYPE_WALK:
+		if (para)
+		{
+			H9ParaMove();
+			PM_PlayWaterSounds();
+			break;
+		}
 		if (!PM_InWater())
 		{
 			PM_AddCorrectGravity();

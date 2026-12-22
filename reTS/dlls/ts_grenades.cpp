@@ -15,6 +15,7 @@
 #include "player.h"
 #include "ts_weapons.h"
 #include "h9_gore.h"
+#include "h9_vehicle.h" // H9Veh_RiderTrace, H9Veh_BlastShare
 #include "ts_utils.h"   // RemoveEntityFromSlowedArray (the pre-remove scrub)
 #include "ts_player.h" // KungFu() — the thrown-katana pickup gate (CTSKnife::Use)
 #include "ts_physicobject.h"
@@ -272,6 +273,15 @@ void TSExplosion(Vector &origin, entvars_t *pevInflictor, entvars_t *pevAttacker
 				dmg = flDamage - (dist - flInner) * falloff;
 				if (dmg < 0.0f)
 					dmg = 0.0f;
+			}
+
+			// H9: who sits in a vehicle's open seat, behind nothing but his vehicle: a share of it (a hatch covers half of him)
+			if (H9Veh_Rides(pEntity))
+			{
+				dmg *= H9Veh_BlastShare(pEntity, tr);
+				if (dmg > 0.0f)
+					pEntity->TakeDamage(pevInflictor, pevAttacker, dmg, bitsDamageType);
+				continue;
 			}
 
 			if (tr.flFraction == 1.0f || tr.pHit == pEntity->edict())

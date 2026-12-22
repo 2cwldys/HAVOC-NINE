@@ -34,6 +34,7 @@
 #include "h9_gore.h"
 #include "ts_shared.h"   // GetBulletVelocityMult (the slow-motion bullet math, original TS_shared.cpp)
 #include "game.h"        // g_flWeaponCheat (sv_cheats as the map started)
+#include "h9_vehicle.h" // H9Veh_RiderTrace, H9Veh_BlastShare
 #include "ts_gamerules.h" // TSGameRules->m_iSrvRealBullet (Think's step interval)
 
 CBulletManager g_BulletManager; // the original embeds this in CTSGameRules (+0x1864); one instance.
@@ -82,6 +83,7 @@ void UTIL_TraceLine_Expanded(const Vector &vecStart, const Vector &vecEnd,
 		}
 	}
 	UTIL_TraceLine(vecStart, vecEnd, igmon, pentIgnore, ptr);
+	H9Veh_RiderTrace(vecStart, vecEnd, pentIgnore, ptr); // H9: a gunner in a vehicle's open seat
 	for (int i = 1; i <= gpGlobals->maxClients && i <= MAX_PLAYERS; i++)
 	{
 		CBaseEntity *p = UTIL_PlayerByIndex(i);

@@ -2056,12 +2056,15 @@ void V_CalcSpectatorRefdef(struct ref_params_s* pparams)
 		gHUD.m_Spectator.m_iDrawCycle = 0;
 	}
 
+	// H9 Strategy: his target sits in a vehicle and is hidden: the camera is the vehicle's (h9_vehicle_view.cpp), and there is no gun in the hand
+	const bool h9Vehicle = pparams->nextView == 0 && 0 == pparams->spectator && (g_iUser1 == OBS_CHASE_LOCKED || g_iUser1 == OBS_CHASE_FREE || g_iUser1 == OBS_IN_EYE) && H9Veh_SpectatorCamera(pparams);
+
 	// The eyes: the target's gun as the view model (0x10069843..0x10069b0c). Its model is found again
 	// when his weapon model changes; then its v_ model, the frame and colormap cleared, the angles from
 	// the view with the punch (V_CalcGunAngle), the origin the view's, shaken at 0.9, with the bob's
 	// offset, 1 lower. client.dll's bob terms here read a value it never sets (0x10191dac), so they add
 	// nothing and are left out.
-	if (g_iUser1 == OBS_IN_EYE && ent != nullptr && g_iUser2 != 0 && gunModel != nullptr)
+	if (!h9Vehicle && g_iUser1 == OBS_IN_EYE && ent != nullptr && g_iUser2 != 0 && gunModel != nullptr)
 	{
 		if (lastWeaponModelIndex != ent->curstate.weaponmodel)
 		{

@@ -3508,3 +3508,13 @@ before with the DLL that was installed and after with this one, h9_newrenderer 1
 sprite was 8 of 255 darker than beside it, with a straight edge (79 67 62 beside, 71 59 54 inside); after, it is the same as with the old
 renderer to a tenth (81 69 64, the sprite's own black is not quite black). The same for the glow, the puffs of smoke, blood, beams and
 beam rings; the tank's cannon and pintle MG in snow, a blast in a sandstorm: no edge. h9_r_studio_lodpx was 0 throughout.
+
+### 2026-12-22 -- engine-h9-farcull.patch: no dark square round a glowing skin against the sky (#29, second part)
+
+What changed (#100, ref/gl/gl_fbo.c): `GL_ComposeGlow` puts the blurred halo of glowing skins over the scene with the alpha channel closed.
+The blur's own alpha lay in a wide square round every pair of glowing eyes, and the last pass of h9_newrenderer 1 took the sky in it for
+the world's. Regenerated with `chain regen 100 --from`; every link applies plain; ref_gl.dll built from the chain's tree, the submodule
+untouched.
+
+Seen in the game (2026-12-22): ts_lobby and alexandria_msr_b5, h9_newrenderer 1, a soldier with glowing eyes before a wall, glass and
+water: the halo shows, no square. The view against Rustwater's sky was covered by a window in that run and is taken again.

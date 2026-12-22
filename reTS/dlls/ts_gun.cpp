@@ -19,6 +19,7 @@
 #include "ts_gamerules.h" // VictimKatanaHold/VictimKnifeHold (the melee block gates)
 #include "ts_powerup.h"   // CTSPowerUp::CreatePowerUp (a dead player's grenades)
 #include "ts_mechrocket.h" // TSMechRocketLaunch, TSMechRocketNoDrop
+bool H9SentryKit_Think(CTSGun *gun); // h9_sentrykit.cpp
 #endif
 #include "ts_worldgun.h" // CTSWorldGun::CreateWeapon / CTSAmmoPack::CreateAmmoPack (drop side)
 #include "ts_shared.h"   // FixedSlowMul (DropKickback)
@@ -48,6 +49,7 @@
 
 #include "ts_gun.h" // the CTSGun class (extracted so the client prediction harness can instantiate it)
 #include "h9_gore.h"
+#include "h9_parachute.h" // H9 Strategy: a gun fired under a parachute (both libraries have H9Para_Spread)
 #ifdef CLIENT_DLL
 #include "../cl_dll/ts_recoil.h" // TS_TriggerViewShake and TS_AddViewRecoil (client only)
 extern bool g_runfuncs;          // cl_dll/hl/hl_weapons.cpp: this run of the command is its first
@@ -214,13 +216,13 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
 // [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
 // [46] the held flashlight after it: a light, not a weapon.
-// [47] the Sapper's Torch, [48] the construction kit and [49] the medpack, Strategy's tools, after it: a player is never handed one in
+// [47] the Sapper's Torch, [48] the construction kit, [49] the medpack and [50] the sentry kit, Strategy's tools, after it: a player is never handed one in
 // place of a gun.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
@@ -617,7 +619,7 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW};
 // [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k),
 // [49] medpack draw = seq 2 "draw" of its donor's (v_glock18).
 // [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
@@ -922,6 +924,11 @@ void CTSGun::SecondaryAttack()
 			ColdCock();
 		else if (m_weaponType == TSW_MEDPACK)
 			MedpackUse(true);
+		else if (m_weaponType == TSW_SENTRYKIT)
+		{
+			SentryKitThink();
+			m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.1f; // the plugin st_build turns the ghost
+		}
 		else
 			m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + 0.3f;
 		return;
@@ -1134,6 +1141,11 @@ void CTSGun::PrimaryAttack()
 	{
 		if (m_weaponType == TSW_MEDPACK)
 			MedpackUse(false); // the medpack: a heal of the teammate pointed at, once a press
+		else if (m_weaponType == TSW_SENTRYKIT)
+		{
+			SentryKitThink();
+			m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + 0.1f; // the plugin st_build places the turret (h9_sentrykit.cpp)
+		}
 		else
 			StrategyToolUse();
 		return;
@@ -1289,6 +1301,7 @@ void CTSGun::StandardFire(const s_weapon_info *wi)
 	const bool mg42Loose = m_weaponType == TSW_MG42 && !m_bHoldPosition && !(m_pPlayer->pev->flags & FL_FAKECLIENT);
 	const float mountScale = MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_KICK : 1.0f;
 	flSpread *= MG42Mounted() ? MG42_MOUNTED_SCALE : mg42Loose ? MG42_UNMOUNTED_SPREAD : 1.0f;
+	flSpread *= H9Para_Spread(m_pPlayer);
 
 	m_iClip--;
 	// @0x824a4 StandardFire: a single that HAS an akimbo variant mirrors its shot into the parked akimbo —
@@ -2604,6 +2617,7 @@ bool CTSGun::AkimboFire(const s_weapon_info *wi)
 	const bool akSilenced = (it.attach & 1) != 0 && (wi->attachBuiltin & 1) == 0;
 	if (wi->bUsesSpread)
 		ScaleSpread(flSpread, (nSides == 2) ? wi->flRecoil * 2.0f : wi->flRecoil, akSilenced);
+	flSpread *= H9Para_Spread(m_pPlayer);
 	// @0x72c9c: the silencer damage penalty (x0.775)
 	const float akDamage = akSilenced ? wi->flDamage * 0.775f : wi->flDamage;
 
@@ -3155,6 +3169,8 @@ void CTSGun::WeaponIdle()
 		Reload(); // the shell-by-shell continuation (-> ShotgunReload)
 		return;
 	}
+	if (m_weaponType == TSW_SENTRYKIT && SentryKitThink())
+		return;
 	if (m_weaponType == TSW_FLASHLIGHT || TS_IsStrategyTool(m_weaponType))
 	{
 		// H9: the held flashlight has no clip to reload: after a smack or a click, back to its idle (a loop of its own); nor have
@@ -3467,6 +3483,17 @@ void CTSGun::MedpackUse(bool self)
 	}
 	PLAYBACK_EVENT_FULL(0, ENT(m_pPlayer->pev), s_usStWork, 0.0f, at, m_pPlayer->pev->v_angle, 0.0f, 0.0f, patient,
 		TS_STWORK_MEDPACK, patient ? 1 : 0, self ? 1 : 0);
+#endif
+}
+
+// H9: the sentry kit after a turret was placed (h9_sentrykit.cpp plays the placing). When that sequence has ended the next kit is
+// drawn, or, when it was the last one, the weapon he held before. True while the sequence runs or when the weapon changed: no idle then.
+bool CTSGun::SentryKitThink()
+{
+#ifndef CLIENT_DLL
+	return H9SentryKit_Think(this);
+#else
+	return false;
 #endif
 }
 

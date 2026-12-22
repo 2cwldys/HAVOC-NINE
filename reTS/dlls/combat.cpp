@@ -30,6 +30,7 @@
 #include "weapons.h"
 #include "func_break.h"
 #include "h9_gore.h"
+#include "h9_vehicle.h" // H9Veh_RiderTrace, H9Veh_BlastShare
 
 extern Vector VecBModelOrigin(entvars_t* pevBModel);
 
@@ -1077,6 +1078,15 @@ void RadiusDamage(Vector vecSrc, entvars_t* pevInflictor, entvars_t* pevAttacker
 
 			UTIL_TraceLine(vecSrc, vecSpot, dont_ignore_monsters, ENT(pevInflictor), &tr);
 
+			// H9: who sits in a vehicle's open seat, behind nothing but his vehicle: a share of it (a hatch covers half of him)
+			if (H9Veh_Rides(pEntity))
+			{
+				const float dmg = (flDamage - (vecSrc - vecSpot).Length() * falloff) * H9Veh_BlastShare(pEntity, tr);
+				if (dmg > 0)
+					pEntity->TakeDamage(pevInflictor, pevAttacker, dmg, bitsDamageType);
+				continue;
+			}
+
 			if (tr.flFraction == 1.0 || tr.pHit == pEntity->edict())
 			{ // the explosion can 'see' this entity, so hurt them!
 				if (0 != tr.fStartSolid)
@@ -1401,6 +1411,7 @@ void CBaseEntity::FireBullets(unsigned int cShots, Vector vecSrc, Vector vecDirS
 
 		vecEnd = vecSrc + vecDir * flDistance;
 		UTIL_TraceLine(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev) /*pentIgnore*/, &tr);
+		H9Veh_RiderTrace(vecSrc, vecEnd, ENT(pev), &tr); // H9: a gunner in a vehicle's open seat
 
 		if (iTracerFreq != 0 && (tracerCount++ % iTracerFreq) == 0)
 		{
@@ -1536,6 +1547,7 @@ Vector CBaseEntity::FireBulletsPlayer(unsigned int cShots, Vector vecSrc, Vector
 
 		vecEnd = vecSrc + vecDir * flDistance;
 		UTIL_TraceLine(vecSrc, vecEnd, dont_ignore_monsters, ENT(pev) /*pentIgnore*/, &tr);
+		H9Veh_RiderTrace(vecSrc, vecEnd, ENT(pev), &tr); // H9: a gunner in a vehicle's open seat
 
 		// do damage, paint decals
 		if (tr.flFraction != 1.0)

@@ -81,6 +81,7 @@ static const char* const s_fireSound[] = {
 	/*47*/ nullptr,                   // nor Strategy's Sapper's Torch (its work sound is events/h9_stwork.sc's)
 	/*48*/ nullptr,                   // nor its construction kit
 	/*49*/ nullptr,                   // nor its medpack (its sounds are events/h9_stwork.sc's)
+	/*50*/ nullptr,                   // nor its sentry kit
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -113,6 +114,7 @@ static const char* const s_fireSilSound[] = {
 	/*47*/ nullptr, // nor the Sapper's Torch
 	/*48*/ nullptr, // nor the construction kit
 	/*49*/ nullptr, // nor the medpack
+	/*50*/ nullptr, // nor the sentry kit
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small

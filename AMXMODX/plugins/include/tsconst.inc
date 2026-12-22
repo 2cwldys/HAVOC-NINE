@@ -17,7 +17,7 @@
 #endif
 #define _tsconst_included
 
-#define TSMAX_WEAPONS 56	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-49 + kung fu stats (50) + 5 custom weapon slots (51-55)
+#define TSMAX_WEAPONS 57	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-50 + kung fu stats (51) + 5 custom weapon slots (52-56)
 
 #define TSPWUP_NONE			0
 #define TSPWUP_RANDOM			0
@@ -112,6 +112,7 @@ enum {
   TSW_SAPPERSTORCH,// 47: Strategy's Sapper's Torch, the build tool (H9's reTS only, only on h9_st_ maps, not in the buy menu)
   TSW_BUILDKIT,  // 48: Strategy's construction kit, the build menu (H9's reTS only, only on h9_st_ maps, not in the buy menu)
   TSW_MEDPACK,   // 49: Strategy's medpack, the Medic's heal (H9's reTS only, only on h9_st_ maps, not in the buy menu; st_medic)
+  TSW_SENTRYKIT, // 50: Strategy's sentry kit in the hands (H9's reTS only, only on h9_st_ maps, not in the buy menu; st_sentry)
 };
 
 /* The Specialists 3.0 names for ids the list above names after older weapons. */
@@ -165,6 +166,7 @@ valid tsweaponid in TS_GiveWeapon
 47: "Sapper's Torch" (H9's reTS only, only on a Strategy map: h9_st_)
 48: "Construction Kit" (H9's reTS only, only on a Strategy map: h9_st_)
 49: "Medpack" (H9's reTS only, only on a Strategy map: h9_st_)
+50: "Sentry Kit" (H9's reTS only, only on a Strategy map: h9_st_)
 
 valid pwuptype in TS_GivePwUp
 

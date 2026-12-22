@@ -26,6 +26,8 @@
 #include "h9_npcgait.h" // H9NpcGait_NoteEntity (cl_h9_npc_gait)
 #include "ms/ms_charsel.h" // MSCharSel_CreateEntities (the character screen's figures)
 #include "ts_attachments.h" // TS_Spots_NoteEntity (the flashlight cones)
+#include "h9_parachute_view.h" // H9Para_CreateEntities
+#include "h9_vehcrew.h" // H9VehCrew_CreateEntities (the people in Strategy's vehicles)
 #include "h9_vehicle_view.h" // H9Veh_NoteEntity (a Strategy vehicle's exhaust and dust)
 
 #include "particleman.h"
@@ -107,6 +109,8 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 		extern bool TS_PlayerSpectating(int idx);
 		extern void TSHud_PlayerSeen(int index);
 		if (TS_PlayerSpectating(ent->index))
+			return 0;
+		if (H9VehCrew_AtTower(ent->index) != 0) // H9 Strategy: he stands at an MG Tower's gun, drawn there with his hands on it
 			return 0;
 		TSHud_PlayerSeen(ent->index);
 		extern void TS_AttachPlayerAdded(int index);
@@ -454,6 +458,8 @@ void DLLEXPORT HUD_CreateEntities()
 
 	// H9 adventure: the Sandevistan's afterimages of the players the server says run it (h9_implantfx.cpp, MSImpGhost)
 	H9ImplantFx_CreateEntities();
+	H9Para_CreateEntities(); // H9 Strategy: the parachutes over those who hang under one (h9_parachute_view.cpp)
+	H9VehCrew_CreateEntities(); // H9 Strategy: the people in the vehicles' seats (h9_vehcrew.cpp, cl_h9_veh_crew)
 	H9Medpack_CreateEntities(); // H9 Strategy: the medpack's heal beams and motes (h9_medpack_fx.cpp)
 
 	GetClientVoiceMgr()->CreateEntities();

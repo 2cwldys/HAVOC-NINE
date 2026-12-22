@@ -14,6 +14,8 @@
  *                                                              pass within 20 units of the body
  *   a finished building, a node                                a tap of E
  *   a frame, or one of the side's damaged buildings            a tap of E (holding E builds and repairs, as before)
+ *   the side's finished MG tower                               a tap of E is the game's (it takes the gun); holding E opens it, or
+ *                                                              repairs a damaged one
  *   a vehicle, the command truck                               holding E for st_menu_hold seconds (a tap boards it, or opens the
  *                                                              commander's view at the truck, as before: the press is held back
  *                                                              until it is known to be a tap, then given to the game); a press
@@ -1223,6 +1225,12 @@ own_action(id, const action[], ent)
 		g_page[id] = 0;
 		return;
 	}
+	if (equal(action, "towergun"))
+	{
+		ctx_close(id, CTXC_DONE);
+		client_print(id, print_center, "Tap E on the tower: you take its gun. Tap E again to get down.");
+		return;
+	}
 	if (equal(action, "window"))
 	{
 		ctx_close(id, CTXC_DONE);
@@ -1854,6 +1862,10 @@ public st_menu_ctx(id, ent, kind)
 			}
 		}
 	}
+	if (kind == ST_CTX_BUILDING && tower_gun(ent))
+	{
+		add_row(g_self, STM_ON, "Take the gun", "tap E", "", "towergun", -1);
+	}
 	if (kind == ST_CTX_TRUCK || kind == ST_CTX_BUILDING)
 	{
 		add_row(g_self, STM_ON, "Strategy menu", "M", "", "window", -1);
@@ -2023,6 +2035,15 @@ aim_target(id, &ent, &place)
 				return 0;   // a wreck
 			}
 			return (side >= 1 && e == st_truck_ent(side)) ? ST_CTX_TRUCK : ST_CTX_VEHICLE;
+		}
+		if (equal(cls, "h9_tower_man"))   // the man at an MG Tower's gun: the tower's
+		{
+			e = pev(e, pev_owner);
+			if (!pev_valid(e))
+			{
+				return 0;
+			}
+			pev(e, pev_classname, cls, charsmax(cls));
 		}
 		if ((equal(cls, "st_building") || equal(cls, "turret")) && pev(e, pev_team) == side)
 		{
@@ -2241,6 +2262,31 @@ bool:withheld_kind(kind)
 	return kind == ST_CTX_VEHICLE || kind == ST_CTX_TRUCK || kind == ST_CTX_ZONE;
 }
 
+/// Whether this is a finished MG Tower with a man at its gun (mp.dll's h9_tower_man): a tap of E takes the gun, a hold is the menu's, or the
+/// repair's while the tower is damaged (st_build's mark in its pev fuser3).
+bool:tower_gun(ent)
+{
+	if (!pev_valid(ent) || pev(ent, pev_iuser1) != ST_KIND_TOWER || pev(ent, pev_iuser2) != ST_BSTATE_DONE || !get_cvar_num("st_tower_man"))
+	{
+		return false;
+	}
+	new m = g_maxplayers;
+	while ((m = engfunc(EngFunc_FindEntityByString, m, "classname", "h9_tower_man")) > 0)
+	{
+		if (pev(m, pev_owner) == ent)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Whether he stands at a tower's gun himself: the use key is the game's (it gets him down).
+bool:at_tower_gun(id)
+{
+	return pev(id, pev_movetype) == MOVETYPE_NONE && pev(id, pev_solid) == SOLID_NOT;
+}
+
 /// Whether a tap of E opens the menu (holding it is the game's: building, repairing).
 bool:tap_kind(kind)
 {
@@ -2267,7 +2313,7 @@ public fw_cmdstart(id, uc, seed)
 	new Float:now = get_gametime();
 
 	// in a seat, in the command view, dead, or a game without the menu: the use key is the game's
-	if (!g_ctx_ok[id] || !is_user_alive(id) || pev(id, pev_owner) > 0 || st_in_command_view(id))
+	if (!g_ctx_ok[id] || !is_user_alive(id) || pev(id, pev_owner) > 0 || at_tower_gun(id) || st_in_command_view(id))
 	{
 		g_withheld[id] = false;
 		g_press_at[id] = 0.0;
@@ -2292,7 +2338,7 @@ public fw_cmdstart(id, uc, seed)
 				g_press_ent[id] = ent;
 				g_press_kind[id] = kind;
 				g_press_place[id] = place;
-				g_withheld[id] = withheld_kind(kind);
+				g_withheld[id] = withheld_kind(kind) || (kind == ST_CTX_BUILDING && tower_gun(ent));
 			}
 		}
 	}
@@ -2302,6 +2348,17 @@ public fw_cmdstart(id, uc, seed)
 		// held long enough on a vehicle, the truck or open ground (or a teammate, a unit): its menu
 		if ((g_withheld[id] || any_press_kind(g_press_kind[id])) && now - g_press_at[id] >= get_pcvar_float(g_cv_hold))
 		{
+			new Float:hurt = 0.0;
+			if (g_press_kind[id] == ST_CTX_BUILDING && pev_valid(g_press_ent[id]))
+			{
+				pev(g_press_ent[id], pev_fuser3, hurt);
+			}
+			if (hurt > 0.0)
+			{
+				g_withheld[id] = false;   // held on a damaged tower: the repair's, from here on
+				g_press_at[id] = 0.0;
+				return FMRES_IGNORED;
+			}
 			g_press_done[id] = true;
 			ctx_open(id, g_press_kind[id], g_press_ent[id], g_press_place[id]);
 		}

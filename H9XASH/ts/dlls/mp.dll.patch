@@ -1737,3 +1737,16 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    buildings shoot as they aim (1ec5a065). Tests: vehicle_test, heli_test, gore_test, all passed.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 2B392B5D0F46F0A60FEA1B13456C299954186D8BFEB02ED9974A510A3DE3E62F, client.dll SHA256 69FBD675195B55BD56F1D2B66D0A8BE8BE8CA16BEB9192A9FB111814CBDDD802.
+
+154. The crew told to the clients, guns of their own at seats, the man at the MG tower, the parachute, the cannon's reload, the AI
+   gunners' haze limit, the held sentry kit (2026-12-22; docs\STRATEGY.txt 5, 6.3, 8; with client.dll item 364; branch strategy-mode)
+   h9_vehicle.cpp / h9_vehicle_calc.h: SendCrew (H9VehCrew; an AI wears the side's default model), SendFire (H9VehFire), Swivel (the
+   tank commander's and the door gunners' own aim), h9_veh_tank_reload (5.5 s, was 3), a rider hit in an open seat or a hatch
+   (ExposedOf, RiderHit; h9_veh_hatch_open), bodies beside a wreck (h9_veh_crew_bodies), pev movedir: a gunner a bot can aim at,
+   H9Veh_Spectate. h9_vehicle_ai.h / h9_vehicle_drive.h: the AI at a gun sees no farther than h9_ai_sight and not through a vehicle's
+   smoke. h9_towerman.cpp: the soldier at an MG tower's gun, or a player, taken
+   and left with a tap of E (st_tower_man_hp; H9TowerMan_UseKey). h9_parachute.cpp: st_parachute, _height,
+   _speed. h9_sentrykit.cpp: weapon 50, set by st_build and st_tools (h9_sentrykit_set). A team's model name may have 31 letters
+   (was 15). Tests: vehicle_test, vehicle_drive_test, vehcrew_test, vehflash_test, parachute_test.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 BE17F59D4C1D8C84EE3B8355BE8AD9B7FF2FCE7730CB98660F51BEEEDA228FC2, client.dll SHA256 AA1F8A3F3F083B67AAD65D4FA1C0E8B20422FDECBB3B57902B4776590E350B5E.

@@ -21,6 +21,7 @@
 #include "race.h" // H9: RaceLinkUserMessages
 #include "h9_rally_srv.h" // H9: H9RallyLinkUserMessages
 #include "h9_vehicle.h" // H9: H9Vehicle_Messages
+#include "h9_parachute.h" // H9: H9Para_Messages
 #include "h9_factions.h"
 #include "h9_shielding.h"
 #include "h9_smartlink.h"
@@ -139,6 +140,7 @@ void LinkUserMessages()
 	H9Gore_Messages(); // H9Gore
 	H9QuickThrow_Messages(); // H9QThrow
 	H9Smart_Messages(); // TSSmart (the smart guns' bent shots, h9_smartlink.cpp)
+	H9Para_Messages(); // H9Para (Strategy's parachute: who hangs under one; h9_parachute.cpp)
 	H9Vehicle_Messages(); // H9Veh, H9VehHud (Strategy's vehicles: the seat a player has, the crew's HUD; h9_vehicle.cpp)
 }
 

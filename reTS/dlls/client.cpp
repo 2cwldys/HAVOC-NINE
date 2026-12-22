@@ -65,6 +65,7 @@ int gmsgTSPlayerInfo = 0;
 #include "pm_shared.h"
 #include "UserMessages.h"
 #include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
+#include "h9_towerman.h" // H9TowerMan_Frame
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
 
@@ -1074,6 +1075,7 @@ void StartFrame()
 	H9ShipTrip_Frame();
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
+	H9TowerMan_Frame(); // H9 Strategy: the men at the MG Towers' guns (h9_towerman.cpp)
 	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
 		g_pGameRules->Think();

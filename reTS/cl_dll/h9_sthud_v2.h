@@ -114,7 +114,7 @@ inline bool ParseShield(const void* buf, int size, Shield& s)
 }
 inline void ShieldCell(const Shield& s, int type, Bar::Cell& c)
 {
-	c.type = type, c.name = "Combat Shielding", c.icon = "defend", c.on = s.on, c.dim = s.blocked;
+	c.type = type, c.name = "Combat Shield", c.icon = "defend", c.on = s.on, c.dim = s.blocked;
 	c.clip = s.left, c.full = s.most;
 	c.say = s.busy ? "..." : (s.on ? "ON" : "OFF");
 }

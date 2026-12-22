@@ -5,6 +5,8 @@
 #pragma once
 
 void H9VehDust_Init(); // cl_h9_veh_dust
+// The smoke a gun drives out of its muzzle: `count` puffs along dir and, with a muzzle brake, to both sides, growing to `size` (a scale).
+void H9VehDust_Muzzle(const float* at, const float* dir, int count, float size, bool brake);
 
 struct H9VehWheel
 {
