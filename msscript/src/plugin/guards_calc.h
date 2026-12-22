@@ -307,7 +307,7 @@ struct msguardaim_t
 static inline msguardaim_t MSGuard_AimSkill(int Skill)
 {
 	static const msguardaim_t s_Skill[3] = {
-		{35, 8, 0.6f, 1.0f, 3.0f, 3, 0.6f},
+		{43, 14, 0.5f, 0.9f, 2.5f, 3, 0.75f},
 		{50, 20, 0.3f, 0.6f, 1.5f, 5, 0.8f},
 		{-1, -1, 0, 0, 0, 0, 1.0f},
 	};
@@ -342,13 +342,13 @@ static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 {
 	msguardaim_t E = MSGuard_AimSkill(1), As = MSGuard_AimSkill(3);
 	Check(MSGuard_AimPercent(As, 100, 0, false, false, 0, 9) == 60 && MSGuard_AimPercent(As, 1600, 400, true, true, 0, 9) == 60, "guard aim: skill 3 hits 60 of 100 whatever happens");
-	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) - 35) < 0.01f && fabs(MSGuard_AimPercent(E, 1600, 100, false, false, 5, 0) - 8) < 0.01f, "guard aim: 35 near, 8 far");
-	Check(fabs(MSGuard_AimPercent(E, 200, 300, false, false, 5, 0) - 21) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 300, true, false, 5, 0) - 17.5f) < 0.01f, "guard aim: a runner x0.6, one in the air x0.5");
+	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) - 43) < 0.01f && fabs(MSGuard_AimPercent(E, 1600, 100, false, false, 5, 0) - 14) < 0.01f, "guard aim: 43 near, 14 far");
+	Check(fabs(MSGuard_AimPercent(E, 200, 300, false, false, 5, 0) - 25.8f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 300, true, false, 5, 0) - 21.5f) < 0.01f, "guard aim: a runner x0.6, one in the air x0.5");
 	Check(MSGuard_AimPercent(E, 800, 0, false, false, 5, 0) > MSGuard_AimPercent(E, 800, 100, false, false, 5, 0) &&
 			  MSGuard_AimPercent(E, 800, 0, false, true, 5, 0) < MSGuard_AimPercent(E, 800, 0, false, false, 5, 0), "guard aim: better at one who stands still, worse at one who crouches");
-	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 0, 0) - 17.5f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 100, false, false, 3, 0) - 35) < 0.01f, "guard aim: half as good at first, its best after 3 s");
+	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 0, 0) - 21.5f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 100, false, false, 3, 0) - 43) < 0.01f, "guard aim: half as good at first, its best after 2.5 s");
 	Check(MSGuard_AimPercent(E, 200, 100, false, false, 5, 2) == MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) &&
-			  fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 3) - 17.5f) < 0.01f, "guard aim: the fourth on one person hits half as often");
+			  fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 3) - 21.5f) < 0.01f, "guard aim: the fourth on one person hits half as often");
 
 	int Ids[8];
 	int n = MSGuard_Foes("1:3,5,7;2:4;101:9,10", 1, Ids, 8);
