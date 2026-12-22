@@ -1422,7 +1422,8 @@ the aim's error grows up to twice, and the first shot at a new enemy waits up to
 BOT_VIEW_DISTANCE (2048) far at most, so clear air changes nothing.
 On a Strategy map a ground vehicle's smoke (st_smoke; bit 32 of the h9_veh_*'s vuser2.y while it lasts) hides in the same way whatever stands
 within 210 units of it or behind it (haze::throughCloud, SmokeBetween).
-Tested: rcbot-patch\test\test_bot_haze.cpp 16 checks, 0 failed; built (MetaMod Release, Win32, toolset v143). Not seen in a game yet.
+Tested: rcbot-patch\test\test_bot_haze.cpp 16 checks, 0 failed; built (MetaMod Release, Win32, toolset v143). Seen on
+h9_st_rustwater 2026-12-22: in a storm (limit 1792) bots fired up to 1700 units and not at 1850 or 2000 (but for one shot the moment it was put there). The smoke is not seen in a game yet.
 
 ===============================================================================
 REBUILDING
@@ -1469,7 +1470,7 @@ without the third the tree does not compile. On a clone with core.autocrlf true,
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
 apply those to the working tree, without --index (all thirty-one applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of the first thirty, CHANGE 34 included; CHANGE 35 is not built into it yet.
+the build of all thirty-one, CHANGE 35 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

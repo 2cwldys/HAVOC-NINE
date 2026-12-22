@@ -127,11 +127,18 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   30. rcbot-ts-blockers.patch     CHANGE 34: bots attack the buildings and barricades that keep their
                                   side out of a zone (their side's bit in iuser4), and the Radar Mast
                                   (BK_LAST 20)
+  31. rcbot-ts-haze.patch         CHANGE 35: haze, weather and a vehicle's smoke hide from the bots what
+                                  they hide from a player (h9_ai_sight, haze::)
 
-Size   : 536576 bytes
-SHA256 : 39323F7B44FA3A86984922C6CF9B8683688344B8FF3560C9767B6D4C406428A7
-MD5    : a8668be346afe3d852264430dbb1b083
-Latest : 2026-12-21, the thirty patches (CHANGE 34, zone blockers and the Radar Mast), MetaMod Release, Win32, toolset v143,
+Size   : 538112 bytes
+SHA256 : C40B454D6E4EA5EC3072A60E807DF74158ED431C50027524264E69B1C4920413
+MD5    : 52f5c87328ed00ba8018c0654c688119
+Latest : 2026-12-22, the thirty-one patches (CHANGE 35, haze), MetaMod Release, Win32, toolset v143. test_bot_haze 16 checks,
+         0 failed. Seen on a dedicated server on h9_st_rustwater 2026-12-22: in a sandstorm (limit 1792 units) bots fired up to
+         1700 and not at 1850 or 2000 (but for one shot the moment it was put there), in clear air at every distance tried (600 to 2000). The smoke has not been seen in a game.
+         It needs h9_weather.amxx with h9_ai_sight; without that cvar bots see as before.
+         Before it: 536576 bytes, SHA256 39323F7B44FA3A86984922C6CF9B8683688344B8FF3560C9767B6D4C406428A7,
+         MD5 a8668be346afe3d852264430dbb1b083: 2026-12-21, the thirty patches (CHANGE 34, zone blockers and the Radar Mast), MetaMod Release, Win32, toolset v143,
          below-normal priority. test_bot_objective 193 checks, 0 failed. Not yet seen in a game.
          Before it: 531968 bytes, SHA256 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174:
          2026-12-19, the twenty-nine patches (CHANGE 33, friendly vehicles), MetaMod Release, Win32, toolset v143, under the
