@@ -348,7 +348,7 @@ What the stock lists have today:
     _sootbld, _smashed, _nhelm, _pack); blond, the medic's repuheavy_bfem_m_nhelm and repuheavy_bfem_m_pack. Every other base has no female model:
     RepuHeavyGld, repughillie, HeavyTengu, RepuHeavyW, RepuTengu and its skins (RepuTenguCH, G, MR, O, P, R, W, W2, Y), repuheavy_recon,
     repuheavy_pack's other skins (repuheavy_soot_blood, repuheavy_blooded). A woman of the Republic picks from these in any MSR uniform.
-  Insurrection (arp_h9_models_ins): ins_prole_fem, ins_medic_fem (female), ins_prole_bfem, ins_medic_bfem (blond). No female model for XCCPSoldier-wartorn,
+  Insurrection (arp_h9_models_ins): ins_prole_fem, ins_medic_fem (female), ins_prole_bfem (blond). No female model for XCCPSoldier-wartorn,
     XCCPmutant, XCCPsgts and its skins, XCCPsgg, XCCPRurik and its skins, ins_prole_helm, ins_medic_belt.
   Proletarians (arp_h9_models_pro): prole_fem, prole_bfem.
 To give a base a female version, install the model (a name with "fem", "bfem" for the blond one) and add it to the faction's list.

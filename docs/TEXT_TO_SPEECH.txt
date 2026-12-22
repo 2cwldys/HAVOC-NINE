@@ -143,7 +143,7 @@
    Of the 148 folders in models\player: the Mech's are mech_msr_bot,
    mech_ins_bot and ed209_ts; the bot's msrdroid_bot and insdroid_bot; the
    woman's the 32 with fem in the name (fem_nh_*, bfem_nh_*, prole_fem,
-   prole_bfem, ins_prole_fem, ins_medic_fem, ins_medic_bfem, repuheavy_fem*,
+   prole_bfem, ins_prole_fem, ins_medic_fem, repuheavy_fem*,
    repuheavy_bfem_*, ...); the rest, 111, a man's. The tables are at the top
    of h9_tts.sma. A model with droid in its name is a bot's voice for every
    engine; the server also sends it as a droid (section 4) so that the Kokoro

@@ -25,11 +25,6 @@
 //                            from the same piece on the other side of a model whose two sides are reflections.
 //     --force                Turns the named meshes whatever they look like.
 //
-// ins_medic_bfem, which no script here builds, is put right from its original file with
-//     node fix-inverted-meshes.mjs <original>/ins_medic_bfem.mdl <out>/ins_medic_bfem.mdl 0.0.6 0.0.7 0.0.8 --normals-only 0.0.5
-// The cloth sleeve (0.0.6), the medkit pouches (0.0.7) and the gas mask (0.0.8) are wrong in both ways. The skin on the
-// right forearm (0.0.5, 2.bmp, 42 triangles) is wound as its left partner is and only its normals are inverted.
-//
 // No vertex, texture, bone or animation moves and the file keeps its length. A mesh is turned in both ways only when
 // its triangles are separate (strips of three corners, which is how the kit writes a mesh it builds); a mesh holding
 // longer strips or fans is refused. A mesh's normals are turned only when every corner of the mesh takes them from the
