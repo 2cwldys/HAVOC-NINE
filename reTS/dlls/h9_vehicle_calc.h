@@ -1423,20 +1423,21 @@ struct ArtyShot
 // The arc from `from` (the muzzle) to `to` under gravity g (units a second squared, down): the flight takes ARTY_T_NEAR at the least range
 // up to ARTY_T_FAR at the most, so a near target is lobbed high, a far one sent long and flatter; when that arc is steeper than the gun
 // can be laid (maxPitch) it is flattened to the gun's highest elevation. Exact: the shell's own flight (its place is worked out from the
-// launch, not stepped) lands where this says.
-inline ArtyShot ArtySolve(V3 from, V3 to, float g, float minRange, float maxRange, float maxPitch)
+// launch, not stepped) lands where this says. The arc depends on minRange and maxRange, so the shot must be solved with the ranges the
+// gun was laid with: refuse = false then, and a mark the spread put just past them is still shot (at the ends' flight times).
+inline ArtyShot ArtySolve(V3 from, V3 to, float g, float minRange, float maxRange, float maxPitch, bool refuse = true)
 {
 	ArtyShot s;
 	const float dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
 	s.range = sqrtf(dx * dx + dy * dy);
 	if (!(g > 0))
 		return s;
-	if (s.range < minRange)
+	if (refuse && s.range < minRange)
 	{
 		s.why = ARTY_NEAR;
 		return s;
 	}
-	if (s.range > maxRange)
+	if (refuse && s.range > maxRange)
 	{
 		s.why = ARTY_FAR;
 		return s;

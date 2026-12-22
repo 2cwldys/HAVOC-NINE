@@ -527,6 +527,9 @@ static void TestArty()
 	Expect(ArtySolve(from, Make(1999, 0, 0), g, 2000, 10000, a.gunMax).why == ARTY_NEAR, "nearer than st_arty_min: too close");
 	Expect(ArtySolve(from, Make(10001, 0, 0), g, 2000, 10000, a.gunMax).why == ARTY_FAR, "farther than st_arty_max: out of range");
 	Expect(ArtySolve(from, Make(2100, 0, 9000), g, 2000, 10000, a.gunMax).why == ARTY_STEEP, "a mark far above the gun's highest arc: none reaches it");
+	Expect(fabsf(ArtySolve(from, Make(3045, 0, 0), g, 2000, 10000, a.gunMax, false).pitch - ArtySolve(from, Make(3000, 0, 0), g, 2000, 10000, a.gunMax).pitch) < 0.5f,
+		"a mark the spread moved is shot on the arc the gun is laid on");
+	Expect(ArtySolve(from, Make(1990, 0, 0), g, 2000, 10000, a.gunMax, false).why == ARTY_OK, "a mark the spread put just inside the least range: still shot");
 	const ArtyShot steep = ArtySolve(from, Make(2100, 0, 900), g, 2000, 10000, 45);
 	Expect(steep.why == ARTY_OK && steep.pitch <= 45.01f && Len(Sub(ArtyAt(from, steep.vel, g, steep.time), Make(2100, 0, 900))) < 0.5f,
 		"too steep for a gun that rises 45: flattened to 45, and still on the mark");

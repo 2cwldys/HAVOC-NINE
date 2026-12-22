@@ -2656,7 +2656,8 @@ void CH9Vehicle::FireArty(int weapon, CBasePlayer* pShooter)
 	const Vector muzzle = World(Mounted(t, ON_GUN, w.muzzle, m_tu.yaw, m_tu.pitch));
 	const Vector dir = WorldDir(GunDir(m_tu.yaw, m_tu.pitch));
 	V3 mark = ArtySpread(W(m_vecTarget), m_shot.range, maxRange, Max(0, StCvar("st_arty_spread", 150)), RANDOM_FLOAT(0, 1), RANDOM_FLOAT(0, 1));
-	ArtyShot shot = ArtySolve(W(muzzle), mark, g, 0, maxRange * 1.2f, t.gunMax);
+	// the same ranges as AimArty laid the gun with: other ranges are another arc, and the shell left degrees above the barrel
+	ArtyShot shot = ArtySolve(W(muzzle), mark, g, StCvar("st_arty_min", 2000), maxRange, t.gunMax, false);
 	if (shot.why != ARTY_OK)
 	{
 		shot = m_shot;
