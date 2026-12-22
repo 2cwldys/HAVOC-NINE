@@ -228,10 +228,10 @@ struct V2
 		return drawn ? (int)(y - col.y) + ui.Si(2) : 0;
 	}
 
-	// The live bars under the crosshair (progress_line(): 440 wide on a plate, a 22 px icon, the line, the percent, a 4 px bar).
+	// The live bars under the crosshair (progress_line(): 440 wide on a plate, wider for a longer line, a 22 px icon, the line, the percent, a 4 px bar).
 	void LiveLines(const Live* slots, float now, float cx, float y)
 	{
-		const float w = ui.S(440);
+		const float least = ui.S(440), most = fmaxf(least, ui.G().Width() * 0.62f);
 		for (int i = 0; i < LIVE_SLOTS; i++)
 		{
 			const Live& l = slots[i];
@@ -244,13 +244,14 @@ struct V2
 				continue;
 			const int level = l.flags & 3;
 			const cmdui::Rgb c = level >= LEVEL_ALERT ? cmdui::BAD : (level == LEVEL_WARN ? cmdui::WARN : ((l.flags & F_GOOD) ? cmdui::GOOD : cmdui::ORANGE));
-			const float x = cx - w / 2;
-			kit.Slab(x - ui.S(12), y - ui.S(10), w + ui.S(24), ui.S(44), 6, cmdui::BG, A(196, a));
-			ui.Icon(IconName(l.kind), x, y - ui.S(2), ui.S(22), c, A(255, a));
 			char pct[8] = "";
 			if (l.permille >= 0)
 				snprintf(pct, sizeof(pct), "%d%%", l.permille / 10);
 			const float pw = pct[0] ? (float)ui.TextW(pct, cmdui::F_MONO, 20) + ui.S(10) : 0;
+			const float w = fminf(most, fmaxf(least, (float)ui.TextW(l.text, cmdui::F_BODY_BOLD, 21) + ui.S(32) + pw)); // a whole sentence, not its first half
+			const float x = cx - w / 2;
+			kit.Slab(x - ui.S(12), y - ui.S(10), w + ui.S(24), ui.S(44), 6, cmdui::BG, A(196, a));
+			ui.Icon(IconName(l.kind), x, y - ui.S(2), ui.S(22), c, A(255, a));
 			char t[LIVE_LEN];
 			ui.Fit(t, sizeof(t), l.text, cmdui::F_BODY_BOLD, 21, w - ui.S(30) - pw);
 			ui.Text(x + ui.S(30), y + ui.S(9), t, cmdui::F_BODY_BOLD, 21, cmdui::TEXT, A(255, a), cmdui::AL_LEFT, 0, true);
