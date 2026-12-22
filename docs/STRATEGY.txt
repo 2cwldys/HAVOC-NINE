@@ -1979,6 +1979,7 @@ guesses.
         unload there again until it has driven off.
       - Crates set down by hand lie st_supply_hand_secs (600); the AI drivers leave their own side's alone for st_supply_hand_wait
         (300). Nothing vanishes: with no room for another crate the load goes into the oldest ones.
+      - On foot, looking at a crate or your side's supply truck close by, the screen says what it holds.
   * ON THE MAP (client.dll, the full map and the MAP tab; own side only, only with st_supply 1): each place's stock beside its mark,
     amber under a third, red and blinking when empty; the supply trucks with their load and where they go; the lost crates. On the
     full map a list SUPPLIES / TRUCKS stands where the legend stood.
@@ -3158,7 +3159,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The head says who would come ("2 soldiers, 1 bot"). Rows, grey with the reason when they cannot be had: Get in my vehicle
     (the one he sits in, else the one he looks at, else the nearest beside him; its free seats), Follow me, Hold here, Attack what
     I look at, Help build (the nearest unfinished building), All out of my vehicle, Back to the commander. One line answers: who
-    comes, or why nobody does. At most four per player, the nearest first, none another person has ordered (14).
+    comes, or why nobody does; for Get in my vehicle it names up to three of the bots. At most four per player, the nearest first,
+    none another person has ordered (14).
   * The first time a player sits in a vehicle with free seats on a map, one notice names his key.
 
 15.9 The map's overview (client.dll items 186 and 230; tools\radar_maker; tools\strategy\overview_sprite.py)
