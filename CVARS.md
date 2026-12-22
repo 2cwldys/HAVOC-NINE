@@ -521,7 +521,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_p2p
 
-`src/h9_p2p.sma`. 10 cvars.
+`src/h9_p2p.sma`. 11 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -535,6 +535,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_p2p_service` | (empty) | the relay's base URL (https:// on the internet) for a helper whose p2p.ini has no service= line; a service= in p2p.ini wins, because the token is for that relay. |
 | `h9_p2p_ttl` | `600` | seconds an invite lives (60 to 900) |
 | `h9_p2p_uses` | `1` | times one invite can be used (1 to 8) |
+| `h9_p2p_web` | `1` | 0: no browser players (havoc9.org/webclient) in this game, by an invite or with a group in roleplay; those who are in leave at once. 1: they may come in with an account, and are marked (browser). |
 
 #### h9_presence
 

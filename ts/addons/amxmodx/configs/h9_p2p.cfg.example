@@ -65,3 +65,8 @@ h9_p2p_uses "1"
 // 1: every invite, and every guest from the public list, needs a havoc9.org account; the
 // console shows which one joined. Needs a relay that can check accounts.
 h9_p2p_require_account "0"
+
+
+// Browser players (havoc9.org/webclient) may come in, by an invite or with a group in roleplay. They have a
+// havoc9.org account and are marked "(browser)". 0: none, and those who are in leave at once.
+h9_p2p_web "1"

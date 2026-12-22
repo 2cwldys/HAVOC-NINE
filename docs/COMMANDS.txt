@@ -1794,7 +1794,13 @@
      The table survives a map change.
 
  h9_p2p_kick <n>
-     Removes friend number n now.
+     Removes friend number n now. One with a havoc9.org account stays out for 5
+     minutes, or until you make a new invite.
+
+ h9_p2p_unban [account|*]
+     Lets somebody into your games again who was kicked or banned there, by the
+     havoc9.org account's name; * lets everybody in. Alone it says who is out. A
+     browser player's ban (amx_ban, amx_banip) holds for the account.
 
  h9_p2p_revoke <invite>
      Kills an invite that was not used yet: its code (any case) or its id.
