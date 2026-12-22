@@ -358,7 +358,7 @@
     {
       "kind": "amxx",
       "file": "st_supply.amxx",
-      "sha256": "834bea48c2c88848967b57c8c8a90fd4729791d321be066c1c1f50937ea73002",
+      "sha256": "984ec8c5e84fa2f97dd6906b72545527842b9a00a7a397578460da4bcb3d4d7e",
       "note": "build 1.74"
     },
     {
@@ -520,7 +520,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "d48a9e2eac22727cc8ad1579273cf157ad85e5733ad2a4845210d1e031ca2d4c",
+      "sha256": "dcfe40ecd4d97505867cb6f79e13485cccf1d7e11ef7a454b5dc46226ee4103f",
       "note": "build 1.74"
     },
     {
