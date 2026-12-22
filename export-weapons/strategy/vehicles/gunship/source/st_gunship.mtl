@@ -1,0 +1,12 @@
+newmtl st_gunship_hull
+Kd 1 1 1
+map_Kd st_gunship.bmp
+
+newmtl st_gunship_gear
+Kd 1 1 1
+map_Kd st_gunship_gear.bmp
+
+newmtl st_gunship_glass
+Kd 1 1 1
+map_Kd st_gunship_glass.bmp
+

@@ -1,0 +1,22 @@
+// The gunship's whole build, one heavy job at a time (export-map/heavy.mjs) and at below-normal priority:
+//
+//   node build/run.mjs [model] [mdl] [previews]      (all three without a name)
+//
+//   model     Blender: blender/gunship_build.py makes the shape, the UVs and every paint (source/*.obj, rig.json; work/*.png)
+//   mdl       SMAK: build/gunship.mjs makes the BMPs, st_gunship.mdl and st_gunship_wreck.mdl (into this folder)
+//   previews  build/previews.mjs draws the .mdl files as the game will: previews/sheet.png
+// Blender: BLENDER, else the path on the owner's PC.
+import { spawnSync } from "node:child_process";
+import { setPriority, constants } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { heavyLock } from "../../../../../export-map/heavy.mjs";
+const HERE = dirname(fileURLToPath(import.meta.url));
+const BLENDER = process.env.BLENDER ?? "C:/Users/sdpay/AppData/Local/Programs/Blender-5.3.1/Blender Foundation/Blender 5.3/blender.exe";
+const steps = process.argv.slice(2), want = (s) => !steps.length || steps.includes(s);
+const run = (cmd, list) => { const r = spawnSync(cmd, list, { stdio: "inherit" }); if (r.status !== 0) { console.error(`${cmd}: ${r.error ?? `exit ${r.status}`}`); process.exit(1); } };
+setPriority(process.pid, constants.priority.PRIORITY_BELOW_NORMAL);   // what it starts inherits it
+heavyLock("gunship build (Blender + SMAK)");
+if (want("model")) run(BLENDER, ["--background", "--threads", "4", "--factory-startup", "--python-exit-code", "1", "--python", join(HERE, "../blender/gunship_build.py")]);
+if (want("mdl")) run(process.execPath, [join(HERE, "gunship.mjs")]);
+if (want("previews")) run(process.execPath, [join(HERE, "previews.mjs")]);
