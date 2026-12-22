@@ -25,6 +25,12 @@
  * dead, so what it wears, what it carries and what the scoreboard says agree. tsm_bot_class itself is never changed. A Breacher bot
  * plants its kit's demolition charges on an enemy building it stands at (st_build_charge).
  *
+ * THEIR KITS. A bot carries its class's kit and nothing else. Two things gave it other guns: a bot that comes to its side while the match is in
+ * play is spawned by the game and armed by nobody (the match mode arms at the round's start and at the waves), and rcbot makes every bot
+ * three guns of its own choice at each spawn, in every mode. So once a second (bot_kits, St_BotKitDo) a bot nobody armed this life is put on
+ * its class and armed where it stands, and guns that are not its kit's are taken off. rcbot itself makes none while
+ * its rcbot_kit_only is 1 (CHANGE 37), which this plugin sets on these maps alone.
+ *
  * Leaving the map puts tsm_bots back as it was. ASCII only, explicit braces, no warnings. GPLv3 (src\LICENSE-GPLV3.txt).
  */
 
@@ -60,6 +66,16 @@ new bool:g_have_now = true;     // st_loadout with st_class_now
 new bool:g_have_charge = true;  // st_build with st_build_charge
 new g_cv_classes, g_cv_limits;
 
+// this life of a bot
+new bool:g_have_kit = true;     // st_loadout with st_kit_look
+new bool:g_up[65];              // it was alive at the last look
+new Float:g_up_at[65];          // since when
+new Float:g_arm_at[65];         // when it was armed, 0 not
+new g_arm_as[65];               // as which class
+new bool:g_seen[65];            // the first look at its kit is done
+new g_n_late, g_n_given, g_n_tidied, g_n_tidy_new, g_n_told;   // this map: armed by nobody, armed again, guns taken off (of them within 10 s of the arm), told
+new Float:g_kit_told;
+
 public plugin_natives()
 {
 	set_native_filter("native_filter");
@@ -74,6 +90,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_class_now"))
 	{
 		g_have_now = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_kit_", 7))
+	{
+		g_have_kit = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_build_charge"))
@@ -102,6 +123,7 @@ public plugin_init()
 	g_cv_gap  = register_cvar("st_bots_join_gap", "0.2"); // seconds between the bots the match mode puts on their sides here; 0: its own
 	g_cv_empty = register_cvar("st_empty_reset", "60");  // a match nobody is left in is cancelled after this many seconds (0: never)
 	g_cv_classes = register_cvar("st_bot_classes", "1"); // 1: each side's bots are a mix of classes; 0: all as tsm_bot_class says
+	register_event("DeathMsg", "ev_death", "a");
 	new map[32];
 	get_mapname(map, charsmax(map));
 	g_on = equali(map, "h9_st_", 6) != 0;
@@ -129,6 +151,10 @@ public plugin_end()
 {
 	restore_gap();
 	restore_halt();
+	if (g_on && cvar_exists("rcbot_kit_only"))
+	{
+		set_cvar_num("rcbot_kit_only", 0);
+	}
 	if (g_saved >= 0 && g_cv_tsm)
 	{
 		set_pcvar_num(g_cv_tsm, g_saved);
@@ -183,8 +209,14 @@ public update()
 	{
 		return;
 	}
+	if (g_have_kit && cvar_exists("rcbot_kit_only") && !get_cvar_num("rcbot_kit_only"))
+	{
+		set_cvar_num("rcbot_kit_only", 1);   // the bot library's own three guns a life are left out
+	}
 	empty_check();
+	bot_lives();
 	bot_classes();
+	bot_kits();
 	bot_charges();
 	new want = get_pcvar_num(g_cv_bots);
 	new Float:gap = get_pcvar_float(g_cv_gap);
@@ -330,7 +362,12 @@ bot_classes()
 				continue;
 			}
 			new bool:alive = is_user_alive(id) != 0;
-			if (alive && (phase >= ST_PHASE_PLAY || budget <= 0 || !g_have_now))
+			new bool:raw = alive && phase >= ST_PHASE_PLAY && g_have_kit && g_arm_at[id] <= 0.0;   // it came in play: armed by nobody yet
+			if (alive && ((phase >= ST_PHASE_PLAY && !raw) || budget <= 0 || !g_have_now))
+			{
+				continue;
+			}
+			if (raw && (get_gametime() - g_up_at[id] < 1.0 || st_vehicle_seat(id)))
 			{
 				continue;
 			}
@@ -339,13 +376,24 @@ bot_classes()
 			{
 				continue;
 			}
-			if (alive)
+			if (raw)
+			{
+				budget--;
+				if (!st_kit_give(id, next))
+				{
+					continue;
+				}
+				g_n_late++;
+				kit_on(id);
+			}
+			else if (alive)
 			{
 				budget--;
 				if (!st_class_now(id, next))
 				{
 					continue;
 				}
+				kit_on(id);
 			}
 			else if (!tsm_set_class(id, next))
 			{
@@ -357,6 +405,121 @@ bot_classes()
 			}
 			have[next]++;
 		}
+	}
+}
+
+/// The core has armed a player: at the round going live, and at a wave.
+public tsm_armed(id)
+{
+	if (g_on && id >= 1 && id < sizeof g_arm_at && is_user_connected(id) && is_user_bot(id) && g_have_tsm)
+	{
+		g_arm_at[id] = get_gametime();
+		g_arm_as[id] = tsm_class_of(id);
+		g_seen[id] = false;
+	}
+}
+
+public ev_death()
+{
+	new id = read_data(2);
+	if (id >= 1 && id < sizeof g_up)
+	{
+		g_up[id] = false;
+		g_arm_at[id] = 0.0;
+	}
+}
+
+public client_putinserver(id)
+{
+	if (id >= 1 && id < sizeof g_up)
+	{
+		g_up[id] = false;
+		g_arm_at[id] = 0.0;
+	}
+}
+
+/// This plugin armed it.
+kit_on(id)
+{
+	g_arm_at[id] = get_gametime();
+	g_arm_as[id] = tsm_class_of(id);
+	g_seen[id] = true;
+}
+
+/// Who stood up since the last look.
+bot_lives()
+{
+	new most = get_maxplayers();
+	for (new id = 1; id <= most; id++)
+	{
+		new bool:up = is_user_connected(id) && is_user_bot(id) && is_user_alive(id);
+		if (up && !g_up[id])
+		{
+			g_up_at[id] = get_gametime();
+			g_seen[id] = false;
+		}
+		g_up[id] = up;
+	}
+}
+
+/// Every living bot's weapons against its class's kit, once a second: armed where nobody armed it, foreign guns taken off.
+bot_kits()
+{
+	if (!g_have_st || !g_have_tsm || !g_have_kit)
+	{
+		return;
+	}
+	new phase = st_phase(), Float:now = get_gametime();
+	if (phase < ST_PHASE_VOTE || phase > ST_PHASE_PLAY)
+	{
+		return;
+	}
+	new most = get_maxplayers(), budget = BC_A_SECOND;
+	for (new id = 1; id <= most && budget > 0; id++)
+	{
+		if (!g_up[id] || !is_user_alive(id) || st_side(id) < 1 || st_vehicle_seat(id))
+		{
+			continue;
+		}
+		new cls = tsm_class_of(id), extra, missing;
+		if (st_kit_look(id, extra, missing) < 0)
+		{
+			continue;   // no class yet: bot_classes gives one
+		}
+		new bool:armed = g_arm_at[id] > 0.0;
+		new what = St_BotKitDo(g_seen[id], armed, floatround((now - (armed ? g_arm_at[id] : g_up_at[id])) * 10.0), cls, armed ? g_arm_as[id] : cls,
+			extra, missing);
+		if (what == ST_BK_WAIT)
+		{
+			continue;
+		}
+		if (what == ST_BK_GIVE && st_kit_give(id, 0))
+		{
+			budget--;
+			if (armed)
+			{
+				g_n_given++;
+			}
+			else
+			{
+				g_n_late++;
+			}
+			kit_on(id);
+		}
+		else if (what == ST_BK_TIDY)
+		{
+			g_n_tidy_new += (now - g_arm_at[id] < 10.0) ? 1 : 0;
+			g_n_tidied += st_kit_tidy(id);
+		}
+		g_seen[id] = true;
+	}
+	new all = g_n_late + g_n_given + g_n_tidied;
+	if (all != g_n_told && (now - g_kit_told >= 60.0 || now < g_kit_told))
+	{
+		g_n_told = all;
+		g_kit_told = now;
+		log_amx("[STRATEGY] bots' kits since the map began: %d came in play with no kit and got theirs, %d armed again, %d foreign guns taken off (%d times just after a spawn).",
+			g_n_late, g_n_given, g_n_tidied, g_n_tidy_new);
 	}
 }
 

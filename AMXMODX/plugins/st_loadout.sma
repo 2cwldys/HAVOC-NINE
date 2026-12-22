@@ -137,6 +137,7 @@ new bool:g_have_sentry = true; // st_sentry is loaded (st_sentry_restock is boun
 new bool:g_claimed = false;    // this map is Strategy's and the claim has been seen
 new g_vault = INVALID_HANDLE;
 new g_fw_research = -1, g_fw_played = -1, g_fw_rearmed = -1;
+new g_own[KIT_SLOTS][2];       // the weapons a player owns, a bit each, as the game told his client (WStatus)
 
 new g_research[3];             // each side's finished research (bit 1 << item)
 new g_front[3];                // each side's spawn point nearest the front (a core handle; 0 none), every second
@@ -184,6 +185,10 @@ public plugin_natives()
 	register_native("st_kit_armour",    "nat_kit_armour");
 	register_native("st_class_time",    "nat_class_time");
 	register_native("st_class_now",     "nat_class_now");
+	register_native("st_kit_look",      "nat_kit_look");
+	register_native("st_kit_owns",      "nat_kit_owns");
+	register_native("st_kit_give",      "nat_kit_give");
+	register_native("st_kit_tidy",      "nat_kit_tidy");
 }
 
 /// ts_strategy's and ts_matchmode's natives may be missing: the plugin then stays inert. st_building_info is asked of the core.
@@ -290,6 +295,16 @@ public plugin_init()
 	h9vgui_init("stkit");
 
 	register_event("DeathMsg", "ev_death", "a");
+	new msg = get_user_msgid("WStatus");
+	if (msg)
+	{
+		register_message(msg, "msg_wstatus");
+	}
+	msg = get_user_msgid("ResetHUD");
+	if (msg)
+	{
+		register_message(msg, "msg_resethud");
+	}
 	register_event("ResetHUD", "ev_resethud", "be");   // a spawn: the game's HUD reset closes the Strategy window on its screen
 
 	g_fw_research = CreateMultiForward("st_research_changed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
@@ -2493,6 +2508,169 @@ public nat_class_now(plugin, params)
 {
 	new id = get_param(1);
 	return (active() && valid_id(id) && class_now(id, get_param(2))) ? 1 : 0;
+}
+
+/* ---- what a player carries against his kit (st_bots) ---------------------------------------------------- */
+
+/// The game tells a client each weapon he starts or stops owning (WStatus: type, owned, clip), after a spawn all of them (ResetHUD first).
+public msg_wstatus(msg, dest, id)
+{
+	if (id >= 1 && id < KIT_SLOTS)
+	{
+		new w = get_msg_arg_int(1);
+		if (w >= 1 && w < 64)
+		{
+			new bit = 1 << (w & 31);
+			g_own[id][w >> 5] = get_msg_arg_int(2) ? (g_own[id][w >> 5] | bit) : (g_own[id][w >> 5] & ~bit);
+		}
+	}
+}
+
+public msg_resethud(msg, dest, id)
+{
+	if (id >= 1 && id < KIT_SLOTS)
+	{
+		g_own[id][0] = g_own[id][1] = 0;
+	}
+}
+
+bool:owns(id, w)
+{
+	return w >= 1 && w < 64 && (g_own[id][w >> 5] & (1 << (w & 31))) != 0;
+}
+
+/// A weapon that is nobody's fault to carry: the briefcase, the rocket launcher (st_antiveh's), whatever is no gun or blade of TS's.
+bool:no_fault(w)
+{
+	return w == 29 || w == 38 || w == 41 || w > 45;
+}
+
+public nat_kit_look(plugin, params)
+{
+	new id = get_param(1), extra = 0, missing = 0, n = 0;
+	if (!active() || !valid_id(id) || !is_user_alive(id) || !St_KitClass(player_class(id)))
+	{
+		return -1;
+	}
+	new wpn[TSM_LOADOUT_MAX], clips[TSM_LOADOUT_MAX];
+	new k = kit_weapons(id, player_class(id), wpn, clips, TSM_LOADOUT_MAX, false);
+	for (new w = 1; w < 64; w++)
+	{
+		if (!owns(id, w))
+		{
+			continue;
+		}
+		n++;
+		if (!extra && !no_fault(w) && !in_list(w, wpn, k))
+		{
+			extra = w;
+		}
+	}
+	for (new i = 0; i < k && !missing; i++)
+	{
+		if (wpn[i] != 24 && !owns(id, wpn[i]))
+		{
+			missing = wpn[i];
+		}
+	}
+	set_param_byref(2, extra);
+	set_param_byref(3, missing);
+	return n;
+}
+
+bool:in_list(w, const list[], n)
+{
+	for (new i = 0; i < n; i++)
+	{
+		if (list[i] == w)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+public bool:nat_kit_owns(plugin, params)
+{
+	new id = get_param(1);
+	return valid_id(id) && owns(id, get_param(2));
+}
+
+public nat_kit_give(plugin, params)
+{
+	new id = get_param(1), cls = get_param(2);
+	if (!active() || !valid_id(id) || !is_user_alive(id) || !is_user_bot(id))
+	{
+		return 0;
+	}
+	if (cls && cls != player_class(id))
+	{
+		if (!St_KitClass(cls))
+		{
+			return 0;
+		}
+		set_class(id, cls);
+		g_next_cls[id] = 0;
+	}
+	if (!St_KitClass(player_class(id)))
+	{
+		return 0;
+	}
+	set_user_armor(id, 0);
+	new hp = tsm_class_hp(id);
+	if (hp > 0 && get_user_health(id) < hp)
+	{
+		set_user_health(id, hp);
+	}
+	g_bot_shield[id] = St_ShieldBot(shield_here(), get_pcvar_num(g_cv_shield_bots), random_num(0, 99));
+	give_now(id);
+	if (g_have_medic)
+	{
+		st_medpack_refill(id);
+	}
+	refresh_model(id);
+	hold_first(id);
+	return 1;
+}
+
+public nat_kit_tidy(plugin, params)
+{
+	new id = get_param(1), n = 0;
+	if (!active() || !valid_id(id) || !is_user_alive(id) || !is_user_bot(id) || !St_KitClass(player_class(id)))
+	{
+		return 0;
+	}
+	new wpn[TSM_LOADOUT_MAX], clips[TSM_LOADOUT_MAX], ws[TSWS_SIZE];
+	new k = kit_weapons(id, player_class(id), wpn, clips, TSM_LOADOUT_MAX, false);
+	for (new w = 1; w < 64; w++)
+	{
+		if (owns(id, w) && !no_fault(w) && !in_list(w, wpn, k))
+		{
+			ts_takeweapon(id, w, ws);
+			n++;
+		}
+	}
+	if (n)
+	{
+		hold_first(id);
+	}
+	return n;
+}
+
+/// The kit's first gun into the hands ("weapon_<id>" is the game's own select): TS leaves the last weapon given or picked up there.
+hold_first(id)
+{
+	new wpn[TSM_LOADOUT_MAX], clips[TSM_LOADOUT_MAX], cmd[16];
+	new k = kit_weapons(id, player_class(id), wpn, clips, TSM_LOADOUT_MAX, false);
+	for (new i = 0; i < k; i++)
+	{
+		if (wpn[i] != 24 && owns(id, wpn[i]))
+		{
+			formatex(cmd, charsmax(cmd), "weapon_%d", wpn[i]);
+			engclient_cmd(id, cmd);
+			return;
+		}
+	}
 }
 
 /* ---- the Strategy window's Loadout and Spawn tabs, and the Armory's and the barracks' context rows (st_menu, STRATEGY 15.8) ---- */

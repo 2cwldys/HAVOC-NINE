@@ -489,6 +489,25 @@ native st_class_time(id, cls);
  */
 native st_class_now(id, cls);
 
+/**
+ * What a living player carries against his class's kit, from the game's own WStatus messages. extra: the first weapon of TS's that the kit has
+ * not (the tools, the rocket launcher and the briefcase are nobody's fault: never one); missing: the kit's first gun or blade he has not
+ * (a thrown grenade is no fault). 0 for none. Returns the weapons he owns, -1 when he has no kit class.
+ */
+native st_kit_look(id, &extra, &missing);
+
+/** Whether he owns a weapon (TS's ids, 1 to 63), by the same messages. */
+native bool:st_kit_owns(id, weapon);
+
+/**
+ * A living BOT armed with its class's kit where it stands: health, weapons, tools, armour and model, as class cls when that is another one
+ * (0: the one it has). For st_bots: a bot that came to its side in play is armed by nobody. 1 when it did.
+ */
+native st_kit_give(id, cls);
+
+/** Every weapon that is not of its kit taken off a living bot, its kit's first gun put in its hands. Returns how many. */
+native st_kit_tidy(id);
+
 /** A player was armed in Strategy as class cls (tsm_classN) on side 1 or 2: at the match going live and at each respawn. For ranking. */
 forward st_class_played(id, cls, side);
 

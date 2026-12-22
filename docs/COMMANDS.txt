@@ -8518,6 +8518,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_bot_classes            1          each side's bots are a mix of classes
                                       within st_class_limits, people first;
                                       0: all as tsm_bot_class says
+ rcbot_kit_only            0          1: rcbot makes a bot no guns of its own
+                                      choice, it carries its class's kit only.
+                                      st_bots sets it on Strategy maps and puts
+                                      it back to 0 after them (rcbot_mm.dll)
  st_empty_reset            60         a match with no person left is
                                       cancelled after this many seconds;
                                       0: never

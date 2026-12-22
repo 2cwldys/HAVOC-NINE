@@ -141,6 +141,39 @@ stock St_BotClassNext(cls, have[], want[])
 	return 1;
 }
 
+// THE BOTS' KITS (st_bots.sma, bot_kits). What a second's look at a living bot asks for.
+#define ST_BK_WAIT 0      // too early: the game or the match mode may still be arming it
+#define ST_BK_FINE 1
+#define ST_BK_GIVE 2      // armed with its kit where it stands
+#define ST_BK_TIDY 3      // the guns that are not its kit's taken off
+
+/// seen: this life's first look is done; armed: the match mode (or this plugin) has armed it this life; since: tenths of a second since that,
+/// or since it stood up; cls and as: its class and the one it was armed as; extra and missing: weapons against its kit (st_kit_look).
+/// A gun that goes missing later was knocked out of its hands: that is play, not a fault.
+stock St_BotKitDo(seen, armed, since, cls, as, extra, missing)
+{
+	if (seen == 0)
+	{
+		if (since < 10 || (armed != 0 && since < 30))
+		{
+			return ST_BK_WAIT;
+		}
+		if (armed == 0 || missing != 0 || cls != as)
+		{
+			return ST_BK_GIVE;
+		}
+	}
+	else if (cls != as)
+	{
+		return ST_BK_GIVE;
+	}
+	if (extra != 0)
+	{
+		return ST_BK_TIDY;
+	}
+	return ST_BK_FINE;
+}
+
 /// How readily a bot is taken out (the highest goes): on no side first, then the bigger side's, then on foot, then dead.
 stock St_BotLeaveScore(side, mine, other, aboard, alive)
 {

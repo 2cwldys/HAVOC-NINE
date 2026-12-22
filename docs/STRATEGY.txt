@@ -2260,6 +2260,14 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   first; Medics heal with the medpack (st_medpack_bots); Breachers plant their kit's demolition charges on enemy buildings they stand
   at; Heavies carry the Red Laser MG42. A bot Heavy is not given the rocket launcher: rcbot aims it at players and turrets only, and
   only with an M60 beside it. 0: every bot plays the class tsm_bot_class names, as in the other modes; that cvar is never changed.
+  THE BOTS' KITS (the owner, 2026-12-22; seen in a 41 minute match with 40 bots: no foreign gun left). A bot carries its class's kit and nothing else. Until then two things gave it
+  other guns: a bot that joined while the match was in play was armed by nobody (the match mode arms at the round's start and at the
+  waves), and rcbot made every bot three guns of its own choice at each spawn. Now st_bots looks at each living bot once a second: one
+  nobody armed this life is put on its class and armed where it stands, about a second after it stood up; one whose class was changed is
+  armed again; a gun that is not its kit's is taken off and the kit's first gun put in its hands. rcbot makes none while its
+  rcbot_kit_only is 1, which st_bots sets on Strategy's maps alone, and then a bot picks a gun up only when it has nothing to shoot with.
+  A gun knocked out of its hands stays lost. The log says how many were armed and how many guns were taken off. For plugins:
+  st_kit_look, st_kit_owns, st_kit_give, st_kit_tidy (st_api.inc).
 
 
 11. RESPAWNING

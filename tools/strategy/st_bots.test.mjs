@@ -10,11 +10,11 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // the include keeps to whole numbers, "new" and plain ifs: stocks become functions
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_bots.inc"), "latin1").replace(/\r\n/g, "\n")
-  .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^\s*#(?!define ST_BC).*$/gm, "")
+  .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^\s*#(?!define ST_B[CK]).*$/gm, "")
   .replace(/^#define (\w+)\s+(\d+)\s*$/gm, "const $1 = $2;")
   .replace(/^stock (\w+)\(([^)]*)\)/gm, (_, n, a) => `function ${n}(${a.replace(/\[\]/g, "")})`).replace(/\bnew /g, "let ")
   .replace(/(\([^()]*(?:\([^()]*\)[^()]*)*\)) \/ (\d+)/g, "Math.trunc($1 / $2)");
-const R = new Function(js + "\nreturn { St_BotTarget, St_BotLeaveScore, St_EmptyStep, St_BotClassWant, St_BotClassNext };")();
+const R = new Function(js + "\nreturn { St_BotTarget, St_BotLeaveScore, St_EmptyStep, St_BotClassWant, St_BotClassNext, St_BotKitDo };")();
 
 test("63 bots and one slot for the next person, one bot fewer for each who joins", () => {
   assert.equal(R.St_BotTarget(63, 64, 1, 0), 63);
@@ -88,4 +88,19 @@ test("a bot keeps its class while the side does not have too many of it", () => 
   assert.equal(R.St_BotClassNext(2, [0, 3, 3, 0, 1, 0, 1, 0, 0], want), 1);
   assert.equal(R.St_BotClassNext(1, [0, 3, 2, 0, 0, 0, 1, 0, 0], want), 4);
   assert.equal(R.St_BotClassNext(0, [0, 3, 1, 0, 0, 0, 0, 0, 0], want), 2);
+});
+
+test("a bot's kit: one nobody armed gets it after a second, one the match mode armed is looked at after three", () => {
+  const WAIT = 0, FINE = 1, GIVE = 2, TIDY = 3, k = R.St_BotKitDo;   // seen, armed, tenths of a second, class, armed as, extra, missing
+  assert.equal(k(0, 0, 9, 2, 2, 0, 0), WAIT);
+  assert.equal(k(0, 0, 10, 2, 2, 7, 23), GIVE);
+  assert.equal(k(0, 0, 10, 2, 2, 0, 0), GIVE);        // even with guns that look right: health, tools and armour are missing
+  assert.equal(k(0, 1, 29, 2, 2, 7, 0), WAIT);        // the rest of an M60's kit is still on its way
+  assert.equal(k(0, 1, 30, 2, 2, 0, 0), FINE);
+  assert.equal(k(0, 1, 30, 2, 2, 7, 0), TIDY);        // its kit and one of rcbot's guns
+  assert.equal(k(0, 1, 30, 2, 2, 0, 23), GIVE);
+  assert.equal(k(0, 1, 30, 6, 2, 0, 0), GIVE);        // its class was changed since
+  assert.equal(k(1, 1, 900, 6, 2, 0, 0), GIVE);
+  assert.equal(k(1, 1, 900, 2, 2, 0, 23), FINE);      // knocked out of its hands: play
+  assert.equal(k(1, 1, 900, 2, 2, 13, 0), TIDY);      // picked up
 });
