@@ -185,6 +185,13 @@ new g_cv_start_bar, g_cv_eng_range, g_cv_place_range, g_cv_slope, g_cv_spawn_gap
 new g_cv_tower_classic, g_cv_tower_aim, g_cv_tower_turn, g_cv_tower_spread, g_cv_tower_vehicles, g_cv_tower_armour, g_cv_tower_trail, g_cv_tower_man;
 new g_tw_target[SB_MAX], Float:g_tw_since[SB_MAX], Float:g_tw_seen[SB_MAX], Float:g_tw_yaw[SB_MAX], Float:g_tw_pitch[SB_MAX], Float:g_tw_step[SB_MAX];
 new g_tw_round[SB_MAX];
+new bool:g_tw_tall;   // the manned tower's model: the gun is 94 up, its muzzle 42 out (export-weapons ... mgtower/new/rig.json)
+#define SB_TW_EYE      42.0   // the gun's height over the origin, the first model
+#define SB_TW_EYE_T    94.0   // ... the manned tower's
+#define SB_TW_PIVOT_T   5.0   // its pitch pivot, out from the middle
+#define SB_TW_PIVOTZ_T 92.0
+#define SB_TW_BORE_T   37.0   // its muzzle from the pivot, along the gun
+#define SB_TW_OVER_T    2.0   // ... and over it
 new g_cv_tower_dmg, g_cv_tower_rate, g_cv_tower_range, g_cv_bar_enemy, g_cv_reserve;
 new g_cv_res_refund, g_cv_res_partial, g_cv_bar_res_hp, g_cv_demo_fuse, g_cv_demo_damage, g_cv_eng_turrets;
 
@@ -430,6 +437,10 @@ public plugin_precache()
 			g_kmscale[k] = g_kscale[k];
 		}
 		g_kmodel_ok[k] = file_exists(g_kmodel[k], true) != 0;
+		if (k == ST_KIND_TOWER && g_kmodel_ok[k] && equal(g_kmodel[k], g_kart[k]))
+		{
+			g_tw_tall = model_has_attachments(g_kmodel[k]);
+		}
 		if (g_kmodel_ok[k])
 		{
 			precache_model(g_kmodel[k]);
@@ -1906,12 +1917,34 @@ tower_manned(s, man, Float:now)
 	}
 	g_shot_at[s] = now + 1.0 / rate;
 	new Float:muzzle[3], Float:aim[3];
-	pev(g_ent[s], pev_origin, muzzle);
-	muzzle[2] += 42.0;
+	tower_muzzle(s, muzzle);
 	aim[0] = muzzle[0] + floatcos(g_tw_yaw[s], degrees) * floatcos(g_tw_pitch[s], degrees) * 1000.0;
 	aim[1] = muzzle[1] + floatsin(g_tw_yaw[s], degrees) * floatcos(g_tw_pitch[s], degrees) * 1000.0;
 	aim[2] = muzzle[2] + floatsin(g_tw_pitch[s], degrees) * 1000.0;
 	tower_round(s, muzzle, aim, man);
+}
+
+/// The point the tower sees from, over its origin.
+tower_eye(s, Float:at[3])
+{
+	pev(g_ent[s], pev_origin, at);
+	at[2] += g_tw_tall ? SB_TW_EYE_T : SB_TW_EYE;
+}
+
+/// Where a round leaves: the barrel's end as the head stands now (the first model: the point it sees from).
+tower_muzzle(s, Float:at[3])
+{
+	if (!g_tw_tall)
+	{
+		tower_eye(s, at);
+		return;
+	}
+	new Float:cp = floatcos(g_tw_pitch[s], degrees), Float:sp = floatsin(g_tw_pitch[s], degrees);
+	new Float:out = SB_TW_PIVOT_T + SB_TW_BORE_T * cp - SB_TW_OVER_T * sp;
+	pev(g_ent[s], pev_origin, at);
+	at[0] += floatcos(g_tw_yaw[s], degrees) * out;
+	at[1] += floatsin(g_tw_yaw[s], degrees) * out;
+	at[2] += SB_TW_PIVOTZ_T + SB_TW_BORE_T * sp + SB_TW_OVER_T * cp;
 }
 
 tower_tick(s, Float:now)
@@ -1928,9 +1961,7 @@ tower_tick(s, Float:now)
 		return;
 	}
 	new Float:muzzle[3], Float:aim[3];
-	new ent = g_ent[s];
-	pev(ent, pev_origin, muzzle);
-	muzzle[2] += 42.0;
+	tower_eye(s, muzzle);
 	new Float:dt = (g_tw_step[s] > 0.0) ? floatclamp(now - g_tw_step[s], 0.0, 0.2) : 0.0;
 	g_tw_step[s] = now;
 	// it keeps its target while that stays one; out of sight a moment it keeps the aim that was running
@@ -1977,6 +2008,7 @@ tower_tick(s, Float:now)
 		return;
 	}
 	g_shot_at[s] = now + 1.0 / rate;
+	tower_muzzle(s, muzzle);
 	tower_round(s, muzzle, aim, g_ent[s]);
 }
 
@@ -2196,8 +2228,7 @@ tower_classic(s, Float:now)
 	g_shot_at[s] = now + 1.0 / rate;
 	new ent = g_ent[s];
 	new Float:muzzle[3];
-	pev(ent, pev_origin, muzzle);
-	muzzle[2] += 42.0;
+	tower_eye(s, muzzle);
 	new best = 0, Float:bestd = 999999.0, Float:at[3], Float:aim[3];
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
@@ -4956,6 +4987,21 @@ public client_disconnected(id)
 		g_raze_slot[id] = -1;
 		g_menu_bars[id] = false;
 	}
+}
+
+/// Whether a studio model has attachments: the manned MG Tower's has its muzzle as one, the first tower's none.
+bool:model_has_attachments(const path[])
+{
+	new f = fopen(path, "rb", true);
+	if (!f)
+	{
+		return false;
+	}
+	new n = 0;
+	fseek(f, 212, SEEK_SET);   // studiohdr_t numattachments
+	fread(f, n, BLOCK_INT);
+	fclose(f);
+	return n > 0;
 }
 
 /*
