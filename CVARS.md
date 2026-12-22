@@ -668,10 +668,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 57 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 58 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_ai_charge_gap` | `40` | seconds between two charges of one AI soldier at a building (0 none) |
 | `st_attack_warn` | `20` | seconds between "under attack" warnings |
 | `st_barracks_enemy` | `300` | a barracks takes no respawns while an enemy stands this close |
 | `st_barracks_guard_cost` | `50` | credits each reinforcement soldier costs from the pool (0 free) |
@@ -1109,10 +1110,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_zones
 
-`src/st_zones.sma`. Config: `ts_strategy.cfg`. 8 cvars.
+`src/st_zones.sma`. Config: `ts_strategy.cfg`. 9 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_zone_buildings` | `1` | a zone moves only once the enemy's buildings in it are destroyed: 1 all with defences and barricades; 2 not the barricades; 0 only in the enemy's base |
 | `st_zone_capture_tickets` | `5` | the tickets mode: tickets a capture gives |
 | `st_zone_links` | `1` | 1: a zone is taken only by a side holding a zone linked to it |
 | `st_zone_maxcap` | `6` | capturers who count toward that speed |
@@ -1532,7 +1534,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_guard_foes` | (empty) | set by ARP_H9Guards for msscript, not by hand: for each side, the players and bots its guards and hunters shoot at |
 | `st_acidrain_every` | `0` | minutes between acid rains (h9_weather_set acidrain), never during a sandstorm or in the minute before one; 0: none. |
 | `st_acidrain_for` | `3` | minutes each acid rain falls |
-| `st_ai_commander` | `1` | the AI commander, not yet installed (3.8): 1 also when nobody stood or a side has no human; 2 only when voted or brought in; 0 never |
+| `st_ai_commander` | `1` | the AI commander, not yet installed (3.8): 1 when voted in, when nobody stood and on a side with no human; 2 not when nobody stood; 0 never |
 | `st_base_respawn` | `1` | 1: before play a side respawns at its base, barracks or not, free |
 | `st_class_cost` | `1,1,1,2,1,1,2,1` | class weights for a respawn, tsm_class1..8 next |
 | `st_countdown` | `10` | seconds from the vote to the play |
