@@ -636,11 +636,11 @@ save_kit(id)
 player_side(id)
 {
 	new side = st_side(id);
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		side = tsm_side_of(id);
 	}
-	return (side == 1 || side == 2) ? side : 0;
+	return (St_IsSide(side)) ? side : 0;
 }
 
 /// The class he plays: tsm_class_of (1 and up), 0 none.
@@ -1504,7 +1504,7 @@ find_armories(Float:arm[3][KIT_ARMORIES * 3], narm[3])
 		{
 			break;
 		}
-		if (!alive || !ready || kind != ST_BLD_ARMORY || side < 1 || side > 2 || narm[side] >= KIT_ARMORIES || !pev_valid(ent))
+		if (!alive || !ready || kind != ST_BLD_ARMORY || !St_IsSide(side) || narm[side] >= KIT_ARMORIES || !pev_valid(ent))
 		{
 			continue;
 		}
@@ -2353,7 +2353,7 @@ public cmd_research(id, level, cid)
 	read_argv(3, c, charsmax(c));
 	new side = str_to_num(a);
 	new bool:done = !c[0] || str_to_num(c) != 0;
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		console_print(id, "[ST KIT] Usage: amx_st_research <1|2> <item 1-%d|all> [1|0]", ST_RES_COUNT);
 		return PLUGIN_HANDLED;
@@ -2422,7 +2422,7 @@ public cmd_kit(id, level, cid)
 
 bool:research_set(side, item, bool:done)
 {
-	if (side < 1 || side > 2 || item < 1 || item > KIT_RES_MAX)
+	if (!St_IsSide(side) || item < 1 || item > KIT_RES_MAX)
 	{
 		return false;
 	}
@@ -2483,7 +2483,7 @@ public st_match_won(winner, reasons)
 public nat_research_done(plugin, params)
 {
 	new side = get_param(1);
-	if (side < 1 || side > 2 || !active())
+	if (!St_IsSide(side) || !active())
 	{
 		return 0;
 	}
@@ -2493,7 +2493,7 @@ public nat_research_done(plugin, params)
 public nat_research_mask(plugin, params)
 {
 	new side = get_param(1);
-	return (side >= 1 && side <= 2 && active()) ? g_research[side] : 0;
+	return (St_IsSide(side) && active()) ? g_research[side] : 0;
 }
 
 public nat_research_set(plugin, params)
