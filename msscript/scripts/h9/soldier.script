@@ -31,7 +31,6 @@
 	setvard NPC_GIVE_EXP 0
 	setvard NPC_CUSTOM_XP 1		// no experience for his death (msmonsterserver.cpp Killed)
 	setvard NPC_NO_DROPS 1
-	setvard NPC_NO_ATTACK 1		// no blow at close range: the gun alone (npc_targetsighted)
 	setvard NPC_GUN_PIERCE 1	// his rounds are told ballistic in the hit lines (msworld.cpp MSGunWord)
 	setvard NPC_SIGHT_RANGE 2000
 	setvard HEAR_RANGE_MAX 1600
@@ -39,6 +38,15 @@
 	setvard CAN_FLEE 0
 	setvard CAN_FLINCH 0
 	setvard RETALIATE_CHANCE 100
+	setvard SHOT_READY 1
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	//What the plugin sets as it arms him (guards.cpp Equip) starts here and not in the block at the top: a setvard there
+	//runs again at his first think, after the plugin, and put every gun back to the rifle stance and the AK's sound.
+	setvard NPC_NO_ATTACK 1		// no blow at close range: the gun alone (npc_targetsighted)
 	setvard H9_FOE none
 	setvard H9_GUN_DMG 14
 	setvard H9_GUN_SOUND SOUND_SHOT
@@ -47,12 +55,6 @@
 	setvard H9_GUN_AIM aim_twohanded
 	setvard H9_GUN_SHOOT shoot_twohanded
 	setvard H9_ARMED 1
-	setvard SHOT_READY 1
-}
-
-#include monsters/base_monster_new
-
-{ npc_spawn
 	name a|Soldier
 	hp 150
 	invincible 0

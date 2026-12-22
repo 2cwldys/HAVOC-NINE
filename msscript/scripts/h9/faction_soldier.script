@@ -15,12 +15,13 @@
 
 {
 	setvard NPC_RETURN_HOME 0
-	setvard H9_SIDE 0
-	setvard H9_HOLD 0
-	setvard H9_HOLDFIRE 0
 }
 
 { npc_spawn
+	//here, not in the block above: that one runs at his first think, after createnpc's side and guards.cpp's
+	setvard H9_SIDE 0
+	setvard H9_HOLD 0
+	setvard H9_HOLDFIRE 0
 	roam 1
 }
 
