@@ -664,7 +664,7 @@ open_window(id, tab, page)
 		return 0;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No side", "", "Join a side first.");
 		return 1;
@@ -713,10 +713,10 @@ tab_send(id, bool:force)
 	new side = st_side(id);
 	new sees = tab_sees(id);
 	new bool:cmdr = sees == SEES_ALL;
-	if ((side != 1 && side != 2) || !tab_shown(g_tab[id], sees))
+	if ((!St_IsSide(side)) || !tab_shown(g_tab[id], sees))
 	{
 		// he left his side, or lost the chair while on a commander's tab
-		if (side != 1 && side != 2)
+		if (!St_IsSide(side))
 		{
 			tab_close(id, true);
 			return;
@@ -1643,7 +1643,7 @@ public cmd_map_ping(id)
 	}
 	new side = st_side(id);
 	new Float:at[3];
-	if ((side != 1 && side != 2) || !read_point(1, at))
+	if ((!St_IsSide(side)) || !read_point(1, at))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -2649,7 +2649,7 @@ public cmd_nearby(id)
 		return PLUGIN_HANDLED;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -3083,7 +3083,7 @@ fallback_menu(id)
 {
 	// st-window: fallback -- only after open_window refused (cmd_menu, the context menu's "window" row)
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No side", "", "Join a side first.");
 		return;
