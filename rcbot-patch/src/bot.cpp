@@ -603,6 +603,9 @@ namespace
 
 			g_Strat.bOn = gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsm_enabled") > 0.0f && szMode != nullptr &&
 				std::strcmp(szMode, "strategy") == 0;
+
+			// how many sides fight (CHANGE 48): 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2)
+			objplan::setSides(g_Strat.bOn ? static_cast<int>(CVAR_GET_FLOAT("st_sides_play")) : 2);
 		}
 
 		return g_Strat.bOn;
@@ -736,16 +739,16 @@ namespace
 
 		StratKindState(pEnt, iKind, iState);
 
-		if (iSide != 1 && iSide != 2)
+		if (!objplan::isSide(iSide))
 			return false;
 
 		if (iState < objplan::BS_FRAME || iState >= objplan::BS_WRECK || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST)
 			return false;
 
 		if (objplan::isBarricade(iKind))
-			return (bInTheWay || (pEnt->v.iuser4 & iSide) != 0) && iOwner != iSide;   // or it keeps the side out of a zone
+			return (bInTheWay || (pEnt->v.iuser4 & objplan::sideBit(iSide)) != 0) && iOwner != iSide;   // or it keeps the side out of a zone
 
-		return (iOwner == 1 || iOwner == 2) && iOwner != iSide;
+		return objplan::isFoe(iSide, iOwner);
 	}
 
 	// What a bot is doing with its post, by edict index.
@@ -1161,9 +1164,17 @@ namespace
 		// Strategy's own (CHANGE 29): the sides that may move it now, and its neutral defenders alive inside it
 		if (mode == objplan::MODE_STRATEGY)
 		{
-			o.mayTake = v.iuser4 & 3;
+			o.mayTake = v.iuser4 & objplan::sideBits();
 			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
-			o.links = static_cast<int>(v.vuser2.x + 0.5f) & 3;   // CHANGE 30
+			o.links = static_cast<int>(v.vuser2.x + 0.5f) & objplan::sideBits();   // CHANGE 30
+
+			// more than two sides (CHANGE 48): sides 3 and 4 inside, and whose hold fuser2 is (it then runs from 0 to 1)
+			if (objplan::g_sides > 2)
+			{
+				o.nIn[3] = static_cast<int>(v.vuser1.z + 0.5f);
+				o.nIn[4] = objplan::g_sides > 3 ? static_cast<int>(v.vuser2.z + 0.5f) : 0;
+				o.holder = static_cast<int>(v.vuser2.y + 0.5f);
+			}
 		}
 
 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
@@ -1231,7 +1242,7 @@ namespace
 		const entvars_t& v = pEnt->v;
 		const int iSide = v.team;
 
-		if (iSide != 1 && iSide != 2)
+		if (!objplan::isSide(iSide))
 			return;
 
 		const int iRow = g_Obj.nRows++;
@@ -1333,13 +1344,13 @@ namespace
 
 		StratKindState(pEnt, iKind, iState);
 
-		if ((iSide != 1 && iSide != 2) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
+		if (!objplan::isSide(iSide) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
 			iState >= objplan::BS_WRECK || v.takedamage == DAMAGE_NO || pEnt->free || objplan::isBarricade(iKind) != bBarricades)
 			return;
 
 		const bool bHurt = iState == objplan::BS_DONE && !objplan::isBarricade(iKind) && StratBuildingHurt(pEnt, fNow);
 
-		const int iBlocks = iKind != objplan::BK_TRUCK ? (v.iuser4 & 3) : 0;   // (on the truck iuser4 is who may drive it)
+		const int iBlocks = iKind != objplan::BK_TRUCK ? (v.iuser4 & objplan::sideBits()) : 0;   // (on the truck iuser4 is who may drive it)
 
 		if (iKind != objplan::BK_TRUCK && iKind != objplan::BK_BARRACKS && iState != objplan::BS_FRAME && !bHurt && iBlocks == 0)
 			return;
@@ -1497,7 +1508,7 @@ namespace
 
 			const int iSide = ObjSideOf(bot.m_pEdict);
 
-			if (iSide != 1 && iSide != 2)
+			if (!objplan::isSide(iSide))
 				continue;
 
 			const int iSlot = i + 1;
@@ -1558,8 +1569,8 @@ namespace
 		// TS's own capture game: when half of a side carries too much to take a flag, the log says so, once a map
 		if (g_Obj.bStock)
 		{
-			int nSide[3] = { 0, 0, 0 };
-			int nHeavy[3] = { 0, 0, 0 };
+			int nSide[objplan::SIDES_MOST + 1] = {};   // (this game has two sides)
+			int nHeavy[objplan::SIDES_MOST + 1] = {};
 
 			for (int i = 0; i < nBots; i++)
 			{
@@ -1835,6 +1846,8 @@ namespace
 			ObjSwitchedOff();
 			return;
 		}
+
+		StratOn();   // reads how many sides fight, before anything here asks (CHANGE 48)
 
 		const char* szMode = CVAR_GET_STRING("tsm_pres_mode");
 
@@ -6008,6 +6021,10 @@ bool CBot::SoldierOwnSide(const edict_t* pSoldier) const
 {
 	const int iSide = pSoldier->v.team;
 
+	// in Strategy the side is the team, however many sides fight (CHANGE 48)
+	if (StratOn() && !IsRoamer() && objplan::isSide(iSide))
+		return pev->team == iSide;
+
 	return iSide >= 1 && iSide <= 3 && RoamSide(m_pEdict) == iSide;
 }
 
@@ -7245,8 +7262,8 @@ namespace
 		Vector vPlace = Vector(0, 0, 0);
 	};
 
-	FragThrow g_FragThrows[3][FRAG_SIDE_THROWS];
-	int g_iFragNext[3] = { 0, 0, 0 };
+	FragThrow g_FragThrows[objplan::SIDES_MOST + 1][FRAG_SIDE_THROWS];
+	int g_iFragNext[objplan::SIDES_MOST + 1] = {};
 
 	// Counted for the log since the map began.
 	struct FragCount
@@ -7337,7 +7354,7 @@ void CBot::FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const
 
 	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vBurst, 300.0f)) != nullptr)
 	{
-		if ((!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)) || !EntityIsAlive(pEnt) || (pEnt->v.team != 1 && pEnt->v.team != 2))
+		if ((!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)) || !EntityIsAlive(pEnt) || !objplan::isSide(pEnt->v.team))
 			continue;
 
 		TraceResult tr;
@@ -7469,7 +7486,7 @@ void CBot::FragThink()
 
 	const int iSide = pev->team;
 
-	if (iSide != 1 && iSide != 2)
+	if (!objplan::isSide(iSide))
 		return;
 
 	const Vector vPlace(m_Frag.at[0], m_Frag.at[1], m_Frag.at[2] - 30.0f);   // the floor under him
@@ -14421,8 +14438,7 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	{
 		const int iSoldierSide = pEntity->v.team;
 
-		if (iSoldierSide == ST_NEUTRAL_SIDE || ((iSoldierSide == 1 || iSoldierSide == 2) && (pev->team == 1 || pev->team == 2) &&
-			iSoldierSide != pev->team))
+		if (iSoldierSide == ST_NEUTRAL_SIDE || objplan::isFoe(pev->team, iSoldierSide))
 			return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
 	}
 

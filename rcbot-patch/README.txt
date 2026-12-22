@@ -1585,6 +1585,22 @@ Under rcbot_st_gunners (1), no new cvar. Not changed: the Gunship's pods and gun
 Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables, all 2916 ways to fill the slots, 36589 checks, 0 failed. Not tried in a game.
 
 ===============================================================================
+CHANGE 48: STRATEGY -- THE BOTS COUNT THE SIDES (rcbot-ts-sides.patch)
+===============================================================================
+
+    objplan::g_sides, setSides, isSide, isFoe, sideBit, sideBits, foesIn, holdOf (bot_objective.h); StratOn, ObjAddRing, StratBuildingIsEnemy,
+    CBot::SoldierOwnSide, CBot::IsEnemy, the hand grenades' side lists (bot.cpp)
+
+Preparation for Strategy with three and four sides. The bots' code asked "is it 1 or 2" and took the enemy to be 3 minus one's own side. It now
+asks isSide and isFoe over g_sides, which is 2: with two sides every answer is the same as before, and nothing changes in a game.
+g_sides becomes 3 or 4 only in Strategy and only when the cvar st_sides_play says so. No plugin makes that cvar yet, and st_zones does not
+publish sides 3 and 4 yet (the fields are in docs\BOT_OBJECTIVES.txt 2.5.1); without it the number is 2. With more than two sides a side attacks
+the command truck nearest its own zones, not all of them at once; the rest follows from the same rules over all enemies.
+Two sides only, as before: TS's own briefcase game (CHANGE 12), Assault, Uplink and Capture the Flag.
+Tested: this header against CHANGE 47's over random two-side cases (199505 plans for 4.1 million bots, 47 million single questions): none
+differs. rcbot-patch\test\test_bot_objective.cpp has cases for three and four sides, 327 checks, 0 failed. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1630,14 +1646,15 @@ REBUILDING
     git apply rcbot-ts-hand.patch
     git apply rcbot-ts-gunners.patch
     git apply rcbot-ts-designs.patch
+    git apply rcbot-ts-sides.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-nine together give, file for file, the source in src\;
+In this order. The forty together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-nine applied to the working
+apply those to the working tree, without --index (all forty applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-nine, CHANGE 47 included.
+the build of all forty, CHANGE 48 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

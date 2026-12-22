@@ -36,6 +36,39 @@ namespace objplan
 	enum : int { BS_FRAME = 0, BS_DONE = 1, BS_RAZING = 2, BS_WRECK = 3 };
 	constexpr int BUILDING_ID_BASE = 0x10000;       // a building's id: this and its edict index, apart from kind * 256 + number
 
+	// THE SIDES (CHANGE 48): how many fight, 2 in every mode; Strategy's more-than-two maps raise it to 3 or 4 while they are played (bot.cpp
+	// StratOn). Every question about a side is asked here: 0 is nobody, 99 Strategy's neutral defenders, and neither is a side. Where a map or
+	// a plugin marks sides in bits, side n is bit n - 1.
+	constexpr int SIDES_MOST = 4;
+	inline int g_sides = 2;
+
+	inline void setSides(const int n)
+	{
+		g_sides = std::max(2, std::min(SIDES_MOST, n));
+	}
+
+	inline bool isSide(const int side)
+	{
+		return side >= 1 && side <= g_sides;
+	}
+
+	// Whether other is a side that fights side. For two sides: other == 3 - side.
+	inline bool isFoe(const int side, const int other)
+	{
+		return isSide(side) && isSide(other) && other != side;
+	}
+
+	inline int sideBit(const int side)
+	{
+		return isSide(side) ? 1 << (side - 1) : 0;
+	}
+
+	// The bits of all sides that fight; what a plugin writes above them is not read.
+	inline int sideBits()
+	{
+		return (1 << g_sides) - 1;
+	}
+
 	inline bool isBarricade(const int bkind)
 	{
 		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
@@ -101,7 +134,7 @@ namespace objplan
 	// stands, takes damage and is the OTHER side's: never its own side's, never nobody's, never for a bot of no side.
 	inline bool vehIsEnemy(const int mySide, const int owner, const bool wreck, const bool damageable)
 	{
-		return (mySide == 1 || mySide == 2) && (owner == 1 || owner == 2) && owner != mySide && !wreck && damageable;
+		return isFoe(mySide, owner) && !wreck && damageable;
 	}
 
 	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
@@ -174,14 +207,15 @@ namespace objplan
 		int id = 0;               // kind * 256 + number; the same objective keeps its id when its entity is made again
 		Kind kind = K_NONE;
 		int number = 0;           // a point's or a zone's number; the side whose flag it is; 1 for the uplink
-		int owner = 0;            // point or zone: 0, 1, 2. A flag: the side whose flag it is. The uplink: 0
+		int owner = 0;            // point or zone: 0 or a side. A flag: the side whose flag it is. The uplink: 0
 		float x = 0.0f, y = 0.0f, z = 0.0f;   // a ring: its floor point. A carried thing: its origin
 		float radius = 0.0f;      // a ring: how far across the floor counts as in it. A flag: how near a guard stands
 		float reach = 128.0f;     // a ring: how far above or below its floor still counts
 		int state = 0;            // ST_QUIET.. for a point or a zone, ST_HOME.. for the uplink and a flag
 		int taker = 0;            // point or zone, ST_TAKEN: the side taking it
 		float progress = 0.0f;    // point: -1 to +1, side 1 holding it in full at +1. Zone: the carrier's hold, 0 to 1
-		int nIn[3] = { 0, 0, 0 }; // players inside a ring, by side (index 1 and 2)
+		int holder = 0;           // point, more than two sides (CHANGE 48): whose hold progress is, then 0 to 1; 0: progress as above
+		int nIn[SIDES_MOST + 1] = {}; // players inside a ring, by side (index 1 and up)
 		int carrierSlot = 0;      // uplink or flag, ST_CARRIED: who carries it, and for which side
 		int carrierSide = 0;
 		float left = -1.0f;       // uplink or flag, ST_DROPPED: seconds before it flies home, -1 for none
@@ -189,18 +223,18 @@ namespace objplan
 		float padReach = 0.0f;    // a flag: how near its pad counts as at it, 0 for the setting's (tsm_cf_pad_radius)
 		bool scoreReady = false;  // a flag, ST_CARRIED: its carrier would score at his pad now
 		bool pathable = true;     // a waypoint leads to it
-		// Strategy (CHANGE 29). A zone: the sides that may move it now (st_zones' iuser4: bit 1 side 1, bit 2 side 2; 3, both, in
+		// Strategy (CHANGE 29). A zone: the sides that may move it now (st_zones' iuser4, sideBit: 1 side 1, 2 side 2, 4, 8; 3, both, in
 		// every other mode, so nothing changes there) and its neutral defenders alive inside it (fuser4). A building: its kind
 		// (BK_*), its state (BS_*), and whether its health fell lately (it is being hurt)
 		int mayTake = 3;
 		int defenders = 0;
-		// Strategy (CHANGE 30): the sides the map's links join to a zone (st_zones' vuser2 x: bit 1 side 1, bit 2 side 2), whether
+		// Strategy (CHANGE 30): the sides the map's links join to a zone (st_zones' vuser2 x, bits as above), whether
 		// or not defenders live in it; 3 in every other mode. A defended zone is cleared by a side it is linked to
 		int links = 3;
 		int bkind = 0;
 		int bstate = 0;
 		bool hurt = false;
-		int zblock = 0;           // the sides this building keeps out of a zone (st_zones' iuser4 on it: bit 1 side 1, bit 2 side 2)
+		int zblock = 0;           // the sides this building keeps out of a zone (st_zones' iuser4 on it, bits as above)
 	};
 
 	struct Bot
@@ -277,10 +311,30 @@ namespace objplan
 		return o.state == ST_DROPPED && o.left >= 0.0f && o.left < OBJ_FLIES_HOME_SOON;
 	}
 
-	// Whether the other side is at a point of this side's: a player of it inside, or its hold wearing the point down.
+	// How many players of the sides that fight this one stand in a ring.
+	inline int foesIn(const Obj& o, const int side)
+	{
+		int n = 0;
+
+		for (int s = 1; s <= g_sides; s++)
+		{
+			if (isFoe(side, s))
+				n += o.nIn[s];
+		}
+
+		return n;
+	}
+
+	// A side's hold on a point: +1 in full, 0 neutral, below 0 another side's.
+	inline float holdOf(const Obj& o, const int side)
+	{
+		return o.progress * ((o.holder != 0 ? o.holder == side : side == 1) ? 1.0f : -1.0f);
+	}
+
+	// Whether another side is at a point of this side's: a player of it inside, or its hold wearing the point down.
 	inline bool underAttack(const Obj& o, const int side)
 	{
-		return o.nIn[3 - side] > 0 || (o.state == ST_TAKEN && o.taker == 3 - side);
+		return foesIn(o, side) > 0 || (o.state == ST_TAKEN && isFoe(side, o.taker));
 	}
 
 	// Whether a role at an objective still makes sense for a bot of this side. The planner carries a post over by it, and
@@ -290,13 +344,11 @@ namespace objplan
 		if (o == nullptr)
 			return false;
 
-		const int other = 3 - side;
-
 		switch (role)
 		{
 		case R_TAKE:
 			// a Strategy zone the side may not move now (no link, defenders inside, a base with its buildings) is no TAKE
-			return isRing(*o) && o->pathable && o->owner != side && (o->mayTake & side) != 0;
+			return isRing(*o) && o->pathable && o->owner != side && (o->mayTake & sideBit(side)) != 0;
 		case R_CLEAR:
 			return isRing(*o) && o->pathable;
 		case R_RETAKE:
@@ -315,16 +367,16 @@ namespace objplan
 			return isCarriable(*o) && o->state == ST_CARRIED && o->carrierSide == side && o->carrierSlot != slot;
 		case R_HUNT:
 			if (o->kind == K_UPLINK)
-				return o->state == ST_CARRIED && o->carrierSide == other;
+				return o->state == ST_CARRIED && isFoe(side, o->carrierSide);
 			if (o->kind == K_FLAG)
-				return o->owner == side && o->state == ST_CARRIED && o->carrierSide == other;
+				return o->owner == side && o->state == ST_CARRIED && isFoe(side, o->carrierSide);
 			return false;
 		case R_RETURN:
 			return o->kind == K_FLAG && o->owner == side && o->state == ST_DROPPED && o->pathable && !leavingSoon(*o);
 		case R_GUARD:
 			return o->kind == K_FLAG && o->owner == side && o->state == ST_HOME && o->pathable;
 		case R_ATTACK:
-			return o->kind == K_BUILDING && o->owner == other && o->bstate != BS_WRECK && o->pathable;
+			return o->kind == K_BUILDING && isFoe(side, o->owner) && o->bstate != BS_WRECK && o->pathable;
 		case R_DEFEND:
 			return o->kind == K_BUILDING && o->owner == side && o->bstate == BS_DONE && o->hurt && o->pathable;
 		case R_BUILD:
@@ -339,7 +391,6 @@ namespace objplan
 	// objective id, 0 for none left.
 	inline int chooseTarget(const Bot& carrier, const Obj* objs, const int nObjs, const int side, const int prevTarget)
 	{
-		const int other = 3 - side;
 		int best = 0;
 		float bestCost = 1e18f;
 		float prevCost = -1.0f;
@@ -351,7 +402,7 @@ namespace objplan
 			if (z.kind != K_ZONE || z.owner == side || !z.pathable)
 				continue;
 
-			const float cost = walkTo(carrier, z) + OBJ_ZONE_ENEMY_COST * static_cast<float>(z.nIn[other]) +
+			const float cost = walkTo(carrier, z) + OBJ_ZONE_ENEMY_COST * static_cast<float>(foesIn(z, side)) +
 				(z.state == ST_CONTESTED ? OBJ_ZONE_CONTEST_COST : 0.0f);
 
 			if (z.id == prevTarget)
@@ -426,11 +477,11 @@ namespace objplan
 		return nullptr;
 	}
 
-	// Where the carrier of a flag turns it in: the pad of the flag that the carrier's side owns (the flag carried is the other
+	// Where the carrier of a flag turns it in: the pad of the flag that the carrier's side owns (the flag carried is another
 	// side's). nullptr when the side has no flag among the objectives, or the objective is no flag.
 	inline const Obj* padFor(const Obj* objs, const int nObjs, const Obj& carried)
 	{
-		if (carried.kind != K_FLAG || (carried.carrierSide != 1 && carried.carrierSide != 2))
+		if (carried.kind != K_FLAG || !isSide(carried.carrierSide))
 			return nullptr;
 
 		return findKind(objs, nObjs, K_FLAG, carried.carrierSide);
@@ -439,7 +490,6 @@ namespace objplan
 	inline int assaultDemands(Demand* d, const int side, const Obj* objs, const int nObjs, const Bot* bots, const int nBots)
 	{
 		int n = 0;
-		const int other = 3 - side;
 		const Obj* quiet[64];
 		int nQuiet = 0;
 		int nHeld = 0;
@@ -466,22 +516,23 @@ namespace objplan
 				continue;
 
 			// my side's hold on it: +1 in full, 0 neutral, -1 the other side's in full
-			const float q = o.progress * (side == 1 ? 1.0f : -1.0f);
+			const float q = holdOf(o, side);
 			const int mineIn = botsInside(o, bots, nBots, side);
 			const int others = std::max(0, o.nIn[side] - mineIn);   // players of this side in it that are no bot of the plan
-			const bool enemyIn = o.nIn[other] > 0;
+			const int nFoes = foesIn(o, side);
+			const bool enemyIn = nFoes > 0;
 
 			if (o.owner != side)
 			{
 				// worn down to neutral first and built up after, so the other side's point asks for one more
-				int base = (o.owner == other) ? 3 : 2;
+				int base = isFoe(side, o.owner) ? 3 : 2;
 
 				if (enemyIn)
 					base++;
 
 				float prio = 1.0f;
 
-				if (o.owner == other)
+				if (isFoe(side, o.owner))
 					prio += 0.3f;
 				if (o.state == ST_CONTESTED)
 					prio += 0.5f;
@@ -500,7 +551,7 @@ namespace objplan
 			{
 				// the further the other side has worn it down, the sooner
 				const float wear = std::max(0.0f, std::min(1.0f, 1.0f - q));
-				const int base = o.nIn[other] >= 3 ? 3 : 2;
+				const int base = nFoes >= 3 ? 3 : 2;
 
 				addDemand(d, n, o, R_RETAKE, std::max(1, base - others), 2.0f + wear);
 			}
@@ -582,12 +633,15 @@ namespace objplan
 	inline int flagDemands(Demand* d, const int side, const Obj* objs, const int nObjs)
 	{
 		int n = 0;
-		const int other = 3 - side;
 		const Obj* own = findKind(objs, nObjs, K_FLAG, side);
-		const Obj* enemy = findKind(objs, nObjs, K_FLAG, other);
 
-		if (enemy != nullptr)
+		for (int s = 1; s <= g_sides; s++)
 		{
+			const Obj* enemy = isFoe(side, s) ? findKind(objs, nObjs, K_FLAG, s) : nullptr;
+
+			if (enemy == nullptr)
+				continue;
+
 			if (enemy->state == ST_HOME && enemy->pathable)
 				addDemand(d, n, *enemy, R_FETCH, 2, 2.0f);
 			else if (enemy->state == ST_DROPPED && enemy->pathable && !leavingSoon(*enemy))
@@ -602,7 +656,7 @@ namespace objplan
 				addDemand(d, n, *own, R_GUARD, 2, 1.5f);
 			else if (own->state == ST_DROPPED && own->pathable && !leavingSoon(*own))
 				addDemand(d, n, *own, R_RETURN, 1, 4.0f);
-			else if (own->state == ST_CARRIED && own->carrierSide == other)
+			else if (own->state == ST_CARRIED && isFoe(side, own->carrierSide))
 				addDemand(d, n, *own, R_HUNT, 3, 3.5f);
 		}
 
@@ -648,7 +702,6 @@ namespace objplan
 		const int nAvail, const int sc, const int perObj)
 	{
 		int n = 0;
-		const int other = 3 - side;
 		const Obj* quiet[64];
 		const Obj* defended[64];
 		int nQuiet = 0;
@@ -677,10 +730,11 @@ namespace objplan
 			if (o.kind != K_POINT || !o.pathable)
 				continue;
 
-			const float q = o.progress * (side == 1 ? 1.0f : -1.0f);
+			const float q = holdOf(o, side);
 			const int mineIn = botsInside(o, bots, nBots, side);
 			const int others = std::max(0, o.nIn[side] - mineIn);
-			const bool enemyIn = o.nIn[other] > 0;
+			const int nFoes = foesIn(o, side);
+			const bool enemyIn = nFoes > 0;
 
 			if (o.owner != side)
 			{
@@ -693,17 +747,17 @@ namespace objplan
 				}
 
 				// no link to it, or a base zone with its side's buildings still in it
-				if ((o.mayTake & side) == 0)
+				if ((o.mayTake & sideBit(side)) == 0)
 					continue;
 
-				int base = (o.owner == other) ? 3 : 2;
+				int base = isFoe(side, o.owner) ? 3 : 2;
 
 				if (enemyIn)
 					base++;
 
 				float prio = 1.0f;
 
-				if (o.owner == other)
+				if (isFoe(side, o.owner))
 					prio += 0.3f;
 				if (o.state == ST_CONTESTED)
 					prio += 0.5f;
@@ -720,7 +774,7 @@ namespace objplan
 			else if (underAttack(o, side))
 			{
 				const float wear = std::max(0.0f, std::min(1.0f, 1.0f - q));
-				const int base = o.nIn[other] >= 3 ? 3 : 2;
+				const int base = nFoes >= 3 ? 3 : 2;
 
 				addDemand(d, n, o, R_RETAKE, std::max(1, base * sc - others), 2.0f + wear);
 			}
@@ -785,7 +839,7 @@ namespace objplan
 			{
 				nearest[k] = nearestHeld(objs, nObjs, side, defended[k]->x, defended[k]->y);
 
-				if (!linksKnown || (defended[k]->links & side) != 0)
+				if (!linksKnown || (defended[k]->links & sideBit(side)) != 0)
 					order[nLinked++] = k;
 			}
 
@@ -821,6 +875,24 @@ namespace objplan
 		int nBarracks = 0;
 		int nHurt = 0;
 		int nFrames = 0;
+		int truckFoe = 0;         // whose command truck is attacked: with one side to fight its, with more the one nearest the side's zones
+		float truckNear = 0.0f;
+
+		for (int i = 0; i < nObjs; i++)
+		{
+			const Obj& o = objs[i];
+
+			if (o.kind != K_BUILDING || !o.pathable || o.bstate == BS_WRECK || o.bkind != BK_TRUCK || !isFoe(side, o.owner))
+				continue;
+
+			const float d2 = nearestHeld(objs, nObjs, side, o.x, o.y);
+
+			if (truckFoe == 0 || d2 < truckNear || (d2 == truckNear && o.owner < truckFoe))
+			{
+				truckFoe = o.owner;
+				truckNear = d2;
+			}
+		}
 
 		for (int i = 0; i < nObjs; i++)
 		{
@@ -829,13 +901,15 @@ namespace objplan
 			if (o.kind != K_BUILDING || !o.pathable || o.bstate == BS_WRECK)
 				continue;
 
-			if (o.owner == other)
+			if (isFoe(side, o.owner))
 			{
-				if (o.bkind == BK_TRUCK)
+				if (o.bkind == BK_TRUCK && o.owner == truckFoe)
 					addDemand(d, n, o, R_ATTACK, 3 * sc, 0.6f);
+				else if (o.bkind == BK_TRUCK)
+					continue;
 				else if (o.bkind == BK_BARRACKS && nBarracks < 64)
 					barracks[nBarracks++] = &o;
-				else if ((o.zblock & side) != 0 && nBlockers < 64)
+				else if ((o.zblock & sideBit(side)) != 0 && nBlockers < 64)
 					blockers[nBlockers++] = &o;
 			}
 			else if (o.owner == side)
@@ -978,7 +1052,7 @@ namespace objplan
 		{
 			const Order& o = orders[i];
 
-			if (o.slot != slot || o.side != side || (side != 1 && side != 2) || !orderPlayable(o.kind))
+			if (o.slot != slot || o.side != side || !isSide(side) || !orderPlayable(o.kind))
 				continue;
 
 			if (best == nullptr || o.serial > best->serial)
@@ -1087,7 +1161,7 @@ namespace objplan
 		static Demand demands[MAX_DEMANDS];
 		bool deferred[MAX_BOTS] = {};
 
-		for (int side = 1; side <= 2; side++)
+		for (int side = 1; side <= g_sides; side++)
 		{
 			int changes = 0;
 			int mine[MAX_BOTS];
