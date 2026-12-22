@@ -269,14 +269,17 @@ take(id, what)
 	st_pool_add(st_side(id), -cost);
 	if (what == ST_AV_ROCKET)
 	{
+		// the command gives the launcher itself (never ts_giveweapon: he would own the big one and it would refuse)
 		new bool:had = g_light[id];
-		g_light[id] = true;
 		server_cmd("h9_rocket_light %d 1", id);
 		server_exec();
-		if (!had)
+		if (!has_launcher(id))
 		{
-			ts_giveweapon(id, AV_LAUNCHER, 0, 0);
+			st_pool_add(st_side(id), cost);
+			client_print(id, print_center, "No launcher for you now.");
+			return;
 		}
+		g_light[id] = true;
 		client_print(id, print_chat, "[ST] Light rocket launcher %s: no lock-on. %d credits.", had ? "filled" : "taken", cost);
 		return;
 	}
