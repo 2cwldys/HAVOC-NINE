@@ -554,7 +554,7 @@ public tell_types(taskid)
 want(type, side, bool:wreck, out[], len)
 {
 	out[0] = 0;
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		get_pcvar_string(wreck ? g_cv_wreck[type][side] : g_cv_model[type][side], out, len);
 		trim(out);
