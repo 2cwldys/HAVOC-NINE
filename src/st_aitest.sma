@@ -52,7 +52,7 @@ new g_win[3];
 #define DC_OTHER 6
 #define DC_KINDS 7
 new g_built[3], g_lost[3], g_vbuilt[3], g_vlost[3], g_zones_most[3], g_kills[3], g_stalls;
-new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
+new g_died[3][DC_KINDS], g_zwas[ST_MAX_ZONES + 1], g_flips[3], g_freed[3], g_mines[3][2], Float:g_mseen[4097], g_mside[4097], Float:g_mat[4097][3], g_mkills[3], Float:g_bat[ST_MAX_BUILDINGS + 1][3];   // charges planted (by bots, by soldiers), deaths by what killed them, zones taken and enemy zones broken
 new g_drv[3], g_gun[3], g_seatk[3], g_marks[3];      // seconds of a wheel held and of a gun manned, kills from a seat, attack marks set
 new bool:g_bwas[ST_MAX_BUILDINGS + 1];               // that building stood a second ago
 new g_sig, Float:g_sig_at;
@@ -500,7 +500,7 @@ match_reset()
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
-		g_flips[s] = g_freed[s] = g_mines[s][0] = g_mines[s][1] = 0;
+		g_flips[s] = g_freed[s] = g_mines[s][0] = g_mines[s][1] = g_mkills[s] = 0;
 		for (new c = 0; c < DC_KINDS; c++)
 		{
 			g_died[s][c] = 0;
@@ -622,7 +622,9 @@ play_count()
 		new t = pev(c, pev_team);
 		if ((t == 1 || t == 2) && (g_mseen[c] <= 0.0 || now - g_mseen[c] > 2.5 || g_mseen[c] > now))
 		{
-			g_mines[t][pev(c, pev_owner) > get_maxplayers() ? 1 : 0]++;
+			g_mines[t][pev(c, pev_owner) > 0 ? 0 : 1]++;   // a soldier's has no owner
+			g_mside[c] = t;
+			pev(c, pev_origin, g_mat[c]);
 		}
 		g_mseen[c] = now;
 	}
@@ -637,10 +639,35 @@ play_count()
 		if (g_bwas[b] && !alive && (side == 1 || side == 2))
 		{
 			g_lost[side]++;
-			say_all("side %d lost a building (kind %d)", side, kind);
+			new by = charge_at(3 - side, g_bat[b], now);
+			g_mkills[3 - side] += by;
+			say_all("side %d lost a building (kind %d)%s", side, kind, by ? ", a demolition charge went off there" : "");
 		}
 		g_bwas[b] = alive;
+		if (alive && pev_valid(ent))
+		{
+			pev(ent, pev_origin, g_bat[b]);
+		}
 	}
+}
+
+/// Whether a side's charge that lay by a building was gone (so it went off) within the last seconds.
+charge_at(by, const Float:at[3], Float:now)
+{
+	for (new c = 1; c < sizeof g_mseen; c++)
+	{
+		if (g_mside[c] == by && g_mseen[c] > 0.0 && g_mseen[c] < now && now - g_mseen[c] < 3.5)
+		{
+			new Float:d[3];
+			d[0] = g_mat[c][0] - at[0];
+			d[1] = g_mat[c][1] - at[1];
+			if (floatsqroot(d[0] * d[0] + d[1] * d[1]) < 450.0)
+			{
+				return 1;
+			}
+		}
+	}
+	return 0;
 }
 
 public st_mark_placed(side, slot, kind, Float:origin[3])
@@ -710,7 +737,7 @@ public st_match_won(winner, reasons)
 		say_all("SUMMARY side %d: buildings lost %d, seconds at a wheel %d, at a vehicle's gun %d, kills from a seat %d, attack marks %d", s, g_lost[s], g_drv[s], g_gun[s], g_seatk[s], g_marks[s]);
 		say_all("SUMMARY side %d: zones taken %d, enemy zones broken %d; its players killed by bots %d, people %d, soldiers %d, defenders %d, towers %d, vehicles %d, else %d", s, g_flips[s], g_freed[s],
 			g_died[s][DC_BOT], g_died[s][DC_PERSON], g_died[s][DC_SOLDIER], g_died[s][DC_NEUTRAL], g_died[s][DC_TOWER], g_died[s][DC_SEAT], g_died[s][DC_OTHER]);
-		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d", s, g_mines[s][0], g_mines[s][1]);
+		say_all("SUMMARY side %d: demolition charges planted by bots %d, by soldiers %d; enemy buildings that fell as one went off %d", s, g_mines[s][0], g_mines[s][1], g_mkills[s]);
 	}
 	go(TT_OVER);
 }

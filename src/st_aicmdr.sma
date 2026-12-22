@@ -184,6 +184,20 @@ new Float:g_gather[3];
 // the second group: with men to spare a part of them goes against another zone meanwhile
 new g_2zone[ST_SIDES + 1], g_2size[ST_SIDES + 1], Float:g_2since[ST_SIDES + 1], Float:g_2next[ST_SIDES + 1], Float:g_2at[ST_SIDES + 1][3];
 new g_2bars[ST_SIDES + 1], g_2name[ST_SIDES + 1][40];
+// what it spent since it took the chair, by kind, and how much of it while over 5000 credits lay there (st_ai_log)
+enum
+{
+	SA_C_BASE = 0,
+	SA_C_GUARD,
+	SA_C_RESEARCH,
+	SA_C_SQUAD,
+	SA_C_WAVE,
+	SA_C_VEHICLE,
+	SA_C_OTHER,
+	SA_COSTS
+};
+new g_paid[ST_SIDES + 1][SA_COSTS], g_paidrich[ST_SIDES + 1][SA_COSTS], g_paidmin[ST_SIDES + 1];
+new Float:g_hsince[SA_ENTS], bool:g_hsaid[SA_ENTS], g_hangs[ST_SIDES + 1];   // since when a unit has not got on, and how many did not for 20 s
 // vehicles
 new Float:g_vsince[ST_VEH_MAX + 1], g_vent[ST_VEH_MAX + 1], bool:g_vrep[ST_VEH_MAX + 1], Float:g_vheld[ST_VEH_MAX + 1];
 new g_vn[3], g_vforce[3];
@@ -769,13 +783,72 @@ public task_tick()
 	}
 	g_next[side] = floatmax(g_next[side] + float(StAi_ThinkTenths(difficulty(side))) / 10.0 / float(SA_JOBS), now - 0.5);
 	ms = tickcount();
+	new pool = st_pool_get(side), kind = pay_kind(side, g_job[side]);
 	job(side, g_job[side], now);
+	paid(side, kind, pool);
 	cost_note(g_job[side], ms);
 	if (++g_job[side] >= SA_JOBS)
 	{
 		g_job[side] = 0;
 		g_cycle[side]++;
 	}
+}
+
+/// What a job's spending counts as: the place jobs' by what is wanted (before the job, which forgets it), the wave's in job itself.
+pay_kind(side, what)
+{
+	switch (what)
+	{
+		case SA_J_PLACE, SA_J_PLACE2, SA_J_PLACE3:
+		{
+			new w = g_want[side];
+			return (w == ST_AIW_TOWER || w == ST_AIW_BARRICADE) ? SA_C_GUARD : SA_C_BASE;
+		}
+		case SA_J_RESEARCH:
+		{
+			return SA_C_RESEARCH;
+		}
+		case SA_J_SQUADS:
+		{
+			return SA_C_WAVE;
+		}
+		case SA_J_VEHICLES:
+		{
+			return SA_C_VEHICLE;
+		}
+	}
+	return SA_C_OTHER;
+}
+
+/// Counts what went out of the pool since it held so much.
+paid(side, kind, before)
+{
+	new d = before - st_pool_get(side);
+	if (d <= 0)
+	{
+		return;
+	}
+	g_paid[side][kind] += d;
+	if (before >= 5000)
+	{
+		g_paidrich[side][kind] += d;
+	}
+}
+
+/// Once a minute of play: the credits, what they went for so far, and the units that hung.
+paid_log(side)
+{
+	new m = st_play_seconds() / 60;
+	if (m == g_paidmin[side])
+	{
+		return;
+	}
+	g_paidmin[side] = m;
+	ailog(side, "credits %d; spent: base %d, towers and barriers %d, research %d, squads %d, waves %d, vehicles %d, else %d", st_pool_get(side), g_paid[side][SA_C_BASE],
+		g_paid[side][SA_C_GUARD], g_paid[side][SA_C_RESEARCH], g_paid[side][SA_C_SQUAD], g_paid[side][SA_C_WAVE], g_paid[side][SA_C_VEHICLE], g_paid[side][SA_C_OTHER]);
+	ailog(side, "of it with over 5000 there: base %d, towers and barriers %d, research %d, squads %d, waves %d, vehicles %d, else %d; hung for 20 s: %d", g_paidrich[side][SA_C_BASE],
+		g_paidrich[side][SA_C_GUARD], g_paidrich[side][SA_C_RESEARCH], g_paidrich[side][SA_C_SQUAD], g_paidrich[side][SA_C_WAVE], g_paidrich[side][SA_C_VEHICLE],
+		g_paidrich[side][SA_C_OTHER], g_hangs[side]);
 }
 
 /// What a piece of its thinking cost the server, in milliseconds: the worst, the sum and the count of each (amx_st_ai prints them).
@@ -798,6 +871,7 @@ job(side, what, Float:now)
 		case SA_J_ASSETS:
 		{
 			sense_assets(side, now);
+			paid_log(side);
 		}
 		case SA_J_UNITS:
 		{
@@ -818,7 +892,9 @@ job(side, what, Float:now)
 		}
 		case SA_J_SQUADS:
 		{
+			new pool = st_pool_get(side);
 			squad_job(side);
+			paid(side, SA_C_SQUAD, pool);
 			wave_job(side);
 		}
 		case SA_J_VEHICLES:
@@ -907,7 +983,12 @@ side_begin(side)
 	{
 		g_count[side][i] = 0;
 	}
-	g_hung[side] = g_hops[side] = 0;
+	g_hung[side] = g_hops[side] = g_hangs[side] = 0;
+	g_paidmin[side] = 0;
+	for (new i = 0; i < SA_COSTS; i++)
+	{
+		g_paid[side][i] = g_paidrich[side][i] = 0;
+	}
 	g_farok[side] = 0.0;
 	st_mark_clear(side);   // a human's old marks would draw the artillery's fire
 	ailog(side, "the AI commands: %d credits, net %d points %d links", st_pool_get(side), g_nn, g_nl);
@@ -3165,7 +3246,19 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 		g_sat[e][1] = o[1];
 		g_ssince[e] = now;
 		g_slev[e] = 0;
+		g_hsince[e] = now;
+		g_hsaid[e] = false;
 		return false;
+	}
+	if (now < g_hsince[e])
+	{
+		g_hsince[e] = now;   // another map's
+	}
+	if (!g_hsaid[e] && now - g_hsince[e] >= 20.0)
+	{
+		g_hsaid[e] = true;
+		g_hangs[side]++;
+		ailog(side, "unit %d (role %d) has not got on for 20 s at %.0f %.0f %.0f, to %.0f %.0f", e, g_role[e], o[0], o[1], o[2], pt[0], pt[1]);
 	}
 	if (now - g_ssince[e] < 10.0)
 	{
