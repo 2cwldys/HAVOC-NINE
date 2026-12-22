@@ -2874,6 +2874,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
+  * rcbot_st_gunners 1 (the default; CHANGE 46, not tried in a game): bot gunners of tanks, APCs, trucks and buggies aim ahead of what moves, fire
+    only when the gun points there, and hold fire with their own side in the line. At men a tank's gunner uses the coaxial gun while the cannon loads.
 
 
 15. THE SCREEN

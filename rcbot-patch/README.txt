@@ -1553,6 +1553,22 @@ grenades and rocket launchers in the hand are let be, and a Mech. A gun knocked 
 Tested: rcbot-patch\test\test_bot_hand.cpp, 834 checks, 0 failed. Not tried in a game.
 
 ===============================================================================
+CHANGE 46: STRATEGY -- GUNNERS LEAD, AND HOLD FIRE FOR THEIR OWN (rcbot-ts-gunners.patch)
+===============================================================================
+
+    ground:: (bot_ground.h, new); CBot::GroundGunThink, VehThink (bot.cpp); air::lookFor (bot_air.h); rcbot_st_gunners (dll.cpp)
+
+A bot at the gun of a tank, APC, truck or buggy, or at the tank commander's own gun, looked at the middle of its target and held fire down 0.8 s
+later: shells went behind anything that moved, its own men in the line were fired on, and it fired whether the turret had come round or not.
+Now it works out where its gun has to point: a shell as far ahead as it flies and as high as it falls, with the tank's own movement in it, a
+round one frame ahead. It fires when the gun, whose angles the vehicle publishes, points there (a shell only once the turret has been steady
+for 0.16 s), when the first thing in the line is not of its own side nor a wall, and, with mp_friendlyfire on, no shell where it would burst
+within 200 units of its own men. A target that the gun cannot be tipped to, or that haze or smoke hides, is no target. At men the tank's gunner
+lays for the coaxial gun while the cannon loads. rcbot_st_gunners 0: as before. Default 1.
+A designed tank with another cannon (grenades, missiles) is led as if it had the tank's own: the vehicle does not publish its gun.
+Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables and sums, 19252 checks, 0 failed. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1596,14 +1612,15 @@ REBUILDING
     git apply rcbot-ts-air.patch
     git apply rcbot-ts-mapgate.patch
     git apply rcbot-ts-hand.patch
+    git apply rcbot-ts-gunners.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-seven together give, file for file, the source in src\;
+In this order. The thirty-eight together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-seven applied to the working
+apply those to the working tree, without --index (all thirty-eight applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-seven, CHANGE 45 included.
+the build of all thirty-eight, CHANGE 46 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

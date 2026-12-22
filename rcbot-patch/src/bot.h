@@ -60,6 +60,7 @@
 #include "bot_weapons.h"
 #include "bot_mech.h"
 #include "bot_hand.h"
+#include "bot_ground.h"
 #include "bot_frag.h"
 #include "bot_client.h"
 #include "megahal.h"
@@ -3923,6 +3924,7 @@ public:
 	bool VehThink();
 	// the guns of a flying machine from its seat (CHANGE 43)
 	void AirGunThink(edict_t* pVeh, int iSeat);
+	void GroundGunThink(edict_t* pVeh, const ground::Gun& gun, edict_t* pTarget, const air::Aim& now, float fTurret);
 
 	// FREE LOCAL MEMORY
 	// free memory of structures inside the bot

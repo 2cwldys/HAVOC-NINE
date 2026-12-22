@@ -203,7 +203,7 @@ namespace air
 	constexpr float REACH = 8192.0f;
 
 	template <class Trace>
-	Vec lookFor(const Vec& eye, const Vec& pivot, const Vec& aim, Trace trace)
+	Vec lookFor(const Vec& eye, const Vec& pivot, const Vec& aim, Trace trace, const float nearest = NEAREST)
 	{
 		const Vec way = unit(aim - pivot);
 		const float need = len(aim - eye);
@@ -211,7 +211,7 @@ namespace air
 
 		for (int i = 0; i < 3; i++)
 		{
-			const float seen = std::max(len(trace(eye, eye + look * REACH) - eye), NEAREST);
+			const float seen = std::max(len(trace(eye, eye + look * REACH) - eye), nearest);
 
 			if (i == 0 && std::fabs(seen - need) <= 48.0f)
 				return look;

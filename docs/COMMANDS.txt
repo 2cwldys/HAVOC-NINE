@@ -8665,6 +8665,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  rcbot_st_air              1          1: bots in a Helicopter or Gunship fire
                                       their seat's gun; 0: they only ride
                                       (rcbot_mm.dll)
+ rcbot_st_gunners          1          1: bot gunners of tanks, APCs, trucks and
+                                      buggies lead what moves and hold fire
+                                      with their own side in the line; 0: they
+                                      fire at the target's middle, as before
+                                      (rcbot_mm.dll)
  rcbot_st_frags            0          1: bots throw the frags of their kit on
                                       Strategy maps (rcbot_mm.dll)
  rcbot_st_rockets          0          1: bots on foot use the rocket launcher
