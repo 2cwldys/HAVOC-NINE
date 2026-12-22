@@ -534,6 +534,7 @@ void CWorld::Precache()
 
 	// Set up game rules
 	delete g_pGameRules;
+	g_pGameRules = nullptr; // H9: InstallGameRules runs the command buffer first; an addbot or a kick in it must not reach the dead rules (client.cpp asks)
 
 	g_pGameRules = InstallGameRules();
 

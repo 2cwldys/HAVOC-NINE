@@ -179,7 +179,8 @@ void ClientDisconnect(edict_t* pEntity)
 
 	// TSPlayerDisconnect is NOT called here — its original home is
 	// CHalfLifeMultiplay::ClientDisconnected @0xbf960 (reached via g_pGameRules below).
-	g_pGameRules->ClientDisconnected(pEntity);
+	if (g_pGameRules) // H9: none while worldspawn makes the new ones (world.cpp)
+		g_pGameRules->ClientDisconnected(pEntity);
 }
 
 
@@ -250,6 +251,9 @@ called each time a player is spawned
 */
 void ClientPutInServer(edict_t* pEntity)
 {
+	if (!g_pGameRules) // H9: none while worldspawn makes the new ones (world.cpp); ClientConnect refused him already
+		return;
+
 	CBasePlayer* pPlayer;
 
 	entvars_t* pev = &pEntity->v;
@@ -639,7 +643,7 @@ void ClientCommand(edict_t* pEntity)
 	const char* pstr;
 
 	// Is the client spawned yet?
-	if (!pEntity->pvPrivateData)
+	if (!pEntity->pvPrivateData || !g_pGameRules) // H9: no rules while worldspawn makes the new ones (world.cpp)
 		return;
 	TSLightRocket_Turn((CBasePlayer*)GET_PRIVATE(pEntity));
 
@@ -904,7 +908,7 @@ it gets sent into the rest of the engine.
 void ClientUserInfoChanged(edict_t* pEntity, char* infobuffer)
 {
 	// Is the client spawned yet?
-	if (!pEntity->pvPrivateData)
+	if (!pEntity->pvPrivateData || !g_pGameRules) // H9: no rules while worldspawn makes the new ones (world.cpp)
 		return;
 
 	// msg everyone if someone changes their name,  and it isn't the first time (changing no name to current name)
