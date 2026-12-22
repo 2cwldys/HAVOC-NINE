@@ -3833,6 +3833,14 @@ vehicle_job(side, Float:now)
 		{
 			continue;   // a person's: never touched
 		}
+		if (type == ST_VEH_SUPPLY && get_cvar_num("st_supply_ai"))
+		{
+			if (drv)
+			{
+				set_role(drv, SA_R_DRIVE, ent);   // his job: nothing else is given to him
+			}
+			continue;   // st_supply finds its driver and drives it
+		}
 		new Float:at[3];
 		pev(ent, pev_origin, at);
 		new pct = hpmax > 0.0 ? floatround(hp * 100.0 / hpmax) : 100;
@@ -6267,6 +6275,10 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	}
 	new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:at[3];
 	st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax);
+	if (type == ST_VEH_SUPPLY && get_cvar_num("st_supply_ai"))
+	{
+		return false;   // st_supply drives it
+	}
 	if (g_vrep[h])
 	{
 		new pad = repair_place(side, at, home);
