@@ -460,7 +460,7 @@ public task_tick()
 	{
 		new id = players[i];
 		new side = st_side(id);
-		if ((side != 1 && side != 2) || !tsm_in_play(id))
+		if ((!St_IsSide(side)) || !tsm_in_play(id))
 		{
 			continue;
 		}
@@ -535,7 +535,7 @@ count_soldiers()
 		new side = pev(ent, pev_team);
 		new Float:hp;
 		pev(ent, pev_health, hp);
-		if ((side != 1 && side != 2) || hp <= 0.0)
+		if ((!St_IsSide(side)) || hp <= 0.0)
 		{
 			continue;
 		}
@@ -759,7 +759,7 @@ set_state(z, value, taker)
 	// The core's taker: the side moving a zone it does not hold (its own side winning it back takes nothing).
 	new told = (value == TSB_TAKING && taker != g_owner[z]) ? taker : 0;
 	new progress = told ? taking_pct(z, told) : -1;
-	if (told && told != g_told_taker[z] && (g_owner[z] == 1 || g_owner[z] == 2) && get_gametime() >= g_warned[z])
+	if (told && told != g_told_taker[z] && (St_IsSide(g_owner[z])) && get_gametime() >= g_warned[z])
 	{
 		// the holders hear that the enemy is taking their zone, once in 30 s a zone
 		g_warned[z] = get_gametime() + 30.0;
@@ -787,7 +787,7 @@ taking_pct(z, taker)
 {
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	new owner = g_owner[z];
-	if (owner == 3 - taker)
+	if (St_IsFoe(taker, owner))
 	{
 		new held = (owner == 1) ? g_prog[z] : -g_prog[z];
 		return 100 - St_CapPercent(max(held, 0), full);
