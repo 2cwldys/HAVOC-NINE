@@ -4,6 +4,13 @@ HAVOC 9 mods: how the site and the game talk to each other
 For whoever builds the mods pages of havoc9.org (docs\MODS_SITE.txt) and for whoever
 builds the game's side. Version 1 of the bridge. Built so far: see the last part.
 
+The files travel with DeltaPatcher, https://github.com/2cwldys/deltapatcher, at commit
+c2be5a420d905f6dc01723c4fc5560b627c7b06a (v0.3.0), and with its own code on both ends: authors
+publish with it, and H9XASH-Updater, which the game starts hidden, downloads, resumes, checks and
+installs with it (client.update). What is HAVOC 9's own sits round it: whose mod it is (4., 5.),
+which files a mod may hold, the folders (7.) and what is taken away (6.). No second reader of the
+format, and nothing in DeltaPatcher has to change for this.
+
 
 1. The rule
 -----------
@@ -23,6 +30,33 @@ bridge there; Installed and Full conversions go on working.
 The browser build of the game and the dedicated server have no mods and no bridge.
 
 
+The account. To see the list a person needs a havoc9.org account and has clicked Yes to the
+terms, in the game as on the website. The site decides and asks; the game only brings the
+account it is linked to:
+
+  not linked   Browse shows one line and the menu's own Link your Account. No page is opened.
+  linked       the game asks, as its linked account (Authorization: Bearer <the link's token>, as
+               CL_H9Link_Post does it):   POST /api/mods/ticket   {}
+                 200 { ticket: "<43 characters, base64url of 32 random bytes>", expiresIn: 60 }
+                 401 { error: "not_linked" }   the link is gone: as not linked
+               and opens the window with
+                 POST https://havoc9.org/mods/enter
+                 X-H9-Game: 1
+                 Content-Type: application/x-www-form-urlencoded
+                 ticket=<the ticket>
+               The site takes the ticket, sets a cookie and answers 303 to /mods/.
+
+The ticket is good once, for 60 seconds, for this account; the site keeps only its SHA-256. It is
+in the body of one request: never in an address, a history, a log or a script. /mods/enter takes it
+only with the X-H9-Game header, which no form on another page can send. The cookie: HttpOnly,
+Secure, SameSite=Strict, a session of its own that is good for the mods pages and /api/mods/ and for
+nothing else of the account (no password, no mail address, no links), 12 hours at most, and gone when
+the link is. The window keeps nothing: closed, its cookies are gone, and the next opening asks for a
+new ticket. The link's token itself never goes to the window. Terms not agreed to yet: /mods/ shows
+them, with Yes; after that the list.
+In the normal browser there is no ticket: the person signs in on the site as always.
+
+
 2. Page to game
 ---------------
     chrome.webview.postMessage( { h9mods: 1, do: "install", id: 17, version: 42 } )
@@ -30,17 +64,19 @@ The browser build of the game and the dedicated server have no mods and no bridg
 do        id   version   what happens
 hello     no   no        the game answers with its state (3.) and does so again at each change
 install   yes  yes       asks the player, then fetches and installs
-update    yes  yes       the same, for a mod that is installed; the old version stays until the new one is whole
+update    yes  yes       the same, for a mod that is installed; the old one stays until the new one is whole
 remove    yes  no        asks the player, then removes (6.)
 on, off   yes  no        for the next start of the game; not asked, it can be undone with one click
 
 id and version are whole numbers from 1 to 2147483647, not texts ("17" is refused).
-version is the number of the approved version, not its label ("1.2").
+version is the release number: the site counts each release of a mod, 1, 2, 3 ... It is never the
+author's own version text ("1.2"), which may stay the same (a shadow patch) or go down (a roll back).
 A message is at most 256 characters, and only these fields: anything else, and any other
 form, is dropped without an answer. One question at a time: while the game asks the player
 or installs, a further install, update or remove is dropped; the state shows "busy".
 "install" for a version that is there already does nothing. "update" and "remove" for a mod
-that is not installed do nothing.
+that is not installed do nothing. A release older than the installed one is not refused: the player
+may go back, and the game's question then says in its first line that it is OLDER.
 
 
 3. Game to page
@@ -64,23 +100,37 @@ Mods the player put in by hand (ts_mods\local\) are never named to the page.
 
 4. What the game fetches itself, all from https://havoc9.org
 ------------------------------------------------------------
-GET /api/mods/package/<id>/<version>    JSON, at most 4 MB:
-    { store: "https://...", manifest: "<the exact text of manifest.json>", approval: "<signed text, 5.>" }
 GET /api/mods/removed                   the signed list of mods taken down (5.), text, at most 1 MB
-GET /api/mods/updates?ids=17,23         { "17": 43 }, the newest approved version; a hidden mod is not in it;
+GET /api/mods/updates?ids=17,23         { "17": 43 }, the newest release number; a hidden mod is not in it;
                                         at most 100 numbers in one request
 
-No account link is needed and none is sent. The terms are agreed to on the page.
+POST /api/mods/package/<id>/<version>   {}, as the linked account, JSON, at most 4 MB:
+    { store: "https://...", title: "<the name in the list, to show only>", author: "<signed text, 5.>",
+      manifest: "<the exact text of manifest.json>", signature: "<the text of its .sig file>" }
+    401 not_linked, 403 terms (not agreed to yet), 404: nothing is installed, the player is told why.
+                                        Asked only when the player has pressed Install or Update, or a mod updates
+                                        by itself: this is what the site counts as a download.
+
+The two GET need no link and send none: they also run for a player who has unlinked the game since.
 Wrong certificate, plain http, a redirect to another host: refused.
 
-Before it asks the player, the game checks, in this order: the approval's signature; that it
-names this mod and version; that the SHA-256 of the manifest is the one approved; that number
-of files and bytes fit; that every path and file type in the manifest is allowed (section 7).
-Its question shows the mod's label and size and the host the files come from, and says that
-this host sees the player's internet address. All of it from the approved texts.
-Then the files come from <store>/blobs/<sha256>, https only, to public addresses only, no
-compressed answers, each at most as long as the manifest says, each checked by its SHA-256.
-Not one file is put in place before all of them are right.
+Before it asks the player, the game checks, in this order:
+ 1. the AUTHOR text's signature, and that it names this mod;
+ 2. DeltaPatcher's signature of the manifest (signing.check_sig), by the key the AUTHOR text names;
+ 3. that the manifest's "name" is the one the AUTHOR text names, so an author's one mod is never
+    given out as another;
+ 4. that its "published" is not older than that of the newest release this game has accepted for the
+    mod, unless the player goes back himself (the question says OLDER);
+ 5. that every path and file type in it is allowed (7.).
+Its question shows the mod's name and version text, the size and the host the files come from, and
+says that this host sees the player's internet address, that HAVOC 9 does not host the files, and
+that the player downloads at his own risk. All of it from the signed texts.
+Then DeltaPatcher's client.update brings the folder of the new version up to that manifest. It
+gets that very manifest from us (a Source of our own) and only the files from the author's host:
+<store>/blobs/<sha256>, https only, public addresses only, no BitTorrent, no parts indexes. It
+resumes a cut download, takes at most the length the manifest says, checks each file by its SHA-256
+and puts none in place before all are right. An update starts from a copy of the installed
+version, so only what changed is fetched.
 
 
 5. Signed texts
@@ -92,14 +142,31 @@ the LF before it. keyid is the first 16 hex digits of the SHA-256 of the 32 byte
 public key. The first line names the kind: one kind never passes for another. A line that
 the game does not know makes the whole text invalid.
 
-H9MODS-APPROVED 1                      the approval key, which is kept on the reviewer's PC
+H9MODS-AUTHOR 1                        the approval key, which is kept on the reviewer's PC
 mod 17
-version 42
-label 1.2
-manifest <sha256 of manifest.json, 64 hex digits>
-files 210
-bytes 184320000
+serial 1
+name Two valleys
+key ed25519:<base64 of the 32 bytes>   the author's DeltaPatcher publisher key
 sig ...
+
+It says whose mod number 17 is, and nothing about a release. It is made once, when a person has
+checked the mod's first release. From then on the author publishes alone: every release is a
+manifest.json signed by that key, DeltaPatcher's own signature (sigs/<manifest sha256>.sig).
+"name" is the manifest's own "name" and stays; the name shown in the list may change at any time.
+One author, two mods: two names. A new key or name is a new AUTHOR text with a higher serial, after
+a new look by a person; the game remembers the highest serial for each mod and refuses a lower one.
+
+What the author does with DeltaPatcher, each time a normal release:
+  update         publish the changed folder with a new version text
+  shadow patch   publish the changed folder with the same version text
+  roll back      publish the older folder again: a new manifest, signed today, that lists the old
+                 files. Only what the author's host does not have any more is sent.
+So a release is told apart by its manifest's SHA-256 and put in order by the signed "published",
+never by the version text. An old signed manifest played back by somebody else has an old
+"published" and is refused (check 4).
+
+What the site can do by itself: hide a mod, leave a new release out, count, and take a mod down (the
+list key). What it cannot: add a mod, change a file of one, or give one mod's files out as another's.
 
 /api/mods/removed answers with two texts and one empty line between them:
 
@@ -115,14 +182,14 @@ issued <unix time>
 gone 17 <unix time> <why, to the end of the line>
 sig ...
 
-The game has one key built in: the approval key's public half. It is good for APPROVED and
+The game has one key built in: the approval key's public half. It is good for AUTHOR and
 LISTKEY and nothing else. The list key comes with the list and is good for REMOVED and
 nothing else, so whoever steals it can remove mods and can never add or change one. It is
 replaced by a LISTKEY with a higher serial; the game needs no new version for that.
 The game remembers the highest serial of LISTKEY and of REMOVED it has accepted, each for
 itself, and refuses a lower one. A new list key does not restart the serial of REMOVED.
 "why" is at most 120 characters of plain ASCII without " % ; ^ \ $ and control characters.
-"label" is at most 32 of the same. A list without a "gone" line is valid; it is signed too.
+"name" is at most 60 of the same. A list without a "gone" line is valid; it is signed too.
 No key is ever in git. Tests make their own.
 While the approval key is not built in yet, the game accepts no text at all.
 
@@ -145,23 +212,34 @@ No copy is kept.
 -----------------------
 H9XASH\ts_mods\
     mods.lst                 one line per mod, the first wins: "on 17", "off local/my pack"
-    17\record.txt            id, version, label, name, where from (written by the game only)
-    17\preview.png or .jpg
-    17\42\maps\...           the files of version 42, laid out as in ts\
+    17\record.txt            id, name, maker, where from, the release in use, the one before it, and
+                             whether it updates by itself (written by the game and its updater only)
+    17\42.txt                of release 42: its version text, "published", the manifest's SHA-256
+    17\preview.png
+    17\42\maps\...           the files of release 42, laid out as in ts\
+    17\42\.deltapatcher\     DeltaPatcher's own notes on that folder; the game passes over it
+    17\41\                   the release before it, kept until the next update, for going back at once
+                             (files that are the same are one file on the disk, a hard link)
     local\<name>\maps\...    put in by hand, laid out as in ts\
 
 Allowed in a mod, everything else makes the game refuse the whole mod:
-    maps\                    .bsp (not the name of a map of the game), .txt
+    maps\                    .bsp .txt (not the name of one the game has)
     models\                  .mdl
     sound\                   .wav .mp3 .ogg
     sprites\                 .spr
-    materials\ gfx\env\ gfx\h9maps\   .tga .png .jpg .bmp
+    materials\ gfx\env\ gfx\h9maps\   .tga .png .bmp (the game reads no .jpg)
     media\                   .mp3 .ogg
     top level                .wad (not the name of one of the game)
-maps\mapcycle.txt is refused by name. Paths: at most 63 characters, letters, digits and
+Previews are PNG, at most 1024 x 1024. maps\mapcycle.txt is refused by name. Paths: at most 63 characters, letters, digits and
 _ - . + ( ) ! ' & , space; no part that is . or .., ends in a dot or space, or is a Windows
 device name (CON, NUL, COM1 ...); no two that differ only in upper and lower case.
+That is narrower than DeltaPatcher's own rules (manifest.py, check_path), which hold as well.
 The site should check the same when a mod is submitted, so that nobody waits for nothing.
+
+Updates: each mod is set to "ask" (from the start) or "by itself" by the player, under Installed. By
+itself: when the menu opens and a newer release is there, it is fetched quietly and counts from the
+next start of the game. After going back a mod is on "ask", so that it is not carried forward again.
+Without a linked account nothing is updated; what is installed goes on working.
 
 
 8. State of the work
