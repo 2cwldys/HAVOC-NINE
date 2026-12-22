@@ -31,6 +31,17 @@ stock St_BotTarget(want, slots, free, people)
 	return target;
 }
 
+/// One second of a match nobody is there to play: the seconds it has been so, 0 while somebody is (or no match runs, or an AI
+/// against AI test does, or after is 0: never). The match is cancelled when this reaches after.
+stock St_EmptyStep(waited, running, people, testing, after)
+{
+	if (running == 0 || people > 0 || testing != 0 || after <= 0)
+	{
+		return 0;
+	}
+	return waited + 1;
+}
+
 /// How readily a bot is taken out (the highest goes): on no side first, then the bigger side's, then on foot, then dead.
 stock St_BotLeaveScore(side, mine, other, aboard, alive)
 {

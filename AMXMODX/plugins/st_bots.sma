@@ -7,7 +7,8 @@
  *
  *   target = min(st_bots, slots - st_bots_free - people)      people: connecting, playing, spectating, HLTV
  *
- * st_bots (63; -1: tsm_bots is left alone), st_bots_free (1). Both are read every second, so a mapconfig or rcon changes them.
+ * st_bots (63; -1: tsm_bots is left alone), st_bots_free (1), st_bots_join_gap (0.2: tsm_bot_flow_interval on these maps,
+ * so that the bots are on their sides within a minute; 0: left alone). Read every second: a mapconfig or rcon changes them.
  *
  * WHICH BOT LEAVES. The match mode kicks the first bot it finds, whatever it is doing, so this plugin kicks first and only then
  * lowers tsm_bots: it takes a bot of the bigger side, never the commander, one on foot before one aboard a vehicle, a dead one
@@ -30,8 +31,13 @@
 
 #define TASK_NOW 7610
 
-new g_cv_bots, g_cv_free, g_cv_tsm;
+new g_cv_bots, g_cv_free, g_cv_tsm, g_cv_gap, g_cv_tsmgap;
+new Float:g_saved_gap = -1.0;  // tsm_bot_flow_interval as it was, -1 not changed
 new g_saved = -1;            // tsm_bots as it was before this map's first change, -1 not changed
+new g_cv_empty;
+new g_cv_halt;
+new g_saved_halt = -1;       // tsm_halt_humans as it was, -1 not changed
+new g_empty;                 // seconds a match has run with no person here
 new bool:g_on;
 new bool:g_have_st = true;
 
@@ -59,6 +65,8 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_bots = register_cvar("st_bots",      "63");   // bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
 	g_cv_free = register_cvar("st_bots_free", "1");    // slots kept empty for people to join
+	g_cv_gap  = register_cvar("st_bots_join_gap", "0.2"); // seconds between the bots the match mode puts on their sides here; 0: its own
+	g_cv_empty = register_cvar("st_empty_reset", "60");  // a match nobody is left in is cancelled after this many seconds (0: never)
 	new map[32];
 	get_mapname(map, charsmax(map));
 	g_on = equali(map, "h9_st_", 6) != 0;
@@ -67,6 +75,8 @@ public plugin_init()
 public plugin_cfg()
 {
 	g_cv_tsm = get_cvar_pointer("tsm_bots");
+	g_cv_tsmgap = get_cvar_pointer("tsm_bot_flow_interval");
+	g_cv_halt = get_cvar_pointer("tsm_halt_humans");
 	if (g_on && g_cv_tsm)
 	{
 		set_task(5.0, "start");   // after ts_strategy.cfg and the map's own config
@@ -81,9 +91,29 @@ public start()
 
 public plugin_end()
 {
+	restore_gap();
+	restore_halt();
 	if (g_saved >= 0 && g_cv_tsm)
 	{
 		set_pcvar_num(g_cv_tsm, g_saved);
+	}
+}
+
+restore_halt()
+{
+	if (g_saved_halt >= 0 && g_cv_halt)
+	{
+		set_pcvar_num(g_cv_halt, g_saved_halt);
+		g_saved_halt = -1;
+	}
+}
+
+restore_gap()
+{
+	if (g_saved_gap >= 0.0 && g_cv_tsmgap)
+	{
+		set_pcvar_float(g_cv_tsmgap, g_saved_gap);
+		g_saved_gap = -1.0;
 	}
 }
 
@@ -117,7 +147,35 @@ public update()
 	{
 		return;
 	}
+	empty_check();
 	new want = get_pcvar_num(g_cv_bots);
+	new Float:gap = get_pcvar_float(g_cv_gap);
+	if (want >= 0 && gap > 0.0 && g_cv_tsmgap)
+	{
+		// 63 bots at the match mode's own pace are minutes getting onto their sides
+		if (g_saved_gap < 0.0)
+		{
+			g_saved_gap = get_pcvar_float(g_cv_tsmgap);
+		}
+		set_pcvar_float(g_cv_tsmgap, gap);
+	}
+	else
+	{
+		restore_gap();
+	}
+	// With bots filling the sides, one person leaving must not halt everybody's match (ts_matchmode's rule for the people alone).
+	if (want >= 0 && g_cv_halt)
+	{
+		if (g_saved_halt < 0)
+		{
+			g_saved_halt = get_pcvar_num(g_cv_halt);
+		}
+		set_pcvar_num(g_cv_halt, 0);
+	}
+	else
+	{
+		restore_halt();
+	}
 	if (want < 0)
 	{
 		if (g_saved >= 0)
@@ -155,6 +213,39 @@ public update()
 			g_saved = get_pcvar_num(g_cv_tsm);
 		}
 		set_pcvar_num(g_cv_tsm, set);
+	}
+}
+
+/// People here to play or watch: connecting, playing, spectating; not bots, not HLTV.
+present()
+{
+	new n = 0, most = get_maxplayers();
+	for (new id = 1; id <= most; id++)
+	{
+		if (is_user_connecting(id) || (is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id)))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// A match the last person left is cancelled: back to a clean lobby, where bots alone wait (docs\STRATEGY.txt 18).
+empty_check()
+{
+	if (!g_have_st)
+	{
+		return;
+	}
+	new phase = st_phase();
+	new after = get_pcvar_num(g_cv_empty);
+	new bool:test = cvar_exists("st_ai_test") && get_cvar_num("st_ai_test") != 0;   // st_aitest: an AI against AI match
+	g_empty = St_EmptyStep(g_empty, phase >= ST_PHASE_VOTE && phase <= ST_PHASE_PLAY, present(), test, after);
+	if (g_empty > 0 && g_empty >= after)
+	{
+		g_empty = 0;
+		log_amx("[STRATEGY] nobody is left in the match: it is cancelled, back to the lobby.");
+		server_cmd("amx_match_cancel");
 	}
 }
 

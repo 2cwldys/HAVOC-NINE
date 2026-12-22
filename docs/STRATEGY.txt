@@ -3325,6 +3325,12 @@ countdown.
 18.10c Bots (st_bots.amxx; both live)
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
+  st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
+  st_empty_reset               60     a match with no person connected (players, spectators and those still connecting count; HLTV does
+                                      not) is cancelled (amx_match_cancel) after this many seconds: a clean lobby, where bots alone wait
+                                      for a person. Never during an AI against AI test. 0: never
+  While st_bots fills a Strategy map it also holds tsm_halt_humans at 0: a person leaving does not halt the others' match over the
+  people's numbers alone.
 
 18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
       the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)
