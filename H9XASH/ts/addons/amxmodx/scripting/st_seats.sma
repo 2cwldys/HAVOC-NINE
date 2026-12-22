@@ -1,0 +1,551 @@
+/*
+ * st_seats.sma -- STRATEGY: people and bots share a vehicle's seats (docs\STRATEGY.txt 8.18).
+ *   TAKE A SEAT   a person takes the seat a bot or soldier of his side holds: the bot moves to a free seat, else it gets out and does
+ *                 not climb back for a while. Never a person's seat, never an enemy's vehicle.
+ *   CALL A CREW   the free seats behind the wheel are offered to the side's nearest idle bots; the people near are told.
+ * Menu rows: st_menu. Keys: st_takeseat, st_botsout, st_crew (also .takeseat, .botsout, .crew in chat).
+ * ASCII only, explicit braces, no warnings. GPLv3.
+ */
+
+#include <amxmodx>
+#include <fakemeta>
+#include <st_api>
+#include <st_factory>
+#include <st_seats>
+
+#define PLUGIN  "ST Seats"
+#define VERSION "0.1"
+#define AUTHOR  "tsm"
+
+new const g_count[]  = { 0, 3, 8, 4, 2, 2, 6, 1 };   // seats of a type, as st_menu
+new const g_names[][] = { "", "Tank", "APC", "Truck", "Buggy", "Artillery", "Helicopter", "Mech walker" };
+
+new g_cv_take, g_cv_call, g_cv_radius, g_cv_cool;
+new g_maxplayers;
+new Float:g_held[33];        // a bot put out: not before this
+new g_call_veh[33];          // a called bot: the vehicle it was called to (0 none)
+new g_call_by[33];           // its caller
+new Float:g_call_at[33];
+new bool:g_call_in[33];      // the caller has sat in it since
+new Float:g_use_at[33];      // the use key went down (0: not held, or he sat then)
+new Float:g_call_from[33][3];
+new Float:g_next_call[33];
+
+public plugin_natives()
+{
+	register_library("st_seats");
+	register_native("st_seat_holder", "nat_holder");
+	register_native("st_seat_take", "nat_take");
+	register_native("st_seat_bots_out", "nat_out");
+	register_native("st_seat_call", "nat_call");
+	register_native("st_seat_busy", "nat_busy");
+	set_native_filter("native_filter");
+}
+
+public native_filter(const name[], index, trap)
+{
+	return (equal(name, "st_", 3) && !trap) ? PLUGIN_HANDLED : PLUGIN_CONTINUE;
+}
+
+public plugin_init()
+{
+	register_plugin(PLUGIN, VERSION, AUTHOR);
+	g_cv_take   = register_cvar("st_veh_take_bot_seat", "1");      // 1: a person may take a bot's seat
+	g_cv_call   = register_cvar("st_veh_call",          "1");      // 1: "Call a crew"
+	g_cv_radius = register_cvar("st_veh_call_radius",   "1500");   // how far a bot hears it
+	g_cv_cool   = register_cvar("st_veh_call_cooldown", "10");     // seconds between two calls of one player
+	g_maxplayers = get_maxplayers();
+	register_clcmd("st_takeseat", "cmd_take");
+	register_clcmd("st_botsout", "cmd_out");
+	register_clcmd("st_crew", "cmd_crew");
+	register_clcmd("say .takeseat", "cmd_take");
+	register_clcmd("say .botsout", "cmd_out");
+	register_clcmd("say .crew", "cmd_crew");
+	set_task(0.5, "watch", _, _, _, "b");
+	register_forward(FM_PlayerPreThink, "fw_think");
+}
+
+public client_disconnected(id)
+{
+	g_held[id] = 0.0;
+	g_call_veh[id] = 0;
+	g_next_call[id] = 0.0;
+}
+
+public plugin_end()
+{
+	arrayset(g_call_veh, 0, sizeof g_call_veh);
+}
+
+/* ---- what is where ------------------------------------------------------------------------------------------------------------ */
+
+/// The vehicle's type and crew bits when it stands and is the player's side's, else 0.
+own_vehicle(id, ent, &crew)
+{
+	if (!st_active() || ent <= g_maxplayers || !pev_valid(ent) || !is_user_alive(id))
+	{
+		return 0;
+	}
+	new h = st_vehicle_of(ent);
+	new vent, type, side, bool:alive, taken, Float:hp, Float:maxhp;
+	if (!h || !st_vehicle_info(h, vent, type, side, alive, taken, hp, maxhp) || !alive || side != st_side(id) || type < 1 || type >= ST_VEH_WALKER)
+	{
+		return 0;
+	}
+	crew = taken;
+	return type;
+}
+
+/// Who sits in a seat: a player, 0 nobody, -1 one who is no player (a soldier).
+holder(ent, seat, crew)
+{
+	if (!(crew & (1 << (seat - 1))))
+	{
+		return 0;
+	}
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		new s;
+		if (is_user_connected(p) && st_vehicle_seat(p, s) == ent && s == seat)
+		{
+			return p;
+		}
+	}
+	return -1;
+}
+
+/// The vehicle he sits in, else the one his crosshair is near (200 units).
+his_vehicle(id)
+{
+	new seat;
+	new ent = st_vehicle_seat(id, seat);
+	if (ent)
+	{
+		return ent;
+	}
+	new list[ST_VEH_MAX];
+	new n = st_vehicle_list(st_side(id), list, ST_VEH_MAX);
+	new best = 0, Float:bestd = 200.0;
+	new Float:me[3];
+	pev(id, pev_origin, me);
+	for (new i = 0; i < n; i++)
+	{
+		new Float:a[3], Float:b[3], Float:d[3];
+		pev(list[i], pev_absmin, a);
+		pev(list[i], pev_absmax, b);
+		for (new k = 0; k < 3; k++)
+		{
+			d[k] = floatmax(floatmax(a[k] - me[k], me[k] - b[k]), 0.0);
+		}
+		new Float:dist = vector_length(d);
+		if (dist < bestd)
+		{
+			bestd = dist;
+			best = list[i];
+		}
+	}
+	return best;
+}
+
+bool:airborne(ent)
+{
+	new Float:a[3], Float:b[3], Float:hit[3];
+	pev(ent, pev_origin, a);
+	b = a;
+	b[2] -= 4000.0;
+	engfunc(EngFunc_TraceLine, a, b, IGNORE_MONSTERS, ent, 0);
+	get_tr2(0, TR_vecEndPos, hit);
+	return a[2] - hit[2] > 200.0;
+}
+
+/// Ends a bot's or soldier's order (it would seat itself again).
+release(unit)
+{
+	new Float:o[3];
+	pev(unit, pev_origin, o);
+	st_unit_order(unit, ST_ORDER_RELEASE, o, 0);
+}
+
+/// A bot or soldier leaves its seat: to a free seat behind the wheel, else out beside the vehicle. 0 when it cannot.
+move_off(bot, ent, type, crew)
+{
+	new to = St_AiSeat(type, crew, 0, false);
+	if (bot <= 0)
+	{
+		return 0;
+	}
+	if (to <= 0 && type == ST_VEH_HELI && airborne(ent))
+	{
+		return 0;   // nobody is put out in the air
+	}
+	release(bot);
+	new s;
+	if (st_vehicle_seat(bot, s) == ent)
+	{
+		st_vehicle_unboard(bot);
+	}
+	if (to > 0 && st_vehicle_board(bot, ent, to))
+	{
+		return 1;
+	}
+	g_held[bot] = get_gametime() + float(ST_SEATS_HOLD_SECS);
+	return 1;
+}
+
+/// A soldier at the wheel is hidden in the vehicle: its order ends and msscript puts it out.
+bool:soldiers_off(ent, side)
+{
+	new list[64];
+	new n = st_units_list(side, list, sizeof list, ST_UNIT_SOLDIER);
+	new Float:v[3], Float:o[3], bool:any = false;
+	pev(ent, pev_origin, v);
+	for (new i = 0; i < n; i++)
+	{
+		pev(list[i], pev_origin, o);
+		if (get_distance_f(o, v) < 96.0)
+		{
+			release(list[i]);
+			any = true;
+		}
+	}
+	return any;
+}
+
+/* ---- taking a seat ------------------------------------------------------------------------------------------------------------ */
+
+refuse(id, const why[])
+{
+	client_print(id, print_center, "%s", why);
+	return 0;
+}
+
+/// id takes the seat (0: the best one a bot holds). 1 when he sits there.
+take(id, ent, seat)
+{
+	new crew;
+	new type = own_vehicle(id, ent, crew);
+	if (!type || !get_pcvar_num(g_cv_take))
+	{
+		return refuse(id, "No seat to take here.");
+	}
+	if (seat <= 0)
+	{
+		for (new s = 1; s <= g_count[type] && seat <= 0; s++)
+		{
+			new p = holder(ent, s, crew);
+			if ((p < 0 || (p > 0 && is_user_bot(p))) && St_SeatMayTake(true, type == ST_VEH_TRUCK, s, st_is_commander(id) != false))
+			{
+				seat = s;
+			}
+		}
+	}
+	if (seat < 1 || seat > g_count[type] || !St_SeatMayTake(true, type == ST_VEH_TRUCK, seat, st_is_commander(id) != false))
+	{
+		return refuse(id, "That seat cannot take you.");
+	}
+	new bot = holder(ent, seat, crew);
+	if (bot > 0 && !is_user_bot(bot))
+	{
+		return refuse(id, "A person sits there.");
+	}
+	new mine = 0;
+	new inveh = st_vehicle_seat(id, mine);
+	if (inveh && inveh != ent)
+	{
+		return refuse(id, "Leave your own vehicle first.");
+	}
+	if (bot < 0)
+	{
+		if (!soldiers_off(ent, st_side(id)))
+		{
+			return refuse(id, "That seat cannot be freed.");
+		}
+		if (inveh)
+		{
+			st_vehicle_unboard(id);
+		}
+		return st_vehicle_board(id, ent, seat);
+	}
+	if (inveh)
+	{
+		// both in the same vehicle: they change places
+		if (bot > 0)
+		{
+			release(bot);
+			st_vehicle_unboard(bot);
+		}
+		st_vehicle_unboard(id);
+		new ok = st_vehicle_board(id, ent, seat);
+		if (bot > 0)
+		{
+			st_vehicle_board(bot, ent, mine > 1 ? mine : St_AiSeat(type, crew | (1 << (seat - 1)), 0, false));
+		}
+		return ok;
+	}
+	if (bot > 0 && !move_off(bot, ent, type, crew))
+	{
+		return refuse(id, "It cannot be put out in the air.");
+	}
+	return st_vehicle_board(id, ent, seat);
+}
+
+/// Every bot and soldier out of the vehicle. How many seats were freed.
+bots_out(id, ent)
+{
+	new crew;
+	new type = own_vehicle(id, ent, crew);
+	if (!type || !get_pcvar_num(g_cv_take))
+	{
+		return 0;
+	}
+	if (type == ST_VEH_HELI && airborne(ent))
+	{
+		return refuse(id, "Nobody gets out in the air.");
+	}
+	new n = 0;
+	for (new s = 1; s <= g_count[type]; s++)
+	{
+		if (type == ST_VEH_TRUCK && s == 1 && !st_is_commander(id))
+		{
+			continue;
+		}
+		new p = holder(ent, s, crew);
+		if (p > 0 && is_user_bot(p))
+		{
+			release(p);
+			st_vehicle_unboard(p);
+			g_held[p] = get_gametime() + float(ST_SEATS_HOLD_SECS);
+			g_call_veh[p] = 0;
+			n++;
+		}
+		else if (p < 0 && soldiers_off(ent, st_side(id)))
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/* A TAP of the use key on a full vehicle of his side takes a bot passenger's seat (a free seat is the game's own to give). */
+public fw_think(id)
+{
+	new buttons = pev(id, pev_button), old = pev(id, pev_oldbuttons), seat;
+	if ((buttons & IN_USE) && !(old & IN_USE))
+	{
+		g_use_at[id] = (st_active() && is_user_alive(id) && !is_user_bot(id) && !st_vehicle_seat(id, seat)) ? get_gametime() : 0.0;
+	}
+	else if (!(buttons & IN_USE) && (old & IN_USE) && g_use_at[id] > 0.0)
+	{
+		if (get_gametime() - g_use_at[id] < 0.25 && !st_vehicle_seat(id, seat))
+		{
+			tap(id);
+		}
+		g_use_at[id] = 0.0;
+	}
+}
+
+tap(id)
+{
+	new ent, body;
+	get_user_aiming(id, ent, body, 128);
+	new crew;
+	new type = own_vehicle(id, ent, crew);
+	if (!type || !get_pcvar_num(g_cv_take))
+	{
+		return;
+	}
+	for (new s = 1; s <= g_count[type]; s++)
+	{
+		if (!(crew & (1 << (s - 1))))
+		{
+			return;
+		}
+	}
+	for (new s = 3; s <= g_count[type]; s++)
+	{
+		new p = holder(ent, s, crew);
+		if (p > 0 && is_user_bot(p))
+		{
+			take(id, ent, s);
+			return;
+		}
+	}
+}
+
+/* ---- calling a crew ----------------------------------------------------------------------------------------------------------- */
+
+bool:may_come(p, side, const Float:at[3], radius, &dist)
+{
+	if (!is_user_connected(p) || !is_user_bot(p))
+	{
+		return false;
+	}
+	new s, order, groups, Float:pt[3], seat;
+	if (!st_unit_info(p, s, order, pt, groups))
+	{
+		return false;
+	}
+	new Float:o[3];
+	pev(p, pev_origin, o);
+	dist = floatround(get_distance_f(o, at));
+	return St_SeatMayCome(is_user_alive(p) != 0, st_side(p) == side, st_vehicle_seat(p, seat) != 0, order,
+		get_gametime() < g_held[p] || g_call_veh[p] != 0, dist, radius);
+}
+
+/// Calls bots to the free seats. How many come.
+call_crew(id, ent)
+{
+	new crew;
+	new type = own_vehicle(id, ent, crew);
+	if (!type || !get_pcvar_num(g_cv_call))
+	{
+		return refuse(id, "No vehicle of yours to crew here.");
+	}
+	new Float:now = get_gametime();
+	if (now < g_next_call[id])
+	{
+		return refuse(id, "You called just now.");
+	}
+	new want = St_SeatsWanted(g_count[type], crew);
+	if (want <= 0)
+	{
+		return refuse(id, "No free seat.");
+	}
+	g_next_call[id] = now + floatmax(get_pcvar_float(g_cv_cool), 0.0);
+	new side = st_side(id), radius = get_pcvar_num(g_cv_radius), seat;
+	new Float:at[3];
+	pev(ent, pev_origin, at);
+	new n = 0;
+	while (n < want)
+	{
+		new best = 0, bestd = 0, dist;
+		for (new p = 1; p <= g_maxplayers; p++)
+		{
+			if (p != id && may_come(p, side, at, radius, dist) && (!best || dist < bestd))
+			{
+				best = p;
+				bestd = dist;
+			}
+		}
+		if (!best || st_unit_order(best, ST_ORDER_BOARD, at, ent) != ST_ORDER_GIVEN)
+		{
+			break;
+		}
+		g_call_veh[best] = ent;
+		g_call_by[best] = id;
+		g_call_at[best] = now;
+		g_call_in[best] = st_vehicle_seat(id, seat) == ent;
+		g_call_from[best] = at;
+		n++;
+	}
+	new name[32];
+	get_user_name(id, name, charsmax(name));
+	new Float:me[3];
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (p == id || !is_user_alive(p) || is_user_bot(p) || st_side(p) != side || st_vehicle_seat(p, seat))
+		{
+			continue;
+		}
+		pev(p, pev_origin, me);
+		if (get_distance_f(me, at) <= float(radius))
+		{
+			st_notify(p, ST_NK_VEHICLE, ST_NL_INFO, side, "Crew wanted", "", "%s needs a crew: %s, %d seat(s) free.", name, g_names[type], want);
+		}
+	}
+	client_print(id, print_center, "%d coming.", n);
+	return n;
+}
+
+public watch()
+{
+	new Float:now = get_gametime();
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		new ent = g_call_veh[p];
+		if (!ent)
+		{
+			continue;
+		}
+		new by = g_call_by[p], seat;
+		if (!is_user_connected(p) || !pev_valid(ent) || pev(ent, pev_iuser3) || !is_user_connected(by))
+		{
+			g_call_veh[p] = 0;
+			continue;
+		}
+		new bool:boarded = st_vehicle_seat(p, seat) == ent;
+		new bool:in = st_vehicle_seat(by, seat) == ent;
+		new Float:o[3];
+		pev(ent, pev_origin, o);
+		if (St_SeatLetGo(boarded, g_call_in[p], in, floatround(now - g_call_at[p]), get_distance_f(o, g_call_from[p]) > 300.0))
+		{
+			release(p);   // out again if aboard
+			if (st_vehicle_seat(p, seat) == ent)
+			{
+				st_vehicle_unboard(p);
+			}
+			g_call_veh[p] = 0;
+			g_held[p] = now + float(ST_SEATS_HOLD_SECS);
+			continue;
+		}
+		if (in)
+		{
+			g_call_in[p] = true;
+		}
+	}
+}
+
+/* ---- commands and natives ----------------------------------------------------------------------------------------------------- */
+
+public cmd_take(id)
+{
+	take(id, his_vehicle(id), 0);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_out(id)
+{
+	bots_out(id, his_vehicle(id));
+	return PLUGIN_HANDLED;
+}
+
+public cmd_crew(id)
+{
+	call_crew(id, his_vehicle(id));
+	return PLUGIN_HANDLED;
+}
+
+/// st_seat_holder(ent, seat): a player, 0 nobody, -1 a soldier.
+public nat_holder(plugin, params)
+{
+	new ent = get_param(1), seat = get_param(2);
+	if (ent <= g_maxplayers || !pev_valid(ent) || seat < 1 || seat > ST_VEH_SEATS)
+	{
+		return 0;
+	}
+	new h = st_vehicle_of(ent);
+	new vent, type, side, bool:alive, crew, Float:hp, Float:maxhp;
+	return (h && st_vehicle_info(h, vent, type, side, alive, crew, hp, maxhp)) ? holder(ent, seat, crew) : 0;
+}
+
+public nat_take(plugin, params)
+{
+	return take(get_param(1), get_param(2), get_param(3));
+}
+
+public nat_out(plugin, params)
+{
+	return bots_out(get_param(1), get_param(2));
+}
+
+public nat_call(plugin, params)
+{
+	return call_crew(get_param(1), get_param(2));
+}
+
+/// st_seat_busy(bot): called to a vehicle, or just put out of one. The AI commander leaves it alone.
+public nat_busy(plugin, params)
+{
+	new p = get_param(1);
+	return (p >= 1 && p <= g_maxplayers && (g_call_veh[p] || get_gametime() < g_held[p])) ? 1 : 0;
+}

@@ -286,13 +286,19 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "88c610b7d3b9d20a5f091c272e015f0c3261f6141c1d3ee28cdc23d4df5322dd",
+      "sha256": "181361d3f25195771933a6d77887aa5077cb6e15c352e03e9c7cadd5d4d93def",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_radar.amxx",
       "sha256": "da03c494ed1b8ccd422f3bcbd4edbd4764764eed316e3815ca395b7c82d8e53e",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_seats.amxx",
+      "sha256": "de159ddd3334744d68ea0af3d14bde94f47b659ecd2cba6a1cec4a567d3d19fa",
       "note": "build 1.74"
     },
     {

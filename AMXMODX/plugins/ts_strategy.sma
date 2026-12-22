@@ -298,6 +298,9 @@ new bool:g_sp_ready[ST_MAX_SPAWNS + 1];
 new Float:g_sp_org[ST_MAX_SPAWNS + 1][3];
 new Float:g_sp_yaw[ST_MAX_SPAWNS + 1];
 new g_sp_ent[ST_MAX_SPAWNS + 1];
+new g_sp_stock[ST_MAX_SPAWNS + 1];       // st_supply's: respawns left there; -1 no limit (the default)
+new bool:g_sp_free[ST_MAX_SPAWNS + 1];   // st_supply's: a respawn there costs no credits
+new g_fw_supply;
 new g_spawn_choice[ST_SLOTS];
 // A side's own base: the map's info_player_team1 / 2 (home_load), and the side each player was last found or put right for (home_update).
 #define ST_HOME_SPOTS 64
@@ -397,6 +400,7 @@ public plugin_natives()
 	register_native("st_truck_report",      "nat_truck_report");
 	register_native("st_truck_alive",       "nat_truck_alive");
 	register_native("st_spawn_add",         "nat_spawn_add");
+	register_native("st_spawn_supply",      "nat_spawn_supply");
 	register_native("st_spawn_remove",      "nat_spawn_remove");
 	register_native("st_spawn_report",      "nat_spawn_report");
 	register_native("st_spawn_list",        "nat_spawn_list");
@@ -546,6 +550,7 @@ public plugin_init()
 	g_fw_resp      = CreateMultiForward("st_respawn_state",     ET_IGNORE, FP_CELL, FP_CELL);
 	g_fw_mutiny    = CreateMultiForward("st_mutiny",            ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	g_fw_start     = CreateMultiForward("st_match_start",       ET_IGNORE);
+	g_fw_supply    = CreateMultiForward("st_supply_spent",      ET_IGNORE, FP_CELL);
 	g_fw_mark_placed  = CreateMultiForward("st_mark_placed",  ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_ARRAY);
 	g_fw_mark_removed = CreateMultiForward("st_mark_removed", ET_IGNORE, FP_CELL, FP_CELL);
 
@@ -3222,12 +3227,12 @@ bool:can_respawn(side)
 	{
 		return true;   // before play: the base, free
 	}
-	return St_RespawnOpen(g_resp_mode, St_CanRespawn(barracks_ready(side), false), g_pool[side], respawn_cost());
+	return St_RespawnOpen(g_resp_mode, St_CanRespawn(barracks_supplied(side), false), g_pool[side], respawn_least(side));
 }
 
 bool:spawn_usable(h, side)
 {
-	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h] || g_sp_side[h] != side)
+	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h] || g_sp_side[h] != side || g_sp_stock[h] == 0)
 	{
 		return false;
 	}
@@ -3244,7 +3249,7 @@ spawn_for(id, side)
 	}
 	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
 	{
-		if (g_sp_used[h] && g_sp_side[h] == side && g_sp_kind[h] == ST_SPAWN_BARRACKS && g_sp_ready[h])
+		if (g_sp_used[h] && g_sp_side[h] == side && g_sp_kind[h] == ST_SPAWN_BARRACKS && g_sp_ready[h] && g_sp_stock[h] != 0)
 		{
 			return h;
 		}
@@ -3316,13 +3321,20 @@ public tsm_armed(id)
 		return;   // before play: the base, where ts_matchmode put him
 	}
 	new h = spawn_for(id, side);
-	new cost = (get_gametime() < g_free_until[id]) ? 0 : respawn_price(id);
+	new cost = (get_gametime() < g_free_until[id] || (h && g_sp_free[h])) ? 0 : respawn_price(id);
 	g_free_until[id] = 0.0;
 	if (!h || (cost > 0 && g_pool[side] < cost))
 	{
 		if (!h)
 		{
-			note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "Your side has no barracks: you wait until one is built.");
+			if (barracks_ready(side))
+			{
+				note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "Your barracks have no supplies: you wait until a truck brings some.");
+			}
+			else
+			{
+				note(id, ST_NK_RESPAWN, ST_NL_WARN | ST_NF_PERSONAL, 0, "Waiting", "", "Your side has no barracks: you wait until one is built.");
+			}
 		}
 		else
 		{
@@ -3339,6 +3351,16 @@ public tsm_armed(id)
 		pool_change(side, -cost);
 	}
 	place_player(id, h);
+	if (g_sp_stock[h] > 0)
+	{
+		g_sp_stock[h]--;   // at once, so that a whole wave cannot take more than is there
+		new ret;
+		ExecuteForward(g_fw_supply, ret, h);
+		if (!g_sp_stock[h])
+		{
+			respawn_update(side);
+		}
+	}
 }
 
 /**
@@ -5691,6 +5713,8 @@ public nat_spawn_add(plugin, params)
 		get_array_f(3, g_sp_org[h], 3);
 		g_sp_yaw[h] = get_param_f(4);
 		g_sp_ent[h] = get_param(5);
+		g_sp_stock[h] = -1;
+		g_sp_free[h] = false;
 		return h;
 	}
 	return 0;
@@ -5713,6 +5737,51 @@ public nat_spawn_remove(plugin, params)
 	}
 	respawn_update(g_sp_side[h]);
 	return 1;
+}
+
+/// st_spawn_supply(spawn, amount, bool:nocredit): st_supply's word on a barracks: respawns left there (-1 no limit, 0 closed).
+public nat_spawn_supply(plugin, params)
+{
+	new h = get_param(1);
+	if (h < 1 || h > ST_MAX_SPAWNS || !g_sp_used[h])
+	{
+		return 0;
+	}
+	new bool:was = g_sp_stock[h] != 0;
+	g_sp_stock[h] = get_param(2);
+	g_sp_free[h] = get_param(3) != 0;
+	if (was != (g_sp_stock[h] != 0))
+	{
+		respawn_update(g_sp_side[h]);
+	}
+	return 1;
+}
+
+/// A side's ready barracks that can take somebody: all of them, less those st_supply has emptied.
+barracks_supplied(side)
+{
+	new n = 0;
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h] && g_sp_side[h] == side && g_sp_kind[h] == ST_SPAWN_BARRACKS && g_sp_ready[h] && g_sp_stock[h] != 0)
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// The least a respawn costs a side: nothing while one of its stocked barracks asks no credits.
+respawn_least(side)
+{
+	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
+	{
+		if (g_sp_used[h] && g_sp_side[h] == side && g_sp_ready[h] && g_sp_stock[h] != 0 && g_sp_free[h])
+		{
+			return 0;
+		}
+	}
+	return respawn_cost();
 }
 
 public nat_spawn_report(plugin, params)

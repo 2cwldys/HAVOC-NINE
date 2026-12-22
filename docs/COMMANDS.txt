@@ -8557,6 +8557,29 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_looks_apc          ""         looks the designer offers for the apc
  st_veh_looks_truck        ""         looks the designer offers for the truck
  st_veh_looks_buggy        ""         looks the designer offers for the buggy
+ st_veh_take_bot_seat      1          1: a person may take the seat a bot or
+                                      soldier holds (st_seats.amxx,
+                                      docs\STRATEGY.txt 8.18)
+ st_veh_call               1          1: "Call a crew" brings bots to the free
+                                      seats
+ st_veh_call_radius        1500       how far a bot hears the call
+ st_veh_call_cooldown      10         seconds between two calls of one player
+ st_supply                 0          1: barracks need supplies (st_supply.amxx,
+                                      docs\STRATEGY.txt 8.19)
+ st_supply_rate            12         supplies the home base makes a minute
+ st_supply_zone_pct        10         percent faster for each zone held
+ st_supply_home_cap        200        most the home stock holds
+ st_supply_home_start      60         home stock at the start
+ st_supply_home_radius     2500       a barracks this near home uses the home
+                                      stock
+ st_supply_barracks_cap    30         most an outlying barracks holds
+ st_supply_barracks_start  10         a new outlying barracks' stock
+ st_supply_truck_cap       60         most the supply truck carries
+ st_supply_load_rate       10         supplies a second, loading and unloading
+ st_supply_charge_credits  0          1: a respawn costs credits as well
+ st_supply_truck_respawn   90         seconds before a lost truck is given again
+ st_supply_truck_type      truck      the vehicle used as supply truck
+ st_supply_ai              1          1: a soldier drives it while no player does
  st_veh_looks_arty         ""         looks the designer offers for the arty
  st_veh_looks_heli         ""         looks the designer offers for the heli
 
@@ -8571,8 +8594,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_vfx_cannon             1          1: the tank's shell gets a smoke ribbon
                                       and the barrel a cloud
  st_vfx_arty               1          1: the artillery's shell draws its arc
-                                      in smoke (4 s); a big cloud and dust
-                                      at the gun
+                                      from the muzzle to the burst; a big
+                                      cloud and dust at the gun
  st_vfx_bullets_max        40         those bullets in the air at once, all
                                       vehicles
  st_vfx_ground             1          1: the server's clouds round a firing

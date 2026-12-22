@@ -961,6 +961,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_spot_range` | `3000` | an enemy is spotted while a living player or bot of the other side has a clear line to him within this many units |
 | `st_spot_rate` | `1.0` | seconds a round of spotting takes (the traces are spread over it) |
 
+#### st_seats
+
+`src/st_seats.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_veh_call` | `1` | 1: "Call a crew" brings bots to the free seats |
+| `st_veh_call_cooldown` | `10` | seconds between two calls of one player |
+| `st_veh_call_radius` | `1500` | how far a bot hears the call |
+| `st_veh_take_bot_seat` | `1` | 1: a person may take the seat a bot or soldier holds (st_seats.amxx, docs\STRATEGY.txt 8.18) |
+
 #### st_sentry
 
 `src/st_sentry.sma`. Config: `ts_strategy.cfg`. 15 cvars.
@@ -1012,6 +1023,27 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_squad_size` | `4` | soldiers a squad has (1 to 6) |
 | `st_squad_time` | `20` | seconds a squad trains at one Barracks |
 | `st_squads` | `1` | 1: the commander orders squads at the Barracks (docs\STRATEGY.txt 14.7); 0 none |
+
+#### st_supply
+
+`src/st_supply.sma`. Config: `ts_strategy.cfg`. 14 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_supply` | `0` | 1: barracks need supplies (st_supply.amxx, docs\STRATEGY.txt 8.19) |
+| `st_supply_ai` | `1` | 1: a soldier drives it while no player does |
+| `st_supply_barracks_cap` | `30` | most an outlying barracks holds |
+| `st_supply_barracks_start` | `10` | a new outlying barracks' stock |
+| `st_supply_charge_credits` | `0` | 1: a respawn costs credits as well |
+| `st_supply_home_cap` | `200` | most the home stock holds |
+| `st_supply_home_radius` | `2500` | a barracks this near home uses the home stock |
+| `st_supply_home_start` | `60` | home stock at the start |
+| `st_supply_load_rate` | `10` | supplies a second, loading and unloading |
+| `st_supply_rate` | `12` | supplies the home base makes a minute |
+| `st_supply_truck_cap` | `60` | most the supply truck carries |
+| `st_supply_truck_respawn` | `90` | seconds before a lost truck is given again |
+| `st_supply_truck_type` | `truck` | the vehicle used as supply truck |
+| `st_supply_zone_pct` | `10` | percent faster for each zone held |
 
 #### st_units
 
@@ -1070,7 +1102,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_vfx_arty` | `1` | 1: the artillery's shell draws its arc in smoke (4 s); a big cloud and dust at the gun |
+| `st_vfx_arty` | `1` | 1: the artillery's shell draws its arc from the muzzle to the burst; a big cloud and dust at the gun |
 | `st_vfx_bullets_max` | `40` | those bullets in the air at once, all vehicles |
 | `st_vfx_cannon` | `1` | 1: the tank's shell gets a smoke ribbon and the barrel a cloud |
 | `st_vfx_ground` | `1` | 1: the server's clouds round a firing tank; skipped while st_tank_blast is above 0 |

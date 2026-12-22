@@ -16,9 +16,10 @@
  *   - the tank's gun sends TE_BEAMFOLLOW on its shell (class h9_veh_shell, life 4: the artillery's has life 12). The plugin adds the
  *     H9 rocket's smoke ribbon behind the shell and, at the muzzle, a cloud out of the barrel and a puff of dust off the ground
  *     in front of the tank. mp.dll's own orange tracer, flash, light and first puff stay.
- *   - the artillery's gun sends the same on its shell (class h9_veh_artyshell, life 12: a thin pale trail). The plugin adds a
- *     thick ribbon that lasts 4 s, so that the arc shows, four big clouds at the muzzle and the dust round the gun. A shell that goes
- *     up into the sky is hidden by the game library and its ribbon ends there: it is begun again when the shell comes back.
+ *   - the artillery's gun sends the same on its shell (class h9_veh_artyshell, life 12: a thin pale trail). The plugin holds it back and
+ *     draws the arc itself: TE_BEAMPOINTS pieces along the shell's own path on the server, from the muzzle every 0.2 s, soft at both
+ *     ends and ended where the shell burst. (The game's own ribbon began some way out of the barrel.) Clouds at the muzzle and dust round
+ *     the gun as the tank's.
  * A message is held back, and what replaces it is sent, within the frame (a 0.01 s task: a message is not begun from inside a message's
  * hook). Everything goes to those who see the muzzle (PVS), the shell's ribbon to everybody as mp.dll's own tracer does.
  *
@@ -42,9 +43,12 @@
 #define VX_CMD_MG       1
 #define VX_CMD_CANNON   2
 #define VX_CMD_ARTY     3
+#define VX_CMD_ARTYEND  4
 #define VX_ARTY_MAX     16      // artillery shells followed at once
 #define VX_ARTY_LIFE    40      // tenths of a second its ribbon lasts: a shell flies 4 to 6 s
 #define VX_ARTY_WIDTH   22
+#define VX_ARTY_STEP    2       // tenths of a second between two points of its ribbon
+#define VX_ARTY_ALPHA   95      // a layer's brightness: a segment is drawn twice, its second layer a step later (the head fades in)
 #define VX_TASK_ARTY    7502
 #define VX_REACH        320.0   // a tracer begun within this of a vehicle is its gun's (the tank's muzzle is 225 out, 81 up)
 #define VX_SPEED        2000.0  // a bullet's speed, the engine's own cap (sv_maxvelocity)
@@ -69,8 +73,12 @@ new bool:g_bullet;              // models/bullet.mdl is on disk
 new g_bullets;                  // bullets in the air now
 new g_cv_mg, g_cv_cannon, g_cv_max, g_cv_arty;
 new g_arty[VX_ARTY_MAX];        // artillery shells in the air, by entity
-new bool:g_arty_hidden[VX_ARTY_MAX];
 new g_arty_n;
+new Float:g_arty_last[VX_ARTY_MAX][3];  // the ribbon's newest point, from the muzzle on
+new Float:g_arty_old[VX_ARTY_MAX][3];   // the one before it
+new Float:g_arty_vel[VX_ARTY_MAX][3];   // the shell's velocity at the newest point
+new g_arty_segs[VX_ARTY_MAX];           // segments drawn
+new g_arty_ticks[VX_ARTY_MAX];
 
 new g_q_kind[VX_QUEUE];
 new Float:g_q_a[VX_QUEUE][3];   // an MG's muzzle, a cannon's muzzle
@@ -244,6 +252,16 @@ public msg_te(msg_id, msg_dest, msg_entity)
 		return PLUGIN_CONTINUE;
 	}
 	new te = get_msg_arg_int(1);
+	if (te == TE_EXPLOSION && g_arty_n)
+	{
+		new Float:p[3];
+		for (new k = 0; k < 3; k++)
+		{
+			p[k] = get_msg_arg_float(2 + k);
+		}
+		arty_struck(p);
+		return PLUGIN_CONTINUE;
+	}
 	if (te == TE_TRACER)
 	{
 		if (!get_pcvar_num(g_cv_mg) || !g_spr_trail || !g_bullet || g_bullets >= get_pcvar_num(g_cv_max) || !entity_room())
@@ -313,6 +331,10 @@ public msg_te(msg_id, msg_dest, msg_entity)
 		}
 		g_q_n++;
 		arm_task();
+		if (arty)
+		{
+			return PLUGIN_HANDLED;   // mp.dll's thin trail is begun late by each game: the ribbon from the muzzle stands in for it
+		}
 	}
 	return PLUGIN_CONTINUE;
 }
@@ -336,6 +358,10 @@ public fx_flush()
 		if (g_q_kind[i] == VX_CMD_MG)
 		{
 			mg_fx(g_q_a[i], g_q_b[i]);
+		}
+		else if (g_q_kind[i] == VX_CMD_ARTYEND)
+		{
+			arty_end(g_q_ent[i], g_q_a[i]);
 		}
 		else if (g_q_kind[i] == VX_CMD_ARTY)
 		{
@@ -525,18 +551,18 @@ cannon_fx(ent, Float:muzzle[3], Float:dir[3])
 /// The artillery's shot: the thick ribbon that draws the arc, clouds at the muzzle, the ground round the gun.
 arty_fx(veh, ent, Float:muzzle[3], Float:dir[3])
 {
-	if (g_spr_smoke && pev_valid(ent))
+	if (g_spr_smoke && pev_valid(ent) && g_arty_n < VX_ARTY_MAX)
 	{
-		arty_ribbon(ent);
-		if (g_arty_n < VX_ARTY_MAX)
+		new i = g_arty_n++;
+		g_arty[i] = ent;
+		g_arty_last[i] = muzzle;
+		g_arty_old[i] = muzzle;
+		g_arty_vel[i][0] = g_arty_vel[i][1] = g_arty_vel[i][2] = 0.0;
+		g_arty_segs[i] = 0;
+		g_arty_ticks[i] = 0;
+		if (!task_exists(VX_TASK_ARTY))
 		{
-			g_arty[g_arty_n] = ent;
-			g_arty_hidden[g_arty_n] = false;
-			g_arty_n++;
-			if (!task_exists(VX_TASK_ARTY))
-			{
-				set_task(0.1, "arty_tick", VX_TASK_ARTY, _, _, "b");
-			}
+			set_task(0.1, "arty_tick", VX_TASK_ARTY, _, _, "b");
 		}
 	}
 	if (g_spr_cloud)
@@ -565,22 +591,107 @@ arty_fx(veh, ent, Float:muzzle[3], Float:dir[3])
 	}
 }
 
-arty_ribbon(ent)
+/**
+ * The artillery's ribbon is drawn by the server along the path its shell really flies, from the muzzle to where it strikes: a beam that
+ * follows the entity is begun by each game some way out of the barrel. A segment is drawn twice, the second time a step later, so
+ * the head is soft; the first two from the muzzle and the last into the blast are thinner.
+ */
+arty_beam(const Float:from[3], const Float:to[3], width, alpha)
 {
 	message_begin(MSG_BROADCAST, SVC_TEMPENTITY);
-	write_byte(TE_BEAMFOLLOW);
-	write_short(ent);
+	write_byte(TE_BEAMPOINTS);
+	for (new k = 0; k < 3; k++)
+	{
+		write_coord(floatround(from[k]));
+	}
+	for (new k = 0; k < 3; k++)
+	{
+		write_coord(floatround(to[k]));
+	}
 	write_short(g_spr_smoke);
+	write_byte(0);      // first frame
+	write_byte(0);      // frame rate
 	write_byte(VX_ARTY_LIFE);
-	write_byte(VX_ARTY_WIDTH);
-	write_byte(205);   // r
-	write_byte(205);   // g
-	write_byte(210);   // b
-	write_byte(160);   // brightness
+	write_byte(width);
+	write_byte(0);      // no noise
+	write_byte(205);    // r
+	write_byte(205);    // g
+	write_byte(210);    // b
+	write_byte(alpha);
+	write_byte(0);      // scroll
 	message_end();
 }
 
-/// A shell the game library hid in the sky and shows again gets its ribbon again; one that is gone is forgotten.
+arty_width(segment)
+{
+	return segment == 0 ? VX_ARTY_WIDTH * 2 / 5 : segment == 1 ? VX_ARTY_WIDTH * 7 / 10 : VX_ARTY_WIDTH;
+}
+
+arty_point(i, const Float:at[3], bool:seen)
+{
+	if (seen)
+	{
+		arty_beam(g_arty_last[i], at, arty_width(g_arty_segs[i]), VX_ARTY_ALPHA);
+		if (g_arty_segs[i] > 0)
+		{
+			arty_beam(g_arty_old[i], g_arty_last[i], arty_width(g_arty_segs[i] - 1), VX_ARTY_ALPHA);
+		}
+	}
+	g_arty_old[i] = g_arty_last[i];
+	g_arty_last[i] = at;
+	g_arty_segs[i]++;
+}
+
+arty_drop(i)
+{
+	g_arty_n--;
+	g_arty[i] = g_arty[g_arty_n];
+	g_arty_last[i] = g_arty_last[g_arty_n];
+	g_arty_old[i] = g_arty_old[g_arty_n];
+	g_arty_vel[i] = g_arty_vel[g_arty_n];
+	g_arty_segs[i] = g_arty_segs[g_arty_n];
+	g_arty_ticks[i] = g_arty_ticks[g_arty_n];
+}
+
+/// A blast: the shell that was about to get there ends its ribbon in it (drawn after the message, never inside its hook).
+arty_struck(const Float:at[3])
+{
+	for (new i = 0; i < g_arty_n; i++)
+	{
+		if (pev_valid(g_arty[i]) && entity_near(g_arty[i], at, 200.0) && g_q_n < VX_QUEUE)
+		{
+			g_q_kind[g_q_n] = VX_CMD_ARTYEND;
+			g_q_ent[g_q_n] = g_arty[i];
+			g_q_a[g_q_n] = at;
+			g_q_n++;
+			arm_task();
+			return;
+		}
+	}
+}
+
+bool:entity_near(ent, const Float:at[3], Float:reach)
+{
+	new Float:o[3];
+	pev(ent, pev_origin, o);
+	return get_distance_f(o, at) <= reach;
+}
+
+arty_end(ent, const Float:at[3])
+{
+	for (new i = 0; i < g_arty_n; i++)
+	{
+		if (g_arty[i] != ent)
+		{
+			continue;
+		}
+		arty_beam(g_arty_last[i], at, VX_ARTY_WIDTH * 2 / 3, VX_ARTY_ALPHA);
+		arty_beam(g_arty_old[i], g_arty_last[i], arty_width(g_arty_segs[i]), VX_ARTY_ALPHA);
+		arty_drop(i);
+		break;
+	}
+}
+
 public arty_tick()
 {
 	new cls[24];
@@ -595,17 +706,17 @@ public arty_tick()
 		}
 		if (!there)
 		{
-			g_arty_n--;
-			g_arty[i] = g_arty[g_arty_n];
-			g_arty_hidden[i] = g_arty_hidden[g_arty_n];
+			arty_drop(i);   // gone with no blast (the sky)
 			continue;
 		}
-		new bool:hidden = (pev(ent, pev_effects) & EF_NODRAW) != 0;
-		if (g_arty_hidden[i] && !hidden)
+		if (++g_arty_ticks[i] < VX_ARTY_STEP)
 		{
-			arty_ribbon(ent);
+			continue;
 		}
-		g_arty_hidden[i] = hidden;
+		g_arty_ticks[i] = 0;
+		new Float:at[3];
+		pev(ent, pev_origin, at);
+		arty_point(i, at, (pev(ent, pev_effects) & EF_NODRAW) == 0);   // above the sky: not drawn
 	}
 	if (!g_arty_n)
 	{

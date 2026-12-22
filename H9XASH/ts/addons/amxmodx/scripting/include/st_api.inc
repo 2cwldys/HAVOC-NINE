@@ -383,9 +383,16 @@ native st_spawn_info(spawn, &side, &kind, &bool:ready, Float:origin[3]);
 /** Whether a side can respawn now: it has a ready barracks and, in the credits mode, the credits for one (or, with st_base_respawn 1, the match is not yet in play). */
 native bool:st_can_respawn(side);
 
+/** ts_strategy, for st_supply: a barracks' supplies (-1 no limit, 0 closed for spawning there) and whether its respawns cost no
+ * credits. Each respawn there is told with the forward st_supply_spent(spawn). */
+native st_spawn_supply(spawn, amount, bool:nocredit);
 /** st_vfx: one round drawn as the vehicles' machine guns are (the Mech's bullet and ribbon), with its muzzle flash if asked. 0: not
  * drawn here, send your own tracer. */
 native st_vfx_tracer(const Float:from[3], const Float:to[3], bool:flash);
+/** st_supply: a side's home stock and its cap, its supply truck and the truck's cargo. 0 while the system is off. */
+native st_supply_info(side, &home, &home_cap, &cargo, &truck);
+/** st_supply: a barracks' stock and cap (a home barracks: the home stock). 0 while the system is off or spawn is no barracks. */
+native st_supply_barracks(spawn, &amount, &cap);
 
 /** The spawn point a player chose: its handle, or 0 for the automatic choice (the side's first ready barracks). */
 native st_spawn_choice(id);

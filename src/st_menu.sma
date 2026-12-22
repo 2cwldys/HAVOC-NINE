@@ -45,6 +45,7 @@
 #include <fakemeta>
 #include <tsm_api>
 #include <st_api>
+#include <st_seats>
 #include <st_sphere>   // the walk over the entities near a point: never a loop on the engine's own search
 #include <st_side>
 #include <st_field>
@@ -239,9 +240,9 @@ public native_filter(const name[], index, trap)
 		g_have_medpack = false;   // st_medic is not loaded: no Heal row
 		return PLUGIN_HANDLED;
 	}
-	if (!trap)
+	if (!trap || equal(name, "st_seat_", 8))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;    // (st_seats not loaded: no seat of a bot's is offered)
 	}
 	if (equal(name, "st_unit", 7) || equal(name, "st_group_", 9) || equal(name, "st_sel", 6))
 	{
@@ -1231,6 +1232,23 @@ own_action(id, const action[], ent)
 		}
 		return;
 	}
+	if (equal(action, "take", 4) || equal(action, "botsout") || equal(action, "crew"))
+	{
+		new ok = 0;
+		if (g_have_veh && ent > 0 && pev_valid(ent))
+		{
+			ok = action[0] == 't' ? st_seat_take(id, ent, str_to_num(action[4])) : (action[0] == 'b' ? st_seat_bots_out(id, ent) : st_seat_call(id, ent));
+		}
+		if (ok)
+		{
+			ctx_close(id, CTXC_DONE);
+		}
+		else
+		{
+			w_note(id, STM_NOTE_REFUSED, "That cannot be done now.");
+		}
+		return;
+	}
 	if (equal(action, "seat", 4))
 	{
 		new seat = str_to_num(action[4]);
@@ -1848,12 +1866,36 @@ vehicle_rows(id, ent, side)
 		return;
 	}
 	new seats = (type >= 1 && type < sizeof g_seats) ? g_seats[type] : 0;
-	new passengers = 0, free_pass = 0, first_pass = 0;
+	new passengers = 0, free_pass = 0, first_pass = 0, take_pass = 0, take_name[32], bots = 0;
+	new bool:taking = get_cvar_num("st_veh_take_bot_seat") != 0;
 	for (new s = 1; s <= seats; s++)
 	{
 		new bool:taken = (crew & (1 << (s - 1))) != 0;
 		new action[8];
 		formatex(action, charsmax(action), "seat%d", s);
+		new holder[32];
+		if (taken && taking && seat_of_a_bot(ent, s, holder, charsmax(holder)))
+		{
+			bots++;
+			if (s > 2)
+			{
+				passengers++;
+				if (!take_pass)
+				{
+					take_pass = s;
+					copy(take_name, charsmax(take_name), holder);
+				}
+				continue;
+			}
+			if (!(s == 1 && type == ST_VEH_TRUCK && !st_is_commander(id)))
+			{
+				new note[SM_NOTE];
+				formatex(note, charsmax(note), "Take over from %s", holder);
+				formatex(action, charsmax(action), "take%d", s);
+				add_row(g_self, STM_ON, s == 1 ? "Drive" : "Gunner", note, "", action, -1);
+				continue;
+			}
+		}
 		if (s == 1)
 		{
 			new bool:mine = !(type == ST_VEH_TRUCK && !st_is_commander(id));
@@ -1881,8 +1923,40 @@ vehicle_rows(id, ent, side)
 		new note[SM_NOTE], action[8];
 		formatex(note, charsmax(note), free_pass ? "%d of %d free" : "Full", free_pass, passengers);
 		formatex(action, charsmax(action), "seat%d", first_pass);
-		add_row(g_self, free_pass ? STM_ON : 0, type == ST_VEH_TANK ? "Second gun" : "Passenger", note, "", action, -1);
+		new on = free_pass ? STM_ON : 0;
+		if (!free_pass && take_pass)
+		{
+			formatex(note, charsmax(note), "Take over from %s", take_name);
+			formatex(action, charsmax(action), "take%d", take_pass);
+			on = STM_ON;
+		}
+		add_row(g_self, on, type == ST_VEH_TANK ? "Second gun" : "Passenger", note, "", action, -1);
 	}
+	if (bots)
+	{
+		add_row(g_self, STM_ON, "Put the bots out", "", "", "botsout", -1);
+	}
+	if (type < ST_VEH_WALKER && get_cvar_num("st_veh_call") && St_SeatsWanted(seats, crew) > 0)
+	{
+		add_row(g_self, STM_ON, "Call a crew", "", "", "crew", -1);
+	}
+}
+
+/// Whether a bot or a soldier holds a seat, and its name for the row.
+bool:seat_of_a_bot(ent, seat, name[], len)
+{
+	new p = st_seat_holder(ent, seat);
+	if (p < 0)
+	{
+		copy(name, len, "a soldier");
+		return true;
+	}
+	if (p > 0 && is_user_bot(p))
+	{
+		get_user_name(p, name, len);
+		return true;
+	}
+	return false;
 }
 
 /* ---- the context menu: what the use key is on ------------------------------------------------------------------------------- */

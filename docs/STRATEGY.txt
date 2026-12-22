@@ -1738,9 +1738,9 @@ guesses.
     artillery's has life 12 and is left alone). Its muzzle is where the shell is made, which is mp.dll's own muzzle of the gun
     (the model's gun pivot and the weapon's offset), so it follows the barrel as it traverses and elevates.
   * THE ARTILLERY'S GUN (st_vfx_arty 1): mp.dll sends a thin pale TE_BEAMFOLLOW on its shell (life 1.2 s, width 4). st_vfx adds
-    the rocket's smoke ribbon (life 4 s, width 22) so that the arc shows from the ground, three puffs along the barrel and, with
-    st_vfx_ground 1, the dust round the gun. A shell that climbs into the sky is hidden by mp.dll and its ribbon ends there; the
-    ribbon is begun again when the shell comes back under the sky. It finds the shell by class h9_veh_artyshell and life 12.
+    the arc so that it shows from the ground (holding mp.dll's ribbon back): short beam pieces along the shell's own path, drawn every
+    0.2 s from the muzzle, thinner at both ends and ended where the shell burst. Also three puffs along the barrel and, with
+    st_vfx_ground 1, the dust round the gun. It finds the shell by class h9_veh_artyshell and life 12.
   * THE GROUND UNDER THE GUN (mp.dll, cvar st_tank_blast, default 1, 0 to 2.5, 0 off): with each shot of the tank's gun (strength 1,
     a light gun 0.5) and the artillery's (1.4) mp.dll traces 170 units down from the muzzle and sends H9Blast (the point, the heading,
     the strength; 8 bytes, the PVS). Each game draws it by what lies there (client.dll, h9_weather_blast.inl): snow in puffs, a
@@ -1795,6 +1795,17 @@ guesses.
   * Players, bots and soldiers alike. h9_gore 0 leaves bodies whole, and a player's low violence settings show no pieces. A shield that
     keeps him alive keeps him whole. Kill credit is unchanged.
   * POINT BLANK: a man or a wall between the hull and the muzzle, in the barrel's line, is hit.
+
+8.18 As built: people and bots share the seats (st_seats.amxx, include\st_seats.inc)
+  * TAKE A BOT'S SEAT (st_veh_take_bot_seat 1): the vehicle's E menu has a row for each seat a bot or soldier of your side holds. The bot
+    moves to a free seat behind the wheel; with none it gets out and does not climb back for 20 seconds. Never a person's seat, never an
+    enemy's vehicle; the command truck's wheel is the commander's. With the vehicle full, a TAP of E takes a bot passenger's seat. From
+    another seat of the same vehicle you change places. A helicopter in the air puts nobody out.
+  * PUT THE BOTS OUT (the same menu): every bot and soldier out.
+  * CALL A CREW (st_veh_call 1): the side's nearest idle bots within st_veh_call_radius (1500) walk to the free seats and get in; the
+    wheel stays yours. Bots under an order of the commander do not come. The side's people nearby are told. A bot gives up after 25
+    seconds or if the vehicle drives off, and gets out when you do. One call each st_veh_call_cooldown (10) seconds.
+  * Commands: st_takeseat, st_botsout, st_crew; in chat .takeseat, .botsout, .crew.
 
 8.19 As built: supplies (st_supply.amxx, include\st_supply.inc; st_supply 0, the default, is off; not yet run in a game)
   * The home base makes st_supply_rate (12) supplies a minute, st_supply_zone_pct (10) percent more for each zone held, into a home
