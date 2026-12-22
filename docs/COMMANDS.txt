@@ -8184,6 +8184,20 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_demo_fuse              8          seconds on a demolition charge
  st_demo_damage            600        a demolition charge's damage to the
                                       building it is on
+ st_soldier_skill          1          how well msscript's soldiers shoot at
+                                      people on a Strategy map: 1 easy, 2 the
+                                      middle, 3 as in Apollo RP (STRATEGY 14.8)
+ st_soldier_near           -1         percent of their rounds that hit a person
+                                      within 300 units (-1: the skill's)
+ st_soldier_far            -1         and at 1600 units (-1: the skill's)
+ st_soldier_react          -1         seconds from seeing a person to the first
+                                      round, up to 0.4 more (-1: the skill's)
+ st_soldier_steady         -1         seconds until a soldier aims its best
+                                      (-1: the skill's)
+ st_soldier_crowd          -1         so many shoot at one person their best,
+                                      the rest half as well; 0 all (-1: skill's)
+ st_soldier_damage         -1         times arp_h9_guard_damage, on a person
+                                      (-1: the skill's)
  st_ai_charge_gap          40         seconds between two charges of one AI
                                       soldier at a building (0 none)
 

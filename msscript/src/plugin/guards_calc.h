@@ -289,8 +289,67 @@ static inline void MSGuard_FreeOffset(int i, float *Out)
 	Out[1] = MSGUARD_RING * (float)sin(Rad);
 }
 
+// HOW WELL A STRATEGY SOLDIER SHOOTS AT A PERSON (docs\STRATEGY.txt 14.6). Everywhere else, and at another soldier, a mutant, a building
+// or a vehicle, a round hits by soldier.script's SHOT_ACCURACY (60), as it always did.
+#define MSGUARD_SHOT_NEAR 300.0f  // units: the best chance to hit, up to here
+#define MSGUARD_SHOT_FAR 1600.0f  // the least from here on (soldier.script's SHOT_RANGE)
+#define MSGUARD_AS_BEFORE 60	  // SHOT_ACCURACY
+struct msguardaim_t
+{
+	float Near, Far;		   // percent of the rounds that hit a person at MSGUARD_SHOT_NEAR and MSGUARD_SHOT_FAR; Near < 0: as before
+	float ReactMin, ReactMax;  // seconds from seeing a person to the first round
+	float Steady;			   // seconds on the same person until it aims its best
+	int Crowd;				   // so many shoot at one person their best, the others half as well (0: all)
+	float Damage;			   // times arp_h9_guard_damage, on a person
+};
+
+// st_soldier_skill: 1 easy, 2 the middle, 3 as Apollo RP's soldiers shoot
+static inline msguardaim_t MSGuard_AimSkill(int Skill)
+{
+	static const msguardaim_t s_Skill[3] = {
+		{35, 8, 0.6f, 1.0f, 3.0f, 3, 0.6f},
+		{50, 20, 0.3f, 0.6f, 1.5f, 5, 0.8f},
+		{-1, -1, 0, 0, 0, 0, 1.0f},
+	};
+	return s_Skill[Skill <= 1 ? 0 : Skill == 2 ? 1 : 2];
+}
+
+// Percent of the rounds that hit. Speed: the person's, units a second; Air: off the ground (a jump, a dive) or sliding; Low: crouched or
+// prone; OnIt: seconds it has had this person in sight; Before: soldiers that shoot at the same person ahead of it
+static inline float MSGuard_AimPercent(const msguardaim_t &A, float Dist, float Speed, bool Air, bool Low, float OnIt, int Before)
+{
+	if (A.Near < 0)
+		return MSGUARD_AS_BEFORE;
+	float k = (Dist - MSGUARD_SHOT_NEAR) / (MSGUARD_SHOT_FAR - MSGUARD_SHOT_NEAR);
+	k = k < 0 ? 0 : k > 1 ? 1 : k;
+	float P = A.Near + (A.Far - A.Near) * k;
+	if (Air)
+		P *= 0.5f;
+	else if (Speed > 150)
+		P *= 0.6f;
+	else if (Speed < 10)
+		P *= 1.15f;
+	if (Low)
+		P *= 0.85f;
+	if (A.Steady > 0 && OnIt < A.Steady)
+		P *= 0.5f + 0.5f * (OnIt < 0 ? 0 : OnIt) / A.Steady; // the first burst goes wide
+	if (A.Crowd > 0 && Before >= A.Crowd)
+		P *= 0.5f;
+	return P < 1 ? 1 : P > 95 ? 95 : P;
+}
+
 static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 {
+	msguardaim_t E = MSGuard_AimSkill(1), As = MSGuard_AimSkill(3);
+	Check(MSGuard_AimPercent(As, 100, 0, false, false, 0, 9) == 60 && MSGuard_AimPercent(As, 1600, 400, true, true, 0, 9) == 60, "guard aim: skill 3 hits 60 of 100 whatever happens");
+	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) - 35) < 0.01f && fabs(MSGuard_AimPercent(E, 1600, 100, false, false, 5, 0) - 8) < 0.01f, "guard aim: 35 near, 8 far");
+	Check(fabs(MSGuard_AimPercent(E, 200, 300, false, false, 5, 0) - 21) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 300, true, false, 5, 0) - 17.5f) < 0.01f, "guard aim: a runner x0.6, one in the air x0.5");
+	Check(MSGuard_AimPercent(E, 800, 0, false, false, 5, 0) > MSGuard_AimPercent(E, 800, 100, false, false, 5, 0) &&
+			  MSGuard_AimPercent(E, 800, 0, false, true, 5, 0) < MSGuard_AimPercent(E, 800, 0, false, false, 5, 0), "guard aim: better at one who stands still, worse at one who crouches");
+	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 0, 0) - 17.5f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 100, false, false, 3, 0) - 35) < 0.01f, "guard aim: half as good at first, its best after 3 s");
+	Check(MSGuard_AimPercent(E, 200, 100, false, false, 5, 2) == MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) &&
+			  fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 3) - 17.5f) < 0.01f, "guard aim: the fourth on one person hits half as often");
+
 	int Ids[8];
 	int n = MSGuard_Foes("1:3,5,7;2:4;101:9,10", 1, Ids, 8);
 	Check(n == 3 && Ids[0] == 3 && Ids[1] == 5 && Ids[2] == 7, "guard foes: side 1 of three sides lists 3, 5 and 7");

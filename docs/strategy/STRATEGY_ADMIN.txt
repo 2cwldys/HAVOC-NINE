@@ -216,6 +216,7 @@ BOTS AND AI
    time; lower it on a weak machine. They play the zones and objectives, build frames (they hold E),
    clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
    spectators. They never vote or command.
+ * st_soldier_skill 1 easy (the default), 2 the middle, 3 as in Apollo RP: how well msscript's soldiers shoot at people (STRATEGY.txt 14.8).
  * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (0 to 16; 0 by
    default) gives each side that many at the countdown, beside its start Barracks, as its AI units. As a match goes back to the
    lobby every faction soldier of both sides is cleared.

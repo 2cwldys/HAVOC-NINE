@@ -239,6 +239,8 @@ struct soldier_t
 	float Company;	 // a hunter: when it was last seen or could reach somebody
 	float BestWalk, BestAt; // a hunter: the shortest way it has had, and when
 	int Target;		 // the foe Apollo RP's list gave it, 0: none
+	int AimAt = 0;	 // STRATEGY: the person it aims at, since when, when it may fire and when it last saw it (Steady)
+	float AimSince = 0, AimReady = 0, AimSeen = 0;
 	bool Woke;		 // its script's home is set
 	bool Fresh;		 // a new place: it comes at once, seen or not
 	bool Returning;	 // a guard gave up a chase
@@ -324,6 +326,41 @@ static const char *CvarText(const char *pszName, const char *pszDefault)
 static bool On()
 {
 	return MSHost_MapStarted() && s_Ready && (MSHost_Strategy() || CvarNum("arp_h9_guards", 1) != 0);
+}
+
+// HOW WELL A STRATEGY SOLDIER SHOOTS AT A PERSON (guards_calc.h, docs\STRATEGY.txt 14.6): st_soldier_skill, and the single numbers over it
+// (-1: the skill's). Strategy's maps only
+static cvar_t s_AimCvar[] = {
+	{"st_soldier_skill", "1", FCVAR_SERVER},   // 1 easy, 2 the middle, 3 as Apollo RP's soldiers shoot
+	{"st_soldier_near", "-1", FCVAR_SERVER},   // percent of rounds that hit a person within 300 units
+	{"st_soldier_far", "-1", FCVAR_SERVER},	   // and at 1600
+	{"st_soldier_react", "-1", FCVAR_SERVER},  // seconds from seeing a person to the first round, up to 0.4 more
+	{"st_soldier_steady", "-1", FCVAR_SERVER}, // seconds on one person until it aims its best
+	{"st_soldier_crowd", "-1", FCVAR_SERVER},  // so many shoot at one person their best, the others half as well; 0 all
+	{"st_soldier_damage", "-1", FCVAR_SERVER}, // times arp_h9_guard_damage, on a person
+};
+static msguardaim_t AimSkill()
+{
+	msguardaim_t A = MSGuard_AimSkill((int)s_AimCvar[0].value);
+	if (s_AimCvar[1].value >= 0)
+	{
+		A.Near = s_AimCvar[1].value;
+		A.Far = A.Far < 0 ? A.Near : A.Far;
+	}
+	if (s_AimCvar[2].value >= 0 && A.Near >= 0)
+		A.Far = s_AimCvar[2].value;
+	if (s_AimCvar[3].value >= 0)
+	{
+		A.ReactMin = s_AimCvar[3].value;
+		A.ReactMax = A.ReactMin > 0 ? A.ReactMin + 0.4f : 0;
+	}
+	if (s_AimCvar[4].value >= 0)
+		A.Steady = s_AimCvar[4].value;
+	if (s_AimCvar[5].value >= 0)
+		A.Crowd = (int)s_AimCvar[5].value;
+	if (s_AimCvar[6].value >= 0)
+		A.Damage = s_AimCvar[6].value;
+	return A;
 }
 
 // SOLDIERS AT WAR (above): the pairs of sides seen at war on this map, from arp_h9_guard_foes as it was last read
@@ -1327,6 +1364,51 @@ static msguardfoe_t FoeOf(soldier_t &S, CMSMonster *pBody, CBaseEntity *pFoe, in
 	return F;
 }
 
+// STRATEGY: how well it shoots at its foe from now on: H9_SHOT_HOLD (it has not brought its gun up yet) and H9_SHOT_PCT, both read by
+// soldier.script for a person only
+#define GD_AIM_LOST 3.0f // seconds out of sight after which it has to find its aim again
+static void Steady(soldier_t &S, CMSMonster *pBody)
+{
+	if (!MSHost_Strategy())
+		return;
+	float Time = gpGlobals->time;
+	edict_t *pFoe = S.Target ? LivePlayer(S.Target) : NULL;
+	if (!pFoe)
+	{
+		S.AimAt = 0;
+		return;
+	}
+	msguardaim_t A = AimSkill();
+	bool InSight = S.LastSaw >= Time - 0.01f;
+	if (S.AimAt != S.Target || (InSight && Time - S.AimSeen > GD_AIM_LOST))
+	{
+		if (!InSight)
+		{
+			pBody->SetScriptVar("H9_SHOT_HOLD", A.ReactMax > 0 ? 1 : 0);
+			return; // it knows of a foe that it does not see
+		}
+		S.AimAt = S.Target;
+		S.AimSince = Time;
+		S.AimReady = Time + RANDOM_FLOAT(A.ReactMin, A.ReactMax);
+	}
+	if (InSight)
+		S.AimSeen = Time;
+	int Before = 0;
+	if (A.Crowd > 0)
+		for (size_t i = 0; i < s_Men.size() + s_Free.size(); i++)
+		{
+			const soldier_t &O = i < s_Men.size() ? s_Men[i] : s_Free[i - s_Men.size()];
+			if (&O == &S)
+				break;
+			Before += O.AimAt == S.AimAt && Time - O.AimSeen < 2.0f;
+		}
+	bool Ground = (pFoe->v.flags & FL_ONGROUND) != 0, Low = (pFoe->v.flags & FL_DUCKING) != 0;
+	float Speed = pFoe->v.velocity.Length2D();
+	bool Air = !Ground || (Low && Speed > 250); // a jump, a dive, a slide
+	pBody->SetScriptVar("H9_SHOT_HOLD", Time < S.AimReady ? 1 : 0);
+	pBody->SetScriptVar("H9_SHOT_PCT", MSGuard_AimPercent(A, (pFoe->v.origin - pBody->pev->origin).Length(), Speed, Air, Low, Time - S.AimSince, Before));
+}
+
 static void Guard(soldier_t &S, CMSMonster *pBody)
 {
 	float Time = gpGlobals->time, Range = CvarNum("arp_h9_guard_range", 1200), Chase = CvarNum("arp_h9_guard_chase", 900);
@@ -1510,6 +1592,7 @@ static void Step(soldier_t &S)
 		Guard(S, pBody);
 	else
 		Hunt(S, pBody);
+	Steady(S, pBody);
 }
 
 // Each post has a soldier for each of its places (a new one comes at once)
@@ -2323,7 +2406,10 @@ static void FactionThink()
 				continue;
 			}
 			if (AimNow(S, Time))
+			{
 				FreeStep(S, pBody);
+				Steady(S, pBody);
+			}
 		}
 	}
 	for (size_t i = 0; i < s_Free.size(); i++)
@@ -2952,12 +3038,14 @@ static void Cmd_Shot()
 		int Melee = CMD_ARGC() > 3 ? atoi(CMD_ARGV(3)) : 0; // 1 its fists, 2 its blade
 		float Dmg = Melee == 1 ? GD_PUNCH : Damage(S);
 		int Type = Melee == 1 ? DMG_CLUB : Melee == 2 ? DMG_SLASH : DMG_BULLET;
+		if (MSHost_Strategy())
+			Dmg *= AimSkill().Damage; // st_soldier_damage: on people only
 		float Before = pVictim->v.health;
 		if (Plain)
 			MSHost_PlayerHurt(pVictim, pBody->pev, pBody->pev, Dmg, Type);
 		else
 			MSHost_PlayerTakeDamage(pVictim, pBody->pev, pBody->pev, Dmg, Type);
-		ALERT(at_console, "msscript: soldier #%d hits %s for %.0f (%s): hp %.0f -> %.0f\n", Me, STRING(pVictim->v.netname), Damage(), Plain ? "a player's shot" : "a monster's blow",
+		ALERT(at_console, "msscript: soldier #%d hits %s for %.0f (%s): hp %.0f -> %.0f\n", Me, STRING(pVictim->v.netname), Dmg, Plain ? "a player's shot" : "a monster's blow",
 			  Before, pVictim->v.health);
 		return;
 	}
@@ -3089,4 +3177,6 @@ void MSGuards_Register()
 	REG_SVR_COMMAND("msscript_soldier_fired", Cmd_Fired);
 	CVAR_REGISTER(&s_Disarm);
 	CVAR_REGISTER(&s_WarsCvar); // SOLDIERS AT WAR
+	for (size_t i = 0; i < sizeof(s_AimCvar) / sizeof(s_AimCvar[0]); i++)
+		CVAR_REGISTER(&s_AimCvar[i]);
 }

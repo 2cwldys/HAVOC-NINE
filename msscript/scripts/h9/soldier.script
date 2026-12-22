@@ -49,6 +49,8 @@
 	setvard NPC_NO_ATTACK 1		// no blow at close range: the gun alone (npc_targetsighted)
 	setvard H9_FOE none
 	setvard H9_GUN_DMG 14
+	setvard H9_SHOT_PCT SHOT_ACCURACY	//how many of 100 rounds hit a player, and whether he still brings his gun up: the plugin's, in
+	setvard H9_SHOT_HOLD 0				//Strategy only (guards.cpp Steady); elsewhere they stay so
 	setvard H9_GUN_SOUND SOUND_SHOT
 	setvard H9_GUN_ROUNDS SHOT_ROUNDS
 	setvard H9_GUN_IDLE idle_twohanded
@@ -160,6 +162,9 @@
 	if $get(PARAM1,isalive)
 	local L_RANGE $get(PARAM1,range)
 	if L_RANGE < SHOT_RANGE
+	local L_HOLD 0
+	if ( $get(PARAM1,isplayer) ) local L_HOLD H9_SHOT_HOLD
+	if L_HOLD == 0
 	setvard SHOT_TARGET $get(PARAM1,id)
 	callevent shot_aim
 	local L_TRACE $get_traceline(SHOT_FROM,SHOT_AT,worldonly)
@@ -203,7 +208,9 @@
 	local L_HIT 0
 	if ( L_CLEAR )
 	{
-		if ( $rand(1,100) <= SHOT_ACCURACY ) local L_HIT 1
+		local L_PCT SHOT_ACCURACY
+		if ( $get(SHOT_TARGET,isplayer) ) local L_PCT H9_SHOT_PCT
+		if ( $rand(1,100) <= L_PCT ) local L_HIT 1
 	}
 	local L_END L_TRACE
 	if ( L_CLEAR )
