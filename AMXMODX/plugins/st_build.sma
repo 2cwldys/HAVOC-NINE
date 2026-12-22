@@ -171,7 +171,7 @@ new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0
 new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0, 240.0, 34.0, 96.0 };
 new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0, 122.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
-new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 100, 60, 700, 300, 400, 800, 500, 300 };
+new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 0, 60, 700, 300, 400, 800, 500, 300 };
 new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200, 2000 };
 new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45, 75, 30, 40 };
 new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1, 1, 2, 3 };
@@ -3410,7 +3410,7 @@ bool:in_reach(side, kind, const Float:org[3])
 			bar = d;
 		}
 	}
-	new bool:barricade = St_KindBarricade(kind) || kind == ST_KIND_SENTRY;
+	new bool:barricade = St_KindBarricade(kind);
 	if (barricade)
 	{
 		new zn = st_zone_count();
@@ -3708,14 +3708,17 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	{
 		return why;
 	}
+	// the Engineer's sentry goes anywhere there is room for it (owner, 2026-12-22): no build area, enemy zone, enemy or node gap
+	// and no nobuild volume; the spawn points stay clear of it as of everything else
+	new bool:freely = (kind == ST_KIND_SENTRY);
 	new nodegap = (kind == ST_KIND_REFINERY) ? 0 : get_pcvar_num(g_cv_node_gap);
-	why = St_PlaceNear(spawn_dist(kind, org), get_pcvar_num(g_cv_spawn_gap), (kind == ST_KIND_REFINERY) ? -1 : node_dist(kind, org), nodegap,
-		enemy_dist(side, org), get_pcvar_num(g_cv_enemy_gap), fixture_near(kind, org));
+	why = St_PlaceNear(spawn_dist(kind, org), get_pcvar_num(g_cv_spawn_gap), (kind == ST_KIND_REFINERY || freely) ? -1 : node_dist(kind, org), nodegap,
+		freely ? -1 : enemy_dist(side, org), get_pcvar_num(g_cv_enemy_gap), fixture_near(kind, org));
 	if (why != ST_PLACE_OK)
 	{
 		return why;
 	}
-	if (kind != ST_KIND_REFINERY)
+	if (kind != ST_KIND_REFINERY && !freely)
 	{
 		if (kind != ST_KIND_PAD && !in_reach(side, kind, org))
 		{
@@ -3727,7 +3730,7 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 			return ST_PLACE_ENEMYZONE;
 		}
 	}
-	if (in_nobuild(kind, org))
+	if (!freely && in_nobuild(kind, org))
 	{
 		return ST_PLACE_NOBUILD;
 	}
@@ -3958,11 +3961,15 @@ ghosts_tick()
 			new text[96];
 			if (g_gclick[id] && g_gwhy[id] == ST_PLACE_OK)
 			{
-				formatex(text, charsmax(text), "%s (%d cr)  Click: place  R: turn%s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_ghold[id] ? "" : "  E: put away");
+				new price[16];
+				price_text(id, g_gkind[id], price, charsmax(price));
+				formatex(text, charsmax(text), "%s (%s)  Click: place  R: turn%s", g_kname[g_gkind[id]], price, g_ghold[id] ? "" : "  E: put away");
 			}
 			else
 			{
-				formatex(text, charsmax(text), "%s (%d cr): %s", g_kname[g_gkind[id]], g_kcost[g_gkind[id]], g_reason[g_gwhy[id]]);
+				new price[16];
+				price_text(id, g_gkind[id], price, charsmax(price));
+				formatex(text, charsmax(text), "%s (%s): %s", g_kname[g_gkind[id]], price, g_reason[g_gwhy[id]]);
 			}
 			new bool:ok = (g_gwhy[id] == ST_PLACE_OK);
 			if (st_notify_progress(id, ST_LIVE_PLACE, ST_NK_BUILDING, ok ? (ST_NL_INFO | ST_NF_GOOD) : ST_NL_WARN, -1, 0.6, "%s", text))
@@ -5105,7 +5112,9 @@ open_menu(id)
 			continue;   // an engineer is not shown the base buildings
 		}
 		g_menu_kinds[id][key] = k;
-		len += formatex(text[len], charsmax(text) - len, "%s%d. %s  %d cr^n", may ? "\w" : "\d", key, g_kname[k], g_kcost[k]);
+		new price[16];
+		price_text(id, k, price, charsmax(price));
+		len += formatex(text[len], charsmax(text) - len, "%s%d. %s  %s^n", may ? "\w" : "\d", key, g_kname[k], price);
 		if (may)
 		{
 			keys |= (1 << (key - 1));
@@ -6018,6 +6027,18 @@ menu_why(id, kind, note[], len)
 	}
 }
 
+/// What a kind costs him: credits, and for a sentry that costs none, the kits he has left.
+price_text(id, kind, out[], len)
+{
+	if (kind == ST_KIND_SENTRY && g_kcost[kind] <= 0)
+	{
+		new kits = g_have_sentry ? st_sentry_kits(id) : 0;
+		formatex(out, len, "%d kit%s", kits, kits == 1 ? "" : "s");
+		return;
+	}
+	formatex(out, len, "%d cr", g_kcost[kind]);
+}
+
 menu_kind_row(id, kind)
 {
 	new why[34], note[34], action[8];
@@ -6029,7 +6050,13 @@ menu_kind_row(id, kind)
 	else
 	{
 		new frames, bars, count = side_counts(st_side(id), kind, frames, bars);
-		if (g_kcap[kind] > 0 && !St_KindBarricade(kind))
+		if (kind == ST_KIND_SENTRY && g_kcost[kind] <= 0)
+		{
+			new price[16];
+			price_text(id, kind, price, charsmax(price));
+			formatex(note, charsmax(note), "%s   %d/%d", price, count, get_pcvar_num(g_cv_eng_turrets));
+		}
+		else if (g_kcap[kind] > 0 && !St_KindBarricade(kind))
 		{
 			formatex(note, charsmax(note), "%c%d   %d/%d", 0xA2, g_kcost[kind], count, g_kcap[kind]);
 		}

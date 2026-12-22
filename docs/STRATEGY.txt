@@ -206,7 +206,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * He can place only inside the side's build area: within st_build_radius_truck (4000) of the deployed
     truck, or within st_build_radius_barracks (2500) of one of his finished barracks. A refinery is the
     exception: it goes on any free node whose zone his side holds, or that is neutral and not being taken
-    (12.3).
+    (12.3). The sentry turret is the other: it goes anywhere there is room for it (5.1), and the next rule's
+    enemy distance, enemy zone and nobuild volume do not apply to it.
   * Nothing may be placed within st_build_enemy_gap (1200) of an enemy building or frame, inside a zone the
     enemy holds, inside a func_st_nobuild volume, on a slope over 30 degrees, or where it would overlap a
     player, a vehicle or another building.
@@ -534,10 +535,12 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   destroy; src\ts_matchmode.sma credited) under Strategy's rules. The match mode's turret is never used here.
   * KITS: an Engineer carries st_sentry_carry (2) sentry kits, given at each spawn (st_sentry_respawn_restock
     1) and at an Armory's restock, up to that many less the sentries he has standing. Placing one takes a
-    kit, paid from the pool (st_cost sentry: 100), at most st_eng_turret_max (6) a side; there is no
+    kit and no credits (st_cost sentry: 0), goes anywhere there is room for it (no build area, enemy
+    zone, enemy or node distance or nobuild volume: only the MG Tower, the barricades and the buildings keep those;
+    the spawn points stay clear), at most st_eng_turret_max (6) a side; there is no
     once-a-round rule. A destroyed or scrapped sentry does not come back by itself.
   * THE COMMANDER (owner, 2026-12-21) carries and places kits too, whatever his class (st_sentry_commander 1), under
-    the same rules: kits at a spawn and at an Armory, the cost, the cap, E Repair on any sentry of his side, Pick up
+    the same rules: kits at a spawn and at an Armory, the cap, E Repair on any sentry of his side, Pick up
     and Scrap on his own. Taking the chair gives him his kits at once, one time a life (only with
     st_sentry_respawn_restock 1). If he loses the chair and is no Engineer he can place nothing and gets no kits;
     the ones he carried wait for the chair until his next spawn. Leaving the chair and taking it again gives none.
@@ -549,14 +552,14 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     command view, where the ghost follows the cursor. A bot never holds it.
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
     stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
-    cost and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
+    kits left and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
     click or reload turns the ghost 15 degrees; another weapon in hand puts it away. Those presses do nothing else until they are let
     go (no shot, no reload, no E menu). st_build's fw_cmdstart; the top-down view keeps its own placing.
   * E ON A SENTRY, its context menu: REPAIR (+st_sentry_repair 100, once every st_sentry_repair_cooldown 30 s;
     its Engineer and, CHOSEN, any Combat Engineer of its side, repair only); PICK UP (its Engineer: back into
     his kits with its health, so a damaged sentry stays damaged when set down; refused, greyed with the reason,
     below st_sentry_scrap_below (25) percent of its health); SCRAP (its Engineer: gone for good,
-    st_sentry_scrap_refund (15) percent of its cost back to the side's pool). .pickup on it is the same Pick up.
+    nothing comes back while it costs nothing; st_sentry_scrap_refund (15) is the share of a set cost). .pickup on it is the same Pick up.
   * The Sapper's Torch repairs it too, by anyone of its side, st_sentry_torch_rate (40) health a second.
   * It fires at the other side's players in play and msscript's hostile monsters, never a cloaked Recon; its
     own side's fire does nothing to it; it goes down with its Engineer (st_sentry_with_owner 1), as the match

@@ -1053,8 +1053,14 @@ scrap(id, t)
 	{
 		st_pool_add(side, back);
 	}
-	st_menu_note_safe(id, STM_NOTE_DONE, "Sentry scrapped: %d credits back to the pool.", back);
-	st_notify(ST_TO_SIDE(side), ST_NK_CREDITS, ST_NL_INFO, side, "Sentry scrapped", "", "A sentry was scrapped: %d credits back.", back);
+	if (back > 0)   // only where a server still charges for one (st_cost sentry)
+	{
+		st_menu_note_safe(id, STM_NOTE_DONE, "Sentry scrapped: %d credits back to the pool.", back);
+		st_notify(ST_TO_SIDE(side), ST_NK_CREDITS, ST_NL_INFO, side, "Sentry scrapped", "", "A sentry was scrapped: %d credits back.", back);
+		return;
+	}
+	st_menu_note_safe(id, STM_NOTE_DONE, "Sentry scrapped.");
+	st_notify(ST_TO_SIDE(side), ST_NK_BUILDING, ST_NL_INFO, side, "Sentry scrapped", "", "A sentry was scrapped.");
 }
 
 /// The context menu's answer line for a row chosen there, else a personal notice (.pickup).
@@ -1120,7 +1126,15 @@ public st_menu_ctx(id, ent, kind)
 	{
 		st_menu_row(STM_ON, "Pick up", "Back into your kits", "", "sn_pickup");
 	}
-	formatex(note, charsmax(note), "+%d credits, for good", (g_cost[t] * clamp(get_pcvar_num(g_cv_scrap_refund), 0, 100)) / 100);
+	new back = (g_cost[t] * clamp(get_pcvar_num(g_cv_scrap_refund), 0, 100)) / 100;
+	if (back > 0)
+	{
+		formatex(note, charsmax(note), "+%d credits, for good", back);
+	}
+	else
+	{
+		copy(note, charsmax(note), "For good");
+	}
 	st_menu_row(STM_ON | STM_RED | STM_CONFIRM, "Scrap", note, "", "sn_scrap");
 }
 
