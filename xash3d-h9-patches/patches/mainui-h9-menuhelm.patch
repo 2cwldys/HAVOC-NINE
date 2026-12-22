@@ -1,22 +1,24 @@
 diff --git a/BaseMenu.cpp b/BaseMenu.cpp
-index 9fd3ca1..6e5acc3 100755
+index 9fd3ca1..9470034 100755
 --- a/BaseMenu.cpp
 +++ b/BaseMenu.cpp
-@@ -39,6 +39,8 @@ cvar_t		*ui_background_stretch;
+@@ -39,6 +39,9 @@ cvar_t		*ui_background_stretch;
  cvar_t		*ui_background_video;
  cvar_t		*ui_background_video_file;
  cvar_t		*ui_logohorizontal;
 +cvar_t		*ui_menu_logo;
 +cvar_t		*ui_menu_smoke;
++cvar_t		*ui_menu_smoke_strength;
  
  uiStatic_t	uiStatic;
  static CMenuEntry	*s_pEntries = NULL;
-@@ -1247,6 +1249,13 @@ void UI_Init( void )
+@@ -1247,6 +1250,14 @@ void UI_Init( void )
  	// menu_bg_video_resolved.cfg (exec'd from userconfig.cfg)
  	ui_background_video_file = EngFuncs::CvarRegister( "ui_background_video_file", "mainmenu_bg.avi", FCVAR_ARCHIVE );
  	ui_logohorizontal = EngFuncs::CvarRegister( "ui_logohorizontal", "0", FCVAR_ARCHIVE );
 +	// H9: the main menu's helmet with the name, and its smoke (controls/H9MenuLogo.cpp); Video options has a switch for each
 +	ui_menu_logo = EngFuncs::CvarRegister( "ui_menu_logo", "1", FCVAR_ARCHIVE );
++	ui_menu_smoke_strength = EngFuncs::CvarRegister( "ui_menu_smoke_strength", "1", FCVAR_ARCHIVE );
 +#if defined( __EMSCRIPTEN__ )
 +	ui_menu_smoke = EngFuncs::CvarRegister( "ui_menu_smoke", "0", FCVAR_ARCHIVE ); // not measured in a browser yet
 +#else
@@ -26,24 +28,25 @@ index 9fd3ca1..6e5acc3 100755
  	// show cl_predict dialog
  	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
 diff --git a/BaseMenu.h b/BaseMenu.h
-index 7a9b826..6392dec 100755
+index 7a9b826..b7ef670 100755
 --- a/BaseMenu.h
 +++ b/BaseMenu.h
-@@ -64,6 +64,8 @@ extern cvar_t	*ui_background_stretch;
+@@ -64,6 +64,9 @@ extern cvar_t	*ui_background_stretch;
  extern cvar_t	*ui_background_video;
  extern cvar_t	*ui_background_video_file;
  extern cvar_t	*ui_logohorizontal;
 +extern cvar_t	*ui_menu_logo;  // H9: the main menu's helmet and name, controls/H9MenuLogo.cpp
 +extern cvar_t	*ui_menu_smoke; // and its smoke
++extern cvar_t	*ui_menu_smoke_strength;
  
  enum EUISounds
  {
 diff --git a/controls/H9MenuLogo.cpp b/controls/H9MenuLogo.cpp
 new file mode 100644
-index 0000000..2151857
+index 0000000..3ea50ca
 --- /dev/null
 +++ b/controls/H9MenuLogo.cpp
-@@ -0,0 +1,432 @@
+@@ -0,0 +1,434 @@
 +/*
 +H9MenuLogo.cpp - H9: the helmet, the name and the smoke of the main menu (mainui-h9-menuhelm.patch)
 +*/
@@ -57,7 +60,7 @@ index 0000000..2151857
 +#define SMOKE_BASE	0.042f	// how much light it adds at most when it is thin
 +#define SMOKE_SWELL	0.026f	// and so much more in a swell
 +#define SMOKE_FPS	30.0f
-+#define SMOKE_FULL	0.4f	// the brightest value the smoke's picture can hold: the eyes' light needs it
++#define SMOKE_GAIN	3.0f	// the menu's film is brighter and busier than the website's page: so much stronger to look the same
 +#define WAKE_LIFE	2.8f	// seconds until the smoke has closed behind the mouse
 +#define WAKE_STEP	0.035f	// a new place in the trail each time the mouse has gone so far
 +#define SMOKE_NAME	"#h9_menu_smoke.tga"
@@ -134,7 +137,7 @@ index 0000000..2151857
 +
 +CMenuH9Logo::CMenuH9Logo() : CMenuBaseItem(), over( NULL ), m_helmX( 0 ), m_helmY( 0 ), m_helmW( 1 ), m_helmH( 1 ), m_em( 1 ),
 +	m_wakes( 0 ), m_mouseX( 0 ), m_mouseY( 0 ), m_mouseIn( false ), m_seenX( 0 ), m_seenY( 0 ), m_everMoved( false ), m_moved( 0 ), m_last( 0 ),
-+	m_smoke( 0 ), m_fade( 0 ), m_cols( 0 ), m_done( 0 ), m_due( 0 ), m_t( 0 ), m_swell( 0 ), m_glow( 0 ), m_pushes( 0 ), m_gazeX( -0.03f ), m_gazeY( -0.02f ), m_heat( 0 ), m_blink( 5 ), m_lit( 0.72f )
++	m_smoke( 0 ), m_fade( 0 ), m_cols( 0 ), m_done( 0 ), m_due( 0 ), m_t( 0 ), m_swell( 0 ), m_glow( 0 ), m_gain( 0 ), m_pushes( 0 ), m_gazeX( -0.03f ), m_gazeY( -0.02f ), m_heat( 0 ), m_blink( 5 ), m_lit( 0.72f )
 +{
 +	iFlags = QMF_INACTIVE; // decoration, takes neither the mouse nor the keyboard
 +	memset( m_pic, 0, sizeof( m_pic ));
@@ -287,7 +290,9 @@ index 0000000..2151857
 +	m_swell = s * s * ( 3.0f - 2.0f * s );
 +	m_cols = bound( 32, (int)( ROWS * ScreenWidth / h + 2.0f ) & ~3, (int)COLS );
 +	m_done = 0;
-+	m_glow = eyes ? 0.24f * ( m_lit + m_heat * 0.5f ) : 0.0f;
++	const float strength = bound( 0.0f, ui_menu_smoke_strength->value, 4.0f );
++	m_gain = SMOKE_GAIN * strength;
++	m_glow = eyes ? 0.24f * ( m_lit + m_heat * 0.5f ) * strength : 0.0f;
 +	m_eye[0][0] = ( m_helmX + EYE_LX * m_helmW ) / h;
 +	m_eye[0][1] = 1.0f - ( m_helmY + EYE_LY * m_helmH ) / h;
 +	m_eye[1][0] = ( m_helmX + EYE_RX * m_helmW ) / h;
@@ -334,7 +339,7 @@ index 0000000..2151857
 +	const float wide = (float)ScreenWidth / ScreenHeight, y = 1.0f - ( row + 0.5f ) / ROWS;
 +	const float fy = ( row + 0.5f ) * 0.5f - ( row >> 1 );
 +	const vec4_s *a = m_coarse[row >> 1], *b = m_coarse[( row >> 1 ) + 1];
-+	const float low = 0.40f - 0.05f * m_swell, light = SMOKE_BASE + SMOKE_SWELL * m_swell;
++	const float low = 0.40f - 0.05f * m_swell, light = ( SMOKE_BASE + SMOKE_SWELL * m_swell ) * m_gain;
 +	byte *out = m_tga + 18 + row * m_cols * 3;
 +	unsigned int seed = (unsigned int)( m_t * 1000.0f ) * 2654435761u + row * 7919u;
 +
@@ -369,10 +374,10 @@ index 0000000..2151857
 +
 +		// half a step of noise on the screen, or the faint light would show in bands
 +		seed = seed * 1664525u + 1013904223u;
-+		const float grain = (( seed >> 16 ) / 65536.0f - 0.5f ) / SMOKE_FULL + 0.5f;
-+		out[0] = (byte)bound( 0.0f, l * ( 255.0f / SMOKE_FULL ) + grain, 255.0f );
-+		out[1] = (byte)bound( 0.0f, g * ( 255.0f / SMOKE_FULL ) + grain, 255.0f );
-+		out[2] = (byte)bound( 0.0f, r * ( 255.0f / SMOKE_FULL ) + grain, 255.0f );
++		const float grain = ( seed >> 16 ) / 65536.0f;
++		out[0] = (byte)bound( 0.0f, l * 255.0f + grain, 255.0f );
++		out[1] = (byte)bound( 0.0f, g * 255.0f + grain, 255.0f );
++		out[2] = (byte)bound( 0.0f, r * 255.0f + grain, 255.0f );
 +	}
 +}
 +
@@ -425,7 +430,7 @@ index 0000000..2151857
 +
 +	if( m_smoke )
 +	{
-+		const int v = (int)( 255.0f * SMOKE_FULL * m_fade + 0.5f );
++		const int v = (int)( 255.0f * m_fade + 0.5f );
 +		EngFuncs::PIC_Set( m_smoke, v, v, v );
 +		EngFuncs::PIC_DrawAdditive( 0, 0, ScreenWidth, ScreenHeight );
 +	}
@@ -478,7 +483,7 @@ index 0000000..2151857
 +}
 diff --git a/controls/H9MenuLogo.h b/controls/H9MenuLogo.h
 new file mode 100644
-index 0000000..240d801
+index 0000000..d14096b
 --- /dev/null
 +++ b/controls/H9MenuLogo.h
 @@ -0,0 +1,83 @@
@@ -496,7 +501,7 @@ index 0000000..240d801
 +items, so that they are drawn over it. Not drawn while a game runs.
 +
 +ui_menu_logo and ui_menu_smoke (saved, 1 by default; the smoke 0 in the browser build) turn the two off; what is off
-+costs nothing. The pictures are ts/gfx/vgui/h9_logo_*.tga (tools\make_menu_logo.py), loaded once after each video
++costs nothing. ui_menu_smoke_strength (saved, 1): how strong the smoke is, 0 to 4. The pictures are ts/gfx/vgui/h9_logo_*.tga (tools\make_menu_logo.py), loaded once after each video
 +restart; what has no picture is left out. The smoke has no picture: it is the website's own formula (assets/smoke.js),
 +worked out 30 times a second on a small grid, a few rows in each frame, and drawn as one soft picture.
 +*/
@@ -554,7 +559,7 @@ index 0000000..240d801
 +	float m_fade; // it comes up in a second
 +	int m_cols, m_done; // the grid's width; rows done of the coarse and then of the fine grid
 +	float m_due; // rows that should be done by now
-+	float m_t, m_swell, m_glow; // the moment the picture shows
++	float m_t, m_swell, m_glow, m_gain; // the moment the picture shows
 +	float m_eye[2][2];
 +	wake_t m_push[WAKES]; // born: the strength
 +	int m_pushes;

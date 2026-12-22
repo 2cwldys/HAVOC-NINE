@@ -152,7 +152,7 @@ about the first kind:
 | 103 | `engine-h9-webmotd.patch` | `engine/client/cl_motd.c` (`H9M_InfoPart`) | browser build only: a splash message from a game on 240.72.57.x, a friend's own game through havoc9.org, is not taken. The page would fetch its picture from an address of the host's choice and so show the host this player's IP address. After `engine-h9-motd.patch` |
 | 104 | `engine-h9-nrbatch.patch` | `ref/gl/gl_nruniform.c`, `gl_nruniform.h` (new), `gl_newrender.c` (`R_NewRenderStudioMeshes` new), `gl_studio.c`, `gl_local.h` | `h9_nr_batch` (0, the default: nothing changes). 1: the new renderer hands a model to the graphics driver in whole meshes and does not send a setting its shader has already. Not in the shipped ref_gl.dll yet. The last ref/gl patch of the chain |
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
-| 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
+| 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3613,10 +3613,13 @@ clock, not by the frame, and no engine function is new. The small helmet beside 
 `ui_menu_logo` and `ui_menu_smoke` are saved, 1 by default; the browser build starts with the smoke off.
 A picture that is missing leaves its part out.
 
+Later the same day: the smoke three times as strong as the website's (`SMOKE_GAIN`), because the menu's film is brighter and busier than the
+website's page and the owner did not see it; the eyes' violet light as before. `ui_menu_smoke_strength` (saved, 1, from 0 to 4) scales both.
+
 Why: asked for by the owner, after the header of havoc9.org.
 
 Verified: h9chain: the link applies plain. In the game's menu (2026-12-22, own folder): the old renderer at 1920x1080 and the new one at 1024x768
 and 640x480, the smoke and the logo each switched off, Video options with both boxes, a start without the helmet's pictures and one without any:
-no crash, the menu goes without. The smoke beside the website's, out of the game: the same clouds, swirl and brightness (red 4.0 to 3.8 of 255 on
+no crash, the menu goes without. The smoke beside the website's, out of the game and before it was made stronger: the same clouds, swirl and brightness (red 4.0 to 3.8 of 255 on
 average, 16 at most in both), 0.4 to 0.8 ms of CPU a frame at 60 frames a second. NOT verified yet: the mouse's push and the frame time in the
 game itself, the menu over a running game (left out by code), and the browser build.

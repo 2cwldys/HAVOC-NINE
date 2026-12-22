@@ -45,7 +45,8 @@
  per line from ts\media\, same format) -- add more .avi files there to have it pick a
  different one each launch. Set ui_background_video 0 to turn the video off entirely.
  The helmet with the name and the smoke in the main menu: Video options, Menu logo and
- Menu smoke (ui_menu_logo and ui_menu_smoke, 0 for off).
+ Menu smoke (ui_menu_logo and ui_menu_smoke, 0 for off). How strong the smoke is:
+ ui_menu_smoke_strength in the console (1; 0.5 half as strong, 2 twice, at most 4).
  Then it runs  HAVOC 9.exe -game ts -console .
 
  Updating
