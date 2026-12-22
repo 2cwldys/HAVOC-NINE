@@ -39,6 +39,7 @@ cl_h9_gatetravel (1; 0 = my game stays on the server when a gate sends me out to
 */
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "vgui_TeamFortressViewport.h"
@@ -341,6 +342,8 @@ void H9Travel_Init()
 
 void H9Travel_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_address[0] = 0;
 	s_hive = HIVE_IDLE;
 	s_hivePick[0] = 0;
