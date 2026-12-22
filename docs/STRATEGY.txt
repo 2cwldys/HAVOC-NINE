@@ -2455,7 +2455,9 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     screen's edge pans too (cl_h9_st_cam_edge 1); Shift pans faster; cl_h9_st_cam_speed scales it. The
     wheel zooms (800 to 14000). The camera's middle is held inside the map's box and its eye under the
     map's top; the middle's height follows the ground under it. Space goes back to the truck.
-  * The haze is thinned (four times as far, 15.2's fair haze) while the view is up.
+  * The view is clear: no map haze, no storm fog, no view distance fog and no rain, snow or sand in the air
+    while it is up (the renderer draws as far as the server's sv_zmax); the snow and puddles on the ground
+    stay. Whom he may see is st_fog_strict's, not the weather's.
   * The cursor is free (the same cursor H9's windows and menus use). The gun, health and ammo of TS's HUD
     are hidden; the server's menus (build, research, raze) still come up over the view and take their
     number keys and clicks.

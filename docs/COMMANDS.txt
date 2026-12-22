@@ -8059,6 +8059,15 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       side's radar after the last sight
  st_spot_rate              1.0        seconds a round of spotting takes (the
                                       traces are spread over it)
+ st_radar_mast             1          1: a side's finished Radar Mast shows it
+                                      every enemy player and vehicle within
+                                      st_radar_mast_radius; 0 the mast covers
+                                      nothing
+ st_radar_mast_radius      6000       units across the ground from the mast
+ st_radar_mast_rate        1.0        seconds between two sweeps of the masts
+ st_fog_strict             1          1: the commander's top-down view shows
+                                      only the enemy players and vehicles his
+                                      side has spotted; 0 shows all
 
  STRATEGY'S ZONES  (st_zones.amxx; its cvars are in configs\ts_strategy.cfg)
 

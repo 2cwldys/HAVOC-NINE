@@ -898,7 +898,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_radar
 
-`src/st_radar.sma`. Config: `st_radar.cfg`. 8 cvars.
+`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 12 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
