@@ -878,7 +878,10 @@ take(z, side, const players[], pnum)
 	formatex(line, charsmax(line), "%s took zone %c (%s) -- %s holds %d of %d.", first[0] ? first : sname, g_letter[z], g_name[z], sname, held,
 		g_zone_n);
 	st_notify(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, side, "Zone captured", "", "%s", line);
-	st_notify(ST_TO_SIDE(3 - side), ST_NK_ZONE, ST_NL_WARN, side, "Enemy took a zone", "", "%s", line);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		st_notify(ST_TO_SIDE(foe), ST_NK_ZONE, ST_NL_WARN, side, "Enemy took a zone", "", "%s", line);
+	}
 }
 
 /// Each human standing in a zone sees it: the taker's bar, contested, or why nothing moves.
