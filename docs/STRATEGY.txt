@@ -2828,7 +2828,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       eight soldiers, 400 units, he stands              2.6 s         2.1 s         0.3 s
 
 
-14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). OFF by default (st_duty 0), but for ROUNDS (st_duty_rearm 1)
+14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). ON in ts_strategy.cfg (the plugin's own default is st_duty 0)
   * MEASURED, 2026-12-22, h9_st_rustwater, 40 bots, two matches of 11 minutes, one side with the duties and the other without, then the other way
     round: no better. Badly hurt men well again: 21 with, 18 without (after 8.9 s and 20.3 s); badly hurt men lost: 97 and 82; zones equal. 19 of
     the 27 ways to a wounded man were cut off by another order: st_aicmdr looked at st_duty_has only when it listed its units. It asks before every
@@ -2847,11 +2847,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     holds a bot 25 seconds at most (an Engineer at his work 120) and st_duty_share (25) percent of a side's bots and soldiers at once. Any other order ends it at once.
     st_duty_has(unit) answers 1 while it lasts, and st_aicmdr leaves the bot alone for so long.
   * It moves bots through st_units' orders only (move, hold, release) and knows of the enemy what the side sees, no more. st_duty 0: off.
-  * SCOUTING (st_duty_scout 0, needs st_duty 1; not run live): a bot RECON goes to the zone, ore node or base nobody of his side has had in sight for
+  * SCOUTING (st_duty_scout 1, needs st_duty 1; not run live): a bot RECON goes to the zone, ore node or base nobody of his side has had in sight for
     90 seconds or more, 1000 to 9000 units off, the longest unseen first, never where the side sees enemies or knows of a tower that reaches it,
     two of a side at most. From 2500 units on he is cloaked, he looks for 3 seconds from 1200 units on and comes back; below 60 percent health,
     hit, or with two enemies round him he turns back at once.
-  * MINES AND SENTRIES (st_duty_lay 0, needs st_duty 1; not run live): a bot ENGINEER with nothing to repair lays a mine where his side saw an enemy
+  * MINES AND SENTRIES (st_duty_lay 1, needs st_duty 1; not run live): a bot ENGINEER with nothing to repair lays a mine where his side saw an enemy
     vehicle drive in the last 7 minutes, within 3000 units of something of his side, never in a base, 300 units from another mine; and
     stands a sentry (st_sentry_bots 1) at a building or zone of his side, turned to where most enemies near it were seen. By a person's own commands, so
     price, research and caps are a person's.
@@ -2862,7 +2862,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     goes on with his blade. A player's order comes first and ends it; bots in vehicles and Mechs are left alone.
   * amx_st_duty prints who is out and the map's numbers; the log has them once a minute.
 
-14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). OFF by default (st_designator 0), not yet run live
+14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). ON in ts_strategy.cfg (the plugin's own default is st_designator 0), not yet run live
   * A bot MARKSMAN or RECON marks what it has in sight and in front of it for a second: three enemies or more together, a vehicle that
     stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
     reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
@@ -3999,13 +3999,13 @@ countdown.
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
   st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
-  st_duty                      0      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
-  st_duty_scout                0      with st_duty 1: bot Recons scout (14.14)                                     live
-  st_duty_lay                  0      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
+  st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
+  st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
   st_duty_rearm                1      a bot with empty guns goes to an Armory for rounds, also with st_duty 0 (14.14) live
   st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live
   st_duty_log                  0      1: a line in the log for every such duty that ends                           live
-  st_designator                0      the target designator works (14.15)                                          live
+  st_designator                1      the target designator works (14.15)                                          live
   st_designator_bots           1      bots mark targets for the artillery, and shell a mark at its gun             live
   st_designator_key            1      attack2 held for a second marks; 0: only st_designate                        live
   st_designator_log            0      1: a line in the log for every mark a bot puts down                          live
