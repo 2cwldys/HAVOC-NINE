@@ -96,8 +96,8 @@ const $=i=>document.getElementById(i),L=$("list");
 function show(m,b){for(const x of L.querySelectorAll("button"))x.setAttribute("aria-pressed",x===b);$("pic").src=m[1];$("name").textContent=m[0];$("text").replaceChildren(...m[2].split(/(?<=[.!?])\s+/).map(t=>{const e=document.createElement("span");e.className="ln";e.textContent=t;return e}));$("facts").replaceChildren(...Object.entries(m[3]).map(([k,v])=>{const d=document.createElement("div"),t=document.createElement("dt"),e=document.createElement("dd");t.textContent=k;e.textContent=v;d.append(t,e);return d}))}
 let first;for(const [g,ms] of G){const d=document.createElement("div");d.className="grp";const h=document.createElement("h3");h.textContent=g;d.append(h);for(const m of ms){const b=document.createElement("button");b.textContent=m[0];b.onclick=()=>show(m,b);d.append(b);first??=[m,b]}L.append(d)}
 show(...first);}</script>
-  <script src="./script.js"></script>
-  <script src="./assets/account.js"></script>
+  <script src="./script.js?v=1221"></script>
+  <script src="./assets/account.js?v=1221"></script>
   <script src="./assets/presence.js"></script>
 </body>
 </html>
