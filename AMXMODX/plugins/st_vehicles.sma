@@ -53,6 +53,9 @@
 #define SV_TASK_TICK    83400
 #define SV_SCAN_EVERY   4       // ticks between two looks for vehicles nobody registered
 #define SV_TOOL_STROKE  0.2     // the Sapper's Torch's stroke, seconds (reTS TS_STWORK)
+#define SV_TRACK_L      64      // pev vuser2.y, as mp.dll publishes it: the left track is off
+#define SV_TRACK_R      128     // and the right one
+#define SV_FIX_GAP      1.0     // a track's repair starts over after the torch has been away this long
 
 new const g_classes[ST_VEH_TYPES + 1][] = { "", "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty", "h9_veh_heli", "h9_veh_walker", "h9_veh_gunship" };
 new const g_names[ST_VEH_TYPES + 1][] = { "", "tank", "apc", "truck", "buggy", "arty", "heli", "walker", "gunship" };
@@ -68,7 +71,10 @@ new g_maxplayers;
 new g_ticks;
 new bool:g_have_core = true;        // the core's natives (ts_strategy); cleared by the native filter when it is missing
 
-new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair, g_cv_gunship;
+new g_cv_on, g_cv_steal, g_cv_wreck, g_cv_crew_dies, g_cv_repair, g_cv_gunship, g_cv_track_fix;
+new g_tracks[ST_VEH_MAX + 1];       // the tracks off as last seen (SV_TRACK_*)
+new Float:g_fix_done[ST_VEH_MAX + 1];  // seconds of torch on the track being fixed
+new Float:g_fix_last[ST_VEH_MAX + 1];
 new g_cv_eng_rate;                  // st_build's st_build_eng_rate, when it is there
 new g_cv_arty_radar;
 new g_cv_eng_cool;                  // ts_matchmode's tsm_eng_cooldown: an Engineer's rearm of a vehicle waits this long (8.9.4)
@@ -138,6 +144,11 @@ public plugin_init()
 	g_cv_on         = register_cvar("st_vehicles",            "1");    // 0: no vehicle is spawned or tracked by the plugins
 	g_cv_steal      = register_cvar("st_veh_steal",           "0");    // 1: the enemy may climb into a side's vehicles (8.2)
 	g_cv_gunship    = register_cvar("st_gunship",             "1");    // 0: no gunship is made (8.16)
+	// tracks shot off (8.22): mp.dll reads the first three by name and does the breaking; the repair is here
+	register_cvar("st_veh_tracks",      "1");     // 0: no track is ever shot off
+	register_cvar("st_veh_track_hp",    "150");   // the damage a track takes before it comes off
+	register_cvar("st_veh_track_share", "0.5");   // the share of a hit on a bare side's lower part its track takes
+	g_cv_track_fix  = register_cvar("st_veh_track_fix", "8");      // seconds of the Sapper's Torch to put a track back
 	g_cv_wreck      = register_cvar("st_veh_wreck",           "60");   // seconds a wreck stays (8.1)
 	g_cv_crew_dies  = register_cvar("st_veh_crew_dies",       "1");    // 1: everyone aboard dies when it is destroyed (8.1); 0: put out
 	g_cv_repair     = register_cvar("st_repair_rate_vehicle", "25");   // hp a second the Sapper's Torch repairs a vehicle (8.2)
@@ -376,6 +387,7 @@ public task_tick()
 			continue;
 		}
 		read_crew(ent, crew);
+		tell_tracks(h, ent, crew);
 		for (new s = 0; s < ST_VEH_SEATS; s++)
 		{
 			if (crew[s] == g_crew[h][s])
@@ -755,6 +767,11 @@ public nat_repair(plugin, params)
 	{
 		return 0;
 	}
+	if (tracks_off(ent) && pev(id, pev_owner) != ent)   // a track first, and from outside (8.22)
+	{
+		fix_track(id, ent);
+		return 1;
+	}
 	new Float:hp, Float:most;
 	pev(ent, pev_health, hp);
 	pev(ent, pev_max_health, most);
@@ -775,6 +792,75 @@ public nat_repair(plugin, params)
 	server_cmd("h9_veh_repair %d %.1f", ent, rate);
 	server_exec();
 	return 1;
+}
+
+tracks_off(ent)
+{
+	new Float:v[3];
+	pev(ent, pev_vuser2, v);
+	return floatround(v[1]) & (SV_TRACK_L | SV_TRACK_R);
+}
+
+/// The torch works on the track at the side he stands on (the other one when that is whole): st_veh_track_fix seconds of strokes,
+/// an Engineer st_build_eng_rate times as fast; then mp.dll puts it back.
+fix_track(id, ent)
+{
+	new h = handle_of(ent), off = tracks_off(ent);
+	new eng = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	new Float:step = SV_TOOL_STROKE;
+	if (eng > 0 && tsm_class_of(id) == eng && g_cv_eng_rate)
+	{
+		step *= floatmax(get_pcvar_float(g_cv_eng_rate), 1.0);
+	}
+	if (!h)
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	if (now - g_fix_last[h] > SV_FIX_GAP)
+	{
+		g_fix_done[h] = 0.0;
+	}
+	g_fix_last[h] = now;
+	g_fix_done[h] += step;
+	new Float:me[3], Float:at[3], Float:angles[3];
+	pev(id, pev_origin, me);
+	pev(ent, pev_origin, at);
+	pev(ent, pev_angles, angles);
+	new bool:right = (me[0] - at[0]) * floatsin(angles[1], degrees) - (me[1] - at[1]) * floatcos(angles[1], degrees) > 0.0;
+	if (!(off & (right ? SV_TRACK_R : SV_TRACK_L)))
+	{
+		right = !right;
+	}
+	new Float:need = floatmax(get_pcvar_float(g_cv_track_fix), SV_TOOL_STROKE);
+	if (g_fix_done[h] < need)
+	{
+		client_print(id, print_center, "Fixing the %s track: %d%%", right ? "right" : "left", floatround(g_fix_done[h] * 100.0 / need, floatround_floor));
+		return;
+	}
+	g_fix_done[h] = 0.0;
+	server_cmd("h9_veh_track %d %d 0", ent, right ? 1 : 0);
+	server_exec();
+	client_print(id, print_center, "The %s track is back on.", right ? "right" : "left");
+}
+
+/// A track newly off: its crew is told what to do.
+tell_tracks(h, ent, const crew[])
+{
+	new off = tracks_off(ent), fresh = off & ~g_tracks[h];
+	g_tracks[h] = off;
+	if (!fresh)
+	{
+		return;
+	}
+	for (new s = 0; s < ST_VEH_SEATS; s++)
+	{
+		if (crew[s] > 0 && crew[s] <= g_maxplayers && is_user_connected(crew[s]))
+		{
+			client_print(crew[s], print_center, "%s TRACK OFF: get out and fix it with the Sapper's Torch",
+				(fresh & SV_TRACK_L) ? ((fresh & SV_TRACK_R) ? "BOTH: EACH" : "LEFT") : "RIGHT");
+		}
+	}
 }
 
 /// st_vehicle_deploy(ent, bool:on): the APC's deployed pose (it cannot move; the mobile spawn's, 11.2). 1 when it was a vehicle.

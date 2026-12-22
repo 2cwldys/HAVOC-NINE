@@ -1844,6 +1844,14 @@ guesses.
     locks for st_aa_lock_time (the crew is warned as the lock grows) and fires a guided missile (st_aa_damage), then another
     every st_aa_tower_reload (8) seconds while it holds it.
 
+8.22 Tracks shot off (st_vehicles.amxx; mp.dll's half not built yet, so no track comes off today)
+  * A tracked vehicle loses a track only when that side's armour is 0, to shells, rockets, explosives, charges and mines that hit low.
+    One off: slow, and it pulls to that side. Both off: it cannot move.
+  * The crew is told. Fixed from outside with the Sapper's Torch, st_veh_track_fix seconds (8), an Engineer st_build_eng_rate times as
+    fast; the torch starts over after a second away. The track on the side he stands at first.
+  * For mp.dll: publish the tracks in pev vuser2.y (64 left off, 128 right off), take "h9_veh_track <ent> <0 left|1 right> <0|1 off>",
+    read st_veh_tracks, st_veh_track_hp, st_veh_track_share. Soldiers and bots do not get out to fix one yet.
+
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
 AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; tools\make-lance-sounds.py, tools\strategy\lance_sprite.py)

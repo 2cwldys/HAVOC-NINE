@@ -1066,7 +1066,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vehicles
 
-`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 24 cvars.
+`src/st_vehicles.sma`. Config: `ts_strategy.cfg`. 28 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1092,6 +1092,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_stall_time` | `3` | seconds a stalled engine cannot restart |
 | `st_veh_steal` | `0` | 1: the enemy may climb into a side's vehicles (8.2) |
 | `st_veh_throttle_heat` | `2` | heat a second full throttle makes (a Performance engine's twice) |
+| `st_veh_track_fix` | `8` | seconds of the Sapper's Torch to put a track back |
+| `st_veh_track_hp` | `150` | damage a track takes before it comes off |
+| `st_veh_track_share` | `0.5` | share of a hit on a bare side's lower part its track takes |
+| `st_veh_tracks` | `1` | 0: no track is ever shot off (8.22) |
 | `st_veh_wreck` | `60` | seconds a destroyed vehicle's wreck stays (8.1) |
 | `st_vehicles` | `1` | 0: the plugins spawn and track no vehicle |
 
