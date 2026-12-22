@@ -40,15 +40,15 @@ account it is linked to:
                  200 { ticket: "<43 characters, base64url of 32 random bytes>", expiresIn: 60 }
                  401 { error: "not_linked" }   the link is gone: as not linked
                and opens the window with
-                 POST https://havoc9.org/mods/enter
+                 POST https://havoc9.org/api/mods/enter
                  X-H9-Game: 1
                  Content-Type: application/x-www-form-urlencoded
                  ticket=<the ticket>
                The site takes the ticket, sets a cookie and answers 303 to /mods/.
 
 The ticket is good once, for 60 seconds, for this account; the site keeps only its SHA-256. It is
-in the body of one request: never in an address, a history, a log or a script. /mods/enter takes it
-only with the X-H9-Game header, which no form on another page can send. The cookie: HttpOnly,
+in the body of one request: never in an address, a history, a log or a script. /api/mods/enter takes
+it only with the X-H9-Game header, which no form on another page can send. The cookie: HttpOnly,
 Secure, SameSite=Strict, a session of its own that is good for the mods pages and /api/mods/ and for
 nothing else of the account (no password, no mail address, no links), 12 hours at most, and gone when
 the link is. The window keeps nothing: closed, its cookies are gone, and the next opening asks for a
@@ -105,11 +105,15 @@ GET /api/mods/updates?ids=17,23         { "17": 43 }, the newest release number;
                                         at most 100 numbers in one request
 
 POST /api/mods/package/<id>/<version>   {}, as the linked account, JSON, at most 4 MB:
-    { store: "https://...", title: "<the name in the list, to show only>", author: "<signed text, 5.>",
-      manifest: "<the exact text of manifest.json>", signature: "<the text of its .sig file>" }
+    { store: "https://...", author: "<signed text, 5.>", manifest: "<the exact text of manifest.json>",
+      signature: "<the exact text of its .sig file>", title: "<the name in the list>",
+      preview: "<base64 of a PNG, at most 400 x 400>" }        title and preview are to show only, not signed
     401 not_linked, 403 terms (not agreed to yet), 404: nothing is installed, the player is told why.
-                                        Asked only when the player has pressed Install or Update, or a mod updates
-                                        by itself: this is what the site counts as a download.
+    Asked only when the player has pressed Install or Update, or for a mod that updates by itself.
+POST /api/mods/installed                { id: 17, version: 42, update: false }, as the linked account, once everything
+                                        is in place: what the site counts. No answer is needed.
+POST /api/mods/releases                 { id: 17 }, as the linked account: { releases: [ { version, label, date } ] },
+                                        newest first, at most 10, for a player who wants to go back further
 
 The two GET need no link and send none: they also run for a player who has unlinked the game since.
 Wrong certificate, plain http, a redirect to another host: refused.
@@ -230,7 +234,7 @@ Allowed in a mod, everything else makes the game refuse the whole mod:
     materials\ gfx\env\ gfx\h9maps\   .tga .png .bmp (the game reads no .jpg)
     media\                   .mp3 .ogg
     top level                .wad (not the name of one of the game)
-Previews are PNG, at most 1024 x 1024. maps\mapcycle.txt is refused by name. Paths: at most 63 characters, letters, digits and
+Previews are PNG, from the site at most 400 x 400, by hand at most 1024 x 1024. maps\mapcycle.txt is refused by name. Paths: at most 63 characters, letters, digits and
 _ - . + ( ) ! ' & , space; no part that is . or .., ends in a dot or space, or is a Windows
 device name (CON, NUL, COM1 ...); no two that differ only in upper and lower case.
 That is narrower than DeltaPatcher's own rules (manifest.py, check_path), which hold as well.
