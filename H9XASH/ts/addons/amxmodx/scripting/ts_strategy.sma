@@ -4156,9 +4156,9 @@ home_update()
 			{
 				g_home[id] = side;
 			}
-			case ST_HOME_SEND:
+			case ST_HOME_SEND:   // done only once the next look finds him there: the match mode may put him back as play starts
 			{
-				g_home[id] = side;
+				g_home[id] = 0;
 				home_send(id, side);
 				log_amx("[STRATEGY] %n (side %d) stood %d units from that side's base: put into it.", id, side, near);
 			}

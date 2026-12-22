@@ -24,8 +24,8 @@ function player(y) {
     const alive = p.alive && !p.waits;
     p.home = R.St_HomeKeep(p.side, p.home, alive, lobby || !!p.waits);
     const r = R.St_HomeNeed(p.side, p.home, alive, p.still, p.side ? Math.abs(p.y - BASE[p.side]) : -1);
-    if (r !== R.ST_HOME_WAIT) p.home = p.side;
-    if (r === R.ST_HOME_SEND) { p.y = BASE[p.side]; p.sent++; }
+    if (r === R.ST_HOME_OK) p.home = p.side;
+    if (r === R.ST_HOME_SEND) { p.home = 0; p.y = BASE[p.side]; p.sent++; }
     return r;
   };
   return p;
@@ -37,6 +37,7 @@ test("a bot that came in without a side at the MSR base and becomes an Insurgent
   b.side = 2;
   assert.equal(b.look(), R.ST_HOME_SEND);
   assert.equal(b.y, BASE[2]);
+  assert.equal(b.look(), R.ST_HOME_OK);
   b.y = 0;   // walks out of his base
   for (let i = 0; i < 5; i++) assert.equal(b.look(i < 2), R.ST_HOME_WAIT);
   assert.equal(b.sent, 1);
@@ -61,6 +62,7 @@ test("a death: before play the new body is looked at again, in play it is the wa
   const p = player(BASE[1]); p.side = 1; p.look();
   p.alive = false; assert.equal(p.look(), R.ST_HOME_WAIT); p.alive = true; p.y = BASE[2];
   assert.equal(p.look(), R.ST_HOME_SEND);
+  assert.equal(p.look(), R.ST_HOME_OK);
   p.alive = false; p.look(false); p.alive = true; p.y = 0;   // a medic's revive, a barracks far out
   assert.equal(p.look(false), R.ST_HOME_WAIT);
 });
@@ -72,6 +74,7 @@ test("one who comes in as play starts waits hidden in the wrong base and is look
   for (let i = 0; i < 3; i++) assert.equal(p.look(false), R.ST_HOME_WAIT);
   p.waits = false;
   assert.equal(p.look(false), R.ST_HOME_SEND);
+  assert.equal(p.look(false), R.ST_HOME_OK);
   assert.equal(p.look(false), R.ST_HOME_WAIT, "once");
 });
 
@@ -108,4 +111,13 @@ test("nobody seated, in the command view, held by a freeze or flying is ever mov
   assert.equal(R.St_StuckWatch(true, false, true, false), false, "in the command view");
   assert.equal(R.St_StuckWatch(true, false, false, true), false, "the countdown's freeze");
   assert.equal(R.St_StuckWatch(false, false, false, false), false, "no walking body");
+});
+
+test("one the match mode puts back as play starts is sent again", () => {
+  const p = player(BASE[1]); p.side = 2;
+  assert.equal(p.look(), R.ST_HOME_SEND);
+  p.y = BASE[1];
+  assert.equal(p.look(false), R.ST_HOME_SEND);
+  assert.equal(p.look(false), R.ST_HOME_OK);
+  assert.equal(p.sent, 2);
 });
