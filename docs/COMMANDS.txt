@@ -8407,7 +8407,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_leash               600        how far from its point an AI defender
                                       chases
  st_ai_drivers             6          AI drivers a side may have at once
-                                      (docs\STRATEGY.txt 8.10.10); 0 none
+                                      (docs\STRATEGY.txt 8.10.10); 0 none.
+                                      Pilots are not counted
+ st_ai_fly_home            35         an AI pilot turns back to the Helipad
+                                      below this percent of his hull, or
+                                      with no rockets left; 0: never
 
  STRATEGY'S SQUADS  (st_squads.amxx; its cvars are in configs\ts_strategy.cfg)
 

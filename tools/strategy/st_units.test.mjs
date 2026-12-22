@@ -341,6 +341,31 @@ test("a soldier mans a turret's gun only where the DLL can seat it, the seat is 
   assert.equal(G({ taken: 0b11111101 }), true, "an APC full of passengers still takes one at its gun");
 });
 
+test("an AI pilot who flies: what he does with an order, when he goes home, when he leaves again", () => {
+  const M = (k, o = {}) => R.St_FlyMode(R["ST_ORDER_" + k], !!o.gun, !!o.there, !!o.pad);
+  for (const k of ["ATTACK", "ATTACKMOVE", "CAPTURE", "DEFEND"]) {
+    assert.equal(M(k), R.ST_FLY_CIRCLE, k); assert.equal(M(k, { gun: true }), R.ST_FLY_ATTACK, k);
+  }
+  assert.equal(M("MOVE"), R.ST_FLY_GO);
+  assert.equal(M("MOVE", { pad: true }), R.ST_FLY_PAD);
+  assert.equal(M("UNLOAD"), R.ST_FLY_LAND);
+  assert.equal(M("UNLOAD", { pad: true }), R.ST_FLY_PAD);
+  assert.equal(M("FOLLOW"), R.ST_FLY_GO);
+  assert.equal(M("HOLD", { there: true }), R.ST_FLY_STAY);
+  assert.equal(M("HOLD"), R.ST_FLY_GO, "held far from where the hold is (he was on the pad)");
+  assert.equal(R.St_FlyHome(34, 35, -1), true);
+  assert.equal(R.St_FlyHome(35, 35, -1), false);
+  assert.equal(R.St_FlyHome(100, 35, 0), true, "the rockets are out");
+  assert.equal(R.St_FlyHome(1, 0, 0), false, "switched off");
+  assert.equal(R.St_FlyServed(100, false, 3), true);
+  assert.equal(R.St_FlyServed(100, true, 30), false, "still loading");
+  assert.equal(R.St_FlyServed(50, false, 89), false);
+  assert.equal(R.St_FlyServed(50, true, 90), true, "nobody repairs there: on with it");
+  assert.equal(R.St_FlyWaits(2, 24), true);
+  assert.equal(R.St_FlyWaits(2, 25), false);
+  assert.equal(R.St_FlyWaits(0, 0), false);
+});
+
 test("a player's own few while the AI commands: at most st_ai_own_orders, near, nobody else's, no guard, nobody in a seat", () => {
   const own = (o = {}) => R.St_OwnOrder(o.mine ?? false, o.others ?? false, o.guard ?? false, o.seated ?? false, o.count ?? 0, o.most ?? 4, o.dist ?? 200);
   assert.equal(own(), R.ST_OWN_OK);

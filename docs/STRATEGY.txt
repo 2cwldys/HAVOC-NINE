@@ -1810,6 +1810,21 @@ guesses.
   is on a vehicle, a building or three men together and nobody of his side is within 340 of it.
   WHAT THE PLUGINS SEE: as on the ground (8.10.10: vuser4, vuser3; state 5: nowhere to land), and pev fuser4: 0 it stands on its skids,
   else its height over what is under it.
+  THE SEATS (st_factory.inc St_VehSeats, St_AiSeat; st_units, st_seats). A pilot comes only by the order DRIVE; everybody else sent aboard takes a
+  gun first (the gunship's chin gun, the doors), then rides; bots and soldiers alike. Boarding ends when it leaves the ground, and nobody
+  is put out in the air: an order that would do so waits until it is down (a pilot told to leave lands for it). With a person at the
+  stick the AI near him fills the guns and the cabin (NEARBY AI, call a crew) and gets out when he has got out.
+  THE ORDERS to an AI pilot: move: there, and hover (a point within 300 of a free Helipad of the side: down on it); attack, attack-move,
+  capture, defend: round it, the gunship with attack runs; unload: down within 900 of the point, the riders get out, the men at the guns
+  stay; hold: where he is; follow. On the ground he waits up to 25 seconds for those on their way to him. Below st_ai_fly_home (35)
+  percent of the hull, or with the rockets out, he goes to the nearest free Helipad, waits until it is mended and armed, and goes on with
+  his order. Each order is a line in the log: "[STRATEGY] flyer <n> of side <s>: AI pilot ...".
+  THE AI COMMANDER (st_aicmdr, st_ai_heli 1, st_ai_gunship 1). Rotor Flight, a Helipad and one transport after its economy and first ground
+  vehicle, then Gunship Armament and a gunship. The transport takes two men at its door guns and up to three who ride, leaves when the
+  attack goes in, puts them down some 1,500 short of the place and comes back for the next. The gunship hunts an enemy vehicle seen in the
+  last 20 seconds, helps where the side is attacked, and flies attack runs where its men attack. Neither leaves while an Anti-Air Tower it
+  knows of stands within st_aa_range of the way, and they turn back when one is found. An idle one moves off the pad after 25 seconds.
+  An aircraft with a person aboard is left to him.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
@@ -3891,7 +3906,10 @@ countdown.
   st_ai_own_orders             4      AI a player may order while the AI commands (14.11); 0 none     live
   st_build_help                3000   free AI this near an unfinished building helps (14.12); 0 none  live
   st_ai_leash                  600    how far a defender chases                                       live
-  st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none            live
+  st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none;           live
+                                      pilots are not counted
+  st_ai_fly_home               35     an AI pilot goes back to the Helipad below this percent of      not run
+                                      his hull, or with no rockets left (8.11.8); 0 never
   st_squads                    1      the commander orders squads at the Barracks (14.7); 0 none      live
   st_squad_size                4      soldiers a squad has (1 to 6)                                   live
   st_squad_cost                200    credits a squad costs; 0 free                                   live

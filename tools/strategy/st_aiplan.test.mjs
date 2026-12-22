@@ -225,3 +225,20 @@ test("a gathered attack goes in when nearly half of those sent are together", ()
   assert.equal(R.StAp_Together(6, 29, 196, 98), true, "not for ever");
   assert.equal(R.StAp_Together(3, 5, 50, 98), true, "a small one as before");
 });
+
+test("aircraft the AI commander flies: who gets in, when they leave, when they make room on the pad", () => {
+  assert.equal(R.StAp_AirCrew(true, true), 3, "the gunship: the chin gun and two door guns");
+  assert.equal(R.StAp_AirCrew(false, false), 2);
+  assert.equal(R.StAp_AirCrew(false, true), 5, "the transport: two door guns and three who ride");
+  const G = (o = {}) => { const s = { gun: false, target: true, clear: true, hull: 100, in: 5, secs: 0, ...o }; return !!R.StAp_AirGoes(s.gun, s.target, s.clear, s.hull, s.in, s.secs); };
+  assert.equal(G(), true);
+  assert.equal(G({ target: false }), false);
+  assert.equal(G({ clear: false }), false, "an Anti-Air Tower by the way");
+  assert.equal(G({ hull: 59 }), false);
+  assert.deepEqual([[3, 19], [3, 20], [1, 44], [1, 45], [0, 500]].map(([n, secs]) => G({ in: n, secs })), [false, true, false, true, false], "never an empty cabin");
+  assert.equal(G({ gun: true, in: 0, secs: 29 }), false);
+  assert.equal(G({ gun: true, in: 0, secs: 30 }), true);
+  assert.equal(R.StAp_AirParks(true, 100, 25), true);
+  assert.equal(R.StAp_AirParks(true, 94, 99), false, "it is being mended");
+  assert.equal(R.StAp_AirParks(false, 100, 99), false);
+});

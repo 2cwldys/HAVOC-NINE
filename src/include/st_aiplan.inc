@@ -625,6 +625,46 @@ stock StAp_Flyer(bool:gunship, have, ground, men, lost, since, armour, towers, b
 	return StAp_Max(s + (attack ? 25 : 0) - towers * 45 - lost * 15, 0);
 }
 
+// What an aircraft the AI commander flies is about (8.11.8)
+#define ST_AIR_READY   0      // on the ground at its base: its crew gets in
+#define ST_AIR_DROP    1      // the transport takes its group to a place short of the attack and puts it out there
+#define ST_AIR_FIGHT   2      // the gunship circles what it attacks
+#define ST_AIR_BACK    3      // back to the Helipad
+
+/// How many men an aircraft wants behind its pilot: its guns, and the transport a group of three while an attack is on (riders).
+stock StAp_AirCrew(bool:gunship, bool:riders)
+{
+	if (gunship)
+	{
+		return 3;
+	}
+	return riders ? 5 : 2;
+}
+
+/**
+ * Whether it leaves the ground: it has somewhere to go, no Anti-Air Tower it knows stands by the way, its hull is whole enough, and its men are in.
+ * men: those behind the pilot; secs: how long he has waited for them. The transport takes no empty cabin: two at the guns and one who rides, or anybody after
+ * 45 seconds; the gunship leaves with an empty gun after 30.
+ */
+stock bool:StAp_AirGoes(bool:gunship, bool:target, bool:clear, hull, men, secs)
+{
+	if (!target || !clear || hull < 60)
+	{
+		return false;
+	}
+	if (gunship)
+	{
+		return men >= 3 || secs >= 30;
+	}
+	return men >= 5 || (men >= 3 && secs >= 20) || (men >= 1 && secs >= 45);
+}
+
+/// Whether an aircraft that only waits makes room on the Helipad: the next one is built there, and a hurt one is mended there.
+stock bool:StAp_AirParks(bool:onpad, hull, secs)
+{
+	return onpad && hull >= 95 && secs >= 25;
+}
+
 /* ---- the credits ---------------------------------------------------------------------------------------------------------------------------- */
 
 /// The vehicles it may have: more as the credits pile up, never past the server's cap (most); base what its difficulty allows.

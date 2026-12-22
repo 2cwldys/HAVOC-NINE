@@ -219,6 +219,12 @@ call_vehicle(id)
 bool:airborne(ent)
 {
 	new Float:a[3], Float:b[3], Float:hit[3];
+	if (cvar_exists("h9_heli_pilot"))
+	{
+		new Float:height;
+		pev(ent, pev_fuser4, height);   // mp.dll says it: 0 on its skids
+		return height > 0.0;
+	}
 	pev(ent, pev_origin, a);
 	b = a;
 	b[2] -= 4000.0;
@@ -329,8 +335,13 @@ take(id, ent, seat)
 	{
 		return refuse(id, "Leave your own vehicle first.");
 	}
-	if (bot < 0 && !(seat == 2 && st_gun_man(ent)))   // (the soldier at the gun makes room by itself)
+	new bool:gunman = bot < 0 && ((seat == 2 && st_gun_man(ent)) || (flyer(type) && seat >= 2 && St_VehSeatRole(type, seat) != ST_ROLE_PASSENGER));
+	if (bot < 0 && !gunman)   // (the soldier at a gun makes room by itself)
 	{
+		if (flyer(type) && airborne(ent))
+		{
+			return refuse(id, "It cannot be put out in the air.");
+		}
 		if (!soldiers_off(ent, st_side(id)))
 		{
 			return refuse(id, "That seat cannot be freed.");
@@ -535,7 +546,7 @@ call_crew(id, ent, most = ST_VEH_SEATS)
 	new Float:at[3];
 	pev(ent, pev_origin, at);
 	new n = 0, guns = St_SeatsWanted(g_count[type], crew) - st_riders(ent) - ride, soldiers[96];
-	new gun = (guns > 0 && st_gun_free(ent)) ? 1 : 0;   // the turret's gun, which a soldier can man too
+	new gun = (guns > 0 && st_gun_free(ent)) ? (flyer(type) ? guns : 1) : 0;   // the turret's gun, or the door guns, which a soldier can man too
 	new count = (ride > 0 || gun > 0) ? st_units_list(side, soldiers, sizeof soldiers, ST_UNIT_SOLDIER) : 0;
 	while (n < want)
 	{
@@ -647,6 +658,11 @@ public watch()
 		new bool:in = st_vehicle_seat(by, seat) == ent;
 		new Float:o[3];
 		pev(ent, pev_origin, o);
+		if (boarded && flyer(pev(ent, pev_iuser1)) && airborne(ent))
+		{
+			g_call_in[p] = g_call_in[p] || in;
+			continue;   // nobody gets out in the air: once it is down
+		}
 		if (St_SeatLetGo(boarded, g_call_in[p], in, floatround(now - g_call_at[p]), get_distance_f(o, g_call_from[p]) > 300.0))
 		{
 			release(p);   // out again if aboard

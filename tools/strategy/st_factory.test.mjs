@@ -54,7 +54,7 @@ test("the include turns into JavaScript, every rule there", () => {
     "St_DesignCopy", "St_DesignSet", "St_StockDesign", "St_StockOf", "St_VehOverallCap", "St_VehCapOk", "St_QueueRoom", "St_BuildLeft", "St_BuildPct",
     "St_RequestWhy", "St_OpenBuyWhy", "St_OpenNeedsApproval", "St_VehListAllows", "St_VehKeyChassis", "St_RequestLives", "St_ReserveAllows", "St_RefitPrice", "St_RefitRefund", "St_RefitNeedsApproval", "St_RefitSecs", "St_RefitAllowed",
     "St_TruckDeployWhy", "St_TruckUndeployWhy", "St_TruckReachWhy", "St_TruckStep", "St_TruckHQ", "St_TruckMoves", "St_TruckDriver", "St_VehSeats", "St_VehSeatRole",
-    "St_AiSeat", "St_AiSeatOf"]) {
+    "St_AiSeat", "St_AiGunSeat", "St_AiSeatOf"]) {
     assert.equal(typeof R[f], "function", f);
   }
   assert.equal(R.ST_DES_CELLS, 11);
@@ -397,8 +397,18 @@ test("the gunship's seats (8.16): pilot, chin gunner, two door guns, two who rid
   assert.equal(R.St_VehSeats(G), 6);
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((s) => R.St_VehSeatRole(G, s)),
     [R.ST_ROLE_DRIVER, R.ST_ROLE_GUNNER, R.ST_ROLE_GUN, R.ST_ROLE_GUN, R.ST_ROLE_PASSENGER, R.ST_ROLE_PASSENGER]);
-  assert.equal(R.St_AiSeat(G, 0, 0, false), 5, "the AI rides first");
+  assert.deepEqual([0, 0b10, 0b110, 0b1110, 0b11110].map((t) => R.St_AiSeat(G, t, 0, false)), [2, 3, 4, 5, 6], "the AI takes the guns first, then it rides");
   assert.equal(R.St_AiSeat(G, 0b111110, 0, false), 0, "never the pilot's");
+});
+
+test("the helicopter's seats (8.11): pilot, co-pilot who rides, two door guns, two who ride; the AI takes the guns first", () => {
+  const H = R.ST_FVEH_HELI;
+  assert.equal(R.St_VehSeats(H), 6);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((s) => R.St_VehSeatRole(H, s)),
+    [R.ST_ROLE_DRIVER, R.ST_ROLE_PASSENGER, R.ST_ROLE_GUN, R.ST_ROLE_GUN, R.ST_ROLE_PASSENGER, R.ST_ROLE_PASSENGER]);
+  assert.deepEqual([0, 0b100, 0b1100, 0b1110, 0b11110].map((t) => R.St_AiSeat(H, t, 0, false)), [3, 4, 2, 5, 6]);
+  assert.equal(R.St_AiSeat(H, 0b111110, 0, false), 0, "never the pilot's");
+  assert.equal(R.St_AiSeat(H, 0b111110, 0, true), 1);
 });
 
 test("the supply truck's seats: a driver and a man beside him, no gun", () => {

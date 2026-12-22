@@ -604,6 +604,59 @@ stock bool:St_DriveSeatFree(seats, keeper, wreck)
 	return (seats & 1) == 0 && keeper == 0 && wreck == 0;
 }
 
+/* ---- an AI pilot who flies (8.11.8) -------------------------------------------------------------------------------------- */
+
+#define ST_FLY_STAY          0    // on its skids where it stands, or hovering where it is
+#define ST_FLY_GO            1    // there, and hover
+#define ST_FLY_LAND          2    // put down near there
+#define ST_FLY_PAD           3    // put down on the Helipad there, nowhere else
+#define ST_FLY_CIRCLE        4    // round it: the door guns fire
+#define ST_FLY_ATTACK        5    // round it, with runs of the gunship's rockets
+#define ST_AIR_NEAR          1400 // a flyer with an unload order lands within this of its point; then everybody gets out
+#define ST_AIR_LAND          900  // ... and looks for its place this far round the point
+#define ST_AIR_WAIT          25   // on the ground an AI pilot waits this long for those on their way to it
+#define ST_AIR_PAD           300  // a move to a point this near a Helipad of the side lands on it
+
+/// What an AI pilot does with an order; there: whether he stands or hovers where a hold keeps him; pad: the point is a free Helipad of his side.
+stock St_FlyMode(kind, bool:gunship, bool:there, bool:pad)
+{
+	if (kind == ST_ORDER_ATTACK || kind == ST_ORDER_ATTACKMOVE || kind == ST_ORDER_CAPTURE || kind == ST_ORDER_DEFEND)
+	{
+		return gunship ? ST_FLY_ATTACK : ST_FLY_CIRCLE;
+	}
+	if (kind == ST_ORDER_UNLOAD)
+	{
+		return pad ? ST_FLY_PAD : ST_FLY_LAND;
+	}
+	if (kind == ST_ORDER_MOVE)
+	{
+		return pad ? ST_FLY_PAD : ST_FLY_GO;
+	}
+	if (kind == ST_ORDER_FOLLOW)
+	{
+		return ST_FLY_GO;
+	}
+	return there ? ST_FLY_STAY : ST_FLY_GO;
+}
+
+/// Whether he turns back to the pad: the hull below least percent (0: never), or his rockets are out (rockets: rounds left, -1: he has none).
+stock bool:St_FlyHome(hull, least, rockets)
+{
+	return least > 0 && (hull < least || rockets == 0);
+}
+
+/// Whether he may leave the pad again: the hull whole and no more rounds coming, or he has stood there for long.
+stock bool:St_FlyServed(hull, bool:loading, secs)
+{
+	return (hull >= 97 && !loading && secs >= 3) || secs >= 90;
+}
+
+/// Whether he still waits on the ground for those who come aboard.
+stock bool:St_FlyWaits(coming, secs)
+{
+	return coming > 0 && secs < ST_AIR_WAIT;
+}
+
 /* ---- the order queue (STRATEGY.txt 14.3) ------------------------------------------------------------------------------- */
 
 #define ST_QUEUE_MOST        8    // orders a unit's queue holds at the most, whatever st_order_queue says

@@ -166,6 +166,13 @@ new g_ride[SU_MAX_UNITS];            // RIDERS: the vehicle a soldier rides in, 
 new bool:g_gun[SU_MAX_UNITS];        // ... at its turret's gun (h9_veh_aigunner), not in a passenger seat
 new bool:g_ridein[SU_MAX_UNITS];     // ... whoever called it has sat in that vehicle since
 new Float:g_rideat[SU_MAX_UNITS];    // ... when it got in, or when that player was last in it
+new g_gunseat[SU_MAX_UNITS];         // ... in what flies: the seat of the gun it has (1 on), 0 none
+// FLYERS (8.11.8): an order that waits until its aircraft is down (g_airk 0 none); an AI pilot who waits for those coming aboard since (g_airwait), or is
+// on his way to the pad or stands on it (g_home: the pad's entity; g_homeat since when, g_homein since he stands, g_homearm his rounds, g_homeup when
+// they last grew)
+new g_airk[SU_MAX_UNITS], g_airt[SU_MAX_UNITS], g_airby[SU_MAX_UNITS], Float:g_airp[SU_MAX_UNITS][3], Float:g_airwait[SU_MAX_UNITS];
+new g_home[SU_MAX_UNITS], g_homearm[SU_MAX_UNITS], Float:g_homein[SU_MAX_UNITS], Float:g_homeat[SU_MAX_UNITS], Float:g_homeup[SU_MAX_UNITS];
+new g_cv_home;
 new g_park[SU_MAX_UNITS];            // DRIVERS: the vehicle a soldier was seated in as its AI driver, 0 none
 new Float:g_sent[SU_MAX_UNITS][3];   // DRIVERS: the point its pilot was last sent to
 // THE QUEUE (14.3): the orders waiting behind a unit's order, the next first (kind, target, point x y z)
@@ -262,6 +269,7 @@ public plugin_init()
 	g_cv_own        = register_cvar("st_ai_own_orders", "4");    // how many AI a player may order while the AI commands (0: none)
 	g_cv_leash      = register_cvar("st_ai_leash",      "600");
 	g_cv_drivers    = register_cvar("st_ai_drivers",    "6");     // AI drivers a side may have at once (8.10.10; 0: none)
+	g_cv_home       = register_cvar("st_ai_fly_home",   "35");    // an AI pilot turns back to the Helipad below this percent of his hull, or with no rockets left (8.11.8; 0: never)
 	g_cv_queue      = register_cvar("st_order_queue",   "4");     // orders a unit's queue holds (Shift, 14.3; 0: none, at most 8)
 	g_cv_help       = register_cvar("st_build_help",    "3000");  // free AI this near an unfinished building goes to help build it (0: none)
 	g_cv_marksend   = register_cvar("st_mark_send",     "6");     // free AI units a mark sends when nothing is selected (14.3; 0: none, at most 64)
@@ -391,6 +399,11 @@ note_unit(ent, kind, side)
 		g_park[u] = 0;
 		g_ride[u] = 0;
 		g_gun[u] = false;
+		g_gunseat[u] = 0;
+		g_airk[u] = 0;
+		g_airwait[u] = 0.0;
+		g_home[u] = 0;
+		g_homeat[u] = 0.0;
 		g_qn[u] = 0;
 		g_loose[u] = ST_LOOSE_NOT;
 		g_person[u] = 0;
@@ -430,6 +443,19 @@ unit_gone(u)
 		g_park[u] = g_park[last];
 		g_ride[u] = g_ride[last];
 		g_gun[u] = g_gun[last];
+		g_gunseat[u] = g_gunseat[last];
+		g_airk[u] = g_airk[last];
+		g_airt[u] = g_airt[last];
+		g_airby[u] = g_airby[last];
+		g_airp[u][0] = g_airp[last][0];
+		g_airp[u][1] = g_airp[last][1];
+		g_airp[u][2] = g_airp[last][2];
+		g_airwait[u] = g_airwait[last];
+		g_home[u] = g_home[last];
+		g_homearm[u] = g_homearm[last];
+		g_homein[u] = g_homein[last];
+		g_homeat[u] = g_homeat[last];
+		g_homeup[u] = g_homeup[last];
 		g_ridein[u] = g_ridein[last];
 		g_rideat[u] = g_rideat[last];
 		g_loose[u] = g_loose[last];
@@ -767,6 +793,12 @@ order_unit(u, kind, const Float:origin[3], target)
 	new seat;
 	new riding = (g_kind[u] == ST_UNIT_BOT) ? st_vehicle_seat(g_ent[u], seat) : g_ride[u];
 	new drives = unit_drives(u);
+	g_airk[u] = 0;
+	new air = drives ? drives : riding;
+	if (air && off_ground(air) && (!drives || !St_DriveKeeps(kind) || (kind == ST_ORDER_DRIVE && target > 0 && target != drives)))
+	{
+		return air_wait(u, kind, origin, target, air, drives > 0);
+	}
 	if (g_kind[u] == ST_UNIT_SOLDIER && riding && !drives)
 	{
 		if (kind == ST_ORDER_BOARD && target == riding)
@@ -915,6 +947,67 @@ order_unit(u, kind, const Float:origin[3], target)
 	}
 	apply_order(u, kind, pt, target, radius, leash, true);
 	return ST_ORDER_GIVEN;
+}
+
+/// An order for a unit in the air that would put it out: it waits until the machine is down (an AI pilot goes down for it).
+air_wait(u, kind, const Float:origin[3], target, veh, bool:pilot)
+{
+	if (!pilot && kind == ST_ORDER_BOARD && target == veh)
+	{
+		return ST_ORDER_GIVEN;   // in it already
+	}
+	if (!pilot && kind == ST_ORDER_UNLOAD && g_kind[u] == ST_UNIT_BOT)
+	{
+		new Float:pt[3];
+		floor_under(origin, pt);
+		apply_order(u, ST_ORDER_UNLOAD, pt, veh, 0.0, 0.0, true);   // (unload_step waits for the ground)
+		return ST_ORDER_GIVEN;
+	}
+	if (!pilot && kind == ST_ORDER_RELEASE && g_kind[u] == ST_UNIT_BOT)
+	{
+		release_unit(u, ST_END_RELEASED);   // a free bot, and it keeps its seat
+		return ST_ORDER_GIVEN;
+	}
+	g_airk[u] = kind;
+	g_airt[u] = target;
+	g_airby[u] = g_by;
+	g_airp[u][0] = origin[0];
+	g_airp[u][1] = origin[1];
+	g_airp[u][2] = origin[2];
+	if (pilot)
+	{
+		new Float:o[3];
+		pev(veh, pev_origin, o);
+		g_home[u] = 0;
+		server_cmd("h9_veh_pilot %d land %d %d %d 2500", veh, floatround(o[0]), floatround(o[1]), floatround(o[2]));
+	}
+	return ST_ORDER_GIVEN;
+}
+
+/// ... and is given once it is down (an unload: near its point).
+air_step(u)
+{
+	if (!g_airk[u])
+	{
+		return;
+	}
+	new seat, veh = g_kind[u] == ST_UNIT_BOT ? st_vehicle_seat(g_ent[u], seat) : (g_ride[u] ? g_ride[u] : unit_drives(u));
+	if (veh && pev_valid(veh) && (off_ground(veh) || (g_airk[u] == ST_ORDER_UNLOAD && !unload_near(veh, g_airp[u]))))
+	{
+		return;
+	}
+	new kind = g_airk[u], by = g_by, Float:pt[3];
+	pt[0] = g_airp[u][0];
+	pt[1] = g_airp[u][1];
+	pt[2] = g_airp[u][2];
+	g_airk[u] = 0;
+	if (!veh && kind == ST_ORDER_UNLOAD)
+	{
+		return;   // out already
+	}
+	g_by = g_airby[u];
+	order_unit(u, kind, pt, g_airt[u]);
+	g_by = by;
 }
 
 /// An order whose end is done: the unit holds there (a captured zone: defends it), or goes back to its own play.
@@ -1359,6 +1452,11 @@ check_orders()
 		new dx = floatround(o[0] - g_pt[u][0]), dy = floatround(o[1] - g_pt[u][1]), dz = floatround(o[2] - g_pt[u][2]);
 		new bool:reached = St_OrderReached(dx, dy, dz);
 		new veh = (kind != ST_ORDER_DRIVE && St_DriveKeeps(kind)) ? unit_drives(u) : 0;
+		if (veh && flies(veh) && fly_step(u, veh))
+		{
+			g_progress_at[u] = now;   // to the pad first, or he waits for those coming aboard: his order goes on after that
+			continue;
+		}
 		if (veh)
 		{
 			// DRIVERS: the pilot says how it goes
@@ -1384,7 +1482,7 @@ check_orders()
 		}
 		new dist = floatround(floatsqroot(float(dx * dx + dy * dy)));
 		new bool:holding = reached || (g_radius[u] > 0.0 && float(dist) <= g_radius[u]) || (kind == ST_ORDER_ATTACK && float(dist) <= SU_HOLDING_FAR);
-		if (veh && pilot_state(veh) == ST_PILOT_ARRIVED)
+		if (veh && (pilot_state(veh) == ST_PILOT_ARRIVED || (flies(veh) && pilot_state(veh) == ST_PILOT_DRIVE)))
 		{
 			holding = true;   // a driver's vehicle stands where its pilot brought it (an attack's standoff, a zone's edge)
 		}
@@ -1429,7 +1527,7 @@ bool:boardable(veh, side)
 	{
 		return false;
 	}
-	return St_AiSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2), 0, false) > 0;
+	return !off_ground(veh) && St_AiSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2), 0, false) > 0;
 }
 
 /// The side's vehicle whose box is nearest a point (within SU_BUILDING_NEAR), 0 none.
@@ -1537,6 +1635,10 @@ riders(veh)
 bool:gun_free(veh)
 {
 	new type = pev(veh, pev_iuser1);
+	if (St_TypeFlies(type))
+	{
+		return pilots_fly() && get_cvar_num("h9_veh_soldier_gun") > 0 && St_AiGunSeat(type, pev(veh, pev_iuser2)) > 0;
+	}
 	return St_SoldierGun(cvar_exists("h9_veh_soldier_gun") && get_cvar_num("h9_veh_soldier_gun") > 0, St_VehSeatRole(type, 2) == ST_ROLE_GUNNER,
 		type == ST_VEH_HELI || type == ST_VEH_GUNSHIP, pev(veh, pev_iuser2), pev(veh, pev_playerclass));
 }
@@ -1545,10 +1647,46 @@ bool:gun_free(veh)
 bool:gun_take(u)
 {
 	new veh = g_ride[u];
+	if (flies(veh))
+	{
+		new seat = St_AiGunSeat(pev(veh, pev_iuser1), pev(veh, pev_iuser2));
+		server_cmd("h9_veh_aigunner %d %d %d", veh, g_ent[u], seat);
+		server_exec();
+		g_gunseat[u] = seat;
+		g_gun[u] = has_gun(u, veh);
+		return g_gun[u];
+	}
 	server_cmd("h9_veh_aigunner %d %d", veh, g_ent[u]);
 	server_exec();
 	g_gun[u] = pev(veh, pev_playerclass) == g_ent[u];
 	return g_gun[u];
+}
+
+/// Whether a soldier still has the gun it took: a bot or a player who takes the seat has it at once.
+bool:has_gun(u, veh)
+{
+	if (!flies(veh))
+	{
+		return pev(veh, pev_playerclass) == g_ent[u];
+	}
+	new s = g_gunseat[u];
+	if (s < 2 || s > 4 || !((pev(veh, pev_iuser2) >> (s - 1)) & 1))
+	{
+		return false;
+	}
+	return pev(veh, s == 2 ? pev_euser2 : (s == 3 ? pev_euser3 : pev_euser4)) <= 0;
+}
+
+/// Whether a vehicle is a helicopter or a gunship.
+bool:flies(veh)
+{
+	return St_TypeFlies(pev(veh, pev_iuser1));
+}
+
+/// Whether this mp.dll has AI pilots who fly (h9_heli_pilot).
+bool:pilots_fly()
+{
+	return cvar_exists("h9_heli_pilot") && get_cvar_num("h9_heli_pilot") > 0;
 }
 
 /// The passenger seats of a vehicle nobody sits or rides in; less than 0 when players took more since.
@@ -1564,10 +1702,16 @@ ride_room(veh)
 
 bool:off_ground(veh)
 {
-	new type = pev(veh, pev_iuser1), Float:o[3], Float:f[3];
-	if (type != ST_VEH_HELI && type != ST_VEH_GUNSHIP)
+	new Float:o[3], Float:f[3];
+	if (!flies(veh))
 	{
 		return false;
+	}
+	if (cvar_exists("h9_heli_pilot"))
+	{
+		new Float:height;
+		pev(veh, pev_fuser4, height);   // mp.dll says it: 0 on its skids
+		return height > 0.0;
 	}
 	pev(veh, pev_origin, o);
 	floor_under(o, f);
@@ -1592,7 +1736,7 @@ ride_step(u)
 	g_pt[u][0] = o[0];
 	g_pt[u][1] = o[1];
 	g_pt[u][2] = o[2];
-	if (g_gun[u] && pev(veh, pev_playerclass) != g_ent[u])
+	if (g_gun[u] && !has_gun(u, veh))
 	{
 		g_gun[u] = false;   // a bot or a player has the seat now
 	}
@@ -1649,7 +1793,11 @@ ride_out(u)
 	{
 		return;
 	}
-	if (gun)
+	if (gun && flies(veh))
+	{
+		server_cmd("h9_veh_aigunner %d %d 0", veh, g_ent[u]);
+	}
+	else if (gun)
 	{
 		server_cmd("h9_veh_aigunner %d 0", veh);
 	}
@@ -1682,15 +1830,24 @@ bool:unload_step(u)
 	{
 		return true;   // out already (put out, the vehicle gone)
 	}
-	new Float:vo[3];
-	pev(veh, pev_origin, vo);
-	new Float:dx = vo[0] - g_pt[u][0], Float:dy = vo[1] - g_pt[u][1];
-	if (dx * dx + dy * dy <= float(ST_UNLOAD_REACH * ST_UNLOAD_REACH))
+	new Float:pt[3];
+	pt[0] = g_pt[u][0];
+	pt[1] = g_pt[u][1];
+	if (!off_ground(veh) && unload_near(veh, pt))
 	{
 		st_vehicle_unboard(ent);
 		return true;
 	}
 	return false;
+}
+
+/// Whether a vehicle is where those aboard get out for an unload at a point: near it; what flies, within ST_AIR_NEAR of it.
+bool:unload_near(veh, const Float:pt[3])
+{
+	new Float:vo[3];
+	pev(veh, pev_origin, vo);
+	new Float:dx = vo[0] - pt[0], Float:dy = vo[1] - pt[1], Float:reach = float(flies(veh) ? ST_AIR_NEAR : ST_UNLOAD_REACH);
+	return dx * dx + dy * dy <= reach * reach;
 }
 
 /* ---- drivers (8.10.10): a unit at the wheel drives its vehicle through reTS's pilot ------------------------------------------ */
@@ -1729,13 +1886,14 @@ pilot_state(veh)
 	return floatround(v[0]);
 }
 
-/// How many of a side's units drive now.
+/// How many of a side's units drive now; what flies is not counted (st_ai_drivers is for the ground).
 drivers_of(side)
 {
 	new n = 0;
 	for (new u = 0; u < g_n; u++)
 	{
-		if (g_side[u] == side && unit_drives(u))
+		new veh = g_side[u] == side ? unit_drives(u) : 0;
+		if (veh && !flies(veh))
 		{
 			n++;
 		}
@@ -1756,6 +1914,10 @@ bool:drivable(veh, side)
 	{
 		return false;   // an AI driver has it
 	}
+	if (flies(veh))
+	{
+		return pilots_fly() && get_pcvar_num(g_cv_drivers) > 0 && !off_ground(veh) && St_DriveSeatFree(pev(veh, pev_iuser2), pev(veh, pev_iuser4), pev(veh, pev_iuser3));
+	}
 	return St_DriveSeatFree(pev(veh, pev_iuser2), pev(veh, pev_iuser4), pev(veh, pev_iuser3)) &&
 		St_DriveRoom(drivers_of(side), get_pcvar_num(g_cv_drivers));
 }
@@ -1769,6 +1931,11 @@ drive_go(u)
 		return;
 	}
 	new kind = g_order[u];
+	if (flies(veh))
+	{
+		fly_go(u, veh);
+		return;
+	}
 	if (kind == ST_ORDER_HOLD || kind == ST_ORDER_NONE)
 	{
 		server_cmd("h9_veh_pilot %d stop", veh);
@@ -1779,6 +1946,222 @@ drive_go(u)
 	g_sent[u][1] = g_pt[u][1];
 	g_sent[u][2] = g_pt[u][2];
 	server_cmd("h9_veh_pilot %d go %d %d %d %d", veh, floatround(g_pt[u][0]), floatround(g_pt[u][1]), floatround(g_pt[u][2]) + 36, arrive);
+}
+
+/* ---- FLYERS: an AI pilot (8.11.8) ---------------------------------------------------------------------------------------- */
+
+/// The side's finished Helipad nearest a point, within reach (0: any), with nobody else on it or on his way to it. 0 none; at: its middle.
+pad_for(side, veh, const Float:near[3], Float:reach, Float:at[3])
+{
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), best = 0, Float:bestd = reach > 0.0 ? reach : 99999.0;
+	for (new b = 1; b <= most; b++)
+	{
+		new bs, e, kind, bool:alive, bool:ready, Float:o[3];
+		if (!st_building_info(b, bs, e, kind, alive, ready) || bs != side || kind != ST_BLD_HELIPAD || !alive || !ready || !pev_valid(e))
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		new Float:dx = o[0] - near[0], Float:dy = o[1] - near[1], Float:d = floatsqroot(dx * dx + dy * dy);
+		if (d < bestd && pad_open(veh, e, o))
+		{
+			bestd = d;
+			best = e;
+			at[0] = o[0];
+			at[1] = o[1];
+			at[2] = o[2];
+		}
+	}
+	return best;
+}
+
+bool:pad_open(veh, pad, const Float:at[3])
+{
+	for (new u = 0; u < g_n; u++)
+	{
+		if (g_home[u] == pad && unit_drives(u) != veh)
+		{
+			return false;
+		}
+	}
+	new list[ST_VEH_MAX];
+	for (new side = 1; side <= 2; side++)
+	{
+		new n = st_vehicle_list(side, list, ST_VEH_MAX);
+		for (new i = 0; i < n; i++)
+		{
+			new Float:o[3];
+			pev(list[i], pev_origin, o);
+			if (list[i] != veh && floatabs(o[0] - at[0]) < 260.0 && floatabs(o[1] - at[1]) < 260.0 && floatabs(o[2] - at[2]) < 300.0)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/// An AI pilot's order, sent to mp.dll. While he waits for somebody or is under way to the pad it is sent afterwards (fly_step).
+fly_go(u, veh)
+{
+	if (g_home[u])
+	{
+		return;
+	}
+	new Float:o[3], Float:at[3], Float:to[3], kind = g_order[u], bool:pad = false;
+	to[0] = g_pt[u][0];
+	to[1] = g_pt[u][1];
+	to[2] = g_pt[u][2];
+	new x = floatround(to[0]), y = floatround(to[1]), z = floatround(to[2]) + 20;
+	pev(veh, pev_origin, o);
+	new Float:dx = o[0] - to[0], Float:dy = o[1] - to[1];
+	if (kind == ST_ORDER_MOVE || kind == ST_ORDER_UNLOAD)
+	{
+		pad = pad_for(g_side[u], veh, to, float(ST_AIR_PAD), at) > 0;
+	}
+	new mode = St_FlyMode(kind, pev(veh, pev_iuser1) == ST_VEH_GUNSHIP, dx * dx + dy * dy < 700.0 * 700.0, pad);
+	if (mode != ST_FLY_STAY && !off_ground(veh))
+	{
+		if (g_airwait[u] <= 0.0)
+		{
+			g_airwait[u] = get_gametime();
+		}
+		if (St_FlyWaits(coming_aboard(veh), floatround(get_gametime() - g_airwait[u], floatround_floor)))
+		{
+			return;   // those who were told to get in first
+		}
+	}
+	g_airwait[u] = 0.0;
+	g_sent[u][0] = to[0];
+	g_sent[u][1] = to[1];
+	g_sent[u][2] = to[2];
+	switch (mode)
+	{
+		case ST_FLY_STAY:
+		{
+			server_cmd("h9_veh_pilot %d stop", veh);
+		}
+		case ST_FLY_GO:
+		{
+			server_cmd("h9_veh_pilot %d go %d %d %d", veh, x, y, z);
+		}
+		case ST_FLY_LAND:
+		{
+			server_cmd("h9_veh_pilot %d land %d %d %d %d", veh, x, y, z, ST_AIR_LAND);
+		}
+		case ST_FLY_PAD:
+		{
+			server_cmd("h9_veh_pilot %d land %d %d %d", veh, floatround(at[0]), floatround(at[1]), floatround(at[2]));
+		}
+		default:
+		{
+			server_cmd("h9_veh_pilot %d circle %d %d %d 0 %d", veh, x, y, z, mode == ST_FLY_ATTACK ? 1 : 0);
+		}
+	}
+	server_exec();
+	if (mode != ST_FLY_STAY)
+	{
+		log_message("[STRATEGY] flyer %d of side %d: AI pilot %d, order %d, %s to %d %d, %d aboard", veh, g_side[u], g_ent[u], kind,
+			mode == ST_FLY_GO ? "flies" : (mode == ST_FLY_LAND ? "lands near" : (mode == ST_FLY_PAD ? "lands on the pad" : "circles")), x, y, aboard(veh));
+	}
+}
+
+/// How many are in a vehicle: its seats taken and the soldiers who ride.
+aboard(veh)
+{
+	new bits = pev(veh, pev_iuser2), n = riders(veh);
+	while (bits)
+	{
+		n += bits & 1;
+		bits >>= 1;
+	}
+	return n;
+}
+
+/// How many units are on their way to get into a vehicle.
+coming_aboard(veh)
+{
+	new n = 0;
+	for (new u = 0; u < g_n; u++)
+	{
+		n += (g_order[u] == ST_ORDER_BOARD && g_target[u] == veh && !g_ride[u]) ? 1 : 0;
+	}
+	return n;
+}
+
+/// An AI pilot each tick: those coming aboard, and the way home to be mended and armed. true while his order has to wait.
+bool:fly_step(u, veh)
+{
+	new Float:now = get_gametime(), Float:at[3];
+	if (g_airwait[u] > 0.0)
+	{
+		fly_go(u, veh);
+		return g_airwait[u] > 0.0;
+	}
+	if (g_airk[u])
+	{
+		return true;   // he goes down to get out
+	}
+	new Float:hp, Float:most, Float:shots[3], Float:rest[3];
+	pev(veh, pev_health, hp);
+	pev(veh, pev_max_health, most);
+	pev(veh, pev_vuser1, shots);
+	pev(veh, pev_vuser2, rest);
+	new hull = most > 0.0 ? floatround(hp * 100.0 / most) : 100, rounds = floatround(shots[0] + shots[1] + shots[2] + rest[0]);
+	if (!g_home[u])
+	{
+		if (now < g_homeat[u] || !St_FlyHome(hull, get_pcvar_num(g_cv_home), pev(veh, pev_iuser1) == ST_VEH_GUNSHIP ? floatround(shots[0]) : -1))
+		{
+			return false;
+		}
+		new Float:o[3];
+		pev(veh, pev_origin, o);
+		new pad = pad_for(g_side[u], veh, o, 0.0, at);
+		if (!pad)
+		{
+			g_homeat[u] = now + 5.0;
+			return false;   // none is free: asked again in five seconds
+		}
+		g_home[u] = pad;
+		g_homeat[u] = now;
+		g_homein[u] = 0.0;
+		server_cmd("h9_veh_pilot %d land %d %d %d", veh, floatround(at[0]), floatround(at[1]), floatround(at[2]));
+		server_exec();
+		log_message("[STRATEGY] flyer %d of side %d turns back to its Helipad: hull %d, %d rounds", veh, g_side[u], hull, rounds);
+		return true;
+	}
+	new pilot = pilot_state(veh);
+	if (!pev_valid(g_home[u]) || (pilot != ST_PILOT_DRIVE && pilot != ST_PILOT_ARRIVED) || now - g_homeat[u] > 240.0)
+	{
+		g_home[u] = 0;
+		g_homeat[u] = now + 20.0;   // the pad fell or is taken: on with the order
+		drive_go(u);
+		return g_airwait[u] > 0.0;
+	}
+	if (pilot != ST_PILOT_ARRIVED || off_ground(veh))
+	{
+		return true;
+	}
+	if (g_homein[u] <= 0.0)
+	{
+		g_homein[u] = now;
+		g_homeup[u] = now;
+		g_homearm[u] = rounds;
+	}
+	if (rounds > g_homearm[u])
+	{
+		g_homearm[u] = rounds;
+		g_homeup[u] = now;
+	}
+	if (!St_FlyServed(hull, now - g_homeup[u] < 2.5, floatround(now - g_homein[u], floatround_floor)))
+	{
+		return true;
+	}
+	log_message("[STRATEGY] flyer %d of side %d leaves its Helipad: hull %d, %d rounds", veh, g_side[u], hull, rounds);
+	g_home[u] = 0;
+	g_homeat[u] = now + 10.0;
+	drive_go(u);
+	return g_airwait[u] > 0.0;
 }
 
 /// A unit takes the wheel of a vehicle: a bot in seat 1, a soldier hidden by msscript and seated by reTS. true when it did.
@@ -1863,19 +2246,33 @@ bool:drive_step(u)
 	return false;
 }
 
-/// An unload to a driver: every AI passenger of its vehicle gets an unload at the same point.
+/// An unload to a driver: every AI passenger of its vehicle gets an unload at the same point (those at an aircraft's guns stay).
 unload_passengers(veh, const Float:pt[3])
 {
 	for (new u = 0; u < g_n; u++)
 	{
 		new seat;
+		if (flies(veh) && (g_gun[u] || (g_kind[u] == ST_UNIT_BOT && st_vehicle_seat(g_ent[u], seat) == veh && St_VehSeatRole(pev(veh, pev_iuser1), seat) != ST_ROLE_PASSENGER)))
+		{
+			continue;   // the crew at an aircraft's guns stays with it
+		}
 		if (g_kind[u] == ST_UNIT_BOT && st_vehicle_seat(g_ent[u], seat) == veh && seat != 1)
 		{
 			apply_order(u, ST_ORDER_UNLOAD, pt, veh, 0.0, 0.0, true);
 		}
-		else if (g_kind[u] == ST_UNIT_SOLDIER && g_ride[u] == veh && !off_ground(veh))
+		else if (g_kind[u] == ST_UNIT_SOLDIER && g_ride[u] == veh)
 		{
-			release_unit(u, ST_END_DONE);
+			if (!flies(veh) || (!off_ground(veh) && unload_near(veh, pt)))
+			{
+				release_unit(u, ST_END_DONE);
+				continue;
+			}
+			g_airk[u] = ST_ORDER_UNLOAD;   // where it lands (air_step)
+			g_airt[u] = veh;
+			g_airby[u] = g_by;
+			g_airp[u][0] = pt[0];
+			g_airp[u][1] = pt[1];
+			g_airp[u][2] = pt[2];
 		}
 	}
 }
@@ -1945,6 +2342,10 @@ public task_tick()
 	else
 	{
 		officers_check();
+		for (new u = 0; u < g_n; u++)
+		{
+			air_step(u);
+		}
 		check_orders();
 		cant_tell();
 		help_build();

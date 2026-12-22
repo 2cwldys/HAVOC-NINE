@@ -231,5 +231,9 @@ AI, DRIVING AND THE DRIVE NET
    holds its fire while anyone or anything of its side is near the mark.
  * Bots (RCBots) take passenger, gunner and the tank commander's seats on their own. AI soldiers ride as passengers and man a
    turret's gun (h9_veh_soldier_gun 1). NEARBY AI (.ai, F4) calls them into your vehicle.
+ * Helicopters and gunships (not tried in a game yet). The commander's DRIVE puts an AI in the pilot's seat: MOVE flies there and hovers (onto
+   the Helipad when that is the point), ATTACK circles the place, UNLOAD lands near the point and puts the riders out. The AI takes the
+   door guns and the chin gun first, then rides. Nobody gets out in the air. An AI pilot waits up to 25 seconds for those you sent to
+   him, and goes back to the Helipad to be mended and rearmed. Fly it yourself and NEARBY AI fills your guns and seats.
  * Admins: amx_st_vehicle, amx_st_walker, amx_st_factory and the h9_veh_* and h9_heli_* commands are in STRATEGY_ADMIN.txt.
  * Map makers: the drive net is in STRATEGY_MAPPING.txt.
