@@ -107,7 +107,7 @@ CUSTOM_SPAWNPOINTS.txt). Rustwater has 64 first spawns on each yard (8 x 8, 128 
 THE MAPCONFIG. ts\mapconfigs\h9_st_<name>.cfg runs when the map loads, before the mode takes it, so it can change any st_* cvar
 for this map alone. Rustwater's sets: no round clock (tsm_roundtime 0, st_timelimit 0), tsm_respawns 1 with st_respawn_mode
 credits, st_start_credits 2500 (the first refinery is far from the base), st_barricade_reach 2600, a sandstorm every 15 minutes
-(st_sandstorm_every, st_sandstorm_for), and tsm_bots 16. Keep it to what the size asks for.
+(st_sandstorm_every, st_sandstorm_for), and st_bots if the map wants fewer than 63. Keep it to what the size asks for.
 
 
 BOTS AND THE NETS
@@ -183,7 +183,7 @@ TESTING A MAP
  3. Check each node lies in its zone and each zone's links, by taking zones in play. Look at any key error in the server log.
  4. Walk a base to base route. Spawn a vehicle (amx_st_vehicle tank) and drive each ford and ramp; spawn an AI driver and watch it
     take the drive net (h9_veh_pilot_debug 1 draws its way).
- 5. Fill with bots (tsm_bots) and watch whether they reach nodes and clear defenders.
+ 5. Fill with bots (st_bots) and watch whether they reach nodes and clear defenders.
  6. Put the overview in and open the MAP tab (M).
  7. Check the entity count in play against 800, and a vehicle count against the vehicle caps.
 

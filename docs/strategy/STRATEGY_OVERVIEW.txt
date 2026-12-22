@@ -103,8 +103,8 @@ players. MSR holds Firebase Halcyon in the south, the Insurrectionists Camp Rust
     needed if the server already runs the Strategy preset.
  2. Start the game, create a game (or use the console) and load the map: map h9_st_rustwater. Any map whose name begins
     h9_st_ is played as Strategy while st_enabled is 1.
- 3. The map's own config (ts\mapconfigs\h9_st_rustwater.cfg) fills the sides with bots: tsm_bots 16, eight a side. Raise
-    or lower tsm_bots in the console for more or fewer. With no human on a side the bots keep to spectators: a bot joins a
+ 3. The sides fill with bots: st_bots 63, one slot left to join, a bot leaving for each person who does. Set st_bots in the
+    console for more or fewer. With no human on a side the bots keep to spectators: a bot joins a
     side only once a human has picked one (STRATEGY.txt 8.10.10).
  4. Join a side and pick a class. Type .volunteer to stand for commander, or let the vote run its course. Bots never
     command; a side with no human commander has no commander until a human types .command.

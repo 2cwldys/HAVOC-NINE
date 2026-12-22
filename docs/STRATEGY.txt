@@ -81,7 +81,7 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
   * During the lobby a human may type .volunteer (or tick "Stand for commander" in the Strategy menu) to
     stand for commander. .unvolunteer takes it back.
   * The lobby lasts st_lobby_time (90). It goes on waiting until each side has at least st_lobby_min_side
-    (1) players, its bots (tsm_bots) counting as the side's fill, and never fewer than one, so a match
+    (1) players, its bots (st_bots) counting as the side's fill, and never fewer than one, so a match
     never starts with an empty side; and until a human is on a side (a server of bots alone waits).
   * An admin can cut the lobby short with amx_st_start (a test with bots alone too).
   * BUILT: the lobby is the match mode's warmup, and Strategy's own gate starts the match. The match mode is
@@ -2824,7 +2824,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     building damage. st_mutants (1) turns them on. There are at most st_mutant_max (12) alive. Together
     with the mutant defenders they stay inside LURK_MAX 32. They live in nests (info_ms_hold) placed in the
     field, away from bases and outside zones.
-  * Bots and AI soldiers are filled by tsm_bots, as in the other modes.
+  * AI soldiers are msscript's (above). RCBots: st_bots.amxx fills a Strategy map with them and makes way for people.
+    It sets tsm_bots (the match mode adds or kicks one every 2 s) to min(st_bots, slots - st_bots_free - people):
+    63 bots and one empty slot on a 64-slot server, one bot fewer for each person connecting or connected (spectators
+    and HLTV too), one back when he leaves. A smaller server scales down with its slots. The bot taken out is one of
+    the bigger side's, never the commander's chair, one on foot before one aboard a vehicle, dead before alive. When
+    two people join at once, the second may wait the second or two until the next bot has left. st_bots -1 leaves
+    tsm_bots alone. Other modes keep their own bot numbers, and tsm_bots is put back as the map changes.
 
 
 17. RANKING
@@ -3167,6 +3173,10 @@ countdown.
   cl_h9_st_notices             1      the notices as popups, the status panel and the live bars (15.10); 0: the old lines
   cl_h9_st_notices_sound       1      a soft sound for each new notice, by its priority
   cl_h9_st_notices_max         3      the notices on show at once (1 to 6)
+
+18.10c Bots (st_bots.amxx; both live)
+  st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
+  st_bots_free                 1      slots kept empty for people to join
 
 18.11 Ranking (h9_compete.amxx registers these and configs\h9_compete.cfg sets them; havoc9.org holds its own 4 and 15 as
       the floor, so a server can raise them and not lower them; docs\H9_COMPETITIVE.txt section 5a)

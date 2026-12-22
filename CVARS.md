@@ -645,6 +645,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
 
+#### st_bots
+
+`src/st_bots.sma`. Config: `ts_strategy.cfg`. 2 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_bots` | `63` | (h9_st_ maps) bots the server is filled with, slots allowing: one leaves as each person joins; -1 leaves tsm_bots alone |
+| `st_bots_free` | `1` | slots kept empty for people to join |
+
 #### st_build
 
 `src/st_build.sma`. Config: `ts_strategy.cfg`. 50 cvars.

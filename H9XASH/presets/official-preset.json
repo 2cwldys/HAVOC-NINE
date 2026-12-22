@@ -231,6 +231,12 @@
     },
     {
       "kind": "amxx",
+      "file": "st_bots.amxx",
+      "sha256": "216e502cf1f64d7ad878b64bb0805e793770c8f8329c247508b2b29d7752913e",
+      "note": "build 1.74"
+    },
+    {
+      "kind": "amxx",
       "file": "st_build.amxx",
       "sha256": "8aed37b933c768ec95e6f56ec7f1cdec69cad9f175248cd5ba7405d9de8ffa8a",
       "note": "build 1.74"

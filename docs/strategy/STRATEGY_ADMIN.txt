@@ -22,6 +22,7 @@ WHAT STRATEGY NEEDS
      st_tools            reads the torch and kit events   st_medic        the medpack
      st_sentry           the Engineer's sentry turret
      st_factory          the factory and depot            st_vmod         vehicle models by cvar
+     st_bots             bot fill: makes way for people
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks
@@ -60,7 +61,7 @@ Where each setting lives, from lowest to highest priority:
 Note: build.bat copies configs\ts_strategy.cfg over the one in the game's configs folder on every build: edit the SOURCE copy.
 
 Rustwater's mapconfig changes: no round clock (tsm_roundtime 0, st_timelimit 0), respawns on and paid in credits, 2500 starting
-credits (st_start_credits), barricade reach 2600, a sandstorm every 15 minutes for 4, and 16 bots (tsm_bots 16, eight a side).
+credits (st_start_credits), barricade reach 2600, a sandstorm every 15 minutes for 4, and the bots of st_bots (63, one slot left to join).
 
 
 THE CVARS, GROUPED (defaults; first guesses)
@@ -203,7 +204,9 @@ Chat commands players use (for reference): .menu, .volunteer, .unvolunteer, .vot
 BOTS AND AI
 -----------
 
- * RCBots fill sides by tsm_bots (the same cvar every mode uses). They play the zones and objectives, build frames (they hold E),
+ * RCBots: st_bots (63) with st_bots_free (1) slots left empty; a bot leaves as each person joins and comes back as he
+   leaves (it sets tsm_bots; st_bots -1 leaves tsm_bots to you). Fewer: st_bots 16. 63 bots cost server and client
+   time; lower it on a weak machine. They play the zones and objectives, build frames (they hold E),
    clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
    spectators. They never vote or command.
  * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (0 to 16; 0 by
