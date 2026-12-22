@@ -100,6 +100,7 @@ struct Layout
 	IRect panel, head, chipBar, tabBar, list, detail, line;
 	bool map;   // the map tab: list is the map's box, the rows stand in the detail column
 	IRect mapBox; // the map tab: the box the map is drawn in (inside list)
+	IRect act;    // the detail side's button: it does the row picked; empty on the map tab
 	IRect tab[TABS_MAX];
 	IRect chip[CHIPS_MAX];
 	IRect row[ROWS_MAX];
@@ -212,6 +213,8 @@ inline Layout BuildLayout(const Model& md, int sw, int sh, int charH, float user
 	if (L.map)
 		L.mapBox = IRect(x + 3 + k.pad / 2, cy + k.pad / 2, listW - 3 - k.pad, bodyH - k.pad);
 	L.detail = IRect(x + listW, cy, wide - listW, bodyH);
+	if (!L.map)
+		L.act = IRect(L.detail.x + k.pad / 2, L.detail.B() - k.pad / 2 - k.ch - 6, L.detail.w - k.pad, k.ch + 6);
 	int ry = cy + k.pad / 2;
 	for (int i = 0; i < md.numRows; i++)
 	{
@@ -289,6 +292,65 @@ inline int Wrap(const char* text, int w, char out[][TIP_LEN], int max, M measure
 	return n;
 }
 
+// What a tab's rows do, for a server that sends no verbs.
+inline const char* TabVerb(const char* tab)
+{
+	static const char* const t[][2] = {{"vehicles", "Order"}, {"build", "Place"}, {"research", "Research"}, {"raze", "Raze"}};
+	for (auto& p : t)
+	{
+		int i = 0;
+		while (p[0][i] && tolower((unsigned char)tab[i]) == p[0][i])
+			i++;
+		if (!p[0][i] && !tab[i])
+			return p[1];
+	}
+	return "";
+}
+
+// The words on the row's button: what it does, to what, and what it costs ("ORDER BUGGY  136"); for a greyed row why it cannot be done
+// ("NOT ENOUGH CREDITS: 40 SHORT", else the row's own note). The price is the note's first word when it has the credits' sign.
+inline void ButtonText(const Model& md, int row, float now, char* out, int len, char* cost, int costLen)
+{
+	out[0] = 0;
+	cost[0] = 0;
+	if (row < 0 || row >= md.numRows)
+		return;
+	const Row& r = md.rows[row];
+	auto upper = [&]() {
+		for (char* p = out; *p; p++)
+			*p = (char)toupper((unsigned char)*p);
+	};
+	if (!r.On())
+	{
+		const char* s = strstr(r.note, " credits short");
+		if (s && s[14] == 0)
+			snprintf(out, len, "Not enough credits: %.*s short", (int)(s - r.note), r.note);
+		else
+			snprintf(out, len, "%s", r.note[0] ? r.note : "Not available now");
+		upper();
+		return;
+	}
+	if (md.IsArmed(row, now))
+	{
+		snprintf(out, len, "CLICK AGAIN TO CONFIRM");
+		return;
+	}
+	const char* verb = r.verb[0] ? r.verb : (r.flags & (F_MORE | F_RED | F_CONFIRM)) || md.active < 0 || md.active >= md.numTabs ? "" : TabVerb(md.tabs[md.active].name);
+	size_t v = 0;
+	while (verb[v] && tolower((unsigned char)verb[v]) == tolower((unsigned char)r.label[v]))
+		v++;
+	const bool said = !verb[0] || !verb[v]; // the label starts with the verb already
+	snprintf(out, len, "%s%s%s", said ? "" : verb, said ? "" : " ", r.label);
+	upper();
+	if ((unsigned char)r.note[0] == 0xA2)
+	{
+		int i = 0;
+		while (i < costLen - 1 && r.note[i + 1] >= '0' && r.note[i + 1] <= '9')
+			cost[i] = r.note[i + 1], i++;
+		cost[i] = 0;
+	}
+}
+
 enum KeyId
 {
 	IK_NONE = 0,
@@ -318,10 +380,15 @@ enum Sound
 // pixel is not on the map. haveZ: the ground's height was found (else the server finds the floor).
 typedef bool (*MapPick)(void* user, int bx, int by, int bw, int bh, int mx, int my, float& wx, float& wy, float& wz, bool& haveZ);
 
+const float DOUBLE_SECONDS = 0.45f; // a second click on the row picked within this long does it
+
 struct Ui
 {
-	int hover;    // the row under the mouse (or chosen with the arrows), -1 for none
+	int hover;    // the row under the mouse: lit, no more (the row picked is the model's sel); -1 for none
 	int hoverTab; // the tab under the mouse
+	bool hoverAct; // the mouse is on the detail side's button
+	int clickRow;  // the row clicked last and when: a second click soon after does it
+	float clickAt;
 	char out[4][40];
 	int nout;
 	bool wantClose;
@@ -331,6 +398,7 @@ struct Ui
 	// the map tab's clicks (15.6): the engine part sets the hook and the Lance's state; a commander's click opens the mark menu, anyone
 	// else's pings
 	MapPick mapPick = nullptr;
+	int (*mapPlace)(void* user, int x, int y, int w, int h, int mx, int my) = nullptr; // the supply place under the cursor on the map, 0 none
 	void* mapUser = nullptr;
 	h9fx::LanceState lance;
 	h9fx::MarkMenu menu;
@@ -343,6 +411,9 @@ struct Ui
 	void Reset()
 	{
 		hover = hoverTab = -1;
+		hoverAct = false;
+		clickRow = -1;
+		clickAt = -10.0f;
 		nout = 0;
 		wantClose = false;
 		sound = SND_NONE;
@@ -380,6 +451,8 @@ struct Ui
 		{
 			h9fx::MenuOpen(menu, mx, my, wx, wy, wz, haveZ, true, lance, now, md.TopDown(), L.panel.x, L.panel.y, L.panel.w, L.panel.h, MenuW(L),
 				L.m.rowH);
+			if (mapPlace)
+				h9fx::MenuSupply(menu, mapPlace(mapUser, L.mapBox.x, L.mapBox.y, L.mapBox.w, L.mapBox.h, mx, my), L.panel.y, L.panel.h);
 			sound = SND_TAB;
 			return true;
 		}
@@ -438,11 +511,14 @@ struct Ui
 		if (!md.open)
 		{
 			hover = hoverTab = -1;
+			hoverAct = false;
 			return;
 		}
 		const int r = L.RowAt(mx, my);
-		if (r >= 0 || L.panel.Has(mx, my))
-			hover = r >= 0 ? r : hover;
+		// with nothing picked yet the detail side previews the row last pointed at
+		if (r >= 0 || md.sel >= 0 || !L.panel.Has(mx, my))
+			hover = r;
+		hoverAct = L.act.w > 0 && L.act.Has(mx, my);
 		hoverTab = L.TabAt(mx, my);
 		mapHot = L.map && L.mapBox.Has(mx, my);
 		if (menu.open)
@@ -462,11 +538,52 @@ struct Ui
 		}
 		Queue("sttab tab %d %d", md.serial, t);
 		md.armed = -1;
+		md.Deselect();
 		hover = -1;
 		sound = SND_TAB;
 	}
 
-	// The row is chosen, armed for a second click, or says why it cannot be.
+	// A row clicked: one that opens a page (or Back, Close, a row beside the map) is done at once; any other is picked, and done by a second
+	// click soon after, its button, Enter or its number key once more.
+	void Click(Model& md, int idx, float now)
+	{
+		if (idx < 0 || idx >= md.numRows || (md.rows[idx].flags & F_HEAD))
+			return;
+		if (md.OneClick(idx))
+		{
+			Choose(md, idx, now);
+			return;
+		}
+		const bool twice = idx == md.sel && idx == clickRow && now >= clickAt && now - clickAt < DOUBLE_SECONDS;
+		if (twice)
+		{
+			clickRow = -1;
+			Choose(md, idx, now);
+			return;
+		}
+		clickRow = idx;
+		clickAt = now;
+		Pick(md, idx);
+	}
+	void Pick(Model& md, int idx)
+	{
+		if (idx != md.sel)
+			sound = SND_TAB;
+		md.Select(idx);
+	}
+	// The row picked is done: the button and Enter.
+	void Act(Model& md, float now)
+	{
+		if (md.sel >= 0 && md.sel < md.numRows)
+			Choose(md, md.sel, now);
+		else
+		{
+			md.SetStatus("Pick a row first.", 1, now);
+			sound = SND_DENY;
+		}
+	}
+
+	// The row is done, armed for a second click, or says why it cannot be.
 	void Choose(Model& md, int idx, float now)
 	{
 		if (idx < 0 || idx >= md.numRows)
@@ -476,7 +593,11 @@ struct Ui
 			return;
 		if (!r.On())
 		{
-			md.SetStatus(r.note[0] ? r.note : "That is not available now.", 1, now);
+			char why[STATUS_LEN], cost[12];
+			ButtonText(md, idx, now, why, sizeof(why), cost, sizeof(cost));
+			for (int i = 1; why[i]; i++)
+				why[i] = (char)tolower((unsigned char)why[i]);
+			md.SetStatus(why[0] == 'N' && 0 == strncmp(why, "Not enough", 10) ? why : (r.note[0] ? r.note : "That is not available now."), 1, now);
 			sound = SND_DENY;
 			return;
 		}
@@ -537,9 +658,14 @@ struct Ui
 			OpenTab(md, t);
 			return true;
 		}
+		if (L.act.w > 0 && L.act.Has(mx, my))
+		{
+			Act(md, now);
+			return true;
+		}
 		const int idx = L.RowAt(mx, my);
 		if (idx >= 0)
-			Choose(md, idx, now);
+			Click(md, idx, now);
 		else if (MapClick(md, L, mx, my, now))
 			return true;
 		else if (!L.panel.Has(mx, my))
@@ -571,14 +697,22 @@ struct Ui
 		switch (key)
 		{
 		case IK_ESC: Close(md); return true;
-		case IK_DIGIT: Choose(md, md.RowOfKey(digit == 0 ? 10 : digit), now); return true;
+		case IK_DIGIT:
+		{
+			const int idx = md.RowOfKey(digit == 0 ? 10 : digit);
+			if (idx >= 0 && (idx == md.sel || md.OneClick(idx)))
+				Choose(md, idx, now);
+			else if (idx >= 0)
+				Pick(md, idx);
+			return true;
+		}
 		case IK_TAB_NEXT: OpenTab(md, md.NextTab(1)); return true;
 		case IK_TAB_PREV: OpenTab(md, md.NextTab(-1)); return true;
 		case IK_UP:
-		case IK_WHEEL_UP: hover = Step(md, hover, -1); return true;
+		case IK_WHEEL_UP: Pick(md, Step(md, md.sel, -1)); return true;
 		case IK_DOWN:
-		case IK_WHEEL_DOWN: hover = Step(md, hover, 1); return true;
-		case IK_ENTER: Choose(md, hover, now); return true;
+		case IK_WHEEL_DOWN: Pick(md, Step(md, md.sel, 1)); return true;
+		case IK_ENTER: Act(md, now); return true;
 		default: return false;
 		}
 	}
@@ -613,6 +747,7 @@ struct Painter
 	float now;
 	MapHook mapHook = nullptr;
 	void* mapUser = nullptr;
+	int footRoom = 0; // the width the notices' button takes at the right of the bottom line
 
 	Painter(CtxCanvas& c, const Model& m, const Ui& u, float t, const IRect& safe, float userScale) : cv(c), md(m), ui(u), now(t)
 	{
@@ -641,9 +776,11 @@ struct Painter
 		}
 	}
 
-	// The row the detail pane is about: the one under the mouse, else the armed one, else the first that can be chosen.
+	// The row the detail pane is about: the one picked; with none picked the one last pointed at, else the first that can be chosen.
 	int DetailRow() const
 	{
+		if (md.sel >= 0 && md.sel < md.numRows)
+			return md.sel;
 		if (ui.hover >= 0 && ui.hover < md.numRows)
 			return ui.hover;
 		if (md.armed >= 0 && md.armed < md.numRows)
@@ -759,6 +896,7 @@ struct Painter
 		// the line under everything: the server's answer or a refusal, else the hovered row's help on the map, else the keys
 		cv.Fill(p.x + 3, L.line.y, p.w - 4, 1, RAIL.r, RAIL.g, RAIL.b, 160);
 		const int ly = L.line.y + (L.line.h - m.ch) / 2;
+		const int lineR = p.R() - m.pad - (footRoom > 0 ? footRoom + m.pad : 0);
 		if (md.HasStatus(now))
 		{
 			const Col& sc = md.statusLevel == 1 ? AMBER : (md.statusLevel == 2 ? GOOD : TXT);
@@ -766,14 +904,14 @@ struct Painter
 				cv.Fill(p.x + 3, L.line.y + 1, 3, L.line.h - 1, GOOD.r, GOOD.g, GOOD.b, 255);
 			else if (md.statusLevel == 1)
 				cv.Fill(p.x + 3, L.line.y + 1, 3, L.line.h - 1, AMBER.r, AMBER.g, AMBER.b, 255);
-			Txt(p.x + 3 + m.pad, ly, md.status, sc, p.R() - m.pad);
+			Txt(p.x + 3 + m.pad, ly, md.status, sc, lineR);
 		}
 		else if (L.map && ui.mapHot)
-			Txt(p.x + 3 + m.pad, ly, md.Commander() ? kMapHintCmdr : kMapHint, DET, p.R() - m.pad);
+			Txt(p.x + 3 + m.pad, ly, md.Commander() ? kMapHintCmdr : kMapHint, DET, lineR);
 		else if (L.map && ui.hover >= 0 && ui.hover < md.numRows && md.rows[ui.hover].tip[0])
-			Txt(p.x + 3 + m.pad, ly, md.rows[ui.hover].tip, DET, p.R() - m.pad);
+			Txt(p.x + 3 + m.pad, ly, md.rows[ui.hover].tip, DET, lineR);
 		else
-			Txt(p.x + 3 + m.pad, ly, kHint, OFF, p.R() - m.pad);
+			Txt(p.x + 3 + m.pad, ly, kHint, OFF, lineR);
 
 		// the map's mark menu, over everything but the opening's sweep
 		if (L.map && ui.menu.open)
@@ -864,7 +1002,7 @@ struct Painter
 		}
 		const bool on = r.On();
 		const bool armed = md.IsArmed(i, now);
-		const bool hot = ui.hover == i;
+		const bool hot = ui.hover == i || md.sel == i;
 		const bool flash = ui.flashRow == i && now < ui.flashUntil;
 		if (armed)
 			cv.Fill(rr.x + 3, rr.y, rr.w - 4, rr.h, 150, 40, 40, 190);
@@ -877,6 +1015,8 @@ struct Painter
 		}
 		else if (hot)
 			cv.Fill(rr.x + 3, rr.y, rr.w - 4, rr.h, 60, 52, 76, 120);
+		if (md.sel == i)
+			cv.Fill(rr.x + 3, rr.y, 3, rr.h, AMBER.r, AMBER.g, AMBER.b, 255);
 
 		// the number key
 		const int bx = rr.x + 3 + m.pad / 2, by = rr.y + (rr.h - m.badge) / 2;
@@ -981,10 +1121,21 @@ struct Painter
 				y += m.ch + 2;
 			}
 		}
-		// what a click will do, at the foot of the pane
-		const char* act = !r.On() ? "UNAVAILABLE" : (md.IsArmed(i, now) ? "CLICK AGAIN TO CONFIRM" : ((r.flags & F_CONFIRM) ? "CLICK TWICE" : ((r.flags & F_MORE) ? "CLICK: CHOICES" : "CLICK: DO IT")));
-		const Col& ac = !r.On() ? BAD : ((r.flags & F_CONFIRM) ? AMBER : GOOD);
-		Txt(x, d.B() - m.pad - m.ch, act, ac, maxX + 1);
+		// the button at the foot of the pane: it does the row picked
+		char act[STATUS_LEN], cost[12];
+		ButtonText(md, i, now, act, sizeof(act), cost, sizeof(cost));
+		if (md.sel != i && r.On() && !(r.flags & F_MORE))
+			snprintf(act, sizeof(act), "CLICK A ROW TO PICK IT"), cost[0] = 0;
+		else if (cost[0])
+		{
+			const size_t n = strlen(act);
+			snprintf(act + n, sizeof(act) - n, "  %s", cost);
+		}
+		const bool live = md.sel == i && r.On();
+		const Col& ac = !r.On() ? BAD : (!live ? DET : ((r.flags & (F_CONFIRM | F_RED)) ? AMBER : GOOD));
+		Box(L.act, live && ui.hoverAct ? BAND : HEAD, 220);
+		Frame(L.act, live ? ac : RAIL, live ? 230 : 120);
+		Txt(L.act.x + MaxInt(4, (L.act.w - cv.TextW(act)) / 2), L.act.y + (L.act.h - m.ch) / 2, act, ac, L.act.R() - 2);
 	}
 };
 } // namespace sttab

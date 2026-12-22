@@ -13,6 +13,7 @@
 
 namespace h9st
 {
+const Rgb MUTANT = {190, 230, 60}; // a mutant's mark, on every map
 struct Canvas
 {
 	virtual ~Canvas() {}
@@ -150,6 +151,13 @@ struct Painter
 		const float nx = cx - fx * len * 0.12f, ny = cy - fy * len * 0.12f;
 		Tri(tipX, tipY, lx, ly, nx, ny, c, a);
 		Tri(tipX, tipY, nx, ny, qx, qy, c, a);
+	}
+
+	// Two teeth pointing down, 2r wide: a mutant.
+	void Fang(float cx, float cy, float r, const Rgb& c, int a)
+	{
+		Tri(cx - r, cy - r * 0.8f, cx + r * 0.15f, cy - r * 0.8f, cx - r * 0.45f, cy + r, c, a);
+		Tri(cx - r * 0.15f, cy - r * 0.8f, cx + r, cy - r * 0.8f, cx + r * 0.45f, cy + r, c, a);
 	}
 
 	void Diamond(float cx, float cy, float r, const Rgb& c, int a)
@@ -330,6 +338,14 @@ struct Painter
 				break;
 			case UNIT_AI:
 				Disc(px, py, 1.5f * ps, col, a * 3 / 4);
+				break;
+			case UNIT_FOEAI:
+				Disc(px, py, 1.5f * ps + 1, look.dark, a * 3 / 4);
+				Disc(px, py, 1.5f * ps, col, a);
+				break;
+			case UNIT_MUTANT:
+				Fang(px, py, 3.0f * ps + 1.5f, look.dark, a * 3 / 4);
+				Fang(px, py, 3.0f * ps, MUTANT, a);
 				break;
 			default:
 				Arrow(px, py, 6.0f * ps + 2, ScreenHeading(v, u.yaw), look.dark, a * 3 / 4);

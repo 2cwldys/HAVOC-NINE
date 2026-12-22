@@ -25,6 +25,7 @@ const int ROWS_MAX = 12;    // rows of a tab
 const int LABEL_LEN = 28;   // a row's label, 27 characters
 const int NOTE_LEN = 24;    // a row's value at its right, 23 characters
 const int TIP_LEN = 96;     // a row's help line, 95 characters
+const int VERB_LEN = 16;    // the word on a row's button, 15 characters
 const int TITLE_LEN = 40;   // the heading and the line under it
 const int STATUS_LEN = 80;  // the line the server's answer is said in
 const int MSG_MAX = 192;    // bytes a message may have
@@ -41,7 +42,8 @@ enum
 	OP_ROWS = 4,  // byte serial, byte first, byte count, then for each: byte flags (F_*), byte key, byte progress (0-200, 255 none), string label, string note
 	OP_TIP = 5,   // byte serial, byte row, string help line
 	OP_NOTE = 6,  // byte serial, byte level (0 plain, 1 refusal, 2 done), string text
-	OP_CLOSE = 7  // byte serial (0: whatever is up), byte reason
+	OP_CLOSE = 7, // byte serial (0: whatever is up), byte reason
+	OP_VERBS = 8  // byte serial, byte count, then for each: byte row, string verb (what the row's button says it does: "Order"); after ROWS
 };
 
 // the window's flags (OPEN)
@@ -68,7 +70,7 @@ enum
 	F_MORE = arpctx::F_MORE, // it opens a page of choices
 	F_RED = arpctx::F_RED,   // drawn in red (a destructive action)
 	F_GAP = arpctx::F_GAP,   // a blank half row above it
-	F_CONFIRM = 16,          // costly or destructive: the first click arms it, a second one within CONFIRM_SECONDS chooses it
+	F_CONFIRM = 16,          // destructive: its button's first click arms it, a second one within CONFIRM_SECONDS does it
 	F_SEL = 32,              // the current choice (the class he plays, the spawn he picked): drawn with a mark
 	F_HEAD = 64              // a section's heading, never chosen
 };
@@ -113,6 +115,7 @@ struct Row
 	char label[LABEL_LEN];
 	char note[NOTE_LEN];
 	char tip[TIP_LEN];
+	char verb[VERB_LEN]; // empty: the client's own word for the tab
 
 	bool On() const { return (flags & F_ON) != 0 && (flags & F_HEAD) == 0; }
 };
@@ -140,6 +143,8 @@ struct Model
 	float openedAt;
 	int armed;          // the row a first click armed, -1 for none
 	float armedUntil;
+	int sel;            // the row the player picked: the detail side shows it and its button does it; -1 for none
+	char selLabel[LABEL_LEN]; // its label: it is found again when the rows change under it (an order adds a row to the queue)
 	int msgsBad;
 
 	Model()
@@ -170,6 +175,27 @@ struct Model
 		openedAt = 0.0f;
 		armed = -1;
 		armedUntil = 0.0f;
+		Deselect();
+	}
+
+	void Deselect()
+	{
+		sel = -1;
+		selLabel[0] = 0;
+	}
+	void Select(int row)
+	{
+		if (row < 0 || row >= numRows || (rows[row].flags & F_HEAD))
+			return;
+		if (row != sel)
+			armed = -1;
+		sel = row;
+		memcpy(selLabel, rows[row].label, sizeof(selLabel));
+	}
+	// A row that acts on one click: it opens a page, it is Back or Close (the 0 key), or it stands beside the map, where no detail side is.
+	bool OneClick(int row) const
+	{
+		return row >= 0 && row < numRows && ((rows[row].flags & F_MORE) != 0 || rows[row].key == 10 || MapTab());
 	}
 
 	bool Commander() const { return (flags & W_COMMANDER) != 0; }
@@ -224,6 +250,7 @@ struct Model
 		case OP_TIP: return OnTip(r);
 		case OP_NOTE: return OnNote(r, now);
 		case OP_CLOSE: return OnClose(r);
+		case OP_VERBS: return OnVerbs(r);
 		default: msgsBad++; return false;
 		}
 	}
@@ -250,6 +277,11 @@ private:
 			status[0] = 0;
 			statusUntil = 0.0f;
 			armed = -1;
+			// the same tab with other rows: the row picked is looked for by its label as they come
+			if (open && act == active)
+				sel = -1;
+			else
+				Deselect();
 		}
 		open = true;
 		serial = ser;
@@ -332,10 +364,34 @@ private:
 				row.key = 0;
 			row.progress = pr <= 200 ? pr : -1;
 			if (numRows < announced)
+			{
+				if (sel < 0 && selLabel[0] && !(row.flags & F_HEAD) && 0 == strcmp(row.label, selLabel))
+					sel = numRows;
+				else if (sel == numRows)
+					memcpy(selLabel, row.label, sizeof(selLabel));
 				rows[numRows++] = row;
+			}
 		}
 		if (armed >= numRows)
 			armed = -1;
+		return true;
+	}
+
+	bool OnVerbs(Reader& r)
+	{
+		const int ser = r.Byte(), count = r.Byte();
+		if (!r.ok || !open || ser != serial)
+			return Bad();
+		for (int k = 0; k < count; k++)
+		{
+			const int row = r.Byte();
+			char v[VERB_LEN];
+			r.Str(v, VERB_LEN);
+			if (!r.ok)
+				return Bad();
+			if (row >= 0 && row < numRows)
+				memcpy(rows[row].verb, v, sizeof(v));
+		}
 		return true;
 	}
 

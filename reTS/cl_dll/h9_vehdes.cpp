@@ -453,3 +453,9 @@ bool H9VehDes_KeyInput(bool down, int keynum)
 	return true;
 }
 // ---- end H9 vehicle designer in the game ----------------------------------------------------------------------------------------------------------
+
+// CHud::VidInit calls this (hud.cpp): the H9 elements are not on its list.
+void H9VehDes_VidInit()
+{
+	s_Hud.VidInit();
+}

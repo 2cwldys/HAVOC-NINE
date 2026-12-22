@@ -3,6 +3,7 @@
 // FillRGBA and the HUD font in TS's HUD colour, as the ability meters (abilityhud.cpp) are drawn.
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -257,6 +258,8 @@ void MSImplantHud_Init()
 
 void MSImplantHud_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

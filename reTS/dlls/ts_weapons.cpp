@@ -25,10 +25,13 @@ bool TS_StrategyToolsHere()
 	return map != nullptr && strnicmp(map, "h9_st_", 6) == 0;
 }
 
+void H9Satchel_ResolveAssets(bool strategy); // h9_sentrykit.cpp
+
 void PrecacheAllTSWeapons()
 {
 	TSMechRocketResolveAssets(); // before the loop: the Mech rocket launcher's row takes the models that are on disk
 	const bool strategy = TS_StrategyToolsHere();
+	H9Satchel_ResolveAssets(strategy); // H9: the satchel's models, when they are on disk
 	if (strategy)
 	{
 		H9Vehicle_Precache(); // H9: Strategy's vehicles, their wrecks, sprites and sounds (h9_vehicle.cpp), only on a Strategy map

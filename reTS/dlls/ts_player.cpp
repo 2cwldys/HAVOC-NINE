@@ -19,6 +19,7 @@
 #include "game.h"         // friendlyfire cvar (the melee twins' teammate gate)
 #include "gamerules.h"    // g_pGameRules->PlayerRelationship
 #include "weapons.h"      // ClearMultiDamage/ApplyMultiDamage
+#include "h9_vehicle.h" // H9Veh_WreckClang
 #include "h9_gore.h"      // H9Gore_Line: a melee blow on a body on the ground
 
 extern int gmsgTSHaveFlag; // wire name "TSFlag" (4) — defined in ts_flag.cpp
@@ -924,7 +925,10 @@ CBaseEntity *CBasePlayer::CloseCombatAttack(Vector vecSrc, Vector vecEnd, Vector
 	if (pVictim->pev->takedamage == DAMAGE_NO || !pVictim->IsAlive())
 		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: what it struck is no one alive: a body there takes it
 	if (pVictim->pev->takedamage == DAMAGE_NO)
+	{
+		H9Veh_WreckClang(pVictim); // H9
 		return nullptr;
+	}
 	if ((pVictim->pev->flags & FL_WORLDBRUSH) != 0)
 		return nullptr;
 	if ((pVictim->pev->effects & EF_NODRAW) != 0)
@@ -1004,7 +1008,10 @@ CBaseEntity *CBasePlayer::ColdCockAttack(Vector vecSrc, Vector vecEnd, Vector ve
 	if (pVictim->pev->takedamage == DAMAGE_NO || !pVictim->IsAlive())
 		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: what it struck is no one alive: a body there takes it
 	if (pVictim->pev->takedamage == DAMAGE_NO)
+	{
+		H9Veh_WreckClang(pVictim); // H9
 		return nullptr;
+	}
 	if ((pVictim->pev->flags & FL_WORLDBRUSH) != 0)
 		return nullptr;
 	if ((pVictim->pev->effects & EF_NODRAW) != 0)

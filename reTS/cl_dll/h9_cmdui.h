@@ -171,6 +171,11 @@ public:
 	// what is drawn until the next Fade is at this part of its alpha (a notice coming up or going); Begin sets it to all of it
 	void Fade(float f) { fade = f < 0 ? 0 : (f > 1 ? 1 : f); }
 	Gfx& G() { return gfx; }
+	// How solid the panels' grounds are (cl_h9_ui_opacity), 0.3 to 1: a ground's alpha, a thin frame's (half as much less). Everything else, text,
+	// icons, bars and what is chosen, keeps its own; text over a thin ground gets its dark edge where it had none.
+	void Solid(float f) { solid = f < 0.3f ? 0.3f : (f > 1 ? 1 : f); }
+	int Ground(int a) const { return (int)(a * solid + 0.5f); }
+	int Frame(int a) const { return (int)(a * (0.5f + 0.5f * solid) + 0.5f); }
 
 	// ---- shapes -----------------------------------------------------------------------------------------------------------------------
 	void Rect(float x, float y, float w, float h, Rgb c, int a)
@@ -377,6 +382,10 @@ public:
 	// a line icon (h9_cmdui_icons.h) size pixels square at x, y; false for an unknown name
 	bool Icon(const char* name, float x, float y, float size, Rgb c, int a = 255, float stroke = 2.0f);
 
+	// A small picture from a file (an uncompressed 32-bit .tga, 64 px a side at most), times the colour, one of its pixels on `times` of the
+	// screen's, its top left at x, y. False when there is no such picture (or no textures): the caller draws something else.
+	bool Picture(const char* file, float x, float y, int times, Rgb c, int a);
+
 	// the atlases kept (rebaked when the scale changes)
 	Atlas* AtlasFor(int face, int px);
 
@@ -399,10 +408,16 @@ private:
 	float s = 1.0f;
 	float now = 0.0f;
 	bool plain = false;
-	float fade = 1.0f;
+	float fade = 1.0f, solid = 1.0f;
 	std::vector<Vtx> buf;
 	std::vector<Atlas*> atlases;
 	bool missing[F_COUNT] = {};
+	struct Pic
+	{
+		const char* file; // the caller's literal
+		int tex, w, h;
+	};
+	std::vector<Pic> pics;
 
 	void Emit(int tex, Vtx* v, int n, bool add)
 	{

@@ -66,7 +66,9 @@ cvar_t h9_flashlight = {"h9_flashlight", "1", FCVAR_SERVER}; // the held flashli
 cvar_t h9_sapperstorch = {"h9_sapperstorch", "1", FCVAR_SERVER}; // Strategy's Sapper's Torch (47) is in this game library
 cvar_t h9_buildkit = {"h9_buildkit", "1", FCVAR_SERVER}; // Strategy's construction kit (48) is in this game library
 cvar_t h9_medpack = {"h9_medpack", "1", FCVAR_SERVER}; // Strategy's medpack (49) is in this game library
+cvar_t h9_rocket_light = {"h9_rocket_light", "1", FCVAR_SERVER}; // Strategy's light rocket launcher is in this game library
 cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
+cvar_t h9_satchel = {"h9_satchel", "0", FCVAR_SERVER}; // 1: Strategy's satchel in the hand (51) is in this game library and its models are here (set at each map)
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -285,6 +287,7 @@ void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_s
 void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 void H9Attach_Init(); // h9_attach.cpp: the held weapon's attachments, the command h9_attach
+void TSLightRocket_Init(); // ts_mechrocket.cpp: Strategy's light rocket launcher, the command h9_rocket_light
 void H9SentryKit_Init(); // h9_sentrykit.cpp: Strategy's sentry kit in the hands, the command h9_sentrykit_set
 void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
 void H9Vehicle_Init(); // h9_vehicle.cpp: Strategy's vehicles, the commands h9_veh_board, _leave, _repair, _remove, _deploy, _list
@@ -301,6 +304,7 @@ void GameDLLInit()
 	H9Gore_Init();
 	H9Attach_Init();
 	H9SentryKit_Init();
+	TSLightRocket_Init();
 	H9QuickThrow_Init();
 	H9Vehicle_Init();
 	H9TowerMan_Init();
@@ -362,6 +366,8 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_buildkit);
 	CVAR_REGISTER(&h9_medpack);
 	CVAR_REGISTER(&h9_sentrykit);
+	CVAR_REGISTER(&h9_satchel);
+	CVAR_REGISTER(&h9_rocket_light);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_realfall);
 	CVAR_REGISTER(&h9_realfall_safe);

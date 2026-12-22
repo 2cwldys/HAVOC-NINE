@@ -24,6 +24,7 @@
 //
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
@@ -37,6 +38,7 @@
 #include <stdio.h>
 
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp (engine export, C linkage)
+int H9Veh_TowerView();             // h9_vehicle_view.cpp
 void CAM_ToThirdPerson();          // in_camera.cpp — the `thirdperson`/`firstperson` toggles
 void CAM_ToFirstPerson();
 
@@ -65,10 +67,9 @@ bool CHudTSAmmo::Init()
 
 bool CHudTSAmmo::VidInit()
 {
-	m_flMeleeBar = 100.0f; // @0x1004cd2d: a new map starts the melee bar full
+	if (!H9VidInit_Resize())
+		m_flMeleeBar = 100.0f, m_iWeaponType = 0, g_iTSActiveWeapon = 0; // @0x1004cd2d: a new map starts the melee bar full
 	// @0x1004cc55: a new map starts on kung fu, and a gun the server has out says otherwise.
-	m_iWeaponType = 0;
-	g_iTSActiveWeapon = 0;
 	// The attachment rows' dot (weapon bar +0x144, loaded with the weapon sprites at 0x1004cbb5);
 	// handles go stale across a map change, so it is reloaded here.
 	m_hInstalled = SPR_Load("sprites/weapons/item_installed.spr");
@@ -112,7 +113,7 @@ bool CHudTSAmmo::MsgFunc_WeaponInfo(const char* pszName, int iSize, void* pbuf)
 		static cvar_t* s_tpswitch = nullptr;
 		if (s_tpswitch == nullptr)
 			s_tpswitch = gEngfuncs.pfnGetCvarPointer("cl_thirdpersonswitch");
-		if (s_tpswitch != nullptr && s_tpswitch->value == 1.0f)
+		if (s_tpswitch != nullptr && s_tpswitch->value == 1.0f && H9Veh_TowerView() < 0) // (H9: an MG Tower's gun has its own camera)
 		{
 			if (m_iWeaponType == 0 && 0 == CL_IsThirdPerson())
 				CAM_ToThirdPerson();

@@ -40,7 +40,7 @@ namespace h9veh
 const int BTN_JUMP = 1 << 1, BTN_FORWARD = 1 << 3, BTN_BACK = 1 << 4, BTN_MOVELEFT = 1 << 9, BTN_MOVERIGHT = 1 << 10;
 
 // What the buttons ask: W/S drive, A/D steer, jump brakes. With nobody at the wheel it brakes; deployed it stands.
-inline Input InputOf(int buttons, bool driver, bool deployed, bool stalled = false)
+inline Input InputOf(int buttons, bool driver, bool deployed, bool stalled = false, int tracks = 0)
 {
 	Input in;
 	const bool ahead = (buttons & BTN_FORWARD) != 0, back = (buttons & BTN_BACK) != 0;
@@ -54,6 +54,7 @@ inline Input InputOf(int buttons, bool driver, bool deployed, bool stalled = fal
 		in.brake = true;
 	}
 	in.stalled = stalled; // the engine out: no drive (it rolls on, a wheeled one steers)
+	in.tracks = tracks;   // a tank's that were shot off (8.22)
 	return in;
 }
 
@@ -756,7 +757,8 @@ enum
 {
 	WIRE_GROUNDED = 1,
 	WIRE_DEPLOYED = 2,
-	WIRE_STALLED = 4 // the engine is out (stalled or overheated, 8.9.2, 8.9.5): no drive
+	WIRE_STALLED = 4, // the engine is out (stalled or overheated, 8.9.2, 8.9.5): no drive
+	WIRE_TRACKS = 8   // and 16: TRACK_LEFT and TRACK_RIGHT, shot off (8.22)
 };
 
 struct Wire
@@ -776,11 +778,11 @@ inline int ToShort(float v)
 	return v < -32767 ? -32767 : (v > 32767 ? 32767 : (int)v);
 }
 
-inline Wire Pack(int tag, const Body& b, float top, bool deployed, bool stalled = false)
+inline Wire Pack(int tag, const Body& b, float top, bool deployed, bool stalled = false, int tracks = 0)
 {
 	Wire w;
 	w.tag = tag;
-	w.flags = (b.grounded ? WIRE_GROUNDED : 0) | (deployed ? WIRE_DEPLOYED : 0) | (stalled ? WIRE_STALLED : 0);
+	w.flags = (b.grounded ? WIRE_GROUNDED : 0) | (deployed ? WIRE_DEPLOYED : 0) | (stalled ? WIRE_STALLED : 0) | ((tracks & 3) * WIRE_TRACKS);
 	w.x = b.origin.x;
 	w.y = b.origin.y;
 	w.z = b.origin.z;
@@ -798,8 +800,10 @@ inline Wire Pack(int tag, const Body& b, float top, bool deployed, bool stalled 
 	return w;
 }
 
-inline void Unpack(const Wire& w, Body& b, float& top, bool& deployed, bool* stalled = nullptr)
+inline void Unpack(const Wire& w, Body& b, float& top, bool& deployed, bool* stalled = nullptr, int* tracks = nullptr)
 {
+	if (tracks)
+		*tracks = (w.flags / WIRE_TRACKS) & 3;
 	if (stalled)
 		*stalled = (w.flags & WIRE_STALLED) != 0;
 	b = Body();
@@ -873,8 +877,9 @@ public:
 		return m_out;
 	}
 	// the server's word: the body it had after the command `tag` (0: before any of this seat's)
-	void Server(int tag, const Body& b, float top, bool deployed, bool stalled = false)
+	void Server(int tag, const Body& b, float top, bool deployed, bool stalled = false, int tracks = 0)
 	{
+		m_pendingTracks = tracks;
 		m_pendingStalled = stalled;
 		m_pending = true;
 		m_pendingTag = tag;
@@ -891,6 +896,7 @@ public:
 		m_top = m_pendingTop;
 		m_deployed = m_pendingDeployed;
 		m_stalled = m_pendingStalled;
+		m_tracks = m_pendingTracks;
 		const int tag = m_pendingTag;
 		const Body& server = m_pendingBody;
 		if (!m_based)
@@ -937,7 +943,7 @@ public:
 				if (c)
 				{
 					for (int i = 0; i < c->n; i++)
-						DriveStep(t, w, body, InputOf(c->buttons, true, m_deployed, m_stalled), m_top, c->ms[i] * 0.001f);
+						DriveStep(t, w, body, InputOf(c->buttons, true, m_deployed, m_stalled, m_tracks), m_top, c->ms[i] * 0.001f);
 					c->after = body;
 				}
 				if (at == m_newest)
@@ -980,7 +986,7 @@ public:
 			m_first = tag;
 			m_start = m_now;
 		}
-		DriveStep(t, w, m_now, InputOf(buttons, true, m_deployed, m_stalled), m_top, msec * 0.001f);
+		DriveStep(t, w, m_now, InputOf(buttons, true, m_deployed, m_stalled, m_tracks), m_top, msec * 0.001f);
 		c.after = m_now;
 		m_newest = tag;
 		m_runs++;
@@ -1042,6 +1048,7 @@ private:
 	float m_pendingTop = 400, m_top = 400;
 	bool m_pendingDeployed = false, m_deployed = false;
 	bool m_pendingStalled = false, m_stalled = false; // the engine out (the wire's WIRE_STALLED)
+	int m_pendingTracks = 0, m_tracks = 0; // shot off (WIRE_TRACKS)
 	Shown m_err;
 	int m_corrections = 0, m_runs = 0;
 };

@@ -11,6 +11,7 @@
 // (H9Veh_Controller, from the studio renderer); so are the driver's steered wheels.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "const.h"
 #include "entity_state.h"
@@ -22,6 +23,7 @@
 #include "pm_defs.h"
 #include "pm_shared.h" // OBS_IN_EYE
 #include "ref_params.h"
+#include "usercmd.h"
 #include "keydefs.h"
 #include "parsemsg.h"
 #include "h9_vehicle_calc.h"
@@ -33,7 +35,9 @@
 #include "h9_vehhud_v2.h"
 #include "h9_parachute_view.h"
 #include "h9_vehcrew.h" // the people in the seats (cl_h9_veh_crew)
+#include "h9_stplates.h"
 #include "h9_vehdust.h" // the dust and spray behind the wheels (cl_h9_veh_dust)
+#include "h9_helifx.h"   // a helicopter's smoke, fire and voices (cl_h9_veh_fx, cl_h9_heli_sounds)
 #include "h9_vehflash.h" // the fire at the muzzles of their guns (cl_h9_veh_flash)
 #include "h9_vehchase_calc.h" // where the camera behind a vehicle stands
 #include "h9_vehdes.h" // H9VehDes_LookType: whose model a look is
@@ -47,13 +51,13 @@
 
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 static int TowerSeat(); // at an MG Tower's gun, below
+static bool s_bTowerBehind; // ... and he looks from the camera behind it (R; each gun he takes begins with its sight)
 static bool TowerThere(float* at);
 
 namespace
 {
 using namespace h9veh;
 
-const float CHASE_UP = 40.0f;        // the chase camera's look point over the hull's middle
 const float CHASE_MAN = 42.0f;       // a man in a hatch stands so far out of the hull
 const float CHASE_BACK = 1.6f;       // and its distance, in hull lengths
 const int FX_MAX = 48;               // vehicles in view at once that get exhaust and dust
@@ -157,12 +161,16 @@ struct MarkGround : racefx::Ground
 Turret s_tuShown;
 Turret s_tuSeen;           // the turret somebody else lays, eased
 int s_iSeenEnt = 0;        // the vehicle that is of (0: none)
-Turret s_swShown;          // the gun of his own seat that turns, as he sees it
+Turret s_swShown;          // the gun of his own seat that turns, as it stands
+Turret s_tuSight, s_swSight; // either as it lies in his own picture: its ring round his crosshair (SightOf)
 int s_iSwEnt = 0, s_iSwSeat = 0;
 int s_iTuEnt = 0;          // the vehicle s_tuShown is of (0: none yet)
 float s_flTuTime = -1;     // the frame it was last stepped in
 bool s_bLaying = false;    // he lays the turret now
 float s_aimShown[3] = {0, 0, 0};
+bool s_bAimShown = false;  // he has a gun that turns: s_aimShown is where it points
+bool s_bAtLimit = false;   // what he looks at is past where that gun can go
+float s_flOver = 0;        // the camera behind the vehicle: how far its line runs over ChaseMiddle
 bool s_bCtl[4] = {false, false, false, false};
 float s_flCtl[4] = {0, 0, 0, 0};
 float s_flCtlTime = -1;
@@ -170,6 +178,15 @@ float s_flShownSpeed = 0;
 bool s_bPredicted = false; // his own vehicle is drawn where his client predicts it
 
 float Value(cvar_t* cv, float fallback) { return cv ? cv->value : fallback; }
+
+h9chase::State s_chase;
+
+// Whether the own view is from behind the vehicle now: as he set it, and there is room.
+bool ChaseOn(const Type& t)
+{
+	const bool set = t.drive == DRIVE_AIR ? H9HeliPred_Chase() : Value(s_cvChase, 0) != 0; // (a helicopter: cl_h9_heli_chase)
+	return set && !(s_chase.vehicle == s_s.ent && s_chase.seat);
+}
 
 void Out()
 {
@@ -271,6 +288,11 @@ int MsgHud(const char* pszName, int iSize, void* pbuf)
 
 void CmdCamera()
 {
+	if (TowerSeat())
+	{
+		s_bTowerBehind = !s_bTowerBehind;
+		return;
+	}
 	if (s_s.seat >= 0 && H9HeliPred_IsAir(s_s.type))
 	{
 		H9HeliPred_ToggleChase(); // a helicopter keeps its own choice (cl_h9_heli_chase: from behind unless turned off)
@@ -304,8 +326,8 @@ void TurretOf(const cl_entity_t* e, const Type& t, float& yaw, float& pitch)
 Turret SwivelOn(const cl_entity_t* e, const Swivel& w)
 {
 	if (s_s.seat == w.seat && s_s.ent == e->index && s_iSwEnt == e->index && s_iSwSeat == w.seat)
-		return s_swShown;
-	return w.yawAt >= 0 ? SwivelRead(w, e->curstate.controller[w.yawAt], e->curstate.controller[w.pitchAt]) : Turret();
+		return ChaseOn(HisType()) ? s_swShown : s_swSight;
+	return w.yawAt >= 0 ? SwivelRead(w, e->curstate.controller[w.yawAt], e->curstate.controller[w.pitchAt]) : SwivelRead(w, e->curstate.blending[0], e->curstate.blending[1]);
 }
 
 // Where a seat's eye is in the hull's frame: at a gun of his own the man goes round with it.
@@ -404,7 +426,29 @@ V3 TraceThings(const V3& from, const V3& to)
 	pmtrace_t tr;
 	gEngfuncs.pEventAPI->EV_PlayerTrace(a, b, PM_NORMAL, ignore, &tr);
 	gEngfuncs.pEventAPI->EV_PopPMStates();
-	return Make(tr.endpos[0], tr.endpos[1], tr.endpos[2]);
+	return tr.startsolid || tr.allsolid ? from : Make(tr.endpos[0], tr.endpos[1], tr.endpos[2]);
+}
+
+// The point under his crosshair (h9_vehicle.cpp AimedAt), and where a gun that points `way` from `muzzle` hits: the mark in his sight.
+V3 LookOf(const float* viewangles)
+{
+	const float p = viewangles[0] * RAD, y = viewangles[1] * RAD;
+	return Make(cosf(p) * cosf(y), cosf(p) * sinf(y), -sinf(p));
+}
+V3 AimedAt(const Type& t, const V3& origin, const float angles[3], const V3& seatEye, const V3& pivot, const float* viewangles, float nearest)
+{
+	const bool chase = ChaseOn(t);
+	const V3 look = LookOf(viewangles);
+	V3 eye = seatEye;
+	if (chase)
+		eye = Add(ToWorld(origin, angles[0], angles[1], angles[2], ChaseMiddle(t)), Mul(ViewUp(viewangles[0], viewangles[1]), s_flOver));
+	return AimPoint(eye, look, pivot, chase, nearest, 8192.0f, TraceThings);
+}
+void MarkAt(const V3& muzzle, const V3& way)
+{
+	const V3 at = TraceThings(muzzle, Add(muzzle, Mul(way, 8192.0f)));
+	s_aimShown[0] = at.x, s_aimShown[1] = at.y, s_aimShown[2] = at.z;
+	s_bAimShown = true;
 }
 
 // Once a frame, at a gun of his own that turns: the gun as he sees it, on what he looks at (h9_vehicle.cpp CH9Vehicle::AimSeats).
@@ -419,23 +463,30 @@ void SwivelFrame(cl_entity_t* e, const Type& t, const V3& origin, const float an
 	if (s_iSwEnt != s_s.ent || s_iSwSeat != s_s.seat)
 	{
 		s_iSwEnt = 0; // (so that SwivelOn reads the entity)
-		s_swShown = SwivelOn(e, *w);
+		s_swShown = s_swSight = SwivelOn(e, *w);
 		s_iSwEnt = s_s.ent, s_iSwSeat = s_s.seat;
 	}
 	const Mat rot = Rotation(angles[0], angles[1], angles[2]);
-	const V3 eye = Add(origin, Apply(rot, SwivelEye(t, *w, turretYaw, s_swShown)));
-	float va[3] = {viewangles[0], viewangles[1], viewangles[2]}, f[3], r[3], u[3];
-	gEngfuncs.pfnAngleVectors(va, f, r, u);
-	const V3 way = Make(f[0], f[1], f[2]);
-	const V3 end = TraceThings(eye, Add(eye, Mul(way, 8192.0f)));
-	const V3 at = Add(eye, Mul(way, Max(Len(Sub(end, eye)), SWIVEL_NEAR)));
+	const V3 way = ApplyInverse(rot, LookOf(viewangles));
+	const V3 eye = Add(origin, Apply(rot, SwivelEye(t, *w, turretYaw, SightOf(t, *w, s_swShown, way, turretYaw))));
 	const V3 pivot = Add(origin, Apply(rot, SwivelAt(t, *w, w->pivot, s_swShown, turretYaw)));
-	SwivelStep(*w, s_swShown, SwivelWant(*w, t.seats[s_s.seat], ApplyInverse(rot, Sub(at, pivot)), turretYaw), dt);
+	const V3 dir = ApplyInverse(rot, Sub(AimedAt(t, origin, angles, eye, pivot, viewangles, SWIVEL_NEAR), pivot));
+	const Turret want = SwivelWant(*w, t.seats[s_s.seat], dir, turretYaw);
+	SwivelStep(*w, s_swShown, want, dt);
+	s_swSight = SightOf(t, *w, s_swShown, way, turretYaw);
+	{
+		float yaw, pitch;
+		DirAngles(dir, yaw, pitch);
+		s_bAtLimit = fabsf(pitch - want.pitch) > 1.0f || fabsf(AngleDiff(yaw, w->face + want.yaw + (w->on == ON_TURRET ? turretYaw : 0))) > 1.0f;
+	}
+	if (t.seats[s_s.seat].weapon >= 0)
+		MarkAt(Add(origin, Apply(rot, SwivelAt(t, *w, t.weapons[t.seats[s_s.seat].weapon].muzzle, s_swShown, turretYaw))), Apply(rot, SwivelDir(*w, s_swShown, turretYaw)));
 	if (w->yawAt >= 0)
 	{
 		s_bCtl[w->yawAt] = s_bCtl[w->pitchAt] = true;
-		s_flCtl[w->yawAt] = s_swShown.yaw;
-		s_flCtl[w->pitchAt] = s_swShown.pitch;
+		const Turret& drawn = ChaseOn(t) ? s_swShown : s_swSight;
+		s_flCtl[w->yawAt] = drawn.yaw;
+		s_flCtl[w->pitchAt] = drawn.pitch;
 	}
 }
 
@@ -453,6 +504,7 @@ void Frame(cl_entity_t* e, const float* viewangles, float frametime)
 	bool predicted = false;
 	PoseOf(e, origin, angles, &predicted, &steer, &speed);
 	s_bPredicted = predicted;
+	s_bAimShown = s_bAtLimit = false;
 	s_flShownSpeed = speed;
 	for (bool& on : s_bCtl)
 		on = false;
@@ -492,33 +544,33 @@ void Frame(cl_entity_t* e, const float* viewangles, float frametime)
 	}
 	// the point he looks at, from his seat's eye (h9_vehicle.cpp CH9Vehicle::Aim)
 	const Mat rot = Rotation(angles[0], angles[1], angles[2]);
-	const V3 eye = Add(origin, Apply(rot, SeatEye(t, s_s.seat, s_tuShown.yaw, s_tuShown.pitch)));
-	float va[3] = {viewangles[0], viewangles[1], viewangles[2]}, f[3], r[3], u[3];
-	gEngfuncs.pfnAngleVectors(va, f, r, u);
-	const V3 look = TraceThings(eye, Add(eye, Make(f[0] * 8192.0f, f[1] * 8192.0f, f[2] * 8192.0f)));
+	const V3 way = ApplyInverse(rot, LookOf(viewangles));
+	s_tuSight = SightOf(t, s_s.seat, s_tuShown, way);
+	const V3 eye = Add(origin, Apply(rot, SeatEye(t, s_s.seat, s_tuSight.yaw, s_tuSight.pitch)));
 	const V3 pivot = Add(origin, Apply(rot, TurnYaw(t.gunPivot, t.turretPivot, s_tuShown.yaw)));
+	const V3 look = AimedAt(t, origin, angles, eye, pivot, viewangles, 0);
 	float wantYaw, wantPitch;
 	DirAngles(ApplyInverse(rot, Sub(look, pivot)), wantYaw, wantPitch);
 	TurretFollow(t, s_tuShown, server, wantYaw, wantPitch, Clamp(frametime, 0, 0.1f));
+	s_bAtLimit = GunPast(t, s_tuShown.yaw, wantYaw, wantPitch);
 	s_bCtl[0] = s_bCtl[1] = true;
-	s_flCtl[0] = s_tuShown.yaw;
-	s_flCtl[1] = s_tuShown.pitch;
+	s_tuSight = SightOf(t, s_s.seat, s_tuShown, way);
+	const Turret& drawn = ChaseOn(t) ? s_tuShown : s_tuSight;
+	s_flCtl[0] = drawn.yaw;
+	s_flCtl[1] = drawn.pitch;
 	// where the gun points now (the HUD's mark)
 	int w[2];
 	if (TurretWeapons(t, w) > 0)
 	{
 		const V3 muzzle = Add(origin, Apply(rot, Mounted(t, ON_GUN, t.weapons[w[0]].muzzle, s_tuShown.yaw, s_tuShown.pitch)));
-		const V3 at = TraceThings(muzzle, Add(muzzle, Mul(Apply(rot, GunDir(s_tuShown.yaw, s_tuShown.pitch)), 8192.0f)));
-		s_aimShown[0] = at.x;
-		s_aimShown[1] = at.y;
-		s_aimShown[2] = at.z;
+		MarkAt(muzzle, Apply(rot, GunDir(s_tuShown.yaw, s_tuShown.pitch)));
 	}
 }
 
 // A vehicle's marks this frame (it is drawn at origin, angles): behind its two rear wheels, or its tracks' rear ends, a segment each
 // time that point has gone `spacing` over the ground (a tank's link, 7: the links dark and light in turn), so a vehicle standing still
 // leaves nothing and one pivoting scrubs its tracks round.
-void LayMarks(FxState* fx, const Type& t, const V3& origin, const float angles[3])
+void LayMarks(FxState* fx, const Type& t, const V3& origin, const float angles[3], int bare)
 {
 	if (Value(s_cvMarks, 1) == 0)
 		return;
@@ -532,6 +584,8 @@ void LayMarks(FxState* fx, const Type& t, const V3& origin, const float angles[3
 	for (int k = 0; k < 2; k++)
 	{
 		const int i = 2 + k; // the rear left, the rear right
+		if (bare & (1 << k))
+			continue; // its track is off
 		const V3 p = ToWorld(origin, angles[0], angles[1], angles[2], Make(along[i] + (tracked ? 14.0f : 0.0f), across[i], 0));
 		racefx::MarkLook look;
 		memset(&look, 0, sizeof(look));
@@ -604,7 +658,6 @@ public:
 	// Strategy's look (h9_vehhud_v2.h): the sight and the cluster at the bottom right; the vitals stay as they are
 	void DrawV2(cl_entity_t* e, const Type& t, const Seat& me, const int* w, bool armed)
 	{
-		(void)e;
 		cmdui::Ui& ui = H9CmdUi_Frame();
 		h9vehhud::Painter p(ui);
 		const float now = gEngfuncs.GetClientTime();
@@ -612,10 +665,10 @@ public:
 		if (armed)
 		{
 			float scr[3], gx = 0, gy = 0;
-			const bool gun = (s_bLaying || ((s_s.flags & VHUD_TURRET) && s_s.hasHud)) && 0 == gEngfuncs.pTriAPI->WorldToScreen(s_bLaying ? s_aimShown : s_s.aim, scr);
+			const bool gun = (s_bAimShown || ((s_s.flags & VHUD_TURRET) && s_s.hasHud)) && 0 == gEngfuncs.pTriAPI->WorldToScreen(s_bAimShown ? s_aimShown : s_s.aim, scr);
 			if (gun)
 				gx = (1.0f + scr[0]) * ScreenWidth / 2, gy = (1.0f - scr[1]) * ScreenHeight / 2;
-			p.Sight(gun, gx, gy, gun && fabsf(gx - ScreenWidth / 2.0f) < 6 && fabsf(gy - ScreenHeight / 2.0f) < 6);
+			p.Sight(gun, gx, gy, gun && fabsf(gx - ScreenWidth / 2.0f) < 6 && fabsf(gy - ScreenHeight / 2.0f) < 6, s_bAimShown && s_bAtLimit);
 		}
 		static h9vehhud::Veh v;
 		v = h9vehhud::Veh();
@@ -641,6 +694,7 @@ public:
 			g.key = s_s.twoGroups ? (onAttack ? "M1" : "M2") : (k == 0 ? "M1" : "M2");
 		}
 		v.heat = s_s.heat;
+		v.tracks = t.drive == DRIVE_TRACKED ? e->curstate.body & 3 : 0;
 		v.heatWarn = (s_s.flags & VHUD_HEATWARN) != 0, v.overheat = (s_s.flags & VHUD_OVERHEAT) != 0;
 		if ((v.heatWarn || v.overheat) && s_s.hasHud && now >= s_s.nextWarn)
 		{
@@ -659,6 +713,8 @@ public:
 		state[0] = 0;
 		if (s_s.flags & VHUD_STALLED)
 			snprintf(state, sizeof(state), "%s", me.role == ROLE_DRIVER ? "Engine stalled: restarting" : "Engine stalled"), v.stateKind = 3;
+		else if (v.tracks)
+			snprintf(state, sizeof(state), "%s", v.tracks == 3 ? "Both tracks off" : (v.tracks == 1 ? "Left track off" : "Right track off")), v.stateKind = 3;
 		else if (legs && dep > 0)
 		{
 			static const char* const states[4] = {"", "Deploying", "Deployed", "Packing up"};
@@ -762,7 +818,7 @@ public:
 			{
 				// where the gun points: as he sees the turret (stepped on his screen), else the server's last word
 				float scr[3];
-				if (0 == gEngfuncs.pTriAPI->WorldToScreen(s_bLaying ? s_aimShown : s_s.aim, scr))
+				if (0 == gEngfuncs.pTriAPI->WorldToScreen(s_bAimShown ? s_aimShown : s_s.aim, scr))
 				{
 					const int gx = (int)((1.0f + scr[0]) * W / 2), gy = (int)((1.0f - scr[1]) * H / 2);
 					const bool on = abs(gx - cx) < 6 && abs(gy - cy) < 6;
@@ -987,6 +1043,7 @@ void H9Veh_Init()
 	H9VehCrew_Init(); // cl_h9_veh_crew
 	H9Para_ViewInit(); // the parachute
 	H9VehFlash_Init(); // cl_h9_veh_flash
+	H9HeliFx_Init();   // cl_h9_heli_sounds
 	gEngfuncs.pfnHookUserMsg("H9Veh", MsgVeh);
 	gEngfuncs.pfnHookUserMsg("H9VehHud", MsgHud);
 	gEngfuncs.pfnHookUserMsg("H9VehSpec", MsgSpec);
@@ -997,11 +1054,15 @@ void H9Veh_Init()
 
 void H9Veh_VidInit()
 {
-	Out();
-	memset(&s_spec, 0, sizeof(s_spec));
-	H9VehCrew_VidInit();
+	if (!H9VidInit_Resize()) // a new size of the window: he keeps his seat, and every crew is still known
+	{
+		Out();
+		memset(&s_spec, 0, sizeof(s_spec));
+		H9VehCrew_VidInit();
+	}
 	H9Para_ViewVidInit();
 	H9VehFlash_VidInit();
+	H9HeliFx_VidInit();
 	s_bSprites = false;
 	memset(s_fx, 0, sizeof(s_fx));
 	s_vmarks.Clear(); // a new map: no marks, the sprite looked up again
@@ -1076,13 +1137,21 @@ static struct
 {
 	int ent;
 	float yaw, pitch, at; // where he points it (world yaw, + up), when it was worked out
-	V3 eye;
+	V3 eye;               // where his crosshair's line begins: at the ring sight, or over the man when he looks from behind
+	float over;           // how far over
 } s_tower;
 
-// He looks out of a tower's gun now (its entity, 0 none).
+// He is at a tower's gun now (its entity, 0 none).
 static int TowerSeat()
 {
-	return s_tower.ent > 0 && fabsf(gEngfuncs.GetClientTime() - s_tower.at) < 0.25f && 0 == CL_IsThirdPerson() ? s_tower.ent : 0;
+	return s_tower.ent > 0 && fabsf(gEngfuncs.GetClientTime() - s_tower.at) < 0.25f ? s_tower.ent : 0;
+}
+
+// The camera at a tower's gun is the gun's own, whatever the player's was (bare hands: from behind): 0 the sight, 1 from behind; -1 he is at none.
+int H9Veh_TowerView()
+{
+	const cl_entity_t* me = s_bInited ? gEngfuncs.GetLocalPlayer() : nullptr;
+	return me && g_iUser1 == 0 && H9VehCrew_AtTower(me->index) != 0 ? (s_bTowerBehind ? 1 : 0) : -1;
 }
 
 static void TowerCamera(struct ref_params_s* pparams)
@@ -1091,19 +1160,39 @@ static void TowerCamera(struct ref_params_s* pparams)
 	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
 	const int ent = me ? H9VehCrew_AtTower(me->index) : 0;
 	const cl_entity_t* e = ent > 0 ? gEngfuncs.GetEntityByIndex(ent) : nullptr;
-	if (!e)
+	if (!e || g_iUser1 != 0)
+	{
+		if (fabsf(gEngfuncs.GetClientTime() - s_tower.at) > 1.0f)
+			s_bTowerBehind = false;
 		return;
+	}
 	s_tower.ent = ent;
 	s_tower.at = gEngfuncs.GetClientTime();
 	s_tower.yaw = pparams->cl_viewangles[1];
 	s_tower.pitch = Clamp(-pparams->cl_viewangles[0], -60, 60);
-	if (0 != CL_IsThirdPerson())
-		return;
 	float ahead, up;
 	TowerEye(s_tower.pitch, ahead, up);
 	const float r = s_tower.yaw * RAD;
 	s_tower.eye = Make(e->origin[0] + cosf(r) * ahead, e->origin[1] + sinf(r) * ahead, e->origin[2] + up);
-	pparams->vieworg[0] = s_tower.eye.x, pparams->vieworg[1] = s_tower.eye.y, pparams->vieworg[2] = s_tower.eye.z;
+	V3 from = s_tower.eye;
+	s_tower.over = 0;
+	if (s_bTowerBehind)
+	{
+		// raised over his head and back along the look, short of a ceiling and a wall
+		auto free = [](const V3& a, const V3& way, float far_) {
+			pmtrace_t tr;
+			float p[3] = {a.x, a.y, a.z}, q[3] = {a.x + way.x * far_, a.y + way.y * far_, a.z + way.z * far_};
+			gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+			gEngfuncs.pEventAPI->EV_PlayerTrace(p, q, PM_WORLD_ONLY, -1, &tr);
+			return tr.startsolid ? 0.0f : Max(tr.fraction * far_ - (tr.fraction < 1 ? 4.0f : 0.0f), 0);
+		};
+		const V3 over = ViewUp(pparams->cl_viewangles[0], pparams->cl_viewangles[1]);
+		s_tower.over = free(s_tower.eye, over, TOWER_OVER);
+		s_tower.eye = Add(s_tower.eye, Mul(over, s_tower.over));
+		const V3 back = Mul(LookOf(pparams->cl_viewangles), -1);
+		from = Add(s_tower.eye, Mul(back, free(s_tower.eye, back, TOWER_BACK)));
+	}
+	pparams->vieworg[0] = from.x, pparams->vieworg[1] = from.y, pparams->vieworg[2] = from.z;
 	for (int i = 0; i < 3; i++)
 		pparams->viewangles[i] = pparams->cl_viewangles[i];
 	gEngfuncs.V_ApplyShake(pparams->vieworg, pparams->viewangles, 1.0f);
@@ -1127,11 +1216,9 @@ bool H9Veh_InSeat()
 }
 
 // Behind a vehicle along the view `look`, out of walls and out of the vehicle (h9_vehchase_calc.h); false: no room, look from the seat.
-static h9chase::State s_chase;
-
 static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angles[3], const float* look, V3& eye)
 {
-	const V3 local = Make(0, 0, t.height * 0.6f + CHASE_UP);
+	const V3 local = ChaseMiddle(t);
 	const V3 centre = ToWorld(origin, angles[0], angles[1], angles[2], local);
 	const Mat turn = Rotation(angles[0], angles[1], angles[2]);
 	const h9chase::Box box = {{t.length * 0.5f, t.width * 0.5f}, 0, t.height + (t.drive == DRIVE_AIR ? 0.0f : CHASE_MAN)};
@@ -1157,11 +1244,13 @@ static bool ChaseEye(const Type& t, int ent, const V3& origin, const float angle
 	return true;
 }
 
-// Whether the own view is from behind the vehicle now: as he set it, and there is room.
-static bool ChaseOn(const Type& t)
+// Which line his crosshair is on, for the server's gun: goes with every command of his (AimToCmd).
+void H9Veh_AimToCmd(struct usercmd_s* cmd)
 {
-	const bool set = t.drive == DRIVE_AIR ? H9HeliPred_Chase() : Value(s_cvChase, 0) != 0; // (a helicopter: cl_h9_heli_chase)
-	return set && !(s_chase.vehicle == s_s.ent && s_chase.seat);
+	if (cmd && H9Veh_InSeat() && s_s.type > TYPE_NONE && s_s.type < TYPE_COUNT)
+		cmd->impact_position[2] = ChaseOn(HisType()) ? AimToCmd(s_flOver) : 0.0f;
+	else if (cmd && TowerSeat() && s_bTowerBehind)
+		cmd->impact_position[2] = AimToCmd(s_tower.over);
 }
 
 // Where the watched man looks, a little while ago, so that it lies between two messages.
@@ -1250,7 +1339,7 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	float yaw, pitch;
 	TurretOf(e, t, yaw, pitch);
 	if (s_bLaying) // the turret he lays, as he sees it
-		yaw = s_tuShown.yaw, pitch = s_tuShown.pitch;
+		yaw = s_tuSight.yaw, pitch = s_tuSight.pitch;
 	else if (s_iSeenEnt == s_s.ent)
 		yaw = s_tuSeen.yaw, pitch = s_tuSeen.pitch;
 	// the vehicle where it is drawn: his own predicted, another's between its packets
@@ -1259,13 +1348,29 @@ void H9Veh_ApplyCamera(struct ref_params_s* pparams)
 	PoseOf(e, origin, angles);
 	V3 eye;
 	const bool chase = t.drive == DRIVE_AIR ? H9HeliPred_Chase() : Value(s_cvChase, 0) != 0; // (a helicopter: cl_h9_heli_chase)
-	if (!chase || !ChaseEye(t, s_s.ent, origin, angles, pparams->cl_viewangles, eye)) // behind the vehicle along his own view, or no room there
+	s_flOver = 0;
+	if (chase && ChaseEye(t, s_s.ent, origin, angles, pparams->cl_viewangles, eye)) // behind the vehicle along his own view
+		s_flOver = Dot(Sub(eye, ToWorld(origin, angles[0], angles[1], angles[2], ChaseMiddle(t))), ViewUp(pparams->cl_viewangles[0], pparams->cl_viewangles[1]));
+	else // from the seat, or no room behind
 		eye = ToWorld(origin, angles[0], angles[1], angles[2], EyeOf(e, t, s_s.type, s_s.seat, yaw, pitch));
 	pparams->vieworg[0] = eye.x;
 	pparams->vieworg[1] = eye.y;
 	pparams->vieworg[2] = eye.z;
 	for (int i = 0; i < 3; i++)
 		pparams->viewangles[i] = pparams->cl_viewangles[i];
+	if (Value(s_cvDebug, 0) >= 3) // a test's: what his crosshair is on and what the gun is on, five times a second
+	{
+		static float next;
+		const float now = gEngfuncs.GetClientTime();
+		if (now >= next || next > now + 1)
+		{
+			next = now + 0.2f;
+			const float p = pparams->cl_viewangles[0] * RAD, y = pparams->cl_viewangles[1] * RAD;
+			const V3 at = TraceThings(eye, Add(eye, Make(cosf(p) * cosf(y) * 8192, cosf(p) * sinf(y) * 8192, -sinf(p) * 8192)));
+			gEngfuncs.Con_Printf("h9 aim: seat %d chase %d eye %.1f %.1f %.1f cross %.1f %.1f %.1f gun %d %.1f %.1f %.1f limit %d view %.2f %.2f\n", s_s.seat, ChaseOn(t) ? 1 : 0, eye.x, eye.y, eye.z, at.x, at.y, at.z, s_bAimShown ? 1 : 0,
+				s_aimShown[0], s_aimShown[1], s_aimShown[2], s_bAtLimit ? 1 : 0, pparams->cl_viewangles[0], pparams->cl_viewangles[1]);
+		}
+	}
 	gEngfuncs.V_ApplyShake(pparams->vieworg, pparams->viewangles, 1.0f); // the cannon's and the blasts' shake
 }
 
@@ -1284,6 +1389,12 @@ bool H9Veh_TakesSlot(int slot)
 
 bool H9Veh_KeyInput(bool down, int keynum, const char* binding)
 {
+	if (s_bInited && !H9Veh_InSeat() && binding && 0 == strcmp(binding, "+reload") && TowerSeat() && !gEngfuncs.Con_IsVisible())
+	{
+		if (down)
+			CmdCamera();
+		return true;
+	}
 	if (!H9Veh_InSeat() || gEngfuncs.Con_IsVisible() || !binding)
 		return false;
 	if (0 == strcmp(binding, "firemode"))
@@ -1341,6 +1452,7 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 		H9VehCrew_NoteVehicle(ent, false); // an MG Tower: the man at its gun
 		return; // a building, a wreck: no engine
 	}
+	H9StPlates_NoteVehicle(ent);
 	// where it is drawn: his own vehicle where he predicts it, another's between its packets (the studio renderer reads the
 	// entity's origin and its state's angles)
 	V3 origin;
@@ -1352,10 +1464,23 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 		ent->origin[i] = i == 0 ? origin.x : (i == 1 ? origin.y : origin.z);
 		ent->angles[i] = ent->curstate.angles[i] = angles[i];
 	}
+	const int bare = TypeOf(type).drive == DRIVE_TRACKED ? ent->curstate.body & 3 : 0; // its tracks shot off: it sits lower on that side
+	if (bare)
+	{
+		ent->origin[2] -= bare == 3 ? 3.5f : 1.75f;
+		ent->angles[2] += bare == 3 ? 0.0f : (bare == 1 ? -1.6f : 1.6f);
+		ent->curstate.angles[2] = ent->angles[2];
+	}
 	H9VehCrew_NoteVehicle(ent, TypeOf(type).crewBody);
 	{
 		const float now = gEngfuncs.GetClientTime();
-		LayMarks(SlotOf(ent->index, now), TypeOf(type), origin, angles); // the tracks' and tyres' marks (cl_h9_veh_marks)
+		LayMarks(SlotOf(ent->index, now), TypeOf(type), origin, angles, bare); // the tracks' and tyres' marks (cl_h9_veh_marks)
+	}
+	if (TypeOf(type).drive == DRIVE_AIR) // its exhaust, its damage, its voices
+	{
+		const float at[3] = {origin.x, origin.y, origin.z};
+		H9HeliFx_Note(ent, type == TYPE_GUNSHIP, at, angles, s_s.seat >= 0 && s_s.ent == ent->index, TypeOf(type).sndIdle);
+		return;
 	}
 	if (Value(s_cvFx, 1) == 0)
 		return;
@@ -1414,6 +1539,8 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname)
 		for (int k = 0; k < 2; k++)
 		{
 			const int i = fx->backwards ? k : 2 + k; // reversing, the front ones are the last over the ground
+			if (bare & (1 << k))
+				continue;
 			const V3 p = ToWorld(origin, ent->angles[0], ent->angles[1], ent->angles[2], Make(along[i], across[i], 0));
 			const float at[3] = {p.x, p.y, p.z};
 			H9VehDust_Wheel(fx->wheel[k], at, back, speed, turn, t.drive == DRIVE_TRACKED, (float)t.mass, s_s.seat >= 0 && s_s.ent == ent->index);
@@ -1492,6 +1619,22 @@ int H9Veh_SeatOf(int vehicle)
 bool H9Veh_LooksFrom(int vehicle, int seat)
 {
 	return H9Veh_InSeat() && s_s.ent == vehicle && s_s.seat == seat && !ChaseOn(HisType());
+}
+
+bool H9Veh_ChinGun(const struct cl_entity_s* ent, const char* modelname, float between, float* yaw, float* pitch)
+{
+	const Swivel* w = ent && modelname && 0 == strcmp(modelname, TypeOf(TYPE_GUNSHIP).model) ? SwivelOf(TYPE_GUNSHIP, 1) : nullptr;
+	if (!w)
+		return false;
+	Turret a = SwivelOn(ent, *w);
+	if (s_s.ent != ent->index || s_s.seat != w->seat) // (his own is worked out every frame)
+	{
+		const Turret b = SwivelRead(*w, ent->latched.prevblending[0], ent->latched.prevblending[1]);
+		between = Clamp(between, 0, 1);
+		a.yaw = b.yaw + (a.yaw - b.yaw) * between, a.pitch = b.pitch + (a.pitch - b.pitch) * between;
+	}
+	*yaw = a.yaw, *pitch = a.pitch;
+	return true;
 }
 
 bool H9Veh_Controller(const struct cl_entity_s* ent, int index, float* degrees)

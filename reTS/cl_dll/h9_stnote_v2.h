@@ -355,6 +355,17 @@ struct V2
 	int HistoryHeight(int rows) const { return (int)(ui.S(34) + rows * ui.S(52) + ui.S(30)); }
 
 	// The Strategy window's NOTICES button on its bottom line, and the history over its body while open. Returns the button's rect.
+	// The width that button takes from the line's right end, for the text beside it.
+	float TabletW(const Feed& f, int lineH) const
+	{
+		char count[12] = "";
+		if (f.unseen > 0)
+			snprintf(count, sizeof(count), "%d", f.unseen > 99 ? 99 : f.unseen);
+		const float h = fminf((float)lineH - 4, ui.S(26));
+		const float cw = count[0] ? (float)ui.TextW(count, cmdui::F_MONO, 15) + ui.S(12) : 0;
+		return fmaxf(h, (float)ui.TextW("N", cmdui::F_MONO, 15) + ui.S(12)) + ui.S(8) + (float)ui.TextW("NOTICES", cmdui::F_DISPLAY, 12, 1.2f) + ui.S(24)
+			+ (cw > 0 ? cw + ui.S(6) : 0);
+	}
 	Rect Tablet(const Feed& f, const Rect& body, const Rect& line, bool open, int& first, float now)
 	{
 		char count[12] = "";
@@ -453,7 +464,7 @@ struct V2
 		if (s.flags & S_NO_BARRACKS)
 			alert("NO BARRACKS: NOBODY RESPAWNS", cmdui::BAD);
 		else if (s.flags & S_NO_CREDITS)
-			alert("NO CREDITS: NOBODY RESPAWNS", cmdui::BAD);
+			alert(s.flags & S_NO_SUPPLIES ? "NO SUPPLIES: NOBODY RESPAWNS" : "NO CREDITS: NOBODY RESPAWNS", cmdui::BAD);
 		if (s.holdUs >= 0)
 			snprintf(v, sizeof(v), "TOTAL VICTORY IN %d:%02d", s.holdUs / 60, s.holdUs % 60), alert(v, cmdui::GOOD);
 		if (s.holdThem >= 0)

@@ -527,6 +527,19 @@ static void TestReplanAndGunner()
 	Expect(SightReach(0, 9000) && SightReach(2000, 2000) && !SightReach(2000, 2001), "haze: no farther than a player sees; 0 no limit");
 	Expect(SightBlur(0, 9000) == 1 && SightBlur(2000, 1200) == 1 && fabsf(SightBlur(2000, 1600) - 1.5f) < 0.001f && SightBlur(2000, 2000) == 2, "haze: slower and wilder from 60 percent of the sight, twice at its end");
 	Expect(!GunnerFires(0, GUN_SETTLE * 1.5f, false, 2000, 2) && GunnerFires(0, GUN_SETTLE * 2, false, 2000, 2), "haze: he takes twice as long at the limit");
+	// its own side in the way (the soldier at the gun, h9_veh_aigunner)
+	const V3 gun = Make(0, 0, 100), foe = Make(1000, 0, 36);
+	Expect(FriendInLine(gun, foe, Make(600, 20, 60)), "a man of its own in the line: it holds its fire");
+	Expect(FriendInLine(gun, foe, Make(960, 0, 36)), "also when he stands right before the enemy");
+	Expect(!FriendInLine(gun, foe, Make(600, 120, 60)), "well beside the line: it fires");
+	Expect(!FriendInLine(gun, foe, Make(1100, 0, 36)) && !FriendInLine(gun, foe, Make(-200, 0, 60)), "behind the enemy or behind the gun: it fires");
+	Expect(!FriendInLine(gun, foe, Make(30, 0, 40)), "beside the hull, under the barrel: it fires");
+	Expect(!FriendInLine(gun, gun, Make(0, 0, 100)), "no line, nobody in it");
+	Expect(FriendInBlast(foe, Make(1100, 100, 36), 200) && !FriendInBlast(foe, Make(1300, 0, 36), 200), "the cannon spares a man near the target");
+	const int tank = GunSeat(TypeOf(TYPE_TANK)), buggy = GunSeat(TypeOf(TYPE_BUGGY)), apc = GunSeat(TypeOf(TYPE_APC)), arty = GunSeat(TypeOf(TYPE_ARTY));
+	Expect(tank == 1 && buggy == 1 && apc == 1 && arty == 1, "the turret's gun is the second seat of the tank, the buggy, the APC and the artillery");
+	Expect(GunSeat(TypeOf(TYPE_HELI)) == -1, "a helicopter has no turret");
+	Expect(TurretSeat(TypeOf(TYPE_TANK), 1u | 1u << tank) == tank && TurretSeat(TypeOf(TYPE_TANK), 1u) == 0, "with a man at the gun the tank's driver does not lay it");
 	const float lift = GunnerLift(4500, 4500, 200);
 	Expect(lift > 0.5f && lift < 2.0f, "the cannon's shell needs a small lift at its range (a quarter of gravity)");
 	Expect(GunnerLift(0, 4500, 200) == 0 && GunnerLift(1000, 0, 200) == 0, "no lift for nothing");

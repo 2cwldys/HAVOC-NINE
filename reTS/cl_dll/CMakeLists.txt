@@ -182,6 +182,7 @@ target_sources(client PRIVATE
 	geiger.cpp
 	h9_weather.cpp
 	h9_vehdust.cpp
+	h9_helifx.cpp
 	h9_vehflash.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
@@ -210,6 +211,7 @@ target_sources(client PRIVATE
 	h9_strategy_hud.cpp
 	h9_commander_view.cpp
 	h9_stfx.cpp
+	h9_stplates.cpp
 	h9_vehcrew.cpp
 	h9_parachute_view.cpp
 	h9_vehicle_view.cpp
@@ -427,6 +429,8 @@ target_sources(client PRIVATE
 	h9_weather.h
 	h9_vehdust.h
 	h9_vehdust_calc.h
+	h9_helifx.h
+	h9_helifx_calc.h
 	h9_vehflash.h
 	h9_vehflash_calc.h
 	h9_screencopy.h
@@ -515,6 +519,8 @@ target_sources(client PRIVATE
 	h9_implantfx.h
 	h9_implantfx_calc.h
 	h9_medpack_fx.h
+	h9_stplates.h
+	h9_stplates_v2.h
 	h9_medpack_calc.h
 	h9_rage.h
 	h9_rage_calc.h
@@ -673,6 +679,10 @@ set_target_properties(render_sttab_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_radar_v2 EXCLUDE_FROM_ALL tests/render_radar_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_radar_v2.h h9_strategy_draw.h h9_strategy_calc.h)
 target_include_directories(render_radar_v2 PRIVATE . ../dlls)
 set_target_properties(render_radar_v2 PROPERTIES CXX_STANDARD 17)
+# Strategy's name plates and the commander's star (h9_stplates_v2.h): render_stplates <fonts folder> <out folder> [backdrop.ppm] [W H]
+add_executable(render_stplates EXCLUDE_FROM_ALL tests/render_stplates.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stplates_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_stplates PRIVATE . ../dlls)
+set_target_properties(render_stplates PROPERTIES CXX_STANDARD 17)
 # Strategy's in-fight clusters and weapon bar (h9_sthud_v2.h): render_sthud_v2 <fonts folder> <out folder> [backdrop.ppm] [W H]
 add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_sthud_v2 PRIVATE . ../dlls)

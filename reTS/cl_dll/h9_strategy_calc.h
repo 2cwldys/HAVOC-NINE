@@ -20,8 +20,8 @@
 //               2 a frame, 4 an enemy building this side has seen. On join and on each change; the side's own and the enemy's known ones.
 //   7 UNITS     byte parts (1 the first part of a new set, 2 the last), short anchor x, short anchor y, byte n,
 //               n x { byte player (1-128; 0 not a player), byte kind | side << 3 | age << 4, char dx / 64, char dy / 64, byte yaw / 1.40625 }
-//               the side's own players, vehicles and truck, and the enemies it has spotted, round the anchor (the player's place when it was
-//               sent), at st_radar_rate. kind: UNIT_*. age: whole seconds since a spotted enemy was last seen (0-15). A set takes the place
+//               the side's own players, vehicles and truck, the enemies it has spotted and, to a game that says _h9st 12, the mutants and
+//               the AI soldiers not of its side, round the anchor (the player's place when it was sent), at st_radar_rate. kind: UNIT_*. age: whole seconds since a spotted one was last seen (0-15). A set takes the place
 //               of the last one when its last part comes; a lost part leaves the last set up.
 //   8 MARKS     byte n, n x { byte id, byte kind (MARK_*), short x, short y, short z }   the commander's marks and the player's own order
 //               (a kind this client does not know is read as a move mark)
@@ -57,6 +57,7 @@ enum
 	OP_MARKS,
 	OP_NAMES,
 	OP_MAST, // short: how far a Radar Mast sees, units (0 none)
+	OP_COND = 14, // byte n, n x { short handle, byte percent built or of its health, byte state COND_* }: the side's own (11 to 13: h9_supply_calc.h)
 };
 enum
 {
@@ -64,7 +65,16 @@ enum
 	FLAG_RADAR = 2,
 	FLAG_MARKERS = 4,
 	FLAG_QUIETCHAT = 8, // the host wants no ping for chat (st_chat_sound 0)
+	FLAG_NOSTAR = 16,   // the host wants no star over the commander (st_cmd_star 0)
 };
+enum
+{
+	COND_FRAME = 0,
+	COND_DONE,
+	COND_RAZING,
+	COND_WRECK
+};
+const int UNIT_TYPE = 200; // a vehicle's player byte: this and its type (st_api.inc ST_VEH_*); 0 from an older server
 enum
 {
 	UNIT_MATE = 0,  // a player of the side
@@ -73,7 +83,14 @@ enum
 	UNIT_TRUCK,     // a command truck
 	UNIT_COMMANDER, // the side's commander
 	UNIT_AI,        // an AI soldier of the side (M5)
+	UNIT_MUTANT,    // a mutant one of the side or its Radar Mast sees (sent to a game whose _h9st is 12)
+	UNIT_FOEAI,     // an AI soldier of another side, or a zone's own of none (player 255 on the wire, side 0 here); the same
 };
+// Whether a unit is not of the player's side: seen, held for the host's while and faded out by its age.
+inline bool UnitSpotted(int kind)
+{
+	return kind == UNIT_ENEMY || kind == UNIT_MUTANT || kind == UNIT_FOEAI;
+}
 enum
 {
 	MARK_ATTACK = 1, // the commander's attack mark
@@ -164,12 +181,15 @@ struct Building
 {
 	int handle, kind, side, flags;
 	float x, y;
+	int told;           // OP_COND came for it: percent and state are known
+	int percent, state; // COND_*
 };
 
 struct Unit
 {
 	int player, kind, side, age;
 	float x, y, yaw;
+	int type; // a vehicle's ST_VEH_*, 0 not known
 };
 
 struct Mark
@@ -265,7 +285,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 		Clear(m);
 		m.msgs = msgs;
 		m.bad = bad;
-		m.flags = flags & 15;
+		m.flags = flags & 31;
 		m.on = (flags & FLAG_ON) != 0;
 		m.side = side <= 2 ? side : 0;
 		m.hold = hold > 0 && hold <= 60 ? hold : 5;
@@ -360,6 +380,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 				if (m.nBuildings >= MAX_BUILDINGS)
 					continue;
 				b = &m.buildings[m.nBuildings++];
+				b->told = b->percent = b->state = 0;
 			}
 			b->handle = handle;
 			b->kind = kind;
@@ -396,12 +417,19 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 				continue;
 			Unit& u = m.next[m.nNext++];
 			u.player = player;
-			u.kind = (bits & 7) <= UNIT_AI ? bits & 7 : UNIT_MATE;
+			u.kind = bits & 7;
 			u.side = (bits & 8) ? 2 : 1;
+			if (u.kind == UNIT_MUTANT || (u.kind == UNIT_FOEAI && player == 255))
+				u.side = 0;
+			if (u.kind == UNIT_MUTANT || u.kind == UNIT_FOEAI)
+				u.player = 0;
 			u.age = (bits >> 4) & 15;
 			u.x = ax + dx * UNIT_STEP;
 			u.y = ay + dy * UNIT_STEP;
 			u.yaw = yaw * YAW_STEP;
+			u.type = 0;
+			if (u.kind == UNIT_VEHICLE && player > UNIT_TYPE)
+				u.type = player - UNIT_TYPE, u.player = 0;
 		}
 		if ((parts & 2) && !r.bad)
 		{
@@ -409,6 +437,18 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			m.nUnits = m.nNext;
 			m.unitsAt = now;
 			m.building = false;
+		}
+		break;
+	}
+	case OP_COND:
+	{
+		const int n = r.Byte();
+		for (int i = 0; i < n && !r.bad; i++)
+		{
+			const int handle = r.Short(), percent = r.Byte(), state = r.Byte();
+			Building* b = r.bad ? nullptr : FindBuilding(m, handle);
+			if (b)
+				b->told = 1, b->percent = percent > 100 ? 100 : percent, b->state = state;
 		}
 		break;
 	}
@@ -754,11 +794,11 @@ inline float SetAlpha(float since)
 	return ClampF((UNIT_LIFE - since) / UNIT_FADE, 0.0f, 1.0f);
 }
 
-// The alpha a unit is drawn with: its set's, and for a spotted enemy his age's too (the age grows between sets by the set's own age).
+// The alpha a unit is drawn with: its set's, and for a spotted one (UnitSpotted) its age's too (the age grows between sets by the set's own age).
 inline float UnitAlpha(const Unit& u, float since, int hold)
 {
 	float a = SetAlpha(since);
-	if (u.kind == UNIT_ENEMY)
+	if (UnitSpotted(u.kind))
 		a *= SpotAlpha(u.age + (since > 0.0f ? since : 0.0f), (float)hold);
 	return a;
 }

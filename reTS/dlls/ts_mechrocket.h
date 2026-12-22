@@ -30,4 +30,13 @@ bool TSMechRocketNoDrop();
 // from vecDir and sounds on a channel of its own, so that the launch sounds of one salvo overlap and none cuts the last.
 void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector &vecDir, int iPitch, bool bFollow);
 
+// Strategy's light rocket launcher (h9_rocket_light 1: this library has it; docs\STRATEGY.txt 8.23): the same weapon with one rocket loaded, one
+// a pull and st_rocket_light_spare more, a slow reload, its own damage, never dropped and with no lock. The server command
+// "h9_rocket_light <player> <0|1>" gives or fills it (1) or takes it (0); it is gone when he dies. The launcher's row is one for the whole
+// server, so it is set to the numbers of the player whose turn it is (TSLightRocket_Turn), and his client is told them as its row.
+void TSLightRocket_Init();
+void TSLightRocket_NewMap();
+bool TSLightRocket_Has(CBasePlayer *pPlayer);
+void TSLightRocket_Turn(CBasePlayer *pPlayer); // before anything of his runs: PlayerPreThink, ClientCommand
+
 #endif // TS_MECHROCKET_H

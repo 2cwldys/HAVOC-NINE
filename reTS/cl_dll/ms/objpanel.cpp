@@ -3,6 +3,7 @@
 // H9's art and in its fonts (vgui_H9Panel.h), in the colours of Apollo RP's HUD panels (h9_arphud.cpp).
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "vgui_TeamFortressViewport.h"
@@ -642,6 +643,8 @@ void MSObjPanel_Init()
 
 void MSObjPanel_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

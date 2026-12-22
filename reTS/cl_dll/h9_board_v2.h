@@ -316,7 +316,7 @@ struct Painter
 		else if (r.killer)
 			ui.Rect(x, y, w, h - 1, cmdui::BAD, 90);
 		else
-			ui.Rect(x, y, w, h - 1, cmdui::SURFACE, odd ? 110 : 190);
+			ui.Rect(x, y, w, h - 1, cmdui::SURFACE, ui.Ground(odd ? 110 : 190));
 		if (r.slot && r.slot == m.hover && !r.me)
 			ui.Rect(x, y, w, h - 1, cmdui::ORANGE, 60);
 		// the picture and its sign

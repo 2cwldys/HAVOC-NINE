@@ -4,6 +4,7 @@
 // sprites, additive, green), the lights, and the flash, number and bar drawn over the view.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "const.h"
 #include "entity_state.h"
@@ -183,6 +184,9 @@ void H9Medpack_ViewBody(cl_entity_t* ent, model_t* model, void* studioHeader)
 
 void H9Medpack_VidInit()
 {
+	s_glow = s_beam = 0;
+	if (H9VidInit_Resize())
+		return;
 	s_channels.Clear();
 	s_status = Status(); // a new map: nothing heard yet
 	s_flashAt = s_numberAt = -100.0f;

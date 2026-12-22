@@ -193,8 +193,7 @@ void CH9Vehicle::AirMen()
 		const int what = h9heli::Touches(s, b, W(pEntity->pev->absmin + Vector(pEntity->pev->size.x / 2, pEntity->pev->size.y / 2, 0)), pEntity->pev->size.z);
 		if (!what || (what == 1 && speed < 40))
 			continue;
-		const bool friendly = pEntity->IsPlayer() && pev->team && pEntity->pev->team == pev->team && friendlyfire.value == 0;
-		const float damage = friendly ? 0 : (what == 2 ? 200.0f * b.rotor : CrushDamage(speed, T().mass));
+		const float damage = FriendlyMan(pEntity) ? 0 : (what == 2 ? 200.0f * b.rotor : CrushDamage(speed, T().mass));
 		int slot = -1, oldest = 0; // once per H9VEH_CRUSH_GAP a man
 		for (int i = 0; i < 8; i++)
 		{

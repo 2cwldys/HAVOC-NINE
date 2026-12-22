@@ -4,6 +4,7 @@
 // they do for the inventory window.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "keydefs.h"
@@ -569,6 +570,8 @@ void H9Faction_Init()
 
 void H9Faction_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

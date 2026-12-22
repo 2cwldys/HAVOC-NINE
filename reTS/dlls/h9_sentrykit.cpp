@@ -1,6 +1,6 @@
 /***
  *
- *	HAVOC 9: Strategy's sentry kit in the hands (weapon 50, TSW_SENTRYKIT; docs\STRATEGY.txt 5.1).
+ *	HAVOC 9: Strategy's sentry kit and satchel in the hands (weapons 50 and 51; docs\STRATEGY.txt 5.1, 8.23).
  *
  *	The plugin st_sentry owns every rule of the kits (who carries them, how many, what a turret costs, where it may stand) and
  *	st_build shows the ghost and places the turret. This file only puts the kits in a player's arsenal: the weapon is his while he has
@@ -8,8 +8,15 @@
  *	  h9_sentrykit_set <slot> <count>        he has count kits: the weapon is given, counted or (0) taken away
  *	  h9_sentrykit_set <slot> <count> select    and takes it in his hands
  *	  h9_sentrykit_set <slot> <count> place     he has just placed one and count are left: the view model lowers the turret to the ground,
- *	                                        then draws the next one, or the weapon he held before when none is left
- *	Nothing on a map that is not a Strategy map (TS_StrategyToolsHere), nor for a dead player.
+ *	                                        then he has the weapon he held before; a kit that is left stays in the weapon bar
+ *	The satchel in the hand (weapon 51, TSW_SATCHEL; docs\STRATEGY.txt 8.23) is the same thing for the plugin st_antiveh:
+ *	  h9_satchel_set <slot> <count> [select|place|fire|-] [<out>]     place: he has just stuck or thrown one, then the next one is drawn, or
+ *	                                                        he has the weapon he held before when none is left; fire: the detonator's click;
+ *	                                                        out: how many of his lie there, armed: with none on him the detonator stays in
+ *	                                                        his hand until none is out (0, or not said: the weapon goes with the last one)
+ *	and exists while its three models are on disk (the cvar h9_satchel, set at each map).
+ *	Nothing on a map that is not a Strategy map (TS_StrategyToolsHere), nor for a dead player. A bot is given none: it places nothing
+ *	with its hands.
  *
  *	ASCII only.
  *
@@ -25,23 +32,43 @@
 #include <stdlib.h>
 #include <string.h>
 
-// When the placing sequence of each player's view model ends (server time); 0: none runs.
-static float s_placeEnds[MAX_PLAYERS + 1];
-
-// The kit leaves his hands: the weapon he held before, or his best one.
-static void PutAway(CTSGun* gun)
+// What the two counted things in the hands have different
+struct HandKit
 {
-	const int last = gun->m_lastType;
-	if (last > TSW_MELEE && last < TSW_COUNT && last != TSW_SENTRYKIT && gun->m_items[last].owned)
-		gun->SelectWeapon(last);
-	else
-		gun->GetBetterWeapon(TSW_SENTRYKIT);
+	int weapon, most, seqDraw, seqPlace;
+	float drawTime, placeTime;
+};
+static const HandKit kSentry = {TSW_SENTRYKIT, TS_SENTRYKIT_MOST, TS_SENTRYKIT_SEQ_DRAW, TS_SENTRYKIT_SEQ_PLACE, TS_SENTRYKIT_DRAW_TIME, TS_SENTRYKIT_PLACE_TIME};
+static const HandKit kSatchel = {TSW_SATCHEL, TS_SATCHEL_MOST, TS_SATCHEL_SEQ_DRAW, TS_SATCHEL_SEQ_PLACE, TS_SATCHEL_DRAW_TIME, TS_SATCHEL_PLACE_TIME};
+
+// When the placing sequence of each player's view model ends (server time) and whose it is; 0: none runs.
+static float s_placeEnds[MAX_PLAYERS + 1];
+static const HandKit* s_placeKit[MAX_PLAYERS + 1];
+static bool s_bSatchel; // its models are here
+static int s_out[MAX_PLAYERS + 1]; // his satchels that lie out there, armed
+
+static void PlaySeq(CTSGun* gun, int seq, float idle)
+{
+	gun->m_ForceSendAnimations = true;
+	gun->SendWeaponAnim(seq, gun->pev->body);
+	gun->m_ForceSendAnimations = false;
+	gun->m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + idle;
 }
 
-static void SetCount(CTSGun* gun, int count)
+// The kit leaves his hands: the weapon he held before (bare hands too), or his best one.
+static void PutAway(CTSGun* gun, int kit)
 {
-	TSItem& it = gun->m_items[TSW_SENTRYKIT];
-	const bool held = gun->m_weaponType == TSW_SENTRYKIT;
+	const int last = gun->m_lastType;
+	if (last == TSW_MELEE || (last > TSW_MELEE && last < TSW_COUNT && last != kit && gun->m_items[last].owned))
+		gun->SelectWeapon(last);
+	else
+		gun->GetBetterWeapon(kit);
+}
+
+static void SetCount(CTSGun* gun, int kit, int count)
+{
+	TSItem& it = gun->m_items[kit];
+	const bool held = gun->m_weaponType == kit;
 	if ((held ? gun->m_iClip : it.clip) == count && it.owned)
 		return;
 	it.clip = count;
@@ -50,8 +77,11 @@ static void SetCount(CTSGun* gun, int count)
 		gun->m_iClip = count;
 		gun->m_iClientWeaponType = -1; // the next UpdateClientData sends WeaponInfo with the new count
 	}
-	gun->m_iClientWStatus[TSW_SENTRYKIT] = 0; // and the weapon bar's WStatus
+	gun->m_iClientWStatus[kit] = 0; // and the weapon bar's WStatus
 }
+
+// A placing sequence runs. A map change turns the clock back: a time far ahead is an old one.
+static bool Placing(int slot) { return s_placeEnds[slot] > gpGlobals->time && s_placeEnds[slot] < gpGlobals->time + 5.0f; }
 
 bool H9SentryKit_Think(CTSGun* gun)
 {
@@ -59,24 +89,28 @@ bool H9SentryKit_Think(CTSGun* gun)
 	const int slot = player ? player->entindex() : 0;
 	if (slot < 1 || slot > MAX_PLAYERS || s_placeEnds[slot] == 0.0f)
 		return false;
-	// a map change turns the clock back: a time far ahead is an old one
-	if (s_placeEnds[slot] > gpGlobals->time && s_placeEnds[slot] < gpGlobals->time + 5.0f)
+	if (Placing(slot))
 		return true;
 	s_placeEnds[slot] = 0.0f;
-	if (gun->m_iClip <= 0)
+	const HandKit& kit = *s_placeKit[slot];
+	if (gun->m_weaponType != kit.weapon)
+		return false; // he took the other one meanwhile
+	const bool alone = gun->m_iClip <= 0;
+	if (&kit == &kSentry || (alone && s_out[slot] <= 0))
 	{
-		PutAway(gun);
-		gun->m_items[TSW_SENTRYKIT] = TSItem();
+		PutAway(gun, kit.weapon); // after a turret always, also when a kit is left: it stays in the weapon bar
+		if (alone)
+			gun->m_items[kit.weapon] = TSItem();
 		return true;
 	}
-	gun->m_ForceSendAnimations = true;
-	gun->SendWeaponAnim(TS_SENTRYKIT_SEQ_DRAW, gun->pev->body);
-	gun->m_ForceSendAnimations = false;
-	gun->m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + TS_SENTRYKIT_DRAW_TIME;
+	if (alone)
+		PlaySeq(gun, TS_SATCHEL_SEQ_DRAW_ALONE, TS_SATCHEL_DRAW_ALONE_TIME);
+	else
+		PlaySeq(gun, kit.seqDraw, kit.drawTime);
 	return true;
 }
 
-static void CmdSentryKit()
+static void Set(const HandKit& kit)
 {
 	CBasePlayer* player = CMD_ARGC() > 2 ? (CBasePlayer*)UTIL_PlayerByIndex(atoi(CMD_ARGV(1))) : nullptr;
 	if (player == nullptr || !TS_StrategyToolsHere())
@@ -85,49 +119,113 @@ static void CmdSentryKit()
 	CTSGun* gun = GetPlayerTSGun(player);
 	if (gun == nullptr || slot < 1 || slot > MAX_PLAYERS || !player->IsAlive() || player->IsObserver())
 		return;
+	if ((player->pev->flags & FL_FAKECLIENT) != 0)
+	{
+		gun->DropWeapon((tsweapon_t)kit.weapon, true); // nothing without one
+		return;
+	}
 	int count = atoi(CMD_ARGV(2));
-	count = count < 0 ? 0 : count > TS_SENTRYKIT_MOST ? TS_SENTRYKIT_MOST : count;
+	count = count < 0 ? 0 : count > kit.most ? kit.most : count;
 	const char* what = CMD_ARGC() > 3 ? CMD_ARGV(3) : "";
-	TSItem& it = gun->m_items[TSW_SENTRYKIT];
-	const bool held = gun->m_weaponType == TSW_SENTRYKIT;
+	const bool satchel = &kit == &kSatchel;
+	if (satchel)
+		s_out[slot] = CMD_ARGC() > 4 ? atoi(CMD_ARGV(4)) : 0;
+	TSItem& it = gun->m_items[kit.weapon];
+	const bool held = gun->m_weaponType == kit.weapon, placing = Placing(slot) && s_placeKit[slot] == &kit;
 
 	if (held && 0 == strcmp(what, "place"))
 	{
-		SetCount(gun, count);
-		s_placeEnds[slot] = gpGlobals->time + TS_SENTRYKIT_PLACE_TIME;
-		gun->m_ForceSendAnimations = true;
-		gun->SendWeaponAnim(TS_SENTRYKIT_SEQ_PLACE, gun->pev->body);
-		gun->m_ForceSendAnimations = false;
+		SetCount(gun, kit.weapon, count);
+		s_placeEnds[slot] = gpGlobals->time + kit.placeTime;
+		s_placeKit[slot] = &kit;
 		// longer than the sequence: the step after it is H9SentryKit_Think's, not the idle's of the client's prediction
-		gun->m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + TS_SENTRYKIT_PLACE_TIME + 1.0f;
+		PlaySeq(gun, kit.seqPlace, kit.placeTime + 1.0f);
+		return;
+	}
+	if (held && satchel && !placing && 0 == strcmp(what, "fire"))
+	{
+		PlaySeq(gun, gun->m_iClip > 0 ? TS_SATCHEL_SEQ_FIRE : TS_SATCHEL_SEQ_FIRE_ALONE, TS_SATCHEL_FIRE_TIME);
+		if (gun->m_iClip <= 0)
+		{
+			s_placeEnds[slot] = gpGlobals->time + TS_SATCHEL_FIRE_TIME; // the thumb comes up again before it is put away
+			s_placeKit[slot] = &kit;
+		}
+		return;
+	}
+	if (count <= 0 && satchel && it.owned && s_out[slot] > 0)
+	{
+		SetCount(gun, kit.weapon, 0); // the detonator
 		return;
 	}
 	if (count <= 0)
 	{
-		if (!it.owned || (held && s_placeEnds[slot] > gpGlobals->time && s_placeEnds[slot] < gpGlobals->time + 5.0f))
-			return; // the last turret is still being lowered: H9SentryKit_Think takes the weapon when it stands
-		s_placeEnds[slot] = 0.0f;
+		if (!it.owned || (held && placing))
+			return; // the last one is still being placed: H9SentryKit_Think takes the weapon when it stands
+		if (placing)
+			s_placeEnds[slot] = 0.0f;
 		if (held)
-			PutAway(gun);
+			PutAway(gun, kit.weapon);
 		it = TSItem();
 		return;
 	}
 	if (!it.owned)
 	{
-		s_placeEnds[slot] = 0.0f;
-		if (!gun->TakeWeapon(TSW_SENTRYKIT))
+		if (placing)
+			s_placeEnds[slot] = 0.0f;
+		if (!gun->TakeWeapon((tsweapon_t)kit.weapon))
 			return;
 	}
-	SetCount(gun, count);
-	if (0 == strcmp(what, "select") && gun->m_weaponType != TSW_SENTRYKIT)
+	SetCount(gun, kit.weapon, count);
+	if (0 != strcmp(what, "select"))
+		return;
+	if (gun->m_weaponType == kit.weapon)
+	{
+		if (placing)
+		{
+			// asked for the next one while the last is still being lowered: it is drawn, the hands keep it
+			s_placeEnds[slot] = 0.0f;
+			PlaySeq(gun, kit.seqDraw, kit.drawTime);
+		}
+	}
+	else
 	{
 		s_placeEnds[slot] = 0.0f;
-		gun->SelectWeapon(TSW_SENTRYKIT);
+		gun->SelectWeapon(kit.weapon);
 	}
+}
+
+static void CmdSentryKit() { Set(kSentry); }
+static void CmdSatchel()
+{
+	if (s_bSatchel)
+		Set(kSatchel);
+}
+
+// From PrecacheAllTSWeapons, before the models are precached: without all three of its own the satchel's row wears the construction kit's
+void H9Satchel_ResolveAssets(bool strategy)
+{
+	static const char* const models[3] = {"models/h9/v_satchel.mdl", "models/h9/p_satchel.mdl", "models/h9/w_satchel.mdl"};
+	s_bSatchel = strategy;
+	for (const char* model : models)
+	{
+		int length = 0;
+		byte* file = strategy ? g_engfuncs.pfnLoadFileForMe((char*)model, &length) : nullptr;
+		if (file != nullptr)
+			g_engfuncs.pfnFreeFile(file);
+		if (file == nullptr || length < 1)
+			s_bSatchel = false;
+	}
+	s_weapon_info* row = (s_weapon_info*)get_weapon_info(TSW_SATCHEL);
+	const s_weapon_info* kit = get_weapon_info(TSW_BUILDKIT);
+	row->pszViewModel = s_bSatchel ? models[0] : kit->pszViewModel;
+	row->pszPlayerModel = s_bSatchel ? models[1] : kit->pszPlayerModel;
+	row->pszWorldModel = s_bSatchel ? models[2] : kit->pszWorldModel;
+	CVAR_SET_FLOAT("h9_satchel", s_bSatchel ? 1.0f : 0.0f);
 }
 
 // Called from GameDLLInit.
 void H9SentryKit_Init()
 {
 	g_engfuncs.pfnAddServerCommand("h9_sentrykit_set", CmdSentryKit);
+	g_engfuncs.pfnAddServerCommand("h9_satchel_set", CmdSatchel);
 }

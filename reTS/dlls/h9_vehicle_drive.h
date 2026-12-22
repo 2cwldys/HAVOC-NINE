@@ -1017,6 +1017,30 @@ inline float GunnerScore(float dist, int kind, bool cannon)
 	return kind == GUN_INFANTRY ? dist * 0.6f : dist;
 }
 
+// One of its own side near the line from the gun `from` to the target `to`: within `round` of it, before the target. The gunner holds his
+// fire, or takes another target. `near`: closer to the gun than this he stands under the barrel, not in the line.
+const float GUN_FRIEND_ROUND = 44.0f, GUN_FRIEND_UNDER = 60.0f;
+inline bool FriendInLine(const V3& from, const V3& to, const V3& man, float round = GUN_FRIEND_ROUND)
+{
+	const float x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
+	const float length = sqrtf(x * x + y * y + z * z);
+	if (length < 1)
+		return false;
+	const float mx = man.x - from.x, my = man.y - from.y, mz = man.z - from.z;
+	const float along = (mx * x + my * y + mz * z) / length;
+	if (along < GUN_FRIEND_UNDER || along > length)
+		return false;
+	const float dx = mx - x / length * along, dy = my - y / length * along, dz = mz - z / length * along;
+	return dx * dx + dy * dy + dz * dz < round * round;
+}
+
+// The same for the cannon's shell: a man of its own side within `radius` of where it lands.
+inline bool FriendInBlast(const V3& at, const V3& man, float radius)
+{
+	const float x = man.x - at.x, y = man.y - at.y, z = man.z - at.z;
+	return x * x + y * y + z * z < radius * radius;
+}
+
 // Whether the AI gunner fires now: laid within its tolerance (the cannon 2.5 degrees, an MG 5) for GUN_SETTLE, and the cannon not at
 // something so near that its own splash would reach it.
 inline bool GunnerFires(float err, float laidFor, bool cannon, float dist, float blur = 1)

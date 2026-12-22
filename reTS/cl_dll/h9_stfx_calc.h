@@ -486,12 +486,13 @@ enum
 	MM_LANCE,
 	MM_CAMERA,
 	MM_PING,
+	MM_SUPPLY, // a supply truck to the building clicked on (MenuSupply)
 	MM_KINDS
 };
 
 inline const char* MenuLabel(int item)
 {
-	static const char* const labels[MM_KINDS] = {"ATTACK", "DEFEND", "MOVE", "RALLY", "ORBITAL LANCE", "CAMERA HERE", "PING"};
+	static const char* const labels[MM_KINDS] = {"ATTACK", "DEFEND", "MOVE", "RALLY", "ORBITAL LANCE", "CAMERA HERE", "PING", "SEND SUPPLIES"};
 	return item >= 0 && item < MM_KINDS ? labels[item] : "";
 }
 
@@ -528,6 +529,7 @@ struct MarkMenu
 {
 	bool open;
 	int px, py;          // where it was clicked (the menu's corner stands there)
+	int place;           // the supply place MM_SUPPLY is for
 	float wx, wy, wz;    // the world's point
 	bool haveZ;          // wz was found (a trace in the world); else the server finds the floor
 	int items[MM_KINDS];
@@ -591,6 +593,19 @@ inline void MenuOpen(MarkMenu& m, int px, int py, float wx, float wy, float wz, 
 		m.y = sy;
 }
 
+// The menu opened on a building that stores supplies: a truck to it (st_supply's st_sup_send). The box moves up when the row needs it.
+inline void MenuSupply(MarkMenu& m, int place, int sy, int sh)
+{
+	if (!m.open || place <= 0 || m.n >= MM_KINDS)
+		return;
+	m.place = place;
+	m.items[m.n] = MM_SUPPLY;
+	m.enabled[m.n] = true;
+	m.note[m.n++][0] = 0;
+	if (m.y + m.H() > sy + sh)
+		m.y = sy + sh - m.H() > sy ? sy + sh - m.H() : sy;
+}
+
 // The row under the cursor: its index in items, -1 for none (the heading, or outside).
 inline int MenuItemAt(const MarkMenu& m, int mx, int my)
 {
@@ -617,6 +632,8 @@ inline void MenuCommand(const MarkMenu& m, int item, char* out, int room)
 		else
 			snprintf(out, room, "st_map_mark %d %d %d", kind, RoundU(m.wx), RoundU(m.wy));
 	}
+	else if (item == MM_SUPPLY)
+		snprintf(out, room, "st_sup_send %d", m.place);
 	else if (item == MM_PING)
 	{
 		if (m.haveZ)

@@ -336,6 +336,16 @@ static void CheckFeed()
 	orphan.Byte(OP_UNITS).Byte(2).Short(0).Short(0).Byte(0);
 	CHECK(!orphan.To(m, 11.0f));
 	CHECK(m.nUnits == 3);
+	// a mutant is of no side and no player's; an AI soldier of the other side; a zone's own (255) of none; all three fade as the seen do
+	Msg u4;
+	u4.Byte(OP_UNITS).Byte(3).Short(0).Short(0).Byte(3);
+	u4.Byte(0).Byte(UNIT_MUTANT | 8 | (4 << 4)).Byte(1).Byte(2).Byte(0);
+	u4.Byte(0).Byte(UNIT_FOEAI | 8).Byte(3).Byte(4).Byte(0);
+	u4.Byte(255).Byte(UNIT_FOEAI).Byte(5).Byte(6).Byte(0);
+	CHECK(u4.To(m, 12.0f) && m.nUnits == 3);
+	CHECK(m.units[0].kind == UNIT_MUTANT && m.units[0].side == 0 && m.units[0].player == 0 && Near(UnitAlpha(m.units[0], 0.5f, 5), 0.5f));
+	CHECK(m.units[1].kind == UNIT_FOEAI && m.units[1].side == 2 && m.units[1].player == 0);
+	CHECK(m.units[2].kind == UNIT_FOEAI && m.units[2].side == 0 && m.units[2].player == 0 && Near(UnitAlpha(m.units[2], 5.0f, 5), 0.0f));
 
 	// marks take the place of the last ones
 	Msg marks;

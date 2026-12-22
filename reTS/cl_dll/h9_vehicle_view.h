@@ -21,6 +21,12 @@ bool H9Veh_SeatTitle(char* out, int cap);
 // From V_CalcRefdef after the normal refdef: his seat's eye (or the chase camera) and his own view angles, the screen's shake kept.
 void H9Veh_ApplyCamera(struct ref_params_s* pparams);
 
+// At an MG Tower's gun the camera is the gun's own: 0 its ring sight, 1 from behind; -1: he is at none (in_camera.cpp CL_IsThirdPerson).
+int H9Veh_TowerView();
+
+// With every command: which line his crosshair is on, the seat's or the camera's behind the vehicle (usercmd_t::impact_position[2]).
+void H9Veh_AimToCmd(struct usercmd_s* cmd);
+
 // He watches somebody who sits in a vehicle: the camera follows the vehicle as it is drawn; first person is that seat's eye and that man's
 // aim. False: his target sits in none.
 bool H9Veh_SpectatorCamera(struct ref_params_s* pparams);
@@ -40,6 +46,10 @@ void H9Veh_NoteEntity(struct cl_entity_s* ent, const char* modelname);
 // From the studio renderer's bone controllers: his own vehicle's turret (when he lays it) and steered wheels (when he drives it) as he
 // sees them this frame, in degrees, in place of the entity's bytes. True when `index` (0 turret, 1 gun, 2 and 3 the wheels) is one of those.
 bool H9Veh_Controller(const struct cl_entity_s* ent, int index, float* degrees);
+
+// The gunship's gun under its nose turns by its bones (chin_yaw, chin_pitch), as its model has no controller left: its aim in degrees,
+// yaw + left, pitch + up; `between` 0..1 from the entity's last state to this one. False: no gunship.
+bool H9Veh_ChinGun(const struct cl_entity_s* ent, const char* modelname, float between, float* yaw, float* pitch);
 
 // He sits in this seat of this vehicle and looks out of his own eyes, not from behind it (h9_vehcrew.cpp does not draw him then).
 bool H9Veh_LooksFrom(int vehicle, int seat);

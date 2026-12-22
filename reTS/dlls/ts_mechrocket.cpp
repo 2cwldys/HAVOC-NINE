@@ -23,6 +23,7 @@
 #include "gamerules.h" // g_pGameRules: who the blast may hurt
 #include "game.h"      // the h9_mechrocket cvars
 #include "ts_mechrocket.h"
+#include "ts_gun.h"
 #include "h9_gore.h"    // H9Gore_Burst
 #include "h9_vehicle.h" // the anti-air lock (H9VehSeek)
 
@@ -34,6 +35,7 @@ extern int gmsgTSServerSetting; // "SrvSett" (TS_gamerulesclass.cpp): a BYTE id 
 static const char *const kViewModel = "models/h9/v_mechrocket.mdl";
 static const char *const kPlayerModel = "models/h9/p_mechrocket.mdl";
 static const char *const kWorldModel = "models/h9/w_mechrocket.mdl";
+static const char *const kLightModels[3] = {"models/h9/v_lightrocket.mdl", "models/h9/p_lightrocket.mdl", "models/h9/w_lightrocket.mdl"};
 static const char *const kRocketModel = "models/h9/mechrocket.mdl"; // optional: the rocket in flight
 static const char *const kRocketModelStock = "models/rpgrocket.mdl";
 static const char *const kRocketModelLast = "models/shrapnel.mdl"; // the weapon precache list has it already
@@ -55,6 +57,7 @@ static bool s_bLaunchSound = false;                 // the launch sound is on di
 static bool s_bChecked = false;
 static char s_szCheckedMap[64] = "";
 static bool s_bModelsOnDisk = false;
+static bool s_bLightModels = false; // the light launcher's own, on a Strategy map
 static bool s_bFlashOnDisk = false;
 static bool s_bSmokeOnDisk = false;
 static bool s_bBoomOnDisk = false;
@@ -81,7 +84,9 @@ void TSMechRocketResolveAssets()
 		strncpy(s_szCheckedMap, STRING(gpGlobals->mapname), sizeof(s_szCheckedMap) - 1);
 		s_szCheckedMap[sizeof(s_szCheckedMap) - 1] = '\0';
 		s_bModelsOnDisk = FileOnDisk(kViewModel) && FileOnDisk(kPlayerModel) && FileOnDisk(kWorldModel);
+		s_bLightModels = TS_StrategyToolsHere() && FileOnDisk(kLightModels[0]) && FileOnDisk(kLightModels[1]) && FileOnDisk(kLightModels[2]);
 		s_bFlashOnDisk = FileOnDisk(kFlashSprite);
+		TSLightRocket_NewMap();
 		s_bSmokeOnDisk = FileOnDisk(kSmokeSprite);
 		s_bBoomOnDisk = FileOnDisk(kBoomSprite);
 		s_bRocketModelOnDisk = FileOnDisk(kRocketModel);
@@ -105,6 +110,10 @@ void TSMechRocketResolveAssets()
 		wi->pszPlayerModel = base->pszPlayerModel;
 		wi->pszWorldModel = base->pszWorldModel;
 	}
+
+	if (s_bLightModels)
+		for (const char *pszModel : kLightModels)
+			PRECACHE_MODEL((char *)pszModel);
 
 	// The muzzle flash is a temporary sprite the client finds by name (cl_dll/ev_ts.cpp), which needs the
 	// server's precache; without the file the client draws the ordinary muzzle sprite.
@@ -151,11 +160,148 @@ static int MechRocketCvarSetting(int id)
 	}
 }
 
+// ---- the light rocket launcher ------------------------------------------------------------------------------------------------
+static bool s_bLight[MAX_PLAYERS + 1]; // who has one
+static int s_nLight = 0;
+static bool s_bRowLight = false;       // the launcher's row carries the light one's numbers now
+static const float kLightRate = 1.0f;
+
+static float StLight(const char *pszName, float flDefault)
+{
+	cvar_t *pCvar = CVAR_GET_POINTER(pszName);
+	return pCvar ? pCvar->value : flDefault;
+}
+
+static int LightSetting(int id)
+{
+	switch (id)
+	{
+	case TS_SETT_MR_CLIP:
+	case TS_SETT_MR_SALVO:  return 1;
+	case TS_SETT_MR_RATE:   return TS_ClampMechRocketSetting(id, MechRocketWhole(kLightRate, 1000.0f));
+	case TS_SETT_MR_RELOAD: return TS_ClampMechRocketSetting(id, MechRocketWhole(StLight("st_rocket_light_reload", 8.0f), 1000.0f));
+	default:                return MechRocketCvarSetting(id);
+	}
+}
+
+static int SettingFor(CBasePlayer *pPlayer, int id) { return TSLightRocket_Has(pPlayer) ? LightSetting(id) : MechRocketCvarSetting(id); }
+
+// The launcher's row as one kind's
+static void PutRow(bool bLight)
+{
+	s_bRowLight = bLight;
+	for (int id = TS_SETT_MR_CLIP; id < TS_SETT_MR_CLIP + TS_SETT_MR_COUNT; id++)
+		TS_ApplyMechRocketSetting(id, bLight ? LightSetting(id) : MechRocketCvarSetting(id));
+	if (s_bLightModels)
+	{
+		s_weapon_info *wi = (s_weapon_info *)get_weapon_info(TSW_MECHROCKET);
+		const s_weapon_info *base = get_weapon_info(TSW_M4);
+		wi->pszViewModel = bLight ? kLightModels[0] : (s_bModelsOnDisk ? kViewModel : base->pszViewModel);
+		wi->pszPlayerModel = bLight ? kLightModels[1] : (s_bModelsOnDisk ? kPlayerModel : base->pszPlayerModel);
+		wi->pszWorldModel = bLight ? kLightModels[2] : (s_bModelsOnDisk ? kWorldModel : base->pszWorldModel);
+	}
+}
+
+bool TSLightRocket_Has(CBasePlayer *pPlayer)
+{
+	const int i = (s_nLight > 0 && pPlayer) ? pPlayer->entindex() : 0;
+	return i >= 1 && i <= MAX_PLAYERS && s_bLight[i];
+}
+
+static void SetLight(CBasePlayer *pPlayer, bool bLight)
+{
+	const int i = pPlayer->entindex();
+	if (i < 1 || i > MAX_PLAYERS || s_bLight[i] == bLight)
+		return;
+	s_bLight[i] = bLight;
+	s_nLight += bLight ? 1 : -1;
+	PutRow(bLight);
+	TSMechRocketTellClient(pPlayer);
+}
+
+void TSLightRocket_NewMap()
+{
+	memset(s_bLight, 0, sizeof(s_bLight));
+	s_nLight = 0;
+	s_bRowLight = false;
+}
+
+void TSLightRocket_Turn(CBasePlayer *pPlayer)
+{
+	if (s_nLight <= 0 && !s_bRowLight)
+		return;
+	if (TSLightRocket_Has(pPlayer))
+	{
+		// dead, somebody else in the slot, or it was taken from him another way: he is any other player again
+		CTSGun *pGun = GetPlayerTSGun(pPlayer);
+		if (!pPlayer->IsAlive() || !pGun || !pGun->m_items[TSW_MECHROCKET].owned)
+			SetLight(pPlayer, false);
+	}
+	const bool bLight = TSLightRocket_Has(pPlayer);
+	if (bLight != s_bRowLight)
+		PutRow(bLight);
+}
+
+static void CmdLightRocket()
+{
+	CBasePlayer *pPlayer = CMD_ARGC() > 2 ? (CBasePlayer *)UTIL_PlayerByIndex(atoi(CMD_ARGV(1))) : NULL;
+	CTSGun *pGun = pPlayer ? GetPlayerTSGun(pPlayer) : NULL;
+	if (!pGun || !TS_StrategyToolsHere() || pPlayer->IsObserver())
+		return;
+	TSLightRocket_Turn(pPlayer);
+	const bool bHas = TSLightRocket_Has(pPlayer);
+	if (atoi(CMD_ARGV(2)) == 0)
+	{
+		if (!bHas)
+			return;
+		const bool bHeld = pGun->m_weaponType == TSW_MECHROCKET;
+		pGun->DropWeapon(TSW_MECHROCKET, false);
+		if (bHeld && pGun->m_weaponType == TSW_MELEE)
+			pGun->Deploy();
+		pGun->m_ammoReserve[TS_CALIBER_MECHROCKET] = 0;
+		SetLight(pPlayer, false);
+		return;
+	}
+	if (!pPlayer->IsAlive() || pPlayer->pev->fuser4 != 0.0f) // a Mech has its own
+		return;
+	pGun->SyncActiveToItem();
+	if (!bHas)
+	{
+		for (int i = 1; i < TSW_COUNT; i++) // the big launcher, or a rifle whose rounds would load the tube: the reserve is by caliber
+			if (pGun->m_items[i].owned && get_weapon_info((tsweapon_t)i)->iCaliber == TS_CALIBER_MECHROCKET)
+			{
+				g_engfuncs.pfnServerPrint("h9_rocket_light: he has the big launcher or a rifle of that caliber\n");
+				return;
+			}
+		SetLight(pPlayer, true);
+		if (!pGun->TakeWeapon(TSW_MECHROCKET))
+		{
+			SetLight(pPlayer, false);
+			g_engfuncs.pfnServerPrint("h9_rocket_light: no room for it\n");
+			return;
+		}
+	}
+	int iSpare = (int)StLight("st_rocket_light_spare", 2.0f);
+	iSpare = iSpare < 0 ? 0 : (iSpare > 20 ? 20 : iSpare);
+	pGun->m_items[TSW_MECHROCKET].clip = 1;
+	if (pGun->m_weaponType == TSW_MECHROCKET)
+		pGun->m_iClip = 1;
+	pGun->m_ammoReserve[TS_CALIBER_MECHROCKET] = iSpare;
+}
+
+void TSLightRocket_Init()
+{
+	g_engfuncs.pfnAddServerCommand("h9_rocket_light", CmdLightRocket);
+}
+
 // The setting last sent to everyone, per id (-1 = none yet).
 static int s_iSettingSent[TS_SETT_MR_COUNT] = {-1, -1, -1, -1, -1};
 
 void TSMechRocketSyncCvars()
 {
+	if (s_bRowLight)
+		PutRow(false);
+	bool bChanged = false;
 	for (int k = 0; k < TS_SETT_MR_COUNT; k++)
 	{
 		const int id = TS_SETT_MR_CLIP + k;
@@ -164,6 +310,7 @@ void TSMechRocketSyncCvars()
 		if (value == s_iSettingSent[k])
 			continue;
 		s_iSettingSent[k] = value;
+		bChanged = true;
 		if (gmsgTSServerSetting != 0)
 		{
 			MESSAGE_BEGIN(MSG_ALL, gmsgTSServerSetting);
@@ -172,6 +319,10 @@ void TSMechRocketSyncCvars()
 			MESSAGE_END();
 		}
 	}
+	for (int i = 1; bChanged && s_nLight > 0 && i <= gpGlobals->maxClients && i <= MAX_PLAYERS; i++)
+		if (s_bLight[i])
+			if (CBasePlayer *pPlayer = (CBasePlayer *)UTIL_PlayerByIndex(i))
+				TSMechRocketTellClient(pPlayer); // his stay the light one's
 }
 
 void TSMechRocketTellClient(CBasePlayer *pPlayer)
@@ -183,7 +334,7 @@ void TSMechRocketTellClient(CBasePlayer *pPlayer)
 		const int id = TS_SETT_MR_CLIP + k;
 		MESSAGE_BEGIN(MSG_ONE, gmsgTSServerSetting, NULL, pPlayer->edict());
 		WRITE_BYTE(id);
-		WRITE_SHORT(MechRocketCvarSetting(id));
+		WRITE_SHORT(SettingFor(pPlayer, id));
 		MESSAGE_END();
 	}
 }
@@ -282,10 +433,17 @@ public:
 			pev->nextthink = gpGlobals->time + 0.03f;
 	}
 
+	void Light(float flDamage)
+	{
+		m_flDamage = flDamage;
+		pev->classname = MAKE_STRING("h9_mechrocket_light"); // the kill feed's name
+	}
+
 private:
 	void Detonate();
 
 	bool m_bDetonated = false;
+	float m_flDamage = -1.0f; // the light launcher's, below 0 the Mech's
 	float m_flDie = 0.0f; // the time it goes off in the air
 	EHANDLE m_hSeek;      // Strategy's anti-air lock: the helicopter it is after
 	EHANDLE m_hStruck;    // it reached it
@@ -463,7 +621,7 @@ void CMechRocket::Detonate()
 
 	if (H9VehShellGib())
 		H9Gore_Burst(vecBlast, 0.0f, 0.0f, m_hTouched);
-	TSExplosion(vecBlast, pev, pevOwner, h9_mechrocket_damage.value, DMG_BLAST | DMG_NEVERGIB, flRadius * 0.25f,
+	TSExplosion(vecBlast, pev, pevOwner, m_flDamage >= 0.0f ? m_flDamage : h9_mechrocket_damage.value, DMG_BLAST | DMG_NEVERGIB, flRadius * 0.25f,
 		flRadius);
 
 	if (bSpare)
@@ -517,7 +675,9 @@ void TSMechRocketLaunch(CBasePlayer *pPlayer, const Vector &vecSrc, const Vector
 		vecStart = tr.vecEndPos - vecDir * 2.0f;
 
 	CMechRocket *pRocket = CMechRocket::Create(pPlayer->pev, vecStart, vecDir);
-	if (pRocket)
+	if (pRocket && TSLightRocket_Has(pPlayer))
+		pRocket->Light(V_max(0.0f, StLight("st_rocket_light_damage", 400.0f)));
+	else if (pRocket)
 		pRocket->SeekAfter(H9VehSeekOf(pPlayer));
 
 	if (!s_bLaunchSound)

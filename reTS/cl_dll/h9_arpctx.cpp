@@ -5,6 +5,7 @@
 // (h9_arpctx_v2.h, client.dll item 253); Roleplay's, and Strategy's with cl_h9_st_ui 0, keep h9_arpctx_ui.h's.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "keydefs.h"
@@ -425,6 +426,8 @@ void H9ArpCtx_Init()
 
 void H9ArpCtx_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

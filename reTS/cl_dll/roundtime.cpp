@@ -21,6 +21,7 @@
 //
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
@@ -45,6 +46,8 @@ bool CHudRoundTime::Init()
 
 bool CHudRoundTime::VidInit()
 {
+	if (H9VidInit_Resize())
+		return true;
 	m_flSeconds = 0;
 	m_flNextTick = 0;
 	m_iMode = 0;

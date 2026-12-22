@@ -9,6 +9,7 @@
 #include "h9_marker_v2.h" // MarkCol, MarkIcon
 #include "h9_stfx_calc.h"
 #include "h9_strategy_calc.h"
+#include "h9_supply_calc.h"
 
 #include <vector>
 
@@ -125,10 +126,22 @@ inline bool ParseNames(const void* buf, int size, Names& n)
 inline const char* BuildingIcon(int kind)
 {
 	// include\st_api.inc's ST_BLD_*
-	static const char* const icon[] = {"build", "barracks", "refinery", "armory", "factory", "lab", "radio", "depot", "heli", "tower", "tower", "gunner", "spawn"};
+	static const char* const icon[] = {"build", "barracks", "refinery", "armory", "factory", "lab", "radio", "depot", "heli", "tower", "tower", "gunner", "spawn", "crates"};
 	return kind >= 1 && kind < (int)(sizeof(icon) / sizeof(icon[0])) ? icon[kind] : icon[0];
 }
-const int BLD_RADAR = 6;
+const int BLD_RADAR = 6, BLD_REFINERY = 2, BLD_SUPPLY = 13;
+inline const char* BuildingName(int kind)
+{
+	// st_build.sma's names, by ST_BLD_*
+	static const char* const name[] = {"Building", "Barracks", "Refinery", "Armory", "Vehicle Factory", "Research Lab", "Radar Mast", "Repair Depot", "Helipad", "MG Tower", "Anti-Air Tower",
+		"Sentry Turret", "Transporter Pad", "Supply Depot"};
+	return kind >= 1 && kind < (int)(sizeof(name) / sizeof(name[0])) ? name[kind] : name[0];
+}
+inline const char* VehicleName(int type)
+{
+	static const char* const name[] = {"Vehicle", "Tank", "APC", "Command Truck", "Buggy", "Artillery", "Helicopter", "Mech Walker", "Gunship", "Supply Truck"};
+	return type >= 1 && type < (int)(sizeof(name) / sizeof(name[0])) ? name[type] : name[0];
+}
 
 // The overview laid in a rectangle of the screen, its texture from (u0, v0) to (u1, v1). False: there is none.
 typedef bool (*Backdrop)(void* user, float x, float y, float w, float h, float u0, float v0, float u1, float v1);
@@ -146,6 +159,60 @@ struct Scene
 	float x = 0, y = 0, yaw = 0;
 	Backdrop backdrop = nullptr;
 	void* user = nullptr;
+	const h9sup::Model* sup = nullptr;             // the side's supplies; null or empty: the mode has none
+	const char* (*playerName)(int slot) = nullptr; // "" or null: not known
+	float mx = -1, my = -1;                        // the cursor, for the tooltip and the list's rows; -1 none
+};
+
+// "Tailings", "home" or "": where a point is, as the notices say it (the nearest zone, the side's own base is home).
+inline const char* WhereName(const Scene& sc, float x, float y)
+{
+	const h9st::Zone* best = nullptr;
+	float d = 0;
+	for (int i = 1; i <= h9st::MAX_ZONES; i++)
+	{
+		const h9st::Zone& z = sc.m->zones[i];
+		const float t = (z.x - x) * (z.x - x) + (z.y - y) * (z.y - y);
+		if (z.have && (!best || t < d))
+			best = &z, d = t;
+	}
+	return !best ? "" : (best->base && best->base == sc.m->side ? "home" : (sc.names ? sc.names->Of(best->letter) : ""));
+}
+inline const h9st::Building* BuildingOf(const h9st::Model& m, int handle)
+{
+	for (int i = 0; i < m.nBuildings; i++)
+		if (m.buildings[i].handle == handle)
+			return &m.buildings[i];
+	return nullptr;
+}
+// "Barracks at Tailings", "Barracks 2 at Tailings" where two would read the same, "Home base".
+inline void PlaceName(const Scene& sc, int place, char* out, size_t cap)
+{
+	const h9st::Building* b = place > 0 ? BuildingOf(*sc.m, place) : nullptr;
+	if (!b)
+	{
+		snprintf(out, cap, "%s", place == 0 ? "Home base" : "Building");
+		return;
+	}
+	const char* where = WhereName(sc, b->x, b->y);
+	int nr = 1;
+	for (int i = 0; sc.sup && i < sc.sup->n; i++)
+	{
+		const h9st::Building* o = BuildingOf(*sc.m, sc.sup->rows[i].place);
+		if (o && o != b && o->kind == b->kind && o->handle < b->handle && 0 == strcmp(WhereName(sc, o->x, o->y), where))
+			nr++;
+	}
+	char num[8] = "";
+	if (nr > 1)
+		snprintf(num, sizeof(num), " %d", nr);
+	snprintf(out, cap, "%s%s%s%s", BuildingName(b->kind), num, where[0] ? " at " : "", where);
+}
+
+struct Tip
+{
+	bool on = false;
+	float x = 0, y = 0; // the icon
+	char title[64] = {}, body[200] = {};
 };
 // the panels' figures; -1: not known
 struct Side
@@ -275,6 +342,17 @@ struct Painter
 		ui.Poly(d, 3, cmdui::BG, a * 200 / 255);
 		ui.Poly(p, 3, c, a);
 	}
+	void Fang(float x, float y, float r, int a)
+	{
+		auto put = [&](float k, cmdui::Rgb c, int al) {
+			const cmdui::Pt l[3] = {{x - k, y - k * 0.8f}, {x + k * 0.15f, y - k * 0.8f}, {x - k * 0.45f, y + k}};
+			const cmdui::Pt q[3] = {{x - k * 0.15f, y - k * 0.8f}, {x + k, y - k * 0.8f}, {x + k * 0.45f, y + k}};
+			ui.Poly(l, 3, c, al);
+			ui.Poly(q, 3, c, al);
+		};
+		put(r + fmaxf(1.5f, r * 0.3f), cmdui::BG, a * 200 / 255);
+		put(r, {190, 230, 60}, a); // h9st::MUTANT
+	}
 	void Arrow(float x, float y, float len, float yaw, cmdui::Rgb c)
 	{
 		const float a = yaw * 3.14159265f / 180.0f, fx = cosf(a), fy = -sinf(a), rx = -fy, ry = fx;
@@ -386,7 +464,7 @@ struct Painter
 		const float since = sc.now - m.unitsAt;
 		int near = 0;
 		for (int i = 0; i < m.nUnits; i++)
-			near += m.units[i].kind != h9st::UNIT_ENEMY;
+			near += !h9st::UnitSpotted(m.units[i].kind);
 		const float dot = ui.S(tab ? 3.5f : (near > 24 && Zoom(v, sc.whole) < 1.5f ? 4.0f : 6.0f));
 		for (int pass = 0; pass < 2; pass++)
 		{
@@ -397,7 +475,7 @@ struct Painter
 				const h9st::Unit& u = m.units[i];
 				const float al = h9st::UnitAlpha(u, since, m.hold);
 				// first the crowd, then over the letters who matters: the enemy, the commander and the trucks
-				const bool over = u.kind == h9st::UNIT_ENEMY || u.kind == h9st::UNIT_COMMANDER || u.kind == h9st::UNIT_TRUCK;
+				const bool over = h9st::UnitSpotted(u.kind) || u.kind == h9st::UNIT_COMMANDER || u.kind == h9st::UNIT_TRUCK;
 				if (al <= 0 || over != (pass == 1) || !at(u.x, u.y, x, y, ui.S(10)))
 					continue;
 				const int a = (int)(255 * al);
@@ -406,6 +484,12 @@ struct Painter
 				{
 				case h9st::UNIT_ENEMY:
 					Foe(x, y, ui.S(9 * z), c, a);
+					break;
+				case h9st::UNIT_FOEAI:
+					Foe(x, y, ui.S(6 * z), c, a);
+					break;
+				case h9st::UNIT_MUTANT:
+					Fang(x, y, ui.S(8 * z), a);
 					break;
 				case h9st::UNIT_VEHICLE:
 				{
@@ -418,9 +502,7 @@ struct Painter
 					Plate(x, y, ui.S(17 * z), "hq", c, a, fmaxf(1.5f, ui.S(2)));
 					break;
 				case h9st::UNIT_COMMANDER:
-					ui.Circle(x, y, ui.S(8.5f * z), cmdui::BG, a);
-					ui.Circle(x, y, ui.S(7 * z), cmdui::ORANGE, a);
-					ui.Arc(x, y, ui.S(11 * z), 0, 360, 1, cmdui::ORANGE, a * 150 / 255);
+					cmdui::Kit(ui).Star(x, y, ui.S(10 * z), c, a); // as over his head
 					break;
 				case h9st::UNIT_AI:
 					ui.Circle(x, y, dot * 0.75f + ui.S(1), cmdui::BG, a * 220 / 255);
@@ -435,6 +517,7 @@ struct Painter
 				}
 			}
 		}
+		Supplies(sc, tab, z);
 		// the marks
 		for (int i = 0; i < m.nMarks; i++)
 		{
@@ -499,6 +582,412 @@ struct Painter
 				}
 			}
 		}
+	}
+
+	static cmdui::Rgb StockCol(const h9sup::Row& r) { return (r.bits & h9sup::B_IDLE) ? cmdui::MUTED : (h9sup::Level(r) == 0 ? cmdui::BAD : (h9sup::Level(r) == 1 ? cmdui::WARN : cmdui::GOOD)); }
+
+	// Under each own building that stores supplies: a crate, "12/30" and a bar; the trucks with what they carry and a line to where they
+	// go; the crates of a lost one.
+	void Supplies(const Scene& sc, bool tab, float z)
+	{
+		if (!sc.sup)
+			return;
+		const h9st::Model& m = *sc.m;
+		const h9sup::Model& s = *sc.sup;
+		const bool blink = ((int)(sc.now * 2.5f)) % 2 == 0;
+		auto home = [&](float& wx, float& wy) {
+			for (int i = 1; i <= h9st::MAX_ZONES; i++)
+				if (m.zones[i].have && m.side && m.zones[i].base == m.side)
+				{
+					wx = m.zones[i].x, wy = m.zones[i].y;
+					return true;
+				}
+			return false;
+		};
+		auto where = [&](int place, float& wx, float& wy) {
+			if (place == 0)
+				return home(wx, wy);
+			const h9st::Building* b = BuildingOf(m, place);
+			if (b)
+				wx = b->x, wy = b->y;
+			return b != nullptr;
+		};
+		float x, y, wx, wy;
+		for (int i = 0; i < s.nTrucks; i++)
+		{
+			const h9sup::Truck& t = s.trucks[i];
+			if (t.to < 0 || !where(t.to, wx, wy))
+				continue;
+			float x2, y2;
+			ToScreen(v, q, t.x, t.y, x, y);
+			ToScreen(v, q, wx, wy, x2, y2);
+			const float dx = x2 - x, dy = y2 - y, len = sqrtf(dx * dx + dy * dy), step = ui.S(11);
+			for (float d = step * 1.6f; d < len - step; d += step)
+			{
+				const float px = x + dx * d / len, py = y + dy * d / len;
+				if (q.Has(px, py, 3))
+					ui.Circle(px, py, fmaxf(1, ui.S(1.6f)), cmdui::ORANGE, 190);
+			}
+		}
+		for (int i = 0; i < s.n; i++)
+		{
+			const h9sup::Row& r = s.rows[i];
+			if (!where(r.place, wx, wy))
+				continue;
+			ToScreen(v, q, wx, wy, x, y);
+			if (!q.Has(x, y, ui.S(14)))
+				continue;
+			char t[16];
+			snprintf(t, sizeof(t), "%d/%d", r.amount, r.cap);
+			const float size = tab ? 13.0f : 16.0f, h = ui.S(tab ? 15.0f : 18.0f), ic = ui.S(tab ? 11.0f : 14.0f), w = ui.TextW(t, cmdui::F_MONO, size) + ic + ui.S(9);
+			const bool sharp = !r.place && !tab && sc.names; // the base's name stands under its letter
+			const float px = h9st::ClampF(x - w / 2, q.x + 2, q.x + q.s - w - 2), py = y + ui.S(r.place ? 15.0f * z : (sharp ? 57.0f : 22.0f));
+			if (py + h + ui.S(4) > q.y + q.s)
+				continue;
+			const cmdui::Rgb c = StockCol(r);
+			const int a = h9sup::Level(r) == 0 && !(r.bits & h9sup::B_IDLE) && blink ? 110 : 255;
+			kit.Slab(px, py, w, h + ui.S(4), 3, cmdui::BG, 225);
+			ui.Icon("crates", px + ui.S(3), py + (h - ic) / 2, ic, c, a);
+			ui.Text(px + ic + ui.S(6), py + h / 2, t, cmdui::F_MONO, size, c, a, cmdui::AL_LEFT, 0, true, false);
+			ui.Rect(px + ui.S(2), py + h, w - ui.S(4), fmaxf(2, ui.S(2)), cmdui::LINE, 255);
+			ui.Rect(px + ui.S(2), py + h, (w - ui.S(4)) * h9sup::Share(r), fmaxf(2, ui.S(2)), c, a);
+		}
+		for (int i = 0; i < s.nCrates; i++)
+		{
+			ToScreen(v, q, s.crates[i].x, s.crates[i].y, x, y);
+			if (q.Has(x, y, ui.S(12)))
+				Plate(x, y, ui.S(10 * z), "crates", cmdui::WARN, 255, 1);
+		}
+		for (int i = 0; i < s.nTrucks; i++)
+		{
+			const h9sup::Truck& t = s.trucks[i];
+			ToScreen(v, q, t.x, t.y, x, y);
+			if (!q.Has(x, y, ui.S(16)))
+				continue;
+			const float half = ui.S(12 * z);
+			Plate(x, y, half, "truck", cmdui::ORANGE, 255, 1);
+			char n[8];
+			snprintf(n, sizeof(n), "%d", t.load);
+			const float w = ui.TextW(n, cmdui::F_MONO, tab ? 13.0f : 15.0f) + ui.S(6), h = ui.S(tab ? 14.0f : 16.0f);
+			kit.Slab(x + half - ui.S(4), y - half - h / 2, w, h, 3, cmdui::BG, 235);
+			ui.Text(x + half - ui.S(1), y - half, n, cmdui::F_MONO, tab ? 13.0f : 15.0f, t.load > 0 ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true, false);
+		}
+	}
+
+	// The own building with a stock nearest to a point of the screen, within its icon; 0 none.
+	static int PlaceAt(const h9st::Model& m, const h9sup::Model& s, const View& v, const Square& q, float px, float py, float reach)
+	{
+		int best = 0;
+		float d = reach * reach;
+		for (int i = 0; i < s.n; i++)
+		{
+			const h9st::Building* b = s.rows[i].place > 0 ? BuildingOf(m, s.rows[i].place) : nullptr;
+			float x, y;
+			if (!b)
+				continue;
+			ToScreen(v, q, b->x, b->y, x, y);
+			const float t = (x - px) * (x - px) + (y - py) * (y - py);
+			if (t <= d)
+				d = t, best = b->handle;
+		}
+		return best;
+	}
+
+	// What stands under the cursor, in plain words: the icon whose middle is nearest. After Map, whose view and square it uses. It says
+	// only what the server sent this side, so nothing of an enemy beyond what the map already shows.
+	Tip Find(const Scene& sc, bool tab) const
+	{
+		Tip tip;
+		if (!q.Has(sc.mx, sc.my))
+			return tip;
+		const h9st::Model& m = *sc.m;
+		const float z = tab ? 0.8f : 1.0f;
+		float best = 1e9f;
+		char t[96];
+		auto hit = [&](float wx, float wy, float r) {
+			float x, y;
+			ToScreen(v, q, wx, wy, x, y);
+			const float d = sqrtf((x - sc.mx) * (x - sc.mx) + (y - sc.my) * (y - sc.my));
+			if (!q.Has(x, y, 1) || d > ui.S(r * z + 4) || d >= best)
+				return false;
+			best = d;
+			tip = Tip();
+			tip.on = true, tip.x = x, tip.y = y;
+			return true;
+		};
+		auto title = [&](const char* s) { snprintf(tip.title, sizeof(tip.title), "%s", s); };
+		auto add = [&](const char* s) {
+			const size_t n = strlen(tip.body);
+			snprintf(tip.body + n, sizeof(tip.body) - n, "%s%s", n ? " " : "", s);
+		};
+		auto whose = [&](int side) {
+			if (!m.side)
+				snprintf(t, sizeof(t), "%s.", h9st::SideName(m, side));
+			else
+				snprintf(t, sizeof(t), side == m.side ? "Yours." : "Enemy (%s).", h9st::SideName(m, side));
+			add(t);
+		};
+		auto seen = [&](int age) {
+			if (age > 1)
+				snprintf(t, sizeof(t), "Last seen %d s ago.", age), add(t);
+			else
+				add("Seen now.");
+		};
+		auto name = [&](int slot, const char* none) {
+			const char* s = sc.playerName ? sc.playerName(slot) : nullptr;
+			title(s && s[0] ? s : none);
+		};
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+		{
+			const h9st::Zone& zn = m.zones[i];
+			if (!zn.have || !hit(zn.x, zn.y, 20))
+				continue;
+			const char* n = sc.names ? sc.names->Of(zn.letter) : "";
+			snprintf(t, sizeof(t), n[0] ? "Zone %c: %s" : "Zone %c", zn.letter, n);
+			title(t);
+			if (zn.base)
+				add(m.side ? (zn.base == m.side ? "Your home base." : "The enemy's home base.") : "A home base.");
+			if (!zn.owner)
+				add("Held by nobody.");
+			else
+				whose(zn.owner);
+			if (Taking(zn))
+			{
+				const char* who = !m.side ? h9st::SideName(m, zn.taker) : (zn.taker == m.side ? "Your side" : "The enemy");
+				if (zn.progress > 0)
+					snprintf(t, sizeof(t), "%s is taking it: %d %%.", who, zn.progress);
+				else
+					snprintf(t, sizeof(t), "%s is taking it.", who);
+				add(t);
+			}
+			if (zn.defended && zn.defenders > 0)
+				snprintf(t, sizeof(t), "%d defenders alive.", zn.defenders), add(t);
+		}
+		for (int i = 1; i <= h9st::MAX_NODES; i++)
+		{
+			const h9st::Node& n = m.nodes[i];
+			if (!n.have || !hit(n.x, n.y, 7))
+				continue;
+			if (!n.owner)
+			{
+				title("Resource node");
+				add("Free: a Refinery built here brings credits.");
+				continue;
+			}
+			title("Refinery");
+			whose(n.owner);
+			if (n.state == h9st::NODE_FRAME)
+				add("Still being built.");
+			else if (n.state == h9st::NODE_CUTOFF)
+				add(n.owner == m.side ? "Cut off: no credits until your side holds its zone." : "Cut off from its side.");
+			else if (n.owner == m.side)
+				add("Brings credits.");
+		}
+		for (int i = 0; i < m.nBuildings; i++)
+		{
+			const h9st::Building& b = m.buildings[i];
+			if (b.kind == BLD_REFINERY || !hit(b.x, b.y, b.kind >= 9 ? 11.0f : 14.0f))
+				continue;
+			title(BuildingName(b.kind));
+			whose(b.side);
+			const bool frame = (b.flags & h9st::BLD_FRAME) != 0;
+			if (b.side != m.side || !m.side)
+			{
+				if (frame)
+					add("Still being built.");
+				continue;
+			}
+			if (b.told && b.state == h9st::COND_RAZING)
+				add("Being razed.");
+			else if (frame && b.told)
+				snprintf(t, sizeof(t), "Being built: %d %%. Dim until it is finished.", b.percent), add(t);
+			else if (frame)
+				add("Being built. Dim until it is finished.");
+			else if (b.told && b.percent < 100)
+				snprintf(t, sizeof(t), "Damaged: %d %% health.", b.percent), add(t);
+			else if (b.told)
+				add("Undamaged.");
+			if (b.kind == BLD_RADAR && m.mast > 0 && !frame)
+				snprintf(t, sizeof(t), "Shows enemies within %d m.", (int)(m.mast / 39.37f + 0.5f)), add(t);
+			const h9sup::Row* r = sc.sup ? sc.sup->Of(b.handle) : nullptr;
+			const h9sup::Row* home = sc.sup ? sc.sup->Of(0) : nullptr;
+			if (!r && home && !frame && (b.kind == 1 || b.kind == 4 || b.kind == 8 || b.kind == BLD_SUPPLY))
+				snprintf(t, sizeof(t), "Home stock: %d of %d supplies.", home->amount, home->cap), add(t);
+			if (!r || frame)
+				continue;
+			snprintf(t, sizeof(t), "Supplies %d of %d%s", r->amount, r->cap, !(r->bits & h9sup::B_DEPOT) ? "." : (r->amount >= r->cap ? ", full." : ","));
+			add(t);
+			if ((r->bits & h9sup::B_DEPOT) && r->amount < r->cap)
+				snprintf(t, sizeof(t), "+%d a minute.", r->rate), add(t);
+			const h9sup::Row* d = r->depot > 0 ? sc.sup->Of(r->depot) : nullptr;
+			if (d)
+				snprintf(t, sizeof(t), "From the depot: %d.", d->amount), add(t);
+		}
+		const float since = sc.now - m.unitsAt;
+		for (int i = 0; i < m.nUnits; i++)
+		{
+			const h9st::Unit& u = m.units[i];
+			if (h9st::UnitAlpha(u, since, m.hold) <= 0 || (sc.me && u.player == sc.self && u.player > 0))
+				continue;
+			const bool big = u.kind == h9st::UNIT_TRUCK || u.kind == h9st::UNIT_VEHICLE;
+			if (!hit(u.x, u.y, big ? 14.0f : 8.0f))
+				continue;
+			switch (u.kind)
+			{
+			case h9st::UNIT_ENEMY: title("Enemy player"); seen(u.age); break;
+			case h9st::UNIT_FOEAI: title(u.side ? "Enemy AI soldier" : "Neutral soldier"); if (!u.side) add("He guards a zone."); seen(u.age); break;
+			case h9st::UNIT_MUTANT: title("Mutant"); add("It attacks everybody."); seen(u.age); break;
+			case h9st::UNIT_VEHICLE: title(VehicleName(u.type)); whose(u.side); if (m.side && u.side != m.side) seen(u.age); break;
+			case h9st::UNIT_TRUCK: title("Command Truck"); whose(u.side); add("The headquarters."); break;
+			case h9st::UNIT_COMMANDER: name(u.player, "Commander"); add(u.side == m.side ? "Your commander." : "Commander."); break;
+			case h9st::UNIT_AI: title("AI soldier"); whose(u.side); break;
+			default: name(u.player, "Soldier"); add(m.side ? "On your side." : h9st::SideName(m, u.side)); break;
+			}
+		}
+		if (sc.sup)
+		{
+			char p[64];
+			for (int i = 0; i < sc.sup->nTrucks; i++)
+			{
+				const h9sup::Truck& k = sc.sup->trucks[i];
+				if (!hit(k.x, k.y, 15))
+					continue;
+				title("Supply Truck");
+				snprintf(t, sizeof(t), "Yours. Carries %d of %d.", k.load, k.cap);
+				add(t);
+				if (k.to >= 0)
+					PlaceName(sc, k.to, p, sizeof(p)), snprintf(t, sizeof(t), "Goes to: %s.", p), add(t);
+				const char* who = k.driver > 0 && k.driver < 255 && sc.playerName ? sc.playerName(k.driver) : nullptr;
+				if (who && who[0])
+					snprintf(t, sizeof(t), "Driver: %s.", who), add(t);
+				else
+					add(k.driver == 255 ? "An AI soldier drives." : "Nobody drives it.");
+			}
+			for (int i = 0; i < sc.sup->nCrates; i++)
+				if (hit(sc.sup->crates[i].x, sc.sup->crates[i].y, 11))
+				{
+					title("Supply crates");
+					snprintf(t, sizeof(t), "%d supplies. A supply truck of either side can take them.", sc.sup->crates[i].amount);
+					add(t);
+				}
+		}
+		for (int i = 0; i < m.nMarks; i++)
+			if (hit(m.marks[i].x, m.marks[i].y, 26))
+			{
+				static const char* const word[] = {"Mark", "Attack here", "Move here", "Defend here", "Your order", "Rally point"};
+				const int k = m.marks[i].kind;
+				title(word[k >= 1 && k <= 5 ? k : 0]);
+				add(k == h9st::MARK_ORDER ? "Where your commander sends you." : "Your commander's mark.");
+			}
+		if (sc.fx)
+		{
+			for (const h9fx::Strike& s : sc.fx->strikes)
+				if (s.have && hit(s.x, s.y, 20))
+					title("Orbital Lance"), add(h9fx::Warning(s, sc.now) ? "It strikes here. Get out of the ring." : "It is striking here.");
+			for (const h9fx::Ping& p : sc.fx->pings)
+				if (p.have && h9fx::PingAlpha(sc.now - p.at) > 0 && hit(p.x, p.y, 12))
+				{
+					title("Ping");
+					const char* who = p.player > 0 && sc.playerName ? sc.playerName(p.player) : nullptr;
+					snprintf(t, sizeof(t), "%s points here.", who && who[0] ? who : "Someone of your side");
+					add(t);
+				}
+		}
+		if (sc.me && hit(sc.x, sc.y, 12))
+			title("You"), add("The arrow points the way you look.");
+		return tip;
+	}
+	// The tooltip beside its icon, inside the square.
+	void Show(const Tip& tip)
+	{
+		if (!tip.on)
+			return;
+		char lines[6][128];
+		float wRef = q.s < ui.S(700) ? 270.0f : 330.0f;
+		if (ui.S(wRef) > q.s - ui.S(16))
+			wRef = (q.s - ui.S(16)) / ui.Scale();
+		const float w = ui.S(wRef), h = ui.S(50) + kit.Wrap(tip.body, cmdui::F_BODY_MED, 19, w - ui.S(28), lines, 6) * ui.S(24), gap = ui.S(24);
+		float x = tip.x + gap, y = tip.y - ui.S(16);
+		if (x + w > q.x + q.s - ui.S(6))
+			x = tip.x - gap - w;
+		if (x < q.x + ui.S(6)) // no room beside it: under it or over it
+		{
+			x = h9st::ClampF(tip.x - w / 2, q.x + ui.S(6), q.x + q.s - w - ui.S(6));
+			y = tip.y + gap + h < q.y + q.s - ui.S(6) ? tip.y + gap : tip.y - gap - h;
+		}
+		y = h9st::ClampF(y, q.y + ui.S(6), q.y + q.s - h - ui.S(6));
+		ui.Arc(tip.x, tip.y, ui.S(19), 0, 360, fmaxf(1.5f, ui.S(2)), cmdui::WHITE, 230);
+		char up[64];
+		snprintf(up, sizeof(up), "%s", tip.title);
+		kit.Tooltip(x, y, up, tip.body, nullptr, 0, wRef);
+	}
+
+	// The supplies' list, which stands in the legend's place on the full map (the tooltips say what the icons are).
+	static const int LIST_ROWS = 7, LIST_TRUCKS = 3;
+	static bool ListRow(cmdui::Ui& ui, const Layout& l, int i, float& x, float& y, float& w, float& h)
+	{
+		x = l.rx + ui.S(16), w = ui.S(l.pw - 32), h = ui.S(36), y = l.top + ui.S(50 + i * 38.0f);
+		return i < LIST_ROWS;
+	}
+	void List(const Scene& sc, const Layout& l, bool commander)
+	{
+		const h9sup::Model& s = *sc.sup;
+		const float x = l.rx + ui.S(24), r = l.rx + ui.S(l.pw - 24);
+		int order[h9sup::MAX_ROWS];
+		const int n = h9sup::Order(s, order), shown = n > LIST_ROWS ? LIST_ROWS : n;
+		char t[64];
+		kit.Panel(l.rx, l.top, ui.S(l.pw), ui.S(476));
+		if (n > shown)
+			snprintf(t, sizeof(t), "+%d more", n - shown);
+		else
+			snprintf(t, sizeof(t), "%s", commander ? "click: send a truck" : "");
+		kit.Caption(x, l.top + ui.S(29), "SUPPLIES", r, t[0] ? t : nullptr);
+		for (int i = 0; i < shown; i++)
+		{
+			const h9sup::Row& row = s.rows[order[i]];
+			float bx, by, bw, bh;
+			ListRow(ui, l, i, bx, by, bw, bh);
+			const bool hot = commander && row.place > 0 && sc.mx >= bx && sc.mx < bx + bw && sc.my >= by && sc.my < by + bh;
+			const cmdui::Rgb c = StockCol(row);
+			kit.Slab(bx, by, bw, bh, 5, hot ? cmdui::RAISED : cmdui::SURFACE, hot ? 255 : 170, hot ? &cmdui::ORANGE : nullptr, 255);
+			PlaceName(sc, row.place, t, sizeof(t));
+			char v2[24];
+			snprintf(v2, sizeof(v2), "%d/%d", row.amount, row.cap);
+			const float mid = by + bh / 2 - ui.S(2), vw = ui.TextW(v2, cmdui::F_MONO, 17);
+			ui.Text(bx + ui.S(10), mid, t, cmdui::F_BODY_BOLD, 18, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, bw - vw - ui.S(30));
+			ui.Text(bx + bw - ui.S(10), mid, v2, cmdui::F_MONO, 17, c, 255, cmdui::AL_RIGHT, 0, true, false);
+			ui.Rect(bx + ui.S(10), by + bh - ui.S(5), bw - ui.S(20), fmaxf(2, ui.S(2)), cmdui::LINE, 255);
+			ui.Rect(bx + ui.S(10), by + bh - ui.S(5), (bw - ui.S(20)) * h9sup::Share(row), fmaxf(2, ui.S(2)), c, 255);
+		}
+		const float ty = l.top + ui.S(50 + LIST_ROWS * 38.0f + 14);
+		snprintf(t, sizeof(t), s.nTrucks ? "%d" : "none", s.nTrucks);
+		kit.Caption(x, ty, "TRUCKS", r, t);
+		for (int i = 0; i < s.nTrucks && i < LIST_TRUCKS; i++)
+		{
+			const h9sup::Truck& k = s.trucks[i];
+			const float cy = ty + ui.S(34 + i * 38.0f);
+			char p[64], v2[24];
+			ui.Icon("truck", x - ui.S(2), cy - ui.S(11), ui.S(22), cmdui::ORANGE);
+			if (k.to >= 0)
+				PlaceName(sc, k.to, p, sizeof(p)), snprintf(t, sizeof(t), "to %s", p);
+			else
+				snprintf(t, sizeof(t), "%s", k.driver ? "no order" : "nobody drives");
+			snprintf(v2, sizeof(v2), "%d/%d", k.load, k.cap);
+			ui.Text(x + ui.S(30), cy, t, cmdui::F_BODY_BOLD, 18, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, r - x - ui.S(44) - ui.TextW(v2, cmdui::F_MONO, 17));
+			ui.Text(r, cy, v2, cmdui::F_MONO, 17, k.load ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_RIGHT, 0, true, false);
+		}
+	}
+	// The place whose row of the list is under the cursor, 0 none.
+	static int ListPlace(cmdui::Ui& ui, const h9sup::Model& s, float mx, float my)
+	{
+		const Layout l = Place(ui);
+		int order[h9sup::MAX_ROWS];
+		const int n = h9sup::Order(s, order);
+		float x, y, w, h;
+		for (int i = 0; i < n && ListRow(ui, l, i, x, y, w, h); i++)
+			if (mx >= x && mx < x + w && my >= y && my < y + h)
+				return s.rows[order[i]].place;
+		return 0;
 	}
 
 	// the Orbital Lance's warnings and the side's pings
@@ -636,18 +1125,21 @@ struct Painter
 		const float w = ui.S(l.pw), x = l.rx + ui.S(24), r = l.rx + w - ui.S(24), size = l.pw > 380 ? 21.0f : 17.0f;
 		const cmdui::Rgb own = cmdui::SideCol(sc.m->side ? sc.m->side : 1), foe = cmdui::SideCol(sc.m->side ? 3 - sc.m->side : 2);
 		float y = l.top;
-		kit.Panel(l.rx, y, w, ui.S(476));
-		kit.Caption(x, y + ui.S(29), "LEGEND", r);
+		const bool list = sc.sup && sc.sup->On();
+		if (list)
+			List(sc, l, sd.commander);
+		else
+			kit.Panel(l.rx, y, w, ui.S(476)), kit.Caption(x, y + ui.S(29), "LEGEND", r);
 		static const char* const what[] = {"You, the way you look", "Your side's soldiers", "Your commander", "Your side's vehicles", "Your side's buildings", "Headquarters",
-			"A Radar Mast's reach", "Enemies your side has seen", "Seen a moment ago, fading", "Zone being taken", "Commander's marks"};
-		for (int i = 0; i < 11; i++)
+			"A Radar Mast's reach", "Enemies your side has seen", "Their AI soldiers", "Mutants", "Seen a moment ago, fading", "Zone being taken", "Commander's marks"};
+		for (int i = 0; i < 13 && !list; i++)
 		{
-			const float cy = y + ui.S(66 + i * 37.0f), cx = x + ui.S(18);
+			const float cy = y + ui.S(63 + i * 32.0f), cx = x + ui.S(18);
 			switch (i)
 			{
 			case 0: Arrow(cx, cy, ui.S(24), 20, cmdui::WHITE); break;
 			case 1: ui.Circle(cx, cy, ui.S(6), own, 255); break;
-			case 2: ui.Circle(cx, cy, ui.S(7), cmdui::ORANGE, 255); break;
+			case 2: kit.Star(cx, cy, ui.S(9), own, 255); break;
 			case 3: ui.Icon("vehicles", cx - ui.S(12), cy - ui.S(12), ui.S(24), own); break;
 			case 4: ui.Icon("barracks", cx - ui.S(11), cy - ui.S(11), ui.S(22), own); break;
 			case 5: ui.Icon("hq", cx - ui.S(12), cy - ui.S(12), ui.S(24), own); break;
@@ -656,9 +1148,11 @@ struct Painter
 				ui.Arc(cx, cy, ui.S(11), 0, 360, fmaxf(1, ui.S(1.5f)), cmdui::GOOD, 200);
 				break;
 			case 7: Foe(cx, cy, ui.S(9), foe, 255); break;
-			case 8: Foe(cx, cy, ui.S(9), foe, 110); break;
-			case 9: ui.Arc(cx, cy, ui.S(9), -90, 137, fmaxf(2, ui.S(3)), cmdui::WARN, 255); break;
-			case 10: ui.Icon("attack", cx - ui.S(11), cy - ui.S(11), ui.S(22), cmdui::ORANGE); break;
+			case 8: Foe(cx, cy, ui.S(6), foe, 255); break;
+			case 9: Fang(cx, cy, ui.S(8), 255); break;
+			case 10: Foe(cx, cy, ui.S(9), foe, 110); break;
+			case 11: ui.Arc(cx, cy, ui.S(9), -90, 137, fmaxf(2, ui.S(3)), cmdui::WARN, 255); break;
+			case 12: ui.Icon("attack", cx - ui.S(11), cy - ui.S(11), ui.S(22), cmdui::ORANGE); break;
 			}
 			ui.Text(x + ui.S(48), cy, what[i], cmdui::F_BODY, size, cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true, false, r - x - ui.S(48));
 		}

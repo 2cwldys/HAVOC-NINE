@@ -15,6 +15,7 @@
 #include "../h9_controller_calc.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 using namespace h9veh;
 
@@ -39,6 +40,9 @@ static void TestTable()
 	Expect(TypeByClassname("h9_veh_tank") == TYPE_TANK, "h9_veh_tank is the tank");
 	Expect(TypeByClassname("h9_veh_apc") == TYPE_APC, "h9_veh_apc is the APC");
 	Expect(TypeByClassname("h9_veh_truck") == TYPE_TRUCK, "h9_veh_truck is the truck");
+	Expect(TypeByClassname("h9_veh_supply") == TYPE_SUPPLY && TYPE_SUPPLY == 9 && TypeByName("supply") == TYPE_SUPPLY, "h9_veh_supply is type 9");
+	Expect(TypeOf(TYPE_SUPPLY).nSeats == 2 && TypeOf(TYPE_SUPPLY).nWeapons == 0 && TypeOf(TYPE_SUPPLY).seats[0].role == ROLE_DRIVER, "the supply lorry: a driver, a passenger, no gun");
+	Expect(SupplyBody(0) == 0 && SupplyBody(1) == 1 && SupplyBody(3) == 3 && SupplyBody(9) == 3 && SupplyBody(-1) == 0, "its load is its body, 0 to 3");
 	Expect(TypeByClassname("h9_car") == TYPE_NONE && TypeByClassname(nullptr) == TYPE_NONE, "no other classname is a vehicle");
 	Expect(TypeByName("tank") == TYPE_TANK && TypeByName("APC") == TYPE_APC && TypeByName("Truck") == TYPE_TRUCK, "the short names, any case");
 	Expect(TypeByName("h9_veh_apc") == TYPE_APC && TypeByName("tan") == TYPE_NONE && TypeByName("tanks") == TYPE_NONE && TypeByName("") == TYPE_NONE,
@@ -49,7 +53,7 @@ static void TestTable()
 		const Type& t = TypeOf(i);
 		char what[160];
 		snprintf(what, sizeof(what), "%s: seats, weapons, fx and exits within the table's room", t.title);
-		Expect(t.nSeats > 0 && t.nSeats <= MAX_VEH_SEATS && (t.nWeapons > 0 || t.drive == DRIVE_AIR) && t.nWeapons <= MAX_VEH_WEAPONS && t.nFx <= MAX_VEH_FX && t.nExits <= MAX_VEH_EXITS, what);
+		Expect(t.nSeats > 0 && t.nSeats <= MAX_VEH_SEATS && (t.nWeapons > 0 || t.drive == DRIVE_AIR || i == TYPE_SUPPLY) && t.nWeapons <= MAX_VEH_WEAPONS && t.nFx <= MAX_VEH_FX && t.nExits <= MAX_VEH_EXITS, what);
 		snprintf(what, sizeof(what), "%s: its models are the Strategy folder's", t.title);
 		Expect(strncmp(t.model, "models/h9/strategy/st_", 22) == 0 && strncmp(t.wreck, "models/h9/strategy/st_", 22) == 0, what);
 		snprintf(what, sizeof(what), "%s: seat 0 is the driver, and only one", t.title);
@@ -63,6 +67,8 @@ static void TestTable()
 			if (t.seats[s].weapon >= 0)
 				ok = ok && t.seats[s].weapon < t.nWeapons && t.weapons[t.seats[s].weapon].on != ON_GUN;
 		Expect(ok, what);
+		if (i == TYPE_SUPPLY)
+			continue; // unarmed
 		if (t.drive == DRIVE_AIR)
 			continue; // the helicopter: no turret, its guns are its door gunners' own (heli_test.cpp has its flight)
 		snprintf(what, sizeof(what), "%s: the gun's limits run low to high and hold 0", t.title);
@@ -287,9 +293,15 @@ static void TestTurret()
 static void TestCrush()
 {
 	Expect(CrushDamage(CRUSH_MIN, 40) == 0 && CrushDamage(50, 40) == 0, "a crawl pushes, never hurts");
-	Expect(Near(CrushDamage(300, 40), 210, 0.01f), "a tank at 300: 210");
-	Expect(Near(CrushDamage(-300, 40), 210, 0.01f), "backing over a man too");
-	Expect(Near(CrushDamage(300, 10), 52.5f, 0.01f), "a truck at 300: 52.5");
+	Expect(CrushDamage(120, 3) == 0, "the buggy at 120 only shoves");
+	Expect(Near(CrushDamage(200, 3), 40, 0.01f), "the buggy at 200 hurts badly: 40");
+	Expect(CrushDamage(320, 3) >= 100 && CrushDamage(350, 3) >= 100, "the buggy from about 350 kills a man without armour");
+	Expect(CrushDamage(300, 40) >= 210 && CrushDamage(200, 40) >= 110 && CrushDamage(500, 40) >= 410, "a tank as before or more");
+	Expect(Near(CrushDamage(-300, 40), CrushDamage(300, 40), 0.01f), "backing over a man too");
+	Expect(CrushDamage(300, 10) > 100 && CrushDamage(300, 10) < CrushDamage(300, 40), "a truck at 300 kills, under the tank");
+	Expect(CrushDamage(260, 40) >= 100 && CrushDamage(260, 3) < 100, "the heavy vehicle kills at a lower speed");
+	Expect(CrushDamage(400, 3) > CrushDamage(200, 40), "speed counts most");
+	Expect(Near(CrushKeep(3), 0.92f, 0.001f) && CrushKeep(40) > 0.99f && CrushKeep(1000) >= 0.99f && CrushKeep(0.5f) >= 0.92f, "a run-over costs a little speed");
 	Expect(CrushDamage(400, 40) > CrushDamage(300, 40) && CrushDamage(300, 40) > CrushDamage(300, 15), "more by speed, more by mass");
 	Expect(CrushDamage(500, 0) == 0, "no mass: nothing");
 	Expect(RamDamage(RAM_MIN, 40) == 0, "a nudge does no ramming damage");
@@ -915,6 +927,14 @@ static void TestSwivels()
 	Expect(left && right && chin && SwivelOf(TYPE_GUNSHIP, 0) == nullptr && SwivelOf(TYPE_BUGGY, 1) == nullptr, "which seats have one");
 	auto near = [](V3 a, V3 b) { return Len(Sub(a, b)) < 0.05f; };
 	Turret rest, a;
+	{
+		Turret w, r;
+		w.yaw = -47, w.pitch = -21;
+		unsigned char two[2];
+		SwivelWrite(*chin, w, two);
+		r = SwivelRead(*chin, two[0], two[1]);
+		Expect(fabsf(r.yaw - w.yaw) < 0.5f && fabsf(r.pitch - w.pitch) < 0.2f, "the gun under the nose goes to the clients in two bytes");
+	}
 	Expect(near(SwivelAt(ship, *left, ship.weapons[2].muzzle, rest, 0), ship.weapons[2].muzzle) && near(SwivelDir(*left, rest, 0), Make(0, 1, 0)), "at rest the left door's gun points out");
 	a.yaw = 30;
 	Expect(near(SwivelDir(*left, a, 0), GunDir(120, 0)) && SwivelAt(ship, *left, ship.weapons[2].muzzle, a, 0).x < 0, "turned to its left it points back");
@@ -948,7 +968,7 @@ static void TestSwivels()
 	a.yaw = 170, w.yaw = -170, w.pitch = 0;
 	SwivelStep(*c, a, w, 0.02f);
 	Expect(fabsf(a.yaw - 176) < 0.01f, "the short way round");
-	Expect(SwivelWant(*c, tank.seats[2], GunDir(0, -40), 0).pitch == -10 && SwivelWant(*c, tank.seats[2], GunDir(0, 80), 0).pitch == 60, "10 down, 60 up");
+	Expect(SwivelWant(*c, tank.seats[2], GunDir(0, -40), 0).pitch == -25 && SwivelWant(*c, tank.seats[2], GunDir(0, 80), 0).pitch == 60, "25 down, 60 up");
 	Expect(fabsf(SwivelRead(*c, 0, 75).pitch) < 0.5f && fabsf(SwivelRead(*c, 0, 255).pitch - 60) < 0.01f, "the pitch's byte");
 	// his body goes round with it: struck where he stands when he aims behind
 	const Exposed* x = ExposedOf(TYPE_TANK, 2);
@@ -999,8 +1019,141 @@ static void TestRiders()
 				Expect(ExposedOf(type, s) != nullptr, "every open seat has what shows of its rider");
 }
 
+// The gun goes to the point under the crosshair, from the seat and from the camera behind, on level ground and on slopes: how far the gun's line
+// passes from what he aims at, once the turret has turned there. aim_near: from here on out the gun reaches a standing man's middle.
+struct AimRow
+{
+	int type, seat;
+	bool turret;
+};
+static const AimRow s_aimRows[] = {{TYPE_BUGGY, 1, true}, {TYPE_TRUCK, 1, true}, {TYPE_APC, 1, true}, {TYPE_TANK, 1, true}, {TYPE_TANK, 2, false}, {TYPE_HELI, 2, false}, {TYPE_GUNSHIP, 1, false}};
+
+static float AimMiss(const AimRow& r, V3 target, float tiltPitch, float tiltRoll, bool chase, float over, bool before, bool* past, float* ring = nullptr)
+{
+	Type t = TypeOf(r.type);
+	if (before) // the limits as they were
+		t.gunMin = t.gunMin < -10 && r.turret ? -10 : t.gunMin, t.cabArc = 0, t.seats[r.seat].pitchMin = r.type == TYPE_TANK ? -10 : t.seats[r.seat].pitchMin;
+	const Swivel* w = r.turret ? nullptr : SwivelOf(r.type, r.seat);
+	const V3 origin = Make(0, 0, 0);
+	const Mat rot = Rotation(tiltPitch, 0, tiltRoll);
+	Turret gun;
+	float miss = 0;
+	for (int i = 0; i < 160; i++)
+	{
+		V3 seat = Apply(rot, w ? SwivelEye(t, *w, 0, gun) : SeatEye(t, r.seat, gun.yaw, gun.pitch));
+		const V3 middle = Apply(rot, ChaseMiddle(t));
+		// he moves his view until the crosshair is on it
+		float yaw = 0, pitch = 0;
+		V3 eye = seat, look;
+		for (int k = 0; k < 8; k++)
+		{
+			if (chase)
+				eye = Add(middle, Mul(ViewUp(-pitch, yaw), over));
+			DirAngles(Sub(target, eye), yaw, pitch);
+			if (before)
+				continue;
+			const V3 way = ApplyInverse(rot, GunDir(yaw, pitch));
+			const Turret lies = w ? SightOf(t, *w, gun, way, 0) : SightOf(t, r.seat, gun, way);
+			seat = Apply(rot, w ? SwivelEye(t, *w, 0, lies) : SeatEye(t, r.seat, lies.yaw, lies.pitch));
+			if (!chase)
+				eye = seat;
+			if (ring) // degrees between his look and the line through his eye and the ring's middle
+			{
+				const V3 axis = w ? SwivelDir(*w, lies, 0) : GunDir(lies.yaw, lies.pitch);
+				*ring = acosf(Clamp(Dot(axis, way), -1, 1)) / RAD;
+			}
+		}
+		look = GunDir(yaw, pitch);
+		const V3 pivot = Apply(rot, w ? SwivelAt(t, *w, w->pivot, gun, 0) : TurnYaw(t.gunPivot, t.turretPivot, gun.yaw));
+		if (before) // both cameras' looks were traced from the seat
+			eye = seat;
+		const float along = Dot(Sub(target, eye), look);
+		const V3 at = before ? Add(eye, Mul(look, Max(along, w ? SWIVEL_NEAR : 0))) :
+							   AimPoint(eye, look, pivot, chase, w ? SWIVEL_NEAR : 0, 8192, [&](V3 from, V3) { return Add(from, Mul(look, Max(Dot(Sub(target, from), look), 0))); });
+		const V3 dir = ApplyInverse(rot, Sub(at, pivot));
+		V3 muzzle, way;
+		if (w)
+		{
+			SwivelStep(*w, gun, SwivelWant(*w, t.seats[r.seat], dir, 0), 0.05f);
+			muzzle = SwivelAt(t, *w, t.weapons[t.seats[r.seat].weapon].muzzle, gun, 0), way = SwivelDir(*w, gun, 0);
+		}
+		else
+		{
+			float wy, wp;
+			DirAngles(dir, wy, wp);
+			TurretStepOf(t, gun, wy, wp, 0.05f);
+			if (past)
+				*past = GunPast(t, gun.yaw, wy, wp);
+			int g[2];
+			TurretWeapons(t, g);
+			muzzle = Mounted(t, ON_GUN, t.weapons[g[0]].muzzle, gun.yaw, gun.pitch), way = GunDir(gun.yaw, gun.pitch);
+		}
+		const V3 from = Apply(rot, muzzle), go = Apply(rot, way), d = Sub(target, from), off = Sub(d, Mul(go, Dot(d, go)));
+		miss = sqrtf(Dot(off, off));
+	}
+	return miss;
+}
+
+static float s_ringMost, s_ringSum;
+static int s_ringN;
+static void TestAim()
+{
+	static const float dist[] = {150, 200, 300, 600, 1500, 3000};
+	static const float tilt[][2] = {{0, 0}, {-12, 0}, {12, 0}, {0, 15}};
+	const bool show = ::getenv("AIMTABLE") != nullptr;
+	for (const AimRow& r : s_aimRows)
+	{
+		const Type& t = TypeOf(r.type);
+		const bool air = t.drive == DRIVE_AIR;
+		for (int c = 0; c < 3; c++)
+			for (int k = 0; k < 4; k++)
+				for (int s = 0; s < 3; s++)
+				{
+					const float bearing[] = {0, 20, air ? 40.0f : 90.0f};
+					if (show)
+						printf("%-9s seat %d %s tilt %3.0f/%2.0f bearing %2.0f:", t.title, r.seat, c == 0 ? "seat " : (c == 1 ? "chase" : "climb"), tilt[k][0], tilt[k][1], bearing[s]);
+					for (float d : dist)
+					{
+						// a man's middle on the ground the vehicle stands on (a door gunner: as far below as that); from the pivot
+						const float a = (bearing[s] + (r.type == TYPE_HELI ? 90.0f : 0)) * RAD;
+						const V3 target = Apply(Rotation(tilt[k][0], 0, tilt[k][1]), Make(cosf(a) * d, sinf(a) * d, air ? -d * 0.3f : 36));
+						bool past = false;
+						float ring = 0;
+						const float now = AimMiss(r, target, tilt[k][0], tilt[k][1], c > 0, c == 2 ? 60.0f : 0.0f, false, &past, &ring);
+						if (c == 0 && !past && now < 4.0f && (r.turret ? t.seats[r.seat].eyeOn == ON_GUN : SwivelOf(r.type, r.seat)->yawAt >= 0))
+						{
+							s_ringMost = Max(s_ringMost, ring);
+							s_ringSum += ring, s_ringN++;
+						}
+						if (show)
+							printf("  %4.0f: %5.1f -> %4.1f", d, AimMiss(r, target, tilt[k][0], tilt[k][1], c > 0, c == 2 ? 60.0f : 0.0f, true, nullptr), now);
+						char what[160];
+						snprintf(what, sizeof(what), "%s seat %d camera %d tilt %d bearing %.0f: the gun is on a man %.0f away (off %.1f)", t.title, r.seat, c, k, bearing[s], d, now);
+						const float reach = r.type == TYPE_TANK && r.turret ? 420.0f : (r.type == TYPE_TRUCK ? 300.0f : 200.0f);
+						if (d >= reach && !(s == 1 && r.type == TYPE_TANK && r.turret))
+							Expect(now < 4.0f, what);
+						if (past && now < 4.0f)
+							Expect(false, "the sight does not say the gun is at its limit while it is on the aim");
+					}
+					if (show)
+						printf("\n");
+				}
+	}
+	printf("the ring sight: off his crosshair by %.2f degrees at most, %.3f on average, in %d cases\n", s_ringMost, s_ringSum / Max((float)s_ringN, 1), s_ringN);
+	float over;
+	Expect(!AimOfCmd(0, over) && AimOfCmd(AimToCmd(0), over) && Near(over, 0, 0.01f) && AimOfCmd(AimToCmd(-37.5f), over) && Near(over, -37.5f, 0.01f), "the camera's line as a command carries it");
+	Expect(AimToCmd(500) < 4096 && !AimOfCmd(3000, over), "it fits the field, and nonsense is the seat's");
+	const V3 wall = AimPoint(Make(0, 0, 0), Make(1, 0, 0), Make(40, 0, 0), true, 0, 8192, [](V3 from, V3) { return from; });
+	Expect(Near(wall.x, 104, 0.01f), "his nose at a wall: a point ahead of the gun, not in it");
+	const Type& b = TypeOf(TYPE_BUGGY);
+	const Type& tr = TypeOf(TYPE_TRUCK);
+	Expect(Near(GunFloor(b, 0), -24, 0.01f) && Near(GunFloor(b, -40), -16, 0.01f) && Near(GunFloor(b, 90), -24, 0.01f), "the buggy's gun over the corners of its cage");
+	Expect(Near(GunFloor(tr, 30), -30, 0.01f) && Near(GunFloor(tr, 180), -20, 0.01f) && Near(GunFloor(tr, -100), -20, 0.01f), "the truck's over its cab and over its bed");
+}
+
 int main()
 {
+	TestAim();
 	TestBore();
 	TestSwivels();
 	TestRiders();

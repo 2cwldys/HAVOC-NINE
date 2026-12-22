@@ -49,7 +49,7 @@ static void Fill(h9st::Model& m, Names& names, int crowd)
 	for (const auto& s : n)
 		m.nodes[i].have = true, m.nodes[i].x = s.x, m.nodes[i].y = s.y, m.nodes[i].owner = s.owner, m.nodes[i++].state = s.state;
 	const struct { int kind, side, flags; float x, y; } b[] = {{4, 1, 0, -6000, -21500}, {1, 1, 0, -10200, -20800}, {5, 1, 0, -9400, -23500}, {6, 1, 0, -17000, -13000},
-		{9, 1, 0, 300, -8200}, {11, 1, h9st::BLD_FRAME, 3600, -7600}, {10, 2, 0, 13800, -4400}};
+		{9, 1, 0, 300, -8200}, {11, 1, h9st::BLD_FRAME, 3600, -7600}, {10, 2, 0, 13800, -4400}, {13, 1, 0, -3500, -24500}, {7, 1, 0, -13500, -23500}};
 	for (const auto& s : b)
 		m.buildings[m.nBuildings] = {m.nBuildings + 1, s.kind, s.side, s.flags, s.x, s.y}, m.nBuildings++;
 	auto unit = [&](int player, int kind, int side, int age, float x, float y) {
@@ -61,6 +61,10 @@ static void Fill(h9st::Model& m, Names& names, int crowd)
 	unit(2, h9st::UNIT_MATE, 1, 0, 1700, -6900); // on the name of C: it stands above it
 	unit(9, h9st::UNIT_ENEMY, 2, 0, 4800, -3500);
 	unit(10, h9st::UNIT_ENEMY, 2, 4, 6400, -500);
+	unit(0, h9st::UNIT_MUTANT, 0, 0, 2400, 1500);
+	unit(0, h9st::UNIT_MUTANT, 0, 1, 2900, 1900);
+	unit(0, h9st::UNIT_FOEAI, 2, 0, 5400, -2500);
+	unit(0, h9st::UNIT_FOEAI, 0, 0, 900, -2600);
 	const float at[5][2] = {{-8000, -19000}, {-13500, -9500}, {1500, -7000}, {-15500, 500}, {-4000, -7000}};
 	for (int k = 0; k < crowd; k++)
 		unit(20 + k, k % 9 == 0 ? h9st::UNIT_VEHICLE : h9st::UNIT_MATE, 1, 0, at[k % 5][0] + Rand() * 3500, at[k % 5][1] + Rand() * 3500);
@@ -126,8 +130,37 @@ int main(int argc, char** argv)
 		CHECK(h9st::Apply(t, msg, 3, 0) && t.mast == 4200 && !h9st::Apply(t, msg, 2, 0) && t.mast == 4200);
 	}
 
+	// the supplies: a list in two parts, one whose first part was lost, the trucks, the crates, a new start
+	{
+		static h9sup::Model s;
+		const uint8_t a[] = {11, 1, 2, 0, 0, 200, 0, 200, 0, 0, 0, 255, 255, 5, 0, 4, 0, 30, 0, 2, 3, 13, 0}, b[] = {11, 2, 1, 13, 0, 120, 0, 200, 0, 1, 12, 255, 255};
+		CHECK(h9sup::Apply(s, b, sizeof(b)) && !s.On());
+		CHECK(h9sup::Apply(s, a, sizeof(a)) && !s.On() && h9sup::Apply(s, b, sizeof(b)) && s.n == 3);
+		CHECK(s.Of(5) && s.Of(5)->amount == 4 && s.Of(5)->depot == 13 && s.Of(13)->rate == 12 && s.Of(0)->depot == -1 && !s.Of(7));
+		CHECK(h9sup::Level(*s.Of(5)) == 1 && h9sup::Level(*s.Of(13)) == 2);
+		int o[h9sup::MAX_ROWS];
+		CHECK(h9sup::Order(s, o) == 3 && s.rows[o[0]].place == 5 && s.rows[o[1]].place == 13 && s.rows[o[2]].place == 0);
+		CHECK(h9sup::Apply(s, a, sizeof(a) - 3) && s.n == 3); // cut short: the last whole set stays
+		const uint8_t t[] = {12, 1, 9, 1, 0x10, 0x27, 0xF0, 0xD8, 40, 0, 60, 0, 0, 0, 5, 0, 255}, c[] = {13, 1, 1, 0, 2, 0, 10, 2};
+		CHECK(h9sup::Apply(s, t, sizeof(t)) && s.nTrucks == 1 && s.trucks[0].x == 10000 && s.trucks[0].y == -10000 && s.trucks[0].load == 40 && s.trucks[0].to == 5 && s.trucks[0].driver == 255);
+		CHECK(h9sup::Apply(s, c, sizeof(c)) && s.nCrates == 1 && s.crates[0].amount == 10);
+		const uint8_t hello[] = {1, 1, 7, 1, 5}, units[] = {7, 3, 0, 0, 0, 0, 0};
+		CHECK(!h9sup::Apply(s, units, sizeof(units)) && s.On() && !h9sup::Apply(s, hello, sizeof(hello)) && !s.On() && !s.nTrucks && !s.nCrates);
+	}
+	// a building's health and building percent, a vehicle's type
+	{
+		static h9st::Model t;
+		h9st::Clear(t);
+		t.on = true;
+		const uint8_t b[] = {h9st::OP_BUILD, 1, 5, 0, 4, 1 | (3 << 2), 0, 0, 0, 0}, c[] = {h9st::OP_COND, 2, 5, 0, 45, 0, 9, 0, 80, 1}, gone[] = {h9st::OP_BUILD, 1, 5, 0, 4, 1, 0, 0, 0, 0};
+		CHECK(h9st::Apply(t, b, sizeof(b), 0) && !t.buildings[0].told && h9st::Apply(t, c, sizeof(c), 0) && t.buildings[0].told && t.buildings[0].percent == 45 && t.buildings[0].state == h9st::COND_FRAME);
+		CHECK(h9st::Apply(t, gone, sizeof(gone), 0) && !t.nBuildings && h9st::Apply(t, b, sizeof(b), 0) && !t.buildings[0].told);
+		const uint8_t u[] = {h9st::OP_UNITS, 3, 0, 0, 0, 0, 2, 204, 2, 1, 1, 0, 0, 2, 1, 1, 0};
+		CHECK(h9st::Apply(t, u, sizeof(u), 0) && t.nUnits == 2 && t.units[0].type == 4 && t.units[0].player == 0 && t.units[1].type == 0 && 0 == strcmp(VehicleName(4), "Buggy") && 0 == strcmp(VehicleName(77), "Vehicle"));
+	}
+
 	const char* map = argc > 3 && strcmp(argv[3], "-") ? argv[3] : nullptr;
-	for (int shot = 0; shot < 5; shot++)
+	for (int shot = 0; shot < 9; shot++)
 	{
 		srand(9);
 		Fill(m, names, shot == 2 ? 57 : 9);
@@ -144,6 +177,25 @@ int main(int argc, char** argv)
 		m.unitsAt = 9.8f;
 		sc.me = true, sc.self = 77, sc.x = -1500, sc.y = -9500, sc.yaw = 60;
 		sc.backdrop = Lay, sc.user = &pic;
+		static h9sup::Model sup;
+		if (shot >= 5)
+		{
+			sup = h9sup::Model();
+			const h9sup::Row rows[] = {{0, 140, 200, 0, 0, -1}, {20, 4, 30, 2, 3, 22}, {21, 0, 30, 4, 0, -1}, {22, 120, 200, 1, 12, -1}, {23, 41, 60, 0, 0, -1}, {24, 12, 30, 0, 1, -1}};
+			for (const auto& r : rows)
+				sup.rows[sup.n++] = r;
+			const struct { int h, kind; float x, y; } b[] = {{20, 1, -13000, -7600}, {21, 1, 600, -4300}, {22, 13, -14600, -10800}, {23, 4, -3600, -8800}, {24, 1, -12200, -10800}};
+			for (const auto& t : b)
+				m.buildings[m.nBuildings++] = {t.h, t.kind, 1, 0, t.x, t.y, 1, t.h == 23 ? 62 : 100, h9st::COND_DONE};
+			for (int i = 0; i < m.nBuildings; i++)
+				if (m.buildings[i].flags & h9st::BLD_FRAME)
+					m.buildings[i].told = 1, m.buildings[i].percent = 45;
+			sup.trucks[sup.nTrucks++] = {900, -7000, -14500, 40, 60, 0, 21, 255};
+			sup.trucks[sup.nTrucks++] = {901, -14000, -10000, 0, 60, 22, -1, 0};
+			sup.crates[sup.nCrates++] = {4000, -9000, 10, 1};
+			sc.sup = &sup;
+			sc.playerName = [](int n) { return n == 1 ? "Kenji" : "Enforcer 12"; };
+		}
 		h9map::Side sd;
 		snprintf(sd.map, sizeof(sd.map), "rustwater");
 		sd.wave = 14, sd.credits = 11840, sd.clock = 1122, sd.hp = 84, sd.armour = 50, sd.commander = shot == 1;
@@ -153,15 +205,65 @@ int main(int argc, char** argv)
 		if (shot == 3)
 			m.zones[3].letter = 'C', sd.hp = -1, sd.wave = -1, sd.credits = -1, sd.clock = -1, m.side = 0;
 		Painter p(ui);
-		if (shot == 4)
+		if (shot == 4 || shot == 8)
 		{
 			Square q;
-			q.x = 300, q.y = 200, q.s = 640;
+			q.x = 300, q.y = 200, q.s = shot == 8 ? 516.0f * H / 1080 : 640.0f;
 			p.Map(sc, q, sc.whole, true);
 			p.Expand(q, false);
+			if (shot == 8)
+			{
+				ToScreen(sc.whole, q, 600, -4300, sc.mx, sc.my);
+				Tip t = p.Find(sc, true);
+				CHECK(t.on && 0 == strcmp(t.title, "Barracks") && strstr(t.body, "Supplies 0 of 30"));
+				p.Show(t);
+			}
 		}
 		else
 			p.Screen(sc, v, sd);
+		if (shot >= 5 && shot < 8)
+		{
+			sd.commander = true;
+			const Square sq = Place(ui).map;
+			auto tip = [&](float wx, float wy, const char* title, const char* part) {
+				ToScreen(v, sq, wx, wy, sc.mx, sc.my);
+				Tip t = p.Find(sc, false);
+				if (!t.on || strcmp(t.title, title) || !strstr(t.body, part))
+					printf("FAILED tip at %.0f %.0f: \"%s\" / \"%s\", wanted \"%s\" / \"%s\"\n", wx, wy, t.title, t.body, title, part), s_failed++;
+				return t;
+			};
+			tip(-6000, -21500, "Vehicle Factory", "Yours. Home stock: 140 of 200 supplies.");
+			tip(-3600, -8800, "Vehicle Factory", "Damaged: 62 % health. Supplies 41 of 60.");
+			tip(-14600, -10800, "Supply Depot", "Supplies 120 of 200, +12 a minute.");
+			tip(-13000, -7600, "Barracks", "Supplies 4 of 30. From the depot: 120.");
+			tip(13800, -4400, "Anti-Air Tower", "Enemy (Side 2).");
+			tip(1500, -5500, "Zone C: Cooling Towers", "Yours. The enemy is taking it: 45 %.");
+			tip(2000, 2500, "Zone E: Refinery Row", "Held by nobody. Your side is taking it: 70 %.");
+			tip(-14800, -12500, "Refinery", "Cut off: no credits until your side holds its zone.");
+			tip(6500, 1000, "Resource node", "Free");
+			tip(-8600, -21300, "Kenji", "Your commander.");
+			tip(6400, -500, "Enemy player", "Last seen 4 s ago.");
+			tip(900, -2600, "Neutral soldier", "He guards a zone.");
+			tip(2400, 1500, "Mutant", "attacks");
+			tip(-7000, -14500, "Supply Truck", "Carries 40 of 60. Goes to: Barracks at Cooling Towers. An AI soldier drives.");
+			tip(4000, -9000, "Supply crates", "10 supplies.");
+			tip(-1500, -9500, "You", "arrow");
+			tip(6500, -1500, "Attack here", "mark");
+			sc.mx = sq.x + 3, sc.my = sq.y + 3;
+			CHECK(!p.Find(sc, false).on);
+			if (shot == 5)
+				p.Show(tip(3600, -7600, "Sentry Turret", "Being built: 45 %. Dim until it is finished."));
+			else if (shot == 6)
+				p.Show(tip(-14600, -10800, "Supply Depot", ""));
+			else
+				p.Show(tip(-17000, -13000, "Radar Mast", "Shows enemies within 107 m."));
+			float bx, by, bw, bh;
+			Painter::ListRow(ui, Place(ui), 0, bx, by, bw, bh);
+			CHECK(Painter::ListPlace(ui, sup, bx + 5, by + 5) == 21 && Painter::ListPlace(ui, sup, bx - 5, by + 5) == 0);
+			float px, py;
+			ToScreen(v, sq, 600, -4300, px, py);
+			CHECK(Painter::PlaceAt(m, sup, v, sq, px + 3, py, 18) == 21 && Painter::PlaceAt(m, sup, v, sq, px + 60, py + 60, 18) == 0);
+		}
 		if (shot == 1)
 		{
 			h9fx::MarkMenu mm;
@@ -172,7 +274,7 @@ int main(int argc, char** argv)
 			mm.hover = 0;
 			p.Menu(mm, sc.whole);
 		}
-		static const char* const name[] = {"21_full_map", "21b_full_map_zoom_menu", "21d_full_map_64", "21_no_side", "21c_map_tab"};
+		static const char* const name[] = {"21_full_map", "21b_full_map_zoom_menu", "21d_full_map_64", "21_no_side", "21c_map_tab", "map_tip_frame", "map_tip_depot", "map_tip_mast", "map_tab_tip"};
 		char path[512];
 		snprintf(path, sizeof(path), "%s/%s_%dx%d.ppm", argv[2], name[shot], W, H);
 		CHECK(g.SavePpm(path));

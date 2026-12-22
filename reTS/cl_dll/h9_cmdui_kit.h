@@ -36,8 +36,9 @@ struct Kit
 	{
 		Pt p[8];
 		const int n = Shape(p, x, y, w, h, cut, cut);
+		alpha = ui.Ground(alpha);
 		if (glow)
-			ui.Glow(p, n, PURPLE_DEEP, 46, ui.S(10));
+			ui.Glow(p, n, PURPLE_DEEP, ui.Ground(46), ui.S(10));
 		const Rgb top = Mix(BG, RAISED, 0.55f);
 		const Rgb bot = {(uint8_t)(BG.r * 0.85f), (uint8_t)(BG.g * 0.85f), (uint8_t)(BG.b * 0.85f)};
 		ui.Poly(p, n, top, alpha, &bot, alpha);
@@ -48,15 +49,15 @@ struct Kit
 			for (float gx = x + step; gx < x + w - 1; gx += step)
 			{
 				const float y0 = gx < x + c ? y + (c - (gx - x)) : y, y1 = gx > x + w - c ? y + h - (c - (x + w - gx)) : y + h;
-				ui.Rect(floorf(gx), y0, 1, y1 - y0, PURPLE, 9);
+				ui.Rect(floorf(gx), y0, 1, y1 - y0, PURPLE, ui.Ground(9));
 			}
 			for (float gy = y + step; gy < y + h - 1; gy += step)
 			{
 				const float x0 = gy < y + c ? x + (c - (gy - y)) : x, x1 = gy > y + h - c ? x + w - (c - (y + h - gy)) : x + w;
-				ui.Rect(x0, floorf(gy), x1 - x0, 1, PURPLE, 9);
+				ui.Rect(x0, floorf(gy), x1 - x0, 1, PURPLE, ui.Ground(9));
 			}
 		}
-		ui.Outline(p, n, ui.Hair(), EDGE, 235);
+		ui.Outline(p, n, ui.Hair(), EDGE, ui.Frame(235));
 		ui.Grad(x + ui.S(cut), y + 1, w - ui.S(cut) - 2, ui.Hair(), PURPLE, 150, PURPLE, 0, true);
 		if (ticks)
 		{
@@ -71,14 +72,17 @@ struct Kit
 		}
 	}
 
+	static bool Same(Rgb a, Rgb b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 	// a slab without the chrome: for plates, toasts, cards
 	void Slab(float x, float y, float w, float h, float cut, Rgb fill, int a, const Rgb* edge = nullptr, int edgeA = 230)
 	{
 		Pt p[8];
 		const int n = Shape(p, x, y, w, h, cut, cut);
-		ui.Poly(p, n, fill, a);
+		// a plate's or a plain row's ground goes with cl_h9_ui_opacity, and its plain frame; one in a colour that says something does not
+		const bool ground = Same(fill, BG) || Same(fill, SURFACE);
+		ui.Poly(p, n, fill, ground ? ui.Ground(a) : a);
 		if (edge)
-			ui.Outline(p, n, ui.Hair(), *edge, edgeA);
+			ui.Outline(p, n, ui.Hair(), *edge, ground && (Same(*edge, EDGE) || Same(*edge, LINE)) ? ui.Frame(edgeA) : edgeA);
 	}
 	void SlabGlow(float x, float y, float w, float h, float cut, Rgb c, int a, float r)
 	{
@@ -221,7 +225,7 @@ struct Kit
 			ui.Outline(p, n, ui.Hair(), BAD, 140);
 		}
 		else
-			ui.Poly(p, n, SURFACE, state == ST_OFF ? 90 : 150);
+			ui.Poly(p, n, SURFACE, ui.Ground(state == ST_OFF ? 90 : 150));
 		const float mid = y + rh / 2;
 		float lx = x + ui.S(12);
 		if (key && *key)
@@ -279,6 +283,30 @@ struct Kit
 
 	// text over the world on a dark plate
 	void Plate(float x, float y, float w, float h, int a = 196) { Slab(x, y, w, h, 6, BG, a); }
+
+	// a five-pointed star about its middle, r to its points
+	void Star(float cx, float cy, float r, Rgb c, int a)
+	{
+		if (a <= 0)
+			return;
+		if (ui.PlainMode())
+		{
+			ui.Rect(cx - r / 2, cy - r / 2, r, r, c, a);
+			return;
+		}
+		auto draw = [&](float R, Rgb in, Rgb out, int al) {
+			for (int i = 0; i < 5; i++)
+			{
+				const float t = (-90.0f + 72.0f * i) * 0.0174533f, h = 36.0f * 0.0174533f, q = R * 0.42f;
+				const Pt l[3] = {{cx, cy}, {cx + cosf(t - h) * q, cy + sinf(t - h) * q}, {cx + cosf(t) * R, cy + sinf(t) * R}};
+				const Pt g[3] = {{cx, cy}, {cx + cosf(t) * R, cy + sinf(t) * R}, {cx + cosf(t + h) * q, cy + sinf(t + h) * q}};
+				ui.Poly(l, 3, in, al);
+				ui.Poly(g, 3, out, al);
+			}
+		};
+		draw(r * 1.38f, VOIDC, VOIDC, a * 200 / 255);
+		draw(r, Mix(c, WHITE, 0.45f), c, a); // its left faces lit, as a badge's
+	}
 
 	// words wrapped into lines no wider than w
 	int Wrap(const char* s, int face, float px, float w, char (*out)[128], int maxLines)

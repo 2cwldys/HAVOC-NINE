@@ -3,6 +3,7 @@
 // the cvars, the test command, and the fill over the view (FillRGBABlend, as the sandstorm's haze; an engine without it adds the red).
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "h9_rage.h"
 #include "h9_rage_calc.h"
@@ -65,6 +66,8 @@ void H9Rage_Init()
 
 void H9Rage_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_rage.Clear();
 }
 

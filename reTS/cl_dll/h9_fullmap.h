@@ -15,5 +15,7 @@ bool H9FullMap_KeyInput(bool down, int keynum, const char* binding);
 void H9FullMap_DrawTab(int x, int y, int w, int h);
 bool H9FullMap_TabPick(int x, int y, int w, int h, int mx, int my, float& wx, float& wy);
 bool H9FullMap_TabExpand(int x, int y, int w, int h, int mx, int my);
+int H9FullMap_TabPlace(int x, int y, int w, int h, int mx, int my); // the own building with supplies under the cursor on the Map tab, 0 none
+bool H9FullMap_SupplyMsg(const void* buf, int size); // each H9StRadar message: true when it was about supplies only
 void H9FullMap_Open();
 // ---- end H9 full-screen map ----------------------------------------------------------------------------------------------------------------------

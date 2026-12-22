@@ -20,6 +20,7 @@
 
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "netadr.h"
 #include "interface.h"
@@ -43,7 +44,8 @@ TeamFortressViewport* gViewPort = NULL;
 
 
 #include "particleman.h"
-#include "ts_emitter.h" // TSEmitter_Frame
+#include "ts_emitter.h"
+void EV_LightRocketFrame(); // ev_ts.cpp // TSEmitter_Frame
 #include "h9_rallysnd.h" // H9RallySnd_Frame
 #include "h9_vehicle_pred.h" // H9VehPred_PlayerMove
 #include "h9_keymap.h" // H9Keys_Frame
@@ -181,12 +183,20 @@ so the HUD can reinitialize itself.
 ==========================
 */
 
+static char s_szVidLevel[64]; // the last frame's map and its clock
+static float s_flVidTime = 0;
+static bool s_bVidResize = false;
+
+bool H9VidInit_Resize() { return s_bVidResize; }
+
 int DLLEXPORT HUD_VidInit()
 {
+	s_bVidResize = h9vid::IsResize(gEngfuncs.pfnGetLevelName(), gEngfuncs.GetClientTime(), s_szVidLevel, s_flVidTime);
 	//	RecClHudVidInit();
 	gHUD.VidInit();
 
 	VGui_Startup();
+	s_bVidResize = false;
 
 	return 1;
 }
@@ -276,9 +286,12 @@ Called by engine every frame that client .dll is loaded
 
 void DLLEXPORT HUD_Frame(double time)
 {
+	s_flVidTime = gEngfuncs.GetClientTime();
+	strncpy(s_szVidLevel, gEngfuncs.pfnGetLevelName() ? gEngfuncs.pfnGetLevelName() : "", sizeof(s_szVidLevel) - 1);
 	//	RecClHudFrame(time);
 
 	GetClientVoiceMgr()->Frame(time);
+	EV_LightRocketFrame(); // ev_ts.cpp: the light launcher's reload
 	TSEmitter_Frame(time); // client.dll HUD_Frame -> FUN_1003ab40: the map's ts_emitter effects
 	H9Travel_Frame(); // H9: the ship this player is aboard leaves for another server (h9_travel.cpp)
 	{

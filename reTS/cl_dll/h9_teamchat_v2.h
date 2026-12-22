@@ -245,7 +245,7 @@ public:
 			}
 			else
 			{
-				ui.Poly(b, bn, SURFACE, 200);
+				ui.Poly(b, bn, SURFACE, ui.Ground(200));
 				ui.Outline(b, bn, ui.Hair(), LINE, 255);
 			}
 			ui.Text(bx + bw / 2, mid, labels[i], F_DISPLAY, 14, on ? TEXT : MUTED, 255, AL_CENTRE, 2.0f, true, false);

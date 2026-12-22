@@ -18,6 +18,7 @@
 #include "h9_sttab.h"
 #include "h9_teamsel.h"
 #include "h9_vehdes.h"
+#include "player_info.h"       // the names in the tooltips
 
 #include <stdio.h>
 #include <string.h>
@@ -39,6 +40,7 @@ View s_view;
 bool s_bView; // s_view is set for this map
 Square s_square;
 h9fx::MarkMenu s_menu;
+h9sup::Model s_sup;
 int s_iPrevButtons;
 bool s_bPressed, s_bDragged;
 int s_pressX, s_pressY, s_lastX, s_lastY;
@@ -49,6 +51,15 @@ bool Overlay(void*, float x, float y, float w, float h, float u0, float v0, floa
 }
 
 View TheWhole() { return Whole(H9Strategy_Model(), H9Strategy_Overview()); }
+
+const char* NameOf(int slot)
+{
+	static hud_player_info_t info;
+	memset(&info, 0, sizeof(info));
+	if (slot >= 1 && slot <= gEngfuncs.GetMaxClients())
+		gEngfuncs.pfnGetPlayerInfo(slot, &info);
+	return info.name ? info.name : "";
+}
 
 // What both maps show; live is the caller's copy with the engine's places for the teammates it has.
 void SetScene(Scene& sc, h9st::Model& live)
@@ -62,6 +73,11 @@ void SetScene(Scene& sc, h9st::Model& live)
 	sc.whole = TheWhole();
 	sc.now = gEngfuncs.GetClientTime();
 	sc.backdrop = Overlay;
+	sc.sup = &s_sup;
+	sc.playerName = NameOf;
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	sc.mx = (float)mx, sc.my = (float)my;
 	if (cl_entity_t* local = gEngfuncs.GetLocalPlayer())
 	{
 		float a[3];
@@ -142,7 +158,18 @@ void Click(int mx, int my)
 		return;
 	}
 	if (!s_square.Has((float)mx, (float)my))
+	{
+		// a row of the supplies' list: the commander sends a truck there
+		const int place = AmCommander() ? Painter::ListPlace(H9CmdUi_Frame(), s_sup, (float)mx, (float)my) : 0;
+		if (place > 0)
+		{
+			char cmd[32];
+			snprintf(cmd, sizeof(cmd), "st_sup_send %d", place);
+			Send(cmd);
+			PlaySound("common/wpn_select.wav", 0.6f);
+		}
 		return;
+	}
 	float wx, wy, wz = 0;
 	ToWorld(s_view, s_square, (float)mx, (float)my, wx, wy);
 	const bool haveZ = H9Strategy_Ground(wx, wy, wz);
@@ -151,6 +178,7 @@ void Click(int mx, int my)
 		cmdui::Ui& ui = H9CmdUi_Frame();
 		h9fx::MenuOpen(s_menu, mx, my, wx, wy, wz, haveZ, true, H9StFx_Get().st, gHUD.m_flTime, H9Commander_IsUp(), (int)s_square.x, (int)s_square.y,
 			(int)s_square.s, (int)s_square.s, ui.Si(272), ui.Si(44));
+		h9fx::MenuSupply(s_menu, Painter::PlaceAt(H9Strategy_Model(), s_sup, s_view, s_square, (float)mx, (float)my, ui.S(18)), (int)s_square.y, (int)s_square.s);
 		PlaySound("common/wpn_moveselect.wav", 0.5f);
 		return;
 	}
@@ -182,6 +210,7 @@ void CheckLevel()
 		return;
 	snprintf(s_level, sizeof(s_level), "%s", level ? level : "");
 	s_names = Names();
+	s_sup = h9sup::Model();
 	s_bView = false;
 	Shut();
 }
@@ -252,6 +281,8 @@ public:
 			s_menu.hover = h9fx::MenuItemAt(s_menu, mx, my);
 			p.Menu(s_menu, sc.whole);
 		}
+		else if (!(s_bPressed && s_bDragged))
+			p.Show(p.Find(sc, false));
 		return true;
 	}
 };
@@ -314,6 +345,8 @@ void H9FullMap_HandleMouse(int buttons)
 			return;
 		}
 		s_bPressed = s_square.Has((float)mx, (float)my);
+		if (!s_bPressed)
+			Click(mx, my);
 		s_bDragged = false;
 		s_pressX = s_lastX = mx, s_pressY = s_lastY = my;
 	}
@@ -386,9 +419,10 @@ void H9FullMap_DrawTab(int x, int y, int w, int h)
 	const Square q = TabSquare(x, y, w, h);
 	Painter p(ui);
 	p.Map(sc, q, sc.whole, true);
-	int mx = 0, my = 0;
-	IN_GetMousePos(&mx, &my);
-	p.Expand(q, H9FullMap_TabExpand(x, y, w, h, mx, my));
+	const bool expand = H9FullMap_TabExpand(x, y, w, h, (int)sc.mx, (int)sc.my);
+	p.Expand(q, expand);
+	if (!expand && !H9StTab_MenuUp())
+		p.Show(p.Find(sc, true));
 }
 
 bool H9FullMap_TabPick(int x, int y, int w, int h, int mx, int my, float& wx, float& wy)
@@ -398,6 +432,17 @@ bool H9FullMap_TabPick(int x, int y, int w, int h, int mx, int my, float& wx, fl
 		return false;
 	ToWorld(TheWhole(), q, (float)mx, (float)my, wx, wy);
 	return true;
+}
+
+int H9FullMap_TabPlace(int x, int y, int w, int h, int mx, int my)
+{
+	return Painter::PlaceAt(H9Strategy_Model(), s_sup, TheWhole(), TabSquare(x, y, w, h), (float)mx, (float)my, H9CmdUi_Frame().S(16));
+}
+
+bool H9FullMap_SupplyMsg(const void* buf, int size)
+{
+	CheckLevel();
+	return h9sup::Apply(s_sup, buf, size);
 }
 
 bool H9FullMap_TabExpand(int x, int y, int w, int h, int mx, int my)

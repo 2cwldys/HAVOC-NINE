@@ -73,7 +73,8 @@ int main(int argc, char** argv)
 	const float ux[] = {-300, -100, -500, 700, 800}, uy[] = {-1500, -1300, -1700, -900, -700};
 	for (int i = 0; i < 5; i++)
 		m.units[i] = {i + 2, i < 3 ? (int)UNIT_MATE : (int)UNIT_ENEMY, i < 3 ? 1 : 2, 0, ux[i], uy[i], 90.0f};
-	m.nUnits = 5;
+	m.units[5] = {0, UNIT_MUTANT, 0, 0, -1200, -2400, 0.0f}, m.units[6] = {0, UNIT_MUTANT, 0, 0, -1000, -2500, 0.0f}, m.units[7] = {0, UNIT_FOEAI, 2, 0, 500, -300, 0.0f}, m.units[8] = {0, UNIT_FOEAI, 0, 0, 200, -900, 0.0f};
+	m.nUnits = 9;
 	View v;
 	v.ox = -400, v.oy = -1600, v.yaw = 60, v.range = 2500, v.rotate = true;
 	const RadarBox box = PlaceRadar(1920, 1080, RADAR_SIZE_DEFAULT);

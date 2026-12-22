@@ -60,6 +60,9 @@ const h9note::Status* FreshStatus()
 
 const char* WeaponName(int type)
 {
+	const s_weapon_info* tube = type == TSW_MECHROCKET ? get_weapon_info(TSW_MECHROCKET) : nullptr;
+	if (tube && tube->iClip == 1 && tube->iSalvo == 1) // Strategy's light launcher: the server told this game its numbers (ts_mechrocket.cpp)
+		return "Light Rocket";
 	const char* held = MSSlots_HeldName(type);
 	return held ? held : (type == TSW_MELEE ? "Kung fu" : get_weapon_info((tsweapon_t)type)->pszName);
 }

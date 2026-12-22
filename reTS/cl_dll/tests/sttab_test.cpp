@@ -178,19 +178,22 @@ static void TestClicks()
 	u2.Reset();
 	u2.MouseDown(t, L2, 0, L2.tab[0].x + 2, L2.tab[0].y + 2, 1.0f);
 	CHECK(u2.nout == 0);
-	// a click on a row chooses it; a click outside closes
+	// a click on a row picks it and sends nothing (TestPick has the rest); a click outside closes
 	u2.Reset();
 	u2.MouseDown(t, L2, 0, L2.row[1].x + 30, L2.row[1].y + 3, 1.0f);
-	CHECK(u2.nout == 1 && strcmp(u2.out[0], "sttab pick 5 1") == 0);
+	CHECK(u2.nout == 0 && t.sel == 1);
 	u2.Reset();
 	u2.MouseDown(t, L2, 0, 2, 2, 1.0f);
 	CHECK(u2.wantClose);
 
-	// keys: a digit chooses, Tab steps to the next open tab (skipping the shut one, round to the first), the arrows move the hover past headings
+	// keys: a digit picks and once more does it, Tab steps to the next open tab (skipping the shut one, round to the first), the arrows
+	// move the pick past headings, Enter does it
 	Model k;
 	Standard(k);
 	Ui u3;
 	u3.Key(k, IK_DIGIT, 1, 1.0f);
+	CHECK(u3.nout == 0 && k.sel == 1);
+	u3.Key(k, IK_DIGIT, 1, 5.0f);
 	CHECK(u3.nout == 1 && strcmp(u3.out[0], "sttab pick 5 1") == 0);
 	u3.Reset();
 	u3.Key(k, IK_DIGIT, 0, 1.0f);
@@ -203,10 +206,11 @@ static void TestClicks()
 	u3.Key(k, IK_TAB_NEXT, 0, 1.0f);
 	CHECK(u3.nout == 1 && strcmp(u3.out[0], "sttab tab 5 1") == 0);
 	u3.Reset();
+	k.Deselect();
 	u3.Key(k, IK_DOWN, 0, 1.0f);
-	CHECK(u3.hover == 1);
+	CHECK(k.sel == 1);
 	u3.Key(k, IK_UP, 0, 1.0f);
-	CHECK(u3.hover == 4); // round past the heading to the last row
+	CHECK(k.sel == 4); // round past the heading to the last row
 	u3.Key(k, IK_ENTER, 0, 1.0f);
 	CHECK(u3.nout == 1 && strcmp(u3.out[0], "sttab pick 5 4") == 0);
 	u3.Reset();
@@ -216,6 +220,141 @@ static void TestClicks()
 	Model none;
 	Ui u4;
 	CHECK(!u4.Key(none, IK_DIGIT, 1, 1.0f) && !u4.MouseDown(none, L2, 0, 5, 5, 1.0f));
+}
+
+// A window of the vehicles tab: two designs, one the side cannot pay, one to cancel, one that opens a page, Back.
+static void Orders(Model& md, int serial, int flags, bool queued)
+{
+	Open(serial, flags, 2, 1, queued ? 7 : 6, "Strategy  //  MSR", "Commander").To(md);
+	Msg t;
+	t.Byte(OP_TABS).Byte(serial).Byte(0).Byte(2).Byte(T_ON).Str("Team").Byte(T_ON | T_CMDR).Str("Vehicles");
+	t.To(md);
+	Msg r;
+	r.Byte(OP_ROWS).Byte(serial).Byte(0).Byte(queued ? 7 : 6);
+	r.Byte(F_HEAD).Byte(0).Byte(255).Str("Order").Str("");
+	if (queued)
+		r.Byte(F_ON | F_CONFIRM | F_RED).Byte(9).Byte(40).Str("Buggy for Kane").Str("22 s left");
+	r.Byte(F_ON).Byte(1).Byte(255).Str("Buggy").Str("\xA2" "136  45 s");
+	r.Byte(F_ON).Byte(2).Byte(255).Str("APC").Str("\xA2" "320 + 10 sup  60 s");
+	r.Byte(0).Byte(3).Byte(255).Str("Heavy tank").Str("40 credits short");
+	r.Byte(F_ON | F_MORE).Byte(4).Byte(255).Str("Every design").Str("");
+	r.Byte(F_ON).Byte(10).Byte(255).Str("Back").Str("");
+	r.To(md);
+	if (queued)
+	{
+		Msg v;
+		v.Byte(OP_VERBS).Byte(serial).Byte(1).Byte(1).Str("Cancel");
+		CHECK(v.To(md));
+	}
+}
+
+static void TestPick()
+{
+	const arpctx::IRect safe(0, 40, 1280, 600);
+	auto text = [](Model& m, int row, float now) {
+		char a[STATUS_LEN], c[12];
+		ButtonText(m, row, now, a, sizeof(a), c, sizeof(c));
+		return std::string(a) + (c[0] ? "|" : "") + c;
+	};
+	Model md;
+	Orders(md, 7, 0, false);
+	Ui ui;
+	Layout L = BuildLayout(md, 1280, 720, 19, 1.0f, safe);
+	auto at = [&](int row, int button, float now) { ui.MouseDown(md, L, button, L.row[row].x + 30, L.row[row].y + 4, now); };
+	auto act = [&](float now) { ui.MouseDown(md, L, 0, L.act.x + L.act.w / 2, L.act.y + L.act.h / 2, now); };
+	CHECK(L.act.w > 100 && L.act.x >= L.detail.x && L.act.B() <= L.detail.B() && L.act.R() <= L.detail.R());
+	// nothing picked: the button does nothing and says so
+	act(1.0f);
+	CHECK(ui.nout == 0 && ui.sound == SND_DENY && md.HasStatus(1.1f));
+	// one click picks and sends nothing; the mouse over another row lights it and the pick stays
+	at(1, 0, 2.0f);
+	CHECK(ui.nout == 0 && md.sel == 1);
+	ui.MouseMove(md, L, L.row[2].x + 30, L.row[2].y + 4);
+	CHECK(ui.hover == 2 && md.sel == 1);
+	ui.MouseMove(md, L, L.act.x + 4, L.act.y + 4);
+	CHECK(ui.hover == -1 && ui.hoverAct && md.sel == 1);
+	CHECK(text(md, 1, 2.0f) == "ORDER BUGGY|136");
+	CHECK(text(md, 2, 2.0f) == "ORDER APC|320");
+	CHECK(text(md, 3, 2.0f) == "NOT ENOUGH CREDITS: 40 SHORT");
+	// the button does it on one click, and again
+	act(3.0f);
+	CHECK(ui.nout == 1 && strcmp(ui.out[0], "sttab pick 7 1") == 0 && md.sel == 1);
+	act(4.0f);
+	CHECK(ui.nout == 2);
+	// a second click long after picks only; soon after does it; a click on another row in between is no double click
+	ui.Reset();
+	at(1, 0, 10.0f);
+	at(1, 0, 11.0f);
+	CHECK(ui.nout == 0);
+	at(2, 0, 11.2f);
+	CHECK(ui.nout == 0 && md.sel == 2);
+	at(1, 0, 11.3f);
+	CHECK(ui.nout == 0 && md.sel == 1);
+	at(1, 0, 11.5f);
+	CHECK(ui.nout == 1 && strcmp(ui.out[0], "sttab pick 7 1") == 0);
+	at(1, 0, 11.6f); // a third click is the first of a new pair
+	CHECK(ui.nout == 1);
+	// a row the side cannot pay can be picked to read it; neither the button nor Enter nor a double click sends anything
+	ui.Reset();
+	at(3, 0, 20.0f);
+	CHECK(md.sel == 3);
+	at(3, 0, 20.2f);
+	act(21.0f);
+	ui.Key(md, IK_ENTER, 0, 22.0f);
+	CHECK(ui.nout == 0 && md.HasStatus(22.1f) && strcmp(md.status, "Not enough credits: 40 short") == 0);
+	// a row that opens a page, and Back, act on one click and one key
+	ui.Reset();
+	at(4, 0, 30.0f);
+	CHECK(ui.nout == 1 && strcmp(ui.out[0], "sttab pick 7 4") == 0 && md.sel == 3);
+	at(5, 0, 31.0f);
+	CHECK(ui.nout == 2 && strcmp(ui.out[1], "sttab pick 7 5") == 0);
+	ui.Reset();
+	ui.Key(md, IK_DIGIT, 4, 32.0f);
+	ui.Key(md, IK_DIGIT, 0, 33.0f);
+	CHECK(ui.nout == 2);
+	// Enter does the row picked
+	ui.Reset();
+	ui.Key(md, IK_DIGIT, 1, 34.0f);
+	CHECK(ui.nout == 0 && md.sel == 1);
+	ui.Key(md, IK_ENTER, 0, 35.0f);
+	CHECK(ui.nout == 1 && strcmp(ui.out[0], "sttab pick 7 1") == 0);
+	// ordered: a row joins the list and every row moves; the pick stays on the Buggy and orders another
+	ui.Reset();
+	Orders(md, 8, 0, true);
+	L = BuildLayout(md, 1280, 720, 19, 1.0f, safe);
+	CHECK(md.sel == 2 && strcmp(md.rows[md.sel].label, "Buggy") == 0);
+	act(40.0f);
+	CHECK(ui.nout == 1 && strcmp(ui.out[0], "sttab pick 8 2") == 0);
+	// the refresh twice a second keeps it too
+	Orders(md, 8, W_SAME, true);
+	CHECK(md.sel == 2);
+	// the queued one: its button cancels it, and asks a second click
+	ui.Reset();
+	at(1, 0, 50.0f);
+	CHECK(text(md, 1, 50.0f) == "CANCEL BUGGY FOR KANE" && md.sel == 1);
+	act(51.0f);
+	CHECK(ui.nout == 0 && md.IsArmed(1, 51.1f) && text(md, 1, 51.1f) == "CLICK AGAIN TO CONFIRM");
+	act(52.0f);
+	CHECK(ui.nout == 1 && strcmp(ui.out[0], "sttab pick 8 1") == 0);
+	// picking another row lets the armed one go
+	ui.Reset();
+	act(60.0f);
+	CHECK(md.IsArmed(1, 60.1f));
+	at(2, 0, 60.5f);
+	CHECK(!md.IsArmed(1, 60.6f) && ui.nout == 0);
+	// a row gone: nothing is picked, and the button does nothing
+	at(1, 0, 70.0f);
+	Orders(md, 9, 0, false);
+	CHECK(md.sel == -1);
+	// another tab forgets the pick
+	at(1, 0, 71.0f);
+	CHECK(md.sel == 1);
+	Open(9, 0, 2, 0, 6).To(md);
+	CHECK(md.sel == -1 && !md.selLabel[0]);
+	// verbs a server sends out of place do no harm
+	Msg bad;
+	bad.Byte(OP_VERBS).Byte(9).Byte(2).Byte(200).Str("Order").Byte(0);
+	CHECK(!bad.To(md));
 }
 
 static int Width8(const char* s)
@@ -424,6 +563,7 @@ int main()
 {
 	TestMessages();
 	TestClicks();
+	TestPick();
 	TestLayout();
 	TestMapClicks();
 	printf("%d of %d checks passed\n", g_checked - g_failed, g_checked);

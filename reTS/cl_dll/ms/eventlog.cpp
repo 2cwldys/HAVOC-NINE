@@ -3,6 +3,7 @@
 // hook, the userinfo key, and the drawing with FillRGBA and the HUD font (TSHud_DrawString) as TS draws its weapon box.
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -135,6 +136,8 @@ void MSEventLog_Init()
 
 void MSEventLog_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

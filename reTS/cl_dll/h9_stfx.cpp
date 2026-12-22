@@ -597,3 +597,9 @@ void H9StFx_Init()
 	gHUD.AddHudElem(&s_Hud);
 }
 // ---- end H9 Strategy: the Orbital Lance and the pings ---------------------------------------------------------------------------------
+
+// CHud::VidInit calls this (hud.cpp): the H9 elements are not on its list.
+void H9StFx_VidInit()
+{
+	s_Hud.VidInit();
+}

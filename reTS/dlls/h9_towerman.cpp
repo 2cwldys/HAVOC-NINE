@@ -191,6 +191,11 @@ void CH9TowerMan::Place()
 		h9veh::TowerEye(V_max(-60.0f, V_min(60.0f, -p->pev->v_angle.x)), out, up);
 		Vector eye = t->pev->origin + Vector(cosf(look), sinf(look), 0) * out;
 		eye.z = t->pev->origin.z + up - p->pev->view_ofs.z;
+		if (H9Vehicle_CmdBehind(p->entindex(), up)) // the camera behind him: the rounds go along its line (st_build.sma's tower_manned begins at his eye)
+		{
+			const h9veh::V3 over = h9veh::ViewUp(p->pev->v_angle.x, p->pev->v_angle.y);
+			eye = eye + Vector(over.x, over.y, over.z) * V_max(0.0f, V_min(up, h9veh::TOWER_OVER));
+		}
 		UTIL_SetOrigin(p->pev, eye);
 	}
 }
@@ -313,7 +318,7 @@ void CH9TowerMan::Take(CBasePlayer* pPlayer)
 	pPlayer->pev->takedamage = DAMAGE_AIM;
 	Place();
 	Tell(true);
-	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "MG Tower\nattack fires, the mouse aims, use gets down");
+	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "MG Tower\nattack fires, the mouse aims, reload changes the camera, use gets down");
 	pev->nextthink = gpGlobals->time;
 }
 

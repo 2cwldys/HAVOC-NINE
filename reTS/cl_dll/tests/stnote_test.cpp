@@ -491,6 +491,12 @@ static void TestStatusAndLive()
 		CHECK(x.ext && x.cls == 2 && x.income == 312 && x.clock == 760 && x.wave == 9 && x.wavePeriod == 10 && x.waiting == 2);
 		CHECK(0 == strcmp(x.waitNames, "Enforcer 6, Enforcer 1") && x.pool == 123456);
 		CHECK(!ParseStatus(e.data(), (int)e.size() - 1, x)); // cut short
+		CHECK(!(x.flags & S_NO_SUPPLIES));
+		e.push_back(1); // why nobody respawns
+		CHECK(ParseStatus(e.data(), (int)e.size(), x) && x.ext && (x.flags & S_NO_SUPPLIES));
+		e.back() = 0;
+		CHECK(ParseStatus(e.data(), (int)e.size(), x) && !(x.flags & S_NO_SUPPLIES));
+		e.pop_back();
 		e[b.size() + 5] = 255;
 		CHECK(ParseStatus(e.data(), (int)e.size(), x) && x.wave == -1);
 	}

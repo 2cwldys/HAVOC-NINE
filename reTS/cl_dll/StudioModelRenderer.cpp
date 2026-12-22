@@ -2,6 +2,7 @@
 // routines for setting up to draw 3DStudio models
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "const.h"
 #include "com_model.h"
@@ -214,16 +215,18 @@ static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now
 // a new map: the models of the last one are gone
 void H9BodyLook_Clear()
 {
+	if (H9VidInit_Resize())
+		return;
 	memset(s_bodyLooks, 0, sizeof(s_bodyLooks));
 	s_bodyLook = NULL;
 }
 
-// H9 Strategy: the sentry kit in a player's hands (v_ and p_sentrykit.mdl) wears his side's colours: a skin a side, 0 for neither.
+// H9 Strategy: the sentry kit, the satchel and the light rocket launcher in a player's hands (v_ and p_ models) wear his side's colours: a skin a side, 0 for neither.
 // -1 for any other model.
 int H9Board_SideOf(int slot); // vgui_ScorePanel.cpp
 static int H9KitSkin(const model_t* model, const studiohdr_t* header, int slot)
 {
-	if (model == NULL || header == NULL || strstr(model->name, "_sentrykit.mdl") == NULL)
+	if (model == NULL || header == NULL || (strstr(model->name, "_sentrykit.mdl") == NULL && strstr(model->name, "_satchel.mdl") == NULL && strstr(model->name, "_lightrocket.mdl") == NULL))
 		return -1;
 	const int side = H9Board_SideOf(slot);
 	return side < header->numskinfamilies ? side : 0;
@@ -1256,6 +1259,22 @@ void CStudioModelRenderer::StudioSetupBones()
 		h9npcgait::Split(
 			m_pStudioHeader->numbones, s_h9NpcSpine, pos, q, pos2, q2, [](float* quat, float* angles) { QuaternionAngles(quat, angles); },
 			[](float* angles, float* quat) { AngleQuaternion(angles, quat); });
+	}
+
+	// H9 Strategy: the gunship's gun under its nose, two bones turned by their names (h9_vehicle_view.cpp)
+	float h9Yaw, h9Pitch;
+	if (m_pPlayerInfo == NULL && H9Veh_ChinGun(m_pCurrentEntity, m_pRenderModel->name, StudioEstimateInterpolant(), &h9Yaw, &h9Pitch))
+	{
+		for (i = 0; i < m_pStudioHeader->numbones; i++)
+		{
+			const bool yaw = 0 == strcmp(pbones[i].name, "chin_yaw");
+			if (!yaw && 0 != strcmp(pbones[i].name, "chin_pitch"))
+				continue;
+			float turn[3];
+			QuaternionAngles(q[i], turn); // roll, pitch, yaw
+			turn[yaw ? 2 : 1] += (yaw ? h9Yaw : -h9Pitch) * (float)(M_PI / 180.0);
+			AngleQuaternion(turn, q[i]);
+		}
 	}
 
 	// H9 rally: the local car's suspension (HL Rally, StudioModelRenderer.cpp:896-915): four bones found by their names get the trace's offset along z

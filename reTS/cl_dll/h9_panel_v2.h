@@ -200,7 +200,7 @@ struct Painter
 				else if (r.flags & H9V_ROW_RED)
 					ui.Poly(p, n, cmdui::BAD, 34);
 				else
-					ui.Poly(p, n, cmdui::SURFACE, dim ? 90 : 170);
+					ui.Poly(p, n, cmdui::SURFACE, ui.Ground(dim ? 90 : 170));
 			}
 			float lx = x0 + ui.S(8);
 			if (keyed)

@@ -1270,6 +1270,8 @@ static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, en
 		killer_weapon_name = "Shrapnel";
 	else if (strncmp(killer_weapon_name, "grenade", 8) == 0) // @0x10c734 = "handgrenade"+4
 		killer_weapon_name = "M61 Grenade";
+	else if (strcmp(killer_weapon_name, "h9_mechrocket_light") == 0) // Strategy's light rocket launcher
+		killer_weapon_name = "Light Rocket";
 	else if (strncmp(killer_weapon_name, "h9_mechrocket", 14) == 0) // the Mech rocket launcher's rocket
 		killer_weapon_name = "Mech Rocket";
 	else if (const char* pszVehicle = H9Vehicle_KillName(killer_weapon_name)) // H9 Strategy: a vehicle's shell, guns or tracks (h9_vehicle.cpp)

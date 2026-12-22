@@ -1332,6 +1332,14 @@ void H9Weather_FogGiven(const float color[3], float start, float end, int how)
 
 void H9Weather_NoFog() { s_fog.on = false; }
 
+float H9Weather_FogBefore(float dist)
+{
+	if (!s_fog.on || s_fog.end <= s_fog.start)
+		return 0.0f;
+	const float f = (dist - s_fog.start) / (s_fog.end - s_fog.start);
+	return f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
+}
+
 int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 {
 	s_fog.on = false;

@@ -508,7 +508,8 @@ enum
 	S_YOU_COMMAND = 1,   // the player is the commander
 	S_TICKETS = 2,       // the respawns cost tickets: the count is shown
 	S_NO_BARRACKS = 4,   // nobody of the side respawns: no barracks
-	S_NO_CREDITS = 8     // nobody of the side respawns: the pool cannot pay
+	S_NO_CREDITS = 8,    // nobody of the side respawns: the pool cannot pay
+	S_NO_SUPPLIES = 16   // with S_NO_CREDITS: it is the supplies of its barracks that are out (never in the message's flags: the byte after the names)
 };
 
 struct Status
@@ -575,6 +576,8 @@ inline bool ParseStatus(const void* buf, int size, Status& st)
 		r.Str(s.waitNames, (int)sizeof(s.waitNames));
 		if (!r.ok || s.clock < 0)
 			return false;
+		if (r.i < r.n && r.Byte() == 1) // st_supply: why nobody respawns
+			s.flags |= S_NO_SUPPLIES;
 		s.ext = true;
 	}
 	s.have = true;

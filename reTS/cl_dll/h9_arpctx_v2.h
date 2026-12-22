@@ -110,7 +110,7 @@ struct IconKey
 inline const char* TargetIcon(const char* title, bool* big = nullptr)
 {
 	static const IconKey keys[] = {{"frame", "build", true}, {"barrack", "barracks", true}, {"refiner", "refinery", true}, {"node", "credits", true},
-		{"armor", "armory", true}, {"armour", "armory", true}, {"lab", "lab", true}, {"factory", "factory", true}, {"depot", "depot", true},
+		{"armor", "armory", true}, {"armour", "armory", true}, {"lab", "lab", true}, {"factory", "factory", true}, {"supply depot", "crates", true}, {"depot", "depot", true},
 		{"tower", "tower", true}, {"barricade", "barricade", true}, {"truck", "truck", true}, {"apc", "truck", true}, {"artillery", "shell", true},
 		{"heli", "heli", true}, {"walker", "vehicles", true}, {"mech", "vehicles", true}, {"tank", "vehicles", true}, {"buggy", "vehicles", true},
 		{"vehicle", "vehicles", true}, {"hq", "hq", true}, {"zone", "zone", true}};
@@ -134,7 +134,7 @@ inline const char* TargetIcon(const char* title, bool* big = nullptr)
 // a row's icon from the words of its label (the server's), "" for none; the more particular words first
 inline const char* RowIcon(const char* label)
 {
-	static const IconKey keys[] = {{"request repair", "repair", false}, {"repair", "repair", false}, {"refit", "depot", false},
+	static const IconKey keys[] = {{"supplies", "crates", false}, {"from the depot", "crates", false}, {"request repair", "repair", false}, {"repair", "repair", false}, {"refit", "depot", false},
 		{"rearm", "shell", false}, {"ammo", "shell", false}, {"second gun", "gunner", false}, {"gunner", "gunner", false}, {"gun", "gunner", false},
 		{"drive", "seat", false}, {"driver", "seat", false}, {"seat", "seat", false}, {"passenger", "soldier", false}, {"board", "seat", false},
 		{"state", "info", false}, {"build", "build", false}, {"mark", "mark", false}, {"raze", "raze", false}, {"heal", "medic", false},
@@ -482,8 +482,8 @@ struct Painter
 		Pt s[8];
 		const int n = k.Shape(s, (float)p.x, (float)p.y, (float)p.w, (float)p.h, 14, 14);
 		ui.Glow(s, n, PURPLE_DEEP, 40, ui.S(10));
-		ui.Poly(s, n, BG, 236);
-		ui.Outline(s, n, ui.Hair(), EDGE, 255);
+		ui.Poly(s, n, BG, ui.Ground(236));
+		ui.Outline(s, n, ui.Hair(), EDGE, ui.Frame(255));
 		ui.Rect(p.x + ui.S(14), (float)p.y, p.w - ui.S(14), fmaxf(2, ui.S(2)), ORANGE, 255);
 	}
 
@@ -522,11 +522,12 @@ struct Painter
 		const bool on = r.On();
 		const bool armed = on && !strcmp(r.note, kArmedNote);
 		const bool hot = on && in.hover == i;
-		const int st = !on ? ST_OFF : (armed ? ST_DANGER : (hot ? ST_HOT : ((r.flags & F_RED) ? ST_DANGER : ST_NORMAL)));
+		const bool line = !on && r.key < 1;
+		const int st = line ? ST_NORMAL : !on ? ST_OFF : (armed ? ST_DANGER : (hot ? ST_HOT : ((r.flags & F_RED) ? ST_DANGER : ST_NORMAL)));
 		char key[4] = "";
 		if (r.key >= 1)
 			snprintf(key, sizeof(key), "%d", r.key == 10 ? 0 : r.key);
-		const Rgb nc = armed ? WHITE : (on ? MUTED : FAINT);
+		const Rgb nc = armed ? WHITE : (line ? TEXT : (on ? MUTED : FAINT));
 		const char* ic = RowIcon(r.label);
 		// the row's own height, without the gap the next one's F_GAP adds
 		k.Row((float)rr.x, (float)rr.y, (float)rr.w, (float)rr.h, key, r.label, r.note, st, ic[0] ? ic : nullptr, (r.flags & F_MORE) != 0, &nc);

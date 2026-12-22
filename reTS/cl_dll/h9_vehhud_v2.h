@@ -34,6 +34,7 @@ struct Veh
 	int guns = 0;
 	int heat = 0;
 	bool heatWarn = false, overheat = false;
+	int tracks = 0;           // 1 the left track is off, 2 the right (8.22)
 	int seat[8] = {};
 	bool armed[8] = {}; // a gun is fired from it
 	int seats = 0;
@@ -126,6 +127,10 @@ struct Painter
 			snprintf(t, sizeof(t), "%d", v.plate[i]);
 			ui.Text(px[i], py[i], t, cmdui::F_MONO, 15, c, 255, al[i], 0, true);
 		}
+		for (int i = 0; i < 2; i++) // a track shot off: broken lengths of it where it ran
+			if (v.tracks & (1 << i))
+				for (int k = 0; k < 4 && !flash; k++)
+					ui.Rect(hx + (i ? hw / 2 - ui.S(9) : -hw / 2 + ui.S(4)), hy - hh / 2 + ui.S(9) + k * ui.S(14), ui.S(5), ui.S(9), cmdui::BAD, 255);
 		// the hull and the heat
 		const float cx = x + ui.S(150), end = right - ui.S(18);
 		const float hf = (float)v.hull / (v.hullMax > 0 ? v.hullMax : 1);
@@ -197,7 +202,7 @@ struct Painter
 	}
 
 	// The sight: the ring and its cross, and where the gun points (gx, gy) while it is still turning.
-	void Sight(bool gun, float gx, float gy, bool on)
+	void Sight(bool gun, float gx, float gy, bool on, bool limit = false)
 	{
 		const float cx = ui.G().Width() / 2.0f, cy = ui.G().Height() / 2.0f, t = fmaxf(1, ui.S(1.5f)), a = ui.S(7), b = ui.S(20);
 		for (int k = 0; k < 2; k++) // a dark edge first, for bright sand and snow
@@ -212,7 +217,8 @@ struct Painter
 		}
 		if (!gun)
 			return;
-		const cmdui::Rgb g = on ? cmdui::GOOD : cmdui::ORANGE;
+		// where the rounds go: green on the crosshair, orange while the gun follows, red with a line to it when it can go no further that way
+		const cmdui::Rgb g = limit ? cmdui::BAD : (on ? cmdui::GOOD : cmdui::ORANGE);
 		const float r = ui.S(11), l = ui.S(6), th = fmaxf(2, ui.S(2));
 		for (int i = 0; i < 4; i++) // four corners
 		{
@@ -220,6 +226,13 @@ struct Painter
 			ui.Rect(sx > 0 ? gx + r - l : gx - r, sy > 0 ? gy + r - th : gy - r, l, th, g, 240);
 			ui.Rect(sx > 0 ? gx + r - th : gx - r, sy > 0 ? gy + r - l : gy - r, th, l, g, 240);
 		}
+		const float dx = gx - cx, dy = gy - cy, far_ = sqrtf(dx * dx + dy * dy), from = b + ui.S(6), to = far_ - r - ui.S(4);
+		if (!limit || to <= from)
+			return;
+		const float dot = fmaxf(2, ui.S(3)), step = ui.S(11);
+		for (float d = from; d <= to; d += step)
+			ui.Rect(cx + dx * d / far_ - dot / 2, cy + dy * d / far_ - dot / 2, dot, dot, g, 220);
+		ui.Text(gx, gy + r + ui.S(16), "GUN AT ITS LIMIT", cmdui::F_DISPLAY, 12, g, 255, cmdui::AL_CENTRE, 1.4f, true);
 	}
 
 	void DrawRange(const Range& r)

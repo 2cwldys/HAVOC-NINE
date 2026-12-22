@@ -34,8 +34,8 @@ inline void Back(cmdui::Ui& ui, const RadarBox& b)
 	cmdui::Pt p[8];
 	const float R = b.radius - 1.0f;
 	Octagon(p, (float)b.cx, (float)b.cy, R);
-	ui.Glow(p, 8, cmdui::PURPLE_DEEP, 60, ui.S(10));
-	ui.Poly(p, 8, cmdui::BG, cmdui::PANEL_A);
+	ui.Glow(p, 8, cmdui::PURPLE_DEEP, ui.Ground(60), ui.S(10));
+	ui.Poly(p, 8, cmdui::BG, ui.Ground(cmdui::PANEL_A));
 }
 
 // After it: the rim, the frame, north and the range. northDeg: the angle of north on the screen (h9st::NorthAngle); range: units, 0 none.

@@ -211,6 +211,27 @@ void H9VehDust_Muzzle(const float* at, const float* dir, int count, float size, 
 	}
 }
 
+void H9VehDust_Smoke(const float* at, float scale, float alpha, float life, float rise, const unsigned char rgb[3])
+{
+	CheckLevel();
+	const float now = gEngfuncs.GetClientTime();
+	if (Live(now) >= LIVE_MAX)
+		return;
+	float light[3] = {200, 200, 200}, p[3] = {at[0], at[1], at[2]};
+	gEngfuncs.pTriAPI->LightAtPoint(p, light);
+	const float l = Lit((light[0] + light[1] + light[2]) / 3.0f);
+	const unsigned char tint[3] = {(unsigned char)(rgb[0] * l), (unsigned char)(rgb[1] * l), (unsigned char)(rgb[2] * l)};
+	const float none[2] = {0, 0};
+	Puff f;
+	f.scale = scale * gEngfuncs.pfnRandomFloat(0.8f, 1.15f);
+	f.alpha = alpha;
+	f.life = life * gEngfuncs.pfnRandomFloat(0.85f, 1.15f);
+	f.rise = rise;
+	if (TEMPENTITY* t = Spawn(at, none, 0, f, tint, now))
+		for (int i = 0; i < 3; i++)
+			t->entity.origin[i] = at[i];
+}
+
 void H9VehDust_Wheel(H9VehWheel& w, const float* point, const float* back, float speed, float turn, bool tracked, float mass, bool own)
 {
 	const int level = s_cvDust ? (int)Clamp(s_cvDust->value, 0, 2) : 2;

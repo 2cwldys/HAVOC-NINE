@@ -24,6 +24,7 @@
 //
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
@@ -55,7 +56,7 @@ static const int s_weaponColumn[] = {
 	/*36 contender */ 2, /*37 skorpion_ak*/5, /*38 none      */ 0, /*39 ppsh41    */ 3,
 	/*40 laserrifle*/ 4, /*41 mechrocket*/ 4, /*42 mg42      */ 4, /*43 smartpistol*/2,
 	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1, /*47 sapperstorch*/1,
-	/*48 buildkit  */ 1, /*49 medpack   */ 1, /*50 sentrykit */ 1,
+	/*48 buildkit  */ 1, /*49 medpack   */ 1, /*50 sentrykit */ 1, /*51 satchel   */ 1,
 };
 
 // Per-tsweapon_t select-grid row (0..16), each weapon's s_weapon_info +0x85 byte, read from every
@@ -76,7 +77,7 @@ static const int s_weaponRow[] = {
 	/*40 laserrifle*/ 12, /*41 mechrocket*/ 13, /*42 mg42      */ 14, /*43 smartpistol*/10,
 	/*44 smartsmg  */ 8, /*45 mininglaser*/15, /*46 flashlight*/ 7, // the melee column's free row
 	/*47 sapperstorch*/8, /*48 buildkit  */ 9, // Strategy's tools: the melee column's next free rows
-	/*49 medpack   */ 10, /*50 sentrykit */ 11, // and the medpack and the sentry kit, the rows after them
+	/*49 medpack   */ 10, /*50 sentrykit */ 11, /*51 satchel   */ 12, // and the medpack, the sentry kit and the satchel, the rows after them
 };
 
 // Per-tsweapon_t icon sprite base name → sprites/weapons/<name>.spr (the files the
@@ -93,6 +94,7 @@ static const char* const s_spriteName[] = {
 	"sapperstorch", "buildkit", // 47, 48: Strategy's tools, their own pictures (export-weapons/sapperstorch, buildkit)
 	"medpack", // 49: Strategy's medpack, its own picture (export-weapons/medpack, through smartpistol's hudsprite.mjs)
 	"sentrykit", // 50: Strategy's sentry kit, its own picture (export-weapons/sentrykit, through smartpistol's hudsprite.mjs)
+	"satchel", // 51: Strategy's satchel, its own picture once it is drawn (none: its name)
 };
 // Strategy: his combat shield is the last cell of the tools' column while he has one (h9_sthud.h H9ST_BAR_SHIELD)
 static const int SHIELD_COL = 1, SHIELD_ROW = 16;
@@ -206,10 +208,13 @@ void CHudTSWeaponBar::Think()
 
 bool CHudTSWeaponBar::VidInit()
 {
-	H9StHud_ShieldGone();
-	MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
-	for (short& r : s_iReserve)
-		r = -1;
+	if (!H9VidInit_Resize())
+	{
+		H9StHud_ShieldGone();
+		MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
+		for (short& r : s_iReserve)
+			r = -1;
+	}
 	// Load each weapon's HUD icon (the original loads sprites/weapons/<name>.spr).
 	char path[64];
 	for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
@@ -220,6 +225,8 @@ bool CHudTSWeaponBar::VidInit()
 		sprintf(path, "sprites/weapons/%s.spr", s_spriteName[t]);
 		m_hIcon[t] = SPR_Load(path);
 	}
+	m_hLauncher[0] = m_hIcon[TSW_MECHROCKET];
+	m_hLauncher[1] = SPR_Load("sprites/weapons/lightrocket.spr");
 	return true;
 }
 
@@ -529,6 +536,8 @@ void CHudTSWeaponBar::CloseSelect()
 
 bool CHudTSWeaponBar::Draw(float flTime)
 {
+	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
+	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
 	// client.dll's weapon bar Draw (0x1004d3f0) draws the bar after the laser dot, only while nohud is 0
 	// and the player is neither dead for the HUD nor spectating; with the select open (and no demo
 	// playing) in full, else passively.

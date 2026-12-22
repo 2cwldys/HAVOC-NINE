@@ -4,6 +4,7 @@
 // sounds of each action, the hello that tells the server this game has the window, and the commands.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "keydefs.h"
@@ -261,6 +262,7 @@ void DrawWindow(float time)
 	{
 		sttab::v2::Painter p(H9CmdUi_Frame(), s_md, s_ui, time, SafeRect());
 		p.mapHook = DrawMapBox;
+		p.footRoom = (float)H9StNote_TabletRoom(p.L.line.h);
 		p.DrawAll();
 		L = p.L;
 	}
@@ -268,6 +270,7 @@ void DrawWindow(float time)
 	{
 		Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());
 		p.mapHook = DrawMapBox;
+		p.footRoom = H9StNote_TabletRoom(p.L.line.h);
 		p.DrawAll();
 		L = p.L;
 	}
@@ -371,6 +374,7 @@ void H9StTab_Init()
 	SyncInfo();
 	sttab::g_textW = MeasureHook;
 	s_ui.mapPick = MapPickHook;
+	s_ui.mapPlace = [](void*, int x, int y, int w, int h, int mx, int my) { return H9CmdUi_On() ? H9FullMap_TabPlace(x, y, w, h, mx, my) : 0; };
 	gEngfuncs.pfnHookUserMsg("H9StTab", __MsgFunc_H9StTab);
 	gEngfuncs.pfnAddCommand("cl_h9_sttab_state", CmdState);
 	s_Hud.Init();
@@ -379,12 +383,19 @@ void H9StTab_Init()
 
 void H9StTab_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 
 bool H9StTab_IsUp()
 {
 	return s_md.open;
+}
+
+bool H9StTab_MenuUp()
+{
+	return s_md.open && s_ui.menu.open;
 }
 
 bool H9StTab_Box(int& x, int& y, int& w, int& h)

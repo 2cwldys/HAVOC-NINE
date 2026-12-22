@@ -35,6 +35,7 @@
 
 #include <stdio.h>
 #include "h9_vgui.h" // H9Look_HideTeamDots
+#include "h9_stplates.h"
 #include "h9_sthud.h" // H9 Strategy: the clusters in the command look
 #include "h9_racehud.h" // H9: H9RaceHud_Driving
 
@@ -223,7 +224,7 @@ void CHudTSStatus::DrawTeamDots()
 	const int local = lp ? lp->index : 0;
 	const int maxClients = gEngfuncs.GetMaxClients();
 	// H9: a roleplay map's server may ask for no dots (H9Look); the seen flags are used up all the same
-	const bool hide = H9Look_HideTeamDots();
+	const bool hide = H9Look_HideTeamDots() || H9StPlates_On();
 	for (int i = 0; i <= maxClients && i < MAX_PLAYERS + 2; i++)
 	{
 		if (!s_bSeen[i])

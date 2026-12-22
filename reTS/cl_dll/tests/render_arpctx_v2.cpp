@@ -103,6 +103,10 @@ int main(int argc, char** argv)
 		{"v2_27_e_menu_depot", 0, "Repair depot", "2400/2400  100%",
 			{{F_ON, 1, "Repair my vehicle", "in range"}, {F_ON | F_MORE, 2, "Refit my vehicle", ""}, {0, 3, "Raze", "Only the commander"}}, 1, false,
 			"Only the commander razes, at his truck."},
+		// a Supply Depot: its store and what it makes; a Barracks with its own and its depot's
+		{"v2_28_e_menu_supply_depot", 0, "Supply Depot", "2000/2000  100%", {{0, 0, "Supplies", "120 of 200, +14 a minute"}, {F_ON, 1, "Strategy menu", "M"}}, -1, false, nullptr},
+		{"v2_29_e_menu_barracks_stock", 0, "Barracks", "2200/2500  88%",
+			{{0, 0, "Supplies", "12 of 30"}, {0, 0, "From the depot", "120"}, {F_ON, 1, "Send a supply truck", "the next free one"}, {F_ON, 2, "Strategy menu", "M"}}, -1, false, nullptr},
 		// a factory as the commander sees it, its Raze armed (st_menu's "again to confirm"), an Engineer's state row
 		{"v2_24_e_menu_factory_armed", 0, "Vehicle factory", "3100/4000  78%",
 			{{0, 0, "State", "62%  building light tank"}, {F_ON, 1, "Vehicles", "queue 2"}, {F_ON | F_MORE, 2, "Request a vehicle", ""},

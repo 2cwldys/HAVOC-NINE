@@ -154,11 +154,14 @@ struct model_s* SpriteModel(int handle)
 int MsgRadar(const char* pszName, int iSize, void* pbuf)
 {
 	CheckLevel();
+	if (H9FullMap_SupplyMsg(pbuf, iSize)) // st_supply's own ops come on the same message (h9_supply_calc.h)
+		return 1;
 	Apply(s_m, pbuf, iSize, gEngfuncs.GetClientTime());
 	return 1;
 }
 
-// _h9st is what the server reads: 1 while this game draws any of the Strategy screen (the radar, the markers or the team chat window).
+// _h9st is what the server reads: 1 while this game draws any of the Strategy screen (the radar, the markers or the team chat window),
+// and a 2 after it: this game knows the units UNIT_MUTANT and UNIT_FOEAI.
 void SyncUserinfo()
 {
 	if (!s_cvInfo)
@@ -166,7 +169,7 @@ void SyncUserinfo()
 	if (!s_cvChat)
 		s_cvChat = gEngfuncs.pfnGetCvarPointer("cl_h9_teamchat");
 	const bool any = Value(s_cvRadar, 1) != 0.0f || Value(s_cvMarkers, 1) != 0.0f || Value(s_cvChat, 1) != 0.0f;
-	const char* want = any ? "1" : "0";
+	const char* want = any ? "12" : "0";
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set(INFOKEY, want);
 }
@@ -271,7 +274,7 @@ void LiveUnits(Model& m)
 	for (int i = 0; i < m.nUnits; i++)
 	{
 		Unit& u = m.units[i];
-		if (u.player < 1 || u.player > MAX_PLAYERS || u.kind == UNIT_ENEMY || u.player == local->index)
+		if (u.player < 1 || u.player > MAX_PLAYERS || UnitSpotted(u.kind) || u.player == local->index)
 			continue;
 		cl_entity_t* e = gEngfuncs.GetEntityByIndex(u.player);
 		if (!e || !e->player || e->curstate.messagenum != local->curstate.messagenum)
@@ -411,6 +414,13 @@ public:
 				pt.look.framed = true;
 				pt.Radar(live, v, inner, now);
 				h9fx::DrawOnRadar(pt, H9StFx_Get(), v, inner, now);
+				for (int i = 0; i < live.nUnits && (live.flags & FLAG_NOSTAR) == 0; i++) // the commander's star, as over his head
+				{
+					const Unit& u = live.units[i];
+					float px, py;
+					if (u.kind == UNIT_COMMANDER && now - live.unitsAt < UNIT_LIFE && ToRadar(v, inner, u.x, u.y, px, py))
+						cmdui::Kit(ui).Star(px, py, ui.S(7), cmdui::SideCol(u.side), 255);
+				}
 				h9st::v2::Front(ui, s_box, inner.radius, NorthAngle(v), (int)v.range);
 			}
 			else
@@ -635,10 +645,16 @@ void H9Strategy_Init()
 	s_cvSize = CVAR_CREATE("cl_h9_st_radar_size", "22", FCVAR_ARCHIVE);
 	s_cvRotate = CVAR_CREATE("cl_h9_st_radar_rotate", "1", FCVAR_ARCHIVE);
 	s_cvMarkers = CVAR_CREATE("cl_h9_st_markers", "1", FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE(INFOKEY, "1", 0);
+	s_cvInfo = CVAR_CREATE(INFOKEY, "12", 0);
 	gEngfuncs.pfnAddCommand("h9_st_radar_zoom", CmdZoom);
 	gEngfuncs.pfnHookUserMsg("H9StRadar", MsgRadar);
 	s_Hud.Init();
 	gHUD.AddHudElem(&s_Hud);
 }
 // ---- end H9 Strategy ----------------------------------------------------------------------------------------------------------------
+
+// CHud::VidInit calls this (hud.cpp): the H9 elements are not on its list.
+void H9Strategy_VidInit()
+{
+	s_Hud.VidInit();
+}

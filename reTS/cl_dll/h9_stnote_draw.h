@@ -590,7 +590,7 @@ struct Painter
 		if (s.flags & S_NO_BARRACKS)
 			line("NO BARRACKS: NOBODY RESPAWNS", st.alert);
 		else if (s.flags & S_NO_CREDITS)
-			line("NO CREDITS: NOBODY RESPAWNS", st.alert);
+			line(s.flags & S_NO_SUPPLIES ? "NO SUPPLIES: NOBODY RESPAWNS" : "NO CREDITS: NOBODY RESPAWNS", st.alert);
 		if (s.holdUs >= 0)
 		{
 			snprintf(v, sizeof(v), "TOTAL VICTORY IN %d:%02d", s.holdUs / 60, s.holdUs % 60);

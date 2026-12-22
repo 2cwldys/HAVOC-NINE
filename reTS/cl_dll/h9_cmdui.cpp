@@ -175,6 +175,53 @@ Atlas* Ui::AtlasFor(int face, int px)
 	return a->tex ? a : nullptr;
 }
 
+bool Ui::Picture(const char* file, float x, float y, int times, Rgb c, int a)
+{
+	const int SIDE = 64; // the texture's, a power of two; the picture in its corner
+	if (plain || a <= 0 || times < 1)
+		return false;
+	const Pic* got = nullptr;
+	for (const Pic& p : pics)
+		if (!strcmp(p.file, file))
+			got = &p;
+	if (!got)
+	{
+		Pic p = {file, 0, 0, 0};
+		std::vector<uint8_t> f;
+		if (gfx.LoadFile(file, f) && f.size() > 18 && f[1] == 0 && f[2] == 2 && f[16] == 32)
+		{
+			const int w = f[12] | f[13] << 8, h = f[14] | f[15] << 8;
+			const size_t at = 18 + (size_t)f[0];
+			if (w > 0 && h > 0 && w <= SIDE && h <= SIDE && f.size() >= at + (size_t)w * h * 4)
+			{
+				std::vector<uint8_t> rgba((size_t)SIDE * SIDE * 4, 0);
+				for (int yy = 0; yy < h; yy++)
+					for (int xx = 0; xx < w; xx++)
+					{
+						const uint8_t* s4 = &f[at + ((size_t)((f[17] & 0x20) ? yy : h - 1 - yy) * w + xx) * 4];
+						uint8_t* d = &rgba[((size_t)yy * SIDE + xx) * 4];
+						d[0] = s4[2], d[1] = s4[1], d[2] = s4[0], d[3] = s4[3];
+					}
+				char name[48];
+				const char* tail = strrchr(file, '/');
+				snprintf(name, sizeof(name), "h9ui_%s", tail ? tail + 1 : file);
+				p.tex = gfx.Upload(name, SIDE, SIDE, rgba.data()), p.w = w, p.h = h;
+			}
+		}
+		pics.push_back(p); // kept even when it failed, so it is not looked for every frame
+		got = &pics.back();
+	}
+	if (!got->tex)
+		return false;
+	const float x0 = floorf(x + 0.5f), y0 = floorf(y + 0.5f), x1 = x0 + got->w * times, y1 = y0 + got->h * times, u = (float)got->w / SIDE, v = (float)got->h / SIDE;
+	Vtx q[6];
+	Quad(q, x0, y0, x1, y0, x1, y1, x0, y1, c, a, c, a, c, a, c, a);
+	q[1].u = q[2].u = q[4].u = u;
+	q[2].v = q[4].v = q[5].v = v;
+	Emit(got->tex, q, 6, false);
+	return true;
+}
+
 int Ui::TextW(const char* s, int face, float refPx, float track)
 {
 	if (!s || !*s)
@@ -223,6 +270,8 @@ int Ui::Text(float x, float y, const char* s, int face, float refPx, Rgb c, int 
 	const float limit = maxW > 0 ? x + maxW : 1e9f;
 	x = floorf(x + 0.5f);
 	const float iw = 1.0f / at->w, ih = 1.0f / at->h;
+	if (solid < 0.9f && c.r + c.g + c.b > 300) // (dark text stands on a bright, solid ground)
+		halo = true;
 	for (int pass = (halo ? 0 : 1); pass < 2; pass++)
 	{
 		buf.clear();

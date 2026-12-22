@@ -37,6 +37,7 @@ struct Info
 	bool have = false;
 	float at = 0.0f;
 	bool blocked = false;
+	bool noSupplies = false; // blocked: the barracks' supplies are out, not the credits
 	int chosen = 0, cls = 0, killer = 0, metres = -1;
 	char autoWhere[40] = {};
 	char kit[96] = {};
@@ -60,6 +61,7 @@ inline bool ParseSpawn(const void* buf, int size, Info& io)
 	if (!r.ok || cls > h9sthud::CLASS_COUNT)
 		return false;
 	io.blocked = (flags & 1) != 0;
+	io.noSupplies = (flags & 3) == 3;
 	io.chosen = chosen, io.cls = cls, io.killer = killer, io.metres = m >= 32768 ? -1 : m;
 	memcpy(io.autoWhere, where, sizeof(where));
 	memcpy(io.kit, kit, sizeof(kit));
@@ -218,7 +220,7 @@ struct Painter
 				kit.SegBar(px, base - ui.S(98) * small, pw, ui.S(5), (float)m.wave / m.wavePeriod, cmdui::WARN, cmdui::LINE, 10, 3);
 		}
 		else if (m.info.blocked)
-			ui.Text(cx, base - ui.S(158) * small, m.info.num > 0 ? "Your side has no credits for a respawn" : "Your side has no barracks: build one", cmdui::F_BODY_BOLD, 30, cmdui::TEXT, 255,
+			ui.Text(cx, base - ui.S(158) * small, m.info.num <= 0 ? "Your side has no barracks: build one" : m.info.noSupplies ? "Your side has no supplies for a respawn" : "Your side has no credits for a respawn", cmdui::F_BODY_BOLD, 30, cmdui::TEXT, 255,
 				cmdui::AL_CENTRE, 0, true, true, W - ui.S(40));
 		if (m.waiting > 0)
 		{

@@ -5,6 +5,7 @@
 // edges (a blue-white flash at the break, a slow dark red pulse while the shield is empty and the health low).
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -136,6 +137,8 @@ void MSShieldBar_Init()
 
 void MSShieldBar_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

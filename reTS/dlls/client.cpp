@@ -66,6 +66,7 @@ int gmsgTSPlayerInfo = 0;
 #include "UserMessages.h"
 #include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
 #include "h9_towerman.h" // H9TowerMan_Frame
+#include "ts_mechrocket.h" // TSLightRocket_Turn
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
 
@@ -640,6 +641,7 @@ void ClientCommand(edict_t* pEntity)
 	// Is the client spawned yet?
 	if (!pEntity->pvPrivateData)
 		return;
+	TSLightRocket_Turn((CBasePlayer*)GET_PRIVATE(pEntity));
 
 	auto player = GetClassPtr<CBasePlayer>(reinterpret_cast<CBasePlayer*>(&pEntity->v));
 
@@ -1030,7 +1032,10 @@ void PlayerPreThink(edict_t* pEntity)
 	CBasePlayer* pPlayer = (CBasePlayer*)GET_PRIVATE(pEntity);
 
 	if (pPlayer)
+	{
+		TSLightRocket_Turn(pPlayer);
 		pPlayer->PreThink();
+	}
 }
 
 /*
@@ -1370,6 +1375,17 @@ void SetupVisibility(edict_t* pViewEntity, edict_t* pClient, unsigned char** pvs
 
 #include "entity_state.h"
 
+// H9 Strategy: how well a player or a vehicle of the receiver's own side is, 1 to 100, for the name plates (cl_dll/h9_stplates.cpp); 0 for
+// everything else and in every other mode: nobody's game is told how the enemy is. (health is in delta.lst's two entity tables for this.)
+static int H9StPlateHealth(edict_t* ent, edict_t* host)
+{
+	if (ent == host || ent->v.team == 0 || ent->v.team != host->v.team || ent->v.health <= 0 || !TS_StrategyToolsHere())
+		return 0;
+	const float whole = ent->v.max_health > 1 ? ent->v.max_health : 100.0f;
+	const int share = (int)(ent->v.health * 100.0f / whole + 0.5f);
+	return share < 1 ? 1 : (share > 100 ? 100 : share);
+}
+
 /*
 AddToFullPack
 
@@ -1614,7 +1630,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		//		state->team			= ent->v.team;
 		//
 		state->usehull = (ent->v.flags & FL_DUCKING) != 0 ? 1 : 0;
-		state->health = ent->v.health;
+		state->health = H9StPlateHealth(ent, host);
 
 		// H9 rally mode: the other clients draw this car with its class's brand model (cl_dll/h9_rallycar.cpp), so the class rides in the player's
 		// playerclass (4 bits in delta.lst's entity_state_player_t; classes are 1..10). Not to the car's own client: that one reads its physinfo,
@@ -1628,6 +1644,9 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 				state->playerclass = H9CtxAnim_Shown(ENTINDEX(ent));
 		}
 	}
+
+	else if (0 != ent->v.iuser1 && 0 == strncmp(STRING(ent->v.classname), "h9_veh_", 7))
+		state->health = H9StPlateHealth(ent, host);
 
 	CBaseEntity* pEntity = static_cast<CBaseEntity*>(GET_PRIVATE(ent));
 	if (pEntity && pEntity->Classify() != CLASS_NONE && pEntity->Classify() != CLASS_MACHINE)

@@ -18,6 +18,7 @@
 #include "com_model.h"
 #include "h9_vehicle_move.h"
 #include "h9_vehicle_pred.h"
+#include "h9_vehicle_view.h" // H9Veh_AimToCmd
 #include "h9_heli_pred.h" // a helicopter (DRIVE_AIR) takes these entry points over: its own flight and predictor (client.dll item 220)
 
 #include <string.h>
@@ -157,8 +158,9 @@ int MsgState(const char* pszName, int iSize, void* pbuf)
 	float top;
 	bool deployed;
 	bool stalled = false;
-	Unpack(w, b, top, deployed, &stalled);
-	s_pred.Server(w.tag >= 1 && w.tag <= TAG_MAX ? w.tag : 0, b, top, deployed, stalled); // the engine out (8.9.2): no drive
+	int tracks = 0;
+	Unpack(w, b, top, deployed, &stalled, &tracks);
+	s_pred.Server(w.tag >= 1 && w.tag <= TAG_MAX ? w.tag : 0, b, top, deployed, stalled, tracks); // the engine out (8.9.2): no drive
 	return 1;
 }
 
@@ -312,6 +314,7 @@ void H9VehPred_Seat(int ent, int type, bool driver)
 
 void H9VehPred_CreateMove(struct usercmd_s* cmd)
 {
+	H9Veh_AimToCmd(cmd); // every seat's
 	if (H9HeliPred_CreateMove(cmd))
 		return; // a helicopter's pilot: the tag and his look
 	if (!cmd || !On())

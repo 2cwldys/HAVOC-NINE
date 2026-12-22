@@ -1,5 +1,6 @@
 // ---- H9 Strategy: the respawn screen in the game (h9_respawn.h) ------------------------------------------------------------------------------
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "vgui_TeamFortressViewport.h"
 #include "keydefs.h"
@@ -153,6 +154,8 @@ public:
 	}
 	bool VidInit() override
 	{
+		if (H9VidInit_Resize())
+			return true;
 		s_m = Model();
 		s_bAway = s_bWasDead = false;
 		return true;
@@ -278,3 +281,9 @@ bool H9Respawn_KeyInput(bool down, int keynum)
 	return true;
 }
 // ---- end H9 respawn screen --------------------------------------------------------------------------------------------------------------------
+
+// CHud::VidInit calls this (hud.cpp): the H9 elements are not on its list.
+void H9Respawn_VidInit()
+{
+	s_Hud.VidInit();
+}

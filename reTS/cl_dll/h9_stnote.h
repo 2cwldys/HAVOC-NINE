@@ -21,6 +21,7 @@ const h9note::Sides& H9StNote_Sides();
 // The Strategy window's part (h9_sttab.cpp). Each frame the window is drawn: its panel, its body (the rows and the detail pane) and its line at
 // the bottom. The notices keep their toasts clear of the panel, draw a NOTICES button at the right of the line, and over the body the history
 // while it is open.
+int H9StNote_TabletRoom(int lineH); // the width its button takes at the right of a bottom line that high (0: no notices)
 void H9StNote_InTablet(int px, int py, int pw, int ph, int bx, int by, int bw, int bh, int lx, int ly, int lw, int lh);
 
 // A left click on the window: true when the notices took it (the NOTICES button; anywhere on the body while the history is open).

@@ -9,6 +9,7 @@
 #include "ts_hud.h"
 #include "vgui_TeamFortressViewport.h"
 #include "h9_vgui.h"
+#include "h9_stplates.h"
 #include "h9_respawn.h" // H9Respawn_OwnsWatch: Strategy's own strip for one who watches
 #include "h9_sthud.h" // H9StHud_ObjectiveShown, H9StHud_ObjectiveBottom: Strategy's cluster at the top
 #include "h9_teamsel.h" // the side menu on a Strategy map is the team select window
@@ -418,7 +419,7 @@ void OpNotice()
 	char slot[H9V_ID_LEN];
 	if (!ReadId(slot, false))
 		return;
-	if (0 == strcmp(slot, "aim") && !AimPlaqueOn())
+	if (0 == strcmp(slot, "aim") && (!AimPlaqueOn() || H9StPlates_On())) // Strategy's plates say it over his head
 		return;
 	H9NoticeDef n;
 	memset(&n, 0, sizeof(n));

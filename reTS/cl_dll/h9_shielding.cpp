@@ -16,6 +16,7 @@ The bar stands over TS's health, where the adventure's class shield has its bar;
 */
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "const.h"
@@ -679,9 +680,11 @@ void H9Shielding_Init()
 
 void H9Shielding_VidInit()
 {
-	memset(s_worn, 0, sizeof(s_worn));
 	memset(s_sprite, 0, sizeof(s_sprite));
 	s_spriteTry = 0;
+	if (H9VidInit_Resize())
+		return;
+	memset(s_worn, 0, sizeof(s_worn));
 	s_mineColour = s_minePoints = 0;
 	s_mineMost = 1;
 	s_mineBack = s_test = false;

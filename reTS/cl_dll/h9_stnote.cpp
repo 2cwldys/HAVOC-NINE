@@ -16,9 +16,11 @@
 #include "h9_commander_view.h"  // H9Commander_IsUp
 #include "h9_commander_calc.h"  // h9cmd::Lay: the top-down view's HUD
 #include "h9_sttab.h"           // H9StTab_IsUp
+#include "h9_teamsel.h"
 #include "h9_teamchat.h"        // H9TeamChat_Rect
 #include "h9_stnote.h"
 #include "h9_stnote_draw.h"
+#include "h9_stkeys.h"         // the key names in the texts
 #include "h9_stnote_v2.h"      // the same in the UI v2 look (cl_h9_st_ui 1)
 #include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame
 #include "h9_cmdhud_v2.h"      // h9cmd::v2::Lay: the same view in the UI v2 look
@@ -174,8 +176,38 @@ void PlayFor(int snd)
 	}
 }
 
-void Receive(const Note& n)
+const char* const NEARBY = "st_nearby";
+
+const char* KeyOf(const char* cmd)
 {
+	return gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding(cmd) : nullptr;
+}
+
+bool s_bF4Taken = false; // F4 was pressed and runs a command of the player's own
+
+const char* LookKey(const char* cmd, void*)
+{
+	const char* k = KeyOf(cmd);
+	if ((!k || !k[0]) && 0 == strcmp(cmd, NEARBY) && h9keys::DefaultNearby(s_bF4Taken ? "x" : "", k))
+		return "F4";
+	return k;
+}
+
+void ExpandText(char* text, int cap)
+{
+	if (!strstr(text, "{key:"))
+		return;
+	char out[256];
+	h9keys::Expand(text, out, sizeof(out), LookKey, nullptr);
+	Copy(text, cap, out);
+}
+
+void Receive(const Note& in)
+{
+	Note n = in;
+	ExpandText(n.title, sizeof(n.title));
+	ExpandText(n.detail, sizeof(n.detail));
+	ExpandText(n.plural, sizeof(n.plural));
 	s_feed.maxShown = ClampI((int)Value(s_cvMax, 3), 1, SHOW_MAX);
 	const int snd = s_feed.Push(n, Now());
 	// the console keeps a line of each, for a player who looks back (the screen's chat does not)
@@ -277,12 +309,12 @@ int MsgNote(const char* pszName, int iSize, void* pbuf)
 	return 1;
 }
 
-// _h9stn is what the server reads: 1 while this game shows the toasts.
+// _h9stn is what the server reads: 1 while this game shows the toasts, 2 with the respawn screen and the UI v2 windows, 3 with {key:...} in the texts.
 void SyncUserinfo()
 {
 	if (!s_cvInfo)
 		return;
-	const char* want = On() ? (H9CmdUi_On() ? "2" : "1") : "0"; // 2: the respawn screen too (h9_respawn.cpp)
+	const char* want = On() ? (H9CmdUi_On() ? "3" : "1") : "0"; // 2 and more: the respawn screen too (h9_respawn.cpp)
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set(INFOKEY, want);
 }
@@ -398,6 +430,8 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 		else if (show)
 			p.StatusPanel(s_status, x, y, w, now);
 	}
+	if (H9StTab_IsUp() || H9FullMap_IsUp() || H9VehDes_IsUp() || H9TeamSel_IsUp())
+		return; // the lines under the crosshair wait behind an open window: they stood across its rows
 	if (ui)
 	{
 		V2 v(*ui, m);
@@ -695,6 +729,18 @@ bool H9StNote_HudText(const char* name, float x, float y, int r, int g, int b, f
 	return true;
 }
 
+int H9StNote_TabletRoom(int lineH)
+{
+	if (!s_bInited || !On())
+		return 0;
+	if (H9CmdUi_On())
+	{
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		return (int)(V2(ui, MetricsV2(CurrentMetrics(), ui, ScreenWidth)).TabletW(s_feed, lineH) + 0.99f);
+	}
+	return s_tabButton.w > 0 ? s_tabButton.w + 6 : 0; // the old look: as it stood in the last frame
+}
+
 void H9StNote_InTablet(int px, int py, int pw, int ph, int bx, int by, int bw, int bh, int lx, int ly, int lw, int lh)
 {
 	if (!s_bInited)
@@ -817,3 +863,17 @@ void H9StNote_Init()
 	gHUD.AddHudElem(&s_Hud);
 }
 // ---- end H9 Strategy notices -----------------------------------------------------------------------------------------------------------------
+
+// The key of "orders to nearby AI" (st_seats.sma's st_nearby) on a Strategy map: F4 as long as the player has bound neither (h9_stkeys.h).
+// Nothing is written into his settings. The vote strip takes F1 to F4 before this while it shows.
+bool H9StKeys_Event(bool down, int keynum, const char* binding)
+{
+	if (keynum != K_F4)
+		return false;
+	s_bF4Taken = binding && binding[0];
+	if (!H9Strategy_OnMap() || H9StTab_IsUp() || gEngfuncs.Con_IsVisible() || !h9keys::DefaultNearby(binding, KeyOf(NEARBY)))
+		return false;
+	if (down)
+		gEngfuncs.pfnServerCmd(NEARBY);
+	return true;
+}

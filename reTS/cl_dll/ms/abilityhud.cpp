@@ -4,6 +4,7 @@
 // boxes), and the binds sent to the engine.
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -231,6 +232,8 @@ void MSAbilityHud_Init()
 
 void MSAbilityHud_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

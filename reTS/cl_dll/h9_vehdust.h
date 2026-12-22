@@ -7,6 +7,8 @@
 void H9VehDust_Init(); // cl_h9_veh_dust
 // The smoke a gun drives out of its muzzle: `count` puffs along dir and, with a muzzle brake, to both sides, growing to `size` (a scale).
 void H9VehDust_Muzzle(const float* at, const float* dir, int count, float size, bool brake);
+// One puff of smoke in the air, left where it is and taken by the wind: its full size (a scale), opacity 0..1, seconds, rise, colour.
+void H9VehDust_Smoke(const float* at, float scale, float alpha, float life, float rise, const unsigned char rgb[3]);
 
 struct H9VehWheel
 {

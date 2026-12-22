@@ -93,6 +93,7 @@ enum
 	TYPE_HELI,  // the helicopter (8.11; M4's flight spike): DRIVE_AIR, flown by h9_heli_move.h
 	TYPE_WALKER,  // no row (HasRow): the Mech walker's pilot is a player wearing the Mech (st_mech.amxx; STRATEGY.txt 8.5); st_api.inc's number
 	TYPE_GUNSHIP, // the armed helicopter (8.16)
+	TYPE_SUPPLY,  // the supply lorry (st_supply.amxx): what it carries shows on its bed
 	TYPE_COUNT
 };
 enum
@@ -243,7 +244,7 @@ struct Type
 	float deploySeqTime; // seconds the deploy sequence takes at framerate 1 (the code plays it over the deploy's own time)
 	float deployTime;    // the deploy's time when the server sets none (st_arty_deploy)
 	bool indirect;       // the gunner lays the gun on a target (his aim or a mark) by ArtySolve, not along his look
-	float cabArc, cabMin; // the gun keeps at least cabMin of elevation within cabArc degrees of ahead (over the cab: GunFloor)
+	float cabFrom, cabArc, cabMin; // the gun keeps at least cabMin of elevation from cabFrom to cabArc degrees off ahead, to both sides (GunFloor)
 	float heatOut;       // heat it sheds a second (8.9.1's chassis; a design's engine changes it: the key "heatout")
 	// the fire sequence by the gun's elevation (the artillery's: a recoil the gun house's floor leaves room for, FireSeqFor); NO_SEQ none
 	int seqFireMid, seqFireHigh, seqFireTop;
@@ -366,10 +367,10 @@ inline Type MakeTank()
 	t.weapons[2] = Wpn("Pintle MG", WPN_MG, ON_TURRET, Make(-11.5f, 29, 107.8f), 33, 0, 1.0f / 9.0f, 0.025f, 0, 0, 3);
 #endif
 	t.nSeats = 3;
-	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(100, 22, 59), Make(88, 22, 30));
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 22, 62), Make(88, 22, 30));
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-3, -24, 98.5f), Make(-22, -24, 48), true);
 #if H9_HATCH_MODELS
-	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-58.5f, 25, 123.05f), Make(-37, 25, 48), false, 2, -10, 60, true);
+	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-58.5f, 25, 123.05f), Make(-37, 25, 48), false, 2, -25, 60, true);
 #else
 	t.seats[2] = SeatOf("Commander", ROLE_COMMANDER, ON_TURRET, Make(-26, 29, 120), Make(-34, 25, 48), false, 2, -10, 60);
 #endif
@@ -442,7 +443,7 @@ inline Type MakeApc()
 #endif
 	t.traverse = 90;
 	t.elevate = 45;
-	t.gunMin = -10;
+	t.gunMin = -26; // as low as the gun clears the turret and the hull all round
 	t.gunMax = 45;
 	t.driverTurret = false;
 	t.nWeapons = 1;
@@ -536,21 +537,24 @@ inline Type MakeTruck()
 	t.gunPivot = Make(74, 0, 134);
 	t.traverse = 120;
 	t.elevate = 60;
-	t.gunMin = -10;
+	t.gunMin = -30; // over the cab; to the sides and behind the bed is in its way
+	t.cabFrom = 55;
+	t.cabArc = 181;
+	t.cabMin = -20;
 	t.gunMax = 50;
 	t.driverTurret = false;
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Truck MG", WPN_MG, ON_GUN, Make(120.5f, 0, 134.4f), 33, 0, 1.0f / 9.0f, 0.02f, 0, 0, 3);
 	t.nSeats = 5;
-	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(84, 26, 100), Make(70, 26, 60));
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(98, 26, 100), Make(70, 26, 60));
 #if H9_HATCH_MODELS
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(57, 0, 144.5f), Make(64, 0, 80), true, -1, 0, 0, true);
 #else
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_GUN, Make(66, 0, 141), Make(64, 0, 80), true, -1, 0, 0, true);
 #endif
-	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(70, -26, 96), Make(70, -26, 60));
+	t.seats[2] = SeatOf("Passenger 1", ROLE_PASSENGER, ON_HULL, Make(98, -26, 100), Make(70, -26, 60));
 	t.seats[3] = SeatOf("Passenger 2", ROLE_PASSENGER, ON_HULL, Make(20, -30, 88), Make(20, -30, 52), false, -1, 0, 0, true);
-	t.seats[4] = SeatOf("Command", ROLE_HQ, ON_HULL, Make(60, 0, 100), Make(52, 0, 60)); // in the cab, behind the two front seats: closed
+	t.seats[4] = SeatOf("Command", ROLE_HQ, ON_HULL, Make(98, 0, 102), Make(52, 0, 60)); // in the cab, behind the two front seats: closed
 	t.drivePerFrame = 63;
 	t.seqIdle = 0;
 	t.seqDrive = 1;
@@ -615,7 +619,10 @@ inline Type MakeBuggy()
 	t.gunPivot = Make(-25, 0, 85);
 	t.traverse = 150;
 	t.elevate = 75;
-	t.gunMin = -10;
+	t.gunMin = -24; // between the cage's tubes; over its front corners less
+	t.cabFrom = 32;
+	t.cabArc = 48;
+	t.cabMin = -16;
 	t.gunMax = 50;
 	t.driverTurret = false;
 	t.nWeapons = 1;
@@ -706,7 +713,7 @@ inline Type MakeArty()
 	t.nWeapons = 1;
 	t.weapons[0] = Wpn("Howitzer", WPN_ARTY, ON_GUN, Make(201, 0, 110), 300, 400, 6.0f, 0, 0, 0.5f, 0);
 	t.nSeats = 2;
-	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(100, 24, 94), Make(98, 24, 58));
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(112, 24, 108), Make(98, 24, 58));
 #if H9_HATCH_MODELS
 	t.seats[1] = SeatOf("Gunner", ROLE_GUNNER, ON_TURRET, Make(-54, 25, 150.5f), Make(-54, 24, 92), true);
 #else
@@ -812,11 +819,11 @@ inline Type MakeHeli()
 	t.seqIdle = 0;
 	t.seqDrive = 1;
 	t.treads = false;
-	t.nFx = 4;
-	t.fx[0] = FxOf(ON_HULL, Make(-20, 0, 122), Make(0, 0, 1), false);   // the engine, under the rotor
-	t.fx[1] = FxOf(ON_HULL, Make(-150, 0, 96), Make(0, 0, 1), false);   // the boom
-	t.fx[2] = FxOf(ON_HULL, Make(110, 0, 60), Make(1, 0, 0.3f), true);  // the nose
-	t.fx[3] = FxOf(ON_HULL, Make(0, 52, 70), Make(0, 1, 0), true);      // the cabin's side
+	t.nFx = 4; // (its damage is drawn by the clients, cl_dll/h9_helifx.cpp: these are the wreck's)
+	t.fx[0] = FxOf(ON_HULL, Make(-12, 9, 118), Make(0, 0, 1), false);   // the engines, under the rotor
+	t.fx[1] = FxOf(ON_HULL, Make(-12, -9, 118), Make(0, 0, 1), false);
+	t.fx[2] = FxOf(ON_HULL, Make(-150, 0, 88), Make(0, 0, 1), false);   // the boom
+	t.fx[3] = FxOf(ON_HULL, Make(-250, 9, 118), Make(0, 1, 0), true);   // the tail rotor
 	t.nExits = 0;
 	t.sndIdle = "h9/vehicles/heli_rotor.wav"; // the one loop: the rotor, its pitch and loudness by its speed
 	t.sndRev = "h9/vehicles/heli_rotor.wav";
@@ -854,13 +861,56 @@ inline Type MakeGunship()
 	t.seats[3] = SeatOf("Door gunner", ROLE_COMMANDER, ON_HULL, Make(16, -9.5f, 68.3f), Make(16, -10, 43), false, 3, -45, 20, true);
 	t.seats[4] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-43, 15, 72), Make(-49, 15, 43));
 	t.seats[5] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(-43, -15, 72), Make(-49, -15, 43));
+	t.fx[0].at = Make(-20, 15, 119), t.fx[1].at = Make(-20, -15, 119), t.fx[2].at = Make(-150, 0, 97), t.fx[3].at = Make(-250, 9, 118);
+	t.sndIdle = t.sndRev = t.sndMove = "h9/vehicles/gunship_rotor.wav"; // deeper
 	return t;
 }
+
+// The supply lorry (st_supply.amxx): the truck's chassis, unarmed, a driver and one passenger. The plugin puts what is on its bed in pev
+// fuser4 (0 empty to 3 full) and the entity shows it as its body. A game folder without its model shows the truck's.
+const int SUPPLY_LOADS = 3;
+inline Type MakeSupply()
+{
+	Type t = MakeTruck();
+	t.classname = "h9_veh_supply";
+	t.title = "Supply Truck";
+	t.model = "models/h9/strategy/st_supply.mdl";
+	t.wreck = "models/h9/strategy/st_supply_wreck.mdl";
+	t.nWeapons = 0;
+	t.mass = 10;
+	t.chassisTop = 320; // a loaded lorry: slower off, slower round and thinner than the Truck
+	t.accel = 220;
+	t.turnRate = 70;
+	t.hull = 4000;
+	t.frontDist = 126; // the middle of its steered pair of axles near enough, and of the hind pair's
+	t.rearDist = 126;
+	t.track = 102;
+	t.length = 390;
+	t.width = 133;
+	t.height = 140;
+	t.nSeats = 2;
+	t.seats[0] = SeatOf("Driver", ROLE_DRIVER, ON_HULL, Make(150, 28, 121), Make(140, 28, 70));
+	t.seats[1] = SeatOf("Passenger", ROLE_PASSENGER, ON_HULL, Make(150, -28, 121), Make(140, -28, 70));
+	t.drivePerFrame = 77;
+	t.seqFire = NO_SEQ;
+	t.nFx = 9; // rig.json's
+	t.fx[0] = FxOf(ON_HULL, Make(80, -20, 90), Make(0, 0, 1), false);
+	t.fx[1] = FxOf(ON_HULL, Make(195, 0, 70), Make(1, 0, 0), false);
+	t.fx[2] = FxOf(ON_HULL, Make(150, 61, 78), Make(0, 1, 0), true);
+	t.fx[3] = FxOf(ON_HULL, Make(118, -61, 84), Make(0, -1, 0), true);
+	t.fx[4] = FxOf(ON_HULL, Make(-84, -62, 26), Make(0, -1, 0), true);
+	t.fx[5] = FxOf(ON_HULL, Make(80, 62, 26), Make(0, 1, 0), true);
+	t.fx[6] = FxOf(ON_HULL, Make(-70, 62, 76), Make(0, 1, 0), true);
+	t.fx[7] = FxOf(ON_HULL, Make(-20, 58, 42), Make(0, 1, 0), false);
+	t.fx[8] = FxOf(ON_HULL, Make(-70, 0, 96), Make(0, 0, 1), false);
+	return t;
+}
+inline int SupplyBody(float load) { return load > 0 ? (load < SUPPLY_LOADS ? (int)(load + 0.5f) : SUPPLY_LOADS) : 0; }
 
 // The row of a type (TYPE_TANK ..); type 0 or one out of range is the tank's, so a caller never reads past the table.
 inline const Type& TypeOf(int type)
 {
-	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli(), MakeTank(), MakeGunship()};
+	static const Type s_types[TYPE_COUNT] = {MakeTank(), MakeTank(), MakeApc(), MakeTruck(), MakeBuggy(), MakeArty(), MakeHeli(), MakeTank(), MakeGunship(), MakeSupply()};
 	return s_types[type > TYPE_NONE && type < TYPE_COUNT ? type : TYPE_TANK];
 }
 
@@ -1032,7 +1082,7 @@ inline int TypeByName(const char* name)
 {
 	if (!name || !*name)
 		return TYPE_NONE;
-	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli", "-", "gunship"};
+	static const char* const names[TYPE_COUNT] = {"", "tank", "apc", "truck", "buggy", "arty", "heli", "-", "gunship", "supply"};
 	for (int i = TYPE_NONE + 1; i < TYPE_COUNT; i++)
 	{
 		const char *a = name, *b = names[i];
@@ -1365,6 +1415,15 @@ inline int TurretSeat(const Type& t, unsigned occupied)
 	return t.driverTurret && SeatTaken(occupied, driver) ? driver : -1;
 }
 
+// The seat with the turret's gun, taken or not; -1 none (a helicopter, the supply truck).
+inline int GunSeat(const Type& t)
+{
+	for (int i = 0; i < t.nSeats; i++)
+		if (t.seats[i].turret)
+			return i;
+	return -1;
+}
+
 inline int DriverSeat(const Type& t)
 {
 	for (int i = 0; i < t.nSeats; i++)
@@ -1626,7 +1685,7 @@ struct Swivel
 {
 	int type, seat;
 	int on;                 // ON_HULL or ON_TURRET: what the ring sits on
-	int yawAt, pitchAt;     // the controllers (-1: the model has no more of them, the clients turn the bones by their names)
+	int yawAt, pitchAt;     // the controllers (-1: the model has no more of them: pev blending carries it, the clients turn the bones by their names)
 	float face;
 	V3 ring, pivot;         // model space at rest
 	float yawMost;          // to each side; 180 all round
@@ -1689,6 +1748,13 @@ inline Turret SwivelRead(const Swivel& w, int yawByte, int pitchByte)
 	a.yaw = w.yawLo + yawByte / 255.0f * (w.yawHi - w.yawLo);
 	a.pitch = w.pitchLo + pitchByte / 255.0f * (w.pitchHi - w.pitchLo);
 	return a;
+}
+
+// The same in two plain bytes, for a gun with no controllers.
+inline void SwivelWrite(const Swivel& w, const Turret& a, unsigned char out[2])
+{
+	out[0] = (unsigned char)(Clamp((a.yaw - w.yawLo) / (w.yawHi - w.yawLo), 0, 1) * 255.0f + 0.5f);
+	out[1] = (unsigned char)(Clamp((a.pitch - w.pitchLo) / (w.pitchHi - w.pitchLo), 0, 1) * 255.0f + 0.5f);
 }
 
 // Whether a round going from `from` to `to` (the hull's frame) strikes what shows of a rider: `share` of its way there, `head` his head.
@@ -1756,8 +1822,70 @@ inline V3 SwivelEye(const Type& t, const Swivel& w, float turretYaw, const Turre
 		return Mounted(t, w.on, t.seats[w.seat].eye, turretYaw, 0);
 	return SwivelAt(t, w, t.seats[w.seat].eye, aim, turretYaw);
 }
+inline float GunFloor(const Type& t, float yaw);
+// The gun as its gunner looks over it. It turns about a pin well under his eye, so to hit what is under his crosshair it tips up, the more the
+// nearer that is, and the ring at its rear would tip out of the picture's middle with it. In his own picture it therefore lies along his look,
+// by up to SIGHT_GIVE degrees within the gun's limits; his eye is over the gun as it lies there, for the client and for the server.
+const float SIGHT_GIVE = 6.0f;
+inline Turret SightOf(const Type& t, int seat, const Turret& gun, V3 look)
+{
+	if (seat < 0 || seat >= t.nSeats || t.seats[seat].eyeOn != ON_GUN || t.indirect)
+		return gun;
+	Turret a = gun;
+	float yaw, pitch;
+	DirAngles(look, yaw, pitch);
+	a.yaw = Wrap180(gun.yaw + Clamp(AngleDiff(yaw, gun.yaw), -SIGHT_GIVE, SIGHT_GIVE));
+	const float hi = t.gunMin < t.gunMax ? t.gunMax : t.gunMin, floor = GunFloor(t, a.yaw);
+	a.pitch = Clamp(gun.pitch + Clamp(pitch - gun.pitch, -SIGHT_GIVE, SIGHT_GIVE), floor < gun.pitch ? floor : gun.pitch, Max(hi, gun.pitch));
+	return a;
+}
+inline Turret SightOf(const Type& t, const Swivel& w, const Turret& aim, V3 look, float turretYaw)
+{
+	if (w.yawAt < 0)
+		return aim;
+	const Turret to = SwivelWant(w, t.seats[w.seat], look, turretYaw);
+	const float d = w.yawMost < 180 ? to.yaw - aim.yaw : AngleDiff(to.yaw, aim.yaw);
+	Turret a = aim;
+	a.yaw = Wrap180(aim.yaw + Clamp(d, -SIGHT_GIVE, SIGHT_GIVE));
+	a.pitch = aim.pitch + Clamp(to.pitch - aim.pitch, -SIGHT_GIVE, SIGHT_GIVE);
+	return a;
+}
+// ---- what a gun is laid on: the point under his crosshair ----
+// From the seat the crosshair's line begins at the seat's eye. The camera behind the vehicle looks along a line through a point over the hull's
+// middle (ChaseMiddle), or `over` units above that along the picture's up while it has climbed at a wall (h9_vehchase_calc.h). The client says
+// with each command which it is (usercmd_t::impact_position[2]: 0 the seat, else AimToCmd), and either side follows the line for itself, from
+// where it has the vehicle.
+const float CHASE_UP = 40.0f;  // the chase camera's look point over the hull's middle
+const float AIM_NEAR = 64.0f;  // units past the gun along the look: what is nearer does not swing the gun
+inline V3 ChaseMiddle(const Type& t) { return Make(0, 0, t.height * 0.6f + CHASE_UP); }
+inline float AimToCmd(float over) { return 1024.0f + Clamp(over, -500, 500); }
+inline bool AimOfCmd(float field, float& over)
+{
+	over = field - 1024.0f;
+	return field >= 500.0f && field <= 1550.0f;
+}
+// The picture's up for a view of `pitch` (+ down) and `yaw`, no roll.
+inline V3 ViewUp(float pitch, float yaw)
+{
+	const float p = pitch * RAD, y = yaw * RAD;
+	return Make(sinf(p) * cosf(y), sinf(p) * sinf(y), cosf(p));
+}
+// The point on the line from `eye` along `look` that a gun turning about `pivot` is laid on: the first thing met. trace(from, to): where a line
+// ends, `from` when it begins inside something. What stands between the camera behind and the gun is not aimed at.
+template <class Trace>
+V3 AimPoint(V3 eye, V3 look, V3 pivot, bool chase, float nearest, float range, Trace&& trace)
+{
+	if (chase)
+		eye = Add(eye, Mul(look, Max(Dot(Sub(pivot, eye), look), 0)));
+	const V3 end = trace(eye, Add(eye, Mul(look, range)));
+	const V3 way = Sub(end, eye);
+	return Add(eye, Mul(look, Max(sqrtf(Dot(way, way)), chase ? AIM_NEAR : nearest)));
+}
+
 // The eye of the man at the MG Tower's gun, over the tower's origin and ahead of it along the gun: in line with its ring sight (at 13, 105),
 // about the gun's pin (5, 92), for the gun's pitch (+ up).
+const float TOWER_OVER = 30; // the camera behind him: its line runs this far over his eye, clear of his head (usercmd_t::impact_position[2], as a vehicle's)
+const float TOWER_BACK = 85; // ... and it stands this far back on it
 const float TOWER_NEAR = 6; // degrees between his look and its gun within which a round goes where he looks (st_build.sma's tower_manned: 8)
 inline void TowerEye(float pitch, float& ahead, float& up)
 {
@@ -1783,16 +1911,24 @@ inline float TurretStep(Turret& tu, float wantYaw, float wantPitch, float traver
 	return fabsf(turn);
 }
 
-// The least elevation the gun may have at a turret yaw: cabMin within cabArc degrees of ahead (the artillery's barrel over its cab),
-// else the gun's own limit.
+// The least elevation the gun may have at a turret yaw: cabMin from cabFrom to cabArc degrees off ahead (the artillery's barrel over its cab, the
+// buggy's over the corners of its cage, the truck's over its bed), else the gun's own limit.
 inline float GunFloor(const Type& t, float yaw)
 {
-	const float lo = t.gunMin < t.gunMax ? t.gunMin : t.gunMax;
-	return t.cabArc > 0 && fabsf(Wrap180(yaw)) < t.cabArc ? Max(lo, t.cabMin) : lo;
+	const float lo = t.gunMin < t.gunMax ? t.gunMin : t.gunMax, off = fabsf(Wrap180(yaw));
+	return t.cabArc > 0 && off >= t.cabFrom && off < t.cabArc ? Max(lo, t.cabMin) : lo;
+}
+
+// Whether an aim is past where the gun can go at that yaw, by more than a degree.
+inline bool GunPast(const Type& t, float yaw, float wantYaw, float wantPitch)
+{
+	(void)wantYaw;
+	const float hi = t.gunMin < t.gunMax ? t.gunMax : t.gunMin;
+	return wantPitch < GunFloor(t, yaw) - 1.0f || wantPitch > hi + 1.0f;
 }
 
 // One step of a type's turret (TurretStep with its limits): a gun under the floor of where the turret would turn to (GunFloor) first
-// rises, and the turret holds its yaw until the gun clears the cab. The tank, the APC, the truck and the buggy have no floor.
+// rises, and the turret holds its yaw until the gun is clear.
 inline float TurretStepOf(const Type& t, Turret& tu, float wantYaw, float wantPitch, float dt)
 {
 	if (!(dt > 0))
@@ -1901,17 +2037,27 @@ inline float DeployShare(float now, float start, float time)
 
 // ---- crushing and ramming ----------------------------------------------------------------------------------------------------------
 
-const float CRUSH_MIN = 90.0f; // under this speed a vehicle only pushes infantry aside
+const float CRUSH_MIN = 120.0f;    // up to this speed a vehicle only shoves infantry aside
+const float CRUSH_PER_UNIT = 0.5f; // the buggy: the damage of each unit a second over CRUSH_MIN
+const float CRUSH_REF_MASS = 3.0f; // ... at its mass in tons; heavier counts by the cube root, so speed counts most
+const float CRUSH_HEAVY = 20.0f;   // tons: from this a vehicle does no less than the old rule by mass
 const float RAM_MIN = 120.0f;  // a closing speed under this does no ramming damage
 
-// What running over a man on foot does, by the vehicle's speed (units a second) and mass (tons): (speed - CRUSH_MIN) / 100 x mass x 2.5.
-// A tank (40 t) at 300 does 210; a truck (10 t) at 300 does 52; nothing at a crawl.
+// What running over a man on foot does, by the vehicle's speed (units a second) and mass (tons). The buggy (3 t) does 40 at 200 and 115 at
+// 350: a man without armour dies. A truck (10 t) does 134 at 300; a tank (40 t) 213, and at least what it did by mass alone. Nothing up to 120.
 inline float CrushDamage(float speed, float mass)
 {
 	speed = fabsf(speed);
 	if (speed <= CRUSH_MIN || !(mass > 0))
 		return 0;
-	return (speed - CRUSH_MIN) / 100.0f * mass * 2.5f;
+	const float byWeight = (speed - CRUSH_MIN) * CRUSH_PER_UNIT * powf(mass / CRUSH_REF_MASS, 1.0f / 3.0f);
+	const float byMass = (speed - 90.0f) / 100.0f * mass * 2.5f;
+	return mass >= CRUSH_HEAVY && byMass > byWeight ? byMass : byWeight;
+}
+// The share of its speed a vehicle keeps after running a man over: a little is lost, less the heavier it is.
+inline float CrushKeep(float mass)
+{
+	return 1.0f - Clamp(0.24f / (mass > 0 ? mass : 1.0f), 0.004f, 0.08f);
 }
 // What a ram does to a vehicle, by the closing speed and the OTHER's mass: (closing - RAM_MIN) / 100 x otherMass x 6.
 inline float RamDamage(float closing, float otherMass)
@@ -1929,12 +2075,37 @@ const float SLOPE_PULL = 0.35f;   // the share of gravity a slope pulls along th
 const float GRAVITY = 800.0f;
 const float HOLD_SLOPE = 25.0f; // degrees: a stopped vehicle does not roll down a gentler slope
 
+// ---- a track shot off (8.22) ----
+enum { TRACK_LEFT = 1, TRACK_RIGHT = 2 }; // the ones that are off: pev body of a tracked vehicle, pev vuser2.y from bit 64 on, the wire
+const float TRACK_TOP = 0.35f;  // of the top speed on one track
+const float TRACK_TURN = 0.55f; // of the turn
+const float TRACK_PULL = 16.0f; // degrees a second it turns toward the bare side at that speed
+
+// The track a hit takes a share of: the side it struck, a mine's or a charge's from below the side it lay on, 0 none. from: the way to where it
+// came from; at: where it struck (the hull's frame). Only a hit low down, and only where the side's armour is gone.
+inline int TrackStruck(const Type& t, const Health& h, V3 from, V3 at, bool bullet)
+{
+	if (t.drive != DRIVE_TRACKED || bullet || at.z > t.height * 0.5f)
+		return 0;
+	const float flat = sqrtf(from.x * from.x + from.y * from.y);
+	int side = 0;
+	if (from.z < 0 && flat < -from.z)
+		side = at.y >= 0 ? TRACK_LEFT : TRACK_RIGHT; // from under it
+	else
+	{
+		const int facing = HitFacing(from, false);
+		side = facing == FACE_LEFT ? TRACK_LEFT : (facing == FACE_RIGHT ? TRACK_RIGHT : 0);
+	}
+	return side && h.armour[side == TRACK_LEFT ? FACE_LEFT : FACE_RIGHT] <= 0 ? side : 0;
+}
+
 struct Input
 {
 	int push = 0;  // 1 W, -1 S
 	int turn = 0;  // 1 A (left), -1 D (right)
 	bool brake = false;
 	bool stalled = false; // the engine is out (stalled, overheated): no drive; it rolls on and a wheeled one still steers (Step)
+	int tracks = 0;       // the tracks shot off (TRACK_LEFT, TRACK_RIGHT)
 };
 
 struct Motion
@@ -1952,6 +2123,17 @@ inline float Step(const Type& t, float top, Motion& m, const Input& in, float sl
 	if (!(dt > 0))
 		return 0;
 	top = top > 1 ? top : 1;
+	const int off = t.drive == DRIVE_TRACKED ? in.tracks & (TRACK_LEFT | TRACK_RIGHT) : 0;
+	if (off == (TRACK_LEFT | TRACK_RIGHT))
+	{
+		// on its road wheels: nothing drives it and it digs in
+		m.yawRate = 0;
+		if (grounded)
+			m.speed = Approach(0, m.speed, t.brake * dt);
+		return 0;
+	}
+	if (off)
+		top = Max(top * TRACK_TOP, 1);
 	const float share = Clamp(fabsf(m.speed) / top, 0, 1);
 	if (t.drive == DRIVE_WHEELED)
 	{
@@ -1996,7 +2178,11 @@ inline float Step(const Type& t, float top, Motion& m, const Input& in, float sl
 	}
 	float yawRate;
 	if (t.drive == DRIVE_TRACKED)
-		yawRate = grounded && !stalled ? in.turn * t.turnRate * (1 - 0.45f * share) : 0;
+	{
+		yawRate = grounded && !stalled ? in.turn * t.turnRate * (off ? TRACK_TURN : 1) * (1 - 0.45f * share) : 0;
+		if (off && grounded) // the track that is left pushes it round to the bare side (backing, the other way)
+			yawRate += (off == TRACK_LEFT ? 1 : -1) * TRACK_PULL * Clamp(m.speed / top, -1, 1);
+	}
 	else
 	{
 		const float wheelbase = t.frontDist + t.rearDist > 1 ? t.frontDist + t.rearDist : 1;

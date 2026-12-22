@@ -87,6 +87,8 @@ inline const Place* Places(int& n)
 		{"st_buggy", 1, "turret", STAND, {-9.5f, 0, -1}, {-8, 0, -34}, 0, HOLD_GRIPS, "gun", {-11.8f, 2.4f, -0.65f}, {-11.8f, -2.4f, -0.65f}, {0, 0, 1}, kFar, kLeanStand},
 #endif
 		{"st_truck", 3, "hull", SIT, {20, -30, 14}, {45, -30, 10}, 0, HOLD_NONE, "", {0, 0, 0}, {0, 0, 0}, {0, 0, 1}, kNear},
+		{"st_supply", 0, "hull", SIT, {144, 28, 40}, {168, 28, 21}, 0, HOLD_WHEEL, "hull", {167, 28, 53}, {9.1f, 0, 0}, {-0.622f, 0, 0.783f}, kNear, -4},
+		{"st_supply", 1, "hull", SIT, {144, -28, 40}, {168, -28, 21}, 0, HOLD_NONE, "", {0, 0, 0}, {0, 0, 0}, {0, 0, 1}, kNear, -4},
 		{"st_gunship", 0, "hull", SIT, {69, 17, 43}, {94, 17, 25}, 0, HOLD_STICK, "hull", {72, 28, 47.6f}, {82.8f, 17, 48.4f}, {-0.1f, 0, 1}, kNear, -4},
 		{"st_gunship", 1, "hull", SIT, {69, -17, 43}, {94, -17, 25}, 0, HOLD_STICK, "hull", {72, -6, 47.6f}, {82.8f, -17, 48.4f}, {-0.1f, 0, 1}, kNear, -4},
 		{"st_gunship", 2, "door_l_yaw", SIT, {0, -16.5f, -11}, {0, 3.5f, -27.7f}, 90, HOLD_GRIPS, "door_l_pitch", {-3.6f, 0, 3.1f}, {3.6f, 0, 3.1f}, {0, 0, 1}, kFar, 12, 0.1f, {7, -7}, 0.42f},

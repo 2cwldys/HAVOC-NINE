@@ -3,6 +3,7 @@
 //   cl /std:c++17 /EHsc /I.. render_sttab_v2.cpp ..\h9_cmdui.cpp && render_sttab_v2.exe <fonts folder> <out folder> [backdrop.ppm] [map.ppm]
 #include "cmdui_raster.h"
 #include "../h9_sttab_v2.h"
+#include "../h9_stnote_v2.h"
 
 #include <string>
 #include <vector>
@@ -41,6 +42,7 @@ static void Fill(Model& md, int flags, const char* title, const char* sub, const
 	md.open = true;
 	md.flags = flags;
 	md.armed = -1;
+	md.sel = -1;
 	md.openedAt = -10.0f;
 	snprintf(md.title, sizeof(md.title), "%s", title);
 	snprintf(md.sub, sizeof(md.sub), "%s", sub);
@@ -109,6 +111,7 @@ int main(int argc, char** argv)
 				{F_ON, 4, -1, "Research Lab", "\xA2" "500   0/1", "Researches upgrades. Needs a finished Refinery. Click, then place its ghost."},
 				{0, 5, -1, "Vehicle Factory", "Needs a Refinery", "Builds vehicles. Needs a finished Barracks and Refinery."},
 				{0, 6, -1, "Repair Depot", "Needs a Factory", "Repairs and refits vehicles on its pad. Needs a Factory."},
+				{F_ON, 7, -1, "Supply Depot", "\xA2" "300   0/3", "Makes and stores supplies; trucks take them to buildings that need them."},
 				{F_ON | F_MORE | F_GAP, 7, -1, "Defences", "barricades 3 of 40", "The MG Tower and the barricades: an Engineer places them too."},
 				{F_ON | F_CONFIRM | F_GAP, 8, -1, "Undeploy the truck", "to drive it", "Pack the truck to drive it. Packed, it is no HQ: no command view, build area or income."},
 				{F_ON | F_GAP, 10, -1, "Close", "", ""}},
@@ -156,6 +159,62 @@ int main(int argc, char** argv)
 			8, false},
 	};
 	int fails = 0;
+	// the order window with the Buggy picked, one with a tank the side cannot pay picked; and the bottom line's longest words beside the
+	// NOTICES button at every size, its count at none, 1, 2 and 3 digits: they never meet
+	const std::vector<RowDef> designs = {{F_HEAD, 0, -1, "Order", "every design", ""},
+		{F_ON, 1, -1, "Buggy", "\xA2" "136  45 s", "Paid now from the pool, built at the factory with the shortest queue in 45 s."},
+		{F_ON, 2, -1, "APC", "\xA2" "320 + 10 sup  60 s", "Paid now from the pool, built at the factory with the shortest queue in 60 s."},
+		{F_ON, 3, -1, "Light tank", "\xA2" "650  80 s", ""}, {0, 4, -1, "Heavy tank", "240 credits short", "It costs 2390. The side has 2450, and 300 stay kept for respawns."},
+		{0, 5, -1, "Artillery truck", "Needs research", ""}, {0, 6, -1, "Transport helicopter", "Needs a Helipad", ""}, {F_ON | F_GAP, 10, -1, "Back", "", ""}};
+	const char* says[] = {"Buggy ordered, 45 s", "Not enough credits for the Heavy tank: it costs 2390, and it is 240 short.",
+		"The Transport helicopter needs 120 supplies here, and there are 35 in stock now."};
+	const int screens[][2] = {{1920, 1080}, {1920, 1009}, {1600, 900}, {1366, 768}, {1280, 720}, {1024, 768}};
+	for (int pic = 0; pic < 2; pic++)
+		for (const auto& scr : screens)
+			for (float scale : {0.75f, 1.0f, 1.25f})
+			{
+				RasterGfx g(scr[0], scr[1], argv[1]);
+				g_gfx = &g;
+				g_mapTex = 0;
+				cmdui::Ui ui(g);
+				ui.Begin(scale, 5.0f);
+				g_ui = &ui;
+				g_textW = Measure;
+				for (int unseen : {0, 7, 42, 250})
+					for (int s = 0; s < 3; s++)
+					{
+						ui.Rect(0, 0, (float)scr[0], (float)scr[1], cmdui::BLACK, 255);
+						Model md;
+						Fill(md, W_COMMANDER, "Strategy  //  Middle Sea Republic", "Commander", cmdr, 5, cchips, designs);
+						md.Select(pic ? 4 : 1);
+						md.SetStatus(says[s], s ? 1 : 2, 5.0f);
+						sttab::Ui in;
+						in.hover = 2;
+						in.hoverAct = pic == 0;
+						h9note::Feed feed;
+						feed.unseen = unseen;
+						h9note::V2 v(ui, h9note::MetricsV2(h9note::Metrics(), ui, scr[0]));
+						v2::Painter p(ui, md, in, 5.0f, IRect(0, 0, scr[0], scr[1]));
+						p.footRoom = v.TabletW(feed, p.L.line.h);
+						p.DrawAll();
+						int first = 0;
+						const h9note::Rect none = h9note::MakeRect(0, 0, 0, 0);
+						const h9note::Rect line = h9note::MakeRect(p.L.line.x, p.L.line.y, p.L.line.w, p.L.line.h);
+						if (p.L.row[md.numRows - 1].B() > p.L.line.y + 2)
+							fails++, printf("ROWS under the line %dx%d scale %.2f\n", scr[0], scr[1], scale);
+						const h9note::Rect b = v.Tablet(feed, none, line, false, first, 5.0f);
+						if (p.footTextR > b.x - 4 || p.footTextX < p.L.panel.x + 4 || p.footTextR <= p.footTextX)
+							fails++, printf("OVERLAP %dx%d scale %.2f unseen %d text %d: %.0f to %.0f, button at %d\n", scr[0], scr[1], scale, unseen, s, p.footTextX,
+								p.footTextR, b.x);
+						if (scale == 1.0f && ((unseen == 250 && s == 1 + pic && scr[0] <= 1280) || (unseen == 7 && s == pic && scr[1] == 1009)))
+						{
+							const std::string f = out + "/v2_order" + std::to_string(pic) + "_" + std::to_string(scr[0]) + ".ppm";
+							if (!g.SavePpm(f.c_str()))
+								fails++;
+							printf("%s\n", f.c_str());
+						}
+					}
+			}
 	for (Scene& sc : scenes)
 	{
 		RasterGfx g(1920, 1080, argv[1]);
@@ -173,6 +232,8 @@ int main(int argc, char** argv)
 			md.SetStatus("Refinery: click the ground to place its ghost", 2, 5.0f);
 		sttab::Ui in;
 		in.hover = sc.hover;
+		if (!sc.menu)
+			md.Select(sc.hover);
 		const IRect safe(0, 0, 1920, 1080);
 		v2::Painter p(ui, md, in, 5.0f, safe);
 		if (sc.menu)
@@ -185,6 +246,8 @@ int main(int argc, char** argv)
 		}
 		p.mapHook = MapHookFn;
 		p.DrawAll();
+		if (p.L.row[md.numRows - 1].B() > p.L.line.y + 2)
+			fails++, printf("ROWS under the line: %s\n", sc.file);
 		const std::string f = out + "/" + sc.file + ".ppm";
 		if (!g.SavePpm(f.c_str()))
 			fails++;

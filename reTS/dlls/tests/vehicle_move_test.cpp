@@ -820,6 +820,47 @@ static void TestProps()
 
 // ---- the wire, the keys, the tag ---------------------------------------------------------------------------------------------------
 
+// A track shot off (8.22): slow and to the bare side, neither: it stands; the driver's client steps the same.
+static void TestTracks()
+{
+	const Type& t = TypeOf(TYPE_TANK);
+	Map m;
+	auto drive = [&](int tracks, int buttons, float seconds) {
+		Body b;
+		Place(t, m, b, Make(0, 0, 0), 0);
+		for (float s = 0; s < seconds; s += 0.02f)
+			DriveStep(t, m, b, InputOf(buttons, true, false, false, tracks), 465, 0.02f);
+		return b;
+	};
+	const Body whole = drive(0, BTN_FORWARD, 4), left = drive(TRACK_LEFT, BTN_FORWARD, 4), right = drive(TRACK_RIGHT, BTN_FORWARD, 4), none = drive(3, BTN_FORWARD | BTN_MOVELEFT, 4);
+	Expect(left.mo.speed > 60 && left.mo.speed < 0.4f * 465 && whole.mo.speed > 1.5f * left.mo.speed, "one track: it crawls");
+	Expect(AngleDiff(left.yaw, 0) > 10 && AngleDiff(right.yaw, 0) < -10, "it goes round to the bare side");
+	Expect(none.mo.speed == 0 && none.mo.yawRate == 0 && Len(none.origin) < 1, "both off: it stands and does not turn");
+	Body held = drive(TRACK_LEFT, BTN_FORWARD | BTN_MOVERIGHT, 4);
+	Expect(AngleDiff(held.yaw, 0) < 10, "its driver can hold it straight");
+	Expect(fabsf(TrackStruck(t, Health(), Make(0, 1, 0), Make(0, 60, 20), false) - TRACK_LEFT) < 0.5f && TrackStruck(t, Health(), Make(0, -1, 0), Make(0, -60, 20), false) == TRACK_RIGHT, "a hit low on a bare side");
+	Expect(TrackStruck(t, Health(), Make(0, 1, 0), Make(0, 60, 70), false) == 0 && TrackStruck(t, Health(), Make(1, 0, 0), Make(90, 0, 20), false) == 0 && TrackStruck(t, Health(), Make(0, 1, 0), Make(0, 60, 20), true) == 0, "not one high up, from ahead or a bullet");
+	Expect(TrackStruck(t, Health(), Make(0.1f, 0, -1), Make(10, -40, 0), false) == TRACK_RIGHT, "a mine under the right one");
+	Health armoured = Health();
+	armoured.armour[FACE_LEFT] = 5;
+	Expect(TrackStruck(t, armoured, Make(0, 1, 0), Make(0, 60, 20), false) == 0 && TrackStruck(TypeOf(TYPE_APC), Health(), Make(0, 1, 0), Make(0, 60, 20), false) == 0, "not under armour, not a wheeled one");
+	Body u;
+	float top = 0;
+	bool deployed = false, stalled = false;
+	int tracks = 0;
+	Unpack(Pack(9, left, 465, false, true, TRACK_RIGHT), u, top, deployed, &stalled, &tracks);
+	Expect(stalled && tracks == TRACK_RIGHT, "the wire carries it (WIRE_TRACKS)");
+	Predictor p;
+	p.Server(0, left, 465, false, false, TRACK_LEFT);
+	Body same = left;
+	for (int i = 1; i <= 50; i++)
+	{
+		p.Run(t, m, i, 20, BTN_FORWARD);
+		DriveStep(t, m, same, InputOf(BTN_FORWARD, true, false, false, TRACK_LEFT), 465, 0.02f);
+	}
+	Expect(Same(p.Now(), same), "the driver's client steps the same");
+}
+
 // The engine out (8.9.2, 8.9.5): the wire says so, the step drives nothing, and the driver's client follows.
 static void TestEngineOut()
 {
@@ -1325,6 +1366,7 @@ int main()
 	TestProps();
 	TestWire();
 	TestEngineOut();
+	TestTracks();
 	TestPrediction();
 	TestReconcile();
 	TestTrack();

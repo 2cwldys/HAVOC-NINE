@@ -15,6 +15,7 @@ namespace
 {
 cvar_t* s_cvOn = nullptr;
 cvar_t* s_cvScale = nullptr;
+cvar_t* s_cvSolid = nullptr; // cl_h9_ui_opacity
 
 struct EngineGfx : cmdui::Gfx
 {
@@ -96,6 +97,7 @@ void H9CmdUi_Init()
 {
 	s_cvOn = CVAR_CREATE("cl_h9_st_ui", "1", FCVAR_ARCHIVE);
 	s_cvScale = CVAR_CREATE("cl_h9_st_uiscale", "1", FCVAR_ARCHIVE);
+	s_cvSolid = CVAR_CREATE("cl_h9_ui_opacity", "1", FCVAR_ARCHIVE);
 }
 
 bool H9CmdUi_On()
@@ -108,6 +110,7 @@ cmdui::Ui& H9CmdUi_Frame()
 	if (!s_ui)
 		s_ui.reset(new cmdui::Ui(s_gfx));
 	s_ui->Begin(s_cvScale ? s_cvScale->value : 1.0f, gHUD.m_flTime);
+	s_ui->Solid(s_cvSolid ? s_cvSolid->value : 1.0f);
 	return *s_ui;
 }
 

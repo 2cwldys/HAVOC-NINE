@@ -4,6 +4,7 @@
 // as their owner (as TS's slow-motion ghosts are, ts_motionblur.cpp), in a green glow shell.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "const.h"
 #include "entity_state.h"
@@ -230,6 +231,8 @@ void H9ImplantFx_Init()
 
 void H9ImplantFx_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_run.Clear();
 	s_trail.Clear();
 	s_savedFor = nullptr;

@@ -461,7 +461,7 @@ struct HudPainter
 		if (s->flags & h9note::S_NO_BARRACKS)
 			strip("NO BARRACKS: NOBODY RESPAWNS", cmdui::BAD);
 		else if (s->flags & h9note::S_NO_CREDITS)
-			strip("NO CREDITS: NOBODY RESPAWNS", cmdui::BAD);
+			strip(s->flags & h9note::S_NO_SUPPLIES ? "NO SUPPLIES: NOBODY RESPAWNS" : "NO CREDITS: NOBODY RESPAWNS", cmdui::BAD);
 		if (s->vote > 0)
 			snprintf(t, sizeof(t), "COMMANDER VOTE %d:%02d", s->vote / 60, s->vote % 60), strip(t, cmdui::WARN);
 		if (s->mutiny > 0)

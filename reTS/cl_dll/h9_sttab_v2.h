@@ -2,7 +2,7 @@
 // The same window (h9_sttab_model.h's model, h9_sttab_ui.h's clicks and keys), laid out and drawn in Strategy's own look (h9_cmdui*.h; the
 // approved mockups export-weapons\strategy\previews\ui_v2\03-07, 13): the command slab, a heading with the side and the player's role, the
 // server's live numbers as readouts, the tabs with their icons (the commander's set apart), the rows with their keys, icons, values and bars,
-// the detail of the row under the mouse as a card with its action, and a footer with the keys and the server's answer. The layout fills the
+// the detail of the row picked as a card with its button, and a footer with the keys and the server's answer. The layout fills the
 // same sttab::Layout the old look does, so every click, key and the map's mark menu work as before; only the sizes are this look's (the 1080p
 // reference times the UI's scale). cl_h9_st_ui 0 draws the old look. Pure: no engine in it.
 #pragma once
@@ -86,8 +86,8 @@ inline const char* RowIcon(const char* label)
 		const char* icon;
 	};
 	static const K keys[] = {{"barrack", "barracks"}, {"refiner", "refinery"}, {"armor", "armory"}, {"armour", "armory"}, {"lab", "lab"}, {"factory", "factory"},
-		{"depot", "depot"}, {"tower", "tower"}, {"barricade", "barricade"}, {"defence", "barricade"}, {"truck", "truck"}, {"tank", "vehicles"}, {"apc", "truck"},
-		{"buggy", "vehicles"}, {"artillery", "shell"}, {"heli", "heli"}, {"vehicle", "vehicles"}, {"design", "build"}, {"research", "research"},
+		{"supply depot", "crates"}, {"logistics", "crates"}, {"depot", "depot"}, {"tower", "tower"}, {"barricade", "barricade"}, {"defence", "barricade"}, {"truck", "truck"}, {"heavy tank", "tankh"}, {"tank", "vehicles"}, {"apc", "apc"},
+		{"buggy", "buggy"}, {"artillery", "shell"}, {"heli", "heli"}, {"vehicle", "vehicles"}, {"design", "build"}, {"research", "research"},
 		{"attack", "attack"}, {"defend", "defend"}, {"move", "move"}, {"follow", "follow"}, {"hold", "hold"}, {"release", "release"}, {"group", "units"},
 		{"all my", "units"}, {"driver", "seat"}, {"mutiny", "alert"}, {"vote", "check"}, {"commander", "soldier"}, {"request", "vehicles"},
 		{"primary", "rifle"}, {"secondary", "loadout"}, {"gadget", "tower"}, {"class", "soldier"}, {"engineer", "soldier"}, {"medic", "medic"},
@@ -129,7 +129,7 @@ inline Layout BuildLayout(const Model& md, CUi& ui, const IRect& safe)
 	auto bodyNeed = [&](float rh, float hh) {
 		float b = 16;
 		for (int i = 0; i < md.numRows; i++)
-			b += (md.rows[i].flags & F_HEAD) ? hh : rh + ((md.rows[i].flags & F_GAP) ? rh / 3 : 0);
+			b += ((md.rows[i].flags & F_HEAD) ? hh : rh) + ((md.rows[i].flags & F_GAP) ? rh / 3 : 0);
 		return b;
 	};
 	auto total = [&](float body) { return HEAD_H + READ_H + TAB_GAP + TAB_H + 4 + body + 10 + FOOT_H; };
@@ -185,6 +185,8 @@ inline Layout BuildLayout(const Model& md, CUi& ui, const IRect& safe)
 		L.mapBox = IRect(bx, bodyY, listW, bodyH);
 	const int gapX = ui.Si(24);
 	L.detail = IRect(bx + listW + gapX, bodyY, bw - listW - gapX, bodyH);
+	if (!L.map)
+		L.act = IRect(L.detail.x + ui.Si(20), L.detail.B() - ui.Si(70), L.detail.w - ui.Si(40), ui.Si(50));
 	const int rx = L.map ? L.detail.x : bx, rw = L.map ? L.detail.w : listW;
 	float ry = (float)bodyY + ui.S(4);
 	for (int i = 0; i < md.numRows; i++)
@@ -219,6 +221,7 @@ struct Painter
 	float now;
 	MapHook mapHook = nullptr;
 	void* mapUser = nullptr;
+	float footRoom = 0; // the width the notices' button takes at the right of the bottom line
 
 	Painter(CUi& u, const Model& m, const sttab::Ui& input, float t, const IRect& safe) : ui(u), k(u), md(m), in(input), now(t)
 	{
@@ -227,6 +230,8 @@ struct Painter
 
 	int DetailRow() const
 	{
+		if (md.sel >= 0 && md.sel < md.numRows)
+			return md.sel;
 		if (in.hover >= 0 && in.hover < md.numRows && !(md.rows[in.hover].flags & F_HEAD))
 			return in.hover;
 		if (md.armed >= 0 && md.armed < md.numRows)
@@ -345,6 +350,16 @@ struct Painter
 
 	void DrawTabs()
 	{
+		// one letter size for them all: the widest name keeps clear of its tab's slanted ends
+		float px = 14, track = 0.6f, iw = ui.S(28);
+		for (int i = 0; i < L.nTabs; i++)
+		{
+			char nm[TAB_LEN];
+			snprintf(nm, sizeof(nm), "%s", md.tabs[i].name);
+			Upper(nm);
+			while (px > 10 && ui.TextW(nm, F_DISPLAY, px, track) + iw > L.tab[i].w - ui.S(26))
+				px -= 0.5f, track = 0.2f, iw = ui.S(26);
+		}
 		for (int i = 0; i < L.nTabs; i++)
 		{
 			const IRect& t = L.tab[i];
@@ -368,10 +383,10 @@ struct Painter
 			snprintf(nm, sizeof(nm), "%s", tb.name);
 			Upper(nm);
 			const Rgb tc = !tb.On() ? FAINT : (act ? TEXT : (hot ? TEXT : MUTED));
-			const float lw = (float)ui.TextW(nm, F_DISPLAY, 14, 0.6f), iw = ui.S(28);
+			const float lw = (float)ui.TextW(nm, F_DISPLAY, px, track);
 			const float ix = t.x + (t.w - lw - iw) / 2 + ui.S(2), mid = t.y + t.h / 2.0f;
 			ui.Icon(TabIcon(tb.name), ix, mid - ui.S(11), ui.S(22), act ? ORANGE : ((tb.flags & T_CMDR) && tb.On() ? Mix(MUTED, ORANGE, 0.35f) : tc));
-			ui.Text(ix + iw, mid, nm, F_DISPLAY, 14, tc, 255, AL_LEFT, 0.6f, true, false);
+			ui.Text(ix + iw, mid, nm, F_DISPLAY, px, tc, 255, AL_LEFT, track, true, false);
 			if (tb.flags & T_ALERT)
 			{
 				ui.Circle(t.R() - ui.S(16), t.y + ui.S(8), ui.S(5), ORANGE, 255);
@@ -404,7 +419,8 @@ struct Painter
 			k.Caption((float)rr.x, rr.y + rr.h / 2.0f - ui.CapH(F_DISPLAY, 12) / 2.0f, h, (float)rr.R(), r.note);
 			return;
 		}
-		const bool on = r.On(), armed = md.IsArmed(i, now), hot = in.hover == i && on;
+		const bool on = r.On(), armed = md.IsArmed(i, now), picked = md.sel == i, over = in.hover == i;
+		const bool hot = on && (picked || (over && md.OneClick(i)));
 		const bool flash = in.flashRow == i && now < in.flashUntil;
 		int st = !on ? ST_OFF : (armed ? ST_DANGER : (hot ? ST_HOT : ((r.flags & F_SEL) ? ST_SEL : ((r.flags & F_RED) ? ST_DANGER : ST_NORMAL))));
 		char key[4] = "";
@@ -426,6 +442,10 @@ struct Painter
 		const float prog = r.progress >= 0 ? r.progress / 200.0f : -1.0f;
 		k.Row((float)rr.x, (float)rr.y, (float)rr.w, (float)rr.h, key, r.label, note, st, ic[0] ? ic : nullptr, (r.flags & F_MORE) != 0, &nc, prog,
 			r.progress >= 200 ? GOOD : WARN);
+		if (over && !hot)
+			k.Slab((float)rr.x, (float)rr.y, (float)rr.w, rr.h - ui.S(6), 8, WHITE, on ? 16 : 8, &EDGE, 255); // under the mouse: lit, no more
+		if (picked && !on)
+			ui.Rect((float)rr.x, rr.y + ui.S(8), ui.S(3), rr.h - ui.S(20), ORANGE, 255);
 		if (flash)
 			k.Slab((float)rr.x, (float)rr.y, (float)rr.w, rr.h - ui.S(6), 8, WHITE, 70);
 	}
@@ -472,14 +492,68 @@ struct Painter
 			for (int j = 0; j < nl && yy + ui.S(27) < y + d.h - footRoom; j++, yy += ui.S(27))
 				ui.Text(x + ui.S(22), yy + ui.S(10), lines[j], F_BODY_MED, 21, MUTED, 255, AL_LEFT, 0, true, false);
 		}
-		// what a click does
-		const char* act = !on ? "UNAVAILABLE" : (armed ? "CLICK AGAIN TO CONFIRM" : ((r.flags & F_CONFIRM) ? "CLICK TWICE" : ((r.flags & F_MORE) ? "OPEN" : "CHOOSE")));
-		const int kind = !on ? ST_OFF : (armed || (r.flags & (F_CONFIRM | F_RED)) ? ST_DANGER : ST_HOT);
-		char key[4] = "";
-		if (r.key >= 1)
-			snprintf(key, sizeof(key), "%d", r.key == 10 ? 0 : r.key);
-		k.Button(x + ui.S(20), y + d.h - ui.S(70), w - ui.S(40), ui.S(50), act, kind, key[0] ? key : nullptr, nullptr, 16);
+		// the button: what it does and what it costs, or why it cannot be done
+		char act[STATUS_LEN], cost[12], say[STATUS_LEN + 16];
+		ButtonText(md, i, now, act, sizeof(act), cost, sizeof(cost));
+		const bool picked = md.sel == i;
+		if (!picked && on)
+			snprintf(act, sizeof(act), (r.flags & F_MORE) ? "CLICK THE ROW TO OPEN IT" : "CLICK A ROW TO PICK IT"), cost[0] = 0;
+		const int kind = !on || !picked ? ST_OFF : (armed || (r.flags & (F_CONFIRM | F_RED)) ? ST_DANGER : ST_HOT);
+		const IRect& b = L.act;
+		const char* key = picked && on ? "ENTER" : nullptr;
+		const float room = b.w - ui.S(28) - (key ? ui.TextW(key, F_MONO, 13) + ui.S(24) : 0);
+		const float costW = cost[0] ? ui.TextW(cost, F_DISPLAY, 16, 1.6f) + ui.S(18) : 0;
+		float px = 16;
+		while (px > 12 && ui.TextW(act, F_DISPLAY, px, 1.6f) + costW > room)
+			px -= 1;
+		char word[STATUS_LEN + 8];
+		ui.Fit(word, sizeof(word), act, F_DISPLAY, px, room - costW, 1.6f);
+		snprintf(say, sizeof(say), "%s%s%s", word, cost[0] ? "   " : "", cost);
+		k.Button((float)b.x, (float)b.y, (float)b.w, (float)b.h, kind == ST_OFF ? "" : say, kind, key, nullptr, px);
+		if (kind == ST_OFF)
+			ui.Text(b.x + b.w / 2.0f, b.y + b.h / 2.0f, say, F_DISPLAY, px, on ? MUTED : Mix(MUTED, BAD, 0.6f), 255, AL_CENTRE, 1.6f, true, false);
+		if (picked && on && in.hoverAct)
+			k.Slab((float)b.x, (float)b.y, (float)b.w, (float)b.h, 8, WHITE, 26, &WHITE, 230);
 	}
+
+	struct FootFit
+	{
+		float px;
+		int n;
+		bool fits;
+	};
+	// The bottom line's text in a width: 21 high on one line, 18 on one, else 17 on two.
+	FootFit FitFoot(const char* say, float room, char (*lines)[128])
+	{
+		for (float px : {21.0f, 18.0f})
+			if (ui.TextW(say, F_BODY_BOLD, px) <= room)
+			{
+				snprintf(lines[0], 128, "%s", say);
+				return {px, 1, true};
+			}
+		const int n = k.Wrap(say, F_BODY_BOLD, 17, room, lines, 3);
+		bool ok = n <= 2;
+		for (int i = 0; i < n; i++)
+			ok = ok && ui.TextW(lines[i], F_BODY_BOLD, 17) <= room;
+		return {17.0f, n < 2 ? n : 2, ok};
+	}
+	// The keys at the left of the bottom line: where they end, drawn or only measured.
+	float KeysEnd(bool draw)
+	{
+		const float mid = L.line.y + L.line.h / 2.0f;
+		float kx = L.panel.x + ui.S(28);
+		const char* keys[4][2] = {{"1-9", "pick"}, {"ENTER", "do it"}, {"TAB", "next tab"}, {"ESC", "close"}};
+		for (auto& kk : keys)
+		{
+			if (L.map && kk[0][0] == 'E' && kk[0][1] == 'N')
+				continue; // beside the map one press does it
+			const float kw = draw ? k.Keycap(kx, mid - ui.S(13), kk[0], 26, ST_NORMAL, 15) : fmaxf(ui.S(26), ui.TextW(kk[0], F_MONO, 15) + ui.S(12));
+			const float tx = kx + kw + ui.S(8);
+			kx = (draw ? ui.Text(tx, mid, kk[1], F_BODY, 20, MUTED, 255, AL_LEFT, 0, true, false) : tx + ui.TextW(kk[1], F_BODY, 20)) + ui.S(24);
+		}
+		return kx;
+	}
+	float footTextX = 0, footTextR = 0; // where the bottom line's text stood last (a test reads them)
 
 	void DrawFoot()
 	{
@@ -487,13 +561,9 @@ struct Painter
 		const IRect& f = L.line;
 		ui.Rect((float)p.x + 1, (float)f.y, (float)p.w - 2, 1, LINE, 255);
 		const float mid = f.y + f.h / 2.0f;
-		float kx = p.x + ui.S(28);
-		const char* keys[3][2] = {{"1-9", "select"}, {"TAB", "next tab"}, {"ESC", "close"}};
-		for (auto& kk : keys)
-		{
-			const float kw = k.Keycap(kx, mid - ui.S(13), kk[0], 26, ST_NORMAL, 15);
-			kx = ui.Text(kx + kw + ui.S(8), mid, kk[1], F_BODY, 20, MUTED, 255, AL_LEFT, 0, true, false) + ui.S(24);
-		}
+		const float right = p.R() - (footRoom > 0 ? footRoom + ui.S(36) : ui.S(28)); // clear of the notices' button
+		bool keysOn = true;
+		footTextX = footTextR = 0;
 		const char* say = nullptr;
 		Rgb sc = MUTED;
 		const char* icon = nullptr;
@@ -509,14 +579,24 @@ struct Painter
 			say = md.rows[in.hover].tip;
 		if (say)
 		{
-			char fit[STATUS_LEN + 8];
-			const float room = p.R() - ui.S(28) - kx - ui.S(40);
-			ui.Fit(fit, sizeof(fit), say, F_BODY_BOLD, 21, room);
-			const float tw = (float)ui.TextW(fit, F_BODY_BOLD, 21);
-			ui.Text(p.R() - ui.S(28), mid, fit, F_BODY_BOLD, 21, sc, 255, AL_RIGHT, 0, true, false);
+			// it fits beside the keys, or a little smaller, or on two lines, or on two lines in the keys' place: never cut
+			char lines[3][128];
+			FootFit f = FitFoot(say, right - KeysEnd(false) - ui.S(icon ? 40 : 10), lines);
+			if (!f.fits)
+				keysOn = false, f = FitFoot(say, right - p.x - ui.S(icon ? 62 : 32), lines);
+			float tw = 0;
+			for (int i = 0; i < f.n; i++)
+			{
+				tw = fmaxf(tw, (float)ui.TextW(lines[i], F_BODY_BOLD, f.px));
+				ui.Text(right, mid + (i - (f.n - 1) / 2.0f) * ui.S(19), lines[i], F_BODY_BOLD, f.px, sc, 255, AL_RIGHT, 0, true, false);
+			}
+			footTextX = right - tw - (icon ? ui.S(30) : 0);
+			footTextR = right;
 			if (icon)
-				ui.Icon(icon, p.R() - ui.S(28) - tw - ui.S(30), mid - ui.S(11), ui.S(22), sc);
+				ui.Icon(icon, right - tw - ui.S(30), mid - ui.S(11), ui.S(22), sc);
 		}
+		if (keysOn)
+			KeysEnd(true);
 	}
 
 	void DrawMenu(const h9fx::MarkMenu& mm)
