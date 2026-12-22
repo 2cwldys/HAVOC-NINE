@@ -470,8 +470,11 @@ tell_side(side, killer, type)
 	{
 		st_notify(ST_TO_SIDE(side), ST_NK_VEHICLE, ST_NL_WARN, side, "Vehicle lost", "# of our vehicles destroyed", "Our %s was destroyed.", g_titles[type]);
 	}
-	st_notify(ST_TO_SIDE(3 - side), ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD, side, "Enemy vehicle destroyed", "# enemy vehicles destroyed",
-		"An enemy %s was destroyed.", g_titles[type]);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		st_notify(ST_TO_SIDE(foe), ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD, side, "Enemy vehicle destroyed", "# enemy vehicles destroyed",
+			"An enemy %s was destroyed.", g_titles[type]);
+	}
 }
 
 /// A kill made from a vehicle's seat: the killer is held by it (his owner), so st_vehicle_kill names the vehicle.
