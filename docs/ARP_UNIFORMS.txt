@@ -263,6 +263,16 @@ proletarian_space, female proletarian_fem_space, a blond woman proletarian_bf_sp
 wear the nearest one for you." Putting the suit on over a uniform takes the uniform off, as a second uniform does; the model he gets back at the end is
 the one from before the uniform.
 
+THE SOFTSUIT. [Softsuit] in uniforms.ini ("space 1" and "soft 1") is the second space suit: cheaper, with a smaller air store that goes faster. The same Dock
+Master sells it, one row under the Space Suit, for arp_h9_softsuit_price (10000), with a line under it that says what makes it cheap. It is put on, taken off
+and kept as the Space Suit is, and weighs 1.5 kg (weights.ini; worn it weighs nothing and adds arp_h9_carry_suit). One model a gender and no map line:
+models/player/softsuit for a man, models/player/softsuit_fem for a woman (a blond woman as well).
+Its air store is arp_h9_softsuit_store percent (50) of the Space Suit's and it uses air arp_h9_softsuit_use times (2.0) as fast, so with
+arp_h9_oxygen_minutes 30 a full one lasts 7.5 minutes. It warns at 2 minutes and at 1 minute left (a Space Suit at 10 percent). One Oxygen Tank fills it.
+CHANGING SUITS. The character keeps one number, the air as a percent of a Space Suit's full store; old characters read as before. A softsuit shows that air as
+a share of its own store, so 50 of a Space Suit is a full softsuit: changing never makes air. More air than a softsuit holds stays while he only wears it;
+the first breath from it on a vacuum map lets the rest out (the chat says so when he puts it on).
+
 A VACUUM MAP is a map whose name begins with arp_h9_vacuum_prefix ("adv_space_"), or one of configs\arp\space_maps.ini, while arp_h9_spacesuit is 1.
 h9_tsrp_space and the other roleplay maps are not, unless the list names them. The map must run Apollo RP (a roleplay map, or an adv_ map with
 arp_h9_adventure 1). include\ApolloRP_H9Vacuum.inc (h9_vacuum_map) is the one test every plugin uses.
@@ -309,7 +319,7 @@ and read when ARP has loaded him; centrally as "oxygen" in the central character
 follows him across sessions, maps and servers.
 
 THE OXYGEN PANEL. While a living player wears a space suit, on any map, and on a vacuum map without one (so that he sees he is choking), the second HUD
-carries two lines of kinds 22 and 23 (HUDK_OXYGEN_HEAD: "Space suit" or "No space suit"; HUDK_OXYGEN_BAR: "Air: 73 / 100"). Where there is air on a
+carries two lines of kinds 22 and 23 (HUDK_OXYGEN_HEAD: the suit's name and the time its air lasts, "Softsuit, 7:30 left", or "No space suit"; HUDK_OXYGEN_BAR: "Air: 73 / 100"). Where there is air on a
 vacuum map (a pressurised room, a ship, a cycled airlock: ARP_H9Air) the heading adds ": air here", and without a suit the bar is "Room air: 100 / 100",
 full, as he breathes the room's air; with one it is still his suit's air, which a room does not use. The air goes on a vacuum map
 alone; elsewhere the bar holds its level, and a tank fills it anywhere. H9's client takes them out of that HUD and draws a panel of their own, "OXYGEN", centred at the top of the

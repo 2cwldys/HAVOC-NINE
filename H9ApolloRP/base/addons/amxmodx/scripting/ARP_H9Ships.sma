@@ -506,7 +506,8 @@ enum
 	A_PAD,
 	A_BUYS,
 	A_QTY,
-	A_GEAR
+	A_GEAR,
+	A_SOFT_BUY
 }
 
 // what menu_qty asks how many of
@@ -2774,6 +2775,7 @@ menu_act(id,act,arg)
 		case A_SCUTTLE: do_scuttle_ask(id)
 		case A_FUEL: do_fuel(id,arg)
 		case A_SUIT_BUY: do_suit(id,arg)
+		case A_SOFT_BUY: do_suit(id,0,true)
 		case A_BUYS: menu_buys(id)
 		case A_QTY: menu_qty(id,arg)
 		case A_GEAR: do_gear(id,arg)
@@ -5151,12 +5153,12 @@ do_fuel(id,count)
 
 // ---------------------------------------------------------------------------------------------------------------------- space suits and oxygen
 //
-// A port with "suit" in its does line (the Dock Master of h9_tsrp_hive) sells ARP_Uniforms' Space Suit and Oxygen Tank, while arp_h9_spacesuit is 1. The prices are
-// arp_h9_spacesuit_price and arp_h9_oxygen_tank_price (ARP_Uniforms' cvars, docs\ARP_UNIFORMS.txt, 12).
+// A port with "suit" in its does line (the Dock Master of h9_tsrp_hive) sells ARP_Uniforms' Space Suit, Softsuit and Oxygen Tank, while arp_h9_spacesuit is 1. The
+// prices are arp_h9_spacesuit_price, arp_h9_softsuit_price and arp_h9_oxygen_tank_price (ARP_Uniforms' cvars, docs\ARP_UNIFORMS.txt, 12).
 
 new const g_TankCounts[] = {1,5}
 
-// the item: 0 the Space Suit, 1 the Oxygen Tank; 0 when ARP_Uniforms has none or suits are off
+// the item: 0 the Space Suit, 1 the Oxygen Tank, 2 the Softsuit; 0 when ARP_Uniforms has none or suits are off
 suit_item(which)
 {
 	if(get_cvar_num("arp_h9_spacesuit") < 1 || is_plugin_loaded("ARP_Uniforms.amxx",true) < 0 || callfunc_begin("H9_SpaceItem","ARP_Uniforms.amxx") != 1)
@@ -5168,15 +5170,16 @@ suit_item(which)
 }
 
 suit_price(which)
-	return clamp(get_cvar_num(which ? "arp_h9_oxygen_tank_price" : "arp_h9_spacesuit_price"),0,1000000)
+	return clamp(get_cvar_num(which == 1 ? "arp_h9_oxygen_tank_price" : which == 2 ? "arp_h9_softsuit_price" : "arp_h9_spacesuit_price"),0,1000000)
 
-// count 0: a space suit; else that many oxygen tanks
-do_suit(id,count)
+// count 0: a space suit, or with soft the softsuit; else that many oxygen tanks
+do_suit(id,count,bool:soft = false)
 {
 	if(!at_port(id,DOES_SUIT) || count < 0 || count > 5)
 		return
 
-	new item = suit_item(count ? 1 : 0),n = count ? count : 1,cost = n * suit_price(count ? 1 : 0),bank,wallet,town[H9TR_TOWN_LEN],tax = port_tax(g_MPort[id],cost,town)
+	new which = count ? 1 : soft ? 2 : 0
+	new item = suit_item(which),n = count ? count : 1,cost = n * suit_price(which),bank,wallet,town[H9TR_TOWN_LEN],tax = port_tax(g_MPort[id],cost,town)
 	if(!item)
 		return
 	cost += tax
@@ -5187,7 +5190,7 @@ do_suit(id,count)
 	}
 	if(ARP_InvRoom(id,item,n) < n)
 	{
-		say(id,"Your inventory has no room for %s.",count ? "them" : "a space suit")
+		say(id,"Your inventory has no room for %s.",count ? "them" : soft ? "a softsuit" : "a space suit")
 		return
 	}
 
@@ -5204,7 +5207,7 @@ do_suit(id,count)
 	if(count)
 		say(id,"You bought %d oxygen tank%s for $%d. Use one from your items to fill your suit's air.",n,n == 1 ? "" : "s",cost)
 	else
-		say(id,"You bought a space suit for $%d. Use it from your items to put it on.",cost)
+		say(id,"You bought a %s for $%d. Use it from your items to put it on.",soft ? "softsuit" : "space suit",cost)
 	if(count)
 		menu_qty(id,Q_TANK)
 	else
@@ -5352,6 +5355,14 @@ menu_buys(id)
 	{
 		price_text(p,suit_price(0),"",pr,charsmax(pr))
 		menu_row(id,A_SUIT_BUY,0,"Space suit  %s",pr)
+		if(suit_item(2))
+		{
+			// what makes it cheap is said before he buys it
+			new store = clamp(get_cvar_num("arp_h9_softsuit_store"),1,100),Float:use = floatclamp(get_cvar_float("arp_h9_softsuit_use"),0.1,10.0)
+			price_text(p,suit_price(2),"",pr,charsmax(pr))
+			menu_row(id,A_SOFT_BUY,0,"Softsuit  %s",pr)
+			menu_line("Cheap: %d%% of the air, used %.1fx as fast, %.1f min.",store,use,get_cvar_float("arp_h9_oxygen_minutes") * store / 100.0 / use)
+		}
 		if(suit_item(1))
 		{
 			price_text(p,suit_price(1),"",pr,charsmax(pr))
@@ -5416,7 +5427,7 @@ menu_qty(id,what)
 
 			new price = suit_price(1)
 			menu_begin(id,"Oxygen")
-			menu_line("An oxygen tank fills a space suit's air again.")
+			menu_line("An oxygen tank fills a space suit or a softsuit.")
 			qty_tax_line(g_MPort[id])
 			menu_gap()
 			for(new c;c < sizeof(g_TankCounts);c++)

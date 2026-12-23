@@ -166,7 +166,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9link_site` | `havoc9.org` | H9: the site h9_link's code comes from, as the player reads it (set by the engine) | `engine-h9-link.patch` |
 | `_h9link_text` | (empty) | H9: where h9_link stands, in words (set by the engine) | `engine-h9-link.patch` |
 | `_h9lnk` | `0` | H9: 1 while this game is linked to a havoc9.org account (set by the engine, cl_h9link.c) | `engine-h9-link.patch` |
-| `_h9modget` | (empty) | H9: the mod that is being fetched, for the menu: step, mod, release, percent, older, size, bytes to fetch, name, version, the version here, host, text (set by the engine, cl_h9modget.c) | `engine-h9-mods.patch` |
+| `_h9modget` | (empty) | H9: the mod that is being fetched, for the menu: step, mod, release, percent, older, size, bytes to fetch, name, version, the version here, host, text, made for (set by the engine, cl_h9modget.c) | `engine-h9-modfiles.patch` |
 | `_h9mods_news` | `0` | H9: goes up when the mods have changed without the menu, for the menu | `engine-h9-mods.patch` |
 | `_h9mods_note` | (empty) | H9: why the mods are left out in this game, for the menu | `engine-h9-mods.patch` |
 | `_h9mods_told` | (empty) | H9: which mod was removed and why, for the menu | `engine-h9-mods.patch` |
@@ -2919,7 +2919,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ARP_Uniforms
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 18 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_Uniforms.sma`. Config: `arp.cfg`. 21 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2927,6 +2927,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `arp_h9_oxygen_fill` | `100` | minutes a full suit's air lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank |
 | `arp_h9_oxygen_minutes` | `30` | minutes a full suit's air lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank |
 | `arp_h9_oxygen_tank_price` | `2500` | minutes a full suit's air lasts on a vacuum map; the percent one Oxygen Tank fills; the Dock Master's price of a tank |
+| `arp_h9_softsuit_price` | `10000` | the Dock Master's price of a softsuit, the cheaper space suit with the smaller air store |
+| `arp_h9_softsuit_store` | `50` | the size of a softsuit's air store as a percent of the Space Suit's (1 to 100) |
+| `arp_h9_softsuit_use` | `2.0` | how fast a softsuit uses its air against the Space Suit (0.1 to 10; 2 is twice as fast). |
 | `arp_h9_spacesuit` | `0` | Space suits and the vacuum (ARP_Uniforms, docs\ARP_UNIFORMS.txt, 12). |
 | `arp_h9_spacesuit_price` | `25000` | the Dock Master's price of a space suit |
 | `arp_h9_uniform_sounds` | `0` | 1: a uniform is heard going on and coming off (a rustle and a buckle, an unzip; sound/h9/uniform_on.wav, uniform_off.wav). |

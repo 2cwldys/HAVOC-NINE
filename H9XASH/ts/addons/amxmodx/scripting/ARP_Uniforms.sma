@@ -50,7 +50,8 @@
 // whose list has no female model is given its faction's female models (arp_h9_models_msr, _ins or _pro) for her. Her gender is her character's (ARP_H9Central's "gender"),
 // else her look: the model she had before any uniform.
 //
-// SPACE SUITS: a section with "space 1" is a space suit (docs\ARP_UNIFORMS.txt, 12). It is one item; its model is picked for the wearer from his look (the model he had before
+// SPACE SUITS: a section with "space 1" is a space suit (docs\ARP_UNIFORMS.txt, 12). One with "soft 1" as well is a SOFTSUIT: cheaper (arp_h9_softsuit_price),
+// its air store is arp_h9_softsuit_store percent of a Space Suit's and it uses air arp_h9_softsuit_use times as fast. It is one item; its model is picked for the wearer from his look (the model he had before
 // any uniform) by the section's map line, else by his gender (male, female, blond). It needs arp_h9_spacesuit 1 and no faction, and the force keeps it whatever its rule
 // (ARP_H9_UniformModelOn with always 1). On an AIRLESS map (include\ApolloRP_H9Vacuum.inc: a name that begins with arp_h9_vacuum_prefix, or one of
 // configs\arp\space_maps.ini; or arp_h9_vacuum_force 1)
@@ -140,6 +141,7 @@ new const g_DbTable[] = "arp_h9_uniforms"
 // space suits, the vacuum and the air
 #define UNI_MAP 512         // a space suit's map line
 new g_USpace[UNI_MAX]                            // 1: a space suit
+new g_USoft[UNI_MAX]                             // 1: a softsuit: a space suit with a smaller store that uses its air faster
 new g_UMap[UNI_MAX][UNI_MAP]                     // "look=suit;look=suit": the longest look that his model's name holds picks the suit
 new g_UMale[UNI_MAX][UNI_NAME]                   // the suit of a man whose look the map line does not know
 new g_UFemale[UNI_MAX][UNI_NAME]                 // of a woman
@@ -160,7 +162,10 @@ new bool:g_InAir[MAX_PLAYERS + 1]                // on an airless map, where the
 new Float:g_LowGrav = 1.0                        // its value, rounded as the game sends it (1/32)
 new bool:g_GravHooked                            // the think forwards are registered (on an airless map alone)
 new g_Tank                                       // the Oxygen Tank item
-new g_Spaced = -1                                // the first space suit of uniforms.ini, -1: none
+new g_Spaced = -1                                // the first space suit of uniforms.ini that is no softsuit, -1: none
+new g_Softed = -1                                // the first softsuit, -1: none
+new p_SoftStore
+new p_SoftUse
 new g_MapName[64]
 new Float:g_VacNext[MAX_PLAYERS + 1]
 new bool:g_VacSaid[MAX_PLAYERS + 1]
@@ -172,11 +177,11 @@ new const g_SndGasp[] = "player/breathe2.wav"
 new const g_SndPain[][] = {"player/pain1.wav","player/pain2.wav","player/pain3.wav"}
 new const g_SndTank[] = "ambience/steamburst1.wav"   // an oxygen tank fills his suit
 new bool:g_TankSnd
-new Float:g_Air[MAX_PLAYERS + 1]                 // the air of his suit, 0 to 100
+new Float:g_Air[MAX_PLAYERS + 1]                 // his suit's air in percent of a Space Suit's full store, 0 to 100 (a softsuit holds only a part of it)
 new g_AirSaved[MAX_PLAYERS + 1]                  // in tenths, as last written; -1: nothing read yet
 new g_AirSeq[MAX_PLAYERS + 1]
 new bool:g_AirOff[MAX_PLAYERS + 1]               // he hid the OXYGEN panel (arp_oxygen)
-new bool:g_AirLow[MAX_PLAYERS + 1]               // he was told his air is low
+new g_AirLow[MAX_PLAYERS + 1]                    // how far he was told his air is low: 0 not, 1 once, 2 a softsuit's last warning
 new const g_AirTable[] = "arp_h9_oxygen"
 
 forward bool:uni_airless()
@@ -184,6 +189,11 @@ forward bool:uni_space_pick(id,u,out[],len)
 forward bool:uni_space_for(u,const look[],sex,out[],len)
 forward bool:uni_shows(u,m,sex)
 forward bool:vac_suited(id)
+forward air_suit(id)
+forward Float:air_hold(u)
+forward Float:air_rate(u)
+forward Float:air_shown(id)
+forward air_left(id,out[],len)
 forward bool:vac_mech(id)
 forward bool:vac_air(id)
 
@@ -270,6 +280,12 @@ public ARP_Init()
 	p_CustomBlock = register_cvar("arp_h9_uniforms_custom_block","")
 	p_Space = register_cvar("arp_h9_spacesuit","0")
 	register_cvar("arp_h9_spacesuit_price","25000")
+	// the Dock Master's price of a softsuit, the cheaper space suit with the smaller air store
+	register_cvar("arp_h9_softsuit_price","10000")
+	// the size of a softsuit's air store as a percent of the Space Suit's (1 to 100)
+	p_SoftStore = register_cvar("arp_h9_softsuit_store","50")
+	// how fast a softsuit uses its air against the Space Suit (0.1 to 10; 2 is twice as fast)
+	p_SoftUse = register_cvar("arp_h9_softsuit_use","2.0")
 	p_VacDamage = register_cvar("arp_h9_vacuum_damage","5")
 	p_VacEvery = register_cvar("arp_h9_vacuum_every","2")
 	p_VacSounds = register_cvar("arp_h9_vacuum_sounds","0")
@@ -336,7 +352,9 @@ public ARP_RegisterItems()
 		g_UItem[u] = ARP_RegisterItem(g_UName[u],"_Uniform",g_UDesc[u],0)
 		if(!g_UItem[u])
 			log_amx("[ARP] uniforms: the item ^"%s^" could not be registered.",g_UName[u])
-		else if(g_USpace[u] && g_Spaced < 0)
+		else if(g_USpace[u] && g_USoft[u] && g_Softed < 0)
+			g_Softed = u
+		else if(g_USpace[u] && !g_USoft[u] && g_Spaced < 0)
 			g_Spaced = u
 	}
 
@@ -363,7 +381,7 @@ public client_putinserver(id)
 	g_AirSaved[id] = -1
 	g_AirSeq[id]++
 	g_AirOff[id] = false
-	g_AirLow[id] = false
+	g_AirLow[id] = 0
 	g_VacSaid[id] = false
 	g_VacNext[id] = 0.0
 	g_LowG[id] = false
@@ -495,6 +513,7 @@ uni_load()
 			g_UAnyone[u] = 0
 			g_UCustom[u] = 0
 			g_USpace[u] = 0
+			g_USoft[u] = 0
 			g_UMap[u][0] = 0
 			g_UMale[u][0] = 0
 			g_UFemale[u][0] = 0
@@ -534,6 +553,8 @@ uni_load()
 			g_UCustom[u] = str_to_num(value) ? 1 : 0
 		else if(equali(key,"space"))
 			g_USpace[u] = str_to_num(value) ? 1 : 0
+		else if(equali(key,"soft"))
+			g_USoft[u] = str_to_num(value) ? 1 : 0
 		else if(equali(key,"map"))
 			copy(g_UMap[u],UNI_MAP - 1,value)
 		else if(equali(key,"male"))
@@ -592,6 +613,9 @@ uni_close(u)
 		g_UNum--
 		return
 	}
+
+	if(!g_USpace[u])
+		g_USoft[u] = 0
 
 	// custom clothing and space suits are no disguise
 	if(g_UCustom[u] || g_USpace[u])
@@ -1452,7 +1476,16 @@ uni_wear_space(id,u,bool:quiet)
 	else
 		client_print(id,print_chat,"[ARP] You put on the %s (%s).",g_UName[u],suit)
 
-	if(!made && !quiet)
+	if(g_USoft[u] && !quiet)
+	{
+		soft_say(id)
+		// put on with more in the store than it holds: nothing is lost until he breathes from it (vac_player)
+		if(g_Air[id] > air_hold(u) + 0.05)
+			client_print(id,print_chat,"[ARP] This suit holds %s. Extra air is lost once you breathe from it.",floatround(air_hold(u)) == 50 ? "half" : "less")
+	}
+
+	// a suit with no map line has one model a gender: nothing to say about his look
+	if(!made && !quiet && g_UMap[u][0])
 		client_print(id,print_chat,"[ARP] No space suit is made for your look (%s): you wear the nearest one for you.",look)
 
 	return 1
@@ -1781,8 +1814,12 @@ public EventHud(Name[],Data[],Len)
 			new bool:suit = worn || vac_suited(id),bool:here = airless && g_InAir[id]
 			if(suit)
 			{
-				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,here ? "Space suit: air here" : "Space suit")
-				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",get_pcvar_num(p_Oxygen) ? floatround(g_Air[id],floatround_ceil) : 100)
+				new u = air_suit(id),bool:soft = u >= 0 && g_USoft[u],left[16],head[48]
+				if(get_pcvar_num(p_Oxygen))
+					air_left(id,left,charsmax(left))
+				formatex(head,charsmax(head),"%s%s%s%s",soft ? "Softsuit" : "Space suit",here ? ": air here" : "",left[0] ? ", " : "",left)
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_HEAD,head)
+				ARP_AddHudItemKind(id,HUD_SEC,0,HUDK_OXYGEN_BAR,"Air: %d / 100",get_pcvar_num(p_Oxygen) ? floatround(air_shown(id),floatround_ceil) : 100)
 			}
 			else if(here)
 			{
@@ -1806,11 +1843,23 @@ public EventDescription(Name[],Data[],Len)
 	#pragma unused Name,Len
 
 	new id = Data[0],u = uni_by_item(Data[1])
-	if(u < 0 || id < 1 || id > MAX_PLAYERS || g_Worn[id] != u + 1)
+	if(u < 0 || id < 1 || id > MAX_PLAYERS)
 		return PLUGIN_CONTINUE
+
+	if(g_Worn[id] != u + 1)
+	{
+		// a softsuit's numbers are said before he puts it on, too
+		if(!g_USoft[u])
+			return PLUGIN_CONTINUE
+		client_print(id,print_chat,"[ARP] %s",g_UDesc[u])
+		soft_say(id)
+		return PLUGIN_HANDLED
+	}
 
 	client_print(id,print_chat,"[ARP] %s",g_UDesc[u])
 	client_print(id,print_chat,"[ARP] You are wearing it: %s.",g_WornModel[id])
+	if(g_USoft[u])
+		soft_say(id)
 
 	return PLUGIN_HANDLED
 }
@@ -2302,6 +2351,50 @@ bool:vac_suited(id)
 	return u >= 0 && g_USpace[u]
 }
 
+// THE AIR OF THE TWO SUITS. g_Air is one number, kept as it always was: percent of a Space Suit's full store, so old characters read as before. A softsuit holds only
+// arp_h9_softsuit_store percent of that and uses it arp_h9_softsuit_use times as fast. Changing suits never makes air: a softsuit shows its own store's share. What a
+// softsuit cannot hold stays while he only wears it, and is let out with the first breath from it.
+
+// the suit he wears, or has kept to be put on again; -1: none
+air_suit(id)
+{
+	new u = g_Worn[id] ? g_Worn[id] - 1 : g_PendName[id][0] ? uni_by_name(g_PendName[id]) : -1
+
+	return u >= 0 && g_USpace[u] ? u : -1
+}
+
+// what a suit holds, in percent of a Space Suit's full store
+Float:air_hold(u)
+	return u >= 0 && g_USoft[u] ? float(clamp(get_pcvar_num(p_SoftStore),1,100)) : 100.0
+
+// what a suit uses a second, in the same percent: arp_h9_oxygen_minutes is how long a full Space Suit lasts
+Float:air_rate(u)
+	return (u >= 0 && g_USoft[u] ? floatclamp(get_pcvar_float(p_SoftUse),0.1,10.0) : 1.0) * 100.0 / (floatmax(get_pcvar_float(p_OxyMinutes),0.1) * 60.0)
+
+// how full the store of his suit is, 0 to 100 (without a suit: of a Space Suit's)
+Float:air_shown(id)
+{
+	new Float:hold = air_hold(air_suit(id))
+
+	return floatmin(g_Air[id],hold) * 100.0 / hold
+}
+
+// the time his air lasts where there is none, "7:30 left"
+air_left(id,out[],len)
+{
+	new u = air_suit(id),secs = floatround(floatmin(g_Air[id],air_hold(u)) / air_rate(u),floatround_ceil)
+
+	formatex(out,len,"%d:%02d left",secs / 60,secs % 60)
+}
+
+// what a softsuit is, from the cvars as they stand
+soft_say(id)
+{
+	new Float:mins = get_pcvar_float(p_OxyMinutes) * air_hold(g_Softed) / 100.0 / floatclamp(get_pcvar_float(p_SoftUse),0.1,10.0)
+	client_print(id,print_chat,"[ARP] Softsuit: cheap, holds %d%% of a space suit's air and uses it %.1f times as fast: a full one lasts %.1f minutes.",floatround(air_hold(g_Softed)),
+		floatclamp(get_pcvar_float(p_SoftUse),0.1,10.0),mins)
+}
+
 // once a second, on an airless map, for a living player: his suit's air goes, and without a suit or air he chokes
 vac_player(id,Float:now,bool:air)
 {
@@ -2338,14 +2431,22 @@ vac_player(id,Float:now,bool:air)
 			return
 		}
 
-		new Float:minutes = floatmax(get_pcvar_float(p_OxyMinutes),0.1)
-		g_Air[id] = floatmax(g_Air[id] - 100.0 / (minutes * 60.0),0.0)
+		new u = g_Worn[id] - 1
+		g_Air[id] = floatmax(floatmin(g_Air[id],air_hold(u)) - air_rate(u),0.0)
 		if(g_Air[id] > 0.0)
 		{
-			if(g_Air[id] <= 10.0 && !g_AirLow[id])
+			// a space suit is warned at 10 percent; a softsuit, whose 10 percent is under a minute, at 2 minutes and at 1 minute
+			new Float:secs = g_Air[id] / air_rate(u),level
+			if(g_USoft[u])
+				level = secs <= 60.0 ? 2 : secs <= 120.0 ? 1 : 0
+			else
+				level = air_shown(id) <= 10.0 ? 1 : 0
+			if(level > g_AirLow[id])
 			{
-				g_AirLow[id] = true
-				client_print(id,print_chat,"[ARP] Your suit's air is low (%d%%). Use an oxygen tank.",floatround(g_Air[id],floatround_ceil))
+				new left[16]
+				air_left(id,left,charsmax(left))
+				client_print(id,print_chat,"[ARP] Your suit's air is low (%d%%, %s). Get to air or use an oxygen tank.",floatround(air_shown(id),floatround_ceil),left)
+				g_AirLow[id] = level
 			}
 			vac_quiet(id)
 			g_VacSaid[id] = false
@@ -2481,7 +2582,8 @@ public _OxygenTank(id,ItemId)
 		client_print(id,print_chat,"[ARP] Your suit's air is not known yet. Try again in a moment.")
 		return PLUGIN_HANDLED
 	}
-	if(g_Air[id] >= 99.95)
+	new Float:hold = air_hold(air_suit(id))
+	if(g_Air[id] >= hold - 0.05)
 	{
 		client_print(id,print_chat,"[ARP] Your suit's air is full.")
 		return PLUGIN_HANDLED
@@ -2490,21 +2592,24 @@ public _OxygenTank(id,ItemId)
 		return PLUGIN_HANDLED
 
 	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) - 1)
-	g_Air[id] = floatmin(g_Air[id] + float(clamp(get_pcvar_num(p_OxyFill),1,100)),100.0)
-	g_AirLow[id] = false
+	// arp_h9_oxygen_fill is a percent of the store that is filled, his softsuit's or a Space Suit's
+	g_Air[id] = floatmin(g_Air[id] + float(clamp(get_pcvar_num(p_OxyFill),1,100)) * hold / 100.0,hold)
+	g_AirLow[id] = 0
 	g_VacSaid[id] = false
 	if(g_TankSnd && is_user_alive(id))
 		emit_sound(id,CHAN_ITEM,g_SndTank,0.7,ATTN_NORM,0,random_num(105,115))
-	client_print(id,print_chat,"[ARP] You fill your suit's air: %d%%.",floatround(g_Air[id],floatround_ceil))
+	client_print(id,print_chat,"[ARP] You fill your suit's air: %d%%.",floatround(air_shown(id),floatround_ceil))
 
 	return PLUGIN_HANDLED
 }
 
-// ARP_H9Ships (callfunc): the Dock Master's items: 0 the first space suit, 1 the Oxygen Tank (0 while arp_h9_oxygen is 0); 0 for none
+// ARP_H9Ships (callfunc): the Dock Master's items: 0 the first space suit, 1 the Oxygen Tank (0 while arp_h9_oxygen is 0), 2 the first softsuit; 0 for none
 public H9_SpaceItem(which)
 {
 	if(which == 1)
 		return get_pcvar_num(p_Oxygen) ? g_Tank : 0
+	if(which == 2)
+		return g_Softed >= 0 ? g_UItem[g_Softed] : 0
 
 	return g_Spaced >= 0 ? g_UItem[g_Spaced] : 0
 }
@@ -2518,7 +2623,7 @@ public CmdOxygen(id)
 	if(g_AirSaved[id] < 0)
 		client_print(id,print_chat,"[ARP] Your suit's air is not known yet. The OXYGEN panel is %s.",g_AirOff[id] ? "hidden" : "shown")
 	else if(get_pcvar_num(p_Oxygen))
-		client_print(id,print_chat,"[ARP] Your suit's air: %d%%. The OXYGEN panel is %s (arp_oxygen or say /oxygen again to %s it).",floatround(g_Air[id],floatround_ceil),
+		client_print(id,print_chat,"[ARP] Your suit's air: %d%%. The OXYGEN panel is %s (arp_oxygen or say /oxygen again to %s it).",floatround(air_shown(id),floatround_ceil),
 			g_AirOff[id] ? "hidden" : "shown",g_AirOff[id] ? "show" : "hide")
 	else
 		client_print(id,print_chat,"[ARP] The OXYGEN panel is %s (arp_oxygen or say /oxygen again to %s it).",g_AirOff[id] ? "hidden" : "shown",g_AirOff[id] ? "show" : "hide")
@@ -2542,6 +2647,11 @@ public CmdSuitFor()
 	new sex = female ? (containi(look,"bfem") != -1 ? 2 : 1) : 0
 	new bool:made = uni_space_for(g_Spaced,look,sex,suit,UNI_NAME - 1)
 	server_print("[ARP] %s (%s): %s%s",look,sex == 2 ? "blond woman" : sex ? "woman" : "man",suit,made ? "" : " (none made for that look: the nearest by gender)")
+	if(g_Softed >= 0)
+	{
+		uni_space_for(g_Softed,look,sex,suit,UNI_NAME - 1)
+		server_print("[ARP] %s: softsuit %s (holds %d%% of the Space Suit's air, uses it %.1f times as fast)",look,suit,floatround(air_hold(g_Softed)),get_pcvar_float(p_SoftUse))
+	}
 
 	return PLUGIN_HANDLED
 }
@@ -2562,7 +2672,7 @@ public CmdVacuum()
 		get_user_name(id,name,charsmax(name))
 		new Float:g
 		pev(id,pev_gravity,g)
-		server_print("  %s: %s, air %.1f%%%s, gender %d, sex %d, gravity %.3f%s%s",name,vac_suited(id) ? g_WornModel[id] : "no suit",g_Air[id],g_AirSaved[id] < 0 ? " (not read)" : "",g_Gender[id],
+		server_print("  %s: %s, air %.1f%% of a space suit's%s, gender %d, sex %d, gravity %.3f%s%s",name,vac_suited(id) ? g_WornModel[id] : "no suit",g_Air[id],g_AirSaved[id] < 0 ? " (not read)" : "",g_Gender[id],
 			uni_sex(id),g,g_LowG[id] ? " (low: out of the air)" : "",is_user_bot(id) ? ", a bot (does not choke)" : "")
 	}
 

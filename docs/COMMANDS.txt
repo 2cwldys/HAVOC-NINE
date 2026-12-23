@@ -4727,6 +4727,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
        none; bots do not choke. Random travel (the gate's and the ship's Join random) never goes to a vacuum map. 0: stock ARP. Read live. docs\ARP_UNIFORMS.txt, 12.
    arp_h9_spacesuit_price  (cvar, plugin default 25000; configs\arp\arp.cfg ships 25000)
        The Dock Master's price of a space suit. Read live.
+   arp_h9_softsuit_price  (cvar, plugin default 10000; configs\arp\arp.cfg ships 10000)
+       The Dock Master's price of a softsuit, the cheaper space suit.
+   arp_h9_softsuit_store, arp_h9_softsuit_use  (cvars, plugin defaults 50 and 2.0; configs\arp\arp.cfg ships the same)
+       A softsuit's air store as a percent of the Space Suit's (1 to 100), and how fast it uses air against the Space Suit (0.1 to 10).
    arp_h9_vacuum_damage, arp_h9_vacuum_every  (cvars, plugin defaults 5 and 2; configs\arp\arp.cfg ships 5 and 2)
        The vacuum: the damage of each breath a player without air does not get, and the seconds between them (at least 1). 5 every 2 s kills from 100 health
        in 40 seconds. The game's own damage from within, as drowning: no armour or shielding stops it. Read live.
