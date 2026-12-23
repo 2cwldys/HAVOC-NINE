@@ -329,7 +329,7 @@
     {
       "kind": "amxx",
       "file": "st_radar.amxx",
-      "sha256": "f9ce64629833fe0131b0aefca53ee3fac47e91d84e2fd6231577afb4a8c26e11",
+      "sha256": "19e2a9e6b60b7ead628b1d9098f0ca5bbfab22e94b8fd68c91d586c0f12f8efc",
       "note": "build 1.74"
     },
     {
@@ -461,7 +461,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "1ee62e02785da8dab33b1c0780ec12815a4c8629b00cf57e0bd4a5f028c9f04a",
+      "sha256": "aab36e852709bf5fc0fe465f56a4eaa6ee4b4a192f99d22955bd378cced53bb1",
       "note": "build 1.74"
     },
     {
