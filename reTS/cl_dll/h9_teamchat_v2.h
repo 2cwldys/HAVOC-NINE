@@ -104,13 +104,13 @@ struct History
 };
 
 // A player's say or say_team line (h9st::ParseSay's) as a Line; false for anything else.
-inline bool FromSay(const h9st::ChatLine& c, bool cmdr, bool dead, float at, float clock, Line& out)
+inline bool FromSay(const h9st::ChatLine& c, bool cmdr, bool dead, float at, float clock, Line& out, int sides = 2)
 {
 	if (c.kind != h9st::CHAT_TEAM && c.kind != h9st::CHAT_ALL)
 		return false;
 	memset(&out, 0, sizeof(out));
 	out.chan = c.kind;
-	out.side = c.team == 1 || c.team == 2 ? c.team : 0;
+	out.side = c.team >= 1 && c.team <= sides ? c.team : 0;
 	out.cmdr = cmdr;
 	out.dead = dead;
 	out.count = 1;

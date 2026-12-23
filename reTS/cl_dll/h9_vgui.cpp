@@ -814,7 +814,7 @@ void OpMark()
 	m.used = true;
 	m.owner = owner;
 	m.state = Clamp(state, 0, 2);
-	m.side = Clamp(side, 0, 2);
+	m.side = Clamp(side, 0, 4);
 	m.pct = Clamp(pct, 0, 100);
 	m.x = (float)x;
 	m.y = (float)y;

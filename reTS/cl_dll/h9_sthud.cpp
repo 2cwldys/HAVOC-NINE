@@ -136,7 +136,7 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 				*c -= 32;
 		v.seat = seat;
 	}
-	v.haveCredits = v.side >= 1 && v.side <= 2;
+	v.haveCredits = v.side >= 1 && v.side <= H9Strategy_Model().sides;
 	v.credits = s ? s->pool : cash;
 	v.haveIncome = s && s->ext;
 	v.income = s ? s->income : 0;

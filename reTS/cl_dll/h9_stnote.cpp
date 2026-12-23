@@ -695,7 +695,8 @@ void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int v
 	if (!KillFeedOwned())
 		return;
 	const float life = CVAR_GET_FLOAT("hud_deathnotice_time");
-	s_kills.Add(killer, killerTeam == 1 || killerTeam == 2 ? killerTeam : 0, victim, victimTeam == 1 || victimTeam == 2 ? victimTeam : 0, weapon, flags,
+	const int sides = H9Strategy_Model().sides; // 2 until the server says more: a spectator's team 3 is no side then
+	s_kills.Add(killer, killerTeam >= 1 && killerTeam <= sides ? killerTeam : 0, victim, victimTeam >= 1 && victimTeam <= sides ? victimTeam : 0, weapon, flags,
 		Now(), life > 0.0f ? life : KILL_LIFE);
 }
 
