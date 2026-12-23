@@ -1841,6 +1841,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_team4_tag_h9` | `VRD` | Side 4's short tag; "" the capitals of its name. No effect while two sides play. |
 | `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
 | `st_side4_color` | `112 200 58` | Side 4's colour, "red green blue" (green), as side 3's. |
+| `st_faction3` | `hel` | Side 3's faction file, `configs/strategy/factions/<this>.ini`: its class models, soldiers, pilot, card and emblem; "" none. Read as the map loads, only where side 3 fights. |
+| `st_faction4` | `vrd` | Side 4's, as side 3's. |
 
 **How to change a team's name, tag, colour, icon and soldier**
 

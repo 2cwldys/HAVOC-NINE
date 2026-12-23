@@ -106,6 +106,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include <string>
+#include <map>
 #include <vector>
 #include <algorithm>
 #include "lurkers.h"
@@ -689,10 +690,23 @@ static bool Precached(const std::string &Model)
 	return false;
 }
 
+// Strategy: a soldier's model another plugin precached as the map loaded (the class models of sides 3 and 4, st_faction3 / 4: ts_strategy has
+// them before a soldier is made). Asked of the engine once a map for each name, as it logs every name it has not.
+static std::map<std::string, bool> s_EngineHas;
+static bool EngineHas(const std::string &Model)
+{
+	if (Model.empty() || !MSHost_Strategy() || !MSHost_MapStarted())
+		return false;
+	auto it = s_EngineHas.find(Model);
+	if (it == s_EngineHas.end())
+		it = s_EngineHas.insert(std::make_pair(Model, MODEL_INDEX(Model.c_str()) > 0)).first;
+	return it->second;
+}
+
 // The model a soldier of the side wears: the one asked for when it was precached, else one of the side's list, else of any
 static std::string PickModel(int Side, const std::string &Model)
 {
-	if (Precached(Model))
+	if (Precached(Model) || EngineHas(Model))
 		return Model;
 	int List = Side == GD_SIDE_NEUTRAL ? 2 : MSGuard_SideList(Side); // a post of no faction: the Proletarians' list
 	for (int Try = 0; Try < 4; Try++)
@@ -3076,6 +3090,7 @@ void MSGuards_MapStart()
 		s_Models[l].clear();
 	s_Gun.clear();
 	s_PostModels.clear();
+	s_EngineHas.clear();
 	s_PostGuns.clear();
 	s_Ready = s_Was = s_Told = false;
 	s_NextTick = 0;

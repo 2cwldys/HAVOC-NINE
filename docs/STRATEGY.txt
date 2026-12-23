@@ -3516,6 +3516,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     st_side3_emblem "sbl"             st_side3_picture ""      st_faction3 "hel"                 (side 4: the same with 4)
   Sides 3 and 4: a set cvar goes before the faction file's line. Every plainly named .tga of the server's gfx/vgui/h9_sides
   is on the download list; a name with no file is logged and the game's own shown.
+  THE FACTION FILES of sides 3 and 4 (configs\strategy\factions\hel.ini and vrd.ini; st_faction3 "hel", st_faction4 "vrd" in ts_strategy.cfg):
+  * The soldiers are in models\player: hel_<class> and vrd_<class> for the eight classes, and seven worn looks of each (dust, soot, mud,
+    blooded, stripped, soot and blood, smashed), 128 models. A class wears the FIRST model of its line; a worn look is worn when it is put
+    first (not all at once: every model takes a place in the engine's table).
+  * Loaded, and on the download list, only on a map where the side fights: 8 models with three sides, 16 with four, none with two.
+  * "soldier" (hel_assault, vrd_assault) dresses squads, guards and the men at guns and seats, "pilot" the Mech's pilot. msscript's guards
+    wear a model another plugin has loaded, too (guards.cpp EngineHas).
 
 15.10h The match bar and the scoreboard with three or four sides (client.dll h9_sthud_v2.h, h9_board_v2.h; item 342)
   With two sides both are as they were. How many play, and every side's name, tag, colour and emblem, are the server's (LOOK, 15.10g).
