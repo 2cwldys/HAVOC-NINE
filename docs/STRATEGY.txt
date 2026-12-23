@@ -2104,7 +2104,7 @@ guesses.
     the Armory, as is either by a man of any other class. No item while st_satchel / st_rocket_light is 0. A re-arm at the Armory
     gives the launcher again (as it refills every gun). A bot Engineer carries his satchel unseen and sticks it on an enemy vehicle
     or building he stands beside, with nobody of his own side within the blast; he goes there by himself and runs from it (14.14); a bot Heavy is given his launcher only with an rcbot that aims it at vehicles (the cvar
-    rcbot_st_rockets above 0; the built rcbot_mm.dll has it, default 0). Rules tested; not seen in a game.
+    rcbot_st_rockets above 0; the built rcbot_mm.dll has it, on by default since 22 Dec 2026, 0 turns it off). Rules tested; not tried in a game.
   * SATCHEL (st_satchel 1): 150 credits, two carried. st_satchel (say .satchel) sticks it to the vehicle, wall or building looked at
     within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
@@ -2930,7 +2930,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Not done: gunships and the Orbital Lance do not look at designator marks.
 
 
-14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39 and 42; all off, not tried in a game)
+14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39 and 42; the rockets on, the rest off, not tried in a game)
   * rcbot_st_frags 1: frags at groups or behind cover. rcbot_st_rockets 1: the launcher against vehicles and buildings.
     rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun

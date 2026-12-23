@@ -141,11 +141,15 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   39. rcbot-ts-designs.patch      CHANGE 47: a designed vehicle's grenade launcher, light cannon, missile and rockets are aimed with their own figures
   40. rcbot-ts-sides.patch        CHANGE 48: every question about a side runs over the number of sides, 2 now, ready for 3 and 4
   41. rcbot-ts-rocketfriends.patch CHANGE 49: a man on foot holds his rocket while a player or an AI soldier of his side is within the blast
+  42. rcbot-ts-rocketson.patch    CHANGE 50: rcbot_st_rockets is 1 by default
 
 Size   : 592896 bytes
-SHA256 : 257872DD475B01F4BE78C02088CEA0B4888E389E311D4C69F2A1548A59736CFD
-MD5    : 75335a62e906d77cf556363e21ee06d7
-Latest : 2026-12-22, the forty-one patches (CHANGE 49), MetaMod Release, Win32, toolset v143. No rule test covers this change.
+SHA256 : E942B9F4DBC5B78CE23B7FF20FF66EC8A25AE4D6326683384B8CBFAF1ED62C9F
+MD5    : 4820ccb50aeed39c667968f7640e7367
+Latest : 2026-12-22, the forty-two patches (CHANGE 50), MetaMod Release, Win32, toolset v143. Only a default changed.
+         This exact DLL had not run when it was committed.
+         Before it: 592896 bytes, SHA256 257872DD475B01F4BE78C02088CEA0B4888E389E311D4C69F2A1548A59736CFD,
+         MD5 75335a62e906d77cf556363e21ee06d7: 2026-12-22, the forty-one patches (CHANGE 49), MetaMod Release, Win32, toolset v143. No rule test covers this change.
          This exact DLL had not run when it was committed.
          Before it: 592384 bytes, SHA256 DF5F82D52EAFEE507D300508047A729AA1709604E4699B3D017BE0A634E1EDC0,
          MD5 6f3c415c168c344827c2f64a210cc3fb: 2026-12-22, the forty patches (CHANGE 48), MetaMod Release, Win32, toolset v143. test_bot_objective: 0 failed.

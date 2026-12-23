@@ -8693,7 +8693,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       (rcbot_mm.dll)
  rcbot_st_frags            0          1: bots throw the frags of their kit on
                                       Strategy maps (rcbot_mm.dll)
- rcbot_st_rockets          0          1: bots on foot use the rocket launcher
+ rcbot_st_rockets          1          1: bots on foot use the rocket launcher
                                       against vehicles and buildings, and
                                       st_antiveh gives it to them
                                       (rcbot_mm.dll)

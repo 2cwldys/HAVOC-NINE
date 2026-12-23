@@ -1613,6 +1613,15 @@ when they are gone. The Mech's rockets are as before.
 Compiled only: no rule test covers it and it was not tried in a game. rcbot_st_rockets is still 0 by default.
 
 ===============================================================================
+CHANGE 50: STRATEGY -- ROCKETS FOR MEN ON FOOT, ON BY DEFAULT (rcbot-ts-rocketson.patch)
+===============================================================================
+
+    rcbot_st_rockets (dll.cpp)
+
+rcbot_st_rockets (CHANGE 38 and 49) is 1 by default since 22 December 2026; 0 turns it off. Nothing else changed.
+A bot has a launcher only while st_antiveh gives it one, st_rocket_light 1. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1660,14 +1669,15 @@ REBUILDING
     git apply rcbot-ts-designs.patch
     git apply rcbot-ts-sides.patch
     git apply rcbot-ts-rocketfriends.patch
+    git apply rcbot-ts-rocketson.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-one together give, file for file, the source in src\;
+In this order. The forty-two together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-one applied to the working
+apply those to the working tree, without --index (all forty-two applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-one, CHANGE 49 included.
+the build of all forty-two, CHANGE 50 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
