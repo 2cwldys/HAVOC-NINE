@@ -351,8 +351,29 @@ paint(z)
 			engfunc(EngFunc_SetModel, r, ZN_RING_0);
 		}
 		set_pev(r, pev_scale, g_rad[z] / ZN_RING_PX);
+		if (St_Sides() > 2)
+		{
+			ring_tint(z, r);
+		}
 	}
 	publish(z);
+}
+
+/// Three or four sides: a zone side 3 or 4 holds wears the neutral ring (white) tinted their colour (st_side3_color,
+/// st_side4_color); anything else is drawn in the sprite's own colours. The contested and capture ring keeps its amber.
+ring_tint(z, r)
+{
+	new Float:tint[3];
+	if (g_owner[z] > 2 && (g_state[z] == TSB_QUIET || g_state[z] == TSB_OFF || !g_ringcap_ok))
+	{
+		new rgb[3];
+		st_side_colour(g_owner[z], rgb);
+		for (new i = 0; i < 3; i++)
+		{
+			tint[i] = float(rgb[i]);
+		}
+	}
+	set_pev(r, pev_rendercolor, tint);   // all 0: the sprite as it is
 }
 
 /// The fields of the zone's tsm_cap the bots read (docs\BOT_OBJECTIVES.txt 2.1, 2.5).
