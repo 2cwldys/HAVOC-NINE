@@ -6,7 +6,11 @@ The models of models/h9/strategy have painted skins for two sides, blue and red.
 texture (h9_teampaint.h has the rules), with the side's own emblem where the badge stood. A side in its usual blue or red is drawn as shipped: nothing
 of this runs for it.
 
-MADE ONCE. The first time a model is drawn for such a side its textures are asked for: the model's file is read (one a frame), a worker thread paints
+WHOSE IT IS. A thing of the first or second side says so by its skin, one of the third or fourth by the mark the server puts in its colormap
+(dlls/h9_sentside.h); the client's own canopies carry their side in curstate.team.
+
+MADE ONCE. As the sides become known every whole building and vehicle of the map is painted ahead for each of them, the buildings first, so that a
+base is in its colour when it comes in sight. What was not made ahead is asked for when it is first drawn, before the rest: the model's file is read (one a frame), a worker thread paints
 them, and one a frame becomes a texture. Until all of a skin's are there the model is drawn as the server sent it. They are kept until the map changes,
 and painted anew when the side's colour or emblem changes. Every state of damage is asked for when it is first seen. At most MOST_BYTES of them are
 kept: then the one not seen for longest goes, and when all are in use the log says so and the rest stay as shipped.
@@ -19,6 +23,8 @@ model; the old and the new renderer both read them there. Without the engine's r
 #include "com_model.h"
 #include "studio.h"
 #include "cl_entity.h"
+#include "r_studioint.h"
+#include "h9_sentside.h"
 
 #include "h9_cmdui.h"
 #include "h9_strategy_calc.h"
@@ -41,15 +47,17 @@ model; the old and the new renderer both read them there. Without the engine's r
 #include <vector>
 
 bool H9Render_Ready(); // h9_hands.cpp
+extern engine_studio_api_t IEngineStudio;
 
 namespace
 {
 using namespace h9paint;
 typedef std::shared_ptr<const std::vector<uint8_t>> File;
 
-const char FOLDER[] = "models/h9/strategy/";
+using h9sentside::FOLDER;
 const char OWN_MARKS[] = "msr";              // the emblem already painted on the pictures (emblem_msr.tga): a side with it keeps them
 const size_t MOST_BYTES = 128u * 1024 * 1024; // of textures, their smaller copies counted
+const size_t MOST_AHEAD = MOST_BYTES / 4 * 3;    // of them made before they are seen (a side's whole buildings and vehicles are about 32 MB)
 const float LATELY = 20.0f;                  // seconds since it was drawn
 const int AT_ONCE = 4;                         // textures the worker has at once
 
@@ -214,6 +222,7 @@ struct Coat // one texture of one model in one side's paint
 	int side = 0;
 	int asked = 0;    // the paint's version it was asked for
 	bool ready = false, same = false; // there is a texture; none is needed
+	bool ahead = false; // asked for before it was seen, and not given to the worker yet
 	int tex = 0;
 	std::string texName;
 	size_t bytes = 0;
@@ -230,6 +239,7 @@ struct Ask
 {
 	const Known* of;
 	int coat;
+	bool ahead;
 };
 std::map<const model_s*, Known> s_models;
 std::vector<Coat> s_coats;
@@ -240,6 +250,8 @@ File s_file;
 std::map<std::string, std::shared_ptr<const Emblem>> s_emblems;
 size_t s_bytes;
 int s_made, s_full;
+int s_aheadOf[h9st::MAX_SIDES + 1]; // the paint each side's things were asked for ahead in
+size_t s_aheadBytes;
 
 bool ReadGameFile(const char* path, std::vector<uint8_t>& out)
 {
@@ -368,7 +380,10 @@ void Tick(float now)
 	{
 		const Ask a = s_asks.front();
 		s_asks.pop_front();
-		const Coat& c = s_coats[a.coat];
+		Coat& c = s_coats[a.coat];
+		if (a.ahead && !c.ahead)
+			continue; // drawn meanwhile: it had its turn
+		c.ahead = false;
 		const Paint& p = s_paint[c.side];
 		if (c.asked != p.version)
 			continue; // asked for again in the new colour
@@ -405,6 +420,63 @@ Known* Look(const model_s* model, const studiohdr_t* hdr)
 			k.tex.push_back({std::string(t[i].name, strnlen(t[i].name, sizeof(t[i].name))), t[i].width, t[i].height, t[i].flags});
 	}
 	return &(s_models[model] = k);
+}
+
+Coat& CoatOf(Known* k, int blue, int red, int side)
+{
+	auto it = k->coat.find(blue * 8 + side);
+	if (it == k->coat.end())
+	{
+		Coat c;
+		c.blue = blue, c.red = red, c.side = side;
+		s_coats.push_back(c);
+		it = k->coat.insert(std::make_pair(blue * 8 + side, (int)s_coats.size() - 1)).first;
+	}
+	return s_coats[it->second];
+}
+
+bool Painted(const Known* k, int blue, int red) { return blue != red && k->tex[blue].w == k->tex[red].w && k->tex[blue].h == k->tex[red].h; }
+
+// Every whole building and vehicle of the map, for each side in play that needs paint: asked for once a colour, behind what is in sight.
+void Ahead()
+{
+	const int sides = H9Strategy_Model().sides;
+	for (int s = 1; s <= sides && s <= h9st::MAX_SIDES; s++)
+	{
+		const Paint& p = s_paint[s];
+		if (s_aheadOf[s] == p.version || (s <= 2 && !p.other))
+			continue;
+		s_aheadOf[s] = p.version;
+		for (int pass = 0; pass < 2; pass++)
+			for (int m = 1; m < 1024; m++)
+			{
+				model_s* model = gEngfuncs.hudGetModelByIndex(m);
+				if (!model || model->type != mod_studio || strncmp(model->name, FOLDER, sizeof(FOLDER) - 1) != 0)
+					continue;
+				const studiohdr_t* hdr = (const studiohdr_t*)IEngineStudio.Mod_Extradata(model);
+				Known* k = hdr ? Look(model, hdr) : nullptr;
+				if (!k || k->layout.kind == K_NONE || k->layout.kind == K_WRECK || (k->layout.kind == K_VEHICLE) != (pass == 1))
+					continue;
+				const Worn w = WornOf(k->layout, 0, 3); // whole; the two skins the paint is made from are the same for every side
+				for (int i = 0; i < k->layout.refs; i++)
+				{
+					const int b = k->layout.At(w.blue, i), r = k->layout.At(w.red, i);
+					if (!Painted(k, b, r))
+						continue;
+					const bool known = k->coat.count(b * 8 + s) != 0;
+					const size_t bytes = (size_t)k->tex[b].w * k->tex[b].h * 16 / 3;
+					if (!known && s_aheadBytes + bytes > MOST_AHEAD)
+						continue;
+					Coat& c = CoatOf(k, b, r, s);
+					if (c.asked == p.version)
+						continue;
+					if (!known)
+						s_aheadBytes += bytes;
+					c.asked = p.version, c.ahead = true;
+					s_asks.push_back({k, (int)(&c - s_coats.data()), true});
+				}
+			}
+	}
 }
 
 // ---- the entity being drawn ----
@@ -446,7 +518,8 @@ void H9TeamPaint_VidInit()
 	s_models.clear();
 	s_emblems.clear();
 	s_file.reset(), s_fileOf.clear();
-	s_bytes = 0, s_made = s_full = 0;
+	s_bytes = s_aheadBytes = 0, s_made = s_full = 0;
+	memset(s_aheadOf, 0, sizeof(s_aheadOf));
 	s_paintAt = -1;
 }
 
@@ -457,43 +530,41 @@ void H9TeamPaint_Begin(cl_entity_s* ent, model_s* model, void* studiohdr)
 	studiohdr_t* hdr = (studiohdr_t*)studiohdr;
 	if (!ent || !model || !hdr || ent->player)
 		return;
+	const bool on = s_cvOn && s_cvOn->value != 0 && H9Render_Ready() && H9Strategy_Model().on;
+	const float now = gEngfuncs.GetClientTime();
+	if (on)
+	{
+		LookAtSides(now);
+		Ahead();
+		Tick(now); // whatever is drawn, so that it goes on while nothing painted is in sight
+	}
 	Known* k = Look(model, hdr);
 	if (k->layout.kind == K_NONE)
 		return;
-	const Worn w = WornOf(k->layout, ent->curstate.skin, ent->curstate.team);
+	const int sent = h9sentside::Side(ent->curstate.colormap);
+	const Worn w = WornOf(k->layout, ent->curstate.skin, sent ? sent : ent->curstate.team);
 	s_ent = ent, s_skin = ent->curstate.skin;
 	ent->curstate.skin = w.plain; // the model's own skin for its side where it has one; else unpainted, as damaged as it is
-	if (!s_cvOn || s_cvOn->value == 0 || w.side < 1 || w.side > h9st::MAX_SIDES || !H9Render_Ready() || !H9Strategy_Model().on)
+	if (!on || w.side < 1 || w.side > h9st::MAX_SIDES)
 		return;
-	const float now = gEngfuncs.GetClientTime();
-	LookAtSides(now);
 	const Paint& p = s_paint[w.side];
 	if (w.side <= 2 && !p.other)
 		return; // a model with yellow and green skins of its own is painted too: all of a side's things look alike, with the emblem the server says
-	Tick(now);
 
 	mstudiotexture_t* t = (mstudiotexture_t*)((byte*)hdr + hdr->textureindex);
 	bool all = true;
 	for (int i = 0; i < k->layout.refs; i++)
 	{
 		const int b = k->layout.At(w.blue, i), r = k->layout.At(w.red, i);
-		if (b == r || k->tex[b].w != k->tex[r].w || k->tex[b].h != k->tex[r].h)
+		if (!Painted(k, b, r))
 			continue;
-		auto it = k->coat.find(b * 8 + w.side);
-		if (it == k->coat.end())
-		{
-			Coat c;
-			c.blue = b, c.red = r, c.side = w.side;
-			s_coats.push_back(c);
-			it = k->coat.insert(std::make_pair(b * 8 + w.side, (int)s_coats.size() - 1)).first;
-		}
-		Coat& c = s_coats[it->second];
+		Coat& c = CoatOf(k, b, r, w.side);
 		if (c.tex > 0 && !H9Render_IsStill(c.tex, c.texName.c_str()))
 			Drop(c), c.asked = 0; // the renderer started again
-		if (c.asked != p.version)
+		if (c.asked != p.version || c.ahead)
 		{
-			c.asked = p.version;
-			s_asks.push_back({k, it->second});
+			c.asked = p.version, c.ahead = false;
+			s_asks.push_front({k, (int)(&c - s_coats.data()), false}); // it is in sight: before what is made ahead
 		}
 		c.drawn = now;
 		if (!c.ready)

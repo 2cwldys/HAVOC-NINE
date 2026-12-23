@@ -67,6 +67,7 @@ int gmsgTSPlayerInfo = 0;
 #include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
 #include "h9_towerman.h" // H9TowerMan_Frame
 #include "ts_mechrocket.h" // TSLightRocket_Turn
+#include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
 
@@ -1627,6 +1628,8 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	if (0 == player)
 	{
 		state->playerclass = ent->v.playerclass;
+		// H9 Strategy: a vehicle's or building's side when its model has no skin of it (h9_sentside.h; mp.dll change 166)
+		state->colormap = h9sentside::ToSend(ent->v.team, STRING(ent->v.model), ent->v.colormap);
 	}
 
 	// Special stuff for players only

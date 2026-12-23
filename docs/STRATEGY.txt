@@ -3558,13 +3558,18 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     Players' models do not: a side's soldiers are chosen by model (st_faction3, st_side3_picture ...).
   * Yellow and orange are painted light, a very dark colour is lifted until it shows, a grey side is painted nearly black or light, so it
     does not look like bare steel. On light paint the marks turn dark. The numbers on the hulls are the first side's for every new colour.
-  * Made once, when a model of that side is first seen in that state of damage: the file is read, a thread of its own paints, one texture a
+  * Made once, ahead or when a model of that side is first seen in that state of damage: the file is read, a thread of its own paints, one texture a
     frame is made; until then the model is drawn as the server sent it. Kept until the map changes; a new colour paints anew. At most
     128 MB: the longest unseen goes first; when all are in use the log says "Team paint: ... stays in the shipped colours".
   * A colour, emblem or picture set during a match goes out to everybody within two seconds (st_radar), and what is in sight is painted
     anew; an emblem's file must have been in the folder when the map loaded, or the players have not got it.
+  * WHOSE IT IS: the skin says side 1 or 2. A thing of side 3 or 4 is sent in nobody's skin with its side in the colormap (dlls/h9_sentside.h,
+    AddToFullPack, mp.dll change 166): a field every delta.lst has, unused by these models; two bytes once as it comes in sight, nothing with
+    two sides, nothing for any other model or mode. An older mp.dll or client.dll shows such things unpainted.
+  * PAINTED AHEAD: once the sides are known, every whole building and vehicle of the map, for each side that needs paint, buildings first,
+    a texture a frame (about 90 a side, 32 MB; at most 96 MB ahead). Damaged ones and wrecks when they are first seen, before the rest.
   * cl_h9_st_teamcolors_state in the console: how many there are, their size, each side's colour and emblem.
-  * The server sends the entity's side in pev_team; a building, vehicle or dish of side 3 or 4 comes in nobody's skin of its damage. A model
+  * The plugins and mp.dll set the entity's side in pev_team; a building, vehicle or dish of side 3 or 4 comes in nobody's skin of its damage. A model
     with skins of its own for them (15 skins, 3 x side + stage: the Anti-Tank Gun) wears those with the cvar off, and is painted with it on.
   * A new model: its pictures' names end _msr or _blue and _ins or _red, pixel for pixel alike; where its badge stands goes into
     h9_teampaint_marks.h. tests\render_teampaint.cpp paints every model on disk and draws a sheet.
