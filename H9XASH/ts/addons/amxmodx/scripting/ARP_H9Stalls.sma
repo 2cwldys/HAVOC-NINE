@@ -803,6 +803,10 @@ line(m,const text[],const fmt[],any:...)
 	menu_additem(m,text,info)
 }
 
+// a row that only says something: grey, and its key does nothing
+note(m,const text[])
+	menu_additem(m,text,"-",0,arpvgui_off())
+
 // a buyer's: what is for sale, and for police and admins what they may do
 menu_stall(id,s)
 {
@@ -817,7 +821,7 @@ menu_stall(id,s)
 			n++
 		}
 	if(!n)
-		line(m,"\dNothing is for sale here now","- %d",g_SNum[s])
+		note(m,"Nothing is for sale here now")
 	if(h9_is_law(id) && runs("ARP_H9Wanted.amxx"))
 		line(m,"Police: look for contraband","P %d",g_SNum[s])
 	if(ARP_AdminAccess(id))
@@ -879,7 +883,7 @@ menu_put(id,s)
 		n++
 	}
 	if(!n)
-		line(m,"\dYou have nothing that a stall sells","- %d",g_SNum[s])
+		note(m,"You have nothing that a stall sells")
 	arpvgui_menu_display(id,m,"arpstall.put","Put in your stall","MenuPick")
 }
 
@@ -894,8 +898,13 @@ menu_cells(id,s,what)
 		if(g_CNum[s][c] < 1 || (what != 'T' && !g_CItem[s][c]) || (what == 'S' && !contraband(g_CItem[s][c])))
 			continue
 		if(!g_CItem[s][c])
-			formatex(text,charsmax(text),"\d%s x %d (unknown here)",g_CName[s][c],g_CNum[s][c])
-		else if(what == 'R')
+		{
+			formatex(text,charsmax(text),"%s x %d (unknown here)",g_CName[s][c],g_CNum[s][c])
+			note(m,text)
+			n++
+			continue
+		}
+		if(what == 'R')
 			formatex(text,charsmax(text),g_CPrice[s][c] ? "%s x %d - $%d" : "%s x %d (not for sale)",g_CName[s][c],g_CNum[s][c],g_CPrice[s][c])
 		else
 			formatex(text,charsmax(text),"%s x %d",g_CName[s][c],g_CNum[s][c])
@@ -904,7 +913,7 @@ menu_cells(id,s,what)
 		n++
 	}
 	if(!n)
-		line(m,what == 'S' ? "\dNo contraband: it is clean" : "\dIt is empty","- %d",g_SNum[s])
+		note(m,what == 'S' ? "No contraband: it is clean" : "It is empty")
 	arpvgui_menu_display(id,m,"arpstall.cells",what == 'T' ? "Take out of your stall" : what == 'R' ? "Prices" : "Contraband","MenuPick")
 }
 

@@ -78,6 +78,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Web>
 
 #pragma dynamic 65536
 
@@ -188,6 +189,8 @@ new g_lastOk                       // when a call of this plugin was last answer
 new bool:g_localAsked              // H9Central_Local was put off because the link is still being reached (logged once)
 new bool:g_noKey                   // the map went local because havoc9.org could not be reached in CONNECT_WAIT
 new p_notice, g_said[MAXPL], g_waitFrom[MAXPL], p_webnote, bool:g_webSaid[MAXPL]
+new bool:g_ownKick[MAXPL]   // put out by this plugin itself, for no doing of theirs
+new g_webOpen = -1   // what the relay of this own game was told of h9_p2p_web, -1 nothing yet
 new Float:g_saidAt[MAXPL]          // when it said that
 #define CENTRAL_HOLD 8.0           // seconds the banner "CONNECTED TO THE CENTRAL DATABASE" stays
 
@@ -217,7 +220,7 @@ new Array:g_lost
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
 	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW, CALL_BENCHES, CALL_BENCHSET,
-	CALL_STALLS, CALL_STALLSET }
+	CALL_STALLS, CALL_STALLSET, CALL_WEBGONE }
 
 public plugin_precache()
 {
@@ -386,6 +389,7 @@ public ARP_Event(name[], data[], len)
 
 public client_disconnected(id)
 {
+	web_out(id)
 	if (id >= 1 && id < MAXPL)
 	{
 		g_keyWait[id] = false
@@ -4547,7 +4551,7 @@ bool:gate_begin(const func[])
 
 // The adventure servers that are open now, for Join random: havoc9.org lists those that it authenticates, on an adventure map that
 // is not a test map, with room for `room` players; dedicated servers first. `who` is the plugin that asks and hears the answer:
-// 0 ARP_H9Gate, 1 ARP_H9Ships. It hears H9Adv_Begin(id), H9Adv_Add(id, address, name, map, n[humans, max, own]) for each, and
+// 0 ARP_H9Gate, 1 ARP_H9Ships. It hears H9Adv_Begin(id), H9Adv_Add(id, address, name, map, n[humans, max, own, web]) for each, and
 // H9Adv_End(id, code): 200 the list is complete (it may be empty), anything else havoc9.org did not answer.
 public H9Central_Adventures(id, room, who)
 {
@@ -4660,7 +4664,7 @@ adv_end(id, who, code)
 
 adv_answer(id, who, EzJSON:root)
 {
-	new address[32], name[48], map[33], n[3]
+	new address[32], name[48], map[33], n[4]
 	if (adv_begin(who, "H9Adv_Begin"))
 	{
 		callfunc_push_int(id)
@@ -4677,6 +4681,7 @@ adv_answer(id, who, EzJSON:root)
 		n[0] = ezjson_object_get_number(p, "humans")
 		n[1] = ezjson_object_get_number(p, "max")
 		n[2] = ezjson_object_get_number(p, "own")
+		n[3] = ezjson_object_get_number(p, "web")
 		ezjson_free(p)
 		if (!adv_begin(who, "H9Adv_Add"))
 			continue
@@ -4701,7 +4706,7 @@ servers_end(id, code)
 
 servers_answer(id, EzJSON:root)
 {
-	new address[32], name[48], map[33], n[2]
+	new address[32], name[48], map[33], n[3]
 	if (gate_begin("H9Gate_ServersBegin"))
 	{
 		callfunc_push_int(id)
@@ -4717,6 +4722,7 @@ servers_answer(id, EzJSON:root)
 		ezjson_object_get_string(p, "map", map, charsmax(map))
 		n[0] = ezjson_object_get_number(p, "humans")
 		n[1] = ezjson_object_get_number(p, "max")
+		n[2] = ezjson_object_get_number(p, "web")
 		ezjson_free(p)
 		if (!gate_begin("H9Gate_ServersAdd"))
 			continue
@@ -4823,6 +4829,9 @@ public H9Central_Relay(id)
 {
 	if (ship_call(id))
 	{
+		g_webOpen = web_allowed()
+		app_raw(",^"web^":")
+		app_num(g_webOpen)
 		// the password of a ship's own game (ARP_H9Ships, arp_h9_ships_password): havoc9.org gives it only to those it lets in, and keeps it no longer than the relay
 		new pw[64]
 		if (cvar_exists("_h9_shippw"))
@@ -4855,6 +4864,154 @@ public H9Central_Relay(id)
 			return
 	}
 	relayed(0, "", "", "")
+}
+
+// Browser players in a game on a player's own PC, one tagged to its player (h9web arpfollow.js, lib/friendgames.js). h9_p2p_web 0 (h9_p2p.amxx;
+// 1 without it) keeps them out, and puts those out who are in: the relay is told again at once
+web_allowed()
+{
+	new minutes
+	if (cvar_exists("h9_p2p_web") && !get_cvar_num("h9_p2p_web"))
+		return 0
+	if (cvar_exists("_h9sv_outs"))
+		return 1
+	out_why(0, minutes)   // says it once in the log
+	return 0
+}
+
+// The player of this own game reads who came in from a browser, and once how to keep browser players out. havoc9.org says who is one, not the
+// player's own userinfo
+web_in(id, EzJSON:root)
+{
+	if (id < 2 || is_dedicated_server() || ezjson_object_get_number(root, "web") != 1 || !is_user_connected(1))
+		return
+	client_print(1, print_chat, "[HAVOC 9] %s plays in the browser.", g_charName[id])
+	new told[4]
+	get_localinfo("h9_p2p_web_told", told, charsmax(told))
+	if (told[0])
+		return
+	set_localinfo("h9_p2p_web_told", "1")
+	client_print(1, print_chat, "[HAVOC 9] Browser players in your group can come into your game. To keep them out: h9_p2p_web 0 in the console.")
+}
+
+WebSetting()
+{
+	if (g_webOpen >= 0 && g_webOpen != web_allowed() && !is_dedicated_server())
+		H9Central_Relay(1)
+}
+
+// Why the player of that user id is out, as the server itself did it (_h9sv_outs, engine-h9-outs.patch) and not by any text: 0 left or lost the
+// line, 1 kicked, 2 banned, with the minutes that are left of it (0: for ever). An engine without the list: always 0, said once in the log
+out_why(uid, &minutes)
+{
+	new list[700], told[4]
+	minutes = 0
+	if (!cvar_exists("_h9sv_outs"))
+	{
+		get_localinfo("h9_outs_told", told, charsmax(told))
+		if (!told[0])
+		{
+			set_localinfo("h9_outs_told", "1")
+			log_amx("[arp_h9_central] This engine does not say who was kicked or banned, so a browser player who is put out could come straight back: this game takes no browser players. Update the engine (xash.dll).")
+		}
+		return 0
+	}
+	get_cvar_string("_h9sv_outs", list, charsmax(list))
+	new at = 0, id[12], what[4], ends[16]
+	while (list[at])
+	{
+		new end = at
+		while (list[end] && list[end] != ';')
+			end++
+		new entry[40]
+		copy(entry, min(charsmax(entry), end - at), list[at])
+		parse(entry, id, charsmax(id), what, charsmax(what), ends, charsmax(ends))
+		if (str_to_num(id) == uid)
+		{
+			if (what[0] != 'b')
+				return 1
+			new until = str_to_num(ends)
+			if (until && until <= get_systime())
+				return 0 // it is over
+			minutes = until ? (until - get_systime() + 59) / 60 : 0
+			return 2
+		}
+		at = list[end] ? end + 1 : end
+	}
+	return 0
+}
+
+// The way a guest came in through the relay, 8 hex digits: the engine makes his address of the flow's number, 127.100.x.y:port (net_h9p2p.c),
+// and the relay knows whose flow it is. False: he came another way.
+bool:web_flow(const at[], flow[], len)
+{
+	new n[6], k = 0
+	for (new i = 0; at[i]; i++)
+	{
+		if (at[i] >= '0' && at[i] <= '9')
+			n[k] = n[k] * 10 + at[i] - '0'
+		else if ((k < 3 && at[i] == '.') || (k == 3 && at[i] == ':'))
+			k++
+		else
+			return false
+	}
+	if (k != 4 || n[0] != 127 || n[1] != 100 || n[2] > 255 || n[3] > 255 || !n[4] || n[4] > 65535)
+		return false
+	formatex(flow, len, "%02x%02x%04x", n[2], n[3], n[4])
+	return true
+}
+
+// Somebody is out of this own game, kicked, banned or gone, however it was done: their way in through the browser ends too, and havoc9.org hears
+// which it was. Looked at half a second later: a ban comes after the kick, and a map change lets everybody go as well, which takes this task
+// along. Two looks more for a ban that is given after they are gone: the engine takes one for a minute
+web_out(id)
+{
+	if (id < 2 || id >= MAXPL)
+		return
+	if (g_webOpen > 0 && !is_dedicated_server() && !is_user_bot(id))
+	{
+		new data[26], flow[9]
+		get_user_ip(id, data[2], charsmax(data) - 2, 0)
+		if (web_flow(data[2], flow, charsmax(flow)))
+		{
+			data[0] = g_ownKick[id] ? 0 : get_user_userid(id)
+			set_task(0.5, "WebGone", 0, data, sizeof(data))
+		}
+	}
+	g_ownKick[id] = false
+}
+
+public WebGone(const data[])
+{
+	new at[24], flow[9], minutes, why = data[0] ? out_why(data[0], minutes) : 0, look = data[1]
+	copy(at, charsmax(at), data[2])
+	if (!web_flow(at, flow, charsmax(flow)))
+		return
+	if (data[0] && why != 2 && look < 2)
+	{
+		new more[26]
+		more[0] = data[0]
+		more[1] = look + 1
+		copy(more[2], charsmax(more) - 2, at)
+		set_task(look ? 47.0 : 14.0, "WebGone", 0, more, sizeof(more))
+	}
+	if (look && why != 2)
+		return
+	// only left, and back already on the same way
+	new now[24]
+	for (new id = 1; id < MAXPL && !why; id++)
+	{
+		if (!is_user_connected(id) && !is_user_connecting(id))
+			continue
+		get_user_ip(id, now, charsmax(now), 0)
+		if (equal(now, at))
+			return
+	}
+	body_begin()
+	new more[64]
+	formatex(more, charsmax(more), ",^"flow^":^"%s^",^"why^":^"%s^",^"minutes^":%d}", flow, why == 2 ? "ban" : why ? "kick" : "left", minutes)
+	app_raw(more)
+	post_call(0, CALL_WEBGONE, "/arp/web/gone")
 }
 
 relayed(code, const udp[], const flow[], const key[])
@@ -5813,6 +5970,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				ships_ready(id)
 				aboard_answer(id, root)
 				follows_of(root, "follow")
+				web_in(id, root)
 				if (ezjson_object_has_value(root, "faction", EzJSONObject))
 				{
 					new EzJSON:f = ezjson_object_get_value(root, "faction")
@@ -5853,6 +6011,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				replace_string(why, charsmax(why), ";", ",")
 				replace_string(why, charsmax(why), "%", "")
 				log_amx("[arp_h9_central] %s is not let aboard the ship in space", g_cid[id])
+				g_ownKick[id] = true // no player's doing: they may try again
 				server_cmd("kick #%d ^"%s^"", get_user_userid(id), why)
 				return
 			}
@@ -5935,8 +6094,8 @@ Notices()
 	}
 }
 
-// A player of the browser game (the page puts h9_web 1 into his userinfo) is told once, when his character has come into play, that roleplay
-// and adventure are made for the full game. arp_h9_webnote 0 (the plugin's own default): nobody is told.
+// A player of the browser game (h9_is_web) is told once, when their character has come into play, what needs the desktop client.
+// arp_h9_webnote 0 (the plugin's own default): nobody is told.
 WebNotices()
 {
 	if (!get_pcvar_num(p_webnote))
@@ -5945,16 +6104,14 @@ WebNotices()
 	{
 		if (g_webSaid[id] || !is_user_connected(id) || is_user_bot(id))
 			continue
-		new web[4]
-		get_user_info(id, "h9_web", web, charsmax(web))
-		if (web[0] != '1')
+		if (!h9_is_web(id))
 			continue
 		new where = kept_where(id)
 		if (where == SAID_NONE || where == SAID_WAIT)
 			continue
 		g_webSaid[id] = true
-		h9vgui_notice(id, "arpweb", H9V_NOTICE_BANNER, "ROLEPLAY AND ADVENTURE ARE MADE FOR THE FULL GAME^nDownload it at havoc9.org/downloads, or enjoy the other modes here in the browser", 14.0, 0.8, 255, 220, 140, -1.0, 0.14)
-		client_print(id, print_chat, "[HAVOC 9] Roleplay and Adventure are made for the full game. Download it at havoc9.org/downloads, or enjoy the other modes here in the browser.")
+		h9vgui_notice(id, "arpweb", H9V_NOTICE_BANNER, "YOU ARE PLAYING IN THE BROWSER^nFlying a ship, the adventure gates and hosting a game need the desktop client: havoc9.org/downloads", 14.0, 0.8, 255, 220, 140, -1.0, 0.14)
+		client_print(id, print_chat, "[HAVOC 9] Browser game: ships, adventure gates and hosting need the desktop client: havoc9.org/downloads")
 	}
 }
 
@@ -6000,6 +6157,7 @@ public Enforce()
 	Notices()
 	UnsafeNotices()
 	WebNotices()
+	WebSetting()
 	if (!central_on())
 		return
 	for (new id = 1; id < MAXPL; id++)   // a spawn lets him loose

@@ -25,7 +25,9 @@
  *
  * In a paged menu an item named "<name> - $<price>" or "<name> x <count>" is drawn as the name with
  * "$<price>" or "x <count>" after it, in the smaller font; a name is cut to 31 characters on the panel.
- * An item whose name starts with "\d" (the text menus' grey) is drawn grey on the panel, and its key does nothing.
+ * An item's callback makes its row grey, and there are two, each made once: arpvgui_dim() for a row that still answers its key (what the player cannot
+ * have yet: the handler says why), and arpvgui_off() for a row whose key does nothing (a line that is only read). In the text menu the first is a plain
+ * row and the second a disabled one. An item's name cannot carry "\d" for it: AMX Mod X takes color codes out of it in this game.
  *
  * A player who is shown the credit sign (ApolloRP_Credits.inc: arp_h9_credits 1 and a game that says _h9vgui 7) gets it in the panel's text, in place of
  * each "$" that a digit, or a minus and a digit, follows, as the single byte 0xA2 that a panel draws; the text menu sent with the panel carries the same text.
@@ -61,6 +63,8 @@ stock g_av_page[MAX_PLAYERS + 1];
 stock g_av_panel[MAX_PLAYERS + 1][24];
 stock g_av_title[MAX_PLAYERS + 1][40];
 stock g_av_handler[MAX_PLAYERS + 1][32];  // the menu's handler, called with (id, menu, item)
+stock g_av_dim;                           // the callbacks of the grey rows, made at their first use
+stock g_av_off;
 
 #endif
 
@@ -144,6 +148,36 @@ stock arpvgui_menu_display(id, menu, const panel[], const title[], const handler
 	return 1;
 }
 
+/// menu_additem()'s callback of a grey row that can still be pressed.
+stock arpvgui_dim()
+{
+	if (!g_av_dim)
+	{
+		g_av_dim = menu_makecallback("__arpvgui_row_dim");
+	}
+	return g_av_dim;
+}
+
+/// menu_additem()'s callback of a grey row that cannot be pressed.
+stock arpvgui_off()
+{
+	if (!g_av_off)
+	{
+		g_av_off = menu_makecallback("__arpvgui_row_off");
+	}
+	return g_av_off;
+}
+
+public __arpvgui_row_dim(id, menu, item)
+{
+	return ITEM_ENABLED;
+}
+
+public __arpvgui_row_off(id, menu, item)
+{
+	return ITEM_DISABLED;
+}
+
 /// A menu item's name as the panel's row: the name, and "$<price>" or "x <count>" as its detail.
 stock __arpvgui_split(const name[], label[], labellen, detail[], detaillen)
 {
@@ -210,13 +244,14 @@ stock __arpvgui_page(id)
 	{
 		new access, callback, info[2], name[64], label[32], detail[32];
 		menu_item_getinfo(menu, first + k, access, info, charsmax(info), name, charsmax(name), callback);
-		new bool:off = name[0] == '\' && name[1] == 'd';
-		__arpvgui_split(name[off ? 2 : 0], label, charsmax(label), detail, charsmax(detail));
+		new bool:dim = g_av_dim && callback == g_av_dim;
+		new bool:off = !dim && (callback != -1 || (name[0] == '\' && name[1] == 'd'));
+		__arpvgui_split(name[name[0] == '\' && name[1] == 'd' ? 2 : 0], label, charsmax(label), detail, charsmax(detail));
 		if (credit)
 		{
 			arp_credit_convert(detail, sizeof detail, false);
 		}
-		h9vgui_menu_row(k + 1, off ? H9V_OFF : 0, label, detail);
+		h9vgui_menu_row(k + 1, off ? H9V_OFF : (dim ? H9V_DIM : 0), label, detail);
 		if (off)
 		{
 			pos += formatex(text[pos], charsmax(text) - pos, "\d%d. %s  %s^n", k + 1, label, detail);

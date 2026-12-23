@@ -5,6 +5,7 @@
 #include <ApolloRP_NPCs>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Vacuum>
+#include <ApolloRP_H9Web>
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
@@ -48,6 +49,12 @@
 // H9Central_Follow, h9web arpfollow.js) and holds them until it answers, his game waits for that answer (HOST_LATE at most), and each of them is sent
 // H9Go "follow" with his name: their games (the engine's h9_follow_join) come into his once it is up and open (ARP_H9Ships keeps the relay open for them).
 //
+// THE BROWSER GAME (ApolloRP_H9Web.inc) never starts a game of its own. At the gate its player is shown "Join an adventure": the adventure servers that run now
+// and that the browser reaches (havoc9.org's answer says web 1), to pick one by hand; grey, with the reason, when there is none. "Adventure" is grey for them.
+// "Return to the hive" (at a gate, and in /menu on an adventure map) takes them to an open hive server the browser reaches, or they stay: no server is looked
+// for by their game, and no map is loaded. They go along with others to such a server; when the leader ends in a game of his own they stay and are told so.
+// When a join fails, their game comes back here by itself (reTS cl_dll\h9_travel.cpp).
+//
 // gates.ini, one gate for each map:
 //   [gate]      name = Adventure Gate    origin = x y z    angle = degrees
 //   [arrive]    origin = x y z           angle = degrees   where those come out who return from an adventure (the way back is a later part)
@@ -89,6 +96,8 @@
 #define SPOT_MAX 512
 #define PICK_RANDOM -2                   // g_Pick: Join random
 #define PICK_HIVE -3                     // g_Pick: Return to the hive
+#define PICK_WEB -4                      // g_Pick: an adventure server that runs, picked by a player of the browser game (g_WebTo)
+#define WEB_NONE "No adventure server is running right now"
 #define HIVE_MAP "h9_tsrp_hive"          // the hive, where "Return to the hive" goes
 #define HIVE_HERE "@hive"                // g_BackTo: no server to go to, his own game changes to the hive map
 #define LATE_TASK 48300                  // the player whose own game this is goes after the others
@@ -102,7 +111,8 @@ enum _:SRV
 	V_NAME[40],
 	V_MAP[32],
 	V_HUMANS,
-	V_MAX
+	V_MAX,
+	V_WEB                                // the browser game reaches it
 }
 
 enum
@@ -170,6 +180,10 @@ new g_Lead[MAX_PLAYERS + 1]              // MODE_FOLLOW: the one he goes with
 new bool:g_Asking[MAX_PLAYERS + 1]       // Join random: havoc9.org is asked which adventure servers are open
 new Array:g_AdvOpen[MAX_PLAYERS + 1]     // SRV: what it said, dedicated servers
 new Array:g_AdvOwn[MAX_PLAYERS + 1]      // and games players run on their own PCs
+new bool:g_WebAsk[MAX_PLAYERS + 1]       // the browser game: the gate's menu waits for that answer
+new g_WebCode[MAX_PLAYERS + 1]           // what it was: 200 the list is complete
+new g_WebTo[MAX_PLAYERS + 1][SRV]        // the server picked of it
+new bool:g_ToWeb[MAX_PLAYERS + 1]        // the browser game reaches the server he goes to
 new g_LateTo[MAX_PLAYERS + 1][32]        // where the host goes once the others have gone
 new g_FollowOf[MAX_PLAYERS + 1]          // MODE_FOLLOW into the leader's own game: his userid while havoc9.org is asked (H9Gate_Followed), 0 none
 new g_FollowName[MAX_PLAYERS + 1][33]    // and his name
@@ -314,6 +328,9 @@ public client_disconnected(id)
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
+	g_WebAsk[id] = false
+	g_WebCode[id] = 0
+	g_ToWeb[id] = false
 	g_Asking[id] = false
 	g_HiveAsk[id] = false
 	g_HiveLook[id] = false
@@ -335,6 +352,9 @@ public client_putinserver(id)
 	g_Go[id] = false
 	g_Pick[id] = -1
 	g_Came[id] = false
+	g_WebAsk[id] = false
+	g_WebCode[id] = 0
+	g_ToWeb[id] = false
 	g_HiveAsk[id] = false
 	g_HiveLook[id] = false
 	remove_task(HIVE_TASK + id)
@@ -584,6 +604,13 @@ public _Gate(id,ent)
 		return PLUGIN_HANDLED
 	}
 
+	// the browser game: the adventures that run are asked for first, and the menu comes with the answer (web_menu)
+	if(h9_is_web(id))
+	{
+		web_ask(id)
+		return PLUGIN_HANDLED
+	}
+
 	new menu = menu_create(g_Name,"RootMenu")
 	if(g_MapNum)
 	{
@@ -594,6 +621,86 @@ public _Gate(id,ent)
 	if(!g_Hive)
 		menu_additem(menu,"Return to the hive","h")
 	arpvgui_menu_display(id,menu,"arpgate.root",g_Name,"RootMenu")
+
+	return PLUGIN_HANDLED
+}
+
+// ---- the browser game at the gate
+
+web_ask(id)
+{
+	new now = get_systime()
+	if((g_WebAsk[id] && now < g_SrvAsk[id] + 15) || now < g_SrvAsk[id])
+	{
+		say(id,"One moment.")
+		return
+	}
+	g_SrvAsk[id] = now + 2
+	ArrayClear(g_AdvOpen[id])
+	ArrayClear(g_AdvOwn[id])
+	g_WebAsk[id] = true
+	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Adventures","ARP_H9Central.amxx") == 1)
+	{
+		callfunc_push_int(id)
+		callfunc_push_int(1)
+		callfunc_push_int(0)
+		callfunc_end()
+		return
+	}
+	web_menu(id,0)
+}
+
+// The answer is here (H9Adv_End): what they may take, and in grey what they may not, which says why when it is pressed
+web_menu(id,code)
+{
+	g_WebAsk[id] = false
+	g_WebCode[id] = code
+	if(!is_user_alive(id) || g_Go[id] || !near(id))
+		return
+
+	new menu = menu_create(g_Name,"RootMenu")
+	menu_additem(menu,"Join an adventure","j",0,ArraySize(g_AdvOpen[id]) ? -1 : arpvgui_dim())
+	menu_additem(menu,"Adventure","a",0,arpvgui_dim())
+	if(!g_Hive)
+		menu_additem(menu,"Return to the hive","h")
+	arpvgui_menu_display(id,menu,"arpgate.root",g_Name,"RootMenu")
+}
+
+web_list(id)
+{
+	new count = ArraySize(g_AdvOpen[id]),s[SRV],info[8],text[96],title[40]
+	if(!count)
+	{
+		say(id,g_WebCode[id] == 200 ? WEB_NONE : "HAVOC 9 does not answer. Try again in a moment.")
+		return
+	}
+	new menu = menu_create("Adventures that run now","WebMenu")
+	for(new i;i < count;i++)
+	{
+		ArrayGetArray(g_AdvOpen[id],i,s)
+		map_title(s[V_MAP],title,charsmax(title))
+		num_to_str(i,info,charsmax(info))
+		formatex(text,charsmax(text),"%s%s  %d/%d",title,h9_vacuum_map(s[V_MAP]) ? " (vacuum)" : "",s[V_HUMANS],s[V_MAX])
+		menu_additem(menu,text,info)
+	}
+	arpvgui_menu_display(id,menu,"arpgate.web","Adventures that run now","WebMenu")
+}
+
+public WebMenu(id,menu,item)
+{
+	new access,info[8],text[3],callback,i = -1
+	if(item >= 0)
+	{
+		menu_item_getinfo(menu,item,access,info,charsmax(info),text,2,callback)
+		i = str_to_num(info)
+	}
+	menu_destroy(menu)
+	if(i < 0 || i >= ArraySize(g_AdvOpen[id]) || !is_user_alive(id) || g_Go[id])
+		return PLUGIN_HANDLED
+
+	ArrayGetArray(g_AdvOpen[id],i,g_WebTo[id])
+	g_Pick[id] = PICK_WEB
+	confirm(id)
 
 	return PLUGIN_HANDLED
 }
@@ -612,6 +719,17 @@ public RootMenu(id,menu,item)
 
 	if(g_Go[id])
 		return PLUGIN_HANDLED
+	if(info[0] == 'j')
+	{
+		web_list(id)
+		return PLUGIN_HANDLED
+	}
+	// a game of their own is not for the browser game
+	if(info[0] != 'h' && h9_is_web(id))
+	{
+		say(id,"Your own adventure needs the downloaded game: havoc9.org/downloads")
+		return PLUGIN_HANDLED
+	}
 
 	if(info[0] == 'r')
 	{
@@ -674,12 +792,20 @@ confirm(id)
 {
 	static text[320]
 	new m = g_Pick[id],with[64],n = with_count(id)
-	if(m != PICK_RANDOM && m != PICK_HIVE && (m < 0 || m >= g_MapNum))
+	if(m != PICK_RANDOM && m != PICK_HIVE && m != PICK_WEB && (m < 0 || m >= g_MapNum))
 		return
 
 	if(n)
 		formatex(with,charsmax(with),"^n^n\w%d of your squad and crew go%s with you.",n,n == 1 ? "es" : "")
-	if(m == PICK_HIVE)
+	if(m == PICK_WEB)
+	{
+		new title[40]
+		map_title(g_WebTo[id][V_MAP],title,charsmax(title))
+		formatex(text,charsmax(text),"\y%s^n^n\w%s^non %s%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,title,g_WebTo[id][V_NAME],with,max(1,get_pcvar_num(p_Wait)))
+	}
+	else if(m == PICK_HIVE && h9_is_web(id))
+		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
+	else if(m == PICK_HIVE)
 		formatex(text,charsmax(text),"\y%s^n^n\wReturn to the hive:^nthe hive server with the most players,^nelse another open city,^nelse the hive in your own game.%s^n^n\y1. \wBeam back (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,back_seconds()))
 	else if(m == PICK_RANDOM)
 		formatex(text,charsmax(text),"\y%s^n^n\wJoin random:^nan open adventure server, or a random^nadventure map in your own game.%s^n^n\y1. \wGo through the gate (%d seconds, stand still)^n\y0. \wClose",g_Name,with,max(1,get_pcvar_num(p_Wait)))
@@ -703,8 +829,14 @@ public GateKey(id,key)
 		return PLUGIN_HANDLED
 
 	new m = g_Pick[id]
-	if(m != PICK_RANDOM && m != PICK_HIVE && (m < 0 || m >= g_MapNum))
+	if(m != PICK_RANDOM && m != PICK_HIVE && m != PICK_WEB && (m < 0 || m >= g_MapNum))
 		return PLUGIN_HANDLED
+	// the browser game goes to a server that runs, or stays: whatever menu this key was pressed in
+	if(m != PICK_WEB && m != PICK_HIVE && h9_is_web(id))
+	{
+		say(id,"Your own adventure needs the downloaded game: havoc9.org/downloads")
+		return PLUGIN_HANDLED
+	}
 	if(!near(id))
 	{
 		say(id,"You are too far from the gate.")
@@ -757,8 +889,19 @@ with_count(id)
 	return min(n,WITH_MAX)
 }
 
-// Whether p goes along when id does: tagged to him, wherever p is on the map; else of his squad or of his ship's crew, and near him
+// Whether p goes along when id does (belongs_with). A player of the browser game does when a server may be where he goes, not his own game
 bool:goes_with(id,p)
+	return (!h9_is_web(p) || g_Pick[id] < 0) && belongs_with(id,p)
+
+// He stays: the way leads where the browser game cannot go
+web_stays(p,const name[])
+{
+	go_off(p,"You stay here",255,200,120)
+	say(p,"%s goes where the browser game cannot follow, and you stay here. %s",name,H9_WEB_ONLY)
+}
+
+// Tagged to him, wherever p is on the map; else of his squad or of his ship's crew, and near him
+bool:belongs_with(id,p)
 {
 	if(p == id || !is_user_alive(p) || is_user_bot(p) || pev(p,pev_iuser1))
 		return false
@@ -800,6 +943,8 @@ follow_hold(id,wait)
 	get_user_name(id,name,charsmax(name))
 	for(new p = 1;p <= MAX_PLAYERS && n < WITH_MAX;p++)
 	{
+		if(!g_Go[p] && h9_is_web(p) && belongs_with(id,p))
+			say(p,"%s goes through the gate, and you stay here. %s",name,H9_WEB_ONLY)
 		if(g_Go[p] || !goes_with(id,p))
 			continue
 		n++
@@ -838,6 +983,11 @@ follow_send(id,const to[],const title[],bool:own)
 	{
 		if(p == id || !g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_Lead[p] != id)
 			continue
+		if(!g_ToWeb[id] && h9_is_web(p))
+		{
+			web_stays(p,name)
+			continue
+		}
 		g_Go[p] = false
 		remove_task(GATE_TASK + p)
 		beam_flash(p)
@@ -865,6 +1015,11 @@ follow_own(id)
 	{
 		if(p == id || !g_Go[p] || g_Mode[p] != MODE_FOLLOW || g_Lead[p] != id)
 			continue
+		if(h9_is_web(p))
+		{
+			web_stays(p,name)
+			continue
+		}
 		formatex(one,charsmax(one),n ? " %d" : "%d",p)
 		add(list,charsmax(list),one)
 		n++
@@ -1093,6 +1248,11 @@ public GoTick(task)
 // Join random: havoc9.org says which adventure servers are open (H9Adv_End). Without ARP_H9Central, a map of his own game
 go(id)
 {
+	if(g_Pick[id] == PICK_WEB)
+	{
+		go_server(id,g_WebTo[id])
+		return
+	}
 	if(g_Pick[id] != PICK_RANDOM)
 	{
 		go_map(id)
@@ -1126,7 +1286,10 @@ public H9Adv_Begin(id)
 public H9Adv_Add(id,const address[],const name[],const map[],const n[])
 {
 	// Join random never sends anyone to a vacuum map (include\ApolloRP_H9Vacuum.inc)
-	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id] || !address[0] || h9_vacuum_map(map) || h9_vacuum_shiponly(map))
+	if(id < 1 || id > MAX_PLAYERS || !g_Up || (!g_Asking[id] && !g_WebAsk[id]) || !address[0] || h9_vacuum_shiponly(map))
+		return
+	// the browser game is shown what it reaches, and its player picks by hand, so a vacuum map too
+	if(g_WebAsk[id] ? !n[3] : h9_vacuum_map(map))
 		return
 
 	new s[SRV]
@@ -1135,12 +1298,18 @@ public H9Adv_Add(id,const address[],const name[],const map[],const n[])
 	copy(s[V_MAP],charsmax(s[V_MAP]),map)
 	s[V_HUMANS] = n[0]
 	s[V_MAX] = n[1]
+	s[V_WEB] = n[3]
 	ArrayPushArray(n[2] ? g_AdvOwn[id] : g_AdvOpen[id],s)
 }
 
 // One of the open ones at random, a dedicated server when there is one; none, or no answer: a map of his own game
 public H9Adv_End(id,code)
 {
+	if(id >= 1 && id <= MAX_PLAYERS && g_WebAsk[id])
+	{
+		web_menu(id,code)
+		return
+	}
 	if(id < 1 || id > MAX_PLAYERS || !g_Up || !g_Asking[id])
 		return
 	g_Asking[id] = false
@@ -1163,8 +1332,15 @@ public H9Adv_End(id,code)
 
 	new s[SRV]
 	ArrayGetArray(list,random(count),s)
+	go_server(id,s)
+}
+
+// His game goes to that server
+go_server(id,const s[SRV])
+{
 	g_Go[id] = false
 	remove_task(GATE_TASK + id)
+	g_ToWeb[id] = s[V_WEB] != 0
 	beam_flash(id)
 	h9vgui_center(id,"gate.say",200,160,255,3.0,"Through the gate to %s",s[V_NAME])
 	log_amx("[ARP] gate: %N joins %s (%s, %s)",id,s[V_NAME],s[V_ADDRESS],s[V_MAP])
@@ -1198,6 +1374,13 @@ random_map(id)
 go_map(id)
 {
 	new m = g_Pick[id]
+	// never a game of their own for the browser game, whichever way led here: they stay
+	if(h9_is_web(id))
+	{
+		go_off(id,"You stay here",255,200,120)
+		say(id,"%s. You stay here.",WEB_NONE)
+		return
+	}
 	g_Go[id] = false
 	remove_task(GATE_TASK + id)
 	if(m < 0 || m >= g_MapNum || !is_user_connected(id))
@@ -1234,7 +1417,12 @@ go_map(id)
 // His own game, on an adventure map, which he came to by a gate (the menu left _h9_gate and _h9_gate_from)
 bool:return_ok(id)
 {
-	if(!g_Up || !g_Adv || id != 1 || is_dedicated_server() || !is_user_connected(id) || is_user_bot(id))
+	if(!g_Up || !g_Adv || !is_user_connected(id) || is_user_bot(id))
+		return false
+	// the browser game came to a server that runs, and this is its way back too
+	if(h9_is_web(id))
+		return true
+	if(id != 1 || is_dedicated_server())
 		return false
 
 	return cvar_exists("_h9_gate") && get_cvar_num("_h9_gate") == 1
@@ -1342,6 +1530,7 @@ hive_answer(id,code)
 	new home[32],s[SRV],best = -1,room = 1 + with_count(id)
 	get_pcvar_string(p_Home,home,charsmax(home))
 	trim(home)
+	g_ToWeb[id] = false
 	best = hive_best(id,room,true,home)
 	if(best < 0)
 		best = hive_best(id,room,false,home)
@@ -1351,6 +1540,12 @@ hive_answer(id,code)
 		ArrayGetArray(g_Srv[id],best,s)
 		copy(g_BackTo[id],31,s[V_ADDRESS])
 		copy(g_BackName[id],39,s[V_NAME])
+		g_ToWeb[id] = s[V_WEB] != 0
+	}
+	else if(h9_is_web(id))
+	{
+		say(id,code == 200 ? "No hive server is open right now. You stay here." : "HAVOC 9's register does not answer. You stay here; try again in a moment.")
+		return
 	}
 	else if(home[0])
 	{
@@ -1374,10 +1569,12 @@ hive_answer(id,code)
 // The index in his list of the server with the most players and room for `room`: on the hive map (hive), else on another city. -1 none
 hive_best(id,room,bool:hive,const home[])
 {
-	new s[SRV],best = -1,most = -1,count = ArraySize(g_Srv[id])
+	new s[SRV],best = -1,most = -1,count = ArraySize(g_Srv[id]),bool:web = h9_is_web(id)
 	for(new i;i < count;i++)
 	{
 		ArrayGetArray(g_Srv[id],i,s)
+		if(web && !s[V_WEB])
+			continue
 		if((hive ? !equali(s[V_MAP],HIVE_MAP) : !city_map(s[V_MAP])) || (s[V_MAX] && s[V_MAX] - s[V_HUMANS] < room))
 			continue
 		if(s[V_HUMANS] > most || (s[V_HUMANS] == most && home[0] && equal(s[V_ADDRESS],home)))
@@ -1559,6 +1756,10 @@ public H9Gate_ServersAdd(id,const address[],const name[],const map[],const n[])
 	copy(s[V_MAP],charsmax(s[V_MAP]),map)
 	s[V_HUMANS] = n[0]
 	s[V_MAX] = n[1]
+	s[V_WEB] = n[2]
+	// what the browser game does not reach is not offered to it
+	if(!s[V_WEB] && h9_is_web(id))
+		return
 	ArrayPushArray(g_Srv[id],s)
 }
 
@@ -1577,7 +1778,8 @@ public H9Gate_ServersEnd(id,code)
 		return
 
 	new from[32],s[SRV],count = ArraySize(g_Srv[id])
-	gate_from(from,charsmax(from))
+	if(!h9_is_web(id))
+		gate_from(from,charsmax(from))
 
 	if(!count && !from[0])
 	{
@@ -1633,6 +1835,7 @@ public ServerMenu(id,menu,item)
 	if(g_Go[id])
 		return PLUGIN_HANDLED
 
+	g_ToWeb[id] = false
 	if(info[0] == 'o')
 	{
 		gate_from(g_BackTo[id],31)
@@ -1646,6 +1849,7 @@ public ServerMenu(id,menu,item)
 		ArrayGetArray(g_Srv[id],i,s)
 		copy(g_BackTo[id],31,s[V_ADDRESS])
 		copy(g_BackName[id],39,s[V_NAME])
+		g_ToWeb[id] = s[V_WEB] != 0
 	}
 
 	if(!g_BackTo[id][0])
@@ -1664,6 +1868,7 @@ back_begin(id)
 		say(id,"A mech does not go through the gate. Climb out and stash your mech first.")
 		return
 	}
+	g_Pick[id] = PICK_HIVE
 	new wait = back_seconds()
 	if(wait < 1)
 	{

@@ -1818,6 +1818,11 @@
      havoc9.org account's name; * lets everybody in. Alone it says who is out. A
      browser player's ban (amx_ban, amx_banip) holds for the account.
 
+ cl_h9_webback
+     The browser game only, for its player: back into the friend's game whose
+     connection was lost or that you left, within 5 minutes and as long as the
+     host keeps it open. A server cannot send it.
+
  h9_p2p_revoke <invite>
      Kills an invite that was not used yet: its code (any case) or its id.
 

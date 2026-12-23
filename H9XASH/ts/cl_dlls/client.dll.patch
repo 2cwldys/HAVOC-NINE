@@ -75,7 +75,7 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
 Size          : 4564480 bytes
-SHA256        : BB4B385E7DDC0F9C3680CCAB32EA913241541B5AE2573051803DEE144AE4BB22
+SHA256        : 57BC7BFF02AD8E3161109F44F0D152E6B339546FAF19363D809338CEB7EC45E9
 MD5           : 9B94CDE1C0D32EF38C06292B8A31550B
 mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -3450,3 +3450,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    One start of a build with this source and other, uncommitted menus, on a Roleplay map: no crash. The driver's view of it was not looked at.
    DEPLOYED 2026-12-23 (no game running); the pair is mp.dll SHA256
    43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 41DC6C55120772E4E2C57B417CA9C3EFE6E3D71C384DF5268339FA655452048F.
+374. The browser game joins adventures that already run (2026-12-23; branch strategy-mode)
+   h9_travel.cpp: at a gate the browser game goes to an adventure server that its page reaches, once back to the server it came from when that fails, and
+   into a friend's own game while havoc9.org has that open (off at first). It never starts a game of its own. The desktop game travels as before.
+   Linked without errors; not started in a game.

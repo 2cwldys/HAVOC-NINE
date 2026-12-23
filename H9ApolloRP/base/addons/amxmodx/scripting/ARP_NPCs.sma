@@ -3135,15 +3135,15 @@ Recruiter(id,Ent)
 	// the free things together (uniform, equipment), then what is bought: the writ, the turret, the shielding
 	menu_additem(Menu,"Get your uniform (free)","3")
 
-	// grey until the time is up
+	// grey until the time is up; a press then says how long
 	if(get_pcvar_num(p_Enlist) > 0)
 	{
 		new Left = EnlistLeft(id)
 		if(Left > 0)
-			format(Line,95,"\dEquipment (in %d min)",(Left + 59) / 60)
+			format(Line,95,"Equipment (in %d min)",(Left + 59) / 60)
 		else
 			copy(Line,95,"Enlistment equipment (free)")
-		menu_additem(Menu,Line,"5")
+		menu_additem(Menu,Line,"5",0,Left > 0 ? arpvgui_dim() : -1)
 	}
 
 	new Cost = RecruitWrit("H9Writ_Price")
