@@ -1,5 +1,460 @@
+diff --git a/engine/client/cl_h9browse.c b/engine/client/cl_h9browse.c
+new file mode 100644
+index 00000000..f7b93cc3
+--- /dev/null
++++ b/engine/client/cl_h9browse.c
+@@ -0,0 +1,449 @@
++/*
++cl_h9browse.c - H9: Browse Content's first tab: havoc9.org's mods page in the game's webview, and what it may ask for
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++docs/MODS_BRIDGE.txt is the agreement with the site; h9webview.dll (H9WV_OpenMods) lets the window go to https://havoc9.org/mods/
++only and takes messages from there only; cl_motd.c has the window. Here:
++
++  the way in    h9_browse open: a ticket for the account this game is linked to, good once and for a minute, goes into the window's
++                first request. The link's own token never goes there.
++  the messages  a page names a mod and a release by their numbers. Anything that is not exactly one of the messages of the
++                agreement is dropped. What takes something away or brings something in is a question to the player in the menu.
++  the answers   the mods of this game, those from havoc9.org only (H9Mods_PageState).
++
++The menu (menus/CustomGame.cpp) runs h9_browse and reads the cvars _h9browse...
++*/
++
++#include "common.h"
++#include "client.h"
++#include "cl_motd.h"
++#include "net_ws.h"
++#include <ctype.h>
++
++#if XASH_WIN32 && !XASH_EMSCRIPTEN && !XASH_DEDICATED
++
++#include "platform/platform.h"
++#include "h9_mods.h"
++
++#define H9B_QUEUE   8
++#define H9B_MESSAGE 256
++
++typedef enum
++{
++	H9B_CLOSED = 0,
++	H9B_LOADING, // the ticket or the page is on its way
++	H9B_THERE,
++	H9B_FAILED,  // _h9browse_text says why
++	H9B_NOTYET,  // the site has no list to show yet
++	H9B_UNLINKED // the site does not know this game's link
++} h9b_state_t;
++
++typedef struct
++{
++	char what[12];
++	int  id, version; // 0: not named
++} h9b_message_t;
++
++static CVAR_DEFINE( h9b_cv_state, "_h9browse", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the mods page in Browse Content: 0 closed, 1 loading, 2 there, 3 failed, 4 not open yet, 5 not linked (set by the engine, cl_h9browse.c)" );
++static CVAR_DEFINE( h9b_cv_text, "_h9browse_text", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: why the mods page cannot be shown (set by the engine)" );
++static CVAR_DEFINE( h9b_cv_ask, "_h9browse_ask", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: what the mods page asks the player for: remove <number>; h9_browse yes or no answers (set by the engine)" );
++static CVAR_DEFINE( h9b_cv_terms, "_h9browse_terms", "0", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the version of the mods pages' terms this game's account has agreed to, terms_seen.ini (set by the engine)" );
++
++static struct
++{
++	h9b_state_t   state;
++	int           ask_no;    // counts the tickets asked for: an answer to an older one is none
++	qboolean      ticketing;
++	char          queue[H9B_QUEUE][H9B_MESSAGE + 1];
++	int           queued;
++	char          open[512]; // an address for the player's own browser
++	double        next_open;
++	qboolean      hello;     // the page listens
++	int           changes;   // of the mods, as last told
++	h9b_message_t ask;       // what the player is being asked
++	h9modjob_t    job;
++} h9b;
++
++static void H9B_Set( convar_t *cv, const char *text )
++{
++	if( Q_strcmp( cv->string, text ))
++		Cvar_DirectFullSet( cv, text, FCVAR_PRIVILEGED|FCVAR_READ_ONLY );
++}
++
++static void H9B_State( h9b_state_t state, const char *why )
++{
++	h9b.state = state;
++	H9B_Set( &h9b_cv_text, why );
++	H9B_Set( &h9b_cv_state, va( "%d", state ));
++}
++
++static void H9B_NoQuestion( void )
++{
++	memset( &h9b.ask, 0, sizeof( h9b.ask ));
++	H9B_Set( &h9b_cv_ask, "" );
++}
++
++static void H9B_Close( void )
++{
++	h9b.ask_no++;
++	h9b.ticketing = false;
++	h9b.queued = 0;
++	h9b.open[0] = 0;
++	h9b.hello = false;
++	memset( &h9b.job, 0, sizeof( h9b.job ));
++	H9B_NoQuestion();
++	CL_Motd_BrowseClose();
++	H9B_State( H9B_CLOSED, "" );
++}
++
++/*
++==============================================================================
++
++THE WAY IN
++
++==============================================================================
++*/
++static void H9B_Ticket( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	static const char key[] = "\"ticket\":\"";
++	const int  status = HTTP_MemoryStatus();
++	const char *refused = HTTP_MemoryRefused(), *p;
++	char       body[512], ticket[44];
++
++	if( (int)(intptr_t)userdata != h9b.ask_no || !h9b.ticketing )
++		return;
++	h9b.ticketing = false;
++
++	if( status == 401 )
++	{
++		H9B_State( H9B_UNLINKED, "" );
++		return;
++	}
++	if( status == 404 || status == 503 )
++	{
++		H9B_State( H9B_NOTYET, "" );
++		return;
++	}
++	if( !success || !data || size >= sizeof( body ))
++	{
++		H9B_State( H9B_FAILED, refused[0] ? refused : status == 403 ? "This account is suspended." : status == 429 ? "Too many tries. Wait a few minutes." : "havoc9.org did not answer." );
++		return;
++	}
++	memcpy( body, data, size );
++	body[size] = 0;
++	p = Q_strstr( body, key );
++	if( p )
++	{
++		p += sizeof( key ) - 1;
++		if( strspn( p, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" ) != 43 || p[43] != '"' )
++			p = NULL;
++	}
++	if( !p )
++	{
++		H9B_State( H9B_FAILED, "havoc9.org's answer could not be read." );
++		return;
++	}
++	Q_strncpy( ticket, p, sizeof( ticket ));
++	CL_Motd_BrowseOpen( ticket );
++	memset( ticket, 0, sizeof( ticket ));
++	memset( body, 0, sizeof( body ));
++}
++
++static void H9B_Open( void )
++{
++	if( h9b.state == H9B_LOADING || h9b.state == H9B_THERE )
++		return;
++	H9B_Close();
++	H9B_State( H9B_LOADING, "" );
++	h9b.ticketing = true;
++	if( !CL_H9Link_Post( "/api/mods/ticket", "{}", H9B_Ticket, (void *)(intptr_t)h9b.ask_no ))
++	{
++		h9b.ticketing = false;
++		H9B_State( H9B_UNLINKED, "" );
++	}
++}
++
++/*
++==============================================================================
++
++THE MESSAGES
++
++==============================================================================
++*/
++// { "h9mods":1, "do":"install", "id":17, "version":42 }: whole numbers, one short word, no key twice, nothing else
++static qboolean H9B_Read( const char *s, h9b_message_t *m )
++{
++	static const struct { const char *what; qboolean id, version; } known[] =
++	{
++		{ "hello", false, false }, { "install", true, true }, { "update", true, true }, { "remove", true, false },
++		{ "on", true, false }, { "off", true, false }, { "terms", false, true },
++	};
++	qboolean ours = false;
++	int      i;
++
++	memset( m, 0, sizeof( *m ));
++	if( *s++ != '{' )
++		return false;
++	for( ;; )
++	{
++		char    key[12];
++		int64_t number = 0;
++		size_t  n;
++
++		if( *s++ != '"' )
++			return false;
++		n = strspn( s, "abcdefghijklmnopqrstuvwxyz0123456789" );
++		if( !n || n >= sizeof( key ) || s[n] != '"' || s[n + 1] != ':' )
++			return false;
++		memcpy( key, s, n );
++		key[n] = 0;
++		s += n + 2;
++
++		if( !Q_strcmp( key, "do" ))
++		{
++			if( *s++ != '"' )
++				return false;
++			n = strspn( s, "abcdefghijklmnopqrstuvwxyz" );
++			if( m->what[0] || !n || n >= sizeof( m->what ) || s[n] != '"' )
++				return false;
++			memcpy( m->what, s, n );
++			s += n + 1;
++		}
++		else
++		{
++			n = strspn( s, "0123456789" );
++			if( !n || n > 10 || *s == '0' )
++				return false;
++			for( ; n; n-- )
++				number = number * 10 + ( *s++ - '0' );
++			if( number > 0x7fffffff )
++				return false;
++			if( !Q_strcmp( key, "h9mods" ) && !ours && number == 1 )
++				ours = true;
++			else if( !Q_strcmp( key, "id" ) && !m->id )
++				m->id = (int)number;
++			else if( !Q_strcmp( key, "version" ) && !m->version )
++				m->version = (int)number;
++			else return false;
++		}
++
++		if( *s == ',' )
++		{
++			s++;
++			continue;
++		}
++		if( s[0] != '}' || s[1] )
++			return false;
++		break;
++	}
++	if( !ours )
++		return false;
++	for( i = 0; i < (int)ARRAYSIZE( known ); i++ )
++		if( !Q_strcmp( m->what, known[i].what ))
++			return known[i].id == ( m->id != 0 ) && known[i].version == ( m->version != 0 ) && ( Q_strcmp( m->what, "terms" ) || m->version <= 999 );
++	return false;
++}
++
++// in the middle of the message loop: kept for the frame
++void CL_H9Browse_Report( qboolean message, qboolean clicked, const char *text )
++{
++	if( message )
++	{
++		if( h9b.queued < H9B_QUEUE && Q_strlen( text ) <= H9B_MESSAGE )
++			Q_strncpy( h9b.queue[h9b.queued++], text, sizeof( h9b.queue[0] ));
++		return;
++	}
++	if( clicked && Q_strlen( text ) < sizeof( h9b.open ))
++		Q_strncpy( h9b.open, text, sizeof( h9b.open ));
++	else Con_Reportf( "Browse Content: the page does not go to %s\n", text );
++}
++
++static void H9B_Tell( void )
++{
++	static char text[65536];
++	convar_t    *have = Cvar_FindVar( "_h9upd_have" );
++
++	if( !h9b.hello )
++		return;
++	H9Mods_PageState( text, sizeof( text ), have ? have->string : "", &h9b.job );
++	h9b.changes = H9Mods_Changes();
++	CL_Motd_BrowseAnswer( text );
++}
++
++static void H9B_Do( const h9b_message_t *m )
++{
++	const qboolean busy = h9b.ask.what[0] || ( h9b.job.state && !Q_strcmp( h9b.job.state, "busy" ));
++
++	if( !Q_strcmp( m->what, "hello" ))
++	{
++		h9b.hello = true;
++		H9B_Tell();
++	}
++	else if( !Q_strcmp( m->what, "terms" ))
++	{
++		H9Mods_SetTerms( m->version );
++		H9B_Set( &h9b_cv_terms, va( "%d", H9Mods_Terms( )));
++	}
++	else if( !Q_strcmp( m->what, "on" ) || !Q_strcmp( m->what, "off" ))
++	{
++		H9Mods_Switch( m->id, !Q_strcmp( m->what, "on" ));
++	}
++	else if( busy )
++	{
++		return;
++	}
++	else if( !Q_strcmp( m->what, "remove" ))
++	{
++		if( !H9Mods_Version( m->id ))
++			return;
++		h9b.ask = *m;
++		H9B_Set( &h9b_cv_ask, va( "remove %d", m->id ));
++	}
++	else
++	{
++		const int have = H9Mods_Version( m->id );
++
++		if( !Q_strcmp( m->what, "update" ) ? !have || have == m->version : have != 0 )
++			return;
++		// the downloads are the next piece of work
++		memset( &h9b.job, 0, sizeof( h9b.job ));
++		h9b.job.id = m->id;
++		h9b.job.version = m->version;
++		h9b.job.state = "failed";
++		Q_strncpy( h9b.job.text, "This version of the game cannot fetch mods yet.", sizeof( h9b.job.text ));
++		H9B_Tell();
++	}
++}
++
++// the player has answered the menu's question
++static void H9B_Answered( qboolean yes )
++{
++	const h9b_message_t m = h9b.ask;
++
++	H9B_NoQuestion();
++	if( yes && !Q_strcmp( m.what, "remove" ))
++	{
++		H9Mods_Remove( m.id, NULL );
++		H9B_Tell();
++	}
++}
++
++/*
++==============================================================================
++
++THE FRAME AND THE MENU'S COMMAND
++
++==============================================================================
++*/
++void CL_H9Browse_Frame( void )
++{
++	const char *why;
++	int        i, n;
++
++	if( h9b.state == H9B_CLOSED )
++		return;
++	if( cls.key_dest == key_game )
++	{
++		H9B_Close(); // the menu is gone
++		return;
++	}
++	if( h9b.ticketing || h9b.state > H9B_THERE )
++		return;
++
++	switch( CL_Motd_BrowseState( &why ))
++	{
++	case 0: // a map or a server's splash has taken the view
++		H9B_Close();
++		return;
++	case 2:
++		if( h9b.state != H9B_THERE )
++			H9B_State( H9B_THERE, "" );
++		break;
++	case 3:
++	{
++		char text[128];
++
++		// a sentence for the menu
++		if( !Q_strcmp( why, "no WebView2 runtime" ))
++			why = "Microsoft Edge WebView2 Runtime is not installed on this PC.";
++		Q_snprintf( text, sizeof( text ), "%c%s%s", toupper( (byte)*why ), *why ? why + 1 : "", *why && why[Q_strlen( why ) - 1] != '.' ? "." : "" );
++		H9B_Close();
++		H9B_State( H9B_FAILED, text );
++		return;
++	}
++	default:
++		break;
++	}
++
++	n = h9b.queued;
++	h9b.queued = 0;
++	for( i = 0; i < n; i++ )
++	{
++		h9b_message_t m;
++
++		if( H9B_Read( h9b.queue[i], &m ))
++			H9B_Do( &m );
++		else Con_Reportf( "Browse Content: a message that is none was dropped\n" );
++	}
++	if( h9b.hello && h9b.changes != H9Mods_Changes( ))
++		H9B_Tell();
++
++	if( h9b.open[0] )
++	{
++		// h9webview.dll has looked at it: https, a host name, nobody's name before it. A click, and one at a time
++		if( !Q_strncmp( h9b.open, "https://", 8 ) && !strpbrk( h9b.open, " \"'<>\\^`{|}" ) && host.realtime >= h9b.next_open )
++		{
++			h9b.next_open = host.realtime + 1.0;
++			Con_Printf( "Browse Content: opening %s in the web browser\n", h9b.open );
++			Platform_ShellExecute( h9b.open, NULL );
++		}
++		h9b.open[0] = 0;
++	}
++}
++
++static void H9B_f( void )
++{
++	const char *what = Cmd_Argv( 1 );
++
++	if( !Q_strcmp( what, "open" ))
++		H9B_Open();
++	else if( !Q_strcmp( what, "close" ))
++		H9B_Close();
++	else if( !Q_strcmp( what, "at" ) && Cmd_Argc() == 7 )
++		CL_Motd_BrowsePlace( Q_atoi( Cmd_Argv( 2 )), Q_atoi( Cmd_Argv( 3 )), Q_atoi( Cmd_Argv( 4 )), Q_atoi( Cmd_Argv( 5 )), Q_atoi( Cmd_Argv( 6 )) != 0 );
++	else if( !Q_strcmp( what, "click" ))
++		CL_Motd_BrowseInput( 0 );
++	else if( !Q_strcmp( what, "up" ) || !Q_strcmp( what, "down" ))
++		CL_Motd_BrowseInput( !Q_strcmp( what, "up" ) ? -1 : 1 );
++	else if( !Q_strcmp( what, "yes" ) || !Q_strcmp( what, "no" ))
++		H9B_Answered( !Q_strcmp( what, "yes" ));
++	else Con_Printf( S_USAGE "h9_browse open|close|yes|no, or h9_browse at <x> <y> <width> <height> <shown>\n" );
++}
++
++void CL_H9Browse_Init( void )
++{
++	Cvar_RegisterVariable( &h9b_cv_state );
++	Cvar_RegisterVariable( &h9b_cv_text );
++	Cvar_RegisterVariable( &h9b_cv_ask );
++	Cvar_RegisterVariable( &h9b_cv_terms );
++	H9B_Set( &h9b_cv_terms, va( "%d", H9Mods_Terms( )));
++	Cmd_AddRestrictedCommand( "h9_browse", H9B_f, "H9: havoc9.org's mods page in Browse Content (the menu runs it)" );
++}
++
++#else // no webview: the menu has no _h9browse and opens the page in the normal browser
++
++void CL_H9Browse_Report( qboolean message, qboolean clicked, const char *text ) { }
++void CL_H9Browse_Init( void ) { }
++void CL_H9Browse_Frame( void ) { }
++
++#endif
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index bf528429..e5dd8964 100644
+index bf528429..02d95823 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -10,14 +465,382 @@ index bf528429..e5dd8964 100644
  #include "cl_motd.h"
  #include "net_encode.h"
  #include "cl_tent.h"
-@@ -4374,6 +4375,7 @@ void Host_ClientFrame( void )
+@@ -4374,6 +4375,8 @@ void Host_ClientFrame( void )
  
  	// H9: on the way aboard a ship (cl_h9ships.c)
  	CL_H9Ships_Frame();
++	CL_H9Browse_Frame(); // H9: Browse Content (cl_h9browse.c)
 +	H9Mods_Frame(); // H9: a start with mods that got this far was a good one
  	CL_H9LogoutFrame(); // H9: engine-h9-logout.patch
  
  	// catch changes video settings
+@@ -4424,6 +4427,7 @@ void CL_Init( void )
+ 
+ 	ID_Init();
+ 	SteamBroker_Init();
++	CL_H9Browse_Init(); // H9: Browse Content's window (cl_h9browse.c)
+ 	CL_Motd_Init(); // H9: the splash MOTD's cl_h9_motd (cl_motd.c)
+ 
+ 	// client must be always initialized last so it can fetch all cvars
+diff --git a/engine/client/cl_motd.c b/engine/client/cl_motd.c
+index 5e9accd0..49d954b0 100644
+--- a/engine/client/cl_motd.c
++++ b/engine/client/cl_motd.c
+@@ -83,6 +83,7 @@ Chromium's sandbox, 2 also with the GPU off. docs\H9_MOTD.txt has the whole pict
+ #define H9M_HELD_MAX    4096     // TS's MOTD parts held while a splash loads (TS sends 1536 characters at most)
+ #define H9M_TEXT_MAX    2048
+ #define H9M_WAIT        10.0     // seconds a splash may take to arrive before the text is shown instead
++#define H9M_BROWSE_WAIT 30.0     // seconds Browse Content's page may take
+ #define H9M_TEXT_WAIT   2.0      // seconds a page's text stand-in waits for TS's MOTD
+ 
+ static CVAR_DEFINE_AUTO( cl_h9_motd, "1", FCVAR_ARCHIVE | FCVAR_PRIVILEGED, "H9: show a server's splash MOTD (a picture or a web page) in place of its text MOTD: 1 = on, 0 = the text MOTD" );
+@@ -160,6 +161,11 @@ static struct
+ 	int      view_x, view_y, view_w, view_h; // the panel's body, in render coordinates
+ 	qboolean view_placed;
+ 
++	// Browse Content has the view (cl_h9browse.c): there is one, so it and a splash never run together
++	qboolean browse;
++	qboolean browse_show; // its tab is open, with no question over it
++	char     ticket[48];
++
+ 	// TS's MOTD, while the splash decides its fate
+ 	h9m_textfate_t textfate;
+ 	byte     held[H9M_HELD_MAX]; // each part: its size (2 bytes, low first), then its bytes
+@@ -259,13 +265,14 @@ EM_JS( void, H9M_PageHide, ( void ), {
+ #if XASH_WIN32
+ // h9webview.dll's interface, as xash3d-h9-patches\webview\h9webview.h has it: the same numbers,
+ // and H9WV_API_VERSION raised there and here with any change
+-#define H9WV_API_VERSION 4
++#define H9WV_API_VERSION 5
+ #define H9WV_READY       1
+ #define H9WV_FAILED      2
+ #define H9WV_ESCAPE      3
+ #define H9WV_NEWWINDOW   4
+ #define H9WV_NAVIGATED   5
+ #define H9WV_BLOCKED     6
++#define H9WV_MESSAGE     7
+ #define H9WV_NOSANDBOX   1
+ #define H9WV_NOGPU       2
+ #define H9WV_WINEFIX     4
+@@ -274,6 +281,8 @@ typedef void ( *h9wv_status_fn )( int status, const char *detail, void *user );
+ typedef int ( *h9wv_api_fn )( void );
+ typedef int ( *h9wv_str_fn )( char *buf, int size );
+ typedef void *( *h9wv_open_fn )( void *parent, const char *url, int flags, h9wv_status_fn status, void *user, char *why, int whysize );
++typedef void *( *h9wv_openmods_fn )( void *parent, const char *ticket, int flags, h9wv_status_fn status, void *user, char *why, int whysize );
++typedef void ( *h9wv_answer_fn )( void *view, const char *json );
+ typedef void ( *h9wv_place_fn )( void *view, int x, int y, int w, int h, int render_w, int render_h, int visible );
+ typedef void ( *h9wv_close_fn )( void *view );
+ typedef void ( *h9wv_snap_fn )( const void *rgba, int width, int height, void *user );
+@@ -289,6 +298,8 @@ static struct
+ 	char          why[96];
+ 	h9wv_str_fn   Runtime;
+ 	h9wv_open_fn  Open;
++	h9wv_openmods_fn OpenMods;
++	h9wv_answer_fn Answer;
+ 	h9wv_place_fn Place;
+ 	h9wv_close_fn Close;
+ 	h9wv_snapshot_fn Snapshot;
+@@ -648,7 +659,7 @@ static void H9M_GameUnlayer( void )
+ 	}
+ }
+ 
+-static HWND H9M_PopupMake( HWND owner )
++static HWND H9M_PopupMake( HWND owner, qboolean keys )
+ {
+ 	static ATOM cls;
+ 	HINSTANCE inst = GetModuleHandleA( NULL );
+@@ -669,7 +680,8 @@ static HWND H9M_PopupMake( HWND owner )
+ 	}
+ 
+ 	memset( h9m_popup_at, 0, sizeof( h9m_popup_at ));
+-	return CreateWindowExA( WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "H9MotdPage", "", WS_POPUP | WS_CLIPCHILDREN,
++	// Browse Content has a search box: its window takes the keys when it is clicked
++	return CreateWindowExA( WS_EX_TOOLWINDOW | ( keys ? 0 : WS_EX_NOACTIVATE ), "H9MotdPage", "", WS_POPUP | WS_CLIPCHILDREN,
+ 		0, 0, 1, 1, owner, NULL, inst, NULL );
+ }
+ 
+@@ -678,7 +690,11 @@ static void H9M_PopupDrop( void )
+ 	H9M_GameUnlayer( );
+ 
+ 	if( h9m_popup )
++	{
++		if( GetForegroundWindow( ) == h9m_popup && IsWindow( GetWindow( h9m_popup, GW_OWNER )))
++			SetForegroundWindow( GetWindow( h9m_popup, GW_OWNER ));
+ 		DestroyWindow( h9m_popup );
++	}
+ 
+ 	h9m_popup = NULL;
+ }
+@@ -694,7 +710,11 @@ static void H9M_PopupPlace( qboolean show )
+ 	if( !show || !game || !GetClientRect( game, &client ) || refState.width <= 0 || refState.height <= 0 )
+ 	{
+ 		if( IsWindowVisible( h9m_popup ))
++		{
++			if( GetForegroundWindow( ) == h9m_popup && game )
++				SetForegroundWindow( game );
+ 			ShowWindow( h9m_popup, SW_HIDE );
++		}
+ 
+ 		H9M_GameUnlayer( );
+ 		h9wv.Place( motd.view, 0, 0, 1, 1, 1, 1, false );
+@@ -831,7 +851,9 @@ static void H9M_ViewFail( const char *why )
+ 	if( !motd.view_failed )
+ 	{
+ 		motd.view_failed = true;
+-		Con_Printf( "H9 MOTD: the page could not be shown here: %s\n", why ? why : "no reason given" );
++		if( why != motd.view_why )
++			Q_strncpy( motd.view_why, why ? why : "no reason given", sizeof( motd.view_why ));
++		Con_Printf( "%s: the page could not be shown here: %s\n", motd.browse ? "Browse Content" : "H9 MOTD", motd.view_why );
+ 	}
+ 
+ 	H9M_ViewClose();
+@@ -870,13 +892,15 @@ static qboolean H9WV_Load( void )
+ 	wine = (h9wv_str_fn)GetProcAddress( dll, "H9WV_Wine" );
+ 	h9wv.Runtime = (h9wv_str_fn)GetProcAddress( dll, "H9WV_Runtime" );
+ 	h9wv.Open = (h9wv_open_fn)GetProcAddress( dll, "H9WV_Open" );
++	h9wv.OpenMods = (h9wv_openmods_fn)GetProcAddress( dll, "H9WV_OpenMods" );
++	h9wv.Answer = (h9wv_answer_fn)GetProcAddress( dll, "H9WV_Answer" );
+ 	h9wv.Place = (h9wv_place_fn)GetProcAddress( dll, "H9WV_Place" );
+ 	h9wv.Close = (h9wv_close_fn)GetProcAddress( dll, "H9WV_Close" );
+ 	h9wv.Snapshot = (h9wv_snapshot_fn)GetProcAddress( dll, "H9WV_Snapshot" );
+ 	h9wv.Script = (h9wv_script_fn)GetProcAddress( dll, "H9WV_Script" );
+ 	h9wv.Click = (h9wv_click_fn)GetProcAddress( dll, "H9WV_Click" );
+ 
+-	if( !api || !wine || !h9wv.Runtime || !h9wv.Open || !h9wv.Place || !h9wv.Close || !h9wv.Snapshot || !h9wv.Script || !h9wv.Click || api() != H9WV_API_VERSION )
++	if( !api || !wine || !h9wv.Runtime || !h9wv.Open || !h9wv.OpenMods || !h9wv.Answer || !h9wv.Place || !h9wv.Close || !h9wv.Snapshot || !h9wv.Script || !h9wv.Click || api() != H9WV_API_VERSION )
+ 	{
+ 		Q_strncpy( h9wv.why, "h9webview.dll is not the one this engine needs", sizeof( h9wv.why ));
+ 		FreeLibrary( dll );
+@@ -913,6 +937,12 @@ static void H9M_ViewStatus( int status, const char *detail, void *user )
+ 	if( (int)(intptr_t)user != motd.viewgen )
+ 		return;
+ 
++	if( motd.browse && ( status == H9WV_MESSAGE || status == H9WV_NEWWINDOW || status == H9WV_BLOCKED ))
++	{
++		CL_H9Browse_Report( status == H9WV_MESSAGE, status == H9WV_NEWWINDOW, detail ? detail : "" );
++		return;
++	}
++
+ 	switch( status )
+ 	{
+ 	case H9WV_READY:
+@@ -1018,8 +1048,13 @@ static void H9M_ViewOpen( void )
+ 
+ 		motd.viewgen++;
+ 		motd.view_window = window;
+-		h9m_popup = H9M_PopupMake( (HWND)window );
+-		motd.view = h9wv.Open( h9m_popup ? (void *)h9m_popup : window, motd.page, flags, H9M_ViewStatus, (void *)(intptr_t)motd.viewgen, why, sizeof( why ));
++		h9m_popup = H9M_PopupMake( (HWND)window, motd.browse );
++		if( motd.browse )
++		{
++			motd.view = h9wv.OpenMods( h9m_popup ? (void *)h9m_popup : window, motd.ticket, flags, H9M_ViewStatus, (void *)(intptr_t)motd.viewgen, why, sizeof( why ));
++			memset( motd.ticket, 0, sizeof( motd.ticket ));
++		}
++		else motd.view = h9wv.Open( h9m_popup ? (void *)h9m_popup : window, motd.page, flags, H9M_ViewStatus, (void *)(intptr_t)motd.viewgen, why, sizeof( why ));
+ 
+ 		if( !motd.view )
+ 		{
+@@ -1028,6 +1063,9 @@ static void H9M_ViewOpen( void )
+ 			return;
+ 		}
+ 
++		if( motd.browse )
++			return;
++
+ 		Con_Reportf( "H9 MOTD: loading %s with WebView2 %s\n", motd.page_host, version );
+ 		H9M_Debug( "opened %s in %s, WebView2 %s", motd.page, h9m_popup ? "its own window" : "the game window", version );
+ 	}
+@@ -1046,7 +1084,9 @@ static void H9M_ViewSync( void )
+ 	if( !motd.view )
+ 		return;
+ 
+-	show = motd.state == H9M_OPEN && motd.view_ready && motd.view_placed && !motd.confirm && H9M_Up( ) && !H9UI_PanelUp( );
++	if( motd.browse )
++		show = motd.browse_show && motd.view_ready && motd.view_placed && cls.key_dest == key_menu;
++	else show = motd.state == H9M_OPEN && motd.view_ready && motd.view_placed && !motd.confirm && H9M_Up( ) && !H9UI_PanelUp( );
+ 
+ 	// every change in what decides it, while cl_h9_motd_debug is 1
+ 	{
+@@ -1133,6 +1173,9 @@ static void H9M_Stop( void )
+ 	motd.gen++; // a picture still on its way is for nobody
+ 	H9M_FreePicture();
+ 	motd.state = H9M_IDLE;
++	motd.browse = false;
++	motd.browse_show = false;
++	memset( motd.ticket, 0, sizeof( motd.ticket ));
+ 	motd.confirm = false;
+ 	motd.scroll = 0;
+ 	motd.view_tried = false;
+@@ -1536,11 +1579,132 @@ static void H9M_Result_f( void )
+ }
+ #endif
+ 
++/*
++==============================================================================
++
++	BROWSE CONTENT'S WINDOW (cl_h9browse.c)
++
++The page of havoc9.org's mods in the menu, in the same view a splash uses. Opening it ends a splash that
++is still on its way (its text comes instead), and a new splash, or another map, closes it.
++
++==============================================================================
++*/
++static void H9M_BrowseFrame( void )
++{
++#if XASH_WIN32
++	if( !motd.view )
++		return;
++
++	if( motd.view_escape )
++	{
++		// as with the keys in the menu itself
++		motd.view_escape = false;
++		UI_KeyEvent( K_ESCAPE, true );
++		UI_KeyEvent( K_ESCAPE, false );
++		return;
++	}
++
++	if( motd.view_lost )
++		H9M_ViewFail( motd.view_why );
++	else if( refState.window_mode == WINDOW_MODE_FULLSCREEN )
++		H9M_ViewFail( "the game went to exclusive full screen (fullscreen 1)" );
++	else if( H9M_GameWindow() != motd.view_window )
++		H9M_ViewFail( "the game's window was made again" );
++	else if( !motd.view_ready && host.realtime - motd.started > H9M_BROWSE_WAIT )
++		H9M_ViewFail( "it did not load in time" );
++
++	H9M_ViewSync();
++#endif
++}
++
++void CL_Motd_BrowseOpen( const char *ticket )
++{
++#if !XASH_EMSCRIPTEN
++	if( motd.state == H9M_OPEN || motd.browse )
++		H9M_Stop();
++	else if( motd.state != H9M_IDLE )
++		H9M_Fail( "Browse Content was opened" );
++
++	motd.browse = true;
++	motd.started = host.realtime;
++	motd.view_placed = false;
++	Q_strncpy( motd.ticket, ticket, sizeof( motd.ticket ));
++	H9M_ViewOpen();
++#endif
++}
++
++void CL_Motd_BrowseClose( void )
++{
++	if( motd.browse )
++		H9M_Stop();
++}
++
++// where its page goes, in render coordinates, and whether it may show
++void CL_Motd_BrowsePlace( int x, int y, int w, int h, qboolean show )
++{
++	if( !motd.browse )
++		return;
++
++	motd.view_x = x;
++	motd.view_y = y;
++	motd.view_w = w;
++	motd.view_h = h;
++	motd.view_placed = w > 0 && h > 0;
++	motd.browse_show = show;
++}
++
++// 0 closed, 1 loading, 2 there, 3 it cannot be shown: why says so
++int CL_Motd_BrowseState( const char **why )
++{
++	*why = motd.view_why;
++	return !motd.browse ? 0 : motd.view_failed ? 3 : motd.view_ready ? 2 : 1;
++}
++
++void CL_Motd_BrowseAnswer( const char *json )
++{
++#if XASH_WIN32
++	if( motd.browse && motd.view && motd.view_ready )
++		h9wv.Answer( motd.view, json );
++#endif
++}
++
++// a click (dir 0) or the wheel that came to the game's own window: its page is drawn there, H9M_SnapDone
++void CL_Motd_BrowseInput( int dir )
++{
++#if XASH_WIN32
++	int mx, my;
++
++	if( !motd.browse || !motd.browse_show )
++		return;
++
++	Platform_GetMousePos( &mx, &my );
++	if( dir )
++		H9M_PageScroll( dir );
++	else H9M_PageClick( mx, my );
++#endif
++}
++
++void CL_Motd_BrowseDraw( void )
++{
++	if( !motd.browse || !motd.browse_show || !motd.view_placed || !h9m_snap || cls.key_dest != key_menu )
++		return;
++
++	ref.dllFuncs.GL_SetRenderMode( kRenderTransTexture );
++	ref.dllFuncs.Color4ub( 255, 255, 255, 255 );
++	ref.dllFuncs.R_DrawStretchPic( motd.view_x, motd.view_y, motd.view_w, motd.view_h, 0, 0, 1, 1, h9m_snap );
++}
++
+ void CL_Motd_Frame( void )
+ {
+ 	for( int i = 0; i < h9ui_numpanels; i++ )
+ 		h9ui_panels[i]->Frame();
+ 
++	if( motd.browse )
++	{
++		H9M_BrowseFrame( );
++		return;
++	}
++
+ 	if( motd.state == H9M_IDLE || motd.state == H9M_WEB_OPEN )
+ 		return;
+ 
+diff --git a/engine/client/cl_motd.h b/engine/client/cl_motd.h
+index c019dcaa..6ad19f3a 100644
+--- a/engine/client/cl_motd.h
++++ b/engine/client/cl_motd.h
+@@ -36,6 +36,20 @@ int CL_Motd_MouseFrame( qboolean mouse_active );
+ // IN_ActivateMouse asks first: true while the splash keeps the mouse off (it gives it back when it closes)
+ qboolean CL_Motd_KeepsMouse( void );
+ 
++// Browse Content's window (cl_h9browse.c), in the view a splash uses
++void CL_Motd_BrowseOpen( const char *ticket );
++void CL_Motd_BrowseClose( void );
++void CL_Motd_BrowsePlace( int x, int y, int w, int h, qboolean show );
++int CL_Motd_BrowseState( const char **why );
++void CL_Motd_BrowseAnswer( const char *json );
++void CL_Motd_BrowseInput( int dir );
++void CL_Motd_BrowseDraw( void );
++
++// what the page there says, in the middle of the message loop: its message, or an address it was sent to
++void CL_H9Browse_Report( qboolean message, qboolean clicked, const char *text );
++void CL_H9Browse_Init( void );
++void CL_H9Browse_Frame( void );
++
+ 
+ // ---- H9's engine-drawn panels -------------------------------------------------------------
+ // The drawing kit the splash uses, for any other panel (needs client.h before this header), and a
+diff --git a/engine/client/cl_view.c b/engine/client/cl_view.c
+index 22e3a31e..553588fc 100644
+--- a/engine/client/cl_view.c
++++ b/engine/client/cl_view.c
+@@ -610,6 +610,7 @@ void V_PostRender( void )
+ 		ref.dllFuncs.R_ShowTextures();
+ 		R_ShowTree();
+ 		UI_UpdateMenu( host.realtime );
++		CL_Motd_BrowseDraw(); // H9: Browse Content's page, in the menu
+ 		Con_DrawVersion();
+ 		Con_DrawConsole();
+ 		Con_DrawDebug(); // must be last
 diff --git a/engine/common/filesystem_engine.c b/engine/common/filesystem_engine.c
 index 9ed62eb2..d8270bd3 100644
 --- a/engine/common/filesystem_engine.c
@@ -56,10 +879,10 @@ index 9ed62eb2..d8270bd3 100644
  	Cmd_AddRestrictedCommand( "fs_find", FS_FindFile_f_, "find file across search pathes and show all occurences" );
 diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
 new file mode 100644
-index 00000000..d2d9decc
+index 00000000..7e388e78
 --- /dev/null
 +++ b/engine/common/h9_mods.c
-@@ -0,0 +1,1322 @@
+@@ -0,0 +1,1417 @@
 +/*
 +h9_mods.c - H9: mods in folders of their own, ts_mods\<mod>\
 +Copyright (C) 2026 HAVOC 9
@@ -168,6 +991,7 @@ index 00000000..d2d9decc
 +	qboolean ownread;
 +	qboolean marked;     // starting.txt is ours
 +	int      frames;
++	int      changes;    // counts what the mods page wants to hear of
 +} mods;
 +
 +static CVAR_DEFINE( mods_note, "_h9mods_note", "", FCVAR_READ_ONLY, "H9: why the mods are left out in this game, for the menu" );
@@ -943,6 +1767,8 @@ index 00000000..d2d9decc
 +	char         *text = Mem_Malloc( host.mempool, size );
 +	int          i;
 +
++	mods.changes++;
++
 +	text[0] = 0;
 +	for( i = 0; i < mods.count; i++ )
 +	{
@@ -1249,6 +2075,98 @@ index 00000000..d2d9decc
 +/*
 +==============================================================================
 +
++THE MODS PAGE (cl_h9browse.c): what it may know and switch. It never hears of a mod put in by hand
++
++==============================================================================
++*/
++int H9Mods_Changes( void )
++{
++	return mods.changes;
++}
++
++static h9mod_t *Mods_ById( int id )
++{
++	h9mod_t *mod = id > 0 ? Mods_Find( va( "%d", id )) : NULL;
++
++	return mod && mod->id == id && mod->state != MOD_GONE ? mod : NULL;
++}
++
++// the release that is installed, 0: it is not
++int H9Mods_Version( int id )
++{
++	const h9mod_t *mod;
++
++	Mods_Read();
++	return ( mod = Mods_ById( id )) ? mod->version : 0;
++}
++
++void H9Mods_Switch( int id, qboolean on )
++{
++	h9mod_t *mod;
++
++	Mods_Read();
++	if( !( mod = Mods_ById( id )))
++		return;
++	mod->state = on ? MOD_ON : MOD_OFF;
++	Mods_Save();
++	Mods_Clashes();
++	Mods_Show();
++}
++
++// a text for JSON: what would need an escape is left out
++static void Mods_Json( char *dst, const char *src, size_t size )
++{
++	size_t n = 0;
++
++	for( ; *src && n + 1 < size; src++ )
++		if( *src >= ' ' && *src <= '~' && *src != '"' && *src != '\\' )
++			dst[n++] = *src;
++	dst[n] = 0;
++}
++
++static void Mods_PageMod( char *text, size_t size, int id, int version, qboolean on, const char *state, int percent, const char *say )
++{
++	char plain[201];
++
++	Mods_Json( plain, say, sizeof( plain ));
++	Q_strncat( text, va( "%s{\"id\":%d,\"version\":%d,\"on\":%s,\"state\":\"%s\",\"percent\":%d,\"text\":\"%s\"}",
++		text[Q_strlen( text ) - 1] == '[' ? "" : ",", id, version, on ? "true" : "false", state, percent, plain ), size );
++}
++
++// docs/MODS_BRIDGE.txt, 3.
++void H9Mods_PageState( char *text, size_t size, const char *game, const h9modjob_t *job )
++{
++	char     plain[32];
++	qboolean told = false;
++	int      i;
++
++	Mods_Read();
++	Mods_Json( plain, game, sizeof( plain ));
++	Q_snprintf( text, size, "{\"h9mods\":1,\"game\":\"%s\",\"mods\":[", plain );
++	for( i = 0; i < mods.count; i++ )
++	{
++		const h9mod_t *mod = &mods.mod[i];
++		const qboolean on = mod->state == MOD_ON;
++
++		if( !mod->id || Q_strlen( text ) + 512 > size )
++			continue;
++		if( job && job->state && job->id == mod->id )
++		{
++			Mods_PageMod( text, size, mod->id, mod->version, on, job->state, job->percent, job->text );
++			told = true;
++		}
++		else if( mod->state != MOD_GONE && mod->bad[0] )
++			Mods_PageMod( text, size, mod->id, mod->version, on, "failed", 0, mod->bad );
++		else Mods_PageMod( text, size, mod->id, mod->version, on, ( Mods_Usable( mod ) ? !mod->mounted : Mods_InUse( mod )) ? "restart" : "installed", 0, "" );
++	}
++	if( job && job->state && !told )
++		Mods_PageMod( text, size, job->id, job->version, false, job->state, job->percent, job->text );
++	Q_strncat( text, "]}", size );
++}
++
++/*
++==============================================================================
++
 +THE MENU'S COMMAND
 +
 +==============================================================================
@@ -1384,10 +2302,10 @@ index 00000000..d2d9decc
 +#endif // !XASH_DEDICATED && !XASH_EMSCRIPTEN
 diff --git a/engine/common/h9_mods.h b/engine/common/h9_mods.h
 new file mode 100644
-index 00000000..7dcd7789
+index 00000000..a2e1c397
 --- /dev/null
 +++ b/engine/common/h9_mods.h
-@@ -0,0 +1,20 @@
+@@ -0,0 +1,34 @@
 +/*
 +h9_mods.h - H9: mods in folders of their own (h9_mods.c)
 +*/
@@ -1401,6 +2319,20 @@ index 00000000..7dcd7789
 +void H9Mods_Remove( int id, const char *reason );
 +int H9Mods_Terms( void );
 +void H9Mods_SetTerms( int version );
++
++// for the mods page in Browse Content (cl_h9browse.c)
++typedef struct h9modjob_s
++{
++	int        id, version;
++	const char *state; // "busy" or "failed"; NULL: there is no job
++	int        percent;
++	char       text[200];
++} h9modjob_t;
++
++int H9Mods_Changes( void );
++int H9Mods_Version( int id );
++void H9Mods_Switch( int id, qboolean on );
++void H9Mods_PageState( char *text, size_t size, const char *game, const h9modjob_t *job );
 +#else
 +static inline void H9Mods_Init( void ) { }
 +static inline void H9Mods_Mount( void ) { }

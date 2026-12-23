@@ -603,7 +603,7 @@ index 0000000..e80c793
 +
 +#endif // H9MODS_H
 diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
-index 5237a13..f69a382 100644
+index 5237a13..ff9635b 100644
 --- a/menus/CustomGame.cpp
 +++ b/menus/CustomGame.cpp
 @@ -24,9 +24,18 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -634,12 +634,13 @@ index 5237a13..f69a382 100644
  
  	void Update() override;
  	int GetColumns() const override { return 4; }
-@@ -106,10 +115,38 @@ private:
+@@ -106,10 +115,40 @@ private:
  	bool m_bAscend;
  };
  
 +void UI_H9Link_Open( void ); // menus/Main.cpp
 +
++enum { WEB_CLOSED = 0, WEB_LOADING, WEB_THERE, WEB_FAILED, WEB_NOTYET, WEB_UNLINKED }; // cl_h9browse.c
 +enum { TAB_BROWSE = 0, TAB_INSTALLED, TAB_FULL, TABS };
 +
 +// "Uninstall all": asked once, with the number and the size; those put in by hand only with their own tick
@@ -666,21 +667,19 @@ index 5237a13..f69a382 100644
  {
  public:
 -	CMenuCustomGame() : CMenuFramework("CMenuCustomGame") { }
-+	CMenuCustomGame() : CMenuFramework("CMenuCustomGame"), shown( TAB_BROWSE ), footEnd( 72 ), linked( -1 ) { }
++	CMenuCustomGame() : CMenuFramework("CMenuCustomGame"), shown( TAB_BROWSE ), footEnd( 72 ), linked( -1 ), web( -1 ), asking( false ) { at[0] = 0; }
 +
 +	void Show() override;
++	void Hide() override;
 +	void Think() override;
 +	void DrawPanel( void );
  
  private:
  	void ShowDialog( void )
-@@ -120,9 +157,52 @@ private:
+@@ -120,9 +159,72 @@ private:
  	void Go2Site( void *pExtra );
  	void UpdateExtras( );
  	virtual void _Init( ) override;
--
--	CMenuPicButton	*load;
--	CMenuPicButton	*go2url;
 +	virtual void _VidInit( ) override;
 +
 +	// H9
@@ -707,30 +706,52 @@ index 5237a13..f69a382 100644
 +	void AskRestart( void );
 +	void Restart( void ) { EngFuncs::ClientCmd( false, "h9_mod restart\n" ); }
 +
++	// Browse: havoc9.org's page in the game's window (engine/client/cl_h9browse.c)
++	void Web( void );
++	void WebOpen( void ) { EngFuncs::ClientCmd( true, "h9_browse open\n" ); }
++	void WebSite( void ) { EngFuncs::ShellExecute( "https://havoc9.org/mods/", NULL, false ); }
++	void WebAsk( const char *what );
++	void WebYes( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse yes\n" ); }
++	void WebNo( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse no\n" ); }
++
 +	class CPanel : public CMenuBaseItem
 +	{
 +	public:
 +		CPanel() { iFlags |= QMF_INACTIVE; }
 +		void Draw() override { ((CMenuCustomGame *)m_pParent )->DrawPanel(); }
 +	} panel;
+ 
+-	CMenuPicButton	*load;
+-	CMenuPicButton	*go2url;
++	// where the page is: what comes to the game's own window there goes on to it
++	class CPage : public CMenuBaseItem
++	{
++	public:
++		void Draw() override { }
++		bool KeyDown( int key ) override;
++	} page;
 +
 +	CMenuH9Button tabs[TABS];
 +	CMenuH9Button done, load, go2url;                       // Full conversions, and Done under all three
 +	CMenuH9Button onoff, up, down, remove, back, self;      // of the picked mod
 +	CMenuH9Button restart, alloff, removeall;
 +	CMenuH9Button link;                                     // Browse, while the game is not linked
++	CMenuH9Button webopen, website;                         // Browse, while its page is not there
 +	CMenuH9ModsList list;
 +	CMenuH9UninstallAll uninstallAll;
-+	CMenuYesNoMessageBox ask;
++	CMenuYesNoMessageBox ask, webask;
 +	char asked[320], backname[64];
 +
 +	int shown;
 +	int footEnd; // where the bottom row's buttons end
 +	int linked;  // _h9lnk as the page was laid out for: -1 the engine has none, 0 no, 1 yes
++	int web;     // _h9browse as the page was laid out for: -1 the engine has no window for it, else WEB_...
++	bool asking; // the page's question is up
++	char at[64]; // where the engine was last told to put the page
  
  	// prompt dialog
  	CMenuYesNoMessageBox msgBox;
-@@ -131,6 +211,16 @@ private:
+@@ -131,6 +233,16 @@ private:
  	CMenuModListModel modListModel;
  };
  
@@ -747,7 +768,7 @@ index 5237a13..f69a382 100644
  void CMenuCustomGame::ChangeGame( void *pExtra )
  {
  	char cmd[128];
-@@ -152,11 +242,10 @@ void CMenuCustomGame::UpdateExtras( )
+@@ -152,11 +264,10 @@ void CMenuCustomGame::UpdateExtras( )
  	if( !modListModel.mods.IsValidIndex( i ))
  		return;
  
@@ -762,7 +783,7 @@ index 5237a13..f69a382 100644
  
  	msgBox.onPositive.pExtra = modListModel.mods[i].dir;
  }
-@@ -235,6 +324,415 @@ bool CMenuModListModel::Sort(int column, bool ascend)
+@@ -235,6 +346,532 @@ bool CMenuModListModel::Sort(int column, bool ascend)
  	return false;
  }
  
@@ -846,6 +867,8 @@ index 5237a13..f69a382 100644
 +{
 +	const bool have = UI_H9Mods_Have();
 +
++	if( shown == TAB_BROWSE && which != TAB_BROWSE && web > WEB_CLOSED )
++		EngFuncs::ClientCmd( true, "h9_browse close\n" );
 +	shown = which;
 +	for( int i = 0; i < TABS; i++ )
 +	{
@@ -862,6 +885,86 @@ index 5237a13..f69a382 100644
 +	if( which == TAB_INSTALLED )
 +		Mod( "list", false );
 +	else Refresh();
++	if( which == TAB_BROWSE && linked == 0 && web > WEB_CLOSED )
++		EngFuncs::ClientCmd( true, "h9_browse close\n" ); // unlinked meanwhile
++	// the terms were read before: straight to the list
++	if( have && which == TAB_BROWSE && linked == 1 && web == WEB_CLOSED && EngFuncs::GetCvarFloat( "_h9browse_terms" ) > 0 )
++		WebOpen();
++}
++
++void CMenuCustomGame::Hide( void )
++{
++	if( web > WEB_CLOSED )
++		EngFuncs::ClientCmd( true, "h9_browse close\n" );
++	CMenuFramework::Hide();
++}
++
++bool CMenuCustomGame::CPage::KeyDown( int key )
++{
++	const char *what = UI::Key::IsLeftMouse( key ) ? "click" : key == K_MWHEELUP ? "up" : key == K_MWHEELDOWN ? "down" : NULL;
++	char cmd[32];
++
++	if( !what )
++		return false;
++	snprintf( cmd, sizeof( cmd ), "h9_browse %s\n", what );
++	EngFuncs::ClientCmd( true, cmd );
++	return true;
++}
++
++// the page's place, as often as it changes, and what it asks the player for
++void CMenuCustomGame::Web( void )
++{
++	const char *state = EngFuncs::GetCvarString( "_h9browse" ), *what = EngFuncs::GetCvarString( "_h9browse_ask" );
++	const int now = state[0] ? atoi( state ) : -1;
++
++	if( now != web )
++	{
++		at[0] = 0;
++		Refresh();
++	}
++	if( asking && !webask.IsVisible( ))
++		WebNo(); // closed without an answer
++	else if( !asking && what[0] && shown == TAB_BROWSE )
++		WebAsk( what );
++
++	if( web != WEB_LOADING && web != WEB_THERE )
++		return;
++
++	int x = 73, y = 165, w = uiStatic.width - 146, h = 498;
++	char cmd[64];
++
++	UI_ScaleCoords( x, y, w, h );
++	snprintf( cmd, sizeof( cmd ), "h9_browse at %d %d %d %d %d\n", x, y, w, h, shown == TAB_BROWSE && uiStatic.menu.Current() == this );
++	if( strcmp( cmd, at ))
++	{
++		Q_strncpy( at, cmd, sizeof( at ));
++		EngFuncs::ClientCmd( true, cmd );
++	}
++}
++
++// "remove 17": the page names a number, everything else said here is the game's own record of that mod
++void CMenuCustomGame::WebAsk( const char *what )
++{
++	const int id = !strncmp( what, "remove ", 7 ) ? atoi( what + 7 ) : 0;
++
++	EngFuncs::ClientCmd( true, "h9_mod list\n" );
++	list.Load();
++	asking = true;
++	FOR_EACH_VEC( list.mods, i )
++	{
++		const h9mod_t &mod = list.mods[i];
++		char size[32];
++
++		if( !id || mod.id != id || mod.state == 2 )
++			continue;
++		UI_H9Size( mod.bytes, size, sizeof( size ));
++		snprintf( asked, sizeof( asked ), "%s\n\n%s\n\n%s %s. %s", L( "Uninstall this mod?" ), mod.name, L( "This frees" ), size,
++			mod.mounted ? L( "It is in use, so it goes when the game is started again." ) : L( "Its folder is deleted. No copy is kept." ));
++		webask.SetMessage( asked );
++		webask.Show();
++		return;
++	}
++	WebNo();
 +}
 +
 +// one h9_mod command, and what it has changed
@@ -965,7 +1068,10 @@ index 5237a13..f69a382 100644
 +	const bool in = shown == TAB_INSTALLED, there = in && mod && mod->state != 2;
 +	const char *lnk = EngFuncs::GetCvarString( "_h9lnk" );
 +
++	const char *state = EngFuncs::GetCvarString( "_h9browse" );
++
 +	linked = lnk[0] ? lnk[0] == '1' : -1;
++	web = state[0] ? atoi( state ) : -1;
 +	list.SetVisibility( in && list.mods.Count( ));
 +	onoff.SetVisibility( there );
 +	up.SetVisibility( there );
@@ -977,6 +1083,10 @@ index 5237a13..f69a382 100644
 +	alloff.SetVisibility( in );
 +	removeall.SetVisibility( in );
 +	link.SetVisibility( shown == TAB_BROWSE && !linked );
++	page.SetVisibility( shown == TAB_BROWSE && web == WEB_THERE );
++	webopen.SetVisibility( shown == TAB_BROWSE && linked == 1 && ( web == WEB_CLOSED || web == WEB_FAILED || web == WEB_UNLINKED ));
++	webopen.Set( web == WEB_CLOSED ? L( "Show the terms" ) : L( "Try again" ), L( "Opens havoc9.org's mods page here" ));
++	website.SetVisibility( shown == TAB_BROWSE && linked && ( web == WEB_FAILED || web < 0 ));
 +
 +	if( there )
 +	{
@@ -1057,6 +1167,11 @@ index 5237a13..f69a382 100644
 +	}
 +	footEnd = x;
 +	link.Place( Q_max( 96, W / 2 - 330 ), 526 );
++	webopen.Place( Q_max( 96, W / 2 - 330 ), 526 );
++	website.Place( Q_max( 96, W / 2 - 330 ) + ( webopen.IsVisible() ? webopen.size.w + 6 : 0 ), 526 );
++	page.SetRect( 73, 165, W - 146, 498 );
++	page.CalcPosition();
++	page.CalcSizes();
 +}
 +
 +void CMenuCustomGame::Think( void )
@@ -1065,7 +1180,9 @@ index 5237a13..f69a382 100644
 +
 +	// the account was linked or unlinked while the page is open
 +	if( shown == TAB_BROWSE && linked != ( lnk[0] ? lnk[0] == '1' : -1 ))
-+		Refresh();
++		OpenTab( TAB_BROWSE );
++	if( UI_H9Mods_Have( ))
++		Web();
 +	CMenuFramework::Think();
 +}
 +
@@ -1089,11 +1206,32 @@ index 5237a13..f69a382 100644
 +	{
 +		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
 +
-+		UI_H9Text( x, 300, wide, L( "The list is not open yet." ), uiPromptFocusColor, 34 );
++		if( web == WEB_THERE )
++			return; // the page itself
++		if( web == WEB_LOADING )
++		{
++			UI_H9Text( x, 300, wide, L( "Opening havoc9.org's mods page..." ), uiPromptFocusColor, 34 );
++			return;
++		}
++		if( linked && web != WEB_NOTYET )
++		{
++			const char *why = EngFuncs::GetCvarString( "_h9browse_text" );
++
++			UI_H9Text( x, 300, wide, web == WEB_FAILED ? L( "The mods page cannot be shown." ) : web == WEB_UNLINKED ? L( "havoc9.org does not know this game's link." ) :
++				web < 0 ? L( "The mods page opens in your web browser." ) : L( "First the terms." ), uiPromptFocusColor, 34 );
++			UI_H9TextBox( x, 352, wide, 66, web == WEB_FAILED ? why : web == WEB_UNLINKED ? L( "It may have been ended on your account page. Link your game again from the main menu, then come back." ) :
++				web < 0 ? L( "Installing from there needs HAVOC 9 for Windows. Mods you already have are under Installed." ) :
++				L( "Maps, models, sounds and textures made by players, with a picture of each. havoc9.org shows you its terms for them once; say Yes there to see the list." ),
++				uiInputTextColor, 22 );
++			if( web == WEB_CLOSED )
++				UI_H9TextBox( x, 430, wide, 66, L( "Staff look at each one before it appears. HAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ), uiInputTextColor, 22 );
++			return;
++		}
++		UI_H9Text( x, 300, wide, web == WEB_NOTYET || web < 0 ? L( "The list is not open yet." ) : L( "The list needs your account." ), uiPromptFocusColor, 34 );
 +		UI_H9TextBox( x, 352, wide, 44, L( "Here you will find maps, models, sounds and textures made by players, with a picture of each." ), uiInputTextColor, 22 );
 +		UI_H9TextBox( x, 408, wide, 66, L( "Staff look at each one before it appears. HAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ),
 +			uiInputTextColor, 22 );
-+		UI_H9TextBox( x, 470, wide, 44, !linked ? L( "When it opens, it needs a game that is linked to your havoc9.org account. You can link it now." ) :
++		UI_H9TextBox( x, 470, wide, 44, !linked ? L( "It needs a game that is linked to your havoc9.org account. You can link it now." ) :
 +			L( "Mods you already have are under Installed." ), uiColorHelp, 20 );
 +		return;
 +	}
@@ -1178,7 +1316,7 @@ index 5237a13..f69a382 100644
  /*
  =================
  UI_CustomGame_Init
-@@ -243,15 +741,35 @@ UI_CustomGame_Init
+@@ -243,15 +880,38 @@ UI_CustomGame_Init
  void CMenuCustomGame::_Init( void )
  {
  	banner.SetPicture( ART_BANNER );
@@ -1188,10 +1326,14 @@ index 5237a13..f69a382 100644
  	msgBox.SetMessage( L( "GameUI_ForceGameRestart" ) );
  	msgBox.onPositive = MenuCb( &CMenuCustomGame::ChangeGame );
  	msgBox.Link( this );
+-
 +	ask.Link( this );
++	webask.Link( this );
++	webask.onPositive = VoidCb( &CMenuCustomGame::WebYes );
++	webask.onNegative = VoidCb( &CMenuCustomGame::WebNo );
 +	uninstallAll.Link( this );
 +	uninstallAll.onPositive = VoidCb( &CMenuCustomGame::RemoveAll );
- 
++
 +	AddItem( panel );
  	AddItem( banner );
 -	load = AddButton( L( "Activate" ), nullptr, PC_ACTIVATE, VoidCb( &CMenuCustomGame::ShowDialog ) );
@@ -1217,7 +1359,7 @@ index 5237a13..f69a382 100644
  
  	modList.onChanged = VoidCb( &CMenuCustomGame::UpdateExtras );
  	modList.SetupColumn( 0, L( "GameUI_Type" ), 0.20f );
-@@ -260,10 +778,52 @@ void CMenuCustomGame::_Init( void )
+@@ -260,10 +920,59 @@ void CMenuCustomGame::_Init( void )
  	modList.SetupColumn( 3, L( "Size" ), 0.15f );
  	modList.SetModel( &modListModel );
  	modList.bAllowSorting = true;
@@ -1248,6 +1390,13 @@ index 5237a13..f69a382 100644
 +	link.Set( L( "Link your Account" ), L( "Link this game to your havoc9.org account" ));
 +	link.onReleased = UI_H9Link_Open;
 +	AddItem( link );
++	webopen.Set( L( "Show the terms" ), NULL );
++	webopen.onReleased = VoidCb( &CMenuCustomGame::WebOpen );
++	website.Set( L( "Open it in the web browser" ), L( "https://havoc9.org/mods/" ));
++	website.onReleased = VoidCb( &CMenuCustomGame::WebSite );
++	AddItem( webopen );
++	AddItem( website );
++	AddItem( page );
 +
 +	done.Set( L( "Done" ), NULL, 'd' );
 +	done.onReleased = VoidCb( &CMenuCustomGame::Hide );
@@ -1272,7 +1421,7 @@ index 5237a13..f69a382 100644
  	for( int i = 0; i < modListModel.GetRows(); i++ )
  	{
  		if( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) )
-@@ -276,4 +836,12 @@ void CMenuCustomGame::_Init( void )
+@@ -276,4 +985,12 @@ void CMenuCustomGame::_Init( void )
  	}
  }
  

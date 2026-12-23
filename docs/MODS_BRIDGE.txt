@@ -262,6 +262,8 @@ Without a linked account nothing is updated; what is installed goes on working.
 
 8. State of the work
 --------------------
-2026-12-22: written, nothing built. The first step builds the folders, Installed, the removal
-routine and the window for Browse; fetching, checking signatures and this bridge follow it.
-Until the page exists the game says that the list is not open yet.
+2026-12-22. Built on the game's side (branch browse-content), tested without a page and without a start of the game:
+the folders, Installed, the one removal routine, clear_mods, terms_seen.ini, the window for Browse with the ticket, and
+the messages hello, on, off, remove and terms. "install" and "update" answer "failed" with a text that this version
+cannot fetch mods yet. Not built: fetching and checking (4., 5.), the taken-down list (6.), updates by themselves.
+/api/mods/ticket answering 404 or 503 is "The list is not open yet" in the game.
