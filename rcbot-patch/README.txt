@@ -1658,6 +1658,20 @@ Tested: rcbot-patch\test\test_bot_sight.cpp, 3709 checks, 0 failed (built as a l
 Not tried in a game when it was written. 0: as before.
 
 ===============================================================================
+CHANGE 53: STRATEGY -- A SIDE THAT IS OUT IS LEFT ALONE (rcbot-ts-out.patch)
+===============================================================================
+
+    objplan::g_out, setOut, isOut, roleValid, the attacks of planStrategy (bot_objective.h); StratOn (bot.cpp)
+
+With three or four sides a side with nobody on it is out: ts_strategy does not count it for the win. The bots without an order went for its command
+truck and barracks all the same when those were the nearest. Now they go for those of the sides that still have people. What of an empty side's keeps
+a zone shut is still cleared, and its zones are taken as before. Who is there is counted once a second. With two sides nothing changes.
+Not known here: a side out of tickets with nobody alive (st_respawn_mode tickets); the AI commander knows it (st_ai_foes).
+The zone fields of 2.5.1 of docs\BOT_OBJECTIVES.txt are written by st_zones since cad976c2; CHANGE 48 reads them as they are.
+Tested: rcbot-patch\test\test_bot_objective.cpp, 332 checks, 0 failed (built as a library and called from python: no program is started); bot.cpp
+compiles. The rcbot_mm.dll is not built with it yet. Not tried in a game.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1708,12 +1722,13 @@ REBUILDING
     git apply rcbot-ts-rocketson.patch
     git apply rcbot-ts-cover.patch
     git apply rcbot-ts-sight.patch
+    git apply rcbot-ts-out.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-four together give, file for file, the source in src\;
+In this order. The forty-five together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-four applied to the working
+apply those to the working tree, without --index (all forty-five applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
 the build of all forty-four, CHANGE 52 included.
 

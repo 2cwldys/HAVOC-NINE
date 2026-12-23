@@ -609,6 +609,24 @@ namespace
 
 			// how many sides fight (CHANGE 48): 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2)
 			objplan::setSides(g_Strat.bOn ? static_cast<int>(CVAR_GET_FLOAT("st_sides_play")) : 2);
+
+			// three or four sides: those with nobody on them are out, nothing of theirs is attacked (CHANGE 53)
+			if (objplan::g_sides > 2)
+			{
+				int iHere = 0;
+
+				for (int i = 1; i <= gpGlobals->maxClients; i++)
+				{
+					const edict_t* pPlayer = INDEXENT(i);
+
+					if (pPlayer != nullptr && !pPlayer->free && (pPlayer->v.flags & FL_CLIENT) && pPlayer->v.netname != 0)
+						iHere |= objplan::sideBit(pPlayer->v.team);
+				}
+
+				objplan::setOut(objplan::sideBits() & ~iHere);
+			}
+			else
+				objplan::setOut(0);
 		}
 
 		return g_Strat.bOn;

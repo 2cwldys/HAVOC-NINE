@@ -949,6 +949,22 @@ static void sideCases()
 		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 0);
 	}
 
+	{   // a side with nobody on it is out (CHANGE 53): the nearer truck and barracks are left, but what bars a zone is not
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 2, BK_TRUCK, BS_DONE, 4000, 0), building(101, 4, BK_TRUCK, BS_DONE, 1500, 0),
+			building(102, 4, BK_BARRACKS, BS_DONE, 1500, 200), building(103, 4, BK_BARRACKS, BS_DONE, 1500, 400) };
+		objs[4].zblock = 1;
+		setOut(8);
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10, 20, 30, 40, 50 }), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 3);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 0 && countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 102) == 0);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 103) >= 1);
+		CHECK(!roleValid(&objs[2], R_ATTACK, 1, 1) && roleValid(&objs[1], R_ATTACK, 1, 1) && roleValid(&objs[4], R_ATTACK, 1, 1));
+		setSides(2);
+		setOut(3);
+		CHECK(g_out == 0 && !isOut(1) && !isOut(2));   // never with two sides
+		setSides(4);
+	}
+
 	{   // what keeps side 3 out of a zone is attacked by side 3
 		std::vector<Obj> objs = { szone(1, 3, 0, 0), building(100, 2, BK_ARMORY, BS_DONE, 900, 0), building(101, 2, BK_LAB, BS_DONE, 900, 300) };
 		objs[1].zblock = 4;
