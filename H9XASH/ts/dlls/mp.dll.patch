@@ -1825,3 +1825,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Sides 1 and 2 as before. One start with two sides and one with four, no crash; the gun itself was not tried in a game.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
    mp.dll SHA256 09B216DF4C1C7BAF6D6A06B023AFFD1CD27519B2FAA390E5490DE28E0F481ECE, client.dll SHA256 F2CB6FBDAE9A4F103348287923EF63F9DD355802A082FCB2C94030EEEB4BDD2C.
+166 (2026-12-22; 74ca25f9; branch strategy-mode; built from f9ae743f; with client.dll item 372; dlls/h9_sentside.h, client.cpp)
+   Side 3 or 4 of a thing with a model of models/h9/strategy goes to the clients in its colormap (AddToFullPack), so that the yellow and green side's
+   vehicles and buildings are painted. delta.lst is unchanged; with two sides and for all else what is sent is as before.
+   Two starts in a test folder before it went in, two and four sides: see the commit.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
+   mp.dll SHA256 333B65810A26C71442C44DDF0BFD42FBE6A700412158460EF31024E525D1E6AE, client.dll SHA256 3981DDF8E827CF1A303B035CEEEC20502DD0FCFCD4AD296DA71F3AE44499F004.

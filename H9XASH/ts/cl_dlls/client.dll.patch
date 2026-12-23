@@ -3438,3 +3438,9 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    One start with two sides and one with four, no crash; three and four sides are off by default (st_sides 2).
    DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
    09B216DF4C1C7BAF6D6A06B023AFFD1CD27519B2FAA390E5490DE28E0F481ECE, client.dll SHA256 F2CB6FBDAE9A4F103348287923EF63F9DD355802A082FCB2C94030EEEB4BDD2C.
+372. Strategy: the yellow and green side's vehicles and buildings are painted (2026-12-22; 74ca25f9; with mp.dll change 166; branch strategy-mode; built from f9ae743f)
+   h9_teampaint.cpp reads sides 3 and 4 from what the server sends now, and paints every whole building and vehicle of the map ahead as the match's
+   sides become known, a texture a frame, so that none is seen tan first. With an old mp.dll they stay tan.
+   Two starts in a test folder before it went in, two and four sides: see the commit.
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   333B65810A26C71442C44DDF0BFD42FBE6A700412158460EF31024E525D1E6AE, client.dll SHA256 3981DDF8E827CF1A303B035CEEEC20502DD0FCFCD4AD296DA71F3AE44499F004.
