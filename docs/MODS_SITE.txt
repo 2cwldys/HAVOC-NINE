@@ -2,7 +2,7 @@ HAVOC 9 mods: the site's side (havoc9.org/mods/ and h9web's module "mods")
 ==========================================================================
 
 How the page and the game talk to each other is docs\MODS_BRIDGE.txt. This file is for whoever runs the site, checks mods or changes the
-code. State: built and tested offline, CLOSED, not deployed, not tried in a game.
+code. What an author has to do: docs\MODS_PUBLISHING.txt. State: on havoc9.org since 23 Dec 2026, CLOSED (admins only); not tried in a game.
 
 
 1. What it is
@@ -27,7 +27,7 @@ The site part "mods" (docs\H9WEB_ADMIN.txt, admin panel, Site tab, or "site": { 
 opens it. Closed, admins see everything; the taken-down list stays readable, and authors can still hide and take down their own mods.
 The module itself is loaded when "mods" is in config.json's "modules" (config.example.json has it; an installed config.json is never changed
 by an update, so it is added by hand).
-The site's menus have no link to the page yet. It is added when the page is opened.
+The top menu of every page has "Mods", right of Servers. While it is closed a visitor reads "The mods page is not open yet."
 
 
 3. The keys, once
@@ -112,7 +112,6 @@ game keeps the number of the version its account said yes to in terms_seen.ini; 
   2. The keys (3.: "Set up approvals" on the page, then APPROVAL_KEY in the game's updater), "mods" in config.json's modules, the Caddyfile with the 8 MB limit for /api/mods/* (vps\windows\Caddyfile.template).
   3. A backup of the database is made by the first start by itself (h9web\README.txt, section 13).
   4. The privacy page: its date, and how long closed reports and takedown requests are kept.
-  5. A link to the page in the site's menus, with a new ?v= in every page.
 
 What to know: to look at a release, this server fetches from the author's host. That host sees the server's own address (the site is otherwise
 behind Cloudflare). store.js goes to public https addresses only, follows no redirects, and takes no more than it asked for.

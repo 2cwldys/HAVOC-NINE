@@ -35,8 +35,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 
-# Files of docs\ that are no page: copies, examples and data
-SKIP = re.compile(r'(\.orig|\.bak|\.csv|_example)$|^make_wiki\.py$', re.I)
+# Files of docs\ that are no page: copies, examples and data, and MODS_SITE (for whoever runs havoc9.org)
+SKIP = re.compile(r'(\.orig|\.bak|\.csv|_example)$|^make_wiki\.py$|^MODS_SITE\.txt$', re.I)
 # The repository's own docs that become pages too
 ROOT_PAGES = ['README.txt', 'CVARS.md']
 # Folders of docs\ whose docs become pages too, named after their files (docs\strategy\STRATEGY_OVERVIEW.txt is the page STRATEGY_OVERVIEW),
@@ -54,7 +54,7 @@ TOPICS = [
     ('Online, havoc9.org and hosting', r'^(H9_PRESENCE|RICH_PRESENCE|H9_COMMUNITIES|H9_COMPETITIVE|H9_MOTD|HTTP_SERVER_MOTD|H9WEB_.*|'
                                        r'WEBSITE|NETWORKING|P2P_.*|NODEMOD_.*|PRIVACY_NOTES|HAVOC9_SETUP|DEPLOY_.*|DOCKER)$'),
     ('Maps, models and content', r'^(MAP_ENTITIES|MODEL_GENERATOR|CHARACTER_FROM_PICTURES|ADDING_A_WEAPON|LOADING_PICTURES|AMX_PRESETS|AUDIO_FORMAT_NOTES|'
-                                 r'FFMPEG_ADDITIONS|FLOATED_PRECACHES|XASH_MAPPING_LIMITATIONS|HD_TEXTURES|H9_UPSCALE|SMAK_.*)$'),
+                                 r'MODS_.*|FFMPEG_ADDITIONS|FLOATED_PRECACHES|XASH_MAPPING_LIMITATIONS|HD_TEXTURES|H9_UPSCALE|SMAK_.*)$'),
     ('Building, releases and tools', r'^(README|BUILDING|TOOLS|LINUX_.*|GIT_LFS|ADD_AN_.*|PATCH_.*|AGENT_.*|TESTFLOW|STATUS_CHECK|'
                                      r'H9_RELEASE|SHIP_A_VERSION|RELEASE_NOTES|ENGINE_DIFFERENTIALS)$'),
 ]

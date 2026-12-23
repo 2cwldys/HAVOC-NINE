@@ -1,0 +1,112 @@
+PUBLISHING A MOD -- how to put your maps, models and sounds into Browse Content
+===============================================================================
+
+For authors. Needs HAVOC 9 1.75, which is not out yet, and the mods page (https://havoc9.org/mods/), which is not open to everybody yet.
+
+
+1. The deal in short
+--------------------
+  * havoc9.org lists your mod: its texts, its pictures, and the signed list of its files. The files stay on YOUR web space.
+  * You need DeltaPatcher, free, on your own PC: https://github.com/2cwldys/deltapatcher. The app or the command line, one is enough.
+  * Your web space needs nothing: no DeltaPatcher, no program, no database. It only has to hand out files over https.
+  * Players need neither DeltaPatcher nor its command line. The game does it by itself, with no window opening.
+  * When a player presses Install, the game asks them, downloads the files from your address, checks each one against your signed list
+    and puts them into ts_mods, never over the game's own files. Later releases download only what changed.
+
+
+2. What may be in it
+--------------------
+  maps\                             .bsp .txt      no folders inside; not the name of a map the game has
+  models\                           .mdl
+  sound\                            .wav .mp3 .ogg
+  sprites\                          .spr
+  materials\  gfx\env\  gfx\h9maps\  .tga .png .bmp      no .jpg: the game does not read it
+  media\                            .mp3 .ogg
+  beside the folders                .wad           not the name of one of the game's
+
+Not allowed: programs (.dll, .exe, .so), server plugins (.amxx, .sma), config files (.cfg, .rc), archives (.zip, .pak, .pk3) and
+maps\mapcycle.txt. One such file and the whole mod is refused.
+
+A path has at most 63 characters: letters, digits, spaces and _ - . + ( ) ! ' & , only. At most 20000 files, and a manifest.json of at most
+2 MB. Everything in it must be yours to share, or shared with its maker's permission; name everybody under "Who made what".
+
+Try it first: put the folder in H9XASH\ts_mods\local\<name>\, so that a map is ts_mods\local\<name>\maps\<map>.bsp, and start the game.
+
+
+3. Make the release
+-------------------
+With the app: Release, choose the folder that has maps, models and so on in it, give it a name and a version, turn on "Sign each release"
+(New signing key, the first time), send it to a folder on your PC, press Release.
+
+With the command line (deltapatcher-cli on Windows; shown here as deltapatcher):
+
+  deltapatcher sign keygen
+  deltapatcher publish .\my-mod .\store --name "Night Market" --version 1.0 --sign
+
+Either way you get a folder, the store:
+
+  store\manifest.json       the list of files with their SHA-256
+  store\blobs\...           the files themselves, each named by its SHA-256
+  store\sigs\...            your signature of the list
+  store\.htaccess           settings for Apache servers; others ignore it
+
+SIGNING IS NEEDED. The signature is how players' games know that a release comes from you. Keep a copy of the key file and its passphrase
+(Windows: %APPDATA%\DeltaPatcher\signing-key.pem) somewhere safe and give it to nobody. Without it you cannot update the mod until a person at
+HAVOC 9 has looked at a new key. The name you set in DeltaPatcher stays the same for every release of the mod; the title in the list may change.
+
+
+4. Put it on your web space
+---------------------------
+Upload what is in the store folder as it is, for example to https://mods.example.net/night-market/. Upload blobs and sigs first and
+manifest.json last, so that nobody gets half a release. With a server of your own that you reach over SSH, DeltaPatcher uploads it itself, in
+that order.
+
+What the web space must do:
+  * https with a valid certificate, on the usual port (443), at a public address. Not a home computer behind a router without one.
+  * Answer at that very address. Links that send the visitor on (redirects) are refused; so share links of Google Drive, Dropbox or
+    MediaFire, and the files of a GitHub release, do not work.
+  * Hand the files out unchanged. If it compresses answers that did not ask for it, turn that off for this folder.
+  * No sign-in, no "are you a robot" page in front of the files.
+A plain web host, a VPS with any web server, or a storage bucket with a public https address does. Look at its limits for the size of a file and
+for traffic: every player downloads from you.
+
+A test: https://<your address>/manifest.json must open in a browser from another computer. "Look at it" on the mods page (5.) tests the rest.
+
+
+5. Send it in
+-------------
+  1. Sign in on havoc9.org, open Mods, say yes to the terms once.
+  2. Add a mod: type the address of the store folder and press "Look at it". The site reads the manifest, the signature and the start of the
+     files, and says in words what is wrong, if anything is.
+  3. Fill in name, type, a sentence, description, credits, the game version it is made for, and one to five pictures (JPG or PNG). The pictures
+     are kept on havoc9.org.
+  4. Send in. A person looks at your FIRST release and at your key. Then it is in the list.
+
+
+6. Updates
+----------
+  An update      change the folder, release it with a new version text, upload to the same address, then My mods, the mod, "New release".
+  A quiet patch  the same, with the version text unchanged.
+  Going back     release the older folder again.
+Signed with the same key and under the same name, it goes out without waiting for a person, once the automatic checks pass. Players get
+it by itself or are asked, as they have set it.
+
+Leave the files on your web space as long as the mod is in the list. If you move, put the store at the new address first, then change the
+address under Edit.
+
+
+7. Hide it or take it down
+--------------------------
+On the mod's page, any time, without asking us:
+  Hide        nobody new can get it; who has it keeps it. You can show it again.
+  Take down   it leaves the list, and every game deletes it the next time it is online.
+An admin can do both too. What an admin hid or took down, only an admin brings back.
+
+
+8. Good to know
+---------------
+  * Your web space sees the internet address of who downloads, as with any download. The game tells players so.
+  * The browser game and the dedicated server have no mods, so nobody gets a mod's files there.
+  * What we check by machine is names, types, sizes and signatures. Players install at their own risk, and the page says so.
+  * More on DeltaPatcher: https://github.com/2cwldys/deltapatcher/wiki. What players see: MODS_INSTALLING.txt.
+    How the page and the game talk to each other: MODS_BRIDGE.txt.
