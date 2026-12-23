@@ -5757,6 +5757,41 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  big the patch is ("14 files, 23.1 MB"), or
                                  what differs ("2 missing, 1 changed"). Set
                                  by the engine, read-only
+ h9_mod [list]                   the mods in ts_mods, in their order (the
+                                 menu's Browse Content, Installed)
+ h9_mod on|off|up|down|auto|ask|back|remove <mod>
+                                 a mod is its number on havoc9.org, or
+                                 local/<folder> for one put in by hand. on
+                                 and off, its place (what is higher wins),
+                                 updates automatic or ask first, back to the
+                                 version before, uninstall (not one put in by
+                                 hand). It counts from the next start
+ h9_mod alloff                   turn all mods off; none is deleted
+ h9_mod removeall [local]        uninstall all from havoc9.org; with local
+                                 those put in by hand too. The menu asks
+                                 first, the console does not
+ h9_mod restart                  start the game again, with the mods as they
+                                 stand now
+ h9_modget get <mod> <release>   fetch a mod from havoc9.org's list; the menu
+                                 asks before anything is downloaded
+ h9_modget yes|no|stop|seen      the answer to that question, stop a
+                                 download (the next try goes on from there),
+                                 and the menu has shown why one failed
+ h9_browse open|close|yes|no     havoc9.org's mods page in Browse Content; the
+                                 menu runs it, and h9_browse at, click, up
+                                 and down for the page's place and the mouse
+ -nomods                         on the game's command line: start once
+                                 without any mod
+ _h9mods_note, _h9mods_wait, _h9mods_told, _h9mods_news, _h9modget,
+ _h9browse, _h9browse_text, _h9browse_ask, _h9browse_terms
+                                 how the mods stand, for the menu: set by the
+                                 engine, read-only
+ ui_menu_logo 0|1                the helmet and the name in the main menu (1,
+                                 saved; Video options)
+ ui_menu_smoke 0|1               the smoke in the main menu (1, saved; Video
+                                 options)
+ ui_menu_smoke_strength 0-4      how strong it is (1, saved): 0.5 half as
+                                 strong, 2 twice
  listmasters                     the server lists the Internet tab asks
                                  (docs\NETWORKING.txt)
  h9_autoconfig 0|1               on a server running H9XASH: run the map's

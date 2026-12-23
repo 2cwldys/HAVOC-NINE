@@ -137,6 +137,10 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9_disconnected` | `1` | H9: 1 while the client has no server, no join and no map loading (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9_drop` | (empty) | H9: why the last join or game ended (set by the engine) | `engine-h9-joinscreen.patch` |
 | `_h9_logout_wait` | `0` | H9: seconds this server counts down before a disconnect leaves it (set by the server, ARP_H9Logout) | `engine-h9-logout.patch` |
+| `_h9browse` | `0` | H9: the mods page in Browse Content: 0 closed, 1 loading, 2 there, 3 failed, 4 not open yet, 5 not linked (set by the engine, cl_h9browse.c) | `engine-h9-mods.patch` |
+| `_h9browse_ask` | (empty) | H9: what the mods page asks the player for: remove &lt;number&gt;; h9_browse yes or no answers (set by the engine) | `engine-h9-mods.patch` |
+| `_h9browse_terms` | `0` | H9: the version of the mods pages' terms this game's account has agreed to, terms_seen.ini (set by the engine) | `engine-h9-mods.patch` |
+| `_h9browse_text` | (empty) | H9: why the mods page cannot be shown (set by the engine) | `engine-h9-mods.patch` |
 | `_h9idl` | `0` | H9: 1 in a game that answers its own listen server's h9_idlisten (set by the engine, cl_h9listen.c) | `engine-h9-listen.patch` |
 | `_h9idv` | `0` | H9: 1 while this game can answer the presence ID proof (set by the engine, cl_idproof.c) | `engine-h9-idproof.patch` |
 | `_h9join` | `0` | H9: 1 while the join screen is up (set by the engine) | `engine-h9-joinscreen.patch` |
@@ -157,6 +161,11 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `_h9link_site` | `havoc9.org` | H9: the site h9_link's code comes from, as the player reads it (set by the engine) | `engine-h9-link.patch` |
 | `_h9link_text` | (empty) | H9: where h9_link stands, in words (set by the engine) | `engine-h9-link.patch` |
 | `_h9lnk` | `0` | H9: 1 while this game is linked to a havoc9.org account (set by the engine, cl_h9link.c) | `engine-h9-link.patch` |
+| `_h9modget` | (empty) | H9: the mod that is being fetched, for the menu: step, mod, release, percent, older, size, bytes to fetch, name, version, the version here, host, text (set by the engine, cl_h9modget.c) | `engine-h9-mods.patch` |
+| `_h9mods_news` | `0` | H9: goes up when the mods have changed without the menu, for the menu | `engine-h9-mods.patch` |
+| `_h9mods_note` | (empty) | H9: why the mods are left out in this game, for the menu | `engine-h9-mods.patch` |
+| `_h9mods_told` | (empty) | H9: which mod was removed and why, for the menu | `engine-h9-mods.patch` |
+| `_h9mods_wait` | `0` | H9: how many changes to the mods wait for the next start, for the menu | `engine-h9-mods.patch` |
 | `_h9p2p_host` | `0` | H9: this game's relay session: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c) | `engine-h9-ships.patch` |
 | `_h9p2p_join` | `0` | H9: the relay to the game this player joined: 0 none, 1 no answer yet, 2 up, 3 lost (set by the engine, net_h9p2p.c) | `engine-h9-ships.patch` |
 | `_h9rel` | (empty) | H9: the release of this game, sent to every server (h9_release.txt) | `engine-h9-presence.patch` |
