@@ -1249,7 +1249,8 @@ guesses.
   is thrown, the body stays whole, there is blood and a thud; the vehicle loses a little speed and, at 250 or more, a point of hull,
   never below half. An ENEMY SENTRY in the way (st_sentry_crush 1; not tried in a game) is destroyed and the vehicle goes on: from 20 t (the
   tank) at more than 100 a second for 5% of its speed; a truck, an APC, an artillery piece at more than 200 for 35% of it and 2% of the
-  hull; slower, it stops them. A buggy never gets through: over 200 both are hurt (the buggy 8% of its hull), never below half. The kill is
+  hull; slower, it stops them. A tank (20 t and up) also flattens an ENEMY SANDBAG LINE (st_sandbag_crush 1; mp.dll change 167; tested without
+  a game) at more than 100 a second for 5% of its speed; every other vehicle is stopped by it. A buggy never gets through: over 200 both are hurt (the buggy 8% of its hull), never below half. The kill is
   the driver's. A vehicle's own side's sentries, towers, buildings and barricades stop it as before. The driver's client goes through as
   the server does: the server marks the sentries his vehicle may run over in their startpos. Friendly fire follows mp_friendlyfire, as for players, whatever of the side fires: a player, an msscript soldier, another
   vehicle, an AI gunner's MG or shell. With it 0 (the default) a side's own fire does nothing to its vehicles, and an AI gunner's shot
@@ -3986,6 +3987,8 @@ countdown.
   st_sentry_respawn_restock    1      1: a spawn gives the kits back; 0: only an Armory does          live
   st_sentry_hp                 400    a sentry's full health (a new kit's)                            live
   st_sentry_resist             0.5    share of every hit its armour turns aside (at most 0.95)        live
+  st_sandbag_crush             1      1: tanks run over the other side's sandbag lines (8.10.1); 0: they  live
+                                      stop them
   st_sentry_crush              1      1: vehicles run over the other side's sentries (8.10.1); 0: they   live
                                       stop every vehicle
   st_sentry_range              1200   how far it sees and shoots                                      live

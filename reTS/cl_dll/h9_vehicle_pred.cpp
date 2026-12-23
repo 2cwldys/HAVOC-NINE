@@ -78,10 +78,10 @@ bool FootprintOf(const physent_t* pe, float foot[3])
 	if (pe->player || pe->solid == SOLID_NOT || strncmp(pe->name, "models/h9/strategy/st_", 22) != 0)
 		return false;
 	cl_entity_t* e = gEngfuncs.GetEntityByIndex(pe->info);
-	if (!e || !(e->curstate.startpos[0] > 0 && e->curstate.startpos[1] > 0 && e->curstate.startpos[2] > 0))
+	if (!e || !(e->curstate.startpos[0] > 0 && e->curstate.startpos[1] > 0 && e->curstate.startpos[2] != 0))
 		return false;
 	for (int i = 0; i < 3; i++)
-		foot[i] = e->curstate.startpos[i];
+		foot[i] = fabsf(e->curstate.startpos[i]); // (the height below 0: MarkedBags)
 	return true;
 }
 
@@ -92,6 +92,15 @@ bool MarkedSentry(const physent_t* pe)
 		return false;
 	cl_entity_t* e = gEngfuncs.GetEntityByIndex(pe->info);
 	return e && e->curstate.startpos[0] < SENTRY_MARK * 0.5f && e->curstate.startpos[1] < SENTRY_MARK * 0.5f && e->curstate.startpos[2] < SENTRY_MARK * 0.5f;
+}
+// An enemy sandbag line his tank runs over (h9_vehicle_move.h FootprintMarked)
+bool MarkedBags(const physent_t* pe, float foot[3])
+{
+	if (!FootprintOf(pe, foot))
+		return false;
+	const cl_entity_t* e = gEngfuncs.GetEntityByIndex(pe->info);
+	const float raw[3] = {e->curstate.startpos[0], e->curstate.startpos[1], e->curstate.startpos[2]};
+	return FootprintMarked(raw);
 }
 int s_passed[8]; // the sentries this step goes through (PmWorld::PassSentry), as physents' info
 int s_nPassed = 0;
@@ -151,6 +160,14 @@ struct PmWorld : World
 		for (int i = 0; pm && i < pm->numphysent && n < max; i++)
 		{
 			const physent_t* pe = &pm->physents[i];
+			float foot[3];
+			if (fabsf(pe->origin[0] - at.x) <= reach + 160 && fabsf(pe->origin[1] - at.y) <= reach + 160 && fabsf(pe->origin[2] - at.z) <= 256 && MarkedBags(pe, foot))
+			{
+				const float angles[3] = {pe->angles[0], pe->angles[1], pe->angles[2]};
+				if (BuildingOther(Make(pe->origin[0], pe->origin[1], pe->origin[2]), angles, foot, pe->info, out[n]))
+					out[n++].bags = true;
+				continue;
+			}
 			if (fabsf(pe->origin[0] - at.x) > reach + 32 || fabsf(pe->origin[1] - at.y) > reach + 32 || fabsf(pe->origin[2] - at.z) > 256 || !MarkedSentry(pe))
 				continue;
 			SentryOther(Make(pe->origin[0], pe->origin[1], pe->origin[2]), Make(pe->mins[0], pe->mins[1], pe->mins[2]), Make(pe->maxs[0], pe->maxs[1], pe->maxs[2]), pe->info, out[n++]);

@@ -9036,6 +9036,9 @@ st_side4_picture          ""         the same, side 4
  st_vehicle_ff             0          1: vehicles' guns, shells and wheels hurt
                                       their own side too (st_vff.amxx,
                                       docs\STRATEGY.txt 8.13)
+ st_sandbag_crush          1          1: tanks (20 t and up) run over the other
+                                      side's sandbag lines above 100 units a
+                                      second; 0: sandbags stop them
  st_sentry_crush           1          1: vehicles run over the other side's
                                       sentries (a tank above 100 units a second,
                                       a truck, APC or artillery piece above 200;

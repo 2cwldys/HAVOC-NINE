@@ -97,6 +97,7 @@ struct Other
 	int side = 0;              // its team, 0 none
 	bool wreck = false;
 	bool piloted = false;      // the AI at its wheel drives it (the server's word; the client never needs it)
+	bool bags = false;         // an enemy sandbag line a tank runs over (World::Sentries)
 	bool man = false;          // a man on foot (the AI pilot's traffic alone: no step meets one as a hull)
 };
 
@@ -115,7 +116,8 @@ struct World
 	virtual void Push(const Other& o, const V3& by) {}
 	// Whether what a corner's swing met is a man on foot, who is swept aside and stops nothing (the server sweeps him).
 	virtual bool Man(const Trace& tr, const Body& b) { return false; }
-	// The enemy sentries near (as Others; none while st_sentry_crush is 0): SentryRun goes through them or not. PassSentry: until the step's
+	// The enemy sentries near (as Others; none while st_sentry_crush is 0) and the enemy sandbag lines (`bags`; none while st_sandbag_crush is 0;
+	// those are among the Others too): SentryRun goes through them or not. PassSentry: until the step's
 	// end (PassedAll) Line and Box do not meet this one. RunOver: the hull has gone into it at `speed` (the server destroys it). SentryStays:
 	// the client only learns of its end a ping later, so one the hull is in already is gone to it.
 	virtual int Sentries(const V3& at, float reach, Other* out, int max) { return 0; }
@@ -407,6 +409,9 @@ inline void SentryOther(const V3& origin, const V3& mins, const V3& maxs, int en
 }
 // The mark on an entity's startpos by which the server tells a vehicle's crew that it may be run over (a building's footprint is above 0)
 const float SENTRY_MARK = -1.0f;
+// An enemy sandbag line has a footprint in its startpos: the height below 0 is the mark there (mp.dll change 167). A client of before then takes
+// it for no footprint and meets its box, as it does an unknown thing's.
+inline bool FootprintMarked(const float foot[3]) { return foot[0] > 0 && foot[1] > 0 && foot[2] < 0; }
 
 // A set piece low enough to drive over (no higher over the ground the hull stands on than it climbs): it is ground to the four points
 // (Settle), not a wall. A tank was stopped by a slab 24 high, which its tracks take as a kerb (mp.dll change 148).
@@ -760,20 +765,29 @@ struct SentryRun
 	Other o[8];
 	bool in[8];
 	int n = 0;
-	void Begin(const Type& t, World& w, const Body& b, float dt)
+	// near: the Others of the step; a sandbag line gone through is taken out of them
+	void Begin(const Type& t, World& w, const Body& b, float dt, Near& others)
 	{
 		const float move = fabsf(b.mo.speed) * dt;
 		Other near[8];
 		const int found = w.Sentries(b.origin, sqrtf(t.length * t.length + t.width * t.width) * 0.5f + move + 48.0f, near, 8);
-		const bool gives = SentryGives(t.mass, b.mo.speed);
 		const Hull a = HullOf(t, b.origin, b.yaw);
 		for (int i = 0; i < found && i < 8; i++)
 		{
 			V3 out;
-			const bool inside = Depth(a, HullOf(near[i]), out) > 0;
+			const bool gives = near[i].bags ? SandbagGives(t.mass, b.mo.speed) : SentryGives(t.mass, b.mo.speed);
+			const bool inside = Depth(a, HullOf(near[i]), out) > 0 && (!near[i].bags || t.mass >= CRUSH_HEAVY);
 			if (!(gives || (inside && !w.SentryStays())) || Depth(a, HullOf(near[i]), out, move + LEAD + 8) <= 0)
 				continue;
 			w.PassSentry(near[i]);
+			for (int k = 0; near[i].bags && k < others.n; k++)
+				if (others.o[k].ent == near[i].ent)
+				{
+					for (int m = k + 1; m < others.n; m++)
+						others.o[m - 1] = others.o[m];
+					others.n--;
+					break;
+				}
 			o[n] = near[i];
 			in[n++] = inside;
 		}
@@ -805,7 +819,7 @@ inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float t
 	Near list;
 	const Near* near = Gather(t, w, b.origin, fabsf(b.mo.speed) * dt, list);
 	SentryRun run;
-	run.Begin(t, w, b, dt);
+	run.Begin(t, w, b, dt, list);
 	const float speed = b.mo.speed;
 	if (fabsf(turn) > 0.0001f)
 	{

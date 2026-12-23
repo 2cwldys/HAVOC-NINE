@@ -48,6 +48,7 @@ struct Map : World
 	std::vector<Other> others; // other vehicles and wrecks, met hull against hull (the map's traces leave them out, as the server's do)
 	// enemy sentries (mp.dll change 161): 32 x 32 x 52; `dead` a bit each; the client's kind only hears of an end from the server
 	std::vector<V3> sentries;
+	std::vector<Other> bags; // enemy sandbag lines (mp.dll change 167), ent 16 and up: hulls among the Others, `dead` as the sentries
 	unsigned dead = 0, passed = 0;
 	int ran = 0;
 	bool client = false;
@@ -181,6 +182,9 @@ struct Map : World
 		for (const Other& o : others)
 			if (n < max && sqrtf((o.origin.x - at.x) * (o.origin.x - at.x) + (o.origin.y - at.y) * (o.origin.y - at.y)) <= reach + sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth))
 				out[n++] = o;
+		for (const Other& o : bags)
+			if (n < max && !(dead >> o.ent & 1) && Len(Sub(o.origin, at)) <= reach + 160)
+				out[n++] = o;
 		return n;
 	}
 	int Sentries(const V3& at, float reach, Other* out, int max) override
@@ -189,6 +193,9 @@ struct Map : World
 		for (size_t i = 0; i < sentries.size() && n < max; i++)
 			if (!(dead >> i & 1) && Len(Sub(sentries[i], at)) <= reach + 32)
 				SentryOther(sentries[i], Make(-16, -16, 0), Make(16, 16, 52), (int)i, out[n++]);
+		for (const Other& o : bags)
+			if (n < max && !(dead >> o.ent & 1) && Len(Sub(o.origin, at)) <= reach + 160)
+				out[n] = o, out[n++].bags = true;
 		return n;
 	}
 	void PassSentry(const Other& o) override { passed |= 1u << o.ent; }
@@ -1181,6 +1188,64 @@ static void TestSentries()
 		}
 }
 
+static Other BagLine(int k, float x, float y, float yaw)
+{
+	const float angles[3] = {0, yaw, 0}, foot[3] = {64, 18, 44};
+	Other o;
+	BuildingOther(Make(x, y, 0), angles, foot, 16 + k, o);
+	return o;
+}
+// Enemy sandbag lines in the way (mp.dll change 167): a tank's alone, square on, at a slant and by a corner; and no correction for the driver
+static void TestSandbags()
+{
+	const struct { int type; float speed; bool through; } rows[] = {{TYPE_TANK, 110, true}, {TYPE_TANK, 90, false}, {TYPE_TANK, 400, true}, {TYPE_TRUCK, 400, false}, {TYPE_APC, 400, false}, {TYPE_BUGGY, 600, false}};
+	for (const auto& r : rows)
+		for (float yaw : {90.0f, 60.0f, 20.0f})
+			for (float across : {0.0f, 50.0f})
+			{
+				const Type& t = TypeOf(r.type);
+				Map m;
+				m.bags.push_back(BagLine(0, t.length / 2 + 110, across, yaw));
+				Body b;
+				Place(t, m, b, Make(0, 0, 0), 0);
+				b.mo.speed = r.speed;
+				float least = r.speed;
+				for (int i = 0; i < 300 && b.origin.x < t.length + 300; i++)
+				{
+					b.mo.speed = m.ran == 0 && m.struck == 0 ? r.speed : b.mo.speed;
+					DriveStep(t, m, b, InputOf(BTN_FORWARD, true, false), WireTop(TypeTop(t)), 0.01f);
+					if (b.mo.speed < least)
+						least = b.mo.speed;
+					if (!r.through && m.struck)
+						break;
+				}
+				char what[128];
+				snprintf(what, sizeof(what), "%s at %.0f, sandbags at %.0f degrees, %.0f across: %s (ran %d struck %d x %.0f)", t.title, r.speed, yaw, across, r.through ? "goes through" : "is stopped", m.ran, m.struck, b.origin.x);
+				Expect(r.through ? m.ran == 1 && m.struck == 0 && b.origin.x > t.length : m.ran == 0 && m.struck > 0, what);
+				if (r.through)
+					Expect(fabsf(least - r.speed * SentryKeep(t.mass)) < 12, "it costs its share of the speed, once");
+			}
+	for (int wait = 0; wait <= 24; wait += 4)
+	{
+		Link k(TYPE_TANK, wait, wait, Make(-300, 300, 0), 0);
+		for (Map* m : {(Map*)&k.serverMap, &k.clientMap})
+		{
+			m->bags.push_back(BagLine(0, 500, 310, 90));
+			m->bags.push_back(BagLine(1, 1100, 280, 40));
+			m->bags.push_back(BagLine(2, 1500, 300 + TypeOf(TYPE_TANK).width / 2, 75));
+		}
+		k.Seated();
+		const int was = k.pred.Corrections();
+		for (int i = 0; i < 900 && k.server.origin.x < 1900; i++)
+			k.Frame(BTN_FORWARD, Msec(i));
+		for (int i = 0; i < 60; i++)
+			k.Frame(0, 10);
+		char what[128];
+		snprintf(what, sizeof(what), "a tank over sandbags, wait %d: %d run over, %d corrections, at x %.0f", wait, k.serverMap.ran, k.pred.Corrections() - was, k.server.origin.x);
+		Expect(k.serverMap.ran >= 2 && k.pred.Corrections() == was, what);
+	}
+}
+
 static void TestReconcile()
 {
 	// another vehicle rams it: the server's body is shoved, which no client foresees
@@ -1459,6 +1524,7 @@ int main()
 	TestPrediction();
 	TestReconcile();
 	TestSentries();
+	TestSandbags();
 	TestTrack();
 	TestTurret();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);

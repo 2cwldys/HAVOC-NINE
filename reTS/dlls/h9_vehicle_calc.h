@@ -2170,6 +2170,8 @@ inline bool SentryGives(float mass, float speed)
 	speed = fabsf(speed);
 	return mass >= CRUSH_HEAVY ? speed > SENTRY_HEAVY_SPEED : (mass >= SENTRY_MIDDLE && speed > SENTRY_MIDDLE_SPEED);
 }
+// An enemy sandbag line (cvar st_sandbag_crush; mp.dll change 167): a tank's alone, from the same speed and at the same cost
+inline bool SandbagGives(float mass, float speed) { return mass >= CRUSH_HEAVY && fabsf(speed) > SENTRY_HEAVY_SPEED; }
 inline float SentryKeep(float mass) { return mass >= CRUSH_HEAVY ? SENTRY_HEAVY_KEEP : SENTRY_MIDDLE_KEEP; }
 
 // What a ram does to a vehicle, by the closing speed and the OTHER's mass: (closing - RAM_MIN) / 100 x otherMass x 6.

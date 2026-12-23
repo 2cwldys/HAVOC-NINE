@@ -619,6 +619,7 @@ public plugin_init()
 	register_forward(FM_CmdStart, "fw_cmdstart", 0);   // a ghost placed by the mouse (place_start); one check a command otherwise
 
 	RegisterHam(Ham_TakeDamage, "func_breakable", "fw_damage", 0);
+	register_cvar("st_sandbag_crush", "1");   // 1: tanks (20 t and up) run over the other side's sandbag lines (mp.dll reads it, h9_vehicle.cpp RunsOverBags); 0: they stop them
 	if (g_strategy_map)
 	{
 		// the drivable truck takes no damage outside play (2.1), as the buildings: only where reTS has the vehicle class
