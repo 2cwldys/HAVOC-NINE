@@ -852,6 +852,26 @@
    "id": 171,
    "section": "Menus and screen",
    "text": "Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior and HAVOC 9's own team deathmatch maps get a new dark HUD and scoreboard; a setting restores the old look."
+  },
+  {
+   "id": 172,
+   "section": "Menus and screen",
+   "text": "Races, rallies and EntMod maps get the new dark HUD and scoreboard too; EntMod maps have a setting of their own that brings back the old look."
+  },
+  {
+   "id": 173,
+   "section": "Fixes",
+   "text": "Flashlights and lasers on guns now work for everybody on servers with more than 32 players, and you see the light of every other player there."
+  },
+  {
+   "id": 174,
+   "section": "Graphics and sound",
+   "text": "The new renderer now draws up to 32 flashlight cones at once instead of 8, the nearest first; older graphics cards may stay at 8."
+  },
+  {
+   "id": 175,
+   "section": "Maps",
+   "text": "The podium in Ed's Steakhouse in Alexandria stands on a base again instead of floating."
   }
  ],
  "commits": {
@@ -1852,6 +1872,9 @@
   "6ad1178c01": 0,
   "224fd2cde3": 0,
   "ff96cb43e7": 0,
-  "65e595a994": 0
+  "65e595a994": 0,
+  "c80954c54b": 0,
+  "db99fde830": 0,
+  "fa72df40f4": 173
  }
 }

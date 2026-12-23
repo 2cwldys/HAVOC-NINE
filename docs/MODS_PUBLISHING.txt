@@ -2,7 +2,7 @@ PUBLISHING A MOD -- how to put your maps, models and sounds into Browse Content
 ===============================================================================
 
 For authors. A step-by-step guide, from a folder on your PC to a mod that players install in the game. You need a VPS or a web host
-with https. HAVOC 9 1.75 is not out yet, and the mods page (https://havoc9.org/mods/) is not open to everybody yet; you can do
+with https. Players need HAVOC 9 1.75 or newer. The mods page (https://havoc9.org/mods/) is not open to everybody yet; you can do
 steps 1 to 4 today.
 
 
