@@ -1179,6 +1179,9 @@ guesses.
   SMOKE LAUNCHERS, a defence part (0.5 t, 60 credits; not on helicopters or the walker): 2 charges, G in the driver's seat. The
   cloud hides the vehicle from towers and AI guns for 6 seconds and ends a guided missile's hold on it; another charge after 1.5
   seconds. They come back at a depot's or a factory's pad, in about 10 seconds. The crew's HUD counts them.
+  The MG Tower and the Engineer's sentry keep to it too (include\st_smoke.inc, not tried in a game): a vehicle in its smoke is no target of
+  theirs, nor is anybody in the cloud or behind it (210 units about the vehicle). A player at a tower's gun shoots into it as he likes, and a
+  helicopter's flares hide it from no bullet: they only end a missile's hold.
 
 8.10 As built: the vehicle framework (M3, first pass) and the factory, the truck and AI seats (second pass)
   What exists now. The first pass (8.10.1 to 8.10.7) made the vehicles; the second (8.10.9) the Vehicle
@@ -2869,7 +2872,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (h9_ai_sight, docs\WEATHER.txt 5c): in clear air that is farther than any of them looks anyway, in a sandstorm it is not. The Radar Mast
     sees through the storm, but a contact on the radar does not let anybody shoot at what is hidden. Artillery and the laser go by their
     spotter, as before.
-  * A ground vehicle's smoke hides too, for bots and soldiers, while it lasts: what stands in the cloud (210 units about the vehicle) and what
+  * A ground vehicle's smoke hides too, for bots, soldiers, the MG Tower and the sentry, while it lasts: what stands in the cloud (210 units about the vehicle) and what
     is behind it. h9_ai_fog 0 does not change that.
 
 14.6c Units that hang, and a player's own orders (st_units.amxx)

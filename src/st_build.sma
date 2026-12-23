@@ -93,6 +93,7 @@
 #include <st_vff>
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
+#include <st_smoke>
 #include <st_menu>      // the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes
 #include <h9_vgui>
 
@@ -1983,9 +1984,10 @@ bool:tower_may_shoot(s, target, const Float:muzzle[3], Float:at[3])
 			at[k] = (mins[k] + maxs[k]) / 2.0;
 		}
 	}
-	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
+	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at))
+		|| St_SmokeHides(muzzle, at))
 	{
-		return false;
+		return false;   // too far, not made out, or in or behind a vehicle's smoke
 	}
 	engfunc(EngFunc_TraceLine, muzzle, at, DONT_IGNORE_MONSTERS, g_ent[s], 0);
 	new Float:frac;
@@ -2350,7 +2352,8 @@ bool:tower_target_at(s, target, const Float:muzzle[3], Float:at[3])
 		{
 			at[k] = (mins[k] + maxs[k]) / 2.0;
 		}
-		if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
+		if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at))
+			|| St_SmokeHides(muzzle, at))
 		{
 			return false;
 		}

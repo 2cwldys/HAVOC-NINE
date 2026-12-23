@@ -38,6 +38,7 @@
 #include <st_vff>
 #include <st_menu>
 #include <st_side>
+#include <st_smoke>
 
 #define PLUGIN  "ST Sentry"
 #define VERSION "0.1"
@@ -109,9 +110,9 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "st_menu_", 8))
+	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_", 11))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;   // st_vehicles missing: no vehicle's smoke
 	}
 	if (equal(name, "st_", 3))
 	{
@@ -556,6 +557,10 @@ bool:can_shoot(t, id, const Float:muzzle[3])
 	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
 	{
 		return false;
+	}
+	if (St_SmokeHides(muzzle, at))
+	{
+		return false;   // in or behind a vehicle's smoke
 	}
 	engfunc(EngFunc_TraceLine, muzzle, at, 0, g_ent[t], 0);
 	new Float:frac;
