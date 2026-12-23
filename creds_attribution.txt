@@ -19,6 +19,12 @@
    9. Adventure mode and Master Sword
   10. Mutants, robots and bosses
   11. Main menu
+  12. Music and radio
+  13. Maps and skies
+  14. Parts of the game and its server
+  15. Typefaces
+  16. What Havoc 9 is built with
+  17. Makers we do not know yet
 
 
 --------------------------------------------------------------------------------
@@ -27,6 +33,17 @@
 
   The Specialists 3.0
       Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini
+
+  The rest of The Specialists' team
+      Everyone on the team's page, by name in reTS\CREDITS.md
+
+  Half-Life and its SDK
+      Valve
+
+      Note      Havoc 9 is not made, endorsed or supported by Valve
+
+  Half-Life Updated, on which reTS is built
+      Sam Vanheer and its contributors, by name in reTS\CREDITS.md
 
   Original Havoc 9 universe
       Cosmo
@@ -41,6 +58,9 @@
 --------------------------------------------------------------------------------
  2. THE TEAM AND ITS HELPERS
 --------------------------------------------------------------------------------
+
+  Founder and project lead
+      2cwldys
 
   Havoc 9 Team Elimination Mode
       2cwldys, Claude
@@ -59,8 +79,15 @@
  3. GAME MODES
 --------------------------------------------------------------------------------
 
+  Roleplay mode (Apollo RP)
+      The Apollo RP Team, Douglas Sherk among them
+
+      Source    github.com/DouglasSherk/Apollo-RP
+      Licence   none in the repository; shipped with its authors' agreement
+      Changes   see H9ApolloRP\ORIGIN.txt
+
   Race and Rally modes
-      Deoroot, made with the Studio Maker Asset Kit
+      Deoroot, made with SMAK
 
       Covers    reTS game and client code, the rally cars, the rally interior,
                 the rc_rally01 map with its props, textures and sky, the rally
@@ -122,6 +149,15 @@
   MSR_Recon model
       Kron AKA Public Enemy
 
+  scda_Spy02 player model
+      EA Games (model), HL Dave (rip), TS Team (animations), Der Graue Fuchs
+      (convert, compile)
+
+  The Specialists' own player models
+      Morfeo, Omega, John_Matrix, Supernovae; Castor Troy by RAvEN and Dit.{Z}
+
+      Note      each one's part in reTS\CREDITS.md
+
 
 --------------------------------------------------------------------------------
  6. SOUNDS
@@ -153,6 +189,12 @@
       Licence   CC0
       Changes   cut and joined for Havoc 9
 
+  Footsteps, doors, ambience and pickups that take the place of Half-Life's
+      The Sonniss #GameAudioGDC bundles and the sound makers in them
+
+      Licence   royalty-free, no attribution needed
+      Note      101 files, each with its maker in valve\REPLACEMENTS.md
+
 
 --------------------------------------------------------------------------------
  7. TEXT TO SPEECH
@@ -181,8 +223,10 @@
  8. TOOLS AND PLUGINS
 --------------------------------------------------------------------------------
 
-  Studio Maker Asset Kit
-      Deoroot and stevenlAFl
+  SMAK, the Studio Model Agent Kit
+      Deoroot (creator), stevenlAFl
+
+      Licence   MIT
 
   GoldSrc asset toolkit (tools\goldsrc_toolkit)
       Aurora
@@ -318,6 +362,221 @@
       Licence   none stated; used with credit, and removed if the authors ask
       Changes   a 30-second section, recoloured to the menu's purple and orange,
                 looped, its music removed
+
+
+--------------------------------------------------------------------------------
+ 12. MUSIC AND RADIO
+--------------------------------------------------------------------------------
+
+  "Yellow Planet" (reversed), on the website and in the main menu
+      Steve Jablonsky, from Command & Conquer 3: Tiberium Wars by EA
+
+      Files     ts\sound\music\yellowplanetreversed.mp3,
+                havoc9.org\assets\yellowplanetreversed.mp3
+      Licence   none stated; used with credit, and removed if the rights
+                holders ask
+      Changes   played backwards
+
+  "Surviving Hope"
+      2cwldys
+
+      Files     ts\sound\music\surviving_hope.mp3
+
+  itsadream, ihateher, fivefingers, deadinsects and twoplustwo
+      The Specialists 3.0
+
+      Files     ts\sound\music
+
+  Radio Free Zion, a station of the in-game radio
+      Radio Free Zion, radiofreezion.net
+
+      Note      the player's own game connects to the station; Havoc 9 hosts
+                and relays nothing of it
+
+
+--------------------------------------------------------------------------------
+ 13. MAPS AND SKIES
+--------------------------------------------------------------------------------
+
+  The Specialists' maps
+      Schmung, Clan-Killer, WillSchnevel, 3D-Mike, Mazy, EviLTaxi,
+      Lois_Must_Die, X-Tender, Stratesiz, Dredd, manah, Cayle George, Stinkey
+      and Morfeo
+
+      Note      which map is whose, and whose textures, sounds and models are
+                in it: reTS\CREDITS.md
+
+  ts_lobby
+      Morfeo (first map and concept), BIDO (the 2004 rework)
+
+  Skies
+      Dash (Moonlight Passage and others), SuperCrazy (Morning Mountains), The
+      Mighty Pete (True Blue), John Staats (LMCity1), JoNaS (g_night)
+
+
+--------------------------------------------------------------------------------
+ 14. PARTS OF THE GAME AND ITS SERVER
+--------------------------------------------------------------------------------
+
+  AMX Mod X
+      The AMX Mod X Development Team (AlliedModders)
+
+      Licence   GPLv3 with its module exception
+      Note      PCRE and AsmJit are in it, under their own licences
+
+  Metamod-R
+      The ReHLDS team, from Metamod by Will Day and Metamod-P by Jussi
+      Kivilinna
+
+      Licence   GPLv3
+
+  AmxxEasyHttp, the web requests of the server plugins
+      Igor Minin
+
+      Licence   its own, easy_http_LICENSE.txt
+
+  Stripper2
+      Alfred Reynolds and botman
+
+      Licence   GPLv2 or newer
+      Changes   built for Metamod-R
+
+  FidelityFX Super Resolution 1, the picture upscaler
+      AMD
+
+      Licence   MIT
+
+  WebView2, the web pages inside the game
+      Microsoft
+
+      Licence   BSD-style
+
+  stb_truetype, the letters of the new menus
+      Sean Barrett
+
+      Licence   MIT or public domain
+
+  Emscripten, the web client's compiler and runtime
+      The Emscripten authors
+
+      Licence   MIT and NCSA
+
+  DeltaPatcher, the downloads of the mods
+      2cwldys
+
+      Source    github.com/2cwldys/deltapatcher
+      Licence   MIT
+
+
+--------------------------------------------------------------------------------
+ 15. TYPEFACES
+--------------------------------------------------------------------------------
+
+  Orbitron
+      The Orbitron Project Authors (The League of Moveable Type)
+
+      Licence   SIL Open Font License 1.1
+
+  Rajdhani
+      Indian Type Foundry
+
+      Licence   SIL Open Font License 1.1
+
+  Share Tech Mono
+      Carrois Type Design, Ralph du Carrois
+
+      Licence   SIL Open Font License 1.1
+
+
+--------------------------------------------------------------------------------
+ 16. WHAT HAVOC 9 IS BUILT WITH
+--------------------------------------------------------------------------------
+
+  SDHLT, the map compilers
+      seedee and the contributors of SDHLT, from ZHLT v34 by vluzacn
+
+      Licence   GPL, with the Valve SDK and id Software terms
+
+  hyperframes
+      HeyGen
+
+      Licence   Apache 2.0
+
+  ES, the command line of Everything
+      voidtools
+
+      Licence   MIT
+
+  b2executable
+      julianollivieira
+
+      Licence   GPLv3
+
+  AMBuild
+      AlliedModders
+
+      Licence   BSD-style
+
+  nodemod-goldsrc
+      The nodemod project
+
+      Source    github.com/nodemod/nodemod-goldsrc
+
+  Blender
+      The Blender Foundation and its contributors
+
+      Licence   GPL
+
+  rust-blender-mcp
+      EL4CTEO
+
+      Licence   Apache 2.0
+
+  sculta
+      wrong-nebula
+
+      Licence   GPLv3
+
+  TripoSR
+      Tripo AI and Stability AI
+
+      Licence   MIT
+
+  BlazePose
+      Google
+
+      Licence   Apache 2.0
+
+  MakeHuman's base body
+      The MakeHuman team
+
+      Licence   CC0
+
+
+--------------------------------------------------------------------------------
+ 17. MAKERS WE DO NOT KNOW YET
+--------------------------------------------------------------------------------
+
+  Player models that came without a readme
+      If you made one, or know who did, tell us on Discord or in the forum
+
+      Files     A91B, arcticgenome, blackops, CampisisTerror2, dergeisthood2,
+                DGF_ (all), dolghp, ed209_ts, Epsilon_Mutant,
+                esperanza-resident, Kronhell, Legionnaire2, MCPDgunship,
+                Methric1, MGS_Guard, Mobius-Private, Opfor, PMC1 to PMC7,
+                reconT, rober, spet, SURPstalker, swat, t-ster, taliban,
+                terror, Urban, V-NVA1, V-Sniper, wehrmacht_sniper
+
+  Music whose maker is not written down here
+      If you know the right credit, tell us
+
+      Files     alwaysknew, burned, clubbedtodeath_ii, contaminated,
+                equilibrium, equilibrium_final_countdown, equilibrium_suite,
+                floatingmuseum, grammaton_cleric, prophecy_theme,
+                rachels_song, supression and vangelis, in ts\sound\music
+
+  Three maps of The Specialists
+      Their files name nobody: ts_fall, ts_henningsen and ts_urbannights
 
 
 ================================================================================

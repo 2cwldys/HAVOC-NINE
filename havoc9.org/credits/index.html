@@ -23,6 +23,13 @@
   <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
   <link rel="stylesheet" href="../styles.css?v=1267">
+  <style>
+    .credits-list { max-width: 920px; margin: 0 0 1rem; }
+    .credits-part { margin: 2.2rem 0 0.4rem; font-size: 1.15rem; color: var(--orange); }
+    .credit-who { overflow-wrap: anywhere; }
+    .credit-more { display: block; margin-top: 0.35rem; font-size: 0.9rem; color: var(--text-dim); }
+    .credit-more > span { display: block; }
+  </style>
 </head>
 <body>
 
@@ -61,63 +68,462 @@
         HAVOC9 stands on the work of many people. Credit where credit is due.
       </p>
 
+      <!-- credits: made by tools/make_credits.mjs -->
+      <h2 class="credits-part">The foundations</h2>
       <div class="credits-list">
-        <div class="credit-row">
-          <span class="credit-role">Founder and Project Lead</span>
-          <span class="credit-who">2cwldys</span>
-        </div>
-        <div class="credit-row">
-          <span class="credit-role">Original Havoc 9 Universe</span>
-          <span class="credit-who">Cosmo</span>
-        </div>
         <div class="credit-row">
           <span class="credit-role">The Specialists 3.0</span>
           <span class="credit-who">Filippo &quot;Morfeo&quot; De Luca, Lorenzo &quot;John_Matrix&quot; Pasini</span>
         </div>
         <div class="credit-row">
-          <span class="credit-role">Xash3D Engine</span>
+          <span class="credit-role">The rest of The Specialists' team</span>
+          <span class="credit-who">Everyone on the team's page, by name in reTS\CREDITS.md</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Half-Life and its SDK</span>
+          <span class="credit-who">Valve
+            <span class="credit-more"><span>Note: Havoc 9 is not made, endorsed or supported by Valve</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Half-Life Updated, on which reTS is built</span>
+          <span class="credit-who">Sam Vanheer and its contributors, by name in reTS\CREDITS.md</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Original Havoc 9 universe</span>
+          <span class="credit-who">Cosmo</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Xash3D engine</span>
           <span class="credit-who">Unkle Mike, FWGS team and maintainers</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">reTS and recompiled source binaries</span>
+          <span class="credit-who">stevenlAFl</span>
+        </div>
+      </div>
+      <h2 class="credits-part">The team and its helpers</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">Founder and project lead</span>
+          <span class="credit-who">2cwldys</span>
         </div>
         <div class="credit-row">
           <span class="credit-role">Havoc 9 Team Elimination Mode</span>
           <span class="credit-who">2cwldys, Claude</span>
         </div>
         <div class="credit-row">
-          <span class="credit-role">RCBotOld</span>
-          <span class="credit-who">agprobocop, wootguy, jpiolho, Cheeseh</span>
-        </div>
-        <div class="credit-row">
-          <span class="credit-role">Assistance with Mapping</span>
+          <span class="credit-role">Assistance with mapping</span>
           <span class="credit-who">Mr Fisk</span>
         </div>
         <div class="credit-row">
-          <span class="credit-role">Studio Model Asset Kit (SMAK)</span>
-          <span class="credit-who">Deoroot (creator), stevenlAFl</span>
-        </div>
-        <div class="credit-row">
-          <span class="credit-role">reTS and Recompiled Source Binaries</span>
-          <span class="credit-who">stevenlAFl</span>
-        </div>
-        <div class="credit-row">
-          <span class="credit-role">Tools and Mapper Assistance</span>
+          <span class="credit-role">Sharing various tools and mapper assistance</span>
           <span class="credit-who">BabblingBrook</span>
-        </div>
-        <div class="credit-row">
-          <span class="credit-role">Compts ELO Plugin Backend</span>
-          <span class="credit-who">xjiro</span>
         </div>
         <div class="credit-row">
           <span class="credit-role">h9_te_meridian</span>
           <span class="credit-who">Deoroot</span>
         </div>
+      </div>
+      <h2 class="credits-part">Game modes</h2>
+      <div class="credits-list">
         <div class="credit-row">
-          <span class="credit-role">Website and Menu Music: &quot;Yellow Planet&quot; (reversed)</span>
-          <span class="credit-who">Steve Jablonsky, originally from Command &amp; Conquer 3: Tiberium Wars by EA</span>
+          <span class="credit-role">Roleplay mode (Apollo RP)</span>
+          <span class="credit-who">The Apollo RP Team, Douglas Sherk among them
+            <span class="credit-more"><span>Source: <a href="https://github.com/DouglasSherk/Apollo-RP" target="_blank" rel="noopener">github.com/DouglasSherk/Apollo-RP</a></span><span>Licence: none in the repository; shipped with its authors' agreement</span><span>Changes: see H9ApolloRP\ORIGIN.txt</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Race and Rally modes</span>
+          <span class="credit-who">Deoroot, made with SMAK
+            <span class="credit-more"><span>Covers: reTS game and client code, the rally cars, the rally interior, the rc_rally01 map with its props, textures and sky, the rally sounds and HUD sprites</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Rally mode's driving, cameras and car menu</span>
+          <span class="credit-who">Behaviour studied from HL Rally by the HL Rally team
+            <span class="credit-more"><span>Note: read for method and numbers only; no code, text, models, sounds or pictures taken</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">h9_car's driving model</span>
+          <span class="credit-who">Method studied from Diffusion's func_car by Aynekko
+            <span class="credit-more"><span>Note: no code taken</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">GPL Natural Selection turret code</span>
+          <span class="credit-who">Unknown Worlds Entertainment</span>
         </div>
       </div>
+      <h2 class="credits-part">Weapons</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">PPSh-41 weapon models (view, player and world)</span>
+          <span class="credit-who">Based on &quot;PPSh-41&quot; by Zillious
+            <span class="credit-more"><span>Source: <a href="https://sketchfab.com/3d-models/ppsh-41-5c8a64490fa747389e9cfcaecc69c88a" target="_blank" rel="noopener">sketchfab.com/3d-models/ppsh-41-5c8a64490fa747389e9cfcaecc69c88a</a></span><span>Licence: attribution, see ppsh41_ATTRIBUTION.txt</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">PPSh-41 firing sound</span>
+          <span class="credit-who">Darkest Hour: Europe '44-'45 team (the free Red Orchestra mod)</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Laser rifle weapon models (view, player and world)</span>
+          <span class="credit-who">Based on &quot;Sci-Fi Marksman Rifle (Updated Textures)&quot; by Jett Spaulding
+            <span class="credit-more"><span>Source: <a href="https://skfb.ly/ozONJ" target="_blank" rel="noopener">skfb.ly/ozONJ</a> <a href="https://sketchfab.com/3d-models/sci-fi-marksman-rifle-updated-textures-909c08e41bb3491bac9110d9cf1d48e4" target="_blank" rel="noopener">sketchfab.com/3d-models/sci-fi-marksman-rifle-updated-textures-909c08e41bb3491bac9110d9cf1d48e4</a></span><span>Licence: CC BY 4.0, <a href="https://creativecommons.org/licenses/by/4.0" target="_blank" rel="noopener">creativecommons.org/licenses/by/4.0</a>, see laserrifle_ATTRIBUTION.txt</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Laser rifle sounds and sprites</span>
+          <span class="credit-who">Made for Havoc 9 Team Elimination Mode</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Red laser MG42 weapon models (view, player and world)</span>
+          <span class="credit-who">Englishbob's MG42 (made on the M60)
+            <span class="credit-more"><span>Changes: re-textured and given its bipod, mounted and energy-cell reload animations for Havoc 9</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Player models</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">hf_officer, hf_cyberofficer, hf_gasofficer and hf_lieutenant player models</span>
+          <span class="credit-who">EnglishBob/IcE</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">MSR_Recon model</span>
+          <span class="credit-who">Kron AKA Public Enemy</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">scda_Spy02 player model</span>
+          <span class="credit-who">EA Games (model), HL Dave (rip), TS Team (animations), Der Graue Fuchs (convert, compile)</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">The Specialists' own player models</span>
+          <span class="credit-who">Morfeo, Omega, John_Matrix, Supernovae; Castor Troy by RAvEN and Dit.{Z}
+            <span class="credit-more"><span>Note: each one's part in reTS\CREDITS.md</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Sounds</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">Ship engine, cut-off, take-off and landing sounds</span>
+          <span class="credit-who">Qvantor
+            <span class="credit-more"><span>Files: sound\h9\ship_thrust, ship_cutoff, ship_takeoff, ship_landing</span><span>Source: &quot;Spaceship Engine Loop&quot;           <a href="https://freesound.org/s/883844" target="_blank" rel="noopener">freesound.org/s/883844</a> &quot;Spaceship Engine Stop&quot;           <a href="https://freesound.org/s/883845" target="_blank" rel="noopener">freesound.org/s/883845</a> &quot;Spaceship Takeoff&quot;               <a href="https://freesound.org/s/883858" target="_blank" rel="noopener">freesound.org/s/883858</a> &quot;Spaceship Landing&quot;               <a href="https://freesound.org/s/883859" target="_blank" rel="noopener">freesound.org/s/883859</a></span><span>Licence: CC0</span><span>Changes: cut, looped and levelled for Havoc 9</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Uniform sounds</span>
+          <span class="credit-who">mlsulli, ChemiCatz, RutgerMuller and Joedozer
+            <span class="credit-more"><span>Files: sound\h9\uniform_on, uniform_off</span><span>Source: mlsulli, &quot;Clothing movement_Jacket&quot; <a href="https://freesound.org/s/234851" target="_blank" rel="noopener">freesound.org/s/234851</a> ChemiCatz, &quot;bag_strap_buckle&quot; <a href="https://freesound.org/s/744123" target="_blank" rel="noopener">freesound.org/s/744123</a> RutgerMuller, &quot;Zipper Unzip 3 (Slow)&quot; <a href="https://freesound.org/s/51176" target="_blank" rel="noopener">freesound.org/s/51176</a> Joedozer, &quot;taking off a coat and tossing it on the ground&quot; <a href="https://freesound.org/s/640811" target="_blank" rel="noopener">freesound.org/s/640811</a></span><span>Licence: CC0</span><span>Changes: cut and joined for Havoc 9</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Footsteps, doors, ambience and pickups that take the place of Half-Life's</span>
+          <span class="credit-who">The Sonniss #GameAudioGDC bundles and the sound makers in them
+            <span class="credit-more"><span>Licence: royalty-free, no attribution needed</span><span>Note: 101 files, each with its maker in valve\REPLACEMENTS.md</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Text to speech</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">Kokoro text to speech model and voices (ts\h9tts)</span>
+          <span class="credit-who">hexgrad, Kokoro-82M
+            <span class="credit-more"><span>Source: 8-bit ONNX build from onnx-community/Kokoro-82M-v1.0-ONNX</span><span>Licence: Apache 2.0</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Text to speech phoneme dictionaries and algorithm</span>
+          <span class="credit-who">Misaki by hexgrad
+            <span class="credit-more"><span>Licence: Apache 2.0</span><span>Note: pronunciations partly derived from CMUdict (Carnegie Mellon University)</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">ONNX Runtime</span>
+          <span class="credit-who">Microsoft
+            <span class="credit-more"><span>Licence: MIT</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Tools and plugins</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">SMAK, the Studio Model Agent Kit</span>
+          <span class="credit-who">Deoroot (creator), stevenlAFl
+            <span class="credit-more"><span>Licence: MIT</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">GoldSrc asset toolkit (tools\goldsrc_toolkit)</span>
+          <span class="credit-who">Aurora</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">RCBotOld</span>
+          <span class="credit-who">agprobocop, wootguy, jpiolho, Cheeseh</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Compts ELO plugin backend</span>
+          <span class="credit-who">xjiro</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">EntMod4</span>
+          <span class="credit-who">Now Valve employee Drunken_F00l</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Shovemod source</span>
+          <span class="credit-who">Styles</span>
+        </div>
+      </div>
+      <h2 class="credits-part">Adventure mode and Master Sword</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">Adventure mode (msscript, adv_ maps)</span>
+          <span class="credit-who">Deoroot, with Master Sword Classic's script engine
+            <span class="credit-more"><span>See: credits in msscript\CREDITS.md</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">msscript's script engine</span>
+          <span class="credit-who">The Master Sword Classic team
+            <span class="credit-more"><span>Covers: the script language and its interpreter, the monster, character and item code it runs</span><span>Source: from Master Sword Classic's source</span><span>Licence: GPLv3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Master Sword and Master Sword Classic</span>
+          <span class="credit-who">The Master Sword team and MSRevive (<a href="https://github.com/msrevive" target="_blank" rel="noopener">github.com/msrevive</a>)
+            <span class="credit-more"><span>Source: scripts from msrevive/mscscripts; models, sprites and sounds from msrevive/assets</span><span>Licence: GPLv3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Master Sword Revive (MSRevive) team</span>
+          <span class="credit-who"><a href="https://github.com/msrevive" target="_blank" rel="noopener">github.com/msrevive</a>
+            <span class="credit-more"><span>Covers: the GPLv3 release of Master Sword's models, sprites and sounds (msrevive/assets), the Master Sword Classic scripts (msrevive/mscscripts) and the Master Sword Rebirth client</span><span>Licence: text in models\monsters\LICENSE-MSRevive-assets-GPLv3.txt</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Master Sword Classic source, from which msscript's code is copied</span>
+          <span class="credit-who">As published by bernta
+            <span class="credit-more"><span>Source: <a href="https://github.com/bernta/masterswordclassic" target="_blank" rel="noopener">github.com/bernta/masterswordclassic</a></span><span>Licence: GPLv3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Master Sword Rebirth client, from which the adventure's character screen is ported</span>
+          <span class="credit-who">MSRevive
+            <span class="credit-more"><span>Source: <a href="https://github.com/msrevive/masterswordrebirth" target="_blank" rel="noopener">github.com/msrevive/masterswordrebirth</a></span><span>Licence: Half-Life SDK licence</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Mutants, robots and bosses</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">The twelve mutants</span>
+          <span class="credit-who">Scripts by the Master Sword Classic team, Thothie and greatguys1 among them
+            <span class="credit-more"><span>Covers: stealth, crawler, leaper, shambler, burner, revenant, brute and ravager</span><span>Source: scripts from msrevive/mscscripts; models from msrevive/assets (GPLv3)</span><span>Changes: renamed and rebalanced for Havoc 9</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">The Lobber Mutant and the Crystal Lobber Mutant</span>
+          <span class="credit-who">Master Sword Classic's Troll Lobber script by Thothie (msrevive/mscscripts); the troll model and sounds from msrevive/assets
+            <span class="credit-more"><span>Source: msrevive/mscscripts; msrevive/assets (GPLv3)</span><span>Changes: renamed, the model painted again, and a crystal kind that throws a mined crystal, for Havoc 9</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">The hive's further mutants, the huge mutant and the tube queen mutant boss</span>
+          <span class="credit-who">Models by the Master Sword team and the Master Sword Classic team, released by the MSRevive team Scripts by the Master Sword Classic team, greatguys1 among them
+            <span class="credit-more"><span>Covers: the ant, soldier ant, beak, chumtoad, demonwing, big, huge and fire demonwing, hunter, horror, ravenous, ember and pale ravenous, skeleton, great shambler and tube mutants, each with its toxic, acid and alpha kinds; the huge mutant (Master Sword's huge zombie); the tube queen mutant boss</span><span>Source: models in msrevive/assets (GPLv3) scripts in msrevive/mscscripts (licence pending with MSRevive)</span><span>Changes: every model painted again for Havoc 9; scripts renamed and rebalanced for Havoc 9</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">The Rust Hound, the Gatecrusher and the Sand Reaper Mutants</span>
+          <span class="credit-who">Made by Havoc 9: models, animations, paint and scripts
+            <span class="credit-more"><span>Covers: each with its toxic, acid and alpha kinds</span><span>Note: their voices are Master Sword Classic's sounds, from msrevive/assets (GPLv3)</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Robot grunt's skeleton and animations</span>
+          <span class="credit-who">The Specialists' merc player model by Morfeo (model) and Omega (skin)
+            <span class="credit-more"><span>Note: its readme asks for permission before reuse, see msscript\models\monsters\merc.txt</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Cyclopus and insane cancer boss models</span>
+          <span class="credit-who">ThomasVonWinkler (Thomas von Winkler)
+            <span class="credit-more"><span>Note: signed made_by_winkler, www.specialistsmod.net.ru; provided by the owner, see msscript\models\monsters\winkler.txt</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Main menu</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">cdak main-menu background video</span>
+          <span class="credit-who">Quite &amp; orange: Ized (code), unc (code, shader), dune aka brothomstates (music, synth code)
+            <span class="credit-more"><span>Files: ts\media\h9_cdak_bg.avi havoc9.org\assets\home\bg-cdak.mp4 (13 seconds of it)</span><span>Source: &quot;cdak&quot;, 4k intro, 1st at Chaos Constructions 2010 <a href="https://pouet.net/prod.php?which=55758" target="_blank" rel="noopener">pouet.net/prod.php?which=55758</a></span><span>Licence: none stated; used with credit, and removed if the authors ask</span><span>Changes: a 30-second section, recoloured to the menu's purple and orange, looped, its music removed</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Music and radio</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">&quot;Yellow Planet&quot; (reversed), on the website and in the main menu</span>
+          <span class="credit-who">Steve Jablonsky, from Command &amp; Conquer 3: Tiberium Wars by EA
+            <span class="credit-more"><span>Files: ts\sound\music\yellowplanetreversed.mp3, havoc9.org\assets\yellowplanetreversed.mp3</span><span>Licence: none stated; used with credit, and removed if the rights holders ask</span><span>Changes: played backwards</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">&quot;Surviving Hope&quot;</span>
+          <span class="credit-who">2cwldys
+            <span class="credit-more"><span>Files: ts\sound\music\surviving_hope.mp3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">itsadream, ihateher, fivefingers, deadinsects and twoplustwo</span>
+          <span class="credit-who">The Specialists 3.0
+            <span class="credit-more"><span>Files: ts\sound\music</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Radio Free Zion, a station of the in-game radio</span>
+          <span class="credit-who">Radio Free Zion, <a href="https://radiofreezion.net" target="_blank" rel="noopener">radiofreezion.net</a>
+            <span class="credit-more"><span>Note: the player's own game connects to the station; Havoc 9 hosts and relays nothing of it</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Maps and skies</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">The Specialists' maps</span>
+          <span class="credit-who">Schmung, Clan-Killer, WillSchnevel, 3D-Mike, Mazy, EviLTaxi, Lois_Must_Die, X-Tender, Stratesiz, Dredd, manah, Cayle George, Stinkey and Morfeo
+            <span class="credit-more"><span>Note: which map is whose, and whose textures, sounds and models are in it: reTS\CREDITS.md</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">ts_lobby</span>
+          <span class="credit-who">Morfeo (first map and concept), BIDO (the 2004 rework)</span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Skies</span>
+          <span class="credit-who">Dash (Moonlight Passage and others), SuperCrazy (Morning Mountains), The Mighty Pete (True Blue), John Staats (LMCity1), JoNaS (g_night)</span>
+        </div>
+      </div>
+      <h2 class="credits-part">Parts of the game and its server</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">AMX Mod X</span>
+          <span class="credit-who">The AMX Mod X Development Team (AlliedModders)
+            <span class="credit-more"><span>Licence: GPLv3 with its module exception</span><span>Note: PCRE and AsmJit are in it, under their own licences</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Metamod-R</span>
+          <span class="credit-who">The ReHLDS team, from Metamod by Will Day and Metamod-P by Jussi Kivilinna
+            <span class="credit-more"><span>Licence: GPLv3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">AmxxEasyHttp, the web requests of the server plugins</span>
+          <span class="credit-who">Igor Minin
+            <span class="credit-more"><span>Licence: its own, easy_http_LICENSE.txt</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Stripper2</span>
+          <span class="credit-who">Alfred Reynolds and botman
+            <span class="credit-more"><span>Licence: GPLv2 or newer</span><span>Changes: built for Metamod-R</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">FidelityFX Super Resolution 1, the picture upscaler</span>
+          <span class="credit-who">AMD
+            <span class="credit-more"><span>Licence: MIT</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">WebView2, the web pages inside the game</span>
+          <span class="credit-who">Microsoft
+            <span class="credit-more"><span>Licence: BSD-style</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">stb_truetype, the letters of the new menus</span>
+          <span class="credit-who">Sean Barrett
+            <span class="credit-more"><span>Licence: MIT or public domain</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Emscripten, the web client's compiler and runtime</span>
+          <span class="credit-who">The Emscripten authors
+            <span class="credit-more"><span>Licence: MIT and NCSA</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">DeltaPatcher, the downloads of the mods</span>
+          <span class="credit-who">2cwldys
+            <span class="credit-more"><span>Source: <a href="https://github.com/2cwldys/deltapatcher" target="_blank" rel="noopener">github.com/2cwldys/deltapatcher</a></span><span>Licence: MIT</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Typefaces</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">Orbitron</span>
+          <span class="credit-who">The Orbitron Project Authors (The League of Moveable Type)
+            <span class="credit-more"><span>Licence: SIL Open Font License 1.1</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Rajdhani</span>
+          <span class="credit-who">Indian Type Foundry
+            <span class="credit-more"><span>Licence: SIL Open Font License 1.1</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Share Tech Mono</span>
+          <span class="credit-who">Carrois Type Design, Ralph du Carrois
+            <span class="credit-more"><span>Licence: SIL Open Font License 1.1</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">What HAVOC 9 is built with</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">SDHLT, the map compilers</span>
+          <span class="credit-who">seedee and the contributors of SDHLT, from ZHLT v34 by vluzacn
+            <span class="credit-more"><span>Licence: GPL, with the Valve SDK and id Software terms</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">hyperframes</span>
+          <span class="credit-who">HeyGen
+            <span class="credit-more"><span>Licence: Apache 2.0</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">ES, the command line of Everything</span>
+          <span class="credit-who">voidtools
+            <span class="credit-more"><span>Licence: MIT</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">b2executable</span>
+          <span class="credit-who">julianollivieira
+            <span class="credit-more"><span>Licence: GPLv3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">AMBuild</span>
+          <span class="credit-who">AlliedModders
+            <span class="credit-more"><span>Licence: BSD-style</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">nodemod-goldsrc</span>
+          <span class="credit-who">The nodemod project
+            <span class="credit-more"><span>Source: <a href="https://github.com/nodemod/nodemod-goldsrc" target="_blank" rel="noopener">github.com/nodemod/nodemod-goldsrc</a></span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Blender</span>
+          <span class="credit-who">The Blender Foundation and its contributors
+            <span class="credit-more"><span>Licence: GPL</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">rust-blender-mcp</span>
+          <span class="credit-who">EL4CTEO
+            <span class="credit-more"><span>Licence: Apache 2.0</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">sculta</span>
+          <span class="credit-who">wrong-nebula
+            <span class="credit-more"><span>Licence: GPLv3</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">TripoSR</span>
+          <span class="credit-who">Tripo AI and Stability AI
+            <span class="credit-more"><span>Licence: MIT</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">BlazePose</span>
+          <span class="credit-who">Google
+            <span class="credit-more"><span>Licence: Apache 2.0</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">MakeHuman's base body</span>
+          <span class="credit-who">The MakeHuman team
+            <span class="credit-more"><span>Licence: CC0</span></span></span>
+        </div>
+      </div>
+      <h2 class="credits-part">Makers we do not know yet</h2>
+      <div class="credits-list">
+        <div class="credit-row">
+          <span class="credit-role">Player models that came without a readme</span>
+          <span class="credit-who">If you made one, or know who did, tell us on Discord or in the forum
+            <span class="credit-more"><span>Files: A91B, arcticgenome, blackops, CampisisTerror2, dergeisthood2, DGF_ (all), dolghp, ed209_ts, Epsilon_Mutant, esperanza-resident, Kronhell, Legionnaire2, MCPDgunship, Methric1, MGS_Guard, Mobius-Private, Opfor, PMC1 to PMC7, reconT, rober, spet, SURPstalker, swat, t-ster, taliban, terror, Urban, V-NVA1, V-Sniper, wehrmacht_sniper</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Music whose maker is not written down here</span>
+          <span class="credit-who">If you know the right credit, tell us
+            <span class="credit-more"><span>Files: alwaysknew, burned, clubbedtodeath_ii, contaminated, equilibrium, equilibrium_final_countdown, equilibrium_suite, floatingmuseum, grammaton_cleric, prophecy_theme, rachels_song, supression and vangelis, in ts\sound\music</span></span></span>
+        </div>
+        <div class="credit-row">
+          <span class="credit-role">Three maps of The Specialists</span>
+          <span class="credit-who">Their files name nobody: ts_fall, ts_henningsen and ts_urbannights</span>
+        </div>
+      </div>
+      <!-- /credits -->
 
       <p class="ranks-note" style="margin-top: 2rem;">
-        We do not claim ownership of third-party assets. See the project repository for full license notices.
+        We do not claim ownership of third-party assets. Every licence text is in the <a href="https://github.com/2cwldys/HAVOC-NINE/tree/main/THIRD_PARTY_LICENSES" target="_blank" rel="noopener">project repository</a>. Is your work here without your name, or not wanted here? <a href="../join/index.html">Tell us</a>.
       </p>
 
       <div class="legacy-links" style="margin-top: 2rem;">

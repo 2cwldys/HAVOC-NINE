@@ -1,29 +1,585 @@
-the specialists 3.0 - filippo "morfeo" de luca, lorenzo "john_matrix" pasini
-xash3D engine - unkle mike, FWGS team and maintainers
-havoc 9 team elimination mode - 2cwldys, claude
-rcbotold - agprobocop, wootguy, jpiolho, cheeseh
-assistance with mapping - mr fisk
-studio model asset kit (SMAK) - deoroot (creator), stevenlAFl
-reTS and recompiled source binaries - stevenlAFl
-sharing various tools and mapper assistance - babblingbrook
-compts elo plugin backend - xjiro
-h9_te_meridian - deoroot
-ppsh-41 weapon models (view, player and world) - based on "ppsh-41" by zillious, sketchfab.com/3d-models/ppsh-41-5c8a64490fa747389e9cfcaecc69c88a (licence: attribution, see ppsh41_ATTRIBUTION.txt)
-ppsh-41 firing sound - darkest hour: europe '44-'45 team (the free red orchestra mod)
-laser rifle weapon models (view, player and world) - based on "sci-fi marksman rifle (updated textures)" by jett spaulding, skfb.ly/ozONJ, sketchfab.com/3d-models/sci-fi-marksman-rifle-updated-textures-909c08e41bb3491bac9110d9cf1d48e4 (licence: cc by 4.0, creativecommons.org/licenses/by/4.0, see laserrifle_ATTRIBUTION.txt)
-laser rifle sounds and sprites - made for havoc 9 team elimination mode
-red laser mg42 weapon models (view, player and world) - englishbob's mg42 (made on the m60), re-textured and given its bipod, mounted and energy-cell reload animations for havoc 9
-hf_officer, hf_cyberofficer, hf_gasofficer and hf_lieutenant player models - englishbob/ice
-adventure mode (msscript, adv_ maps) - deoroot, with master sword classic's script engine; credits in msscript\CREDITS.md
-master sword and master sword classic - the master sword team and msrevive (github.com/msrevive); scripts from msrevive/mscscripts (licence pending with msrevive), models, sprites and sounds from msrevive/assets (gplv3)
-master sword revive (msrevive) team - github.com/msrevive: the gplv3 release of master sword's models, sprites and sounds (msrevive/assets, licence text in models\monsters\LICENSE-MSRevive-assets-GPLv3.txt), the master sword classic scripts (msrevive/mscscripts) and the master sword rebirth client
-the twelve mutants (stealth, crawler, leaper, shambler, burner, revenant, brute and ravager) - scripts by the master sword classic team, thothie and greatguys1 among them (msrevive/mscscripts, licence pending with msrevive), renamed and rebalanced for havoc 9; models from msrevive/assets (gplv3)
-the lobber mutant and the crystal lobber mutant - master sword classic's troll lobber script by thothie (msrevive/mscscripts, licence pending with msrevive); the troll model and sounds from msrevive/assets (gplv3); renamed, the model painted again, and a crystal kind that throws a mined crystal, for havoc 9
-the hive's further monsters (ants, beak, chumtoad, demonwings, hunter, horror, ravenous skeletons, skeleton3, shambler, tube, the tube queen boss) and the huge mutant (master sword's huge zombie, painted again as a mutant for havoc 9) - models by the master sword team and the master sword classic team, released by the msrevive team in msrevive/assets (gplv3)
-master sword classic source (gplv3), from which msscript's code is copied - as published by bernta (github.com/bernta/masterswordclassic)
-master sword rebirth client (half-life sdk licence), from which the adventure's character screen is ported - msrevive (github.com/msrevive/masterswordrebirth)
+================================================================================
 
-ship engine, cut-off, take-off and landing sounds (sound\h9\ship_thrust, ship_cutoff, ship_takeoff, ship_landing) - Qvantor, "Spaceship Engine Loop", "Spaceship Engine Stop", "Spaceship Takeoff" and "Spaceship Landing" (freesound.org/s/883844, 883845, 883858, 883859; cc0), cut, looped and levelled for havoc 9
-uniform sounds (sound\h9\uniform_on, uniform_off) - mlsulli "Clothing movement_Jacket" (freesound.org/s/234851), ChemiCatz "bag_strap_buckle" (freesound.org/s/744123), RutgerMuller "Zipper Unzip 3 (Slow)" (freesound.org/s/51176) and Joedozer "taking off a coat and tossing it on the ground" (freesound.org/s/640811); cc0, cut and joined for havoc 9
-cyclopus and insane cancer boss models - thomasvonwinkler (thomas von winkler; signed made_by_winkler, www.specialistsmod.net.ru), provided by the owner
-cdak main-menu background video (ts\media\h9_cdak_bg.avi) - quite & orange: ized (code), unc (code, shader), dune aka brothomstates (music, synth code); "cdak", 4k intro, 1st at chaos constructions 2010 (pouet.net/prod.php?which=55758; no licence stated, used with credit and removed if the authors ask), a 30-second section recoloured to the menu's purple and orange, looped, its music removed; 13 seconds of it also play on the havoc9.org home page (assets/home/bg-cdak.mp4)
+                                H A V O C   9
+
+                           CREDITS AND ATTRIBUTION
+
+          Havoc 9 stands on the work of many people. Thank you, all.
+
+================================================================================
+
+   1. The foundations
+   2. The team and its helpers
+   3. Game modes
+   4. Weapons
+   5. Player models
+   6. Sounds
+   7. Text to speech
+   8. Tools and plugins
+   9. Adventure mode and Master Sword
+  10. Mutants, robots and bosses
+  11. Main menu
+  12. Music and radio
+  13. Maps and skies
+  14. Parts of the game and its server
+  15. Typefaces
+  16. What Havoc 9 is built with
+  17. Makers we do not know yet
+
+
+--------------------------------------------------------------------------------
+ 1. THE FOUNDATIONS
+--------------------------------------------------------------------------------
+
+  The Specialists 3.0
+      Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini
+
+  The rest of The Specialists' team
+      Everyone on the team's page, by name in reTS\CREDITS.md
+
+  Half-Life and its SDK
+      Valve
+
+      Note      Havoc 9 is not made, endorsed or supported by Valve
+
+  Half-Life Updated, on which reTS is built
+      Sam Vanheer and its contributors, by name in reTS\CREDITS.md
+
+  Original Havoc 9 universe
+      Cosmo
+
+  Xash3D engine
+      Unkle Mike, FWGS team and maintainers
+
+  reTS and recompiled source binaries
+      stevenlAFl
+
+
+--------------------------------------------------------------------------------
+ 2. THE TEAM AND ITS HELPERS
+--------------------------------------------------------------------------------
+
+  Founder and project lead
+      2cwldys
+
+  Havoc 9 Team Elimination Mode
+      2cwldys, Claude
+
+  Assistance with mapping
+      Mr Fisk
+
+  Sharing various tools and mapper assistance
+      BabblingBrook
+
+  h9_te_meridian
+      Deoroot
+
+
+--------------------------------------------------------------------------------
+ 3. GAME MODES
+--------------------------------------------------------------------------------
+
+  Roleplay mode (Apollo RP)
+      The Apollo RP Team, Douglas Sherk among them
+
+      Source    github.com/DouglasSherk/Apollo-RP
+      Licence   none in the repository; shipped with its authors' agreement
+      Changes   see H9ApolloRP\ORIGIN.txt
+
+  Race and Rally modes
+      Deoroot, made with SMAK
+
+      Covers    reTS game and client code, the rally cars, the rally interior,
+                the rc_rally01 map with its props, textures and sky, the rally
+                sounds and HUD sprites
+
+  Rally mode's driving, cameras and car menu
+      Behaviour studied from HL Rally by the HL Rally team
+
+      Note      read for method and numbers only; no code, text, models, sounds
+                or pictures taken
+
+  h9_car's driving model
+      Method studied from Diffusion's func_car by Aynekko
+
+      Note      no code taken
+
+  GPL Natural Selection turret code
+      Unknown Worlds Entertainment
+
+
+--------------------------------------------------------------------------------
+ 4. WEAPONS
+--------------------------------------------------------------------------------
+
+  PPSh-41 weapon models (view, player and world)
+      Based on "PPSh-41" by Zillious
+
+      Source    sketchfab.com/3d-models/ppsh-41-5c8a64490fa747389e9cfcaecc69c88a
+      Licence   attribution, see ppsh41_ATTRIBUTION.txt
+
+  PPSh-41 firing sound
+      Darkest Hour: Europe '44-'45 team (the free Red Orchestra mod)
+
+  Laser rifle weapon models (view, player and world)
+      Based on "Sci-Fi Marksman Rifle (Updated Textures)" by Jett Spaulding
+
+      Source    skfb.ly/ozONJ
+                sketchfab.com/3d-models/sci-fi-marksman-rifle-updated-textures-909c08e41bb3491bac9110d9cf1d48e4
+      Licence   CC BY 4.0, creativecommons.org/licenses/by/4.0,
+                see laserrifle_ATTRIBUTION.txt
+
+  Laser rifle sounds and sprites
+      Made for Havoc 9 Team Elimination Mode
+
+  Red laser MG42 weapon models (view, player and world)
+      Englishbob's MG42 (made on the M60)
+
+      Changes   re-textured and given its bipod, mounted and energy-cell reload
+                animations for Havoc 9
+
+
+--------------------------------------------------------------------------------
+ 5. PLAYER MODELS
+--------------------------------------------------------------------------------
+
+  hf_officer, hf_cyberofficer, hf_gasofficer and hf_lieutenant player models
+      EnglishBob/IcE
+
+  MSR_Recon model
+      Kron AKA Public Enemy
+
+  scda_Spy02 player model
+      EA Games (model), HL Dave (rip), TS Team (animations), Der Graue Fuchs
+      (convert, compile)
+
+  The Specialists' own player models
+      Morfeo, Omega, John_Matrix, Supernovae; Castor Troy by RAvEN and Dit.{Z}
+
+      Note      each one's part in reTS\CREDITS.md
+
+
+--------------------------------------------------------------------------------
+ 6. SOUNDS
+--------------------------------------------------------------------------------
+
+  Ship engine, cut-off, take-off and landing sounds
+      Qvantor
+
+      Files     sound\h9\ship_thrust, ship_cutoff, ship_takeoff, ship_landing
+      Source    "Spaceship Engine Loop"           freesound.org/s/883844
+                "Spaceship Engine Stop"           freesound.org/s/883845
+                "Spaceship Takeoff"               freesound.org/s/883858
+                "Spaceship Landing"               freesound.org/s/883859
+      Licence   CC0
+      Changes   cut, looped and levelled for Havoc 9
+
+  Uniform sounds
+      mlsulli, ChemiCatz, RutgerMuller and Joedozer
+
+      Files     sound\h9\uniform_on, uniform_off
+      Source    mlsulli, "Clothing movement_Jacket"
+                    freesound.org/s/234851
+                ChemiCatz, "bag_strap_buckle"
+                    freesound.org/s/744123
+                RutgerMuller, "Zipper Unzip 3 (Slow)"
+                    freesound.org/s/51176
+                Joedozer, "taking off a coat and tossing it on the ground"
+                    freesound.org/s/640811
+      Licence   CC0
+      Changes   cut and joined for Havoc 9
+
+  Footsteps, doors, ambience and pickups that take the place of Half-Life's
+      The Sonniss #GameAudioGDC bundles and the sound makers in them
+
+      Licence   royalty-free, no attribution needed
+      Note      101 files, each with its maker in valve\REPLACEMENTS.md
+
+
+--------------------------------------------------------------------------------
+ 7. TEXT TO SPEECH
+--------------------------------------------------------------------------------
+
+  Kokoro text to speech model and voices (ts\h9tts)
+      hexgrad, Kokoro-82M
+
+      Source    8-bit ONNX build from onnx-community/Kokoro-82M-v1.0-ONNX
+      Licence   Apache 2.0
+
+  Text to speech phoneme dictionaries and algorithm
+      Misaki by hexgrad
+
+      Licence   Apache 2.0
+      Note      pronunciations partly derived from CMUdict (Carnegie Mellon
+                University)
+
+  ONNX Runtime
+      Microsoft
+
+      Licence   MIT
+
+
+--------------------------------------------------------------------------------
+ 8. TOOLS AND PLUGINS
+--------------------------------------------------------------------------------
+
+  SMAK, the Studio Model Agent Kit
+      Deoroot (creator), stevenlAFl
+
+      Licence   MIT
+
+  GoldSrc asset toolkit (tools\goldsrc_toolkit)
+      Aurora
+
+  RCBotOld
+      agprobocop, wootguy, jpiolho, Cheeseh
+
+  Compts ELO plugin backend
+      xjiro
+
+  EntMod4
+      Now Valve employee Drunken_F00l
+
+  Shovemod source
+      Styles
+
+
+--------------------------------------------------------------------------------
+ 9. ADVENTURE MODE AND MASTER SWORD
+--------------------------------------------------------------------------------
+
+  Adventure mode (msscript, adv_ maps)
+      Deoroot, with Master Sword Classic's script engine
+
+      See       credits in msscript\CREDITS.md
+
+  msscript's script engine
+      The Master Sword Classic team
+
+      Covers    the script language and its interpreter, the monster, character
+                and item code it runs
+      Source    from Master Sword Classic's source
+      Licence   GPLv3
+
+  Master Sword and Master Sword Classic
+      The Master Sword team and MSRevive (github.com/msrevive)
+
+      Source    scripts from msrevive/mscscripts; models, sprites and sounds
+                from msrevive/assets
+      Licence   GPLv3
+
+  Master Sword Revive (MSRevive) team
+      github.com/msrevive
+
+      Covers    the GPLv3 release of Master Sword's models, sprites and sounds
+                (msrevive/assets), the Master Sword Classic scripts
+                (msrevive/mscscripts) and the Master Sword Rebirth client
+      Licence   text in models\monsters\LICENSE-MSRevive-assets-GPLv3.txt
+
+  Master Sword Classic source, from which msscript's code is copied
+      As published by bernta
+
+      Source    github.com/bernta/masterswordclassic
+      Licence   GPLv3
+
+  Master Sword Rebirth client, from which the adventure's character screen is
+  ported
+      MSRevive
+
+      Source    github.com/msrevive/masterswordrebirth
+      Licence   Half-Life SDK licence
+
+
+--------------------------------------------------------------------------------
+ 10. MUTANTS, ROBOTS AND BOSSES
+--------------------------------------------------------------------------------
+
+  The twelve mutants
+      Scripts by the Master Sword Classic team, Thothie and greatguys1 among
+      them
+
+      Covers    stealth, crawler, leaper, shambler, burner, revenant, brute and
+                ravager
+      Source    scripts from msrevive/mscscripts; models from msrevive/assets
+                (GPLv3)
+      Changes   renamed and rebalanced for Havoc 9
+
+  The Lobber Mutant and the Crystal Lobber Mutant
+      Master Sword Classic's Troll Lobber script by Thothie
+      (msrevive/mscscripts); the troll model and sounds from msrevive/assets
+
+      Source    msrevive/mscscripts; msrevive/assets (GPLv3)
+      Changes   renamed, the model painted again, and a crystal kind that
+                throws a mined crystal, for Havoc 9
+
+  The hive's further mutants, the huge mutant and the tube queen mutant boss
+      Models by the Master Sword team and the Master Sword Classic team,
+      released by the MSRevive team
+      Scripts by the Master Sword Classic team, greatguys1 among them
+
+      Covers    the ant, soldier ant, beak, chumtoad, demonwing, big, huge and
+                fire demonwing, hunter, horror, ravenous, ember and pale
+                ravenous, skeleton, great shambler and tube mutants, each with
+                its toxic, acid and alpha kinds; the huge mutant (Master Sword's
+                huge zombie); the tube queen mutant boss
+      Source    models in msrevive/assets (GPLv3)
+                scripts in msrevive/mscscripts (licence pending with MSRevive)
+      Changes   every model painted again for Havoc 9; scripts renamed and
+                rebalanced for Havoc 9
+
+  The Rust Hound, the Gatecrusher and the Sand Reaper Mutants
+      Made by Havoc 9: models, animations, paint and scripts
+
+      Covers    each with its toxic, acid and alpha kinds
+      Note      their voices are Master Sword Classic's sounds, from
+                msrevive/assets (GPLv3)
+
+  Robot grunt's skeleton and animations
+      The Specialists' merc player model by Morfeo (model) and Omega (skin)
+
+      Note      its readme asks for permission before reuse,
+                see msscript\models\monsters\merc.txt
+
+  Cyclopus and insane cancer boss models
+      ThomasVonWinkler (Thomas von Winkler)
+
+      Note      signed made_by_winkler, www.specialistsmod.net.ru; provided by
+                the owner, see msscript\models\monsters\winkler.txt
+
+
+--------------------------------------------------------------------------------
+ 11. MAIN MENU
+--------------------------------------------------------------------------------
+
+  cdak main-menu background video
+      Quite & orange: Ized (code), unc (code, shader), dune aka brothomstates
+      (music, synth code)
+
+      Files     ts\media\h9_cdak_bg.avi
+                havoc9.org\assets\home\bg-cdak.mp4 (13 seconds of it)
+      Source    "cdak", 4k intro, 1st at Chaos Constructions 2010
+                pouet.net/prod.php?which=55758
+      Licence   none stated; used with credit, and removed if the authors ask
+      Changes   a 30-second section, recoloured to the menu's purple and orange,
+                looped, its music removed
+
+
+--------------------------------------------------------------------------------
+ 12. MUSIC AND RADIO
+--------------------------------------------------------------------------------
+
+  "Yellow Planet" (reversed), on the website and in the main menu
+      Steve Jablonsky, from Command & Conquer 3: Tiberium Wars by EA
+
+      Files     ts\sound\music\yellowplanetreversed.mp3,
+                havoc9.org\assets\yellowplanetreversed.mp3
+      Licence   none stated; used with credit, and removed if the rights
+                holders ask
+      Changes   played backwards
+
+  "Surviving Hope"
+      2cwldys
+
+      Files     ts\sound\music\surviving_hope.mp3
+
+  itsadream, ihateher, fivefingers, deadinsects and twoplustwo
+      The Specialists 3.0
+
+      Files     ts\sound\music
+
+  Radio Free Zion, a station of the in-game radio
+      Radio Free Zion, radiofreezion.net
+
+      Note      the player's own game connects to the station; Havoc 9 hosts
+                and relays nothing of it
+
+
+--------------------------------------------------------------------------------
+ 13. MAPS AND SKIES
+--------------------------------------------------------------------------------
+
+  The Specialists' maps
+      Schmung, Clan-Killer, WillSchnevel, 3D-Mike, Mazy, EviLTaxi,
+      Lois_Must_Die, X-Tender, Stratesiz, Dredd, manah, Cayle George, Stinkey
+      and Morfeo
+
+      Note      which map is whose, and whose textures, sounds and models are
+                in it: reTS\CREDITS.md
+
+  ts_lobby
+      Morfeo (first map and concept), BIDO (the 2004 rework)
+
+  Skies
+      Dash (Moonlight Passage and others), SuperCrazy (Morning Mountains), The
+      Mighty Pete (True Blue), John Staats (LMCity1), JoNaS (g_night)
+
+
+--------------------------------------------------------------------------------
+ 14. PARTS OF THE GAME AND ITS SERVER
+--------------------------------------------------------------------------------
+
+  AMX Mod X
+      The AMX Mod X Development Team (AlliedModders)
+
+      Licence   GPLv3 with its module exception
+      Note      PCRE and AsmJit are in it, under their own licences
+
+  Metamod-R
+      The ReHLDS team, from Metamod by Will Day and Metamod-P by Jussi
+      Kivilinna
+
+      Licence   GPLv3
+
+  AmxxEasyHttp, the web requests of the server plugins
+      Igor Minin
+
+      Licence   its own, easy_http_LICENSE.txt
+
+  Stripper2
+      Alfred Reynolds and botman
+
+      Licence   GPLv2 or newer
+      Changes   built for Metamod-R
+
+  FidelityFX Super Resolution 1, the picture upscaler
+      AMD
+
+      Licence   MIT
+
+  WebView2, the web pages inside the game
+      Microsoft
+
+      Licence   BSD-style
+
+  stb_truetype, the letters of the new menus
+      Sean Barrett
+
+      Licence   MIT or public domain
+
+  Emscripten, the web client's compiler and runtime
+      The Emscripten authors
+
+      Licence   MIT and NCSA
+
+  DeltaPatcher, the downloads of the mods
+      2cwldys
+
+      Source    github.com/2cwldys/deltapatcher
+      Licence   MIT
+
+
+--------------------------------------------------------------------------------
+ 15. TYPEFACES
+--------------------------------------------------------------------------------
+
+  Orbitron
+      The Orbitron Project Authors (The League of Moveable Type)
+
+      Licence   SIL Open Font License 1.1
+
+  Rajdhani
+      Indian Type Foundry
+
+      Licence   SIL Open Font License 1.1
+
+  Share Tech Mono
+      Carrois Type Design, Ralph du Carrois
+
+      Licence   SIL Open Font License 1.1
+
+
+--------------------------------------------------------------------------------
+ 16. WHAT HAVOC 9 IS BUILT WITH
+--------------------------------------------------------------------------------
+
+  SDHLT, the map compilers
+      seedee and the contributors of SDHLT, from ZHLT v34 by vluzacn
+
+      Licence   GPL, with the Valve SDK and id Software terms
+
+  hyperframes
+      HeyGen
+
+      Licence   Apache 2.0
+
+  ES, the command line of Everything
+      voidtools
+
+      Licence   MIT
+
+  b2executable
+      julianollivieira
+
+      Licence   GPLv3
+
+  AMBuild
+      AlliedModders
+
+      Licence   BSD-style
+
+  nodemod-goldsrc
+      The nodemod project
+
+      Source    github.com/nodemod/nodemod-goldsrc
+
+  Blender
+      The Blender Foundation and its contributors
+
+      Licence   GPL
+
+  rust-blender-mcp
+      EL4CTEO
+
+      Licence   Apache 2.0
+
+  sculta
+      wrong-nebula
+
+      Licence   GPLv3
+
+  TripoSR
+      Tripo AI and Stability AI
+
+      Licence   MIT
+
+  BlazePose
+      Google
+
+      Licence   Apache 2.0
+
+  MakeHuman's base body
+      The MakeHuman team
+
+      Licence   CC0
+
+
+--------------------------------------------------------------------------------
+ 17. MAKERS WE DO NOT KNOW YET
+--------------------------------------------------------------------------------
+
+  Player models that came without a readme
+      If you made one, or know who did, tell us on Discord or in the forum
+
+      Files     A91B, arcticgenome, blackops, CampisisTerror2, dergeisthood2,
+                DGF_ (all), dolghp, ed209_ts, Epsilon_Mutant,
+                esperanza-resident, Kronhell, Legionnaire2, MCPDgunship,
+                Methric1, MGS_Guard, Mobius-Private, Opfor, PMC1 to PMC7,
+                reconT, rober, spet, SURPstalker, swat, t-ster, taliban,
+                terror, Urban, V-NVA1, V-Sniper, wehrmacht_sniper
+
+  Music whose maker is not written down here
+      If you know the right credit, tell us
+
+      Files     alwaysknew, burned, clubbedtodeath_ii, contaminated,
+                equilibrium, equilibrium_final_countdown, equilibrium_suite,
+                floatingmuseum, grammaton_cleric, prophecy_theme,
+                rachels_song, supression and vangelis, in ts\sound\music
+
+  Three maps of The Specialists
+      Their files name nobody: ts_fall, ts_henningsen and ts_urbannights
+
+
+================================================================================
+   We do not claim ownership of any assets. Everything above belongs to the
+   people who made it.
+================================================================================
