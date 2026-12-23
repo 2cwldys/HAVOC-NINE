@@ -176,8 +176,9 @@ def not_whole(path):
 
 
 def never(rel):
-    name = rel.split("/")[-1].lower()
-    return name in NEVER_NAMES or name.endswith(NEVER_EXT)
+    parts = rel.lower().split("/")
+    # ts_mods: the mods this player installed (docs\\MODS_INSTALLING.txt)
+    return parts[-1] in NEVER_NAMES or parts[-1].endswith(NEVER_EXT) or "ts_mods" in parts[:-1]
 
 
 def walk(root, top):
