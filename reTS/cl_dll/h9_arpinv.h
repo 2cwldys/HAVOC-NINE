@@ -27,8 +27,26 @@ bool H9ArpInv_IsUp();
 // Where the window lies on the screen while it is open; false when it is not.
 bool H9ArpInv_Window(int& x, int& y, int& w, int& h);
 
+// cl_h9_arp_ui is not 0 and this game can draw the new look (not the web client): Roleplay's and Adventure's windows, menus and HUD panels are drawn in it.
+// 0 gives every one of them its old look back, at once.
+bool H9ArpUi_On();
+
 // cl_h9_arpinv is not 0: the game says in _h9vgui that it has the window (6) and not (5).
 bool H9ArpInv_Wanted();
+
+// The shop window (h9_arpshop.cpp) shows the player's things beside the goods: while it has the inventory the server fills the model as if the inventory
+// window were open, and that window is neither drawn nor clicked. true: from now on, false: it goes back and is closed. Lent is false too once the inventory
+// window itself has been asked for meanwhile (cl_h9_inventory, a search, an exchange, the doctor's implants): then that window stands open.
+namespace arpinv
+{
+struct Model;
+struct InvCanvas;
+} // namespace arpinv
+void H9ArpInv_Lend(bool on);
+void H9ArpInv_LendEnds(); // the server has closed the shop: it may be opening the inventory in its place, so Lend(false) comes a moment later
+bool H9ArpInv_Lent();
+arpinv::Model& H9ArpInv_Model();
+arpinv::InvCanvas& H9ArpInv_Canvas(); // the items' pictures
 
 // From the context menu (h9_arpctx.cpp), which stands over the window and takes the buttons while it is up: the buttons as they are when the menu goes, so that one held then
 // is no click on the window.

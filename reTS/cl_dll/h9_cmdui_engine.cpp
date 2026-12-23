@@ -4,6 +4,7 @@
 #include "triangleapi.h"
 #include "ts_hud.h"
 #include "h9_cmdui_engine.h"
+#include "h9_theme.h"
 
 #include <memory>
 
@@ -22,6 +23,9 @@ struct EngineGfx : cmdui::Gfx
 	int white = 0; // a small white texture: the untextured triangles draw with it
 	bool tried = false;
 	int gen = 0;   // bumped by Reset: the textures of the last level are gone
+	bool themed = false; // the Roleplay windows: H9's purples in the player's colour (H9CmdUi_ArpFrame)
+	bool exact = false;
+	void Exact(bool on) override { exact = on; }
 
 	int Width() override { return ScreenWidth; }
 	int Height() override { return ScreenHeight; }
@@ -66,10 +70,20 @@ struct EngineGfx : cmdui::Gfx
 		tri->RenderMode(mode);
 		tri->CullFace(TRI_NONE);
 		tri->Begin(TRI_TRIANGLES);
+		const bool move = themed && !exact && !h9theme::Held().shift.identity;
+		int r = 0, g = 0, b = 0, last = -1;
 		for (int i = 0; i < n - n % 3; i++)
 		{
 			const cmdui::Vtx& p = v[i];
-			tri->Color4fRendermode(p.r / 255.0f, p.g / 255.0f, p.b / 255.0f, p.a / 255.0f, mode);
+			const int key = p.r << 16 | p.g << 8 | p.b;
+			if (key != last) // most of a shape's corners have one colour
+			{
+				last = key;
+				r = p.r, g = p.g, b = p.b;
+				if (move)
+					h9theme::TintHeld(r, g, b);
+			}
+			tri->Color4fRendermode(r / 255.0f, g / 255.0f, b / 255.0f, p.a / 255.0f, mode);
 			tri->TexCoord2f(p.u, p.v);
 			tri->Vertex3f(p.x, p.y, 0.0f);
 		}
@@ -111,7 +125,21 @@ cmdui::Ui& H9CmdUi_Frame()
 		s_ui.reset(new cmdui::Ui(s_gfx));
 	s_ui->Begin(s_cvScale ? s_cvScale->value : 1.0f, gHUD.m_flTime);
 	s_ui->Solid(s_cvSolid ? s_cvSolid->value : 1.0f);
+	s_gfx.themed = s_gfx.exact = false;
 	return *s_ui;
+}
+
+cmdui::Ui& H9CmdUi_ArpFrame()
+{
+	cmdui::Ui& u = H9CmdUi_Frame();
+	h9theme::Generation(); // reads the player's colour
+	s_gfx.themed = true;
+	return u;
+}
+
+bool H9CmdUi_Can()
+{
+	return !s_gfx.Plain();
 }
 
 int H9CmdUi_Generation()

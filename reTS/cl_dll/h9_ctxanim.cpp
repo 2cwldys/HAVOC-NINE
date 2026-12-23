@@ -50,6 +50,7 @@ to raise (a gun or a claw for a forearm, h9_ctxanim_pose.h) is left alone too, a
 #include "in_defs.h"
 #include "r_studioint.h"
 #include "h9_arpinv.h"
+#include "h9_arpshop.h"
 #include "h9_faction.h"
 #include "h9_arpctx.h"
 #include "h9_sttab.h" // the Strategy menu raises the wrist as Apollo RP's windows do
@@ -362,7 +363,7 @@ void Mine(int me, float now, float dt)
 	if (H9ArpWindow_IsUp())
 	{
 		s_openAt = now;
-		s_after = H9ArpInv_IsUp() || H9Faction_IsUp() ? AFTER_WINDOW : AFTER_MENU;
+		s_after = H9ArpInv_IsUp() || H9ArpShop_IsUp() || H9Faction_IsUp() ? AFTER_WINDOW : AFTER_MENU;
 		s_wanted = true;
 	}
 	else if ((s_key & H9CA_MENU) != 0 && gHUD.m_Menu.m_fMenuDisplayed)
@@ -541,7 +542,7 @@ void Light(const Kind& k, int player, const float* at, float radius, float stren
 
 bool H9ArpWindow_IsUp()
 {
-	return H9ArpInv_IsUp() || H9Faction_IsUp() || H9ArpCtx_IsUp() || H9StTab_IsUp();
+	return H9ArpInv_IsUp() || H9ArpShop_IsUp() || H9Faction_IsUp() || H9ArpCtx_IsUp() || H9StTab_IsUp();
 }
 
 void H9CtxAnim_Init()

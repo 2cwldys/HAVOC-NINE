@@ -46,8 +46,29 @@ struct Col
 const Col LIT = {182, 145, 234}, RAIL = {133, 98, 178}, DET = {166, 154, 192}, TXT = {235, 230, 245}, OK = {96, 200, 120}, WARN = {236, 204, 84}, BAD = {236, 96, 96};
 const Col NIGHT = {10, 7, 18}, HOT = {110, 84, 150}, EDGE = {76, 58, 104}, OFFLINE = {80, 66, 104}, OFFTEXT = {112, 102, 130};
 
+// The new look (cl_h9_arp_ui): what it draws in a way of its own, in pixels. Places, words, clicks and keys are the same in both looks; the rest of
+// the new one is in how its Canvas draws a box, a button and a text (h9_facwin_v2.h).
+struct NewLook
+{
+	virtual void Frame(int x, int y, int w, int h, int bar, int lit) = 0; // the window; lit: the HOLD_* edges under the cursor
+	virtual void Title(int x, int yMid, int most, const char* s) = 0;
+	virtual void Chip(int right, int yMid, const char* s) = 0;
+	virtual void TitleButton(int x, int y, int w, int h, char kind, bool hot) = 0; // '^', 'V', '_', 'X'
+	virtual void Box(int x, int y, int w, int h, const Col& fill, int a, const Col& line) = 0;
+	virtual void Button(int x, int y, int w, int h, const char* s, bool on, bool hot, const Col& c) = 0;
+	virtual void Tab(int x, int y, int w, int h, const char* s, bool on, bool hot) = 0;
+	virtual void Tick(int x, int y, int side, bool on, bool live) = 0;
+	virtual void Dot(int x, int y, int d, const Col& c) = 0;
+	virtual void Bar(int x, int y, int w, int h, int ty, int th) = 0;
+	virtual void Rule(int x0, int x1, int y, const Col& c) = 0;
+	virtual void Progress(int x, int y, int w, int h, float part, const Col& c) = 0;
+	virtual void Warning(int x, int yMid, const Col& c) = 0;
+	virtual void Foot(int x, int right, int line, int yMid, const char* s, int most) = 0;
+};
+
 struct Canvas
 {
+	NewLook* look = nullptr; // null: the look of these lines and letters
 	float scale = 1.0f; // of the letters: FONT_DEF's sizes times this
 	int stopY = 0;      // nothing is drawn from this y down: a window rolled up to its title bar (h9_minimize.h); 0 for none
 	virtual void Fill(int x, int y, int w, int h, const Col& c, int a) = 0; // a: 255 hides what is behind
@@ -743,7 +764,13 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	}
 
 	void Fill(float x, float y, float w, float h, const Col& c, int a) { m_c->Fill(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y), c, a); }
-	void HLine(float x0, float x1, float y, const Col& c, int a = 255) { m_c->Fill(X(x0), Y(y), X(x1) - X(x0), Px(1), c, a); }
+	void HLine(float x0, float x1, float y, const Col& c, int a = 255)
+	{
+		if (m_c->look)
+			m_c->look->Rule(X(x0), X(x1), Y(y), c);
+		else
+			m_c->Fill(X(x0), Y(y), X(x1) - X(x0), Px(1), c, a);
+	}
 	void Edge(float x, float y, float w, float h, const Col& c)
 	{
 		const int x0 = X(x), y0 = Y(y), x1 = X(x + w), y1 = Y(y + h), n = Px(1);
@@ -754,8 +781,39 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	}
 	void Box(float x, float y, float w, float h, const Col& fill, int a, const Col& line)
 	{
+		if (m_c->look)
+		{
+			m_c->look->Box(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y), fill, a, line);
+			return;
+		}
 		Fill(x, y, w, h, fill, a);
 		Edge(x, y, w, h, line);
+	}
+	// The window's title, and the words at its bottom: line is where the new look rules them off
+	void Title(const char* s, float most)
+	{
+		if (m_c->look)
+			m_c->look->Title(X(28), Y(32), (int)(most * m_s), s);
+		else
+			Text(28, 18, s, LIT, F21B, most);
+	}
+	void Foot(float y, float line, float right, const char* s, float most = 0)
+	{
+		if (m_c->look)
+			m_c->look->Foot(X(28), X(right), Y(line), Y(y + 8), s, most > 0 ? (int)(most * m_s) : X(right) - X(28));
+		else
+			Text(28, y, s, DET, F11, most);
+	}
+	// A tab, or anything else that is one of a few
+	void TabBox(float x, float y, float w, float h, const char* s, bool on, bool hot)
+	{
+		if (m_c->look)
+		{
+			m_c->look->Tab(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y), s, on, hot);
+			return;
+		}
+		Box(x, y, w, h, on || hot ? HOT : NIGHT, on ? 190 : hot ? 110 : 180, on ? LIT : RAIL);
+		Mid(x + w / 2, y + 6, s, on ? TXT : DET, on ? F13B : F13);
 	}
 
 	// most: the units it may take, 0 for any; a longer text ends in ..
@@ -832,6 +890,15 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	void Button(float x, float y, float w, float h, const char* s, bool on, const Col& c, int act, int arg = 0)
 	{
 		const bool hot = on && Add(x, y, w, h, act, arg) && (!popup || m_pop);
+		if (NewLook* l = m_c->look)
+		{
+			const int x0 = X(x), y0 = Y(y), w0 = X(x + w) - x0, h0 = Y(y + h) - y0;
+			if (y == 18 && w == 28) // the title's own: "" is the one that rolls the window up
+				l->TitleButton(x0, y0, w0, h0, s[0] ? s[0] : rolled ? 'V' : '^', hot);
+			else
+				l->Button(x0, y0, w0, h0, s, on, hot, c);
+			return;
+		}
 		Box(x, y, w, h, hot ? HOT : NIGHT, hot ? 170 : 200, on ? LIT : OFFLINE);
 		Mid(x + w / 2, y + h / 2 - 9, s, on ? c : OFFTEXT, F13);
 	}
@@ -851,6 +918,11 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	// a tick in a box of 18 x 18
 	void Tick(float x, float y, bool on, bool live)
 	{
+		if (m_c->look)
+		{
+			m_c->look->Tick(X(x), Y(y), X(x + 18) - X(x), on, live);
+			return;
+		}
 		const Col dim = {90, 76, 116};
 		Box(x, y, 18, 18, NIGHT, 220, live ? LIT : dim);
 		if (!on)
@@ -868,6 +940,11 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	void Dot(float x, float y, const Col& c)
 	{
 		const int d = Px(8), x0 = X(x), y0 = Y(y);
+		if (m_c->look)
+		{
+			m_c->look->Dot(x0, y0, d, c);
+			return;
+		}
 		for (int i = 0; i < d; i++)
 		{
 			const float v = (i + 0.5f) / d * 2 - 1;
@@ -880,15 +957,24 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 
 	void Bar(float x, float y, float h, int all, int seen, int from)
 	{
-		Box(x, y, 6, h, NIGHT, 160, EDGE);
 		m_trackY = Y(y);
 		m_trackH = Y(y + h) - Y(y);
+		if (!m_c->look)
+			Box(x, y, 6, h, NIGHT, 160, EDGE);
 		if (all <= seen)
+		{
+			if (m_c->look)
+				m_c->look->Bar(X(x), Y(y), X(x + 6) - X(x), m_trackH, Y(y), m_trackH);
 			return;
+		}
 		float t = h * seen / all;
 		if (t < 18)
 			t = 18;
-		Fill(x, y + (h - t) * from / (all - seen), 6, t, RAIL, 220);
+		const float ty = y + (h - t) * from / (all - seen);
+		if (m_c->look)
+			m_c->look->Bar(X(x), Y(y), X(x + 6) - X(x), m_trackH, Y(ty), Y(ty + t) - Y(ty));
+		else
+			Fill(x, ty, 6, t, RAIL, 220);
 		Add(x - 5, y, 18, h, ACT_SCROLL, 0);
 	}
 
@@ -896,6 +982,11 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	{
 		const Col fill = {26, 20, 40}, white = {255, 255, 255}, line = {60, 46, 84};
 		const float W = 1000 + m_dw, H = 580 + m_dh;
+		if (m_c->look)
+		{
+			m_c->look->Frame(X(0), Y(0), X(W) - X(0), Y(H) - Y(0), Y(58) - Y(0), at);
+			return;
+		}
 		const int step = Y(H) - Y(0) > 200 * Px(3) ? (Y(H) - Y(0)) / 200 : Px(3);
 		Fill(0, 0, W, H, fill, 226);
 		for (int y = Y(0); y < Y(H); y += step)
@@ -932,6 +1023,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 			if (hit[i].y < stop)
 				hit[k++] = hit[i];
 		hits = k;
+		if (m_c->look) // its frame ends there already
+			return;
 		const Col line = {60, 46, 84};
 		const int a = Px(16), n = Px(2), low = stop - Px(8);
 		m_c->Fill(X(0), stop - Px(1), X(W) - X(0), Px(1), line, 255);
@@ -945,6 +1038,8 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 	void RollButton(float x, int act)
 	{
 		Button(x, 18, 28, 28, "", true, TXT, act);
+		if (m_c->look)
+			return;
 		Arrow(x, 18, 28, 28, !rolled, TXT); // up rolls it up, down rolls it down
 	}
 
@@ -957,7 +1052,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		up[i] = 0;
 		const float wide = m_c->TextW(F12, line) / m_s;
 		const float rx = 932 + m_dw - (minimizable ? 64 : 0); // the "^" and the "_" stand left of the X
-		Text(28, 18, up, LIT, F21B, rx - 28 - 24 - wide);
+		Title(up, rx - 28 - 24 - wide);
 		const bool central = (m.head.flags & HF_CENTRAL) != 0;
 		Right(rx, 16, central ? "HAVOC 9 CENTRAL" : "THIS SERVER ONLY", central ? OK : DET, F12B);
 		Right(rx, 33, line, DET, F12);
@@ -980,8 +1075,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 		{
 			const float x = 28 + t * 138.0f;
 			const bool on = t == tab, hot = Add(x, 70, 130, 30, ACT_TAB, t) && !popup;
-			Box(x, 70, 130, 30, on || hot ? HOT : NIGHT, on ? 190 : hot ? 110 : 180, on ? LIT : RAIL);
-			Mid(x + 65, 76, t == 2 ? "RELATIONS" : t ? "RANKS" : "MEMBERS", on ? TXT : DET, on ? F13B : F13);
+			TabBox(x, 70, 130, 30, t == 2 ? "RELATIONS" : t ? "RANKS" : "MEMBERS", on, hot);
 		}
 		Button(472 + m_dw, 70, 148, 30, "< ALL FACTIONS", true, TXT, ACT_ALL);
 		Plaque(m, 628 + m_dw, 70);
@@ -1320,7 +1414,7 @@ protected: // the bank window (h9_bank_ui.h) is drawn and held with the same
 
 	void Bottom(const Model& m)
 	{
-		Text(28, 546 + m_dh, !Own(m) ? (m.In() ? "CLICK YOUR FACTION TO OPEN IT     ESC CLOSES" : "ESC CLOSES") : tab != 1 ? "CLICK A NAME TO PICK IT     ESC CLOSES" : m.Leader() ? "CLICK A BOX TO CHANGE A RIGHT     ESC CLOSES" : "THE LEADER SETS THE RANKS     ESC CLOSES", DET, F11);
+		Foot(546 + m_dh, 526 + m_dh, 972 + m_dw - 170, !Own(m) ? (m.In() ? "CLICK YOUR FACTION TO OPEN IT     ESC CLOSES" : "ESC CLOSES") : tab != 1 ? "CLICK A NAME TO PICK IT     ESC CLOSES" : m.Leader() ? "CLICK A BOX TO CHANGE A RIGHT     ESC CLOSES" : "THE LEADER SETS THE RANKS     ESC CLOSES");
 		if (!Own(m))
 			Button(812 + m_dw, 534 + m_dh, 160, 28, "CLOSE", true, TXT, ACT_CLOSE);
 		else if (m.Leader())

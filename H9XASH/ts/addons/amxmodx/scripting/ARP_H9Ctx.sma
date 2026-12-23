@@ -1084,7 +1084,7 @@ stock ctx_fine_why(id,target,why[],len)
 	else if(!n)
 		copy(why,len,"No amounts are set")
 	else if(ctx_funds(target) < ctx_least(amounts,n))
-		copy(why,len,"He has no money")
+		copy(why,len,"Has no money")
 	else
 		ctx_reach_why(id,target,RANGE_MONEY,why,len)
 }
@@ -1099,7 +1099,7 @@ stock ctx_give_why(id,target,why[],len)
 	else if(is_user_bot(target))
 		copy(why,len,"Bots cannot hold money")
 	else if(!ARP_PlayerReady(target))
-		copy(why,len,"He is not ready")
+		copy(why,len,"Not ready")
 	else if(ARP_GetUserWallet(id) < ctx_least(amounts,n))
 		copy(why,len,"Your wallet is empty")
 	else
@@ -1249,7 +1249,7 @@ stock ctx_page_amounts(id,target,page)
 		if(!row[0])
 		{
 			if(page == CTXP_FINE && amounts[i] > ctx_funds(target))
-				copy(row,CTX_NOTE_LEN - 1,"He cannot pay")
+				copy(row,CTX_NOTE_LEN - 1,"Cannot pay")
 			else if(page == CTXP_GIVE && amounts[i] > ARP_GetUserWallet(id))
 				copy(row,CTX_NOTE_LEN - 1,"You have less")
 		}
@@ -1821,6 +1821,18 @@ public CmdNpcUsed()
 	return PLUGIN_HANDLED
 }
 
+// Whether the salesman's press opens the shop window of ARP_NPCs for this player (H9Shop_Uses there); without it Speak brings the text menu
+stock ctx_shop_window(id)
+{
+	if(callfunc_begin("H9Shop_Uses","ARP_NPCs.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(g_NpcShop[id])
+
+	return callfunc_end()
+}
+
 // its rows: Speak, Heal, and the plugins' (ARP_H9CtxBuildNpc). The line under the name is its health
 stock npc_build(id,npc)
 {
@@ -1833,7 +1845,7 @@ stock npc_build(id,npc)
 	ctx_clean(text,g_BSub,CTX_NAME_LEN)
 
 	if(g_NpcTalk[id] == NPCT_SHOP)
-		ctx_add("talk","Speak","")
+		ctx_add("talk","Speak","",0,ctx_shop_window(id) ? "Opens the shop." : "")
 	else if(g_NpcTalk[id] == NPCT_MS)
 		ctx_add("talk","Speak","")
 

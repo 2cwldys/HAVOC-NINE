@@ -2,7 +2,8 @@
 // h9_arpctx.h is the outline; the model and the rules of the clicks are h9_arpctx_model.h and h9_arpctx_ui.h, the drawing h9_arpctx_ui.h's Painter.
 // Here: the message, the canvas that draws with the engine's blended fill and the HUD font, the cursor, the mouse, the keys and the
 // commands. In Strategy (its HELLO on an h9_st_ map) with cl_h9_st_ui on, the menu is laid out and drawn in Strategy's UI v2 look
-// (h9_arpctx_v2.h, client.dll item 253); Roleplay's, and Strategy's with cl_h9_st_ui 0, keep h9_arpctx_ui.h's.
+// (h9_arpctx_v2.h, client.dll item 253); everywhere else, with cl_h9_arp_ui on,
+// in Roleplay's and Adventure's new look (h9_arpctx_arp.h). With the look switched off, either keeps h9_arpctx_ui.h's.
 
 #include "hud.h"
 #include "h9_vidinit.h" // H9: a new size of the window is no new map
@@ -12,12 +13,13 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_arpctx.h"
 #include "h9_arpctx_ui.h"
-#include "h9_arpinv.h"  // H9ArpInv_SyncMouse
+#include "h9_arpinv.h"  // H9ArpInv_SyncMouse, H9ArpUi_On
 #include "h9_vgui.h"    // H9Vgui_SafeArea
 #include "h9_windows.h" // where the menu lies among H9's windows
 #include "h9_theme.h"   // the colour the player gives H9's panels in place of the purple
 #include "h9_arpctx_v2.h"      // Strategy's E menus in the UI v2 look
-#include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame
+#include "h9_arpctx_arp.h"     // Roleplay's and Adventure's in theirs
+#include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame, H9CmdUi_ArpFrame
 #include "h9_strategy_hud.h"   // H9Strategy_Active, H9Strategy_Model: the sides' names and the player's own
 #include "h9_strategy_calc.h"  // h9st::Model, SideName, SideTag
 #include "kbutton.h"
@@ -105,6 +107,19 @@ bool StrategyLook()
 	return H9Strategy_Active() && H9CmdUi_On();
 }
 
+// Roleplay's and Adventure's in theirs; Strategy with its own look switched off keeps the old menu
+bool ArpLook()
+{
+	return !H9Strategy_Active() && H9ArpUi_On();
+}
+
+cmdui::Ui& ArpUi()
+{
+	cmdui::Ui& u = H9CmdUi_ArpFrame();
+	u.ScaleTo(rp::MenuScale(ScreenWidth, ScreenHeight, UserScale()));
+	return u;
+}
+
 // the sides as Strategy's feed names them, and the player's own
 v2::Sides StrategySides()
 {
@@ -124,6 +139,8 @@ CtxLayout HomeLayout()
 {
 	if (StrategyLook())
 		return v2::BuildLayout(s_md, H9CmdUi_Frame(), SafeRect(), StrategySides());
+	if (ArpLook())
+		return rp::BuildLayout(s_md, ArpUi(), SafeRect());
 	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
 }
 
@@ -299,6 +316,11 @@ void DrawMenu(float time)
 		v2::Painter p(H9CmdUi_Frame(), s_md, s_ui, time, SafeRect(), StrategySides());
 		p.ring = RingAlpha(time);
 		p.DrawAll();
+		return;
+	}
+	if (ArpLook())
+	{
+		rp::Painter(ArpUi(), s_md, s_ui, time, SafeRect()).DrawAll();
 		return;
 	}
 	Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());

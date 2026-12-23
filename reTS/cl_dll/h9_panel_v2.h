@@ -270,6 +270,14 @@ struct Painter
 		ui.Text(ax, (b.y0 + b.y1) / 2.0f, fit, face[k], p, c, 255, align == 1 ? cmdui::AL_CENTRE : (align == 2 ? cmdui::AL_RIGHT : cmdui::AL_LEFT), track, true, false);
 	}
 
+	// A button's words without the number of its own key before them ("1. Yes" on key 1): the key stands in its box already
+	static const char* Words(const H9CtrlDef& c)
+	{
+		char own[8];
+		const int n = snprintf(own, sizeof(own), "%d. ", c.key % 10);
+		return c.key >= 1 && c.key <= 10 && 0 == strncmp(c.text, own, n) ? c.text + n : c.text;
+	}
+
 	void Control(const H9CtrlDef& c, const Rect& b, bool title, bool hot, bool marked)
 	{
 		const bool off = (c.flags & 2) != 0;
@@ -304,7 +312,7 @@ struct Painter
 				ui.Text(x + ui.S(6) + side / 2, y + h / 2, num, cmdui::F_MONO, px, lit ? cmdui::ON_ORANGE : (off ? cmdui::FAINT : cmdui::ORANGE), 255, cmdui::AL_CENTRE, 0, true, false);
 				in.x0 = (int)(x + ui.S(6) + side + ui.S(8));
 			}
-			Label(in, c.text, c.font == H9V_FONT_TITLE ? H9V_FONT_TEXT : c.font, 1, col);
+			Label(in, Words(c), c.font == H9V_FONT_TITLE ? H9V_FONT_TEXT : c.font, 1, col);
 		}
 	}
 

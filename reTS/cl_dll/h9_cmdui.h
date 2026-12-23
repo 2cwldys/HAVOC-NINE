@@ -161,6 +161,8 @@ struct Gfx
 	virtual int Upload(const char* name, int w, int h, const uint8_t* rgba) = 0;
 	// the font file's bytes (resource/fonts/h9ui/<file>); false when it is not there
 	virtual bool LoadFile(const char* file, std::vector<uint8_t>& out) = 0;
+	// what is drawn from here on keeps its colours whatever colour the player gives H9's panels (an item's tier), until it is called with false
+	virtual void Exact(bool on) { (void)on; }
 	// plain: no triangles or textures (the web client); then only these are used
 	virtual bool Plain() { return false; }
 	virtual void PlainRect(int x, int y, int w, int h, Rgb c, int a) { (void)x, (void)y, (void)w, (void)h, (void)c, (void)a; }
@@ -194,7 +196,14 @@ public:
 		now = time;
 		plain = gfx.Plain();
 		fade = 1.0f;
+		if (sprName)
+		{
+			sprName = nullptr;
+			std::vector<uint8_t>().swap(sprFile);
+		}
 	}
+	// The scale itself in place of the one Begin took from the screen, until the next Begin: for a window that has worked out its own (h9_arpinv_v2.h).
+	void ScaleTo(float scale) { s = scale < 0.5f ? 0.5f : scale; }
 	float S(float v) const { return v * s; }
 	int Si(float v) const { return (int)floorf(v * s + 0.5f); }
 	float Hair() const { return s >= 1.5f ? 2.0f : 1.0f; }
@@ -419,7 +428,7 @@ public:
 	// screen's, its top left at x, y. False when there is no such picture (or no textures): the caller draws something else.
 	bool Picture(const char* file, float x, float y, int times, Rgb c, int a);
 
-	// One frame of a sprite file (.spr, 8 bit, single frames, 256 px a side at most), averaged down to px pixels square (64 at most), its top left
+	// One frame of a sprite file (.spr, 8 bit, single frames, 256 px a side at most), averaged down to px pixels square (128 at most), its top left
 	// at x, y, in its own colours. False when there is no such frame (or no textures).
 	bool SpriteFrame(const char* file, int frame, float x, float y, int px, int a);
 
@@ -461,6 +470,8 @@ private:
 		int frame, px, tex;
 	};
 	std::vector<Fra> fras;
+	const char* sprName = nullptr; // the sprite file read last in this frame: a window of forty pictures reads its sheet once
+	std::vector<uint8_t> sprFile;
 
 	void Emit(int tex, Vtx* v, int n, bool add)
 	{

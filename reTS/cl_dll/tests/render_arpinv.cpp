@@ -456,8 +456,13 @@ static void Write(const char* dir, const char* name, Recorder& r, int w, int h)
 	printf("wrote %s (%d bytes of operations)\n", path.c_str(), (int)r.out.size());
 }
 
+// Set by render_arpinv_v2.cpp: it draws the scene in the new look instead
+static bool (*g_scene)(const char* name, int w, int h, Model& md, Ui& ui, float now) = nullptr;
+
 static void Scene(const char* dir, const char* name, int w, int h, Model& md, Ui& ui, float now, bool realFont = false)
 {
+	if (g_scene && g_scene(name, w, h, md, ui, now))
+		return;
 	Recorder rec(w, h, realFont);
 	InvPainter p(rec, md, ui, now);
 	p.DrawAll();
@@ -804,6 +809,46 @@ int main(int argc, char** argv)
 		ui.selected = 2;
 		Scene(dir, "35_adventure_armour_1920x1080_real_font", 1920, 1080, md, ui, 3.0f, true);
 		Scene(dir, "36_adventure_640x480", 640, 480, md, ui, 3.0f);
+		// 50 to 53. the body's column with implants, the load, the two bags, and the windows rolled up
+		{
+			Model b = md;
+			b.slots = 40;
+			b.carry.shown = true;
+			b.carry.load = 225;
+			b.carry.cap = 550;
+			b.carry.slow = 70;
+			b.ms.imp.told = true;
+			b.ms.imp.capacity = 100;
+			b.ms.imp.used = 48;
+			const char* imp[4] = {"Chrono Core", "Scanner Eye", "Kerenzikov", "Subdermal Plating"};
+			const int slot[4] = {0, 1, 4, 6}, tier[4] = {4, 0, 3, 0};
+			for (int i = 0; i < 4; i++)
+			{
+				b.SetKind(1200 + i, 1, imp[i])->tier = tier[i];
+				b.cells[16 + i].kind = 1200 + i;
+				b.cells[16 + i].n = 1;
+				b.cells[16 + i].marks = MARK_INSTALLED;
+				b.ms.imp.cell[slot[i]] = 16 + i;
+				b.ms.imp.item[slot[i]] = 1200 + i;
+			}
+			b.cells[0].attach = CELL_ATTACH_TOLD | ATTACH_SILENCER | ATTACH_SCOPE;
+			Ui bu;
+			bu.win.rollable = true;
+			bu.selected = 0;
+			bu.hoverSlot = 4;
+			Msg n;
+			n.Byte(INV_NOTE).Byte(0).Str("You have picked up 6 Titanium Ore.");
+			b.OnInv(n.b.data(), (int)n.b.size(), 2.5f);
+			Scene(dir, "50_implants_1920x1080", 1920, 1080, b, bu, 3.0f, true);
+			Scene(dir, "51_implants_1280x720", 1280, 720, b, bu, 3.0f, true);
+			b.ms.bags = true;
+			b.ms.bag = 1;
+			strcpy(b.ms.bagName[0], "ADVENTURE");
+			strcpy(b.ms.bagName[1], "ROLEPLAY");
+			Scene(dir, "52_bags_1024x768", 1024, 768, b, bu, 3.0f, true);
+			bu.win.rolled[0] = true;
+			Scene(dir, "53_rolled_1920x1080", 1920, 1080, b, bu, 3.0f, true);
+		}
 	}
 	return 0;
 }

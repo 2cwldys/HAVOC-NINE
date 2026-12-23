@@ -7,6 +7,10 @@
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9Panel.h"
 #include "h9_cmdui_engine.h" // H9CmdUi_Frame: the UI v2 look
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
+#include "h9_arpinv.h" // H9ArpUi_On
+#include "h9_arphud.h" // H9ArpHud_Shown
+#include "ms/objpanel.h" // MSObjPanel_CharacterMap
 #include <VGUI_SurfaceBase.h> // createNewTextureID
 #include "h9_arpinv_icons.h" // IconList::PlainName: an item's name without its grade
 #include "h9_theme.h" // the colour the player gives the panels in place of the purple
@@ -318,6 +322,25 @@ CH9PictureBitmap* PictureBitmap(int frame, int times)
 	return slot.bitmap;
 }
 } // namespace
+
+// ---- the new look on Roleplay and Adventure -----------------------------------------------------
+
+bool H9PanelV2_Arp()
+{
+	return H9ArpUi_On() && !H9Strategy_OnMap() && (MSObjPanel_CharacterMap() || H9ArpHud_Shown());
+}
+
+cmdui::Ui& H9PanelV2_ArpFrame()
+{
+	cmdui::Ui& ui = H9CmdUi_ArpFrame();
+	ui.ScaleTo(ui.Scale() * UserScale() * H9Scheme_TextStep(ScreenWidth, ScreenHeight));
+	return ui;
+}
+
+cmdui::Ui& H9PanelV2_Frame()
+{
+	return H9PanelV2_Arp() ? H9PanelV2_ArpFrame() : H9CmdUi_Frame();
+}
 
 // ---- CH9Art -----------------------------------------------------------------------------------
 
@@ -866,7 +889,7 @@ void CH9MenuPanel::Layout()
 	{
 		int ax0, ay0, ax1, ay1;
 		H9Vgui_SafeArea(ax0, ay0, ax1, ay1);
-		m_Fit = h9panel::FitMenu(H9CmdUi_Frame(), m_Def, H9Max(64, ScreenWidth * 38 / 100 - 24), ay1 - ay0, H9Min_On());
+		m_Fit = h9panel::FitMenu(H9PanelV2_Frame(), m_Def, H9Max(64, ScreenWidth * 38 / 100 - 24), ay1 - ay0, H9Min_On());
 		m_iInX = m_Fit.padX;
 		m_iInY = m_Fit.padY;
 		m_iRowTall = m_Fit.rowTall;
@@ -1158,7 +1181,7 @@ void CH9NoticePanel::Layout(int maxTall)
 {
 	if (V2())
 	{
-		h9panel::FitNotice(H9CmdUi_Frame(), m_Def, ScreenWidth / 2, maxTall, m_Fit);
+		h9panel::FitNotice(H9PanelV2_Frame(), m_Def, ScreenWidth / 2, maxTall, m_Fit);
 		setSize(H9Max(8, m_Fit.w), H9Max(8, m_Fit.h));
 		return;
 	}
@@ -1302,7 +1325,7 @@ void CH9ServerPanel::Layout()
 	const float s = ArtScale(banner ? H9_BANNER_SCALE : H9_MENU_SCALE);
 	SetArt(art, s);
 	if (V2())
-		h9panel::PanelInsets(H9CmdUi_Frame(), m_iInX, m_iInY);
+		h9panel::PanelInsets(H9PanelV2_Frame(), m_iInX, m_iInY);
 	m_flUnit = ((float)ScreenHeight / 480.0f) * UserScale();
 
 	int wide = m_Def.w > 0 ? H9Round(m_Def.w * m_flUnit) : (art ? H9Round(art->wide * s) : H9Round(200 * m_flUnit));

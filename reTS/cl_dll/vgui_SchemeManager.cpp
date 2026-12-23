@@ -57,6 +57,17 @@ float H9Scheme_TextScale(int xRes, int yRes)
 {
 	return H9FontScale(xRes, yRes);
 }
+float H9Scheme_TextStep(int xRes, int yRes)
+{
+	const float set = g_CV_FontScale ? g_CV_FontScale->value : 0.0f;
+	if (set <= 0.0f)
+		return 1.0f;
+	float own = yRes <= 1080 ? 1.0f : (float)yRes / 1080.0f;
+	if (xRes > 1600 && own > (float)xRes / 1600.0f)
+		own = (float)xRes / 1600.0f;
+	const float step = H9FontScale(xRes, yRes) / (own < 1.0f ? 1.0f : own);
+	return step < 0.5f ? 0.5f : (step > 2.0f ? 2.0f : step);
+}
 static int H9FontSize(int size, float scale)
 {
 	const int n = (int)((float)size * scale + 0.5f);

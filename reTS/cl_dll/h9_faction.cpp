@@ -15,6 +15,8 @@
 #include "h9_faction_ui.h"
 #include "h9_bank_ui.h"
 #include "h9_rank_ui.h"
+#include "h9_facwin_v2.h" // the same three windows in the new look (H9ArpUi_On)
+#include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
 #include "h9_arpinv.h"
 #include "h9_windows.h" // where the window lies among H9's others, and which of them is in front
 #include "h9_minimize.h" // its "_": the window is hidden, and a tab at the top of the screen brings it back; its "^" rolls it up
@@ -127,12 +129,24 @@ protected:
 	void paintBackground() override {}
 	void paint() override
 	{
-		if (s_bank.open)
-			s_bankUi.Draw(*this, s_bank, gHUD.m_flTime);
-		else if (s_rank.open)
-			s_rankUi.Draw(*this, s_rank, gHUD.m_flTime);
+		if (H9ArpUi_On())
+		{
+			CanvasV2 look(H9CmdUi_ArpFrame());
+			PaintOn(look);
+		}
 		else
-			s_ui.Draw(*this, s_md, gHUD.m_flTime);
+			PaintOn(*this);
+	}
+
+private:
+	static void PaintOn(h9fac::Canvas& c)
+	{
+		if (s_bank.open)
+			s_bankUi.Draw(c, s_bank, gHUD.m_flTime);
+		else if (s_rank.open)
+			s_rankUi.Draw(c, s_rank, gHUD.m_flTime);
+		else
+			s_ui.Draw(c, s_md, gHUD.m_flTime);
 	}
 };
 

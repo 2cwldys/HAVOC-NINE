@@ -38,7 +38,8 @@ stock const H9_UINFO_KEYS[][] = {
 	"_msshield",
 	"_mslog",
 	"_msobj",
-	"_msslots"
+	"_msslots",
+	"_h9shop"
 };
 
 // The key's place in H9_UINFO_KEYS, -1 when it is not packed.

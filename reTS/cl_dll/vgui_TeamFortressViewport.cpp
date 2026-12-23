@@ -48,6 +48,7 @@
 #include "keydefs.h"
 #include "h9_vgui.h" // H9 VGUI: ESC closes a server's panel
 #include "h9_arpinv.h" // H9 ARP inventory: the cursor while its window is up, its keys
+#include "h9_arpshop.h" // H9ArpShop_KeyInput
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
 #include "h9_sthud.h" // H9StHud_VoteKey
 #include "h9_fullmap.h"
@@ -1909,6 +1910,10 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 
 	// H9 Strategy: the say_team key types in the team chat window while it is shown, and the window has every key pressed while typing (h9_teamchat.cpp).
 	if (H9TeamChat_KeyInput(down, keynum, pszCurrentBinding))
+		return false;
+
+	// H9 ARP shop: while its window is up it has ESC, Enter, Tab, the digits and the wheel (h9_arpshop.cpp).
+	if (H9ArpShop_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 ARP inventory: while its window is up it has ESC, the wheel and the keys of its boxes (h9_arpinv.cpp).

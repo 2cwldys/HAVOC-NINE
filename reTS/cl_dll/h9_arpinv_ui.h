@@ -48,6 +48,17 @@ struct InvMetrics
 	int titleH;
 	int infoW;
 	int craftTile; // a tile of a crafting bench
+	// the heights of the three kinds of tile: the widths in today's look, more in the new one (h9_arpinv_v2.h)
+	int tileH, offerTileH, craftTileH;
+	// a popup: a line's height, the room over the first and over and under all of them, the room beside the widest text, the least width
+	int popLine, popTop, popEnds, popPad, popMin;
+	struct Split // the box that asks how many
+	{
+		int w, h;           // h 0: five lines of a popup
+		int side, by, bw, bh; // the margin; the "-" and the "+": how far under the top, their size
+		int field;          // the number's box begins so far from the side
+		int okUp, okH;      // OK and CANCEL: how far over the bottom, their height
+	} split;
 };
 
 inline InvMetrics MetricsFor(int sh, int charH)
@@ -66,6 +77,15 @@ inline InvMetrics MetricsFor(int sh, int charH)
 	m.titleH = m.ch + 26;
 	m.infoW = big ? 270 : 210;
 	m.craftTile = sh >= 1000 ? 84 : (big ? 66 : 44);
+	m.tileH = m.tile;
+	m.offerTileH = m.offerTile;
+	m.craftTileH = m.craftTile;
+	m.popLine = m.ch + 8;
+	m.popTop = 6;
+	m.popEnds = 12;
+	m.popPad = 40;
+	m.popMin = 150;
+	m.split = {230, 0, 12, 40, 26, 22, 44, 34, 24};
 	return m;
 }
 
@@ -119,7 +139,7 @@ struct InvLayout
 	// A tile of the bench, the one at a point (-1 none), a row of its recipes by its place in the list, and the one at a point
 	IRect CraftRect(int i) const
 	{
-		return IRect(cgrid.x + i % 3 * (m.craftTile + m.gap), cgrid.y + i / 3 * (m.craftTile + m.gap), m.craftTile, m.craftTile);
+		return IRect(cgrid.x + i % 3 * (m.craftTile + m.gap), cgrid.y + i / 3 * (m.craftTileH + m.gap), m.craftTile, m.craftTileH);
 	}
 	int CraftAt(int px, int py) const
 	{
@@ -141,7 +161,7 @@ struct InvLayout
 	IRect SCellRect(int idx) const
 	{
 		const int r = idx / scols - sfirstRow, c = idx % scols;
-		return IRect(sgrid.x + c * (m.tile + m.gap), sgrid.y + r * (m.tile + m.gap), m.tile, m.tile);
+		return IRect(sgrid.x + c * (m.tile + m.gap), sgrid.y + r * (m.tileH + m.gap), m.tile, m.tileH);
 	}
 	// The visible cell of the searched player's grid at a point, -1 for none. cells is the length of his grid.
 	int SCellAt(int px, int py, int cells) const
@@ -149,7 +169,7 @@ struct InvLayout
 		if (!search || !sgrid.Has(px, py))
 			return -1;
 		const int c = (px - sgrid.x) / (m.tile + m.gap);
-		const int r = (py - sgrid.y) / (m.tile + m.gap);
+		const int r = (py - sgrid.y) / (m.tileH + m.gap);
 		if (c >= scols || r >= svisRows)
 			return -1;
 		const int idx = (r + sfirstRow) * scols + c;
@@ -172,7 +192,7 @@ struct InvLayout
 	IRect CellRect(int idx) const
 	{
 		const int r = idx / cols - firstRow, c = idx % cols;
-		return IRect(grid.x + c * (m.tile + m.gap), grid.y + r * (m.tile + m.gap), m.tile, m.tile);
+		return IRect(grid.x + c * (m.tile + m.gap), grid.y + r * (m.tileH + m.gap), m.tile, m.tileH);
 	}
 	// The visible cell at a point, -1 for none. slots is the number of cells.
 	int CellAt(int px, int py, int slots) const
@@ -180,7 +200,7 @@ struct InvLayout
 		if (!grid.Has(px, py))
 			return -1;
 		const int c = (px - grid.x) / (m.tile + m.gap);
-		const int r = (py - grid.y) / (m.tile + m.gap);
+		const int r = (py - grid.y) / (m.tileH + m.gap);
 		if (c >= cols || r >= visRows)
 			return -1;
 		const int idx = (r + firstRow) * cols + c;
@@ -192,7 +212,7 @@ struct InvLayout
 	{
 		const IRect& g = side == 0 ? offerMine : offerTheirs;
 		const int r = i / 4, c = i % 4;
-		return IRect(g.x + c * (m.offerTile + m.gap), g.y + r * (m.offerTile + m.gap), m.offerTile, m.offerTile);
+		return IRect(g.x + c * (m.offerTile + m.gap), g.y + r * (m.offerTileH + m.gap), m.offerTile, m.offerTileH);
 	}
 	int OfferAt(int side, int px, int py, int cells) const
 	{
@@ -366,9 +386,13 @@ inline InvLayout LayoutAt(const InvLayout& L, bool invFront, int x, int y)
 }
 
 // The geometry for this model, screen and scroll. slots is the number of cells to lay out. off, when given, is where the player dragged the windows to.
+// g_layoutNew, when it is set and says yes, lays them out for the new look (h9_arpinv_v2.h); what a click does goes by the rectangles alone.
+inline bool (*g_layoutNew)(InvLayout& L, const Model& md, int sw, int sh, int scroll, int sscroll, const WinOffsets* off, int cscroll) = nullptr;
 inline InvLayout BuildLayout(const Model& md, int sw, int sh, int charH, int scroll, int sscroll = 0, const WinOffsets* off = nullptr, int cscroll = 0)
 {
 	InvLayout L;
+	if (g_layoutNew && g_layoutNew(L, md, sw, sh, scroll, sscroll, off, cscroll))
+		return L;
 	L.m = MetricsFor(sh, charH);
 	L.sw = sw;
 	L.sh = sh;
@@ -937,8 +961,8 @@ struct Ui
 	// A popup rectangle that fits on the screen and has the width of its widest line.
 	IRect FitPopup(const InvLayout& L, int x, int y, int lines, int widest) const
 	{
-		const int w = widest + 40 < 150 ? 150 : widest + 40;
-		const int h = lines * (L.m.ch + 8) + 12;
+		const int w = widest + L.m.popPad < L.m.popMin ? L.m.popMin : widest + L.m.popPad;
+		const int h = lines * L.m.popLine + L.m.popEnds;
 		int px = x, py = y;
 		if (px + w > L.sw - 4)
 			px = L.sw - 4 - w;
@@ -949,6 +973,22 @@ struct Ui
 		if (py < 4)
 			py = 4;
 		return IRect(px, py, w, h);
+	}
+
+	// The box that asks how many, where the popup before it stood
+	void FitSplit(const InvLayout& L)
+	{
+		split = L.m.split;
+		popupRect = FitPopup(L, popupRect.x, popupRect.y, 5, 150);
+		popupRect.w = split.w;
+		if (split.h > 0)
+		{
+			popupRect.h = split.h;
+			if (popupRect.R() > L.sw - 4)
+				popupRect.x = L.sw - 4 - popupRect.w;
+			if (popupRect.B() > L.sh - 4)
+				popupRect.y = L.sh - 4 - popupRect.h;
+		}
 	}
 
 	void OpenContext(const Model& md, const InvLayout& L, int cell, int x, int y)
@@ -1002,8 +1042,7 @@ struct Ui
 		popupCell = cell;
 		splitMax = n - 1;
 		snprintf(splitText, sizeof(splitText), "%d", n / 2);
-		popupRect = FitPopup(L, popupRect.x, popupRect.y, 5, 150);
-		popupRect.w = 230;
+		FitSplit(L);
 		popupHover = -1;
 	}
 
@@ -1057,8 +1096,7 @@ struct Ui
 		popupCell = cell;
 		splitMax = n;
 		snprintf(splitText, sizeof(splitText), "%d", n);
-		popupRect = FitPopup(L, popupRect.x, popupRect.y, 5, 150);
-		popupRect.w = 230;
+		FitSplit(L);
 		popupHover = -1;
 	}
 
@@ -1140,11 +1178,12 @@ struct Ui
 		return v;
 	}
 
-	IRect SplitMinus() const { return IRect(popupRect.x + 12, popupRect.y + 40, 26, 22); }
-	IRect SplitPlus() const { return IRect(popupRect.R() - 12 - 26, popupRect.y + 40, 26, 22); }
-	IRect SplitField() const { return IRect(popupRect.x + 44, popupRect.y + 40, popupRect.w - 88, 22); }
-	IRect SplitOk() const { return IRect(popupRect.x + 12, popupRect.B() - 34, (popupRect.w - 36) / 2, 24); }
-	IRect SplitCancel() const { return IRect(popupRect.R() - 12 - (popupRect.w - 36) / 2, popupRect.B() - 34, (popupRect.w - 36) / 2, 24); }
+	InvMetrics::Split split = {230, 0, 12, 40, 26, 22, 44, 34, 24}; // the sizes of the box that asks how many (InvMetrics)
+	IRect SplitMinus() const { return IRect(popupRect.x + split.side, popupRect.y + split.by, split.bw, split.bh); }
+	IRect SplitPlus() const { return IRect(popupRect.R() - split.side - split.bw, popupRect.y + split.by, split.bw, split.bh); }
+	IRect SplitField() const { return IRect(popupRect.x + split.field, popupRect.y + split.by, popupRect.w - 2 * split.field, split.bh); }
+	IRect SplitOk() const { return IRect(popupRect.x + split.side, popupRect.B() - split.okUp, (popupRect.w - 3 * split.side) / 2, split.okH); }
+	IRect SplitCancel() const { return IRect(popupRect.R() - split.side - (popupRect.w - 3 * split.side) / 2, popupRect.B() - split.okUp, (popupRect.w - 3 * split.side) / 2, split.okH); }
 
 	void Run(const Model& md, const InvLayout& L, int item, int cell)
 	{
@@ -1241,7 +1280,7 @@ struct Ui
 			const int lines = popup == POP_CONTEXT ? popupCount : (nearCount ? nearCount : 1);
 			for (int i = 0; i < lines; i++)
 			{
-				const IRect r(popupRect.x + 4, popupRect.y + 6 + i * (L.m.ch + 8), popupRect.w - 8, L.m.ch + 8);
+				const IRect r(popupRect.x + 4, popupRect.y + L.m.popTop + i * L.m.popLine, popupRect.w - 8, L.m.popLine);
 				if (r.Has(x, y))
 					popupHover = i;
 			}
@@ -1746,7 +1785,7 @@ struct Ui
 		{
 			for (int i = 0; i < popupCount; i++)
 			{
-				const IRect r(popupRect.x + 4, popupRect.y + 6 + i * (L.m.ch + 8), popupRect.w - 8, L.m.ch + 8);
+				const IRect r(popupRect.x + 4, popupRect.y + L.m.popTop + i * L.m.popLine, popupRect.w - 8, L.m.popLine);
 				if (r.Has(x, y))
 				{
 					if (popupSlot >= 0)
@@ -1770,7 +1809,7 @@ struct Ui
 			const int lines = nearCount ? nearCount : 1;
 			for (int i = 0; i < lines; i++)
 			{
-				const IRect r(popupRect.x + 4, popupRect.y + 6 + i * (L.m.ch + 8), popupRect.w - 8, L.m.ch + 8);
+				const IRect r(popupRect.x + 4, popupRect.y + L.m.popTop + i * L.m.popLine, popupRect.w - 8, L.m.popLine);
 				if (!r.Has(x, y))
 					continue;
 				if (i < nearCount)

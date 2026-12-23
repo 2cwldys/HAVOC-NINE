@@ -16,6 +16,11 @@ void H9CmdUi_Init();
 bool H9CmdUi_On();
 // The painter for this frame's drawing, scaled for the screen (call it from a HUD draw).
 cmdui::Ui& H9CmdUi_Frame();
+// The same for the Roleplay and Adventure windows (cl_h9_arp_ui, H9ArpUi_On() in h9_arpinv.h): H9's purples are drawn in the colour the player gives the
+// panels (cl_h9_vgui_r, _g, _b; h9_theme.h), as those windows always were.
+cmdui::Ui& H9CmdUi_ArpFrame();
+// The new look can be drawn here at all: the engine has the triangles and the textures (the web client has not).
+bool H9CmdUi_Can();
 // From VidInit: the atlases go (the textures go with the level); they are baked again when first drawn.
 void H9CmdUi_Reset();
 // Counts the levels: a texture made with H9Render_MakeUiTexture under another number is gone.

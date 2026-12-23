@@ -17,6 +17,8 @@
 #include "player_info.h"
 #include "h9_arpinv.h"
 #include "h9_arpinv_draw.h"
+#include "h9_arpinv_v2.h" // the new look (cl_h9_arp_ui)
+#include "h9_cmdui_engine.h"
 #include "h9_arpinv_icons.h"
 #include "h9_windows.h" // where the windows lie among H9's others
 #include "h9_minimize.h" // the strip of minimized windows under the window, and the "^" that rolls a window up
@@ -41,7 +43,15 @@ const float NEAR_RANGE = 170.0f; // units: who the SHOW TO list names
 Model s_md;
 Ui s_ui;
 cvar_t* s_cvWant;
+cvar_t* s_cvLook; // cl_h9_arp_ui
+cvar_t* s_cvScale; // cl_h9_st_uiscale (h9_cmdui_engine.cpp)
 bool s_bInited = false;
+bool s_bLent = false; // the shop window has the model (H9ArpInv_Lend): this window is not shown
+
+bool s_bLentEnds = false; // the server has closed the shop: an inventory it opens now stands in the shop's place (the doctor's implants)
+
+// The inventory window is on the screen
+bool Shown() { return s_md.open && !s_bLent; }
 
 float s_flMsgStart = 0.0f;
 int s_iMsgCount = 0;
@@ -162,9 +172,28 @@ struct EngineCanvas : InvCanvas
 };
 EngineCanvas s_Canvas;
 
+// The painter of the new look at the scale its windows have
+cmdui::Ui& NewUi()
+{
+	cmdui::Ui& u = H9CmdUi_ArpFrame();
+	u.ScaleTo(NewScale(ScreenWidth, ScreenHeight));
+	return u;
+}
+
 int MeasureHook(const char* s)
 {
+	if (H9ArpUi_On())
+		return NewUi().TextW(s, cmdui::F_BODY, 22);
 	return s_Canvas.TextW(s);
+}
+
+// BuildLayout asks this first: the new look's layout while it is on
+bool LayoutHook(InvLayout& L, const Model& md, int sw, int sh, int scroll, int sscroll, const WinOffsets* off, int cscroll)
+{
+	if (!H9ArpUi_On())
+		return false;
+	g_newUser = s_cvScale ? s_cvScale->value : 1.0f;
+	return LayoutNew(L, md, sw, sh, scroll, sscroll, off, cscroll);
 }
 
 InvLayout CurrentLayout()
@@ -298,6 +327,7 @@ void CloseWindow(bool tell)
 	if (s_md.open && tell)
 		SendNow("h9inv close"); // the server ends a search that was open with it
 	s_md.open = false;
+	s_bLent = false;
 	s_md.ClearSearch();
 	s_md.ClearCraft();
 	s_ui.Reset();
@@ -347,13 +377,32 @@ bool MessageAllowed(int size)
 	return ++s_iMsgCount <= MSG_RATE;
 }
 
+// The shop window gives the inventory back, and it is wanted: the window comes up as if it had just been opened
+void Reveal()
+{
+	s_bLent = false;
+	s_ui.Reset();
+	s_ui.win.Forget(false, false, false);
+	if (!s_md.open)
+		return;
+	H9Min_Opened(h9min::INVENTORY, "");
+	s_iPrevButtons = mouse_oldbuttonstate;
+	s_iIgnoreButtons = mouse_oldbuttonstate;
+	UpdateCursor();
+}
+
 int __MsgFunc_H9Inv(const char* pszName, int iSize, void* pbuf)
 {
 	if (!MessageAllowed(iSize) || !H9ArpInv_Wanted())
 		return 1;
 	const bool wasOpen = s_md.open;
 	const bool opened = s_md.OnInv(pbuf, iSize, gHUD.m_flTime);
-	if (opened && !wasOpen)
+	if (opened && s_bLent)
+	{
+		if (s_bLentEnds)
+			Reveal();
+	}
+	else if (opened && !wasOpen)
 	{
 		s_ui.Reset();
 		s_ui.win.Forget(false, false, false);
@@ -482,13 +531,14 @@ void StripLay(const InvLayout& L)
 	if (!n || L.win.w <= 0)
 		return;
 	const InvMetrics& m = L.m;
-	const int h = m.btnH, gap = m.gap > 2 ? m.gap : 4;
+	const bool look = H9ArpUi_On();
+	const int h = look ? m.btnH * 3 / 4 : m.btnH, gap = m.gap > 2 ? m.gap : 4;
 	int y = L.win.y + L.win.h + gap;
 	if (y + h > s_Canvas.Height())
 		y = L.win.y - gap - h;
 	int want[h9min::MAX], hidden = 0;
 	for (int i = 0; i < n; i++)
-		want[i] = s_Canvas.TextW(H9Min_Title(i)) + m.pad * 2;
+		want[i] = look ? NewUi().TextW(H9Min_Title(i), cmdui::F_DISPLAY, 14, 1.2f) + m.pad * 5 / 2 : s_Canvas.TextW(H9Min_Title(i)) + m.pad * 2;
 	s_iStrip = h9min::StripLayout(L.win.x, y, L.win.w, h, want, n, m.btnH * 3, L.win.w / 2, gap, s_Strip, &hidden);
 }
 
@@ -517,6 +567,17 @@ void StripDraw(InvPainter& p)
 	}
 }
 
+void StripDrawNew(InvPainterNew& p)
+{
+	int mx = 0, my = 0;
+	IN_GetMousePos(&mx, &my);
+	for (int i = 0; i < s_iStrip; i++)
+	{
+		const h9min::Rect& r = s_Strip[i];
+		p.kit.Tab((float)r.x, (float)r.y, (float)r.w, (float)r.h, H9Min_Title(i), mx >= r.x && mx < r.x + r.w && my >= r.y && my < r.y + r.h);
+	}
+}
+
 // A press on one of the strip's buttons restores that window. True when the press was the strip's
 bool StripPress(int mx, int my)
 {
@@ -537,6 +598,18 @@ bool StripPress(int mx, int my)
 
 void DrawWindows(float time)
 {
+	if (H9ArpUi_On())
+	{
+		InvPainterNew n(NewUi(), s_Canvas, s_md, s_ui, time);
+		n.DrawAll();
+		s_iStrip = 0;
+		if (s_md.open)
+		{
+			StripLay(n.L);
+			StripDrawNew(n);
+		}
+		return;
+	}
 	InvPainter p(s_Canvas, s_md, s_ui, time);
 	p.DrawAll();
 	s_iStrip = 0;
@@ -587,8 +660,11 @@ public:
 		s_ui.win.rollable = H9Min_On();
 		if (!H9Min_On())
 			s_ui.win.Forget(false, false, false);
+		// lent to the shop window, and something needs the window itself: a search, an exchange, the bench
+		if (s_bLent && s_md.open && (s_md.trade.open || s_md.search.open || s_md.craft.open))
+			Reveal();
 		s_ui.win.Forget(s_md.open, s_md.trade.open && !s_md.search.open, s_md.search.open, s_md.craft.open);
-		if (s_md.open)
+		if (Shown())
 		{
 			// the window is not for the dead, the spectators or an intermission
 			if (TSHud_PlayerPartsHidden() || gHUD.m_iIntermission)
@@ -623,13 +699,25 @@ public:
 	}
 	bool Draw(float flTime) override
 	{
-		if (!s_md.open || !H9Win_Layer(s_iWins[0], DrawWindows, flTime))
+		if (s_bLent && s_md.open)
+		{
+			// the invitation and the result of an exchange alone
+			s_md.open = false;
+			DrawWindows(flTime);
+			s_md.open = true;
+		}
+		else if (!s_md.open || !H9Win_Layer(s_iWins[0], DrawWindows, flTime))
 			DrawWindows(flTime);
 		if (s_pTest)
 		{
-			if (flTime >= s_pTest->until || s_md.open)
+			if (flTime >= s_pTest->until || Shown())
 			{
 				EndTest();
+			}
+			else if (H9ArpUi_On())
+			{
+				InvPainterNew t(NewUi(), s_Canvas, s_pTest->md, s_pTest->ui, flTime);
+				t.DrawAll();
 			}
 			else
 			{
@@ -646,17 +734,17 @@ CHudH9ArpInv s_Hud;
 
 bool RollUp(const char* id)
 {
-	return s_md.open;
+	return Shown();
 }
 
 bool RollIs(const char* id)
 {
-	return s_md.open && s_ui.win.rolled[0];
+	return Shown() && s_ui.win.rolled[0];
 }
 
 void RollTo(const char* id, bool rolled)
 {
-	if (!s_md.open)
+	if (!Shown())
 		return;
 	s_ui.Roll(0, rolled);
 	s_ui.Roll(1, rolled && s_md.trade.open && !s_md.search.open);
@@ -678,7 +766,9 @@ void CmdToggle()
 		gEngfuncs.Con_Printf("cl_h9_arpinv is 0: Apollo RP's inventory stays the text menu (say /inventory)\n");
 		return;
 	}
-	if (s_md.open)
+	if (s_bLent && s_md.open)
+		Reveal(); // the shop window sees that it is no longer lent, and closes
+	else if (s_md.open)
 		CloseWindow(true);
 	else
 		SendNow("h9inv open");
@@ -897,12 +987,15 @@ void H9ArpInv_Init()
 		return;
 	s_bInited = true;
 	s_cvWant = CVAR_CREATE("cl_h9_arpinv", "1", FCVAR_ARCHIVE);
+	s_cvLook = CVAR_CREATE("cl_h9_arp_ui", "1", FCVAR_ARCHIVE);
+	s_cvScale = gEngfuncs.pfnGetCvarPointer("cl_h9_st_uiscale");
 	char ms[8];
 	snprintf(ms, sizeof(ms), "%d", MS_PROTOCOL);
 	s_cvMsInfo = CVAR_CREATE("_msinv", ms, FCVAR_USERINFO); // msscript's server sends MSInv only to a game that says this
 	if (s_cvMsInfo && (!s_cvMsInfo->string || strcmp(s_cvMsInfo->string, ms)))
 		gEngfuncs.Cvar_Set("_msinv", ms); // what this build reads, whatever an older one left (4: and H9Inv CARRY)
 	g_textW = MeasureHook;
+	g_layoutNew = LayoutHook;
 	g_nearPlayers = NearPlayers;
 	gEngfuncs.pfnHookUserMsg("H9Inv", __MsgFunc_H9Inv);
 	gEngfuncs.pfnHookUserMsg("MSInv", __MsgFunc_MSInv);
@@ -931,12 +1024,12 @@ void H9ArpInv_VidInit()
 
 bool H9ArpInv_IsUp()
 {
-	return s_md.open;
+	return Shown();
 }
 
 bool H9ArpInv_Window(int& x, int& y, int& w, int& h)
 {
-	if (!s_md.open)
+	if (!Shown())
 		return false;
 	const InvLayout L = CurrentLayout();
 	x = L.win.x;
@@ -946,10 +1039,52 @@ bool H9ArpInv_Window(int& x, int& y, int& w, int& h)
 	return true;
 }
 
+void H9ArpInv_Lend(bool on)
+{
+	if (on)
+	{
+		s_bLent = true;
+		s_bLentEnds = false;
+		s_ui.Reset();
+		if (!s_md.open)
+			SendNow("h9inv open");
+		UpdateCursor();
+		return;
+	}
+	if (s_bLent)
+		CloseWindow(true);
+	s_bLent = false;
+}
+
+void H9ArpInv_LendEnds()
+{
+	s_bLentEnds = true;
+}
+
+bool H9ArpInv_Lent()
+{
+	return s_bLent;
+}
+
+arpinv::Model& H9ArpInv_Model()
+{
+	return s_md;
+}
+
+arpinv::InvCanvas& H9ArpInv_Canvas()
+{
+	return s_Canvas;
+}
+
 void H9ArpInv_SyncMouse(int buttons)
 {
 	s_iPrevButtons = buttons;
 	s_iIgnoreButtons = buttons;
+}
+
+bool H9ArpUi_On()
+{
+	return s_cvLook != nullptr && s_cvLook->value != 0.0f && H9CmdUi_Can();
 }
 
 bool H9ArpInv_Wanted()
@@ -964,8 +1099,8 @@ bool H9ArpInv_Over(int win)
 
 bool H9ArpInv_Keeps()
 {
-	if (!s_md.open || s_ui.popup != POP_NONE)
-		return s_md.open;
+	if (!Shown() || s_ui.popup != POP_NONE)
+		return Shown();
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
 	return s_md.trade.invite && !s_md.trade.open && CurrentLayout().invite.Has(mx, my);
@@ -973,13 +1108,13 @@ bool H9ArpInv_Keeps()
 
 void H9ArpInv_HandleMouse(int buttons)
 {
-	if (s_md.open)
+	if (Shown())
 		H9ArpInv_Buttons(H9Win_Mouse(buttons, H9ArpInv_Keeps()));
 }
 
 void H9ArpInv_Buttons(int buttons)
 {
-	if (!s_md.open)
+	if (!Shown())
 		return;
 	const int changed = buttons ^ s_iPrevButtons;
 	const int pressed = changed & buttons;
@@ -1015,7 +1150,7 @@ bool H9ArpInv_KeyInput(bool down, int keynum, const char* binding)
 		s_ui.shift = down;
 		return false; // the game sees shift as well
 	}
-	if (!s_md.open)
+	if (!Shown())
 		return false;
 
 	// rolled up with the window beside it, it takes ESC alone, which closes it; the number keys and the wheel are the game's

@@ -67,6 +67,9 @@
 #include "h9_customvgui.h" // h9_customvgui 0: white text (PanelText)
 #include "h9_minimize.h" // a panel's "^": rolled up to its title row
 #include "h9_arphud_layout.h" // the place of a panel in its column, and the OOC panel's fixed frame
+#include "h9_arphud_v2.h" // the kinds of line, the segments, and the panels in the new look (cl_h9_arp_ui)
+#include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
+#include "h9_arpinv.h" // H9ArpUi_On
 
 #include <string.h>
 #include <stdio.h>
@@ -76,6 +79,7 @@ extern bool g_iVisibleMouse; // inputw32.cpp: the cursor is up
 
 namespace
 {
+using namespace h9arphud; // the kinds of line, Seg, PlqModel
 #define H9ARP_HUDS 4          // ARP's HUD_PRIM, HUD_SEC, HUD_TER and HUD_QUAT
 #define H9ARP_NOTICE 3        // the one that is a short notice
 #define H9ARP_WANTED 4        // the panel of the second HUD's wanted lines
@@ -85,50 +89,16 @@ namespace
 #define H9ARP_MAX_MSG 192     // bytes an H9ArpHud message may have
 #define H9ARP_MAX_RATE 48     // messages read a second
 #define H9ARP_MAX_LINES 24    // lines of one HUD that are kept
-#define H9ARP_LINE_LEN 192    // a line's room, with its end
+#define H9ARP_LINE_LEN LINE_LEN // a line's room, with its end (h9_arphud_v2.h)
 #define H9ARP_MAX_ROWS 48     // rows of one panel
 #define H9ARP_LIFE 150.0f     // seconds a HUD is kept when nothing refreshes it (the server sends again at least once a minute)
 #define H9ARP_HOLD 3.0f       // seconds a notice stays
 #define H9ARP_FADE 0.25f      // seconds a panel takes to come up or go
-#define H9ARP_NEED_WARN 75    // a need at or above this is in the warning colour, and has a mark on its bar
-#define H9ARP_NEED_CRIT 90    // a second mark: the need is critical
+#define H9ARP_NEED_WARN NEED_WARN // a need at or above this is in the warning colour, and has a mark on its bar
+#define H9ARP_NEED_CRIT NEED_CRIT // a second mark: the need is critical
 #define H9ARP_NEED_LABEL 24   // characters of a need's label that are kept
 
-// The kinds of line (HUDK_* of the server's ApolloRP_HUD.inc), and the cvar of each.
-enum
-{
-	KIND_EXTRA = 0,
-	KIND_TITLE,
-	KIND_WALLET,
-	KIND_BANK,
-	KIND_PAYDAY,
-	KIND_SALARY,
-	KIND_JOB,
-	KIND_STATUS,
-	KIND_COUNT,             // the kinds of the first HUD, each with a switch of its own
-	KIND_NEED = KIND_COUNT, // a need, "<label>: <0 to 100>%": a row with a bar in any HUD but the notice; its switch is cl_h9_arphud_needs
-	KIND_ICON,              // an item's picture: "icon:<item>" in the notice, drawn above it and not as a row; its switch is cl_h9_arphud_icon
-	KIND_PLQ_HEAD,          // the plaque: its heading, and a line that is a field, the affiliation, the status (open, sealed), a restriction and a hint (cl_h9_arphud_plaque)
-	KIND_PLQ_ROW,
-	KIND_PLQ_TAG,
-	KIND_PLQ_OPEN,
-	KIND_PLQ_SEALED,
-	KIND_PLQ_WARN,
-	KIND_PLQ_HINT,
-	KIND_WANTED_MSR,        // the bounty of a faction: the Republic, the Insurrection, a player-made one
-	KIND_WANTED_INS,
-	KIND_WANTED_FAC,
-	KIND_MECH_HEAD,         // the mech the player pilots: its name, and a bar "<label>: <value> / <full>"
-	KIND_MECH_BAR,
-	KIND_OXY_HEAD,          // the space suit's air on a vacuum map: what he wears, and a bar "<label>: <value> / <full>"
-	KIND_OXY_BAR,
-	KIND_PLQ_SMALL          // the heading of a smaller plaque: a monster or another NPC of msscript's (its rows are the plaque's kinds)
-};
-// the numbers of the server's include\ApolloRP_HUD.inc (HUDK_*)
-static_assert(KIND_NEED == 8 && KIND_ICON == 9 && KIND_PLQ_HEAD == 10 && KIND_PLQ_HINT == 16 && KIND_WANTED_MSR == 17 && KIND_WANTED_FAC == 19 &&
-				  KIND_MECH_HEAD == 20 && KIND_MECH_BAR == 21 && KIND_OXY_HEAD == 22 && KIND_OXY_BAR == 23 && KIND_PLQ_SMALL == 24,
-	"the line kinds are the server's numbers");
-
+// The kinds of line are h9_arphud_v2.h's (HUDK_* of the server's ApolloRP_HUD.inc); the cvar of each:
 const char* const kKindCvars[KIND_COUNT] = {"cl_h9_arphud_extra", "cl_h9_arphud_title", "cl_h9_arphud_wallet", "cl_h9_arphud_bank",
 	"cl_h9_arphud_payday", "cl_h9_arphud_salary", "cl_h9_arphud_job", "cl_h9_arphud_status"};
 const char* const kKindWhat[KIND_COUNT] = {"the lines other plugins add: jail status, the zone, others", "the title and the city",
@@ -168,7 +138,6 @@ const int NEED_LABEL_PERCENT = 40;
 
 // A wanted row: the faction's colour at the left, its name, and under that five stars and the bounty. The colours are the scoreboard's: the Republic blue, the
 // Insurrection red, a player-made faction green.
-const int WANTED_STARS = 5;
 const int WANTED_COLOURS[3][3] = {{90, 150, 235}, {226, 92, 72}, {96, 200, 120}};
 const int STAR_OFF_R = 70, STAR_OFF_G = 58, STAR_OFF_B = 92; // the rim of a star that is not reached
 
@@ -202,9 +171,6 @@ const int PLAQUE_LABEL_PERCENT = 46;    // the most of a row's width the labels 
 const int PLAQUE_HEAD_LINES = 3;        // lines of the heading that are kept
 const int PLAQUE_VALUE_LINES = 3;       // lines of a field's value that are kept
 const int PLAQUE_BADGE_ALPHA = 70;      // the fill behind a badge's text
-const int PLAQUE_MAX_FIELDS = 8;
-const int PLAQUE_MAX_HINTS = 2;
-const int PLAQUE_LABEL_LEN = 24;
 const int PLAQUE_MAX_ROWS = 24;
 // ---- end the look ----------------------------------------------------------------------------------------------------
 
@@ -271,6 +237,8 @@ int s_iDropped = 0;                   // messages refused (rate, size, off)
 float s_flLastMsg = -1.0f;
 int s_iScreenWide = 0, s_iScreenTall = 0;
 float s_flScale = 0.0f;
+float s_flNewStep = 0.0f;
+bool s_bNewLook = false; // the panels are laid out in the new look (H9ArpUi_On at the last frame)
 int s_iFontGen = 0; // H9Scheme_FontGen as the panels were laid out: the text's size changed (cl_h9_fontscale)
 unsigned int s_uiSwitches = 0xFFFFFFFFu;
 
@@ -323,6 +291,16 @@ float UserScale()
 	if (f > 2.0f)
 		f = 2.0f;
 	return f;
+}
+
+// The new look is on (cl_h9_arp_ui), and its painter at this HUD's own size: the screen's height, cl_h9_vgui_scale and the text's size (h9_text_scale).
+bool NewLook()
+{
+	return s_bNewLook;
+}
+cmdui::Ui& NewUi()
+{
+	return H9PanelV2_ArpFrame();
 }
 
 // The scale of an art on this screen: base x (screen height / 480) x cl_h9_vgui_scale.
@@ -565,32 +543,7 @@ void NeedColour(int value, int& r, int& g, int& b)
 	}
 }
 
-// ---- what a HUD says, ready to lay out ----------------------------------------------------------------------------
-
-enum
-{
-	SEG_TEXT = 0,
-	SEG_TITLE,
-	SEG_GAP,
-	SEG_NEED,  // a need: text is its label and value its bar
-	SEG_ALERT, // a warning row
-	SEG_WANTED, // a wanted row: text is the faction, a line break and the bounty; value is WantedValue's
-	SEG_BAR     // a mech's bar: text is the label, a line break and the numbers ("640 / 800"); value its 0 to 100
-};
-
-struct Seg
-{
-	int style;
-	int value;
-	char text[H9ARP_LINE_LEN];
-};
-const int MAX_SEGS = 96;
-
-// A wanted row's value: the stars, whether the faction attacks on sight, and which colour it has
-inline int WantedValue(int stars, bool sight, int colour)
-{
-	return stars | (sight ? 16 : 0) | (colour << 8);
-}
+// ---- what a HUD says, ready to lay out (Seg and WantedValue: h9_arphud_v2.h) ----------------------------------------
 
 // The wanted lines as segments: the heading (its value 1 when a faction attacks him on sight), then a row for each that is in the form the server sends
 int CollectWanted(const HudSlot& s, Seg* out, int max)
@@ -789,24 +742,6 @@ enum
 	PR_GAP
 };
 
-// One field of a plaque: a label and a value (both upper case), and the kind that says how it is drawn.
-struct PlqField
-{
-	int kind; // KIND_PLQ_ROW, _TAG, _OPEN, _SEALED or _WARN
-	char label[PLAQUE_LABEL_LEN];
-	char value[H9ARP_LINE_LEN];
-};
-
-struct PlqModel
-{
-	char head[H9ARP_LINE_LEN];
-	int count;
-	PlqField fields[PLAQUE_MAX_FIELDS];
-	int hints;
-	char hint[PLAQUE_MAX_HINTS][H9ARP_LINE_LEN];
-	bool small; // its heading is KIND_PLQ_SMALL
-};
-
 bool IsPlaqueKind(int kind)
 {
 	return (kind >= KIND_PLQ_HEAD && kind <= KIND_PLQ_HINT) || kind == KIND_PLQ_SMALL;
@@ -903,6 +838,12 @@ public:
 	// Its "X" at the right of the first row, in its own pixels; false while it has none
 	bool CloseBox(int& x0, int& y0, int& x1, int& y1)
 	{
+		if (NewLook())
+		{
+			const h9arphud2::Box4& b = m_Look.close;
+			x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
+			return m_Look.boxes;
+		}
 		if (!m_bButton || m_bPlaque || m_bNotice || m_iRows <= 0)
 			return false;
 		int cx0, cy0, cx1, cy1;
@@ -919,6 +860,12 @@ public:
 	// (h9min::ChromeBox); false while it has none
 	bool RollBox(int& x0, int& y0, int& x1, int& y1)
 	{
+		if (NewLook())
+		{
+			const h9arphud2::Box4& b = m_Look.roll;
+			x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1;
+			return m_Look.boxes;
+		}
 		int ex0, ey0, ex1, ey1;
 		if (!CloseBox(ex0, ey0, ex1, ey1))
 			return false;
@@ -936,6 +883,41 @@ public:
 	// the one that ran last is what paint() draws.
 	bool SetupPlaque(const PlqModel& m);
 
+	// The new look (h9_arphud_v2.h): the same three layouts, sized by its Fit functions; the panel keeps its place, its size and its boxes and paints
+	// nothing itself, the HUD element draws it.
+	bool SetupV2(const Seg* segs, int count, int& stickyWide, bool shrunk, bool rolled, bool button)
+	{
+		cmdui::Ui& ui = NewUi();
+		const float maxTall = ScreenHeight * 0.55f;
+		if (m_bNotice)
+			return Take(h9arphud2::FitNote(ui, segs, count, (float)Max(160, ScreenWidth * 40 / 100), maxTall, m_Look));
+		if (!Take(h9arphud2::FitPanel(ui, segs, count, (float)Max(120, ScreenWidth * 24 / 100), maxTall, stickyWide, shrunk, rolled, button, m_Look)))
+			return false;
+		stickyWide = m_Look.w;
+		return true;
+	}
+	bool SetupOocV2(const Seg* segs, int count, bool shrunk, bool rolled, bool button, int widePercent, int lines, int msgLines)
+	{
+		return Take(h9arphud2::FitChat(NewUi(), segs, count, h9hud::OocWide(ScreenWidth, PANEL_MARGIN, widePercent), ScreenHeight * 0.55f, lines, msgLines, shrunk, rolled, button,
+			m_Look));
+	}
+	bool SetupPlaqueV2(const PlqModel& m)
+	{
+		const int maxWide = Max(120, ScreenWidth * PLAQUE_WIDE_MAX_PERCENT / 100);
+		int wide = Clamp(ScreenWidth * PLAQUE_WIDE_PERCENT / 100, PLAQUE_WIDE_MIN, maxWide);
+		if (m.small)
+			wide = Max(120, (int)(wide * PLAQUE_SMALL));
+		return Take(h9arphud2::FitPlaque(NewUi(), m, wide, ScreenHeight * PLAQUE_TALL_PERCENT / 100.0f, m_Look));
+	}
+	void DrawV2(cmdui::Ui& ui)
+	{
+		int px, py;
+		getPos(px, py);
+		ui.Fade(m_iAlpha / 255.0f);
+		h9arphud2::HudPainter(ui).Paint(m_Look, px, py, m_bRollHot, m_bCloseHot);
+		ui.Fade(1.0f);
+	}
+
 protected:
 	void paint() override;
 	// rolled up with its art: the art at the height it has rolled down, which the panel's own box cuts below the title's rail
@@ -948,6 +930,14 @@ private:
 		int value; // a need's 0 to 100
 		char text[H9ARP_LINE_LEN];
 	};
+
+	h9arphud2::Look m_Look;
+	bool Take(bool shows)
+	{
+		if (shows)
+			setSize(Max(8, m_Look.w), Max(8, m_Look.h));
+		return shows;
+	}
 
 	void AddRow(int style, const char* text, int len, int value = 0)
 	{
@@ -1736,6 +1726,8 @@ void CH9ArpHudPanel::PaintWanted(const Row& r, int x0, int x1, int y)
 
 void CH9ArpHudPanel::paintBackground()
 {
+	if (NewLook())
+		return;
 	int wide, tall;
 	getSize(wide, tall);
 	if (m_bRolled && !m_bPlaque && m_pArt && m_iFullTall > tall)
@@ -1754,6 +1746,8 @@ void CH9ArpHudPanel::paintBackground()
 
 void CH9ArpHudPanel::paint()
 {
+	if (NewLook())
+		return;
 	if (m_bPlaque)
 	{
 		PaintPlaque();
@@ -2289,8 +2283,12 @@ void Frame()
 			  oocMsg = h9hud::OocMsgLines(s_cvOocMsg ? s_cvOocMsg->value : 0);
 	const int oocCfg = oocWide * 10000 + oocLines * 100 + oocMsg;
 	const int fontGen = H9Scheme_FontGen();
-	const bool relayout = ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable ||
+	const bool newLook = H9ArpUi_On();
+	const float step = newLook ? NewUi().Scale() : 0.0f; // cl_h9_st_uiscale moves the new look too
+	const bool relayout = newLook != s_bNewLook || step != s_flNewStep || ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall || scale != s_flScale || switches != s_uiSwitches || rollable != s_bRollable ||
 		rollGen != s_iRollGen || oocCfg != s_iOocCfg || fontGen != s_iFontGen;
+	s_bNewLook = newLook;
+	s_flNewStep = step;
 	s_iFontGen = fontGen;
 	s_iOocCfg = oocCfg;
 	s_bRollable = rollable;
@@ -2367,7 +2365,7 @@ void Frame()
 			if (plq)
 			{
 				static PlqModel model;
-				s.laidOut = BuildPlaque(s, model) && p->SetupPlaque(model);
+				s.laidOut = BuildPlaque(s, model) && (newLook ? p->SetupPlaqueV2(model) : p->SetupPlaque(model));
 			}
 			else
 			{
@@ -2375,7 +2373,10 @@ void Frame()
 				h9min::PanelKey(n > 0 && segs[0].style == SEG_TITLE ? segs[0].text : "", i, s.key, sizeof(s.key));
 				s.rolled = button && H9Min_Remembered(h9min::MARK_HUD, s.key);
 				if (i == 2 && !s.hasNeed) // the OOC box: its fixed frame
-					s.laidOut = n > 0 && p->SetupOoc(segs, n, s.shrunk, s.rolled, button, oocWide, oocLines, oocMsg);
+					s.laidOut = n > 0 && (newLook ? p->SetupOocV2(segs, n, s.shrunk, s.rolled, button, oocWide, oocLines, oocMsg)
+												  : p->SetupOoc(segs, n, s.shrunk, s.rolled, button, oocWide, oocLines, oocMsg));
+				else if (newLook)
+					s.laidOut = n > 0 && p->SetupV2(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
 				else
 					s.laidOut = n > 0 && p->Setup(segs, n, s.stickyWide[s.shrunk ? 1 : 0], s.shrunk, s.rolled, button);
 			}
@@ -2606,6 +2607,13 @@ public:
 	bool Draw(float flTime) override
 	{
 		s_flLastDraw = flTime;
+		if (NewLook() && s_pPanels[0])
+		{
+			cmdui::Ui& ui = NewUi();
+			for (CH9ArpHudPanel* p : s_pPanels)
+				if (p->isVisible())
+					p->DrawV2(ui);
+		}
 		return true;
 	}
 	void Think() override
@@ -2625,6 +2633,14 @@ CHudH9ArpHud s_Hud;
 } // namespace
 
 // ---- the hooks -------------------------------------------------------------------------------------------------------
+
+bool H9ArpHud_Shown()
+{
+	for (const HudSlot& s : s_Huds)
+		if (s.have)
+			return true;
+	return false;
+}
 
 bool H9ArpHud_RollClick(int mx, int my)
 {

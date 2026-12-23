@@ -7,6 +7,7 @@
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9Panel.h"
 #include "h9_arpinv.h"
+#include "h9_arpshop.h"
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp
 #include "h9_customvgui.h"
 #include "h9_faction.h"
@@ -300,7 +301,7 @@ bool H9Win_Lit(int& id, Box& box)
 			box = s_desk.Get(id).box;
 		return id >= 0;
 	}
-	id = H9Faction_Window(box.x, box.y, box.w, box.h) ? 0 : H9ArpInv_Window(box.x, box.y, box.w, box.h) ? 1 : H9Vgui_MenuWindow(box.x, box.y, box.w, box.h) ? 2 : -1;
+	id = H9Faction_Window(box.x, box.y, box.w, box.h) ? 0 : H9ArpShop_Window(box.x, box.y, box.w, box.h) || H9ArpInv_Window(box.x, box.y, box.w, box.h) ? 1 : H9Vgui_MenuWindow(box.x, box.y, box.w, box.h) ? 2 : -1;
 	return id >= 0;
 }
 // ---- end H9 windows --------------------------------------------------------------------------------------------------------------

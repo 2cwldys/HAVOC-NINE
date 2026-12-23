@@ -198,6 +198,7 @@ target_sources(client PRIVATE
 	h9_vehdes.cpp
 	h9_stnote.cpp
 	h9_arpinv.cpp
+	h9_arpshop.cpp
 	h9_faction.cpp
 	h9_minimize.cpp
 	h9_windows.cpp
@@ -367,10 +368,16 @@ target_sources(client PRIVATE
 	GameStudioModelRenderer.h
 	h9_arphud.h
 	h9_arphud_layout.h
+	h9_arphud_v2.h
+	h9_facwin_v2.h
+	ms/objpanel_v2.h
 	h9_arpctx.h
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
 	h9_arpctx_v2.h
+	h9_arpctx_arp.h
+	h9_minimize_v2.h
+	h9_charsel_v2.h
 	h9_sttab.h
 	h9_cmdui.h
 	h9_cmdui_engine.h
@@ -426,6 +433,11 @@ target_sources(client PRIVATE
 	h9_arpinv_draw.h
 	h9_arpinv_model.h
 	h9_arpinv_ui.h
+	h9_arpinv_v2.h
+	h9_arpkit_v2.h
+	h9_arpshop.h
+	h9_arpshop_model.h
+	h9_arpshop_v2.h
 	h9_buywindow.h
 	h9_racefx.h
 	h9_rallycar.h
@@ -724,6 +736,22 @@ set_target_properties(render_teamsel_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_panel_v2 EXCLUDE_FROM_ALL tests/render_panel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_panel_v2.h h9_vgui.h h9_notice_lines.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_panel_v2 PRIVATE . ../dlls)
 set_target_properties(render_panel_v2 PROPERTIES CXX_STANDARD 17)
+# The ARP HUD's panels in the UI v2 look (h9_arphud_v2.h): render_arphud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H] [scale]
+add_executable(render_arphud_v2 EXCLUDE_FROM_ALL tests/render_arphud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_arphud_v2.h h9_arphud_layout.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_arphud_v2 PRIVATE . ../dlls)
+set_target_properties(render_arphud_v2 PROPERTIES CXX_STANDARD 17)
+# The faction, bank and rank windows in the UI v2 look (h9_facwin_v2.h): render_facwin_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_facwin_v2 EXCLUDE_FROM_ALL tests/render_facwin_v2.cpp tests/rank_msgs.h tests/cmdui_raster.h h9_cmdui.cpp h9_facwin_v2.h h9_faction_ui.h h9_bank_ui.h h9_rank_ui.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_facwin_v2 PRIVATE . ../dlls)
+set_target_properties(render_facwin_v2 PROPERTIES CXX_STANDARD 17)
+# The three rally menus in the UI v2 look (h9_carmenu_v2.h): render_carmenu_v2 <fonts folder> <out folder> [car.ppm|-] [W H]
+add_executable(render_carmenu_v2 EXCLUDE_FROM_ALL tests/render_carmenu_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_carmenu_v2.h h9_carmenu_calc.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_carmenu_v2 PRIVATE . ../dlls)
+set_target_properties(render_carmenu_v2 PROPERTIES CXX_STANDARD 17)
+# The objectives, their popup and the key list in the UI v2 look (ms/objpanel_v2.h): render_objpanel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_objpanel_v2 EXCLUDE_FROM_ALL tests/render_objpanel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp ms/objpanel_v2.h ms/objpanel_calc.h h9_arphud_v2.h h9_arphud_layout.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_objpanel_v2 PRIVATE . ../dlls)
+set_target_properties(render_objpanel_v2 PROPERTIES CXX_STANDARD 17)
 # The scoreboard (h9_board_v2.h) at every size to 128 players: render_board_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
 add_executable(render_board_v2 EXCLUDE_FROM_ALL tests/render_board_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_board_v2.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_board_v2 PRIVATE . ../dlls)
@@ -733,6 +761,18 @@ set_target_properties(render_board_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_arpctx_v2 EXCLUDE_FROM_ALL tests/render_arpctx_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_arpctx_v2.h h9_arpctx_ui.h h9_arpctx_model.h)
 target_include_directories(render_arpctx_v2 PRIVATE .)
 set_target_properties(render_arpctx_v2 PROPERTIES CXX_STANDARD 17)
+
+# Roleplay's and Adventure's windows in the new look (cl_h9_arp_ui 1), each with what it checks: render_arpctx_arp and render_charsel_v2 <fonts folder>
+# <out folder> [...], render_arpinv_v2 and render_arpshop_v2 as their first lines say; test_arpshop the shop window's rules:
+#   cmake --build <dir> --target test_arpshop render_arpctx_arp render_charsel_v2 render_arpinv_v2 render_arpshop_v2 --config Release
+add_executable(test_arpshop EXCLUDE_FROM_ALL tests/test_arpshop.cpp h9_arpshop_model.h)
+foreach(t render_arpctx_arp render_charsel_v2 render_arpinv_v2 render_arpshop_v2)
+	add_executable(${t} EXCLUDE_FROM_ALL tests/${t}.cpp tests/cmdui_raster.h h9_cmdui.cpp)
+endforeach()
+foreach(t test_arpshop render_arpctx_arp render_charsel_v2 render_arpinv_v2 render_arpshop_v2)
+	target_include_directories(${t} PRIVATE .)
+	set_target_properties(${t} PROPERTIES CXX_STANDARD 17)
+endforeach()
 # Strategy's chat in the UI v2 look (h9_teamchat_v2.h), reading and typing: render_teamchat_v2 <fonts folder> <out folder> [backdrop.ppm ...]
 add_executable(render_teamchat_v2 EXCLUDE_FROM_ALL tests/render_teamchat_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamchat_v2.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_teamchat_v2 PRIVATE .)

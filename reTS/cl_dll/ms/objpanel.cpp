@@ -16,6 +16,8 @@
 #include "objpanel_calc.h"
 #include "h9_windows.h" // where it lies among H9's windows
 #include "h9_minimize.h" // its "^" and "X"
+#include "h9_arpinv.h" // H9ArpUi_On
+#include "objpanel_v2.h" // the three panels in the new look (cl_h9_arp_ui)
 
 #include <stdio.h>
 #include <string.h>
@@ -61,6 +63,15 @@ float UserScale()
 	return f <= 0.0f ? 1.0f : (f < 0.5f ? 0.5f : (f > 2.0f ? 2.0f : f));
 }
 
+bool s_bNewLook = false; // the panels are laid out in the new look (H9ArpUi_On at the last frame)
+
+// A panel's width: so much of the screen's, and as much larger as the player has H9's panels
+int PanelWide(int widePercent, int wideMin)
+{
+	const int wide = Max(Round(ScreenWidth * widePercent / 100.0f * UserScale()), wideMin);
+	return Min((wide + 15) / 16 * 16, ScreenWidth * 60 / 100); // few widths: the art keeps a bitmap for each size, for good
+}
+
 void TextColour(int& r, int& g, int& b)
 {
 	r = 223, g = 213, b = 245;
@@ -92,9 +103,7 @@ public:
 			m_inR = Round(art->insetR * s), m_inB = Round(art->insetB * s);
 			m_corner = Round(art->corner * s);
 		}
-		int wide = Max(Round(ScreenWidth * widePercent / 100.0f * UserScale()), wideMin);
-		wide = Min((wide + 15) / 16 * 16, ScreenWidth * 60 / 100); // few widths: the art keeps a bitmap for each size, for good
-		m_iWide = Max(wide, 2 * m_corner + 8);
+		m_iWide = Max(PanelWide(widePercent, wideMin), 2 * m_corner + 8);
 		m_iMaxTall = maxTall;
 		m_iAvail = Max(40, m_iWide - m_inL - m_inR);
 	}
@@ -176,10 +185,32 @@ public:
 	bool Up() const { return m_fAlpha > 0; }
 	int RowTall() const { return m_iRowTall; }
 
+	// The new look (objpanel_v2.h): the same rows, laid out and drawn there; the panel keeps its place, its size and how strong it shows
+	void SetupV2(const msobj2::Rows& rows, int widePercent, int wideMin, int maxTall, bool rolled)
+	{
+		msobj2::Fit(H9PanelV2_ArpFrame(), rows, m_bBanner, PanelWide(widePercent, wideMin), (float)maxTall, rolled, !m_bBanner && H9Min_On(), m_Look);
+		m_iRows = m_Look.n;
+		setSize(Max(8, m_Look.w), Max(8, m_Look.h));
+	}
+	// The box of the title (TB_*) at a place of the screen, 0 none
+	int BoxHit(int mx, int my)
+	{
+		if (!s_bNewLook)
+			return TitleBoxHit(mx, my);
+		int px = 0, py = 0;
+		getPos(px, py);
+		const auto in = [&](const h9arphud2::Box4& b) { return mx >= px + b.x0 && mx < px + b.x1 && my >= py + b.y0 && my < py + b.y1; };
+		if (!m_Look.boxes || !isVisible())
+			return 0;
+		return in(m_Look.close) ? TB_CLOSE : (in(m_Look.roll) ? TB_ROLL : 0);
+	}
+
 protected:
 	// rolled up: the art as tall as it must be, which the panel's own box cuts under the heading's line, as Apollo RP's HUD panels are
 	void paintBackground() override
 	{
+		if (s_bNewLook)
+			return;
 		int wide, tall;
 		getSize(wide, tall);
 		CH9ArtBitmap* bitmap = m_iFullTall > tall && m_pArt ? H9ArtBitmap(m_pArt, wide, m_iFullTall, m_flScale) : nullptr;
@@ -194,6 +225,16 @@ protected:
 	}
 	void paint() override
 	{
+		if (s_bNewLook)
+		{
+			int px = 0, py = 0;
+			getPos(px, py);
+			cmdui::Ui& ui = H9PanelV2_ArpFrame();
+			ui.Fade(m_iAlpha / 255.0f);
+			msobj2::Paint(ui, m_Look, (float)px, (float)py, m_iTbHot == TB_ROLL, m_iTbHot == TB_CLOSE);
+			ui.Fade(1.0f);
+			return;
+		}
 		if (!m_pFont)
 			return;
 		int x0, y0, x1, y1;
@@ -280,6 +321,7 @@ private:
 	int m_iFullTall = 0; // rolled up: the art's height
 	float m_fAlpha;
 	DrawRow m_Rows[DRAW_ROWS];
+	msobj2::Look m_Look;
 };
 
 State s_state;
@@ -303,7 +345,7 @@ bool s_listDirty = true;
 int s_popHave = -1, s_popNeed = -1;
 float s_lastDraw = -1, s_lastThink = 0, s_playFor = 0;
 int s_w = 0, s_h = 0;
-float s_scale = 0;
+float s_scale = 0, s_newStep = 0;
 
 bool PanelsOn()
 {
@@ -366,11 +408,36 @@ void Chrome(CMSPanel* p, const char* key)
 	p->SetTitleBoxes(CH9Surface::TB_CLOSE | CH9Surface::TB_ROLL, p->RowTall(), Rolled(key), false);
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
-	p->SetTitleBoxHot(g_iVisibleMouse ? p->TitleBoxHit(mx, my) : 0);
+	p->SetTitleBoxHot(g_iVisibleMouse ? p->BoxHit(mx, my) : 0);
 }
 
 void LayoutList()
 {
+	if (s_bNewLook)
+	{
+		msobj2::Rows rows;
+		char counts[ROWS_MAX][32];
+		rows.Add(msobj2::R_HEAD, "Objectives");
+		for (int i = 0; i < s_state.count && i < ROWS_MAX; i++)
+		{
+			const Row& r = s_state.rows[i];
+			if (r.kind == 'O')
+			{
+				if (i > 0)
+					rows.Add(msobj2::R_GAP, "");
+				rows.Add(msobj2::R_TEXT, r.text);
+			}
+			else if (r.kind == 'D')
+				rows.Add(msobj2::R_DONE, r.text);
+			else
+			{
+				snprintf(counts[i], sizeof(counts[i]), "%d of %d", r.have, r.need);
+				rows.Add(msobj2::R_COUNT, counts[i], "", r.have, r.need);
+			}
+		}
+		s_pList->SetupV2(rows, 20, 200, ScreenHeight * 45 / 100, Rolled(KEY_LIST));
+		return;
+	}
 	s_pList->Begin(20, 200, ScreenHeight * 45 / 100);
 	for (int step = 0; step < 4; step++)
 	{
@@ -402,6 +469,22 @@ void LayoutList()
 
 void LayoutPopup(const Popup& p)
 {
+	if (s_bNewLook)
+	{
+		msobj2::Rows rows;
+		char count[32];
+		rows.Add(msobj2::R_HEAD, Heading(p), "", p.kind == PK_DONE ? 1 : 0);
+		rows.Add(msobj2::R_TEXT, p.text);
+		if (p.need > 1)
+		{
+			snprintf(count, sizeof(count), "%d of %d", p.have, p.need);
+			rows.Add(msobj2::R_COUNT, count, "", p.have, p.need);
+		}
+		s_pPopup->SetupV2(rows, 30, 260, ScreenHeight * 25 / 100, false);
+		s_popHave = p.have;
+		s_popNeed = p.need;
+		return;
+	}
 	s_pPopup->Begin(30, 260, ScreenHeight * 25 / 100);
 	for (int step = 0; step < 4; step++)
 	{
@@ -427,6 +510,24 @@ void LayoutKeys()
 	const int mode = KeyMode();
 	int n;
 	const KeyDef* defs = KeyDefs(n);
+	if (s_bNewLook)
+	{
+		msobj2::Rows rows;
+		rows.Add(msobj2::R_HEAD, "Keys");
+		for (int i = 0; i < n; i++)
+		{
+			const char* key = gEngfuncs.Key_LookupBinding ? gEngfuncs.Key_LookupBinding(defs[i].command) : nullptr;
+			if (key && !strcmp(key, "<NOT BOUND>"))
+				key = nullptr;
+			char right[32];
+			if (KeyRow(defs[i], mode, MSAbilityHud_Shown(), key, right, sizeof(right)))
+				rows.Add(msobj2::R_KEY, defs[i].what, right);
+		}
+		rows.Add(msobj2::R_GAP, "");
+		rows.Add(msobj2::R_DIM, "Type h9_keys in the console to see this again.");
+		s_pKeys->SetupV2(rows, 22, 220, ScreenHeight * 60 / 100, Rolled(KEY_KEYS));
+		return;
+	}
 	s_pKeys->Begin(22, 220, ScreenHeight * 60 / 100);
 	for (int step = 0; step < 4; step++)
 	{
@@ -491,8 +592,10 @@ void Frame()
 	const float scale = UserScale();
 	static int s_memo = -1; // what is rolled up or closed, as the panels were last laid out by it
 	const int memo = H9Min_On() ? H9Min_MemoGen() : -2;
-	const bool relayout = s_w != ScreenWidth || s_h != ScreenHeight || s_scale != scale || s_memo != memo;
-	s_w = ScreenWidth, s_h = ScreenHeight, s_scale = scale, s_memo = memo;
+	const bool newLook = H9ArpUi_On();
+	const float step = newLook ? H9PanelV2_ArpFrame().Scale() : 0.0f; // cl_h9_st_uiscale moves the new look too
+	const bool relayout = s_w != ScreenWidth || s_h != ScreenHeight || s_scale != scale || s_memo != memo || newLook != s_bNewLook || step != s_newStep;
+	s_w = ScreenWidth, s_h = ScreenHeight, s_scale = scale, s_memo = memo, s_bNewLook = newLook, s_newStep = step;
 
 	const bool drawn = PanelsOn() && now - s_lastDraw < 0.5f && now >= s_lastDraw && !gHUD.m_iIntermission && !gViewPort->IsScoreBoardVisible() &&
 		!TSHud_NoHud() && !MSCharSel_IsUp() && !gHUD.m_TSBuyMenu.IsUp();
@@ -664,7 +767,7 @@ bool MSObjPanel_Click(int mx, int my)
 	} const both[2] = {{s_pList, KEY_LIST}, {s_pKeys, KEY_KEYS}};
 	for (const auto& b : both)
 	{
-		const int box = b.p->Up() ? b.p->TitleBoxHit(mx, my) : 0;
+		const int box = b.p->Up() ? b.p->BoxHit(mx, my) : 0;
 		if (box == CH9Surface::TB_ROLL)
 			H9Min_Remember(h9min::MARK_HUD, b.key, !H9Min_Remembered(h9min::MARK_HUD, b.key));
 		else if (box == CH9Surface::TB_CLOSE && b.p == s_pKeys)

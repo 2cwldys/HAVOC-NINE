@@ -51,6 +51,16 @@ private:
 };
 CH9ArtBitmap* H9ArtBitmap(const CH9Art* art, int wide, int tall, float scale);
 
+// The new look of a server's menus, notices and panels (h9_panel_v2.h) and of Apollo RP's HUD (h9_arphud_v2.h) on Roleplay and Adventure: H9PanelV2_Arp says
+// whether it is worn here (cl_h9_arp_ui, on a map with characters or a server that sends Apollo RP's HUD), H9PanelV2_ArpFrame is its painter: the command UI's,
+// at the size the player gives these panels (cl_h9_vgui_scale and cl_h9_fontscale: h9_hud_scale and h9_text_scale go on working).
+bool H9PanelV2_Arp();
+// The window of a long text (vgui_MOTDWindow.cpp) takes the look on or off, once a frame.
+void H9TextWindow_Look();
+cmdui::Ui& H9PanelV2_ArpFrame();
+// The painter of the panels where they are: Strategy's own, or the one above.
+cmdui::Ui& H9PanelV2_Frame();
+
 // The base of every H9 panel: its art behind it, its text in the scheme fonts, deaf to input.
 class CH9Surface : public vgui::Panel
 {

@@ -14,6 +14,7 @@
 #include "h9_sthud.h" // H9StHud_ObjectiveShown, H9StHud_ObjectiveBottom: Strategy's cluster at the top
 #include "h9_teamsel.h" // the side menu on a Strategy map is the team select window
 #include "h9_arpinv.h" // H9ArpInv_Wanted: the protocol a game says
+#include "h9_arpshop.h" // H9ArpShop_Tell
 #include "h9_faction.h"
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
 #include "vgui_H9Panel.h"
@@ -1063,6 +1064,7 @@ void SyncUserinfo()
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set("_h9vgui", want);
 	H9Bank_Tell(Enabled() && (!s_cvArp || s_cvArp->value != 0.0f));
+	H9ArpShop_Tell(Enabled() && (!s_cvArp || s_cvArp->value != 0.0f));
 	if (s_cvArp && s_cvArpInfo)
 	{
 		char arp[4];
@@ -1083,10 +1085,12 @@ void Frame()
 
 	const float now = gHUD.m_flTime;
 	// H9 UI v2: on a Strategy map everything the server shows is in the command UI's look, drawn by DrawV2 from the HUD
-	const float ui = H9CmdUi_On() && H9Strategy_OnMap() ? H9CmdUi_Frame().Scale() : 0.0f;
+	// on a Roleplay or an Adventure map too (cl_h9_arp_ui)
+	const float ui = (H9CmdUi_On() && H9Strategy_OnMap()) || H9PanelV2_Arp() ? H9PanelV2_Frame().Scale() : 0.0f;
 	const bool look = ui != s_flV2;
 	s_flV2 = ui;
 	CH9Surface::SetV2(ui > 0.0f);
+	H9TextWindow_Look(); // the message of the day's window has the same look
 	const bool resized = look || ScreenWidth != s_iScreenWide || ScreenHeight != s_iScreenTall;
 	s_iScreenWide = ScreenWidth;
 	s_iScreenTall = ScreenHeight;
@@ -1373,7 +1377,7 @@ public:
 	{
 		if (!CH9Surface::V2() || !s_pMenuPanel || !Enabled())
 			return true;
-		cmdui::Ui& ui = H9CmdUi_Frame();
+		cmdui::Ui& ui = H9PanelV2_Frame();
 		for (int i = 0; i < H9V_MAX_NOTICES; i++)
 			if (s_pNoticePanels[i]->isVisible())
 				s_pNoticePanels[i]->DrawV2(ui);

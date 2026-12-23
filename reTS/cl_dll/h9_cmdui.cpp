@@ -224,7 +224,7 @@ bool Ui::Picture(const char* file, float x, float y, int times, Rgb c, int a)
 
 bool Ui::SpriteFrame(const char* file, int frame, float x, float y, int px, int a)
 {
-	const int SIDE = 64;
+	const int SIDE = px > 64 ? 128 : 64;
 	if (plain || a <= 0 || frame < 0 || px < 4 || px > SIDE)
 		return false;
 	int tex = -1;
@@ -234,9 +234,15 @@ bool Ui::SpriteFrame(const char* file, int frame, float x, float y, int px, int 
 	if (tex < 0)
 	{
 		tex = 0;
-		std::vector<uint8_t> f;
+		if (!sprName || strcmp(sprName, file))
+		{
+			sprFile.clear();
+			gfx.LoadFile(file, sprFile);
+			sprName = file;
+		}
+		const std::vector<uint8_t>& f = sprFile;
 		auto I = [&](size_t at) { return at + 4 <= f.size() ? (int)(f[at] | f[at + 1] << 8 | f[at + 2] << 16 | (unsigned)f[at + 3] << 24) : 0; };
-		if (gfx.LoadFile(file, f) && f.size() > 42 && !memcmp(f.data(), "IDSP", 4) && I(4) == 2)
+		if (f.size() > 42 && !memcmp(f.data(), "IDSP", 4) && I(4) == 2)
 		{
 			const bool holes = I(12) == 3; // the palette's last colour is nothing
 			const int colours = f[40] | f[41] << 8;

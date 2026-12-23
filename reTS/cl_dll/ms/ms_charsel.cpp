@@ -28,6 +28,9 @@
 #include "objpanel.h" // MSObjPanel_Mode
 #include "ms_charsel_calc.h"
 #include "ms_charsel_font.h"
+#include "h9_arpinv.h"        // H9ArpUi_On: the new look
+#include "h9_cmdui_engine.h"  // H9CmdUi_ArpFrame
+#include "h9_charsel_v2.h"    // the screen in it
 #include "triangleapi.h"
 #include <math.h>
 
@@ -239,6 +242,8 @@ void UpdateFigures()
 
 Layout CurrentLayout()
 {
+	if (H9ArpUi_On())
+		return charselv2::BuildLayout2(s_md, ScreenWidth, ScreenHeight, CanLeave(s_md));
 	return BuildLayout(s_md.page, ScreenWidth, ScreenHeight, Columns(s_md), CanLeave(s_md));
 }
 
@@ -250,6 +255,8 @@ void SendNow(const char* text)
 	snprintf(cmd, sizeof(cmd), "%s", text);
 	gEngfuncs.pfnServerCmd(cmd);
 }
+
+bool s_bDemo = false; // cl_ms_charsel's own picture of the screen: no server behind it, Escape closes it
 
 void UpdateCursor()
 {
@@ -531,6 +538,7 @@ int __MsgFunc_MSChar(const char* pszName, int iSize, void* pbuf)
 		CopyString(s_md.map, sizeof(s_md.map));
 		CopyString(s_md.account, sizeof(s_md.account));
 		const bool was = s_md.open;
+		s_bDemo = false;
 		s_md.open = true; // a note the server sent just before (a refusal) stays its five seconds
 		if (!was)
 		{
@@ -775,6 +783,39 @@ void Pedestal(const Layout& L, int i, bool sel, bool dead)
 		Far(UV_GLOW, cx - rx * 2.3f, cy - ry * 2.6f, rx * 4.6f, ry * 6.0f, 11.6f, {0.34f, 0.23f, 0.6f}); // its light on the floor
 }
 
+// The new look's room (h9_charsel_v2.h): its triangles, given in the screen's pixels, stand behind the figures, one a little before the other. The first
+// is the room's ground, solid; the rest are blended over it and leave the depth as it is.
+class FarGfx : public cmdui::Gfx
+{
+public:
+	float dist = 12.0f;
+	bool first = true;
+	void Start() { dist = 12.0f, first = true; }
+	int Width() override { return ScreenWidth; }
+	int Height() override { return ScreenHeight; }
+	int Upload(const char*, int, int, const uint8_t*) override { return 0; }
+	bool LoadFile(const char*, std::vector<uint8_t>&) override { return false; }
+	void Tris(int, const cmdui::Vtx* v, int n, bool add) override
+	{
+		if (!Art())
+			return;
+		const int mode = first ? kRenderNormal : (add ? kRenderTransAdd : kRenderTransAlpha);
+		Mode(mode);
+		gEngfuncs.pTriAPI->Begin(TRI_TRIANGLES);
+		for (int i = 0; i < n - n % 3; i++)
+		{
+			const cmdui::Vtx& p = v[i];
+			gEngfuncs.pTriAPI->Color4fRendermode(p.r / 255.0f, p.g / 255.0f, p.b / 255.0f, p.a / 255.0f, mode);
+			SolidUV();
+			Put(p.x, p.y, dist);
+		}
+		gEngfuncs.pTriAPI->End();
+		first = false;
+		if (dist > 11.5f)
+			dist -= 0.003f;
+	}
+};
+
 void DrawBackdrop()
 {
 	if (!s_md.open || !Art())
@@ -782,6 +823,18 @@ void DrawBackdrop()
 	IEngineStudio.GetViewInfo(s_eye, s_up, s_right, s_fwd);
 	s_proj = MakeProjection(gHUD.m_iFOV > 0 ? (float)gHUD.m_iFOV : 80.0f, ScreenWidth, ScreenHeight);
 	const Layout L = CurrentLayout();
+	if (H9ArpUi_On())
+	{
+		static FarGfx s_far;
+		static cmdui::Ui s_farUi(s_far);
+		gEngfuncs.pTriAPI->Fog(s_eye, 0, 0, 0);
+		s_far.Start();
+		s_farUi.Begin(1.0f, Now());
+		s_farUi.ScaleTo(charselv2::Geo(L.W, L.H).g);
+		charselv2::Room(s_farUi).Draw(s_md, L, Selected(s_md, s_ui));
+		DrawDone();
+		return;
+	}
 	const float W = (float)ScreenWidth, H = (float)ScreenHeight, line = H * 0.686f;
 	const Uv solid = {0, 0, 14, 14};
 	gEngfuncs.pTriAPI->Fog(s_eye, 0, 0, 0);
@@ -846,6 +899,13 @@ void DrawScreen()
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
 	const HitResult h = s_ui.pending[0] ? HitResult{HIT_NONE, -1} : HitTest(L, s_md, s_ui, mx, my);
+	if (H9ArpUi_On())
+	{
+		cmdui::Ui& u = H9CmdUi_ArpFrame();
+		u.ScaleTo(charselv2::Geo(L.W, L.H).g);
+		charselv2::Front(u, s_md, s_ui, L, h).DrawAll(s_md.note[0] && Now() < s_md.noteUntil);
+		return;
+	}
 	char buf[160];
 	const bool slots = s_md.page == PAGE_SLOTS;
 	Label(0, 34, mid, 36 * k, AL_CENTER, slots ? "SELECT CHARACTER" : (s_md.page == PAGE_NEW ? "NEW CHARACTER" : "CHOOSE A CLASS"), WHITE);
@@ -980,6 +1040,7 @@ void CmdDemo()
 		snprintf(c.desc, sizeof(c.desc), "%s", cls[i][2]);
 		snprintf(c.numbers, sizeof(c.numbers), "%s", cls[i][3]);
 	}
+	s_bDemo = true;
 	s_md.open = true;
 	s_md.flags = 8; // the four plain looks
 	const bool make = gEngfuncs.Cmd_Argc() > 2 && atoi(gEngfuncs.Cmd_Argv(2)) != 0;
@@ -1189,6 +1250,8 @@ bool MSCharSel_KeyInput(bool down, int keynum)
 			s_ui.confirmDel = -1;
 		else if (s_md.page == PAGE_NEW && !s_ui.pending[0])
 			Back();
+		else if (MustChoose(s_md) && !s_bDemo)
+			EngineClientCmd("escape"); // no character yet: the screen stays, the main menu comes over it (that is the way out of the server)
 		else
 			CloseScreen(true);
 		return true;

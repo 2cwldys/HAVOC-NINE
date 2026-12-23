@@ -27,6 +27,7 @@
 #include "Exports.h"
 #include "h9_rallycar.h" // H9RallySteer_*: rally mode's mouse
 #include "h9_arpinv.h" // H9 ARP inventory: its window takes the mouse buttons while the cursor is up
+#include "h9_arpshop.h" // H9ArpShop_HandleMouse
 #include "h9_arpctx.h" // H9 ARP context menu: it takes them before the inventory window
 #include "h9_respawn.h" // H9: a dead player's spawn cards take the click as well
 #include "h9_fullmap.h"
@@ -524,6 +525,8 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 			H9ArpCtx_HandleMouse(mstate);
 		else if (H9Faction_IsUp() && !TS_VGUIMenuUp())
 			H9Faction_HandleMouse(mstate); // H9: the faction window (h9_faction.cpp), over the inventory window
+		else if (H9ArpShop_IsUp() && !TS_VGUIMenuUp())
+			H9ArpShop_HandleMouse(mstate); // H9: the shop window (h9_arpshop.cpp)
 		else if (H9ArpInv_IsUp() && !TS_VGUIMenuUp())
 			H9ArpInv_HandleMouse(mstate);
 		else if (MSCharSel_IsUp() && !TS_VGUIMenuUp())

@@ -2,6 +2,9 @@
 // HL Rally's layout in 640 x 480 virtual units, turned into pixels with XRES and YRES like every menu of this game. Its pictures (the logo, the
 // headers, the button images, the car's silhouette) are not ours to use: the buttons are text in the scheme's font, the headers are plain labels, and
 // the Inventory shows its three bars and no silhouette.
+//
+// Two looks: with cl_h9_arp_ui 1 the same panels, at the same places, are drawn with the command UI (h9_carmenu_v2.h); with 0 they draw as they always
+// did. Which buttons there are, what they do, their keys and the places that take the mouse are the same panels' in both (tests\rallymenu_test.cpp).
 #include "VGUI_Font.h"
 #include "VGUI_ScrollPanel.h"
 #include "VGUI_TextImage.h"
@@ -16,9 +19,14 @@
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_H9RallyMenu.h"
 #include "h9_carmenu.h"
+#include "h9_carmenu_v2.h"
+#include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
+#include "h9_arpinv.h"		 // H9ArpUi_On
+#include "vgui_H9LongText.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <functional>
 
 using namespace carmenu;
 
@@ -29,14 +37,123 @@ inline int PY(float v) { return (int)YRES(v); }
 
 const int ID_MODEL0 = 100; // SetActiveInfo: a make is 1.., a model button 100 + its row, a part class 0.., a part 100 + its row
 const int ID_SPECTATE = 50;
+const char* const kMainWords = "Rally: choose an option on the left";
+const char* const kCarHint = "Click and drag here to turn the car";
+
+const H9LongLook LOOK = {H9ArpUi_On, H9CmdUi_ArpFrame};
+typedef std::function<void(carmenu2::Painter&)> PaintFn; // a panel's drawing in the new look
+
+// true when the new look is on, and then drawn
+bool DrawnNew(const PaintFn& fn)
+{
+	if (!LOOK.on())
+		return false;
+	if (fn)
+	{
+		carmenu2::Painter p(LOOK.frame());
+		fn(p);
+	}
+	return true;
+}
+
+// The pieces of the three menus: in the new look a piece draws what it is given, or nothing where the window it stands in draws it (a word over a column)
+class CRallyLabel : public Label
+{
+public:
+	CRallyLabel(int x, int y) : Label("", x, y) {}
+	PaintFn m_new;
+
+protected:
+	virtual void paint()
+	{
+		if (!DrawnNew(m_new))
+			Label::paint();
+	}
+	virtual void paintBackground()
+	{
+		if (!LOOK.on())
+			Label::paintBackground();
+	}
+};
+class CRallyWindow : public CTransparentPanel
+{
+public:
+	CRallyWindow(const Box& b) : CTransparentPanel(255, PX(b.x), PY(b.y), PX(b.w), PY(b.h)) {}
+	PaintFn m_new;
+	virtual void paintBackground()
+	{
+		if (!DrawnNew(m_new))
+			CTransparentPanel::paintBackground();
+	}
+};
+class CRallyBorder : public LineBorder
+{
+public:
+	CRallyBorder(Color c) : LineBorder(c) {}
+
+protected:
+	virtual void paint(Panel* panel)
+	{
+		if (!LOOK.on())
+			LineBorder::paint(panel);
+	}
+};
+class CRallyText : public TextPanel
+{
+public:
+	CRallyText(int x, int y, int wide, int tall) : TextPanel("", x, y, wide, tall) {}
+	PaintFn m_new;
+
+protected:
+	virtual void paint()
+	{
+		if (!DrawnNew(m_new))
+			TextPanel::paint();
+	}
+};
+// A button draws itself in both looks, so what lies on top on the screen is what gets the click
+class CRallyButton : public CommandButton
+{
+public:
+	CRallyButton(const char* text, const Box& b, const Box& drawn) : CommandButton(text, PX(b.x), PY(b.y), PX(b.w), PY(b.h)), m_drawn(drawn) { snprintf(m_words, sizeof(m_words), "%s", text); }
+	virtual void setText(const char* text)
+	{
+		snprintf(m_words, sizeof(m_words), "%s", text);
+		CommandButton::setText(text);
+	}
+	virtual void paint()
+	{
+		if (!LOOK.on())
+		{
+			CommandButton::paint();
+			return;
+		}
+		int x = 0, y = 0;
+		localToScreen(x, y);
+		const char key[2] = {getBoundKey(), 0};
+		const carmenu2::Rc r = {(float)x, (float)y, (float)PX(m_drawn.w), (float)PY(m_drawn.h)};
+		carmenu2::Painter p(LOOK.frame());
+		p.Button(r, m_words, m_chosen ? carmenu2::B_SEL : (isArmed() ? carmenu2::B_HOT : carmenu2::B_NORMAL), key[0] ? key : nullptr);
+	}
+	virtual void paintBackground()
+	{
+		if (!LOOK.on())
+			CommandButton::paintBackground();
+	}
+	bool m_chosen = false; // the make or the kind of part whose choices show (the new look only)
+
+private:
+	Box m_drawn; // what is drawn of it in the new look: up to where the next column begins
+	char m_words[MAX_BUTTON_SIZE];
+};
 
 // A label in a scheme's font and colours, at a place in virtual units.
-Label* MakeLabel(Panel* parent, const char* text, float x, float y, const char* scheme, Label::Alignment align)
+CRallyLabel* MakeLabel(Panel* parent, const char* text, float x, float y, const char* scheme, Label::Alignment align)
 {
 	CSchemeManager* sm = gViewPort->GetSchemeManager();
 	const SchemeHandle_t h = sm->getSchemeHandle(scheme);
 	int r, g, b, a;
-	Label* l = new Label("", PX(x), PY(y));
+	CRallyLabel* l = new CRallyLabel(PX(x), PY(y));
 	l->setParent(parent);
 	l->setFont(sm->getFont(h));
 	sm->getFgColor(h, r, g, b, a);
@@ -50,8 +167,9 @@ Label* MakeLabel(Panel* parent, const char* text, float x, float y, const char* 
 
 Label* MakeMoneyLabel(Panel* parent)
 {
-	Label* l = MakeLabel(parent, "", kMoneyLabel.x, kMoneyLabel.y, "Briefing Text", vgui::Label::a_west);
+	CRallyLabel* l = MakeLabel(parent, "", kMoneyLabel.x, kMoneyLabel.y, "Briefing Text", vgui::Label::a_west);
 	l->setFgColor(kMoneyR, kMoneyG, kMoneyB, 0);
+	l->m_new = [](carmenu2::Painter& p) { p.Money(H9CarMenu_Session().ShownMoney()); };
 	return l;
 }
 
@@ -62,9 +180,9 @@ void SetMoney(Label* l)
 	l->setText("%s", sz);
 }
 
-CommandButton* MakeButton(Panel* parent, const char* text, const Box& b)
+CRallyButton* MakeButton(Panel* parent, const char* text, const Box& b, const Box* drawn = nullptr)
 {
-	CommandButton* c = new CommandButton(text, PX(b.x), PY(b.y), PX(b.w), PY(b.h));
+	CRallyButton* c = new CRallyButton(text, b, drawn ? *drawn : b);
 	c->setParent(parent);
 	c->setContentAlignment(vgui::Label::a_west);
 	return c;
@@ -87,6 +205,8 @@ public:
 	}
 	virtual void paintBackground()
 	{
+		if (LOOK.on())
+			return; // the window it stands in draws it
 		if (!m_vertical)
 		{
 			const int x = (int)(((float)_size[0] / 100.0f) * m_progress);
@@ -268,19 +388,35 @@ public:
 	virtual void Open();
 	virtual void Close();
 	virtual bool SlotInput(int iSlot);
-	virtual void paintBackground() { PaintBlack(Box{0, 0, 0, 0}); }
+	virtual void paintBackground()
+	{
+		const auto draw = [](carmenu2::Painter& p)
+		{
+			p.Ground(Box{0, 0, 0, 0});
+			p.Title(kMainTitle, kMainWords);
+		};
+		Look();
+		if (!DrawnNew(draw))
+			PaintBlack(Box{0, 0, 0, 0});
+	}
 	void Refresh();
 	void LoadInfo();
 
 private:
 	void SetMotd(const char* text);
+	void FitMotd();
+	void Look();
 	CommandButton* m_pButtons[4];
 	Label* m_pMoney;
-	TextPanel* m_pMapInfo;
+	CRallyText* m_pMapInfo;
 	ScrollPanel* m_pScroll;
-	TextPanel* m_pMotd;
+	CH9LongText* m_pMotd;
 	CRallyBar* m_pBar[3];
 	char m_szMotd[1024];
+	std::string m_info;	  // the map's lines
+	bool m_bNew = false;  // the look the MOTD is wrapped for, and its size
+	float m_flScale = 0;
+	int m_stat[3] = {0, 0, 0}, m_total[3] = {0, 0, 0};
 };
 
 CRallyMainMenu* s_pMain = nullptr;
@@ -299,7 +435,7 @@ CRallyMainMenu::CRallyMainMenu(int x, int y, int wide, int tall) : CBlackMenu(x,
 	int r, g, b, a;
 
 	// the title: a plain label where HL Rally has a picture
-	MakeLabel(this, "Rally: choose an option on the left", kMainTitle.x, kMainTitle.y, "Title Font", vgui::Label::a_west);
+	MakeLabel(this, kMainWords, kMainTitle.x, kMainTitle.y, "Title Font", vgui::Label::a_west);
 
 	// Select Car, Customise, Spectate, Race
 	static const char* const names[4] = {"Select Car", "Customise", "Spectate", "Race"};
@@ -314,12 +450,13 @@ CRallyMainMenu::CRallyMainMenu(int x, int y, int wide, int tall) : CBlackMenu(x,
 	m_pButtons[3]->addActionSignal(new CRaceAction());
 
 	// the MOTD, in its box with a scroll panel
-	CTransparentPanel* pBox = new CTransparentPanel(255, PX(kMotdWindow.x), PY(kMotdWindow.y), PX(kMotdWindow.w), PY(kMotdWindow.h));
+	CRallyWindow* pBox = new CRallyWindow(kMotdWindow);
+	pBox->m_new = [](carmenu2::Painter& p) { p.Window(p.In(kMotdWindow)); };
 	pBox->setParent(this);
-	pBox->setBorder(new LineBorder(Color(128, 128, 128, 0)));
+	pBox->setBorder(new CRallyBorder(Color(128, 128, 128, 0)));
 	pBox->setVisible(true);
 	const Box sc = MotdScroll();
-	m_pScroll = new CTFScrollPanel(PX(sc.x), PY(sc.y), PX(sc.w), PY(sc.h));
+	m_pScroll = new CH9LongScroll(LOOK, PX(sc.x), PY(sc.y), PX(sc.w), PY(sc.h));
 	m_pScroll->setParent(this);
 	m_pScroll->setScrollBarAutoVisible(false, false);
 	m_pScroll->setScrollBarVisible(true, true);
@@ -327,8 +464,7 @@ CRallyMainMenu::CRallyMainMenu(int x, int y, int wide, int tall) : CBlackMenu(x,
 	m_pScroll->setScrollBarAutoVisible(true, true);
 	m_pScroll->setScrollBarVisible(false, false);
 	m_pScroll->validate();
-	m_pMotd = new TextPanel("", 0, 0, 64, 64);
-	m_pMotd->setParent(m_pScroll->getClient());
+	m_pMotd = new CH9LongText(LOOK, m_pScroll);
 	m_pMotd->setFont(sm->getFont(hText));
 	sm->getFgColor(hText, r, g, b, a);
 	m_pMotd->setFgColor(r, g, b, a);
@@ -336,7 +472,8 @@ CRallyMainMenu::CRallyMainMenu(int x, int y, int wide, int tall) : CBlackMenu(x,
 	m_pMotd->setBgColor(r, g, b, a);
 
 	// the Inventory: its three bars and their names (HL Rally's picture of the car is art we do not have: not drawn)
-	CTransparentPanel* pParts = new CTransparentPanel(255, PX(kPartsWindow.x), PY(kPartsWindow.y), PX(kPartsWindow.w), PY(kPartsWindow.h));
+	CRallyWindow* pParts = new CRallyWindow(kPartsWindow);
+	pParts->m_new = [this](carmenu2::Painter& p) { p.Inventory(m_stat, m_total); };
 	pParts->setParent(this);
 	pParts->setVisible(true);
 	MakeLabel(pParts, "Inventory", kPartsTitle.x, kPartsTitle.y, "Title Font", vgui::Label::a_west);
@@ -354,7 +491,8 @@ CRallyMainMenu::CRallyMainMenu(int x, int y, int wide, int tall) : CBlackMenu(x,
 	m_pMoney = MakeMoneyLabel(this);
 
 	// the map's few lines
-	m_pMapInfo = new TextPanel("", PX(kMapInfo.x), PY(kMapInfo.y), PX(kMapInfo.w), PY(kMapInfo.h));
+	m_pMapInfo = new CRallyText(PX(kMapInfo.x), PY(kMapInfo.y), PX(kMapInfo.w), PY(kMapInfo.h));
+	m_pMapInfo->m_new = [this](carmenu2::Painter& p) { p.MapInfo(m_info.c_str()); };
 	m_pMapInfo->setParent(this);
 	m_pMapInfo->setFont(sm->getFont(hText));
 	sm->getFgColor(hText, r, g, b, a);
@@ -368,13 +506,21 @@ void CRallyMainMenu::SetMotd(const char* text)
 	if (0 == strcmp(text, m_szMotd))
 		return;
 	snprintf(m_szMotd, sizeof(m_szMotd), "%s", text);
-	m_pMotd->setText(m_szMotd);
-	// the text's size when wrapped to the scroll panel's width, then the panel as big as that (the stock MOTD window's way)
-	int iScrollSizeX, iScrollSizeY;
-	m_pMotd->getTextImage()->setSize(m_pScroll->getClientClip()->getWide(), m_pScroll->getClientClip()->getTall());
-	m_pMotd->getTextImage()->getTextSizeWrapped(iScrollSizeX, iScrollSizeY);
-	m_pMotd->setSize(iScrollSizeX, iScrollSizeY);
+	m_pMotd->SetWords(m_szMotd);
+	FitMotd();
+}
+void CRallyMainMenu::FitMotd()
+{
+	m_bNew = LOOK.on();
+	m_flScale = m_bNew ? LOOK.frame().Scale() : 0;
+	m_pMotd->Fit();
 	m_pScroll->validate();
+}
+// The look was changed while the menu is there: its text is wrapped again
+void CRallyMainMenu::Look()
+{
+	if (m_bNew != LOOK.on() || (m_bNew && m_flScale != LOOK.frame().Scale()))
+		FitMotd();
 }
 
 // The map's lines: maps/<map>_mapinfo.txt, else maps/default_mapinfo.txt, as HL Rally does.
@@ -386,6 +532,7 @@ void CRallyMainMenu::LoadInfo()
 		file = (char*)gEngfuncs.COM_LoadFile(path, 5, NULL);
 	if (!file)
 		file = (char*)gEngfuncs.COM_LoadFile((char*)kMapInfoDefault, 5, NULL);
+	m_info = file ? file : "";
 	if (file)
 	{
 		m_pMapInfo->setText(file);
@@ -401,10 +548,9 @@ void CRallyMainMenu::Refresh()
 	for (int i = 0; i < 4; i++)
 		m_pButtons[i]->setVisible(MainButtonShown(i, s.HasPick()));
 	SetMoney(m_pMoney);
-	int stat[3], total[3];
-	s.Bars(stat, total);
+	s.Bars(m_stat, m_total);
 	for (int i = 0; i < 3; i++)
-		m_pBar[i]->Set(stat[i], total[i]);
+		m_pBar[i]->Set(m_stat[i], m_total[i]);
 }
 
 void CRallyMainMenu::Open()
@@ -447,19 +593,31 @@ public:
 	virtual void Close();
 	virtual bool SlotInput(int iSlot);
 	virtual void SetActiveInfo(int iInput);
-	virtual void paintBackground() { PaintBlack(kCarModelWindow); }
+	virtual void paintBackground()
+	{
+		const auto draw = [](carmenu2::Painter& p)
+		{
+			p.Ground(carmenu2::Painter::CarWindowDrawn());
+			p.Title(kCarTitle, "Select your car");
+			p.Head(kCarMakeLabel, "MAKE");
+			p.Head(kCarModelLabel, "MODEL");
+		};
+		if (!DrawnNew(draw))
+			PaintBlack(kCarModelWindow);
+	}
 	void Refresh();
 
 private:
-	CommandButton* m_pMake[H9R_NUM_CARS];
+	CRallyButton* m_pMake[H9R_NUM_CARS];
 	int m_nMakes;
 	CommandButton* m_pModel[H9R_NUM_CARS];
 	CPickCarAction* m_pPick[H9R_NUM_CARS];
 	int m_modelClass[H9R_NUM_CARS];
 	CommandButton* m_pCancel;
 	CommandButton* m_pSpectate;
-	CTransparentPanel* m_pStats;
+	CRallyWindow* m_pStats;
 	CRallyBar* m_pStatBar[3];
+	int m_stat[3] = {0, 0, 0};
 	Label* m_pMoney;
 	int m_make;     // the make whose models show, -1 none
 	int m_mode;     // 0 makes, 1 models: for the number keys
@@ -487,7 +645,8 @@ CRallyCarMenu::CRallyCarMenu(int x, int y, int wide, int tall) : CBlackMenu(x, y
 	MakeLabel(this, "Model", kCarModelLabel.x, kCarModelLabel.y, "Title Font", vgui::Label::a_west);
 
 	// the statistics window: only the three bars of our table (no transmission, power, torque, gearbox or weight: we have none)
-	m_pStats = new CTransparentPanel(255, PX(kCarStatWindow.x), PY(kCarStatWindow.y), PX(kCarStatWindow.w), PY(kCarStatWindow.h));
+	m_pStats = new CRallyWindow(kCarStatWindow);
+	m_pStats->m_new = [this](carmenu2::Painter& p) { p.Statistics(m_stat); };
 	m_pStats->setParent(this);
 	MakeLabel(m_pStats, "Statistics", kCarStatTitle.x, kCarStatTitle.y, "Title Font", vgui::Label::a_center);
 	static const char* const names[3] = {"Acceleration:", "Handling:", "TopSpeed:"};
@@ -502,10 +661,11 @@ CRallyCarMenu::CRallyCarMenu(int x, int y, int wide, int tall) : CBlackMenu(x, y
 	m_pStats->setVisible(false);
 
 	// the car's window: it takes the mouse
-	CTransparentPanel* pWindow = new CTransparentPanel(255, PX(kCarModelWindow.x), PY(kCarModelWindow.y), PX(kCarModelWindow.w), PY(kCarModelWindow.h));
+	CRallyWindow* pWindow = new CRallyWindow(kCarModelWindow);
+	pWindow->m_new = [](carmenu2::Painter& p) { p.Hint(kCarHint); };
 	pWindow->setParent(this);
 	pWindow->addInputSignal(new CDragSignal());
-	MakeLabel(pWindow, "Click and drag here to turn the car", kCarModelHint.x, kCarModelHint.y, "Briefing Text", vgui::Label::a_center);
+	MakeLabel(pWindow, kCarHint, kCarModelHint.x, kCarModelHint.y, "Briefing Text", vgui::Label::a_center);
 
 	// the makes
 	for (int m = 0; m < m_nMakes; m++)
@@ -578,7 +738,10 @@ void CRallyCarMenu::SetActiveInfo(int iInput)
 			m_pModel[i]->setVisible(false);
 		}
 		for (int m = 0; m < m_nMakes; m++)
+		{
 			m_pMake[m]->setArmed(false);
+			m_pMake[m]->m_chosen = false;
+		}
 		m_pCancel->setVisible(false);
 		m_pStats->setVisible(false);
 		m_make = -1;
@@ -591,7 +754,10 @@ void CRallyCarMenu::SetActiveInfo(int iInput)
 			return;
 		m_make = iInput - 1;
 		for (int m = 0; m < m_nMakes; m++)
+		{
 			m_pMake[m]->setArmed(m == m_make);
+			m_pMake[m]->m_chosen = m == m_make;
+		}
 		m_pStats->setVisible(false);
 		H9CarMenu_ClearCar();
 		int cls[H9R_NUM_CARS];
@@ -629,10 +795,9 @@ void CRallyCarMenu::SetActiveInfo(int iInput)
 	if (row < 0 || row >= rows || m_modelClass[row] == 0 || m_make < 0)
 		return;
 	m_pModel[row]->setArmed(true);
-	int stat[3];
-	StatsOf(m_modelClass[row], stat);
+	StatsOf(m_modelClass[row], m_stat);
 	for (int i = 0; i < 3; i++)
-		m_pStatBar[i]->Set(stat[i], stat[i]);
+		m_pStatBar[i]->Set(m_stat[i], m_stat[i]);
 	m_pStats->setVisible(true);
 	H9CarMenu_ShowCar(m_modelClass[row]);
 }
@@ -688,18 +853,30 @@ public:
 	virtual void Close();
 	virtual bool SlotInput(int iSlot);
 	virtual void SetActiveInfo(int iInput);
-	virtual void paintBackground() { PaintBlack(kCustPorthole); }
+	virtual void paintBackground()
+	{
+		const auto draw = [](carmenu2::Painter& p)
+		{
+			p.Ground(kCustPorthole);
+			p.Title(kCustTitle, "Customise your car");
+			p.Head(kCustClassLabel, "TYPE");
+			p.Head(kCustPartLabel, "PART");
+		};
+		if (!DrawnNew(draw))
+			PaintBlack(kCustPorthole);
+	}
 	void Refresh();
 
 private:
 	void ShowPart(int part);
-	CommandButton* m_pClass[H9R_NUM_PART_CLASSES];
+	CRallyButton* m_pClass[H9R_NUM_PART_CLASSES];
 	CTransparentPanel* m_pPartsPanel;
 	CommandButton* m_pPart[kCustChoiceRows];
 	CBuyAction* m_pBuy[kCustChoiceRows];
 	int m_partIndex[kCustChoiceRows];
 	CommandButton* m_pCancel;
-	CTransparentPanel* m_pInfo;
+	CRallyWindow* m_pInfo;
+	int m_part = -1; // the part its window tells of
 	Label* m_pInfoTitle;
 	ScrollPanel* m_pInfoScroll;
 	TextPanel* m_pInfoText;
@@ -735,7 +912,8 @@ CRallyCustomMenu::CRallyCustomMenu(int x, int y, int wide, int tall) : CBlackMen
 
 	for (int c = 0; c < H9R_NUM_PART_CLASSES; c++)
 	{
-		m_pClass[c] = MakeButton(this, PartClassName(c), CustClassButton(c));
+		const Box drawn = carmenu2::Painter::ClassDrawn(c);
+		m_pClass[c] = MakeButton(this, PartClassName(c), CustClassButton(c), &drawn);
 		m_pClass[c]->setBoundKey('1' + c);
 		m_pClass[c]->addActionSignal(new CChoiceAction(this, c));
 	}
@@ -746,22 +924,33 @@ CRallyCustomMenu::CRallyCustomMenu(int x, int y, int wide, int tall) : CBlackMen
 	m_pPartsPanel->setVisible(true);
 	for (int i = 0; i < kCustChoiceRows; i++)
 	{
-		m_pPart[i] = MakeButton(m_pPartsPanel, "", CustPartButton(i));
+		const Box drawn = carmenu2::Painter::PartDrawn(CustPartButton(i));
+		m_pPart[i] = MakeButton(m_pPartsPanel, "", CustPartButton(i), &drawn);
 		m_pBuy[i] = new CBuyAction();
 		m_pPart[i]->addActionSignal(m_pBuy[i]);
 		m_pPart[i]->setVisible(false);
 		m_pPart[i]->addInputSignal(new CHandler_MenuButtonOver(this, ID_MODEL0 + i));
 		m_partIndex[i] = -1;
 	}
-	m_pCancel = MakeButton(m_pPartsPanel, "Cancel", CustCancelButton());
+	const Box cancelDrawn = carmenu2::Painter::PartDrawn(CustCancelButton());
+	m_pCancel = MakeButton(m_pPartsPanel, "Cancel", CustCancelButton(), &cancelDrawn);
 	m_pCancel->addActionSignal(new CMenuHandler_TextWindow(HIDE_TEXTWINDOW));
 
 	// the part's window: its name, what it does, what it costs
-	m_pInfo = new CTransparentPanel(255, PX(kCustInfoWindow.x), PY(kCustInfoWindow.y), PX(kCustInfoWindow.w), PY(kCustInfoWindow.h));
+	m_pInfo = new CRallyWindow(kCustInfoWindow);
+	m_pInfo->m_new = [this](carmenu2::Painter& p)
+	{
+		if (m_part < 0)
+			return;
+		char effect[96], cost[96];
+		EffectText(m_part, effect, sizeof(effect));
+		CostText(m_part, cost, sizeof(cost));
+		p.PartInfo(g_h9RallyParts[m_part].name, effect, cost);
+	};
 	m_pInfo->setParent(this);
 	m_pInfoTitle = MakeLabel(m_pInfo, "Part info", kCustInfoTitle.x, kCustInfoTitle.y, "Title Font", vgui::Label::a_center);
 	const Box it = CustInfoText();
-	m_pInfoScroll = new CTFScrollPanel(PX(it.x), PY(it.y), PX(it.w), PY(it.h));
+	m_pInfoScroll = new CH9LongScroll(LOOK, PX(it.x), PY(it.y), PX(it.w), PY(it.h));
 	m_pInfoScroll->setParent(m_pInfo);
 	m_pInfoScroll->setScrollBarAutoVisible(false, false);
 	m_pInfoScroll->setScrollBarVisible(true, true);
@@ -769,7 +958,7 @@ CRallyCustomMenu::CRallyCustomMenu(int x, int y, int wide, int tall) : CBlackMen
 	m_pInfoScroll->setScrollBarAutoVisible(true, true);
 	m_pInfoScroll->setScrollBarVisible(false, false);
 	m_pInfoScroll->validate();
-	m_pInfoText = new TextPanel("", 0, 0, 64, 64);
+	m_pInfoText = new CRallyText(0, 0, 64, 64);
 	m_pInfoText->setParent(m_pInfoScroll->getClient());
 	m_pInfoText->setFont(sm->getFont(hText));
 	sm->getFgColor(hText, r, g, b, a);
@@ -813,6 +1002,7 @@ void CRallyCustomMenu::Close()
 void CRallyCustomMenu::ShowPart(int part)
 {
 	const H9RallyPart& p = g_h9RallyParts[part];
+	m_part = part;
 	char sz[96];
 	m_pInfoText->setText(p.name);
 	int iScrollSizeX, iScrollSizeY;
@@ -841,7 +1031,10 @@ void CRallyCustomMenu::SetActiveInfo(int iInput)
 			m_pPart[i]->setVisible(false);
 		}
 		for (int c = 0; c < H9R_NUM_PART_CLASSES; c++)
+		{
 			m_pClass[c]->setArmed(false);
+			m_pClass[c]->m_chosen = false;
+		}
 		m_pInfo->setVisible(false);
 		m_class = -1;
 		return;
@@ -852,7 +1045,10 @@ void CRallyCustomMenu::SetActiveInfo(int iInput)
 			return;
 		m_class = iInput;
 		for (int c = 0; c < H9R_NUM_PART_CLASSES; c++)
+		{
 			m_pClass[c]->setArmed(c == m_class);
+			m_pClass[c]->m_chosen = c == m_class;
+		}
 		m_pInfo->setVisible(false);
 		int parts[kCustChoiceRows];
 		const int n = PartsOfClass(m_class, parts, kCustChoiceRows);
