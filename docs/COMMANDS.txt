@@ -6432,6 +6432,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  once for every strip of triangles that names
                                  them: the same picture, less work a frame.
                                  0: as before. Live; not saved. ref_gl.dll
+ h9_world_flat 0|1               1 (default): without gl_vbo, what a frame needs
+                                 of the world's plain faces lies side by side in
+                                 the memory and is read once for all passes: the
+                                 same picture, less work a frame on a large map.
+                                 Needs h9_world_batch 1 and, with
+                                 h9_newrenderer 1, h9_nr_order 1.
+                                 0: as before. Live; not saved. ref_gl.dll
  h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
                                  whose reach ends farther than this from the
                                  eye casts no shadow map (its light stays); 0

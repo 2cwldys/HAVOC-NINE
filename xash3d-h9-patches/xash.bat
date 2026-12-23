@@ -232,6 +232,7 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-nrorder.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-nrpick.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-corners.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-worldflat.patch" || exit /b 1
     call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-menuhelm.patch" || exit /b 1
 )
 
@@ -361,7 +362,7 @@ for /f %%c in ('git -C "%FWGS%" rev-parse --short %PIN% 2^>nul') do set "BASE=%%
     echo           engine-h9-banid.patch, engine-h9-outs.patch, engine-h9-webmotd.patch
     echo           engine-h9-nrbatch.patch, engine-h9-worldbatch.patch,
     echo           engine-h9-nrorder.patch, engine-h9-nrpick.patch,
-    echo           engine-h9-corners.patch,
+    echo           engine-h9-corners.patch, engine-h9-worldflat.patch,
     echo           and mainui-h9-menuhelm.patch
     echo h9webview.dll: built from xash3d-h9-patches\webview with the Microsoft Edge WebView2
     echo           SDK ^(h9webview.dll.patch says which, and holds its whole source^)

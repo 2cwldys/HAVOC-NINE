@@ -157,6 +157,7 @@ about the first kind:
 | 108 | `engine-h9-nrorder.patch` | `ref/gl/gl_newrender.c` (`NR_OrderReady`, `NR_WorldOrder`, `NR_DrawWorldOrdered`, `NR_DrawOrdered`, `NR_FreeOrder` new; `NR_DrawList`, `R_NewRenderDrawWorld`, `NR_FreeVBO`) | `h9_nr_order` (1, not saved). `h9_newrenderer`'s pass over the map: the order of the faces is worked out once a map, not by a sort in every frame. 0: as before. After `engine-h9-worldbatch.patch` |
 | 109 | `engine-h9-nrpick.patch` | `ref/gl/gl_newrender.c` (`NR_PickFrame`, `NR_PickFind`, `NR_PickFree` new; `NR_SetFaceShadows`, `NR_ShGridBuild`'s call, `NR_FreeVBO`) | `h9_nr_pick` (1, not saved). `h9_newrenderer`: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame. 0: as before. After `engine-h9-nrorder.patch` |
 | 110 | `engine-h9-corners.patch` | `ref/gl/gl_h9lod.c` (`R_StudioCorners`, `Corners_*` new; `R_StudioLodForget`), `gl_h9lod.h`, `gl_studio.c` (`R_StudioBuildArrayCorners` new; `R_StudioSubmitMesh`, `R_StudioDrawNewRenderArrays`, `R_StudioDrawPoints`), `gl_local.h`, `gl_opengl.c` | `h9_studio_corners` (1, not saved). A model's different corners are worked out and sent once each, not once for every strip that names them, on both renderers. 0: as before. After `engine-h9-nrpick.patch` |
+| 111 | `engine-h9-worldflat.patch` | `ref/gl/gl_rsurf.c` (`WF_*`, `R_WorldFaceSeen`, `R_WorldFlatDecal` new; `R_RecursiveWorldNode`, `R_DrawTextureChains`, `R_BlendLightmaps`, `R_DrawWorld`, `GL_RebuildLightmaps`), `gl_newrender.c` (`NR_DrawFlat`, `R_NewRenderWorldOrder` new; `NR_DrawWorldOrdered`, `NR_DrawList`), `gl_h9water.c`, `gl_decals.c`, `gl_local.h`, `gl_opengl.c` | `h9_world_flat` (1, not saved). What a frame needs of the world's plain faces lies side by side in the memory, the walk down the tree notes a bit a face and the passes run down the bits. Needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1. 0: as before. After `engine-h9-corners.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3687,8 +3688,8 @@ a face may stand in another order than before; it matters only where a face has 
 
 Why: with `h9_nr_order` 1 this pass still takes 8.2 of the world's 17.3 ms at a base with 38 bots.
 
-Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
-come with the next start.
+Verified: h9chain: the link applies plain; built with waf without an error. In one start on h9_st_rustwater, the scene paused, 38 bots at the base:
+`h9_nr_pick` 0 38.9 ms a frame, 1 32.0 ms; the two pictures differ no more than two pictures of the same setting do.
 
 ### 2026-12-22 -- engine-h9-corners.patch: every corner of a model once (new)
 
@@ -3701,5 +3702,20 @@ frame works through the list. The triangles, their order and the order of their 
 Why: the models' meshes take 19 of a frame's 61 ms at a base with 38 bots.
 
 Verified: h9chain: the link applies plain; built with waf without an error. `Corners_Make` as a DLL over 500 models of the game: 2,374 meshes, 1,204,066
-triangles, all the same as from the strips; 1,409,082 corners in place of 2,936,724. NOT verified when this was written: the picture and the time it
-saves. Both come with the next start.
+triangles, all the same as from the strips; 1,409,082 corners in place of 2,936,724. In one start on h9_st_rustwater, the scene paused, 38 bots at the
+base: `h9_studio_corners` 0 34.0 ms a frame, 1 32.0 ms; the two pictures differ no more than two pictures of the same setting do.
+
+### 2026-12-22 -- engine-h9-worldflat.patch: the world's faces read once (new)
+
+What changed: see row 111. A frame asked each face in view for its surface, plane, box, texture, lightmap page and polygon, each in another place of the
+memory, and did so in the walk down the tree, for the textures, for the lightmaps and for `h9_newrenderer`'s pass. Now the walk reads one record of 44
+bytes a face, by the face's number, and notes a bit for each face in view, by its place in the order that is worked out once a map (`h9_nr_order`'s, or the
+texture and the lightmap page without the new renderer). The passes run down the bits and read a second short record. What is culled, and how, is
+`R_CullSurface`'s and the fog's rule as before. Old and unchanged is the way of every face that needs more: water, sky, tiled, conveyor, animated, or
+near a dynamic light in this frame. A face with a light style that changes, with a decal, a detail or a glow texture is asked for that only.
+The faces of one texture come in the order of the list, no longer in that of the walk; the depth test decides as before.
+
+Why: with `h9_nr_pick` 1 the world still takes 16 of a frame's 46 ms at a base with 38 bots, for 26,427 faces.
+
+Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
+come with the next start.
