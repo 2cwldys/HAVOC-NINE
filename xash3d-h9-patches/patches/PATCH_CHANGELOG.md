@@ -3687,9 +3687,10 @@ into the body of one POST, and a link elsewhere is reported (the player's own br
 messages are on for this view alone, from a document of those pages in the top frame, up to 256 characters. It has a private
 session of its own, and its cookies are deleted when it opens and when it closes. `H9WV_Open`, the splash's way, has the same
 rules as before. The engine and h9webview.dll must be built together (xash.bat does).
-In a test on a hidden desktop a script in the page once took the view to /forum/ without WebView2 asking first
-(NavigationStarting did not come; runtime 159, cause not known). The page that is really there is now looked at as well
-(ContentLoading), and any other than /mods/ ends the view. That second look is compiled, not yet seen at work.
+In a test on a hidden desktop the window once showed /forum/ and WebView2 had not asked first: the site's music.js shows other
+pages in a frame of the page that holds the music, and only changes the address (history.pushState), which is no navigation.
+In the game's window music.js no longer runs. There a frame loads nothing, and the address is looked at whenever it changes
+(SourceChanged, ContentLoading): any other than /mods/ ends the view. Compiled, not yet seen at work.
 
 **cl_motd.c.** There is one view, so Browse Content and a splash take turns: opening the tab ends a splash on its way (its
 text comes), and a splash or another map closes the page. Its window may take the keys, for the search box; a splash's may not.

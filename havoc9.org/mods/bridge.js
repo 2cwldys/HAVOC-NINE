@@ -7,6 +7,7 @@
 //              .of(id)          { version, on, state, percent, text } for a mod it has, or null
 //              .send(what, id, version)
 //              .agreed(version) tells the game which version of the terms its account has said yes to: { h9mods: 1, do: "terms", version: 1 }
+// window.h9ingame    true in the game's window, from the start
 (() => {
   "use strict";
 
@@ -14,6 +15,7 @@
   const mods = new Map();
   const api = { game: null, of: (id) => mods.get(id) || null, start, send, agreed: (version) => send("terms", undefined, version) };
   window.h9mods = api;
+  window.h9ingame = !!port; // known before the deferred scripts run: music.js keeps out of the game's window
 
   function send(what, id, version) {
     if (!port) return;

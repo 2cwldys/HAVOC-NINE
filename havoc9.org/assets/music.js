@@ -7,7 +7,9 @@
 // shows the site's other pages in a frame over all of itself, each loaded whole, with its own scripts and security rules.
 // The address bar, the title, back and forward follow the frame; a reload or a shared link opens the page itself. Muted,
 // or for anything that is not one of these pages, it is an ordinary page load.
+// In the game's own window (Browse Content, mods/bridge.js) none of this runs: the game has its music, and it watches where that window goes.
 (() => {
+  if (window.h9ingame) return;
   const TRACK = new URL("yellowplanetreversed.mp3?v=1", document.currentScript.src).href, VOLUME = 0.6, FADE = 1500, BACK = 150, QUIET = 0.01; // never 0: Firefox starts a silent track without a click and stops it once it is heard
   const START = 18; // seconds: the reversed track begins with a fade out, nearly silent until here; it starts and starts over here
   const read = (box, key) => { try { return window[box].getItem(key); } catch { return null; } };

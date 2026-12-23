@@ -821,6 +821,24 @@ void Outside( const std::shared_ptr<View> &view, const wchar_t *uri, bool click 
 	view->Report( click && Allowed( uri ) ? H9WV_NEWWINDOW : H9WV_BLOCKED, Narrow( uri ));
 }
 
+// The address the view has now is one of the mods pages', or the view ends
+void StayOnMods( const std::shared_ptr<View> &view, ICoreWebView2 *webview )
+{
+	LPWSTR at = nullptr;
+
+	if( !view || !view->ready || view->failed || view->closed )
+		return;
+
+	if( FAILED( webview->get_Source( &at )) || !ModsPage( at ))
+	{
+		webview->Stop();
+		view->controller->put_IsVisible( FALSE );
+		view->Fail( "the page left havoc9.org/mods" );
+	}
+
+	CoTaskMemFree( at );
+}
+
 void DropCookies( ICoreWebView2 *webview )
 {
 	ComPtr<ICoreWebView2_2> w2;
@@ -893,38 +911,36 @@ void Events( const std::shared_ptr<View> &v )
 			return S_OK;
 		} ).Get(), &token );
 
-	// Browse Content, once more: a script once sent the page to /forum/ in a test and the event above did not come
-	// (runtime 159). So what is really there is looked at too, before its scripts run, and another page ends the view
+	// Browse Content, once more: a page can change its address without a navigation (history.pushState) and show another page
+	// in a frame, and the event above does not come. The site's music.js did just that with /forum/ in a test. So the address
+	// it has is looked at too, whenever it changes and before a new document's scripts run, and another one ends the view
 	if( v->mods )
 	{
+		wv->add_SourceChanged( Callback<ICoreWebView2SourceChangedEventHandler>(
+			[weak]( ICoreWebView2 *sender, ICoreWebView2SourceChangedEventArgs * ) -> HRESULT
+			{
+				StayOnMods( weak.lock(), sender );
+				return S_OK;
+			} ).Get(), &token );
 		wv->add_ContentLoading( Callback<ICoreWebView2ContentLoadingEventHandler>(
 			[weak]( ICoreWebView2 *sender, ICoreWebView2ContentLoadingEventArgs * ) -> HRESULT
 			{
-				auto view = weak.lock();
-				LPWSTR at = nullptr;
-
-				if( view && view->ready && !view->failed && !view->closed && ( FAILED( sender->get_Source( &at )) || !ModsPage( at )))
-				{
-					sender->Stop();
-					view->controller->put_IsVisible( FALSE );
-					view->Fail( "the page left havoc9.org/mods" );
-				}
-
-				CoTaskMemFree( at );
+				StayOnMods( weak.lock(), sender );
 				return S_OK;
 			} ).Get(), &token );
 	}
 
-	// the page's frames follow the same rule
+	// the page's frames follow the same rule; the mods pages have none, so nothing is loaded into one there
+	const bool noframes = v->mods;
 	wv->add_FrameNavigationStarting( Callback<ICoreWebView2NavigationStartingEventHandler>(
-		[]( ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args ) -> HRESULT
+		[noframes]( ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args ) -> HRESULT
 		{
 			LPWSTR uri = nullptr;
 
 			args->get_Uri( &uri );
 
 			// about:blank and about:srcdoc frames are the page's own documents
-			if( uri && _wcsnicmp( uri, L"about:", 6 ) && !Allowed( uri ))
+			if( uri && _wcsnicmp( uri, L"about:", 6 ) && ( noframes || !Allowed( uri )))
 				args->put_Cancel( TRUE );
 
 			CoTaskMemFree( uri );
