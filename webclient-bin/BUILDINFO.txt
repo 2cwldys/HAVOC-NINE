@@ -1,130 +1,167 @@
 H9 web client builds -- what each file in this folder is, and what it was built from
 
-Written by tools/make_webclient_bin.py, 2026-12-12 07:39 UTC.
+Written by tools/make_webclient_bin.py, 2026-12-23 09:02 UTC.
 tools/make_webclient_game.py takes these files from this folder (havoc9.org/webclient/DEPLOY.txt,
 section 3). Only the builds are here: the game's files come from the repository's H9XASH.
 
 Toolchain
     emsdk 6.0.12 (releases-6e9f6885cb17a3d6c8fd488a5cff730f50aba61d-64bit)
 
-Engine: xash3d-fwgs (https://github.com/FWGS/xash3d-fwgs, GPL-3.0), branch h9 at 17c23c81 h9: the spray comes straight out of the gamedir's tempdecal.wad, like the HL engine (engine-h9-spraywad.patch),
-with the working tree as xash3d-h9-patches\xash.bat leaves it: 105 paths changed or added
+Engine: xash3d-fwgs (https://github.com/FWGS/xash3d-fwgs, GPL-3.0), branch HEAD at e8d773ea engine: mod_studio: fix heap overflow on models with broken texture files,
+with the working tree as xash3d-h9-patches\xash.bat leaves it: 139 paths changed or added
 (the patches below, and the uncommitted menu-video work), and its submodules:
-    3rdparty/freevgui        c83f47f h9: purple VGUI1 scheme defaults (freevgui-h9-scheme.patch) (working tree: 1 changed)
-    3rdparty/mainui          e9fb24e h9: ask for media/gamestartup only when the game has one (working tree: 23 changed)
-    3rdparty/library_suffix  e6e92c2 h9: webassembly support (engine-library_suffix.patch, 3-way merged onto 0d4aec0) (working tree: 0 changed)
+    3rdparty/freevgui        410c35c platform: xash3d-fwgs: implement new VGUI support API (#2) (working tree: 6 changed)
+    3rdparty/mainui          bb47191 wscript: use stb_truetype on PS4 (working tree: 31 changed)
+    3rdparty/library_suffix  0d4aec0 library_suffix: add PlayStation 4 platform (working tree: 4 changed)
     python waf configure --emscripten -T release -o build-web
     python waf build
 
 Patches applied, in xash.bat's order (SHA-1 of each patch file):
-    2e476ee63b66  engine-library_suffix.patch in 3rdparty/library_suffix
-    7096972d6187  engine.patch
-    d3f46c25dce2  engine-mainui.patch in 3rdparty/mainui
-    604534ec5a27  freevgui.patch in 3rdparty/freevgui
-    b2f185f98eed  freevgui-h9-scheme.patch in 3rdparty/freevgui
-    86a4490b6941  freevgui-h9-fonts.patch in 3rdparty/freevgui
-    74c303dc74d7  engine-h9-cloak.patch
-    a77ee6086f33  engine-h9-cmdbuf.patch
-    723f48cd0892  engine-h9-chatmouse.patch
-    6212288c1d5d  engine-h9-suddendeath.patch
-    4554096fd8fa  engine-h9-xray.patch
-    b18255af5b64  engine-h9-sprguard.patch
-    b623e459b3c3  engine-h9-spraypicker.patch
-    f1dedfe9a08e  engine-h9-spraycmd.patch
-    9a6645769027  mainui-h9-gamestartup.patch in 3rdparty/mainui
-    17fc941d1ed2  mainui-h9-sprayui.patch in 3rdparty/mainui
-    d70bc5c0b576  mainui-h9-hover.patch in 3rdparty/mainui
-    6e2fdfe2a579  engine-h9-userid.patch
-    461b499ee706  engine-h9-presence.patch
-    a17c628c394f  engine-h9-autoconfig.patch
-    857a1508ad80  engine-h9-deltabits.patch
-    1532886df4a8  engine-h9-concolor.patch
-    6b1f32ad655d  engine-h9-consolemusic.patch
-    4d0b346ba91b  engine-h9-chatinput.patch
-    b613f1088f32  engine-h9-bigworld.patch
-    63ea6fa8bb92  engine-h9-websound.patch
-    30e25864ee1e  engine-h9-cvarresync.patch
-    ec1924af95b7  engine-h9-webmenu.patch
-    01a4c29c0435  engine-h9-phsbudget.patch
-    96d3baa13915  engine-h9-motd.patch
-    d2764c12adc8  engine-h9-travel.patch
-    e1387ab7e6e6  engine-h9-slots128.patch
-    23c337889843  mainui-h9-slots128.patch in 3rdparty/mainui
-    fc8b8e5c637b  engine-h9-idproof.patch
-    a7f807aa2ad5  engine-h9-avatars.patch
-    b02a5b5e75f7  engine-h9-shellwhite.patch
-    35966ebc77a4  engine-h9-consoleoverlay.patch
-    609b15c78b2f  engine-h9-webquit.patch
-    c2eecf2a3035  engine-h9-typing.patch
-    3670d42aa704  engine-h9-brushshell.patch
-    d89473171683  engine-h9-serverfog.patch
-    5eea0cd8707c  engine-h9-listen.patch
-    a8d24b7a4cd8  engine-h9-reliableburst.patch
-    0341e68c86cb  engine-h9-link.patch
-    484cd86b79de  engine-h9-userinfo.patch
-    c8ed003d366c  engine-h9-serverinfo.patch
-    73522e5b861b  engine-h9-joinscreen.patch
-    9bcff5b6a079  mainui-h9-link.patch in 3rdparty/mainui
-    3f8ea2f43025  mainui-h9-default64.patch in 3rdparty/mainui
-    09747911dd77  mainui-h9-browser.patch in 3rdparty/mainui
-    967d90145057  mainui-h9-joinscreen.patch in 3rdparty/mainui
-    db9a249b233e  mainui-h9-menubgvideo.patch in 3rdparty/mainui
-    6a96f8128cfd  engine-h9-largeaddress.patch
-    1990dbfb0632  engine-h9-deltacounter.patch
-    9c41f0d39b67  engine-h9-overflowlog.patch
-    85f277801d9b  engine-h9-vguitype.patch
-    58a293445e97  engine-h9-serverauth.patch
-    aa58f345cedf  engine-h9-webwarm.patch
-    26e7bc66facf  engine-h9-intro.patch
-    8ec071f23a01  engine-h9-glowfix.patch
-    85215147531c  engine-h9-framesize.patch
-    749c8f4f297a  engine-h9-upscale.patch
-    6e05007a565a  engine-h9-png.patch
-    6e45bdd15f94  engine-h9-userinfo-client.patch
-    c1fe40eaa3fc  engine-h9-menubgvideo.patch
-    8d848bd53a3a  engine-h9-radio.patch
-    d9272f87c4a0  engine-h9-hdsky.patch
-    ecd2e98e9807  engine-h9-newrenderer.patch
-    0f3a9711913f  engine-h9-maptitles.patch
-    422a1c338813  engine-h9-subbsp.patch
-    7c790bca6f3c  engine-h9-ships.patch
-    6e0f42a7e68e  mainui-h9-ships.patch in 3rdparty/mainui
-    119c0f1bd25f  engine-h9-cursor.patch
-    991c40088e5e  mainui-h9-cursor.patch in 3rdparty/mainui
-    9cb045fb76c5  engine-h9-shiplight.patch
-    6fe909ef2076  engine-h9-modellight.patch
-    217f2f83a5d8  mainui-h9-mainmenu.patch in 3rdparty/mainui
-    4da6f7d13085  mainui-h9-windows.patch in 3rdparty/mainui
-    5246532ebc5f  engine-h9-weather.patch
-    51918a56fd21  engine-h9-update.patch
-    82fe1c66e62b  mainui-h9-update.patch in 3rdparty/mainui
-    fb825a1d446a  mainui-h9-medal.patch in 3rdparty/mainui
-    488bc01d9bf9  mainui-h9-links.patch in 3rdparty/mainui
-    2c0a96fa5f00  engine-h9-follow.patch
-    4c96b42f015f  engine-h9-menuversion.patch
-    809847799d58  engine-h9-shippass.patch
-    69b80180073a  engine-h9-subbspkeep.patch
-    e9f83fa7fd55  engine-h9-logout.patch
-    6f4db65c898c  engine-h9-bodysand.patch
+    2e476ee63b66  engine-library_suffix.patch in ../../xash3d-fwgs/3rdparty/library_suffix
+    7096972d6187  engine.patch in ../../xash3d-fwgs
+    d3f46c25dce2  engine-mainui.patch in ../../xash3d-fwgs/3rdparty/mainui
+    604534ec5a27  freevgui.patch in ../../xash3d-fwgs/3rdparty/freevgui
+    b2f185f98eed  freevgui-h9-scheme.patch in ../../xash3d-fwgs/3rdparty/freevgui
+    86a4490b6941  freevgui-h9-fonts.patch in ../../xash3d-fwgs/3rdparty/freevgui
+    74c303dc74d7  engine-h9-cloak.patch in ../../xash3d-fwgs
+    a77ee6086f33  engine-h9-cmdbuf.patch in ../../xash3d-fwgs
+    723f48cd0892  engine-h9-chatmouse.patch in ../../xash3d-fwgs
+    6212288c1d5d  engine-h9-suddendeath.patch in ../../xash3d-fwgs
+    4554096fd8fa  engine-h9-xray.patch in ../../xash3d-fwgs
+    b18255af5b64  engine-h9-sprguard.patch in ../../xash3d-fwgs
+    b623e459b3c3  engine-h9-spraypicker.patch in ../../xash3d-fwgs
+    f1dedfe9a08e  engine-h9-spraycmd.patch in ../../xash3d-fwgs
+    9a6645769027  mainui-h9-gamestartup.patch in ../../xash3d-fwgs/3rdparty/mainui
+    17fc941d1ed2  mainui-h9-sprayui.patch in ../../xash3d-fwgs/3rdparty/mainui
+    d70bc5c0b576  mainui-h9-hover.patch in ../../xash3d-fwgs/3rdparty/mainui
+    6e2fdfe2a579  engine-h9-userid.patch in ../../xash3d-fwgs
+    8ae2df91be49  engine-h9-presence.patch in ../../xash3d-fwgs
+    a17c628c394f  engine-h9-autoconfig.patch in ../../xash3d-fwgs
+    857a1508ad80  engine-h9-deltabits.patch in ../../xash3d-fwgs
+    1532886df4a8  engine-h9-concolor.patch in ../../xash3d-fwgs
+    6b1f32ad655d  engine-h9-consolemusic.patch in ../../xash3d-fwgs
+    4d0b346ba91b  engine-h9-chatinput.patch in ../../xash3d-fwgs
+    b613f1088f32  engine-h9-bigworld.patch in ../../xash3d-fwgs
+    63ea6fa8bb92  engine-h9-websound.patch in ../../xash3d-fwgs
+    30e25864ee1e  engine-h9-cvarresync.patch in ../../xash3d-fwgs
+    ec1924af95b7  engine-h9-webmenu.patch in ../../xash3d-fwgs
+    01a4c29c0435  engine-h9-phsbudget.patch in ../../xash3d-fwgs
+    96d3baa13915  engine-h9-motd.patch in ../../xash3d-fwgs
+    d2764c12adc8  engine-h9-travel.patch in ../../xash3d-fwgs
+    e1387ab7e6e6  engine-h9-slots128.patch in ../../xash3d-fwgs
+    23c337889843  mainui-h9-slots128.patch in ../../xash3d-fwgs/3rdparty/mainui
+    fc8b8e5c637b  engine-h9-idproof.patch in ../../xash3d-fwgs
+    a7f807aa2ad5  engine-h9-avatars.patch in ../../xash3d-fwgs
+    b02a5b5e75f7  engine-h9-shellwhite.patch in ../../xash3d-fwgs
+    35966ebc77a4  engine-h9-consoleoverlay.patch in ../../xash3d-fwgs
+    609b15c78b2f  engine-h9-webquit.patch in ../../xash3d-fwgs
+    c2eecf2a3035  engine-h9-typing.patch in ../../xash3d-fwgs
+    3670d42aa704  engine-h9-brushshell.patch in ../../xash3d-fwgs
+    d89473171683  engine-h9-serverfog.patch in ../../xash3d-fwgs
+    5eea0cd8707c  engine-h9-listen.patch in ../../xash3d-fwgs
+    a8d24b7a4cd8  engine-h9-reliableburst.patch in ../../xash3d-fwgs
+    0341e68c86cb  engine-h9-link.patch in ../../xash3d-fwgs
+    ef10c6d05259  engine-h9-userinfo.patch in ../../xash3d-fwgs
+    c8ed003d366c  engine-h9-serverinfo.patch in ../../xash3d-fwgs
+    73522e5b861b  engine-h9-joinscreen.patch in ../../xash3d-fwgs
+    9bcff5b6a079  mainui-h9-link.patch in ../../xash3d-fwgs/3rdparty/mainui
+    3f8ea2f43025  mainui-h9-default64.patch in ../../xash3d-fwgs/3rdparty/mainui
+    09747911dd77  mainui-h9-browser.patch in ../../xash3d-fwgs/3rdparty/mainui
+    967d90145057  mainui-h9-joinscreen.patch in ../../xash3d-fwgs/3rdparty/mainui
+    db9a249b233e  mainui-h9-menubgvideo.patch in ../../xash3d-fwgs/3rdparty/mainui
+    6a96f8128cfd  engine-h9-largeaddress.patch in ../../xash3d-fwgs
+    1990dbfb0632  engine-h9-deltacounter.patch in ../../xash3d-fwgs
+    9c41f0d39b67  engine-h9-overflowlog.patch in ../../xash3d-fwgs
+    85f277801d9b  engine-h9-vguitype.patch in ../../xash3d-fwgs
+    58a293445e97  engine-h9-serverauth.patch in ../../xash3d-fwgs
+    aa58f345cedf  engine-h9-webwarm.patch in ../../xash3d-fwgs
+    26e7bc66facf  engine-h9-intro.patch in ../../xash3d-fwgs
+    8ec071f23a01  engine-h9-glowfix.patch in ../../xash3d-fwgs
+    85215147531c  engine-h9-framesize.patch in ../../xash3d-fwgs
+    749c8f4f297a  engine-h9-upscale.patch in ../../xash3d-fwgs
+    6e05007a565a  engine-h9-png.patch in ../../xash3d-fwgs
+    285af16e454b  engine-h9-userinfo-client.patch in ../../xash3d-fwgs
+    c1fe40eaa3fc  engine-h9-menubgvideo.patch in ../../xash3d-fwgs
+    8d848bd53a3a  engine-h9-radio.patch in ../../xash3d-fwgs
+    d9272f87c4a0  engine-h9-hdsky.patch in ../../xash3d-fwgs
+    ecd2e98e9807  engine-h9-newrenderer.patch in ../../xash3d-fwgs
+    cd63bbbdd66a  engine-h9-maptitles.patch in ../../xash3d-fwgs
+    422a1c338813  engine-h9-subbsp.patch in ../../xash3d-fwgs
+    7c790bca6f3c  engine-h9-ships.patch in ../../xash3d-fwgs
+    6e0f42a7e68e  mainui-h9-ships.patch in ../../xash3d-fwgs/3rdparty/mainui
+    119c0f1bd25f  engine-h9-cursor.patch in ../../xash3d-fwgs
+    991c40088e5e  mainui-h9-cursor.patch in ../../xash3d-fwgs/3rdparty/mainui
+    9cb045fb76c5  engine-h9-shiplight.patch in ../../xash3d-fwgs
+    6fe909ef2076  engine-h9-modellight.patch in ../../xash3d-fwgs
+    217f2f83a5d8  mainui-h9-mainmenu.patch in ../../xash3d-fwgs/3rdparty/mainui
+    4da6f7d13085  mainui-h9-windows.patch in ../../xash3d-fwgs/3rdparty/mainui
+    5246532ebc5f  engine-h9-weather.patch in ../../xash3d-fwgs
+    7443dc4fb250  engine-h9-update.patch in ../../xash3d-fwgs
+    a719d8ccb65f  mainui-h9-update.patch in ../../xash3d-fwgs/3rdparty/mainui
+    fb825a1d446a  mainui-h9-medal.patch in ../../xash3d-fwgs/3rdparty/mainui
+    488bc01d9bf9  mainui-h9-links.patch in ../../xash3d-fwgs/3rdparty/mainui
+    2c0a96fa5f00  engine-h9-follow.patch in ../../xash3d-fwgs
+    4c96b42f015f  engine-h9-menuversion.patch in ../../xash3d-fwgs
+    809847799d58  engine-h9-shippass.patch in ../../xash3d-fwgs
+    69b80180073a  engine-h9-subbspkeep.patch in ../../xash3d-fwgs
+    e9f83fa7fd55  engine-h9-logout.patch in ../../xash3d-fwgs
+    6f4db65c898c  engine-h9-bodysand.patch in ../../xash3d-fwgs
+    6f340f494956  engine-h9-gamemusic.patch in ../../xash3d-fwgs
+    ae5746f98f39  engine-h9-seams.patch in ../../xash3d-fwgs
+    c7ad1dc38ff0  engine-h9-sharedtex.patch in ../../xash3d-fwgs
+    d3ce7be7f953  engine-h9-gamename.patch in ../../xash3d-fwgs
+    e7a6c27a3fb8  engine-h9-fogplayers.patch in ../../xash3d-fwgs
+    92bec942d1c6  engine-h9-flashlight.patch in ../../xash3d-fwgs
+    92c25beec2de  engine-h9-bloodpools.patch in ../../xash3d-fwgs
+    1e5900e28dbf  engine-h9-glowshellguard.patch in ../../xash3d-fwgs
+    904edd7e6fdf  engine-h9-nrshadegrid.patch in ../../xash3d-fwgs
+    cde00dbfd6ca  engine-h9-nullmodel.patch in ../../xash3d-fwgs
+    20fafb3db20a  engine-h9-farcull.patch in ../../xash3d-fwgs
+    6880e27e3373  engine-h9-printhook.patch in ../../xash3d-fwgs
+    ce2eac614625  mainui-h9-viewdist.patch in ../../xash3d-fwgs/3rdparty/mainui
+    bc327d364b64  engine-h9-consolemenu.patch in ../../xash3d-fwgs
+    b50d77cc3708  mainui-h9-webupdate.patch in ../../xash3d-fwgs/3rdparty/mainui
+    6389a4defb3e  engine-h9-tlsverify.patch in ../../xash3d-fwgs
+    a5b962822923  mbedtls-h9-emptyaki.patch in ../../xash3d-fwgs/3rdparty/mbedtls/mbedtls
+    7e601e412a5f  mainui-h9-tlsreason.patch in ../../xash3d-fwgs/3rdparty/mainui
+    013604602c23  engine-h9-banid.patch in ../../xash3d-fwgs
+    aa0bdb6f5f82  engine-h9-outs.patch in ../../xash3d-fwgs
+    c0827a03e71b  engine-h9-webmotd.patch in ../../xash3d-fwgs
+    ba91cfd2b406  engine-h9-menupreview.patch in ../../xash3d-fwgs
+    a2529f31c584  engine-h9-goggles.patch in ../../xash3d-fwgs
+    db7dba7c0de2  engine-h9-nrbatch.patch in ../../xash3d-fwgs
+    607cb2bd90bc  engine-h9-worldbatch.patch in ../../xash3d-fwgs
+    dec558765146  engine-h9-nrorder.patch in ../../xash3d-fwgs
+    438c368d3ac8  engine-h9-nrpick.patch in ../../xash3d-fwgs
+    0d83e6e21b14  engine-h9-corners.patch in ../../xash3d-fwgs
+    e8470be3c921  engine-h9-worldflat.patch in ../../xash3d-fwgs
+    46812d902233  engine-h9-studiocache.patch in ../../xash3d-fwgs
+    c5e4288e4d72  mainui-h9-menuhelm.patch in ../../xash3d-fwgs/3rdparty/mainui
+    9d3485f0036b  engine-h9-mods.patch in ../../xash3d-fwgs
+    d71d830f1442  mainui-h9-mods.patch in ../../xash3d-fwgs/3rdparty/mainui
+    f70be799f500  engine-h9-modcfg.patch in ../../xash3d-fwgs
+    d217bfcdff5e  mainui-h9-smokeall.patch in ../../xash3d-fwgs/3rdparty/mainui
+    5405cf4271f9  engine-h9-modfiles.patch in ../../xash3d-fwgs
+    0fbb01d3be58  mainui-h9-modfiles.patch in ../../xash3d-fwgs/3rdparty/mainui
 
 Client library: reTS (the reconstruction of TS 3.0's client and server, CMake), as in TSM\reTS,
-its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 abdd3f3f1ee7), which compiles
+its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 639f9c56de63), which compiles
 xash3d-fwgs/3rdparty/freevgui into the client (VGUI with H9's scheme, the browser font backend).
     emcmake cmake -S reTS -B reTS-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=<dir>/ts
     cmake --build reTS-wasm --target client
 
 Files (bytes, SHA-1):
-    engine/xash.js                             558596  ca2537678eb879444f70606e980217214357922a
+    engine/xash.js                             558596  c0024a33fdf4ffabd063ff9311c238d2ecdc7969
         the engine's loader (Emscripten's JavaScript, MODULARIZE, Xash3D())
-    engine/xash.wasm                          4839938  7e970614ead6731359790f34fef0f2a2d070f92e
+    engine/xash.wasm                          4850977  ef70498507a8a225edf4b04ad43c1d8b6a8a7b68
         the engine (main module)
     filesystem/filesystem_stdio.wasm            56765  5e55bd49ed06ce74ab4402e9b0616a037e418d43
         the engine's file system (side module)
-    ref/gl/libref_webgl2.wasm                  268403  d8ebbd436bd2b3e1e7ff6f36471d95dfee7f3907
+    ref/gl/libref_webgl2.wasm                  291645  50ddf4d6ab1d19bb327ff1440fec0410f91e1773
         the renderer, WebGL 2 through gl2_shim (side module)
-    3rdparty/mainui/libmenu.wasm               326325  432481c3a5b4adba97458c236c7790c2857206a0
+    3rdparty/mainui/libmenu.wasm               366406  b634ca671773e67fe9fbaadd13e13a98b26f8df3
         the main menu, mainui with H9's patches (side module)
-    3rdparty/extras/extras.pk3                1696106  18e29f65d8ec3842286ce471bba086a5f228865f
+    3rdparty/extras/extras.pk3                1687250  486c073833eed22d30f672dd4b73717eb1d847fd
         FWGS's extras package (not a build: made by the engine build)
-    cl_dll/client_emscripten_wasm32.wasm      2320616  1cf081e59be4863d5b9e52e8774b73cd5c25657a
+    cl_dll/client_emscripten_wasm32.wasm      4060706  99cd194af47d59ef3a414909ee991d3860d38c87
         the game's client library, reTS's cl_dll with freevgui inside (side module)
