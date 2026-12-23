@@ -101,6 +101,8 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
   st_ai_push 1: the final push, everybody in waves until the enemy has nothing left (0: single attacks)
   st_ai_shells 1: it marks targets for its artillery: towers, barracks and other buildings it knows, men it sees together (0: only its attack mark)
+  st_ai_groups 1: its men who are late for an attack follow it three together (0: one by one)
+  st_ai_help 1: its free men go to one of its people, a player too, who has more enemies about him than friends (0: they do not)
   st_ai_classes 1: its bots' classes lean to what it has met, people's never touched (0: fixed shares)
   st_ai_designs 1: its vehicles are fitted against the tanks, aircraft or men it has met; needs st_veh_custom 1 (0: stock designs)
   st_ai_spawns 1: its dead bots come back where they are needed, a respawn wave saves a place under attack (0: at the front)

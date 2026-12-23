@@ -353,3 +353,16 @@ test("a rescue wave: more enemies than its own people there, three who wait, a s
   assert.equal(r(), true);
   for (const o of [{ waiting: 2 }, { own: 3 }, { foes: 2, own: 0 }, { spare: -1 }, { dist: 5001 }, { dist: -1 }]) assert.equal(r(o), false, JSON.stringify(o));
 });
+
+test("one of its people under fire: two enemies at least and more than friends; as many go as are too few, five at the most", () => {
+  assert.deepEqual([[1, 1], [2, 1], [2, 2], [6, 2], [0, 1]].map(([f, o]) => R.StAp_NeedsHelp(f, o)), [0, 1, 0, 4, 0]);
+  const M = R.ST_AJ_MATES;
+  assert.deepEqual([1, 3, 12].map((f) => R.StAp_PostWant(M, R.ST_PH_ARMY, f, 0, false)), [2, 4, 5]);
+  assert.ok(R.StAp_PostRank(R.ST_AJ_HELP, 0, 0, false) > R.StAp_PostRank(M, 10, 0, false), "a place that is being lost comes first");
+  assert.ok(R.StAp_PostRank(M, 1, 0, false) > R.StAp_PostRank(R.ST_AJ_ESCORT, 0, 1, false));
+});
+
+test("those late for an attack follow it three together, or after 25 seconds", () => {
+  const g = (n, w) => !!R.StAp_LateGo(n, w);
+  assert.deepEqual([g(0, 99), g(1, 0), g(2, 24), g(3, 0), g(1, 25)], [false, false, false, true, true]);
+});

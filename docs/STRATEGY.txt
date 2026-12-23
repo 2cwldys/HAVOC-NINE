@@ -342,6 +342,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    TOGETHER (compiled and the rules tested, not tried in a game). The men of an attack wait for each other on the way to its rally point (st_ai_march)
+    and before the target. LATE ONES (st_ai_groups 1): men who come back while the attack is in follow it three together, or once the first of them
+    has waited 25 seconds, not one by one into the enemy's fire; they wait where they came back. HELP (st_ai_help 1): when one of its people, a
+    person on its side too, has two or more enemies about him that the side sees, and more of them than friends, those with no part in a running
+    attack within 3500 of him go there, as many as he is short and one more, five at the most. A place that is being lost comes before him. Three people
+    are looked at in each piece of its thinking, so everybody within a few seconds, from distances alone. Nobody a person has given an order goes.
     ANSWERS TO WHAT IT HAS MET (compiled and the rules tested, not tried in a game). It remembers the armour, aircraft and men on foot its side has
     seen lately (it forgets them bit by bit every 45 seconds). CLASSES (st_ai_classes 1): its bots' shares (10.5) grow by 3 in 100 Heavies for each
     enemy tank up to three, by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
@@ -3743,6 +3749,8 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run
+  st_ai_help                   1      free men go to one of its people who is outnumbered (3.8)          not run
   st_ai_classes                1      its bots' classes lean to what it has met (3.8); 0: fixed shares   not run
   st_ai_designs                1      its vehicles are fitted for the enemy it has met (3.8); 0: the     not run
                                       stock designs as they are

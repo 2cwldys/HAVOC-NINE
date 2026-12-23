@@ -80,6 +80,9 @@
 #define SA_K_ZONE   100000         // a post's key: a zone ...
 #define SA_K_SITE   300000         // ... a node it wants back, held before anything is built there again
 #define SA_K_HELP   200000         // ... a place that needs help now (a zone's, 0: the worst threat); below them an entity
+#define SA_K_MATES  250000         // ... one of its own people under fire (st_ai_help): where he is now
+#define SA_CRYREACH 3500.0         // those nearer than this go to him
+#define SA_CRYLOOK  3              // people looked at a piece of its thinking
 #define SA_POSTS    32             // posts a side fills at the most
 #define SA_SKEEP    40             // posts whose guard spots a side remembers
 #define SA_SMEN     4              // spots a post
@@ -315,10 +318,12 @@ new g_vout[ST_VEH_MAX + 1], Float:g_vgun[ST_VEH_MAX + 1], g_vleft[ST_SIDES + 1];
 new Float:g_vgoal[ST_VEH_MAX + 1][3], Float:g_vbest[ST_VEH_MAX + 1], Float:g_vgain[ST_VEH_MAX + 1], g_vjam[ST_VEH_MAX + 1], Float:g_vaside[ST_VEH_MAX + 1];
 new Float:g_vrepat[ST_VEH_MAX + 1], Float:g_vrepoff[ST_VEH_MAX + 1], g_vpark[ST_VEH_MAX + 1];   // since when it goes back for repairs, when it gave that up; its parking place
 new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[ST_SIDES + 1];   // since when a vehicle stands, where it was; men who rode
+new g_late[ST_SIDES + 1], Float:g_lateat[ST_SIDES + 1];  // men waiting to follow an attack that has gone in (st_ai_groups), since when
+new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], g_crynext[ST_SIDES + 1], g_cries[ST_SIDES + 1];   // who is under fire (st_ai_help), how many too many, until when, who is looked at next
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -379,6 +384,8 @@ public plugin_init()
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
+	g_cv_help     = register_cvar("st_ai_help",         "1");    // 1: free men go to one of its own people who has more enemies about him than friends; 0: they do not
+	g_cv_groups   = register_cvar("st_ai_groups",       "1");    // 1: those who come late to an attack follow it three together; 0: one by one, as before
 	g_cv_classes  = register_cvar("st_ai_classes",      "1");    // 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics; 0: fixed shares
 	g_cv_designs  = register_cvar("st_ai_designs",      "1");    // 1: its vehicles are fitted for the enemy it has met; 0: the stock designs as they are
 	g_cv_posts    = register_cvar("st_ai_posts",        "1");    // 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before
@@ -1127,6 +1134,7 @@ public task_tick()
 	ms = tickcount();
 	new pool = st_pool_get(side), kind = pay_kind(side, g_job[side]);
 	job(side, g_job[side], now);
+	cry_look(side, now);
 	if (g_job[side] != SA_J_SQUADS)
 	{
 		paid(side, kind, pool);   // squads and waves count their own
@@ -1454,6 +1462,8 @@ side_begin(side)
 		g_count[side][i] = 0;
 	}
 	g_hung[side] = g_hops[side] = g_hangs[side] = g_joined[side] = g_rode[side] = 0;
+	g_late[side] = g_cry[side] = g_crymore[side] = g_crynext[side] = g_cries[side] = 0;
+	g_lateat[side] = g_cryend[side] = 0.0;
 	g_paidmin[side] = 0;
 	for (new i = 0; i < SA_COSTS; i++)
 	{
@@ -6335,6 +6345,7 @@ role_job(side, Float:now)
 	}
 	new bool:open = g_op[side] <= ST_AIO_GATHER;
 	new running = floatround(now - g_osince[side]);
+	new late = 0, bool:go = !in_groups(side) || g_op[side] != ST_AIO_GO || StAp_LateGo(g_late[side], floatround(now - g_lateat[side]));
 	new flank = 0, wflank = g_oflank[side] ? (left - wfree - wres) / 3 : 0;
 	for (new i = 0; i < m; i++)
 	{
@@ -6397,6 +6408,10 @@ role_job(side, Float:now)
 				g_rop[e] = g_oser[side];
 			}
 		}
+		else if (role == SA_R_OP && g_rop[e] != g_oser[side] && !go && StAi_Joins(g_op[side], running, false))
+		{
+			late++;                    // he waits for two more like him
+		}
 		else if (role == SA_R_OP && g_rop[e] != g_oser[side] && StAi_Joins(g_op[side], running, false))
 		{
 			g_rop[e] = g_oser[side];   // back from the dead: after the others
@@ -6404,6 +6419,8 @@ role_job(side, Float:now)
 			g_joined[side]++;
 		}
 	}
+	g_lateat[side] = late ? (g_late[side] ? g_lateat[side] : now) : 0.0;
+	g_late[side] = late;
 	second_roles(side, movable, m);
 	// the crews join too
 	if (StAi_Joins(g_op[side], running, true))
@@ -6454,6 +6471,98 @@ post_add(side, key, kind, const Float:at[3], foes, lost, bool:front)
 	g_ppt[side][i][2] = at[2];
 }
 
+/// Whether those who come late to an attack follow it together.
+bool:in_groups(side)
+{
+	return !oldplan(side) && get_pcvar_num(g_cv_groups) > 0;
+}
+
+/// Where the one of its own people is who needs help now; false: nobody.
+bool:cry_at(side, Float:now, Float:at[3])
+{
+	new e = g_cry[side];
+	if (!e || now >= g_cryend[side] || !pev_valid(e) || pev(e, pev_deadflag) != DEAD_NO)
+	{
+		return false;
+	}
+	pev(e, pev_origin, at);
+	return true;
+}
+
+/// A few of its own people in turn (its AI men on foot, then the persons): has one more enemies about him, of those the side sees, than friends? The one who
+/// has it worst is remembered for some seconds, and posts_job sends those who are free and near. Those at the target of an attack are the attack's.
+cry_look(side, Float:now)
+{
+	if (oldplan(side) || get_pcvar_num(g_cv_help) < 1 || g_fn[side] < 1)
+	{
+		return;
+	}
+	new most = g_un[side] + g_maxplayers;
+	for (new k = 0, looked = 0; k < most && looked < SA_CRYLOOK; k++)
+	{
+		new i = g_crynext[side]++;
+		if (g_crynext[side] >= most)
+		{
+			g_crynext[side] = 0;
+		}
+		if (i >= most)
+		{
+			continue;
+		}
+		new e = i < g_un[side] ? g_ul[side][i] : i - g_un[side] + 1;
+		if (i >= g_un[side] && (!is_user_alive(e) || is_user_bot(e) || st_side(e) != side || st_vehicle_seat(e)))
+		{
+			continue;
+		}
+		if (i < g_un[side] && (g_role[e] == SA_R_DRIVE || g_role[e] == SA_R_GUN || g_role[e] == SA_R_AIR || g_role[e] == SA_R_TRUCK || !pev_valid(e) || pev(e, pev_deadflag) != DEAD_NO))
+		{
+			continue;
+		}
+		looked++;
+		new Float:o[3];
+		pev(e, pev_origin, o);
+		new foes = foes_near(side, o, 1200.0), more = 0;
+		if (foes >= 2 && !(g_op[side] == ST_AIO_GO && flat(o, g_oat[side]) < 2000.0) && !(g_tfoes[side] >= 2 && flat(o, g_tat[side]) < 1500.0))
+		{
+			more = StAp_NeedsHelp(foes, friends_near(side, o, 1000.0));
+		}
+		if (more > 0 && (e == g_cry[side] || now >= g_cryend[side] || more > g_crymore[side]))
+		{
+			if (now >= g_cryend[side])
+			{
+				g_cries[side]++;
+				ailog(side, "%s %d has %d enemies more about him than friends: those free and near go there (time %d)", e <= g_maxplayers ? "player" : "soldier", e, more, g_cries[side]);
+			}
+			g_cry[side] = e;
+			g_crymore[side] = more;
+			g_cryend[side] = now + 8.0;
+		}
+	}
+}
+
+/// The side's people on foot near a place, persons too.
+friends_near(side, const Float:at[3], Float:reach)
+{
+	new n = 0, Float:o[3];
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		if (pev_valid(g_ul[side][i]) && pev(g_ul[side][i], pev_deadflag) == DEAD_NO)
+		{
+			pev(g_ul[side][i], pev_origin, o);
+			n += flat(at, o) <= reach ? 1 : 0;
+		}
+	}
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (is_user_alive(id) && !is_user_bot(id) && st_side(id) == side)
+		{
+			pev(id, pev_origin, o);
+			n += flat(at, o) <= reach ? 1 : 0;
+		}
+	}
+	return n;
+}
+
 /// What has to be held now: the zones, the buildings far from home, the supply trucks after one was lost. Keys: a building's or truck's entity, SA_K_ZONE + a zone.
 posts_list(side, Float:now)
 {
@@ -6465,6 +6574,11 @@ posts_list(side, Float:now)
 	if (g_tfoes[side] >= 2)
 	{
 		post_add(side, SA_K_HELP, ST_AJ_HELP, g_tat[side], g_tfoes[side], 0, false);
+	}
+	new Float:mate[3];
+	if (cry_at(side, now, mate))
+	{
+		post_add(side, SA_K_MATES, ST_AJ_MATES, mate, g_crymore[side], 0, false);
 	}
 	new Float:at[3], trucks[8], n = g_supon[side] ? st_supply_trucks(side, trucks, sizeof trucks) : 0;
 	if (g_nguard[side])
@@ -6884,7 +6998,18 @@ posts_job(side, movable[], m, Float:now)
 			new Float:o[3], Float:at[3];
 			pev(e, pev_origin, o);
 			at = g_ppt[side][top];
-			new Float:d = flat(o, at) + ((e > g_maxplayers) == (g_pkind[side][top] == ST_AJ_ESCORT) ? 3000.0 : 0.0);
+			new Float:d = flat(o, at);
+			if (g_pkind[side][top] == ST_AJ_MATES)
+			{
+				if (d > SA_CRYREACH || e == g_cry[side])
+				{
+					continue;          // too far to be there in time
+				}
+			}
+			else if ((e > g_maxplayers) == (g_pkind[side][top] == ST_AJ_ESCORT))
+			{
+				d += 3000.0;
+			}
 			if (best < 0 || d < bd)
 			{
 				best = i;
@@ -7520,6 +7645,11 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 				spread(at, i, 60.0, at);
 				return send(e, ST_ORDER_ATTACKMOVE, at, 0, SA_FIELDS, 600.0);
 			}
+			if (g_pkind[side][p] == ST_AJ_MATES)
+			{
+				spread(at, i, 100.0, at);
+				return send(e, ST_ORDER_ATTACKMOVE, at, 0, SA_FIELDS, 600.0);
+			}
 			if (g_pkind[side][p] == ST_AJ_HELP)
 			{
 				spread(at, i, 80.0, at);
@@ -7559,6 +7689,11 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 			if (!in && g_chain[side] && g_push[side])
 			{
 				return false;   // the next target comes in a moment: nobody walks back
+			}
+			if (!in && g_late[side] && in_groups(side) && StAi_Joins(g_op[side], floatround(now - g_osince[side]), false))
+			{
+				// late for the attack: where he is, until two more are there (those who came back in one wave are together already)
+				return has_order(e, ST_ORDER_DEFEND, o, 700.0) ? false : order_to(e, ST_ORDER_DEFEND, o) == ST_ORDER_GIVEN;
 			}
 			if (!in)
 			{

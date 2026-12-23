@@ -257,6 +257,7 @@ stock StAp_PostRoom(men, share, reserve)
 #define ST_AJ_ESCORT  3   // a supply truck on its way
 #define ST_AJ_HELP    4   // a zone being taken, a building being hit: the nearest go back there
 #define ST_AJ_PLANT   5   // a refinery far from home (st_ai_posts)
+#define ST_AJ_MATES   6   // one of its own people with more enemies about him than friends (st_ai_help)
 
 /**
  * How many men a post wants.
@@ -272,6 +273,10 @@ stock StAp_PostWant(kind, phase, foes, lost, bool:front)
 	if (kind == ST_AJ_HELP)
 	{
 		return StAp_Min(StAp_Max(foes, 1) + 2, 8);
+	}
+	if (kind == ST_AJ_MATES)
+	{
+		return StAp_Min(foes + 1, 5);  // foes: how many more they are than those with him
 	}
 	if (kind == ST_AJ_GUARD)
 	{
@@ -295,6 +300,10 @@ stock StAp_PostRank(kind, foes, lost, bool:front)
 	if (kind == ST_AJ_HELP)
 	{
 		rank = 1200;
+	}
+	if (kind == ST_AJ_MATES)
+	{
+		rank = 900;                    // before every guard, after a place that is being lost
 	}
 	if (kind == ST_AJ_PLANT)
 	{
@@ -452,6 +461,18 @@ stock bool:StAp_Together(near, have, waited, patience)
 stock bool:StAp_CloseUp(mine, pack, foes, waited)
 {
 	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < 25;
+}
+
+/// How many more enemies than friends are about one of its people, when he needs help: two seen at least. 0: he does not. own counts him too.
+stock StAp_NeedsHelp(foes, own)
+{
+	return (foes >= 2 && foes > own) ? foes - own : 0;
+}
+
+/// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
+stock bool:StAp_LateGo(late, waited)
+{
+	return late >= 3 || (late > 0 && waited >= 25);
 }
 
 /* ---- judging the match ---------------------------------------------------------------------------------------------------------------------- */
