@@ -916,7 +916,7 @@ zone_state(z)
 	new r = zone_ring(z);
 	if (r > 0)
 	{
-		// st_zones' tsm_cap ring (docs\BOT_OBJECTIVES.txt 2.5): iuser3 the side taking it, fuser2 the progress, +1 side 1's, -1 side 2's
+		// st_zones' tsm_cap ring (docs\BOT_OBJECTIVES.txt 2.5): iuser3 the side taking it, fuser2 the progress, +1 side 1's, -1 side 2's (two sides only; 2.5.1)
 		haveRing = true;
 		if (!taker)
 		{
@@ -937,7 +937,7 @@ zone_state(z)
 	new def = st_zone_defenders(z);
 	def = def < 0 ? 0 : (def > 255 ? 255 : def);
 	new prog = taker ? st_zone_progress(z) : 0;
-	if (taker && taker <= 2 && prog <= 0 && haveRing)
+	if (St_Sides() == 2 && taker && taker <= 2 && prog <= 0 && haveRing)
 	{
 		// toward the taker: 0 the other side's, 50 neutral, 100 his (a zone the enemy holds is worn to neutral first)
 		new Float:toward = (taker == 1) ? ringProg : -ringProg;

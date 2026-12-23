@@ -77,3 +77,9 @@ test("st_zones writes the bots' side bits as docs/BOT_OBJECTIVES.txt 2.5.1 says:
   for (const w of ["pev_vuser1", "lk[1] = float(g_prog[z] > 0 ? g_pside[z] : 0)", "lk[2] = float(g_cnt[z][4])"]) assert.ok(many.includes(w), w);
   assert.ok(!body.includes("-progress"), "fuser2 is 0 to 1 with more than two sides");
 });
+
+test("st_radar reads a zone ring's progress as side 1 plus, side 2 minus with two sides only", () => {
+  const src = read("src", "st_radar.sma"), i = src.indexOf("\nzone_state(z)"), body = src.slice(i, src.indexOf("\n}\n", i));
+  assert.match(body, /if \(St_Sides\(\) == 2 && taker && taker <= 2 && prog <= 0 && haveRing\)/);
+  assert.equal((body.match(/ringProg/g) ?? []).length, 4, "nothing else goes by it");
+});
