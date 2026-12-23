@@ -100,6 +100,12 @@ function letters(r, end) {
       take(text, hash, date);
     } catch { /* taken away again */ }
   }
+  // a letter that starts "after" a commit older than another letter takes its place: that one was never handed out
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i].after) continue;
+    const since = new Set(git("log", "--format=%H", out[i].after + ".." + end).trim().split("\n"));
+    for (let j = out.length - 1; j > i; j--) if (since.has(out[j].hash)) out.splice(j, 1);
+  }
   return out;
 }
 

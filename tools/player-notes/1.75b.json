@@ -1,5 +1,5 @@
 {
- "version": "1.75a",
+ "version": "1.75b",
  "title": "The new look everywhere, and fixes",
  "date": "",
  "lines": [
@@ -16,7 +16,7 @@
   {
    "id": 3,
    "section": "Menus and screen",
-   "text": "The main menu's corner shows the letter of a patch after the version, such as 1.75a."
+   "text": "The main menu's corner shows the letter of a patch after the version, such as 1.75b."
   },
   {
    "id": 4,
@@ -78,6 +78,8 @@
   "30511bf5ba": 1,
   "788fcfed95": 0,
   "0eb51d7d72": 0,
-  "04015c0dff": 0
+  "04015c0dff": 0,
+  "516b4a73c9": 0,
+  "1ce8028778": 0
  }
 }

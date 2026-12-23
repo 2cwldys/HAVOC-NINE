@@ -2,8 +2,9 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.75a (2026-12-23)
+Build 1.75b (2026-12-23)
 ------------------------
+  2026-12-23  234703a37  Changelog with patch 1.75a
   2026-12-23  db5fbb0b5  Patch notes of 1.75a: the last internal commits are counted
   2026-12-23  f6334cd29  Linux guide: the old stock libraries go first when the build is laid over H9XASH by hand
   2026-12-23  1bd6ec334  Patch 1.75a: its letter and its patch notes

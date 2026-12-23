@@ -1836,7 +1836,7 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Several starts of a dedicated server: a tank wrecked the line and went on, with 0 it stopped, an APC stopped. No player has driven it yet.
    DEPLOYED 2026-12-23 as one pair (no game running):
    mp.dll SHA256 43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 41DC6C55120772E4E2C57B417CA9C3EFE6E3D71C384DF5268339FA655452048F.
-168 (2026-12-23; branch strategy-mode; with client.dll item 377; the patch 1.75a)
+168 (2026-12-23; branch strategy-mode; with client.dll item 377; the patch 1.75b)
    Team Deathmatch and Capture the Briefcase keep nobody on "Spectator" who did not ask for it: a joiner is on no side until he has one
    (TSWatchTeam; teamplay_gamerules.cpp, client.cpp, player.cpp; reTS\reference\DEVIATIONS.md).
    Weapon 52, the entity mover (EntMod's phaser): dlls\h9_entmover.cpp (new; server command h9_entmover, cvar h9_entmover_answer), ts_weapon_info, ts_gun,

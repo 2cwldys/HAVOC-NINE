@@ -3483,7 +3483,7 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    DEPLOYED 2026-12-23 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
    43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 E86B91895FA1C3C59E9BC2415C2800E186D4182847800B271A5F45265BC19FAA.
 377. The new look in every mode, one switch for it, the hands without a blink, the entity mover, and the career badges back (2026-12-23; branch
-   strategy-mode; with mp.dll change 168 and ts_matchmode; the patch 1.75a)
+   strategy-mode; with mp.dll change 168 and ts_matchmode; the patch 1.75b)
    h9_customvgui is 0, 1 or 2 (h9_customvgui.h, h9_matchui.cpp): 1 the UI v2 look, now in plain Deathmatch, Team Deathmatch and Capture the Briefcase too;
    2 H9's purple with the HUD, menus and scoreboard of before; 0 TS 3.0's own. cl_h9_entmod_ui is gone: a saved 0 becomes h9_customvgui 2, once.
    Scoreboard: the career badges of h9_presence stand beside the names again, watchers have a strip of their own, and an EntMod map names no side
