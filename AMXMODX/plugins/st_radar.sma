@@ -1051,7 +1051,7 @@ w_building(b, s, ent, side)
 	}
 	w_short(b);
 	w_byte((s >> 16) & 0xFF);
-	w_byte(bside | (flags << 2));
+	w_byte(St_BuildByte(bside, flags, g_v4));
 	w_short(floatround(o[0]));
 	w_short(floatround(o[1]));
 }

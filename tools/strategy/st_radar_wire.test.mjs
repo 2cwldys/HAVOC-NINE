@@ -74,3 +74,11 @@ test("a node's byte: two sides as before, four sides owner | state << 3", () => 
     if (o <= 2) assert.equal(byte(o | (st << 3), false), o | (st << 2));
   }
 });
+
+test("a building's byte: side | flags << 2, or << 3 with four sides", () => {
+  const byte = stock("St_BuildByte");
+  for (let side = 0; side <= 4; side++) for (let f = 0; f <= 15; f++) {
+    assert.deepEqual([byte(side, f, true) & 7, byte(side, f, true) >> 3], [side, f]);
+    if (side <= 2) assert.equal(byte(side, f, false), side | (f << 2));
+  }
+});
