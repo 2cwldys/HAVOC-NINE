@@ -3482,6 +3482,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * The reinforcements of sides 3 and 4 come as those of 1 and 2 do: H9Pool, byte side (1 to 4), short left, short of how many.
   * The old scoreboard (cl_h9_st_ui 0) has a block a side, two columns of them.
 
+15.10i The zone he stands in (client.dll h9_sthud_v2.h ZoneStrip; item 343)
+  st_zones' live bar (contested, taken with its percent, defended, linked zone first, destroy buildings first) is a strip in the cluster
+  at the top, under NEXT WAVE and over the warnings; without a wave's strip it stands in that place. A zone being taken has the taker's
+  colour and its bar; the zone's own box in the bar pulses. What stands under it slides. Under the commander's FORCE WAVE button when it
+  is too wide to stand beside it. While the cluster is not on the screen (no match yet, the scoreboard, a spectator) and with
+  cl_h9_st_ui 0 the bar is under the crosshair as it was; so are the other live bars (building, repairing, aiming).
+
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
   player's own, short and never held back; GOOD: good news), the popup's title. "a / b": what each side gets. A game without

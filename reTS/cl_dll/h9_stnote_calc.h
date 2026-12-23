@@ -642,6 +642,7 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 }
 
 const int LIVE_SLOTS = 4;     // 0 a frame built up, 1 a zone taken, 2 where a building would stand, 3 the Orbital Lance
+const int LIVE_ZONE = 1;
 const int LIVE_LEN = 72;
 struct Live
 {

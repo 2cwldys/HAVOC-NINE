@@ -229,13 +229,14 @@ struct V2
 	}
 
 	// The live bars under the crosshair (progress_line(): 440 wide on a plate, wider for a longer line, a 22 px icon, the line, the percent, a 4 px bar).
-	void LiveLines(const Live* slots, float now, float cx, float y)
+	// without: the slots shown elsewhere, a bit each.
+	void LiveLines(const Live* slots, float now, float cx, float y, int without = 0)
 	{
 		const float least = ui.S(440), most = fmaxf(least, ui.G().Width() * 0.62f);
 		for (int i = 0; i < LIVE_SLOTS; i++)
 		{
 			const Live& l = slots[i];
-			if (!l.Shown(now) || (i == 2 && (l.flags & F_GOOD)))
+			if (!l.Shown(now) || (without & (1 << i)) || (i == 2 && (l.flags & F_GOOD)))
 				continue; // 2 is what he is placing: while it may stand, the weapon cluster says it (h9_sthud_v2.h)
 			float a = Clamp01((now - l.start) / RISE);
 			if (now > l.until)

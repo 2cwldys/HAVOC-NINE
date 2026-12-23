@@ -384,6 +384,58 @@ struct HudPainter
 		return y;
 	}
 
+	// What the caller adds to the cluster, and what it hears back.
+	struct More
+	{
+		const h9note::Sides* sides = nullptr; // every side's: who is out, whose total victory runs down
+		const h9note::Live* zone = nullptr;   // the zone he stands in: contested, being taken, why nothing moves
+		float freeHalf = 0, freeFrom = 0;     // something stands beside the middle (the FORCE WAVE button): how wide it is free to each side, and from where all of it is; 0 nothing
+		float width = 0;                      // out: how wide the bar is
+	};
+
+	// The zone he stands in, a strip as the warnings are; returns how much further down the next one stands. It comes and goes with its height, so
+	// that what stands under it slides.
+	float ZoneStrip(const h9st::Model& m, const h9note::Live& l, float now, float y, float freeHalf, float freeFrom)
+	{
+		float a = h9note::Clamp01((now - l.start) / h9note::RISE);
+		if (now > l.until)
+			a = fminf(a, 1.0f - h9note::Clamp01((now - l.until) / h9note::FADE));
+		if (a <= 0.0f)
+			return 0;
+		const bool taking = l.permille >= 0;
+		const int z = ZoneOf(m, l.text), taker = z ? m.zones[z].taker : 0;
+		const cmdui::Rgb c = taking ? (taker ? cmdui::SideCol(taker) : cmdui::ORANGE) : ((l.flags & 3) >= h9note::LEVEL_ALERT ? cmdui::BAD : cmdui::WARN);
+		const float cx = ui.G().Width() / 2.0f, pw = taking ? (float)ui.TextW("100%", cmdui::F_MONO, 17) + ui.S(12) : 0; // as wide at 5% as at 100%
+		char fit[h9note::LIVE_LEN];
+		ui.Fit(fit, sizeof(fit), l.text, cmdui::F_DISPLAY, 15, ui.G().Width() * 0.6f, 1.5f);
+		const float w = ui.TextW(fit, cmdui::F_DISPLAY, 15, 1.5f) + ui.S(66) + pw, h = ui.S(34), x = cx - w / 2;
+		const float from = freeFrom > y && w / 2 > freeHalf ? freeFrom : y;
+		auto A = [a](int full) { return (int)(full * a + 0.5f); };
+		kit.SlabGlow(x, from, w, h, 8, c, A(80), 7);
+		kit.Slab(x, from, w, h, 8, cmdui::BG, A(226));
+		kit.Slab(x, from, w, h, 8, c, A(46), &c, A(255));
+		ui.Icon("zone", x + ui.S(12), from + ui.S(6), ui.S(22), c, A(255));
+		ui.Text(x + ui.S(42), from + h / 2 - (taking ? ui.S(1.5f) : 0), fit, cmdui::F_DISPLAY, 15, cmdui::TEXT, A(255), cmdui::AL_LEFT, 1.5f, true);
+		if (taking)
+		{
+			char pct[8];
+			snprintf(pct, sizeof(pct), "%d%%", l.permille / 10);
+			ui.Text(x + w - ui.S(16), from + h / 2 - ui.S(1.5f), pct, cmdui::F_MONO, 17, c, A(255), cmdui::AL_RIGHT, 0, true);
+			kit.SegBar(x + ui.S(9), from + h - ui.S(6), w - ui.S(18), fmaxf(2, ui.S(3)), l.permille / 1000.0f, c, cmdui::LINE, 6, 2, A(255));
+		}
+		return (from - y + h + ui.S(8)) * a * a * (3.0f - 2.0f * a);
+	}
+	// The zone a live line speaks of ("ZONE A ..."), by handle; 0 none.
+	static int ZoneOf(const h9st::Model& m, const char* text)
+	{
+		if (0 != strncmp(text, "ZONE ", 5) || !text[5] || (text[6] != ' ' && text[6] != ':'))
+			return 0;
+		for (int i = 1; i <= h9st::MAX_ZONES; i++)
+			if (m.zones[i].have && m.zones[i].letter == text[5])
+				return i;
+		return 0;
+	}
+
 	// The bar's blocks where three or four sides play: two on the left and the rest on the right, the player's own first and lit, whoever he is.
 	// n zones between them. Sets the zones' measures and where the bar begins and how wide it is.
 	void SideBlocks(const h9st::Model& m, const h9note::Sides* sd, int n, const int* held, float y, float H, float& pw, float& gap, float& pips, float& x, float& W)
@@ -443,10 +495,12 @@ struct HudPainter
 	}
 
 	// The objective cluster; returns the y under everything it drew. m: the feed (zones, names); s: the side's status, or null (a spectator).
-	// sd: every side's (who is out, whose victory runs down), or null. width: how wide its bar is.
+	// more: see More, or null.
 	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true, float* end = nullptr,
-		const h9note::Sides* sd = nullptr, float* width = nullptr)
+		More* more = nullptr)
 	{
+		const h9note::Sides* sd = more ? more->sides : nullptr;
+		const h9note::Live* zone = more && s && strips && more->zone && more->zone->Shown(now) ? more->zone : nullptr;
 		int n = 0, held[5] = {0, 0, 0, 0, 0};
 		for (int i = 1; i <= h9st::MAX_ZONES; i++)
 			if (m.zones[i].have)
@@ -474,8 +528,8 @@ struct HudPainter
 			kit.Slab(x, y, W, H, 12, cmdui::BG, 214, &cmdui::EDGE, 230);
 			ui.Grad(x + ui.S(12), y + 1, W - ui.S(24), 1, cmdui::PURPLE, 0, cmdui::PURPLE, 170, true);
 		}
-		if (width)
-			*width = 2 * fmaxf(cx - x, x + W - cx);
+		if (more)
+			more->width = 2 * fmaxf(cx - x, x + W - cx);
 		char t[48];
 		for (int k = 1; k <= 2 && !many; k++)
 		{
@@ -491,6 +545,7 @@ struct HudPainter
 			snprintf(t, sizeof(t), "%d", held[k]);
 			ui.Text(L ? x + block : x + W - block, y + H / 2, t, cmdui::F_MONO, 40, cmdui::TEXT, 255, L ? cmdui::AL_RIGHT : cmdui::AL_LEFT, 0, true);
 		}
+		const int stands = zone && now <= zone->until ? ZoneOf(m, zone->text) : 0; // the zone he stands in, while its strip is up
 		float px = cx - pips / 2;
 		for (int i = 1; i <= h9st::MAX_ZONES; i++)
 		{
@@ -507,6 +562,8 @@ struct HudPainter
 				const int pulse = (int)(90 + 60 * (0.5f + 0.5f * sinf(now * 5.0f)));
 				ui.Glow(p, k, cmdui::SideCol(z.taker), pulse, ui.S(6));
 			}
+			else if (i == stands)
+				ui.Glow(p, k, cmdui::WARN, (int)(90 + 60 * (0.5f + 0.5f * sinf(now * 5.0f))), ui.S(6));
 			ui.Poly(p, k, z.owner ? c : cmdui::SURFACE, z.owner ? 70 : 220);
 			ui.Outline(p, k, ui.Hair(), z.owner ? c : cmdui::FAINT, 255);
 			const char l[2] = {z.letter ? z.letter : '?', 0};
@@ -564,6 +621,8 @@ struct HudPainter
 				kit.SegBar(wx + ui.S(8), yy + ch - ui.S(5), cw - ui.S(16), fmaxf(1, ui.S(2)), (float)left / s->wavePeriod, cmdui::WARN, cmdui::LINE, 6, 2);
 			yy += ch + ui.S(8);
 		}
+		if (zone)
+			yy += ZoneStrip(m, *zone, now, yy, more->freeHalf, more->freeFrom);
 		// what wants the side: each a strip under the last
 		auto strip = [&](const char* text, cmdui::Rgb c) {
 			const float aw = ui.TextW(text, cmdui::F_DISPLAY, 15, 1.5f) + ui.S(66), ah = ui.S(34), sx = cx - aw / 2;
