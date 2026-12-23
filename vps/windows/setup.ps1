@@ -639,11 +639,25 @@ foreach ($n in $ServiceNames) {
     elseif ($n -eq 'havoc9-caddy' -and $caddyChanged) { Note ('{0,-20} does not stop: its new Caddyfile goes in by a reload at the end of step 10' -f $n) }
     else { Note ('{0,-20} does not stop: nothing it runs changed' -f $n) }
 }
+# Stops a service. WinSW 2.12 sometimes fails there although the program ended: it was gone before WinSW looked for its children ("The handle
+# is invalid" in the wrapper's log). Windows then starts the service again after 10 s, in the middle of the copy, so wait for that and stop it anew.
+function Stop-Sure([string]$Name)
+{
+    for ($try = 1; ; $try++) {
+        try { Stop-Service -Name $Name -Force -ErrorAction Stop; return }
+        catch {
+            if ($try -ge 4) { throw }
+            Note "$Name did not stop cleanly ($($_.Exception.Message)): once more when Windows has it running again"
+            Start-Sleep -Seconds 2
+            for ($s = 0; $s -lt 25 -and (Get-ServiceState $Name) -ne 'Running'; $s++) { Start-Sleep -Seconds 1 }
+        }
+    }
+}
 # what happens to each service, for the line printed about it at the end, and which ones this run stops, starts or restarts
 $Outcome = @{}
 $Cycled = @{}
 if ($stopThese.Count) {
-    Step ('stop ' + ($stopThese -join ', ') + ' for the update') { foreach ($n in $stopThese) { if (Get-Service $n -ErrorAction SilentlyContinue) { Stop-Service $n -Force } } }
+    Step ('stop ' + ($stopThese -join ', ') + ' for the update') { foreach ($n in $stopThese) { if (Get-Service $n -ErrorAction SilentlyContinue) { Stop-Sure $n } } }
     foreach ($n in $stopThese) { $Cycled[$n] = $true }
 } else {
     Note 'nothing stops for this update'
@@ -653,7 +667,7 @@ if ($stopThese.Count) {
 function Restart-Changed([string]$Name, [string]$Reason)
 {
     if ((Get-ServiceState $Name) -ne 'Running') { Note "$Name is not running: it takes the new code when it starts"; return }
-    Step "restart $Name ($Reason)" { Restart-Service -Name $Name -Force }
+    Step "restart $Name ($Reason)" { Stop-Sure $Name; Start-Service -Name $Name }
     $Outcome[$Name] = "restarted ($Reason)"
     $Cycled[$Name] = $true
     Warn "$Name was restarted: $Reason"
