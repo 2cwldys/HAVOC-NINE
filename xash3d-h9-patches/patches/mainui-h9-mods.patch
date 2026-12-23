@@ -603,7 +603,7 @@ index 0000000..e80c793
 +
 +#endif // H9MODS_H
 diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
-index 5237a13..76c69f8 100644
+index 5237a13..f69a382 100644
 --- a/menus/CustomGame.cpp
 +++ b/menus/CustomGame.cpp
 @@ -24,9 +24,18 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
@@ -762,7 +762,7 @@ index 5237a13..76c69f8 100644
  
  	msgBox.onPositive.pExtra = modListModel.mods[i].dir;
  }
-@@ -235,6 +324,413 @@ bool CMenuModListModel::Sort(int column, bool ascend)
+@@ -235,6 +324,415 @@ bool CMenuModListModel::Sort(int column, bool ascend)
  	return false;
  }
  
@@ -792,6 +792,7 @@ index 5237a13..76c69f8 100644
 +{
 +	SetPositiveButton( L( "Uninstall" ), PC_OK, 40 );
 +	SetNegativeButton( L( "GameUI_Cancel" ), PC_CANCEL, 40 );
++	yes.colorBase = H9_RED; // as the button that opens this
 +	tick.SetCharSize( QM_SMALLFONT );
 +	CMenuYesNoMessageBox::_Init();
 +	AddItem( tick );
@@ -984,7 +985,7 @@ index 5237a13..76c69f8 100644
 +		onoff.Set( mod->state ? L( "Turn off" ) : L( "Turn on" ), L( "It counts from the next start of the game" ));
 +		up.SetGrayed( at == 0 );
 +		down.SetGrayed( at == list.mods.Count() - 1 );
-+		self.Set( mod->self ? L( "Updates: by itself" ) : L( "Updates: ask me" ), L( "Whether a new version of this mod is fetched without asking" ));
++		self.Set( mod->self ? L( "Updates: automatic" ) : L( "Updates: ask first" ), L( "Whether a new version of this mod is fetched without asking" ));
 +		snprintf( backname, sizeof( backname ), "%s %s", L( "Go back to" ), mod->beforelabel[0] ? mod->beforelabel : L( "the one before" ));
 +		back.Set( backname, L( "The version you had before this one. It counts from the next start of the game" ));
 +	}
@@ -1055,7 +1056,7 @@ index 5237a13..76c69f8 100644
 +		x += b->size.w + 6;
 +	}
 +	footEnd = x;
-+	link.Place(( W - link.Width( )) / 2, 500 );
++	link.Place( Q_max( 96, W / 2 - 330 ), 526 );
 +}
 +
 +void CMenuCustomGame::Think( void )
@@ -1089,9 +1090,10 @@ index 5237a13..76c69f8 100644
 +		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
 +
 +		UI_H9Text( x, 300, wide, L( "The list is not open yet." ), uiPromptFocusColor, 34 );
-+		UI_H9TextBox( x, 352, wide, 66, L( "Here you will find maps, models, sounds and textures made by players, checked before they appear, with a picture of each." ),
++		UI_H9TextBox( x, 352, wide, 44, L( "Here you will find maps, models, sounds and textures made by players, with a picture of each." ), uiInputTextColor, 22 );
++		UI_H9TextBox( x, 408, wide, 66, L( "Staff look at each one before it appears. HAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ),
 +			uiInputTextColor, 22 );
-+		UI_H9TextBox( x, 422, wide, 44, !linked ? L( "When it opens, it needs a game that is linked to your havoc9.org account. You can link it now." ) :
++		UI_H9TextBox( x, 470, wide, 44, !linked ? L( "When it opens, it needs a game that is linked to your havoc9.org account. You can link it now." ) :
 +			L( "Mods you already have are under Installed." ), uiColorHelp, 20 );
 +		return;
 +	}
@@ -1176,7 +1178,7 @@ index 5237a13..76c69f8 100644
  /*
  =================
  UI_CustomGame_Init
-@@ -243,15 +739,35 @@ UI_CustomGame_Init
+@@ -243,15 +741,35 @@ UI_CustomGame_Init
  void CMenuCustomGame::_Init( void )
  {
  	banner.SetPicture( ART_BANNER );
@@ -1215,7 +1217,7 @@ index 5237a13..76c69f8 100644
  
  	modList.onChanged = VoidCb( &CMenuCustomGame::UpdateExtras );
  	modList.SetupColumn( 0, L( "GameUI_Type" ), 0.20f );
-@@ -260,10 +776,52 @@ void CMenuCustomGame::_Init( void )
+@@ -260,10 +778,52 @@ void CMenuCustomGame::_Init( void )
  	modList.SetupColumn( 3, L( "Size" ), 0.15f );
  	modList.SetModel( &modListModel );
  	modList.bAllowSorting = true;
@@ -1234,7 +1236,7 @@ index 5237a13..76c69f8 100644
 +	self.onReleased = VoidCb( &CMenuCustomGame::Self );
 +	back.onReleased = VoidCb( &CMenuCustomGame::Back );
 +	onoff.Set( L( "Turn off" ), NULL );
-+	self.Set( L( "Updates: ask me" ), NULL );
++	self.Set( L( "Updates: ask first" ), NULL );
 +	back.Set( L( "Go back to" ), NULL );
 +	AddItem( onoff );
 +	AddItem( up );
@@ -1270,7 +1272,7 @@ index 5237a13..76c69f8 100644
  	for( int i = 0; i < modListModel.GetRows(); i++ )
  	{
  		if( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) )
-@@ -276,4 +834,12 @@ void CMenuCustomGame::_Init( void )
+@@ -276,4 +836,12 @@ void CMenuCustomGame::_Init( void )
  	}
  }
  
