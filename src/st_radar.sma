@@ -186,7 +186,7 @@ new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sen
 new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last sent; 0 not told
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
 new g_btold[MAX_BUILD + 1];        // bit side: that side was told of the building
-new g_truck_known;                 // bit side: that side has seen the enemy truck
+new g_truck_known[ST_SIDES + 1];   // by side: the enemies whose truck it has seen, bit side
 new Float:g_vseen[ST_VEH_MAX + 1][ST_SIDES + 1]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
 new g_cv_mast_mutants, g_cv_mast_soldiers;
@@ -561,7 +561,7 @@ reset_sent()
 		g_cond[b] = 0;
 		g_bknown[b] = 0;
 	}
-	g_truck_known = 0;
+	arrayset(g_truck_known, 0, sizeof g_truck_known);
 	for (new e = 0; e < ENT_MAX; e++)
 	{
 		for (new s = 0; s < St_Sides(); s++)
@@ -1519,7 +1519,7 @@ send_units(id)
 	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new t = st_truck_ent(s);
-		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known & (1 << side))))
+		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known[side] & (1 << s))))
 		{
 			continue;
 		}
@@ -1840,9 +1840,9 @@ spot_objects()
 		o[2] += 48.0;
 		for (new foe = St_NextFoe(s, 0); foe; foe = St_NextFoe(s, foe))
 		{
-			if (!(g_truck_known & (1 << foe)) && side_sees(foe, o, t, range))
+			if (!(g_truck_known[foe] & (1 << s)) && side_sees(foe, o, t, range))
 			{
-				g_truck_known |= 1 << foe;
+				g_truck_known[foe] |= 1 << s;
 			}
 		}
 	}
@@ -2159,6 +2159,6 @@ public nat_side_knows_building(plugin, params)
 
 public nat_side_knows_truck(plugin, params)
 {
-	new side = get_param(1);
-	return ((St_IsSide(side)) && (g_truck_known & (1 << side))) ? 1 : 0;
+	new side = get_param(1), foe = params >= 2 ? get_param(2) : 0;
+	return (St_IsSide(side) && (g_truck_known[side] & (foe ? (St_IsFoe(side, foe) ? 1 << foe : 0) : -1)) != 0) ? 1 : 0;
 }

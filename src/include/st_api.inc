@@ -1058,11 +1058,11 @@ native st_sentry_pickup(id, ent);
 #if !defined ST_CORE
 
 /** st_radar: whether a side sees a player or an AI soldier (an entity) now (its own always; an enemy spotted within st_spot_hold), an enemy vehicle (st_vehicles' handle),
- * whether it has found an enemy building (the core's handle) or the enemy's command truck. What its radar shows, nothing more. */
+ * whether it has found an enemy building (the core's handle) or an enemy's command truck (foe: that side's; 0: any). What its radar shows, nothing more. */
 native bool:st_side_sees(side, player);
 native bool:st_side_sees_vehicle(side, handle);
 native bool:st_side_knows_building(side, building);
-native bool:st_side_knows_truck(side);
+native bool:st_side_knows_truck(side, foe = 0);
 
 /** st_build: may the AI's side place a kind (ST_KIND_*) here; commit: the frame stands and is paid. ST_PLACE_OK or the first refusal. */
 native st_ai_place(side, kind, const Float:origin[3], Float:yaw, bool:commit);

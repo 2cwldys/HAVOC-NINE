@@ -23,7 +23,7 @@
  *
  * THE BOTS (docs\BOT_OBJECTIVES.txt 2.1 and 2.5). Each zone has an entity of the classname tsm_cap, Assault's ring, with Assault's
  * fields (team holder, fuser1 radius, iuser1 the zone's handle, iuser2 state, iuser3 taker, fuser2 progress -1 to +1, fuser3 the
- * height window, vuser1 the sides' counts) and Strategy's own: iuser4 the sides that may move it now (bit 1 side 1, bit 2 side 2),
+ * height window, vuser1 the sides' counts) and Strategy's own: iuser4 the sides that may move it now (side n is bit n - 1),
  * fuser4 the neutral defenders alive inside it, and vuser2 x the sides the links join to it (same bits, defenders or not). rcbot_mm.dll plays tsm_cap rings only where tsm_pres_mode is "assault" or "uplink";
  * for "strategy" it needs the rcbot change the report names.
  *
@@ -389,10 +389,6 @@ publish(z)
 	set_pev(r, pev_iuser1, z);
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	new Float:progress = float(g_prog[z]) / float(full);
-	if (St_Sides() > 2 && g_pside[z] == 2)
-	{
-		progress = -progress;   // readers take a minus for side 2's
-	}
 	if (st_phase() != ST_PHASE_PLAY)
 	{
 		tsb_ring(r, TSB_OFF, 0, progress, g_height[z], 0, 0);
@@ -407,21 +403,32 @@ publish(z)
 	{
 		if (block_for(z, s) == ST_CAPB_OK)
 		{
-			may |= s;
+			may |= 1 << (s - 1);
 		}
 	}
 	set_pev(r, pev_iuser4, may);
-	// the sides the links join to it, defenders or not (vuser2 x, bit 1 side 1, bit 2 side 2; docs\BOT_OBJECTIVES.txt 2.5)
+	// the sides the links join to it, defenders or not (vuser2 x, side n is bit n - 1; docs\BOT_OBJECTIVES.txt 2.5)
 	new linked = 0;
 	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (get_pcvar_num(g_cv_links) == 0 || St_CanTake(st_zone_links(z), held_mask(s)))
 		{
-			linked |= s;
+			linked |= 1 << (s - 1);
 		}
 	}
 	new Float:lk[3];
 	lk[0] = float(linked);
+	if (St_Sides() > 2)
+	{
+		// three or four sides (2.5.1): the third count beside the two of tsb_ring, the fourth here, and whose hold fuser2 is
+		new Float:in[3];
+		in[0] = float(g_cnt[z][1]);
+		in[1] = float(g_cnt[z][2]);
+		in[2] = float(g_cnt[z][3]);
+		set_pev(r, pev_vuser1, in);
+		lk[1] = float(g_prog[z] > 0 ? g_pside[z] : 0);
+		lk[2] = float(g_cnt[z][4]);
+	}
 	set_pev(r, pev_vuser2, lk);
 	set_pev(r, pev_fuser4, float(st_zone_defenders(z)));
 }
