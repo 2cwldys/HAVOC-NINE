@@ -55,6 +55,10 @@
     "engine-h9-mods.patch": {
       "status": "native-only",
       "why": "Mods in folders of their own (ts_mods), a start that did not reach the menu, removing a mod and terms_seen.ini are about files on the player's computer. The browser build gets its files from the site and has no folder to put a mod in; the mods pages say that installing needs the game."
+    },
+    "mainui-h9-mods.patch": {
+      "status": "native-only",
+      "why": "The page Browse Content shows and changes the mods in ts_mods (engine-h9-mods.patch), which the browser build does not have. Change game keeps its old name and its one page there."
     }
   }
 }

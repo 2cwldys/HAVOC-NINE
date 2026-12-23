@@ -3,7 +3,7 @@
 param([string]$Font, [string]$Out)
 Add-Type -AssemblyName System.Drawing
 $texts = [ordered]@{
-  advanced='Advanced controls'; advoptions='Advanced options'; audio='Audio'; config='Configuration'; controls='Controls';
+  advanced='Advanced controls'; advoptions='Advanced options'; audio='Audio'; browse='Browse Content'; config='Configuration'; controls='Controls';
   creategame='Create game'; custom='Custom game'; customize='Customize'; gameopts='Game options'; gamepad='Gamepad';
   gyro='Gyroscope'; inetgames='Internet games'; lan='LAN game'; load='Load game'; multi='Multiplayer'; newgame='New game';
   save='Save game'; saveload='Save/load game'; touch='Touch'; touch_buttons='Touch buttons'; touch_options='Touch options';

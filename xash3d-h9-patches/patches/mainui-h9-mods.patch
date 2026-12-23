@@ -1,0 +1,1331 @@
+diff --git a/controls/H9Mods.cpp b/controls/H9Mods.cpp
+new file mode 100644
+index 0000000..55e4fab
+--- /dev/null
++++ b/controls/H9Mods.cpp
+@@ -0,0 +1,474 @@
++/*
++H9Mods.cpp -- H9: the buttons and the list of mods of Browse Content (menus/CustomGame.cpp)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#include "extdll_menu.h"
++#include "BaseMenu.h"
++#include "Utils.h"
++#include "Scissor.h"
++#include "ItemsHolder.h"
++#include "H9Mods.h"
++
++#define SHOWN_FILE   "ts_mods/shown.txt"
++#define ROW_HEIGHT   76
++#define ROW_STEP     82
++#define BAR_WIDTH    12
++#define BUTTON_LINE  18 // its letters' height
++
++/*
++==============================================================================
++
++DRAWING, laid out in the menu's 1024 x 768
++
++==============================================================================
++*/
++static int SX( int x ) { return ( x + uiStatic.xOffset ) * uiStatic.scaleX; }
++static int SY( int y ) { return ( y + uiStatic.yOffset ) * uiStatic.scaleY; }
++static int SW( int w ) { return w * uiStatic.scaleX; }
++static int SH( int h ) { return h * uiStatic.scaleY; }
++
++void UI_H9Size( double bytes, char *text, size_t size )
++{
++	if( bytes >= 1024.0 * 1024 * 1024 )
++		snprintf( text, size, "%.1f GB", bytes / ( 1024.0 * 1024 * 1024 ));
++	else if( bytes >= 1024.0 * 1024 )
++		snprintf( text, size, "%.0f MB", bytes / ( 1024.0 * 1024 ));
++	else snprintf( text, size, "%.0f KB", bytes > 0 ? Q_max( 1.0, bytes / 1024.0 ) : 0.0 );
++}
++
++// UI_DrawString with a shadow that suits small letters: its own is three units wide whatever their size
++static void H9_String( HFont font, int x, int y, int w, int h, const char *text, unsigned int color, int height, uint justify, uint flags )
++{
++	const int away = Q_max( 1, SH( 3 ) / 2 );
++
++	flags |= ETF_FORCECOL;
++	UI_DrawString( font, x + away, y + away, w, h, text, uiColorBlack, height, justify, flags );
++	UI_DrawString( font, x, y, w, h, text, color, height, justify, flags );
++}
++
++int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int height, bool bold, uint justify )
++{
++	const HFont font = bold ? uiStatic.hBoldFont : height > 22 ? uiStatic.hDefaultFont : uiStatic.hSmallFont;
++
++	H9_String( font, SX( x ), SY( y ), SW( w ), SH( height ), text, color, SH( height ), justify | QM_TOP, ETF_NO_WRAP );
++	return x + Q_min( w, (int)( g_FontMgr->GetTextWideScaled( font, text, SH( height )) / uiStatic.scaleX ) + 1 );
++}
++
++void UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height )
++{
++	H9_String( height > 22 ? uiStatic.hDefaultFont : uiStatic.hSmallFont, SX( x ), SY( y ), SW( w ), SH( h ), text, color, SH( height ), QM_LEFT|QM_TOP, 0 );
++}
++
++void UI_H9Box( int x, int y, int w, int h, unsigned int fill, unsigned int line )
++{
++	UI_FillRect( SX( x ), SY( y ), SW( w ), SH( h ), fill );
++	if( line )
++		UI_DrawRectangleExt( SX( x ), SY( y ), SW( w ), SH( h ), line, Q_max( 1, SH( 1 )));
++}
++
++void UI_H9Picture( int x, int y, int w, int h, HIMAGE pic, bool dim )
++{
++	const int pw = pic ? EngFuncs::PIC_Width( pic ) : 0, ph = pic ? EngFuncs::PIC_Height( pic ) : 0;
++
++	if( pw < 1 || ph < 1 )
++	{
++		UI_H9Box( x, y, w, h, PackRGBA( 40, 24, 62, 255 ), H9_LINE );
++		UI_H9Text( x, y + h / 2 - 9, w, L( "no picture" ), uiColorHelp, 17, false, QM_CENTER );
++		return;
++	}
++
++	wrect_t part = { 0, pw, 0, ph };
++
++	if( pw * h > ph * w ) // it is wider than the box
++	{
++		const int keep = ph * w / h;
++		part.left = ( pw - keep ) / 2;
++		part.right = part.left + keep;
++	}
++	else
++	{
++		const int keep = pw * h / w;
++		part.top = ( ph - keep ) / 2;
++		part.bottom = part.top + keep;
++	}
++	EngFuncs::PIC_Set( pic, 255, 255, 255 );
++	EngFuncs::PIC_Draw( SX( x ), SY( y ), SW( w ), SH( h ), &part );
++	if( dim )
++		UI_FillRect( SX( x ), SY( y ), SW( w ), SH( h ), PackRGBA( 20, 10, 32, 150 ));
++	UI_DrawRectangleExt( SX( x ), SY( y ), SW( w ), SH( h ), H9_LINE, Q_max( 1, SH( 1 )));
++}
++
++/*
++==============================================================================
++
++A BUTTON
++
++==============================================================================
++*/
++CMenuH9Button::CMenuH9Button() : BaseClass(), tab( false ), open( false ), warn( false ), hotkey( 0 )
++{
++	SetCharSize( QM_BOLDFONT );
++	charSize = BUTTON_LINE;
++}
++
++void CMenuH9Button::Set( const char *name, const char *status, char key )
++{
++	SetNameAndStatus( name, status );
++	hotkey = key;
++}
++
++int CMenuH9Button::Width( void ) const
++{
++	return g_FontMgr->GetTextWideScaled( font, szName, charSize * uiStatic.scaleY ) / uiStatic.scaleX + ( tab ? 36 : 22 );
++}
++
++void CMenuH9Button::Place( int x, int y )
++{
++	SetRect( x, y, Width(), tab ? 36 : 32 );
++	CalcPosition();
++	CalcSizes();
++}
++
++void CMenuH9Button::Draw( void )
++{
++	const bool gray = FBitSet( iFlags, QMF_GRAYED ), focus = !gray && this == m_pParent->ItemAtCursor( );
++	const int line = Q_max( 1, SH( 1 ));
++	unsigned int letters = warn ? H9_RED : uiPromptTextColor;
++
++	if( focus || open )
++		letters = uiPromptFocusColor;
++	if( gray )
++		letters = PackRGB( 88, 70, 112 );
++
++	UI_FillRect( m_scPos, m_scSize, focus ? PackRGBA( 90, 50, 140, m_bPressed ? 160 : 240 ) : open ? PackRGBA( 63, 40, 94, 235 ) :
++		tab ? PackRGBA( 20, 10, 32, 190 ) : PackRGBA( 45, 26, 70, gray ? 140 : 235 ));
++	UI_DrawRectangleExt( m_scPos, m_scSize, focus || open ? uiPromptTextColor : gray ? PackRGB( 60, 42, 84 ) : PackRGB( 110, 70, 160 ), line );
++	// three units up: the letters stand low in their line
++	H9_String( font, m_scPos.x, m_scPos.y - SH( 3 ) - ( tab ? SH( 1 ) : 0 ), m_scSize.w, m_scSize.h, szName, letters, m_scChSize, QM_CENTER, ETF_NOSIZELIMIT );
++	if( open )
++		UI_FillRect( m_scPos.x, m_scPos.y + m_scSize.h - SH( 3 ), m_scSize.w, SH( 3 ), H9_ORANGE );
++}
++
++bool CMenuH9Button::KeyDown( int key )
++{
++	if( !UI::Key::IsEnter( key ) && !( UI::Key::IsLeftMouse( key ) && FBitSet( iFlags, QMF_HASMOUSEFOCUS )))
++		return false;
++	_Event( QM_PRESSED );
++	return true;
++}
++
++bool CMenuH9Button::KeyUp( int key )
++{
++	if( !UI::Key::IsEnter( key ) && !( UI::Key::IsLeftMouse( key ) && FBitSet( iFlags, QMF_HASMOUSEFOCUS )))
++	{
++		m_bPressed = false; // let go beside it
++		return false;
++	}
++	PlayLocalSound( uiStatic.sounds[SND_LAUNCH] );
++	_Event( QM_RELEASED );
++	return true;
++}
++
++bool CMenuH9Button::HotKey( int key )
++{
++	return hotkey && tolower( key ) == hotkey;
++}
++
++/*
++==============================================================================
++
++THE LIST
++
++==============================================================================
++*/
++CMenuH9ModsList::CMenuH9ModsList() : BaseClass(), pick( 0 ), scroll( 0 ), drag( -1 )
++{
++}
++
++static char *H9Mods_Word( char *p, char *text, size_t size )
++{
++	char token[1024];
++
++	if( p && ( p = EngFuncs::COM_ParseFile( p, token, sizeof( token ))) != NULL )
++		Q_strncpy( text, token, size );
++	else text[0] = 0;
++	return p;
++}
++
++void CMenuH9ModsList::Load( void )
++{
++	char *afile = (char *)EngFuncs::COM_LoadFile( SHOWN_FILE, NULL ), *p = afile;
++	char was[80] = "", n[32];
++	h9mod_t mod;
++
++	if( Picked( ))
++		Q_strncpy( was, Picked()->key, sizeof( was ));
++	mods.RemoveAll();
++
++	// the engine's Mods_Show writes it: a line of 17 quoted words for each mod
++	while( p )
++	{
++		memset( &mod, 0, sizeof( mod ));
++		if( !( p = H9Mods_Word( p, mod.key, sizeof( mod.key ))) || !mod.key[0] )
++			break;
++		p = H9Mods_Word( p, n, sizeof( n )); mod.id = atoi( n );
++		p = H9Mods_Word( p, n, sizeof( n )); mod.state = atoi( n );
++		p = H9Mods_Word( p, n, sizeof( n )); mod.mounted = atoi( n ) != 0;
++		p = H9Mods_Word( p, mod.name, sizeof( mod.name ));
++		p = H9Mods_Word( p, mod.label, sizeof( mod.label ));
++		p = H9Mods_Word( p, mod.maker, sizeof( mod.maker ));
++		p = H9Mods_Word( p, mod.from, sizeof( mod.from ));
++		p = H9Mods_Word( p, n, sizeof( n )); mod.files = atoi( n );
++		p = H9Mods_Word( p, n, sizeof( n )); mod.bytes = atof( n );
++		p = H9Mods_Word( p, mod.holds, sizeof( mod.holds ));
++		p = H9Mods_Word( p, mod.bad, sizeof( mod.bad ));
++		p = H9Mods_Word( p, mod.clash, sizeof( mod.clash ));
++		p = H9Mods_Word( p, n, sizeof( n )); mod.self = atoi( n ) != 0;
++		p = H9Mods_Word( p, n, sizeof( n )); mod.before = atoi( n );
++		p = H9Mods_Word( p, mod.beforelabel, sizeof( mod.beforelabel ));
++		p = H9Mods_Word( p, mod.preview, sizeof( mod.preview ));
++		if( !p )
++			break; // cut off in the middle
++		if( mod.preview[0] )
++			mod.pic = EngFuncs::PIC_Load( mod.preview );
++		mods.AddToTail( mod );
++	}
++	if( afile )
++		EngFuncs::COM_FreeFile( afile );
++
++	pick = bound( 0, pick, Q_max( 0, mods.Count() - 1 ));
++	FOR_EACH_VEC( mods, i )
++		if( !strcmp( mods[i].key, was ))
++			pick = i;
++	Scroll( 0 );
++	if( was[0] )
++		Pick( pick );
++}
++
++int CMenuH9ModsList::Total( void ) const
++{
++	return mods.Count() * ROW_STEP - ( ROW_STEP - ROW_HEIGHT );
++}
++
++int CMenuH9ModsList::Most( void ) const
++{
++	return Q_max( 0, Total() - size.h );
++}
++
++void CMenuH9ModsList::Scroll( int by )
++{
++	scroll = bound( 0, scroll + by, Most( ));
++}
++
++void CMenuH9ModsList::Pick( int i )
++{
++	pick = bound( 0, i, Q_max( 0, mods.Count() - 1 ));
++	if( scroll > pick * ROW_STEP )
++		scroll = pick * ROW_STEP;
++	if( scroll < pick * ROW_STEP + ROW_HEIGHT - size.h )
++		scroll = pick * ROW_STEP + ROW_HEIGHT - size.h;
++	Scroll( 0 );
++}
++
++// the bar's place in the list; false when everything fits
++bool CMenuH9ModsList::Bar( int &y, int &h ) const
++{
++	const int most = Most();
++
++	if( most < 1 )
++		return false;
++	h = Q_max( 40, size.h * size.h / Total( ));
++	y = ( size.h - h ) * scroll / most;
++	return true;
++}
++
++int CMenuH9ModsList::Under( bool *box ) const
++{
++	const int x = ( uiStatic.cursorX - m_scPos.x ) / uiStatic.scaleX, y = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY;
++	const int w = size.w - ( Most() ? BAR_WIDTH + 6 : 0 ), i = ( y + scroll ) / ROW_STEP;
++
++	*box = false;
++	if( x < 0 || x >= w || y < 0 || y >= size.h || !mods.IsValidIndex( i ) || ( y + scroll ) % ROW_STEP >= ROW_HEIGHT )
++		return -1;
++	*box = x < 44;
++	return i;
++}
++
++bool CMenuH9ModsList::MouseMove( int, int )
++{
++	if( drag < 0 && cursorDY ) // a finger on a touch screen
++	{
++		Scroll( -cursorDY / uiStatic.scaleY );
++		cursorDY = 0;
++	}
++	return true;
++}
++
++bool CMenuH9ModsList::KeyDown( int key )
++{
++	const int was = pick;
++	int y, h;
++
++	if( key == K_MWHEELUP || key == K_MWHEELDOWN )
++	{
++		if( !UI_CursorInRect( m_scPos, m_scSize ))
++			return false;
++		Scroll( key == K_MWHEELUP ? -ROW_STEP : ROW_STEP );
++		return true;
++	}
++	if( UI::Key::IsLeftMouse( key ))
++	{
++		if( !FBitSet( iFlags, QMF_HASMOUSEFOCUS ))
++			return false;
++
++		const int x = ( uiStatic.cursorX - m_scPos.x ) / uiStatic.scaleX, at = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY;
++		if( Bar( y, h ) && x >= size.w - BAR_WIDTH )
++		{
++			if( at >= y && at < y + h )
++				drag = at - y;
++			else Scroll( at < y ? -size.h : size.h );
++		}
++		return true;
++	}
++	if( UI::Key::IsUpArrow( key ))
++		Pick( pick - 1 );
++	else if( UI::Key::IsDownArrow( key ))
++		Pick( pick + 1 );
++	else if( UI::Key::IsPageUp( key ))
++		Pick( pick - size.h / ROW_STEP );
++	else if( UI::Key::IsPageDown( key ))
++		Pick( pick + size.h / ROW_STEP );
++	else if( UI::Key::IsHome( key ))
++		Pick( 0 );
++	else if( UI::Key::IsEnd( key ))
++		Pick( mods.Count() - 1 );
++	else return UI::Key::IsEnter( key ) || UI::Key::IsDelete( key ); // done when the key comes up
++
++	// at its end the arrow goes on to the next item of the page
++	if( pick == was )
++		return false;
++	PlayLocalSound( uiStatic.sounds[SND_MOVE] );
++	_Event( QM_CHANGED );
++	return true;
++}
++
++bool CMenuH9ModsList::KeyUp( int key )
++{
++	bool box;
++
++	if( UI::Key::IsLeftMouse( key ))
++	{
++		const bool dragged = drag >= 0;
++
++		drag = -1;
++		if( dragged || !FBitSet( iFlags, QMF_HASMOUSEFOCUS ))
++			return dragged;
++
++		const int i = Under( &box );
++		if( i < 0 )
++			return true;
++		pick = i;
++		_Event( QM_CHANGED );
++		if( box && onToggle )
++			onToggle( this );
++		else PlayLocalSound( uiStatic.sounds[SND_KEY] );
++		return true;
++	}
++	if( !Picked( ))
++		return false;
++	if( UI::Key::IsEnter( key ) && onToggle )
++		onToggle( this );
++	else if( UI::Key::IsDelete( key ) && onDelete )
++		onDelete( this );
++	else return false;
++	return true;
++}
++
++void CMenuH9ModsList::DrawRow( const h9mod_t &mod, int x, int y, int w, bool picked, bool under )
++{
++	const bool on = mod.state == 1, fits = !mod.bad[0];
++	const unsigned int help = on ? uiColorHelp : PackRGB( 120, 106, 145 );
++	const bool small = w >= 520; // a narrow screen's row has no room for its little picture; the big one is beside the list
++	const int tx = x + ( small ? 172 : 48 ), tw = w - ( tx - x ) - 12;
++	char text[320], about[64];
++
++	UI_H9Box( x, y, w, ROW_HEIGHT, picked ? H9_ROW_PICKED : under ? PackRGBA( 56, 34, 84, 200 ) : H9_ROW, picked ? uiPromptTextColor : PackRGB( 70, 45, 105 ));
++
++	UI_H9Box( x + 12, y + 27, 22, 22, uiColorBlack, PackRGB( 120, 110, 130 ));
++	if( on )
++	{
++		// a cross, as in the menu's other boxes
++		for( int i = 0; i < 12; i++ )
++		{
++			UI_FillRect( SX( x + 17 + i ), SY( y + 32 + i ), SW( 2 ) + 1, SH( 2 ) + 1, H9_ORANGE );
++			UI_FillRect( SX( x + 28 - i ), SY( y + 32 + i ), SW( 2 ) + 1, SH( 2 ) + 1, H9_ORANGE );
++		}
++	}
++	if( small )
++		UI_H9Picture( x + 46, y + 6, 113, 64, mod.pic, !on );
++
++	UI_H9Size( mod.bytes, about, sizeof( about ));
++	if( mod.state != 2 ) // of one that is on its way out nothing is counted any more
++		UI_H9Text( tx, y + 6, tw, about, on ? (unsigned int)uiInputTextColor : H9_DIM, 20, false, QM_RIGHT );
++	UI_H9Text( tx, y + 5, tw - 84, mod.name, picked ? (unsigned int)uiPromptFocusColor : on ? (unsigned int)uiInputTextColor : H9_DIM, 22, true );
++
++	if( mod.id )
++		snprintf( about, sizeof( about ), "%s %s", L( "from" ), mod.from[0] ? mod.from : "havoc9.org" );
++	else Q_strncpy( about, L( "put in by hand" ), sizeof( about ));
++	snprintf( text, sizeof( text ), "%s%s%s%s%s%s", mod.label[0] ? L( "version" ) : "", mod.label[0] ? " " : "", mod.label, mod.label[0] ? "   " : "",
++		mod.holds, mod.holds[0] ? "   " : "" );
++	const int origin = g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, about, SH( 18 )) / uiStatic.scaleX + 2;
++	UI_H9Text( UI_H9Text( tx, y + 31, tw - origin, text, help, 18 ), y + 31, origin, about, help, 18 );
++
++	if( mod.state == 2 )
++		UI_H9Text( tx, y + 52, tw, L( "removed: its folder goes when the game is started again" ), H9_ORANGE, 18 );
++	else if( !fits )
++	{
++		snprintf( text, sizeof( text ), "%s: %s", L( "left out" ), mod.bad );
++		UI_H9Text( tx, y + 52, tw, text, H9_RED, 18 );
++	}
++	else if( on && mod.clash[0] )
++		UI_H9Text( tx, y + 52, tw, mod.clash, H9_ORANGE, 18 );
++	else UI_H9Text( tx, y + 52, tw, on ? mod.mounted ? L( "on" ) : L( "on from the next start" ) : mod.mounted ? L( "off from the next start" ) : L( "off" ), help, 18 );
++}
++
++void CMenuH9ModsList::Draw( void )
++{
++	bool box;
++	int y, h;
++	const bool bar = Bar( y, h );
++	const int w = size.w - ( bar ? BAR_WIDTH + 6 : 0 ), over = drag < 0 && FBitSet( iFlags, QMF_HASMOUSEFOCUS ) ? Under( &box ) : -1;
++
++	if( drag >= 0 && bar )
++	{
++		const int at = ( uiStatic.cursorY - m_scPos.y ) / uiStatic.scaleY - drag;
++		scroll = at * Most() / Q_max( 1, size.h - h );
++		Scroll( 0 );
++		Bar( y, h );
++	}
++
++	UI::Scissor::PushScissor( m_scPos, m_scSize );
++	FOR_EACH_VEC( mods, i )
++	{
++		const int top = i * ROW_STEP - scroll;
++		if( top + ROW_HEIGHT > 0 && top < size.h )
++			DrawRow( mods[i], pos.x, pos.y + top, w, i == pick, i == over );
++	}
++	UI::Scissor::PopScissor();
++
++	if( bar )
++	{
++		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH ), SY( pos.y ), SW( BAR_WIDTH ), SH( size.h ), PackRGBA( 0, 0, 0, 140 ));
++		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH + 2 ), SY( pos.y + y ), SW( BAR_WIDTH - 4 ), SH( h ), drag >= 0 ? uiPromptTextColor : uiInputFgColor );
++	}
++}
+diff --git a/controls/H9Mods.h b/controls/H9Mods.h
+new file mode 100644
+index 0000000..e80c793
+--- /dev/null
++++ b/controls/H9Mods.h
+@@ -0,0 +1,118 @@
++/*
++H9Mods.h -- H9: the buttons and the list of mods of Browse Content (menus/CustomGame.cpp)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef H9MODS_H
++#define H9MODS_H
++
++#include "BaseItem.h"
++#include "FontManager.h"
++#include "utlvector.h"
++
++// the page's colours that are not in gfx/shell/colors.lst
++#define H9_ORANGE       PackRGB( 255, 120, 20 )
++#define H9_RED          PackRGB( 255, 90, 80 )
++#define H9_PANEL        PackRGBA( 20, 10, 32, 215 )
++#define H9_ROW          PackRGBA( 34, 20, 52, 200 )
++#define H9_ROW_PICKED   PackRGBA( 90, 50, 140, 170 )
++#define H9_LINE         PackRGB( 90, 60, 130 )
++#define H9_DIM          PackRGB( 140, 125, 165 )
++
++struct h9mod_t
++{
++	char key[80];          // what h9_mod knows it by: 17, or local/<folder>
++	int id;                // 0: put in by hand
++	int state;             // 0 off, 1 on, 2 goes at the next start
++	bool mounted;          // in this game now
++	char name[64];
++	char label[40];        // the author's version text
++	char maker[64];
++	char from[64];
++	int files;
++	double bytes;
++	char holds[160];       // "2 maps, 5 models"
++	char bad[192];         // why it is left out
++	char clash[192];       // which mod above it has the same file
++	bool self;             // it updates by itself
++	int before;            // the release before it, still on the disk; 0: none
++	char beforelabel[40];
++	char preview[128];
++	HIMAGE pic;
++};
++
++void UI_H9Size( double bytes, char *text, size_t size );
++
++// one line, cut with ... when it is wider than w; y is its top, all of it in the 1024 x 768 the menu is laid out in. Returns where it ends
++int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int height, bool bold = false, uint justify = QM_LEFT );
++// the same in several lines of a box
++void UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height );
++void UI_H9Box( int x, int y, int w, int h, unsigned int fill, unsigned int line );
++// the middle of the picture, as much of it as fits the box's shape
++void UI_H9Picture( int x, int y, int w, int h, HIMAGE pic, bool dim );
++
++// a button in a box, as wide as its text; also a tab
++class CMenuH9Button : public CMenuBaseItem
++{
++public:
++	typedef CMenuBaseItem BaseClass;
++
++	CMenuH9Button();
++	void Set( const char *name, const char *status, char key = 0 );
++	int Width( void ) const; // in the menu's 1024 x 768
++	void Place( int x, int y );
++
++	void Draw() override;
++	bool KeyDown( int key ) override;
++	bool KeyUp( int key ) override;
++	bool HotKey( int key ) override;
++	VGUI_DefaultCursor CursorAction() override { return UI_ClickCursor(); }
++
++	bool tab, open; // it is a tab; it is the open one
++	bool warn;      // red letters
++	char hotkey;
++};
++
++class CMenuH9ModsList : public CMenuBaseItem
++{
++public:
++	typedef CMenuBaseItem BaseClass;
++
++	CMenuH9ModsList();
++	void Load( void ); // from what h9_mod list has left
++	h9mod_t *Picked( void ) { return mods.IsValidIndex( pick ) ? &mods[pick] : NULL; }
++	void Pick( int i );
++	void Scroll( int by );
++
++	void Draw() override;
++	bool KeyDown( int key ) override;
++	bool KeyUp( int key ) override;
++	bool MouseMove( int x, int y ) override;
++
++	CUtlVector<h9mod_t> mods;
++	CEventCallback onToggle; // the box of the picked mod was clicked
++	CEventCallback onDelete;
++
++private:
++	int Total( void ) const;
++	int Most( void ) const;
++	bool Bar( int &y, int &h ) const;
++
++	int Under( bool *box ) const;
++	void DrawRow( const h9mod_t &mod, int x, int y, int w, bool picked, bool under );
++
++	int pick;
++	int scroll;   // in the menu's 768 lines
++	int drag;     // where the bar was taken hold of; -1: it is not
++};
++
++#endif // H9MODS_H
+diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
+index 5237a13..76c69f8 100644
+--- a/menus/CustomGame.cpp
++++ b/menus/CustomGame.cpp
+@@ -24,9 +24,18 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "Action.h"
+ #include "Table.h"
+ #include "YesNoMessageBox.h"
++#include "CheckBox.h"
+ #include "keydefs.h"
++#include "H9Mods.h"
+ 
+ #define ART_BANNER		"gfx/shell/head_custom"
++#define ART_BANNER_H9	"gfx/shell/head_browse"
++
++// H9: "Browse Content" in place of "Change game", with three tabs. Full conversions is what Change game was, all of it. Installed
++// shows the mods in ts_mods, which the engine looks after (engine/common/h9_mods.c, command h9_mod): it writes what it finds into
++// ts_mods/shown.txt, and _h9mods_wait, _h9mods_note and _h9mods_told say what waits for the next start, why the mods are left out
++// and which mod was taken down. An engine without h9_mod, another game than HAVOC 9 and the browser build have Full conversions
++// alone, under its old name.
+ 
+ enum
+ {
+@@ -82,7 +91,7 @@ struct mod_t
+ class CMenuModListModel : public CMenuBaseModel
+ {
+ public:
+-	CMenuModListModel() :  m_iSortingColumn(COLUMN_NAME) {}
++	CMenuModListModel() :  m_iSortingColumn(COLUMN_NAME), m_bAscend( true ) {}
+ 
+ 	void Update() override;
+ 	int GetColumns() const override { return 4; }
+@@ -106,10 +115,38 @@ private:
+ 	bool m_bAscend;
+ };
+ 
++void UI_H9Link_Open( void ); // menus/Main.cpp
++
++enum { TAB_BROWSE = 0, TAB_INSTALLED, TAB_FULL, TABS };
++
++// "Uninstall all": asked once, with the number and the size; those put in by hand only with their own tick
++class CMenuH9UninstallAll : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9UninstallAll() : CMenuYesNoMessageBox( false ), count( 0 ), hand( 0 ), bytes( 0 ), handbytes( 0 ) { }
++
++	void Open( const CMenuH9ModsList &list );
++	void Draw() override;
++
++	CMenuCheckBox tick;
++
++private:
++	void _Init() override;
++	void _VidInit() override;
++
++	int count, hand;
++	double bytes, handbytes;
++	char message[256], tickname[96];
++};
++
+ class CMenuCustomGame: public CMenuFramework
+ {
+ public:
+-	CMenuCustomGame() : CMenuFramework("CMenuCustomGame") { }
++	CMenuCustomGame() : CMenuFramework("CMenuCustomGame"), shown( TAB_BROWSE ), footEnd( 72 ), linked( -1 ) { }
++
++	void Show() override;
++	void Think() override;
++	void DrawPanel( void );
+ 
+ private:
+ 	void ShowDialog( void )
+@@ -120,9 +157,52 @@ private:
+ 	void Go2Site( void *pExtra );
+ 	void UpdateExtras( );
+ 	virtual void _Init( ) override;
+-
+-	CMenuPicButton	*load;
+-	CMenuPicButton	*go2url;
++	virtual void _VidInit( ) override;
++
++	// H9
++	void OpenTab( int which );
++	void Tab0( void ) { OpenTab( TAB_BROWSE ); }
++	void Tab1( void ) { OpenTab( TAB_INSTALLED ); }
++	void Tab2( void ) { OpenTab( TAB_FULL ); }
++	void Mod( const char *what, bool picked = true );
++	void Refresh( void );
++	void Place( void );
++	int Details( int &w ) const;
++	int ListTop( void ) const;
++	const char *Note( void ) const;
++	void Toggle( void );
++	void Up( void ) { Mod( "up" ); }
++	void Down( void ) { Mod( "down" ); }
++	void Back( void ) { Mod( "back" ); }
++	void Self( void );
++	void AllOff( void ) { Mod( "alloff", false ); }
++	void AskRemove( void );
++	void Remove( void );
++	void AskRemoveAll( void ) { uninstallAll.Open( list ); }
++	void RemoveAll( void );
++	void AskRestart( void );
++	void Restart( void ) { EngFuncs::ClientCmd( false, "h9_mod restart\n" ); }
++
++	class CPanel : public CMenuBaseItem
++	{
++	public:
++		CPanel() { iFlags |= QMF_INACTIVE; }
++		void Draw() override { ((CMenuCustomGame *)m_pParent )->DrawPanel(); }
++	} panel;
++
++	CMenuH9Button tabs[TABS];
++	CMenuH9Button done, load, go2url;                       // Full conversions, and Done under all three
++	CMenuH9Button onoff, up, down, remove, back, self;      // of the picked mod
++	CMenuH9Button restart, alloff, removeall;
++	CMenuH9Button link;                                     // Browse, while the game is not linked
++	CMenuH9ModsList list;
++	CMenuH9UninstallAll uninstallAll;
++	CMenuYesNoMessageBox ask;
++	char asked[320], backname[64];
++
++	int shown;
++	int footEnd; // where the bottom row's buttons end
++	int linked;  // _h9lnk as the page was laid out for: -1 the engine has none, 0 no, 1 yes
+ 
+ 	// prompt dialog
+ 	CMenuYesNoMessageBox msgBox;
+@@ -131,6 +211,16 @@ private:
+ 	CMenuModListModel modListModel;
+ };
+ 
++// H9: this engine and this game have mods of their own
++bool UI_H9Mods_Have( void )
++{
++#if defined( __EMSCRIPTEN__ )
++	return false;
++#else
++	return !stricmp( gMenu.m_gameinfo.gamefolder, "ts" ) && EngFuncs::GetCvarString( "_h9mods_wait" )[0];
++#endif
++}
++
+ void CMenuCustomGame::ChangeGame( void *pExtra )
+ {
+ 	char cmd[128];
+@@ -152,11 +242,10 @@ void CMenuCustomGame::UpdateExtras( )
+ 	if( !modListModel.mods.IsValidIndex( i ))
+ 		return;
+ 
+-	load->onReleased.pExtra = modListModel.mods[i].dir;
+-	load->SetGrayed( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) );
++	load.SetGrayed( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) );
+ 
+-	go2url->onReleased.pExtra = modListModel.mods[i].webSite;
+-	go2url->SetGrayed( modListModel.mods[i].webSite[0] == 0 );
++	go2url.onReleased.pExtra = modListModel.mods[i].webSite;
++	go2url.SetGrayed( modListModel.mods[i].webSite[0] == 0 );
+ 
+ 	msgBox.onPositive.pExtra = modListModel.mods[i].dir;
+ }
+@@ -235,6 +324,413 @@ bool CMenuModListModel::Sort(int column, bool ascend)
+ 	return false;
+ }
+ 
++/*
++=================
++H9: Uninstall all
++=================
++*/
++void CMenuH9UninstallAll::Open( const CMenuH9ModsList &list )
++{
++	count = hand = 0;
++	bytes = handbytes = 0;
++	FOR_EACH_VEC( list.mods, i )
++	{
++		const h9mod_t &mod = list.mods[i];
++		if( mod.state == 2 )
++			continue; // it is on its way out
++		( mod.id ? count : hand )++;
++		( mod.id ? bytes : handbytes ) += mod.bytes;
++	}
++	tick.bChecked = false;
++	Show();
++	tick.SetVisibility( hand > 0 );
++}
++
++void CMenuH9UninstallAll::_Init( void )
++{
++	SetPositiveButton( L( "Uninstall" ), PC_OK, 40 );
++	SetNegativeButton( L( "GameUI_Cancel" ), PC_CANCEL, 40 );
++	tick.SetCharSize( QM_SMALLFONT );
++	CMenuYesNoMessageBox::_Init();
++	AddItem( tick );
++}
++
++void CMenuH9UninstallAll::_VidInit( void )
++{
++	char size[32];
++
++	UI_H9Size( handbytes, size, sizeof( size ));
++	snprintf( tickname, sizeof( tickname ), "%s (%d, %s)", L( "Also the mods put in by hand" ), hand, size );
++	tick.SetNameAndStatus( tickname, NULL );
++	tick.SetRect( 96, 156, 24, 24 );
++	CMenuYesNoMessageBox::_VidInit();
++}
++
++void CMenuH9UninstallAll::Draw( void )
++{
++	const int n = count + ( tick.bChecked ? hand : 0 );
++	char size[32];
++
++	UI_H9Size( bytes + ( tick.bChecked ? handbytes : 0 ), size, sizeof( size ));
++	if( n )
++		snprintf( message, sizeof( message ), "%s\n\n%d %s, %s.\n%s", L( "Uninstall all mods?" ), n, n == 1 ? L( "mod" ) : L( "mods" ), size,
++			L( "Their folders are deleted. No copy is kept." ));
++	else snprintf( message, sizeof( message ), "%s\n\n%s", L( "Uninstall all mods?" ), L( "There are none from havoc9.org." ));
++	SetMessage( message );
++	yes.SetGrayed( !n );
++	CMenuYesNoMessageBox::Draw();
++}
++
++/*
++=================
++H9: the page
++=================
++*/
++void CMenuCustomGame::Show( void )
++{
++	CMenuFramework::Show();
++	if( !UI_H9Mods_Have( ))
++	{
++		OpenTab( TAB_FULL );
++		return;
++	}
++	OpenTab( shown );
++	if( shown != TAB_INSTALLED && EngFuncs::GetCvarString( "_h9mods_note" )[0] )
++		OpenTab( TAB_INSTALLED ); // the mods were left out: that comes first
++}
++
++void CMenuCustomGame::OpenTab( int which )
++{
++	const bool have = UI_H9Mods_Have();
++
++	shown = which;
++	for( int i = 0; i < TABS; i++ )
++	{
++		tabs[i].open = i == which;
++		tabs[i].SetVisibility( have );
++	}
++	if( have )
++		SetCursorToItem( tabs[which], false );
++	banner.SetPicture( have ? ART_BANNER_H9 : ART_BANNER );
++
++	modList.SetVisibility( which == TAB_FULL );
++	load.SetVisibility( which == TAB_FULL );
++	go2url.SetVisibility( which == TAB_FULL );
++	if( which == TAB_INSTALLED )
++		Mod( "list", false );
++	else Refresh();
++}
++
++// one h9_mod command, and what it has changed
++void CMenuCustomGame::Mod( const char *what, bool picked )
++{
++	char cmd[160];
++
++	if( !picked )
++		snprintf( cmd, sizeof( cmd ), "h9_mod %s\n", what );
++	else if( list.Picked( ))
++		snprintf( cmd, sizeof( cmd ), "h9_mod %s \"%s\"\n", what, list.Picked()->key );
++	else return;
++	EngFuncs::ClientCmd( true, cmd );
++	list.Load();
++	Refresh();
++}
++
++void CMenuCustomGame::Toggle( void )
++{
++	if( list.Picked( ))
++		Mod( list.Picked()->state == 1 ? "off" : "on" );
++}
++
++void CMenuCustomGame::Self( void )
++{
++	if( list.Picked( ))
++		Mod( list.Picked()->self ? "ask" : "auto" );
++}
++
++void CMenuCustomGame::AskRemove( void )
++{
++	const h9mod_t *mod = list.Picked();
++	char size[32];
++
++	if( !mod || !mod->id || mod->state == 2 )
++		return;
++	UI_H9Size( mod->bytes, size, sizeof( size ));
++	snprintf( asked, sizeof( asked ), "%s\n\n%s\n\n%s %s. %s", L( "Uninstall this mod?" ), mod->name, L( "This frees" ), size,
++		mod->mounted ? L( "It is in use, so it goes when the game is started again." ) : L( "Its folder is deleted. No copy is kept." ));
++	ask.SetMessage( asked );
++	ask.onPositive = VoidCb( &CMenuCustomGame::Remove );
++	ask.Show();
++}
++
++void CMenuCustomGame::Remove( void )
++{
++	char pic[128] = "";
++
++	if( list.Picked( ))
++		Q_strncpy( pic, list.Picked()->preview, sizeof( pic ));
++	Mod( "remove" );
++	// another one with this number may come later in this game
++	if( pic[0] && ( !list.Picked() || strcmp( list.Picked()->preview, pic )))
++		EngFuncs::PIC_Free( pic );
++}
++
++void CMenuCustomGame::RemoveAll( void )
++{
++	Mod( uninstallAll.tick.bChecked ? "removeall local" : "removeall", false );
++}
++
++void CMenuCustomGame::AskRestart( void )
++{
++	if( !CL_IsActive( ))
++	{
++		Restart();
++		return;
++	}
++	ask.SetMessage( L( "GameUI_ForceGameRestart" ));
++	ask.onPositive = VoidCb( &CMenuCustomGame::Restart );
++	ask.Show();
++}
++
++// what stands over the list: why the mods are left out, or which one was taken down
++const char *CMenuCustomGame::Note( void ) const
++{
++	const char *note = EngFuncs::GetCvarString( "_h9mods_note" );
++
++	return note[0] ? note : EngFuncs::GetCvarString( "_h9mods_told" );
++}
++
++int CMenuCustomGame::ListTop( void ) const
++{
++	const char *note = Note();
++
++	// the long ones take two lines on a narrow screen
++	return note[0] && g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, note, 18 * uiStatic.scaleY ) > ( uiStatic.width - 180 ) * uiStatic.scaleX ? 218 : 200;
++}
++
++// where the picked mod's side begins
++int CMenuCustomGame::Details( int &w ) const
++{
++	w = Q_min( 520, ( uiStatic.width - 168 ) * 435 / 1000 );
++	return uiStatic.width - 84 - w;
++}
++
++// which buttons there are, and what they say
++void CMenuCustomGame::Refresh( void )
++{
++	const h9mod_t *mod = list.Picked();
++	const bool in = shown == TAB_INSTALLED, there = in && mod && mod->state != 2;
++	const char *lnk = EngFuncs::GetCvarString( "_h9lnk" );
++
++	linked = lnk[0] ? lnk[0] == '1' : -1;
++	list.SetVisibility( in && list.mods.Count( ));
++	onoff.SetVisibility( there );
++	up.SetVisibility( there );
++	down.SetVisibility( there );
++	remove.SetVisibility( there && mod->id );
++	self.SetVisibility( there && mod->id );
++	back.SetVisibility( there && mod->id && mod->before );
++	restart.SetVisibility( in );
++	alloff.SetVisibility( in );
++	removeall.SetVisibility( in );
++	link.SetVisibility( shown == TAB_BROWSE && !linked );
++
++	if( there )
++	{
++		const int at = mod - &list.mods[0];
++
++		onoff.Set( mod->state ? L( "Turn off" ) : L( "Turn on" ), L( "It counts from the next start of the game" ));
++		up.SetGrayed( at == 0 );
++		down.SetGrayed( at == list.mods.Count() - 1 );
++		self.Set( mod->self ? L( "Updates: by itself" ) : L( "Updates: ask me" ), L( "Whether a new version of this mod is fetched without asking" ));
++		snprintf( backname, sizeof( backname ), "%s %s", L( "Go back to" ), mod->beforelabel[0] ? mod->beforelabel : L( "the one before" ));
++		back.Set( backname, L( "The version you had before this one. It counts from the next start of the game" ));
++	}
++
++	int on = 0, left = 0;
++	FOR_EACH_VEC( list.mods, i )
++	{
++		on += list.mods[i].state == 1;
++		left += list.mods[i].state != 2;
++	}
++	restart.SetGrayed( EngFuncs::GetCvarFloat( "_h9mods_wait" ) < 1 && !EngFuncs::GetCvarString( "_h9mods_note" )[0] );
++	alloff.SetGrayed( !on );
++	removeall.SetGrayed( !left );
++	Place();
++
++	// the item under the keys may be gone now
++	if( ItemAtCursor() && !ItemAtCursor()->IsVisible( ))
++		SetCursorToItem( UI_H9Mods_Have() ? (CMenuBaseItem &)tabs[shown] : (CMenuBaseItem &)done, false );
++}
++
++void CMenuCustomGame::Place( void )
++{
++	const int W = uiStatic.width, top = ListTop();
++	int w, x = 72;
++
++	for( int i = 0; i < TABS; i++ )
++	{
++		tabs[i].Place( x, 128 );
++		x += tabs[i].size.w + 6;
++	}
++
++	const int side = Details( w );
++	list.SetRect( 84, top, side - 18 - 84, 636 - top );
++	list.CalcPosition();
++	list.CalcSizes();
++	list.Scroll( 0 );
++
++	// the picked mod's buttons, in as many rows as they need, the last one at the panel's bottom
++	CMenuH9Button *own[] = { &onoff, &up, &down, &remove, &self, &back };
++	int rows = 1, at = side;
++	for( CMenuH9Button *b : own )
++	{
++		if( !b->IsVisible( ))
++			continue;
++		if( at > side && at + b->Width() > side + w )
++			rows++, at = side;
++		at += b->Width() + 6;
++	}
++	int y = 620 - ( rows - 1 ) * 38;
++	at = side;
++	for( CMenuH9Button *b : own )
++	{
++		if( !b->IsVisible( ))
++			continue;
++		if( at > side && at + b->Width() > side + w )
++			y += 38, at = side;
++		b->Place( at, y );
++		at += b->size.w + 6;
++	}
++
++	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall };
++	x = 72;
++	for( CMenuH9Button *b : foot )
++	{
++		if( !b->IsVisible( ))
++			continue;
++		b->Place( x, 676 );
++		x += b->size.w + 6;
++	}
++	footEnd = x;
++	link.Place(( W - link.Width( )) / 2, 500 );
++}
++
++void CMenuCustomGame::Think( void )
++{
++	const char *lnk = EngFuncs::GetCvarString( "_h9lnk" );
++
++	// the account was linked or unlinked while the page is open
++	if( shown == TAB_BROWSE && linked != ( lnk[0] ? lnk[0] == '1' : -1 ))
++		Refresh();
++	CMenuFramework::Think();
++}
++
++void CMenuCustomGame::DrawPanel( void )
++{
++	const int W = uiStatic.width;
++	char text[256], size[32];
++	int w;
++
++	UI_H9Box( 72, 164, W - 144, 500, H9_PANEL, uiInputFgColor );
++
++	if( shown == TAB_FULL )
++	{
++		if( UI_H9Mods_Have( ))
++			UI_H9Text( 90, 173, W - 180, L( "A full conversion is a game of its own. The game restarts into it, and HAVOC 9 servers are not listed there." ), H9_ORANGE, 18 );
++		snprintf( text, sizeof( text ), "%s %s", gMenu.m_gameinfo.title, L( "is running." ));
++		UI_H9Text( footEnd + 10, 682, W - footEnd - 82, text, uiColorHelp, 20 );
++		return;
++	}
++	if( shown == TAB_BROWSE )
++	{
++		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
++
++		UI_H9Text( x, 300, wide, L( "The list is not open yet." ), uiPromptFocusColor, 34 );
++		UI_H9TextBox( x, 352, wide, 66, L( "Here you will find maps, models, sounds and textures made by players, checked before they appear, with a picture of each." ),
++			uiInputTextColor, 22 );
++		UI_H9TextBox( x, 422, wide, 44, !linked ? L( "When it opens, it needs a game that is linked to your havoc9.org account. You can link it now." ) :
++			L( "Mods you already have are under Installed." ), uiColorHelp, 20 );
++		return;
++	}
++
++	// Installed
++	const char *note = Note();
++	int up = 24, end = 0; // the picture begins beside the line over the list, when that leaves it the room
++	if( note[0] )
++	{
++		UI_H9TextBox( 90, 173, W - 180, 40, note, H9_ORANGE, 18 );
++		up = 0;
++	}
++	else if( list.mods.Count( ))
++		end = UI_H9Text( 90, 173, W - 180, L( "In this order: what is higher wins when two mods hold the same file." ), uiColorHelp, 18 );
++
++	const int waiting = EngFuncs::GetCvarFloat( "_h9mods_wait" );
++	if( waiting > 0 )
++	{
++		snprintf( text, sizeof( text ), waiting == 1 ? L( "%d change waits for the next start of the game." ) : L( "%d changes wait for the next start of the game." ), waiting );
++		const int room = W - footEnd - 82;
++		if( g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, text, 20 * uiStatic.scaleY ) < room * uiStatic.scaleX )
++			UI_H9Text( footEnd + 10, 682, room, text, H9_ORANGE, 20 );
++		else UI_H9TextBox( footEnd + 10, 674, room, 38, text, H9_ORANGE, 18 );
++	}
++
++	if( !list.mods.Count( ))
++	{
++		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
++
++		UI_H9Text( x, 300, wide, L( "You have no mods." ), uiPromptFocusColor, 34 );
++		UI_H9TextBox( x, 352, wide, 110, L( "To put one in by hand, make a folder with its name in ts_mods\\local\\ beside the game, and lay its files out in it as they lie in ts\\: maps, models, sound, sprites. No programs and no configs: the game leaves such a mod out." ),
++			uiInputTextColor, 22 );
++		return;
++	}
++
++	const h9mod_t *mod = list.Picked();
++	const int x = Details( w );
++	if( end > x - 12 )
++		up = 0;
++	const int top = ListTop() - up;
++	int y = onoff.IsVisible() && ( self.IsVisible() || back.IsVisible( )) ? onoff.pos.y : 620;
++	// the picture gets what the words and the buttons leave
++	const int ph = Q_min( w * 9 / 16, y - 14 - 4 * 21 - 34 - top );
++
++	if( !mod )
++		return;
++	UI_H9Picture( x, top, w, ph, mod->pic, mod->state != 1 );
++	if( mod->state != 2 && ( mod->bad[0] || ( mod->state && mod->clash[0] )))
++	{
++		// all of what the row had to cut
++		const char *why = mod->bad[0] ? mod->bad : mod->clash;
++		const int rows = Q_min( 4, 1 + (int)( g_FontMgr->GetTextWideScaled( uiStatic.hSmallFont, why, 18 * uiStatic.scaleY ) / uiStatic.scaleX ) / ( w - 60 ));
++
++		UI_H9Box( x + 1, top + ph - rows * 18 - 13, w - 2, rows * 18 + 12, PackRGBA( 12, 6, 20, 225 ), 0 );
++		UI_H9TextBox( x + 10, top + ph - rows * 18 - 8, w - 20, rows * 18 + 6, why, mod->bad[0] ? H9_RED : H9_ORANGE, 18 );
++	}
++	y = top + ph + 6;
++	UI_H9Text( x, y, w, mod->name, uiPromptFocusColor, 26, true );
++	y += 32;
++
++	UI_H9Size( mod->bytes, size, sizeof( size ));
++	snprintf( text, sizeof( text ), "%s, %d %s", size, mod->files, mod->files == 1 ? L( "file" ) : L( "files" ));
++	const char *lines[][2] = {
++		{ L( "Version" ), mod->label },
++		{ L( "Made by" ), mod->maker },
++		{ L( "On the disk" ), mod->state != 2 ? text : "" },
++		{ L( "In it" ), mod->holds },
++	};
++	for( int i = 0; i < 4; i++ )
++	{
++		if( !lines[i][1][0] )
++			continue;
++		UI_H9Text( x, y, 110, lines[i][0], uiColorHelp, 19 );
++		UI_H9Text( x + 114, y, w - 114, lines[i][1], uiInputTextColor, 19 );
++		y += 21;
++	}
++
++	if( !mod->id )
++		UI_H9TextBox( x, y + 6, w, 44, L( "Put in by hand: to take it away, delete its folder in ts_mods\\local\\ yourself." ), uiColorHelp, 18 );
++}
++
+ /*
+ =================
+ UI_CustomGame_Init
+@@ -243,15 +739,35 @@ UI_CustomGame_Init
+ void CMenuCustomGame::_Init( void )
+ {
+ 	banner.SetPicture( ART_BANNER );
++	banner.szName = L( "Browse Content" );
++	banner.SetRect( 72, 34, 518, 90 ); // over the tabs
+ 
+ 	msgBox.SetMessage( L( "GameUI_ForceGameRestart" ) );
+ 	msgBox.onPositive = MenuCb( &CMenuCustomGame::ChangeGame );
+ 	msgBox.Link( this );
++	ask.Link( this );
++	uninstallAll.Link( this );
++	uninstallAll.onPositive = VoidCb( &CMenuCustomGame::RemoveAll );
+ 
++	AddItem( panel );
+ 	AddItem( banner );
+-	load = AddButton( L( "Activate" ), nullptr, PC_ACTIVATE, VoidCb( &CMenuCustomGame::ShowDialog ) );
+-	go2url = AddButton( L( "Visit web site" ), nullptr, PC_VISIT_WEB_SITE, MenuCb( &CMenuCustomGame::Go2Site ) );
+-	AddButton( L( "Done" ), nullptr, PC_DONE, VoidCb( &CMenuCustomGame::Hide ) );
++
++	tabs[TAB_BROWSE].Set( L( "Browse" ), L( "Mods made by players, on havoc9.org" ));
++	tabs[TAB_INSTALLED].Set( L( "Installed" ), L( "The mods you have: turn them on and off, put them in order, uninstall them" ));
++	tabs[TAB_FULL].Set( L( "Full conversions" ), L( "StringsList_530" ));
++	tabs[TAB_BROWSE].onReleased = VoidCb( &CMenuCustomGame::Tab0 );
++	tabs[TAB_INSTALLED].onReleased = VoidCb( &CMenuCustomGame::Tab1 );
++	tabs[TAB_FULL].onReleased = VoidCb( &CMenuCustomGame::Tab2 );
++	for( int i = 0; i < TABS; i++ )
++	{
++		tabs[i].tab = true;
++		AddItem( tabs[i] );
++	}
++
++	list.onChanged = VoidCb( &CMenuCustomGame::Refresh );
++	list.onToggle = VoidCb( &CMenuCustomGame::Toggle );
++	list.onDelete = VoidCb( &CMenuCustomGame::AskRemove );
++	AddItem( list );
+ 
+ 	modList.onChanged = VoidCb( &CMenuCustomGame::UpdateExtras );
+ 	modList.SetupColumn( 0, L( "GameUI_Type" ), 0.20f );
+@@ -260,10 +776,52 @@ void CMenuCustomGame::_Init( void )
+ 	modList.SetupColumn( 3, L( "Size" ), 0.15f );
+ 	modList.SetModel( &modListModel );
+ 	modList.bAllowSorting = true;
+-	modList.SetRect( 360, 230, -20, 465 );
+-
+ 	AddItem( modList );
+ 
++	onoff.onReleased = VoidCb( &CMenuCustomGame::Toggle );
++	up.Set( L( "Move up" ), L( "A mod that is higher wins when two hold the same file" ));
++	up.onReleased = VoidCb( &CMenuCustomGame::Up );
++	down.Set( L( "Move down" ), L( "A mod that is higher wins when two hold the same file" ));
++	down.onReleased = VoidCb( &CMenuCustomGame::Down );
++	remove.Set( L( "Uninstall" ), L( "Deletes this mod's folder, after asking" ));
++	remove.onReleased = VoidCb( &CMenuCustomGame::AskRemove );
++	remove.warn = true;
++	self.onReleased = VoidCb( &CMenuCustomGame::Self );
++	back.onReleased = VoidCb( &CMenuCustomGame::Back );
++	onoff.Set( L( "Turn off" ), NULL );
++	self.Set( L( "Updates: ask me" ), NULL );
++	back.Set( L( "Go back to" ), NULL );
++	AddItem( onoff );
++	AddItem( up );
++	AddItem( down );
++	AddItem( remove );
++	AddItem( self );
++	AddItem( back );
++
++	link.Set( L( "Link your Account" ), L( "Link this game to your havoc9.org account" ));
++	link.onReleased = UI_H9Link_Open;
++	AddItem( link );
++
++	done.Set( L( "Done" ), NULL, 'd' );
++	done.onReleased = VoidCb( &CMenuCustomGame::Hide );
++	load.Set( L( "Activate" ), NULL, 'a' );
++	load.onReleased = VoidCb( &CMenuCustomGame::ShowDialog );
++	go2url.Set( L( "Visit web site" ), NULL, 'v' );
++	go2url.onReleased = MenuCb( &CMenuCustomGame::Go2Site );
++	restart.Set( L( "Restart now" ), L( "Starts the game again, with the mods as they stand here" ));
++	restart.onReleased = VoidCb( &CMenuCustomGame::AskRestart );
++	alloff.Set( L( "All mods off" ), L( "None is deleted" ));
++	alloff.onReleased = VoidCb( &CMenuCustomGame::AllOff );
++	removeall.Set( L( "Uninstall all" ), L( "Deletes the folders of all mods, after asking" ));
++	removeall.onReleased = VoidCb( &CMenuCustomGame::AskRemoveAll );
++	removeall.warn = true;
++	AddItem( done );
++	AddItem( load );
++	AddItem( go2url );
++	AddItem( restart );
++	AddItem( alloff );
++	AddItem( removeall );
++
+ 	for( int i = 0; i < modListModel.GetRows(); i++ )
+ 	{
+ 		if( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) )
+@@ -276,4 +834,12 @@ void CMenuCustomGame::_Init( void )
+ 	}
+ }
+ 
++void CMenuCustomGame::_VidInit( void )
++{
++	const bool have = UI_H9Mods_Have();
++
++	modList.SetRect( 84, have ? 200 : 176, uiStatic.width - 168, have ? 452 : 476 );
++	Place();
++}
++
+ ADD_MENU( menu_customgame, CMenuCustomGame, UI_CustomGame_Menu )
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 1a99dc1..a6f18b1 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -459,9 +459,14 @@ private:
+ };
+ #endif // !__EMSCRIPTEN__
+ 
++bool UI_H9Mods_Have( void ); // menus/CustomGame.cpp
++
+ class CMenuMain: public CMenuFramework
+ {
+ public:
++#if !defined( __EMSCRIPTEN__ )
++	void H9LinkOpenDialog() { h9linkDialog.Open(); } // H9: Browse Content has the same button
++#endif
+ 	CMenuMain() : CMenuFramework( "CMenuMain" ) { }
+ 
+ 	bool KeyDown( int key ) override;
+@@ -850,7 +855,9 @@ void CMenuMain::_Init( void )
+ 
+ 	saveRestore.iFlags |= QMF_NOTIFY;
+ 
+-	customGame.SetNameAndStatus( L( "GameUI_ChangeGame" ), L( "StringsList_530" ) );
++	if( UI_H9Mods_Have( )) // H9: the same page has the mods now (menus/CustomGame.cpp)
++		customGame.SetNameAndStatus( L( "Browse Content" ), L( "Mods and full conversions" ) );
++	else customGame.SetNameAndStatus( L( "GameUI_ChangeGame" ), L( "StringsList_530" ) );
+ 	customGame.SetPicture( PC_CUSTOM_GAME );
+ 	customGame.iFlags |= QMF_NOTIFY;
+ 	customGame.onReleased = UI_CustomGame_Menu;
+@@ -1132,6 +1139,15 @@ void CMenuMain::Draw()
+ 
+ ADD_MENU( menu_main, CMenuMain, UI_Main_Menu );
+ 
++// H9: the dialog of Link your Account, from another page
++void UI_H9Link_Open( void )
++{
++#if !defined( __EMSCRIPTEN__ )
++	if( EngFuncs::GetCvarString( "_h9lnk" )[0] == '0' )
++		menu_main->H9LinkOpenDialog();
++#endif
++}
++
+ /*
+ =================
+ UI_QuitDialog_f
