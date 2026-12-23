@@ -316,3 +316,29 @@ test("aircraft the AI commander flies: who gets in, when they leave, when they m
   assert.equal(R.StAp_AirLetsOut(1, 10), false);
   assert.equal(R.StAp_AirLetsOut(0, 0), false, "nobody to wait for");
 });
+
+test("dead bots come back where they are needed", () => {
+  const F = R.ST_ASP_FRONT, H = R.ST_ASP_HELP, A = R.ST_ASP_ATTACK, B = R.ST_ASP_BUILD;
+  const all = (e, foes, att, fr) => [0, 1, 2, 3, 4, 5].map((n) => R.StAp_SpawnFor(n, e, foes, att, fr));
+  assert.deepEqual(all(false, 0, false, false), [F, F, F, F, F, F]);
+  assert.deepEqual(all(false, 0, true, true), [A, A, A, A, A, A]);
+  assert.deepEqual(all(false, 3, true, false), [A, H, H, A, H, H], "two of three save the place, the attack goes on");
+  assert.deepEqual(all(false, 6, true, false), [H, H, H, H, H, H], "a big attack: all of them");
+  assert.deepEqual(all(true, 0, true, true), [B, B, B, B, B, B]);
+  assert.deepEqual(all(true, 3, false, true), [F, H, H, F, H, H]);
+});
+
+test("a spawn point is worth more the nearer it is, less under enemy eyes, nothing when they stand at it or it has no supplies", () => {
+  const w = R.StAp_SpawnWorth;
+  assert.ok(w(1000, 0, -1) > w(4000, 0, -1) && w(1000, 1, -1) < w(1000, 0, -1));
+  assert.equal(w(0, 3, -1), -1);
+  assert.equal(w(0, 0, 0), -1);
+  assert.ok(w(3000, 0, 2) < w(9000, 0, 40) && w(3000, 0, 2) > 0, "its last supplies are kept while another will do");
+  assert.ok(w(90000, 2, 1) > 0);
+});
+
+test("a rescue wave: more enemies than its own people there, three who wait, a spawn point near enough", () => {
+  const r = (o = {}) => { const a = { waiting: 3, own: 2, foes: 3, spare: 0, dist: 3000, ...o }; return !!R.StAp_RescueWave(a.waiting, a.own, a.foes, a.spare, a.dist); };
+  assert.equal(r(), true);
+  for (const o of [{ waiting: 2 }, { own: 3 }, { foes: 2, own: 0 }, { spare: -1 }, { dist: 5001 }, { dist: -1 }]) assert.equal(r(o), false, JSON.stringify(o));
+});

@@ -8065,6 +8065,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_walls               1          1: sandbags, barriers, tank traps and scrap
                                       walls where its buildings were attacked
  st_ai_shells              1          1: it marks targets for its artillery
+ st_ai_spawns              1          1: its dead bots come back where they are
+                                      needed, a wave saves a place; 0: at the
+                                      front
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing

@@ -1110,6 +1110,10 @@ native st_ai_bridge(n, Float:at[3], &Float:yaw);
 /** st_aicmdr: 1 when a point lies on one of the ways the side's vehicles take out of its base, or nearer than room to its middle line. */
 native st_ai_on_way(side, const Float:at[3], room);
 
+/** st_aicmdr: the spawn point a dead bot of an AI-led side is wanted at (st_ai_spawns): near a place under attack, the attack's target or, for an
+ * Engineer, a frame that waits. 0: the one nearest the front, and always for a person. st_loadout asks. */
+native st_ai_spawn(id);
+
 /** st_lance: the AI's side fires the Orbital Lance at a point. ST_LANCE_OK, or why not. */
 native st_ai_lance(side, const Float:at[3]);
 

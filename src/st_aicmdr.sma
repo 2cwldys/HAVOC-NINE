@@ -158,6 +158,8 @@ new g_cycle[ST_SIDES + 1];
 // what stands
 new g_zown[ST_SIDES + 1], g_zfree[ST_SIDES + 1];         // zones held, zones nobody holds
 new g_bar[ST_SIDES + 1], g_ref[ST_SIDES + 1], g_fac[ST_SIDES + 1], g_lab[ST_SIDES + 1], g_dep[ST_SIDES + 1];   // finished ones
+// WHERE ITS DEAD BOTS COME BACK (st_ai_spawns): a spawn point for each purpose (ST_ASP_*, 0 none), how far that is from the place under attack (-1 none)
+new g_spn[ST_SIDES + 1][ST_ASP_BUILD + 1], g_spdist[ST_SIDES + 1];
 new g_frn[ST_SIDES + 1], g_fre[ST_SIDES + 1][SA_FRAMES];
 new g_front[ST_SIDES + 1];                    // its zone nearest the enemy's base
 new g_kbld[ST_SIDES + 1];                     // enemy buildings it knows
@@ -309,7 +311,7 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[ST_S
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -331,6 +333,7 @@ public plugin_natives()
 	register_native("st_ai_state", "nat_state");
 	register_native("st_ai_bridge", "nat_bridge");
 	register_native("st_ai_on_way", "nat_on_way");
+	register_native("st_ai_spawn", "nat_spawn");
 }
 
 /// A missing plugin's native answers 0: that part of the plan is left out.
@@ -368,6 +371,7 @@ public plugin_init()
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
+	g_cv_spawns   = register_cvar("st_ai_spawns",       "1");    // 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
 	g_cv_old      = register_cvar("st_ai_oldplan",      "0");    // tests only: this side (3: both) plays the plan of before (no phases, posts or judging)
@@ -1299,6 +1303,7 @@ job(side, what, Float:now)
 			squad_job(side);
 			paid(side, SA_C_SQUAD, pool);
 			pool = st_pool_get(side);
+			spawn_job(side);
 			wave_job(side);
 			paid(side, SA_C_WAVE, pool);
 		}
@@ -3818,6 +3823,57 @@ research_job(side, Float:now)
 
 /* ---- squads ------------------------------------------------------------------------------------------------------------------- */
 
+/// The spawn point for each thing its dead bots can come back for, once a round of its thinking: a few distances, no search.
+spawn_job(side)
+{
+	new list[ST_MAX_SPAWNS], n = 0;
+	g_spdist[side] = -1;
+	for (new w = 0; w <= ST_ASP_BUILD; w++)
+	{
+		g_spn[side][w] = 0;
+	}
+	if (oldplan(side) || get_pcvar_num(g_cv_spawns) < 1 || (n = st_spawn_list(side, list, ST_MAX_SPAWNS)) < 1)
+	{
+		return;
+	}
+	new Float:to[ST_ASP_BUILD + 1][3], bool:is[ST_ASP_BUILD + 1], bests[ST_ASP_BUILD + 1];
+	is[ST_ASP_HELP] = g_tfoes[side] >= 2;
+	to[ST_ASP_HELP] = g_tat[side];
+	is[ST_ASP_ATTACK] = g_op[side] == ST_AIO_GATHER || g_op[side] == ST_AIO_SPLIT || g_op[side] == ST_AIO_GO;
+	to[ST_ASP_ATTACK] = g_oat[side];
+	if (g_frn[side] > 0 && pev_valid(g_fre[side][0]))
+	{
+		is[ST_ASP_BUILD] = true;
+		pev(g_fre[side][0], pev_origin, to[ST_ASP_BUILD]);
+	}
+	for (new i = 0; i < n; i++)
+	{
+		new s, kind, bool:ready, Float:o[3], left = -1, cap;
+		if (!st_spawn_info(list[i], s, kind, ready, o) || s != side)
+		{
+			continue;
+		}
+		if (!st_supply_barracks(list[i], left, cap))
+		{
+			left = -1;
+		}
+		new foes = foes_near(side, o, 900.0);
+		for (new w = ST_ASP_HELP; w <= ST_ASP_BUILD; w++)
+		{
+			new d = floatround(flat(o, to[w])), v = is[w] ? StAp_SpawnWorth(d, foes, left) : -1;
+			if (v >= 0 && (!g_spn[side][w] || v > bests[w]))
+			{
+				g_spn[side][w] = list[i];
+				bests[w] = v;
+				if (w == ST_ASP_HELP)
+				{
+					g_spdist[side] = d;
+				}
+			}
+		}
+	}
+}
+
 /// The commander's respawn wave (.forcewave, st_forcewave), when half the side lies dead and it is needed now.
 wave_job(side)
 {
@@ -3835,7 +3891,8 @@ wave_job(side)
 	}
 	new spare = purse(side, 700) - cost;
 	if ((StAi_ForceWave(waiting, living, spare, g_danger[side], g_op[side] == ST_AIO_GO) || (!oldplan(side) && StAp_IdleWave(waiting, spare, g_op[side] == ST_AIO_GO))
-		|| (g_push[side] && StAp_PushWave(waiting, living, spare))) && st_force_wave(side))
+		|| (g_push[side] && StAp_PushWave(waiting, living, spare))
+		|| (g_spdist[side] >= 0 && StAp_RescueWave(waiting, units_near(side, g_tat[side], 1500.0), g_tfoes[side], spare, g_spdist[side]))) && st_force_wave(side))
 	{
 		ailog(side, "calls a respawn wave (%d waited, %d alive, danger %d, pool %d)", waiting, living, g_danger[side], st_pool_get(side));
 	}
@@ -8306,4 +8363,22 @@ public nat_on_way(plugin, params)
 		}
 	}
 	return 0;
+}
+
+/// st_ai_spawn(id): the spawn point a dead bot of an AI-led side is wanted at, 0 the front's. A person is never asked for.
+public nat_spawn(plugin, params)
+{
+	new id = get_param(1);
+	if (id < 1 || id > g_maxplayers || !is_user_bot(id))
+	{
+		return 0;
+	}
+	new side = st_side(id);
+	if (!St_IsSide(side) || !st_ai_commander(side))
+	{
+		return 0;
+	}
+	new what = StAp_SpawnFor(id, tsm_class_of(id) == tsm_class_of_perk(TSM_PERK_ENGINEER), g_spn[side][ST_ASP_HELP] ? g_tfoes[side] : 0, g_spn[side][ST_ASP_ATTACK] != 0,
+		g_spn[side][ST_ASP_BUILD] != 0);
+	return g_spn[side][what];
 }

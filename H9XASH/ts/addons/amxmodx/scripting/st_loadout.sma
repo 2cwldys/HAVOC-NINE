@@ -162,7 +162,7 @@ new g_cc_was = -1;                        // tsm_classchange as it was before th
 
 /* ---- natives and the filter ---------------------------------------------------------------------------- */
 
-new bool:g_have_supply = true;
+new bool:g_have_supply = true, bool:g_have_aispawn = true;
 
 /// Respawns are paid with supplies (st_supply is on): a refusal is for want of them, not of credits.
 bool:supply_on(h)
@@ -209,6 +209,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_supply_", 10))
 	{
 		g_have_supply = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_ai_spawn"))
+	{
+		g_have_aispawn = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_medpack_", 11))
@@ -1684,6 +1689,14 @@ keep_spawn(id, side)
 			{
 				g_last_pick[id] = 0;
 			}
+		}
+	}
+	else if (is_user_bot(id) && g_have_aispawn)
+	{
+		new wanted = st_ai_spawn(id);   // its AI commander's: where he is needed. A person's pick is never touched
+		if (wanted && spawn_usable(wanted, side))
+		{
+			want = wanted;
 		}
 	}
 	if (want != st_spawn_choice(id))

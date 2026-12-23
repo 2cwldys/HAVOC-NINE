@@ -342,6 +342,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    WHERE ITS DEAD BOTS COME BACK (st_ai_spawns 1; compiled and its rules tested, not tried in a game): two of three at the spawn point nearest a
+    place of its own under attack (all of them from six enemies on), the others nearest the target of the attack under way, an Engineer nearest a
+    frame that waits for builders; with none of these at the front, as before. Never at a spawn point with three enemies at it, and not on a
+    barracks' last two supplies while another will do. A RESCUE WAVE: when more enemies than its own people stand at a place of its, three or
+    more wait and a spawn point is within 5000 of it, it calls the forced wave (11.3b) for it, never below the reserve. A person's own pick of
+    spawn point and class is never touched. It is worked out once in a round of its thinking, from distances alone.
     WALLS WHERE ATTACKS CAME (st_ai_walls 1; compiled and its rules tested, not tried in a game): when a building of its is hit it notes the place
     and the way they came. Once they are gone and it has 700 credits over the reserve it puts a piece every few seconds across that way, 380 to
     830 before the building, never on its own vehicles' ways: four after the first attack, two more for each other one, eight at the most, thirty
@@ -3706,6 +3712,8 @@ countdown.
   st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
                                       round known nests; 0: as before
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
+  st_ai_spawns                 1      its dead bots come back where they are needed (3.8); 0: at the not run
+                                      front
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live

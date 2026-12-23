@@ -640,6 +640,45 @@ stock StAp_PushWorth(bool:barracks, bool:chained, dist)
 	return s;
 }
 
+/* ---- where its dead bots come back (3.8, st_ai_spawns) ------------------------------------------------------------------------------------- */
+
+#define ST_ASP_FRONT    0     // the open spawn point nearest the front, st_loadout's for everybody
+#define ST_ASP_HELP     1     // the one nearest a place of its own that is under attack
+#define ST_ASP_ATTACK   2     // nearest the target of the attack under way
+#define ST_ASP_BUILD    3     // an Engineer: nearest a frame that waits for builders
+
+/// How good a spawn point is for a place, -1 not at all. dist: to the place; foes: enemies seen at the spawn point; left: its supplies, -1 no limit.
+stock StAp_SpawnWorth(dist, foes, left)
+{
+	if (foes >= 3 || left == 0)
+	{
+		return -1;      // they would be shot as they appear
+	}
+	new s = 40000 - StAp_Min(dist, 36000) - foes * 1500;
+	return left > 0 && left < 3 ? (s) / 2 : s;
+}
+
+/// What a dead bot comes back for. n: a number of his own, to share them out; foes: enemies at the place under attack; attacking: its attack is under
+/// way; frames: a frame waits.
+stock StAp_SpawnFor(n, bool:engineer, foes, bool:attacking, bool:frames)
+{
+	if (engineer && frames && foes < 3)
+	{
+		return ST_ASP_BUILD;
+	}
+	if (foes >= 2 && (n % 3 || foes >= 6))
+	{
+		return ST_ASP_HELP;
+	}
+	return attacking ? ST_ASP_ATTACK : ST_ASP_FRONT;
+}
+
+/// A respawn wave to save a place: more enemies there than its own people, enough who wait, credits for it and a spawn point near enough to matter.
+stock bool:StAp_RescueWave(waiting, own, foes, spare, dist)
+{
+	return spare >= 0 && waiting >= 3 && foes >= 3 && foes > own && dist >= 0 && dist <= 5000;
+}
+
 /* ---- the artillery's fire plan (3.8, st_ai_shells) ---------------------------------------------------------------------------------------- */
 
 #define ST_SH_BUILDING  1
