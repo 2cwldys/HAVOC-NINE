@@ -73,6 +73,16 @@ bool s_bOverviewTried;  // looked for on this map
 
 float Value(cvar_t* c, float dflt) { return c ? c->value : dflt; }
 
+// The sides' colours of every Strategy window: the server's where it gave one (LOOK), else the usual ones.
+void ApplySideColours()
+{
+	cmdui::SideColours& c = cmdui::SideCols();
+	c.Reset();
+	for (int s = 1; s <= MAX_SIDES; s++)
+		if (s_m.look[s].have && s_m.look[s].colour)
+			c.Set(s, {s_m.look[s].rgb[0], s_m.look[s].rgb[1], s_m.look[s].rgb[2]});
+}
+
 // A new map or server: what was held goes, and the sprites are asked for again.
 void CheckLevel()
 {
@@ -84,6 +94,7 @@ void CheckLevel()
 	snprintf(s_level, sizeof(s_level), "%s", level);
 	s_bStMap = StrategyMap(level);
 	Clear(s_m);
+	ApplySideColours();
 	s_iMarkerSpr = s_iGlowSpr = 0;
 	memset(s_floor, 0, sizeof(s_floor));
 	s_flSprTry = 0;
@@ -164,11 +175,12 @@ int MsgRadar(const char* pszName, int iSize, void* pbuf)
 	if (H9FullMap_SupplyMsg(pbuf, iSize)) // st_supply's own ops come on the same message (h9_supply_calc.h)
 		return 1;
 	Apply(s_m, pbuf, iSize, gEngfuncs.GetClientTime());
+	ApplySideColours();
 	return 1;
 }
 
 // _h9st is what the server reads: 1 while this game draws any of the Strategy screen (the radar, the markers or the team chat window),
-// and a 2 after it: this game knows the units UNIT_MUTANT and UNIT_FOEAI.
+// a 2 after it: this game knows the units UNIT_MUTANT and UNIT_FOEAI, and a 3 after that: it reads LOOK.
 void SyncUserinfo()
 {
 	if (!s_cvInfo)
@@ -176,7 +188,7 @@ void SyncUserinfo()
 	if (!s_cvChat)
 		s_cvChat = gEngfuncs.pfnGetCvarPointer("cl_h9_teamchat");
 	const bool any = Value(s_cvRadar, 1) != 0.0f || Value(s_cvMarkers, 1) != 0.0f || Value(s_cvChat, 1) != 0.0f;
-	const char* want = any ? "12" : "0";
+	const char* want = any ? "123" : "0";
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set(INFOKEY, want);
 }
@@ -672,7 +684,7 @@ void H9Strategy_Init()
 	s_cvSize = CVAR_CREATE("cl_h9_st_radar_size", "22", FCVAR_ARCHIVE);
 	s_cvRotate = CVAR_CREATE("cl_h9_st_radar_rotate", "1", FCVAR_ARCHIVE);
 	s_cvMarkers = CVAR_CREATE("cl_h9_st_markers", "1", FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE(INFOKEY, "12", 0);
+	s_cvInfo = CVAR_CREATE(INFOKEY, "123", 0);
 	gEngfuncs.pfnAddCommand("h9_st_radar_zoom", CmdZoom);
 	gEngfuncs.pfnHookUserMsg("H9StRadar", MsgRadar);
 	s_Hud.Init();

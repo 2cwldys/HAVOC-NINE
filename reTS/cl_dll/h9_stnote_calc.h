@@ -590,13 +590,14 @@ const int SIDE_AI = 255;
 struct Sides
 {
 	bool have = false;
-	int commander[3] = {0, 0, 0}; // each side's commander's slot, 0 none, SIDE_AI the server's own
-	int zones[3] = {0, 0, 0};
+	int commander[5] = {}; // each side's commander's slot, 0 none, SIDE_AI the server's own
+	int zones[5] = {};
 	int gap = -1;                 // how many more than the other a side may have (tsm_balance_gap); -1 no such rule
 	bool running = false;         // the match is on: a pick is a late join
 };
 
-// byte commander 1, byte commander 2 (255 the AI commander), byte zones 1, byte zones 2, byte gap (255 no rule), byte flags (1 the match is on)
+// byte commander 1, byte commander 2 (255 the AI commander), byte zones 1, byte zones 2, byte gap (255 no rule), byte flags (1 the match is on);
+// where more than two play, after them: byte sides (3 or 4), byte commander 3, byte commander 4, byte zones 3, byte zones 4
 inline bool ParseSides(const void* buf, int size, Sides& o)
 {
 	if (!buf || size <= 0 || size > MSG_MAX)
@@ -614,6 +615,15 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 	auto slot = [](int c) { return c <= 128 || c == SIDE_AI; };
 	if (!r.ok || !slot(s.commander[1]) || !slot(s.commander[2]))
 		return false;
+	if (r.i < r.n && r.Byte() >= 3)
+	{
+		s.commander[3] = r.Byte();
+		s.commander[4] = r.Byte();
+		s.zones[3] = r.Byte();
+		s.zones[4] = r.Byte();
+		if (!r.ok || !slot(s.commander[3]) || !slot(s.commander[4]))
+			return false;
+	}
 	s.gap = gap == 255 ? -1 : gap;
 	s.running = (flags & 1) != 0;
 	s.have = true;

@@ -47,19 +47,41 @@ constexpr Rgb WARN = {255, 200, 87};
 constexpr Rgb BAD = {255, 92, 122};
 constexpr Rgb SIDE1 = {76, 155, 255};  // the first side (the name comes from the server: tsm_team1_name_h9)
 constexpr Rgb SIDE2 = {255, 64, 87};  // the second side
+constexpr Rgb SIDE3 = {240, 216, 36}; // the third and the fourth, where a server plays more than two
+constexpr Rgb SIDE4 = {112, 200, 58};
 constexpr Rgb NEUTRAL = {175, 166, 184};
 constexpr Rgb WHITE = {255, 255, 255};
 constexpr Rgb BLACK = {0, 0, 0};
 constexpr int PANEL_A = 228; // the slab over the world
 constexpr int DIM_A = 96;    // the world behind a modal window
 
-inline Rgb SideCol(int side)
-{
-	return side == 1 ? SIDE1 : (side == 2 ? SIDE2 : NEUTRAL);
-}
 inline Rgb Mix(Rgb a, Rgb b, float t)
 {
 	return {(uint8_t)(a.r + (b.r - a.r) * t + 0.5f), (uint8_t)(a.g + (b.g - a.g) * t + 0.5f), (uint8_t)(a.b + (b.b - a.b) * t + 0.5f)};
+}
+// The sides' colours, the one place every window takes them from: these, until the server gives a side its own (H9StRadar LOOK).
+struct SideColours
+{
+	Rgb c[5];
+	SideColours() { Reset(); }
+	void Reset() { c[0] = NEUTRAL, c[1] = SIDE1, c[2] = SIDE2, c[3] = SIDE3, c[4] = SIDE4; }
+	// one too dark to read on the slabs is lifted
+	void Set(int side, Rgb v)
+	{
+		if (side < 1 || side > 4)
+			return;
+		const float lum = v.r * 0.3f + v.g * 0.59f + v.b * 0.11f;
+		c[side] = lum < 80.0f ? Mix(v, WHITE, (80.0f - lum) / (255.0f - lum)) : v;
+	}
+};
+inline SideColours& SideCols()
+{
+	static SideColours s;
+	return s;
+}
+inline Rgb SideCol(int side)
+{
+	return SideCols().c[side >= 1 && side <= 4 ? side : 0];
 }
 
 // The faces. Their files: resource/fonts/h9ui/<File> in the game folder.

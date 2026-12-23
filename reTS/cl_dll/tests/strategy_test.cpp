@@ -367,6 +367,32 @@ static void CheckFeed()
 	CHECK(!strcmp(SideName(m, 1), "Middle Sea Republic") && !strcmp(SideTag(m, 1), "MSR"));
 	CHECK(!strcmp(SideName(m, 2), "Reds") && !strcmp(SideTag(m, 2), "Reds"));
 
+	// how a side looks (LOOK), and four names: two sides until told, a file name that is not a plain one is none, a short message changes nothing
+	auto text = [](Msg& o, const char* s) {
+		o.Byte((int)strlen(s));
+		for (; *s; s++)
+			o.Byte(*s);
+	};
+	CHECK(m.sides == 2 && !m.look[1].have && !strcmp(SideName(m, 4), "Side 4") && !strcmp(SideName(m, 5), ""));
+	Msg look;
+	look.Byte(OP_LOOK).Byte(3).Byte(4).Byte(1).Byte(10).Byte(20).Byte(255);
+	text(look, "a_model-1"), text(look, "ring"), text(look, "../x");
+	CHECK(look.To(m) && m.sides == 4 && m.look[3].have && m.look[3].colour && m.look[3].rgb[0] == 10 && m.look[3].rgb[2] == 255);
+	CHECK(!strcmp(m.look[3].model, "a_model-1") && !strcmp(m.look[3].emblem, "ring") && !m.look[3].picture[0] && !m.look[4].have);
+	Msg torn;
+	torn.Byte(OP_LOOK).Byte(3).Byte(2).Byte(0).Byte(0).Byte(0).Byte(0).Byte(9).Byte('x');
+	CHECK(!torn.To(m) && m.sides == 4 && !strcmp(m.look[3].model, "a_model-1"));
+	Msg wide;
+	wide.Byte(OP_LOOK).Byte(1).Byte(9).Byte(0).Byte(0).Byte(0).Byte(0);
+	text(wide, "a_name_of_forty_letters_which_is_too_long"), text(wide, ""), text(wide, "own");
+	CHECK(wide.To(m) && m.sides == 2 && m.look[1].have && !m.look[1].colour && !m.look[1].model[0] && !strcmp(m.look[1].picture, "own"));
+	Msg four;
+	four.Byte(OP_NAMES).Byte(4);
+	const char* const w4[8] = {"One", "ONE", "Two", "TWO", "The Third", "TRD", "The Fourth", "FTH"};
+	for (const char* s : w4)
+		text(four, s);
+	CHECK(four.To(m) && !strcmp(SideName(m, 3), "The Third") && !strcmp(SideTag(m, 4), "FTH") && !strcmp(SideName(m, 1), "One"));
+
 	// an unknown op, an empty and a too large message are refused
 	Msg odd;
 	odd.Byte(99);

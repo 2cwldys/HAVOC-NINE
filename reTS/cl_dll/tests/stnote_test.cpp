@@ -450,6 +450,10 @@ static void TestSides()
 	const unsigned char bad[] = {OP_SIDES, 129, 0, 3, 4, 1, 1};
 	CHECK(!ParseSides(bad, sizeof(bad), s) && s.commander[2] == 5); // a slot no game has: the last one stays
 	CHECK(!ParseSides(b, sizeof(b) - 1, s));
+	const unsigned char four[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1}; // the two more sides' own, after the rest
+	CHECK(ParseSides(four, sizeof(four), s) && s.commander[1] == 7 && s.commander[3] == SIDE_AI && s.commander[4] == 9 && s.zones[3] == 2 && s.zones[4] == 1);
+	CHECK(!ParseSides(four, sizeof(four) - 1, s) && s.commander[4] == 9);
+	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0);
 }
 
 static void TestStatusAndLive()

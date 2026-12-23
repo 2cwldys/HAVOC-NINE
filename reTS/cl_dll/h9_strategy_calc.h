@@ -25,7 +25,13 @@
 //               of the last one when its last part comes; a lost part leaves the last set up.
 //   8 MARKS     byte n, n x { byte id, byte kind (MARK_*), short x, short y, short z }   the commander's marks and the player's own order
 //               (a kind this client does not know is read as a move mark)
-//   9 NAMES     byte n (2), n x { byte len, name bytes, byte len, tag bytes }  what side 1 and 2 are called (tsm_teamN_name_h9, tsm_teamN_tag_h9)
+//   9 NAMES     byte n (2), n x { byte len, name bytes, byte len, tag bytes }  what side 1 and 2 are called (tsm_teamN_name_h9, tsm_teamN_tag_h9);
+//               n 3 or 4 where more sides play
+//  15 LOOK      byte side (1-4), byte sides in play (2-4), byte flags (1 a colour is given), byte red, byte green, byte blue,
+//               byte len, model bytes, byte len, emblem bytes, byte len, picture bytes   how a side looks on the team select window: its
+//               soldiers' model (a folder of models/player), its emblem (gfx/vgui/h9_sides/emblem_<name>.tga) and its own soldier picture
+//               (gfx/vgui/h9_sides/<name>.tga), "" for none. One a side, after HELLO and NAMES and on a change; only to a game that says
+//               _h9st 123.
 //
 // The client is untrusted with nothing: counts, indexes and sizes are its own limits whatever a message says, and a message that ends early
 // is read as far as it goes.
@@ -57,6 +63,7 @@ enum
 	OP_MARKS,
 	OP_NAMES,
 	OP_MAST, // short: how far a Radar Mast sees, units (0 none)
+	OP_LOOK = 15,
 	OP_COND = 14, // byte n, n x { short handle, byte percent built or of its health, byte state COND_* }: the side's own (11 to 13: h9_supply_calc.h)
 };
 enum
@@ -198,6 +205,16 @@ struct Mark
 	float x, y, z;
 };
 
+// How a side looks (LOOK).
+struct SideLook
+{
+	bool have, colour;
+	unsigned char rgb[3];
+	char model[32], emblem[24], picture[32]; // file names: letters, digits, _ and - only, else ""
+};
+
+const int MAX_SIDES = 4;
+
 struct Model
 {
 	bool on;       // the server said the mode is Strategy (HELLO flag 1)
@@ -217,8 +234,10 @@ struct Model
 	bool building; // a set has begun and not ended
 	Mark marks[MAX_MARKS];
 	int nMarks;
-	char sideName[3][32]; // what the sides are called (NAMES), "" until told
-	char sideTag[3][8];   // and their short forms
+	char sideName[MAX_SIDES + 1][32]; // what the sides are called (NAMES), "" until told
+	char sideTag[MAX_SIDES + 1][8];   // and their short forms
+	SideLook look[MAX_SIDES + 1];
+	int sides; // how many play: 2 until LOOK says more
 	int msgs, bad; // read whole, and refused or cut short
 };
 
@@ -226,18 +245,19 @@ inline void Clear(Model& m)
 {
 	memset(&m, 0, sizeof(m));
 	m.hold = 5;
+	m.sides = 2;
 }
 
-// A side's name as the server's cvars have it (tsm_team1_name_h9...): "Side 1" / "Side 2" until told, "" for no side.
+// A side's name as the server's cvars have it (tsm_team1_name_h9...): "Side 1", "Side 2"... until told, "" for no side.
 inline const char* SideName(const Model& m, int side)
 {
-	static const char* const fallback[3] = {"", "Side 1", "Side 2"};
-	return side >= 1 && side <= 2 ? (m.sideName[side][0] ? m.sideName[side] : fallback[side]) : "";
+	static const char* const fallback[MAX_SIDES + 1] = {"", "Side 1", "Side 2", "Side 3", "Side 4"};
+	return side >= 1 && side <= MAX_SIDES ? (m.sideName[side][0] ? m.sideName[side] : fallback[side]) : "";
 }
 // and its short tag, the name when there is none
 inline const char* SideTag(const Model& m, int side)
 {
-	return side >= 1 && side <= 2 && m.sideTag[side][0] ? m.sideTag[side] : SideName(m, side);
+	return side >= 1 && side <= MAX_SIDES && m.sideTag[side][0] ? m.sideTag[side] : SideName(m, side);
 }
 
 inline bool Radar(const Model& m) { return m.on && (m.flags & FLAG_RADAR) != 0; }
@@ -473,7 +493,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 	case OP_NAMES:
 	{
 		const int n = r.Byte();
-		for (int s = 1; s <= n && s <= 2 && !r.bad; s++)
+		for (int s = 1; s <= n && s <= MAX_SIDES && !r.bad; s++)
 		{
 			char* const out[2] = {m.sideName[s], m.sideTag[s]};
 			const int cap[2] = {(int)sizeof(m.sideName[s]), (int)sizeof(m.sideTag[s])};
@@ -490,6 +510,36 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 				out[f][put] = 0;
 			}
 		}
+		break;
+	}
+	case OP_LOOK:
+	{
+		const int side = r.Byte(), sides = r.Byte(), flags = r.Byte();
+		SideLook k = {};
+		for (unsigned char& c : k.rgb)
+			c = (unsigned char)r.Byte();
+		char* const out[3] = {k.model, k.emblem, k.picture};
+		const int cap[3] = {(int)sizeof(k.model), (int)sizeof(k.emblem), (int)sizeof(k.picture)};
+		for (int f = 0; f < 3 && !r.bad; f++)
+		{
+			const int len = r.Byte();
+			bool good = len < cap[f];
+			for (int i = 0; i < len && !r.bad; i++)
+			{
+				const int c = r.Byte();
+				good = good && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-');
+				if (good)
+					out[f][i] = (char)c;
+			}
+			if (!good)
+				memset(out[f], 0, cap[f]); // it names a file: a name that is not a plain one is none
+		}
+		if (r.bad || side < 1 || side > MAX_SIDES)
+			break;
+		k.have = true;
+		k.colour = (flags & 1) != 0;
+		m.look[side] = k;
+		m.sides = sides >= 2 && sides <= MAX_SIDES ? sides : 2;
 		break;
 	}
 	case OP_MAST:
