@@ -34,7 +34,7 @@
 
   One run writes two packages, each in its own ZIP, from the same scrubbed stage:
     - dist\H9XASH.zip for Windows players: every file of H9XASH except the Linux-only ones
-      (h9xash.sh, h9_userid.sh, README_LINUX.txt, *.so);
+      (h9xash.sh, h9_userid.sh, clear_mods.sh, README_LINUX.txt, *.so);
     - dist\H9XASH-linux.zip for Linux players, with one H9XASH\ folder in it. Python's zipfile
       (through the py launcher) writes it as a Unix ZIP: the .sh files and every ELF binary at
       mode 0755, the .sh files with LF line ends, which unzip and Linux archive managers give
@@ -47,7 +47,7 @@
   build brings its own); the read-back refuses a Windows file in it. A build with only xashds
   (the dedicated server) also gives dist\H9XASH-linux-server.zip the same way, and the players'
   Linux ZIP stays the Wine/Proton package. With no native build the Linux ZIP is that Wine/Proton
-  package: the Windows game plus h9xash.sh, h9_userid.sh and README_LINUX.txt (from xash3d-h9-
+  package: the Windows game plus h9xash.sh, h9_userid.sh, clear_mods.sh and README_LINUX.txt (from xash3d-h9-
   patches\overlay when H9XASH has none yet), run under Wine or Proton; the run warns about it.
   Without Python 3 the Wine package keeps no file modes (its players start it with "bash
   h9xash.sh") and a native package is not made. Left out of every package: a Wine prefix kept
@@ -264,6 +264,7 @@ $Replacements = @(
 # Files that must reach the ZIP whenever H9XASH has them.
 $Essentials = @('HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll', 'filesystem_stdio.dll',
     'h9xash.bat', 'h9_userid.ps1', 'h9_networking.ps1', 'h9_cacerts.ps1', 'h9_vcruntime.ps1', 'redist\vc14-x86\msvcp140.dll', 'redist\vc14-x86\vcruntime140.dll', 'enter_userid.cmd',
+    'clear_mods.bat', 'h9_clear_mods.ps1',
     'ts\liblist.gam', 'ts\gameinfo.txt', 'ts\delta.lst', 'ts\dlls\mp.dll', 'ts\cl_dlls\client.dll',
     'ts\autoexec.cfg', 'ts\userconfig.cfg', 'ts\addons\metamod\plugins.ini',
     'ts\addons\amxmodx\configs\plugins.ini', 'ts\addons\amxmodx\configs\amxx.cfg')
@@ -271,7 +272,7 @@ $Essentials = @('HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll',
 $CertList = 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'
 $CertClean = 'ts\addons\amxmodx\data\cacert_mozilla.pem'
 # The Linux launcher, its id tool and their README (README_LINUX.txt), in H9XASH from the overlay.
-$LinuxFiles = @('h9xash.sh', 'h9_userid.sh', 'README_LINUX.txt')
+$LinuxFiles = @('h9xash.sh', 'h9_userid.sh', 'clear_mods.sh', 'README_LINUX.txt')
 $Essentials += $LinuxFiles
 
 # What only Windows runs and what only Linux runs, by path under H9XASH. The Windows ZIP leaves out the
@@ -808,7 +809,7 @@ $linuxOk = $false
 $PyVersion = $null
 if (-not $NoLinux) {
     Say ''
-    Say '2b. Linux files (h9xash.sh, h9_userid.sh, README_LINUX.txt)'
+    Say '2b. Linux files (h9xash.sh, h9_userid.sh, clear_mods.sh, README_LINUX.txt)'
     $overlay = Join-Path $Root 'xash3d-h9-patches\overlay'
     $linuxOk = $true
     foreach ($lf in $LinuxFiles) {

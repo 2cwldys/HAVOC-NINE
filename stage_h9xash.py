@@ -5,7 +5,7 @@
 # Python 3.8 or newer; standard library only. stage-h9xash.ps1's header comment describes what
 # goes in and what stays out; this file follows it rule for rule, in the same order, with the same
 # report and the same stop conditions. One run writes:
-#   dist/H9XASH.zip                Windows files (leaves out h9xash.sh, h9_userid.sh,
+#   dist/H9XASH.zip                Windows files (leaves out h9xash.sh, h9_userid.sh, clear_mods.sh,
 #                                  README_LINUX.txt and every *.so)
 #   dist/H9XASH-linux.zip          the native Linux build laid over the game data when the folder
 #                                  H9XASH-linux (or --linux-native) holds an xash3d client;
@@ -151,12 +151,13 @@ CERT_CLEAN = 'ts/addons/amxmodx/data/cacert_mozilla.pem'
 RX_CERT = re.compile(r'-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----', re.DOTALL)
 
 # The Linux launcher, its id tool and their README, in H9XASH from the overlay.
-LINUX_FILES = ['h9xash.sh', 'h9_userid.sh', 'README_LINUX.txt']
+LINUX_FILES = ['h9xash.sh', 'h9_userid.sh', 'clear_mods.sh', 'README_LINUX.txt']
 
 # Files that must reach the ZIP whenever H9XASH has them.
 ESSENTIALS = [slash(e) for e in (
     'HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll', 'filesystem_stdio.dll',
     'h9xash.bat', 'h9_userid.ps1', 'h9_networking.ps1', 'h9_cacerts.ps1', 'h9_vcruntime.ps1', 'redist\\vc14-x86\\msvcp140.dll', 'redist\\vc14-x86\\vcruntime140.dll', 'enter_userid.cmd',
+    'clear_mods.bat', 'h9_clear_mods.ps1',
     'ts\\liblist.gam', 'ts\\gameinfo.txt', 'ts\\delta.lst', 'ts\\dlls\\mp.dll', 'ts\\cl_dlls\\client.dll',
     'ts\\autoexec.cfg', 'ts\\userconfig.cfg', 'ts\\addons\\metamod\\plugins.ini',
     'ts\\addons\\amxmodx\\configs\\plugins.ini', 'ts\\addons\\amxmodx\\configs\\amxx.cfg')] + LINUX_FILES
@@ -1137,7 +1138,7 @@ def stage_main(a):
     linux_ok = False
     if not a.no_linux:
         say('')
-        say('2b. Linux files (h9xash.sh, h9_userid.sh, README_LINUX.txt)')
+        say('2b. Linux files (h9xash.sh, h9_userid.sh, clear_mods.sh, README_LINUX.txt)')
         overlay = os.path.join(root, 'xash3d-h9-patches', 'overlay')
         linux_ok = True
         for lf in LINUX_FILES:

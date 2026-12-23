@@ -126,8 +126,11 @@ def make_base(T):
     w(S, "xash.dll.patch", "note\r\n")
     w(S, "h9xash.bat", "@echo off\r\n")
     w(S, "h9_userid.ps1", "Write-Host 1\r\n")
+    w(S, "clear_mods.bat", "@echo off\r\n")
+    w(S, "h9_clear_mods.ps1", "Write-Host 2\r\n")
     w(S, "h9xash.sh", "#!/bin/bash\r\necho wine\r\n")
     w(S, "h9_userid.sh", "#!/bin/bash\r\necho id\r\n")
+    w(S, "clear_mods.sh", "#!/bin/bash\r\necho clear\r\n")
     w(S, "README_LINUX.txt", "wine readme\r\n")
     w(S, "webview2/h9webview_extra.dll", MZ)
     w(S, "webview2/readme.txt", "x\r\n")
@@ -270,13 +273,14 @@ def add_stock(T):
     w(T, "xash3d-h9-patches/overlay/terms_seen.ini", "; stock\r\n\r\nterms_seen = 0\r\n")
     w(T, "xash3d-h9-patches/overlay/h9xash.sh", "#!/bin/bash\r\necho overlay\r\n")
     w(T, "xash3d-h9-patches/overlay/h9_userid.sh", "#!/bin/bash\r\necho id\r\n")
+    w(T, "xash3d-h9-patches/overlay/clear_mods.sh", "#!/bin/bash\r\necho clear\r\n")
     w(T, "xash3d-h9-patches/overlay/README_LINUX.txt", "overlay readme\r\n")
     # H9XASH has no h9_userid.sh yet: it comes from the overlay; h9xash.sh differs from the overlay's
     os.remove(os.path.join(T, "H9XASH", "h9_userid.sh"))
 
 
 def remove_launchers(T):
-    for lf in ("h9xash.sh", "h9_userid.sh", "README_LINUX.txt"):
+    for lf in ("h9xash.sh", "h9_userid.sh", "clear_mods.sh", "README_LINUX.txt"):
         os.remove(os.path.join(T, "H9XASH", lf))
 
 
@@ -623,13 +627,14 @@ def rules_windows_zip(label, path):
     check(all(n.startswith("H9XASH/") for n in names), label + ": everything under H9XASH/")
     check(not any("\\" in n for n in names), label + ": forward slashes only")
     leaves = [n.rsplit("/", 1)[-1].lower() for n in names if not n.endswith("/")]
-    linux = [l for l in leaves if l in ("h9xash.sh", "h9_userid.sh", "readme_linux.txt") or re.search(r"\.so(\.\d+)*(\.patch)?$", l)]
+    linux = [l for l in leaves if l in ("h9xash.sh", "h9_userid.sh", "clear_mods.sh", "readme_linux.txt") or re.search(r"\.so(\.\d+)*(\.patch)?$", l)]
     check(not linux, label + ": no Linux-only file", "\n".join(linux))
     check("H9XASH/ts/addons/amxmodx/data/vault/" in names and "H9XASH/ts/addons/amxmodx/logs/" in names,
           label + ": entries for the empty vault and logs folders")
     database_rules(label, names)
     check("H9XASH/ts/dlls/thing.sox" in names, label + ": a .sox file is not taken for a library")
     check("H9XASH/HAVOC 9.exe" in names and "H9XASH/ts/dlls/mp.dll.patch" in names, label + ": Windows files present")
+    check("H9XASH/clear_mods.bat" in names and "H9XASH/h9_clear_mods.ps1" in names, label + ": clear_mods.bat and its script, for a game that no longer opens")
     return ms
 
 
@@ -853,6 +858,7 @@ def main():
         heading(tag + "stock files, overlay and a Wine package")
         lz = dict((m["name"], m) for m in read_zip(os.path.join(r.out, "H9XASH-linux.zip")))
         check(lz["H9XASH/h9_userid.sh"]["data"] == b"#!/bin/bash\necho id\n", tag + "the Wine package holds the overlay's h9_userid.sh, LF")
+        check(lz["H9XASH/clear_mods.sh"]["data"] == b"#!/bin/bash\necho clear\n", tag + "and clear_mods.sh, LF")
         check(b"terms_seen = 0" in lz["H9XASH/terms_seen.ini"]["data"], tag + "the Wine package's terms_seen.ini holds 0")
         check(lz["H9XASH/h9xash.sh"]["data"] == b"#!/bin/bash\necho wine\n", tag + "H9XASH's own h9xash.sh goes out (LF), not the overlay's")
         rules_unix_zip(tag + "H9XASH-linux.zip", os.path.join(r.out, "H9XASH-linux.zip"), native=False)

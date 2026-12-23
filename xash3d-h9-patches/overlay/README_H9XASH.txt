@@ -62,6 +62,17 @@
  run it offers to link this install to your havoc9.org account.
  tools\updater\README_UPDATER.txt in the repository has the details.
 
+ When a mod keeps the game from opening
+ --------------------------------------
+ The mods you installed are in ts_mods, beside this file, each in a folder of its own;
+ ts itself is never changed by a mod. Main menu, Browse Content, Installed turns them
+ on and off, puts them in order and uninstalls them. A start with mods that did not
+ reach the menu is not repeated: the next one leaves them out and says so.
+ If the game does not open at all, close it and run clear_mods.bat (clear_mods.sh on
+ Linux). It lists your mods and turns all off, or deletes them; the ones you put into
+ ts_mods\local yourself only when you say so. It touches ts_mods and nothing else.
+ Or start the game once with  -nomods .
+
  The port
  --------
  A server started here takes the port named by port= under [server] in
