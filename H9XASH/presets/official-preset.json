@@ -238,7 +238,7 @@
     {
       "kind": "amxx",
       "file": "st_aicmdr.amxx",
-      "sha256": "8a3d3bb4f754b55f4d0f4f6fe299483aedc85f00a75404f769c7546b27166c27",
+      "sha256": "e3d7c1c9f0035c3dce27ac5f188d3cd3cd5791cee65dbb595e4a29c69b2a2168",
       "note": "build 1.74"
     },
     {
@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "f60484a4ed4105c7bfc4d90c8f5eb3cd224ffea146190a3e8bf96af7588b8e86",
+      "sha256": "870dce36eb60c3800a1d66da81f477e31850f3a4abc115b5ac8187f7b237ebc9",
       "note": "build 1.74"
     },
     {
@@ -280,7 +280,7 @@
     {
       "kind": "amxx",
       "file": "st_factory.amxx",
-      "sha256": "e14b049c4720b6af026bb2f1145e5b79cd50516ea74c99a1972a0f732cbc9c2d",
+      "sha256": "29479b8d3bb9736f5d87dc756e89d2c68040a1e1831072e7c70b973813087d10",
       "note": "build 1.74"
     },
     {
@@ -304,7 +304,7 @@
     {
       "kind": "amxx",
       "file": "st_mech.amxx",
-      "sha256": "953186b8df9cc4e262a414ca7032cf329656d82d45007c6bd99ea22f3993a32d",
+      "sha256": "a3513be5e66c7bc9faa2e791ac16169940baeb5d677b5badbb6359e6ad718eec",
       "note": "build 1.74"
     },
     {
@@ -340,7 +340,7 @@
     {
       "kind": "amxx",
       "file": "st_sentry.amxx",
-      "sha256": "acffd4d9a4d2b2191d061a1ffd5c01b49730c715dbdbf6f84d366c9a784ce0b4",
+      "sha256": "b86696dff913700ecc8c165e425780e207d18700f7a32b0725738e7a362e2623",
       "note": "build 1.74"
     },
     {
@@ -382,7 +382,7 @@
     {
       "kind": "amxx",
       "file": "st_vff.amxx",
-      "sha256": "a218560a6fab14504aa13be619672d3d0706282fd66f9122a2a6500d1c40ddd0",
+      "sha256": "540aedc751828f9bd465962870c4fa5572ae9af9d9b6bb9beb0dfd35bccb9786",
       "note": "build 1.74"
     },
     {
@@ -442,7 +442,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "419712a15bf3447d027753e40017fba270581c8bd15ef677b40fe53cc754d800",
+      "sha256": "e56a920b02770e7f494b01fc8eb53ddddcf92d84e5ec133766616bbf212b1fa6",
       "note": "build 1.74"
     },
     {

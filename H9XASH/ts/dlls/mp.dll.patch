@@ -1799,3 +1799,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Not tried in a game but one short start.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 950AEDE99D4F588BB99C560E43EB11A8FC1DCE2ECED47C4D52347936BBB686BA, client.dll SHA256 C69776A1E628F597303BEB22BB9FAF406073B1108910FFF1AFC5785742184C04.
+
+160. AI crews use smoke and flares (2026-12-22; branch strategy-mode; with client.dll item 369, st_aicmdr.amxx and st_factory.amxx)
+   h9_vehicle.cpp, h9_vehicle_ai.h, h9_vehicle_calc.h, h9_heli_ai.h: with st_ai_smoke 1 (the default) an AI at the wheel of a ground vehicle
+   uses its smoke when it was hit for 15 in 100 of its hull within three seconds and drives away from there, or under 40 in 100 of its hull;
+   an AI pilot flares against a missile as before, and from a full load against a lock that is four fifths on. Only the charges the vehicle
+   has, never when a person sits at the wheel or a gun. 0: as before.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 E84CAC6707EF0C09FEF728673DCDBE3F810BF8F5B719A84C44DB07C037F0BA8D, client.dll SHA256 E16C0AAF764A9098F1CA632E64455886BBE8320F27CFE5BF5845BF240288E647.
