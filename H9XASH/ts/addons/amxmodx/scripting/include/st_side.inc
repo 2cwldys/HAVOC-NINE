@@ -74,6 +74,22 @@ stock St_SidesPlay(asked, have)
 	return a < 2 ? 2 : a;
 }
 
+/// A map's zone or node of a side that does not play is out of the match altogether. side[1..n]: each one's side (a zone's base, a
+/// node's home; 0 nobody's). keep[1..return]: the old numbers of those that stay, in order.
+stock St_KeepInPlay(n, const side[], play, keep[])
+{
+	new k = 0;
+	for (new i = 1; i <= n; i++)
+	{
+		if (side[i] <= play)
+		{
+			k++;
+			keep[k] = i;
+		}
+	}
+	return k;
+}
+
 /// Whether side is a side and other one that fights it: for two sides, what "other == 3 - side" asked. St_IsEnemy also answers yes
 /// for a side that is nobody's (0): use that one only where side is known to be a side.
 stock bool:St_IsFoe(side, other)

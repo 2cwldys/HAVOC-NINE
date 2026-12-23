@@ -54,4 +54,7 @@ test("a hostile's unit byte carries the same side bit as before", () => {
     assert.equal(bit(now), bit(3 - side));
   }
   assert.match(sma, /St_IsSide\(code\) \? code : St_NextFoe\(side, 0\)/);
+  // the neutrals' and mutants' codes (5 and 6) are never sent: the player byte and the kind are chosen as before
+  assert.match(sma, /new kind = UNIT_FOE_AI, who = code == ST_HOS_NEUTRAL \? 255 : 0;\n\t\tif \(code == ST_HOS_MUTANT\)\n\t\t\{\n\t\t\tkind = UNIT_MUTANT;/);
+  assert.doesNotMatch(sma, /w_(byte|short)\([^;]*g_hcode/);
 });

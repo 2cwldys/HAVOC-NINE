@@ -35,6 +35,17 @@ test("the sides in play are the smaller of the two, never under two", () => {
   assert.equal(play(4, mask()), 2);
 });
 
+test("zones and nodes of a side that does not play are out, for two, three and four", () => {
+  const keepIn = new Function(body("St_KeepInPlay").replace(/const |\[\](?=[,)])/g, "") + "\nreturn St_KeepInPlay;")();
+  // nobody's, side 1, 2, 3, 4, nobody's
+  const side = [undefined, 0, 1, 2, 3, 4, 0];
+  const stay = (play) => { const keep = []; const n = keepIn(6, side, play, keep); return keep.slice(1, n + 1); };
+  assert.deepEqual(stay(2), [1, 2, 3, 6]);
+  assert.deepEqual(stay(3), [1, 2, 3, 4, 6]);
+  assert.deepEqual(stay(4), [1, 2, 3, 4, 5, 6]);
+  assert.match(sma, /set_sides_play\(\);\n\tnew gone = drop_absent\(\);/);
+});
+
 test("the cvars are made in plugin_precache, and this build never plays more than ST_SIDES", () => {
   const pre = sma.match(/public plugin_precache\(\)\n\{([\s\S]*?)\n\}/)[1];
   assert.match(pre, /register_cvar\("st_sides", "2"\)/);

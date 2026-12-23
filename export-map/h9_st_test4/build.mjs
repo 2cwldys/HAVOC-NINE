@@ -110,7 +110,7 @@ writeFileSync(join(CONFIGS, `tsm_spawns_${NAME}.cfg`), [
   ...BASES.slice(2).flatMap((b) => spots(b).map((s) => `// ${spawnLine(b)(s)}`)), ""].join("\r\n"));
 writeFileSync(join(MAPCONFIGS, `${NAME}.cfg`), [
   `// ${NAME}: a plain test map with FOUR bases (info_st_base team 1 to 4 in the map). While the game plays two sides, bases 3`,
-  "// and 4 are left out (one line each in the AMX log) and their zones are nobody's at the start. Not in the map cycle.",
+  "// and 4 are left out with their zones and wells (lines in the AMX log). Not in the map cycle.",
   `echo "[h9_autoconfig] ${NAME}.cfg applied"`, "", "tsm_roundtime 0", "st_timelimit 0", "", "tsm_respawns 1", 'st_respawn_mode "credits"', "", "st_start_credits 2500", ""].join("\r\n"));
 console.log(`  ${bsp}`);
 process.exit(0);

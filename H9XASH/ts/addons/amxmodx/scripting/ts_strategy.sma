@@ -1126,7 +1126,7 @@ apply_entity(const cls[], bool:from_ini)
 			}
 			else if (equal(g_kk[i], "home"))
 			{
-				g_node_home[h] = St_IsSide(str_to_num(g_kv[i])) ? str_to_num(g_kv[i]) : 0;   // a side that does not play: nobody's
+				g_node_home[h] = clamp(str_to_num(g_kv[i]), 0, ST_SIDES_MAX);   // a side that does not play: left out (drop_absent)
 			}
 		}
 		return;
@@ -1198,11 +1198,11 @@ apply_entity(const cls[], bool:from_ini)
 			}
 			else if (equal(g_kk[i], "base"))
 			{
-				g_zone_base[z] = St_IsSide(str_to_num(g_kv[i])) ? str_to_num(g_kv[i]) : 0;   // a side that does not play: nobody's
+				g_zone_base[z] = clamp(str_to_num(g_kv[i]), 0, ST_SIDES_MAX);
 			}
 			else if (equal(g_kk[i], "start"))
 			{
-				g_zone_start[z] = St_IsSide(str_to_num(g_kv[i])) ? str_to_num(g_kv[i]) : 0;   // a side that does not play: nobody's
+				g_zone_start[z] = clamp(str_to_num(g_kv[i]), 0, ST_SIDES_MAX);
 			}
 			else if (equal(g_kk[i], "defenders"))
 			{
@@ -1221,8 +1221,90 @@ apply_entity(const cls[], bool:from_ini)
 }
 
 /// After loading: each zone's links as a mask (both ways), each node's zone handle; anything that does not resolve is reported.
+/// The zones and nodes of a side that does not play leave the lists before anything reads them: not capturable, counted, drawn or
+/// built on. A node in such a zone goes with it. Returns the letters that left, bit 0 for A.
+drop_absent()
+{
+	new play = get_pcvar_num(g_cv_sides_play), gone = 0, zones = g_zone_n, nodes = g_node_n;
+	new side[ST_MAX_ZONES + ST_MAX_NODES + 1], keep[ST_MAX_ZONES + ST_MAX_NODES + 1];
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		side[z] = g_zone_base[z];
+		if (side[z] > play)
+		{
+			gone |= 1 << (g_zone_letter[z] - 'A');
+		}
+	}
+	new n = St_KeepInPlay(g_zone_n, side, play, keep);
+	for (new z = 1; z <= n; z++)
+	{
+		new o = keep[z];
+		if (o == z)
+		{
+			continue;
+		}
+		for (new a = 0; a < 3; a++)
+		{
+			g_zone_org[z][a] = g_zone_org[o][a];
+		}
+		g_zone_rad[z] = g_zone_rad[o];
+		g_zone_height[z] = g_zone_height[o];
+		g_zone_owner[z] = g_zone_owner[o];
+		g_zone_taker[z] = g_zone_taker[o];
+		g_zone_prog[z] = g_zone_prog[o];
+		g_zone_letter[z] = g_zone_letter[o];
+		copy(g_zone_name[z], charsmax(g_zone_name[]), g_zone_name[o]);
+		copy(g_zone_linkstr[z], charsmax(g_zone_linkstr[]), g_zone_linkstr[o]);
+		g_zone_base[z] = g_zone_base[o];
+		g_zone_start[z] = g_zone_start[o];
+		g_zone_defn[z] = g_zone_defn[o];
+		g_zone_kind[z] = g_zone_kind[o];
+	}
+	g_zone_n = n;
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_start[z] > play)
+		{
+			g_zone_start[z] = 0;
+		}
+	}
+	for (new h = 1; h <= g_node_n; h++)
+	{
+		new letter = g_node_zletter[h];
+		side[h] = (letter >= 'A' && letter <= 'Z' && (gone & (1 << (letter - 'A')))) ? ST_SIDES_MAX + 1 : g_node_home[h];
+	}
+	n = St_KeepInPlay(g_node_n, side, play, keep);
+	for (new h = 1; h <= n; h++)
+	{
+		new o = keep[h];
+		if (o == h)
+		{
+			continue;
+		}
+		for (new a = 0; a < 3; a++)
+		{
+			g_node_org[h][a] = g_node_org[o][a];
+		}
+		g_node_rich[h] = g_node_rich[o];
+		g_node_zone[h] = g_node_zone[o];
+		g_node_owner[h] = g_node_owner[o];
+		g_node_zletter[h] = g_node_zletter[o];
+		g_node_home[h] = g_node_home[o];
+		copy(g_node_tname[h], charsmax(g_node_tname[]), g_node_tname[o]);
+		copy(g_node_name[h], charsmax(g_node_name[]), g_node_name[o]);
+	}
+	g_node_n = n;
+	if (zones != g_zone_n || nodes != g_node_n)
+	{
+		log_amx("[STRATEGY] %s: %d zone(s) and %d node(s) of sides that do not play are out of this match.", g_mapname, zones - g_zone_n, nodes - g_node_n);
+	}
+	return gone;
+}
+
 resolve_map_objects()
 {
+	set_sides_play();
+	new gone = drop_absent();
 	for (new z = 1; z <= g_zone_n; z++)
 	{
 		g_zone_links[z] = 0;
@@ -1238,6 +1320,10 @@ resolve_map_objects()
 				continue;
 			}
 			new o = zone_by_letter(c);
+			if (!o && (gone & (1 << (c - 'A'))))
+			{
+				continue;   // a link to a zone that is out of this match
+			}
 			if (!o || o == z)
 			{
 				log_amx("[STRATEGY] %s: zone %c links to %c, which is no other zone of the map.", g_mapname, g_zone_letter[z], c);
@@ -1264,7 +1350,6 @@ resolve_map_objects()
 		}
 	}
 	log_amx("[STRATEGY] %s: %d zone(s), %d node(s), bases %d and %d.", g_mapname, g_zone_n, g_node_n, g_base_have[1], g_base_have[2]);
-	set_sides_play();
 }
 
 zone_by_letter(letter)
