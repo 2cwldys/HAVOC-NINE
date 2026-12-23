@@ -342,6 +342,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    WALLS WHERE ATTACKS CAME (st_ai_walls 1; compiled and its rules tested, not tried in a game): when a building of its is hit it notes the place
+    and the way they came. Once they are gone and it has 700 credits over the reserve it puts a piece every few seconds across that way, 380 to
+    830 before the building, never on its own vehicles' ways: four after the first attack, two more for each other one, eight at the most, thirty
+    on the map. Tank traps and barriers when it has met armour, else sandbags and barriers; scrap walls once Reinforced Barricades is done.
+    One man builds each up (frames of barricades had nobody sent to them before).
     THE FINAL PUSH (st_ai_push 1; compiled and its rules tested, not tried in a game): it begins when hardly anything of the enemy's stands
     (four buildings or fewer, from minute 12), when it is ahead by two zones and as strong (minute 15), level and nearly as strong (25), or not
     much weaker (40), with a barracks and no storm on its own base; both sides may be at it at once. Then everything that can move goes, a guard
@@ -3679,6 +3684,7 @@ countdown.
                                       enemy's is left; 0: only single attacks
   st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
                                       round known nests; 0: as before
+  st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
                                       the driver of a stuck one twice that; 0 for ever

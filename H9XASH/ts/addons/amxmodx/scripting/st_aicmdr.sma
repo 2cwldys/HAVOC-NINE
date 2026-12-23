@@ -170,6 +170,10 @@ new g_mfirst[ST_SIDES + 1][3], g_mpeak[ST_SIDES + 1], Float:g_msum[ST_SIDES + 1]
 // THE PLAN (st_aiplan.inc): the phase, what it is told of the supplies, the places it lost, why a place was chosen
 new g_phase[ST_SIDES + 1], g_ztheirs[ST_SIDES + 1], g_sup[ST_SIDES + 1], g_bare[ST_SIDES + 1], Float:g_bareat[ST_SIDES + 1][3], g_store[ST_SIDES + 1], bool:g_supon[ST_SIDES + 1], bool:g_held[ST_SIDES + 1];
 new Float:g_ambush[ST_SIDES + 1][3], g_lostto[ST_SIDES + 1], g_viafor[ST_SIDES + 1][8];   // where the last supply truck was lost, the place it went to, the trucks sent round it
+// WALLS (st_ai_walls): where its buildings were attacked, the way they came from (degrees), how often, the last time, the pieces put there, the refused tries
+#define SA_HITS 10
+new Float:g_hitat[ST_SIDES + 1][SA_HITS][3], Float:g_hityaw[ST_SIDES + 1][SA_HITS], g_hits[ST_SIDES + 1][SA_HITS], Float:g_hitt[ST_SIDES + 1][SA_HITS], g_hitput[ST_SIDES + 1][SA_HITS], g_hitno[ST_SIDES + 1][SA_HITS];
+new Float:g_wallnext[ST_SIDES + 1], g_wallsput[ST_SIDES + 1], g_frwall[ST_SIDES + 1];   // the last: how many of its frames (the last ones of g_fre) are barricades
 // THE MUTANTS ON THE WAY (st_ai_march): those the side sees now; the places where it saw them (a nest once there are enough); a man's march
 #define SA_BEASTS 24
 #define SA_NESTS  10
@@ -298,7 +302,7 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3]; 
 new g_joined[3];                               // men and vehicles who joined an attack under way
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_old, g_cv_push, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_old, g_cv_push, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -347,6 +351,7 @@ public plugin_init()
 	g_cv_every    = register_cvar("st_ai_notice_every", "25");   // seconds between two lines of its plan to a side
 	g_cv_log      = register_cvar("st_ai_log",          "0");    // 1: its decisions to logs\st_ai
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
+	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
 	g_cv_old      = register_cvar("st_ai_oldplan",      "0");    // tests only: this side (3: both) plays the plan of before (no phases, posts or judging)
@@ -1234,6 +1239,12 @@ side_begin(side)
 	g_fseen[side] = g_fly[side] = g_empty[side] = g_mpeak[side] = 0;
 	g_mfirst[side][0] = g_mfirst[side][1] = g_mfirst[side][2] = 0;
 	g_nguard[side] = g_early[side] = g_pack[side] = g_closed[side] = 0;
+	g_wallnext[side] = now + 60.0;
+	g_wallsput[side] = 0;
+	for (new k = 0; k < SA_HITS; k++)
+	{
+		g_hits[side][k] = 0;
+	}
 	g_ben[side] = g_nemask[side] = g_mheld[side] = g_mfought[side] = 0;
 	for (new k = 0; k < SA_NESTS; k++)
 	{
@@ -1399,6 +1410,156 @@ foes_near(side, const Float:at[3], Float:reach)
 		}
 	}
 	return n;
+}
+
+/// A building of its is being hit: where, and from which way those it sees come (none seen: the way to the enemy's base).
+struck(side, const Float:at[3], Float:now)
+{
+	new Float:x = 0.0, Float:y = 0.0, n = 0, slot = -1, old = 0;
+	for (new i = 0; i < g_fn[side]; i++)
+	{
+		new Float:d = flat(at, g_fpos[side][i]);
+		if (d > 150.0 && d < 4000.0)
+		{
+			x += (g_fpos[side][i][0] - at[0]) / d;
+			y += (g_fpos[side][i][1] - at[1]) / d;
+			n++;
+		}
+	}
+	if (!n)
+	{
+		new q = node_near(at), f = SA_F_BASE + 2 - side;
+		for (new i = 0; i < 3 && q && g_fready[f]; i++)
+		{
+			q = field_next(f, q);
+		}
+		if (!q || !g_fready[f])
+		{
+			return;
+		}
+		x = g_nx[q] - at[0];
+		y = g_ny[q] - at[1];
+	}
+	if (x * x + y * y < 0.01)
+	{
+		return;   // from all round
+	}
+	for (new k = 0; k < SA_HITS; k++)
+	{
+		if (g_hits[side][k] > 0 && flat(at, g_hitat[side][k]) < 700.0)
+		{
+			slot = k;
+			break;
+		}
+		if (g_hits[side][k] <= 0 || (g_hits[side][old] > 0 && g_hitt[side][k] < g_hitt[side][old]))
+		{
+			old = k;
+		}
+	}
+	if (slot < 0)
+	{
+		slot = old;
+		g_hits[side][slot] = 0;
+		g_hitat[side][slot] = at;
+	}
+	if (g_hits[side][slot] <= 0 || now - g_hitt[side][slot] > 60.0)
+	{
+		// a new attack: some of what stood there will be gone
+		g_hitput[side][slot] = g_hits[side][slot] > 0 ? max(g_hitput[side][slot] - 2, 0) : 0;
+		g_hits[side][slot] = min(g_hits[side][slot] + 1, 9);
+		g_hitno[side][slot] = 0;
+		g_hityaw[side][slot] = floatatan2(y, x, degrees);
+	}
+	g_hitt[side][slot] = now;
+}
+
+/// Frames of barricades: no buildings to the core, so nobody was sent to build them up. Two at a time go behind the buildings' frames.
+wall_frames(side)
+{
+	g_frwall[side] = 0;
+	new e = g_maxplayers;
+	while (!oldplan(side) && g_frwall[side] < 2 && g_frn[side] < SA_FRAMES && (e = engfunc(EngFunc_FindEntityByString, e, "classname", "st_building")) > 0)
+	{
+		if (St_KindBarricade(pev(e, pev_iuser1)) && pev(e, pev_iuser2) == ST_BSTATE_FRAME && pev(e, pev_team) == side)
+		{
+			g_fre[side][g_frn[side]++] = e;
+			g_frwall[side]++;
+		}
+	}
+}
+
+/// Sandbags, barriers, tank traps and scrap walls, a piece now and then, before what was attacked, across the way they came.
+walls_job(side, Float:now)
+{
+	if (oldplan(side) || get_pcvar_num(g_cv_walls) < 1 || now < g_wallnext[side] || g_frwall[side] >= 2 || storms(side) || g_trucksave[side] > 0)
+	{
+		return;
+	}
+	g_wallnext[side] = now + 4.0;
+	new frames, standing = 0, free = st_pool_get(side) - max(get_cvar_num("st_respawn_reserve"), 0), best = -1;
+	for (new k = ST_KIND_SANDBAGS; k <= ST_KIND_SCRAPWALL; k++)
+	{
+		standing += st_build_count(side, k, frames);
+	}
+	for (new k = 0; k < SA_HITS; k++)
+	{
+		if (g_hits[side][k] > 0 && g_hitno[side][k] < 24 && (best < 0 || g_hits[side][k] > g_hits[side][best])
+			&& StAp_WallNow(g_hits[side][k], g_hitput[side][k], floatround(now - g_hitt[side][k]), foes_near(side, g_hitat[side][k], 2500.0), standing, free)
+			&& stands_near(side, g_hitat[side][k]))
+		{
+			best = k;
+		}
+	}
+	if (best < 0)
+	{
+		return;
+	}
+	new i = g_hitput[side][best], no = g_hitno[side][best], Float:at[3], Float:out = 380.0 + float(no % 6) * 90.0, Float:beside = float(StAp_WallSide(i, 170) + (no / 6) * 60);
+	new kind = StAp_WallKind(i, g_arm[side] > 0, st_research_done(side, ST_RES_BARRICADES));
+	at[0] = g_hitat[side][best][0] + floatcos(g_hityaw[side][best], degrees) * out + floatcos(g_hityaw[side][best] + 90.0, degrees) * beside;
+	at[1] = g_hitat[side][best][1] + floatsin(g_hityaw[side][best], degrees) * out + floatsin(g_hityaw[side][best] + 90.0, degrees) * beside;
+	at[2] = g_hitat[side][best][2] + 64.0;
+	new q = node_near(at);
+	if (q && floatabs(g_nz[q] - at[2]) < 400.0)
+	{
+		at[2] = g_nz[q] + 24.0;
+	}
+	new Float:yaw = float(floatround((g_hityaw[side][best] + 90.0) / 15.0) * 15);
+	if (!site_open(side, ST_AIW_BARRICADE, at, yaw, no))
+	{
+		g_hitno[side][best]++;   // on one of its own ways
+		g_wallnext[side] = now + 1.0;
+		return;
+	}
+	new why = st_ai_place(side, kind, at, yaw, true);
+	if (why == ST_PLACE_OK)
+	{
+		g_hitput[side][best]++;
+		g_hitno[side][best] = 0;
+		g_wallsput[side]++;
+		g_wallnext[side] = now + 8.0;
+		new name[24], cost, cap, Float:hx, Float:hy;
+		st_build_kind(kind, name, charsmax(name), cost, cap, hx, hy);
+		ailog(side, "a %s at %.0f %.0f: attacked there %d times (piece %d of %d)", name, at[0], at[1], g_hits[side][best], i + 1, StAp_WallsWanted(g_hits[side][best]));
+	}
+	else if (why != ST_PLACE_CREDITS && why != ST_PLACE_COOLDOWN)
+	{
+		g_hitno[side][best]++;
+		g_wallnext[side] = now + 1.0;
+	}
+}
+
+/// Whether a building of the side (or its truck) still stands near a place.
+bool:stands_near(side, const Float:at[3])
+{
+	for (new b = 1; b <= ST_MAX_BUILDINGS; b++)
+	{
+		if (g_bown[b] == side && flat(g_bopos[b], at) < 900.0)
+		{
+			return true;
+		}
+	}
+	return flat(g_hpos[side], at) < 900.0;
 }
 
 threat(side, foes, const Float:at[3], const name[], &worst)
@@ -1567,6 +1728,7 @@ sense_assets(side, Float:now)
 		new foes = foes_near(side, at, SA_THREAT);
 		if (hurt)
 		{
+			struck(side, at, now);
 			foes += 4;   // it is being hit, whoever does it
 		}
 		threat(side, foes + (foes > 0 && kind == ST_BLD_BARRACKS ? 2 : 0), at, name, worst);
@@ -1579,6 +1741,7 @@ sense_assets(side, Float:now)
 		new foes = foes_near(side, at, SA_THREAT);
 		threat(side, foes > 0 ? foes + 3 : 0, at, "the command truck", worst);
 	}
+	wall_frames(side);
 	sense_supplies(side, now);
 	phase_now(side);
 	new before = g_tfoes[side];
@@ -1902,7 +2065,7 @@ measure_log(side)
 	ailog(side, "MEASURE (%s plan): first research %d s, Logistics %d s, first Supply Depot %d s; credits %.0f on average, %d at the most; units with a job %.0f%%; zones %.1f on average; attacks won %d, failed %d; a barracks empty %.1f min",
 		oldplan(side) ? "old" : "new", g_mfirst[side][0], g_mfirst[side][1], g_mfirst[side][2], g_msum[side][1] / t, g_mpeak[side], g_msum[side][3] * 100.0 / u, g_msum[side][4] / t,
 		g_count[side][5], g_count[side][6], g_msum[side][5] / 60.0);
-	ailog(side, "MARCH: men who waited for others on the way %d, who turned on mutants %d", g_mheld[side], g_mfought[side]);
+	ailog(side, "MARCH: men who waited for others on the way %d, who turned on mutants %d; walls put where it was attacked %d", g_mheld[side], g_mfought[side], g_wallsput[side]);
 }
 
 /// A building it lost: remembered with its place, so that the same thing is not put there a third time.
@@ -2576,6 +2739,7 @@ bool:yard_look(side, Float:now)
 place_job(side, Float:now)
 {
 	node_scan(side);
+	walls_job(side, now);
 	new w = g_want[side];
 	if (!w || st_truck_state(side) != ST_TRUCK_DEPLOYED)
 	{
@@ -5853,7 +6017,7 @@ role_job(side, Float:now)
 	// builders: the free bots nearest the frames, a Combat Engineer (who builds twice as fast) before others not 4000 units nearer
 	new engineer = tsm_class_of_perk(TSM_PERK_ENGINEER);
 	new want = StAi_BuilderSize(g_frn[side], oldplan(side) ? bots : n), each = oldplan(side) ? 2 : clamp(get_cvar_num("st_build_workers"), 2, 4);
-	want = oldplan(side) ? want : max(want, StAi_Min(g_frn[side] * each, n / 3));
+	want = oldplan(side) ? want : max(want, StAi_Min((g_frn[side] - g_frwall[side]) * each + g_frwall[side], n / 3));
 	for (new k = 0; k < g_frn[side] && builders < want; k++)
 	{
 		new fr = g_fre[side][k], at_it = 0;
@@ -5868,9 +6032,9 @@ role_job(side, Float:now)
 				at_it++;
 			}
 		}
-		new Float:fo[3];
+		new Float:fo[3], most = k >= g_frn[side] - g_frwall[side] ? 1 : each;   // a barricade is up in seconds: one man
 		pev(fr, pev_origin, fo);
-		while (at_it < each && builders < want)
+		while (at_it < most && builders < want)
 		{
 			new best = -1, Float:bd = 0.0, Float:bs = 0.0;
 			for (new i = 0; i < m; i++)

@@ -8052,6 +8052,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_march               1          1: its men wait for each other on a long way,
                                       turn on mutants together and go round the
                                       places where many were seen; 0: they do not
+ st_ai_walls               1          1: sandbags, barriers, tank traps and scrap
+                                      walls where its buildings were attacked
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing

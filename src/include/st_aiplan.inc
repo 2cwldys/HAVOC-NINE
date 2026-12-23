@@ -640,6 +640,40 @@ stock StAp_PushWorth(bool:barracks, bool:chained, dist)
 	return s;
 }
 
+/* ---- walls where the attacks came from (3.8, st_ai_walls) ----------------------------------------------------------------------------- */
+
+/// How many pieces a place that was attacked so often gets.
+stock StAp_WallsWanted(attacks)
+{
+	return attacks < 1 ? 0 : StAp_Min(2 + attacks * 2, 8);
+}
+
+/// Whether it puts a piece there now: not while they are there, not for a place long quiet, and only with credits to spare.
+///   since   seconds since they were last seen there       standing   its barricades on the whole map
+stock bool:StAp_WallNow(attacks, put, since, foes, standing, credits)
+{
+	return put < StAp_WallsWanted(attacks) && since >= 15 && since < 900 && foes <= 0 && standing < 30 && credits >= 700;
+}
+
+/// Which piece is the i-th of a place (0 on): against armour tank traps and barriers first, against men sandbags first; the scrap wall needs its
+/// research (walls). As st_field.inc's ST_KIND_*: 6 sandbags, 7 barrier, 8 tank trap, 9 scrap wall.
+stock StAp_WallKind(i, bool:armour, bool:walls)
+{
+	new k = (i) % 4;
+	if (armour)
+	{
+		return k == 0 || k == 2 ? 8 : (k == 1 ? 7 : (walls ? 9 : 6));
+	}
+	return k == 0 || k == 2 ? 6 : (k == 1 && walls ? 9 : 7);
+}
+
+/// How far beside the middle the i-th piece stands: 0, then left and right by turns, so that a man passes between them.
+stock StAp_WallSide(i, gap)
+{
+	new n = (i + 1) / 2;
+	return i % 2 ? n * gap : -n * gap;
+}
+
 /* ---- the mutants on the way (3.8, st_ai_march) -------------------------------------------------------------------------------------- */
 
 #define ST_NEST_KNOWN   6     // this much seen of them at a place: a nest, the ways go round it

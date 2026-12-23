@@ -212,6 +212,16 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("walls where attacks came: after them, with credits to spare, more after more attacks", () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map((n) => R.StAp_WallsWanted(n)), [0, 4, 6, 8, 8]);
+  const N = (...a) => !!R.StAp_WallNow(...a);
+  assert.ok(N(1, 0, 20, 0, 0, 700)); assert.ok(N(1, 3, 899, 0, 29, 700));
+  for (const a of [[1, 4, 20, 0, 0, 900], [1, 0, 14, 0, 0, 900], [1, 0, 900, 0, 0, 900], [1, 0, 20, 1, 0, 900], [1, 0, 20, 0, 30, 900], [1, 0, 20, 0, 0, 699], [0, 0, 20, 0, 0, 900]]) assert.ok(!N(...a), String(a));
+  assert.deepEqual([0, 1, 2, 3].map((i) => R.StAp_WallKind(i, true, true)), [8, 7, 8, 9]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => R.StAp_WallKind(i, false, false)), [6, 7, 6, 7], "no scrap wall before its research");
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => R.StAp_WallSide(i, 170) + 0), [0, 170, -170, 340, -340]);
+});
+
 test("the mutants on the way: a man alone waits for those behind, not for ever and never before the enemy", () => {
   const W = (...a) => !!R.StAp_MarchWaits(...a);
   assert.ok(W(20, 0, 2, 0, 0)); assert.ok(W(20, 1, 1, 0, 24));
