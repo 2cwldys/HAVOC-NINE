@@ -5,6 +5,7 @@
 #include "cmdui_raster.h"
 #include "../h9_matchhud_v2.h"
 #include "../h9_matchtext_v2.h"
+#include "../h9_entmod_v2.h"
 
 #include <stdlib.h>
 #include <string>
@@ -34,6 +35,41 @@ static void CheckRule()
 	for (const auto& e : k)
 		if (Look(e.map, e.said) != e.on)
 			s_bad++, printf("WRONG rule: %s said %d\n", e.map ? e.map : "(none)", e.said);
+}
+
+static void CheckKinds()
+{
+	static const struct { const char* map; int said; bool race, entmod; Kind kind; } k[] = {
+		{"maps/h9_up_lift.bsp", -1, false, false, K_MATCH}, {"maps/h9_tdm_x.bsp", 0, false, false, K_MATCH}, {"maps/ts_lobby.bsp", 0, false, false, K_NONE}, {"maps/ctb_deadheat.bsp", -1, false, false, K_NONE},
+		{"maps/rc_rally01.bsp", -1, false, false, K_RACE}, {"maps/rc_rally01.bsp", 0, true, false, K_RACE}, {"maps/ts_track.bsp", 0, true, false, K_RACE}, {"maps/ts_track.bsp", 0, false, false, K_NONE},
+		{"maps/the_betterthanbest_entmap.bsp", 0, false, true, K_ENTMOD}, {"maps/The_BetterThanBest_EntMap2.bsp", -1, false, false, K_ENTMOD}, {"maps/ts_lobby.bsp", 0, false, true, K_ENTMOD},
+		{"maps/h9_up_lift.bsp", 1, false, true, K_MATCH}, // a match map with the tools forced on is still the match's
+		{"maps/h9_st_rustwater.bsp", 1, false, true, K_NONE}, {"maps/tsrp_neuropolis.bsp", 0, true, true, K_NONE}, {"maps/adv_space.bsp", 0, false, true, K_NONE}, {"", -1, true, true, K_NONE}};
+	for (const auto& e : k)
+		if (KindOf(e.map, e.said, e.race, e.entmod) != e.kind)
+			s_bad++, printf("WRONG kind: %s said %d race %d entmod %d\n", e.map, e.said, e.race, e.entmod);
+}
+
+// EntMod's lines as admintools.cpp writes them
+static h9entmod::Card CheckEntMod()
+{
+	h9entmod::Card c;
+	CHECK(!h9entmod::Read(c, "MODEL:'*12'('5') '14' FLAGS: 0 DEADFLAG: 0\n", 1)); // nothing open
+	CHECK(!h9entmod::Read(c, "Some other line\n", 1)), CHECK(!c.Shown(1));
+	CHECK(h9entmod::Read(c, "Classname: func_door\n", 1)), SAME(c.title, "func_door"), CHECK(c.rows == 0);
+	CHECK(h9entmod::Read(c, "Key: targetname\nValue: gate one\n", 1)), SAME(c.row[0].cap, "targetname"), SAME(c.row[0].value, "gate one");
+	CHECK(h9entmod::Read(c, "Key: speed\nValue: \n", 1)), SAME(c.row[1].value, "-");
+	CHECK(!h9entmod::Read(c, "Null entity in +copyent!\n", 1));
+	for (int i = 0; i < 20; i++)
+		CHECK(h9entmod::Read(c, "Key: k\nValue: v\n", 1));
+	CHECK(c.rows == h9entmod::Card::ROWS), CHECK(c.more == 22 - h9entmod::Card::ROWS);
+	CHECK(h9entmod::Read(c, "Looking at 'monster_scientist' '100'\n", 2)), SAME(c.title, "monster_scientist"), CHECK(c.rows == 1 && c.more == 0), SAME(c.row[0].value, "100");
+	CHECK(h9entmod::Read(c, "MODEL:'models/scientist.mdl'('123456') '14' FLAGS: 32 DEADFLAG: 0\n", 2)), SAME(c.row[1].value, "models/scientist.mdl"), SAME(c.row[2].value, "14"), SAME(c.row[3].value, "32"), SAME(c.row[4].cap, "DEADFLAG");
+	CHECK(h9entmod::Read(c, "X: '-512' Y: '64' Z: '8'\n", 2)), SAME(c.row[5].value, "-512  64  8");
+	CHECK(h9entmod::Read(c, "Movetype: 4 Solid: 3\n", 2)), SAME(c.row[6].value, "4"), SAME(c.row[7].value, "3");
+	CHECK(h9entmod::Read(c, "Mins: -16.000000 -16.000000 0.000000\n", 2)), CHECK(h9entmod::Read(c, "Maxs: 16.000000 16.000000 72.500000\n", 2)), SAME(c.row[9].value, "16  16  72.5");
+	CHECK(c.Shown(11.9f)), CHECK(!c.Shown(12.1f)), CHECK(!h9entmod::Read(c, "Movetype: 4 Solid: 3\n", 12.1f));
+	return c;
 }
 
 static void CheckReading()
@@ -110,6 +146,8 @@ static Mark M(const char* label, int owner, int state = 0, int side = 0, int pct
 int main(int argc, char** argv)
 {
 	CheckRule();
+	CheckKinds();
+	const h9entmod::Card ent = CheckEntMod();
 	CheckReading();
 	printf(s_bad ? "%d checks WRONG\n" : "rule and reading right\n", s_bad);
 	if (argc < 3)
@@ -156,6 +194,21 @@ int main(int argc, char** argv)
 		for (size_t i = 0; i < s.marks.size(); i++)
 			p.WorldMark(s.marks[i], W * (0.2f + 0.12f * i), H * 0.45f, i != 1, 0.4f);
 		if (!g.SavePpm((std::string(argv[2]) + "/match_" + s.name + ".ppm").c_str()))
+			return 1;
+	}
+	// an EntMod map: the entity's card, and EntMod's lines in the chat
+	{
+		RasterGfx g(W, H, argv[1]);
+		if (argc > 3 && argv[3][0] != '-')
+			g.LoadPpm(argv[3]);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		const float bottom = h9entmod::Draw(ui, ent, ui.S(28), ui.S(110), 3);
+		TextPainter p(ui);
+		p.Chat(ui.S(28), H * 0.7f, "ENT MOD  ", cmdui::ORANGE, "Selected ent 214 (func_wall). Selected ent count: 3/128", cmdui::TEXT);
+		if (bottom > H * 0.7f)
+			s_bad++, printf("WRONG: the card reaches the chat\n");
+		if (!g.SavePpm((std::string(argv[2]) + "/match_entmod.ppm").c_str()))
 			return 1;
 	}
 	// the lines TS writes: the kill feed, the chat, its notices, the names, the power-up, the zoom, Siege's objectives

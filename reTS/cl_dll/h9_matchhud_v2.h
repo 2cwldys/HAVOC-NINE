@@ -5,7 +5,8 @@
 // Assault, captures in Capture the Flag, the wave in Survival. What it does not know it shows as it came.
 //
 // WHO GETS IT (Look): every map the match mode plays on, and h9_tdm_. Never plain deathmatch, never a deathmatch map with mp_teamplay on, never
-// Capture the Briefcase, never Roleplay or an adventure (their windows have cl_h9_arp_ui), and Strategy has its own (cl_h9_st_ui).
+// Capture the Briefcase, never Roleplay or an adventure (their windows have cl_h9_arp_ui), and Strategy has its own (cl_h9_st_ui). A race and an EntMod
+// map wear it too (KindOf), an EntMod map under a setting of its own.
 //
 // Pure, as h9_cmdui.h: tests\render_match_v2.cpp draws it over the CPU rasteriser and checks the rule and the reading.
 #pragma once
@@ -37,14 +38,15 @@ inline void MapName(const char* level, char* out, size_t cap)
 }
 inline bool Starts(const char* s, const char* with) { return 0 == strncmp(s, with, strlen(with)); }
 
+// Strategy, Roleplay and the adventures: a look of their own. m: MapName's.
+inline bool Other(const char* m) { return Starts(m, "h9_st_") || Starts(m, "rp_") || Starts(m, "tsrp_") || strstr(m, "_rp_") || strstr(m, "_tsrp_") || Starts(m, "adv_"); }
+
 // said: the server's own word on whether the match mode plays on this map (H9Look), -1 while it has not said: a map's name decides then, as it does for the server.
 inline bool Look(const char* level, int said)
 {
 	char m[64];
 	MapName(level, m, sizeof(m));
-	if (!m[0] || Starts(m, "h9_st_"))
-		return false;
-	if (Starts(m, "rp_") || Starts(m, "tsrp_") || strstr(m, "_rp_") || strstr(m, "_tsrp_") || Starts(m, "adv_"))
+	if (!m[0] || Other(m))
 		return false;
 	if (Starts(m, "h9_tdm_")) // TS's own team deathmatch, on a map made for it
 		return true;
@@ -53,6 +55,29 @@ inline bool Look(const char* level, int said)
 	if (Starts(m, "h9_dm_") || Starts(m, "h9_ctb_"))
 		return false;
 	return Starts(m, "h9_") || Starts(m, "tsm_");
+}
+
+// What kind of map this is for the look. race: the server sends a race's words; entmod: EntMod's tools are on there (its cvar in the server's info).
+enum Kind
+{
+	K_NONE = 0, // TS's own look, or another's
+	K_MATCH,
+	K_RACE,
+	K_ENTMOD // cl_h9_entmod_ui
+};
+inline Kind KindOf(const char* level, int said, bool race, bool entmod)
+{
+	char m[64];
+	MapName(level, m, sizeof(m));
+	if (!m[0] || Other(m))
+		return K_NONE;
+	if (strstr(m, "entmap")) // what EntMod itself goes by (h9_gate.cpp)
+		return K_ENTMOD;
+	if (race || Starts(m, "rc_") || Starts(m, "h9_rc_"))
+		return K_RACE;
+	if (Look(level, said))
+		return K_MATCH;
+	return entmod ? K_ENTMOD : K_NONE;
 }
 
 // "UPLINK  /  LIFT" for the side window: the mode by the map's name, and the map; the map alone where its name says no mode.

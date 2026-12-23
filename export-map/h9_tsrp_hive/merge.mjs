@@ -867,6 +867,17 @@ function alexandriaLadders(map) {
 }
 
 /**
+ * The stand of the podium in Ed's Steakhouse (Alexandria). The decompile has the sloped plate alone, floating 40 units over the floor; this is a
+ * box under it, 2 to 3 units in from the plate's edges, its top on the plate's own lower plane.
+ */
+function alexandriaPodium(map) {
+  const stand = M.box([-963, 776, -800], [-948, 802, -758], "dtanwall3");
+  stand.faces[0].points = [[-955.379, 789, -758.56], [-986.325, 789, -766.704], [-955.379, 821, -758.56]];
+  map.brushes.push(stand);
+  return 1;
+}
+
+/**
  * One city, ready to stack: its brushes cut and moved, its entity names local, its origins moved, and
  * anything that lived entirely below its cut plane gone.
  */
@@ -879,6 +890,7 @@ function city(cityName) {
   const dialFixed = cityName === "alexandria" ? alexandriaDialFix(map) : 0;
   const liftCut = cityName === "alexandria" ? alexandriaLift(map) : 0;
   const laddersAdded = cityName === "alexandria" ? alexandriaLadders(map) : 0;
+  if (cityName === "alexandria") alexandriaPodium(map);
   const rampSnapped = cityName === "alexandria" ? ALEXANDRIA_RAMP_PLANES.reduce((sum, plane) => sum + snapRampPlane(map, plane), 0) : 0;
   const { shift, cut, key: prefix } = layout;
 

@@ -1,6 +1,6 @@
 H9 web client builds -- what each file in this folder is, and what it was built from
 
-Written by tools/make_webclient_bin.py, 2026-12-23 12:59 UTC.
+Written by tools/make_webclient_bin.py, 2026-12-23 20:12 UTC.
 tools/make_webclient_game.py takes these files from this folder (havoc9.org/webclient/DEPLOY.txt,
 section 3). Only the builds are here: the game's files come from the repository's H9XASH.
 
@@ -144,9 +144,10 @@ Patches applied, in xash.bat's order (SHA-1 of each patch file):
     5405cf4271f9  engine-h9-modfiles.patch in ../../xash3d-fwgs
     9440339bb720  engine-h9-webidproof.patch in ../../xash3d-fwgs
     0fbb01d3be58  mainui-h9-modfiles.patch in ../../xash3d-fwgs/3rdparty/mainui
+    6334d0fac2c5  engine-h9-manylights.patch in ../../xash3d-fwgs
 
 Client library: reTS (the reconstruction of TS 3.0's client and server, CMake), as in TSM\reTS,
-its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 0ce5e5730294), which compiles
+its cl_dll/CMakeLists.txt with the block marked "H9 web client" (SHA-1 374dc34c1832), which compiles
 xash3d-fwgs/3rdparty/freevgui into the client (VGUI with H9's scheme, the browser font backend).
     emcmake cmake -S reTS -B reTS-wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=<dir>/ts
     cmake --build reTS-wasm --target client
@@ -164,5 +165,5 @@ Files (bytes, SHA-1):
         the main menu, mainui with H9's patches (side module)
     3rdparty/extras/extras.pk3                1687250  486c073833eed22d30f672dd4b73717eb1d847fd
         FWGS's extras package (not a build: made by the engine build)
-    cl_dll/client_emscripten_wasm32.wasm      4102715  c8df695e198073ca58923e961e12d878e85aa93d
+    cl_dll/client_emscripten_wasm32.wasm      4130882  1cff940ba4a9d03ef774111a96498f9c7088e68c
         the game's client library, reTS's cl_dll with freevgui inside (side module)

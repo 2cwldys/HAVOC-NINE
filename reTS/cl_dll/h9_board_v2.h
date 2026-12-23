@@ -46,7 +46,7 @@ struct Side
 };
 struct Model
 {
-	int sides = 2; // how many play, 2 to 4
+	int sides = 2; // how many play, 2 to 4; 1: nobody plays in teams, side[0] is everybody (team 0)
 	Side side[4];
 	char where[160] = {}; // the server, the map, how many play
 	char spectators[256] = {};
@@ -140,12 +140,20 @@ inline bool Columns(int na, int nb, int rows, int maxCols, int& ca, int& cb)
 }
 
 // The rest of the layout for three or four sides: the slab, the scale and the gaps are Build's.
+// One list has as many columns as it needs, and a slab no wider than one of them where one is enough.
 inline void BuildMany(const Model& m, Layout& L)
 {
+	if (m.sides == 1)
+	{
+		const float one = 900 * L.k;
+		const int fit = (int)((L.foot - 4 * L.k - L.y0) / floorf(24 * L.k));
+		if (L.W > one && (int)m.side[0].rows.size() <= fit)
+			L.X = floorf(L.X + (L.W - one) / 2), L.W = one, L.closeX = L.X + L.W - L.closeW - floorf(12 * L.k);
+	}
 	const float k = L.k, inner = L.W - 28 * k, narrow = 340 * k;
 	const int N = m.sides;
 	auto wide = [&](int across) { return (inner - (across - 1) * L.gap) / across; };
-	L.across = wide(N) >= narrow ? N : 2;
+	L.across = N == 1 || wide(N) >= narrow ? N : 2;
 	L.bands = (N + L.across - 1) / L.across;
 	L.sideW = wide(L.across);
 	L.headH = (L.across > 2 ? 84 : 50) * k; // where they stand close the totals have a line of their own
@@ -189,7 +197,7 @@ inline Layout Build(cmdui::Ui& ui, const Model& m, float topY)
 	L.capY = L.top + L.headH + 11 * k, L.y0 = floorf(L.capY + 10 * k), L.foot = floorf(L.Y + L.H - 34 * k);
 	const float room = L.foot - 4 * k - L.y0, inner = L.W - 28 * k;
 	L.gap = 14 * k, L.colGap = 8 * k;
-	if (m.sides > 2)
+	if (m.sides != 2)
 	{
 		BuildMany(m, L);
 		return L;
@@ -227,6 +235,7 @@ struct Painter
 	float k = 1;
 	Painter(cmdui::Ui& u, ImageFn fn, void* c, std::vector<Hit>* h) : ui(u), kit(u), image(fn), ctx(c), hits(h) {}
 
+	static cmdui::Rgb ColOf(int team) { return team ? cmdui::SideCol(team) : cmdui::PURPLE; }
 	float P(float v) const { return v * k; }                 // the rows' pixels
 	float F(float px) const { return px * k / ui.Scale(); } // and their type's size, as the Ui wants it
 
@@ -268,7 +277,7 @@ struct Painter
 
 	void Head(const Side& d, float x, float y, float w, float h, bool kills, bool name = true, const char* scoreCap = "SCORE")
 	{
-		const cmdui::Rgb col = cmdui::SideCol(d.team);
+		const cmdui::Rgb col = ColOf(d.team);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
 		ui.Grad(x + P(9), y + 1, w - P(18), h - 2, col, 60, col, 0, true);
 		ui.Rect(x, y + P(9), fmaxf(2, P(4)), h - P(9), col, 255);
@@ -333,7 +342,7 @@ struct Painter
 	// The same head where a side has a quarter of the screen: the emblem, the tag and the name, and every total on a line of its own under them.
 	void HeadTall(const Side& d, int at, float x, float y, float w, float h, bool kills, const char* scoreCap = "SCORE")
 	{
-		const cmdui::Rgb col = cmdui::SideCol(d.team);
+		const cmdui::Rgb col = ColOf(d.team);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
 		ui.Grad(x + P(9), y + 1, w - P(18), h - 2, col, 60, col, 0, true);
 		ui.Rect(x, y + P(9), fmaxf(2, P(4)), h - P(9), col, 255);
@@ -432,7 +441,7 @@ struct Painter
 
 	void DrawRow(const Model& m, const Row& r, int team, float x, float y, float w, float h, float right, bool odd)
 	{
-		const cmdui::Rgb col = cmdui::SideCol(team), ink = r.dead ? cmdui::MUTED : cmdui::TEXT;
+		const cmdui::Rgb col = ColOf(team), ink = r.dead ? cmdui::MUTED : cmdui::TEXT;
 		const float mid = y + h / 2;
 		if (r.me)
 		{
@@ -632,9 +641,9 @@ struct Painter
 		int scroll = (int)(m.scroll + 0.5f);
 		scroll = scroll < 0 ? 0 : (scroll > L.scrollMax ? L.scrollMax : scroll);
 		float x = L.X + P(14);
-		if (m.sides > 2)
+		if (m.sides != 2)
 			DrawMany(m, L, scroll);
-		for (int s = 0; s < 2 && m.sides <= 2; s++)
+		for (int s = 0; s < 2 && m.sides == 2; s++)
 		{
 			const Side& d = m.side[s];
 			const int nc = L.cols[s], n = (int)d.rows.size(), per = L.perCol[s] > 0 ? L.perCol[s] : 1;

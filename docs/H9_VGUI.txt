@@ -1435,6 +1435,12 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
  the scoreboard, the kill feed, the chat, the centre text, the aim names, the zoom, the Siege objectives and the watcher's strip. The contents and
  the keys are those of the look before; nothing is asked of a plugin. The painters (h9_matchhud_v2.h, h9_matchtext_v2.h) know nothing of the
  engine: the target render_match_v2 (reTS\cl_dll\tests) checks the rule and the reading of the bar's text and draws every state to pictures.
+ Two kinds of map wear it without a match mode, and both show one list of everybody on the scoreboard (KindOf() in h9_matchhud_v2.h):
+     races and rallies  the server's race message, or a map named rc_ or h9_rc_; also under cl_h9_match_ui. The lap card, the clocks, the track,
+                        the dial, the start lights, the notes and the results are drawn by h9_racehud_v2.h (pictures: render_race_v2).
+     EntMod maps        "entmap" in the map's name, or the server's cvar entmod 1; under a setting of their own, cl_h9_entmod_ui (saved, 1; 0 is the
+                        look before). EntMod's lines about an entity (entmod_lookingat, entmod_keys) become a card on the left, which leaves by
+                        itself, and stay in the console (h9_entmod_v2.h). EntMod itself is not changed: it has commands and no menus.
  The client keeps the word for 15 seconds and forgets it at a new map; cl_h9_aimplaque 0 draws TS's names always and shows no "aim" notice.
  A game that has no H9 VGUI gets the teammate's readout as the green text it always was, and TS's names.
  Check, in a game with the new client.dll and server: in a live round aim at a teammate (a bot will do): a purple plaque with his name, class,

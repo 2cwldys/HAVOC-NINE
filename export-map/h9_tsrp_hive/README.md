@@ -92,6 +92,13 @@ Alexandria. `gatedoor.mjs` (`addGateDoor(map)`, the step after the starport in `
 `port_door`) in a frame of the tunnel's own wall (dwall2b, lined up with the wall round it). Five world brushes, 8 to 12 units out from the wall: solid, nothing opens
 them or names them. The step stops the build if the wall is not where it was measured or anything stands where the door goes.
 
+## The podium in Ed's Steakhouse
+
+The decompile of Alexandria has the sloped plate of the podium by the entrance (-965 773 to -946 805) and no stand, so it floated. `alexandriaPodium(map)` in
+`merge.mjs` puts a stand under it (dtanwall3, floor to plate). The map of 2026-12-23 was made without the merge, because the cities' sources and wads were
+not on that PC: the same brush was put into the finished `h9_tsrp_hive.map` and that was compiled, with the textures read back from the shipped bsp. Nothing
+else in the map's sources changed. The step in `merge.mjs` was checked for its shape only; the merge itself has not run with it.
+
 ## The AFK room
 
 ARP_H9Afk's AFK room (`docs\ARP_AFK.txt`, `configs\arp\maps\h9_tsrp_hive\afk.ini`): a sealed waiting room where a player who types /afk waits, safe, and a pad

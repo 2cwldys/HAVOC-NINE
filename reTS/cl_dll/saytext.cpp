@@ -34,6 +34,7 @@
 extern float* GetClientColor(int clientIndex);
 
 #include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_entmod_v2.h" // CHAT_PREFIX
 #include "h9_cmdui_engine.h"
 #include "h9_matchtext_v2.h"
 
@@ -118,7 +119,8 @@ static void DrawMatchChat()
 	cvar_t* con = gEngfuncs.pfnGetCvarPointer("con_color");
 	if (int r, g, b; con && sscanf(con->string, "%i %i %i", &r, &g, &b) == 3 && !(r == 255 && g == 180 && b == 30))
 		text = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
-	const float step = ui.S(h9match::TextPainter::CHAT_H), y = ScreenHeight - ui.S(28 + 104 + 12) - MAX_LINES * step;
+	const float step = ui.S(h9match::TextPainter::CHAT_H), y = ScreenHeight - fmaxf(ui.S(28 + 104), H9RaceHud_MapTall()) - ui.S(12) - MAX_LINES * step; // and over a race's map
+	const bool entmod = H9MatchUi_EntMod();
 	for (int i = 0; i < MAX_LINES; i++)
 	{
 		const char* s = g_szLineBuffer[i];
@@ -132,6 +134,12 @@ static void DrawMatchChat()
 			memcpy(name, s, n);
 			c = {(uint8_t)(g_pflNameColors[i][0] * 255.0f + 0.5f), (uint8_t)(g_pflNameColors[i][1] * 255.0f + 0.5f), (uint8_t)(g_pflNameColors[i][2] * 255.0f + 0.5f)};
 			s += V_min((int)strlen(s), g_iNameLengths[i]);
+		}
+		else if (entmod && 0 == strncmp(s, h9entmod::CHAT_PREFIX, strlen(h9entmod::CHAT_PREFIX))) // EntMod's own lines: its name, and what it says
+		{
+			snprintf(name, sizeof(name), "ENT MOD  ");
+			c = cmdui::ORANGE;
+			s += strlen(h9entmod::CHAT_PREFIX);
 		}
 		p.Chat(ui.S(28), y + i * step, name, c, s, text);
 	}

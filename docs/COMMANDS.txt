@@ -6454,11 +6454,19 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_match_ui 0|1              the match modes (Team Elimination, Siege,
                                  Uplink, Assault, Capture the Flag, Wave
                                  Survival, Mech Warrior, every h9_tdm_ map)
-                                 wear the dark HUD, side window and scoreboard
-                                 of Strategy (1); 0 their look before. Plain
+                                 and the race and rally maps wear the dark
+                                 HUD, side window and scoreboard of Strategy
+                                 (1); 0 their look before. Plain
                                  Deathmatch, Team Deathmatch and Capture the
                                  Briefcase never wear it. H9's client.dll;
                                  saved (docs\H9_VGUI.txt 4j)
+ cl_h9_entmod_ui 0|1             EntMod maps (entmap in the name, or a server
+                                 with entmod 1) wear the dark HUD: a card for
+                                 the thing you look at, the chat, the
+                                 scoreboard and the equipment menu (1); 0 the
+                                 old look, exactly as it was. EntMod's
+                                 commands are the same with both. H9's
+                                 client.dll; saved (docs\H9_VGUI.txt 4j)
  cl_h9_st_teamcolors 0|1         Strategy: vehicles and buildings of a side
                                  whose colour is not the shipped blue or red
                                  (st_side1_color to st_side4_color) wear that

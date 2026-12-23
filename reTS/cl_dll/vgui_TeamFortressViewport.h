@@ -516,6 +516,7 @@ private:
 
 	// MOTD
 	bool	m_iGotAllMOTD;
+	bool	m_bRallyIntro = false; // H9: the server asked for the rally main menu
 	char	m_szMOTD[ MAX_MOTD_LENGTH ];
 
 	//  Command Menu Team buttons
@@ -580,6 +581,7 @@ public:
 	void HideVGUIMenu( void );
 	void HideTopMenu( void );
 	void HideWelcome(); // H9
+	void RallyWelcome(); // H9: every frame
 
 	CMenuPanel* CreateTextWindow( int iTextToShow );
 

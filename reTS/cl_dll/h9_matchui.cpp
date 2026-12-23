@@ -6,49 +6,103 @@
 #include "h9_cmdui_engine.h"
 #include "h9_matchhud_v2.h"
 #include "h9_matchui.h"
+#include "h9_entmod_v2.h"
+#include "h9_racehud.h" // H9RaceHud_Here
+#include "h9_sthud.h"	// H9StHud_UnderBoard
 
 #include <stdio.h>
 #include <string.h>
 
 namespace
 {
-cvar_t* s_cvOn;
+cvar_t *s_cvOn, *s_cvEntMod;
 char s_level[64];
 int s_said = -1; // the server's word on this map, -1 none yet
-bool s_look;
+h9match::Kind s_kind = h9match::K_NONE;
+bool s_race, s_entmod;		 // what s_kind was worked out with
+float s_flAsked = -1000;	 // when the server's info was last looked at
+h9entmod::Card s_card;		 // the entity EntMod last spoke of
 
-// A new map: the word given on the last one is no word on this.
+void Decide() { s_kind = h9match::KindOf(s_level, s_said, s_race, s_entmod); }
+
+// A new map: the word given on the last one is no word on this. A race and EntMod's tools are known only once the server has said so.
 void CheckLevel()
 {
 	const char* level = gEngfuncs.pfnGetLevelName();
 	if (!level)
 		level = "";
-	if (0 == strncmp(level, s_level, sizeof(s_level) - 1))
+	const bool another = 0 != strncmp(level, s_level, sizeof(s_level) - 1);
+	if (another)
+	{
+		snprintf(s_level, sizeof(s_level), "%s", level);
+		s_said = -1;
+		s_flAsked = -1000;
+		s_card = h9entmod::Card();
+	}
+	const float now = gEngfuncs.GetClientTime();
+	const bool race = H9RaceHud_Here();
+	bool entmod = s_entmod;
+	if (now < s_flAsked || now - s_flAsked > 1.0f)
+	{
+		s_flAsked = now;
+		const char* v = gEngfuncs.ServerInfo_ValueForKey("entmod");
+		entmod = v && v[0] == '1';
+	}
+	if (!another && race == s_race && entmod == s_entmod)
 		return;
-	snprintf(s_level, sizeof(s_level), "%s", level);
-	s_said = -1;
-	s_look = h9match::Look(s_level, s_said);
+	s_race = race, s_entmod = entmod;
+	Decide();
 }
+
+class CHudH9EntCard : public CHudBase
+{
+public:
+	bool Init() override
+	{
+		m_iFlags |= HUD_ACTIVE;
+		return true;
+	}
+	bool VidInit() override { return true; }
+	bool Draw(float flTime) override
+	{
+		if (!H9MatchUi_EntMod() || !s_card.Shown(flTime) || H9StHud_UnderBoard())
+			return true;
+		cmdui::Ui& ui = H9CmdUi_Frame();
+		h9entmod::Draw(ui, s_card, ui.S(28), ui.S(110), flTime); // under the power-up and the zoom
+		return true;
+	}
+};
+CHudH9EntCard s_cardHud;
 } // namespace
 
 void H9MatchUi_Init()
 {
 	s_cvOn = CVAR_CREATE("cl_h9_match_ui", "1", FCVAR_ARCHIVE);
+	s_cvEntMod = CVAR_CREATE("cl_h9_entmod_ui", "1", FCVAR_ARCHIVE);
+	s_cardHud.Init();
+	gHUD.AddHudElem(&s_cardHud);
 }
 
 bool H9MatchUi_On()
 {
-	if (s_cvOn == nullptr || s_cvOn->value == 0.0f)
-		return false;
 	CheckLevel();
-	return s_look && H9CmdUi_Can();
+	if (s_kind == h9match::K_NONE)
+		return false;
+	const cvar_t* cv = s_kind == h9match::K_ENTMOD ? s_cvEntMod : s_cvOn;
+	return cv != nullptr && cv->value != 0.0f && H9CmdUi_Can();
 }
+
+bool H9MatchUi_EntMod() { return H9MatchUi_On() && s_kind == h9match::K_ENTMOD; }
+
+bool H9MatchUi_Open() { return H9MatchUi_On() && s_kind != h9match::K_MATCH; }
+
+bool H9MatchUi_EntLine(const char* text) { return H9MatchUi_EntMod() && h9entmod::Read(s_card, text, gEngfuncs.GetClientTime()); }
 
 void H9MatchUi_Heard(bool plays)
 {
 	CheckLevel();
 	s_said = plays ? 1 : 0;
-	s_look = h9match::Look(s_level, s_said);
+	Decide();
 }
 
 int H9MatchUi_Side()

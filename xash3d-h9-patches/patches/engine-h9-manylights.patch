@@ -1,0 +1,121 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -667,6 +667,9 @@
+ 	"uniform vec4 uLight2;\n"    // x the lamps' own light (h9_nr_lighting), y bounce (h9_nr_bounce)
+ 	"uniform vec4 uMode;\n"      // x glass (added on top), y alpha test, z a probe is bound, w a lightmap is bound
+ 	"uniform vec4 uLmTexel;\n"   // xy one luxel in the lightmap page, z the lightmap slope's share of the light
++	"#ifndef NR_SPOTS\n"
++	"#define NR_SPOTS 8\n"
++	"#endif\n"
+ 	"#if defined(NR_BLEND) && !defined(NR_MODEL)\n"
+ 	"#define NR_LAMPS 12\n"
+ 	"#else\n"
+@@ -694,10 +697,10 @@
+ 	"uniform vec4 uShadowI;\n"     // their brightness (lamps 0 to 3), as the face lights' uLightCol.a
+ 	"uniform vec4 uShadowI2;\n"    // lamps 4 to 7
+ 	"uniform vec4 uShadowT[8];\n"  // their tiles in the atlas: xy the slot's corner, z one face's size (0 to 1), w in texels (negative: models not drawn this frame)
+-	"uniform vec4 uSpotPos[8];\n"  // the flashlights: xyz the lens, w the reach (0 none)
+-	"uniform vec4 uSpotDir[8];\n"  // xyz the way it points, w the cosine of the cone's outer edge
+-	"uniform vec4 uSpotCol[8];\n"  // rgb its light, a the cosine of the cone's inner edge
+-	"uniform vec4 uSpotT[8];\n"    // its shadow map's tile in the atlas: xy the corner, z the size (0 to 1), w in texels (0 none)
++	"uniform vec4 uSpotPos[NR_SPOTS];\n"  // the flashlights: xyz the lens, w the reach (0 none)
++	"uniform vec4 uSpotDir[NR_SPOTS];\n"  // xyz the way it points, w the cosine of the cone's outer edge
++	"uniform vec4 uSpotCol[NR_SPOTS];\n"  // rgb its light, a the cosine of the cone's inner edge
++	"uniform vec4 uSpotT[NR_SPOTS];\n"    // its shadow map's tile in the atlas: xy the corner, z the size (0 to 1), w in texels (0 none)
+ 	"uniform sampler2D uSpotAtlas;\n"
+ 	"varying vec2 vTc;\n"
+ 	"varying vec2 vLm;\n"
+@@ -1167,11 +1170,11 @@
+ 	// the flashlights: a cone from the lens, soft at its edge, an inverse square windowed to its reach, its shadow map
+ 	"	vec3 spotd = vec3(0.0);\n"
+ 	"	vec3 spots = vec3(0.0);\n"
+-	"	for (int k = 0; k < 8; k++)\n"
++	"	for (int k = 0; k < NR_SPOTS; k++)\n"
+ 	"	{\n"
+ 	"		vec4 sp = uSpotPos[k];\n"
+ 	"		if (sp.w < 1.0)\n"
+-	"			continue;\n"
++	"			break;\n" // they stand in a row, NR_SpotSetUniforms ends it with an empty one
+ 	"		vec3 d = sp.xyz - vPos;\n"
+ 	"		float dist = length(d);\n"
+ 	"		vec3 l = d / max(dist, 1.0e-3);\n"
+@@ -1830,12 +1833,14 @@
+ 	return GL_MaxTextureUnits() >= NR_BLEND_UNIT + NR_BLEND_PROBES - 1;
+ }
+ 
++static int nr_maxspots = 8; // how many flashlights the surface shader holds on this card: NR_MAX_SPOTS, or 8 where it has no room for so many uniforms
++
+ static qboolean NR_BuildSurfaceProgram( nr_surface_program_t *sp, const char *name, const char *defines )
+ {
+ 	char def[160];
+ 	GLhandleARB p;
+ 
+-	Q_snprintf( def, sizeof( def ), "%s%s", defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
++	Q_snprintf( def, sizeof( def ), "#define NR_SPOTS %i\n%s%s", nr_maxspots, defines ? defines : "", NR_CanBlend() ? "#define NR_BLEND 1\n" : "" );
+ 	p = NR_LinkEx( name, nr_surface_vs, nr_surface_fs, def );
+ 
+ 	if( !p )
+@@ -1931,6 +1936,12 @@
+ 
+ static qboolean NR_BuildPrograms( void )
+ {
++	GLint uniforms = 0;
++
++	// with 32 flashlights the largest surface shader takes about 1180 of them, with 8 about 800
++	pglGetIntegerv( GL_MAX_FRAGMENT_UNIFORM_COMPONENTS_ARB, &uniforms );
++	nr_maxspots = uniforms >= 1280 ? 32 : 8;
++
+ 
+ 	if( !NR_BuildSurfaceProgram( &nr.surf, "surface", NULL ) || !NR_BuildSurfaceProgram( &nr.model, "model", "#define NR_MODEL 1\n" )
+ 		|| !NR_BuildSurfaceProgram( &nr.split, "surface split", "#define NR_SPLIT 1\n" ))
+@@ -7468,8 +7479,8 @@
+ draws its old dot of light, so h9_newrenderer 0 looks as it did.
+ ================
+ */
+-#define NR_MAX_SPOTS   8     // the uSpot* arrays
+-#define NR_SPOT_QUEUE  32    // what client.dll may hand in in one frame
++#define NR_MAX_SPOTS   32    // the most the uSpot* arrays hold (nr_maxspots: on this card)
++#define NR_SPOT_QUEUE  NR_MAX_SPOTS // what client.dll may hand in in one frame, the nearest first: what is taken is drawn, the rest gets the old dot of light
+ #define NR_SPOT_TILES  6     // a slot is 3 x 2 faces
+ #define NR_SPOT_BEAMS  4     // the spots the beam pass marches through
+ #define NR_SPOT_SLOT   -2    // nr_shslot_t.light of the slot the flashlights hold
+@@ -7573,7 +7584,7 @@
+ 	}
+ 	if( !s )
+ 	{
+-		if( nrsp.numqueue >= NR_SPOT_QUEUE )
++		if( nrsp.numqueue >= nr_maxspots )
+ 			return 0;
+ 		s = &nrsp.queue[nrsp.numqueue++];
+ 	}
+@@ -7636,7 +7647,7 @@
+ 	}
+ 
+ 	qsort( all, n, sizeof( all[0] ), NR_SpotOrder );
+-	nrsp.num = Q_min( n, NR_MAX_SPOTS );
++	nrsp.num = Q_min( n, nr_maxspots );
+ 	memcpy( nrsp.spot, all, sizeof( all[0] ) * nrsp.num );
+ }
+ 
+@@ -7822,14 +7833,16 @@
+ 	static const float none[NR_MAX_SPOTS][4];
+ 	const qboolean on = !nr.capturing && nrsp.num > 0 && h9_nr_flashlights.value > 0.0f;
+ 
++	const int num = on ? Q_min( nrsp.num + 1, nr_maxspots ) : 1; // with the empty one the shader stops at
++
+ 	if( nr.cur->uSpotPos < 0 )
+ 		return;
+ 
+ 	pglUniform1iARB( nr.cur->uSpotAtlas, NR_SHADOW_UNIT );
+-	pglUniform4fvARB( nr.cur->uSpotPos, NR_MAX_SPOTS, on ? &nrsp.u_pos[0][0] : &none[0][0] );
+-	pglUniform4fvARB( nr.cur->uSpotDir, NR_MAX_SPOTS, on ? &nrsp.u_dir[0][0] : &none[0][0] );
+-	pglUniform4fvARB( nr.cur->uSpotCol, NR_MAX_SPOTS, on ? &nrsp.u_col[0][0] : &none[0][0] );
+-	pglUniform4fvARB( nr.cur->uSpotT, NR_MAX_SPOTS, on ? &nrsp.u_t[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotPos, num, on ? &nrsp.u_pos[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotDir, num, on ? &nrsp.u_dir[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotCol, num, on ? &nrsp.u_col[0][0] : &none[0][0] );
++	pglUniform4fvARB( nr.cur->uSpotT, num, on ? &nrsp.u_t[0][0] : &none[0][0] );
+ }
+ 
+ /*

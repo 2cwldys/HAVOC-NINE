@@ -1,6 +1,8 @@
 // ---- H9 match modes: the UI v2 look, who gets it (h9_matchhud_v2.h has the rule and draws the match bar) --------------------------------------
 // cl_h9_match_ui 1 (default): every map the match mode plays on, and h9_tdm_, has its bar, marks, notices, scoreboard, side window, vitals, weapon, weapon
 // bar, kill feed, chat and watcher's strip in the command UI's look, in the colour the player gives the panels. 0: as they were.
+// A race and a rally wear it with them (h9_racehud_v2.h). cl_h9_entmod_ui 1 (default) is the same for the EntMod maps, by itself: 0 and they are as they
+// were (h9_entmod_v2.h has EntMod's own words).
 // Plain deathmatch, deathmatch with mp_teamplay on and Capture the Briefcase are TS's own whatever it is set to; Strategy, Roleplay and Adventure
 // have cl_h9_st_ui and cl_h9_arp_ui.
 #pragma once
@@ -9,6 +11,12 @@
 void H9MatchUi_Init();
 // This map's HUD is drawn in the new look.
 bool H9MatchUi_On();
+// It is an EntMod map, and drawn so.
+bool H9MatchUi_EntMod();
+// It is one with no sides of its own (a race, an EntMod map), and drawn so: the scoreboard is one list where nobody plays in teams.
+bool H9MatchUi_Open();
+// A line for the engine's notify corner: true when it is EntMod's about an entity and stands on the card instead.
+bool H9MatchUi_EntLine(const char* text);
 // The server's own word (H9Look): the match mode plays on this map.
 void H9MatchUi_Heard(bool plays);
 // The local player's side, 1 up; 0 none.

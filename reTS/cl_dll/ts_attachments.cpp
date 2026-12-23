@@ -25,6 +25,7 @@ extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 
 #include <string.h>
 #include <math.h>
+#include <algorithm>
 #include "h9_rallycar.h" // H9RallyCar_IsCarEntity (rally mode: a car has no person's blob shadow)
 #include "h9_spotlight.h" // the flashlight cones the new renderer draws (h9spot::Make)
 
@@ -33,7 +34,8 @@ extern Vector v_origin, v_angles; // view origin/angles (cl_dll/view.cpp): the p
 #define TS_ATT_LASER 2 // attach bit 1 (value 2)
 #define TS_ATT_FLASH 4 // attach bit 2 (value 4)
 
-#define TS_MAXPLAYERS 33 // 1..32 players (index 0 unused) — matches the original's 0..0x20 loop
+#define TS_MAXPLAYERS MAX_PLAYERS_HUD // H9: every slot of a 128-slot server, index 0 unused (the original's 0..0x20 left out the light and laser of
+                                      // everybody past slot 32, the player's own too)
 
 static_assert(h9spot::kFlashBit == TS_ATT_FLASH, "h9_spotlight.h's flashlight bit is ActItems'");
 static_assert(h9spot::kDimLight == EF_DIMLIGHT, "h9_spotlight.h's hand light is EF_DIMLIGHT");
@@ -661,6 +663,12 @@ void TS_Spots_Feed()
 	extern Vector TS_AimEye();
 	const float now = (float)gEngfuncs.GetClientTime();
 	const int maxClients = gEngfuncs.GetMaxClients();
+	// The renderer takes a number of cones and answers no to the rest, which then get the old dot of light: his own goes in first, then
+	// the nearest to the eye, so on a full server of 128 every light shows and the far ones are the plain ones.
+	static struct { h9spot::Spot spot; float dist; } s_list[TS_MAXPLAYERS];
+	static int s_order[TS_MAXPLAYERS];
+	int num = 0;
+	const Vector from = TS_AimEye();
 	for (int i = 1; i <= maxClients && i < TS_MAXPLAYERS; i++)
 	{
 		const int attach = g_playerAttach[i];
@@ -701,15 +709,23 @@ void TS_Spots_Feed()
 			gEngfuncs.pfnAngleVectors(ang, fwd, nullptr, nullptr);
 			made = h9spot::Make(i, attach, effects, SpotGunAtt(i, now), pos, fwd, spot);
 		}
-		if (made && H9Spot_Add(spot))
-		{
-			s_spotTaken[i] = true;
-			if (i != local->index) // your own lens never glares at you
-			{
-				Vector eye = TS_AimEye();
-				H9Spot_Glare(spot.key, h9spot::GlareOf(spot.origin, spot.dir, eye));
-			}
-		}
+		if (!made)
+			continue;
+		const float d[3] = {spot.origin[0] - from.x, spot.origin[1] - from.y, spot.origin[2] - from.z};
+		s_list[num].spot = spot;
+		s_list[num].dist = i == local->index ? -1.0f : d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+		s_order[num] = num;
+		num++;
+	}
+	std::sort(s_order, s_order + num, [](int a, int b) { return s_list[a].dist < s_list[b].dist; });
+	for (int n = 0; n < num; n++)
+	{
+		const h9spot::Spot& spot = s_list[s_order[n]].spot;
+		if (!H9Spot_Add(spot))
+			continue;
+		s_spotTaken[spot.key] = true;
+		if (spot.key != local->index) // your own lens never glares at you
+			H9Spot_Glare(spot.key, h9spot::GlareOf(spot.origin, spot.dir, from));
 	}
 }
 

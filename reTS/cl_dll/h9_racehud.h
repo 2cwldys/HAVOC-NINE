@@ -24,3 +24,9 @@ bool H9RaceHud_Driving();
 // Where a line of chat begins, in pixels from the left: 10 (the game's own), and to the right of the race HUD's map while that
 // is drawn, since the chat's lines stand in the same corner.
 int H9RaceHud_ChatLeft();
+
+// The server has sent this map's race: it is one.
+bool H9RaceHud_Here();
+
+// How far up from the screen's foot the map's plate reaches in the new look (h9_racehud_v2.h), in pixels; 0 while it is not drawn.
+float H9RaceHud_MapTall();

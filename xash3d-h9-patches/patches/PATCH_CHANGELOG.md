@@ -165,6 +165,7 @@ about the first kind:
 | 116 | `mainui-h9-smokeall.patch` | `BaseMenu.cpp` (`UI_UpdateMenu`), `controls/H9MenuLogo.cpp` and `.h` (`CMenuH9Logo::Backdrop`, `UI_H9Backdrop` new), `menus/CustomGame.cpp` | menu.dll. The smoke of `mainui-h9-menuhelm.patch` is drawn behind every screen of the menu; the helmet and the name only on the main menu, as before. Browse Content's text names map configs. After `mainui-h9-mods.patch` |
 | 117 | `engine-h9-modfiles.patch` | `engine/common/h9_mods.c` (`Mods_ReadUpTo`, `Mods_AddFile`, `Mods_WalkFiles`, `Mods_ListFiles`, `Mods_Files`, `Mods_OpenFolder` new; `Mods_ReadText`, `Mods_Label`, `Mods_Record`, `Mods_Show`, `Mods_f`), `engine/client/cl_h9modget.c` (`H9Get_Tell`, `H9Get_Look`) | xash.dll. `h9_mod files <mod>` writes `ts_mods/files.txt`: the mod's files with their sizes, marked added, changed or removed against the release before it when that one is still on the disk. `h9_mod folder <mod>` opens its folder in the system's file window. It hands on which HAVOC 9 a mod is made for. After `engine-h9-modcfg.patch` |
 | 118 | `mainui-h9-modfiles.patch` | `controls/H9Mods.cpp` and `.h` (`CMenuH9FileList` new), `menus/CustomGame.cpp` | menu.dll. Browse Content, Installed: the button Files shows the picked mod's files and sizes in place of its picture, green added, orange changed with the old and the new size, red removed; it scrolls. Open folder opens the mod's folder. "Made for HAVOC 9 1.75" stands there and in the question before an install. After `mainui-h9-smokeall.patch`; needs `engine-h9-modfiles.patch` |
+| 119 | `engine-h9-manylights.patch` | `ref/gl/gl_newrender.c` (`nr_maxspots` new; `nr_surface_fs`, `NR_BuildSurfaceProgram`, `NR_BuildPrograms`, `NR_SpotPick`, `NR_SpotSetUniforms`, the function that takes a light in) | ref_gl.dll. h9_newrenderer 1 draws up to 32 flashlights at once instead of 8. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3898,3 +3899,15 @@ old renderer looked at on ts_dojo. h9chain: every link applies plain. NOT measur
 
 - `engine/client/cl_idproof.c`: the browser build answers the server's question for the player id too, as the Windows game does.
 - After `engine-h9-modfiles.patch` in `xash.bat`. The Windows build's code is unchanged by it; the browser build was rebuilt with it.
+
+### 2026-12-23 -- engine-h9-manylights.patch: 32 flashlights at once (new)
+
+- `ref/gl/gl_newrender.c`: the surface shader's flashlight arrays hold 32 instead of 8 (`NR_SPOTS`), and its loop ends at the first empty one, so a view with
+  one light costs what it did. What the renderer has no room for it refuses, and client.dll draws the old dot of light for it.
+- 32 lights take about 1,180 of the shader's uniform numbers. A driver that has fewer than 1,280 (`GL_MAX_FRAGMENT_UNIFORM_COMPONENTS`) keeps 8, so the
+  new renderer still starts there. That case was NOT tried: no such card here.
+- The fault this came from, no light for a player past slot 32, was in client.dll (item 376), not here.
+- After `mainui-h9-modfiles.patch` in `xash.bat`. The browser build has no new renderer (`XASH_GLES`), so nothing changes there.
+
+Tried in the game on ts_dojo, 1280x720, a server with 128 of 128 players: lights from slots 90, 126, 127 and the player's own in 128; 90 lights at once ran at
+about 120 frames a second (GeForce RTX 5060 Ti). No GL errors.

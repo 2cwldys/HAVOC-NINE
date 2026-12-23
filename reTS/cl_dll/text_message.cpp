@@ -238,6 +238,11 @@ bool CHudTextMessage::MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf
 			ConsolePrint(psz + 1); // and stays in the console, out of the notify area
 			break;
 		}
+		if (H9MatchUi_EntLine(psz + 1)) // H9: EntMod's words about an entity stand on a card in the new look (h9_entmod_v2.h)
+		{
+			ConsolePrint(psz + 1);
+			break;
+		}
 		ConsolePrint(psz);
 		break;
 

@@ -314,7 +314,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
-| `cl_h9_match_ui` | `1` | the match modes (Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior, every h9_tdm_ map) wear the dark HUD, side window and scoreboard of Strategy (1); 0 their look before. Plain Deathmatch, Team Deathmatch and Capture the Briefcase never wear it | client library |
+| `cl_h9_match_ui` | `1` | the match modes (Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior, every h9_tdm_ map) and the race and rally maps wear the dark HUD, side window and scoreboard of Strategy (1); 0 their look before. Plain Deathmatch, Team Deathmatch and Capture the Briefcase never wear it | client library |
+| `cl_h9_entmod_ui` | `1` | EntMod maps (entmap in the name, or a server with `entmod 1`) wear the dark HUD: a card for the thing you look at, the chat, the scoreboard and the equipment menu (1); 0 the old look, exactly as it was. EntMod's commands are the same with both | client library |
 | `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (st_side1_color to st_side4_color) wear that colour and its emblem (1); 0 as the models | client library |
 | `cl_h9_st_ui` | `1` | the new look of Strategy's HUD, command view, scoreboard and E menus (1); 0: the look of before. | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |

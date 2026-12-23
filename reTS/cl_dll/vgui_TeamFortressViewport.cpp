@@ -660,6 +660,7 @@ void TeamFortressViewport::Initialize()
 
 	// Clear out some data
 	m_iGotAllMOTD = true;
+	m_bRallyIntro = false;
 	m_iRandomPC = false;
 	m_flScoreBoardLastUpdated = 0;
 	m_flSpectatorPanelLastUpdated = 0;
@@ -1601,6 +1602,17 @@ void TeamFortressViewport::HideWelcome()
 		HideTopMenu();
 }
 
+// H9: at a join the server asks for the rally main menu before the player's own data says that this is a rally, so the stock welcome window
+// came up for it. As soon as that is known the window gives way to the main menu; one that the player has closed himself stays closed.
+void TeamFortressViewport::RallyWelcome()
+{
+	if (!m_bRallyIntro || !H9CarMenu_RallyMode())
+		return;
+	m_bRallyIntro = false;
+	if (m_pCurrentMenu && m_pCurrentMenu->GetMenuID() == MENU_INTRO && !H9CarMenu_MenuUp())
+		ShowVGUIMenu(MENU_INTRO);
+}
+
 // Remove the top VGUI menu, and bring up the next one
 void TeamFortressViewport::HideTopMenu()
 {
@@ -2122,6 +2134,9 @@ bool TeamFortressViewport::MsgFunc_VGUIMenu(const char* pszName, int iSize, void
 		strncpy(m_sMapName, READ_STRING(), sizeof(m_sMapName));
 		m_sMapName[sizeof(m_sMapName) - 1] = '\0';
 	}
+
+	if (iMenu == MENU_INTRO)
+		m_bRallyIntro = true; // H9: only the rally server code sends this one
 
 	// Bring up the menu6
 	ShowVGUIMenu(iMenu);

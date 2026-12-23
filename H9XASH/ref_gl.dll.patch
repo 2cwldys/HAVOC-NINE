@@ -15,9 +15,10 @@ Rebuilt 2026-12-22 (night): engine-h9-nrorder.patch (new, the chain's last ref/g
 Rebuilt 2026-12-22 (late night): engine-h9-nrpick.patch and engine-h9-corners.patch (new, the chain's last ref/gl links): the lamps whose shadows can fall on a part of the map are looked up once a map (h9_nr_pick 1), and a model's corners are worked out and sent once each (h9_studio_corners 1); 0 as before for both. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22 (night): engine-h9-worldflat.patch (new, the chain's last ref/gl link): the faces of the world that nothing changes are kept in one short table, read and drawn from it (h9_world_flat 1; 0 as before; needs h9_world_batch 1 and h9_nr_order 1). Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-23: engine-h9-worldflat.patch again: on maps with many doors, lamps and other brush entities (most of The Specialists' own) the map itself was not drawn, on both renderers, depending on where one stood. Each brush entity's lightmap pass took all the world's plain faces in view with it (R_BlendLightmaps). Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
-Size          : 1617920 bytes
-SHA256        : 595ADB256917170A3B55A614F0887EB7B0053DEA086CB268F691AE69E4D043BB
-MD5           : A493DC7D603092A6CFBCECE14996AF21
+Rebuilt 2026-12-23 (later): engine-h9-manylights.patch (new, the chain's last link): h9_newrenderer 1 draws up to 32 flashlights at once, the nearest first, instead of 8 (8 still on a graphics card that has no room for more). With client.dll item 376, which hands in the lights of all 128 player slots. Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1619968 bytes
+SHA256        : E32A22C43AC0CDE82B28EB4FDCC01DC448082CE73A4DD44645C4E51E83033F2A
+MD5           : AB0C11CD3988751BB5DC7341CF4A9703
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

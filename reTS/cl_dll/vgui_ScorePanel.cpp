@@ -2333,7 +2333,7 @@ static void MatchSideNames(int side, h9board::Side& d)
 bool ScorePanel::V2()
 {
 	if (H9MatchUi_On())
-		return gHUD.m_Teamplay && MatchSides() > 0;
+		return gHUD.m_Teamplay ? MatchSides() > 0 : H9MatchUi_Open(); // a race and an EntMod map: one list of everybody
 	return H9CmdUi_On() && H9Strategy_OnMap() && gHUD.m_Teamplay && !H9CmdUi_Frame().PlainMode();
 }
 
@@ -2382,7 +2382,8 @@ void ScorePanel::DrawV2()
 	const bool pool = g_bScorePool && (match || (status.flags & h9note::S_TICKETS) != 0);
 	int shown = 0;
 	static const char* const none[4] = {"SIDE 1", "SIDE 2", "SIDE 3", "SIDE 4"};
-	m.sides = match ? MatchSides() : (st.sides > 2 ? V_min(st.sides, 4) : 2);
+	const bool open = match && !gHUD.m_Teamplay;
+	m.sides = open ? 0 : match ? MatchSides() : (st.sides > 2 ? V_min(st.sides, 4) : 2);
 	for (int s = 0; s < m.sides; s++)
 	{
 		h9board::Side& d = m.side[s];
@@ -2409,6 +2410,25 @@ void ScorePanel::DrawV2()
 				FillBoardRow(d.rows.back(), slot, sides.commander[s + 1], slot == m_iLastKilledBy && 0 != m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime);
 				shown++;
 			}
+		}
+	}
+	if (open)
+	{
+		m.sides = 1;
+		h9board::Side& d = m.side[0];
+		d.team = 0;
+		snprintf(d.tag, sizeof(d.tag), "%s", FreeForAllLabel()); // the old board's own word
+		for (char* c = d.tag; *c; c++)
+			if (*c >= 'a' && *c <= 'z')
+				*c -= 32;
+		for (int i = 0; m_iNumBlocks > 0 && i < m_Blocks[0].count; i++)
+		{
+			const int slot = m_Blocks[0].players[i];
+			if (!g_PlayerInfoList[slot].name)
+				continue;
+			d.rows.emplace_back();
+			FillBoardRow(d.rows.back(), slot, 0, slot == m_iLastKilledBy && 0 != m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime);
+			shown++;
 		}
 	}
 	m.kills = g_bScoreKills, m.assists = g_bScoreAssists;
