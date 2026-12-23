@@ -42,6 +42,15 @@
  * lists every player, by slot alone when there is no usable h9_clientid, and h9web names whoever
  * is not a member of the server's community, to be kicked with a link to join.
  *
+ * GUESTS (1.17; h9_presence_guests 1, the default). The report also names the people who play here
+ * without a proven account ("guests": slot, name, minutes in game, and web 1 for a browser client), for
+ * the site's "who's playing" and "online now", where each is marked GUEST; h9web keeps them in memory
+ * alone and leaves out every slot whose id is an account's. Bots and HLTV are none, nor is anybody who
+ * connects from the machine a dedicated server runs on (own_machine): that is decided here, and no
+ * address is sent for it. A browser player comes in through the site's relay, which may well run on
+ * this very machine, so h9_web 1 in the userinfo counts wherever it comes from. On a Create Game
+ * everybody counts, its own player too. 0: the report says "guests": false and the site shows none.
+ *
  * FOR OTHER PLUGINS: natives h9p_ready, h9p_server, h9p_server_id, h9p_api, h9p_sign, h9p_nonce,
  * h9p_report_soon and h9p_muted (include/h9_community.inc), which h9_community.sma uses.
  *
@@ -176,7 +185,7 @@
 #pragma dynamic 8192
 
 #define PLUGIN  "H9 Presence"
-#define VERSION "1.16"
+#define VERSION "1.17"
 #define AUTHOR  "2cwldys"
 
 #define MAX_BODY        (MAX_PLAYERS * ROOM_PER_PLAYER + 2048)   // the largest report, in bytes: every
@@ -206,7 +215,7 @@
 new g_cv_public;                         // h9_public: a Create Game announces itself to the H9 server list
 new bool:g_pub_sent = false;             // announced now: a closing message is due when h9_public goes back to 0
 new g_pub_err[96];                       // why the last announcement did not get through, or ""
-new g_cv_url, g_cv_server, g_cv_key, g_cv_interval, g_cv_challenge, g_cv_names, g_cv_enroll, g_cv_autoenroll;
+new g_cv_url, g_cv_server, g_cv_key, g_cv_interval, g_cv_challenge, g_cv_names, g_cv_guests, g_cv_local, g_cv_enroll, g_cv_autoenroll;
 new g_cv_require, g_cv_require_grace;    // h9_require_account and its grace period
 new g_cv_auth;                           // h9_authenticated: 0 asks h9web not to authenticate or rate this server
 new g_cv_preset;                         // h9_preset: the game-mode preset this server runs (WHICH PRESET, above)
@@ -359,6 +368,9 @@ public plugin_init()
 	g_cv_interval  = register_cvar("h9_presence_interval", "60");
 	g_cv_challenge = register_cvar("h9_presence_challenge", "1");
 	g_cv_names     = register_cvar("h9_presence_names", "0");
+	// People without an account, for the site's lists; and this machine's other addresses, for own_machine
+	g_cv_guests    = register_cvar("h9_presence_guests", "1");
+	g_cv_local     = register_cvar("h9_presence_local", "");
 	// The enrollment code: in the server's rules (FCVAR_SERVER) while h9web looks for it there.
 	// FCVAR_UNLOGGED keeps each change out of the log and off every player's screen.
 	g_cv_enroll     = register_cvar("h9_presence_enroll", "", FCVAR_SERVER | FCVAR_UNLOGGED);
@@ -1399,6 +1411,9 @@ build_report(const reason[], const server[])
 	app_raw(",^"players^":[");
 
 	new n = 0, now = get_systime();
+	// who is no guest for now: still proving an account, or with an id the list does not carry (two games
+	// have it, or there is no room), which h9web could not tell from an account's
+	new bool:held[MAX_PLAYERS + 1];
 	for (new id = 1; id <= g_max; id++)
 	{
 		if (!g_in[id] || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
@@ -1407,6 +1422,7 @@ build_report(const reason[], const server[])
 		}
 		if ((g_nonce[id][0] || g_fetching[id]) && !g_proof[id][0] && now - g_asked[id] < PROOF_WAIT)
 		{
+			held[id] = true;
 			continue;
 		}
 		get_user_info(id, "h9_clientid", g_ids[n], charsmax(g_ids[]));
@@ -1427,6 +1443,7 @@ build_report(const reason[], const server[])
 	for (new i = 0; i < n; i++)
 	{
 		new bool:full = g_hasid[i] && (!listed_twice(i, n) || g_proof[g_who[i]][0]);
+		held[g_who[i]] = g_hasid[i] && !full;
 		if (!full && !g_names && !g_members)
 		{
 			continue;
@@ -1434,6 +1451,7 @@ build_report(const reason[], const server[])
 		if (g_len > MAX_BODY - ROOM_PER_PLAYER)
 		{
 			g_left_out++;
+			held[g_who[i]] = g_hasid[i];
 			continue;
 		}
 		if (sent)
@@ -1450,7 +1468,9 @@ build_report(const reason[], const server[])
 		}
 		sent++;
 	}
-	app_raw("]}");
+	app_byte(']');
+	app_guests(server, held);
+	app_byte('}');
 	if (g_left_out)
 	{
 		log_amx("[PRESENCE] The report was full: %d player(s) left out of it.", g_left_out);
@@ -1698,6 +1718,126 @@ app_name_only(id)
 	app_byte('}');
 }
 
+/** The people here without a proven account, as the report's guests (GUESTS, above). */
+app_guests(const server[], const bool:held[])
+{
+	app_raw(",^"guests^":");
+	if (!get_pcvar_num(g_cv_guests))
+	{
+		app_raw("false");
+		return;
+	}
+	app_byte('[');
+	new bound[64], net[64], local[256];
+	get_cvar_string("ip", bound, charsmax(bound));
+	get_cvar_string("net_address", net, charsmax(net));
+	get_pcvar_string(g_cv_local, local, charsmax(local));
+	new bool:dedicated = is_dedicated_server() != 0;
+	new ip[64], web[8], name[64], bool:browser, bool:first = true;
+	for (new id = 1; id <= g_max; id++)
+	{
+		if (!g_in[id] || held[id] || g_linked[id] || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+		{
+			continue;
+		}
+		get_user_info(id, "h9_web", web, charsmax(web));
+		browser = equal(web, "1") != 0;
+		get_user_ip(id, ip, charsmax(ip), 1);
+		if (dedicated && !browser && own_machine(ip, bound, net, server, local))
+		{
+			continue;
+		}
+		if (g_len > MAX_BODY - ROOM_PER_PLAYER)
+		{
+			break;
+		}
+		if (!first)
+		{
+			app_byte(',');
+		}
+		first = false;
+		get_user_name(id, name, charsmax(name));
+		app_raw("{^"slot^":");
+		app_num(id);
+		app_raw(",^"name^":");
+		app_str(name);
+		app_raw(",^"minutes^":");
+		app_num(max(0, get_user_time(id, 1)) / 60);
+		if (browser)
+		{
+			app_raw(",^"web^":1");
+		}
+		app_byte('}');
+	}
+	app_byte(']');
+}
+
+/**
+ * Whether a player's address is the machine a dedicated server runs on: loopback, the address the server
+ * is bound to (ip), the machine's own as the engine found it (net_address), one of h9_presence_local, or
+ * the address it reports as. That last one only when the machine holds it: behind a home router
+ * (net_address is a private one) everybody in the house may come in with it, and they are guests like
+ * anybody else, as is every other address of their network. 127.100.x.x is no loopback of this kind:
+ * the P2P helper gives each friend who joins through it one of those (p2p/lib/codes.js).
+ */
+bool:own_machine(const ip[], const bound[], const net[], const server[], const local[])
+{
+	if (!ip[0])
+	{
+		return false;
+	}
+	if (equali(ip, "loopback") || equal(ip, "::1") || equal(ip, "[::1]"))
+	{
+		return true;
+	}
+	if (equal(ip, "127.", 4))
+	{
+		return !equal(ip, "127.100.", 8);
+	}
+	if (same_host(ip, bound) || same_host(ip, net))
+	{
+		return true;
+	}
+	if (!private_net(net) && same_host(ip, server))
+	{
+		return true;
+	}
+	for (new i = 0; local[i]; i++)
+	{
+		if (local[i] > ' ' && local[i] != ',' && (!i || local[i - 1] <= ' ' || local[i - 1] == ',') && same_host(ip, local[i]))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/** The address ip at the start of list, up to its port, a space, a comma or the end. */
+bool:same_host(const ip[], const list[])
+{
+	new i;
+	for (i = 0; ip[i]; i++)
+	{
+		if (ip[i] != list[i])
+		{
+			return false;
+		}
+	}
+	return i > 0 && (list[i] <= ' ' || list[i] == ':' || list[i] == ',');
+}
+
+/** An IPv4 address of a home or company network: 10/8, 172.16/12, 192.168/16, 100.64/10 or 169.254/16. */
+bool:private_net(const ip[])
+{
+	new a = str_to_num(ip), at = contain(ip, ".");
+	if (at < 0)
+	{
+		return false;
+	}
+	new b = str_to_num(ip[at + 1]);
+	return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127) || (a == 169 && b == 254);
+}
+
 /**
  * The player's network, coarse: an IPv4 address cut to its /24 ("203.0.113"), an IPv6 one to its
  * first three groups (/48). Only sent with a proof; h9web keeps nothing but a keyed hash of it.
@@ -1779,7 +1919,7 @@ send_public(bool:closing)
 	}
 	new EzHttpOptions:opt = ezhttp_create_options();
 	ezhttp_option_set_header(opt, "Content-Type", "application/json");
-	ezhttp_option_set_user_agent(opt, "h9_presence/1.15");
+	ezhttp_option_set_user_agent(opt, "h9_presence/1.17");
 	ezhttp_option_set_timeout(opt, 10000);
 	ezhttp_option_set_connect_timeout(opt, 5000);
 	ezhttp_option_set_body(opt, body);

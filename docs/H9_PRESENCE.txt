@@ -252,6 +252,11 @@
    h9_presence_challenge  1: the id proof (section 8); the default. With 0 no
                           one is proven and an announced id can be copied
    h9_presence_names      1: names in game (section 10). Needs the challenge
+   h9_presence_guests     1: the report also names who plays here without an
+                          account (section 5b); the default. 0: the site
+                          shows none, nor how many
+   h9_presence_local      more addresses of this machine, with spaces between:
+                          who joins from one is no guest (dedicated servers)
    h9_presence_autoenroll 1: a dedicated server enrolls by itself (default);
                           0: a hand-made key only
    h9_presence_enroll     the enrollment code, set and cleared by the plugin
@@ -747,6 +752,18 @@
    name of an account that hides being in game, or where. A guest under any
    other registered name keeps the GUEST mark. A private community's servers
    and a Create Game that is not announced show none.
+   The plugin (1.17) decides who is one, so no address is sent for it. Left out:
+   bots, HLTV, who is still proving an account, two games that show the same
+   h9_clientid, and on a dedicated server whoever connects from the machine it
+   runs on: 127.x.x.x, the address it is bound to, the machine's own (the
+   engine's net_address), the address it reports as when the machine holds that
+   one itself, and those of h9_presence_local. Another computer of the same
+   house is a guest, also when it comes in through the router's address. A
+   browser player comes in through the site's relay, which may run on that very
+   machine, and counts: the page sets h9_web 1 in the userinfo. (Anybody can set
+   that; all it gives is a place on this list.) So does a friend who comes in
+   through the P2P helper (127.100.x.x). On a Create Game everybody counts, its
+   own player too, but it shows only while it is announced.
    A server whose plugin does not name them (older than 1.75) has a number
    alone: its people (players less bots) less the accounts on it, never below
    0. That number may count somebody who plays on the server's own machine.

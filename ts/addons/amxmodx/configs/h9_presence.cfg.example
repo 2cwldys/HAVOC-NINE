@@ -66,6 +66,15 @@ h9_presence_challenge "1"
 h9_presence_names "0"
 
 
+// Guests: 1 also tells havoc9.org who plays here without an account (the name and the minutes, no
+// address), for "who's playing" and "online now", where each is marked GUEST. 0: none are shown, nor
+// how many. Bots are none, nor is anybody who joins from this machine itself (a player of the browser
+// client is one, though the site's relay may run here). A dedicated server knows its loopback and its
+// main address; one with several can name the others in h9_presence_local, with spaces between.
+h9_presence_guests "1"
+h9_presence_local ""
+
+
 // Accounts only: 1 lets in only games that prove a havoc9.org account. Every game is
 // challenged (whatever h9_presence_challenge says); one that cannot prove an account (a
 // Steam client, an older H9XASH, a game with no player id) is kicked at once, one that

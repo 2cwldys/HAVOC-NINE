@@ -211,7 +211,11 @@
          "nonce": "<32 hex>", "devmask": "<32 hex>", "proof": "<64 hex>",
          "net": "203.0.113" },                            (the proof: optional)
        { "slot": 7, "name": "someone" }                   (names only)
-     ] }
+     ],
+     "guests": [ { "slot": 7, "name": "someone", "minutes": 12, "web": 1 } ] }
+                                                          (who plays without an account; web: only for
+                                                           the browser client; false: this server
+                                                           reports none; left out by older plugins)
 
  Refusals: 400 bad_server, bad_request, bad_version, server_mismatch;
  401 bad_signature, stale (ts more than clockSkewSeconds off); 403

@@ -549,7 +549,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_presence
 
-`src/h9_presence.sma`. Config: `h9_presence.cfg`. 14 cvars.
+`src/h9_presence.sma`. Config: `h9_presence.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -557,8 +557,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_presence_autoenroll` | `1` | a dedicated server with no hand-made key enrolls with havoc9.org by itself; a listen server (Create Game) does once its own player is in game, by that player's |
 | `h9_presence_challenge` | `1` | 1: each H9XASH client proves its player id (the default); 0 proves no one, and an announced id can then be copied |
 | `h9_presence_enroll` | (empty) | set by the plugin, not by hand: the code havoc9.org looks for while enrolling |
+| `h9_presence_guests` | `1` | 1: havoc9.org also shows who plays here without an account, as GUEST, with the name and the minutes; 0: it shows none of them |
 | `h9_presence_interval` | `60` | seconds between reports, 30 to 600 |
 | `h9_presence_key` | (empty) | a hand-made key; never shown |
+| `h9_presence_local` | (empty) | more addresses of the machine a dedicated server runs on, with spaces between: who joins from one is not shown as a guest |
 | `h9_presence_names` | `0` | 1: havoc9.org names on H9 maps (needs h9_presence_challenge 1) |
 | `h9_presence_server` | (empty) | a hand-made key's server: its public IPv4:port, as havoc9.org lists it |
 | `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | Where reports go; without its /report, also where the server enrolls and where h9_community's calls go. |
