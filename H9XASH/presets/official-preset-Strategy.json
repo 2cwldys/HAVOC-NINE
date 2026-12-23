@@ -401,7 +401,7 @@
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "e635a782b106cb64dbfa55ee11df7d027a8853d401838bdc809113679deb8e1d",
+      "sha256": "c6e7cd7e311da13fff4f9065fa3455ecb446325383220afb07548c90311d4a9a",
       "note": "build 1.74"
     },
     {
@@ -461,7 +461,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "59c1044e00966a5d78e0fa8002b34c13e800378dfa8e1d31511eedfdaa5c1b53",
+      "sha256": "47559acb3bcdb0b4509aebceb0fdc9654f76045fa12fb4ba2aae43099da4fb7e",
       "note": "build 1.74"
     },
     {
