@@ -2,8 +2,25 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.75
-----------
+Not yet released (after build 1.75)
+-----------------------------------
+  2026-12-23  ed074bfb0  1.75 shadow patch: the browser client with the match modes' new look, and the patch notes for it
+  2026-12-23  1d5ad80c2  The match modes wear the new look: bar, marks, side window, scoreboard, vitals, kill feed, chat, equipment menu
+  2026-12-23  5ba66e6ee  Docs: shipping from a PC without the master tree, a few HD textures only, the patch notes page and its switch, h9_web_friend
+  2026-12-23  38719fc2b  Credits: the list of music files without a known maker is gone from the page
+  2026-12-23  d84c73a7e  Credits: five music tracks are from the 1984 movie Nineteen Eighty-Four, not from The Specialists 3.0
+  2026-12-23  9a7ef3c75  Patch notes: the downloads page lists the newest five releases
+  2026-12-23  1a25131f7  Patch notes: each release has a page of its own
+  2026-12-23  d66e5161d  Deploy settings: no scratch folder on the old PC's D: drive in the other packaging ini files
+  2026-12-23  3ee60939d  Release 1.75: the last pieces, as the live site and game server run them
+  2026-12-23  ac2310181  Release post by hand: the patch notes link is found again
+  2026-12-23  fcf3c54b8  Deploy and web client tools: no more paths on the old PC's D: drive
+  2026-12-23  b48c4deaa  Staging: works on a PC without a D: drive
+  2026-12-23  bc024cd49  Metamod: "meta list" no longer crashes the Linux server
+
+Build 1.75 (2026-12-23)
+-----------------------
+  2026-12-23  2570a00f4  Release 1.75: the build number, the two plugins that carry it, the presets and the notes
   2026-12-23  6c57c26b6  Web client: rebuilt from the engine patches with the TS map fix
   2026-12-23  bfdb598dc  Renderer: the map is there again on The Specialists' own maps (ref_gl.dll, engine-h9-worldflat.patch)
   2026-12-23  1f16bbe0f  Site: password hashes run scrypt first and add the server's pepper after it (k=2)
