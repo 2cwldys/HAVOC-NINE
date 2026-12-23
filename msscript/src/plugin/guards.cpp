@@ -864,6 +864,17 @@ static void Disarm(soldier_t &S)
 
 static float Damage(const soldier_t &S); // below, with the guards' damage
 
+// Whether a weapon's model is in the game: its file is read once a map. Asked for every soldier at every step (Arm), it was read from the
+// disk ten times a second for each of them
+static signed char s_GunFile[ARRAYSIZE(s_Weapons)]; // 0 not asked yet on this map, 1 there, -1 not
+static bool GunThere(const gdweapon_t *pW)
+{
+	signed char &There = s_GunFile[pW - s_Weapons];
+	if (!There)
+		There = FileThere(pW->Model) ? 1 : -1;
+	return There > 0;
+}
+
 // Its side's loadout once, behind its post's own gun (POST GUNS); then whenever the weapon in its hands changes, its script is told
 // how to fire it and how to stand
 static void Equip(soldier_t &S, CMSMonster *pBody)
@@ -982,7 +993,7 @@ static void Arm(soldier_t &S, CMSMonster *pBody)
 	Equip(S, pBody);
 	const gdweapon_t *pW = S.Gun >= 0 && S.Gun < S.nGuns ? WeaponOf(S.Guns[S.Gun]) : NULL;
 	std::string Model = pW ? pW->Model : "";
-	if (pW && !FileThere(pW->Model))
+	if (pW && !GunThere(pW))
 		Model = s_Gun; // a model the map could not load: the gun of arp_h9_guard_gun
 	bool Want = !Model.empty() && CvarNum("arp_h9_guard_gunmodel", 1) != 0;
 	edict_t *pGun = GunOf(S);
@@ -3070,6 +3081,7 @@ void MSGuards_MapStart()
 	s_NextTick = 0;
 	s_Mark = ALLOC_STRING(GD_MARK);
 	s_Dropped.clear();
+	memset(s_GunFile, 0, sizeof(s_GunFile));
 	memset(s_Names, 0, sizeof(s_Names));
 	if (g_pfnMSMonsterDied != Died) // pickups.cpp's, set as the map started; lurkers.cpp puts its own before this one later
 	{

@@ -850,3 +850,11 @@ History
     Seen on a dedicated server with 40 bots: four minutes of orders and ten minutes of a match.
 
     msscript_mm.dll MD5 : c1242236b0e2e5f59bc92d9c362c5209
+
+81. A soldier no longer reads his gun's file ten times a second (2026-12-22; source, this DLL IS NOT BUILT FROM IT YET)
+    plugin\guards.cpp, Arm: whether the model of the weapon in a soldier's hands is in the game was asked by loading the whole file from
+    the disk at each of his steps (every 0.1 s for a post's soldier, every 0.3 s for one of a side's own). GunThere asks once a map.
+    core\script.cpp, CScript::RunScriptEvents: for each event of a script the name for the error log was put together before it was known
+    whether the event is due: some 400 for a soldier or a mutant at every think, and a player's at every frame. An event that is not due
+    is passed over first now; what runs, when and in which order is the same.
+    No rule, time or distance changed, so there is no setting to go back.
