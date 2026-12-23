@@ -257,7 +257,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "ce4773886ea1b863abee42590aa64c912517953f59a28b41db48cf5f493062ec",
+      "sha256": "a34803d65ba6841a980ba2ddc40ec085555c231c4899919f0ddbaa4aaa77ad72",
       "note": "build 1.74"
     },
     {
@@ -317,7 +317,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "4dc99b20586a4c2e4ab068e5cce9313afe394c989ca73c0c6f0e1c70d457c853",
+      "sha256": "97c75aeba314a89113e2c710493b68be9e25f9e6eb998dea77cf3aa198c2945d",
       "note": "build 1.74"
     },
     {
