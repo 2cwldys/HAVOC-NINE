@@ -24,6 +24,7 @@ import { checkUsername, usernameKey, skeleton } from "./usernames.js";
 import { passwordProblem, BusyError } from "./passwords.js";
 import { newUid, derivePlayerId, serverClientId, serverClientId7 } from "./playerid.js";
 import { HttpError } from "./http.js";
+import { transaction } from "./db.js";
 
 export const ROLES = ["user", "moderator", "admin"];
 export const PERMANENT = 253402300799; // 9999-12-31T23:59:59Z
@@ -78,7 +79,9 @@ export function createAccounts({ db, hasher, secrets, config, events }) {
     return !!q.held.get(t, u.key, u.skeleton, exceptId);
   }
 
-  async function create(rawName, password) {
+  // terms (lib/terms.js) when the new account said yes to them: kept with it, or neither is made. Without:
+  // an account nobody has said yes for (bin/h9web-admin.js).
+  async function create(rawName, password, { terms = null } = {}) {
     const u = checkUsername(rawName);
     if (!u.ok) throw new HttpError(400, "invalid_username", u.message);
     const problem = passwordProblem(password, u.username, policy);
@@ -90,7 +93,11 @@ export function createAccounts({ db, hasher, secrets, config, events }) {
     if (nameTaken(u, 0, t)) throw taken();
     let id;
     try {
-      id = Number(q.insert.run(newUid(), u.username, u.key, u.skeleton, hash, t, t).lastInsertRowid);
+      id = transaction(db, () => {
+        const made = Number(q.insert.run(newUid(), u.username, u.key, u.skeleton, hash, t, t).lastInsertRowid);
+        if (terms) terms.agree(made, t);
+        return made;
+      });
     } catch (e) {
       if (/UNIQUE/i.test(String(e && e.message))) throw taken();
       throw e;

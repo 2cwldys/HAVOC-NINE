@@ -15,7 +15,7 @@
 //   mods_events     every hide, show, take-down, release and decision: who, when and why. Kept for as long as the mod, unlike the audit
 //                   log's 90 days
 //   mods_barred     accounts that may send in nothing more
-//   mods_terms      which version of the terms an account said yes to, and when
+//   (which version of the terms an account said yes to is core's: account_terms, lib/terms.js)
 //   mods_removed    one row: the signed list of taken-down mods as it is served, and its rising number
 
 export const MIGRATIONS = [
@@ -130,12 +130,6 @@ export const MIGRATIONS = [
           at INTEGER NOT NULL,
           by_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
           why TEXT NOT NULL
-        );
-        CREATE TABLE mods_terms (
-          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-          version INTEGER NOT NULL,
-          at INTEGER NOT NULL,
-          PRIMARY KEY (account_id, version)
         );
         CREATE TABLE mods_removed (
           id INTEGER PRIMARY KEY CHECK (id = 1),

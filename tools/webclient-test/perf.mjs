@@ -114,7 +114,7 @@ try {
     const password = process.env.H9_PASSWORD;
     if (!password) throw new Error("set H9_PASSWORD to the account's password (--login) or to the one the new account gets (--signup)");
     const route = arg("login") ? "/api/login" : "/api/signup";
-    const r = await fetch(origin + route, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ username: user, password }) });
+    const r = await fetch(origin + route, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ username: user, password, ...(arg("login") ? {} : { terms: 1 }) }) });
     if (r.status !== (arg("login") ? 200 : 201)) throw new Error(route + " on " + origin + " answered " + r.status + ": " + (await r.text()).slice(0, 120));
     const [cname, ...cvalue] = r.headers.getSetCookie()[0].split(";")[0].split("=");
     await tab.send("Network.enable");

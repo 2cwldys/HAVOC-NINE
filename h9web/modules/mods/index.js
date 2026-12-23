@@ -52,7 +52,6 @@ import { publicKey, publicOf, authorText, removedText, readListKey, sign, verify
 import { createStore, StoreError } from "./store.js";
 import { createVisits } from "./visits.js";
 
-export const TERMS_VERSION = 1;
 export const REPORT_KINDS = Object.freeze({ stolen: "It is somebody else's work", harmful: "It does harm", broken: "It does not work", other: "Something else" });
 const WINDOWS = { day: 86400, week: 7 * 86400, month: 30 * 86400, year: 365 * 86400 };
 const PAGE = 24;
@@ -76,7 +75,7 @@ const LIMITS = {
 export const outside = { store: createStore() };
 
 export function createMods(ctx) {
-  const { db, transaction: tx, router: r, auth, accounts, audit, log, settings } = ctx;
+  const { db, transaction: tx, router: r, auth, accounts, terms, audit, log, settings } = ctx;
   const { HttpError } = ctx.http;
   const now = () => Math.floor(Date.now() / 1000);
   const limits = Object.fromEntries(Object.entries({ ...LIMITS, ...settings.limits }).map(([k, v]) => [k, new ctx.limits.RateLimiter(v)]));
@@ -129,8 +128,6 @@ export function createMods(ctx) {
     barred: db.prepare("SELECT * FROM mods_barred WHERE account_id = ?"),
     bar: db.prepare("INSERT OR REPLACE INTO mods_barred (account_id, at, by_id, why) VALUES (?, ?, ?, ?)"),
     unbar: db.prepare("DELETE FROM mods_barred WHERE account_id = ?"),
-    agreed: db.prepare("SELECT 1 FROM mods_terms WHERE account_id = ? AND version = ?"),
-    agree: db.prepare("INSERT OR IGNORE INTO mods_terms (account_id, version, at) VALUES (?, ?, ?)"),
     removed: db.prepare("SELECT * FROM mods_removed WHERE id = 1"),
     setRemoved: db.prepare("INSERT OR REPLACE INTO mods_removed (id, serial, issued, key_id, body, signed) VALUES (1, ?, ?, ?, ?, ?)"),
   };
@@ -212,7 +209,7 @@ export function createMods(ctx) {
     if (!rc.account) throw new HttpError(401, "not_signed_in", "Sign in first: the mods are for people with a havoc9.org account.");
     return fn(rc);
   });
-  const agreed = (a) => !!a && !!q.agreed.get(a.id, TERMS_VERSION);
+  const agreed = (a) => !!a && terms.agreed(a.id);
   const needTerms = () => new HttpError(403, "terms", "Read the terms and say yes to them first.");
   const member = (fn) => signedIn((rc) => {
     if (!agreed(rc.account)) throw needTerms();
@@ -381,7 +378,7 @@ export function createMods(ctx) {
   // ---- without an account ----------------------------------------------------------------------------------------------------------------------
 
   r.get("/api/mods/terms", anyone((rc) => rc.json(200, {
-    version: TERMS_VERSION, agreed: agreed(rc.account), open: open(), account: rc.account ? { username: rc.account.username, admin: rc.staff, game: !!rc.visit } : null,
+    version: terms.version, agreed: agreed(rc.account), open: open(), account: rc.account ? { username: rc.account.username, admin: rc.staff, game: !!rc.visit } : null,
   })));
 
   r.post("/api/mods/claim", anyone(async (rc) => {
@@ -458,8 +455,8 @@ export function createMods(ctx) {
   // ---- members ---------------------------------------------------------------------------------------------------------------------------------------------
 
   r.post("/api/mods/terms", signedIn(async (rc) => {
-    if ((await rc.body()).version !== TERMS_VERSION) throw bad("The terms have changed. Load the page again and read them.", "old_terms");
-    q.agree.run(rc.account.id, TERMS_VERSION, now());
+    if ((await rc.body()).version !== terms.version) throw bad("The terms have changed. Load the page again and read them.", "old_terms");
+    terms.agree(rc.account.id, now());
     rc.json(200, { ok: true });
   }));
 

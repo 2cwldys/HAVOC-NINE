@@ -39,7 +39,11 @@
      Every page's nav has SIGN IN and CREATE ACCOUNT, or, once signed in, the
      username and ACCOUNT, and ADMIN for moderators and admins.
    * Accounts. Anyone can make one with a username and a password; there is
-     no email. A sign-in lasts 30 days, or 14 days unused.
+     no email. A sign-in lasts 30 days, or 14 days unused. A new account
+     agrees to the terms of service (havoc9.org/terms/) as the second step
+     of signing up ("I agree" opens once the text was scrolled to its end);
+     which version, and when, is kept with it. One made with h9web-admin.js
+     create has agreed to nothing yet.
    * PLAY is the web client: H9XASH in the browser, from the main menu to
      the server browser to a game. It starts only for a signed-in account
      that is not suspended. Its game traffic goes through the relay on the

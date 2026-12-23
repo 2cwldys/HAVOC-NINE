@@ -15,6 +15,24 @@
   const root = $("modsView");
   let me = null, inGame = false, redraw = () => {};
 
+  // The terms: the article of the terms page, the one copy of them, asked for when it is first shown. null: it did not come, and then
+  // nobody is asked to say yes. The yes names the version of the text that was shown.
+  async function terms() {
+    try {
+      const url = new URL("../terms/index.html", location.href), r = await fetch(url, { cache: "no-cache" });
+      const text = r.ok ? new DOMParser().parseFromString(await r.text(), "text/html").getElementById("terms") : null;
+      if (!text) return null;
+      const form = text.querySelector("#termsForm");
+      if (form && me.open) form.replaceChildren(el("a", { href: "./?v=claim" }, form.textContent));
+      const own = document.importNode(text, true);
+      own.className = "mods-terms";
+      return own;
+    } catch (e) {
+      return null;
+    }
+  }
+  const NO_TERMS = "The terms could not be loaded. Load this page again in a moment.";
+
   // ---- small things ----
 
   function el(tag, props, ...kids) {
@@ -88,23 +106,23 @@
 
   // ---- before anything is shown ----
 
-  function gate() {
+  async function gate() {
     title("Mods");
     const what = el("p", { class: "mods-say" }, "Maps, models, sounds and textures made by HAVOC 9 players. You install them from the game: Browse Content in the main menu.");
     if (!me.open && !(me.account && me.account.admin)) return show(what, el("p", null, "The mods page is not open yet."));
-    const terms = $("modsTerms");
-    terms.hidden = false;
+    const text = await terms();
     if (!me.account) {
       const next = "?next=" + encodeURIComponent("mods/" + (/^\?[A-Za-z0-9_.=&%-]+$/.test(location.search) ? location.search : ""));
       return show(el("div", { class: "mods-gate" }, what, el("p", null, "To see the list you need a havoc9.org account, and you say yes once to the terms below."), el("div", { class: "mods-do" },
-        link("Sign in", "../account/login/" + next, "btn btn-primary"), link("Create an account", "../account/signup/" + next, "btn btn-ghost")), terms));
+        link("Sign in", "../account/login/" + next, "btn btn-primary"), link("Create an account", "../account/signup/" + next, "btn btn-ghost")), text || el("p", null, NO_TERMS)));
     }
+    if (!text) return show(what, el("p", { class: "forum-error", role: "alert" }, NO_TERMS));
     const out = el("p", { class: "forum-error", role: "alert" });
     const yes = btn("Yes, I agree", async () => {
-      const r = await run(yes, out, () => call("POST", "terms", { version: me.version }));
+      const r = await run(yes, out, () => call("POST", "terms", { version: Number(text.dataset.version) }));
       if (r.ok) location.replace(location.pathname + location.search); // not reload(): that opens the list as far down as this button was
     }, "btn-primary");
-    return show(el("div", { class: "mods-gate" }, what, el("p", null, "Please read the terms. You say yes once; we ask again only when they change."), terms, el("p", { class: "mods-say" }, RISK), el("div", { class: "mods-do" }, yes), out));
+    return show(el("div", { class: "mods-gate" }, what, el("p", null, "Please read the terms. You say yes once; we ask again only when they change."), text, el("p", { class: "mods-say" }, RISK), el("div", { class: "mods-do" }, yes), out));
   }
 
   // ---- the list ----
@@ -433,7 +451,7 @@
     for (const a of $("modsTabs").querySelectorAll("a")) a.classList.toggle("active", a.dataset.view === view);
     const usable = me.open || !!(me.account && me.account.admin);
     $("modsTabs").hidden = !usable && !me.account;
-    if (view === "terms") { title("Terms"); $("modsTerms").hidden = false; return show($("modsTerms")); }
+    if (view === "terms") { title("Terms"); return show((await terms()) || el("p", { class: "forum-error", role: "alert" }, NO_TERMS)); }
     if (view === "claim" && usable) return claim();
     if (view === "mine" && me.account) return mine(); // also with new terms not read yet: an author can always hide or take down their own
     if (!usable || !me.account || !me.agreed) return gate();

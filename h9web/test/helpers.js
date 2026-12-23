@@ -81,7 +81,7 @@ export function request(base, method, pathname, { body, cookie, origin = ORIGIN,
 }
 
 export async function signup(base, username, password = "correct horse battery staple", opts = {}) {
-  const r = await request(base, "POST", "/api/signup", { body: { username, password }, ...opts });
+  const r = await request(base, "POST", "/api/signup", { body: { username, password, terms: 1 }, ...opts });
   if (r.status !== 201) throw new Error("signup failed: " + r.status + " " + r.text);
   return r.cookie;
 }

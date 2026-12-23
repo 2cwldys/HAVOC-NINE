@@ -13,7 +13,7 @@ manifest.json with its signature. No file of a mod is ever on this server.
 
   h9web\modules\mods\   index.js (the API; its head lists every route), rules.js (what a mod may hold), store.js (reads a release from its
                         host), signed.js (the signed texts), visits.js (the game's window), migrations.js, gamenames.txt, bin\mods-key.js
-  havoc9.org\mods\      the page: index.html (the terms are in it), mods.js, bridge.js, mods.css
+  havoc9.org\mods\      the page: index.html, mods.js, bridge.js, mods.css (the terms: havoc9.org\terms\index.html)
   havoc9.org\admin\mods.js   the admin panel's Mods tab
 
 Who sees it: somebody with a havoc9.org account who has said Yes to the terms, on the website and in the game's window. The API refuses
@@ -90,8 +90,9 @@ tell its author. The site sends no messages by itself.
 
 6. The terms
 ------------
-In havoc9.org\mods\index.html, one copy, shown at the Yes and under Terms. Their version is TERMS_VERSION in index.js; raised, everybody is asked
-again. The game keeps the number of the version its account said yes to in terms_seen.ini; the site goes by the account's own Yes only.
+In havoc9.org\terms\index.html, the one copy: a page of its own, linked in every footer; sign-up shows its article, and so does the mods page at the
+Yes and under Terms. Their version is TERMS_VERSION in h9web\lib\terms.js, named in that page too; raised, everybody is asked again. A new account says yes at sign-up and is not asked here; an older one is asked here once. Both are kept in account_terms. The
+game keeps the number of the version its account said yes to in terms_seen.ini; the site goes by the account's own Yes only.
 
 
 7. Before it is opened

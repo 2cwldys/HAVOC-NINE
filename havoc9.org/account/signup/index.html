@@ -24,7 +24,7 @@
   <link rel="icon" type="image/gif" href="../../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../../assets/fonts/fonts.css">
   <link rel="stylesheet" href="../../styles.css?v=1251">
-  <link rel="stylesheet" href="../../assets/account.css?v=1222">
+  <link rel="stylesheet" href="../../assets/account.css?v=1265">
 </head>
 <body>
 
@@ -66,8 +66,9 @@
         </div>
       </div>
 
-      <div class="account-box">
+      <div class="account-box" id="signupBox">
         <form class="account-form" id="signupForm" novalidate>
+          <p class="account-error" id="signupNote" role="alert" hidden></p>
           <div class="account-field">
             <label for="username">Username</label>
             <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
@@ -88,6 +89,18 @@
         <p class="account-alt">Have an account? <a href="../login/" data-keep-next>Sign in</a></p>
       </div>
 
+      <!-- after Create account: the text of terms/index.html, put in by forms.js. The account is made with "I agree", not before -->
+      <section class="account-box account-terms" id="termsStep" aria-labelledby="termsTitle" hidden>
+        <h2 id="termsTitle">Terms of service</h2>
+        <p class="account-hint">Your account is made when you agree to them.</p>
+        <div class="terms-read" id="termsRead" role="region" aria-label="The text of the terms of service" aria-describedby="termsSay" tabindex="0"></div>
+        <p class="terms-say" id="termsSay" role="status"></p>
+        <div class="terms-do">
+          <button type="button" class="btn btn-primary" id="termsYes" aria-describedby="termsSay" disabled>I agree</button>
+          <button type="button" class="btn btn-ghost" id="termsNo">I do not agree</button>
+        </div>
+      </section>
+
       <div class="account-section">
         <p class="account-small">No email address is asked for, so there is no reset by email: if you lose your password, an admin can set a new one for you (ask on Discord). <a href="../#privacy">What we keep, and why</a>.</p>
       </div>
@@ -103,7 +116,7 @@
         </div>
         <p class="footer-tag">Open source &middot; Inspired by the original Havoc9 community</p>
         <p class="footer-copy">Non-commercial &middot; See <a href="https://github.com/2cwldys/HAVOC-NINE/blob/main/NON_COMMERCIAL.MD" target="_blank" rel="noopener">NON_COMMERCIAL.MD</a></p>
-        <p class="footer-copy"><a href="../../privacy/index.html">Privacy</a></p>
+        <p class="footer-copy"><a href="../../privacy/index.html">Privacy</a> &middot; <a href="../../terms/index.html">Terms</a></p>
       </div>
     </div>
   </footer>
@@ -112,6 +125,6 @@
   <script src="../../assets/smoke.js?v=1251" defer></script>
   <script src="../../assets/music.js?v=1254" defer></script>
   <script src="../../assets/account.js?v=1222"></script>
-  <script src="../forms.js?v=1223"></script>
+  <script src="../forms.js?v=1265"></script>
 </body>
 </html>

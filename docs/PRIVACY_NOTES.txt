@@ -6,6 +6,8 @@ main duties. The notice visitors read is havoc9.org/privacy/index.html; keep the
 
 WHAT IS STORED (from h9web's database, lib/db.js and the modules)
   accounts            username, a salted hash of the password. No email, no real name, no birth date.
+  terms               account_terms: which version of the terms of service (havoc9.org/terms/) the account agreed to, and when: at
+                      sign-up, or for an account from before that the first time it uses mods. Goes with the account.
   sessions            a random token's hash; 30 days at most, 14 idle (config.session).
   forum               posts, threads, wall comments, signatures, profile pictures, votes, reports: all content the user wrote.
   game link, presence a hashed game-installation id, the name played under, ranked results (rating, career level and XP, matches), playtime,
@@ -17,7 +19,7 @@ WHAT IS STORED (from h9web's database, lib/db.js and the modules)
                       being in game does not show as a guest. Off: h9_presence_guests 0 on the server, moduleSettings.presence.guests
                       false on the site.
   discord             Discord user id and display name, only when the user links it.
-  mods                (docs/MODS_SITE.txt; closed until an admin opens it) the terms' version each account said yes to, and when; mods sent in: texts,
+  mods                (docs/MODS_SITE.txt; closed until an admin opens it) mods sent in: texts,
                       pictures (drawn again by the browser, metadata stripped), the author's host address, releases, who did what to them and why;
                       reports with their account; takedown requests with the contact somebody typed, no account and no address of the sender.
                       Downloads: HMAC(account:mod:release) with the data key, no account id and no IP. The author's host sees the player's IP; that

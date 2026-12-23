@@ -13,7 +13,8 @@ import zlib from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { startApp, request, signup } from "./helpers.js";
-import { outside, TERMS_VERSION } from "../modules/mods/index.js";
+import { outside } from "../modules/mods/index.js";
+import { TERMS_VERSION } from "../lib/terms.js";
 import { createStore, isPublic } from "../modules/mods/store.js";
 import { checkManifest, checkMakerSignature, headProblem, pathProblem, storeAddress, fits, compareVersions, sha256 } from "../modules/mods/rules.js";
 import { publicOf, publicKey, sign, verify, listKeyText, readListKey } from "../modules/mods/signed.js";
@@ -198,6 +199,8 @@ describe("the mods page", () => {
     }, { modulesDir: MODULES });
     [author, admin, admin2, player] = [await signup(t.base, "Tank"), await signup(t.base, "Oracle"), await signup(t.base, "Seraph"), await signup(t.base, "Trinity")];
     for (const n of ["Oracle", "Seraph"]) t.app.accounts.setRole(t.app.accounts.getByUsername(n).id, "admin");
+    // accounts from before the terms were asked for at sign-up
+    t.app.db.exec("DELETE FROM account_terms");
     authorKey = newKey();
   });
   after(async () => {
@@ -230,6 +233,10 @@ describe("the mods page", () => {
     for (const c of [player, author, admin2]) assert.equal((await post("terms", { version: 1 }, c)).status, 200);
     assert.equal((await get("terms", player)).json.agreed, true);
     assert.equal((await get("list", player)).status, 200);
+    // a new account said yes at sign-up: not asked again here
+    const fresh = await signup(t.base, "Dozer");
+    assert.equal((await get("terms", fresh)).json.agreed, true);
+    assert.equal((await get("list", fresh)).status, 200);
     assert.equal((await post("terms", { version: 1 }, player, { origin: "https://evil.test" })).status, 403);
   });
 
@@ -526,11 +533,12 @@ describe("the page's own scripts", () => {
     assert.deepEqual([b.api.game, b.sent.length], [null, 0]);
   });
 
-  test("the terms: all eight parts, and the version the module asks for", () => {
-    const html = fs.readFileSync(path.join(SITE, "index.html"), "utf8"), terms = html.slice(html.indexOf('id="modsTerms"'), html.indexOf("</article>"));
+  test("the terms: all eight parts, and the version the module asks for; the mods page has no copy of its own", () => {
+    const html = fs.readFileSync(path.join(SITE, "..", "terms", "index.html"), "utf8"), terms = html.slice(html.indexOf('id="terms"'), html.indexOf("</article>"));
+    assert.doesNotMatch(fs.readFileSync(path.join(SITE, "index.html"), "utf8"), /<article|HAVOC 9 terms of service/);
     assert.deepEqual([...terms.matchAll(/<h3>(\d)\. /g)].map((m) => m[1]), ["1", "2", "3", "4", "5", "6", "7", "8"]);
     assert.ok(terms.includes("(version " + TERMS_VERSION + ")"));
-    for (const words of ["cannot authenticate the content of each individual mod package or certify that it is safe", "HAVOC 9 is not liable for any malicious content in it", "at your own risk", "None of the mod files are hosted on our machines", "everything in it belongs to you", "We honor takedown requests"]) assert.ok(terms.includes(words), words);
+    for (const words of ["cannot authenticate the content of each individual mod package or certify that it is safe", "HAVOC 9 is not liable for any malicious content in it", "at your own risk", "None of the mod files are hosted on our machines", "everything in it belongs to you", "We honor takedown requests", "not affiliated with, endorsed by or sponsored by Valve Corporation or its affiliates"]) assert.ok(terms.includes(words), words);
   });
 });
 

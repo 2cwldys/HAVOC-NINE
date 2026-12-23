@@ -1,7 +1,7 @@
 // The accounts API, under /api/. JSON in and out; every answer is Cache-Control: no-store.
 // Errors are { "error": code, "message": text } with the HTTP status.
 //
-//   POST /api/signup    { username, password }       201 { ok, user }, signed in
+//   POST /api/signup    { username, password, terms }  201 { ok, user }, signed in; terms: the version agreed to (lib/terms.js)
 //   POST /api/login     { username, password }       200 { ok, user }, signed in
 //   POST /api/logout    { everywhere?: true }        200 { ok }, signed out (everywhere: all sessions)
 //   GET  /api/me                                     200 { signedIn: false } or { signedIn: true, user }
@@ -19,6 +19,7 @@ import { HttpError } from "./http.js";
 import { ipKey } from "./ratelimit.js";
 import { usernameKey, checkUsername } from "./usernames.js";
 import { passwordProblem } from "./passwords.js";
+import { checkTerms } from "./terms.js";
 
 function limited(result) {
   const minutes = Math.max(1, Math.ceil(result.retryAfter / 60));
@@ -32,7 +33,7 @@ function text(value, max) {
   return typeof value === "string" && value.length <= max ? value : null;
 }
 
-export function registerCoreRoutes(router, { auth, accounts, limits, servers, status, config, log }) {
+export function registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log }) {
   const maxPw = config.password.maxLength * 4;
 
   function signIn(res, account) {
@@ -47,6 +48,7 @@ export function registerCoreRoutes(router, { auth, accounts, limits, servers, st
     const body = await rc.body();
     const username = text(body.username, 64);
     const password = text(body.password, maxPw);
+    checkTerms(body.terms);
     // a form filled in wrong costs nothing; a real attempt counts against the limit
     const u = checkUsername(username);
     if (!u.ok) throw new HttpError(400, "invalid_username", u.message);
@@ -54,7 +56,7 @@ export function registerCoreRoutes(router, { auth, accounts, limits, servers, st
     if (problem) throw new HttpError(400, "invalid_password", problem);
     const lim = limits.signupPerIp.hit(ipKey(rc.ip));
     if (!lim.ok) throw limited(lim);
-    const account = await accounts.create(username, password);
+    const account = await accounts.create(username, password, { terms });
     signIn(res, account);
     log.info("signup", { user: account.username });
     rc.json(201, { ok: true, user: userView(account) });

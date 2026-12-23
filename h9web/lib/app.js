@@ -26,6 +26,7 @@ import { serveStatic } from "./static.js";
 import { createAudit } from "./audit.js";
 import { createRenames, registerRenameRoutes } from "./renames.js";
 import { registerAdminRoutes } from "./admin.js";
+import { createTerms } from "./terms.js";
 import { createSiteFlags, registerSiteRoutes } from "./siteflags.js";
 import { createClientIds } from "./clientids.js";
 import { loadDataKey, createDataBox } from "./datakey.js";
@@ -45,6 +46,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   events.setMaxListeners(50);
   const hasher = new PasswordHasher({ pepper: secrets.passwordPepper, ...config.scrypt });
   const accounts = createAccounts({ db, hasher, secrets, config, events });
+  const terms = createTerms({ db });
   const clientIds = createClientIds({ db, secrets, events });
   const auth = createAuth({ db, config, accounts, events });
   const audit = createAudit({ db, retentionDays: config.admin.auditRetentionDays });
@@ -59,7 +61,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   status.start();
 
   const router = new Router({ log, csrfGuard: auth.checkSameOrigin, trustProxy: config.trustProxy });
-  registerCoreRoutes(router, { auth, accounts, limits, servers, status, config, log: log.child("api") });
+  registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log: log.child("api") });
   const renames = createRenames({ db, accounts, audit, config, events });
   registerRenameRoutes(router, { auth, renames, limits, config, log: log.child("account") });
   const adminRoutes = registerAdminRoutes(router, { db, auth, accounts, renames, audit, limits, config, log: log.child("admin") });
@@ -99,7 +101,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   const friends = createFriendGames({ config, auth, siteFlags, events, log: log.child("friends"), limits: config.relay.friendLimits });
   const modules = await loadModules({
     names: config.modules, dir: config.modulesDir, router, db, auth, accounts, audit, events, config, log, backupDir,
-    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf, friends, siteFlags,
+    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf, friends, siteFlags, terms,
   });
 
   // ---- maintenance mode ----------------------------------------------------------------

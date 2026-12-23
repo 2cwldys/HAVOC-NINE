@@ -70,6 +70,8 @@
    lib/auth.js             the shared auth layer: sessions, cookie, CSRF,
                            requireSession / requireRole / optionalSession
    lib/accounts.js         accounts, roles, suspensions, player ids
+   lib/terms.js            the terms of service: their version, who agreed
+                           to it and when; the text is havoc9.org/terms/
    lib/passwords.js        scrypt hashing and the password rules
    lib/datakey.js          the data key: encryption at rest (section 2)
    lib/usernames.js        the username rules
@@ -219,8 +221,13 @@
  ----------
  JSON in and out. Errors: { "error": code, "message": text } with the status.
 
-   POST /api/signup    { username, password }
+   POST /api/signup    { username, password, terms: 1 }
+                       terms: the version of the terms of service the person
+                       agreed to (lib/terms.js; havoc9.org/terms/), stored with
+                       the time in account_terms, together with the account
                        201 { ok, user: { username, role } }, signed in
+                       400 terms_required (none given: also what a page from
+                       before that step gets) | old_terms
                        400 invalid_username | invalid_password
                        409 username_taken      429 rate_limited
    POST /api/login     { username, password }
@@ -885,6 +892,8 @@
    settings    config.json's "moduleSettings": { "<name>": { ... } }
    site        { origins, isOpen(part) }: the site's own origins, and whether a
                part of the site is open (lib/siteflags.js)
+   terms       the terms of service (lib/terms.js): version, agreed(accountId),
+               agree(accountId)
    dataDir     <dataDir>/modules/<name>, for files (make it when needed)
 
  Rules for a module:
@@ -925,6 +934,9 @@
                        password change, player id, suspension, the module
                        registry and its guards, the admin script, rate limits
                        per IP and per username, and no secret in the logs
+   terms.test.js       the terms of service: no account without them, what is
+                       stored, the messages an old copy of the page gets, one
+                       copy of the text, the step at sign-up, the footers
    websocket.test.js   RFC 6455 frame by frame: lengths, fragments, ping,
                        closing handshake, and each kind of bad frame
    relay.test.js       refused upgrades (no session, foreign or no Origin,
