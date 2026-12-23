@@ -13,9 +13,10 @@ Rebuilt 2026-12-22: engine-h9-nrbatch.patch (new, the chain's last ref/gl link):
 Rebuilt 2026-12-22 (evening): engine-h9-worldbatch.patch (new, the chain's last ref/gl link): without gl_vbo the world's faces with one texture go to the driver in one call (h9_world_batch 1; 0 as before). engine-h9-nrbatch.patch: h9_nr_batch 1 is the default, 0 as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22 (night): engine-h9-nrorder.patch (new, the chain's last ref/gl link): the order in which h9_newrenderer's pass draws the map's faces is worked out once a map, not by a sort in every frame (h9_nr_order 1; 0 as before). Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22 (late night): engine-h9-nrpick.patch and engine-h9-corners.patch (new, the chain's last ref/gl links): the lamps whose shadows can fall on a part of the map are looked up once a map (h9_nr_pick 1), and a model's corners are worked out and sent once each (h9_studio_corners 1); 0 as before for both. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
-Size          : 1609728 bytes
-SHA256        : DCF8CE3687E0672A7A6B7A3379E3F32848ABC06CA77B70920C69C8D5789F9E77
-MD5           : 18532EA751C27E49104929DCEA660670
+Rebuilt 2026-12-22 (night): engine-h9-worldflat.patch (new, the chain's last ref/gl link): the faces of the world that nothing changes are kept in one short table, read and drawn from it (h9_world_flat 1; 0 as before; needs h9_world_batch 1 and h9_nr_order 1). Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1618944 bytes
+SHA256        : E89F3BFC651AAC5FF39C9A05B0C577F81C958D57427D35A333E62EA6BEA31C33
+MD5           : 495FCBC065D0B4886A1898DD393F0D67
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
