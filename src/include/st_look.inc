@@ -27,3 +27,9 @@ stock bool:St_ReadsLook(const info[])
 {
 	return info[0] == '1' && info[1] == '2' && info[2] >= '3';
 }
+
+/// Whether a game reads version 2 of the feed (three or four sides): _h9st "12" and a third digit of 4 or more.
+stock bool:St_ReadsV2(const info[])
+{
+	return St_ReadsLook(info) && info[2] >= '4';
+}

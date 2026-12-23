@@ -39,7 +39,10 @@
  *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
  *  14 COND    byte n, n x { short handle, byte percent, byte state (st_field.inc ST_BSTATE_*) }   the side's own buildings: how far a frame is
  *             built, or the health of a finished one; on join and as it changes by 3 or more (11 to 13 are st_supply's, STRATEGY.txt 8.19)
- *   9 NAMES   byte 2, then for side 1 and side 2 { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
+ *             Version 2 (st_sides_play 3 or 4, the whole map; only to a game that says _h9st 124, older ones get no feed): HELLO's version
+ *             is 2, sides are 0 to 4, ZSTATE is zone, owner | taker << 3 | 64 defended, base, progress, defenders; NSTATE's byte is
+ *             owner | state << 3; BUILD's side byte is side | flags << 3; a UNITS unit is player, kind | age << 4, side, dx, dy, yaw
+ *   9 NAMES   byte n (2, or the sides in play), then for side 1 to n { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
  *  15 LOOK    byte side, byte sides in play, byte flags (1 a colour is given), byte r, g, b, then byte length and text of the soldiers'
  *             model, the emblem and the picture ("" none). One a side after HELLO and NAMES, only to a game that says _h9st 123.
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
@@ -104,6 +107,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 // vehicle is sent. A side's own vehicles are always on its radar; an enemy's for st_spot_hold seconds after the side last saw it.
 
 #define FEED_VERSION   1
+#define FEED_VERSION4  2      // more than two sides: only to a game that says _h9st 124
 #define OP_HELLO       1
 #define OP_ZONES       2
 #define OP_ZSTATE      3
@@ -364,6 +368,10 @@ public plugin_init()
 public plugin_cfg()
 {
 	g_fw_hello = CreateMultiForward("st_radar_hello", ET_IGNORE, FP_CELL);
+	// st_sides_play is set as the map loads (ts_strategy's precache): two, or the feed is version 2 for the whole map
+	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX);
+	g_v4 = sides > 2;
+	g_most = g_v4 ? sides : ST_SIDES;
 	// configs/st_radar.cfg: the server's own settings
 	new file[160];
 	get_configsdir(file, charsmax(file));
@@ -414,7 +422,8 @@ bool:wants_feed(id)
 	}
 	new info[4];
 	h9_uinfo_get(id, "_h9st", info, charsmax(info));
-	return info[0] == '1';
+	// with three or four sides an older game could not read the feed: it gets none
+	return info[0] == '1' && (!g_v4 || St_ReadsV2(info));
 }
 
 public client_putinserver(id)
@@ -614,7 +623,7 @@ hello(id, flags, side)
 {
 	new hold = get_pcvar_num(g_cv_spot_hold);
 	w_begin(OP_HELLO);
-	w_byte(FEED_VERSION);
+	w_byte((flags && g_v4) ? FEED_VERSION4 : FEED_VERSION);
 	w_byte(flags);
 	w_byte(side);
 	w_byte(hold < 1 ? 1 : (hold > 60 ? 60 : hold));
@@ -849,7 +858,7 @@ flags_now()
 zone_state(z)
 {
 	new owner = st_zone_owner(z);
-	if (owner < 0 || owner > ST_SIDES)
+	if (owner < 0 || owner > g_most)
 	{
 		owner = 0;
 	}
@@ -865,20 +874,20 @@ zone_state(z)
 		}
 		pev(r, pev_fuser2, ringProg);
 	}
-	if (taker < 0 || taker > ST_SIDES || taker == owner)
+	if (taker < 0 || taker > g_most || taker == owner)
 	{
 		taker = 0;
 	}
 	new name[2], Float:o[3], Float:radius, Float:height, base, start;
 	st_zone_info(z, name, 0, o, radius, height, base, start);
-	if (base < 0 || base > ST_SIDES)
+	if (base < 0 || base > g_most)
 	{
 		base = 0;
 	}
 	new def = st_zone_defenders(z);
 	def = def < 0 ? 0 : (def > 255 ? 255 : def);
 	new prog = taker ? st_zone_progress(z) : 0;
-	if (taker && prog <= 0 && haveRing)
+	if (taker && taker <= 2 && prog <= 0 && haveRing)
 	{
 		// toward the taker: 0 the other side's, 50 neutral, 100 his (a zone the enemy holds is worn to neutral first)
 		new Float:toward = (taker == 1) ? ringProg : -ringProg;
@@ -895,7 +904,7 @@ zone_state(z)
 node_state(n)
 {
 	new owner = st_node_owner(n);
-	if (owner < 0 || owner > ST_SIDES)
+	if (owner < 0 || owner > g_most)
 	{
 		owner = 0;
 	}
@@ -1021,7 +1030,7 @@ building_state(b, &ent)
 {
 	new side, kind, bool:alive, bool:ready;
 	ent = 0;
-	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || !St_IsSide(side))
+	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > g_most)
 	{
 		return 0;
 	}

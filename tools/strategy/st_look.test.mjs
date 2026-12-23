@@ -13,7 +13,7 @@ const inc = read("src", "include", "st_look.inc"), sma = read("src", "st_radar.s
 const js = inc.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, n, a) => `function ${n}(${a.replace(/const |\[\]/g, "")})`)
   .replace(/\bnew /g, "let ").replace(/'(.)'/g, (m, ch) => String(ch.charCodeAt(0)));
-const [plain, reads] = new Function(js + "\nreturn [St_PlainName, St_ReadsLook];")();
+const [plain, reads, reads2] = new Function(js + "\nreturn [St_PlainName, St_ReadsLook, St_ReadsV2];")();
 const cells = (s) => [...Buffer.from(s, "latin1"), 0];
 
 test("a file's name is plain: no path, no dots, not too long", () => {
@@ -23,6 +23,12 @@ test("a file's name is plain: no path, no dots, not too long", () => {
 
 test("LOOK goes to a game that says 123 or more, never to 1 or 12", () => {
   for (const [s, yes] of [["1", false], ["12", false], ["123", true], ["124", true], ["", false]]) assert.equal(reads([...cells(s), 0, 0]), yes, s);
+});
+
+test("version 2 of the feed goes only to a game that says 124 or more", () => {
+  for (const [s, yes] of [["1", false], ["12", false], ["123", false], ["124", true], ["", false]]) assert.equal(reads2([...cells(s), 0, 0]), yes, s);
+  assert.match(sma, /return info\[0\] == '1' && \(!g_v4 \|\| St_ReadsV2\(info\)\);/);
+  assert.match(sma, /\(flags && g_v4\) \? FEED_VERSION4 : FEED_VERSION/);
 });
 
 test("the message is as h9_strategy_calc.h reads it, after HELLO and NAMES", () => {
