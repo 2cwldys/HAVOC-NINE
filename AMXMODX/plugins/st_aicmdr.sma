@@ -216,6 +216,10 @@ new g_pn[ST_SIDES + 1], g_pkey[ST_SIDES + 1][SA_POSTS], g_pkind[ST_SIDES + 1][SA
 
 // what threatens it
 new g_danger[ST_SIDES + 1];                   // 0 to 100
+#define SA_CARS 10                              // places where it saw enemy vehicles on the ground, for its Anti-Tank Guns (st_ai_atgun)
+#define SA_CARS_OLD 480.0                       // seconds one is remembered
+new Float:g_carat[ST_SIDES + 1][SA_CARS][3], Float:g_cart[ST_SIDES + 1][SA_CARS], g_carn[ST_SIDES + 1][SA_CARS];   // where, when last, how many times
+new bool:g_atmodel;                             // the gun's model is in the game (st_build offers none without it)
 new g_tfoes[ST_SIDES + 1];                    // the worst threat: enemies there (0 none), its place and name
 new Float:g_tat[ST_SIDES + 1][3];
 new g_tname[ST_SIDES + 1][40];
@@ -327,17 +331,17 @@ new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], 
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_atgun, g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
-new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "repair depot", "forward barracks", "barricade", "radar mast", "supply depot", "Anti-Air Tower", "Helipad" };
+new const g_kname[ST_AIW_KINDS + 1][] = { "nothing", "barracks", "refinery", "armory", "tower", "lab", "factory", "repair depot", "forward barracks", "barricade", "radar mast", "supply depot", "Anti-Air Tower", "Helipad", "Anti-Tank Gun" };
 new const g_stname[6][] = { "nothing", "BUILD UP", "EXPAND", "DEFEND", "ATTACK", "RECOVER" };
 new const g_phname[ST_PH_FINISH + 1][] = { "nothing", "opening", "economy", "army", "finish" };
 // by ST_BLD_* (st_building_info's kinds, not the ST_KIND_* of the place menu)
-new const g_bname[14][] = { "building", "barracks", "refinery", "armory", "factory", "lab", "radar mast", "repair depot", "helipad", "tower", "rocket tower", "sentry", "pad", "supply depot" };
+new const g_bname[15][] = { "building", "barracks", "refinery", "armory", "factory", "lab", "radar mast", "repair depot", "helipad", "tower", "rocket tower", "sentry", "pad", "supply depot", "Anti-Tank Gun" };
 new const g_kkind[ST_AIW_KINDS + 1] = { 0, ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_TOWER, ST_KIND_LAB, ST_KIND_FACTORY,
-	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR, ST_KIND_SUPPLYDEPOT, ST_KIND_AATOWER, ST_KIND_HELIPAD };
+	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR, ST_KIND_SUPPLYDEPOT, ST_KIND_AATOWER, ST_KIND_HELIPAD, ST_KIND_ATGUN };
 new const g_opname[][] = { "no operation", "gathering", "flanking", "attacking", "falling back" };
 new const g_rolename[][] = { "free", "attack", "flank", "reserve", "build", "driver", "gunner", "truck", "second group", "post", "aircraft", "scout", "walker" };
 
@@ -390,6 +394,8 @@ public plugin_init()
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
 	g_cv_mines    = register_cvar("st_ai_mines",        "1");    // 1: Mines is researched against vehicles it has met, its Engineer bots lay on roads and bridges first, its drivers go round mines its people saw; 0: as before
 	register_cvar("st_ai_crush", "1");    // 1: AI tank drivers go a little out of their way to run over an enemy sentry (mp.dll reads it, change 163; with st_sentry_crush 1); 0: only one that stands on it
+	g_cv_atgun    = register_cvar("st_ai_atgun",        "1");    // 1: with st_atgun 1 it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one; 0: none
+	g_atmodel     = file_exists("models/h9/strategy/st_atgun.mdl", true) != 0;
 	g_cv_walker   = register_cvar("st_ai_walker",       "1");    // 1: it researches the Walker Program, orders the Mech walker and has a bot walk in it with the attack, two men beside it (needs st_mech); 0: walkers are people's alone
 	g_cv_scout    = register_cvar("st_ai_scout",        "1");    // 1: it sends one man or a buggy to look at what nobody of its side has seen for two minutes (needs st_duty 1); 0: only the bot Recons scout
 	g_cv_smoke    = register_cvar("st_ai_smoke",        "1");    // 1: its crews use smoke (hit hard and driving off) and a flare on a lock, and its tanks and APCs are bought with smoke launchers; 0: as before
@@ -1164,7 +1170,7 @@ pay_kind(side, what)
 		case SA_J_PLACE, SA_J_PLACE2, SA_J_PLACE3:
 		{
 			new w = g_want[side];
-			return (w == ST_AIW_TOWER || w == ST_AIW_BARRICADE) ? SA_C_GUARD : SA_C_BASE;
+			return (w == ST_AIW_TOWER || w == ST_AIW_BARRICADE || w == ST_AIW_ATGUN) ? SA_C_GUARD : SA_C_BASE;
 		}
 		case SA_J_RESEARCH:
 		{
@@ -1439,6 +1445,10 @@ side_begin(side)
 	g_danger[side] = 0;
 	g_tfoes[side] = 0;
 	g_arm[side] = 0;
+	for (new k = 0; k < SA_CARS; k++)
+	{
+		g_carn[side][k] = 0;
+	}
 	g_foot[side] = 0;
 	g_bmem[side] = 0;
 	g_losses[side] = 0;
@@ -1961,6 +1971,111 @@ sense_assets(side, Float:now)
 
 /* ---- who is there ------------------------------------------------------------------------------------------------------------ */
 
+/// An enemy vehicle on the ground in sight: its place is remembered, one that stays there counts once in 20 seconds.
+car_seen(side, const Float:at[3], Float:now)
+{
+	new slot = 0;
+	for (new k = 0; k < SA_CARS; k++)
+	{
+		if (g_carn[side][k] > 0 && flat(g_carat[side][k], at) < 700.0)
+		{
+			if (now - g_cart[side][k] > SA_CARS_OLD)
+			{
+				g_carn[side][k] = 0;
+			}
+			else if (now - g_cart[side][k] < 20.0)
+			{
+				return;
+			}
+			g_carn[side][k]++;
+			g_cart[side][k] = now;
+			return;
+		}
+		if (g_carn[side][slot] > 0 && (g_carn[side][k] < 1 || g_cart[side][k] < g_cart[side][slot]))
+		{
+			slot = k;
+		}
+	}
+	g_carat[side][slot][0] = at[0];
+	g_carat[side][slot][1] = at[1];
+	g_carat[side][slot][2] = at[2];
+	g_cart[side][slot] = now;
+	g_carn[side][slot] = 1;
+}
+
+/// How often enemy vehicles were seen in the last minutes: anywhere, or (reach) before a point that looks that way, no nearer than a gun can turn to.
+cars_seen(side, Float:now, const Float:at[3], Float:yaw, Float:reach)
+{
+	new n = 0;
+	for (new k = 0; k < SA_CARS; k++)
+	{
+		if (g_carn[side][k] < 1 || now - g_cart[side][k] > SA_CARS_OLD)
+		{
+			continue;
+		}
+		if (reach > 0.0)
+		{
+			new Float:d = flat(g_carat[side][k], at), Float:off = floatatan2(g_carat[side][k][1] - at[1], g_carat[side][k][0] - at[0], degrees) - yaw;
+			while (off > 180.0)
+			{
+				off -= 360.0;
+			}
+			while (off < -180.0)
+			{
+				off += 360.0;
+			}
+			if (d > reach || (d > 300.0 && floatabs(off) > 80.0))
+			{
+				continue;
+			}
+		}
+		n += g_carn[side][k];
+	}
+	return n;
+}
+
+/// Whether it may have Anti-Tank Guns at all: its own cvar, the match's, and the model.
+bool:guns_offered()
+{
+	return g_atmodel && get_pcvar_num(g_cv_atgun) > 0 && get_cvar_num("st_atgun") > 0;
+}
+
+/// Whether a gun beside a point of a way sees the way in: one of the next points, 900 to 2400 units off, with no wall between.
+bool:gun_view(f, n, const Float:at[3])
+{
+	new Float:from[3], Float:end[3], Float:part, bool:far = false;
+	from[0] = at[0];
+	from[1] = at[1];
+	from[2] = at[2] + 60.0;
+	for (new i = 0; i < 9 && n; i++)
+	{
+		n = field_next(f, n);
+		if (!n)
+		{
+			break;
+		}
+		node_at(n, end);
+		new Float:d = flat(end, at);
+		if (d < 900.0)
+		{
+			continue;
+		}
+		if (d > 2400.0)
+		{
+			break;
+		}
+		far = true;
+		end[2] += 40.0;
+		engfunc(EngFunc_TraceLine, from, end, IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, part);
+		if (part >= 1.0)
+		{
+			return true;
+		}
+	}
+	return !far;   // the way is short: the enemy's own base is near
+}
+
 sense_foes(side, Float:now)
 {
 	#pragma unused now
@@ -2028,6 +2143,7 @@ sense_foes(side, Float:now)
 			g_avat[side][1] = o[1];
 			g_avat[side][2] = o[2];
 			g_avt[side] = get_gametime();
+			car_seen(side, o, get_gametime());
 		}
 		if (type != ST_VEH_HELI && type != ST_VEH_GUNSHIP && type != ST_VEH_BUGGY)
 		{
@@ -2615,6 +2731,10 @@ choose_want(side, Float:now)
 		{
 			s = (have < StAp_AaTowers(g_fly[side]) && st_research_done(side, ST_RES_ANTIAIR)) ? 710 : 0;
 		}
+		else if (w == ST_AIW_ATGUN)
+		{
+			s = guns_offered() ? StAp_AtGunWant(have, StAp_AtGuns(cars_seen(side, now, g_hpos[side], 0.0, 0.0), g_arm[side], cap), g_phase[side], g_arm[side], g_danger[side], g_ref[side]) : 0;
+		}
 		else if (w == ST_AIW_HELIPAD)
 		{
 			s = StAp_Helipad(have, ai_flies(side, false) && st_research_done(side, ST_RES_ROTOR), g_vn[side] - g_vfly[side], g_danger[side], g_aan[side]);
@@ -2652,7 +2772,7 @@ choose_want(side, Float:now)
 		if (best)
 		{
 			ailog(side, "wants a %s (score %d; pool %d, frames %d; phase %s), after it a %s", g_kname[best], bs, pool, frames, g_phname[g_phase[side]], g_kname[after]);
-			if (best != ST_AIW_TOWER && best != ST_AIW_BARRICADE && g_said[side] != best)
+			if (best != ST_AIW_TOWER && best != ST_AIW_BARRICADE && best != ST_AIW_ATGUN && g_said[side] != best)
 			{
 				g_said[side] = best;
 				tell(side, false, after ? "Commander: next a %s, then a %s." : "Commander: next a %s.", g_kname[best], g_kname[after]);
@@ -2669,7 +2789,7 @@ choose_want(side, Float:now)
 		{
 			g_wwhy[side][k] = 0;
 		}
-		if (best == ST_AIW_TOWER || best == ST_AIW_BARRICADE)
+		if (best == ST_AIW_TOWER || best == ST_AIW_BARRICADE || best == ST_AIW_ATGUN)
 		{
 			spots_of_ways(side);
 		}
@@ -2821,7 +2941,7 @@ units_near(side, const Float:at[3], Float:reach)
 /// Whether a want's places are weighed against each other (site_score) rather than the first good one taken.
 bool:weighs(side, w)
 {
-	return !oldplan(side) && w != ST_AIW_REFINERY && w != ST_AIW_TOWER && w != ST_AIW_BARRICADE && w != ST_AIW_FORWARD;
+	return !oldplan(side) && w != ST_AIW_REFINERY && w != ST_AIW_TOWER && w != ST_AIW_BARRICADE && w != ST_AIW_FORWARD && w != ST_AIW_ATGUN;
 }
 
 /// The worth of a place for a want (StAp_SiteScore) by what the side knows, with the numbers for the log.
@@ -2990,6 +3110,10 @@ place_job(side, Float:now)
 				{
 					most = k;
 				}
+			}
+			if (w == ST_AIW_ATGUN)
+			{
+				g_wblock[side][w] = now + (most == ST_PLACE_NEEDS ? 300.0 : 90.0);   // it can wait: not the same search over and over
 			}
 			ailog(side, "finds no place for a %s (%d tries, %d in the way of others, most refused for reason %d, %d times): something else first", g_kname[w], g_wtry[side],
 				g_wwhy[side][0], most, most ? g_wwhy[side][most] : 0);
@@ -3357,7 +3481,7 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		copy(g_wreason[side], charsmax(g_wreason[]), w == ST_AIW_RADAR ? "beside the foremost barracks: it sees the front" : "behind a building far from home that no depot serves");
 		return true;
 	}
-	if (w == ST_AIW_TOWER || w == ST_AIW_BARRICADE)
+	if (w == ST_AIW_TOWER || w == ST_AIW_BARRICADE || w == ST_AIW_ATGUN)
 	{
 		if (!g_sn[side])
 		{
@@ -3376,13 +3500,18 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 			yaw = float(floatround(a / 15.0) * 15);
 			return true;
 		}
-		new i = spot_best(side);
+		new i = spot_best(side, w, now);
 		if (i < 0)
 		{
 			return false;
 		}
 		node_at(g_snode[side][i], at);
 		formatex(g_wreason[side], charsmax(g_wreason[]), "beside a way in that %d of its buildings and zones share", g_scount[side][i]);
+		if (w == ST_AIW_ATGUN)
+		{
+			formatex(g_wreason[side], charsmax(g_wreason[]), "beside a way in that %d of its things share, enemy vehicles seen before it %d times", g_scount[side][i],
+				cars_seen(side, now, at, g_syaw[side][i], 2800.0));
+		}
 		if (bad_place(side, at, now))
 		{
 			g_sused[side][i] = true;
@@ -3393,6 +3522,10 @@ bool:candidate(side, w, try, Float:at[3], &Float:yaw)
 		new Float:off = random_float(240.0, 380.0) * (random(2) ? 1.0 : -1.0);
 		at[0] += floatcos(g_syaw[side][i] + 90.0, degrees) * off;
 		at[1] += floatsin(g_syaw[side][i] + 90.0, degrees) * off;
+		if (w == ST_AIW_ATGUN && !gun_view(SA_F_BASE + foe_of(side) - 1, g_snode[side][i], at))
+		{
+			at[2] += 9000.0;   // a wall before it: another try beside the way
+		}
 		if (w == ST_AIW_BARRICADE && flat(at, home) < 3500.0)
 		{
 			at[2] += 9000.0;
@@ -3575,7 +3708,7 @@ spots_of_ways(side)
 	for (new b = 1; b <= most; b++)
 	{
 		new bs, ent, kind, bool:alive, bool:ready;
-		if (st_building_info(b, bs, ent, kind, alive, ready) && bs == side && alive && pev_valid(ent) && kind != ST_BLD_MG_TOWER
+		if (st_building_info(b, bs, ent, kind, alive, ready) && bs == side && alive && pev_valid(ent) && kind != ST_BLD_MG_TOWER && kind != ST_BLD_ATGUN
 			&& kind != ST_BLD_SENTRY && kind != ST_BLD_PAD)
 		{
 			pev(ent, pev_origin, p);
@@ -3631,8 +3764,8 @@ spots_from(side, f, const Float:from[3])
 	}
 }
 
-/// The best spot not used up, -1 none.
-spot_best(side)
+/// The best spot not used up for a tower, a barrier or an Anti-Tank Gun, -1 none.
+spot_best(side, w, Float:now)
 {
 	new best = -1, bs = 0, most = min(st_building_max(), ST_MAX_BUILDINGS);
 	for (new i = 0; i < g_sn[side]; i++)
@@ -3641,7 +3774,7 @@ spot_best(side)
 		{
 			continue;
 		}
-		new Float:at[3], towers = 0, near = 0, assets = 0;
+		new Float:at[3], towers = 0, near = 0, assets = 0, guns = 0;
 		node_at(g_snode[side][i], at);
 		for (new b = 1; b <= most; b++)
 		{
@@ -3656,11 +3789,16 @@ spot_best(side)
 			}
 			else if (alive && bs2 == side && kind != ST_BLD_SENTRY && kind != ST_BLD_PAD && flat(g_bopos[b], at) < 1400.0)
 			{
+				guns += kind == ST_BLD_ATGUN ? 1 : 0;
 				assets++;
 			}
 		}
 		new s = oldplan(side) ? StAi_ChokeScore(g_scount[side][i], g_ndeg[g_snode[side][i]], towers) + 200
 			: StAp_TowerSpot(g_scount[side][i], g_ndeg[g_snode[side][i]], towers, near, assets, lost_here(side, at, get_gametime()));
+		if (w == ST_AIW_ATGUN)
+		{
+			s = StAp_AtGunSpot(g_scount[side][i], cars_seen(side, now, at, g_syaw[side][i], 2800.0), guns, towers + near, assets - guns, lost_here(side, at, now));
+		}
 		if (best < 0 || s > bs)
 		{
 			best = i;
@@ -8606,7 +8744,7 @@ shell_job(side, Float:now)
 				continue;
 			}
 			pev(ent, pev_origin, at);
-			what = (kind == ST_BLD_MG_TOWER || kind == ST_BLD_ROCKET_TOWER || kind == ST_BLD_SENTRY) ? ST_SH_TOWER : ((kind == ST_BLD_BARRACKS || kind == ST_BLD_REFINERY) ? ST_SH_BARRACKS : ST_SH_BUILDING);
+			what = (kind == ST_BLD_MG_TOWER || kind == ST_BLD_ROCKET_TOWER || kind == ST_BLD_SENTRY || kind == ST_BLD_ATGUN) ? ST_SH_TOWER : ((kind == ST_BLD_BARRACKS || kind == ST_BLD_REFINERY) ? ST_SH_BARRACKS : ST_SH_BUILDING);
 			id = i;
 		}
 		else

@@ -925,6 +925,39 @@ stock bool:StAp_VehParks(bool:beside, bool:home, still)
 	return still >= (beside ? 6 : 20) && (beside || home);
 }
 
+/// How many Anti-Tank Guns it wants. met: how often an enemy ground vehicle was seen in the last minutes, by places (one that drives past is seen in
+/// four or five); armour: tanks and carriers seen lately; most: as many as it may have. One buggy that drove by once is no reason.
+stock StAp_AtGuns(met, armour, most)
+{
+	new n = 0;
+	if (met >= 8 || armour > 0)
+	{
+		n = 1 + (met) / 16 + (armour) / 3;
+	}
+	return n > most ? most : n;
+}
+
+/// How much it wants the next one: after the first refineries and the economy's start, before the factory when tanks come while it has none.
+stock StAp_AtGunWant(have, want, phase, armour, danger, refineries)
+{
+	if (have >= want || refineries < 1)
+	{
+		return 0;
+	}
+	if (have < 1)
+	{
+		return armour > 0 && phase >= ST_PH_ECONOMY ? 735 : 540 + danger;
+	}
+	return 400 + danger * 2;
+}
+
+/// The worth of a spot by a way in for an Anti-Tank Gun. traffic: the side's things whose way in passes there; cars: how often enemy vehicles were seen
+/// before it and in its reach; guns: other Anti-Tank Guns near; towers: MG Towers near, which keep men off it; assets: buildings near; lost: lost there.
+stock StAp_AtGunSpot(traffic, cars, guns, towers, assets, lost)
+{
+	return 300 + StAp_Min(traffic, 10) * 12 + StAp_Min(cars, 8) * 30 - guns * 150 + StAp_Min(towers, 1) * 45 + StAp_Min(assets, 4) * 15 - lost * 60;
+}
+
 /// How many Anti-Air Towers it wants: one once an enemy aircraft was seen, more for more of them.
 stock StAp_AaTowers(flyers)
 {

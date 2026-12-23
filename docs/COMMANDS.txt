@@ -8082,6 +8082,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_posts               1          1: men on guard stand behind cover and face
                                       the enemy, far refineries get a guard; 0:
                                       they do not
+ st_ai_atgun               1          1: with st_atgun 1 it builds Anti-Tank
+                                      Guns by the ways enemy vehicles come, once
+                                      it has met some, and its bot Engineers
+                                      stand a sentry by one; 0: none
  st_ai_crush               1          1: AI tank drivers go a little out of their
                                       way to run over an enemy sentry (with
                                       st_sentry_crush 1); 0: they do not

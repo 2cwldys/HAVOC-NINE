@@ -82,6 +82,7 @@
 #define ST_LK_BASE          0
 #define ST_LK_ZONE          1
 #define ST_LK_BRIDGE        2
+#define ST_LK_GUN           3     // an Anti-Tank Gun of the side's: men are what it cannot shoot at
 
 // packing one up
 #define ST_PACK_AFTER       120   // seconds it stands at least
@@ -391,7 +392,7 @@ stock St_MinesOfBots(most)
 stock St_SentryWorth(kind, seen, dist, guns, foes, bool:idle, bool:based)
 {
 	new far = ST_LAY_FAR;
-	if (idle && kind == ST_LK_ZONE)
+	if (idle && (kind == ST_LK_ZONE || kind == ST_LK_GUN))
 	{
 		far = ST_LAY_FAR_ZONE;
 	}
@@ -411,6 +412,10 @@ stock St_SentryWorth(kind, seen, dist, guns, foes, bool:idle, bool:based)
 	if (kind == ST_LK_ZONE)
 	{
 		return 600 - (dist) / 20;
+	}
+	if (kind == ST_LK_GUN)
+	{
+		return 560 - (dist) / 20;
 	}
 	if (kind == ST_LK_BRIDGE)
 	{

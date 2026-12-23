@@ -230,6 +230,9 @@ test("a sentry goes to a place the enemy is often seen near and that has none", 
   // before anybody has come: a held zone, then a bridge, then one for the base
   const zone = w({ kind: D.ST_LK_ZONE, seen: 0 }), bridge = w({ kind: D.ST_LK_BRIDGE, seen: 0 }), base = w({ seen: 0, based: false });
   assert.ok(zone > bridge && bridge > base && base > 0);
+  // an Anti-Tank Gun of the side's cannot shoot at men: after a held zone, before a bridge
+  const gun = w({ kind: D.ST_LK_GUN, seen: 0 });
+  assert.ok(zone > gun && gun > bridge && w({ kind: D.ST_LK_GUN, seen: 0, dist: D.ST_LAY_FAR_ZONE }) > 0 && w({ kind: D.ST_LK_GUN, seen: 0, guns: 1 }) === -1);
   // the enemy seen anywhere beats all of those, however far
   assert.ok(w({ kind: D.ST_LK_BRIDGE, seen: 3, dist: D.ST_LAY_FAR_BRIDGE }) >= D.ST_PACK_BETTER && D.ST_PACK_BETTER > zone);
   // nothing in reach is worth less than nothing; with an order he goes no farther than for a building

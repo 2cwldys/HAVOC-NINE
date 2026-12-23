@@ -188,6 +188,21 @@ test("towers cover the ways in, what matters, and each other", () => {
   assert.ok(T(6, 5, 0, 1, 2, 1) < T(6, 5, 0, 1, 2, 0));
 });
 
+test("Anti-Tank Guns: once vehicles were met, before the factory when tanks come, on the ways they use, with an MG Tower beside", () => {
+  const N = R.StAp_AtGuns, W = R.StAp_AtGunWant, S = R.StAp_AtGunSpot;
+  assert.deepEqual([[0, 0], [5, 0], [8, 0], [1, 1], [20, 3], [90, 6]].map(([m, a]) => N(m, a, 4)), [0, 0, 1, 1, 3, 4]);
+  assert.equal(N(50, 5, 0), 0, "none allowed");
+  assert.equal(W(0, 0, A, 0, 0, 3), 0);
+  assert.equal(W(1, 1, A, 2, 50, 3), 0, "as many as wanted stand");
+  assert.equal(W(0, 1, E, 2, 0, 0), 0, "an income first");
+  const factory = R.StAp_Build(6, 0, 2, E, 1, 2, 0, 1, 0, 0, 1000, false, 100, 0, false), second = R.StAp_Build(2, 1, 0, E, 1, 1, 0, 1, 0, 0, 1000, false, 100, 0, false);
+  assert.ok(W(0, 1, E, 1, 0, 1) > factory && W(0, 1, E, 1, 0, 1) < second, "tanks: before the factory, after the second refinery");
+  assert.ok(W(0, 1, E, 0, 0, 2) < factory && W(1, 2, A, 2, 0, 2) < factory);
+  assert.ok(S(2, 6, 0, 0, 1, 0) > S(8, 0, 0, 0, 1, 0), "where vehicles were seen before where many ways meet");
+  assert.ok(S(6, 8, 1, 0, 2, 0) < S(6, 4, 0, 0, 2, 0), "not two in one place");
+  assert.ok(S(6, 4, 0, 1, 2, 0) > S(6, 4, 0, 0, 2, 0) && S(6, 4, 0, 1, 2, 1) < S(6, 4, 0, 1, 2, 0));
+});
+
 test("aircraft: after the economy and the first vehicle, fewer when anti-air waits, no loss replaced at once", () => {
   const T = R.StAp_FlightResearch, H = R.StAp_Helipad, V = R.StAp_Flyer;
   assert.equal(T(false, O, 1, 1, 0, 0, 0), 20, "not in the opening");

@@ -346,6 +346,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     way that has an enemy sentry in sight, ahead of it and at most 220 units beside the way, drives over it and goes on, when its cannon is busy with a
     vehicle, empty, or loaded only after the tracks are there. Never over a mine its side knows, into the reach of an enemy gun that hurts tanks, past
     its goal, or where something stands between. Tanks only.
+    ANTI-TANK GUNS (st_ai_atgun 1, with st_atgun 1 and the gun's model in the game, 8.27; compiled and the rules tested, not tried in a game). Once it has
+    met enemy vehicles on the ground (seen in the last 8 minutes in eight places, or one tank or carrier) it builds one, up to st_atgun_max as more
+    come. Tanks seen and no gun yet: before the factory, after the second refinery. They stand beside the ways to its buildings and its foremost zone,
+    first where it saw vehicles come within 2800 units, facing the enemy, with a clear line down the way, near an MG Tower rather than alone and never
+    two in one place. Men build it up like any frame. Its bot Engineers stand a sentry by a finished one (14.14), since it cannot shoot at men; they
+    spend none of the side's credits on guns themselves. Its artillery takes an enemy one for a tower.
     THE MECH WALKER (st_ai_walker 1; needs st_mech; compiled and the rules tested, not tried in a game). With a factory and two vehicles standing it
     researches the Walker Program and orders one Mech walker (a second with more than 9000 credits). The nearest bot with no job gets in, never a
     Medic or an Engineer, and never within 350 units of a person who may want it. He goes on foot as a man does, at the walker's 0.6 of a run, with
@@ -2233,6 +2239,7 @@ guesses.
   * A PLAYER AT IT takes the gun with a tap of E, as at the MG Tower: it follows his look at twice its own speed, fires while he holds attack
     once it is loaded (a bar shows the loading), and the kill is his. He may shoot at anything, into smoke too.
   * The kill feed says "Anti-Tank Gun". The map and the radar show it with the tower's sign and its name. AI tanks count its reach (st_ai_crush).
+  * THE AI COMMANDER builds them with st_ai_atgun 1 (3.8).
   * mp.dll: h9_veh_shot <ent> <x y z> <dx dy dz> <damage> <radius> <splash> [player], a server command, fires the shell; the guns a man can sit
     at are h9_vehicle_calc.h's TowerGun table (tools\strategy\st_tower_model.test.mjs holds it against the model's rig.json).
 
@@ -3867,6 +3874,7 @@ countdown.
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
   st_ai_crush                  1      AI tanks run over enemy sentries by their way (3.8)                     not run
+  st_ai_atgun                  1      it builds Anti-Tank Guns once it has met vehicles (3.8; st_atgun 1)     not run
   st_ai_walker                 1      it orders the Mech walker, a bot fights in it (3.8); 0: people's only  not run
   st_ai_mines                  1      mines on the enemy's roads, its drivers go round known ones (3.8)   not run
   st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run

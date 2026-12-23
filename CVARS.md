@@ -686,6 +686,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_aggression` | `50` | 0 careful to 100 bold |
+| `st_ai_atgun` | `1` | 1: with `st_atgun 1` it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one; 0: none |
 | `st_ai_classes` | `1` | 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics and Marksmen against men; 0: fixed shares |
 | `st_ai_crush` | `1` | 1: AI tank drivers go a little out of their way to run over an enemy sentry (with `st_sentry_crush 1`; read by the server library); 0: they do not |
 | `st_ai_designs` | `1` | 1: its vehicles are fitted for the enemy it has met: guns and plates against tanks, aircraft or men; 0: the stock designs as they are |

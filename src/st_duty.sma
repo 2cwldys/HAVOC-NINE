@@ -1550,6 +1550,10 @@ bool:lay_place(side, c, Float:at[3], &kind, &ent, &Float:way)
 			return false;
 		}
 		pev(ent, pev_origin, at);
+		if (what == ST_BLD_ATGUN && get_cvar_num("st_ai_atgun") > 0)
+		{
+			kind = ST_LK_GUN;
+		}
 		return true;
 	}
 	c -= most;
@@ -1697,7 +1701,7 @@ bool:lay_ok(e, side, const Float:at[3])
 		{
 			return false;
 		}
-		if (kind != ST_BLD_SENTRY && kind != ST_BLD_PAD && kind != ST_BLD_MG_TOWER)
+		if (kind != ST_BLD_SENTRY && kind != ST_BLD_PAD && kind != ST_BLD_MG_TOWER && kind != ST_BLD_ATGUN)
 		{
 			new Float:o[3], Float:turn[3];
 			pev(ent, pev_origin, o);
