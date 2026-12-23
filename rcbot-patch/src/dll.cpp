@@ -116,6 +116,7 @@ cvar_t bot_gunners_cvar = { "rcbot_st_gunners", "1", 0 };
 // suppressing fire, and the use of low cover (CHANGE 51); not tried in a game; 0 each: as before
 cvar_t bot_suppress_cvar = { "rcbot_st_suppress", "1", 0 };
 cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
+cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
 
 std::FILE* fpMapConfig = nullptr;
 

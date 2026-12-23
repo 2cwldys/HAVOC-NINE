@@ -3994,6 +3994,7 @@ public:
 	bool HasUpgraded(int iUpgrade) const;
 
 	bool FVisible(const edict_t* pEntity);
+	bool FVisibleAgain(const edict_t* pEntity, int iIndex); // what a standing bot saw a moment ago (CHANGE 52)
 	bool InHaze(const edict_t* pEntity) const; // the haze hides it from a player, so from the bot (CHANGE 35)
 
 	bool FVisible(const Vector& vecOrigin) const;

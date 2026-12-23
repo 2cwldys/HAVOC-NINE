@@ -1642,6 +1642,22 @@ Tested: rcbot-patch\test\test_bot_cover.cpp, 604 checks, 0 failed (built as a li
 Not tried in a game. 0 each: as before.
 
 ===============================================================================
+CHANGE 52: STRATEGY -- LOOKING COSTS LESS (rcbot-ts-sight.patch)
+===============================================================================
+
+    sight:: (bot_sight.h, new); SightRay, CBot::FVisibleAgain, FVisible, UpdateVisibles (bot.cpp); rcbot_st_sight (dll.cpp)
+
+At a base with 38 standing bots on h9_st_rustwater RCBot took 10 of a frame's 82 ms, 7.3 of them for 161 looks (CBot::FVisible), one or two traces
+each against everything and everybody between (measured 2026-12-22). While rcbot_st_sight is 1, on Strategy's maps only:
+1. A trace against the world alone goes first. Where the world is in the way before the thing's own box begins, no other obstacle can change the
+answer, and the dear trace is spared. The answer is the same.
+2. A bot that has not moved 8 units keeps for 3 to 5 seconds what it saw of a thing, or of a man of its own side, that has not moved either. Never of
+its enemy, of anybody of another side, or of an animal or soldier that may be one: those are looked at every time, so nobody is noticed later. What is
+new for that time: somebody who steps between a standing bot and a building does not hide the building.
+Tested: rcbot-patch\test\test_bot_sight.cpp, 3709 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game when it was written. 0: as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1691,14 +1707,15 @@ REBUILDING
     git apply rcbot-ts-rocketfriends.patch
     git apply rcbot-ts-rocketson.patch
     git apply rcbot-ts-cover.patch
+    git apply rcbot-ts-sight.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-three together give, file for file, the source in src\;
+In this order. The forty-four together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-three applied to the working
+apply those to the working tree, without --index (all forty-four applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-three, CHANGE 51 included.
+the build of all forty-four, CHANGE 52 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

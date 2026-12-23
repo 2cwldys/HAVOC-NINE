@@ -65,6 +65,7 @@
 #include "perceptron.h"
 #include "bot_visibles.h"
 #include "bot_haze.h"
+#include "bot_sight.h"
 #include "bot_air.h"
 #include "bot_ground.h"
 #include "entity_state.h"
@@ -586,6 +587,7 @@ namespace
 	struct StratSettings
 	{
 		bool bOn = false;
+		bool bSight = false; // rcbot_st_sight (CHANGE 52)
 		float fNextRead = 0.0f;
 	};
 
@@ -603,6 +605,7 @@ namespace
 
 			g_Strat.bOn = gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsm_enabled") > 0.0f && szMode != nullptr &&
 				std::strcmp(szMode, "strategy") == 0;
+			g_Strat.bSight = g_Strat.bOn && CVAR_GET_FLOAT("rcbot_st_sight") > 0.0f;
 
 			// how many sides fight (CHANGE 48): 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2)
 			objplan::setSides(g_Strat.bOn ? static_cast<int>(CVAR_GET_FLOAT("st_sides_play")) : 2);
@@ -10671,7 +10674,7 @@ bool CBot::UpdateVisibles()
 			gBotGlobals.m_HiveMind.AddStructure(pEntity, i);
 
 		// finally run a traceline
-		if (!FVisible(pEntity))
+		if (!FVisibleAgain(pEntity, i))
 		{
 			m_pVisibles->setVisible(i, false);
 			continue;
@@ -11483,6 +11486,80 @@ bool CBot::InHaze(const edict_t* pEntity) const
 	return StratOn() && SmokeBetween(GetGunPosition(), EntityOrigin(pEntity));
 }
 
+namespace
+{
+	// WHAT A STANDING BOT SAW A MOMENT AGO (CHANGE 52, bot_sight.h)
+	sight::Place g_SightEye[MAX_PLAYERS + 1];
+	std::vector<sight::Seen> g_SightSeen[MAX_PLAYERS + 1]; // by the bot's edict index, then the thing's; made when first used
+	std::vector<sight::Place> g_SightThing;
+	float g_fSightClock = 0.0f;
+
+	// The bot's eye to a point: nothing between, or the thing itself is what is met first. With bShort the world is asked alone before: where it stands
+	// in the way before the thing's own box begins, no other obstacle can change the answer, and the dear trace against everybody is spared.
+	bool SightRay(const Vector& vEye, const Vector& vTo, const edict_t* pEntity, edict_t* pSelf, const bool bShort)
+	{
+		TraceResult tr;
+
+		if (bShort)
+		{
+			(*g_engfuncs.pfnTraceModel)(vEye, vTo, 0, INDEXENT(0), &tr);
+
+			if (tr.flFraction < 1.0f && !tr.fStartSolid && !tr.fAllSolid &&
+				!sight::reaches(&vEye.x, &tr.vecEndPos.x, &pEntity->v.absmin.x, &pEntity->v.absmax.x))
+				return false;
+		}
+
+		UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);
+
+		return tr.flFraction >= 1.0f || tr.pHit == pEntity;
+	}
+}
+
+// FVisible for the round of looks at everything about. On a Strategy map a bot that stands keeps for 3 to 5 seconds what it saw of a thing, or of a man
+// of its own side, that stands too. Not of its enemy, nor of anybody who may be one: those are looked at every time. rcbot_st_sight 0: never.
+bool CBot::FVisibleAgain(const edict_t* pEntity, const int iIndex)
+{
+	const int iBot = ENTINDEX(m_pEdict);
+
+	if (!StratOn() || !g_Strat.bSight || pEntity == m_pEnemy || iIndex <= 0 || iIndex >= gpGlobals->maxEntities || iBot <= 0 || iBot > MAX_PLAYERS)
+		return FVisible(pEntity);
+
+	const bool bMan = (pEntity->v.flags & (FL_CLIENT | FL_FAKECLIENT | FL_MONSTER)) != 0;
+
+	if (bMan && (pev->team <= 0 || pEntity->v.team != pev->team))
+		return FVisible(pEntity);
+
+	// another map: its clock starts again, and nothing is where it was
+	if (gpGlobals->time < g_fSightClock || g_SightThing.size() != static_cast<std::size_t>(gpGlobals->maxEntities))
+	{
+		g_SightThing.assign(gpGlobals->maxEntities, sight::Place());
+
+		for (std::vector<sight::Seen>& seen : g_SightSeen)
+			seen.clear();
+	}
+
+	g_fSightClock = gpGlobals->time;
+
+	std::vector<sight::Seen>& vSeen = g_SightSeen[iBot];
+
+	if (vSeen.empty())
+		vSeen.assign(gpGlobals->maxEntities, sight::Seen());
+
+	if (InHaze(pEntity))
+		return false;
+
+	const Vector vEye = GetGunPosition(), vThing = EntityOrigin(pEntity);
+	const std::uint16_t uEye = g_SightEye[iBot].is(&vEye.x, m_pEdict->serialnumber);
+	const std::uint16_t uThing = g_SightThing[iIndex].is(&vThing.x, pEntity->serialnumber);
+	const unsigned uNow = static_cast<unsigned>(gpGlobals->time * 20.0f);
+	sight::Seen& seen = vSeen[iIndex];
+
+	if (!seen.knows(uEye, uThing, uNow, static_cast<unsigned>(iIndex + iBot)))
+		seen.keep(uEye, uThing, uNow, FVisible(pEntity));
+
+	return seen.yes;
+}
+
 bool CBot::FVisible(const edict_t* pEntity)
 {
 	// is this edict visible?
@@ -11506,52 +11583,30 @@ bool CBot::FVisible(const edict_t* pEntity)
 	}
 
 	const Vector vOrigin = EntityOrigin(pEntity);
+	const bool bShort = StratOn() && g_Strat.bSight; // the same answer for less (CHANGE 52)
 
-	TraceResult tr;
-
-	// draw a Traceline
-	UTIL_TraceLine(GetGunPosition(), vOrigin, dont_ignore_monsters, pev->pContainingEntity, &tr);
-
-	// Hit something before the edict
-	if (tr.flFraction < 1.0f)
-	{
-		if (tr.pHit == pEntity)
-		{
-			return true;
-		}
-
-		// this is my enemy, and i probably cant see his body area
-		if (pEntity == m_pEnemy)
-		{
-			// condition...
-			RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
-		}
-
-		// find out if we can see its head then
-
-		// svencoop only
-		/*if( (gBotGlobals.IsMod(MOD_SVENCOOP)) && (pEntity->v.flags & FL_MONSTER) )*/
-		{
-			bool bCanSeeHead = true;
-
-			UTIL_TraceLine(GetGunPosition(), pEntity->v.origin + pEntity->v.view_ofs, dont_ignore_monsters, pev->pContainingEntity, &tr);
-
-			if (tr.flFraction < 1.0f)
-				bCanSeeHead = tr.pHit == pEntity;
-
-			if (bCanSeeHead)
-			{
-				if (m_pEnemy == pEntity)
-				{
-					UpdateCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
-				}
-
-				return true;
-			}
-		}
-	}
-	else
+	if (SightRay(GetGunPosition(), vOrigin, pEntity, pev->pContainingEntity, bShort))
 		return true;
+
+	// something is before the edict
+
+	// this is my enemy, and i probably cant see his body area
+	if (pEntity == m_pEnemy)
+	{
+		// condition...
+		RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
+	}
+
+	// find out if we can see its head then
+	if (SightRay(GetGunPosition(), pEntity->v.origin + pEntity->v.view_ofs, pEntity, pev->pContainingEntity, bShort))
+	{
+		if (m_pEnemy == pEntity)
+		{
+			UpdateCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
+		}
+
+		return true;
+	}
 
 	if (pEntity == m_pEnemy)
 	{
