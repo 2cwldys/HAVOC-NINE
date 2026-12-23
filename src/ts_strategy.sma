@@ -5023,7 +5023,8 @@ refresh_line()
 	}
 }
 
-/// tsm_pres_prog for the card and the bots: "zones1/zones2/zones/nodes1/nodes2/nodes".
+/// tsm_pres_prog for the card and the bots: "zones1/zones2/zones/nodes1/nodes2/nodes"; where three or four play, after those
+/// six (a reader of two sides stops at them): "/sides/zones3/zones4/nodes3/nodes4".
 publish_progress()
 {
 	if (g_phase < ST_PHASE_VOTE)
@@ -5031,7 +5032,11 @@ publish_progress()
 		return;
 	}
 	new prog[48];
-	formatex(prog, charsmax(prog), "%d/%d/%d/%d/%d/%d", zones_of(1), zones_of(2), g_zone_n, nodes_of(1), nodes_of(2), g_node_n);
+	new len = formatex(prog, charsmax(prog), "%d/%d/%d/%d/%d/%d", zones_of(1), zones_of(2), g_zone_n, nodes_of(1), nodes_of(2), g_node_n);
+	if (St_Sides() > 2)
+	{
+		formatex(prog[len], charsmax(prog) - len, "/%d/%d/%d/%d/%d", St_Sides(), zones_of(3), zones_of(4), nodes_of(3), nodes_of(4));
+	}
 	tsm_set_progress(prog);
 }
 

@@ -115,7 +115,9 @@
                       zones, side 2's, all, the carrier's side), "1/2/5" for an assault
                       (side 1's points, side 2's, all), "1/0/3" for a flag game (side
                       1's captures, side 2's, the captures that win), "12" for a
-                      survival wave.
+                      survival wave. Strategy: "zones1/zones2/zones/nodes1/nodes2/
+                      nodes", and where three or four sides play, after those six,
+                      "/sides/zones3/zones4/nodes3/nodes4".
 
  Where the match mode is off (tsm_enabled 0, as on every map that is not H9's) all of
  these are empty, and the card shows the map, the players and the bots.
