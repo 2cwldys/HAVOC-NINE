@@ -187,6 +187,7 @@ new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last s
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
 new g_btold[MAX_BUILD + 1];        // bit side: that side was told of the building
 new g_truck_known[ST_SIDES + 1];   // by side: the enemies whose truck it has seen, bit side
+new g_look_cv[ST_SIDES_MAX + 1][3], g_look_sig, Float:g_look_at; // each side's colour, emblem and picture cvar, what they said, when they are read again
 new Float:g_vseen[ST_VEH_MAX + 1][ST_SIDES + 1]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
 new g_cv_mast_mutants, g_cv_mast_soldiers;
@@ -330,8 +331,8 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on = register_cvar("st_radar", "1");
 	// The join team cards (STRATEGY.txt 15.10g). Sides 1 and 2 keep the client's blue and red while their colour is "". Emblem and picture: file
-	// names in gfx/vgui/h9_sides, "" the game's own choice (sides 3 and 4: their faction file's). A value changed in a match shows from the next
-	// time a player is sent the sides (a new match, a team change); a file added to the folder is downloaded from the next map.
+	// names in gfx/vgui/h9_sides, "" the game's own choice (sides 3 and 4: their faction file's). A value changed in a
+	// match goes out to everybody within two seconds (changed_looks); a file added to the folder is downloaded from the next map.
 	register_cvar("st_side1_color", "");
 	register_cvar("st_side2_color", "");
 	new cvar[24];
@@ -571,7 +572,10 @@ reset_sent()
 	}
 	for (new h = 0; h <= ST_VEH_MAX; h++)
 	{
-		g_vseen[h][0] = g_vseen[h][1] = g_vseen[h][2] = 0.0;
+		for (new s = 0; s <= ST_SIDES; s++)
+		{
+			g_vseen[h][s] = 0.0;
+		}
 	}
 	for (new z = 0; z <= ST_MAX_ZONES; z++)
 	{
@@ -712,6 +716,52 @@ looks(id)
 			w_string(name);
 		}
 		w_send(id);
+	}
+}
+
+/// A side's colour, emblem or picture set during a match (a config, the server's console): everybody is told how the sides look, as at a join.
+changed_looks()
+{
+	new Float:now = get_gametime();
+	if (now < g_look_at)
+	{
+		return;
+	}
+	g_look_at = now + 2.0;
+	new key[24], text[64], sig = 5381;
+	for (new side = 1; side <= ST_SIDES_MAX; side++)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			if (!g_look_cv[side][k])
+			{
+				formatex(key, charsmax(key), "st_side%d_%s", side, k == 0 ? "color" : (k == 1 ? "emblem" : "picture"));
+				g_look_cv[side][k] = get_cvar_pointer(key);
+			}
+			text[0] = 0;
+			if (g_look_cv[side][k])
+			{
+				get_pcvar_string(g_look_cv[side][k], text, charsmax(text));
+			}
+			for (new i = 0; text[i]; i++)
+			{
+				sig = (sig * 33) ^ text[i];
+			}
+			sig = sig * 33 + 7;
+		}
+	}
+	if (sig == g_look_sig)
+	{
+		return;
+	}
+	new bool:first = g_look_sig == 0;
+	g_look_sig = sig;
+	for (new id = 1; id < MAX_SLOTS && !first; id++)
+	{
+		if (g_feed[id] && is_user_connected(id))
+		{
+			looks(id);
+		}
 	}
 }
 
@@ -1304,6 +1354,7 @@ public task_tick()
 			}
 		}
 	}
+	changed_looks();
 	changed_zones();
 	changed_nodes();
 	changed_buildings();

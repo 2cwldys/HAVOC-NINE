@@ -3529,11 +3529,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   cl_h9_st_ui 0 the bar is under the crosshair as it was; so are the other live bars (building, repairing, aiming).
 
 15.10j Vehicles and buildings in their team's colour (client.dll h9_teampaint.cpp; item 345)
-  cl_h9_st_teampaint 1 (0 as shipped: off until its look is settled). The models of models/h9/strategy are painted blue and red. A side in
-  another colour - 3 and 4 always, 1 and 2 with st_side1_color / st_side2_color - gets its paint made by the client, from the blue and the
-  red picture of the same texture: rust, dirt, damage and light stay, the paint becomes the side's colour, and its emblem
-  (gfx/vgui/h9_sides/emblem_<name>.tga) stands where the badge was; a side with no emblem has a plain plate. A side in its usual blue or red
-  is drawn exactly as shipped.
+  cl_h9_st_teampaint 1 (0: every model as shipped). HOW: a host sets a side's red, green and blue, 0 to 255, in ts_strategy.cfg or the
+  map's mapconfigs\<map>.cfg: st_side1_color "200 120 40" .. st_side4_color; its vehicles, buildings, defences, cards and signs take it.
+  The models of models/h9/strategy are painted blue and red. A side in another colour - 3 and 4 always, 1 and 2 with st_side1_color /
+  st_side2_color - gets its paint made by the client, from the blue and the red picture of the same texture: rust, dirt, damage and light
+  stay, the paint becomes the side's colour, and its emblem (gfx/vgui/h9_sides/emblem_<name>.tga) stands where the badge was; a side with
+  no emblem has a plain plate, and so has a place under 12 pixels with no room for a bigger one. A side in its usual blue or red is drawn
+  exactly as shipped.
   * What takes it: every vehicle and its guns, wrecks in a side's skin, the base's buildings and frames with their flags and lamps, the Radar
     Mast's dish, the towers and the Anti-Tank Gun, the zones' beacon, the parachute. Burnt-out vehicles and barricades have no side's paint.
     Players' models do not: a side's soldiers are chosen by model (st_faction3, st_side3_picture ...).
@@ -3542,6 +3544,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Made once, when a model of that side is first seen in that state of damage: the file is read, a thread of its own paints, one texture a
     frame is made; until then the model is drawn as the server sent it. Kept until the map changes; a new colour paints anew. At most
     128 MB: the longest unseen goes first; when all are in use the log says "Team paint: ... stays in the shipped colours".
+  * A colour, emblem or picture set during a match goes out to everybody within two seconds (st_radar), and what is in sight is painted
+    anew; an emblem's file must have been in the folder when the map loaded, or the players have not got it.
   * cl_h9_st_teampaint_state in the console: how many there are, their size, each side's colour and emblem.
   * The server sends the entity's side in pev_team; a building, vehicle or dish of side 3 or 4 comes in nobody's skin of its damage. A model
     with skins of its own for them (15 skins, 3 x side + stage: the Anti-Tank Gun) wears those with the cvar off, and is painted with it on.
@@ -4235,7 +4239,7 @@ countdown.
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
   cl_h9_st_plates              1      name plates over one's side (15.2b)
-  cl_h9_st_teampaint           0      1: vehicles and buildings in their team's own colour (15.10j)
+  cl_h9_st_teampaint           1      vehicles and buildings in their team's own colour (15.10j); 0 as shipped
   cl_h9_ui_opacity             1      how solid the panels are, 0.3 to 1; text and bars stay solid
   cl_h9_heli_sounds            1      the helicopters' turbine, hurt engine and warning tone (8.25)
   cl_h9_st_radar               1      the top-right radar on or off (15.3)

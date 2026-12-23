@@ -431,7 +431,7 @@ void CmdState()
 
 void H9TeamPaint_Init()
 {
-	s_cvOn = CVAR_CREATE("cl_h9_st_teampaint", "0", FCVAR_ARCHIVE);
+	s_cvOn = CVAR_CREATE("cl_h9_st_teampaint", "1", FCVAR_ARCHIVE);
 	gEngfuncs.pfnAddCommand("cl_h9_st_teampaint_state", CmdState);
 }
 

@@ -298,7 +298,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
-| `cl_h9_st_teampaint` | `0` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red wear that colour and its emblem (1); 0 as the models are painted. | client library |
+| `cl_h9_st_teampaint` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (`st_side1_color` to `st_side4_color`) wear that colour and its emblem (1); 0 as the models are painted. | client library |
 | `cl_h9_st_ui` | `1` | (no description yet) | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
 | `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |
@@ -1834,12 +1834,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_team3_name_h9` | `Helion Syndicate` | Side 3's name (a placeholder a host replaces). No effect while two sides play. |
 | `tsm_team3_tag_h9` | `HEL` | Side 3's short tag; "" the capitals of its name. No effect while two sides play. |
 | `st_side3_model` | (empty) | Side 3's soldier model, as side 1's. No effect while two sides play. |
-| `st_side3_color` | `230 184 40` | Side 3's colour, "red green blue" (yellow). Nothing draws it yet. |
+| `st_side3_color` | `240 216 36` | Side 3's colour, "red green blue" (yellow): its card, signs, vehicles and buildings. |
 | `tsm_team4_name` | (empty) | Side 4's name, used when the next is empty. No effect while two sides play. |
 | `tsm_team4_name_h9` | `Verdant Front` | Side 4's name (a placeholder a host replaces). No effect while two sides play. |
 | `tsm_team4_tag_h9` | `VRD` | Side 4's short tag; "" the capitals of its name. No effect while two sides play. |
 | `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
-| `st_side4_color` | `70 170 60` | Side 4's colour, "red green blue" (green). Nothing draws it yet. |
+| `st_side4_color` | `112 200 58` | Side 4's colour, "red green blue" (green), as side 3's. |
 
 **How to change a team's name, tag, colour, icon and soldier**
 
@@ -1849,7 +1849,7 @@ In a map's `mapconfigs/<map>.cfg` (or `ts_strategy.cfg` for every map):
 // side 1 (side 2: the same with 2)
 tsm_team1_name_h9 "Iron League"
 tsm_team1_tag_h9 "IRL"
-st_side1_color "200 120 40"
+st_side1_color "200 120 40"      // red green blue, 0 to 255: its card, signs, vehicles and buildings
 st_side1_emblem "irl"            // gfx/vgui/h9_sides/emblem_irl.tga
 st_side1_picture "irl_soldier"   // gfx/vgui/h9_sides/irl_soldier.tga
 

@@ -212,7 +212,7 @@ int main(int argc, char** argv)
 		kinds[K_WRECK], kinds[K_FLAG], painted, alike, took * 1000 / std::max(1, painted + alike), most * 1000, bytes / 1048576.0);
 
 	// the sheet: rows of models, columns: as shipped for side 1, then painted
-	const struct { const char* model; int skin; } show[] = {{"st_tank", 4}, {"st_heli", 1}, {"st_barracks", 4}, {"st_radar_dish", 3}, {"st_parachute", 1}, {"st_beacon", 1}, {"st_rtower", 3}, {"st_apc_wreck", 2}, {"st_atgun", 3}};
+	const struct { const char* model; int skin; } show[] = {{"st_tank", 4}, {"st_heli", 1}, {"st_barracks", 4}, {"st_radar_dish", 3}, {"st_parachute", 1}, {"st_beacon", 1}, {"st_rtower", 3}, {"st_apc_wreck", 2}, {"st_atgun", 3}, {"st_atgun", 4}, {"st_atgun", 5}, {"st_aatower", 3}, {"st_arty", 1}, {"st_truck", 1}, {"st_supply", 1}, {"st_apc", 1}, {"st_buggy", 1}};
 	const int W = 260, H = 200, rowsN = (int)(sizeof(show) / sizeof(show[0]));
 	Bytes sheet((size_t)W * 5 * H * rowsN * 3, 60);
 	for (int r = 0; r < rowsN; r++)

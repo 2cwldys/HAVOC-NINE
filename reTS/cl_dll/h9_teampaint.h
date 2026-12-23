@@ -29,6 +29,9 @@ struct Badge
 	float x, y, r;
 	int turn;
 	bool mirror, painted;
+	// Where another team's emblem goes when the old badge's place is too small for one: a place with more room on the same plate (er its radius), or
+	// nowhere (er under 0: the plate stays plain). 0: where the badge was.
+	float ex = 0, ey = 0, er = 0;
 };
 // An emblem picture: how much of it covers, n x n, top row first.
 struct Emblem
@@ -206,13 +209,24 @@ inline bool Repaint(const uint8_t* blue, const uint8_t* red, int step, int w, in
 				const float old = b.painted ? Smooth(0.04f, 0.30f, part[o]) : std::min(1.0f, white * 1.6f);
 				for (int i = 0; i < 3 && old > 0.0f; i++)
 					q[i] = (uint8_t)(q[i] + (plate[i] - q[i]) * old + 0.5f);
-				if (!emblem || emblem->n < 8 || (!b.painted && part[o] < 0.35f && white < 0.3f))
+			}
+		if (!emblem || emblem->n < 8 || b.er < 0)
+			continue;
+		const float ex = b.er > 0 ? b.ex : b.x, ey = b.er > 0 ? b.ey : b.y, er = b.er > 0 ? b.er : b.r;
+		for (int y = std::max(0, (int)(ey - er)); y <= std::min(h - 1, (int)(ey + er)); y++)
+			for (int x = std::max(0, (int)(ex - er)); x <= std::min(w - 1, (int)(ex + er)); x++)
+			{
+				const size_t o = (size_t)y * w + x;
+				const uint8_t* t = blue + o * step;
+				const float white = near[o] ? Smooth(62.0f, 115.0f, (float)std::min(t[0], std::min(t[1], t[2]))) : 0.0f;
+				uint8_t* q = &out[o * 4];
+				if ((!b.painted && part[o] < 0.35f && white < 0.3f))
 					continue;
 				// how much of the emblem lies on this pixel: 4 x 4 points of it
 				float cover = 0;
 				for (int k = 0; k < 16; k++)
 				{
-					float a = (x + (k % 4 + 0.5f) / 4 - b.x) / b.r, c = -(y + (k / 4 + 0.5f) / 4 - b.y) / b.r;
+					float a = (x + (k % 4 + 0.5f) / 4 - ex) / er, c = -(y + (k / 4 + 0.5f) / 4 - ey) / er;
 					for (int t = 0; t < (b.turn & 3); t++)
 					{
 						const float was2 = a;
