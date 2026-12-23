@@ -154,6 +154,7 @@ about the first kind:
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 | 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
 | 107 | `engine-h9-worldbatch.patch` | `ref/gl/gl_rsurf.c` (`WB_*`, `R_WorldBatchShutdown`, `R_RenderBrushPolyBatched` new; `R_DrawTextureChains`, `R_BlendLightmaps`, `R_RenderFullbrights`, `R_RenderDetails`, `R_DrawWorld`, `GL_BuildLightmaps`), `gl_opengl.c`, `gl_local.h` | `h9_world_batch` (1, not saved). Without `gl_vbo` the world's faces that follow each other with the same texture, lightmap page, fullbright or detail texture go to the driver in one call, from one buffer. 0: each on its own, as before. After `engine-h9-nrbatch.patch` |
+| 108 | `engine-h9-nrorder.patch` | `ref/gl/gl_newrender.c` (`NR_OrderReady`, `NR_WorldOrder`, `NR_DrawWorldOrdered`, `NR_DrawOrdered`, `NR_FreeOrder` new; `NR_DrawList`, `R_NewRenderDrawWorld`, `NR_FreeVBO`) | `h9_nr_order` (1, not saved). `h9_newrenderer`'s pass over the map: the order of the faces is worked out once a map, not by a sort in every frame. 0: as before. After `engine-h9-worldbatch.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3657,3 +3658,16 @@ Verified: pictures one after the other from one place with 0/0, 0/0, 1/0, 0/1 an
 still (floor, building, hills, the gun) differs between old and new no more than between two old ones. The players look the same by eye. The floor
 has two looks between which it changes, also with both off and in older runs: not from these patches.
 NOT verified: a picture of a moving model pixel for pixel.
+
+### 2026-12-22 -- engine-h9-nrorder.patch: the new renderer's order of the map's faces, once a map (new)
+
+What changed: see row 108. `NR_SortChain` sorted each texture's faces in every frame, and each face was asked again for its lightmap page, seam, probe,
+lamps and shadow lamps. Now each face has its place in that order from the start (texture, then `NR_SurfOrder`, then the group that shares a pick of
+shadow lamps), what the list needs of it lies side by side in the memory, and a face with the same state as the one before it only adds its
+triangles. The faces, their state and the depth test are the same. Brush entities and ships go the old way.
+
+Why: with the world in batches (engine-h9-worldbatch.patch) the world still takes 24 ms of a frame's 56 at a base with 38 bots, 25,414 faces, in only
+4,000 calls: the rest is work of the processor.
+
+Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
+come with the next start.

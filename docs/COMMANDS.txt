@@ -6416,6 +6416,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  not one by one: the same picture, less work a
                                  frame on a large map. 0: as before. Without
                                  gl_vbo only. Live; not saved. ref_gl.dll
+ h9_nr_order 0|1                 1 (default): with h9_newrenderer 1 the order the
+                                 map's faces are drawn in is worked out once a
+                                 map, not in every frame: the same picture, less
+                                 work a frame on a large map. 0: as before.
+                                 Live; not saved. ref_gl.dll
  h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
                                  whose reach ends farther than this from the
                                  eye casts no shadow map (its light stays); 0
