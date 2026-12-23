@@ -6758,8 +6758,8 @@ bool CBot::MechPlay() const
 // rocket one of the kit) uses it against the other side's vehicles and buildings, never against men, and its other gun for the rest. The
 // rule is the Mech's above, MechThink and MechFire, with mech::infantry's numbers; FindEnemy puts a vehicle in sight before men farther
 // than 350 units while the launcher is loaded. It is aimed at the middle of the box, led by the rocket's flight; it is not fired through
-// haze or a vehicle's smoke, with anybody of its own side in the line, at less than 320 units or more than 2400, nor at what is too fast
-// to be hit. rcbot_st_rockets 0 puts it off; st_antiveh gives bots the launcher only where that is 1.
+// haze or a vehicle's smoke, with anybody of its own side in the line or, friendly fire or not, a player or a soldier of its side within
+// the blast (CHANGE 49), at less than 320 units or more than 2400, nor at what is too fast to be hit. rcbot_st_rockets 0 puts it off; st_antiveh gives bots the launcher only where that is 1.
 bool CBot::RocketMan() const
 {
 	return m_Mech.ownRl && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_rockets") > 0.0f;
@@ -6902,7 +6902,28 @@ bool CBot::MechAimedAt(const Vector& vAim, const edict_t* pTarget)
 	if ((vImpact - vGun).Length() < (cfg.bSelfDamage ? cfg.fRadius * 1.4f : MECH_WALL_NEAR))
 		return false;
 
+	// infantry: never with its own people there, the AI soldiers among them, as the tanks and the artillery (CHANGE 49)
+	if (RocketMan())
+		return !RocketFriendsNear(vImpact, cfg.fRadius);
+
 	return !(cfg.bFriendlyFire && MechAlliesNear(vImpact, cfg.fRadius));
+}
+
+// Whether a player or an AI soldier of the bot's side is alive within a blast of this point.
+bool CBot::RocketFriendsNear(const Vector& vPoint, const float fRadius) const
+{
+	edict_t* pEnt = nullptr;
+
+	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPoint, fRadius * 1.1f)) != nullptr)
+	{
+		if (pEnt == m_pEdict || (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)))
+			continue;
+
+		if (pEnt->v.team == pev->team && EntityIsAlive(pEnt))
+			return true;
+	}
+
+	return false;
 }
 
 // Whether a teammate is alive within a blast of this point.

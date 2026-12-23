@@ -115,7 +115,8 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
                 side whose bit is set, the nearest first; where no ring has any bit set, the nearest, as CHANGE 29 did.
 
       2.5.1 More than two sides (rcbot_mm.dll CHANGE 48 reads this; no plugin writes it yet). Only while the cvar st_sides_play is 3 or 4
-      (missing or lower: two sides, all as above):
+      (missing or lower: two sides, all as above). The plugin has to make the cvar in plugin_precache: mp.dll reads it too, and a vehicle
+      of side 3 or 4 that the map places would else belong to nobody:
       team, iuser3   1 to 4
       iuser4, vuser2 x   the same bits, side n is bit n - 1: 1, 2, 4, 8. So are a building's iuser4 (2.6)
       vuser1    x, y, z: capturers of sides 1, 2 and 3 inside

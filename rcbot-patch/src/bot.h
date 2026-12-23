@@ -3253,6 +3253,7 @@ public:
 	bool MechPathClear(const Vector& vAim, const edict_t* pTarget);
 	bool MechAimedAt(const Vector& vAim, const edict_t* pTarget);
 	bool MechAlliesNear(const Vector& vPoint, float fRadius);
+	bool RocketFriendsNear(const Vector& vPoint, float fRadius) const;
 	int MechGroupAt(const edict_t* pTarget, float fRadius);
 	bool MechRocketInFlight() const;
 	void MechSelect(int iType, bool bForced);
