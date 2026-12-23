@@ -6085,6 +6085,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  crosshair (1); 0 the old green names and
                                  dots. H9's client.dll; saved
                                  (docs\STRATEGY.txt 15.2b)
+ cl_h9_st_teamcolors 0|1         Strategy: vehicles and buildings of a side
+                                 whose colour is not the shipped blue or red
+                                 (st_side1_color to st_side4_color) wear that
+                                 colour and its emblem (1); 0 as the models
+                                 are painted. H9's client.dll; saved
+                                 (docs\STRATEGY.txt 15.10j)
+ cl_h9_st_teamcolors_state       what it has painted on this map, how much
+                                 memory it takes and each side's colour
  cl_showequipment 0|1|2|3        the weapons you carry, shown while the weapon
                                  bar is shut: faint (1), clearer (2), full (3),
                                  not (0). On Strategy maps a row over the
@@ -6398,11 +6406,16 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  triangles, no corner of it moved more than
                                  this many pixels on screen; 0 draws every model
                                  whole. Not saved. ref_gl.dll
- h9_nr_batch 0|1                 0 (default): as before. 1: with h9_newrenderer 1
-                                 soldiers and vehicles go to the graphics driver
-                                 in whole meshes, less work a frame where many
-                                 stand. Try it at a full base and compare. Live;
-                                 not saved. ref_gl.dll
+ h9_nr_batch 0|1                 1 (default): with h9_newrenderer 1 soldiers and
+                                 vehicles go to the graphics driver in whole
+                                 meshes: the same picture, less work a frame
+                                 where many stand. 0: as before. Live; not
+                                 saved. ref_gl.dll
+ h9_world_batch 0|1              1 (default): the map's faces that share a
+                                 texture go to the graphics driver in one call,
+                                 not one by one: the same picture, less work a
+                                 frame on a large map. 0: as before. Without
+                                 gl_vbo only. Live; not saved. ref_gl.dll
  h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
                                  whose reach ends farther than this from the
                                  eye casts no shadow map (its light stays); 0
@@ -8070,6 +8083,25 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_posts               1          1: men on guard stand behind cover and face
                                       the enemy, far refineries get a guard; 0:
                                       they do not
+ st_ai_foes                1          1: with three or four sides it makes war on
+                                      one enemy at a time (near, weak), guards
+                                      against all and leaves alone who is out;
+                                      0: the nearest one until he is out. With
+                                      two sides it does nothing
+ st_ai_atgun               1          1: with st_atgun 1 it builds Anti-Tank
+                                      Guns by the ways enemy vehicles come, once
+                                      it has met some, and its bot Engineers
+                                      stand a sentry by one; 0: none
+ st_ai_crush               1          1: AI tank drivers go a little out of their
+                                      way to run over an enemy sentry (with
+                                      st_sentry_crush 1); 0: they do not
+ st_ai_walker              1          1: it researches and orders the Mech walker
+                                      and a bot fights in it with the attack, two
+                                      men beside it; 0: walkers are people's only
+ st_ai_mines               1          1: it researches Mines against vehicles,
+                                      its Engineer bots lay on roads and bridges
+                                      first, its drivers go round mines its
+                                      people saw; 0: none of it
  st_ai_scout               1          1: it sends one man or a buggy to look where
                                       nobody of its side has looked for two
                                       minutes (needs st_duty 1); 0: it does not
@@ -8392,6 +8424,22 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_tower_trail_every      2          draw one round in this many
  st_aa_tower_max           2          Anti-Air Towers a side
  st_aa_tower_reload        8          seconds between their missiles
+ st_atgun                  1          1: the Anti-Tank Gun may be placed, and
+                                      shoots (needs its model and mp.dll change
+                                      164)
+ st_atgun_max              4          Anti-Tank Guns a side
+ st_atgun_damage           850        what its shell does to what it strikes
+ st_atgun_splash           60         what its blast does to who is near
+ st_atgun_radius           120        how far the blast goes
+ st_atgun_reload           5          seconds between its shots
+ st_atgun_range            3000       how far it shoots by itself
+ st_atgun_turn             40         degrees a second it turns by itself;
+                                      twice that with a player at it
+ st_atgun_aim_time         1.0        seconds from picking a target to the
+                                      first shot
+ st_atgun_spread           0.3        its own shots' cone, degrees (half angle)
+ st_atgun_man              2          0: nobody at it; 1: a soldier; 2: and a
+                                      player may take the gun
  st_tower_man              1          1: a player may take a finished tower's
                                       gun (needs the game library's half)
  st_tower_man_hp           100        health of the soldier at a tower's gun
@@ -8685,6 +8733,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_duty_lay               0 (cfg 1)  with st_duty 1: bot Engineers lay mines and
                                       stand sentries where the enemy was seen to
                                       come; 0: not
+ st_duty_lift              1          with st_duty 1 and st_ai_mines 1: bot
+                                      Engineers lift the enemy mines their side
+                                      has seen; 0: not
  st_duty_rearm             1          1: a bot whose guns are empty goes to the
                                       nearest Armory of its side for rounds and
                                       comes back; also with st_duty 0; 0: not
@@ -8719,6 +8770,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  rcbot_st_cover            1          1: bots behind something low kneel to load,
                                       when hit and between bursts (rcbot_mm.dll);
                                       0: they do not
+ rcbot_st_sight            1          1: on Strategy maps a bot that stands keeps for
+                                      3 to 5 seconds what it saw of things and of
+                                      its own people that stand too: less work a
+                                      frame. An enemy, or who may be one, is looked
+                                      at every time; 0: everything every time
+                                      (rcbot_mm.dll)
  rcbot_st_gunners          1          1: bot gunners of tanks, APCs, trucks and
                                       buggies lead what moves and hold fire
                                       with their own side in the line; 0: they
@@ -8846,22 +8903,27 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  tsm_team3_name            ""         used when the line above is empty
  tsm_team3_tag_h9          HEL        side 3's short tag
  st_side3_model            ""         its squads' and barracks soldiers
- st_side3_color            "240 216 36"   its colour, red green blue (yellow)
+ st_side3_color            "240 216 36"   its colour, red green blue (yellow): its card,
+                                          signs, vehicles and buildings
  st_mech_model3            ""         its Mech walker; "" the neutral one
  st_mech_pilot3            ""         the pilot thrown from its wreck
  tsm_team4_name_h9         Verdant Front   side 4's name
  tsm_team4_name            ""         used when the line above is empty
  tsm_team4_tag_h9          VRD        side 4's short tag
  st_side4_model            ""         its squads' and barracks soldiers
- st_side4_color            "112 200 58"   its colour, red green blue (green)
+ st_side4_color            "112 200 58"   its colour, red green blue (green): the same
  st_mech_model4            ""         its Mech walker; "" the neutral one
  st_mech_pilot4            ""         the pilot thrown from its wreck
 st_side1_emblem           ""         side 1's sign on the join team cards: gfx/vgui/h9_sides/emblem_<name>.tga; "" the game's, by the tag
 st_side2_emblem           ""         the same, side 2
 st_side1_picture          ""         side 1's soldier on its card: gfx/vgui/h9_sides/<name>.tga (332 x 360); "" the model's
 st_side2_picture          ""         the same, side 2
-st_side1_color            ""         side 1's colour on the join team card, red green blue; "" blue
+st_side1_color            ""         side 1's colour, red green blue, 0 to 255 ("200 120 40"): its card, signs,
+                                     vehicles and buildings; "" blue. Set in a match it shows at once
 st_side2_color            ""         the same, side 2; "" red
+st_faction3               "hel"      side 3's faction file, configs\strategy\factions\<this>.ini: class models,
+                                     soldiers, pilot, card, emblem; "" none. Read as the map loads
+st_faction4               "vrd"      the same, side 4
 st_side3_emblem           ""         side 3's card sign, emblem_<name>.tga; "" its faction file's
 st_side4_emblem           ""         the same, side 4
 st_side3_picture          ""         side 3's card soldier, <name>.tga; "" its faction file's, else the model
@@ -9046,6 +9108,12 @@ st_side4_picture          ""         the same, side 4
                                       announced id can then be copied
  h9_presence_names         0          1: havoc9.org names on H9 maps (needs
                                       h9_presence_challenge 1)
+ h9_presence_guests        1          1: havoc9.org also shows who plays here
+                                      without an account, as GUEST: the name and
+                                      the minutes; 0: it shows none of them
+ h9_presence_local         (empty)    more addresses of this very machine, with
+                                      spaces between: who joins from one is not
+                                      shown as a guest (dedicated servers)
  h9_presence_autoenroll    1          a dedicated server with no hand-made key
                                       enrolls with havoc9.org by itself; a
                                       listen server (Create Game) does once its

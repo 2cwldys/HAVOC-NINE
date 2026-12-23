@@ -117,7 +117,7 @@ index 0000000..622af3d
 +*/
 +#include "gl_local.h"
 +
-+CVAR_DEFINE_AUTO( h9_nr_batch, "0", 0, "h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before" );
++CVAR_DEFINE_AUTO( h9_nr_batch, "1", 0, "h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before" );
 +
 +#if !XASH_GLES
 +#define NRU_OWN

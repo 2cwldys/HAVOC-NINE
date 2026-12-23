@@ -134,7 +134,7 @@ if (typeof OV.marks === "function") {                              // the ruins 
   for (const m of marks) fillPoly(m.poly, m.color, m.alpha);
 }
 for (const b of L.bases ?? []) if (b.rect) {                        // the plateaus' outline in the side's colour
-  const col = b.team === 1 ? [70, 130, 255] : [255, 80, 70], [x0, y0, x1, y1] = b.rect;
+  const col = b.team === 1 ? [70, 130, 255] : b.team === 2 ? [255, 80, 70] : [190, 190, 180], [x0, y0, x1, y1] = b.rect;
   thick([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], 1.8, col, 1);
 }
 

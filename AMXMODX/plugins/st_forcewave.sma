@@ -39,8 +39,10 @@ public st_phase_changed(old, now)
 {
 	if (now == ST_PHASE_LOBBY)
 	{
-		g_ready[1] = 0.0;
-		g_ready[2] = 0.0;
+		for (new s = 1; s <= ST_SIDES; s++)
+		{
+			g_ready[s] = 0.0;
+		}
 	}
 }
 
@@ -231,7 +233,7 @@ public tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new c = st_commander(side);
 		if (c && (!is_user_connected(c) || is_user_bot(c) || !hud_game(c)))

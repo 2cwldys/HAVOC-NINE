@@ -32,6 +32,7 @@ F = {k: font(s, b) for k, (s, b) in {"title": (30, True), "big": (17, True), "mi
 P = lambda x, y: ((x + E) / (2 * E) * W, TOP + (E - y) / (2 * E) * W)
 U = W / (2 * E)  # pixels a unit
 MSR, INS, ZONE, NODE, MAIN, LINK, RAMP, RIVER = (80, 150, 255), (235, 70, 55), (255, 255, 255), (255, 160, 30), (255, 214, 120), (236, 226, 190), (255, 255, 255), (120, 200, 255)
+TEAM = {1: MSR, 2: INS, 3: (255, 215, 60), 4: (90, 225, 110)}  # the third and the fourth side's: no faction is named, who plays them is the server's
 
 
 def text(xy, s, f, fill=(255, 255, 255), anchor="mm", halo=(0, 0, 0, 200)):
@@ -92,7 +93,7 @@ for c in L["crossings"]:
 
 # the bases: the plateau, the first spawns, the truck
 for b in L["bases"]:
-    col = MSR if b["team"] == 1 else INS
+    col = TEAM[b["team"]]
     r0, r1 = P(b["rect"][0], b["rect"][3]), P(b["rect"][2], b["rect"][1])
     d.rectangle([r0, r1], outline=col + (255,), width=4, fill=col + (40,))
     yx, yy = b["yard"]
@@ -105,7 +106,7 @@ for b in L["bases"]:
     text((hx + 44, hy), "HQ truck", F["tiny"])
     cx, cy = (r0[0] + r1[0]) / 2, (r0[1] + r1[1]) / 2
     up = -1 if b["team"] == 2 else 1
-    text((cx, (r1[1] + 44) if b["team"] == 1 else (r0[1] - 44)), f"{b['name']}  ({b['faction']})", F["big"], col)
+    text((cx, (r1[1] + 44) if b["team"] in (1, 4) else (r0[1] - 44)), f"{b['name']}  ({b['faction']})", F["big"], col)
 # the zones, their links, the nodes and the mutants' nests
 Z = {z["letter"]: z for z in L["zones"]}
 for a_, b_ in L["links"]:
@@ -118,7 +119,7 @@ for z in L["zones"]:
     x, y = P(*z["at"])
     r = z["r"] * U
     if z["base"]:
-        col = MSR if z["base"] == 1 else INS
+        col = TEAM[z["base"]]
         d.ellipse([x - r, y - r, x + r, y + r], outline=col + (230,), width=3)
     else:
         d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 34), outline=(255, 255, 255, 240), width=3)
@@ -127,7 +128,7 @@ for z in L["zones"]:
     text((x, y), z["letter"], F["mid"])
 for n in L["nodes"]:
     x, y = P(*n["at"])
-    col = MSR if n["home"] == 1 else INS if n["home"] == 2 else (255, 255, 255)
+    col = TEAM.get(n["home"], (255, 255, 255))
     d.regular_polygon((x, y, 12), 6, fill=NODE + (255,), outline=(0, 0, 0), width=2)
     d.regular_polygon((x, y, 16), 6, outline=col + (255,), width=2)
     text((x, y), str(n["n"]), F["small"], (0, 0, 0), halo=(255, 220, 160, 0))
@@ -193,10 +194,12 @@ def line(s, f=F["small"], fill=(230, 230, 230), gap=19):
 line("LEGEND", F["big"], (255, 230, 200), 26)
 d.rectangle([px, y + 2, px + 26, y + 16], outline=MSR, width=3, fill=MSR + (50,)); d.text((px + 36, y), "MSR plateau (team 1), z 576", font=F["small"], fill=(230, 230, 230)); y += 22
 d.rectangle([px, y + 2, px + 26, y + 16], outline=INS, width=3, fill=INS + (50,)); d.text((px + 36, y), "Insurrection plateau (team 2), z 576", font=F["small"], fill=(230, 230, 230)); y += 22
+for t, s in ((3, "third"), (4, "fourth")):
+    d.rectangle([px, y + 2, px + 26, y + 16], outline=TEAM[t], width=3, fill=TEAM[t] + (50,)); d.text((px + 36, y), f"{s} side's plateau (team {t}), z 576", font=F["small"], fill=(230, 230, 230)); y += 22
 d.text((px, y), "...", font=F["small"], fill=MSR); d.text((px + 36, y), "64 first spawns a side (8 x 8, 128 apart)", font=F["small"], fill=(230, 230, 230)); y += 22
-d.ellipse([px + 4, y, px + 22, y + 18], outline=(255, 255, 255), width=3); d.text((px + 36, y), f"control zone ({len(L['zones'])}: 7 field, 2 base), its reach", font=F["small"], fill=(230, 230, 230)); y += 22
+d.ellipse([px + 4, y, px + 22, y + 18], outline=(255, 255, 255), width=3); d.text((px + 36, y), f"control zone ({len(L['zones'])}: {sum(1 for z in L['zones'] if not z['base'])} field, {len(L['bases'])} base), its reach", font=F["small"], fill=(230, 230, 230)); y += 22
 d.line([(px, y + 9), (px + 26, y + 9)], fill=(255, 255, 255, 150), width=2); d.text((px + 36, y), "zone link (taken only from a linked zone)", font=F["small"], fill=(230, 230, 230)); y += 22
-d.regular_polygon((px + 13, y + 9, 9), 6, fill=NODE); d.text((px + 36, y), f"refinery node ({len(L['nodes'])}); blue/red rim = home node", font=F["small"], fill=(230, 230, 230)); y += 22
+d.regular_polygon((px + 13, y + 9, 9), 6, fill=NODE); d.text((px + 36, y), f"refinery node ({len(L['nodes'])}); coloured rim = home node", font=F["small"], fill=(230, 230, 230)); y += 22
 d.line([(px + 6, y + 3), (px + 20, y + 17)], fill=(255, 60, 60), width=3); d.line([(px + 6, y + 17), (px + 20, y + 3)], fill=(255, 60, 60), width=3); d.text((px + 36, y), "mutant nest (info_ms_hold, production)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.line([(px, y + 9), (px + 26, y + 9)], fill=MAIN, width=4); d.text((px + 36, y), "haul road (704 wide)", font=F["small"], fill=(230, 230, 230)); y += 22
 d.line([(px, y + 9), (px + 26, y + 9)], fill=LINK, width=3); d.text((px + 36, y), "link road (512-576 wide)", font=F["small"], fill=(230, 230, 230)); y += 22
@@ -219,15 +222,15 @@ s = 2 * E
 line(f"{s:,} x {s:,} units (+-{E:,}); valley floor ~49,000 across")
 line(f"rim walls from ~{L['rim']['from']:,}, crest table at z {L['rim']['cap']:,}; sky at z {L['skyTop']:,}")
 line(f"helicopter floor (nothing built above): z {L['airFloor']:,}")
-line(f"MaxRange {L['maxRange']:,}; base to base ~43,300")
+line(f"MaxRange {L['maxRange']:,}; the first two bases ~43,300 apart, the nearest two 28,300")
 line("point-symmetric: half a turn about the middle")
 line(f"air: dust haze {L['haze']['near']:,} to {L['haze']['far']:,} (ts_fog); weather: {L['weather']}", gap=30)
-line("ZONES  (info_st_zone; partners A-I, B-H, C-G, D-F)", F["big"], (255, 230, 200), 24)
+line("ZONES  (partners A-I, B-H, C-G, D-F, J-K)", F["big"], (255, 230, 200), 24)
 for z in L["zones"]:
     line(f"{z['letter']}  {z['name']}  ({z['at'][0]}, {z['at'][1]}, z {z['z']})  r {z['r']}  h {z['height']}")
     line(f"      links {','.join(z['links'])}" + (f"   base of team {z['base']}" if z["base"] else ""), F["tiny"], (190, 190, 190), 16)
 y += 8
-line("REFINERY NODES  (info_st_node; partners n and 11-n)", F["big"], (255, 230, 200), 24)
+line("REFINERY NODES  (partners n and 11-n, 11-12)", F["big"], (255, 230, 200), 24)
 for n in L["nodes"]:
     line(f"{n['n']:>2}  {n['name']}  ({n['at'][0]}, {n['at'][1]}, z {n['z']})  zone {n['zone']}  x{n['richness']}" + (f"  home {n['home']}" if n["home"] else ""))
 

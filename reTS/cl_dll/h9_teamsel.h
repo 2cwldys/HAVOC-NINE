@@ -17,4 +17,8 @@ bool H9TeamSel_IsUp();
 bool H9TeamSel_Click();
 // A number key; true when the window used it itself (auto-assign's, or a side the server would refuse). The menu's own keys go on to the menu.
 bool H9TeamSel_TakesSlot(int slot);
+// A side's emblem picture by name ("" none), as the server says or by the side's tag; and its texture at size x size, white, 0 when there is
+// none. The scoreboard's heads have it where three or four sides play.
+void H9TeamSel_EmblemName(int side, char* out, size_t cap);
+int H9TeamSel_EmblemTexture(const char* emblem, int size);
 // ---- end H9 team select ----------------------------------------------------------------------------------------------------------------------

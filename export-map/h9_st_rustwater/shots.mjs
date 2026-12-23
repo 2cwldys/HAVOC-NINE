@@ -33,6 +33,7 @@ const L = (id) => P.LANDMARKS.find((q) => q.id === id).parts, zoneAt = (l) => P.
 const lm = { stack: L("furnace9").stacks[0], tower: L("coolers").towers[0], mast: L("relaymast").mast, house: L("pumpworks").house, tipple: L("railhead").tipple, slag: L("slagheaps").house, tank: L("tailings").tank, rail: L("railhead").rail };
 /** Beside the Railhead's near track: the middle of its k-th piece, `off` to the line's left, `up` over the ground. */
 const onTrack = (k, off, up) => { const [a, b] = L("railhead").tracks[0].pieces[k], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], p = along([a, b], 0.5, off); return g(off ? p[0] : m[0], off ? p[1] : m[1], up); };
+const pool = { at: P.POOLS.find((q) => q.id === "pool_s").at, z: P.poolLevel(P.POOLS.find((q) => q.id === "pool_s")) + 64 };
 /** A point along a line [a, b] at t, `off` to its left. */
 const along = ([a, b], t, off) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return [a[0] + (b[0] - a[0]) * t - u[1] * off, a[1] + (b[1] - a[1]) * t + u[0] * off]; };
 
@@ -60,6 +61,16 @@ export const PLACES = {
   // the fixes' pass (2026-12-19): the Railhead's beds on their ballast shoulders, from the yard and low by the line
   "24-railhead-beds": [onTrack(12, -700, 110), onTrack(12, 0, 10), 80, "haze"],
   "25-railhead-low": [onTrack(10, -330, 60), onTrack(13, 120, 10), 85, "haze"],
+  // the bases of sides 3 and 4 and the hills (2026-12-22): the whole map from straight above, each new base from the air, and from
+  // Firebase Halcyon towards Emberline Post with the Halcyon Spur between them (clear air, then the map's own haze)
+  "30-from-above": [[0, -600, 52000], [0, 0, 0], 90],
+  "31-ashgate-post": [[P.BASES[2].at[0] + 3300, P.BASES[2].at[1] - 3000, 2500], [P.BASES[2].at[0] + 100, P.BASES[2].at[1] + 100, 560], 80, "haze"],
+  "32-emberline-post": [[P.BASES[3].at[0] - 3300, P.BASES[3].at[1] + 3000, 2500], [P.BASES[3].at[0] - 100, P.BASES[3].at[1] - 100, 560], 80, "haze"],
+  "33-halcyon-to-emberline": [[B[0] + 1500, B[1] + 700, 900], [P.BASES[3].at[0], P.BASES[3].at[1], 700], 55],
+  "34-halcyon-to-emberline-haze": [[B[0] + 1500, B[1] + 700, 900], [P.BASES[3].at[0], P.BASES[3].at[1], 700], 55, "haze"],
+  // the pool by the Halcyon Spine, on the ridge's slope: its bank from below, and over it to the ridge
+  "35-pool-from-below": [g(pool.at[0] - 2300, pool.at[1] - 1500, 130), [pool.at[0], pool.at[1], pool.z], 60, "haze"],
+  "36-pool-from-above": [[pool.at[0] - 1500, pool.at[1] - 2300, pool.z + 1200], [pool.at[0], pool.at[1], pool.z - 60], 65, "haze"],
   // a sandstorm rolling in over h9_weather_stormramp seconds (25), as Strategy's match draws it: 0, a quarter, half, three quarters, all
   ...Object.fromEntries([0, 0.25, 0.5, 0.75, 1].map((s, k) => [`storm-${k}`, [g(-2600, -2300, 380), [-200, 0, Math.round(P.ground(0, 0)) + 520], 80, `storm:${s}`]])),
 };

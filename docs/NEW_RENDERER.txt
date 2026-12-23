@@ -163,9 +163,8 @@ The whole picture
   h9_nr_model_dist           4096        models farther than this are drawn by the old path alone and cast no shadow
                                          in the lamps' maps: the pass's light, metal and shadows show up close, and an
                                          open map's hundreds of far models cost one drawing, not two (0 no limit)
-  h9_nr_batch                0           1: a model goes to the graphics driver in whole meshes, and a setting the shader has
-                                         already is not sent again: less work a frame where many models stand. Off until its
-                                         pictures are checked
+  h9_nr_batch                1           1: a model goes to the graphics driver in whole meshes, and a setting the shader has
+                                         already is not sent again: less work a frame where many models stand. 0: as before
   h9_nr_water_mirror_dist    4096        h9_nr_water_reflect 2: only water this near gets the mirror (farther water
                                          the reflection probes), and models farther than twice this are left out of
                                          the mirror; a mirror is the whole scene drawn again (0 no limit)

@@ -47,7 +47,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
-| `h9_nr_batch` | `0` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before | `engine-h9-nrbatch.patch` |
+| `h9_nr_batch` | `1` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (the same picture, less work a frame); 0: as before | `engine-h9-nrbatch.patch` |
 | `h9_nr_bloodmodels` | `1` | h9_newrenderer: blood on people, creatures and corpses where they were hit or splashed, on boots and on the first-person hands (0 off, 1 on) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloodpools` | `1` | h9_newrenderer: blood pools as liquid, with depth, a meniscus, ripples and reflections, and wet fresh prints (0 flat as before, 1 on; needs h9_nr_water) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloom` | `1` | h9_newrenderer: a soft glow round bright light and lamps (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
@@ -117,6 +117,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_wetmodels` | `1` | h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
 | `h9_r_fogcull` | `1` | leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them) | `engine-h9-farcull.patch` |
 | `h9_r_speedslog` | `0` | once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off) | `engine-h9-farcull.patch` |
+| `h9_world_batch` | `1` | without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before | `engine-h9-worldbatch.patch` |
 | `h9_r_studio_lodpx` | `1` | a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved | `engine-h9-farcull.patch` |
 | `h9_r_studio_minpx` | `8` | leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all); not saved, so a new default reaches everyone | `engine-h9-farcull.patch` |
 | `h9_radio_buffer` | `4` | H9: internet radio, the seconds of audio it holds (2 to 15) | `engine-h9-radio.patch` |
@@ -297,6 +298,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (`st_side1_color` to `st_side4_color`) wear that colour and its emblem (1); 0 as the models are painted. | client library |
 | `cl_h9_st_ui` | `1` | (no description yet) | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
 | `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |
@@ -548,7 +550,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### h9_presence
 
-`src/h9_presence.sma`. Config: `h9_presence.cfg`. 14 cvars.
+`src/h9_presence.sma`. Config: `h9_presence.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -556,8 +558,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_presence_autoenroll` | `1` | a dedicated server with no hand-made key enrolls with havoc9.org by itself; a listen server (Create Game) does once its own player is in game, by that player's |
 | `h9_presence_challenge` | `1` | 1: each H9XASH client proves its player id (the default); 0 proves no one, and an announced id can then be copied |
 | `h9_presence_enroll` | (empty) | set by the plugin, not by hand: the code havoc9.org looks for while enrolling |
+| `h9_presence_guests` | `1` | 1: havoc9.org also shows who plays here without an account, as GUEST, with the name and the minutes; 0: it shows none of them |
 | `h9_presence_interval` | `60` | seconds between reports, 30 to 600 |
 | `h9_presence_key` | (empty) | a hand-made key; never shown |
+| `h9_presence_local` | (empty) | more addresses of the machine a dedicated server runs on, with spaces between: who joins from one is not shown as a guest |
 | `h9_presence_names` | `0` | 1: havoc9.org names on H9 maps (needs h9_presence_challenge 1) |
 | `h9_presence_server` | (empty) | a hand-made key's server: its public IPv4:port, as havoc9.org lists it |
 | `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | Where reports go; without its /report, also where the server enrolls and where h9_community's calls go. |
@@ -682,12 +686,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_aggression` | `50` | 0 careful to 100 bold |
+| `st_ai_atgun` | `1` | 1: with `st_atgun 1` it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one; 0: none |
 | `st_ai_classes` | `1` | 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics and Marksmen against men; 0: fixed shares |
+| `st_ai_crush` | `1` | 1: AI tank drivers go a little out of their way to run over an enemy sentry (with `st_sentry_crush 1`; read by the server library); 0: they do not |
 | `st_ai_designs` | `1` | 1: its vehicles are fitted for the enemy it has met: guns and plates against tanks, aircraft or men; 0: the stock designs as they are |
 | `st_ai_difficulty` | `2` | 1 easy to 3 hard: how fast it thinks, what it leaves unspent, how many vehicles it keeps |
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
 | `st_ai_fly_home` | `35` | an AI pilot turns back to the Helipad below this percent of his hull, or with no rockets left (8.11.8; 0: never) |
+| `st_ai_foes` | `1` | 1: with three or four sides it makes war on one enemy at a time (the nearest, the weaker of two as near), guards against all and leaves a side that is out alone; 0: the nearest until he is out. With two sides it does nothing |
 | `st_ai_groups` | `1` | 1: its men who are late for an attack follow it three together; 0: one by one |
 | `st_ai_gunship` | `1` | 0: its AI flies no gunship |
 | `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (an mp.dll with the AI pilot is needed) |
@@ -695,6 +702,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
 | `st_ai_march` | `1` | 1: its men wait for each other on a long way, turn on mutants together and go round the places where many were seen (3.8); 0: they do not |
+| `st_ai_mines` | `1` | 1: it researches Mines once it has met vehicles, its Engineer bots mine roads and bridges first (`st_duty_lay 1`), its drivers go round mines its people saw; 0: none of it |
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_oldplan` | `0` | tests only: the side (3: both) that plays the plan of before |
@@ -706,6 +714,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before |
 | `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
+| `st_ai_walker` | `1` | 1: it researches and orders the Mech walker and a bot fights in it with the attack, two men beside it; 0: walkers are people's only |
 | `st_ai_walls` | `1` | 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked (3.8); 0: only the barriers by the ways in |
 
 #### st_aitest
@@ -753,13 +762,24 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 69 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 80 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_aa_tower_max` | `2` | Anti-Air Towers a side |
 | `st_aa_tower_reload` | `8` | seconds between their missiles |
 | `st_ai_charge_gap` | `40` | seconds between two charges of one AI soldier at a building (0 none) |
+| `st_atgun` | `1` | 1: the Anti-Tank Gun may be placed, and shoots (needs its model and mp.dll change 164; change 165 for the soldiers of sides 3 and 4) |
+| `st_atgun_aim_time` | `1.0` | seconds from picking a target to the first shot |
+| `st_atgun_damage` | `850` | what its shell does to what it strikes |
+| `st_atgun_man` | `2` | 0: nobody at it; 1: a soldier; 2: and a player may take the gun |
+| `st_atgun_max` | `4` | Anti-Tank Guns a side |
+| `st_atgun_radius` | `120` | how far the blast goes |
+| `st_atgun_range` | `3000` | how far it shoots by itself |
+| `st_atgun_reload` | `5` | seconds between its shots |
+| `st_atgun_splash` | `60` | what its blast does to who is near |
+| `st_atgun_spread` | `0.3` | its own shots' cone, degrees (half angle) |
+| `st_atgun_turn` | `40` | degrees a second it turns by itself; twice that with a player at it |
 | `st_attack_warn` | `20` | seconds between "under attack" warnings |
 | `st_barracks_enemy` | `300` | a barracks takes no respawns while an enemy stands this close |
 | `st_barracks_guard_cost` | `50` | credits each reinforcement soldier costs from the pool (0 free) |
@@ -858,6 +878,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `st_duty` | `0` | 1: bot Medics go to the wounded of their side and bot Engineers to its damaged vehicles and buildings (st_duty.amxx); 0: off |
 | `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
+| `st_duty_lift` | `1` | with st_duty 1 and st_ai_mines 1: bot Engineers lift the enemy mines their side has seen; 0: not |
 | `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
 | `st_duty_rearm` | `1` | 1: a bot whose guns are empty goes to the nearest Armory of its side for rounds and comes back, a sixth of a side's bots at once; also with st_duty 0; 0: not |
 | `st_duty_satchel` | `1` | with st_duty 1 and st_satchel 1: a bot Combat Engineer carries his satchel to an enemy vehicle or building, places it with nobody of his own side near, runs and sets it off; 0: not |
@@ -1814,12 +1835,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_team3_name_h9` | `Helion Syndicate` | Side 3's name (a placeholder a host replaces). No effect while two sides play. |
 | `tsm_team3_tag_h9` | `HEL` | Side 3's short tag; "" the capitals of its name. No effect while two sides play. |
 | `st_side3_model` | (empty) | Side 3's soldier model, as side 1's. No effect while two sides play. |
-| `st_side3_color` | `230 184 40` | Side 3's colour, "red green blue" (yellow). Nothing draws it yet. |
+| `st_side3_color` | `240 216 36` | Side 3's colour, "red green blue" (yellow): its card, signs, vehicles and buildings. |
 | `tsm_team4_name` | (empty) | Side 4's name, used when the next is empty. No effect while two sides play. |
 | `tsm_team4_name_h9` | `Verdant Front` | Side 4's name (a placeholder a host replaces). No effect while two sides play. |
 | `tsm_team4_tag_h9` | `VRD` | Side 4's short tag; "" the capitals of its name. No effect while two sides play. |
 | `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
-| `st_side4_color` | `70 170 60` | Side 4's colour, "red green blue" (green). Nothing draws it yet. |
+| `st_side4_color` | `112 200 58` | Side 4's colour, "red green blue" (green), as side 3's. |
+| `st_faction3` | `hel` | Side 3's faction file, `configs/strategy/factions/<this>.ini`: its class models, soldiers, pilot, card and emblem; "" none. Read as the map loads, only where side 3 fights. |
+| `st_faction4` | `vrd` | Side 4's, as side 3's. |
 
 **How to change a team's name, tag, colour, icon and soldier**
 
@@ -1829,7 +1852,7 @@ In a map's `mapconfigs/<map>.cfg` (or `ts_strategy.cfg` for every map):
 // side 1 (side 2: the same with 2)
 tsm_team1_name_h9 "Iron League"
 tsm_team1_tag_h9 "IRL"
-st_side1_color "200 120 40"
+st_side1_color "200 120 40"      // red green blue, 0 to 255: its card, signs, vehicles and buildings
 st_side1_emblem "irl"            // gfx/vgui/h9_sides/emblem_irl.tga
 st_side1_picture "irl_soldier"   // gfx/vgui/h9_sides/irl_soldier.tga
 

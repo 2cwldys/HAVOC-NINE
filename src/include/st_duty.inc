@@ -22,7 +22,8 @@
 #define ST_DUTY_REARM       7   // any bot whose guns are empty goes to an Armory of his side for rounds
 #define ST_DUTY_SATCHEL     8   // a Combat Engineer carries his satchel to an enemy vehicle or building, places it and runs from the blast
 #define ST_DUTY_PACK        9   // a Combat Engineer packs up a sentry of his that nobody comes near any more
-#define ST_DUTY_KINDS       9
+#define ST_DUTY_LIFT        10  // a Combat Engineer lifts an enemy mine his side has seen
+#define ST_DUTY_KINDS       10
 
 #define ST_DUTY_SECS        25    // the longest a duty holds a bot
 #define ST_DUTY_WAIT_SECS   8     // the longest somebody waits for his Medic
@@ -67,6 +68,7 @@
 #define ST_LAY_OURS         3000  // a mine lies no farther than this from something of his side
 #define ST_LAY_MINE_GAP     300   // from another mine
 #define ST_LAY_MINES        2     // Engineers of a side at mines at once
+#define ST_LIFT_OURS        6000  // an enemy mine lies no farther than this from something of his side
 #define ST_LAY_SECS         45    // the longest such a duty holds a bot
 #define ST_LAY_WATCH        1500  // enemies seen this near to a place are what its sentry looks for
 #define ST_LAY_SENTRY_GAP   700   // another sentry this near: the place has one
@@ -80,6 +82,7 @@
 #define ST_LK_BASE          0
 #define ST_LK_ZONE          1
 #define ST_LK_BRIDGE        2
+#define ST_LK_GUN           3     // an Anti-Tank Gun of the side's: men are what it cannot shoot at
 
 // packing one up
 #define ST_PACK_AFTER       120   // seconds it stands at least
@@ -346,13 +349,50 @@ stock St_MineWorth(age, seen, dist, ours, gap, bool:base, foes)
 	return times * 1500 + ST_LAY_FAR - dist;
 }
 
+/// As St_MineWorth, with st_ai_mines: a spot on a road is worth more, one on a bridge of the side's most, for that is where the next one comes too.
+/// way: ST_LW_*; idle: he has no order, so he goes farther. A bridge may lie far out.
+#define ST_LW_NONE   0
+#define ST_LW_ROAD   1
+#define ST_LW_BRIDGE 2
+/**
+ * How much an enemy mine the side knows of is worth an Engineer's walk to lift it; -1: he leaves it.
+ *   dist   from him     ours   from the nearest thing of the side     foes   enemies seen near it     guns   enemy towers and sentries known to reach it
+ */
+stock St_LiftWorth(dist, ours, foes, guns, bool:taken)
+{
+	if (taken || foes > 0 || guns > 0 || dist > ST_LAY_FAR || ours > ST_LIFT_OURS)
+	{
+		return -1;
+	}
+	return ST_LAY_FAR - dist + (ST_LIFT_OURS - ours) / 4;
+}
+
+stock St_MineWays(age, seen, dist, ours, gap, bool:base, foes, bool:idle, way)
+{
+	new far = idle ? ST_LAY_FAR_ZONE : ST_LAY_FAR;
+	new reach = way == ST_LW_BRIDGE ? ST_LAY_BRIDGE_OURS : ST_LAY_OURS;
+	if (age < ST_LAY_SETTLED || age > ST_LAY_FRESH || dist > far || ours > reach || gap < ST_LAY_MINE_GAP || base || foes > 0)
+	{
+		return -1;
+	}
+	new times = seen > 5 ? 5 : seen, more = way == ST_LW_BRIDGE ? 4500 : (way == ST_LW_ROAD ? 2000 : 0);
+	return times * 1500 + far - dist + more;
+}
+
+/// How many of its st_mine_max mines a side's bots lay: a quarter stays for its people.
+stock St_MinesOfBots(most)
+{
+	new keep = (most + 3) / 4;
+	return most - keep;
+}
+
 /// How much a place of the side is worth a sentry, -1 nothing. kind: ST_LK_*; seen: enemies seen near it lately; dist: from the Engineer; guns:
 /// sentries there; idle: he has no order, so he may go farther; based: the base has a sentry. Where the enemy was seen comes first; then a held
 /// zone, a bridge, and one for the base before anybody has come.
 stock St_SentryWorth(kind, seen, dist, guns, foes, bool:idle, bool:based)
 {
 	new far = ST_LAY_FAR;
-	if (idle && kind == ST_LK_ZONE)
+	if (idle && (kind == ST_LK_ZONE || kind == ST_LK_GUN))
 	{
 		far = ST_LAY_FAR_ZONE;
 	}
@@ -372,6 +412,10 @@ stock St_SentryWorth(kind, seen, dist, guns, foes, bool:idle, bool:based)
 	if (kind == ST_LK_ZONE)
 	{
 		return 600 - (dist) / 20;
+	}
+	if (kind == ST_LK_GUN)
+	{
+		return 560 - (dist) / 20;
 	}
 	if (kind == ST_LK_BRIDGE)
 	{

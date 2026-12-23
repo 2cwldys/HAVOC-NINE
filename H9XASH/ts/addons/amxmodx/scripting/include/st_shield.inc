@@ -125,7 +125,7 @@ stock St_ShieldBack(points, most, quiet, delay, rate, dt)
 /// The colour of a side's field.
 stock St_ShieldColour(side)
 {
-	if (side == 2)
+	if (side == 2 || side == 4)
 	{
 		return ST_SHC_YELLOW;
 	}

@@ -119,10 +119,15 @@ void Fill()
 	}
 }
 
-cmdui::Ui& FittedUi()
+void FreshPics()
 {
 	if (s_picGen != H9CmdUi_Generation())
 		s_picGen = H9CmdUi_Generation(), s_pics.Clear();
+}
+
+cmdui::Ui& FittedUi()
+{
+	FreshPics();
 	cmdui::Ui& ui = H9CmdUi_Frame();
 	const float base = ScreenHeight / 1080.0f, user = base > 0 ? ui.Scale() / base : 1.0f, now = ui.Now();
 	auto fitted = [&](bool tall) {
@@ -212,6 +217,24 @@ bool H9TeamSel_IsSideText(const char* text)
 	if (!text || !strstr(text, "1. Join ") || !strstr(text, "2. Join ") || !H9TeamSel_Takes("tsm.side"))
 		return false;
 	return strstr(text, "3. Spectate Match") || (strstr(text, "3. Join ") && strstr(text, "5. Spectate Match")); // two sides, or three or four
+}
+
+void H9TeamSel_EmblemName(int side, char* out, size_t cap)
+{
+	const h9st::Model& st = H9Strategy_Model();
+	out[0] = 0;
+	if (side < 1 || side > h9st::MAX_SIDES)
+		return;
+	char model[32] = "-"; // not asked for
+	snprintf(out, cap, "%s", st.look[side].emblem);
+	if (st.sideTag[side][0])
+		s_pics.ByTag(st.sideTag[side], model, sizeof(model), out, cap);
+}
+
+int H9TeamSel_EmblemTexture(const char* emblem, int size)
+{
+	FreshPics();
+	return s_pics.EmblemTexture(H9CmdUi_Frame(), emblem, size);
 }
 
 bool H9TeamSel_IsUp()

@@ -519,7 +519,7 @@ spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
 	if (type == ST_VEH_WALKER)
 	{
 		// st_mech's walker: no reTS entity, no design keys (8.5: its own arms)
-		new w = have_mech() ? st_walker_spawn(clamp(side, 0, 2), origin, yaw) : 0;
+		new w = have_mech() ? st_walker_spawn(St_IsSide(side) ? side : 0, origin, yaw) : 0;
 		if (w)
 		{
 			register_vehicle(w);
@@ -536,7 +536,7 @@ spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
 	set_pev(ent, pev_origin, origin);
 	set_pev(ent, pev_angles, angles);
 	new value[16];
-	num_to_str(clamp(side, 0, 2), value, charsmax(value));
+	num_to_str(clamp(side, 0, St_Sides()), value, charsmax(value));
 	kv_set(ent, g_classes[type], "side", value);
 	num_to_str(get_pcvar_num(g_cv_steal) ? 1 : 0, value, charsmax(value));
 	kv_set(ent, g_classes[type], "steal", value);
@@ -1493,11 +1493,11 @@ public cmd_vehicle(id, level, cid)
 	}
 	new Float:ang[3];
 	pev(id, pev_v_angle, ang);
-	new ent = spawn_vehicle(type, clamp(side, 0, 2), at, ang[1], "");
+	new ent = spawn_vehicle(type, clamp(side, 0, St_Sides()), at, ang[1], "");
 	if (ent)
 	{
-		console_print(id, "[ST] A %s of side %d, #%d.", g_titles[type], clamp(side, 0, 2), ent);
-		log_amx("amx_st_vehicle: %s side %d at %.0f %.0f %.0f", g_titles[type], clamp(side, 0, 2), at[0], at[1], at[2]);
+		console_print(id, "[ST] A %s of side %d, #%d.", g_titles[type], clamp(side, 0, St_Sides()), ent);
+		log_amx("amx_st_vehicle: %s side %d at %.0f %.0f %.0f", g_titles[type], clamp(side, 0, St_Sides()), at[0], at[1], at[2]);
 	}
 	else
 	{

@@ -398,7 +398,7 @@ public task_tick()
 		return;
 	}
 	bot_commanders();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (g_qn[side] <= 0)
 		{
@@ -470,7 +470,7 @@ bot_commanders()
 		return;
 	}
 	new Float:now = get_gametime();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new id = st_commander(side);
 		if (id < 1 || id > g_maxplayers || !is_user_connected(id) || !is_user_bot(id) || now < g_bot_next[side] || g_qn[side] > 0)
@@ -665,7 +665,7 @@ public st_phase_changed(old, now)
 		server_cmd("msscript_soldiers_clear 1");   // the match that ended takes its soldiers with it
 		server_cmd("msscript_soldiers_clear 2");
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		g_qn[side] = 0;   // a match that ended takes its queue with it (the pools are set again at the next countdown)
 		g_done[side] = 0;
@@ -686,7 +686,7 @@ public task_start_soldiers()
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		arrayset(g_start[side], 0, ST_START_SOLDIERS_MOST);
 		new want = St_StartSoldiers(get_pcvar_num(g_cv_ms));
@@ -778,7 +778,7 @@ start_soldiers_defend()
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		for (new i = 0; i < ST_START_SOLDIERS_MOST; i++)
 		{
@@ -870,7 +870,7 @@ public cmd_admin(id, level, cid)
 	{
 		return PLUGIN_HANDLED;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		console_print(id, "[ST] side %d: %d queued (first %d of %d tenths), %d squad soldiers, group %d, rally %s %.0f %.0f %.0f", side,
 			g_qn[side], g_done[side], g_total[side], members_alive(side), g_group[side], g_rally_on[side] ? "at" : "none",

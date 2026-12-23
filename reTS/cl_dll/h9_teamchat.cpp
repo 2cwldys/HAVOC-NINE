@@ -57,7 +57,7 @@ h9chat::History s_hist;
 int s_chan = CHAT_TEAM;
 int s_scroll;
 h9chat::Box s_box;
-int s_cmdr[3];
+int s_cmdr[h9st::MAX_SIDES + 1];
 
 inline int Max(int a, int b) { return a > b ? a : b; }
 inline int Round(float f) { return (int)(f + 0.5f); }
@@ -98,7 +98,7 @@ bool WindowUp()
 		return false;
 	const float on = s_cvOn ? s_cvOn->value : 1.0f;
 	const int team = LocalTeam();
-	return WindowWanted(on, H9Strategy_Active(), team == 1 || team == 2);
+	return WindowWanted(on, H9Strategy_Active(), team >= 1 && team <= H9Strategy_Model().sides);
 }
 
 // A new map: the log goes with the last one.
@@ -115,7 +115,7 @@ void CheckLevel()
 	s_flLineAt = -1.0f;
 	s_hist.Clear();
 	s_scroll = 0;
-	s_cmdr[0] = s_cmdr[1] = s_cmdr[2] = 0;
+	memset(s_cmdr, 0, sizeof(s_cmdr));
 }
 
 // The chat in the UI v2 look: the command UI on, on a Strategy map. Elsewhere the window is the old one, and outside it the chat as it was.
@@ -141,12 +141,12 @@ bool IsCommander(int clientIndex, int team)
 {
 	const Model& m = H9Strategy_Model();
 	for (int i = 0; i < m.nUnits && i < MAX_UNITS; i++)
-		if (m.units[i].kind == UNIT_COMMANDER && m.units[i].player > 0 && (m.units[i].side == 1 || m.units[i].side == 2))
+		if (m.units[i].kind == UNIT_COMMANDER && m.units[i].player > 0 && m.units[i].side >= 1 && m.units[i].side <= m.sides)
 			s_cmdr[m.units[i].side] = m.units[i].player;
 	cl_entity_t* local = gEngfuncs.GetLocalPlayer();
-	if (local && local->index == clientIndex && (team == 1 || team == 2) && H9Commander_IsUp())
+	if (local && local->index == clientIndex && team >= 1 && team <= m.sides && H9Commander_IsUp())
 		s_cmdr[team] = clientIndex;
-	return clientIndex > 0 && (team == 1 || team == 2) && s_cmdr[team] == clientIndex;
+	return clientIndex > 0 && team >= 1 && team <= m.sides && s_cmdr[team] == clientIndex;
 }
 
 // Whether a speaker is dead: the player himself by his health; another by the scoreboard's flag, where a server sends it.
@@ -186,7 +186,7 @@ void DrawV2()
 		c.chan = s_chan;
 		c.scroll = s_scroll;
 		c.typed = s_typed;
-		c.side = team == 1 || team == 2 ? team : 0;
+		c.side = team >= 1 && team <= H9Strategy_Model().sides ? team : 0;
 		c.sideName = SideName(H9Strategy_Model(), c.side);
 		c.online = Online(team, s_chan == CHAT_TEAM);
 		s_box = p.Typing(s_hist, c);
@@ -428,7 +428,7 @@ bool H9TeamChat_Take(const char* text, int clientIndex)
 		return false;
 	ChatAdd(s_log, line);
 	h9chat::Line kept;
-	if (h9chat::FromSay(line, IsCommander(clientIndex, team), IsDead(clientIndex), gEngfuncs.GetClientTime(), gHUD.m_flTime, kept))
+	if (h9chat::FromSay(line, IsCommander(clientIndex, team), IsDead(clientIndex), gEngfuncs.GetClientTime(), gHUD.m_flTime, kept, H9Strategy_Model().sides))
 	{
 		s_hist.Add(kept);
 		if (s_scroll > 0 && s_hist.l[s_hist.n - 1].count == 1)

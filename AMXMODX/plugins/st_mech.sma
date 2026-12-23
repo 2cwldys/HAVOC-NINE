@@ -159,6 +159,7 @@ public plugin_natives()
 	register_native("st_walker_remove", "nat_remove");
 	register_native("st_walker_rearm", "nat_rearm");
 	register_native("st_walker_repair", "nat_repair");
+	register_native("st_walker_ammo", "nat_ammo");
 }
 
 public native_filter(const name[], index, trap)
@@ -212,7 +213,7 @@ models_read()
 	copy(g_pilot_name[2], charsmax(g_pilot_name[]), H9PILOT_INS);
 	copy(g_pilot_name[3], charsmax(g_pilot_name[]), H9PILOT_FREE);
 	copy(g_pilot_name[4], charsmax(g_pilot_name[]), H9PILOT_FREE);
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		get_pcvar_string(cv_walker[s], word, charsmax(word));
 		trim(word);
@@ -251,7 +252,7 @@ public plugin_precache()
 		return;
 	}
 	models_read();
-	for (new s = 0; s < ST_SIDES + 1; s++)
+	for (new s = 0; s < St_Sides() + 1; s++)
 	{
 		new path[96];
 		formatex(path, charsmax(path), "models/player/%s/%s.mdl", g_side_model[s], g_side_model[s]);
@@ -263,7 +264,7 @@ public plugin_precache()
 	g_spr_billow = sprite_ok("sprites/black_smoke1.spr");
 	g_spr_boom = sprite_ok("sprites/zerogxplode.spr");
 	g_mdl_gibs = sprite_ok(MDL_GIBS);
-	for (new s = 0; s < ST_SIDES + 1; s++)
+	for (new s = 0; s < St_Sides() + 1; s++)
 	{
 		g_pilot_ok[s] = h9pilot_precache(g_pilot_name[s]);
 	}
@@ -742,7 +743,7 @@ model_keep(id)
 	}
 	// the match mode knows mech_msr and mech_ins alone: the neutral walker is the Insurrection's mech re-skinned, named as it there
 	new want[64];
-	copy(want, charsmax(want), g_side[r] == 1 ? "models/player/mech_msr_bot/mech_msr_bot.mdl" : "models/player/mech_ins_bot/mech_ins_bot.mdl");
+	copy(want, charsmax(want), (g_side[r] == 1 || g_side[r] == 3) ? "models/player/mech_msr_bot/mech_msr_bot.mdl" : "models/player/mech_ins_bot/mech_ins_bot.mdl");
 	new have[64];
 	pev(id, pev_model, have, charsmax(have));
 	if (!equal(have, want))
@@ -1079,7 +1080,7 @@ public fw_cmdstart(id, uc, seed)
 	new buttons = get_uc(uc, UC_Buttons);
 	new pressed = buttons & ~g_old_buttons[id];
 	g_old_buttons[id] = buttons;
-	if (g_in[id] && (pressed & SW_USE) && active() && get_gametime() > g_entered[id] + 1.0)
+	if (g_in[id] && (pressed & SW_USE) && active() && get_gametime() > g_entered[id] + 1.0 && !is_user_bot(id))   // a bot presses it for other things; it climbs out by st_walker_leave
 	{
 		climb_out(id);
 	}
@@ -1450,6 +1451,24 @@ public nat_remove(plugin, params)
 	return 1;
 }
 
+/// st_walker_ammo(ent): what is left of its rounds (three quarters) and rockets (one), per cent; -1 for no walker.
+public nat_ammo(plugin, params)
+{
+	new r = slot_of_ent(get_param(1));
+	if (r < 0)
+	{
+		return -1;
+	}
+	new most = max(get_pcvar_num(g_cv_rockets), 0), full = 100 + max(get_pcvar_num(g_cv_reserve), 0), info[TSWS_SIZE];
+	new rounds = g_m60_set[r] ? g_m60[r][TSWS_CLIP] + g_m60[r][TSWS_RESERVE] : full, rockets = g_rockets[r], id = g_pilot[r];
+	if (id && is_user_alive(id))
+	{
+		rounds = ts_weaponstate(id, SW_M60, info) ? info[TSWS_CLIP] + info[TSWS_RESERVE] : 0;
+		rockets = ts_weaponstate(id, SW_ROCKET, info) ? info[TSWS_CLIP] + info[TSWS_RESERVE] : 0;
+	}
+	return min(rounds * 75 / full, 75) + (most > 0 ? min(rockets * 25 / most, 25) : 25);
+}
+
 /// st_walker_rearm(ent, Float:share): a standing walker's rounds and rockets refilled by that share of a full load. 1 when it took any.
 public nat_rearm(plugin, params)
 {
@@ -1545,7 +1564,7 @@ public cmd_walker(id, level, cid)
 		console_print(id, "[ST] Use it from the game, alive: the walker stands where you aim.");
 		return PLUGIN_HANDLED;
 	}
-	new side = arg[0] ? clamp(str_to_num(arg), 0, 2) : st_side(id);
+	new side = arg[0] ? clamp(str_to_num(arg), 0, St_Sides()) : st_side(id);
 	new Float:eye[3], Float:ofs[3], Float:ang[3], Float:dir[3], Float:end[3], Float:at[3];
 	pev(id, pev_origin, eye);
 	pev(id, pev_view_ofs, ofs);

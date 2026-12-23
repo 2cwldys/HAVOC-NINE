@@ -342,6 +342,38 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    OVER A SENTRY (st_ai_crush 1, with st_sentry_crush 1; the driving rule tested, not tried in a game; needs an mp.dll with change 163). An AI tank on its
+    way that has an enemy sentry in sight, ahead of it and at most 220 units beside the way, drives over it and goes on, when its cannon is busy with a
+    vehicle, empty, or loaded only after the tracks are there. Never over a mine its side knows, into the reach of an enemy gun that hurts tanks, past
+    its goal, or where something stands between. Tanks only.
+    THREE AND FOUR SIDES (st_ai_foes 1; compiled and the rules tested, not tried in a game; with two sides nothing of this runs). Each side with no
+    human commander has its own AI, credits and builds. It makes war on one enemy at a time: the nearest by the ways, the weaker of two about as near
+    (fewer zones, no command truck), and of equal ones the next in the order 1, 2, 3, 4, 1, so that three do not go for the same side. It turns to
+    another when that enemy is out, else after 4 minutes at the least, for a clear gain, never during an attack or the final push. A side with nobody on
+    it, or out of tickets with nobody alive, is out: no target (its zones count as free ones). Attacks go for that enemy's base and truck, for any zone
+    (his first), and for another enemy's building only within 3000 units of its own ground. It fights and shells every enemy it sees, sets towers,
+    barriers and guns on the ways of all of them, and posts look where the nearest one comes from. Ahead or behind is counted against the strongest
+    enemy, not all together. Sides think in turn, never two in one frame; each about as often as with two sides, so four cost the server twice what two
+    do over a minute, not in a frame. st_ai_foes 0: the nearest enemy until he is out, defences toward him only. amx_st_ai says whom it is after.
+    ANTI-TANK GUNS (st_ai_atgun 1, with st_atgun 1 and the gun's model in the game, 8.27; compiled and the rules tested, not tried in a game). Once it has
+    met enemy vehicles on the ground (seen in the last 8 minutes in eight places, or one tank or carrier) it builds one, up to st_atgun_max as more
+    come. Tanks seen and no gun yet: before the factory, after the second refinery. They stand beside the ways to its buildings and its foremost zone,
+    first where it saw vehicles come within 2800 units, facing the enemy, with a clear line down the way, near an MG Tower rather than alone and never
+    two in one place. Men build it up like any frame. Its bot Engineers stand a sentry by a finished one (14.14), since it cannot shoot at men; they
+    spend none of the side's credits on guns themselves. Its artillery takes an enemy one for a tower.
+    THE MECH WALKER (st_ai_walker 1; needs st_mech; compiled and the rules tested, not tried in a game). With a factory and two vehicles standing it
+    researches the Walker Program and orders one Mech walker (a second with more than 9000 credits). The nearest bot with no job gets in, never a
+    Medic or an Engineer, and never within 350 units of a person who may want it. He goes on foot as a man does, at the walker's 0.6 of a run, with
+    the attack; two men go beside him. He counts for three in the attack's force. Under 40 per cent of its health (with a Repair Depot), or with its
+    arms nearly empty, he takes it to a pad: a walker is rearmed only with nobody in it, so he climbs out there and in again. A person's walker is
+    never touched. AI soldiers cannot wear one: only bots do.
+    MINES (st_ai_mines 1; compiled and the rules tested, not tried in a game; the drivers' part needs an mp.dll with change 162). Mines is researched once
+    it has met enemy vehicles, sooner the more of them. Its Engineer bots lay (14.14, st_duty_lay) by a person's own command, at his price, on spots
+    where the side saw enemy vehicles drive: a bridge of the side's first, then a road or railway, then open ground; one with no order goes 4000 units
+    for it. They leave a quarter of the side's st_mine_max to people. DRIVERS: a side's own mines never go off under its vehicles. Another side's mine is
+    known to a side once one of its people had it in a clear line within st_mine_see, the distance a player sees it from; from then on its AI drivers'
+    ways lead round it, also the way a vehicle is on, and over it only when there is no other. Nobody is told of a mine nobody saw. Its bot Engineers
+    lift such mines (st_duty_lift, 14.14).
     THE SCOUT (st_ai_scout 1, needs st_duty 1; compiled and the rules tested, not tried in a game). With six people or more, no storm on its base and no
     last push, it sends one at a time to the zone, ore node or base nobody of its side has seen for two minutes, the longest unseen and the enemy's
     first, never where an enemy tower it knows of reaches or where it sees enemies already. An AI buggy with nothing to do goes (up to 16000 units),
@@ -596,6 +628,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   MG Tower        Anti-infantry gun on a post: the           150   1000     20    8  Barracks
                   engineer turret's gun (16 a round, 8
                   rounds a second, range 1500)
+  Anti-Tank Gun   Slow, heavy shots at ground vehicles only   300   1000     30    4  Barracks (st_atgun 1)
+                  (8.27)
   Rocket Tower    Anti-vehicle and anti-air: one 200          350   1200     35    6  Anti-Armour Rockets
                   rocket every 3 s, range 2500, locks on                               research
                   to vehicles and helicopters only
@@ -1173,6 +1207,9 @@ guesses.
   SMOKE LAUNCHERS, a defence part (0.5 t, 60 credits; not on helicopters or the walker): 2 charges, G in the driver's seat. The
   cloud hides the vehicle from towers and AI guns for 6 seconds and ends a guided missile's hold on it; another charge after 1.5
   seconds. They come back at a depot's or a factory's pad, in about 10 seconds. The crew's HUD counts them.
+  The MG Tower and the Engineer's sentry keep to it too (include\st_smoke.inc, not tried in a game): a vehicle in its smoke is no target of
+  theirs, nor is anybody in the cloud or behind it (210 units about the vehicle). A player at a tower's gun shoots into it as he likes, and a
+  helicopter's flares hide it from no bullet: they only end a missile's hold.
 
 8.10 As built: the vehicle framework (M3, first pass) and the factory, the truck and AI seats (second pass)
   What exists now. The first pass (8.10.1 to 8.10.7) made the vehicles; the second (8.10.9) the Vehicle
@@ -1521,7 +1558,7 @@ guesses.
   to 21), clear of the set pieces' and landmarks' footprints by 150, the toxic pools by 320 and the channel's walls; links where a hull
   drives every 32 (no step past a climb), into or out of the channel's bed only at a ford (never a gully) or over a bridge's deck; what
   both trucks reach is kept; the craters (their rim and 96 more) are kept out, as a hull noses into a bowl and cannot climb out
-  (the first live battle's tanks did). After the fixes pass (2026-12-19): 13,315 points and 50,426 links, every zone's middle within 240 of one
+  (the first live battle's tanks did). With the four bases (2026-12-22): 13,099 points and 49,352 links, every zone's middle within 240 of one
   and every node within 220. Run it again whenever the plan's ways, set pieces, landmarks, pools or crossings change.
   WHAT THE PLUGINS SEE: the vehicle's pev vuser4 = (the pilot's state: 0 off, 1 driving, 2 arrived, 3 held, 4 stuck, 5 no way; the AI
   driver's entity, 0 none; the way left), vuser3 its goal. h9_veh_pilot_debug 1 draws each AI vehicle's way for everyone, 2 also says
@@ -1688,8 +1725,8 @@ guesses.
     debris, his side's soldier thrown out dead) and is gone. A pilot who leaves: it stands where he was. A standing
     walker can be shot (x st_mech_resist) and explodes at 0; the Sapper's Torch repairs it (st_vehicle_repair).
   - Built at a factory once Walker Program is researched: the stock Walker (8.9.7: 530 credits, cap 2), nothing to
-    design or refit (St_DesignCheck takes the stock design alone). No AI pilots it in this pass. amx_st_walker [side]
-    for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair (st_api.inc); st_vehicles'
+    design or refit (St_DesignCheck takes the stock design alone). An AI side's bots pilot it with st_ai_walker 1 (3.8). amx_st_walker [side]
+    for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair, _ammo (st_api.inc); st_vehicles'
     own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
 8.10.12 As built: which vehicles a map offers, their price, caps and models
@@ -1996,6 +2033,7 @@ guesses.
     10 a side. On open level ground only, not near either base or another mine.
   * An enemy vehicle over it takes 400 to the belly, which wears the rear plates. Men, friendly vehicles and a helicopter in the air do not
     set it off. Any explosion beside it does.
+  * The AI's drivers go round the mines their side's people saw (st_ai_mines, 3.8).
   * The other side sees it from 300 units; an Engineer of either side lifts it with the same command. Its own side gets the credits back.
   * It uses the demolition charge's model until a mine's own (models\h9\strategy\st_mine.mdl) is there. amx_st_mines [clear] lists them.
 
@@ -2191,6 +2229,33 @@ guesses.
 8.26 The supply truck (mp.dll: h9_veh_supply, type 9)
   * A driver and one beside him, no weapons. 10 t, hull 4000, top speed 320, slower to start and turn than the command truck. The model shows its load, empty to full (pev fuser4, 0 to
     3). Blown up, it throws crates about. Without models\h9\strategy\st_supply.mdl it wears the command truck's body.
+
+8.27 The Anti-Tank Gun (st_build.amxx, building kind 19; mp.dll change 164, client.dll item 344; compiled and its rules tested, not tried in a
+     game; st_atgun 1, the default; not offered while the game has no models\h9\strategy\st_atgun.mdl)
+  * A gun on a turning mount behind a shield, a soldier beside its breech. 300 credits, 1000 health, 30 s, st_atgun_max (4) a side, needs a
+    finished Barracks. The commander places it (Defences; or the build menu's page of research and vehicles, 9), an Engineer too (his page, 8),
+    with the MG Tower's rules of place. It is repaired, scrapped, razed and hurt as the MG Tower is.
+  * BY ITSELF it shoots at enemy ground vehicles with somebody aboard within st_atgun_range (3000; the MG Tower's is 1500): tanks, APCs,
+    artillery and the walker first, then trucks and buggies, the nearest of them. Never at men, and never at what flies (the Anti-Air Tower's
+    job). It looks for one twice a second, among the vehicles only, and at the one it has four times a second. A wall, a friend, haze or smoke
+    (8.9.11) in between holds its fire.
+  * It turns st_atgun_turn (40) degrees a second, 20 degrees down to 25 up, waits st_atgun_aim_time (1) and aims ahead of what moves. Its shell
+    is seen (4500 units a second, falling a little): st_atgun_damage (850) to what it strikes, a small blast of st_atgun_splash (60) within
+    st_atgun_radius (120) to who is near. Then st_atgun_reload (5) seconds. A main tank takes 4 hits from the front, 3 from the side; an APC or
+    artillery 2, a buggy 1, a truck about 10. A tank breaks the gun with 3 shells.
+  * ITS MAN (st_atgun_man 2): he can be shot over, beside and behind the shield and through its slit; then it is silent for st_tower_man_back
+    (20) seconds. His health is st_tower_man_hp. 1: he stands there, but nobody may take his place. 0: nobody is there, the gun shoots alone.
+  * A PLAYER AT IT takes the gun with a tap of E, as at the MG Tower: it follows his look at twice its own speed, fires while he holds attack
+    once it is loaded (a bar shows the loading), and the kill is his. He may shoot at anything, into smoke too.
+  * EVERY SIDE, EVERY COLOUR: fifteen skins, 3 x side + stage: nobody's, blue, red, yellow (side 3) and green (side 4), each whole, damaged and
+    badly damaged. Another colour or emblem (st_sideN_color, st_sideN_emblem) is the client's paint (15.10j). Its soldier is his side's: sides 1
+    and 2 as mp_teammodels says, sides 3 and 4 st_sideN_model, else their faction file's soldier, else its Assault class's first model; without
+    any, side 3 shows side 1's and side 4 side 2's. (st_build tells mp.dll, change 165, with h9_veh_soldier <side> <model>; the MG Tower's gunner and an AI
+    crew of sides 3 and 4 are dressed by it too.)
+  * The kill feed says "Anti-Tank Gun". The map and the radar show it with the tower's sign and its name. AI tanks count its reach (st_ai_crush).
+  * THE AI COMMANDER builds them with st_ai_atgun 1 (3.8).
+  * mp.dll: h9_veh_shot <ent> <x y z> <dx dy dz> <damage> <radius> <splash> [player], a server command, fires the shell; the guns a man can sit
+    at are h9_vehicle_calc.h's TowerGun table (tools\strategy\st_tower_model.test.mjs holds it against the model's rig.json).
 
 9. THE ORBITAL LANCE (laser barrage)
 ------------------------------------
@@ -2862,7 +2927,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (h9_ai_sight, docs\WEATHER.txt 5c): in clear air that is farther than any of them looks anyway, in a sandstorm it is not. The Radar Mast
     sees through the storm, but a contact on the radar does not let anybody shoot at what is hidden. Artillery and the laser go by their
     spotter, as before.
-  * A ground vehicle's smoke hides too, for bots and soldiers, while it lasts: what stands in the cloud (210 units about the vehicle) and what
+  * A ground vehicle's smoke hides too, for bots, soldiers, the MG Tower and the sentry, while it lasts: what stands in the cloud (210 units about the vehicle) and what
     is behind it. h9_ai_fog 0 does not change that.
 
 14.6c Units that hang, and a player's own orders (st_units.amxx)
@@ -2957,6 +3022,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     He repairs it with the torch as any sentry of his side. He PACKS UP one of his own that has stood 2 minutes when the zone it guards is an
     enemy's now, or when nobody was seen near it for 4 minutes, he has no kit left (or the bots have all their sentries) and the enemy was seen at
     another place without one: never with an enemy near it, nor below 30 percent health (he mends it first). Then he stands it there.
+  * ENEMY MINES (st_duty_lift 1, needs st_duty 1 and st_ai_mines 1; compiled and the rule tested, not tried in a game): a bot ENGINEER with nothing to
+    repair and no attack to go to lifts an enemy mine one of his side has seen, within 2500 units of him and 6000 of something of his side, one man a
+    mine. He stands at it and uses a person's command (st_mine), so it takes st_mine_time (2.5) seconds. Never where an enemy is seen near or a known
+    enemy tower or sentry reaches; hit, or with an enemy near, he leaves it.
   * ROUNDS (st_duty_rearm 1, the default, also with st_duty 0; not tried in a game): a bot whose guns are all empty, or who lost them, goes to the
     nearest finished Armory of his side within 5000 units, waits there for the restock a person gets (st_loadout_resupply, 30 seconds between two)
     and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
@@ -3447,6 +3516,57 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     st_side3_emblem "sbl"             st_side3_picture ""      st_faction3 "hel"                 (side 4: the same with 4)
   Sides 3 and 4: a set cvar goes before the faction file's line. Every plainly named .tga of the server's gfx/vgui/h9_sides
   is on the download list; a name with no file is logged and the game's own shown.
+  THE FACTION FILES of sides 3 and 4 (configs\strategy\factions\hel.ini and vrd.ini; st_faction3 "hel", st_faction4 "vrd" in ts_strategy.cfg):
+  * The soldiers are in models\player: hel_<class> and vrd_<class> for the eight classes, and seven worn looks of each (dust, soot, mud,
+    blooded, stripped, soot and blood, smashed), 128 models. A class wears the FIRST model of its line; a worn look is worn when it is put
+    first (not all at once: every model takes a place in the engine's table).
+  * Loaded, and on the download list, only on a map where the side fights: 8 models with three sides, 16 with four, none with two.
+  * "soldier" (hel_assault, vrd_assault) dresses squads, guards and the men at guns and seats, "pilot" the Mech's pilot. msscript's guards
+    wear a model another plugin has loaded, too (guards.cpp EngineHas).
+
+15.10h The match bar and the scoreboard with three or four sides (client.dll h9_sthud_v2.h, h9_board_v2.h; item 342)
+  With two sides both are as they were. How many play, and every side's name, tag, colour and emblem, are the server's (LOOK, 15.10g).
+  * THE MATCH BAR: the player's own side stands first and lit, one more at its right, the others at the right of the zones; each with the
+    zones it holds. It never runs into the radar: with many zones their boxes get narrower first, then a long name is cut.
+  * A side that is out of the match is struck through, OUT in place of its zones; an enemy's total victory is said with the side's tag. Both
+    need two bytes the server may add at the end of H9StNote op 6 (SIDES), after zones 4: byte the sides that are out (1 side 1, 2 side 2,
+    4, 8), byte the side whose total victory runs down (0 none). Without them no side is OUT and the strip says ENEMY VICTORY, as before.
+  * THE SCOREBOARD: the sides beside each other, each with its totals under its name; two over two where a side would get narrower than
+    can be read (four sides at 1024 x 768). 32 a side are all in sight at 1920 x 1080. A longer list takes a second column where the
+    screen has the room, else the lists scroll (wheel), each to its own end; the player's own row stays on the first or the last line.
+  * The reinforcements of sides 3 and 4 come as those of 1 and 2 do: H9Pool, byte side (1 to 4), short left, short of how many.
+  * The old scoreboard (cl_h9_st_ui 0) has a block a side, two columns of them.
+
+15.10i The zone he stands in (client.dll h9_sthud_v2.h ZoneStrip; item 343)
+  st_zones' live bar (contested, taken with its percent, defended, linked zone first, destroy buildings first) is a strip in the cluster
+  at the top, under NEXT WAVE and over the warnings; without a wave's strip it stands in that place. A zone being taken has the taker's
+  colour and its bar; the zone's own box in the bar pulses. What stands under it slides. Under the commander's FORCE WAVE button when it
+  is too wide to stand beside it. While the cluster is not on the screen (no match yet, the scoreboard, a spectator) and with
+  cl_h9_st_ui 0 the bar is under the crosshair as it was; so are the other live bars (building, repairing, aiming).
+
+15.10j Vehicles and buildings in their team's colour (client.dll h9_teampaint.cpp; item 345)
+  cl_h9_st_teamcolors 1 (0: every model as shipped). HOW: a host sets a side's red, green and blue, 0 to 255, in ts_strategy.cfg or the
+  map's mapconfigs\<map>.cfg: st_side1_color "200 120 40" .. st_side4_color; its vehicles, buildings, defences, cards and signs take it.
+  The models of models/h9/strategy are painted blue and red. A side in another colour - 3 and 4 always, 1 and 2 with st_side1_color /
+  st_side2_color - gets its paint made by the client, from the blue and the red picture of the same texture: rust, dirt, damage and light
+  stay, the paint becomes the side's colour, and its emblem (gfx/vgui/h9_sides/emblem_<name>.tga) stands where the badge was; a side with
+  no emblem has a plain plate, and so has a place under 12 pixels with no room for a bigger one. A side in its usual blue or red is drawn
+  exactly as shipped.
+  * What takes it: every vehicle and its guns, wrecks in a side's skin, the base's buildings and frames with their flags and lamps, the Radar
+    Mast's dish, the towers and the Anti-Tank Gun, the zones' beacon, the parachute. Burnt-out vehicles and barricades have no side's paint.
+    Players' models do not: a side's soldiers are chosen by model (st_faction3, st_side3_picture ...).
+  * Yellow and orange are painted light, a very dark colour is lifted until it shows, a grey side is painted nearly black or light, so it
+    does not look like bare steel. On light paint the marks turn dark. The numbers on the hulls are the first side's for every new colour.
+  * Made once, when a model of that side is first seen in that state of damage: the file is read, a thread of its own paints, one texture a
+    frame is made; until then the model is drawn as the server sent it. Kept until the map changes; a new colour paints anew. At most
+    128 MB: the longest unseen goes first; when all are in use the log says "Team paint: ... stays in the shipped colours".
+  * A colour, emblem or picture set during a match goes out to everybody within two seconds (st_radar), and what is in sight is painted
+    anew; an emblem's file must have been in the folder when the map loaded, or the players have not got it.
+  * cl_h9_st_teamcolors_state in the console: how many there are, their size, each side's colour and emblem.
+  * The server sends the entity's side in pev_team; a building, vehicle or dish of side 3 or 4 comes in nobody's skin of its damage. A model
+    with skins of its own for them (15 skins, 3 x side + stage: the Anti-Tank Gun) wears those with the cvar off, and is painted with it on.
+  * A new model: its pictures' names end _msr or _blue and _ins or _red, pixel for pixel alike; where its badge stands goes into
+    h9_teampaint_marks.h. tests\render_teampaint.cpp paints every model on disk and draws a sheet.
 
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
@@ -3778,6 +3898,11 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_crush                  1      AI tanks run over enemy sentries by their way (3.8)                     not run
+  st_ai_foes                   1      three or four sides: one enemy at a time, guards against all (3.8)     not run
+  st_ai_atgun                  1      it builds Anti-Tank Guns once it has met vehicles (3.8; st_atgun 1)     not run
+  st_ai_walker                 1      it orders the Mech walker, a bot fights in it (3.8); 0: people's only  not run
+  st_ai_mines                  1      mines on the enemy's roads, its drivers go round known ones (3.8)   not run
   st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run
   st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run
   st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run
@@ -4131,6 +4256,7 @@ countdown.
 18.10a Client cvars (each player's own, saved in his config)
   cl_h9_st_markers             1      world markers: 1 glow and icons, 2 icons only, 0 off (15.2)
   cl_h9_st_plates              1      name plates over one's side (15.2b)
+  cl_h9_st_teamcolors          1      vehicles and buildings in their team's own colour (15.10j); 0 as shipped
   cl_h9_ui_opacity             1      how solid the panels are, 0.3 to 1; text and bars stay solid
   cl_h9_heli_sounds            1      the helicopters' turbine, hurt engine and warning tone (8.25)
   cl_h9_st_radar               1      the top-right radar on or off (15.3)
@@ -4161,6 +4287,7 @@ countdown.
   st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
   st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty_lift                 1      with st_duty 1 and st_ai_mines 1: bot Engineers lift enemy mines seen (14.14)  not run
   st_duty_rearm                1      a bot with empty guns goes to an Armory for rounds, also with st_duty 0 (14.14) live
   st_duty_satchel              1      with st_duty 1 and st_satchel 1: bot Engineers carry satchels to the enemy (14.14) live
   st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live

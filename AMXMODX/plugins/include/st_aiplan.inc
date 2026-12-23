@@ -925,6 +925,39 @@ stock bool:StAp_VehParks(bool:beside, bool:home, still)
 	return still >= (beside ? 6 : 20) && (beside || home);
 }
 
+/// How many Anti-Tank Guns it wants. met: how often an enemy ground vehicle was seen in the last minutes, by places (one that drives past is seen in
+/// four or five); armour: tanks and carriers seen lately; most: as many as it may have. One buggy that drove by once is no reason.
+stock StAp_AtGuns(met, armour, most)
+{
+	new n = 0;
+	if (met >= 8 || armour > 0)
+	{
+		n = 1 + (met) / 16 + (armour) / 3;
+	}
+	return n > most ? most : n;
+}
+
+/// How much it wants the next one: after the first refineries and the economy's start, before the factory when tanks come while it has none.
+stock StAp_AtGunWant(have, want, phase, armour, danger, refineries)
+{
+	if (have >= want || refineries < 1)
+	{
+		return 0;
+	}
+	if (have < 1)
+	{
+		return armour > 0 && phase >= ST_PH_ECONOMY ? 735 : 540 + danger;
+	}
+	return 400 + danger * 2;
+}
+
+/// The worth of a spot by a way in for an Anti-Tank Gun. traffic: the side's things whose way in passes there; cars: how often enemy vehicles were seen
+/// before it and in its reach; guns: other Anti-Tank Guns near; towers: MG Towers near, which keep men off it; assets: buildings near; lost: lost there.
+stock StAp_AtGunSpot(traffic, cars, guns, towers, assets, lost)
+{
+	return 300 + StAp_Min(traffic, 10) * 12 + StAp_Min(cars, 8) * 30 - guns * 150 + StAp_Min(towers, 1) * 45 + StAp_Min(assets, 4) * 15 - lost * 60;
+}
+
 /// How many Anti-Air Towers it wants: one once an enemy aircraft was seen, more for more of them.
 stock StAp_AaTowers(flyers)
 {
@@ -960,6 +993,63 @@ stock StAp_SmokeResearch(phase, factories, vehicles, losses)
 		return 50;
 	}
 	return 170 + StAp_Min(losses, 6) * 40;
+}
+
+/// How much Mines is worth when its Engineer bots lay them (st_ai_mines): against vehicles it has met alone.
+#define ST_WALKER_FORCE 3          // what a walker counts for in an attack's force, a man 1
+
+/// How much the Walker Program is worth: once there is a factory, the base's phase is over and two vehicles stand; before that hardly anything.
+stock StAp_WalkerResearch(phase, factories, vehicles, credits)
+{
+	if (phase < ST_PH_ARMY || factories < 1 || vehicles < 2)
+	{
+		return 25;
+	}
+	return 330 + StAp_Min((credits) / 1000, 10) * 12;
+}
+
+/// How much a walker is worth among the vehicles it could order: after the first two others, one, a second only with much in the pool.
+stock StAp_WalkerScore(have, others, men, lost, bool:attack, credits)
+{
+	if (have >= (credits > 9000 ? 2 : 1) || others < 2 || men < 6)
+	{
+		return 0;
+	}
+	if (lost > 2 && credits < 4000)
+	{
+		return 0;                  // it only loses them
+	}
+	return StAp_Max(225 + (attack ? 20 : 0) - lost * 20, 0);
+}
+
+/**
+ * Whether a walker goes back to a pad, or stays there: hurt under 40 per cent (only a depot mends) or its arms nearly empty; until 90 and 80.
+ *   ammo   what is left of its rounds and rockets, per cent     secs   how long it is on that already     again   how long ago the last time ended, -1 never
+ */
+stock bool:StAp_WalkerBack(bool:back, pct, ammo, depots, pads, secs, again)
+{
+	if (pads < 1)
+	{
+		return false;
+	}
+	if (back)
+	{
+		return secs < 240 && (ammo < 80 || (depots > 0 && pct < 90));
+	}
+	if (again >= 0 && again < 120)
+	{
+		return false;
+	}
+	return ammo < 30 || (depots > 0 && pct < 40);
+}
+
+stock StAp_MinesResearch(phase, armour)
+{
+	if (phase < ST_PH_ECONOMY || armour < 1)
+	{
+		return 45;
+	}
+	return 210 + StAp_Min(armour, 5) * 40;
 }
 
 /// How much the Helipad is wanted: Rotor Flight is done (offered), the side has a ground vehicle, and nobody storms its base.
@@ -1078,4 +1168,55 @@ stock StAp_Min(a, b)
 stock StAp_Max(a, b)
 {
 	return a > b ? a : b;
+}
+
+/* ---- three and four sides: which enemy it makes war on (3.8, st_ai_foes) --------------------------------------------------------------------- */
+
+#define ST_AF_HOLD     240    // seconds it keeps an enemy before it turns to a better one
+#define ST_AF_GAIN     30     // points a new one must be better by
+#define ST_AF_NEAR     8      // steps from its own ground: another enemy's building so near is a target too
+
+/// How good an enemy is to make war on. way, least: the net's steps to his base and to the nearest enemy's; zones: those he holds, most: those the
+/// strongest enemy holds; found: whether buildings of his are known; truck: whether his command truck stands; turn: how many sides after its own in
+/// the order 1, 2, 3, 4, 1 he comes, less one, so that sides equally far from each other do not all go for the same one.
+stock StAp_FoeScore(way, least, zones, most, bool:found, bool:truck, turn)
+{
+	new l = StAp_Max(least, 1), gap = StAp_Max(way - least, 0);
+	new far = (gap * 100) / l;
+	new s = 300 - StAp_Min(far, 200) - turn * 12;
+	s += StAp_Min(StAp_Max(most - zones, 0), 5) * 8;
+	if (found)
+	{
+		s += 10;
+	}
+	if (!truck)
+	{
+		s += 25;
+	}
+	return s;
+}
+
+/// Whether it turns to a better enemy: never while an attack is planned or runs, only after a while with the old one, and only for a clear gain.
+/// lives: whether the old one still fights; held: seconds he has been the enemy.
+stock bool:StAp_FoeTurns(old, best, oldscore, bestscore, bool:lives, bool:busy, held)
+{
+	if (!best || best == old || busy)
+	{
+		return false;
+	}
+	if (!old || !lives)
+	{
+		return true;
+	}
+	return held >= ST_AF_HOLD && bestscore >= oldscore + ST_AF_GAIN;
+}
+
+/// What a zone is worth by whose it is: the enemy's it makes war on, another enemy's, one of a side that is out (as a free one).
+stock StAp_ZoneOf(bool:foe, bool:lives)
+{
+	if (!lives)
+	{
+		return 30;
+	}
+	return foe ? 70 : 45;
 }

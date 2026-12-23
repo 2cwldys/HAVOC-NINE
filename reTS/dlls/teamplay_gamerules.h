@@ -51,6 +51,9 @@ public:
 	// Public for CTSGameRules::RestartRound, which calls it (@0x67d4e).
 	void RecountTeams(bool bResendInfo = false);
 
+	// H9: the team list again after the world has spawned (the server command h9_teamlist).
+	void ReloadTeamList(const char* pList);
+
 private:
 	const char* TeamWithFewestPlayers();
 

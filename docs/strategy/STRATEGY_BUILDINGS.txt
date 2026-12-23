@@ -30,6 +30,7 @@ BUILDINGS
   Radar Mast        400   1500    45     1    Research Lab                  BUILT
   Helipad           800   3000    75     1    Factory + Rotor Flight        BUILT
   Anti-Air Tower    500   1200    30     2    Barracks + Anti-Air           BUILT
+  Anti-Tank Gun     300   1000    30     4    Barracks                      BUILT (st_atgun 1)
   Supply Depot      300   2000    40     3    Logistics Management          BUILT (st_supply 1)
   Rocket Tower      350   1200    35     6    Anti-Armour Rockets           NOT BUILT
 
@@ -57,6 +58,10 @@ What each does:
  * MG TOWER. An anti-infantry gun on a post: 16 a round, 8 rounds a second, range 1500. One of your side's soldiers stands at it. Shoot
    him and it is silent for 20 seconds; a player of its side can take the gun with a tap of E.
    Never fires at a cloaked Recon.
+ * ANTI-TANK GUN (st_atgun 1, not tried in a game). A slow heavy gun behind a shield, range 3000, a shot every 5 seconds at
+   enemy ground vehicles with somebody aboard: armour first, then trucks and buggies. Never at men or helicopters. 4 hits for a main tank
+   from the front, 3 from the side. Smoke and walls stop it. Shoot the soldier at it and it is silent for 20 seconds; a player of its side
+   takes the gun with a tap of E. The commander and Engineers place it. Its numbers are the st_atgun_* cvars.
  * RADAR MAST. While it stands, every enemy player, vehicle and AI soldier and every mutant within 6000 shows on your side's
    radar and map (st_radar_mast_radius). A cloaked Recon does not.
  * HELIPAD. Helicopters are ordered, repaired and rearmed here (the transport; the gunship with Gunship Armament).

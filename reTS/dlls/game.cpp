@@ -22,6 +22,8 @@
 #include "filesystem_utils.h"
 #include "cbase.h"
 #include "ts_gamerules.h" // TSGameRules/WeaponRestrictionByID (cmd_weaponrestriction)
+#include "gamerules.h"
+#include "teamplay_gamerules.h" // CHalfLifeTeamplay::ReloadTeamList (cmd_h9_teamlist)
 
 cvar_t displaysoundlist = {"displaysoundlist", "0"};
 
@@ -232,6 +234,20 @@ static void cmd_restartround()
 	TSGameRules->ResetRestartRound(2);
 }
 
+// H9: h9_teamlist "A;B;C;D;Spectator" - the team list during a map (mp_teamlist itself is only read
+// when the world spawns). Server console and plugins only. ts_matchmode sends it for 3 or 4 sides.
+static void cmd_h9_teamlist()
+{
+	if (CMD_ARGC() != 2 || !strchr(CMD_ARGV(1), ';'))
+	{
+		ALERT(at_console, "usage: h9_teamlist \"Team 1;Team 2;...;Spectator\"\n");
+		return;
+	}
+	if (!g_pGameRules || !g_pGameRules->IsTeamplay())
+		return;
+	static_cast<CHalfLifeTeamplay*>(g_pGameRules)->ReloadTeamList(CMD_ARGV(1));
+}
+
 // @0xb5580 cmd_globalslow — the "Permanent Slow-motion?" server setting (a COMMAND, not a cvar; the
 // settings.scr entry sends `globalslow <percent>`). Parses percent -> a 0..2.0 scale (100% = normal =
 // OFF), then drives CTSGameRules::SetGlobalSlowMotion (duration 0 = permanent).
@@ -319,6 +335,7 @@ void GameDLLInit()
 	g_engfuncs.pfnAddServerCommand("weaponrestriction", cmd_weaponrestriction);
 	g_engfuncs.pfnAddServerCommand("loadweapons", cmd_loadweapons);
 	g_engfuncs.pfnAddServerCommand("saveweapons", cmd_saveweapons);
+	g_engfuncs.pfnAddServerCommand("h9_teamlist", cmd_h9_teamlist);
 
 	g_psv_gravity = CVAR_GET_POINTER("sv_gravity");
 	g_psv_aim = CVAR_GET_POINTER("sv_aim");

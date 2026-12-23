@@ -55,10 +55,31 @@ test("a map's mapconfig goes before ts_strategy.cfg, and that before the cvar as
   assert.match(sma, /new asked = g_sides_asked/);
 });
 
-test("the cvars are made in plugin_precache, and this build never plays more than ST_SIDES", () => {
+test("the cvars are made in plugin_precache, three and four play where the map has the bases, and an admin is told when it has not", () => {
   const pre = sma.match(/public plugin_precache\(\)\n\{([\s\S]*?)\n\}/)[1];
   assert.match(pre, /register_cvar\("st_sides", "2"\)/);
   assert.match(pre, /register_cvar\("st_sides_play", "2"\)/);
-  assert.match(sma, /set_pcvar_num\(g_cv_sides_play, play > ST_SIDES \? ST_SIDES : play\)/);
-  assert.match(sma, /three and four sides are not ready in this build/);
+  assert.match(sma, /play = min\(play, St_Sides\(\)\);/);
+  assert.match(sma, /has bases for %d sides only: this match has %d\./);
+  assert.match(sma, /tell_short\(id\);/);
+  assert.match(sma, /no Strategy match on this map/);
+});
+
+test("st_zones writes the bots' side bits as docs/BOT_OBJECTIVES.txt 2.5.1 says: side n is bit n - 1", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src", "st_zones.sma"), "latin1").replace(/\r/g, "");
+  const body = src.slice(src.indexOf("\npublish(z)"), src.indexOf("\n}\n", src.indexOf("\npublish(z)")));
+  assert.ok(body.length > 500);
+  const ors = body.match(/\|= .*;/g);
+  assert.deepEqual(ors, ["|= 1 << (s - 1);", "|= 1 << (s - 1);"]);
+  // for two sides these are the numbers written before (1 for side 1, 2 for side 2); three and four get their own bits
+  assert.deepEqual([1, 2, 3, 4].map((s) => 1 << (s - 1)), [1, 2, 4, 8]);
+  const many = body.slice(body.indexOf("if (St_Sides() > 2)"));
+  for (const w of ["pev_vuser1", "lk[1] = float(g_prog[z] > 0 ? g_pside[z] : 0)", "lk[2] = float(g_cnt[z][4])"]) assert.ok(many.includes(w), w);
+  assert.ok(!body.includes("-progress"), "fuser2 is 0 to 1 with more than two sides");
+});
+
+test("st_radar reads a zone ring's progress as side 1 plus, side 2 minus with two sides only", () => {
+  const src = read("src", "st_radar.sma"), i = src.indexOf("\nzone_state(z)"), body = src.slice(i, src.indexOf("\n}\n", i));
+  assert.match(body, /if \(St_Sides\(\) == 2 && taker && taker <= 2 && prog <= 0 && haveRing\)/);
+  assert.equal((body.match(/ringProg/g) ?? []).length, 4, "nothing else goes by it");
 });

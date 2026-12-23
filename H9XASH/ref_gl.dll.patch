@@ -10,9 +10,10 @@ Rebuilt 2026-12-22 (later): engine-h9-farcull.patch again: the halo round glowin
 Rebuilt 2026-12-22 (night): engine-h9-farcull.patch: far models with fewer triangles by default (h9_r_studio_lodpx 1), and under the view distance's haze what adds light (a capture zone's ring, glows, tracers) fades with it (R_AllowFog); engine-h9-menupreview.patch (new): the menu's 3D preview is drawn over the menu, which stayed black; engine-h9-goggles.patch (new): a skin named goggles is cloth and its frame plastic in h9_newrenderer 1, not a mirror. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22 (morning): engine-h9-farcull.patch: past the view distance's or a storm's haze the whole sky is drawn (R_WholeSkyBox); its far faces were left out with the world behind the haze, and the last picture stayed there. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22: engine-h9-nrbatch.patch (new, the chain's last ref/gl link): h9_nr_batch 1 draws a model in whole meshes in the new renderer; 0, the default, is as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
-Size          : 1592832 bytes
-SHA256        : 7421222E81FCC4E53C88A46ED03E80078AAFAA17D63E4842315F0085F5CDE4AB
-MD5           : C604930F705C156D835217C8F9B8FAAD
+Rebuilt 2026-12-22 (evening): engine-h9-worldbatch.patch (new, the chain's last ref/gl link): without gl_vbo the world's faces with one texture go to the driver in one call (h9_world_batch 1; 0 as before). engine-h9-nrbatch.patch: h9_nr_batch 1 is the default, 0 as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1597440 bytes
+SHA256        : C88717A12467284F07C384670578394C3C8EA07E162406F45854D437140A0F79
+MD5           : 468434CFA13CDFB3469B6972F1FD3E3B
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

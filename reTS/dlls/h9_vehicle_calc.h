@@ -1929,16 +1929,67 @@ V3 AimPoint(V3 eye, V3 look, V3 pivot, bool chase, float nearest, float range, T
 	return Add(eye, Mul(look, Max(sqrtf(Dot(way, way)), chase ? AIM_NEAR : nearest)));
 }
 
-// The eye of the man at the MG Tower's gun, over the tower's origin and ahead of it along the gun: in line with its ring sight (at 13, 105),
-// about the gun's pin (5, 92), for the gun's pitch (+ up).
+// The guns of Strategy's buildings that a man is at (dlls/h9_towerman.cpp, cl_dll/h9_vehicle_view.cpp): the MG Tower's and the Anti-Tank Gun's.
+// Their models' numbers: export-weapons/strategy/buildings/mgtower/new/rig.json and .../atgun/rig.json. Lengths are over the building's
+// origin, ahead of it along the gun and to the left of that.
+struct TowerGun
+{
+	int kind;          // include/st_field.inc ST_KIND_*, the building's pev iuser1
+	const char* model; // its model's name has this
+	const char* title;
+	float eye[3];      // his eye with the gun level: ahead, left, up
+	float pin[2];      // the gun's pin, ahead and up
+	bool tilts;        // his eye goes round the pin with the gun (he stands behind its sight); false: he sits still beside it
+	float down, up;    // how far the gun is laid, degrees
+	float back, left;  // the middle of what can be hit of him, behind the building's middle and to the left
+	float low, high, head, half; // ... from here up to there, the head from here, half as wide
+	float clear;       // nobody within this of him as he comes to stand there (he is over the building); 0: he is within its own box
+};
+const int TOWER_MG = 5, TOWER_AT = 19;
+inline const TowerGun* TowerGuns(int& n)
+{
+	static const TowerGun g[] = {
+		{TOWER_MG, "st_tower", "MG Tower", {-12, 0, 105}, {5, 92}, true, -60, 60, 11, 0, 79, 114, 101, 11, 64},
+		{TOWER_AT, "st_atgun", "Anti-Tank Gun", {-13.5f, 21, 53.6f}, {3, 44}, false, -20, 25, 19, 21, 17, 62, 48, 11, 0},
+	};
+	n = (int)(sizeof(g) / sizeof(g[0]));
+	return g;
+}
+inline const TowerGun* TowerGunOf(int kind)
+{
+	int n;
+	const TowerGun* g = TowerGuns(n);
+	for (int i = 0; i < n; i++)
+		if (g[i].kind == kind)
+			return &g[i];
+	return 0;
+}
+// By a model's path ("models/h9/strategy/st_atgun.mdl").
+inline const TowerGun* TowerGunOfModel(const char* path)
+{
+	int n;
+	const TowerGun* g = TowerGuns(n);
+	for (int i = 0; path && i < n; i++)
+		if (strstr(path, g[i].model))
+			return &g[i];
+	return 0;
+}
+
+// The eye of the man at such a gun for its pitch (+ up): the MG Tower's in line with its ring sight (at 13, 105), about the gun's pin.
 const float TOWER_OVER = 30; // the camera behind him: its line runs this far over his eye, clear of his head (usercmd_t::impact_position[2], as a vehicle's)
 const float TOWER_BACK = 85; // ... and it stands this far back on it
 const float TOWER_NEAR = 6; // degrees between his look and its gun within which a round goes where he looks (st_build.sma's tower_manned: 8)
-inline void TowerEye(float pitch, float& ahead, float& up)
+inline void TowerEye(const TowerGun& g, float pitch, float& ahead, float& left, float& up)
 {
-	const float s = sinf(pitch * RAD), c = cosf(pitch * RAD), x = -12 - 5, z = 105 - 92;
-	ahead = 5 + x * c - z * s;
-	up = 92 + x * s + z * c;
+	left = g.eye[1];
+	if (!g.tilts)
+	{
+		ahead = g.eye[0], up = g.eye[2];
+		return;
+	}
+	const float s = sinf(pitch * RAD), c = cosf(pitch * RAD), x = g.eye[0] - g.pin[0], z = g.eye[2] - g.pin[1];
+	ahead = g.pin[0] + x * c - z * s;
+	up = g.pin[1] + x * s + z * c;
 }
 
 // ---- the turret --------------------------------------------------------------------------------------------------------------------

@@ -106,6 +106,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include <string>
+#include <map>
 #include <vector>
 #include <algorithm>
 #include "lurkers.h"
@@ -689,10 +690,23 @@ static bool Precached(const std::string &Model)
 	return false;
 }
 
+// Strategy: a soldier's model another plugin precached as the map loaded (the class models of sides 3 and 4, st_faction3 / 4: ts_strategy has
+// them before a soldier is made). Asked of the engine once a map for each name, as it logs every name it has not.
+static std::map<std::string, bool> s_EngineHas;
+static bool EngineHas(const std::string &Model)
+{
+	if (Model.empty() || !MSHost_Strategy() || !MSHost_MapStarted())
+		return false;
+	auto it = s_EngineHas.find(Model);
+	if (it == s_EngineHas.end())
+		it = s_EngineHas.insert(std::make_pair(Model, MODEL_INDEX(Model.c_str()) > 0)).first;
+	return it->second;
+}
+
 // The model a soldier of the side wears: the one asked for when it was precached, else one of the side's list, else of any
 static std::string PickModel(int Side, const std::string &Model)
 {
-	if (Precached(Model))
+	if (Precached(Model) || EngineHas(Model))
 		return Model;
 	int List = Side == GD_SIDE_NEUTRAL ? 2 : MSGuard_SideList(Side); // a post of no faction: the Proletarians' list
 	for (int Try = 0; Try < 4; Try++)
@@ -864,6 +878,17 @@ static void Disarm(soldier_t &S)
 
 static float Damage(const soldier_t &S); // below, with the guards' damage
 
+// Whether a weapon's model is in the game: its file is read once a map. Asked for every soldier at every step (Arm), it was read from the
+// disk ten times a second for each of them
+static signed char s_GunFile[ARRAYSIZE(s_Weapons)]; // 0 not asked yet on this map, 1 there, -1 not
+static bool GunThere(const gdweapon_t *pW)
+{
+	signed char &There = s_GunFile[pW - s_Weapons];
+	if (!There)
+		There = FileThere(pW->Model) ? 1 : -1;
+	return There > 0;
+}
+
 // Its side's loadout once, behind its post's own gun (POST GUNS); then whenever the weapon in its hands changes, its script is told
 // how to fire it and how to stand
 static void Equip(soldier_t &S, CMSMonster *pBody)
@@ -982,7 +1007,7 @@ static void Arm(soldier_t &S, CMSMonster *pBody)
 	Equip(S, pBody);
 	const gdweapon_t *pW = S.Gun >= 0 && S.Gun < S.nGuns ? WeaponOf(S.Guns[S.Gun]) : NULL;
 	std::string Model = pW ? pW->Model : "";
-	if (pW && !FileThere(pW->Model))
+	if (pW && !GunThere(pW))
 		Model = s_Gun; // a model the map could not load: the gun of arp_h9_guard_gun
 	bool Want = !Model.empty() && CvarNum("arp_h9_guard_gunmodel", 1) != 0;
 	edict_t *pGun = GunOf(S);
@@ -3065,11 +3090,13 @@ void MSGuards_MapStart()
 		s_Models[l].clear();
 	s_Gun.clear();
 	s_PostModels.clear();
+	s_EngineHas.clear();
 	s_PostGuns.clear();
 	s_Ready = s_Was = s_Told = false;
 	s_NextTick = 0;
 	s_Mark = ALLOC_STRING(GD_MARK);
 	s_Dropped.clear();
+	memset(s_GunFile, 0, sizeof(s_GunFile));
 	memset(s_Names, 0, sizeof(s_Names));
 	if (g_pfnMSMonsterDied != Died) // pickups.cpp's, set as the map started; lurkers.cpp puts its own before this one later
 	{

@@ -200,6 +200,25 @@ test("a mine goes where vehicles drove, once they are through, not into a base, 
   assert.ok(w({ seen: 3, dist: 2400 }) > w({ seen: 1, dist: 100 }));
 });
 
+test("a mine with st_ai_mines: roads and bridges first, farther for one with no order, a quarter kept for people", () => {
+  const w = (o = {}) => { const a = { age: 60, seen: 2, dist: 1000, ours: 1000, gap: 2000, base: false, foes: 0, idle: false, way: D.ST_LW_NONE, ...o };
+    return D.St_MineWays(a.age, a.seen, a.dist, a.ours, a.gap, a.base, a.foes, a.idle, a.way); };
+  assert.equal(w(), D.St_MineWorth(60, 2, 1000, 1000, 2000, false, 0), "open ground: as before");
+  assert.ok(w({ way: D.ST_LW_BRIDGE }) > w({ way: D.ST_LW_ROAD }) && w({ way: D.ST_LW_ROAD }) > w());
+  assert.deepEqual([w({ dist: 3000 }), w({ base: true, way: D.ST_LW_BRIDGE }), w({ foes: 1 }), w({ gap: 200 }), w({ ours: 5000 }), w({ age: 5 })], [-1, -1, -1, -1, -1, -1]);
+  assert.ok(w({ dist: 3000, idle: true }) > 0 && w({ ours: 5000, way: D.ST_LW_BRIDGE }) > 0);
+  assert.deepEqual([10, 4, 1, 0].map((n) => D.St_MinesOfBots(n)), [7, 3, 0, 0]);
+});
+
+test("an enemy mine is lifted near home, with nobody and no gun about, by one man", () => {
+  const w = (o = {}) => { const a = { dist: 1000, ours: 1000, foes: 0, guns: 0, taken: false, ...o }; return D.St_LiftWorth(a.dist, a.ours, a.foes, a.guns, a.taken); };
+  assert.ok(w() > 0 && w({ dist: 500 }) > w() && w({ ours: 200 }) > w());
+  assert.ok(w({ dist: D.ST_LAY_FAR, ours: D.ST_LIFT_OURS }) >= 0);
+  assert.deepEqual([w({ foes: 1 }), w({ guns: 1 }), w({ taken: true }), w({ dist: D.ST_LAY_FAR + 1 }), w({ ours: D.ST_LIFT_OURS + 1 })], [-1, -1, -1, -1, -1]);
+  const sma = fs.readFileSync(path.join(ROOT, "src", "st_mines.sma"), "latin1");
+  assert.ok(86 < Number(/#define MN_REACH\s+([\d.]+)/.exec(sma)[1]), "he stands within the command's reach");
+});
+
 test("a sentry goes to a place the enemy is often seen near and that has none", () => {
   const w = (o = {}) => { const a = { kind: D.ST_LK_BASE, seen: 9, dist: 500, guns: 0, foes: 0, idle: true, based: true, ...o };
     return D.St_SentryWorth(a.kind, a.seen, a.dist, a.guns, a.foes, a.idle, a.based); };
@@ -211,6 +230,9 @@ test("a sentry goes to a place the enemy is often seen near and that has none", 
   // before anybody has come: a held zone, then a bridge, then one for the base
   const zone = w({ kind: D.ST_LK_ZONE, seen: 0 }), bridge = w({ kind: D.ST_LK_BRIDGE, seen: 0 }), base = w({ seen: 0, based: false });
   assert.ok(zone > bridge && bridge > base && base > 0);
+  // an Anti-Tank Gun of the side's cannot shoot at men: after a held zone, before a bridge
+  const gun = w({ kind: D.ST_LK_GUN, seen: 0 });
+  assert.ok(zone > gun && gun > bridge && w({ kind: D.ST_LK_GUN, seen: 0, dist: D.ST_LAY_FAR_ZONE }) > 0 && w({ kind: D.ST_LK_GUN, seen: 0, guns: 1 }) === -1);
   // the enemy seen anywhere beats all of those, however far
   assert.ok(w({ kind: D.ST_LK_BRIDGE, seen: 3, dist: D.ST_LAY_FAR_BRIDGE }) >= D.ST_PACK_BETTER && D.ST_PACK_BETTER > zone);
   // nothing in reach is worth less than nothing; with an order he goes no farther than for a building

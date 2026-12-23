@@ -58,6 +58,15 @@ namespace objplan
 		return isSide(side) && isSide(other) && other != side;
 	}
 
+	// The sides that are out of a match of three or four (CHANGE 53), bits as below: nobody is on them, so beating them wins nothing. Always 0
+	// with two sides.
+	inline int g_out = 0;
+
+	inline void setOut(const int bits)
+	{
+		g_out = g_sides > 2 ? bits : 0;
+	}
+
 	inline int sideBit(const int side)
 	{
 		return isSide(side) ? 1 << (side - 1) : 0;
@@ -67,6 +76,11 @@ namespace objplan
 	inline int sideBits()
 	{
 		return (1 << g_sides) - 1;
+	}
+
+	inline bool isOut(const int side)
+	{
+		return (g_out & sideBit(side)) != 0;
 	}
 
 	inline bool isBarricade(const int bkind)
@@ -376,7 +390,9 @@ namespace objplan
 		case R_GUARD:
 			return o->kind == K_FLAG && o->owner == side && o->state == ST_HOME && o->pathable;
 		case R_ATTACK:
-			return o->kind == K_BUILDING && isFoe(side, o->owner) && o->bstate != BS_WRECK && o->pathable;
+			// a side that is out is left alone, but for what keeps this one out of a zone
+			return o->kind == K_BUILDING && isFoe(side, o->owner) && o->bstate != BS_WRECK && o->pathable &&
+				(!isOut(o->owner) || (o->zblock & sideBit(side)) != 0);
 		case R_DEFEND:
 			return o->kind == K_BUILDING && o->owner == side && o->bstate == BS_DONE && o->hurt && o->pathable;
 		case R_BUILD:
@@ -882,7 +898,7 @@ namespace objplan
 		{
 			const Obj& o = objs[i];
 
-			if (o.kind != K_BUILDING || !o.pathable || o.bstate == BS_WRECK || o.bkind != BK_TRUCK || !isFoe(side, o.owner))
+			if (o.kind != K_BUILDING || !o.pathable || o.bstate == BS_WRECK || o.bkind != BK_TRUCK || !isFoe(side, o.owner) || isOut(o.owner))
 				continue;
 
 			const float d2 = nearestHeld(objs, nObjs, side, o.x, o.y);
@@ -907,7 +923,7 @@ namespace objplan
 					addDemand(d, n, o, R_ATTACK, 3 * sc, 0.6f);
 				else if (o.bkind == BK_TRUCK)
 					continue;
-				else if (o.bkind == BK_BARRACKS && nBarracks < 64)
+				else if (o.bkind == BK_BARRACKS && !isOut(o.owner) && nBarracks < 64)
 					barracks[nBarracks++] = &o;
 				else if ((o.zblock & sideBit(side)) != 0 && nBlockers < 64)
 					blockers[nBlockers++] = &o;

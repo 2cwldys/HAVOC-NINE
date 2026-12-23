@@ -449,7 +449,7 @@ zones_held(side)
 
 reset()
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		g_home[side] = get_pcvar_num(g_cv_home_start) * ST_SUP_PART;
 		for (new k = 0; k < SP_TR; k++)
@@ -505,7 +505,7 @@ stand_down()
 	{
 		st_spawn_supply(h, -1, false);
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		for (new k = 0; k < SP_TR; k++)
 		{
@@ -543,7 +543,7 @@ public task_second()
 			g_used[p][slot] = 0;
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		g_home[side] = min(g_home[side] + St_SupplyMade(1000, get_pcvar_num(g_cv_rate), zones_held(side), get_pcvar_num(g_cv_zone_pct)),
 			home_cap(side) * ST_SUP_PART);
@@ -551,12 +551,12 @@ public task_second()
 	name_places();
 	places_tick();
 	g_fresh = false;
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		tell_low(side);
 	}
 	spawns_tick();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (!g_truck[side][0])
 		{
@@ -2280,8 +2280,10 @@ lists_tick()
 	{
 		return;
 	}
-	rows_build(1);
-	rows_build(2);
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		rows_build(s);
+	}
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		if (!reads_lists(id))
@@ -2612,7 +2614,7 @@ public nat_trucks()
 public nat_truck()
 {
 	new veh = get_param(1);
-	for (new side = 1; g_live && veh > 0 && side <= 2; side++)
+	for (new side = 1; g_live && veh > 0 && side <= St_Sides(); side++)
 	{
 		for (new k = 0; k < SP_TR; k++)
 		{

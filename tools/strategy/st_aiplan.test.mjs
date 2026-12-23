@@ -188,6 +188,21 @@ test("towers cover the ways in, what matters, and each other", () => {
   assert.ok(T(6, 5, 0, 1, 2, 1) < T(6, 5, 0, 1, 2, 0));
 });
 
+test("Anti-Tank Guns: once vehicles were met, before the factory when tanks come, on the ways they use, with an MG Tower beside", () => {
+  const N = R.StAp_AtGuns, W = R.StAp_AtGunWant, S = R.StAp_AtGunSpot;
+  assert.deepEqual([[0, 0], [5, 0], [8, 0], [1, 1], [20, 3], [90, 6]].map(([m, a]) => N(m, a, 4)), [0, 0, 1, 1, 3, 4]);
+  assert.equal(N(50, 5, 0), 0, "none allowed");
+  assert.equal(W(0, 0, A, 0, 0, 3), 0);
+  assert.equal(W(1, 1, A, 2, 50, 3), 0, "as many as wanted stand");
+  assert.equal(W(0, 1, E, 2, 0, 0), 0, "an income first");
+  const factory = R.StAp_Build(6, 0, 2, E, 1, 2, 0, 1, 0, 0, 1000, false, 100, 0, false), second = R.StAp_Build(2, 1, 0, E, 1, 1, 0, 1, 0, 0, 1000, false, 100, 0, false);
+  assert.ok(W(0, 1, E, 1, 0, 1) > factory && W(0, 1, E, 1, 0, 1) < second, "tanks: before the factory, after the second refinery");
+  assert.ok(W(0, 1, E, 0, 0, 2) < factory && W(1, 2, A, 2, 0, 2) < factory);
+  assert.ok(S(2, 6, 0, 0, 1, 0) > S(8, 0, 0, 0, 1, 0), "where vehicles were seen before where many ways meet");
+  assert.ok(S(6, 8, 1, 0, 2, 0) < S(6, 4, 0, 0, 2, 0), "not two in one place");
+  assert.ok(S(6, 4, 0, 1, 2, 0) > S(6, 4, 0, 0, 2, 0) && S(6, 4, 0, 1, 2, 1) < S(6, 4, 0, 1, 2, 0));
+});
+
 test("aircraft: after the economy and the first vehicle, fewer when anti-air waits, no loss replaced at once", () => {
   const T = R.StAp_FlightResearch, H = R.StAp_Helipad, V = R.StAp_Flyer;
   assert.equal(T(false, O, 1, 1, 0, 0, 0), 20, "not in the opening");
@@ -372,9 +387,73 @@ test("the scout: when one goes, when he turns back, how long until the next", ()
   assert.ok(R.StAp_ScoutPause(R.ST_SO_SEEN) < R.StAp_ScoutPause(R.ST_SO_LATE) && R.StAp_ScoutPause(R.ST_SO_LATE) < R.StAp_ScoutPause(R.ST_SO_GONE));
 });
 
+test("the Mech walker: after two other vehicles, one, and back to a pad hurt or empty", () => {
+  const r = R.StAp_WalkerResearch, s = R.StAp_WalkerScore, b = (...a) => !!R.StAp_WalkerBack(...a);
+  assert.deepEqual([r(1, 1, 4, 9000), r(3, 0, 4, 9000), r(3, 1, 1, 9000)], [25, 25, 25]);
+  assert.ok(r(3, 1, 2, 1000) > 300 && r(3, 1, 2, 90000) < 500, "never before the armour or the tanks");
+  assert.deepEqual([s(0, 1, 20, 0, false, 5000), s(1, 4, 20, 0, false, 5000), s(0, 4, 5, 0, false, 5000), s(0, 4, 20, 3, false, 3000)], [0, 0, 0, 0]);
+  assert.ok(s(0, 2, 20, 0, false, 1000) > 0 && s(1, 4, 20, 0, true, 9500) > 0 && s(2, 4, 20, 0, true, 90000) === 0);
+  assert.deepEqual([b(false, 100, 100, 1, 2, 0, -1), b(false, 39, 100, 1, 2, 0, -1), b(false, 39, 100, 0, 1, 0, -1), b(false, 100, 29, 0, 1, 0, -1)], [false, true, false, true]);
+  assert.deepEqual([b(true, 89, 100, 1, 2, 50, -1), b(true, 90, 80, 1, 2, 50, -1), b(true, 50, 10, 1, 2, 240, -1), b(false, 20, 10, 1, 2, 0, 60)], [true, false, false, false]);
+  assert.equal(b(false, 10, 0, 0, 0, 0, -1), false, "no pad, no way back");
+});
+
 test("those late for an attack follow it three together, or after 25 seconds", () => {
   const g = (n, w) => !!R.StAp_LateGo(n, w), sm = R.StAp_SmokeResearch;
   assert.deepEqual([sm(1, 1, 3, 4), sm(3, 0, 3, 4), sm(3, 1, 0, 4)], [50, 50, 50], "smoke for tanks that are there");
+  const mi = R.StAp_MinesResearch;
+  assert.deepEqual([mi(1, 4), mi(3, 0)], [45, 45], "mines: only against vehicles it has met");
+  assert.ok(mi(3, 1) > 200 && mi(3, 9) <= 410);
   assert.ok(sm(3, 1, 2, 0) < 300 && sm(3, 1, 2, 5) > 300 && sm(3, 1, 2, 50) <= 420, "more after losses, never before the weapons it needs");
   assert.deepEqual([g(0, 99), g(1, 0), g(2, 24), g(3, 0), g(1, 25)], [false, false, false, true, true]);
+});
+
+test("three and four sides: which enemy it makes war on, and that it does not swing", () => {
+  const sc = (o) => R.StAp_FoeScore(o.way ?? 40, o.least ?? 40, o.zones ?? 2, o.most ?? 2, o.found ?? false, o.truck ?? true, o.turn ?? 0);
+  // four bases equally far, equally strong: each goes for another one, nobody has three against him
+  const pick = [1, 2, 3, 4].map((side) => [1, 2, 3, 4].filter((n) => n !== side)
+    .map((n) => [n, sc({ turn: ((n - side + 4) % 4) - 1 })]).sort((a, b) => b[1] - a[1])[0][0]);
+  assert.deepEqual(pick, [2, 3, 4, 1]);
+  assert.ok(sc({ way: 40, turn: 2 }) > sc({ way: 60, turn: 0 }), "a clearly nearer one goes before the order");
+  assert.ok(sc({ zones: 0, most: 4 }) > sc({ zones: 4, most: 4 }), "the weaker of two as near");
+  assert.ok(sc({ way: 80, zones: 0, most: 4 }) < sc({ way: 40, zones: 4, most: 4 }), "not one twice as far because he is weak");
+  assert.ok(sc({ truck: false }) > sc({}), "one without his truck is nearly beaten");
+  assert.ok(sc({ way: 400, least: 0 }) > 0 && sc({ way: 0, least: 0 }) >= 300, "a base next door divides by nothing");
+  const t = (old, best, os, bs, lives, busy, held) => !!R.StAp_FoeTurns(old, best, os, bs, lives, busy, held);
+  assert.deepEqual([t(0, 2, 0, 250, false, false, 0), t(2, 3, 0, 250, false, false, 5)], [true, true], "the first one, and at once when the old one is out");
+  assert.deepEqual([t(2, 3, 200, 290, true, false, 239), t(2, 3, 200, 229, true, false, 900), t(2, 3, 200, 230, true, false, 240)], [false, false, true]);
+  assert.deepEqual([t(2, 3, 0, 290, false, true, 900), t(2, 0, 0, 0, false, false, 900), t(2, 2, 0, 300, false, false, 900)], [false, false, false], "never in an attack, never nobody");
+  // zones that change hands all the time: over an hour it turns a few times at the most
+  let foe = 2, since = 0, turns = 0;
+  for (let s = 0; s < 3600; s += 10) {
+    const z = { 2: (s / 10) % 3, 3: (s / 10 + 1) % 3, 4: (s / 10 + 2) % 3 }, most = 2;
+    const pts = [2, 3, 4].map((n) => [n, sc({ zones: z[n], most, turn: n - 2 })]).sort((a, b) => b[1] - a[1]);
+    if (t(foe, pts[0][0], pts.find((p) => p[0] === foe)[1], pts[0][1], true, false, s - since)) { foe = pts[0][0]; since = s; turns++; }
+  }
+  assert.equal(turns, 0);
+  assert.deepEqual([R.StAp_ZoneOf(true, true), R.StAp_ZoneOf(false, true), R.StAp_ZoneOf(true, false), R.StAp_ZoneOf(false, false)], [70, 45, 30, 30]);
+});
+
+test("three and four sides: nothing of it runs with two, and never two commanders in a frame", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src", "st_aicmdr.sma"), "latin1").replace(/\r/g, "");
+  const fn = (head) => { const i = src.indexOf("\n" + head + "\n{"); assert.ok(i > 0, head); return src.slice(i, src.indexOf("\n}\n", i)); };
+  assert.match(fn("bool:many()"), /return St_Sides\(\) > 2 && get_pcvar_num\(g_cv_foes\) > 0;/);
+  for (const f of ["bool:foe_lives(side, other)", "near_foe(side, const Float:at[3])"]) assert.match(fn(f), /if \(!many\(\)\)/, f);
+  assert.match(fn("foe_id(side)"), /many\(\) \? foe_of\(side\) : 1/);
+  assert.match(fn("public task_tick()"), /g_turn2 = many\(\);/);
+  // the clock and the frames, as the plugin's: a tick each 0.1 s at two frame rates
+  for (const [sides, dt] of [[2, 0.01], [3, 0.01], [4, 0.01], [4, 0.1], [4, 0.2]]) {
+    let ticks = 0, turn2 = false, at = -1, next = 0;
+    const had = Array(sides + 1).fill(0), many = sides > 2;
+    for (let k = 1; k * dt < 60; k++) {
+      const now = k * dt; let n = 0;
+      const side = () => { had[1 + (++ticks % sides)]++; at = now; n++; };
+      if (turn2 && now !== at) { turn2 = false; side(); }
+      if (now >= next) { next = now + 0.1 - 1e-9; if (!(now === at && many)) { side(); turn2 = many; } }
+      assert.ok(n <= 1, "one a frame");
+    }
+    const [low, high] = [Math.min(...had.slice(1)), Math.max(...had.slice(1))];
+    assert.ok(high - low <= 1, "each as often as the others");
+    if (dt < 0.05) assert.ok(low >= (sides === 4 ? 270 : sides === 3 ? 360 : 270), `${sides}: ${low} turns a minute`);
+  }
 });

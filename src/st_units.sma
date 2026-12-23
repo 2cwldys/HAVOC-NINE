@@ -795,6 +795,25 @@ order_unit(u, kind, const Float:origin[3], target)
 	new seat;
 	new riding = (g_kind[u] == ST_UNIT_BOT) ? st_vehicle_seat(g_ent[u], seat) : g_ride[u];
 	new drives = unit_drives(u);
+	if (walker_of(u))
+	{
+		// he is the walker: orders are for him as for a man on foot, only those that need another seat or his hands put him out first
+		if (kind == ST_ORDER_DRIVE && (target <= 0 || target == riding))
+		{
+			return ST_ORDER_GIVEN;
+		}
+		if (kind == ST_ORDER_UNLOAD || (kind == ST_ORDER_BOARD && (target <= 0 || target == riding)))
+		{
+			kind = kind == ST_ORDER_UNLOAD ? ST_ORDER_MOVE : ST_ORDER_HOLD;   // out here, then to the point
+			target = 0;
+			st_vehicle_unboard(g_ent[u]);
+		}
+		else if (!St_DriveKeeps(kind) || kind == ST_ORDER_DRIVE)
+		{
+			st_vehicle_unboard(g_ent[u]);
+		}
+		riding = 0;
+	}
 	g_airk[u] = 0;
 	new air = drives ? drives : riding;
 	if (air && off_ground(air) && (!drives || !St_DriveKeeps(kind) || (kind == ST_ORDER_DRIVE && target > 0 && target != drives)))
@@ -867,9 +886,9 @@ order_unit(u, kind, const Float:origin[3], target)
 			{
 				target = vehicle_near(origin, side);
 			}
-			if (!drivable(target, side))
+			if (!drivable(target, side) || (g_kind[u] == ST_UNIT_SOLDIER && pev(target, pev_iuser1) == ST_VEH_WALKER))
 			{
-				return ST_ORDER_REFUSED;
+				return ST_ORDER_REFUSED;   // (a walker is worn by a player or a bot)
 			}
 			pev(target, pev_origin, pt);
 			leash = 0.0;
@@ -1417,7 +1436,7 @@ check_orders()
 		if (kind == ST_ORDER_ATTACK)
 		{
 			gone = !enemy_building(g_target[u], side);
-			if (!gone && !unit_drives(u))
+			if (!gone && !unit_drives(u) && !walker_of(u))
 			{
 				st_build_charge(g_ent[u], g_target[u]);   // at the wall: rifles do next to nothing to a building
 			}
@@ -1854,6 +1873,17 @@ bool:unload_near(veh, const Float:pt[3])
 
 /* ---- drivers (8.10.10): a unit at the wheel drives its vehicle through reTS's pilot ------------------------------------------ */
 
+/// The walker a bot wears (st_mech), 0 none: he walks and shoots as a man, no vehicle's pilot steers it.
+walker_of(u)
+{
+	if (g_kind[u] != ST_UNIT_BOT)
+	{
+		return 0;
+	}
+	new seat, veh = st_vehicle_seat(g_ent[u], seat);
+	return (veh && seat == 1 && pev(veh, pev_iuser1) == ST_VEH_WALKER) ? veh : 0;
+}
+
 /// The vehicle a unit drives (0 none): a bot in seat 1, or a soldier reTS holds at the wheel as its AI driver (the vehicle's vuser4[1]).
 unit_drives(u)
 {
@@ -1862,7 +1892,7 @@ unit_drives(u)
 	{
 		new seat;
 		new veh = st_vehicle_seat(ent, seat);
-		return (veh && seat == 1) ? veh : 0;
+		return (veh && seat == 1 && pev(veh, pev_iuser1) != ST_VEH_WALKER) ? veh : 0;   // a walker has no AI pilot: walker_of
 	}
 	new veh = g_park[u];
 	if (veh <= g_maxplayers || !pev_valid(veh) || pev(veh, pev_iuser3))
@@ -1921,7 +1951,7 @@ bool:drivable(veh, side)
 		return pilots_fly() && get_pcvar_num(g_cv_drivers) > 0 && !off_ground(veh) && St_DriveSeatFree(pev(veh, pev_iuser2), pev(veh, pev_iuser4), pev(veh, pev_iuser3));
 	}
 	return St_DriveSeatFree(pev(veh, pev_iuser2), pev(veh, pev_iuser4), pev(veh, pev_iuser3)) &&
-		St_DriveRoom(drivers_of(side), get_pcvar_num(g_cv_drivers));
+		(pev(veh, pev_iuser1) == ST_VEH_WALKER || St_DriveRoom(drivers_of(side), get_pcvar_num(g_cv_drivers)));   // st_ai_drivers counts those reTS steers
 }
 
 /// A driver's order sent to its vehicle's pilot: where to go and how near is there (hold: stand).
@@ -1987,7 +2017,7 @@ bool:pad_open(veh, pad, const Float:at[3])
 		}
 	}
 	new list[ST_VEH_MAX];
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
 		for (new i = 0; i < n; i++)
@@ -2228,6 +2258,11 @@ drive_leave(u)
 bool:drive_step(u)
 {
 	new veh = g_target[u], side = g_side[u], ent = g_ent[u];
+	if (veh && walker_of(u) == veh)
+	{
+		order_done(u, ST_END_DONE);
+		return true;
+	}
 	if (unit_drives(u) == veh && veh)
 	{
 		order_done(u, ST_END_DONE);   // at the wheel (St_OrderAfter: it holds)
@@ -2251,6 +2286,10 @@ bool:drive_step(u)
 		if (drive_seat(u, veh))
 		{
 			order_done(u, ST_END_DONE);
+			if (pev(veh, pev_iuser1) == ST_VEH_WALKER)
+			{
+				return true;
+			}
 			server_cmd("h9_veh_pilot %d stop", veh);
 			return true;
 		}
@@ -2316,8 +2355,7 @@ release_all(reason)
 /// The order dots of each side: the points of its units' orders, one per kind within SU_DOT_MERGE, at most SU_MAX_DOTS.
 build_dots()
 {
-	g_dotn[1] = 0;
-	g_dotn[2] = 0;
+	arrayset(g_dotn, 0, sizeof g_dotn);
 	for (new u = 0; u < g_n; u++)
 	{
 		new k = St_OrderDot(g_order[u]);
@@ -2375,7 +2413,7 @@ public task_tick()
 		help_build();
 	}
 	build_dots();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new id = st_commander(side);
 		if (id > 0 && id <= g_maxplayers && is_user_connected(id))
@@ -2403,10 +2441,8 @@ public st_phase_changed(old, now)
 			g_seln[id] = 0;
 			g_picked[id] = 0;
 		}
-		g_mark_group[1] = 0;
-		g_mark_group[2] = 0;
-		g_mark_ok[1] = false;
-		g_mark_ok[2] = false;
+		arrayset(g_mark_group, 0, sizeof g_mark_group);
+		arrayset(g_mark_ok, false, sizeof g_mark_ok);
 	}
 }
 
@@ -4328,7 +4364,7 @@ public cmd_status(id, level, cid)
 			g_kind[u] == ST_UNIT_BOT ? "bot" : "soldier", g_side[u], g_groups[u], name, g_pt[u][0], g_pt[u][1], g_pt[u][2], g_target[u],
 			g_post[u] ? " (st_order)" : "");
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		console_print(id, "  side %d: %d order dots, marks order %s %d", side, g_dotn[side], g_mark_group[side] ? "group" : "the selection",
 			g_mark_group[side]);

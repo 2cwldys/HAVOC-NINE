@@ -423,7 +423,7 @@ public st_phase_changed(old, now)
 	if (now == ST_PHASE_VOTE)
 	{
 		// a new match: research and the class time start again
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			g_research[side] = 0;
 		}
@@ -490,7 +490,7 @@ class_limit(cls)
 	if (cls == tsm_class_of_perk(TSM_PERK_OFFICER) && lim == 0)
 	{
 		new most = 0;
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			most = max(most, side_count(side));
 		}
@@ -1427,7 +1427,7 @@ public task_tick()
 	}
 	claim();
 	new phase = st_phase();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		g_front[side] = front_spawn(side);
 	}
@@ -1494,7 +1494,7 @@ public task_tick()
 }
 
 /// The finished, standing Armories of each side, from the core's building table.
-find_armories(Float:arm[3][KIT_ARMORIES * 3], narm[3])
+find_armories(Float:arm[ST_SIDES + 1][KIT_ARMORIES * 3], narm[ST_SIDES + 1])
 {
 	for (new b = 1; b <= ST_MAX_BUILDINGS; b++)
 	{

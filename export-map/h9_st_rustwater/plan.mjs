@@ -57,13 +57,21 @@ const rectFar = (r, x, y) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.ma
 /** The bases (info_st_base): a plateau each, 3,584 x 3,072 (docs/STRATEGY.txt 20.3: a level build area at least 3,000 across), `z` over
  *  the floor, ringed by a cliff its three ramps cut through. hq: the command truck's start; barracks: the free start barracks [x, y, yaw];
  *  yard: the middle of the first spawns (64 a side, spawnSpots); yaw: the way a side faces (towards the enemy). `at` its middle. */
+/** A base's own directions: dx to its right, dy forward (the way it faces, `yaw`), as a place on the map. */
+const local = (at, yaw) => (dx, dy) => yaw === 90 ? [at[0] + dx, at[1] + dy] : yaw === 270 ? [at[0] - dx, at[1] - dy] : yaw === 0 ? [at[0] + dy, at[1] - dx] : [at[0] - dy, at[1] + dx];
 const MSR_AT = [-4224, -21632]; // the first plan's (-1536, -7936), scaled, on a 64 step
 const baseAt = (at, team, side, name, faction, yaw) => {
-  const s = team === 1 ? 1 : -1, r = (dx, dy) => [at[0] + s * dx, at[1] + s * dy];
+  const r = local(at, yaw);
   const [x0, y0] = r(-1792, -1536), [x1, y1] = r(1792, 1536);
   return { team, side, name, faction, at, rect: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], z: 576, hq: r(0, 384), barracks: [...r(1024, -128), yaw], yard: r(0, -768), helipad: r(1200, -1050), yaw };
 };
-export const BASES = [baseAt(MSR_AT, 1, "msr", "Firebase Halcyon", "Middle Sea Republic", 90), baseAt(mirror(MSR_AT), 2, "ins", "Camp Rustgate", "Insurrection", 270)];
+/** The third and the fourth side's (the owner, 2026-12-22): the same plateau with the same places on it, turned to face the middle, on the open
+ *  ground between the haul roads and the rim: west of the West Haul Road, north of Cooling Towers, and its partner. As far from the other
+ *  bases as the open ground lets them stand with the truck's build reach (4,000) still short of zone C. While two sides play they are out of
+ *  the match (ts_strategy). No faction is named here: who plays them is the server's. */
+const WEST_AT = [-22080, 11136];
+export const BASES = [baseAt(MSR_AT, 1, "msr", "Firebase Halcyon", "Middle Sea Republic", 90), baseAt(mirror(MSR_AT), 2, "ins", "Camp Rustgate", "Insurrection", 270),
+  baseAt(WEST_AT, 3, "west", "Ashgate Post", "third side", 0), baseAt(mirror(WEST_AT), 4, "east", "Emberline Post", "fourth side", 180)];
 
 // ---- the river -------------------------------------------------------------------------------------------------------------------------
 /** The dry riverbed: its middle line y(x) (an odd function, so the map stays point-symmetric; nearly west-east where the middle way
@@ -112,6 +120,20 @@ const linkSW = [K([-2700, -4000]), K([-3500, -2400]), CROSSINGS[1].at, K([-4300,
 const linkS = [K([-7400, -3400]), K([-5200, -2900]), K([-3500, -2400])];
 const linkCS = [K([-1300, -2000]), K([800, -2150]), K([2300, -1900]), K([4300, -200])];
 const flip = (pts) => pts.map(mirror).reverse();
+/** The west base's ramps (front, and one to either side) and the ways from their feet to the West Haul Road; `join`: the haul road's segment
+ *  and how far along it the way ends (`fine`: how far past a ramp's side the ground's grid is at its finest; short of Cooling Towers' own ground), at the haul road's own height there (its points and its grade stay as they are). */
+const W3 = BASES[2], w3 = local(W3.at, W3.yaw), onLane = (i, t) => [0, 1].map((k) => Math.round(lerp(westLane[i][k], westLane[i + 1][k], t)));
+const westRamps = [
+  { id: "west_ramp_front", kind: "ramp", half: 384, fine: 592, at: [[...w3(0, 1536), W3.z], w3(0, 3328)] },
+  { id: "west_ramp_left", kind: "ramp", half: 352, fine: 592, at: [[...w3(-1792, 256), W3.z], w3(-3712, 256)] },
+  { id: "west_ramp_right", kind: "ramp", half: 352, fine: 400, at: [[...w3(1792, -256), W3.z], w3(3712, -256)] },
+];
+const westGates = [
+  { id: "west_gate_front", kind: "link", half: 352, at: [w3(0, 3328), onLane(4, 0.62)], join: ["lane_w", 4, 0.62] },
+  { id: "west_gate_left", kind: "link", half: 352, at: [w3(-3712, 256), [-19600, 16700], onLane(5, 0.4)], join: ["lane_w", 5, 0.4] },
+  { id: "west_gate_right", kind: "link", half: 352, at: [w3(3712, -256), [-22336, 4800], onLane(3, 0.42)], join: ["lane_w", 3, 0.42] },
+];
+const eastOf = (q) => ({ ...q, id: q.id.replace("west", "east"), at: q.at.map(mirror) });
 export const ROADS = [
   ...msrRamps,
   ...msrRamps.map((r) => ({ ...r, id: r.id.replace("msr", "ins"), at: r.at.map(mirror) })),
@@ -121,6 +143,7 @@ export const ROADS = [
   { id: "link_sw", kind: "link", half: 288, at: linkSW }, { id: "link_ne", kind: "link", half: 288, at: flip(linkSW) },
   { id: "link_s", kind: "link", half: 256, at: linkS }, { id: "link_n", kind: "link", half: 256, at: flip(linkS) },
   { id: "link_cs", kind: "link", half: 256, at: linkCS }, { id: "link_cn", kind: "link", half: 256, at: flip(linkCS) },
+  ...westRamps, ...westRamps.map(eastOf), ...westGates, ...westGates.map((q) => ({ ...eastOf(q), join: ["lane_e", westLane.length - 2 - q.join[1], 1 - q.join[2]] })),
 ];
 const road = (id) => ROADS.find((q) => q.id === id);
 /** A place on a way: segment i, t along it (0..1), `side` units to its left (negative: right). Gives the point, the way's heading and its normal. */
@@ -148,9 +171,12 @@ export const ZONES = [
   zone("G", 6, "relaymast", "Relay Mast", mirror(ZA.C), 1408, "a toppled H9 relay mast and its blockhouse"),
   zone("H", 7, "tailings", "The Tailings", mirror(ZA.B), 1408, "pale tailings mounds round a settling tank"),
   zone("I", 0, "rustgate", "Camp Rustgate", BASES[1].at, 2304, "the Insurrection's plateau", { base: 2, start: 2 }),
+  zone("J", 0, "ashgate", "Ashgate Post", W3.at, 2304, "the third side's plateau", { base: 3, start: 3 }),
+  zone("K", 0, "emberline", "Emberline Post", BASES[3].at, 2304, "the fourth side's plateau", { base: 4, start: 4 }),
 ];
 /** The links, by letter (point-symmetric: A-I, B-H, C-G, D-F, E-E). */
-export const LINKS = [["A", "D"], ["A", "G"], ["I", "F"], ["I", "C"], ["D", "B"], ["D", "E"], ["D", "H"], ["F", "H"], ["F", "E"], ["F", "B"], ["B", "C"], ["H", "G"], ["C", "D"], ["G", "F"], ["B", "E"], ["H", "E"]];
+export const LINKS = [["A", "D"], ["A", "G"], ["I", "F"], ["I", "C"], ["D", "B"], ["D", "E"], ["D", "H"], ["F", "H"], ["F", "E"], ["F", "B"], ["B", "C"], ["H", "G"], ["C", "D"], ["G", "F"], ["B", "E"], ["H", "E"],
+  ["J", "C"], ["J", "B"], ["K", "G"], ["K", "H"]]; // the third and the fourth base's: their own flank and the middle road, as A's and I's
 for (const z of ZONES) z.links = LINKS.filter((l) => l.includes(z.letter)).map((l) => (l[0] === z.letter ? l[1] : l[0])).sort();
 /** The refinery nodes (info_st_node): a refinery is built only on one, and each lies inside a zone (docs/STRATEGY.txt 4.1, 12.3, 20.2).
  *  Partners n and 11-n. home: 0 a field node, or the side whose home node it is (on its plateau, in its base zone). richness: what a
@@ -165,16 +191,21 @@ const half5 = [
   node(5, "Furnace Vent South", "E", [637, -945], 1.5),
 ];
 const partner = { A: "I", B: "H", C: "G", D: "F", E: "E" }, names = ["Rustgate Wellhead", "Tailings Seep", "Relay Tarpit", "Railyard Well", "Furnace Vent North"];
-export const NODES = [...half5, ...half5.map((q, k) => ({ ...q, n: 10 - k, id: `st_node_${10 - k}`, name: names[k], zone: partner[q.zone], at: mirror(q.at), home: q.home ? 2 : 0 })).reverse()];
+export const NODES = [...half5, ...half5.map((q, k) => ({ ...q, n: 10 - k, id: `st_node_${10 - k}`, name: names[k], zone: partner[q.zone], at: mirror(q.at), home: q.home ? 2 : 0 })).reverse(),
+  node(11, "Ashgate Wellhead", "J", w3(-1164, 1056), 1, 3), node(12, "Emberline Wellhead", "K", mirror(w3(-1164, 1056)), 1, 4)];
 
 // ---- the ground's shapes ----------------------------------------------------------------------------------------------------------------
 /** Ridges (a line of points, `high` over the ground, `half` across at the foot). The ways cut passes through them. */
 const westSpine = { id: "spine_sw", name: "Halcyon Spine", high: 900, half: 1400, at: [[-5900, -5700], [-5100, -3900], [-4700, -2700]].map(K) };
 const northSpine = { id: "spine_nw", name: "Rustgate Spine", high: 780, half: 1200, at: [[-3900, 3300], [-2300, 4800], [-700, 5400]].map(K) };
-export const RIDGES = [westSpine, { ...westSpine, id: "spine_ne", name: "Rustgate Spine East", at: westSpine.at.map(mirror) }, northSpine, { ...northSpine, id: "spine_se", name: "Halcyon Spine East", at: northSpine.at.map(mirror) }];
+/** The two hills the third and the fourth base brought (the owner, 2026-12-22): a spur north of the Rustgate Spine and its partner, high enough
+ *  that a base does not see its nearest neighbour over the open floor (Ashgate Post and Camp Rustgate, Emberline Post and Firebase Halcyon). */
+const spur = { id: "spur_n", name: "Rustgate Spur", high: 950, half: 1300, at: [[-6100, 14200], [-7000, 18300]] };
+export const RIDGES = [westSpine, { ...westSpine, id: "spine_ne", name: "Rustgate Spine East", at: westSpine.at.map(mirror) }, northSpine, { ...northSpine, id: "spine_se", name: "Halcyon Spine East", at: northSpine.at.map(mirror) },
+  spur, { ...spur, id: "spur_s", name: "Halcyon Spur", at: spur.at.map(mirror) }];
 /** Toxic pools: a basin `deep` under the ground round it; the liquid (production: func_water, !st_toxic) stands `fill` over its floor. */
 const pool = (id, partner, at, r) => ({ id, partner, at, r, deep: 128, fill: 64 });
-const pools = [pool("pool_sw", "pool_ne", K([-5600, -2000]), 700), pool("pool_nw", "pool_se", K([-3600, 5400]), 620), pool("pool_s", "pool_n", K([600, -5600]), 760)];
+const pools = [pool("pool_sw", "pool_ne", K([-5600, -2000]), 700), pool("pool_nw", "pool_se", K([-3600, 5400]), 620), { ...pool("pool_s", "pool_n", K([600, -5600]), 760), bank: 28 }];
 export const POOLS = [...pools, ...pools.map((p) => ({ ...p, id: p.partner, partner: p.id, at: mirror(p.at) }))];
 /** Mounds at the Slag Heaps and the Tailings (the same ground, other colours): [x, y, r, high], placed round the zone's middle. */
 const heaps = [[-400, 300, 340, 240], [300, 400, 290, 190], [-200, -450, 260, 150], [450, -150, 220, 140]].map(([dx, dy, r, h]) => [...plus(ZA.B, [dx * 1.3, dy * 1.3]), r, h]);
@@ -402,7 +433,16 @@ const forwardHalf = [
   { id: "fwd_east", where: K([5600, -5000]), why: "the East Haul Road's bend: Relay Mast and The Tailings both within 9,000" },
 ];
 const forwardFound = forwardHalf.map((f) => ({ ...f, team: 1, at: freeSpot(f.where, 420), uses: ["apc", "radio"] }));
-export const FORWARD = [...forwardFound, ...forwardFound.map((f) => ({ ...f, id: `${f.id}_n`, team: 2, where: mirror(f.where), at: mirror(f.at) }))];
+/** The third side's (Ashgate Post), then the fourth's turned half round: by its own gates and where its lanes meet the next. */
+const westHalf = [
+  { id: "fwd3_gate", where: [-17500, 9900], why: "where its front way meets the West Haul Road: the first stop out of the base, Cooling Towers 4,000 away" },
+  { id: "fwd3_south", where: [-20400, 700], why: "where its south way meets the West Haul Road: Cooling Towers and The Slag Heaps both within 9,000" },
+  { id: "fwd3_middle", where: [-7000, 5900], why: "on the middle link: The Slag Heaps 7,100 and Furnace Nine 9,000 away" },
+  { id: "fwd3_north", where: [-12300, 17600], why: "where its north way meets the West Haul Road on the way to Camp Rustgate, before the Rustgate Spur" },
+];
+const westFound = westHalf.map((f) => ({ ...f, team: 3, at: freeSpot(f.where, 420), uses: ["apc", "radio"] }));
+export const FORWARD = [...forwardFound, ...forwardFound.map((f) => ({ ...f, id: `${f.id}_n`, team: 2, where: mirror(f.where), at: mirror(f.at) })),
+  ...westFound, ...westFound.map((f) => ({ ...f, id: f.id.replace("fwd3", "fwd4"), team: 4, where: mirror(f.where), at: mirror(f.at) }))];
 /** A helicopter's place to set down: in each field zone, the flattest open 512 square clear of the set pieces and the pads; the halves turned
  *  half round. And a helipad on each base's plateau (BASES helipad). */
 function landingIn(z) {
@@ -502,6 +542,10 @@ function pooled(x, y, z) {
   for (const p of POOLS) {
     const d = Math.hypot(x - p.at[0], y - p.at[1]);
     if (d < p.r * 1.6) z = Math.min(z, lerp(poolLevel(p), z, smooth(p.r * 0.75, p.r * 1.55, d)));
+    if (p.bank && d < p.r * 1.4 + 1200) { // on a slope: where the ground falls away a bank holds the liquid, its crest `bank` over it, and runs out at 18 degrees
+      const floor = poolLevel(p), crest = floor + p.fill + p.bank, out = d - p.r * 1.4;
+      z = Math.max(z, out <= 0 ? lerp(floor, crest, smooth(p.r * 0.75, p.r * 1.2, d)) : crest - 0.32 * (out < 200 ? (out * out) / 400 : out - 100));
+    }
   }
   return z;
 }
@@ -509,6 +553,7 @@ function pooled(x, y, z) {
 const roadZ = new Map();
 function roadPoint(q, i) {
   const k = `${q.id}:${i}`;
+  if (!roadZ.has(k) && q.join && i === q.at.length - 1) { const [id, s, t] = q.join, on = road(id); roadZ.set(k, lerp(roadPoint(on, s), roadPoint(on, s + 1), t)); }
   if (!roadZ.has(k)) { const [x, y, z] = q.at[i]; roadZ.set(k, z ?? Math.round(pooled(x, y, natural(x, y)) / 32) * 32); }
   return roadZ.get(k);
 }
@@ -547,7 +592,7 @@ export function detailAt(x, y) {
     const d = rectFar(b.rect, x, y), inside = d > 0 ? 1e9 : Math.min(x - b.rect[0], b.rect[2] - x, y - b.rect[1], b.rect[3] - y);
     if (d > 0 ? d < 520 : inside < 320) return 256;
   }
-  for (const q of ROADS) if (q.kind === "ramp" && toLine(q.at, x, y).d < q.half + 760) return 256;
+  for (const q of ROADS) if (q.kind === "ramp" && toLine(q.at, x, y).d < q.half + (q.fine ?? 760)) return 256;
   for (const p of POOLS) if (Math.hypot(x - p.at[0], y - p.at[1]) < p.r * 1.8) return 256;
   for (const [cx, cy, r] of CRATERS) if (Math.hypot(x - cx, y - cy) < r * 1.7) return 512;
   for (const [mx, my, r] of MOUNDS) if (Math.hypot(x - mx, y - my) < r * 1.3) return 256;

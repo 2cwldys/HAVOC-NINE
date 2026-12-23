@@ -181,7 +181,7 @@ finish()
 		unregister_forward(FM_StartFrame, g_fw_frame, 0);
 		g_fw_frame = 0;
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
 		{
@@ -367,7 +367,7 @@ public fw_frame()
 	real = now;
 	was_alive = living;
 	was_ents = ents;
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
 		{
@@ -388,7 +388,7 @@ public task_second()
 		case TT_SEATS:
 		{
 			new seated = 0;
-			for (new s = 1; s <= ST_SIDES; s++)
+			for (new s = 1; s <= St_Sides(); s++)
 			{
 				if (g_ump[s] && !is_user_connected(g_ump[s]) && waited < 10)
 				{
@@ -443,7 +443,7 @@ public task_second()
 			}
 			else if (phase == ST_PHASE_VOTE || phase == ST_PHASE_COUNTDOWN)
 			{
-				for (new s = 1; s <= ST_SIDES; s++)
+				for (new s = 1; s <= St_Sides(); s++)
 				{
 					if (!st_ai_commander(s))
 					{
@@ -495,7 +495,7 @@ public task_second()
 			}
 		}
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (g_ump[s] && is_user_connected(g_ump[s]))
 		{
@@ -516,7 +516,7 @@ bots_on(side)
 
 match_reset()
 {
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		g_built[s] = g_lost[s] = g_vbuilt[s] = g_vlost[s] = g_zones_most[s] = g_kills[s] = 0;
 		g_drv[s] = g_gun[s] = g_seatk[s] = g_marks[s] = 0;
@@ -585,7 +585,7 @@ say_classes()
 			}
 		}
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		say_all("classes side %d: Assault %d Engineer %d Marksman %d Heavy %d Breacher %d Medic %d Officer %d Recon %d Mech %d none %d", s, n[s][1],
 			n[s][2], n[s][3], n[s][4], n[s][5], n[s][6], n[s][7], n[s][8], n[s][9], n[s][0]);
@@ -648,7 +648,7 @@ zones_of(side)
 play_count()
 {
 	new list[64];
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new n = st_vehicle_list(s, list, sizeof list);
 		for (new i = 0; i < n; i++)
@@ -778,7 +778,7 @@ play_count()
 			g_bhp[b] = hp;
 		}
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new h = st_vehicle_of(st_truck_ent(s)), ent, type, vs, bool:alive, crew, Float:hp, Float:most;
 		if (h && st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && most > 0.0)
@@ -875,7 +875,7 @@ play_second(Float:now)
 {
 	play_count();
 	new secs = st_play_seconds(), sig = 0;
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		g_zones_most[s] = max(g_zones_most[s], zones_of(s));
 		sig = sig * 31 + zones_of(s) * 7 + st_building_count(s) * 101 + st_ai_state(s, 4) * 1009 + g_vbuilt[s];
@@ -927,7 +927,7 @@ public st_match_won(winner, reasons)
 	new secs = g_secs;
 	say_all("SUMMARY match %d: winner %d (reasons %d) after %d:%02d, stalls %d, frame %.1f ms mean, %.0f worst, %d over 50 ms", g_done, winner, reasons,
 		secs / 60, secs % 60, g_stalls, g_frames ? g_fsum / float(g_frames) : 0.0, g_fmax, g_slow);
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		say_all("SUMMARY side %d: placed %d, researched %d, squads %d, vehicles ordered %d built %d lost %d, zones at the most %d now %d, buildings standing %d, kills %d, operations %d won %d failed %d, no place or target %d",
 			s, st_ai_state(s, 0), st_ai_state(s, 1), st_ai_state(s, 2), st_ai_state(s, 3), g_vbuilt[s], g_vlost[s], g_zones_most[s], zones_of(s),
@@ -1083,7 +1083,7 @@ public st_pool_changed(side, pool, delta)
 
 public client_disconnected(id)
 {
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (g_ump[s] == id)
 		{

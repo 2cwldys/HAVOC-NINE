@@ -344,8 +344,7 @@ library_path(path[], len)
 
 library_load()
 {
-	g_lib_n[1] = 0;
-	g_lib_n[2] = 0;
+	arrayset(g_lib_n, 0, sizeof g_lib_n);
 	new path[128];
 	library_path(path, charsmax(path));
 	new f = fopen(path, "rt");
@@ -363,7 +362,7 @@ library_load()
 		}
 		if (line[0] == '[')
 		{
-			side = equali(line, "[msr]") ? 1 : (equali(line, "[ins]") ? 2 : 0);
+			side = equali(line, "[msr]") ? 1 : (equali(line, "[ins]") ? 2 : (equali(line, "[side3]") ? 3 : (equali(line, "[side4]") ? 4 : 0)));
 			continue;
 		}
 		if (side < 1 || g_lib_n[side] >= SF_LIB)
@@ -405,9 +404,14 @@ library_save()
 	}
 	fputs(f, "; STRATEGY's design libraries (st_factory.amxx; docs\STRATEGY.txt 8.9.8): the designs each side's commanders saved.^n");
 	fputs(f, "; ^"name^" ^"chassis engine front side rear weapon1 weapon2 weapon3 defence armour^" ^"look's model^" (include\st_factory.inc's numbers).^n");
+	static const section[][] = { "", "msr", "ins", "side3", "side4" };
 	for (new side = 1; side <= ST_SIDES; side++)
 	{
-		fprintf(f, "^n[%s]^n", side == 1 ? "msr" : "ins");
+		if (side > 2 && !g_lib_n[side])
+		{
+			continue;   // sides 3 and 4 have a section once they saved a design (kept through a match without them)
+		}
+		fprintf(f, "^n[%s]^n", section[side]);
 		for (new i = 0; i < g_lib_n[side]; i++)
 		{
 			new text[64];
@@ -678,7 +682,7 @@ player_tier()
 	new players = 0;
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (is_user_connected(p) && (st_side(p) == 1 || st_side(p) == 2))
+		if (is_user_connected(p) && St_IsSide(st_side(p)))
 		{
 			players++;
 		}
@@ -937,7 +941,7 @@ fac_reason(why, out[], len)
 /// 1 when a player who is not the commander may order for himself now (st_factory_who 0).
 bool:open_buy_allowed(id)
 {
-	return get_pcvar_num(g_cv_who) == 0 && (st_side(id) == 1 || st_side(id) == 2);
+	return get_pcvar_num(g_cv_who) == 0 && St_IsSide(st_side(id));
 }
 
 /// How far a player stands from the walls of a finished building of his side of one kind (the nearest): -1 when the side has none.
@@ -2031,7 +2035,7 @@ depot_tick()
 	new Float:share = g_cv_rearm ? get_pcvar_float(g_cv_rearm) / 100.0 : 0.1;
 	if (share > 0.0)
 	{
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			new list[ST_VEH_MAX];
 			new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2049,7 +2053,7 @@ depot_tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new list[ST_VEH_MAX];
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2071,7 +2075,7 @@ depot_tick()
 			}
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new depots[16];
 		new nd = side_buildings(side, ST_BLD_DEPOT, depots, sizeof depots);
@@ -3788,7 +3792,7 @@ public nat_design_quote(plugin, params)
 	set_param_byref(3, 0);
 	set_param_byref(4, 0);
 	set_param_byref(5, -1);
-	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id) || (st_side(id) != 1 && st_side(id) != 2))
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id) || !St_IsSide(st_side(id)))
 	{
 		return ST_DCHK_CHASSIS;
 	}
@@ -3839,7 +3843,7 @@ public cmd_status(id, level, cid)
 				g_bv_refit_end[b] > 0.0 ? " (refitting)" : "");
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		console_print(id, "  library %d: %d saved", side, g_lib_n[side]);
 	}

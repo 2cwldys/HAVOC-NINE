@@ -48,6 +48,8 @@ struct Style
 	Col good = {120, 214, 140};   // good news: its title
 	Col side1 = {90, 150, 235};   // MSR (h9_strategy_calc.h MSR)
 	Col side2 = {226, 92, 72};    // INS
+	Col side3 = {240, 216, 36};   // sides 3 and 4 (h9_strategy_calc.h SIDE3_MAP, SIDE4_MAP)
+	Col side4 = {112, 200, 58};
 	Col badge = {138, 66, 196};   // the count badge, the NOTICES button while open: the player's colour
 	int slabA = 222;              // the slab's alpha
 	int frameA = 150, frameHotA = 200; // the frame: info, warning and alert
@@ -61,11 +63,11 @@ struct Style
 	bool boldTitles = true;       // the title drawn twice, a pixel apart
 	bool upperTitles = true;
 
-	Col SideCol(int side) const { return side == 1 ? side1 : (side == 2 ? side2 : lit); }
+	Col SideCol(int side) const { return side == 1 ? side1 : (side == 2 ? side2 : (side == 3 ? side3 : (side == 4 ? side4 : lit))); }
 	// The accent (the rail, the icon): the side's colour; a note about no side takes its priority's.
 	Col Accent(const Note& n) const
 	{
-		if (n.side == 1 || n.side == 2)
+		if (n.side >= 1 && n.side <= 4)
 			return SideCol(n.side);
 		return n.Level() >= LEVEL_ALERT ? alert : (n.Level() == LEVEL_WARN ? warn : ((n.flags & F_GOOD) ? good : lit));
 	}
@@ -532,7 +534,7 @@ struct Painter
 	int StatusPanel(const Status& s, int x, int y, int w, float now)
 	{
 		(void)now;
-		const Col us = st.SideCol(s.side), them = st.SideCol(3 - s.side);
+		const Col us = st.SideCol(s.side), them = s.side <= 2 ? st.SideCol(3 - s.side) : st.alert; // of three or four: whichever leads
 		struct RowT
 		{
 			int kind; // 0 text pair, 1 cells, 2 alert line

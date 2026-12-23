@@ -52,6 +52,7 @@
 #include "ms/scancard.h" // H9 adventure: MSScanCard_Init, the Scanner Eye's brackets and card
 #include "ms/smartlock.h" // H9 adventure: MSSmartLock_Init, the Smart Link's lock brackets
 #include "h9_implantfx.h" // H9 adventure: H9ImplantFx_Init, the Sandevistan's look and sound
+#include "h9_teampaint_view.h" // H9 Strategy: H9TeamPaint_Init, H9TeamPaint_VidInit
 #include "h9_medpack_fx.h" // H9 Strategy: H9Medpack_VidInit, the medpack's heal effects
 #include "h9_rage.h" // H9: H9Rage_Init, Spice's red rage haze (Apollo RP)
 #include "ms/objpanel.h" // H9 adventure: MSObjPanel_Init, the objective panel and the key list
@@ -543,6 +544,7 @@ void CHud::Init()
 	H9FullMap_Init(); // H9 Strategy: the full-screen map, N, h9_st_map (h9_fullmap.cpp)
 	H9VehDes_Init(); // H9 Strategy: the vehicle designer's window (h9_vehdes.cpp); over the Strategy window
 	H9TeamSel_Init(); // H9: the team select window for the side menu on a Strategy map (h9_teamsel.cpp); over the Strategy window
+	H9TeamPaint_Init(); // H9 Strategy: vehicles and buildings in their team's colour (h9_teampaint.cpp)
 	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)
 	MSAbilityHud_Init(); // H9 adventure: the ability meters, MSAbil, the userinfo key _msabil and cl_ms_abilitybinds (ms/abilityhud.cpp)
@@ -616,6 +618,7 @@ void CHud::VidInit()
 	H9BodyLook_Clear();
 	extern void H9Gore_VidInit(); // h9_gore.cpp
 	H9Gore_VidInit();
+	H9TeamPaint_VidInit(); // H9 Strategy: the painted textures go with the map
 	H9CmdUi_Reset(); // H9 Strategy UI v2: the glyph atlases are baked again for the new level (their textures went with the last)
 	extern void H9Ragdoll_VidInit(); // h9_ragdoll.cpp
 	H9Ragdoll_VidInit();

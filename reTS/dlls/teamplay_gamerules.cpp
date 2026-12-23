@@ -100,6 +100,35 @@ CHalfLifeTeamplay::CHalfLifeTeamplay()
 	RecountTeams();
 }
 
+// H9: mp_teamlist is read once, when the world spawns. A match that only learns later how many sides
+// it has (st_sides 3 or 4, known after the plugins have loaded) hands the list in again here: what
+// the ctor does with it, then the names to everybody. The first names stay as they were, so the men
+// already on those teams keep them.
+void CHalfLifeTeamplay::ReloadTeamList(const char* pList)
+{
+	TSGameRules->SetTeamList(pList);
+
+	m_szTeamList[0] = 0;
+	for (int i = 0; i < TS_MAX_TEAMS; i++)
+	{
+		const char* nm = TSGameRules->GetIndexedTeamName(i);
+		if (nm && nm[0])
+		{
+			strcat(m_szTeamList, nm);
+			strcat(m_szTeamList, ";");
+		}
+	}
+	m_teamLimit = true;
+	RecountTeams(true);
+
+	MESSAGE_BEGIN(MSG_ALL, gmsgTeamNames);
+	const int wireTeams = num_teams > TS_WIRE_TEAMS ? TS_WIRE_TEAMS : num_teams; // a fifth name would overrun the client
+	WRITE_BYTE(wireTeams);
+	for (int i = 0; i < wireTeams; i++)
+		WRITE_STRING(team_names[i]);
+	MESSAGE_END();
+}
+
 #include "voice_gamemgr.h"
 extern CVoiceGameMgr g_VoiceGameMgr;
 

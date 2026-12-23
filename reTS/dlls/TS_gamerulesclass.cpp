@@ -1209,7 +1209,11 @@ void CTSGameRules::InitTeams()
 		m_teamScore[i] = 0;                                    // +0x24 (and +0x20, no reTS member)
 		m_teamCash[i] = (int)initial_cash.value;              // +0x1c
 		if (i >= TS_DEF_TEAMS)
-			continue; // named by mp_teamlist only
+		{
+			strcpy(m_teamSpot[i], "info_player_deathmatch"); // named by mp_teamlist only
+			strcpy(m_teamSpotFallback[i], "info_player_deathmatch");
+			continue;
+		}
 		snprintf(m_teamNames[i], sizeof(m_teamNames[i]), "Team%i", i + 1);
 		snprintf(m_teamSpot[i], sizeof(m_teamSpot[i]), "info_player_team%i", i + 1);
 		strcpy(m_teamSpotFallback[i], "info_player_deathmatch");

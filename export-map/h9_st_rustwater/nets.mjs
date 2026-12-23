@@ -10,7 +10,7 @@
 //                                       on a Strategy map the roaming mutants spawn only at these.
 //     out/h9_st_rustwater.rcw           RCBot's waypoints, 4,096 at most: along every way's middle (every WAY_STEP), the channel's bed,
 //                                       a lattice in every zone and on every plateau, each set piece's, forward spot's and landing place's
-//                                       side, joined where a player walks and the bot sees; what both sides' spawns reach is kept.
+//                                       side, joined where a player walks and the bot sees; what every side's spawns reach is kept.
 //   deploy: the net to H9XASH/ts/addons/msscript/mutants/h9_st_rustwater.txt, the waypoints to H9XASH/rcbot/waypoints/ts and
 //   H9XASH/ts/addons/rcbot/waypoints/ts.
 // A body stands where the ground is no steeper than STEEP, outside the toxic pools, the channel's walls, the set pieces' footprints and the
@@ -119,7 +119,7 @@ for (const [x, y] of probes) {
 const reachFrom = (list, start) => { const seen = new Set([start]), todo = [start]; while (todo.length) for (const q of list[todo.pop()].links) if (!seen.has(q)) { seen.add(q); todo.push(q); } return seen; };
 const nearest = (list, [x, y]) => list.reduce((best, p, k) => { const d = Math.hypot(p.at[0] - x, p.at[1] - y); return d < best.d ? { k, d } : best; }, { k: -1, d: 1e9 }).k;
 const netKeep = reachFrom(net, nearest(net, P.BASES[0].hq));
-if (!netKeep.has(nearest(net, P.BASES[1].hq))) throw new Error("the net does not join the two bases");
+for (const b of P.BASES) if (!netKeep.has(nearest(net, b.hq))) throw new Error(`the net does not join base ${b.team} to base 1`);
 // the mutants' places: hidden ground, apart, out of the base zones
 const hidden = (x, y) => inBed(x, y) || P.CRATERS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r * 0.9) || P.NESTS.some((q) => Math.hypot(x - q.at[0], y - q.at[1]) < 2200) || P.POOLS.some((q) => Math.hypot(x - q.at[0], y - q.at[1]) < q.r + 1200);
 const spots = [];
@@ -213,7 +213,7 @@ for (const f of P.FORWARD) {
 }
 console.log(`waypoints: ${chained} laid to join the forward spots`);
 const botKeep = reachFrom(wp, nearest(wp, P.BASES[0].yard));
-if (!botKeep.has(nearest(wp, P.BASES[1].yard))) throw new Error("the waypoints do not join the two sides' spawns");
+for (const b of P.BASES) if (!botKeep.has(nearest(wp, b.yard))) throw new Error(`the waypoints do not join side ${b.team}'s spawns to side 1's`);
 const keep = [...botKeep].sort((a, b) => a - b), index = new Map(keep.map((k, n) => [k, n]));
 if (keep.length > BOT_MOST) throw new Error(`${keep.length} waypoints: RCBot holds 4,096`);
 const waypoints = keep.map((k) => ({ flags: 0, origin: wp[k].at, paths: wp[k].links.filter((q) => index.has(q)).map((q) => index.get(q)) }));
@@ -231,7 +231,7 @@ const bytes = writeRcw(waypoints, NAME);
 if (K.maps.readRcw(bytes).waypoints.length !== waypoints.length) throw new Error("the .rcw does not read back");
 const rcw = join(OUT, `${NAME}.rcw`);
 writeFileSync(rcw, bytes);
-console.log(`waypoints: ${waypoints.length} of RCBot's 4,096, ${waypoints.reduce((s, w) => s + w.paths.length, 0) / 2} paths, ${wp.length - keep.length} cut off and left out; both sides' spawns joined -> ${rcw}`);
+console.log(`waypoints: ${waypoints.length} of RCBot's 4,096, ${waypoints.reduce((s, w) => s + w.paths.length, 0) / 2} paths, ${wp.length - keep.length} cut off and left out; every side's spawns joined -> ${rcw}`);
 
 if (process.argv.includes("deploy")) {
   const net1 = join(REPO, "H9XASH", "ts", "addons", "msscript", "mutants");

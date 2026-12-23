@@ -193,6 +193,7 @@ target_sources(client PRIVATE
 	h9_sthud.cpp
 	h9_respawn.cpp
 	h9_teamsel.cpp
+	h9_teampaint.cpp
 	h9_fullmap.cpp
 	h9_vehdes.cpp
 	h9_stnote.cpp
@@ -386,6 +387,9 @@ target_sources(client PRIVATE
 	h9_cmdhud_v2.h
 	h9_marker_v2.h
 	h9_teamsel.h
+	h9_teampaint.h
+	h9_teampaint_marks.h
+	h9_teampaint_view.h
 	h9_teamsel_v2.h
 	h9_teamsel_pics.h
 	h9_fullmap.h
@@ -684,6 +688,10 @@ set_target_properties(render_radar_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_stplates EXCLUDE_FROM_ALL tests/render_stplates.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stplates_v2.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_stplates PRIVATE . ../dlls)
 set_target_properties(render_stplates PROPERTIES CXX_STANDARD 17)
+# Vehicles and buildings in any team's colour (h9_teampaint.h), on the models on disk: render_teampaint <models/h9/strategy folder> <gfx/vgui/h9_sides folder> <out folder>
+add_executable(render_teampaint EXCLUDE_FROM_ALL tests/render_teampaint.cpp h9_teampaint.h h9_teampaint_marks.h h9_mdlpic.h h9_teamsel_pics.h)
+target_include_directories(render_teampaint PRIVATE . ../dlls)
+set_target_properties(render_teampaint PROPERTIES CXX_STANDARD 17)
 # Strategy's in-fight clusters and weapon bar (h9_sthud_v2.h): render_sthud_v2 <fonts folder> <out folder> [backdrop.ppm] [W H]
 add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_sthud_v2 PRIVATE . ../dlls)

@@ -435,7 +435,7 @@ void DrawLeftAndCentre(const Metrics& m, float now, cmdui::Ui* ui)
 	if (ui)
 	{
 		V2 v(*ui, m);
-		v.LiveLines(s_live, now, ScreenWidth / 2.0f, ScreenHeight / 2.0f + ScreenHeight * 8 / 100.0f);
+		v.LiveLines(s_live, now, ScreenWidth / 2.0f, ScreenHeight / 2.0f + ScreenHeight * 8 / 100.0f, H9StHud_ObjectiveShown() ? 1 << LIVE_ZONE : 0); // the zone's stands with the zones
 		return;
 	}
 	p.LiveLines(s_live, now, ScreenWidth / 2, ScreenHeight / 2 + ScreenHeight * 7 / 100);
@@ -695,7 +695,8 @@ void H9StNote_Kill(const char* killer, int killerTeam, const char* victim, int v
 	if (!KillFeedOwned())
 		return;
 	const float life = CVAR_GET_FLOAT("hud_deathnotice_time");
-	s_kills.Add(killer, killerTeam == 1 || killerTeam == 2 ? killerTeam : 0, victim, victimTeam == 1 || victimTeam == 2 ? victimTeam : 0, weapon, flags,
+	const int sides = H9Strategy_Model().sides; // 2 until the server says more: a spectator's team 3 is no side then
+	s_kills.Add(killer, killerTeam >= 1 && killerTeam <= sides ? killerTeam : 0, victim, victimTeam >= 1 && victimTeam <= sides ? victimTeam : 0, weapon, flags,
 		Now(), life > 0.0f ? life : KILL_LIFE);
 }
 
@@ -843,6 +844,11 @@ const h9note::Status& H9StNote_Status()
 const h9note::Live* H9StNote_Live(int slot)
 {
 	return slot >= 0 && slot < LIVE_SLOTS && s_live[slot].used && s_live[slot].until > Now() ? &s_live[slot] : nullptr;
+}
+
+const h9note::Live* H9StNote_LiveShown(int slot)
+{
+	return slot >= 0 && slot < LIVE_SLOTS && s_live[slot].Shown(Now()) ? &s_live[slot] : nullptr;
 }
 
 void H9StNote_Init()

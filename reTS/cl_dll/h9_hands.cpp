@@ -106,6 +106,28 @@ int H9Render_MakeUiTexture(const char* name, int width, int height, const void* 
 	return s_api != nullptr && s_api->GL_CreateTexture != nullptr ? s_api->GL_CreateTexture(name, width, height, rgba, TF_HAS_ALPHA | TF_CLAMP | TF_NOMIPMAP) : 0;
 }
 
+// for the team paint (h9_teampaint.cpp): a model's texture, and whether a number is still the texture of that name
+int H9Render_MakeSkinTexture(const char* name, int width, int height, const void* rgba, bool holes, bool mipmaps)
+{
+	return s_api != nullptr && s_api->GL_CreateTexture != nullptr ? s_api->GL_CreateTexture(name, width, height, rgba, (holes ? TF_HAS_ALPHA : 0) | (mipmaps ? 0 : TF_NOMIPMAP)) : 0;
+}
+
+bool H9Render_IsStill(int texture, const char* name)
+{
+	if (texture <= 0 || s_api == nullptr)
+		return false;
+	if (s_api->GL_TextureName == nullptr)
+		return true;
+	const char* now = s_api->GL_TextureName(texture);
+	return now != nullptr && strcmp(now, name) == 0;
+}
+
+void H9Render_FreeIfStill(int texture, const char* name)
+{
+	if (s_api != nullptr && s_api->GL_FreeTexture != nullptr && s_api->GL_TextureName != nullptr && H9Render_IsStill(texture, name))
+		s_api->GL_FreeTexture(texture);
+}
+
 bool H9Render_Ready()
 {
 	return s_api != nullptr && s_api->GL_CreateTexture != nullptr && s_api->GL_Bind != nullptr;

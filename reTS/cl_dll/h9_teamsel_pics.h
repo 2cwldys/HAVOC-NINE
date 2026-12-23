@@ -119,6 +119,20 @@ public:
 			}
 		return false;
 	}
+	// An emblem's texture at this size, made at once; 0 when there is none (the scoreboard's heads).
+	int EmblemTexture(cmdui::Ui& ui, const char* emblem, int size)
+	{
+		if (!Find(KEY_EMBLEM, emblem, "", 0, (float)size, (float)size))
+			return 0;
+		for (Pic& p : m_pic)
+			if (p.kind == KEY_EMBLEM && p.w == size && p.h == size && p.file == emblem)
+			{
+				if (!p.done)
+					Make(ui, p);
+				return p.tex;
+			}
+		return 0;
+	}
 	// What the server did not say of a side, by its tag (sides.txt: tag, model, emblem a line).
 	void ByTag(const char* tag, char* model, size_t modelCap, char* emblem, size_t emblemCap)
 	{

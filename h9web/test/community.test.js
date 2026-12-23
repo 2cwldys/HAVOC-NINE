@@ -1095,6 +1095,7 @@ describe("Create Game servers, the default picture, browser-made copies, the boa
     const now = (await request(t.base, "GET", "/api/presence/now")).json;
     assert.ok(now.elsewhere.some((w) => w.username === "Morpheus"));
     assert.ok(!JSON.stringify(now.servers).includes("27031"));
+    assert.equal(now.guests, 0, "nor a guest there, nor their number");
     const card = (await request(t.base, "GET", "/api/presence/account/Morpheus")).json;
     assert.equal(card.state, "game");
     assert.ok(!JSON.stringify(card).includes("127.0.0.1"), "no address on the card");

@@ -78,6 +78,7 @@ native st_medpack_charges(id, &max = 0);
 
 #define SM_SLOTS        129     // player slots (H9 runs 128-player servers)
 #define SM_ROWS         12      // rows of a page or a context menu, Back or Close included
+#define SM_ZONE_MORE    100     // + n: the Map tab's further pages of zones (pages 1 up are one zone's marks)
 #define SM_LABEL        28
 #define SM_NOTE         34
 #define SM_VERB         16
@@ -308,7 +309,7 @@ public plugin_precache()
 /// The sides' names: tsm_team1_name_h9 / tsm_team2_name_h9 (a mapconfig may change them), else tsm_team1_name / tsm_team2_name.
 public names_read()
 {
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		st_side_name(s, g_side_name[s], charsmax(g_side_name[]));
 	}
@@ -1054,6 +1055,13 @@ add_row(plugin, flags, const label[], const note[], const tip[], const action[],
 {
 	if (g_bn >= SM_ROWS || (g_bn == SM_ROWS - 1 && plugin != g_self))
 	{
+		// a page is rebuilt every second: the same row is said once
+		static said[SM_LABEL];
+		if (!equal(said, label))
+		{
+			copy(said, charsmax(said), label);
+			log_amx("[STRATEGY] st_menu: no room for the row ^"%s^" (%d rows are the most, Back or Close included): it is not shown.", label, SM_ROWS);
+		}
 		return;
 	}
 	g_bflags[g_bn] = flags & 127;
@@ -1378,6 +1386,11 @@ own_action(id, const action[], ent)
 		zone_mark(id, str_to_num(action[4]));
 		return;
 	}
+	if (equal(action, "zmore"))
+	{
+		g_page[id] = g_page[id] > SM_ZONE_MORE ? g_page[id] + 1 : SM_ZONE_MORE + 1;
+		return;
+	}
 	if (equal(action, "zi", 2))
 	{
 		new z = str_to_num(action[2]);
@@ -1443,8 +1456,17 @@ map_rows(id, page)
 	}
 	new note[SM_NOTE], label[SM_LABEL], action[8], tip[SM_TIP];
 	formatex(note, charsmax(note), "%d of %d held", held, zones);
+	// more zones than a page holds: the first ones and "More zones", the rest on a second page
+	new from = 1, to = zones;
+	if (zones > SM_ROWS - 2)
+	{
+		// the heading, this many zones, "More zones" and Back or Close
+		new each = SM_ROWS - 3;
+		from = 1 + each * (page > SM_ZONE_MORE ? page - SM_ZONE_MORE : 0);
+		to = min(from + each - 1, zones);
+	}
 	add_row(g_self, STM_HEAD, "Zones", note, "", "", -1);
-	for (new z = 1; z <= zones && g_bn < SM_ROWS - 1; z++)
+	for (new z = from; z <= to && g_bn < SM_ROWS - 1; z++)
 	{
 		new name[32], Float:org[3], Float:radius, Float:height, base, start;
 		new letter = st_zone_info(z, name, charsmax(name), org, radius, height, base, start);
@@ -1465,7 +1487,7 @@ map_rows(id, page)
 		}
 		else if (owner)
 		{
-			copy(note, charsmax(note), g_side_name[clamp(owner, 0, 2)]);
+			copy(note, charsmax(note), g_side_name[clamp(owner, 0, St_Sides())]);
 		}
 		else
 		{
@@ -1482,6 +1504,10 @@ map_rows(id, page)
 		}
 		add_row(g_self, STM_ON | (cmdr ? STM_MORE : 0) | (owner == side ? STM_SEL : 0) | ((taker && taker != side && owner == side) ? STM_RED : 0),
 			label, note, tip, action, progress);
+	}
+	if (to < zones)
+	{
+		add_row(g_self, STM_ON | STM_MORE, "More zones", "", "The rest of the map's zones.", "zmore", -1);
 	}
 }
 
@@ -2441,11 +2467,16 @@ bool:withheld_kind(kind)
 	return kind == ST_CTX_VEHICLE || kind == ST_CTX_TRUCK || kind == ST_CTX_ZONE;
 }
 
-/// Whether this is a finished MG Tower with a man at its gun (mp.dll's h9_tower_man): a tap of E takes the gun, a hold is the menu's, or the
+/// Whether this is a finished MG Tower or Anti-Tank Gun with a man at its gun (mp.dll's h9_tower_man): a tap of E takes the gun, a hold is the menu's, or the
 /// repair's while the tower is damaged (st_build's mark in its pev fuser3).
 bool:tower_gun(ent)
 {
-	if (!pev_valid(ent) || pev(ent, pev_iuser1) != ST_KIND_TOWER || pev(ent, pev_iuser2) != ST_BSTATE_DONE || !get_cvar_num("st_tower_man"))
+	if (!pev_valid(ent) || pev(ent, pev_iuser2) != ST_BSTATE_DONE)
+	{
+		return false;
+	}
+	new kind = pev(ent, pev_iuser1);
+	if (!(kind == ST_KIND_TOWER && get_cvar_num("st_tower_man")) && !(kind == ST_KIND_ATGUN && cvar_exists("st_atgun_man") && get_cvar_num("st_atgun_man") >= 2))
 	{
 		return false;
 	}
@@ -2965,7 +2996,7 @@ default_title(id, kind, ent)
 		{
 			new type = pev(ent, pev_iuser1);
 			copy(g_title, charsmax(g_title), g_type_name[(type >= 1 && type < sizeof g_type_name) ? type : 0]);
-			formatex(g_sub, charsmax(g_sub), "%s  %d/%d", g_side_name[clamp(pev(ent, pev_team), 0, 2)], floatround(entity_health(ent)),
+			formatex(g_sub, charsmax(g_sub), "%s  %d/%d", g_side_name[clamp(pev(ent, pev_team), 0, St_Sides())], floatround(entity_health(ent)),
 				floatround(entity_max_health(ent)));
 		}
 		case ST_CTX_NODE:
@@ -2984,11 +3015,11 @@ default_title(id, kind, ent)
 			new owner = st_zone_owner(g_ctx_place[id]), taker = st_zone_taker(g_ctx_place[id]);
 			if (taker)
 			{
-				formatex(g_sub, charsmax(g_sub), "%s taking it  %d%%", g_side_name[clamp(taker, 0, 2)], st_zone_progress(g_ctx_place[id]));
+				formatex(g_sub, charsmax(g_sub), "%s taking it  %d%%", g_side_name[clamp(taker, 0, St_Sides())], st_zone_progress(g_ctx_place[id]));
 			}
 			else
 			{
-				formatex(g_sub, charsmax(g_sub), "held by %s", owner ? g_side_name[clamp(owner, 0, 2)] : "nobody");
+				formatex(g_sub, charsmax(g_sub), "held by %s", owner ? g_side_name[clamp(owner, 0, St_Sides())] : "nobody");
 			}
 		}
 		default:

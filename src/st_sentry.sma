@@ -38,6 +38,7 @@
 #include <st_vff>
 #include <st_menu>
 #include <st_side>
+#include <st_smoke>
 
 #define PLUGIN  "ST Sentry"
 #define VERSION "0.1"
@@ -109,9 +110,9 @@ public plugin_natives()
 
 public native_filter(const name[], index, trap)
 {
-	if (!trap || equal(name, "st_menu_", 8))
+	if (!trap || equal(name, "st_menu_", 8) || equal(name, "st_vehicle_", 11))
 	{
-		return PLUGIN_HANDLED;
+		return PLUGIN_HANDLED;   // st_vehicles missing: no vehicle's smoke
 	}
 	if (equal(name, "st_", 3))
 	{
@@ -408,7 +409,7 @@ place(id, side, const Float:org[3], Float:yaw, cost)
 	set_pev(ent, pev_team, side);
 	set_pev(ent, pev_iuser1, ST_KIND_SENTRY);
 	set_pev(ent, pev_iuser2, ST_BSTATE_DONE);
-	engfunc(EngFunc_SetModel, ent, side == 1 ? SN_MDL_1 : SN_MDL_2);
+	engfunc(EngFunc_SetModel, ent, (side == 1 || side == 3) ? SN_MDL_1 : SN_MDL_2);
 	new Float:body[3];
 	body[1] = yaw;
 	set_pev(ent, pev_angles, body);
@@ -510,11 +511,11 @@ aim_point(id, Float:at[3])
 side_of(id)
 {
 	new s = st_side(id);
-	if (s != 1 && s != 2)
+	if (!St_IsSide(s))
 	{
 		s = tsm_side_of(id);
 	}
-	return (s == 1 || s == 2) ? s : 0;
+	return St_IsSide(s) ? s : 0;
 }
 
 /// A cloaked Recon (ts_matchmode hides him: EF_NODRAW, or rendered nearly see-through): the turret never sees him.
@@ -556,6 +557,10 @@ bool:can_shoot(t, id, const Float:muzzle[3])
 	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
 	{
 		return false;
+	}
+	if (St_SmokeHides(muzzle, at))
+	{
+		return false;   // in or behind a vehicle's smoke
 	}
 	engfunc(EngFunc_TraceLine, muzzle, at, 0, g_ent[t], 0);
 	new Float:frac;

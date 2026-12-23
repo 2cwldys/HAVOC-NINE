@@ -15,6 +15,7 @@ void H9StNote_Init();
 namespace h9note { struct Status; struct Live; struct Sides; }
 const h9note::Status& H9StNote_Status();
 const h9note::Live* H9StNote_Live(int slot);
+const h9note::Live* H9StNote_LiveShown(int slot); // the same with the moment it fades in
 // Both sides, for the team select window (h9note::Sides::have false until the server has said).
 const h9note::Sides& H9StNote_Sides();
 

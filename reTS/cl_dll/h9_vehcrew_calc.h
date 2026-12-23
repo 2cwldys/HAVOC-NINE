@@ -69,6 +69,7 @@ inline const Place* Places(int& n)
 	static const Place p[] = {
 #if H9_HATCH_MODELS
 		{"st_tower", 0, "turret", STAND, {-16, 0, 39.2f}, {-15.5f, 0, 0}, 0, HOLD_GRIPS, "gun", {-4, 3.2f, 1.4f}, {-4, -3.2f, 1.4f}, {0, 0, 1}, kFar, 12, 0.1f}, // the MG Tower's
+		{"st_atgun", 0, "turret", SIT, {-23.5f, 21, 17.6f}, {-3.5f, 21, 0}, 0, HOLD_GRIPS, "gun", {-9.5f, 24.4f, -3.5f}, {-9.5f, 17.6f, -3.5f}, {0, 0, 1}, kFar, 8, 0.1f, {5.5f, -4.5f}, 0.24f}, // the Anti-Tank Gun's
 		{"st_truck", 1, "turret", STAND, {-11.5f, 0, 2}, {-11, 0, -37}, 0, HOLD_GRIPS, "gun", {1.6f, 3.2f, 0.2f}, {1.6f, -3.2f, 0.2f}, {0, 0, 1}, kFar, 12, 0.1f},
 		{"st_apc", 1, "turret", STAND, {-12.4f, 0, 11}, {-12, 0, -28}, 0, HOLD_GRIPS, "gun", {-1.4f, 3.2f, 0.2f}, {-1.4f, -3.2f, 0.2f}, {0, 0, 1}, kFar, 12, 0.1f},
 		{"st_buggy", 0, "hull", SIT, {4, 16, -1}, {35, 16, -11.3f}, 0, HOLD_WHEEL, "hull", {25, 16, 17.5f}, {6.7f, 0, 0}, {-0.741f, 0, 0.671f}, kFar, -4},

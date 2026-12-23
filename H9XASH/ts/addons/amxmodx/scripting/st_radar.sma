@@ -186,7 +186,8 @@ new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sen
 new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last sent; 0 not told
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
 new g_btold[MAX_BUILD + 1];        // bit side: that side was told of the building
-new g_truck_known;                 // bit side: that side has seen the enemy truck
+new g_truck_known[ST_SIDES + 1];   // by side: the enemies whose truck it has seen, bit side
+new g_look_cv[ST_SIDES_MAX + 1][3], g_look_sig, Float:g_look_at; // each side's colour, emblem and picture cvar, what they said, when they are read again
 new Float:g_vseen[ST_VEH_MAX + 1][ST_SIDES + 1]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
 new g_cv_mast_mutants, g_cv_mast_soldiers;
@@ -198,7 +199,7 @@ new Float:g_spot_round;            // when the round of spotting in progress beg
 new g_buf[192], g_len;
 new g_card_missing;                 // the card files already logged as not there
 new bool:g_v4;                      // three or four sides on this map: the feed is version 2
-new g_most = ST_SIDES;              // the highest side the feed names
+new g_most = 2;                     // the highest side the feed names
 
 public plugin_precache()
 {
@@ -330,8 +331,8 @@ public plugin_init()
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on = register_cvar("st_radar", "1");
 	// The join team cards (STRATEGY.txt 15.10g). Sides 1 and 2 keep the client's blue and red while their colour is "". Emblem and picture: file
-	// names in gfx/vgui/h9_sides, "" the game's own choice (sides 3 and 4: their faction file's). A value changed in a match shows from the next
-	// time a player is sent the sides (a new match, a team change); a file added to the folder is downloaded from the next map.
+	// names in gfx/vgui/h9_sides, "" the game's own choice (sides 3 and 4: their faction file's). A value changed in a
+	// match goes out to everybody within two seconds (changed_looks); a file added to the folder is downloaded from the next map.
 	register_cvar("st_side1_color", "");
 	register_cvar("st_side2_color", "");
 	new cvar[24];
@@ -371,7 +372,7 @@ public plugin_cfg()
 	// st_sides_play is set as the map loads (ts_strategy's precache): two, or the feed is version 2 for the whole map
 	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX);
 	g_v4 = sides > 2;
-	g_most = g_v4 ? sides : ST_SIDES;
+	g_most = g_v4 ? sides : St_Sides();
 	// configs/st_radar.cfg: the server's own settings
 	new file[160];
 	get_configsdir(file, charsmax(file));
@@ -411,7 +412,7 @@ side_of(id)
 		return 0;
 	}
 	new t = pev(id, pev_team);
-	return (t == 1 || t == 2) ? t : 0;
+	return St_IsSide(t) ? t : 0;
 }
 
 bool:wants_feed(id)
@@ -438,7 +439,7 @@ public client_putinserver(id)
 /// Nobody has seen him.
 unseen(p)
 {
-	for (new side = 0; side <= ST_SIDES; side++)
+	for (new side = 0; side <= St_Sides(); side++)
 	{
 		g_seen[p][side] = -1.0;
 	}
@@ -561,17 +562,20 @@ reset_sent()
 		g_cond[b] = 0;
 		g_bknown[b] = 0;
 	}
-	g_truck_known = 0;
+	arrayset(g_truck_known, 0, sizeof g_truck_known);
 	for (new e = 0; e < ENT_MAX; e++)
 	{
-		for (new s = 0; s < ST_SIDES; s++)
+		for (new s = 0; s < St_Sides(); s++)
 		{
 			g_hseen[e][s] = 0.0;
 		}
 	}
 	for (new h = 0; h <= ST_VEH_MAX; h++)
 	{
-		g_vseen[h][0] = g_vseen[h][1] = g_vseen[h][2] = 0.0;
+		for (new s = 0; s <= ST_SIDES; s++)
+		{
+			g_vseen[h][s] = 0.0;
+		}
 	}
 	for (new z = 0; z <= ST_MAX_ZONES; z++)
 	{
@@ -712,6 +716,52 @@ looks(id)
 			w_string(name);
 		}
 		w_send(id);
+	}
+}
+
+/// A side's colour, emblem or picture set during a match (a config, the server's console): everybody is told how the sides look, as at a join.
+changed_looks()
+{
+	new Float:now = get_gametime();
+	if (now < g_look_at)
+	{
+		return;
+	}
+	g_look_at = now + 2.0;
+	new key[24], text[64], sig = 5381;
+	for (new side = 1; side <= ST_SIDES_MAX; side++)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			if (!g_look_cv[side][k])
+			{
+				formatex(key, charsmax(key), "st_side%d_%s", side, k == 0 ? "color" : (k == 1 ? "emblem" : "picture"));
+				g_look_cv[side][k] = get_cvar_pointer(key);
+			}
+			text[0] = 0;
+			if (g_look_cv[side][k])
+			{
+				get_pcvar_string(g_look_cv[side][k], text, charsmax(text));
+			}
+			for (new i = 0; text[i]; i++)
+			{
+				sig = (sig * 33) ^ text[i];
+			}
+			sig = sig * 33 + 7;
+		}
+	}
+	if (sig == g_look_sig)
+	{
+		return;
+	}
+	new bool:first = g_look_sig == 0;
+	g_look_sig = sig;
+	for (new id = 1; id < MAX_SLOTS && !first; id++)
+	{
+		if (g_feed[id] && is_user_connected(id))
+		{
+			looks(id);
+		}
 	}
 }
 
@@ -866,7 +916,7 @@ zone_state(z)
 	new r = zone_ring(z);
 	if (r > 0)
 	{
-		// st_zones' tsm_cap ring (docs\BOT_OBJECTIVES.txt 2.5): iuser3 the side taking it, fuser2 the progress, +1 side 1's, -1 side 2's
+		// st_zones' tsm_cap ring (docs\BOT_OBJECTIVES.txt 2.5): iuser3 the side taking it, fuser2 the progress, +1 side 1's, -1 side 2's (two sides only; 2.5.1)
 		haveRing = true;
 		if (!taker)
 		{
@@ -887,7 +937,7 @@ zone_state(z)
 	new def = st_zone_defenders(z);
 	def = def < 0 ? 0 : (def > 255 ? 255 : def);
 	new prog = taker ? st_zone_progress(z) : 0;
-	if (taker && taker <= 2 && prog <= 0 && haveRing)
+	if (St_Sides() == 2 && taker && taker <= 2 && prog <= 0 && haveRing)
 	{
 		// toward the taker: 0 the other side's, 50 neutral, 100 his (a zone the enemy holds is worn to neutral first)
 		new Float:toward = (taker == 1) ? ringProg : -ringProg;
@@ -1304,6 +1354,7 @@ public task_tick()
 			}
 		}
 	}
+	changed_looks();
 	changed_zones();
 	changed_nodes();
 	changed_buildings();
@@ -1388,7 +1439,7 @@ changed_nodes()
 changed_buildings()
 {
 	new most = min(st_building_max(), MAX_BUILD);
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new n = 0;
 		w_begin(OP_BUILD);
@@ -1427,7 +1478,7 @@ changed_buildings()
 	{
 		new ent, s = building_state(b, ent);
 		new told = 0;
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			if (side_has(b, s, side))
 			{
@@ -1516,10 +1567,10 @@ send_units(id)
 		}
 	}
 	// the trucks: his own, and the enemy's once his side has seen it
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new t = st_truck_ent(s);
-		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known & (1 << side))))
+		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known[side] & (1 << s))))
 		{
 			continue;
 		}
@@ -1828,7 +1879,7 @@ spot_objects()
 			}
 		}
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new t = st_truck_ent(s);
 		if (t <= 0 || !pev_valid(t))
@@ -1840,9 +1891,9 @@ spot_objects()
 		o[2] += 48.0;
 		for (new foe = St_NextFoe(s, 0); foe; foe = St_NextFoe(s, foe))
 		{
-			if (!(g_truck_known & (1 << foe)) && side_sees(foe, o, t, range))
+			if (!(g_truck_known[foe] & (1 << s)) && side_sees(foe, o, t, range))
 			{
-				g_truck_known |= 1 << foe;
+				g_truck_known[foe] |= 1 << s;
 			}
 		}
 	}
@@ -1872,8 +1923,7 @@ mast_covers(side, const Float:at[3])
 // The sides' finished masts, and every enemy player and vehicle inside their rings marked as seen now.
 mast_sweep(Float:now)
 {
-	g_mast_n[1] = 0;
-	g_mast_n[2] = 0;
+	arrayset(g_mast_n, 0, sizeof g_mast_n);
 	if (!get_pcvar_num(g_cv_mast))
 	{
 		return;
@@ -1882,14 +1932,19 @@ mast_sweep(Float:now)
 	for (new b = 1; b <= most; b++)
 	{
 		new s, ent, kind, bool:alive, bool:ready;
-		if (st_building_info(b, s, ent, kind, alive, ready) && kind == ST_BLD_RADAR && alive && ready && (s == 1 || s == 2)
+		if (st_building_info(b, s, ent, kind, alive, ready) && kind == ST_BLD_RADAR && alive && ready && St_IsSide(s)
 			&& g_mast_n[s] < MAST_MAX && ent > 0 && pev_valid(ent))
 		{
 			pev(ent, pev_origin, g_mast_at[s][g_mast_n[s]]);
 			g_mast_n[s]++;
 		}
 	}
-	if (!g_mast_n[1] && !g_mast_n[2])
+	new masts = 0;
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		masts += g_mast_n[s];
+	}
+	if (!masts)
 	{
 		return;
 	}
@@ -1939,7 +1994,7 @@ mast_sweep(Float:now)
 			continue;
 		}
 		pev(e, pev_origin, at);
-		for (new s = 1; s <= ST_SIDES; s++)
+		for (new s = 1; s <= St_Sides(); s++)
 		{
 			if (St_Hostile(g_hcode[e], s) && mast_covers(s, at))
 			{
@@ -2016,7 +2071,7 @@ spot_hostiles(Float:now, Float:rate)
 		}
 		pev(e, pev_origin, at);
 		at[2] += 24.0;
-		for (new s = 1; s <= ST_SIDES; s++)
+		for (new s = 1; s <= St_Sides(); s++)
 		{
 			// seen a moment ago (by a mast, say): no trace is spent on it
 			if (St_Hostile(g_hcode[e], s) && !(g_hseen[e][s - 1] > 0.0 && now - g_hseen[e][s - 1] < rate) && side_sees(s, at, e, range))
@@ -2155,6 +2210,6 @@ public nat_side_knows_building(plugin, params)
 
 public nat_side_knows_truck(plugin, params)
 {
-	new side = get_param(1);
-	return ((St_IsSide(side)) && (g_truck_known & (1 << side))) ? 1 : 0;
+	new side = get_param(1), foe = params >= 2 ? get_param(2) : 0;
+	return (St_IsSide(side) && (g_truck_known[side] & (foe ? (St_IsFoe(side, foe) ? 1 << foe : 0) : -1)) != 0) ? 1 : 0;
 }

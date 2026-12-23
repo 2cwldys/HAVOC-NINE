@@ -1799,3 +1799,23 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Not tried in a game but one short start.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 950AEDE99D4F588BB99C560E43EB11A8FC1DCE2ECED47C4D52347936BBB686BA, client.dll SHA256 C69776A1E628F597303BEB22BB9FAF406073B1108910FFF1AFC5785742184C04.
+
+160. AI crews use smoke and flares (2026-12-22; branch strategy-mode; with client.dll item 369, st_aicmdr.amxx and st_factory.amxx)
+   h9_vehicle.cpp, h9_vehicle_ai.h, h9_vehicle_calc.h, h9_heli_ai.h: with st_ai_smoke 1 (the default) an AI at the wheel of a ground vehicle
+   uses its smoke when it was hit for 15 in 100 of its hull within three seconds and drives away from there, or under 40 in 100 of its hull;
+   an AI pilot flares against a missile as before, and from a full load against a lock that is four fifths on. Only the charges the vehicle
+   has, never when a person sits at the wheel or a gun. 0: as before.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 E84CAC6707EF0C09FEF728673DCDBE3F810BF8F5B719A84C44DB07C037F0BA8D, client.dll SHA256 E16C0AAF764A9098F1CA632E64455886BBE8320F27CFE5BF5845BF240288E647.
+161 to 164, and the library's part for more than two sides (2026-12-22; branch strategy-mode; built from e1c112d9; with client.dll item 370)
+   161 (in the DLL since the build before this one, whose entry did not say so; 80e46d2f): a vehicle that drives over an enemy sentry crushes it
+   (st_sentry_crush 1, st_sentry_crush_speed 60, st_sentry_crush_hull 15).
+   162 (27ec4fff; h9_vehicle.cpp, h9_vehicle_ai.h, h9_vehicle_drive.h): AI drivers go round the mines their side has seen (st_ai_mines 1).
+   163 (df5b4458; h9_vehicle.cpp, h9_vehicle_ai.h): an AI tank driver goes over an enemy sentry beside his way (st_ai_crush 1).
+   164 (8274887a; h9_vehicle.cpp, h9_towerman): the Anti-Tank Gun's soldier, seat and shell; switched off (st_atgun 0), its model is not in the tree yet.
+   cd77bd4c, bf2f1059, 87cf3b4e: a fifth team slot for the spectators, h9_teamlist reads the team list in again, st_sides_play goes back to 2 as a map ends.
+   Two sides play as before.
+   One start with two sides, no crash; the four changes themselves were not tried in a game.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
+   mp.dll SHA256 5562B7B140A6657CBF5E82045C5A1E55566A20C54CAE1B14912DAC9B1E81AC7B, client.dll SHA256 EBCBF4A69BBE55B40429C9DD3402B251275C222F16AA8DD539363B824F1B1FF6.

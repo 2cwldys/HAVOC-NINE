@@ -65,7 +65,8 @@ What each item does in practice.
  * COMBAT SHIELDING is the dearest item. It lets every class carry a shield in place of its gadget: 150 points of damage taken,
    75 credits from the pool at each spawn with it. It is worth it for a rich side late in the match.
  * BALLISTICS and the WALKER PROGRAM open the artillery and the Mech walker at the factory.
- * SMOKE AND FLARES: two charges of smoke for a designed vehicle. They hide it from towers and AI guns and shake off a missile.
+ * SMOKE AND FLARES: two charges of smoke for a designed vehicle. They hide it from towers and AI guns, and whoever is behind the
+   cloud from towers, sentries, bots and soldiers, and shake off a missile.
  * REACTIVE ARMOUR takes 60% off the first rocket on each side of the vehicle, CAGE ARMOUR 40% off every one while it stands.
  * MINES: 400 damage to the vehicle that drives over one. 60 credits each, 10 a side.
  * ENERGY WEAPONS gives the laser rifle and a hotter engine; it is the step to the Orbital Lance.

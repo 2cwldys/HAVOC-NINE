@@ -642,7 +642,7 @@ stock St_SnapYaw(yaw, step)
 
 /* ---- the buildings' entities (st_build), as st_zones, the bots and the client read them ----------------------------------- */
 
-// Every building, frame and barricade of st_build is an entity of the classname "st_building" (an MG Tower's is "turret", as the
+// Every building, frame and barricade of st_build is an entity of the classname "st_building" (an MG Tower's and an Anti-Tank Gun's is "turret", as the
 // match mode's sentry is, so the patched rcbot already takes the other side's for an enemy: rcbot-patch CHANGE 7); the command truck
 // is reTS's h9_veh_truck from M3's second pass (st_truck_ent; ST_KIND_TRUCK is kept for an st_building truck where no vehicle can be),
 // stamped: team its side (1 or 2), iuser1 its kind (ST_KIND_*), iuser2 its state (ST_BSTATE_*), fuser1 its build progress (0 to 1),
@@ -664,8 +664,9 @@ stock St_SnapYaw(yaw, step)
 #define ST_KIND_RADAR      15   // the Radar Mast (its side's radar sees round it: st_radar)
 #define ST_KIND_HELIPAD    16   // the Helipad (st_tech_heli; helicopters are built and rearmed there)
 #define ST_KIND_AATOWER    17   // the Anti-Air Tower (research Anti-Air): missiles at enemy helicopters
-#define ST_KIND_SUPPLYDEPOT 18  // the Supply Depot (st_supply: the store of its base; research Logistics Management); 19 and 20 are kept
-#define ST_KINDS           18
+#define ST_KIND_SUPPLYDEPOT 18  // the Supply Depot (st_supply: the store of its base; research Logistics Management); 20 is kept
+#define ST_KIND_ATGUN      19   // the Anti-Tank Gun (st_atgun): shells at enemy ground vehicles, a man beside its breech; a "turret" as the MG Tower
+#define ST_KINDS           19
 
 #define ST_BSTATE_FRAME    0    // placed, not yet built up: it does no work
 #define ST_BSTATE_DONE     1    // finished

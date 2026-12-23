@@ -93,6 +93,7 @@
 #include <st_vff>
 #include <st_field>
 #include <st_factory>   // ST_TRUCK_* and the deploy rules (8.8)
+#include <st_smoke>
 #include <st_menu>      // the Strategy window's Build, Research and Raze tabs, and the context rows of buildings, frames, the truck and nodes
 #include <h9_vgui>
 
@@ -141,7 +142,7 @@
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
 // row's art model is used where the game has it, else the placeholder, scaled. The barricades are the art already made.
 new const g_kkey[ST_KINDS + 1][] = { "", "truck", "barracks", "refinery", "armory", "tower", "sandbags", "barrier", "hedgehog", "wall", "lab", "sentry", "pad",
-	"factory", "depot", "radar", "helipad", "aatower", "supplydepot" };
+	"factory", "depot", "radar", "helipad", "aatower", "supplydepot", "atgun" };
 // the Radar Mast's dish: its own model, turning on the mast's turntable while the mast is finished and standing
 #define SB_DISH_MODEL  "models/h9/strategy/st_radar_dish.mdl"
 #define SB_DISH_Z      224.0
@@ -151,33 +152,33 @@ new bool:g_dish_ok, g_spr_ring;
 new g_dish[SB_MAX];   // a mast's dish, by building slot
 new Float:g_ring_at[SB_SLOTS];   // when a placer was last drawn the mast's ring
 new const g_kname[ST_KINDS + 1][] = { "", "Command Truck", "Barracks", "Refinery", "Armory", "MG Tower", "Sandbag line", "Concrete barrier",
-	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot", "Radar Mast", "Helipad", "Anti-Air Tower", "Supply Depot" };
+	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot", "Radar Mast", "Helipad", "Anti-Air Tower", "Supply Depot", "Anti-Tank Gun" };
 new const g_kart[ST_KINDS + 1][] = { "", "models/h9/strategy/st_truck.mdl", "models/h9/strategy/st_barracks.mdl", "models/h9/strategy/st_refinery.mdl",
 	"models/h9/strategy/st_armory.mdl", "models/h9/strategy/st_tower.mdl", "models/h9/strategy/st_sandbags.mdl", "models/h9/strategy/st_barrier.mdl",
 	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "",
 	"models/h9/strategy/st_factory.mdl", "models/h9/strategy/st_depot.mdl", "models/h9/strategy/st_radar.mdl",
-	"models/h9/strategy/st_helipad.mdl", "models/h9/strategy/st_aatower.mdl", "models/h9/strategy/st_supplydepot.mdl" };
+	"models/h9/strategy/st_helipad.mdl", "models/h9/strategy/st_aatower.mdl", "models/h9/strategy/st_supplydepot.mdl", "models/h9/strategy/st_atgun.mdl" };
 new const g_kstand[ST_KINDS + 1][] = { "", "models/h9/homebox.mdl", "models/arp/craftbench.mdl", "models/arp/smelter.mdl", "models/arp/gunbench.mdl",
 	"models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl", "models/h9/homebox.mdl",
-	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl", "models/h9/homebox.mdl", "models/tsm_tpad_1.mdl", "models/tsm_turret_blue.mdl", "models/h9/homebox.mdl" };
-new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0, 3.0, 5.0, 1.3, 3.0 };
+	"models/arp/medbench.mdl", "models/tsm_turret_blue.mdl", "models/tsm_tpad_1.mdl", "models/arp/craftbench.mdl", "models/tsm_tpad_1.mdl", "models/h9/homebox.mdl", "models/tsm_tpad_1.mdl", "models/tsm_turret_blue.mdl", "models/h9/homebox.mdl", "models/tsm_turret_blue.mdl" };
+new const Float:g_kscale[ST_KINDS + 1] = { 1.0, 2.2, 3.0, 2.5, 2.0, 1.0, 0.7, 0.9, 0.7, 1.3, 2.5, 1.0, 1.0, 3.5, 3.0, 3.0, 5.0, 1.3, 3.0, 1.0 };
 // Footprints: half the length (x, along the model) and width (y), and the height. The five base buildings are the art's measured
 // sizes (barracks 384x256x160, refinery 126x126x96, armory 128x92x90, tower 64x60x78, lab 152x122x150), no margin. The Vehicle Factory
 // is its hall with the control room and plant room either side, to the eaves (320x288x176); its apron (2.5 high, out to ST_FACTORY_PAD)
 // is driven on and its crane runway is overhead (186 up), so both stand outside the box on purpose. The Repair Depot is its service
 // yard (128x224x100: pumps, tanks, store, crane pedestal); its bay in front (flat, centred on ST_DEPOT_PAD) is driven on and the
 // crane's jib is overhead, so they stand outside it. (export-weapons\strategy\buildings\factory.mjs, depot.mjs)
-new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0, 48.0, 240.0, 34.0, 96.0 };
-new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0, 240.0, 34.0, 96.0 };
-new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0, 122.0 };
+new const Float:g_khx[ST_KINDS + 1] = { 0.0, 64.0, 192.0, 63.0, 64.0, 32.0, 32.0, 48.0, 24.0, 48.0, 76.0, 16.0, 32.0, 160.0, 64.0, 48.0, 240.0, 34.0, 96.0, 49.0 };
+new const Float:g_khy[ST_KINDS + 1] = { 0.0, 64.0, 128.0, 63.0, 46.0, 30.0, 9.0, 12.0, 22.0, 6.0, 61.0, 16.0, 32.0, 144.0, 112.0, 40.0, 240.0, 34.0, 96.0, 49.0 };
+new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.0, 40.0, 38.0, 72.0, 150.0, 52.0, 6.0, 176.0, 100.0, 224.0, 4.0, 108.0, 122.0, 70.0 };
 // The sheet's numbers (5.1, 6.1), changed by st_cost lines.
-new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 0, 60, 700, 300, 400, 800, 500, 300 };
-new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200, 2000 };
-new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45, 75, 30, 40 };
-new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1, 1, 2, 3 };
+new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 0, 60, 700, 300, 400, 800, 500, 300, 300 };
+new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200, 2000, 1000 };
+new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45, 75, 30, 40, 30 };
+new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1, 1, 2, 3, 4 };
 // The kind the core's building table is told (st_building_register): st_api.inc's ST_BLD_* (st_loadout finds the Armories by it).
 new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD,
-	ST_BLD_FACTORY, ST_BLD_DEPOT, ST_BLD_RADAR, ST_BLD_HELIPAD, ST_BLD_ROCKET_TOWER, ST_BLD_SUPPLYDEPOT };
+	ST_BLD_FACTORY, ST_BLD_DEPOT, ST_BLD_RADAR, ST_BLD_HELIPAD, ST_BLD_ROCKET_TOWER, ST_BLD_SUPPLYDEPOT, ST_BLD_ATGUN };
 new g_kmodel[ST_KINDS + 1][64];   // what the precache found
 new Float:g_kmscale[ST_KINDS + 1];
 new bool:g_kmodel_ok[ST_KINDS + 1];
@@ -192,6 +193,10 @@ new g_tw_target[SB_MAX], Float:g_tw_since[SB_MAX], Float:g_tw_seen[SB_MAX], Floa
 new g_tw_round[SB_MAX];
 new g_aa_target[SB_MAX], g_aa_seq[SB_MAX], Float:g_aa_look[SB_MAX];
 new g_cv_aa_max, g_cv_aa_reload;
+// the Anti-Tank Gun: its target is a handle of st_vehicles' table (g_tw_target), its aim leads what moves
+new Float:g_at_pos[SB_MAX][3], Float:g_at_vel[SB_MAX][3], Float:g_at_when[SB_MAX], Float:g_at_look[SB_MAX], bool:g_at_seen[SB_MAX];
+new Float:g_at_told[SB_SLOTS];
+new g_cv_at, g_cv_at_max, g_cv_at_dmg, g_cv_at_splash, g_cv_at_radius, g_cv_at_reload, g_cv_at_range, g_cv_at_turn, g_cv_at_aim, g_cv_at_spread, g_cv_at_man;
 new bool:g_tw_tall;   // the manned tower's model: the gun is 94 up, its muzzle 42 out (export-weapons ... mgtower/new/rig.json)
 #define SB_TW_EYE      42.0   // the gun's height over the origin, the first model
 #define SB_TW_EYE_T    94.0   // ... the manned tower's
@@ -540,6 +545,17 @@ public plugin_init()
 	g_cv_tower_man    = register_cvar("st_tower_man",             "1");      // 1: a player may take the gun (mp.dll reads it)
 	g_cv_aa_max = register_cvar("st_aa_tower_max", "2");                     // Anti-Air Towers a side
 	g_cv_aa_reload = register_cvar("st_aa_tower_reload", "8");               // seconds between its missiles
+	g_cv_at        = register_cvar("st_atgun",            "1");      // 1: the Anti-Tank Gun may be placed, and shoots
+	g_cv_at_max    = register_cvar("st_atgun_max",        "4");      // Anti-Tank Guns a side
+	g_cv_at_dmg    = register_cvar("st_atgun_damage",     "850");    // what its shell does to what it strikes
+	g_cv_at_splash = register_cvar("st_atgun_splash",     "60");     // and the blast to who is near it
+	g_cv_at_radius = register_cvar("st_atgun_radius",     "120");    // how far the blast goes
+	g_cv_at_reload = register_cvar("st_atgun_reload",     "5");      // seconds between its shots
+	g_cv_at_range  = register_cvar("st_atgun_range",      "3000");
+	g_cv_at_turn   = register_cvar("st_atgun_turn",       "40");     // degrees a second it turns by itself; twice that with a player at it
+	g_cv_at_aim    = register_cvar("st_atgun_aim_time",   "1.0");    // seconds from picking a target to the first shot
+	g_cv_at_spread = register_cvar("st_atgun_spread",     "0.3");    // degrees: its own shots' cone, half angle
+	g_cv_at_man    = register_cvar("st_atgun_man",        "2");      // 0: nobody sits at it; 1: a soldier; 2: and a player may take it (mp.dll reads it)
 	register_cvar("st_tower_man_back",        "20");                         // seconds until a shot gunner's place is filled (mp.dll reads it)
 	g_cv_bar_enemy    = register_cvar("st_barracks_enemy",        "300");    // a barracks takes nobody while an enemy is this close
 	g_cv_res_refund   = register_cvar("st_research_refund",       "1.0");    // a cancelled research item before progress gives this back
@@ -686,8 +702,9 @@ public st_phase_changed(old, now)
 	{
 		// A new match: the core has cleared its buildings, trucks and spawn points; the base set stands again (registered from the vote on).
 		clear_all();
+		side_men();
 		base_set(now == ST_PHASE_VOTE);
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			g_res_item[side] = 0;
 		}
@@ -709,9 +726,8 @@ clear_all()
 			dish_drop(s);
 		}
 	}
-	g_truck_slot[1] = -1;
-	g_truck_slot[2] = -1;
-	for (new side = 1; side <= ST_SIDES; side++)
+	arrayset(g_truck_slot, -1, sizeof g_truck_slot);
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (g_truck_veh[side] && pev_valid(g_truck_veh[side]))
 		{
@@ -742,7 +758,7 @@ clear_all()
 /// Each side's truck at its base and its free start barracks.
 base_set(bool:report)
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new Float:org[3], Float:yaw, Float:bar[4], Float:radius;
 		new has = st_base_info(side, org, yaw, bar, radius);
@@ -828,11 +844,11 @@ rot_box(Float:hx, Float:hy, Float:yaw, &Float:ex, &Float:ey)
 kind_model(kind, side, out[], len)
 {
 	copy(out, len, g_kmodel[kind]);
-	if ((kind == ST_KIND_TOWER || kind == ST_KIND_SENTRY) && side == 2 && equal(out, "models/tsm_turret_blue.mdl") && file_exists("models/tsm_turret_red.mdl", true))
+	if ((kind == ST_KIND_TOWER || kind == ST_KIND_SENTRY) && (side == 2 || side == 4) && equal(out, "models/tsm_turret_blue.mdl") && file_exists("models/tsm_turret_red.mdl", true))
 	{
 		copy(out, len, "models/tsm_turret_red.mdl");
 	}
-	if (kind == ST_KIND_PAD && side == 2 && file_exists("models/tsm_tpad_2.mdl", true))
+	if (kind == ST_KIND_PAD && (side == 2 || side == 4) && file_exists("models/tsm_tpad_2.mdl", true))
 	{
 		copy(out, len, "models/tsm_tpad_2.mdl");
 	}
@@ -853,7 +869,7 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	}
 	// A CBreakable the plugin never spawns, as the match mode's sentry: TS's gunfire and grenades reach its TakeDamage, which fw_damage
 	// takes over. Its classname is what TS names a kill by, and what the bots and st_zones read.
-	set_pev(ent, pev_classname, kind == ST_KIND_TOWER ? "turret" : "st_building");
+	set_pev(ent, pev_classname, (kind == ST_KIND_TOWER || kind == ST_KIND_ATGUN) ? "turret" : "st_building");
 	set_pev(ent, pev_team, side);
 	set_pev(ent, pev_iuser1, kind);
 	new model[64];
@@ -882,7 +898,7 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	foot[1] = g_khy[kind];
 	foot[2] = g_khz[kind];
 	set_pev(ent, pev_vuser1, foot);
-	if (kind == ST_KIND_TOWER)
+	if (kind == ST_KIND_TOWER || kind == ST_KIND_ATGUN)
 	{
 		set_pev(ent, pev_controller_0, 0);
 		set_pev(ent, pev_controller_1, 128);
@@ -914,6 +930,8 @@ make(kind, side, const Float:org[3], Float:yaw, bool:finished, cost, node, bool:
 	g_tw_yaw[s] = yaw;
 	g_tw_pitch[s] = 0.0;
 	g_tw_step[s] = 0.0;
+	g_at_look[s] = 0.0;
+	g_at_seen[s] = false;
 	g_stage[s] = 0;
 	g_outside[s] = false;
 	g_wcount[s] = 0;
@@ -1002,15 +1020,56 @@ side_tint(side, Float:tint[3])
 	}
 }
 
-/// The skin of a building at a stage: the five base buildings' art has nine skins (3 * side + stage); the barricades and the rest, the
-/// stage alone (their models have three).
+/// Sides 3 and 4: the soldier mp.dll shows at their guns and seats (h9_veh_soldier; it knows the first two sides' by mp_teammodels). st_sideN_model,
+/// else the faction file's soldier, else the first model of its Assault class (ts_strategy has it precached); none: mp.dll takes side 1's or 2's.
+side_men()
+{
+	for (new side = 3; side <= St_Sides(); side++)
+	{
+		new word[64], path[160];
+		st_side_soldier_model(side, word, charsmax(word));
+		if (!word[0] && st_faction_path(side, path, charsmax(path)))
+		{
+			new f = fopen(path, "rt");
+			if (f)
+			{
+				new line[256], key[16], cls[32], list[64];
+				while (!word[0] && !feof(f))
+				{
+					fgets(f, line, charsmax(line));
+					trim(line);
+					list[0] = EOS;
+					parse(line, key, charsmax(key), cls, charsmax(cls), list, charsmax(list));
+					if (equali(key, "class") && equali(cls, "Assault"))
+					{
+						new comma = contain(list, ",");
+						if (comma >= 0)
+						{
+							list[comma] = EOS;
+						}
+						copy(word, charsmax(word), list);
+					}
+				}
+				fclose(f);
+			}
+		}
+		if (contain(word, ";") < 0 && contain(word, "^"") < 0)
+		{
+			server_cmd("h9_veh_soldier %d ^"%s^"", side, word);
+		}
+	}
+}
+
+/// The skin of a building at a stage: the five base buildings' art has nine skins (3 * side + stage: nobody's, side 1's, side 2's); a third or
+/// fourth side's is nobody's, and its colour is the client's. The Anti-Tank Gun's art has fifteen, with yellow and green for sides 3 and 4. The
+/// barricades and the rest: the stage alone (their models have three).
 build_skin(s, stage)
 {
 	new k = g_kind[s];
 	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB ||
-		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR || k == ST_KIND_HELIPAD || k == ST_KIND_AATOWER || k == ST_KIND_SUPPLYDEPOT)
+		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR || k == ST_KIND_HELIPAD || k == ST_KIND_AATOWER || k == ST_KIND_SUPPLYDEPOT || k == ST_KIND_ATGUN)
 		&& equal(g_kmodel[k], g_kart[k]);
-	if (nine && St_IsSide(g_side[s]))
+	if (nine && (g_side[s] == 1 || g_side[s] == 2 || (k == ST_KIND_ATGUN && (g_side[s] == 3 || g_side[s] == 4))))
 	{
 		return 3 * g_side[s] + St_StageSkin(stage);
 	}
@@ -1063,6 +1122,7 @@ dish_sync(s)
 		set_pev(dish, pev_avelocity, turn);
 		g_dish[s] = dish;
 	}
+	set_pev(g_dish[s], pev_team, g_side[s]);   // the client paints its side's colour by it
 	set_pev(g_dish[s], pev_skin, build_skin(s, g_stage[s]));
 }
 
@@ -1492,7 +1552,7 @@ drop(s)
 	}
 	g_ent[s] = 0;
 	dish_drop(s);
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (g_truck_slot[side] == s)
 		{
@@ -1680,6 +1740,11 @@ public task_tick()
 		if (g_kind[s] == ST_KIND_AATOWER)
 		{
 			aa_tick(s, now);
+		}
+		if (g_state[s] == ST_BSTATE_DONE && g_kind[s] == ST_KIND_ATGUN)
+		{
+			at_tick(s, now);
+			set_pev(g_ent[s], pev_fuser3, g_hp[s] < g_maxhp[s] ? 1.0 : 0.0);   // as the MG Tower's: a held E repairs it
 		}
 		if (second)
 		{
@@ -1983,9 +2048,10 @@ bool:tower_may_shoot(s, target, const Float:muzzle[3], Float:at[3])
 			at[k] = (mins[k] + maxs[k]) / 2.0;
 		}
 	}
-	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
+	if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at))
+		|| St_SmokeHides(muzzle, at))
 	{
-		return false;
+		return false;   // too far, not made out, or in or behind a vehicle's smoke
 	}
 	engfunc(EngFunc_TraceLine, muzzle, at, DONT_IGNORE_MONSTERS, g_ent[s], 0);
 	new Float:frac;
@@ -2193,6 +2259,305 @@ aa_tick(s, Float:now)
 	aa_sequence(s, 1);
 }
 
+/* ---- the Anti-Tank Gun -------------------------------------------------------------------------------------------------------- */
+
+// Its measures: export-weapons\strategy\buildings\atgun\rig.json, as mp.dll's h9_vehicle_calc.h TowerGun has them for its man.
+#define SB_AT_PIN      3.0     // the gun's pin, ahead of the middle
+#define SB_AT_PINZ     44.0    // ... and over the floor it stands on
+#define SB_AT_BORE     115.0   // the muzzle from the pin, along the gun
+#define SB_AT_OVER     2.0     // ... and over it
+#define SB_AT_LOW      20.0    // how far down it is laid, degrees
+#define SB_AT_HIGH     25.0    // ... and up
+#define SB_AT_EYE      50.0    // what it sees over: its shield's slit
+#define SB_AT_SPEED    4500.0  // its shell, mp.dll's h9_veh_shot: units a second
+#define SB_AT_FALL     200.0   // ... and what it falls by, units a second each second
+#define SB_AT_ON       1.5     // laid this near its aim it fires, degrees
+#define SB_AT_LOOK     0.25    // seconds between two looks at its target
+#define SB_AT_SEEK     0.5     // ... and for one
+#define SB_AT_HANDS    2.0     // a man at it turns it this much faster than st_atgun_turn
+#define SB_AT_KICK     1.3     // seconds the barrel kicks and runs out (the sequence "fire")
+
+/// Whether Anti-Tank Guns are part of the match: st_atgun 1, and the game has its model.
+bool:at_offered()
+{
+	return get_pcvar_num(g_cv_at) != 0 && g_kmodel_ok[ST_KIND_ATGUN] && equal(g_kmodel[ST_KIND_ATGUN], g_kart[ST_KIND_ATGUN]);
+}
+
+/// How much a vehicle of the table is this gun's (St_AtRank), 0 none: standing, the other side's, somebody aboard. body: what is to be hit.
+at_rank(s, h, &body)
+{
+	new type, side, bool:alive, crew, Float:hp, Float:hpmax;
+	if (!st_vehicle_info(h, body, type, side, alive, crew, hp, hpmax) || !alive || body <= 0 || !pev_valid(body) || !St_IsFoe(g_side[s], side))
+	{
+		return 0;
+	}
+	new rank = St_AtRank(type);
+	if (!rank)
+	{
+		return 0;
+	}
+	if (type == ST_VEH_WALKER)
+	{
+		body = pev(body, pev_euser1);   // the walker is its pilot while he wears it
+		return (crew > 0 && body >= 1 && body <= g_maxplayers && is_user_alive(body)) ? rank : 0;
+	}
+	if (crew <= 0)
+	{
+		new Float:pilot[3];
+		pev(body, pev_vuser4, pilot);
+		if (pilot[1] <= 0.0)
+		{
+			return 0;   // empty and nobody at the wheel
+		}
+	}
+	return rank;
+}
+
+at_middle(body, Float:mid[3])
+{
+	new Float:mins[3], Float:maxs[3];
+	pev(body, pev_absmin, mins);
+	pev(body, pev_absmax, maxs);
+	for (new k = 0; k < 3; k++)
+	{
+		mid[k] = (mins[k] + maxs[k]) / 2.0;
+	}
+}
+
+/// Whether the gun can shoot at it from eye: in range, made out, within its pitch, in no smoke, and nothing in between.
+bool:at_clear(s, body, const Float:eye[3], const Float:mid[3])
+{
+	new Float:far = get_distance_f(eye, mid);
+	if (far > get_pcvar_float(g_cv_at_range) || !H9_SightReach(H9_SightOf(), far))
+	{
+		return false;
+	}
+	new Float:dx = mid[0] - eye[0], Float:dy = mid[1] - eye[1];
+	new Float:pitch = floatatan2(mid[2] - eye[2], floatsqroot(dx * dx + dy * dy), degrees);
+	if (pitch < -SB_AT_LOW || pitch > SB_AT_HIGH || St_SmokeHides(eye, mid))
+	{
+		return false;
+	}
+	engfunc(EngFunc_TraceLine, eye, mid, DONT_IGNORE_MONSTERS, g_ent[s], 0);
+	new Float:frac;
+	get_tr2(0, TR_flFraction, frac);
+	return frac >= 1.0 || get_tr2(0, TR_pHit) == body;
+}
+
+/// A new target: armour before what is soft, the nearest of them. Its handle, 0 none.
+at_pick(s, const Float:eye[3])
+{
+	new best = 0, bestrank = 0, Float:bestd = 999999.0;
+	new most = st_vehicle_max(), body, Float:mid[3];
+	for (new h = 1; h <= most; h++)
+	{
+		new rank = at_rank(s, h, body);
+		if (rank < max(bestrank, 1))
+		{
+			continue;
+		}
+		at_middle(body, mid);
+		new Float:d = get_distance_f(eye, mid);
+		if ((rank > bestrank || d < bestd) && at_clear(s, body, eye, mid))
+		{
+			best = h;
+			bestrank = rank;
+			bestd = d;
+		}
+	}
+	return best;
+}
+
+/// It turns to where it is to be laid, step degrees at the most each way.
+at_turn(s, Float:want_yaw, Float:want_pitch, Float:step)
+{
+	g_tw_yaw[s] = St_TowerTurn(g_tw_yaw[s], want_yaw, step);
+	g_tw_pitch[s] += floatclamp(want_pitch - g_tw_pitch[s], -step, step);
+	tower_head(s, g_tw_yaw[s], g_tw_pitch[s]);
+}
+
+/// The barrel's end as it is laid now.
+at_muzzle(s, Float:at[3])
+{
+	new Float:cp = floatcos(g_tw_pitch[s], degrees), Float:sp = floatsin(g_tw_pitch[s], degrees);
+	new Float:out = SB_AT_PIN + SB_AT_BORE * cp - SB_AT_OVER * sp;
+	pev(g_ent[s], pev_origin, at);
+	at[0] += floatcos(g_tw_yaw[s], degrees) * out;
+	at[1] += floatsin(g_tw_yaw[s], degrees) * out;
+	at[2] += SB_AT_PINZ + SB_AT_BORE * sp + SB_AT_OVER * cp;
+}
+
+/// One shell from the muzzle toward a point, spread degrees off it at the most: mp.dll's (h9_veh_shot). by: the player at the gun, 0 none.
+at_fire(s, const Float:aim[3], Float:spread, by, Float:now)
+{
+	new Float:muzzle[3], Float:dir[3], Float:len = 0.0;
+	at_muzzle(s, muzzle);
+	for (new k = 0; k < 3; k++)
+	{
+		dir[k] = aim[k] - muzzle[k];
+		len += dir[k] * dir[k];
+	}
+	len = floatsqroot(len);
+	if (len < 1.0)
+	{
+		return;
+	}
+	new Float:off = floattan(floatclamp(spread, 0.0, 10.0), degrees);
+	for (new k = 0; k < 3; k++)
+	{
+		dir[k] = dir[k] / len + random_float(-off, off);
+	}
+	g_shot_at[s] = now + floatmax(get_pcvar_float(g_cv_at_reload), 0.5);
+	server_cmd("h9_veh_shot %d %.1f %.1f %.1f %.5f %.5f %.5f %.0f %.0f %.0f %d", g_ent[s], muzzle[0], muzzle[1], muzzle[2], dir[0], dir[1], dir[2],
+		get_pcvar_float(g_cv_at_dmg), get_pcvar_float(g_cv_at_radius), get_pcvar_float(g_cv_at_splash), by);
+	g_aa_seq[s] = -1;
+	aa_sequence(s, 1);
+	g_at_when[s] = now + SB_AT_KICK;
+}
+
+/// The player at its gun: it follows his look, slower than an MG, and fires while he holds attack, once it is loaded.
+at_manned(s, man, Float:now, Float:dt)
+{
+	g_tw_target[s] = 0;
+	new Float:look[3];
+	pev(man, pev_v_angle, look);
+	new Float:pitch = floatclamp(-look[0], -SB_AT_LOW, SB_AT_HIGH);   // a view's pitch is + down
+	at_turn(s, look[1], pitch, floatmax(get_pcvar_float(g_cv_at_turn), 5.0) * SB_AT_HANDS * dt);
+	new Float:reload = floatmax(get_pcvar_float(g_cv_at_reload), 0.5);
+	if (now < g_shot_at[s])
+	{
+		if (!is_user_bot(man) && now >= g_at_told[man])
+		{
+			g_at_told[man] = now + 0.3;
+			st_notify_progress(man, ST_LIVE_BUILD, ST_NK_BUILDING, ST_NL_INFO, clamp(floatround((1.0 - (g_shot_at[s] - now) / reload) * 1000.0), 0, 1000), 0.5, "Loading");
+		}
+		return;
+	}
+	if (!(pev(man, pev_button) & IN_ATTACK) || St_TowerOff(g_tw_yaw[s], look[1]) > SB_AT_ON || floatabs(g_tw_pitch[s] - pitch) > SB_AT_ON)
+	{
+		return;
+	}
+	// to what he sees behind his crosshair (his eye is beside the barrel), and over it by what the shell falls on the way
+	new Float:eye[3], Float:ofs[3], Float:dir[3], Float:aim[3], Float:muzzle[3], Float:still[3];
+	pev(man, pev_origin, eye);
+	pev(man, pev_view_ofs, ofs);
+	dir[0] = floatcos(look[1], degrees) * floatcos(pitch, degrees);
+	dir[1] = floatsin(look[1], degrees) * floatcos(pitch, degrees);
+	dir[2] = floatsin(pitch, degrees);
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += ofs[k];
+		aim[k] = eye[k] + dir[k] * 8000.0;
+	}
+	engfunc(EngFunc_TraceLine, eye, aim, DONT_IGNORE_MONSTERS, g_ent[s], 0);
+	get_tr2(0, TR_vecEndPos, aim);
+	if (get_distance_f(eye, aim) < 300.0)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			aim[k] = eye[k] + dir[k] * 300.0;   // a thing right before the gun: no shell goes sideways
+		}
+	}
+	at_muzzle(s, muzzle);
+	new Float:laid[3];
+	St_AtLay(muzzle, aim, still, SB_AT_SPEED, SB_AT_FALL, laid);
+	at_fire(s, laid, 0.0, man, now);
+}
+
+/// Ten times a second for a finished gun. By itself it looks for a vehicle twice a second, at its target four times, and is laid ahead of what
+/// moves; a wall, a friend or smoke in between holds its fire. With its gunner shot it is silent until the next one is there.
+at_tick(s, Float:now)
+{
+	new Float:dt = (g_tw_step[s] > 0.0) ? floatclamp(now - g_tw_step[s], 0.0, 0.2) : 0.0;
+	g_tw_step[s] = now;
+	if (g_aa_seq[s] == 1 && now >= g_at_when[s])
+	{
+		aa_sequence(s, 0);
+	}
+	if (!at_offered())
+	{
+		g_tw_target[s] = 0;
+		return;
+	}
+	new man = pev(g_ent[s], pev_euser1);
+	if (get_pcvar_num(g_cv_at_man) >= 2 && man >= 1 && man <= g_maxplayers && is_user_alive(man))
+	{
+		at_manned(s, man, now, dt);
+		return;
+	}
+	new Float:back;
+	pev(g_ent[s], pev_fuser4, back);   // mp.dll: its gunner was shot
+	if (back > now && get_pcvar_num(g_cv_at_man) >= 1)
+	{
+		g_tw_target[s] = 0;
+		return;
+	}
+	new Float:eye[3], Float:mid[3], body, h = g_tw_target[s];
+	pev(g_ent[s], pev_origin, eye);
+	eye[2] += SB_AT_EYE;
+	if (h && !at_rank(s, h, body))
+	{
+		h = g_tw_target[s] = 0;
+	}
+	if (h && now >= g_at_look[s])
+	{
+		g_at_look[s] = now + SB_AT_LOOK;
+		at_middle(body, mid);
+		g_at_seen[s] = at_clear(s, body, eye, mid);
+		if (g_at_seen[s])
+		{
+			g_tw_seen[s] = now;
+		}
+		else if (now - g_tw_seen[s] > ST_TW_GRACE)
+		{
+			h = g_tw_target[s] = 0;
+		}
+	}
+	if (!h)
+	{
+		if (now < g_at_look[s])
+		{
+			return;
+		}
+		g_at_look[s] = now + SB_AT_SEEK;
+		h = g_tw_target[s] = at_pick(s, eye);
+		if (!h || !at_rank(s, h, body))
+		{
+			return;
+		}
+		g_at_seen[s] = true;
+		g_tw_since[s] = now;
+		g_tw_seen[s] = now;
+		at_middle(body, g_at_pos[s]);
+		g_at_vel[s][0] = g_at_vel[s][1] = g_at_vel[s][2] = 0.0;
+		dt = 0.0;
+	}
+	at_middle(body, mid);
+	if (dt > 0.01)
+	{
+		for (new k = 0; k < 3; k++)
+		{
+			g_at_vel[s][k] = g_at_vel[s][k] * 0.6 + (mid[k] - g_at_pos[s][k]) / dt * 0.4;   // how it goes, evened out over its last steps
+		}
+	}
+	g_at_pos[s] = mid;
+	new Float:pin[3], Float:aim[3];
+	pev(g_ent[s], pev_origin, pin);
+	pin[2] += SB_AT_PINZ + SB_AT_OVER;
+	St_AtLay(pin, mid, g_at_vel[s], SB_AT_SPEED, SB_AT_FALL, aim);
+	new Float:dx = aim[0] - pin[0], Float:dy = aim[1] - pin[1];
+	new Float:want_yaw = floatatan2(dy, dx, degrees);
+	new Float:want_pitch = floatclamp(floatatan2(aim[2] - pin[2], floatsqroot(dx * dx + dy * dy), degrees), -SB_AT_LOW, SB_AT_HIGH);
+	at_turn(s, want_yaw, want_pitch, floatmax(get_pcvar_float(g_cv_at_turn), 5.0) * dt);
+	new Float:blur = H9_SightBlur(H9_SightOf(), get_distance_f(eye, mid));
+	if (!g_at_seen[s] || now < g_shot_at[s] || now - g_tw_since[s] < get_pcvar_float(g_cv_at_aim) * blur
+		|| St_TowerOff(g_tw_yaw[s], want_yaw) > SB_AT_ON || floatabs(g_tw_pitch[s] - want_pitch) > SB_AT_ON)
+	{
+		return;
+	}
+	at_fire(s, aim, get_pcvar_float(g_cv_at_spread) * blur, 0, now);
+}
+
 /// The point the tower sees from, over its origin.
 tower_eye(s, Float:at[3])
 {
@@ -2350,7 +2715,8 @@ bool:tower_target_at(s, target, const Float:muzzle[3], Float:at[3])
 		{
 			at[k] = (mins[k] + maxs[k]) / 2.0;
 		}
-		if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at)))
+		if (get_distance_f(muzzle, at) > get_pcvar_float(g_cv_tower_range) || !H9_SightReach(H9_SightOf(), get_distance_f(muzzle, at))
+			|| St_SmokeHides(muzzle, at))
 		{
 			return false;
 		}
@@ -2681,7 +3047,7 @@ bool:is_engineer(id)
 /// Whether a kind is a defence an engineer may place (SETTLED: the MG Tower and the barricades).
 bool:is_defence(kind)
 {
-	return kind == ST_KIND_TOWER || kind == ST_KIND_AATOWER || kind == ST_KIND_SENTRY || kind == ST_KIND_PAD || St_KindBarricade(kind);
+	return kind == ST_KIND_TOWER || kind == ST_KIND_ATGUN || kind == ST_KIND_AATOWER || kind == ST_KIND_SENTRY || kind == ST_KIND_PAD || St_KindBarricade(kind);
 }
 
 /// Whether the commander is at his truck now (M1: within st_cmd_menu_reach of it, standing).
@@ -2801,7 +3167,7 @@ truck_driver(side)
 truck_tick()
 {
 	new Float:now = get_gametime();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new ent = g_truck_veh[side];
 		if (!ent)
@@ -2873,9 +3239,12 @@ public fw_truck_damage(ent, inflictor, attacker, Float:damage, bits)
 	{
 		return HAM_IGNORED;
 	}
-	if (ent == g_truck_veh[1] || ent == g_truck_veh[2])
+	for (new s = 1; s <= St_Sides(); s++)
 	{
-		return HAM_SUPERCEDE;
+		if (ent == g_truck_veh[s])
+		{
+			return HAM_SUPERCEDE;
+		}
 	}
 	return HAM_IGNORED;
 }
@@ -3350,6 +3719,35 @@ spawn_dist(kind, const Float:org[3])
 			}
 		}
 	}
+	// sides 3 and 4: the base points of the map's spawn file, where the BSP has no spots of theirs (read once)
+	if (St_Sides() > 2)
+	{
+		static Float:spots[ST_SIDES + 1][64][3], Float:yaws[64], spot_n[ST_SIDES + 1], bool:read;
+		if (!read)
+		{
+			read = true;
+			for (new s = 3; s <= St_Sides(); s++)
+			{
+				new cls[24];
+				formatex(cls, charsmax(cls), "info_player_team%d", s);
+				if (engfunc(EngFunc_FindEntityByString, -1, "classname", cls) <= 0)
+				{
+					spot_n[s] = st_side_spawns(s, spots[s], yaws, 64);
+				}
+			}
+		}
+		for (new s = 3; s <= St_Sides(); s++)
+		{
+			for (new i = 0; i < spot_n[s]; i++)
+			{
+				new Float:d = floatmax(get_distance_f(org, spots[s][i]) - r, 0.0);
+				if (best < 0.0 || d < best)
+				{
+					best = d;
+				}
+			}
+		}
+	}
 	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
 	{
 		new side, skind, bool:ready, Float:at[3];
@@ -3707,6 +4105,10 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	{
 		needs = aa_offered() && has_finished(side, ST_KIND_BARRACKS) && st_research_done(side, ST_RES_ANTIAIR);
 	}
+	else if (kind == ST_KIND_ATGUN)
+	{
+		needs = at_offered() && has_finished(side, ST_KIND_BARRACKS);
+	}
 	else if (kind == ST_KIND_SUPPLYDEPOT)
 	{
 		needs = supply_offered() && st_research_done(side, ST_RES_LOGISTICS);
@@ -3718,6 +4120,10 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	if (kind == ST_KIND_AATOWER)
 	{
 		g_kcap[kind] = get_pcvar_num(g_cv_aa_max);
+	}
+	else if (kind == ST_KIND_ATGUN)
+	{
+		g_kcap[kind] = get_pcvar_num(g_cv_at_max);
 	}
 	new why = St_PlaceLimits(St_KindBarricade(kind), frames, get_pcvar_num(g_cv_frames_max), count, g_kcap[kind], bars, get_pcvar_num(g_cv_bar_max), needs);
 	if (why != ST_PLACE_OK)
@@ -4383,7 +4789,7 @@ bool:lab_ready(side)
 
 research_tick()
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new item = g_res_item[side];
 		if (!item || !lab_ready(side))
@@ -5187,6 +5593,16 @@ open_menu(id)
 			keys |= (1 << 8);
 		}
 	}
+	if (!cmdr && at_offered())   // an Engineer's page: its eighth line is free (the commander's gun is on his page of research and vehicles)
+	{
+		new bool:may = may_place(id, ST_KIND_ATGUN);
+		g_menu_kinds[id][8] = ST_KIND_ATGUN;
+		len += formatex(text[len], charsmax(text) - len, "%s8. %s  %d cr^n", may ? "\w" : "\d", g_kname[ST_KIND_ATGUN], g_kcost[ST_KIND_ATGUN]);
+		if (may)
+		{
+			keys |= (1 << 7);
+		}
+	}
 	if (!g_menu_bars[id])
 	{
 		g_menu_kinds[id][key] = -1;   // the barricades' page
@@ -5342,6 +5758,15 @@ more_menu(id)
 			keys |= (1 << 6);
 		}
 	}
+	if (at_offered())
+	{
+		new bool:gun = may_place(id, ST_KIND_ATGUN);
+		len += formatex(text[len], charsmax(text) - len, "%s9. %s  %d cr^n", gun ? "\w" : "\d", g_kname[ST_KIND_ATGUN], g_kcost[ST_KIND_ATGUN]);
+		if (gun)
+		{
+			keys |= (1 << 8);
+		}
+	}
 	len += formatex(text[len], charsmax(text) - len, "^n\w8. Back^n\w0. Close");
 	h9vgui_show_menu(id, keys, text, -1, "ST More", "stb.more", "Command");
 }
@@ -5397,6 +5822,14 @@ public menu_more(id, item)
 		case 8:
 		{
 			open_menu(id);
+		}
+		case 9:
+		{
+			if (at_offered() && may_place(id, ST_KIND_ATGUN))
+			{
+				ghost_on(id, ST_KIND_ATGUN);
+				place_start(id);
+			}
 		}
 	}
 	return PLUGIN_HANDLED;
@@ -5883,7 +6316,7 @@ map_barricade(const cls[], const model[], const origin[], const angles[], const 
 		str_vec(angles, ang, 3);
 	}
 	g_mb_kind[g_mb_n] = k;
-	g_mb_side[g_mb_n] = clamp(str_to_num(team), 0, 2);
+	g_mb_side[g_mb_n] = clamp(str_to_num(team), 0, St_Sides());
 	g_mb_yaw[g_mb_n] = ang[1];
 	g_mb_n++;
 }
@@ -5987,7 +6420,8 @@ new const g_ktip[ST_KINDS + 1][] = { "",
 	"The side's radar shows enemies round it (6000 units) while it stands. Needs a Research Lab.",
 	"Where helicopters are built and rearmed. Needs a Factory and Rotor Flight research.",
 	"Guided missiles at enemy helicopters. Needs a Barracks and Anti-Air research.",
-	"Makes and stores supplies; trucks take them to buildings that need them. Needs Logistics Management research." };
+	"Makes and stores supplies; trucks take them to buildings that need them. Needs Logistics Management research.",
+	"Slow, heavy shots at enemy tanks, trucks and buggies, not at men. E takes its gun. Needs a Barracks." };
 
 /// Why a kind cannot be placed now, before any ground is looked at (the parts of place_check that need no point), as a short note:
 /// "" when it can. The server checks every rule again at the point he places it.
@@ -6007,7 +6441,7 @@ menu_why(id, kind, note[], len)
 	}
 	new frames, bars;
 	new count = side_counts(side, kind, frames, bars);
-	new cap = (kind == ST_KIND_AATOWER) ? get_pcvar_num(g_cv_aa_max) : g_kcap[kind];
+	new cap = (kind == ST_KIND_AATOWER) ? get_pcvar_num(g_cv_aa_max) : ((kind == ST_KIND_ATGUN) ? get_pcvar_num(g_cv_at_max) : g_kcap[kind]);
 	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
 	{
 		count = adopted_count(side, kind);
@@ -6049,6 +6483,11 @@ menu_why(id, kind, note[], len)
 	{
 		needs = aa_offered() && has_finished(side, ST_KIND_BARRACKS) && st_research_done(side, ST_RES_ANTIAIR);
 		copy(need_name, charsmax(need_name), has_finished(side, ST_KIND_BARRACKS) ? "Anti-Air research" : "a Barracks");
+	}
+	else if (kind == ST_KIND_ATGUN)
+	{
+		needs = at_offered() && has_finished(side, ST_KIND_BARRACKS);
+		copy(need_name, charsmax(need_name), "a Barracks");
 	}
 	else if (kind == ST_KIND_SUPPLYDEPOT)
 	{
@@ -6146,6 +6585,13 @@ public st_menu_build(id, tab, page)
 	new note[34];
 	if (tab == ST_TAB_BUILD)
 	{
+		if (page == 2 && cmdr)
+		{
+			st_menu_row(STM_HEAD, "More buildings", "");
+			menu_kind_row(id, ST_KIND_HELIPAD);
+			menu_kind_row(id, ST_KIND_SUPPLYDEPOT);
+			return;
+		}
 		if (page == 1 || !cmdr)
 		{
 			if (!cmdr)
@@ -6164,6 +6610,11 @@ public st_menu_build(id, tab, page)
 			{
 				menu_kind_row(id, ST_KIND_AATOWER);
 			}
+			if (at_offered())
+			{
+				g_kcap[ST_KIND_ATGUN] = get_pcvar_num(g_cv_at_max);
+				menu_kind_row(id, ST_KIND_ATGUN);
+			}
 			return;
 		}
 		new frames, bars;
@@ -6175,19 +6626,27 @@ public st_menu_build(id, tab, page)
 		{
 			menu_kind_row(id, base[i]);
 		}
-		if (heli_offered())
+		// twelve rows with Close are the most a page shows: with helicopters, supplies and the truck's row all there, two buildings
+		// go to a second page
+		new ent = g_truck_veh[side];
+		new bool:truck_row = ent && truck_standing(side);
+		new bool:paged = heli_offered() && supply_offered() && truck_row;
+		if (heli_offered() && !paged)
 		{
 			menu_kind_row(id, ST_KIND_HELIPAD);
 		}
-		if (supply_offered())
+		if (supply_offered() && !paged)
 		{
 			menu_kind_row(id, ST_KIND_SUPPLYDEPOT);
+		}
+		if (paged)
+		{
+			st_menu_row(STM_ON | STM_MORE, "More buildings", "Helipad, Supply Depot", "", "bmore");
 		}
 		formatex(note, charsmax(note), "barricades %d of %d", bars, get_pcvar_num(g_cv_bar_max));
 		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Defences", note, "The MG Tower, sentries and the barricades: an Engineer places them too.", "defs");
 		// the truck: deploy and pack up (8.8)
-		new ent = g_truck_veh[side];
-		if (ent && truck_standing(side))
+		if (truck_row)
 		{
 			new st = g_truck_state[side];
 			if (st == ST_TRUCK_DEPLOYED)
@@ -6366,6 +6825,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 	if (tab == -1)
 	{
 		menu_ctx_do(id, ent, action);
+		return;
+	}
+	if (equal(action, "bmore"))
+	{
+		st_menu_page(id, 2);
 		return;
 	}
 	if (equal(action, "defs"))
@@ -6746,6 +7210,10 @@ public nat_build_kind(plugin, params)
 	if (kind < 1 || kind > ST_KINDS)
 	{
 		return 0;
+	}
+	if (kind == ST_KIND_ATGUN)
+	{
+		g_kcap[kind] = get_pcvar_num(g_cv_at_max);
 	}
 	set_string(2, g_kname[kind], get_param(3));
 	set_param_byref(4, g_kcost[kind]);

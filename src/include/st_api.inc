@@ -538,6 +538,7 @@ forward st_rearmed(id);
 #define ST_BLD_MG_TOWER     9
 #define ST_BLD_ROCKET_TOWER 10
 #define ST_BLD_SUPPLYDEPOT  13   // 11 and 12 are the sentry and the pad, below
+#define ST_BLD_ATGUN        14   // the Anti-Tank Gun
 
 #if !defined ST_CORE
 
@@ -894,6 +895,8 @@ native st_walker_leave(id);
 native st_walker_remove(ent);
 /** A standing walker's rounds and rockets refilled by that share of a full load. 1 when it took any. */
 native st_walker_rearm(ent, Float:share);
+/** What is left of a walker's rounds and rockets, piloted or not, per cent of a full load: three quarters the M60E3's, one the launcher's. -1: no walker. */
+native st_walker_ammo(ent);
 /** A walker repaired by amount (a standing one's health, a piloted one's pilot's), to its full. The health it took. */
 native Float:st_walker_repair(ent, Float:amount);
 
@@ -1055,11 +1058,11 @@ native st_sentry_pickup(id, ent);
 #if !defined ST_CORE
 
 /** st_radar: whether a side sees a player or an AI soldier (an entity) now (its own always; an enemy spotted within st_spot_hold), an enemy vehicle (st_vehicles' handle),
- * whether it has found an enemy building (the core's handle) or the enemy's command truck. What its radar shows, nothing more. */
+ * whether it has found an enemy building (the core's handle) or an enemy's command truck (foe: that side's; 0: any). What its radar shows, nothing more. */
 native bool:st_side_sees(side, player);
 native bool:st_side_sees_vehicle(side, handle);
 native bool:st_side_knows_building(side, building);
-native bool:st_side_knows_truck(side);
+native bool:st_side_knows_truck(side, foe = 0);
 
 /** st_build: may the AI's side place a kind (ST_KIND_*) here; commit: the frame stands and is paid. ST_PLACE_OK or the first refusal. */
 native st_ai_place(side, kind, const Float:origin[3], Float:yaw, bool:commit);

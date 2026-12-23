@@ -929,6 +929,27 @@ static void TestBuildings()
 	net.SetBlocks(&wall[0], 1, PILOT_ROUND);
 	V3 way[MAX_WAY];
 	Expect(PlanWay(net, Make(0, 0, 0), Make(5600, 0, 0), way, MAX_WAY, 600, 0, 2, PILOT_ROUND) >= 2, "no way round: over the bare net");
+	// a mine that side knows of: the way leads past it; a side that does not know drives on; when nothing leads past, over it
+	auto passes = [&](unsigned side, const Other& o, int& n) {
+		V3 w[MAX_WAY];
+		n = PlanWay(net, Make(0, 0, 0), Make(5600, 0, 0), w, MAX_WAY, 600, 0, side, PILOT_ROUND);
+		for (int i = 1; i < n; i++)
+			if (LineMeets(o, w[i - 1], w[i], 60))
+				return false;
+		return n >= 2;
+	};
+	int steps;
+	DriveNet::Block mine = building(2800, 0, 0, 14, 14, 2);
+	mine.o.height = 60;
+	mine.soft = true;
+	net.SetBlocks(&mine, 1, PILOT_ROUND);
+	Expect(passes(2, mine.o, steps), "a known mine: the way goes round it");
+	Expect(!passes(4, mine.o, steps) && steps >= 2, "the other side does not know of it: straight on");
+	DriveNet::Block row = building(2800, 0, 90, 4000, 14, 2);
+	row.soft = true;
+	row.o.height = 60;
+	net.SetBlocks(&row, 1, PILOT_ROUND);
+	Expect(!passes(2, row.o, steps) && steps >= 2, "mines right across: over them, not to stand for ever");
 	net.SetBlocks(NULL, 0, PILOT_ROUND);
 	Expect(!net.Crossed(Make(0, 0, 0), Make(5600, 0, 0), 2, 88), "the buildings gone: the way is open again");
 }
@@ -1014,6 +1035,43 @@ static void TestTraffic()
 	}
 }
 
+// An enemy sentry by the way (st_ai_crush; mp.dll change 163)
+static void TestOver()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	char what[200];
+	Traffic tr;
+	Car& c = tr.add(tank, Make(0, 0, 0), 0, Make(3000, 0, 0), 1);
+	V3 through = {0, 0, 0};
+	const V3 beside = Make(600, 150, 0);
+	Expect(PilotMayOver(c.p, tank, c.b, beside, through) && through.x > 600 && through.y > 150, "a sentry 150 beside the way, 600 off: over it, to a little past it");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(600, 10, 0), through), "on the way already: nothing to change");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(600, 300, 0), through), "300 beside the way: not worth it");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(260, 140, 0), through), "too near to get the speed, standing");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(-500, 100, 0), through), "behind it: never");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(600, 150, 200), through), "on a roof: never");
+	{
+		Traffic near;
+		Car& n = near.add(tank, Make(0, 0, 0), 0, Make(640, 0, 0), 1);
+		Expect(!PilotMayOver(n.p, tank, n.b, beside, through), "its goal lies nearer: never past it for a sentry");
+	}
+	Expect(PilotMayOver(c.p, tank, c.b, beside, through), "again");
+	PilotOver(c.p, c.b, through);
+	float met = 1e9f, speed = 0;
+	for (float s = 0.02f; s < 60 && tr.cars[0].p.state == PILOT_DRIVE; s += 0.02f)
+	{
+		tr.Run(s);
+		const Body& b = tr.cars[0].b;
+		if (Dist2D(b.origin, beside) < met)
+		{
+			met = Dist2D(b.origin, beside);
+			speed = b.mo.speed;
+		}
+	}
+	snprintf(what, sizeof(what), "its middle passes %.0f from the sentry's at %.0f a second, and it gets to its goal (%.0f s)", met, speed, tr.seconds);
+	Expect(met < tank.width * 0.5f && speed > SENTRY_HEAVY_SPEED && tr.Arrived() == 1, what);
+}
+
 int main()
 {
 	DriveNet net;
@@ -1024,6 +1082,7 @@ int main()
 	TestReplanAndGunner();
 	TestTraffic();
 	TestBuildings();
+	TestOver();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);
 	return g_failed;
 }

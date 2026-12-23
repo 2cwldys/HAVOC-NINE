@@ -4,7 +4,7 @@ H9_ST_RUSTWATER -- Rustwater, the first Strategy battlefield (TERRAIN STAGE), ma
 THE NAME (the owner's, 2026-12-17). Rustwater: the river the Havoc Nine foundries canalised to cool their furnaces and then filled with
 their rust-red runoff. It runs dry now in its concrete channel across a valley of ash, slag and dead plant between two walls of rock,
 with a red trickle and stained puddles in its bed. The Middle Sea Republic holds Firebase Halcyon on its plateau at the south end; the
-Insurrection holds Camp Rustgate on the plateau at the north end. The war is for the black seep under the ash (ten wellheads where a
+Insurrection holds Camp Rustgate on the plateau at the north end. The war is for the black seep under the ash (twelve wellheads where a
 refinery can still draw crude) and for the ruins round Furnace Nine, the old foundry astride the channel's middle ford. No name or
 layout is taken from C&C, Empires or PlanetSide. (First proposed as Slag Vale, h9_st_slagvale.)
 
@@ -27,7 +27,7 @@ section 20 is the brief it is held to; THE ART PASS (below) is what the map look
   node drivenet.mjs [deploy]    the vehicles' drive net (docs\STRATEGY.txt 8.10.10), from the plan and the ruins (landmarks.mjs):
                                out/h9_st_rustwater_drive.txt (deploy: H9XASH/ts/maps/h9_st_rustwater_drive.txt, where reTS's pilot
                                reads it) and out/h9_st_rustwater_drive.json (for pictures). Run it again, with deploy, after any change
-                               to the ways, set pieces, ruins, pools or crossings; it stops if the two bases are no longer joined
+                               to the ways, set pieces, ruins, pools or crossings; it stops if the four bases are no longer joined
   node shots.mjs [folder] [name ...]   pictures of the compiled map (SMAK's drawMap, the map's own light and sky, the props), the haze or a
                                sandstorm's dust laid over each by distance as the game's fog is
   node zones.mjs [letters] [--px 6]    each zone from above before any compile: the ground as worn, the ways, pads, landing squares,
@@ -53,7 +53,7 @@ THE SIZE (the owner, 2026-12-17: bigger twice over; 22,528 across at first, then
   the zone's middle. Zones grew to r 1,408 (field) and 1,920 (Furnace Nine).
   Distances: base to base 43,300 in a line; the Foundry Road 44,000, the haul roads 60,400 each. A vehicle at ~700 units a second crosses
   in 60-90 s, a helicopter faster; a soldier on foot (~250) needs about three minutes, so forward spawns carry the infantry war (GETTING
-  THERE, below). Each base's nearest zone (D/F) is 10,800 from its truck, the middle 21,700.
+  THERE, below). The first two bases' nearest zone (D/F) is 10,800 from the truck, the middle 21,700. The third and fourth: below.
   The map is POINT-SYMMETRIC: turned half round about (0, 0) everything lands on its partner, and the ground's own rolls are the mean of
   the two, so neither side has the better ground (check.mjs: the ground and its half-turn differ by 0).
 
@@ -62,15 +62,33 @@ THE LAYOUT (plan.mjs; out/layout.png from above)
   the floor, with a cliff all round and three ramps (704-768 wide, 14-21 degrees): one to the middle road and one to each flank road.
   The HQ truck's spot, the free barracks' spot, 64 first spawns on the yard (8 x 8, 128 apart) and the home node are on the plateau.
   The bases are 43,300 apart.
-  Zones (info_st_zone): 9. A and I are the bases' (r 2,048, start held by their side). B The Slag Heaps, C Cooling Towers, D Pumpworks,
+  THE THIRD AND THE FOURTH BASE (the owner, 2026-12-22: "add the 3rd and 4th base", "make sure the 4 bases are spaced out enough").
+  Ashgate Post (team 3) west of the West Haul Road, north of Cooling Towers, facing east, and Emberline Post (team 4), its partner: the
+  same plateau with the same places on it (truck, barracks, helipad, yard, home node, wall, masts) turned a quarter, three ramps, and a
+  way from each ramp's foot to the haul road (plan.mjs WEST_AT, westRamps, westGates; a way's `join` ends it on the haul road at that
+  road's own height). The names are the places'; who plays the sides is the server's, and no faction is named on the map.
+    base to base, straight / along the drive net:  1-4 and 2-3 28,321 / 30,200-30,600; 1-3 and 2-4 37,317 / 40,000-40,300;
+    3-4 49,459 / 53,100; 1-2 44,081 / 45,800. check.mjs holds every pair to 28,000 or more, and the truck's build reach at home (4,000)
+    out of every field zone. The longest gun (artillery, 10,000) reaches none of the others.
+    The first field zone (C, G) is 5,900 away and the first field node 5,300: half as far as the first two bases' (11,200 and 10,900).
+    The nearest neighbours (1-4 and 2-3) do not see one another: a hill each stands between them, the Rustgate Spur and the Halcyon Spur
+    (plan.mjs RIDGES spur_n, spur_s; 950 high, half 1,300, the owner's yes of 2026-12-22), off the north end of the Rustgate Spine and its
+    partner. Each keeps 1,116 or more from every way's edge (the haul road; the next is 6,300 off) and 2,700 from every pool, 5,500 from
+    every forward spot and 9,400 from every zone, so a vehicle goes round both ends. The other pairs see one another over the ground, as
+    the first two always did, from 37,000 and more; the haze hides most of that.
+  With two sides playing, ts_strategy leaves zones J and K, nodes 11 and 12 and their links out of the match, and the match is the one it
+  was: every zone, node, way, ruin and set piece stands as before, and the ground under them (the haul roads' surface moves by 27 at most
+  where the new ways join). The plateaus are then ground like any other.
+  Zones (info_st_zone): 11. J Ashgate Post and K Emberline Post are the third and the fourth side's (r 2,304). A and I are the bases' (r 2,048, start held by their side). B The Slag Heaps, C Cooling Towers, D Pumpworks,
   E Furnace Nine (the middle, r 1,920, astride the middle ford), F Railhead, G Relay Mast, H The Tailings (r 1,408 each). Partners A-I,
-  B-H, C-G, D-F. Links (a zone is taken only from a linked one): A-D A-G I-F I-C D-B D-E D-H F-H F-E F-B B-C H-G C-D G-F B-E H-E.
+  B-H, C-G, D-F, J-K. Links (a zone is taken only from a linked one): A-D A-G I-F I-C D-B D-E D-H F-H F-E F-B B-C H-G C-D G-F B-E H-E; J-C J-B K-G K-H.
   The flanks C and G link to their own base and to the middle field (C to B and D, G to H and F: the owner, 2026-12-17), so both
   sides contest them from the start. Three clear lanes base to base: west A D C I, middle A D E F I, east A G F I, and more across
-  (74 routes in all). Each zone's height window is worked out from its ground (192 to 320).
-  Nodes (info_st_node): 10, each inside its zone on a level pad (r 352), clear of the ways. 1 Halcyon Wellhead and 10 Rustgate
+  (74 routes in all, none of them over J or K). Each zone's height window is worked out from its ground (192 to 320).
+  Nodes (info_st_node): 12, each inside its zone on a level pad (r 352), clear of the ways. 1 Halcyon Wellhead and 10 Rustgate
   Wellhead are the home nodes (on the plateaus); 5 and 6, Furnace Vent South and North, are the richest (x1.5); 2 Slag Seep and 9
   Tailings Seep x1.25; the rest x1. Each half's total is 5.75. Partners n and 11-n.
+  11 Ashgate Wellhead and 12 Emberline Wellhead (x1) are the third and the fourth side's home nodes.
   The Rustwater: a dry river crossing the valley west to east in a CONCRETE CHANNEL, its bed ~350 deep and 544 wide between the walls,
   with the runoff's rust-red puddles (st_rust) on its cracked mud. The walls (160 thick, set 48 into the bed's edge so they hide the
   ground grid's smear, 96 over the highest bank behind them; plan.mjs CHANNEL, channelWalls) run from x -23,808 to 23,808, where a
@@ -82,7 +100,7 @@ THE LAYOUT (plan.mjs; out/layout.png from above)
   Ways: the Foundry Road (base to base through the middle ford, 704 wide), the West and East Haul Roads round the flanks over the
   bridges (704), and six links (512-576). They are graded: level across, straight in height between their points, so they cut passes
   through the ridges. All are under 24 degrees (check.mjs prints each; docs/STRATEGY.txt asks 30 at most).
-  Ground: four ridges (the Halcyon and Rustgate Spines and their partners) that split the lanes, six toxic pools (basins; their liquid is
+  Ground: four ridges (the Halcyon and Rustgate Spines and their partners) that split the lanes, the two spurs beside them, six toxic pools (basins; their liquid is
   production), slag and tailings mounds at B and H, cracked mud and rust in the bed, and the craters of the last battle in eight
   CRATER FIELDS, each with its reason (the barrage short of Furnace Ford, the counter-battery fire on Pumpworks, the strikes that missed
   the rail bridges, the old front along the banks): 26 craters, ash in them. No ash or rubble is scattered anywhere else.
@@ -171,6 +189,8 @@ THE ART PASS (2026-12-18: the owner, "make it the best it can be"; textures.mjs,
   THE WRECKS stand as their models now (THE SET PIECES): the column short of Furnace Ford, the assault at Cinderford, the bridge
   guard, the ambush on the haul road, the truck in the channel under the West Rail Bridge, the burnt battery behind Pumpworks.
   THE TOXIC POOLS hold their liquid: a disc of !st_toxic (water: a body wades in it) over each basin's floor, a faint green light over it.
+  The two by the Spines (pool_n, pool_s) lie on a slope: where the ground falls away a bank holds them (plan.mjs `bank`: its crest 28 over the
+  liquid, running out at 18 degrees), so no pool stands over the ground.
   THE LIGHT. The sun (sky.mjs SUN): a warm rust key (255 182 124, 175: 235 until the owner asked the hot spots down, 2026-12-19) low in the west-south-west, 34 degrees up, so the ruins
   throw long shadows across the valley; a cool sky fill (_diffuse_light 118 132 160, 110) so the shade reads blue-grey through the haze and
   the sandstorms' dust, never black. The lights: the furnaces' glow and the ladles' (st_glow texture lights and candle-flicker lamps),
@@ -181,7 +201,7 @@ THE ART PASS (2026-12-18: the owner, "make it the best it can be"; textures.mjs,
   that nothing goes too dark in the dust (it prints each picture's mean through the air).
 
 GETTING THERE (plan.mjs FORWARD, landings(), BASES helipad)
-  - Forward spawn spots (the mode's respawn radios and APCs): four a side, off the way at a junction where a vehicle drives up: the West
+  - Forward spawn spots (the mode's respawn radios and APCs): four a side, for each of the four sides, off the way at a junction where a vehicle drives up: the West
     Haul Road's meeting with the south link (Cooling Towers and Cinderford West within 9,000 of it), behind Pumpworks on the Foundry Road
     (the first stop out of the base), the Foundry Road's meeting with the middle link (Furnace Nine 6,800 away), and the East Haul Road's
     bend (Relay Mast and The Tailings within 9,000). Each is the other side's turned half round.
@@ -193,7 +213,8 @@ GETTING THERE (plan.mjs FORWARD, landings(), BASES helipad)
 SPAWNS. ts_matchmode places a side at its tier-0 points of tsm_spawns_h9_st_rustwater.cfg (build.mjs writes it to out/ from plan.mjs
   spawnSpots: 64 a side on its yard, 128 apart, facing the enemy; installed to H9XASH/ts/addons/amxmodx/configs) at the countdown and,
   with st_base_respawn 1, until the match starts; a standing barracks takes the respawns after that (ts_strategy.sma, docs/STRATEGY.txt
-  11). Without the file ts_matchmode would split the map's own spawns between two anchors by a guess (which base is whose by chance).
+  11). The third and the fourth side's 64 points each are lines 3 and 4 of the same file, not used while two sides play,
+  and the map has no spawn entities of theirs. Without the file ts_matchmode would split the map's own spawns between two anchors by a guess (which base is whose by chance).
   The map's own info_player_* (TS puts a joining player on one before the mode moves him) stand between the file's points, 90 from the
   nearest, since ts_matchmode prunes a file point within tsm_spawn_prune_dist (64) of one of the map's.
 
@@ -201,8 +222,8 @@ BOTS AND NPCS ON A MAP THIS SIZE (nets.mjs writes both from the plan: the map is
   - msscript (lurkers.cpp: a Strategy map's net holds 16,384 points, found through a 384 grid, no length limit on a link; commit
     2dd5a21d): a lattice of 512 over all the ground a body stands on (the farthest place from a point is 362), each point joined to its
     eight neighbours where the walk is good (no wall of the channel crossed but at the fords and gullies; the bridges' decks have points
-    of their own), places a wreck or a wall took filled in: 9,915 points, 36,736 links. Every place on the ways, in the zones and by the
-    nodes is within 357 of a point; along the ways a point every 512. 268 of the points are the mutants' spots ("spot"): on a Strategy
+    of their own), places a wreck or a wall took filled in: 9,883 points, 36,370 links. Every place on the ways, in the zones and by the
+    nodes is within 384 of a point (but four on the rim's rock behind the new bases, where nobody gets); along the ways a point every 512. 266 of the points are the mutants' spots ("spot"): on a Strategy
     map the roaming mutants spawn only there (the mode engineer, fb4742c4), so they are only on hidden ground (the channel's bed, the
     craters, round the nests and the pools), none in a zone or within its margin (1,500 a field zone, 3,000 a base zone: plan.mjs
     ZONE_MARGIN), none within 500 of a way. Deployed to H9XASH/ts/addons/msscript/mutants/h9_st_rustwater.txt.
@@ -210,7 +231,7 @@ BOTS AND NPCS ON A MAP THIS SIZE (nets.mjs writes both from the plan: the map is
   - RCBot holds 4,096 waypoints (the patched bot; SMAK's writer stops at the stock 1,024, so nets.mjs writes the file itself, as
     ../h9_tsrp_hive does). They follow the ways (every 384 along each middle), the channel's bed, a lattice of 448 in every zone and 512
     on the plateaus, the nodes, the forward spots, the landing places, beside every set piece, and the bridges' decks; joined where a
-    player walks and the bot sees, and what both sides' spawns reach kept: 1,286 waypoints, 2,394 paths. Deployed to
+    player walks and the bot sees, and what every side's spawns reach kept: 1,526 waypoints, 2,746 paths. Deployed to
     H9XASH/rcbot/waypoints/ts and H9XASH/ts/addons/rcbot/waypoints/ts.
 
 THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
@@ -242,34 +263,34 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
   STILL OPEN: the bots see through fog and sand (they trace, they do not render). A cvar the weather publishes (h9_weather_sight) and
   RCBot's and msscript's sight held to it are planned (the AI engineer's), with st_radar's spotting held to it too.
 
-COUNTS AND BUDGET (the fixes' pass's compile of 2026-12-19, out/counts.json)
-  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26, -gamma 0.5): hlcsg 17 s, hlbsp 38 s, hlvis 1 s,
-  hlrad ~3.9 min. No leak, no brush dropped. hlbsp warns of 87 "ambiguous leafnode" spots (507 at the art pass, nearly all the
-  Railhead's thin rails, now noclip, and its two tracks' beds overlapping, now one formation); 51 are still at the Railhead, where the
-  formation's lengths meet the ground's cells (detail brushes overlapping), 36 over the other ruins; a close render shows no face missing.
+COUNTS AND BUDGET (the compile with four bases, the two spurs and the banks of the two pools, 2026-12-22, out/counts.json)
+  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26, -gamma 0.5): hlcsg 21 s, hlbsp 47 s, hlvis 1 s,
+  hlrad ~4.6 min. No leak, no brush dropped. hlbsp warns of 83 "ambiguous leafnode" spots (507 at the art pass, nearly all the
+  Railhead's thin rails, now noclip, and its two tracks' beds overlapping, now one formation); most are still at the Railhead, where the
+  formation's lengths meet the ground's cells (detail brushes overlapping), the rest over the other ruins; a close render shows no face missing.
 
                       used     cap                        headroom
-  brushes, all        19,034   26,000 (STRATEGY.txt 20.1)   6,966 (32,768 is hlcsg's hard cap: 13,734)
-    ground            16,956     (9,618 cells: 336 of 2,048, 1,104 of 1,024, 3,418 of 512, 4,760 of 256; 2,280 level, 14,676 triangles)
-    the ruins          1,777     (landmarks.mjs, and the rail bridges' decks; func_detail: 1,525, and the rails 252 in their own, noclip)
+  brushes, all        21,534   26,000 (STRATEGY.txt 20.1)   4,466 (32,768 is hlcsg's hard cap: 11,234)
+    ground            19,260     (11,022 cells: 336 of 2,048, 938 of 1,024, 3,780 of 512, 5,968 of 256; 2,784 level, 16,476 triangles)
+    the ruins          1,973     (landmarks.mjs, and the rail bridges' decks; func_detail: 1,721, and the rails 252 in their own, noclip)
     channel              202     (200 wall pieces, 2 headwalls)
     set pieces             8     (the stack's fallen shaft)
     clip boxes            75     (over the props, in world)
     pools' liquid          6
     world (sky, clip)     10
-  planes              49,461   131,072                    60%
-  leaves              15,543    32,760 (vis) / 131,072     53% / 88%
-  faces               50,094   262,144                    80%
-  nodes               27,431   262,144                    89%
-  clipnodes           96,915   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
-  marksurfaces        63,737   524,288                    88%
-  vertexes            60,508   524,288                    88%
-  edges / surfedges  115,314 / 227,827                    89% / 56%
-  texinfos             1,956    32,767                    94%
-  lightmap pages         196       256                    23%  (the compiler's count, pages of 128 x 128; Xash's BSP2 pages are
+  planes              53,173   131,072                    60%
+  leaves              16,607    32,760 (vis) / 131,072     49% / 87%
+  faces               53,520   262,144                    80%
+  nodes               30,327   262,144                    88%
+  clipnodes          104,459   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
+  marksurfaces        68,376   524,288                    87%
+  vertexes            64,517   524,288                    88%
+  edges / surfedges  119,950 / 237,529                    53% / 53%
+  texinfos             1,962    32,767                    94%
+  lightmap pages         199       256                    22%  (196 before the new bases; the compiler's count, pages of 128 x 128; Xash's BSP2 pages are
                                                                1,024 x 1,024: docs/XASH_MAPPING_LIMITATIONS.txt 2): the next to watch
   brush models             1       400 (STRATEGY.txt)     399
-  entities               581       800 at run time        the 257 info_player_*; 75 props and 10 node props (st_prop), 124 barricades,
+  entities               611       800 at run time        the 257 info_player_*; 75 props and 10 node props (st_prop), 124 barricades,
                                                           81 lights (remove themselves at spawn), 6 nests, the mode's 21 and the rest
 
 LEFT FOR THE PRODUCTION BUILD

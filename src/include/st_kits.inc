@@ -356,14 +356,15 @@ stock St_KitBest(cls, slot, mask)
 	return best;
 }
 
-/// The weapon a row gives a player of side 1 or 2: the insurgents' (side 2) own where the row names one.
+/// The weapon a row gives a player of a side: the insurgents' own where the row names one, for side 2 and for side 4 (which wears
+/// side 2's kit, as side 3 wears side 1's).
 stock St_KitWeapon(row, side)
 {
 	if (row < 0)
 	{
 		return 0;
 	}
-	if (side == 2 && St_KitField(row, ST_KF_WPN_INS) > 0)
+	if ((side == 2 || side == 4) && St_KitField(row, ST_KF_WPN_INS) > 0)
 	{
 		return St_KitField(row, ST_KF_WPN_INS);
 	}

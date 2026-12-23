@@ -15,11 +15,11 @@ REQUIREMENTS (STRATEGY.txt 20)
   Name              h9_st_<name>. It shows as "Strategy". (Or any name, with st_enabled 2 in the map's mapconfig.)
   Size              playable area 16,000 to 24,000 units across in the brief; Rustwater is 61,440 across (inside the
                     +-32,768 bigworld limit with 2,048 spare). Compiled as BSP2.
-  Bases             at least 12,000 units apart (Rustwater: 43,300)
-  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 19,034)
+  Bases             at least 12,000 units apart (Rustwater, four bases: 28,300 to 49,500; sides 1 and 2 44,100)
+  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 21,534)
   Brush models      at most 400
   Entities          at most 800 at run time (a full 128-player match must fit under the 2048-entity send cap; see
-                    PLAYER_LIMIT_128.txt). Rustwater uses 580.
+                    PLAYER_LIMIT_128.txt). Rustwater uses 611.
   Slopes            ground a vehicle must cross no steeper than 30 degrees; ramps at least 256 wide; roads and passes at
                     least 384 wide
   Zones             6 to 10, one base zone for each side
@@ -69,9 +69,10 @@ Every key is checked at load. A bad key is reported in the server log and the ma
   info_ms_hold       A roaming mutant nest (msscript's entity). 3 to 6, between zones.
   Spawn points       Lobby spawns in each base, as in every match mode (below).
 
-Rustwater's plan, for scale: nine zones (A and I are the bases, B to H field zones; partners A-I, B-H, C-G, D-F), ten nodes (1
-and 10 home nodes, 5 and 6 at Furnace Nine richest at x1.5), a link table that gives 74 base-to-base routes, a concrete channel
-crossed at three fords, four gullies and two bridges, 26 set pieces, six mutant nests, and 124 map barricades.
+Rustwater's plan, for scale: eleven zones (A and I are the bases of sides 1 and 2, B to H field zones; partners A-I, B-H, C-G, D-F; J and K
+the bases of sides 3 and 4), twelve nodes (1, 10, 11 and 12 home nodes, 5 and 6 at Furnace Nine richest at x1.5). While two sides play,
+J, K, 11 and 12 are out of the match. A link table gives 74 base-to-base routes, a concrete channel
+crossed at three fords, four gullies and two bridges, 32 set pieces, six mutant nests, and 124 map barricades.
 
 Instead of entities, every key can come from configs\strategy\<map>.ini, with [base], [node], [zone] and [nobuild] sections and
 one line per entity ("key" "value" pairs, matched by team, targetname or letter; a [nobuild] has "mins" "x y z" "maxs" "x y z").
@@ -116,13 +117,13 @@ BOTS AND THE NETS
 The map is far too big for the usual tools' walk, so Rustwater's nets are written from the plan (export-map\h9_st_rustwater\
 nets.mjs; run it with deploy after any change).
 
- * msscript's net (lurkers). Up to 16,384 points on a Strategy map. Rustwater: a 512 lattice, 9,990 points, 37,261 links,
+ * msscript's net (lurkers). Up to 16,384 points on a Strategy map. Rustwater: a 512 lattice, 9,883 points, 36,370 links,
    joined where the walk is good, no channel wall crossed but at fords, gullies and bridges. Points no more than 4000 apart
    (a soldier's route is limited to 4500 a leg). 266 points are the mutants' spots: on a Strategy map roaming mutants spawn only
    there, on hidden ground and never in a zone or within its margin or within 500 of a way.
  * RCBot waypoints. The patched bot holds 4,096 (the writer of SMAK stops at 1,024, so nets.mjs writes the file itself).
-   Rustwater: 1,257 waypoints, 2,343 paths, along the ways, the channel bed, zones, nodes and plateaus. Check the bots in a game:
-   RCBot's visibility table is worked out on the map's first load.
+   Rustwater: 1,526 waypoints, 2,746 paths, along the ways, the channel bed, zones, nodes and plateaus. Their visibility table
+   ships beside them (export-map\rcbot_vis.mjs), so nothing is worked out at the map's load. Check the bots in a game.
  * export-map\waypoints.mjs and export-map\darkspots.mjs are the general tools (darkspots allows 16,384 points on an h9_st_
    map, 4,096 elsewhere).
 
@@ -130,7 +131,7 @@ THE VEHICLE DRIVE NET. AI-driven vehicles (the commander's DRIVE order) read map
 links where it drives, found by A*. Without the file they fall back to msscript's net, then to straight lines. Rustwater's is
 from export-map\h9_st_rustwater\drivenet.mjs: a 384 lattice where the ground under and 160 round a hull is no steeper than 23
 degrees, clear of landmarks by 150 and of toxic pools by 320, craters kept out (a hull noses into a bowl and cannot climb out),
-links where a hull drives every 32, into the river bed only at a ford or over a bridge. Result: 13,316 points and 50,429 links,
+links where a hull drives every 32, into the river bed only at a ford or over a bridge. Result: 13,099 points and 49,352 links,
 every zone's middle within 240 of a point and every node within 220. Run `node drivenet.mjs deploy` again whenever the ways, set
 pieces, landmarks, pools or crossings change; it stops if the two bases are no longer joined.
 

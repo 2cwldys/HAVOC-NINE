@@ -369,6 +369,7 @@ public:
 	EHANDLE m_hVehicle; // the vehicle that fired it: its traces pass through it
 	EHANDLE m_hAttacker;
 	float m_flDamage = 0, m_flRadius = 0, m_flGravity = 0;
+	float m_flSplash = -1; // the blast's damage where it is not the shell's own (the Anti-Tank Gun's: little to men near it), -1: the same
 	bool m_bGuided = false; // a missile: it turns to where the gun that fired it points
 	bool m_bRocket = false; // a missile or a rocket pod's: reactive and cage armour work on it
 	EHANDLE m_hSeek;        // an anti-air missile: the helicopter it is after (H9VehSeek)
@@ -582,7 +583,7 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	// and the splash then spares it.
 	float spared = DAMAGE_NO;
 	if (H9VehShellGib())
-		H9Gore_Burst(blast, m_flRadius * 0.25f, m_bRocket ? 0.0f : 0.75f, pDirect); // a rocket: only whom it struck
+		H9Gore_Burst(blast, m_flRadius * 0.25f, m_bRocket || m_flSplash >= 0 ? 0.0f : 0.75f, pDirect); // a rocket: only whom it struck
 	if (pDirect && pDirect->pev->takedamage != DAMAGE_NO)
 	{
 		pev->origin = blast; // the facing is worked out from where the shell is
@@ -592,7 +593,7 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	}
 	else
 		pDirect = NULL;
-	TSExplosion(blast, pev, pevAttacker, m_flDamage, DMG_BLAST | DMG_NEVERGIB, m_flRadius * 0.25f, m_flRadius);
+	TSExplosion(blast, pev, pevAttacker, m_flSplash >= 0 ? m_flSplash : m_flDamage, DMG_BLAST | DMG_NEVERGIB, m_flRadius * 0.25f, m_flRadius);
 	if (pDirect && pDirect->pev->takedamage == DAMAGE_NO && pDirect->IsAlive())
 		pDirect->pev->takedamage = spared;
 	UTIL_Remove(this);
@@ -664,6 +665,8 @@ public:
 	void AirFlares();
 	bool AiMayDecoy(); // the charges are the AI's to use: st_ai_smoke, and no person at the wheel or a gun
 	void AiSmoke();
+	void PilotMines();
+	void PilotCrush(); // a tank's pilot drives over an enemy sentry by its way (st_ai_crush)
 	float AirHeight();
 	CBaseEntity* AirMan(int seat); // an AI soldier at a seat's own gun
 	bool SetAirMan(CBaseEntity* pEntity, int seat);
@@ -771,6 +774,8 @@ private:
 	AiHurt m_aiHurt = {0, -100};       // what it took lately, and toward where that came from: an AI driver's smoke
 	Vector m_vecHurtFrom = g_vecZero;
 	float m_flAiSmokeAt = 0;
+	float m_flCrushLook = 0; // when its pilot looks for a sentry to drive over next
+	unsigned m_uMineSum = 0;           // the mines known as it last looked at its way (PilotMines)
 	float m_flLockUntil = -1, m_flLockShare = 0, m_flMissileUntil = -1;
 	float m_flTop = 400;
 	Turret m_tu;
@@ -980,6 +985,12 @@ static bool RunsOver(int side, const edict_t* e)
 #define H9VEH_SENTRIES 64
 static int s_sentries[H9VEH_SENTRIES]; // every standing sentry's index, found with the set pieces below; asked again (RunsOver) at each use
 static int s_nSentries = 0;
+// the guns of buildings that hurt a tank: the MG Tower while st_tower_armour is 1, the Anti-Tank Gun (st_field.inc ST_KIND_*, their pev iuser1)
+#define H9VEH_KIND_TOWER 5
+#define H9VEH_KIND_ATGUN 19
+#define H9VEH_GUNS 32
+static int s_guns[H9VEH_GUNS];
+static int s_nGuns = 0;
 
 // The map's set pieces as hulls (h9_vehicle_move.h PropOther; mp.dll change 144): every st_prop of the table and every standing tank
 // trap (st_building of kind 8, not a wreck); and every solid building, frame and barricade with its footprint (BuildingOther, st_build's
@@ -989,6 +1000,14 @@ static Other s_statics[H9VEH_STATICS];
 static int s_staticSide[H9VEH_STATICS]; // a Strategy building's team (0: nobody's), -1: the map's own set piece
 static int s_nStatics = 0;
 static float s_staticsAt = -1;
+// The mines an AI's vehicles go round (st_mines.sma: classname "st_mine", iuser4 'MINE'; mp.dll change 162): those iuser1 names a side for, a bit
+// each (1 << side), because one of its people saw it. Its own side's never go off under it. s_mineSum changes when a side gets to know of one.
+#define H9VEH_MINE 0x4D494E45
+#define H9VEH_MINES 64
+struct KnownMine { Other o; unsigned sides; };
+static KnownMine s_mines[H9VEH_MINES];
+static int s_nMines = 0;
+static unsigned s_mineSum = 0;
 static void ListStatics()
 {
 	if (s_staticsAt >= 0 && gpGlobals->time >= s_staticsAt && gpGlobals->time < s_staticsAt + 0.25f)
@@ -996,6 +1015,9 @@ static void ListStatics()
 	s_staticsAt = gpGlobals->time;
 	s_nStatics = 0;
 	s_nSentries = 0;
+	s_nGuns = 0;
+	s_nMines = 0;
+	s_mineSum = 0;
 	SidesLook();
 	for (int i = gpGlobals->maxClients + 1; i < gpGlobals->maxEntities && s_nStatics < H9VEH_STATICS; i++)
 	{
@@ -1003,8 +1025,25 @@ static void ListStatics()
 		if (!e || e->free || !e->pvPrivateData || (e->v.flags & FL_KILLME) || !e->v.model)
 			continue;
 		const char* cls = STRING(e->v.classname);
+		if (e->v.iuser4 == H9VEH_MINE)
+		{
+			if (e->v.iuser1 && s_nMines < H9VEH_MINES && !strcmp(cls, "st_mine"))
+			{
+				KnownMine& m = s_mines[s_nMines++];
+				m.o = Other();
+				m.o.origin = W(e->v.origin);
+				m.o.halfLength = m.o.halfWidth = 14;
+				m.o.height = 60; // (never driven over as a kerb is)
+				m.o.ent = i;
+				m.sides = (unsigned)e->v.iuser1;
+				s_mineSum = s_mineSum * 16777619u ^ ((unsigned)i * 8191u + (unsigned)(int)e->v.origin.x * 131u + (unsigned)(int)e->v.origin.y * 7u + m.sides);
+			}
+			continue;
+		}
 		if (e->v.iuser1 == H9VEH_KIND_SENTRY && s_nSentries < H9VEH_SENTRIES && !strcmp(cls, "turret"))
 			s_sentries[s_nSentries++] = i;
+		if ((e->v.iuser1 == H9VEH_KIND_TOWER || e->v.iuser1 == H9VEH_KIND_ATGUN) && s_nGuns < H9VEH_GUNS && !strcmp(cls, "turret"))
+			s_guns[s_nGuns++] = i;
 		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
 		s_staticSide[s_nStatics] = prop ? -1 : e->v.team;
 		if ((prop || trap) && PropOther(STRING(e->v.model), W(e->v.origin), e->v.angles, i, s_statics[s_nStatics]))
@@ -1054,6 +1093,7 @@ static void BuildingsOnNet(const DriveNet& net)
 	for (int i = 0; i < s_nStatics; i++)
 		if (s_staticSide[i] >= 0)
 			sig = sig * 16777619u ^ ((unsigned)s_statics[i].ent * 8191u + (unsigned)(int)s_statics[i].origin.x * 131u + (unsigned)(int)s_statics[i].origin.y * 7u + (unsigned)(int)s_statics[i].yaw + MetBy(s_statics[i]) * 524287u);
+	sig = sig * 16777619u ^ s_mineSum;
 	if (sig == s_sig && s_net == &net && (net.shut.size() == net.links.size()))
 		return;
 	s_sig = sig;
@@ -1066,6 +1106,14 @@ static void BuildingsOnNet(const DriveNet& net)
 		DriveNet::Block b;
 		b.o = s_statics[i];
 		b.sides = IsSide(s_staticSide[i]) ? (1u << s_staticSide[i]) | MetBy(s_statics[i]) : ~0u;
+		list.push_back(b);
+	}
+	for (int i = 0; i < s_nMines; i++)
+	{
+		DriveNet::Block b;
+		b.o = s_mines[i].o;
+		b.sides = s_mines[i].sides;
+		b.soft = true;
 		list.push_back(b);
 	}
 	net.SetBlocks(list.empty() ? NULL : &list[0], (int)list.size(), PILOT_ROUND);
@@ -4277,10 +4325,12 @@ CBaseEntity* H9Vehicle_AimedAt(CBasePlayer* pPlayer)
 }
 
 // The kill feed's name for a vehicle's inflictor (its shell, the vehicle itself), NULL for anything else (multiplay_gamerules.cpp).
-const char* H9Vehicle_KillName(const char* classname)
+const char* H9Vehicle_KillName(const char* classname, const entvars_t* pevInflictor)
 {
 	if (!classname)
 		return NULL;
+	if (pevInflictor && pevInflictor->iuser1 == TOWER_AT && strcmp(classname, "h9_veh_shell") == 0)
+		return TowerGunOf(TOWER_AT)->title; // CmdShot marked it
 	if (strcmp(classname, "h9_veh_artyshell") == 0)
 		return "Artillery";
 	if (strcmp(classname, "h9_veh_shell") == 0)
@@ -4296,6 +4346,32 @@ static CBasePlayer* ArgPlayer(int n)
 	const int index = atoi(CMD_ARGV(n));
 	CBaseEntity* p = index >= 1 && index <= gpGlobals->maxClients ? UTIL_PlayerByIndex(index) : NULL;
 	return p && p->IsPlayer() ? static_cast<CBasePlayer*>(p) : NULL;
+}
+
+// h9_veh_soldier <side 1 to 4> <a folder of models/player, or a model's path>: who is shown as that side's soldier at a gun or in a seat (Strategy: st_build
+// tells sides 3 and 4, whom mp_teammodels does not know). It has to be precached; "" or one that is not: side 3 has side 1's, side 4 side 2's.
+static void CmdSoldier()
+{
+	const int side = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
+	if (side < 1 || side > 4)
+		return;
+	const char* name = CMD_ARGC() > 2 ? CMD_ARGV(2) : "";
+	char path[160];
+	if (strstr(name, ".mdl"))
+		snprintf(path, sizeof(path), "%s", name);
+	else
+		snprintf(path, sizeof(path), "models/player/%s/%s.mdl", name, name);
+	const int index = *name && H9VehOnDisk(path) ? MODEL_INDEX(path) : 0;
+	if (index > 0)
+	{
+		s_iSideModel[side] = index;
+		snprintf(s_szSideModel[side], sizeof(s_szSideModel[side]), "%s", path);
+	}
+	else if (side > 2)
+	{
+		s_iSideModel[side] = s_iSideModel[side - 2];
+		snprintf(s_szSideModel[side], sizeof(s_szSideModel[side]), "%s", s_szSideModel[side - 2]);
+	}
 }
 
 static CH9Vehicle* ArgVehicle(int n)
@@ -4462,6 +4538,57 @@ static void CmdMissile()
 	EMIT_SOUND_DYN(pentFrom, CHAN_WEAPON, "weapons/rocketfire1.wav", 1.0f, ATTN_NORM * 0.4f, 0, 88 + RANDOM_LONG(0, 6));
 }
 
+// h9_veh_shot <the entity that fires> <x> <y> <z> <dir x> <y> <z> <damage> <radius> <the blast's damage> [player it is credited to]: a tank's
+// shell from there along that way, for a building's gun: st_build.sma's Anti-Tank Gun. What it strikes takes the damage, what is near it
+// the blast's. Its side is the firing entity's pev team, and its iuser1 that one's (the building's kind).
+static const float SHOT_SPEED = 4500, SHOT_GRAVITY = 0.25f; // as the tank's cannon; st_build.sma's SB_AT_SPEED and SB_AT_FALL lay the gun by them
+static void CmdShot()
+{
+	const int from = CMD_ARGC() > 10 ? atoi(CMD_ARGV(1)) : 0;
+	if (from <= gpGlobals->maxClients || from >= gpGlobals->maxEntities)
+		return;
+	edict_t* pentFrom = INDEXENT(from);
+	if (FNullEnt(pentFrom))
+		return;
+	float v[9];
+	for (int i = 0; i < 9; i++)
+		v[i] = (float)atof(CMD_ARGV(2 + i));
+	const Vector at(v[0], v[1], v[2]), way = Vector(v[3], v[4], v[5]).Normalize();
+	CH9VehShell* pShell = way.Length() > 0.5f ? GetClassPtr((CH9VehShell*)NULL) : NULL;
+	if (!pShell)
+		return;
+	pShell->pev->origin = at;
+	pShell->pev->angles = UTIL_VecToAngles(way);
+	pShell->Spawn();
+	pShell->pev->velocity = way * SHOT_SPEED;
+	pShell->pev->owner = pentFrom;
+	pShell->pev->team = pentFrom->v.team;
+	pShell->pev->iuser1 = pentFrom->v.iuser1;
+	pShell->m_hVehicle = CBaseEntity::Instance(pentFrom);
+	CBasePlayer* pBy = ArgPlayer(11);
+	pShell->m_hAttacker = pBy ? static_cast<CBaseEntity*>(pBy) : CBaseEntity::Instance(pentFrom);
+	pShell->m_flDamage = Clamp(v[6], 0, 10000);
+	pShell->m_flRadius = Clamp(v[7], 0, 1000);
+	pShell->m_flSplash = Clamp(v[8], 0, 10000);
+	pShell->m_flGravity = SHOT_GRAVITY;
+	pShell->Bore(at - way * 110); // the barrel's end is through a wall: the wall is met
+	// as the tank's (FireCannon): st_vfx finds it by its class and this life
+	MESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
+	WRITE_BYTE(TE_BEAMFOLLOW);
+	WRITE_SHORT(pShell->entindex());
+	WRITE_SHORT(s_a.beam);
+	WRITE_BYTE(4); // life, tenths
+	WRITE_BYTE(3); // width
+	WRITE_BYTE(255);
+	WRITE_BYTE(210);
+	WRITE_BYTE(140);
+	WRITE_BYTE(200);
+	MESSAGE_END();
+	Emit(pentFrom, CHAN_WEAPON, SND_CANNON, 1.0f, ATTN_NORM * 0.35f, 108 + RANDOM_LONG(0, 6));
+	UTIL_ScreenShake(at, 5.0f, 120.0f, 0.5f, 500.0f);
+	GroundBlast(pentFrom, at, way, 0.7f);
+}
+
 // h9_rocket_seek <player> <vehicle|0>: his rocket launcher has a lock on it: a rocket he fires within half a second goes after it.
 static struct
 {
@@ -4544,6 +4671,8 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_rearm", CmdRearm);
 	g_engfuncs.pfnAddServerCommand("h9_veh_lock", CmdLock);
 	g_engfuncs.pfnAddServerCommand("h9_veh_missile", CmdMissile);
+	g_engfuncs.pfnAddServerCommand("h9_veh_shot", CmdShot);
+	g_engfuncs.pfnAddServerCommand("h9_veh_soldier", CmdSoldier);
 	g_engfuncs.pfnAddServerCommand("h9_rocket_seek", CmdSeek);
 }
 

@@ -30,7 +30,8 @@
 #define ST_AIW_SUPPLY     11    // the Supply Depot (st_supply; research Logistics Management)
 #define ST_AIW_AATOWER    12    // the Anti-Air Tower: once an enemy aircraft was seen
 #define ST_AIW_HELIPAD    13    // the Helipad: once its AI can fly (st_aiplan.inc StAp_Helipad)
-#define ST_AIW_KINDS      13
+#define ST_AIW_ATGUN      14    // the Anti-Tank Gun: once enemy vehicles were met (st_ai_atgun; st_aiplan.inc StAp_AtGuns)
+#define ST_AIW_KINDS      14
 
 /* ---- an operation's stages ----------------------------------------------------------------------------------------------- */
 
