@@ -26,13 +26,13 @@ export const KEYS = { [A]: crypto.randomBytes(32).toString("hex"), [B]: crypto.r
 export const hmacHex = (key, text) => crypto.createHmac("sha256", key).update(text).digest("hex");
 export const randomHex = (n) => crypto.randomBytes(n).toString("hex");
 
-export async function app(settings = {}, { peers = null, byLinkToken, friends = null } = {}) {
-  const t = await startApp({ limits: CORE_ROOMY }, { servers: [{ name: "Hive", address: A }, { name: "Port", address: B }, { name: "Other", address: C }] });
+export async function app(settings = {}, { peers = null, byLinkToken, friends = null, targets = {} } = {}) {
+  const t = await startApp({ limits: CORE_ROOMY }, { servers: [{ name: "Hive", address: A, target: targets[A] }, { name: "Port", address: B, target: targets[B] }, { name: "Other", address: C, target: targets[C] }] });
   const clock = { ms: Date.now() };
   migrate(t.app.db, "presence", MIGRATIONS, {});
   const dataDir = path.join(t.config.dataDir, "modules", "presence");
   const core = t.app.accounts;
-  const p = createPresence({
+  const make = () => createPresence({
     db: t.app.db,
     transaction: (fn) => transaction(t.app.db, fn),
     router: t.app.router.scoped(["/api/presence"]),
@@ -53,10 +53,19 @@ export async function app(settings = {}, { peers = null, byLinkToken, friends = 
     limits: { RateLimiter, ipKey },
     now: () => clock.ms,
   });
+  const p = make();
   p.start();
   writeKeys(path.join(dataDir, "server-keys.json"), new Map(Object.entries(KEYS).map(([k, key]) => [k, { key, created: "2026-12-01T00:00:00Z" }])));
   p.keys.touch();
-  return { ...t, p, clock, sec: () => Math.floor(clock.ms / 1000), advance(seconds) { clock.ms += seconds * 1000; }, async close() { p.stop(); await t.close(); } };
+  return { ...t, p, clock, sec: () => Math.floor(clock.ms / 1000), advance(seconds) { clock.ms += seconds * 1000; }, async close() { this.p.stop(); await t.close(); },
+    // h9web is started again on the same database: what was in memory alone is gone
+    again() {
+      this.p.stop();
+      t.app.router.routes = t.app.router.routes.filter((r) => !r.pattern.startsWith("/api/presence"));
+      this.p = make();
+      this.p.start();
+      this.p.keys.touch();
+    } };
 }
 
 // A game that this account runs on its own PC, enrolled (enroll.js).

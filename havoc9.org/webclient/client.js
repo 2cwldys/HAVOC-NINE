@@ -1624,7 +1624,7 @@
       if (performance.now() < sock.retryAt) return null;
       let ws, opened = false;
       try {
-        ws = new WebSocket(relay);
+        ws = new WebSocket(relay + (net.proves ? "?proof=1" : "")); // the engine says so (cl_idproof.c)
       } catch (e) {
         note("net: no relay: " + e.message);
         return null;

@@ -1,0 +1,62 @@
+diff --git a/engine/client/cl_idproof.c b/engine/client/cl_idproof.c
+index d88a23a..539deb9 100644
+--- a/engine/client/cl_idproof.c
++++ b/engine/client/cl_idproof.c
+@@ -36,7 +36,8 @@ characters, only with a cl_h9_userid of 32 lowercase hex characters, and at most
+ SHA-256 is FIPS 180-4 and HMAC is RFC 2104: FWGS has MD5 and no SHA-256. A test build compiles the
+ hashing part alone with H9_IDPROOF_SELFTEST defined.
+ 
+-The browser build has neither the command nor the key: its players are vouched for by h9web's relay.
++The browser build answers too, with the player id its page gave it. It has no device_id.ini: every browser game sends the same
++sixteen characters as its device id, which h9web takes only from a player its own relay has on that server, and binds to nobody.
+ */
+ 
+ #include <stdint.h>
+@@ -235,7 +236,6 @@ static void H9_IdProof( const char *userid, const uint8_t device[16], const char
+ }
+ 
+ #ifndef H9_IDPROOF_SELFTEST
+-#if !XASH_EMSCRIPTEN
+ 
+ #if XASH_WIN32
+ #include <windows.h>
+@@ -250,6 +250,18 @@ static qboolean h9_device_ok;
+ static double h9_answered[4]; // when the last four answers went, a ring
+ static int h9_next;
+ 
++#if XASH_EMSCRIPTEN
++#include <emscripten.h>
++
++static qboolean H9_DeviceLoad( void )
++{
++	memcpy( h9_device, "h9-browser-game.", sizeof( h9_device )); // modules/presence/index.js, WEB_DEVICE_ID
++	EM_ASM({ if( Module.net ) Module.net.proves = 1; }); // the page's relay tells h9web so (client.js)
++	return true;
++}
++
++#else // !XASH_EMSCRIPTEN
++
+ static qboolean H9_RandomBytes( uint8_t *out, size_t n )
+ {
+ #if XASH_WIN32
+@@ -318,6 +330,8 @@ static qboolean H9_DeviceLoad( void )
+ 	return true;
+ }
+ 
++#endif // !XASH_EMSCRIPTEN
++
+ /*
+ ==============
+ CL_H9IdChallenge_f
+@@ -364,11 +378,4 @@ void CL_H9Id_Init( void )
+ 	Cvar_DirectSet( &cl_h9idv, h9_device_ok ? "1" : "0" );
+ }
+ 
+-#else // XASH_EMSCRIPTEN
+-
+-void CL_H9Id_Init( void )
+-{
+-}
+-
+-#endif // XASH_EMSCRIPTEN
+ #endif // H9_IDPROOF_SELFTEST

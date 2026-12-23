@@ -127,6 +127,8 @@ new const KEY[] = "H9:"  // in front of a central character's key in this server
 new g_state[MAXPL], g_slot[MAXPL], g_rev[MAXPL], g_inv[MAXPL], g_invRev[MAXPL]
 new g_bank[MAXPL], g_bankRev[MAXPL]   // the container of the kind bank (ARP_H9Vault), 0: he has none
 new g_cid[MAXPL][40], g_adminBits[MAXPL], g_tries[MAXPL]
+new g_own[MAXPL]            // the havoc9.org account whose characters he was shown: the one his own game has proved here (h9p_account); 0: none yet
+new g_listOf[MAXPL][40]     // the player id the last list was asked for
 new g_names[MAXPL][SLOTS][33], g_money[MAXPL][SLOTS], g_bankm[MAXPL][SLOTS], g_where[MAXPL][SLOTS][48], g_slots[MAXPL]
 new bool:g_naming[MAXPL], g_newSlot[MAXPL]
 
@@ -585,6 +587,7 @@ screen_start(id)
 	g_state[id] = ST_SCREEN
 	g_adminBits[id] = 0
 	hold(id, true)
+	g_own[id] = 0
 	g_cid[id][0] = 0
 	h9_cid_get(id, g_cid[id], charsmax(g_cid[]))
 	list_in(id, 2.0)
@@ -651,15 +654,39 @@ public CmdScreen(id)
 	return PLUGIN_HANDLED
 }
 
+// The player id a client names is his word alone. His characters are the account's his own game has proved in this very slot (h9_presence):
+// the list's answer names the account of the id, and nothing is loaded, made or deleted before the two are the same.
+bool:own(id)
+	return g_own[id] > 0 && h9p_account(id) == g_own[id]
+
+bool:own_list(id, const account[])
+{
+	new name[64]
+	g_own[id] = 0
+	if (equal(g_listOf[id], g_cid[id]) && h9p_account_name(id, name, charsmax(name)) && equali(name, account))
+		g_own[id] = h9p_account(id)
+	else if (name[0] && !equali(name, account) && g_tries[id] % 6 == 0)
+		log_amx("[arp_h9_central] #%d says the player id of %s, and his game proved the account %s: nothing is loaded", get_user_userid(id), account, name)
+	return g_own[id] > 0
+}
+
+own_wait(id)
+{
+	if (++g_tries[id] % 6 == 0)
+		tell(id, "Waiting for your game to prove your havoc9.org account to this server.")
+	if (g_state[id] == ST_SCREEN)
+		list_in(id, g_tries[id] > 20 ? 5.0 : 2.0)
+}
+
 public AskList(id)
 {
 	if (!is_user_connected(id) || (g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED))
 		return
 	if (!g_cid[id][0])
 		h9_cid_get(id, g_cid[id], charsmax(g_cid[]))
+	copy(g_listOf[id], charsmax(g_listOf[]), g_cid[id])
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw("}")
 	if (!post_call(id, CALL_LIST, "/arp/characters") && g_state[id] == ST_SCREEN)
 	{
@@ -836,9 +863,13 @@ public SrvDel()
 		tell(id, "That character is in play: take another one first.")
 		return PLUGIN_HANDLED
 	}
+	if (!own(id))
+	{
+		own_wait(id)
+		return PLUGIN_HANDLED
+	}
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(slot)
 	app_raw(",^"name^":")
@@ -864,11 +895,15 @@ srv_player()
 
 create(id, slot, const name[])
 {
+	if (!own(id))
+	{
+		own_wait(id)
+		return
+	}
 	g_newSlot[id] = slot
 	copy(g_newName[id], charsmax(g_newName[]), name)
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(slot)
 	app_raw(",^"gender^":")
@@ -1215,6 +1250,19 @@ claims_answer(EzJSON:root)
 claim(id, slot)
 {
 	g_slot[id] = slot
+	if (!own(id))
+	{
+		g_state[id] = ST_SCREEN
+		if (!g_own[id] || h9p_account(id))
+			own_wait(id)
+		else
+		{
+			// his proof is asked for again (h9_presence): the same character when it is there
+			remove_task(id)
+			set_task(2.0, "Retry", id)
+		}
+		return
+	}
 	// his last save of a moment ago comes first, and which ships are here: he may carry a deed
 	if (lost_has(g_cid[id]) || ships_do("H9Ships_Books") == 1)
 	{
@@ -1225,8 +1273,7 @@ claim(id, slot)
 	}
 	g_state[id] = ST_CLAIM
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(slot)
 	new bool:space = ships_do("H9Ships_InSpace") > 0
@@ -1367,6 +1414,16 @@ ms_load(id, EzJSON:ch, EzJSON:data)
 		log_amx("[arp_h9_central] %s's adventure part (slot %d) could not be read here: it stays in the database as it is", g_cid[id], g_slot[id])
 		tell(id, "Your character's adventure part could not be read on this server. It is safe in the database, and nothing of it is changed here.")
 	}
+}
+
+// Who a call is about: the player id, which anyone can say, and the slot on this server, which the site compares with the slot that gave
+// the proof
+app_id(id)
+{
+	app_raw(",^"id^":")
+	app_str(g_cid[id])
+	app_raw(",^"at^":")
+	app_num(id)
 }
 
 // What msscript has of his character now into g_adv and the summary's variables; false: the database keeps what it has.
@@ -2591,8 +2648,7 @@ admin_mask()
 ask_admin(id)
 {
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw("}")
 	post_call(id, CALL_ADMIN, "/arp/admin")
 }
@@ -4443,8 +4499,7 @@ bool:ship_call(id)
 	if (id < 1 || id >= MAXPL || g_state[id] != ST_LOADED || !is_user_connected(id))
 		return false
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(g_slot[id])
 	return true
@@ -5104,6 +5159,11 @@ public H9Central_Invite(id, ship, who, const text[])
 			app_num(ship)
 			app_raw(who ? ",^"guest^":" : ",^"text^":")
 			app_str(who ? g_cid[who] : text)
+			if (who)
+			{
+				app_raw(",^"guestAt^":")
+				app_num(who)
+			}
 			app_raw("}")
 			if (post_call(id, CALL_INVITE, "/arp/space/invite", ship))
 				return
@@ -5815,6 +5875,13 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			}
 			if (g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED)
 				return
+			new account[33], server[48], there[48]
+			ezjson_object_get_string(root, "account", account, charsmax(account))
+			if (!own_list(id, account))
+			{
+				own_wait(id)
+				return
+			}
 			g_slots[id] = min(SLOTS, ezjson_object_get_number(root, "slots"))
 			if (ezjson_object_has_value(root, "renewSeconds", EzJSONNumber))
 				g_renewSeconds = max(15, ezjson_object_get_number(root, "renewSeconds"))
@@ -5823,8 +5890,6 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				g_names[id][s][0] = 0
 				g_where[id][s][0] = 0
 			}
-			new account[33], server[48], there[48]
-			ezjson_object_get_string(root, "account", account, charsmax(account))
 			h9p_server(server, charsmax(server))
 			new EzJSON:list = ezjson_object_get_value(root, "characters")
 			new count = ezjson_array_get_count(list)

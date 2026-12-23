@@ -169,7 +169,7 @@ export function createArpSpace(c) {
     let out;
     tx(() => {
       const { ch, sh } = commanded(server, account, body);
-      const a = here ? playerAccount(server, body.guest) : typeof body.text === "string" && body.text.length <= 64 ? accounts.getByUsername(body.text.trim()) : null;
+      const a = here ? playerAccount(server, body.guest, body.guestAt ?? null) : typeof body.text === "string" && body.text.length <= 64 ? accounts.getByUsername(body.text.trim()) : null;
       if (!a) throw new HttpError(404, "not_found", "No HAVOC 9 account of that name.");
       if (a.id === account.id) throw new HttpError(400, "yourself", "That is you.");
       if (!q.guest.get(sh.id, a.id, t) && q.guests.all(sh.id, t).length >= MAX_GUESTS) throw new HttpError(409, "too_many", "At most " + MAX_GUESTS + " guests at a time.");

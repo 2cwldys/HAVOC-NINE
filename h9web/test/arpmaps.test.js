@@ -198,7 +198,11 @@ describe("the central maps: changes of the lists", () => {
       assert.equal(r.status, 200, r.text);
       assert.equal(r.json.saves[0].error, undefined);
       assert.equal((await call("ships/here", A, on)).json.ships.length, names ? 1 : 2);
-      // the character it holds is loaded again, as after an admin's edit; anybody else's is not, while somebody is in play
+      // the character it holds is loaded again, after an admin's edit that the next save hears of; anybody else's is not, while somebody is in play
+      if (names) {
+        t.app.db.prepare("UPDATE arp_characters SET rev = rev + 1, lease_rev = rev + 1 WHERE name = 'Neo One'").run();
+        assert.equal((await call("commit", A, on, { saves: [{ id: id("Neo"), slot: 1, rev: ch.rev, money: 1, bank: 1 }] })).json.saves[0].error, "conflict");
+      }
       r = await call("claim", A, on, { id: id("Neo"), slot: 1 });
       assert.equal(r.status, 200, r.text);
       ch = r.json.character;

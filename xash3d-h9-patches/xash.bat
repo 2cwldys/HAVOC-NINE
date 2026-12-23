@@ -240,6 +240,7 @@ if exist "%FWGS%\.git" (
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-modcfg.patch" || exit /b 1
     call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-smokeall.patch" || exit /b 1
     call :patch "%FWGS%" "%XASH%\patches\engine-h9-modfiles.patch" || exit /b 1
+    call :patch "%FWGS%" "%XASH%\patches\engine-h9-webidproof.patch" || exit /b 1
     call :patch "%FWGS%\3rdparty\mainui" "%XASH%\patches\mainui-h9-modfiles.patch" || exit /b 1
 )
 

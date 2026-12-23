@@ -3893,3 +3893,8 @@ spawn points with `h9_world_flat` 1 against 0: 37, 10 and 4 dB before (two of th
 the text on the screen and a thing that swings. ts_bikini at three places 37 to 43 dB, ts_awaken at one 44 dB; ts_casa and ts_neobaroque looked at. The
 old renderer looked at on ts_dojo. h9chain: every link applies plain. NOT measured: the time it saves. The browser build never had the fault: `WB_Ready` is off there
 (`XASH_EMSCRIPTEN`), and with it all of this patch.
+
+### 2026-12-23 -- engine-h9-webidproof.patch (new)
+
+- `engine/client/cl_idproof.c`: the browser build answers the server's question for the player id too, as the Windows game does.
+- After `engine-h9-modfiles.patch` in `xash.bat`. The Windows build's code is unchanged by it; the browser build was rebuilt with it.
