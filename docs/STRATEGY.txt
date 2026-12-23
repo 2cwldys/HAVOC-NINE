@@ -2972,11 +2972,6 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
-  * rcbot_st_suppress 1 (the default; CHANGE 51, not tried in a game): when the enemy a bot fought goes out of its sight it fires bursts for 2.6
-    seconds at the place where it last saw him, 300 to 2000 units off, while others of its side are near; two at one place at the most, nobody of
-    its side in the line, and it keeps enough rounds. With the M60 or MG42 it kneels for it. It never knows more than that place.
-  * rcbot_st_cover 1 (the default; CHANGE 51, not tried in a game): a bot that comes to stand behind something low with an enemy in sight stays up to
-    seven seconds: up to fire, down to load, when it is hit and in between. Then it goes on with its order. The AI soldiers do neither.
   * rcbot_st_gunners 1 (the default; CHANGE 46, not tried in a game): bot gunners of tanks, APCs, trucks and buggies aim ahead of what moves, fire
     only when the gun points there, and hold fire with their own side in the line. At men a tank's gunner uses the coaxial gun while the cannon loads.
     A designed vehicle's grenade launcher, light cannon, rockets and missile are aimed with their own figures (CHANGE 47; needs the mp.dll that
@@ -3021,9 +3016,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     full plate: class, or everybody aboard. Nearest first, 8 at most, none over another; fading with distance (people 700 to 1800 units,
     vehicles 1400 to 3200) and in the haze; not through walls. None in the commander's view, on the full map or with the scoreboard up.
   * His class's icon (ts_matchmode's sprites/tsm_class.spr, tsm_class_icons) stands left of the name in the plate. The same icon floating
-    over his head is left out while his plate shows it, and fades as the plate comes; where he has no plate (too far, behind a wall, his
-    plate gave way to a nearer man's, cl_h9_st_plates 0, every other mode) it floats as ever, and where it would lie on another man's
-    plate it is drawn beside that plate, clear of every plate, star and other icon.
+    over his head is not drawn in Strategy, with a plate or without (too far, behind a wall, his plate gave way to a nearer man's).
+    It floats as ever with cl_h9_st_plates 0 and in every other mode; the markers sudden death puts over the other side stay.
   * A star in the side's colour stands over its commander, farther than the plates, and on the radar and the map. In a vehicle it is on
     the vehicle's plate. An AI commander has no body, so no star. st_cmd_star 0: none.
   * The other side gets none of it: the server sends health and who commands to one's own side only (delta.lst: health).
