@@ -93,6 +93,7 @@ new g_base[ST_MAX_ZONES + 1];
 new g_letter[ST_MAX_ZONES + 1];
 new g_name[ST_MAX_ZONES + 1][32];
 new g_owner[ST_MAX_ZONES + 1];          // who holds it, as this plugin last reported it (the core sets it at the countdown)
+new g_pside[ST_MAX_ZONES + 1];
 new g_prog[ST_MAX_ZONES + 1];           // -full .. +full (include\st_field.inc)
 new g_state[ST_MAX_ZONES + 1];          // TSB_QUIET, TSB_TAKING, TSB_CONTESTED (TSB_OFF out of play)
 new g_taker[ST_MAX_ZONES + 1];          // the side moving it while g_state is TSB_TAKING
@@ -100,7 +101,8 @@ new Float:g_warned[ST_MAX_ZONES + 1]; // when the holders were last told their z
 new g_told_taker[ST_MAX_ZONES + 1];     // the taker last reported to the core
 new g_told_prog[ST_MAX_ZONES + 1];      // and the progress (0-100, -1 idle)
 new g_block[ST_MAX_ZONES + 1];          // why the side inside does not move it (ST_CAPB_*)
-new g_cnt[ST_MAX_ZONES + 1][3];         // capturers of each side inside at the last tick
+new g_cnt[ST_MAX_ZONES + 1][ST_SIDES + 1];   // capturers of each side inside at the last tick
+// with three or four sides a zone's progress counts up from 0 for one side only, this one (the holder, or who is building it up)
 new g_bld_n[ST_MAX_ZONES + 1];         // the buildings standing in each zone, looked at each second (12.2)
 new g_bld_ent[ST_MAX_ZONES + 1][ZN_BLD_MAX], g_bld_side[ST_MAX_ZONES + 1][ZN_BLD_MAX];
 new g_soldiers[ST_MAX_ZONES + 1][ST_SIDES + 1];    // msscript soldiers of each side inside, counted each second
@@ -303,14 +305,17 @@ reset_zone(z, owner)
 {
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	g_owner[z] = owner;
-	g_prog[z] = St_CapHeld(owner, full);
+	g_prog[z] = held_prog(owner, full);
+	g_pside[z] = owner;
 	g_state[z] = TSB_QUIET;
 	g_taker[z] = 0;
 	g_told_taker[z] = 0;
 	g_told_prog[z] = -1;
 	g_block[z] = ST_CAPB_OK;
-	g_cnt[z][1] = 0;
-	g_cnt[z][2] = 0;
+	for (new s = 1; s <= ST_SIDES; s++)
+	{
+		g_cnt[z][s] = 0;
+	}
 	paint(z);
 }
 
@@ -320,7 +325,7 @@ paint(z)
 	new b = g_beacon[z];
 	if (b > 0 && pev_valid(b))
 	{
-		set_pev(b, pev_skin, g_owner[z]);
+		set_pev(b, pev_skin, g_owner[z] > 2 ? 0 : g_owner[z]);   // the beacon has skins for two sides
 	}
 	new r = g_ring[z];
 	if (r > 0 && pev_valid(r) && g_ring_ok)
@@ -359,6 +364,10 @@ publish(z)
 	set_pev(r, pev_iuser1, z);
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	new Float:progress = float(g_prog[z]) / float(full);
+	if (St_Sides() > 2 && g_pside[z] == 2)
+	{
+		progress = -progress;   // readers take a minus for side 2's
+	}
 	if (st_phase() != ST_PHASE_PLAY)
 	{
 		tsb_ring(r, TSB_OFF, 0, progress, g_height[z], 0, 0);
@@ -436,8 +445,10 @@ public task_tick()
 		for (new z = 1; z <= g_zone_n; z++)
 		{
 			g_state[z] = TSB_QUIET;
-			g_cnt[z][1] = 0;
-			g_cnt[z][2] = 0;
+			for (new s = 1; s <= ST_SIDES; s++)
+			{
+				g_cnt[z][s] = 0;
+			}
 			publish(z);
 		}
 		return;
@@ -475,8 +486,10 @@ public task_tick()
 	new bool:show = (g_ticks % 2 == 0);   // the bars, twice a second
 	for (new z = 1; z <= g_zone_n; z++)
 	{
-		g_cnt[z][1] = cnt[z][1] + g_soldiers[z][1];
-		g_cnt[z][2] = cnt[z][2] + g_soldiers[z][2];
+		for (new s = 1; s <= St_Sides(); s++)
+		{
+			g_cnt[z][s] = cnt[z][s] + g_soldiers[z][s];
+		}
 		step(z, players, pnum);
 		if (show)
 		{
@@ -518,8 +531,10 @@ count_soldiers()
 {
 	for (new z = 1; z <= g_zone_n; z++)
 	{
-		g_soldiers[z][1] = 0;
-		g_soldiers[z][2] = 0;
+		for (new s = 1; s <= ST_SIDES; s++)
+		{
+			g_soldiers[z][s] = 0;
+		}
 	}
 	if (!get_pcvar_num(g_cv_soldiers))
 	{
@@ -713,7 +728,7 @@ public nat_zone_barring(plugin, params)
 step(z, const players[], pnum)
 {
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
-	new mover = St_CapMover(g_cnt[z][1], g_cnt[z][2]);
+	new mover = zone_mover(z);
 	g_block[z] = ST_CAPB_OK;
 	if (mover < 0)
 	{
@@ -721,7 +736,8 @@ step(z, const players[], pnum)
 		publish(z);
 		return;
 	}
-	if (mover == 0 || St_CapDone(g_owner[z], mover, g_prog[z], full))
+	new bool:done = St_Sides() == 2 ? St_CapDone(g_owner[z], mover, g_prog[z], full) : (g_owner[z] == mover && g_prog[z] >= full);
+	if (mover == 0 || done)
 	{
 		set_state(z, TSB_QUIET, 0);
 		publish(z);
@@ -736,9 +752,18 @@ step(z, const players[], pnum)
 		return;
 	}
 	new rate = St_CapRate(g_cnt[z][mover], get_pcvar_num(g_cv_maxcap), floatround(get_pcvar_float(g_cv_speedup) * 100.0));
-	g_prog[z] = St_CapStep(g_prog[z], mover, rate, ZN_TICK_MS, full);
-	set_state(z, TSB_TAKING, mover);
-	new ev = St_CapEvent(g_owner[z], mover, g_prog[z], full);
+	new ev;
+	if (St_Sides() == 2)
+	{
+		g_prog[z] = St_CapStep(g_prog[z], mover, rate, ZN_TICK_MS, full);
+		set_state(z, TSB_TAKING, mover);
+		ev = St_CapEvent(g_owner[z], mover, g_prog[z], full);
+	}
+	else
+	{
+		ev = many_step(z, mover, rate * ZN_TICK_MS, full);
+		set_state(z, TSB_TAKING, mover);
+	}
 	if (ev == ST_CAP_LOST)
 	{
 		lose(z, mover);
@@ -748,6 +773,56 @@ step(z, const players[], pnum)
 		take(z, mover, players, pnum);
 	}
 	publish(z);
+}
+
+/// Who moves a zone this tick: the one side that has capturers inside; 0 nobody, -1 more than one (contested).
+zone_mover(z)
+{
+	if (St_Sides() == 2)
+	{
+		return St_CapMover(g_cnt[z][1], g_cnt[z][2]);
+	}
+	new mover = 0;
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		if (g_cnt[z][s] > 0)
+		{
+			if (mover)
+			{
+				return -1;
+			}
+			mover = s;
+		}
+	}
+	return mover;
+}
+
+/// A zone held by side (0 nobody) in full, as g_prog keeps it.
+held_prog(side, full)
+{
+	if (St_Sides() == 2)
+	{
+		return St_CapHeld(side, full);
+	}
+	return side ? full : 0;
+}
+
+/// One tick of a zone with three or four sides: another side's progress is worn to 0 first, then the mover builds its own.
+many_step(z, mover, work, full)
+{
+	if (g_pside[z] != mover && g_prog[z] > 0)
+	{
+		g_prog[z] = max(g_prog[z] - work, 0);
+		if (g_prog[z] > 0)
+		{
+			return ST_CAP_NONE;
+		}
+		g_pside[z] = mover;
+		return g_owner[z] ? ST_CAP_LOST : ST_CAP_NONE;
+	}
+	g_pside[z] = mover;
+	g_prog[z] = min(g_prog[z] + work, full);
+	return (!g_owner[z] && g_prog[z] >= full) ? ST_CAP_TAKEN : ST_CAP_NONE;
 }
 
 /// What a zone shows changes (TSB_*), and who moves it; the core hears of a new taker at once (a refinery there is cut off while the enemy takes it).
@@ -787,6 +862,14 @@ taking_pct(z, taker)
 {
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	new owner = g_owner[z];
+	if (St_Sides() > 2)
+	{
+		if (St_IsFoe(taker, owner))
+		{
+			return 100 - St_CapPercent(g_prog[z], full);
+		}
+		return St_CapPercent(g_pside[z] == taker ? g_prog[z] : 0, full);
+	}
 	if (St_IsFoe(taker, owner))
 	{
 		new held = (owner == 1) ? g_prog[z] : -g_prog[z];
@@ -824,7 +907,8 @@ take(z, side, const players[], pnum)
 {
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	g_owner[z] = side;
-	g_prog[z] = St_CapHeld(side, full);
+	g_prog[z] = held_prog(side, full);
+	g_pside[z] = side;
 	g_state[z] = TSB_QUIET;
 	g_taker[z] = 0;
 	g_told_taker[z] = 0;
@@ -887,7 +971,12 @@ take(z, side, const players[], pnum)
 /// Each human standing in a zone sees it: the taker's bar, contested, or why nothing moves.
 bars(z, const players[], pnum)
 {
-	if (!g_cnt[z][1] && !g_cnt[z][2])
+	new inside = 0;
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		inside += g_cnt[z][s];
+	}
+	if (!inside)
 	{
 		return;
 	}
@@ -905,7 +994,13 @@ bars(z, const players[], pnum)
 		strtoupper(sname);
 		formatex(text, charsmax(text), "ZONE %c -- %s TAKING IT", g_letter[z], sname);
 		live = ST_NL_INFO;
-		if (g_taker[z] == 1)
+		if (g_taker[z] > 2)
+		{
+			new rgb[3];
+			st_side_colour(g_taker[z], rgb);
+			r = rgb[0]; g = rgb[1]; b = rgb[2];
+		}
+		else if (g_taker[z] == 1)
 		{
 			r = 0; g = 170; b = 255;
 		}
@@ -926,7 +1021,7 @@ bars(z, const players[], pnum)
 	}
 	else if (g_block[z] == ST_CAPB_BUILDINGS)
 	{
-		new n = barring(z, St_CapMover(g_cnt[z][1], g_cnt[z][2]));
+		new n = barring(z, zone_mover(z));
 		formatex(text, charsmax(text), "ZONE %c: DESTROY %d ENEMY BUILDING%s FIRST", g_letter[z], n, n == 1 ? "" : "S");
 		r = 200; g = 200; b = 200;
 	}
