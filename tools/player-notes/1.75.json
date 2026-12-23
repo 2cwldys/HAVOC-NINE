@@ -86,7 +86,7 @@
   {
    "id": 17,
    "section": "Menus and screen",
-   "text": "The credits are now laid out in sections, and the credits page on havoc9.org names many more makers, including some that were missing."
+   "text": "The credits are now laid out in sections, and the credits page on havoc9.org names many more makers, including some that were missing, and corrects where some music comes from."
   },
   {
    "id": 18,
@@ -837,6 +837,21 @@
    "id": 168,
    "section": "Roleplay and Adventure",
    "text": "In the browser, an Adventure Gate now offers adventure servers already running that you can reach, alone or with a group, and says why when there is none to join."
+  },
+  {
+   "id": 169,
+   "section": "Servers and hosting",
+   "text": "The Linux server no longer crashes when an admin lists its loaded plugins."
+  },
+  {
+   "id": 170,
+   "section": "Website",
+   "text": "On havoc9.org each release's patch notes now have their own page, and the downloads page lists the newest five releases."
+  },
+  {
+   "id": 171,
+   "section": "Menus and screen",
+   "text": "Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior and HAVOC 9's own team deathmatch maps get a new dark HUD and scoreboard; a setting restores the old look."
   }
  ],
  "commits": {
@@ -1824,6 +1839,19 @@
   "32297c5385": 0,
   "5bfe4fa6b5": 0,
   "f0a8655e10": 0,
-  "0610cf3a55": 0
+  "0610cf3a55": 0,
+  "50493d9fd9": 169,
+  "a210b34285": 170,
+  "cc839fc413": 170,
+  "a5bc6b3c59": 171,
+  "cb8199be61": 17,
+  "895145475f": 17,
+  "ab46f41461": 0,
+  "a8a8bfaee7": 0,
+  "2179ee8344": 0,
+  "6ad1178c01": 0,
+  "224fd2cde3": 0,
+  "ff96cb43e7": 0,
+  "65e595a994": 0
  }
 }
