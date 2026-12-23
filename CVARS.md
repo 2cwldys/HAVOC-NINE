@@ -1818,6 +1818,31 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
 | `st_side4_color` | `70 170 60` | Side 4's colour, "red green blue" (green). Nothing draws it yet. |
 
+### How to change a team's name, tag, colour, icon and soldier
+
+In a map's `mapconfigs/<map>.cfg` (or `ts_strategy.cfg` for every map):
+
+```
+// side 1 (side 2: the same with 2)
+tsm_team1_name_h9 "Iron League"
+tsm_team1_tag_h9 "IRL"
+st_side1_color "200 120 40"
+st_side1_emblem "irl"            // gfx/vgui/h9_sides/emblem_irl.tga
+st_side1_picture "irl_soldier"   // gfx/vgui/h9_sides/irl_soldier.tga
+
+// side 3 (side 4: the same with 4)
+tsm_team3_name_h9 "Sable Company"
+tsm_team3_tag_h9 "SBL"
+st_side3_color "160 80 200"
+st_side3_emblem "sbl"
+st_side3_picture ""              // "" the faction file's, else the model
+st_faction3 "hel"                // configs/strategy/factions/hel.ini
+```
+
+The emblem is 256 x 256, white on clear, drawn in the side's colour; the soldier picture 332 x 360; both 32 bit `.tga`
+on the server, downloaded by players as the map loads. All six default to "" (sides 1 and 2: blue and red). Without a
+picture the card draws the soldiers' model (sides 1 and 2: the Assault class's of `tsm_class1`).
+
 #### ts_survival
 
 `src/ts_survival.sma`. Config: `ts_survival.cfg`. 17 cvars.

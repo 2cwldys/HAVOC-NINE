@@ -192,6 +192,7 @@ new Float:g_hseen[ENT_MAX][ST_SIDES];   // when each side last saw it, [side - 1
 new g_hnext;                       // the next of them the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
+new g_card_missing;                 // the card files already logged as not there
 new bool:g_v4;                      // three or four sides on this map: the feed is version 2
 new g_most = ST_SIDES;              // the highest side the feed names
 
@@ -324,11 +325,19 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on = register_cvar("st_radar", "1");
-	// sides 1 and 2 on the join team cards (sides 3 and 4: their faction file): file names in gfx/vgui/h9_sides, "" the game's own choice by tag
-	register_cvar("st_side1_emblem", "");
-	register_cvar("st_side2_emblem", "");
-	register_cvar("st_side1_picture", "");
-	register_cvar("st_side2_picture", "");
+	// The join team cards (STRATEGY.txt 15.10g). Sides 1 and 2 keep the client's blue and red while their colour is "". Emblem and picture: file
+	// names in gfx/vgui/h9_sides, "" the game's own choice (sides 3 and 4: their faction file's). A value changed in a match shows from the next
+	// time a player is sent the sides (a new match, a team change); a file added to the folder is downloaded from the next map.
+	register_cvar("st_side1_color", "");
+	register_cvar("st_side2_color", "");
+	new cvar[24];
+	for (new side = 1; side <= ST_SIDES_MAX; side++)
+	{
+		formatex(cvar, charsmax(cvar), "st_side%d_emblem", side);
+		register_cvar(cvar, "");
+		formatex(cvar, charsmax(cvar), "st_side%d_picture", side);
+		register_cvar(cvar, "");
+	}
 	g_cv_radar = register_cvar("st_radar_allow", "1");
 	g_cv_markers = register_cvar("st_markers_allow", "1");
 	g_cv_chat_sound = register_cvar("st_chat_sound", "1");            // a ping in the players' games when somebody writes in the chat
@@ -689,29 +698,49 @@ looks(id)
 		w_string(text);
 		for (new k = 0; k < 2; k++)
 		{
-			new name[64], tga[96];
-			name[0] = 0;
-			if (side > 2)
-			{
-				st_faction_get(side, k == 0 ? "emblem" : "picture", name, charsmax(name));
-			}
-			else
-			{
-				formatex(key, charsmax(key), "st_side%d_%s", side, k == 0 ? "emblem" : "picture");
-				get_cvar_string(key, name, charsmax(name));
-			}
-			if (name[0])
-			{
-				look_file(k == 0, name, tga, charsmax(tga));
-				if (!St_PlainName(name, k == 0 ? 23 : 31) || !file_exists(tga, true))
-				{
-					name[0] = 0;
-				}
-			}
+			new name[64];
+			card_file(side, k, name, charsmax(name));
 			w_string(name);
 		}
 		w_send(id);
 	}
+}
+
+/// The emblem (k 0) or picture (k 1) of a side's card into name: st_sideN_emblem or _picture, else (sides 3 and 4) the faction file's; "" when
+/// neither names a plain file that is there.
+card_file(side, k, name[], len)
+{
+	new key[24];
+	formatex(key, charsmax(key), "st_side%d_%s", side, k == 0 ? "emblem" : "picture");
+	get_cvar_string(key, name, len);
+	trim(name);
+	if (name[0] && card_there(side, k, name))
+	{
+		return;
+	}
+	name[0] = 0;
+	if (side > 2 && st_faction_get(side, k == 0 ? "emblem" : "picture", name, len) && !card_there(side, k, name))
+	{
+		name[0] = 0;
+	}
+}
+
+/// Whether name is a card file that is there; one that is not is logged once a map.
+bool:card_there(side, k, const name[])
+{
+	new tga[96];
+	look_file(k == 0, name, tga, charsmax(tga));
+	if (St_PlainName(name, k == 0 ? 23 : 31) && file_exists(tga, true))
+	{
+		return true;
+	}
+	new bit = 1 << (side * 2 + k);
+	if (!(g_card_missing & bit))
+	{
+		g_card_missing |= bit;
+		log_amx("[STRATEGY] side %d: ^"%s^" is not a picture in gfx/vgui/h9_sides; the game's own is shown.", side, name);
+	}
+	return false;
 }
 
 w_string(const s[])

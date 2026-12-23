@@ -3418,6 +3418,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   gfx/vgui/h9_sides/sides.txt gives model and emblem by the side's tag.
   Keys: 1 to n the sides; with two, 3 spectate and 4 auto-assign; with three or four, 5 and 6; 0 close. "Full" counts against
   the smallest other side. Auto-assign takes the smallest side, of equals the one with the fewest people.
+  How to change a team's name, tag, colour, icon and soldier (a map's mapconfigs\<map>.cfg; "" leaves the game's own):
+    tsm_team1_name_h9 "Iron League"   tsm_team1_tag_h9 "IRL"   st_side1_color "200 120 40"
+    st_side1_emblem "irl"             st_side1_picture "irl_soldier"                             (side 2: the same with 2)
+    tsm_team3_name_h9 "Sable Company" tsm_team3_tag_h9 "SBL"   st_side3_color "160 80 200"
+    st_side3_emblem "sbl"             st_side3_picture ""      st_faction3 "hel"                 (side 4: the same with 4)
+  Sides 3 and 4: a set cvar goes before the faction file's line. Every plainly named .tga of the server's gfx/vgui/h9_sides
+  is on the download list; a name with no file is logged and the game's own shown.
 
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the

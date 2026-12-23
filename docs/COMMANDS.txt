@@ -8848,6 +8848,18 @@ st_side1_emblem           ""         side 1's sign on the join team cards: gfx/v
 st_side2_emblem           ""         the same, side 2
 st_side1_picture          ""         side 1's soldier on its card: gfx/vgui/h9_sides/<name>.tga (332 x 360); "" the model's
 st_side2_picture          ""         the same, side 2
+st_side1_color            ""         side 1's colour on the join team card, red green blue; "" blue
+st_side2_color            ""         the same, side 2; "" red
+st_side3_emblem           ""         side 3's card sign, emblem_<name>.tga; "" its faction file's
+st_side4_emblem           ""         the same, side 4
+st_side3_picture          ""         side 3's card soldier, <name>.tga; "" its faction file's, else the model
+st_side4_picture          ""         the same, side 4
+
+ How to change a team's name, tag, colour, icon and soldier (in a map's mapconfigs\<map>.cfg):
+   sides 1 and 2: tsm_team1_name_h9, tsm_team1_tag_h9, st_side1_color, st_side1_emblem, st_side1_picture (2 for side 2)
+   sides 3 and 4: tsm_team3_name_h9, tsm_team3_tag_h9, st_side3_color, st_side3_emblem, st_side3_picture, st_faction3
+   e.g. tsm_team1_name_h9 "Iron League"; tsm_team1_tag_h9 IRL; st_side1_color "200 120 40"; st_side1_emblem irl
+        tsm_team3_name_h9 "Sable Company"; tsm_team3_tag_h9 SBL; st_side3_color "160 80 200"; st_side3_emblem sbl
  st_veh_model_<type>3 4    ""         a vehicle type's model for that side
  st_veh_wreck_<type>3 4    ""         and its wreck
 
