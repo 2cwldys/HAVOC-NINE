@@ -28,7 +28,7 @@
 //
 // The routes:
 //   POST /api/presence/report                 game servers only: X-H9-Server, X-H9-Signature
-//   GET  /api/presence/now                    who is playing where (accounts that show it, and guests)
+//   GET  /api/presence/now                    who is playing where (accounts that show it, and how many guests)
 //   GET  /api/presence/accounts?u=a,b,c       several accounts at once (a forum thread's authors)
 //   GET  /api/presence/account/:username      one account's card
 //   GET  /api/presence/me                     signed in: everything about your own presence
@@ -53,13 +53,12 @@
 // appear in a public read. A report that asks for names gets, per player slot, the account name a
 // verified player plays under, or that a name is an account's (the plugin applies them).
 //
-// Guests: a report may also name the people on its server who play without an account (its
-// "guests": slot, name and minutes; the plugin decides who they are, and leaves out bots and the
-// server's own machine). They are kept in memory alone, until the server's next report or
-// sessionTimeoutSeconds without one, and show under their server, marked as guests. A slot that is
-// an account's never shows as a guest, whatever that account's switches say; nor does anybody
-// under the name of an account that hides being in game, or where. A server whose plugin does not
-// say (an older one) has a number alone: its people less the accounts on it.
+// Guests: how many people play on a server without an account, a number and nothing else. The plugin
+// (1.18) counts them and leaves out bots and the server's own machine; the answer's "known" tells it
+// which slots are an account that did not prove itself, so that a player who hides being in game does
+// not turn up in it. Never more than the server's people less the accounts on it, and that alone for a
+// server whose plugin does not say. An older plugin (1.17) lists them: they are counted here by slot,
+// and their names and minutes are neither read nor kept.
 //
 // The report's authentication: X-H9-Signature is HMAC-SHA256 over the raw body, keyed with that
 // server's own key (keys.js; bin/presence-key.js makes it). The body's ts must be within
@@ -98,10 +97,8 @@ export const DEFAULTS = Object.freeze({
   // answer a report that asks for names (h9_presence_names on the game server): a verified account
   // plays under its username, and nobody else under a registered name
   inGameNames: true,
-  // people who play without an account show as guests in "who's playing" and "online now"; false: none
-  // do, nor their number. At most guestsPerServer names a server; the rest of them are counted
+  // how many people play without an account, in "who's playing" and "online now"; false: not even that
   guests: true,
-  guestsPerServer: 32,
   // the largest report body taken: h9_presence's report is at most about 82 KiB, every one of
   // 128 slots at its largest (nginx's location /api/ and Caddy's @api allow 128k)
   maxBodyBytes: 131072,
@@ -209,7 +206,7 @@ const WHOLE = {
   pollHoldSeconds: [0, 25], chatMaxChars: [10, 160], chatRetentionDays: [1, 365], chatCooldownSeconds: [0, 600],
   dataValueMax: [16, 4096], dataKeysPerAccount: [1, 1024], dataRowsPerCommunity: [100, 10000000], dataLogRetentionDays: [1, 365],
   communitiesPerAccount: [1, 100], claimMinutes: [1, 1440], webClientSeconds: [60, 3600],
-  authFreshSeconds: [30, 86400], authQuietSeconds: [30, 86400], authHoldSeconds: [60, 31536000], guestsPerServer: [0, 128], presetMaxComponents: [10, 2000], presetMaxEntries: [10, 10000],
+  authFreshSeconds: [30, 86400], authQuietSeconds: [30, 86400], authHoldSeconds: [60, 31536000], presetMaxComponents: [10, 2000], presetMaxEntries: [10, 10000],
 };
 
 export function presenceSettings(raw = {}) {
@@ -482,8 +479,8 @@ export function createPresence(deps) {
 
   // ---- the views' caches -------------------------------------------------------------------------
 
-  // server -> { at, list: [{ name, since }] or null (it does not say) or false (it reports none), known: the
-  // accounts its last report placed, times: name -> { since, seen } }: in memory alone, replaced by every report
+  // server -> { at, count: how many play there without an account, or null (it does not say), known: the
+  // accounts its last report placed }: in memory alone, replaced by every report
   const guestsOn = new Map();
   const views = new Map(); // account id -> { at, card }
   let nowCache = null;
@@ -750,32 +747,17 @@ export function createPresence(deps) {
     };
   }
 
-  // Who plays without an account on a server: { names: [{ name, minutes }], count }, at most
-  // guestsPerServer names. From its last report; for a server that does not say (an older plugin), a
-  // number alone: its people less the accounts on it, and those are only counted, never told, so one that
-  // hides being in game does not show as a guest either.
+  // How many people play on a server without an account. From its last report; for a server that does not
+  // say (a plugin before 1.17), or without the plugin, its people less the accounts on it, and those are
+  // only counted, never told, so one that hides being in game does not count as a guest either.
   function guestsAt(key, t) {
-    const none = { names: [], count: 0 };
-    if (!s.guests || !serverView(key).listed || privateServer(key)) return none;
+    if (!s.guests || !serverView(key).listed || privateServer(key)) return 0;
     const g = guestsOn.get(key);
     const fresh = !!g && t - g.at <= s.sessionTimeoutSeconds;
-    if (fresh && g.list === false) return none;
-    if (fresh && g.list) {
-      const names = g.list.filter((x) => !hiddenName(x.name));
-      return { names: names.slice(0, s.guestsPerServer).map((x) => ({ name: x.name, minutes: Math.max(0, Math.floor((t - x.since) / 60)) })), count: names.length };
-    }
+    if (fresh && g.count !== null) return g.count;
     const known = new Set(fresh ? g.known : []);
     for (const r of store.onlineOn(key)) if (active(r)) known.add(r.account_id);
-    return { names: [], count: Math.max(0, (serverInfo(key).humans || 0) - known.size) };
-  }
-
-  // The name of an account that hides being in game, or where: a guest under it is not shown, as it may
-  // well be that account's owner in a game that is not linked.
-  function hiddenName(name) {
-    const account = name ? accounts.getByUsername(name) : null;
-    if (!account) return false;
-    const priv = privacyOf(account.id);
-    return !priv.game || !priv.where;
+    return Math.max(0, (serverInfo(key).humans || 0) - known.size);
   }
 
   // Who is where, for "who's playing" and "online now": in game by server (or, with "where"
@@ -795,7 +777,7 @@ export function createPresence(deps) {
   function entryFor(key, t) {
     const sv = serverView(key);
     const g = gameOn(key, t);
-    return { server: { name: sv.name, address: sv.address }, map: g.map, mode: g.mode, detail: g.detail, mapPicture: pictureFor(g.map), players: [], guests: [], guestCount: 0 };
+    return { server: { name: sv.name, address: sv.address }, map: g.map, mode: g.mode, detail: g.detail, mapPicture: pictureFor(g.map), players: [], guestCount: 0 };
   }
 
   function nowAll() {
@@ -838,19 +820,18 @@ export function createPresence(deps) {
     for (const [id, n] of webSockets) if (n > 0) consider(id);
     for (const id of webPage.keys()) if (pageOpen(id, t)) consider(id);
     if (activeSince) for (const id of activeSince(t - s.siteActiveSeconds) || []) consider(id);
-    // guests: under their server, which is listed for them alone too
+    // guests: their number under the server, which is listed for them alone too
     let guests = 0;
     for (const key of new Set([...byServer.keys(), ...guestsOn.keys(), ...(servers && typeof servers.listed === "function" ? servers.listed().map((e) => e.address) : [])])) {
-      const g = guestsAt(key, t);
+      const n = guestsAt(key, t);
       let entry = byServer.get(key);
       if (!entry) {
-        if (!g.count) continue;
+        if (!n) continue;
         entry = entryFor(key, t);
         byServer.set(key, entry);
       }
-      entry.guests = g.names;
-      entry.guestCount = g.count;
-      guests += g.count;
+      entry.guestCount = n;
+      guests += n;
     }
     const bySince = (a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : a.username.localeCompare(b.username));
     const shown = [];
@@ -863,7 +844,7 @@ export function createPresence(deps) {
     web.sort((a, b) => a.username.localeCompare(b.username));
     site.sort((a, b) => a.username.localeCompare(b.username));
     const list = shown.sort((a, b) => b.players.length + b.guestCount - a.players.length - a.guestCount || a.server.name.localeCompare(b.server.name));
-    // players: the accounts in game; guests: those beside them who play without one
+    // players: the accounts in game; guests: how many beside them play without one
     const data = { generated: iso(t), players, guests, servers: list, elsewhere, web, site };
     nowCache = { at: tms, data, byServer };
     return nowCache;
@@ -1002,54 +983,51 @@ export function createPresence(deps) {
     });
   }
 
-  // The people without an account a report lists: { slot, name, minutes }, with web: 1 for one who says the
-  // browser client is what they play in. null: the report does not say (an older plugin); false: that
-  // server reports no guests (its h9_presence_guests 0).
-  function readGuests(list) {
+  // What a report says of its guests: their number ("guestCount", h9_presence 1.18), or the slots of the
+  // list 1.17 sends, each with whether it is the browser client: nothing else of that list is read. 0: that
+  // server reports none (its h9_presence_guests 0). null: it does not say (an older plugin).
+  function readGuests(body) {
+    if (body.guestCount === false || (body.guestCount === undefined && body.guests === false)) return 0;
+    if (body.guestCount !== undefined) {
+      if (!whole(body.guestCount) || body.guestCount > s.maxPlayers) throw new HttpError(400, "bad_request", "guestCount must be a number up to " + s.maxPlayers + ", or false.");
+      return body.guestCount;
+    }
+    const list = body.guests;
     if (list === undefined || list === null) return null;
-    if (list === false) return false;
     if (!Array.isArray(list)) throw new HttpError(400, "bad_request", "guests must be a list, or false.");
     if (list.length > s.maxPlayers) throw new HttpError(413, "too_many_players", "At most " + s.maxPlayers + " guests a report.");
-    const out = new Map(); // slot -> guest
+    const out = new Map(); // slot -> whether it is the browser client
     for (const g of list) {
       if (!g || typeof g !== "object" || Array.isArray(g)) throw new HttpError(400, "bad_request", "Each guest must be an object.");
       if (!(Number.isSafeInteger(g.slot) && g.slot >= 1 && g.slot <= 255)) throw new HttpError(400, "bad_request", "A guest's slot must be a player slot, 1 to 255.");
-      out.set(g.slot, { name: cleanText(g.name, 64), minutes: whole(g.minutes) ? Math.min(g.minutes, 10080) : 0, web: g.web === 1 });
+      out.set(g.slot, g.web === 1);
     }
     return out;
   }
 
-  // Keeps what a report says of its guests. Every slot whose id is an account's goes, also one whose proof
-  // failed, whose id is listed twice or whose device is refused: a player who hides being in game must not
-  // turn up as a guest. A browser player whose game named no id is still an account's: the relay says which
-  // accounts are on this server, so as many browser guests go as there are of those without a slot.
-  function keepGuests(server, list, players, index, slots, t) {
+  // Keeps the number. Of a list, every slot whose id is an account's goes, also one whose proof failed,
+  // whose id is listed twice or whose device is refused: a player who hides being in game must not turn up
+  // as a guest. A browser player whose game named no id is still an account's: the relay says which
+  // accounts are on this server, so as many browser guests go as there are of those without a slot. No
+  // number is above the server's people less the accounts known to be on it.
+  function keepGuests(server, said, people, players, index, slots, t) {
     const known = new Set(slots.map((e) => e.accountId).filter(Boolean));
-    if (list) {
+    let count = said;
+    if (said instanceof Map) {
       for (const p of players) {
         const accountId = p.id && p.slot ? index.get(p.id) : undefined;
-        if (accountId !== undefined && accountId !== null) list.delete(p.slot);
+        if (accountId !== undefined && accountId !== null) said.delete(p.slot);
       }
-      let unplaced = store.onlineOn(server).filter((r) => r.relay === 1 && !known.has(r.account_id)).length;
-      for (const [slot, g] of list) {
-        if (unplaced < 1) break;
-        if (!g.web) continue;
-        list.delete(slot);
-        unplaced--;
-      }
+      const unplaced = store.onlineOn(server).filter((r) => r.relay === 1 && !known.has(r.account_id)).length;
+      const browsers = [...said.values()].filter(Boolean).length;
+      count = said.size - Math.min(unplaced, browsers);
     }
-    // a map change starts the plugin's minutes anew: a guest who was here within rejoinSeconds goes on, as
-    // an account does
-    const before = guestsOn.get(server);
-    const times = new Map(before ? [...before.times].filter(([, x]) => t - x.seen <= s.rejoinSeconds) : []);
-    const out = [];
-    for (const g of list ? list.values() : []) {
-      const was = g.name ? times.get(g.name) : null;
-      const since = Math.min(t - g.minutes * 60, was ? was.since : t);
-      if (g.name) times.set(g.name, { since, seen: t });
-      out.push({ name: g.name, since });
+    if (count !== null && people !== null) {
+      const here = new Set(known);
+      for (const r of store.onlineOn(server)) if (active(r)) here.add(r.account_id);
+      count = Math.min(count, Math.max(0, people - here.size));
     }
-    guestsOn.set(server, { at: t, list: list ? out : list, known, times });
+    guestsOn.set(server, { at: t, count, known });
   }
 
   // The players a report lists, checked; a malformed one refuses the whole report. A report may
@@ -1145,7 +1123,7 @@ export function createPresence(deps) {
     if (last && body.ts <= last.last_ts) throw refused(409, "replay", "A report as new or newer has already been accepted from this server.", { server });
     const withNames = body.names === true;
     const players = readPlayers(body.players, withNames);
-    const guests = readGuests(body.guests);
+    const guests = readGuests(body);
     const map = cleanMap(body.map);
     const mode = cleanText(body.mode, 48) || null;
     const detail = cleanText(body.detail, 96) || null;
@@ -1264,7 +1242,7 @@ export function createPresence(deps) {
       }
       for (const accountId of touched) resolve(accountId, t);
     });
-    keepGuests(server, guests, players, index, slots, t);
+    keepGuests(server, guests, whole(body.humans) ? body.humans : null, players, index, slots, t);
     changed(touched);
     log.debug("presence.report", { server, players: players.length, matched: sightings.size });
     // every other slot the report lists, for a members-only server's gate: an id no account gives
@@ -1290,6 +1268,8 @@ export function createPresence(deps) {
     }
     // the slots that proved an account, for an accounts-only server's check (h9_require_account)
     reply.proven = slots.filter((e) => e.slot && e.proven).map((e) => e.slot);
+    // the slots that are an account's all the same: the plugin does not count them as guests
+    reply.known = slots.filter((e) => e.slot && e.accountId && !e.proven).map((e) => e.slot);
     if (community.membersOnly(server)) reply.members = true;
     // the country the server itself reports from, for its weather's season (h9_weather.sma); not stored
     if (rc.country) reply.country = rc.country;

@@ -175,16 +175,6 @@
         return e;
       }
 
-      // Somebody who plays without an account: the name as the server gives it, marked, without a link.
-      function guestItem(g) {
-        var li = node("li");
-        li.title = "Plays without a havoc9.org account. The name is not checked: it may be anybody's.";
-        li.appendChild(node("bdi", "server-guest", g.name || "no name"));
-        li.appendChild(node("span", "server-guest-tag", "GUEST"));
-        li.appendChild(node("span", null, typeof g.minutes === "number" ? g.minutes + " min" : ""));
-        return li;
-      }
-
       function detailsFor(s) {
         var box = node("div", "server-detail");
         var pic = node("img", "server-detail-pic");
@@ -199,8 +189,7 @@
         (now && Array.isArray(now.servers) ? now.servers : []).forEach(function (e) {
           if (e.server && e.server.address === s.address) mine = e;
         });
-        var guests = mine && Array.isArray(mine.guests) ? mine.guests : [];
-        var guestCount = mine ? Math.max(Number(mine.guestCount) || 0, guests.length) : 0;
+        var guestCount = mine ? Number(mine.guestCount) || 0 : 0; // people without an account: their number alone
         text.appendChild(node("span", "h9-dim", s.online === false ? "Not answering right now." :
           humansOf(s) + " of " + (Number(s.max) || 0) + " playing" + (guestCount ? ", " + guestCount + (guestCount === 1 ? " guest" : " guests") : "") + (bots ? ", and " + bots + (bots === 1 ? " bot" : " bots") : "") + "."));
         var entry = null;
@@ -211,7 +200,7 @@
         var players = entry && Array.isArray(entry.players) ? entry.players : [];
         if (!now) {
           text.appendChild(node("span", "h9-dim", "Who is playing could not be read just now."));
-        } else if (!players.length && !guests.length) {
+        } else if (!players.length) {
           text.appendChild(node("span", "h9-dim", "No havoc9.org players here right now" + (humansOf(s) ? ": everyone here plays without an account, or keeps it to themselves." : ".")));
         } else {
           var ul = node("ul", "server-detail-list");
@@ -223,9 +212,8 @@
             li.appendChild(node("span", null, p.verified === false ? "unverified" : typeof p.minutes === "number" ? p.minutes + " min" : ""));
             ul.appendChild(li);
           });
-          guests.forEach(function (g) { ul.appendChild(guestItem(g)); });
           text.appendChild(ul);
-          var others = humansOf(s) - players.length - guests.length;
+          var others = humansOf(s) - players.length;
           if (others > 0) text.appendChild(node("span", "h9-dim", "and " + others + (others === 1 ? " other player" : " other players") + " without a havoc9.org account on show."));
         }
         text.appendChild(node("span", "h9-dim", "connect " + s.address));

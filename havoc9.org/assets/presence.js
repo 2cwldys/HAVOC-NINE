@@ -134,9 +134,6 @@
     ".h9p-grp .h9p-names{margin:0;padding:0 0 .8rem}",
     ".h9p-who-more{padding:.8rem 0;border-top:1px solid var(--border,#3a2140);color:var(--text-dim,#c0adb8)}.h9p-who-more a{color:var(--text,#f4e9e2);font-weight:600}",
     ".h9p-online .h9p-count.is-site,.h9p-online .h9p-label.is-site{color:var(--orange,#ff4d00)}",
-    // somebody who plays without an account: a plain name, and the mark that never leaves it
-    ".h9p-guest{overflow-wrap:anywhere;min-width:0;color:var(--text-dim,#c0adb8)}",
-    ".h9p-guest-tag{flex:none;margin-left:.45rem;padding:0 .35rem;border:1px solid var(--border,#3a2140);font-size:.78rem;font-weight:700;letter-spacing:.06em;color:var(--text-muted,#98848f)}",
     // the players online, by name: on the online line and in the who's-playing block
     ".h9p-online .h9p-name,.h9p-names .h9p-name{color:#fff}",
     ".h9p-online .h9p-name:hover,.h9p-names .h9p-name:hover{color:var(--orange,#ff4d00)}",
@@ -497,23 +494,14 @@
     if (list.length > NAMES_SHOWN) line.append(" and " + (list.length - NAMES_SHOWN) + " others");
   }
 
-  // The people on a server who play without an account: their names, as the server gives them, each
-  // with the GUEST mark, no link and no card; unnamed ones (an older server gives a number alone, and a
-  // long list is cut) in one line. null when there are none.
-  const GUEST = "Plays without a havoc9.org account. The name is not checked: it may be anybody's.";
-  const guestCount = (s) => Math.max(Number(s.guestCount) || 0, Array.isArray(s.guests) ? s.guests.length : 0);
+  // The people on a server who play without an account: their number, never who they are.
+  const GUEST = "Playing without a havoc9.org account.";
+  const guestCount = (s) => Number(s.guestCount) || 0;
   const onServer = (s) => s.players.length + guestCount(s);
 
-  function guestItem(g) {
-    return el("li", { title: GUEST }, el("i", { class: "h9p-dot is-online" }), el("bdi", { class: "h9p-guest", text: g.name || "no name" }),
-      el("span", { class: "h9p-guest-tag", text: "GUEST" }), el("span", { class: "h9p-for", text: typeof g.minutes === "number" ? g.minutes + " min" : "" }));
-  }
-
-  function guestItems(s, room) {
-    const named = (s.guests || []).slice(0, Math.max(0, room)), rest = guestCount(s) - named.length;
-    const out = named.map(guestItem);
-    if (rest > 0) out.push(el("li", { class: "h9p-more", title: GUEST, text: named.length ? "and " + rest + (rest === 1 ? " other guest" : " other guests") : rest + (rest === 1 ? " guest" : " guests") + ", playing without an account" }));
-    return out;
+  function guestLine(s) {
+    const n = guestCount(s);
+    return n ? el("li", { class: "h9p-more", title: GUEST, text: n + (n === 1 ? " guest" : " guests") + ", playing without an account" }) : null;
   }
 
   // "3 playing, 1 guest": everybody on the server, and how many of them are guests; "" without guests
@@ -542,7 +530,7 @@
           gameText(s) ? el("span", { class: "h9p-server-game", text: gameText(s) }) : null,
           progress(s) ? el("span", { class: "h9p-server-game", text: progress(s) }) : null,
           playingCount(s) ? el("span", { class: "h9p-server-game", text: playingCount(s) }) : null,
-          el("ul", { class: "h9p-names" }, capped(s.players, who), guestItems(s, NAMES_SHOWN - s.players.length)))));
+          el("ul", { class: "h9p-names" }, capped(s.players, who), guestLine(s)))));
     }
     if (elsewhere.length) {
       box.append(el("div", { class: "h9p-server" }, el("div", { class: "h9p-server-text" },
@@ -576,7 +564,7 @@
   function whoRow(key, name, game, map, count, list, cls, open, server) {
     const names = el("ul", { class: "h9p-names" }, list.slice(0, NAMES_OPEN).map((p) => whoItem(p, cls)));
     if (list.length > NAMES_OPEN) names.append(el("li", { class: "h9p-more", text: "and " + (list.length - NAMES_OPEN) + (list.length >= LIST_LIMIT ? " or more" : "") + " others" }));
-    if (server) names.append(...guestItems(server, NAMES_OPEN - list.length));
+    if (server && guestCount(server)) names.append(guestLine(server));
     const people = server ? playingCount(server) : "";
     return el("details", { class: "h9p-grp", "data-h9-row": key, open },
       el("summary", null, map ? picture(map, "h9p-thumb") : el("i", { class: "h9p-dot " + cls }),
