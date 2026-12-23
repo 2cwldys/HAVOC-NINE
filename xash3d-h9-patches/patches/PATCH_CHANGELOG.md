@@ -153,6 +153,7 @@ about the first kind:
 | 104 | `engine-h9-nrbatch.patch` | `ref/gl/gl_nruniform.c`, `gl_nruniform.h` (new), `gl_newrender.c` (`R_NewRenderStudioMeshes` new), `gl_studio.c`, `gl_local.h` | `h9_nr_batch` (0, the default: nothing changes). 1: the new renderer hands a model to the graphics driver in whole meshes and does not send a setting its shader has already. Not in the shipped ref_gl.dll yet. The last ref/gl patch of the chain |
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 | 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
+| 107 | `engine-h9-worldbatch.patch` | `ref/gl/gl_rsurf.c` (`WB_*`, `R_WorldBatchShutdown`, `R_RenderBrushPolyBatched` new; `R_DrawTextureChains`, `R_BlendLightmaps`, `R_RenderFullbrights`, `R_RenderDetails`, `R_DrawWorld`, `GL_BuildLightmaps`), `gl_opengl.c`, `gl_local.h` | `h9_world_batch` (1, not saved). Without `gl_vbo` the world's faces that follow each other with the same texture, lightmap page, fullbright or detail texture go to the driver in one call, from one buffer. 0: each on its own, as before. After `engine-h9-nrbatch.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3631,3 +3632,15 @@ game itself, the menu over a running game (left out by code), and the browser bu
 The smoke from all sides: out of the game, over 60 seconds, the four quarters have 13.2, 12.4, 13.3 and 13.9 of 255 on average (before: 17.1, 12.0,
 9.4 and 11.9), at the worst moment one has 2.3 times as much as another (before: 11.7), 1.3 ms of CPU a frame at 60 frames a second (before: 0.7).
 Started once in the menu with the new renderer at 1920x1080, exit 0. Not tried: the frame time in the game.
+
+### 2026-12-22 -- engine-h9-worldbatch.patch: the world in batches without gl_vbo (new)
+
+What changed: see row 107. The same corners, coordinates, order and triangles (the polygon's own fan) as `DrawGLPoly` and `DrawGLPolyChain` sent one by
+one now lie in a buffer made once a map, and `glDrawElements` takes all that share a texture. Water, conveyors, tiled faces, brush entities, dynamic
+lightmaps and decals stay on the old path, at their place in the order. Not with `gl_vbo 1`, `-glcore`, GLES or the browser build.
+
+Why: measured on h9_st_rustwater at a base with 38 bots (2026-12-22): the world took 31 of a frame's 82 ms, all of it in 54,000 calls for 25,000
+faces, each drawn once for its texture and once for its lightmap.
+
+Verified: h9chain: the link applies plain, and its tree is what was built with waf without an error. NOT verified when this was written: the picture
+beside the old one and the time it saves. Both come with the next start.

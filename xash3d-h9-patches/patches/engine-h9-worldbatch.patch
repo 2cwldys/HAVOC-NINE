@@ -1,0 +1,437 @@
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index e9e9c0d045f16a44f2a7d4cee4c56616519687e7..44bc6197136311171c634f951e469cd8bc06eea9 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -414,6 +414,7 @@ void R_NewRenderRegisterCvars( void );
+ void R_NewRenderInit( void );
+ void R_NewRenderShutdown( void );
+ void R_NewRenderNewMap( void );
++void R_WorldBatchShutdown( void ); // H9 (engine-h9-worldbatch.patch), gl_rsurf.c
+ void R_NewRenderPrepare( void );
+ void R_NewRenderBeginFrame( void );
+ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp );
+@@ -901,6 +902,7 @@ extern convar_t	h9_r_fogcull;
+ extern convar_t	h9_r_studio_minpx;
+ extern convar_t	h9_r_studio_lodpx;
+ extern convar_t	h9_r_speedslog;
++extern convar_t	h9_world_batch;
+ extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+ extern convar_t	r_vbo;
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index 7b2dfefa37637a89315fce403fc0de4a80cdb054..657ceb38e05e7597cb866d3303eca12b98bfe39e 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -33,6 +33,7 @@ CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)"
+ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
+ CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
+ // H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
++CVAR_DEFINE_AUTO( h9_world_batch, "1", 0, "without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before" );
+ CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
+ // H9 (engine-h9-viewdist.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist), nor a
+ // model too small on screen to see (gl_studio.c R_StudioFarCulled)
+@@ -1252,6 +1253,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_lodpx );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
++	gEngfuncs.Cvar_RegisterVariable( &h9_world_batch );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
+@@ -1414,6 +1416,7 @@ void R_Shutdown( void )
+ 
+ 	GL_RemoveCommands();
+ 	R_NewRenderShutdown();
++	R_WorldBatchShutdown();
+ 	R_H9WaterShutdown();
+ 	GL_FreeRenderTargets();
+ 	GL_UpscaleShutdown();
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+index 0d3ad52a3a8c88d12bb99dc30724f1f7263d78ed..f397d11046f5741f2e4972a280c1667e919d5426 100644
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -1113,6 +1113,210 @@ static void DrawGLPolyChain( glpoly2_t *p, float soffset, float toffset, msurfac
+ 	}
+ }
+ 
++/*
++=============================================================================
++
++  THE WORLD IN BATCHES (h9_world_batch)
++
++H9 (engine-h9-worldbatch.patch). Without gl_vbo every face of the world went to the driver on its own, corner by corner,
++once for its texture and once for its lightmap: on an open map 25000 faces, 50000 calls, a third of a frame's time. Here
++the same corners lie in one buffer, and what follows in a chain with the same texture is one call. The order of the
++faces, their triangles (the polygon's own fan), the coordinates and all state are the old path's, so is the picture.
++A face that needs more than that (water, conveyor, tiled) is drawn as before, at its place in the order. Only the world
++itself: brush entities, the dynamic lightmaps and decals are the old path's. 0 is the old path for everything.
++
++=============================================================================
++*/
++static struct
++{
++	GLuint		vbo;
++	const msurface_t	*surfaces;	// the world the buffer was made of
++	int		numsurfaces;
++	int		*first;		// a face's first corner in the buffer, -1: not in it
++	uint		*idx;
++	int		numidx, maxidx;
++	int		texture;		// what the waiting triangles are drawn with
++	int		texcoord;		// VERTEXSIZE's float where the pass's texture coordinates begin
++	qboolean	stale;		// a new map: make it again
++	qboolean	failed;
++	qboolean	active;		// R_DrawWorld is drawing, and the buffer is there
++	qboolean	arrays;		// the client arrays are on
++} wb;
++
++static qboolean WB_FaceFits( const msurface_t *surf )
++{
++	const glpoly2_t *p = surf->polys;
++
++	return p && !p->next && !p->chain && p->numverts >= 3
++		&& !FBitSet( surf->flags|p->flags, SURF_DRAWSKY|SURF_DRAWTURB|SURF_DRAWTURB_QUADS|SURF_CONVEYOR|SURF_DRAWTILED );
++}
++
++void R_WorldBatchShutdown( void )
++{
++	if( wb.vbo )
++		pglDeleteBuffersARB( 1, &wb.vbo );
++	if( wb.first )
++		Mem_Free( wb.first );
++	if( wb.idx )
++		Mem_Free( wb.idx );
++	memset( &wb, 0, sizeof( wb ));
++}
++
++static qboolean WB_Ready( void )
++{
++#if XASH_GLES || XASH_GL4ES || XASH_EMSCRIPTEN
++	return false;
++#else
++	const model_t *world = WORLDMODEL;
++	int numverts = 0, numidx = 0;
++
++	if( h9_world_batch.value <= 0.0f || R_HasEnabledVBO() || !world || !world->surfaces )
++		return false;
++
++	if( !wb.stale && wb.surfaces == world->surfaces && wb.numsurfaces == world->numsurfaces )
++		return !wb.failed;
++
++	R_WorldBatchShutdown();
++	wb.surfaces = world->surfaces;
++	wb.numsurfaces = world->numsurfaces;
++	wb.failed = true;
++
++	if( glConfig.context != CONTEXT_TYPE_GL || !GL_Support( GL_ARB_VERTEX_BUFFER_OBJECT_EXT ))
++		return false;
++
++	for( int i = 0; i < world->numsurfaces; i++ )
++	{
++		if( !WB_FaceFits( &world->surfaces[i] ))
++			continue;
++		numverts += world->surfaces[i].polys->numverts;
++		numidx += ( world->surfaces[i].polys->numverts - 2 ) * 3;
++	}
++
++	if( !numverts )
++		return false;
++
++	wb.first = Mem_Malloc( r_temppool, world->numsurfaces * sizeof( *wb.first ));
++	wb.idx = Mem_Malloc( r_temppool, numidx * sizeof( *wb.idx ));
++	wb.maxidx = numidx;
++
++	float *verts = Mem_Malloc( r_temppool, numverts * VERTEXSIZE * sizeof( float ));
++	numverts = 0;
++
++	for( int i = 0; i < world->numsurfaces; i++ )
++	{
++		const glpoly2_t *p = world->surfaces[i].polys;
++
++		wb.first[i] = -1;
++		if( !WB_FaceFits( &world->surfaces[i] ))
++			continue;
++
++		wb.first[i] = numverts;
++		memcpy( verts + numverts * VERTEXSIZE, p->verts[0], p->numverts * VERTEXSIZE * sizeof( float ));
++		numverts += p->numverts;
++	}
++
++	pglGetError(); // an older error is not this one's
++	pglGenBuffersARB( 1, &wb.vbo );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, wb.vbo );
++	pglBufferDataARB( GL_ARRAY_BUFFER_ARB, numverts * VERTEXSIZE * sizeof( float ), verts, GL_STATIC_DRAW_ARB );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++	wb.failed = !wb.vbo || pglGetError() != GL_NO_ERROR;
++	Mem_Free( verts );
++
++	return !wb.failed;
++#endif
++}
++
++static void WB_Flush( void )
++{
++	if( !wb.numidx )
++		return;
++
++	// a face's lightmap may have been brought up to date meanwhile, which binds its page
++	GL_Bind( XASH_TEXTURE0, wb.texture );
++
++	if( !wb.arrays )
++	{
++		const GLsizei stride = VERTEXSIZE * sizeof( float );
++
++		pglBindBufferARB( GL_ARRAY_BUFFER_ARB, wb.vbo );
++		pglEnableClientState( GL_VERTEX_ARRAY );
++		pglVertexPointer( 3, GL_FLOAT, stride, (void *)0 );
++		if( GL_Support( GL_ARB_MULTITEXTURE )) // GL_Bind left unit 0 as the active one: this is glState's too
++			pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++		pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++		pglTexCoordPointer( 2, GL_FLOAT, stride, (void *)( wb.texcoord * sizeof( float )));
++		wb.arrays = true;
++	}
++
++	pglDrawElements( GL_TRIANGLES, wb.numidx, GL_UNSIGNED_INT, wb.idx );
++	wb.numidx = 0;
++}
++
++// what waits is drawn and the arrays go off: somebody else draws now, or the pass is over
++static void WB_End( void )
++{
++	WB_Flush();
++
++	if( !wb.arrays )
++		return;
++	wb.arrays = false;
++
++	GL_SelectTexture( XASH_TEXTURE0 );
++	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglDisableClientState( GL_VERTEX_ARRAY );
++	pglBindBufferARB( GL_ARRAY_BUFFER_ARB, 0 );
++}
++
++// the detail pass repeats its texture: what the old path works out for each corner is the texture matrix here
++static void WB_TextureScale( float x, float y )
++{
++	GL_SelectTexture( XASH_TEXTURE0 );
++	pglMatrixMode( GL_TEXTURE );
++	pglLoadIdentity();
++	if( x != 1.0f || y != 1.0f )
++		pglScalef( x, y, 1.0f );
++	pglMatrixMode( GL_MODELVIEW );
++}
++
++static void WB_Begin( int texcoord )
++{
++	wb.numidx = 0;
++	wb.texture = 0;
++	wb.texcoord = texcoord;
++}
++
++// the face joins those that wait for one call. false: it is not in the buffer, what waited is drawn, draw it the old way
++static qboolean WB_Add( const msurface_t *surf, int texture )
++{
++	const ptrdiff_t num = surf - wb.surfaces;
++
++	if( num < 0 || num >= wb.numsurfaces || wb.first[num] < 0 )
++	{
++		WB_End();
++		return false;
++	}
++
++	const int first = wb.first[num];
++	const int numverts = surf->polys->numverts;
++
++	if( texture != wb.texture || wb.numidx + ( numverts - 2 ) * 3 > wb.maxidx )
++	{
++		WB_Flush();
++		wb.texture = texture;
++	}
++
++	uint *idx = wb.idx + wb.numidx;
++	for( int k = 2; k < numverts; k++ )
++	{
++		*idx++ = first;
++		*idx++ = first + k - 1;
++		*idx++ = first + k;
++	}
++	wb.numidx = idx - wb.idx;
++	return true;
++}
++
+ static qboolean R_HasLightmap( void )
+ {
+ 	if( r_fullbright->value || !WORLDMODEL->lightdata )
+@@ -1189,10 +1393,18 @@ static void R_BlendLightmaps( void )
+ 		{
+ 			GL_Bind( XASH_TEXTURE0, tr.lightmapTextures[i] );
+ 
++			if( wb.active )
++				WB_Begin( 5 );
++
+ 			for( msurface_t *surf = gl_lms.lightmap_surfaces[i]; surf != NULL; surf = surf->info->lightmapchain )
+ 			{
++				if( wb.active && WB_Add( surf, tr.lightmapTextures[i] ))
++					continue;
+ 				DrawGLPolyChain( surf->polys, 0.0f, 0.0f, surf );
+ 			}
++
++			if( wb.active )
++				WB_End();
+ 		}
+ 	}
+ 
+@@ -1303,8 +1515,18 @@ static void R_RenderFullbrights( qboolean allow_vbo )
+ 
+ 		GL_Bind( XASH_TEXTURE0, i );
+ 
++		if( wb.active )
++			WB_Begin( 3 );
++
+ 		for( mextrasurf_t *p = es; p; p = p->lumachain )
++		{
++			if( wb.active && WB_Add( p->surf, i ))
++				continue;
+ 			DrawGLPoly( p->surf->polys, 0.0f, 0.0f );
++		}
++
++		if( wb.active )
++			WB_End();
+ 
+ 		fullbright_surfaces[i] = NULL;
+ 		es->lumachain = NULL;
+@@ -1354,13 +1576,44 @@ static void R_RenderDetails( int passes )
+ 
+ 		GL_Bind( XASH_TEXTURE0, i );
+ 
++		float scale_x = 1.0f, scale_y = 1.0f; // what the texture matrix holds
++
++		if( wb.active )
++			WB_Begin( 3 );
++
+ 		for( mextrasurf_t *p = es; p; p = p->detailchain )
+ 		{
+ 			msurface_t *fa = p->surf;
+ 			gl_texture_t *glt = R_GetTexture( fa->texinfo->texture->gl_texturenum ); // get texture scale
++
++			if( wb.active )
++			{
++				const qboolean plain = glt->xscale == 0.0f || glt->yscale == 0.0f; // DrawGLPoly's rule
++				const float x = plain ? 1.0f : glt->xscale, y = plain ? 1.0f : glt->yscale;
++
++				if( x != scale_x || y != scale_y )
++				{
++					WB_Flush();
++					WB_TextureScale( x, y );
++					scale_x = x;
++					scale_y = y;
++				}
++
++				if( WB_Add( fa, i ))
++					continue;
++
++				WB_TextureScale( 1.0f, 1.0f );
++				scale_x = scale_y = 1.0f;
++			}
+ 			DrawGLPoly( fa->polys, glt->xscale, glt->yscale );
+ 		}
+ 
++		if( wb.active )
++		{
++			WB_End();
++			WB_TextureScale( 1.0f, 1.0f );
++		}
++
+ 		detail_surfaces[i] = NULL;
+ 		es->detailchain = NULL;
+ 	}
+@@ -1533,6 +1786,28 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
+ 	R_RenderLightmapForSurface( fa );
+ }
+ 
++// H9: R_RenderBrushPoly for a face that waits for its call with others (h9_world_batch)
++static qboolean R_RenderBrushPolyBatched( msurface_t *fa )
++{
++	const ptrdiff_t num = fa - wb.surfaces;
++
++	if( num < 0 || num >= wb.numsurfaces || wb.first[num] < 0 )
++	{
++		WB_End();
++		return false;
++	}
++
++	texture_t *t = R_TextureAnimation( fa );
++
++	r_stats.c_world_polys++;
++	WB_Add( fa, t->gl_texturenum );
++	R_RenderFullbrightForSurface( fa, t );
++	R_RenderDetailsForSurface( fa, t );
++	R_RenderDecalsForSurface( fa, CULL_VISIBLE );
++	R_RenderLightmapForSurface( fa );
++	return true;
++}
++
+ /*
+ ================
+ R_DrawTextureChains
+@@ -1570,6 +1845,12 @@ static void R_DrawTextureChains( void )
+ 
+ 	R_DrawVBO( !r_fullbright->value && !!WORLDMODEL->lightdata, true );
+ 
++	// a decal of a world that is not drawn plainly goes on its face at once: nothing may wait then
++	const qboolean batch = wb.active && RI.currententity->curstate.rendermode == kRenderNormal;
++
++	if( batch )
++		WB_Begin( 3 );
++
+ 	for( int i = 0; i < WORLDMODEL->numtextures; i++ )
+ 	{
+ 		texture_t *t = WORLDMODEL->textures[i];
+@@ -1593,9 +1874,16 @@ static void R_DrawTextureChains( void )
+ 		}
+ 
+ 		for( ; s != NULL; s = s->texturechain )
++		{
++			if( batch && R_RenderBrushPolyBatched( s ))
++				continue;
+ 			R_RenderBrushPoly( s, CULL_VISIBLE );
++		}
+ 		t->texturechain = NULL;
+ 	}
++
++	if( batch )
++		WB_End();
+ }
+ 
+ /*
+@@ -3849,6 +4137,7 @@ void R_DrawWorld( void )
+ 
+ 	start = gEngfuncs.pfnTime();
+ 
++	wb.active = WB_Ready();
+ 	R_DrawTextureChains();
+ 
+ 	if( !ENGINE_GET_PARM( PARM_DEV_OVERVIEW ))
+@@ -3858,6 +4147,7 @@ void R_DrawWorld( void )
+ 		R_BlendLightmaps();
+ 		R_RenderFullbrights( R_HasEnabledVBO( ));
+ 		R_RenderDetails( R_HasEnabledVBO() ? 2 : 3 );
++		wb.active = false;
+ 		R_NewRenderDrawWorld();
+ 		R_DrawTriangleOutlines();
+ 
+@@ -3869,6 +4159,7 @@ void R_DrawWorld( void )
+ 			R_DrawSkyBox();
+ 	}
+ 
++	wb.active = false;
+ 	end = gEngfuncs.pfnTime();
+ 
+ 	r_stats.t_world_draw = end - start;
+@@ -4051,6 +4342,7 @@ void GL_BuildLightmaps( void )
+ 
+ 	// h9_newrenderer builds its data for this map on the next frame
+ 	R_NewRenderNewMap();
++	wb.stale = true; // and the world's batches theirs
+ 
+ 	// release old lightmaps
+ 	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
