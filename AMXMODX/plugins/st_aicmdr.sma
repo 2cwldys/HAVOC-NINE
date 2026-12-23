@@ -81,6 +81,9 @@
 #define SA_K_SITE   300000         // ... a node it wants back, held before anything is built there again
 #define SA_K_HELP   200000         // ... a place that needs help now (a zone's, 0: the worst threat); below them an entity
 #define SA_POSTS    32             // posts a side fills at the most
+#define SA_SKEEP    40             // posts whose guard spots a side remembers
+#define SA_SMEN     4              // spots a post
+#define SA_STRY     24             // tried for them: three rings of eight, three every 0.4 seconds
 #define SA_LOSTS    24             // buildings it lost, remembered
 #define SA_LOSTNEAR 1500.0         // the same place
 #define SA_HOME     4500.0         // this near the truck a vehicle is still at the base
@@ -158,6 +161,10 @@ new g_cycle[ST_SIDES + 1];
 // what stands
 new g_zown[ST_SIDES + 1], g_zfree[ST_SIDES + 1];         // zones held, zones nobody holds
 new g_bar[ST_SIDES + 1], g_ref[ST_SIDES + 1], g_fac[ST_SIDES + 1], g_lab[ST_SIDES + 1], g_dep[ST_SIDES + 1];   // finished ones
+// WHERE GUARDS STAND (st_ai_posts), by side and post: its key, when they were found, how many, which way the enemy comes, the spots; the search under way
+new g_sk[ST_SIDES + 1][SA_SKEEP], Float:g_skt[ST_SIDES + 1][SA_SKEEP], g_skn[ST_SIDES + 1][SA_SKEEP], Float:g_skyaw[ST_SIDES + 1][SA_SKEEP];
+new Float:g_skp[(ST_SIDES + 1) * SA_SKEEP * SA_SMEN][3];
+new g_sj[ST_SIDES + 1], g_sji[ST_SIDES + 1], Float:g_sjat[ST_SIDES + 1][3], g_sjs[ST_SIDES + 1][SA_SMEN], Float:g_sjp[(ST_SIDES + 1) * SA_SMEN][3];
 // WHERE ITS DEAD BOTS COME BACK (st_ai_spawns): a spawn point for each purpose (ST_ASP_*, 0 none), how far that is from the place under attack (-1 none)
 new g_spn[ST_SIDES + 1][ST_ASP_BUILD + 1], g_spdist[ST_SIDES + 1];
 new g_frn[ST_SIDES + 1], g_fre[ST_SIDES + 1][SA_FRAMES];
@@ -311,7 +318,7 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[ST_S
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -371,6 +378,7 @@ public plugin_init()
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
+	g_cv_posts    = register_cvar("st_ai_posts",        "1");    // 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before
 	g_cv_spawns   = register_cvar("st_ai_spawns",       "1");    // 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
@@ -1105,6 +1113,7 @@ public task_tick()
 		ms = tickcount();
 		build_strokes(side);
 		mend_tracks(side, now);
+		spots_job(side, now);
 		cost_note(SA_JOBS + 1, ms);
 	}
 	if (now < g_next[side])
@@ -1362,6 +1371,8 @@ side_begin(side)
 	g_oser[side]++;
 	g_onext_op[side] = now + 20.0;
 	g_foe[side] = 0;
+	g_sj[side] = 0;
+	arrayset(g_sk[side], 0, SA_SKEEP);
 	g_2zone[side] = g_2ent[side] = g_2cars[side] = 0;
 	second_cars(side);
 	g_2next[side] = now + 60.0;
@@ -6460,9 +6471,18 @@ posts_list(side, Float:now)
 			post_add(side, trucks[i], ST_AJ_ESCORT, at, 0, lost, false);
 		}
 	}
-	new most = min(st_building_max(), ST_MAX_BUILDINGS);
+	new most = min(st_building_max(), ST_MAX_BUILDINGS), bool:plants = get_pcvar_num(g_cv_posts) > 0;
 	for (new b = 1; b <= most; b++)
 	{
+		if (plants && g_bown[b] == side && g_bokind[b] == ST_BLD_REFINERY && pev_valid(g_boent[b]) && flat(g_bopos[b], g_hpos[side]) >= SA_HOME)
+		{
+			new foes = foes_near(side, g_bopos[b], SA_THREAT), gone = min(lost_here(side, g_bopos[b], now), 2);
+			if (foes > 0 || gone > 0 || !zone_guards(side, g_bopos[b]))
+			{
+				post_add(side, g_boent[b], ST_AJ_PLANT, g_bopos[b], foes, gone, false);
+			}
+			continue;
+		}
 		if (g_bown[b] != side || !pev_valid(g_boent[b]) || (g_bokind[b] != ST_BLD_BARRACKS && g_bokind[b] != ST_BLD_SUPPLYDEPOT && g_bokind[b] != ST_BLD_FACTORY) || flat(g_bopos[b], g_hpos[side]) < SA_HOME)
 		{
 			continue;
@@ -6481,6 +6501,285 @@ posts_list(side, Float:now)
 			post_add(side, SA_K_ZONE + z, ST_AJ_ZONE, at, g_zmem[side][z] / 10, 0, z == g_front[side] || z == g_front2[side]);
 		}
 	}
+}
+
+/// Whether a place lies in a zone the side holds, so that the zone's own guard is about.
+bool:zone_guards(side, const Float:at[3])
+{
+	for (new z = 1; z <= min(st_zone_count(), ST_MAX_ZONES); z++)
+	{
+		new name[4], Float:o[3], Float:radius, Float:height, base, start;
+		if (st_zone_owner(z) == side && st_zone_info(z, name, charsmax(name), o, radius, height, base, start) && flat(at, o) < radius + 500.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/* ---- where the men of a post stand (st_ai_posts) ----------------------------------------------------------------------------------------- */
+
+/// A post's spots, their place in the side's list, -1 none known.
+spots_of(side, key)
+{
+	for (new k = 0; k < SA_SKEEP; k++)
+	{
+		if (g_sk[side][k] == key && key)
+		{
+			return k;
+		}
+	}
+	return -1;
+}
+
+/// The way the enemy comes to a place: along the net from there toward his base, some 1500 units on, in degrees.
+Float:comes_from(side, const Float:at[3])
+{
+	new foe = foe_of(side), f = SA_F_BASE + foe - 1, start = node_near(at), n = start, Float:to[3];
+	for (new i = 0; i < 4 && n && g_fready[f]; i++)
+	{
+		new m = field_next(f, n);
+		if (!m)
+		{
+			break;
+		}
+		n = m;
+	}
+	if (n && n != start)
+	{
+		return floatatan2(g_ny[n] - at[1], g_nx[n] - at[0], degrees);
+	}
+	new Float:yaw, Float:bb[4], Float:r;
+	st_base_info(foe, to, yaw, bb, r);
+	return floatatan2(to[1] - at[1], to[0] - at[0], degrees);
+}
+
+/// Looks for good spots for one manned post at a time, three tries every 0.4 seconds; those of a post are kept for five minutes.
+spots_job(side, Float:now)
+{
+	if (oldplan(side) || get_pcvar_num(g_cv_posts) < 1)
+	{
+		return;
+	}
+	if (!g_sj[side])
+	{
+		for (new i = 0; i < g_pn[side] && !g_sj[side]; i++)
+		{
+			new kind = g_pkind[side][i];
+			if (g_phave[side][i] < 1 || (kind != ST_AJ_GUARD && kind != ST_AJ_ZONE && kind != ST_AJ_PLANT))
+			{
+				continue;
+			}
+			new k = spots_of(side, g_pkey[side][i]);
+			if (k >= 0 && now >= g_skt[side][k] && now - g_skt[side][k] < 300.0)
+			{
+				continue;
+			}
+			for (new j = 0; k < 0 && j < SA_SKEEP; j++)
+			{
+				if (!g_sk[side][j])
+				{
+					k = j;
+				}
+			}
+			for (new j = 0; k < 0 && j < SA_SKEEP; j++)
+			{
+				if (!post_of(side, g_sk[side][j]))
+				{
+					k = j;   // a post that is none any more
+				}
+			}
+			if (k < 0)
+			{
+				return;
+			}
+			if (g_sk[side][k] != g_pkey[side][i])
+			{
+				g_sk[side][k] = g_pkey[side][i];
+				g_skn[side][k] = 0;
+			}
+			g_skt[side][k] = now;
+			g_sj[side] = k + 1;
+			g_sji[side] = 0;
+			for (new n = 0; n < 3; n++)
+			{
+				g_sjat[side][n] = g_ppt[side][i][n];
+			}
+			arrayset(g_sjs[side], -1, SA_SMEN);
+			g_skyaw[side][k] = comes_from(side, g_sjat[side]);
+		}
+		return;
+	}
+	new k = g_sj[side] - 1;
+	for (new i = 0; i < 3; i++)
+	{
+		spot_try(side, g_sji[side]++, g_skyaw[side][k]);
+	}
+	if (g_sji[side] < SA_STRY)
+	{
+		return;
+	}
+	g_sj[side] = 0;
+	g_skn[side][k] = 0;
+	for (new i = 0; i < SA_SMEN; i++)
+	{
+		if (g_sjs[side][i] > 0)
+		{
+			new to = (side * SA_SKEEP + k) * SA_SMEN + g_skn[side][k]++, from = side * SA_SMEN + i;
+			for (new n = 0; n < 3; n++)
+			{
+				g_skp[to][n] = g_sjp[from][n];
+			}
+		}
+	}
+}
+
+/// One spot by the post under search, at most eight short looks: kept when it is among the best four, two never within 110 units.
+spot_try(side, i, Float:yaw)
+{
+	static const Float:turns[] = { 0.0, 35.0, -35.0, 70.0, -70.0, 105.0, -105.0, 180.0 };
+	new Float:turn = turns[i % sizeof turns], Float:out = 190.0 + float(i / sizeof turns) * 150.0, Float:p[3], Float:end[3], Float:frac, Float:up[3];
+	p[0] = g_sjat[side][0] + floatcos(yaw + turn, degrees) * out;
+	p[1] = g_sjat[side][1] + floatsin(yaw + turn, degrees) * out;
+	p[2] = g_sjat[side][2] + 90.0;
+	end = p;
+	end[2] -= 350.0;
+	engfunc(EngFunc_TraceLine, p, end, IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	get_tr2(0, TR_vecPlaneNormal, up);
+	if (get_tr2(0, TR_StartSolid) || frac >= 1.0 || up[2] < 0.8)
+	{
+		return;
+	}
+	new Float:spot[3];
+	get_tr2(0, TR_vecEndPos, spot);
+	if (floatabs(spot[2] - g_sjat[side][2]) > 200.0)
+	{
+		return;
+	}
+	p = spot;
+	p[2] += 46.0;
+	engfunc(EngFunc_TraceHull, p, p, 0, 1, 0, 0);
+	if ((get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid)) && !walks_off(get_tr2(0, TR_pHit)))
+	{
+		return;
+	}
+	p[2] = spot[2] + 64.0;
+	new free = floatround(look_free(p, yaw, 1000.0, false)), sides = 0;
+	if (free < 400)
+	{
+		return;
+	}
+	for (new l = 0; l < g_ln[side]; l++)
+	{
+		if (!StAi_WayOpen(g_lane[side][l][0], g_lane[side][l][1], g_lane[side][l][2], g_lane[side][l][3], floatround(spot[0]), floatround(spot[1]), 16, 90))
+		{
+			return;   // its vehicles drive there
+		}
+	}
+	p[2] = spot[2] + 20.0;
+	new bool:low = look_free(p, yaw, 90.0, true) < 89.0;
+	p[2] = spot[2] + 40.0;
+	sides += look_free(p, yaw + 90.0, 70.0, true) < 69.0 ? 1 : 0;
+	sides += look_free(p, yaw - 90.0, 70.0, true) < 69.0 ? 1 : 0;
+	new s = StAp_GuardSpot(low, sides, free, floatround(floatabs(turn))), worst = 0;
+	for (new n = 0; n < SA_SMEN; n++)
+	{
+		new q = side * SA_SMEN + n;
+		if (g_sjs[side][n] > 0 && flat(g_sjp[q], spot) < 110.0)
+		{
+			if (s <= g_sjs[side][n])
+			{
+				return;
+			}
+			worst = n;
+			break;
+		}
+		if (g_sjs[side][n] < g_sjs[side][worst])
+		{
+			worst = n;
+		}
+	}
+	if (s <= g_sjs[side][worst])
+	{
+		return;
+	}
+	g_sjs[side][worst] = s;
+	worst += side * SA_SMEN;
+	g_sjp[worst][0] = spot[0];
+	g_sjp[worst][1] = spot[1];
+	g_sjp[worst][2] = spot[2] + 36.0;
+}
+
+/// How far it is free from a point in a direction, at most so far. things: what stands about counts too (sandbags, a wreck), but nobody who can walk away.
+Float:look_free(const Float:from[3], Float:yaw, Float:most, bool:things)
+{
+	new Float:end[3], Float:frac;
+	end[0] = from[0] + floatcos(yaw, degrees) * most;
+	end[1] = from[1] + floatsin(yaw, degrees) * most;
+	end[2] = from[2];
+	engfunc(EngFunc_TraceLine, from, end, things ? DONT_IGNORE_MONSTERS : IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	return things && walks_off(get_tr2(0, TR_pHit)) ? most : frac * most;
+}
+
+/// A man, a soldier, a mutant or a vehicle: nothing to count on as cover or as a wall.
+bool:walks_off(hit)
+{
+	return hit > 0 && (hit <= g_maxplayers || (pev_valid(hit) && ((pev(hit, pev_flags) & FL_MONSTER) || st_vehicle_of(hit))));
+}
+
+/// A man of a post: where he stands. false: no spot for him, the others have them.
+bool:guard_spot(side, e, key, Float:at[3])
+{
+	new k = get_pcvar_num(g_cv_posts) > 0 ? spots_of(side, key) : -1, no = 0;
+	if (k < 0 || !g_skn[side][k])
+	{
+		return false;
+	}
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new o = g_ul[side][i];
+		no += (o < e && g_role[o] == SA_R_POST && g_rarg[o] == key) ? 1 : 0;
+	}
+	if (no >= g_skn[side][k])
+	{
+		return false;
+	}
+	new q = (side * SA_SKEEP + k) * SA_SMEN + no;
+	at[0] = g_skp[q][0];
+	at[1] = g_skp[q][1];
+	at[2] = g_skp[q][2];
+	return true;
+}
+
+/// A soldier who stands on his post with nobody to shoot at turns to where the enemy comes from, 40 degrees at each of his side's order rounds. (A bot's
+/// look is rcbot's.)
+guard_turns(side, e, key, const Float:at[3], const Float:o[3])
+{
+	new k = spots_of(side, key), Float:v[3], Float:a[3];
+	pev(e, pev_velocity, v);
+	if (k < 0 || flat(o, at) > 110.0 || v[0] * v[0] + v[1] * v[1] > 25.0 || foes_near(side, o, 1500.0) > 0)
+	{
+		return;
+	}
+	pev(e, pev_angles, a);
+	new Float:d = g_skyaw[side][k] - a[1];
+	while (d > 180.0)
+	{
+		d -= 360.0;
+	}
+	while (d < -180.0)
+	{
+		d += 360.0;
+	}
+	if (floatabs(d) < 12.0)
+	{
+		return;
+	}
+	a[1] += floatclamp(d, -40.0, 40.0);
+	set_pev(e, pev_ideal_yaw, a[1]);
+	set_pev(e, pev_angles, a);
 }
 
 /// Fills the posts, the most urgent first, with the nearest men who have no job in an attack that runs. A soldier rather than a bot on a guard: it holds a
@@ -7208,7 +7507,15 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 				spread(at, i, 80.0, at);
 				return send(e, ST_ORDER_ATTACKMOVE, at, 0, g_rarg[e] == SA_K_HELP ? SA_F_DEF + side - 1 : SA_FIELDS, 500.0);
 			}
-			spread(at, i, g_pkind[side][p] == ST_AJ_GUARD ? 110.0 : 80.0, at);
+			if (guard_spot(side, e, g_rarg[e], at))
+			{
+				if (e > g_maxplayers)
+				{
+					guard_turns(side, e, g_rarg[e], at, o);
+				}
+				return send(e, ST_ORDER_DEFEND, at, 0, SA_FIELDS, 48.0);
+			}
+			spread(at, i, g_pkind[side][p] == ST_AJ_ZONE ? 80.0 : 110.0, at);
 			return send(e, ST_ORDER_DEFEND, at, 0, SA_FIELDS, 250.0);
 		}
 		case SA_R_RES:

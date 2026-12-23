@@ -348,6 +348,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     barracks' last two supplies while another will do. A RESCUE WAVE: when more enemies than its own people stand at a place of its, three or
     more wait and a spawn point is within 5000 of it, it calls the forced wave (11.3b) for it, never below the reserve. A person's own pick of
     spawn point and class is never touched. It is worked out once in a round of its thinking, from distances alone.
+    WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,
+    depot, factory or refinery) four spots are found within 500 units: behind something low he can see over (sandbags, a wreck, a low wall), or beside a
+    wall, with 400 units of free view the way the enemy comes; never on its own vehicles' ways. The men stand on those, not in a ring round the
+    middle. A soldier with nobody to shoot at turns that way; a bot looks as rcbot does. A REFINERY far from home is a post too: one man, two to four
+    once somebody was seen there or it was lost before; none while it lies in a held zone and nobody came. Three spots are tried every 0.4 seconds,
+    one post at a time (about 25 short traces), and kept for five minutes.
     WALLS WHERE ATTACKS CAME (st_ai_walls 1; compiled and its rules tested, not tried in a game): when a building of its is hit it notes the place
     and the way they came. Once they are gone and it has 700 credits over the reserve it puts a piece every few seconds across that way, 380 to
     830 before the building, never on its own vehicles' ways: four after the first attack, two more for each other one, eight at the most, thirty
@@ -3712,6 +3718,8 @@ countdown.
   st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
                                       round known nests; 0: as before
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
+  st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
+                                      refineries get a guard (3.8); 0: as before
   st_ai_spawns                 1      its dead bots come back where they are needed (3.8); 0: at the not run
                                       front
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run

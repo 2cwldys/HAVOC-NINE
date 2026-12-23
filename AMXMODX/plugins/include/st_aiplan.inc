@@ -256,6 +256,7 @@ stock StAp_PostRoom(men, share, reserve)
 #define ST_AJ_ZONE    2   // a held zone
 #define ST_AJ_ESCORT  3   // a supply truck on its way
 #define ST_AJ_HELP    4   // a zone being taken, a building being hit: the nearest go back there
+#define ST_AJ_PLANT   5   // a refinery far from home (st_ai_posts)
 
 /**
  * How many men a post wants.
@@ -276,6 +277,10 @@ stock StAp_PostWant(kind, phase, foes, lost, bool:front)
 	{
 		return StAp_Min(2 + lost + (foes) / 3, 5);
 	}
+	if (kind == ST_AJ_PLANT)
+	{
+		return StAp_Min(1 + lost + (foes) / 3, 4);
+	}
 	if (phase == ST_PH_FINISH && !front)
 	{
 		return foes > 0 ? 1 : 0;       // everybody goes: only what is looked at stays held
@@ -291,7 +296,23 @@ stock StAp_PostRank(kind, foes, lost, bool:front)
 	{
 		rank = 1200;
 	}
+	if (kind == ST_AJ_PLANT)
+	{
+		rank = 380;                    // before a quiet zone behind, after a barracks
+	}
 	return rank + StAp_Min(foes, 10) * 20 + StAp_Min(lost, 3) * 60 + (front ? 90 : 0);
+}
+
+/// How good a spot is to stand guard on, -1 not at all. low: something low stands before it, towards the enemy; sides: walls beside it (0 to 2); free:
+/// how far he sees over it; off: how far it lies off the way the enemy comes, in degrees.
+stock StAp_GuardSpot(bool:low, sides, free, off)
+{
+	if (free < 400)
+	{
+		return -1;                     // he would look at a wall
+	}
+	new view = StAp_Min(free, 1000);
+	return (view) / 10 + (low ? 150 : 0) + sides * 45 - (off) / 3 + 40;
 }
 
 /// Whether nothing is built any more at a place where the side lost it so often within the last quarter of an hour.

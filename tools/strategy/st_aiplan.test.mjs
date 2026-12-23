@@ -93,6 +93,17 @@ test("the jobs: posts first, then the attack, by phase and danger", () => {
   assert.deepEqual([[E, 0, true], [E, 0, false], [F, 0, false], [F, 3, false]].map(([p, f, fr]) => R.StAp_PostWant(Z, p, f, 0, fr)), [2, 1, 0, 1]);
   assert.ok(R.StAp_PostRank(S, 0, 1, false) > R.StAp_PostRank(G, 0, 0, true) && R.StAp_PostRank(G, 0, 0, false) > R.StAp_PostRank(Z, 0, 0, true));
   assert.deepEqual([0, 1, 2].map((n) => R.StAp_PlaceLost(n)), [false, false, true]);
+  const P = R.ST_AJ_PLANT;
+  assert.deepEqual([[0, 0], [0, 1], [6, 1], [20, 2]].map(([f, l]) => R.StAp_PostWant(P, F, f, l, false)), [1, 2, 4, 4], "a refinery far from home: one man, more once somebody came");
+  assert.ok(R.StAp_PostRank(G, 0, 0, false) > R.StAp_PostRank(P, 0, 0, false) && R.StAp_PostRank(P, 0, 0, false) > R.StAp_PostRank(Z, 0, 0, false));
+});
+
+test("where a guard stands: behind something low he can see over, a wall beside him, toward the enemy; never before a wall", () => {
+  const g = R.StAp_GuardSpot;
+  assert.equal(g(true, 2, 399, 0), -1);
+  assert.ok(g(true, 0, 1000, 0) > g(false, 2, 1000, 0), "sandbags before a corner");
+  assert.ok(g(false, 1, 1000, 0) > g(false, 0, 1000, 0) && g(false, 0, 1000, 0) > g(false, 0, 1000, 70));
+  assert.ok(g(false, 0, 400, 180) > 0, "bad, but a spot");
 });
 
 test("credits that lie about: more vehicles, then waves", () => {
