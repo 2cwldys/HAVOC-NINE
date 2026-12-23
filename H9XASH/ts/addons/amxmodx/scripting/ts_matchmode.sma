@@ -1566,7 +1566,7 @@ new Float:g_gate_deadline;    // when the LIVE gate stops waiting and forces go-
 #define TSM_PICK_NOW   1   // the freeze countdown: it is his class at once, and the arm that follows dresses him in it
 #define TSM_PICK_NEXT  2   // held for his next respawn, or until a late joiner is let in
 new g_side_menuid, g_class_menuid;
-new g_team_menu_text[256];   // the side menu as sent, rebuilt with the team names
+new g_team_menu_text[384];   // the side menu as sent, rebuilt with the team names
 new g_team_menu_keys;
 new Float:g_reassert_at[MAXPL];
 new bool:g_issuing[MAXPL];   // our buy commands are executing for this player right now
@@ -1758,6 +1758,47 @@ dbg(const fmt[], any:...)
 stock bool:is_side(t)
 {
 	return t >= 1 && t <= g_sides;
+}
+
+/// The side with the fewest (or the most) men on it, of the match's sides but skip; the lowest number where they are level.
+side_smallest(skip = 0)
+{
+	new best = 0, n = 0;
+	for (new t = 1; t <= g_sides; t++)
+	{
+		if (t != skip && (!best || count_on_team(t) < n))
+		{
+			best = t;
+			n = count_on_team(t);
+		}
+	}
+	return best;
+}
+
+side_largest()
+{
+	new best = 1;
+	for (new t = 2; t <= g_sides; t++)
+	{
+		if (count_on_team(t) > count_on_team(best))
+		{
+			best = t;
+		}
+	}
+	return best;
+}
+
+/// Whether a late joiner can take any side at all.
+bool:late_join_any()
+{
+	for (new t = 1; t <= g_sides; t++)
+	{
+		if (late_join_open(t))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 /// 1 when the claimed mode asked for this TSM_MODE_* flag; always 0 with no claim.
@@ -2455,7 +2496,14 @@ bool:rename_bot(id, bool:apply = true)
 	}
 
 	new prefix[32];
-	get_pcvar_string(team == 1 ? g_cv_botname1 : g_cv_botname2, prefix, charsmax(prefix));
+	if (team > 2)
+	{
+		team_short(team, prefix, charsmax(prefix));   // sides 3 and 4: their short name
+	}
+	else
+	{
+		get_pcvar_string(team == 1 ? g_cv_botname1 : g_cv_botname2, prefix, charsmax(prefix));
+	}
 	if (!prefix[0])
 	{
 		return false;   // blank prefix means leave this side's names alone
@@ -2761,7 +2809,7 @@ assign_bot(id)
 		else
 		{
 			// Whichever side is short, so bots fill BOTH rather than stacking one.
-			team = (count_on_team(1) <= count_on_team(2)) ? 1 : 2;
+			team = side_smallest();
 		}
 
 		// Through set_ts_team, so rcbot and TS see the move too. A bot placed only in
@@ -3934,7 +3982,7 @@ close_menu(id)
 /// A side picked from the menu: 0 and 1 are the two teams, anything else spectates.
 pick_side(id, item)
 {
-	if (item == 0 || item == 1)
+	if (item >= 0 && item < g_sides)
 	{
 		// Sides are fixed for the duration of a match. A late joiner waits it out, or, where tsm_latejoin lets him, waits for his side's next respawn.
 		new bool:late = false;
@@ -3990,32 +4038,41 @@ pick_side(id, item)
 
 		if (!equali(bmode, "off") && !equali(bmode, "warn") && !mode_flag(TSM_MODE_SIDE2_BOTS))
 		{
-			new n1 = count_on_team(1);
-			new n2 = count_on_team(2);
-
-			// A late joiner changing sides is counted off the one he leaves.
-			if (g_late[id])
+			new n[TSM_SIDES + 1];
+			for (new s = 1; s <= g_sides; s++)
 			{
-				if (g_match_team[id] == 1) { n1--; } else if (g_match_team[id] == 2) { n2--; }
+				// A late joiner changing sides is counted off the one he leaves.
+				n[s] = count_on_team(s) - ((g_late[id] && g_match_team[id] == s) ? 1 : 0);
 			}
 
 			// Their own arrival counts towards the gap.
-			if (team == 1) { n1++; } else { n2++; }
+			n[team]++;
 
-			new gap = n1 - n2;
+			// the emptiest of the other sides
+			new least = 0;
+			for (new s = 1; s <= g_sides; s++)
+			{
+				if (s != team && (!least || n[s] < n[least]))
+				{
+					least = s;
+				}
+			}
+
+			new gap = n[team] - n[least];
 			if (gap < 0)
 			{
-				gap = -gap;
+				// With two sides either way round counts, as it did; with more, only a side that is too full is refused.
+				gap = (g_sides == 2) ? -gap : 0;
 			}
 
 			if (gap > get_pcvar_num(g_cv_balgap))
 			{
 				new other[32];
-				team_rawname(team == 1 ? 2 : 1, other, charsmax(other));
+				team_rawname(least, other, charsmax(other));
 				match_chat(id,
 					"[MATCH] %s is full relative to %s. Join %s instead.", name, other, other);
 				center_tell(id, "%s is full. Join %s instead.", name, other, other);
-				dbg("balance: refused %d joining team %d (would be %d v %d)", id, team, n1, n2);
+				dbg("balance: refused %d joining team %d (would be %d v %d)", id, team, n[team], n[least]);
 
 				g_team_menu_at[id] = 0.0;
 				set_task(0.5, "task_show_side", id + 2000);
@@ -4029,7 +4086,14 @@ pick_side(id, item)
 		// One call that moves them on BOTH sides. See set_ts_team().
 
 		new shown[48];
-		get_pcvar_string(team == 1 ? g_cv_t1label : g_cv_t2label, shown, charsmax(shown));
+		if (team > 2)
+		{
+			copy(shown, charsmax(shown), g_side_label[team]);
+		}
+		else
+		{
+			get_pcvar_string(team == 1 ? g_cv_t1label : g_cv_t2label, shown, charsmax(shown));
+		}
 		if (!shown[0])
 		{
 			copy(shown, charsmax(shown), name);
@@ -4073,10 +4137,11 @@ pick_side(id, item)
 	}
 }
 
-/// The side menu key press, 0-based: 1. and 2. are the teams, 3. spectates, 0. exits.
+/// The side menu key press, 0-based: 1. and 2. are the teams, 3. spectates, 0. exits. With three or four sides they come first
+/// and spectating is the number after the last.
 public team_menu_key(id, key)
 {
-	if (key <= 2)
+	if (key <= g_sides)
 	{
 		pick_side(id, key);
 	}
@@ -4133,9 +4198,24 @@ build_team_menu()
 		copy(l2, charsmax(l2), t2);
 	}
 
-	formatex(g_team_menu_text, charsmax(g_team_menu_text),
-		"\y1. Join %s^n2. Join %s^n\d3. Spectate Match\y^n^n0. Exit", l1, l2);
-	g_team_menu_keys = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9);
+	if (g_sides == 2)
+	{
+		formatex(g_team_menu_text, charsmax(g_team_menu_text),
+			"\y1. Join %s^n2. Join %s^n\d3. Spectate Match\y^n^n0. Exit", l1, l2);
+		g_team_menu_keys = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9);
+	}
+	else
+	{
+		new at = formatex(g_team_menu_text, charsmax(g_team_menu_text), "\y1. Join %s^n2. Join %s^n", l1, l2);
+		g_team_menu_keys = (1 << 0) | (1 << 1) | (1 << 9);
+		for (new s = 3; s <= g_sides; s++)
+		{
+			at += formatex(g_team_menu_text[at], charsmax(g_team_menu_text) - at, "%d. Join %s^n", s, g_side_label[s]);
+			g_team_menu_keys |= (1 << (s - 1));
+		}
+		formatex(g_team_menu_text[at], charsmax(g_team_menu_text) - at, "\d%d. Spectate Match\y^n^n0. Exit", g_sides + 1);
+		g_team_menu_keys |= (1 << g_sides);
+	}
 	g_team_menu = 1;
 }
 
@@ -4228,8 +4308,21 @@ show_team_menu(id)
 	new sn1[32], sn2[32];
 	team_short(1, sn1, charsmax(sn1));
 	team_short(2, sn2, charsmax(sn2));
-	match_chat(id, "[MATCH] Sides: %s %d -- %d %s",
-		sn1, count_on_team(1), count_on_team(2), sn2);
+	if (g_sides == 2)
+	{
+		match_chat(id, "[MATCH] Sides: %s %d -- %d %s",
+			sn1, count_on_team(1), count_on_team(2), sn2);
+	}
+	else
+	{
+		new all[160], at = 0;
+		for (new s = 1; s <= g_sides; s++)
+		{
+			team_short(s, sn1, charsmax(sn1));
+			at += formatex(all[at], charsmax(all) - at, "%s%s %d", s > 1 ? " -- " : "", sn1, count_on_team(s));
+		}
+		match_chat(id, "[MATCH] Sides: %s", all);
+	}
 
 	// Every game gets the text menu; an H9 game draws it on a panel (h9_vgui.inc).
 	h9vgui_show_menu(id, g_team_menu_keys, g_team_menu_text, -1, TSM_SIDE_MENU, "tsm.side", "Pick a side");
@@ -8633,11 +8726,7 @@ bool:balance_ok()
 		return true;
 	}
 
-	new gap = count_on_team(1) - count_on_team(2);
-	if (gap < 0)
-	{
-		gap = -gap;
-	}
+	new gap = count_on_team(side_largest()) - count_on_team(side_smallest());
 
 	if (gap <= get_pcvar_num(g_cv_balgap))
 	{
@@ -8859,17 +8948,10 @@ id_of_first_teamless()
 /// The team that needs people, or 0 when the teams are even enough.
 balance_short_team()
 {
-	new n1 = count_on_team(1);
-	new n2 = count_on_team(2);
-	new allowed = get_pcvar_num(g_cv_balgap);
-
-	if (n1 - n2 > allowed)
+	new small = side_smallest();
+	if (count_on_team(side_largest()) - count_on_team(small) > get_pcvar_num(g_cv_balgap))
 	{
-		return 2;
-	}
-	if (n2 - n1 > allowed)
-	{
-		return 1;
+		return small;
 	}
 	return 0;
 }
@@ -8928,21 +9010,15 @@ autofill_teams()
 				continue;
 			}
 
-			new n1 = count_on_team(1);
-			new n2 = count_on_team(2);
-			new gap = n1 - n2;
-			if (gap < 0)
-			{
-				gap = -gap;
-			}
+			new short_team = side_smallest();
+			new small = count_on_team(short_team);
+			new big = count_on_team(side_largest());
 
-			// Both sides are fine, or neither has anyone -- nothing to fill.
-			if (gap <= allowed && n1 > 0 && n2 > 0)
+			// Every side is fine, and none stands empty -- nothing to fill.
+			if (big - small <= allowed && small > 0)
 			{
 				return;
 			}
-
-			new short_team = (n1 <= n2) ? 1 : 2;
 
 			g_locked_out[id] = false;
 			g_spectator[id] = false;
@@ -8957,7 +9033,7 @@ autofill_teams()
 			new nm[32];
 			get_user_name(id, nm, charsmax(nm));
 			all_print("[MATCH] %s joins %s to even the sides.", nm, shown);
-			dbg("autofill: %d -> team %d (was %d v %d)", id, short_team, n1, n2);
+			dbg("autofill: %d -> team %d (was %d against %d)", id, short_team, small, big);
 		}
 	}
 }
@@ -8982,11 +9058,7 @@ public cmd_shuffle(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	new big = 1;
-	if (short_team == 1)
-	{
-		big = 2;
-	}
+	new big = side_largest();
 
 	new players[TSM_SLOTS], pnum, moved = 0;
 	get_players(players, pnum, g_pf);
@@ -10839,7 +10911,7 @@ public cmd_team(id)
 			return PLUGIN_HANDLED;
 		}
 		// Where tsm_latejoin lets a person take a side now, .team offers him the menu; so it does a late joiner who waits on one, to change it.
-		if ((late_join_open(1) || late_join_open(2)) && ((!is_side(g_match_team[id])) || g_late[id]))
+		if (late_join_any() && ((!is_side(g_match_team[id])) || g_late[id]))
 		{
 			if (!g_team_menu)
 			{
@@ -30893,7 +30965,7 @@ public task_late_join(id)
 	{
 		g_elim[id] = true;
 		remove_from_play(id);
-		if (late_join_open(1) || late_join_open(2))
+		if (late_join_any())
 		{
 			new when[24];
 			late_when(0, when, charsmax(when));
