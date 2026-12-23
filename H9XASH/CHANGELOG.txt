@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75b (2026-12-23)
 ------------------------
+  2026-12-23  4a5a1dee1  Host setup: a service that did not stop cleanly is stopped once more, instead of giving the delivery up
+  2026-12-23  fd4996268  Discord bot: the letter of a patch (1.75b) in its About Me and in the release post
+  2026-12-23  3d7cc0d16  Changelog and patch notes of 1.75b
   2026-12-23  5ffc408f9  The patch is called 1.75b
   2026-12-23  234703a37  Changelog with patch 1.75a
   2026-12-23  db5fbb0b5  Patch notes of 1.75a: the last internal commits are counted
