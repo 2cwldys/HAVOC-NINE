@@ -4486,9 +4486,7 @@ loads if it can.
 21. OPEN QUESTIONS FOR THE OWNER
 --------------------------------
 
-  Still open (the sheet's answer stands until the owner says otherwise):
-  Q6  The auto-commander for sides with no human commander: keep it on by default?
-  Q7  Ranking: rated at 4 proven humans a side with bots ignored, and at least 15 minutes. Are these right?
+  None is open.
 
   Answered by the owner (SETTLED, and written into the sheet):
   Q3  The engineer's sentry stays, as Strategy's own copy of the match mode's turret: the Engineer's kits,
@@ -4499,6 +4497,8 @@ loads if it can.
   Q5  The commander buys every vehicle. Players' requests are approved in one click (8.2).
   Q8  Forward spawns work only while at least one barracks stands (11.0).
   Q9  Each side starts with one free, finished barracks (11.0).
+  Q6  The auto-commander for sides with no human commander stays on by default (2026-12-23).
+  Q7  Ranking: rated at 4 proven humans a side with bots ignored, and at least 15 minutes (2026-12-23).
   Q4  Building up and repair: EVERY class builds and repairs with the build tool each player carries;
       Engineers build and repair faster (st_build_eng_rate). The commander places the base buildings with
       the construction kit, Engineers the defences; razing stays the commander's (3.2, 5.2).
