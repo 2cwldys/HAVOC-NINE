@@ -19,6 +19,7 @@
 #include <st_api>
 #include <h9_ai_sight>   // a bot sees no farther than a player could through haze and weather
 #include <st_kits>
+#include <st_side>
 
 #define AA_TICK     0.1
 #define AA_TASK     75651
@@ -103,7 +104,7 @@ public client_disconnected(id)
 bool:armed(id)
 {
 	new side = st_side(id);
-	if (side < 1 || side > 2 || !st_research_done(side, ST_RES_ANTIAIR) || tsm_class_of(id) == AA_MECH || st_vehicle_seat(id) > 0)
+	if (!St_IsSide(side) || !st_research_done(side, ST_RES_ANTIAIR) || tsm_class_of(id) == AA_MECH || st_vehicle_seat(id) > 0)
 	{
 		return false;
 	}

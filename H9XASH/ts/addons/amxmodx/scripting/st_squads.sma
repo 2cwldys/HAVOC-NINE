@@ -54,26 +54,26 @@
 #define SQ_TASK_START    73102     // the start soldiers, a second into the countdown
 
 new g_cv_on, g_cv_size, g_cv_cost, g_cv_time, g_cv_queue, g_cv_max, g_cv_refund, g_cv_bot, g_cv_ms;
-new g_start[3][ST_START_SOLDIERS_MOST];   // each side's soldiers made at the countdown (st_ms_soldiers), told to defend as play starts
-new Float:g_bot_next[3];                  // a bot commander's next thought about squads
+new g_start[ST_SIDES + 1][ST_START_SOLDIERS_MOST];   // each side's soldiers made at the countdown (st_ms_soldiers), told to defend as play starts
+new Float:g_bot_next[ST_SIDES + 1];                  // a bot commander's next thought about squads
 new g_maxplayers;
 new bool:g_have_core = true;
 new bool:g_have_units = true;
 
 // each side's queue: the squads ordered, the first training
-new g_qn[3];
-new g_qcost[3][ST_SQUAD_QUEUE_MOST];      // what each was paid
-new g_qbarracks[3][ST_SQUAD_QUEUE_MOST];  // the barracks' entity it trains at
-new g_done[3];                            // tenths the first has trained
-new g_total[3];                           // tenths it takes
-new g_tries[3];
-new g_out[3];                             // of the first, trained: how many of its soldiers are out already, one a tick
-new g_owant[3];                           // of how many
+new g_qn[ST_SIDES + 1];
+new g_qcost[ST_SIDES + 1][ST_SQUAD_QUEUE_MOST];      // what each was paid
+new g_qbarracks[ST_SIDES + 1][ST_SQUAD_QUEUE_MOST];  // the barracks' entity it trains at
+new g_done[ST_SIDES + 1];                            // tenths the first has trained
+new g_total[ST_SIDES + 1];                           // tenths it takes
+new g_tries[ST_SIDES + 1];
+new g_out[ST_SIDES + 1];                             // of the first, trained: how many of its soldiers are out already, one a tick
+new g_owant[ST_SIDES + 1];                           // of how many
 // the squad soldiers of each side (entity indexes), the group new squads join, the rally point
-new g_mem[3][SQ_MEMBERS];
-new g_group[3];
-new Float:g_rally[3][3];
-new bool:g_rally_on[3];
+new g_mem[ST_SIDES + 1][SQ_MEMBERS];
+new g_group[ST_SIDES + 1];
+new Float:g_rally[ST_SIDES + 1][3];
+new bool:g_rally_on[ST_SIDES + 1];
 
 public plugin_natives()
 {
@@ -242,7 +242,7 @@ bool:member_add(side, ent)
 why_not(id)
 {
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return ST_SQUAD_NOT_CMDR;
 	}
@@ -379,7 +379,7 @@ drop_queued(side, k, refund)
 cancel_last(id)
 {
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2) || g_qn[side] <= 0)
+	if (!st_is_commander(id) || (!St_IsSide(side)) || g_qn[side] <= 0)
 	{
 		return -1;
 	}
@@ -398,7 +398,7 @@ public task_tick()
 		return;
 	}
 	bot_commanders();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		if (g_qn[side] <= 0)
 		{
@@ -470,7 +470,7 @@ bot_commanders()
 		return;
 	}
 	new Float:now = get_gametime();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new id = st_commander(side);
 		if (id < 1 || id > g_maxplayers || !is_user_connected(id) || !is_user_bot(id) || now < g_bot_next[side] || g_qn[side] > 0)
@@ -665,7 +665,7 @@ public st_phase_changed(old, now)
 		server_cmd("msscript_soldiers_clear 1");   // the match that ended takes its soldiers with it
 		server_cmd("msscript_soldiers_clear 2");
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		g_qn[side] = 0;   // a match that ended takes its queue with it (the pools are set again at the next countdown)
 		g_done[side] = 0;
@@ -686,7 +686,7 @@ public task_start_soldiers()
 	{
 		return;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		arrayset(g_start[side], 0, ST_START_SOLDIERS_MOST);
 		new want = St_StartSoldiers(get_pcvar_num(g_cv_ms));
@@ -778,7 +778,7 @@ start_soldiers_defend()
 	{
 		return;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		for (new i = 0; i < ST_START_SOLDIERS_MOST; i++)
 		{
@@ -828,7 +828,7 @@ public cmd_status(id)
 		return PLUGIN_CONTINUE;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -845,7 +845,7 @@ public cmd_admin_squad(id, level, cid)
 	new arg[4];
 	read_argv(1, arg, charsmax(arg));
 	new side = str_to_num(arg);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		console_print(id, "[ST] amx_st_squad <1|2>");
 		return PLUGIN_HANDLED;
@@ -870,7 +870,7 @@ public cmd_admin(id, level, cid)
 	{
 		return PLUGIN_HANDLED;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		console_print(id, "[ST] side %d: %d queued (first %d of %d tenths), %d squad soldiers, group %d, rally %s %.0f %.0f %.0f", side,
 			g_qn[side], g_done[side], g_total[side], members_alive(side), g_group[side], g_rally_on[side] ? "at" : "none",
@@ -888,7 +888,7 @@ public st_menu_build(id, tab, page)
 		return;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -941,7 +941,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 		return;
 	}
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		return;
 	}
@@ -1006,7 +1006,7 @@ aim_point(id, Float:out[3])
 public nat_ai_squad(plugin, params)
 {
 	new side = get_param(1);
-	if ((side != 1 && side != 2) || !g_have_core || !st_ai_commander(side))
+	if ((!St_IsSide(side)) || !g_have_core || !st_ai_commander(side))
 	{
 		return ST_SQUAD_NOT_CMDR;
 	}
@@ -1017,7 +1017,7 @@ public nat_ai_squad(plugin, params)
 public nat_squad_state(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return 0;
 	}

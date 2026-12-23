@@ -66,6 +66,7 @@
 #include "bot_visibles.h"
 #include "bot_haze.h"
 #include "bot_air.h"
+#include "bot_ground.h"
 #include "entity_state.h"
 //#include "megahal.h"
 #include "actionutility.h"
@@ -602,6 +603,9 @@ namespace
 
 			g_Strat.bOn = gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsm_enabled") > 0.0f && szMode != nullptr &&
 				std::strcmp(szMode, "strategy") == 0;
+
+			// how many sides fight (CHANGE 48): 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2)
+			objplan::setSides(g_Strat.bOn ? static_cast<int>(CVAR_GET_FLOAT("st_sides_play")) : 2);
 		}
 
 		return g_Strat.bOn;
@@ -735,16 +739,16 @@ namespace
 
 		StratKindState(pEnt, iKind, iState);
 
-		if (iSide != 1 && iSide != 2)
+		if (!objplan::isSide(iSide))
 			return false;
 
 		if (iState < objplan::BS_FRAME || iState >= objplan::BS_WRECK || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST)
 			return false;
 
 		if (objplan::isBarricade(iKind))
-			return (bInTheWay || (pEnt->v.iuser4 & iSide) != 0) && iOwner != iSide;   // or it keeps the side out of a zone
+			return (bInTheWay || (pEnt->v.iuser4 & objplan::sideBit(iSide)) != 0) && iOwner != iSide;   // or it keeps the side out of a zone
 
-		return (iOwner == 1 || iOwner == 2) && iOwner != iSide;
+		return objplan::isFoe(iSide, iOwner);
 	}
 
 	// What a bot is doing with its post, by edict index.
@@ -1160,9 +1164,17 @@ namespace
 		// Strategy's own (CHANGE 29): the sides that may move it now, and its neutral defenders alive inside it
 		if (mode == objplan::MODE_STRATEGY)
 		{
-			o.mayTake = v.iuser4 & 3;
+			o.mayTake = v.iuser4 & objplan::sideBits();
 			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
-			o.links = static_cast<int>(v.vuser2.x + 0.5f) & 3;   // CHANGE 30
+			o.links = static_cast<int>(v.vuser2.x + 0.5f) & objplan::sideBits();   // CHANGE 30
+
+			// more than two sides (CHANGE 48): sides 3 and 4 inside, and whose hold fuser2 is (it then runs from 0 to 1)
+			if (objplan::g_sides > 2)
+			{
+				o.nIn[3] = static_cast<int>(v.vuser1.z + 0.5f);
+				o.nIn[4] = objplan::g_sides > 3 ? static_cast<int>(v.vuser2.z + 0.5f) : 0;
+				o.holder = static_cast<int>(v.vuser2.y + 0.5f);
+			}
 		}
 
 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
@@ -1230,7 +1242,7 @@ namespace
 		const entvars_t& v = pEnt->v;
 		const int iSide = v.team;
 
-		if (iSide != 1 && iSide != 2)
+		if (!objplan::isSide(iSide))
 			return;
 
 		const int iRow = g_Obj.nRows++;
@@ -1332,13 +1344,13 @@ namespace
 
 		StratKindState(pEnt, iKind, iState);
 
-		if ((iSide != 1 && iSide != 2) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
+		if (!objplan::isSide(iSide) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
 			iState >= objplan::BS_WRECK || v.takedamage == DAMAGE_NO || pEnt->free || objplan::isBarricade(iKind) != bBarricades)
 			return;
 
 		const bool bHurt = iState == objplan::BS_DONE && !objplan::isBarricade(iKind) && StratBuildingHurt(pEnt, fNow);
 
-		const int iBlocks = iKind != objplan::BK_TRUCK ? (v.iuser4 & 3) : 0;   // (on the truck iuser4 is who may drive it)
+		const int iBlocks = iKind != objplan::BK_TRUCK ? (v.iuser4 & objplan::sideBits()) : 0;   // (on the truck iuser4 is who may drive it)
 
 		if (iKind != objplan::BK_TRUCK && iKind != objplan::BK_BARRACKS && iState != objplan::BS_FRAME && !bHurt && iBlocks == 0)
 			return;
@@ -1496,7 +1508,7 @@ namespace
 
 			const int iSide = ObjSideOf(bot.m_pEdict);
 
-			if (iSide != 1 && iSide != 2)
+			if (!objplan::isSide(iSide))
 				continue;
 
 			const int iSlot = i + 1;
@@ -1557,8 +1569,8 @@ namespace
 		// TS's own capture game: when half of a side carries too much to take a flag, the log says so, once a map
 		if (g_Obj.bStock)
 		{
-			int nSide[3] = { 0, 0, 0 };
-			int nHeavy[3] = { 0, 0, 0 };
+			int nSide[objplan::SIDES_MOST + 1] = {};   // (this game has two sides)
+			int nHeavy[objplan::SIDES_MOST + 1] = {};
 
 			for (int i = 0; i < nBots; i++)
 			{
@@ -1834,6 +1846,8 @@ namespace
 			ObjSwitchedOff();
 			return;
 		}
+
+		StratOn();   // reads how many sides fight, before anything here asks (CHANGE 48)
 
 		const char* szMode = CVAR_GET_STRING("tsm_pres_mode");
 
@@ -3676,6 +3690,7 @@ void CBot::SpawnInit(const bool bInit)
 	// The Mech's weapons are announced again with the next life's ResetHUD (CHANGE 13).
 	m_Mech.reset();
 	m_Frag = frag::State();
+	m_Cover = cover::State();
 
 	// Nothing of the objective post it had in its last life (CHANGE 11).
 	if (!bInit && m_pEdict != nullptr)
@@ -5182,6 +5197,10 @@ void CBot::Think()
 	if (m_Mech.owns(frag::WPN) || m_Frag.watchTo > 0.0f)
 		FragThink();
 
+	// low cover, and fire where the enemy went out of sight (CHANGE 51)
+	if (gBotGlobals.IsMod(MOD_TS))
+		CoverThink();
+
 	// if no new buttons pressed before this statement
 	// reset buttons
 	if (m_iLastButtons == pev->button)
@@ -6007,6 +6026,10 @@ bool CBot::SoldierOwnSide(const edict_t* pSoldier) const
 {
 	const int iSide = pSoldier->v.team;
 
+	// in Strategy the side is the team, however many sides fight (CHANGE 48)
+	if (StratOn() && !IsRoamer() && objplan::isSide(iSide))
+		return pev->team == iSide;
+
 	return iSide >= 1 && iSide <= 3 && RoamSide(m_pEdict) == iSide;
 }
 
@@ -6740,8 +6763,8 @@ bool CBot::MechPlay() const
 // rocket one of the kit) uses it against the other side's vehicles and buildings, never against men, and its other gun for the rest. The
 // rule is the Mech's above, MechThink and MechFire, with mech::infantry's numbers; FindEnemy puts a vehicle in sight before men farther
 // than 350 units while the launcher is loaded. It is aimed at the middle of the box, led by the rocket's flight; it is not fired through
-// haze or a vehicle's smoke, with anybody of its own side in the line, at less than 320 units or more than 2400, nor at what is too fast
-// to be hit. rcbot_st_rockets 0 puts it off; st_antiveh gives bots the launcher only where that is 1.
+// haze or a vehicle's smoke, with anybody of its own side in the line or, friendly fire or not, a player or a soldier of its side within
+// the blast (CHANGE 49), at less than 320 units or more than 2400, nor at what is too fast to be hit. rcbot_st_rockets 0 puts it off; st_antiveh gives bots the launcher only where that is 1.
 bool CBot::RocketMan() const
 {
 	return m_Mech.ownRl && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_rockets") > 0.0f;
@@ -6884,7 +6907,28 @@ bool CBot::MechAimedAt(const Vector& vAim, const edict_t* pTarget)
 	if ((vImpact - vGun).Length() < (cfg.bSelfDamage ? cfg.fRadius * 1.4f : MECH_WALL_NEAR))
 		return false;
 
+	// infantry: never with its own people there, the AI soldiers among them, as the tanks and the artillery (CHANGE 49)
+	if (RocketMan())
+		return !RocketFriendsNear(vImpact, cfg.fRadius);
+
 	return !(cfg.bFriendlyFire && MechAlliesNear(vImpact, cfg.fRadius));
+}
+
+// Whether a player or an AI soldier of the bot's side is alive within a blast of this point.
+bool CBot::RocketFriendsNear(const Vector& vPoint, const float fRadius) const
+{
+	edict_t* pEnt = nullptr;
+
+	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPoint, fRadius * 1.1f)) != nullptr)
+	{
+		if (pEnt == m_pEdict || (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)))
+			continue;
+
+		if (pEnt->v.team == pev->team && EntityIsAlive(pEnt))
+			return true;
+	}
+
+	return false;
 }
 
 // Whether a teammate is alive within a blast of this point.
@@ -7244,8 +7288,8 @@ namespace
 		Vector vPlace = Vector(0, 0, 0);
 	};
 
-	FragThrow g_FragThrows[3][FRAG_SIDE_THROWS];
-	int g_iFragNext[3] = { 0, 0, 0 };
+	FragThrow g_FragThrows[objplan::SIDES_MOST + 1][FRAG_SIDE_THROWS];
+	int g_iFragNext[objplan::SIDES_MOST + 1] = {};
 
 	// Counted for the log since the map began.
 	struct FragCount
@@ -7336,7 +7380,7 @@ void CBot::FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const
 
 	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vBurst, 300.0f)) != nullptr)
 	{
-		if ((!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)) || !EntityIsAlive(pEnt) || (pEnt->v.team != 1 && pEnt->v.team != 2))
+		if ((!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)) || !EntityIsAlive(pEnt) || !objplan::isSide(pEnt->v.team))
 			continue;
 
 		TraceResult tr;
@@ -7468,7 +7512,7 @@ void CBot::FragThink()
 
 	const int iSide = pev->team;
 
-	if (iSide != 1 && iSide != 2)
+	if (!objplan::isSide(iSide))
 		return;
 
 	const Vector vPlace(m_Frag.at[0], m_Frag.at[1], m_Frag.at[2] - 30.0f);   // the floor under him
@@ -13377,6 +13421,8 @@ void CBot::RunPlayerMove()
 		}
 	}*/
 
+	CoverMove();   // (CHANGE 51)
+
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
 	// unstuck strafes at full speed): the forward and side moves together are what a player's walk
@@ -13832,7 +13878,10 @@ namespace
 		float fAimedSince = 0.0f;
 		float fNextLook = 0.0f;
 		float fSeen = 0.0f;        // the clock of the last think, so a new map starts clean
-		air::Track own, target;    // how fast its flying machine and its target move (CHANGE 43)
+		air::Track own, target;    // how fast its vehicle and its target move (CHANGE 43, 46)
+		float fLaid = 0.0f;        // its gun points at the target since then, 0 it does not
+		float fShell[2] = {};      // when it last pressed for a shell of each of its two guns (CHANGE 46, 47)
+		float fFly[2] = {};        // and how long that one flies
 	};
 
 	VehBot g_VehBot[MAX_PLAYERS + 1];
@@ -13853,6 +13902,12 @@ namespace
 			: std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0;
 	}
 
+	// The ammunition a vehicle has left for one of its weapons.
+	float VehAmmo(const edict_t* pVeh, const int iWeapon)
+	{
+		return iWeapon == 0 ? pVeh->v.vuser1.x : (iWeapon == 1 ? pVeh->v.vuser1.y : (iWeapon == 2 ? pVeh->v.vuser1.z : pVeh->v.vuser2.x));
+	}
+
 	// The seat a bot has in its vehicle, from 1: seats 1 to 4 are published (euser1..4), the rest are passengers'.
 	int VehSeatOf(const edict_t* pVeh, const edict_t* pBot)
 	{
@@ -13866,6 +13921,290 @@ namespace
 
 		return 5;
 	}
+}
+
+// COVER (CHANGE 51)
+//
+// On Strategy's maps, for bots on foot. SUPPRESSING FIRE (rcbot_st_suppress): the enemy it fought is out of its sight; for 2.6 seconds it fires bursts at the
+// place where it last saw him while others of its side are near, two of them at one place at the most, with nobody of its side in the line and with enough
+// rounds kept. It walks on meanwhile; with a machine gun it kneels and stays. LOW COVER (rcbot_st_cover): with something low between it and an enemy
+// farther than 350 it stays up to seven seconds, up to fire, down to load, when it is hit and in between. Its aim at what it sees is not changed.
+// Cost: five looks a second, one trace each and only with an enemy in sight or lost a moment ago; the count of those near only when all else says yes.
+namespace
+{
+	constexpr int COVER_SIDE_FIRES = 8;
+	constexpr float COVER_TURN = 400.0f;          // degrees a second
+	constexpr float COVER_SPREAD = 26.0f;         // units round the place, a burst
+
+	struct CoverFire
+	{
+		float fUntil = 0.0f;
+		Vector vPlace = Vector(0, 0, 0);
+	};
+
+	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
+	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
+
+	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42; }   // the M60 and the MG42
+}
+
+// Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
+bool CBot::CoverClear(const Vector& vPlace) const
+{
+	TraceResult tr;
+
+	UTIL_TraceLine(GetGunPosition(), vPlace, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+
+	if (tr.pHit != nullptr && !FNullEnt(tr.pHit) && AirIsOwn(tr.pHit, pev->team))
+		return false;
+
+	return !tr.fStartSolid && (tr.flFraction >= 1.0f || (Vector(tr.vecEndPos) - vPlace).Length() < cover::NEAR_PLACE);
+}
+
+void CBot::CoverThink()
+{
+	const float fNow = gpGlobals->time;
+
+	if (m_Cover.nextLook > fNow && m_Cover.nextLook < fNow + 1.0f)
+		return;
+
+	m_Cover.nextLook = fNow + cover::LOOK_EVERY;
+
+	const bool bCover = CVAR_GET_FLOAT("rcbot_st_cover") > 0.0f, bFire = CVAR_GET_FLOAT("rcbot_st_suppress") > 0.0f;
+	const int iSide = pev->team;
+
+	if ((!bCover && !bFire) || !StratOn() || IsRoamer() || !IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f || !objplan::isSide(iSide))
+	{
+		m_Cover.hold.stance = cover::NONE;
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	if (m_Cover.seenAt > fNow || m_Cover.lastFire > fNow + cover::FIRE_FOR + 1.0f)
+		m_Cover = cover::State();   // a new map's clock
+
+	const bool bHit = pev->health < m_Cover.health;
+
+	m_Cover.health = pev->health;
+
+	edict_t* pEnemy = m_pEnemy;
+	const bool bSeen = pEnemy != nullptr && !FNullEnt(pEnemy) && !pEnemy->free && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy) &&
+		((pEnemy->v.flags & FL_CLIENT) || EntityIsSoldier(pEnemy));
+
+	if (bSeen)
+	{
+		const Vector vAt = EntityOrigin(pEnemy);
+
+		m_Cover.seenAt = fNow;
+		m_Cover.at[0] = vAt.x;
+		m_Cover.at[1] = vAt.y;
+		m_Cover.at[2] = vAt.z;
+		m_Cover.target = ENTINDEX(pEnemy);
+		m_Cover.serial = pEnemy->serialnumber;
+		m_Cover.fireTo = 0.0f;
+	}
+	else if (m_Cover.target != 0)
+	{
+		// it fell in front of the bot, or it is long gone
+		pEnemy = INDEXENT(m_Cover.target);
+
+		if (fNow - m_Cover.seenAt > cover::LOST_MOST + cover::FIRE_FOR + 1.0f || pEnemy == nullptr || pEnemy->free ||
+			pEnemy->serialnumber != m_Cover.serial || !EntityIsAlive(pEnemy))
+		{
+			m_Cover.target = 0;
+			m_Cover.fireTo = 0.0f;
+		}
+	}
+
+	if (m_Cover.target == 0)
+	{
+		if (m_Cover.hold.stance != cover::NONE)
+			m_Cover.hold.end(fNow);
+
+		return;
+	}
+
+	const hand::Read gun = HandRead();
+
+	if (!gun.ok || !hand::isGun(gun.type))
+	{
+		m_Cover.hold.stance = cover::NONE;
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	const Vector vPlace(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
+	const float fDist = (vPlace - pev->origin).Length();
+	const bool bRuns = m_Tasks.HasSchedule(BOT_SCHED_RUN_FOR_COVER) && !gun.reloading;
+
+	if (bCover)
+	{
+		cover::Sees s;
+
+		s.enemy = bSeen;
+		s.dist = fDist;
+		s.loading = gun.reloading;
+		s.hit = bHit;
+		s.runs = bRuns || pev->waterlevel > 1 || (pev->flags & FL_ONGROUND) == 0;
+
+		// from a kneeling man's eye toward him: something that is nobody stands right before it
+		if (bSeen && (m_Cover.hold.stance != cover::NONE || (fNow >= m_Cover.hold.rest && fDist >= cover::ENEMY_LEAST)))
+		{
+			TraceResult tr;
+			const Vector vEye(pev->origin.x, pev->origin.y, pev->absmin.z + 31.0f);
+			const Vector vWay = (vPlace - vEye).Normalize() * cover::COVER_NEAR;
+
+			UTIL_TraceLine(vEye, vEye + vWay, dont_ignore_monsters, m_pEdict, &tr);
+			s.low = tr.flFraction < 1.0f && (tr.pHit == nullptr || (tr.pHit->v.flags & (FL_CLIENT | FL_MONSTER)) == 0);
+		}
+
+		m_Cover.hold.step(s, fNow);
+	}
+	else
+		m_Cover.hold.stance = cover::NONE;
+
+	if (!bFire || bSeen || m_Cover.hold.stance == cover::DOWN || bRuns)
+	{
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	cover::Fire f;
+
+	f.dist = fDist;
+	f.lostFor = fNow - m_Cover.seenAt;
+	f.sinceMine = fNow - m_Cover.lastFire;
+	f.clip = gun.clip;
+	f.reserve = gun.reserve;
+	f.reloading = gun.reloading;
+
+	if (m_Cover.fireTo > fNow)
+	{
+		f.clear = CoverClear(vPlace);
+
+		if (!cover::goOn(f))
+			m_Cover.fireTo = 0.0f;
+
+		// each look another point round the place
+		m_Cover.aim[0] = vPlace.x + RANDOM_FLOAT(-COVER_SPREAD, COVER_SPREAD);
+		m_Cover.aim[1] = vPlace.y + RANDOM_FLOAT(-COVER_SPREAD, COVER_SPREAD);
+		m_Cover.aim[2] = vPlace.z + RANDOM_FLOAT(-4.0f, COVER_SPREAD);
+		return;
+	}
+
+	for (const CoverFire& c : g_CoverFires[iSide])
+	{
+		if (c.fUntil > fNow && c.fUntil < fNow + cover::FIRE_FOR + 1.0f && (c.vPlace - vPlace).Length() < 300.0f)
+			f.others++;
+	}
+
+	if (!cover::mayStart(f) || (HazeSight() > 0.0f && fDist > HazeSight()) || SmokeBetween(GetGunPosition(), vPlace))
+		return;
+
+	// people of its side who have something of it
+	for (int i = 1; i <= gpGlobals->maxClients && f.mates == 0; i++)
+	{
+		edict_t* pMate = INDEXENT(i);
+
+		if (pMate == nullptr || pMate->free || pMate == m_pEdict || pMate->v.team != iSide || (pMate->v.effects & EF_NODRAW) != 0 || !EntityIsAlive(pMate))
+			continue;
+
+		if ((pMate->v.origin - pev->origin).Length() < cover::MATES_IN || (pMate->v.origin - vPlace).Length() < cover::MATES_IN)
+			f.mates++;
+	}
+
+	if (f.mates == 0)
+		return;
+
+	f.clear = CoverClear(vPlace);
+
+	if (!cover::start(f))
+		return;
+
+	m_Cover.fireFrom = fNow;
+	m_Cover.fireTo = fNow + cover::FIRE_FOR;
+	m_Cover.lastFire = m_Cover.fireTo;
+	m_Cover.heavy = CoverHeavyGun(gun.type);
+	m_Cover.aim[0] = vPlace.x;
+	m_Cover.aim[1] = vPlace.y;
+	m_Cover.aim[2] = vPlace.z;
+
+	CoverFire& c = g_CoverFires[iSide][g_iCoverNext[iSide]];
+
+	g_iCoverNext[iSide] = (g_iCoverNext[iSide] + 1) % COVER_SIDE_FIRES;
+	c.fUntil = m_Cover.fireTo;
+	c.vPlace = vPlace;
+}
+
+// Right before the bot's command goes to the engine: the keys and the view of what CoverThink said.
+void CBot::CoverMove()
+{
+	const float fNow = gpGlobals->time;
+	const cover::Stance stance = m_Cover.hold.stance;
+	const bool bFires = m_Cover.fireTo > fNow && m_Cover.fireTo < fNow + cover::FIRE_FOR + 1.0f;
+
+	if ((stance == cover::NONE && !bFires) || !IsAlive() || (pev->effects & EF_NODRAW) != 0)
+	{
+		m_Cover.ownView = false;
+		return;
+	}
+
+	if (stance != cover::NONE || (bFires && m_Cover.heavy))
+	{
+		m_fMoveSpeed = 0.0f;
+		m_fStrafeSpeed = 0.0f;
+		pev->button &= ~(IN_JUMP | IN_ALT1 | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT | IN_DUCK);
+
+		if (stance == cover::DOWN || (stance == cover::NONE && m_Cover.heavy))
+			pev->button |= IN_DUCK;
+		if (stance == cover::DOWN)
+			pev->button &= ~IN_ATTACK;   // his rounds would go into the cover
+	}
+
+	// with the enemy in sight the bot aims as ever
+	if (fNow - m_Cover.seenAt <= cover::LOOK_EVERY * 1.5f)
+	{
+		m_Cover.ownView = false;
+		return;
+	}
+
+	const Vector vTo = bFires ? Vector(m_Cover.aim[0], m_Cover.aim[1], m_Cover.aim[2]) : Vector(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
+	Vector vWant = UTIL_VecToAngles(vTo - GetGunPosition());
+
+	if (vWant.x > 180.0f)
+		vWant.x -= 360.0f;
+
+	vWant.x = -vWant.x;   // the view's pitch is the other way round
+
+	if (!m_Cover.ownView)
+	{
+		m_Cover.ownView = true;
+		m_Cover.pitch = pev->v_angle.x;
+		m_Cover.yaw = pev->v_angle.y;
+		m_Cover.viewAt = fNow;
+	}
+
+	const float fMost = COVER_TURN * std::min(std::max(fNow - m_Cover.viewAt, 0.0f), 0.2f);
+
+	m_Cover.viewAt = fNow;
+	m_Cover.pitch = cover::turn(m_Cover.pitch, vWant.x, fMost);
+	m_Cover.yaw = cover::turn(m_Cover.yaw, vWant.y, fMost);
+
+	const float fOldYaw = pev->angles.y;
+
+	pev->v_angle.x = m_Cover.pitch;
+	pev->v_angle.y = m_Cover.yaw;
+	pev->v_angle.z = 0.0f;
+	UTIL_FixAngles(&pev->v_angle);
+	pev->angles = pev->v_angle;
+	cover::keepWay(fOldYaw, pev->angles.y, m_fMoveSpeed, m_fStrafeSpeed);
+
+	// it fires once it looks there
+	if (bFires && std::fabs(cover::turn(0.0f, vWant.y - m_Cover.yaw, 180.0f)) < 4.0f && std::fabs(vWant.x - m_Cover.pitch) < 4.0f &&
+		cover::burst(fNow - m_Cover.fireFrom))
+		pev->button |= IN_ATTACK;
+	else
+		pev->button &= ~IN_ATTACK;
 }
 
 bool CBot::VehThink()
@@ -13923,13 +14262,45 @@ bool CBot::VehThink()
 	if (!objplan::vehSeatFires(iRole))
 		return true;
 
-	const Vector vEye = pev->origin + pev->view_ofs;
-	const float fRange = objplan::vehRange(iType, iRole);
+	// CHANGE 46: the seat's gun as the vehicle has it; rcbot_st_gunners 0, or a gun not known here: as before, at the target's middle
+	const ground::Gun* pGun = CVAR_GET_FLOAT("rcbot_st_gunners") > 0.0f ? ground::gunOf(iType, iRole == objplan::SR_GUN) : nullptr;
+	const air::Hull hull = { AirVec(pVeh->v.origin), pVeh->v.angles.x, pVeh->v.angles.y, pVeh->v.angles.z };
+	const float fTurret = -180.0f + pVeh->v.controller[0] * 360.0f / 255.0f;
+	air::Aim now;
+
+	if (pGun != nullptr)
+		now = ground::aimNow(*pGun, pVeh->v.controller[pGun->yawByte], pVeh->v.controller[pGun->yawByte + 1]);
+
+	const Vector vEye = pGun != nullptr ? AirBack(air::toWorld(hull, ground::eyeOf(*pGun, now, fTurret))) : pev->origin + pev->view_ofs;
+	// CHANGE 47: what the seat's guns are (a design has others than the type), and which have ammunition left or a missile to lead
+	const float fLoads = CVAR_GET_FLOAT("h9_veh_tank_reload");
+	const ground::Fit fit = pGun != nullptr ? ground::fitOf(*pGun, pVeh->v.weapons, fLoads > 0.0f ? std::max(1.0f, std::min(fLoads, 30.0f)) : 3.0f) : ground::Fit();
+	bool bUse[2] = { false, false };
+	bool bLeads = false;
+
+	for (int i = 0; i < fit.n; i++)
+	{
+		const bool bInAir = ground::leads(fit.gun[i], fNow, vb.fShell[i], vb.fFly[i]);
+
+		bUse[i] = bInAir || VehAmmo(pVeh, fit.gun[i].index) > 0.0f;
+		bLeads = bLeads || bInAir;
+	}
+
+	if (pGun != nullptr && !bUse[0] && !bUse[1])
+	{
+		vb.iTarget = 0;
+		vb.fAimedSince = 0.0f;
+		return true;   // no gun in its slot, or nothing left to fire
+	}
+
+	const int iFor = ground::forArmour(fit, bUse) ? objplan::VT_TANK : objplan::VT_APC;   // as the tank's gunner chooses, or as one with rounds only
+	const float fRange = pGun != nullptr ? ground::rangeOf(fit, bUse) : objplan::vehRange(iType, iRole);
 
 	if (vb.fNextLook <= fNow)
 	{
 		vb.fNextLook = fNow + objplan::VEH_TARGET_EVERY;
 
+		const float fSight = pGun != nullptr ? HazeSight() : 0.0f;
 		edict_t* pBest = nullptr;
 		int iBestKind = 0;
 		float fBestScore = 0.0f;
@@ -13972,14 +14343,23 @@ bool CBot::VehThink()
 				continue;
 
 			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
+			// what the gun cannot be laid on, and what haze or smoke hides, is no target (CHANGE 46)
+			if (pGun != nullptr && (!((bUse[0] && ground::shotReaches(*pGun, fit.gun[0], hull, AirVec(vAt), now, fTurret, 0.5f)) ||
+				(bUse[1] && ground::shotReaches(*pGun, fit.gun[1], hull, AirVec(vAt), now, fTurret, 0.5f))) || haze::hides(fSight, (vAt - vEye).Length()) || SmokeBetween(vEye, vAt)))
+				continue;
+
 			TraceResult tr;
 
-			UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, ignore_glass, m_pEdict, &tr);
+			UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, ignore_glass, pGun != nullptr ? pVeh : m_pEdict, &tr);
 
 			if (tr.flFraction < 1.0f && tr.pHit != pEnt)
 				continue;
 
-			const float fScore = objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
+			float fScore = pGun != nullptr ? objplan::vehTargetScore((vAt - vEye).Length(), iKind, iFor, objplan::SR_GUNNER)
+				: objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
+
+			if (bLeads && ENTINDEX(pEnt) == vb.iTarget)
+				fScore = -1.0f;   // a missile is on its way to it: it is led there
 
 			if (pBest == nullptr || fScore < fBestScore)
 			{
@@ -14008,6 +14388,12 @@ bool CBot::VehThink()
 		return true;
 	}
 
+	if (pGun != nullptr)
+	{
+		GroundGunThink(pVeh, *pGun, fit, bUse, pTarget, now, fTurret);
+		return true;
+	}
+
 	// look at it: the player's view pitch is the other way up from UTIL_VecToAngles'
 	const Vector vAt = (pTarget->v.absmin + pTarget->v.absmax) * 0.5f;
 	Vector vAngles = UTIL_VecToAngles(vAt - vEye);
@@ -14027,6 +14413,122 @@ bool CBot::VehThink()
 	}
 
 	return true;
+}
+
+// THE GROUND VEHICLES' GUNS (CHANGE 46). The gunner looks where the gun has to point to meet a target that moves, from a vehicle that moves: a
+// round a frame ahead, a shell as far ahead as it flies and as high as it falls. He fires when the gun, whose angles the vehicle publishes, points
+// there, with nobody of his side in the line; with mp_friendlyfire on no shell either where it would burst beside his own men. At men the tank's
+// gunner lays for the coaxial gun (attack2) while the cannon loads. The arithmetic is ground:: (bot_ground.h).
+void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, const ground::Fit& fit, const bool* pUse, edict_t* pTarget, const air::Aim& now, const float fTurret)
+{
+	VehBot& vb = g_VehBot[ENTINDEX(m_pEdict)];
+	const float fNow = gpGlobals->time;
+	const int iSide = pev->team;
+	const air::Hull hull = { AirVec(pVeh->v.origin), pVeh->v.angles.x, pVeh->v.angles.y, pVeh->v.angles.z };
+	const air::Vec vOwn = air::track(vb.own, ENTINDEX(pVeh), hull.at, fNow);
+	const air::Vec vEye = air::toWorld(hull, ground::eyeOf(gun, now, fTurret));
+	const air::Vec vPivot = air::toWorld(hull, ground::pivotOf(gun, now, fTurret));
+	const air::Vec vMiddle = AirVec((pTarget->v.absmin + pTarget->v.absmax) * 0.5f);
+	const bool bMan = (pTarget->v.flags & (FL_CLIENT | FL_MONSTER)) != 0;
+	const air::Vec vMoves = (pTarget->v.flags & FL_CLIENT) != 0 ? AirVec(pTarget->v.velocity) : air::track(vb.target, vb.iTarget, vMiddle, fNow);
+	const float fLate = std::max(gpGlobals->frametime, 0.02f);
+	const float fHalf = std::max(std::min(pTarget->v.size.x, pTarget->v.size.y), 16.0f) * 0.5f;
+	const bool bUse[2] = { pUse[0] && ground::shotReaches(gun, fit.gun[0], hull, vMiddle, now, fTurret, -1.0f),
+		pUse[1] && ground::shotReaches(gun, fit.gun[1], hull, vMiddle, now, fTurret, -1.0f) };
+	const int iGun = std::max(ground::next(fit, bUse, bMan, fNow, vb.fShell, vb.fFly), 0);
+	const ground::Shot& shot = fit.gun[iGun];
+	const bool bShell = shot.shell();
+	const air::Vec vMuzzle = air::toWorld(hull, ground::onGun(gun, shot.muzzle, now, fTurret));
+	float fFlight = 0.0f;
+	// a missile flies to where the gun points: at the target itself, from the shot until it lands. The rest are led.
+	const air::Vec vAim = bShell && !shot.guided ? ground::leadShell(vMuzzle, vMiddle, vMoves, vOwn, fLate, fFlight, shot.speed, shot.fall)
+		: air::leadShot(vMiddle, vMoves, vOwn, fLate);
+
+	if (shot.guided)
+		fFlight = air::len(vMiddle - vMuzzle) / shot.speed;
+
+	const air::Aim want = ground::aimAt(gun, hull, vAim, now, fTurret);
+	TraceResult tr = {};
+
+	const air::Vec vLook = air::lookFor(vEye, vPivot, vAim, [&](const air::Vec& from, const air::Vec& to)
+	{
+		TraceResult look;
+
+		UTIL_TraceLine(AirBack(from), AirBack(to), dont_ignore_monsters, dont_ignore_glass, pVeh, &look);
+		return look.fStartSolid ? from : AirVec(look.vecEndPos);
+	}, gun.commander ? air::NEAREST : 0.0f);
+
+	bool bFire = fFlight >= 0.0f && VehAmmo(pVeh, shot.index) > 0.0f && ground::reaches(gun, want, -1.0f) && air::laid(now, want, air::len(vAim - vPivot), bShell ? fHalf * 0.6f : fHalf);
+
+	if (!bFire)
+		vb.fLaid = 0.0f;
+	else if (vb.fLaid <= 0.0f || vb.fLaid > fNow)
+		vb.fLaid = fNow;
+
+	if (bShell && fNow - vb.fLaid < ground::SHELL_STEADY)
+		bFire = false;   // one shell in 3 s: not while the turret still sweeps
+
+	if (bFire && bShell)
+	{
+		// where the target will be, along the shell's arc: the first thing met is the target, or close by it, and nothing of its own side
+		const air::Vec vMeet = shot.guided ? vMiddle : vMiddle + (vMoves - vOwn) * (fLate + fFlight) + vOwn * fFlight;
+		const int iParts = shot.fall * fFlight * fFlight > 400.0f ? 6 : 2;   // a grenade's way is bent: more pieces of it
+		air::Vec vFrom = vMuzzle;
+
+		for (int i = 1; i <= iParts; i++)
+		{
+			const air::Vec vTo = ground::arcAt(vMuzzle, vMeet, fFlight, static_cast<float>(i) / static_cast<float>(iParts), shot.fall);
+
+			UTIL_TraceLine(AirBack(vFrom), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+
+			if (tr.fStartSolid || tr.flFraction < 1.0f)
+				break;
+
+			vFrom = vTo;
+		}
+
+		bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
+			(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMeet)).Length() < shot.blast * 0.6f);
+
+		if (bFire && CVAR_GET_FLOAT("mp_friendlyfire") > 0.0f)
+		{
+			edict_t* pNear = nullptr;
+
+			while (bFire && (pNear = UTIL_FindEntityInSphere(pNear, AirBack(vMeet), shot.blast)) != nullptr)
+				bFire = (pNear->v.flags & (FL_CLIENT | FL_MONSTER)) == 0 || !AirIsOwn(pNear, iSide);
+		}
+	}
+	else if (bFire)
+	{
+		// along the barrel as it points now: nobody of its own side first, and no wall
+		const float fFar = air::len(vAim - vMuzzle);
+		const air::Vec vTo = vMuzzle + air::dirWorld(hull, ground::gunWay(gun, now, fTurret)) * (fFar + 400.0f);
+
+		UTIL_TraceLine(AirBack(vMuzzle), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+		bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
+			(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMuzzle)).Length() > fFar - 100.0f);
+	}
+
+	float fPitch, fYaw;
+
+	air::viewAngles(vLook, fPitch, fYaw);
+	pev->v_angle = Vector(fPitch, fYaw, 0.0f);
+	pev->angles = pev->v_angle;
+	pev->ideal_yaw = fYaw;
+	pev->idealpitch = fPitch;
+
+	if (!bFire || !objplan::vehMayFire(fNow, vb.fAimedSince))
+		return;
+
+	pev->button |= iGun == 0 ? IN_ATTACK : IN_ATTACK2;
+
+	if (bShell && ground::shellShot(fNow, vb.fShell[iGun], shot.every))
+	{
+		vb.fShell[iGun] = fNow;
+		vb.fFly[iGun] = fFlight;
+	}
+	else if (!bShell && fit.n > 1 && bUse[1 - iGun] && !fit.gun[1 - iGun].shell())
+		pev->button |= IN_ATTACK | IN_ATTACK2;   // two guns of rounds on one mount
 }
 
 // THE FLYING MACHINES' GUNS (CHANGE 43). A bot at a door gun, at the Gunship's chin gun or in its pilot's seat (the rocket pods). It fires only at
@@ -14248,8 +14750,7 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	{
 		const int iSoldierSide = pEntity->v.team;
 
-		if (iSoldierSide == ST_NEUTRAL_SIDE || ((iSoldierSide == 1 || iSoldierSide == 2) && (pev->team == 1 || pev->team == 2) &&
-			iSoldierSide != pev->team))
+		if (iSoldierSide == ST_NEUTRAL_SIDE || objplan::isFoe(pev->team, iSoldierSide))
 			return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
 	}
 

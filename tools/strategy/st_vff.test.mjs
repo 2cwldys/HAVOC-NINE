@@ -45,6 +45,15 @@ test("an enemy hit, the firer's own splash, an unknown side and other damage kee
   }
 });
 
+test("all four sides: a friendly hit is one of the same side, a number out of range keeps the game's rules", () => {
+  for (const k of [ST.ST_VFF_SHELL, ST.ST_VFF_GUN, ST.ST_VFF_WHEELS]) for (let shot = -1; shot <= 6; shot++) for (let victim = -1; victim <= 6; victim++) {
+    const friendly = shot >= 1 && shot <= 4 && shot === victim;
+    assert.equal(vff(0, k, shot, victim, false), friendly ? ST.ST_VFF_BLOCK : ST.ST_VFF_AS_IS, `${shot} on ${victim}`);
+    assert.equal(vff(1, k, shot, victim, false), friendly ? ST.ST_VFF_THROUGH : ST.ST_VFF_AS_IS, `${shot} on ${victim}`);
+  }
+  assert.match(inc, /side >= 1 && side <= ST_VFF_SIDES && side != victim_side;/);
+});
+
 test("the cvar is off by default, shipped off, and every plugin that keeps a health applies the rule", () => {
   assert.match(read("src/st_vff.sma"), /register_cvar\("st_vehicle_ff", "0"\)/);
   for (const f of ["H9XASH/ts/addons/amxmodx/configs/ts_strategy.cfg", "H9XASH/presets/ts_strategy.Strategy.cfg"]) assert.match(read(f), /^st_vehicle_ff 0$/m);

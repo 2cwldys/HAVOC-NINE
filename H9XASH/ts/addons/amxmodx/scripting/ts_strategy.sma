@@ -202,17 +202,17 @@ new g_phase = ST_PHASE_OFF;
 new g_resp_mode = ST_RESPAWN_CREDITS;   // st_respawn_mode as the claim read it
 
 // The commanders and the credit pools, by side (1, 2).
-new g_commander[3];
-new bool:g_ai[3];              // the AI holds the chair (g_commander is 0 then)
-new bool:g_ai_barred[3];       // voted out by a mutiny: no candidate in the side's next vote
+new g_commander[ST_SIDES + 1];
+new bool:g_ai[ST_SIDES + 1];              // the AI holds the chair (g_commander is 0 then)
+new bool:g_ai_barred[ST_SIDES + 1];       // voted out by a mutiny: no candidate in the side's next vote
 new g_cv_ai, g_fw_ai = -1;
 new g_ai_brain = -1;                 // whether st_aicmdr.amxx is loaded (-1: not looked up yet)
-new Float:g_term_start[3];
-new g_pool[3];
+new Float:g_term_start[ST_SIDES + 1];
+new g_pool[ST_SIDES + 1];
 
 // The commander vote, by side, and each player's part in it.
-new g_vote_stage[3];
-new Float:g_vote_end[3], Float:g_vote_told[3];   // told: the vote whose "nobody is running" was said
+new g_vote_stage[ST_SIDES + 1];
+new Float:g_vote_end[ST_SIDES + 1], Float:g_vote_told[ST_SIDES + 1];   // told: the vote whose "nobody is running" was said
 new g_vote_for[ST_SLOTS];      // whom this player voted for (a player id), 0 none
 new g_volunteer[ST_SLOTS];     // the order in which he volunteered (1 the first), 0 not
 new g_vol_seq;
@@ -222,16 +222,16 @@ new bool:g_barred[ST_SLOTS];   // mutinied out: not a candidate in his side's ne
 new bool:g_mutinied[ST_SLOTS]; // mutinied out this match: cannot take an empty chair
 
 // The mutiny, by side.
-new bool:g_mut_open[3];
-new Float:g_mut_end[3];
-new Float:g_mut_next[3];       // no new mutiny on this side before then
+new bool:g_mut_open[ST_SIDES + 1];
+new Float:g_mut_end[ST_SIDES + 1];
+new Float:g_mut_next[ST_SIDES + 1];       // no new mutiny on this side before then
 new g_mut_vote[ST_SLOTS];      // 0 none, 1 yes, 2 no
 new Float:g_mut_pnext[ST_SLOTS];
 
 // The countdown and the play.
 new Float:g_count_end;
 new Float:g_play_start;
-new g_hold[3];                 // seconds each side has met every goal switched on without a break
+new g_hold[ST_SIDES + 1];                 // seconds each side has met every goal switched on without a break
 new g_ref_left, g_reftk_left, g_zonetk_left;
 
 // The map's objects, as their plugins registered and reported them.
@@ -272,13 +272,17 @@ new g_node_name[ST_MAX_NODES + 1][32];
 new g_node_zletter[ST_MAX_NODES + 1];
 new g_node_home[ST_MAX_NODES + 1];
 
+new g_cv_sides, g_cv_sides_play;   // st_sides (the server's choice) and st_sides_play (what this map plays)
+new g_sides_asked;                 // st_sides as this map started
+new g_bases_mask;                  // bit side: the map has a base for it, sides 1 to ST_SIDES_MAX
+
 // The bases (info_st_base), by side.
-new bool:g_base_have[3];
-new Float:g_base_org[3][3];
-new Float:g_base_yaw[3];
-new Float:g_base_barracks[3][4];
-new bool:g_base_has_barracks[3];
-new Float:g_base_radius[3];
+new bool:g_base_have[ST_SIDES + 1];
+new Float:g_base_org[ST_SIDES + 1][3];
+new Float:g_base_yaw[ST_SIDES + 1];
+new Float:g_base_barracks[ST_SIDES + 1][4];
+new bool:g_base_has_barracks[ST_SIDES + 1];
+new Float:g_base_radius[ST_SIDES + 1];
 
 // The keys of the info_st_* entity being read.
 new g_kk[ST_KV_MAX][32];
@@ -291,10 +295,10 @@ new g_bld_kind[ST_MAX_BUILDINGS + 1];
 new bool:g_bld_alive[ST_MAX_BUILDINGS + 1];
 new g_bld_cost[ST_MAX_BUILDINGS + 1];
 new bool:g_bld_ready[ST_MAX_BUILDINGS + 1];   // finished (st_building_ready); false: a frame
-new bool:g_truck_placed[3];
-new bool:g_truck_alive[3];
-new bool:g_truck_deployed[3];
-new g_truck_ent[3];
+new bool:g_truck_placed[ST_SIDES + 1];
+new bool:g_truck_alive[ST_SIDES + 1];
+new bool:g_truck_deployed[ST_SIDES + 1];
+new g_truck_ent[ST_SIDES + 1];
 
 // Spawn points and respawning.
 new bool:g_sp_used[ST_MAX_SPAWNS + 1];
@@ -310,12 +314,12 @@ new g_fw_supply;
 new g_spawn_choice[ST_SLOTS];
 // A side's own base: the map's info_player_team1 / 2 (home_load), and the side each player was last found or put right for (home_update).
 #define ST_HOME_SPOTS 64
-new Float:g_home_at[3][ST_HOME_SPOTS][3];
-new Float:g_home_yaw[3][ST_HOME_SPOTS];
-new g_home_n[3];
+new Float:g_home_at[ST_SIDES + 1][ST_HOME_SPOTS][3];
+new Float:g_home_yaw[ST_SIDES + 1][ST_HOME_SPOTS];
+new g_home_n[ST_SIDES + 1];
 new g_home[ST_SLOTS];
-new bool:g_resp_open[3];
-new Float:g_wave_next[3];                    // when the side's next timed wave comes, for the status panel; 0 not known
+new bool:g_resp_open[ST_SIDES + 1];
+new Float:g_wave_next[ST_SIDES + 1];                    // when the side's next timed wave comes, for the status panel; 0 not known
 new Float:g_free_until[ST_SLOTS];            // armed by then: a forced wave st_forcewave has paid for, no respawn price
 new bool:g_was_dead[ST_SLOTS]; // died since the match began: his next arming is a respawn
 new g_sides_sig[ST_SLOTS];     // what the team select window was told last
@@ -327,11 +331,11 @@ new g_fw_phase = -1, g_fw_commander = -1, g_fw_pool = -1, g_fw_won = -1, g_fw_re
 
 // The commander's marks (3.2, 15.5; M2): ST_MARK_SLOTS a side, the kind (ST_MARK_*, 0 empty), the place, when and in what order each
 // was put down, and by whom. st_mark_set / st_mark_clear / st_mark_info; st_mark_placed and st_mark_removed are sent.
-new g_mark_kind[3][ST_MARK_SLOTS];
-new Float:g_mark_org[3][ST_MARK_SLOTS][3];
-new Float:g_mark_at[3][ST_MARK_SLOTS];
-new g_mark_order[3][ST_MARK_SLOTS];
-new g_mark_by[3][ST_MARK_SLOTS];
+new g_mark_kind[ST_SIDES + 1][ST_MARK_SLOTS];
+new Float:g_mark_org[ST_SIDES + 1][ST_MARK_SLOTS][3];
+new Float:g_mark_at[ST_SIDES + 1][ST_MARK_SLOTS];
+new g_mark_order[ST_SIDES + 1][ST_MARK_SLOTS];
+new g_mark_by[ST_SIDES + 1][ST_MARK_SLOTS];
 new g_mark_count;
 new g_fw_mark_placed = -1, g_fw_mark_removed = -1;
 new g_cv_mark_life, g_cv_mark_merge;
@@ -440,6 +444,58 @@ public native_filter(const name[], index, trap)
 	return PLUGIN_CONTINUE;
 }
 
+/// What is wrong with a faction file a playing side names, told once a map in the log. A side that does not fight is not looked at.
+public task_faction_check()
+{
+	for (new side = 3; side <= ST_SIDES_MAX; side++)
+	{
+		new path[160];
+		if (!St_IsSide(side) || !st_faction_path(side, path, charsmax(path)))
+		{
+			continue;
+		}
+		new f = fopen(path, "rt");
+		if (!f)
+		{
+			log_amx("st_faction%d: there is no %s", side, path);
+			continue;
+		}
+		static line[512];
+		new word[16], value[128];
+		new const known[][] = { "name", "tag", "color", "emblem", "voice", "hands", "soldier", "mech", "pilot", "class" };
+		while (!feof(f))
+		{
+			fgets(f, line, charsmax(line));
+			trim(line);
+			if (!line[0] || (line[0] == '/' && line[1] == '/'))
+			{
+				continue;
+			}
+			value[0] = EOS;
+			parse(line, word, charsmax(word), value, charsmax(value));
+			new k = 0;
+			while (k < sizeof(known) && !equali(word, known[k]))
+			{
+				k++;
+			}
+			if (k >= sizeof(known))
+			{
+				log_amx("%s: unknown key ^"%s^"", path, word);
+			}
+			else if (value[0] && (equali(word, "soldier") || equali(word, "mech") || equali(word, "pilot")))
+			{
+				new mdl[160];
+				formatex(mdl, charsmax(mdl), "models/player/%s/%s.mdl", value, value);
+				if (strlen(value) > ST_MODEL_NAME || !file_exists(mdl, true))
+				{
+					log_amx("%s: %s ^"%s^" is left out (more than %d letters, or not installed)", path, word, value, ST_MODEL_NAME);
+				}
+			}
+		}
+		fclose(f);
+	}
+}
+
 public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
@@ -504,6 +560,20 @@ public plugin_init()
 	register_cvar("tsm_team2_tag_h9", "");   // side 2's short tag; blank: the capitals of its name, or its first four letters
 	register_cvar("st_side1_model", "");     // the player model of side 1's squad and barracks soldiers (folder of models/player or a .mdl path); blank: msscript's list
 	register_cvar("st_side2_model", "");     // the player model of side 2's squad and barracks soldiers; blank: msscript's list
+	// the same for sides 3 and 4, placeholders a host replaces (ST_SIDES_MAX; nothing shows them while two sides fight)
+	register_cvar("tsm_team3_name", "");
+	register_cvar("tsm_team3_name_h9", ST_SIDE3_NAME);
+	register_cvar("tsm_team3_tag_h9", ST_SIDE3_TAG);
+	register_cvar("st_side3_model", "");
+	register_cvar("st_side3_color", ST_SIDE3_COLOR);   // yellow: "red green blue"
+	register_cvar("tsm_team4_name", "");
+	register_cvar("tsm_team4_name_h9", ST_SIDE4_NAME);
+	register_cvar("tsm_team4_tag_h9", ST_SIDE4_TAG);
+	register_cvar("st_side4_model", "");
+	register_cvar("st_side4_color", ST_SIDE4_COLOR);   // green: "red green blue"
+	register_cvar("st_faction3", "");   // side 3's faction file (configs/strategy/factions/<this>.ini); "": none
+	register_cvar("st_faction4", "");
+	set_task(8.0, "task_faction_check");   // after the map's config
 	g_cv_storm_every    = register_cvar("st_sandstorm_every",        "20");
 	g_cv_storm_for      = register_cvar("st_sandstorm_for",          "4");
 	g_cv_storm_first    = register_cvar("st_sandstorm_first",        "3");
@@ -573,6 +643,118 @@ public plugin_init()
 public plugin_precache()
 {
 	h9vgui_precache();
+	// Made here, not in plugin_init: mp.dll and rcbot read st_sides_play as the map's entities spawn (docs\BOT_OBJECTIVES.txt 2.5.1).
+	g_cv_sides = register_cvar("st_sides", "2");
+	g_cv_sides_play = register_cvar("st_sides_play", "2");
+	sides_at_start();
+}
+
+/// st_sides and st_sides_play before the map's entities spawn: the configs run later, so their st_sides lines are read here.
+sides_at_start()
+{
+	new map[64], dir[64], path[160];
+	get_mapname(map, charsmax(map));
+	formatex(path, charsmax(path), "mapconfigs/%s.cfg", map);
+	new mapcfg = cfg_value(path, true, "st_sides");
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/ts_strategy.cfg", dir);
+	g_sides_asked = St_SidesSet(mapcfg, cfg_value(path, false, "st_sides"), get_pcvar_num(g_cv_sides));
+	set_pcvar_num(g_cv_sides, g_sides_asked);
+	new play = St_SidesPlay(g_sides_asked, bsp_bases(map));
+	set_pcvar_num(g_cv_sides_play, play > ST_SIDES ? ST_SIDES : play);
+}
+
+/// The number a config file's last line for a cvar gives; -1 when the file or the line is not there.
+cfg_value(const path[], bool:game_fs, const cvar[])
+{
+	new f = fopen(path, "rt", game_fs);
+	if (!f)
+	{
+		return -1;
+	}
+	new line[160], key[48], value[32], found = -1;
+	while (!feof(f))
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		if (!line[0] || (line[0] == '/' && line[1] == '/'))
+		{
+			continue;
+		}
+		value[0] = 0;
+		parse(line, key, charsmax(key), value, charsmax(value));
+		if (equali(key, cvar) && value[0])
+		{
+			found = max(str_to_num(value), 0);
+		}
+	}
+	fclose(f);
+	return found;
+}
+
+/// The sides the map's info_st_base entities are for, bit side. (The claim reads them again, with the map's .ini.)
+bsp_bases(const map[])
+{
+	new path[96], mask = 0;
+	formatex(path, charsmax(path), "maps/%s.bsp", map);
+	new f = fopen(path, "rb");
+	if (!f)
+	{
+		return 0;
+	}
+	new at, len;
+	fseek(f, 4, SEEK_SET);
+	fread(f, at, BLOCK_INT);
+	fread(f, len, BLOCK_INT);
+	if (at > 0 && len > 0 && !fseek(f, at, SEEK_SET))
+	{
+		new line[256], key[32], value[64], bool:base, team;
+		while (ftell(f) < at + len && fgets(f, line, charsmax(line)))
+		{
+			trim(line);
+			if (line[0] == '{')
+			{
+				base = false;
+				team = 0;
+			}
+			else if (line[0] == '}')
+			{
+				if (base && team >= 1 && team <= ST_SIDES_MAX)
+				{
+					mask |= 1 << team;
+				}
+			}
+			else if (line[0] == '"')
+			{
+				parse(line, key, charsmax(key), value, charsmax(value));
+				if (equal(key, "classname"))
+				{
+					base = equal(value, "info_st_base") != 0;
+				}
+				else if (equal(key, "team"))
+				{
+					team = str_to_num(value);
+				}
+			}
+		}
+	}
+	fclose(f);
+	return mask;
+}
+
+/// st_sides_play for this map, once its bases are read (the configs and the mapconfig have run by then).
+set_sides_play()
+{
+	new asked = g_sides_asked, play = St_SidesPlay(asked, g_bases_mask);   // what was asked as the map started
+	if (St_SidesAsked(asked) > ST_SIDES)
+	{
+		log_amx("[STRATEGY] st_sides %d: three and four sides are not ready in this build, so this match has two.", asked);
+	}
+	else if (asked != St_SidesAsked(asked))
+	{
+		log_amx("[STRATEGY] st_sides %d is not 2 to 4: taken as %d.", asked, St_SidesAsked(asked));
+	}
+	set_pcvar_num(g_cv_sides_play, play > ST_SIDES ? ST_SIDES : play);
 }
 
 public plugin_cfg()
@@ -938,7 +1120,11 @@ apply_entity(const cls[], bool:from_ini)
 				side = str_to_num(g_kv[i]);
 			}
 		}
-		if (side != 1 && side != 2)
+		if (side >= 1 && side <= ST_SIDES_MAX)
+		{
+			g_bases_mask |= 1 << side;
+		}
+		if (!St_IsSide(side))
 		{
 			log_amx("[STRATEGY] %s: an info_st_base without team 1 or 2 is left out.", g_mapname);
 			return;
@@ -1034,7 +1220,7 @@ apply_entity(const cls[], bool:from_ini)
 			}
 			else if (equal(g_kk[i], "home"))
 			{
-				g_node_home[h] = clamp(str_to_num(g_kv[i]), 0, 2);
+				g_node_home[h] = clamp(str_to_num(g_kv[i]), 0, ST_SIDES_MAX);   // a side that does not play: left out (drop_absent)
 			}
 		}
 		return;
@@ -1106,11 +1292,11 @@ apply_entity(const cls[], bool:from_ini)
 			}
 			else if (equal(g_kk[i], "base"))
 			{
-				g_zone_base[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+				g_zone_base[z] = clamp(str_to_num(g_kv[i]), 0, ST_SIDES_MAX);
 			}
 			else if (equal(g_kk[i], "start"))
 			{
-				g_zone_start[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+				g_zone_start[z] = clamp(str_to_num(g_kv[i]), 0, ST_SIDES_MAX);
 			}
 			else if (equal(g_kk[i], "defenders"))
 			{
@@ -1129,8 +1315,90 @@ apply_entity(const cls[], bool:from_ini)
 }
 
 /// After loading: each zone's links as a mask (both ways), each node's zone handle; anything that does not resolve is reported.
+/// The zones and nodes of a side that does not play leave the lists before anything reads them: not capturable, counted, drawn or
+/// built on. A node in such a zone goes with it. Returns the letters that left, bit 0 for A.
+drop_absent()
+{
+	new play = get_pcvar_num(g_cv_sides_play), gone = 0, zones = g_zone_n, nodes = g_node_n;
+	new side[ST_MAX_ZONES + ST_MAX_NODES + 1], keep[ST_MAX_ZONES + ST_MAX_NODES + 1];
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		side[z] = g_zone_base[z];
+		if (side[z] > play)
+		{
+			gone |= 1 << (g_zone_letter[z] - 'A');
+		}
+	}
+	new n = St_KeepInPlay(g_zone_n, side, play, keep);
+	for (new z = 1; z <= n; z++)
+	{
+		new o = keep[z];
+		if (o == z)
+		{
+			continue;
+		}
+		for (new a = 0; a < 3; a++)
+		{
+			g_zone_org[z][a] = g_zone_org[o][a];
+		}
+		g_zone_rad[z] = g_zone_rad[o];
+		g_zone_height[z] = g_zone_height[o];
+		g_zone_owner[z] = g_zone_owner[o];
+		g_zone_taker[z] = g_zone_taker[o];
+		g_zone_prog[z] = g_zone_prog[o];
+		g_zone_letter[z] = g_zone_letter[o];
+		copy(g_zone_name[z], charsmax(g_zone_name[]), g_zone_name[o]);
+		copy(g_zone_linkstr[z], charsmax(g_zone_linkstr[]), g_zone_linkstr[o]);
+		g_zone_base[z] = g_zone_base[o];
+		g_zone_start[z] = g_zone_start[o];
+		g_zone_defn[z] = g_zone_defn[o];
+		g_zone_kind[z] = g_zone_kind[o];
+	}
+	g_zone_n = n;
+	for (new z = 1; z <= g_zone_n; z++)
+	{
+		if (g_zone_start[z] > play)
+		{
+			g_zone_start[z] = 0;
+		}
+	}
+	for (new h = 1; h <= g_node_n; h++)
+	{
+		new letter = g_node_zletter[h];
+		side[h] = (letter >= 'A' && letter <= 'Z' && (gone & (1 << (letter - 'A')))) ? ST_SIDES_MAX + 1 : g_node_home[h];
+	}
+	n = St_KeepInPlay(g_node_n, side, play, keep);
+	for (new h = 1; h <= n; h++)
+	{
+		new o = keep[h];
+		if (o == h)
+		{
+			continue;
+		}
+		for (new a = 0; a < 3; a++)
+		{
+			g_node_org[h][a] = g_node_org[o][a];
+		}
+		g_node_rich[h] = g_node_rich[o];
+		g_node_zone[h] = g_node_zone[o];
+		g_node_owner[h] = g_node_owner[o];
+		g_node_zletter[h] = g_node_zletter[o];
+		g_node_home[h] = g_node_home[o];
+		copy(g_node_tname[h], charsmax(g_node_tname[]), g_node_tname[o]);
+		copy(g_node_name[h], charsmax(g_node_name[]), g_node_name[o]);
+	}
+	g_node_n = n;
+	if (zones != g_zone_n || nodes != g_node_n)
+	{
+		log_amx("[STRATEGY] %s: %d zone(s) and %d node(s) of sides that do not play are out of this match.", g_mapname, zones - g_zone_n, nodes - g_node_n);
+	}
+	return gone;
+}
+
 resolve_map_objects()
 {
+	set_sides_play();
+	new gone = drop_absent();
 	for (new z = 1; z <= g_zone_n; z++)
 	{
 		g_zone_links[z] = 0;
@@ -1146,6 +1414,10 @@ resolve_map_objects()
 				continue;
 			}
 			new o = zone_by_letter(c);
+			if (!o && (gone & (1 << (c - 'A'))))
+			{
+				continue;   // a link to a zone that is out of this match
+			}
 			if (!o || o == z)
 			{
 				log_amx("[STRATEGY] %s: zone %c links to %c, which is no other zone of the map.", g_mapname, g_zone_letter[z], c);
@@ -1280,7 +1552,7 @@ back_to_lobby()
 	}
 	close_votes();
 	defenders_all_off();
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		set_commander(s, 0);
 		set_ai(s, false);
@@ -1302,7 +1574,7 @@ begin_match()
 {
 	close_votes();
 	defenders_all_off();
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		set_commander(s, 0);
 		set_ai(s, false);
@@ -1378,7 +1650,7 @@ start_countdown()
 		}
 	}
 	new start = max(get_pcvar_num(g_cv_start_credits), 0);
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		pool_change(s, start - g_pool[s]);
 		if (g_resp_mode == ST_RESPAWN_TICKETS)
@@ -1393,7 +1665,7 @@ start_play()
 {
 	tsm_hud_count("", 0);
 	g_play_start = get_gametime();
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		g_hold[s] = 0;
 	}
@@ -1540,7 +1812,7 @@ public client_disconnected(id)
 	g_line[id] = 0;
 	g_volunteer[id] = 0;
 	g_mut_vote[id] = 0;
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (g_commander[s] == id)
 		{
@@ -1561,7 +1833,7 @@ public client_disconnected(id)
 
 set_commander(side, id)
 {
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -1597,7 +1869,7 @@ ai_mode()
 /// The AI takes a side's chair (on; a human in it is out of it), or leaves it. st_ai_commander_changed is sent.
 set_ai(side, bool:on)
 {
-	if (side < 1 || side > 2 || g_ai[side] == on)
+	if (!St_IsSide(side) || g_ai[side] == on)
 	{
 		return;
 	}
@@ -1620,7 +1892,10 @@ ai_takes_chair(side, const how[])
 {
 	set_ai(side, true);
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, ST_AI_NAME, "", "The AI commander %s: it builds, researches and leads. .command takes over.", how);
-	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", ST_AI_NAME);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		note(ST_TO_SIDE(foe), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", ST_AI_NAME);
+	}
 	log_amx("[STRATEGY] side %d commander: the AI (%s).", side, how);
 }
 
@@ -1633,7 +1908,7 @@ side_chair(side)
 /// Whether anybody commands a side: a human or the AI.
 bool:has_commander(side)
 {
-	return side >= 1 && side <= 2 && (g_commander[side] != 0 || g_ai[side]);
+	return St_IsSide(side) && (g_commander[side] != 0 || g_ai[side]);
 }
 
 /// What to call a side's commander: the player's name, the AI's, "" for an empty chair.
@@ -1738,7 +2013,7 @@ clear_votes(side)
 
 close_votes()
 {
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		g_vote_stage[s] = VS_NONE;
 		g_mut_open[s] = false;
@@ -1938,7 +2213,10 @@ vote_check(side, bool:final)
 	new name[32];
 	get_user_name(who, name, charsmax(name));
 	note(ST_TO_SIDE(side), ST_NK_COMMAND, ST_NF_GOOD, side, "Commander elected", "", "Commander: %s (%d vote(s)).", name, votes[pick]);
-	note(ST_TO_SIDE(3 - side), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", name);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		note(ST_TO_SIDE(foe), ST_NK_COMMAND, ST_NL_INFO, side, "Enemy commander", "", "The enemy's commander: %s.", name);
+	}
 	log_amx("[STRATEGY] side %d commander: %s (%d vote(s) of %d human(s)).", side, name, votes[pick], side_humans(side));
 	after_vote();
 }
@@ -2557,7 +2835,7 @@ bool:mutiny_check(side, bool:final)
 /// Adds amount to a side's credit pool within its bounds; sends st_pool_changed when it moved. Returns the pool now.
 pool_change(side, amount)
 {
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return 0;
 	}
@@ -2574,7 +2852,7 @@ pool_change(side, amount)
 /// Adds tickets to a side, never above st_tickets_cap. Returns the tickets now.
 tickets_change(side, amount)
 {
-	if (side < 1 || side > 2 || g_resp_mode != ST_RESPAWN_TICKETS)
+	if (!St_IsSide(side) || g_resp_mode != ST_RESPAWN_TICKETS)
 	{
 		return 0;
 	}
@@ -2700,7 +2978,7 @@ public task_tick()
 	new Float:now = get_gametime();
 	empty_watch(now);
 
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		// A commander who changed side, or went to the spectators, is no longer this side's.
 		if (g_commander[s] && side_of(g_commander[s]) != s)
@@ -2821,7 +3099,7 @@ income_tick()
 	{
 		g_ref_left = max(get_pcvar_num(g_cv_ref_tick), 1);
 		new Float:amount = get_pcvar_float(g_cv_ref_amount);
-		for (new s = 1; s <= 2; s++)
+		for (new s = 1; s <= ST_SIDES; s++)
 		{
 			new Float:sum = 0.0;
 			for (new i = 1; i <= g_node_n; i++)
@@ -2908,8 +3186,8 @@ win_tick(Float:now)
 {
 	new flags = win_flags();
 	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
-	new wins[3], mask[3];
-	for (new s = 1; s <= 2; s++)
+	new wins[ST_SIDES + 1], mask[ST_SIDES + 1];
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new e = 3 - s;
 		mask[s] = St_WinMask(flags, nodes_paying(s), g_node_n, g_truck_placed[e], g_truck_alive[e], zones_of(s), g_zone_n,
@@ -2996,7 +3274,7 @@ finish(winner, reasons)
 		tsm_end_round(winner);
 		return;
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		tsm_wave_seconds(s, -1.0);
 	}
@@ -3039,7 +3317,7 @@ end_count(Float:now)
 /// Each second of the lobby: the match begins once St_LobbyWait says nothing is missing; the warmup bar says what it waits for.
 lobby_tick(Float:now)
 {
-	new humans[3], bots[3];
+	new humans[ST_SIDES + 1], bots[ST_SIDES + 1];
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -3229,7 +3507,7 @@ barracks_ready(side)
 
 bool:can_respawn(side)
 {
-	if (side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (!St_IsSide(side) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return false;
 	}
@@ -3270,7 +3548,7 @@ spawn_for(id, side)
 /// A side's waves on or off as its barracks stand or fall: tsm_wave_seconds -1 stops its timer, its dead wait.
 respawn_update(side)
 {
-	if (side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (!St_IsSide(side) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return;
 	}
@@ -3481,7 +3759,7 @@ place_player(id, h)
 	if (!stand_near(id, pos, pos))
 	{
 		new side = side_of(id);
-		if (side >= 1 && side <= 2 && home_near(id, side) >= 0)
+		if (St_IsSide(side) && home_near(id, side) >= 0)
 		{
 			home_send(id, side);
 			return;
@@ -4184,7 +4462,7 @@ players_in_zone(z)
 home_load()
 {
 	new cls[24], ent, Float:ang[3];
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		g_home_n[s] = 0;
 		formatex(cls, charsmax(cls), "info_player_team%d", s);
@@ -4245,7 +4523,7 @@ home_update()
 		new bool:waits = alive && g_phase == ST_PHASE_PLAY && !tsm_in_play(id);
 		alive = alive && !waits;
 		g_home[id] = St_HomeKeep(side, g_home[id], alive, g_phase < ST_PHASE_PLAY || waits);
-		if (side < 1 || side > 2 || side == g_home[id] || !alive)
+		if (!St_IsSide(side) || side == g_home[id] || !alive)
 		{
 			continue;
 		}
@@ -4516,7 +4794,7 @@ hud_tick(Float:now)
 		{
 			len += formatex(text[len], charsmax(text) - len, !barracks_ready(s) ? "^nNO BARRACKS -- NOBODY RESPAWNS" : !barracks_supplied(s) ? "^nNO SUPPLIES: NOBODY RESPAWNS" : "^nNO CREDITS FOR A RESPAWN -- NOBODY RESPAWNS");
 		}
-		for (new t = 1; t <= 2; t++)
+		for (new t = 1; t <= ST_SIDES; t++)
 		{
 			if (g_hold[t] > 0 && hold > 0)
 			{
@@ -4779,7 +5057,7 @@ w_note_short(v)
 /// ts_matchmode brought a side's wave: the next one is an interval from now.
 public tsm_wave(side, number)
 {
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		g_wave_next[side] = get_gametime() + get_pcvar_float(g_cv_resp_wave);
 	}
@@ -4831,6 +5109,16 @@ sides_tick(Float:now)
 	}
 	new z1 = clamp(zones_of(1), 0, 255), z2 = clamp(zones_of(2), 0, 255), on = g_phase == ST_PHASE_PLAY ? 1 : 0;
 	new sig = (((side_chair(1) * 131 + side_chair(2)) * 131 + z1) * 131 + z2) * 512 + gap * 2 + on;
+	// three or four sides: their commanders and zones after the two sides' bytes (none has a commander until the library takes them)
+	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX), c3 = 0, c4 = 0, z3 = 0, z4 = 0;
+	if (sides > 2)
+	{
+		c3 = St_IsSide(3) ? side_chair(3) : 0;
+		c4 = St_IsSide(4) ? side_chair(4) : 0;
+		z3 = clamp(zones_of(3), 0, 255);
+		z4 = clamp(zones_of(4), 0, 255);
+		sig += (((c3 * 131 + c4) * 131 + z3) * 131 + z4) * 7919;
+	}
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -4848,6 +5136,14 @@ sides_tick(Float:now)
 		write_byte(z2);
 		write_byte(gap);
 		write_byte(on);
+		if (sides > 2)
+		{
+			write_byte(sides);
+			write_byte(c3);
+			write_byte(c4);
+			write_byte(z3);
+			write_byte(z4);
+		}
 		message_end();
 	}
 }
@@ -4874,7 +5170,7 @@ bool:note_status(id, s, Float:now)
 	}
 	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
 	new holds[3] = {-1, -1, -1};
-	for (new t = 1; t <= 2; t++)
+	for (new t = 1; t <= ST_SIDES; t++)
 	{
 		if (g_hold[t] > 0 && hold > 0)
 		{
@@ -4974,7 +5270,7 @@ public cmd_status(id, level, cid)
 	console_print(id, "[STRATEGY] build %s, map %s, claimed %d, core %d, phase %s, respawn mode %d (0 credits, 1 tickets, 2 free), cost %d",
 		ST_BUILD, g_mapname, g_active, g_have_core, names[clamp(g_phase, 0, 5)], g_resp_mode, respawn_cost());
 	new cname[32], kind[16];
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		commander_name(s, cname, charsmax(cname));
 		console_print(id, "  side %d: commander %s, credits %d, tickets %d, zones %d, refineries %d, buildings %d of %d standing, truck %s, barracks %d, respawns %s, vote stage %d, mutiny %d, goals held %ds",
@@ -4990,7 +5286,7 @@ public cmd_status(id, level, cid)
 			g_zone_name[z], g_zone_owner[z], g_zone_taker[z], g_zone_base[z], g_zone_start[z], g_zone_rad[z], g_zone_height[z], g_zone_linkstr[z], g_zone_links[z],
 			g_zone_def[z], g_zone_def_on[z] ? " (posted)" : "");
 	}
-	for (new b = 1; b <= 2; b++)
+	for (new b = 1; b <= ST_SIDES; b++)
 	{
 		if (g_base_have[b])
 		{
@@ -5046,7 +5342,7 @@ public cmd_set_cmdr(id, level, cid)
 /// The AI into a side's chair (an admin, a test) or out of it: from the vote to the end of play. Ends the side's vote.
 bool:admin_set_ai(side, bool:on)
 {
-	if (!g_active || side < 1 || side > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (!g_active || !St_IsSide(side) || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return false;
 	}
@@ -5071,7 +5367,7 @@ bool:admin_set_ai(side, bool:on)
 
 bool:admin_set_commander(side, who)
 {
-	if (side < 1 || side > 2 || !g_active)
+	if (!St_IsSide(side) || !g_active)
 	{
 		return false;
 	}
@@ -5100,7 +5396,7 @@ public cmd_credits(id, level, cid)
 	read_argv(1, arg, charsmax(arg));
 	new side = str_to_num(arg);
 	read_argv(2, arg, charsmax(arg));
-	if (side < 1 || side > 2 || !g_active)
+	if (!St_IsSide(side) || !g_active)
 	{
 		console_print(id, "[STRATEGY] The side is 1 or 2, on a Strategy map.");
 		return PLUGIN_HANDLED;
@@ -5152,7 +5448,7 @@ public cmd_start(id, level, cid)
 
 bool:valid_side(side)
 {
-	return side == 1 || side == 2;
+	return St_IsSide(side);
 }
 
 public nat_active(plugin, params)
@@ -5389,7 +5685,7 @@ public nat_zone_report(plugin, params)
 {
 	new z = get_param(1), owner = get_param(2), taker = get_param(3);
 	new prog = (params >= 4) ? get_param(4) : -1;   // a caller built before the progress was a parameter sends three
-	if (z < 1 || z > g_zone_n || owner < 0 || owner > 2 || taker < 0 || taker > 2)
+	if (z < 1 || z > g_zone_n || owner < 0 || owner > ST_SIDES || taker < 0 || taker > ST_SIDES)
 	{
 		return 0;
 	}
@@ -5519,7 +5815,7 @@ public nat_node_report(plugin, params)
 {
 	new n = get_param(1), owner = get_param(2);
 	new frame = (params >= 3) ? get_param(3) : 0;   // a caller built before the frame was a parameter sends two
-	if (n < 1 || n > g_node_n || owner < 0 || owner > 2 || frame < 0 || frame > 2)
+	if (n < 1 || n > g_node_n || owner < 0 || owner > ST_SIDES || frame < 0 || frame > 2)
 	{
 		return 0;
 	}
@@ -5623,7 +5919,7 @@ marks_lapse(Float:now)
 	{
 		return;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		for (new k = 0; k < ST_MARK_SLOTS; k++)
 		{

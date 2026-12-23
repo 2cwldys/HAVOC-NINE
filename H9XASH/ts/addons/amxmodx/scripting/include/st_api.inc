@@ -732,6 +732,14 @@ native st_gun_man(veh);
 /** st_duty: 1 while a duty holds this bot (a Medic on the way to the wounded, an Engineer to what is damaged): the AI commander gives it no order. */
 native st_duty_has(unit);
 
+/** st_duty: the place (a zone, ore node or base, as the map shows them) nobody of the side has had in sight for the longest time, 90 seconds at least:
+ * its number, 0 none. from, far: where somebody would set out and how far he may go; skip: a place not to be named. Never one of the side's own, one a
+ * Recon is on his way to, or one an enemy tower the side knows of reaches. at: where; age: seconds since anybody saw it. Needs st_duty 1. */
+native st_duty_unseen(side, const Float:from[3], far, skip, Float:at[3], &age);
+
+/** st_duty: seconds since anybody of the side had that place in sight; who asks has somebody on the way there, so no Recon goes too. */
+native st_duty_looked(side, place);
+
 /** Makes a side's group (1 to ST_GROUPS) exactly these units (others' are skipped). Returns how many are in it. */
 native st_group_set(side, group, const units[], n);
 
@@ -1028,6 +1036,13 @@ native st_sentry_is(ent);
 /** A stroke of the Sapper's Torch on a sentry (st_tools): its repair, by anyone of its side. 1 when it counted. */
 native st_sentry_torch(id, ent);
 
+/** The player whose sentry this is, 0 when it is none of st_sentry's. */
+native st_sentry_owner(ent);
+
+/** id packs up his own sentry, within 128 of it, into his kits with its health: the same as E on it and Pick up, with the same refusals (below
+ * st_sentry_scrap_below percent, four kits already). 1 when he did. */
+native st_sentry_pickup(id, ent);
+
 #endif
 
 /* =================================================================================================================== */
@@ -1086,6 +1101,10 @@ native st_ai_design(side, n, name[], len, &chassis, &cost, &have, &queued);
 /** st_factory: the AI's side orders design n, paid from its pool. ST_FAC_OK, or why not. */
 native st_ai_order(side, n);
 
+/** st_factory: as st_ai_order, but a stock design is fitted for the enemy the side has met: armour, air and foot how many of each it has seen
+ * lately. money: the most the fitted one may cost, else the stock one is ordered. name and cost: of what was ordered. */
+native st_ai_order_for(side, n, armour, air, foot, money, name[], len, &cost);
+
 /** st_factory: the AI answers its side's n-th waiting request (ST_ANSWER_DENY or _APPROVE). 1 when it was answered. */
 native st_ai_answer(side, n, answer);
 
@@ -1095,6 +1114,21 @@ native st_ai_log(side, const text[]);
 /** st_aicmdr: what 0 to 7 its counts this match (frames placed, items researched, squads and vehicles ordered, operations, won, failed,
  * stalls), 8 its operation's stage (ST_AIO_*), 9 how hard it is pressed (0 to 100). */
 native st_ai_state(side, what);
+
+/** st_aicmdr: the map's n-th bridge (from 1), found on its drive net: the middle of its deck at a standing man's height, and the way over it in
+ * degrees (either way). 0 when there is no such one. */
+native st_ai_bridge(n, Float:at[3], &Float:yaw);
+
+/** st_aicmdr: 1 when a point lies on one of the ways the side's vehicles take out of its base, or nearer than room to its middle line. */
+native st_ai_on_way(side, const Float:at[3], room);
+
+/** st_aicmdr: the spawn point a dead bot of an AI-led side is wanted at (st_ai_spawns): near a place under attack, the attack's target or, for an
+ * Engineer, a frame that waits. 0: the one nearest the front, and always for a person. st_loadout asks. */
+native st_ai_spawn(id);
+
+/** st_aicmdr: what an AI-led side's bots should answer with their classes (st_ai_classes): enemy armour, aircraft and men on foot seen lately,
+ * and whether it attacks a building. 0, and nothing set: a person leads it, or st_ai_classes 0. */
+native st_ai_met(side, &armour, &air, &foot, &siege);
 
 /** st_lance: the AI's side fires the Orbital Lance at a point. ST_LANCE_OK, or why not. */
 native st_ai_lance(side, const Float:at[3]);

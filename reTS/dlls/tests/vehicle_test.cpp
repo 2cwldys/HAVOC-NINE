@@ -875,6 +875,23 @@ static void TestPlatingDecoys()
 	Expect(d.have == 1, "a flare after 20 seconds");
 	DecoyTick(d, 40);
 	Expect(d.have == 2 && d.next < 0, "then the other");
+	// an AI's use of them (st_ai_smoke)
+	Expect(AiFlareOnLock(0.9f, d) && !AiFlareOnLock(0.5f, d), "a flare on a lock that is nearly on");
+	DecoyUse(d, 41);
+	Expect(!AiFlareOnLock(1, d), "the last one waits for the missile");
+	Decoys one;
+	DecoysInit(one, 1, 20);
+	Expect(!AiFlareOnLock(1, one), "who has one alone keeps it");
+	AiHurt hurt = {0, -100};
+	AiHurtAdd(hurt, 10, 0.1f);
+	Expect(!AiSmokes(hurt, 10, 1, true, 1), "a small hit");
+	AiHurtAdd(hurt, 12, 0.1f);
+	Expect(AiSmokes(hurt, 12, 1, true, 1) && AiSmokes(hurt, 14, 1, true, 0.5f), "two of them within three seconds, and it drives away from them");
+	Expect(!AiSmokes(hurt, 12, 1, true, -1) && !AiSmokes(hurt, 12, 1, true, 0), "not while it attacks what shoots at it");
+	Expect(AiSmokes(hurt, 12, 0.35f, true, 0) && !AiSmokes(hurt, 12, 0.35f, false, 1), "badly hurt: whichever way it goes, not while it stands");
+	Expect(!AiSmokes(hurt, 16, 1, true, 1), "that is long ago");
+	AiHurtAdd(hurt, 20, 0.1f);
+	Expect(!AiSmokes(hurt, 20, 1, true, 1), "a new count after a pause");
 }
 
 // The shell's way from the gun's pivot (somebody pressed against the hull is in it): straight behind the muzzle at every lay
@@ -1151,8 +1168,31 @@ static void TestAim()
 	Expect(Near(GunFloor(tr, 30), -30, 0.01f) && Near(GunFloor(tr, 180), -20, 0.01f) && Near(GunFloor(tr, -100), -20, 0.01f), "the truck's over its cab and over its bed");
 }
 
+// The sides: two, and with two the answers "1 or 2" and "3 - side" gave; three and four when the server says so.
+static void TestSides()
+{
+	bool same = SidesRef() == 2;
+	for (int a = -1; a <= 101; a++)
+		for (int b = -1; b <= 101; b++)
+			same = same && IsSide(a) == (a == 1 || a == 2) && IsFoe(a, b) == ((a == 1 || a == 2) && b == 3 - a);
+	Expect(same, "two sides: who is a side and who fights whom, as before");
+	SidesSet(4);
+	bool four = true;
+	for (int a = 0; a <= 5; a++)
+		for (int b = 0; b <= 5; b++)
+			four = four && IsFoe(a, b) == (a >= 1 && a <= 4 && b >= 1 && b <= 4 && a != b);
+	Expect(four && !IsFoe(1, 99) && !IsSide(99), "four sides: each fights the other three, nobody's and the neutral defenders are none");
+	SidesSet(3);
+	Expect(IsFoe(3, 1) && !IsFoe(1, 4), "three sides");
+	SidesSet(9);
+	Expect(SidesRef() == SIDES_MOST, "never more than four");
+	SidesSet(0);
+	Expect(SidesRef() == 2, "never fewer than two");
+}
+
 int main()
 {
+	TestSides();
 	TestAim();
 	TestBore();
 	TestSwivels();

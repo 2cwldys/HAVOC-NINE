@@ -39,7 +39,12 @@
  *             units were sent, STRATEGY.txt 14.3), so the side sees them on the radar and as world dots
  *  14 COND    byte n, n x { short handle, byte percent, byte state (st_field.inc ST_BSTATE_*) }   the side's own buildings: how far a frame is
  *             built, or the health of a finished one; on join and as it changes by 3 or more (11 to 13 are st_supply's, STRATEGY.txt 8.19)
- *   9 NAMES   byte 2, then for side 1 and side 2 { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
+ *             Version 2 (st_sides_play 3 or 4, the whole map; only to a game that says _h9st 124, older ones get no feed): HELLO's version
+ *             is 2, sides are 0 to 4, ZSTATE is zone, owner | taker << 3 | 64 defended, base, progress, defenders; NSTATE's byte is
+ *             owner | state << 3; BUILD's side byte is side | flags << 3; a UNITS unit is player, kind | age << 4, side, dx, dy, yaw
+ *   9 NAMES   byte n (2, or the sides in play), then for side 1 to n { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
+ *  15 LOOK    byte side, byte sides in play, byte flags (1 a colour is given), byte r, g, b, then byte length and text of the soldiers'
+ *             model, the emblem and the picture ("" none). One a side after HELLO and NAMES, only to a game that says _h9st 123.
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
  *
  * BANDWIDTH. The zones, nodes and buildings go once and then only as they change (4 bytes a zone, 2 a node, 8 a building). The units go at
@@ -59,6 +64,7 @@
 #include <st_api>
 #include <st_side>
 #include <st_radar>
+#include <st_look>
 #include <tsm_api>
 #include <h9_ai_sight> // h9_ai_sight: nobody spots farther than the haze lets a player see
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
@@ -101,6 +107,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 // vehicle is sent. A side's own vehicles are always on its radar; an enemy's for st_spot_hold seconds after the side last saw it.
 
 #define FEED_VERSION   1
+#define FEED_VERSION4  2      // more than two sides: only to a game that says _h9st 124
 #define OP_HELLO       1
 #define OP_ZONES       2
 #define OP_ZSTATE      3
@@ -110,6 +117,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define OP_UNITS       7
 #define OP_MARKS       8
 #define OP_NAMES       9
+#define OP_LOOK        15   // how a side looks on the join team cards
 #define OP_COND        14   // the side's own buildings: percent built or healthy, and the state
 #define COND_PER_MSG   40   // 4 bytes each
 #define UNIT_TYPE      200  // a vehicle's player byte: this and its type
@@ -138,11 +146,13 @@ native st_mark_info(side, slot, Float:origin[3]);
 
 #define MAX_SLOTS      129
 #define ZONES_PER_MSG  16     // 10 bytes each
-#define ZSTATE_PER_MSG 40     // 4
+#define ZSTATE_PER_MSG 37     // 4, or 5 with four sides
 #define NODES_PER_MSG  18     // 9
 #define NSTATE_PER_MSG 80     // 2
 #define BUILD_PER_MSG  20     // 8
 #define UNITS_PER_MSG  34     // 5, after 7 bytes of header: 177 bytes
+#define UNITS_PER_MSG4 30     // 6 each with four sides: 187 bytes
+#define UNITS_MOST     (g_v4 ? UNITS_PER_MSG4 : UNITS_PER_MSG)
 #define MAX_MARKS      8
 #define STEP           64.0   // units a step of a unit's dx, dy
 #define MAX_BUILD      256
@@ -155,12 +165,12 @@ new g_msg;
 new g_cv_on, g_cv_rate, g_cv_spot_range, g_cv_spot_hold, g_cv_spot_rate, g_cv_send_range, g_cv_markers, g_cv_radar, g_cv_chat_sound, g_cv_star;
 new bool:g_feed[MAX_SLOTS];        // this player gets the feed (human, _h9st 1, told HELLO)
 new g_side[MAX_SLOTS];             // the side he was last told
-new Float:g_seen[MAX_SLOTS];       // when an enemy was last seen by the other side; -1 never
+new Float:g_seen[MAX_SLOTS][ST_SIDES + 1];   // when each side that fights him last saw him, by the side that saw; -1 never
 
 // the Radar Mast and the strict fog (STRATEGY.txt 15.3b)
 #define MAST_MAX 8
 new g_cv_mast, g_cv_mast_radius, g_cv_mast_rate, g_cv_fog;
-new g_mast_n[3], Float:g_mast_at[3][MAST_MAX][3];
+new g_mast_n[ST_SIDES + 1], Float:g_mast_at[ST_SIDES + 1][MAST_MAX][3];
 new Float:g_mast_next;
 new g_mast_told[MAX_SLOTS];        // the radius each fed player was last told
 new g_fw_hello;                    // st_radar_hello(id): a player was told HELLO
@@ -175,20 +185,120 @@ new g_nstate[ST_MAX_NODES + 1];
 new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sent; 0 none
 new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last sent; 0 not told
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
+new g_btold[MAX_BUILD + 1];        // bit side: that side was told of the building
 new g_truck_known;                 // bit side: that side has seen the enemy truck
-new Float:g_vseen[ST_VEH_MAX + 1][3]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
+new Float:g_vseen[ST_VEH_MAX + 1][ST_SIDES + 1]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
 new g_cv_mast_mutants, g_cv_mast_soldiers;
 new g_hos[HOSTILE_MAX], g_nhos;    // the living AI soldiers and mutants, listed again at each mast sweep
 new g_hcode[ENT_MAX];              // ... and what each is: its side, ST_HOS_NEUTRAL, ST_HOS_MUTANT, 0 none
-new Float:g_hseen[ENT_MAX][2];     // when side 1 and side 2 last saw it; 0 never
+new Float:g_hseen[ENT_MAX][ST_SIDES];   // when each side last saw it, [side - 1]; 0 never
 new g_hnext;                       // the next of them the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
+new g_card_missing;                 // the card files already logged as not there
+new bool:g_v4;                      // three or four sides on this map: the feed is version 2
+new g_most = ST_SIDES;              // the highest side the feed names
 
 public plugin_precache()
 {
 	g_msg = engfunc(EngFunc_RegUserMsg, "H9StRadar", -1);
+	precache_looks();
+}
+
+/// The emblem and picture files the faction files name, for players to download. Every faction file is read: which of them
+/// sides 3 and 4 take (st_faction3/4) is not known yet as the map loads.
+precache_looks()
+{
+	precache_side_dir();
+	new dir[96], file[64], path[192];
+	get_configsdir(dir, charsmax(dir));
+	add(dir, charsmax(dir), "/strategy/factions");
+	new h = open_dir(dir, file, charsmax(file));
+	if (!h)
+	{
+		return;
+	}
+	do
+	{
+		new n = strlen(file);
+		if (n < 5 || !equali(file[n - 4], ".ini"))
+		{
+			continue;
+		}
+		formatex(path, charsmax(path), "%s/%s", dir, file);
+		new f = fopen(path, "rt");
+		if (!f)
+		{
+			continue;
+		}
+		new line[256], key[16], value[64];
+		while (!feof(f))
+		{
+			fgets(f, line, charsmax(line));
+			trim(line);
+			value[0] = 0;
+			parse(line, key, charsmax(key), value, charsmax(value));
+			new bool:emblem = equali(key, "emblem") != 0;
+			if ((!emblem && !equali(key, "picture")) || !value[0])
+			{
+				continue;
+			}
+			new tga[96];
+			if (!St_PlainName(value, emblem ? 23 : 31))
+			{
+				log_amx("[STRATEGY] %s: %s ^"%s^" is not a plain file name; not used.", file, key, value);
+				continue;
+			}
+			look_file(emblem, value, tga, charsmax(tga));
+			if (file_exists(tga, true))
+			{
+				precache_generic(tga);
+			}
+			else
+			{
+				log_amx("[STRATEGY] %s: %s is not there; players are sent nothing for it.", file, tga);
+			}
+		}
+		fclose(f);
+	}
+	while (next_file(h, file, charsmax(file)));
+	close_dir(h);
+}
+
+/// Every plainly named picture a host keeps with the side cards' ones: a mapconfig's cvars are not read yet when the files are listed, so
+/// whatever they may name is listed. A game that has a file already is sent nothing.
+precache_side_dir()
+{
+	new file[64];
+	new h = open_dir("gfx/vgui/h9_sides", file, charsmax(file));
+	if (!h)
+	{
+		return;
+	}
+	do
+	{
+		new n = strlen(file);
+		if (n < 5 || !equali(file[n - 4], ".tga"))
+		{
+			continue;
+		}
+		new name[64], path[96];
+		copy(name, n - 4, file);
+		new bool:emblem = equali(name, "emblem_", 7) != 0;
+		if (St_PlainName(name[emblem ? 7 : 0], emblem ? 23 : 31))
+		{
+			formatex(path, charsmax(path), "gfx/vgui/h9_sides/%s", file);
+			precache_generic(path);
+		}
+	}
+	while (next_file(h, file, charsmax(file)));
+	close_dir(h);
+}
+
+look_file(bool:emblem, const name[], out[], len)
+{
+	formatex(out, len, emblem ? "gfx/vgui/h9_sides/emblem_%s.tga" : "gfx/vgui/h9_sides/%s.tga", name);
 }
 
 public plugin_natives()
@@ -219,6 +329,19 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on = register_cvar("st_radar", "1");
+	// The join team cards (STRATEGY.txt 15.10g). Sides 1 and 2 keep the client's blue and red while their colour is "". Emblem and picture: file
+	// names in gfx/vgui/h9_sides, "" the game's own choice (sides 3 and 4: their faction file's). A value changed in a match shows from the next
+	// time a player is sent the sides (a new match, a team change); a file added to the folder is downloaded from the next map.
+	register_cvar("st_side1_color", "");
+	register_cvar("st_side2_color", "");
+	new cvar[24];
+	for (new side = 1; side <= ST_SIDES_MAX; side++)
+	{
+		formatex(cvar, charsmax(cvar), "st_side%d_emblem", side);
+		register_cvar(cvar, "");
+		formatex(cvar, charsmax(cvar), "st_side%d_picture", side);
+		register_cvar(cvar, "");
+	}
 	g_cv_radar = register_cvar("st_radar_allow", "1");
 	g_cv_markers = register_cvar("st_markers_allow", "1");
 	g_cv_chat_sound = register_cvar("st_chat_sound", "1");            // a ping in the players' games when somebody writes in the chat
@@ -237,7 +360,7 @@ public plugin_init()
 	register_forward(FM_AddToFullPack, "fw_fog_pack", 0);
 	for (new i = 0; i < MAX_SLOTS; i++)
 	{
-		g_seen[i] = -1.0;
+		unseen(i);
 	}
 	reset_sent();
 }
@@ -245,6 +368,10 @@ public plugin_init()
 public plugin_cfg()
 {
 	g_fw_hello = CreateMultiForward("st_radar_hello", ET_IGNORE, FP_CELL);
+	// st_sides_play is set as the map loads (ts_strategy's precache): two, or the feed is version 2 for the whole map
+	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX);
+	g_v4 = sides > 2;
+	g_most = g_v4 ? sides : ST_SIDES;
 	// configs/st_radar.cfg: the server's own settings
 	new file[160];
 	get_configsdir(file, charsmax(file));
@@ -295,22 +422,32 @@ bool:wants_feed(id)
 	}
 	new info[4];
 	h9_uinfo_get(id, "_h9st", info, charsmax(info));
-	return info[0] == '1';
+	// with three or four sides an older game could not read the feed: it gets none
+	return info[0] == '1' && (!g_v4 || St_ReadsV2(info));
 }
 
 public client_putinserver(id)
 {
 	g_feed[id] = false;
 	g_side[id] = -1;
-	g_seen[id] = -1.0;
+	unseen(id);
 	remove_task(TASK_JOIN + id);
 	set_task(1.5, "task_join", TASK_JOIN + id);
+}
+
+/// Nobody has seen him.
+unseen(p)
+{
+	for (new side = 0; side <= ST_SIDES; side++)
+	{
+		g_seen[p][side] = -1.0;
+	}
 }
 
 public client_disconnected(id)
 {
 	g_feed[id] = false;
-	g_seen[id] = -1.0;
+	unseen(id);
 	remove_task(TASK_JOIN + id);
 }
 
@@ -362,7 +499,7 @@ public st_phase_changed(old, now)
 		reset_sent();
 		for (new i = 0; i < MAX_SLOTS; i++)
 		{
-			g_seen[i] = -1.0;
+			unseen(i);
 		}
 		for (new id = 1; id < MAX_SLOTS; id++)
 		{
@@ -420,13 +557,17 @@ reset_sent()
 	for (new b = 0; b <= MAX_BUILD; b++)
 	{
 		g_bstate[b] = 0;
+		g_btold[b] = 0;
 		g_cond[b] = 0;
 		g_bknown[b] = 0;
 	}
 	g_truck_known = 0;
 	for (new e = 0; e < ENT_MAX; e++)
 	{
-		g_hseen[e][0] = g_hseen[e][1] = 0.0;
+		for (new s = 0; s < ST_SIDES; s++)
+		{
+			g_hseen[e][s] = 0.0;
+		}
 	}
 	for (new h = 0; h <= ST_VEH_MAX; h++)
 	{
@@ -482,7 +623,7 @@ hello(id, flags, side)
 {
 	new hold = get_pcvar_num(g_cv_spot_hold);
 	w_begin(OP_HELLO);
-	w_byte(FEED_VERSION);
+	w_byte((flags && g_v4) ? FEED_VERSION4 : FEED_VERSION);
 	w_byte(flags);
 	w_byte(side);
 	w_byte(hold < 1 ? 1 : (hold > 60 ? 60 : hold));
@@ -497,8 +638,8 @@ hello(id, flags, side)
 names(id)
 {
 	w_begin(OP_NAMES);
-	w_byte(2);
-	for (new s = 1; s <= 2; s++)
+	w_byte(g_most);
+	for (new s = 1; s <= g_most; s++)
 	{
 		new name[32], tag[8];
 		st_side_name(s, name, charsmax(name));
@@ -517,6 +658,177 @@ names(id)
 		}
 	}
 	w_send(id);
+}
+
+/// LOOK: one message a side in play, to a game that reads it.
+looks(id)
+{
+	new info[4];
+	h9_uinfo_get(id, "_h9st", info, charsmax(info));
+	if (!St_ReadsLook(info))
+	{
+		return;
+	}
+	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX);
+	for (new side = 1; side <= sides; side++)
+	{
+		new rgb[3], flags = 0, key[24], text[64], word[3][8];
+		if (side > 2)
+		{
+			st_side_colour(side, rgb);
+			flags = 1;
+		}
+		else
+		{
+			// sides 1 and 2 keep the client's blue and red unless a host set a colour
+			formatex(key, charsmax(key), "st_side%d_color", side);
+			new cv = get_cvar_pointer(key);
+			if (cv)
+			{
+				get_pcvar_string(cv, text, charsmax(text));
+				if (parse(text, word[0], 7, word[1], 7, word[2], 7) == 3)
+				{
+					for (new i = 0; i < 3; i++)
+					{
+						rgb[i] = clamp(str_to_num(word[i]), 0, 255);
+					}
+					flags = 1;
+				}
+			}
+		}
+		w_begin(OP_LOOK);
+		w_byte(side);
+		w_byte(sides);
+		w_byte(flags);
+		w_byte(rgb[0]);
+		w_byte(rgb[1]);
+		w_byte(rgb[2]);
+		look_model(side, text, charsmax(text));
+		w_string(text);
+		for (new k = 0; k < 2; k++)
+		{
+			new name[64];
+			card_file(side, k, name, charsmax(name));
+			w_string(name);
+		}
+		w_send(id);
+	}
+}
+
+/// The emblem (k 0) or picture (k 1) of a side's card into name: st_sideN_emblem or _picture, else (sides 3 and 4) the faction file's; "" when
+/// neither names a plain file that is there.
+card_file(side, k, name[], len)
+{
+	new key[24];
+	formatex(key, charsmax(key), "st_side%d_%s", side, k == 0 ? "emblem" : "picture");
+	get_cvar_string(key, name, len);
+	trim(name);
+	if (name[0] && card_there(side, k, name))
+	{
+		return;
+	}
+	name[0] = 0;
+	if (side > 2 && st_faction_get(side, k == 0 ? "emblem" : "picture", name, len) && !card_there(side, k, name))
+	{
+		name[0] = 0;
+	}
+}
+
+/// Whether name is a card file that is there; one that is not is logged once a map.
+bool:card_there(side, k, const name[])
+{
+	new tga[96];
+	look_file(k == 0, name, tga, charsmax(tga));
+	if (St_PlainName(name, k == 0 ? 23 : 31) && file_exists(tga, true))
+	{
+		return true;
+	}
+	new bit = 1 << (side * 2 + k);
+	if (!(g_card_missing & bit))
+	{
+		g_card_missing |= bit;
+		log_amx("[STRATEGY] side %d: ^"%s^" is not a picture in gfx/vgui/h9_sides; the game's own is shown.", side, name);
+	}
+	return false;
+}
+
+w_string(const s[])
+{
+	new n = strlen(s);
+	w_byte(n);
+	for (new i = 0; i < n; i++)
+	{
+		w_byte(s[i]);
+	}
+}
+
+/// Whether name is a player model that is there.
+bool:has_model(const name[])
+{
+	new path[96];
+	if (!St_PlainName(name, 31))
+	{
+		return false;
+	}
+	formatex(path, charsmax(path), "models/player/%s/%s.mdl", name, name);
+	return file_exists(path, true) != 0;
+}
+
+/// The model of a side's card, as the players get it on this map: its Assault class's (sides 1 and 2: with tsm_model_mode force; blank:
+/// the class tsm_model_fallback_class names; sides 3 and 4: the faction file's line), else the side's soldier model, else "soldier".
+look_model(side, out[], len)
+{
+	out[0] = 0;
+	if (side <= 2)
+	{
+		new mode[16];
+		get_cvar_string("tsm_model_mode", mode, charsmax(mode));
+		if (equali(mode, "force"))
+		{
+			st_class_side_model(1, side, out, len);
+			if (!out[0])
+			{
+				st_class_side_model(max(get_cvar_num("tsm_model_fallback_class"), 1), side, out, len);
+			}
+		}
+	}
+	else
+	{
+		new path[160];
+		if (st_faction_path(side, path, charsmax(path)))
+		{
+			new f = fopen(path, "rt");
+			if (f)
+			{
+				new line[256], key[16], cls[32], list[64];
+				while (!out[0] && !feof(f))
+				{
+					fgets(f, line, charsmax(line));
+					trim(line);
+					list[0] = 0;
+					parse(line, key, charsmax(key), cls, charsmax(cls), list, charsmax(list));
+					if (equali(key, "class") && equali(cls, "Assault"))
+					{
+						new comma = contain(list, ",");
+						if (comma >= 0)
+						{
+							list[comma] = 0;
+						}
+						copy(out, len, list);
+					}
+				}
+				fclose(f);
+			}
+		}
+	}
+	if (!has_model(out))
+	{
+		st_side_soldier_model(side, out, len);
+	}
+	if (!has_model(out))
+	{
+		copy(out, len, "soldier");
+	}
 }
 
 flags_now()
@@ -546,7 +858,7 @@ flags_now()
 zone_state(z)
 {
 	new owner = st_zone_owner(z);
-	if (owner < 0 || owner > 2)
+	if (owner < 0 || owner > g_most)
 	{
 		owner = 0;
 	}
@@ -562,20 +874,20 @@ zone_state(z)
 		}
 		pev(r, pev_fuser2, ringProg);
 	}
-	if (taker < 0 || taker > 2 || taker == owner)
+	if (taker < 0 || taker > g_most || taker == owner)
 	{
 		taker = 0;
 	}
 	new name[2], Float:o[3], Float:radius, Float:height, base, start;
 	st_zone_info(z, name, 0, o, radius, height, base, start);
-	if (base < 0 || base > 2)
+	if (base < 0 || base > g_most)
 	{
 		base = 0;
 	}
 	new def = st_zone_defenders(z);
 	def = def < 0 ? 0 : (def > 255 ? 255 : def);
 	new prog = taker ? st_zone_progress(z) : 0;
-	if (taker && prog <= 0 && haveRing)
+	if (taker && taker <= 2 && prog <= 0 && haveRing)
 	{
 		// toward the taker: 0 the other side's, 50 neutral, 100 his (a zone the enemy holds is worn to neutral first)
 		new Float:toward = (taker == 1) ? ringProg : -ringProg;
@@ -585,15 +897,14 @@ zone_state(z)
 	{
 		prog = 255;
 	}
-	// zone state packed: the bits byte, the progress, the defenders
-	new bits = owner | (taker << 2) | (base << 4) | (def > 0 ? 64 : 0);
-	return bits | (prog << 8) | (def << 16);
+	// zone state packed (st_radar.inc)
+	return St_ZonePack(owner, taker, base, def > 0 ? 1 : 0, prog & 255, def);
 }
 
 node_state(n)
 {
 	new owner = st_node_owner(n);
-	if (owner < 0 || owner > 2)
+	if (owner < 0 || owner > g_most)
 	{
 		owner = 0;
 	}
@@ -610,13 +921,13 @@ node_state(n)
 		if (zone > 0)
 		{
 			new zo = st_zone_owner(zone), zt = st_zone_taker(zone);
-			if (zo == 3 - owner || zt == 3 - owner)
+			if (St_IsFoe(owner, zo) || St_IsFoe(owner, zt))
 			{
 				nst = 2;
 			}
 		}
 	}
-	return owner | (nst << 2);
+	return owner | (nst << 3);
 }
 
 send_zones(id)
@@ -660,9 +971,17 @@ send_zones(id)
 w_zstate(z, s)
 {
 	w_byte(z);
-	w_byte(s & 0xFF);
-	w_byte((s >> 8) & 0xFF);
-	w_byte((s >> 16) & 0xFF);
+	if (g_v4)
+	{
+		w_byte(St_ZoneBits4(s));
+		w_byte(St_ZoneBase(s));
+	}
+	else
+	{
+		w_byte(St_ZoneByte(s));
+	}
+	w_byte(St_ZoneProg(s));
+	w_byte(St_ZoneDef(s));
 }
 
 send_nodes(id)
@@ -698,7 +1017,7 @@ send_nodes(id)
 		for (new n = first; n <= last; n++)
 		{
 			w_byte(n);
-			w_byte(node_state(n));
+			w_byte(St_NodeByte(node_state(n), g_v4));
 		}
 		w_send(id);
 	}
@@ -711,7 +1030,7 @@ building_state(b, &ent)
 {
 	new side, kind, bool:alive, bool:ready;
 	ent = 0;
-	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > 2)
+	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > g_most)
 	{
 		return 0;
 	}
@@ -725,7 +1044,7 @@ bool:side_has(b, bst, side)
 	{
 		return false;
 	}
-	return ((bst >> 8) & 3) == side || (g_bknown[b] & (1 << side)) != 0;
+	return St_BuildSide(bst) == side || (g_bknown[b] & (1 << side)) != 0;
 }
 
 // Every building the player's side has (on join), in parts.
@@ -766,14 +1085,14 @@ w_building(b, s, ent, side)
 	{
 		pev(ent, pev_origin, o);
 	}
-	new bside = (s >> 8) & 3, flags = s & 7;
+	new bside = St_BuildSide(s), flags = s & 7;
 	if (s && bside != side)
 	{
 		flags |= BLD_SEEN;
 	}
 	w_short(b);
 	w_byte((s >> 16) & 0xFF);
-	w_byte(bside | (flags << 2));
+	w_byte(St_BuildByte(bside, flags, g_v4));
 	w_short(floatround(o[0]));
 	w_short(floatround(o[1]));
 }
@@ -830,6 +1149,7 @@ send_all(id)
 	g_side[id] = side_of(id);
 	hello(id, flags_now(), g_side[id]);
 	names(id);
+	looks(id);
 	send_zones(id);
 	send_nodes(id);
 	send_buildings(id);
@@ -856,7 +1176,7 @@ cond_of(b, &side)
 {
 	new ent, kind, bool:alive, bool:ready;
 	side = 0;
-	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || side < 1 || side > 2 || ent <= 0 || !pev_valid(ent))
+	if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || !St_IsSide(side) || ent <= 0 || !pev_valid(ent))
 	{
 		return 0;
 	}
@@ -884,7 +1204,7 @@ cond_of(b, &side)
 /// The side's buildings' conditions: to a player all of them, or (id 0) to the whole side those that changed since they were last sent.
 send_conds(id, side, bool:all)
 {
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -1055,7 +1375,7 @@ changed_nodes()
 		}
 		g_nstate[k] = s;
 		w_byte(k);
-		w_byte(s);
+		w_byte(St_NodeByte(s, g_v4));
 		n++;
 	}
 	if (n)
@@ -1068,7 +1388,7 @@ changed_nodes()
 changed_buildings()
 {
 	new most = min(st_building_max(), MAX_BUILD);
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new n = 0;
 		w_begin(OP_BUILD);
@@ -1077,10 +1397,10 @@ changed_buildings()
 		{
 			new ent, s = building_state(b, ent);
 			new key = s | (g_bknown[b] << 24);
-			// what this side was told of it, kept per side in the high bits of g_bstate: bit 30 told to side 1, bit 31 to side 2
-			new bool:had = (g_bstate[b] & (1 << (29 + side))) != 0;
+			// what this side was told of it: its bit in g_btold
+			new bool:had = (g_btold[b] & (1 << side)) != 0;
 			new bool:has = side_has(b, s, side);
-			new bool:same = (g_bstate[b] & 0x3FFFFFFF) == (key & 0x3FFFFFFF);
+			new bool:same = g_bstate[b] == key;
 			if (has == had && (same || !has))
 			{
 				continue;
@@ -1102,19 +1422,20 @@ changed_buildings()
 			w_send_feed(side);
 		}
 	}
-	// what was sent is the state now, with the told bits for both sides
+	// what was sent is the state now, with the told bits of every side
 	for (new b = 1; b <= most; b++)
 	{
 		new ent, s = building_state(b, ent);
 		new told = 0;
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			if (side_has(b, s, side))
 			{
-				told |= 1 << (29 + side);
+				told |= 1 << side;
 			}
 		}
-		g_bstate[b] = ((s | (g_bknown[b] << 24)) & 0x3FFFFFFF) | told;
+		g_bstate[b] = s | (g_bknown[b] << 24);
+		g_btold[b] = told;
 	}
 }
 
@@ -1122,7 +1443,7 @@ changed_buildings()
 send_units(id)
 {
 	new side = g_side[id];
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return; // a spectator: the zones and nodes alone
 	}
@@ -1148,7 +1469,7 @@ send_units(id)
 		{
 			kind = (p == commander) ? UNIT_COMMANDER : UNIT_MATE;
 		}
-		else if (ps == 3 - side && g_seen[p] >= 0.0 && now - g_seen[p] <= hold)
+		else if (St_IsFoe(side, ps) && g_seen[p][side] >= 0.0 && now - g_seen[p][side] <= hold)
 		{
 			kind = UNIT_ENEMY;
 		}
@@ -1156,10 +1477,10 @@ send_units(id)
 		{
 			continue;
 		}
-		new age = kind == UNIT_ENEMY ? floatround(now - g_seen[p], floatround_floor) : 0;
+		new age = kind == UNIT_ENEMY ? floatround(now - g_seen[p][side], floatround_floor) : 0;
 		if (unit(p, p, kind, ps, age, me, reach))
 		{
-			if (++n == UNITS_PER_MSG)
+			if (++n == UNITS_MOST)
 			{
 				units_end(id, false, first);
 				first = false;
@@ -1186,7 +1507,7 @@ send_units(id)
 			}
 			age = floatround(now - g_vseen[h][side], floatround_floor);
 		}
-		if (unit(ent, UNIT_TYPE + vtype, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(ent, UNIT_TYPE + vtype, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_MOST)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1195,14 +1516,14 @@ send_units(id)
 		}
 	}
 	// the trucks: his own, and the enemy's once his side has seen it
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		new t = st_truck_ent(s);
 		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known & (1 << side))))
 		{
 			continue;
 		}
-		if (unit(t, 0, UNIT_TRUCK, s, 0, me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(t, 0, UNIT_TRUCK, s, 0, me, reach) && ++n == UNITS_MOST)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1277,7 +1598,7 @@ send_hostiles(id, side, const Float:me[3], Float:reach, Float:now, Float:hold, &
 		{
 			soldiers++;
 		}
-		if (unit(e, who, kind, 3 - side, floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(e, who, kind, St_IsSide(code) ? code : St_NextFoe(side, 0), floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_MOST)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1301,7 +1622,7 @@ units_end(id, bool:last, bool:first)
 	g_buf[1] = (first ? 1 : 0) | (last ? 2 : 0);
 	if (!last)
 	{
-		g_buf[6] = UNITS_PER_MSG;
+		g_buf[6] = UNITS_MOST;
 	}
 	w_send(id);
 }
@@ -1330,7 +1651,15 @@ bool:unit(ent, player, kind, side, age, const Float:me[3], Float:reach)
 		yaw -= 360.0;
 	}
 	w_byte(player > 0 && player < 256 ? player : 0);
-	w_byte(kind | ((side == 2) ? 8 : 0) | (clamp(age, 0, 15) << 4));
+	if (g_v4)
+	{
+		w_byte(kind | (clamp(age, 0, 15) << 4));
+		w_byte(side);
+	}
+	else
+	{
+		w_byte(kind | ((side == 2) ? 8 : 0) | (clamp(age, 0, 15) << 4));
+	}
 	w_byte(qx);
 	w_byte(qy);
 	w_byte(floatround(yaw / 1.40625) & 0xFF);
@@ -1429,23 +1758,29 @@ spot_player(e, Float:now)
 		return;
 	}
 	new side = side_of(e);
-	if ((side != 1 && side != 2) || !shown(e))
+	if ((!St_IsSide(side)) || !shown(e))
 	{
 		return;
 	}
 	new Float:range = get_pcvar_float(g_cv_spot_range);
 	new Float:at[3], Float:view[3];
 	pev(e, pev_origin, at);
-	if (side_sees(3 - side, at, e, range))
+	// each side that fights him looks for itself: at his feet, and if not there at his eyes
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		g_seen[e] = now;
-		return;
+		if (side_sees(foe, at, e, range))
+		{
+			g_seen[e][foe] = now;
+		}
 	}
 	pev(e, pev_view_ofs, view);
 	at[2] += view[2];
-	if (side_sees(3 - side, at, e, range))
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		g_seen[e] = now;
+		if (g_seen[e][foe] != now && side_sees(foe, at, e, range))
+		{
+			g_seen[e][foe] = now;
+		}
 	}
 }
 
@@ -1461,17 +1796,15 @@ spot_objects()
 		{
 			continue;
 		}
-		new bside = (s >> 8) & 3, other = 3 - bside;
-		if (g_bknown[b] & (1 << other))
-		{
-			continue;
-		}
-		new Float:o[3];
+		new bside = St_BuildSide(s), Float:o[3];
 		pev(ent, pev_origin, o);
 		o[2] += 48.0;
-		if (side_sees(other, o, ent, range))
+		for (new foe = St_NextFoe(bside, 0); foe; foe = St_NextFoe(bside, foe))
 		{
-			g_bknown[b] |= 1 << other;
+			if (!(g_bknown[b] & (1 << foe)) && side_sees(foe, o, ent, range))
+			{
+				g_bknown[b] |= 1 << foe;
+			}
 		}
 	}
 	// the enemy's vehicles: seen now (they move: the sighting lasts st_spot_hold seconds, as a man's)
@@ -1480,31 +1813,37 @@ spot_objects()
 	for (new h = 1; h <= vmost; h++)
 	{
 		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
-		if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive || (vside != 1 && vside != 2) || !pev_valid(ent))
+		if (!st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) || !alive || (!St_IsSide(vside)) || !pev_valid(ent))
 		{
 			continue;
 		}
 		new Float:o[3];
 		pev(ent, pev_origin, o);
 		o[2] += 48.0;
-		if (side_sees(3 - vside, o, ent, range))
+		for (new foe = St_NextFoe(vside, 0); foe; foe = St_NextFoe(vside, foe))
 		{
-			g_vseen[h][3 - vside] = now;
+			if (side_sees(foe, o, ent, range))
+			{
+				g_vseen[h][foe] = now;
+			}
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
-		new t = st_truck_ent(s), other = 3 - s;
-		if (t <= 0 || !pev_valid(t) || (g_truck_known & (1 << other)))
+		new t = st_truck_ent(s);
+		if (t <= 0 || !pev_valid(t))
 		{
 			continue;
 		}
 		new Float:o[3];
 		pev(t, pev_origin, o);
 		o[2] += 48.0;
-		if (side_sees(other, o, t, range))
+		for (new foe = St_NextFoe(s, 0); foe; foe = St_NextFoe(s, foe))
 		{
-			g_truck_known |= 1 << other;
+			if (!(g_truck_known & (1 << foe)) && side_sees(foe, o, t, range))
+			{
+				g_truck_known |= 1 << foe;
+			}
 		}
 	}
 }
@@ -1562,26 +1901,32 @@ mast_sweep(Float:now)
 			continue;
 		}
 		new ps = side_of(p);
-		if (ps != 1 && ps != 2)
+		if (!St_IsSide(ps))
 		{
 			continue;
 		}
 		pev(p, pev_origin, at);
-		if (mast_covers(3 - ps, at))
+		for (new foe = St_NextFoe(ps, 0); foe; foe = St_NextFoe(ps, foe))
 		{
-			g_seen[p] = now;
+			if (mast_covers(foe, at))
+			{
+				g_seen[p][foe] = now;
+			}
 		}
 	}
 	new vmost = min(st_vehicle_max(), ST_VEH_MAX);
 	for (new h = 1; h <= vmost; h++)
 	{
 		new ent, vtype, vside, bool:alive, crew, Float:hp, Float:hpmax;
-		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && (vside == 1 || vside == 2) && pev_valid(ent))
+		if (st_vehicle_info(h, ent, vtype, vside, alive, crew, hp, hpmax) && alive && (St_IsSide(vside)) && pev_valid(ent))
 		{
 			pev(ent, pev_origin, at);
-			if (mast_covers(3 - vside, at))
+			for (new foe = St_NextFoe(vside, 0); foe; foe = St_NextFoe(vside, foe))
 			{
-				g_vseen[h][3 - vside] = now;
+				if (mast_covers(foe, at))
+				{
+					g_vseen[h][foe] = now;
+				}
 			}
 		}
 	}
@@ -1594,7 +1939,7 @@ mast_sweep(Float:now)
 			continue;
 		}
 		pev(e, pev_origin, at);
-		for (new s = 1; s <= 2; s++)
+		for (new s = 1; s <= ST_SIDES; s++)
 		{
 			if (St_Hostile(g_hcode[e], s) && mast_covers(s, at))
 			{
@@ -1619,7 +1964,7 @@ list_hostiles()
 	while ((e = engfunc(EngFunc_FindEntityByString, e, "noise1", "ms_guard")) > 0)
 	{
 		new team = pev(e, pev_team);
-		if (team == 1 || team == 2 || team == 99)
+		if (St_IsSide(team) || team == 99)
 		{
 			add_hostile(e, team == 99 ? ST_HOS_NEUTRAL : team);
 		}
@@ -1671,7 +2016,7 @@ spot_hostiles(Float:now, Float:rate)
 		}
 		pev(e, pev_origin, at);
 		at[2] += 24.0;
-		for (new s = 1; s <= 2; s++)
+		for (new s = 1; s <= ST_SIDES; s++)
 		{
 			// seen a moment ago (by a mast, say): no trace is spent on it
 			if (St_Hostile(g_hcode[e], s) && !(g_hseen[e][s - 1] > 0.0 && now - g_hseen[e][s - 1] < rate) && side_sees(s, at, e, range))
@@ -1725,7 +2070,7 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 		return FMRES_IGNORED;
 	}
 	new side = g_fside[host];
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return FMRES_IGNORED;
 	}
@@ -1737,9 +2082,9 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 	new bool:hide = false;
 	if (who >= 1 && who <= get_maxplayers())
 	{
-		hide = who != host && g_fside[who] == 3 - side && !(g_seen[who] >= 0.0 && get_gametime() - g_seen[who] <= get_pcvar_float(g_cv_spot_hold));
+		hide = who != host && St_IsFoe(side, g_fside[who]) && !(g_seen[who][side] >= 0.0 && get_gametime() - g_seen[who][side] <= get_pcvar_float(g_cv_spot_hold));
 	}
-	else if (who > 0 && who < sizeof g_veh_side && g_veh_side[who] == 3 - side)
+	else if (who > 0 && who < sizeof g_veh_side && St_IsFoe(side, g_veh_side[who]))
 	{
 		new h = g_veh_of[who];
 		hide = !(g_vseen[h][side] > 0.0 && get_gametime() - g_vseen[h][side] <= get_pcvar_float(g_cv_spot_hold));
@@ -1761,12 +2106,12 @@ public fw_fog_pack(es, e, ent, host, hostflags, player, pSet)
 public nat_side_sees(plugin, params)
 {
 	new side = get_param(1), p = get_param(2);
-	if ((side == 1 || side == 2) && p > get_maxplayers() && p < ENT_MAX && pev_valid(p))
+	if ((St_IsSide(side)) && p > get_maxplayers() && p < ENT_MAX && pev_valid(p))
 	{
 		// an AI soldier (or a mutant), as the radar and the command view show it
 		return (g_hcode[p] == side || (St_Hostile(g_hcode[p], side) && g_hseen[p][side - 1] > 0.0 && get_gametime() - g_hseen[p][side - 1] <= get_pcvar_float(g_cv_spot_hold))) ? 1 : 0;
 	}
-	if ((side != 1 && side != 2) || p < 1 || p >= MAX_SLOTS || !is_user_alive(p))
+	if ((!St_IsSide(side)) || p < 1 || p >= MAX_SLOTS || !is_user_alive(p))
 	{
 		return 0;
 	}
@@ -1775,13 +2120,13 @@ public nat_side_sees(plugin, params)
 	{
 		return 1;
 	}
-	return (ps == 3 - side && g_seen[p] >= 0.0 && get_gametime() - g_seen[p] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
+	return (St_IsFoe(side, ps) && g_seen[p][side] >= 0.0 && get_gametime() - g_seen[p][side] <= get_pcvar_float(g_cv_spot_hold)) ? 1 : 0;
 }
 
 public nat_side_sees_vehicle(plugin, params)
 {
 	new side = get_param(1), h = get_param(2);
-	if ((side != 1 && side != 2) || h < 1 || h > ST_VEH_MAX)
+	if ((!St_IsSide(side)) || h < 1 || h > ST_VEH_MAX)
 	{
 		return 0;
 	}
@@ -1796,7 +2141,7 @@ public nat_side_sees_vehicle(plugin, params)
 public nat_side_knows_building(plugin, params)
 {
 	new side = get_param(1), b = get_param(2);
-	if ((side != 1 && side != 2) || b < 1 || b > MAX_BUILD)
+	if ((!St_IsSide(side)) || b < 1 || b > MAX_BUILD)
 	{
 		return 0;
 	}
@@ -1805,11 +2150,11 @@ public nat_side_knows_building(plugin, params)
 	{
 		return 0;
 	}
-	return (((bst >> 8) & 3) == side || (g_bknown[b] & (1 << side))) ? 1 : 0;
+	return (St_BuildSide(bst) == side || (g_bknown[b] & (1 << side))) ? 1 : 0;
 }
 
 public nat_side_knows_truck(plugin, params)
 {
 	new side = get_param(1);
-	return ((side == 1 || side == 2) && (g_truck_known & (1 << side))) ? 1 : 0;
+	return ((St_IsSide(side)) && (g_truck_known & (1 << side))) ? 1 : 0;
 }

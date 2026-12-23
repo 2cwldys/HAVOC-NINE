@@ -1553,6 +1553,95 @@ grenades and rocket launchers in the hand are let be, and a Mech. A gun knocked 
 Tested: rcbot-patch\test\test_bot_hand.cpp, 834 checks, 0 failed. Not tried in a game.
 
 ===============================================================================
+CHANGE 46: STRATEGY -- GUNNERS LEAD, AND HOLD FIRE FOR THEIR OWN (rcbot-ts-gunners.patch)
+===============================================================================
+
+    ground:: (bot_ground.h, new); CBot::GroundGunThink, VehThink (bot.cpp); air::lookFor (bot_air.h); rcbot_st_gunners (dll.cpp)
+
+A bot at the gun of a tank, APC, truck or buggy, or at the tank commander's own gun, looked at the middle of its target and held fire down 0.8 s
+later: shells went behind anything that moved, its own men in the line were fired on, and it fired whether the turret had come round or not.
+Now it works out where its gun has to point: a shell as far ahead as it flies and as high as it falls, with the tank's own movement in it, a
+round one frame ahead. It fires when the gun, whose angles the vehicle publishes, points there (a shell only once the turret has been steady
+for 0.16 s), when the first thing in the line is not of its own side nor a wall, and, with mp_friendlyfire on, no shell where it would burst
+within 200 units of its own men. A target that the gun cannot be tipped to, or that haze or smoke hides, is no target. At men the tank's gunner
+lays for the coaxial gun while the cannon loads. rcbot_st_gunners 0: as before. Default 1.
+A designed tank with another cannon (grenades, missiles) is led as if it had the tank's own: the vehicle does not publish its gun.
+Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables and sums, 19252 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 47: STRATEGY -- THE GUNNER KNOWS WHAT GUN HE HAS (rcbot-ts-designs.patch)
+===============================================================================
+
+    ground::Fit, Shot, fitOf, next, leadShell (bot_ground.h); CBot::VehThink, GroundGunThink (bot.cpp)
+
+CHANGE 46 aimed every designed vehicle as if it had the type's own guns: a grenade launcher on an APC was fired as an MG, a missile led like a
+shell. mp.dll now publishes what is in a design's slots (pev weapons, reTS MountsPacked; an older one leaves 0 there: the type's own guns, as
+before), and each gun is aimed as it flies: grenades 1600 units a second in a high arc, and only as far as they go (about 2200 units from a tank,
+3500 from an APC); the light cannon as the cannon; rockets 2400 to 3000; a missile is aimed at the target itself and the gun kept on it until it
+lands, because it flies to where the gun points. The first and the second gun can each be the one that fires shells.
+Mended with it: the cannon was reckoned to load in 3 s, but h9_veh_tank_reload is 5.5: the gunner now reads it and uses the coaxial gun at men for
+the whole time between. A gun without ammunition is left for the other one, and with none left he picks no target.
+Under rcbot_st_gunners (1), no new cvar. Not changed: the Gunship's pods and guns (CHANGE 43) are still aimed as its own.
+Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables, all 2916 ways to fill the slots, 36589 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 48: STRATEGY -- THE BOTS COUNT THE SIDES (rcbot-ts-sides.patch)
+===============================================================================
+
+    objplan::g_sides, setSides, isSide, isFoe, sideBit, sideBits, foesIn, holdOf (bot_objective.h); StratOn, ObjAddRing, StratBuildingIsEnemy,
+    CBot::SoldierOwnSide, CBot::IsEnemy, the hand grenades' side lists (bot.cpp)
+
+Preparation for Strategy with three and four sides. The bots' code asked "is it 1 or 2" and took the enemy to be 3 minus one's own side. It now
+asks isSide and isFoe over g_sides, which is 2: with two sides every answer is the same as before, and nothing changes in a game.
+g_sides becomes 3 or 4 only in Strategy and only when the cvar st_sides_play says so. No plugin makes that cvar yet, and st_zones does not
+publish sides 3 and 4 yet (the fields are in docs\BOT_OBJECTIVES.txt 2.5.1); without it the number is 2. With more than two sides a side attacks
+the command truck nearest its own zones, not all of them at once; the rest follows from the same rules over all enemies.
+Two sides only, as before: TS's own briefcase game (CHANGE 12), Assault, Uplink and Capture the Flag.
+Tested: this header against CHANGE 47's over random two-side cases (199505 plans for 4.1 million bots, 47 million single questions): none
+differs. rcbot-patch\test\test_bot_objective.cpp has cases for three and four sides, 327 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 49: STRATEGY -- NO ROCKET NEAR ONE'S OWN PEOPLE (rcbot-ts-rocketfriends.patch)
+===============================================================================
+
+    CBot::RocketFriendsNear, CBot::MechAimedAt (bot.cpp)
+
+A bot on foot with the rocket launcher (CHANGE 38) held his fire for a teammate in the line, but for one near the blast only with friendly fire
+on, and never for the AI soldiers of his side. Now he does not fire while a player or an AI soldier of his side is alive within 1.1 times the
+rocket's radius of where it would burst, friendly fire or not, as the tanks and the artillery do. He looks again at every thought and fires
+when they are gone. The Mech's rockets are as before.
+Compiled only: no rule test covers it and it was not tried in a game. rcbot_st_rockets is still 0 by default.
+
+===============================================================================
+CHANGE 50: STRATEGY -- ROCKETS FOR MEN ON FOOT, ON BY DEFAULT (rcbot-ts-rocketson.patch)
+===============================================================================
+
+    rcbot_st_rockets (dll.cpp)
+
+rcbot_st_rockets (CHANGE 38 and 49) is 1 by default since 22 December 2026; 0 turns it off. Nothing else changed.
+A bot has a launcher only while st_antiveh gives it one, st_rocket_light 1. Not tried in a game.
+
+===============================================================================
+CHANGE 51: STRATEGY -- SUPPRESSING FIRE AND LOW COVER (rcbot-ts-cover.patch)
+===============================================================================
+
+    cover:: (bot_cover.h, new); CBot::CoverThink, CoverMove, CoverClear (bot.cpp); rcbot_st_suppress, rcbot_st_cover (dll.cpp)
+
+On Strategy's maps, bots on foot. Roamers, a Mech and other modes are as before.
+SUPPRESSING FIRE (rcbot_st_suppress 1): the enemy a bot fought goes out of its sight, 300 to 2000 units off. From 0.3 to 4 seconds after that it
+may fire bursts for 2.6 seconds at the place where it last saw him; it never knows more than that place. Only with somebody of its side within
+1200 units of it or of the place, at most two of a side at one place, with nobody of its side in the line, nothing but his cover in the way, no
+haze or smoke between, and with 40 rounds left at least. It walks on meanwhile; with the M60 or the MG42 it kneels and stays. Then 5 seconds' pause.
+LOW COVER (rcbot_st_cover 1): something low (sandbags, a wreck, a wall to the chest) stands within 110 units of a bot, between it and the enemy it
+sees, and he is farther than 350: it stays up to 7 seconds, up for 2 to fire, down for 1.1, at once when it is hit, and 2 to load. When nobody shows it goes on.
+Then its order has the say for 9 seconds. It looks for no cover: it uses what it comes by.
+Its aim at an enemy in sight is not changed. The AI soldiers (msscript) are not: they kneel and suppress no more than before.
+Cost: five looks a second for a bot with an enemy in sight or just lost, one trace each and one more while it fires; the smoke and those near are
+looked at only when all else says yes. Counted, not measured.
+Tested: rcbot-patch\test\test_bot_cover.cpp, 604 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game. 0 each: as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1596,14 +1685,20 @@ REBUILDING
     git apply rcbot-ts-air.patch
     git apply rcbot-ts-mapgate.patch
     git apply rcbot-ts-hand.patch
+    git apply rcbot-ts-gunners.patch
+    git apply rcbot-ts-designs.patch
+    git apply rcbot-ts-sides.patch
+    git apply rcbot-ts-rocketfriends.patch
+    git apply rcbot-ts-rocketson.patch
+    git apply rcbot-ts-cover.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The thirty-seven together give, file for file, the source in src\;
+In this order. The forty-three together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all thirty-seven applied to the working
+apply those to the working tree, without --index (all forty-three applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all thirty-seven, CHANGE 45 included.
+the build of all forty-three, CHANGE 51 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

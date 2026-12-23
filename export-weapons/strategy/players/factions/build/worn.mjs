@@ -19,6 +19,8 @@ function gone(side, parts, strip) {
   const first = right.length ? right : left.length ? left : P(knee, "right").length ? P(knee, "right") : P(knee, "left"), second = right.length ? left : left.length ? P(knee, "left") : P(knee, "left");
   return new Set(strip.length === 2 ? [...first, ...second] : strip.length ? first : []);
 }
+/** How far from a blow, on the welding mask's window, where a dark bar would look like an eye: a torn star; small > 1 makes a small hole */
+const ragged = (x, y, small) => { const a = Math.atan2(y, x); return Math.hypot(x, y) * small * (1 + 0.28 * Math.sin(a * 5 + small * 3) + 0.16 * Math.sin(a * 11 + 1)); };
 /** The broken glass: where a point p (at rest, x his left, -y ahead) lies on a lens or on the visor's band, as the formula's u and v */
 function glassPass(glass, partAt, mode) {
   return ({ p, n, rgb, u, v }) => {
@@ -31,7 +33,7 @@ function glassPass(glass, partAt, mode) {
           const dead = x > g.eye - 2.6 + 0.35 * Math.sin(y * 5), lit = lum(rgb) > 0.4; if (dead && lit) c = [0.02, 0.021, 0.024];
           return lensGlass(W, "shatter", 0.34 + (x + 2.4) / 6.5, 0.4 + y / 6.5, lensGlass(W, "shatter", 0.68 + (x - g.eye) / 5.2, 0.58 + y / 5.2, c));
         }
-        const hits = mode === "shatter" ? [[-1.9, 0.34, 0.4], [2.2, 0.68, 0.58]] : [[1.9, 0.58, 0.44]]; for (const [hx, hu, hv] of hits) { c = lensGlass(W, mode, hu + (x - hx) / 6.5, hv + y / 6.5, c); c = W.mix(c, [0.03, 0.032, 0.036], clamp((mode === "shatter" ? 1.5 : 1.0) - Math.abs(x - hx) * 1.1) * (lum(rgb) > 0.4 ? 0.92 : 0)); }   // the light is out where the blow fell
+        const hits = mode === "shatter" ? [[-1.9, 0.34, 0.4], [2.2, 0.68, 0.58]] : [[1.9, 0.58, 0.44]]; for (const [hx, hu, hv] of hits) { c = lensGlass(W, mode, hu + (x - hx) / 6.5, hv + y / 6.5, c); c = W.mix(c, [0.03, 0.032, 0.036], clamp((mode === "shatter" ? 1.5 : 1.0) - (g.part === "mask" ? ragged(x - hx, y - (hx < 0 ? 0.5 : -0.35), hx < 0 ? 1.5 : 0.75) : Math.abs(x - hx)) * 1.1) * (lum(rgb) > 0.4 ? 0.92 : 0)); }   // the light is out where the blow fell
         return c;
       }
       const side = g.mirror && p[0] < CX ? -1 : 1, q = [CX + side * (p[0] - CX), p[1], p[2]], d = q.map((t, i) => t - g.c[i]), depth = Math.abs(d[0] * g.n[0] + d[1] * g.n[1] + d[2] * g.n[2]); if (depth > 0.7) continue;

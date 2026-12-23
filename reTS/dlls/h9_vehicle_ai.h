@@ -211,6 +211,34 @@ bool CH9Vehicle::AiAtWheel()
 	return AiDriver() != NULL;
 }
 
+// st_ai_smoke 1 (0: only the flares against a missile, as before), and nobody but AI at the wheel and the guns: a person's charges are his own.
+bool CH9Vehicle::AiMayDecoy()
+{
+	if (StCvar("st_ai_smoke", 1) == 0)
+		return false;
+	for (int i = 0; i < T().nSeats && i < MAX_VEH_SEATS; i++)
+	{
+		CBasePlayer* p = Crew(i);
+		if (p && !(p->pev->flags & FL_FAKECLIENT) && T().seats[i].role != ROLE_PASSENGER)
+			return false;
+	}
+	return true;
+}
+
+// An AI at the wheel of a ground vehicle that was hit hard and drives off: its smoke, if its design has any left (mp.dll change 160).
+void CH9Vehicle::AiSmoke()
+{
+	const float now = gpGlobals->time;
+	if (m_decoys.have <= 0 || m_aiHurt.share < AI_HURT_SHARE || now > m_aiHurt.at + AI_HURT_TIME || Smoked() || now < m_flAiSmokeAt)
+		return;
+	const Vector way = Velocity();
+	const float a = way.Length2D(), b = m_vecHurtFrom.Length2D();
+	const float away = a > 1 && b > 0.01f ? -(way.x * m_vecHurtFrom.x + way.y * m_vecHurtFrom.y) / (a * b) : 0;
+	if (AiSmokes(m_aiHurt, now, m_h.hull / (m_h.hullMax > 0 ? m_h.hullMax : 1), m_pilot.state == PILOT_DRIVE && fabsf(m_mo.speed) > CRAWL, away) && AiMayDecoy() &&
+		Decoy(NULL))
+		m_flAiSmokeAt = now + AI_SMOKE_GAP;
+}
+
 // The pilot drives (or holds) now.
 bool CH9Vehicle::PilotOn()
 {
@@ -257,7 +285,11 @@ void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again
 	if (again && !m_pilot.wedged) // a vehicle in its way is no crater: the net stays as it is (mp.dll change 141)
 		net.MarkBad(m_pilot.stallAt, PILOT_BAD_RADIUS, gpGlobals->time + PILOT_BAD_TIME);
 	V3 way[MAX_WAY];
-	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time);
+	const int team = (int)pev->team;
+	if (again && m_pilot.metEnt)
+		PilotMet(m_pilot.metEnt, team);
+	BuildingsOnNet(net); // round what stands there now (mp.dll change 151)
+	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time, IsSide(team) ? 1u << team : 0u, PILOT_ROUND);
 	s_lastPlan = gpGlobals->time;
 	if (again)
 		PilotReplanned(m_pilot, way, n);
@@ -277,6 +309,13 @@ void CH9Vehicle::PilotGoTo(const Vector& goal, float arrive, float share)
 	}
 	if (m_bDeployed && SlowDeploy(T()))
 		Deploy(false); // the artillery packs up before it drives
+	// told again what it is doing: it goes on, and its tries count on (an order given again and again never let it find that it is stuck)
+	if (m_pilot.state == PILOT_DRIVE && Dist2D(m_pilot.goal, W(goal)) < 96.0f && fabsf(m_pilot.goal.z - goal.z) < 96.0f)
+	{
+		m_pilot.arrive = arrive > 32 ? arrive : PILOT_ARRIVE;
+		m_pilot.share = Clamp(share, 0.1f, 1.0f);
+		return;
+	}
 	PilotPlan(W(goal), arrive, share, false);
 	UpdateFields();
 	pev->nextthink = gpGlobals->time;
@@ -309,6 +348,7 @@ void CH9Vehicle::PilotDrive(float dt)
 	if (m_bWreck)
 		return;
 	AfterStep(dt);
+	AiSmoke();
 	if (s_cvPilotDebug.value > 0 && gpGlobals->time >= m_flPilotDebugAt)
 	{
 		m_flPilotDebugAt = gpGlobals->time + 1.0f;
@@ -357,10 +397,13 @@ void CH9Vehicle::PilotStatus()
 	const Pilot& p = m_pilot;
 	CBaseEntity* ai = AiDriver();
 	CBasePlayer* bot = Crew(DriverSeat(T()));
+	char who[40], ahead[32]; // UTIL_VarArgs has one buffer: a call within a call wrote over the line
+	snprintf(who, sizeof(who), ai ? "AI driver #%d" : (bot ? "a bot" : "nobody AI"), ai ? ai->entindex() : 0);
+	snprintf(ahead, sizeof(ahead), p.trouble < 1e8f ? "%.0f ahead" : "none", p.trouble);
 	g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh #%d %s at %.0f %.0f %.0f speed %.0f: pilot %s (%s), goal %.0f %.0f %.0f, way %d/%d, %.0f left, "
 		"trouble %s, backs %d, new ways %d, side points %d\n", entindex(), T().title, pev->origin.x, pev->origin.y, pev->origin.z, m_mo.speed,
-		states[p.state >= 0 && p.state < 6 ? p.state : 0], ai ? UTIL_VarArgs("AI driver #%d", ai->entindex()) : (bot ? "a bot" : "nobody AI"),
-		p.goal.x, p.goal.y, p.goal.z, p.at, p.n, p.left, p.trouble < 1e8f ? UTIL_VarArgs("%.0f ahead", p.trouble) : "none", p.backs, p.replans,
+		states[p.state >= 0 && p.state < 6 ? p.state : 0], who,
+		p.goal.x, p.goal.y, p.goal.z, p.at, p.n, p.left, ahead, p.backs, p.replans,
 		p.detours));
 }
 
@@ -415,7 +458,7 @@ void CH9Vehicle::AiGunScan()
 	const int side = (int)pev->team;
 	int w[2];
 	const int nw = TurretWeapons(T(), w);
-	if ((side != 1 && side != 2) || nw <= 0)
+	if (!IsSide(side) || nw <= 0)
 		return;
 	const bool cannon = T().weapons[w[0]].kind == WPN_CANNON;
 	const Vector eye = World(TurnYaw(T().gunPivot, T().turretPivot, m_tu.yaw));
@@ -441,25 +484,25 @@ void CH9Vehicle::AiGunScan()
 		}
 		if (e->IsPlayer())
 		{
-			if (!e->IsAlive() || team != 3 - side)
+			if (!e->IsAlive() || !IsFoe(side, team))
 				continue;
 			kind = GUN_INFANTRY;
 		}
 		else if (e->pev->flags & FL_MONSTER)
 		{
-			if ((team != 3 - side && team != 99) || e->pev->deadflag != DEAD_NO)
+			if ((!IsFoe(side, team) && team != 99) || e->pev->deadflag != DEAD_NO)
 				continue;
 			kind = GUN_INFANTRY;
 		}
 		else if (VehicleOf(e)) // (a shell in flight is none)
 		{
-			if (team != 3 - side || e->pev->iuser3 || ((int)e->pev->vuser2.y & 32)) // a wreck; one in its own smoke
+			if (!IsFoe(side, team) || e->pev->iuser3 || ((int)e->pev->vuser2.y & 32)) // a wreck; one in its own smoke
 				continue;
 			kind = GUN_VEHICLE;
 		}
 		else if (!strcmp(cls, "st_building") || !strcmp(cls, "turret"))
 		{
-			if (team != 3 - side)
+			if (!IsFoe(side, team))
 				continue;
 			kind = GUN_BUILDING;
 		}

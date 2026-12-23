@@ -29,8 +29,8 @@ WHAT STRATEGY NEEDS
      st_shield           combat shielding                 st_mines        anti-tank mines
      st_aa               anti-air                         st_seats        people and bots share seats
      st_antiveh          satchel, light launcher (off)    st_supply       supplies (off)
-     st_aicmdr           the AI commander                 st_duty         bot duties (off)
-     st_designator       the target designator (off)
+     st_aicmdr           the AI commander                 st_duty         bot duties
+     st_designator       the target designator
      st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
      st_radar            radar marks and pings            st_command      the commander's view
      st_units            the AI as units, drivers         st_squads       squads at the barracks
@@ -99,6 +99,18 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_difficulty 2      1 easy, 2 normal, 3 hard (st_ai_difficulty1 and st_ai_difficulty2 for one side: 0 the common one)
   st_ai_aggression 50     0 careful to 100 bold
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
+  st_ai_push 1: the final push, everybody in waves until the enemy has nothing left (0: single attacks)
+  st_ai_shells 1: it marks targets for its artillery: towers, barracks and other buildings it knows, men it sees together (0: only its attack mark)
+  st_ai_scout 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes, needs st_duty 1 (0: only the bot Recons scout)
+  st_ai_smoke 1: its crews use smoke when hit hard and driving off, and a flare on a lock; its tanks and APCs are bought with smoke (0: flares against a missile only)
+  st_ai_groups 1: its men who are late for an attack follow it three together (0: one by one)
+  st_ai_help 1: its free men go to one of its people, a player too, who has more enemies about him than friends (0: they do not)
+  st_ai_classes 1: its bots' classes lean to what it has met, people's never touched (0: fixed shares)
+  st_ai_designs 1: its vehicles are fitted against the tanks, aircraft or men it has met; needs st_veh_custom 1 (0: stock designs)
+  st_ai_spawns 1: its dead bots come back where they are needed, a respawn wave saves a place under attack (0: at the front)
+  st_ai_posts 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard (0: as before)
+  st_ai_walls 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked (0: none)
+  st_ai_march 1: its men wait for each other on a long way, fight mutants together and go round their nests (0: they do not)
   st_ai_heli 1, st_ai_gunship 1: whether it orders, crews and flies aircraft (needs h9_heli_pilot 1); st_ai_fly_home 35: the hull in
                           percent at which an AI pilot goes back to the Helipad. Not tried in a game yet
   Any of them may be set in a map's ts\mapconfigs\<map>.cfg.
@@ -117,9 +129,11 @@ BUILDING
 
 THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
   st_sentry_carry 2, st_sentry_respawn_restock 1, st_sentry_hp 400, st_sentry_resist 0.5, st_sentry_range 1200,
+  st_sentry_crush 1 (vehicles run over enemy sentries; 0: they do not),
   st_sentry_damage 16, st_sentry_rate 8.0, st_sentry_spread 1.5, st_sentry_repair 100, st_sentry_repair_cooldown 30,
   st_sentry_torch_rate 40, st_sentry_scrap_below 25, st_sentry_scrap_refund 15, st_sentry_with_owner 1,
   st_sentry_commander 1 (the commander places sentries whatever his class; 0: Combat Engineers only)
+  st_sentry_bots 1 (bot Engineers place them too and pack them up when the front moves), st_sentry_bots_max 4 (of a side's 6)
   The match mode's tsm_turret_* cvars do nothing on a Strategy map: the sentry is st_sentry's copy of that turret.
   st_cost <kind> <cost> <health> <seconds> <cap>: one config line per building (STRATEGY_BUILDINGS.txt)
 
@@ -164,12 +178,13 @@ SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Man
   crates: st_supply_drop_pct 50, st_supply_drop_secs 120, st_supply_crate_fetch 2500, st_supply_hand_secs 600,
   st_supply_hand_wait 300, st_supply_crate_truck 400; st_supply_charge_credits 0 (1: respawns cost credits as well)
 
-BOT DUTIES AND GADGETS (all off; STRATEGY.txt 14.14 to 14.16)
-  st_duty 0             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 0
-                        (Recons scout) and st_duty_lay 0 (Engineers lay mines and sentries; sentries need st_sentry_bots 1)
-  st_designator 0       1: the Marksman's and Recon's target designator marks targets for the artillery
-  st_satchel 0, st_rocket_light 0   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
-  rcbot_st_frags, rcbot_st_rockets, rcbot_st_wptfree (0): bots use frags, rockets and clear waypoints; rcbot_st_air 1: bots
+BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest off; STRATEGY.txt 14.14 to 14.16)
+  st_duty 1             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 1
+                        (Recons scout) and st_duty_lay 1 (Engineers lay mines and sentries; sentries with st_sentry_bots 1)
+  st_designator 1       1: the Marksman's and Recon's target designator marks targets for the artillery
+  st_satchel 1, st_rocket_light 1   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
+  rcbot_st_rockets 1: bots use the rocket launcher
+  rcbot_st_frags, rcbot_st_wptfree (0): bots use frags and clear waypoints; rcbot_st_air 1: bots
   in a helicopter's gun seats fire
 
 ZONES AND WINNING
@@ -178,7 +193,7 @@ ZONES AND WINNING
   Goals: st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
 
 AI, MUTANTS AND THE SCREEN
-  st_units 1, st_select_max 32, st_order_timeout 180, st_ai_leash 600, st_ai_drivers 6, h9_veh_ai_gunner 1
+  st_units 1, st_select_max 32, st_order_timeout 180, st_ai_leash 600, st_ai_drivers 8, h9_veh_ai_gunner 1
   st_squads 1, st_squad_size 4, st_squad_cost 200, st_squad_time 20, st_squad_queue 3, st_squad_max 16, st_squad_bot 1
   st_mutants 1, st_mutant_max 12, st_dots_max 8, st_menu 1, st_menu_ctx 1, st_map_pings 4
   st_sandstorm_every 20 minutes, st_sandstorm_for 4 (0 leaves the weather alone), st_sandstorm_first 3 (the first storm's minute);
@@ -281,6 +296,12 @@ that side's arp_h9_models_msr / arp_h9_models_ins; if it is not there, the soldi
 must also be in mp_teammodels (ts\game.cfg), as the match mode requires. The match mode knows a Mech by "mech_msr" or "mech_ins" in
 its model's name: keep one in a st_mech_modelN. Team COLOURS (blue and red skins, the radar's blue and red) are not cvars. Names
 changed in the middle of a match show at the next join, team change or match.
+
+Sides 3 and 4 (not playing yet) have the same cvars with 3 and 4 in their names: tsm_team3_name_h9 ("Helion Syndicate"),
+tsm_team3_tag_h9 ("HEL"), tsm_team4_name_h9 ("Verdant Front"), tsm_team4_tag_h9 ("VRD"), st_side3_model / st_side4_model,
+st_mech_model3 / 4, st_mech_pilot3 / 4, st_veh_model_<type>3 / 4 and st_veh_wreck_<type>3 / 4, and a colour each, "red green blue":
+st_side3_color "240 216 36", st_side4_color "112 200 58". The names are placeholders: replace them, and set the tag with the name
+("" takes the name's capitals). Their players' class models are not in tsm_classN yet.
 
 Example, ts\mapconfigs\h9_st_wasteland.cfg: the Free Army against the Raiders, in the Insurrection's soldier skins.
 

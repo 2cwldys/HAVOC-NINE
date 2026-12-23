@@ -101,6 +101,7 @@
 #include <st_field>     // ST_BSTATE_WRECK
 #include <st_menu>      // .units opens the Strategy window's Units tab where the game draws it (docs\STRATEGY.txt 15.8)
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
+#include <st_side>
 
 #define PLUGIN  "ST Units"
 #define VERSION "0.1"
@@ -171,6 +172,7 @@ new g_gunseat[SU_MAX_UNITS];         // ... in what flies: the seat of the gun i
 // on his way to the pad or stands on it (g_home: the pad's entity; g_homeat since when, g_homein since he stands, g_homearm his rounds, g_homeup when
 // they last grew)
 new g_airk[SU_MAX_UNITS], g_airt[SU_MAX_UNITS], g_airby[SU_MAX_UNITS], Float:g_airp[SU_MAX_UNITS][3], Float:g_airwait[SU_MAX_UNITS];
+new g_gotveh[ST_VEH_MAX + 1], Float:g_gotat[ST_VEH_MAX + 1];   // per vehicle handle: when a person last took a seat in it (which entity that was)
 new g_home[SU_MAX_UNITS], g_homearm[SU_MAX_UNITS], Float:g_homein[SU_MAX_UNITS], Float:g_homeat[SU_MAX_UNITS], Float:g_homeup[SU_MAX_UNITS];
 new g_cv_home;
 new g_park[SU_MAX_UNITS];            // DRIVERS: the vehicle a soldier was seated in as its AI driver, 0 none
@@ -187,9 +189,9 @@ new g_sel[SU_SLOTS][SU_SEL_CAP];
 new g_seln[SU_SLOTS];
 new g_picked[SU_SLOTS];              // the group he picked last, 0 none
 new g_page[SU_SLOTS];                // the text menu's page
-new g_mark_group[3];                 // by side: the group a mark orders when nothing is selected, 0 none
-new Float:g_mark[3][3];
-new bool:g_mark_ok[3];
+new g_mark_group[ST_SIDES + 1];                 // by side: the group a mark orders when nothing is selected, 0 none
+new Float:g_mark[ST_SIDES + 1][3];
+new bool:g_mark_ok[ST_SIDES + 1];
 new bool:g_all_mark;                 // the mark being put down is ALL ATTACK's: it orders nobody by itself
 new Float:g_all_asked[SU_SLOTS];     // when he asked for ALL ATTACK the first time, 0 not
 new Float:g_all_at[SU_SLOTS][3];     // ... and where
@@ -197,9 +199,9 @@ new g_officer[SU_SLOTS];             // the Officer a bot follows (.follow, ts_m
 new g_cv_marksend;
 
 // The order dots of each side, as st_order_dot gives them.
-new g_dotn[3];
-new g_dotkind[3][SU_MAX_DOTS];
-new Float:g_dot[3][SU_MAX_DOTS][3];
+new g_dotn[ST_SIDES + 1];
+new g_dotkind[ST_SIDES + 1][SU_MAX_DOTS];
+new Float:g_dot[ST_SIDES + 1][SU_MAX_DOTS][3];
 
 new g_buf[192], g_len;
 
@@ -369,7 +371,7 @@ soldier_side(ent)
 	new Float:hp;
 	pev(ent, pev_health, hp);
 	new side = pev(ent, pev_team);
-	return (hp > 0.0 && (side == 1 || side == 2)) ? side : 0;
+	return (hp > 0.0 && (St_IsSide(side))) ? side : 0;
 }
 
 /// A unit seen this tick: kept, or put in the table.
@@ -486,7 +488,7 @@ refresh_units()
 		if (is_user_connected(id) && is_user_bot(id) && is_user_alive(id))
 		{
 			new side = st_side(id);
-			if (side == 1 || side == 2)
+			if (St_IsSide(side))
 			{
 				note_unit(id, ST_UNIT_BOT, side);
 			}
@@ -568,13 +570,13 @@ bool:enemy_building(ent, side)
 	if (equal(cls, "h9_veh_", 7) && !equal(cls, "h9_veh_shell"))
 	{
 		// M3: the command truck (reTS's h9_veh_truck) and the other side's vehicles, standing
-		return pev(ent, pev_team) == 3 - side && !pev(ent, pev_iuser3);
+		return St_IsFoe(side, pev(ent, pev_team)) && !pev(ent, pev_iuser3);
 	}
 	if (!equal(cls, "st_building") && !equal(cls, "turret"))
 	{
 		return false;
 	}
-	if (pev(ent, pev_team) != 3 - side)
+	if (!St_IsFoe(side, pev(ent, pev_team)))
 	{
 		return false;
 	}
@@ -1985,7 +1987,7 @@ bool:pad_open(veh, pad, const Float:at[3])
 		}
 	}
 	new list[ST_VEH_MAX];
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
 		for (new i = 0; i < n; i++)
@@ -2026,9 +2028,9 @@ fly_go(u, veh)
 		{
 			g_airwait[u] = get_gametime();
 		}
-		if (St_FlyWaits(coming_aboard(veh), floatround(get_gametime() - g_airwait[u], floatround_floor)))
+		if (St_FlyWaits(coming_aboard(veh), floatround(get_gametime() - g_airwait[u], floatround_floor)) || St_FlySettles(person_since(veh)))
 		{
-			return;   // those who were told to get in first
+			return;   // those who were told to get in first; a person who has just climbed in has a few seconds to change his mind
 		}
 	}
 	g_airwait[u] = 0.0;
@@ -2064,6 +2066,28 @@ fly_go(u, veh)
 		log_message("[STRATEGY] flyer %d of side %d: AI pilot %d, order %d, %s to %d %d, %d aboard", veh, g_side[u], g_ent[u], kind,
 			mode == ST_FLY_GO ? "flies" : (mode == ST_FLY_LAND ? "lands near" : (mode == ST_FLY_PAD ? "lands on the pad" : "circles")), x, y, aboard(veh));
 	}
+}
+
+/// A seat of a vehicle was taken (st_vehicles): a person's is remembered, for the AI pilot who is about to leave.
+public st_vehicle_crew(ent, id, seat, bool:in)
+{
+	new h = st_vehicle_of(ent);
+	if (in && h >= 1 && h <= ST_VEH_MAX && is_user_connected(id) && !is_user_bot(id))
+	{
+		g_gotveh[h] = ent;
+		g_gotat[h] = get_gametime();
+	}
+}
+
+/// Seconds since a person took a seat in a vehicle, -1 nobody has.
+person_since(veh)
+{
+	new h = st_vehicle_of(veh);
+	if (h < 1 || h > ST_VEH_MAX || g_gotveh[h] != veh || g_gotat[h] > get_gametime())
+	{
+		return -1;
+	}
+	return floatround(get_gametime() - g_gotat[h], floatround_floor);
 }
 
 /// How many are in a vehicle: its seats taken and the soldiers who ride.
@@ -2351,7 +2375,7 @@ public task_tick()
 		help_build();
 	}
 	build_dots();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new id = st_commander(side);
 		if (id > 0 && id <= g_maxplayers && is_user_connected(id))
@@ -2626,7 +2650,7 @@ order_set(id, out[], bool:or_mark_group)
 {
 	new n = sel_slots(id, out);
 	new side = st_side(id);
-	if (n == 0 && or_mark_group && (side == 1 || side == 2) && g_mark_group[side] > 0)
+	if (n == 0 && or_mark_group && (St_IsSide(side)) && g_mark_group[side] > 0)
 	{
 		for (new u = 0; u < g_n; u++)
 		{
@@ -2979,7 +3003,7 @@ public cmd_mark_group(id)
 	{
 		new g = arg_int(1);
 		new side = st_side(id);
-		if ((g == 0 || St_GroupBit(g)) && (side == 1 || side == 2))
+		if ((g == 0 || St_GroupBit(g)) && (St_IsSide(side)))
 		{
 			g_mark_group[side] = g;
 			if (g)
@@ -3020,7 +3044,7 @@ public cmd_order(id)
 	if (equali(where, "mark"))
 	{
 		new side = st_side(id);
-		if (side < 1 || side > 2 || !g_mark_ok[side])
+		if (!St_IsSide(side) || !g_mark_ok[side])
 		{
 			st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No mark", "", "Your side has no mark yet.");
 			return PLUGIN_HANDLED;
@@ -3056,7 +3080,7 @@ public cmd_order(id)
 /// A mark of the commander's (the view's forward): attack, move and defend order his selection, or the side's chosen group.
 public st_mark_placed(side, slot, kind, Float:origin[3])
 {
-	if (!in_play() || (side != 1 && side != 2))
+	if (!in_play() || (!St_IsSide(side)))
 	{
 		return;
 	}
@@ -3520,14 +3544,14 @@ help_build()
 	{
 		return;
 	}
-	new free[3], used[3];
+	new free[ST_SIDES + 1], used[ST_SIDES + 1];
 	for (new u = 0; u < g_n; u++)
 	{
 		if (g_person[u] && handle[u])
 		{
 			continue;   // a player's own helpers count for no half
 		}
-		if (g_side[u] < 1 || g_side[u] > 2)
+		if (!St_IsSide(g_side[u]))
 		{
 			continue;
 		}
@@ -3538,7 +3562,7 @@ help_build()
 	for (new b = 1; b <= most; b++)
 	{
 		new side, ent, kind, bool:alive, bool:ready;
-		if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || ready || side < 1 || side > 2 || !pev_valid(ent) || at_it[b] >= workers || st_ai_commander(side))
+		if (!st_building_info(b, side, ent, kind, alive, ready) || !alive || ready || !St_IsSide(side) || !pev_valid(ent) || at_it[b] >= workers || st_ai_commander(side))
 		{
 			continue;
 		}
@@ -3882,10 +3906,10 @@ show_page(id, page)
 			len += formatex(text[len], charsmax(text) - len, "1. Select all my AI^n2. Select the nearest %d AI^n3. Select AI within %d of my aim^n",
 				SU_NEAREST, floatround(SU_AROUND));
 			len += formatex(text[len], charsmax(text) - len, "4. Select a group...^n5. Order at my aim...^n6. Order at the last mark%s^n",
-				(side >= 1 && side <= 2 && g_mark_ok[side]) ? "..." : " (none yet)");
+				(St_IsSide(side) && g_mark_ok[side]) ? "..." : " (none yet)");
 			len += formatex(text[len], charsmax(text) - len, "7. Save the selection as a group...^n8. Marks order: %s^n9. ALL ATTACK at my aim...^n^n0. Exit",
-				(side >= 1 && side <= 2 && g_mark_group[side]) ? "group" : "the selection");
-			if (side >= 1 && side <= 2 && g_mark_group[side])
+				(St_IsSide(side) && g_mark_group[side]) ? "group" : "the selection");
+			if (St_IsSide(side) && g_mark_group[side])
 			{
 				len += formatex(text[len], charsmax(text) - len, " (%d)", g_mark_group[side]);
 			}
@@ -3980,7 +4004,7 @@ public menu_units(id, key)
 				}
 				case 6:
 				{
-					if (side >= 1 && side <= 2 && g_mark_ok[side])
+					if (St_IsSide(side) && g_mark_ok[side])
 					{
 						show_page(id, PAGE_MARK);
 						return PLUGIN_HANDLED;
@@ -3994,7 +4018,7 @@ public menu_units(id, key)
 				}
 				case 8:
 				{
-					if (side >= 1 && side <= 2)
+					if (St_IsSide(side))
 					{
 						g_mark_group[side] = (g_mark_group[side] + 1) % (ST_GROUPS + 1);
 					}
@@ -4032,7 +4056,7 @@ public menu_units(id, key)
 			static const kinds[] = { ST_ORDER_MOVE, ST_ORDER_ATTACKMOVE, ST_ORDER_ATTACK, ST_ORDER_CAPTURE, ST_ORDER_DEFEND, ST_ORDER_HOLD,
 				ST_ORDER_FOLLOW, ST_ORDER_RELEASE, ST_ORDER_BOARD };
 			new Float:at[3];
-			if (page == PAGE_MARK && side >= 1 && side <= 2)
+			if (page == PAGE_MARK && St_IsSide(side))
 			{
 				at[0] = g_mark[side][0];
 				at[1] = g_mark[side][1];
@@ -4158,7 +4182,7 @@ public nat_unit_person(plugin, params)
 public nat_group_set(plugin, params)
 {
 	new side = get_param(1), group = get_param(2), n = clamp(get_param(4), 0, SU_MAX_UNITS);
-	if (!active() || (side != 1 && side != 2))
+	if (!active() || (!St_IsSide(side)))
 	{
 		return 0;
 	}
@@ -4273,13 +4297,13 @@ public nat_order_all_attack(plugin, params)
 {
 	new side = get_param(1), Float:at[3];
 	get_array_f(3, at, 3);
-	return ((side == 1 || side == 2) && in_play()) ? all_attack(side, get_param(2), at) : -1;
+	return ((St_IsSide(side)) && in_play()) ? all_attack(side, get_param(2), at) : -1;
 }
 
 public nat_order_dot(plugin, params)
 {
 	new side = get_param(1), n = get_param(2);
-	if (!active() || side < 1 || side > 2 || n < 0 || n >= g_dotn[side])
+	if (!active() || !St_IsSide(side) || n < 0 || n >= g_dotn[side])
 	{
 		return ST_DOT_NONE;
 	}
@@ -4304,7 +4328,7 @@ public cmd_status(id, level, cid)
 			g_kind[u] == ST_UNIT_BOT ? "bot" : "soldier", g_side[u], g_groups[u], name, g_pt[u][0], g_pt[u][1], g_pt[u][2], g_target[u],
 			g_post[u] ? " (st_order)" : "");
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		console_print(id, "  side %d: %d order dots, marks order %s %d", side, g_dotn[side], g_mark_group[side] ? "group" : "the selection",
 			g_mark_group[side]);

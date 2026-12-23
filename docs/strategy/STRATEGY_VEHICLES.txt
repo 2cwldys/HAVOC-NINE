@@ -69,6 +69,9 @@ DAMAGE AND HEALTH RULES
    killed close beside a shell (h9_veh_shell_gib 1; the server's gore on).
  * RAMMING. Two vehicles closing faster than 120 units a second hurt each other by mass. Infantry in the path is pushed aside, and
    over 120 units a second it is run over: 40 damage by a buggy at 200, 115 at 350, about 210 by a tank at 300. The body is thrown.
+ * ENEMY SENTRIES are run over too (st_sentry_crush 1): a tank goes through one at more than 100 units a second and hardly slows; a
+   truck, an APC or an artillery piece needs more than 200, loses a third of its speed and a little hull; slower, the sentry stops
+   it. A buggy hurts the sentry and itself. Your own side's sentries are never harmed. Towers and barricades still stop you.
  * Friendly fire follows mp_friendlyfire. The enemy can never enter your vehicles (st_veh_steal 0).
  * REPAIR. The Sapper's Torch repairs the hull first, then the armour (25 hp a second, Engineers twice that). A depot repairs
    50 hp a second for free.
@@ -226,7 +229,7 @@ AI, DRIVING AND THE DRIVE NET
 -----------------------------
 
  * Bots and AI soldiers can be put at a wheel by the commander (DRIVE). They drive by the map's DRIVE NET (maps\<map>_drive.txt),
-   else msscript's net, else straight. At most 6 AI drivers a side (st_ai_drivers). A vehicle with an AI at its wheel and no
+   else msscript's net, else straight. At most 8 AI drivers a side (st_ai_drivers). A vehicle with an AI at its wheel and no
    gunner lays and fires its turret itself (h9_veh_ai_gunner 1). An AI-driven artillery piece fires at a mark of its side, and
    holds its fire while anyone or anything of its side is near the mark.
  * Bots (RCBots) take passenger, gunner and the tank commander's seats on their own. AI soldiers ride as passengers and man a

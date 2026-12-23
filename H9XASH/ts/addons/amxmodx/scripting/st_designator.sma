@@ -25,6 +25,7 @@
 #include <st_api>
 #include <h9_ai_sight>
 #include <st_designator>
+#include <st_side>
 
 #define PLUGIN  "ST Designator"
 #define VERSION "0.1"
@@ -272,7 +273,7 @@ bool:still_there(ent, side, Float:foot[3])
 	pev(ent, pev_health, hp);
 	if (ent <= g_maxplayers)
 	{
-		if (!is_user_alive(ent) || st_side(ent) != 3 - side)
+		if (!is_user_alive(ent) || !St_IsFoe(side, st_side(ent)))
 		{
 			return false;
 		}
@@ -280,12 +281,12 @@ bool:still_there(ent, side, Float:foot[3])
 	else if (st_vehicle_of(ent))
 	{
 		new e, type, vs, bool:alive, crew, Float:most;
-		if (!st_vehicle_info(st_vehicle_of(ent), e, type, vs, alive, crew, hp, most) || !alive || vs != 3 - side)
+		if (!st_vehicle_info(st_vehicle_of(ent), e, type, vs, alive, crew, hp, most) || !alive || !St_IsFoe(side, vs))
 		{
 			return false;
 		}
 	}
-	else if (hp <= 0.0 || pev(ent, pev_team) != 3 - side)
+	else if (hp <= 0.0 || !St_IsFoe(side, pev(ent, pev_team)))
 	{
 		return false;
 	}
@@ -463,19 +464,22 @@ men_round(id, side, const Float:at[3])
 	new n = 0, list[DS_UNITS], Float:mid[3], Float:foot[3], dist;
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (is_user_connected(p) && is_user_alive(p) && st_side(p) == 3 - side && !st_vehicle_seat(p))
+		if (is_user_connected(p) && is_user_alive(p) && St_IsFoe(side, st_side(p)) && !st_vehicle_seat(p))
 		{
 			middle(p, mid, foot);
 			n += get_distance_f(mid, at) <= float(ST_DES_MEN_NEAR) && in_sight(id, p, mid, dist) ? 1 : 0;
 		}
 	}
-	new most = st_units_list(3 - side, list, sizeof list, ST_UNIT_SOLDIER);
-	for (new i = 0; i < most; i++)
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
 	{
-		if (pev_valid(list[i]))
+		new most = st_units_list(foe, list, sizeof list, ST_UNIT_SOLDIER);
+		for (new i = 0; i < most; i++)
 		{
-			middle(list[i], mid, foot);
-			n += get_distance_f(mid, at) <= float(ST_DES_MEN_NEAR) && in_sight(id, list[i], mid, dist) ? 1 : 0;
+			if (pev_valid(list[i]))
+			{
+				middle(list[i], mid, foot);
+				n += get_distance_f(mid, at) <= float(ST_DES_MEN_NEAR) && in_sight(id, list[i], mid, dist) ? 1 : 0;
+			}
 		}
 	}
 	return n;
@@ -484,11 +488,11 @@ men_round(id, side, const Float:at[3])
 /// What a bot would mark now, 0 nothing.
 bot_looks(id, side, &kind)
 {
-	new best = 0, bests = 0, foe = 3 - side, list[DS_UNITS], Float:mid[3], Float:foot[3], dist;
+	new best = 0, bests = 0, list[DS_UNITS], Float:mid[3], Float:foot[3], dist;
 	for (new b = st_building_max(); b >= 1; b--)
 	{
 		new bs, ent, k, bool:alive, bool:ready;
-		if (st_building_info(b, bs, ent, k, alive, ready) && alive && bs == foe && pev_valid(ent))
+		if (st_building_info(b, bs, ent, k, alive, ready) && alive && St_IsFoe(side, bs) && pev_valid(ent))
 		{
 			weigh(id, side, ent, ST_DES_BUILDING, 0, best, bests, kind);
 		}
@@ -496,26 +500,31 @@ bot_looks(id, side, &kind)
 	for (new h = 1; h <= ST_VEH_MAX; h++)
 	{
 		new ent, type, vs, bool:alive, crew, Float:hp, Float:most;
-		if (g_stands[h] && st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && vs == foe)
+		if (g_stands[h] && st_vehicle_info(h, ent, type, vs, alive, crew, hp, most) && alive && St_IsFoe(side, vs))
 		{
 			weigh(id, side, ent, ST_DES_VEHICLE, 0, best, bests, kind);
 		}
 	}
-	new n = st_units_list(foe, list, sizeof list);
-	for (new i = 0; i < n; i++)
+	new bool:group = false;
+	for (new foe = St_NextFoe(side, 0); foe && !group; foe = St_NextFoe(side, foe))
 	{
-		if (!pev_valid(list[i]) || (list[i] <= g_maxplayers && st_vehicle_seat(list[i])))
+		new n = st_units_list(foe, list, sizeof list);
+		for (new i = 0; i < n; i++)
 		{
-			continue;
-		}
-		middle(list[i], mid, foot);
-		if (in_sight(id, list[i], mid, dist))
-		{
-			new men = men_round(id, side, mid);
-			if (men >= ST_DES_MEN)
+			if (!pev_valid(list[i]) || (list[i] <= g_maxplayers && st_vehicle_seat(list[i])))
 			{
-				weigh(id, side, list[i], ST_DES_GROUP, men, best, bests, kind);
-				break;   // one group is enough for one look
+				continue;
+			}
+			middle(list[i], mid, foot);
+			if (in_sight(id, list[i], mid, dist))
+			{
+				new men = men_round(id, side, mid);
+				if (men >= ST_DES_MEN)
+				{
+					weigh(id, side, list[i], ST_DES_GROUP, men, best, bests, kind);
+					group = true;
+					break;   // one group is enough for one look
+				}
 			}
 		}
 	}

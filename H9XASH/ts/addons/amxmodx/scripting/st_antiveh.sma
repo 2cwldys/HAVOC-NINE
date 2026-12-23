@@ -10,7 +10,7 @@
  * bots get out. An enemy Combat Engineer beside it takes it off with st_satchel. Its classname, "Satchel", is its name in the kill feed.
  *
  * THE LIGHT ROCKET is weapon 41 with one rocket loaded and st_rocket_light_spare more: mp.dll's part ("h9_rocket_light <player> <0|1>",
- * 1 again fills it), offered only while mp.dll has the cvar h9_rocket_light.
+ * 1 again fills it), offered only while mp.dll has the cvar h9_rocket_light_has.
  *
  * ASCII only. GPLv3 (src\LICENSE-GPLV3.txt).
  */
@@ -68,19 +68,23 @@ new g_work[AV_SLOTS], Float:g_from[AV_SLOTS], Float:g_stand[AV_SLOTS][3];   // t
 
 // the class kit (st_satchel_kit, st_rocket_light_kit)
 new g_cv_kit, g_cv_rocket_kit;
+new bool:g_have_kit = true;                 // st_loadout's word on what a player owns
 new bool:g_have_res = true;                 // st_loadout's research is there
+new bool:g_have_ws = true;                  // the TS module's ts_weaponstate: what a player owns, gun by gun
 new Float:g_kit_at[AV_SLOTS];               // when his kit items are seen to, 0 not due
 new g_kit_left[AV_SLOTS], g_kit_held[AV_SLOTS];   // this life's kit satchels: still to give (-1 not read yet), on him
 new bool:g_kit_rl[AV_SLOTS];                // this life's kit launcher is given
 new bool:g_light_kit[AV_SLOTS];             // his light one came with the class, not from the Armory
 new bool:g_rebuy[AV_SLOTS];                 // a bought light one went with a re-arm: given again
 new Float:g_bot_next;                       // the bots' satchels looked at next
+new g_fw_placed;                            // st_satchel_placed(id, charge, target): one is out; target what it sits on, 0 none
 
 public plugin_natives()
 {
 	set_native_filter("native_filter");
 	register_library("st_antiveh");
 	register_native("st_av_light", "nat_light");
+	register_native("st_av_satchels", "nat_satchels");
 }
 
 public native_filter(const name[], index, trap)
@@ -94,6 +98,16 @@ public native_filter(const name[], index, trap)
 	{
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "ts_weaponstate"))
+	{
+		g_have_ws = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_kit_owns"))
+	{
+		g_have_kit = false;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "st_research_done"))
 	{
 		g_have_res = false;
@@ -105,6 +119,13 @@ public native_filter(const name[], index, trap)
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
+}
+
+/// st_av_satchels(id): the satchels he carries, 0 while st_satchel is 0.
+public nat_satchels(plugin, params)
+{
+	new id = get_param(1);
+	return id >= 1 && id < AV_SLOTS && g_ready && get_pcvar_num(g_cv_on) ? g_carry[id] : 0;
 }
 
 /// st_av_light(id): whether the launcher he carries is the light one (no lock-on: st_aa).
@@ -137,7 +158,7 @@ public plugin_precache()
 public plugin_init()
 {
 	register_plugin("ST Anti-Vehicle", "0.1", "HAVOC 9");
-	g_cv_on = register_cvar("st_satchel", "0");                 // 1: the satchel charge is offered
+	g_cv_on = register_cvar("st_satchel", "1");                 // 1: the satchel charge is offered
 	g_cv_cost = register_cvar("st_satchel_cost", "150");        // credits from the side's pool
 	g_cv_carry = register_cvar("st_satchel_carry", "2");        // on a man at once
 	g_cv_max = register_cvar("st_satchel_max", "12");           // out at once, a side
@@ -145,7 +166,7 @@ public plugin_init()
 	g_cv_damage = register_cvar("st_satchel_damage", "700");    // to the vehicle it sits on
 	g_cv_building = register_cvar("st_satchel_building", "400"); // to the building it sits on
 	g_cv_remove = register_cvar("st_satchel_remove", "3");      // seconds an enemy Engineer takes to take one off
-	g_cv_rocket = register_cvar("st_rocket_light", "0");        // 1: the light launcher is offered (needs mp.dll's part)
+	g_cv_rocket = register_cvar("st_rocket_light", "1");        // 1: the light launcher is offered (needs mp.dll's part)
 	g_cv_rocket_cost = register_cvar("st_rocket_light_cost", "100");
 	g_cv_rocket_refill = register_cvar("st_rocket_light_refill", "40");   // the price of filling one he has
 	register_cvar("st_rocket_light_spare", "2");                // mp.dll reads these three by name
@@ -167,6 +188,7 @@ public plugin_init()
 	register_forward(FM_Touch, "fw_touch");
 	register_forward(FM_PlayerPreThink, "fw_prethink");
 	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
+	g_fw_placed = CreateMultiForward("st_satchel_placed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	set_task(AV_TICK, "task_tick", AV_TASK, _, _, "b");
 }
 
@@ -307,34 +329,33 @@ bool:at_armory(id)
 	return false;
 }
 
+/// Whether he has a gun, in his hand or not. The game's weapon list cannot say: every TS gun is its one weapon (get_user_weapons
+/// gives 16 whatever he carries). ts_weaponstate answers gun by gun; where the TS module has no such native (or its mp.dll cannot
+/// answer it, which reads as "no"), st_loadout's record of what the game told his client, and the gun in his hand.
+bool:owns_gun(id, w)
+{
+	new ws[TSWS_SIZE];
+	if (g_have_ws && ts_weaponstate(id, w, ws))
+	{
+		return true;
+	}
+	if (g_have_kit && st_kit_owns(id, w))
+	{
+		return true;
+	}
+	new clip, ammo, mode, extra;
+	return ts_getuserwpn(id, clip, ammo, mode, extra) == w;
+}
+
 /// The launcher shares its rounds with the Barrett (the reserve is by caliber): mp.dll refuses it then, so nothing is charged.
 bool:has_barrett(id)
 {
-	new list[32], num = 0;
-	get_user_weapons(id, list, num);
-	for (new i = 0; i < num; i++)
-	{
-		if (list[i] == TSW_M82A1)
-		{
-			return true;
-		}
-	}
-	return false;
+	return owns_gun(id, TSW_M82A1);
 }
 
 bool:has_launcher(id)
 {
-	new list[32], num = 0;
-	get_user_weapons(id, list, num);
-	for (new i = 0; i < num; i++)
-	{
-		if (list[i] == AV_LAUNCHER)
-		{
-			return true;
-		}
-	}
-	new clip, ammo, mode, extra;
-	return ts_getuserwpn(id, clip, ammo, mode, extra) == AV_LAUNCHER;
+	return owns_gun(id, AV_LAUNCHER);
 }
 
 price(id, what)
@@ -348,7 +369,7 @@ price(id, what)
 
 bool:rocket_offered()
 {
-	return get_pcvar_num(g_cv_rocket) != 0 && cvar_exists("h9_rocket_light");   // mp.dll's part is there
+	return get_pcvar_num(g_cv_rocket) != 0 && cvar_exists("h9_rocket_light_has");   // mp.dll's part is there; h9_rocket_light is its command, never a cvar
 }
 
 take_why(id, what)
@@ -604,7 +625,7 @@ bool:bots_aim_rockets()
 }
 
 /* A bot Engineer has no weapon to hold (the game library's buttons are not rcbot's): he sticks his satchel on an enemy vehicle or
-   building he stands beside, and walks on. */
+   building he stands beside, with nobody of his own side in reach of the blast. st_duty walks him there and away from it. */
 bot_satchels()
 {
 	for (new id = 1; id <= g_maxplayers; id++)
@@ -645,11 +666,41 @@ bot_satchels()
 			get_tr2(0, TR_flFraction, frac);
 			if (frac < 1.0 && get_tr2(0, TR_pHit) == ent)
 			{
-				place(id, dir);
+				get_tr2(0, TR_vecEndPos, end);
+				if (!own_in_blast(id, side, end))
+				{
+					place(id, dir);
+				}
 				break;
 			}
 		}
 	}
+}
+
+/// Whether anybody of a side but this one, a player or an AI soldier, is within the blast of a place.
+bool:own_in_blast(id, side, const Float:at[3])
+{
+	new Float:o[3];
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (p != id && is_user_connected(p) && is_user_alive(p) && st_side(p) == side)
+		{
+			pev(p, pev_origin, o);
+			if (get_distance_f(o, at) < AV_BLAST)
+			{
+				return true;
+			}
+		}
+	}
+	new e = g_maxplayers;
+	while ((e = st_sphere_next(e, at, AV_BLAST)) > 0)
+	{
+		if (pev_valid(e) && (pev(e, pev_flags) & FL_MONSTER) && pev(e, pev_team) == side && pev(e, pev_deadflag) == DEAD_NO)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool:carries_one(target, side)
@@ -908,6 +959,8 @@ place(id, const Float:aim[3] = { 0.0, 0.0, 0.0 })
 	{
 		stick(free, hit, at, vehicle);
 	}
+	new ret;
+	ExecuteForward(g_fw_placed, ret, id, ent, hs >= 0 ? hit : 0);
 }
 
 /// The satchel rides on the thing from here on. A vehicle's crew is told; its bots get out, unless it flies.

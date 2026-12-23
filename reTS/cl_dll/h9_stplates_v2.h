@@ -97,6 +97,7 @@ struct Painter
 {
 	cmdui::Ui& ui;
 	cmdui::Kit kit;
+	bool floats = true; // the class icons float over heads without a plate (false in the game: h9_stplates.cpp leaves them out)
 	explicit Painter(cmdui::Ui& u) : ui(u), kit(u) {}
 
 	static float NamePx(const Item& i) { return i.aimed ? 21.0f : 19.0f; }
@@ -161,7 +162,8 @@ struct Painter
 			else
 				a.alpha = 0;
 		}
-		Aside(it, n, shown, got);
+		if (floats)
+			Aside(it, n, shown, got);
 		return got;
 	}
 

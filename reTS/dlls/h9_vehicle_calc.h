@@ -38,6 +38,19 @@ namespace h9veh
 {
 const float RAD = 0.017453292f; // a degree, in radians
 
+// THE SIDES: how many fight, 2 unless the server says 3 or 4 (h9_vehicle.cpp SidesLook, from the plugins' st_sides_play). Every question
+// about a side is asked here: 0 is nobody and 99 Strategy's neutral defenders, neither is a side.
+const int SIDES_MOST = 4;
+inline int& SidesRef()
+{
+	static int n = 2;
+	return n;
+}
+inline void SidesSet(int n) { SidesRef() = n < 2 ? 2 : (n > SIDES_MOST ? SIDES_MOST : n); }
+inline bool IsSide(int side) { return side >= 1 && side <= SidesRef(); }
+// Whether other is a side that fights side. For two sides: other == 3 - side.
+inline bool IsFoe(int side, int other) { return IsSide(side) && IsSide(other) && side != other; }
+
 struct V3
 {
 	float x, y, z;
@@ -1066,6 +1079,16 @@ inline bool MountWeapons(Type& t, int type, const int w[MOUNT_SLOTS])
 	return true;
 }
 
+// What a design has in its slots, for the bots (rcbot-patch CHANGE 47): 4 bits a slot; 0 all: the type's own guns. 1: empty, WP_* + 1, 15: the
+// type's own gun in this slot.
+inline int MountsPacked(const int w[MOUNT_SLOTS])
+{
+	int packed = 0;
+	for (int s = 0; s < MOUNT_SLOTS; s++)
+		packed |= (w[s] == MOUNT_OWN ? 15 : (w[s] <= WP_NONE || w[s] >= WP_COUNT ? 1 : w[s] + 1)) << (4 * s);
+	return packed;
+}
+
 // The type a classname names (h9_veh_tank ..), TYPE_NONE for none.
 inline int TypeByClassname(const char* name)
 {
@@ -1328,6 +1351,30 @@ inline void DecoyTick(Decoys& d, float now)
 	d.next = d.have < d.most ? now + d.refill : -1;
 }
 
+// WHEN AN AI AT THE WHEEL USES THEM (st_ai_smoke 1; mp.dll change 160). It goes by what the crew's HUD tells a player: the lock's share, what hit
+// the vehicle lately and from where. AiHurt: what it took in the last seconds, as a share of its whole hull.
+struct AiHurt
+{
+	float share, at;
+};
+const float AI_LOCK_FLARE = 0.8f;                  // a lock this far on: a flare, but only from a full load, so that one stays for the missile
+const float AI_HURT_TIME = 3, AI_HURT_SHARE = 0.15f; // hit for this share of its hull (plates counted) within this time: hit hard
+const float AI_HULL_LOW = 0.4f, AI_AWAY = 0.3f;    // it drives off: under this share of its hull, or its way leads from where the shot came
+const float AI_SMOKE_GAP = 12;                     // seconds between two clouds of an AI's
+inline void AiHurtAdd(AiHurt& h, float now, float share)
+{
+	if (now > h.at + AI_HURT_TIME || now < h.at)
+		h.share = 0;
+	h.share += share > 0 ? share : 0;
+	h.at = now;
+}
+inline bool AiFlareOnLock(float lock, const Decoys& d) { return lock >= AI_LOCK_FLARE && d.most > 1 && d.have >= d.most; }
+// drives: on its way and rolling. away: the cosine between its way and the way out of the fire (1 straight away from it, -1 straight at it).
+inline bool AiSmokes(const AiHurt& h, float now, float hull, bool drives, float away)
+{
+	return drives && now >= h.at && now <= h.at + AI_HURT_TIME && h.share >= AI_HURT_SHARE && (away > AI_AWAY || hull < AI_HULL_LOW);
+}
+
 // The damage shown (as the Mech's, ts_mechwarrior.sma mw_wear): 0 whole, 1 under two thirds of the health, 2 under a third.
 inline int DamageState(float share)
 {
@@ -1337,7 +1384,7 @@ inline int DamageState(float share)
 const float FIRE_HULL = 0.2f;
 
 // The skin (export-weapons/strategy/vehicles/README.txt): colour + 3 x damage, burnt out 9; a tracked vehicle + 10 x tread phase.
-// colour 0 neutral, 1 MSR, 2 Insurrection (a side: 1 or 2; anything else neutral).
+// colour 0 neutral, 1 MSR, 2 Insurrection (the models are painted for sides 1 and 2; anything else neutral).
 inline int SkinOf(int side, int damage, int phase, bool burnt, bool treads)
 {
 	const int colour = (side == 1 || side == 2) ? side : 0;
@@ -2059,6 +2106,21 @@ inline float CrushKeep(float mass)
 {
 	return 1.0f - Clamp(0.24f / (mass > 0 ? mass : 1.0f), 0.004f, 0.08f);
 }
+// An enemy sentry in a vehicle's way (Strategy, cvar st_sentry_crush; mp.dll change 161, client.dll item 341): from which speed the vehicle
+// goes through it, which destroys it, and the share of its speed it keeps then. Tanks and the like go through at little more than a walk; a truck, an
+// APC, an artillery piece only at good speed, and it costs them; a lighter vehicle never does (it hurts the sentry and itself).
+const float SENTRY_MIDDLE = 8.0f;        // tons: lighter than this is stopped
+const float SENTRY_HEAVY_SPEED = 100.0f; // from CRUSH_HEAVY tons on
+const float SENTRY_MIDDLE_SPEED = 200.0f;
+const float SENTRY_HEAVY_KEEP = 0.95f, SENTRY_MIDDLE_KEEP = 0.65f;
+const float SENTRY_MIDDLE_HURT = 0.02f, SENTRY_LIGHT_HURT = 0.08f; // the share of its full hull it costs the vehicle, never below half
+inline bool SentryGives(float mass, float speed)
+{
+	speed = fabsf(speed);
+	return mass >= CRUSH_HEAVY ? speed > SENTRY_HEAVY_SPEED : (mass >= SENTRY_MIDDLE && speed > SENTRY_MIDDLE_SPEED);
+}
+inline float SentryKeep(float mass) { return mass >= CRUSH_HEAVY ? SENTRY_HEAVY_KEEP : SENTRY_MIDDLE_KEEP; }
+
 // What a ram does to a vehicle, by the closing speed and the OTHER's mass: (closing - RAM_MIN) / 100 x otherMass x 6.
 inline float RamDamage(float closing, float otherMass)
 {

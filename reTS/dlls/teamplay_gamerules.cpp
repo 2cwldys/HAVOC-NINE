@@ -288,8 +288,9 @@ void CHalfLifeTeamplay::InitHUD(CBasePlayer* pPlayer)
 
 	// Send down the team names
 	MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, NULL, pPlayer->edict());
-	WRITE_BYTE(num_teams);
-	for (i = 0; i < num_teams; i++)
+	const int wireTeams = num_teams > TS_WIRE_TEAMS ? TS_WIRE_TEAMS : num_teams; // a fifth name would overrun the client
+	WRITE_BYTE(wireTeams);
+	for (i = 0; i < wireTeams; i++)
 	{
 		WRITE_STRING(team_names[i]);
 	}
@@ -398,8 +399,9 @@ void CHalfLifeTeamplay::ChangePlayerTeam(CBasePlayer* pPlayer, const char* pTeam
 
 	// TS DELTA D: rebroadcast the team roster
 	MESSAGE_BEGIN(MSG_ALL, gmsgTeamNames);
-	WRITE_BYTE(num_teams);
-	for (int i = 0; i < num_teams; i++)
+	const int wireTeams = num_teams > TS_WIRE_TEAMS ? TS_WIRE_TEAMS : num_teams;
+	WRITE_BYTE(wireTeams);
+	for (int i = 0; i < wireTeams; i++)
 		WRITE_STRING(team_names[i]);
 	MESSAGE_END();
 }

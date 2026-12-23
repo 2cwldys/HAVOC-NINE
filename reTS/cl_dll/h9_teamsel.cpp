@@ -12,6 +12,7 @@
 #include "h9_strategy_hud.h"
 #include "h9_teamsel.h"
 #include "h9_teamsel_v2.h"
+#include "h9_teamsel_pics.h"
 #include "h9_vgui.h"
 
 #include <stdio.h>
@@ -25,6 +26,21 @@ int H9Board_SideOf(int slot);
 namespace
 {
 using namespace h9teamsel;
+
+bool ReadGameFile(const char* path, std::vector<uint8_t>& out)
+{
+	int len = 0;
+	byte* data = gEngfuncs.COM_LoadFile((char*)path, 5, &len);
+	if (!data)
+		return false;
+	if (len > 0)
+		out.assign(data, data + len);
+	gEngfuncs.COM_FreeFile(data);
+	return len > 0;
+}
+
+SidePics s_pics(ReadGameFile);
+int s_picGen = -1; // H9CmdUi_Generation the pictures were made in: their textures go with the level
 
 Model s_model;
 bool s_bWasUp = false;
@@ -59,14 +75,23 @@ void Fill()
 	snprintf(s_model.foot, sizeof(s_model.foot), "%s", sd.have && sd.running ? "The match is on: you come in with your side's next wave.  .team opens this again."
 		: "You can change side until the match starts.  .team opens this again.");
 	s_model.gap = sd.have ? sd.gap : -1;
-	for (int s = 1; s <= 2; s++)
+	s_model.sides = st.sides;
+	for (int s = 1; s <= s_model.sides; s++)
 	{
 		Side& d = s_model.side[s];
 		if (st.sideName[s][0])
 			snprintf(d.name, sizeof(d.name), "%s", st.sideName[s]);
 		else
 			NameFromMenu(s, d.name, sizeof(d.name));
-		snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s][0] ? st.sideTag[s] : (s == 1 ? "Side 1" : "Side 2"));
+		if (st.sideTag[s][0])
+			snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s]);
+		else
+			snprintf(d.tag, sizeof(d.tag), "Side %d", s);
+		snprintf(d.model, sizeof(d.model), "%s", st.look[s].model);
+		snprintf(d.emblem, sizeof(d.emblem), "%s", st.look[s].emblem);
+		snprintf(d.picture, sizeof(d.picture), "%s", st.look[s].picture);
+		if (st.sideTag[s][0]) // a server that does not say how its sides look: by the tag
+			s_pics.ByTag(st.sideTag[s], d.model, sizeof(d.model), d.emblem, sizeof(d.emblem));
 		d.extra = sd.have ? sd.zones[s] : 0;
 		d.haveCommander = true;
 		if (sd.have && sd.commander[s] == h9note::SIDE_AI)
@@ -78,7 +103,7 @@ void Fill()
 		gEngfuncs.pfnGetPlayerInfo(i, &g_PlayerInfoList[i]);
 		const char* name = g_PlayerInfoList[i].name;
 		const int s = H9Board_SideOf(i);
-		if (!name || !name[0] || (s != 1 && s != 2))
+		if (!name || !name[0] || s < 1 || s > s_model.sides)
 			continue;
 		Side& d = s_model.side[s];
 		d.players++;
@@ -96,25 +121,37 @@ void Fill()
 
 cmdui::Ui& FittedUi()
 {
+	if (s_picGen != H9CmdUi_Generation())
+		s_picGen = H9CmdUi_Generation(), s_pics.Clear();
 	cmdui::Ui& ui = H9CmdUi_Frame();
-	const float base = ScreenHeight / 1080.0f, user = base > 0 ? ui.Scale() / base : 1.0f;
-	const float fit = FitScale(ScreenWidth, ScreenHeight, user);
-	if (fit < user)
-		ui.Begin(fit, ui.Now());
+	const float base = ScreenHeight / 1080.0f, user = base > 0 ? ui.Scale() / base : 1.0f, now = ui.Now();
+	auto fitted = [&](bool tall) {
+		const float fit = FitScale(ScreenWidth, ScreenHeight, user, s_model.sides, tall);
+		if (fit < user)
+			ui.Begin(fit, now);
+	};
+	fitted(true);
+	if (!WantsTall(ui, s_model, &s_pics))
+	{
+		ui.Begin(user, now);
+		fitted(false);
+	}
 	return ui;
 }
+
+h9teamsel::Layout Shown(cmdui::Ui& ui) { return Build(ui, s_model.sides, WantsTall(ui, s_model, &s_pics)); }
 
 void Do(Pick p)
 {
 	if (p == PICK_AUTO)
-		p = (Pick)AutoSide(s_model, ((int)(gHUD.m_flTime * 10.0f) & 1) != 0);
-	if ((p == PICK_ONE || p == PICK_TWO) && FullBy(s_model, p) > 0)
+		p = (Pick)AutoSide(s_model, (int)(gHUD.m_flTime * 10.0f));
+	if (FullBy(s_model, p) > 0)
 	{
 		PlaySound("common/wpn_denyselect.wav", 0.6f);
 		return;
 	}
 	PlaySound("common/wpn_select.wav", 0.6f);
-	gHUD.m_Menu.SelectMenuItem(p); // the menu's key: menuselect to the server, and the menu goes
+	gHUD.m_Menu.SelectMenuItem(KeyOf(p, s_model.sides)); // the menu's key: menuselect to the server, and the menu goes
 }
 
 class CHudH9TeamSel : public CHudBase
@@ -148,10 +185,11 @@ public:
 		if (!s_bWasUp)
 			Fill(); // the menu came after this frame's Think
 		cmdui::Ui& ui = FittedUi();
+		s_pics.Pump(ui);
 		int mx = 0, my = 0;
 		IN_GetMousePos(&mx, &my);
-		s_model.hover = g_iVisibleMouse ? Build(ui).At((float)mx, (float)my) : PICK_NONE;
-		h9teamsel::Painter(ui).Draw(s_model);
+		s_model.hover = g_iVisibleMouse ? Shown(ui).At((float)mx, (float)my) : PICK_NONE;
+		h9teamsel::Painter(ui, &s_pics).Draw(s_model);
 		return true;
 	}
 };
@@ -171,7 +209,9 @@ bool H9TeamSel_Takes(const char* menuId)
 
 bool H9TeamSel_IsSideText(const char* text)
 {
-	return text && strstr(text, "1. Join ") && strstr(text, "2. Join ") && strstr(text, "3. Spectate Match") && H9TeamSel_Takes("tsm.side");
+	if (!text || !strstr(text, "1. Join ") || !strstr(text, "2. Join ") || !H9TeamSel_Takes("tsm.side"))
+		return false;
+	return strstr(text, "3. Spectate Match") || (strstr(text, "3. Join ") && strstr(text, "5. Spectate Match")); // two sides, or three or four
 }
 
 bool H9TeamSel_IsUp()
@@ -185,7 +225,7 @@ bool H9TeamSel_Click()
 		return false;
 	int mx = 0, my = 0;
 	IN_GetMousePos(&mx, &my);
-	const Pick p = Build(FittedUi()).At((float)mx, (float)my);
+	const Pick p = Shown(FittedUi()).At((float)mx, (float)my);
 	if (p != PICK_NONE)
 		Do(p);
 	return true;
@@ -196,9 +236,10 @@ bool H9TeamSel_TakesSlot(int slot)
 	if (!H9TeamSel_IsUp())
 		return false;
 	Fill();
-	if (slot != PICK_AUTO && !((slot == 1 || slot == 2) && FullBy(s_model, slot) > 0))
+	const Pick p = PickOf(slot, s_model.sides);
+	if (p != PICK_AUTO && FullBy(s_model, p) <= 0)
 		return false;
-	Do((Pick)slot);
+	Do(p);
 	return true;
 }
 // ---- end H9 team select ----------------------------------------------------------------------------------------------------------------------

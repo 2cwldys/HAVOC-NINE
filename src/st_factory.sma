@@ -52,6 +52,7 @@
 #include <st_factory>
 #include <st_field>
 #include <st_menu>   // the Strategy window's Vehicles tab and the request rows of its Team tab (docs\STRATEGY.txt 15.8)
+#include <st_side>
 
 #define PLUGIN  "ST Factory"
 #define VERSION "0.1"
@@ -104,15 +105,15 @@ new g_cv_refit_time, g_cv_refit_part, g_cv_refit_refund, g_cv_depot, g_cv_truck_
 new g_cv_rearm; // st_vehicles' st_veh_rearm: percent of a full load a second a depot's or a factory's pad gives (8.9.4)
 new g_cv_tiers, g_cv_win_truck;
 new g_cv_who, g_cv_per, g_cv_cool, g_cv_reach, g_cv_cust_ok, g_cv_refit_ok, g_cv_tankcap;
-new g_cv_allow, g_cv_allow1, g_cv_allow2, g_cv_cscale;   // which vehicles a map offers (st_veh_allow, _1, _2), and the price of all
+new g_cv_allow, g_cv_allow1, g_cv_allow2, g_cv_allow3, g_cv_allow4, g_cv_cscale;   // which vehicles a map offers (st_veh_allow, _1 .. _4), and the price of all
 new g_cv_ccost[ST_CHASSIS + 1], g_cv_ccap[ST_CHASSIS + 1];   // a chassis's price multiplier (st_veh_cost_<key>) and its cap a side (st_veh_max_<key>)   // open buying (8.2): st_factory_who, _per_player, _cooldown, _reach
 new g_fw_requested, g_fw_built;
 
 // The library: saved designs a side (the stock ones are include\st_factory.inc's).
-new g_lib_n[3];
-new g_lib_name[3][SF_LIB][SF_NAME];
-new g_lib_d[3][SF_LIB][ST_DES_CELLS];
-new g_lib_look[3][SF_LIB][96];         // the look's model as the file has it, kept while the server does not offer it
+new g_lib_n[ST_SIDES + 1];
+new g_lib_name[ST_SIDES + 1][SF_LIB][SF_NAME];
+new g_lib_d[ST_SIDES + 1][SF_LIB][ST_DES_CELLS];
+new g_lib_look[ST_SIDES + 1][SF_LIB][96];         // the look's model as the file has it, kept while the server does not offer it
 
 // The queues.
 new bool:g_ord_used[SF_ORD];
@@ -188,6 +189,7 @@ public plugin_natives()
 	register_native("st_ai_design_count", "nat_ai_design_count");
 	register_native("st_ai_design", "nat_ai_design");
 	register_native("st_ai_order", "nat_ai_order");
+	register_native("st_ai_order_for", "nat_ai_order_for");
 	register_native("st_ai_answer", "nat_ai_answer");
 }
 
@@ -248,6 +250,8 @@ public plugin_init()
 	g_cv_allow       = register_cvar("st_veh_allow",           "all");
 	g_cv_allow1      = register_cvar("st_veh_allow1",          "");
 	g_cv_allow2      = register_cvar("st_veh_allow2",          "");
+	g_cv_allow3      = register_cvar("st_veh_allow3",          "");      // (sides 3 and 4, when they play)
+	g_cv_allow4      = register_cvar("st_veh_allow4",          "");
 	g_cv_cscale      = register_cvar("st_veh_cost_scale",      "1.0");   // the price of every design, times this (0.5 half, 2 twice)
 	for (new c = 1; c <= ST_CHASSIS; c++)
 	{
@@ -401,7 +405,7 @@ library_save()
 	}
 	fputs(f, "; STRATEGY's design libraries (st_factory.amxx; docs\STRATEGY.txt 8.9.8): the designs each side's commanders saved.^n");
 	fputs(f, "; ^"name^" ^"chassis engine front side rear weapon1 weapon2 weapon3 defence armour^" ^"look's model^" (include\st_factory.inc's numbers).^n");
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		fprintf(f, "^n[%s]^n", side == 1 ? "msr" : "ins");
 		for (new i = 0; i < g_lib_n[side]; i++)
@@ -484,7 +488,7 @@ bool:lib_get(side, idx, d[ST_DES_CELLS], name[], len)
 		return true;
 	}
 	new n = idx - ST_STOCKS - 1;
-	if (side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
+	if (!St_IsSide(side) || n < 0 || n >= g_lib_n[side])
 	{
 		return false;
 	}
@@ -495,7 +499,7 @@ bool:lib_get(side, idx, d[ST_DES_CELLS], name[], len)
 
 lib_count(side)
 {
-	return ST_STOCKS + ((side == 1 || side == 2) ? g_lib_n[side] : 0);
+	return ST_STOCKS + ((St_IsSide(side)) ? g_lib_n[side] : 0);
 }
 
 /// A library entry by name (a stock key "tank", a stock or saved design's name); 0 none.
@@ -508,7 +512,7 @@ lib_find(side, const what[])
 			return i;
 		}
 	}
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		for (new i = 0; i < g_lib_n[side]; i++)
 		{
@@ -528,7 +532,7 @@ bool:in_library(side, const d[])
 	{
 		return true;
 	}
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		for (new i = 0; i < g_lib_n[side]; i++)
 		{
@@ -610,7 +614,7 @@ St_ChassisKey(c, out[], len)
 	}
 }
 
-/// Whether the map offers a chassis to a side: its st_veh_allow1 / 2 when that is not empty, else st_veh_allow.
+/// Whether the map offers a chassis to a side: its st_veh_allow1 .. 4 when that is not empty, else st_veh_allow.
 bool:chassis_offered(side, c)
 {
 	if (!tech_offered(side, St_ChassisNeeds(c)))
@@ -618,9 +622,9 @@ bool:chassis_offered(side, c)
 		return false;
 	}
 	new list[96];
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
-		get_pcvar_string(side == 1 ? g_cv_allow1 : g_cv_allow2, list, charsmax(list));
+		get_pcvar_string(side == 1 ? g_cv_allow1 : side == 2 ? g_cv_allow2 : side == 3 ? g_cv_allow3 : g_cv_allow4, list, charsmax(list));
 		trim(list);
 	}
 	else
@@ -658,7 +662,7 @@ design_check(side, const d[])
 	{
 		return (St_StockOf(d) != 0) ? ST_DCHK_CHASSIS : ST_DCHK_MAP;   // a stock design is hidden; a saved one stays in the library, unavailable
 	}
-	new mask = (side == 1 || side == 2) ? st_research_mask(side) : 0;
+	new mask = (St_IsSide(side)) ? st_research_mask(side) : 0;
 	return St_DesignCheck(d, mask, get_pcvar_num(g_cv_custom) != 0, St_StockOf(d) != 0);
 }
 
@@ -2027,7 +2031,7 @@ depot_tick()
 	new Float:share = g_cv_rearm ? get_pcvar_float(g_cv_rearm) / 100.0 : 0.1;
 	if (share > 0.0)
 	{
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			new list[ST_VEH_MAX];
 			new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2045,7 +2049,7 @@ depot_tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new list[ST_VEH_MAX];
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2067,7 +2071,7 @@ depot_tick()
 			}
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new depots[16];
 		new nd = side_buildings(side, ST_BLD_DEPOT, depots, sizeof depots);
@@ -2241,7 +2245,7 @@ bool:may_use(id)
 		return false;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		deny(id, "No side", "Join a side first.");
 		return false;
@@ -2520,7 +2524,7 @@ public cmd_design_save(id)
 library_add(id, const d[], const name[])
 {
 	new side = st_side(id);
-	if (!st_is_commander(id) || (side != 1 && side != 2))
+	if (!st_is_commander(id) || (!St_IsSide(side)))
 	{
 		deny(id, "Commander only", "Only the commander saves designs.");
 		return 0;
@@ -2561,7 +2565,7 @@ bool:library_delete(id, idx)
 {
 	new side = st_side(id);
 	new n = idx - ST_STOCKS - 1;
-	if (!st_is_commander(id) || side < 1 || side > 2 || n < 0 || n >= g_lib_n[side])
+	if (!st_is_commander(id) || !St_IsSide(side) || n < 0 || n >= g_lib_n[side])
 	{
 		deny(id, "Design", "The stock designs cannot be deleted; only the commander deletes the saved ones.");
 		return false;
@@ -3131,7 +3135,7 @@ bool:tech_offered(side, item)
 		case ST_FRES_CAGE: key = "st_tech_cage";
 		default: return true;
 	}
-	return !cvar_exists(key) || get_cvar_num(key) != 0 || ((side == 1 || side == 2) && St_HasResearch(st_research_mask(side), item));
+	return !cvar_exists(key) || get_cvar_num(key) != 0 || ((St_IsSide(side)) && St_HasResearch(st_research_mask(side), item));
 }
 
 /// Everything a design is made of, as data: the client works out the figures of a changed design from these.
@@ -3442,7 +3446,7 @@ des_tick()
 			continue;
 		}
 		new side = is_user_connected(id) ? st_side(id) : 0;
-		if ((side != 1 && side != 2) || (g_dz_refit[id] && (!pev_valid(g_dz_refit[id]) || pev(g_dz_refit[id], pev_iuser3))))
+		if ((!St_IsSide(side)) || (g_dz_refit[id] && (!pev_valid(g_dz_refit[id]) || pev(g_dz_refit[id], pev_iuser3))))
 		{
 			des_shut(id);
 			continue;
@@ -3478,7 +3482,7 @@ public cmd_des_do(id)
 		return PLUGIN_HANDLED;
 	}
 	new Float:now = get_gametime(), side = st_side(id);
-	if (!g_dz_up[id] || (side != 1 && side != 2) || (now >= g_dz_at[id] && now < g_dz_at[id] + 0.3) || read_argc() < 2 + ST_DES_CELLS)
+	if (!g_dz_up[id] || (!St_IsSide(side)) || (now >= g_dz_at[id] && now < g_dz_at[id] + 0.3) || read_argc() < 2 + ST_DES_CELLS)
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -3835,7 +3839,7 @@ public cmd_status(id, level, cid)
 				g_bv_refit_end[b] > 0.0 ? " (refitting)" : "");
 		}
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		console_print(id, "  library %d: %d saved", side, g_lib_n[side]);
 	}
@@ -3949,7 +3953,7 @@ public st_menu_build(id, tab, page)
 		return;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -4293,7 +4297,7 @@ public st_menu_ctx(id, ent, kind)
 		{
 			st_menu_row(STM_ON | STM_MORE, st_is_commander(id) ? "Vehicles" : (open_buy_allowed(id) ? "Order a vehicle" : "Request a vehicle"), "", "", "veh");
 		}
-		if (k == ST_KIND_HELIPAD && (side == 1 || side == 2))
+		if (k == ST_KIND_HELIPAD && (St_IsSide(side)))
 		{
 			helipad_row(id, side, ST_STOCK_TRANSPORT, "helicopter", "heli");
 			helipad_row(id, side, ST_STOCK_GUNSHIP, "gunship", "gship");
@@ -4316,7 +4320,7 @@ public st_menu_ctx(id, ent, kind)
 /// The AI's order of a design, paid from its side's pool, for requester (0: the side's own). ST_FAC_OK, or why not.
 ai_buy(side, const d[], const name[], requester)
 {
-	if (!in_play() || (side != 1 && side != 2) || !st_ai_commander(side))
+	if (!in_play() || (!St_IsSide(side)) || !st_ai_commander(side))
 	{
 		return ST_FAC_COMMANDER;
 	}
@@ -4398,12 +4402,52 @@ public nat_ai_order(plugin, params)
 	return ai_buy(side, d, name, 0);
 }
 
+/// st_ai_order_for(side, n, armour, air, foot, money, name[], len, &cost): the AI orders design n, a stock one fitted for the enemy it has met
+/// (St_FitFor) when customising is on, the parts are researched and it costs no more than money; else as it is. A saved design is a person's: as it is.
+/// st_ai_smoke 1: with smoke launchers when it can carry and pay them too.
+public nat_ai_order_for(plugin, params)
+{
+	new side = get_param(1), n = get_param(2), d[ST_DES_CELLS], name[SF_NAME], count, tanks, total;
+	if (!active() || !lib_get(side, n, d, name, charsmax(name)))
+	{
+		return ST_FAC_DESIGN;
+	}
+	if (n <= ST_STOCKS)
+	{
+		side_counts(side, d[ST_DES_CHASSIS], count, tanks, total);
+		new fit = St_FitFor(count, get_param(3), get_param(4), get_param(5)), f[ST_DES_CELLS], why;
+		new mask = st_research_mask(side), bool:fitted, bool:smoke = get_cvar_num("st_ai_smoke") > 0;
+		for (new pass = smoke ? 0 : 1; pass < 3; pass++)   // fitted with smoke, fitted, the stock one with smoke
+		{
+			St_DesignCopy(f, d);
+			fitted = pass < 2 && St_FitDesign(f, fit, mask);
+			new bool:other = pass == 1 ? fitted : (smoke && St_FitSmoke(f, mask));
+			if (!other || design_check(side, f) != ST_DCHK_OK || design_cost(f) > get_param(6))
+			{
+				continue;
+			}
+			new fname[SF_NAME];
+			formatex(fname, charsmax(fname), "%s (%s)", name, !fitted ? "smoke" : (fit == ST_FIT_TANKS ? "anti-tank" : (fit == ST_FIT_AIR ? "anti-air" : "infantry")));
+			why = ai_buy(side, f, fname, 0);
+			if (why == ST_FAC_OK)
+			{
+				set_string(7, fname, get_param(8));
+				set_param_byref(9, design_cost(f));
+				return why;
+			}
+		}
+	}
+	set_string(7, name, get_param(8));
+	set_param_byref(9, design_cost(d));
+	return ai_buy(side, d, name, 0);
+}
+
 /// st_ai_answer(side, n, answer): the AI answers its side's n-th waiting request (ST_ANSWER_DENY, _APPROVE). 1 when it was answered; an
 /// approval that cannot be built now stays waiting. A refit is turned down: its player pays nothing and may ask a human commander.
 public nat_ai_answer(plugin, params)
 {
 	new side = get_param(1), how = get_param(3);
-	if (!active() || (side != 1 && side != 2) || !st_ai_commander(side))
+	if (!active() || (!St_IsSide(side)) || !st_ai_commander(side))
 	{
 		return 0;
 	}

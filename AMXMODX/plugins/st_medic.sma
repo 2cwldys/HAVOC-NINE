@@ -58,6 +58,7 @@
 #include <st_api>
 #include <st_sphere>  // the walk over the entities near a point
 #include <st_medic>   // the rules themselves (St_MedWhy, St_MedAmount, St_MedBreak ...), tested by tools\strategy\st_medic.test.mjs
+#include <st_side>
 
 #define PLUGIN  "ST Medic"
 #define VERSION "0.1"
@@ -228,11 +229,11 @@ bool:is_seated(id)
 player_side(id)
 {
 	new side = st_side(id);
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		side = tsm_side_of(id);
 	}
-	return (side == 1 || side == 2) ? side : 0;
+	return (St_IsSide(side)) ? side : 0;
 }
 
 /// One of msscript's faction soldiers, living and in the open (one riding in a vehicle is not drawn: nobody reaches him).
@@ -261,7 +262,7 @@ patient_side(t)
 		return player_side(t);
 	}
 	new side = pev(t, pev_team);
-	return (side == 1 || side == 2) ? side : 0;
+	return (St_IsSide(side)) ? side : 0;
 }
 
 patient_hp(t)

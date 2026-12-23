@@ -60,7 +60,9 @@
 #include "bot_weapons.h"
 #include "bot_mech.h"
 #include "bot_hand.h"
+#include "bot_ground.h"
 #include "bot_frag.h"
+#include "bot_cover.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
@@ -3252,6 +3254,7 @@ public:
 	bool MechPathClear(const Vector& vAim, const edict_t* pTarget);
 	bool MechAimedAt(const Vector& vAim, const edict_t* pTarget);
 	bool MechAlliesNear(const Vector& vPoint, float fRadius);
+	bool RocketFriendsNear(const Vector& vPoint, float fRadius) const;
 	int MechGroupAt(const edict_t* pTarget, float fRadius);
 	bool MechRocketInFlight() const;
 	void MechSelect(int iType, bool bForced);
@@ -3274,6 +3277,13 @@ public:
 	int FragGroupAt(const Vector& vPlace);
 
 	frag::State m_Frag;
+
+	// Suppressing fire and low cover on Strategy's maps (rcbot-patch CHANGE 51, bot.cpp, COVER; bot_cover.h has the rules)
+	void CoverThink();
+	void CoverMove();
+	bool CoverClear(const Vector& vPlace) const;
+
+	cover::State m_Cover;
 
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the
@@ -3923,6 +3933,7 @@ public:
 	bool VehThink();
 	// the guns of a flying machine from its seat (CHANGE 43)
 	void AirGunThink(edict_t* pVeh, int iSeat);
+	void GroundGunThink(edict_t* pVeh, const ground::Gun& gun, const ground::Fit& fit, const bool* pUse, edict_t* pTarget, const air::Aim& now, float fTurret);
 
 	// FREE LOCAL MEMORY
 	// free memory of structures inside the bot

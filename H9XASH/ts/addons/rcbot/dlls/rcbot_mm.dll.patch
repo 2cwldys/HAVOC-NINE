@@ -137,11 +137,35 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   35. rcbot-ts-air.patch          CHANGE 43: the guns of the Helicopter and the Gunship; rcbot_st_air 1
   36. rcbot-ts-mapgate.patch      CHANGE 44: an "rcbot addbot" that comes while a map loads waits for ServerActivate
   37. rcbot-ts-hand.patch         CHANGE 45: "drop" only for a gun that is really empty; with rcbot_kit_only another gun instead
+  38. rcbot-ts-gunners.patch      CHANGE 46: the tank, APC, truck and buggy gunners lead what moves and spare their own side; rcbot_st_gunners 1
+  39. rcbot-ts-designs.patch      CHANGE 47: a designed vehicle's grenade launcher, light cannon, missile and rockets are aimed with their own figures
+  40. rcbot-ts-sides.patch        CHANGE 48: every question about a side runs over the number of sides, 2 now, ready for 3 and 4
+  41. rcbot-ts-rocketfriends.patch CHANGE 49: a man on foot holds his rocket while a player or an AI soldier of his side is within the blast
+  42. rcbot-ts-rocketson.patch    CHANGE 50: rcbot_st_rockets is 1 by default
+  43. rcbot-ts-cover.patch        CHANGE 51: bots fire where an enemy went out of their sight, and use low cover
 
-Size   : 576000 bytes
-SHA256 : DCFE40ECD4D97505867CB6F79E13485CCCF1D7E11EF7A454B5DC46226EE4103F
-MD5    : f7e8f173eee48847b126963e91b8ef97
-Latest : 2026-12-22, the thirty-seven patches (CHANGE 45), MetaMod Release, Win32, toolset v143. test_bot_hand 834 checks, 0 failed.
+Size   : 599040 bytes
+SHA256 : 4197F1ADE23EB9BBAFB27B6D7B592B273947F05DF06F38B9101027E36ED1DC52
+MD5    : 3fc353cbbe50b7a34e91cfcfe6c267e8
+Latest : 2026-12-22, the forty-three patches (CHANGE 51), MetaMod Release, Win32, toolset v143. Rule test 604 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 592896 bytes, SHA256 E942B9F4DBC5B78CE23B7FF20FF66EC8A25AE4D6326683384B8CBFAF1ED62C9F,
+         MD5 4820ccb50aeed39c667968f7640e7367: 2026-12-22, the forty-two patches (CHANGE 50), MetaMod Release, Win32, toolset v143. Only a default changed.
+         This exact DLL had not run when it was committed.
+         Before it: 592896 bytes, SHA256 257872DD475B01F4BE78C02088CEA0B4888E389E311D4C69F2A1548A59736CFD,
+         MD5 75335a62e906d77cf556363e21ee06d7: 2026-12-22, the forty-one patches (CHANGE 49), MetaMod Release, Win32, toolset v143. No rule test covers this change.
+         This exact DLL had not run when it was committed.
+         Before it: 592384 bytes, SHA256 DF5F82D52EAFEE507D300508047A729AA1709604E4699B3D017BE0A634E1EDC0,
+         MD5 6f3c415c168c344827c2f64a210cc3fb: 2026-12-22, the forty patches (CHANGE 48), MetaMod Release, Win32, toolset v143. test_bot_objective: 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 589824 bytes, SHA256 DB7F436D49D85D194D6750F6A855D9CD145243FD89335732AB0E2BF39AB60200,
+         MD5 fff197fafdee73d4290fdf948cbc563f: 2026-12-22, the thirty-nine patches (CHANGE 47), MetaMod Release, Win32, toolset v143. test_bot_ground 36589 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 586240 bytes, SHA256 7133DBE9593534A4D43CED1031FF8715CB1155E25EE444ACD923F889C8DBBC7F,
+         MD5 816d9f390b6c5d10d89477179fe9b01e: 2026-12-22, the thirty-eight patches (CHANGE 46), MetaMod Release, Win32, toolset v143. test_bot_ground 19252 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 576000 bytes, SHA256 DCFE40ECD4D97505867CB6F79E13485CCCF1D7E11EF7A454B5DC46226EE4103F,
+         MD5 f7e8f173eee48847b126963e91b8ef97: 2026-12-22, the thirty-seven patches (CHANGE 45), MetaMod Release, Win32, toolset v143. test_bot_hand 834 checks, 0 failed.
          This exact DLL had not run when it was committed.
          Before it: 573440 bytes, SHA256 D48A9E2EAC22727CC8AD1579273CF157AD85E5733AD2A4845210D1E031CA2D4C,
          MD5 26eb850a604566fe5a7a4e4e90eeca2b: 2026-12-22, the thirty-six patches (CHANGE 44), MetaMod Release, Win32, toolset v143. test_bot_mapgate 110 checks, 0 failed.

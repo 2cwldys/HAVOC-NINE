@@ -298,6 +298,16 @@ static float StCvar(const char* name, float fallback)
 	return cv ? cv->value : fallback;
 }
 
+// How many sides fight, looked at once a second: 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2).
+static void SidesLook()
+{
+	static float s_next = 0;
+	if (gpGlobals->time < s_next && s_next <= gpGlobals->time + 1.5f)
+		return;
+	s_next = gpGlobals->time + 1.0f;
+	SidesSet((int)StCvar("st_sides_play", 2));
+}
+
 enum
 {
 	DEP_TRAVEL, // legs up: it drives
@@ -652,6 +662,8 @@ public:
 	void AirPilotDrive(float dt);
 	void AirPilotStatus();
 	void AirFlares();
+	bool AiMayDecoy(); // the charges are the AI's to use: st_ai_smoke, and no person at the wheel or a gun
+	void AiSmoke();
 	float AirHeight();
 	CBaseEntity* AirMan(int seat); // an AI soldier at a seat's own gun
 	bool SetAirMan(CBaseEntity* pEntity, int seat);
@@ -710,6 +722,8 @@ private:
 	void FitBox();
 	void CrushPrep(float dt);
 	void CrushDone();
+	void RunOverSentry(int ent, float speed);
+	void SentryHurt(float share); // what a sentry driven into costs its hull
 	bool FriendlyMan(CBaseEntity* p); // one of its own side whom mp_friendlyfire 0 spares
 	void Ram(CH9Vehicle* pOther, const Vector& normal);
 	void Aim(float dt);
@@ -754,6 +768,9 @@ private:
 	Decoys m_decoys = {0, 0, 0, -1, 0};
 	float m_flOver = 0; // how far the last hit went past what was left
 	float m_flSmokeUntil = -1, m_flNextDecoy = 0, m_flNextSmoke = 0;
+	AiHurt m_aiHurt = {0, -100};       // what it took lately, and toward where that came from: an AI driver's smoke
+	Vector m_vecHurtFrom = g_vecZero;
+	float m_flAiSmokeAt = 0;
 	float m_flLockUntil = -1, m_flLockShare = 0, m_flMissileUntil = -1;
 	float m_flTop = 400;
 	Turret m_tu;
@@ -940,16 +957,36 @@ bool H9Veh_Footprinted(const edict_t* e)
 
 // The engine's filter (ts_worldgun.cpp ShouldCollide) for what a trace touches: a vehicle's or the helicopter's step's own traces pass
 // through a footprinted building (the step meets its footprint, Others); everything else meets its box as ever.
+static int s_passed[8]; // the enemy sentries this step goes through (CH9VehWorld::PassSentry)
+static int s_nPassed = 0;
 bool H9Veh_StepPasses(edict_t* pentTouched, edict_t* pentOther)
 {
-	return s_pTracing && pentOther && pentOther == s_pTracing->edict() && H9Veh_Footprinted(pentTouched);
+	if (!s_pTracing || !pentOther || pentOther != s_pTracing->edict())
+		return false;
+	for (int i = 0; i < s_nPassed; i++)
+		if (pentTouched == INDEXENT(s_passed[i]))
+			return true;
+	return H9Veh_Footprinted(pentTouched);
 }
+
+// A standing sentry of Strategy's (st_sentry.sma: classname "turret", iuser1 its kind, 11) that `side`'s vehicles run over: the other side's,
+// while st_sentry_crush is 1 (the plugin registers it, so it is 0 in every other mode; mp.dll change 161).
+#define H9VEH_KIND_SENTRY 11
+static bool RunsOver(int side, const edict_t* e)
+{
+	return side > 0 && e && !e->free && e->v.iuser1 == H9VEH_KIND_SENTRY && e->v.solid != SOLID_NOT && e->v.takedamage != DAMAGE_NO && e->v.team > 0 &&
+		e->v.team != side && !strcmp(STRING(e->v.classname), "turret") && StCvar("st_sentry_crush", 0) != 0;
+}
+#define H9VEH_SENTRIES 64
+static int s_sentries[H9VEH_SENTRIES]; // every standing sentry's index, found with the set pieces below; asked again (RunsOver) at each use
+static int s_nSentries = 0;
 
 // The map's set pieces as hulls (h9_vehicle_move.h PropOther; mp.dll change 144): every st_prop of the table and every standing tank
 // trap (st_building of kind 8, not a wreck); and every solid building, frame and barricade with its footprint (BuildingOther, st_build's
 // pev vuser1; mp.dll change 148). Found four times a second over all the edicts (a building goes up or comes down in that time).
 #define H9VEH_STATICS 512
 static Other s_statics[H9VEH_STATICS];
+static int s_staticSide[H9VEH_STATICS]; // a Strategy building's team (0: nobody's), -1: the map's own set piece
 static int s_nStatics = 0;
 static float s_staticsAt = -1;
 static void ListStatics()
@@ -958,18 +995,80 @@ static void ListStatics()
 		return;
 	s_staticsAt = gpGlobals->time;
 	s_nStatics = 0;
+	s_nSentries = 0;
+	SidesLook();
 	for (int i = gpGlobals->maxClients + 1; i < gpGlobals->maxEntities && s_nStatics < H9VEH_STATICS; i++)
 	{
 		edict_t* e = INDEXENT(i);
 		if (!e || e->free || !e->pvPrivateData || (e->v.flags & FL_KILLME) || !e->v.model)
 			continue;
 		const char* cls = STRING(e->v.classname);
+		if (e->v.iuser1 == H9VEH_KIND_SENTRY && s_nSentries < H9VEH_SENTRIES && !strcmp(cls, "turret"))
+			s_sentries[s_nSentries++] = i;
 		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
+		s_staticSide[s_nStatics] = prop ? -1 : e->v.team;
 		if ((prop || trap) && PropOther(STRING(e->v.model), W(e->v.origin), e->v.angles, i, s_statics[s_nStatics]))
 			s_nStatics++;
 		else if (H9Veh_Footprinted(e) && BuildingOther(W(e->v.origin), e->v.angles, e->v.vuser1, i, s_statics[s_nStatics]))
 			s_nStatics++;
 	}
+}
+
+// The buildings on the drive net (h9_vehicle_ai.h PilotPlan): a pilot's way goes round those of its own side and nobody's from the start;
+// the other side's it finds by meeting them, as it cannot know them. Set again only when what stands has changed.
+struct MetBuilding { int ent; unsigned sides; V3 at; };
+static MetBuilding s_met[64]; // the other side's buildings an AI's vehicle ran into: its side knows them from then on
+static int s_nMet = 0;
+static void PilotMet(int ent, int side)
+{
+	for (int i = 0; i < s_nStatics; i++)
+	{
+		if (s_statics[i].ent != ent || !IsSide(side))
+			continue;
+		for (int k = 0; k < s_nMet; k++)
+			if (s_met[k].ent == ent && Dist2D(s_met[k].at, s_statics[i].origin) < 1.0f)
+			{
+				s_met[k].sides |= 1u << side;
+				return;
+			}
+		MetBuilding& m = s_met[s_nMet < 64 ? s_nMet++ : ent & 63];
+		m.ent = ent;
+		m.sides = 1u << side;
+		m.at = s_statics[i].origin;
+		return;
+	}
+}
+static unsigned MetBy(const Other& o)
+{
+	for (int k = 0; k < s_nMet; k++)
+		if (s_met[k].ent == o.ent && Dist2D(s_met[k].at, o.origin) < 1.0f)
+			return s_met[k].sides;
+	return 0;
+}
+static void BuildingsOnNet(const DriveNet& net)
+{
+	static unsigned s_sig = 0;
+	static const DriveNet* s_net = NULL;
+	ListStatics();
+	unsigned sig = (unsigned)net.Count() * 31u + 17u;
+	for (int i = 0; i < s_nStatics; i++)
+		if (s_staticSide[i] >= 0)
+			sig = sig * 16777619u ^ ((unsigned)s_statics[i].ent * 8191u + (unsigned)(int)s_statics[i].origin.x * 131u + (unsigned)(int)s_statics[i].origin.y * 7u + (unsigned)(int)s_statics[i].yaw + MetBy(s_statics[i]) * 524287u);
+	if (sig == s_sig && s_net == &net && (net.shut.size() == net.links.size()))
+		return;
+	s_sig = sig;
+	s_net = &net;
+	std::vector<DriveNet::Block> list;
+	for (int i = 0; i < s_nStatics; i++)
+	{
+		if (s_staticSide[i] < 0 || s_statics[i].height < 34.0f)
+			continue; // the map's own pieces are in its net already; a pad is driven over
+		DriveNet::Block b;
+		b.o = s_statics[i];
+		b.sides = IsSide(s_staticSide[i]) ? (1u << s_staticSide[i]) | MetBy(s_statics[i]) : ~0u;
+		list.push_back(b);
+	}
+	net.SetBlocks(list.empty() ? NULL : &list[0], (int)list.size(), PILOT_ROUND);
 }
 
 // The vehicles whose hulls may come within `reach` of `at`, but `self`'s, nearest first (h9_vehicle_move.h World::Others); then the
@@ -1028,9 +1127,34 @@ static int OthersOfVehicles(const CBaseEntity* self, const V3& at, float reach, 
 // men on foot of `self`'s side near it (players and msscript soldiers) as boxes 40 across.
 static int TrafficNear(CBaseEntity* self, const V3& at, float reach, Other* out, int max)
 {
-	int n = OthersNear(self, at, reach, out, max);
+	// the vehicles, then the nearest of what stands (in a base more stands within its reach than there is room for), four places left for men
+	int n = OthersOfVehicles(self, at, reach, out, max);
+	ListStatics();
+	float far = -1;
+	for (int last = -1; n < max - 4 && n < MAX_OTHERS;)
+	{
+		int best = -1;
+		float bd = 0;
+		for (int i = 0; i < s_nStatics; i++)
+		{
+			const Other& o = s_statics[i];
+			const float d = Dist2D(o.origin, at) - sqrtf(o.halfLength * o.halfLength + o.halfWidth * o.halfWidth);
+			if (d > reach || fabsf(o.origin.z - at.z) > 512.0f || (last >= 0 && (d < far || (d == far && i <= last))))
+				continue;
+			if (best < 0 || d < bd)
+			{
+				best = i;
+				bd = d;
+			}
+		}
+		if (best < 0)
+			break;
+		out[n++] = s_statics[best];
+		last = best;
+		far = bd;
+	}
 	const int side = self ? (int)self->pev->team : 0;
-	if (side != 1 && side != 2)
+	if (!IsSide(side))
 		return n;
 	CBaseEntity* e = NULL;
 	while (n < max && (e = UTIL_FindEntityInSphere(e, Vector(at.x, at.y, at.z), reach)) != NULL)
@@ -1129,13 +1253,15 @@ void CH9Vehicle::Spawn()
 		return;
 	}
 	m_bMounts = m_bMounts && MountWeapons(m_own, m_iType, m_iMounts);
+	pev->weapons = m_bMounts ? MountsPacked(m_iMounts) : 0; // for the bots' gunners
 	const Type& t = T();
 	SET_MODEL(edict(), m_iType == TYPE_SUPPLY && s_a.supplyStand ? TypeOf(TYPE_TRUCK).model : t.model);
 	pev->movetype = MOVETYPE_NONE; // it moves itself, in its think
 	pev->solid = SOLID_BBOX;
 	ListVehicle(this);
 	pev->takedamage = DAMAGE_YES;
-	pev->team = (m_iSide == 1 || m_iSide == 2) ? m_iSide : 0;
+	SidesLook();
+	pev->team = IsSide(m_iSide) ? m_iSide : 0;
 	pev->sequence = t.seqIdle >= 0 ? t.seqIdle : 0;
 	pev->frame = 0;
 	pev->framerate = 1;
@@ -2320,6 +2446,8 @@ bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, flo
 	}
 	m_flOver = damage - m_h.armour[facing] - m_h.hull;
 	const float hullTaken = ApplyHit(m_h, facing, damage);
+	AiHurtAdd(m_aiHurt, gpGlobals->time, damage / (m_h.hullMax > 0 ? m_h.hullMax : 1));
+	m_vecHurtFrom = from;
 	if (!m_bStalled && StCvar("st_veh_stall", 1) != 0)
 	{
 		const float engine = (m_flStallKey >= 0 ? m_flStallKey : 5) / 100.0f, damaged = StCvar("st_veh_stall_damaged", 15) / 100.0f;
@@ -2597,6 +2725,29 @@ struct CH9VehWorld : World
 		if (p && p != v)
 			p->Pressed(by, v->entindex());
 	}
+	// enemy sentries, run over (h9_vehicle_move.h SentryRun)
+	int Sentries(const V3& at, float reach, Other* out, int max) override
+	{
+		if (v->pev->team <= 0)
+			return 0;
+		ListStatics();
+		int n = 0;
+		for (int i = 0; i < s_nSentries && n < max; i++)
+		{
+			const edict_t* e = INDEXENT(s_sentries[i]);
+			if (!e || Dist2D(W(e->v.origin), at) > reach + 32 || fabsf(e->v.origin.z - at.z) > 256 || !RunsOver(v->pev->team, e))
+				continue;
+			SentryOther(W(e->v.origin), W(e->v.mins), W(e->v.maxs), s_sentries[i], out[n++]);
+		}
+		return n;
+	}
+	void PassSentry(const Other& o) override
+	{
+		if (s_nPassed < 8)
+			s_passed[s_nPassed++] = o.ent;
+	}
+	void PassedAll() override { s_nPassed = 0; }
+	void RunOver(const Other& o, float speed) override { v->RunOverSentry(o.ent, speed); }
 	// a man by a corner is swept aside, not a wall
 	bool Man(const Trace& tr, const Body& b) override
 	{
@@ -2633,6 +2784,8 @@ struct CH9VehWorld : World
 		{
 			v->m_flNextBreak = gpGlobals->time + 0.02f; // as often as the think stepped it, however short the driver's commands are
 			CBasePlayer* pDriver = v->Crew(DriverSeat(v->T()));
+			if (v->T().mass < SENTRY_MIDDLE && RunsOver(v->pev->team, pHit->edict()))
+				v->SentryHurt(SENTRY_LIGHT_HURT); // a buggy into an enemy sentry: both take it (asked before the hit: it may be the sentry's last)
 			pHit->TakeDamage(v->pev, pDriver ? pDriver->pev : v->pev, CrushDamage(b.mo.speed, v->T().mass), DMG_CRUSH);
 		}
 		if (v->IsWreck()) // the ram was its end
@@ -2819,6 +2972,33 @@ void CH9Vehicle::CrushDone()
 		}
 	}
 	m_nPushed = 0;
+}
+
+void CH9Vehicle::SentryHurt(float share)
+{
+	const float least = m_h.hullMax * 0.5f, left = m_h.hull - m_h.hullMax * share;
+	if (m_h.hull > least)
+		m_h.hull = left > least ? left : least;
+}
+
+// The hull has gone into an enemy sentry fast enough (h9_vehicle_move.h SentryRun): it is destroyed, by the driver's hand (st_sentry.sma's
+// fw_damage takes it down, the explosion and its notes with it); metal, sparks, and a light mark on a vehicle that is no tank.
+void CH9Vehicle::RunOverSentry(int ent, float speed)
+{
+	edict_t* e = INDEXENT(ent);
+	CBaseEntity* p = RunsOver(pev->team, e) && e->pvPrivateData ? CBaseEntity::Instance(e) : NULL;
+	if (!p)
+		return;
+	CBasePlayer* pDriver = Crew(DriverSeat(T()));
+	const Vector at = p->pev->origin + Vector(0, 0, 28);
+	p->TakeDamage(pev, pDriver ? pDriver->pev : pev, 100000.0f, DMG_CRUSH);
+	if (p->pev->solid != SOLID_NOT)
+		return; // something spared it
+	for (int i = 0; i < 3; i++)
+		UTIL_Sparks(at + Vector(RANDOM_FLOAT(-14, 14), RANDOM_FLOAT(-14, 14), RANDOM_FLOAT(-20, 16)));
+	Emit(edict(), CHAN_BODY, SND_HIT, 1.0f, ATTN_NORM, 72 + RANDOM_LONG(0, 12));
+	if (T().mass < CRUSH_HEAVY)
+		SentryHurt(SENTRY_MIDDLE_HURT);
 }
 
 void CH9Vehicle::Ram(CH9Vehicle* pOther, const Vector& normal)
@@ -3992,6 +4172,16 @@ static CH9Vehicle* VehicleOfPlayer(CBasePlayer* pPlayer)
 	if (!pPlayer || pPlayer->m_pTank == NULL)
 		return NULL;
 	return VehicleOf(pPlayer->m_pTank);
+}
+
+// Whether the vehicle `host` sits in may run this sentry over: its client is told by the entity's startpos (client.cpp AddToFullPack), so
+// that the driver's prediction goes through it as the server's step does (cl_dll/h9_vehicle_pred.cpp).
+bool H9Veh_RunsOver(const edict_t* host, const edict_t* e)
+{
+	if (!e || e->v.iuser1 != H9VEH_KIND_SENTRY || !host || !host->pvPrivateData || !(host->v.flags & FL_CLIENT))
+		return false;
+	CH9Vehicle* p = VehicleOfPlayer((CBasePlayer*)CBaseEntity::Instance(const_cast<edict_t*>(host)));
+	return p && !p->IsAir() && RunsOver(p->pev->team, e);
 }
 
 // A vehicle action of a seated player's (8.10.11): "deploy" (toggle; on, off), "target" (the artillery gunner's: next, aim, or a mark's

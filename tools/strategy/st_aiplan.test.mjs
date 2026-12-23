@@ -93,6 +93,17 @@ test("the jobs: posts first, then the attack, by phase and danger", () => {
   assert.deepEqual([[E, 0, true], [E, 0, false], [F, 0, false], [F, 3, false]].map(([p, f, fr]) => R.StAp_PostWant(Z, p, f, 0, fr)), [2, 1, 0, 1]);
   assert.ok(R.StAp_PostRank(S, 0, 1, false) > R.StAp_PostRank(G, 0, 0, true) && R.StAp_PostRank(G, 0, 0, false) > R.StAp_PostRank(Z, 0, 0, true));
   assert.deepEqual([0, 1, 2].map((n) => R.StAp_PlaceLost(n)), [false, false, true]);
+  const P = R.ST_AJ_PLANT;
+  assert.deepEqual([[0, 0], [0, 1], [6, 1], [20, 2]].map(([f, l]) => R.StAp_PostWant(P, F, f, l, false)), [1, 2, 4, 4], "a refinery far from home: one man, more once somebody came");
+  assert.ok(R.StAp_PostRank(G, 0, 0, false) > R.StAp_PostRank(P, 0, 0, false) && R.StAp_PostRank(P, 0, 0, false) > R.StAp_PostRank(Z, 0, 0, false));
+});
+
+test("where a guard stands: behind something low he can see over, a wall beside him, toward the enemy; never before a wall", () => {
+  const g = R.StAp_GuardSpot;
+  assert.equal(g(true, 2, 399, 0), -1);
+  assert.ok(g(true, 0, 1000, 0) > g(false, 2, 1000, 0), "sandbags before a corner");
+  assert.ok(g(false, 1, 1000, 0) > g(false, 0, 1000, 0) && g(false, 0, 1000, 0) > g(false, 0, 1000, 70));
+  assert.ok(g(false, 0, 400, 180) > 0, "bad, but a spot");
 });
 
 test("credits that lie about: more vehicles, then waves", () => {
@@ -212,6 +223,73 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("the artillery's fire plan: towers first, by the attack's target before others, never where its own are", () => {
+  const S = R.StAp_ShellWorth, [B, T, K, G] = [1, 2, 3, 4];
+  assert.ok(S(T, true, false, false, 0, false) > S(K, true, false, false, 0, false)); assert.ok(S(K, true, false, false, 0, false) > S(B, true, false, false, 0, false));
+  assert.ok(S(B, true, false, true, 0, false) > S(T, true, false, false, 0, false), "by the attack's target");
+  assert.ok(S(K, true, false, false, 0, true) > S(T, true, false, false, 0, false) - 1, "it does not lay anew for little");
+  assert.equal(S(T, true, true, true, 5, true), -1); assert.equal(S(T, false, false, true, 5, true), -1); assert.equal(S(G, true, false, true, 2, false), -1); assert.ok(S(G, true, false, false, 3, false) > 0);
+  assert.deepEqual([[2299, 0], [2300, 0], [9500, 1], [9501, 0], [5000, 2]].map(([d, n]) => !!R.StAp_ArtyStays(d, 2000, 10000, n)), [false, true, true, false, false]);
+});
+
+test("walls where attacks came: after them, with credits to spare, more after more attacks", () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map((n) => R.StAp_WallsWanted(n)), [0, 4, 6, 8, 8]);
+  const N = (...a) => !!R.StAp_WallNow(...a);
+  assert.ok(N(1, 0, 20, 0, 0, 700)); assert.ok(N(1, 3, 899, 0, 29, 700));
+  for (const a of [[1, 4, 20, 0, 0, 900], [1, 0, 14, 0, 0, 900], [1, 0, 900, 0, 0, 900], [1, 0, 20, 1, 0, 900], [1, 0, 20, 0, 30, 900], [1, 0, 20, 0, 0, 699], [0, 0, 20, 0, 0, 900]]) assert.ok(!N(...a), String(a));
+  assert.deepEqual([0, 1, 2, 3].map((i) => R.StAp_WallKind(i, true, true)), [8, 7, 8, 9]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => R.StAp_WallKind(i, false, false)), [6, 7, 6, 7], "no scrap wall before its research");
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => R.StAp_WallSide(i, 170) + 0), [0, 170, -170, 340, -340]);
+});
+
+test("the mutants on the way: a man alone waits for those behind, not for ever and never before the enemy", () => {
+  const W = (...a) => !!R.StAp_MarchWaits(...a);
+  assert.ok(W(20, 0, 2, 0, 0)); assert.ok(W(20, 1, 1, 0, 24));
+  for (const a of [[7, 0, 3, 0, 0], [20, 3, 3, 0, 0], [20, 0, 0, 0, 0], [20, 0, 1, 0, 0], [20, 0, 3, 1, 0], [20, 0, 3, 0, 25]]) assert.ok(!W(...a), String(a));
+  assert.ok(R.StAp_MarchFights(1000, 9, 0, 39)); assert.ok(!R.StAp_MarchFights(1000, 9, 0, 40)); assert.ok(!R.StAp_MarchFights(1100, 9, 0, 0)); assert.ok(!R.StAp_MarchFights(500, 4, 0, 0)); assert.ok(!R.StAp_MarchFights(500, 9, 1, 0));
+  assert.deepEqual([[5, 0], [6, 0], [6, 479], [6, 480], [6, -1]].map(([n, t]) => !!R.StAp_NestKnown(n, t)), [false, true, true, false, false]);
+});
+
+test("the second front: only with a base, credits and vehicles, and the attack keeps what it needs", () => {
+  const S = R.StAp_SecondFront;
+  assert.equal(S(24, 10, A, 4000, 6, 0), 9); assert.equal(S(40, 10, A, 4000, 6, 0), 12, "never the larger part");
+  for (const a of [[24, 10, E, 4000, 6, 0], [24, 10, A, 2999, 6, 0], [24, 10, A, 4000, 2, 0], [24, 10, A, 4000, 6, 40], [13, 10, A, 4000, 6, 0], [9, 3, A, 4000, 6, 0]]) assert.equal(S(...a), 0);
+  assert.deepEqual([2, 3, 6, 12].map((n) => R.StAp_SecondCars(n)), [0, 1, 2, 3]);
+  assert.ok(R.StAp_RaidWorth(2, 0, 10) > R.StAp_RaidWorth(1, 0, 10)); assert.equal(R.StAp_RaidWorth(0, 0, 10), 0); assert.equal(R.StAp_RaidWorth(2, 7, 10), 0, "too well guarded");
+});
+
+test("vehicles that stand with their crew: aside twice, then on foot; repairs only where a depot is; room at the factory", () => {
+  const J = R.StAp_VehJam;
+  assert.deepEqual([[false, 44, 0], [false, 45, 0], [true, 0, 0], [true, 5, 1], [true, 5, 2], [false, 60, 2]].map((a) => J(...a)), [0, 1, 1, 1, 2, 2]);
+  const M = (...a) => !!R.StAp_VehMends(...a);
+  assert.equal(M(true, 1, 0, -1), true); assert.equal(M(true, 0, 0, -1), false, "nothing mends it there");
+  assert.equal(M(true, 1, 220, -1), false, "it does not get to the pad"); assert.equal(M(true, 1, 0, 60), false); assert.equal(M(true, 1, 0, 120), true); assert.equal(M(false, 1, 0, -1), false);
+  assert.deepEqual([[true, true, 6], [true, false, 5], [false, true, 19], [false, true, 20], [false, false, 99]].map((a) => !!R.StAp_VehParks(...a)), [true, false, false, true, false]);
+});
+
+test("the final push: when it begins, when it stops, the waves", () => {
+  const P = (o = {}) => { const s = { m: 20, bar: 1, danger: 0, own: 30, foes: 25, ours: 4, theirs: 4, left: 12, ...o }; return !!R.StAp_Pushes(s.m, s.bar, s.danger, s.own, s.foes, s.ours, s.theirs, s.left); };
+  assert.equal(P(), false, "level at 20 minutes: not yet");
+  assert.equal(P({ ours: 6 }), true, "two zones ahead");
+  assert.equal(P({ ours: 6, m: 14 }), false);
+  assert.equal(P({ left: 4, ours: 1 }), true, "hardly anything stands");
+  assert.equal(P({ left: 3, m: 5 }), false, "nobody has much in the opening");
+  assert.equal(P({ m: 25 }), true);
+  assert.equal(P({ m: 41, ours: 2, theirs: 6, own: 20, foes: 25 }), true, "late, and behind in zones: somebody has to end it");
+  assert.equal(P({ m: 41, own: 15 }), false);
+  assert.equal(P({ m: 41, bar: 0 }), false); assert.equal(P({ m: 41, danger: 75 }), false); assert.equal(P({ m: 41, own: 5, foes: 2 }), false);
+  assert.equal(P({ m: 45, own: 27, foes: 27 }) && P({ m: 45, own: 27, foes: 27, ours: 4, theirs: 4 }), true, "both sides at once");
+  const E = R.StAp_PushEnds;
+  assert.deepEqual([[1, 0, 20, 30, 1], [1, 0, 20, 30, 3], [1, 0, 20, 30, 4], [0, 0, 40, 5, 0], [1, 85, 10, 30, 0], [1, 85, 30, 10, 0]].map((a) => !!E(...a)), [false, false, true, true, true, false], "one lost attack does not end it");
+  assert.deepEqual([[59, 10], [60, 10], [20, 45], [20, 44]].map((a) => !!R.StAp_PushReady(...a)), [false, true, true, false]);
+  assert.equal(R.StAp_PushNeed(30, 30), 21); assert.equal(R.StAp_PushNeed(12, 30), 12); assert.equal(R.StAp_PushNeed(12, 3), 3);
+  assert.equal(!!R.StAp_PushStays(10, 1, 20, 9), true, "it still does damage");
+  assert.equal(!!R.StAp_PushStays(60, 1, 5, 9), false); assert.equal(!!R.StAp_PushStays(60, 6, 5, 9), true); assert.equal(!!R.StAp_PushStays(150, 6, 0, 9), false, "stuck is stuck");
+  assert.equal(!!R.StAp_PushWave(5, 15, 0), true); assert.equal(!!R.StAp_PushWave(5, 15, -1), false); assert.equal(!!R.StAp_PushWave(2, 3, 900), false);
+  assert.ok(R.StAp_PushWorth(true, false, 0) > R.StAp_PushWorth(false, false, 0));
+  assert.ok(R.StAp_PushWorth(false, true, 500) > R.StAp_PushWorth(true, true, 9000), "what stands beside the last one before one far away");
+});
+
 test("an attack goes in together: the one far ahead waits, but never under fire, at the target or for long", () => {
   const C = R.StAp_CloseUp;
   assert.equal(C(8, 13, 0, 0), true);
@@ -241,4 +319,62 @@ test("aircraft the AI commander flies: who gets in, when they leave, when they m
   assert.equal(R.StAp_AirParks(true, 100, 25), true);
   assert.equal(R.StAp_AirParks(true, 94, 99), false, "it is being mended");
   assert.equal(R.StAp_AirParks(false, 100, 99), false);
+  assert.equal(R.StAp_AirHolds(-1), false, "nobody stands beside it");
+  assert.equal(R.StAp_AirHolds(0), true);
+  assert.equal(R.StAp_AirHolds(5), true);
+  assert.equal(R.StAp_AirHolds(6), false, "he only stands there");
+  assert.equal(R.StAp_AirLetsOut(1, 9), true);
+  assert.equal(R.StAp_AirLetsOut(1, 10), false);
+  assert.equal(R.StAp_AirLetsOut(0, 0), false, "nobody to wait for");
+});
+
+test("dead bots come back where they are needed", () => {
+  const F = R.ST_ASP_FRONT, H = R.ST_ASP_HELP, A = R.ST_ASP_ATTACK, B = R.ST_ASP_BUILD;
+  const all = (e, foes, att, fr) => [0, 1, 2, 3, 4, 5].map((n) => R.StAp_SpawnFor(n, e, foes, att, fr));
+  assert.deepEqual(all(false, 0, false, false), [F, F, F, F, F, F]);
+  assert.deepEqual(all(false, 0, true, true), [A, A, A, A, A, A]);
+  assert.deepEqual(all(false, 3, true, false), [A, H, H, A, H, H], "two of three save the place, the attack goes on");
+  assert.deepEqual(all(false, 6, true, false), [H, H, H, H, H, H], "a big attack: all of them");
+  assert.deepEqual(all(true, 0, true, true), [B, B, B, B, B, B]);
+  assert.deepEqual(all(true, 3, false, true), [F, H, H, F, H, H]);
+});
+
+test("a spawn point is worth more the nearer it is, less under enemy eyes, nothing when they stand at it or it has no supplies", () => {
+  const w = R.StAp_SpawnWorth;
+  assert.ok(w(1000, 0, -1) > w(4000, 0, -1) && w(1000, 1, -1) < w(1000, 0, -1));
+  assert.equal(w(0, 3, -1), -1);
+  assert.equal(w(0, 0, 0), -1);
+  assert.ok(w(3000, 0, 2) < w(9000, 0, 40) && w(3000, 0, 2) > 0, "its last supplies are kept while another will do");
+  assert.ok(w(90000, 2, 1) > 0);
+});
+
+test("a rescue wave: more enemies than its own people there, three who wait, a spawn point near enough", () => {
+  const r = (o = {}) => { const a = { waiting: 3, own: 2, foes: 3, spare: 0, dist: 3000, ...o }; return !!R.StAp_RescueWave(a.waiting, a.own, a.foes, a.spare, a.dist); };
+  assert.equal(r(), true);
+  for (const o of [{ waiting: 2 }, { own: 3 }, { foes: 2, own: 0 }, { spare: -1 }, { dist: 5001 }, { dist: -1 }]) assert.equal(r(o), false, JSON.stringify(o));
+});
+
+test("one of its people under fire: two enemies at least and more than friends; as many go as are too few, five at the most", () => {
+  assert.deepEqual([[1, 1], [2, 1], [2, 2], [6, 2], [0, 1]].map(([f, o]) => R.StAp_NeedsHelp(f, o)), [0, 1, 0, 4, 0]);
+  const M = R.ST_AJ_MATES;
+  assert.deepEqual([1, 3, 12].map((f) => R.StAp_PostWant(M, R.ST_PH_ARMY, f, 0, false)), [2, 4, 5]);
+  assert.ok(R.StAp_PostRank(R.ST_AJ_HELP, 0, 0, false) > R.StAp_PostRank(M, 10, 0, false), "a place that is being lost comes first");
+  assert.ok(R.StAp_PostRank(M, 1, 0, false) > R.StAp_PostRank(R.ST_AJ_ESCORT, 0, 1, false));
+});
+
+test("the scout: when one goes, when he turns back, how long until the next", () => {
+  const w = (u, d, s) => !!R.StAp_ScoutWanted(u, d, s), s = R.StAp_ScoutStep;
+  assert.deepEqual([w(12, 0, false), w(5, 0, false), w(12, 60, false), w(12, 0, true)], [true, false, false, false]);
+  assert.equal(s(20, 100, 0, 0, false), R.ST_SO_ON);
+  assert.equal(s(20, 1, 5, 80, false), R.ST_SO_SEEN, "seen is seen, whatever it cost");
+  assert.deepEqual([s(20, 100, 2, 0, false), s(20, 100, 1, 30, false), s(20, 100, 0, 22, true), s(20, 100, 1, 22, false)], [R.ST_SO_BACK, R.ST_SO_BACK, R.ST_SO_BACK, R.ST_SO_ON]);
+  assert.deepEqual([s(130, 200, 0, 0, true), s(130, 200, 0, 0, false), s(150, 200, 0, 0, false)], [R.ST_SO_LATE, R.ST_SO_ON, R.ST_SO_LATE]);
+  assert.ok(R.StAp_ScoutPause(R.ST_SO_SEEN) < R.StAp_ScoutPause(R.ST_SO_LATE) && R.StAp_ScoutPause(R.ST_SO_LATE) < R.StAp_ScoutPause(R.ST_SO_GONE));
+});
+
+test("those late for an attack follow it three together, or after 25 seconds", () => {
+  const g = (n, w) => !!R.StAp_LateGo(n, w), sm = R.StAp_SmokeResearch;
+  assert.deepEqual([sm(1, 1, 3, 4), sm(3, 0, 3, 4), sm(3, 1, 0, 4)], [50, 50, 50], "smoke for tanks that are there");
+  assert.ok(sm(3, 1, 2, 0) < 300 && sm(3, 1, 2, 5) > 300 && sm(3, 1, 2, 50) <= 420, "more after losses, never before the weapons it needs");
+  assert.deepEqual([g(0, 99), g(1, 0), g(2, 24), g(3, 0), g(1, 25)], [false, false, false, true, true]);
 });

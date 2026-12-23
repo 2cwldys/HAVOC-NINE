@@ -1,0 +1,9 @@
+// The team select window's pictures (gfx/vgui/h9_sides), for a server that does not say how its sides look: a side's tag, the model of its
+// soldiers (a folder of models/player) and its emblem (emblem_<name>.tga). A server that says it (H9StRadar LOOK) goes before this list.
+//
+// A soldier's picture is <model>.tga here, 332 x 360, 32 bit; a model with none is drawn from the model itself. An emblem is white on clear,
+// 256 x 256, 32 bit, and takes the side's colour. A server's own pictures go here too, by the names in its faction file (emblem, picture).
+MSR RepuHeavy           msr
+INS ins_proletarian_red ins
+HEL hel_assault         hel
+VRD vrd_assault         vrd

@@ -54,15 +54,49 @@ const float PILOT_STALL = 2.5f;     // seconds with no move of PILOT_MOVED while
 const float PILOT_MOVED = 48.0f;    // what counts as a move for the stall's clock
 const float PILOT_BACK = 1.4f;      // seconds it backs off for
 const int PILOT_BACKS = 4;          // back-offs with no headway before it asks for a new way
+const int PILOT_METS = 6;           // buildings met by surprise it asks a new way for, with no headway between
 const int PILOT_REPLANS = 2;        // new ways asked for with no headway before it is stuck
 const float PILOT_HEADWAY = 160.0f; // what counts as headway: the way left shorter by this
 const float PILOT_SPACING = 140.0f; // the gap it keeps behind a vehicle going its way, at a standstill (more with speed)
 const float PILOT_CLEAR = 48.0f;    // what it leaves between its side and another's when it swerves round it
 const float PILOT_YIELD = 260.0f;   // where it waits short of one it yields to
+const float PILOT_ROUND = 88.0f;     // how far off a building's walls its way keeps (half a tank, and some)
+const float PILOT_WAIT_FIXED = 1.0f; // and on a building or a wreck
 const float PILOT_WAIT = 7.0f;      // seconds it waits on a vehicle that does not move before it backs off and goes round
 
 inline float Dist2D(const V3& a, const V3& b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
 inline float Bearing(const V3& from, const V3& to) { return Mod360(atan2f(to.y - from.y, to.x - from.x) / RAD); }
+
+// Whether a straight line across the floor comes within `grow` of a hull's footprint (a and b are points of the net, or a vehicle's own).
+inline bool LineMeets(const Other& o, const V3& a, const V3& b, float grow)
+{
+	if ((a.z < b.z ? a.z : b.z) - 40.0f > o.origin.z + o.height || (a.z > b.z ? a.z : b.z) < o.origin.z - 64.0f)
+		return false; // it runs over it, or on the floor below
+	const float c = cosf(o.yaw * RAD), s = sinf(o.yaw * RAD);
+	const float ax = (a.x - o.origin.x) * c + (a.y - o.origin.y) * s, ay = -(a.x - o.origin.x) * s + (a.y - o.origin.y) * c;
+	const float dx = (b.x - a.x) * c + (b.y - a.y) * s, dy = -(b.x - a.x) * s + (b.y - a.y) * c;
+	const float h[2] = {o.halfLength + grow, o.halfWidth + grow}, p[2] = {ax, ay}, d[2] = {dx, dy};
+	float enter = 0, leave = 1;
+	for (int i = 0; i < 2; i++)
+	{
+		if (fabsf(d[i]) < 1e-6f)
+		{
+			if (fabsf(p[i]) > h[i])
+				return false;
+			continue;
+		}
+		float t0 = (-h[i] - p[i]) / d[i], t1 = (h[i] - p[i]) / d[i];
+		if (t0 > t1)
+		{
+			const float t = t0;
+			t0 = t1;
+			t1 = t;
+		}
+		enter = t0 > enter ? t0 : enter;
+		leave = t1 < leave ? t1 : leave;
+	}
+	return enter <= leave;
+}
 
 // ---- the net ---------------------------------------------------------------------------------------------------------------------------
 
@@ -76,6 +110,14 @@ struct DriveNet
 	std::vector<int> cellFirst, cellPts;
 	// points a pilot found it cannot drive through (a stall's place: a new crater, a wreck, a building), until a time
 	mutable std::vector<float> badUntil;
+	// the buildings that stand on the net now (SetBlocks): their footprints, and for each link the sides (a bit each) it is closed to
+	struct Block
+	{
+		Other o;
+		unsigned sides = ~0u;
+	};
+	mutable std::vector<Block> blocks;
+	mutable std::vector<unsigned char> shut;
 	// A*'s own, kept between searches
 	mutable std::vector<float> g;
 	mutable std::vector<int> came, mark, heap;
@@ -85,6 +127,8 @@ struct DriveNet
 	{
 		pts.clear();
 		badUntil.clear();
+		blocks.clear();
+		shut.clear();
 		first.clear();
 		links.clear();
 		cellFirst.clear();
@@ -188,14 +232,15 @@ struct DriveNet
 	}
 
 	// The point nearest a place across the floor (within `within`, and `up` above or below it), that has a link; -1 none.
-	int Nearest(const V3& at, float within, float up = 512.0f) const
+	// With a side (its bit) one no building stands before comes first; when there is none, the nearest.
+	int Nearest(const V3& at, float within, float up = 512.0f, unsigned side = 0, float grow = 0) const
 	{
 		if (pts.empty())
 			return -1;
 		const int reach = (int)(within / NET_CELL) + 1;
 		int cx = (int)((at.x - x0) / NET_CELL), cy = (int)((at.y - y0) / NET_CELL);
-		int best = -1;
-		float bestD = within;
+		int best = -1, open = -1;
+		float bestD = within, openD = within;
 		for (int y = cy - reach; y <= cy + reach; y++)
 			for (int x = cx - reach; x <= cx + reach; x++)
 			{
@@ -213,9 +258,14 @@ struct DriveNet
 						bestD = d;
 						best = i;
 					}
+					if (side && d < openD && d < 1200.0f && !Crossed(at, pts[i], side, grow))
+					{
+						openD = d;
+						open = i;
+					}
 				}
 			}
-		return best;
+		return open >= 0 ? open : best;
 	}
 
 	// The points within `radius` of a place are not driven through until `until` (a time of the caller's clock): a pilot stalled there.
@@ -227,11 +277,44 @@ struct DriveNet
 			if (Dist2D(pts[i], at) <= radius && fabsf(pts[i].z - at.z) < 256.0f)
 				badUntil[i] = until;
 	}
+	// The buildings a way goes round from its start, instead of finding each with its nose: every link whose line comes within `grow` of
+	// one's footprint is closed to that building's sides. The owner sets them again when one goes up or comes down.
+	void SetBlocks(const Block* list, int n, float grow) const
+	{
+		blocks.assign(list, list + n);
+		shut.assign(links.size(), 0);
+		for (const Block& b : blocks)
+		{
+			const float reach = sqrtf(b.o.halfLength * b.o.halfLength + b.o.halfWidth * b.o.halfWidth) + grow + 600.0f;
+			const int x1 = (int)((b.o.origin.x - reach - x0) / NET_CELL), x2 = (int)((b.o.origin.x + reach - x0) / NET_CELL);
+			const int y1 = (int)((b.o.origin.y - reach - y0) / NET_CELL), y2 = (int)((b.o.origin.y + reach - y0) / NET_CELL);
+			for (int y = y1 < 0 ? 0 : y1; y <= y2 && y < gh; y++)
+				for (int x = x1 < 0 ? 0 : x1; x <= x2 && x < gw; x++)
+					for (int c = y * gw + x, k = cellFirst[c]; k < cellFirst[c + 1]; k++)
+					{
+						const int i = cellPts[k];
+						for (int l = first[i]; l < first[i + 1]; l++)
+							if (LineMeets(b.o, pts[i], pts[links[l]], grow))
+								shut[l] |= (unsigned char)(b.sides & 0xff);
+					}
+		}
+	}
+	bool Shut(int link, unsigned side) const { return side && link < (int)shut.size() && (shut[link] & side); }
+	// Whether a straight line runs into one of the buildings; one it starts or ends beside counts by its bare walls, one it starts in not.
+	bool Crossed(const V3& a, const V3& b, unsigned side, float grow) const
+	{
+		if (!side)
+			return false;
+		for (const Block& k : blocks)
+			if ((k.sides & side) && LineMeets(k.o, a, b, LineMeets(k.o, a, a, grow) || LineMeets(k.o, b, b, grow) ? 0 : grow) && !LineMeets(k.o, a, a, 0))
+				return true;
+		return false;
+	}
 	bool Bad(int i, float now) const { return now >= 0 && i < (int)badUntil.size() && badUntil[i] > now; }
 
 	// The shortest way from point a to point b over the links (A*, the straight line its guess): the points into out, a first, b last.
 	// Points marked bad at `now` are not driven through (a and b themselves may be). Returns how many; 0 when b cannot be reached.
-	int Path(int a, int b, std::vector<int>& out, float now = -1) const
+	int Path(int a, int b, std::vector<int>& out, float now = -1, unsigned side = 0) const
 	{
 		out.clear();
 		const int np = (int)pts.size();
@@ -313,7 +396,7 @@ struct DriveNet
 			for (int k = first[i]; k < first[i + 1]; k++)
 			{
 				const int j = links[k];
-				if (mark[j] == CLOSED || (j != b && Bad(j, now)))
+				if (mark[j] == CLOSED || (j != b && Bad(j, now)) || (j != b && i != a && Shut(k, side)))
 					continue;
 				// a climb costs a little more than its run (a bank, a ramp): the way keeps to the level where it can
 				const float rise = fabsf(pts[j].z - pts[i].z);
@@ -337,21 +420,23 @@ struct DriveNet
 // A way from `from` to `goal` over the net: from where it stands to the net's nearest point, along the net, to the goal. The lattice's
 // straight runs are one stretch (a point is left out where the way goes on within 4 degrees of its line). Points into way[] (way[0] is
 // `from`); returns how many, 0 when the net has no way there. With no net (or both ends within `straight` of each other), the goal alone.
-inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way, int max, float straight = 0, float now = -1)
+inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way, int max, float straight = 0, float now = -1, unsigned side = 0,
+	float grow = 0)
 {
 	if (max < 2)
 		return 0;
 	way[0] = from;
-	if (net.Empty() || Dist2D(from, goal) <= straight)
+	if (net.Empty() || (Dist2D(from, goal) <= straight && !net.Crossed(from, goal, side, grow)))
 	{
 		way[1] = goal;
 		return 2;
 	}
-	const int a = net.Nearest(from, 2048.0f), b = net.Nearest(goal, 2048.0f);
+	const int a = net.Nearest(from, 2048.0f, 512.0f, side, grow), b = net.Nearest(goal, 2048.0f, 512.0f, side, grow);
 	if (a < 0 || b < 0)
 		return 0;
 	std::vector<int> path;
-	if (!net.Path(a, b, path, now))
+	// round the buildings; when they close every way, over the bare net (it meets them and looks for its own way there)
+	if (!net.Path(a, b, path, now, side) && !(side && net.Path(a, b, path, now)))
 		return 0;
 	// the net's points, the first passed by when it lies behind (from is already between it and the next), the last when the goal is
 	std::vector<V3> pts;
@@ -359,9 +444,10 @@ inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way,
 	for (size_t i = 0; i < path.size(); i++)
 	{
 		const V3& p = net.pts[path[i]];
-		if (i == 0 && path.size() > 1 && Dist2D(from, net.pts[path[1]]) < Dist2D(p, net.pts[path[1]]))
+		if (i == 0 && path.size() > 1 && Dist2D(from, net.pts[path[1]]) < Dist2D(p, net.pts[path[1]]) && !net.Crossed(from, net.pts[path[1]], side, grow))
 			continue;
-		if (i + 1 == path.size() && path.size() > 1 && Dist2D(goal, net.pts[path[i - 1]]) < Dist2D(p, net.pts[path[i - 1]]))
+		if (i + 1 == path.size() && path.size() > 1 && Dist2D(goal, net.pts[path[i - 1]]) < Dist2D(p, net.pts[path[i - 1]]) &&
+			!net.Crossed(net.pts[path[i - 1]], goal, side, grow))
 			continue;
 		pts.push_back(p);
 	}
@@ -445,6 +531,13 @@ struct Pilot
 	bool yieldTo = false;       // no room to pass it and it goes first: this one waits short of it, and backs off if it comes on
 	bool wedged = false;        // it stands in the way of the last stall: the stall's new way leaves the net as it is
 	bool friendAhead = false;   // the nearest is its own side's (never run into)
+	bool tight = false;         // something that never moves is near: it keeps close to its way, and cuts no corner
+	bool wayClear = true;       // nothing that never moves stands between it and the point it steers for
+	float lookShare = 1.0f;     // how much of the look ahead along its way it takes, so that this is so
+	float pivot = 0, pivotYaw = 0, easeUntil = -1; // turning on the spot against a wall that lets it no farther: a little on (or back) first
+	bool fixedAhead = false;    // the nearest never moves: a building, a set piece, a wreck
+	int mets = 0;               // how many such ways it asked for since its last headway
+	int fixedEnt = 0, metEnt = 0; // whose it is; the last one it ran into, and asked for a way round (its owner tells the net: PilotMet)
 	float behind = 1e9f;        // the nearest vehicle or friend behind its tail (backing stops short of it)
 	float waited = 0;           // seconds it has waited on traffic (a long wait turns into a stall's back-off)
 	float touching = 0;         // seconds it has stood against a vehicle it means to go round (then it backs off a little)
@@ -478,7 +571,11 @@ inline void PilotGo(Pilot& p, const V3* way, int n, const V3& goal, float arrive
 	p.kturn = false;
 	p.traffic = p.behind = 1e9f;
 	p.trafficSpeed = p.swerve = p.waited = 0;
-	p.oncoming = p.yieldTo = p.friendAhead = p.wedged = false;
+	p.oncoming = p.yieldTo = p.friendAhead = p.fixedAhead = p.wedged = p.tight = false;
+	p.wayClear = true;
+	p.lookShare = 1.0f;
+	p.pivot = 0;
+	p.easeUntil = -1;
 }
 
 // A new way from where it stands to the same goal (after a stall): its tries so far are kept.
@@ -486,7 +583,12 @@ inline void PilotReplanned(Pilot& p, const V3* way, int n)
 {
 	const int replans = p.replans, backs = p.backs;
 	const float best = p.best;
+	const float backing = p.fixedAhead && p.backUntil > p.clock ? p.backUntil - p.clock : 0; // it backs off to the end first
+	const int turn = p.backTurn;
 	PilotGo(p, way, n, p.goal, p.arrive, p.share);
+	if (backing > 0)
+		p.backUntil = backing;
+	p.backTurn = turn;
 	p.replans = replans;
 	p.backs = backs > 0 ? backs - 1 : 0;
 	p.best = best;
@@ -510,6 +612,25 @@ inline float Along(const V3& a, const V3& b, const V3& at)
 }
 
 // The way's stretch it is on brought up to date, the way left and the point `look` ahead along it.
+// The point `need` units on along its way from `on`, the place on it where it is.
+inline V3 WayPoint(const Pilot& p, const V3& on, float need)
+{
+	int i = p.at;
+	V3 from = on;
+	for (;;)
+	{
+		const float l = Dist2D(from, p.way[i]);
+		if (need <= l || i == p.n - 1)
+		{
+			const float s = l > 1e-3f ? Clamp(need / l, 0, 1) : 1.0f;
+			return Add(from, Mul(Sub(p.way[i], from), s));
+		}
+		need -= l;
+		from = p.way[i];
+		i++;
+	}
+}
+
 inline void PilotFollow(Pilot& p, const V3& at, float reach, float look)
 {
 	while (p.at < p.n - 1)
@@ -530,23 +651,7 @@ inline void PilotFollow(Pilot& p, const V3& at, float reach, float look)
 	for (int i = p.at; i + 1 < p.n; i++)
 		left += Dist2D(p.way[i], p.way[i + 1]);
 	p.left = left + Dist2D(at, on) * 0.5f;
-	// the carrot
-	int i = p.at;
-	V3 from = on;
-	float need = look;
-	for (;;)
-	{
-		const float l = Dist2D(from, p.way[i]);
-		if (need <= l || i == p.n - 1)
-		{
-			const float s = l > 1e-3f ? Clamp(need / l, 0, 1) : 1.0f;
-			p.carrot = Add(from, Mul(Sub(p.way[i], from), s));
-			break;
-		}
-		need -= l;
-		from = p.way[i];
-		i++;
-	}
+	p.carrot = WayPoint(p, on, look);
 }
 
 // The sharpest bend of the way within `ahead` units, and how far off it is.
@@ -649,6 +754,39 @@ inline void InFrame(const Other& o, const V3& at, float yaw, float& xlo, float& 
 	}
 }
 
+// The part of a hull past `from` along `yaw` (ahead) or behind -`from` (its tail): as InFrame, false when none of it is there. A wall along
+// its side, or at its tail, is not in its path.
+inline bool InFramePast(const Other& o, const V3& at, float yaw, float from, bool ahead, float& xlo, float& xhi, float& ylo, float& yhi)
+{
+	const float c = cosf(yaw * RAD), sn = sinf(yaw * RAD), oc = cosf(o.yaw * RAD), os = sinf(o.yaw * RAD), sign = ahead ? 1.0f : -1.0f;
+	float px[4], py[4];
+	for (int k = 0; k < 4; k++)
+	{
+		const float lx = (k == 1 || k == 2) ? o.halfLength : -o.halfLength, ly = k >= 2 ? o.halfWidth : -o.halfWidth;
+		const float dx = o.origin.x + lx * oc - ly * os - at.x, dy = o.origin.y + lx * os + ly * oc - at.y;
+		px[k] = dx * c + dy * sn;
+		py[k] = -dx * sn + dy * c;
+	}
+	xlo = ylo = 1e9f;
+	xhi = yhi = -1e9f;
+	auto take = [&](float x, float y) {
+		xlo = x < xlo ? x : xlo;
+		xhi = x > xhi ? x : xhi;
+		ylo = y < ylo ? y : ylo;
+		yhi = y > yhi ? y : yhi;
+	};
+	for (int k = 0; k < 4; k++)
+	{
+		const int j = (k + 1) & 3;
+		const float a = px[k] * sign - from, b = px[j] * sign - from;
+		if (a >= 0)
+			take(px[k], py[k]);
+		if ((a >= 0) != (b >= 0))
+			take(sign * from, py[k] + (py[j] - py[k]) * (a / (a - b)));
+	}
+	return xlo <= xhi;
+}
+
 // The traffic (at each look; a list from Sense::Vehicles, no trace but the two lines that ask whether there is room to pass): the
 // nearest vehicle, wreck or man of its own side in its path ahead (its width and PILOT_CLEAR each side, from its tail to `look`
 // past the nose), and whether to follow it, swerve round it (the offset across that clears it, to the right of one coming at it), or
@@ -658,10 +796,62 @@ inline void PilotTraffic(Pilot& p, const Type& t, const Body& b, Sense& s, float
 	p.traffic = p.behind = 1e9f;
 	p.trafficSpeed = 0;
 	p.swerve = 0;
-	p.oncoming = p.yieldTo = p.friendAhead = false;
+	p.oncoming = p.yieldTo = p.friendAhead = p.fixedAhead = false;
 	Other near[MAX_OTHERS];
 	const float hl = t.length * 0.5f, hw = t.width * 0.5f;
 	const int n = s.Vehicles(b.origin, look + t.length + 300.0f, near, MAX_OTHERS);
+	// what never moves near it: the point it steers for no farther along its way than it can go to in a straight line
+	p.tight = false;
+	p.wayClear = true;
+	p.lookShare = 1.0f;
+	const Other* fixed[MAX_OTHERS];
+	int nFixed = 0;
+	for (int i = 0; i < n && i < MAX_OTHERS; i++)
+		if (near[i].wreck && !Climbable(t, b, near[i]) && LineMeets(near[i], b.origin, b.origin, look + hl) &&
+			!LineMeets(near[i], p.goal, p.goal, hw + 40.0f)) // what it was sent to is no obstacle: it drives up to it
+			fixed[nFixed++] = &near[i];
+	if (nFixed > 0 && p.n >= 2)
+	{
+		const V3 &wa = p.way[p.at - 1], &wb = p.way[p.at];
+		const V3 on = Add(wa, Mul(Sub(wb, wa), Clamp(Along(wa, wb, b.origin), 0, 1)));
+		// does its way itself run into one (nobody told the net)? Then it swerves round it, as round a parked vehicle
+		bool through = false;
+		V3 from = on;
+		float rest = look + hl;
+		for (int k = p.at; k < p.n && rest > 0 && !through; k++)
+		{
+			const float l = Dist2D(from, p.way[k]);
+			const V3 to = l > rest ? Add(from, Mul(Sub(p.way[k], from), rest / l)) : p.way[k];
+			for (int i = 0; i < nFixed && !through; i++)
+				if ((through = LineMeets(*fixed[i], from, to, hw)) && fixed[i]->ent > 0 && fixed[i]->ent != p.metEnt && p.mets < PILOT_METS)
+				{
+					// a building nobody told it of, right before it: a way round it at once
+					p.metEnt = fixed[i]->ent;
+					p.mets++;
+					p.wedged = false;
+					p.wantPlan = true;
+					p.stallAt = fixed[i]->origin;
+				}
+			rest -= l;
+			from = to;
+		}
+		p.wayClear = !through;
+		const float shares[4] = {1.0f, 0.6f, 0.35f, 0.2f};
+		for (int k = 0; k < 4 && !through; k++)
+		{
+			const V3 to = WayPoint(p, on, look * shares[k]);
+			p.wayClear = true;
+			for (int i = 0; i < nFixed && p.wayClear; i++)
+			{
+				p.tight = p.tight || LineMeets(*fixed[i], b.origin, b.origin, hl + 80.0f);
+				const float grow = LineMeets(*fixed[i], b.origin, b.origin, hw + 12.0f) ? hw * 0.5f : hw + 12.0f; // already beside it
+				p.wayClear = !LineMeets(*fixed[i], b.origin, to, grow);
+			}
+			p.lookShare = shares[k];
+			if (p.wayClear)
+				break;
+		}
+	}
 	int best = -1;
 	float bestLo = 0, bestHi = 0;
 	for (int i = 0; i < n && i < MAX_OTHERS; i++)
@@ -674,8 +864,18 @@ inline void PilotTraffic(Pilot& p, const Type& t, const Body& b, Sense& s, float
 		if (fabsf(o.origin.z - b.origin.z) > Max(t.height, o.height) + 48.0f)
 			continue; // on a bridge over it, in a ford under it
 		float xlo, xhi, ylo, yhi;
-		InFrame(o, b.origin, b.yaw, xlo, xhi, ylo, yhi);
-		if (yhi < -(hw + PILOT_CLEAR) || ylo > hw + PILOT_CLEAR)
+		if (o.wreck)
+		{
+			// what never moves: the part of it before the nose, and the part behind the tail, each for itself
+			if (InFramePast(o, b.origin, b.yaw, hl * 0.8f, false, xlo, xhi, ylo, yhi) && yhi > -hw && ylo < hw && -xhi - hl < p.behind && -xhi - hl <= look * 0.5f)
+				p.behind = Max(0, -xhi - hl);
+			if (!InFramePast(o, b.origin, b.yaw, hl * 0.8f, true, xlo, xhi, ylo, yhi))
+				continue;
+		}
+		else
+			InFrame(o, b.origin, b.yaw, xlo, xhi, ylo, yhi);
+		const float clear = o.wreck && p.wayClear ? 6.0f : PILOT_CLEAR; // along a wall it may go close, when its way does
+		if (yhi < -(hw + clear) || ylo > hw + clear)
 			continue; // beside its path
 		if (xhi > -hl && xlo - hl <= look && Max(0, xlo - hl) < p.traffic)
 		{
@@ -694,6 +894,10 @@ inline void PilotTraffic(Pilot& p, const Type& t, const Body& b, Sense& s, float
 	p.trafficSpeed = o.speed * along;
 	p.oncoming = !o.man && along < -0.5f && (o.speed > CRAWL || o.piloted);
 	p.friendAhead = p.side != 0 && o.side == p.side;
+	p.fixedAhead = o.wreck;
+	p.fixedEnt = o.wreck ? o.ent : 0;
+	if (p.fixedAhead && p.wayClear)
+		return; // only its nose points at it: it turns to its way first
 	// going its way about as fast as this one would: it follows (no swerve)
 	if (!o.man && p.trafficSpeed > Max(CRAWL * 2.0f, fabsf(b.mo.speed) * 0.5f))
 		return;
@@ -734,6 +938,8 @@ inline bool PilotDetour(Pilot& p, const Type& t, const Body& b, Sense& s, int si
 		return false;
 	const float bearing = Bearing(b.origin, p.carrot);
 	const float turns[3] = {45.0f, 75.0f, 105.0f};
+	Other near[MAX_OTHERS];
+	const int nNear = s.Vehicles(b.origin, PILOT_DETOUR + t.length, near, MAX_OTHERS);
 	const float mid = t.height * 0.5f;
 	for (int k = 0; k < 6; k++)
 	{
@@ -751,6 +957,9 @@ inline bool PilotDetour(Pilot& p, const Type& t, const Body& b, Sense& s, int si
 		}
 		if (ok)
 			ok = s.Free(Add(b.origin, Make(0, 0, mid)), Add(spot, Make(0, 0, mid))) >= 1.0f;
+		for (int i = 0; i < nNear && ok; i++) // nor through a building, a wreck or a vehicle that stands there
+			if (!near[i].man && !Climbable(t, b, near[i]) && !LineMeets(near[i], b.origin, b.origin, t.width * 0.5f))
+				ok = !LineMeets(near[i], b.origin, spot, t.width * 0.5f + 16.0f);
 		if (!ok)
 			continue;
 		for (int i = p.n; i > p.at; i--)
@@ -778,7 +987,7 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	const float speed = b.mo.speed, aspeed = fabsf(speed);
 	const bool wheeled = t.drive == DRIVE_WHEELED;
 	const float look = Clamp(aspeed + 150.0f, 220.0f, 800.0f);
-	PilotFollow(p, at, Max(t.length * 0.75f, Clamp(p.arrive * 0.5f, 64.0f, 256.0f)), look);
+	PilotFollow(p, at, p.tight ? t.length * 0.3f : Max(t.length * 0.75f, Clamp(p.arrive * 0.5f, 64.0f, 256.0f)), look * p.lookShare);
 	// there
 	// (or as near as it gets behind its own side's standing there before it: a column sent to one place parks behind its head; an
 	// enemy's or a wreck in the way is no arrival, seen live: two of a column stopped short behind the other side's parked vehicles)
@@ -851,6 +1060,7 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 		p.backs = 0;
 		p.replans = 0;
 		p.detours = 0;
+		p.mets = 0;
 	}
 	int push = 0, turn = 0;
 	bool brake = false;
@@ -892,31 +1102,44 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	// the stall's clock: no move of PILOT_MOVED for PILOT_STALL while it should go (a pivot in place is time enough within it)
 	const bool shouldGo = p.left > p.arrive;
 	// held by traffic it waits (no stall), up to PILOT_WAIT: then it is a stall, by a vehicle
-	p.waited = held && aspeed < CRAWL * 2.0f ? p.waited + dt : 0;
-	if (!shouldGo || Dist2D(at, p.stallFrom) > PILOT_MOVED || (held && p.waited < PILOT_WAIT))
+	// (what never moves is not waited for)
+	// (a look that sees no traffic for a moment, as it turns on the spot, does not begin the wait anew: it stood so for minutes)
+	p.waited = aspeed >= CRAWL * 2.0f || Dist2D(at, p.stallFrom) > PILOT_MOVED ? 0 : (held ? p.waited + dt : p.waited);
+	const float patience = p.fixedAhead ? PILOT_WAIT_FIXED : PILOT_WAIT;
+	if (!shouldGo || Dist2D(at, p.stallFrom) > PILOT_MOVED || (held && p.waited < patience))
 	{
 		p.stall = 0;
 		p.stallFrom = at;
 	}
 	else
 		p.stall += dt;
-	if (held && p.waited >= PILOT_WAIT)
+	if (held && p.waited >= patience)
 		p.stall = PILOT_STALL;
 	if (p.stall >= PILOT_STALL)
 	{
 		p.stall = 0;
 		p.stallFrom = at;
 		p.waited = 0;
-		p.wedged = p.traffic < t.length; // a vehicle in the way: the new way leaves the net's points as they are
+		p.wedged = p.traffic < t.length && !p.fixedAhead; // a vehicle in the way: the new way leaves the net's points as they are
 		p.avoidSide = -p.avoidSide; // the other way round next time
 		p.kturn = false;
 		// near enough, with trouble in the way of the last of it: there
-		if (p.at == p.n - 1 && p.left < p.arrive * 2.5f && p.trouble < 1e8f)
+		if (p.at == p.n - 1 && p.left < p.arrive * 2.5f && (p.trouble < 1e8f || (p.fixedAhead && p.traffic < t.length)))
 		{
 			PilotStop(p, PILOT_ARRIVED);
 			return p.buttons = BTN_JUMP;
 		}
-		if (++p.backs > PILOT_BACKS)
+		if (p.fixedAhead && p.fixedEnt > 0 && p.fixedEnt != p.metEnt && p.mets < PILOT_METS)
+		{
+			p.mets++;
+			// a building nobody told it of: a way round it at once
+			p.metEnt = p.fixedEnt;
+			p.replans = 0;
+			p.wantPlan = true;
+			const float c = cosf(b.yaw * RAD), sn = sinf(b.yaw * RAD);
+			p.stallAt = Add(at, Make(c * t.length, sn * t.length, 0));
+		}
+		else if (++p.backs > PILOT_BACKS)
 		{
 			p.backs = 0;
 			if (++p.replans > PILOT_REPLANS)
@@ -929,7 +1152,7 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 			p.stallAt = Add(at, Make(c * t.length, sn * t.length, 0));
 		}
 		// trouble ahead and no way round it in the way: a side point round it
-		if (s && p.trouble < 1e8f)
+		if (s && !p.wantPlan && (p.trouble < 1e8f || (p.fixedAhead && p.traffic < t.length)))
 			PilotDetour(p, t, b, *s, p.avoidSide != 0 ? p.avoidSide : (err >= 0 ? 1 : -1));
 		p.backUntil = p.clock + PILOT_BACK;
 		p.backTurn = (err >= 0 ? -1 : 1) * (p.backs % 2 == 0 ? -1 : 1); // the other way round each second time
@@ -973,11 +1196,28 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 	else
 	{
 		// tracked: pivots in place when it faces far off, else turns as it goes
-		if (aerr > 40.0f)
+		if (aerr > 40.0f || (aerr > 6.0f && p.fixedAhead && p.wayClear && p.traffic < t.length * 0.4f))
 		{
 			turn = err > 0 ? 1 : -1;
 			if (aspeed > 80.0f)
 				brake = true;
+			// its tail or its nose stands against a wall: out of there first, the way that is free
+			if (fabsf(AngleDiff(b.yaw, p.pivotYaw)) > 2.0f || aspeed > CRAWL * 3.0f)
+			{
+				p.pivotYaw = b.yaw;
+				p.pivot = 0;
+			}
+			else if ((p.pivot += dt) > 0.5f)
+			{
+				p.pivot = 0;
+				p.easeUntil = p.clock + 0.9f;
+			}
+			if (p.easeUntil > p.clock)
+			{
+				turn = 0;
+				brake = false;
+				push = p.traffic > 40.0f && p.trouble > 80.0f ? 1 : -1;
+			}
 		}
 		else
 		{
@@ -988,7 +1228,7 @@ inline int PilotStep(Pilot& p, const Type& t, float top, const Body& b, Sense* s
 				brake = true;
 		}
 	}
-	if (want < CRAWL && aspeed < CRAWL * 2.0f && !p.kturn && !(t.drive == DRIVE_TRACKED && aerr > 40.0f))
+	if (want < CRAWL && aspeed < CRAWL * 2.0f && !p.kturn && !(t.drive == DRIVE_TRACKED && turn != 0 && push == 0))
 		brake = true;
 	if (brake)
 		push = 0;

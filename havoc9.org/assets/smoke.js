@@ -129,6 +129,7 @@ gl_FragColor=vec4(c+(hash(gl_FragCoord.xy+fract(t))-.5)/255.,1.);}`));
   document.addEventListener("visibilitychange", go);
   addEventListener("pageshow", e => { if (e.persisted) turn(read("localStorage", "h9smoke") !== "off", false); });
   addEventListener("pagehide", () => keep("sessionStorage", "h9smoke-t", t.toFixed(2)));
+  addEventListener("h9:shelve", () => keep("sessionStorage", "h9smoke-t", t.toFixed(2))); // music.js shows the next page over this one
   addEventListener("storage", e => { if (e.key === "h9smoke") turn(e.newValue !== "off", false); });
   addEventListener("resize", () => { size(); go(); });
   document.body.append(canvas); size();

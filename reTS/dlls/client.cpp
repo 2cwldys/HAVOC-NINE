@@ -1514,6 +1514,10 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	extern bool H9Veh_Footprinted(const edict_t* e);
 	if (H9Veh_Footprinted(ent))
 		memcpy(state->startpos, ent->v.vuser1, 3 * sizeof(float));
+	// and an enemy sentry this client's vehicle runs over is marked in it (h9_vehicle_move.h SENTRY_MARK; mp.dll change 161)
+	extern bool H9Veh_RunsOver(const edict_t* host, const edict_t* e);
+	if (H9Veh_RunsOver(host, ent))
+		state->startpos[0] = state->startpos[1] = state->startpos[2] = -1.0f;
 
 	state->impacttime = ent->v.impacttime;
 	state->starttime = ent->v.starttime;

@@ -274,7 +274,11 @@ public:
 			Car(s_cars[i], cmdr, m.side, self, n, now, dt);
 		gEngfuncs.pEventAPI->EV_PopPMStates();
 		if (n > 0)
-			h9plate::Painter(H9CmdUi_Frame()).Draw(s_item, n);
+		{
+			h9plate::Painter p(H9CmdUi_Frame());
+			p.floats = false; // HideIcon: none floats, so none is moved beside a plate
+			p.Draw(s_item, n);
+		}
 		for (int i = 0; i < n; i++)
 			if (!s_item[i].car && s_item[i].id <= MAX_PLAYERS_HUD)
 			{
@@ -309,6 +313,9 @@ bool H9StPlates_HideIcon(cl_entity_t* ent, const char* modelname)
 {
 	if (modelname == nullptr || 0 != strcmp(modelname, H9PLATE_SPRITE))
 		return false;
+	// With the plates on, the side's own people have none floating, with a plate or without. The other side's are sudden death's markers: they stay.
+	if (H9StPlates_On() && (int)ent->curstate.frame / h9plate::CLASS_FRAMES + 1 == H9Strategy_Model().side)
+		return true;
 	const float now = gEngfuncs.GetClientTime();
 	const Said* his = nullptr;
 	float best = 96.0f; // he runs on between two frames, no farther

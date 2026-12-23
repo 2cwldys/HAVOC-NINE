@@ -1061,7 +1061,7 @@ struct Painter
 		int n = 0, ours = 0, theirs = 0;
 		for (int i = 1; i <= h9st::MAX_ZONES; i++)
 			if (m.zones[i].have)
-				n++, ours += m.side && m.zones[i].owner == m.side, theirs += m.side && m.zones[i].owner == 3 - m.side;
+				n++, ours += m.side && m.zones[i].owner == m.side, theirs += m.side && m.zones[i].owner && m.zones[i].owner != m.side;
 		snprintf(t, sizeof(t), "%d held  -  %d enemy", ours, theirs);
 		kit.Caption(x, y + ui.S(75), "ZONES", r, m.side ? t : nullptr);
 		if (n)

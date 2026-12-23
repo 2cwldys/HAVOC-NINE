@@ -35,6 +35,7 @@
 #include "cl_entity.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_ScorePanel.h"
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 #include "vgui_helpers.h"
 #include "vgui_loadtga.h"
 #include "parsemsg.h" // H9 LINK ICONS: the H9Link message
@@ -210,10 +211,11 @@ int H9Board_SideOf(int slot)
 	if (slot < 1 || slot > MAX_PLAYERS_HUD)
 		return 0;
 	const extra_player_info_t& p = g_PlayerExtraInfo[slot];
-	for (int s = 1; s <= 2 && p.teamname[0]; s++)
+	const int sides = H9Strategy_Model().sides > 2 ? H9Strategy_Model().sides : 2;
+	for (int s = 1; s <= sides && p.teamname[0]; s++)
 		if ((gViewPort && !stricmp(p.teamname, gViewPort->GetTeamName(s))) || !stricmp(p.teamname, H9Strategy_Model().sideName[s]))
 			return s;
-	return p.teamnumber == 1 || p.teamnumber == 2 ? p.teamnumber : 0;
+	return p.teamnumber >= 1 && p.teamnumber <= sides ? p.teamnumber : 0;
 }
 
 // ---- H9 LEVELS ----------------------------------------------------------------------------------
@@ -1755,6 +1757,7 @@ void ScorePanel::FillRow(int r)
 			tr = iTeamColors[team->teamnumber % iNumberOfTeamColors][0];
 			tg = iTeamColors[team->teamnumber % iNumberOfTeamColors][1];
 			tb = iTeamColors[team->teamnumber % iNumberOfTeamColors][2];
+			H9Strategy_TeamColour(team->teamnumber, tr, tg, tb); // Strategy: the server's, where it gave one
 		}
 
 		// the block's players, for the free-for-all count and the assist total
@@ -1862,6 +1865,7 @@ void ScorePanel::FillRow(int r)
 	int fr = iTeamColors[teamColor][0];
 	int fg = iTeamColors[teamColor][1];
 	int fb = iTeamColors[teamColor][2];
+	H9Strategy_TeamColour(extra->teamnumber, fr, fg, fb);
 
 	extern int g_iTSPlayerAward[];
 	extern bool TS_PlayerSpectating(int idx);
@@ -1882,6 +1886,7 @@ void ScorePanel::FillRow(int r)
 		br = iTeamColors[teamColor][0];
 		bg = iTeamColors[teamColor][1];
 		bb = iTeamColors[teamColor][2];
+		H9Strategy_TeamColour(extra->teamnumber, br, bg, bb);
 		ba = 196;
 		fr = fg = fb = 255;
 	}

@@ -201,11 +201,48 @@ test("a mine goes where vehicles drove, once they are through, not into a base, 
 });
 
 test("a sentry goes to a place the enemy is often seen near and that has none", () => {
-  assert.equal(D.St_SentryWorth(D.ST_LAY_SEEN_LEAST - 1, 500, 0, 0), -1);
-  assert.equal(D.St_SentryWorth(9, 500, 1, 0), -1);
-  assert.equal(D.St_SentryWorth(9, 500, 0, 1), -1);
-  assert.equal(D.St_SentryWorth(9, D.ST_LAY_FAR + 1, 0, 0), -1);
-  assert.ok(D.St_SentryWorth(12, 500, 0, 0) > D.St_SentryWorth(3, 500, 0, 0));
+  const w = (o = {}) => { const a = { kind: D.ST_LK_BASE, seen: 9, dist: 500, guns: 0, foes: 0, idle: true, based: true, ...o };
+    return D.St_SentryWorth(a.kind, a.seen, a.dist, a.guns, a.foes, a.idle, a.based); };
+  assert.equal(w({ seen: D.ST_LAY_SEEN_LEAST - 1 }), -1);
+  assert.equal(w({ guns: 1 }), -1);
+  assert.equal(w({ foes: 1 }), -1);
+  assert.equal(w({ dist: D.ST_LAY_FAR + 1 }), -1);
+  assert.ok(w({ seen: 12 }) > w({ seen: 3 }));
+  // before anybody has come: a held zone, then a bridge, then one for the base
+  const zone = w({ kind: D.ST_LK_ZONE, seen: 0 }), bridge = w({ kind: D.ST_LK_BRIDGE, seen: 0 }), base = w({ seen: 0, based: false });
+  assert.ok(zone > bridge && bridge > base && base > 0);
+  // the enemy seen anywhere beats all of those, however far
+  assert.ok(w({ kind: D.ST_LK_BRIDGE, seen: 3, dist: D.ST_LAY_FAR_BRIDGE }) >= D.ST_PACK_BETTER && D.ST_PACK_BETTER > zone);
+  // nothing in reach is worth less than nothing; with an order he goes no farther than for a building
+  assert.ok(w({ kind: D.ST_LK_ZONE, seen: 0, dist: D.ST_LAY_FAR_ZONE }) > 0 && w({ kind: D.ST_LK_BRIDGE, seen: 0, dist: D.ST_LAY_FAR_BRIDGE }) > 0);
+  assert.equal(w({ kind: D.ST_LK_ZONE, dist: D.ST_LAY_FAR + 1, idle: false }), -1);
+  assert.equal(w({ kind: D.ST_LK_BRIDGE, dist: D.ST_LAY_FAR + 1, idle: false }), -1);
+});
+
+test("a sentry's way has time enough, and an end", () => {
+  assert.equal(D.St_LaySecs(0), D.ST_LAY_SECS);
+  assert.equal(D.St_LaySecs(99999), D.ST_LAY_SECS_MOST);
+  assert.ok(D.St_LaySecs(D.ST_LAY_FAR_BRIDGE) * 100 > D.ST_LAY_FAR_BRIDGE);
+});
+
+test("a sentry is packed up when its zone is lost or the enemy comes elsewhere, never under fire or when it is too damaged", () => {
+  const p = (o = {}) => { const a = { secs: 300, seen: 0, foes: 0, left: 100, lost: false, need: true, better: D.ST_PACK_BETTER, ...o };
+    return D.St_SentryPacks(a.secs, a.seen, a.foes, a.left, a.lost, a.need, a.better); };
+  assert.ok(p());
+  assert.ok(p({ lost: true, need: false, better: -1, seen: 4 }));
+  assert.ok(!p({ seen: 1 }));
+  assert.ok(!p({ need: false }));
+  assert.ok(!p({ better: 600 }));
+  for (const lost of [false, true]) {
+    assert.ok(!p({ lost, foes: 1 }));
+    assert.ok(!p({ lost, left: D.ST_PACK_LEFT - 1 }));
+    assert.ok(!p({ lost, secs: D.ST_PACK_AFTER - 1 }));
+  }
+});
+
+test("a doorway is no place for a sentry, a corner or a wide passage is", () => {
+  assert.ok(D.St_LayTight(48, 48) && D.St_LayTight(20, 120));
+  assert.ok(!D.St_LayTight(20, 140) && !D.St_LayTight(110, 110) && !D.St_LayTight(140, 140));
 });
 
 test("the plugin reads the tracks' bits the game library publishes", () => {
@@ -213,4 +250,112 @@ test("the plugin reads the tracks' bits the game library publishes", () => {
   assert.match(veh, /pev->vuser2\.y = .*\(m_iTracks & 3\) \* 64\)/);
   assert.match(sma, /#define DU_TRACKS\s+\(64 \| 128\)/);
   assert.match(sma, /track = \(floatround\(v\[1\]\) & DU_TRACKS\) != 0/);
+});
+
+const F = D.ST_RG_FULL, L = D.ST_RG_LOW, E = D.ST_RG_EMPTY;
+
+test("rounds: one gun with enough is enough, all empty is empty, blades alone need none", () => {
+  assert.equal(D.St_GunLow(0, 120), E);
+  assert.equal(D.St_GunLow(24, 120), L);
+  assert.equal(D.St_GunLow(25, 120), F);
+  assert.equal(D.St_RoundsLeft(2, 0, 1, true), F, "the pistol is full");
+  assert.equal(D.St_RoundsLeft(2, 1, 1, true), L);
+  assert.equal(D.St_RoundsLeft(2, 2, 0, true), L);
+  assert.equal(D.St_RoundsLeft(2, 0, 2, true), E);
+  assert.equal(D.St_RoundsLeft(0, 0, 0, true), E, "he lost his guns");
+  assert.equal(D.St_RoundsLeft(0, 0, 0, false), F, "he never had one");
+});
+
+test("not everybody at once: a sixth of the bots, at least one, at most six, never a whole side of two or more", () => {
+  assert.deepEqual([1, 5, 6, 12, 20, 36, 64].map((n) => D.St_RearmMost(n)), [1, 1, 1, 2, 3, 6, 6]);
+  for (let n = 2; n <= 128; n++) assert.ok(D.St_RearmMost(n) < n);
+});
+
+const arm = (rounds, o = {}) => { const a = { busy: false, person: false, seated: false, fights: false, foes: 0, order: 0, away: 0, mates: 1, ...o };
+  return D.St_RearmTake(rounds, a.busy, a.person, a.seated, a.fights, a.foes, a.order, a.away, a.mates); };
+
+test("who goes for rounds: a player's order, a vehicle and another duty always win", () => {
+  assert.equal(arm(F), D.ST_DT_LOADED);
+  for (const r of [L, E]) {
+    assert.equal(arm(r), D.ST_DT_OK);
+    assert.equal(arm(r, { person: true }), D.ST_DT_PERSON);
+    assert.equal(arm(r, { busy: true }), D.ST_DT_BUSY);
+    assert.equal(arm(r, { seated: true }), D.ST_DT_VEHICLE);
+    assert.equal(arm(r, { order: order("BOARD") }), D.ST_DT_VEHICLE);
+  }
+});
+
+test("nearly empty he stays in a fight, an attack and on a lonely guard; with nothing left he goes", () => {
+  const cases = [{ fights: true }, { foes: 1 }, { order: order("ATTACK"), away: 500 }, { order: order("HOLD"), mates: 0 }];
+  for (const c of cases) {
+    assert.notEqual(arm(L, c), D.ST_DT_OK, JSON.stringify(c));
+    assert.equal(arm(E, c), D.ST_DT_OK, JSON.stringify(c));
+  }
+});
+
+test("the nearest Armory within reach, none the enemy stands round", () => {
+  assert.equal(D.St_RearmWorth(D.ST_REARM_FAR + 1, 0), -1);
+  assert.equal(D.St_RearmWorth(100, D.ST_REARM_FOES), -1);
+  assert.ok(D.St_RearmWorth(100, 0) < D.St_RearmWorth(900, 0));
+});
+
+test("the way for rounds ends: he has them, the Armory is gone, the enemy is there, his time is over", () => {
+  const e = (o = {}) => { const a = { there: true, full: false, foes: 0, at: false, secs: 1, ...o }; return D.St_RearmEnd(a.there, a.full, a.foes, a.at, a.secs); };
+  assert.equal(e(), D.ST_DE_GOES_ON);
+  assert.equal(e({ full: true, there: false }), D.ST_DE_DONE);
+  assert.equal(e({ there: false }), D.ST_DE_GONE);
+  assert.equal(e({ foes: D.ST_REARM_FOES }), D.ST_DE_DANGER);
+  assert.equal(e({ secs: D.ST_REARM_SECS }), D.ST_DE_TIME);
+  assert.equal(e({ at: true, secs: D.ST_REARM_WAIT }), D.ST_DE_TIME);
+  assert.equal(e({ at: true, secs: D.ST_REARM_WAIT - 1 }), D.ST_DE_GOES_ON);
+});
+
+const satWorth = (o = {}) => { const a = { dist: 500, dz: 0, foes: 0, towers: 0, sent: 0, vehicle: true, crewed: true, frame: false, idle: true, ...o };
+  return D.St_SatchelWorth(a.dist, a.dz, a.foes, a.towers, a.sent, a.vehicle, a.crewed, a.frame, a.idle); };
+
+test("what a satchel is carried to: near, not guarded, not under a tower, nobody else on his way", () => {
+  assert.ok(satWorth() >= 0);
+  for (const o of [{ foes: D.ST_SAT_FOES }, { towers: 1 }, { sent: 1 }, { dz: D.ST_DUTY_HIGH + 1 }, { dz: -D.ST_DUTY_HIGH - 1 }, { dist: D.ST_SAT_FAR_IDLE + 1 }])
+    assert.equal(satWorth(o), -1, JSON.stringify(o));
+  assert.equal(satWorth({ dist: D.ST_SAT_FAR + 1, idle: false }), -1, "an order keeps him nearer");
+  assert.ok(satWorth({ dist: D.ST_SAT_FAR + 1 }) >= 0);
+  assert.ok(satWorth() < satWorth({ crewed: false }), "a crewed vehicle before an empty one");
+  assert.ok(satWorth({ crewed: false }) < satWorth({ vehicle: false, crewed: false }), "a vehicle before a building");
+  assert.ok(satWorth({ vehicle: false }) < satWorth({ vehicle: false, frame: true }), "a building before a frame");
+  assert.ok(satWorth() < satWorth({ foes: 1 }));
+});
+
+test("the way with a satchel ends: it is gone, he has none, danger, his time is over", () => {
+  const e = (o = {}) => { const a = { there: true, carried: 1, left: 100, foes: 0, at: false, secs: 1, ...o }; return D.St_SatchelOut(a.there, a.carried, a.left, a.foes, a.at, a.secs); };
+  assert.equal(e(), D.ST_DE_GOES_ON);
+  assert.equal(e({ there: false }), D.ST_DE_GONE);
+  assert.equal(e({ carried: 0 }), D.ST_DE_EMPTY);
+  assert.equal(e({ left: D.ST_SAT_HURT - 1 }), D.ST_DE_DANGER);
+  assert.equal(e({ foes: D.ST_SAT_FOES }), D.ST_DE_DANGER);
+  assert.equal(e({ secs: D.ST_SAT_SECS }), D.ST_DE_TIME);
+  assert.equal(e({ at: true, secs: D.ST_SAT_WAIT }), D.ST_DE_TIME, "his own people do not leave: he gives it up");
+});
+
+test("he sets it off from a safe distance with nobody of his side near it, else the fuse does; he keeps away until it is gone", () => {
+  assert.ok(D.St_SatchelFires(D.ST_SAT_SAFE, 0, 2));
+  assert.ok(!D.St_SatchelFires(D.ST_SAT_SAFE - 1, 0, 9));
+  assert.ok(!D.St_SatchelFires(D.ST_SAT_SAFE, 1, 9));
+  assert.ok(!D.St_SatchelFires(D.ST_SAT_SAFE, 0, 1));
+  assert.equal(D.St_SatchelBack(true, 0), D.ST_DE_DONE);
+  assert.equal(D.St_SatchelBack(false, D.ST_SAT_RUN - 1), D.ST_DE_GOES_ON);
+  assert.equal(D.St_SatchelBack(false, D.ST_SAT_RUN), D.ST_DE_TIME);
+});
+
+test("the numbers fit st_antiveh's own: the blast, the fuse, the reach", () => {
+  const sma = fs.readFileSync(path.join(ROOT, "src", "st_antiveh.sma"), "latin1");
+  assert.ok(D.ST_SAT_SAFE >= 2 * Number(/#define AV_BLAST\s+([\d.]+)/.exec(sma)[1]));
+  assert.ok(D.ST_SAT_RUN > Number(/"st_satchel_fuse",\s*"(\d+)"/.exec(sma)[1]));
+  assert.match(sma, /register_native\("st_av_satchels"/);
+  assert.match(sma, /CreateMultiForward\("st_satchel_placed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL\)/);
+});
+
+test("he waits at the Armory longer than it takes to serve him again", () => {
+  const sma = fs.readFileSync(path.join(ROOT, "src", "st_loadout.sma"), "latin1");
+  assert.ok(D.ST_REARM_WAIT > Number(/"st_loadout_resupply",\s+"(\d+)"/.exec(sma)[1]));
+  assert.match(sma, /CreateMultiForward\("st_rearmed"/);
 });

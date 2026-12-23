@@ -82,6 +82,7 @@
 #include <h9_vgui>
 #include <h9_clientid>
 #include <h9_uinfo>
+#include <st_side>
 
 #define PLUGIN  "TS Strategy Loadout"
 #define VERSION "0.1"
@@ -139,8 +140,8 @@ new g_vault = INVALID_HANDLE;
 new g_fw_research = -1, g_fw_played = -1, g_fw_rearmed = -1;
 new g_own[KIT_SLOTS][2];       // the weapons a player owns, a bit each, as the game told his client (WStatus)
 
-new g_research[3];             // each side's finished research (bit 1 << item)
-new g_front[3];                // each side's spawn point nearest the front (a core handle; 0 none), every second
+new g_research[ST_SIDES + 1];             // each side's finished research (bit 1 << item)
+new g_front[ST_SIDES + 1];                // each side's spawn point nearest the front (a core handle; 0 none), every second
 
 // Per player.
 new g_want[KIT_SLOTS][ST_KIT_CLASSES + 1][ST_SLOT_COUNT + 1];   // the option he chose for each class and slot (0 the default)
@@ -161,7 +162,7 @@ new g_cc_was = -1;                        // tsm_classchange as it was before th
 
 /* ---- natives and the filter ---------------------------------------------------------------------------- */
 
-new bool:g_have_supply = true;
+new bool:g_have_supply = true, bool:g_have_aispawn = true;
 
 /// Respawns are paid with supplies (st_supply is on): a refusal is for want of them, not of credits.
 bool:supply_on(h)
@@ -208,6 +209,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_supply_", 10))
 	{
 		g_have_supply = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_ai_spawn"))
+	{
+		g_have_aispawn = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_medpack_", 11))
@@ -417,7 +423,7 @@ public st_phase_changed(old, now)
 	if (now == ST_PHASE_VOTE)
 	{
 		// a new match: research and the class time start again
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			g_research[side] = 0;
 		}
@@ -484,7 +490,7 @@ class_limit(cls)
 	if (cls == tsm_class_of_perk(TSM_PERK_OFFICER) && lim == 0)
 	{
 		new most = 0;
-		for (new side = 1; side <= 2; side++)
+		for (new side = 1; side <= ST_SIDES; side++)
 		{
 			most = max(most, side_count(side));
 		}
@@ -635,11 +641,11 @@ save_kit(id)
 player_side(id)
 {
 	new side = st_side(id);
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		side = tsm_side_of(id);
 	}
-	return (side == 1 || side == 2) ? side : 0;
+	return (St_IsSide(side)) ? side : 0;
 }
 
 /// The class he plays: tsm_class_of (1 and up), 0 none.
@@ -790,8 +796,8 @@ tool_weapons(id, wpn[], clips[], most)
 }
 
 /*
- * The tools after ts_matchmode's arm (task_armour), each one the engine's weapon list does not show him carrying (TS's own weapons sit
- * in its one arsenal, so after a spawn that is all three), and then the weapon he held back in his hands, as TS leaves the last one
+ * The tools after ts_matchmode's arm (task_armour), each one he does not own yet (the game's messages say which, owns(); after a
+ * spawn that is all three), and then the weapon he held back in his hands, as TS leaves the last one
  * given selected ("weapon_<id>" is the game's own select).
  */
 give_tools(id)
@@ -802,19 +808,13 @@ give_tools(id)
 	{
 		return;
 	}
-	new wl[32], wn;
-	get_user_weapons(id, wl, wn);
 	new clip, ammo, mode, extra;
 	new held = ts_getuserwpn(id, clip, ammo, mode, extra);
 	new gave = 0;
 	for (new i = 0; i < n; i++)
 	{
-		new bool:have = false;
-		for (new k = 0; k < wn && !have; k++)
-		{
-			have = (wl[k] == wpn[i]);
-		}
-		if (!have)
+		// what he owns as the game told his client: the game's weapon list holds only TS's one gun item
+		if (!owns(id, wpn[i]) && wpn[i] != held)
 		{
 			ts_setuserslots(id, 999);
 			if (ts_giveweapon(id, wpn[i], clips[i], 0))
@@ -1427,12 +1427,12 @@ public task_tick()
 	}
 	claim();
 	new phase = st_phase();
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		g_front[side] = front_spawn(side);
 	}
 
-	new Float:arm[3][KIT_ARMORIES * 3], narm[3];
+	new Float:arm[ST_SIDES + 1][KIT_ARMORIES * 3], narm[ST_SIDES + 1];
 	if (g_have_bld)
 	{
 		find_armories(arm, narm);
@@ -1503,7 +1503,7 @@ find_armories(Float:arm[3][KIT_ARMORIES * 3], narm[3])
 		{
 			break;
 		}
-		if (!alive || !ready || kind != ST_BLD_ARMORY || side < 1 || side > 2 || narm[side] >= KIT_ARMORIES || !pev_valid(ent))
+		if (!alive || !ready || kind != ST_BLD_ARMORY || !St_IsSide(side) || narm[side] >= KIT_ARMORIES || !pev_valid(ent))
 		{
 			continue;
 		}
@@ -1689,6 +1689,14 @@ keep_spawn(id, side)
 			{
 				g_last_pick[id] = 0;
 			}
+		}
+	}
+	else if (is_user_bot(id) && g_have_aispawn)
+	{
+		new wanted = st_ai_spawn(id);   // its AI commander's: where he is needed. A person's pick is never touched
+		if (wanted && spawn_usable(wanted, side))
+		{
+			want = wanted;
 		}
 	}
 	if (want != st_spawn_choice(id))
@@ -2352,7 +2360,7 @@ public cmd_research(id, level, cid)
 	read_argv(3, c, charsmax(c));
 	new side = str_to_num(a);
 	new bool:done = !c[0] || str_to_num(c) != 0;
-	if (side < 1 || side > 2)
+	if (!St_IsSide(side))
 	{
 		console_print(id, "[ST KIT] Usage: amx_st_research <1|2> <item 1-%d|all> [1|0]", ST_RES_COUNT);
 		return PLUGIN_HANDLED;
@@ -2421,7 +2429,7 @@ public cmd_kit(id, level, cid)
 
 bool:research_set(side, item, bool:done)
 {
-	if (side < 1 || side > 2 || item < 1 || item > KIT_RES_MAX)
+	if (!St_IsSide(side) || item < 1 || item > KIT_RES_MAX)
 	{
 		return false;
 	}
@@ -2482,7 +2490,7 @@ public st_match_won(winner, reasons)
 public nat_research_done(plugin, params)
 {
 	new side = get_param(1);
-	if (side < 1 || side > 2 || !active())
+	if (!St_IsSide(side) || !active())
 	{
 		return 0;
 	}
@@ -2492,7 +2500,7 @@ public nat_research_done(plugin, params)
 public nat_research_mask(plugin, params)
 {
 	new side = get_param(1);
-	return (side >= 1 && side <= 2 && active()) ? g_research[side] : 0;
+	return (St_IsSide(side) && active()) ? g_research[side] : 0;
 }
 
 public nat_research_set(plugin, params)

@@ -93,8 +93,8 @@ static void TestParse()
 	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // level 3
 	k = Msg(K_INFO, 16, 0, "x", "", "");
 	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // unknown flag
-	k = Msg(K_INFO, 0, 3, "x", "", "");
-	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // side 3
+	k = Msg(K_INFO, 0, 5, "x", "", "");
+	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // side 5
 	k = Msg(K_INFO, 0, 0, "", "detail", "");
 	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // no title
 	k = Msg(K_INFO, LEVEL_ALERT | F_GOOD | F_PERSONAL, 2, "ok", "", "");
@@ -450,6 +450,10 @@ static void TestSides()
 	const unsigned char bad[] = {OP_SIDES, 129, 0, 3, 4, 1, 1};
 	CHECK(!ParseSides(bad, sizeof(bad), s) && s.commander[2] == 5); // a slot no game has: the last one stays
 	CHECK(!ParseSides(b, sizeof(b) - 1, s));
+	const unsigned char four[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1}; // the two more sides' own, after the rest
+	CHECK(ParseSides(four, sizeof(four), s) && s.commander[1] == 7 && s.commander[3] == SIDE_AI && s.commander[4] == 9 && s.zones[3] == 2 && s.zones[4] == 1);
+	CHECK(!ParseSides(four, sizeof(four) - 1, s) && s.commander[4] == 9);
+	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0);
 }
 
 static void TestStatusAndLive()
@@ -506,7 +510,7 @@ static void TestStatusAndLive()
 	CHECK(!ParseStatus(b.data(), (int)b.size() - 1, keep)); // cut short
 	CHECK(keep.pool == 123456);                                // and the panel keeps what it had
 	std::vector<unsigned char> bad = b;
-	bad[1] = 3; // side 3
+	bad[1] = 5; // side 5
 	CHECK(!ParseStatus(bad.data(), (int)bad.size(), keep));
 	bad = b;
 	bad[7] = 9; // 9 + 3 zones of 9

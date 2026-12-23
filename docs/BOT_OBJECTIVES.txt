@@ -114,6 +114,15 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
                 ST_PHASE_PLAY. (iuser1 stays the zone's handle.) rcbot_mm.dll (CHANGE 30) clears a defended zone only for a
                 side whose bit is set, the nearest first; where no ring has any bit set, the nearest, as CHANGE 29 did.
 
+      2.5.1 More than two sides (rcbot_mm.dll CHANGE 48 reads this; ts_strategy makes and writes it, 2 in this build). Only while the cvar st_sides_play is 3 or 4
+      (missing or lower: two sides, all as above). The plugin has to make the cvar in plugin_precache: mp.dll reads it too, and a vehicle
+      of side 3 or 4 that the map places would else belong to nobody:
+      team, iuser3   1 to 4
+      iuser4, vuser2 x   the same bits, side n is bit n - 1: 1, 2, 4, 8. So are a building's iuser4 (2.6)
+      vuser1    x, y, z: capturers of sides 1, 2 and 3 inside
+      vuser2    z: capturers of side 4 inside; y: the side whose hold fuser2 is, 0 nobody's
+      fuser2    then 0 to 1, how far that side holds the zone (not -1 to +1)
+
       rcbot_mm.dll (CHANGE 29) reads tsm_pres_mode "strategy" as Assault's rings: TAKE, RETAKE and HOLD as section 3 says
       for Assault, no TAKE of a ring whose iuser4 lacks the bot's side, and a neutral ring with fuser4 above 0 "cleared
       first" by a group (section 3, Strategy). The counts grow with the side (64 to 128 players). Before CHANGE 29 the

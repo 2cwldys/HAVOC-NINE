@@ -46,6 +46,11 @@ struct Map : World
 {
 	std::vector<Wall> walls;
 	std::vector<Other> others; // other vehicles and wrecks, met hull against hull (the map's traces leave them out, as the server's do)
+	// enemy sentries (mp.dll change 161): 32 x 32 x 52; `dead` a bit each; the client's kind only hears of an end from the server
+	std::vector<V3> sentries;
+	unsigned dead = 0, passed = 0;
+	int ran = 0;
+	bool client = false;
 	int lines = 0, boxes = 0, struck = 0, bumped = 0, landed = 0, cleared = 0, pushes = 0;
 	V3 pushed = {0, 0, 0}; // what it pressed the others along, all told
 	int struckEnt = 0;     // whose the last thing struck was
@@ -112,13 +117,17 @@ struct Map : World
 	{
 		tr = Trace();
 		tr.end = to;
-		for (size_t i = 0; i < walls.size(); i++)
+		for (size_t i = 0; i < walls.size() + sentries.size(); i++)
 		{
 			float f = 1;
 			V3 n = Make(0, 0, 0);
 			bool inside = false;
 			const V3 g = Make(grow, grow, grow);
-			if (!Slab(from, to, Sub(walls[i].lo, g), Add(walls[i].hi, g), f, n, inside))
+			const int s = (int)i - (int)walls.size();
+			if (s >= 0 && ((dead | passed) >> s & 1))
+				continue;
+			const Wall w = s >= 0 ? Wall{Add(sentries[s], Make(-16, -16, 0)), Add(sentries[s], Make(16, 16, 52))} : walls[i];
+			if (!Slab(from, to, Sub(w.lo, g), Add(w.hi, g), f, n, inside))
 				continue;
 			if (inside)
 			{
@@ -174,6 +183,24 @@ struct Map : World
 				out[n++] = o;
 		return n;
 	}
+	int Sentries(const V3& at, float reach, Other* out, int max) override
+	{
+		int n = 0;
+		for (size_t i = 0; i < sentries.size() && n < max; i++)
+			if (!(dead >> i & 1) && Len(Sub(sentries[i], at)) <= reach + 32)
+				SentryOther(sentries[i], Make(-16, -16, 0), Make(16, 16, 52), (int)i, out[n++]);
+		return n;
+	}
+	void PassSentry(const Other& o) override { passed |= 1u << o.ent; }
+	void PassedAll() override { passed = 0; }
+	void RunOver(const Other& o, float speed) override
+	{
+		if (client)
+			return;
+		dead |= 1u << o.ent;
+		ran++;
+	}
+	bool SentryStays() override { return !client; }
 	void Push(const Other& o, const V3& by) override
 	{
 		pushes++;
@@ -971,6 +998,7 @@ struct Link
 	{
 		int frame;
 		Wire w;
+		unsigned dead; // the sentries gone, as the same packet has it
 	};
 	std::vector<Sent> toServer;
 	std::vector<Word> toClient;
@@ -985,9 +1013,10 @@ struct Link
 	{
 		Place(t, serverMap, server, at, yaw);
 		serverMap.body = &server;
+		clientMap.client = true;
 		Say();
 	}
-	void Say() { toClient.push_back({frame + down, Pack(serverTag, server, top, deployed)}); }
+	void Say() { toClient.push_back({frame + down, Pack(serverTag, server, top, deployed), serverMap.dead}); }
 	// he has just sat down: a moment with no key, in which the server's first word arrives
 	void Seated()
 	{
@@ -1026,6 +1055,7 @@ struct Link
 			bool wdep;
 			Unpack(toClient.front().w, b, wtop, wdep);
 			pred.Server(toClient.front().w.tag, b, wtop, wdep);
+			clientMap.dead = toClient.front().dead;
 			pred.Reconcile(t, clientMap);
 			toClient.erase(toClient.begin());
 		}
@@ -1090,6 +1120,65 @@ static void TestPrediction()
 			Expect(l.worstStep < 0.05f, what);
 		}
 	}
+}
+
+// Enemy sentries in the way (mp.dll change 161, client.dll item 341): who goes through one, what it costs, and that the driver's client
+// goes through it at once and is never corrected, though it hears of the sentry's end a wait later.
+static void TestSentries()
+{
+	const struct { int type; float speed; bool through; } rows[] = {
+		{TYPE_TANK, 110, true}, {TYPE_TANK, 90, false}, {TYPE_TANK, 400, true}, {TYPE_TRUCK, 220, true}, {TYPE_TRUCK, 180, false},
+		{TYPE_APC, 400, true}, {TYPE_APC, 150, false}, {TYPE_BUGGY, 600, false}, {TYPE_BUGGY, 150, false},
+	};
+	for (const auto& r : rows)
+		for (float across = -60; across <= 60; across += 20)
+		{
+			const Type& t = TypeOf(r.type);
+			Map m;
+			const float front = t.length / 2;
+			m.sentries.push_back(Make(front + 60, across, 0));
+			Body b;
+			Place(t, m, b, Make(0, 0, 0), 0);
+			b.mo.speed = r.speed;
+			if (fabsf(across) > t.width / 2 + 10)
+				continue;
+			float least = r.speed;
+			for (int i = 0; i < 200 && b.origin.x < 60 + front + t.length; i++)
+			{
+				b.mo.speed = b.mo.speed > 0 && m.ran == 0 ? r.speed : b.mo.speed; // held until it meets it
+				DriveStep(t, m, b, InputOf(BTN_FORWARD, true, false), WireTop(TypeTop(t)), 0.01f);
+				if (b.mo.speed < least)
+					least = b.mo.speed;
+				if (!r.through && m.struck)
+					break;
+			}
+			char what[128];
+			snprintf(what, sizeof(what), "%s at %.0f, sentry %.0f across: %s", t.title, r.speed, across, r.through ? "goes through" : "does not go through");
+			Expect(r.through ? m.ran == 1 && m.struck == 0 && b.origin.x > 100 : m.ran == 0, what);
+			if (r.through)
+				Expect(fabsf(least - r.speed * SentryKeep(t.mass)) < 12, "it costs its share of the speed, once");
+		}
+	// the driver's client, two sentries one behind the other and one at a corner, over a wait
+	for (int type : {TYPE_TANK, TYPE_TRUCK, TYPE_APC})
+		for (int wait = 0; wait <= 12; wait += 4)
+		{
+			Link k(type, wait, wait, Make(-300, 300, 0), 0);
+			for (Map* m : {(Map*)&k.serverMap, &k.clientMap})
+			{
+				m->sentries.push_back(Make(500, 310, 0));
+				m->sentries.push_back(Make(1100, 280, 0));
+				m->sentries.push_back(Make(1500, 300 + TypeOf(type).width / 2, 0));
+			}
+			k.Seated();
+			const int was = k.pred.Corrections();
+			for (int i = 0; i < 900 && k.server.origin.x < 1900; i++)
+				k.Frame(BTN_FORWARD, Msec(i));
+			for (int i = 0; i < 60; i++)
+				k.Frame(0, 10);
+			char what[128];
+			snprintf(what, sizeof(what), "%s, wait %d: %d run over, %d corrections, at x %.0f", TypeOf(type).title, wait, k.serverMap.ran, k.pred.Corrections() - was, k.server.origin.x);
+			Expect(k.serverMap.ran >= 2 && k.pred.Corrections() == was, what);
+		}
 }
 
 static void TestReconcile()
@@ -1369,6 +1458,7 @@ int main()
 	TestTracks();
 	TestPrediction();
 	TestReconcile();
+	TestSentries();
 	TestTrack();
 	TestTurret();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);

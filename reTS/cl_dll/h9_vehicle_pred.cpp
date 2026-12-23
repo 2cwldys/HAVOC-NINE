@@ -85,6 +85,17 @@ bool FootprintOf(const physent_t* pe, float foot[3])
 	return true;
 }
 
+// A physent that is an enemy sentry his vehicle runs over (the server marks it: h9_vehicle_move.h SENTRY_MARK; client.dll item 341).
+bool MarkedSentry(const physent_t* pe)
+{
+	if (pe->player || pe->solid == SOLID_NOT || strncmp(pe->name, "models/tsm_turret", 17) != 0)
+		return false;
+	cl_entity_t* e = gEngfuncs.GetEntityByIndex(pe->info);
+	return e && e->curstate.startpos[0] < SENTRY_MARK * 0.5f && e->curstate.startpos[1] < SENTRY_MARK * 0.5f && e->curstate.startpos[2] < SENTRY_MARK * 0.5f;
+}
+int s_passed[8]; // the sentries this step goes through (PmWorld::PassSentry), as physents' info
+int s_nPassed = 0;
+
 // pmove's traces. The filters are plain functions: the vehicle they leave out is s_iEnt.
 int LeaveOutThings(physent_t* pe)
 {
@@ -92,6 +103,9 @@ int LeaveOutThings(physent_t* pe)
 	// them aside or runs them over, h9_vehicle.cpp); nor any other vehicle or wreck: those are met hull against hull (Others),
 	// as the server meets them (mp.dll change 140, client.dll item 260)
 	// nor a building met by its footprint (client.dll item 264)
+	for (int i = 0; i < s_nPassed; i++)
+		if (pe->info == s_passed[i])
+			return 1;
 	float foot[3];
 	return (pe->info == s_iEnt || pe->player != 0 || pe->movetype == MOVETYPE_STEP || VehicleOfPhysent(pe, nullptr) != TYPE_NONE || FootprintOf(pe, foot)) ? 1 : 0;
 }
@@ -130,6 +144,26 @@ struct PmWorld : World
 		Take(pm->PM_TraceLineEx(a, b, PM_TRACELINE_PHYSENTSONLY, 3, LeaveOutThings), to, tr); // hull 3: the large one, a 64 unit cube
 	}
 	int Others(const V3& at, float reach, Other* out, int max) override { return H9VehPred_Others(pm, s_iEnt, at, reach, out, max); }
+	// enemy sentries, run over as the server's step does it (h9_vehicle_move.h SentryRun)
+	int Sentries(const V3& at, float reach, Other* out, int max) override
+	{
+		int n = 0;
+		for (int i = 0; pm && i < pm->numphysent && n < max; i++)
+		{
+			const physent_t* pe = &pm->physents[i];
+			if (fabsf(pe->origin[0] - at.x) > reach + 32 || fabsf(pe->origin[1] - at.y) > reach + 32 || fabsf(pe->origin[2] - at.z) > 256 || !MarkedSentry(pe))
+				continue;
+			SentryOther(Make(pe->origin[0], pe->origin[1], pe->origin[2]), Make(pe->mins[0], pe->mins[1], pe->mins[2]), Make(pe->maxs[0], pe->maxs[1], pe->maxs[2]), pe->info, out[n++]);
+		}
+		return n;
+	}
+	void PassSentry(const Other& o) override
+	{
+		if (s_nPassed < 8)
+			s_passed[s_nPassed++] = o.ent;
+	}
+	void PassedAll() override { s_nPassed = 0; }
+	bool SentryStays() override { return false; }
 };
 
 int MsgState(const char* pszName, int iSize, void* pbuf)

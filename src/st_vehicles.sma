@@ -43,6 +43,7 @@
 #include <tsm_api>
 #include <st_api>
 #include <st_menu>   // the Strategy window's rows and the vehicle's E menu (include\st_menu.inc; st_menu.amxx)
+#include <st_side>
 
 #define PLUGIN  "ST Vehicles"
 #define VERSION "0.1"
@@ -428,7 +429,7 @@ send_marks(h, ent)
 {
 	new side = pev(ent, pev_team);
 	new list[192], n = 0, Float:at[3];
-	if (side == 1 || side == 2)
+	if (St_IsSide(side))
 	{
 		for (new slot = 0; slot < ST_MARK_SLOTS; slot++)
 		{
@@ -450,7 +451,7 @@ send_marks(h, ent)
 
 tell_side(side, killer, type)
 {
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}
@@ -469,8 +470,11 @@ tell_side(side, killer, type)
 	{
 		st_notify(ST_TO_SIDE(side), ST_NK_VEHICLE, ST_NL_WARN, side, "Vehicle lost", "# of our vehicles destroyed", "Our %s was destroyed.", g_titles[type]);
 	}
-	st_notify(ST_TO_SIDE(3 - side), ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD, side, "Enemy vehicle destroyed", "# enemy vehicles destroyed",
-		"An enemy %s was destroyed.", g_titles[type]);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		st_notify(ST_TO_SIDE(foe), ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD, side, "Enemy vehicle destroyed", "# enemy vehicles destroyed",
+			"An enemy %s was destroyed.", g_titles[type]);
+	}
 }
 
 /// A kill made from a vehicle's seat: the killer is held by it (his owner), so st_vehicle_kill names the vehicle.
@@ -1175,7 +1179,7 @@ public st_menu_build(id, tab, page)
 		return;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return;
 	}

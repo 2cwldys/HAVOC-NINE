@@ -14,6 +14,12 @@
 *    heli_test measure        the numbers of the decision report: CPU a step, bytes a second, errors at +/-30,000
 *
 *  It prints each check that fails and ends with "PASS" or "FAIL" and the count, which it also returns.
+*
+*  By hand: cl /EHsc /O2 /Oy- heli_test.cpp, with the /Oy- (the project gives it to mp.dll, client.dll and this test). A bare 32 bit "cl /O2"
+*  of MSVC 19.44 mixes up three registers in FlyPart's last velocity line (it adds up.x * vs + up.y * vu where lft.x * vs + up.x * vu is
+*  written): the machine hardly answers W and 33 checks are wrong. A fault of the compiler, read in its listing (/FAs), not of this code:
+*  /Od, /O1, /fp:strict and /Oy- are all right, and the checks pass on the code of h9_vehicle.cpp and h9_heli_pred.cpp as the DLLs' own
+*  settings compile it (their .obj linked before this one's, link /FORCE). Do that again when the compiler or its settings change.
 ***/
 #include "../h9_heli_move.h"
 

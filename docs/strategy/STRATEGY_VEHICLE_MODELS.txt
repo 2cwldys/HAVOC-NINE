@@ -97,6 +97,7 @@ player without it sees the vehicle as an error model).
   st_veh_model_<type>2       ""       side 2's hull
   st_veh_wreck_<type>        ""       the wreck's model, both sides
   st_veh_wreck_<type>1 / 2   ""       the wreck's for one side
+  ...<type>3 / 4             ""       the same for sides 3 and 4, read only when they play
 
 <type> is tank, apc, truck, buggy, arty or heli. Blank is the stock model.
 

@@ -333,7 +333,75 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     zone meanwhile. On the march they are given a defend at its end, not a move, so that they shoot at the mutants they meet (not
     run). ATTACK WITH EVERYBODY (not run): once its credits have piled up with every vehicle it may have built, nothing left to build or
     research, two zones or more held and no danger at home, all but a guard of three muster at the foremost barracks and go together, at an enemy
-    building first, and straight on to the next target after a won one; after 12 minutes at the most, normal play for 8 minutes. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
+    building first, and straight on to the next target after a won one; after 12 minutes at the most, normal play for 8 minutes.
+    THE SECOND FRONT (compiled and its rules tested, not tried in a game): once its base stands and more than 3000 credits lie about, with
+    three vehicles or more and nobody storming its base, a second group of up to 12 men takes a third of its tanks, APCs and buggies along (three
+    at most) to another zone, or when none can be taken to one of the enemy's refineries or barracks it knows of that hardly anybody guards.
+    THE MUTANTS ON THE WAY (st_ai_march 1; compiled and its rules tested, not tried in a game): a man on the long way to the rally point who has
+    fewer than three others by him and some a little behind waits for them, 25 seconds an attack at the most. When the side sees a mutant (by its
+    men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
+    attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
+    4,500 units longer. A builder far from his frame shoots at one as he walks.
+    THE SCOUT (st_ai_scout 1, needs st_duty 1; compiled and the rules tested, not tried in a game). With six people or more, no storm on its base and no
+    last push, it sends one at a time to the zone, ore node or base nobody of its side has seen for two minutes, the longest unseen and the enemy's
+    first, never where an enemy tower it knows of reaches or where it sees enemies already. An AI buggy with nothing to do goes (up to 16000 units),
+    else one man who is in no fight and on no post, a bot before a soldier (9000). He looks and does not fight: he turns back at a quarter of his
+    health lost (the buggy at a fifth of its hull) or with two enemies near. As soon as the place is in sight he is free again. What he sees counts as
+    everybody's eyes count, by distance, haze and walls; nothing is told to the commander. A Recon's own trips (14.14, st_duty_scout) go on, never to
+    the same place. The next one goes half a minute after a look, 100 seconds after one who was caught.
+    SMOKE AND FLARES (st_ai_smoke 1; compiled and the rules tested, not tried in a game; needs an mp.dll with change 160). Its crews use what their
+    vehicle carries, no more. Flares: against a missile on its way, as before, and against a lock that is four fifths on, that one only from a full
+    load, so that one is left for the missile. Smoke, by an AI at the wheel of a ground vehicle: hit for 15 in 100 of its hull within three seconds and
+    driving away from where that came from, or in any direction under 40 in 100 of its hull; twelve seconds between two clouds. Never while it attacks, and
+    never when a person sits at the wheel or a gun: the charges are his. So that there is smoke: it researches Smoke and Flares once tanks roll out,
+    sooner after losses, and its APCs, tanks and artillery are ordered with launchers (60 credits) when the design can carry them and the pool can pay
+    (with st_ai_designs 1). Charges come back at a pad, as for everybody.
+    TOGETHER (compiled and the rules tested, not tried in a game). The men of an attack wait for each other on the way to its rally point (st_ai_march)
+    and before the target. LATE ONES (st_ai_groups 1): men who come back while the attack is in follow it three together, or once the first of them
+    has waited 25 seconds, not one by one into the enemy's fire; they wait where they came back. HELP (st_ai_help 1): when one of its people, a
+    person on its side too, has two or more enemies about him that the side sees, and more of them than friends, those with no part in a running
+    attack within 3500 of him go there, as many as he is short and one more, five at the most. A place that is being lost comes before him. Three people
+    are looked at in each piece of its thinking, so everybody within a few seconds, from distances alone. Nobody a person has given an order goes.
+    ANSWERS TO WHAT IT HAS MET (compiled and the rules tested, not tried in a game). It remembers the armour, aircraft and men on foot its side has
+    seen lately (it forgets them bit by bit every 45 seconds). CLASSES (st_ai_classes 1): its bots' shares (10.5) grow by 3 in 100 Heavies for each
+    enemy tank up to three, by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
+    armour about, 3 Marksmen; a bot changes at its next respawn, within the caps, and people's classes and the place kept open for them are not
+    touched. VEHICLES (st_ai_designs 1, with st_veh_custom 1): a stock design is fitted before it is ordered. Against tanks: an APC with a light
+    cannon beside its MG, a heavy tank with a light cannon for its heavy MG, two more plates in front and one more on the sides. Against aircraft: a
+    heavy MG on the APC and the light tank. Against many men: a heavy MG on the APC, rockets on the light tank, a grenade launcher on the buggy, an
+    MG on the artillery, reactive plates or a cage once researched. Every second vehicle of a kind stays as it is, but against tanks. Only what is
+    researched, light enough and within its credits (else the stock one), paid in full; saved designs, helicopters and the walker stay as they are.
+    WHERE ITS DEAD BOTS COME BACK (st_ai_spawns 1; compiled and its rules tested, not tried in a game): two of three at the spawn point nearest a
+    place of its own under attack (all of them from six enemies on), the others nearest the target of the attack under way, an Engineer nearest a
+    frame that waits for builders; with none of these at the front, as before. Never at a spawn point with three enemies at it, and not on a
+    barracks' last two supplies while another will do. A RESCUE WAVE: when more enemies than its own people stand at a place of its, three or
+    more wait and a spawn point is within 5000 of it, it calls the forced wave (11.3b) for it, never below the reserve. A person's own pick of
+    spawn point and class is never touched. It is worked out once in a round of its thinking, from distances alone.
+    WHERE GUARDS STAND (st_ai_posts 1; compiled and its rules tested, not tried in a game): for each manned guard post (a held zone, a far barracks,
+    depot, factory or refinery) four spots are found within 500 units: behind something low he can see over (sandbags, a wreck, a low wall), or beside a
+    wall, with 400 units of free view the way the enemy comes; never on its own vehicles' ways. The men stand on those, not in a ring round the
+    middle. A soldier with nobody to shoot at turns that way; a bot looks as rcbot does. A REFINERY far from home is a post too: one man, two to four
+    once somebody was seen there or it was lost before; none while it lies in a held zone and nobody came. Three spots are tried every 0.4 seconds,
+    one post at a time (about 25 short traces), and kept for five minutes.
+    WALLS WHERE ATTACKS CAME (st_ai_walls 1; compiled and its rules tested, not tried in a game): when a building of its is hit it notes the place
+    and the way they came. Once they are gone and it has 700 credits over the reserve it puts a piece every few seconds across that way, 380 to
+    830 before the building, never on its own vehicles' ways: four after the first attack, two more for each other one, eight at the most, thirty
+    on the map. Tank traps and barriers when it has met armour, else sandbags and barriers; scrap walls once Reinforced Barricades is done.
+    One man builds each up (frames of barricades had nobody sent to them before).
+    THE ARTILLERY'S FIRE PLAN (st_ai_shells 1; compiled and its rules tested, not tried in a game): while a manned piece of its stands, it keeps a
+    mark of the kind "order" (14.15; it sends no unit) on the best target in range with nobody and nothing of its own within 750: towers before
+    barracks and refineries, before other buildings it knows, or men and vehicles it sees together; those by the target of the attack that
+    gathers first. It stays on one for 14 seconds at least. A piece that reaches the target from where it stands does not move for an attack, never
+    drives at an enemy, and goes home when two or more come near it. st_arty_radar 1 turns the plan off, as it does the attack marks.
+    THE FINAL PUSH (st_ai_push 1; compiled and its rules tested, not tried in a game): it begins when hardly anything of the enemy's stands
+    (four buildings or fewer, from minute 12), when it is ahead by two zones and as strong (minute 15), level and nearly as strong (25), or not
+    much weaker (40), with a barracks and no storm on its own base; both sides may be at it at once. Then everything that can move goes, a guard
+    of three stays. Barracks first, then what stands near what just fell, the truck, the rest. A lost attack does not end it: the men come back,
+    the next WAVE goes when three of five are alive again, or after 45 seconds; credits buy respawn waves meanwhile. An attack goes on as long
+    as it does damage. After a wave that brought nothing down the next takes a zone, the one after it goes for the base again. After four of
+    those in a row, with no barracks or with its own base falling it stops for four minutes. Once nothing of the enemy's stands any more, or his
+    base was searched (three men in it for 15 seconds) and is empty, it takes the zones that are left instead of looking there again; with every
+    zone its own it knows where his truck is too. Men who come back in a respawn wave and new vehicles follow an attack that is under way, unless it is about to be given
     up (not run). A lost or stuck attack falls back, and its target is left alone for some minutes. Zones come first; the enemy's buildings and
     truck once it is ahead (st_ai_aggression makes that earlier). It always has a target while the enemy stands, never
     a sentry or a transporter pad (they do not count for the win, 13.1); with every zone its own it knows all the enemy's buildings (not run). The Lance is fired at a building under attack or a crowd it sees.
@@ -356,6 +424,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
       where one was lost.
   * GATHERING (not run): an attack goes in when nearly half of those sent are together, or after twice its patience.
   * CLOSING UP (seen to happen in that run, 45 times in seven minutes): men and vehicles far ahead of their attack wait for the rest, 25 seconds at the most.
+  * VEHICLES THAT STAND WITH THEIR CREW (match 9: up to 5 of 9 stood at their base or before a building; compiled and tested, not tried in a
+    game). One that gets no nearer to where it was sent for 45 s, or whose pilot gave up, drives to a place beside its way first, then on; the
+    third time its crew goes on foot. For repairs it goes back only when the side has a finished depot (nothing else mends it), to the nearest
+    one nobody is on the way to, for 220 s at the most. One without a job does not wait on the factory's or a depot's pad: it drives down the
+    way to the front, each to a place of its own. At the rally point they stand farther apart. The pilot's own part: 8.10.10, mp.dll change 151.
   * WHO SITS TOO LONG gets out: a gunner in a vehicle that stands with no enemy near after st_ai_veh_wait (40) seconds, the driver of a
     stuck one after twice that; 0: never.
   * THE HUMANS are never ordered. They see its marks (attack, rally, defend), a line that says what is next and why (at most one every
@@ -550,7 +623,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     and the weapon he held before comes back, however many kits are left; with the last one gone the kit leaves the weapon
     bar too. Asking for the next one while one is being lowered draws it. .turret and the build window take it in
     hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Not in a vehicle, a Mech or the
-    command view, where the ghost follows the cursor. A bot has no kits (st_sentry_bots 0): none can place one yet.
+    command view, where the ghost follows the cursor. A bot Engineer has
+    kits too (st_sentry_bots 1) but never in his hands: he places and packs up by his duty (14.14, MINES AND SENTRIES).
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
     stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
     kits left and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
@@ -1135,7 +1209,11 @@ guesses.
   the path is pushed aside, and over 120 a second run over: (speed - 120) / 2 x the cube root of (tons / 3), so the buggy does 40 at 200
   and 115 at 350, a 10 t truck 134 at 300; from 20 t on at least (speed - 90) / 100 x tons x 2.5 (a tank at 300: 213). Whoever is hit
   is thrown, the body stays whole, there is blood and a thud; the vehicle loses a little speed and, at 250 or more, a point of hull,
-  never below half. Friendly fire follows mp_friendlyfire, as for players, whatever of the side fires: a player, an msscript soldier, another
+  never below half. An ENEMY SENTRY in the way (st_sentry_crush 1; not tried in a game) is destroyed and the vehicle goes on: from 20 t (the
+  tank) at more than 100 a second for 5% of its speed; a truck, an APC, an artillery piece at more than 200 for 35% of it and 2% of the
+  hull; slower, it stops them. A buggy never gets through: over 200 both are hurt (the buggy 8% of its hull), never below half. The kill is
+  the driver's. A vehicle's own side's sentries, towers, buildings and barricades stop it as before. The driver's client goes through as
+  the server does: the server marks the sentries his vehicle may run over in their startpos. Friendly fire follows mp_friendlyfire, as for players, whatever of the side fires: a player, an msscript soldier, another
   vehicle, an AI gunner's MG or shell. With it 0 (the default) a side's own fire does nothing to its vehicles, and an AI gunner's shot
   nothing to its side's men (mp.dll change 97); the bots never take their own side's vehicles for enemies (rcbot CHANGE 33).
 
@@ -1477,6 +1555,20 @@ guesses.
   Tests: vehicle_drive_test.cpp TestTraffic (a column of three through a one-hull ford; head on at that ford, one gives way; head on in
   the open, both keep right and never touch; a truck parked across the way, and a wreck: round them, untouched; a friend on foot in
   the way).
+  ROUND THE BUILDINGS (mp.dll change 151; tested without a game, not tried in one). The drive net knows nothing of what the sides build. The
+  pilot met a building as traffic, waited on it as on a parked vehicle, and asked for the same way again: in match 9 vehicles stood
+  before their own side's buildings for minutes. Now:
+  - a way goes round the buildings, frames and barricades of its own side and nobody's from the start: every link of the net that comes
+    within 88 of one's footprint is closed to that side (DriveNet::SetBlocks, set again only when something was built or fell); when
+    that closes every way it goes over the bare net;
+  - the other side's buildings it does not know. One that stands across its way within its look it plans round at once, and its side's
+    pilots know it from then on (six such ways without headway at the most); one it was sent to is no obstacle;
+  - near what never moves it steers for no farther a point of its way than it reaches in a straight line, so that it cuts no corner, and
+    passes a wall closer; only what is before its nose counts as in its way, a wall along its side or at its tail does not;
+  - turning on the spot with its tail against a wall it first drives a little on (or back); a wait goes on counting while it looks about;
+  - the same order given again does not begin its tries anew, and h9_veh_pilot <vehicle> status prints its line whole.
+  Tests: vehicle_drive_test.cpp TestBuildings (a base of four buildings on Rustwater's lattice: 16 s where it took 85, untouched; buildings
+  it knows nothing of; an APC; out of a yard with one open end, where it stood for ever; up to a building it was sent to; every way closed).
   NOT DONE: an msscript soldier takes no passenger's or gunner's seat (it drives; the AI gunner lays the gun for it); no formation
   driving (each vehicle has its own way; a column follows).
 
@@ -1819,12 +1911,16 @@ guesses.
   stay; hold: where he is; follow. On the ground he waits up to 25 seconds for those on their way to him. Below st_ai_fly_home (35)
   percent of the hull, or with the rockets out, he goes to the nearest free Helipad, waits until it is mended and armed, and goes on with
   his order. Each order is a line in the log: "[STRATEGY] flyer <n> of side <s>: AI pilot ...".
+  WHEN THE AI LEAVES THE CHAIR its aircraft in the air fly to the nearest Helipad, or home, and land; the pilots stay in them (compiled, not run).
   THE AI COMMANDER (st_aicmdr, st_ai_heli 1, st_ai_gunship 1). Rotor Flight, a Helipad and one transport after its economy and first ground
   vehicle, then Gunship Armament and a gunship. The transport takes two men at its door guns and up to three who ride, leaves when the
   attack goes in, puts them down some 1,500 short of the place and comes back for the next. The gunship hunts an enemy vehicle seen in the
   last 20 seconds, helps where the side is attacked, and flies attack runs where its men attack. Neither leaves while an Anti-Air Tower it
   knows of stands within st_aa_range of the way, and they turn back when one is found. An idle one moves off the pad after 25 seconds.
-  An aircraft with a person aboard is left to him.
+  PERSONS ABOARD. At the stick he has it to himself: the commander leaves it alone, and for 20 seconds after he left the stick. At a gun or in
+  the cabin he flies along: he counts as one of its men and it goes on its next run as ever. It does not leave within 5 seconds of his
+  getting in (any AI pilot, st_units), nor while somebody of the side has just walked up to it (6 seconds at most). A line tells him where it
+  goes, or that there is no attack yet; where the transport lands it stands 10 seconds for him to get out, then flies home, with him if he stayed.
   Tests: dlls\tests\heli_pilot_test.cpp, with the real flight model: base to zone over hills and past towers and back to the pad, round
   what is too high, a landing place among walls, none at all, a pad that is taken, the circle and its attack runs, two that meet, a
   hundred random towns (all hundred landed whole).
@@ -2045,7 +2141,7 @@ guesses.
     An AI commander's gunner (a bot) gets out to fix
     one when no enemy it knows of is near, with both off also under fire, while the vehicle stands (not run).
 
-8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both OFF, not seen in a game)
+8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both on by default since 22 Dec 2026, not tried in a game; 0 turns it off)
   * Both are taken at the side's Armory (E on it, or st_take_satchel / st_take_rocket beside it), paid from the pool, never into the
     respawn reserve. No research, any class. Lost at death.
   * CLASS KIT, free, at every spawn and class change, once a life: a Combat Engineer has st_satchel_kit (1) satchels; a Heavy has
@@ -2053,14 +2149,14 @@ guesses.
     four-rocket launcher with 4 spare in its place, never both. A second satchel and the light launcher's full spares are bought at
     the Armory, as is either by a man of any other class. No item while st_satchel / st_rocket_light is 0. A re-arm at the Armory
     gives the launcher again (as it refills every gun). A bot Engineer carries his satchel unseen and sticks it on an enemy vehicle
-    or building he stands beside; a bot Heavy is given his launcher only with an rcbot that aims it at vehicles (the cvar
-    rcbot_st_rockets above 0; the built rcbot_mm.dll has it, default 0). Rules tested; not seen in a game.
+    or building he stands beside, with nobody of his own side within the blast; he goes there by himself and runs from it (14.14); a bot Heavy is given his launcher only with an rcbot that aims it at vehicles (the cvar
+    rcbot_st_rockets above 0; the built rcbot_mm.dll has it, on by default since 22 Dec 2026, 0 turns it off). Rules tested; not tried in a game.
   * SATCHEL (st_satchel 1): 150 credits, two carried. st_satchel (say .satchel) sticks it to the vehicle, wall or building looked at
     within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
     st_satchel (3 s). The kill feed says "Satchel". Own side's: only with st_vehicle_ff 1.
   * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 400 a rocket, 8 s to reload, filled for 40, no lock-on.
-    Offered only while mp.dll has the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" gives him the launcher (1 again fills
+    Offered only while mp.dll has the cvar h9_rocket_light_has; the command "h9_rocket_light <player> <0|1>" gives him the launcher (1 again fills
     it, 0 takes it). It is never dropped, and not given beside the big launcher or a Barrett, whose rounds it shares.
   * IN THE HAND (weapon 51 of mp.dll and client.dll, group 1 of the weapon bar): a carried satchel is a weapon of its own. Attack
     sticks or throws it, attack2 sets off all of his. With none carried and some still out he holds the detonator alone; with none
@@ -2069,7 +2165,7 @@ guesses.
     back on what it is stuck to, and turns with a vehicle. Never for a bot.
   * THE LIGHT LAUNCHER has its own model and icon; its reload is seen in the last 3 of its 8 seconds. Soldiers hold both launchers
     on the shoulder; a Mech keeps its own hold.
-  * Not yet: bots using the light launcher, or running from a satchel on foot.
+  * Bots on foot use either launcher while rcbot_st_rockets is 1 (rcbot-patch CHANGE 38 and 49), and run from a satchel (14.14). Not tried in a game.
 
 8.24 As built: the parachute (reTS: pm_shared\h9_parachute.h, dlls\h9_parachute.cpp, client.dll h9_parachute_view.cpp)
   * Everybody on a Strategy map has one, free. Falling, with st_parachute_height (400) units under his feet, HOLD jump: it opens, brakes
@@ -2825,7 +2921,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       eight soldiers, 400 units, he stands              2.6 s         2.1 s         0.3 s
 
 
-14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). OFF by default (st_duty 0)
+14.14 The bots' first duty: go to who needs you (st_duty.amxx; include\st_duty.inc). ON in ts_strategy.cfg (the plugin's own default is st_duty 0)
   * MEASURED, 2026-12-22, h9_st_rustwater, 40 bots, two matches of 11 minutes, one side with the duties and the other without, then the other way
     round: no better. Badly hurt men well again: 21 with, 18 without (after 8.9 s and 20.3 s); badly hurt men lost: 97 and 82; zones equal. 19 of
     the 27 ways to a wounded man were cut off by another order: st_aicmdr looked at st_duty_has only when it listed its units. It asks before every
@@ -2844,24 +2940,44 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     holds a bot 25 seconds at most (an Engineer at his work 120) and st_duty_share (25) percent of a side's bots and soldiers at once. Any other order ends it at once.
     st_duty_has(unit) answers 1 while it lasts, and st_aicmdr leaves the bot alone for so long.
   * It moves bots through st_units' orders only (move, hold, release) and knows of the enemy what the side sees, no more. st_duty 0: off.
-  * SCOUTING (st_duty_scout 0, needs st_duty 1; not run live): a bot RECON goes to the zone, ore node or base nobody of his side has had in sight for
+  * SCOUTING (st_duty_scout 1, needs st_duty 1; not run live): a bot RECON goes to the zone, ore node or base nobody of his side has had in sight for
     90 seconds or more, 1000 to 9000 units off, the longest unseen first, never where the side sees enemies or knows of a tower that reaches it,
     two of a side at most. From 2500 units on he is cloaked, he looks for 3 seconds from 1200 units on and comes back; below 60 percent health,
     hit, or with two enemies round him he turns back at once.
-  * MINES AND SENTRIES (st_duty_lay 0, needs st_duty 1; not run live): a bot ENGINEER with nothing to repair lays a mine where his side saw an enemy
+  * MINES AND SENTRIES (st_duty_lay 1, needs st_duty 1; not run live): a bot ENGINEER with nothing to repair lays a mine where his side saw an enemy
     vehicle drive in the last 7 minutes, within 3000 units of something of his side, never in a base, 300 units from another mine; and
-    stands a sentry (st_sentry_bots 1) at a building or zone of his side, turned to where most enemies near it were seen. By a person's own commands, so
-    price, research and caps are a person's.
+    stands a sentry (st_sentry_bots 1), turned to where most enemies near the place were seen. By a person's own commands, so price, research, kits
+    and caps are a person's; of the side's st_eng_turret_max (6) sentries its bots have st_sentry_bots_max (4) at most, the rest stay for people.
+    Where: first a building or held zone the enemy was seen near (3 sightings in 7 minutes); before anybody has come, a held zone, a bridge, one
+    sentry at the base, looking towards the enemy's nearest base. A bridge (found on the map's drive net: a way with the open under it) is the
+    side's when one of its zones or its base is within 9000 units and nearer than any an enemy holds; the sentry stands at the side's end of it, beside
+    the way, and looks at it. An Engineer without an order goes 4000 units for a zone, 7500 for a bridge, else 2500; one a side at a time.
+    Never on a road or railway (its texture's name), a bridge's deck, a roof or one of the side's vehicle ways, in a doorway or passage, before a
+    building's door, against a building or vehicle, or facing a wall. If the place he reaches is not right he leaves it for 2 minutes.
+    He repairs it with the torch as any sentry of his side. He PACKS UP one of his own that has stood 2 minutes when the zone it guards is an
+    enemy's now, or when nobody was seen near it for 4 minutes, he has no kit left (or the bots have all their sentries) and the enemy was seen at
+    another place without one: never with an enemy near it, nor below 30 percent health (he mends it first). Then he stands it there.
+  * ROUNDS (st_duty_rearm 1, the default, also with st_duty 0; not tried in a game): a bot whose guns are all empty, or who lost them, goes to the
+    nearest finished Armory of his side within 5000 units, waits there for the restock a person gets (st_loadout_resupply, 30 seconds between two)
+    and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
+    alone on guard. A sixth of a side's bots at once (at least one, at most six), the empty first. No Armory in reach, or three enemies round it: he
+    goes on with his blade. A player's order comes first and ends it; bots in vehicles and Mechs are left alone.
+  * SATCHELS (st_duty_satchel 1, the default; needs st_duty 1 and st_satchel 1, both on; not tried in a game): a bot ENGINEER with nothing to
+    repair carries his satchel to an enemy vehicle that stands and is in his side's sight, or to an enemy building his side knows: within 2200 units,
+    1000 while he has an order to attack or move; not under a tower or sentry his side knows of, not with three enemies round it, one man a target, two
+    of a side at once. Beside it the satchel goes on (8.23) as soon as nobody of his own side is within the blast (200 units); after 12 seconds he
+    gives it up. Then he runs, and from 450 units on he sets it off if nobody of his side is near it; else the fuse does. Below half his health he
+    turns back. A bot who sticks his on something in passing, on an attack for example, runs the same way and then goes on.
   * amx_st_duty prints who is out and the map's numbers; the log has them once a minute.
 
-14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). OFF by default (st_designator 0), not yet run live
+14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). ON in ts_strategy.cfg (the plugin's own default is st_designator 0), not yet run live
   * A bot MARKSMAN or RECON marks what it has in sight and in front of it for a second: three enemies or more together, a vehicle that
     stands, a building; within 4000 units and no farther than the haze lets a player see. Only while a manned artillery piece of its side
     reaches the place, never with anybody or anything of its side within 600 units of it (the shell's reach and its spread), two marks of
     bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
   * A PERSON holds attack2 on a point for a second, or uses st_designate (10.3). His mark stays until its time is over.
   * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
-    own are slots 0 to 2, the designator's 3 to 7.
+    own are slots 0 to 2, the designator's 3 to 7 (the last first; the AI commander's fire plan, 3.8, takes the first free one from 3 on).
   * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
     second: a designator's before the commander's attack mark, in the piece's range, none with its own side near. With none it does not fire.
     With st_designator 0 it fires as before, as soon as its side has any mark.
@@ -2869,11 +2985,21 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   * Not done: gunships and the Orbital Lance do not look at designator marks.
 
 
-14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39 and 42; all off, not tried in a game)
+14.16 What bots can do with their kit once it is switched on (rcbot_mm.dll, rcbot-patch CHANGES 38, 39 and 42; the rockets on, the rest off, not tried in a game)
   * rcbot_st_frags 1: frags at groups or behind cover. rcbot_st_rockets 1: the launcher against vehicles and buildings.
     rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
+  * rcbot_st_suppress 1 (the default; CHANGE 51, not tried in a game): when the enemy a bot fought goes out of its sight it fires bursts for 2.6
+    seconds at the place where it last saw him, 300 to 2000 units off, while others of its side are near; two at one place at the most, nobody of
+    its side in the line, and it keeps enough rounds. With the M60 or MG42 it kneels for it. It never knows more than that place.
+  * rcbot_st_cover 1 (the default; CHANGE 51, not tried in a game): a bot that comes to stand behind something low with an enemy in sight stays up to
+    seven seconds: up to fire, down to load, when it is hit and in between. Then it goes on with its order. The AI soldiers do neither.
+  * rcbot_st_gunners 1 (the default; CHANGE 46, not tried in a game): bot gunners of tanks, APCs, trucks and buggies aim ahead of what moves, fire
+    only when the gun points there, and hold fire with their own side in the line. At men a tank's gunner uses the coaxial gun while the cannon loads.
+    A designed vehicle's grenade launcher, light cannon, rockets and missile are aimed with their own figures (CHANGE 47; needs the mp.dll that
+    publishes a design's guns): a grenade in its arc and no farther than it goes, a missile led to the target until it lands. With one gun empty
+    the gunner uses the other.
 
 
 15. THE SCREEN
@@ -2897,6 +3023,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - the holder's colour: grey neutral, blue MSR, red Insurgents;
       - a ring that fills with capture progress, amber while it is being taken;
       - a skull and the defenders' count while neutral defenders hold it (12.5).
+    The glow lies 2 units over the floor under the zone's point, like the zone's ring (a node's too); before it hung 4 units over
+    the point itself, on Rustwater 12 over the pad, and tinted the feet and wheels standing in it.
   * Each RESOURCE NODE has a smaller glow and icon:
       - a grey diamond when it is free;
       - your side's colour over your refinery, or a red ring on it when that refinery is cut off;
@@ -2911,9 +3039,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     full plate: class, or everybody aboard. Nearest first, 8 at most, none over another; fading with distance (people 700 to 1800 units,
     vehicles 1400 to 3200) and in the haze; not through walls. None in the commander's view, on the full map or with the scoreboard up.
   * His class's icon (ts_matchmode's sprites/tsm_class.spr, tsm_class_icons) stands left of the name in the plate. The same icon floating
-    over his head is left out while his plate shows it, and fades as the plate comes; where he has no plate (too far, behind a wall, his
-    plate gave way to a nearer man's, cl_h9_st_plates 0, every other mode) it floats as ever, and where it would lie on another man's
-    plate it is drawn beside that plate, clear of every plate, star and other icon.
+    over his head is not drawn in Strategy, with a plate or without (too far, behind a wall, his plate gave way to a nearer man's).
+    It floats as ever with cl_h9_st_plates 0 and in every other mode; the markers sudden death puts over the other side stay.
   * A star in the side's colour stands over its commander, farther than the plates, and on the radar and the map. In a vehicle it is on
     the vehicle's plate. An AI commander has no body, so no star. st_cmd_star 0: none.
   * The other side gets none of it: the server sends health and who commands to one's own side only (delta.lst: health).
@@ -3300,6 +3427,27 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     the answers are st_vote_for <user id> (0 the AI commander), st_volunteer and st_mutiny_say <1|2>.
   * THE COMMANDER's top-down view has the FORCE WAVE button (11.3b), key G, with its price and cooldown.
 
+15.10g The team select window (client.dll h9_teamsel_v2.h, h9_teamsel_pics.h)
+  One card a side in play, two to four (cl_h9_st_ui 1). Everything of a side is the server's: tag, name and colour, and
+  what stands in the card's head:
+  * THE SOLDIER: the side's own picture, gfx/vgui/h9_sides/<picture>.tga; else the ready one of its soldiers' model,
+    gfx/vgui/h9_sides/<model>.tga (the shipped models have one); else the game draws the model itself, once, from
+    models/player/<model>/<model>.mdl, aiming a rifle, and keeps the picture. With none of them the side's sign stands there.
+  * THE EMBLEM: gfx/vgui/h9_sides/emblem_<name>.tga, white on clear, drawn in the side's colour: another colour needs no file.
+  A picture is a 32-bit .tga (run-length coding allowed), 512 pixels a side at most: a soldier 332 x 360, an emblem 256 x 256.
+  A side with neither has the big sign; when no side has either, and on a screen under 540 lines, the window is the low one it
+  was. The names come in H9StRadar op 15 LOOK (h9_strategy_calc.h) to a game that says _h9st 123; without it
+  gfx/vgui/h9_sides/sides.txt gives model and emblem by the side's tag.
+  Keys: 1 to n the sides; with two, 3 spectate and 4 auto-assign; with three or four, 5 and 6; 0 close. "Full" counts against
+  the smallest other side. Auto-assign takes the smallest side, of equals the one with the fewest people.
+  How to change a team's name, tag, colour, icon and soldier (a map's mapconfigs\<map>.cfg; "" leaves the game's own):
+    tsm_team1_name_h9 "Iron League"   tsm_team1_tag_h9 "IRL"   st_side1_color "200 120 40"
+    st_side1_emblem "irl"             st_side1_picture "irl_soldier"                             (side 2: the same with 2)
+    tsm_team3_name_h9 "Sable Company" tsm_team3_tag_h9 "SBL"   st_side3_color "160 80 200"
+    st_side3_emblem "sbl"             st_side3_picture ""      st_faction3 "hel"                 (side 4: the same with 4)
+  Sides 3 and 4: a set cvar goes before the faction file's line. Every plainly named .tga of the server's gfx/vgui/h9_sides
+  is on the download list; a name with no file is logged and the game's own shown.
+
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
   player's own, short and never held back; GOOD: good news), the popup's title. "a / b": what each side gets. A game without
@@ -3623,6 +3771,23 @@ countdown.
   st_ai_hints                  60     seconds between two suggestions to a player; 0 none             live
   st_ai_notice_every           25     seconds between two lines of its plan to its side               live
   st_ai_log                    0      1: its decisions to logs\st_ai                                  live
+  st_ai_push                   1      the final push (3.8): everybody, in waves, until nothing of the not run
+                                      enemy's is left; 0: only single attacks
+  st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
+                                      round known nests; 0: as before
+  st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
+  st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
+                                      refineries get a guard (3.8); 0: as before
+  st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run
+  st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run
+  st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run
+  st_ai_help                   1      free men go to one of its people who is outnumbered (3.8)          not run
+  st_ai_classes                1      its bots' classes lean to what it has met (3.8); 0: fixed shares   not run
+  st_ai_designs                1      its vehicles are fitted for the enemy it has met (3.8); 0: the     not run
+                                      stock designs as they are
+  st_ai_spawns                 1      its dead bots come back where they are needed (3.8); 0: at the not run
+                                      front
+  st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
                                       the driver of a stuck one twice that; 0 for ever
@@ -3690,6 +3855,8 @@ countdown.
   st_sentry_respawn_restock    1      1: a spawn gives the kits back; 0: only an Armory does          live
   st_sentry_hp                 400    a sentry's full health (a new kit's)                            live
   st_sentry_resist             0.5    share of every hit its armour turns aside (at most 0.95)        live
+  st_sentry_crush              1      1: vehicles run over the other side's sentries (8.10.1); 0: they   live
+                                      stop every vehicle
   st_sentry_range              1200   how far it sees and shoots                                      live
   st_sentry_damage             16     damage a round                                                   live
   st_sentry_rate               8.0    rounds a second                                                 live
@@ -3701,8 +3868,10 @@ countdown.
   st_sentry_scrap_below        25     percent of its health below which Pick up is refused            live
   st_sentry_scrap_refund       15     percent of its cost Scrap gives back to the side's pool         live
   st_sentry_with_owner         1      1: it blows up when its Engineer dies (the match mode's rule)   live
-  st_sentry_bots               0      1: an Engineer bot is given sentry kits too; none can place     live
-                                      one yet, so 0
+  st_sentry_bots               1      1: a bot Engineer is given sentry kits too, places them and     live
+                                      packs them up again (14.14); 0: not
+  st_sentry_bots_max           4      sentries of a side its bots may have standing at once, of       live
+                                      st_eng_turret_max
   st_sentry_commander          1      1: the commander carries and places sentry kits whatever his    live
                                       class; 0: a Combat Engineer only
   st_barricade_max             60     barricade pieces per side                                       live
@@ -3915,7 +4084,7 @@ countdown.
   st_ai_own_orders             4      AI a player may order while the AI commands (14.11); 0 none     live
   st_build_help                3000   free AI this near an unfinished building helps (14.12); 0 none  live
   st_ai_leash                  600    how far a defender chases                                       live
-  st_ai_drivers                6      AI drivers a side may have at once (8.10.10); 0 none;           live
+  st_ai_drivers                6      AI drivers a side may have at once (8.10.10; 8 in ts_strategy.cfg); 0 none;           live
                                       pilots are not counted
   st_ai_fly_home               35     an AI pilot goes back to the Helipad below this percent of      not run
                                       his hull, or with no rockets left (8.11.8); 0 never
@@ -3989,12 +4158,14 @@ countdown.
   st_bots                      63     bots a Strategy map is filled with, slots allowing; -1: tsm_bots is left alone
   st_bots_free                 1      slots kept empty for people to join
   st_bots_join_gap             0.2    seconds between bots put on their sides (tsm_bot_flow_interval here); 0: its own
-  st_duty                      0      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
-  st_duty_scout                0      with st_duty 1: bot Recons scout (14.14)                                     live
-  st_duty_lay                  0      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
+  st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
+  st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty_rearm                1      a bot with empty guns goes to an Armory for rounds, also with st_duty 0 (14.14) live
+  st_duty_satchel              1      with st_duty 1 and st_satchel 1: bot Engineers carry satchels to the enemy (14.14) live
   st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live
   st_duty_log                  0      1: a line in the log for every such duty that ends                           live
-  st_designator                0      the target designator works (14.15)                                          live
+  st_designator                1      the target designator works (14.15)                                          live
   st_designator_bots           1      bots mark targets for the artillery, and shell a mark at its gun             live
   st_designator_key            1      attack2 held for a second marks; 0: only st_designate                        live
   st_designator_log            0      1: a line in the log for every mark a bot puts down                          live

@@ -160,7 +160,7 @@ void SetUp(bool up)
 		s_cam.z = s_m.truck[2];
 		s_cam.dist = Dist(Value(s_cvDist, DIST_DEFAULT));
 		s_cam.pitch = Pitch(Value(s_cvPitch, PITCH_DEFAULT));
-		s_cam.yaw = SideYaw(s_m.side);
+		s_cam.yaw = SideYaw(s_m.side, s_m.truck[0], s_m.truck[1]);
 		s_bGround = false;
 		s_flCamSentAt = s_flAimSentAt = -100.0f;
 		s_iLastHealth = gHUD.m_Health.m_iHealth;

@@ -115,6 +115,14 @@ struct World
 	virtual void Push(const Other& o, const V3& by) {}
 	// Whether what a corner's swing met is a man on foot, who is swept aside and stops nothing (the server sweeps him).
 	virtual bool Man(const Trace& tr, const Body& b) { return false; }
+	// The enemy sentries near (as Others; none while st_sentry_crush is 0): SentryRun goes through them or not. PassSentry: until the step's
+	// end (PassedAll) Line and Box do not meet this one. RunOver: the hull has gone into it at `speed` (the server destroys it). SentryStays:
+	// the client only learns of its end a ping later, so one the hull is in already is gone to it.
+	virtual int Sentries(const V3& at, float reach, Other* out, int max) { return 0; }
+	virtual void PassSentry(const Other& o) {}
+	virtual void PassedAll() {}
+	virtual void RunOver(const Other& o, float speed) {}
+	virtual bool SentryStays() { return true; }
 	// Before the travel and after it: the server takes the men in its path out of the way (pushed, crushed), then puts them back.
 	virtual void Clear(const Body& b, float dt) {}
 	virtual void Cleared() {}
@@ -384,6 +392,21 @@ inline bool BuildingOther(const V3& origin, const float angles[3], const float f
 	o.wreck = true;
 	return true;
 }
+
+// A sentry as a hull: its box, square to the map, on the ground at `origin`.
+inline void SentryOther(const V3& origin, const V3& mins, const V3& maxs, int ent, Other& o)
+{
+	o = Other();
+	o.origin = Make(origin.x + (mins.x + maxs.x) * 0.5f, origin.y + (mins.y + maxs.y) * 0.5f, origin.z + mins.z);
+	o.halfLength = (maxs.x - mins.x) * 0.5f;
+	o.halfWidth = (maxs.y - mins.y) * 0.5f;
+	o.height = maxs.z - mins.z;
+	o.mass = WRECK_MASS;
+	o.ent = ent;
+	o.wreck = true;
+}
+// The mark on an entity's startpos by which the server tells a vehicle's crew that it may be run over (a building's footprint is above 0)
+const float SENTRY_MARK = -1.0f;
 
 // A set piece low enough to drive over (no higher over the ground the hull stands on than it climbs): it is ground to the four points
 // (Settle), not a wall. A tank was stopped by a slab 24 high, which its tracks take as a kerb (mp.dll change 148).
@@ -729,6 +752,50 @@ inline void Place(const Type& t, World& w, Body& b, const V3& origin, float yaw)
 	Settle(t, w, b, 0);
 }
 
+// Enemy sentries run over (h9_vehicle_calc.h SentryGives): one near the hull is let through by the step's traces while the vehicle is fast
+// enough for it; the step whose travel takes the hull into it destroys it and costs the speed, once. Both ends come to the same from the
+// same body, so the driver is not pulled back: a sentry the hull was in at a step's start costs nothing more.
+struct SentryRun
+{
+	Other o[8];
+	bool in[8];
+	int n = 0;
+	void Begin(const Type& t, World& w, const Body& b, float dt)
+	{
+		const float move = fabsf(b.mo.speed) * dt;
+		Other near[8];
+		const int found = w.Sentries(b.origin, sqrtf(t.length * t.length + t.width * t.width) * 0.5f + move + 48.0f, near, 8);
+		const bool gives = SentryGives(t.mass, b.mo.speed);
+		const Hull a = HullOf(t, b.origin, b.yaw);
+		for (int i = 0; i < found && i < 8; i++)
+		{
+			V3 out;
+			const bool inside = Depth(a, HullOf(near[i]), out) > 0;
+			if (!(gives || (inside && !w.SentryStays())) || Depth(a, HullOf(near[i]), out, move + LEAD + 8) <= 0)
+				continue;
+			w.PassSentry(near[i]);
+			o[n] = near[i];
+			in[n++] = inside;
+		}
+	}
+	void End(const Type& t, World& w, Body& b, float speed)
+	{
+		if (!n)
+			return;
+		const Hull a = HullOf(t, b.origin, b.yaw);
+		for (int i = 0; i < n; i++)
+		{
+			V3 out;
+			if (Depth(a, HullOf(o[i]), out) <= 0)
+				continue;
+			w.RunOver(o[i], speed);
+			if (!in[i])
+				b.mo.speed *= SentryKeep(t.mass);
+		}
+		w.PassedAll();
+	}
+};
+
 // One step: the handling, the turn, the travel, the ground. `top` is the design's top speed.
 inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float top, float dt)
 {
@@ -737,6 +804,9 @@ inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float t
 	const float turn = Step(t, top, b.mo, in, b.pitch, b.grounded, in.stalled, dt);
 	Near list;
 	const Near* near = Gather(t, w, b.origin, fabsf(b.mo.speed) * dt, list);
+	SentryRun run;
+	run.Begin(t, w, b, dt);
+	const float speed = b.mo.speed;
 	if (fabsf(turn) > 0.0001f)
 	{
 		const float newYaw = Mod360(b.yaw + turn);
@@ -748,6 +818,7 @@ inline void DriveStep(const Type& t, World& w, Body& b, const Input& in, float t
 	w.Clear(b, dt);
 	Travel(t, w, b, dt, near);
 	w.Cleared();
+	run.End(t, w, b, speed);
 	Settle(t, w, b, dt, near);
 }
 

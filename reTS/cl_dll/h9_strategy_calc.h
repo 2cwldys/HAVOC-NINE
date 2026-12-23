@@ -11,6 +11,12 @@
 //   1 HELLO     byte version (1), byte flags (1 Strategy is on, 2 the radar is allowed, 4 the markers are allowed), byte the player's side
 //               (0 none, 1 MSR, 2 Insurgents), byte seconds a spotted enemy is held (st_spot_hold). Clears what was held. Flags 0: the mode is
 //               off and everything of this file is inert (the client draws nothing and changes nothing).
+//             Version 2 (only where more than two sides play, and only to a game that says _h9st 124) has the same HELLO with side 0-4,
+//             and after it, until the next HELLO, these forms (every other op as above, with sides up to 4):
+//               3 ZSTATE  byte zone, byte owner | taker << 3 | 64 defended, byte base, byte progress, byte defenders alive
+//               5 NSTATE  byte node, byte owner | state << 3
+//               6 BUILD   the side and flags byte is side | flags << 3
+//               7 UNITS   byte player, byte kind | age << 4, byte side (0 none, 1-4), char dx, char dy, byte yaw
 //   2 ZONES     byte n, n x { byte zone (1-32), byte letter, short x, short y, short z, short radius }        the map's zones, on join
 //   3 ZSTATE    byte n, n x { byte zone, byte owner | taker << 2 | base << 4 | 64 defended, byte progress (0-100; 255 not known),
 //                             byte defenders alive }                                                       on join and on each change
@@ -25,7 +31,13 @@
 //               of the last one when its last part comes; a lost part leaves the last set up.
 //   8 MARKS     byte n, n x { byte id, byte kind (MARK_*), short x, short y, short z }   the commander's marks and the player's own order
 //               (a kind this client does not know is read as a move mark)
-//   9 NAMES     byte n (2), n x { byte len, name bytes, byte len, tag bytes }  what side 1 and 2 are called (tsm_teamN_name_h9, tsm_teamN_tag_h9)
+//   9 NAMES     byte n (2), n x { byte len, name bytes, byte len, tag bytes }  what side 1 and 2 are called (tsm_teamN_name_h9, tsm_teamN_tag_h9);
+//               n 3 or 4 where more sides play
+//  15 LOOK      byte side (1-4), byte sides in play (2-4), byte flags (1 a colour is given), byte red, byte green, byte blue,
+//               byte len, model bytes, byte len, emblem bytes, byte len, picture bytes   how a side looks on the team select window: its
+//               soldiers' model (a folder of models/player), its emblem (gfx/vgui/h9_sides/emblem_<name>.tga) and its own soldier picture
+//               (gfx/vgui/h9_sides/<name>.tga), "" for none. One a side, after HELLO and NAMES and on a change; only to a game that says
+//               _h9st 123.
 //
 // The client is untrusted with nothing: counts, indexes and sizes are its own limits whatever a message says, and a message that ends early
 // is read as far as it goes.
@@ -38,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "h9_cmdui.h" // cmdui::SideCols: the colours a server gives its sides
 #include "h9_arphud_layout.h" // the OOC frame and its wrapping, which the team chat window shares (h9hud::OocWrap)
 
 namespace h9st
@@ -45,6 +58,7 @@ namespace h9st
 // ---- the feed ---------------------------------------------------------------------------------------------------------------------
 
 const int VERSION = 1;
+const int VERSION4 = 2; // the form a server with three or four sides sends to a game that says _h9st 124
 enum
 {
 	OP_HELLO = 1,
@@ -57,6 +71,7 @@ enum
 	OP_MARKS,
 	OP_NAMES,
 	OP_MAST, // short: how far a Radar Mast sees, units (0 none)
+	OP_LOOK = 15,
 	OP_COND = 14, // byte n, n x { short handle, byte percent built or of its health, byte state COND_* }: the side's own (11 to 13: h9_supply_calc.h)
 };
 enum
@@ -198,12 +213,23 @@ struct Mark
 	float x, y, z;
 };
 
+// How a side looks (LOOK).
+struct SideLook
+{
+	bool have, colour;
+	unsigned char rgb[3];
+	char model[32], emblem[24], picture[32]; // file names: letters, digits, _ and - only, else ""
+};
+
+const int MAX_SIDES = 4;
+
 struct Model
 {
 	bool on;       // the server said the mode is Strategy (HELLO flag 1)
 	int flags;     // HELLO's
 	int side;      // the player's own
 	int hold;      // seconds a spotted enemy is held
+	bool v4;       // the last HELLO was version 2: the forms with room for four sides
 	int mast;      // how far a Radar Mast sees, units; 0 not told
 	Zone zones[MAX_ZONES + 1]; // by handle, 1 up
 	Node nodes[MAX_NODES + 1];
@@ -217,8 +243,10 @@ struct Model
 	bool building; // a set has begun and not ended
 	Mark marks[MAX_MARKS];
 	int nMarks;
-	char sideName[3][32]; // what the sides are called (NAMES), "" until told
-	char sideTag[3][8];   // and their short forms
+	char sideName[MAX_SIDES + 1][32]; // what the sides are called (NAMES), "" until told
+	char sideTag[MAX_SIDES + 1][8];   // and their short forms
+	SideLook look[MAX_SIDES + 1];
+	int sides; // how many play: 2 until LOOK says more
 	int msgs, bad; // read whole, and refused or cut short
 };
 
@@ -226,18 +254,19 @@ inline void Clear(Model& m)
 {
 	memset(&m, 0, sizeof(m));
 	m.hold = 5;
+	m.sides = 2;
 }
 
-// A side's name as the server's cvars have it (tsm_team1_name_h9...): "Side 1" / "Side 2" until told, "" for no side.
+// A side's name as the server's cvars have it (tsm_team1_name_h9...): "Side 1", "Side 2"... until told, "" for no side.
 inline const char* SideName(const Model& m, int side)
 {
-	static const char* const fallback[3] = {"", "Side 1", "Side 2"};
-	return side >= 1 && side <= 2 ? (m.sideName[side][0] ? m.sideName[side] : fallback[side]) : "";
+	static const char* const fallback[MAX_SIDES + 1] = {"", "Side 1", "Side 2", "Side 3", "Side 4"};
+	return side >= 1 && side <= MAX_SIDES ? (m.sideName[side][0] ? m.sideName[side] : fallback[side]) : "";
 }
 // and its short tag, the name when there is none
 inline const char* SideTag(const Model& m, int side)
 {
-	return side >= 1 && side <= 2 && m.sideTag[side][0] ? m.sideTag[side] : SideName(m, side);
+	return side >= 1 && side <= MAX_SIDES && m.sideTag[side][0] ? m.sideTag[side] : SideName(m, side);
 }
 
 inline bool Radar(const Model& m) { return m.on && (m.flags & FLAG_RADAR) != 0; }
@@ -275,7 +304,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 		const int flags = r.Byte();
 		const int side = r.Byte();
 		const int hold = r.Byte();
-		if (r.bad || version != VERSION)
+		if (r.bad || (version != VERSION && version != VERSION4))
 		{
 			Clear(m); // a version this client does not read: it draws nothing
 			m.bad++;
@@ -287,7 +316,8 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 		m.bad = bad;
 		m.flags = flags & 31;
 		m.on = (flags & FLAG_ON) != 0;
-		m.side = side <= 2 ? side : 0;
+		m.v4 = version == VERSION4;
+		m.side = side <= (m.v4 ? MAX_SIDES : 2) ? side : 0;
 		m.hold = hold > 0 && hold <= 60 ? hold : 5;
 		break;
 	}
@@ -314,13 +344,15 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 		const int n = r.Byte();
 		for (int i = 0; i < n && !r.bad; i++)
 		{
-			const int zone = r.Byte(), bits = r.Byte(), progress = r.Byte(), defenders = r.Byte();
+			const int zone = r.Byte(), bits = r.Byte(), baseByte = m.v4 ? r.Byte() : 0, progress = r.Byte(), defenders = r.Byte();
 			if (r.bad || zone < 1 || zone > MAX_ZONES)
 				continue;
 			Zone& Z = m.zones[zone];
-			Z.owner = (bits & 3) <= 2 ? bits & 3 : 0;
-			Z.taker = ((bits >> 2) & 3) <= 2 ? (bits >> 2) & 3 : 0;
-			Z.base = ((bits >> 4) & 3) <= 2 ? (bits >> 4) & 3 : 0;
+			const int most = m.v4 ? MAX_SIDES : 2;
+			const int owner = m.v4 ? bits & 7 : bits & 3, taker = m.v4 ? (bits >> 3) & 7 : (bits >> 2) & 3, base = m.v4 ? baseByte : (bits >> 4) & 3;
+			Z.owner = owner <= most ? owner : 0;
+			Z.taker = taker <= most ? taker : 0;
+			Z.base = base <= most ? base : 0;
 			Z.defended = (bits & 64) != 0;
 			Z.defenders = Z.defended ? defenders : 0;
 			Z.progress = progress <= 100 ? progress : -1;
@@ -341,7 +373,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			N.y = (float)y;
 			N.z = (float)z;
 			N.zone = zone <= MAX_ZONES ? zone : 0;
-			N.home = home <= 2 ? home : 0;
+			N.home = home <= (m.v4 ? MAX_SIDES : 2) ? home : 0;
 		}
 		break;
 	}
@@ -354,8 +386,9 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			if (r.bad || node < 1 || node > MAX_NODES)
 				continue;
 			Node& N = m.nodes[node];
-			N.owner = (bits & 3) <= 2 ? bits & 3 : 0;
-			N.state = ((bits >> 2) & 3) <= NODE_CUTOFF ? (bits >> 2) & 3 : NODE_STANDING;
+			const int owner = m.v4 ? bits & 7 : bits & 3, state = m.v4 ? (bits >> 3) & 3 : (bits >> 2) & 3;
+			N.owner = owner <= (m.v4 ? MAX_SIDES : 2) ? owner : 0;
+			N.state = state <= NODE_CUTOFF ? state : NODE_STANDING;
 		}
 		break;
 	}
@@ -367,7 +400,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			const int handle = r.Short(), kind = r.Byte(), bits = r.Byte(), x = r.Short(), y = r.Short();
 			if (r.bad)
 				break;
-			const int flags = bits >> 2;
+			const int flags = m.v4 ? bits >> 3 : bits >> 2, side = m.v4 ? bits & 7 : bits & 3;
 			Building* b = FindBuilding(m, handle);
 			if (!(flags & BLD_STANDING))
 			{
@@ -384,7 +417,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			}
 			b->handle = handle;
 			b->kind = kind;
-			b->side = (bits & 3) <= 2 ? bits & 3 : 0;
+			b->side = side <= (m.v4 ? MAX_SIDES : 2) ? side : 0;
 			b->flags = flags;
 			b->x = (float)x;
 			b->y = (float)y;
@@ -410,7 +443,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 		}
 		for (int i = 0; i < n; i++)
 		{
-			const int player = r.Byte(), bits = r.Byte(), dx = r.Char(), dy = r.Char(), yaw = r.Byte();
+			const int player = r.Byte(), bits = r.Byte(), side = m.v4 ? r.Byte() : ((bits & 8) ? 2 : 1), dx = r.Char(), dy = r.Char(), yaw = r.Byte();
 			if (r.bad)
 				break;
 			if (m.nNext >= MAX_UNITS)
@@ -418,7 +451,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 			Unit& u = m.next[m.nNext++];
 			u.player = player;
 			u.kind = bits & 7;
-			u.side = (bits & 8) ? 2 : 1;
+			u.side = side <= MAX_SIDES ? side : 0;
 			if (u.kind == UNIT_MUTANT || (u.kind == UNIT_FOEAI && player == 255))
 				u.side = 0;
 			if (u.kind == UNIT_MUTANT || u.kind == UNIT_FOEAI)
@@ -473,7 +506,7 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 	case OP_NAMES:
 	{
 		const int n = r.Byte();
-		for (int s = 1; s <= n && s <= 2 && !r.bad; s++)
+		for (int s = 1; s <= n && s <= MAX_SIDES && !r.bad; s++)
 		{
 			char* const out[2] = {m.sideName[s], m.sideTag[s]};
 			const int cap[2] = {(int)sizeof(m.sideName[s]), (int)sizeof(m.sideTag[s])};
@@ -490,6 +523,36 @@ inline bool Apply(Model& m, const void* data, int size, float now)
 				out[f][put] = 0;
 			}
 		}
+		break;
+	}
+	case OP_LOOK:
+	{
+		const int side = r.Byte(), sides = r.Byte(), flags = r.Byte();
+		SideLook k = {};
+		for (unsigned char& c : k.rgb)
+			c = (unsigned char)r.Byte();
+		char* const out[3] = {k.model, k.emblem, k.picture};
+		const int cap[3] = {(int)sizeof(k.model), (int)sizeof(k.emblem), (int)sizeof(k.picture)};
+		for (int f = 0; f < 3 && !r.bad; f++)
+		{
+			const int len = r.Byte();
+			bool good = len < cap[f];
+			for (int i = 0; i < len && !r.bad; i++)
+			{
+				const int c = r.Byte();
+				good = good && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-');
+				if (good)
+					out[f][i] = (char)c;
+			}
+			if (!good)
+				memset(out[f], 0, cap[f]); // it names a file: a name that is not a plain one is none
+		}
+		if (r.bad || side < 1 || side > MAX_SIDES)
+			break;
+		k.have = true;
+		k.colour = (flags & 1) != 0;
+		m.look[side] = k;
+		m.sides = sides >= 2 && sides <= MAX_SIDES ? sides : 2;
 		break;
 	}
 	case OP_MAST:
@@ -869,6 +932,8 @@ struct Rgb
 const Rgb NEUTRAL = {170, 170, 176}; // a zone nobody holds, a free node, a spectator's name
 const Rgb MSR = {90, 150, 235};      // side 1, the scoreboard's blue
 const Rgb INS = {226, 92, 72};       // side 2, the scoreboard's red
+const Rgb SIDE3_MAP = {240, 216, 36}; // sides 3 and 4 on the radar and the glows: the command windows' yellow and green
+const Rgb SIDE4_MAP = {112, 200, 58};
 const Rgb AMBER = {240, 176, 48};    // a zone being taken
 const Rgb CUT = {240, 56, 48};       // a refinery cut off
 const Rgb MARK = {250, 240, 160};    // the commander's marks
@@ -882,7 +947,12 @@ const Rgb SELF = {245, 245, 250};    // the player's own arrow
 
 inline Rgb SideColour(int side)
 {
-	return side == 1 ? MSR : (side == 2 ? INS : NEUTRAL);
+	if (cmdui::SideGiven(side))
+	{
+		const cmdui::Rgb c = cmdui::SideCol(side);
+		return {c.r, c.g, c.b};
+	}
+	return side == 1 ? MSR : (side == 2 ? INS : (side == 3 ? SIDE3_MAP : (side == 4 ? SIDE4_MAP : NEUTRAL)));
 }
 
 inline Rgb MarkColour(int kind)

@@ -28,6 +28,7 @@ Under H9XASH. The Strategy files put their own values back on the next map, so a
   st_mech_pilot1     st_mech_pilot2       the pilot thrown from a wreck
   tsm_class1 .. tsm_class9                the players' class models (each also in mp_teammodels)
   st_neutral_model                        the zones' neutral defenders
+  sides 3 and 4                           the same cvars with 3 and 4; st_side3_color, st_side4_color
 
 Details: STRATEGY_ADMIN.txt, WHAT THE SIDES ARE CALLED AND WEAR.
 
@@ -87,10 +88,12 @@ The haze follows the limit by itself (VIEW_DISTANCE.txt).
   Fire        st_vehicle_ff (0: vehicle weapons spare the own side)
   Seats       st_veh_take_bot_seat, st_veh_call, st_veh_call_radius, st_veh_call_cooldown
 
-Off until they have been tested in a game:
-  st_supply 1         supplies for respawns and vehicles (STRATEGY.txt 8.19); st_supply.amxx must be in the plugin list
+On by default since 22 Dec 2026, not tried in a game (0 turns them off):
   st_satchel 1        the satchel charge (8.23); st_antiveh.amxx must be in the plugin list
   st_rocket_light 1   the light rocket launcher (8.23)
+
+Off until they have been tested in a game:
+  st_supply 1         supplies for respawns and vehicles (STRATEGY.txt 8.19); st_supply.amxx must be in the plugin list
 
 
 8. TWO MAPCONFIGS

@@ -68,7 +68,38 @@ stock St_BotClassShare(cls)
 /// who play it. While people are on the side one place of a capped class stays open for them beside those they hold.
 stock St_BotClassWant(cls, bots, cap, people, held)
 {
-	new want = (bots * St_BotClassShare(cls) + 50) / 100;
+	return St_BotClassWantLean(cls, bots, cap, people, held, 0);
+}
+
+/// What a class's share grows by, in percent, for what an AI-led side has met lately (st_ai_classes): Heavies, whose launchers hurt tanks and
+/// buildings, against armour; Breachers while it attacks a building; Medics and Marksmen against many men on foot. The Assaults are fewer for it.
+stock St_BotClassLean(cls, armour, foot, siege)
+{
+	if (cls == 4)
+	{
+		new tanks = armour > 3 ? 3 : armour;
+		return tanks * 3 + (siege > 0 ? 2 : 0);
+	}
+	if (cls == 5)
+	{
+		return siege > 0 ? 5 : 0;
+	}
+	if (cls == 6)
+	{
+		return foot >= 8 ? 3 : 0;
+	}
+	if (cls == 3)
+	{
+		return (foot >= 8 && armour == 0) ? 3 : 0;
+	}
+	return 0;
+}
+
+/// St_BotClassWant with a share grown by lean percent.
+stock St_BotClassWantLean(cls, bots, cap, people, held, lean)
+{
+	new share = St_BotClassShare(cls) + (bots >= 8 ? lean : 0);   // a few bots: the plain mix, or rounding leaves no Assault
+	new want = (bots * share + 50) / 100;
 	if (cap < 0)
 	{
 		return 0;

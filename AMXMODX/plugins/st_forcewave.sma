@@ -18,6 +18,7 @@
 #include <st_forcewave>
 #include <tsm_api>
 #include <h9_uinfo>
+#include <st_side>
 
 #define PLUGIN  "ST Force Wave"
 #define VERSION "0.1"
@@ -27,9 +28,9 @@
 #define SLOTS   129
 
 new g_cv_on, g_cv_cost, g_cv_cool, g_cv_min;
-new Float:g_ready[3];      // the game time the side's next call is allowed
-new g_shown[3];            // the commander last told, per side
-new g_sum[3];              // what he was told
+new Float:g_ready[ST_SIDES + 1];      // the game time the side's next call is allowed
+new g_shown[ST_SIDES + 1];            // the commander last told, per side
+new g_sum[ST_SIDES + 1];              // what he was told
 new g_msg;
 new bool:g_on;
 
@@ -91,7 +92,7 @@ public cmd_wave(id)
 		return PLUGIN_CONTINUE;
 	}
 	new side = st_side(id);
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		return PLUGIN_HANDLED;
 	}
@@ -112,7 +113,7 @@ public cmd_wave(id)
 public nat_force_wave(plugin, params)
 {
 	new side = get_param(1);
-	if (!g_on || !st_active() || side < 1 || side > 2 || why_now(side, 1) != ST_FW_OK)
+	if (!g_on || !st_active() || !St_IsSide(side) || why_now(side, 1) != ST_FW_OK)
 	{
 		return 0;
 	}
@@ -122,7 +123,7 @@ public nat_force_wave(plugin, params)
 public nat_state(plugin, params)
 {
 	new side = get_param(1);
-	if (!g_on || !st_active() || side < 1 || side > 2)
+	if (!g_on || !st_active() || !St_IsSide(side))
 	{
 		return 0;
 	}
@@ -230,7 +231,7 @@ public tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		new c = st_commander(side);
 		if (c && (!is_user_connected(c) || is_user_bot(c) || !hud_game(c)))

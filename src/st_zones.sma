@@ -103,7 +103,7 @@ new g_block[ST_MAX_ZONES + 1];          // why the side inside does not move it 
 new g_cnt[ST_MAX_ZONES + 1][3];         // capturers of each side inside at the last tick
 new g_bld_n[ST_MAX_ZONES + 1];         // the buildings standing in each zone, looked at each second (12.2)
 new g_bld_ent[ST_MAX_ZONES + 1][ZN_BLD_MAX], g_bld_side[ST_MAX_ZONES + 1][ZN_BLD_MAX];
-new g_soldiers[ST_MAX_ZONES + 1][3];    // msscript soldiers of each side inside, counted each second
+new g_soldiers[ST_MAX_ZONES + 1][ST_SIDES + 1];    // msscript soldiers of each side inside, counted each second
 new g_ring[ST_MAX_ZONES + 1];
 new g_beacon[ST_MAX_ZONES + 1];
 
@@ -369,7 +369,7 @@ publish(z)
 	}
 	tsb_ring(r, g_state[z], (g_state[z] == TSB_TAKING) ? g_taker[z] : 0, progress, g_height[z], g_cnt[z][1], g_cnt[z][2]);
 	new may = 0;
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (block_for(z, s) == ST_CAPB_OK)
 		{
@@ -379,7 +379,7 @@ publish(z)
 	set_pev(r, pev_iuser4, may);
 	// the sides the links join to it, defenders or not (vuser2 x, bit 1 side 1, bit 2 side 2; docs\BOT_OBJECTIVES.txt 2.5)
 	new linked = 0;
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
 		if (get_pcvar_num(g_cv_links) == 0 || St_CanTake(st_zone_links(z), held_mask(s)))
 		{
@@ -453,14 +453,14 @@ public task_tick()
 	}
 
 	// Who stands in which zone, by side: the nearest zone takes one who stands in several.
-	new cnt[ST_MAX_ZONES + 1][3];
+	new cnt[ST_MAX_ZONES + 1][ST_SIDES + 1];
 	new players[MAX_PLAYERS], pnum;
 	get_players(players, pnum, "a");
 	for (new i = 0; i < pnum; i++)
 	{
 		new id = players[i];
 		new side = st_side(id);
-		if ((side != 1 && side != 2) || !tsm_in_play(id))
+		if ((!St_IsSide(side)) || !tsm_in_play(id))
 		{
 			continue;
 		}
@@ -535,7 +535,7 @@ count_soldiers()
 		new side = pev(ent, pev_team);
 		new Float:hp;
 		pev(ent, pev_health, hp);
-		if ((side != 1 && side != 2) || hp <= 0.0)
+		if ((!St_IsSide(side)) || hp <= 0.0)
 		{
 			continue;
 		}
@@ -759,7 +759,7 @@ set_state(z, value, taker)
 	// The core's taker: the side moving a zone it does not hold (its own side winning it back takes nothing).
 	new told = (value == TSB_TAKING && taker != g_owner[z]) ? taker : 0;
 	new progress = told ? taking_pct(z, told) : -1;
-	if (told && told != g_told_taker[z] && (g_owner[z] == 1 || g_owner[z] == 2) && get_gametime() >= g_warned[z])
+	if (told && told != g_told_taker[z] && (St_IsSide(g_owner[z])) && get_gametime() >= g_warned[z])
 	{
 		// the holders hear that the enemy is taking their zone, once in 30 s a zone
 		g_warned[z] = get_gametime() + 30.0;
@@ -787,7 +787,7 @@ taking_pct(z, taker)
 {
 	new full = St_CapFull(get_pcvar_num(g_cv_time));
 	new owner = g_owner[z];
-	if (owner == 3 - taker)
+	if (St_IsFoe(taker, owner))
 	{
 		new held = (owner == 1) ? g_prog[z] : -g_prog[z];
 		return 100 - St_CapPercent(max(held, 0), full);
@@ -878,7 +878,10 @@ take(z, side, const players[], pnum)
 	formatex(line, charsmax(line), "%s took zone %c (%s) -- %s holds %d of %d.", first[0] ? first : sname, g_letter[z], g_name[z], sname, held,
 		g_zone_n);
 	st_notify(ST_TO_SIDE(side), ST_NK_ZONE, ST_NL_INFO | ST_NF_GOOD, side, "Zone captured", "", "%s", line);
-	st_notify(ST_TO_SIDE(3 - side), ST_NK_ZONE, ST_NL_WARN, side, "Enemy took a zone", "", "%s", line);
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		st_notify(ST_TO_SIDE(foe), ST_NK_ZONE, ST_NL_WARN, side, "Enemy took a zone", "", "%s", line);
+	}
 }
 
 /// Each human standing in a zone sees it: the taker's bar, contested, or why nothing moves.

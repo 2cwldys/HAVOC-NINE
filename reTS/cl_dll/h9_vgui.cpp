@@ -1391,6 +1391,8 @@ CHudH9PanelsV2 s_V2Hud;
 
 void SideColour(int side, int& r, int& g, int& b)
 {
+	if (H9Strategy_TeamColour(side, r, g, b))
+		return;
 	if (side == 1)
 	{
 		r = 0;

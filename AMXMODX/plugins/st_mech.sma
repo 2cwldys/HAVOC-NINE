@@ -80,8 +80,8 @@
 #define SND_DOWN        "death/droid_powerdown.wav"
 #define MDL_GIBS        "models/mechgibs.mdl"
 
-new g_side_model[3][32] = { "mech_bm_bot", "mech_msr_bot", "mech_ins_bot" };   // the walker's player model per side (st_mech_model1 / st_mech_model2 change the two sides)
-new g_pilot_name[3][32];       // the dead pilot's model per side (0 free, 1, 2): st_mech_pilot1 / st_mech_pilot2, else tsm_class1's, else h9_mechpilot.inc's
+new g_side_model[ST_SIDES_MAX + 1][32] = { "mech_bm_bot", "mech_msr_bot", "mech_ins_bot", "mech_bm_bot", "mech_bm_bot" };   // the walker's player model per side (st_mech_model1 .. 4 change the sides'; 3 and 4: the neutral walker)
+new g_pilot_name[ST_SIDES_MAX + 1][32];   // the dead pilot's model per side (0 free, 1 .. 4): st_mech_pilot1 .. 4, else tsm_class1's, else h9_mechpilot.inc's
 new const g_hit_snd[][] = { "debris/metal1.wav", "debris/metal2.wav", "debris/metal3.wav", "debris/metal4.wav", "debris/metal5.wav" };
 new const g_spark_snd[][] = { "buttons/spark1.wav", "buttons/spark3.wav", "buttons/spark4.wav", "buttons/spark5.wav", "buttons/spark6.wav" };
 
@@ -118,9 +118,9 @@ new const g_power_off[][STEP] =
 new bool:g_on_ok[sizeof g_power_on], bool:g_off_ok[sizeof g_power_off];
 new bool:g_hit_ok[sizeof g_hit_snd], bool:g_spark_ok[sizeof g_spark_snd];
 new bool:g_snd_thrust, bool:g_snd_boom, bool:g_snd_down;
-new g_model_idx[3];             // the three Mech models (0: not on disk)
+new g_model_idx[ST_SIDES + 1];             // the three Mech models (0: not on disk)
 new g_spr_flash, g_spr_smoke, g_spr_bigdust, g_spr_billow, g_spr_boom, g_mdl_gibs;
-new bool:g_pilot_ok[3];
+new bool:g_pilot_ok[ST_SIDES + 1];
 
 // the walkers: slot 0 .. SW_MAX - 1
 new g_ent[SW_MAX];              // its entity (0: a free slot)
@@ -198,24 +198,38 @@ sprite_ok(const path[])
 /// Assault model (tsm_class1), else h9_mechpilot.inc's.
 models_read()
 {
-	new word[32], cv[4];
-	cv[0] = register_cvar("st_mech_model1", "");   // side 1's Mech walker model (a folder of models/player); blank: mech_msr_bot
-	cv[1] = register_cvar("st_mech_model2", "");   // side 2's Mech walker model; blank: mech_ins_bot
-	cv[2] = register_cvar("st_mech_pilot1", "");   // side 1's dead pilot's model; blank: the first model of side 1 in tsm_class1
-	cv[3] = register_cvar("st_mech_pilot2", "");   // side 2's dead pilot's model; blank: the first model of side 2 in tsm_class1
+	new word[32], cv_walker[ST_SIDES_MAX + 1], cv_pilot[ST_SIDES_MAX + 1];
+	cv_walker[1] = register_cvar("st_mech_model1", "");   // side 1's Mech walker model (a folder of models/player); blank: mech_msr_bot
+	cv_walker[2] = register_cvar("st_mech_model2", "");   // side 2's Mech walker model; blank: mech_ins_bot
+	cv_walker[3] = register_cvar("st_mech_model3", "");   // side 3's; blank: the neutral walker
+	cv_walker[4] = register_cvar("st_mech_model4", "");   // side 4's; blank: the neutral walker
+	cv_pilot[1] = register_cvar("st_mech_pilot1", "");    // side 1's dead pilot's model; blank: the first model of side 1 in tsm_class1
+	cv_pilot[2] = register_cvar("st_mech_pilot2", "");    // side 2's dead pilot's model; blank: the first model of side 2 in tsm_class1
+	cv_pilot[3] = register_cvar("st_mech_pilot3", "");    // side 3's; blank: h9_mechpilot.inc's neutral one
+	cv_pilot[4] = register_cvar("st_mech_pilot4", "");    // side 4's; blank: h9_mechpilot.inc's neutral one
 	copy(g_pilot_name[0], charsmax(g_pilot_name[]), H9PILOT_FREE);
 	copy(g_pilot_name[1], charsmax(g_pilot_name[]), H9PILOT_MSR);
 	copy(g_pilot_name[2], charsmax(g_pilot_name[]), H9PILOT_INS);
-	for (new s = 1; s <= 2; s++)
+	copy(g_pilot_name[3], charsmax(g_pilot_name[]), H9PILOT_FREE);
+	copy(g_pilot_name[4], charsmax(g_pilot_name[]), H9PILOT_FREE);
+	for (new s = 1; s <= ST_SIDES; s++)
 	{
-		get_pcvar_string(cv[s - 1], word, charsmax(word));
+		get_pcvar_string(cv_walker[s], word, charsmax(word));
 		trim(word);
+		if (!word[0] && s > 2)
+		{
+			st_faction_model(s, "mech", word, charsmax(word));
+		}
 		if (word[0])
 		{
 			copy(g_side_model[s], charsmax(g_side_model[]), word);
 		}
-		get_pcvar_string(cv[s + 1], word, charsmax(word));
+		get_pcvar_string(cv_pilot[s], word, charsmax(word));
 		trim(word);
+		if (!word[0] && s > 2)
+		{
+			st_faction_model(s, "pilot", word, charsmax(word));
+		}
 		if (!word[0])
 		{
 			st_class_side_model(1, s, word, charsmax(word));
@@ -237,7 +251,7 @@ public plugin_precache()
 		return;
 	}
 	models_read();
-	for (new s = 0; s < 3; s++)
+	for (new s = 0; s < ST_SIDES + 1; s++)
 	{
 		new path[96];
 		formatex(path, charsmax(path), "models/player/%s/%s.mdl", g_side_model[s], g_side_model[s]);
@@ -249,7 +263,7 @@ public plugin_precache()
 	g_spr_billow = sprite_ok("sprites/black_smoke1.spr");
 	g_spr_boom = sprite_ok("sprites/zerogxplode.spr");
 	g_mdl_gibs = sprite_ok(MDL_GIBS);
-	for (new s = 0; s < 3; s++)
+	for (new s = 0; s < ST_SIDES + 1; s++)
 	{
 		g_pilot_ok[s] = h9pilot_precache(g_pilot_name[s]);
 	}
@@ -351,7 +365,7 @@ bool:is_walker(ent)
 
 model_of(side)
 {
-	new s = (side == 1 || side == 2) ? side : 0;
+	new s = (St_IsSide(side)) ? side : 0;
 	return g_model_idx[s] ? s : (g_model_idx[1] ? 1 : 2);
 }
 
@@ -391,7 +405,7 @@ make_walker(side, const Float:origin[3], Float:yaw)
 	ang[1] = yaw;
 	set_pev(ent, pev_angles, ang);
 	g_ent[r] = ent;
-	g_side[r] = (side == 1 || side == 2) ? side : 0;
+	g_side[r] = (St_IsSide(side)) ? side : 0;
 	g_pilot[r] = 0;
 	g_hp[r] = full_hp();
 	g_m60_set[r] = false;
@@ -971,7 +985,7 @@ public ham_pilot_killed(id, killer, gib)
 	pev(id, pev_origin, at);
 	pev(id, pev_angles, ang);
 	boom(at);
-	new k = (g_side[r] == 1 || g_side[r] == 2) ? g_side[r] : 0;
+	new k = (St_IsSide(g_side[r])) ? g_side[r] : 0;
 	if (g_pilot_ok[k])
 	{
 		h9pilot_body(g_pilot_name[k], at, ang[1], 20.0);

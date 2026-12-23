@@ -387,6 +387,7 @@ target_sources(client PRIVATE
 	h9_marker_v2.h
 	h9_teamsel.h
 	h9_teamsel_v2.h
+	h9_teamsel_pics.h
 	h9_fullmap.h
 	h9_fullmap_v2.h
 	h9_vehdes.h
@@ -707,8 +708,8 @@ set_target_properties(render_vehdes_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_fullmap_v2 EXCLUDE_FROM_ALL tests/render_fullmap_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_fullmap_v2.h h9_strategy_calc.h h9_stfx_calc.h h9_marker_v2.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_fullmap_v2 PRIVATE . ../dlls)
 set_target_properties(render_fullmap_v2 PROPERTIES CXX_STANDARD 17)
-# The team select window (h9_teamsel_v2.h) and its rules: render_teamsel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
-add_executable(render_teamsel_v2 EXCLUDE_FROM_ALL tests/render_teamsel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamsel_v2.h h9_cmdui.h h9_cmdui_kit.h)
+# The team select window (h9_teamsel_v2.h), its pictures and its rules: render_teamsel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H] [game folder]
+add_executable(render_teamsel_v2 EXCLUDE_FROM_ALL tests/render_teamsel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamsel_v2.h h9_teamsel_pics.h h9_mdlpic.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_teamsel_v2 PRIVATE . ../dlls)
 set_target_properties(render_teamsel_v2 PROPERTIES CXX_STANDARD 17)
 # A server's menus, notices and panels in the UI v2 look (h9_panel_v2.h): render_panel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]

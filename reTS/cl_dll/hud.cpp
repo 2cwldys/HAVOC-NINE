@@ -44,6 +44,7 @@
 #include "h9_vehdes.h"
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 #include "h9_cmdui_engine.h" // H9 Strategy UI v2: H9CmdUi_Init, H9CmdUi_Reset, the look of Strategy's screens (client.dll item 250)
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
@@ -101,6 +102,7 @@ public:
 			color[0] = iTeamColors[iTeam][0];
 			color[1] = iTeamColors[iTeam][1];
 			color[2] = iTeamColors[iTeam][2];
+			H9Strategy_TeamColour(iTeam, color[0], color[1], color[2]); // Strategy: the server's, where it gave one
 		}
 	}
 

@@ -615,6 +615,7 @@ stock bool:St_DriveSeatFree(seats, keeper, wreck)
 #define ST_AIR_NEAR          1400 // a flyer with an unload order lands within this of its point; then everybody gets out
 #define ST_AIR_LAND          900  // ... and looks for its place this far round the point
 #define ST_AIR_WAIT          25   // on the ground an AI pilot waits this long for those on their way to it
+#define ST_AIR_PERSON        5    // ... and this long after a person of the side took a seat in it
 #define ST_AIR_PAD           300  // a move to a point this near a Helipad of the side lands on it
 
 /// What an AI pilot does with an order; there: whether he stands or hovers where a hold keeps him; pad: the point is a free Helipad of his side.
@@ -655,6 +656,12 @@ stock bool:St_FlyServed(hull, bool:loading, secs)
 stock bool:St_FlyWaits(coming, secs)
 {
 	return coming > 0 && secs < ST_AIR_WAIT;
+}
+
+/// Whether he still waits on the ground for a person who has just taken a seat; since: seconds ago (below 0: nobody did).
+stock bool:St_FlySettles(since)
+{
+	return since >= 0 && since < ST_AIR_PERSON;
 }
 
 /* ---- the order queue (STRATEGY.txt 14.3) ------------------------------------------------------------------------------- */

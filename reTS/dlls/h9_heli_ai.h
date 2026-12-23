@@ -98,12 +98,15 @@ void CH9Vehicle::AirPilotDrive(float dt)
 	}
 }
 
-// A missile is on its way to it: an AI pilot drops a flare, half a second after he is warned.
+// A missile is on its way to it: an AI pilot drops a flare, half a second after he is warned. A lock nearly on: one too, while he has them all
+// (st_ai_smoke), so that there is one left for the missile.
 void CH9Vehicle::AirFlares()
 {
 	if (gpGlobals->time >= m_flMissileUntil)
 	{
 		m_flAirWarned = 0;
+		if (gpGlobals->time < m_flLockUntil && !Smoked() && AiFlareOnLock(m_flLockShare, m_decoys) && AiMayDecoy())
+			Decoy(NULL);
 		return;
 	}
 	if (m_flAirWarned <= 0)
@@ -193,7 +196,7 @@ bool CH9Vehicle::SetAirMan(CBaseEntity* pEntity, int seat)
 template <class F> CBaseEntity* CH9Vehicle::AirTarget(const Vector& eye, float reach, float round, const F& takes)
 {
 	const int side = (int)pev->team;
-	if (side != 1 && side != 2)
+	if (!IsSide(side))
 		return NULL;
 	const int MOST = 40;
 	CBaseEntity* could[MOST];
@@ -217,11 +220,11 @@ template <class F> CBaseEntity* CH9Vehicle::AirTarget(const Vector& eye, float r
 		int kind;
 		if (man)
 		{
-			if (!e->IsAlive() || (team != 3 - side && (e->IsPlayer() || team != 99)))
+			if (!e->IsAlive() || (!IsFoe(side, team) && (e->IsPlayer() || team != 99)))
 				continue;
 			kind = GUN_INFANTRY;
 		}
-		else if (team != 3 - side)
+		else if (!IsFoe(side, team))
 			continue;
 		else if (VehicleOf(e))
 		{
@@ -349,7 +352,7 @@ void CH9Vehicle::AirPods()
 		int near = 0;
 		CBaseEntity* o = NULL;
 		while ((o = UTIL_FindEntityInSphere(o, at, 200)) != NULL)
-			if ((o->IsPlayer() || (o->pev->flags & FL_MONSTER)) && o->IsAlive() && (int)o->pev->team == 3 - (int)pev->team)
+			if ((o->IsPlayer() || (o->pev->flags & FL_MONSTER)) && o->IsAlive() && IsFoe((int)pev->team, (int)o->pev->team))
 				near++;
 		return near >= 3;
 	});

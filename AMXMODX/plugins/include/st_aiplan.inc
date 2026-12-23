@@ -256,6 +256,8 @@ stock StAp_PostRoom(men, share, reserve)
 #define ST_AJ_ZONE    2   // a held zone
 #define ST_AJ_ESCORT  3   // a supply truck on its way
 #define ST_AJ_HELP    4   // a zone being taken, a building being hit: the nearest go back there
+#define ST_AJ_PLANT   5   // a refinery far from home (st_ai_posts)
+#define ST_AJ_MATES   6   // one of its own people with more enemies about him than friends (st_ai_help)
 
 /**
  * How many men a post wants.
@@ -272,9 +274,17 @@ stock StAp_PostWant(kind, phase, foes, lost, bool:front)
 	{
 		return StAp_Min(StAp_Max(foes, 1) + 2, 8);
 	}
+	if (kind == ST_AJ_MATES)
+	{
+		return StAp_Min(foes + 1, 5);  // foes: how many more they are than those with him
+	}
 	if (kind == ST_AJ_GUARD)
 	{
 		return StAp_Min(2 + lost + (foes) / 3, 5);
+	}
+	if (kind == ST_AJ_PLANT)
+	{
+		return StAp_Min(1 + lost + (foes) / 3, 4);
 	}
 	if (phase == ST_PH_FINISH && !front)
 	{
@@ -291,7 +301,27 @@ stock StAp_PostRank(kind, foes, lost, bool:front)
 	{
 		rank = 1200;
 	}
+	if (kind == ST_AJ_MATES)
+	{
+		rank = 900;                    // before every guard, after a place that is being lost
+	}
+	if (kind == ST_AJ_PLANT)
+	{
+		rank = 380;                    // before a quiet zone behind, after a barracks
+	}
 	return rank + StAp_Min(foes, 10) * 20 + StAp_Min(lost, 3) * 60 + (front ? 90 : 0);
+}
+
+/// How good a spot is to stand guard on, -1 not at all. low: something low stands before it, towards the enemy; sides: walls beside it (0 to 2); free:
+/// how far he sees over it; off: how far it lies off the way the enemy comes, in degrees.
+stock StAp_GuardSpot(bool:low, sides, free, off)
+{
+	if (free < 400)
+	{
+		return -1;                     // he would look at a wall
+	}
+	new view = StAp_Min(free, 1000);
+	return (view) / 10 + (low ? 150 : 0) + sides * 45 - (off) / 3 + 40;
 }
 
 /// Whether nothing is built any more at a place where the side lost it so often within the last quarter of an hour.
@@ -433,6 +463,58 @@ stock bool:StAp_CloseUp(mine, pack, foes, waited)
 	return mine >= 6 && pack - mine >= 4 && foes <= 0 && waited < 25;
 }
 
+/// How many more enemies than friends are about one of its people, when he needs help: two seen at least. 0: he does not. own counts him too.
+stock StAp_NeedsHelp(foes, own)
+{
+	return (foes >= 2 && foes > own) ? foes - own : 0;
+}
+
+/// Whether those who come late to an attack that has gone in follow it now: three together, or the first of them has waited 25 seconds.
+stock bool:StAp_LateGo(late, waited)
+{
+	return late >= 3 || (late > 0 && waited >= 25);
+}
+
+/* ---- the scout (st_ai_scout) --------------------------------------------------------------------------------------------------------------------- */
+
+#define ST_SO_ON      0   // on his way
+#define ST_SO_SEEN    1   // he (or somebody else) had the place in sight: he comes back
+#define ST_SO_BACK    2   // hit, or two enemies near him: he turns back
+#define ST_SO_LATE    3   // he does not get there
+#define ST_SO_GONE    4   // dead, or somebody else has him now
+#define ST_SCOUT_AGE  120 // seconds nobody has seen a place before the commander sends somebody
+
+/// Whether a side sends a scout: it has people enough, nobody storms its base, and not everybody is on the last attack.
+stock bool:StAp_ScoutWanted(units, danger, bool:storming)
+{
+	return units >= 6 && danger < 50 && !storming;
+}
+
+/// How his trip stands. secs: since he set out; unseen: seconds since anybody of his side saw the place; foes: enemies about him his side sees; lost:
+/// health he lost on the way, per cent; rolls: he drives.
+stock StAp_ScoutStep(secs, unseen, foes, lost, bool:rolls)
+{
+	if (unseen < 3)
+	{
+		return ST_SO_SEEN;
+	}
+	if (lost >= (rolls ? 20 : 25) || foes >= 2)
+	{
+		return ST_SO_BACK;
+	}
+	return secs >= (rolls ? 120 : 150) ? ST_SO_LATE : ST_SO_ON;
+}
+
+/// Seconds until the next one goes: soon after a look that worked, later when the enemy caught him.
+stock StAp_ScoutPause(how)
+{
+	if (how == ST_SO_SEEN)
+	{
+		return 30;
+	}
+	return how == ST_SO_LATE ? 60 : 100;
+}
+
 /* ---- judging the match ---------------------------------------------------------------------------------------------------------------------- */
 
 #define ST_AIS_NONE     0
@@ -561,6 +643,288 @@ stock bool:StAp_CallOff(came, there, foes, quiet, secs)
 	return quiet >= 100;          // nothing moves there
 }
 
+/* ---- the final push (3.8): everything that can move, wave after wave, until the last building and the truck are gone --------------------------- */
+
+/**
+ * Whether it begins now. Both sides may, at the same time.
+ *   minutes   of play      barracks   its finished ones      danger   0 to 100
+ *   own, foes          its force and the most it saw of the enemy's together lately (men; a vehicle counts several)
+ *   ours, theirs       zones       left   the enemy's buildings that stand, his truck one of them (the HUD tells both sides)
+ * Ahead it begins early; the longer the match, the less it asks for: a side that waits for ever ends nothing.
+ */
+stock bool:StAp_Pushes(minutes, barracks, danger, own, foes, ours, theirs, left)
+{
+	if (barracks < 1 || danger >= 70 || minutes < 12 || own < 6)
+	{
+		return false;
+	}
+	if (left <= 4 && own * 10 >= foes * 7)
+	{
+		return true;               // hardly anything of his stands
+	}
+	if (minutes >= 15 && ours >= theirs + 2 && own >= foes)
+	{
+		return true;
+	}
+	if (minutes >= 25 && ours >= theirs && own * 10 >= foes * 9)
+	{
+		return true;
+	}
+	return minutes >= 40 && own * 10 >= foes * 7;
+}
+
+/// Whether it stops for a while: no barracks to come back from, its base about to fall, or so many waves in a row that brought nothing down (dry).
+stock bool:StAp_PushEnds(barracks, danger, own, foes, dry)
+{
+	return barracks < 1 || dry >= 4 || (danger >= 80 && own < foes);
+}
+
+/// Whether the next wave goes: most of the side is back on its feet (alive: per cent of the men), or it waited long enough.
+stock bool:StAp_PushReady(alive, secs)
+{
+	return alive >= 60 || secs >= 45 || secs < 0;
+}
+
+/// The force a wave wants: what the target asks for, but never more than seven tenths of what there is, so that it goes.
+stock StAp_PushNeed(need, available)
+{
+	new most = available * 7;
+	return StAp_Max(StAp_Min(need, (most) / 10), 3);
+}
+
+/**
+ * Whether a wave goes on though StAi_OpNext or StAp_CallOff would end it.
+ *   quiet   seconds since anything was won there      there   men of it at the target      foes   enemies it sees there      came   got there so far
+ */
+stock bool:StAp_PushStays(quiet, there, foes, came)
+{
+	if (quiet < 45)
+	{
+		return there > 0 || came < 3;      // it does damage, or it is only arriving
+	}
+	return quiet < 150 && there >= 3 && foes < there * 2;
+}
+
+/// Whether credits buy a respawn wave in the push: every one that lets a third of the living come back at once, when the pool can pay (spare).
+stock bool:StAp_PushWave(waiting, living, spare)
+{
+	return spare >= 0 && waiting >= 3 && waiting * 3 >= living;
+}
+
+/// What a building is worth as the push's target on top of the rest: what brings his men back first; near what just fell before far away (dist, chained).
+stock StAp_PushWorth(bool:barracks, bool:chained, dist)
+{
+	new s = barracks ? 80 : 0;
+	if (chained)
+	{
+		s += StAp_Max(160 - (dist) / 50, 0);
+	}
+	return s;
+}
+
+/* ---- where its dead bots come back (3.8, st_ai_spawns) ------------------------------------------------------------------------------------- */
+
+#define ST_ASP_FRONT    0     // the open spawn point nearest the front, st_loadout's for everybody
+#define ST_ASP_HELP     1     // the one nearest a place of its own that is under attack
+#define ST_ASP_ATTACK   2     // nearest the target of the attack under way
+#define ST_ASP_BUILD    3     // an Engineer: nearest a frame that waits for builders
+
+/// How good a spawn point is for a place, -1 not at all. dist: to the place; foes: enemies seen at the spawn point; left: its supplies, -1 no limit.
+stock StAp_SpawnWorth(dist, foes, left)
+{
+	if (foes >= 3 || left == 0)
+	{
+		return -1;      // they would be shot as they appear
+	}
+	new s = 40000 - StAp_Min(dist, 36000) - foes * 1500;
+	return left > 0 && left < 3 ? (s) / 2 : s;
+}
+
+/// What a dead bot comes back for. n: a number of his own, to share them out; foes: enemies at the place under attack; attacking: its attack is under
+/// way; frames: a frame waits.
+stock StAp_SpawnFor(n, bool:engineer, foes, bool:attacking, bool:frames)
+{
+	if (engineer && frames && foes < 3)
+	{
+		return ST_ASP_BUILD;
+	}
+	if (foes >= 2 && (n % 3 || foes >= 6))
+	{
+		return ST_ASP_HELP;
+	}
+	return attacking ? ST_ASP_ATTACK : ST_ASP_FRONT;
+}
+
+/// A respawn wave to save a place: more enemies there than its own people, enough who wait, credits for it and a spawn point near enough to matter.
+stock bool:StAp_RescueWave(waiting, own, foes, spare, dist)
+{
+	return spare >= 0 && waiting >= 3 && foes >= 3 && foes > own && dist >= 0 && dist <= 5000;
+}
+
+/* ---- the artillery's fire plan (3.8, st_ai_shells) ---------------------------------------------------------------------------------------- */
+
+#define ST_SH_BUILDING  1
+#define ST_SH_TOWER     2     // an MG Tower, an Anti-Air Tower: what holds an attack up
+#define ST_SH_BARRACKS  3     // a barracks, a refinery
+#define ST_SH_GROUP     4     // men together, or a vehicle
+
+/// What a place is worth to the side's artillery, -1 nothing. ours: anybody or anything of its own there; ahead: by the target of the attack that
+/// gathers or goes in; foes: the enemies seen there (a vehicle counts several); laid: it is being shelled already.
+stock StAp_ShellWorth(kind, bool:reached, bool:ours, bool:ahead, foes, bool:laid)
+{
+	if (!reached || ours || (kind == ST_SH_GROUP && foes < 3))
+	{
+		return -1;
+	}
+	new s = 200;
+	if (kind == ST_SH_TOWER)
+	{
+		s = 320;
+	}
+	if (kind == ST_SH_BARRACKS)
+	{
+		s = 260;
+	}
+	if (kind == ST_SH_GROUP)
+	{
+		s = 150;
+	}
+	return s + StAp_Min(foes, 8) * 30 + (ahead ? 150 : 0) + (laid ? 60 : 0);
+}
+
+/// Whether an artillery piece stays where it stands: the target is in its range with some to spare, and no enemy is on it.
+stock bool:StAp_ArtyStays(dist, least, most, foes)
+{
+	return foes < 2 && dist >= least + 300 && dist <= most - 500;
+}
+
+/* ---- walls where the attacks came from (3.8, st_ai_walls) ----------------------------------------------------------------------------- */
+
+/// How many pieces a place that was attacked so often gets.
+stock StAp_WallsWanted(attacks)
+{
+	return attacks < 1 ? 0 : StAp_Min(2 + attacks * 2, 8);
+}
+
+/// Whether it puts a piece there now: not while they are there, not for a place long quiet, and only with credits to spare.
+///   since   seconds since they were last seen there       standing   its barricades on the whole map
+stock bool:StAp_WallNow(attacks, put, since, foes, standing, credits)
+{
+	return put < StAp_WallsWanted(attacks) && since >= 15 && since < 900 && foes <= 0 && standing < 30 && credits >= 700;
+}
+
+/// Which piece is the i-th of a place (0 on): against armour tank traps and barriers first, against men sandbags first; the scrap wall needs its
+/// research (walls). As st_field.inc's ST_KIND_*: 6 sandbags, 7 barrier, 8 tank trap, 9 scrap wall.
+stock StAp_WallKind(i, bool:armour, bool:walls)
+{
+	new k = (i) % 4;
+	if (armour)
+	{
+		return k == 0 || k == 2 ? 8 : (k == 1 ? 7 : (walls ? 9 : 6));
+	}
+	return k == 0 || k == 2 ? 6 : (k == 1 && walls ? 9 : 7);
+}
+
+/// How far beside the middle the i-th piece stands: 0, then left and right by turns, so that a man passes between them.
+stock StAp_WallSide(i, gap)
+{
+	new n = (i + 1) / 2;
+	return i % 2 ? n * gap : -n * gap;
+}
+
+/* ---- the mutants on the way (3.8, st_ai_march) -------------------------------------------------------------------------------------- */
+
+#define ST_NEST_KNOWN   6     // this much seen of them at a place: a nest, the ways go round it
+#define ST_NEST_SECS    480   // forgotten after so long without one seen
+#define ST_NEST_DETOUR  12    // and round it means so many of the net's steps more at the most; where that is not enough the way goes through
+
+/// Whether a man on the long way to the rally point waits a moment for those behind him: alone the mutants get him.
+///   steps    his way to the rally point       mates   men of the attack near him       behind   those a little behind him       waited   seconds so far
+stock bool:StAp_MarchWaits(steps, mates, behind, foes, waited)
+{
+	return steps >= 8 && mates < 3 && behind >= 1 && mates + behind >= 2 && foes <= 0 && waited < 25;
+}
+
+/// Whether he turns on a mutant his side sees near him or near one of those he walks with, instead of walking on.
+stock bool:StAp_MarchFights(dist, steps, foes, spent)
+{
+	return dist < 1100 && steps >= 5 && foes <= 0 && spent < 40;
+}
+
+/// Whether a place where mutants were seen is a nest to go round now.
+stock bool:StAp_NestKnown(seen, since)
+{
+	return seen >= ST_NEST_KNOWN && since >= 0 && since < ST_NEST_SECS;
+}
+
+/* ---- the second front (3.8): credits that lie about go to war in two places -------------------------------------------------------------------- */
+
+/// How many men of an attack open a second front (0: nobody). The base stands, credits lie about, nobody storms it, and the attack keeps what it needs.
+stock StAp_SecondFront(men, need, phase, credits, vehicles, danger)
+{
+	if (phase < ST_PH_ARMY || credits < ST_AIDLE || danger >= 40 || vehicles < 3 || men < need + 4 || men < 10)
+	{
+		return 0;
+	}
+	return StAp_Min((men - need) / 2 + 2, 12);
+}
+
+/// And how many of its vehicles go with them: never more than a third.
+stock StAp_SecondCars(vehicles)
+{
+	return StAp_Min((vehicles) / 3, 3);
+}
+
+/// What an enemy building away from his base is worth to the second front (0: not its business): the income first, then where his men come back.
+stock StAp_RaidWorth(kind, foes, steps)
+{
+	if (foes > 6)
+	{
+		return 0;
+	}
+	new s = 0;
+	if (kind == 2)
+	{
+		s = 200;                   // a refinery
+	}
+	if (kind == 1)
+	{
+		s = 170;                   // a barracks
+	}
+	if (s < 1)
+	{
+		return 0;
+	}
+	return StAp_Max(s - foes * 15 - StAp_Min(steps, 60) * 2, 1);
+}
+
+/* ---- vehicles that stand with their crew inside (3.8) ----------------------------------------------------------------------------------------- */
+
+/**
+ * What becomes of a vehicle its driver was told to drive somewhere: 0 it drives on, 1 to a place beside its way first, then on, 2 the crew goes on foot.
+ *   gaveup   its pilot stands (stuck, no way)      idle   seconds since it last got nearer      level   how often it was sent aside since then
+ */
+stock StAp_VehJam(bool:gaveup, idle, level)
+{
+	if (!gaveup && idle < 45)
+	{
+		return 0;
+	}
+	return level >= 2 ? 2 : 1;
+}
+
+/// Whether a damaged vehicle goes back: only where a finished depot mends it, and not for ever (secs: since it turned back; again: since it last gave that up, -1 never).
+stock bool:StAp_VehMends(bool:wants, depots, secs, again)
+{
+	return wants && depots > 0 && secs < 220 && (again < 0 || again >= 120);
+}
+
+/// Whether a crewed vehicle without a job makes room: it stands at a factory or a depot (beside), or among the buildings of its base, for some seconds.
+stock bool:StAp_VehParks(bool:beside, bool:home, still)
+{
+	return still >= (beside ? 6 : 20) && (beside || home);
+}
+
 /// How many Anti-Air Towers it wants: one once an enemy aircraft was seen, more for more of them.
 stock StAp_AaTowers(flyers)
 {
@@ -586,6 +950,16 @@ stock StAp_FlightResearch(bool:armament, phase, factories, vehicles, flown, towe
 		return flown < 1 ? 25 : StAp_Max(530 - towers * 70, 25);
 	}
 	return vehicles < 1 ? 30 : StAp_Max(545 - towers * 60, 30);
+}
+
+/// How much Smoke and Flares is worth when its crews use the smoke (st_ai_smoke): once tanks roll out, more for every vehicle it lost lately.
+stock StAp_SmokeResearch(phase, factories, vehicles, losses)
+{
+	if (phase < ST_PH_ARMY || factories < 1 || vehicles < 1)
+	{
+		return 50;
+	}
+	return 170 + StAp_Min(losses, 6) * 40;
 }
 
 /// How much the Helipad is wanted: Rotor Flight is done (offered), the side has a ground vehicle, and nobody storms its base.
@@ -657,6 +1031,19 @@ stock bool:StAp_AirGoes(bool:gunship, bool:target, bool:clear, hull, men, secs)
 		return men >= 3 || secs >= 30;
 	}
 	return men >= 5 || (men >= 3 && secs >= 20) || (men >= 1 && secs >= 45);
+}
+
+/// Whether it is not sent off yet because a person of the side stands beside it, as if to climb in; near: for how many seconds (below 0: nobody).
+/// One who only stands there does not keep it.
+stock bool:StAp_AirHolds(near)
+{
+	return near >= 0 && near < 6;
+}
+
+/// Whether it still stands where it landed, so that a person aboard can get out: down: the seconds since it landed.
+stock bool:StAp_AirLetsOut(people, down)
+{
+	return people > 0 && down < 10;
 }
 
 /// Whether an aircraft that only waits makes room on the Helipad: the next one is built there, and a hurt one is mended there.

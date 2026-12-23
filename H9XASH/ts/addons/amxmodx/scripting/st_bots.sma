@@ -63,6 +63,7 @@ new bool:g_on;
 new bool:g_have_st = true;
 new bool:g_have_tsm = true;
 new bool:g_have_now = true;     // st_loadout with st_class_now
+new bool:g_have_met = true;     // st_aicmdr with st_ai_met
 new bool:g_have_charge = true;  // st_build with st_build_charge
 new g_cv_classes, g_cv_limits;
 
@@ -90,6 +91,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_class_now"))
 	{
 		g_have_now = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_ai_met"))
+	{
+		g_have_met = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_kit_", 7))
@@ -351,9 +357,14 @@ bot_classes()
 		{
 			continue;
 		}
+		new armour = 0, air = 0, foot = 0, siege = 0;
+		if (g_have_met && !st_ai_met(side, armour, air, foot, siege))
+		{
+			armour = foot = siege = 0;
+		}
 		for (new c = 1; c <= ST_BC_COUNT; c++)
 		{
-			want[c] = St_BotClassWant(c, bots, class_cap(c), humans, held[c]);
+			want[c] = St_BotClassWantLean(c, bots, class_cap(c), humans, held[c], St_BotClassLean(c, armour, foot, siege));
 		}
 		for (new id = 1; id <= most; id++)
 		{
@@ -586,13 +597,13 @@ empty_check()
 /// The bot to take out: the bigger side's, never a commander, on foot before aboard, dead before alive. 0 none.
 pick_leaver()
 {
-	new most = get_maxplayers(), count[3], side;
+	new most = get_maxplayers(), count[ST_SIDES + 1], side;
 	for (new id = 1; id <= most; id++)
 	{
 		if (is_user_connected(id))
 		{
 			side = g_have_st ? st_side(id) : 0;
-			if (side == 1 || side == 2)
+			if (St_IsSide(side))
 			{
 				count[side]++;
 			}
@@ -607,10 +618,14 @@ pick_leaver()
 		}
 		side = g_have_st ? st_side(id) : 0;
 		new mine = 0, other = 0;
-		if (side == 1 || side == 2)
+		if (St_IsSide(side))
 		{
 			mine = count[side];
-			other = count[3 - side];
+			// against the smallest of the other sides
+			for (new foe = St_NextFoe(side, 0), first = foe; foe; foe = St_NextFoe(side, foe))
+			{
+				other = (foe == first) ? count[foe] : min(other, count[foe]);
+			}
 		}
 		new score = St_BotLeaveScore(side, mine, other, (g_have_st && st_vehicle_seat(id, seat) > 0) ? 1 : 0, is_user_alive(id) ? 1 : 0);
 		if (score > bests)

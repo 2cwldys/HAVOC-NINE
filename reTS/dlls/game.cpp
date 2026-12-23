@@ -67,6 +67,8 @@ cvar_t h9_sapperstorch = {"h9_sapperstorch", "1", FCVAR_SERVER}; // Strategy's S
 cvar_t h9_buildkit = {"h9_buildkit", "1", FCVAR_SERVER}; // Strategy's construction kit (48) is in this game library
 cvar_t h9_medpack = {"h9_medpack", "1", FCVAR_SERVER}; // Strategy's medpack (49) is in this game library
 cvar_t h9_rocket_light = {"h9_rocket_light", "1", FCVAR_SERVER}; // Strategy's light rocket launcher is in this game library
+// The engine refuses the cvar above: its name is already the server command's (TSLightRocket_Init). So st_antiveh asks for this one.
+cvar_t h9_rocket_light_has = {"h9_rocket_light_has", "1", FCVAR_SERVER};
 cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
 cvar_t h9_satchel = {"h9_satchel", "0", FCVAR_SERVER}; // 1: Strategy's satchel in the hand (51) is in this game library and its models are here (set at each map)
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
@@ -368,6 +370,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_sentrykit);
 	CVAR_REGISTER(&h9_satchel);
 	CVAR_REGISTER(&h9_rocket_light);
+	CVAR_REGISTER(&h9_rocket_light_has);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_realfall);
 	CVAR_REGISTER(&h9_realfall_safe);

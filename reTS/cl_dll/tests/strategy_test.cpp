@@ -266,7 +266,7 @@ static void CheckFeed()
 	zones.Byte(OP_ZONES).Byte(1).Byte(1).Byte('A').Short(100).Short(-200).Short(30).Short(512);
 	CHECK(!zones.To(m));
 	CHECK(!m.zones[1].have);
-	CHECK(!Hello(7, 1, 5, VERSION + 1).To(m));
+	CHECK(!Hello(7, 1, 5, VERSION4 + 1).To(m));
 	CHECK(!m.on && !Radar(m));
 	CHECK(Hello(0, 1).To(m));
 	CHECK(!m.on && !Radar(m) && !Markers(m));
@@ -366,6 +366,32 @@ static void CheckFeed()
 	CHECK(names.To(m));
 	CHECK(!strcmp(SideName(m, 1), "Middle Sea Republic") && !strcmp(SideTag(m, 1), "MSR"));
 	CHECK(!strcmp(SideName(m, 2), "Reds") && !strcmp(SideTag(m, 2), "Reds"));
+
+	// how a side looks (LOOK), and four names: two sides until told, a file name that is not a plain one is none, a short message changes nothing
+	auto text = [](Msg& o, const char* s) {
+		o.Byte((int)strlen(s));
+		for (; *s; s++)
+			o.Byte(*s);
+	};
+	CHECK(m.sides == 2 && !m.look[1].have && !strcmp(SideName(m, 4), "Side 4") && !strcmp(SideName(m, 5), ""));
+	Msg look;
+	look.Byte(OP_LOOK).Byte(3).Byte(4).Byte(1).Byte(10).Byte(20).Byte(255);
+	text(look, "a_model-1"), text(look, "ring"), text(look, "../x");
+	CHECK(look.To(m) && m.sides == 4 && m.look[3].have && m.look[3].colour && m.look[3].rgb[0] == 10 && m.look[3].rgb[2] == 255);
+	CHECK(!strcmp(m.look[3].model, "a_model-1") && !strcmp(m.look[3].emblem, "ring") && !m.look[3].picture[0] && !m.look[4].have);
+	Msg torn;
+	torn.Byte(OP_LOOK).Byte(3).Byte(2).Byte(0).Byte(0).Byte(0).Byte(0).Byte(9).Byte('x');
+	CHECK(!torn.To(m) && m.sides == 4 && !strcmp(m.look[3].model, "a_model-1"));
+	Msg wide;
+	wide.Byte(OP_LOOK).Byte(1).Byte(9).Byte(0).Byte(0).Byte(0).Byte(0);
+	text(wide, "a_name_of_forty_letters_which_is_too_long"), text(wide, ""), text(wide, "own");
+	CHECK(wide.To(m) && m.sides == 2 && m.look[1].have && !m.look[1].colour && !m.look[1].model[0] && !strcmp(m.look[1].picture, "own"));
+	Msg four;
+	four.Byte(OP_NAMES).Byte(4);
+	const char* const w4[8] = {"One", "ONE", "Two", "TWO", "The Third", "TRD", "The Fourth", "FTH"};
+	for (const char* s : w4)
+		text(four, s);
+	CHECK(four.To(m) && !strcmp(SideName(m, 3), "The Third") && !strcmp(SideTag(m, 4), "FTH") && !strcmp(SideName(m, 1), "One"));
 
 	// an unknown op, an empty and a too large message are refused
 	Msg odd;
@@ -986,10 +1012,55 @@ static void CheckOverview()
 	CHECK(Near(OverviewEdge("edge 300"), 300.0f) && OverviewEdge("edge 100") == 0.0f); // a small map's square; below 256 refused
 }
 
+// Version 2 of the feed (three and four sides), byte by byte, and the same ops in version 1 after it.
+static void CheckFourSides()
+{
+	static Model m;
+	Clear(m);
+	cmdui::SideCols().Set(1, {10, 200, 10});
+	cmdui::SideCols().Set(3, {200, 100, 250});
+	CHECK(SideColour(1).g == 200 && SideColour(3).b == 250 && SideColour(2).r == INS.r);
+	cmdui::SideCols().Reset();
+	CHECK(SideColour(1).g == MSR.g && !cmdui::SideGiven(1));
+	CHECK(SideColour(3).r == SIDE3_MAP.r && SideColour(4).g == SIDE4_MAP.g && SideColour(5).r == NEUTRAL.r && SideColour(2).r == INS.r);
+	CHECK(Hello(7, 4, 5, VERSION4).To(m));
+	CHECK(m.on && m.v4 && m.side == 4);
+	Msg z;
+	z.Byte(OP_ZSTATE).Byte(1).Byte(1).Byte(3 | (4 << 3) | 64).Byte(4).Byte(60).Byte(7);
+	CHECK(z.To(m));
+	CHECK(m.zones[1].owner == 3 && m.zones[1].taker == 4 && m.zones[1].base == 4 && m.zones[1].progress == 60 && m.zones[1].defenders == 7);
+	Msg n;
+	n.Byte(OP_NODES).Byte(1).Byte(2).Short(1).Short(2).Short(3).Byte(0).Byte(4);
+	CHECK(n.To(m) && m.nodes[2].home == 4);
+	Msg s;
+	s.Byte(OP_NSTATE).Byte(1).Byte(2).Byte(4 | (NODE_CUTOFF << 3));
+	CHECK(s.To(m) && m.nodes[2].owner == 4 && m.nodes[2].state == NODE_CUTOFF);
+	Msg b;
+	b.Byte(OP_BUILD).Byte(1).Short(9).Byte(3).Byte(4 | ((BLD_STANDING | BLD_SEEN) << 3)).Short(10).Short(20);
+	CHECK(b.To(m) && m.nBuildings == 1 && m.buildings[0].side == 4 && m.buildings[0].flags == (BLD_STANDING | BLD_SEEN) && m.buildings[0].y == 20);
+	Msg u;
+	u.Byte(OP_UNITS).Byte(3).Short(0).Short(0).Byte(2);
+	u.Byte(5).Byte(UNIT_MATE | (2 << 4)).Byte(3).Byte(1).Byte(-1).Byte(64);
+	u.Byte(0).Byte(UNIT_MUTANT).Byte(0).Byte(2).Byte(2).Byte(0);
+	CHECK(u.To(m) && m.nUnits == 2);
+	CHECK(m.units[0].player == 5 && m.units[0].side == 3 && m.units[0].age == 2 && m.units[0].x == UNIT_STEP && m.units[0].y == -UNIT_STEP);
+	CHECK(m.units[1].side == 0 && m.units[1].x == 2 * UNIT_STEP);
+	// a version 1 HELLO: the two-side forms again, and no side past 2
+	CHECK(Hello(7, 4).To(m));
+	CHECK(!m.v4 && m.side == 0);
+	Msg z1;
+	z1.Byte(OP_ZSTATE).Byte(1).Byte(1).Byte(2 | (1 << 2) | (2 << 4) | 64).Byte(10).Byte(3);
+	CHECK(z1.To(m) && m.zones[1].owner == 2 && m.zones[1].taker == 1 && m.zones[1].base == 2 && m.zones[1].progress == 10 && m.zones[1].defenders == 3);
+	Msg b1;
+	b1.Byte(OP_BUILD).Byte(1).Short(9).Byte(3).Byte(2 | (BLD_STANDING << 2)).Short(1).Short(2);
+	CHECK(b1.To(m) && m.buildings[0].side == 2 && m.buildings[0].flags == BLD_STANDING);
+}
+
 int main(int argc, char** argv)
 {
 	setvbuf(stdout, nullptr, _IONBF, 0);
 	CheckFeed();
+	CheckFourSides();
 	CheckRadarMath();
 	CheckSpotting();
 	CheckMarkers();

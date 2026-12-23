@@ -421,7 +421,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_realfall_curve` | `1.5` | the shape between the two: 1 grows straight with the height, above 1 the last metres hurt most. | server library |
 | `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
 | `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
-| `h9_rocket_light` | `1` | mp.dll has the light launcher; the command h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him one, fills it, or takes it (console) | server library |
+| `h9_rocket_light` | `1` | a command, not a cvar: h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him the light launcher, fills it, or takes it (console). The engine refuses the cvar of the same name | server library |
+| `h9_rocket_light_has` | `1` | says that this game library has the light launcher, for st_antiveh: do not change it | server library |
 | `h9_sapperstorch` | `1` | the same for Strategy's Sapper's Torch, weapon 47, the build tool: made on h9_st_ maps only, in no buy menu and no class. | server library |
 | `h9_satchel` | `0` | set by mp.dll at each map: 1 while the satchel's three models are there. | server library |
 | `h9_sentrykit` | `1` | the same for Strategy's sentry kit in the hands (weapon 50): h9_st_ maps only; whoever carries sentry kits has it, its number is how many. | server library |
@@ -676,24 +677,36 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. 13 cvars.
+`src/st_aicmdr.sma`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_aggression` | `50` | 0 careful to 100 bold |
+| `st_ai_classes` | `1` | 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics and Marksmen against men; 0: fixed shares |
+| `st_ai_designs` | `1` | 1: its vehicles are fitted for the enemy it has met: guns and plates against tanks, aircraft or men; 0: the stock designs as they are |
 | `st_ai_difficulty` | `2` | 1 easy to 3 hard: how fast it thinks, what it leaves unspent, how many vehicles it keeps |
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
 | `st_ai_fly_home` | `35` | an AI pilot turns back to the Helipad below this percent of his hull, or with no rockets left (8.11.8; 0: never) |
+| `st_ai_groups` | `1` | 1: its men who are late for an attack follow it three together; 0: one by one |
 | `st_ai_gunship` | `1` | 0: its AI flies no gunship |
 | `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (an mp.dll with the AI pilot is needed) |
+| `st_ai_help` | `1` | 1: its free men go to one of its people who has more enemies about him than friends; 0: they do not |
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
+| `st_ai_march` | `1` | 1: its men wait for each other on a long way, turn on mutants together and go round the places where many were seen (3.8); 0: they do not |
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_oldplan` | `0` | tests only: the side (3: both) that plays the plan of before |
+| `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before |
+| `st_ai_push` | `1` | 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left (3.8); 0: single attacks |
+| `st_ai_scout` | `1` | 1: it sends one man or a buggy to look at what nobody of its side has seen for two minutes (needs `st_duty 1`); 0: only the bot Recons scout |
+| `st_ai_shells` | `1` | 1: it marks targets for its artillery: buildings it knows, towers first, and men it sees together (3.8); 0: only its attack mark |
+| `st_ai_smoke` | `1` | 1: its crews use smoke when hit hard and driving off, and a flare on a lock, and its tanks and APCs carry smoke; 0: flares against a missile only |
+| `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before |
 | `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
+| `st_ai_walls` | `1` | 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked (3.8); 0: only the barriers by the ways in |
 
 #### st_aitest
 
@@ -709,14 +722,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_rocket_light` | `0` | 1: the light launcher is offered |
+| `st_rocket_light` | `1` | 1: the light launcher is offered |
 | `st_rocket_light_cost` | `100` | 1: the light rocket launcher is offered (needs mp.dll's part). |
 | `st_rocket_light_damage` | `400` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
 | `st_rocket_light_kit` | `1` | 1: a Heavy spawns with a launcher (light, or four-rocket once researched) |
 | `st_rocket_light_refill` | `40` | price of filling it |
 | `st_rocket_light_reload` | `8` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
 | `st_rocket_light_spare` | `2` | rockets beside the loaded one |
-| `st_satchel` | `0` | 1: the satchel charge is offered (8.23) |
+| `st_satchel` | `1` | 1: the satchel charge is offered (8.23) |
 | `st_satchel_building` | `400` | to the building it sits on |
 | `st_satchel_carry` | `2` | Carried by one man at once, and out at once for a side. |
 | `st_satchel_cost` | `150` | 1: the satchel is offered at the Armory. |
@@ -839,13 +852,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_duty
 
-`src/st_duty.sma`. Config: `ts_strategy.cfg`. 5 cvars.
+`src/st_duty.sma`. Config: `ts_strategy.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_duty` | `0` | 1: bot Medics go to the wounded of their side and bot Engineers to its damaged vehicles and buildings (st_duty.amxx); 0: off |
 | `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
 | `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
+| `st_duty_rearm` | `1` | 1: a bot whose guns are empty goes to the nearest Armory of its side for rounds and comes back, a sixth of a side's bots at once; also with st_duty 0; 0: not |
+| `st_duty_satchel` | `1` | with st_duty 1 and st_satchel 1: a bot Combat Engineer carries his satchel to an enemy vehicle or building, places it with nobody of his own side near, runs and sets it off; 0: not |
 | `st_duty_scout` | `0` | with st_duty 1: bot Recons scout where nobody of their side has looked for a while; 0: not |
 | `st_duty_share` | `25` | percent of a side's bots and soldiers that may be out for this at once (at most 25) |
 
@@ -956,7 +971,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_mech
 
-`src/st_mech.sma`. Config: `ts_strategy.cfg`. 12 cvars.
+`src/st_mech.sma`. Config: `ts_strategy.cfg`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -966,8 +981,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mech_m60` | `200` | a new walker's M60 rounds beside the 100 in the gun |
 | `st_mech_model1` | (empty) | Side 1's Mech walker model (a folder of models\player, read as the map loads). |
 | `st_mech_model2` | (empty) | Side 2's Mech walker model, as side 1's. |
+| `st_mech_model3` | (empty) | Side 3's Mech walker model; empty: the neutral walker. No effect while two sides play. |
+| `st_mech_model4` | (empty) | Side 4's, as side 3's. |
 | `st_mech_pilot1` | (empty) | Side 1's dead Mech pilot's model. |
 | `st_mech_pilot2` | (empty) | Side 2's dead Mech pilot's model. |
+| `st_mech_pilot3` | (empty) | Side 3's dead Mech pilot's model. No effect while two sides play. |
+| `st_mech_pilot4` | (empty) | Side 4's dead Mech pilot's model. No effect while two sides play. |
 | `st_mech_reach` | `96` | how near a walker the use key climbs in |
 | `st_mech_resist` | `0.25` | the share of a hit a walker takes (8.5: the Mech's 75 percent off) |
 | `st_mech_rockets` | `12` | a new walker's rockets |
@@ -1056,13 +1075,15 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_sentry
 
-`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 16 cvars.
+`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 17 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_sentry_bots` | `0` | 1: an Engineer bot is given sentry kits too; none can place live one yet, so 0 |
+| `st_sentry_bots` | `1` | 1: a bot Engineer is given sentry kits too, places them and live packs them up again (14.14); 0: not |
+| `st_sentry_bots_max` | `4` | sentries of a side its bots may have standing at once, of live st_eng_turret_max |
 | `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
 | `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
+| `st_sentry_crush` | `1` | 1: vehicles run over the other side's sentries: a tank from 100 units a second, a truck, APC or artillery piece from 200; a buggy only hurts both; 0: a sentry stops every vehicle (needs the server and client library) live |
 | `st_sentry_damage` | `16` | damage a round live |
 | `st_sentry_hp` | `400` | a sentry's full health (a new kit's) live |
 | `st_sentry_range` | `1200` | how far it sees and shoots live |
@@ -1155,7 +1176,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_ai_drivers` | `6` | AI drivers a side may have at once (docs\STRATEGY.txt 8.10.10); 0 none |
+| `st_ai_drivers` | `6` | AI drivers a side may have at once; 8 in ts_strategy.cfg (docs\STRATEGY.txt 8.10.10); 0 none |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
 | `st_ai_own_orders` | `4` | AI a player may order while the AI commands (STRATEGY 14.11); 0: none |
 | `st_build_help` | `3000` | free AI this near an unfinished building goes to help build it; 0: none |
@@ -1227,7 +1248,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vmod
 
-`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 42 cvars.
+`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 66 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1240,39 +1261,63 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_model_apc` | (empty) | the apc's model, both sides |
 | `st_veh_model_apc1` | (empty) | the apc's model, side 1 alone |
 | `st_veh_model_apc2` | (empty) | the apc's model, side 2 alone |
+| `st_veh_model_apc3` | (empty) | the apc's model, side 3 alone (when it plays) |
+| `st_veh_model_apc4` | (empty) | the apc's model, side 4 alone (when it plays) |
 | `st_veh_model_arty` | (empty) | the arty's model, both sides |
 | `st_veh_model_arty1` | (empty) | the arty's model, side 1 alone |
 | `st_veh_model_arty2` | (empty) | the arty's model, side 2 alone |
+| `st_veh_model_arty3` | (empty) | the arty's model, side 3 alone (when it plays) |
+| `st_veh_model_arty4` | (empty) | the arty's model, side 4 alone (when it plays) |
 | `st_veh_model_buggy` | (empty) | the buggy's model, both sides |
 | `st_veh_model_buggy1` | (empty) | the buggy's model, side 1 alone |
 | `st_veh_model_buggy2` | (empty) | the buggy's model, side 2 alone |
+| `st_veh_model_buggy3` | (empty) | the buggy's model, side 3 alone (when it plays) |
+| `st_veh_model_buggy4` | (empty) | the buggy's model, side 4 alone (when it plays) |
 | `st_veh_model_heli` | (empty) | the heli's model, both sides |
 | `st_veh_model_heli1` | (empty) | the heli's model, side 1 alone |
 | `st_veh_model_heli2` | (empty) | the heli's model, side 2 alone |
+| `st_veh_model_heli3` | (empty) | the heli's model, side 3 alone (when it plays) |
+| `st_veh_model_heli4` | (empty) | the heli's model, side 4 alone (when it plays) |
 | `st_veh_model_tank` | (empty) | the tank's model, both sides |
 | `st_veh_model_tank1` | (empty) | the tank's model, side 1 alone |
 | `st_veh_model_tank2` | (empty) | the tank's model, side 2 alone |
+| `st_veh_model_tank3` | (empty) | the tank's model, side 3 alone (when it plays) |
+| `st_veh_model_tank4` | (empty) | the tank's model, side 4 alone (when it plays) |
 | `st_veh_model_truck` | (empty) | the truck's model, both sides |
 | `st_veh_model_truck1` | (empty) | the truck's model, side 1 alone |
 | `st_veh_model_truck2` | (empty) | the truck's model, side 2 alone |
+| `st_veh_model_truck3` | (empty) | the truck's model, side 3 alone (when it plays) |
+| `st_veh_model_truck4` | (empty) | the truck's model, side 4 alone (when it plays) |
 | `st_veh_wreck_apc` | (empty) | the apc's wreck model, both sides |
 | `st_veh_wreck_apc1` | (empty) | the apc's wreck model, side 1 alone |
 | `st_veh_wreck_apc2` | (empty) | the apc's wreck model, side 2 alone |
+| `st_veh_wreck_apc3` | (empty) | the apc's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_apc4` | (empty) | the apc's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_arty` | (empty) | the arty's wreck model, both sides |
 | `st_veh_wreck_arty1` | (empty) | the arty's wreck model, side 1 alone |
 | `st_veh_wreck_arty2` | (empty) | the arty's wreck model, side 2 alone |
+| `st_veh_wreck_arty3` | (empty) | the arty's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_arty4` | (empty) | the arty's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_buggy` | (empty) | the buggy's wreck model, both sides |
 | `st_veh_wreck_buggy1` | (empty) | the buggy's wreck model, side 1 alone |
 | `st_veh_wreck_buggy2` | (empty) | the buggy's wreck model, side 2 alone |
+| `st_veh_wreck_buggy3` | (empty) | the buggy's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_buggy4` | (empty) | the buggy's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_heli` | (empty) | the heli's wreck model, both sides |
 | `st_veh_wreck_heli1` | (empty) | the heli's wreck model, side 1 alone |
 | `st_veh_wreck_heli2` | (empty) | the heli's wreck model, side 2 alone |
+| `st_veh_wreck_heli3` | (empty) | the heli's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_heli4` | (empty) | the heli's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_tank` | (empty) | the tank's wreck model, both sides |
 | `st_veh_wreck_tank1` | (empty) | the tank's wreck model, side 1 alone |
 | `st_veh_wreck_tank2` | (empty) | the tank's wreck model, side 2 alone |
+| `st_veh_wreck_tank3` | (empty) | the tank's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_tank4` | (empty) | the tank's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_truck` | (empty) | the truck's wreck model, both sides |
 | `st_veh_wreck_truck1` | (empty) | the truck's wreck model, side 1 alone |
 | `st_veh_wreck_truck2` | (empty) | the truck's wreck model, side 2 alone |
+| `st_veh_wreck_truck3` | (empty) | the truck's wreck model, side 3 alone (when it plays) |
+| `st_veh_wreck_truck4` | (empty) | the truck's wreck model, side 4 alone (when it plays) |
 
 #### st_zones
 
@@ -1693,7 +1738,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 67 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 77 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1765,6 +1810,41 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |
 | `tsm_team2_tag_h9` | (empty) | Side 2's short tag, as side 1's. |
+| `tsm_team3_name` | (empty) | Side 3's name, used when the next is empty. No effect while two sides play. |
+| `tsm_team3_name_h9` | `Helion Syndicate` | Side 3's name (a placeholder a host replaces). No effect while two sides play. |
+| `tsm_team3_tag_h9` | `HEL` | Side 3's short tag; "" the capitals of its name. No effect while two sides play. |
+| `st_side3_model` | (empty) | Side 3's soldier model, as side 1's. No effect while two sides play. |
+| `st_side3_color` | `230 184 40` | Side 3's colour, "red green blue" (yellow). Nothing draws it yet. |
+| `tsm_team4_name` | (empty) | Side 4's name, used when the next is empty. No effect while two sides play. |
+| `tsm_team4_name_h9` | `Verdant Front` | Side 4's name (a placeholder a host replaces). No effect while two sides play. |
+| `tsm_team4_tag_h9` | `VRD` | Side 4's short tag; "" the capitals of its name. No effect while two sides play. |
+| `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
+| `st_side4_color` | `70 170 60` | Side 4's colour, "red green blue" (green). Nothing draws it yet. |
+
+**How to change a team's name, tag, colour, icon and soldier**
+
+In a map's `mapconfigs/<map>.cfg` (or `ts_strategy.cfg` for every map):
+
+```
+// side 1 (side 2: the same with 2)
+tsm_team1_name_h9 "Iron League"
+tsm_team1_tag_h9 "IRL"
+st_side1_color "200 120 40"
+st_side1_emblem "irl"            // gfx/vgui/h9_sides/emblem_irl.tga
+st_side1_picture "irl_soldier"   // gfx/vgui/h9_sides/irl_soldier.tga
+
+// side 3 (side 4: the same with 4)
+tsm_team3_name_h9 "Sable Company"
+tsm_team3_tag_h9 "SBL"
+st_side3_color "160 80 200"
+st_side3_emblem "sbl"
+st_side3_picture ""              // "" the faction file's, else the model
+st_faction3 "hel"                // configs/strategy/factions/hel.ini
+```
+
+The emblem is 256 x 256, white on clear, drawn in the side's colour; the soldier picture 332 x 360; both 32 bit `.tga`
+on the server, downloaded by players as the map loads. All six default to "" (sides 1 and 2: blue and red). Without a
+picture the card draws the soldiers' model (sides 1 and 2: the Assault class's of `tsm_class1`).
 
 #### ts_survival
 

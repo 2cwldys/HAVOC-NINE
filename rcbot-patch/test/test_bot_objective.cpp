@@ -889,6 +889,131 @@ static void vehicleCases()
 	}
 }
 
+// CHANGE 48: how many sides fight. Two is the default and what every case above ran with; here three and four.
+static void sideCases()
+{
+	CHECK(g_sides == 2);
+	CHECK(isSide(1) && isSide(2) && !isSide(0) && !isSide(3) && !isSide(99));
+	CHECK(isFoe(1, 2) && isFoe(2, 1) && !isFoe(1, 1) && !isFoe(1, 0) && !isFoe(0, 1) && !isFoe(1, 3) && !isFoe(1, 99));
+	CHECK(sideBit(1) == 1 && sideBit(2) == 2 && sideBit(3) == 0 && sideBit(0) == 0 && sideBits() == 3);
+
+	{   // a third side is nobody while two fight: no post for its bot, nothing of it attacked
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 3, BK_BARRACKS, BS_DONE, 500, 0) };
+		auto out = run(MODE_STRATEGY, objs, cat(bots(3, { 0, 10 }), bots(1, { 0, 10, 20 }, 0.0f, 10)), noFree());
+		CHECK(out[0].role == R_NONE && out[1].role == R_NONE);
+		CHECK(countRole(out, R_ATTACK) == 0);
+		CHECK(!vehIsEnemy(1, 3, false, true));
+	}
+
+	setSides(0);
+	CHECK(g_sides == 2);   // no such cvar
+	setSides(9);
+	CHECK(g_sides == SIDES_MOST);
+	CHECK(sideBit(3) == 4 && sideBit(4) == 8 && sideBits() == 15 && !isSide(5) && !isSide(99));
+
+	for (int a = 1; a <= 4; a++)
+	{
+		for (int b = 0; b <= 5; b++)
+			CHECK(vehIsEnemy(a, b, false, true) == (b >= 1 && b <= 4 && b != a));
+	}
+
+	{   // a zone side 3 may move is taken by side 3 alone; one it may not is not
+		std::vector<Obj> objs = { szone(1, 0, 1000, 0, 4), szone(2, 0, 1000, 500, 8) };
+		auto out = run(MODE_STRATEGY, objs, cat(cat(bots(1, { 0, 10 }), bots(3, { 0, 10 }, 0.0f, 10)), bots(4, { 0, 10 }, 0.0f, 20)), noFree());
+		CHECK(out[0].role == R_NONE && out[1].role == R_NONE);
+		CHECK(out[2].role == R_TAKE && out[2].obj == oid(K_POINT, 1) && out[3].role == R_TAKE && out[3].obj == oid(K_POINT, 1));
+		CHECK(out[4].role == R_TAKE && out[4].obj == oid(K_POINT, 2) && out[5].role == R_TAKE && out[5].obj == oid(K_POINT, 2));
+	}
+
+	{   // whose hold: side 3 holds it at 0.6; side 4 wears it down; every other side is a foe in it
+		Obj o = szone(1, 3, 0, 0, 15);
+		o.holder = 3;
+		o.progress = 0.6f;
+		CHECK(holdOf(o, 3) == 0.6f && holdOf(o, 1) == -0.6f && holdOf(o, 4) == -0.6f);
+		CHECK(!underAttack(o, 3));
+		o.state = ST_TAKEN;
+		o.taker = 4;
+		CHECK(underAttack(o, 3) && roleValid(&o, R_RETAKE, 3, 1) && !roleValid(&o, R_RETAKE, 4, 1));
+		o.state = ST_QUIET;
+		o.taker = 0;
+		o.nIn[1] = 1;
+		o.nIn[2] = 2;
+		o.nIn[4] = 1;
+		CHECK(foesIn(o, 3) == 4 && foesIn(o, 1) == 3 && underAttack(o, 3));
+	}
+
+	{   // two command trucks to go for: the one nearest the side's zones gets the bots, the other none
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 2, BK_TRUCK, BS_DONE, 4000, 0), building(101, 4, BK_TRUCK, BS_DONE, 1500, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10, 20, 30, 40, 50 }), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 3);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 0);
+	}
+
+	{   // what keeps side 3 out of a zone is attacked by side 3
+		std::vector<Obj> objs = { szone(1, 3, 0, 0), building(100, 2, BK_ARMORY, BS_DONE, 900, 0), building(101, 2, BK_LAB, BS_DONE, 900, 300) };
+		objs[1].zblock = 4;
+		objs[2].zblock = 1;
+		auto out = run(MODE_STRATEGY, objs, bots(3, { 0, 10, 20, 30 }), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) >= 1 && countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 0);
+	}
+
+	{   // four sides with ten bots each: every side gets posts, none in or for what is its own the wrong way round
+		std::vector<Obj> objs;
+		std::vector<Bot> bs;
+
+		for (int s = 1; s <= 4; s++)
+		{
+			const float x = (s & 1) ? -3000.0f : 3000.0f;
+			const float y = s <= 2 ? -3000.0f : 3000.0f;
+			objs.push_back(szone(s, s, x, y, 15 & ~(1 << (s - 1))));
+			objs.push_back(building(100 + s, s, BK_TRUCK, BS_DONE, x * 1.1f, y));
+			objs.push_back(building(110 + s, s, BK_BARRACKS, BS_DONE, x, y * 1.1f, s == 4));
+			std::vector<Bot> own = bots(s, std::vector<float>(10, x), y, s * 20);
+			bs = cat(bs, own);
+		}
+
+		objs.push_back(szone(5, 0, 0, 0, 15));
+		auto out = run(MODE_STRATEGY, objs, bs, noFree());
+		int given[5] = {};
+
+		for (size_t i = 0; i < bs.size(); i++)
+		{
+			if (out[i].role == R_NONE)
+				continue;
+
+			given[bs[i].side]++;
+
+			for (const Obj& o : objs)
+			{
+				if (o.id != out[i].obj)
+					continue;
+
+				CHECK(roleValid(&o, out[i].role, bs[i].side, bs[i].slot));
+				CHECK((out[i].role == R_ATTACK) == (o.kind == K_BUILDING && o.owner != bs[i].side));
+			}
+		}
+
+		for (int s = 1; s <= 4; s++)
+			CHECK(given[s] >= 5);
+
+		CHECK(countRole(out, R_DEFEND) > 0);
+	}
+
+	{   // the order of a side-4 commander
+		Order o;
+		o.slot = 7;
+		o.side = 4;
+		o.kind = O_MOVE;
+		o.serial = 1;
+		CHECK(orderFor(&o, 1, 7, 4) == &o && orderFor(&o, 1, 7, 3) == nullptr);
+		setSides(3);
+		CHECK(orderFor(&o, 1, 7, 4) == nullptr);
+	}
+
+	setSides(2);
+	CHECK(g_sides == 2);
+}
+
 int main()
 {
 	assaultCases();
@@ -899,6 +1024,7 @@ int main()
 	orderCases();
 	blockerCases();
 	vehicleCases();
+	sideCases();
 	timing();
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
 	return g_fail == 0 ? 0 : 1;

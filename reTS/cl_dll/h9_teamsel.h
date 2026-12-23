@@ -1,7 +1,7 @@
 // ---- H9: the team select window ------------------------------------------------------------------------------------------------------------
 // On a Strategy map with the new look (cl_h9_st_ui 1) the server's side menu ("tsm.side", ts_matchmode's; on joining, on .team, after a map
 // change) is drawn as the team select window (h9_teamsel_v2.h) and never as the old menu. The menu itself is still what answers: a pick is its
-// number key, so a server knows nothing of this. Key 4 (auto-assign) is the window's own: it answers with the smaller side's key. ESC or 0 closes.
+// number key, so a server knows nothing of this. Key 4 (auto-assign; 6 where three or four sides play) is the window's own: it answers with the smaller side's key. ESC or 0 closes.
 // Other maps and modes, cl_h9_st_ui 0 and cl_h9_vgui 0 keep the old menu.
 #pragma once
 
@@ -15,6 +15,6 @@ bool H9TeamSel_IsSideText(const char* text);
 bool H9TeamSel_IsUp();
 // A left click while the cursor is up; true when it was the window's (any click while it is up).
 bool H9TeamSel_Click();
-// A number key; true when the window used it itself (4, or a side the server would refuse). The menu's own keys go on to the menu.
+// A number key; true when the window used it itself (auto-assign's, or a side the server would refuse). The menu's own keys go on to the menu.
 bool H9TeamSel_TakesSlot(int slot);
 // ---- end H9 team select ----------------------------------------------------------------------------------------------------------------------

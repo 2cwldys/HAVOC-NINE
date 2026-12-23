@@ -293,7 +293,7 @@
       $("discordError").textContent = "";
       const res = await call("POST", "discord/sync", {}).catch(() => null);
       if (res && res.status === 200 && /^https?:\/\//.test(String(res.data.url || ""))) {
-        location.href = res.data.url;
+        window.top.location.href = res.data.url; // another site: never inside the music's frame
         return;
       }
       say($("discordError"), res ? message(res) : OFFLINE);
