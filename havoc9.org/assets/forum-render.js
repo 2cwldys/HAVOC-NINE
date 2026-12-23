@@ -287,6 +287,44 @@
     return head;
   }
 
+  // a release's notes: lines that begin with "- " become a real list, everything else is drawn as blocks() does
+  function noteBlocks(list, parent) {
+    for (const b of Array.isArray(list) ? list : []) {
+      if (!b || b.t !== "p" || !Array.isArray(b.c)) {
+        blocks([b], parent);
+        continue;
+      }
+      const lines = [[]];
+      for (const n of b.c) {
+        if (typeof n !== "string") lines[lines.length - 1].push(n);
+        else n.split("\n").forEach((part, i) => {
+          if (i) lines.push([]);
+          if (part) lines[lines.length - 1].push(part);
+        });
+      }
+      let ul = null;
+      let words = [];
+      const flush = () => {
+        if (words.length) blocks([{ t: "p", c: words }], parent);
+        words = [];
+      };
+      for (const line of lines) {
+        if (typeof line[0] === "string" && line[0].startsWith("- ")) {
+          flush();
+          if (!ul) parent.append(ul = el("ul", "pn-lines"));
+          const li = el("li");
+          inline([line[0].slice(2), ...line.slice(1)], li, 0);
+          ul.append(li);
+        } else {
+          ul = null;
+          if (words.length) words.push("\n");
+          words.push(...line);
+        }
+      }
+      flush();
+    }
+  }
+
   function patchNotes(view, parent) {
     parent.textContent = "";
     if (!view || !view.page) return;
@@ -303,7 +341,7 @@
     const list = el("div", "pn-list");
     entries.forEach((x, i) => {
       const body = el("div", "pn-body forum-body");
-      blocks(trees[i], body);
+      noteBlocks(trees[i], body);
       // the newest release is open; the ones behind it fold away, so the page stays short
       let card;
       if (i === 0) {

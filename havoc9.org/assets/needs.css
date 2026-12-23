@@ -138,10 +138,25 @@
 }
 
 .pn-entry {
+  scroll-margin-top: 84px; /* the bar at the top */
   padding: 1rem 1.2rem;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-left: 3px solid var(--text-muted);
+}
+
+.pn-lines {
+  margin: 0.2rem 0 1rem;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.pn-lines li {
+  margin: 0.25rem 0;
+}
+
+.pn-lines li::marker {
+  color: var(--orange);
 }
 
 /* the newest release is the one already open */
