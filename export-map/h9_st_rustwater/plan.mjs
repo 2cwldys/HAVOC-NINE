@@ -205,7 +205,7 @@ export const RIDGES = [westSpine, { ...westSpine, id: "spine_ne", name: "Rustgat
   spur, { ...spur, id: "spur_s", name: "Halcyon Spur", at: spur.at.map(mirror) }];
 /** Toxic pools: a basin `deep` under the ground round it; the liquid (production: func_water, !st_toxic) stands `fill` over its floor. */
 const pool = (id, partner, at, r) => ({ id, partner, at, r, deep: 128, fill: 64 });
-const pools = [pool("pool_sw", "pool_ne", K([-5600, -2000]), 700), pool("pool_nw", "pool_se", K([-3600, 5400]), 620), pool("pool_s", "pool_n", K([600, -5600]), 760)];
+const pools = [pool("pool_sw", "pool_ne", K([-5600, -2000]), 700), pool("pool_nw", "pool_se", K([-3600, 5400]), 620), { ...pool("pool_s", "pool_n", K([600, -5600]), 760), bank: 28 }];
 export const POOLS = [...pools, ...pools.map((p) => ({ ...p, id: p.partner, partner: p.id, at: mirror(p.at) }))];
 /** Mounds at the Slag Heaps and the Tailings (the same ground, other colours): [x, y, r, high], placed round the zone's middle. */
 const heaps = [[-400, 300, 340, 240], [300, 400, 290, 190], [-200, -450, 260, 150], [450, -150, 220, 140]].map(([dx, dy, r, h]) => [...plus(ZA.B, [dx * 1.3, dy * 1.3]), r, h]);
@@ -542,6 +542,10 @@ function pooled(x, y, z) {
   for (const p of POOLS) {
     const d = Math.hypot(x - p.at[0], y - p.at[1]);
     if (d < p.r * 1.6) z = Math.min(z, lerp(poolLevel(p), z, smooth(p.r * 0.75, p.r * 1.55, d)));
+    if (p.bank && d < p.r * 1.4 + 1200) { // on a slope: where the ground falls away a bank holds the liquid, its crest `bank` over it, and runs out at 18 degrees
+      const floor = poolLevel(p), crest = floor + p.fill + p.bank, out = d - p.r * 1.4;
+      z = Math.max(z, out <= 0 ? lerp(floor, crest, smooth(p.r * 0.75, p.r * 1.2, d)) : crest - 0.32 * (out < 200 ? (out * out) / 400 : out - 100));
+    }
   }
   return z;
 }

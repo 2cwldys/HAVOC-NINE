@@ -189,6 +189,8 @@ THE ART PASS (2026-12-18: the owner, "make it the best it can be"; textures.mjs,
   THE WRECKS stand as their models now (THE SET PIECES): the column short of Furnace Ford, the assault at Cinderford, the bridge
   guard, the ambush on the haul road, the truck in the channel under the West Rail Bridge, the burnt battery behind Pumpworks.
   THE TOXIC POOLS hold their liquid: a disc of !st_toxic (water: a body wades in it) over each basin's floor, a faint green light over it.
+  The two by the Spines (pool_n, pool_s) lie on a slope: where the ground falls away a bank holds them (plan.mjs `bank`: its crest 28 over the
+  liquid, running out at 18 degrees), so no pool stands over the ground.
   THE LIGHT. The sun (sky.mjs SUN): a warm rust key (255 182 124, 175: 235 until the owner asked the hot spots down, 2026-12-19) low in the west-south-west, 34 degrees up, so the ruins
   throw long shadows across the valley; a cool sky fill (_diffuse_light 118 132 160, 110) so the shade reads blue-grey through the haze and
   the sandstorms' dust, never black. The lights: the furnaces' glow and the ladles' (st_glow texture lights and candle-flicker lamps),
@@ -261,30 +263,30 @@ THE AIR: HAZE AND SANDSTORMS (what H9 has, what the map sets, what is missing)
   STILL OPEN: the bots see through fog and sand (they trace, they do not render). A cvar the weather publishes (h9_weather_sight) and
   RCBot's and msscript's sight held to it are planned (the AI engineer's), with st_radar's spotting held to it too.
 
-COUNTS AND BUDGET (the compile with four bases and the two spurs, 2026-12-22, out/counts.json)
-  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26, -gamma 0.5): hlcsg 18 s, hlbsp 35 s, hlvis 1 s,
-  hlrad ~3.9 min. No leak, no brush dropped. hlbsp warns of 85 "ambiguous leafnode" spots (507 at the art pass, nearly all the
-  Railhead's thin rails, now noclip, and its two tracks' beds overlapping, now one formation); 51 are still at the Railhead, where the
-  formation's lengths meet the ground's cells (detail brushes overlapping), 36 over the other ruins; a close render shows no face missing.
+COUNTS AND BUDGET (the compile with four bases, the two spurs and the banks of the two pools, 2026-12-22, out/counts.json)
+  Compiled with our sdhlt (-engine xash, BSP2), full light (-bounce 2, -minlight 26, -gamma 0.5): hlcsg 21 s, hlbsp 47 s, hlvis 1 s,
+  hlrad ~4.6 min. No leak, no brush dropped. hlbsp warns of 83 "ambiguous leafnode" spots (507 at the art pass, nearly all the
+  Railhead's thin rails, now noclip, and its two tracks' beds overlapping, now one formation); most are still at the Railhead, where the
+  formation's lengths meet the ground's cells (detail brushes overlapping), the rest over the other ruins; a close render shows no face missing.
 
                       used     cap                        headroom
-  brushes, all        21,498   26,000 (STRATEGY.txt 20.1)   4,502 (32,768 is hlcsg's hard cap: 11,270)
-    ground            19,224     (11,022 cells: 336 of 2,048, 938 of 1,024, 3,780 of 512, 5,968 of 256; 2,820 level, 16,404 triangles)
+  brushes, all        21,534   26,000 (STRATEGY.txt 20.1)   4,466 (32,768 is hlcsg's hard cap: 11,234)
+    ground            19,260     (11,022 cells: 336 of 2,048, 938 of 1,024, 3,780 of 512, 5,968 of 256; 2,784 level, 16,476 triangles)
     the ruins          1,973     (landmarks.mjs, and the rail bridges' decks; func_detail: 1,721, and the rails 252 in their own, noclip)
     channel              202     (200 wall pieces, 2 headwalls)
     set pieces             8     (the stack's fallen shaft)
     clip boxes            75     (over the props, in world)
     pools' liquid          6
     world (sky, clip)     10
-  planes              52,911   131,072                    60%
-  leaves              16,581    32,760 (vis) / 131,072     49% / 87%
-  faces               53,650   262,144                    80%
-  nodes               30,159   262,144                    88%
-  clipnodes          104,144   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
-  marksurfaces        68,592   524,288                    87%
-  vertexes            64,710   524,288                    88%
-  edges / surfedges  120,407 / 238,499                    53% / 53%
-  texinfos             1,974    32,767                    94%
+  planes              53,173   131,072                    60%
+  leaves              16,607    32,760 (vis) / 131,072     49% / 87%
+  faces               53,520   262,144                    80%
+  nodes               30,327   262,144                    88%
+  clipnodes          104,459   524,288                    80%  (over GoldSrc's 32,767: BSP2 only)
+  marksurfaces        68,376   524,288                    87%
+  vertexes            64,517   524,288                    88%
+  edges / surfedges  119,950 / 237,529                    53% / 53%
+  texinfos             1,962    32,767                    94%
   lightmap pages         199       256                    22%  (196 before the new bases; the compiler's count, pages of 128 x 128; Xash's BSP2 pages are
                                                                1,024 x 1,024: docs/XASH_MAPPING_LIMITATIONS.txt 2): the next to watch
   brush models             1       400 (STRATEGY.txt)     399

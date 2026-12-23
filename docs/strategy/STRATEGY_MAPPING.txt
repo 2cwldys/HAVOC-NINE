@@ -16,7 +16,7 @@ REQUIREMENTS (STRATEGY.txt 20)
   Size              playable area 16,000 to 24,000 units across in the brief; Rustwater is 61,440 across (inside the
                     +-32,768 bigworld limit with 2,048 spare). Compiled as BSP2.
   Bases             at least 12,000 units apart (Rustwater, four bases: 28,300 to 49,500; sides 1 and 2 44,100)
-  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 21,498)
+  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 21,534)
   Brush models      at most 400
   Entities          at most 800 at run time (a full 128-player match must fit under the 2048-entity send cap; see
                     PLAYER_LIMIT_128.txt). Rustwater uses 611.
@@ -131,7 +131,7 @@ THE VEHICLE DRIVE NET. AI-driven vehicles (the commander's DRIVE order) read map
 links where it drives, found by A*. Without the file they fall back to msscript's net, then to straight lines. Rustwater's is
 from export-map\h9_st_rustwater\drivenet.mjs: a 384 lattice where the ground under and 160 round a hull is no steeper than 23
 degrees, clear of landmarks by 150 and of toxic pools by 320, craters kept out (a hull noses into a bowl and cannot climb out),
-links where a hull drives every 32, into the river bed only at a ford or over a bridge. Result: 13,101 points and 49,374 links,
+links where a hull drives every 32, into the river bed only at a ford or over a bridge. Result: 13,099 points and 49,352 links,
 every zone's middle within 240 of a point and every node within 220. Run `node drivenet.mjs deploy` again whenever the ways, set
 pieces, landmarks, pools or crossings change; it stops if the two bases are no longer joined.
 
