@@ -1754,6 +1754,53 @@ dbg(const fmt[], any:...)
 
 /* ---- the mode a plugin has claimed (see include\tsm_api.inc) ------------- */
 
+/// Every side's score in side order: "2 -- 1", "2 -- 1 -- 0".
+score_text(out[], len, const sep[] = " -- ")
+{
+	new at = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		at += formatex(out[at], len - at, "%s%d", s > 1 ? sep : "", g_score[s]);
+	}
+}
+
+/// The side with the most rounds. Level: 0, or the last of the level ones when later is set.
+top_score(bool:later = false)
+{
+	new best = 1, bool:level = false;
+	for (new s = 2; s <= g_sides; s++)
+	{
+		if (g_score[s] > g_score[best])
+		{
+			best = s;
+			level = false;
+		}
+		else if (g_score[s] == g_score[best])
+		{
+			level = true;
+			if (later)
+			{
+				best = s;
+			}
+		}
+	}
+	return (level && !later) ? 0 : best;
+}
+
+/// How many sides had somebody alive as the round went live.
+sides_started()
+{
+	new n = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		if (g_start_alive[s])
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
 /// Whether t is one of the sides of this match: 1 or 2, and 3 or 4 when a mode asked for them.
 stock bool:is_side(t)
 {
@@ -1846,10 +1893,40 @@ line_add(line[], len, const part[])
 	add(line, len, part);
 }
 
+/// Every side with the rounds it has won; with two, "MSR 2  --  1 INS".
+tally_line(const t1[], const t2[], out[], len)
+{
+	if (g_sides == 2)
+	{
+		return formatex(out, len, "%s %d  --  %d %s", t1, g_score[1], g_score[2], t2);
+	}
+	new tag[32], at = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		team_short(s, tag, charsmax(tag));
+		at += formatex(out[at], len - at, "%s%s %d", s > 1 ? "  --  " : "", tag, g_score[s]);
+	}
+	return at;
+}
+
 /// The sides on a bar's second line: "MSR 2  --  1 INS" with the rounds each has won, or "MSR  --  INS" when the match is one round or the
 /// mode counts no rounds, and there is no tally of rounds to show.
 score_line(const t1[], const t2[], out[], len)
 {
+	if (g_sides > 2)
+	{
+		if (!mode_flag(TSM_MODE_ONE_ROUND) && !mode_flag(TSM_MODE_NO_ROUNDS))
+		{
+			return tally_line(t1, t2, out, len);
+		}
+		new tag[32], at = 0;
+		for (new s = 1; s <= g_sides; s++)
+		{
+			team_short(s, tag, charsmax(tag));
+			at += formatex(out[at], len - at, "%s%s", s > 1 ? "  --  " : "", tag);
+		}
+		return at;
+	}
 	if (mode_flag(TSM_MODE_ONE_ROUND) || mode_flag(TSM_MODE_NO_ROUNDS))
 	{
 		return formatex(out, len, "%s  --  %s", t1, t2);
@@ -9939,6 +10016,22 @@ cmd_forfeit(id)
 
 	// Everyone on that side agreed. The other takes it, by the same path an emptied
 	// side is taken on: score, announce, end, back to warmup.
+	// With three or four sides one side's giving up ends nothing for the others: its people go to the spectators, and
+	// the match goes on (check_match_viable ends it once only one side has anybody left).
+	if (g_sides > 2)
+	{
+		all_print("[MATCH] %s forfeits and leaves the match.", tname);
+		tlog("[TSM] side %d forfeited: all %d human player(s) agreed.", team, want);
+		for (new i = 0; i < pnum; i++)
+		{
+			if (tsm_live_team_of(players[i]) == team)
+			{
+				force_spectator(players[i]);
+			}
+		}
+		return PLUGIN_HANDLED;
+	}
+
 	new w = (team == 1) ? 2 : 1;
 	new wname[48];
 	team_display(w, wname, charsmax(wname));
@@ -25767,7 +25860,13 @@ report_elimination(killer, victim)
 	if (!has_killer)
 	{
 		team_print(vteam, "[MATCH] %s was eliminated.", vname);
-		team_print(vteam == 1 ? 2 : 1, "[MATCH] %s was eliminated.", vname);
+		for (new s = 1; s <= g_sides; s++)
+	{
+		if (s != vteam)
+		{
+			team_print(s, "[MATCH] %s was eliminated.", vname);
+		}
+	}
 	}
 	else if (kteam == vteam)
 	{
@@ -25908,27 +26007,24 @@ check_round_end()
 	// never anyone to eliminate. Without this the round ends the instant it starts,
 	// forever, which also leaves everyone permanently frozen and weaponless because
 	// the freeze and the loadout reset are re-run on every cycle.
-	if (!g_start_alive[1] || !g_start_alive[2])
+	if (sides_started() < 2)
 	{
 		return;
 	}
 
-	new a1 = count_alive(1);
-	new a2 = count_alive(2);
+	new winner = 0, left = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		if (count_alive(s) > 0)
+		{
+			winner = s;
+			left++;
+		}
+	}
 
-	if (a1 > 0 && a2 > 0)
+	if (left > 1)
 	{
 		return;
-	}
-
-	new winner = 0;
-	if (a1 > 0)
-	{
-		winner = 1;
-	}
-	else if (a2 > 0)
-	{
-		winner = 2;
 	}
 
 	/*
@@ -25990,13 +26086,17 @@ end_round(winner)
 		team_display(winner, wonname, charsmax(wonname));
 		if (!one_round && !mode_flag(TSM_MODE_NO_ROUNDS))
 		{
-			all_print("[MATCH] Round %d won by %s. Score: %d -- %d.",
-				g_round, wonname, g_score[1], g_score[2]);
+			new res[48];
+			score_text(res, charsmax(res));
+			all_print("[MATCH] Round %d won by %s. Score: %s.",
+				g_round, wonname, res);
 		}
 	}
 	else if (!one_round && !mode_flag(TSM_MODE_NO_ROUNDS))
 	{
-		all_print("[MATCH] Round %d drawn. Score: %d -- %d.", g_round, g_score[1], g_score[2]);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] Round %d drawn. Score: %s.", g_round, res);
 	}
 
 	show_score_hud();
@@ -26014,7 +26114,7 @@ end_round(winner)
 	}
 	// A one-run mode (survival) has no best-of: the run that just ended was the match. A one-round mode (assault) likewise,
 	// with the round's winner for the match's.
-	if (mode_flag(TSM_MODE_ONE_RUN) || one_round || g_score[1] >= need || g_score[2] >= need)
+	if (mode_flag(TSM_MODE_ONE_RUN) || one_round || g_score[top_score(true)] >= need)
 	{
 		set_task(3.0, "task_match_end", TSM_TASK_MATCHEND);
 		endpath_log("round ended, the match ends in 3s");
@@ -26054,7 +26154,7 @@ public task_match_end()
 	else if (mode_flag(TSM_MODE_ONE_ROUND))
 	{
 		// The round was the match: its winner won it, and a drawn round is a drawn match, which nothing is rated on.
-		w = (g_score[1] > g_score[2]) ? 1 : ((g_score[2] > g_score[1]) ? 2 : 0);
+		w = top_score();
 		new t1[32], t2[32], res[96];
 		team_short(1, t1, charsmax(t1));
 		team_short(2, t2, charsmax(t2));
@@ -26064,7 +26164,7 @@ public task_match_end()
 		}
 		else
 		{
-			formatex(res, charsmax(res), "%s  --  %s", t1, t2);
+			score_line(t1, t2, res, charsmax(res));   // the mode names no rounds: names alone
 		}
 		if (w)
 		{
@@ -26082,15 +26182,18 @@ public task_match_end()
 	}
 	else
 	{
-		w = (g_score[1] > g_score[2]) ? 1 : 2;
+		w = top_score(true);
 		new wname[32];
 		team_display(w, wname, charsmax(wname));
-		all_print("[MATCH] MATCH OVER -- %s wins, %d -- %d.", wname, g_score[1], g_score[2]);
-		new t1[32], t2[32], ws[32];
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] MATCH OVER -- %s wins, %s.", wname, res);
+		new t1[32], t2[32], ws[32], line[96];
 		team_short(1, t1, charsmax(t1));
 		team_short(2, t2, charsmax(t2));
 		team_short(w, ws, charsmax(ws));
-		bar_set(0, 220, 120, -1, 0.0, "MATCH OVER -- %s WINS^n%s %d  --  %d %s", ws, t1, g_score[1], g_score[2], t2);
+		tally_line(t1, t2, line, charsmax(line));
+		bar_set(0, 220, 120, -1, 0.0, "MATCH OVER -- %s WINS^n%s", ws, line);
 	}
 	match_end_reset();
 
@@ -26485,7 +26588,7 @@ bool:stranded_recover(id, const where[])
 /// round-end check is suspended, and no person is left in play to change that.
 bool:run_cannot_end()
 {
-	if (g_state != ST_LIVE || !mode_flag(TSM_MODE_NO_CLOCK) || (g_start_alive[1] && g_start_alive[2]))
+	if (g_state != ST_LIVE || !mode_flag(TSM_MODE_NO_CLOCK) || sides_started() >= 2)
 	{
 		return false;
 	}
@@ -28124,13 +28227,17 @@ bar_result(winner)
 	if (is_side(winner))
 	{
 		team_short(winner, w, charsmax(w));
-		bar_set(0, 220, 120, -1, 0.0, "ROUND %d WON BY %s^n%s %d  --  %d %s -- FIRST TO %d",
-			g_round, w, t1, g_score[1], g_score[2], t2, need);
+		new line[96];
+		tally_line(t1, t2, line, charsmax(line));
+		bar_set(0, 220, 120, -1, 0.0, "ROUND %d WON BY %s^n%s -- FIRST TO %d",
+			g_round, w, line, need);
 	}
 	else
 	{
-		bar_set(0, 220, 120, -1, 0.0, "ROUND %d DRAWN^n%s %d  --  %d %s -- FIRST TO %d",
-			g_round, t1, g_score[1], g_score[2], t2, need);
+		new line[96];
+		tally_line(t1, t2, line, charsmax(line));
+		bar_set(0, 220, 120, -1, 0.0, "ROUND %d DRAWN^n%s -- FIRST TO %d",
+			g_round, line, need);
 	}
 }
 
@@ -28427,8 +28534,10 @@ show_score_hud()
 		return;   // no tally of rounds in a match that is one round, or in a mode that counts none
 	}
 	set_hudmessage(0, 220, 120, -1.0, 0.18, 0, 0.0, 4.0, 0.2, 0.3, 3);
-	bar_hud("Round %d  --  %d : %d  (first to %d).",
-		g_round, g_score[1], g_score[2], (get_pcvar_num(g_cv_rounds) / 2) + 1);
+	new res[48];
+	score_text(res, charsmax(res), " : ");
+	bar_hud("Round %d  --  %s  (first to %d).",
+		g_round, res, (get_pcvar_num(g_cv_rounds) / 2) + 1);
 }
 
 /// Every non-spectator player on a live team has finished arming this round.
@@ -28679,7 +28788,7 @@ public task_go_live()
 	// A fresh round is not sudden death, whatever the last one ended as.
 	g_sudden = false;
 
-	if (!g_start_alive[1] || !g_start_alive[2])
+	if (sides_started() < 2)
 	{
 		if (!g_warned_empty)
 		{
@@ -28772,19 +28881,29 @@ round_time_expired()
 		return;
 	}
 
-	new a1 = count_alive(1);
-	new a2 = count_alive(2);
-
-	all_print("[MATCH] Time up -- %d alive versus %d.", a1, a2);
-
-	if (a1 == a2)
+	// the side with the most alive wins; level at the top is a draw
+	new said[64], at = 0, best = 1, bool:level = false;
+	for (new s = 1; s <= g_sides; s++)
 	{
-		end_round(0);
+		at += formatex(said[at], charsmax(said) - at, "%s%d", s > 1 ? " versus " : "", count_alive(s));
+		if (s > 1 && count_alive(s) > count_alive(best))
+		{
+			best = s;
+			level = false;
+		}
+		else if (s > 1 && count_alive(s) == count_alive(best))
+		{
+			level = true;
+		}
 	}
-	else
+	at = contain(said, " versus ");
+	if (at > 0)
 	{
-		end_round(a1 > a2 ? 1 : 2);
+		new first[8];
+		copy(first, min(at, charsmax(first)), said);
+		all_print("[MATCH] Time up -- %s alive versus %s.", first, said[at + 8]);
 	}
+	end_round(level ? 0 : best);
 }
 
 /* ---- ready-up ------------------------------------------------------------ */
@@ -29625,8 +29744,10 @@ public native_class_of(plugin, params)
 
 print_status(id)
 {
-	match_reply(id, "[MATCH] State %d, round %d, score %d - %d",
-		g_state, g_round, g_score[1], g_score[2]);
+	new res[48];
+	score_text(res, charsmax(res), " - ");
+	match_reply(id, "[MATCH] State %d, round %d, score %s",
+		g_state, g_round, res);
 
 	new players[TSM_SLOTS], pnum, p, name[32];
 	get_players(players, pnum, g_pf);
@@ -29900,8 +30021,10 @@ public cmd_restart(id, level, cid)
 public cmd_score(id, level, cid)
 {
 	if (!cmd_access(id, level, cid, 1)) { return PLUGIN_HANDLED; }
-	client_print(id, print_console, "[MATCH] Round %d, score %d - %d, state %d",
-		g_round, g_score[1], g_score[2], g_state);
+	new res[48];
+	score_text(res, charsmax(res), " - ");
+	client_print(id, print_console, "[MATCH] Round %d, score %s, state %d",
+		g_round, res, g_state);
 	return PLUGIN_HANDLED;
 }
 
@@ -31192,7 +31315,12 @@ bool:check_match_viable()
 
 	// count_side, not count_on_team: see count_side. Asking the live field here ended the
 	// match every time a side was eliminated, which is every round.
-	if (count_side(1) > 0 && count_side(2) > 0)
+	new held = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		held += count_side(s) > 0 ? 1 : 0;
+	}
+	if (held == g_sides)
 	{
 		return false;
 	}
@@ -31201,11 +31329,25 @@ bool:check_match_viable()
 	// joiner standing by is a better outcome than ending the match.
 	autofill_teams();
 
-	new n1 = count_side(1);
-	new n2 = count_side(2);
-	if (n1 > 0 && n2 > 0)
+	new w = 0;
+	held = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		if (count_side(s) > 0)
+		{
+			held++;
+			w = s;
+		}
+	}
+	if (held == g_sides)
 	{
 		all_print("[MATCH] A side was left empty and has been filled. Play on.");
+		return false;
+	}
+
+	// three or four sides: as long as two of them have people, they play on
+	if (held >= 2)
+	{
 		return false;
 	}
 
@@ -31214,23 +31356,15 @@ bool:check_match_viable()
 	cancel_round_end_tasks();
 	remove_task(5);
 
-	new w = 0;
-	if (n1 > 0)
-	{
-		w = 1;
-	}
-	else if (n2 > 0)
-	{
-		w = 2;
-	}
-
 	if (w)
 	{
 		new wname[48];
 		team_display(w, wname, charsmax(wname));
 		g_score[w]++;
-		all_print("[MATCH] MATCH OVER -- the other side has no players left. %s wins by forfeit, %d -- %d.",
-			wname, g_score[1], g_score[2]);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] MATCH OVER -- the other side has no players left. %s wins by forfeit, %s.",
+			wname, res);
 		tlog("[TSM] Match forfeited to team %d: opposing side empty.", w);
 	}
 	else
@@ -31386,7 +31520,13 @@ bool:halt_for_imbalance()
 	 */
 	new h1 = count_humans_on_team(1);
 	new h2 = count_humans_on_team(2);
-	new hgap = (h1 > h2) ? (h1 - h2) : (h2 - h1);
+	new hmost = max(h1, h2), hleast = min(h1, h2);
+	for (new s = 3; s <= g_sides; s++)
+	{
+		hmost = max(hmost, count_humans_on_team(s));
+		hleast = min(hleast, count_humans_on_team(s));
+	}
+	new hgap = hmost - hleast;
 	new bool:humans_short = false;
 
 	if (get_pcvar_num(g_cv_halthumans))
@@ -31406,7 +31546,7 @@ bool:halt_for_imbalance()
 		 * With bots off there is nobody to carry that side, so the rule is right and
 		 * stays.
 		 */
-		if (!get_pcvar_num(g_cv_bots) && (h1 == 0 || h2 == 0))
+		if (!get_pcvar_num(g_cv_bots) && hleast == 0)
 		{
 			humans_short = true;
 		}
@@ -31441,7 +31581,7 @@ bool:halt_for_imbalance()
 	 * So an empty server goes all the way back to warmup, exactly as amx_match_cancel
 	 * leaves it, rather than sitting halted.
 	 */
-	if (h1 == 0 && h2 == 0)
+	if (hmost == 0)
 	{
 		remove_task(2);
 		remove_task(3);
@@ -31470,8 +31610,9 @@ bool:halt_for_imbalance()
 		return true;
 	}
 
-	new n1 = count_on_team(1);
-	new n2 = count_on_team(2);
+	// the counts the message gives: the two sides, or with more the fullest against the emptiest
+	new n1 = count_on_team(g_sides == 2 ? 1 : side_largest());
+	new n2 = count_on_team(g_sides == 2 ? 2 : side_smallest());
 
 	new short_team = balance_short_team();
 	if (!short_team)
@@ -31529,8 +31670,10 @@ bool:halt_for_imbalance()
 	{
 		all_print("[MATCH] HALTED -- the sides went uneven at %d v %d. Round %d does not count.",
 			n1, n2, g_round);
-		all_print(gate_on() ? "[MATCH] Score is kept at %d -- %d. %s is short; type .ready to carry on." : "[MATCH] Score is kept at %d -- %d. %s is short; the match carries on once the sides are even.",
-			g_score[1], g_score[2], shortname);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print(gate_on() ? "[MATCH] Score is kept at %s. %s is short; type .ready to carry on." : "[MATCH] Score is kept at %s. %s is short; the match carries on once the sides are even.",
+			res, shortname);
 	}
 	all_print("[MATCH] Admins: amx_match_continue plays the match out as it stands.");
 
@@ -31567,8 +31710,10 @@ resume_match()
 	}
 	else
 	{
-		all_print("[MATCH] Resuming at round %d. Score: %d -- %d.",
-			g_round + 1, g_score[1], g_score[2]);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] Resuming at round %d. Score: %s.",
+			g_round + 1, res);
 	}
 	tlog("[TSM] Halted match resumed at round %d with the score at %d-%d.",
 		g_round + 1, g_score[1], g_score[2]);
