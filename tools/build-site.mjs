@@ -27,7 +27,7 @@ const DENY = [
   /^webclient\/(engine|game)\//i, /^webclient\/(manifest|preload)\.json$/i,
 ];
 // Of the .txt and .md files only these (the AI-context brief is offered for download on the join page).
-const TEXT_OK = new Set(["join/HAVOC9-AI-CONTEXT.md"]);
+const TEXT_OK = new Set(["join/HAVOC9-AI-CONTEXT.md", "robots.txt"]);
 
 function isLfsPointer(file) {
   const fd = fs.openSync(file, "r");

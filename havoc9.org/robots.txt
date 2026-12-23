@@ -1,0 +1,24 @@
+# havoc9.org. The site's public pages may be crawled and indexed (docs/SEARCH_ENGINES.txt).
+User-agent: *
+# The API is kept out, but for the addresses the public pages read to draw themselves:
+# a search engine that renders a page needs them, or it sees the page empty.
+Disallow: /api/
+Allow: /api/site
+Allow: /api/servers
+Allow: /api/p2p/public
+Allow: /api/presence/
+Allow: /api/forum/
+Allow: /api/mods/
+# Signing in, the accounts and the admin panel
+Disallow: /account/
+Disallow: /admin/
+# Not pages: the game's own addresses, the big downloads and the web client's game files
+Disallow: /serverlist/
+Disallow: /files/
+Disallow: /downloads/files/
+Disallow: /downloads/*.zip$
+Disallow: /webclient/engine/
+Disallow: /webclient/game/
+Disallow: /webclient/relay
+
+Sitemap: https://havoc9.org/sitemap.xml
