@@ -3400,3 +3400,14 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Size, colour, strength and cl_h9_st_markers as before. Not tried in a game but one short start.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 302852E55757CDA54C6C50AC87F71FAEE859E4D39BB98ADF65F548B156E6CB99, client.dll SHA256 4773C47F22F6DD756FD422F55D76191220C10128FE0D19FE7A17A5CD63CEC3A5.
+
+368. Four sides: the game reads how each side looks, and sides 3 and 4 (2026-12-22; with mp.dll change 159; branch strategy-mode)
+   h9_strategy_hud.cpp, h9_strategy_calc.h, h9_stnote_calc.h, h9_cmdui.h, h9_commander_calc.h, h9_commander_view.cpp, h9_fullmap_v2.h:
+   H9StRadar 15 LOOK (sides in play, a side's colour, soldiers' model, emblem and picture name), NAMES up to four, HELLO version 2 with room
+   for sides 3 and 4, H9StNote SIDES for them; every Strategy window takes a side's colour from one table. The userinfo says _h9st 123.
+   With two sides and a server that sends none of it everything is as it was. Built from a7698e80.
+   h9_teamsel.cpp, h9_teamsel_v2.h, h9_teamsel_pics.h, h9_mdlpic.h, vgui_ScorePanel.cpp: each card of the team select window shows the
+   side's emblem and soldier (gfx/vgui/h9_sides), for two, three or four sides; the keys 3 and 4 as before with two.
+   Not tried in a game but one short start with two sides.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 950AEDE99D4F588BB99C560E43EB11A8FC1DCE2ECED47C4D52347936BBB686BA, client.dll SHA256 C69776A1E628F597303BEB22BB9FAF406073B1108910FFF1AFC5785742184C04.

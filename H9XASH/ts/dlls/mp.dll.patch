@@ -1790,3 +1790,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Not tried in a game but one short start.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 302852E55757CDA54C6C50AC87F71FAEE859E4D39BB98ADF65F548B156E6CB99, client.dll SHA256 4773C47F22F6DD756FD422F55D76191220C10128FE0D19FE7A17A5CD63CEC3A5.
+
+159. The light rocket launcher is offered; the vehicles count the sides (2026-12-22; branch strategy-mode; with client.dll item 368)
+   game.cpp, ts_mechrocket.h: the cvar h9_rocket_light_has 1 says that this mp.dll knows the light rocket launcher, so the Strategy plugins
+   offer it; before, they never saw it and never did.
+   h9_vehicle.cpp, h9_vehicle_calc.h, h9_vehicle_ai.h, h9_heli_ai.h: the vehicles count the sides by one number, 2 now, ready for 3 and 4.
+   With two sides nothing plays differently.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 950AEDE99D4F588BB99C560E43EB11A8FC1DCE2ECED47C4D52347936BBB686BA, client.dll SHA256 C69776A1E628F597303BEB22BB9FAF406073B1108910FFF1AFC5785742184C04.

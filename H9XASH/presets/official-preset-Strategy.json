@@ -239,7 +239,7 @@
     {
       "kind": "amxx",
       "file": "st_aicmdr.amxx",
-      "sha256": "d85c1169d8bfd619dce58118206314a392875e5ae76d902b36f0dbaa14a33327",
+      "sha256": "8a3d3bb4f754b55f4d0f4f6fe299483aedc85f00a75404f769c7546b27166c27",
       "note": "build 1.74"
     },
     {
@@ -251,7 +251,7 @@
     {
       "kind": "amxx",
       "file": "st_bots.amxx",
-      "sha256": "44807fbd7ec755e6642f8df92adb4efd7421ed8230bb714935ba6799564a4dec",
+      "sha256": "1245de3ce363705ed3cfb8b994dc5a647ffa2c580af2bfe396439af7c80e339d",
       "note": "build 1.74"
     },
     {
@@ -275,13 +275,13 @@
     {
       "kind": "amxx",
       "file": "st_duty.amxx",
-      "sha256": "1b2c9a0c73ff4c661b4f792efa0998edb95c29b8450416307e33df385088674c",
+      "sha256": "334b254e8d6f73a93304c32612ca0630dca41101365cde1ed40aa61910543d34",
       "note": "build 1.74"
     },
     {
       "kind": "amxx",
       "file": "st_factory.amxx",
-      "sha256": "2868a6da392431a2782d7e5b644d40c07a70a3e5524248cc502c49decb712292",
+      "sha256": "e14b049c4720b6af026bb2f1145e5b79cd50516ea74c99a1972a0f732cbc9c2d",
       "note": "build 1.74"
     },
     {
@@ -299,7 +299,7 @@
     {
       "kind": "amxx",
       "file": "st_loadout.amxx",
-      "sha256": "d1574abbc2f245a5b95cb4fbd8dff7f91419fd28c6cd7874e6ea4029f173c95a",
+      "sha256": "ea8aad7e632bb63572204b0cf7ae618ecd98f8c856083760448129e8a2b7c1a0",
       "note": "build 1.74"
     },
     {
@@ -317,7 +317,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "20b51b8fb1708dc19c73d78dc72ced7f97b22948b07ff300df441e51264f6b3f",
+      "sha256": "5c510d08989cc5a7b1aee72d5487bca2d7f029ee142a1003fcbb1d66cded3ccc",
       "note": "build 1.74"
     },
     {
@@ -341,7 +341,7 @@
     {
       "kind": "amxx",
       "file": "st_sentry.amxx",
-      "sha256": "f3c1f8277935284c7492491a21a046ea3e6b98ebbf13f1b4970614825ed8aa58",
+      "sha256": "acffd4d9a4d2b2191d061a1ffd5c01b49730c715dbdbf6f84d366c9a784ce0b4",
       "note": "build 1.74"
     },
     {
@@ -401,7 +401,7 @@
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "735c8bb6b1e3b464170b099008fe61083815f75616f48f1bf9108fd6111cd381",
+      "sha256": "2f992943b9a60be10f9e49893f8c78086dbd20ad63ed6cd6a1093f6f98e748e7",
       "note": "build 1.74"
     },
     {
@@ -521,7 +521,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "e942b9f4dbc5b78ce23b7ff20ff66ec8a25ae4d6326683384b8cbfaf1ed62c9f",
+      "sha256": "4197f1ade23eb9bbafb27b6d7b592b273947f05df06f38b9101027e36ed1dc52",
       "note": "build 1.74"
     },
     {
