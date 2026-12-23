@@ -975,6 +975,11 @@ void ServerDeactivate()
 
 	s_Emitter.KillAll(); // TS: clear the particle/emitter manager on map shutdown (orig ServerDeactivate)
 	H9Vehicle_ServerDeactivate(); // H9: the next map may precache vehicles again (h9_vehicle.cpp)
+	// H9: every map starts with two sides. Only Strategy's plugins raise st_sides_play, and a map of another mode does
+	// not load them: without this a 4 of the last map would still be read here (MoreThanTwoSides), by the vehicles and by
+	// rcbot. A map ends before the next one's plugins load, so ts_strategy's own setting of the next map comes after.
+	if (CVAR_GET_POINTER("st_sides_play"))
+		CVAR_SET_FLOAT("st_sides_play", 2.0f);
 
 	g_serveractive = 0;
 

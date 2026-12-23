@@ -25883,12 +25883,13 @@ report_elimination(killer, victim)
 	{
 		team_print(vteam, "[MATCH] %s was eliminated.", vname);
 		for (new s = 1; s <= g_sides; s++)
-	{
-		if (s != vteam)
 		{
-			team_print(s, "[MATCH] %s was eliminated.", vname);
+			// every other side; a man on no side is told of to side 1 alone, as before
+			if (vteam ? s != vteam : s == 1)
+			{
+				team_print(s, "[MATCH] %s was eliminated.", vname);
+			}
 		}
-	}
 	}
 	else if (kteam == vteam)
 	{
