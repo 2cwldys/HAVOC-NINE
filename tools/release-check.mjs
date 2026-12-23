@@ -87,6 +87,14 @@ if (fs.existsSync(overlay)) {
   notes.push("(no " + rel(overlay) + " in this tree: the release is not checked)");
 }
 
+// the letter of a patch (1.75a, tools/patch-letter.mjs) may be absent, or left from an older build, which counts as none; half a word may not be there
+{
+  const p = path.join(root, "H9XASH", "ts", "h9_patch.txt");
+  const said = fs.existsSync(p) ? word(read(p)) : "";
+  if (said && !/^\d{1,3}(\.\d{1,3}){1,2}[a-z]?$/.test(said)) problems.push(rel(p) + " says " + said + ": a build and one letter, such as 1.75a, or no file (node tools/patch-letter.mjs)");
+  else if (said && release && said.startsWith(release) && said !== release) notes.push("patch: " + said);
+}
+
 // the compiled plugin carries it too (tools/amxx-release.mjs): a bump that stopped between writing the release files and compiling leaves the old release in
 // the binary, and every text file still agrees
 if (release) {

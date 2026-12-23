@@ -63,6 +63,7 @@ including the H9XASH updater on the site in the downloads/ section, and within t
 - THE WIKI IS CURRENT (the owner, 2026-12-10: "any new docs get the wiki updated"): python docs\make_wiki.py --out "D:\GIT Storage\HAVOC-NINE.wiki"
   --clean rebuilds every page of https://github.com/2cwldys/HAVOC-NINE/wiki from docs\, then its commit (only with the owner's OK) and the owner's
   push in GitHub Desktop. --check first lists links to docs that are not there.
+- A SHADOW PATCH MAY HAVE A LETTER (1.75a; docs\H9_RELEASE.txt, 2a): node tools\patch-letter.mjs --next before its patch notes and its changelog.
 - THE PATCH NOTES ARE THERE: node tools\player-notes.mjs before the ship, both its files committed, and "Automatic patch notes" ON in the admin
   panel's Patch notes tab BEFORE the deploy (docs\RELEASE_NOTES.txt, section 4). The switch was off for 1.75, so the Discord post went out without its
   link: GET https://havoc9.org/api/forum/patchnotes/link?version=<build> answers a url when all is well.

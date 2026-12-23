@@ -88,6 +88,16 @@ def load(path):
         return None
 
 
+def patch_letter(folder, build):
+    """The letter of the patch this build has had since it came out: 'a' when ts/h9_patch.txt says 1.75a and the build is 1.75, else ''."""
+    try:
+        with open(os.path.join(folder, 'ts', 'h9_patch.txt'), 'r', encoding='ascii', errors='replace') as f:
+            word = (f.read(200).split() or [''])[0]
+    except OSError:
+        return ''
+    return word[-1] if re.match(r'^[a-z]$', word[len(build):]) and word.startswith(build) else ''
+
+
 def entries_of(manifest):
     if not manifest:
         return []
@@ -193,9 +203,12 @@ def main():
     previous_path = os.path.join(out, name[:-5] + '.previous.json' if name.endswith('.json')
                                  else name + '.previous')
     current = load(manifest_path)
+    letter = patch_letter(a.stage, a.build)
     manifest = {'format': 1, 'name': a.name, 'build': a.build,
                 'published': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                 'count': len(files), 'bytes': sum(r['size'] for r in files), 'files': files, 'seeds': seed_rows}
+    if letter:
+        manifest['patch'] = letter
     same = current is not None and current.get('files') == files and current.get('seeds') == seed_rows \
         and current.get('build') == a.build
     if same:

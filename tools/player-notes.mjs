@@ -4,13 +4,15 @@ player-notes.mjs -- the patch notes of a version in words for players, written f
 
     node tools/player-notes.mjs                    the commits not covered yet, for the version being worked on
     node tools/player-notes.mjs --version 1.75     that version
+    node tools/player-notes.mjs --version 1.75a    a patch of it with a letter (tools/patch-letter.mjs; the one H9XASH/ts/h9_patch.txt names
+                                                   is taken by itself)
     node tools/player-notes.mjs --check            only say which commits are not covered yet (exit 1 when there are any)
     node tools/player-notes.mjs --write            only write the notes file again, after the lines were edited by hand
     node tools/player-notes.mjs --batches 1        at most this many batches in this run
     node tools/player-notes.mjs --model sonnet     the model that writes
 
 The commits of a version are those since the version before it was first released (the commit that put its number into
-src/include/h9_release.inc). They go in batches to the Claude program of this PC, which gets the text of the commits and no tools. Each
+src/include/h9_release.inc) that no other version's notes cover: what 1.75 already told is not told again in 1.75a or 1.76. They go in batches to the Claude program of this PC, which gets the text of the commits and no tools. Each
 commit must come back either under a line of the notes or as "internal" (nothing a player notices), so none is lost unseen.
 
     tools/player-notes/<version>.json             the lines, and which commits each stands for. Lines may be edited here by hand
@@ -29,6 +31,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const VERSION_FILE = "src/include/h9_release.inc";
 const VERSION_RE = /^\d{1,3}(\.\d{1,3}){1,2}$/;
+const PATCH_RE = /^\d{1,3}(\.\d{1,3}){1,2}[a-z]?$/; // 1.75, or 1.75a
+const LETTER_FILE = "H9XASH/ts/h9_patch.txt";
+const baseOf = (v) => v.replace(/[a-z]$/, "");
 export const SECTIONS = ["New", "Strategy", "Roleplay and Adventure", "Weapons and combat", "Bots", "Maps", "Menus and screen", "Graphics and sound", "Fixes", "Servers and hosting", "Website"];
 const MAX_BODY = 40000, MAX_LINE = 240;
 const BATCH_COMMITS = 70, BATCH_CHARS = 60000, COMMIT_CHARS = 700;
@@ -152,17 +157,28 @@ export function body(notes) {
 function main() {
   const known = releases(), last = known.at(-1).version;
   const asked = opt("version", null);
-  if (asked && !VERSION_RE.test(asked)) throw new Error("--version: a number such as 1.75");
+  if (asked && !PATCH_RE.test(asked)) throw new Error("--version: a number such as 1.75, or 1.75a");
   // the version being worked on: the one after the last release, unless notes for a later one were begun
   const next = last.split(".").slice(0, 2).map((x, i) => (i ? Number(x) + 1 : x)).join(".");
   const work = (v) => path.join(ROOT, "tools", "player-notes", v + ".json");
   const released = known.at(-1).sha;
   const more = git(["rev-list", "--count", "--no-merges", released + "..HEAD"]).trim() !== "0";
-  const version = asked || (more && !fs.existsSync(work(last)) ? next : last);
-  const before = known.filter((r) => compare(r.version, version) < 0).at(-1);
+  let letter = "";
+  try { letter = fs.readFileSync(path.join(ROOT, LETTER_FILE), "utf8").trim().split(/\s+/)[0]; } catch (e) { /* no patch with a letter */ }
+  const patch = PATCH_RE.test(letter) && letter !== last && baseOf(letter) === last ? letter : "";
+  const version = asked || patch || (more && !fs.existsSync(work(last)) ? next : last), base = baseOf(version);
+  const before = known.filter((r) => compare(r.version, base) < 0).at(-1);
   if (!before) throw new Error("no release before " + version + " in this history");
-  const after = known.find((r) => compare(r.version, version) > 0);
-  const all = commits(before.sha, after ? after.sha + "^" : "HEAD");
+  const after = known.find((r) => compare(r.version, base) > 0);
+  // what the notes of an older version, or of an earlier letter, cover already
+  const told = new Set();
+  const folder = path.dirname(work(version));
+  for (const n of fs.existsSync(folder) ? fs.readdirSync(folder) : []) {
+    const v = n.replace(/\.json$/, "");
+    if (!n.endsWith(".json") || !PATCH_RE.test(v) || v === version || compare(baseOf(v), base) > 0 || (baseOf(v) === base && v > version)) continue;
+    for (const id of Object.keys(JSON.parse(fs.readFileSync(path.join(folder, n), "utf8")).commits || {})) told.add(id);
+  }
+  const all = commits(before.sha, after ? after.sha + "^" : "HEAD").filter((c) => !told.has(c.id));
 
   const file = work(version);
   const notes = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { version, title: "", date: "", lines: [], commits: {} };
@@ -171,7 +187,7 @@ function main() {
     fs.writeFileSync(file, JSON.stringify(notes, null, 1) + "\n");
   };
   let todo = all.filter((c) => !Object.hasOwn(notes.commits, c.id));
-  say(version + ": " + all.length + " commits since " + before.version + ", " + todo.length + " not covered yet, " + notes.lines.length + " lines");
+  say(version + ": " + all.length + " commits since " + (version === base ? before.version : "what " + base + " told") + ", " + todo.length + " not covered yet, " + notes.lines.length + " lines");
   if (flag("check")) {
     for (const c of todo) say("  " + c.id + "  " + c.subject.slice(0, 140));
     process.exitCode = todo.length ? 1 : 0;

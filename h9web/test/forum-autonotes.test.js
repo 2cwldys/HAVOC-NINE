@@ -95,6 +95,31 @@ describe("automatic patch notes", () => {
     assert.equal(await link("1.76"), null);
   });
 
+  test("a patch with a letter: its own notes, above its build's, once that letter is handed out", async () => {
+    const release = (o) => fs.writeFileSync(path.join(dir, "release.json"), JSON.stringify(o));
+    await auto(true, adm);
+    notes("1.76a", "- A fix", { title: "First patch" });
+    notes("1.76b", "- Another fix");
+    const versions = async () => (await get()).page.entries.map((x) => x.version);
+    assert.deepEqual(await versions(), ["1.76", "1.9"], "no letter is handed out yet");
+    release({ build: "1.75", patch: "a" });
+    assert.deepEqual(await versions(), ["1.76", "1.9"], "the letter of another build");
+    release({ build: "1.76", patch: "a" });
+    assert.deepEqual(await versions(), ["1.76a", "1.76", "1.9"]);
+    assert.equal((await get()).page.entries[0].kind, "hotfix");
+    assert.equal(await link("1.76a"), "https://havoc9.org/patchnotes/#1.76a");
+    assert.equal(await link("1.76b"), null);
+    release({ build: "1.76", patch: "b" });
+    assert.deepEqual(await versions(), ["1.76b", "1.76a", "1.76", "1.9"]);
+    release({ build: "1.76", patch: "<x>" });
+    assert.deepEqual(await versions(), ["1.76b", "1.76a", "1.76", "1.9"]);
+    // the rest of the tests count without them
+    const page = (await get()).page;
+    page.entries = page.entries.filter((e) => !/[a-z]$/.test(e.version));
+    await request(t.base, "PUT", "/api/forum/patchnotes", { cookie: adm, body: page });
+    fs.rmSync(path.join(dir, "release.json"));
+  });
+
   test("a broken file or no build file changes nothing", async () => {
     await auto(true, adm);
     fs.writeFileSync(path.join(dir, "1.77.json"), "{");
@@ -107,6 +132,9 @@ describe("automatic patch notes", () => {
   test("versions go by number; the shipped notes fit the page", () => {
     assert.equal(compareBuilds("1.75", "1.9"), 1);
     assert.equal(compareBuilds("1.75", "1.75.0"), 0);
+    assert.equal(compareBuilds("1.75a", "1.75"), 1);
+    assert.equal(compareBuilds("1.75a", "1.75b"), -1);
+    assert.equal(compareBuilds("1.76", "1.75c"), 1);
     assert.match(BUILD_FILE.replaceAll("\\", "/"), /\/site\/downloads\/\.build$/);
     for (const n of (fs.existsSync(NOTES_FOLDER) ? fs.readdirSync(NOTES_FOLDER) : []).filter((x) => x.endsWith(".json"))) {
       const f = JSON.parse(fs.readFileSync(path.join(NOTES_FOLDER, n), "utf8"));

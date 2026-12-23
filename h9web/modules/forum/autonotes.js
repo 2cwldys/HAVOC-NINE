@@ -15,12 +15,16 @@ export const NOTES_FOLDER = path.join(HERE, "notes");
 // on the server h9web\ and site\ lie side by side; a delivery writes the build it handed out here (vps\windows\receive-deploy.ps1)
 export const BUILD_FILE = path.resolve(HERE, "..", "..", "..", "site", "downloads", ".build");
 const BUILD_RE = /^\d{1,3}(\.\d{1,3}){1,2}$/;
+// the notes of a build, or of a patch it got since, which has a letter: 1.75, 1.75a, 1.75b (tools\patch-letter.mjs)
+const NOTES_RE = /^\d{1,3}(\.\d{1,3}){1,2}[a-z]?$/;
+const letterOf = (v) => (/[a-z]$/.exec(String(v)) || [""])[0];
 
-/** -1, 0 or 1, by number parts: 1.75 is newer than 1.9. */
+/** -1, 0 or 1, by number parts, then by the letter: 1.75 is newer than 1.9, 1.75a newer than 1.75. */
 export function compareBuilds(a, b) {
-  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+  const parts = (v) => String(v).replace(/[a-z]$/, "").split(".").map(Number), x = parts(a), y = parts(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1;
-  return 0;
+  const p = letterOf(a), q = letterOf(b);
+  return p === q ? 0 : p < q ? -1 : 1;
 }
 
 const print = (e) => crypto.createHash("sha256").update(JSON.stringify([e.version, e.date, e.kind, e.title, e.body])).digest("hex");
@@ -35,11 +39,11 @@ export function merge(page, seen, files, build, today) {
     if (compareBuilds(f.version, build) > 0) continue; // not handed out yet
     const at = entries.findIndex((e) => e.version === f.version), known = Object.hasOwn(seen, f.version);
     if (at >= 0 ? !known || print(entries[at]) !== seen[f.version] : known) continue; // a person's
-    const entry = { version: f.version, date: f.date || (at >= 0 ? entries[at].date : today), kind: "release", title: f.title, body: f.body };
+    const entry = { version: f.version, date: f.date || (at >= 0 ? entries[at].date : today), kind: letterOf(f.version) ? "hotfix" : "release", title: f.title, body: f.body };
     if (at >= 0 && print(entry) === seen[f.version]) continue;
     if (at >= 0) entries[at] = entry;
     else {
-      const before = entries.findIndex((e) => BUILD_RE.test(e.version) && compareBuilds(e.version, f.version) < 0);
+      const before = entries.findIndex((e) => NOTES_RE.test(e.version) && compareBuilds(e.version, f.version) < 0);
       entries.splice(before < 0 ? entries.length : before, 0, entry);
     }
     next[f.version] = print(entry);
@@ -52,21 +56,27 @@ export function merge(page, seen, files, build, today) {
 export function createAutoNotes({ folder = NOTES_FOLDER, buildFile = BUILD_FILE, cleanLine, cleanText, log }) {
   let stamp = "", files = [];
 
-  /** The version the site hands out, or null. */
+  /** The version the site hands out, or null. A patch's letter is in release.json beside the build's file, for that build. */
   function build() {
+    let text = "";
     try {
-      const text = fs.readFileSync(buildFile, "utf8").split("\n")[0].trim();
-      return BUILD_RE.test(text) ? text : null;
+      text = fs.readFileSync(buildFile, "utf8").split("\n")[0].trim();
     } catch (e) {
       return null;
     }
+    if (!BUILD_RE.test(text)) return null;
+    try {
+      const r = JSON.parse(fs.readFileSync(path.join(path.dirname(buildFile), "release.json"), "utf8"));
+      if (r.build === text && typeof r.patch === "string" && /^[a-z]$/.test(r.patch)) return text + r.patch;
+    } catch (e) { /* no patch with a letter */ }
+    return text;
   }
 
   /** The notes that came with the delivery, read again when a file changed. */
   function read() {
     let names = [];
     try {
-      names = fs.readdirSync(folder).filter((n) => n.endsWith(".json") && BUILD_RE.test(n.slice(0, -5))).sort();
+      names = fs.readdirSync(folder).filter((n) => n.endsWith(".json") && NOTES_RE.test(n.slice(0, -5))).sort();
       const now = names.map((n) => { const st = fs.statSync(path.join(folder, n)); return n + ":" + st.mtimeMs + ":" + st.size; }).join("|");
       if (now === stamp) return files;
       stamp = now;

@@ -796,12 +796,14 @@ if (Test-Path -LiteralPath $mjLive) {
     try {
         $m = Get-Content -Raw -LiteralPath $mjLive | ConvertFrom-Json
         $rel = [ordered]@{ build = [string]$m.build; bytes = $m.bytes; count = $m.count; format = $m.format; name = [string]$m.name; published = [string]$m.published }
+        # the letter of a patch (1.75a): the site's patch notes go by it (h9web's autonotes.js). None: no such key
+        if ([string]$m.patch -cmatch '^[a-z]$') { $rel['patch'] = [string]$m.patch }
         $relText = ($rel | ConvertTo-Json -Compress) + "`n"
         $relPath = Join-Path $Dl 'release.json'
         if (-not (Test-Path -LiteralPath $relPath) -or [IO.File]::ReadAllText($relPath) -ne $relText) {
             [IO.File]::WriteAllText($relPath + '.new', $relText, (New-Object Text.ASCIIEncoding))
             Move-Item -LiteralPath ($relPath + '.new') -Destination $relPath -Force
-            Write-Host "  downloads\release.json: build $($rel.build), published $($rel.published)"
+            Write-Host "  downloads\release.json: build $($rel.build)$($rel['patch']), published $($rel.published)"
         }
     }
     catch { Write-Host "  downloads\release.json not written: $($_.Exception.Message)" }

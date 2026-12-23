@@ -1,0 +1,13 @@
+diff --git a/ref/gl/gl_draw.c b/ref/gl/gl_draw.c
+--- a/ref/gl/gl_draw.c
++++ b/ref/gl/gl_draw.c
+@@ -135,6 +135,9 @@
+ 		// honours; the studio renderer leaves GL_REPLACE bound after the viewmodel, and every tap would be added whole
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+ 
++		// models and beams leave flat shading on: a panel with a colour at each corner was then two triangles, each in one colour
++		pglShadeModel( GL_SMOOTH );
++
+ 		GL_BindScreenTarget();
+ 
+ 		matrix4x4 projection_matrix;

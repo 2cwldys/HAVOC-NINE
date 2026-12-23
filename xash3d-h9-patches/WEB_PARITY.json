@@ -71,6 +71,10 @@
     "mainui-h9-modfiles.patch": {
       "status": "native-only",
       "why": "The buttons Files and Open folder on the page Installed of Browse Content, which the browser build does not show."
+    },
+    "mainui-h9-letter.patch": {
+      "status": "native-only",
+      "why": "The letter after the build in the main menu's corner (1.75a). The browser build does not show the build there; it always runs what the site serves."
     }
   }
 }

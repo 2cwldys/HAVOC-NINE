@@ -6,8 +6,11 @@
 //   node tools/changelog.mjs --check                 exit 1 when the file on disk is not what git says now
 //
 // A build's section holds the commits after the commit that made the build before it, up to the one that made it: a build is made by a commit that
-// changes H9XASH\ts\h9_release.txt (docs\H9_RELEASE.txt), whose first word is the build. Commits after the last build commit are "not yet released", and
-// carry the number the working tree's h9_release.txt names when that differs (a release being staged before its commit). Merge commits and the commits of
+// changes H9XASH\ts\h9_release.txt (docs\H9_RELEASE.txt), whose first word is the build. The newest build's section goes on to HEAD: a shadow patch
+// ships under the same number and is part of that release. Only when the working tree's h9_release.txt already names another number (a release being
+// staged before its commit) do the commits after the last build commit get a section of their own, under that number. A patch with a letter
+// (1.75a, tools\patch-letter.mjs) has a section of its own above its build's: a commit that changes H9XASH\ts\h9_patch.txt makes it, as
+// h9_release.txt makes a build, and the newest patch's section goes on to HEAD. Merge commits and the commits of
 // the files the game and the build rewrite are left out. Only the subject lines, dates and short hashes are written: no authors, no bodies.
 import fs from "node:fs";
 import path from "node:path";
@@ -16,6 +19,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RELEASE = "H9XASH/ts/h9_release.txt";
+const LETTER = "H9XASH/ts/h9_patch.txt";
 const SKIP = [/^Game- and build-written files/i];
 
 const args = process.argv.slice(2);
@@ -72,6 +76,33 @@ function section(title, list) {
   return out;
 }
 
+// the patches with a letter of a build, newest first: {hash, date, version, after}. end: where the build's history ends
+function letters(r, end) {
+  const out = [];
+  const take = (text, hash, date) => {
+    const [version = "", word, after] = text.trim().split(/\s+/);
+    if (!version.startsWith(r.build) || !/^[a-z]$/.test(version.slice(r.build.length)) || out.some((x) => x.version === version)) return;
+    out.push({ hash, date, version, after: word === "after" && /^[0-9a-f]{7,40}$/.test(after || "") ? after : "" });
+  };
+  if (end === "HEAD") {
+    // the patch being made: its letter is written and not committed yet
+    try {
+      take(fs.readFileSync(path.join(REPO, LETTER), "utf8"), "HEAD", new Date().toISOString().slice(0, 10));
+    } catch { /* none */ }
+  }
+  const log = git("log", "--format=%H%x09%ad", "--date=short", r.hash + ".." + end, "--", LETTER).trim();
+  for (const line of log ? log.split("\n") : []) {
+    const [hash, date] = line.split("\t");
+    try {
+      const text = git("show", hash + ":" + LETTER);
+      // the written one is this commit's: it has the commit's place and date
+      if (out.length === 1 && out[0].hash === "HEAD" && out[0].version === firstWord(text)) out.length = 0;
+      take(text, hash, date);
+    } catch { /* taken away again */ }
+  }
+  return out;
+}
+
 function build() {
   const rel = releases();
   const lines = [
@@ -86,15 +117,20 @@ function build() {
     working = "";
   }
   const top = rel[0];
-  const unreleased = commits(top ? top.hash + "..HEAD" : "HEAD");
-  if (unreleased.length || (top && working && working !== top.build)) {
-    const title = top && working && working !== top.build ? "Build " + working : "Not yet released" + (top ? " (after build " + top.build + ")" : "");
-    lines.push(...section(title, unreleased));
-  }
+  // the next build is being staged: its commits stand under its own number; else they are the newest build's shadow patches
+  const staging = !top || (working && working !== top.build);
+  const made = rel.map((r, i) => letters(r, i ? rel[i - 1].hash : staging ? "HEAD~0" : "HEAD"));
+  if (staging) lines.push(...section(working ? "Build " + working : "Changes", commits(top ? (made[0][0] || top).hash + "..HEAD" : "HEAD")));
   for (let i = 0; i < rel.length && i < BUILDS; i++) {
     const r = rel[i];
-    const range = i + 1 < rel.length ? rel[i + 1].hash + ".." + r.hash : r.hash + "~1.." + r.hash;
-    lines.push(...section("Build " + r.build + " (" + r.date + ")", commits(range)));
+    const patches = made[i];
+    patches.forEach((p, n) => {
+      const from = n + 1 < patches.length ? patches[n + 1].hash : p.after || r.hash;
+      lines.push(...section("Build " + p.version + " (" + p.date + ")", commits(from + ".." + (n === 0 && i === 0 && !staging ? "HEAD" : p.hash))));
+    });
+    const end = patches.length ? patches.at(-1).after || r.hash : i === 0 && !staging ? "HEAD" : r.hash;
+    const start = i + 1 < rel.length ? (made[i + 1][0] || rel[i + 1]).hash : r.hash + "~1";
+    lines.push(...section("Build " + r.build + " (" + r.date + ")", commits(start + ".." + end)));
   }
   return lines.join("\r\n") + "\r\n";
 }
