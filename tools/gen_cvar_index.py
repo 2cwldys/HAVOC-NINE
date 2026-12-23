@@ -76,6 +76,7 @@ OVERRIDES = {
     "_h9race": "the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud)",
     "_h9arpvgui": "the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui)",
     # the game library
+    "h9_rocket_light": "use the command of this name, not the cvar: h9_rocket_light <player> <0|1> gives him Strategy's light launcher, fills it, or takes it (server console)",
     "mp_racelaps": "laps of a race; 0: what the map says (its race_rules entity)",
     "mp_teamchange_spectate": "1: a team change puts a living player in spectate for 5 seconds, as in TS 3.0; 0: they stay in play",
     "mp_teammodels_force": "0: the server leaves player models alone; 1: it gives each player a model of their team, as TS 3.0 does; 2: a model of the player's own team list is kept, any other is put back",

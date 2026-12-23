@@ -2,7 +2,7 @@ STRATEGY OVERVIEW -- what Strategy is, how a match flows, and how to start one
 ===============================================================================
 
 This is the first page of the Strategy guides. Strategy is HAVOC 9's team-versus-team war mode: two sides, two commanders,
-a big wasteland to hold. The full rules (every number, every design reason) are in STRATEGY.txt; these guides are the
+a big wasteland to hold (three or four sides with st_sides, not tried in a game: STRATEGY_ADMIN.txt). The full rules (every number, every design reason) are in STRATEGY.txt; these guides are the
 friendly version, split by reader.
 
 The guides, in the folder docs\strategy:
@@ -18,8 +18,7 @@ The guides, in the folder docs\strategy:
  * STRATEGY_MAPPING.txt      for the map maker: how to make an h9_st_ map
  * STRATEGY_CONTROLS.txt     one page: every Strategy key and command
 
-TODO: screenshots. The Strategy window and the notification popups are being redesigned, so these guides describe what each
-screen does, never where its pieces sit. Pictures will be added when that settles.
+The guides have no pictures yet: they say what each screen does, not where its pieces sit.
 
 
 HOW TO READ THE STATUS MARKS

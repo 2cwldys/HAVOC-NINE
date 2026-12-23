@@ -7,8 +7,7 @@ STRATEGY_CONTROLS.txt. The exact rules are STRATEGY.txt sections 3, 4, 5 to 9, 1
 
 Status marks: BUILT, UNTESTED, NOT BUILT (see the overview). All numbers are first guesses, each a cvar.
 
-TODO: screenshots (the command view, the build ghost, the research tab). The view's layout is being redesigned; this guide
-says what each control does, not where it sits.
+This guide says what each control does, not where it sits.
 
 
 BECOMING COMMANDER

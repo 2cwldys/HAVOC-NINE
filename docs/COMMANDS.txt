@@ -460,6 +460,9 @@
      .radio alone prints the help. It is the dotted form that works on Apollo
      RP maps, where a line starting with a slash belongs to the roleplay chat.
 
+ h9_radio_reload   (admin, ADMIN_CFG)
+     Reads configs\h9_radio_stations.ini again, without a map change.
+
  /attachment   (also in team chat; attachment in the console)
      Changes the attachments of the weapon in your hands (h9_attachments.amxx,
      needs h9_attachments 1): silencer, laser sight, flashlight and scope, as
@@ -1168,6 +1171,10 @@
      the character screen. A move keeps him in play, and so does /characters.
      0: at once (msscript\src\plugin\charwindow.cpp).
 
+ msscript_body_hitbox <0|1>   (cvar, default 1)
+     Server cvar: 1, a dead body that is solid is hit where it is seen, by a low
+     box over its bones; 0, by the game's own box.
+
  msscript_bodytime <seconds>   (cvar, default 150)
      Server cvar: how long the body of a dead monster or NPC lies there while
      something is left on it to take, at least 20. An empty body goes after
@@ -1387,6 +1394,10 @@
      nobody a point; a new round starts without them. Killing one gives no
      experience outside adventure and roleplay. Apollo RP's arp_h9 0 holds
      msscript_mutants at 0.
+
+ msscript_mutants_log <0|1|2>   (cvar, default 0)
+     Server cvar: 1, the server's console says which mutant comes, where and for
+     whom, and by whom it dies; 2 says more. For finding out why none come.
 
  msscript_mutants_all <0|1>   (cvar, default 1)
      Server cvar: 1, mutants in every game mode; 0, on roleplay maps only. It
@@ -1792,6 +1803,11 @@
      there is one, relay or direct, when they joined; "(public list)" marks a
      guest from the public list) and the invites not used yet with their codes.
      The table survives a map change.
+
+ h9_p2p_web <0|1>   (cvar, default 1)
+     1: friends who play in the browser can join over the path too (it needs an
+     engine that can turn a browser's player out; without one it stays shut and
+     the log says why). 0: only players of the game itself.
 
  h9_p2p_kick <n>
      Removes friend number n now. One with a havoc9.org account stays out for 5
@@ -3251,6 +3267,9 @@
    arp_h9_bank_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: a bank, a bank terminal and an ATM open as a window (wallet, bank account, an amount to deposit or withdraw, the cards; a faction's member has its bank there too). A player whose
        game has no such window gets the menus. 0: the menus for everybody. Read at each use.
+   arp_h9_shop_window  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
+       1: a shop, a doctor and a gun shop open as one window for buying and selling. It needs arp_h9_inv_window and arp_h9_vgui. A player whose
+       game has no such window gets the menus. 0: the menus for everybody.
    /faction  (chat)
        Your faction: its people, ranks and bank, or founding one (docs\ARP_FACTIONS.txt).
    arp_h9_faction <list | rename | end> [number] ["name"]  (the server's console)
@@ -4094,6 +4113,148 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  STORING A WEAPON (docs\ARP_INVENTORY.txt).
    /store  (chat; arp_storegun does the same, on the key O)
        Puts the weapon in your hands into your inventory, with its rounds and attachments.
+ ITS OTHER SETTINGS  (cvars; configs\arp\arp.cfg; "" is empty; one of an
+ extra plugin counts only where that plugin is in plugins.ini)
+
+ arp_advert                 60        The interval between advertisements (0
+                                      to disable)
+ arp_ammofill_cost          50        How much it costs to refill ammo at the
+                                      gun shop
+ arp_application_interval   180       seconds between two chat lines that tell
+                                      players without a job of /apply
+ arp_blueprint_copy_factor  5.0       how long copying a blueprint takes: the
+                                      item's own time to make, times this
+ arp_blueprint_invent_factor 20.0
+                                      how long inventing a blueprint takes:
+                                      the item's own time to make, times this
+ arp_capscom                1         1: COM messages are written in capitals;
+                                      0: as typed
+ arp_casino_npc_angle       0         which way the casino's NPC faces, in
+                                      degrees
+ arp_casino_npc_model       models/mecklenburg/chef.mdl
+                                      the model file of the casino's NPC
+ arp_casino_npc_origin      0 0 0     where the casino's NPC stands, x y z; an
+                                      x of 0 places none
+ arp_character_enforcename  0         1: a player's name in the game must be
+                                      his character's; 0: any name
+ arp_character_max          5         the most characters a player can have;
+                                      0: no limit
+ arp_chat_color             0         registered by Apollo RP and read by
+                                      nothing: it has no effect
+ arp_cnn                    120       The interval between CNN messages (0 to
+                                      disable)
+ arp_dm_bantime             0         what happens at a warn level of 100: -1
+                                      a kick, 0 a ban for good, more a ban of
+                                      that many minutes
+ arp_dm_increase            34        how much the warn level of a killer goes
+                                      up when his victim says it was
+                                      deathmatching; at 100 he is thrown out
+ arp_dm_lower               10        how much every warn level falls each
+                                      arp_dm_lower_interval
+ arp_dm_lower_interval      5         seconds between two falls of the warn
+                                      levels
+ arp_gamename               ""        the text of the server browser's Game
+                                      column; empty leaves the game's own
+ arp_goddoors               1         1: doors cannot be broken; 0: they can,
+                                      where the map lets them
+ arp_godwindows             0         God windows: 1 makes EVERY
+                                      func_breakable unbreakable (manhole
+                                      covers, vents, glass, crates); doors are
+                                      protected by arp_goddoors
+ arp_hawkslist_keep         172800    seconds an advertisement stays on Hawk's
+                                      List (172800 is two days)
+ arp_hover_flymode          1         1: the hover boots fly; 0: they do
+                                      nothing
+ arp_hover_flyspeed         500       how fast the hover boots fly, units a
+                                      second
+ arp_hover_flytrailbrightness 255
+                                      how bright the trail of the hover boots
+                                      is (0 to 255)
+ arp_hover_flytrails        1         1: a white trail behind who flies with
+                                      the hover boots; 0: none
+ arp_hover_grav             0.001     the gravity of who flies with the hover
+                                      boots, as a part of the normal one
+ arp_hud_title              #hostname#
+                                      the first line of the HUD; #hostname# is
+                                      the server's name, \n a new line
+ arp_items_per_page         30        how many lines the console lists
+                                      (arp_help and the admins' lists) show at
+                                      a time
+ arp_jail_death             1         1: dying keeps a prisoner in jail; 0: it
+                                      lets him out
+ arp_jail_distance          90.0      with arp_jail_mode 1: how near a cell he
+                                      must be to be kept in it. arp.cfg ships
+                                      50
+ arp_jail_mode              1         0: no jail; 1: who leaves the cell is
+                                      free; 2: he is free when an officer lets
+                                      him go
+ arp_jail_reconnect         1         1: leaving the server and coming back
+                                      keeps him in jail; 0: it lets him out
+ arp_jailmod_table          arp_jailusers
+                                      the table of the database that keeps who
+                                      is in jail
+ arp_kevlar_penetration     0.5       the part of the damage to head, chest
+                                      and stomach that gets through an Assault
+                                      Suit (0.5 is half)
+ arp_lights                 q         the light of a roleplay map, a (darkest)
+                                      to z (brightest), q normal
+ arp_log                    1         where Apollo RP logs: 0 nowhere, 1 the
+                                      AMXX log, 2 logs/arp/mm-dd-YY.log, 3
+                                      logs/arp/pluginname.log
+ arp_medical_bleeddamage    10        a hit of at least this much damage makes
+                                      a player bleed
+ arp_medical_bleedout       0         1: bleeding and pain can kill; 0:
+                                      bleeding stops at 1 health
+ arp_medical_breakdamage    25        a hit of more than this much damage
+                                      breaks or cripples what it hits
+ arp_medical_hitspeed       220       the running speed of a player with hurt
+                                      legs or under 10 health
+ arp_medical_maxpain        200       the most pain a player can be in; beyond
+                                      it he dies, with arp_medical_bleedout 1
+ arp_medical_painheal       50        how much pain a dose of morphine takes
+                                      away
+ arp_message_log            0         Whether or not to log chats
+ arp_message_lol            0         1, with arp_printmode 2: lol, rofl and
+                                      the like become haha
+ arp_message_range          1.0       how far speech carries, times the usual;
+                                      the main OOC chat has no range
+ arp_model_punish           60        what a player with a model known to
+                                      crash games gets: -1 a kick, 0 a ban for
+                                      good, more a ban of that many minutes
+ arp_murder_deathmsg        1         1: the kill messages at the top of the
+                                      screen are hidden; 0: they show
+ arp_murder_showattacker    1         1: looking at a body names the killer as
+                                      well as the victim; 0: the victim only
+ arp_murder_time            60.0      seconds a body lies there
+ arp_ooc_hudtitle           [ARP OOC] OOC HUD title, appears above all OOC
+                                      chats if arp_ooc is set to 2. arp.cfg
+                                      ships [OUT OF CHARACTER]
+ arp_ooc_refresh            3.0       How often the OOC HUD should refresh in
+                                      seconds A refresh removes a single line
+                                      of text
+ arp_power_penetration      0.1       the part of all damage that gets through
+                                      Power Armor (0.1 is a tenth)
+ arp_printconsole           1         Whether or not messages should be
+                                      printed to the console (OOC and IC)
+ arp_printmode              1         the chat: 0 none of the standard lines,
+                                      1 "Hawk: text", 2 "Hawk says, text"
+ arp_radio_channels         10        how many channels the radio has
+ arp_regen_time             2         seconds in which a living player below
+                                      100 health gets one point back; under
+                                      0.1 stops it until the next map
+ arp_respawn_time           2         seconds a dead player waits before he
+                                      can come back (ARP_CS: before he is
+                                      brought back)
+ arp_sql_backup_db          backup    Database to use for backups
+ arp_startmoney             500       How much money you start with if you
+                                      have never joined the server before
+ arp_stock_updatetime       300       seconds between two updates of the stock
+                                      prices
+ arp_welcome_msg1           ""        the first line a player reads on
+                                      joining; "" none
+ arp_welcome_msg2           ""        the second line
+ arp_welcome_msg3           ""        the third line
+
  ITS PLAYERS (docs\ARP_H9_ADDITIONS.txt).
    arp_h9_law_player_seize  (cvar, plugin default 0; configs\arp\arp.cfg ships "1")
        1: a search by a member of the side that holds the town where the searched one stands, in peace, fines and takes what a patrol's
@@ -5515,6 +5676,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Engineer takes one off
  st_satchel_fire                 set off your satchels
 
+ Mines (st_mines.amxx; docs\STRATEGY.txt 8.14; research Mines):
+ st_mine  /  .mine               a Combat Engineer lays an anti-tank mine, or
+                                 lifts the one beside him
+ amx_st_mines [clear]            (admin, ADMIN_CFG) the mines on the map; clear
+                                 takes them all away
+
  amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker|gunship|supply> [<side 0-2>]   (admin, ADMIN_CFG)
      A vehicle where you aim, facing your way; side: yours unless given
      (0 neutral: anyone may climb in). Only on a Strategy map.
@@ -5603,6 +5770,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  h9_veh_pilot_debug <0|1|2>      (cvar, default 0) 1 draws each AI vehicle's
                                  way for everyone; 2 also prints where each
                                  is in the server's console once a second
+ h9_veh_soldier_gun <0|1>        (cvar, default 1) h9_veh_aigunner may put an AI
+                                 soldier at a turret's gun; 0: nobody
  h9_veh_ai_gunner <0|1>          (cvar, default 1) a vehicle with an AI at
                                  its wheel whose turret nobody lays lays and
                                  fires it itself; AI artillery deploys and
@@ -5659,6 +5828,149 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
 ===============================================================================
  H9XASH CLIENT  (the H9XASH engine's own; typed in the game's console)
 ===============================================================================
+
+ THE NEW RENDERER'S OWN SETTINGS  (with h9_newrenderer 1; docs\NEW_RENDERER.txt)
+
+ h9_nr_ao                   1         screen-space ambient occlusion in
+                                      corners and edges (0 off, 1 normal, up
+                                      to 2)
+ h9_nr_ao_radius            24        how far ambient occlusion reaches, in
+                                      map units (4 to 96)
+ h9_nr_bloom                1         a soft glow round bright light and lamps
+                                      (0 off, 1 normal, up to 3)
+ h9_nr_bounce               1         light colour bouncing onto nearby
+                                      surfaces, from the probes (0 off, 1
+                                      normal, up to 3)
+ h9_nr_brushents            1         the new lighting on brush entities,
+                                      doors, glass (0 off, 1 on)
+ h9_nr_bump                 1         relief from each texture's own pixels (0
+                                      flat, 1 normal, up to 3)
+ h9_nr_debug                0         show what the pass gives each face (0
+                                      off, 1 reflection strength, 2 lamp light
+                                      gain, 3 material class); a face the pass
+                                      does not draw keeps its texture
+ h9_nr_dlights              1         highlights from dynamic lights, the
+                                      flashlight and muzzle flashes (0 off, 1
+                                      on)
+ h9_nr_emitters             1         light from what glows, signs, neon,
+                                      screens and light panels, onto what is
+                                      near it (0 off, 1 normal, up to 3)
+ h9_nr_exposure             1         exposure of the scene (0.25 to 4, 1 as
+                                      the map was lit)
+ h9_nr_gi                   1         indirect light, the room's light bounced
+                                      off what is round a surface, from the
+                                      reflection probes (0 off, 1 normal, up
+                                      to 3)
+ h9_nr_glow                 0.3       a faint halo at real light fixtures
+                                      (texture lights, not signs, screens or
+                                      neon), drawn over them only, no light on
+                                      walls or floors (0 off, up to 2)
+ h9_nr_ground_debug         0         h9_nr_ground test, bits that take parts
+                                      out: 1 walls and floors, 2 glass, 4 the
+                                      near grid (traces, upload), 8 puddle
+                                      places, 16 the game's prints and
+                                      splashes, 32 the weather's puddles (no
+                                      water lying for them), 64 the rain's ...
+ h9_nr_hdr                  1         draw the scene in half floats, so bright
+                                      light does not clip (0 off, 1 on)
+ h9_nr_lighting             2.2       per-pixel light from the map's lamps on
+                                      every surface, a pool in each lamp's
+                                      colour (0 off, 2.2 normal, up to 3)
+ h9_nr_materials            1         materials from sound/materials.txt and
+                                      texture names (0 every texture is
+                                      concrete)
+ h9_nr_model_dist           4096      models farther than this are drawn by
+                                      the old path alone and cast no shadow in
+                                      the lamps' maps; the pass's light, metal
+                                      and shadows show up close (0 no limit)
+ h9_nr_playermodels         1         metal and lighting on players and NPCs
+                                      (0 drawn as before)
+ h9_nr_post                 1         the colour pass over the 3D picture (0
+                                      off, 1 on)
+ h9_nr_post_accent          164 123 22
+                                      the accent colour, red green blue 0 to
+                                      255
+ h9_nr_post_accent_scale    0         how far colours unlike the accent go
+                                      grey (0 none to 1)
+ h9_nr_post_blue            1         blue level (0 to 3, 1 none)
+ h9_nr_post_brightness      0         brightness added (-1 to 1, 0 none)
+ h9_nr_post_contrast        1.04      contrast (0 to 3, 1 none)
+ h9_nr_post_grain           0         film grain (0 none to 1)
+ h9_nr_post_green           1         green level (0 to 3, 1 none)
+ h9_nr_post_look            1         the look of the colour pass (1 mcs1v's:
+                                      its tone curve, grade and vignette, or
+                                      the map's own env_postfx_controller; 0
+                                      the h9_nr_post_* values)
+ h9_nr_post_red             1         red level (0 to 3, 1 none)
+ h9_nr_post_saturation      1         saturation (0 grey to 3, 1 none)
+ h9_nr_post_vignette        0.22      how much the corners darken (0 none to
+                                      1)
+ h9_nr_probe_blend          1         where two parts of one floor or wall
+                                      meet, their reflections and lamps fade
+                                      into each other (0 a hard line, 1 on)
+ h9_nr_probe_size           128       a probe cubemap's face size (32 to 512)
+ h9_nr_probes               64        most reflection probes a map gets (0
+                                      none, up to 128)
+ h9_nr_puddles              0         shallow reflective puddles on outdoor
+                                      floors that ripple when walked through
+                                      (0 off, 1 on)
+ h9_nr_reflect_base         0.82      every world and brush surface reflects
+                                      as the glossy floors do; below 1 rough
+                                      surfaces reflect a little weaker and
+                                      softer (0 each material its own, 0.82
+                                      default, 1 as strong as the floors, up
+                                      to 3)
+ h9_nr_reflections          1         cubemap reflections on metal, glass and
+                                      tile (0 off, 1 normal, up to 3)
+ h9_nr_shade_scale          0         the resolution the lighting is worked
+                                      out at (0 automatic: about 1280 x 720
+                                      worth of pixels, full above none; 0.25
+                                      to 1 that fraction of the screen, 1
+                                      full)
+ h9_nr_shadow_budget        8         lamps whose shadow map is drawn again in
+                                      one frame (new lamps first, then lamps
+                                      with a model in reach; 1 to 256)
+ h9_nr_shadow_max           0         how many lamps cast shadows at most (0
+                                      every lamp the view can see)
+ h9_nr_shadow_res           4096      the shadow atlas's size (2048, 4096 or
+                                      8192; bigger holds more lamps at full
+                                      size)
+ h9_nr_shadow_self          1         your own player casts a shadow in first
+                                      person too (0 off, 1 on)
+ h9_nr_specular             1         highlights from the map's lights (0 off,
+                                      1 normal, up to 3)
+ h9_nr_ssr                  1         screen-space reflections of what is on
+                                      screen, over the probes (0 off, 1 on)
+ h9_nr_tonemap              1         roll bright light off softly instead of
+                                      clipping it to white (0 off, 1 on)
+ h9_nr_viewmodel            1         metal and lighting on the view model (0
+                                      drawn as before)
+ h9_nr_water_mirror_dist    4096      h9_nr_water_reflect 2: water this near
+                                      gets the mirror, farther water the
+                                      reflection probes; models farther than
+                                      twice this are left out of the mirror (0
+                                      no limit)
+ h9_nr_water_reflect        2         water reflections (0 none, 1 the
+                                      reflection probes only, 2 a mirror of
+                                      the scene on the main water plane in
+                                      view)
+ h9_nr_water_refract        1         see through water to what lies under it,
+                                      tinted with depth (0 the water's texture
+                                      as before, 1 on)
+ h9_nr_water_ripples        1         rings on water where players, NPCs and
+                                      objects move, land or are hit (0 off, 1
+                                      on)
+
+ h9_nr_ground_acid, _rain, _ready, _sand, _snow, _water, _weather   (cvars)
+     What the game and the renderer tell each other of the weather. Not to be
+     set by hand (docs\WEATHER.txt).
+
+ cl_h9_menuversion           0         1: the engine's version in the corner of
+                                      the main menu
+ con_shownotify              0         1: the console's lines drawn over the
+                                      game
+ h9_r_speedslog              0         1: once a second in the console, the
+                                      frame rate, what is drawn and how much
 
  spray                           list the pictures on the ts\logos shelf
  spray <name>                    equip one of them as your spray
@@ -6138,6 +6450,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  cl_h9_ui_opacity <0.3-1>        how solid the panels of the HUD and the
                                  windows are (1; Customize, Game options); text, icons and bars stay
                                  as they are. H9's client.dll; saved
+ cl_h9_st_ui 0|1                 the new look of Strategy's HUD, command view,
+                                 scoreboard and E menus (1); 0: the look of
+                                 before. Strategy maps only. H9's client.dll;
+                                 saved
+ cl_h9_arp_ui 0|1                the new look of Roleplay's and Adventure's
+                                 windows, menus and HUD (1); 0: the look of
+                                 before, with the same buttons. H9's client.dll;
+                                 saved
  cl_h9_st_uiscale <0.75-1.5>     the size of Strategy's screens and HUD (1).
                                  H9's client.dll; saved
  cl_h9_shield 0|1                combat shielding: 1 the shells round players
@@ -8082,9 +8402,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       map plays it whatever its name
  st_gamedesc               Strategy   the browser's game name while it runs
  st_sides                  2          sides a match may have, 2 to 4, with a
-                                      base on the map for each (read as the map
-                                      loads; 3 and 4 are not ready yet and play
-                                      as 2)
+                                      base on the map for each; read as the
+                                      map loads. With fewer bases the match
+                                      has as many sides as the map has bases,
+                                      and an admin is told. The bases, zones
+                                      and nodes of sides that do not play are
+                                      left out of the match. 3 and 4 are new
+                                      and not tried in a game
  st_sides_play             2          written by the plugin: the sides in play
  st_lobby_time             90         seconds of lobby (warmup) before a match;
                                       it begins once this is up, each side has
@@ -8125,6 +8449,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       vehicles it keeps
  st_ai_difficulty1         0          side 1's own; 0: st_ai_difficulty
  st_ai_difficulty2         0          side 2's own; 0: st_ai_difficulty
+ st_ai_difficulty3         0          side 3's own; 0: st_ai_difficulty
+ st_ai_difficulty4         0          side 4's own; 0: st_ai_difficulty
  st_ai_aggression          50         0 careful to 100 bold
  st_ai_vehicles            1          0: it orders and crews no vehicles
  st_ai_heli                1          0: no Helipad, and its AI flies no
@@ -8189,6 +8515,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       vehicle with no enemy near; 0 for ever
  st_ai_oldplan             0          tests only: the side (3: both) that plays
                                       the plan of before
+ st_ai_test                0          written by st_aitest while an AI against
+                                      AI match runs (amx_st_ai_match), so that
+                                      st_bots leaves the match alone; not to
+                                      be set by hand
  st_start_credits          1500       each side's credits at the countdown
  st_respawn_reserve        150        the commander's purchases cannot take the
                                       pool below this
@@ -8504,6 +8834,36 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_atgun_spread           0.3        its own shots' cone, degrees (half angle)
  st_atgun_man              2          0: nobody at it; 1: a soldier; 2: and a
                                       player may take the gun
+ st_sentry_hp              400        a sentry's health
+ st_sentry_resist          0.5        the share of a hit it does not take, as
+                                      the match mode's turret
+ st_sentry_range           1200       how far it shoots, units
+ st_sentry_damage          16         damage a round
+ st_sentry_rate            8.0        rounds a second
+ st_sentry_spread          1.5        how wide its rounds go, degrees
+ st_sentry_repair          100        health E, Repair gives back
+ st_sentry_repair_cooldown 30         seconds between two such repairs
+ st_sentry_torch_rate      40         health a second the Sapper's Torch gives
+                                      it
+ st_sentry_carry           2          sentry kits an Engineer carries, less
+                                      the sentries he has standing
+ st_sentry_respawn_restock 1          1: the kits are given at each spawn; 0:
+                                      at an Armory only
+ st_sentry_scrap_below     25         percent of its health under which it
+                                      cannot be picked up, only repaired or
+                                      scrapped
+ st_sentry_scrap_refund    15         percent of its cost Scrap gives back to
+                                      the side's pool
+ st_sentry_with_owner      1          1: it goes down with its Engineer
+ st_sentry_commander       1          1: the commander carries and places kits
+                                      too, whatever his class; 0: Combat
+                                      Engineers only
+ st_sentry_bots            1          1: bot Engineers place sentries and pack
+                                      them up when the front moves (with
+                                      st_duty 1 and st_duty_lay 1; not tried
+                                      in a game)
+ st_sentry_bots_max        4          sentries of a side its bots may have
+                                      standing at once, of st_eng_turret_max
  st_tower_man              1          1: a player may take a finished tower's
                                       gun (needs the game library's half)
  st_tower_man_hp           100        health of the soldier at a tower's gun
@@ -8891,6 +9251,8 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       gunship walker)
  st_veh_allow1             ""         side 1's own list; empty: st_veh_allow
  st_veh_allow2             ""         side 2's own list; empty: st_veh_allow
+ st_veh_allow3             ""         side 3's own list; empty: st_veh_allow
+ st_veh_allow4             ""         side 4's own list; empty: st_veh_allow
  st_veh_cost_scale         1.0        every design's price times this
  st_veh_cost_buggy         1.0        the price of the buggy times this
  st_veh_cost_apc           1.0        the price of the apc times this
@@ -8961,6 +9323,28 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_veh_wreck_heli         ""         the heli's wreck model, both sides
  st_veh_wreck_heli1        ""         the heli's wreck model, side 1 alone
  st_veh_wreck_heli2        ""         the heli's wreck model, side 2 alone
+
+ SIDES 1 AND 2: WHAT THEY WEAR  (ts_strategy.cfg or a mapconfig; their names are
+ tsm_team1_name_h9 and tsm_team2_name_h9)
+
+ tsm_team2_tag_h9          ""         side 2's short tag, as side 1's
+                                      tsm_team1_tag_h9; "" the capitals of its
+                                      name, or its first four letters.
+                                      ts_strategy.cfg ships INS
+ st_side1_model            ""         the model of side 1's squads' and
+                                      barracks soldiers: a folder of
+                                      models\player or a path to a .mdl, which
+                                      msscript's list of the side
+                                      (arp_h9_models_msr) must have too; ""
+                                      that list
+ st_side2_model            ""         the same, side 2 (arp_h9_models_ins)
+ st_mech_model1            ""         side 1's Mech walker, read as the map
+                                      loads; its name must hold mech_msr or
+                                      mech_ins; "" mech_msr_bot
+ st_mech_model2            ""         the same, side 2; "" mech_ins_bot
+ st_mech_pilot1            ""         the pilot thrown from side 1's wreck; ""
+                                      the first model of side 1 in tsm_class1
+ st_mech_pilot2            ""         the same, side 2
 
  SIDES 3 AND 4  (nothing of them shows while two sides play; ts_strategy.cfg
  or a mapconfig)
@@ -9821,12 +10205,62 @@ st_side4_picture          ""         the same, side 4
  msscript_soundlog <0|1>   (cvar, default 0)
      For looking for faults: every sound a monster's script starts or stops, in the server's console.
 
+ On the driver's side (H9's client.dll; the default is in brackets):
+
+ cl_h9_racehud 0|1               the race HUD (lap, place, times, the results board) drawn by this
+                                 game (1); 0 gives the server's text lines instead. The game tells the
+                                 server in _h9race
+ _h9race                         1 while this game draws the race HUD, else 0; set by the game from
+                                 cl_h9_racehud, never typed (userinfo)
+ cl_h9_racefx_debug 0|1          1: once a second the console says what the effects see (cars, marks,
+                                 sprites); for finding why an effect is missing (0; not saved)
+ cl_h9_raceweather 0|1|2         snow or rain drawn over the map outside rally mode: 0 none (the
+                                 default), 1 snow, 2 rain; a map's config sets it, not saved
+ cl_h9_rallyfx_skidtime <sec>    how long a rally car's skid mark stays on the ground (45), HL Rally's
+                                 rally_skidmarktime
+ cl_h9_rallyfx_shadowdiv <n>     the subdivisions of a rally car's shadow (4), HL Rally's
+                                 rally_shadows; a value under 1 draws no shadow
+ cl_h9_rallysnd_3dchannels <n>   how many other cars at most have their engine heard from where they
+                                 are (4), HL Rally's rally_sound_3dchannels
+ cl_h9_rallyview 0..4            the camera on a rally car: 0 chase, 1 TV, 2 bonnet, 3 side, 4 interior
+                                 (the default is 4; a new map sets it back to 4); not saved. The
+                                 interior falls back to the chase camera where there is no interior
+                                 model
+ cl_h9_rallycam_dist <units>     how far behind the car the chase camera is (40), HL Rally's
+                                 cam_wishdist
+ cl_h9_rallycam_pivot <units>    the height above the car's origin the chase camera pivots on (10)
+ cl_h9_rallycam_pitch <degrees>  how far down the chase camera looks, on top of the slope of the
+                                 car's velocity (15)
+ cl_h9_rallycam_fov <degrees>    the field of view while driving (90); 0 leaves the player's own
+ cl_h9_rally_mouse <scale>       the mouse's steering is multiplied by this (1.0)
+ cl_h9_rally_rearview 0|1        the mirror in the interior view (1), HL Rally's rally_rearview
+ cl_h9_rally_chrome 0|1          the windscreen's overlay in the interior view (1), HL Rally's
+                                 rally_chrome
+ cl_h9_rally_manual 0|1          the driver shifts the gears himself with h9_gearup and h9_geardown
+                                 (0), HL Rally's rally_manual
+ cl_h9_rally_log 0|1             1: the input model's frames (keys, throttle, steering) are written to
+                                 rallylog/cl_<map>_<date-time>.txt in the game folder (0)
+
+ h9_gearup  /  h9_geardown       shift a gear, with cl_h9_rally_manual 1
+ h9_rallycam                     the next camera (cl_h9_rallyview)
+ h9_rallycam_zoom                the chase camera nearer or further
+                                 (cl_h9_rallycam_dist)
+ +h9_camdistance                 held, the mouse moves the chase camera in and
+                                 out and does not steer
+
  WRITTEN BY THE GAME OR A PLUGIN, NEVER BY HAND
 
  arp_h9_adventure_on, arp_h9_central_ck, arp_h9_wears, arp_h9_wanted_for, arp_h9_wanted_spare, tsrp_roambots_next_name, tsrp_roambots_next_face,
  tsrp_roambots_next_team, tsrp_roambots_targets, tsrp_roambots_walkup, msscript_central, msscript_central_got, msscript_gear_got, msscript_skill_got,
  sv_h9_relayonly, h9_factions, and every name that begins with _h9   (cvars)
      What plugins, bots, the game library and the engine tell each other. Setting one changes nothing for long, or breaks what reads it. CVARS.md says what each is.
+
+ h9_shielding_lib, h9_shielding_violet, h9_rocket_light_has   (cvars, default 1)
+     Say that this game library has combat shielding, its violet colour, and
+     Strategy's light rocket launcher; plugins look for them.
+
+ msscript_soldiers_alive   (cvar)
+     The living soldiers of each side, "side:count;side:count", once a second.
 
  h9_ctxanim   (cvar, default 1)
      Says that this game library has the contextual animations; ARP_H9Anim looks for it.

@@ -6,8 +6,7 @@ STRATEGY_CONTROLS.txt. The commander's job has its own guide, STRATEGY_COMMANDER
 
 Status marks (see the overview): BUILT, UNTESTED, NOT BUILT. All numbers are first guesses.
 
-TODO: screenshots (the Strategy window's tabs, the radar, the E menu). The screens are being redesigned, so this guide says
-what each screen does, not where its pieces are.
+This guide says what each screen does, not where its pieces are.
 
 
 YOUR JOB IN ONE MINUTE
@@ -171,6 +170,14 @@ BUILT, with its first in-game pictures seen. Details: STRATEGY.txt 10.3.
 OTHER GADGETS
 -------------
 
+ * SATCHEL CHARGE, against vehicles and buildings. A Combat Engineer spawns with one; anybody buys one at an Armory for 150 credits
+   of the side's pool, two carried at most. It is a weapon in your hand: attack sticks it to what you look at within reach, or throws
+   it a short way; attack2 sets off all of yours (.satchel and st_satchel_fire do the same). Alone it goes off after 12 seconds:
+   700 to a vehicle, 400 to a building. An enemy Combat Engineer beside it takes it off in 3 seconds. UNTESTED.
+ * LIGHT ROCKET LAUNCHER, against vehicles. A Heavy spawns with one, loaded and one rocket spare; anybody buys one at an Armory for 100
+   credits, two spare. 400 a rocket, 8 seconds to reload, no lock-on. Not beside the big launcher or a Barrett. Lost at death. UNTESTED.
+ * ANTI-TANK MINE (Combat Engineer, once Mines is researched): .mine or the Build tab. Stand still for 2.5 seconds; 60 credits, 10 a
+   side. An enemy vehicle over it takes 400 to the belly. The other side sees it from 300 units; an Engineer lifts it the same way.
  * TARGET DESIGNATOR (Marksman, Recon): hold attack2 for 1 second on a point within 8000 to put a mark there for 30 seconds.
    The side sees it as a dot, and artillery and the Orbital Lance can fire on it. One mark each. UNTESTED.
  * DEMOLITION CHARGE (Breacher): .demo plants a charge on the enemy building, frame or barricade you aim at; it goes off 8

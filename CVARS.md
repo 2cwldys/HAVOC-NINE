@@ -47,7 +47,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
-| `h9_nr_batch` | `1` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (the same picture, less work a frame); 0: as before | `engine-h9-nrbatch.patch` |
+| `h9_nr_batch` | `1` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before | `engine-h9-nrbatch.patch` |
 | `h9_nr_bloodmodels` | `1` | h9_newrenderer: blood on people, creatures and corpses where they were hit or splashed, on boots and on the first-person hands (0 off, 1 on) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloodpools` | `1` | h9_newrenderer: blood pools as liquid, with depth, a meniscus, ripples and reflections, and wet fresh prints (0 flat as before, 1 on; needs h9_nr_water) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloom` | `1` | h9_newrenderer: a soft glow round bright light and lamps (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |
@@ -78,11 +78,8 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_lighting` | `2.2` | h9_newrenderer: per-pixel light from the map's lamps on every surface, a pool in each lamp's colour (0 off, 2.2 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_materials` | `1` | h9_newrenderer: materials from sound/materials.txt and texture names (0 every texture is concrete) | `engine-h9-newrenderer.patch` |
 | `h9_nr_model_dist` | `4096` | h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit) | `engine-h9-farcull.patch` |
-| `h9_nr_order` | `1` | h9_newrenderer: 1: the order the map's faces are drawn in is worked out once a map, not in every frame (the same picture, less work); 0: as before | `engine-h9-nrorder.patch` |
-| `h9_nr_pick` | `1` | h9_newrenderer: 1: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame (less work; no shadow is left out on a map with many lamps); 0: as before | `engine-h9-nrpick.patch` |
-| `h9_studio_corners` | `1` | 1: a model's corners are worked out and sent once each, not once for every strip that names them (the same picture, less work); 0: as before | `engine-h9-corners.patch` |
-| `h9_world_flat` | `1` | Without `gl_vbo`: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work; needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1); 0: as before | `engine-h9-worldflat.patch` |
-| `h9_studiocache` | `1` | 1: the hit boxes of up to 512 models are kept between two shots or looks at them (the same boxes, less work in a crowd); 0: of about six, as before. Needs `r_studiocache` 1. xash.dll, client and server | `engine-h9-studiocache.patch` |
+| `h9_nr_order` | `1` | h9_newrenderer: the order the map's faces are drawn in is worked out once a map, not in every frame: the same picture, less work (0 as before) | `engine-h9-nrorder.patch` |
+| `h9_nr_pick` | `1` | h9_newrenderer: which lamps' shadows can fall on a part of the map is looked up once a map, not in every frame (0 as before) | `engine-h9-nrpick.patch` |
 | `h9_nr_playermodels` | `1` | h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post` | `1` | h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_accent` | `164 123 22` | h9_newrenderer colour pass: the accent colour, red green blue 0 to 255 | `engine-h9-newrenderer.patch` |
@@ -122,14 +119,17 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_wetmodels` | `1` | h9_newrenderer: snow and rain on people and creatures in the weather (0 off, 1 on) | `engine-h9-weather.patch` |
 | `h9_r_fogcull` | `1` | leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them) | `engine-h9-farcull.patch` |
 | `h9_r_speedslog` | `0` | once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off) | `engine-h9-farcull.patch` |
-| `h9_world_batch` | `1` | without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before | `engine-h9-worldbatch.patch` |
 | `h9_r_studio_lodpx` | `1` | a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved | `engine-h9-farcull.patch` |
 | `h9_r_studio_minpx` | `8` | leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all); not saved, so a new default reaches everyone | `engine-h9-farcull.patch` |
 | `h9_radio_buffer` | `4` | H9: internet radio, the seconds of audio it holds (2 to 15) | `engine-h9-radio.patch` |
 | `h9_radio_debug` | `0` | H9: internet radio, each step of the connection in the console | `engine-h9-radio.patch` |
 | `h9_radio_lan` | `0` | H9: 1 lets internet radio play a station on a loopback or private address (a server cannot set it) | `engine-h9-radio.patch` |
+| `h9_studio_corners` | `1` | a model's corners are worked out and sent once each, not once for every strip that names them: the same picture, less work (0 as before); not saved | `engine-h9-corners.patch` |
+| `h9_studiocache` | `1` | with r_studiocache 1: 1: the hit boxes of up to 512 models are kept, so that a shot or a look at a crowd does not work them out again and again (the same boxes); 0: of about six, as before | `engine-h9-studiocache.patch` |
 | `h9_upscale` | `1` | upscale the scene rendered with r_scene_scale with AMD FSR 1, EASU then RCAS (0 off, 1 on) | `engine-h9-upscale.patch` |
 | `h9_upscale_sharp` | `0.84` | how strongly h9_upscale sharpens (RCAS): 0 none, 1 the most, 0.84 is AMD's recommended 0.25 stops | `engine-h9-upscale.patch` |
+| `h9_world_batch` | `1` | without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before | `engine-h9-worldbatch.patch` |
+| `h9_world_flat` | `1` | without gl_vbo: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work a frame on a large map; needs h9_world_batch 1, with h9_newrenderer ... | `engine-h9-worldflat.patch` |
 | `sv_h9_relayonly` | `0` | H9: 1: nobody joins this game but its own player and those who come through havoc9.org's relay (a ship in open space; the roleplay plugins set it) | `engine-h9-ships.patch` |
 | `ts_intro` | `1` | play the intro video before the main menu | `engine-h9-intro.patch` |
 | `ts_intro_vol` | `1` | how loud the intro video is: 0 silent, 1 full | `engine-h9-intro.patch` |
@@ -202,9 +202,11 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9race` | `0` | the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud) | client library |
 | `_h9rage` | `1` | the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it | client library |
 | `_h9rank` | (empty) | 2, the message this game reads, or empty, which takes no room in the userinfo | client library |
+| `_h9shop` | `0` | the userinfo key the server reads | client library |
 | `_h9sttab` | `2` | the window's protocol (PROTOCOL), in the userinfo from the connect on | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
+| `cl_h9_arp_ui` | `1` | the new look of Roleplay's and Adventure's windows, menus and HUD (1); 0: the look of before, with the same buttons. | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
 | `cl_h9_arphud_icon` | `1` | the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone | client library |
 | `cl_h9_arphud_needs` | `1` | the needs (1): the second panel, with hunger as a bar, and the line under it when starving; 0 hides the panel, not as text either. | client library |
@@ -264,29 +266,29 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_ownweapons` | `1` | your own weapon models: with a server's custom hands on (h9_customhands), a models\v_*.mdl of your own that is not the stock file is drawn in place of the server's hands copy (1, saved); | client library |
 | `cl_h9_quickthrow_view` | `1` | 1: the key J's grenade toss by the left arm in the view; 0: not | client library |
 | `cl_h9_racefx` | `1` | 0: none of the cars' effects below are drawn. | client library |
-| `cl_h9_racefx_debug` | `0` | 1: once a second, what the effects see (cars this frame, marks kept, the dark sprite, a car's bytes) | client library |
+| `cl_h9_racefx_debug` | `0` | 1: once a second the console says what the effects see (cars, marks, sprites); for finding why an effect is missing (0; not saved) | client library |
 | `cl_h9_racefx_lights` | `1` | The lights of a car. | client library |
 | `cl_h9_racefx_marks` | `1` | Tyre marks on the ground. | client library |
 | `cl_h9_racefx_shadow` | `1` | The shadow under a car. | client library |
 | `cl_h9_racefx_spray` | `1` | Dust, snow, splashes and smoke behind the wheels. | client library |
-| `cl_h9_racehud` | `1` | cvar_t* s_cvInfo; // _h9race: the userinfo key the server reads | client library |
-| `cl_h9_raceweather` | `0` | 0 none, 1 snow, 2 rain; a map's config sets it, it is not kept | client library |
+| `cl_h9_racehud` | `1` | the race HUD (lap, place, times, the results board) drawn by this game (1); 0 gives the server's text lines instead. | client library |
+| `cl_h9_raceweather` | `0` | snow or rain drawn over the map outside rally mode: 0 none (the default), 1 snow, 2 rain; a map's config sets it, not saved | client library |
 | `cl_h9_ragdoll` | `1` | the bodies of dead players, bots and monsters of human shape fall, slump and come to rest as bodies do (ragdolls), seen by your game alone; the server's body stays where it lies, within | client library |
 | `cl_h9_ragdoll_max` | `8` | how many fall at once (8); the others wait where they are. | client library |
 | `cl_h9_rage` | `1` | how strong Spice's red rage haze and the flicker of its withdrawal are for you: 1 full, 0 off, between them fainter | client library |
-| `cl_h9_rally_chrome` | `1` | HL Rally's rally_chrome: the windscreen's overlay in the interior view | client library |
-| `cl_h9_rally_log` | `0` | 0 (the default): no log; 1 (the command `cl_h9_rally_log 1`): the input model's frames to rallylog/cl_&lt;map&gt;_&lt;date-time&gt;.txt | client library |
-| `cl_h9_rally_manual` | `0` | HL Rally's rally_manual: the gearbox is the driver's (h9_gearup, h9_geardown) | client library |
-| `cl_h9_rally_mouse` | `1.0` | scales the mouse's steering | client library |
-| `cl_h9_rally_rearview` | `1` | HL Rally's rally_rearview: the mirror, in the interior view | client library |
-| `cl_h9_rallycam_dist` | `40` | HL Rally's cam_wishdist | client library |
-| `cl_h9_rallycam_fov` | `90` | in a car; 0 leaves the player's own | client library |
-| `cl_h9_rallycam_pitch` | `15` | degrees down, on top of the velocity's slope | client library |
-| `cl_h9_rallycam_pivot` | `10` | the chase camera's pivot above the car's origin (26 - 16 in HL Rally) | client library |
-| `cl_h9_rallyfx_shadowdiv` | `4` | HL Rally's rally_shadows: the shadow's subdivisions | client library |
-| `cl_h9_rallyfx_skidtime` | `45` | HL Rally's rally_skidmarktime, as its config and manual have it | client library |
-| `cl_h9_rallysnd_3dchannels` | `4` | (HL Rally's rally_sound_3dchannels, 4); cl_h9_racefx_marks (the marks' switch, HL Rally's rally_skid) | client library |
-| `cl_h9_rallyview` | `4` | 0 chase, 2 bonnet, 3 side, 4 interior; a new map sets it to 4 (HL Rally: chase) | client library |
+| `cl_h9_rally_chrome` | `1` | the windscreen's overlay in the interior view (1), HL Rally's rally_chrome | client library |
+| `cl_h9_rally_log` | `0` | 1: the input model's frames (keys, throttle, steering) are written to rallylog/cl_&lt;map&gt;_&lt;date-time&gt;.txt in the game folder (0) | client library |
+| `cl_h9_rally_manual` | `0` | the driver shifts the gears himself with h9_gearup and h9_geardown (0), HL Rally's rally_manual | client library |
+| `cl_h9_rally_mouse` | `1.0` | the mouse's steering is multiplied by this (1.0) | client library |
+| `cl_h9_rally_rearview` | `1` | the mirror in the interior view (1), HL Rally's rally_rearview | client library |
+| `cl_h9_rallycam_dist` | `40` | how far behind the car the chase camera is (40), HL Rally's cam_wishdist | client library |
+| `cl_h9_rallycam_fov` | `90` | the field of view while driving (90); 0 leaves the player's own | client library |
+| `cl_h9_rallycam_pitch` | `15` | how far down the chase camera looks, on top of the slope of the car's velocity (15) | client library |
+| `cl_h9_rallycam_pivot` | `10` | the height above the car's origin the chase camera pivots on (10) | client library |
+| `cl_h9_rallyfx_shadowdiv` | `4` | the subdivisions of a rally car's shadow (4), HL Rally's rally_shadows; a value under 1 draws no shadow | client library |
+| `cl_h9_rallyfx_skidtime` | `45` | how long a rally car's skid mark stays on the ground (45), HL Rally's rally_skidmarktime | client library |
+| `cl_h9_rallysnd_3dchannels` | `4` | how many other cars at most have their engine heard from where they are (4), HL Rally's rally_sound_3dchannels | client library |
+| `cl_h9_rallyview` | `4` | the camera on a rally car: 0 chase, 1 TV, 2 bonnet, 3 side, 4 interior (the default is 4; a new map sets it back to 4); not saved. | client library |
 | `cl_h9_rank_place` | (empty) | where the player put the rank window; the game writes it | client library |
 | `cl_h9_rankwin` | `1` | a recruiter's "Ranks and promotion" as a window (1), where the server has it (arp_h9_ranks_window); 0: its menu, as with h9_customvgui 0. | client library |
 | `cl_h9_rarity_sheen` | `1` | a rolled weapon's brief pass of light in its grade's colour, now and then (0 none, up to 3 stronger) | client library |
@@ -312,8 +314,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
-| `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (`st_side1_color` to `st_side4_color`) wear that colour and its emblem (1); 0 as the models are painted. | client library |
-| `cl_h9_st_ui` | `1` | (no description yet) | client library |
+| `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (st_side1_color to st_side4_color) wear that colour and its emblem (1); 0 as the models | client library |
+| `cl_h9_st_ui` | `1` | the new look of Strategy's HUD, command view, scoreboard and E menus (1); 0: the look of before. | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
 | `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |
 | `cl_h9_teamchat` | `1` | the team chat window (1): say_team in a window of its own, a copy of ARP's OOC panel (its size is cl_h9_arphud_ooc_wide, _lines and _msglines), titled [TEAM]; your say_team | client library |
@@ -437,8 +439,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_realfall_curve` | `1.5` | the shape between the two: 1 grows straight with the height, above 1 the last metres hurt most. | server library |
 | `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
 | `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
-| `h9_rocket_light` | `1` | a command, not a cvar: h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him the light launcher, fills it, or takes it (console). The engine refuses the cvar of the same name | server library |
-| `h9_rocket_light_has` | `1` | says that this game library has the light launcher, for st_antiveh: do not change it | server library |
+| `h9_rocket_light` | `1` | use the command of this name, not the cvar: h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him Strategy's light launcher, fills it, or takes it (server console) | server library |
+| `h9_rocket_light_has` | `1` | mp.dll has the light launcher; do not change it | server library |
 | `h9_sapperstorch` | `1` | the same for Strategy's Sapper's Torch, weapon 47, the build tool: made on h9_st_ maps only, in no buy menu and no class. | server library |
 | `h9_satchel` | `0` | set by mp.dll at each map: 1 while the satchel's three models are there. | server library |
 | `h9_sentrykit` | `1` | the same for Strategy's sentry kit in the hands (weapon 50): h9_st_ maps only; whoever carries sentry kits has it, its number is how many. | server library |
@@ -449,12 +451,12 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
-| `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks (STRATEGY.txt 8.10.10) | server library |
+| `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks, never near its own side (STRATEGY.txt 8.10.10) | server library |
 | `h9_veh_crew_bodies` | `1` | a destroyed vehicle's crew are bodies beside it, some in pieces; 0 all in pieces | server library |
 | `h9_veh_hatch_open` | `1` | the gunners in the hatches of tank, APC and artillery and in the helicopters' doors can be shot; 0 not (docs\STRATEGY.txt 8.1) | server library |
 | `h9_veh_pilot_debug` | `0` | 1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console | server library |
 | `h9_veh_shell_gib` | `1` | a tank's or artillery's shell blows apart whom it strikes and kills, and most of those beside it; a rocket whom it strikes (docs\STRATEGY.txt 8.17); 0 as any blast | server library |
-| `h9_veh_soldier_gun` | `1` | (no description yet) | server library |
+| `h9_veh_soldier_gun` | `1` | soldier at a turret's gun; 0: nobody | server library |
 | `h9_veh_tank_reload` | `5.5` | seconds a tank's cannon takes to load the next shell (1 to 30), for people, bots and AI crews | server library |
 | `mp_flashlight` | `0` | the L key (impulse 100) when there is no gun light to switch: 1 switches the player's own small light (the one that follows him) on and off, 0 does nothing. | server library |
 | `mp_joinmidrace` | `1` | 1: who picks a car while a race runs joins it from lap 0. | server library |
@@ -560,7 +562,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_p2p_service` | (empty) | the relay's base URL (https:// on the internet) for a helper whose p2p.ini has no service= line; a service= in p2p.ini wins, because the token is for that relay. |
 | `h9_p2p_ttl` | `600` | seconds an invite lives (60 to 900) |
 | `h9_p2p_uses` | `1` | times one invite can be used (1 to 8) |
-| `h9_p2p_web` | `1` | (a setting, 1 at first) your invites are good in the browser game too: havoc9.org/webclient, "Invited to a friend's game?" under Play. |
+| `h9_p2p_web` | `1` | 1: friends who play in the browser can join over the path too (it needs an engine that can turn a browser's player out; without one it stays shut and the log says why). |
 
 #### h9_presence
 
@@ -572,10 +574,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_presence_autoenroll` | `1` | a dedicated server with no hand-made key enrolls with havoc9.org by itself; a listen server (Create Game) does once its own player is in game, by that player's |
 | `h9_presence_challenge` | `1` | 1: each H9XASH client proves its player id (the default); 0 proves no one, and an announced id can then be copied |
 | `h9_presence_enroll` | (empty) | set by the plugin, not by hand: the code havoc9.org looks for while enrolling |
-| `h9_presence_guests` | `1` | 1: havoc9.org also shows how many people play here without an account, a number only; 0: it does not |
+| `h9_presence_guests` | `1` | 1: havoc9.org also shows how many play here without an account, a number only; 0: it does not |
 | `h9_presence_interval` | `60` | seconds between reports, 30 to 600 |
 | `h9_presence_key` | (empty) | a hand-made key; never shown |
-| `h9_presence_local` | (empty) | more addresses of the machine a dedicated server runs on, with spaces between: who joins from one is not counted as a guest |
+| `h9_presence_local` | (empty) | more addresses of this very machine, with spaces between: who joins from one is not counted as a guest (dedicated servers) |
 | `h9_presence_names` | `0` | 1: havoc9.org names on H9 maps (needs h9_presence_challenge 1) |
 | `h9_presence_server` | (empty) | a hand-made key's server: its public IPv4:port, as havoc9.org lists it |
 | `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | Where reports go; without its /report, also where the server enrolls and where h9_community's calls go. |
@@ -695,41 +697,42 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. 18 cvars.
+`src/st_aicmdr.sma`. Config: `ts_strategy.cfg`. 32 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_aggression` | `50` | 0 careful to 100 bold |
-| `st_ai_atgun` | `1` | 1: with `st_atgun 1` it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one; 0: none |
-| `st_ai_classes` | `1` | 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics and Marksmen against men; 0: fixed shares |
-| `st_ai_crush` | `1` | 1: AI tank drivers go a little out of their way to run over an enemy sentry (with `st_sentry_crush 1`; read by the server library); 0: they do not |
-| `st_ai_designs` | `1` | 1: its vehicles are fitted for the enemy it has met: guns and plates against tanks, aircraft or men; 0: the stock designs as they are |
+| `st_ai_atgun` | `1` | 1: with st_atgun 1 it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one; 0: none |
+| `st_ai_classes` | `1` | 1: its bots' classes lean to the armour, men and buildings it has met; 0: fixed shares |
+| `st_ai_crush` | `1` | 1: AI tank drivers go a little out of their way to run over an enemy sentry (with st_sentry_crush 1); 0: they do not |
+| `st_ai_designs` | `1` | 1: its vehicles are fitted for the enemy it has met; 0: the stock designs as they are |
 | `st_ai_difficulty` | `2` | 1 easy to 3 hard: how fast it thinks, what it leaves unspent, how many vehicles it keeps |
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
-| `st_ai_fly_home` | `35` | an AI pilot turns back to the Helipad below this percent of his hull, or with no rockets left (8.11.8; 0: never) |
-| `st_ai_foes` | `1` | 1: with three or four sides it makes war on one enemy at a time (the nearest, the weaker of two as near), guards against all and leaves a side that is out alone; 0: the nearest until he is out. With two sides it does nothing |
+| `st_ai_difficulty3` | `0` | side 3's own; 0: st_ai_difficulty |
+| `st_ai_difficulty4` | `0` | side 4's own; 0: st_ai_difficulty |
+| `st_ai_foes` | `1` | 1: with three or four sides it makes war on one enemy at a time (near, weak), guards against all and leaves alone who is out; 0: the nearest one until he is out. |
 | `st_ai_groups` | `1` | 1: its men who are late for an attack follow it three together; 0: one by one |
 | `st_ai_gunship` | `1` | 0: its AI flies no gunship |
 | `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (an mp.dll with the AI pilot is needed) |
-| `st_ai_help` | `1` | 1: its free men go to one of its people who has more enemies about him than friends; 0: they do not |
+| `st_ai_help` | `1` | 1: its free men go to one of its people who is outnumbered; 0: they do not |
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
-| `st_ai_march` | `1` | 1: its men wait for each other on a long way, turn on mutants together and go round the places where many were seen (3.8); 0: they do not |
-| `st_ai_mines` | `1` | 1: it researches Mines once it has met vehicles, its Engineer bots mine roads and bridges first (`st_duty_lay 1`), its drivers go round mines its people saw; 0: none of it |
+| `st_ai_march` | `1` | 1: its men wait for each other on a long way, turn on mutants together and go round the places where many were seen; 0: they do not |
+| `st_ai_mines` | `1` | 1: it researches Mines against vehicles, its Engineer bots lay on roads and bridges first, its drivers go round mines its people saw; 0: none of it |
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_oldplan` | `0` | tests only: the side (3: both) that plays the plan of before |
-| `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before |
-| `st_ai_push` | `1` | 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left (3.8); 0: single attacks |
-| `st_ai_scout` | `1` | 1: it sends one man or a buggy to look at what nobody of its side has seen for two minutes (needs `st_duty 1`); 0: only the bot Recons scout |
-| `st_ai_shells` | `1` | 1: it marks targets for its artillery: buildings it knows, towers first, and men it sees together (3.8); 0: only its attack mark |
-| `st_ai_smoke` | `1` | 1: its crews use smoke when hit hard and driving off, and a flare on a lock, and its tanks and APCs carry smoke; 0: flares against a missile only |
-| `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before |
+| `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the enemy, far refineries get a guard; 0: they do not |
+| `st_ai_push` | `1` | 1: ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left; 0: single attacks |
+| `st_ai_scout` | `1` | 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes (needs st_duty 1); 0: it does not |
+| `st_ai_shells` | `1` | 1: it marks targets for its artillery |
+| `st_ai_smoke` | `1` | 1: its crews use smoke when hit and driving off and a flare on a lock; its tanks carry smoke; 0: flares against a missile only |
+| `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, a wave saves a place; 0: at the front |
 | `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
 | `st_ai_walker` | `1` | 1: it researches and orders the Mech walker and a bot fights in it with the attack, two men beside it; 0: walkers are people's only |
-| `st_ai_walls` | `1` | 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked (3.8); 0: only the barriers by the ways in |
+| `st_ai_walls` | `1` | 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked |
 
 #### st_aitest
 
@@ -737,7 +740,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_ai_test` | `0` | (no description yet) |
+| `st_ai_test` | `0` | written by st_aitest while an AI against AI match runs (amx_st_ai_match), so that st_bots leaves the match alone; not to be set by hand |
 
 #### st_antiveh
 
@@ -746,16 +749,16 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_rocket_light` | `1` | 1: the light launcher is offered |
-| `st_rocket_light_cost` | `100` | 1: the light rocket launcher is offered (needs mp.dll's part). |
+| `st_rocket_light_cost` | `100` | 1: the light rocket launcher is offered (needs mp.dll's part; on by default since 22 Dec 2026, not tried in a game; 0 turns it off). |
 | `st_rocket_light_damage` | `400` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
 | `st_rocket_light_kit` | `1` | 1: a Heavy spawns with a launcher (light, or four-rocket once researched) |
 | `st_rocket_light_refill` | `40` | price of filling it |
 | `st_rocket_light_reload` | `8` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
 | `st_rocket_light_spare` | `2` | rockets beside the loaded one |
-| `st_satchel` | `1` | 1: the satchel charge is offered (8.23) |
+| `st_satchel` | `1` | .satchel stick or throw a satchel; an enemy Combat Engineer takes one off |
 | `st_satchel_building` | `400` | to the building it sits on |
 | `st_satchel_carry` | `2` | Carried by one man at once, and out at once for a side. |
-| `st_satchel_cost` | `150` | 1: the satchel is offered at the Armory. |
+| `st_satchel_cost` | `150` | 1: the satchel is offered at the Armory (on by default since 22 Dec 2026, not tried in a game; 0 turns it off). |
 | `st_satchel_damage` | `700` | to the vehicle it sits on |
 | `st_satchel_fuse` | `12` | seconds until it goes off |
 | `st_satchel_kit` | `1` | satchels a Combat Engineer spawns with, free; 0 none |
@@ -776,14 +779,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 80 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 81 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_aa_tower_max` | `2` | Anti-Air Towers a side |
 | `st_aa_tower_reload` | `8` | seconds between their missiles |
 | `st_ai_charge_gap` | `40` | seconds between two charges of one AI soldier at a building (0 none) |
-| `st_atgun` | `1` | 1: the Anti-Tank Gun may be placed, and shoots (needs its model and mp.dll change 164; change 165 for the soldiers of sides 3 and 4) |
+| `st_atgun` | `1` | 1: the Anti-Tank Gun may be placed, and shoots (needs its model and mp.dll change 164) |
 | `st_atgun_aim_time` | `1.0` | seconds from picking a target to the first shot |
 | `st_atgun_damage` | `850` | what its shell does to what it strikes |
 | `st_atgun_man` | `2` | 0: nobody at it; 1: a soldier; 2: and a player may take the gun |
@@ -834,6 +837,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_repair_rate` | `40` | hp a second one builder repairs |
 | `st_research_refund` | `1.0` | refund for research cancelled before it made progress |
 | `st_research_refund_partial` | `0.5` | refund for research cancelled after |
+| `st_sandbag_crush` | `1` | 1: tanks (20 t and up) run over the other side's sandbag lines above 100 units a second; 0: sandbags stop them |
 | `st_start_barracks` | `1` | 1: each side starts with a free, finished barracks at its base |
 | `st_tech_arty` | `1` | the Lab offers Ballistics; 0: not, nor the artillery it opens (docs\STRATEGY.txt 7) |
 | `st_tech_cage` | `1` | Cage Armour and its plates |
@@ -879,29 +883,29 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_designator` | `0` | 1: the target designator of the Marksman's and Recon's kit works (st_designator.amxx); 0: off, and a bot at the artillery's gun fires at whatever its |
+| `st_designator` | `0` | the target designator works (14.15) live |
 | `st_designator_bots` | `1` | 1: bots with it mark targets for the artillery, and a bot at its gun is given a mark to shell; 0: neither |
 | `st_designator_key` | `1` | 1: attack2 held for a second marks; 0: only the command st_designate |
 | `st_designator_log` | `0` | 1: a line in the log for every mark a bot puts down, and the numbers once a minute |
 
 #### st_duty
 
-`src/st_duty.sma`. Config: `ts_strategy.cfg`. 7 cvars.
+`src/st_duty.sma`. Config: `ts_strategy.cfg`. 8 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_duty` | `0` | 1: bot Medics go to the wounded of their side and bot Engineers to its damaged vehicles and buildings (st_duty.amxx); 0: off |
-| `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
+| `st_duty` | `0` | bot Medics go to the wounded, bot Engineers to what is damaged (14.14) live |
+| `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries (14.14) live |
 | `st_duty_lift` | `1` | with st_duty 1 and st_ai_mines 1: bot Engineers lift the enemy mines their side has seen; 0: not |
 | `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
-| `st_duty_rearm` | `1` | 1: a bot whose guns are empty goes to the nearest Armory of its side for rounds and comes back, a sixth of a side's bots at once; also with st_duty 0; 0: not |
-| `st_duty_satchel` | `1` | with st_duty 1 and st_satchel 1: a bot Combat Engineer carries his satchel to an enemy vehicle or building, places it with nobody of his own side near, runs and sets it off; 0: not |
-| `st_duty_scout` | `0` | with st_duty 1: bot Recons scout where nobody of their side has looked for a while; 0: not |
+| `st_duty_rearm` | `1` | 1: a bot whose guns are empty goes to the nearest Armory of its side for rounds and comes back; also with st_duty 0; 0: not |
+| `st_duty_satchel` | `1` | with st_duty 1 and st_satchel 1: bot Engineers carry their satchel to enemy vehicles and buildings and run; 0: not |
+| `st_duty_scout` | `0` | with st_duty 1: bot Recons scout (14.14) live |
 | `st_duty_share` | `25` | percent of a side's bots and soldiers that may be out for this at once (at most 25) |
 
 #### st_factory
 
-`src/st_factory.sma`. Config: `ts_strategy.cfg`. 45 cvars.
+`src/st_factory.sma`. Config: `ts_strategy.cfg`. 47 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -922,6 +926,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_allow` | `all` | vehicle types a map offers (buggy apc light tank heavy artillery transport gunship walker) |
 | `st_veh_allow1` | (empty) | side 1's own list; empty: st_veh_allow |
 | `st_veh_allow2` | (empty) | side 2's own list; empty: st_veh_allow |
+| `st_veh_allow3` | (empty) | side 3's own list; empty: st_veh_allow |
+| `st_veh_allow4` | (empty) | side 4's own list; empty: st_veh_allow |
 | `st_veh_build_slot` | `3` | build seconds added for each filled weapon slot |
 | `st_veh_cost_apc` | `1.0` | the price of the apc times this |
 | `st_veh_cost_artillery` | `1.0` | the price of the artillery times this |
@@ -1014,14 +1020,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mech_fx` | `1` | 1: the walker's thruster, landing dust and a damaged walker's smoke; 0 none |
 | `st_mech_health` | `300` | a walker's full health (8.5) |
 | `st_mech_m60` | `200` | a new walker's M60 rounds beside the 100 in the gun |
-| `st_mech_model1` | (empty) | Side 1's Mech walker model (a folder of models\player, read as the map loads). |
-| `st_mech_model2` | (empty) | Side 2's Mech walker model, as side 1's. |
-| `st_mech_model3` | (empty) | Side 3's Mech walker model; empty: the neutral walker. No effect while two sides play. |
-| `st_mech_model4` | (empty) | Side 4's, as side 3's. |
-| `st_mech_pilot1` | (empty) | Side 1's dead Mech pilot's model. |
+| `st_mech_model1` | (empty) | side 1's Mech walker, read as the map loads; its name must hold mech_msr or mech_ins; "" mech_msr_bot |
+| `st_mech_model2` | (empty) | the same, side 2; "" mech_ins_bot |
+| `st_mech_model3` | (empty) | its Mech walker; "" the neutral one |
+| `st_mech_model4` | (empty) | its Mech walker; "" the neutral one |
+| `st_mech_pilot1` | (empty) | the pilot thrown from side 1's wreck; "" the first model of side 1 in tsm_class1 |
 | `st_mech_pilot2` | (empty) | Side 2's dead Mech pilot's model. |
-| `st_mech_pilot3` | (empty) | Side 3's dead Mech pilot's model. No effect while two sides play. |
-| `st_mech_pilot4` | (empty) | Side 4's dead Mech pilot's model. No effect while two sides play. |
+| `st_mech_pilot3` | (empty) | the pilot thrown from its wreck |
+| `st_mech_pilot4` | (empty) | the pilot thrown from its wreck |
 | `st_mech_reach` | `96` | how near a walker the use key climbs in |
 | `st_mech_resist` | `0.25` | the share of a hit a walker takes (8.5: the Mech's 75 percent off) |
 | `st_mech_rockets` | `12` | a new walker's rockets |
@@ -1063,10 +1069,11 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_mines
 
-`src/st_mines.sma`. Config: `ts_strategy.cfg`. 6 cvars.
+`src/st_mines.sma`. Config: `ts_strategy.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
+| `st_ai_mines` | `1` | 1: it researches Mines against vehicles, its Engineer bots lay on roads and bridges first, its drivers go round mines its people saw; 0: none of it |
 | `st_mine_cost` | `60` | The research and the mines; a mine's price, how many a side may have, its damage to the vehicle over it, the units the other side sees it from, the seconds to lay or lift one. |
 | `st_mine_damage` | `400` | damage to the vehicle over it |
 | `st_mine_max` | `10` | mines standing at once, a side |
@@ -1076,7 +1083,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_radar
 
-`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 16 cvars.
+`src/st_radar.sma`. Config: `st_radar.cfg`, `ts_strategy.cfg`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1093,6 +1100,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_radar_mast_soldiers` | `1` | 1: the mast also shows its side the enemy and neutral AI soldiers in its radius |
 | `st_radar_rate` | `0.5` | seconds between two sends of the units and of what changed (at least 0.2) |
 | `st_radar_send_range` | `8000` | units round a player within which his side's units are sent (at most 8128) |
+| `st_side1_color` | (empty) | Sides 1 and 2: colour, emblem and soldier picture (see below). |
+| `st_side2_color` | (empty) | Sides 1 and 2: colour, emblem and soldier picture (see below). |
 | `st_spot_hold` | `5` | seconds a spotted enemy stays on the side's radar after the last sight |
 | `st_spot_range` | `3000` | an enemy is spotted while a living player or bot of the other side has a clear line to him within this many units |
 | `st_spot_rate` | `1.0` | seconds a round of spotting takes (the traces are spread over it) |
@@ -1110,29 +1119,28 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_sentry
 
-`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 17 cvars.
+`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 18 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_sentry_bots` | `1` | 1: a bot Engineer is given sentry kits too, places them and live packs them up again (14.14); 0: not |
-| `st_sentry_bots_max` | `4` | sentries of a side its bots may have standing at once, of live st_eng_turret_max |
-| `st_sandbag_crush` | `1` | 1: tanks (20 t and up) run over the other side's sandbag lines from 100 units a second; 0: sandbags stop them (needs the server and client library) live |
-| `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
-| `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
-| `st_sentry_crush` | `1` | 1: vehicles run over the other side's sentries: a tank from 100 units a second, a truck, APC or artillery piece from 200; a buggy only hurts both; 0: a sentry stops every vehicle (needs the server and client library) live |
-| `st_sentry_damage` | `16` | damage a round live |
-| `st_sentry_hp` | `400` | a sentry's full health (a new kit's) live |
-| `st_sentry_range` | `1200` | how far it sees and shoots live |
-| `st_sentry_rate` | `8.0` | rounds a second live |
-| `st_sentry_repair` | `100` | health E's Repair gives back live |
-| `st_sentry_repair_cooldown` | `30` | seconds between two Repairs of one sentry live |
-| `st_sentry_resist` | `0.5` | share of every hit its armour turns aside (at most 0.95) live |
-| `st_sentry_respawn_restock` | `1` | 1: a spawn gives the kits back; 0: only an Armory does live |
-| `st_sentry_scrap_below` | `25` | percent of its health below which Pick up is refused live |
-| `st_sentry_scrap_refund` | `15` | percent of its cost Scrap gives back to the side's pool live |
-| `st_sentry_spread` | `1.5` | degrees a round strays live |
-| `st_sentry_torch_rate` | `40` | health a second the Sapper's Torch gives back, anyone of its live side |
-| `st_sentry_with_owner` | `1` | 1: it blows up when its Engineer dies (the match mode's rule) live |
+| `st_sentry_bots` | `1` | 1: bot Engineers place sentries and pack them up when the front moves (with st_duty 1 and st_duty_lay 1; not tried in a game) |
+| `st_sentry_bots_max` | `4` | sentries of a side its bots may have standing at once, of st_eng_turret_max |
+| `st_sentry_carry` | `2` | sentry kits an Engineer carries, less the sentries he has standing |
+| `st_sentry_commander` | `1` | 1: the commander carries and places kits too, whatever his class; 0: Combat Engineers only |
+| `st_sentry_crush` | `1` | 1: vehicles run over the other side's sentries (a tank above 100 units a second, a truck, APC or artillery piece above 200; a buggy only hurts both); 0: they do not |
+| `st_sentry_damage` | `16` | 1: tanks (20 t and up) run over the other side's sandbag lines from 100 units a second. |
+| `st_sentry_hp` | `400` | THE ENGINEER'S SENTRY (st_sentry.amxx, docs\STRATEGY.txt 5.1): a copy of the match mode's turret under Strategy's rules. |
+| `st_sentry_range` | `1200` | how far it shoots, units |
+| `st_sentry_rate` | `8.0` | 1: tanks (20 t and up) run over the other side's sandbag lines from 100 units a second. |
+| `st_sentry_repair` | `100` | health E, Repair gives back |
+| `st_sentry_repair_cooldown` | `30` | seconds between two such repairs |
+| `st_sentry_resist` | `0.5` | the share of a hit it does not take, as the match mode's turret |
+| `st_sentry_respawn_restock` | `1` | 1: the kits are given at each spawn; 0: at an Armory only |
+| `st_sentry_scrap_below` | `25` | percent of its health under which it cannot be picked up, only repaired or scrapped |
+| `st_sentry_scrap_refund` | `15` | percent of its cost Scrap gives back to the side's pool |
+| `st_sentry_spread` | `1.5` | how wide its rounds go, degrees |
+| `st_sentry_torch_rate` | `40` | health a second the Sapper's Torch gives it |
+| `st_sentry_with_owner` | `1` | 1: it goes down with its Engineer |
 
 #### st_shield
 
@@ -1208,11 +1216,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_units
 
-`src/st_units.sma`. Config: `ts_strategy.cfg`. 9 cvars.
+`src/st_units.sma`. Config: `ts_strategy.cfg`. 10 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_ai_drivers` | `6` | AI drivers a side may have at once; 8 in ts_strategy.cfg (docs\STRATEGY.txt 8.10.10); 0 none |
+| `st_ai_drivers` | `6` | AI drivers a side may have at once (8 in ts_strategy.cfg) (docs\STRATEGY.txt 8.10.10); 0 none. |
+| `st_ai_fly_home` | `35` | an AI pilot turns back to the Helipad below this percent of his hull, or with no rockets left; 0: never |
 | `st_ai_leash` | `600` | how far from its point an AI defender chases |
 | `st_ai_own_orders` | `4` | AI a player may order while the AI commands (STRATEGY 14.11); 0: none |
 | `st_build_help` | `3000` | free AI this near an unfinished building goes to help build it; 0: none |
@@ -1284,7 +1293,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_vmod
 
-`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 66 cvars.
+`src/st_vmod.sma`. Config: `ts_strategy.cfg`. 42 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1297,63 +1306,39 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_veh_model_apc` | (empty) | the apc's model, both sides |
 | `st_veh_model_apc1` | (empty) | the apc's model, side 1 alone |
 | `st_veh_model_apc2` | (empty) | the apc's model, side 2 alone |
-| `st_veh_model_apc3` | (empty) | the apc's model, side 3 alone (when it plays) |
-| `st_veh_model_apc4` | (empty) | the apc's model, side 4 alone (when it plays) |
 | `st_veh_model_arty` | (empty) | the arty's model, both sides |
 | `st_veh_model_arty1` | (empty) | the arty's model, side 1 alone |
 | `st_veh_model_arty2` | (empty) | the arty's model, side 2 alone |
-| `st_veh_model_arty3` | (empty) | the arty's model, side 3 alone (when it plays) |
-| `st_veh_model_arty4` | (empty) | the arty's model, side 4 alone (when it plays) |
 | `st_veh_model_buggy` | (empty) | the buggy's model, both sides |
 | `st_veh_model_buggy1` | (empty) | the buggy's model, side 1 alone |
 | `st_veh_model_buggy2` | (empty) | the buggy's model, side 2 alone |
-| `st_veh_model_buggy3` | (empty) | the buggy's model, side 3 alone (when it plays) |
-| `st_veh_model_buggy4` | (empty) | the buggy's model, side 4 alone (when it plays) |
 | `st_veh_model_heli` | (empty) | the heli's model, both sides |
 | `st_veh_model_heli1` | (empty) | the heli's model, side 1 alone |
 | `st_veh_model_heli2` | (empty) | the heli's model, side 2 alone |
-| `st_veh_model_heli3` | (empty) | the heli's model, side 3 alone (when it plays) |
-| `st_veh_model_heli4` | (empty) | the heli's model, side 4 alone (when it plays) |
 | `st_veh_model_tank` | (empty) | the tank's model, both sides |
 | `st_veh_model_tank1` | (empty) | the tank's model, side 1 alone |
 | `st_veh_model_tank2` | (empty) | the tank's model, side 2 alone |
-| `st_veh_model_tank3` | (empty) | the tank's model, side 3 alone (when it plays) |
-| `st_veh_model_tank4` | (empty) | the tank's model, side 4 alone (when it plays) |
 | `st_veh_model_truck` | (empty) | the truck's model, both sides |
 | `st_veh_model_truck1` | (empty) | the truck's model, side 1 alone |
 | `st_veh_model_truck2` | (empty) | the truck's model, side 2 alone |
-| `st_veh_model_truck3` | (empty) | the truck's model, side 3 alone (when it plays) |
-| `st_veh_model_truck4` | (empty) | the truck's model, side 4 alone (when it plays) |
 | `st_veh_wreck_apc` | (empty) | the apc's wreck model, both sides |
 | `st_veh_wreck_apc1` | (empty) | the apc's wreck model, side 1 alone |
 | `st_veh_wreck_apc2` | (empty) | the apc's wreck model, side 2 alone |
-| `st_veh_wreck_apc3` | (empty) | the apc's wreck model, side 3 alone (when it plays) |
-| `st_veh_wreck_apc4` | (empty) | the apc's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_arty` | (empty) | the arty's wreck model, both sides |
 | `st_veh_wreck_arty1` | (empty) | the arty's wreck model, side 1 alone |
 | `st_veh_wreck_arty2` | (empty) | the arty's wreck model, side 2 alone |
-| `st_veh_wreck_arty3` | (empty) | the arty's wreck model, side 3 alone (when it plays) |
-| `st_veh_wreck_arty4` | (empty) | the arty's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_buggy` | (empty) | the buggy's wreck model, both sides |
 | `st_veh_wreck_buggy1` | (empty) | the buggy's wreck model, side 1 alone |
 | `st_veh_wreck_buggy2` | (empty) | the buggy's wreck model, side 2 alone |
-| `st_veh_wreck_buggy3` | (empty) | the buggy's wreck model, side 3 alone (when it plays) |
-| `st_veh_wreck_buggy4` | (empty) | the buggy's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_heli` | (empty) | the heli's wreck model, both sides |
 | `st_veh_wreck_heli1` | (empty) | the heli's wreck model, side 1 alone |
 | `st_veh_wreck_heli2` | (empty) | the heli's wreck model, side 2 alone |
-| `st_veh_wreck_heli3` | (empty) | the heli's wreck model, side 3 alone (when it plays) |
-| `st_veh_wreck_heli4` | (empty) | the heli's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_tank` | (empty) | the tank's wreck model, both sides |
 | `st_veh_wreck_tank1` | (empty) | the tank's wreck model, side 1 alone |
 | `st_veh_wreck_tank2` | (empty) | the tank's wreck model, side 2 alone |
-| `st_veh_wreck_tank3` | (empty) | the tank's wreck model, side 3 alone (when it plays) |
-| `st_veh_wreck_tank4` | (empty) | the tank's wreck model, side 4 alone (when it plays) |
 | `st_veh_wreck_truck` | (empty) | the truck's wreck model, both sides |
 | `st_veh_wreck_truck1` | (empty) | the truck's wreck model, side 1 alone |
 | `st_veh_wreck_truck2` | (empty) | the truck's wreck model, side 2 alone |
-| `st_veh_wreck_truck3` | (empty) | the truck's wreck model, side 3 alone (when it plays) |
-| `st_veh_wreck_truck4` | (empty) | the truck's wreck model, side 4 alone (when it plays) |
 
 #### st_zones
 
@@ -1774,7 +1759,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_strategy
 
-`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 77 cvars.
+`src/ts_strategy.sma`. Config: `ts_strategy.cfg`. 76 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1788,6 +1773,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_credit_cap` | `20000` | the most credits a pool holds |
 | `st_enabled` | `1` | 1: every h9_st_ map plays Strategy; 0: off everywhere; 2 (a map's mapconfig): this map plays it whatever its name |
 | `st_end_time` | `15` | seconds a decided match is held, the win shown, before the match mode ends it; 0: at once (at most 120) |
+| `st_faction3` | (empty) | Side 3's faction file, configs\strategy\factions\&lt;this&gt;.ini: its class models, soldiers, men at the guns, pilot, card and emblem. |
+| `st_faction4` | (empty) | Side 4's, the same |
 | `st_foes` | `1` | 1: publish arp_h9_guard_foes from the players' teams for msscript and RCBot |
 | `st_gamedesc` | `Strategy` | the browser's game name while it runs |
 | `st_hud` | `1` | 1: each player's credits, commander, zones, votes and holds on screen |
@@ -1807,7 +1794,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_mutiny_ratio` | `0.5` | Yes must be more than this share of the side's humans, the commander not counted |
 | `st_mutiny_time` | `30` | seconds a mutiny vote is open |
 | `st_neutral_defenders` | `6` | neutral defenders holding each field zone at the countdown; 0: none |
-| `st_neutral_gun` | `ak47 m16 aug m4` | their rifles, one a post in turn; empty: none (each needs a gun line in the map's guards.ini) |
+| `st_neutral_gun` | `ak47 m16 aug m4` | Their rifles, one a post in turn (TS's numbers or the names of p_ models; "": pistols only). |
 | `st_neutral_kind` | `soldiers` | soldiers, mutants or mixed (half and half, rounded towards soldiers) |
 | `st_neutral_model` | `soldier` | the defenders' player model (precached by the map's arp\maps\&lt;map&gt;\guards.ini) |
 | `st_neutral_respawn` | `0` | 0: cleared defenders never come back; else seconds a neutral zone stays empty of players before they do. |
@@ -1824,8 +1811,12 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_sandstorm_every` | `20` | minutes between sandstorms; 0: the weather is left alone |
 | `st_sandstorm_first` | `3` | minutes from the map's start to the first sandstorm; 0: the first after st_sandstorm_every |
 | `st_sandstorm_for` | `4` | minutes each sandstorm blows |
-| `st_side1_model` | (empty) | Side 1's soldier model: the player model (a folder of models\player, or a path to a .mdl) of the soldiers the mode makes for it, the squads' and each barracks' guards. |
-| `st_side2_model` | (empty) | Side 2's soldier model, as side 1's. |
+| `st_side1_model` | (empty) | the model of side 1's squads' and barracks soldiers: a folder of models\player or a path to a .mdl, which msscript's list of the side |
+| `st_side2_model` | (empty) | the same, side 2 (arp_h9_models_ins) |
+| `st_side3_model` | (empty) | its squads' and barracks soldiers |
+| `st_side4_model` | (empty) | its squads' and barracks soldiers |
+| `st_sides` | `2` | sides a match may have, 2 to 4, with a base on the map for each; read as the map loads. |
+| `st_sides_play` | `2` | written by the plugin: the sides in play |
 | `st_start_credits` | `1500` | each side's credits at the countdown |
 | `st_tickets_base` | `300` | the tickets mode: tickets at the countdown |
 | `st_tickets_cap` | `2000` | the tickets mode: the most tickets |
@@ -1845,44 +1836,9 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_zone_ticket_tick` | `30` | the tickets mode: seconds between those |
 | `st_zone_tickets` | `1` | the tickets mode: tickets a held zone adds each zone tick |
 | `tsm_team1_tag_h9` | (empty) | Side 1's short tag, which stands where there is no room for its name. |
-| `tsm_team2_tag_h9` | (empty) | Side 2's short tag, as side 1's. |
-| `tsm_team3_name` | (empty) | Side 3's name, used when the next is empty. No effect while two sides play. |
-| `tsm_team3_name_h9` | `Helion Syndicate` | Side 3's name (a placeholder a host replaces). No effect while two sides play. |
-| `tsm_team3_tag_h9` | `HEL` | Side 3's short tag; "" the capitals of its name. No effect while two sides play. |
-| `st_side3_model` | (empty) | Side 3's soldier model, as side 1's. No effect while two sides play. |
-| `st_side3_color` | `240 216 36` | Side 3's colour, "red green blue" (yellow): its card, signs, vehicles and buildings. |
-| `tsm_team4_name` | (empty) | Side 4's name, used when the next is empty. No effect while two sides play. |
-| `tsm_team4_name_h9` | `Verdant Front` | Side 4's name (a placeholder a host replaces). No effect while two sides play. |
-| `tsm_team4_tag_h9` | `VRD` | Side 4's short tag; "" the capitals of its name. No effect while two sides play. |
-| `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
-| `st_side4_color` | `112 200 58` | Side 4's colour, "red green blue" (green), as side 3's. |
-| `st_faction3` | `hel` | Side 3's faction file, `configs/strategy/factions/<this>.ini`: its class models, soldiers, pilot, card and emblem; "" none. Read as the map loads, only where side 3 fights. |
-| `st_faction4` | `vrd` | Side 4's, as side 3's. |
-
-**How to change a team's name, tag, colour, icon and soldier**
-
-In a map's `mapconfigs/<map>.cfg` (or `ts_strategy.cfg` for every map):
-
-```
-// side 1 (side 2: the same with 2)
-tsm_team1_name_h9 "Iron League"
-tsm_team1_tag_h9 "IRL"
-st_side1_color "200 120 40"      // red green blue, 0 to 255: its card, signs, vehicles and buildings
-st_side1_emblem "irl"            // gfx/vgui/h9_sides/emblem_irl.tga
-st_side1_picture "irl_soldier"   // gfx/vgui/h9_sides/irl_soldier.tga
-
-// side 3 (side 4: the same with 4)
-tsm_team3_name_h9 "Sable Company"
-tsm_team3_tag_h9 "SBL"
-st_side3_color "160 80 200"
-st_side3_emblem "sbl"
-st_side3_picture ""              // "" the faction file's, else the model
-st_faction3 "hel"                // configs/strategy/factions/hel.ini
-```
-
-The emblem is 256 x 256, white on clear, drawn in the side's colour; the soldier picture 332 x 360; both 32 bit `.tga`
-on the server, downloaded by players as the map loads. All six default to "" (sides 1 and 2: blue and red). Without a
-picture the card draws the soldiers' model (sides 1 and 2: the Assault class's of `tsm_class1`).
+| `tsm_team2_tag_h9` | (empty) | side 2's short tag, as side 1's tsm_team1_tag_h9; "" the capitals of its name, or its first four letters. |
+| `tsm_team3_name` | (empty) | used when the line above is empty |
+| `tsm_team4_name` | (empty) | used when the line above is empty |
 
 #### ts_survival
 
@@ -2053,8 +2009,8 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 | `arp_hud_panel` | `1` | 1: Apollo RP's HUD goes as panels to the games that draw them; 0: everyone gets the text HUD |
 | `arp_hud_refresh` | `10` | seconds before a HUD panel that has not changed is sent again (5 to 60) |
 | `arp_items_per_page` | `30` | how many lines the console lists (arp_help and the admins' lists) show at a time |
-| `arp_lights` | `q` | Lighting - a is darkest, z is lowest, q is normal |
-| `arp_log` | `1` | Where to log to 0 - disable logging 1 - log to AMXX files 2 - log to logs/arp/mm-dd-YY.log 3 - log to logs/arp/pluginname.log |
+| `arp_lights` | `q` | the light of a roleplay map, a (darkest) to z (brightest), q normal |
+| `arp_log` | `1` | where Apollo RP logs: 0 nowhere, 1 the AMXX log, 2 logs/arp/mm-dd-YY.log, 3 logs/arp/pluginname.log |
 | `arp_mapsql_autoload` | `1` | Whether a map's own SQL file, configs/arp/maps/&lt;map&gt;/&lt;map&gt;.sql, is run by itself when the map loads (1) or only when an ARP admin runs it by hand (0: console arp_config, entry 3, Load Map SQL Data). |
 | `arp_npc_cursor` | `1` | 1: a salesman's (any NPC's) menu brings an H9 player's cursor up while it is open, so a choice can be double-clicked; the number keys work as ever. |
 | `arp_performance` | `100` | Performance level: leave at 100 unless you have problems with the core even when it is running on its own (i.e. with no other ARP plugins) |
@@ -2063,7 +2019,7 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 | `arp_teamplay` | `0` | 1 map change, from the files only |
 | `arp_teamplay_on` | `0` | set by the plugin, not by hand: 1 while TS runs Apollo RP's teams on this map |
 | `arp_wallet_death` | `1` | Whether or not when you die you lose the money in your wallet |
-| `arp_welcome_msg1` | `This server is running Apollo RP (http://ApolloRP.org).` | Welcome messages Each line is broken up into a separate cvar Use "" to disable |
+| `arp_welcome_msg1` | `This server is running Apollo RP (http://ApolloRP.org).` | the first line a player reads on joining; "" none |
 | `arp_welcome_msg2` | `Type ^` | Welcome messages Each line is broken up into a separate cvar Use "" to disable |
 | `arp_welcome_msg3` | (empty) | Welcome messages Each line is broken up into a separate cvar Use "" to disable |
 
@@ -2791,15 +2747,15 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 |---|---|---|
 | `arp_h9_cuffsprite` | `1` | 1 0 live; 1 needs a map change |
 | `arp_h9_restraints` | `1` | Restraints: 1 makes Cuffs, Tape and Rope items (the shops' sell lines for them then work). |
-| `arp_jail_death` | `1` | This is whether or not dying lets you out (1 = keep in, 0 = let out) |
-| `arp_jail_distance` | `90.0` | This is how far you must be within to be kept in jail This only takes effect if arp_jail_mode is "1" |
-| `arp_jail_mode` | `1` | This is the mode it works in Use 0 to disable it entirely Use 1 to use Harbu style, where if you leave the cell, you are free Use 2 for new style, where a cop has to "Free Target Player" in order for them to be able to leave |
-| `arp_jail_reconnect` | `1` | This is whether or not reconnecting lets you out (1 = keep in, 0 = let out) |
+| `arp_jail_death` | `1` | 1: dying keeps a prisoner in jail; 0: it lets him out |
+| `arp_jail_distance` | `90.0` | with arp_jail_mode 1: how near a cell he must be to be kept in it. |
+| `arp_jail_mode` | `1` | 0: no jail; 1: who leaves the cell is free; 2: he is free when an officer lets him go |
+| `arp_jail_reconnect` | `1` | 1: leaving the server and coming back keeps him in jail; 0: it lets him out |
 | `arp_jailmod_table` | `arp_jailusers` | the table of the database that keeps who is in jail |
 
 #### ARP_NPCs
 
-`H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 21 cvars.
+`H9ApolloRP/base/addons/amxmodx/scripting/ARP_NPCs.sma`. Config: `arp.cfg`. 22 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -2822,6 +2778,7 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 | `arp_h9_salesmen` | `0` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
 | `arp_h9_salesmen_models` | `models/player/proletarian/proletarian.mdl;models/player/proletarian_healthy/proletarian_healthy.mdl;models/player/proletarian_dirty/proletarian_dirty.mdl;models/player/prole_fem/prole_fem.mdl;models/player/prole_bfem/prole_bfem.mdl` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
 | `arp_h9_salesmen_respawn` | `450` | Living salesmen (needs msscript): every salesman who wears a player model, but the banks, ATMs, recruiters and terminals, walks about his shop, looks at whoever comes near, runs from danger and comes back; he can be killed, and ... |
+| `arp_h9_shop_window` | `0` | 1: a shop, a doctor and a gun shop open as one window for buying and selling. |
 | `arp_h9_shopbuy` | `0` | 1 live, at each use |
 | `arp_profit_fraction` | `0.25` | How much money of an item sold goes to profit |
 
@@ -2934,18 +2891,18 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 | Cvar | Default | What it does |
 |---|---|---|
 | `arp_advert` | `60` | The interval between advertisements (0 to disable) |
-| `arp_capscom` | `1` | Whether COM APPEARS IN CAPS IN CHAT or if it retains how the person typed it out |
+| `arp_capscom` | `1` | 1: COM messages are written in capitals; 0: as typed |
 | `arp_chat_color` | `0` | registered by Apollo RP and read by nothing: it has no effect |
 | `arp_cnn` | `120` | The interval between CNN messages (0 to disable) |
 | `arp_h9_ooc_cooldown` | `0` | H9: seconds between two OOC messages of one player; one sent sooner is refused with a notice of the time left (ARP_TalkArea). |
 | `arp_message_log` | `0` | Whether or not to log chats |
-| `arp_message_lol` | `0` | Whether or not to replace "lol", "rofl" and other chat with "haha" This only works when arp_printmode is set to 2 |
-| `arp_message_range` | `1.0` | Message range as a factor Increasing this multiplies the default range by the amount you choose You can also pick values below 1.0 to shrink the range This affects all chat commands except for main OOC |
+| `arp_message_lol` | `0` | 1, with arp_printmode 2: lol, rofl and the like become haha |
+| `arp_message_range` | `1.0` | how far speech carries, times the usual; the main OOC chat has no range |
 | `arp_ooc` | `2` | Whether or not OOC (i.e. (( talking like this to everyone )) ) is allowed 1 - Normal OOC (shows in chat section) 2 - HUD OOC (uses HUD 3 to separate OOC and normal chat): the box on the right of the screen, with the ... |
 | `arp_ooc_hudtitle` | `[ARP OOC]` | OOC HUD title, appears above all OOC chats if arp_ooc is set to 2 |
 | `arp_ooc_refresh` | `3.0` | How often the OOC HUD should refresh in seconds A refresh removes a single line of text |
 | `arp_printconsole` | `1` | Whether or not messages should be printed to the console (OOC and IC) |
-| `arp_printmode` | `1` | Print mode 0 - no standard chat 1 - normal print mode, i.e. 'Hawk: this is a sample message' 2 - extra print mode, i.e. 'Hawk says, "This is a sample message."' |
+| `arp_printmode` | `1` | the chat: 0 none of the standard lines, 1 "Hawk: text", 2 "Hawk says, text" |
 | `arp_voice` | `1` | Voice talkarea Limits voice chat to the same range as normal speech |
 
 #### ARP_TS
@@ -3075,7 +3032,7 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_message_range` | `1.0` | Message range as a factor Increasing this multiplies the default range by the amount you choose You can also pick values below 1.0 to shrink the range This affects all chat commands except for main OOC |
+| `arp_message_range` | `1.0` | how far speech carries, times the usual; the main OOC chat has no range |
 
 #### ARP_StockMod
 
@@ -3141,9 +3098,9 @@ picture the card draws the soldiers' model (sides 1 and 2: the Assault class's o
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `arp_capscom` | `1` | Whether COM APPEARS IN CAPS IN CHAT or if it retains how the person typed it out |
-| `arp_message_lol` | `0` | Whether or not to replace "lol", "rofl" and other chat with "haha" This only works when arp_printmode is set to 2 |
-| `arp_printmode` | `1` | Print mode 0 - no standard chat 1 - normal print mode, i.e. 'Hawk: this is a sample message' 2 - extra print mode, i.e. 'Hawk says, "This is a sample message."' |
+| `arp_capscom` | `1` | 1: COM messages are written in capitals; 0: as typed |
+| `arp_message_lol` | `0` | 1, with arp_printmode 2: lol, rofl and the like become haha |
+| `arp_printmode` | `1` | the chat: 0 none of the standard lines, 1 "Hawk: text", 2 "Hawk says, text" |
 | `arp_radio_channels` | `10` | how many channels the radio has |
 
 ## Part 4: msscript
