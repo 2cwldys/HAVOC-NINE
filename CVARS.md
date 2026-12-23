@@ -701,6 +701,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_posts` | `1` | 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before |
 | `st_ai_push` | `1` | 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left (3.8); 0: single attacks |
 | `st_ai_shells` | `1` | 1: it marks targets for its artillery: buildings it knows, towers first, and men it sees together (3.8); 0: only its attack mark |
+| `st_ai_smoke` | `1` | 1: its crews use smoke when hit hard and driving off, and a flare on a lock, and its tanks and APCs carry smoke; 0: flares against a missile only |
 | `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before |
 | `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |

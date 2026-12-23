@@ -875,6 +875,23 @@ static void TestPlatingDecoys()
 	Expect(d.have == 1, "a flare after 20 seconds");
 	DecoyTick(d, 40);
 	Expect(d.have == 2 && d.next < 0, "then the other");
+	// an AI's use of them (st_ai_smoke)
+	Expect(AiFlareOnLock(0.9f, d) && !AiFlareOnLock(0.5f, d), "a flare on a lock that is nearly on");
+	DecoyUse(d, 41);
+	Expect(!AiFlareOnLock(1, d), "the last one waits for the missile");
+	Decoys one;
+	DecoysInit(one, 1, 20);
+	Expect(!AiFlareOnLock(1, one), "who has one alone keeps it");
+	AiHurt hurt = {0, -100};
+	AiHurtAdd(hurt, 10, 0.1f);
+	Expect(!AiSmokes(hurt, 10, 1, true, 1), "a small hit");
+	AiHurtAdd(hurt, 12, 0.1f);
+	Expect(AiSmokes(hurt, 12, 1, true, 1) && AiSmokes(hurt, 14, 1, true, 0.5f), "two of them within three seconds, and it drives away from them");
+	Expect(!AiSmokes(hurt, 12, 1, true, -1) && !AiSmokes(hurt, 12, 1, true, 0), "not while it attacks what shoots at it");
+	Expect(AiSmokes(hurt, 12, 0.35f, true, 0) && !AiSmokes(hurt, 12, 0.35f, false, 1), "badly hurt: whichever way it goes, not while it stands");
+	Expect(!AiSmokes(hurt, 16, 1, true, 1), "that is long ago");
+	AiHurtAdd(hurt, 20, 0.1f);
+	Expect(!AiSmokes(hurt, 20, 1, true, 1), "a new count after a pause");
 }
 
 // The shell's way from the gun's pivot (somebody pressed against the hull is in it): straight behind the muzzle at every lay

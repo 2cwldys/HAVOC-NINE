@@ -98,12 +98,15 @@ void CH9Vehicle::AirPilotDrive(float dt)
 	}
 }
 
-// A missile is on its way to it: an AI pilot drops a flare, half a second after he is warned.
+// A missile is on its way to it: an AI pilot drops a flare, half a second after he is warned. A lock nearly on: one too, while he has them all
+// (st_ai_smoke), so that there is one left for the missile.
 void CH9Vehicle::AirFlares()
 {
 	if (gpGlobals->time >= m_flMissileUntil)
 	{
 		m_flAirWarned = 0;
+		if (gpGlobals->time < m_flLockUntil && !Smoked() && AiFlareOnLock(m_flLockShare, m_decoys) && AiMayDecoy())
+			Decoy(NULL);
 		return;
 	}
 	if (m_flAirWarned <= 0)

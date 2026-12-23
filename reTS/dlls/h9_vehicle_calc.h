@@ -1351,6 +1351,30 @@ inline void DecoyTick(Decoys& d, float now)
 	d.next = d.have < d.most ? now + d.refill : -1;
 }
 
+// WHEN AN AI AT THE WHEEL USES THEM (st_ai_smoke 1; mp.dll change 160). It goes by what the crew's HUD tells a player: the lock's share, what hit
+// the vehicle lately and from where. AiHurt: what it took in the last seconds, as a share of its whole hull.
+struct AiHurt
+{
+	float share, at;
+};
+const float AI_LOCK_FLARE = 0.8f;                  // a lock this far on: a flare, but only from a full load, so that one stays for the missile
+const float AI_HURT_TIME = 3, AI_HURT_SHARE = 0.15f; // hit for this share of its hull (plates counted) within this time: hit hard
+const float AI_HULL_LOW = 0.4f, AI_AWAY = 0.3f;    // it drives off: under this share of its hull, or its way leads from where the shot came
+const float AI_SMOKE_GAP = 12;                     // seconds between two clouds of an AI's
+inline void AiHurtAdd(AiHurt& h, float now, float share)
+{
+	if (now > h.at + AI_HURT_TIME || now < h.at)
+		h.share = 0;
+	h.share += share > 0 ? share : 0;
+	h.at = now;
+}
+inline bool AiFlareOnLock(float lock, const Decoys& d) { return lock >= AI_LOCK_FLARE && d.most > 1 && d.have >= d.most; }
+// drives: on its way and rolling. away: the cosine between its way and the way out of the fire (1 straight away from it, -1 straight at it).
+inline bool AiSmokes(const AiHurt& h, float now, float hull, bool drives, float away)
+{
+	return drives && now >= h.at && now <= h.at + AI_HURT_TIME && h.share >= AI_HURT_SHARE && (away > AI_AWAY || hull < AI_HULL_LOW);
+}
+
 // The damage shown (as the Mech's, ts_mechwarrior.sma mw_wear): 0 whole, 1 under two thirds of the health, 2 under a third.
 inline int DamageState(float share)
 {

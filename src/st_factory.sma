@@ -4404,6 +4404,7 @@ public nat_ai_order(plugin, params)
 
 /// st_ai_order_for(side, n, armour, air, foot, money, name[], len, &cost): the AI orders design n, a stock one fitted for the enemy it has met
 /// (St_FitFor) when customising is on, the parts are researched and it costs no more than money; else as it is. A saved design is a person's: as it is.
+/// st_ai_smoke 1: with smoke launchers when it can carry and pay them too.
 public nat_ai_order_for(plugin, params)
 {
 	new side = get_param(1), n = get_param(2), d[ST_DES_CELLS], name[SF_NAME], count, tanks, total;
@@ -4415,11 +4416,18 @@ public nat_ai_order_for(plugin, params)
 	{
 		side_counts(side, d[ST_DES_CHASSIS], count, tanks, total);
 		new fit = St_FitFor(count, get_param(3), get_param(4), get_param(5)), f[ST_DES_CELLS], why;
-		St_DesignCopy(f, d);
-		if (St_FitDesign(f, fit, st_research_mask(side)) && design_check(side, f) == ST_DCHK_OK && design_cost(f) <= get_param(6))
+		new mask = st_research_mask(side), bool:fitted, bool:smoke = get_cvar_num("st_ai_smoke") > 0;
+		for (new pass = smoke ? 0 : 1; pass < 3; pass++)   // fitted with smoke, fitted, the stock one with smoke
 		{
+			St_DesignCopy(f, d);
+			fitted = pass < 2 && St_FitDesign(f, fit, mask);
+			new bool:other = pass == 1 ? fitted : (smoke && St_FitSmoke(f, mask));
+			if (!other || design_check(side, f) != ST_DCHK_OK || design_cost(f) > get_param(6))
+			{
+				continue;
+			}
 			new fname[SF_NAME];
-			formatex(fname, charsmax(fname), "%s (%s)", name, fit == ST_FIT_TANKS ? "anti-tank" : (fit == ST_FIT_AIR ? "anti-air" : "infantry"));
+			formatex(fname, charsmax(fname), "%s (%s)", name, !fitted ? "smoke" : (fit == ST_FIT_TANKS ? "anti-tank" : (fit == ST_FIT_AIR ? "anti-air" : "infantry")));
 			why = ai_buy(side, f, fname, 0);
 			if (why == ST_FAC_OK)
 			{

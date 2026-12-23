@@ -211,6 +211,34 @@ bool CH9Vehicle::AiAtWheel()
 	return AiDriver() != NULL;
 }
 
+// st_ai_smoke 1 (0: only the flares against a missile, as before), and nobody but AI at the wheel and the guns: a person's charges are his own.
+bool CH9Vehicle::AiMayDecoy()
+{
+	if (StCvar("st_ai_smoke", 1) == 0)
+		return false;
+	for (int i = 0; i < T().nSeats && i < MAX_VEH_SEATS; i++)
+	{
+		CBasePlayer* p = Crew(i);
+		if (p && !(p->pev->flags & FL_FAKECLIENT) && T().seats[i].role != ROLE_PASSENGER)
+			return false;
+	}
+	return true;
+}
+
+// An AI at the wheel of a ground vehicle that was hit hard and drives off: its smoke, if its design has any left (mp.dll change 160).
+void CH9Vehicle::AiSmoke()
+{
+	const float now = gpGlobals->time;
+	if (m_decoys.have <= 0 || m_aiHurt.share < AI_HURT_SHARE || now > m_aiHurt.at + AI_HURT_TIME || Smoked() || now < m_flAiSmokeAt)
+		return;
+	const Vector way = Velocity();
+	const float a = way.Length2D(), b = m_vecHurtFrom.Length2D();
+	const float away = a > 1 && b > 0.01f ? -(way.x * m_vecHurtFrom.x + way.y * m_vecHurtFrom.y) / (a * b) : 0;
+	if (AiSmokes(m_aiHurt, now, m_h.hull / (m_h.hullMax > 0 ? m_h.hullMax : 1), m_pilot.state == PILOT_DRIVE && fabsf(m_mo.speed) > CRAWL, away) && AiMayDecoy() &&
+		Decoy(NULL))
+		m_flAiSmokeAt = now + AI_SMOKE_GAP;
+}
+
 // The pilot drives (or holds) now.
 bool CH9Vehicle::PilotOn()
 {
@@ -320,6 +348,7 @@ void CH9Vehicle::PilotDrive(float dt)
 	if (m_bWreck)
 		return;
 	AfterStep(dt);
+	AiSmoke();
 	if (s_cvPilotDebug.value > 0 && gpGlobals->time >= m_flPilotDebugAt)
 	{
 		m_flPilotDebugAt = gpGlobals->time + 1.0f;

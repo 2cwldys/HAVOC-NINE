@@ -342,6 +342,13 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    SMOKE AND FLARES (st_ai_smoke 1; compiled and the rules tested, not tried in a game; needs an mp.dll with change 160). Its crews use what their
+    vehicle carries, no more. Flares: against a missile on its way, as before, and against a lock that is four fifths on, that one only from a full
+    load, so that one is left for the missile. Smoke, by an AI at the wheel of a ground vehicle: hit for 15 in 100 of its hull within three seconds and
+    driving away from where that came from, or in any direction under 40 in 100 of its hull; twelve seconds between two clouds. Never while it attacks, and
+    never when a person sits at the wheel or a gun: the charges are his. So that there is smoke: it researches Smoke and Flares once tanks roll out,
+    sooner after losses, and its APCs, tanks and artillery are ordered with launchers (60 credits) when the design can carry them and the pool can pay
+    (with st_ai_designs 1). Charges come back at a pad, as for everybody.
     TOGETHER (compiled and the rules tested, not tried in a game). The men of an attack wait for each other on the way to its rally point (st_ai_march)
     and before the target. LATE ONES (st_ai_groups 1): men who come back while the attack is in follow it three together, or once the first of them
     has waited 25 seconds, not one by one into the enemy's fire; they wait where they came back. HELP (st_ai_help 1): when one of its people, a
@@ -3760,6 +3767,7 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run
   st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run
   st_ai_help                   1      free men go to one of its people who is outnumbered (3.8)          not run
   st_ai_classes                1      its bots' classes lean to what it has met (3.8); 0: fixed shares   not run

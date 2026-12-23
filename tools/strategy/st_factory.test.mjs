@@ -432,6 +432,22 @@ test("the AI's fittings: what for", () => {
   assert.deepEqual([0, 1].map((h) => f(h, 0, 1, 12)), [R.ST_FIT_MEN, R.ST_FIT_AIR]);
 });
 
+test("the AI's fittings: smoke launchers", () => {
+  const all = (1 << 6) | (1 << 7) | (1 << 13), with_ = all | (1 << R.ST_FRES_SMOKE), of = (n) => { const d = Array(R.ST_DES_CELLS).fill(0); R.St_StockDesign(n, d); return d; };
+  let took = 0;
+  for (let n = 1; n <= R.ST_STOCKS; n++) {
+    const d = of(n), was = of(n);
+    assert.equal(!!R.St_FitSmoke(d, all), false, "not before the research");
+    if (!R.St_FitSmoke(d, with_)) { assert.ok(R.St_DesignSame(was, d)); continue; }
+    took++;
+    assert.equal(R.St_DesignCost(d), R.St_DesignCost(was) + 60);
+    assert.equal(!!R.St_FitSmoke(d, with_), false, "one is enough");
+    assert.equal(R.St_DesignCheck(d, with_, true, false), R.ST_DCHK_OK, `design ${n} with smoke`);
+  }
+  assert.ok(took >= 4, "APC, tanks, artillery");
+  for (const n of [R.ST_STOCK_BUGGY, R.ST_STOCK_ARTILLERY + 1]) assert.equal(!!R.St_FitSmoke(of(n), with_), false);
+});
+
 test("the AI's fittings: every one can be built with what the side has researched, and does its work", () => {
   const base = (1 << 6) | (1 << 7) | (1 << 13), FITS = [R.ST_FIT_TANKS, R.ST_FIT_AIR, R.ST_FIT_MEN];
   for (const mask of [base, base | (1 << R.ST_FRES_CAGE), base | (1 << R.ST_FRES_REACTIVE), base | (1 << R.ST_FRES_CAGE) | (1 << R.ST_FRES_REACTIVE)]) {

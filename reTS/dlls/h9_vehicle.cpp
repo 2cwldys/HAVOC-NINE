@@ -662,6 +662,8 @@ public:
 	void AirPilotDrive(float dt);
 	void AirPilotStatus();
 	void AirFlares();
+	bool AiMayDecoy(); // the charges are the AI's to use: st_ai_smoke, and no person at the wheel or a gun
+	void AiSmoke();
 	float AirHeight();
 	CBaseEntity* AirMan(int seat); // an AI soldier at a seat's own gun
 	bool SetAirMan(CBaseEntity* pEntity, int seat);
@@ -764,6 +766,9 @@ private:
 	Decoys m_decoys = {0, 0, 0, -1, 0};
 	float m_flOver = 0; // how far the last hit went past what was left
 	float m_flSmokeUntil = -1, m_flNextDecoy = 0, m_flNextSmoke = 0;
+	AiHurt m_aiHurt = {0, -100};       // what it took lately, and toward where that came from: an AI driver's smoke
+	Vector m_vecHurtFrom = g_vecZero;
+	float m_flAiSmokeAt = 0;
 	float m_flLockUntil = -1, m_flLockShare = 0, m_flMissileUntil = -1;
 	float m_flTop = 400;
 	Turret m_tu;
@@ -2417,6 +2422,8 @@ bool CH9Vehicle::TakeDamage(entvars_t* pevInflictor, entvars_t* pevAttacker, flo
 	}
 	m_flOver = damage - m_h.armour[facing] - m_h.hull;
 	const float hullTaken = ApplyHit(m_h, facing, damage);
+	AiHurtAdd(m_aiHurt, gpGlobals->time, damage / (m_h.hullMax > 0 ? m_h.hullMax : 1));
+	m_vecHurtFrom = from;
 	if (!m_bStalled && StCvar("st_veh_stall", 1) != 0)
 	{
 		const float engine = (m_flStallKey >= 0 ? m_flStallKey : 5) / 100.0f, damaged = StCvar("st_veh_stall_damaged", 15) / 100.0f;

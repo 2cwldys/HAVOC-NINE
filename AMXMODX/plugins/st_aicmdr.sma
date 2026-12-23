@@ -323,7 +323,7 @@ new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], 
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -384,6 +384,7 @@ public plugin_init()
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
+	g_cv_smoke    = register_cvar("st_ai_smoke",        "1");    // 1: its crews use smoke (hit hard and driving off) and a flare on a lock, and its tanks and APCs are bought with smoke launchers; 0: as before
 	g_cv_help     = register_cvar("st_ai_help",         "1");    // 1: free men go to one of its own people who has more enemies about him than friends; 0: they do not
 	g_cv_groups   = register_cvar("st_ai_groups",       "1");    // 1: those who come late to an attack follow it three together; 0: one by one, as before
 	g_cv_classes  = register_cvar("st_ai_classes",      "1");    // 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics; 0: fixed shares
@@ -3796,6 +3797,10 @@ research_job(side, Float:now)
 		if ((item == ST_RES_ROTOR || item == ST_RES_GUNSHIP) && ai_flies(side, item == ST_RES_GUNSHIP))
 		{
 			s = StAp_FlightResearch(item == ST_RES_GUNSHIP, g_phase[side], g_fac[side], g_vn[side] - g_vfly[side], g_flown[side], g_aan[side], g_danger[side]);
+		}
+		if (item == ST_RES_SMOKE && !oldplan(side) && get_pcvar_num(g_cv_smoke))
+		{
+			s = StAp_SmokeResearch(g_phase[side], g_fac[side], g_vn[side] - g_vfly[side], g_losses[side]);
 		}
 		if (s > bs)
 		{

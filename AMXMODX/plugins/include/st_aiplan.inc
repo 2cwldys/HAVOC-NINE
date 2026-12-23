@@ -912,6 +912,16 @@ stock StAp_FlightResearch(bool:armament, phase, factories, vehicles, flown, towe
 	return vehicles < 1 ? 30 : StAp_Max(545 - towers * 60, 30);
 }
 
+/// How much Smoke and Flares is worth when its crews use the smoke (st_ai_smoke): once tanks roll out, more for every vehicle it lost lately.
+stock StAp_SmokeResearch(phase, factories, vehicles, losses)
+{
+	if (phase < ST_PH_ARMY || factories < 1 || vehicles < 1)
+	{
+		return 50;
+	}
+	return 170 + StAp_Min(losses, 6) * 40;
+}
+
 /// How much the Helipad is wanted: Rotor Flight is done (offered), the side has a ground vehicle, and nobody storms its base.
 stock StAp_Helipad(have, bool:offered, vehicles, danger, towers)
 {

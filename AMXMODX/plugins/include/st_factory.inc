@@ -1240,6 +1240,19 @@ stock bool:St_FitDesign(d[], fit, mask)
 	return !St_DesignSame(was, d);
 }
 
+/// Puts smoke launchers into a design of the AI's that has no defence part (st_ai_smoke); true when it did. Not into a buggy: it is away before the
+/// smoke is out. What it weighs, costs and needs is looked at by the caller.
+stock bool:St_FitSmoke(d[], mask)
+{
+	new c = d[ST_DES_CHASSIS];
+	if (c <= ST_CH_BUGGY || !St_ChassisDefence(c) || d[ST_DES_DEFENCE] != 0 || !St_HasResearch(mask, ST_FRES_SMOKE))
+	{
+		return false;
+	}
+	d[ST_DES_DEFENCE] = ST_DEF_SMOKE;
+	return true;
+}
+
 stock St_FitLess(a, b)
 {
 	return a < b ? a : b;
