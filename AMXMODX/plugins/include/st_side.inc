@@ -238,6 +238,41 @@ stock st_side_colour(side, rgb[3])
 	}
 }
 
+/// The base points of a side from the map's spawn file (configs\tsm_spawns_<map>.cfg, "tsm_spawn side x y z pitch yaw tier", tier 0),
+/// for a map that has no info_player_team entity for side 3 or 4. Returns how many, at most "most".
+stock st_side_spawns(side, Float:at[][3], Float:yaw[], most)
+{
+	new dir[64], map[64], path[160];
+	get_localinfo("amxx_configsdir", dir, charsmax(dir));
+	get_mapname(map, charsmax(map));
+	formatex(path, charsmax(path), "%s/tsm_spawns_%s.cfg", dir, map);
+	new f = fopen(path, "rt");
+	if (!f)
+	{
+		return 0;
+	}
+	new line[160], word[8][16], n = 0;
+	while (!feof(f) && n < most)
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		word[0][0] = word[7][0] = EOS;
+		parse(line, word[0], 15, word[1], 15, word[2], 15, word[3], 15, word[4], 15, word[5], 15, word[6], 15, word[7], 15);
+		if (!equali(word[0], "tsm_spawn") || str_to_num(word[1]) != side || str_to_num(word[7]) != 0)
+		{
+			continue;
+		}
+		for (new k = 0; k < 3; k++)
+		{
+			at[n][k] = str_to_float(word[2 + k]);
+		}
+		yaw[n] = str_to_float(word[6]);
+		n++;
+	}
+	fclose(f);
+	return n;
+}
+
 /// A side's name in out.
 stock st_side_name(side, out[], len)
 {

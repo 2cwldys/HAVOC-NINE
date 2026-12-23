@@ -3719,6 +3719,35 @@ spawn_dist(kind, const Float:org[3])
 			}
 		}
 	}
+	// sides 3 and 4: the base points of the map's spawn file, where the BSP has no spots of theirs (read once)
+	if (St_Sides() > 2)
+	{
+		static Float:spots[ST_SIDES + 1][64][3], Float:yaws[64], spot_n[ST_SIDES + 1], bool:read;
+		if (!read)
+		{
+			read = true;
+			for (new s = 3; s <= St_Sides(); s++)
+			{
+				new cls[24];
+				formatex(cls, charsmax(cls), "info_player_team%d", s);
+				if (engfunc(EngFunc_FindEntityByString, -1, "classname", cls) <= 0)
+				{
+					spot_n[s] = st_side_spawns(s, spots[s], yaws, 64);
+				}
+			}
+		}
+		for (new s = 3; s <= St_Sides(); s++)
+		{
+			for (new i = 0; i < spot_n[s]; i++)
+			{
+				new Float:d = floatmax(get_distance_f(org, spots[s][i]) - r, 0.0);
+				if (best < 0.0 || d < best)
+				{
+					best = d;
+				}
+			}
+		}
+	}
 	for (new h = 1; h <= ST_MAX_SPAWNS; h++)
 	{
 		new side, skind, bool:ready, Float:at[3];

@@ -4763,6 +4763,15 @@ home_load()
 			g_home_yaw[s][g_home_n[s]] = ang[1];
 			g_home_n[s]++;
 		}
+		// sides 3 and 4 on a map whose BSP has no spots for them: the base points of its spawn file
+		if (!g_home_n[s] && s > 2)
+		{
+			g_home_n[s] = st_side_spawns(s, g_home_at[s], g_home_yaw[s], ST_HOME_SPOTS);
+			for (new i = 0; i < g_home_n[s]; i++)
+			{
+				g_home_at[s][i][2] += 1.0;
+			}
+		}
 	}
 }
 
