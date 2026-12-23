@@ -327,6 +327,26 @@ void CH9Vehicle::PilotSet(int state)
 	UpdateFields();
 }
 
+// Its side has got to know of a mine since it was given its way (one of its people saw it), and it lies on what is left of it: a new way.
+void CH9Vehicle::PilotMines()
+{
+	const int team = (int)pev->team;
+	if (s_mineSum == m_uMineSum || s_lastPlan == gpGlobals->time || m_pilot.state != PILOT_DRIVE)
+		return;
+	m_uMineSum = s_mineSum;
+	for (int i = 0; i < s_nMines && IsSide(team); i++)
+	{
+		if (!(s_mines[i].sides & (1u << team)))
+			continue;
+		for (int k = m_pilot.at > 0 ? m_pilot.at : 1; k < m_pilot.n; k++)
+			if (LineMeets(s_mines[i].o, k == m_pilot.at ? W(pev->origin) : m_pilot.way[k - 1], m_pilot.way[k], PILOT_ROUND))
+			{
+				PilotPlan(m_pilot.goal, m_pilot.arrive, m_pilot.share, false);
+				return;
+			}
+	}
+}
+
 // The think's part while the pilot drives: its keys for this think, stepped as a driver's command is.
 void CH9Vehicle::PilotDrive(float dt)
 {
@@ -340,6 +360,7 @@ void CH9Vehicle::PilotDrive(float dt)
 	m_flSilent = 0;
 	if (m_pilot.wantPlan && m_pilot.state == PILOT_DRIVE && s_lastPlan != gpGlobals->time)
 		PilotPlan(m_pilot.goal, m_pilot.arrive, m_pilot.share, true);
+	PilotMines();
 	CH9VehSense sense(edict());
 	m_pilot.ent = entindex(); // who it is, for the traffic's order of way (mp.dll change 141)
 	m_pilot.side = (int)pev->team;

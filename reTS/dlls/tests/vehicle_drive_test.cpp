@@ -929,6 +929,27 @@ static void TestBuildings()
 	net.SetBlocks(&wall[0], 1, PILOT_ROUND);
 	V3 way[MAX_WAY];
 	Expect(PlanWay(net, Make(0, 0, 0), Make(5600, 0, 0), way, MAX_WAY, 600, 0, 2, PILOT_ROUND) >= 2, "no way round: over the bare net");
+	// a mine that side knows of: the way leads past it; a side that does not know drives on; when nothing leads past, over it
+	auto passes = [&](unsigned side, const Other& o, int& n) {
+		V3 w[MAX_WAY];
+		n = PlanWay(net, Make(0, 0, 0), Make(5600, 0, 0), w, MAX_WAY, 600, 0, side, PILOT_ROUND);
+		for (int i = 1; i < n; i++)
+			if (LineMeets(o, w[i - 1], w[i], 60))
+				return false;
+		return n >= 2;
+	};
+	int steps;
+	DriveNet::Block mine = building(2800, 0, 0, 14, 14, 2);
+	mine.o.height = 60;
+	mine.soft = true;
+	net.SetBlocks(&mine, 1, PILOT_ROUND);
+	Expect(passes(2, mine.o, steps), "a known mine: the way goes round it");
+	Expect(!passes(4, mine.o, steps) && steps >= 2, "the other side does not know of it: straight on");
+	DriveNet::Block row = building(2800, 0, 90, 4000, 14, 2);
+	row.soft = true;
+	row.o.height = 60;
+	net.SetBlocks(&row, 1, PILOT_ROUND);
+	Expect(!passes(2, row.o, steps) && steps >= 2, "mines right across: over them, not to stand for ever");
 	net.SetBlocks(NULL, 0, PILOT_ROUND);
 	Expect(!net.Crossed(Make(0, 0, 0), Make(5600, 0, 0), 2, 88), "the buildings gone: the way is open again");
 }

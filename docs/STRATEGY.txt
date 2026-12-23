@@ -342,6 +342,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    MINES (st_ai_mines 1; compiled and the rules tested, not tried in a game; the drivers' part needs an mp.dll with change 162). Mines is researched once
+    it has met enemy vehicles, sooner the more of them. Its Engineer bots lay (14.14, st_duty_lay) by a person's own command, at his price, on spots
+    where the side saw enemy vehicles drive: a bridge of the side's first, then a road or railway, then open ground; one with no order goes 4000 units
+    for it. They leave a quarter of the side's st_mine_max to people. DRIVERS: a side's own mines never go off under its vehicles. Another side's mine is
+    known to a side once one of its people had it in a clear line within st_mine_see, the distance a player sees it from; from then on its AI drivers'
+    ways lead round it, also the way a vehicle is on, and over it only when there is no other. Nobody is told of a mine nobody saw.
     THE SCOUT (st_ai_scout 1, needs st_duty 1; compiled and the rules tested, not tried in a game). With six people or more, no storm on its base and no
     last push, it sends one at a time to the zone, ore node or base nobody of its side has seen for two minutes, the longest unseen and the enemy's
     first, never where an enemy tower it knows of reaches or where it sees enemies already. An AI buggy with nothing to do goes (up to 16000 units),
@@ -1996,6 +2002,7 @@ guesses.
     10 a side. On open level ground only, not near either base or another mine.
   * An enemy vehicle over it takes 400 to the belly, which wears the rear plates. Men, friendly vehicles and a helicopter in the air do not
     set it off. Any explosion beside it does.
+  * The AI's drivers go round the mines their side's people saw (st_ai_mines, 3.8).
   * The other side sees it from 300 units; an Engineer of either side lifts it with the same command. Its own side gets the credits back.
   * It uses the demolition charge's model until a mine's own (models\h9\strategy\st_mine.mdl) is there. amx_st_mines [clear] lists them.
 
@@ -3778,6 +3785,7 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_mines                  1      mines on the enemy's roads, its drivers go round known ones (3.8)   not run
   st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run
   st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run
   st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run

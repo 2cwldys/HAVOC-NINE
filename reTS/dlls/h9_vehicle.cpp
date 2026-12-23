@@ -664,6 +664,7 @@ public:
 	void AirFlares();
 	bool AiMayDecoy(); // the charges are the AI's to use: st_ai_smoke, and no person at the wheel or a gun
 	void AiSmoke();
+	void PilotMines();
 	float AirHeight();
 	CBaseEntity* AirMan(int seat); // an AI soldier at a seat's own gun
 	bool SetAirMan(CBaseEntity* pEntity, int seat);
@@ -771,6 +772,7 @@ private:
 	AiHurt m_aiHurt = {0, -100};       // what it took lately, and toward where that came from: an AI driver's smoke
 	Vector m_vecHurtFrom = g_vecZero;
 	float m_flAiSmokeAt = 0;
+	unsigned m_uMineSum = 0;           // the mines known as it last looked at its way (PilotMines)
 	float m_flLockUntil = -1, m_flLockShare = 0, m_flMissileUntil = -1;
 	float m_flTop = 400;
 	Turret m_tu;
@@ -989,6 +991,14 @@ static Other s_statics[H9VEH_STATICS];
 static int s_staticSide[H9VEH_STATICS]; // a Strategy building's team (0: nobody's), -1: the map's own set piece
 static int s_nStatics = 0;
 static float s_staticsAt = -1;
+// The mines an AI's vehicles go round (st_mines.sma: classname "st_mine", iuser4 'MINE'; mp.dll change 162): those iuser1 names a side for, a bit
+// each (1 << side), because one of its people saw it. Its own side's never go off under it. s_mineSum changes when a side gets to know of one.
+#define H9VEH_MINE 0x4D494E45
+#define H9VEH_MINES 64
+struct KnownMine { Other o; unsigned sides; };
+static KnownMine s_mines[H9VEH_MINES];
+static int s_nMines = 0;
+static unsigned s_mineSum = 0;
 static void ListStatics()
 {
 	if (s_staticsAt >= 0 && gpGlobals->time >= s_staticsAt && gpGlobals->time < s_staticsAt + 0.25f)
@@ -996,6 +1006,8 @@ static void ListStatics()
 	s_staticsAt = gpGlobals->time;
 	s_nStatics = 0;
 	s_nSentries = 0;
+	s_nMines = 0;
+	s_mineSum = 0;
 	SidesLook();
 	for (int i = gpGlobals->maxClients + 1; i < gpGlobals->maxEntities && s_nStatics < H9VEH_STATICS; i++)
 	{
@@ -1003,6 +1015,21 @@ static void ListStatics()
 		if (!e || e->free || !e->pvPrivateData || (e->v.flags & FL_KILLME) || !e->v.model)
 			continue;
 		const char* cls = STRING(e->v.classname);
+		if (e->v.iuser4 == H9VEH_MINE)
+		{
+			if (e->v.iuser1 && s_nMines < H9VEH_MINES && !strcmp(cls, "st_mine"))
+			{
+				KnownMine& m = s_mines[s_nMines++];
+				m.o = Other();
+				m.o.origin = W(e->v.origin);
+				m.o.halfLength = m.o.halfWidth = 14;
+				m.o.height = 60; // (never driven over as a kerb is)
+				m.o.ent = i;
+				m.sides = (unsigned)e->v.iuser1;
+				s_mineSum = s_mineSum * 16777619u ^ ((unsigned)i * 8191u + (unsigned)(int)e->v.origin.x * 131u + (unsigned)(int)e->v.origin.y * 7u + m.sides);
+			}
+			continue;
+		}
 		if (e->v.iuser1 == H9VEH_KIND_SENTRY && s_nSentries < H9VEH_SENTRIES && !strcmp(cls, "turret"))
 			s_sentries[s_nSentries++] = i;
 		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
@@ -1054,6 +1081,7 @@ static void BuildingsOnNet(const DriveNet& net)
 	for (int i = 0; i < s_nStatics; i++)
 		if (s_staticSide[i] >= 0)
 			sig = sig * 16777619u ^ ((unsigned)s_statics[i].ent * 8191u + (unsigned)(int)s_statics[i].origin.x * 131u + (unsigned)(int)s_statics[i].origin.y * 7u + (unsigned)(int)s_statics[i].yaw + MetBy(s_statics[i]) * 524287u);
+	sig = sig * 16777619u ^ s_mineSum;
 	if (sig == s_sig && s_net == &net && (net.shut.size() == net.links.size()))
 		return;
 	s_sig = sig;
@@ -1066,6 +1094,14 @@ static void BuildingsOnNet(const DriveNet& net)
 		DriveNet::Block b;
 		b.o = s_statics[i];
 		b.sides = IsSide(s_staticSide[i]) ? (1u << s_staticSide[i]) | MetBy(s_statics[i]) : ~0u;
+		list.push_back(b);
+	}
+	for (int i = 0; i < s_nMines; i++)
+	{
+		DriveNet::Block b;
+		b.o = s_mines[i].o;
+		b.sides = s_mines[i].sides;
+		b.soft = true;
 		list.push_back(b);
 	}
 	net.SetBlocks(list.empty() ? NULL : &list[0], (int)list.size(), PILOT_ROUND);

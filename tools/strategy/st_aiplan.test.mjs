@@ -375,6 +375,9 @@ test("the scout: when one goes, when he turns back, how long until the next", ()
 test("those late for an attack follow it three together, or after 25 seconds", () => {
   const g = (n, w) => !!R.StAp_LateGo(n, w), sm = R.StAp_SmokeResearch;
   assert.deepEqual([sm(1, 1, 3, 4), sm(3, 0, 3, 4), sm(3, 1, 0, 4)], [50, 50, 50], "smoke for tanks that are there");
+  const mi = R.StAp_MinesResearch;
+  assert.deepEqual([mi(1, 4), mi(3, 0)], [45, 45], "mines: only against vehicles it has met");
+  assert.ok(mi(3, 1) > 200 && mi(3, 9) <= 410);
   assert.ok(sm(3, 1, 2, 0) < 300 && sm(3, 1, 2, 5) > 300 && sm(3, 1, 2, 50) <= 420, "more after losses, never before the weapons it needs");
   assert.deepEqual([g(0, 99), g(1, 0), g(2, 24), g(3, 0), g(1, 25)], [false, false, false, true, true]);
 });

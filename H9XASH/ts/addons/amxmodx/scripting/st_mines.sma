@@ -8,6 +8,9 @@
  * GOING OFF. The other side's vehicle over it: st_mine_damage to the belly, which wears the rear plates. Men, his own side's vehicles and a
  * helicopter in the air do not set it off. An explosion beside it does, so shells and grenades clear a field.
  *
+ * WHAT THE AI'S DRIVERS KNOW (st_ai_mines 1). Once a second: a mine that somebody of another side has within st_mine_see and in a clear line is known
+ * to that side from then on (pev iuser1, 1 << side), and the pilots of its vehicles go round it (reTS). The bots lay by the same command, as anybody.
+ *
  * SEEN. By its own side always; by the other side only from st_mine_see units (reTS client.cpp's AddToFullPack reads iuser4 MN_HIDE, team
  * and fuser4). An Engineer of either side lifts it with the same command beside it; his own side's gives the credits back.
  *
@@ -47,6 +50,7 @@ new g_mdl, g_spr_boom, g_maxplayers;
 new g_ent[MN_MAX], g_mside[MN_MAX], g_by[MN_MAX], g_paid[MN_MAX];
 new Float:g_at[MN_MAX][3], Float:g_live_at[MN_MAX];
 new g_count[ST_SIDES + 1];
+new g_cv_know, Float:g_look_at;
 
 // a man at work: 0 none, 1 laying, 2 lifting (g_what the mine)
 new g_work[MN_SLOTS], g_what[MN_SLOTS];
@@ -105,6 +109,7 @@ public plugin_init()
 	g_cv_damage = register_cvar("st_mine_damage", "400"); // to the vehicle that runs over it
 	g_cv_see = register_cvar("st_mine_see", "300");       // units from which the other side sees it
 	g_cv_time = register_cvar("st_mine_time", "2.5");     // seconds to lay or lift one
+	g_cv_know = register_cvar("st_ai_mines", "1");         // 1: a side's AI drivers go round the mines one of its people saw (st_aicmdr, st_duty: and more)
 	g_maxplayers = get_maxplayers();
 	if (!g_ready)
 	{
@@ -473,6 +478,63 @@ burst(i, veh)
 	engfunc(EngFunc_RemoveEntity, ent);
 }
 
+/// Whether somebody sees a mine from where he is: the way a person has it, from st_mine_see units and with nothing between.
+bool:sees(e, i)
+{
+	new Float:eye[3], Float:ofs[3], Float:to[3], Float:frac, skip = e;
+	pev(e, pev_origin, eye);
+	pev(e, pev_view_ofs, ofs);
+	eye[2] += ofs[2];
+	to = g_at[i];
+	to[2] += 8.0;
+	if (e <= g_maxplayers && g_have_veh)
+	{
+		new veh = st_vehicle_seat(e);
+		skip = veh > 0 ? veh : e;
+		eye[2] += veh > 0 ? 60.0 : 0.0;
+	}
+	engfunc(EngFunc_TraceLine, eye, to, IGNORE_MONSTERS, skip, 0);
+	get_tr2(0, TR_flFraction, frac);
+	return frac >= 0.97;
+}
+
+/// Once a second while mines lie about: those that somebody of another side sees now are known to his side.
+look()
+{
+	new Float:reach = floatmax(get_pcvar_float(g_cv_see), 0.0), list[160], Float:o[3];
+	for (new side = 1; side <= ST_SIDES; side++)
+	{
+		new n = st_units_list(side, list, 128, ST_UNIT_SOLDIER);
+		for (new p = 1; p <= g_maxplayers && n < sizeof list; p++)
+		{
+			if (is_user_alive(p) && st_side(p) == side)
+			{
+				list[n++] = p;
+			}
+		}
+		for (new k = 0; k < n; k++)
+		{
+			if (!pev_valid(list[k]))
+			{
+				continue;
+			}
+			pev(list[k], pev_origin, o);
+			for (new i = 0; i < MN_MAX; i++)
+			{
+				if (!g_ent[i] || !St_IsFoe(side, g_mside[i]) || floatabs(o[0] - g_at[i][0]) > reach || floatabs(o[1] - g_at[i][1]) > reach || !pev_valid(g_ent[i]))
+				{
+					continue;
+				}
+				new known = pev(g_ent[i], pev_iuser1);
+				if (!(known & (1 << side)) && get_distance_f(o, g_at[i]) <= reach && sees(list[k], i))
+				{
+					set_pev(g_ent[i], pev_iuser1, known | (1 << side));
+				}
+			}
+		}
+	}
+}
+
 public task_tick()
 {
 	if (!g_have_st)
@@ -494,9 +556,22 @@ public task_tick()
 			}
 		}
 	}
-	if (!g_count[1] && !g_count[2])
+	new out = 0;
+	for (new s = 1; s <= ST_SIDES; s++)
+	{
+		out += g_count[s];
+	}
+	if (!out)
 	{
 		return;
+	}
+	if (now >= g_look_at || g_look_at > now + 2.0)
+	{
+		g_look_at = now + 1.0;
+		if (get_pcvar_num(g_cv_know))
+		{
+			look();
+		}
 	}
 	new veh[ST_VEH_MAX], n = g_have_veh ? st_vehicle_list(0, veh, sizeof veh) : 0;
 	new Float:org[3], Float:ang[3], Float:vel[3], Float:hp;

@@ -200,6 +200,16 @@ test("a mine goes where vehicles drove, once they are through, not into a base, 
   assert.ok(w({ seen: 3, dist: 2400 }) > w({ seen: 1, dist: 100 }));
 });
 
+test("a mine with st_ai_mines: roads and bridges first, farther for one with no order, a quarter kept for people", () => {
+  const w = (o = {}) => { const a = { age: 60, seen: 2, dist: 1000, ours: 1000, gap: 2000, base: false, foes: 0, idle: false, way: D.ST_LW_NONE, ...o };
+    return D.St_MineWays(a.age, a.seen, a.dist, a.ours, a.gap, a.base, a.foes, a.idle, a.way); };
+  assert.equal(w(), D.St_MineWorth(60, 2, 1000, 1000, 2000, false, 0), "open ground: as before");
+  assert.ok(w({ way: D.ST_LW_BRIDGE }) > w({ way: D.ST_LW_ROAD }) && w({ way: D.ST_LW_ROAD }) > w());
+  assert.deepEqual([w({ dist: 3000 }), w({ base: true, way: D.ST_LW_BRIDGE }), w({ foes: 1 }), w({ gap: 200 }), w({ ours: 5000 }), w({ age: 5 })], [-1, -1, -1, -1, -1, -1]);
+  assert.ok(w({ dist: 3000, idle: true }) > 0 && w({ ours: 5000, way: D.ST_LW_BRIDGE }) > 0);
+  assert.deepEqual([10, 4, 1, 0].map((n) => D.St_MinesOfBots(n)), [7, 3, 0, 0]);
+});
+
 test("a sentry goes to a place the enemy is often seen near and that has none", () => {
   const w = (o = {}) => { const a = { kind: D.ST_LK_BASE, seen: 9, dist: 500, guns: 0, foes: 0, idle: true, based: true, ...o };
     return D.St_SentryWorth(a.kind, a.seen, a.dist, a.guns, a.foes, a.idle, a.based); };

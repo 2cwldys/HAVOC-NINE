@@ -115,9 +115,10 @@ struct DriveNet
 	{
 		Other o;
 		unsigned sides = ~0u;
+		bool soft = false; // a mine that side knows of (mp.dll change 162): gone round while there is another way, else driven over
 	};
 	mutable std::vector<Block> blocks;
-	mutable std::vector<unsigned char> shut;
+	mutable std::vector<unsigned char> shut, mined;
 	// A*'s own, kept between searches
 	mutable std::vector<float> g;
 	mutable std::vector<int> came, mark, heap;
@@ -129,6 +130,7 @@ struct DriveNet
 		badUntil.clear();
 		blocks.clear();
 		shut.clear();
+		mined.clear();
 		first.clear();
 		links.clear();
 		cellFirst.clear();
@@ -283,6 +285,7 @@ struct DriveNet
 	{
 		blocks.assign(list, list + n);
 		shut.assign(links.size(), 0);
+		mined.assign(links.size(), 0);
 		for (const Block& b : blocks)
 		{
 			const float reach = sqrtf(b.o.halfLength * b.o.halfLength + b.o.halfWidth * b.o.halfWidth) + grow + 600.0f;
@@ -295,11 +298,12 @@ struct DriveNet
 						const int i = cellPts[k];
 						for (int l = first[i]; l < first[i + 1]; l++)
 							if (LineMeets(b.o, pts[i], pts[links[l]], grow))
-								shut[l] |= (unsigned char)(b.sides & 0xff);
+								(b.soft ? mined : shut)[l] |= (unsigned char)(b.sides & 0xff);
 					}
 		}
 	}
 	bool Shut(int link, unsigned side) const { return side && link < (int)shut.size() && (shut[link] & side); }
+	bool Mined(int link, unsigned side) const { return side && link < (int)mined.size() && (mined[link] & side); }
 	// Whether a straight line runs into one of the buildings; one it starts or ends beside counts by its bare walls, one it starts in not.
 	bool Crossed(const V3& a, const V3& b, unsigned side, float grow) const
 	{
@@ -314,7 +318,8 @@ struct DriveNet
 
 	// The shortest way from point a to point b over the links (A*, the straight line its guess): the points into out, a first, b last.
 	// Points marked bad at `now` are not driven through (a and b themselves may be). Returns how many; 0 when b cannot be reached.
-	int Path(int a, int b, std::vector<int>& out, float now = -1, unsigned side = 0) const
+	// brave: over the mines the side knows of, too.
+	int Path(int a, int b, std::vector<int>& out, float now = -1, unsigned side = 0, bool brave = false) const
 	{
 		out.clear();
 		const int np = (int)pts.size();
@@ -396,7 +401,7 @@ struct DriveNet
 			for (int k = first[i]; k < first[i + 1]; k++)
 			{
 				const int j = links[k];
-				if (mark[j] == CLOSED || (j != b && Bad(j, now)) || (j != b && i != a && Shut(k, side)))
+				if (mark[j] == CLOSED || (j != b && Bad(j, now)) || (j != b && i != a && Shut(k, side)) || (!brave && Mined(k, side)))
 					continue;
 				// a climb costs a little more than its run (a bank, a ramp): the way keeps to the level where it can
 				const float rise = fabsf(pts[j].z - pts[i].z);
@@ -435,8 +440,9 @@ inline int PlanWay(const DriveNet& net, const V3& from, const V3& goal, V3* way,
 	if (a < 0 || b < 0)
 		return 0;
 	std::vector<int> path;
-	// round the buildings; when they close every way, over the bare net (it meets them and looks for its own way there)
-	if (!net.Path(a, b, path, now, side) && !(side && net.Path(a, b, path, now)))
+	// round the buildings and the mines; when there is none, over the mines; when the buildings close every way, over the bare net (it meets them
+	// and looks for its own way there)
+	if (!net.Path(a, b, path, now, side) && !(side && (net.Path(a, b, path, now, side, true) || net.Path(a, b, path, now))))
 		return 0;
 	// the net's points, the first passed by when it lies behind (from is already between it and the next), the last when the goal is
 	std::vector<V3> pts;

@@ -962,6 +962,16 @@ stock StAp_SmokeResearch(phase, factories, vehicles, losses)
 	return 170 + StAp_Min(losses, 6) * 40;
 }
 
+/// How much Mines is worth when its Engineer bots lay them (st_ai_mines): against vehicles it has met alone.
+stock StAp_MinesResearch(phase, armour)
+{
+	if (phase < ST_PH_ECONOMY || armour < 1)
+	{
+		return 45;
+	}
+	return 210 + StAp_Min(armour, 5) * 40;
+}
+
 /// How much the Helipad is wanted: Rotor Flight is done (offered), the side has a ground vehicle, and nobody storms its base.
 stock StAp_Helipad(have, bool:offered, vehicles, danger, towers)
 {

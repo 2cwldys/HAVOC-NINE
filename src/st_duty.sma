@@ -120,6 +120,7 @@ new g_n_turned, g_n_home, g_n_seen;     // scouts that turned back before they l
 new g_cover[ST_SIDES + 1], g_cover_of[ST_SIDES + 1];          // st_duty_log: places looked at within ST_SCOUT_OLD seconds, of how many looks
 // where the side saw the enemy: a place, when last, how often, a vehicle or a man
 new Float:g_sight[ST_SIDES + 1][DU_SIGHTS][3], Float:g_sight_at[ST_SIDES + 1][DU_SIGHTS], g_sight_n[ST_SIDES + 1][DU_SIGHTS], bool:g_sight_car[ST_SIDES + 1][DU_SIGHTS];
+new g_sight_way[ST_SIDES + 1][DU_SIGHTS];   // ST_LW_* + 1 of a vehicle's spot, 0 not looked at yet (st_ai_mines)
 new Float:g_lay[DU_IDS][3], Float:g_lay_yaw[DU_IDS], Float:g_lay_from[DU_IDS];   // an Engineer's spot, the sentry's facing, his work there begun at
 new Float:g_lay_at[DU_IDS][3], g_lay_secs[DU_IDS];                               // where the sentry itself is to stand; how long he may take
 new Float:g_gunat[DU_GUNSAT][3], g_gunats, Float:g_lay_look[DU_IDS];                 // the side's sentries, while the places are weighed; when an Engineer looks for a place again
@@ -1266,6 +1267,7 @@ sighting(side, const Float:at[3], bool:car, Float:now)
 	g_sight_at[side][slot] = now;
 	g_sight_n[side][slot] = 1;
 	g_sight_car[side][slot] = car;
+	g_sight_way[side][slot] = 0;
 }
 
 /// Once a second for the side looked at: the enemies it sees (st_side_sees, st_side_sees_vehicle: no others).
@@ -1340,6 +1342,26 @@ bool:in_a_base(const Float:at[3])
 	return false;
 }
 
+/// What a spot where a vehicle was seen lies on: a bridge (of anybody's), a road or a railway, neither. Looked at once for each spot.
+way_at(side, i)
+{
+	if (!g_sight_way[side][i])
+	{
+		new Float:at[3], Float:yaw, way = ST_LW_NONE;
+		for (new n = 1; n <= DU_BRIDGES && way == ST_LW_NONE && st_ai_bridge(n, at, yaw); n++)
+		{
+			way = get_distance_f(at, g_sight[side][i]) < 700.0 ? ST_LW_BRIDGE : ST_LW_NONE;
+		}
+		if (way == ST_LW_NONE && lay_road(g_sight[side][i]))
+		{
+			way = ST_LW_ROAD;
+		}
+		g_sight_way[side][i] = way + 1;
+	}
+	new way = g_sight_way[side][i] - 1;
+	return way == ST_LW_BRIDGE && !bridge_ours(side, g_sight[side][i]) ? ST_LW_NONE : way;
+}
+
 /// Whether an Engineer has a mine to lay, and where (g_lay).
 bool:find_mine(e, side, Float:now)
 {
@@ -1355,7 +1377,8 @@ bool:find_mine(e, side, Float:now)
 	{
 		at_work += g_duty[p] == ST_DUTY_MINE && is_user_connected(p) && st_side(p) == side ? 1 : 0;
 	}
-	if (at_work >= ST_LAY_MINES || count + at_work >= (pc ? get_pcvar_num(pc) : 10))
+	new bool:ways = get_cvar_num("st_ai_mines") > 0, bool:idle = ways && St_ScoutFree(order_of(e)), room = pc ? get_pcvar_num(pc) : 10;
+	if (at_work >= ST_LAY_MINES || count + at_work >= (ways ? St_MinesOfBots(room) : room))
 	{
 		return false;
 	}
@@ -1366,7 +1389,7 @@ bool:find_mine(e, side, Float:now)
 			continue;
 		}
 		new Float:d = flat(o, g_sight[side][i]), age = floatround(now - g_sight_at[side][i]), bool:taken = false;
-		if (d > float(ST_LAY_FAR) || age < ST_LAY_SETTLED || age > ST_LAY_FRESH)
+		if (d > float(idle ? ST_LAY_FAR_ZONE : ST_LAY_FAR) || age < ST_LAY_SETTLED || age > ST_LAY_FRESH)
 		{
 			continue;
 		}
@@ -1378,8 +1401,15 @@ bool:find_mine(e, side, Float:now)
 		{
 			continue;
 		}
-		new n, s = St_MineWorth(age, g_sight_n[side][i], floatround(d), floatround(ours_near(side, g_sight[side][i])), floatround(mines_near(side, g_sight[side][i], n)),
-			in_a_base(g_sight[side][i]), foes_near(g_sight[side][i]));
+		new n, s, own = floatround(ours_near(side, g_sight[side][i])), gap = floatround(mines_near(side, g_sight[side][i], n)), bool:base = in_a_base(g_sight[side][i]);
+		if (ways)
+		{
+			s = St_MineWays(age, g_sight_n[side][i], floatround(d), own, gap, base, foes_near(g_sight[side][i]), idle, way_at(side, i));
+		}
+		else
+		{
+			s = St_MineWorth(age, g_sight_n[side][i], floatround(d), own, gap, base, foes_near(g_sight[side][i]));
+		}
 		if (s > bests)
 		{
 			best = i;

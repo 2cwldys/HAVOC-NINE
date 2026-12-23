@@ -346,6 +346,30 @@ stock St_MineWorth(age, seen, dist, ours, gap, bool:base, foes)
 	return times * 1500 + ST_LAY_FAR - dist;
 }
 
+/// As St_MineWorth, with st_ai_mines: a spot on a road is worth more, one on a bridge of the side's most, for that is where the next one comes too.
+/// way: ST_LW_*; idle: he has no order, so he goes farther. A bridge may lie far out.
+#define ST_LW_NONE   0
+#define ST_LW_ROAD   1
+#define ST_LW_BRIDGE 2
+stock St_MineWays(age, seen, dist, ours, gap, bool:base, foes, bool:idle, way)
+{
+	new far = idle ? ST_LAY_FAR_ZONE : ST_LAY_FAR;
+	new reach = way == ST_LW_BRIDGE ? ST_LAY_BRIDGE_OURS : ST_LAY_OURS;
+	if (age < ST_LAY_SETTLED || age > ST_LAY_FRESH || dist > far || ours > reach || gap < ST_LAY_MINE_GAP || base || foes > 0)
+	{
+		return -1;
+	}
+	new times = seen > 5 ? 5 : seen, more = way == ST_LW_BRIDGE ? 4500 : (way == ST_LW_ROAD ? 2000 : 0);
+	return times * 1500 + far - dist + more;
+}
+
+/// How many of its st_mine_max mines a side's bots lay: a quarter stays for its people.
+stock St_MinesOfBots(most)
+{
+	new keep = (most + 3) / 4;
+	return most - keep;
+}
+
 /// How much a place of the side is worth a sentry, -1 nothing. kind: ST_LK_*; seen: enemies seen near it lately; dist: from the Engineer; guns:
 /// sentries there; idle: he has no order, so he may go farther; based: the base has a sentry. Where the enemy was seen comes first; then a held
 /// zone, a bridge, and one for the base before anybody has come.
