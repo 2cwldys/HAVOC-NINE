@@ -1074,7 +1074,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_sentry
 
-`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 16 cvars.
+`src/st_sentry.sma`. Config: `ts_strategy.cfg`. 17 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1082,6 +1082,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_sentry_bots_max` | `4` | sentries of a side its bots may have standing at once, of live st_eng_turret_max |
 | `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
 | `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
+| `st_sentry_crush` | `1` | 1: vehicles run over the other side's sentries: a tank from 100 units a second, a truck, APC or artillery piece from 200; a buggy only hurts both; 0: a sentry stops every vehicle (needs the server and client library) live |
 | `st_sentry_damage` | `16` | damage a round live |
 | `st_sentry_hp` | `400` | a sentry's full health (a new kit's) live |
 | `st_sentry_range` | `1200` | how far it sees and shoots live |

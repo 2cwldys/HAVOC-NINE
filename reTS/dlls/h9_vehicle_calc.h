@@ -2106,6 +2106,21 @@ inline float CrushKeep(float mass)
 {
 	return 1.0f - Clamp(0.24f / (mass > 0 ? mass : 1.0f), 0.004f, 0.08f);
 }
+// An enemy sentry in a vehicle's way (Strategy, cvar st_sentry_crush; mp.dll change 161, client.dll item 341): from which speed the vehicle
+// goes through it, which destroys it, and the share of its speed it keeps then. Tanks and the like go through at little more than a walk; a truck, an
+// APC, an artillery piece only at good speed, and it costs them; a lighter vehicle never does (it hurts the sentry and itself).
+const float SENTRY_MIDDLE = 8.0f;        // tons: lighter than this is stopped
+const float SENTRY_HEAVY_SPEED = 100.0f; // from CRUSH_HEAVY tons on
+const float SENTRY_MIDDLE_SPEED = 200.0f;
+const float SENTRY_HEAVY_KEEP = 0.95f, SENTRY_MIDDLE_KEEP = 0.65f;
+const float SENTRY_MIDDLE_HURT = 0.02f, SENTRY_LIGHT_HURT = 0.08f; // the share of its full hull it costs the vehicle, never below half
+inline bool SentryGives(float mass, float speed)
+{
+	speed = fabsf(speed);
+	return mass >= CRUSH_HEAVY ? speed > SENTRY_HEAVY_SPEED : (mass >= SENTRY_MIDDLE && speed > SENTRY_MIDDLE_SPEED);
+}
+inline float SentryKeep(float mass) { return mass >= CRUSH_HEAVY ? SENTRY_HEAVY_KEEP : SENTRY_MIDDLE_KEEP; }
+
 // What a ram does to a vehicle, by the closing speed and the OTHER's mass: (closing - RAM_MIN) / 100 x otherMass x 6.
 inline float RamDamage(float closing, float otherMass)
 {

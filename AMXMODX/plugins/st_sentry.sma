@@ -193,6 +193,7 @@ public plugin_init()
 	// configs\ts_strategy.cfg explains each (its "the Engineer's sentry" part); the first numbers are ts_matchmode.cfg's tsm_turret_*.
 	g_cv_hp           = register_cvar("st_sentry_hp",              "400");
 	g_cv_resist       = register_cvar("st_sentry_resist",          "0.5");
+	register_cvar("st_sentry_crush", "1");   // 1: vehicles run over the other side's sentries (mp.dll reads it, h9_vehicle.cpp RunsOver); 0: a sentry stops them all
 	g_cv_range        = register_cvar("st_sentry_range",           "1200");
 	g_cv_dmg          = register_cvar("st_sentry_damage",          "16");
 	g_cv_rate         = register_cvar("st_sentry_rate",            "8.0");
@@ -910,6 +911,10 @@ public fw_damage(ent, inflictor, attacker, Float:damage, bits)
 	emit_sound(ent, CHAN_BODY, g_hit_snd[random(sizeof g_hit_snd)], 1.0, ATTN_NORM, 0, PITCH_NORM);
 	if (g_hp[t] <= 0.0)
 	{
+		if ((bits & DMG_CRUSH) && who <= g_maxplayers && is_user_connected(who) && !is_user_bot(who))
+		{
+			st_notify(who, ST_NK_BUILDING, ST_NF_PERSONAL | ST_NF_GOOD, g_side[t], "Enemy sentry destroyed", "# enemy sentries destroyed", "You ran over an enemy sentry.");
+		}
 		if (is_user_connected(g_owner[t]))
 		{
 			st_notify(g_owner[t], ST_NK_BUILDING, ST_NF_PERSONAL, g_side[t], "Sentry destroyed", "",

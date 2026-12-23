@@ -8940,6 +8940,10 @@ st_side4_picture          ""         the same, side 4
  st_vehicle_ff             0          1: vehicles' guns, shells and wheels hurt
                                       their own side too (st_vff.amxx,
                                       docs\STRATEGY.txt 8.13)
+ st_sentry_crush           1          1: vehicles run over the other side's
+                                      sentries (a tank above 100 units a second,
+                                      a truck, APC or artillery piece above 200;
+                                      a buggy only hurts both); 0: they do not
  st_vfx_mg                 1          1: the vehicle machine guns draw the Mech
                                       M60's bullet and ribbon
  st_vfx_cannon             1          1: the tank's shell gets a smoke ribbon
