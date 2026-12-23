@@ -52,8 +52,6 @@ const ALLOWED = [
   ["ts_strategy.sma", "g_mut_vote", "a vote of yes or no"],
   ["st_radar.sma", "if (side > 2)", "their faction file's model"],
   ["st_factory.sma", "side > 2 && !g_lib_n", "their design sections appear once they have a design"],
-  // st_aicmdr is being mended by its own owner: take the line out when it is
-  ["st_aicmdr.sma", "clamp(s, 0, 2)", "open"],
 ];
 
 const files = [
