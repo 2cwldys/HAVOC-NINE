@@ -5109,6 +5109,16 @@ sides_tick(Float:now)
 	}
 	new z1 = clamp(zones_of(1), 0, 255), z2 = clamp(zones_of(2), 0, 255), on = g_phase == ST_PHASE_PLAY ? 1 : 0;
 	new sig = (((side_chair(1) * 131 + side_chair(2)) * 131 + z1) * 131 + z2) * 512 + gap * 2 + on;
+	// three or four sides: their commanders and zones after the two sides' bytes (none has a commander until the library takes them)
+	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX), c3 = 0, c4 = 0, z3 = 0, z4 = 0;
+	if (sides > 2)
+	{
+		c3 = St_IsSide(3) ? side_chair(3) : 0;
+		c4 = St_IsSide(4) ? side_chair(4) : 0;
+		z3 = clamp(zones_of(3), 0, 255);
+		z4 = clamp(zones_of(4), 0, 255);
+		sig += (((c3 * 131 + c4) * 131 + z3) * 131 + z4) * 7919;
+	}
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -5126,6 +5136,14 @@ sides_tick(Float:now)
 		write_byte(z2);
 		write_byte(gap);
 		write_byte(on);
+		if (sides > 2)
+		{
+			write_byte(sides);
+			write_byte(c3);
+			write_byte(c4);
+			write_byte(z3);
+			write_byte(z4);
+		}
 		message_end();
 	}
 }
