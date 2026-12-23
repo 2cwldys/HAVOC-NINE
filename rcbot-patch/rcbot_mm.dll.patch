@@ -144,11 +144,15 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   42. rcbot-ts-rocketson.patch    CHANGE 50: rcbot_st_rockets is 1 by default
   43. rcbot-ts-cover.patch        CHANGE 51: bots fire where an enemy went out of their sight, and use low cover
   44. rcbot-ts-sight.patch        CHANGE 52: a look costs less: the world alone first, and a standing bot keeps for some seconds what it saw of what stands
+  45. rcbot-ts-out.patch          CHANGE 53: with three or four sides a side with nobody on it is left alone
 
-Size   : 601088 bytes
-SHA256 : 608969F46CD13194848C4AB22FE8FE2E8FE4807284892CC82640C75ABE70A855
-MD5    : c17dd12071e49aa310ed798ea23e9511
-Latest : 2026-12-22, the forty-four patches (CHANGE 52), MetaMod Release, Win32, toolset v143. Rule test 3709 checks, 0 failed.
+Size   : 601600 bytes
+SHA256 : 0CE149502F66D7D30BBCDEDEC7131E4A404005C9717FC3D394EAE6E7EAB001C0
+MD5    : eeefe293af85c535ca46b87e4c5c27fd
+Latest : 2026-12-22, the forty-five patches (CHANGE 53), MetaMod Release, Win32, toolset v143. Rule test 332 checks, 0 failed.
+         It ran in one start of 5 minutes as a copy with time counters, built from the same source.
+         Before it: 601088 bytes, SHA256 608969F46CD13194848C4AB22FE8FE2E8FE4807284892CC82640C75ABE70A855,
+         MD5 c17dd12071e49aa310ed798ea23e9511: 2026-12-22, the forty-four patches (CHANGE 52), MetaMod Release, Win32, toolset v143. Rule test 3709 checks, 0 failed.
          It ran in one start of 5 minutes as a copy with time counters, built from the same source.
          Before it: 599040 bytes, SHA256 4197F1ADE23EB9BBAFB27B6D7B592B273947F05DF06F38B9101027E36ED1DC52,
          MD5 3fc353cbbe50b7a34e91cfcfe6c267e8: 2026-12-22, the forty-three patches (CHANGE 51), MetaMod Release, Win32, toolset v143. Rule test 604 checks, 0 failed.

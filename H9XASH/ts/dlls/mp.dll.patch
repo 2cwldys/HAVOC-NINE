@@ -1819,3 +1819,9 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    One start with two sides, no crash; the four changes themselves were not tried in a game.
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
    mp.dll SHA256 5562B7B140A6657CBF5E82045C5A1E55566A20C54CAE1B14912DAC9B1E81AC7B, client.dll SHA256 EBCBF4A69BBE55B40429C9DD3402B251275C222F16AA8DD539363B824F1B1FF6.
+165 (2026-12-22; 4de6d1a3; branch strategy-mode; built from f78b8611; with client.dll item 371; h9_vehicle.cpp)
+   The Anti-Tank Gun is on (st_atgun 1) and its model is in the tree. Its gunner, the MG Tower's gunner and the crews of AI vehicles of sides 3 and 4
+   wear their own side's soldier: st_build says which with the server command h9_veh_soldier <side 1-4> <models/player folder or model path>.
+   Sides 1 and 2 as before. One start with two sides and one with four, no crash; the gun itself was not tried in a game.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
+   mp.dll SHA256 09B216DF4C1C7BAF6D6A06B023AFFD1CD27519B2FAA390E5490DE28E0F481ECE, client.dll SHA256 F2CB6FBDAE9A4F103348287923EF63F9DD355802A082FCB2C94030EEEB4BDD2C.

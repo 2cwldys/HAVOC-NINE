@@ -239,7 +239,7 @@
     {
       "kind": "amxx",
       "file": "st_aicmdr.amxx",
-      "sha256": "250691f4a99d69f9a9009279b7a41f2389ff5c5d7fda048ab76afd7df2971261",
+      "sha256": "fefe3a0705bcf1831f6e147283f1e341a2adf9e9490d80ba9f9bbe5970c9f106",
       "note": "build 1.74"
     },
     {
@@ -275,7 +275,7 @@
     {
       "kind": "amxx",
       "file": "st_duty.amxx",
-      "sha256": "16966088134ace87edc902ecb4e29b1a806b405cbaf81a799686977c1e32c482",
+      "sha256": "69b2a6c9a0824123813e7a001487d23ac1725dca8f966adf0c63a500948e0c12",
       "note": "build 1.74"
     },
     {
@@ -329,7 +329,7 @@
     {
       "kind": "amxx",
       "file": "st_radar.amxx",
-      "sha256": "7a888d98195483137d93659b8ad12fe2f56dddcc7a8006279e6bb612fa191252",
+      "sha256": "9570312866fc5df656214e97ae1c75242845290754b08f6258e040dc23decb2d",
       "note": "build 1.74"
     },
     {
@@ -401,7 +401,7 @@
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "c6e7cd7e311da13fff4f9065fa3455ecb446325383220afb07548c90311d4a9a",
+      "sha256": "e9d83af130a592cdbdc8b5f90dab13722b78377f9f8d2c40181da69b933b371e",
       "note": "build 1.74"
     },
     {
@@ -515,13 +515,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "3098261ca7dc94a91f060768cf85ed5b5cd3cc87b716d8195fa84332857f4938",
+      "sha256": "3529ee088ae3ab98ca57425ece75e6f5872c910c20fbb73158a6283c21bf8598",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "608969f46cd13194848c4ab22fe8fe2e8fe4807284892cc82640c75abe70a855",
+      "sha256": "0ce149502f66d7d30bbcdedec7131e4a404005c9717fc3d394eae6e7eab001c0",
       "note": "build 1.74"
     },
     {

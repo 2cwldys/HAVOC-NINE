@@ -11,9 +11,10 @@ Rebuilt 2026-12-22 (night): engine-h9-farcull.patch: far models with fewer trian
 Rebuilt 2026-12-22 (morning): engine-h9-farcull.patch: past the view distance's or a storm's haze the whole sky is drawn (R_WholeSkyBox); its far faces were left out with the world behind the haze, and the last picture stayed there. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22: engine-h9-nrbatch.patch (new, the chain's last ref/gl link): h9_nr_batch 1 draws a model in whole meshes in the new renderer; 0, the default, is as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
 Rebuilt 2026-12-22 (evening): engine-h9-worldbatch.patch (new, the chain's last ref/gl link): without gl_vbo the world's faces with one texture go to the driver in one call (h9_world_batch 1; 0 as before). engine-h9-nrbatch.patch: h9_nr_batch 1 is the default, 0 as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
-Size          : 1597440 bytes
-SHA256        : C88717A12467284F07C384670578394C3C8EA07E162406F45854D437140A0F79
-MD5           : 468434CFA13CDFB3469B6972F1FD3E3B
+Rebuilt 2026-12-22 (night): engine-h9-nrorder.patch (new, the chain's last ref/gl link): the order in which h9_newrenderer's pass draws the map's faces is worked out once a map, not by a sort in every frame (h9_nr_order 1; 0 as before). Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1602048 bytes
+SHA256        : EBB5174E4249145ECAA90D5BAA4588505C95F4F907E68A8388CCE54DDA220B96
+MD5           : DCA6F3B7E4425B134A5E446ACDD86ECE
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

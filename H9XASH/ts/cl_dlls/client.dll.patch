@@ -3431,3 +3431,10 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    One start with two sides, no crash; the five items themselves were not tried in a game beyond it.
    DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
    5562B7B140A6657CBF5E82045C5A1E55566A20C54CAE1B14912DAC9B1E81AC7B, client.dll SHA256 EBCBF4A69BBE55B40429C9DD3402B251275C222F16AA8DD539363B824F1B1FF6.
+371. Strategy: the colours of every side, and sides 3 and 4 in the rest of the HUD (2026-12-22; with mp.dll change 165; branch strategy-mode; built from f78b8611)
+   09706d25, 731def56: vehicles, buildings and defences are painted in their team's colour, with small badges larger or left out; ON by default. The
+   setting is cl_h9_st_teamcolors 1 (saved); its first name cl_h9_st_teampaint, 0 in item 370's build, is gone.
+   8d522ff1: the popups, the kill feed, the team chat window and its commander badge, the old HUD's credits and the marks know sides 3 and 4.
+   One start with two sides and one with four, no crash; three and four sides are off by default (st_sides 2).
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   09B216DF4C1C7BAF6D6A06B023AFFD1CD27519B2FAA390E5490DE28E0F481ECE, client.dll SHA256 F2CB6FBDAE9A4F103348287923EF63F9DD355802A082FCB2C94030EEEB4BDD2C.
