@@ -11,10 +11,10 @@ Rebuilt 2026-12-22 (evening, later): mainui-h9-menuhelm.patch: the main menu's s
 Rebuilt 2026-12-22 (evening, last): mainui-h9-menuhelm.patch: the main menu's smoke drifts in from all four sides and lies evenly on the screen. Built with waf from the chain's materialized tree.
 Rebuilt 2026-12-23: mainui-h9-mods.patch: Browse Content in place of Change game. Built with waf from the whole chain in a folder of its own; the source is those patches.
 Rebuilt 2026-12-23 (later): mainui-h9-smokeall.patch: the smoke stays behind every screen of the menu. Built with waf from the whole chain in a folder of its own.
-Rebuilt 2026-12-23 (last): mainui-h9-modfiles.patch: the buttons Files and Open folder under Installed. Built with waf from the whole chain in a folder of its own.
-Size          : 1399808 bytes
-SHA256        : FF2CC609F35A33F6603004F24D89E72B0DCB32DB7760CA19AEED6B541A3B5AE3
-MD5           : 439A8C7121A9F148F624542CA0B173E0
+Rebuilt 2026-12-23 (last): mainui-h9-modfiles.patch: the buttons Files and Open folder under Installed, and which HAVOC 9 a mod is made for. Built with waf from the whole chain in a folder of its own.
+Size          : 1400832 bytes
+SHA256        : 3ADCCD115F2A1E7BD892FCFB97A3EB9F7024FBAD88B8839B775800444ED50F66
+MD5           : E1954C296F7B3FD62D21DE304ECDE54F
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

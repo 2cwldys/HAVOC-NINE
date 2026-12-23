@@ -270,11 +270,15 @@ def test_life(g):
     want = {'step': 'ask', 'id': '17', 'version': '3', 'name': 'Two valleys', 'label': '1.0', 'host': HOST, 'files': '4', 'older': '0',
             'size': str(sum(map(len, ONE.values()))), 'fetch': str(sum(map(len, ONE.values())))}
     check(s == want and not ASKED and not os.path.lexists(g.path('ts_mods/17')), 'the check says what the question needs and fetches nothing', s)
-    s = g.go('install', pack, 3)
+    s = g.go('check', dict(pack, madeFor='1.75', worksTo='1.80', by='Tank'), 3)
+    check(s == dict(want, game='1.75 to 1.80'), 'which HAVOC 9 it is for', s)
+    check('game' not in g.go('check', dict(pack, madeFor='1.75\nstep done', by=7), 3), 'only a version is taken for one')
+    s = g.go('install', dict(pack, madeFor='1.75', by='Tank'), 3)
+    check(g.read('ts_mods/17/3.txt').endswith(b'game 1.75\n'), 'noted with the release', g.read('ts_mods/17/3.txt'))
     check(s['step'] == 'done' and g.tree('ts_mods/17/3') == ONE, 'installed, file for file', s)
     check(all(h == HOST for _p, _r, h in ASKED) and len(ASKED) == 4, 'only the files were asked for', ASKED)
     check(h9mods.read_lines(g.path('ts_mods/17/record.txt')) ==
-          {'id': '17', 'version': '3', 'before': '0', 'auto': '0', 'name': 'Two valleys quit', 'from': HOST}, 'record.txt', g.read('ts_mods/17/record.txt'))
+          {'id': '17', 'version': '3', 'before': '0', 'auto': '0', 'name': 'Two valleys quit', 'maker': 'Tank', 'from': HOST}, 'record.txt', g.read('ts_mods/17/record.txt'))
     check(g.read('ts_mods/17/preview.png') == png(), 'the picture')
     check(not [n for n in os.listdir(g.path('ts_mods/.job')) if n[0].isdigit()], 'nothing is left of the building')
     check(sorted(os.listdir(g.path('ts_mods/17/3/.deltapatcher'))) == ['hashes.json', 'lock', 'state.json', 'update.log'],

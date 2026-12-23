@@ -288,7 +288,7 @@ Every player downloads from you, so look at your host's limits for traffic and f
        Description                           shown on the mod's page
        Who made what                         everybody whose work is in it
        Your own page for it                  if you have one
-       Made for version, Works up to         the game version, for example 1.75
+       Made for version, Works up to         which HAVOC 9 (H9XASH) it is for, for example 1.75; see 6f
        Pictures                              one to five, JPG or PNG. The first is shown in the list
        What is new                           taken over from DeltaPatcher; change it if you like
   5. Tick "Everything in it belongs to me and is mine to share", and press "Send in".
@@ -304,7 +304,8 @@ No admin has to approve these again: a mod that is approved is approved. All thr
   2. Release again in DeltaPatcher (6a, 6b or 6c), with the SAME name and the SAME signing key.
   3. Get it onto your VPS or web space. With "Your server (SSH)" (4b) DeltaPatcher has done that already. Otherwise upload to the same
      folder: the new files in blobs and sigs first, manifest.json last. Files that are there already need not go again.
-  4. On havoc9.org: Mods, My mods, your mod, "New release". Press "Look at it", then "Send it out". It is live at once.
+  4. On havoc9.org: Mods, My mods, your mod, "New release". Press "Look at it", check "Made for HAVOC 9 version" (6f), then "Send it out".
+     It is live at once.
 
 UNTIL YOU PRESS "Send it out", PLAYERS GET THE OLD RELEASE. Press it after every upload: DeltaPatcher keeps the files of the newest release and
 of the one before it on your VPS, and removes older ones. After two uploads without "Send it out", players may not be able to download the mod.
@@ -351,6 +352,27 @@ Only when the signing key or the Name in DeltaPatcher is another one than before
   A second mod       a folder, a Name and an address of its own. In the app, make a project for it: "New project..." in the list of projects
 
 Leave the files on your web space as long as the mod is in the list.
+
+
+6f. Your version and the game's version
+---------------------------------------
+Your mod has two versions, and players see both:
+
+  Version            your own number, 1.0, 1.1, 2.0. You set it in DeltaPatcher when you release (6a)
+  Made for           the version of HAVOC 9 (H9XASH) you made it with, such as 1.75
+  Works up to        the newest HAVOC 9 you tried it with, if that is another one. Leave it empty otherwise
+
+Where you set "Made for" and "Works up to":
+  A new mod          in the form "Add a mod". The game's version of today is filled in already
+  A new release      in the form "New release", under Mods, My mods
+  At any time        Mods, My mods, Edit beside your mod. No new release is needed, for example when HAVOC 9 1.80 is out and your mod still works
+
+Where players see it:
+  On the website and in Browse Content     "Made for 1.75" on the mod's page. Beside it the page says how that suits their own game: "Fits version
+                                           1.75", "Needs version 1.80 of the game" or "Not tried with 1.80 yet". The list can show only mods that fit
+  In the game                              in the question before an install, and under Installed, as "Made for HAVOC 9 1.75"
+
+A mod that says "Not tried yet" can still be installed.
 
 
 7. Hide it or take it down

@@ -118,7 +118,9 @@ GET /api/mods/updates?ids=17,23         { "17": 43 }, the newest release number;
 POST /api/mods/package/<id>/<version>   {}, as the linked account, JSON, at most 4 MB:
     { store: "https://...", author: "<signed text, 5.>", manifest: "<the exact text of manifest.json>",
       signature: "<the exact text of its .sig file>", title: "<the name in the list>",
-      preview: "<base64 of a PNG, at most 400 x 400>" }        title and preview are to show only, not signed
+      by: "<its author on havoc9.org>", madeFor: "1.75" or null, worksTo: "1.80" or null,
+      preview: "<base64 of a PNG, at most 400 x 400>" }        title, by, madeFor, worksTo and
+                                                                preview are to show only, not signed
     401 not_linked, 403 terms (not agreed to yet), 404: nothing is installed, the player is told why.
     Asked only when the player has pressed Install or Update, or for a mod that updates by itself.
 POST /api/mods/installed                { id: 17, version: 42, update: false }, as the linked account, once everything
@@ -231,7 +233,7 @@ H9XASH\ts_mods\
     mods.lst                 one line per mod, the first wins: "on 17", "off local/my pack"
     17\record.txt            id, name, maker, where from, the release in use, the one before it, and
                              whether it updates by itself (written by the game and its updater only)
-    17\42.txt                of release 42: its version text, "published", the manifest's SHA-256
+    17\42.txt                of release 42: its version text, "published", the manifest's SHA-256, "game" (which HAVOC 9 it is for)
     17\preview.png
     17\42\maps\...           the files of release 42, laid out as in ts\
     17\42\.deltapatcher\     DeltaPatcher's own notes on that folder; the game passes over it

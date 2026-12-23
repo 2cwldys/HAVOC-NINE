@@ -1,5 +1,5 @@
 diff --git a/controls/H9Mods.cpp b/controls/H9Mods.cpp
-index 3fa65ba..ec165e4 100644
+index 3fa65ba..481d61f 100644
 --- a/controls/H9Mods.cpp
 +++ b/controls/H9Mods.cpp
 @@ -20,6 +20,8 @@ GNU General Public License for more details.
@@ -11,7 +11,24 @@ index 3fa65ba..ec165e4 100644
  #define ROW_HEIGHT   76
  #define ROW_STEP     82
  #define BAR_WIDTH    12
-@@ -523,3 +525,219 @@ void CMenuH9ModsList::Draw( void )
+@@ -265,7 +267,7 @@ void CMenuH9ModsList::Load( void )
+ 		Q_strncpy( was, Picked()->key, sizeof( was ));
+ 	mods.RemoveAll();
+ 
+-	// the engine's Mods_Show writes it: a line of 18 quoted words for each mod
++	// the engine's Mods_Show writes it: a line of 19 quoted words for each mod
+ 	while( p )
+ 	{
+ 		memset( &mod, 0, sizeof( mod ));
+@@ -288,6 +290,7 @@ void CMenuH9ModsList::Load( void )
+ 		p = UI_H9Word( p, mod.beforelabel, sizeof( mod.beforelabel ));
+ 		p = UI_H9Word( p, mod.preview, sizeof( mod.preview ));
+ 		p = UI_H9Word( p, n, sizeof( n )); mod.newer = atoi( n );
++		p = UI_H9Word( p, mod.game, sizeof( mod.game ));
+ 		if( !p )
+ 			break; // cut off in the middle
+ 		if( mod.preview[0] )
+@@ -523,3 +526,219 @@ void CMenuH9ModsList::Draw( void )
  		UI_FillRect( SX( pos.x + size.w - BAR_WIDTH + 2 ), SY( pos.y + y ), SW( BAR_WIDTH - 4 ), SH( h ), drag >= 0 ? uiPromptTextColor : uiInputFgColor );
  	}
  }
@@ -232,7 +249,7 @@ index 3fa65ba..ec165e4 100644
 +	}
 +}
 diff --git a/controls/H9Mods.h b/controls/H9Mods.h
-index f1610a4..e94d3c9 100644
+index f1610a4..d916ef5 100644
 --- a/controls/H9Mods.h
 +++ b/controls/H9Mods.h
 @@ -22,6 +22,7 @@ GNU General Public License for more details.
@@ -243,7 +260,15 @@ index f1610a4..e94d3c9 100644
  #define H9_PANEL        PackRGBA( 20, 10, 32, 215 )
  #define H9_ROW          PackRGBA( 34, 20, 52, 200 )
  #define H9_ROW_PICKED   PackRGBA( 90, 50, 140, 170 )
-@@ -119,4 +120,40 @@ private:
+@@ -47,6 +48,7 @@ struct h9mod_t
+ 	int before;            // the release before it, still on the disk; 0: none
+ 	char beforelabel[40];
+ 	char preview[128];
++	char game[24];         // which HAVOC 9 its author says it is for
+ 	int newer;             // a newer release that havoc9.org has; 0: none is known
+ 	HIMAGE pic;
+ };
+@@ -119,4 +121,40 @@ private:
  	int drag;     // where the bar was taken hold of; -1: it is not
  };
  
@@ -285,9 +310,18 @@ index f1610a4..e94d3c9 100644
 +
  #endif // H9MODS_H
 diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
-index ef540bc..dca310a 100644
+index ef540bc..f2a0378 100644
 --- a/menus/CustomGame.cpp
 +++ b/menus/CustomGame.cpp
+@@ -148,7 +148,7 @@ struct h9get_t
+ 	int id, version, percent;
+ 	bool older;
+ 	double size, fetch;
+-	char name[64], label[40], have[40], host[256], text[200];
++	char name[64], label[40], have[40], host[256], text[200], game[24];
+ };
+ 
+ // "Install this mod?": all of it from what its author and we have signed, none of it from the page
 @@ -168,7 +168,7 @@ private:
  class CMenuCustomGame: public CMenuFramework
  {
@@ -332,7 +366,32 @@ index ef540bc..dca310a 100644
  	int footEnd; // where the bottom row's buttons end
  	int linked;  // _h9lnk as the page was laid out for: -1 the engine has none, 0 no, 1 yes
  	int web;     // _h9browse as the page was laid out for: -1 the engine has no window for it, else WEB_...
-@@ -725,9 +732,34 @@ void CMenuCustomGame::Mod( const char *what, bool picked )
+@@ -511,7 +518,14 @@ void CMenuH9GetBox::Draw( void )
+ 		UI_H9Text( x, y, 120, lines[i][0], uiColorHelp, 21 );
+ 		UI_H9Text( x + 124, y, w - 124, lines[i][1], uiInputTextColor, 21 );
+ 	}
+-	UI_H9TextBox( x, y + 12, w, 110, L( "The files come from the author's own server, which sees your internet address. HAVOC 9 does not host them and cannot promise that they are safe: you download and use them at your own risk." ),
++	if( get->game[0] )
++	{
++		snprintf( text, sizeof( text ), "HAVOC 9 %s", get->game );
++		UI_H9Text( x, y, 120, L( "Made for" ), uiColorHelp, 21 );
++		UI_H9Text( x + 124, y, w - 124, text, uiInputTextColor, 21 );
++		y += 17;
++	}
++	UI_H9TextBox( x, y + ( get->game[0] ? 9 : 12 ), w, 110, L( "The files come from the author's own server, which sees your internet address. HAVOC 9 does not host them and cannot promise that they are safe: you download and use them at your own risk." ),
+ 		uiInputTextColor, 21 );
+ }
+ 
+@@ -651,6 +665,8 @@ void CMenuCustomGame::Get( void )
+ 		p = UI_H9Word( p, get.have, sizeof( get.have ));
+ 		p = UI_H9Word( p, get.host, sizeof( get.host ));
+ 		p = UI_H9Word( p, get.text, sizeof( get.text ));
++		if( p )
++			UI_H9Word( p, get.game, sizeof( get.game ));
+ 		if( !p )
+ 			memset( &get, 0, sizeof( get ));
+ 		Refresh();
+@@ -725,9 +741,34 @@ void CMenuCustomGame::Mod( const char *what, bool picked )
  	else return;
  	EngFuncs::ClientCmd( true, cmd );
  	list.Load();
@@ -367,7 +426,7 @@ index ef540bc..dca310a 100644
  void CMenuCustomGame::Toggle( void )
  {
  	if( list.Picked( ))
-@@ -831,6 +863,9 @@ void CMenuCustomGame::Refresh( void )
+@@ -831,6 +872,9 @@ void CMenuCustomGame::Refresh( void )
  	self.SetVisibility( there && mod->id );
  	back.SetVisibility( there && mod->id && mod->before );
  	update.SetVisibility( there && mod->newer && ( !get.step[0] || !strcmp( get.step, "failed" )));
@@ -377,7 +436,7 @@ index ef540bc..dca310a 100644
  	stop.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "busy" ));
  	restart.SetVisibility( in );
  	alloff.SetVisibility( in );
-@@ -850,6 +885,8 @@ void CMenuCustomGame::Refresh( void )
+@@ -850,6 +894,8 @@ void CMenuCustomGame::Refresh( void )
  		down.SetGrayed( at == list.mods.Count() - 1 );
  		self.Set( mod->self ? L( "Updates: automatic" ) : L( "Updates: ask first" ), L( "Whether a new version of this mod is fetched without asking" ));
  		snprintf( backname, sizeof( backname ), "%s %s", L( "Go back to" ), mod->beforelabel[0] ? mod->beforelabel : L( "the one before" ));
@@ -386,7 +445,7 @@ index ef540bc..dca310a 100644
  		back.Set( backname, L( "The version you had before this one. It counts from the next start of the game" ));
  	}
  
-@@ -887,7 +924,7 @@ void CMenuCustomGame::Place( void )
+@@ -887,7 +933,7 @@ void CMenuCustomGame::Place( void )
  	list.Scroll( 0 );
  
  	// the picked mod's buttons, in as many rows as they need, the last one at the panel's bottom
@@ -395,7 +454,7 @@ index ef540bc..dca310a 100644
  	int rows = 1, at = side;
  	for( CMenuH9Button *b : own )
  	{
-@@ -909,6 +946,12 @@ void CMenuCustomGame::Place( void )
+@@ -909,6 +955,12 @@ void CMenuCustomGame::Place( void )
  		at += b->size.w + 6;
  	}
  
@@ -408,7 +467,7 @@ index ef540bc..dca310a 100644
  	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop };
  	x = 72;
  	for( CMenuH9Button *b : foot )
-@@ -1041,6 +1084,24 @@ void CMenuCustomGame::DrawPanel( void )
+@@ -1041,12 +1093,30 @@ void CMenuCustomGame::DrawPanel( void )
  
  	const h9mod_t *mod = list.Picked();
  	const int x = Details( w );
@@ -433,7 +492,14 @@ index ef540bc..dca310a 100644
  	if( end > x - 12 )
  		up = 0;
  	const int top = ListTop() - up;
-@@ -1061,7 +1122,8 @@ void CMenuCustomGame::DrawPanel( void )
+ 	int y = onoff.IsVisible() && ( self.IsVisible() || back.IsVisible( )) ? onoff.pos.y : 620;
+ 	// the picture gets what the words and the buttons leave
+-	const int ph = Q_min( w * 9 / 16, y - 14 - 4 * 21 - 34 - top );
++	const int ph = Q_min( w * 9 / 16, y - 14 - ( mod && mod->game[0] ? 5 : 4 ) * 21 - 34 - top );
+ 
+ 	if( !mod )
+ 		return;
+@@ -1061,18 +1131,23 @@ void CMenuCustomGame::DrawPanel( void )
  		UI_H9TextBox( x + 10, top + ph - rows * 18 - 8, w - 20, rows * 18 + 6, why, mod->bad[0] ? H9_RED : H9_ORANGE, 18 );
  	}
  	y = top + ph + 6;
@@ -443,7 +509,23 @@ index ef540bc..dca310a 100644
  	y += 32;
  
  	UI_H9Size( mod->bytes, size, sizeof( size ));
-@@ -1124,7 +1186,7 @@ void CMenuCustomGame::_Init( void )
+ 	snprintf( text, sizeof( text ), "%s, %d %s", size, mod->files, mod->files == 1 ? L( "file" ) : L( "files" ));
++	char game[40] = "";
++	if( mod->game[0] )
++		snprintf( game, sizeof( game ), "HAVOC 9 %s", mod->game );
+ 	const char *lines[][2] = {
+ 		{ L( "Version" ), mod->label },
++		{ L( "Made for" ), game },
+ 		{ L( "Made by" ), mod->maker },
+ 		{ L( "On the disk" ), mod->state != 2 ? text : "" },
+ 		{ L( "In it" ), mod->holds },
+ 	};
+-	for( int i = 0; i < 4; i++ )
++	for( int i = 0; i < 5; i++ )
+ 	{
+ 		if( !lines[i][1][0] )
+ 			continue;
+@@ -1124,7 +1199,7 @@ void CMenuCustomGame::_Init( void )
  		AddItem( tabs[i] );
  	}
  
@@ -452,7 +534,7 @@ index ef540bc..dca310a 100644
  	list.onToggle = VoidCb( &CMenuCustomGame::Toggle );
  	list.onDelete = VoidCb( &CMenuCustomGame::AskRemove );
  	AddItem( list );
-@@ -1160,6 +1222,13 @@ void CMenuCustomGame::_Init( void )
+@@ -1160,6 +1235,13 @@ void CMenuCustomGame::_Init( void )
  	update.Set( L( "Update it" ), L( "havoc9.org has a newer version of this mod" ));
  	update.onReleased = VoidCb( &CMenuCustomGame::Update );
  	AddItem( update );

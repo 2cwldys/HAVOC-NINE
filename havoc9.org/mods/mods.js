@@ -289,8 +289,9 @@
     after.parentNode.querySelector(".mods-ask")?.remove();
     const found = el("div"), notes = el("textarea", { class: "forum-textarea", maxlength: "4000" }), own = yesBox(), out = el("p", { class: "forum-error", role: "alert" });
     notes.style.minHeight = "5rem";
+    const forGame = (v) => el("input", { class: "forum-input", maxlength: "11", placeholder: "1.75", value: v || "" }), madeFor = forGame(m.madeFor), worksTo = forGame(m.worksTo);
     const go = btn("Send it out", async () => {
-      const r = await run(go, out, () => call("POST", "mod/" + m.id + "/release", { owns: own.i.checked, notes: notes.value }));
+      const r = await run(go, out, () => call("POST", "mod/" + m.id + "/release", { owns: own.i.checked, notes: notes.value, madeFor: madeFor.value, worksTo: worksTo.value }));
       if (r.ok) box.replaceChildren(el("p", { class: "forum-done", role: "status" }, r.data.state === "out" ? "Version " + r.data.label + " is out." : "We look at version " + r.data.label + " first, because its key or name is new to us. Players keep the one they have until then."), btn("Done", () => location.reload()));
       else if (r.data.problems) found.replaceChildren(foundBox(r.data));
     }, "btn-primary");
@@ -302,7 +303,8 @@
     });
     const box = el("div", { class: "mods-ask" }, el("p", null, "Publish in DeltaPatcher, upload the folder to the same address, then send it out here. Signed with your key, it goes out as soon as the automatic checks pass."),
       el("p", { class: "mods-hint" }, "An update has a new version number. A shadow patch has new files under the same number. To go back, publish the older files again in DeltaPatcher."),
-      el("p", { class: "mods-text" }, m.store), el("div", null, look), found, field("What is new", notes, "Players read this. Leave it empty for a quiet patch."), own.label, el("div", { class: "mods-do" }, go, btn("Cancel", () => box.remove())), out);
+      el("p", { class: "mods-text" }, m.store), el("div", null, look), found, field("What is new", notes, "Players read this. Leave it empty for a quiet patch."),
+      el("div", { class: "mods-two" }, field("Made for HAVOC 9 version", madeFor, "The game version you made this release with."), field("Works up to", worksTo, "The newest one you tried it with, if it is another.")), own.label, el("div", { class: "mods-do" }, go, btn("Cancel", () => box.remove())), out);
     after.after(box);
   }
 

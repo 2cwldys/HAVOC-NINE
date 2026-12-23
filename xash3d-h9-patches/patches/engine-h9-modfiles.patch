@@ -1,5 +1,46 @@
+diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
+index c14a558..36cbe90 100644
+--- a/engine/client/cl_h9modget.c
++++ b/engine/client/cl_h9modget.c
+@@ -61,7 +61,7 @@ typedef enum
+ 	GET_REMOVED, // the updater looks at the list of mods taken down
+ } getstep_t;
+ 
+-static CVAR_DEFINE( h9g_cv, "_h9modget", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the mod that is being fetched, for the menu: step, mod, release, percent, older, size, bytes to fetch, name, version, the version here, host, text (set by the engine, cl_h9modget.c)" );
++static CVAR_DEFINE( h9g_cv, "_h9modget", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the mod that is being fetched, for the menu: step, mod, release, percent, older, size, bytes to fetch, name, version, the version here, host, text, made for (set by the engine, cl_h9modget.c)" );
+ 
+ static struct
+ {
+@@ -75,7 +75,7 @@ static struct
+ 	double     from, look;
+ 	int        changes;   // for the mods page
+ 	h9modjob_t job;       // what the page hears
+-	char       name[64], label[36], have[36], host[256];
++	char       name[64], label[36], have[36], host[256], game[24];
+ 	double     size, fetch;
+ 	qboolean   older;
+ 	double     next;      // the next look at the lists
+@@ -168,8 +168,8 @@ static void H9Get_Tell( void )
+ 		step = get.job.state;
+ 	text[0] = 0;
+ 	if( step[0] )
+-		Q_snprintf( text, sizeof( text ), "\"%s\" \"%d\" \"%d\" \"%d\" \"%d\" \"%.0f\" \"%.0f\" \"%s\" \"%s\" \"%s\" \"%s\" \"%s\"", step, get.job.id, get.job.version,
+-			get.job.percent, get.older, get.size, get.fetch, get.name, get.label, get.have, get.host, get.job.text );
++		Q_snprintf( text, sizeof( text ), "\"%s\" \"%d\" \"%d\" \"%d\" \"%d\" \"%.0f\" \"%.0f\" \"%s\" \"%s\" \"%s\" \"%s\" \"%s\" \"%s\"", step, get.job.id, get.job.version,
++			get.job.percent, get.older, get.size, get.fetch, get.name, get.label, get.have, get.host, get.job.text, get.game );
+ 	if( Q_strcmp( h9g_cv.string, text ))
+ 		Cvar_DirectFullSet( &h9g_cv, text, FCVAR_PRIVILEGED|FCVAR_READ_ONLY );
+ 	get.changes++;
+@@ -321,6 +321,7 @@ static void H9Get_Look( void )
+ 		H9Get_Key( state, "label", get.label, sizeof( get.label ));
+ 		H9Get_Key( state, "have", get.have, sizeof( get.have ));
+ 		H9Get_Key( state, "host", get.host, sizeof( get.host ));
++		H9Get_Key( state, "game", get.game, sizeof( get.game ));
+ 		H9Get_Key( state, "older", word, sizeof( word ));
+ 		get.older = word[0] == '1';
+ 		H9Get_Key( state, "size", word, sizeof( word ));
 diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
-index a0afbaf..95f19a1 100644
+index a0afbaf..3bbda91 100644
 --- a/engine/common/h9_mods.c
 +++ b/engine/common/h9_mods.c
 @@ -59,11 +59,13 @@ Not in a dedicated server and not in the browser build.
@@ -16,7 +57,15 @@ index a0afbaf..95f19a1 100644
  #define MODS_JOB    MODS_DIR "/.job"
  #define MODS_TERMS  "terms_seen.ini"
  #define MODS_GAME   "ts"
-@@ -291,14 +293,14 @@ static qboolean Mods_DeleteTree( const char *path, int depth )
+@@ -84,6 +86,7 @@ typedef struct h9mod_s
+ 	char       key[72];     // "17" or "local/my pack"
+ 	char       dir[96];     // ts_mods/17/42 or ts_mods/local/my pack
+ 	char       name[64], label[36], beforelabel[36], maker[64], from[64];
++	char       game[24];    // which HAVOC 9 its author says it is for: "1.75", "1.75 to 1.80"
+ 	char       bad[160];    // why it is left out; empty: it is fine
+ 	char       clash[160];  // a file that a mod above has too
+ 	modstate_t state;
+@@ -291,14 +294,14 @@ static qboolean Mods_DeleteTree( const char *path, int depth )
  	return good && Mods_DeleteDir( path );
  }
  
@@ -33,7 +82,7 @@ index a0afbaf..95f19a1 100644
  		return NULL;
  	text = Mem_Malloc( host.mempool, (size_t)bytes + 1 );
  	n = fread( text, 1, (size_t)bytes, f );
-@@ -307,6 +309,11 @@ static char *Mods_ReadText( const char *path )
+@@ -307,6 +310,11 @@ static char *Mods_ReadText( const char *path )
  	return text;
  }
  
@@ -45,7 +94,60 @@ index a0afbaf..95f19a1 100644
  // the whole text or the old one
  static qboolean Mods_WriteText( const char *path, const char *text )
  {
-@@ -933,6 +940,196 @@ static void Mods_Show( void )
+@@ -619,17 +627,18 @@ static h9mod_t *Mods_Add( const char *key, modstate_t state )
+ 	return mod;
+ }
+ 
+-// the author's version text of a release
+-static void Mods_Label( const h9mod_t *mod, int version, char *label, size_t size )
++// a line of what is noted about a release: "label", the author's version text; "game", which HAVOC 9 it is for
++static void Mods_Label( const h9mod_t *mod, int version, const char *what, char *label, size_t size )
+ {
++	const size_t len = Q_strlen( what );
+ 	char *text, *at, *line;
+ 
+ 	label[0] = 0;
+ 	if( !version || !( text = Mods_ReadText( va( MODS_DIR "/%d/%d.txt", mod->id, version ))))
+ 		return;
+ 	for( at = text; ( line = Mods_Line( &at )) != NULL; )
+-		if( !Q_strncmp( line, "label ", 6 ))
+-			Mods_Text( label, line + 6, size );
++		if( !Q_strncmp( line, what, len ) && line[len] == ' ' )
++			Mods_Text( label, line + len + 1, size );
+ 	Mem_Free( text );
+ }
+ 
+@@ -642,7 +651,7 @@ static void Mods_Record( h9mod_t *mod )
+ 		return;
+ 	mod->version = mod->before = 0;
+ 	mod->self = false;
+-	mod->label[0] = mod->beforelabel[0] = 0;
++	mod->label[0] = mod->beforelabel[0] = mod->game[0] = 0;
+ 	if(( text = Mods_ReadText( va( MODS_DIR "/%d/record.txt", mod->id ))) != NULL )
+ 	{
+ 		for( at = text; ( line = Mods_Line( &at )) != NULL; )
+@@ -666,8 +675,9 @@ static void Mods_Record( h9mod_t *mod )
+ 		mod->version = 0;
+ 	if( mod->before == mod->version || Mods_Entry( va( MODS_DIR "/%d/%d", mod->id, mod->before ), NULL ) != ENT_DIR )
+ 		mod->before = 0;
+-	Mods_Label( mod, mod->version, mod->label, sizeof( mod->label ));
+-	Mods_Label( mod, mod->before, mod->beforelabel, sizeof( mod->beforelabel ));
++	Mods_Label( mod, mod->version, "game", mod->game, sizeof( mod->game ));
++	Mods_Label( mod, mod->version, "label", mod->label, sizeof( mod->label ));
++	Mods_Label( mod, mod->before, "label", mod->beforelabel, sizeof( mod->beforelabel ));
+ 	Q_snprintf( mod->dir, sizeof( mod->dir ), MODS_DIR "/%d/%d", mod->id, mod->version );
+ }
+ 
+@@ -922,7 +932,7 @@ static void Mods_Show( void )
+ 		Q_strncat( text, va( "\"%d\" \"%.0f\" \"%s\" ", mod->files, mod->bytes, holds ), size );
+ 		Q_strncat( text, va( "\"%s\" \"%s\" ", mod->bad, mod->clash ), size );
+ 		Q_strncat( text, va( "\"%d\" \"%d\" \"%s\" ", mod->self, mod->before, mod->beforelabel ), size );
+-		Q_strncat( text, va( "\"%s\" \"%d\"\n", Mods_Entry( pic, NULL ) == ENT_FILE ? pic : "", Mods_Newer( mod )), size );
++		Q_strncat( text, va( "\"%s\" \"%d\" \"%s\"\n", Mods_Entry( pic, NULL ) == ENT_FILE ? pic : "", Mods_Newer( mod ), mod->game ), size );
+ 	}
+ 	if( Mods_Entry( MODS_DIR, NULL ) == ENT_DIR )
+ 		Mods_WriteText( MODS_SHOWN, text );
+@@ -933,6 +943,196 @@ static void Mods_Show( void )
  /*
  ==============================================================================
  
@@ -242,7 +344,7 @@ index a0afbaf..95f19a1 100644
  REMOVING
  
  ==============================================================================
-@@ -1485,7 +1682,7 @@ static void Mods_f( void )
+@@ -1485,7 +1685,7 @@ static void Mods_f( void )
  			Con_Printf( "%-4s %-24s %s%s%s\n", mods.mod[i].state == MOD_ON ? "on" : mods.mod[i].state == MOD_OFF ? "off" : "gone", mods.mod[i].key,
  				mods.mod[i].name, mods.mod[i].bad[0] ? ": left out, " : "", mods.mod[i].bad );
  		if( !what[0] )
@@ -251,7 +353,7 @@ index a0afbaf..95f19a1 100644
  		Mods_Show();
  		return;
  	}
-@@ -1527,6 +1724,16 @@ static void Mods_f( void )
+@@ -1527,6 +1727,16 @@ static void Mods_f( void )
  	}
  	if( mod->state == MOD_GONE )
  		return;
@@ -268,7 +370,7 @@ index a0afbaf..95f19a1 100644
  	if( !Q_stricmp( what, "auto" ) || !Q_stricmp( what, "ask" ) || !Q_stricmp( what, "back" ))
  	{
  		if( !mod->id || !mod->version || ( !Q_stricmp( what, "back" ) && !mod->before ))
-@@ -1576,7 +1783,7 @@ void H9Mods_Init( void )
+@@ -1576,7 +1786,7 @@ void H9Mods_Init( void )
  	Cvar_RegisterVariable( &mods_wait );
  	Cvar_RegisterVariable( &mods_told );
  	Cvar_RegisterVariable( &mods_news );

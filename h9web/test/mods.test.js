@@ -312,7 +312,9 @@ describe("the mods page", () => {
     let r = await post("mod/" + id + "/release", { owns: true }, author);
     assert.deepEqual([r.status, r.json.version, r.json.state, r.json.label], [201, 2, "out", "1.1"]);
     host.release("night", { "maps/night.bsp": bsp(3), "sound/rain.wav": Buffer.from("RIFF1234WAVEfmt ") }, { key: authorKey, version: "1.1", notes: "" });
-    assert.equal((await post("mod/" + id + "/release", { owns: true, notes: "Quietly mended." }, author)).json.version, 3);
+    assert.match((await post("mod/" + id + "/release", { owns: true, madeFor: "newest" }, author)).json.message, /Made for/);
+    assert.equal((await post("mod/" + id + "/release", { owns: true, notes: "Quietly mended.", madeFor: "1.76", worksTo: "1.80" }, author)).json.version, 3);
+    assert.deepEqual([(await get("mod/" + id, player)).json].map((m) => [m.madeFor, m.worksTo]), [["1.76", "1.80"]]);
     assert.deepEqual((await get("updates?ids=" + id + ",999")).json, { [id]: 3 });
     const seen = (await get("staff/releases", admin)).json.items[0];
     assert.deepEqual([seen.release.version, seen.against.version, seen.against.added.first, seen.against.changed.first, seen.against.removed.first], [3, 2, ["sound/rain.wav"], ["maps/night.bsp"], ["models/v_ak47.mdl"]]);

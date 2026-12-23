@@ -98,6 +98,7 @@ export function createMods(ctx) {
     sameName: db.prepare("SELECT i.id FROM mods_items i JOIN mods_releases v ON v.mod_id = i.id WHERE v.key = ? AND v.name = ? COLLATE NOCASE AND i.id <> ? AND v.state IN ('waiting', 'out') LIMIT 1"),
     addItem: db.prepare(`INSERT INTO mods_items (owner_id, title, summary, description, credits, type, shelf, page, store, made_for, works_to, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    setFor: db.prepare("UPDATE mods_items SET made_for = ?, works_to = ? WHERE id = ?"),
     setItem: db.prepare("UPDATE mods_items SET title = ?, summary = ?, description = ?, credits = ?, type = ?, shelf = ?, page = ?, store = ?, made_for = ?, works_to = ?, updated_at = ? WHERE id = ?"),
     touch: db.prepare("UPDATE mods_items SET updated_at = ?, listed_at = coalesce(listed_at, ?) WHERE id = ?"),
     setAuthor: db.prepare("UPDATE mods_items SET author_key = ?, author_name = ?, author_serial = ?, author_text = ? WHERE id = ?"),
@@ -257,6 +258,14 @@ export function createMods(ctx) {
     if (s.error) throw bad(s.error);
     return s.url;
   }
+  // which version of the game a mod is made for, or null
+  const forGame = (v, what) => {
+    if (v === undefined || v === null || v === "") return null;
+    const g = gameVersion(v);
+    if (!g) throw bad(what + ": write a version of H9XASH, such as 1.75.");
+    return g;
+  };
+
   function details(b) {
     const title = text(b.title, "The name", { min: 3, max: 60, line: true });
     if (gameText(title, 60).length < 3) throw bad("The name needs some plain letters or digits, for the game to show.");
@@ -264,18 +273,12 @@ export function createMods(ctx) {
     if (!Object.hasOwn(SHELVES, b.shelf)) throw bad("Choose whether it is finished or in progress.");
     const page = pageAddress(b.page);
     if (page.error) throw bad(page.error);
-    const version = (v, what) => {
-      if (v === undefined || v === null || v === "") return null;
-      const g = gameVersion(v);
-      if (!g) throw bad(what + ": write a version of H9XASH, such as 1.75.");
-      return g;
-    };
     return {
       title, type: b.type, shelf: b.shelf, store: address(b.store), page: page.url,
       summary: text(b.summary, "The short description", { min: 10, max: 200, line: true }),
       description: text(b.description, "The description", { max: 6000 }),
       credits: text(b.credits, "Who made what", { min: 3, max: 3000 }),
-      made_for: version(b.madeFor, "Made for"), works_to: version(b.worksTo, "Works up to"),
+      made_for: forGame(b.madeFor, "Made for"), works_to: forGame(b.worksTo, "Works up to"),
     };
   }
 
@@ -441,7 +444,7 @@ export function createMods(ctx) {
     const item = q.item.get(number(rc.params.id)), v = item ? q.release.get(item.id, number(rc.params.n)) : null;
     if (!visible(item) || !v || v.state !== "out" || v.key !== item.author_key || v.name !== item.author_name) throw nothing();
     const small = q.preview.get(item.id)?.small;
-    rc.json(200, { store: item.store, author: item.author_text, manifest: manifestOf(v), signature: v.signature, title: gameText(item.title, 60), preview: small ? Buffer.from(small).toString("base64") : null });
+    rc.json(200, { store: item.store, author: item.author_text, manifest: manifestOf(v), signature: v.signature, title: gameText(item.title, 60), by: gameText(nameOf(item.owner_id) || "", 40), madeFor: item.made_for, worksTo: item.works_to, preview: small ? Buffer.from(small).toString("base64") : null });
   }), game_);
 
   r.post("/api/mods/releases", withTerms(async (rc) => {
@@ -599,6 +602,7 @@ export function createMods(ctx) {
     const m = await release(item.store, item);
     refuse(m);
     const notes = text(b.notes === undefined ? m.notes : b.notes, "What is new", { max: 4000 });
+    const madeFor = forGame(b.madeFor, "Made for"), worksTo = forGame(b.worksTo, "Works up to");
     limit("release", "m:" + item.id);
     const done = tx(() => {
       const is = q.item.get(item.id); // as it is now: reading the host took a while
@@ -607,6 +611,7 @@ export function createMods(ctx) {
       const known = !!is.author_text && is.author_key === m.key.text && is.author_name === m.name;
       for (const x of q.releases.all(item.id)) if (x.state === "waiting") q.decide.run("withdrawn", "A newer one was sent in.", null, now(), x.id);
       const n = putRelease(item.id, m, notes, known ? "out" : "waiting");
+      if (b.madeFor !== undefined) q.setFor.run(madeFor, worksTo, item.id);
       if (known) q.touch.run(now(), now(), item.id);
       event(item, n, rc.account, "maker", known ? "release" : "submit", m.version);
       return { version: n, state: known ? "out" : "waiting" };

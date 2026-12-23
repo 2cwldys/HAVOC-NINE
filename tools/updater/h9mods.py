@@ -7,6 +7,7 @@ What this finds goes into <game>/ts_mods/.job/state.txt, one "key value" on a li
 
   step      checking, ask (check is over: the question may be put), fetching, placing, done, stopped, failed
   id version name label host size fetch files older have    what the question says; all of it from the signed texts
+  game      which HAVOC 9 its author says it is for ("1.75", "1.75 to 1.80"); from havoc9.org, to show only
   percent   while fetching
   why       in plain words, after failed
 
@@ -567,9 +568,13 @@ class Job(object):
         self.raw, self.sig, self.sha = raw, sig, hashlib.sha256(raw).hexdigest()
         self.title = game_text(pack.get('title') or '', 60) or self.name
         self.preview = good_preview(pack.get('preview'))
+        # to show only, as the title: which HAVOC 9 its author says it is for, and the author's name on havoc9.org
+        fits = [v if isinstance(v, str) and re.fullmatch(r'[0-9]{1,3}(\.[0-9]{1,3}){1,2}', v) else '' for v in (pack.get('madeFor'), pack.get('worksTo'))]
+        self.fits = fits[0] + (' to ' + fits[1] if fits[0] and fits[1] and fits[1] != fits[0] else '')
+        self.maker = game_text(pack.get('by') if isinstance(pack.get('by'), str) else '', 40)
 
         have = whole(self.record().get('version'))
-        self.said.update(name=self.name, label=man.version, host=self.host, size=str(man.bytes), files=str(len(man.files)),
+        self.said.update(name=self.name, label=man.version, host=self.host, size=str(man.bytes), files=str(len(man.files)), game=self.fits,
                          older=str(int(self.older)), fetch=str(self.to_fetch()),
                          have=game_text(self.release(have).get('label', '') or have, 32) if have else '')
 
@@ -757,14 +762,14 @@ class Job(object):
         self.known.raise_to('newest', self.mod, self.when)
         self.known.save()
         write_whole(os.path.join(self.home, '%d.txt' % self.version),
-                    ('label %s\npublished %d\nmanifest %s\n' % (self.man.version, self.when, self.sha)).encode('ascii'))
+                    ('label %s\npublished %d\nmanifest %s\ngame %s\n' % (self.man.version, self.when, self.sha, self.fits)).encode('ascii'))
         if self.preview:
             write_whole(os.path.join(self.home, 'preview.png'), self.preview)
         # after going back the player is asked again, or the mod would be carried forward at once
         by_itself = old.get('auto') == '1' and not self.older
         write_whole(os.path.join(self.home, 'record.txt'),
                     ('id %d\nversion %d\nbefore %d\nauto %d\nname %s\nmaker %s\nfrom %s\n'
-                     % (self.mod, self.version, before, by_itself, self.title, old.get('maker', ''), self.host)).encode('ascii'))
+                     % (self.mod, self.version, before, by_itself, self.title, self.maker or old.get('maker', ''), self.host)).encode('ascii'))
         for n in self.there():
             if int(n) not in (self.version, before) and int(n) not in self.in_use and drop_tree(os.path.join(self.home, n)):
                 try:
