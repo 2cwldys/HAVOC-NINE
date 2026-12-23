@@ -159,6 +159,7 @@ public plugin_natives()
 	register_native("st_walker_remove", "nat_remove");
 	register_native("st_walker_rearm", "nat_rearm");
 	register_native("st_walker_repair", "nat_repair");
+	register_native("st_walker_ammo", "nat_ammo");
 }
 
 public native_filter(const name[], index, trap)
@@ -1079,7 +1080,7 @@ public fw_cmdstart(id, uc, seed)
 	new buttons = get_uc(uc, UC_Buttons);
 	new pressed = buttons & ~g_old_buttons[id];
 	g_old_buttons[id] = buttons;
-	if (g_in[id] && (pressed & SW_USE) && active() && get_gametime() > g_entered[id] + 1.0)
+	if (g_in[id] && (pressed & SW_USE) && active() && get_gametime() > g_entered[id] + 1.0 && !is_user_bot(id))   // a bot presses it for other things; it climbs out by st_walker_leave
 	{
 		climb_out(id);
 	}
@@ -1448,6 +1449,24 @@ public nat_remove(plugin, params)
 	}
 	walker_gone(r, false);
 	return 1;
+}
+
+/// st_walker_ammo(ent): what is left of its rounds (three quarters) and rockets (one), per cent; -1 for no walker.
+public nat_ammo(plugin, params)
+{
+	new r = slot_of_ent(get_param(1));
+	if (r < 0)
+	{
+		return -1;
+	}
+	new most = max(get_pcvar_num(g_cv_rockets), 0), full = 100 + max(get_pcvar_num(g_cv_reserve), 0), info[TSWS_SIZE];
+	new rounds = g_m60_set[r] ? g_m60[r][TSWS_CLIP] + g_m60[r][TSWS_RESERVE] : full, rockets = g_rockets[r], id = g_pilot[r];
+	if (id && is_user_alive(id))
+	{
+		rounds = ts_weaponstate(id, SW_M60, info) ? info[TSWS_CLIP] + info[TSWS_RESERVE] : 0;
+		rockets = ts_weaponstate(id, SW_ROCKET, info) ? info[TSWS_CLIP] + info[TSWS_RESERVE] : 0;
+	}
+	return min(rounds * 75 / full, 75) + (most > 0 ? min(rockets * 25 / most, 25) : 25);
 }
 
 /// st_walker_rearm(ent, Float:share): a standing walker's rounds and rockets refilled by that share of a full load. 1 when it took any.

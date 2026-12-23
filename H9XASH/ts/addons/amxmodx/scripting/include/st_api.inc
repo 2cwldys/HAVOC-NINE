@@ -894,6 +894,8 @@ native st_walker_leave(id);
 native st_walker_remove(ent);
 /** A standing walker's rounds and rockets refilled by that share of a full load. 1 when it took any. */
 native st_walker_rearm(ent, Float:share);
+/** What is left of a walker's rounds and rockets, piloted or not, per cent of a full load: three quarters the M60E3's, one the launcher's. -1: no walker. */
+native st_walker_ammo(ent);
 /** A walker repaired by amount (a standing one's health, a piloted one's pilot's), to its full. The health it took. */
 native Float:st_walker_repair(ent, Float:amount);
 

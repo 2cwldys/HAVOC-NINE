@@ -342,6 +342,12 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    THE MECH WALKER (st_ai_walker 1; needs st_mech; compiled and the rules tested, not tried in a game). With a factory and two vehicles standing it
+    researches the Walker Program and orders one Mech walker (a second with more than 9000 credits). The nearest bot with no job gets in, never a
+    Medic or an Engineer, and never within 350 units of a person who may want it. He goes on foot as a man does, at the walker's 0.6 of a run, with
+    the attack; two men go beside him. He counts for three in the attack's force. Under 40 per cent of its health (with a Repair Depot), or with its
+    arms nearly empty, he takes it to a pad: a walker is rearmed only with nobody in it, so he climbs out there and in again. A person's walker is
+    never touched. AI soldiers cannot wear one: only bots do.
     MINES (st_ai_mines 1; compiled and the rules tested, not tried in a game; the drivers' part needs an mp.dll with change 162). Mines is researched once
     it has met enemy vehicles, sooner the more of them. Its Engineer bots lay (14.14, st_duty_lay) by a person's own command, at his price, on spots
     where the side saw enemy vehicles drive: a bridge of the side's first, then a road or railway, then open ground; one with no order goes 4000 units
@@ -1697,8 +1703,8 @@ guesses.
     debris, his side's soldier thrown out dead) and is gone. A pilot who leaves: it stands where he was. A standing
     walker can be shot (x st_mech_resist) and explodes at 0; the Sapper's Torch repairs it (st_vehicle_repair).
   - Built at a factory once Walker Program is researched: the stock Walker (8.9.7: 530 credits, cap 2), nothing to
-    design or refit (St_DesignCheck takes the stock design alone). No AI pilots it in this pass. amx_st_walker [side]
-    for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair (st_api.inc); st_vehicles'
+    design or refit (St_DesignCheck takes the stock design alone). An AI side's bots pilot it with st_ai_walker 1 (3.8). amx_st_walker [side]
+    for an admin. Natives st_walker_spawn, _board, _leave, _remove, _rearm, _repair, _ammo (st_api.inc); st_vehicles'
     own natives route walkers to them. ARP's mech (ARP_H9Mech.sma) is untouched: st_mech does nothing off h9_st_ maps.
 
 8.10.12 As built: which vehicles a map offers, their price, caps and models
@@ -3788,6 +3794,7 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_walker                 1      it orders the Mech walker, a bot fights in it (3.8); 0: people's only  not run
   st_ai_mines                  1      mines on the enemy's roads, its drivers go round known ones (3.8)   not run
   st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run
   st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run

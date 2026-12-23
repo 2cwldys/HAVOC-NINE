@@ -372,6 +372,17 @@ test("the scout: when one goes, when he turns back, how long until the next", ()
   assert.ok(R.StAp_ScoutPause(R.ST_SO_SEEN) < R.StAp_ScoutPause(R.ST_SO_LATE) && R.StAp_ScoutPause(R.ST_SO_LATE) < R.StAp_ScoutPause(R.ST_SO_GONE));
 });
 
+test("the Mech walker: after two other vehicles, one, and back to a pad hurt or empty", () => {
+  const r = R.StAp_WalkerResearch, s = R.StAp_WalkerScore, b = (...a) => !!R.StAp_WalkerBack(...a);
+  assert.deepEqual([r(1, 1, 4, 9000), r(3, 0, 4, 9000), r(3, 1, 1, 9000)], [25, 25, 25]);
+  assert.ok(r(3, 1, 2, 1000) > 300 && r(3, 1, 2, 90000) < 500, "never before the armour or the tanks");
+  assert.deepEqual([s(0, 1, 20, 0, false, 5000), s(1, 4, 20, 0, false, 5000), s(0, 4, 5, 0, false, 5000), s(0, 4, 20, 3, false, 3000)], [0, 0, 0, 0]);
+  assert.ok(s(0, 2, 20, 0, false, 1000) > 0 && s(1, 4, 20, 0, true, 9500) > 0 && s(2, 4, 20, 0, true, 90000) === 0);
+  assert.deepEqual([b(false, 100, 100, 1, 2, 0, -1), b(false, 39, 100, 1, 2, 0, -1), b(false, 39, 100, 0, 1, 0, -1), b(false, 100, 29, 0, 1, 0, -1)], [false, true, false, true]);
+  assert.deepEqual([b(true, 89, 100, 1, 2, 50, -1), b(true, 90, 80, 1, 2, 50, -1), b(true, 50, 10, 1, 2, 240, -1), b(false, 20, 10, 1, 2, 0, 60)], [true, false, false, false]);
+  assert.equal(b(false, 10, 0, 0, 0, 0, -1), false, "no pad, no way back");
+});
+
 test("those late for an attack follow it three together, or after 25 seconds", () => {
   const g = (n, w) => !!R.StAp_LateGo(n, w), sm = R.StAp_SmokeResearch;
   assert.deepEqual([sm(1, 1, 3, 4), sm(3, 0, 3, 4), sm(3, 1, 0, 4)], [50, 50, 50], "smoke for tanks that are there");

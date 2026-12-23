@@ -707,6 +707,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_spawns` | `1` | 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before |
 | `st_ai_veh_wait` | `40` | seconds a gunner sits in a standing vehicle with no enemy near; 0 for ever |
 | `st_ai_vehicles` | `1` | 0: it orders and crews no vehicles |
+| `st_ai_walker` | `1` | 1: it researches and orders the Mech walker and a bot fights in it with the attack, two men beside it; 0: walkers are people's only |
 | `st_ai_walls` | `1` | 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked (3.8); 0: only the barriers by the ways in |
 
 #### st_aitest

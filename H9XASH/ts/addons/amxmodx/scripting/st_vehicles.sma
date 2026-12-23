@@ -519,7 +519,7 @@ spawn_vehicle(type, side, const Float:origin[3], Float:yaw, const design[])
 	if (type == ST_VEH_WALKER)
 	{
 		// st_mech's walker: no reTS entity, no design keys (8.5: its own arms)
-		new w = have_mech() ? st_walker_spawn(clamp(side, 0, 2), origin, yaw) : 0;
+		new w = have_mech() ? st_walker_spawn(St_IsSide(side) ? side : 0, origin, yaw) : 0;
 		if (w)
 		{
 			register_vehicle(w);

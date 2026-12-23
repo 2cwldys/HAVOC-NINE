@@ -113,6 +113,7 @@
 #define SA_R_POST   9              // on a post: a guard, a zone's holder, a truck's escort (g_rarg: its key)
 #define SA_R_AIR   10              // in an aircraft of the AI's, or on the way to it: pilot, gunner, rider (g_rarg: the aircraft)
 #define SA_R_SCOUT 11              // sent to look at a place nobody has seen for a while (st_ai_scout)
+#define SA_R_WALKER 12             // a bot in the Mech walker, or on the way to it (g_rarg: the walker; st_ai_walker)
 #define SA_R_SECOND 8              // in the second group
 
 // the jobs, in turn
@@ -226,7 +227,7 @@ new g_arm[ST_SIDES + 1], g_foot[ST_SIDES + 1];           // armour and infantry 
 new Float:g_decay[ST_SIDES + 1];
 new g_losses[ST_SIDES + 1];
 // aircraft (8.11.8): the enemy's Anti-Air Towers it knows, its own aircraft, how many it had, how many it lost lately and when
-new g_aan[ST_SIDES + 1], Float:g_aaat[ST_SIDES + 1][SA_AAS][3], g_vfly[ST_SIDES + 1], g_flown[ST_SIDES + 1], g_flost[ST_SIDES + 1], Float:g_flostat[ST_SIDES + 1];
+new g_aan[ST_SIDES + 1], Float:g_aaat[ST_SIDES + 1][SA_AAS][3], g_vfly[ST_SIDES + 1], g_flown[ST_SIDES + 1], g_flost[ST_SIDES + 1], Float:g_flostat[ST_SIDES + 1], g_wlost[ST_SIDES + 1], Float:g_wlostat[ST_SIDES + 1];
 new g_ast[ST_VEH_MAX + 1], Float:g_asince[ST_VEH_MAX + 1], Float:g_atold[ST_VEH_MAX + 1], Float:g_apt[ST_VEH_MAX + 1][3];   // an aircraft: ST_AIR_*, since when, when its pilot was last told, where to
 new Float:g_astick[ST_VEH_MAX + 1], Float:g_anear[ST_VEH_MAX + 1], Float:g_aland[ST_VEH_MAX + 1], Float:g_ahello[ST_VEH_MAX + 1], g_apeople[ST_VEH_MAX + 1];   // ... and persons: one last at its stick, one stands beside it since, landed with one aboard at, tell him at, how many are aboard
 new Float:g_avat[ST_SIDES + 1][3], Float:g_avt[ST_SIDES + 1];   // an enemy vehicle on the ground the side saw, and when
@@ -326,7 +327,7 @@ new g_cry[ST_SIDES + 1], g_crymore[ST_SIDES + 1], Float:g_cryend[ST_SIDES + 1], 
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_walker, g_cv_mines, g_cv_scout, g_cv_smoke, g_cv_help, g_cv_groups, g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -338,7 +339,7 @@ new const g_bname[14][] = { "building", "barracks", "refinery", "armory", "facto
 new const g_kkind[ST_AIW_KINDS + 1] = { 0, ST_KIND_BARRACKS, ST_KIND_REFINERY, ST_KIND_ARMORY, ST_KIND_TOWER, ST_KIND_LAB, ST_KIND_FACTORY,
 	ST_KIND_DEPOT, ST_KIND_BARRACKS, ST_KIND_BARRIER, ST_KIND_RADAR, ST_KIND_SUPPLYDEPOT, ST_KIND_AATOWER, ST_KIND_HELIPAD };
 new const g_opname[][] = { "no operation", "gathering", "flanking", "attacking", "falling back" };
-new const g_rolename[][] = { "free", "attack", "flank", "reserve", "build", "driver", "gunner", "truck", "second group", "post", "aircraft", "scout" };
+new const g_rolename[][] = { "free", "attack", "flank", "reserve", "build", "driver", "gunner", "truck", "second group", "post", "aircraft", "scout", "walker" };
 
 public plugin_natives()
 {
@@ -388,6 +389,7 @@ public plugin_init()
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
 	g_cv_mines    = register_cvar("st_ai_mines",        "1");    // 1: Mines is researched against vehicles it has met, its Engineer bots lay on roads and bridges first, its drivers go round mines its people saw; 0: as before
+	g_cv_walker   = register_cvar("st_ai_walker",       "1");    // 1: it researches the Walker Program, orders the Mech walker and has a bot walk in it with the attack, two men beside it (needs st_mech); 0: walkers are people's alone
 	g_cv_scout    = register_cvar("st_ai_scout",        "1");    // 1: it sends one man or a buggy to look at what nobody of its side has seen for two minutes (needs st_duty 1); 0: only the bot Recons scout
 	g_cv_smoke    = register_cvar("st_ai_smoke",        "1");    // 1: its crews use smoke (hit hard and driving off) and a flare on a lock, and its tanks and APCs are bought with smoke launchers; 0: as before
 	g_cv_help     = register_cvar("st_ai_help",         "1");    // 1: free men go to one of its own people who has more enemies about him than friends; 0: they do not
@@ -1216,7 +1218,7 @@ paid_log(side)
 		}
 	}
 	ailog(side, "vehicles with a driver still at the base: %d of %d", crewed, g_vn[side]);
-	new posts = 0, wanted = 0, roles[10], line[160], len = 0;
+	new posts = 0, wanted = 0, roles[sizeof g_rolename], line[200], len = 0;
 	for (new i = 0; i < g_pn[side]; i++)
 	{
 		posts += g_phave[side][i];
@@ -1224,9 +1226,9 @@ paid_log(side)
 	}
 	for (new i = 0; i < g_un[side]; i++)
 	{
-		roles[clamp(g_role[g_ul[side][i]], 0, 9)]++;
+		roles[clamp(g_role[g_ul[side][i]], 0, sizeof g_rolename - 1)]++;
 	}
-	for (new r = 0; r < 10; r++)
+	for (new r = 0; r < sizeof g_rolename; r++)
 	{
 		len += roles[r] ? formatex(line[len], charsmax(line) - len, ", %s %d", g_rolename[r], roles[r]) : 0;
 	}
@@ -1439,7 +1441,7 @@ side_begin(side)
 	g_foot[side] = 0;
 	g_bmem[side] = 0;
 	g_losses[side] = 0;
-	g_aan[side] = g_vfly[side] = g_flown[side] = g_flost[side] = 0;
+	g_aan[side] = g_vfly[side] = g_flown[side] = g_flost[side] = g_wlost[side] = 0;
 	g_flostat[side] = 0.0;
 	g_avt[side] = 0.0;
 	g_vnext[side] = 0.0;
@@ -1515,7 +1517,7 @@ side_end(side, bool:playing)
 		{
 			flew++;
 		}
-		else if (g_role[e] == SA_R_DRIVE || (g_role[e] == SA_R_AIR && air_in(e, g_rarg[e]) == 1))
+		else if (g_role[e] == SA_R_DRIVE || g_role[e] == SA_R_WALKER || (g_role[e] == SA_R_AIR && air_in(e, g_rarg[e]) == 1))
 		{
 			order_to(e, ST_ORDER_HOLD, none);
 		}
@@ -1943,6 +1945,11 @@ sense_assets(side, Float:now)
 		g_arm[side] = max(g_arm[side] - 1, 0);
 		g_foot[side] = max(g_foot[side] - 2, 0);
 		g_losses[side] = max(g_losses[side] - 1, 0);
+		if (g_wlost[side] > 0 && now - g_wlostat[side] > 600.0)
+		{
+			g_wlost[side]--;
+			g_wlostat[side] = now;
+		}
 		if (g_flost[side] > 0 && now - g_flostat[side] > 600.0)
 		{
 			g_flost[side]--;
@@ -3807,6 +3814,10 @@ research_job(side, Float:now)
 		{
 			s = StAp_FlightResearch(item == ST_RES_GUNSHIP, g_phase[side], g_fac[side], g_vn[side] - g_vfly[side], g_flown[side], g_aan[side], g_danger[side]);
 		}
+		if (item == ST_RES_WALKER && ai_walks(side))
+		{
+			s = StAp_WalkerResearch(g_phase[side], g_fac[side], g_vn[side] - g_vfly[side], st_pool_get(side));
+		}
 		if (item == ST_RES_MINES && !oldplan(side) && get_pcvar_num(g_cv_mines) && get_cvar_num("st_duty") && get_cvar_num("st_duty_lay"))
 		{
 			s = StAp_MinesResearch(g_phase[side], g_arm[side]);
@@ -4083,6 +4094,12 @@ crew_leaves(side, veh, bool:driver)
 		g_vleft[side]++;
 		set_role(e, SA_R_FREE);
 	}
+}
+
+/// Whether the side's AI uses the Mech walker: the cvars, the new plan, and st_mech there.
+bool:ai_walks(side)
+{
+	return !oldplan(side) && get_pcvar_num(g_cv_veh) && get_pcvar_num(g_cv_walker) && get_cvar_num("st_tech_walker") && LibraryExists("st_mech", LibType_Library);
 }
 
 /// Whether the side's AI may fly: the cvars, the new plan, and an mp.dll whose pilot can (it registers h9_heli_pilot; without it nobody flies).
@@ -4552,7 +4569,11 @@ vehicle_job(side, Float:now)
 		}
 		if (type == ST_VEH_WALKER)
 		{
-			continue;   // a player's to use
+			if (ai_walks(side))
+			{
+				walker_job(side, h, ent, hpmax > 0.0 ? floatround(hp * 100.0 / hpmax) : 100, now);
+			}
+			continue;   // else a player's to use
 		}
 		new bool:human, drv = driver_of(side, ent, human);
 		if (human)
@@ -4659,6 +4680,185 @@ vehicle_job(side, Float:now)
 		}
 	}
 	vehicle_orders(side, now);
+}
+
+/* ---- the Mech walker (st_ai_walker): a bot wears it, no vehicle's pilot steers it; its orders are a man's (walker_one) -------------------- */
+
+/// Whether something stands on a pad where it is rearmed.
+bool:at_pad(side, veh, const Float:at[3])
+{
+	new Float:pad[3];
+	return repair_place(side, pad, g_hpos[side], veh) && flat(at, pad) < 200.0;   // st_factory's ST_PAD_REACH is 260
+}
+
+/// A walker with nobody in it gets a bot; hurt or empty it goes back to a pad, where its bot climbs out while its arms are filled.
+walker_job(side, h, ent, pct, Float:now)
+{
+	new bool:human, drv = driver_of(side, ent, human), e = crew_coming(side, ent, SA_R_WALKER), Float:at[3];
+	if (human)
+	{
+		if (e)
+		{
+			set_role(e, SA_R_FREE);
+		}
+		return;   // a person's: never touched
+	}
+	pev(ent, pev_origin, at);
+	g_missing = false;
+	new ammo = st_walker_ammo(ent);
+	if (g_missing)
+	{
+		g_missing = false;
+		ammo = 100;   // an older st_mech does not say
+	}
+	new bool:back = StAp_WalkerBack(g_vrep[h], pct, ammo, g_dep[side], g_dep[side] + g_fac[side], g_vrep[h] ? floatround(now - g_vrepat[h]) : 0,
+		(g_vrepoff[h] > 0.0 && now >= g_vrepoff[h]) ? floatround(now - g_vrepoff[h]) : -1);
+	if (back != g_vrep[h])
+	{
+		g_vrep[h] = back;
+		g_vrepat[h] = now;
+		g_vrepoff[h] = back ? g_vrepoff[h] : now;
+		if (drv)
+		{
+			g_onext[drv] = 0.0;
+		}
+		ailog(side, "walker %d (%d%%, arms %d%%) %s", ent, pct, ammo, back ? "goes back to a pad" : "returns to the fight");
+	}
+	if (!drv)
+	{
+		if (e && now - g_rat[e] > (back ? 260.0 : 100.0))
+		{
+			set_role(e, SA_R_FREE);
+			e = 0;
+		}
+		if (!e && !back && now >= g_vheld[h] && !human_near(side, at, 350.0) && !pev(ent, pev_iuser4))
+		{
+			e = walker_pick(side, at, now);
+			if (e && order_to(e, ST_ORDER_DRIVE, at, ent) == ST_ORDER_GIVEN)
+			{
+				set_role(e, SA_R_WALKER, ent);
+				g_dtry[e] = now;
+				ailog(side, "unit %d gets into walker %d", e, ent);
+			}
+		}
+		return;
+	}
+	if (g_role[drv] != SA_R_WALKER || g_rarg[drv] != ent)
+	{
+		set_role(drv, SA_R_WALKER, ent);
+	}
+	if (back && ammo < 80 && !taken_up(drv) && at_pad(side, ent, at) && foes_near(side, at, SA_VREACH) < 1)
+	{
+		// only a walker nobody is in is rearmed: he waits beside it (walker_one)
+		st_vehicle_unboard(drv);
+		g_rat[drv] = now;
+		g_onext[drv] = 0.0;
+		return;
+	}
+	g_vforce[side] += ST_WALKER_FORCE;
+}
+
+/// The nearest bot for a walker: no Medic or Combat Engineer, whose kit stays outside, nobody with a job and nobody in the fight.
+walker_pick(side, const Float:at[3], Float:now)
+{
+	new best = 0, Float:bd = 0.0, medic = tsm_class_of_perk(TSM_PERK_MEDIC), engineer = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i], role = g_role[e];
+		if (g_uk[side][i] != ST_UNIT_BOT || role >= SA_R_BUILD || !is_user_alive(e) || taken_up(e) || st_vehicle_seat(e)
+			|| (g_dtry[e] > 0.0 && now >= g_dtry[e] && now - g_dtry[e] < 120.0)
+			|| ((role == SA_R_OP || role == SA_R_FLANK) && g_op[side] >= ST_AIO_SPLIT && g_rop[e] == g_oser[side]))
+		{
+			continue;
+		}
+		new cls = tsm_class_of(e), Float:o[3];
+		if (cls > 0 && (cls == medic || cls == engineer))
+		{
+			continue;
+		}
+		pev(e, pev_origin, o);
+		new Float:d = flat(o, at);
+		if (d < 7000.0 && (!best || d < bd))
+		{
+			best = e;
+			bd = d;
+		}
+	}
+	return best;
+}
+
+/// What a walker's bot does now: to it, back to a pad, or with the operation as its heavy man.
+bool:walker_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
+{
+	new veh = g_rarg[e], h = pev_valid(veh) ? st_vehicle_of(veh) : 0, bool:human, Float:at[3];
+	if (!h)
+	{
+		return false;
+	}
+	new drv = driver_of(side, veh, human);
+	pev(veh, pev_origin, at);
+	if (drv != e)
+	{
+		if (drv || human)
+		{
+			return false;
+		}
+		if (g_vrep[h])
+		{
+			return has_order(e, ST_ORDER_DEFEND, at, 300.0) ? false : order_to(e, ST_ORDER_DEFEND, at) == ST_ORDER_GIVEN;   // it is being rearmed
+		}
+		new s, order, Float:pt[3], groups;
+		if (now >= g_sback[e] && st_unit_info(e, s, order, pt, groups) && order != ST_ORDER_DRIVE)
+		{
+			return order_to(e, ST_ORDER_DRIVE, at, veh) == ST_ORDER_GIVEN;
+		}
+		return false;
+	}
+	new f = SA_F_OP + side - 1, Float:o[3];
+	o = at;
+	if (g_vrep[h])
+	{
+		repair_place(side, at, home, veh);
+		return send(e, ST_ORDER_MOVE, at, 0, SA_F_BASE + side - 1, 100.0);
+	}
+	if (g_rop[e] != g_oser[side] || g_op[side] == ST_AIO_NONE)
+	{
+		if (g_tfoes[side] >= 3)
+		{
+			return send(e, ST_ORDER_ATTACKMOVE, g_tat[side], 0, SA_F_DEF + side - 1, 500.0);
+		}
+		spread(front, i, 90.0, at);
+		return send(e, ST_ORDER_DEFEND, at, 0, SA_F_DEF + side - 1, 900.0);
+	}
+	if (g_op[side] == ST_AIO_GO)
+	{
+		return closes_up(side, e, f, o, now) ? false : attack_with(side, e, i, f);
+	}
+	spread(g_orally[side], i, 60.0, at);
+	return send(e, g_op[side] == ST_AIO_BACK ? ST_ORDER_DEFEND : ST_ORDER_ATTACKMOVE, at, 0, f, 500.0);
+}
+
+/// The side's walkers out with an operation, each a post for two men who go beside it.
+walker_posts(side)
+{
+	if (!ai_walks(side) || g_op[side] == ST_AIO_NONE)
+	{
+		return;
+	}
+	for (new i = 0; i < g_un[side]; i++)
+	{
+		new e = g_ul[side][i], Float:at[3];
+		if (g_role[e] != SA_R_WALKER || g_rop[e] != g_oser[side] || !pev_valid(g_rarg[e]) || st_vehicle_seat(e) != g_rarg[e])
+		{
+			continue;
+		}
+		new h = st_vehicle_of(g_rarg[e]);
+		if (h && !g_vrep[h])
+		{
+			pev(e, pev_origin, at);
+			post_add(side, g_rarg[e], ST_AJ_ESCORT, at, 0, 1, false);
+		}
+	}
 }
 
 /// A vehicle that was told to drive and gets no nearer: to a place beside its way, twice, then its crew goes on foot. true when the crew left it.
@@ -4848,6 +5048,10 @@ vehicle_orders(side, Float:now)
 			s = !ai_flies(side, armed) ? 0 : StAp_Flyer(armed, have, g_vn[side] - g_vfly[side], crews, g_flost[side], g_flost[side] ? floatround(now - g_flostat[side]) : -1, g_arm[side], g_aan[side],
 				g_op[side] != ST_AIO_NONE, st_pool_get(side));
 		}
+		else if (chassis == ST_CH_WALKER && ai_walks(side))
+		{
+			s = full ? 0 : StAp_WalkerScore(have, g_vn[side] - g_vfly[side] - have, crews, g_wlost[side], g_op[side] != ST_AIO_NONE, st_pool_get(side));
+		}
 		else
 		{
 			s = full ? 0 : StAi_VehicleScore(chassis, have, g_vn[side] - g_vfly[side], g_arm[side], g_foot[side], crews, g_op[side] != ST_AIO_NONE, StAi_Rich(st_pool_get(side)));
@@ -4912,6 +5116,11 @@ public st_vehicle_destroyed(ent, type, side, killer)
 		{
 			g_flost[side]++;
 			g_flostat[side] = get_gametime();
+		}
+		if (type == ST_VEH_WALKER)
+		{
+			g_wlost[side]++;
+			g_wlostat[side] = get_gametime();
 		}
 		ailog(side, "vehicle %d (type %d) lost", ent, type);
 	}
@@ -5355,6 +5564,15 @@ op_measure(side)
 				continue;
 			}
 			w = StAi_VehicleForce(pev(veh, pev_iuser1));
+		}
+		else if (role == SA_R_WALKER)
+		{
+			new h = pev_valid(g_rarg[e]) ? st_vehicle_of(g_rarg[e]) : 0;
+			if (!h || g_vrep[h] || g_rop[e] != g_oser[side] || st_vehicle_seat(e) != g_rarg[e])
+			{
+				continue;
+			}
+			w = ST_WALKER_FORCE;
 		}
 		else if ((role != SA_R_OP && role != SA_R_FLANK) || g_rop[e] != g_oser[side])
 		{
@@ -6221,12 +6439,12 @@ role_job(side, Float:now)
 				continue;
 			}
 		}
-		if (role == SA_R_DRIVE || role == SA_R_GUN || role == SA_R_AIR)
+		if (role == SA_R_DRIVE || role == SA_R_GUN || role == SA_R_AIR || role == SA_R_WALKER)
 		{
 			new veh = g_rarg[e];
 			new h = pev_valid(veh) ? st_vehicle_of(veh) : 0;
 			new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax;
-			if (!h || !st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax) || !alive)
+			if (!h || !st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax) || !alive || (role == SA_R_WALKER && !ai_walks(side)))
 			{
 				set_role(e, SA_R_FREE);
 				role = SA_R_FREE;
@@ -6456,7 +6674,7 @@ role_job(side, Float:now)
 		for (new i = 0; i < n; i++)
 		{
 			new e = g_ul[side][i];
-			if (g_role[e] == SA_R_DRIVE && g_rop[e] != g_oser[side] && !in_second(side, e))
+			if ((g_role[e] == SA_R_WALKER || (g_role[e] == SA_R_DRIVE && !in_second(side, e))) && g_rop[e] != g_oser[side])
 			{
 				g_rop[e] = g_oser[side];
 				g_joined[side] += g_op[side] == ST_AIO_GO ? 1 : 0;
@@ -6786,6 +7004,7 @@ posts_list(side, Float:now)
 			post_add(side, trucks[i], ST_AJ_ESCORT, at, 0, lost, false);
 		}
 	}
+	walker_posts(side);
 	new most = min(st_building_max(), ST_MAX_BUILDINGS), bool:plants = get_pcvar_num(g_cv_posts) > 0;
 	for (new b = 1; b <= most; b++)
 	{
@@ -7567,7 +7786,7 @@ bool:unstick(e, i, side, Float:now, const Float:home[3])
 		g_hlast[e] = now;
 		g_ssince[e] = now;
 		g_sshort[e] = now + (g_htimes[e] > 1 ? 240.0 : 60.0);
-		g_rarg[e] = 0;
+		g_rarg[e] = g_role[e] == SA_R_WALKER ? g_rarg[e] : 0;   // his walker, no leg of a way
 		return false;
 	}
 	if (StAi_Hops(g_slev[e], g_htimes[e]) && hop(side, e, o))
@@ -7730,7 +7949,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 	}
 	new Float:at[3], Float:o[3], Float:none[3], role = g_role[e];
 	pev(e, pev_origin, o);
-	if (e <= g_maxplayers && role != SA_R_DRIVE && role != SA_R_GUN && role != SA_R_TRUCK && role != SA_R_AIR)
+	if (e <= g_maxplayers && role != SA_R_DRIVE && role != SA_R_GUN && role != SA_R_TRUCK && role != SA_R_AIR && role != SA_R_WALKER)
 	{
 		new veh = st_vehicle_seat(e), bool:human;
 		if (veh && (pev(veh, pev_iuser1) == ST_VEH_HELI || pev(veh, pev_iuser1) == ST_VEH_GUNSHIP))
@@ -7757,7 +7976,7 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 			return false;   // on its way to the vehicle
 		}
 	}
-	if ((role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_SECOND || role == SA_R_POST || role == SA_R_SCOUT || (role == SA_R_DRIVE && e > g_maxplayers)) && !(e <= g_maxplayers && st_vehicle_seat(e)) && unstick(e, i, side, now, home))
+	if (((role == SA_R_WALKER && !st_duty_has(e)) || ((role == SA_R_OP || role == SA_R_FLANK || role == SA_R_RES || role == SA_R_SECOND || role == SA_R_POST || role == SA_R_SCOUT || (role == SA_R_DRIVE && e > g_maxplayers)) && !(e <= g_maxplayers && st_vehicle_seat(e)))) && unstick(e, i, side, now, home))
 	{
 		return false;
 	}
@@ -7810,6 +8029,10 @@ bool:order_one(side, e, i, Float:now, const Float:home[3], const Float:front[3])
 		case SA_R_DRIVE:
 		{
 			return drive_one(side, e, i, now, home);
+		}
+		case SA_R_WALKER:
+		{
+			return walker_one(side, e, i, now, home, front);
 		}
 		case SA_R_SCOUT:
 		{

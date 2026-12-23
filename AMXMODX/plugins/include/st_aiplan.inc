@@ -963,6 +963,53 @@ stock StAp_SmokeResearch(phase, factories, vehicles, losses)
 }
 
 /// How much Mines is worth when its Engineer bots lay them (st_ai_mines): against vehicles it has met alone.
+#define ST_WALKER_FORCE 3          // what a walker counts for in an attack's force, a man 1
+
+/// How much the Walker Program is worth: once there is a factory, the base's phase is over and two vehicles stand; before that hardly anything.
+stock StAp_WalkerResearch(phase, factories, vehicles, credits)
+{
+	if (phase < ST_PH_ARMY || factories < 1 || vehicles < 2)
+	{
+		return 25;
+	}
+	return 330 + StAp_Min((credits) / 1000, 10) * 12;
+}
+
+/// How much a walker is worth among the vehicles it could order: after the first two others, one, a second only with much in the pool.
+stock StAp_WalkerScore(have, others, men, lost, bool:attack, credits)
+{
+	if (have >= (credits > 9000 ? 2 : 1) || others < 2 || men < 6)
+	{
+		return 0;
+	}
+	if (lost > 2 && credits < 4000)
+	{
+		return 0;                  // it only loses them
+	}
+	return StAp_Max(225 + (attack ? 20 : 0) - lost * 20, 0);
+}
+
+/**
+ * Whether a walker goes back to a pad, or stays there: hurt under 40 per cent (only a depot mends) or its arms nearly empty; until 90 and 80.
+ *   ammo   what is left of its rounds and rockets, per cent     secs   how long it is on that already     again   how long ago the last time ended, -1 never
+ */
+stock bool:StAp_WalkerBack(bool:back, pct, ammo, depots, pads, secs, again)
+{
+	if (pads < 1)
+	{
+		return false;
+	}
+	if (back)
+	{
+		return secs < 240 && (ammo < 80 || (depots > 0 && pct < 90));
+	}
+	if (again >= 0 && again < 120)
+	{
+		return false;
+	}
+	return ammo < 30 || (depots > 0 && pct < 40);
+}
+
 stock StAp_MinesResearch(phase, armour)
 {
 	if (phase < ST_PH_ECONOMY || armour < 1)
