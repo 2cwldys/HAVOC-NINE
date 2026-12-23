@@ -76,7 +76,7 @@ struct Ghost
 struct Model
 {
 	bool up;        // the server has put him in the view
-	int side;       // 1 or 2
+	int side;       // 1 to 4
 	float truck[3]; // his truck, where the camera starts
 	int flags;      // VIEW_*
 	int entered;    // how many times the view came up: the camera starts again at the truck each time
@@ -126,7 +126,7 @@ inline bool Apply(Model& m, const void* data, int size)
 		if (on && !m.up)
 			m.entered++;
 		m.up = on != 0;
-		m.side = side == 1 || side == 2 ? side : 0;
+		m.side = side >= 1 && side <= 4 ? side : 0;
 		m.truck[0] = (float)x;
 		m.truck[1] = (float)y;
 		m.truck[2] = (float)z;
@@ -388,7 +388,16 @@ struct Camera
 
 inline float Pitch(float cvar) { return cvar <= 0.0f ? PITCH_DEFAULT : ClampF(cvar, PITCH_MIN, PITCH_MAX); }
 inline float Dist(float cvar) { return cvar <= 0.0f ? DIST_DEFAULT : ClampF(cvar, DIST_MIN, DIST_MAX); }
-inline float SideYaw(int side) { return side == 2 ? 270.0f : 90.0f; }
+// For sides 3 and 4: from the truck's place toward the middle of the world.
+inline float SideYaw(int side, float truckX = 0.0f, float truckY = 0.0f)
+{
+	if (side > 2 && (truckX != 0.0f || truckY != 0.0f))
+	{
+		const float yaw = atan2f(-truckY, -truckX) * 180.0f / 3.14159265f;
+		return yaw < 0.0f ? yaw + 360.0f : yaw;
+	}
+	return side == 2 ? 270.0f : 90.0f;
+}
 
 // The camera's axes, as the engine's AngleVectors makes them (pitch down positive, no roll).
 inline void Basis(float pitch, float yaw, V3& fwd, V3& right, V3& up)

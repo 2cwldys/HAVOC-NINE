@@ -93,8 +93,8 @@ static void TestParse()
 	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // level 3
 	k = Msg(K_INFO, 16, 0, "x", "", "");
 	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // unknown flag
-	k = Msg(K_INFO, 0, 3, "x", "", "");
-	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // side 3
+	k = Msg(K_INFO, 0, 5, "x", "", "");
+	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // side 5
 	k = Msg(K_INFO, 0, 0, "", "detail", "");
 	CHECK(!Parse(k.data(), (int)k.size(), op, n)); // no title
 	k = Msg(K_INFO, LEVEL_ALERT | F_GOOD | F_PERSONAL, 2, "ok", "", "");
@@ -510,7 +510,7 @@ static void TestStatusAndLive()
 	CHECK(!ParseStatus(b.data(), (int)b.size() - 1, keep)); // cut short
 	CHECK(keep.pool == 123456);                                // and the panel keeps what it had
 	std::vector<unsigned char> bad = b;
-	bad[1] = 3; // side 3
+	bad[1] = 5; // side 5
 	CHECK(!ParseStatus(bad.data(), (int)bad.size(), keep));
 	bad = b;
 	bad[7] = 9; // 9 + 3 zones of 9

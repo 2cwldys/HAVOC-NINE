@@ -190,7 +190,7 @@ inline bool Parse(const void* buf, int size, int& op, Note& n)
 	r.Str(n.title, TITLE_LEN);
 	r.Str(n.detail, DETAIL_LEN);
 	r.Str(n.plural, PLURAL_LEN);
-	if (!r.ok || n.kind < 0 || n.kind >= K_MORE || (n.flags & 3) > LEVEL_ALERT || (n.flags & ~15) || n.side < 0 || n.side > 2 || !n.title[0])
+	if (!r.ok || n.kind < 0 || n.kind >= K_MORE || (n.flags & 3) > LEVEL_ALERT || (n.flags & ~15) || n.side < 0 || n.side > 4 || !n.title[0])
 		return false;
 	return true;
 }
@@ -562,7 +562,7 @@ inline bool ParseStatus(const void* buf, int size, Status& st)
 	s.holdUs = shortS();
 	s.holdThem = shortS();
 	r.Str(s.commander, NAME_LEN);
-	if (!r.ok || s.side < 1 || s.side > 2 || (s.flags & ~15) || s.zonesUs + s.zonesThem > s.zones || s.nodesUs + s.nodesThem > s.nodes)
+	if (!r.ok || s.side < 1 || s.side > 4 || (s.flags & ~15) || s.zonesUs + s.zonesThem > s.zones || s.nodesUs + s.nodesThem > s.nodes)
 		return false;
 	if (r.i < r.n)
 	{
