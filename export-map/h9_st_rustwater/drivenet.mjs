@@ -2,7 +2,7 @@
 // as nets.mjs lays the soldiers' net, but for a hull: wider room, gentler ground, and the channel entered only where a tank can.
 //   node drivenet.mjs [deploy]
 //     out/h9_st_rustwater_drive.txt   a lattice of DRIVE_STEP (384) over the ground a hull stands on, each point joined to its eight
-//                                     neighbours where a hull drives between; the bridges' decks; what both bases' trucks reach is kept.
+//                                     neighbours where a hull drives between; the bridges' decks; what every base's truck reaches is kept.
 //                                     The lines of msscript's net ("way <x> <y> <z>", "link <a> <b>", numbered from 1), so the server reads
 //                                     either the same way.
 //   deploy: to H9XASH/ts/maps/h9_st_rustwater_drive.txt, where the server looks for it (maps/<map>_drive.txt).
@@ -106,13 +106,13 @@ for (const q of P.DECKS) {
     for (const [k] of near.slice(0, 4)) if (net[k].links.length < LINKS_MOST && drives(net[end].at, net[k].at)) { net[end].links.push(k); net[k].links.push(end); decks++; }
   }
 }
-// keep what the bases' trucks reach (both must be joined)
+// keep what the bases' trucks reach (every one must be joined)
 const reachFrom = (start) => { const seen = new Set([start]), todo = [start]; while (todo.length) for (const q of net[todo.pop()].links) if (!seen.has(q)) { seen.add(q); todo.push(q); } return seen; };
 const nearest = ([x, y]) => net.reduce((best, p, k) => { const d = Math.hypot(p.at[0] - x, p.at[1] - y); return d < best.d && p.links.length ? { k, d } : best; }, { k: -1, d: 1e9 });
 const hq = P.BASES.map((b) => nearest(b.hq));
 for (const [s, h] of hq.entries()) if (h.d > 600) throw new Error(`base ${s + 1}'s truck is ${Math.round(h.d)} from the drive net`);
 const keep = reachFrom(hq[0].k);
-if (!keep.has(hq[1].k)) throw new Error("the drive net does not join the two bases");
+for (const [s, h] of hq.entries()) if (!keep.has(h.k)) throw new Error(`the drive net does not join base ${s + 1} to base 1`);
 // how much of the map a hull reaches: each zone's middle and each node, the nearest kept point
 const far = (pt) => Math.min(...[...keep].map((k) => Math.hypot(net[k].at[0] - pt[0], net[k].at[1] - pt[1])));
 const zoneFar = P.ZONES.map((z) => [z.letter, Math.round(far(z.at))]), nodeFar = P.NODES.map((n) => [n.id, Math.round(far(n.at))]);

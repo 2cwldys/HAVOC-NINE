@@ -96,7 +96,9 @@ QUICK START: A LISTEN SERVER ON h9_st_rustwater
 -----------------------------------------------
 
 The one shipped map is h9_st_rustwater, a 61,440-unit valley with nine zones and ten resource nodes, built for 64 to 128
-players. MSR holds Firebase Halcyon in the south, the Insurrectionists Camp Rustgate in the north.
+players. MSR holds Firebase Halcyon in the south, the Insurrectionists Camp Rustgate in the north. In a match of three or four
+sides the third holds Ashgate Post in the west and the fourth Emberline Post in the east, each with a zone and a node of its own;
+while two sides play, those two are empty yards and count for nothing.
 
  1. Pick the Strategy preset. Run H9XASH\h9_presets.bat, choose "Apply a full profile" and the tag Strategy. That puts
     Strategy's plugin list and configs in place (plugins.Strategy.ini loads ts_strategy.amxx and the st_* plugins). Not

@@ -61,7 +61,7 @@ for (const q of P.ROADS) {
   for (const c of P.CROSSINGS.filter((q) => q.kind === "gully")) if (P.walledAt(c.x)) faults.push(`gully ${c.id} is walled`);
 }
 // the spawns stand on level ground, the nodes on their pads, the zones out of pools and river
-for (const team of [1, 2]) {
+for (const team of [1, 2, 3, 4]) {
   const bad = P.spawnSpots(team).filter((s) => P.ground(s.at[0], s.at[1]) !== s.at[2]);
   if (bad.length) faults.push(`team ${team}: ${bad.length} spawns not on the plateau's level`); else notes.push(`team ${team}: 64 spawns on the plateau at z ${P.BASES[team - 1].z}`);
 }
@@ -78,16 +78,23 @@ for (const z of P.ZONES) for (const p of P.POOLS) if (Math.hypot(z.at[0] - p.at[
 // the design's rules (docs/STRATEGY.txt 20): counts, the bases' distance, the links both ways and fair, a node in every base zone
 {
   const field = P.ZONES.filter((z) => !z.base), bases = P.ZONES.filter((z) => z.base);
-  if (P.ZONES.length < 6 || P.ZONES.length > 10 || bases.length !== 2) faults.push(`zones: ${P.ZONES.length} (${bases.length} base): 6 to 10 with one base zone a side`);
-  if (P.NODES.length < 8 || P.NODES.length > 12) faults.push(`nodes: ${P.NODES.length}, 8 to 12`);
+  const two = (q) => (q.base ?? 0) < 3 && (q.home ?? 0) < 3, zones2 = P.ZONES.filter(two), nodes2 = P.NODES.filter(two); // what a match of two sides has
+  if (zones2.length < 6 || zones2.length > 10 || bases.length !== P.BASES.length || P.BASES.some((b) => bases.filter((z) => z.base === b.team && z.start === b.team).length !== 1)) faults.push(`zones: ${zones2.length} with two sides (${bases.length} base zones in all): 6 to 10 with one base zone a side`);
+  if (nodes2.length < 8 || nodes2.length > 12) faults.push(`nodes: ${nodes2.length} with two sides, 8 to 12`);
+  if (P.ZONES.length > 32 || P.NODES.length > 32) faults.push(`${P.ZONES.length} zones and ${P.NODES.length} nodes: the match mode holds 32 of each`);
+  for (const n of P.NODES) if (!n.home && P.ZONES.find((z) => z.letter === n.zone)?.base) faults.push(`${n.id}: a field node in a base zone`);
   for (const b of bases) if (!P.NODES.some((n) => n.home === b.base && n.zone === b.letter)) faults.push(`base zone ${b.letter} has no home node`);
   const apart = Math.hypot(P.BASES[0].hq[0] - P.BASES[1].hq[0], P.BASES[0].hq[1] - P.BASES[1].hq[1]);
   (apart < 12000 ? faults : notes).push(`bases ${Math.round(apart)} apart (12,000 at least)`);
+  // every two of the four: 28,000 at least (the owner, 2026-12-22: spaced out enough), over any base weapon's or mast's reach (10,000 at most)
+  for (const a of P.BASES) for (const b of P.BASES) if (a.team < b.team) { const d = Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]); (d < 28000 ? faults : notes).push(`${a.name} to ${b.name}: ${Math.round(d)} (28,000 at least)`); }
+  for (const b of P.BASES) for (const z of field) { const d = Math.hypot(b.at[0] - z.at[0], b.at[1] - z.at[1]); if (d < 4000 + z.r) faults.push(`${b.name}: a build truck at home (4,000) reaches into zone ${z.letter}`); }
   for (const b of P.BASES) { const w = b.rect[2] - b.rect[0], h = b.rect[3] - b.rect[1]; (Math.max(w, h) < 3000 ? faults : notes).push(`${b.name}: plateau ${w} x ${h}`); }
-  const rich = [1, 2].map((s) => P.NODES.filter((n) => (n.home ? n.home === s : (s === 1 ? n.n <= P.NODES.length / 2 : n.n > P.NODES.length / 2))).reduce((t, n) => t + n.richness, 0));
+  const rich = [1, 2].map((s) => nodes2.filter((n) => (n.home ? n.home === s : (s === 1 ? n.n <= nodes2.length / 2 : n.n > nodes2.length / 2))).reduce((t, n) => t + n.richness, 0));
   (rich[0] !== rich[1] ? faults : notes).push(`richness by halves: ${rich.join(" / ")}`);
   // three ways from base to base through the links
-  const routes = []; const walk = (at, seen) => { if (at === "I") { routes.push(seen.join("")); return; } for (const l of P.ZONES.find((z) => z.letter === at).links) if (!seen.includes(l)) walk(l, [...seen, l]); };
+  // (of a match of two sides: the third and fourth bases' zones are out of it, and no way may lead over them)
+  const routes = []; const walk = (at, seen) => { if (at === "I") { routes.push(seen.join("")); return; } for (const l of P.ZONES.find((z) => z.letter === at).links) if (!seen.includes(l) && zones2.some((z) => z.letter === l)) walk(l, [...seen, l]); };
   walk("A", ["A"]);
   // three clear routes: one down each lane (west through C, the middle through E, east through G), none longer than four steps
   const lanes = ["C", "E", "G"].map((via) => routes.filter((r) => r.includes(via)).sort((a, b) => a.length - b.length)[0]);

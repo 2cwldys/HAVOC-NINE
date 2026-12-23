@@ -179,12 +179,16 @@ for (const p of P.SETPIECES) if (p.kind === "wreck_column" || p.kind === "wreck_
 // respawns after that (ts_strategy.sma). Without the file it would split the map's own spawns between two anchors by a guess, which
 // side is which left to chance. The map's own spawn entities (TS puts a joining player on one before the mode moves him) stand between
 // the file's points, 90 from the nearest: ts_matchmode drops a file point within tsm_spawn_prune_dist (64) of one of the map's.
-const spawns = [1, 2].flatMap((team) => P.spawnSpots(team)), between = (s) => [s.at[0] + 64, s.at[1] + 64, s.at[2]];
+// The third and the fourth side's points are lines of their own (ts_matchmode keeps them by side; while two sides play nobody stands on them).
+// They get no spawn entities: the map's own are the two first sides'.
+const spawns = [1, 2].flatMap((team) => P.spawnSpots(team)), later = [3, 4].flatMap((team) => P.spawnSpots(team)), between = (s) => [s.at[0] + 64, s.at[1] + 64, s.at[2]];
 ents.push(S.playerStart(between(spawns[0]), spawns[0].yaw));
 for (const s of spawns) ents.push(S.playerStart(between(s), s.yaw, "info_player_deathmatch"), S.playerStart(between(s), s.yaw, `info_player_team${s.team}`));
+const spawnLine = ({ team, at, yaw }) => `tsm_spawn ${team} ${at[0].toFixed(2)} ${at[1].toFixed(2)} ${(at[2] + 37).toFixed(2)} 0.00 ${yaw.toFixed(2)} 0`;
 writeFileSync(join(OUT, `tsm_spawns_${NAME}.cfg`), [`// ts_matchmode spawn points for ${NAME} -- written by export-map/h9_st_rustwater/build.mjs (plan.mjs spawnSpots: 64 a side on its`,
   "// base's yard, 128 apart, facing the enemy; z the player's origin, 37 over the plateau). Tier 0: the base; the mode's barracks take the respawns.",
-  "// tsm_spawn <team> <x> <y> <z> <pitch> <yaw> <tier>", ...spawns.map(({ team, at, yaw }) => `tsm_spawn ${team} ${at[0].toFixed(2)} ${at[1].toFixed(2)} ${(at[2] + 37).toFixed(2)} 0.00 ${yaw.toFixed(2)} 0`), ""].join("\r\n"));
+  "// tsm_spawn <team> <x> <y> <z> <pitch> <yaw> <tier>", ...spawns.map(spawnLine),
+  "// the third and the fourth side's yards, for a match of more than two sides; not used while two play", ...later.map(spawnLine), ""].join("\r\n"));
 // the mode's places (docs/STRATEGY.txt 20.2), from the plan: the plugin reads these, or configs/strategy/<map>.ini over them
 const at3 = ([x, y], up = 0) => [x, y, Math.round(P.ground(x, y)) + up];
 for (const b of P.BASES) ents.push(pointEntity("info_st_base", at3(b.hq, 16), { team: b.team, angles: [0, b.yaw, 0], barracks: `${b.barracks[0]} ${b.barracks[1]} ${b.z + 16} ${b.barracks[2]}`, targetname: `st_base_${b.team}` }));
