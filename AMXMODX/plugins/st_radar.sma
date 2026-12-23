@@ -40,6 +40,8 @@
  *  14 COND    byte n, n x { short handle, byte percent, byte state (st_field.inc ST_BSTATE_*) }   the side's own buildings: how far a frame is
  *             built, or the health of a finished one; on join and as it changes by 3 or more (11 to 13 are st_supply's, STRATEGY.txt 8.19)
  *   9 NAMES   byte 2, then for side 1 and side 2 { byte n, n name bytes, byte m, m tag bytes }: tsm_teamN_name_h9 and tsm_teamN_tag_h9 (st_side.inc)
+ *  15 LOOK    byte side, byte sides in play, byte flags (1 a colour is given), byte r, g, b, then byte length and text of the soldiers'
+ *             model, the emblem and the picture ("" none). One a side after HELLO and NAMES, only to a game that says _h9st 123.
  * reTS cl_dll\h9_strategy_calc.h reads the same, and its test (tests\strategy_test.cpp) writes it byte by byte.
  *
  * BANDWIDTH. The zones, nodes and buildings go once and then only as they change (4 bytes a zone, 2 a node, 8 a building). The units go at
@@ -59,6 +61,7 @@
 #include <st_api>
 #include <st_side>
 #include <st_radar>
+#include <st_look>
 #include <tsm_api>
 #include <h9_ai_sight> // h9_ai_sight: nobody spots farther than the haze lets a player see
 #include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
@@ -110,6 +113,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define OP_UNITS       7
 #define OP_MARKS       8
 #define OP_NAMES       9
+#define OP_LOOK        15   // how a side looks on the join team cards
 #define OP_COND        14   // the side's own buildings: percent built or healthy, and the state
 #define COND_PER_MSG   40   // 4 bytes each
 #define UNIT_TYPE      200  // a vehicle's player byte: this and its type
@@ -190,6 +194,71 @@ new g_buf[192], g_len;
 public plugin_precache()
 {
 	g_msg = engfunc(EngFunc_RegUserMsg, "H9StRadar", -1);
+	precache_looks();
+}
+
+/// The emblem and picture files the faction files name, for players to download. Every faction file is read: which of them
+/// sides 3 and 4 take (st_faction3/4) is not known yet as the map loads.
+precache_looks()
+{
+	new dir[96], file[64], path[192];
+	get_configsdir(dir, charsmax(dir));
+	add(dir, charsmax(dir), "/strategy/factions");
+	new h = open_dir(dir, file, charsmax(file));
+	if (!h)
+	{
+		return;
+	}
+	do
+	{
+		new n = strlen(file);
+		if (n < 5 || !equali(file[n - 4], ".ini"))
+		{
+			continue;
+		}
+		formatex(path, charsmax(path), "%s/%s", dir, file);
+		new f = fopen(path, "rt");
+		if (!f)
+		{
+			continue;
+		}
+		new line[256], key[16], value[64];
+		while (!feof(f))
+		{
+			fgets(f, line, charsmax(line));
+			trim(line);
+			value[0] = 0;
+			parse(line, key, charsmax(key), value, charsmax(value));
+			new bool:emblem = equali(key, "emblem") != 0;
+			if ((!emblem && !equali(key, "picture")) || !value[0])
+			{
+				continue;
+			}
+			new tga[96];
+			if (!St_PlainName(value, emblem ? 23 : 31))
+			{
+				log_amx("[STRATEGY] %s: %s ^"%s^" is not a plain file name; not used.", file, key, value);
+				continue;
+			}
+			look_file(emblem, value, tga, charsmax(tga));
+			if (file_exists(tga, true))
+			{
+				precache_generic(tga);
+			}
+			else
+			{
+				log_amx("[STRATEGY] %s: %s is not there; players are sent nothing for it.", file, tga);
+			}
+		}
+		fclose(f);
+	}
+	while (next_file(h, file, charsmax(file)));
+	close_dir(h);
+}
+
+look_file(bool:emblem, const name[], out[], len)
+{
+	formatex(out, len, emblem ? "gfx/vgui/h9_sides/emblem_%s.tga" : "gfx/vgui/h9_sides/%s.tga", name);
 }
 
 public plugin_natives()
@@ -533,6 +602,148 @@ names(id)
 	w_send(id);
 }
 
+/// LOOK: one message a side in play, to a game that reads it.
+looks(id)
+{
+	new info[4];
+	h9_uinfo_get(id, "_h9st", info, charsmax(info));
+	if (!St_ReadsLook(info))
+	{
+		return;
+	}
+	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX);
+	for (new side = 1; side <= sides; side++)
+	{
+		new rgb[3], flags = 0, key[24], text[64], word[3][8];
+		if (side > 2)
+		{
+			st_side_colour(side, rgb);
+			flags = 1;
+		}
+		else
+		{
+			// sides 1 and 2 keep the client's blue and red unless a host set a colour
+			formatex(key, charsmax(key), "st_side%d_color", side);
+			new cv = get_cvar_pointer(key);
+			if (cv)
+			{
+				get_pcvar_string(cv, text, charsmax(text));
+				if (parse(text, word[0], 7, word[1], 7, word[2], 7) == 3)
+				{
+					for (new i = 0; i < 3; i++)
+					{
+						rgb[i] = clamp(str_to_num(word[i]), 0, 255);
+					}
+					flags = 1;
+				}
+			}
+		}
+		w_begin(OP_LOOK);
+		w_byte(side);
+		w_byte(sides);
+		w_byte(flags);
+		w_byte(rgb[0]);
+		w_byte(rgb[1]);
+		w_byte(rgb[2]);
+		look_model(side, text, charsmax(text));
+		w_string(text);
+		for (new k = 0; k < 2; k++)
+		{
+			new name[64], tga[96];
+			name[0] = 0;
+			if (side > 2 && st_faction_get(side, k == 0 ? "emblem" : "picture", name, charsmax(name)))
+			{
+				look_file(k == 0, name, tga, charsmax(tga));
+				if (!St_PlainName(name, k == 0 ? 23 : 31) || !file_exists(tga, true))
+				{
+					name[0] = 0;
+				}
+			}
+			w_string(name);
+		}
+		w_send(id);
+	}
+}
+
+w_string(const s[])
+{
+	new n = strlen(s);
+	w_byte(n);
+	for (new i = 0; i < n; i++)
+	{
+		w_byte(s[i]);
+	}
+}
+
+/// Whether name is a player model that is there.
+bool:has_model(const name[])
+{
+	new path[96];
+	if (!St_PlainName(name, 31))
+	{
+		return false;
+	}
+	formatex(path, charsmax(path), "models/player/%s/%s.mdl", name, name);
+	return file_exists(path, true) != 0;
+}
+
+/// The model of a side's card, as the players get it on this map: its Assault class's (sides 1 and 2: with tsm_model_mode force; blank:
+/// the class tsm_model_fallback_class names; sides 3 and 4: the faction file's line), else the side's soldier model, else "soldier".
+look_model(side, out[], len)
+{
+	out[0] = 0;
+	if (side <= 2)
+	{
+		new mode[16];
+		get_cvar_string("tsm_model_mode", mode, charsmax(mode));
+		if (equali(mode, "force"))
+		{
+			st_class_side_model(1, side, out, len);
+			if (!out[0])
+			{
+				st_class_side_model(max(get_cvar_num("tsm_model_fallback_class"), 1), side, out, len);
+			}
+		}
+	}
+	else
+	{
+		new path[160];
+		if (st_faction_path(side, path, charsmax(path)))
+		{
+			new f = fopen(path, "rt");
+			if (f)
+			{
+				new line[256], key[16], cls[32], list[64];
+				while (!out[0] && !feof(f))
+				{
+					fgets(f, line, charsmax(line));
+					trim(line);
+					list[0] = 0;
+					parse(line, key, charsmax(key), cls, charsmax(cls), list, charsmax(list));
+					if (equali(key, "class") && equali(cls, "Assault"))
+					{
+						new comma = contain(list, ",");
+						if (comma >= 0)
+						{
+							list[comma] = 0;
+						}
+						copy(out, len, list);
+					}
+				}
+				fclose(f);
+			}
+		}
+	}
+	if (!has_model(out))
+	{
+		st_side_soldier_model(side, out, len);
+	}
+	if (!has_model(out))
+	{
+		copy(out, len, "soldier");
+	}
+}
+
 flags_now()
 {
 	new f = FLAG_ON;
@@ -843,6 +1054,7 @@ send_all(id)
 	g_side[id] = side_of(id);
 	hello(id, flags_now(), g_side[id]);
 	names(id);
+	looks(id);
 	send_zones(id);
 	send_nodes(id);
 	send_buildings(id);
