@@ -347,6 +347,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     830 before the building, never on its own vehicles' ways: four after the first attack, two more for each other one, eight at the most, thirty
     on the map. Tank traps and barriers when it has met armour, else sandbags and barriers; scrap walls once Reinforced Barricades is done.
     One man builds each up (frames of barricades had nobody sent to them before).
+    THE ARTILLERY'S FIRE PLAN (st_ai_shells 1; compiled and its rules tested, not tried in a game): while a manned piece of its stands, it keeps a
+    mark of the kind "order" (14.15; it sends no unit) on the best target in range with nobody and nothing of its own within 750: towers before
+    barracks and refineries, before other buildings it knows, or men and vehicles it sees together; those by the target of the attack that
+    gathers first. It stays on one for 14 seconds at least. A piece that reaches the target from where it stands does not move for an attack, never
+    drives at an enemy, and goes home when two or more come near it. st_arty_radar 1 turns the plan off, as it does the attack marks.
     THE FINAL PUSH (st_ai_push 1; compiled and its rules tested, not tried in a game): it begins when hardly anything of the enemy's stands
     (four buildings or fewer, from minute 12), when it is ahead by two zones and as strong (minute 15), level and nearly as strong (25), or not
     much weaker (40), with a barracks and no storm on its own base; both sides may be at it at once. Then everything that can move goes, a guard
@@ -2911,7 +2916,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     bots a side at once. The mark stays 30 seconds; it goes earlier when its target is destroyed or 400 units away, or its own side comes near.
   * A PERSON holds attack2 on a point for a second, or uses st_designate (10.3). His mark stays until its time is over.
   * It is one of the side's eight marks (kind "order", which sends no unit anywhere) and never takes another mark's place; the AI commander's
-    own are slots 0 to 2, the designator's 3 to 7.
+    own are slots 0 to 2, the designator's 3 to 7 (the last first; the AI commander's fire plan, 3.8, takes the first free one from 3 on).
   * THE BOT AT THE GUN: until now it fired as soon as its side had any mark, at wherever it happened to look. Now it is given a mark once a
     second: a designator's before the commander's attack mark, in the piece's range, none with its own side near. With none it does not fire.
     With st_designator 0 it fires as before, as soon as its side has any mark.
@@ -3684,6 +3689,7 @@ countdown.
                                       enemy's is left; 0: only single attacks
   st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
                                       round known nests; 0: as before
+  st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live

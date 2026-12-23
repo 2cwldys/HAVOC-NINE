@@ -640,6 +640,43 @@ stock StAp_PushWorth(bool:barracks, bool:chained, dist)
 	return s;
 }
 
+/* ---- the artillery's fire plan (3.8, st_ai_shells) ---------------------------------------------------------------------------------------- */
+
+#define ST_SH_BUILDING  1
+#define ST_SH_TOWER     2     // an MG Tower, an Anti-Air Tower: what holds an attack up
+#define ST_SH_BARRACKS  3     // a barracks, a refinery
+#define ST_SH_GROUP     4     // men together, or a vehicle
+
+/// What a place is worth to the side's artillery, -1 nothing. ours: anybody or anything of its own there; ahead: by the target of the attack that
+/// gathers or goes in; foes: the enemies seen there (a vehicle counts several); laid: it is being shelled already.
+stock StAp_ShellWorth(kind, bool:reached, bool:ours, bool:ahead, foes, bool:laid)
+{
+	if (!reached || ours || (kind == ST_SH_GROUP && foes < 3))
+	{
+		return -1;
+	}
+	new s = 200;
+	if (kind == ST_SH_TOWER)
+	{
+		s = 320;
+	}
+	if (kind == ST_SH_BARRACKS)
+	{
+		s = 260;
+	}
+	if (kind == ST_SH_GROUP)
+	{
+		s = 150;
+	}
+	return s + StAp_Min(foes, 8) * 30 + (ahead ? 150 : 0) + (laid ? 60 : 0);
+}
+
+/// Whether an artillery piece stays where it stands: the target is in its range with some to spare, and no enemy is on it.
+stock bool:StAp_ArtyStays(dist, least, most, foes)
+{
+	return foes < 2 && dist >= least + 300 && dist <= most - 500;
+}
+
 /* ---- walls where the attacks came from (3.8, st_ai_walls) ----------------------------------------------------------------------------- */
 
 /// How many pieces a place that was attacked so often gets.

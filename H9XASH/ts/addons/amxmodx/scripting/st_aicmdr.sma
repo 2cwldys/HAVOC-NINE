@@ -170,6 +170,9 @@ new g_mfirst[ST_SIDES + 1][3], g_mpeak[ST_SIDES + 1], Float:g_msum[ST_SIDES + 1]
 // THE PLAN (st_aiplan.inc): the phase, what it is told of the supplies, the places it lost, why a place was chosen
 new g_phase[ST_SIDES + 1], g_ztheirs[ST_SIDES + 1], g_sup[ST_SIDES + 1], g_bare[ST_SIDES + 1], Float:g_bareat[ST_SIDES + 1][3], g_store[ST_SIDES + 1], bool:g_supon[ST_SIDES + 1], bool:g_held[ST_SIDES + 1];
 new Float:g_ambush[ST_SIDES + 1][3], g_lostto[ST_SIDES + 1], g_viafor[ST_SIDES + 1][8];   // where the last supply truck was lost, the place it went to, the trucks sent round it
+// THE ARTILLERY'S FIRE PLAN (st_ai_shells): its own mark among the side's (slot + 1, 0 none), where, since when, on what (a building's number, 0 men)
+#define SA_SHSLOT 3                // the first slot it looks at; 0 to 2 are g_mkind's, the designators fill theirs from the last down
+new g_shslot[ST_SIDES + 1], Float:g_shat[ST_SIDES + 1][3], Float:g_shsince[ST_SIDES + 1], g_shon[ST_SIDES + 1], g_shells[ST_SIDES + 1];
 // WALLS (st_ai_walls): where its buildings were attacked, the way they came from (degrees), how often, the last time, the pieces put there, the refused tries
 #define SA_HITS 10
 new Float:g_hitat[ST_SIDES + 1][SA_HITS][3], Float:g_hityaw[ST_SIDES + 1][SA_HITS], g_hits[ST_SIDES + 1][SA_HITS], Float:g_hitt[ST_SIDES + 1][SA_HITS], g_hitput[ST_SIDES + 1][SA_HITS], g_hitno[ST_SIDES + 1][SA_HITS];
@@ -302,7 +305,7 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[3]; 
 new g_joined[3];                               // men and vehicles who joined an attack under way
 new g_count[3][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_old, g_cv_push, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[3], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -351,6 +354,7 @@ public plugin_init()
 	g_cv_every    = register_cvar("st_ai_notice_every", "25");   // seconds between two lines of its plan to a side
 	g_cv_log      = register_cvar("st_ai_log",          "0");    // 1: its decisions to logs\st_ai
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
+	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
 	g_cv_muster   = register_cvar("st_ai_muster",       "0");    // 1: an attack from far away gathers at the barracks first, then at the rally point
@@ -1202,6 +1206,7 @@ job(side, what, Float:now)
 		{
 			truck_job(side, now);
 			lance_job(side, now);
+			shell_job(side, now);
 		}
 	}
 }
@@ -1240,6 +1245,7 @@ side_begin(side)
 	g_mfirst[side][0] = g_mfirst[side][1] = g_mfirst[side][2] = 0;
 	g_nguard[side] = g_early[side] = g_pack[side] = g_closed[side] = 0;
 	g_wallnext[side] = now + 60.0;
+	g_shslot[side] = g_shells[side] = 0;
 	g_wallsput[side] = 0;
 	for (new k = 0; k < SA_HITS; k++)
 	{
@@ -1335,6 +1341,7 @@ side_end(side, bool:playing)
 			st_mark_clear(side, i);
 		}
 	}
+	shell_mark(side, false, g_shat[side], 0);
 	new Float:none[3], flew = 0;
 	for (new i = 0; i < g_un[side]; i++)
 	{
@@ -2065,7 +2072,7 @@ measure_log(side)
 	ailog(side, "MEASURE (%s plan): first research %d s, Logistics %d s, first Supply Depot %d s; credits %.0f on average, %d at the most; units with a job %.0f%%; zones %.1f on average; attacks won %d, failed %d; a barracks empty %.1f min",
 		oldplan(side) ? "old" : "new", g_mfirst[side][0], g_mfirst[side][1], g_mfirst[side][2], g_msum[side][1] / t, g_mpeak[side], g_msum[side][3] * 100.0 / u, g_msum[side][4] / t,
 		g_count[side][5], g_count[side][6], g_msum[side][5] / 60.0);
-	ailog(side, "MARCH: men who waited for others on the way %d, who turned on mutants %d; walls put where it was attacked %d", g_mheld[side], g_mfought[side], g_wallsput[side]);
+	ailog(side, "MARCH: men who waited for others on the way %d, who turned on mutants %d; walls put where it was attacked %d; targets marked for its artillery %d", g_mheld[side], g_mfought[side], g_wallsput[side], g_shells[side]);
 }
 
 /// A building it lost: remembered with its place, so that the same thing is not put there a third time.
@@ -7312,16 +7319,30 @@ bool:drive_one(side, e, i, Float:now, const Float:home[3])
 	new f = SA_F_OP + side - 1;
 	if (g_rop[e] != g_oser[side] || g_op[side] == ST_AIO_NONE)
 	{
+		pev(veh, pev_origin, at);
+		if (type == ST_VEH_ARTY && !oldplan(side))
+		{
+			if (foes_near(side, at, 1800.0) >= 2 && flat(at, home) > 2500.0)
+			{
+				return send(e, ST_ORDER_MOVE, home, 0, SA_F_BASE + side - 1, 900.0);   // it is no gun for a fight close by
+			}
+			return vehicle_pilot(veh) != ST_PILOT_DRIVE && veh_parks(side, e, h, at, home, now);   // else it stands and shells what is marked
+		}
 		if (g_tfoes[side] >= 3)
 		{
 			at = g_tat[side];
 			return send(e, ST_ORDER_ATTACKMOVE, at, 0, f, 500.0);
 		}
-		pev(veh, pev_origin, at);
 		return !oldplan(side) && vehicle_pilot(veh) != ST_PILOT_DRIVE && veh_parks(side, e, h, at, home, now);
 	}
 	if (type == ST_VEH_ARTY)
 	{
+		pev(veh, pev_origin, at);
+		if (!oldplan(side) && vehicle_pilot(veh) != ST_PILOT_DRIVE
+			&& StAp_ArtyStays(floatround(flat(at, g_oat[side])), get_cvar_num("st_arty_min"), get_cvar_num("st_arty_max"), foes_near(side, at, 1800.0)))
+		{
+			return veh_parks(side, e, h, at, home, now);   // it reaches it from here (only off the factory's pad): each move costs it the time to pack up and to deploy again
+		}
 		// within its range, well behind: about 6000 from the target on the way there
 		at = g_orally[side];
 		new n = g_fready[f] ? node_near(home) : 0;
@@ -7418,6 +7439,155 @@ repair_place(side, Float:out[3], const Float:home[3], veh = 0)
 }
 
 /* ---- the command truck, the Lance ------------------------------------------------------------------------------------------------------ */
+
+/// The artillery's own mark, put down (on) or taken away. A designator's or a person's mark is never touched.
+bool:shell_mark(side, bool:on, const Float:at[3], what)
+{
+	new Float:o[3], slot = g_shslot[side] - 1;
+	if (slot >= 0 && (st_mark_info(side, slot, o) != ST_MARK_ORDER || flat(o, g_shat[side]) > 2.0))
+	{
+		slot = -1;   // its time is over, or somebody took it away
+	}
+	g_shslot[side] = 0;
+	if (!on)
+	{
+		if (slot >= 0)
+		{
+			st_mark_clear(side, slot);
+		}
+		return false;
+	}
+	for (new s = SA_SHSLOT; s < ST_MARK_SLOTS && slot < 0; s++)
+	{
+		if (!st_mark_info(side, s, o))
+		{
+			slot = s;
+		}
+	}
+	if (slot < 0 || st_mark_set(side, ST_MARK_ORDER, at, slot, 0) != slot)
+	{
+		return false;
+	}
+	g_shslot[side] = slot + 1;
+	g_shat[side] = at;
+	g_shon[side] = what;
+	g_shsince[side] = get_gametime();
+	return true;
+}
+
+/// Whether a shell at a place would reach somebody or something of the side's own.
+bool:shell_ours(side, const Float:at[3])
+{
+	if (units_near(side, at, 750.0) > 0)
+	{
+		return true;
+	}
+	for (new b = 1; b <= ST_MAX_BUILDINGS; b++)
+	{
+		if (g_bown[b] == side && flat(g_bopos[b], at) < 750.0)
+		{
+			return true;
+		}
+	}
+	for (new h = 1; h <= min(st_vehicle_max(), ST_VEH_MAX); h++)
+	{
+		new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax, Float:o[3];
+		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax) && alive && vs == side && pev_valid(ent))
+		{
+			pev(ent, pev_origin, o);
+			if (flat(o, at) < 750.0)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/// What the side's artillery shells: an enemy building it knows, or men and vehicles it sees together, that a manned piece which stands reaches and
+/// nobody of its own is near. The mark is a player's kind: it sends no unit anywhere.
+shell_job(side, Float:now)
+{
+	new Float:guns[6][3], n = 0, Float:least = floatmax(get_cvar_float("st_arty_min"), 0.0), Float:most = get_cvar_float("st_arty_max");
+	for (new h = 1; h <= min(st_vehicle_max(), ST_VEH_MAX) && n < 6; h++)
+	{
+		new ent, type, vs, bool:alive, crew, Float:hp, Float:hpmax;
+		if (st_vehicle_info(h, ent, type, vs, alive, crew, hp, hpmax) && alive && vs == side && type == ST_VEH_ARTY && (crew & 3) && pev_valid(ent) && vehicle_pilot(ent) != ST_PILOT_DRIVE)
+		{
+			pev(ent, pev_origin, guns[n++]);
+		}
+	}
+	// st_arty_radar 1: a commander's mark is no target for the artillery, so this one is not either
+	if (!n || oldplan(side) || get_pcvar_num(g_cv_shells) < 1 || get_cvar_num("st_arty_radar") > 0)
+	{
+		if (g_shslot[side])
+		{
+			shell_mark(side, false, g_shat[side], 0);
+		}
+		return;
+	}
+	new best = -1, bs = 0, Float:bat[3], whom[32], blds = min(st_building_max(), ST_MAX_BUILDINGS);
+	for (new i = 1; i <= blds + g_fn[side]; i++)
+	{
+		new Float:at[3], what = ST_SH_GROUP, foes, bool:reached = false, id = 0, kind = 0;
+		if (i <= blds)
+		{
+			new bs2, ent, bool:alive, bool:ready;
+			if (!st_building_info(i, bs2, ent, kind, alive, ready) || !alive || !St_IsFoe(side, bs2) || !pev_valid(ent) || !st_side_knows_building(side, i))
+			{
+				continue;
+			}
+			pev(ent, pev_origin, at);
+			what = (kind == ST_BLD_MG_TOWER || kind == ST_BLD_ROCKET_TOWER || kind == ST_BLD_SENTRY) ? ST_SH_TOWER : ((kind == ST_BLD_BARRACKS || kind == ST_BLD_REFINERY) ? ST_SH_BARRACKS : ST_SH_BUILDING);
+			id = i;
+		}
+		else
+		{
+			at = g_fpos[side][i - blds - 1];
+		}
+		for (new k = 0; k < n && !reached; k++)
+		{
+			new Float:d = flat(at, guns[k]);
+			reached = d >= least + 100.0 && d <= most - 200.0;
+		}
+		if (!reached)
+		{
+			continue;
+		}
+		foes = foes_near(side, at, 400.0);
+		new bool:laid = g_shslot[side] > 0 && (id ? g_shon[side] == id : (!g_shon[side] && flat(at, g_shat[side]) < 400.0));
+		new s = StAp_ShellWorth(what, reached, false, g_op[side] != ST_AIO_NONE && flat(at, g_oat[side]) < 2500.0, foes, laid);
+		if (s > bs && !shell_ours(side, at))   // the dear look last
+		{
+			best = id;
+			bs = s;
+			bat = at;
+			copy(whom, charsmax(whom), id ? g_bname[clamp(kind, 0, sizeof g_bname - 1)] : "men or vehicles");
+		}
+	}
+	if (best < 0)
+	{
+		if (g_shslot[side])
+		{
+			shell_mark(side, false, g_shat[side], 0);
+		}
+		return;
+	}
+	new Float:o[3], bool:stands = g_shslot[side] > 0 && st_mark_info(side, g_shslot[side] - 1, o) == ST_MARK_ORDER && flat(o, g_shat[side]) < 2.0;
+	if (stands && best == g_shon[side] && flat(bat, g_shat[side]) < 300.0)
+	{
+		return;   // it is on it
+	}
+	if (stands && now - g_shsince[side] < 14.0 && now >= g_shsince[side] && !shell_ours(side, g_shat[side]))
+	{
+		return;   // two shells before it lays anew
+	}
+	if (shell_mark(side, true, bat, best))
+	{
+		g_shells[side]++;
+		ailog(side, "the artillery shells: %s at %.0f %.0f (%d points, %d pieces)", whom, bat[0], bat[1], bs, n);
+	}
+}
 
 truck_job(side, Float:now)
 {

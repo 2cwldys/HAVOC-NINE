@@ -212,6 +212,15 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("the artillery's fire plan: towers first, by the attack's target before others, never where its own are", () => {
+  const S = R.StAp_ShellWorth, [B, T, K, G] = [1, 2, 3, 4];
+  assert.ok(S(T, true, false, false, 0, false) > S(K, true, false, false, 0, false)); assert.ok(S(K, true, false, false, 0, false) > S(B, true, false, false, 0, false));
+  assert.ok(S(B, true, false, true, 0, false) > S(T, true, false, false, 0, false), "by the attack's target");
+  assert.ok(S(K, true, false, false, 0, true) > S(T, true, false, false, 0, false) - 1, "it does not lay anew for little");
+  assert.equal(S(T, true, true, true, 5, true), -1); assert.equal(S(T, false, false, true, 5, true), -1); assert.equal(S(G, true, false, true, 2, false), -1); assert.ok(S(G, true, false, false, 3, false) > 0);
+  assert.deepEqual([[2299, 0], [2300, 0], [9500, 1], [9501, 0], [5000, 2]].map(([d, n]) => !!R.StAp_ArtyStays(d, 2000, 10000, n)), [false, true, true, false, false]);
+});
+
 test("walls where attacks came: after them, with credits to spare, more after more attacks", () => {
   assert.deepEqual([0, 1, 2, 3, 9].map((n) => R.StAp_WallsWanted(n)), [0, 4, 6, 8, 8]);
   const N = (...a) => !!R.StAp_WallNow(...a);
