@@ -2906,7 +2906,7 @@ purse(side, score)
 choose_want(side, Float:now)
 {
 	new frames, best = 0, bs = 0, after = 0, as = 0, bool:logistics = g_supon[side] && st_research_done(side, ST_RES_LOGISTICS);
-	new pool = st_pool_get(side);
+	new pool = st_pool_get(side), plants = many() ? StAp_PlanRefineries(g_ref[side], g_nnow[side], pool, st_play_seconds() / 60) : g_ref[side];
 	lanes(side);
 	leap(side, now);
 	for (new w = 1; w <= ST_AIW_KINDS; w++)
@@ -2940,7 +2940,7 @@ choose_want(side, Float:now)
 		}
 		else
 		{
-			s = StAp_Build(w, have, cap, g_phase[side], g_bar[side], g_ref[side], g_fac[side], g_nnow[side], g_danger[side], g_vn[side], pool, logistics, g_store[side], g_bare[side], g_held[side]);
+			s = StAp_Build(w, have, cap, g_phase[side], g_bar[side], plants, g_fac[side], g_nnow[side], g_danger[side], g_vn[side], pool, logistics, g_store[side], g_bare[side], g_held[side]);
 		}
 		if (s > bs)
 		{

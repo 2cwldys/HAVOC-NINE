@@ -1211,6 +1211,13 @@ stock bool:StAp_FoeTurns(old, best, oldscore, bestscore, bool:lives, bool:busy, 
 	return held >= ST_AF_HOLD && bestscore >= oldscore + ST_AF_GAIN;
 }
 
+/// The refineries its plan counts with. The factory waits for the second one; with three or four sides a side may never win the ground for it: with
+/// credits lying idle, no free node and some minutes gone it builds on as if it stood.
+stock StAp_PlanRefineries(refineries, nodes, credits, minutes)
+{
+	return (refineries == 1 && nodes < 1 && credits >= 2500 && minutes >= 3) ? 2 : refineries;
+}
+
 /// What a zone is worth by whose it is: the enemy's it makes war on, another enemy's, one of a side that is out (as a free one).
 stock StAp_ZoneOf(bool:foe, bool:lives)
 {

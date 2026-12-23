@@ -354,7 +354,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     (his first), and for another enemy's building only within 3000 units of its own ground. It fights and shells every enemy it sees, sets towers,
     barriers and guns on the ways of all of them, and posts look where the nearest one comes from. Ahead or behind is counted against the strongest
     enemy, not all together. Sides think in turn, never two in one frame; each about as often as with two sides, so four cost the server twice what two
-    do over a minute, not in a frame. st_ai_foes 0: the nearest enemy until he is out, defences toward him only. amx_st_ai says whom it is after.
+    do over a minute, not in a frame. A side with one refinery, no free ore node in reach and 2500 credits lying idle after 3 minutes builds its factory
+    without waiting for the second refinery. st_ai_foes 0: the nearest enemy until he is out, defences toward him only. amx_st_ai says whom it is after.
     ANTI-TANK GUNS (st_ai_atgun 1, with st_atgun 1 and the gun's model in the game, 8.27; compiled and the rules tested, not tried in a game). Once it has
     met enemy vehicles on the ground (seen in the last 8 minutes in eight places, or one tank or carrier) it builds one, up to st_atgun_max as more
     come. Tanks seen and no gun yet: before the factory, after the second refinery. They stand beside the ways to its buildings and its foremost zone,
