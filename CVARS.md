@@ -1071,7 +1071,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_sentry_bots` | `0` | 1: an Engineer bot is given sentry kits too; none can place live one yet, so 0 |
+| `st_sentry_bots` | `1` | 1: a bot Engineer is given sentry kits too, places them and live packs them up again (14.14); 0: not |
+| `st_sentry_bots_max` | `4` | sentries of a side its bots may have standing at once, of live st_eng_turret_max |
 | `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
 | `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
 | `st_sentry_damage` | `16` | damage a round live |

@@ -21,7 +21,8 @@
 #define ST_DUTY_SENTRY      6   // a Combat Engineer stands a sentry at a place of his side, towards where the enemy comes from
 #define ST_DUTY_REARM       7   // any bot whose guns are empty goes to an Armory of his side for rounds
 #define ST_DUTY_SATCHEL     8   // a Combat Engineer carries his satchel to an enemy vehicle or building, places it and runs from the blast
-#define ST_DUTY_KINDS       8
+#define ST_DUTY_PACK        9   // a Combat Engineer packs up a sentry of his that nobody comes near any more
+#define ST_DUTY_KINDS       9
 
 #define ST_DUTY_SECS        25    // the longest a duty holds a bot
 #define ST_DUTY_WAIT_SECS   8     // the longest somebody waits for his Medic
@@ -70,6 +71,21 @@
 #define ST_LAY_WATCH        1500  // enemies seen this near to a place are what its sentry looks for
 #define ST_LAY_SENTRY_GAP   700   // another sentry this near: the place has one
 #define ST_LAY_SEEN_LEAST   3     // so many sightings near a place are worth a sentry
+#define ST_LAY_SECS_MOST    95    // the longest for a sentry far out
+#define ST_LAY_FAR_ZONE     4000  // from the Engineer, when he has no order: a zone's sentry, a bridge's
+#define ST_LAY_FAR_BRIDGE   7500
+#define ST_LAY_BRIDGE_OURS  9000  // a bridge this near to a zone or base of the side, and nearer to it than to any of an enemy's, is the side's to guard
+
+// what a sentry is for (St_SentryWorth)
+#define ST_LK_BASE          0
+#define ST_LK_ZONE          1
+#define ST_LK_BRIDGE        2
+
+// packing one up
+#define ST_PACK_AFTER       120   // seconds it stands at least
+#define ST_PACK_QUIET       240   // nobody was seen near it for so long
+#define ST_PACK_LEFT        30    // its health in percent: below 25 it cannot be packed up, so it is mended first
+#define ST_PACK_BETTER      1000  // St_SentryWorth of another place: from here on the enemy was seen there
 
 // for rounds to an Armory (st_duty_rearm)
 #define ST_RG_FULL          0     // St_GunLow: this gun has rounds enough
@@ -330,15 +346,71 @@ stock St_MineWorth(age, seen, dist, ours, gap, bool:base, foes)
 	return times * 1500 + ST_LAY_FAR - dist;
 }
 
-/// How much a place of the side is worth a sentry, -1 nothing. seen: enemies seen near it lately; dist: from the Engineer; guns: sentries there.
-stock St_SentryWorth(seen, dist, guns, foes)
+/// How much a place of the side is worth a sentry, -1 nothing. kind: ST_LK_*; seen: enemies seen near it lately; dist: from the Engineer; guns:
+/// sentries there; idle: he has no order, so he may go farther; based: the base has a sentry. Where the enemy was seen comes first; then a held
+/// zone, a bridge, and one for the base before anybody has come.
+stock St_SentryWorth(kind, seen, dist, guns, foes, bool:idle, bool:based)
 {
-	if (seen < ST_LAY_SEEN_LEAST || dist > ST_LAY_FAR || guns > 0 || foes > 0)
+	new far = ST_LAY_FAR;
+	if (idle && kind == ST_LK_ZONE)
+	{
+		far = ST_LAY_FAR_ZONE;
+	}
+	if (idle && kind == ST_LK_BRIDGE)
+	{
+		far = ST_LAY_FAR_BRIDGE;
+	}
+	if (dist > far || guns > 0 || foes > 0)
 	{
 		return -1;
 	}
-	new times = seen > 20 ? 20 : seen;
-	return times * 200 + ST_LAY_FAR - dist;
+	if (seen >= ST_LAY_SEEN_LEAST)
+	{
+		new times = seen > 20 ? 20 : seen, worth = 1000 + times * 200 - (dist) / 4;
+		return worth < 1000 ? 1000 : worth;
+	}
+	if (kind == ST_LK_ZONE)
+	{
+		return 600 - (dist) / 20;
+	}
+	if (kind == ST_LK_BRIDGE)
+	{
+		return 500 - (dist) / 20;
+	}
+	return based ? -1 : 300 - (dist) / 20;
+}
+
+/// The longest a way to a sentry's place may take, in seconds.
+stock St_LaySecs(dist)
+{
+	new secs = 20 + (dist) / 120;
+	if (secs < ST_LAY_SECS)
+	{
+		return ST_LAY_SECS;
+	}
+	return secs > ST_LAY_SECS_MOST ? ST_LAY_SECS_MOST : secs;
+}
+
+/// Whether an Engineer packs up a sentry of his. secs: it stands; seen: enemies seen near it in the last ST_PACK_QUIET seconds; foes: there now; left:
+/// its health in percent; lost: the zone it guards is an enemy's; need: he has no kit for another, or his side's bots have all they may; better: what
+/// the best other place is worth (St_SentryWorth).
+stock bool:St_SentryPacks(secs, seen, foes, left, bool:lost, bool:need, better)
+{
+	if (foes > 0 || left < ST_PACK_LEFT || secs < ST_PACK_AFTER)
+	{
+		return false;
+	}
+	if (lost)
+	{
+		return true;
+	}
+	return seen <= 0 && need && better >= ST_PACK_BETTER;
+}
+
+/// Whether a gap between two walls is a doorway or a passage: so narrow that a sentry in it stands in everybody's way.
+stock bool:St_LayTight(one, two)
+{
+	return one < 130 && two < 130 && one + two < 210;
 }
 
 /// How one gun stands: rounds in it and to spare, and the most it had since he was armed.

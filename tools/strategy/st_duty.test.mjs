@@ -201,11 +201,48 @@ test("a mine goes where vehicles drove, once they are through, not into a base, 
 });
 
 test("a sentry goes to a place the enemy is often seen near and that has none", () => {
-  assert.equal(D.St_SentryWorth(D.ST_LAY_SEEN_LEAST - 1, 500, 0, 0), -1);
-  assert.equal(D.St_SentryWorth(9, 500, 1, 0), -1);
-  assert.equal(D.St_SentryWorth(9, 500, 0, 1), -1);
-  assert.equal(D.St_SentryWorth(9, D.ST_LAY_FAR + 1, 0, 0), -1);
-  assert.ok(D.St_SentryWorth(12, 500, 0, 0) > D.St_SentryWorth(3, 500, 0, 0));
+  const w = (o = {}) => { const a = { kind: D.ST_LK_BASE, seen: 9, dist: 500, guns: 0, foes: 0, idle: true, based: true, ...o };
+    return D.St_SentryWorth(a.kind, a.seen, a.dist, a.guns, a.foes, a.idle, a.based); };
+  assert.equal(w({ seen: D.ST_LAY_SEEN_LEAST - 1 }), -1);
+  assert.equal(w({ guns: 1 }), -1);
+  assert.equal(w({ foes: 1 }), -1);
+  assert.equal(w({ dist: D.ST_LAY_FAR + 1 }), -1);
+  assert.ok(w({ seen: 12 }) > w({ seen: 3 }));
+  // before anybody has come: a held zone, then a bridge, then one for the base
+  const zone = w({ kind: D.ST_LK_ZONE, seen: 0 }), bridge = w({ kind: D.ST_LK_BRIDGE, seen: 0 }), base = w({ seen: 0, based: false });
+  assert.ok(zone > bridge && bridge > base && base > 0);
+  // the enemy seen anywhere beats all of those, however far
+  assert.ok(w({ kind: D.ST_LK_BRIDGE, seen: 3, dist: D.ST_LAY_FAR_BRIDGE }) >= D.ST_PACK_BETTER && D.ST_PACK_BETTER > zone);
+  // nothing in reach is worth less than nothing; with an order he goes no farther than for a building
+  assert.ok(w({ kind: D.ST_LK_ZONE, seen: 0, dist: D.ST_LAY_FAR_ZONE }) > 0 && w({ kind: D.ST_LK_BRIDGE, seen: 0, dist: D.ST_LAY_FAR_BRIDGE }) > 0);
+  assert.equal(w({ kind: D.ST_LK_ZONE, dist: D.ST_LAY_FAR + 1, idle: false }), -1);
+  assert.equal(w({ kind: D.ST_LK_BRIDGE, dist: D.ST_LAY_FAR + 1, idle: false }), -1);
+});
+
+test("a sentry's way has time enough, and an end", () => {
+  assert.equal(D.St_LaySecs(0), D.ST_LAY_SECS);
+  assert.equal(D.St_LaySecs(99999), D.ST_LAY_SECS_MOST);
+  assert.ok(D.St_LaySecs(D.ST_LAY_FAR_BRIDGE) * 100 > D.ST_LAY_FAR_BRIDGE);
+});
+
+test("a sentry is packed up when its zone is lost or the enemy comes elsewhere, never under fire or when it is too damaged", () => {
+  const p = (o = {}) => { const a = { secs: 300, seen: 0, foes: 0, left: 100, lost: false, need: true, better: D.ST_PACK_BETTER, ...o };
+    return D.St_SentryPacks(a.secs, a.seen, a.foes, a.left, a.lost, a.need, a.better); };
+  assert.ok(p());
+  assert.ok(p({ lost: true, need: false, better: -1, seen: 4 }));
+  assert.ok(!p({ seen: 1 }));
+  assert.ok(!p({ need: false }));
+  assert.ok(!p({ better: 600 }));
+  for (const lost of [false, true]) {
+    assert.ok(!p({ lost, foes: 1 }));
+    assert.ok(!p({ lost, left: D.ST_PACK_LEFT - 1 }));
+    assert.ok(!p({ lost, secs: D.ST_PACK_AFTER - 1 }));
+  }
+});
+
+test("a doorway is no place for a sentry, a corner or a wide passage is", () => {
+  assert.ok(D.St_LayTight(48, 48) && D.St_LayTight(20, 120));
+  assert.ok(!D.St_LayTight(20, 140) && !D.St_LayTight(110, 110) && !D.St_LayTight(140, 140));
 });
 
 test("the plugin reads the tracks' bits the game library publishes", () => {

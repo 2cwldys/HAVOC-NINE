@@ -49,6 +49,8 @@
 #define SA_TASK     77310
 #define SA_NODES    16000          // points of the drive net
 #define SA_LINKS    130000         // its links, each way one
+#define SA_BRIDGES  8
+#define SA_SOLID    -2        // the engine's CONTENTS_SOLID
 #define SA_LINES    500            // lines of its file read a tick
 #define SA_SPREAD   900            // points a way field grows by a tick
 #define SA_LATE     2048           // points put off while a field grows (at the nests)
@@ -264,6 +266,7 @@ new Float:g_gather[ST_SIDES + 1];
 new g_2ent[ST_SIDES + 1], g_2cars[ST_SIDES + 1], bool:g_v2[ST_VEH_MAX + 1];   // the second front: the building it goes for (its number then stands in g_2zone, above the zones), its vehicles
 new g_2zone[ST_SIDES + 1], g_2size[ST_SIDES + 1], Float:g_2since[ST_SIDES + 1], Float:g_2next[ST_SIDES + 1], Float:g_2at[ST_SIDES + 1][3];
 new g_wayi[SA_NODES], g_wayn[SA_WAYS], Float:g_wayc[SA_WAYS], bool:g_wayb[SA_WAYS];   // drive_ways: the points looked at
+new g_brn, Float:g_brat[SA_BRIDGES][3], Float:g_bryaw[SA_BRIDGES], g_brlooks[SA_BRIDGES];   // the map's bridges, found on its drive net: middle, direction
 new g_ln[ST_SIDES + 1], g_lane[ST_SIDES + 1][SA_LANES][4];   // the ways out of its base: from the truck and each factory's pad
 new g_2bars[ST_SIDES + 1], g_2name[ST_SIDES + 1][40];
 // what it spent since it took the chair, by kind, and how much of it while over 5000 credits lay there (st_ai_log)
@@ -326,6 +329,8 @@ public plugin_natives()
 	register_library("st_aicmdr");
 	register_native("st_ai_log", "nat_log");
 	register_native("st_ai_state", "nat_state");
+	register_native("st_ai_bridge", "nat_bridge");
+	register_native("st_ai_on_way", "nat_on_way");
 }
 
 /// A missing plugin's native answers 0: that part of the plan is left out.
@@ -550,8 +555,78 @@ net_read()
 			}
 			link_add(p, q);
 			link_add(q, p);
+			bridge_look(p, q);
 		}
 	}
+}
+
+/// A bridge of the map: a way of the net with a floor under it and, below that floor, the open. Three looks between a link's two points.
+bridge_look(p, q)
+{
+	for (new i = 1; i <= 3; i++)
+	{
+		new Float:at[3], Float:t = float(i) * 0.25;
+		at[0] = g_nx[p] + (g_nx[q] - g_nx[p]) * t;
+		at[1] = g_ny[p] + (g_ny[q] - g_ny[p]) * t;
+		at[2] = g_nz[p] + (g_nz[q] - g_nz[p]) * t;
+		if (!open_below(at))
+		{
+			continue;
+		}
+		new b = 0;
+		while (b < g_brn && (floatabs(g_brat[b][0] - at[0]) > 900.0 || floatabs(g_brat[b][1] - at[1]) > 900.0))
+		{
+			b++;
+		}
+		if (b >= SA_BRIDGES)
+		{
+			return;
+		}
+		if (b == g_brn)
+		{
+			g_brn++;
+			g_brlooks[b] = 0;
+			g_brat[b] = at;
+			g_bryaw[b] = floatatan2(g_ny[q] - g_ny[p], g_nx[q] - g_nx[p], degrees);
+		}
+		new Float:n = float(g_brlooks[b]++);
+		for (new k = 0; k < 3; k++)
+		{
+			g_brat[b][k] = (g_brat[b][k] * n + at[k]) / (n + 1.0);   // the middle of all that was found of it
+		}
+	}
+}
+
+/// Whether the floor under a standing man's place is a deck: something to stand on, and under it 120 units of open at least.
+bool:open_below(const Float:at[3])
+{
+	new Float:p[3];
+	p[0] = at[0];
+	p[1] = at[1];
+	p[2] = at[2] - 40.0;
+	if (engfunc(EngFunc_PointContents, p) != SA_SOLID)
+	{
+		p[2] = at[2] - 52.0;
+		if (engfunc(EngFunc_PointContents, p) != SA_SOLID)
+		{
+			return false;
+		}
+	}
+	for (new i = 0; i < 4; i++)
+	{
+		p[2] = at[2] - 72.0 - float(i) * 32.0;
+		if (engfunc(EngFunc_PointContents, p) != SA_SOLID)
+		{
+			new Float:end[3], Float:down;
+			end[0] = p[0];
+			end[1] = p[1];
+			end[2] = p[2] - 1000.0;
+			engfunc(EngFunc_TraceLine, p, end, IGNORE_MONSTERS, 0, 0);
+			get_tr2(0, TR_flFraction, down);
+			return down * 1000.0 >= 120.0;
+		}
+	}
+	return false;
 }
 
 link_add(p, q)
@@ -8199,4 +8274,36 @@ public nat_state(plugin, params)
 		return g_count[side][what];
 	}
 	return what == 8 ? g_op[side] : (what == 9 ? g_danger[side] : 0);
+}
+
+/// st_ai_bridge(n, at, yaw): the map's n-th bridge, its middle and the way over it. 0: no such bridge.
+public nat_bridge(plugin, params)
+{
+	new b = get_param(1) - 1;
+	if (b < 0 || b >= g_brn || !g_net)
+	{
+		return 0;
+	}
+	set_array_f(2, g_brat[b], 3);
+	set_float_byref(3, g_bryaw[b]);
+	return 1;
+}
+
+/// st_ai_on_way(side, at, room): 1 when a point lies on one of the ways the side's vehicles take out of its base.
+public nat_on_way(plugin, params)
+{
+	new side = get_param(1), room = get_param(3), Float:at[3];
+	if (!St_IsSide(side))
+	{
+		return 0;
+	}
+	get_array_f(2, at, 3);
+	for (new i = 0; i < g_ln[side]; i++)
+	{
+		if (!StAi_WayOpen(g_lane[side][i][0], g_lane[side][i][1], g_lane[side][i][2], g_lane[side][i][3], floatround(at[0]), floatround(at[1]), 24, room))
+		{
+			return 1;
+		}
+	}
+	return 0;
 }

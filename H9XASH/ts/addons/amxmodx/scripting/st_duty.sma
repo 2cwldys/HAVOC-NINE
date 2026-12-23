@@ -13,7 +13,10 @@
  *   What he sees his side sees (st_radar): no news is made up here.
  *   A COMBAT ENGINEER with nothing to repair lays mines and stands sentries (st_duty_lay) where the enemy comes: a mine on a spot where the side saw
  *   an enemy vehicle drive (never in a base, not beside another mine), a sentry at a building or zone of his side towards where most enemies near it were
- *   seen. By a person's own commands: st_mine; turret and st_build's ghost, so research, price, kits and caps hold as for anybody.
+ *   seen. By a person's own commands: st_mine; turret and st_build's ghost, so research, price, kits and caps hold as for anybody. A sentry stands by the
+ *   base, a held zone or a bridge that is the side's (st_ai_bridge), never on a road or one of its vehicle ways, on a deck, in a doorway or before a
+ *   building's door; st_sentry_bots_max a side. One of his that nobody was seen near for ST_PACK_QUIET seconds, or whose zone is lost, he packs up, for
+ *   where the enemy comes now.
  *
  *   A COMBAT ENGINEER with a satchel (st_duty_satchel, 1; only while st_antiveh's st_satchel is 1) carries it to an enemy vehicle that stands or an enemy
  *   building his side sees or knows, never within reach of a tower it knows of; st_antiveh sticks it on, not with his own people in the blast. Then he runs,
@@ -69,6 +72,10 @@
 #define DU_EVENT     "events/h9_stwork.sc"
 #define DU_STROKE    1           // iparam2: a stroke of the torch, drawn by the clients
 #define DU_GUNS      45          // TS's weapons 1 to 44
+#define DU_BRIDGES   8
+#define DU_WORTHS    (ST_MAX_BUILDINGS + DU_PLACES + DU_BRIDGES)   // buildings, zones and bridges a sentry can guard
+#define DU_GUNSAT    32          // sentries of a side looked at at once
+#define DU_SOLID     -2          // the engine's CONTENTS_SOLID
 #define DU_NODRAW    128         // EF_NODRAW: a soldier who rides
 #define DU_TRACKS    (64 | 128)  // pev vuser2.y of a vehicle: its left, its right track is off (1 and 2 are the engine stalled and overheated)
 
@@ -113,8 +120,11 @@ new g_cover[ST_SIDES + 1], g_cover_of[ST_SIDES + 1];          // st_duty_log: pl
 // where the side saw the enemy: a place, when last, how often, a vehicle or a man
 new Float:g_sight[ST_SIDES + 1][DU_SIGHTS][3], Float:g_sight_at[ST_SIDES + 1][DU_SIGHTS], g_sight_n[ST_SIDES + 1][DU_SIGHTS], bool:g_sight_car[ST_SIDES + 1][DU_SIGHTS];
 new Float:g_lay[DU_IDS][3], Float:g_lay_yaw[DU_IDS], Float:g_lay_from[DU_IDS];   // an Engineer's spot, the sentry's facing, his work there begun at
-new g_n_laid, g_n_stood, g_n_refused;
-new g_cv_lay, g_cv_smax;
+new Float:g_lay_at[DU_IDS][3], g_lay_secs[DU_IDS];                               // where the sentry itself is to stand; how long he may take
+new Float:g_gunat[DU_GUNSAT][3], g_gunats, Float:g_lay_look[DU_IDS];                 // the side's sentries, while the places are weighed; when an Engineer looks for a place again
+new g_worth[DU_WORTHS], g_worths, Float:g_stood_at[DU_ENTS];                     // what each place is worth one; by sentry, since when it stands
+new g_n_laid, g_n_stood, g_n_refused, g_n_packed;
+new g_cv_lay, g_cv_smax, g_cv_bmax;
 // rounds, by bot: the most each gun had since he was armed, what is left (ST_RG_*), when he may go for more
 new g_gun_most[DU_IDS][DU_GUNS], bool:g_had_gun[DU_IDS], g_rounds[DU_IDS], Float:g_rearm_at[DU_IDS], bool:g_rearmed[DU_IDS];
 new g_cv_rearm, g_cv_arange, g_n_rearmed;
@@ -147,7 +157,7 @@ new Float:g_w_secs[ST_SIDES + 1][2], Float:g_w_most[ST_SIDES + 1][2];
 new Float:g_wait_log;
 new Float:g_told_log;
 
-new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry", "rearm", "satchel" };
+new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry", "rearm", "satchel", "pack" };
 new const g_ename[ST_DE_KINDS + 1][] = { "goes on", "done", "gone", "no charge", "time", "danger", "another order", "died", "no way" };
 
 public plugin_natives()
@@ -182,6 +192,10 @@ public native_filter(const name[], index, trap)
 	{
 		g_have_sentry = false;
 		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_kit_gadget") || equal(name, "st_ai_bridge") || equal(name, "st_ai_on_way"))
+	{
+		return PLUGIN_HANDLED;   // no such kits, no bridge known, no ways to keep clear
 	}
 	if (equal(name, "st_medpack_", 11))
 	{
@@ -246,6 +260,7 @@ public plugin_cfg()
 	g_cv_range = get_cvar_pointer("st_medpack_range");
 	g_cv_tower = get_cvar_pointer("st_tower_range");
 	g_cv_smax = get_cvar_pointer("st_eng_turret_max");
+	g_cv_bmax = get_cvar_pointer("st_sentry_bots_max");
 	g_cv_arange = get_cvar_pointer("st_loadout_armory_range");
 }
 
@@ -619,6 +634,11 @@ go_on(e, Float:now)
 	if (g_duty[e] == ST_DUTY_MINE || g_duty[e] == ST_DUTY_SENTRY)
 	{
 		lay_on(e, side, now);
+		return;
+	}
+	if (g_duty[e] == ST_DUTY_PACK)
+	{
+		pack_on(e, t, now);
 		return;
 	}
 	if (g_duty[e] == ST_DUTY_REARM)
@@ -1394,8 +1414,32 @@ guns_near(side, const Float:at[3], &count)
 	return n;
 }
 
+/// The side's sentries, into g_gunat.
+guns_read(side)
+{
+	g_gunats = 0;
+	for (new b = st_building_max(); b >= 1 && g_gunats < DU_GUNSAT; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == side && kind == ST_BLD_SENTRY && pev_valid(ent))
+		{
+			pev(ent, pev_origin, g_gunat[g_gunats++]);
+		}
+	}
+}
+
+guns_there(const Float:at[3], Float:reach)
+{
+	new n = 0;
+	for (new i = 0; i < g_gunats; i++)
+	{
+		n += get_distance_f(g_gunat[i], at) < reach ? 1 : 0;
+	}
+	return n;
+}
+
 /// The enemies seen near a place lately: how many, and the middle of where they were.
-seen_near(side, const Float:at[3], Float:mid[3], Float:now)
+seen_near(side, const Float:at[3], Float:mid[3], Float:now, fresh = ST_LAY_FRESH)
 {
 	new n = 0;
 	mid[0] = 0.0;
@@ -1403,7 +1447,7 @@ seen_near(side, const Float:at[3], Float:mid[3], Float:now)
 	mid[2] = 0.0;
 	for (new i = 0; i < DU_SIGHTS; i++)
 	{
-		if (g_sight_n[side][i] && now - g_sight_at[side][i] <= float(ST_LAY_FRESH))
+		if (g_sight_n[side][i] && now - g_sight_at[side][i] <= float(fresh))
 		{
 			new Float:d = get_distance_f(g_sight[side][i], at);
 			if (d <= float(ST_LAY_WATCH) && d > 200.0)
@@ -1426,87 +1470,559 @@ seen_near(side, const Float:at[3], Float:mid[3], Float:now)
 	return n;
 }
 
-/// Whether an Engineer has a sentry to stand, and where and which way it faces.
-bool:find_sentry(e, side, Float:now)
+/// Sentries of the side whose Engineers are bots.
+bots_guns(side)
 {
-	new Float:o[3], count, bests = -1, Float:best[3], Float:mid[3], Float:look[3];
-	if (!g_have_sentry || st_sentry_kits(e) <= 0 || !g_have_sentry)
+	new n = 0;
+	for (new b = st_building_max(); b >= 1; b--)
 	{
-		return false;
-	}
-	pev(e, pev_origin, o);
-	guns_near(side, o, count);
-	if (count >= (g_cv_smax ? get_pcvar_num(g_cv_smax) : 6) || at_side(side, ST_DUTY_SENTRY))
-	{
-		return false;
-	}
-	new most = st_building_max();
-	for (new i = -most; i <= g_places; i++)
-	{
-		new Float:at[3];
-		if (i < 0)
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && bs == side && kind == ST_BLD_SENTRY && pev_valid(ent))
 		{
-			new bs, ent, kind, bool:alive, bool:ready;
-			if (!st_building_info(-i, bs, ent, kind, alive, ready) || !alive || !ready || bs != side || kind == ST_BLD_SENTRY || kind == ST_BLD_PAD || !pev_valid(ent))
-			{
-				continue;
-			}
-			pev(ent, pev_origin, at);
+			new p = st_sentry_owner(ent);
+			n += p >= 1 && p <= g_maxplayers && is_user_bot(p) ? 1 : 0;
 		}
-		else if (i == 0 || !g_place_zone[i] || st_zone_owner(g_place_zone[i]) != side)
+	}
+	return n;
+}
+
+/// The side's bots have as many sentries as they may.
+bool:guns_full(side)
+{
+	new all, Float:o[3];
+	guns_near(side, o, all);
+	return all >= (g_cv_smax ? get_pcvar_num(g_cv_smax) : 6) || (g_cv_bmax && bots_guns(side) >= get_pcvar_num(g_cv_bmax));
+}
+
+/// A place of the side a sentry can guard: c from 0, its buildings first, then the zones, then the bridges. kind ST_LK_*; ent the building, else 0;
+/// way: a bridge's direction. false: none under this number.
+bool:lay_place(side, c, Float:at[3], &kind, &ent, &Float:way)
+{
+	new most = st_building_max();
+	ent = 0;
+	way = 0.0;
+	if (c < most)
+	{
+		new bs, what, bool:alive, bool:ready;
+		kind = ST_LK_BASE;
+		if (!st_building_info(c + 1, bs, ent, what, alive, ready) || !alive || !ready || bs != side || what == ST_BLD_SENTRY || what == ST_BLD_PAD || !pev_valid(ent))
+		{
+			return false;
+		}
+		pev(ent, pev_origin, at);
+		return true;
+	}
+	c -= most;
+	if (c < g_places)
+	{
+		kind = ST_LK_ZONE;
+		at[0] = g_place[c + 1][0];
+		at[1] = g_place[c + 1][1];
+		at[2] = g_place[c + 1][2];
+		return g_place_zone[c + 1] && st_zone_owner(g_place_zone[c + 1]) == side;
+	}
+	kind = ST_LK_BRIDGE;
+	return st_ai_bridge(c - g_places + 1, at, way) && bridge_ours(side, at);
+}
+
+/// A bridge is the side's to guard: near a zone or base of its own, and nearer to that than to any an enemy holds.
+bool:bridge_ours(side, const Float:at[3])
+{
+	new Float:own = 99999.0, Float:foe = 99999.0;
+	for (new i = 1; i <= g_places; i++)
+	{
+		new owner = g_place_zone[i] ? st_zone_owner(g_place_zone[i]) : g_place_base[i];
+		if (owner == side)
+		{
+			own = floatmin(own, flat(g_place[i], at));
+		}
+		else if (St_IsFoe(side, owner))
+		{
+			foe = floatmin(foe, flat(g_place[i], at));
+		}
+	}
+	return own <= float(ST_LAY_BRIDGE_OURS) && own < foe;
+}
+
+/// Where the enemy comes from when nobody was seen yet: his nearest base (it is on everybody's map), in degrees from a place.
+Float:foe_way(side, const Float:at[3])
+{
+	new Float:best = -1.0, Float:yaw = 0.0;
+	for (new foe = St_NextFoe(side, 0); foe; foe = St_NextFoe(side, foe))
+	{
+		new Float:o[3], Float:turn, Float:barracks[4], Float:radius;
+		if (!st_base_info(foe, o, turn, barracks, radius))
 		{
 			continue;
 		}
-		else
+		new Float:d = flat(o, at);
+		if (best < 0.0 || d < best)
 		{
-			at[0] = g_place[i][0];
-			at[1] = g_place[i][1];
-			at[2] = g_place[i][2];
-		}
-		new n;
-		new s = St_SentryWorth(seen_near(side, at, look, now), floatround(flat(o, at)), guns_near(side, at, n), foes_near(at));
-		if (s > bests)
-		{
-			bests = s;
-			best[0] = at[0];
-			best[1] = at[1];
-			best[2] = at[2];
-			mid[0] = look[0];
-			mid[1] = look[1];
-			mid[2] = look[2];
+			best = d;
+			yaw = floatatan2(o[1] - at[1], o[0] - at[0], degrees);
 		}
 	}
-	if (bests < 0)
+	return yaw;
+}
+
+/// The ground under a point. false: a wall there, or no ground near.
+bool:lay_floor(const Float:at[3], Float:out[3])
+{
+	new Float:end[3], Float:frac, Float:up[3];
+	end[0] = at[0];
+	end[1] = at[1];
+	end[2] = at[2] - 420.0;
+	engfunc(EngFunc_TraceLine, at, end, IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	get_tr2(0, TR_vecPlaneNormal, up);
+	if (get_tr2(0, TR_StartSolid) || frac >= 1.0 || up[2] < 0.85)
 	{
 		return false;
 	}
-	// a little out from the place, towards where they come from; he stands there and the sentry 64 in front of him
-	new Float:yaw = floatatan2(mid[1] - best[1], mid[0] - best[0], degrees), Float:from[3], Float:to[3], Float:frac;
-	from[0] = best[0];
-	from[1] = best[1];
-	from[2] = best[2] + 48.0;
-	to[0] = best[0] + floatcos(yaw, degrees) * 260.0;
-	to[1] = best[1] + floatsin(yaw, degrees) * 260.0;
-	to[2] = from[2];
-	engfunc(EngFunc_TraceLine, to, from, IGNORE_MONSTERS, 0, 0);
-	if (get_tr2(0, TR_StartSolid))
-	{
-		return false;   // a wall stands there
-	}
-	from[0] = to[0];
-	from[1] = to[1];
-	from[2] = to[2] - 200.0;
-	engfunc(EngFunc_TraceLine, to, from, IGNORE_MONSTERS, 0, 0);
-	get_tr2(0, TR_flFraction, frac);
-	if (frac >= 1.0)
-	{
-		return false;   // a drop
-	}
-	get_tr2(0, TR_vecEndPos, g_lay[e]);
-	g_lay[e][2] += 36.0;
-	g_lay_yaw[e] = yaw;
-	g_lay_from[e] = 0.0;
+	get_tr2(0, TR_vecEndPos, out);
 	return true;
+}
+
+/// How far it is from a point to a wall, at most so far.
+Float:lay_free(const Float:from[3], Float:yaw, Float:most)
+{
+	new Float:end[3], Float:frac;
+	end[0] = from[0] + floatcos(yaw, degrees) * most;
+	end[1] = from[1] + floatsin(yaw, degrees) * most;
+	end[2] = from[2];
+	engfunc(EngFunc_TraceLine, from, end, IGNORE_MONSTERS, 0, 0);
+	get_tr2(0, TR_flFraction, frac);
+	return frac * most;
+}
+
+/// The ground there is a road or a railway, by its texture's name.
+bool:lay_road(const Float:at[3])
+{
+	static const words[][] = { "track", "road", "asph", "tarmac", "street", "ballast", "sleeper", "rail" };
+	new Float:from[3], Float:to[3], tex[32];
+	from[0] = to[0] = at[0];
+	from[1] = to[1] = at[1];
+	from[2] = at[2] + 12.0;
+	to[2] = at[2] - 24.0;
+	engfunc(EngFunc_TraceTexture, 0, from, to, tex, charsmax(tex));
+	for (new i = 0; i < sizeof words; i++)
+	{
+		if (containi(tex, words[i]) >= 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/// Whether a sentry may stand on this ground: room for it, on no road, bridge or roof, on none of the side's vehicle ways, in no doorway or passage,
+/// before no building's door, beside no building or vehicle.
+bool:lay_ok(e, side, const Float:at[3])
+{
+	new Float:p[3];
+	p[0] = at[0];
+	p[1] = at[1];
+	p[2] = at[2] + 46.0;
+	engfunc(EngFunc_TraceHull, p, p, 0, 1, e, 0);
+	if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid) || lay_road(at) || st_ai_on_way(side, at, 90))
+	{
+		return false;
+	}
+	for (new i = 1; i <= 3; i++)
+	{
+		p[2] = at[2] - float(i) * 34.0;
+		if (engfunc(EngFunc_PointContents, p) != DU_SOLID)
+		{
+			return false;   // a deck, a roof, a floor over a cellar
+		}
+	}
+	p[2] = at[2] + 40.0;
+	for (new i = 0; i < 4; i++)
+	{
+		new Float:yaw = float(i) * 45.0;
+		if (St_LayTight(floatround(lay_free(p, yaw, 140.0)), floatround(lay_free(p, yaw + 180.0, 140.0))))
+		{
+			return false;
+		}
+	}
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready, Float:near[3];
+		if (!st_building_info(b, bs, ent, kind, alive, ready) || !alive || !pev_valid(ent))
+		{
+			continue;
+		}
+		box_near(ent, at, 0.0, near);
+		if (flat(near, at) < (kind == ST_BLD_SENTRY ? 120.0 : 96.0))
+		{
+			return false;
+		}
+		if (kind != ST_BLD_SENTRY && kind != ST_BLD_PAD && kind != ST_BLD_MG_TOWER)
+		{
+			new Float:o[3], Float:turn[3];
+			pev(ent, pev_origin, o);
+			pev(ent, pev_angles, turn);
+			if (flat(o, at) < 700.0 && floatabs(turn_off(floatatan2(at[1] - o[1], at[0] - o[0], degrees), turn[1])) < 32.0)
+			{
+				return false;   // its door, or a factory's way out
+			}
+		}
+	}
+	new list[ST_VEH_MAX], n = st_vehicle_list(0, list, sizeof list, true);
+	for (new i = 0; i < n; i++)
+	{
+		new Float:near[3];
+		if (pev_valid(list[i]))
+		{
+			box_near(list[i], at, 0.0, near);
+			if (flat(near, at) < 130.0)
+			{
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+/// The turn from one direction to another, -180 to 180.
+Float:turn_off(Float:to, Float:from)
+{
+	new Float:d = to - from;
+	while (d > 180.0)
+	{
+		d -= 360.0;
+	}
+	while (d < -180.0)
+	{
+		d += 360.0;
+	}
+	return d;
+}
+
+/// The best spot for a sentry at a place, looking that way (at a bridge: at the bridge, from the side's end of it, beside the way): g_lay, g_lay_at
+/// and g_lay_yaw. false: none there.
+bool:lay_spot(e, side, const Float:at[3], kind, ent, Float:yaw)
+{
+	static const Float:turns[] = { 0.0, 18.0, -18.0, 36.0, -36.0, 60.0, -60.0, 85.0, -85.0 };
+	new Float:off = kind == ST_LK_BRIDGE ? 640.0 : 60.0, Float:best = -1.0;
+	if (ent)
+	{
+		new Float:lo[3], Float:hi[3];
+		pev(ent, pev_absmin, lo);
+		pev(ent, pev_absmax, hi);
+		off = floatmax(hi[0] - lo[0], hi[1] - lo[1]) * 0.5;
+	}
+	for (new i = 0; i < sizeof turns * 5; i++)
+	{
+		new Float:turn = turns[i % sizeof turns], Float:out = off + 140.0 + float(i / sizeof turns) * 130.0, Float:p[3], Float:spot[3], Float:stand[3], Float:look;
+		p[0] = at[0] + floatcos(yaw + turn, degrees) * out;
+		p[1] = at[1] + floatsin(yaw + turn, degrees) * out;
+		p[2] = at[2] + 90.0;
+		if (kind == ST_LK_BRIDGE && out * floatabs(floatsin(turn, degrees)) < 380.0)
+		{
+			continue;   // that is the way over it
+		}
+		if (!lay_floor(p, spot) || floatabs(spot[2] - at[2]) > 220.0)
+		{
+			continue;
+		}
+		look = kind == ST_LK_BRIDGE ? floatatan2(at[1] - spot[1], at[0] - spot[0], degrees) : yaw + turn * 0.3;
+		if (!lay_ok(e, side, spot))
+		{
+			continue;
+		}
+		p[0] = spot[0] - floatcos(look, degrees) * 64.0;
+		p[1] = spot[1] - floatsin(look, degrees) * 64.0;
+		p[2] = spot[2] + 50.0;
+		if (!lay_floor(p, stand) || floatabs(stand[2] - spot[2]) > 24.0)
+		{
+			continue;
+		}
+		stand[2] += 46.0;
+		engfunc(EngFunc_TraceHull, stand, stand, 1, 1, e, 0);
+		if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid))
+		{
+			continue;
+		}
+		p = spot;
+		p[2] += 44.0;
+		new Float:ahead = lay_free(p, look, 1100.0);
+		if (ahead < 450.0)
+		{
+			continue;   // it would look at a wall
+		}
+		new Float:s = ahead + lay_free(p, look + 25.0, 1100.0) * 0.6 + lay_free(p, look - 25.0, 1100.0) * 0.6 - floatabs(turn) * 4.0;
+		if (s > best)
+		{
+			best = s;
+			for (new k = 0; k < 3; k++)
+			{
+				g_lay[e][k] = stand[k];
+				g_lay_at[e][k] = spot[k];
+			}
+			g_lay_yaw[e] = look;
+		}
+	}
+	return best >= 0.0;
+}
+
+/// What every place is worth a sentry of this Engineer's, into g_worth; the best one's worth, -1 none.
+lay_worths(e, side, Float:now, &best)
+{
+	new Float:o[3], Float:base[3], Float:yaw, Float:barracks[4], Float:radius, bool:idle = order_of(e) == ST_ORDER_NONE, bests = -1;
+	guns_read(side);
+	new bool:based = st_base_info(side, base, yaw, barracks, radius) && guns_there(base, 2500.0) > 0;
+	pev(e, pev_origin, o);
+	best = -1;
+	g_worths = min(st_building_max() + g_places + DU_BRIDGES, DU_WORTHS);
+	for (new c = 0; c < g_worths; c++)
+	{
+		new Float:at[3], Float:mid[3], Float:way, kind, ent;
+		g_worth[c] = -1;
+		if (!lay_place(side, c, at, kind, ent, way) || (g_block[e] == DU_ENTS * 2 + c && now < g_block_until[e]))
+		{
+			continue;
+		}
+		new dist = floatround(flat(o, at));
+		if (dist > ST_LAY_FAR_BRIDGE)
+		{
+			continue;
+		}
+		g_worth[c] = St_SentryWorth(kind, seen_near(side, at, mid, now), dist, guns_there(at, kind == ST_LK_BRIDGE ? 1300.0 : float(ST_LAY_SENTRY_GAP)), foes_near(at), idle, based);
+		if (g_worth[c] > bests)
+		{
+			bests = g_worth[c];
+			best = c;
+		}
+	}
+	return bests;
+}
+
+/// Whether an Engineer has a sentry to stand, and where and which way it faces.
+bool:find_sentry(e, side, Float:now)
+{
+	if (!g_have_sentry || st_sentry_kits(e) <= 0 || !g_have_sentry || at_side(side, ST_DUTY_SENTRY) || guns_full(side))
+	{
+		return false;
+	}
+	new gadget = st_kit_gadget(e), best;
+	if (gadget == ST_GADGET_AMMO || gadget == ST_GADGET_SHIELD)
+	{
+		return false;   // his kit has something else in the sentry's place (st_build's rule for everybody)
+	}
+	lay_worths(e, side, now, best);
+	for (new tries = 0; tries < 3 && best >= 0; tries++)
+	{
+		new Float:at[3], Float:mid[3], Float:way, kind, ent, Float:yaw;
+		if (lay_place(side, best, at, kind, ent, way))
+		{
+			if (kind == ST_LK_BRIDGE)
+			{
+				// from the end that is his side's
+				new Float:own[3];
+				yaw = near_ours(side, at, own) && (own[0] - at[0]) * floatcos(way, degrees) + (own[1] - at[1]) * floatsin(way, degrees) < 0.0 ? way + 180.0 : way;
+			}
+			else
+			{
+				yaw = seen_near(side, at, mid, now) ? floatatan2(mid[1] - at[1], mid[0] - at[0], degrees) : foe_way(side, at);
+			}
+			if (lay_spot(e, side, at, kind, ent, yaw))
+			{
+				new Float:o[3];
+				pev(e, pev_origin, o);
+				g_lay_from[e] = 0.0;
+				g_lay_secs[e] = St_LaySecs(floatround(flat(o, g_lay[e])));
+				g_block[e] = DU_ENTS * 2 + best;   // whatever comes of it: not the same place again at once
+				g_block_until[e] = now + 120.0;
+				return true;
+			}
+		}
+		g_worth[best] = -1;
+		best = -1;
+		for (new c = 0; c < g_worths; c++)
+		{
+			if (g_worth[c] > 0 && (best < 0 || g_worth[c] > g_worth[best]))
+			{
+				best = c;
+			}
+		}
+	}
+	return false;
+}
+
+/// The side's nearest zone or base to a place.
+bool:near_ours(side, const Float:at[3], Float:out[3])
+{
+	new Float:best = -1.0;
+	for (new i = 1; i <= g_places; i++)
+	{
+		if ((g_place_zone[i] && st_zone_owner(g_place_zone[i]) == side) || g_place_base[i] == side)
+		{
+			new Float:d = flat(g_place[i], at);
+			if (best < 0.0 || d < best)
+			{
+				best = d;
+				out[0] = g_place[i][0];
+				out[1] = g_place[i][1];
+				out[2] = g_place[i][2];
+			}
+		}
+	}
+	return best >= 0.0;
+}
+
+/// A sentry of his own that an Engineer packs up, for a place where the enemy comes now: 0 none.
+find_pack(e, side, Float:now)
+{
+	if (!g_have_sentry)
+	{
+		return 0;
+	}
+	new Float:o[3], better = -2, best = 0, Float:bd = 0.0;
+	pev(e, pev_origin, o);
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready, Float:p[3], Float:mid[3], left, bool:track, bool:crewed;
+		if (!st_building_info(b, bs, ent, kind, alive, ready) || !alive || bs != side || kind != ST_BLD_SENTRY || !pev_valid(ent) || ent >= DU_ENTS
+			|| st_sentry_owner(ent) != e || !thing(ent, side, left, track, crewed) || (g_block[e] == ent && now < g_block_until[e]))
+		{
+			continue;
+		}
+		pev(ent, pev_origin, p);
+		new Float:d = flat(o, p);
+		if (d > float(ST_LAY_FAR) || (best && d >= bd))
+		{
+			continue;
+		}
+		if (g_stood_at[ent] <= 0.0 || g_stood_at[ent] > now)
+		{
+			g_stood_at[ent] = now;
+		}
+		if (better == -2)
+		{
+			new c;
+			better = lay_worths(e, side, now, c);
+		}
+		new bool:lost = false;
+		for (new i = 1; i <= g_places; i++)
+		{
+			if (g_place_zone[i] && flat(g_place[i], p) < 1000.0 && St_IsFoe(side, st_zone_owner(g_place_zone[i])))
+			{
+				lost = true;
+			}
+		}
+		if (St_SentryPacks(floatround(now - g_stood_at[ent]), seen_near(side, p, mid, now, ST_PACK_QUIET), foes_near(p), left, lost, st_sentry_kits(e) <= 0 || guns_full(side), better))
+		{
+			best = ent;
+			bd = d;
+		}
+	}
+	return best;
+}
+
+/// An Engineer on his way to pack up a sentry of his, or at it, once a second.
+pack_on(e, t, Float:now)
+{
+	new Float:o[3], Float:at[3];
+	pev(e, pev_origin, o);
+	if (!g_have_sentry || !st_sentry_is(t) || st_sentry_owner(t) != e)
+	{
+		over(e, ST_DE_GONE, true, now);
+		return;
+	}
+	if (foes_near(o) > 0 || g_hurt_at[e] > g_since[e])
+	{
+		over(e, ST_DE_DANGER, true, now);
+		return;
+	}
+	pev(t, pev_origin, at);
+	new Float:d = flat(o, at);
+	if (now - g_since[e] >= float(ST_LAY_SECS))
+	{
+		g_block[e] = t;
+		g_block_until[e] = now + 120.0;
+		over(e, ST_DE_TIME, true, now);
+		return;
+	}
+	if (d <= 90.0)
+	{
+		if (g_there_at[e] <= 0.0)
+		{
+			g_there_at[e] = now;
+			g_n_there[ST_DUTY_PACK]++;
+			g_walk[ST_DUTY_PACK] += now - g_since[e];
+		}
+		if (st_sentry_pickup(e, t))
+		{
+			g_n_packed++;
+			g_stood_at[t] = 0.0;
+			over(e, ST_DE_DONE, true, now);
+			return;
+		}
+		g_block[e] = t;
+		g_block_until[e] = now + 120.0;
+		over(e, ST_DE_NOWAY, true, now);
+		return;
+	}
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups))
+	{
+		over(e, ST_DE_DIED, false, now);
+		return;
+	}
+	if (St_DutyTell(g_told_at[e] > 0.0, floatround(d), 0, floatround((now - g_told_at[e]) * 10.0), order == ST_ORDER_HOLD || order == ST_ORDER_NONE, false))
+	{
+		box_near(t, o, 36.0, at);
+		if (!give(e, ST_ORDER_MOVE, at))
+		{
+			over(e, ST_DE_NOWAY, false, now);
+			return;
+		}
+		g_told_at[e] = now;
+	}
+}
+
+/// He stands where his sentry is to go: it stands 64 before him, turned the way it is to look. 1 when it does.
+sentry_stand(e, side, const Float:o[3], Float:now)
+{
+	new Float:look[3], Float:at[3], Float:p[3], count, count2;
+	look[1] = g_lay_yaw[e];
+	if (flat(o, g_lay_at[e]) > 24.0)
+	{
+		look[1] = floatatan2(g_lay_at[e][1] - o[1], g_lay_at[e][0] - o[0], degrees);
+	}
+	p[0] = o[0] + floatcos(look[1], degrees) * 64.0;
+	p[1] = o[1] + floatsin(look[1], degrees) * 64.0;
+	p[2] = o[2] + 20.0;
+	if (!lay_floor(p, at) || !lay_ok(e, side, at))
+	{
+		return 0;   // not quite where he was to stand, and there it would be in the way
+	}
+	guns_near(side, o, count);
+	set_pev(e, pev_v_angle, look);
+	set_pev(e, pev_angles, look);
+	amxclient_cmd(e, "turret");   // the ghost, at his feet's level in front of him; a bot never has the kit in his hands
+	st_build_turn(e, floatround(turn_off(g_lay_yaw[e], look[1])));
+	st_build_place(e);
+	st_build_cancel(e);
+	guns_near(side, o, count2);
+	if (count2 <= count)
+	{
+		return 0;
+	}
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, ent, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, ent, kind, alive, ready) && alive && kind == ST_BLD_SENTRY && ent > 0 && ent < DU_ENTS && pev_valid(ent))
+		{
+			pev(ent, pev_origin, p);
+			if (flat(p, at) < 40.0)
+			{
+				g_stood_at[ent] = now;
+			}
+		}
+	}
+	return 1;
 }
 
 /* ---- satchels ----------------------------------------------------------------------------------------------------- */
@@ -1777,7 +2293,7 @@ lay_on(e, side, Float:now)
 		over(e, ST_DE_DANGER, true, now);
 		return;
 	}
-	if (secs >= ST_LAY_SECS)
+	if (secs >= (duty == ST_DUTY_SENTRY ? g_lay_secs[e] : ST_LAY_SECS))
 	{
 		over(e, ST_DE_TIME, true, now);
 		return;
@@ -1820,16 +2336,7 @@ lay_on(e, side, Float:now)
 			amxclient_cmd(e, "st_mine");
 			return;
 		}
-		new Float:look[3], count, count2;
-		look[1] = g_lay_yaw[e];
-		guns_near(side, o, count);
-		set_pev(e, pev_v_angle, look);
-		set_pev(e, pev_angles, look);
-		amxclient_cmd(e, "turret");   // the ghost, at his feet's level in front of him
-		st_build_place(e);
-		st_build_cancel(e);
-		guns_near(side, o, count2);
-		if (count2 > count)
+		if (sentry_stand(e, side, o, now))
 		{
 			g_n_stood++;
 			over(e, ST_DE_DONE, true, now);
@@ -1987,7 +2494,7 @@ public think()
 		{
 			rearm_new(side, now);
 		}
-		new most = duties ? St_DutyMost(g_units, get_pcvar_num(g_cv_share)) : 0, given = 0;
+		new most = duties ? St_DutyMost(g_units, get_pcvar_num(g_cv_share)) : 0, given = 0, bool:looked = false;
 		for (new i = 0; i < g_units && given < DU_NEW && held() < most && (!g_only || g_only == side); i++)
 		{
 			new e = g_unit[(i + floatround(now)) % g_units];
@@ -2007,8 +2514,19 @@ public think()
 				}
 				if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lay) && St_ScoutFree(order_of(e)))
 				{
-					duty = find_mine(e, side, now) ? ST_DUTY_MINE : (find_sentry(e, side, now) ? ST_DUTY_SENTRY : ST_DUTY_NONE);
+					new bool:look = !looked && now >= g_lay_look[e];   // the places are weighed by one Engineer a side and second, by each every 6 seconds
+					if (look)
+					{
+						looked = true;
+						g_lay_look[e] = now + 6.0;
+					}
+					duty = find_mine(e, side, now) ? ST_DUTY_MINE : (look && find_sentry(e, side, now) ? ST_DUTY_SENTRY : ST_DUTY_NONE);
 					what = duty == ST_DUTY_NONE ? 0 : e;
+					if (!what && look)
+					{
+						what = find_pack(e, side, now);
+						duty = what ? ST_DUTY_PACK : ST_DUTY_NONE;
+					}
 				}
 				if (what)
 				{
@@ -2430,6 +2948,7 @@ public client_disconnected(id)
 	}
 	g_hp[id] = 0;
 	g_hurt_at[id] = 0.0;
+	g_lay_look[id] = 0.0;
 	rounds_new(id);
 	g_rearm_at[id] = 0.0;
 	g_free_at[id] = 0.0;
@@ -2452,6 +2971,10 @@ line(duty, text[], len)
 	if (duty == ST_DUTY_MINE || duty == ST_DUTY_SENTRY)
 	{
 		n += formatex(text[n], len - n, ", %d laid or stood, %d refused (both kinds), %d died on the way", duty == ST_DUTY_MINE ? g_n_laid : g_n_stood, g_n_refused, g_n_lost[duty]);
+	}
+	else if (duty == ST_DUTY_PACK)
+	{
+		n += formatex(text[n], len - n, ", %d sentries packed up, %d died on the way", g_n_packed, g_n_lost[duty]);
 	}
 	else if (duty == ST_DUTY_SCOUT)
 	{

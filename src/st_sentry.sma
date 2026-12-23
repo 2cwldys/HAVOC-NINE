@@ -103,6 +103,8 @@ public plugin_natives()
 	register_native("st_sentry_restock", "nat_restock");
 	register_native("st_sentry_is",      "nat_is");
 	register_native("st_sentry_torch",   "nat_torch");
+	register_native("st_sentry_owner",   "nat_owner");
+	register_native("st_sentry_pickup",  "nat_pickup");
 }
 
 public native_filter(const name[], index, trap)
@@ -204,7 +206,8 @@ public plugin_init()
 	g_cv_with_owner   = register_cvar("st_sentry_with_owner",      "1");
 	g_cv_torch        = register_cvar("st_sentry_torch_rate",      "40");
 	g_cv_cmdr         = register_cvar("st_sentry_commander",       "1");
-	g_cv_bots         = register_cvar("st_sentry_bots",            "0");
+	g_cv_bots         = register_cvar("st_sentry_bots",            "1");
+	register_cvar("st_sentry_bots_max", "4");   // sentries of a side its bots may have standing at once, of st_eng_turret_max (st_duty reads it)
 
 	if (!g_map)
 	{
@@ -235,7 +238,7 @@ bool:sentry_man(id)
 	return is_engineer(id) || (get_pcvar_num(g_cv_cmdr) && st_is_commander(id));
 }
 
-/// Who carries and places sentry kits: those, but no bot while st_sentry_bots is 0 (none of them knows how to place one yet).
+/// Who carries and places sentry kits: those, but no bot while st_sentry_bots is 0. A bot places and packs up by st_duty.
 bool:carries(id)
 {
 	return sentry_man(id) && (!is_user_bot(id) || get_pcvar_num(g_cv_bots));
@@ -1234,6 +1237,26 @@ public nat_restock(plugin, params)
 public nat_is(plugin, params)
 {
 	return slot_of(get_param(1)) >= 0 ? 1 : 0;
+}
+
+/// st_sentry_owner(ent): whose it is.
+public nat_owner(plugin, params)
+{
+	new t = slot_of(get_param(1));
+	return t >= 0 ? g_owner[t] : 0;
+}
+
+/// st_sentry_pickup(id, ent): his own, packed up as by E on it.
+public nat_pickup(plugin, params)
+{
+	new id = get_param(1), t = slot_of(get_param(2)), Float:a[3], Float:b[3];
+	if (!active() || t < 0 || g_owner[t] != id || !is_user_alive(id))
+	{
+		return 0;
+	}
+	pev(id, pev_origin, a);
+	pev(g_ent[t], pev_origin, b);
+	return (get_distance_f(a, b) <= SN_USE_RANGE && pick_up(id, t)) ? 1 : 0;
 }
 
 /// A stroke of the torch (0.2 s apart): st_sentry_torch_rate health a second, by anyone of its side.

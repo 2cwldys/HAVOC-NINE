@@ -582,7 +582,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     and the weapon he held before comes back, however many kits are left; with the last one gone the kit leaves the weapon
     bar too. Asking for the next one while one is being lowered draws it. .turret and the build window take it in
     hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Not in a vehicle, a Mech or the
-    command view, where the ghost follows the cursor. A bot has no kits (st_sentry_bots 0): none can place one yet.
+    command view, where the ghost follows the cursor. A bot Engineer has
+    kits too (st_sentry_bots 1) but never in his hands: he places and packs up by his duty (14.14, MINES AND SENTRIES).
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
     stand and red where not. No text menu (owner, 2026-12-21): the hint line under the crosshair says the
     kits left and "Click: place  R: turn", or why it may not stand there. Left click places it at the ghost; right
@@ -2900,8 +2901,17 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     hit, or with two enemies round him he turns back at once.
   * MINES AND SENTRIES (st_duty_lay 1, needs st_duty 1; not run live): a bot ENGINEER with nothing to repair lays a mine where his side saw an enemy
     vehicle drive in the last 7 minutes, within 3000 units of something of his side, never in a base, 300 units from another mine; and
-    stands a sentry (st_sentry_bots 1) at a building or zone of his side, turned to where most enemies near it were seen. By a person's own commands, so
-    price, research and caps are a person's.
+    stands a sentry (st_sentry_bots 1), turned to where most enemies near the place were seen. By a person's own commands, so price, research, kits
+    and caps are a person's; of the side's st_eng_turret_max (6) sentries its bots have st_sentry_bots_max (4) at most, the rest stay for people.
+    Where: first a building or held zone the enemy was seen near (3 sightings in 7 minutes); before anybody has come, a held zone, a bridge, one
+    sentry at the base, looking towards the enemy's nearest base. A bridge (found on the map's drive net: a way with the open under it) is the
+    side's when one of its zones or its base is within 9000 units and nearer than any an enemy holds; the sentry stands at the side's end of it, beside
+    the way, and looks at it. An Engineer without an order goes 4000 units for a zone, 7500 for a bridge, else 2500; one a side at a time.
+    Never on a road or railway (its texture's name), a bridge's deck, a roof or one of the side's vehicle ways, in a doorway or passage, before a
+    building's door, against a building or vehicle, or facing a wall. If the place he reaches is not right he leaves it for 2 minutes.
+    He repairs it with the torch as any sentry of his side. He PACKS UP one of his own that has stood 2 minutes when the zone it guards is an
+    enemy's now, or when nobody was seen near it for 4 minutes, he has no kit left (or the bots have all their sentries) and the enemy was seen at
+    another place without one: never with an enemy near it, nor below 30 percent health (he mends it first). Then he stands it there.
   * ROUNDS (st_duty_rearm 1, the default, also with st_duty 0; not tried in a game): a bot whose guns are all empty, or who lost them, goes to the
     nearest finished Armory of his side within 5000 units, waits there for the restock a person gets (st_loadout_resupply, 30 seconds between two)
     and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
@@ -3775,8 +3785,10 @@ countdown.
   st_sentry_scrap_below        25     percent of its health below which Pick up is refused            live
   st_sentry_scrap_refund       15     percent of its cost Scrap gives back to the side's pool         live
   st_sentry_with_owner         1      1: it blows up when its Engineer dies (the match mode's rule)   live
-  st_sentry_bots               0      1: an Engineer bot is given sentry kits too; none can place     live
-                                      one yet, so 0
+  st_sentry_bots               1      1: a bot Engineer is given sentry kits too, places them and     live
+                                      packs them up again (14.14); 0: not
+  st_sentry_bots_max           4      sentries of a side its bots may have standing at once, of       live
+                                      st_eng_turret_max
   st_sentry_commander          1      1: the commander carries and places sentry kits whatever his    live
                                       class; 0: a Combat Engineer only
   st_barricade_max             60     barricade pieces per side                                       live

@@ -1028,6 +1028,13 @@ native st_sentry_is(ent);
 /** A stroke of the Sapper's Torch on a sentry (st_tools): its repair, by anyone of its side. 1 when it counted. */
 native st_sentry_torch(id, ent);
 
+/** The player whose sentry this is, 0 when it is none of st_sentry's. */
+native st_sentry_owner(ent);
+
+/** id packs up his own sentry, within 128 of it, into his kits with its health: the same as E on it and Pick up, with the same refusals (below
+ * st_sentry_scrap_below percent, four kits already). 1 when he did. */
+native st_sentry_pickup(id, ent);
+
 #endif
 
 /* =================================================================================================================== */
@@ -1095,6 +1102,13 @@ native st_ai_log(side, const text[]);
 /** st_aicmdr: what 0 to 7 its counts this match (frames placed, items researched, squads and vehicles ordered, operations, won, failed,
  * stalls), 8 its operation's stage (ST_AIO_*), 9 how hard it is pressed (0 to 100). */
 native st_ai_state(side, what);
+
+/** st_aicmdr: the map's n-th bridge (from 1), found on its drive net: the middle of its deck at a standing man's height, and the way over it in
+ * degrees (either way). 0 when there is no such one. */
+native st_ai_bridge(n, Float:at[3], &Float:yaw);
+
+/** st_aicmdr: 1 when a point lies on one of the ways the side's vehicles take out of its base, or nearer than room to its middle line. */
+native st_ai_on_way(side, const Float:at[3], room);
 
 /** st_lance: the AI's side fires the Orbital Lance at a point. ST_LANCE_OK, or why not. */
 native st_ai_lance(side, const Float:at[3]);
