@@ -6427,6 +6427,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  work a frame, and no shadow is left out on a map
                                  with many lamps. 0: as before.
                                  Live; not saved. ref_gl.dll
+ h9_studio_corners 0|1           1 (default): the corners of a model are worked
+                                 out and sent to the graphics card once each, not
+                                 once for every strip of triangles that names
+                                 them: the same picture, less work a frame.
+                                 0: as before. Live; not saved. ref_gl.dll
  h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
                                  whose reach ends farther than this from the
                                  eye casts no shadow map (its light stays); 0

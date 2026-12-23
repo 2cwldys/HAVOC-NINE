@@ -156,6 +156,7 @@ about the first kind:
 | 107 | `engine-h9-worldbatch.patch` | `ref/gl/gl_rsurf.c` (`WB_*`, `R_WorldBatchShutdown`, `R_RenderBrushPolyBatched` new; `R_DrawTextureChains`, `R_BlendLightmaps`, `R_RenderFullbrights`, `R_RenderDetails`, `R_DrawWorld`, `GL_BuildLightmaps`), `gl_opengl.c`, `gl_local.h` | `h9_world_batch` (1, not saved). Without `gl_vbo` the world's faces that follow each other with the same texture, lightmap page, fullbright or detail texture go to the driver in one call, from one buffer. 0: each on its own, as before. After `engine-h9-nrbatch.patch` |
 | 108 | `engine-h9-nrorder.patch` | `ref/gl/gl_newrender.c` (`NR_OrderReady`, `NR_WorldOrder`, `NR_DrawWorldOrdered`, `NR_DrawOrdered`, `NR_FreeOrder` new; `NR_DrawList`, `R_NewRenderDrawWorld`, `NR_FreeVBO`) | `h9_nr_order` (1, not saved). `h9_newrenderer`'s pass over the map: the order of the faces is worked out once a map, not by a sort in every frame. 0: as before. After `engine-h9-worldbatch.patch` |
 | 109 | `engine-h9-nrpick.patch` | `ref/gl/gl_newrender.c` (`NR_PickFrame`, `NR_PickFind`, `NR_PickFree` new; `NR_SetFaceShadows`, `NR_ShGridBuild`'s call, `NR_FreeVBO`) | `h9_nr_pick` (1, not saved). `h9_newrenderer`: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame. 0: as before. After `engine-h9-nrorder.patch` |
+| 110 | `engine-h9-corners.patch` | `ref/gl/gl_h9lod.c` (`R_StudioCorners`, `Corners_*` new; `R_StudioLodForget`), `gl_h9lod.h`, `gl_studio.c` (`R_StudioBuildArrayCorners` new; `R_StudioSubmitMesh`, `R_StudioDrawNewRenderArrays`, `R_StudioDrawPoints`), `gl_local.h`, `gl_opengl.c` | `h9_studio_corners` (1, not saved). A model's different corners are worked out and sent once each, not once for every strip that names them, on both renderers. 0: as before. After `engine-h9-nrpick.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3688,3 +3689,17 @@ Why: with `h9_nr_order` 1 this pass still takes 8.2 of the world's 17.3 ms at a 
 
 Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
 come with the next start.
+
+### 2026-12-22 -- engine-h9-corners.patch: every corner of a model once (new)
+
+What changed: see row 110. A mesh comes as strips and fans, and a corner stands in each of them again: hel_assault.mdl names 8,640 for its 2,880
+triangles, of which 3,179 differ. Each was given its light, place and texture coordinates, copied, copied again by the driver, and all of it a second time
+for `h9_newrenderer`. Now a mesh keeps the list of its different corners (vertex, normal, s, t) and its triangles from the first time it is drawn, and a
+frame works through the list. The triangles, their order and the order of their corners are the strips' own. A model that is freed takes its lists with it
+(`R_StudioLodForget`). Glow shells keep the old way. Also: without a dynamic light at the model the place of each vertex to the lights is not worked out.
+
+Why: the models' meshes take 19 of a frame's 61 ms at a base with 38 bots.
+
+Verified: h9chain: the link applies plain; built with waf without an error. `Corners_Make` as a DLL over 500 models of the game: 2,374 meshes, 1,204,066
+triangles, all the same as from the strips; 1,409,082 corners in place of 2,936,724. NOT verified when this was written: the picture and the time it
+saves. Both come with the next start.
