@@ -592,7 +592,8 @@ public:
 	int GetIsSettingDetpack() { return m_iIsSettingDetpack; };
 	int GetBuildState() { return m_iBuildState; };
 	bool IsRandomPC() { return m_iRandomPC; };
-	char *GetTeamName( int iTeam ) { return m_sTeamNames[iTeam]; };
+	// past the four names a server sends: the spectator team of a four-side map
+	char *GetTeamName( int iTeam ) { static char s_spec[] = "Spectator"; return (iTeam >= 0 && iTeam < 5) ? m_sTeamNames[iTeam] : s_spec; };
 	bool GetAllowSpectators() { return m_iAllowSpectators; };
 	const char* GetMOTD() { return m_szMOTD; } // H9 rally: the main menu shows the server's MOTD in its own box
 

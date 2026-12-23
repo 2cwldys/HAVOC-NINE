@@ -35,7 +35,9 @@ class CTSObjectiveManager; // dlls/ts_objectives.h (round objective managers)
 // TS supports up to 4 teams; team mode uses 2 ("Specialists;Mercenaries"). Team
 // indices are 0-based to match the FGD attackerteam/winnerteam convention the
 // objective entities already gate on (0 Team1/spec, 1 Team2/merc — see ts_objectives.cpp).
-#define TS_MAX_TEAMS    4
+#define TS_MAX_TEAMS    5 // four sides and, after them, the spectator team's slot
+#define TS_DEF_TEAMS    4 // the teams there are when no mp_teamlist names them
+#define TS_WIRE_TEAMS   4 // the most names TeamNames carries: the client holds four
 #define TS_TEAMNAME_LEN 32
 #define TS_TEAMMODELS    3  // models per team (the original's +0x38/+0x48/+0x58 in each team record)
 #define TS_TEAMMODEL_LEN 32 // (the original: 16, too short for ins_proletarian_red)
@@ -127,7 +129,11 @@ public:
 	// round restart (respawn everyone + re-arm objectives). Called by CTSWinGiver.
 	void TeamWin(int team, int cash, bool bRestart, bool bScore); // @0x68a08
 
-	int   m_teamScore[4] = {};    // per-team round wins
+	int   m_teamScore[TS_MAX_TEAMS] = {};    // per-team round wins
+	// TeamWin's "nobody": 2, the original's, while two sides play (that is the spectators' place then); -1 where st_sides_play
+	// says three or four, as team 2 is the third side there
+	static bool MoreThanTwoSides();
+	static int  DrawTeam() { return MoreThanTwoSides() ? -1 : 2; }
 	float m_flRoundRestart = 0;   // >0 = a restart is pending at this time (the .so's +0xc)
 
 	// @ CheckDeads / CallCheckDeads — the round's end condition. A player death schedules
