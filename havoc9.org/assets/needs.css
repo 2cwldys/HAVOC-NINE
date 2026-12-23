@@ -231,6 +231,62 @@
   margin-top: 0.6rem;
 }
 
+/* the downloads page's list: one line a release, to its own page */
+a.pn-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.pn-link:first-child,
+a.pn-link:hover,
+a.pn-link:focus-visible {
+  border-left-color: var(--orange);
+}
+
+a.pn-link:hover .pn-version,
+a.pn-link:focus-visible .pn-version {
+  color: var(--orange);
+}
+
+.pn-go {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+/* a release's own page */
+.pn-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1.2rem 0;
+}
+
+.pn-to {
+  padding: 0.25rem 0.7rem;
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.pn-to:hover,
+.pn-to:focus-visible {
+  color: var(--orange);
+  border-color: var(--orange);
+}
+
+.pn-part {
+  scroll-margin-top: 84px;
+  margin: 1.8rem 0 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 1.25rem;
+  color: #fff;
+}
+
 .pn-empty,
 .pn-updated {
   margin-top: 1.5rem;

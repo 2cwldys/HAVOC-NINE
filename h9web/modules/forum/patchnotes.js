@@ -157,7 +157,7 @@ export function createPatchNotes(h) {
   r.get("/api/forum/patchnotes/link", (req, res, rc) => {
     const version = String(rc.query.get("version") || "");
     const there = VERSION_RE.test(version) && auto().enabled && current().page.entries.some((e) => e.version === version && e.body);
-    rc.json(200, { url: there ? "https://havoc9.org/downloads/#notes-" + version : null });
+    rc.json(200, { url: there ? "https://havoc9.org/patchnotes/#" + version : null });
   });
 
   r.post("/api/forum/patchnotes/auto", ctx.auth.requireRole("admin", async (req, res, rc) => {

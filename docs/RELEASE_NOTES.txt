@@ -107,9 +107,9 @@ Before a ship: run it, read the lines, commit both files, then ship.
 
 The switch: admin panel, PATCH NOTES, "Automatic patch notes", for admins. It is OFF at first.
 
-  ON    once the site hands a version out (site\downloads\.build), its notes go on the downloads page by
-        themselves, and a later delivery of the same version brings them up to date. The Discord bot's
-        post for the release gets "Read the patch notes", a link to downloads/#notes-1.75. If the site
+  ON    once the site hands a version out (site\downloads\.build), its notes go on the site by
+        themselves (a line on the downloads page, the notes on a page of their own), and a later delivery of the same version brings them up to date. The Discord bot's
+        post for the release gets "Read the patch notes", a link to patchnotes/#1.75. If the site
         does not answer yet, the bot asks again for about two and a half minutes, then posts without it.
   OFF   nothing goes on the page by itself, and the Discord post has no link.
 

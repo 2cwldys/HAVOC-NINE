@@ -59,7 +59,7 @@ describe("automatic patch notes", () => {
     assert.equal(e.length, 1);
     assert.equal(e[0].version, "1.75");
     assert.match(e[0].date, /^\d{4}-\d\d-\d\d$/);
-    assert.equal(await link("1.75"), "https://havoc9.org/downloads/#notes-1.75");
+    assert.equal(await link("1.75"), "https://havoc9.org/patchnotes/#1.75");
     assert.equal(await link("1.76"), null);
     assert.equal(await link("<x>"), null);
     assert.match(t.app.db.prepare("SELECT detail FROM audit_log WHERE action = 'forum.patchnotes.edit' ORDER BY id DESC").get().detail, /1\.75/);

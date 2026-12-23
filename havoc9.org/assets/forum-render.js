@@ -363,6 +363,60 @@
     }
   }
 
+  const versionOf = (x) => (/^[\w.-]+$/.test((x && x.version) || "") ? x.version : "");
+
+  // the downloads page's list: one line for each release, a link to its own page (patchnotes/#1.75). skip: a version left out
+  function patchNotesList(view, parent, page, skip) {
+    parent.textContent = "";
+    const intro = el("div", "pn-intro forum-body");
+    if (!skip) blocks(view && view.content && view.content.intro, intro);
+    if (intro.childNodes.length) parent.append(intro);
+    const list = el("div", "pn-list");
+    for (const x of (view && view.page && view.page.entries) || []) {
+      if (!versionOf(x) || x.version === skip) continue;
+      const row = el("a", "pn-entry pn-link");
+      row.href = page + "#" + x.version;
+      const head = noteHead(view, x);
+      head.append(el("span", "pn-go", "Read"));
+      row.append(head);
+      list.append(row);
+    }
+    if (list.childNodes.length) parent.append(list);
+    else if (!skip) parent.append(el("p", "pn-empty", "No patch notes yet."));
+    return list.childNodes.length;
+  }
+
+  // one release's notes as a page of their own: its parts (a paragraph that begins with a bold line of its own) under headings, with a
+  // button for each at the top. false: there is no such release
+  function patchNotesRelease(view, version, parent) {
+    parent.textContent = "";
+    const entries = (view && view.page && view.page.entries) || [];
+    const i = entries.findIndex((x) => x.version === version);
+    if (i < 0) return false;
+    parent.append(noteHead(view, entries[i]));
+    const jump = el("div", "pn-jump");
+    const body = el("div", "pn-body forum-body");
+    parent.append(jump, body);
+    for (const b of (view.content && view.content.entries && view.content.entries[i]) || []) {
+      const c = b && b.t === "p" && Array.isArray(b.c) ? b.c : [];
+      const head = c[0] && c[0].t === "b" && Array.isArray(c[0].c) && c[0].c.length === 1 && typeof c[0].c[0] === "string"
+        && typeof c[1] === "string" && c[1].startsWith("\n") ? c[0].c[0] : "";
+      if (!head) {
+        noteBlocks([b], body);
+        continue;
+      }
+      const h = el("h2", "pn-part", head);
+      const to = el("button", "pn-to", head);
+      to.type = "button";
+      to.addEventListener("click", () => h.scrollIntoView({ behavior: "smooth" }));
+      jump.append(to);
+      body.append(h);
+      noteBlocks([{ t: "p", c: [c[1].slice(1), ...c.slice(2)] }], body);
+    }
+    if (jump.childNodes.length < 3) jump.remove();
+    return true;
+  }
+
   function patchNotesEditor(box, view, call, onSaved) {
     box.textContent = "";
     const msg = el("p", "forum-row-meta");
@@ -475,5 +529,5 @@
     patchNotes(view, preview);
   }
 
-  window.H9ForumRender = { blocks, needs, needsEditor, patchNotes, patchNotesEditor };
+  window.H9ForumRender = { blocks, needs, needsEditor, patchNotes, patchNotesList, patchNotesRelease, patchNotesEditor };
 })();
