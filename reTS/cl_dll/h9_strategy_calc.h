@@ -931,6 +931,8 @@ struct Rgb
 const Rgb NEUTRAL = {170, 170, 176}; // a zone nobody holds, a free node, a spectator's name
 const Rgb MSR = {90, 150, 235};      // side 1, the scoreboard's blue
 const Rgb INS = {226, 92, 72};       // side 2, the scoreboard's red
+const Rgb SIDE3_MAP = {240, 216, 36}; // sides 3 and 4 on the radar and the glows: the command windows' yellow and green
+const Rgb SIDE4_MAP = {112, 200, 58};
 const Rgb AMBER = {240, 176, 48};    // a zone being taken
 const Rgb CUT = {240, 56, 48};       // a refinery cut off
 const Rgb MARK = {250, 240, 160};    // the commander's marks
@@ -944,7 +946,7 @@ const Rgb SELF = {245, 245, 250};    // the player's own arrow
 
 inline Rgb SideColour(int side)
 {
-	return side == 1 ? MSR : (side == 2 ? INS : NEUTRAL);
+	return side == 1 ? MSR : (side == 2 ? INS : (side == 3 ? SIDE3_MAP : (side == 4 ? SIDE4_MAP : NEUTRAL)));
 }
 
 inline Rgb MarkColour(int kind)

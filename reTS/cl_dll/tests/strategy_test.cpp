@@ -1017,6 +1017,7 @@ static void CheckFourSides()
 {
 	static Model m;
 	Clear(m);
+	CHECK(SideColour(3).r == SIDE3_MAP.r && SideColour(4).g == SIDE4_MAP.g && SideColour(5).r == NEUTRAL.r && SideColour(2).r == INS.r);
 	CHECK(Hello(7, 4, 5, VERSION4).To(m));
 	CHECK(m.on && m.v4 && m.side == 4);
 	Msg z;

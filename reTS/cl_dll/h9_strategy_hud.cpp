@@ -180,7 +180,7 @@ int MsgRadar(const char* pszName, int iSize, void* pbuf)
 }
 
 // _h9st is what the server reads: 1 while this game draws any of the Strategy screen (the radar, the markers or the team chat window),
-// a 2 after it: this game knows the units UNIT_MUTANT and UNIT_FOEAI, and a 3 after that: it reads LOOK.
+// a 2 after it: this game knows the units UNIT_MUTANT and UNIT_FOEAI, and a 3 after that: it reads LOOK; a 4 instead: also version 2 of the feed.
 void SyncUserinfo()
 {
 	if (!s_cvInfo)
@@ -188,7 +188,7 @@ void SyncUserinfo()
 	if (!s_cvChat)
 		s_cvChat = gEngfuncs.pfnGetCvarPointer("cl_h9_teamchat");
 	const bool any = Value(s_cvRadar, 1) != 0.0f || Value(s_cvMarkers, 1) != 0.0f || Value(s_cvChat, 1) != 0.0f;
-	const char* want = any ? "123" : "0";
+	const char* want = any ? "124" : "0";
 	if (!s_cvInfo->string || 0 != strcmp(s_cvInfo->string, want))
 		gEngfuncs.Cvar_Set(INFOKEY, want);
 }
@@ -684,7 +684,7 @@ void H9Strategy_Init()
 	s_cvSize = CVAR_CREATE("cl_h9_st_radar_size", "22", FCVAR_ARCHIVE);
 	s_cvRotate = CVAR_CREATE("cl_h9_st_radar_rotate", "1", FCVAR_ARCHIVE);
 	s_cvMarkers = CVAR_CREATE("cl_h9_st_markers", "1", FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE(INFOKEY, "123", 0);
+	s_cvInfo = CVAR_CREATE(INFOKEY, "124", 0);
 	gEngfuncs.pfnAddCommand("h9_st_radar_zoom", CmdZoom);
 	gEngfuncs.pfnHookUserMsg("H9StRadar", MsgRadar);
 	s_Hud.Init();
