@@ -798,12 +798,10 @@ new Float:g_save_origin[MAXPL][3];
 new Float:g_spawns[TSM_MAXSPAWNS][3];
 new g_spawn_count = 0;
 
-new Float:g_spawn_t1[TSM_MAXSPAWNS][3];
-new g_spawn_t1_count = 0;
-new Float:g_spawn_t2[TSM_MAXSPAWNS][3];
-new g_spawn_t2_count = 0;
-new g_spawn_t1_tier[TSM_MAXSPAWNS];                       // forward tier of each point; 0 is the team default set
-new g_spawn_t2_tier[TSM_MAXSPAWNS];
+// by side (1 to TSM_SIDES). Sides 3 and 4 get points only from tsm_spawn lines and from a mode
+new Float:g_spawn_t[TSM_SIDES + 1][TSM_MAXSPAWNS][3];
+new g_spawn_t_count[TSM_SIDES + 1];
+new g_spawn_t_tier[TSM_SIDES + 1][TSM_MAXSPAWNS];         // forward tier of each point; 0 is the team default set
 
 new g_cv_enabled, g_cv_rounds, g_cv_freeze, g_cv_roundtime, g_cv_minteam;
 new bool:g_was_enabled = true;                 // tsm_enabled as watch_enabled() last saw it
@@ -1211,8 +1209,7 @@ new g_pc_customweapons; // h9_customweapons, which reTS registers (1 plays the P
 // Facing for each team spawn. Only meaningful for config-placed spawns -- the
 // entity scan has no angles to copy, so it leaves players looking wherever they
 // already were.
-new Float:g_ang_t1[TSM_MAXSPAWNS][3];
-new Float:g_ang_t2[TSM_MAXSPAWNS][3];
+new Float:g_ang_t[TSM_SIDES + 1][TSM_MAXSPAWNS][3];
 new bool:g_spawns_have_angles = false;
 new g_cfg_spawns = 0;        // how many spawns the per-map cfg supplied
 
@@ -8283,7 +8280,7 @@ collect_spawns()
 		{
 			g_spawn_count = 0;
 			tlog("[TSM] Using configured spawns for %s (team1=%d team2=%d).",
-				g_mapname, g_spawn_t1_count, g_spawn_t2_count);
+				g_mapname, g_spawn_t_count[1], g_spawn_t_count[2]);
 			return;
 		}
 
@@ -8358,20 +8355,20 @@ collect_spawns()
  */
 partition_spawns()
 {
-	g_spawn_t1_count = 0;
-	g_spawn_t2_count = 0;
+	g_spawn_t_count[1] = 0;
+	g_spawn_t_count[2] = 0;
 
 	if (g_spawn_count < 2)
 	{
 		// Nothing to split. Both teams share what little there is.
 		for (new i = 0; i < g_spawn_count; i++)
 		{
-			copy_vec(g_spawn_t1[g_spawn_t1_count], g_spawns[i]);
-			g_spawn_t1_tier[g_spawn_t1_count] = 0;
-			g_spawn_t1_count++;
-			copy_vec(g_spawn_t2[g_spawn_t2_count], g_spawns[i]);
-			g_spawn_t2_tier[g_spawn_t2_count] = 0;
-			g_spawn_t2_count++;
+			copy_vec(g_spawn_t[1][g_spawn_t_count[1]], g_spawns[i]);
+			g_spawn_t_tier[1][g_spawn_t_count[1]] = 0;
+			g_spawn_t_count[1]++;
+			copy_vec(g_spawn_t[2][g_spawn_t_count[2]], g_spawns[i]);
+			g_spawn_t_tier[2][g_spawn_t_count[2]] = 0;
+			g_spawn_t_count[2]++;
 		}
 		tlog("[TSM] Only %d spawn(s) -- teams share them.", g_spawn_count);
 		return;
@@ -8400,26 +8397,26 @@ partition_spawns()
 		new Float:db = get_distance_f(g_spawns[k], g_spawns[best_b]);
 		if (da <= db)
 		{
-			if (g_spawn_t1_count < sizeof(g_spawn_t1))
+			if (g_spawn_t_count[1] < TSM_MAXSPAWNS)
 			{
-				copy_vec(g_spawn_t1[g_spawn_t1_count], g_spawns[k]);
-				g_spawn_t1_tier[g_spawn_t1_count] = 0;
-				g_spawn_t1_count++;
+				copy_vec(g_spawn_t[1][g_spawn_t_count[1]], g_spawns[k]);
+				g_spawn_t_tier[1][g_spawn_t_count[1]] = 0;
+				g_spawn_t_count[1]++;
 			}
 		}
 		else
 		{
-			if (g_spawn_t2_count < sizeof(g_spawn_t2))
+			if (g_spawn_t_count[2] < TSM_MAXSPAWNS)
 			{
-				copy_vec(g_spawn_t2[g_spawn_t2_count], g_spawns[k]);
-				g_spawn_t2_tier[g_spawn_t2_count] = 0;
-				g_spawn_t2_count++;
+				copy_vec(g_spawn_t[2][g_spawn_t_count[2]], g_spawns[k]);
+				g_spawn_t_tier[2][g_spawn_t_count[2]] = 0;
+				g_spawn_t_count[2]++;
 			}
 		}
 	}
 
 	tlog("[TSM] Spawn clusters: team1=%d team2=%d (anchors %.0f units apart).",
-		g_spawn_t1_count, g_spawn_t2_count, best_d);
+		g_spawn_t_count[1], g_spawn_t_count[2], best_d);
 }
 
 copy_vec(Float:dest[3], const Float:src[3])
@@ -9026,23 +9023,20 @@ public cmd_shuffle(id, level, cid)
 
 add_cfg_spawn(team, const Float:org[3], const Float:ang[3], tier = 0)
 {
-	if (team == 1 && g_spawn_t1_count < sizeof(g_spawn_t1))
-	{
-		copy_vec(g_spawn_t1[g_spawn_t1_count], org);
-		g_spawn_t1_tier[g_spawn_t1_count] = tier;
-		copy_vec(g_ang_t1[g_spawn_t1_count], ang);
-		g_spawn_t1_count++;
-	}
-	else if (team == 2 && g_spawn_t2_count < sizeof(g_spawn_t2))
-	{
-		copy_vec(g_spawn_t2[g_spawn_t2_count], org);
-		g_spawn_t2_tier[g_spawn_t2_count] = tier;
-		copy_vec(g_ang_t2[g_spawn_t2_count], ang);
-		g_spawn_t2_count++;
-	}
-	else
+	if (team < 1 || team > TSM_SIDES || g_spawn_t_count[team] >= TSM_MAXSPAWNS)
 	{
 		return 0;
+	}
+	new at = g_spawn_t_count[team];
+	copy_vec(g_spawn_t[team][at], org);
+	g_spawn_t_tier[team][at] = tier;
+	copy_vec(g_ang_t[team][at], ang);
+	g_spawn_t_count[team]++;
+
+	// A point of side 3 or 4 is read before the mode has said how many sides there are: it is only kept.
+	if (team > 2)
+	{
+		return 1;
 	}
 
 	g_cfg_spawns++;
@@ -9101,7 +9095,7 @@ public srv_spawn()
 		tier = str_to_num(a);
 	}
 
-	if (!is_side(team))
+	if (team < 1 || team > TSM_SIDES)
 	{
 		server_print("[TSM] tsm_spawn: team must be 1 or 2, got %d", team);
 		return PLUGIN_HANDLED;
@@ -9124,8 +9118,7 @@ spawn_cfg_path(path[], len)
 load_spawn_cfg()
 {
 	g_cfg_spawns = 0;
-	g_spawn_t1_count = 0;
-	g_spawn_t2_count = 0;
+	arrayset(g_spawn_t_count, 0, sizeof g_spawn_t_count);
 	g_spawns_have_angles = false;
 
 	new path[160];
@@ -9140,7 +9133,7 @@ load_spawn_cfg()
 	server_cmd("exec %s", path);
 	server_exec();
 	tlog("[TSM] Loaded %d spawn(s) from %s (team1=%d team2=%d)",
-		g_cfg_spawns, path, g_spawn_t1_count, g_spawn_t2_count);
+		g_cfg_spawns, path, g_spawn_t_count[1], g_spawn_t_count[2]);
 
 	prune_map_spawns();
 	return g_cfg_spawns;
@@ -9191,21 +9184,14 @@ prune_map_spawns()
 
 	new dropped = 0;
 
-	for (new team = 1; team <= 2; team++)
+	for (new team = 1; team <= TSM_SIDES; team++)
 	{
-		new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+		new count = g_spawn_t_count[team];
 
 		for (new i = count - 1; i >= 0; i--)
 		{
 			new Float:org[3];
-			if (team == 1)
-			{
-				copy_vec(org, g_spawn_t1[i]);
-			}
-			else
-			{
-				copy_vec(org, g_spawn_t2[i]);
-			}
+			copy_vec(org, g_spawn_t[team][i]);
 
 			if (!is_map_spawn(org))
 			{
@@ -9215,18 +9201,9 @@ prune_map_spawns()
 			// Shuffle the rest down over the hole, exactly as amx_tsm_spawn_del does.
 			for (new k = i; k < count - 1; k++)
 			{
-				if (team == 1)
-				{
-					copy_vec(g_spawn_t1[k], g_spawn_t1[k + 1]);
-					copy_vec(g_ang_t1[k], g_ang_t1[k + 1]);
-					g_spawn_t1_tier[k] = g_spawn_t1_tier[k + 1];
-				}
-				else
-				{
-					copy_vec(g_spawn_t2[k], g_spawn_t2[k + 1]);
-					copy_vec(g_ang_t2[k], g_ang_t2[k + 1]);
-					g_spawn_t2_tier[k] = g_spawn_t2_tier[k + 1];
-				}
+				copy_vec(g_spawn_t[team][k], g_spawn_t[team][k + 1]);
+				copy_vec(g_ang_t[team][k], g_ang_t[team][k + 1]);
+				g_spawn_t_tier[team][k] = g_spawn_t_tier[team][k + 1];
 			}
 
 			count--;
@@ -9235,19 +9212,12 @@ prune_map_spawns()
 				team, i + 1, org[0], org[1], org[2]);
 		}
 
-		if (team == 1)
-		{
-			g_spawn_t1_count = count;
-		}
-		else
-		{
-			g_spawn_t2_count = count;
-		}
+		g_spawn_t_count[team] = count;
 	}
 
 	if (dropped)
 	{
-		g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+		g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 		tlog("[TSM] Pruned %d map spawn(s) from the custom set. Run amx_tsm_spawn_save to keep it that way.",
 			dropped);
 	}
@@ -9314,10 +9284,10 @@ public cmd_spawn_add(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	new n = g_spawn_t2_count;
+	new n = g_spawn_t_count[2];
 	if (team == 1)
 	{
-		n = g_spawn_t1_count;
+		n = g_spawn_t_count[1];
 	}
 	console_print(id, "[TSM] Team %d spawn #%d added at %.0f %.0f %.0f. Run amx_tsm_spawn_save to keep it.",
 		team, n, org[0], org[1], org[2]);
@@ -9344,7 +9314,7 @@ public cmd_spawn_del(id, level, cid)
 	read_argv(2, a, charsmax(a));
 	new n = str_to_num(a);
 
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[(team >= 1 && team <= TSM_SIDES) ? team : 2];
 	if (!is_side(team) || n < 1 || n > count)
 	{
 		console_print(id, "[TSM] usage: amx_tsm_spawn_del <1|2> <1..%d>", count);
@@ -9354,71 +9324,36 @@ public cmd_spawn_del(id, level, cid)
 	// Shuffle the rest down over the hole.
 	for (new i = n - 1; i < count - 1; i++)
 	{
-		if (team == 1)
-		{
-			copy_vec(g_spawn_t1[i], g_spawn_t1[i + 1]);
-			copy_vec(g_ang_t1[i], g_ang_t1[i + 1]);
-			g_spawn_t1_tier[i] = g_spawn_t1_tier[i + 1];
-		}
-		else
-		{
-			copy_vec(g_spawn_t2[i], g_spawn_t2[i + 1]);
-			copy_vec(g_ang_t2[i], g_ang_t2[i + 1]);
-			g_spawn_t2_tier[i] = g_spawn_t2_tier[i + 1];
-		}
+		copy_vec(g_spawn_t[team][i], g_spawn_t[team][i + 1]);
+		copy_vec(g_ang_t[team][i], g_ang_t[team][i + 1]);
+		g_spawn_t_tier[team][i] = g_spawn_t_tier[team][i + 1];
 	}
 
-	if (team == 1)
-	{
-		g_spawn_t1_count--;
-	}
-	else
-	{
-		g_spawn_t2_count--;
-	}
-	g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+	g_spawn_t_count[team]--;
+	g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 
 	console_print(id, "[TSM] Removed team %d spawn #%d. team1=%d team2=%d. Run amx_tsm_spawn_save to keep it.",
-		team, n, g_spawn_t1_count, g_spawn_t2_count);
+		team, n, g_spawn_t_count[1], g_spawn_t_count[2]);
 	return PLUGIN_HANDLED;
 }
 
 /// Removes one forward tier's points from a team's list, keeping the rest in order.
 drop_tier(team, tier)
 {
-	if (team == 1)
+	new n = 0;
+	for (new i = 0; i < g_spawn_t_count[team]; i++)
 	{
-		new n = 0;
-		for (new i = 0; i < g_spawn_t1_count; i++)
+		if (g_spawn_t_tier[team][i] == tier)
 		{
-			if (g_spawn_t1_tier[i] == tier)
-			{
-				continue;
-			}
-			copy_vec(g_spawn_t1[n], g_spawn_t1[i]);
-			copy_vec(g_ang_t1[n], g_ang_t1[i]);
-			g_spawn_t1_tier[n] = g_spawn_t1_tier[i];
-			n++;
+			continue;
 		}
-		g_spawn_t1_count = n;
+		copy_vec(g_spawn_t[team][n], g_spawn_t[team][i]);
+		copy_vec(g_ang_t[team][n], g_ang_t[team][i]);
+		g_spawn_t_tier[team][n] = g_spawn_t_tier[team][i];
+		n++;
 	}
-	else
-	{
-		new n = 0;
-		for (new i = 0; i < g_spawn_t2_count; i++)
-		{
-			if (g_spawn_t2_tier[i] == tier)
-			{
-				continue;
-			}
-			copy_vec(g_spawn_t2[n], g_spawn_t2[i]);
-			copy_vec(g_ang_t2[n], g_ang_t2[i]);
-			g_spawn_t2_tier[n] = g_spawn_t2_tier[i];
-			n++;
-		}
-		g_spawn_t2_count = n;
-	}
-	g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+	g_spawn_t_count[team] = n;
+	g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 }
 public cmd_spawn_clear(id, level, cid)
 {
@@ -9438,6 +9373,35 @@ public cmd_spawn_clear(id, level, cid)
 		drop = str_to_num(tierarg);
 	}
 
+	// Sides 3 and 4, where the match has them: a 3 or a 4 means that side alone, "all" takes them along.
+	if (team > 2 && is_side(team))
+	{
+		if (drop >= 0)
+		{
+			drop_tier(team, drop);
+		}
+		else
+		{
+			g_spawn_t_count[team] = 0;
+		}
+		console_print(id, "[TSM] Team %d spawns cleared, %d left. Run amx_tsm_spawn_save to keep it.", team, g_spawn_t_count[team]);
+		return PLUGIN_HANDLED;
+	}
+	for (new s = 3; s <= g_sides; s++)
+	{
+		if (team != 1 && team != 2)
+		{
+			if (drop >= 0)
+			{
+				drop_tier(s, drop);
+			}
+			else
+			{
+				g_spawn_t_count[s] = 0;
+			}
+		}
+	}
+
 	if (drop >= 0)
 	{
 		if (team != 2)
@@ -9453,17 +9417,17 @@ public cmd_spawn_clear(id, level, cid)
 	{
 		if (team != 2)
 		{
-			g_spawn_t1_count = 0;
+			g_spawn_t_count[1] = 0;
 		}
 		if (team != 1)
 		{
-			g_spawn_t2_count = 0;
+			g_spawn_t_count[2] = 0;
 		}
 	}
 
-	g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+	g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 	console_print(id, "[TSM] Cleared. team1=%d team2=%d. Run amx_tsm_spawn_save to persist.",
-		g_spawn_t1_count, g_spawn_t2_count);
+		g_spawn_t_count[1], g_spawn_t_count[2]);
 	return PLUGIN_HANDLED;
 }
 
@@ -9483,15 +9447,23 @@ public cmd_spawn_list(id, level, cid)
 	console_print(id, "[TSM] Map %s -- %d configured spawn(s), facing stored: %s",
 		g_mapname, g_cfg_spawns, angnote);
 
-	for (new i = 0; i < g_spawn_t1_count; i++)
+	for (new i = 0; i < g_spawn_t_count[1]; i++)
 	{
 		console_print(id, "  T1 #%d  %.0f %.0f %.0f  yaw %.0f  tier %d",
-			i + 1, g_spawn_t1[i][0], g_spawn_t1[i][1], g_spawn_t1[i][2], g_ang_t1[i][1], g_spawn_t1_tier[i]);
+			i + 1, g_spawn_t[1][i][0], g_spawn_t[1][i][1], g_spawn_t[1][i][2], g_ang_t[1][i][1], g_spawn_t_tier[1][i]);
 	}
-	for (new i = 0; i < g_spawn_t2_count; i++)
+	for (new i = 0; i < g_spawn_t_count[2]; i++)
 	{
 		console_print(id, "  T2 #%d  %.0f %.0f %.0f  yaw %.0f  tier %d",
-			i + 1, g_spawn_t2[i][0], g_spawn_t2[i][1], g_spawn_t2[i][2], g_ang_t2[i][1], g_spawn_t2_tier[i]);
+			i + 1, g_spawn_t[2][i][0], g_spawn_t[2][i][1], g_spawn_t[2][i][2], g_ang_t[2][i][1], g_spawn_t_tier[2][i]);
+	}
+	for (new s = 3; s <= TSM_SIDES; s++)
+	{
+		for (new i = 0; i < g_spawn_t_count[s]; i++)
+		{
+			console_print(id, "  T%d #%d  %.0f %.0f %.0f  yaw %.0f  tier %d", s,
+				i + 1, g_spawn_t[s][i][0], g_spawn_t[s][i][1], g_spawn_t[s][i][2], g_ang_t[s][i][1], g_spawn_t_tier[s][i]);
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -9536,29 +9508,44 @@ public cmd_spawn_save(id, level, cid)
 	 */
 	new written = 0, skipped = 0;
 
-	for (new i = 0; i < g_spawn_t1_count; i++)
+	for (new i = 0; i < g_spawn_t_count[1]; i++)
 	{
-		if (is_map_spawn(g_spawn_t1[i]))
+		if (is_map_spawn(g_spawn_t[1][i]))
 		{
 			skipped++;
 			continue;
 		}
 		formatex(line, charsmax(line), "tsm_spawn 1 %.2f %.2f %.2f %.2f %.2f %d",
-			g_spawn_t1[i][0], g_spawn_t1[i][1], g_spawn_t1[i][2], g_ang_t1[i][0], g_ang_t1[i][1], g_spawn_t1_tier[i]);
+			g_spawn_t[1][i][0], g_spawn_t[1][i][1], g_spawn_t[1][i][2], g_ang_t[1][i][0], g_ang_t[1][i][1], g_spawn_t_tier[1][i]);
 		write_file(path, line);
 		written++;
 	}
-	for (new i = 0; i < g_spawn_t2_count; i++)
+	for (new i = 0; i < g_spawn_t_count[2]; i++)
 	{
-		if (is_map_spawn(g_spawn_t2[i]))
+		if (is_map_spawn(g_spawn_t[2][i]))
 		{
 			skipped++;
 			continue;
 		}
 		formatex(line, charsmax(line), "tsm_spawn 2 %.2f %.2f %.2f %.2f %.2f %d",
-			g_spawn_t2[i][0], g_spawn_t2[i][1], g_spawn_t2[i][2], g_ang_t2[i][0], g_ang_t2[i][1], g_spawn_t2_tier[i]);
+			g_spawn_t[2][i][0], g_spawn_t[2][i][1], g_spawn_t[2][i][2], g_ang_t[2][i][0], g_ang_t[2][i][1], g_spawn_t_tier[2][i]);
 		write_file(path, line);
 		written++;
+	}
+	for (new s = 3; s <= TSM_SIDES; s++)
+	{
+		for (new i = 0; i < g_spawn_t_count[s]; i++)
+		{
+			if (is_map_spawn(g_spawn_t[s][i]))
+			{
+				skipped++;
+				continue;
+			}
+			formatex(line, charsmax(line), "tsm_spawn %d %.2f %.2f %.2f %.2f %.2f %d", s,
+				g_spawn_t[s][i][0], g_spawn_t[s][i][1], g_spawn_t[s][i][2], g_ang_t[s][i][0], g_ang_t[s][i][1], g_spawn_t_tier[s][i]);
+			write_file(path, line);
+			written++;
+		}
 	}
 
 	console_print(id, "[TSM] Saved %d spawn(s) to %s", written, path);
@@ -9594,11 +9581,7 @@ public cmd_spawn_tp(id, level, cid)
 	read_argv(2, a, charsmax(a));
 	new n = str_to_num(a);
 
-	new count = g_spawn_t2_count;
-	if (team == 1)
-	{
-		count = g_spawn_t1_count;
-	}
+	new count = g_spawn_t_count[(team >= 1 && team <= TSM_SIDES) ? team : 2];
 
 	if (!is_side(team) || n < 1 || n > count)
 	{
@@ -9607,14 +9590,7 @@ public cmd_spawn_tp(id, level, cid)
 	}
 
 	new Float:org[3];
-	if (team == 1)
-	{
-		copy_vec(org, g_spawn_t1[n - 1]);
-	}
-	else
-	{
-		copy_vec(org, g_spawn_t2[n - 1]);
-	}
+	copy_vec(org, g_spawn_t[team][n - 1]);
 
 	engfunc(EngFunc_SetOrigin, id, org);
 	console_print(id, "[TSM] Teleported to team %d spawn #%d.", team, n);
@@ -24163,7 +24139,7 @@ public fw_prethink(id)
 			/*
 			 * CHECKED, AND RESOLVED, EXACTLY ONCE PER HOLD. Without g_warmup_spread,
 			 * this ran every single frame of warmup/ready-up -- and place_at_spawn()
-			 * picks its destination from g_spawn_t1/g_spawn_t2, which are themselves
+			 * picks its destination from g_spawn_t, which are themselves
 			 * built FROM g_spawns (see where they're populated), so the point a body
 			 * was just moved to is, by construction, also within TSM_SPAWN_CLEARANCE
 			 * of an entry in g_spawns. The very next frame's on_spawn check found that
@@ -27162,10 +27138,10 @@ finish_round_start()
 spawn_tier_points(team, tier, idx[], size)
 {
 	new n = 0;
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[team];
 	for (new i = 0; i < count; i++)
 	{
-		new t = (team == 1) ? g_spawn_t1_tier[i] : g_spawn_t2_tier[i];
+		new t = g_spawn_t_tier[team][i];
 		// TSM_SPAWN_SETS asks for every point of the forward tiers a mode has opened for the team
 		new bool:take = (tier == TSM_SPAWN_SETS) ? (t >= 1 && t <= TSM_SPAWN_TIER_MAX && g_open_set[team][t] != 0) : (t == tier);
 		if (take && n < size)
@@ -27233,14 +27209,7 @@ bool:pick_spawn_point(id, team, tier, slot, Float:org[3], Float:ang[3])
 	for (new k = 0; k < n; k++)
 	{
 		new Float:cand[3];
-		if (team == 1)
-		{
-			copy_vec(cand, g_spawn_t1[idx[k]]);
-		}
-		else
-		{
-			copy_vec(cand, g_spawn_t2[idx[k]]);
-		}
+		copy_vec(cand, g_spawn_t[team][idx[k]]);
 
 		new bool:occupied = false;
 		for (new o = 0; o < onum; o++)
@@ -27281,36 +27250,28 @@ bool:pick_spawn_point(id, team, tier, slot, Float:org[3], Float:ang[3])
 		pick = (fn > 0) ? free[random_num(0, fn - 1)] : random_num(0, n - 1);
 	}
 
-	if (team == 1)
-	{
-		copy_vec(org, g_spawn_t1[idx[pick]]);
-		copy_vec(ang, g_ang_t1[idx[pick]]);
-	}
-	else
-	{
-		copy_vec(org, g_spawn_t2[idx[pick]]);
-		copy_vec(ang, g_ang_t2[idx[pick]]);
-	}
+	copy_vec(org, g_spawn_t[team][idx[pick]]);
+	copy_vec(ang, g_ang_t[team][idx[pick]]);
 	return true;
 }
 
 /// The middle of a team's spawn points at a tier (0 is its base) in `out`, and how many there are; 0 and zeros for none.
 spawn_middle(team, tier, Float:out[3])
 {
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[team];
 	new n = 0;
 	out[0] = 0.0;
 	out[1] = 0.0;
 	out[2] = 0.0;
 	for (new i = 0; i < count; i++)
 	{
-		if (((team == 1) ? g_spawn_t1_tier[i] : g_spawn_t2_tier[i]) != tier)
+		if ((g_spawn_t_tier[team][i]) != tier)
 		{
 			continue;
 		}
-		out[0] += (team == 1) ? g_spawn_t1[i][0] : g_spawn_t2[i][0];
-		out[1] += (team == 1) ? g_spawn_t1[i][1] : g_spawn_t2[i][1];
-		out[2] += (team == 1) ? g_spawn_t1[i][2] : g_spawn_t2[i][2];
+		out[0] += g_spawn_t[team][i][0];
+		out[1] += g_spawn_t[team][i][1];
+		out[2] += g_spawn_t[team][i][2];
 		n++;
 	}
 	if (n > 0)
@@ -27328,9 +27289,18 @@ spawn_middle(team, tier, Float:out[3])
 /// set has a point for the side: its own base.
 front_open_set(team)
 {
-	new foe = (team == 1) ? 2 : 1;
-	new Float:base[3];
-	new bool:known = (spawn_middle(foe, 0, base) > 0);
+	// the bases of every other side of the match; with two, the one other
+	new Float:base[TSM_SIDES + 1][3];
+	new bool:has[TSM_SIDES + 1];
+	new bool:known = false;
+	for (new foe = 1; foe <= g_sides; foe++)
+	{
+		if (foe != team && spawn_middle(foe, 0, base[foe]) > 0)
+		{
+			has[foe] = true;
+			known = true;
+		}
+	}
 	new best = 0;
 	new Float:best_d = 0.0;
 	for (new t = 1; t <= TSM_SPAWN_TIER_MAX; t++)
@@ -27344,7 +27314,18 @@ front_open_set(team)
 		{
 			continue;
 		}
-		new Float:d = known ? get_distance_f(mid, base) : float(t);
+		new Float:d = float(t);
+		if (known)
+		{
+			d = -1.0;
+			for (new foe = 1; foe <= g_sides; foe++)
+			{
+				if (has[foe] && (d < 0.0 || get_distance_f(mid, base[foe]) < d))
+				{
+					d = get_distance_f(mid, base[foe]);
+				}
+			}
+		}
 		if (best == 0 || d < best_d)
 		{
 			best = t;
@@ -27367,10 +27348,10 @@ active_spawn_tier(team)
 	}
 
 	new best = 0;
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[team];
 	for (new i = 0; i < count; i++)
 	{
-		new t = (team == 1) ? g_spawn_t1_tier[i] : g_spawn_t2_tier[i];
+		new t = g_spawn_t_tier[team][i];
 		if (t > best && siege_tier_open(t))
 		{
 			best = t;
@@ -27542,7 +27523,7 @@ place_at_spawn(id, slot = -1, bool:respawn = false, const why[] = "", tier = -1)
 		}
 	}
 
-	if (!found && (is_side(team)))
+	if (!found && (team == 1 || team == 2))
 	{
 		found = pick_spawn_point(id, 3 - team, 0, slot, org, ang);
 		if (found)
@@ -29162,7 +29143,6 @@ public native_bot_side(plugin, params)
 	return bot_side();
 }
 
-/// tsm_set_bot_side(side): moves it to 1 or 2 (anything else is ignored). A mode sets it before it claims. 1 when it was set.
 /// tsm_set_sides(sides): how many sides this map's match has, 2 to 4. Only while a mode holds the claim.
 public native_set_sides(plugin, params)
 {
@@ -29197,6 +29177,7 @@ public native_set_side_name(plugin, params)
 	return 1;
 }
 
+/// tsm_set_bot_side(side): moves it to 1 or 2 (anything else is ignored). A mode sets it before it claims. 1 when it was set.
 public native_set_bot_side(plugin, params)
 {
 	new side = get_param(1);
@@ -29220,19 +29201,19 @@ sync_spawn_roles()
 	new Float:v[3], t, n;
 	for (new i = 0; i < TSM_MAXSPAWNS; i++)
 	{
-		copy_vec(v, g_spawn_t1[i]);
-		copy_vec(g_spawn_t1[i], g_spawn_t2[i]);
-		copy_vec(g_spawn_t2[i], v);
-		copy_vec(v, g_ang_t1[i]);
-		copy_vec(g_ang_t1[i], g_ang_t2[i]);
-		copy_vec(g_ang_t2[i], v);
-		t = g_spawn_t1_tier[i];
-		g_spawn_t1_tier[i] = g_spawn_t2_tier[i];
-		g_spawn_t2_tier[i] = t;
+		copy_vec(v, g_spawn_t[1][i]);
+		copy_vec(g_spawn_t[1][i], g_spawn_t[2][i]);
+		copy_vec(g_spawn_t[2][i], v);
+		copy_vec(v, g_ang_t[1][i]);
+		copy_vec(g_ang_t[1][i], g_ang_t[2][i]);
+		copy_vec(g_ang_t[2][i], v);
+		t = g_spawn_t_tier[1][i];
+		g_spawn_t_tier[1][i] = g_spawn_t_tier[2][i];
+		g_spawn_t_tier[2][i] = t;
 	}
-	n = g_spawn_t1_count;
-	g_spawn_t1_count = g_spawn_t2_count;
-	g_spawn_t2_count = n;
+	n = g_spawn_t_count[1];
+	g_spawn_t_count[1] = g_spawn_t_count[2];
+	g_spawn_t_count[2] = n;
 }
 
 /// tsm_fog(on): the sudden-death fog, on or off, for a claimed mode that brings the bog without sudden death.
@@ -29980,7 +29961,7 @@ public cmd_debug(id, level, cid)
 	console_print(id, "[TSM] mp_teamlist is now '%s' (force_teamlist=%d)",
 		live_list, get_pcvar_num(g_cv_forceteams));
 	console_print(id, "[TSM] warmup_hold_active=%d  spawns: total=%d t1=%d t2=%d",
-		warmup_hold_active() ? 1 : 0, g_spawn_count, g_spawn_t1_count, g_spawn_t2_count);
+		warmup_hold_active() ? 1 : 0, g_spawn_count, g_spawn_t_count[1], g_spawn_t_count[2]);
 
 	new smode[16], bmode[16];
 	get_pcvar_string(g_cv_spawnmode, smode, charsmax(smode));
