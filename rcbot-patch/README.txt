@@ -1661,7 +1661,7 @@ Not tried in a game when it was written. 0: as before.
 CHANGE 53: STRATEGY -- A SIDE THAT IS OUT IS LEFT ALONE (rcbot-ts-out.patch)
 ===============================================================================
 
-    objplan::g_out, setOut, isOut, roleValid, the attacks of planStrategy (bot_objective.h); StratOn (bot.cpp)
+    objplan::g_out, setOut, isOut, roleValid, strategyDemands (bot_objective.h); StratOn (bot.cpp)
 
 With three or four sides a side with nobody on it is out: ts_strategy does not count it for the win. The bots without an order went for its command
 truck and barracks all the same when those were the nearest. Now they go for those of the sides that still have people. What of an empty side's keeps
