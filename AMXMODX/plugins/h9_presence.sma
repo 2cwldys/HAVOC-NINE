@@ -42,14 +42,14 @@
  * lists every player, by slot alone when there is no usable h9_clientid, and h9web names whoever
  * is not a member of the server's community, to be kicked with a link to join.
  *
- * GUESTS (1.17; h9_presence_guests 1, the default). The report also names the people who play here
- * without a proven account ("guests": slot, name, minutes in game, and web 1 for a browser client), for
- * the site's "who's playing" and "online now", where each is marked GUEST; h9web keeps them in memory
- * alone and leaves out every slot whose id is an account's. Bots and HLTV are none, nor is anybody who
- * connects from the machine a dedicated server runs on (own_machine): that is decided here, and no
- * address is sent for it. A browser player comes in through the site's relay, which may well run on
- * this very machine, so h9_web 1 in the userinfo counts wherever it comes from. On a Create Game
- * everybody counts, its own player too. 0: the report says "guests": false and the site shows none.
+ * GUESTS (1.18; h9_presence_guests 1, the default). The report also says how many people play here
+ * without an account ("guestCount"), for the site's "4 playing, 2 guests": that number and nothing about
+ * them. Bots and HLTV are none, nor is anybody who connects from the machine a dedicated server runs on
+ * (own_machine). A browser player comes in through the site's relay, which may well run on this very
+ * machine, so h9_web 1 in the userinfo counts wherever it comes from. On a Create Game everybody
+ * counts, its own player too. Whoever says an h9_clientid is counted once h9web's answer to a report
+ * with it did not call it an account's ("proven", "known"): a player who hides being in game, or whose
+ * game proved nothing, is no guest. 0: the report says false and the site shows no number.
  *
  * FOR OTHER PLUGINS: natives h9p_ready, h9p_server, h9p_server_id, h9p_api, h9p_sign, h9p_nonce,
  * h9p_report_soon and h9p_muted (include/h9_community.inc), which h9_community.sma uses.
@@ -185,7 +185,7 @@
 #pragma dynamic 8192
 
 #define PLUGIN  "H9 Presence"
-#define VERSION "1.17"
+#define VERSION "1.18"
 #define AUTHOR  "2cwldys"
 
 #define MAX_BODY        (MAX_PLAYERS * ROOM_PER_PLAYER + 2048)   // the largest report, in bytes: every
@@ -327,6 +327,8 @@ new bool:g_isbot[MAX_PLAYERS + 1];       // a bot in the slot: H9Link says 2, ne
 new g_hoststate[16];                     // h9web's word on this listen server's own player, or ""
 new g_answered_at = 0;                   // when h9web last took a report (h9_require_account fails open without)
 new bool:g_proven[MAX_PLAYERS + 1];      // the answer's "proven": the slot proved a havoc9.org account
+new bool:g_known[MAX_PLAYERS + 1];       // the answer's "known": the slot's id is an account's all the same
+new g_looked[MAX_PLAYERS + 1];             // g_gen as the last answer saw it: h9web has looked at who is there
 new g_av_account[MAX_PLAYERS + 1];       // the picture every client was last told for each slot
 new g_av_version[MAX_PLAYERS + 1];
 #define TASK_AVATARS 59400               // + slot: the table to a client that just joined
@@ -368,7 +370,7 @@ public plugin_init()
 	g_cv_interval  = register_cvar("h9_presence_interval", "60");
 	g_cv_challenge = register_cvar("h9_presence_challenge", "1");
 	g_cv_names     = register_cvar("h9_presence_names", "0");
-	// People without an account, for the site's lists; and this machine's other addresses, for own_machine
+	// How many play without an account, for the site; and this machine's other addresses, for own_machine
 	g_cv_guests    = register_cvar("h9_presence_guests", "1");
 	g_cv_local     = register_cvar("h9_presence_local", "");
 	// The enrollment code: in the server's rules (FCVAR_SERVER) while h9web looks for it there.
@@ -795,6 +797,7 @@ public client_disconnected(id, bool:drop, message[], maxlen)
 	remove_task(TASK_IDCHAL + id);
 	g_idinfo[id][0] = 0;
 	g_proven[id] = false;
+	g_known[id] = false;
 	if (g_av_account[id])
 	{
 		g_av_account[id] = 0;
@@ -871,6 +874,7 @@ id_changed(id)
 	forget_proof(id);
 	remove_task(TASK_IDCHAL + id);
 	g_proven[id] = false;
+	g_known[id] = false;
 	if (g_linked[id])
 	{
 		g_linked[id] = false;
@@ -1249,7 +1253,9 @@ public on_report_done(EzHttpRequest:request_id)
 				apply_levels(root);
 				apply_host(root);
 				apply_country(root);
-				apply_proven(root);
+				apply_slots(root, "proven", g_proven);
+				apply_slots(root, "known", g_known);
+				apply_looked();
 				if (g_names)
 				{
 					apply_names(root);
@@ -1411,8 +1417,8 @@ build_report(const reason[], const server[])
 	app_raw(",^"players^":[");
 
 	new n = 0, now = get_systime();
-	// who is no guest for now: still proving an account, or with an id the list does not carry (two games
-	// have it, or there is no room), which h9web could not tell from an account's
+	// who is not counted as a guest for now: still proving an account, or with an id h9web has not looked
+	// at yet, or cannot (two games have it, or there is no room), as it may be an account's
 	new bool:held[MAX_PLAYERS + 1];
 	for (new id = 1; id <= g_max; id++)
 	{
@@ -1443,7 +1449,7 @@ build_report(const reason[], const server[])
 	for (new i = 0; i < n; i++)
 	{
 		new bool:full = g_hasid[i] && (!listed_twice(i, n) || g_proof[g_who[i]][0]);
-		held[g_who[i]] = g_hasid[i] && !full;
+		held[g_who[i]] = g_hasid[i] && (!full || g_looked[g_who[i]] != g_gen[g_who[i]]);
 		if (!full && !g_names && !g_members)
 		{
 			continue;
@@ -1718,58 +1724,36 @@ app_name_only(id)
 	app_byte('}');
 }
 
-/** The people here without a proven account, as the report's guests (GUESTS, above). */
+/** How many play here without an account, for the report (GUESTS, above). */
 app_guests(const server[], const bool:held[])
 {
-	app_raw(",^"guests^":");
+	app_raw(",^"guestCount^":");
 	if (!get_pcvar_num(g_cv_guests))
 	{
 		app_raw("false");
 		return;
 	}
-	app_byte('[');
 	new bound[64], net[64], local[256];
 	get_cvar_string("ip", bound, charsmax(bound));
 	get_cvar_string("net_address", net, charsmax(net));
 	get_pcvar_string(g_cv_local, local, charsmax(local));
 	new bool:dedicated = is_dedicated_server() != 0;
-	new ip[64], web[8], name[64], bool:browser, bool:first = true;
+	new ip[64], web[8], n = 0;
 	for (new id = 1; id <= g_max; id++)
 	{
-		if (!g_in[id] || held[id] || g_linked[id] || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+		if (!g_in[id] || held[id] || g_known[id] || player_proven(id) || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
 		{
 			continue;
 		}
 		get_user_info(id, "h9_web", web, charsmax(web));
-		browser = equal(web, "1") != 0;
 		get_user_ip(id, ip, charsmax(ip), 1);
-		if (dedicated && !browser && own_machine(ip, bound, net, server, local))
+		if (dedicated && !equal(web, "1") && own_machine(ip, bound, net, server, local))
 		{
 			continue;
 		}
-		if (g_len > MAX_BODY - ROOM_PER_PLAYER)
-		{
-			break;
-		}
-		if (!first)
-		{
-			app_byte(',');
-		}
-		first = false;
-		get_user_name(id, name, charsmax(name));
-		app_raw("{^"slot^":");
-		app_num(id);
-		app_raw(",^"name^":");
-		app_str(name);
-		app_raw(",^"minutes^":");
-		app_num(max(0, get_user_time(id, 1)) / 60);
-		if (browser)
-		{
-			app_raw(",^"web^":1");
-		}
-		app_byte('}');
+		n++;
 	}
-	app_byte(']');
+	app_num(n);
 }
 
 /**
@@ -1919,7 +1903,7 @@ send_public(bool:closing)
 	}
 	new EzHttpOptions:opt = ezhttp_create_options();
 	ezhttp_option_set_header(opt, "Content-Type", "application/json");
-	ezhttp_option_set_user_agent(opt, "h9_presence/1.17");
+	ezhttp_option_set_user_agent(opt, "h9_presence/1.18");
 	ezhttp_option_set_timeout(opt, 10000);
 	ezhttp_option_set_connect_timeout(opt, 5000);
 	ezhttp_option_set_body(opt, body);
@@ -2694,10 +2678,10 @@ bool:player_proven(id)
 	return g_proven[id] || g_linked[id];
 }
 
-/** The answer's "proven": the slots of this report that proved a havoc9.org account. */
-apply_proven(EzJSON:root)
+/** One of the answer's lists of slots of this report ("proven", "known"), into to. */
+apply_slots(EzJSON:root, const key[], bool:to[])
 {
-	new EzJSON:list = ezjson_object_get_value(root, "proven");
+	new EzJSON:list = ezjson_object_get_value(root, key);
 	if (list == EzInvalid_JSON)
 	{
 		return;
@@ -2708,7 +2692,7 @@ apply_proven(EzJSON:root)
 		{
 			if (g_in[id] && g_sent_gen[id] == g_gen[id])
 			{
-				g_proven[id] = false;
+				to[id] = false;
 			}
 		}
 		new n = ezjson_array_get_count(list);
@@ -2717,11 +2701,36 @@ apply_proven(EzJSON:root)
 			new slot = ezjson_array_get_number(list, i);
 			if (slot >= 1 && slot <= g_max && g_in[slot] && g_sent_gen[slot] == g_gen[slot])
 			{
-				g_proven[slot] = true;
+				to[slot] = true;
 			}
 		}
 	}
 	ezjson_free(list);
+}
+
+/**
+ * h9web has looked at everybody this report carried. Whoever turned out to be a guest just now is counted
+ * from the next report on, which goes soon rather than with the next tick.
+ */
+apply_looked()
+{
+	new bool:news = false;
+	for (new id = 1; id <= g_max; id++)
+	{
+		if (!g_in[id] || g_sent_gen[id] != g_gen[id] || g_looked[id] == g_gen[id])
+		{
+			continue;
+		}
+		g_looked[id] = g_gen[id];
+		if (!g_known[id] && !player_proven(id))
+		{
+			news = true;
+		}
+	}
+	if (news && get_pcvar_num(g_cv_guests))
+	{
+		soon();
+	}
 }
 
 /**

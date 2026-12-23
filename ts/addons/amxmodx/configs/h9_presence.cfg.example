@@ -66,11 +66,11 @@ h9_presence_challenge "1"
 h9_presence_names "0"
 
 
-// Guests: 1 also tells havoc9.org who plays here without an account (the name and the minutes, no
-// address), for "who's playing" and "online now", where each is marked GUEST. 0: none are shown, nor
-// how many. Bots are none, nor is anybody who joins from this machine itself (a player of the browser
-// client is one, though the site's relay may run here). A dedicated server knows its loopback and its
-// main address; one with several can name the others in h9_presence_local, with spaces between.
+// Guests: 1 also tells havoc9.org how many people play here without an account, for "4 playing, 2
+// guests": the number, nothing about them. 0: not even that. Bots do not count, nor does anybody who
+// joins from this machine itself (a player of the browser client does, though the site's relay may run
+// here). A dedicated server knows its loopback and its main address; one with several can name the
+// others in h9_presence_local, with spaces between.
 h9_presence_guests "1"
 h9_presence_local ""
 

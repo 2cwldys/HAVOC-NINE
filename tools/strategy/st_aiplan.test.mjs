@@ -457,3 +457,11 @@ test("three and four sides: nothing of it runs with two, and never two commander
     if (dt < 0.05) assert.ok(low >= (sides === 4 ? 270 : sides === 3 ? 360 : 270), `${sides}: ${low} turns a minute`);
   }
 });
+
+test("three and four sides: no second ore node to be had, credits idle: the factory is built all the same", () => {
+  const p = R.StAp_PlanRefineries;
+  assert.deepEqual([p(1, 0, 4000, 3), p(1, 0, 2499, 9), p(1, 0, 9000, 2), p(1, 1, 9000, 9), p(0, 0, 9000, 9), p(3, 0, 9000, 9)], [2, 1, 1, 1, 0, 3]);
+  const have = { 1: 1, 2: 1, 3: 1, 5: 1 };
+  assert.equal(next({ phase: O, have, nodes: 0, credits: 4000 }), "nothing", "with two sides it waits, as before");
+  assert.equal(next({ phase: O, have: { ...have, 2: p(1, 0, 4000, 3) }, nodes: 0, credits: 4000 }), "factory");
+});

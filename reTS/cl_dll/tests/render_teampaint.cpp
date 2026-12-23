@@ -1,10 +1,12 @@
 // The team paint (h9_teampaint.h) on the models as they are on disk: every model's skins are read, every texture of the first two sides is painted in
 // six colours, and a sheet of a few models is drawn. render_teampaint <models/h9/strategy folder> <gfx/vgui/h9_sides folder> <out folder>
-// Exit code 0: every model painted for two sides can be painted for any.
+// Whose a thing is goes through what the server really sends: dlls/h9_sentside.h, as AddToFullPack does, then the fields and widths of entity_state_t in
+// the mod's delta.lst (<models/h9/strategy folder>/../../../delta.lst). Exit code 0: every model painted for two sides can be painted for any.
 #include "../h9_mdlpic.h"
 #include "../h9_teamsel_pics.h"
 #include "../h9_teampaint.h"
 #include "../h9_teampaint_marks.h"
+#include "../../dlls/h9_sentside.h"
 
 #include <chrono>
 #include <filesystem>
@@ -34,6 +36,29 @@ static Bytes ReadAll(const std::string& path)
 	return o;
 }
 static int At(const Bytes& f, size_t o) { int v; memcpy(&v, &f[o], 4); return v; }
+
+// What the client gets of a field of an entity: its bits as delta.lst has them, nothing when delta.lst does not send it.
+static std::map<std::string, int> s_sent;
+static void ReadDelta(const std::string& path)
+{
+	const Bytes f = ReadAll(path);
+	std::string t(f.begin(), f.end());
+	const size_t from = t.find("\nentity_state_t "), to = t.find("\n}", from == std::string::npos ? 0 : from);
+	if (from == std::string::npos || to == std::string::npos)
+		return;
+	t = t.substr(from, to - from);
+	for (size_t at = 0, end; at < t.size(); at = end + 1)
+	{
+		end = t.find('\n', at);
+		if (end == std::string::npos)
+			end = t.size();
+		char field[64], kind[64];
+		int bits;
+		if (sscanf(t.substr(at, end - at).c_str(), " DEFINE_DELTA( %63[^,], %63[^,], %d", field, kind, &bits) == 3)
+			s_sent[field] = bits;
+	}
+}
+static int Wire(const char* field, int value) { return s_sent.count(field) ? value & ((1 << s_sent[field]) - 1) : 0; }
 
 struct Mdl
 {
@@ -151,6 +176,9 @@ int main(int argc, char** argv)
 		Expect(LayoutOf(3, 1, v, [&](int t) { return bn[t]; }).kind == K_NONE, "a barricade's skins are its damage");
 	}
 
+	ReadDelta(models + "../../../delta.lst");
+	Expect(s_sent.count("skin") && s_sent.count("colormap"), "delta.lst is not read, or sends no skin or colormap");
+
 	const Rgb colours[6] = {{240, 216, 36}, {112, 200, 58}, {160, 60, 220}, {10, 10, 12}, {250, 250, 250}, {240, 120, 20}};
 	Emblem emblem;
 	h9teamsel::Image pic;
@@ -185,6 +213,16 @@ int main(int argc, char** argv)
 				if (m.l.At(w.blue, i) != m.l.At(w.red, i))
 					pairs[m.l.At(w.blue, i)] = m.l.At(w.red, i);
 		}
+		// a thing of each side, whole and damaged, as st_build and mp.dll send it: sides 3 and 4 in nobody's skin
+		const std::string path = "models/h9/strategy/" + e.path().filename().string();
+		for (int side = 0; side <= 4; side++)
+			for (int stage = 0; stage < (m.l.kind == K_WRECK || m.l.kind == K_FLAG ? 1 : 3); stage++)
+			{
+				const int look = side <= 2 ? side : 0;
+				const int skin = m.l.kind == K_BUILDING ? 3 * look + stage : m.l.kind == K_VEHICLE ? look + 3 * stage : m.l.kind == K_WRECK ? 1 + look : look;
+				const Worn w = WornOf(m.l, Wire("skin", skin), h9sentside::Side(Wire("colormap", h9sentside::ToSend(side, path.c_str(), 0))));
+				Expect(w.side == side, e.path().stem().string() + " of side " + std::to_string(side) + ", stage " + std::to_string(stage) + ": the client takes it for side " + std::to_string(w.side));
+			}
 		int own = 0;
 		for (auto& p : pairs)
 		{

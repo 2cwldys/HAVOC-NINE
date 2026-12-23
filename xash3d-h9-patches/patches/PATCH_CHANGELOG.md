@@ -154,8 +154,13 @@ about the first kind:
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 | 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
 | 107 | `engine-h9-worldbatch.patch` | `ref/gl/gl_rsurf.c` (`WB_*`, `R_WorldBatchShutdown`, `R_RenderBrushPolyBatched` new; `R_DrawTextureChains`, `R_BlendLightmaps`, `R_RenderFullbrights`, `R_RenderDetails`, `R_DrawWorld`, `GL_BuildLightmaps`), `gl_opengl.c`, `gl_local.h` | `h9_world_batch` (1, not saved). Without `gl_vbo` the world's faces that follow each other with the same texture, lightmap page, fullbright or detail texture go to the driver in one call, from one buffer. 0: each on its own, as before. After `engine-h9-nrbatch.patch` |
-| 108 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/client/cl_h9browse.c` and `cl_h9modget.c` (new), `engine/client/cl_h9update.c` (`CL_H9Upd_Updater`), `engine/client/cl_motd.c` and `.h` (the view lent to Browse Content), `engine/client/cl_view.c` (`V_PostRender`), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`, `CL_Init`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Windows: `h9_browse` shows havoc9.org's mods page in the menu through `h9webview.dll` (API 5), docs/MODS_BRIDGE.txt, and `h9_modget` has H9XASH-Updater fetch a mod, update it or say which ones were taken down. Not in a dedicated server and not in the browser build. The last engine patch of the chain; the menu patch 109 comes after it |
-| 109 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, Update it, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
+| 108 | `engine-h9-nrorder.patch` | `ref/gl/gl_newrender.c` (`NR_OrderReady`, `NR_WorldOrder`, `NR_DrawWorldOrdered`, `NR_DrawOrdered`, `NR_FreeOrder` new; `NR_DrawList`, `R_NewRenderDrawWorld`, `NR_FreeVBO`) | `h9_nr_order` (1, not saved). `h9_newrenderer`'s pass over the map: the order of the faces is worked out once a map, not by a sort in every frame. 0: as before. After `engine-h9-worldbatch.patch` |
+| 109 | `engine-h9-nrpick.patch` | `ref/gl/gl_newrender.c` (`NR_PickFrame`, `NR_PickFind`, `NR_PickFree` new; `NR_SetFaceShadows`, `NR_ShGridBuild`'s call, `NR_FreeVBO`) | `h9_nr_pick` (1, not saved). `h9_newrenderer`: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame. 0: as before. After `engine-h9-nrorder.patch` |
+| 110 | `engine-h9-corners.patch` | `ref/gl/gl_h9lod.c` (`R_StudioCorners`, `Corners_*` new; `R_StudioLodForget`), `gl_h9lod.h`, `gl_studio.c` (`R_StudioBuildArrayCorners` new; `R_StudioSubmitMesh`, `R_StudioDrawNewRenderArrays`, `R_StudioDrawPoints`), `gl_local.h`, `gl_opengl.c` | `h9_studio_corners` (1, not saved). A model's different corners are worked out and sent once each, not once for every strip that names them, on both renderers. 0: as before. After `engine-h9-nrpick.patch` |
+| 111 | `engine-h9-worldflat.patch` | `ref/gl/gl_rsurf.c` (`WF_*`, `R_WorldFaceSeen`, `R_WorldFlatDecal` new; `R_RecursiveWorldNode`, `R_DrawTextureChains`, `R_BlendLightmaps`, `R_DrawWorld`, `GL_RebuildLightmaps`), `gl_newrender.c` (`NR_DrawFlat`, `R_NewRenderWorldOrder` new; `NR_DrawWorldOrdered`, `NR_DrawList`), `gl_h9water.c`, `gl_decals.c`, `gl_local.h`, `gl_opengl.c` | `h9_world_flat` (1, not saved). What a frame needs of the world's plain faces lies side by side in the memory, the walk down the tree notes a bit a face and the passes run down the bits. Needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1. 0: as before. The same paused scene on h9_st_rustwater with 38 bots: 29.5 ms a frame with 1, 33.6 with 0; the picture differs no more than two pictures of one setting do. After `engine-h9-corners.patch` |
+| 112 | `engine-h9-studiocache.patch` | `engine/common/mod_studio.c` (`h9_store`, `H9_BoxKey`, `H9_StoreFind`, `H9_StoreAdd` new; `Mod_HullForStudio`, `Mod_ClearStudioCache`), `model.c`, `mod_local.h` | xash.dll. `h9_studiocache` (1, not saved). The hit boxes of up to 512 models are kept (8,192 boxes, 1.1 MB), found by a hash; it was about six models. The same boxes. 0: as before. After `engine-h9-worldflat.patch` |
+| 113 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/client/cl_h9browse.c` and `cl_h9modget.c` (new), `engine/client/cl_h9update.c` (`CL_H9Upd_Updater`), `engine/client/cl_motd.c` and `.h` (the view lent to Browse Content), `engine/client/cl_view.c` (`V_PostRender`), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`, `CL_Init`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Windows: `h9_browse` shows havoc9.org's mods page in the menu through `h9webview.dll` (API 5), docs/MODS_BRIDGE.txt, and `h9_modget` has H9XASH-Updater fetch a mod, update it or say which ones were taken down. Not in a dedicated server and not in the browser build. The last engine patch of the chain; the menu patch 109 comes after it |
+| 114 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, Update it, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3660,9 +3665,84 @@ still (floor, building, hills, the gun) differs between old and new no more than
 has two looks between which it changes, also with both off and in older runs: not from these patches.
 NOT verified: a picture of a moving model pixel for pixel.
 
+### 2026-12-22 -- engine-h9-nrorder.patch: the new renderer's order of the map's faces, once a map (new)
+
+What changed: see row 108. `NR_SortChain` sorted each texture's faces in every frame, and each face was asked again for its lightmap page, seam, probe,
+lamps and shadow lamps. Now each face has its place in that order from the start (texture, then `NR_SurfOrder`, then the group that shares a pick of
+shadow lamps), what the list needs of it lies side by side in the memory, and a face with the same state as the one before it only adds its
+triangles. The faces, their state and the depth test are the same. Brush entities and ships go the old way.
+
+Why: with the world in batches (engine-h9-worldbatch.patch) the world still takes 24 ms of a frame's 56 at a base with 38 bots, 25,414 faces, in only
+4,000 calls: the rest is work of the processor.
+
+Verified: h9chain: the link applies plain; built with waf without an error. In one start on h9_st_rustwater, the scene paused, 38 bots at the base:
+`h9_nr_order` 0 43.3 ms a frame, 1 39.1 ms; the two pictures differ in 5 pixels, by 3 of 255 at most.
+
+### 2026-12-22 -- engine-h9-nrpick.patch: the lamps that can shade a part of the map, once a map (new)
+
+What changed: see row 109. Every frame `NR_ShGridBuild` put the frame's shadow lamps into a grid of cells of 256 units, and `NR_SetFaceShadows` walked
+up to 64 cells for every group of faces in view to find the strongest eight. Now a group, a seam or a face of no group keeps the list of all lamps whose
+reach meets its box, the strongest first, from the first time it is seen; the frame's pick runs down that list and takes those with a map. The grid is
+made only when a brush entity or a ship asks for it.
+
+One difference on purpose: the grid holds 65,536 entries and dropped every lamp after that without a word. h9_st_rustwater's 102 lamps need 108,848 if all
+have a map, so a lamp's shadow could be missing on a face and come back with the next look. The lists drop none. Two lamps of exactly the same strength at
+a face may stand in another order than before; it matters only where a face has more than eight.
+
+Why: with `h9_nr_order` 1 this pass still takes 8.2 of the world's 17.3 ms at a base with 38 bots.
+
+Verified: h9chain: the link applies plain; built with waf without an error. In one start on h9_st_rustwater, the scene paused, 38 bots at the base:
+`h9_nr_pick` 0 38.9 ms a frame, 1 32.0 ms; the two pictures differ no more than two pictures of the same setting do.
+
+### 2026-12-22 -- engine-h9-corners.patch: every corner of a model once (new)
+
+What changed: see row 110. A mesh comes as strips and fans, and a corner stands in each of them again: hel_assault.mdl names 8,640 for its 2,880
+triangles, of which 3,179 differ. Each was given its light, place and texture coordinates, copied, copied again by the driver, and all of it a second time
+for `h9_newrenderer`. Now a mesh keeps the list of its different corners (vertex, normal, s, t) and its triangles from the first time it is drawn, and a
+frame works through the list. The triangles, their order and the order of their corners are the strips' own. A model that is freed takes its lists with it
+(`R_StudioLodForget`). Glow shells keep the old way. Also: without a dynamic light at the model the place of each vertex to the lights is not worked out.
+
+Why: the models' meshes take 19 of a frame's 61 ms at a base with 38 bots.
+
+Verified: h9chain: the link applies plain; built with waf without an error. `Corners_Make` as a DLL over 500 models of the game: 2,374 meshes, 1,204,066
+triangles, all the same as from the strips; 1,409,082 corners in place of 2,936,724. In one start on h9_st_rustwater, the scene paused, 38 bots at the
+base: `h9_studio_corners` 0 34.0 ms a frame, 1 32.0 ms; the two pictures differ no more than two pictures of the same setting do.
+
+### 2026-12-22 -- engine-h9-worldflat.patch: the world's faces read once (new)
+
+What changed: see row 111. A frame asked each face in view for its surface, plane, box, texture, lightmap page and polygon, each in another place of the
+memory, and did so in the walk down the tree, for the textures, for the lightmaps and for `h9_newrenderer`'s pass. Now the walk reads one record of 44
+bytes a face, by the face's number, and notes a bit for each face in view, by its place in the order that is worked out once a map (`h9_nr_order`'s, or the
+texture and the lightmap page without the new renderer). The passes run down the bits and read a second short record. What is culled, and how, is
+`R_CullSurface`'s and the fog's rule as before. Old and unchanged is the way of every face that needs more: water, sky, tiled, conveyor, animated, or
+near a dynamic light in this frame. A face with a light style that changes, with a decal, a detail or a glow texture is asked for that only.
+The faces of one texture come in the order of the list, no longer in that of the walk; the depth test decides as before.
+
+Why: with `h9_nr_pick` 1 the world still takes 16 of a frame's 46 ms at a base with 38 bots, for 26,427 faces.
+
+Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
+come with the next start.
+
+### 2026-12-22 -- engine-h9-studiocache.patch: the hit boxes of a whole crowd are kept (new, xash.dll)
+
+What changed: see row 112. Every trace that passes the box of a player, bot or soldier asks `Mod_HullForStudio` for his hit boxes, which means working out
+all his bones. The engine keeps answers, but only 128 boxes, about six players, and drops them all when one more comes. With 38 players at a place nothing
+was ever found again. Now 512 models and 8,192 boxes are kept, the oldest go first. An answer is used again only for the same model (and the same file in
+the memory), sequence, frame, angles, place, size, controllers, blending and shield, and nothing else goes into the engine's own bones. A game library with
+bones of its own (`Server_GetBlendingInterface`; ours has none) keeps the old store. Emptied at a map change as before. Server and client use the same one.
+
+One difference on purpose: the old store did not look at the shield (`v.gamestate` 1), so a man who had just raised or lowered it could be answered with
+the boxes from before.
+
+Verified: h9chain: the link applies plain, `engine-h9-mods.patch` of the branch browse-content applies on top; xash.dll built with waf without an error.
+`tests/studiocache/test_studiocache.py` runs mod_studio.c itself as a library over the game's 1,346 models with hit boxes (78,505 sequences): 1,020,000
+questions about 6 to 3,000 men who move, turn, change model, sequence, frame, controllers, blending and shield, each compared with the boxes worked out
+anew: all the same. A look at one of 38 men who stand: 1.06 microseconds before, 0.05 now. NOT verified: in a game. The xash.dll in H9XASH is not
+built with it yet.
+
 ### 2026-12-22 -- engine-h9-mods.patch: mods in folders of their own (new)
 
-What changed: see row 108. `docs/MODS_BRIDGE.txt`, section 7, has the folders and the files a mod may hold.
+What changed: see row 113. `docs/MODS_BRIDGE.txt`, section 7, has the folders and the files a mod may hold.
 The list `ts_mods/mods.lst` says which mods are on and in what order; what is changed counts from the next start.
 A start with mods writes `ts_mods/starting.txt` and removes it after 60 drawn frames: found again at the next start, the mods stay
 out of that one and the menu says why. A mod with a config is left out whole because the engine runs `ts.rc` and `userconfig.cfg` from whatever

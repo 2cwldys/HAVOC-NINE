@@ -155,7 +155,7 @@
     {
       "kind": "amxx",
       "file": "h9_presence.amxx",
-      "sha256": "24e38da05f1f451fde3a036e2194f6c3dbb14ced5624c521f2afbf6eb6729bdb",
+      "sha256": "a1ccebca194e03ba241a2bfeddc31eb80e0335c79666cfb0d57ddbb3ee4696d2",
       "note": "build 1.74"
     },
     {
@@ -239,7 +239,7 @@
     {
       "kind": "amxx",
       "file": "st_aicmdr.amxx",
-      "sha256": "250691f4a99d69f9a9009279b7a41f2389ff5c5d7fda048ab76afd7df2971261",
+      "sha256": "93f948437a2f2eb5b4986d3f1a66296c79d1147830afaa0b7800c3de45beba83",
       "note": "build 1.74"
     },
     {
@@ -257,7 +257,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "ce4773886ea1b863abee42590aa64c912517953f59a28b41db48cf5f493062ec",
+      "sha256": "b8cba75931f37d611423244ae3d416c48a413e9ec3d6ab02d259e275b07bbaaa",
       "note": "build 1.74"
     },
     {
@@ -275,7 +275,7 @@
     {
       "kind": "amxx",
       "file": "st_duty.amxx",
-      "sha256": "16966088134ace87edc902ecb4e29b1a806b405cbaf81a799686977c1e32c482",
+      "sha256": "69b2a6c9a0824123813e7a001487d23ac1725dca8f966adf0c63a500948e0c12",
       "note": "build 1.74"
     },
     {
@@ -317,7 +317,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "4dc99b20586a4c2e4ab068e5cce9313afe394c989ca73c0c6f0e1c70d457c853",
+      "sha256": "97c75aeba314a89113e2c710493b68be9e25f9e6eb998dea77cf3aa198c2945d",
       "note": "build 1.74"
     },
     {
@@ -329,7 +329,7 @@
     {
       "kind": "amxx",
       "file": "st_radar.amxx",
-      "sha256": "7a888d98195483137d93659b8ad12fe2f56dddcc7a8006279e6bb612fa191252",
+      "sha256": "9570312866fc5df656214e97ae1c75242845290754b08f6258e040dc23decb2d",
       "note": "build 1.74"
     },
     {
@@ -401,7 +401,7 @@
     {
       "kind": "amxx",
       "file": "st_zones.amxx",
-      "sha256": "c6e7cd7e311da13fff4f9065fa3455ecb446325383220afb07548c90311d4a9a",
+      "sha256": "e9d83af130a592cdbdc8b5f90dab13722b78377f9f8d2c40181da69b933b371e",
       "note": "build 1.74"
     },
     {
@@ -515,13 +515,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "3098261ca7dc94a91f060768cf85ed5b5cd3cc87b716d8195fa84332857f4938",
+      "sha256": "3529ee088ae3ab98ca57425ece75e6f5872c910c20fbb73158a6283c21bf8598",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "608969f46cd13194848c4ab22fe8fe2e8fe4807284892cc82640c75abe70a855",
+      "sha256": "1554322220831cebef4addf3a86afd4872e53172173b1411cba6ba282637f20b",
       "note": "build 1.74"
     },
     {

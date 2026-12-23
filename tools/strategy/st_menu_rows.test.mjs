@@ -52,6 +52,22 @@ test("a map with more zones than a page lists them on further pages", () => {
   }
 });
 
+test("a zone is picked by its own number, on any page, and a click on the drawn map by its place in the world", () => {
+  // a zone's row carries the zone's number, and its mark menu works from that number, not from the row
+  assert.match(menu, /formatex\(action, charsmax\(action\), "zi%d", z\);/);
+  assert.match(menu, /new z = str_to_num\(action\[2\]\);[\s\S]{0,120}g_page\[id\] = z;/);
+  assert.match(menu, /new z = g_page\[id\];[\s\S]{0,160}g_ctx_place\[id\] = z;/);
+  // the further pages' numbers never meet a zone's
+  const api = fs.readFileSync("src/include/st_api.inc", "latin1");
+  assert.ok(Number(menu.match(/#define SM_ZONE_MORE\s+(\d+)/)[1]) > Number(api.match(/#define ST_MAX_ZONES\s+(\d+)/)[1]));
+  // the drawn map (the Strategy window and the commander's view) sends world coordinates: no row, no page
+  const fx = fs.readFileSync("reTS/cl_dll/h9_stfx_calc.h", "latin1");
+  assert.match(fx, /"st_map_mark %d %d %d %d", kind, RoundU\(m\.wx\), RoundU\(m\.wy\), RoundU\(m\.wz\)/);
+  assert.match(fx, /"st_map_ping %d %d %d", RoundU\(wx\), RoundU\(wy\), RoundU\(wz\)/);
+  const view = fs.readFileSync("reTS/cl_dll/h9_commander_view.cpp", "latin1");
+  assert.match(view, /Send\("st_map_mark %d %d %d %d", s_iMarkKind, Unit\(x\), Unit\(y\), z\);/);
+});
+
 test("a row that does not fit is said in the log", () => {
   assert.match(menu, /log_amx\("\[STRATEGY\] st_menu: no room for the row/);
 });

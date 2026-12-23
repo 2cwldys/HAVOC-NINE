@@ -977,8 +977,18 @@ bool H9Veh_StepPasses(edict_t* pentTouched, edict_t* pentOther)
 // A standing sentry of Strategy's (st_sentry.sma: classname "turret", iuser1 its kind, 11) that `side`'s vehicles run over: the other side's,
 // while st_sentry_crush is 1 (the plugin registers it, so it is 0 in every other mode; mp.dll change 161).
 #define H9VEH_KIND_SENTRY 11
+// A standing sandbag line of the other side's (st_build's st_building of kind 6), which tanks run over while st_sandbag_crush is 1 (the plugin
+// registers it; mp.dll change 167). A map's own piece that is nobody's stays a wall.
+#define H9VEH_KIND_SANDBAGS 6
+static bool RunsOverBags(int side, const edict_t* e)
+{
+	return side > 0 && e && !e->free && e->v.iuser1 == H9VEH_KIND_SANDBAGS && e->v.takedamage != DAMAGE_NO && e->v.team > 0 && e->v.team != side &&
+		H9Veh_Footprinted(e) && !strcmp(STRING(e->v.classname), "st_building") && StCvar("st_sandbag_crush", 0) != 0;
+}
 static bool RunsOver(int side, const edict_t* e)
 {
+	if (RunsOverBags(side, e))
+		return true;
 	return side > 0 && e && !e->free && e->v.iuser1 == H9VEH_KIND_SENTRY && e->v.solid != SOLID_NOT && e->v.takedamage != DAMAGE_NO && e->v.team > 0 &&
 		e->v.team != side && !strcmp(STRING(e->v.classname), "turret") && StCvar("st_sentry_crush", 0) != 0;
 }
@@ -1040,7 +1050,7 @@ static void ListStatics()
 			}
 			continue;
 		}
-		if (e->v.iuser1 == H9VEH_KIND_SENTRY && s_nSentries < H9VEH_SENTRIES && !strcmp(cls, "turret"))
+		if (s_nSentries < H9VEH_SENTRIES && ((e->v.iuser1 == H9VEH_KIND_SENTRY && !strcmp(cls, "turret")) || (e->v.iuser1 == H9VEH_KIND_SANDBAGS && !strcmp(cls, "st_building"))))
 			s_sentries[s_nSentries++] = i;
 		if ((e->v.iuser1 == H9VEH_KIND_TOWER || e->v.iuser1 == H9VEH_KIND_ATGUN) && s_nGuns < H9VEH_GUNS && !strcmp(cls, "turret"))
 			s_guns[s_nGuns++] = i;
@@ -2783,7 +2793,15 @@ struct CH9VehWorld : World
 		for (int i = 0; i < s_nSentries && n < max; i++)
 		{
 			const edict_t* e = INDEXENT(s_sentries[i]);
-			if (!e || Dist2D(W(e->v.origin), at) > reach + 32 || fabsf(e->v.origin.z - at.z) > 256 || !RunsOver(v->pev->team, e))
+			if (!e || Dist2D(W(e->v.origin), at) > reach + 160 || fabsf(e->v.origin.z - at.z) > 256 || !RunsOver(v->pev->team, e))
+				continue;
+			if (e->v.iuser1 == H9VEH_KIND_SANDBAGS)
+			{
+				if (v->T().mass >= CRUSH_HEAVY && BuildingOther(W(e->v.origin), e->v.angles, e->v.vuser1, s_sentries[i], out[n]))
+					out[n++].bags = true;
+				continue;
+			}
+			if (Dist2D(W(e->v.origin), at) > reach + 32)
 				continue;
 			SentryOther(W(e->v.origin), W(e->v.mins), W(e->v.maxs), s_sentries[i], out[n++]);
 		}
@@ -3039,7 +3057,13 @@ void CH9Vehicle::RunOverSentry(int ent, float speed)
 		return;
 	CBasePlayer* pDriver = Crew(DriverSeat(T()));
 	const Vector at = p->pev->origin + Vector(0, 0, 28);
+	const bool bags = e->v.iuser1 == H9VEH_KIND_SANDBAGS;
 	p->TakeDamage(pev, pDriver ? pDriver->pev : pev, 100000.0f, DMG_CRUSH);
+	if (bags)
+	{
+		s_staticsAt = -1; // st_build has taken it down (its own explosion and notes): no hull of it is met any more
+		return;
+	}
 	if (p->pev->solid != SOLID_NOT)
 		return; // something spared it
 	for (int i = 0; i < 3; i++)
@@ -4226,10 +4250,10 @@ static CH9Vehicle* VehicleOfPlayer(CBasePlayer* pPlayer)
 // that the driver's prediction goes through it as the server's step does (cl_dll/h9_vehicle_pred.cpp).
 bool H9Veh_RunsOver(const edict_t* host, const edict_t* e)
 {
-	if (!e || e->v.iuser1 != H9VEH_KIND_SENTRY || !host || !host->pvPrivateData || !(host->v.flags & FL_CLIENT))
+	if (!e || (e->v.iuser1 != H9VEH_KIND_SENTRY && e->v.iuser1 != H9VEH_KIND_SANDBAGS) || !host || !host->pvPrivateData || !(host->v.flags & FL_CLIENT))
 		return false;
 	CH9Vehicle* p = VehicleOfPlayer((CBasePlayer*)CBaseEntity::Instance(const_cast<edict_t*>(host)));
-	return p && !p->IsAir() && RunsOver(p->pev->team, e);
+	return p && !p->IsAir() && (e->v.iuser1 == H9VEH_KIND_SENTRY || p->T().mass >= CRUSH_HEAVY) && RunsOver(p->pev->team, e);
 }
 
 // A vehicle action of a seated player's (8.10.11): "deploy" (toggle; on, off), "target" (the artillery gunner's: next, aim, or a mark's

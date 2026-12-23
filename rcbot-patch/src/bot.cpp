@@ -11514,6 +11514,8 @@ namespace
 
 	// The bot's eye to a point: nothing between, or the thing itself is what is met first. With bShort the world is asked alone before: where it stands
 	// in the way before the thing's own box begins, no other obstacle can change the answer, and the dear trace against everybody is spared.
+	// Then everybody is asked as a plain box (CHANGE 54): for a line through a man's box the engine works out all his bones, and that only matters
+	// where somebody else's box is what is met first.
 	bool SightRay(const Vector& vEye, const Vector& vTo, const edict_t* pEntity, edict_t* pSelf, const bool bShort)
 	{
 		TraceResult tr;
@@ -11525,6 +11527,18 @@ namespace
 			if (tr.flFraction < 1.0f && !tr.fStartSolid && !tr.fAllSolid &&
 				!sight::reaches(&vEye.x, &tr.vecEndPos.x, &pEntity->v.absmin.x, &pEntity->v.absmax.x))
 				return false;
+
+			gpGlobals->trace_flags |= sight::SIMPLE_BOX; // for the next trace alone: the engine clears it
+			UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);
+
+			const edict_t* pMet = tr.pHit;
+
+			switch (sight::byBoxes(tr.flFraction, pMet == pEntity, pMet != nullptr && pMet->v.solid == SOLID_BSP, tr.fStartSolid || tr.fAllSolid))
+			{
+			case sight::SEEN: return true;
+			case sight::HIDDEN: return false;
+			default: break; // somebody's box is before it: whether he himself is, only his bones tell
+			}
 		}
 
 		UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);

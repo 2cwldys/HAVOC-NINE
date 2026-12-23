@@ -1,0 +1,380 @@
+diff --git a/ref/gl/gl_h9lod.c b/ref/gl/gl_h9lod.c
+index c5f2e6f305e85c244e40191bae97365962884344..14c7456820c44d424d2c3f041f17fc40ed37a6b6 100644
+--- a/ref/gl/gl_h9lod.c
++++ b/ref/gl/gl_h9lod.c
+@@ -30,6 +30,7 @@ corners keep their own normals and texture places, so a mesh's flags, skins and
+ #define LOD_A_FRAME	3	// copies made in one frame at most, so that none is felt
+ #define LOD_LEAST	96	// a submodel with fewer triangles is left as it is
+ 
++CVAR_DEFINE_AUTO( h9_studio_corners, "1", 0, "a model's corners are worked out and sent once each, not once for every strip that names them: the same picture, less work (0 as before); not saved" );
+ CVAR_DEFINE_AUTO( h9_r_studio_lodpx, "1", 0, "a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved" );
+ 
+ typedef struct lod_entry_s
+@@ -58,9 +59,149 @@ static void Lod_FreeEntry( lod_entry_t *e )
+ 	Mem_Free( e );
+ }
+ 
++/*
++engine-h9-corners.patch. A model's strips and fans name a corner again in each of them: a soldier of 2,880 triangles has 8,640
++corners in his file, of which 3,179 differ. Everything a corner is drawn with was worked out, copied and handed to the driver for each
++of them, twice with h9_newrenderer. Here a mesh keeps its different corners and its triangles, made when it is first drawn.
++*/
++typedef struct corner_entry_s
++{
++	struct corner_entry_s *next;
++	const studiohdr_t *hdr;
++	const short *cmds;
++	studio_corners_t c; // numcorners 0: it stays with its strips
++} corner_entry_t;
++
++static corner_entry_t *corner_hash[LOD_HASH];
++
++static void Corners_Forget( const void *hdr )
++{
++	for( int i = 0; i < LOD_HASH; i++ )
++	{
++		corner_entry_t **p = &corner_hash[i];
++
++		while( *p )
++		{
++			corner_entry_t *e = *p;
++
++			if( hdr && e->hdr != hdr )
++			{
++				p = &e->next;
++				continue;
++			}
++			*p = e->next;
++			Mem_Free( e );
++		}
++	}
++}
++
++static corner_entry_t *Corners_Make( const short *ptricmds )
++{
++	const short *p = ptricmds;
++	int total = 0, numtris = 0, size = 16, num = 0, numidx = 0, i;
++
++	while(( i = *p++ ))
++	{
++		i = abs( i );
++		total += i;
++		numtris += Q_max( 0, i - 2 );
++		p += i * 4;
++	}
++
++	while( size < total * 2 )
++		size *= 2;
++
++	int *table = Mem_Malloc( r_temppool, size * sizeof( int ));
++	short (*corner)[4] = Mem_Malloc( r_temppool, Q_max( 1, total ) * sizeof( *corner ));
++	unsigned short *idx = Mem_Malloc( r_temppool, Q_max( 1, numtris * 3 ) * sizeof( *idx ));
++
++	memset( table, 0xFF, size * sizeof( int ));
++	for( p = ptricmds; ( i = *p++ ) && num < 65535; )
++	{
++		const qboolean strip = i > 0;
++		int first = 0, last2 = 0, last = 0;
++
++		i = abs( i );
++		for( int k = 0; k < i && num < 65535; k++, p += 4 )
++		{
++			uint h = (uint)(unsigned short)p[0] * 73856093u ^ (uint)(unsigned short)p[1] * 19349663u ^ (uint)(unsigned short)p[2] * 83492791u ^ (uint)(unsigned short)p[3] * 2654435761u;
++			int c;
++
++			for( h ^= h >> 15; ( c = table[h & ( size - 1 )] ) >= 0; h++ )
++			{
++				if( !memcmp( corner[c], p, sizeof( corner[c] )))
++					break;
++			}
++			if( c < 0 )
++			{
++				c = table[h & ( size - 1 )] = num++;
++				memcpy( corner[c], p, sizeof( corner[c] ));
++			}
++
++			// the same three corners in the same order as R_StudioBuildIndices has them
++			if( k < 2 )
++			{
++				if( !k ) first = c;
++			}
++			else if( !strip )
++			{
++				idx[numidx++] = first, idx[numidx++] = last, idx[numidx++] = c;
++			}
++			else if( k & 1 )
++			{
++				idx[numidx++] = last, idx[numidx++] = last2, idx[numidx++] = c;
++			}
++			else
++			{
++				idx[numidx++] = last2, idx[numidx++] = last, idx[numidx++] = c;
++			}
++			last2 = last;
++			last = c;
++		}
++	}
++
++	corner_entry_t *e = Mem_Calloc( r_temppool, sizeof( *e ) + num * sizeof( *corner ) + numidx * sizeof( *idx ));
++	short (*to)[4] = (void *)( e + 1 );
++
++	if( num < 65535 && numidx > 0 )
++	{
++		memcpy( to, corner, num * sizeof( *corner ));
++		memcpy( to + num, idx, numidx * sizeof( *idx ));
++		e->c.corner = (const short (*)[4])to;
++		e->c.idx = (const unsigned short *)( to + num );
++		e->c.numcorners = num;
++		e->c.numidx = numidx;
++	}
++	Mem_Free( idx );
++	Mem_Free( corner );
++	Mem_Free( table );
++	return e;
++}
++
++const studio_corners_t *R_StudioCorners( const studiohdr_t *hdr, const short *ptricmds )
++{
++	uint h = (uint)( (uintptr_t)ptricmds >> 1 ) * 2654435761u;
++	corner_entry_t *e;
++
++	h = ( h ^ ( h >> 15 )) & ( LOD_HASH - 1 );
++	for( e = corner_hash[h]; e; e = e->next )
++	{
++		if( e->cmds == ptricmds && e->hdr == hdr )
++			return e->c.numcorners ? &e->c : NULL;
++	}
++
++	e = Corners_Make( ptricmds );
++	e->hdr = hdr;
++	e->cmds = ptricmds;
++	e->next = corner_hash[h];
++	corner_hash[h] = e;
++	return e->c.numcorners ? &e->c : NULL;
++}
++
+ // the copies of a model that goes (NULL: of all)
+ void R_StudioLodForget( const void *hdr )
+ {
++	Corners_Forget( hdr );
+ 	for( int i = 0; i < LOD_HASH; i++ )
+ 	{
+ 		lod_entry_t **p = &lod_hash[i];
+diff --git a/ref/gl/gl_h9lod.h b/ref/gl/gl_h9lod.h
+index 7de87d7f588dc5cae0288e896a95b4b8ae567085..877c4ed6ff4d1be547d39a14ff805e042a19f963 100644
+--- a/ref/gl/gl_h9lod.h
++++ b/ref/gl/gl_h9lod.h
+@@ -1,3 +1,13 @@
+ // gl_h9lod.c: the copy with fewer triangles a far submodel is drawn with (engine-h9-farcull.patch); after studio.h
+ #pragma once
+ const studio_lod_t *R_StudioLodPick( const studiohdr_t *hdr, const mstudiomodel_t *sub, const vec3_t origin, float radius, float scale );
++
++// engine-h9-corners.patch: a mesh's triangles with every corner once, from its strips and fans
++typedef struct
++{
++	int numcorners, numidx;
++	const short (*corner)[4];        // vertex, normal, s, t, as in the strips
++	const unsigned short *idx;       // three a triangle, the order of the corners as the strips have it
++} studio_corners_t;
++
++const studio_corners_t *R_StudioCorners( const studiohdr_t *hdr, const short *ptricmds );
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index 44bc6197136311171c634f951e469cd8bc06eea9..04dbe7c6df9f280c7b722f3fe9c9f72b257b0140 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -901,6 +901,7 @@ extern convar_t	r_lockfrustum;
+ extern convar_t	h9_r_fogcull;
+ extern convar_t	h9_r_studio_minpx;
+ extern convar_t	h9_r_studio_lodpx;
++extern convar_t	h9_studio_corners; // engine-h9-corners.patch
+ extern convar_t	h9_r_speedslog;
+ extern convar_t	h9_world_batch;
+ extern convar_t	h9_nr_water_mirror_dist;
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index 657ceb38e05e7597cb866d3303eca12b98bfe39e..25b4928e8a0475204d4f2a1c32fbe0e7007fb7a6 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -1252,6 +1252,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_fogcull );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_lodpx );
++	gEngfuncs.Cvar_RegisterVariable( &h9_studio_corners );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_world_batch );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index bdbe3a171a48c5d2dd01895678eb435215aa7d6c..994462d289eb2387539ac4b7ff21fc4b02284111 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -2187,7 +2187,59 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
+ }
+ 
+ // H9 (engine-h9-nrbatch.patch): where in the arrays the mesh submitted last begins: h9_newrenderer's pass draws it from there again
+-static struct { uint verts, elems; } nr_studio_mesh;
++// corners: engine-h9-corners.patch, what it was made of, NULL its strips
++static struct { uint verts, elems; const studio_corners_t *corners; } nr_studio_mesh;
++
++// H9 (engine-h9-corners.patch): the mesh's different corners, each once, with what R_StudioBuildArray*Mesh gives each of a strip
++static qboolean R_StudioBuildArrayCorners( const studio_corners_t *c, vec3_t *pstudionorms, float s, float t )
++{
++	const uint base = g_studio.numverts;
++	const qboolean plain = g_flow_s == 0.0f && !g_sheen.mesh && !g_studio.numlocallights;
++	const byte alpha = tr.blend * 255;
++
++	if( base + c->numcorners > MAXSTUDIOVERTS || g_studio.numelems + c->numidx > ARRAYSIZE( g_studio.arrayelems ))
++		return false;
++
++	for( int i = 0; i < c->numcorners; i++ )
++	{
++		const short *cmd = c->corner[i];
++		GLubyte *cl = g_studio.arraycolor[base + i];
++
++		if( plain ) // R_StudioSetColorArray without a light, a wave or a band
++		{
++			const float *lv = g_studio.lightvalues[cmd[1]];
++
++			VectorScale( lv, 255.0f, cl );
++			cl[3] = alpha;
++		}
++		else R_StudioSetColorArray((short *)cmd, pstudionorms, cl );
++		VectorCopy( g_studio.verts[cmd[0]], g_studio.arrayverts[base + i] );
++	}
++
++	if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
++	{
++		for( int i = 0; i < c->numcorners; i++ )
++			Vector2Set( g_studio.arraycoord[base + i], g_studio.chrome[c->corner[i][1]][0] * s, g_studio.chrome[c->corner[i][1]][1] * t );
++	}
++	else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
++	{
++		for( int i = 0; i < c->numcorners; i++ )
++			Vector2Set( g_studio.arraycoord[base + i], HalfToFloat( c->corner[i][2] ), HalfToFloat( c->corner[i][3] ));
++	}
++	else
++	{
++		for( int i = 0; i < c->numcorners; i++ )
++			Vector2Set( g_studio.arraycoord[base + i], c->corner[i][2] * s, c->corner[i][3] * t );
++	}
++
++	unsigned short *to = &g_studio.arrayelems[g_studio.numelems];
++	for( int i = 0; i < c->numidx; i++ )
++		to[i] = base + c->idx[i];
++
++	g_studio.numverts += c->numcorners;
++	g_studio.numelems += c->numidx;
++	return true;
++}
+ 
+ /*
+ ===============
+@@ -2206,7 +2258,14 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s,
+ 		uint startArrayVerts = nr_studio_mesh.verts = g_studio.numverts;
+ 		uint startArrayElems = nr_studio_mesh.elems = g_studio.numelems;
+ 
+-		if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
++		// a glow shell's corners go by its own table
++		nr_studio_mesh.corners = h9_studio_corners.value > 0.0f && shellscale <= 0.0f ? R_StudioCorners( m_pStudioHeader, ptricmds ) : NULL;
++		if( nr_studio_mesh.corners && !R_StudioBuildArrayCorners( nr_studio_mesh.corners, pstudionorms, s, t ))
++			nr_studio_mesh.corners = NULL;
++
++		if( nr_studio_mesh.corners )
++			; // made above
++		else if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
+ 			R_StudioBuildArrayChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
+ 		else if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
+ 			R_StudioBuildArrayFloatMesh( ptricmds, pstudionorms );
+@@ -2351,7 +2410,8 @@ static qboolean R_StudioNewRenderArrays( void )
+ 
+ // H9 (engine-h9-nrbatch.patch): R_StudioDrawNewRender with one call to the driver for the mesh, not some for each of its corners.
+ // verts, elems, endelems: where R_StudioSubmitMesh put it
+-static void R_StudioDrawNewRenderArrays( short *ptricmds, float s, float t, uint verts, uint elems, uint endelems )
++// corners: engine-h9-corners.patch, what the arrays hold of it, NULL its strips
++static void R_StudioDrawNewRenderArrays( short *ptricmds, float s, float t, uint verts, uint elems, uint endelems, const studio_corners_t *corners )
+ {
+ 	static struct { vec3_t normal, tan, bit, light; vec2_t st; } out[MAXSTUDIOVERTS];
+ 	const qboolean cover = R_NewRenderStudioCover();
+@@ -2365,21 +2425,24 @@ static void R_StudioDrawNewRenderArrays( short *ptricmds, float s, float t, uint
+ 	if( endelems == elems )
+ 		return;
+ 
+-	while(( i = *( ptricmds++ )))
++	// the corners side by side are one long strip without a head
++	const short *cmd = corners ? corners->corner[0] : ptricmds;
++
++	while(( i = corners ? ( v == verts ? corners->numcorners : 0 ) : *( cmd++ )))
+ 	{
+-		for( i = abs( i ); i > 0; i--, ptricmds += 4, v++ )
++		for( i = abs( i ); i > 0; i--, cmd += 4, v++ )
+ 		{
+-			VectorCopy( nr_studio_norms[ptricmds[1]], out[v].normal );
++			VectorCopy( nr_studio_norms[cmd[1]], out[v].normal );
+ 			if( rest )
+-				Matrix3x4_VectorTransform( rest[vertbone[ptricmds[0]]], mverts[ptricmds[0]], out[v].tan );
++				Matrix3x4_VectorTransform( rest[vertbone[cmd[0]]], mverts[cmd[0]], out[v].tan );
+ 			else if( cover )
+-				VectorCopy( mverts[ptricmds[0]], out[v].tan );
+-			else VectorCopy( nr_studio_tans[ptricmds[1]], out[v].tan );
+-			VectorCopy( nr_studio_bits[ptricmds[1]], out[v].bit );
++				VectorCopy( mverts[cmd[0]], out[v].tan );
++			else VectorCopy( nr_studio_tans[cmd[1]], out[v].tan );
++			VectorCopy( nr_studio_bits[cmd[1]], out[v].bit );
+ 			VectorSet( out[v].light, g_studio.arraycolor[v][0] / 255.0f, g_studio.arraycolor[v][1] / 255.0f, g_studio.arraycolor[v][2] / 255.0f );
+ 			if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
+-				Vector2Set( out[v].st, HalfToFloat( ptricmds[2] ), HalfToFloat( ptricmds[3] ));
+-			else Vector2Set( out[v].st, ptricmds[2] * s, ptricmds[3] * t );
++				Vector2Set( out[v].st, HalfToFloat( cmd[2] ), HalfToFloat( cmd[3] ));
++			else Vector2Set( out[v].st, cmd[2] * s, cmd[3] * t );
+ 		}
+ 	}
+ 
+@@ -2499,7 +2562,8 @@ static void R_StudioDrawPoints( void )
+ 			if( !lod->usevert[i] )
+ 				continue;
+ 			Matrix3x4_VectorTransform( g_studio.bonestransform[pvertbone[i]], pstudioverts[i], g_studio.verts[i] );
+-			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
++			if( g_studio.numlocallights )
++				R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
+ 		}
+ 	}
+ 	else
+@@ -2507,7 +2571,7 @@ static void R_StudioDrawPoints( void )
+ 		for( int i = 0; i < numverts; i++ )
+ 			Matrix3x4_VectorTransform( g_studio.bonestransform[pvertbone[i]], pstudioverts[i], g_studio.verts[i] );
+ 
+-		for( int i = 0; i < numverts; i++ )
++		for( int i = 0; i < numverts && g_studio.numlocallights; i++ )
+ 			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
+ 	}
+ 
+@@ -2615,7 +2679,7 @@ static void R_StudioDrawPoints( void )
+ 	// matter either way. Where a mesh is blended over the others it comes after each, as before
+ 	const qboolean nr_arrays = nr_model && R_StudioNewRenderArrays();
+ 	const qboolean nr_together = nr_arrays && m_pSubModel->nummesh <= 64 && R_ModelOpaque( RI.currententity->curstate.rendermode ) && !R_StudioAnyAdditive( ptexture, pskinref, pmesh );
+-	struct { uint verts, elems, endelems; } nr_mesh[64];
++	struct { uint verts, elems, endelems; const studio_corners_t *corners; } nr_mesh[64];
+ 
+ 	// backface culling for left-handed weapons
+ 	//
+@@ -2709,11 +2773,12 @@ static void R_StudioDrawPoints( void )
+ 			nr_mesh[j].verts = nr_studio_mesh.verts;
+ 			nr_mesh[j].elems = nr_studio_mesh.elems;
+ 			nr_mesh[j].endelems = g_studio.numelems;
++			nr_mesh[j].corners = nr_studio_mesh.corners;
+ 		}
+ 		else if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
+ 		{
+ 			if( nr_arrays )
+-				R_StudioDrawNewRenderArrays( ptricmds, s, t, nr_studio_mesh.verts, nr_studio_mesh.elems, g_studio.numelems );
++				R_StudioDrawNewRenderArrays( ptricmds, s, t, nr_studio_mesh.verts, nr_studio_mesh.elems, g_studio.numelems, nr_studio_mesh.corners );
+ 			else R_StudioDrawNewRender( ptricmds, pstudionorms, s, t );
+ 			R_NewRenderStudioMeshEnd();
+ 		}
+@@ -2766,7 +2831,7 @@ static void R_StudioDrawPoints( void )
+ 		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
+ 		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
+ 		if( R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
+-			R_StudioDrawNewRenderArrays( ptricmds, 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width, 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height, nr_mesh[j].verts, nr_mesh[j].elems, nr_mesh[j].endelems );
++			R_StudioDrawNewRenderArrays( ptricmds, 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width, 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height, nr_mesh[j].verts, nr_mesh[j].elems, nr_mesh[j].endelems, nr_mesh[j].corners );
+ 	}
+ 	R_NewRenderStudioMeshes( false );
+ }

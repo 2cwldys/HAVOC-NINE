@@ -1,0 +1,795 @@
+diff --git a/ref/gl/gl_decals.c b/ref/gl/gl_decals.c
+index 929e9b9..44b331f 100644
+--- a/ref/gl/gl_decals.c
++++ b/ref/gl/gl_decals.c
+@@ -555,6 +555,7 @@ static void R_AddDecalToSurface( decal_t *pdecal, msurface_t *surf, decalinfo_t
+ 	else
+ 	{
+ 		surf->pdecals = pdecal;
++		R_WorldFlatDecal( surf );
+ 	}
+ 
+ 	// tag surface
+diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
+index 1f70983..6fb43ce 100644
+--- a/ref/gl/gl_h9water.c
++++ b/ref/gl/gl_h9water.c
+@@ -2232,7 +2232,7 @@ static void Water_DrawPuddles( void )
+ 		GLuint cube = 0;
+ 		qboolean probe;
+ 
+-		if( surf->visframe != tr.framecount || Pud_Threshold( i ) > 1.0f )
++		if( !R_WorldFaceSeen( surf ) || Pud_Threshold( i ) > 1.0f )
+ 			continue;
+ 
+ 		mins[0] = w.pud_bounds[i][0]; mins[1] = w.pud_bounds[i][1]; mins[2] = w.pud_z[i] - 1.0f;
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index 04dbe7c..87f5ebe 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -410,11 +410,45 @@ void GL_UpscaleShutdown( void );
+ // gl_newrender.c
+ //
+ extern qboolean nr_world_collect;
++msurface_t **R_NewRenderWorldOrder( int *serial ); // H9 (engine-h9-worldflat.patch): the map's faces in h9_nr_order's order, NULL not made
+ void R_NewRenderRegisterCvars( void );
+ void R_NewRenderInit( void );
+ void R_NewRenderShutdown( void );
+ void R_NewRenderNewMap( void );
+ void R_WorldBatchShutdown( void ); // H9 (engine-h9-worldbatch.patch), gl_rsurf.c
++
++// H9 (engine-h9-worldflat.patch), gl_rsurf.c: this view's plain faces of the world, a bit each, by their places in the order
++typedef struct
++{
++	const texture_t	*texture;
++	int		first, end;	// its faces' places
++} worldflat_seg_t;
++
++typedef struct
++{
++	qboolean		active;		// this view has them
++	int		count;
++	int		serial;		// R_NewRenderWorldOrder's, -1: an order of its own
++	uint		*seen;
++	worldflat_seg_t	*segs;
++	int		numsegs;
++	msurface_t	**surf;		// by place
++} worldflat_t;
++
++extern worldflat_t r_worldflat;
++qboolean R_WorldFaceSeen( const msurface_t *surf ); // in a leaf this view sees: surf->visframe where the walk writes it
++void R_WorldFlatDecal( const msurface_t *surf );    // it has a decal now
++
++static inline int R_LowBit( uint bits )
++{
++#ifdef _MSC_VER
++	unsigned long b;
++	_BitScanForward( &b, bits );
++	return (int)b;
++#else
++	return __builtin_ctz( bits );
++#endif
++}
+ void R_NewRenderPrepare( void );
+ void R_NewRenderBeginFrame( void );
+ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp );
+@@ -904,6 +938,7 @@ extern convar_t	h9_r_studio_lodpx;
+ extern convar_t	h9_studio_corners; // engine-h9-corners.patch
+ extern convar_t	h9_r_speedslog;
+ extern convar_t	h9_world_batch;
++extern convar_t	h9_world_flat;
+ extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+ extern convar_t	r_vbo;
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index aadfcc2..df85346 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -9255,12 +9255,16 @@ static struct
+ 	unsigned int *seen;    // this frame's faces, a bit each
+ 	short *slot;           // this frame's texture
+ 	int *head;             // by texture: this frame's first face
++	short *seg;            // by texture: r_worldflat's faces of it, -1 none (engine-h9-worldflat.patch)
++	int serial;            // another number whenever it is made
+ } nrorder;
+ 
+ static qboolean nr_worldlist; // R_NewRenderDrawWorld draws
+ 
+ static void NR_FreeOrder( void )
+ {
++	int serial;
++
+ 	if( nrorder.rank ) Mem_Free( nrorder.rank );
+ 	if( nrorder.surf ) Mem_Free( nrorder.surf );
+ 	if( nrorder.face ) Mem_Free( nrorder.face );
+@@ -9268,7 +9272,18 @@ static void NR_FreeOrder( void )
+ 	if( nrorder.seen ) Mem_Free( nrorder.seen );
+ 	if( nrorder.slot ) Mem_Free( nrorder.slot );
+ 	if( nrorder.head ) Mem_Free( nrorder.head );
++	if( nrorder.seg ) Mem_Free( nrorder.seg );
++	serial = nrorder.serial;
+ 	memset( &nrorder, 0, sizeof( nrorder ));
++	nrorder.serial = serial;
++}
++
++msurface_t **R_NewRenderWorldOrder( int *serial )
++{
++	if( h9_nr_order.value <= 0.0f || !nrorder.surfaces || nrorder.surfaces != WORLDMODEL->surfaces || nrorder.num != WORLDMODEL->numsurfaces )
++		return NULL;
++	*serial = nrorder.serial;
++	return nrorder.surf;
+ }
+ 
+ // NR_SurfOrder, the texture before it and the group behind it (a group has one pick of shadow lamps)
+@@ -9315,6 +9330,7 @@ static qboolean NR_OrderReady( void )
+ 
+ 	nrorder.surfaces = WORLDMODEL->surfaces;
+ 	nrorder.num = num;
++	nrorder.serial++;
+ 	nrorder.blends = blends;
+ 	nrorder.rank = Mem_Malloc( r_temppool, sizeof( *nrorder.rank ) * num );
+ 	nrorder.surf = Mem_Malloc( r_temppool, sizeof( *nrorder.surf ) * num );
+@@ -9323,6 +9339,7 @@ static qboolean NR_OrderReady( void )
+ 	nrorder.seen = Mem_Calloc( r_temppool, sizeof( *nrorder.seen ) * ( num / 32 + 1 ));
+ 	nrorder.slot = Mem_Malloc( r_temppool, sizeof( *nrorder.slot ) * num );
+ 	nrorder.head = Mem_Malloc( r_temppool, sizeof( *nrorder.head ) * nr.numtex );
++	nrorder.seg = Mem_Malloc( r_temppool, sizeof( *nrorder.seg ) * nr.numtex );
+ 
+ 	for( int i = 0; i < num; i++ )
+ 		nrorder.surf[i] = &WORLDMODEL->surfaces[i];
+@@ -9371,8 +9388,30 @@ static void NR_DrawOrdered( int r, int *cur_state, int *cur_light, int *cur_prob
+ 	*cur_state = f->state;
+ }
+ 
++// the walk's plain faces of one texture (r_worldflat). up: 1 only those that lie as a floor does, 0 only the others, -1 all
++static void NR_DrawFlat( const worldflat_seg_t *seg, int up, int *cur_state, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
++{
++	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
++	{
++		unsigned int bits = r_worldflat.seen[w];
++
++		if( w == seg->first >> 5 )
++			bits &= ~0u << ( seg->first & 31 );
++		if( w == ( seg->end - 1 ) >> 5 )
++			bits &= ~0u >> ( 31 - (( seg->end - 1 ) & 31 ));
++
++		for( ; bits; bits &= bits - 1 )
++		{
++			const int r = ( w << 5 ) + R_LowBit( bits );
++
++			if( up < 0 || nrorder.face[r].up == up )
++				NR_DrawOrdered( r, cur_state, cur_light, cur_probe, cur_lightmap, haslightmap );
++		}
++	}
++}
++
+ // NR_DrawList's faces by their places
+-static void NR_DrawWorldOrdered( int count, qboolean haslightmap )
++static void NR_DrawWorldOrdered( int count, qboolean haslightmap, qboolean flat )
+ {
+ 	int cur_light[3] = { -2, -2, -2 };
+ 	int cur_probe = -1, cur_lightmap = -1, cur_state = -1;
+@@ -9380,7 +9419,28 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap )
+ 	int slot = -1;
+ 
+ 	for( int i = 0; i < nr.numtex; i++ )
+-		nrorder.head[i] = -1;
++		nrorder.head[i] = nrorder.seg[i] = -1;
++
++	for( int i = 0; i < r_worldflat.numsegs && flat; i++ )
++	{
++		const int k = NR_TextureSlot( r_worldflat.segs[i].texture );
++
++		if( k < 0 )
++			continue;
++		for( int w = r_worldflat.segs[i].first >> 5; w <= ( r_worldflat.segs[i].end - 1 ) >> 5; w++ )
++		{
++			unsigned int bits = r_worldflat.seen[w];
++
++			if( w == r_worldflat.segs[i].first >> 5 )
++				bits &= ~0u << ( r_worldflat.segs[i].first & 31 );
++			if( w == ( r_worldflat.segs[i].end - 1 ) >> 5 )
++				bits &= ~0u >> ( 31 - (( r_worldflat.segs[i].end - 1 ) & 31 ));
++			if( !bits )
++				continue;
++			nrorder.seg[k] = i;
++			break;
++		}
++	}
+ 
+ 	for( int i = 0; i < count; i++ )
+ 	{
+@@ -9425,7 +9485,9 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap )
+ 		nr_texture_t *nt = &nr.tex[i];
+ 		int floors = -1, *tail = &floors;
+ 
+-		if( nrorder.head[i] < 0 )
++		const worldflat_seg_t *seg = nrorder.seg[i] >= 0 ? &r_worldflat.segs[nrorder.seg[i]] : NULL;
++
++		if( nrorder.head[i] < 0 && !seg )
+ 			continue;
+ 
+ 		NR_FlushRun();
+@@ -9435,6 +9497,8 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap )
+ 		NR_SetMaterial( nt->mat, false, false );
+ 		NR_TextureFade( nt, nt->mat );
+ 
++		if( seg )
++			NR_DrawFlat( seg, nt->floormat != nt->mat ? 0 : -1, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
+ 		for( int r = nrorder.head[i], next; r >= 0; r = next )
+ 		{
+ 			next = nrorder.next[r];
+@@ -9447,11 +9511,13 @@ static void NR_DrawWorldOrdered( int count, qboolean haslightmap )
+ 			else NR_DrawOrdered( r, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
+ 		}
+ 
+-		if( floors < 0 )
++		if( floors < 0 && ( !seg || nt->floormat == nt->mat ))
+ 			continue;
+ 		NR_FlushRun();
+ 		NR_SetMaterial( nt->floormat, false, false );
+ 		NR_TextureFade( nt, nt->floormat );
++		if( seg && nt->floormat != nt->mat )
++			NR_DrawFlat( seg, 1, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
+ 		for( int r = floors; r >= 0; r = nrorder.next[r] )
+ 			NR_DrawOrdered( r, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
+ 	}
+@@ -9463,13 +9529,29 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 	qboolean haslightmap = !r_fullbright->value && ( nrsub_cur ? nrsub_cur->model : WORLDMODEL )->lightdata;
+ 	int cur_light[3] = { -2, -2, -2 };
+ 	int cur_probe = -1, cur_lightmap = -1;
++	qboolean flat = nr_worldlist && r_worldflat.active && r_worldflat.count > 0; // the walk's plain faces are not in the list
+ 
+-	if( !count )
++	if( !count && !flat )
+ 		return;
+ 
+ 	// the map's own list has its order ready
+ 	const qboolean ordered = NR_OrderReady();
+ 
++	// made anew since the walk, or not to be used any more: they join the list
++	if( flat && ( !ordered || nrorder.serial != r_worldflat.serial ))
++	{
++		flat = false;
++		for( int i = 0; i < r_worldflat.numsegs; i++ )
++		{
++			for( int r = r_worldflat.segs[i].first; r < r_worldflat.segs[i].end; r++ )
++			{
++				if( FBitSet( r_worldflat.seen[r >> 5], 1u << ( r & 31 )))
++					R_NewRenderAddSurface( r_worldflat.surf[r], (texture_t *)r_worldflat.segs[i].texture );
++			}
++		}
++		count = nr.numframesurfs;
++	}
++
+ 	// chains per texture slot
+ 	for( int i = 0; i < nr.numtex; i++ )
+ 		nr.tex[i].chain = NULL;
+@@ -9493,7 +9575,7 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 		R_GroundBind( nr.cur->program );
+ 	NR_ArraysBegin();
+ 	if( ordered )
+-		NR_DrawWorldOrdered( count, haslightmap );
++		NR_DrawWorldOrdered( count, haslightmap, flat );
+ 
+ 	for( int i = 0; i < nr.numtex; i++ )
+ 	{
+@@ -9958,7 +10040,7 @@ void R_NewRenderDrawWorld( void )
+ 	VectorCopy( RI.vup, nrsp.vup );
+ 
+ 	// nothing of the map in view but sky (a ship in space): no pass, and no state of one left behind
+-	if( !nr.numframesurfs )
++	if( !nr.numframesurfs && !( r_worldflat.active && r_worldflat.count > 0 ))
+ 	{
+ 		NR_DrawHalos();
+ 		return;
+@@ -11043,6 +11125,7 @@ qboolean R_NewRenderBindCaptureTarget( void ) { return false; }
+ void R_NewRenderWorldBegin( void ) { nr_world_collect = false; }
+ void R_NewRenderAddSurface( msurface_t *surf, texture_t *t ) { (void)surf; (void)t; }
+ void R_NewRenderDrawWorld( void ) { }
++msurface_t **R_NewRenderWorldOrder( int *serial ) { (void)serial; return NULL; }
+ qboolean R_NewRenderBrushBegin( cl_entity_t *e ) { (void)e; return false; }
+ void R_NewRenderDrawBrush( cl_entity_t *e ) { (void)e; }
+ qboolean R_NewRenderWantsSceneTarget( void ) { return false; }
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index 25b4928..8e245c6 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -33,6 +33,7 @@ CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)"
+ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
+ CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
+ // H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
++CVAR_DEFINE_AUTO( h9_world_flat, "1", 0, "without gl_vbo: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work a frame on a large map; needs h9_world_batch 1, with h9_newrenderer also h9_nr_order 1); 0: as before" );
+ CVAR_DEFINE_AUTO( h9_world_batch, "1", 0, "without gl_vbo: 1: the world's faces with one texture go to the graphics driver in one call (the same picture, much less work a frame on a large map); 0: each on its own, as before" );
+ CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
+ // H9 (engine-h9-viewdist.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist), nor a
+@@ -1255,6 +1256,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_studio_corners );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_world_batch );
++	gEngfuncs.Cvar_RegisterVariable( &h9_world_flat );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
+diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
+index f397d11..95cc847 100644
+--- a/ref/gl/gl_rsurf.c
++++ b/ref/gl/gl_rsurf.c
+@@ -56,6 +56,12 @@ static gllightmapstate_t	gl_lms;
+ static void LM_UploadBlock( qboolean dynamic );
+ static qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmaps );
+ static void R_DrawVBO( qboolean drawlightmaps, qboolean drawtextures );
++static void WF_Free( void );
++static void R_RenderFullbrightForSurface( msurface_t *fa, texture_t *t );
++static void R_RenderDetailsForSurface( msurface_t *fa, texture_t *t );
++static void R_RenderDecalsForSurface( msurface_t *fa, int cull_type );
++static void R_RenderLightmapForSurface( msurface_t *fa );
++static float r_h9_fogcull;
+ 
+ static inline void R_AddToSeparatePass( separate_pass_t *sp, int num )
+ {
+@@ -1160,6 +1166,7 @@ void R_WorldBatchShutdown( void )
+ 	if( wb.idx )
+ 		Mem_Free( wb.idx );
+ 	memset( &wb, 0, sizeof( wb ));
++	WF_Free();
+ }
+ 
+ static qboolean WB_Ready( void )
+@@ -1317,6 +1324,372 @@ static qboolean WB_Add( const msurface_t *surf, int texture )
+ 	return true;
+ }
+ 
++/*
++=============================================================================
++
++  THE WORLD FLAT (h9_world_flat)
++
++H9 (engine-h9-worldflat.patch). A frame asked each of the world's faces for its plane, its box, its texture, its lightmap
++page and its polygon, all in different places of the memory, and did so in the walk down the tree, for the textures, for
++the lightmaps and for h9_newrenderer's pass again: on an open map 26000 faces, 8 ms, nearly all of it waiting for the
++memory. Here what a plain face needs lies side by side. The walk looks at one short record a face and notes a bit for
++those in view, by their places in an order worked out once a map (h9_nr_order's, else the texture and the lightmap page),
++and each pass runs down the bits. What is seen, and with what state, is the same; the faces of one texture come in that
++order, not the walk's. A face that needs more (water, sky, tiled, animated, near a dynamic light in this frame) goes the
++old way, with all its passes. 0 is the old way for everything.
++
++=============================================================================
++*/
++typedef struct
++{
++	vec3_t		normal;	// the face's own: SURF_PLANEBACK is in it
++	float		dist;
++	vec3_t		mins, maxs;
++	int		rank;	// its place, -1: it goes the old way
++} flat_cull_t;
++
++typedef struct
++{
++	int		first;	// wb.first
++	int		next;	// this frame's next face on the same lightmap page
++	short		verts;
++	short		page;
++	byte		styled;	// its lightmap may change: R_CheckLightMap looks
++	byte		decal;
++} flat_face_t;
++
++worldflat_t r_worldflat;
++
++static struct
++{
++	const msurface_t	*surfaces;	// the world it was made of, NULL not made
++	int		num;
++	GLuint		vbo;		// wb's when it was made
++	int		serial;
++	qboolean		stale;		// the lightmaps were made again
++	flat_cull_t	*cull;		// by surface
++	int		*vis;		// by surface: surf->visframe
++	flat_face_t	*face;		// by place
++	int		*segof;		// by the world's texture: its faces' segment, -1 none
++	int		page[MAX_LIGHTMAPS];	// this frame's first face on the page
++	int		style0;		// what the lightmaps were made with
++	struct { vec3_t origin; float dist2; } lights[MAX_DLIGHTS];
++	int		numlights;
++} flat;
++
++static void WF_Free( void )
++{
++	if( flat.cull ) Mem_Free( flat.cull );
++	if( flat.vis ) Mem_Free( flat.vis );
++	if( flat.face ) Mem_Free( flat.face );
++	if( flat.segof ) Mem_Free( flat.segof );
++	if( r_worldflat.seen ) Mem_Free( r_worldflat.seen );
++	if( r_worldflat.segs ) Mem_Free( r_worldflat.segs );
++	if( r_worldflat.surf ) Mem_Free( r_worldflat.surf );
++	memset( &flat, 0, sizeof( flat ));
++	memset( &r_worldflat, 0, sizeof( r_worldflat ));
++}
++
++static int WF_Order( const void *a, const void *b )
++{
++	const msurface_t *sa = *(const msurface_t * const *)a, *sb = *(const msurface_t * const *)b;
++	const texture_t *ta = sa->texinfo ? sa->texinfo->texture : NULL, *tb = sb->texinfo ? sb->texinfo->texture : NULL;
++
++	if( ta != tb )
++		return (uintptr_t)ta < (uintptr_t)tb ? -1 : 1;
++	if( sa->lightmaptexturenum != sb->lightmaptexturenum )
++		return sa->lightmaptexturenum - sb->lightmaptexturenum;
++	return sa < sb ? -1 : sa > sb;
++}
++
++static qboolean WF_FaceFits( const msurface_t *surf, int num )
++{
++	const texture_t *t = surf->texinfo ? surf->texinfo->texture : NULL;
++
++	return wb.first[num] >= 0 && t && !t->anim_total && !t->alternate_anims && surf->info && surf->plane && !VectorIsNull( surf->plane->normal )
++		&& !( FBitSet( gp_host->features, ENGINE_QUAKE_COMPATIBLE ) && FBitSet( surf->flags, SURF_TRANSPARENT ))
++		&& surf->lightmaptexturenum >= 0 && surf->lightmaptexturenum < MAX_LIGHTMAPS && surf->polys->numverts < 32768;
++}
++
++static void WF_Build( msurface_t **order, int serial )
++{
++	const model_t *world = WORLDMODEL;
++	const int num = world->numsurfaces;
++
++	WF_Free();
++	flat.surfaces = world->surfaces;
++	flat.num = num;
++	flat.vbo = wb.vbo;
++	flat.serial = serial;
++	flat.style0 = g_lightstylevalue[0];
++	flat.cull = Mem_Calloc( r_temppool, sizeof( *flat.cull ) * num );
++	flat.vis = Mem_Calloc( r_temppool, sizeof( *flat.vis ) * num );
++	flat.face = Mem_Calloc( r_temppool, sizeof( *flat.face ) * num );
++	flat.segof = Mem_Malloc( r_temppool, sizeof( *flat.segof ) * Q_max( 1, world->numtextures ));
++	r_worldflat.serial = serial;
++	r_worldflat.seen = Mem_Calloc( r_temppool, sizeof( *r_worldflat.seen ) * ( num / 32 + 1 ));
++	r_worldflat.surf = Mem_Malloc( r_temppool, sizeof( *r_worldflat.surf ) * num );
++
++	if( order )
++		memcpy( r_worldflat.surf, order, sizeof( *r_worldflat.surf ) * num );
++	else
++	{
++		for( int i = 0; i < num; i++ )
++			r_worldflat.surf[i] = &world->surfaces[i];
++		qsort( r_worldflat.surf, num, sizeof( *r_worldflat.surf ), WF_Order );
++	}
++
++	for( int pass = 0; pass < 2; pass++ )
++	{
++		const texture_t *last = NULL;
++		int n = 0;
++
++		for( int r = 0; r < num; r++ )
++		{
++			const texture_t *t = r_worldflat.surf[r]->texinfo ? r_worldflat.surf[r]->texinfo->texture : NULL;
++
++			if( t && t != last )
++			{
++				if( pass )
++				{
++					r_worldflat.segs[n].texture = t;
++					r_worldflat.segs[n].first = r;
++				}
++				n++;
++			}
++			if( t && pass )
++				r_worldflat.segs[n - 1].end = r + 1;
++			last = t;
++		}
++
++		if( !pass )
++		{
++			r_worldflat.segs = Mem_Calloc( r_temppool, sizeof( *r_worldflat.segs ) * Q_max( 1, n ));
++			r_worldflat.numsegs = n;
++		}
++	}
++
++	for( int i = 0; i < world->numtextures; i++ )
++	{
++		flat.segof[i] = -1;
++		for( int k = 0; k < r_worldflat.numsegs && world->textures[i]; k++ )
++		{
++			if( r_worldflat.segs[k].texture == world->textures[i] )
++				flat.segof[i] = k;
++		}
++	}
++
++	for( int r = 0; r < num; r++ )
++	{
++		const msurface_t *s = r_worldflat.surf[r];
++		const int i = s - world->surfaces;
++		flat_cull_t *c = &flat.cull[i];
++		flat_face_t *f = &flat.face[r];
++		int k;
++
++		c->rank = -1;
++		if( !WF_FaceFits( s, i ))
++			continue;
++		for( k = 0; k < world->numtextures && world->textures[k] != s->texinfo->texture; k++ );
++		if( k == world->numtextures )
++			continue; // no chain of this map's is its
++
++		c->rank = r;
++		VectorCopy( s->plane->normal, c->normal );
++		c->dist = s->plane->dist;
++		if( FBitSet( s->flags, SURF_PLANEBACK ))
++		{
++			VectorNegate( c->normal, c->normal );
++			c->dist = -c->dist;
++		}
++		VectorCopy( s->info->mins, c->mins );
++		VectorCopy( s->info->maxs, c->maxs );
++
++		f->first = wb.first[i];
++		f->verts = s->polys->numverts;
++		f->page = s->lightmaptexturenum;
++		f->decal = s->pdecals != NULL;
++		for( k = 0; k < MAXLIGHTMAPS && s->styles[k] != 255; k++ )
++		{
++			if( s->styles[k] != 0 || s->cached_light[k] != flat.style0 )
++				f->styled = true;
++		}
++	}
++}
++
++// before the walk: whether this view's plain faces are read flat, and everything ready for it
++static void WF_Begin( void )
++{
++	msurface_t **order;
++	int serial = -1;
++
++	r_worldflat.active = false;
++	r_worldflat.count = 0;
++
++	if( h9_world_flat.value <= 0.0f || r_nocull.value || gl_wireframe.value || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW )
++		|| RI.currententity->curstate.rendermode != kRenderNormal || WORLDMODEL->numsurfaces <= 0 || !WB_Ready( ))
++		return;
++
++	order = R_NewRenderWorldOrder( &serial );
++	if( !order && nr_world_collect )
++		return; // its first frame makes it
++	if( flat.stale || flat.surfaces != WORLDMODEL->surfaces || flat.num != WORLDMODEL->numsurfaces || flat.serial != serial || flat.vbo != wb.vbo )
++		WF_Build( order, serial );
++
++	memset( r_worldflat.seen, 0, sizeof( *r_worldflat.seen ) * ( flat.num / 32 + 1 ));
++	memset( flat.page, 0xff, sizeof( flat.page ));
++
++	flat.numlights = 0;
++	for( int i = 0; i < MAX_DLIGHTS && r_dynamic->value; i++ )
++	{
++		const dlight_t *l = &gp_dlights[i];
++
++		if( l->die < gp_cl->time || !l->radius ) // as R_PushDlights
++			continue;
++		VectorCopy( l->origin, flat.lights[flat.numlights].origin );
++		flat.lights[flat.numlights++].dist2 = ( l->radius + 32.0f ) * ( l->radius + 32.0f );
++	}
++	r_worldflat.active = true;
++}
++
++// a face of a node the walk goes through. false: it goes the old way
++static qboolean WF_Face( int num, uint clipflags )
++{
++	const flat_cull_t *c = &flat.cull[num];
++
++	if( flat.vis[num] != tr.framecount )
++		return true;
++
++	if( c->rank < 0 )
++	{
++		WORLDMODEL->surfaces[num].visframe = tr.framecount;
++		return false;
++	}
++
++	// R_CullSurface
++	if( glState.faceCull != GL_NONE )
++	{
++		const float dist = DotProduct( tr.modelorg, c->normal ) - c->dist;
++
++		if( glState.faceCull == GL_FRONT ? dist <= BACKFACE_EPSILON : dist >= -BACKFACE_EPSILON )
++			return true;
++	}
++	if( clipflags && GL_FrustumCullBox( &RI.frustum, c->mins, c->maxs, clipflags ))
++		return true;
++	if( r_h9_fogcull > 0.0f && R_H9FogCullBox( c->mins, c->maxs, r_h9_fogcull ))
++		return true;
++
++	for( int i = 0; i < flat.numlights; i++ )
++	{
++		float d2 = 0.0f;
++
++		for( int k = 0; k < 3; k++ )
++		{
++			const float o = flat.lights[i].origin[k], d = o < c->mins[k] ? c->mins[k] - o : o > c->maxs[k] ? o - c->maxs[k] : 0.0f;
++			d2 += d * d;
++		}
++		if( d2 < flat.lights[i].dist2 )
++		{
++			WORLDMODEL->surfaces[num].visframe = tr.framecount;
++			return false;
++		}
++	}
++
++	SetBits( r_worldflat.seen[c->rank >> 5], 1u << ( c->rank & 31 ));
++	r_worldflat.count++;
++	return true;
++}
++
++// the face's triangles join those that wait, as WB_Add has them
++static inline void WF_AddFace( const flat_face_t *f )
++{
++	uint *idx;
++
++	if( wb.numidx + ( f->verts - 2 ) * 3 > wb.maxidx )
++		WB_Flush();
++
++	idx = wb.idx + wb.numidx;
++	for( int k = 2; k < f->verts; k++ )
++	{
++		*idx++ = f->first;
++		*idx++ = f->first + k - 1;
++		*idx++ = f->first + k;
++	}
++	wb.numidx = idx - wb.idx;
++}
++
++// R_RenderBrushPolyBatched for this view's flat faces of one texture
++static void WF_DrawTexture( int num )
++{
++	const worldflat_seg_t *seg;
++	texture_t *t = WORLDMODEL->textures[num];
++	const qboolean slow = r_dynamic->value && g_lightstylevalue[0] != flat.style0;
++	const qboolean extras = t->fb_texturenum || ( r_detailtextures.value && ( glState.isFogEnabled || t->dt_texturenum ));
++
++	if( flat.segof[num] < 0 )
++		return;
++	seg = &r_worldflat.segs[flat.segof[num]];
++
++	for( int w = seg->first >> 5; w <= ( seg->end - 1 ) >> 5; w++ )
++	{
++		uint bits = r_worldflat.seen[w];
++
++		if( w == seg->first >> 5 )
++			bits &= ~0u << ( seg->first & 31 );
++		if( w == ( seg->end - 1 ) >> 5 )
++			bits &= ~0u >> ( 31 - (( seg->end - 1 ) & 31 ));
++
++		for( ; bits; bits &= bits - 1 )
++		{
++			const int r = ( w << 5 ) + R_LowBit( bits );
++			flat_face_t *f = &flat.face[r];
++
++			if( t->gl_texturenum != wb.texture )
++			{
++				WB_Flush();
++				wb.texture = t->gl_texturenum;
++			}
++			WF_AddFace( f );
++			r_stats.c_world_polys++;
++
++			if( extras )
++			{
++				R_RenderFullbrightForSurface( r_worldflat.surf[r], t );
++				R_RenderDetailsForSurface( r_worldflat.surf[r], t );
++			}
++			if( f->decal )
++			{
++				R_RenderDecalsForSurface( r_worldflat.surf[r], CULL_VISIBLE );
++				f->decal = r_worldflat.surf[r]->pdecals != NULL;
++			}
++			if( slow || ( f->styled && r_dynamic->value ))
++				R_RenderLightmapForSurface( r_worldflat.surf[r] );
++			else
++			{
++				f->next = flat.page[f->page];
++				flat.page[f->page] = r;
++			}
++		}
++	}
++}
++
++qboolean R_WorldFaceSeen( const msurface_t *surf )
++{
++	const ptrdiff_t num = surf - flat.surfaces;
++
++	if( r_worldflat.active && num >= 0 && num < flat.num )
++		return flat.vis[num] == tr.framecount;
++	return surf->visframe == tr.framecount;
++}
++
++void R_WorldFlatDecal( const msurface_t *surf )
++{
++	const ptrdiff_t num = surf - flat.surfaces;
++
++	if( flat.surfaces && num >= 0 && num < flat.num && flat.cull[num].rank >= 0 )
++		flat.face[flat.cull[num].rank].decal = true;
++}
++
+ static qboolean R_HasLightmap( void )
+ {
+ 	if( r_fullbright->value || !WORLDMODEL->lightdata )
+@@ -1389,13 +1762,20 @@ static void R_BlendLightmaps( void )
+ 	// render static lightmaps first
+ 	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
+ 	{
+-		if( gl_lms.lightmap_surfaces[i] )
++		if( gl_lms.lightmap_surfaces[i] || ( r_worldflat.active && flat.page[i] >= 0 ))
+ 		{
+ 			GL_Bind( XASH_TEXTURE0, tr.lightmapTextures[i] );
+ 
+ 			if( wb.active )
+ 				WB_Begin( 5 );
+ 
++			if( r_worldflat.active )
++			{
++				wb.texture = tr.lightmapTextures[i];
++				for( int r = flat.page[i]; r >= 0; r = flat.face[r].next )
++					WF_AddFace( &flat.face[r] );
++			}
++
+ 			for( msurface_t *surf = gl_lms.lightmap_surfaces[i]; surf != NULL; surf = surf->info->lightmapchain )
+ 			{
+ 				if( wb.active && WB_Add( surf, tr.lightmapTextures[i] ))
+@@ -1856,6 +2236,9 @@ static void R_DrawTextureChains( void )
+ 		texture_t *t = WORLDMODEL->textures[i];
+ 		if( !t ) continue;
+ 
++		if( r_worldflat.active )
++			WF_DrawTexture( i );
++
+ 		msurface_t *s = t->texturechain;
+ 
+ 		if( !s || ( i == tr.skytexturenum ))
+@@ -3883,8 +4266,16 @@ loc0:
+ 		mleaf_t *pleaf = (mleaf_t *)node;
+ 		msurface_t **mark = pleaf->firstmarksurface;
+ 
+-		for( int i = 0; i < pleaf->nummarksurfaces; i++ )
+-			mark[i]->visframe = tr.framecount;
++		if( r_worldflat.active ) // H9 (engine-h9-worldflat.patch)
++		{
++			for( int i = 0; i < pleaf->nummarksurfaces; i++ )
++				flat.vis[mark[i] - flat.surfaces] = tr.framecount;
++		}
++		else
++		{
++			for( int i = 0; i < pleaf->nummarksurfaces; i++ )
++				mark[i]->visframe = tr.framecount;
++		}
+ 
+ 		// deal with model fragments in this leaf
+ 		if( pleaf->efrags )
+@@ -3909,6 +4300,9 @@ loc0:
+ 	// draw stuff
+ 	for( int i = firstsurface; i < firstsurface + numsurfaces; i++ )
+ 	{
++		if( r_worldflat.active && WF_Face( i, clipflags ))
++			continue;
++
+ 		msurface_t *surf = &WORLDMODEL->surfaces[i];
+ 
+ 		if( R_CullSurface( surf, &RI.frustum, clipflags ))
+@@ -4123,11 +4517,13 @@ void R_DrawWorld( void )
+ 
+ 	double start = gEngfuncs.pfnTime();
+ 	r_h9_fogcull = 0.0f;
++	r_worldflat.active = false;
+ 	if( FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
+ 		R_DrawWorldTopView( WORLDMODEL->nodes, RI.frustum.clipFlags );
+ 	else
+ 	{
+ 		R_NewRenderWorldBegin();
++		WF_Begin();
+ 		r_h9_fogcull = R_H9FogCullDist();
+ 		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
+ 	}
+@@ -4292,6 +4688,8 @@ void GL_RebuildLightmaps( void )
+ 	if( !ENGINE_GET_PARM( PARM_CLIENT_ACTIVE ) )
+ 		return; // wait for worldmodel
+ 
++	flat.stale = true; // H9: what the plain faces know of theirs
++
+ 	// release old lightmaps
+ 	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
+ 	{

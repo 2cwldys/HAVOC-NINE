@@ -12,12 +12,10 @@ WHAT IS STORED (from h9web's database, lib/db.js and the modules)
   forum               posts, threads, wall comments, signatures, profile pictures, votes, reports: all content the user wrote.
   game link, presence a hashed game-installation id, the name played under, ranked results (rating, career level and XP, matches), playtime,
                       online state, for servers enrolled with havoc9.org (docs/H9_PRESENCE.txt, docs/H9_COMPETITIVE.txt).
-  guests              NOT stored: people who play without an account on an enrolled server, by the name they play under and their
-                      minutes, shown as GUEST under the server ("who's playing", "online now"). In h9web's memory alone, until the
-                      server's next report or 180 seconds without one. The server sends a name, the minutes, the player slot and
-                      whether it is the browser client; no address and no id of theirs beyond what a report always held. Who hides
-                      being in game does not show as a guest. Off: h9_presence_guests 0 on the server, moduleSettings.presence.guests
-                      false on the site.
+  guests              how many people play without an account on an enrolled server: a number under the server and in all ("4 playing, 2
+                      guests"), in h9web's memory until the server's next report or 180 seconds without one. No name, no minutes, no
+                      address. A list of them that an older server plugin (h9_presence 1.17) sends is counted, and its names are
+                      neither read nor kept. Off: h9_presence_guests 0 on the server, moduleSettings.presence.guests false on the site.
   discord             Discord user id and display name, only when the user links it.
   mods                (docs/MODS_SITE.txt; closed until an admin opens it) mods sent in: texts,
                       pictures (drawn again by the browser, metadata stripped), the author's host address, releases, who did what to them and why;

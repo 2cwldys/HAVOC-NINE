@@ -155,7 +155,7 @@
     {
       "kind": "amxx",
       "file": "h9_presence.amxx",
-      "sha256": "24e38da05f1f451fde3a036e2194f6c3dbb14ced5624c521f2afbf6eb6729bdb",
+      "sha256": "a1ccebca194e03ba241a2bfeddc31eb80e0335c79666cfb0d57ddbb3ee4696d2",
       "note": "build 1.74"
     },
     {
@@ -335,13 +335,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "3098261ca7dc94a91f060768cf85ed5b5cd3cc87b716d8195fa84332857f4938",
+      "sha256": "3529ee088ae3ab98ca57425ece75e6f5872c910c20fbb73158a6283c21bf8598",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "608969f46cd13194848c4ab22fe8fe2e8fe4807284892cc82640c75abe70a855",
+      "sha256": "1554322220831cebef4addf3a86afd4872e53172173b1411cba6ba282637f20b",
       "note": "build 1.74"
     },
     {

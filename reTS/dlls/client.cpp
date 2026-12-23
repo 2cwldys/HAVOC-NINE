@@ -67,6 +67,7 @@ int gmsgTSPlayerInfo = 0;
 #include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
 #include "h9_towerman.h" // H9TowerMan_Frame
 #include "ts_mechrocket.h" // TSLightRocket_Turn
+#include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
 
@@ -1522,7 +1523,12 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	// and an enemy sentry this client's vehicle runs over is marked in it (h9_vehicle_move.h SENTRY_MARK; mp.dll change 161)
 	extern bool H9Veh_RunsOver(const edict_t* host, const edict_t* e);
 	if (H9Veh_RunsOver(host, ent))
-		state->startpos[0] = state->startpos[1] = state->startpos[2] = -1.0f;
+	{
+		if (H9Veh_Footprinted(ent) && ent->v.iuser1 == 6)
+			state->startpos[2] = -state->startpos[2]; // a sandbag line: its footprint, the height below 0 (FootprintMarked; mp.dll change 167)
+		else
+			state->startpos[0] = state->startpos[1] = state->startpos[2] = -1.0f;
+	}
 
 	state->impacttime = ent->v.impacttime;
 	state->starttime = ent->v.starttime;
@@ -1627,6 +1633,8 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	if (0 == player)
 	{
 		state->playerclass = ent->v.playerclass;
+		// H9 Strategy: a vehicle's or building's side when its model has no skin of it (h9_sentside.h; mp.dll change 166)
+		state->colormap = h9sentside::ToSend(ent->v.team, STRING(ent->v.model), ent->v.colormap);
 	}
 
 	// Special stuff for players only

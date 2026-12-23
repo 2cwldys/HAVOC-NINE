@@ -1672,6 +1672,20 @@ Tested: rcbot-patch\test\test_bot_objective.cpp, 332 checks, 0 failed (built as 
 compiles. The rcbot_mm.dll is not built with it yet. Not tried in a game.
 
 ===============================================================================
+CHANGE 54: STRATEGY -- A MAN IS A BOX FIRST (rcbot-ts-boxes.patch)
+===============================================================================
+
+    sight::SIMPLE_BOX, byBoxes (bot_sight.h); SightRay (bot.cpp)
+
+A look at something was a trace that works out all the bones of every man whose box the line passes, 38 bots and the soldiers beside them. The engine
+keeps the bones of about six men at a time, so at a full base nearly every one was worked out anew: 6.25 ms a frame in 134 looks. While
+rcbot_st_sight is 1, on Strategy's maps only, the line is tried against plain boxes first (the engine's FTRACE_SIMPLEBOX). Nothing met, or the thing
+itself met first: it is seen. A wall first: it is not. Only where the box of somebody else is met first is the old trace made, and its answer stands.
+What can differ: an arm or a gun that sticks out of a man's own box no longer hides what is behind it.
+Tested: rcbot-patch\test\test_bot_sight.cpp, 3720 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game when it was written. rcbot_st_sight 0: as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1723,14 +1737,15 @@ REBUILDING
     git apply rcbot-ts-cover.patch
     git apply rcbot-ts-sight.patch
     git apply rcbot-ts-out.patch
+    git apply rcbot-ts-boxes.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-five together give, file for file, the source in src\;
+In this order. The forty-six together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-five applied to the working
+apply those to the working tree, without --index (all forty-six applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-four, CHANGE 52 included.
+the build of all forty-six, CHANGE 54 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

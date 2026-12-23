@@ -78,6 +78,11 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_lighting` | `2.2` | h9_newrenderer: per-pixel light from the map's lamps on every surface, a pool in each lamp's colour (0 off, 2.2 normal, up to 3) | `engine-h9-newrenderer.patch` |
 | `h9_nr_materials` | `1` | h9_newrenderer: materials from sound/materials.txt and texture names (0 every texture is concrete) | `engine-h9-newrenderer.patch` |
 | `h9_nr_model_dist` | `4096` | h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit) | `engine-h9-farcull.patch` |
+| `h9_nr_order` | `1` | h9_newrenderer: 1: the order the map's faces are drawn in is worked out once a map, not in every frame (the same picture, less work); 0: as before | `engine-h9-nrorder.patch` |
+| `h9_nr_pick` | `1` | h9_newrenderer: 1: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame (less work; no shadow is left out on a map with many lamps); 0: as before | `engine-h9-nrpick.patch` |
+| `h9_studio_corners` | `1` | 1: a model's corners are worked out and sent once each, not once for every strip that names them (the same picture, less work); 0: as before | `engine-h9-corners.patch` |
+| `h9_world_flat` | `1` | Without `gl_vbo`: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work; needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1); 0: as before | `engine-h9-worldflat.patch` |
+| `h9_studiocache` | `1` | 1: the hit boxes of up to 512 models are kept between two shots or looks at them (the same boxes, less work in a crowd); 0: of about six, as before. Needs `r_studiocache` 1. xash.dll, client and server | `engine-h9-studiocache.patch` |
 | `h9_nr_playermodels` | `1` | h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post` | `1` | h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_accent` | `164 123 22` | h9_newrenderer colour pass: the accent colour, red green blue 0 to 255 | `engine-h9-newrenderer.patch` |
@@ -567,10 +572,10 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `h9_presence_autoenroll` | `1` | a dedicated server with no hand-made key enrolls with havoc9.org by itself; a listen server (Create Game) does once its own player is in game, by that player's |
 | `h9_presence_challenge` | `1` | 1: each H9XASH client proves its player id (the default); 0 proves no one, and an announced id can then be copied |
 | `h9_presence_enroll` | (empty) | set by the plugin, not by hand: the code havoc9.org looks for while enrolling |
-| `h9_presence_guests` | `1` | 1: havoc9.org also shows who plays here without an account, as GUEST, with the name and the minutes; 0: it shows none of them |
+| `h9_presence_guests` | `1` | 1: havoc9.org also shows how many people play here without an account, a number only; 0: it does not |
 | `h9_presence_interval` | `60` | seconds between reports, 30 to 600 |
 | `h9_presence_key` | (empty) | a hand-made key; never shown |
-| `h9_presence_local` | (empty) | more addresses of the machine a dedicated server runs on, with spaces between: who joins from one is not shown as a guest |
+| `h9_presence_local` | (empty) | more addresses of the machine a dedicated server runs on, with spaces between: who joins from one is not counted as a guest |
 | `h9_presence_names` | `0` | 1: havoc9.org names on H9 maps (needs h9_presence_challenge 1) |
 | `h9_presence_server` | (empty) | a hand-made key's server: its public IPv4:port, as havoc9.org lists it |
 | `h9_presence_url` | `https://game.havoc9.org/api/presence/report` | Where reports go; without its /report, also where the server enrolls and where h9_community's calls go. |
@@ -1111,6 +1116,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `st_sentry_bots` | `1` | 1: a bot Engineer is given sentry kits too, places them and live packs them up again (14.14); 0: not |
 | `st_sentry_bots_max` | `4` | sentries of a side its bots may have standing at once, of live st_eng_turret_max |
+| `st_sandbag_crush` | `1` | 1: tanks (20 t and up) run over the other side's sandbag lines from 100 units a second; 0: sandbags stop them (needs the server and client library) live |
 | `st_sentry_carry` | `2` | sentry kits an Engineer is given at a spawn or an Armory, less live his standing sentries (at most 4) |
 | `st_sentry_commander` | `1` | 1: the commander carries and places sentry kits whatever his live class; 0: a Combat Engineer only |
 | `st_sentry_crush` | `1` | 1: vehicles run over the other side's sentries: a tank from 100 units a second, a truck, APC or artillery piece from 200; a buggy only hurts both; 0: a sentry stops every vehicle (needs the server and client library) live |

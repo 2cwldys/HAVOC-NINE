@@ -92,12 +92,11 @@
    GET  /api/presence/now
         { generated, players, servers: [{ server: { name, address }, map,
           mode, detail, mapPicture, players: [{ username, since, minutes,
-          verified }], guests: [{ name, minutes }], guestCount }],
+          verified }], guestCount }],
           elsewhere: [...in game, server hidden],
           web: [{ username }], site: [{ username }], guests }
-        guests: people who play there without an account, by the name they play
-        under; guestCount counts also those past guestsPerServer and those of a
-        server that only gives a number; the outer guests is the sum
+        guestCount: how many people play there without an account, a number and
+        nothing about them; the outer guests is the sum
    GET  /api/presence/accounts?u=name1,name2   at most batchMax (50) names
         { accounts: { "<name as asked>": view or null } }
    GET  /api/presence/account/<name>           one view, with "servers"
@@ -212,10 +211,11 @@
          "net": "203.0.113" },                            (the proof: optional)
        { "slot": 7, "name": "someone" }                   (names only)
      ],
-     "guests": [ { "slot": 7, "name": "someone", "minutes": 12, "web": 1 } ] }
-                                                          (who plays without an account; web: only for
-                                                           the browser client; false: this server
-                                                           reports none; left out by older plugins)
+     "guestCount": 2 }                                    (how many play without an account; false:
+                                                           this server does not say; left out by older
+                                                           plugins. 1.17 sends "guests" instead, a list
+                                                           by slot: it is counted, nothing else of it
+                                                           is read)
 
  Refusals: 400 bad_server, bad_request, bad_version, server_mismatch;
  401 bad_signature, stale (ts more than clockSkewSeconds off); 403
@@ -240,6 +240,9 @@
  admins), "member" (owner, admins and members). h9_presence 1.9 keeps both for
  other plugins (include\h9_presence.inc: h9p_account_name, h9p_roles), which may
  give a player admin rights by them.
+ known: [slots] that are an account's although it did not prove itself in this report
+ (no proof, a refused one, another device): h9_presence 1.18 does not count them as
+ guests.
  country: "<two letters>", where the server's own reports come from as Cloudflare
  has it (lib/http.js clientCountry; left out when not known), for the season of
  the server's weather (h9_weather.sma). It is not stored.
@@ -253,7 +256,7 @@
  -----------
  moduleSettings.presence, each with a default (index.js, DEFAULTS):
    privacy { game, where, web, site, playtime, lastSeen }   all true
-   guests true            guestsPerServer 32
+   guests true
    requireProof false     inGameNames true      siteActiveSeconds 300
    maxBodyBytes 16384     maxPlayers 128        clockSkewSeconds 120
    sessionTimeoutSeconds 180   rejoinSeconds 120   maxCreditSeconds 150
