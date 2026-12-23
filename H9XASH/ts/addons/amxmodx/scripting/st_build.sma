@@ -967,6 +967,41 @@ spawn_spot(s, Float:at[3])
 	at[2] = org[2] + 40.0;
 }
 
+/// The glow of a side's unfinished building: sides 1 and 2 the blue and red they have, or st_side1_color / st_side2_color where a host set
+/// one; sides 3 and 4 their own colour (st_side.inc).
+side_tint(side, Float:tint[3])
+{
+	new rgb[3];
+	if (side > 2)
+	{
+		st_side_colour(side, rgb);
+	}
+	else
+	{
+		rgb[0] = (side == 1) ? 0 : 255;
+		rgb[1] = (side == 1) ? 120 : 70;
+		rgb[2] = (side == 1) ? 255 : 40;
+		new key[24], text[32], word[3][8];
+		formatex(key, charsmax(key), "st_side%d_color", side);
+		new cv = (side == 1 || side == 2) ? get_cvar_pointer(key) : 0;
+		if (cv)
+		{
+			get_pcvar_string(cv, text, charsmax(text));
+			if (parse(text, word[0], 7, word[1], 7, word[2], 7) == 3)
+			{
+				for (new i = 0; i < 3; i++)
+				{
+					rgb[i] = clamp(str_to_num(word[i]), 0, 255);
+				}
+			}
+		}
+	}
+	for (new i = 0; i < 3; i++)
+	{
+		tint[i] = float(rgb[i]);
+	}
+}
+
 /// The skin of a building at a stage: the five base buildings' art has nine skins (3 * side + stage); the barricades and the rest, the
 /// stage alone (their models have three).
 build_skin(s, stage)
@@ -1103,9 +1138,7 @@ look(s)
 		set_pev(ent, pev_renderamt, 150.0);
 		set_pev(ent, pev_renderfx, SB_FX_SHELL);
 		new Float:tint[3];
-		tint[0] = (g_side[s] == 1) ? 0.0 : 255.0;
-		tint[1] = (g_side[s] == 1) ? 120.0 : 70.0;
-		tint[2] = (g_side[s] == 1) ? 255.0 : 40.0;
+		side_tint(g_side[s], tint);
 		set_pev(ent, pev_rendercolor, tint);
 	}
 	else
