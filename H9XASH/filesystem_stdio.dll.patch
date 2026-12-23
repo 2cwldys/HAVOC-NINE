@@ -2,14 +2,17 @@ H9XASH filesystem_stdio.dll -- built from patched source by TSM\xash3d-h9-patche
 
 The filesystem. The webassembly patch's one change here is emscripten-only.
 
+Rebuilt 2026-12-18 by the same engine build (xash.dll's h9_st_ mode names); this binary's source is the same as before, so it differs from the one before it only as any rebuild does.
+Size          : 718336 bytes
+SHA256        : 1D60FE20E2A5C371E5C47109BAECAFB039ED2102D172D6E692595A4A709520A4
+MD5           : 8F90A1E4242A36B219E25C44AE0778A0
+
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
 
 Rebuilt 2026-12-05 by the engine build of the map titles (engine-h9-maptitles.patch, which changes
 xash.dll alone): the filesystem's source is the same as before (the diff below did not change), so
 this binary differs from the one before it only as any rebuild does.
-Size          : 743424 bytes
-SHA256        : 2227E2E66D2EDFB0DFD4BEA12E99E27066A2ED523DF3A9452EA480F3498C7500
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, from the working tree.
 Working tree status for these paths. Anything listed is not committed, and is in the diff:
@@ -21,6 +24,12 @@ Generated Wed 10/21/2026 23:42:18.31, from branch h9 at 7129989e, upstream FWGS 
 Working tree status for these paths (anything listed is not committed, and is in the diff):
 Commits on h9 since upstream that touch these paths, oldest first:
 1cad9184 2026-10-20 h9: webassembly support (engine.patch) and patched submodules
+Diff sha256 4c19d465814b53a37c26161d488598e91bdb2c3e46e54e7c2f2e41dd5aeba025, the diff below.
+
+Generated Fri 12/18/2026 11:53:06.91, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M filesystem/sys.c
+Commits on h9 since upstream that touch these paths, oldest first:
 Diff sha256 4c19d465814b53a37c26161d488598e91bdb2c3e46e54e7c2f2e41dd5aeba025, the diff below.
 
 diff --git a/filesystem/sys.c b/filesystem/sys.c

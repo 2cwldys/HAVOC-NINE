@@ -1,0 +1,415 @@
+PUBLISHING A MOD -- how to put your maps, models and sounds into Browse Content
+===============================================================================
+
+For authors. A step-by-step guide, from a folder on your PC to a mod that players install in the game. You need a VPS or a web host
+with https. HAVOC 9 1.75 is not out yet, and the mods page (https://havoc9.org/mods/) is not open to everybody yet; you can do
+steps 1 to 4 today.
+
+
+1. How it works
+---------------
+  You                       make a folder with your maps, models and sounds
+  DeltaPatcher              a free program on your PC. It turns that folder into a RELEASE: the files, a list of them, and your signature
+  Your web space            you upload the release there. The files stay yours, on your address
+  havoc9.org/mods           you type that address in. The site reads the list and checks it, and shows your mod with its pictures
+  A player's game           shows the mod under Browse Content, and downloads it from your address when the player presses Install
+
+Who needs what:
+  * Only you need DeltaPatcher. Players do not: the game does it by itself, with no window opening.
+  * Your web space needs no DeltaPatcher and no other program. It only hands out files over https.
+  * DeltaPatcher comes as an APP with buttons and as a COMMAND LINE. Take one; both make the same release, with the same key. Every step
+    below is written for both.
+
+The example in this guide is a map called night_market, by an author whose web space is https://mods.example.net/.
+
+
+2. Make the folder
+------------------
+Make a new, empty folder and lay it out as the game does:
+
+  C:\Mods\night-market\
+      maps\night_market.bsp
+      maps\night_market.txt             the text players see for the map, if you have one
+      mapconfigs\night_market.cfg       settings for this map, if you want any
+      models\night_market\stall.mdl
+      sound\night_market\rain.wav
+      gfx\env\nightup.tga               the sky, six pictures
+      night_market.wad                  textures, beside the folders
+
+What may be in it:
+
+  maps\                             .bsp .txt         no folders inside; not the name of a map the game has
+  mapconfigs\                       .cfg              named after their map; not the name of one the game has
+  models\                           .mdl
+  sound\                            .wav .mp3 .ogg
+  sprites\                          .spr
+  materials\  gfx\env\  gfx\h9maps\  .tga .png .bmp    no .jpg: the game does not read it
+  media\                            .mp3 .ogg
+  beside the folders                .wad              not the name of one of the game's
+
+One wrong file and the whole mod is refused:
+  * No programs (.dll, .exe, .so) and no server plugins (.amxx, .sma).
+  * No config files outside mapconfigs (.cfg, .rc), and no maps\mapcycle.txt.
+  * No archives (.zip, .pak, .pk3). Unpack them into the folder.
+  * A path has at most 63 characters: letters, digits, spaces and _ - . + ( ) ! ' & , only.
+  * At most 20000 files, and a manifest.json (the list DeltaPatcher makes) of at most 2 MB.
+
+A map config may hold any console command. The game runs mapconfigs\night_market.cfg when night_market starts in a game the player hosts, after
+the game's own settings: round time, respawns, bots, gravity, the Strategy settings and so on (COMMANDS.txt, CVARS.md).
+
+Everything in the folder must be yours to share, or shared with its maker's permission.
+
+TRY IT FIRST. Copy the folder into the game as H9XASH\ts_mods\local\night-market\, so that the map is
+H9XASH\ts_mods\local\night-market\maps\night_market.bsp. Start the game and play the map. What works there works for players.
+
+
+3. Make the release with DeltaPatcher
+-------------------------------------
+Get it from https://github.com/2cwldys/deltapatcher/releases/latest
+
+  The app, Windows              DeltaPatcher-<version>-setup.exe, or ...-portable.exe, which needs no installing
+  The command line, Windows     deltapatcher-cli-windows-x64.exe
+  Linux and macOS               both are there too (.AppImage, .dmg, .tar.gz)
+
+
+3a. With the app
+----------------
+  1. Open DeltaPatcher and click Release on the left. The first time it only asks for the "Folder to release": press Browse and choose
+     C:\Mods\night-market, the folder that has maps, models and so on IN it. The rest of the page then appears.
+  2. Under "What to release", leave "Players keep their own copy" empty and "Share by torrent too" off, and fill in:
+       Name                          Night Market. Choose it once: it must stay the same for every later release of this mod
+       Version                       1.0
+       What is new, for players      First release. The mods page takes this text over
+  3. Under "Where players get it", choose "A folder". In "Copy it to", choose a new empty folder, for example C:\Mods\night-market-release.
+     Leave "Players download from" as it is.
+  4. Under "Sign releases (optional)", which is NOT optional here, press "New signing key" and choose a passphrase (first time only). Then
+     turn on "Sign each release".
+  5. Under "Send to players", press Release and type the passphrase.
+C:\Mods\night-market-release now holds your release. Go on with 3c. (With a VPS, DeltaPatcher can send it there in the same go: 4b.)
+
+
+3b. With the command line
+-------------------------
+Rename the download to deltapatcher.exe, put it in C:\Mods, open that folder in Explorer, type cmd in its address bar and press Enter.
+
+  1. Make your key. Once, for all your mods. It asks for a passphrase twice:
+
+       deltapatcher sign keygen
+
+  2. Make the release. The first name is your folder, the second is where the release goes. It asks for the passphrase:
+
+       deltapatcher publish night-market night-market-release --name "Night Market" --version 1.0 --notes "First release." --sign
+
+It ends with lines like these. No "signed with publisher key" means that --sign was missing:
+
+       signed with publisher key SHA256:VIhBksipY77qZMy1y...
+       published 7 files (18.4 MB), 7 distinct; 7 new blobs (18.4 MB) copied, 0 pruned
+
+"deltapatcher publish --help" lists everything else. Double-clicking the program opens a menu of questions instead of commands.
+
+
+3c. What you get, and your key
+------------------------------
+The release folder:
+
+  manifest.json       the list of your files, each with its SHA-256
+  blobs\              the files themselves. Each is named by its SHA-256, with no ending; that is how it should be
+  sigs\               your signature
+  .htaccess           settings for Apache web servers. Others ignore it
+
+There can be more: manifest.previous.json and parts\ belong to the release as well. history.jsonl and .deltapatcher-hashcache.json are
+DeltaPatcher's own notes; they need not be uploaded.
+
+Change nothing in it by hand.
+
+KEEP YOUR KEY. The signature is how players' games know that a release comes from you. The key is one file:
+  Windows             %APPDATA%\DeltaPatcher\signing-key.pem
+  Linux and macOS     ~/.config/deltapatcher/signing-key.pem
+Copy it somewhere safe, remember its passphrase, and give neither to anybody: we never ask for them. Without the key you cannot update your mod
+until a person at HAVOC 9 has looked at a new one.
+
+
+4. Put it on your VPS or web space
+----------------------------------
+WHAT GOES WHERE. Three folders, and only the last one is on the internet:
+
+  1  your PC     C:\Mods\night-market\             YOUR ASSET FILES: maps, models, sound ... You add and change files here, and only here
+  2  your PC     C:\Mods\night-market-release\     THE RELEASE: what DeltaPatcher makes out of 1
+  3  the VPS     /var/www/mods/night-market/        A COPY OF 2: manifest.json, blobs/, sigs/. Your web server shows it to the internet
+
+Do NOT put your maps, models and sounds on the VPS as they are. There is no maps folder on the VPS. DeltaPatcher has already put every asset
+into blobs, under a name made of its SHA-256, and manifest.json says which blob is which file:
+
+  C:\Mods\night-market\maps\night_market.bsp       is on the VPS as       /var/www/mods/night-market/blobs/0a8650006445a1e6...
+  C:\Mods\night-market\sound\night_market\rain.wav is on the VPS as       /var/www/mods/night-market/blobs/92aedcf0aef96750...
+
+The game reads the manifest, fetches the blobs and gives the files their real names and folders back.
+
+The folder on the VPS and the address belong together. The web server is told "https://mods.example.net/ is the folder /var/www/mods", so:
+
+  Folder on the VPS                                Address
+  /var/www/mods/night-market/                      https://mods.example.net/night-market/            you give this one to havoc9.org
+  /var/www/mods/night-market/manifest.json         https://mods.example.net/night-market/manifest.json
+  /var/www/mods/my-second-mod/                     https://mods.example.net/my-second-mod/           every mod has a folder of its own
+
+You need a name for the address (mods.example.net), with its DNS record pointing at the VPS: https does not work with a bare IP address here.
+Choose what you have: a Linux VPS (4a, then 4b), a Windows VPS (4c) or an ordinary web host (4d). Then 4e.
+
+
+4a. Linux VPS: prepare it, once
+-------------------------------
+For Ubuntu or Debian, with the web server Caddy, which gets its https certificate by itself. Log in as you always do and type:
+
+  sudo adduser deploy
+  sudo mkdir -p /var/www/mods
+  sudo chown deploy:deploy /var/www/mods
+  sudo apt install caddy
+  sudo nano /etc/caddy/Caddyfile
+
+"deploy" is a user that only uploads; choose a password for it. In the Caddyfile, put your own name in the first line:
+
+  mods.example.net {
+      root * /var/www/mods
+      file_server
+  }
+
+Then:
+
+  sudo systemctl reload caddy
+  sudo ufw allow 22,80,443/tcp
+  ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+
+The second line is for a VPS that uses ufw; if your host has a firewall page, open ports 80 and 443 there. The third prints the server's
+fingerprint: keep it for 4b. If apt does not know caddy: https://caddyserver.com/docs/install. If the VPS already has nginx or Apache, keep it,
+and let a site with https show the folder /var/www/mods; DeltaPatcher's own guide has the lines for both:
+https://github.com/2cwldys/deltapatcher/wiki/Setting-up-a-VPS
+
+You make no folder for the mod: DeltaPatcher makes /var/www/mods/night-market at the first upload.
+
+
+4b. Linux VPS: let DeltaPatcher upload
+--------------------------------------
+DeltaPatcher then does steps 3 and 4 in one go: it makes the release and sends it to the VPS, in the right order, only what is not there yet.
+
+WITH THE APP, on the Release page:
+  1. "Where players get it": choose "Your server (SSH)" and fill in:
+       Host                       mods.example.net
+       User                       deploy
+       Port                       22
+       Remote folder              /var/www/mods/night-market            the folder on the VPS, with the mod's name at the end
+       Players download from      https://mods.example.net/night-market/
+  2. Under "Set up your server", press "New key" and choose a passphrase. This is the key for logging in to the VPS, not the signing key.
+  3. Press "Check host key" and compare with the fingerprint from 4a. If it is the same, press "They match: trust this server".
+  4. Press "Put key on server" and type the password of the user deploy. Then "Unlock key", then "Test connection": the log says "logged in".
+     On Windows, "Unlock key" needs the ssh-agent service, which is off at first. In a PowerShell started as administrator, once:
+     Get-Service ssh-agent | Set-Service -StartupType Automatic; Start-Service ssh-agent
+  5. Check that "Folder to release" is C:\Mods\night-market (your asset files) and that "Sign each release" is on. Press Release.
+
+WITH THE COMMAND LINE:
+
+  deltapatcher ssh keygen
+  deltapatcher ssh install-key --host mods.example.net --user deploy
+  deltapatcher ssh unlock
+  deltapatcher ssh test --host mods.example.net --user deploy --remote-root /var/www/mods/night-market
+
+That was the setup. The release itself, in one line:
+
+  deltapatcher release night-market --name "Night Market" --version 1.0 --notes "First release." --sign --to sftp --host mods.example.net --user deploy --remote-root /var/www/mods/night-market
+
+A VPS that takes no passwords, only keys: "Copy server line" (or deltapatcher ssh pubkey) gives you one line of text. Add it on the VPS to
+/home/deploy/.ssh/authorized_keys instead of "Put key on server".
+
+What is on the VPS afterwards:
+
+  /var/www/mods/night-market/
+      manifest.json
+      blobs/            one file for each of your assets, with long names and no endings
+      sigs/
+      .htaccess
+
+
+4c. Windows VPS
+---------------
+  1. On the VPS, make the folder C:\www\mods. It is the one the web server shows; each mod gets a folder in it.
+  2. Download Caddy for Windows from https://caddyserver.com/download, save it as C:\caddy\caddy.exe, and make the file C:\caddy\Caddyfile:
+
+       mods.example.net {
+           root * C:/www/mods
+           file_server
+       }
+
+  3. Open ports 80 and 443, in a PowerShell started as administrator:
+
+       New-NetFirewallRule -DisplayName "Web" -Direction Inbound -Protocol TCP -LocalPort 80,443 -Action Allow
+
+  4. Start it: in a Command Prompt in C:\caddy, type caddy run. The window must stay open; to have it start with Windows, see
+     https://caddyserver.com/docs/running#windows-service
+  5. On your PC, make the release as in step 3. Copy what is IN C:\Mods\night-market-release to C:\www\mods\night-market on the VPS, for example
+     by copy and paste through Remote Desktop: blobs and sigs first, manifest.json last.
+
+With the OpenSSH server of Windows on the VPS, 4b works too. The Remote folder is then C:/www/mods/night-market, with forward slashes.
+
+
+4d. An ordinary web host, without a server of your own
+------------------------------------------------------
+  1. Make the release on your PC as in step 3.
+  2. In your host's file manager, or with an FTP/SFTP program, open the folder your website is in (often public_html or www) and make a folder
+     night-market in it. Its address is then https://<your site>/night-market/
+  3. Upload what is IN C:\Mods\night-market-release into it: blobs, sigs (and parts, if it is there) first and manifest.json LAST, so that nobody
+     gets half a release. Turn on "show hidden files" to see .htaccess.
+A storage bucket with a public https address works the same way.
+
+
+4e. Test it, and what does not work
+-----------------------------------
+Open https://mods.example.net/night-market/manifest.json on another device, a phone will do. It must show a page of text that begins with {. If it
+does not:
+  * "Not found": the folder and the address do not belong together, or there is a folder too many: /var/www/mods/night-market/night-market-release/
+  * No answer at all: the DNS record does not point at the VPS, or ports 80 and 443 are closed.
+
+These cannot be used:
+  * Google Drive, Dropbox, MediaFire and the files of a GitHub release: their links send the visitor on to another address.
+  * http without the s, a port other than 443, or a home computer that the internet cannot reach.
+  * A sign-in or an "are you a robot" page in front of the files.
+  * A web server that compresses files although the visitor did not ask for it. Turn that off for this folder.
+Every player downloads from you, so look at your host's limits for traffic and for the size of a file.
+
+
+5. Send it in on havoc9.org
+---------------------------
+  1. Sign in on https://havoc9.org, open Mods at the top, read the terms and say yes to them (once).
+  2. Press "Add a mod".
+  3. "Address of your release": https://mods.example.net/night-market/ (the folder, not manifest.json). Press "Look at it". The site reads the
+     list, your signature and the start of the files. It shows what it found, or says in words what is wrong. Put that right, release and
+     upload again, and press it once more.
+  4. Fill in the rest:
+       Name, Type, State                     what it is, and whether it is finished or still being worked on
+       In one sentence                       shown in the list
+       Description                           shown on the mod's page
+       Who made what                         everybody whose work is in it
+       Your own page for it                  if you have one
+       Made for version, Works up to         which HAVOC 9 (H9XASH) it is for, for example 1.75; see 6f
+       Pictures                              one to five, JPG or PNG. The first is shown in the list
+       What is new                           taken over from DeltaPatcher; change it if you like
+  5. Tick "Everything in it belongs to me and is mine to share", and press "Send in".
+An admin looks at your FIRST release and approves it. Until then it waits under "My mods". After that it is in the list, on the site and in the
+game.
+
+
+6. Updates, shadow patches and going back
+-----------------------------------------
+No admin has to approve these again: a mod that is approved is approved. All three go the same way:
+
+  1. Change the files in C:\Mods\night-market, the folder with your assets. Never change anything in the release folder or on the VPS by hand.
+  2. Release again in DeltaPatcher (6a, 6b or 6c), with the SAME name and the SAME signing key.
+  3. Get it onto your VPS or web space. With "Your server (SSH)" (4b) DeltaPatcher has done that already. Otherwise upload to the same
+     folder: the new files in blobs and sigs first, manifest.json last. Files that are there already need not go again.
+  4. On havoc9.org: Mods, My mods, your mod, "New release". Press "Look at it", check "Made for HAVOC 9 version" (6f), then "Send it out".
+     It is live at once.
+
+UNTIL YOU PRESS "Send it out", PLAYERS GET THE OLD RELEASE. Press it after every upload: DeltaPatcher keeps the files of the newest release and
+of the one before it on your VPS, and removes older ones. After two uploads without "Send it out", players may not be able to download the mod.
+
+
+6a. An update: a new version number
+-----------------------------------
+For anything players should notice: a new map, new models, changed rules.
+  App                change Version from 1.0 to 1.1, write "What is new, for players", press Release
+  Command line       deltapatcher release night-market --version 1.1 --notes "A second map." and the rest of the line from 4b
+
+
+6b. A shadow patch: the same version number
+-------------------------------------------
+For a quiet repair: a hole in a map, a missing texture, a wrong sound.
+  App                leave Version at 1.1, press Release
+  Command line       the same line as before, with the same --version 1.1
+On havoc9.org leave "What is new" empty if you like. Players' games still see that there is something new and fetch it; only the version number
+they read stays the same.
+
+
+6c. Going back to an older release
+----------------------------------
+Put the older files back into C:\Mods\night-market (so keep a copy of the folder for each version) and release it again, with the old version number
+or a new one. For DeltaPatcher and the game it is the newest release, with the older files in it.
+
+
+6d. What players see
+--------------------
+  * Their game looks for new releases in the main menu, about once an hour, and never during a game.
+  * The mod's page and the game list every file with its size: green is new in this release, orange has changed, red is gone. Players see it
+    before they update.
+  * Under Browse Content, Installed, each player chooses "ask first" (as it is from the start) or "automatic".
+  * Only files that changed are downloaded. A changed map comes whole; the models and sounds that stayed the same are not fetched again.
+  * The new release counts from the next start of the game. The one before it stays on their PC: "version before" goes back to it.
+  * A release that turns out bad can be blocked by an admin. Players then get the one before it.
+
+
+6e. When a person has to look again
+-----------------------------------
+Only when the signing key or the Name in DeltaPatcher is another one than before. Players keep the release they have until an admin approves.
+
+  Moving             put the release at the new address first, then change the address under Edit
+  A second mod       a folder, a Name and an address of its own. In the app, make a project for it: "New project..." in the list of projects
+
+Leave the files on your web space as long as the mod is in the list.
+
+
+6f. Your version and the game's version
+---------------------------------------
+Your mod has two versions, and players see both:
+
+  Version            your own number, 1.0, 1.1, 2.0. You set it in DeltaPatcher when you release (6a)
+  Made for           the version of HAVOC 9 (H9XASH) you made it with, such as 1.75
+  Works up to        the newest HAVOC 9 you tried it with, if that is another one. Leave it empty otherwise
+
+Where you set "Made for" and "Works up to":
+  A new mod          in the form "Add a mod". The game's version of today is filled in already
+  A new release      in the form "New release", under Mods, My mods
+  At any time        Mods, My mods, Edit beside your mod. No new release is needed, for example when HAVOC 9 1.80 is out and your mod still works
+
+Where players see it:
+  On the website and in Browse Content     "Made for 1.75" on the mod's page. Beside it the page says how that suits their own game: "Fits version
+                                           1.75", "Needs version 1.80 of the game" or "Not tried with 1.80 yet". The list can show only mods that fit
+  In the game                              in the question before an install, and under Installed, as "Made for HAVOC 9 1.75"
+
+A mod that says "Not tried yet" can still be installed.
+
+
+7. Hide it or take it down
+--------------------------
+On the mod's page, any time, without asking us:
+  Hide        nobody new can get it; who has it keeps it. You can show it again.
+  Take down   it leaves the list, and every game deletes it the next time it is online.
+An admin can do both too. What an admin hid or took down, only an admin brings back.
+
+
+8. What "Look at it" may answer
+-------------------------------
+  "There is no manifest.json at ..."
+       Open the address with manifest.json at the end in a browser. Often the release folder itself was uploaded, and the address is one folder
+       longer: https://mods.example.net/night-market/night-market-release/
+  "The release is not signed."
+       "Sign each release" was off, --sign was missing, or the sigs folder was not uploaded.
+  "The release's signature does not fit its manifest.json."
+       One of the two is from an older release. Upload sigs and manifest.json again.
+  "It is not on the host" or "It has another size on the host."
+       The upload stopped half way. Upload blobs again.
+  "The host sends us on to another address."
+       Give the address where the files really are. Share links of cloud drives do not work (4e).
+  "The host compresses its answers."
+       Turn that off on the web server for this folder.
+  "The address must begin with https://"
+       Your web space needs a certificate; most hosts give one for free.
+  "You have another mod here whose release carries the name ..."
+       Each mod has its own Name in DeltaPatcher.
+An answer with the path of a file in front of it is about that file: take it out of your folder or rename it (step 2), then release and upload
+again.
+
+
+9. Good to know
+---------------
+  * Your web space sees the internet address of who downloads, as with any download. The game tells players so.
+  * The browser game and the dedicated server have no mods, so nobody gets a mod's files there.
+  * What we check by machine is names, types, sizes and signatures. Players install at their own risk, and the page says so.
+  * More on DeltaPatcher: https://github.com/2cwldys/deltapatcher/wiki. What players see: MODS_INSTALLING.txt.
+    How the page and the game talk to each other: MODS_BRIDGE.txt.

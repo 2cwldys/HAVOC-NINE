@@ -5,31 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
-  <title>LINK A GAME -- HAVOC9</title>
+  <title>Link a game · HAVOC 9</title>
   <meta name="description" content="Link your downloaded HAVOC 9 game to your havoc9.org account with the code it shows">
   <!-- link preview (Open Graph) -->
-  <meta property="og:site_name" content="HAVOC 9">
+  <meta property="og:site_name" content="havoc9.org">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://havoc9.org/link/">
-  <meta property="og:title" content="LINK A GAME -- HAVOC9">
+  <meta property="og:title" content="Link a game · HAVOC 9">
   <meta property="og:description" content="Link your downloaded HAVOC 9 game to your havoc9.org account with the code it shows">
-  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg">
+  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="HAVOC 9: The Specialists 3.0, heavily modified">
+  <meta property="og:image:alt" content="HAVOC 9: play free, right in your browser">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg">
-  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg">
+  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg?v=3">
   <meta property="og:image:type" content="image/jpeg">
   <meta name="theme-color" content="#ff4d00">
   <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../styles.css?v=1208">
-  <link rel="stylesheet" href="../assets/account.css">
+  <link rel="stylesheet" href="../styles.css?v=1267">
+  <link rel="stylesheet" href="../assets/account.css?v=1265">
 </head>
 <body>
-  <div class="scanlines"></div>
-  <div class="vignette"></div>
 
   <nav class="nav" id="nav">
     <div class="nav-inner">
@@ -41,16 +39,17 @@
         <span></span><span></span><span></span>
       </button>
       <ul class="nav-links" id="navLinks">
-        <li><a href="../index.html">HOME</a></li>
-        <li><a href="../webclient/index.html">PLAY</a></li>
-        <li><a href="../downloads/index.html">DOWNLOADS</a></li>
-        <li><a href="../servers/index.html">SERVERS</a></li>
-        <li><a href="../forum/index.html">FORUM</a></li>
-        <li><a href="../community/index.html">COMMUNITIES</a></li>
-        <li><a href="../media/index.html">MEDIA</a></li>
-        <li><a href="../join/index.html">JOIN</a></li>
-        <li><a href="../museum/index.html">MUSEUM</a></li>
-        <li><a href="../credits/index.html">CREDITS</a></li>
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../webclient/index.html">Play</a></li>
+        <li><a href="../downloads/index.html">Downloads</a></li>
+        <li><a href="../servers/index.html">Servers</a></li>
+        <li><a href="../mods/index.html">Mods</a></li>
+        <li><a href="../forum/index.html">Forum</a></li>
+        <li><a href="../community/index.html">Communities</a></li>
+        <li><a href="../media/index.html">Media</a></li>
+        <li><a href="../join/index.html">Join</a></li>
+        <li><a href="../museum/index.html">Museum</a></li>
+        <li><a href="../credits/index.html">Credits</a></li>
       </ul>
     </div>
   </nav>
@@ -58,9 +57,7 @@
   <main class="page account-page">
     <div class="container">
       <div class="page-header">
-        <span class="section-label">// ACCOUNT</span>
-        <h1 class="section-title">LINK A GAME</h1>
-        <div class="title-line"></div>
+        <h1 class="section-title">Link a game</h1>
       </div>
 
       <div class="placeholder-box" id="linkLoading">
@@ -68,17 +65,17 @@
       </div>
 
       <div class="placeholder-box" id="linkUnavailable" hidden>
-        <h2>OFFLINE</h2>
+        <h2>Offline</h2>
         <p>The account service is not answering right now. Try again in a minute: the code in your game works for 10 minutes.</p>
       </div>
 
       <div class="placeholder-box" id="linkSignedOut" hidden>
         <img src="../h9helmet_glitch.gif" alt="Havoc9" class="placeholder-logo">
-        <h2>SIGN IN FIRST</h2>
+        <h2>Sign in first</h2>
         <p>Sign in to the account your game should play as, and you come back here with the code.</p>
         <div class="hero-cta" style="margin-top: 2rem;">
-          <a href="../account/login/" class="btn btn-primary" id="linkSignIn">SIGN IN</a>
-          <a href="../account/signup/" class="btn btn-ghost" id="linkSignUp">CREATE ACCOUNT</a>
+          <a href="../account/login/" class="btn btn-primary" id="linkSignIn">Sign in</a>
+          <a href="../account/signup/" class="btn btn-ghost" id="linkSignUp">Create account</a>
         </div>
       </div>
 
@@ -86,28 +83,28 @@
         <div class="account-box">
           <form class="account-form" id="codeForm" novalidate>
             <div class="account-field">
-              <label for="linkCode">THE CODE YOUR GAME SHOWS</label>
+              <label for="linkCode">The code your game shows</label>
               <input id="linkCode" name="code" type="text" maxlength="16" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="WDJB-MJHT">
               <p class="account-hint">Eight letters. Your game shows it after Link your Account in its main menu, or .link in chat on an H9 server.</p>
             </div>
             <p class="account-error" id="codeError" role="alert"></p>
-            <button type="submit" class="btn btn-primary">CONTINUE</button>
+            <button type="submit" class="btn btn-primary">Continue</button>
           </form>
         </div>
 
         <div class="account-box" id="linkAsk" hidden style="margin-top: 1.5rem;">
           <p class="account-small" style="text-align: left;">A game is asking to play as your account, <strong id="linkAccount"></strong>:</p>
           <div class="feature-list" style="margin: 1rem 0;">
-            <div class="feature-row"><span class="feature-label">CODE</span><span class="feature-value"><code id="linkShownCode"></code></span></div>
-            <div class="feature-row"><span class="feature-label">GAME</span><span class="feature-value" id="linkLabel"></span></div>
-            <div class="feature-row"><span class="feature-label">ASKED</span><span class="feature-value" id="linkCreated"></span></div>
-            <div class="feature-row"><span class="feature-label">NETWORK</span><span class="feature-value" id="linkNetwork"></span></div>
+            <div class="feature-row"><span class="feature-label">Code</span><span class="feature-value"><code id="linkShownCode"></code></span></div>
+            <div class="feature-row"><span class="feature-label">Game</span><span class="feature-value" id="linkLabel"></span></div>
+            <div class="feature-row"><span class="feature-label">Asked</span><span class="feature-value" id="linkCreated"></span></div>
+            <div class="feature-row"><span class="feature-label">Network</span><span class="feature-value" id="linkNetwork"></span></div>
           </div>
           <p class="account-warn" id="linkWarn"><strong>Only a code your own game shows you.</strong> The game that shows this code plays as you on H9's servers once you press LINK, whoever runs it. If somebody sent you this code or this page, press NOT ME.</p>
           <p class="account-error" id="askError" role="alert"></p>
           <div class="account-actions">
-            <button type="button" class="btn btn-primary" id="linkApprove">LINK</button>
-            <button type="button" class="btn btn-ghost" id="linkDeny">NOT ME</button>
+            <button type="button" class="btn btn-primary" id="linkApprove">Link</button>
+            <button type="button" class="btn btn-ghost" id="linkDeny">Not me</button>
           </div>
         </div>
 
@@ -116,9 +113,9 @@
         </div>
 
         <div class="account-section">
-          <h2 class="sub-title">WHAT LINKING DOES</h2>
+          <h2 class="sub-title">What linking does</h2>
           <p>Your game then plays as this account on every H9 server: presence, your name in game, your picture on the scoreboard and the PLAYS IN GAME badge all follow. Nobody types or pastes an id: the game is given its player id here, once, and keeps it protected for its Windows user.</p>
-          <p>Your linked games are listed on your <a href="../account/">ACCOUNT</a> page, each with REVOKE. A revoked game finds out the next time it starts, and gets an id of its own again. In the game, Unlink your Account in the main menu does the same from its side.</p>
+          <p>Your linked games are listed on your <a href="../account/">Account</a> page, each with REVOKE. A revoked game finds out the next time it starts, and gets an id of its own again. In the game, Unlink your Account in the main menu does the same from its side.</p>
         </div>
       </div>
     </div>
@@ -132,14 +129,16 @@
           <span>HAVOC<span class="orange">9</span></span>
         </div>
         <p class="footer-tag">Open source &middot; Inspired by the original Havoc9 community</p>
-        <p class="footer-copy">Non-commercial &middot; See NON_COMMERCIAL.md</p>
-        <p class="footer-copy"><a href="../privacy/index.html">Privacy</a></p>
+        <p class="footer-copy">Non-commercial &middot; See <a href="https://github.com/2cwldys/HAVOC-NINE/blob/main/NON_COMMERCIAL.MD" target="_blank" rel="noopener">NON_COMMERCIAL.MD</a></p>
+        <p class="footer-copy"><a href="../privacy/index.html">Privacy</a> &middot; <a href="../terms/index.html">Terms</a></p>
       </div>
     </div>
   </footer>
 
-  <script src="../script.js"></script>
-  <script src="../assets/account.js"></script>
-  <script src="./link.js"></script>
+  <script src="../script.js?v=1222"></script>
+  <script src="../assets/smoke.js?v=1251" defer></script>
+  <script src="../assets/music.js?v=1254" defer></script>
+  <script src="../assets/account.js?v=1268"></script>
+  <script src="./link.js?v=1222"></script>
 </body>
 </html>

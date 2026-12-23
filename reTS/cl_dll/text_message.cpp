@@ -32,6 +32,7 @@
 
 #include "vgui_TeamFortressViewport.h"
 #include "ms/eventlog.h" // H9: MSEventLog_ArpLine
+#include "h9_stnote.h"     // H9: on a Strategy map, a plugin's chat and centre lines as notices
 
 DECLARE_MESSAGE(m_TextMessage, TextMsg);
 
@@ -219,18 +220,28 @@ bool CHudTextMessage::MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf
 	{
 	case HUD_PRINTCENTER:
 		safe_sprintf(psz, MSG_BUF_SIZE, msg_text, sstr1, sstr2, sstr3, sstr4);
-		CenterPrint(ConvertCRtoNL(psz));
+		ConvertCRtoNL(psz);
+		if (!H9StNote_TextMsg(true, psz)) // H9: on a Strategy map a plugin's centre line is a notice (h9_stnote.cpp)
+			CenterPrint(psz);
 		break;
 
 	case HUD_PRINTNOTIFY:
 		psz[0] = 1; // mark this message to go into the notify buffer
 		safe_sprintf(psz + 1, MSG_BUF_SIZE - 1, msg_text, sstr1, sstr2, sstr3, sstr4);
-		ConsolePrint(ConvertCRtoNL(psz));
+		ConvertCRtoNL(psz);
+		if (H9StNote_TextMsg(false, psz + 1)) // H9: on a Strategy map a plugin's print_notify line is a notice too (h9_stnote.cpp)
+		{
+			ConsolePrint(psz + 1); // and stays in the console, out of the notify area
+			break;
+		}
+		ConsolePrint(psz);
 		break;
 
 	case HUD_PRINTTALK:
 		safe_sprintf(psz, MSG_BUF_SIZE, msg_text, sstr1, sstr2, sstr3, sstr4);
 		ConvertCRtoNL(psz);
+		if (H9StNote_TextMsg(false, psz)) // H9: on a Strategy map a plugin's chat line is a notice (h9_stnote.cpp); players' chat is SayText
+			break;
 		if (!MSEventLog_ArpLine(psz)) // H9: Apollo RP's own lines stand in the event log (ms/eventlog.cpp)
 			gHUD.m_SayText.SayTextPrint(psz, 128);
 		break;

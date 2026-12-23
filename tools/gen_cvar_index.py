@@ -76,6 +76,7 @@ OVERRIDES = {
     "_h9race": "the userinfo key through which the server learns whether this game draws the race HUD (set from cl_h9_racehud)",
     "_h9arpvgui": "the userinfo key through which the server learns whether this game draws Apollo RP's menus as panels (set from cl_h9_arpvgui)",
     # the game library
+    "h9_rocket_light": "use the command of this name, not the cvar: h9_rocket_light <player> <0|1> gives him Strategy's light launcher, fills it, or takes it (server console)",
     "mp_racelaps": "laps of a race; 0: what the map says (its race_rules entity)",
     "mp_teamchange_spectate": "1: a team change puts a living player in spectate for 5 seconds, as in TS 3.0; 0: they stay in play",
     "mp_teammodels_force": "0: the server leaves player models alone; 1: it gives each player a model of their team, as TS 3.0 does; 2: a model of the player's own team list is kept, any other is put back",
@@ -245,6 +246,12 @@ OVERRIDES = {
 # Descriptions kept from the reviewed CVARS.md where the sources give only a fragment or a sentence shared by
 # several cvars. Used as they stand, not cut to one sentence.
 OVERRIDES.update({
+    'st_tank_blast': "how strongly a Strategy tank's or artillery piece's shot lifts what lies on the ground under its muzzle (snow, puddles, sand, dust), drawn by each player's game: 1 as built, up to 2.5, 0 off (then st_vfx_ground's clouds) (docs\\STRATEGY.txt 8.12)",
+    'h9_heli_fence': "1: a Strategy helicopter is held inside the players' clip round the map (docs\\STRATEGY.txt 8.11.2); 0: it flies on past it",
+    'h9_heli_pilot': "1: AI pilots fly Strategy's helicopters and gunships (docs\\STRATEGY.txt 8.11.8); 0: they stay where they are",
+    'h9_heli_ceiling': "the height (z) above which a Strategy helicopter's lift thins, so that it tops out about 1,000 higher; 0: 1,300 under the sky over where each spawned (docs\\STRATEGY.txt 8.11)",
+    'cl_h9_heli_chase': "Strategy's helicopter: 1 your view from behind it, 0 from your seat's eye (R in a helicopter switches it).",
+    'h9_veh_pilot_debug': "1 draws each AI-driven Strategy vehicle's way (reTS's pilot, docs\\STRATEGY.txt 8.10.10) for everyone, once a second; 2 also prints where each is and how it goes in the server's console",
     'cl_h9_footprints_debug': '1: every two seconds, why steps leave no print (what the ground code knows, and what the steps since came to); 2: and a line for every step. For bug reports; not saved',
     'cl_h9_weather_rain': "how bright and thick the rain's streaks are, 0.5 to 1.5 (1); they take a light or a darker tone to show on dark and bright skies alike; in a match the storm's extra is left out.",
     '_h9rage': "the server sends H9Rage (Spice's red rage haze) only to a game that says it knows it",
@@ -277,7 +284,7 @@ OVERRIDES.update({
     'arp_h9_craft_smoke': 'percent of a bench left under which it sparks and smokes; 0: never',
     'arp_h9_craft_wear': 'percent left under which it looks damaged, and under half of which wrecked; 0: only when broken',
     'arp_h9_ctx_doors': "The menu of the use key on a property's door (ARP_H9Ctx; docs\\ARP_INVENTORY.txt, 10), for the same players as the menu on a player (it needs arp_h9_ctxmenu 1): Knock, Buy, Lock or Unlock, Put up for sale and Take off sale, Pay tax (the owner) or Tax owed (an officer of the town's holder), Lockpick and Electric Lockpick (when he carries one), and Seize property (an officer of the town's holder alone).",
-    'arp_h9_ctx_npc': "The menu of the use key on msscript's NPCs (ARP_H9Ctx; docs\\ARP_INVENTORY.txt, 10), for the same players (it needs arp_h9_ctxmenu 1): Talk or Shop, Heal, Shove and a free faction soldier's orders. `arp.cfg` ships 1. 0: the use key on them is what it was.",
+    'arp_h9_ctx_npc': "The menu of the use key on msscript's NPCs (ARP_H9Ctx; docs\\ARP_INVENTORY.txt, 10), for the same players (it needs arp_h9_ctxmenu 1): Speak, Heal, Shove and a free faction soldier's orders. `arp.cfg` ships 1. 0: the use key on them is what it was.",
     'arp_h9_deathloot_glow': "1: the transporter's light stays over what lies in a body, turning and glowing, until it is looted empty or goes; msscript's monster bodies that hold something too. 0: none. Needs `arp_h9_beamfx 1`. `arp.cfg` ships 1.",
     'arp_h9_key_lock': 'ARP_Commands: anybody with a key to a property locks and unlocks its doors with /lock and the door menu; 0: stock ARP, the owner alone.',
     'arp_h9_law_tools': 'tools, not weapons: pieces of item names, ; between them. Such a weapon needs no licence: a search never fines or takes it, and a patrol never stops anybody for holding it. Listed in arp_h9_law_contraband too, it is contraband.',
@@ -318,6 +325,23 @@ OVERRIDES.update({
     'h9_presence_url': "Where reports go; without its /report, also where the server enrolls and where h9_community's calls go.",
     'h9_shielding_violet': 'read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it)',
     'tsm_ad_role': 'The Discord role to ping, by id.',
+    # Strategy's Orbital Lance and the map's pings (st_lance.amxx, st_menu.amxx; docs\STRATEGY.txt 9, 15.6)
+    'st_map_pings': "pings a player may make on the Strategy map in ten seconds (a click on the MAP tab's map; one a second at most); 0 none",
+    'st_barrage': "1: the commander fires the Orbital Lance (the laser barrage) once research item 12 is done; 0 never",
+    'st_barrage_cost': "credits an Orbital Lance strike costs the side's pool (the respawns' reserve stays)",
+    'st_barrage_cooldown': "seconds after an Orbital Lance strike is fired before the side can fire the next",
+    'st_barrage_warn': "seconds the Orbital Lance's red ring warns both sides (alarm, ring, beam at its middle) before the first beam",
+    'st_barrage_beams': "beams in an Orbital Lance strike, 1 to 16: the first on the rim, each nearer the middle, the last in the middle",
+    'st_barrage_spread': "seconds an Orbital Lance strike's beams take, the first to the last",
+    'st_barrage_radius': "units from the mark the Orbital Lance's beams land within; the ring shown is this plus st_barrage_blast",
+    'st_barrage_damage': "damage of one Orbital Lance beam at its middle (full within a quarter of its blast, a fifth at its edge)",
+    'st_barrage_blast': "units one Orbital Lance beam reaches",
+    'st_barrage_own': "percent of an Orbital Lance beam's damage the firing side's own players, AI, vehicles and buildings take; 0 none",
+    'st_barrage_structures': "percent of an Orbital Lance beam's damage vehicles and buildings (frames, barricades, turrets) take",
+    'st_barrage_own_gap': "the Orbital Lance cannot strike within this many units of the side's own command truck",
+    'st_barrage_sight': "the Orbital Lance's point must lie this near the side's players, AI, vehicles, buildings or truck; 0 anywhere",
+    'st_barrage_alarm': "units at which the Orbital Lance's warning alarm fades out",
+    'st_barrage_bots': "1: the AI units of both sides inside the Orbital Lance's ring walk out of it and back after the strike; 0 they stay",
 })
 
 # What a plugin's section says after Config:, where more than the config file it is read from (the plugin's own ini files).
@@ -468,7 +492,7 @@ def module_cvars():
     rows = {}
     # h9_* names, the race mode's mp_* ones, reTS's two team switches and mp_flashlight (Half-Life's name; TS 3.0 has no such cvar,
     # reTS adds it for the F key). TS's own mp_* cvars are not ours and are not listed
-    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate|mp_flashlight)"\s*,\s*"([^"]*)"')
+    server = re.compile(r'cvar_t\s+\w+\s*=\s*\{\s*"(h9[^"]*|st_[^"]*|mp_race[^"]*|mp_joinmidrace|mp_teammodels_force|mp_teamchange_spectate|mp_flashlight)"\s*,\s*"([^"]*)"')
     for path in tracked("reTS/dlls/*.cpp", "reTS/dlls/*.h"):
         source = text_of(path)
         for m in server.finditer(source):
@@ -529,6 +553,16 @@ def live(source):
     return re.sub(r'"(?:\^.|[^"\n])*"|/\*.*?\*/|//[^\n]*', lambda m: m.group(0) if m.group(0)[0] == '"' else " ", source, flags=re.S)
 
 
+# cvars registered under a name made at run time (formatex), which REGISTER cannot see: plugin -> (names, default)
+_CHASSIS = ("buggy", "apc", "light", "tank", "heavy", "artillery", "walker", "transport", "gunship")
+FAMILIES = {
+    "st_factory": [(["st_veh_cost_" + k for k in _CHASSIS], "1.0"), (["st_veh_max_" + k for k in _CHASSIS], "0")],
+    "st_vmod": [(["st_veh_%s_%s%s" % (k, t, side) for t in ("tank", "apc", "truck", "buggy", "arty", "heli")
+                  for k in ("model", "wreck") for side in ("", "1", "2")] +
+                 ["st_veh_looks_" + t for t in ("tank", "apc", "truck", "buggy", "arty", "heli")], "")],
+}
+
+
 def plugin_sources():
     """(group, plugin name, path): the H9 plugins in src/, then Apollo RP's base scripts and each extra's."""
     out = [("H9 plugins", p.stem, p) for p in tracked("src/*.sma") if p.stem not in STOCK]
@@ -557,6 +591,9 @@ def plugin_cvars():
                 found.setdefault(m.group(1), m.group(2))
             elif m.group(3) in defines:
                 found.setdefault(m.group(1), defines[m.group(3)])
+        for names, default in FAMILIES.get(plugin, []):
+            for name in names:
+                found.setdefault(name, default)
         if not found:
             continue
         rows = []

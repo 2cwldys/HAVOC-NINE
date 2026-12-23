@@ -535,6 +535,280 @@ static void validityCases()
 	CHECK(!roleValid(&f, R_RETURN, 1, 1));              // it flies home first
 }
 
+// ---------------------------------------------------------------------------------------------------------------- strategy (CHANGE 29)
+static Obj szone(int n, int owner, float x, float y, int mayTake = 3, int defenders = 0)
+{
+	Obj o = point(n, owner, x, y);
+	o.radius = 1408.0f;
+	o.reach = 192.0f;
+	o.mayTake = mayTake;
+	o.defenders = defenders;
+	return o;
+}
+
+static Obj building(int index, int owner, int bkind, int bstate, float x, float y, bool hurt = false)
+{
+	Obj o;
+	o.id = BUILDING_ID_BASE + index;
+	o.kind = K_BUILDING;
+	o.number = index;
+	o.owner = owner;
+	o.x = x;
+	o.y = y;
+	o.radius = 100.0f;
+	o.reach = 72.0f;
+	o.bkind = bkind;
+	o.bstate = bstate;
+	o.hurt = hurt;
+	return o;
+}
+
+static void strategyCases()
+{
+	{   // a zone whose iuser4 lacks the side is not taken by it; the other side may
+		std::vector<Obj> objs = { szone(1, 0, 3000, 0, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10, 20 }), noFree());
+		CHECK(countRole(out, R_TAKE) == 0);
+		out = run(MODE_STRATEGY, objs, bots(2, { 0, 10, 20 }), noFree());
+		CHECK(countRole(out, R_TAKE) == 2);
+	}
+	{   // the same zone in Assault: iuser4 is not read there (mayTake stays 3), nothing changes
+		auto out = run(MODE_ASSAULT, { point(1, 0, 3000, 0) }, bots(1, { 0, 10, 20 }), noFree());
+		CHECK(countRole(out, R_TAKE) == 2);
+	}
+	{   // a neutral zone with defenders alive: cleared by a group (one more than its defenders, at least 3, at most the cap)
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), szone(2, 0, 3000, 0, 0, 3) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(6, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 4);
+		CHECK(countRole(out, R_TAKE) == 0);
+	}
+	{   // too few bots to go together: nobody walks into the defenders
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), szone(2, 0, 3000, 0, 0, 5) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10 }), noFree());
+		CHECK(countRole(out, R_CLEAR) == 0);
+	}
+	{   // of two defended zones the one nearer the side's own is cleared first
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), szone(2, 0, 9000, 0, 0, 2), szone(3, 0, 3000, 0, 0, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 3);
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 0);
+	}
+	{   // the posts scale with the side: 64 bots, a neutral zone wants 2 x 4, and the cap on one zone is 4 x 4
+		auto bs = bots(1, std::vector<float>(64, 0.0f));
+		auto out = run(MODE_STRATEGY, { szone(1, 0, 3000, 0) }, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 8);
+		out = run(MODE_STRATEGY, { szone(1, 2, 3000, 0) }, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 12);
+		CHECK(strategyScale(16) == 1 && strategyScale(32) == 2 && strategyScale(64) == 4);
+	}
+	{   // the free share is kept in Strategy too
+		Params p;
+		p.maxNew = 99;
+		auto out = run(MODE_STRATEGY, { szone(1, 2, 0, 0), szone(2, 0, 500, 0), szone(3, 0, 1000, 0) }, bots(1, std::vector<float>(8, 0.0f)), p);
+		CHECK(countRole(out, R_NONE) >= 2);
+	}
+	{   // the other side's truck draws three attackers, its barracks two
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 2, BK_TRUCK, BS_DONE, 6000, 0), building(101, 2, BK_BARRACKS, BS_DONE, 5000, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 3);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 2);
+	}
+	{   // of three enemy barracks the two nearest the side's zones are attacked; a wreck is nobody's target
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(101, 2, BK_BARRACKS, BS_DONE, 9000, 0), building(102, 2, BK_BARRACKS, BS_DONE, 2000, 0),
+			building(103, 2, BK_BARRACKS, BS_FRAME, 4000, 0), building(104, 2, BK_BARRACKS, BS_WRECK, 1000, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(12, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 102) == 2);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 103) == 2);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 0);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 104) == 0);
+	}
+	{   // a frame of the side: a couple of builders, never more; the other side's bots do not build it
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_REFINERY, BS_FRAME, 500, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_BUILD, BUILDING_ID_BASE + 100) == 2);
+		out = run(MODE_STRATEGY, objs, bots(2, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRole(out, R_BUILD) == 0);
+	}
+	{   // five frames and one side of 20: the barracks and the refinery are built first, two frames at once
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_SANDBAGS, BS_FRAME, 100, 0), building(101, 1, BK_ARMORY, BS_FRAME, 200, 0),
+			building(102, 1, BK_BARRACKS, BS_FRAME, 3000, 0), building(103, 1, BK_REFINERY, BS_FRAME, 2500, 0), building(104, 1, BK_LAB, BS_FRAME, 300, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(20, 0.0f)), noFree());
+		CHECK(countRole(out, R_BUILD) == 4);
+		CHECK(countRoleObj(out, R_BUILD, BUILDING_ID_BASE + 102) == 2);
+		CHECK(countRoleObj(out, R_BUILD, BUILDING_ID_BASE + 103) == 2);
+	}
+	{   // a building of the side that is being hurt is defended (the truck by three); one that is not, by nobody
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_TRUCK, BS_DONE, 500, 0, true), building(101, 1, BK_ARMORY, BS_DONE, 600, 0, false) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(10, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_DEFEND, BUILDING_ID_BASE + 100) == 3);
+		CHECK(countRoleObj(out, R_DEFEND, BUILDING_ID_BASE + 101) == 0);
+	}
+	{   // the posts' validity
+		Obj z = szone(1, 0, 0, 0, 2);
+		CHECK(!roleValid(&z, R_TAKE, 1, 1));
+		CHECK(roleValid(&z, R_TAKE, 2, 1));
+		Obj f = building(100, 1, BK_BARRACKS, BS_FRAME, 0, 0);
+		CHECK(roleValid(&f, R_BUILD, 1, 1));
+		CHECK(!roleValid(&f, R_BUILD, 2, 1));
+		CHECK(roleValid(&f, R_ATTACK, 2, 1));
+		CHECK(!roleValid(&f, R_ATTACK, 1, 1));
+		f.bstate = BS_DONE;
+		CHECK(!roleValid(&f, R_BUILD, 1, 1));
+		CHECK(!roleValid(&f, R_DEFEND, 1, 1));
+		f.hurt = true;
+		CHECK(roleValid(&f, R_DEFEND, 1, 1));
+		f.bstate = BS_WRECK;
+		CHECK(!roleValid(&f, R_ATTACK, 2, 1));
+	}
+	{   // a big Strategy plan of 128 bots, 9 zones and 40 buildings stays within the planner's arrays
+		std::vector<Obj> objs;
+		for (int i = 1; i <= 9; i++)
+			objs.push_back(szone(i, i <= 2 ? 1 : (i >= 8 ? 2 : 0), static_cast<float>(i * 3000), 0.0f, 3, (i > 2 && i < 8) ? 3 : 0));
+		for (int i = 0; i < 40; i++)
+			objs.push_back(building(200 + i, 1 + i % 2, 1 + i % 10, i % 3 == 0 ? BS_FRAME : BS_DONE, static_cast<float>(i * 500), 800.0f, i % 4 == 0));
+		std::vector<Bot> bs = cat(bots(1, std::vector<float>(64, 100.0f)), bots(2, std::vector<float>(64, 27000.0f), 0.0f, 65));
+		Params p;
+		auto out = run(MODE_STRATEGY, objs, bs, p);
+		int given = 0;
+		for (const Assign& a : out)
+			given += a.role != R_NONE ? 1 : 0;
+		CHECK(given > 0 && given <= 96);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------- orders (CHANGE 30)
+static Obj lzone(int n, int owner, float x, float y, int links, int defenders = 0)
+{
+	Obj o = szone(n, owner, x, y, owner == 0 && defenders > 0 ? 0 : 3, defenders);
+	o.links = links;
+	return o;
+}
+
+static Order order(int slot, int side, int kind, int serial, float x = 0.0f, float y = 0.0f, float radius = 0.0f, float leash = 0.0f)
+{
+	Order o;
+	o.slot = slot;
+	o.side = side;
+	o.kind = kind;
+	o.serial = serial;
+	o.x = x;
+	o.y = y;
+	o.radius = radius;
+	o.leash = leash;
+	return o;
+}
+
+static void blockerCases()
+{	// STRATEGY.txt 12.2: an enemy building that keeps the side out of a zone is attacked, a barricade too; one that does not is left
+	Obj tower = building(1, 2, BK_TOWER, BS_DONE, 3000, 0);
+	Obj wall = building(2, 2, BK_SANDBAGS, BS_DONE, 3200, 0);
+	Obj far_ = building(3, 2, BK_REFINERY, BS_DONE, 9000, 0);
+	tower.zblock = 1;
+	wall.zblock = 1;
+	auto out = run(MODE_STRATEGY, { lzone(1, 1, 0, 0, 3), tower, wall, far_ }, bots(1, std::vector<float>(8, 0.0f)), noFree());
+	CHECK(countRoleObj(out, R_ATTACK, tower.id) > 0);
+	CHECK(countRoleObj(out, R_ATTACK, wall.id) > 0);
+	CHECK(countRoleObj(out, R_ATTACK, far_.id) == 0);
+}
+
+static void orderCases()
+{
+	{   // the defended zone the links join to the side is cleared, though another is nearer the side's own
+		std::vector<Obj> objs = { lzone(1, 1, 0, 0, 3), lzone(2, 0, 9000, 0, 1, 2), lzone(3, 0, 3000, 0, 2, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 3);
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 0);
+		// and the other side clears the one joined to it
+		out = run(MODE_STRATEGY, { lzone(1, 2, 0, 0, 3), objs[1], objs[2] }, bots(2, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 3);
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 2)) == 0);
+	}
+	{   // a defended zone no link joins to the side: nobody walks into it
+		std::vector<Obj> objs = { lzone(1, 1, 0, 0, 1), lzone(2, 0, 3000, 0, 2, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(6, 0.0f)), noFree());
+		CHECK(countRole(out, R_CLEAR) == 0);
+	}
+	{   // no zone publishes links (an st_zones before them, every vuser2 0): the nearest are cleared, as before
+		std::vector<Obj> objs = { lzone(1, 1, 0, 0, 0), lzone(2, 0, 9000, 0, 0, 2), lzone(3, 0, 3000, 0, 0, 2) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, std::vector<float>(5, 0.0f)), noFree());
+		CHECK(countRoleObj(out, R_CLEAR, oid(K_POINT, 3)) == 3);
+	}
+	{   // a commanded bot is no bot of the plan: given nothing, and the zone draws another in its place
+		std::vector<Bot> bs = bots(1, { 0, 10, 20, 30 });
+		bs[0].commanded = true;
+		auto out = run(MODE_STRATEGY, { szone(1, 0, 3000, 0) }, bs, noFree());
+		CHECK(out[0].role == R_NONE);
+		CHECK(countRole(out, R_TAKE) == 2);
+		bs[1].commanded = true;
+		bs[2].commanded = true;
+		out = run(MODE_STRATEGY, { szone(1, 0, 3000, 0) }, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 1);
+		CHECK(out[0].role == R_NONE && out[1].role == R_NONE && out[2].role == R_NONE);
+	}
+	{   // a commanded bot standing in a zone counts there as a player does: one bot fewer is sent
+		std::vector<Bot> bs = bots(1, { 3000, 0, 10, 20 });
+		std::vector<Obj> objs = { szone(1, 0, 3000, 0) };
+		objs[0].nIn[1] = 1;
+		bs[0].commanded = true;
+		auto out = run(MODE_STRATEGY, objs, bs, noFree());
+		CHECK(countRole(out, R_TAKE) == 1);
+		CHECK(out[0].role == R_NONE);
+	}
+	{   // the free quarter is a quarter of the bots of the plan, not of the commanded ones too
+		std::vector<Bot> bs = bots(1, std::vector<float>(8, 0.0f));
+		for (int i = 0; i < 4; i++)
+			bs[i].commanded = true;
+		Params p;
+		p.maxNew = 99;
+		auto out = run(MODE_STRATEGY, { szone(1, 0, 500, 0), szone(2, 0, 900, 0), szone(3, 0, 1300, 0) }, bs, p);
+		CHECK(countRole(out, R_NONE) == 4 + 1);
+	}
+	{   // the order a bot plays: its own slot and side, playable, the newest
+		std::vector<Order> os = { order(3, 1, O_MOVE, 5), order(3, 1, O_DEFEND, 9), order(3, 2, O_HOLD, 12), order(4, 1, O_ATTACKMOVE, 20),
+			order(3, 1, O_BOARD, 30) };
+		const Order* o = orderFor(os.data(), static_cast<int>(os.size()), 3, 1);
+		CHECK(o != nullptr && o->kind == O_DEFEND && o->serial == 9);
+		CHECK(orderFor(os.data(), static_cast<int>(os.size()), 3, 2) != nullptr && orderFor(os.data(), static_cast<int>(os.size()), 3, 2)->kind == O_HOLD);
+		CHECK(orderFor(os.data(), static_cast<int>(os.size()), 5, 1) == nullptr);
+		CHECK(orderFor(os.data(), static_cast<int>(os.size()), 3, 0) == nullptr);
+		CHECK(orderFor(nullptr, 0, 3, 1) == nullptr);
+		std::vector<Order> later = { order(7, 2, O_BOARD, 1), order(7, 2, O_UNLOAD, 2), order(7, 2, O_BUILD, 3), order(7, 2, O_RELEASE, 4), order(7, 2, 99, 5) };
+		CHECK(orderFor(later.data(), static_cast<int>(later.size()), 7, 2) == nullptr);
+		CHECK(orderPlayable(O_MOVE) && orderPlayable(O_FOLLOW) && !orderPlayable(O_NONE) && !orderPlayable(O_BOARD) && !orderPlayable(O_RELEASE));
+	}
+	{   // how each order is played
+		OrderShape s = orderShape(order(1, 1, O_MOVE, 1));
+		CHECK(s.hold && !s.track && s.quiet && s.leash < 0.0f && s.here == ORDER_REACH * 0.75f);
+		CHECK(!orderSeeksFight(s, false, false));
+		CHECK(orderSeeksFight(s, false, true));
+		CHECK(orderSeeksFight(s, true, false));
+		CHECK(!orderMayChase(s, 10.0f));
+		s = orderShape(order(1, 1, O_ATTACKMOVE, 1, 0, 0, 1408.0f));
+		CHECK(s.hold && !s.quiet && s.leash == 0.0f && s.here == 1408.0f * ORDER_ZONE_SHARE);
+		CHECK(orderSeeksFight(s, false, false) && orderMayChase(s, 99999.0f));
+		s = orderShape(order(1, 1, O_CAPTURE, 1, 0, 0, 100.0f));
+		CHECK(s.here == ORDER_REACH);
+		s = orderShape(order(1, 1, O_DEFEND, 1));
+		CHECK(s.leash == ORDER_LEASH && orderMayChase(s, 600.0f) && !orderMayChase(s, 601.0f));
+		s = orderShape(order(1, 1, O_DEFEND, 1, 0, 0, 0, 250.0f));
+		CHECK(s.leash == 250.0f && !orderMayChase(s, 300.0f));
+		s = orderShape(order(1, 1, O_DEFEND, 1, 0, 0, 1408.0f));
+		CHECK(s.leash == 1408.0f);
+		s = orderShape(order(1, 1, O_HOLD, 1));
+		CHECK(s.hold && s.leash < 0.0f && !orderMayChase(s, 0.0f) && orderSeeksFight(s, false, false));
+		s = orderShape(order(1, 1, O_ATTACK, 1));
+		CHECK(s.hold && s.face && !s.quiet);
+		s = orderShape(order(1, 1, O_FOLLOW, 1));
+		CHECK(!s.hold && s.track && s.here == ORDER_FOLLOW_NEAR && ORDER_FOLLOW_FAR > ORDER_FOLLOW_NEAR);
+	}
+	{   // in every other mode the links are not read: a zone keeps 3, and Assault's plan is as it was
+		Obj o;
+		CHECK(o.links == 3);
+		Bot b;
+		CHECK(!b.commanded);
+	}
+}
+
 static void timing()
 {
 	// 128 bots, 30 objectives: nothing near a frame's budget
@@ -555,12 +829,218 @@ static void timing()
 	CHECK(sum > 0);
 }
 
+// CHANGE 31: Strategy's vehicle seats
+static void vehicleCases()
+{
+	CHECK(vehSeats(VT_TANK) == 3 && vehSeats(VT_APC) == 8 && vehSeats(VT_TRUCK) == 4 && vehSeats(VT_NONE) == 0);
+	CHECK(vehSeatRole(VT_TANK, 1) == SR_DRIVER);
+	CHECK(vehSeatRole(VT_TANK, 2) == SR_GUNNER);
+	CHECK(vehSeatRole(VT_TANK, 3) == SR_GUN);
+	CHECK(vehSeatRole(VT_APC, 2) == SR_GUNNER);
+	CHECK(vehSeatRole(VT_APC, 5) == SR_PASSENGER);
+	CHECK(vehSeatRole(VT_TRUCK, 4) == SR_PASSENGER);
+	CHECK(vehSeatRole(VT_TRUCK, 5) == SR_NONE);
+	CHECK(vehSeatRole(VT_TANK, 0) == SR_NONE);
+	CHECK(vehSeatFires(SR_GUNNER) && vehSeatFires(SR_GUN) && !vehSeatFires(SR_PASSENGER) && !vehSeatFires(SR_DRIVER));
+	// CHANGE 32: a bot at the wheel of a tank whose gunner's seat is empty is its gunner; any other driver fires nothing
+	CHECK(vehRoleNow(VT_TANK, 1, false) == SR_GUNNER);
+	CHECK(vehRoleNow(VT_TANK, 1, true) == SR_DRIVER);
+	CHECK(vehRoleNow(VT_APC, 1, false) == SR_DRIVER && vehRoleNow(VT_TRUCK, 1, false) == SR_DRIVER);
+	CHECK(vehRoleNow(VT_TANK, 2, false) == SR_GUNNER && vehRoleNow(VT_TANK, 3, true) == SR_GUN && vehRoleNow(VT_APC, 5, false) == SR_PASSENGER);
+	CHECK(vehRange(VT_TANK, vehRoleNow(VT_TANK, 1, false)) == VEH_CANNON_RANGE);
+	// the buggy's gunner is a gunner with an MG; the artillery's lays on marks
+	CHECK(vehSeats(VT_BUGGY) == 2 && vehSeats(VT_ARTY) == 2);
+	CHECK(vehSeatRole(VT_BUGGY, 1) == SR_DRIVER && vehSeatRole(VT_BUGGY, 2) == SR_GUNNER && vehSeatRole(VT_BUGGY, 3) == SR_NONE);
+	CHECK(vehSeatRole(VT_ARTY, 2) == SR_ARTY && !vehSeatFires(SR_ARTY));
+	CHECK(vehRange(VT_BUGGY, SR_GUNNER) == VEH_MG_RANGE && vehRoleNow(VT_BUGGY, 1, false) == SR_DRIVER);
+	constexpr int SLOT0 = 1 << 16;   // the gunner's target is the mark in slot 0
+	CHECK(vehArtyFires(8, 1, SLOT0, true) && !vehArtyFires(8, 0, SLOT0, true) && !vehArtyFires(0, 3, SLOT0, true) && !vehArtyFires(8 | 4, 2, SLOT0, true) && !vehArtyFires(8 | 16, 2, SLOT0, true));
+	CHECK(!vehArtyFires(8, 1, 0, true) && !vehArtyFires(8, 3, 0xFFFF, true) && !vehArtyFires(8, 3, 3 << 20, true) && vehArtyFires(8, 3, 8 << 16, true));   // CHANGE 40: his own aim is no target
+	CHECK(vehArtyFires(8, 1, 0, false) && !vehArtyFires(8, 0, SLOT0, false) && !vehArtyFires(0, 3, 0, false));   // no designator plugin: any mark, as before
+	// CHANGE 33: a vehicle is an enemy only of the other side's bots, standing and taking damage: never its own side's (the owner's
+	// playtest: "my same team rcbots attack my own vehicles"), never nobody's, never for a bot of no side, never a wreck
+	CHECK(vehIsEnemy(1, 2, false, true) && vehIsEnemy(2, 1, false, true));
+	CHECK(!vehIsEnemy(1, 1, false, true) && !vehIsEnemy(2, 2, false, true));
+	CHECK(!vehIsEnemy(1, 0, false, true) && !vehIsEnemy(0, 2, false, true) && !vehIsEnemy(3, 2, false, true));
+	CHECK(!vehIsEnemy(1, 2, true, true) && !vehIsEnemy(1, 2, false, false));
+	CHECK(vehRange(VT_TANK, SR_GUNNER) == VEH_CANNON_RANGE);
+	CHECK(vehRange(VT_TANK, SR_GUN) == VEH_MG_RANGE);
+	CHECK(vehRange(VT_APC, SR_GUNNER) == VEH_MG_RANGE);
+	// the tank's cannon takes a tank at 2000 before a man at 1500; an MG the man at 1500 before a truck at 1000
+	CHECK(vehTargetScore(2000.0f, VTK_VEHICLE, VT_TANK, SR_GUNNER) < vehTargetScore(1500.0f, VTK_INFANTRY, VT_TANK, SR_GUNNER));
+	CHECK(vehTargetScore(1500.0f, VTK_INFANTRY, VT_APC, SR_GUNNER) < vehTargetScore(1000.0f, VTK_VEHICLE, VT_APC, SR_GUNNER));
+	CHECK(vehTargetScore(800.0f, VTK_BUILDING, VT_TANK, SR_GUNNER) < vehTargetScore(800.0f, VTK_INFANTRY, VT_TANK, SR_GUNNER));
+	// it fires once it has aimed VEH_SETTLE at one target
+	CHECK(!vehMayFire(10.0f, 0.0f));
+	CHECK(!vehMayFire(10.5f, 10.0f));
+	CHECK(vehMayFire(10.0f + VEH_SETTLE, 10.0f));
+	CHECK(vehUseSecond(VT_TANK, SR_GUNNER, VTK_INFANTRY));
+	CHECK(!vehUseSecond(VT_TANK, SR_GUNNER, VTK_VEHICLE));
+	CHECK(!vehUseSecond(VT_APC, SR_GUNNER, VTK_INFANTRY));
+	// the factory and the depot are buildings of the plan; the truck stays kind 1
+	CHECK(BK_LAST == 20 && BK_FACTORY == 13 && BK_DEPOT == 14 && !isBarricade(BK_FACTORY));
+	{
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 1, BK_FACTORY, BS_FRAME, 600, 0) };
+		std::vector<Bot> bs = bots(1, std::vector<float>(8, 100.0f));
+		Params p;
+		std::vector<Assign> out(bs.size());
+		plan(MODE_STRATEGY, objs.data(), static_cast<int>(objs.size()), bs.data(), static_cast<int>(bs.size()), p, out.data());
+		CHECK(countRole(out, R_BUILD) > 0);
+	}
+}
+
+// CHANGE 48: how many sides fight. Two is the default and what every case above ran with; here three and four.
+static void sideCases()
+{
+	CHECK(g_sides == 2);
+	CHECK(isSide(1) && isSide(2) && !isSide(0) && !isSide(3) && !isSide(99));
+	CHECK(isFoe(1, 2) && isFoe(2, 1) && !isFoe(1, 1) && !isFoe(1, 0) && !isFoe(0, 1) && !isFoe(1, 3) && !isFoe(1, 99));
+	CHECK(sideBit(1) == 1 && sideBit(2) == 2 && sideBit(3) == 0 && sideBit(0) == 0 && sideBits() == 3);
+
+	{   // a third side is nobody while two fight: no post for its bot, nothing of it attacked
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 3, BK_BARRACKS, BS_DONE, 500, 0) };
+		auto out = run(MODE_STRATEGY, objs, cat(bots(3, { 0, 10 }), bots(1, { 0, 10, 20 }, 0.0f, 10)), noFree());
+		CHECK(out[0].role == R_NONE && out[1].role == R_NONE);
+		CHECK(countRole(out, R_ATTACK) == 0);
+		CHECK(!vehIsEnemy(1, 3, false, true));
+	}
+
+	setSides(0);
+	CHECK(g_sides == 2);   // no such cvar
+	setSides(9);
+	CHECK(g_sides == SIDES_MOST);
+	CHECK(sideBit(3) == 4 && sideBit(4) == 8 && sideBits() == 15 && !isSide(5) && !isSide(99));
+
+	for (int a = 1; a <= 4; a++)
+	{
+		for (int b = 0; b <= 5; b++)
+			CHECK(vehIsEnemy(a, b, false, true) == (b >= 1 && b <= 4 && b != a));
+	}
+
+	{   // a zone side 3 may move is taken by side 3 alone; one it may not is not
+		std::vector<Obj> objs = { szone(1, 0, 1000, 0, 4), szone(2, 0, 1000, 500, 8) };
+		auto out = run(MODE_STRATEGY, objs, cat(cat(bots(1, { 0, 10 }), bots(3, { 0, 10 }, 0.0f, 10)), bots(4, { 0, 10 }, 0.0f, 20)), noFree());
+		CHECK(out[0].role == R_NONE && out[1].role == R_NONE);
+		CHECK(out[2].role == R_TAKE && out[2].obj == oid(K_POINT, 1) && out[3].role == R_TAKE && out[3].obj == oid(K_POINT, 1));
+		CHECK(out[4].role == R_TAKE && out[4].obj == oid(K_POINT, 2) && out[5].role == R_TAKE && out[5].obj == oid(K_POINT, 2));
+	}
+
+	{   // whose hold: side 3 holds it at 0.6; side 4 wears it down; every other side is a foe in it
+		Obj o = szone(1, 3, 0, 0, 15);
+		o.holder = 3;
+		o.progress = 0.6f;
+		CHECK(holdOf(o, 3) == 0.6f && holdOf(o, 1) == -0.6f && holdOf(o, 4) == -0.6f);
+		CHECK(!underAttack(o, 3));
+		o.state = ST_TAKEN;
+		o.taker = 4;
+		CHECK(underAttack(o, 3) && roleValid(&o, R_RETAKE, 3, 1) && !roleValid(&o, R_RETAKE, 4, 1));
+		o.state = ST_QUIET;
+		o.taker = 0;
+		o.nIn[1] = 1;
+		o.nIn[2] = 2;
+		o.nIn[4] = 1;
+		CHECK(foesIn(o, 3) == 4 && foesIn(o, 1) == 3 && underAttack(o, 3));
+	}
+
+	{   // two command trucks to go for: the one nearest the side's zones gets the bots, the other none
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 2, BK_TRUCK, BS_DONE, 4000, 0), building(101, 4, BK_TRUCK, BS_DONE, 1500, 0) };
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10, 20, 30, 40, 50 }), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 3);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 0);
+	}
+
+	{   // a side with nobody on it is out (CHANGE 53): the nearer truck and barracks are left, but what bars a zone is not
+		std::vector<Obj> objs = { szone(1, 1, 0, 0), building(100, 2, BK_TRUCK, BS_DONE, 4000, 0), building(101, 4, BK_TRUCK, BS_DONE, 1500, 0),
+			building(102, 4, BK_BARRACKS, BS_DONE, 1500, 200), building(103, 4, BK_BARRACKS, BS_DONE, 1500, 400) };
+		objs[4].zblock = 1;
+		setOut(8);
+		auto out = run(MODE_STRATEGY, objs, bots(1, { 0, 10, 20, 30, 40, 50 }), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) == 3);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 0 && countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 102) == 0);
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 103) >= 1);
+		CHECK(!roleValid(&objs[2], R_ATTACK, 1, 1) && roleValid(&objs[1], R_ATTACK, 1, 1) && roleValid(&objs[4], R_ATTACK, 1, 1));
+		setSides(2);
+		setOut(3);
+		CHECK(g_out == 0 && !isOut(1) && !isOut(2));   // never with two sides
+		setSides(4);
+	}
+
+	{   // what keeps side 3 out of a zone is attacked by side 3
+		std::vector<Obj> objs = { szone(1, 3, 0, 0), building(100, 2, BK_ARMORY, BS_DONE, 900, 0), building(101, 2, BK_LAB, BS_DONE, 900, 300) };
+		objs[1].zblock = 4;
+		objs[2].zblock = 1;
+		auto out = run(MODE_STRATEGY, objs, bots(3, { 0, 10, 20, 30 }), noFree());
+		CHECK(countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 100) >= 1 && countRoleObj(out, R_ATTACK, BUILDING_ID_BASE + 101) == 0);
+	}
+
+	{   // four sides with ten bots each: every side gets posts, none in or for what is its own the wrong way round
+		std::vector<Obj> objs;
+		std::vector<Bot> bs;
+
+		for (int s = 1; s <= 4; s++)
+		{
+			const float x = (s & 1) ? -3000.0f : 3000.0f;
+			const float y = s <= 2 ? -3000.0f : 3000.0f;
+			objs.push_back(szone(s, s, x, y, 15 & ~(1 << (s - 1))));
+			objs.push_back(building(100 + s, s, BK_TRUCK, BS_DONE, x * 1.1f, y));
+			objs.push_back(building(110 + s, s, BK_BARRACKS, BS_DONE, x, y * 1.1f, s == 4));
+			std::vector<Bot> own = bots(s, std::vector<float>(10, x), y, s * 20);
+			bs = cat(bs, own);
+		}
+
+		objs.push_back(szone(5, 0, 0, 0, 15));
+		auto out = run(MODE_STRATEGY, objs, bs, noFree());
+		int given[5] = {};
+
+		for (size_t i = 0; i < bs.size(); i++)
+		{
+			if (out[i].role == R_NONE)
+				continue;
+
+			given[bs[i].side]++;
+
+			for (const Obj& o : objs)
+			{
+				if (o.id != out[i].obj)
+					continue;
+
+				CHECK(roleValid(&o, out[i].role, bs[i].side, bs[i].slot));
+				CHECK((out[i].role == R_ATTACK) == (o.kind == K_BUILDING && o.owner != bs[i].side));
+			}
+		}
+
+		for (int s = 1; s <= 4; s++)
+			CHECK(given[s] >= 5);
+
+		CHECK(countRole(out, R_DEFEND) > 0);
+	}
+
+	{   // the order of a side-4 commander
+		Order o;
+		o.slot = 7;
+		o.side = 4;
+		o.kind = O_MOVE;
+		o.serial = 1;
+		CHECK(orderFor(&o, 1, 7, 4) == &o && orderFor(&o, 1, 7, 3) == nullptr);
+		setSides(3);
+		CHECK(orderFor(&o, 1, 7, 4) == nullptr);
+	}
+
+	setSides(2);
+	CHECK(g_sides == 2);
+}
+
 int main()
 {
 	assaultCases();
 	uplinkCases();
 	flagCases();
 	validityCases();
+	strategyCases();
+	orderCases();
+	blockerCases();
+	vehicleCases();
+	sideCases();
 	timing();
 	std::printf("%d checks, %d failed\n", g_checks, g_fail);
 	return g_fail == 0 ? 0 : 1;

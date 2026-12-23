@@ -2,11 +2,11 @@
 // reads (a game file is fetched the first time the engine reads it), the audio callback's timing and a CPU profile.
 //
 //   node perf.mjs --name <label> [--url <page>] [--phases menu,map] [--map <name>] [--secs 25] [--browser edge|opera]
-//                 [--size 1280,800] [--no-profile] [--emulate] [--signup] [--glcount] [--inject <file.js>] [--script <file.mjs>]
+//                 [--size 1280,800] [--no-profile] [--emulate] [--signup] [--glcount] [--inject <file.mjs>] [--script <file.mjs>]
 //                 [--fresh]
 //
 // With no --url it serves the stage itself (server.mjs, stubbed API routes). With --url http://127.0.0.1:8090/webclient/index.html
-// it measures through this PC's local site, whose sign-in is stubbed by inject.js (a fixed test id, no account). Phases:
+// it measures through this PC's local site, whose sign-in is stubbed by inject.mjs (a fixed test id, no account). Phases:
 //   menu   20 seconds of the main menu
 //   map    loads --map in the page's own engine (a listen server in the tab), then --secs seconds in it
 // --signup makes a throwaway account on the site --url names (POST /api/signup) and signs the tab in with it, in place of the
@@ -20,10 +20,12 @@
 // It is a heavy job: run it under D:\temp\HEAVY-JOB.lock.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { launch, killBrowser, newTab, playToMenu, sleep, findBrowser } from "./cdp.mjs";
 import { startServer } from "./server.mjs";
+import { inject as hooks } from "./inject.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -102,19 +104,19 @@ try {
   await tab.send("Profiler.enable");
   // --emulate, or --dpr <n> for a display scaled n times (a 4K screen at 150% is 1.5)
   if (argv.includes("--emulate") || arg("dpr")) await tab.send("Emulation.setDeviceMetricsOverride", { width: Number(size.split(",")[0]), height: Number(size.split(",")[1]), deviceScaleFactor: Number(arg("dpr", "1")), mobile: false });
-  let inject = fs.readFileSync(path.join(HERE, "inject.js"), "utf8");
+  let inject = hooks;
   if (argv.includes("--glcount")) inject = "window.__glcount = true;" + String.fromCharCode(10) + inject;
-  // --inject <file.js>: more page script, run before the page's own (a probe for one question)
-  if (arg("inject")) inject += String.fromCharCode(10) + fs.readFileSync(path.resolve(arg("inject")), "utf8");
+  // --inject <file.mjs>: more page script, run before the page's own (a probe for one question): the module's default export, a function
+  if (arg("inject")) inject += String.fromCharCode(10) + "(" + (await import(pathToFileURL(path.resolve(arg("inject"))).href)).default + ")();";
   if (argv.includes("--signup") || arg("login")) {
     // --login <name> signs in as an account an earlier --signup made (the site limits signups per hour), or one the admin tool made
     // (h9web-admin create <name> prints a password: H9_PASSWORD names it)
     const origin = new URL(url).origin;
-    const user = arg("login") || "perf" + Math.random().toString(36).slice(2, 8);
+    const user = arg("login") || "perf" + randomBytes(4).toString("hex");
     const password = process.env.H9_PASSWORD;
     if (!password) throw new Error("set H9_PASSWORD to the account's password (--login) or to the one the new account gets (--signup)");
     const route = arg("login") ? "/api/login" : "/api/signup";
-    const r = await fetch(origin + route, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ username: user, password }) });
+    const r = await fetch(origin + route, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ username: user, password, ...(arg("login") ? {} : { terms: 1 }) }) });
     if (r.status !== (arg("login") ? 200 : 201)) throw new Error(route + " on " + origin + " answered " + r.status + ": " + (await r.text()).slice(0, 120));
     const [cname, ...cvalue] = r.headers.getSetCookie()[0].split(";")[0].split("=");
     await tab.send("Network.enable");
@@ -128,7 +130,7 @@ try {
 
   const cmd = (c) => tab.eval(`window.h9web.module().ccall("Cbuf_AddText", null, ["string"], [${JSON.stringify(c + "\n")}])`);
   const nowMs = () => tab.eval("performance.now()");
-  const results = { browser: br.version.Browser, url, size, gl: state.gl, phases: {} };
+  const results = { browser: found.name + " " + br.version.Browser, url, size, gl: state.gl, phases: {} };
 
   async function window_(label, seconds, { profile: prof = true } = {}) {
     const from = await nowMs();

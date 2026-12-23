@@ -44,6 +44,9 @@
  ts\sound\music\), and the menu background video from ts\menu_bg_videos.txt (one file
  per line from ts\media\, same format) -- add more .avi files there to have it pick a
  different one each launch. Set ui_background_video 0 to turn the video off entirely.
+ The helmet with the name and the smoke in the main menu: Video options, Menu logo and
+ Menu smoke (ui_menu_logo and ui_menu_smoke, 0 for off). How strong the smoke is:
+ ui_menu_smoke_strength in the console (1; 0.5 half as strong, 2 twice, at most 4).
  Then it runs  HAVOC 9.exe -game ts -console .
 
  Updating
@@ -58,6 +61,17 @@
  what an update would change and --rollback undoes the last one. On its first
  run it offers to link this install to your havoc9.org account.
  tools\updater\README_UPDATER.txt in the repository has the details.
+
+ When a mod keeps the game from opening
+ --------------------------------------
+ The mods you installed are in ts_mods, beside this file, each in a folder of its own;
+ ts itself is never changed by a mod. Main menu, Browse Content, Installed turns them
+ on and off, puts them in order and uninstalls them. A start with mods that did not
+ reach the menu is not repeated: the next one leaves them out and says so.
+ If the game does not open at all, close it and run clear_mods.bat (clear_mods.sh on
+ Linux). It lists your mods and turns all off, or deletes them; the ones you put into
+ ts_mods\local yourself only when you say so. It touches ts_mods and nothing else.
+ Or start the game once with  -nomods .
 
  The port
  --------

@@ -3,6 +3,7 @@
 // FillRGBA and the HUD font in TS's HUD colour, as the ability meters (abilityhud.cpp) are drawn.
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -246,7 +247,7 @@ void MSImplantHud_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msimp", want, FCVAR_USERINFO); // the protocol of msscript's implants this game reads (MSImp, MSInv's implant column); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msimp", want, 0); // the protocol of msscript's implants this game reads (MSImp, MSInv's implant column); 0: the server sends none
 	s_cvBinds = CVAR_CREATE("cl_ms_implantbinds", "0", FCVAR_ARCHIVE); // 1 once the implant keys' defaults (MOUSE4, MOUSE5) have been given where free; 0 gives them again at the next adventure map
 	gEngfuncs.pfnHookUserMsg("MSImp", __MsgFunc_MSImp);
 	s_state.Clear();
@@ -257,6 +258,8 @@ void MSImplantHud_Init()
 
 void MSImplantHud_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

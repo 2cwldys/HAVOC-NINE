@@ -42,6 +42,15 @@
  * lists every player, by slot alone when there is no usable h9_clientid, and h9web names whoever
  * is not a member of the server's community, to be kicked with a link to join.
  *
+ * GUESTS (1.18; h9_presence_guests 1, the default). The report also says how many people play here
+ * without an account ("guestCount"), for the site's "4 playing, 2 guests": that number and nothing about
+ * them. Bots and HLTV are none, nor is anybody who connects from the machine a dedicated server runs on
+ * (own_machine). A browser player comes in through the site's relay, which may well run on this very
+ * machine, so h9_web 1 in the userinfo counts wherever it comes from. On a Create Game everybody
+ * counts, its own player too. Whoever says an h9_clientid is counted once h9web's answer to a report
+ * with it did not call it an account's ("proven", "known"): a player who hides being in game, or whose
+ * game proved nothing, is no guest. 0: the report says false and the site shows no number.
+ *
  * FOR OTHER PLUGINS: natives h9p_ready, h9p_server, h9p_server_id, h9p_api, h9p_sign, h9p_nonce,
  * h9p_report_soon and h9p_muted (include/h9_community.inc), which h9_community.sma uses.
  *
@@ -176,7 +185,7 @@
 #pragma dynamic 8192
 
 #define PLUGIN  "H9 Presence"
-#define VERSION "1.16"
+#define VERSION "1.18"
 #define AUTHOR  "2cwldys"
 
 #define MAX_BODY        (MAX_PLAYERS * ROOM_PER_PLAYER + 2048)   // the largest report, in bytes: every
@@ -206,7 +215,7 @@
 new g_cv_public;                         // h9_public: a Create Game announces itself to the H9 server list
 new bool:g_pub_sent = false;             // announced now: a closing message is due when h9_public goes back to 0
 new g_pub_err[96];                       // why the last announcement did not get through, or ""
-new g_cv_url, g_cv_server, g_cv_key, g_cv_interval, g_cv_challenge, g_cv_names, g_cv_enroll, g_cv_autoenroll;
+new g_cv_url, g_cv_server, g_cv_key, g_cv_interval, g_cv_challenge, g_cv_names, g_cv_guests, g_cv_local, g_cv_enroll, g_cv_autoenroll;
 new g_cv_require, g_cv_require_grace;    // h9_require_account and its grace period
 new g_cv_auth;                           // h9_authenticated: 0 asks h9web not to authenticate or rate this server
 new g_cv_preset;                         // h9_preset: the game-mode preset this server runs (WHICH PRESET, above)
@@ -285,6 +294,8 @@ new g_enext = 0;                         // when the next enrollment step may ru
 new g_etries = 0;                        // steps in a row that failed or waited (the backoff)
 new bool:g_ebusy = false;                // an enrollment request in flight
 new bool:g_listen = false;               // a listen server enrolling by its own player's ID proof
+new bool:g_checking = false;             // key_refused asked h9web's enrollment check whether the key still counts
+new g_kept = 0;                          // how often in a row that check kept the key
 new g_lnonce[40];                        // the nonce that player proves this address with
 new g_lhost = 0;                         // that player's slot, and who held it (g_gen)
 new g_lgen = 0;
@@ -293,7 +304,8 @@ new bool:g_muted[MAX_PLAYERS + 1];       // h9web says this slot's account is mu
 new g_mute_told[MAX_PLAYERS + 1];
 // members-only servers: h9web's answers say so, and then every player goes in the report
 new bool:g_members = false;
-new g_signbuf[MAX_BODY];                 // what another plugin asks h9p_sign to sign
+#define SIGN_MAX 65536                    // the longest body another plugin may have signed (h9p_sign_n; h9web takes 65536 bytes a call)
+new g_signbuf[SIGN_MAX];                 // what another plugin asks h9p_sign or h9p_sign_n to sign
 new g_pnonce[MAX_PLAYERS + 1][33];       // the nonce the slot's proof answers (g_nonce: the one asked)
 new bool:g_fetching[MAX_PLAYERS + 1];    // a nonce on its way from h9web for the slot
 new g_fwd_proof;                         // h9p_proof, every answer for other plugins
@@ -315,10 +327,16 @@ new bool:g_isbot[MAX_PLAYERS + 1];       // a bot in the slot: H9Link says 2, ne
 new g_hoststate[16];                     // h9web's word on this listen server's own player, or ""
 new g_answered_at = 0;                   // when h9web last took a report (h9_require_account fails open without)
 new bool:g_proven[MAX_PLAYERS + 1];      // the answer's "proven": the slot proved a havoc9.org account
+new bool:g_known[MAX_PLAYERS + 1];       // the answer's "known": the slot's id is an account's all the same
+new g_looked[MAX_PLAYERS + 1];             // g_gen as the last answer saw it: h9web has looked at who is there
 new g_av_account[MAX_PLAYERS + 1];       // the picture every client was last told for each slot
 new g_av_version[MAX_PLAYERS + 1];
 #define TASK_AVATARS 59400               // + slot: the table to a client that just joined
 new const BACKOFF[] = { 10, 30, 60, 120, 300, 900, 1800, 3600, 21600 };
+// a listen server whose own player is in game waits at most this long between two enrollment tries
+#define LISTEN_BACKOFF_MAX 60
+// how long the reports wait after h9web refused them and its enrollment check kept the key (key_checked), the 1st, 2nd, ... time
+new const KEPT_WAIT[] = { 15, 30, 60, 120 };
 
 new const HEX[] = "0123456789abcdef";
 
@@ -352,6 +370,9 @@ public plugin_init()
 	g_cv_interval  = register_cvar("h9_presence_interval", "60");
 	g_cv_challenge = register_cvar("h9_presence_challenge", "1");
 	g_cv_names     = register_cvar("h9_presence_names", "0");
+	// How many play without an account, for the site; and this machine's other addresses, for own_machine
+	g_cv_guests    = register_cvar("h9_presence_guests", "1");
+	g_cv_local     = register_cvar("h9_presence_local", "");
 	// The enrollment code: in the server's rules (FCVAR_SERVER) while h9web looks for it there.
 	// FCVAR_UNLOGGED keeps each change out of the log and off every player's screen.
 	g_cv_enroll     = register_cvar("h9_presence_enroll", "", FCVAR_SERVER | FCVAR_UNLOGGED);
@@ -593,14 +614,55 @@ bool:can_listen(id)
 	return equal(can, "1") != 0;
 }
 
-/** Whether h9_presence_url can be used. */
+/**
+ * Whether h9_presence_url can be used: scheme, host, a port where one is given, and nothing curl refuses after it. Asked
+ * before every call, not once at the map's start: the cvar may be emptied while the map runs, and easy_http 1.4.0 crashes
+ * the whole game on an address it finds no host in.
+ */
 bool:url_ok()
 {
 	new url[192];
 	get_pcvar_string(g_cv_url, url, charsmax(url));
 	trim(url);
+	new at = equal(url, "https://", 8) ? 8 : equal(url, "http://", 7) ? 7 : 0;
+	if (!at)
+	{
+		return false;
+	}
+	new i = at;
+	while (isalnum(url[i]) || url[i] == '.' || url[i] == '-')
+	{
+		i++;
+	}
 	// http:// only to this machine (a test site): the /enroll reply carries the server's key, and a report is signed, not secret
-	return equal(url, "https://", 8) || equal(url, "http://127.0.0.1", 16) || equal(url, "http://localhost", 16);
+	if (i == at || (at == 7 && !(i - at == 9 && (equal(url[at], "127.0.0.1", 9) || equal(url[at], "localhost", 9)))))
+	{
+		return false;
+	}
+	if (url[i] == ':')
+	{
+		new port = 0, digits = 0;
+		for (i++; isdigit(url[i]) && digits < 6; i++, digits++)
+		{
+			port = port * 10 + url[i] - '0';
+		}
+		if (port < 1 || port > 65535)
+		{
+			return false;
+		}
+	}
+	if (url[i] && url[i] != '/')
+	{
+		return false;
+	}
+	for (; url[i]; i++)
+	{
+		if (url[i] <= ' ' || url[i] > '~')
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 /** a.b.c.d:port, digits only. */
@@ -735,6 +797,7 @@ public client_disconnected(id, bool:drop, message[], maxlen)
 	remove_task(TASK_IDCHAL + id);
 	g_idinfo[id][0] = 0;
 	g_proven[id] = false;
+	g_known[id] = false;
 	if (g_av_account[id])
 	{
 		g_av_account[id] = 0;
@@ -811,6 +874,7 @@ id_changed(id)
 	forget_proof(id);
 	remove_task(TASK_IDCHAL + id);
 	g_proven[id] = false;
+	g_known[id] = false;
 	if (g_linked[id])
 	{
 		g_linked[id] = false;
@@ -873,7 +937,7 @@ forget_proof(id)
  */
 challenge(id)
 {
-	if (!g_ready || !(get_pcvar_num(g_cv_challenge) || get_pcvar_num(g_cv_require) == 1) || g_fetching[id])
+	if (!g_ready || !url_ok() || !(get_pcvar_num(g_cv_challenge) || get_pcvar_num(g_cv_require) == 1) || g_fetching[id])
 	{
 		return;
 	}
@@ -1129,12 +1193,28 @@ send_report(const reason[])
 	ezhttp_option_set_user_agent(opt, "h9_presence/1.5");
 	ezhttp_option_set_timeout(opt, 8000);
 	ezhttp_option_set_connect_timeout(opt, 5000);
-	ezhttp_option_set_body(opt, g_body);
+	report_body(opt);
 
 	g_sending = true;
 	g_sent_count = count;
 	g_report_at = get_gametime();
 	ezhttp_post(url, "on_report_done", opt);
+}
+
+/**
+ * The report goes to easy_http in pieces. AMX Mod X hands a native at most 16383 characters of a string, so a report longer
+ * than that (the list of what the server runs, about 17 KB with H9's plugins, and the players) went out cut off while its
+ * signature was made over all of it: h9web answered 401 bad_signature to every such report, and after three of them the key
+ * was thrown away (key_refused).
+ */
+report_body(EzHttpOptions:opt)
+{
+	new piece[4001];
+	for (new i = 0; i < g_len; i += 4000)
+	{
+		copy(piece, charsmax(piece), g_body[i]);
+		ezhttp_option_append_body(opt, piece);
+	}
 }
 
 public on_report_done(EzHttpRequest:request_id)
@@ -1161,6 +1241,7 @@ public on_report_done(EzHttpRequest:request_id)
 			g_last_count = g_sent_count;
 			g_accepted++;
 			g_bad = 0;
+			g_kept = 0;
 			g_answered_at = get_systime();
 			note_result(200, "");
 			new EzJSON:root = ezhttp_parse_json_response(request_id);
@@ -1172,7 +1253,9 @@ public on_report_done(EzHttpRequest:request_id)
 				apply_levels(root);
 				apply_host(root);
 				apply_country(root);
-				apply_proven(root);
+				apply_slots(root, "proven", g_proven);
+				apply_slots(root, "known", g_known);
+				apply_looked();
 				if (g_names)
 				{
 					apply_names(root);
@@ -1334,6 +1417,9 @@ build_report(const reason[], const server[])
 	app_raw(",^"players^":[");
 
 	new n = 0, now = get_systime();
+	// who is not counted as a guest for now: still proving an account, or with an id h9web has not looked
+	// at yet, or cannot (two games have it, or there is no room), as it may be an account's
+	new bool:held[MAX_PLAYERS + 1];
 	for (new id = 1; id <= g_max; id++)
 	{
 		if (!g_in[id] || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
@@ -1342,6 +1428,7 @@ build_report(const reason[], const server[])
 		}
 		if ((g_nonce[id][0] || g_fetching[id]) && !g_proof[id][0] && now - g_asked[id] < PROOF_WAIT)
 		{
+			held[id] = true;
 			continue;
 		}
 		get_user_info(id, "h9_clientid", g_ids[n], charsmax(g_ids[]));
@@ -1362,6 +1449,7 @@ build_report(const reason[], const server[])
 	for (new i = 0; i < n; i++)
 	{
 		new bool:full = g_hasid[i] && (!listed_twice(i, n) || g_proof[g_who[i]][0]);
+		held[g_who[i]] = g_hasid[i] && (!full || g_looked[g_who[i]] != g_gen[g_who[i]]);
 		if (!full && !g_names && !g_members)
 		{
 			continue;
@@ -1369,6 +1457,7 @@ build_report(const reason[], const server[])
 		if (g_len > MAX_BODY - ROOM_PER_PLAYER)
 		{
 			g_left_out++;
+			held[g_who[i]] = g_hasid[i];
 			continue;
 		}
 		if (sent)
@@ -1385,7 +1474,9 @@ build_report(const reason[], const server[])
 		}
 		sent++;
 	}
-	app_raw("]}");
+	app_byte(']');
+	app_guests(server, held);
+	app_byte('}');
 	if (g_left_out)
 	{
 		log_amx("[PRESENCE] The report was full: %d player(s) left out of it.", g_left_out);
@@ -1633,6 +1724,104 @@ app_name_only(id)
 	app_byte('}');
 }
 
+/** How many play here without an account, for the report (GUESTS, above). */
+app_guests(const server[], const bool:held[])
+{
+	app_raw(",^"guestCount^":");
+	if (!get_pcvar_num(g_cv_guests))
+	{
+		app_raw("false");
+		return;
+	}
+	new bound[64], net[64], local[256];
+	get_cvar_string("ip", bound, charsmax(bound));
+	get_cvar_string("net_address", net, charsmax(net));
+	get_pcvar_string(g_cv_local, local, charsmax(local));
+	new bool:dedicated = is_dedicated_server() != 0;
+	new ip[64], web[8], n = 0;
+	for (new id = 1; id <= g_max; id++)
+	{
+		if (!g_in[id] || held[id] || g_known[id] || player_proven(id) || !is_user_connected(id) || is_user_bot(id) || is_user_hltv(id))
+		{
+			continue;
+		}
+		get_user_info(id, "h9_web", web, charsmax(web));
+		get_user_ip(id, ip, charsmax(ip), 1);
+		if (dedicated && !equal(web, "1") && own_machine(ip, bound, net, server, local))
+		{
+			continue;
+		}
+		n++;
+	}
+	app_num(n);
+}
+
+/**
+ * Whether a player's address is the machine a dedicated server runs on: loopback, the address the server
+ * is bound to (ip), the machine's own as the engine found it (net_address), one of h9_presence_local, or
+ * the address it reports as. That last one only when the machine holds it: behind a home router
+ * (net_address is a private one) everybody in the house may come in with it, and they are guests like
+ * anybody else, as is every other address of their network. 127.100.x.x is no loopback of this kind:
+ * the P2P helper gives each friend who joins through it one of those (p2p/lib/codes.js).
+ */
+bool:own_machine(const ip[], const bound[], const net[], const server[], const local[])
+{
+	if (!ip[0])
+	{
+		return false;
+	}
+	if (equali(ip, "loopback") || equal(ip, "::1") || equal(ip, "[::1]"))
+	{
+		return true;
+	}
+	if (equal(ip, "127.", 4))
+	{
+		return !equal(ip, "127.100.", 8);
+	}
+	if (same_host(ip, bound) || same_host(ip, net))
+	{
+		return true;
+	}
+	if (!private_net(net) && same_host(ip, server))
+	{
+		return true;
+	}
+	for (new i = 0; local[i]; i++)
+	{
+		if (local[i] > ' ' && local[i] != ',' && (!i || local[i - 1] <= ' ' || local[i - 1] == ',') && same_host(ip, local[i]))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/** The address ip at the start of list, up to its port, a space, a comma or the end. */
+bool:same_host(const ip[], const list[])
+{
+	new i;
+	for (i = 0; ip[i]; i++)
+	{
+		if (ip[i] != list[i])
+		{
+			return false;
+		}
+	}
+	return i > 0 && (list[i] <= ' ' || list[i] == ':' || list[i] == ',');
+}
+
+/** An IPv4 address of a home or company network: 10/8, 172.16/12, 192.168/16, 100.64/10 or 169.254/16. */
+bool:private_net(const ip[])
+{
+	new a = str_to_num(ip), at = contain(ip, ".");
+	if (at < 0)
+	{
+		return false;
+	}
+	new b = str_to_num(ip[at + 1]);
+	return a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127) || (a == 169 && b == 254);
+}
+
 /**
  * The player's network, coarse: an IPv4 address cut to its /24 ("203.0.113"), an IPv6 one to its
  * first three groups (/48). Only sent with a proof; h9web keeps nothing but a keyed hash of it.
@@ -1714,7 +1903,7 @@ send_public(bool:closing)
 	}
 	new EzHttpOptions:opt = ezhttp_create_options();
 	ezhttp_option_set_header(opt, "Content-Type", "application/json");
-	ezhttp_option_set_user_agent(opt, "h9_presence/1.15");
+	ezhttp_option_set_user_agent(opt, "h9_presence/1.18");
 	ezhttp_option_set_timeout(opt, 10000);
 	ezhttp_option_set_connect_timeout(opt, 5000);
 	ezhttp_option_set_body(opt, body);
@@ -1965,7 +2154,8 @@ wait_more()
 {
 	new i = g_etries < sizeof(BACKOFF) ? g_etries : sizeof(BACKOFF) - 1;
 	g_etries++;
-	schedule_enroll(BACKOFF[i]);
+	// a listen server's own player is playing now: he waits for central, so the next try is never hours away
+	schedule_enroll(g_listen && listen_host() && BACKOFF[i] > LISTEN_BACKOFF_MAX ? LISTEN_BACKOFF_MAX : BACKOFF[i]);
 }
 
 public task_enroll()
@@ -1974,10 +2164,17 @@ public task_enroll()
 	{
 		return;
 	}
+	// the address was taken away after the map's start: nothing is sent, and looked at again in a minute
+	if (!url_ok())
+	{
+		set_task(60.0, "task_enroll", TASK_ENROLL);
+		return;
+	}
 	if (g_listen)
 	{
-		// a listen server enrolls afresh each time, with its own player still in game
-		if (g_lhost && g_in[g_lhost] && g_gen[g_lhost] == g_lgen)
+		// a listen server enrolls afresh each time, with its own player still in game. A key that went live from the
+		// state file at the map's start has no g_lhost yet: listen_host finds him, so a key lost mid-map is enrolled again
+		if (listen_host())
 		{
 			forget_key();
 			send_enroll();
@@ -1997,6 +2194,10 @@ public task_enroll()
 /** Asks h9web for a key for this server's own address (the caller's IP and this port). */
 send_enroll()
 {
+	if (!url_ok())
+	{
+		return;
+	}
 	new port = get_cvar_num("hostport");
 	if (port <= 0)
 	{
@@ -2119,7 +2320,7 @@ send_listen_proof(id, const nonce[], const devmask[], const proof[])
 {
 	new cid[40];
 	get_user_info(id, "h9_clientid", cid, charsmax(cid));
-	if (strlen(cid) != 32 || !hex_ok(cid))
+	if (strlen(cid) != 32 || !hex_ok(cid) || !url_ok())
 	{
 		forget_key();
 		wait_more();
@@ -2146,6 +2347,10 @@ send_listen_proof(id, const nonce[], const devmask[], const proof[])
 /** Asks whether h9web has seen the code (and checks again when it is time). */
 send_enroll_status()
 {
+	if (!url_ok())
+	{
+		return;
+	}
 	new url[200], body[192], sig[65], nonce[17];
 	api_url(url, charsmax(url), "/enroll/status");
 	make_nonce(nonce);
@@ -2166,6 +2371,11 @@ send_enroll_status()
 public on_enroll_status(EzHttpRequest:request_id)
 {
 	g_ebusy = false;
+	if (g_checking)
+	{
+		key_checked(request_id);
+		return;
+	}
 	if (ezhttp_get_error_code(request_id) != EZH_OK)
 	{
 		net_problem(request_id, "");
@@ -2244,7 +2454,12 @@ public on_enroll_status(EzHttpRequest:request_id)
 	}
 }
 
-/** Three refused reports in a row with an enrolled key: waiting for approval again, or the key is gone. */
+/**
+ * Three refused reports in a row with an enrolled key: waiting for approval again, or the key may be gone. Before it is
+ * thrown away the site is asked whether it still knows it (key_check): throwing it away stops every signed call of the
+ * other plugins (ARP_H9Central's characters and ships) until a new enrollment is proven, and a listen server needs its
+ * own player's proof for that. A key the site's enrollment check still accepts is kept.
+ */
 key_refused(const answer[])
 {
 	if (++g_bad < 3)
@@ -2252,19 +2467,132 @@ key_refused(const answer[])
 		return;
 	}
 	g_bad = 0;
+	if (contain(answer, "pending_approval") >= 0)
+	{
+		g_ready = false;
+		remove_task(TASK_TICK);
+		g_etries = 0;
+		g_estate = ES_APPROVAL;
+		schedule_enroll(600);
+		return;
+	}
+	if (g_checking || g_ebusy)
+	{
+		return;
+	}
+	g_checking = true;
+	send_enroll_status();
+}
+
+/** The answer to key_refused's check: the key is kept (the site's passing fault), or it is gone and the server enrolls again. */
+key_checked(EzHttpRequest:request_id)
+{
+	g_checking = false;
+	new code = ezhttp_get_error_code(request_id) == EZH_OK ? ezhttp_get_http_code(request_id) : 0;
+	new status[24], err[24];
+	if (code)
+	{
+		new EzJSON:root = ezhttp_parse_json_response(request_id);
+		if (root != EzInvalid_JSON)
+		{
+			if (ezjson_object_has_value(root, "status", EzJSONString))
+			{
+				ezjson_object_get_string(root, "status", status, charsmax(status));
+			}
+			if (ezjson_object_has_value(root, "error", EzJSONString))
+			{
+				ezjson_object_get_string(root, "error", err, charsmax(err));
+			}
+			ezjson_free(root);
+		}
+	}
+	new now = get_systime();
+	if (code == 200 && equal(status, "active"))
+	{
+		// the key counts: the reports go on, a little later each time this repeats
+		new i = g_kept < sizeof(KEPT_WAIT) ? g_kept : sizeof(KEPT_WAIT) - 1;
+		g_kept++;
+		g_backoff_until = now + KEPT_WAIT[i];
+		log_amx("[PRESENCE] h9web refused 3 reports in a row, but its enrollment check accepts this server's key: the key is kept and the reports go on in %d seconds (a passing fault at havoc9.org).", KEPT_WAIT[i]);
+		soon_within(float(KEPT_WAIT[i] + 1));
+		return;
+	}
+	if (equal(err, "stale"))
+	{
+		// this PC's clock is off: a new key would be refused the same way
+		log_amx("[PRESENCE] h9web refuses this server's calls because this computer's clock is more than a few minutes off: set the clock right. The key is kept.");
+		g_backoff_until = now + 60;
+		return;
+	}
+	if (code == 0 || code == 429 || code >= 500)
+	{
+		// no answer: nothing says the key is gone. It is kept, and checked again after the next refusals
+		g_backoff_until = now + 30;
+		soon_within(31.0);
+		return;
+	}
+	log_amx("[PRESENCE] h9web no longer knows this server's key (HTTP %d %s%s): enrolling again.", code, err, status);
+	g_kept = 0;
 	g_ready = false;
 	remove_task(TASK_TICK);
 	g_etries = 0;
-	if (contain(answer, "pending_approval") >= 0)
+	forget_key();
+	// a listen server's own player is still here: at once, not after a long wait
+	schedule_enroll(g_listen ? 5 : 30);
+}
+
+/** The listen server's own player, in game now and able to prove this address; 0 when there is none. */
+listen_host()
+{
+	if (g_lhost && g_in[g_lhost] && g_gen[g_lhost] == g_lgen)
 	{
-		g_estate = ES_APPROVAL;
-		schedule_enroll(600);
+		return g_lhost;
 	}
-	else
+	for (new id = 1; id <= g_max; id++)
 	{
-		forget_key();
-		schedule_enroll(30);
+		if (g_in[id] && is_user_connected(id) && is_loopback(id) && can_listen(id))
+		{
+			g_lhost = id;
+			g_lgen = g_gen[id];
+			return id;
+		}
 	}
+	return 0;
+}
+
+/**
+ * The link to havoc9.org, for other plugins (callfunc "H9P_Link", so a plugin built before it still loads): 0 none and
+ * none coming soon (not enrolled, autoenroll off, waiting for an admin, blocked, or the next try far off), 1 connecting
+ * (enrolling, or live and not answered yet), 2 online (the last report was taken), 3 trouble (live, the last report was
+ * refused or did not get through: tried again).
+ */
+public H9P_Link()
+{
+	if (g_ready && g_key[0] && g_estate == ES_ACTIVE)
+	{
+		if (g_last_status == 200)
+		{
+			return 2;
+		}
+		return g_last_status == 0 && !g_checking ? 1 : 3;
+	}
+	if (g_estate == ES_APPROVAL || !url_ok())
+	{
+		return 0;
+	}
+	if (g_ebusy || g_checking)
+	{
+		return 1;
+	}
+	if (g_listen)
+	{
+		return listen_host() ? 1 : 0;
+	}
+	if (!get_pcvar_num(g_cv_autoenroll))
+	{
+		return 0;
+	}
+	return task_exists(TASK_ENROLL) && g_enext - get_systime() <= 60 ? 1 : 0;
 }
 
 make_nonce(out[17])
@@ -2350,10 +2678,10 @@ bool:player_proven(id)
 	return g_proven[id] || g_linked[id];
 }
 
-/** The answer's "proven": the slots of this report that proved a havoc9.org account. */
-apply_proven(EzJSON:root)
+/** One of the answer's lists of slots of this report ("proven", "known"), into to. */
+apply_slots(EzJSON:root, const key[], bool:to[])
 {
-	new EzJSON:list = ezjson_object_get_value(root, "proven");
+	new EzJSON:list = ezjson_object_get_value(root, key);
 	if (list == EzInvalid_JSON)
 	{
 		return;
@@ -2364,7 +2692,7 @@ apply_proven(EzJSON:root)
 		{
 			if (g_in[id] && g_sent_gen[id] == g_gen[id])
 			{
-				g_proven[id] = false;
+				to[id] = false;
 			}
 		}
 		new n = ezjson_array_get_count(list);
@@ -2373,11 +2701,36 @@ apply_proven(EzJSON:root)
 			new slot = ezjson_array_get_number(list, i);
 			if (slot >= 1 && slot <= g_max && g_in[slot] && g_sent_gen[slot] == g_gen[slot])
 			{
-				g_proven[slot] = true;
+				to[slot] = true;
 			}
 		}
 	}
 	ezjson_free(list);
+}
+
+/**
+ * h9web has looked at everybody this report carried. Whoever turned out to be a guest just now is counted
+ * from the next report on, which goes soon rather than with the next tick.
+ */
+apply_looked()
+{
+	new bool:news = false;
+	for (new id = 1; id <= g_max; id++)
+	{
+		if (!g_in[id] || g_sent_gen[id] != g_gen[id] || g_looked[id] == g_gen[id])
+		{
+			continue;
+		}
+		g_looked[id] = g_gen[id];
+		if (!g_known[id] && !player_proven(id))
+		{
+			news = true;
+		}
+	}
+	if (news && get_pcvar_num(g_cv_guests))
+	{
+		soon();
+	}
 }
 
 /**
@@ -2446,6 +2799,7 @@ public plugin_natives()
 	register_native("h9p_server_id", "nat_server_id");
 	register_native("h9p_api", "nat_api");
 	register_native("h9p_sign", "nat_sign");
+	register_native("h9p_sign_n", "nat_sign_n");
 	register_native("h9p_nonce", "nat_nonce");
 	register_native("h9p_report_soon", "nat_report_soon");
 	register_native("h9p_muted", "nat_muted");
@@ -2474,9 +2828,32 @@ public nat_server_id(plugin, params)
 
 public nat_api(plugin, params)
 {
+	// nothing while h9_presence_url cannot be used: the plugins that call this send only to an address with a scheme
 	new url[200];
-	api_url(url, charsmax(url), "");
+	if (url_ok())
+	{
+		api_url(url, charsmax(url), "");
+	}
 	set_string(1, url, get_param(2));
+	return url[0] != 0;
+}
+
+/**
+ * h9p_sign_n(const body[], bodylen, out[], len): the same over the first bodylen characters, read as an array, so a body
+ * longer than the 16383 characters AMX Mod X hands a native as a string is signed whole.
+ */
+public nat_sign_n(plugin, params)
+{
+	new n = get_param(2);
+	if (!g_key[0] || g_estate != ES_ACTIVE || n < 0 || n >= SIGN_MAX)
+	{
+		return 0;
+	}
+	get_array(1, g_signbuf, n);
+	g_signbuf[n] = 0;
+	new sig[65];
+	hmac_sha256(g_key, strlen(g_key), g_signbuf, n, sig, charsmax(sig));
+	set_string(3, sig, get_param(4));
 	return 1;
 }
 
@@ -3032,6 +3409,11 @@ mode_name(const map[], const key[], const siege[], out[], len)
 		copy(out, len, "Capture the Flag");
 		return;
 	}
+	if (equali(key, "strategy"))
+	{
+		copy(out, len, "Strategy");
+		return;
+	}
 	new name[64];
 	copy(name, charsmax(name), map);
 	strtolower(name);
@@ -3058,6 +3440,10 @@ mode_name(const map[], const key[], const siege[], out[], len)
 	else if (equal(name, "h9_as_", 6))
 	{
 		copy(out, len, "Assault");
+	}
+	else if (equal(name, "h9_st_", 6))
+	{
+		copy(out, len, "Strategy");
 	}
 	else if (equal(name, "h9_dm_", 6))
 	{

@@ -21,7 +21,8 @@
 void TSEmitter_Frame(double frametime);
 
 // The fog pass, at the end of V_CalcRefdef. `vieworg`: the view's origin, so that only the view's own transparent pass ends the fog.
-void TS_ApplyFog(const float* vieworg = nullptr);
+// zmax: the movevars' (the server's view distance, h9_viewdist_calc.h); skyName: the map's sky (a fog the view distance brings takes its colour)
+void TS_ApplyFog(const float* vieworg = nullptr, float zmax = 0.0f, const char* skyName = nullptr);
 // Turn the fog back off once the transparent pass is drawn (end of HUD_DrawTransparentTriangles). A pass the renderer draws from elsewhere
 // before the view (h9_newrenderer's mirror on water, a reflection probe) leaves it on: else the view itself would be drawn without fog.
 void TS_FogFrameEnd();

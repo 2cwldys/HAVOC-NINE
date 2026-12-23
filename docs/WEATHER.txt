@@ -212,6 +212,23 @@ The cvars and commands are listed in COMMANDS.txt under WEATHER.
    green until they dry. Rain's puddles stay as they are.
  * A game that does not know acid rain (version 1.70 and older clients) shows plain rain and still takes the damage.
 
+5c. WHAT THE AI SEES IN IT
+--------------------------
+ With h9_ai_fog 1 (the default) no AI sees farther through haze than a player does: once a second the server works out how far a player can
+ make out a man right now, from the map's own haze (ts_fog), the weather's fog as the games draw it at this moment, a storm rolling in or out
+ included, and the view distance, and writes it to h9_ai_sight (units, 0 no limit). h9_weather_info shows it. It holds on every map, with
+ h9_weather 0 too. The limit is where two thirds of a man are the haze's colour: in a sandstorm on h9_st_rustwater 1,790 units (at 1,600 he
+ is faint, at 2,000 a ghost one finds only by knowing where he stands), in clear air there over 40,000, in roleplay's thick fog about 650.
+ * Bots, the soldiers of Apollo RP and Strategy, and what a Strategy side spots with its eyes keep to it: nothing beyond it is aimed at, and
+   whoever walks off into the haze is lost. From 60 percent of the distance on they need longer for the first shot and miss more, up to twice
+   at the limit.
+ * An AI at a vehicle's gun keeps to it too, with 1.3 times the distance for vehicles, helicopters and buildings, and does not fire
+   through a vehicle's smoke (docs\STRATEGY.txt, THE AI GUNNER). The artillery fires on marks and has no limit.
+ * One that is shot at out of the haze turns and goes there, and fires once it sees somebody. A contact on the radar does not let it shoot.
+ * KNOWN WEAKNESS: it is one number for the whole map, the one out under the open sky. Indoors a player sees less of the weather's fog, but the
+   AI is held to the same number, so in thick fog on a roleplay map bots and guards are a little short-sighted in long halls.
+ * h9_ai_fog 0 turns all of it off: the AI sees through haze, as before.
+
 6. TRYING IT OUT
 ----------------
  In the server's console, in your own console when you host the game, or by rcon. Players and admins cannot use these.

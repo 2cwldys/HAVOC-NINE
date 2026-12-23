@@ -6,6 +6,7 @@
 //=============================================================================
 
 #include "vgui_int.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include <VGUI_Label.h>
 #include <VGUI_BorderLayout.h>
 #include <VGUI_LineBorder.h>
@@ -55,7 +56,8 @@ void VGui_Startup()
 		//		delete gViewPort;
 		//		gViewPort = NULL;
 
-		gViewPort->Initialize();
+		if (!H9VidInit_Resize()) // a new size of the window: teams, class and the scoreboard stay
+			gViewPort->Initialize();
 	}
 	else
 	{

@@ -210,4 +210,22 @@ export const CORE_MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 4,
+    description: "which version of the terms an account said yes to, and when",
+    up(db) {
+      db.exec(`
+        CREATE TABLE account_terms (
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          version INTEGER NOT NULL,
+          at INTEGER NOT NULL,
+          PRIMARY KEY (account_id, version)
+        );
+      `);
+      // a test database of the mods page from before this table had one of its own
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mods_terms'").get()) {
+        db.exec("INSERT INTO account_terms SELECT account_id, version, at FROM mods_terms");
+      }
+    },
+  },
 ];

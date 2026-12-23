@@ -1,0 +1,435 @@
+STRATEGY ADMIN GUIDE -- setting up and running a Strategy server
+================================================================
+
+For the person who hosts. Players start at STRATEGY_OVERVIEW.txt. The complete cvar list is in CVARS.md (written by
+tools\gen_cvar_index.py), every command is in COMMANDS.txt, and every rule with its number is in STRATEGY.txt section 18. This
+page groups what you will actually touch and says what is known to work.
+
+Status: BUILT unless marked. UNTESTED means no full human match has confirmed it.
+
+
+WHAT STRATEGY NEEDS
+-------------------
+
+ * The H9 game libraries (mp.dll and client.dll built for this branch) and the H9XASH engine. Vehicles, the Sapper's Torch, the
+   construction kit, the medpack and the sentry kit are made by the game library and exist on h9_st_ maps only.
+ * The plugin set. The Strategy preset's plugin list (H9XASH\presets\plugins.Strategy.ini) loads, besides the usual admin
+   plugins and the match-mode core:
+
+     ts_matchmode.amxx   the match-mode core (the sides, the pools, the waves)
+     ts_strategy.amxx    Strategy's own core: the lobby, votes, pools, win check
+     st_loadout          kits and the spawn screen        st_build        buildings, research, razing
+     st_tools            reads the torch and kit events   st_medic        the medpack
+     st_sentry           the Engineer's sentry turret
+     st_factory          the factory and depot            st_vmod         vehicle models by cvar
+     st_bots             bot fill: makes way for people
+     st_forcewave        the commander's forced respawn wave
+     st_vfx              the vehicles' shot effects
+     st_vff              vehicle friendly fire (st_vehicle_ff, off)
+     st_shield           combat shielding                 st_mines        anti-tank mines
+     st_aa               anti-air                         st_seats        people and bots share seats
+     st_antiveh          satchel, light launcher          st_supply       supplies (off)
+     st_aicmdr           the AI commander                 st_duty         bot duties
+     st_designator       the target designator
+     st_menu             the Strategy window, E menus     st_zones        zones and neutral defenders
+     st_radar            radar marks and pings            st_command      the commander's view
+     st_units            the AI as units, drivers         st_squads       squads at the barracks
+     st_vehicles         vehicle table and natives        st_factory      factory, designs, requests, refits
+     st_mech             the Mech walker                  st_lance        the Orbital Lance
+     h9_compete          ranking (optional)
+
+   Every st_* plugin asks st_active() first and does nothing on a map the Strategy core did not claim; with ts_strategy
+   missing they all switch themselves off.
+ * A map named h9_st_<name>. Rustwater (h9_st_rustwater) ships. Its files: the map, its overview picture (gfx\overviews), its
+   spawn file, its drive net, its msscript mutant net, and RCBot waypoints. STRATEGY_MAPPING.txt lists them.
+ * RCBot (patched rcbot_mm.dll) for bots. Stock rcbot brings back the bug where bots attack their own team.
+
+
+SETTING UP A SERVER
+-------------------
+
+ 1. Install as for any H9 server (README.txt, HAVOC9_SETUP.txt for the website side).
+ 2. Apply the Strategy preset: H9XASH\h9_presets.bat, "Apply a full profile", tag Strategy. It copies plugins.Strategy.ini,
+    ts_strategy.Strategy.cfg, ts_matchmode.Strategy.cfg (the Assault one with the browser name Strategy), h9_preset.Strategy.cfg
+    (reports "Strategy" as the preset name), h9_compete.Strategy.cfg and the other mode configs with their modes off. Backups
+    go to presets\backup. tools\preset-check.mjs --write makes the official preset JSON. See AMX_PRESETS.txt.
+ 3. Start the server (H9XASH\h9xash_server.bat runs a dedicated server) on map h9_st_rustwater. The map's own config
+    (ts\mapconfigs\h9_st_rustwater.cfg) runs first and sets what the map's size asks for.
+ 4. Players join, pick sides, volunteer, and the lobby, vote and countdown run themselves.
+
+The lobby is the match mode's warmup, but Strategy starts the match itself: once st_lobby_time is up, each side has
+st_lobby_min_side players (bots count as fill) and a human is on a side, ts_strategy runs amx_match_start. .ready is refused
+on a Strategy map; amx_st_start cuts the lobby short (amx_match_start still forces a match too). The vote opens as the match begins. A decided match is held
+st_end_time seconds before the match mode takes it back. A side without a human commander gets the AI commander (st_ai_commander).
+
+Where each setting lives, from lowest to highest priority:
+  configs\ts_strategy.cfg            the mode's defaults, loaded as the mode takes the map
+  ts\mapconfigs\<map>.cfg            one map's overrides (h9_autoconfig runs it first, then the mode)
+  configs\strategy\<map>.ini         one map's bases, nodes and zones, overriding the map's own entities
+Note: build.bat copies configs\ts_strategy.cfg over the one in the game's configs folder on every build: edit the SOURCE copy.
+
+Rustwater's mapconfig changes: no round clock (tsm_roundtime 0, st_timelimit 0), respawns on and paid in credits, 2500 starting
+credits (st_start_credits), barricade reach 2600, a sandstorm every 15 minutes for 4, and the bots of st_bots (63, one slot left to join).
+
+
+THE CVARS, GROUPED (defaults; first guesses)
+--------------------------------------------
+
+All are st_* and live in configs\ts_strategy.cfg. "Live" means a change counts within a second; "next" at the next countdown.
+The complete list, with every default, is CVARS.md; the sheet's section 18 explains each.
+
+MODE AND FLOW
+  st_enabled 1            1: every h9_st_ map plays Strategy; 0: off everywhere; 2: in one map's mapconfig only, that map
+                          plays Strategy whatever its name
+  st_gamedesc "Strategy"  the browser and Discord name
+  st_sides 2              sides a match may have, 2 to 4, with a base on the map for each; read as the map loads. See "Three and four sides"
+                          below. st_sides_play is written by the plugin: the sides in play. Do not set it
+  st_lobby_time 90, st_lobby_min_side 1, st_vote_time 30, st_vote_draft_time 15, st_vote_majority 0.5, st_countdown 10,
+  st_end_time 15
+
+COMMANDER AND MUTINY
+  st_cmd_away 120, st_revote_volunteer 10, st_revote_time 20
+  st_mutiny 1, st_mutiny_grace 120, st_mutiny_time 30, st_mutiny_ratio 0.5, st_mutiny_cooldown 180,
+  st_mutiny_player_cooldown 300, st_mutiny_min_humans 2, st_mutiny_bar 1
+  st_cmd_view 1 (0 turns off the top-down view), st_cmd_view_reach 300, st_cmd_view_see 8000
+  st_mark_life 0 (marks last until removed), st_mark_merge 512
+
+THE AI COMMANDER (STRATEGY.txt 3.8)
+It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever st_ai_commander says.
+  st_ai_commander 1       1: it stands in every vote and takes the chair when nobody runs, and a side with no human; 2: only when it is
+                          voted in or brought in (.aicommander); 0: never
+  st_ai_difficulty 2      1 easy, 2 normal, 3 hard (st_ai_difficulty1 to st_ai_difficulty4 for one side: 0 the common one)
+  st_ai_aggression 50     0 careful to 100 bold
+  st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0, st_ai_muster 0 (1: an attack from far away gathers at the
+                          barracks first), st_ai_veh_wait 40 (seconds a gunner sits in a standing vehicle with no enemy near)
+  For tests only: st_ai_oldplan 0 (that side plays the plan of before), st_ai_test (written by amx_st_ai_match, not by hand)
+  st_ai_push 1: the final push, everybody in waves until the enemy has nothing left (0: single attacks)
+  st_ai_shells 1: it marks targets for its artillery: towers, barracks and other buildings it knows, men it sees together (0: only its attack mark)
+  st_ai_foes 1: with three or four sides it makes war on one enemy at a time (the nearest, the weaker of two as near), guards against all and leaves a side that is out alone (0: the nearest until he is out); with two sides it does nothing
+  st_ai_atgun 1: with st_atgun 1 it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one (0: none)
+  st_ai_crush 1: AI tank drivers go a little out of their way to run over an enemy sentry, with st_sentry_crush 1 (0: they do not)
+  st_ai_walker 1: it researches and orders the Mech walker, a bot fights in it with the attack, two men beside it (0: walkers are people's only)
+  st_ai_mines 1: it researches Mines once it has met vehicles, its Engineer bots mine roads and bridges first (st_duty_lay 1), its drivers go round mines its people saw (0: none of it)
+  st_ai_scout 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes, needs st_duty 1 (0: only the bot Recons scout)
+  st_ai_smoke 1: its crews use smoke when hit hard and driving off, and a flare on a lock; its tanks and APCs are bought with smoke (0: flares against a missile only)
+  st_ai_groups 1: its men who are late for an attack follow it three together (0: one by one)
+  st_ai_help 1: its free men go to one of its people, a player too, who has more enemies about him than friends (0: they do not)
+  st_ai_classes 1: its bots' classes lean to what it has met, people's never touched (0: fixed shares)
+  st_ai_designs 1: its vehicles are fitted against the tanks, aircraft or men it has met; needs st_veh_custom 1 (0: stock designs)
+  st_ai_spawns 1: its dead bots come back where they are needed, a respawn wave saves a place under attack (0: at the front)
+  st_ai_posts 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard (0: as before)
+  st_ai_walls 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked (0: none)
+  st_ai_march 1: its men wait for each other on a long way, fight mutants together and go round their nests (0: they do not)
+  st_ai_heli 1, st_ai_gunship 1: whether it orders, crews and flies aircraft (needs h9_heli_pilot 1); st_ai_fly_home 35: the hull in
+                          percent at which an AI pilot goes back to the Helipad. Not tried in a game yet
+  Any of them may be set in a map's ts\mapconfigs\<map>.cfg.
+
+ECONOMY
+  st_start_credits 1500, st_refinery_amount 25, st_refinery_tick 10, st_truck_income 5, st_truck_income_perplayer 1,
+  st_respawn_reserve 150, st_credit_cap 20000, st_kill_bounty 0.25, st_node_wreck_time 30
+  st_respawn_mode credits | tickets | free, st_respawn_cost 10, st_class_cost "1,1,1,2,1,1,2,1", st_respawn_wave 25
+  (tickets mode only: st_tickets_base 300, st_tickets_perplayer 5, st_tickets_cap 2000, st_win_wipe 0 and the others)
+
+BUILDING
+  st_build_radius_truck 4000, st_build_radius_barracks 2500, st_build_enemy_gap 1200, st_frames_max 4, st_place_cooldown 1.0
+  st_build_workers 4, st_build_auto 0.25, st_repair_rate 40, st_repair_rate_vehicle 25, st_repair_pause 3
+  st_place_range 1024 (how far the ghost goes), st_build_slope 30 (steepest ground, degrees), st_place_spawn_gap 160 and
+  st_place_node_gap 256 (nothing nearer to a spawn point, nothing but a refinery nearer to a node)
+  st_boom_damage 150, st_boom_radius 300 (the blast of a destroyed building), st_bdmg_monster 0.33 (a monster's hit on a building)
+  st_barracks_enemy 300 (a barracks takes no respawns while an enemy stands this near)
+  st_bdmg_bullet 0.10, st_bdmg_frame 1.5, st_wreck_time 60, st_raze_time 10, st_raze_refund 0.5
+  st_barricade_max 60, st_barricade_reach 2000, st_eng_turret_max 6
+
+TOWERS AND GUNS (STRATEGY_BUILDINGS.txt)
+  MG Tower: st_tower_damage 16, st_tower_rate 8, st_tower_range 1500, st_tower_spread 2.0, st_tower_aim_time 0.5, st_tower_turn 120,
+  st_tower_vehicles 1 (buggies, trucks, helicopters too), st_tower_armour 0, st_tower_man 1 (a player may take the gun)
+  Anti-Tank Gun: st_atgun 1, st_atgun_max 4, st_atgun_damage 850, st_atgun_reload 5, st_atgun_range 3000, st_atgun_spread 0.3,
+  st_atgun_splash 60, st_atgun_radius 120, st_atgun_turn 40, st_atgun_aim_time 1.0, st_atgun_man 2. Not tried in a game
+  Anti-Air Tower: st_aa_tower_max 2, st_aa_tower_reload 8
+
+THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
+  st_sentry_carry 2, st_sentry_respawn_restock 1, st_sentry_hp 400, st_sentry_resist 0.5, st_sentry_range 1200,
+  st_sentry_crush 1 (vehicles run over enemy sentries; 0: they do not),
+  st_sandbag_crush 1 (tanks run over enemy sandbag lines; 0: they do not),
+  st_sentry_damage 16, st_sentry_rate 8.0, st_sentry_spread 1.5, st_sentry_repair 100, st_sentry_repair_cooldown 30,
+  st_sentry_torch_rate 40, st_sentry_scrap_below 25, st_sentry_scrap_refund 15, st_sentry_with_owner 1,
+  st_sentry_commander 1 (the commander places sentries whatever his class; 0: Combat Engineers only)
+  st_sentry_bots 1 (bot Engineers place them too and pack them up when the front moves), st_sentry_bots_max 4 (of a side's 6)
+  The match mode's tsm_turret_* cvars do nothing on a Strategy map: the sentry is st_sentry's copy of that turret.
+  st_cost <kind> <cost> <health> <seconds> <cap>: one config line per building (STRATEGY_BUILDINGS.txt)
+
+VEHICLES AND THE LANCE
+  st_vehicles 1 (0: no vehicles), st_factory 1, st_veh_custom 1 (0: stock designs only), st_veh_max 12, st_veh_scale 4,
+  st_veh_queue 3, st_veh_steal 0, st_veh_crew_dies 1, st_veh_wreck 60, st_veh_abandon 180, st_veh_request_time 120
+  who buys: st_factory_who 0 (anyone of a side orders a library design at his factory; 1: the commander alone, the others .request),
+  st_factory_per_player 1, st_factory_cooldown 45, st_factory_reach 400, st_factory_custom_approve 1, st_factory_refit_approve 1
+  (1: the commander approves a custom design / a dearer refit; 0: the player orders it himself)
+  offered, priced, capped: st_veh_allow "all" (st_veh_allow1 to st_veh_allow4 per side), st_veh_cost_scale 1.0, st_veh_cost_<type> 1.0,
+  st_veh_max_<type> 0 (game's cap; -1 none), st_veh_max_tanks 4. Models: STRATEGY_VEHICLE_MODELS.txt.
+  off switches: st_factory_per_player 0, st_factory_cooldown 0, st_factory_reach 0, st_veh_queue 0, st_veh_request_max 0,
+  st_veh_max 0, st_veh_max_tanks 0, st_veh_max_<type> -1
+  Example, ts\mapconfigs\h9_st_wasteland.cfg (buggies, APCs and artillery only; side 2 may also field tanks, in its own colour):
+    st_veh_allow "buggy apc artillery"
+    st_veh_allow2 "buggy apc artillery tank"
+    st_veh_model_tank2 "models/my/tank_red.mdl"
+    st_factory_custom_approve 0
+    st_factory_per_player 2
+    st_factory_cooldown 0
+    st_veh_cost_scale 0.75
+  forced wave (the commander's .forcewave): st_forcewave 1, st_forcewave_cost 500, st_forcewave_cooldown 180,
+  st_forcewave_min 1. A mapconfig line such as st_forcewave_cost 800 makes it dearer on that map.
+  tracks: st_veh_tracks 1 (0: none is ever shot off), st_veh_track_hp 150, st_veh_track_share 0.5 (the share of a hit on a bare
+  side's lower part its track takes), st_veh_track_fix 8 (seconds with the torch). Plates: st_tech_reactive 1, st_tech_cage 1
+  the Mech walker: st_mech_rockets 12, st_mech_m60 200, st_mech_reach 96 (how near the use key climbs in), st_mech_fx 1 (thruster,
+  dust and smoke), st_mech_health 300, st_mech_resist 0.25, st_mech_speed 0.60
+  the hull's roll as a gun fires abeam: st_vfx_recoil_roll 2.0, st_vfx_recoil_arty_roll 2.5 (degrees)
+  heat: st_veh_heat_warn 80, st_veh_overheat_time 4, st_veh_throttle_heat 2; stalls: st_veh_stall_time 3
+  artillery: st_arty_deploy 6, st_arty_min 2000, st_arty_max 10000, st_arty_damage 300, st_arty_radius 400, st_arty_rate 6
+  truck: st_truck_deploy 10, st_truck_enemy_gap 2500, st_truck_slope 15, st_truck_deploy_reach 300 (deploy aboard or this near it; 0 anywhere), st_truck_vehicle 1 (0: a static truck)
+  st_barrage 1 (the Lance), st_barrage_cost 600, st_barrage_cooldown 240, and the strike's shape (st_barrage_beams,
+  _radius, _damage, _blast)
+
+INFANTRY AND SPAWNING
+  st_class_limits "0,6,3,4,4,4,0,4", st_start_barracks 1, st_base_respawn 1, st_radio_* (the Officer's radio), st_apc_wave 6,
+  st_apc_gap 1000, st_demo_fuse 8, st_demo_damage 600, st_medpack_* (heal 40, channel 1.5, charges 4, cooldown 4 ...)
+  kits (st_loadout.amxx): st_loadout_block_buy 1 (TS's buy menu refused on a Strategy map), st_loadout_open_death 1 and
+  st_loadout_open_spawn 1 (the window opens after a death, at a spawn), st_loadout_spawn_window 5 (seconds after a spawn in which a
+  changed kit goes on at once), st_loadout_armory_range 256, st_loadout_days 120 (days a player's kits are kept; 0 for ever)
+  mines (st_mines.amxx): st_tech_mines 1, st_mine_cost 60, st_mine_time 2.5, st_mine_max 10 a side, st_mine_damage 400,
+  st_mine_see 300
+  combat shielding (st_shield.amxx): st_tech_shield 1 (0: no research, no option), st_shield_cost 75,
+  st_shield_points 150, st_shield_recharge 5, st_shield_delay 8, st_shield_toggle 1.0, st_shield_wrist 1, st_shield_bots 25
+
+SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Management and the Supply Depot.
+  st_supply 0, st_supply_rate 0, st_supply_zone_pct 10, st_supply_home_cap 200, st_supply_home_start 200,
+  st_supply_home_radius 2500, st_supply_barracks_cap 30, st_supply_barracks_start 10, st_supply_place_cap 60,
+  st_supply_place_start 20, st_supply_depot_cap 200, st_supply_depot_reach 1500, st_supply_depot_rate 12
+  trucks: st_supply_truck_cap 60, st_supply_load_rate 10, st_supply_truck_respawn 90, st_supply_truck_cost 150,
+  st_supply_truck_max 3, st_supply_ai 1 (a soldier drives an empty one); vehicles: st_supply_vehicles 1, and what one costs in
+  supplies: st_supply_veh_buggy 5, st_supply_veh_apc 10, st_supply_veh_arty 15, st_supply_veh_walker 15, st_supply_veh_tank 20,
+  st_supply_veh_heli 20, st_supply_veh_gunship 25
+  crates: st_supply_drop_pct 50, st_supply_drop_secs 120, st_supply_crate_fetch 2500, st_supply_hand_secs 600,
+  st_supply_hand_wait 300, st_supply_crate_truck 400; st_supply_charge_credits 0 (1: respawns cost credits as well)
+
+BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest off; STRATEGY.txt 14.14 to 14.16)
+  st_duty 1             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 1
+                        (Recons scout) and st_duty_lay 1 (Engineers lay mines and sentries; sentries with st_sentry_bots 1)
+                        st_duty_lift 1: Engineers lift the enemy mines their side has seen (with st_ai_mines 1)
+  st_designator 1       1: the Marksman's and Recon's target designator marks targets for the artillery
+  st_satchel 1, st_rocket_light 1   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
+    satchel: st_satchel_cost 150, st_satchel_kit 1 (a Combat Engineer spawns with), st_satchel_carry 2, st_satchel_max 12 (out at
+    once, a side), st_satchel_fuse 12, st_satchel_damage 700 (a vehicle), st_satchel_building 400, st_satchel_remove 3 (seconds)
+    launcher: st_rocket_light_cost 100, st_rocket_light_refill 40, st_rocket_light_kit 1 (a Heavy spawns with one),
+    st_rocket_light_spare 2, st_rocket_light_damage 400, st_rocket_light_reload 8
+  rcbot_st_rockets 1: bots use the rocket launcher
+  rcbot_st_frags, rcbot_st_wptfree (0): bots use frags and clear waypoints; rcbot_st_air 1: bots
+  in a helicopter's gun seats fire
+
+ZONES AND WINNING
+  st_zone_radius 512, st_zone_time 30, st_zone_speedup 0.5, st_zone_maxcap 6, st_zone_links 1, st_zone_score 5
+  st_zone_soldiers 1 (AI soldiers of a side capture too)
+  st_neutral_defenders 6, st_neutral_gun "ak47 m16 aug m4", st_neutral_kind soldiers (soldiers | mutants | mixed), st_neutral_respawn 0, st_neutral_model
+  Goals: st_win_nodes 1, st_win_truck 1, st_win_zones 1, st_win_buildings 1, st_win_hold 60, st_timelimit 0 (minutes)
+
+AI, MUTANTS AND THE SCREEN
+  st_units 1, st_select_max 32, st_order_timeout 180, st_ai_leash 600, st_ai_drivers 8, h9_veh_ai_gunner 1
+  st_squads 1, st_squad_size 4, st_squad_cost 200, st_squad_time 20, st_squad_queue 3, st_squad_max 16, st_squad_bot 1
+  st_mutants 1, st_mutant_max 12, st_dots_max 8, st_menu 1, st_menu_ctx 1, st_map_pings 4
+  st_radar_allow 1, st_markers_allow 1 (0: no player's game draws the radar / the world markers), st_radar_rate 0.5 (seconds between two
+  sends), st_spot_range 3000 (an enemy in a clear line of a living player or bot is seen by his side up to this far)
+  st_sandstorm_every 20 minutes, st_sandstorm_for 4 (0 leaves the weather alone), st_sandstorm_first 3 (the first storm's minute);
+  st_acidrain_every 0 (a map's mapconfig turns acid rain on: minutes between), st_acidrain_for 3
+
+Client cvars (each player's): cl_h9_st_ui (the new look), cl_h9_st_uiscale, cl_h9_st_markers, cl_h9_st_radar, cl_h9_st_radar_range, cl_h9_teamchat_global, cl_h9_st_cam_*,
+cl_h9_sttab, cl_h9_veh_chase, cl_h9_heli_chase, cl_h9_veh_predict, cl_h9_veh_lerp.
+
+Choose a win condition for your crowd. All four goals together make a long match (90 minutes to 3 hours between even sides).
+Public servers should consider st_timelimit about 120. Switching goals off shortens it: st_win_nodes 0 and st_win_zones 0 make
+it "destroy the truck and every building".
+
+
+ADMIN COMMANDS
+--------------
+
+Strategy status and control
+  amx_st_status                          the whole state: phase, commanders, credits, zones, buildings, truck, votes (ADMIN_CFG)
+  amx_st_commander <player> | 0 <1|2>    make a player commander, or empty a side's chair (the AI leaves it
+                                         too; with st_ai_commander 1 it comes back to a side with no human)
+  amx_st_commander ai <1|2>              give a side's chair to the AI commander
+  amx_st_ai [units]                      what the AI commanders see, want and do; units: each of their men (ADMIN_KICK)
+  amx_st_ai_match [n] [economy] [min]    AI against AI, n matches with nobody on the server, income times economy, a draw after so many
+                                         minutes; "stop" ends it. Log and summaries: logs\st_ai. Two free slots are needed (ADMIN_CFG)
+  amx_st_credits <1|2> <amount>          add credits to a pool (negative takes away), for tests
+  amx_st_end <0|1|2>                     end the match now; that side wins, 0 a draw
+  amx_st_research <1|2> <item 1-20|all> [1|0]   mark research finished or not
+  amx_st_kit [player]                    kits, research, class time, spawn pick
+  amx_st_zones, amx_st_buildings         every zone / building in detail (ADMIN_KICK)
+  amx_st_menu                            who has the Strategy window open
+  amx_st_mines [clear]                   the mines on the map; clear takes them away (ADMIN_CFG)
+  amx_st_units, amx_st_squads, amx_st_view, amx_st_lance, amx_st_factory   each plugin's state
+  amx_st_squad <1|2>                     order a squad for a side from its pool, no commander needed
+  amx_st_start                           cut the lobby short: the match begins now (ADMIN_CFG)
+
+Vehicles
+  amx_st_vehicle <tank|apc|truck|buggy|arty|heli|walker> [side 0-2]   a vehicle at your aim (side 0: anyone may enter)
+                                         (also gunship and supply)
+  amx_st_vehicle remove | list           remove the one you aim at; list the table
+  amx_st_walker [side] | list            a Mech walker at your aim
+
+Server-console vehicle commands (used by the plugins and by tests; see COMMANDS.txt for the full text)
+  h9_veh_board <player> <vehicle> [seat]   h9_veh_leave <player>     h9_veh_repair <vehicle> <amount>
+  h9_veh_remove <vehicle>   h9_veh_deploy <vehicle> <0|1>   h9_veh_driver <vehicle> <player|0|-1>   h9_veh_list
+  h9_veh_pilot <vehicle> go <x> <y> <z> | stop | off | status      the AI pilot
+  h9_veh_aidriver <vehicle> <entity|0>   h9_veh_act <player> <action> [arg]   h9_veh_rearm <vehicle> <share>
+  h9_veh_pilot_debug 0|1|2   1 draws each AI vehicle's way, 2 also prints where each is
+Helicopters (admin spawns; players and the commander order them at a Helipad)
+  h9_heli_spawn <x> <y> <z> [yaw] [side] [air]   h9_heli_fly <heli> <buttons|off> [yaw]   h9_heli_demo <heli>
+  h9_heli_state <heli>   h9_heli_ceiling <z>   h9_heli_pilot 0|1   1: AI pilots fly
+  h9_veh_pilot <heli> land <x> <y> <z> [within] | circle <x> <y> <z> [radius] [attack 0|1]
+
+Chat commands players use (for reference): .menu, .volunteer, .unvolunteer, .vote, .command, .resign, .mutiny, .loadout,
+.spawn, .build, .raze, .research, .factory, .request, .approve, .deny, .refit, .deploy, .undeploy, .view, .units, .squad, .lance,
+.demo, .forfeit.
+
+
+THREE AND FOUR SIDES, AND TWO SIDES ON A MAP FOR FOUR
+-----------------------------------------------------
+
+Built, not tried in a game. Put st_sides 3 or 4 in configs\ts_strategy.cfg, or in one map's ts\mapconfigs\<map>.cfg, and load the map
+again. The map needs a base for each side (info_st_base, team 1 to 4); with fewer bases the match has as many sides as there are bases
+and an admin is told why. Rustwater has four.
+
+With two sides on such a map the other two bases are empty yards. Their base zones and the nodes in them are left out of the match: they
+cannot be taken or built on as zones and nodes, are not drawn on the map and count for no goal. They are not extra points to capture.
+
+
+BOTS AND AI
+-----------
+
+ * RCBots: st_bots (63) with st_bots_free (1) slots left empty; a bot leaves as each person joins and comes back as he
+   leaves (it sets tsm_bots; st_bots -1 leaves tsm_bots to you). They play a mix of classes within st_class_limits, with
+   a place of every class kept for people (st_bot_classes 1; 0: all as tsm_bot_class says). Fewer: st_bots 16. 63 bots cost server and client
+   time; lower it on a weak machine. They play the zones and objectives, build frames (they hold E),
+   clear defenders and defend. A bot joins a side only once a human has picked one: with nobody on a server the bots stay
+   spectators. Bots never vote or stand: a side with no human is led by the AI commander.
+ * st_soldier_skill 1 easy (the default), 2 the middle, 3 as in Apollo RP: how well msscript's soldiers shoot at people (STRATEGY.txt 14.8).
+ * msscript soldiers are the squads, the barracks guards, the neutral defenders and AI drivers. st_ms_soldiers (0 to 16; 0 by
+   default) gives each side that many at the countdown, beside its start Barracks, as its AI units. As a match goes back to the
+   lobby every faction soldier of both sides is cleared.
+ * Neutral defenders (st_neutral_defenders, st_neutral_kind) and roaming mutants (st_mutants) need msscript points and nests in the
+   map. Defenders wear the model named in the map's own guards.ini (configs\arp\maps\<map>\guards.ini).
+ * AI vehicles need the map's drive net (maps\<map>_drive.txt). Without it msscript's net, else straight lines.
+ * rcbot_mm.dll reads the commander's orders only while tsm_pres_mode is "strategy".
+ * Neutral defenders and mutants share a budget of 32 lurking monsters on a map.
+
+
+WHAT THE SIDES ARE CALLED AND WEAR
+----------------------------------
+
+Nothing of a side's name, tag or model is fixed in Strategy's code: every one is a cvar, set in configs\ts_matchmode.cfg or
+configs\ts_strategy.cfg for every map, or in a map's ts\mapconfigs\<map>.cfg for that map alone (the mapconfig wins).
+
+  What                      Cvar                                  Default
+  Side names (HUD, menus,   tsm_team1_name_h9 / _team2_name_h9    Middle Sea Republic / Insurrectionists
+   notices, command view,    (else tsm_team1_name / tsm_team2_name, else "Side 1" / "Side 2"; 31 characters at most)
+   end text)
+  Short tags                tsm_team1_tag_h9 / tsm_team2_tag_h9    MSR / INS (blank: the name's capitals, or its first 4 letters)
+  Soldiers of a side        st_side1_model / st_side2_model        blank: msscript's list (arp_h9_models_msr / _ins)
+   (squads, barracks guards)
+  Mech walker's model       st_mech_model1 / st_mech_model2        mech_msr_bot / mech_ins_bot (read as the map loads)
+  Mech pilot (thrown out    st_mech_pilot1 / st_mech_pilot2        blank: the side's first Assault model, tsm_class1
+   of the wreck)
+  Players' class models     tsm_class1 .. tsm_class9               ts_matchmode.cfg (field 4, "side 1 models|side 2 models")
+  Neutral defenders         st_neutral_model                       soldier
+
+Notes. The server sends the names and tags to every client (the radar feed, op NAMES) at connect, at a team change and as a match
+begins, so the commander view and the HUD show what the cvars say. A model is a folder of models\player (or a path to a .mdl) and
+must be installed. msscript dresses a soldier only in a model it precached as the map loaded, so a st_sideN_model also belongs in
+that side's arp_h9_models_msr / arp_h9_models_ins; if it is not there, the soldier takes one of that list. Every model of tsm_classN
+must also be in mp_teammodels (ts\game.cfg), as the match mode requires. The match mode knows a Mech by "mech_msr" or "mech_ins" in
+its model's name: keep one in a st_mech_modelN. Names
+changed in the middle of a match show at the next join, team change or match.
+
+Sides 3 and 4 (st_sides 3 or 4; not tried in a game) have the same cvars with 3 and 4 in their names: tsm_team3_name_h9 ("Helion Syndicate"),
+tsm_team3_tag_h9 ("HEL"; tsm_team3_name and tsm_team4_name count while the _h9 name is empty), tsm_team4_name_h9 ("Verdant Front"), tsm_team4_tag_h9 ("VRD"), st_side3_model / st_side4_model,
+st_mech_model3 / st_mech_model4, st_mech_pilot3 / st_mech_pilot4, st_veh_model_<type>3 / 4 and st_veh_wreck_<type>3 / 4, and a colour each, "red green blue":
+st_side3_color "240 216 36", st_side4_color "112 200 58" (sides 1 and 2: st_side1_color, st_side2_color, "" blue and red). A side's
+cards, signs, vehicles, buildings and defences wear its colour; set during a match it shows at once. The names are
+placeholders: replace them, and set the tag with the name ("" takes the name's capitals). What
+they wear is in a faction file: st_faction3 "hel", st_faction4 "vrd" (ts_strategy.cfg or the map's cfg) name one of
+configs\strategy\factions, which has the class models, the soldiers of squads and guards, the men at guns and seats and the pilot of the
+Mech, all in models\player. For another faction copy the file under a new name, change its lines and name it there. Its models are
+loaded and downloaded only on a map where the side fights.
+
+Example, ts\mapconfigs\h9_st_wasteland.cfg: the Free Army against the Raiders, in the Insurrection's soldier skins.
+
+  tsm_team1_name_h9 "Free Army"
+  tsm_team2_name_h9 "Raiders"
+  tsm_team1_tag_h9  "FA"
+  tsm_team2_tag_h9  "RDR"
+  st_side2_model    "XCCPsgts"
+  st_mech_pilot2    "XCCPsgts"
+
+
+RANKED PLAY
+-----------
+
+Strategy has its own rating table, STRATEGY, on the MATCH ladder, via h9_compete (st_rank 1, configs\h9_compete.cfg). A match is
+rated when it ends by a win condition, the time limit or a forfeit with a winner; each side had at least 4 proven havoc9.org
+humans both when it went live and at its end; it lasted at least 15 minutes; and the server is authenticated and runs the official
+Strategy preset. Bots are IGNORED: they do not make a match unrated and move no rating. A player counts if he played half the match,
+or left after 5 minutes (a leaver loses). Win +100, loss -70. The commander's result is everyone's, and the website shows
+"commanded". Servers can raise st_rank_min_humans and st_rank_min_minutes but not lower them below havoc9.org's own floor. Details:
+H9_COMPETITIVE.txt section 5a. Pick the Strategy preset with tools\preset-check.mjs to make official-preset-Strategy.json.
+
+
+TROUBLESHOOTING
+---------------
+
+See PITFALLS.txt for the mistakes that cost a day, and its three checks (tools\studio_attachments_check.py,
+tools\amxx_msgbegin_check.py, tools\st_models_check.py), which CI runs.
+
+  Symptom                                   Likely cause and what to do
+  ----------------------------------------  ---------------------------------------------------------------------------------
+  The game closes when a vehicle comes in   A model with more than four attachments (PITFALLS 1). developer 1 prints "Too many
+  view, no message                          attachments on <model>". Run tools\studio_attachments_check.py.
+  A "Host Error ... gl_rmain.c:858" box     An entity without a model reached the renderer's draw list (PITFALLS 3). developer 1
+                                            names it; tools\st_models_check.py checks every model and sprite Strategy names.
+  A plugin's message never arrives          It was begun with message_begin instead of fakemeta's EngFunc_MessageBegin (PITFALLS
+                                            2). tools\amxx_msgbegin_check.py finds it.
+  M opens the Apollo RP menu                Not an h9_st_ map, or st_enabled 0, or st_menu.amxx not loaded. ts_strategy must claim
+                                            the map (amx_st_status).
+  Vehicles vanish or are missing            The map is not h9_st_, or st_vehicles 0. Models are precached only on h9_st_ maps.
+  Nothing happens on .volunteer / .command  Not a Strategy map, or the phase is wrong. amx_st_status shows the phase.
+  Bots stand still / no sides               No human on a side yet. Bots join once a human has picked a side.
+  Bots do not drive                         They drive only on the commander's DRIVE order, and need the drive net.
+  A zone cannot be taken                    Defenders alive in it (ring shows a skull), or no linked zone is held, or enemy
+                                            buildings stand in it (st_zone_buildings). amx_st_zones says why.
+  Nobody can build                          The chair is empty, the truck is packed up, or the pool is at the respawn reserve.
+  The client shows a plain menu, no window  cl_h9_sttab 0, or an old client.dll. sttab_hello needs H9's client.dll.
+  Research for artillery / walker cannot    They need Heavy Chassis first; at st_tech_arty 0 or st_tech_walker 0 the item is not
+  be started                                offered.
+  No AI takes an empty chair                st_ai_commander 0, or st_aicmdr.amxx not loaded. amx_st_ai shows what it does;
+                                            st_ai_log 1 writes its decisions to logs\st_ai.
+  No Supply Depot or Logistics Management   st_supply is 0.
+
+Never put real passwords, tokens or addresses in a mapconfig or a doc that goes to a public repository (tools\secret-scan.mjs and
+tools\lint-public-docs.mjs check).
+
+
+STRATEGY AND THE MATCH MODE
+---------------------------
+
+ts_matchmode.amxx on this branch is main's, plus two generic fixes meant for main (STRATEGY.txt 22.4). Strategy changes it
+through cvars only, and only on a map it claimed. At the map's end each is put back to what the server had:
+
+  cvar                          held at  by            why
+  mp_teamchange_spectate        0        ts_strategy   a team change never kills
+  tsm_live_gate                 1        ts_strategy   only when it was 0: the match mode never starts the match itself
+  tsm_classchange               0        st_loadout    the match mode's class menu is never offered
+  tsm_medic_range               0        st_medic      the Medic perk's E-heal is off; the medpack is the one heal
+  tsm_transporter_per_engineer  64       st_build      only for the moment a pad is placed
+
+A server.cfg or mapconfig line for these is overridden on a Strategy map and back in force on the next map. The warmup bar
+shows the lobby's line ("STRATEGY LOBBY -- MATCH IN 63 s"), written by ts_strategy. A running Strategy match with nobody on
+either side, bots included, is cancelled after 10 seconds (amx_match_cancel) and the lobby starts again; the map stays.

@@ -1,0 +1,8 @@
+# st_apc: the body's atlas and the track band (neutral, whole); the other skins are the st_apc_*.bmp files
+newmtl st_apc
+Kd 1 1 1
+map_Kd st_apc.bmp
+
+newmtl st_apc_track
+Kd 1 1 1
+map_Kd st_apc_track.bmp

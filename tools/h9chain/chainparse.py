@@ -8,7 +8,10 @@ import hashlib
 import os
 import re
 
-TARGETS = ("engine", "mainui", "freevgui", "library_suffix")
+TARGETS = ("engine", "mainui", "freevgui", "library_suffix", "mbedtls")
+
+# where a target's repository is under 3rdparty, when that is not its own name
+SUBDIR = {"mbedtls": "mbedtls/mbedtls"}
 
 CALL_RE = re.compile(r'^[ \t]*call :patch[ \t]+(.*)$', re.IGNORECASE)
 QUOTED_RE = re.compile(r'"([^"]*)"')
@@ -61,8 +64,11 @@ def _target_key(raw):
     if low == "%fwgs%":
         return "engine"
     m = re.match(r'^%fwgs%\\3rdparty\\([a-z_0-9]+)$', low)
-    if m and m.group(1) in TARGETS:
+    if m and m.group(1) in TARGETS and m.group(1) not in SUBDIR:
         return m.group(1)
+    for t, sub in SUBDIR.items():
+        if low == "%fwgs%\\3rdparty\\" + sub.replace("/", "\\"):
+            return t
     return None
 
 

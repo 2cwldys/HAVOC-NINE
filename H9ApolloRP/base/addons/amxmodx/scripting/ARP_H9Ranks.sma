@@ -15,6 +15,7 @@
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Treasury>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 // H9: ARP_H9Ranks -- the reputation of a character with the Republic and with the Insurrection, and the ranks it opens at their recruiters (arp_h9_ranks; docs\ARP_FACTIONS.txt).
 //
@@ -1378,21 +1379,21 @@ public H9Rank_Menu(id,side)
 	if(why[0])
 		refusal_notice(id,why)
 
-	new menu = menu_create(title,"RankMenuHandle")
+	new menu = menu_create(title,"RankMenuHandle"),dim = arpvgui_dim()
 	for(new i;i < g_Ranks;i++)
 	{
-		new job
+		new job,bool:off = i == now || !mine || g_Rep[id][side] < g_Rank[i][RK_NEED]
 		if(g_Rank[i][RK_SIDE] != side || (job = job_by_name(g_Rank[i][RK_JOB])) < 1)
 			continue
 
 		if(i == now)
-			formatex(line,95,"\d%s: your rank",g_Rank[i][RK_JOB])
-		else if(!mine || g_Rep[id][side] < g_Rank[i][RK_NEED])
-			formatex(line,95,"\d%s: reputation %d",g_Rank[i][RK_JOB],g_Rank[i][RK_NEED])
+			formatex(line,95,"%s: your rank",g_Rank[i][RK_JOB])
+		else if(off)
+			formatex(line,95,"%s: reputation %d",g_Rank[i][RK_JOB],g_Rank[i][RK_NEED])
 		else
 			formatex(line,95,"%s ($%d/hr)",g_Rank[i][RK_JOB],ARP_H9_PerHour(ARP_GetJobSalary(job)))
 		num_to_str(i,info,3)
-		menu_additem(menu,line,info)
+		menu_additem(menu,line,info,0,off ? dim : -1)
 	}
 
 	arpvgui_menu_display(id,menu,"arprank.list",title,"RankMenuHandle")
@@ -1508,7 +1509,7 @@ bool:win_uses(id)
 	if(g_MsgRank < 1 || !get_pcvar_num(p_Window) || !person(id))
 		return false
 
-	get_user_info(id,"_h9rank",key,3)
+	h9_uinfo_get(id,"_h9rank",key,3)
 
 	return str_to_num(key) >= 2
 }

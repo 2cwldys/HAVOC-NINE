@@ -1,0 +1,129 @@
+VIEW DISTANCE: HOW FAR A PLAYER SEES, AND WHAT IT COSTS
+=======================================================
+
+How far a player sees is set in three places: the server (a ceiling nobody passes), a list of maps
+(ts\viewdistance_maps.ini: where the player's own setting counts) and the player's own slider. The haze
+ends where the view ends, so no edge shows, and the renderer draws nothing the haze hides.
+
+
+1. FOR PLAYERS: THE SLIDER
+--------------------------
+  Video options > View distance, under Brightness. The cvar is cl_h9_viewdist.
+
+    cvar             default   saved   range
+    cl_h9_viewdist   0         yes     0, or 4096 and up (units)
+
+  * 0 (the slider's right end) is "as far as the server allows". A map then looks as designed.
+  * Any other value brings the view nearer, for frames: the haze is pulled in to end there and nothing past
+    it is drawn. 4096 is the least; a lower value counts as 4096.
+  * It never goes farther than the server allows (section 3), whatever the slider or the ini says.
+  * It counts only on a map listed in ts\viewdistance_maps.ini (section 2). On every other map it does
+    nothing; the slider can still be moved and its value is kept.
+  * The slider runs 4,096 at the left to 62,000, in steps of 1,024; the last stretch is 0.
+
+  Why 4096: it is half of GoldSrc's own world box. A fight on a map of stock size is never farther. The haze
+  the distance brings starts at 0.4 of it (1,638), so it never covers what is next to the player.
+
+
+2. FOR MAPPERS AND HOSTS: ts\viewdistance_maps.ini
+--------------------------------------------------
+  The file lists the maps on which a player's own view distance applies. It ships with:
+      h9_st_*                      every Strategy map
+
+  Format, one map a line:
+      h9_st_rustwater              one map, its file's name without maps\ and .bsp, in any case
+      h9_st_*                      * is any run of characters, ? is one character
+      ; a comment                  so are lines starting with # or //, and anything after ; or // on a line
+  A line with a space, a slash, a dot or a quote is not a map name and is skipped. A missing or empty file
+  lists no map. A broken file never crashes the game.
+
+  Where: H9XASH\ts\viewdistance_maps.ini (the game folder's ts\). Its source is
+  xash3d-h9-patches\overlay\ts\viewdistance_maps.ini; xash.bat's assets step copies the overlay.
+
+  ADDING A MAP: a map that is very large (past GoldSrc's +/-4096 box, a far clip of tens of thousands of
+  units) gets a line with its name. Nothing else changes: the map keeps its own haze and far clip.
+
+  It is client-side: client.dll reads it once when a map loads (when the level's name changes;
+  ts_emitter.cpp H9Vd_Listed). A player who edits his own copy can only shorten his own view.
+
+
+3. THE SERVER'S CEILING: sv_zmax AND st_viewdist
+------------------------------------------------
+  The renderer draws nothing farther than 1.73 x sv_zmax. Every client gets sv_zmax in its movevars. A map
+  sets sv_zmax with its worldspawn's MaxRange.
+
+    cvar          default   where             what
+    st_viewdist   60000     ts_strategy.cfg   a Strategy map's view distance in units; 0: the map's own far clip
+
+  * On a Strategy map ts_strategy sets sv_zmax to st_viewdist / 1.73, never farther than the map's own.
+  * A change during a match (an admin, a mapconfig line) is applied within 2 seconds, nearer or farther.
+  * A map picks its own with a line in its mapconfig, e.g. mapconfigs\h9_st_rustwater.cfg: st_viewdist 90000.
+  * On other maps the map's own far clip is the ceiling.
+
+
+4. THE HAZE FOLLOWS THE VIEW
+----------------------------
+  client.dll (ts_emitter.cpp TS_ApplyFog, h9_viewdist_calc.h) works the limit out every frame:
+      limit = 1.73 x sv_zmax, or the player's own cl_h9_viewdist when it is nearer and the map is listed.
+
+  It hands the frame's fog to the engine with TriFog. The engine knows three kinds:
+    kind   what                          drawn when                  sky in the fog
+    1      a map's own fog               gl_fog 1                    yes
+    2      the game's (a storm's)        always                      no
+    3      the view distance's           always                      yes
+  * A fog that ends past the limit is pulled in to end there (its start no later than 0.6 of its end) and
+    given as kind 3. Where the map has no fog, a listed map or a Strategy map gets one from 0.4 to 1.0 of the
+    limit, in the colour of the sky's horizon.
+  * On a Strategy map the map's haze also follows st_viewdist OUT: a haze ending nearer than the limit is
+    pushed out to it, its start in the same proportion. A fog ending before 16,000 (a storm's) never is.
+  * A sandstorm's fog (h9_weather, Strategy: from 200 to about 2,000 at the storm's height) stays kind 2:
+    nearer than any view distance, the sky not in it, and not culled. Giving it as kind 3 was tried
+    (2026-12-21): the same polygons and frames in a storm, and the sky already in the storm's colour, so it
+    was not kept.
+
+
+5. THE FAR CULLS (ref_gl.dll, engine-h9-farcull.patch)
+------------------------------------------------------
+    cvar                 default   saved   what
+    h9_r_fogcull         1         yes     the world and models wholly past a linear fog's end are not drawn
+                                           (kinds 1 and 3; players and creatures at 1.75 x it); 2 also prints
+                                           what decides it once a second; 0 off
+    h9_r_studio_minpx    8         no      a model that is not a player or a creature is not drawn when its
+                                           bounding sphere covers fewer pixels than this; 0 draws all
+    h9_r_studio_lodpx    1         no      a far model is drawn with fewer triangles, none of its corners moved
+                                           more than this many pixels; 0 draws every model whole
+    h9_nr_shadow_dist    6144      yes     with h9_newrenderer 1, a lamp whose reach ends farther than this
+                                           from the eye casts no shadow map (its light stays)
+    h9_nr_model_dist     4096      yes     with h9_newrenderer 1, farther models are drawn by the old path
+
+  h9_r_studio_minpx and h9_r_studio_lodpx are not saved so that a new default reaches everyone; set them in a cfg to keep another.
+
+  Measured on h9_st_rustwater (listen server + a capture client, 1920 x 1080, fixed cameras, r_speeds):
+
+    all culls off -> on, new renderer, MSR spawn looking north
+        491,546 -> 192,879 epoly, 505 -> 141 models, 11.7 -> 30.5 fps
+    h9_r_studio_minpx 2 -> 8, same build
+        new renderer  MSR spawn N   200,509 -> 140,205 epoly   30.1 -> 35.2 fps
+                      INS spawn S   204,371 -> 129,447 epoly   30.9 -> 37.0 fps
+                      middle N      105,668 ->  90,209 epoly   55.9 -> 60.3 fps
+        old renderer  MSR spawn N   205,390 -> 132,444 epoly   52.7 -> 71.4 fps
+    st_viewdist 45000 / 60000 / 90000 / 0, minpx 2: about the same cost at every distance (MSR spawn N, old
+        renderer 57-67 fps, new 30-33, about 200k epoly): at the bases the near models cost most.
+  The pictures and numbers: scratchpad results of 2026-12-21, STRATEGY_FIX_LOG #23.
+
+
+6. TROUBLESHOOTING
+------------------
+  The slider does nothing
+      The map is not in ts\viewdistance_maps.ini, or the server's ceiling is already nearer than your value.
+      developer 1 shows "H9: view distance for <map>: ..." when a map loads.
+  Everything past a short distance is one flat colour
+      A sandstorm (section 4) is up: it ends near 2,000 on purpose. h9_weather_info on the server says which.
+  The view is shorter on one server than another
+      The server sets the ceiling: st_viewdist on a Strategy map, the map's MaxRange elsewhere.
+  Far small props pop in
+      h9_r_studio_minpx 0 draws them all (fewer frames).
+  To see what the fog does
+      h9_r_fogcull 2 prints the fog's kind, start and end once a second.
+
+  See also: docs\STRATEGY.txt 20.4, docs\NEW_RENDERER.txt, docs\COMMANDS.txt.

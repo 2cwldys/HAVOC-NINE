@@ -11,7 +11,7 @@ preset-check.mjs -- the official presets' hashes against the plugins this tree s
 A server is authenticated (the green chain) only while everything it runs is on the site's allowlist, and the allowlist is made from
 these files: an update that changes a plugin, a module or a preset list without the files being rewritten leaves every server that
 takes the update reading as modified. official-preset.json holds everything every mode ships. official-preset-<Mode>.json (one for
-each presets\plugins.<Mode>.ini: Assault, Siege, TeamElimination) holds what that one mode ships: the plugins its plugins.<Mode>.ini
+each presets\plugins.<Mode>.ini: Assault, Siege, Strategy, TeamElimination) holds what that one mode ships: the plugins its plugins.<Mode>.ini
 switches on, every module and every Metamod plugin; the mode's own file is what a server that runs that mode's official preset is
 checked against, and says "gameMode": "<Mode>", the list of the site's allowlist its import fills. (The name has a hyphen, not a dot, before the mode: h9_presets.bat takes a name with three dot-parts for a preset
 and would copy it over a config.) The entries come from h9web\modules\presence\bin\preset-seed.js, the tool the site's import takes, so

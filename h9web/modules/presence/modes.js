@@ -21,6 +21,7 @@ const KEYS = new Map([
   ["mechwarrior", "Mech Warrior"],
   ["assault", "Assault"],
   ["ctf", "Capture the Flag"],
+  ["strategy", "Strategy"],
   ["legacy", "Legacy Roleplay"],
 ]);
 
@@ -37,6 +38,7 @@ const MAP_PREFIXES = [
   ["h9_mw_", "Mech Warrior"],
   ["h9_ws_", "Wave Survival"],
   ["h9_as_", "Assault"],
+  ["h9_st_", "Strategy"],
   ["h9_dm_", "Deathmatch"],
   ["h9_tdm_", "Team Deathmatch"],
   ["h9_ctb_", "Capture the Briefcase"],

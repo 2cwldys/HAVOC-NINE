@@ -71,7 +71,12 @@ enum tsweapon_t
 	TSW_SMARTSMG = 44,     // H9 addition: the smart SMG, the MP7-PDW's row (5.7 mm); likewise a smart gun
 	TSW_MININGLASER = 45,  // H9 addition: the mining laser, a tool (the M60's models and row): red beam, mining cells, barely hurts anyone
 	TSW_FLASHLIGHT = 46,   // H9 addition: the held flashlight (Apollo RP's Flashlight item; the Glock-18's row, our own models): a light and a smack, no shot
-	TSW_COUNT = 47
+	TSW_SAPPERSTORCH = 47, // H9 addition: the Sapper's Torch, Strategy's build tool (the UMP's row, our own models on its bones): builds up and repairs, no shot
+	TSW_BUILDKIT = 48,     // H9 addition: the construction kit, Strategy's field planner (the MP5K's row, our own models): opens the build menu, no shot
+	TSW_MEDPACK = 49,      // H9 addition: the medpack, Strategy's Medic tool (the Glock-18's row, our own models on its bones): heals a teammate, no shot
+	TSW_SENTRYKIT = 50,    // H9 addition: the sentry kit, a packed turret in both hands (the MP5K's row, our own models): shows where it would stand and places it, no shot
+	TSW_SATCHEL = 51,      // H9 addition: the satchel charge in the hand (the Glock-18's row, our own models): sticks or throws one, the right button sets them off, no shot
+	TSW_COUNT = 52
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -132,9 +137,61 @@ inline bool TS_IsCustomWeapon(int t) { return t >= TSW_PPSH41 && t < TSW_COUNT; 
 // RP's dealers and found on an adventure.
 inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SMARTSMG; }
 // Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
-// one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, and the held
-// flashlight, Apollo RP's Flashlight item in the hand.
-inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT; }
+// one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, the held
+// flashlight, Apollo RP's Flashlight item in the hand, and Strategy's five tools.
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL; }
+// Strategy's held tools (docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit): the Sapper's Torch every player carries and the
+// construction kit of the commander and the Combat Engineers, both handed out by the plugin st_loadout (st_tool_weapon, st_kit_weapon).
+// They exist only on a Strategy map (a map named h9_st_): only there are their models precached and only there does the arsenal take
+// one (CTSGun::TakeWeapon); the buy menu never sells them, and they are never dropped or thrown: a dead player's are gone. Neither fires:
+// each stroke or press plays events/h9_stwork.sc (TS_STWORK_*), which the client draws and the plugin st_tools reads (FM_PlaybackEvent).
+// The medpack (weapon 49, export-weapons/medpack) is the third: the Medic's, handed out by st_loadout (st_medpack_weapon) and
+// worked by the plugin st_medic, which owns every rule of a heal (whom, how much, the channel, the charges, the cooldown).
+// The sentry kit (weapon 50, export-weapons/sentrykit) is the fourth: held by whoever carries sentry kits (st_sentry), its clip the
+// kits he has. The plugins give it, count it and take it with the server command h9_sentrykit_set (h9_sentrykit.cpp); while it is held
+// st_build shows the turret's ghost and places it on a click, so its triggers do nothing here.
+inline bool TS_IsStrategyTool(int t) { return t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL; }
+// v_sentrykit.mdl's sequences: 0 idle, 1 draw, 2 holster, 3 place (lowered to the ground, ends out of sight: a draw or another weapon follows)
+#define TS_SENTRYKIT_MOST 4 // st_sentry's SN_KITS
+#define TS_SENTRYKIT_SEQ_DRAW 1
+#define TS_SENTRYKIT_SEQ_PLACE 3
+#define TS_SENTRYKIT_DRAW_TIME 1.03f  // seconds: 31 frames at 30
+#define TS_SENTRYKIT_PLACE_TIME 1.33f // seconds: 41 frames at 30, a frame short so that the last one never holds
+// The satchel charge (weapon 51, docs/STRATEGY.txt 8.23) is the fifth: held by whoever carries satchels (st_antiveh), its clip how many. The
+// plugin gives, counts and takes it with h9_satchel_set (h9_sentrykit.cpp) and reads the buttons itself: the left one sticks or throws a
+// satchel, the right one sets off his own. v_satchel.mdl's sequences: 0 idle, 1 draw, 2 holster, 3 place (pushed ahead out of sight: a draw
+// or another weapon follows), 4 fire (the thumb on the detonator). Without the three models on disk the row wears the construction kit's
+// and h9_satchel is 0: the plugin then keeps to its commands.
+#define TS_SATCHEL_MOST 9 // st_satchel_carry's most
+#define TS_SATCHEL_SEQ_DRAW 1
+#define TS_SATCHEL_SEQ_PLACE 3
+#define TS_SATCHEL_SEQ_FIRE 4
+#define TS_SATCHEL_SEQ_IDLE_ALONE 5 // these three: the detonator alone, his last charge is out
+#define TS_SATCHEL_SEQ_DRAW_ALONE 6
+#define TS_SATCHEL_SEQ_FIRE_ALONE 7
+#define TS_SATCHEL_DRAW_TIME 0.8f   // seconds: 24 frames at 30
+#define TS_SATCHEL_PLACE_TIME 0.77f // seconds: 24 frames at 30, a frame short
+#define TS_SATCHEL_FIRE_TIME 0.67f  // seconds: 20 frames at 30
+#define TS_SATCHEL_DRAW_ALONE_TIME 0.6f // seconds: 18 frames at 30
+bool TS_StrategyToolsHere(); // the map is a Strategy map (h9_st_...): the tools' models are precached and the arsenal takes them (ts_weapons.cpp)
+// events/h9_stwork.sc: iparam1 the entity the stroke touched (0: none), iparam2 what was done, origin the point it touched (the torch) or
+// the player's eye (the kit), bparam1 1 when it touched something within reach.
+#define TS_STWORK_TORCH 1   // a stroke of the Sapper's Torch (every TS_STWORK_TORCH_RATE seconds while the trigger is held)
+#define TS_STWORK_KIT 2     // a press of the construction kit's trigger: open the build menu
+#define TS_STWORK_TORCH_RATE 0.2f // seconds between two strokes of the torch (st_build counts a stroke for 0.3)
+#define TS_STWORK_TORCH_REACH 96.0f // units from the eye the torch's flame reaches (st_build's st_eng_range)
+// The medpack's presses (CTSGun::StrategyToolUse): iparam1 the teammate it points at (the player its trace touches within
+// TS_MEDPACK_REACH of the eye; the holder himself for the right button), bparam1 1 when that is a player, bparam2 0 the left button
+// (heal him) or 1 the right one (heal myself). st_medic answers with the heal's own events (TS_STWORK_HEAL_*), which only it plays:
+// iparam1 the patient, entindex the medic, fparam1 the channel's seconds (START) or the health given (DONE).
+#define TS_STWORK_MEDPACK 3
+#define TS_STWORK_HEAL_START 4  // a heal begins: the beam from the medpack to the patient for fparam1 seconds, the hum
+#define TS_STWORK_HEAL_DONE 5   // a heal lands: fparam1 health given; the chime, the patient's green flash and the number
+#define TS_STWORK_HEAL_STOP 6   // a heal is broken off (the patient moved away, the medic was hit hard, one died): beam and hum stop
+#define TS_STWORK_HEAL_DENIED 7 // a press refused (nobody, full health, an enemy, cooling down, no charges): the medic's buzz
+#define TS_MEDPACK_REACH 96.0f  // units from the eye the medpack's press looks for a patient (st_medpack_range decides)
+#define TS_MEDPACK_RATE 0.35f   // seconds between two presses
+#define TS_SAPPERSTORCH_WHACK 15 // the torch's whack (the right mouse button): the bash with it (ColdCock, the UMP's bash animation), a hit
 // The held flashlight's v_flashlight.mdl sequences (export-weapons/flashlight/build/models.mjs): the right mouse button and the
 // flashlight key click its light (the toggle), the left one and the bash key smack with it (swing, or swing2 now and then).
 #define TS_FLASHLIGHT_SEQ_IDLE 0

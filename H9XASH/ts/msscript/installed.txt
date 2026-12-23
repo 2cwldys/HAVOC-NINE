@@ -268,3 +268,6 @@ sprites/oculus/LICENSE-MSRevive-assets-GPLv3.txt
 sprites/oculus/exp_green.spr
 sprites/poison.spr
 sprites/xflare1.spr
+models/msscript/monsters/gatecrusher.mdl
+models/msscript/monsters/rust_hound.mdl
+models/msscript/monsters/sand_reaper.mdl

@@ -1,0 +1,16 @@
+#scope server
+// Test (test/soldier_stance.mjs): what the plugin sets as it arms a soldier, right after he spawns, must still be there after his first think.
+
+#include h9/soldier
+
+{ npc_spawn
+	setvard H9_GUN_IDLE idle_onehanded
+	setvard H9_GUN_AIM aim_onehanded
+	setvard H9_GUN_SHOOT shoot_onehanded
+	setvard H9_GUN_SOUND weapons/test.wav
+	callevent 1.5 report
+}
+
+{ report
+	servercmd stance H9_GUN_IDLE H9_GUN_AIM H9_GUN_SHOOT H9_GUN_SOUND
+}

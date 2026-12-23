@@ -1,0 +1,1351 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 879dd20..ce35cc8 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -1925,6 +1925,126 @@ namespace
+ 		g_Obj.bWasOn = true;
+ 	}
+ 
++	// WAYPOINTS SOMETHING STANDS ON (CHANGE 42). A building put up on a waypoint, or a vehicle parked on it, is solid: a bot sent there walks into it
++	// for good. Every 5 s such a waypoint gets rcbot's own flag "unreachable", which every search leaves out, and loses it when the way is free
++	// again. A flag the map's file set itself is left alone. Only while rcbot_st_wptfree is 1.
++	struct WptUnder
++	{
++		bool bMine[MAX_WAYPOINTS] = {};
++		int iVeh[64] = {};             // vehicles at the last look, and where: one that moved is not parked
++		Vector vVeh[64];
++		int nVeh = 0;
++		int nNow = 0;
++		float fNext = 0.0f;
++	};
++
++	WptUnder g_Under;
++
++	void WptsUnder(const bool bOn)
++	{
++		const float fNow = gpGlobals->time;
++
++		if (g_Under.fNext > fNow + 6.0f)
++			g_Under = WptUnder();      // a new map: its waypoints were read anew
++
++		if (g_Under.fNext > fNow || (!bOn && g_Under.nNow == 0))
++			return;
++
++		g_Under.fNext = fNow + 5.0f;
++
++		static Vector vLow[256], vHigh[256];
++		int nBoxes = 0;
++		int iVeh[64];
++		Vector vVeh[64];
++		int nVeh = 0;
++
++		const auto add = [&](const edict_t* pEnt)
++		{
++			if (nBoxes < 256 && (pEnt->v.solid == SOLID_BBOX || pEnt->v.solid == SOLID_BSP || pEnt->v.solid == SOLID_SLIDEBOX))
++			{
++				vLow[nBoxes] = pEnt->v.absmin;
++				vHigh[nBoxes++] = pEnt->v.absmax;
++			}
++		};
++
++		if (bOn)
++		{
++			edict_t* pEnt = nullptr;
++
++			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
++				add(pEnt);
++
++			static const char* const szVehicles[] = { "h9_veh_truck", "h9_veh_tank", "h9_veh_apc", "h9_veh_buggy", "h9_veh_arty", "h9_veh_supply" };
++
++			for (const char* szVehicle : szVehicles)
++			{
++				pEnt = nullptr;
++
++				while (nVeh < 64 && (pEnt = UTIL_FindEntityByClassname(pEnt, szVehicle)) != nullptr)
++				{
++					iVeh[nVeh] = ENTINDEX(pEnt);
++					vVeh[nVeh] = pEnt->v.origin;
++
++					for (int i = 0; i < g_Under.nVeh; i++)
++					{
++						if (g_Under.iVeh[i] == iVeh[nVeh] && (g_Under.vVeh[i] - vVeh[nVeh]).Length() < 8.0f)
++						{
++							add(pEnt);
++							break;
++						}
++					}
++
++					nVeh++;
++				}
++			}
++		}
++
++		g_Under.nVeh = nVeh;
++
++		for (int i = 0; i < nVeh; i++)
++		{
++			g_Under.iVeh[i] = iVeh[i];
++			g_Under.vVeh[i] = vVeh[i];
++		}
++
++		const int nWas = g_Under.nNow;
++
++		g_Under.nNow = 0;
++
++		for (int w = 0; w < num_waypoints && w < MAX_WAYPOINTS; w++)
++		{
++			bool bIn = false;
++
++			if (!(waypoints[w].flags & W_FL_DELETED))
++			{
++				const Vector& v = waypoints[w].origin;
++
++				// a man's own half width beside it; what he can stand on or walk under is no hindrance
++				for (int i = 0; i < nBoxes && !bIn; i++)
++				{
++					bIn = v.x > vLow[i].x - 14.0f && v.x < vHigh[i].x + 14.0f && v.y > vLow[i].y - 14.0f && v.y < vHigh[i].y + 14.0f &&
++						v.z - 16.0f < vHigh[i].z && v.z + 32.0f > vLow[i].z;
++				}
++			}
++
++			if (bIn && !g_Under.bMine[w] && !(waypoints[w].flags & W_FL_UNREACHABLE))
++			{
++				g_Under.bMine[w] = true;
++				waypoints[w].flags |= W_FL_UNREACHABLE;
++			}
++			else if (!bIn && g_Under.bMine[w])
++			{
++				g_Under.bMine[w] = false;
++				waypoints[w].flags &= ~W_FL_UNREACHABLE;
++			}
++
++			g_Under.nNow += g_Under.bMine[w];
++		}
++
++		if (g_Under.nNow != nWas)
++			UTIL_LogPrintf("[RCBOT WPT] %d waypoints lie in a building or a parked vehicle and are left out (%d boxes)\n", g_Under.nNow, nBoxes);
++	}
++
+ 	// The objectives and posts as of the last second. The clock starts again at each map, so a read due far ahead of it is due now.
+ 	const ObjWorld& ObjNow()
+ 	{
+@@ -1932,6 +2052,7 @@ namespace
+ 		{
+ 			g_Obj.fNextRead = gpGlobals->time + OBJ_REFRESH_EVERY;
+ 			ObjRefresh();
++			WptsUnder(StratOn() && CVAR_GET_FLOAT("rcbot_st_wptfree") > 0.0f);
+ 		}
+ 
+ 		return g_Obj;
+@@ -3551,6 +3672,7 @@ void CBot::SpawnInit(const bool bInit)
+ 
+ 	// The Mech's weapons are announced again with the next life's ResetHUD (CHANGE 13).
+ 	m_Mech.reset();
++	m_Frag = frag::State();
+ 
+ 	// Nothing of the objective post it had in its last life (CHANGE 11).
+ 	if (!bInit && m_pEdict != nullptr)
+@@ -5012,9 +5134,14 @@ void CBot::Think()
+ 	//}
+ 
+ 	// A Mech picks between its M60 and its rocket launcher (CHANGE 13)
+-	if (m_Mech.isMech())
++	// or a man on foot between his gun and his launcher (CHANGE 38)
++	if (m_Mech.isMech() || m_Mech.ownRl)
+ 		MechThink();
+ 
++	// the frag grenade of a Strategy kit (CHANGE 39)
++	if (m_Mech.owns(frag::WPN) || m_Frag.watchTo > 0.0f)
++		FragThink();
++
+ 	// if no new buttons pressed before this statement
+ 	// reset buttons
+ 	if (m_iLastButtons == pev->button)
+@@ -6564,7 +6691,25 @@ bool CBot::RoamHoldsMelee() const
+ 
+ bool CBot::MechPlay() const
+ {
+-	return gBotGlobals.IsMod(MOD_TS) && m_Mech.isMech() && !IsRoamer() && MechNow().bOn && MechNow().bLauncher;
++	return gBotGlobals.IsMod(MOD_TS) && m_Mech.isMech() && !IsRoamer() && MechNow().bOn && MechNow().bLauncher && !StratOn();
++}
++
++// INFANTRY ROCKETS (CHANGE 38)
++//
++// On Strategy's maps a bot on foot with the rocket launcher (the light one with its three rockets, a Heavy's from the start, or the four
++// rocket one of the kit) uses it against the other side's vehicles and buildings, never against men, and its other gun for the rest. The
++// rule is the Mech's above, MechThink and MechFire, with mech::infantry's numbers; FindEnemy puts a vehicle in sight before men farther
++// than 350 units while the launcher is loaded. It is aimed at the middle of the box, led by the rocket's flight; it is not fired through
++// haze or a vehicle's smoke, with anybody of its own side in the line, at less than 320 units or more than 2400, nor at what is too fast
++// to be hit. rcbot_st_rockets 0 puts it off; st_antiveh gives bots the launcher only where that is 1.
++bool CBot::RocketMan() const
++{
++	return m_Mech.ownRl && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_rockets") > 0.0f;
++}
++
++bool CBot::RocketReady() const
++{
++	return RocketMan() && m_Mech.clipRl != 0 && m_Mech.refusedUntil <= gpGlobals->time;
+ }
+ 
+ // A player or a sentry turret is a target for a rocket, a door or a window is not.
+@@ -6573,6 +6718,17 @@ bool CBot::MechFit(const edict_t* pEnemy) const
+ 	if (pEnemy == nullptr || FNullEnt(pEnemy))
+ 		return false;
+ 
++	if (RocketMan())
++	{
++		if (StratIsVehicle(pEnemy))
++			return StratVehicleIsEnemy(pEnemy, pev->team);
++
++		if (std::strcmp(STRING(pEnemy->v.classname), "st_building") == 0)
++			return StratBuildingIsEnemy(pEnemy, pev->team, true);
++
++		return std::strcmp(STRING(pEnemy->v.classname), "turret") == 0;
++	}
++
+ 	if (pEnemy->v.flags & FL_CLIENT)
+ 		return true;
+ 
+@@ -6581,7 +6737,7 @@ bool CBot::MechFit(const edict_t* pEnemy) const
+ 
+ bool CBot::MechAimsRocket(const edict_t* pEnemy) const
+ {
+-	return m_Mech.wielded == mech::WPN_LAUNCHER && MechFit(pEnemy) && MechPlay();
++	return m_Mech.wielded == mech::WPN_LAUNCHER && MechFit(pEnemy) && LauncherPlay();
+ }
+ 
+ // Where to aim a rocket at a target whose middle is vCenter: where he will be when it gets there, at his feet if he stands on the
+@@ -6608,7 +6764,7 @@ Vector CBot::MechRocketAim(const edict_t* pEnemy, const Vector& vCenter) const
+ 			vAim = vCenter + (vAim - vCenter) * std::max(0.0f, tr.flFraction - 0.05f);
+ 	}
+ 
+-	if (pEnemy->v.flags & FL_ONGROUND)
++	if ((pEnemy->v.flags & FL_ONGROUND) && !RocketMan())
+ 	{
+ 		const Vector vFeet(vAim.x, vAim.y, vAim.z - pEnemy->v.size.z * 0.5f + MECH_FOOT_RISE);
+ 
+@@ -6627,6 +6783,16 @@ bool CBot::MechPathClear(const Vector& vAim, const edict_t* pTarget)
+ 	const Vector vGun = GetGunPosition();
+ 	TraceResult tr;
+ 
++	// infantry: not into what a player could not see (CHANGE 38)
++	if (RocketMan())
++	{
++		const float fSight = HazeSight();
++
++		if ((fSight > 0.0f && (vAim - vGun).Length() > fSight) || SmokeBetween(vGun, vAim) ||
++			!mech::hittable((vAim - vGun).Length(), pTarget->v.velocity.Length(), MechNow().fSpeed))
++			return false;
++	}
++
+ 	UTIL_TraceLine(vGun, vAim, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+ 
+ 	if (tr.flFraction >= 1.0f)
+@@ -6671,7 +6837,7 @@ bool CBot::MechAimedAt(const Vector& vAim, const edict_t* pTarget)
+ 		return false;
+ 
+ 	// a teammate (or the other side's sentry's own side) in the line
+-	if (bSomeone && pHit != pTarget && MechFit(pHit) && !IsEnemy(pHit))
++	if (bSomeone && pHit != pTarget && (MechFit(pHit) || (RocketMan() && pHit->v.takedamage != DAMAGE_NO)) && !IsEnemy(pHit))
+ 		return false;
+ 
+ 	// and the blast must not reach the bot when the game lets it hurt him, nor a wall right in front of him
+@@ -6795,8 +6961,13 @@ void CBot::MechSelect(const int iType, const bool bForced)
+ // A Mech bot's look at its fight, ten times a second, while it is alive: which weapon should be in its hand.
+ void CBot::MechThink()
+ {
+-	if (!MechPlay())
++	const bool bRocketMan = RocketMan();
++
++	if (!bRocketMan && !MechPlay())
+ 	{
++		if (StratOn())
++			return;
++
+ 		// tsm_bot_mech_rocket was turned off with the launcher out: the M60 is what a stock bot has in hand, so the bot goes back to it
+ 		if (m_Mech.wielded == mech::WPN_LAUNCHER && m_Mech.own60 && m_Mech.pending == 0 && gBotGlobals.IsMod(MOD_TS) && !IsRoamer() &&
+ 			!MechNow().bOn && gpGlobals->time - m_Mech.lastSwitch >= MechNow().tune.cmdGap)
+@@ -6805,8 +6976,12 @@ void CBot::MechThink()
+ 		return;
+ 	}
+ 
+-	const MechSettings& cfg = MechNow();
++	MechSettings cfg = MechNow();
+ 	const float fNow = gpGlobals->time;
++	const int iGun = bRocketMan ? m_Mech.gunBeside() : mech::WPN_M60;
++
++	if (bRocketMan)
++		cfg.tune = mech::infantry(cfg.tune, MechCvar("st_rocket_light_reload", 8.0f), mech::salvoTime(cfg.iSalvo, cfg.fStagger));
+ 
+ 	m_Mech.fixClocks(fNow);
+ 
+@@ -6814,8 +6989,8 @@ void CBot::MechThink()
+ 	if (!m_Mech.announced)
+ 	{
+ 		m_Mech.announced = true;
+-		MechLog("carries the M60 and the launcher: Mech play is on (in hand %d, launcher %d/%d)", m_Mech.wielded, m_Mech.clipRl,
+-			m_Mech.reserveRl);
++		MechLog("carries %s and the launcher (in hand %d, its gun %d, launcher %d/%d)", bRocketMan ? "a gun" : "the M60", m_Mech.wielded, iGun,
++			m_Mech.clipRl, m_Mech.reserveRl);
+ 	}
+ 
+ 	// A select command that the game never answered with a WeaponInfo was refused: the weapon is not the bot's, or cannot be wielded
+@@ -6826,6 +7001,8 @@ void CBot::MechThink()
+ 
+ 		if (m_Mech.pending == mech::WPN_LAUNCHER)
+ 			m_Mech.refusedUntil = fNow + cfg.tune.refusal;
++		else if (bRocketMan)
++			m_Mech.onWStatus(m_Mech.pending, 0, 0);
+ 		else
+ 			m_Mech.own60 = false;
+ 
+@@ -6870,9 +7047,10 @@ void CBot::MechThink()
+ 
+ 	mech::Look look;
+ 
+-	look.own60 = m_Mech.own60;
++	// infantry's gun, whichever it is, stands in the M60's place in the rule; another weapon in hand is changed for it
++	look.own60 = bRocketMan ? iGun != 0 : m_Mech.own60;
+ 	look.ownRl = m_Mech.ownRl;
+-	look.wielded = m_Mech.wielded;
++	look.wielded = bRocketMan && m_Mech.wielded >= 0 && m_Mech.wielded == iGun ? mech::WPN_M60 : m_Mech.wielded;
+ 	look.clipRl = m_Mech.clipRl;
+ 	look.reserveRl = m_Mech.reserveRl;
+ 	look.refused = m_Mech.refusedUntil > fNow;
+@@ -6950,17 +7128,21 @@ void CBot::MechThink()
+ 	m_Mech.lastPick = static_cast<int>(dec.pick);
+ 
+ 	if (dec.pick != mech::KEEP && fNow - m_Mech.lastSwitch >= cfg.tune.cmdGap)
+-		MechSelect(dec.pick == mech::TO_LAUNCHER ? mech::WPN_LAUNCHER : mech::WPN_M60, dec.forced);
++		MechSelect(dec.pick == mech::TO_LAUNCHER ? mech::WPN_LAUNCHER : iGun, dec.forced);
+ }
+ 
+ // The trigger of a Mech with the launcher in hand. True: it is the Mech code's this frame (pressed or deliberately left alone), and the
+ // stock press is skipped. False: the M60 or anything else is in hand, or the bot is no Mech, and the stock press stands.
+ bool CBot::MechFire()
+ {
+-	if (m_Mech.wielded != mech::WPN_LAUNCHER || !MechPlay())
++	if (m_Mech.wielded != mech::WPN_LAUNCHER || !LauncherPlay())
+ 		return false;
+ 
+-	const MechSettings& cfg = MechNow();
++	MechSettings cfg = MechNow();
++
++	if (RocketMan())
++		cfg.tune = mech::infantry(cfg.tune, MechCvar("st_rocket_light_reload", 8.0f), mech::salvoTime(cfg.iSalvo, cfg.fStagger));
++
+ 	const float fNow = gpGlobals->time;
+ 	edict_t* pEnemy = m_pEnemy;
+ 
+@@ -6968,6 +7150,10 @@ bool CBot::MechFire()
+ 	if (m_Mech.pending != 0 || pEnemy == nullptr || FNullEnt(pEnemy) || pEnemy->free || !MechFit(pEnemy))
+ 		return true;
+ 
++	// infantry waits out the reload behind something (CHANGE 38)
++	if (m_Mech.clipRl == 0 && RocketMan())
++		RunForCover(EntityOrigin(pEnemy));
++
+ 	// the launcher's own delay, its draw, a refusal, an empty clip
+ 	if (!m_Mech.mayPull(fNow, cfg.tune.deploy))
+ 		return true;
+@@ -6991,12 +7177,394 @@ bool CBot::MechFire()
+ 
+ 	m_Mech.onPull(fNow, cfg.iSalvo, cfg.iClip, mech::pullCooldown(cfg.fRate, cfg.iSalvo, cfg.fStagger));
+ 
+-	MechLog("pulls the launcher at %.0f units (clip %d, spare %d, salvo %d, next pull in %.1f s)", fDist, iClipWas, m_Mech.reserveRl,
+-		cfg.iSalvo, m_Mech.nextPull - fNow);
++	MechLog("pulls the launcher at %s, %.0f units (clip %d, spare %d, salvo %d, next pull in %.1f s)", STRING(pEnemy->v.classname), fDist, iClipWas,
++		m_Mech.reserveRl, cfg.iSalvo, m_Mech.nextPull - fNow);
+ 
+ 	return true;
+ }
+ 
++// FRAGS (CHANGE 39)
++//
++// On Strategy's maps a bot throws the M61 of its kit with the game's own quick throw ("ms_ability grenade", a player's key J: the gun stays in
++// its hands), at men in a group or at one who has just gone behind something, 300 to 900 units off (frag::decide). The place is where the bot sees
++// the enemy or saw him last; it never knows more. It throws with nobody of its side within 350 units of the place (800 where friendly fire is
++// on), at men who stand or walk. It works out the whole way of the grenade, its own running and the hops on the floor included, and takes the throw
++// that goes off nearest to the place, within 120 units and with nothing between it and the men there; because the blast reaches far, only where a
++// wall stands between it and the bot or from 550 units on. Then it runs from the place while the fuse burns. It throws less exactly the less its aim
++// skill is. Two bots of a side do not throw at the same place within four seconds. rcbot_st_frags 0 puts it off.
++namespace
++{
++	constexpr float FRAG_LOOK_EVERY = 0.2f;
++	constexpr int FRAG_SIDE_THROWS = 8;           // the last throws of each side
++	constexpr float FRAG_AIM_ERROR = 5.0f;        // degrees at no aim skill at all
++
++	struct FragThrow
++	{
++		float fTime = frag::LONG_AGO;
++		Vector vPlace = Vector(0, 0, 0);
++	};
++
++	FragThrow g_FragThrows[3][FRAG_SIDE_THROWS];
++	int g_iFragNext[3] = { 0, 0, 0 };
++
++	// Counted for the log since the map began.
++	struct FragCount
++	{
++		int nGroup = 0;
++		int nCover = 0;
++		int nNoArc = 0;
++		int nBurst = 0;
++		float fOff = 0.0f;       // how far from its place each went off, summed
++		int nFoes = 0;           // enemies caught, men of its own, and bursts that caught no enemy
++		int nOwn = 0;
++		int nEmpty = 0;
++		float fNextLog = 0.0f;
++		int nLogged = 0;
++	};
++
++	FragCount g_Frag;
++
++	void FragLog(const float fNow)
++	{
++		if (g_Frag.fNextLog > fNow + 61.0f)
++			g_Frag = FragCount();
++
++		if (fNow < g_Frag.fNextLog)
++			return;
++
++		g_Frag.fNextLog = fNow + 60.0f;
++
++		const int nAll = g_Frag.nGroup + g_Frag.nCover + g_Frag.nNoArc;
++
++		if (nAll == g_Frag.nLogged)
++			return;
++
++		g_Frag.nLogged = nAll;
++		UTIL_LogPrintf("[RCBOT FRAG] thrown %d at groups, %d behind cover; %d times no throw came near; %d burst, %.0f units from the place on average, %d enemies and %d of their own within 300, %d of them near no enemy\n",
++			g_Frag.nGroup, g_Frag.nCover, g_Frag.nNoArc, g_Frag.nBurst, g_Frag.nBurst > 0 ? g_Frag.fOff / static_cast<float>(g_Frag.nBurst) : 0.0f,
++			g_Frag.nFoes, g_Frag.nOwn, g_Frag.nEmpty);
++	}
++}
++
++bool CBot::FragMan() const
++{
++	return m_Mech.owns(frag::WPN) && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_frags") > 0.0f;
++}
++
++// Whether somebody of the bot's side, a player or a soldier, is too near to a place for a blast there.
++bool CBot::FragFriendsNear(const Vector& vPlace) const
++{
++	const float fReach = MechNow().bFriendlyFire ? frag::FRIENDS_FF : frag::FRIENDS;
++	edict_t* pEnt = nullptr;
++
++	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPlace, fReach)) != nullptr)
++	{
++		if (pEnt == m_pEdict || (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)))
++			continue;
++
++		if (pEnt->v.team == pev->team && EntityIsAlive(pEnt))
++			return true;
++	}
++
++	return false;
++}
++
++// The enemies in sight of the bot near a place.
++int CBot::FragGroupAt(const Vector& vPlace)
++{
++	edict_t* pEnt = nullptr;
++	int iCount = 0;
++
++	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPlace, frag::GROUP_IN)) != nullptr)
++	{
++		if (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt))
++			continue;
++
++		if (EntityIsAlive(pEnt) && IsEnemy(pEnt) && !InHaze(pEnt) && FVisible(pEnt))
++			iCount++;
++	}
++
++	return iCount;
++}
++
++// Whom a blast at a place would hurt out to frag's full 300 units: the living of the other side, and of the bot's own.
++void CBot::FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const
++{
++	edict_t* pEnt = nullptr;
++
++	iFoes = iOwn = 0;
++
++	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vBurst, 300.0f)) != nullptr)
++	{
++		if ((!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)) || !EntityIsAlive(pEnt) || (pEnt->v.team != 1 && pEnt->v.team != 2))
++			continue;
++
++		TraceResult tr;
++
++		UTIL_TraceLine(vBurst + Vector(0.0f, 0.0f, 8.0f), EntityOrigin(pEnt), ignore_monsters, m_pEdict, &tr);
++
++		if (tr.flFraction >= 0.98f)
++			(pEnt->v.team == pev->team ? iOwn : iFoes)++;
++	}
++}
++
++// The grenade in flight followed for the log: how far from its place it went off.
++void CBot::FragWatch()
++{
++	if (m_Frag.watchTo <= 0.0f)
++		return;
++
++	edict_t* pGren = nullptr;
++
++	if (m_Frag.grenade != 0)
++	{
++		pGren = INDEXENT(m_Frag.grenade);
++
++		if (pGren == nullptr || pGren->free || std::strcmp(STRING(pGren->v.classname), "grenade") != 0 || pGren->v.owner != m_pEdict)
++		{
++			const Vector vOff = Vector(m_Frag.last[0] - m_Frag.aimedAt[0], m_Frag.last[1] - m_Frag.aimedAt[1], m_Frag.last[2] - m_Frag.aimedAt[2]);
++
++			int iFoes = 0, iOwn = 0;
++
++			FragCaught(Vector(m_Frag.last[0], m_Frag.last[1], m_Frag.last[2]), iFoes, iOwn);
++			g_Frag.nBurst++;
++			g_Frag.fOff += vOff.Length();
++			g_Frag.nFoes += iFoes;
++			g_Frag.nOwn += iOwn;
++			g_Frag.nEmpty += iFoes == 0;
++			MechLog("its frag burst %.0f units from the place, %d enemies and %d of its own in the open within 300", vOff.Length(), iFoes, iOwn);
++			m_Frag.watchTo = 0.0f;
++			m_Frag.grenade = 0;
++			return;
++		}
++	}
++	else
++	{
++		while ((pGren = UTIL_FindEntityByClassname(pGren, "grenade")) != nullptr)
++		{
++			if (pGren->v.owner == m_pEdict)
++				break;
++		}
++
++		if (pGren == nullptr)
++		{
++			if (gpGlobals->time > m_Frag.watchTo)
++				m_Frag.watchTo = 0.0f;
++
++			return;
++		}
++
++		m_Frag.grenade = ENTINDEX(pGren);
++	}
++
++	m_Frag.last[0] = pGren->v.origin.x;
++	m_Frag.last[1] = pGren->v.origin.y;
++	m_Frag.last[2] = pGren->v.origin.z;
++}
++
++// Five times a second, while it is alive and on foot.
++void CBot::FragThink()
++{
++	const float fNow = gpGlobals->time;
++
++	m_Frag.fixClocks(fNow);
++
++	if (fNow < m_Frag.nextLook)
++		return;
++
++	m_Frag.nextLook = fNow + FRAG_LOOK_EVERY;
++	FragWatch();
++
++	if (!FragMan())
++		return;
++
++	FragLog(fNow);
++
++	// whom it fights: a man or a soldier, in sight now or a moment ago
++	edict_t* pEnemy = m_pEnemy;
++	const bool bSeen = pEnemy != nullptr && !FNullEnt(pEnemy) && !pEnemy->free && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy) &&
++		((pEnemy->v.flags & FL_CLIENT) || EntityIsSoldier(pEnemy));
++
++	if (bSeen)
++	{
++		const Vector vAt = EntityOrigin(pEnemy);
++
++		// how fast he goes, over the last few looks: a soldier's own velocity says nothing
++		if (m_Frag.seenSince == frag::LONG_AGO || m_Frag.target != ENTINDEX(pEnemy))
++		{
++			m_Frag.seenSince = fNow;
++			m_Frag.speed = 0.0f;
++		}
++		else if (fNow > m_Frag.seenAt)
++		{
++			const float fWent = Vector(vAt.x - m_Frag.at[0], vAt.y - m_Frag.at[1], 0.0f).Length() / (fNow - m_Frag.seenAt);
++
++			m_Frag.speed += (fWent - m_Frag.speed) * 0.5f;
++		}
++
++		m_Frag.seenAt = fNow;
++		m_Frag.at[0] = vAt.x;
++		m_Frag.at[1] = vAt.y;
++		m_Frag.at[2] = vAt.z;
++		m_Frag.target = ENTINDEX(pEnemy);
++		m_Frag.serial = pEnemy->serialnumber;
++	}
++	else
++	{
++		m_Frag.seenSince = frag::LONG_AGO;
++
++		if (m_Frag.target == 0)
++			return;
++
++		// it fell in front of the bot: no throw at a dead man
++		pEnemy = INDEXENT(m_Frag.target);
++
++		if (fNow - m_Frag.seenAt > 4.5f || pEnemy == nullptr || pEnemy->free || pEnemy->serialnumber != m_Frag.serial || !EntityIsAlive(pEnemy))
++		{
++			m_Frag.target = 0;
++			return;
++		}
++	}
++
++	const int iSide = pev->team;
++
++	if (iSide != 1 && iSide != 2)
++		return;
++
++	const Vector vPlace(m_Frag.at[0], m_Frag.at[1], m_Frag.at[2] - 30.0f);   // the floor under him
++	const Vector vGun = GetGunPosition();
++	frag::Look look;
++	TraceResult tr;
++
++	look.own = true;
++	look.dist = (vPlace - pev->origin).Length2D();
++
++	if (look.dist < frag::NEAR_MOST || look.dist > frag::FAR_MOST)
++		return;
++
++	look.seen = bSeen;
++	look.seenFor = bSeen ? fNow - m_Frag.seenSince : 0.0f;
++	look.lostFor = bSeen ? 0.0f : fNow - m_Frag.seenAt;
++	look.speed = m_Frag.speed;
++	look.sinceMine = fNow - m_Frag.lastThrow;
++
++	for (const FragThrow& t : g_FragThrows[iSide])
++	{
++		if (t.fTime <= fNow && (t.vPlace - vPlace).Length() < 400.0f)
++			look.sinceSide = std::min(look.sinceSide, fNow - t.fTime);
++	}
++
++	if (bSeen)
++		look.group = FragGroupAt(EntityOrigin(pEnemy));
++
++	UTIL_TraceLine(vGun, vPlace + Vector(0.0f, 0.0f, 8.0f), ignore_monsters, m_pEdict, &tr);
++	look.screened = tr.flFraction < 0.98f;
++	look.friends = false;
++
++	// the search for friends last: it is the dear one
++	if (!frag::yes(frag::decide(look)))
++		return;
++
++	look.friends = FragFriendsNear(vPlace);
++
++	const frag::Why why = frag::decide(look);
++
++	if (!frag::yes(why))
++		return;
++
++	// the throw that goes off nearest to the place, and where nothing stands between it and the men there; in the bot's own sight only from
++	// BARE_LEAST on
++	const auto trace = [&](const frag::Vec& vA, const frag::Vec& vB)
++	{
++		TraceResult t;
++		frag::Hit hit;
++
++		UTIL_TraceLine(Vector(vA.x, vA.y, vA.z), Vector(vB.x, vB.y, vB.z), ignore_monsters, m_pEdict, &t);
++		hit.free = t.flFraction;
++		hit.solid = t.fStartSolid != 0;
++		hit.end = { t.vecEndPos.x, t.vecEndPos.y, t.vecEndPos.z };
++		hit.normal = { t.vecPlaneNormal.x, t.vecPlaneNormal.y, t.vecPlaneNormal.z };
++		return hit;
++	};
++	bool bScreened = false;
++	const auto good = [&](const frag::Vec& v)
++	{
++		const Vector vBurst(v.x, v.y, v.z + 8.0f);
++		TraceResult t;
++
++		UTIL_TraceLine(vBurst, vPlace + Vector(0.0f, 0.0f, 30.0f), ignore_monsters, m_pEdict, &t);
++
++		if (t.flFraction < 0.98f)
++			return false;
++
++		UTIL_TraceLine(vBurst, vGun, ignore_monsters, m_pEdict, &t);
++
++		if (t.flFraction >= 0.98f && (vBurst - pev->origin).Length() < frag::BARE_LEAST)
++			return false;
++
++		bScreened = t.flFraction < 0.98f;
++		return true;
++	};
++	frag::Throw shot;
++
++	if (!frag::best({ vGun.x, vGun.y, vGun.z }, { vPlace.x, vPlace.y, vPlace.z }, { pev->velocity.x, pev->velocity.y, pev->velocity.z },
++		std::max(CVAR_GET_FLOAT("sv_gravity"), 1.0f), std::min(std::max(gpGlobals->frametime, 0.005f), 0.05f), shot, trace, good))
++	{
++		g_Frag.nNoArc++;
++		m_Frag.nextLook = fNow + 1.0f;
++		return;
++	}
++
++	// a friend right in front of the hand would send it back
++	{
++		const frag::Vec vOut = frag::leaves(shot.pitch, shot.yaw, { pev->velocity.x, pev->velocity.y, pev->velocity.z });
++		TraceResult t;
++
++		UTIL_TraceLine(vGun, vGun + Vector(vOut.x, vOut.y, vOut.z).Normalize() * 250.0f, dont_ignore_monsters, m_pEdict, &t);
++
++		if (t.flFraction < 1.0f && !FNullEnt(t.pHit) && ((t.pHit->v.flags & FL_CLIENT) || EntityIsSoldier(t.pHit)))
++		{
++			m_Frag.nextLook = fNow + 0.6f;
++			return;
++		}
++	}
++
++	// the look it throws with, for this one command
++	const float fError = FRAG_AIM_ERROR * (1.0f - std::min(std::max(m_Profile.m_fAimSkill, 0.0f), 1.0f)) * haze::blur(HazeSight(), look.dist);
++	const Vector vLook = pev->v_angle;
++
++	pev->v_angle.x = shot.pitch + RANDOM_FLOAT(-fError, fError) * 0.5f;
++	pev->v_angle.y = shot.yaw + RANDOM_FLOAT(-fError, fError);
++	pev->v_angle.z = 0.0f;
++	UTIL_FixAngles(&pev->v_angle);
++	FakeClientCommand(m_pEdict, "ms_ability grenade");
++	pev->v_angle = vLook;
++
++	m_Frag.lastThrow = fNow;
++	m_Frag.watchTo = fNow + 1.0f;
++	m_Frag.grenade = 0;
++	m_Frag.aimedAt[0] = vPlace.x;
++	m_Frag.aimedAt[1] = vPlace.y;
++	m_Frag.aimedAt[2] = vPlace.z;
++
++	FragThrow& t = g_FragThrows[iSide][g_iFragNext[iSide]];
++
++	g_iFragNext[iSide] = (g_iFragNext[iSide] + 1) % FRAG_SIDE_THROWS;
++	t.fTime = fNow;
++	t.vPlace = vPlace;
++
++	if (why == frag::YES_GROUP)
++		g_Frag.nGroup++;
++	else
++		g_Frag.nCover++;
++
++	MechLog("throws a frag: %s, %d there, %.0f units, look %.0f up, runs %.0f, at rest after %.1f s, %.0f off, %s", frag::name(why), look.group, look.dist,
++		-shot.pitch, pev->velocity.Length2D(), shot.rest, shot.off, bScreened ? "screened" : "in the open");
++
++	if (!bScreened)
++		RunForCover(vPlace, true);
++}
++
+ // BOT OBJECTIVES (CHANGE 11)
+ //
+ // On a map that ts_assault, ts_uplink or ts_ctf runs, while tsm_bot_objectives is 1 and the round is live, a bot plays the
+@@ -12920,6 +13488,9 @@ edict_t* CBot::FindEnemy()
+ 		const bool bStrat = gBotGlobals.IsMod(MOD_TS) && StratOn();
+ 		edict_t* pBuilding = nullptr;
+ 		float fBuilding = 0.0f;
++		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
++		edict_t* pVehicle = nullptr;
++		float fVehicle = 0.0f;
+ 
+ 		while ((pEntity = m_pVisibles->nextVisible()) != nullptr)//!tempStack.IsEmpty() )
+ 		{
+@@ -12936,6 +13507,12 @@ edict_t* CBot::FindEnemy()
+ 						pBuilding = pEntity;
+ 						fBuilding = fDistance;
+ 					}
++
++					if (bRocket && StratIsVehicle(pEntity) && (pVehicle == nullptr || fDistance < fVehicle))
++					{
++						pVehicle = pEntity;
++						fVehicle = fDistance;
++					}
+ 				}
+ 
+ 				continue;
+@@ -13056,6 +13633,12 @@ edict_t* CBot::FindEnemy()
+ 
+ 		// Strategy (CHANGE 29): a building of the other side when nothing else is in sight; at an ATTACK post, the building it was
+ 		// sent for, in clear sight
++		if (pVehicle != nullptr && (m_pEnemy == nullptr || !mech::menFirst(DistanceFromEdict(m_pEnemy), true)))
++		{
++			m_pEnemy = pVehicle;
++			m_pEnemyRep = nullptr;
++		}
++
+ 		if (m_pEnemy == nullptr && pBuilding != nullptr)
+ 			m_pEnemy = pBuilding;
+ 
+@@ -13265,7 +13848,8 @@ bool CBot::VehThink()
+ 	// CHANGE 32: the artillery's gunner fires on the side's marks, by the piece's state (it aims at nothing it sees)
+ 	if (iRole == objplan::SR_ARTY)
+ 	{
+-		if (objplan::vehArtyFires(static_cast<int>(pVeh->v.vuser2.y + 0.5f), static_cast<int>(pVeh->v.vuser2.z + 0.5f)))
++		if (objplan::vehArtyFires(static_cast<int>(pVeh->v.vuser2.y + 0.5f), static_cast<int>(pVeh->v.vuser2.z + 0.5f), pVeh->v.impulse,
++			CVAR_GET_FLOAT("st_designator") > 0.0f && CVAR_GET_FLOAT("st_designator_bots") > 0.0f))
+ 			pev->button |= IN_ATTACK;
+ 		return true;
+ 	}
+diff --git a/dlls/bot.h b/dlls/bot.h
+index e830970..d549a20 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -59,6 +59,7 @@
+ #include "bot_menu.h"
+ #include "bot_weapons.h"
+ #include "bot_mech.h"
++#include "bot_frag.h"
+ #include "bot_client.h"
+ #include "megahal.h"
+ #include "bot_ga.h"
+@@ -3238,6 +3239,10 @@ public:
+ 	// Mech weapons (rcbot-patch CHANGE 13, bot.cpp, MECH WEAPONS): a bot that carries the M60 and the Mech rocket launcher
+ 	// alternates between them in a fight, and fires the launcher itself: one press, at the target's feet, led.
+ 	bool MechPlay() const;
++	// Infantry with the launcher on Strategy's maps (rcbot-patch CHANGE 38, bot.cpp, INFANTRY ROCKETS)
++	bool RocketMan() const;
++	bool RocketReady() const;
++	bool LauncherPlay() const { return RocketMan() || MechPlay(); }
+ 	void MechThink();
+ 	bool MechFire();
+ 	bool MechFit(const edict_t* pEnemy) const;
+@@ -3254,6 +3259,16 @@ public:
+ 	// what it knows of its two weapons, and its own clocks for them (reset at each spawn, SpawnInit)
+ 	mech::State m_Mech;
+ 
++	// The frag grenade on Strategy's maps (rcbot-patch CHANGE 39, bot.cpp, FRAGS; bot_frag.h has the rule and the arc)
++	bool FragMan() const;
++	void FragThink();
++	void FragWatch();
++	void FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const;
++	bool FragFriendsNear(const Vector& vPlace) const;
++	int FragGroupAt(const Vector& vPlace);
++
++	frag::State m_Frag;
++
+ 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
+ 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the
+ 	// flags, escorts its side's carrier and hunts the other side's.
+diff --git a/dlls/bot_frag.h b/dlls/bot_frag.h
+new file mode 100644
+index 0000000..5aaca76
+--- /dev/null
++++ b/dlls/bot_frag.h
+@@ -0,0 +1,311 @@
++// THE FRAG GRENADE (rcbot-patch CHANGE 39): when a bot on a Strategy map throws the M61 of its kit, and how high it aims. No engine in here:
++// test\test_bot_frag.cpp. The throw is the game's own quick throw (reTS h9_quickthrow.cpp, "ms_ability grenade", a player's key J), so the arc is
++// the one of ts_gun.cpp's TSGrenadeThrowAim: the look's pitch is raised by 10 degrees and stretched, the force grows as the look goes up, to 750,
++// and the thrower's own speed comes on top. The grenade falls at three quarters of sv_gravity, hops on from where it lands and goes off 3 seconds
++// after it left the hand, so the bot works out the whole way (flight) and takes the throw that goes off nearest to the place (best).
++//
++// Its blast is wide: 110 damage out to 300 units and less from there to nothing at 1024, wherever a line from it reaches, the thrower too. So the
++// bot throws only where a wall stands between it and the place, or from BARE_LEAST on, and then runs from the place while the fuse burns.
++#pragma once
++
++#include <algorithm>
++#include <cmath>
++
++namespace frag
++{
++	constexpr int WPN = 24;               // TS's M61
++	constexpr float FORCE_MOST = 750.0f;
++	constexpr float FALL = 0.75f;         // the grenade's share of sv_gravity
++	constexpr float FUSE = 3.0f;
++	constexpr float NEAR_MOST = 300.0f;   // from the bot across the floor
++	constexpr float FAR_MOST = 900.0f;
++	constexpr float BARE_LEAST = 550.0f;  // the least with nothing between the bot and the blast
++	constexpr float FRIENDS = 350.0f;     // nobody of its side nearer to the place than this
++	constexpr float FRIENDS_FF = 800.0f;  // nor than this where the game lets the blast hurt them
++	constexpr float GROUP_IN = 250.0f;    // who stands this near to the target counts as a group with him
++	constexpr float MISS_MOST = 120.0f;   // a throw that goes off further from the place than this is not thrown
++	constexpr float MOVES_MOST = 150.0f;  // units a second: who runs is elsewhere when it goes off, 3 seconds later
++	constexpr float LONG_AGO = -1.0e9f;
++
++	constexpr float RAD = 3.14159265f / 180.0f;
++
++	// The elevation (degrees, up positive) a grenade leaves at when the look's pitch is this (a player's v_angle: up is negative).
++	inline float elevation(const float fPitch)
++	{
++		return -(fPitch * (fPitch < 0.0f ? 10.0f / 9.0f : 8.0f / 9.0f) - 10.0f);
++	}
++
++	inline float force(const float fPitch)
++	{
++		return std::min((90.0f + elevation(fPitch)) * 7.0f, FORCE_MOST);
++	}
++
++	struct Vec
++	{
++		float x = 0.0f, y = 0.0f, z = 0.0f;
++
++		Vec operator+(const Vec& o) const { return { x + o.x, y + o.y, z + o.z }; }
++		Vec operator-(const Vec& o) const { return { x - o.x, y - o.y, z - o.z }; }
++		Vec operator*(const float f) const { return { x * f, y * f, z * f }; }
++		float dot(const Vec& o) const { return x * o.x + y * o.y + z * o.z; }
++		float length() const { return std::sqrt(dot(*this)); }
++	};
++
++	// What a line through the world meets: how much of it is free, where it ends, and which way the thing it meets faces.
++	struct Hit
++	{
++		float free = 1.0f;
++		bool solid = false;   // it begins inside something
++		Vec end;
++		Vec normal;
++	};
++
++	// The speed it leaves the hand with: the look's throw, and the thrower's own speed on top (h9_quickthrow.cpp, Launch).
++	inline Vec leaves(const float fPitch, const float fYaw, const Vec& vRun)
++	{
++		const float e = elevation(fPitch) * RAD, y = fYaw * RAD, v = force(fPitch);
++
++		return Vec{ std::cos(e) * std::cos(y) * v, std::cos(e) * std::sin(y) * v, std::sin(e) * v } + vRun;
++	}
++
++	// Which way to look so that it flies along fYaw although the thrower runs. False: he runs across faster than the throw can make up for.
++	inline bool lead(const float fPitch, const float fYaw, const Vec& vRun, float& fLook)
++	{
++		const float y = fYaw * RAD, fAcross = vRun.y * std::cos(y) - vRun.x * std::sin(y);
++		const float fFlat = force(fPitch) * std::cos(elevation(fPitch) * RAD);
++
++		if (std::fabs(fAcross) > fFlat * 0.9f)
++			return false;
++
++		fLook = fYaw - std::asin(fAcross / fFlat) / RAD;
++		return true;
++	}
++
++	// The whole way to where it goes off, as the engine moves it (sv_phys.c, SV_Physics_Toss) and TS brakes it (ts_grenades.cpp, BounceTouch):
++	// a floor or wall takes 1.2 times the speed against it and none of the speed along it, so it hops on; once it lies, each frame takes a
++	// fifth. trace(from, to) says what a line meets; fFrame is one frame of the server. fRest: when it came to rest, FUSE if never.
++	template<typename Trace>
++	Vec flight(const Vec& vFrom, const Vec& vSpeed, const float fGravity, const float fFrame, float& fRest, Trace trace)
++	{
++		constexpr float STEP = 0.06f;
++		const float g = fGravity * FALL;
++		Vec at = vFrom, v = vSpeed;
++		bool bLies = false;
++		int nHits = 0;
++
++		fRest = FUSE;
++
++		for (float t = 0.0f; t < FUSE;)
++		{
++			const float dt = std::min(bLies ? fFrame : STEP, FUSE - t);
++			Vec move = v * dt;
++
++			if (!bLies)
++				move.z -= 0.5f * g * dt * dt;
++			else
++				move.z -= 2.0f;   // is the floor still there?
++
++			const Hit hit = trace(at, at + move);
++
++			if (hit.solid)
++			{
++				fRest = t;
++				return at;
++			}
++
++			at = hit.end;
++
++			if (hit.free >= 1.0f)
++			{
++				if (!bLies)
++					v.z -= g * dt;
++
++				bLies = false;
++				t += dt;
++				continue;
++			}
++
++			at = at + hit.normal * 0.1f;
++
++			if (bLies)
++			{
++				t += dt;
++
++				if (hit.normal.z > 0.7f)
++				{
++					// along the floor for the rest of the frame
++					v = v * 0.8f;
++					v.z = 0.0f;
++
++					const Hit on = trace(at, at + v * dt);
++
++					at = on.end;
++
++					if (on.free < 1.0f)
++					{
++						at = at + on.normal * 0.1f;
++						v = v - on.normal * (v.dot(on.normal) * 1.2f);
++					}
++				}
++				else
++					v = v - hit.normal * (v.dot(hit.normal) * 1.2f);
++
++				if (v.length() < 32.0f)
++				{
++					fRest = t;
++					return at;
++				}
++
++				continue;
++			}
++
++			t += dt * std::max(hit.free, 0.05f);
++			v.z -= g * dt * hit.free;
++			v = v - hit.normal * (v.dot(hit.normal) * 1.2f);
++
++			if (hit.normal.z > 0.7f && v.z < fGravity * fFrame)
++			{
++				v.z = 0.0f;
++				bLies = true;
++			}
++
++			if (++nHits > 40)
++				break;
++		}
++
++		return at;
++	}
++
++	struct Throw
++	{
++		float pitch = 0.0f, yaw = 0.0f;
++		float rest = 0.0f;   // when it comes to rest
++		float off = 1.0e9f;  // how far from the place it goes off
++		Vec burst;
++	};
++
++	// The throw that goes off nearest to the place: every fourth degree of the look first, then degree by degree about the best. good(burst) says
++	// whether it may go off there. False: none within MISS_MOST of it.
++	template<typename Trace, typename Good>
++	bool best(const Vec& vFrom, const Vec& vPlace, const Vec& vRun, const float fGravity, const float fFrame, Throw& out, Trace trace, Good good)
++	{
++		constexpr float LOW = 50.0f, TOP = -62.0f;   // up to 79 degrees of elevation
++		const float fYaw = std::atan2(vPlace.y - vFrom.y, vPlace.x - vFrom.x) / RAD;
++
++		const auto look = [&](const float fPitch)
++		{
++			Throw t;
++
++			t.pitch = fPitch;
++
++			if (!lead(fPitch, fYaw, vRun, t.yaw))
++				return;
++
++			t.burst = flight(vFrom, leaves(fPitch, t.yaw, vRun), fGravity, fFrame, t.rest, trace);
++			t.off = (t.burst - vPlace).length();
++
++			if (t.off < out.off && t.off <= MISS_MOST && good(t.burst))
++				out = t;
++		};
++
++		out = Throw();
++
++		for (float p = LOW; p >= TOP; p -= 4.0f)
++			look(p);
++
++		if (out.off > MISS_MOST)
++			return false;
++
++		const float fAbout = out.pitch;
++
++		for (float p = fAbout - 3.0f; p <= fAbout + 3.0f; p += 1.0f)
++		{
++			if (p != fAbout && p <= LOW && p >= TOP)
++				look(p);
++		}
++
++		return true;
++	}
++
++	// The blast's damage at a distance (ts_grenades.cpp: 110, full to 300, nothing past 1024).
++	inline float damage(const float fDist)
++	{
++		return fDist <= 300.0f ? 110.0f : std::max(0.0f, 110.0f - (fDist - 300.0f) * 110.0f / 724.0f);
++	}
++
++	struct Look
++	{
++		bool own = false;            // it carries one
++		float dist = 0.0f;           // to the place across the floor
++		bool seen = false;           // the enemy is in sight now
++		float seenFor = 0.0f;        // for how long
++		float lostFor = 0.0f;        // or since when he is not
++		int group = 1;               // enemies within GROUP_IN of him that the bot sees, he included
++		float speed = 0.0f;          // how fast he moves, while he is in sight
++		bool friends = false;        // somebody of its side is too near to the place
++		bool screened = false;       // a wall between the place and the bot
++		float sinceMine = 1.0e9f;    // seconds since the bot's last throw
++		float sinceSide = 1.0e9f;    // since anybody of its side threw at about this place
++	};
++
++	enum Why { NO_NONE = 0, NO_DIST, NO_FRIENDS, NO_BARE, NO_AGAIN, NO_ALONE, NO_LOST, NO_MOVES, YES_GROUP, YES_COVER };
++
++	inline bool yes(const Why why)
++	{
++		return why >= YES_GROUP;
++	}
++
++	// Men in a group, or one who has just gone behind something: a single man in the open is the gun's work.
++	inline Why decide(const Look& l)
++	{
++		if (!l.own)
++			return NO_NONE;
++
++		if (l.dist < NEAR_MOST || l.dist > FAR_MOST)
++			return NO_DIST;
++
++		if (l.friends)
++			return NO_FRIENDS;
++
++		if (!l.screened && l.dist < BARE_LEAST)
++			return NO_BARE;
++
++		if (l.sinceMine < 6.0f || l.sinceSide < 4.0f)
++			return NO_AGAIN;
++
++		if (l.seen)
++			return l.group < 2 || l.seenFor < 0.5f ? NO_ALONE : l.speed > MOVES_MOST ? NO_MOVES : YES_GROUP;
++
++		return l.lostFor >= 0.7f && l.lostFor <= 4.0f ? YES_COVER : NO_LOST;
++	}
++
++	inline const char* name(const Why why)
++	{
++		constexpr const char* NAMES[] = { "none", "distance", "friends near", "no cover", "again", "one man", "not seen long enough", "on the run", "a group", "behind cover" };
++
++		return NAMES[why];
++	}
++
++	// What a bot remembers of whom it fought, for the throw (reset at each spawn).
++	struct State
++	{
++		float nextLook = 0.0f;
++		float lastThrow = LONG_AGO;
++		float seenSince = LONG_AGO;   // the target in sight since, LONG_AGO not in sight
++		float seenAt = LONG_AGO;      // and last seen
++		float at[3] = { 0, 0, 0 };    // where: his middle
++		float speed = 0.0f;           // how fast he went over the last looks
++		int target = 0;               // his edict index
++		int serial = 0;
++		float watchTo = 0.0f;         // the grenade in flight is followed for the log until then
++		int grenade = 0;
++		float aimedAt[3] = { 0, 0, 0 };
++		float last[3] = { 0, 0, 0 };  // where it was at the last look
++
++		void fixClocks(const float now)
++		{
++			if (nextLook > now + 1.0f || lastThrow > now || seenAt > now || seenSince > now || watchTo > now + FUSE + 2.0f)
++				*this = State();
++		}
++	};
++}
+diff --git a/dlls/bot_mech.h b/dlls/bot_mech.h
+index 0fc79f4..30e3775 100644
+--- a/dlls/bot_mech.h
++++ b/dlls/bot_mech.h
+@@ -31,6 +31,8 @@ namespace mech
+ 		bool ownRl = false;           // and the launcher
+ 		int clipRl = -1;              // rounds in the launcher, -1 when not known (counted as loaded)
+ 		int reserveRl = -1;           // spare rounds of its caliber at the last WeaponInfo, -1 when not known
++		unsigned int owned[2] = { 0, 0 };   // every type in the arsenal, a bit each (CHANGE 38)
++		int otherGun = 0;             // the gun last in hand that was not the launcher (CHANGE 38)
+ 		int wielded = -1;             // type in hand at the last WeaponInfo, -1 since the last ResetHUD
+ 		float wieldedAt = LONG_AGO;   // when the type in hand last changed
+ 
+@@ -75,24 +77,66 @@ namespace mech
+ 			}
+ 		}
+ 
++		bool owns(const int type) const
++		{
++			return type > 0 && type < 64 && (owned[type >> 5] & (1u << (type & 31))) != 0;
++		}
++
++		// A gun a man on foot goes back to from his launcher: no blade, no grenade, no thrown knife, no tool, not the launcher itself.
++		static bool isGun(const int type)
++		{
++			return type > 0 && type <= 44 && type != 24 && type != 25 && type != 29 && type != 34 && type != 35 && type != 38 && type != WPN_LAUNCHER;
++		}
++
++		// The gun beside the launcher (CHANGE 38): the one it had in hand last, else the best of what it owns, 0 for none. The first in the
++		// list are what a Strategy kit gives beside a launcher: the MG42, the M60, then rifles, then sidearms.
++		int gunBeside() const
++		{
++			if (isGun(otherGun) && owns(otherGun))
++				return otherGun;
++
++			constexpr int BEST[] = { 42, 32, 5, 13, 27, 15, 40, 23, 39, 19, 6, 7, 4, 20, 26, 11, 3, 22, 12, 1 };
++
++			for (const int type : BEST)
++			{
++				if (owns(type))
++					return type;
++			}
++
++			for (int type = 1; type < 45; type++)
++			{
++				if (isGun(type) && owns(type))
++					return type;
++			}
++
++			return 0;
++		}
++
+ 		bool isMech() const
+ 		{
+ 			return own60 && ownRl;
+ 		}
+ 
+ 		// WStatus: the arsenal gained or lost a weapon type.
+-		void onWStatus(const int type, const int owned, const int clip)
++		void onWStatus(const int type, const int has, const int clip)
+ 		{
++			if (type > 0 && type < 64)
++			{
++				const unsigned int bit = 1u << (type & 31);
++
++				owned[type >> 5] = has != 0 ? (owned[type >> 5] | bit) : (owned[type >> 5] & ~bit);
++			}
++
+ 			if (type == WPN_M60)
+ 			{
+-				own60 = owned != 0;
++				own60 = has != 0;
+ 
+ 				if (!own60 && wielded == WPN_M60)
+ 					wielded = -1;
+ 			}
+ 			else if (type == WPN_LAUNCHER)
+ 			{
+-				ownRl = owned != 0;
++				ownRl = has != 0;
+ 
+ 				if (ownRl)
+ 				{
+@@ -115,6 +159,9 @@ namespace mech
+ 			if (type != wielded)
+ 				wieldedAt = now;
+ 
++			if (isGun(type))
++				otherGun = type;
++
+ 			wielded = type;
+ 
+ 			if (pending != 0 && type == pending)
+@@ -173,6 +220,8 @@ namespace mech
+ 	};
+ 
+ 	// The numbers the rule works with. Defaults are the shipped ones; bot.cpp overrides what a cvar sets.
++	constexpr float AUTO_RELOAD_IDLE_MOST = 3.0f;   // AUTO_RELOAD_IDLE below: the longest the game waits before a dry launcher's reload
++
+ 	struct Tuning
+ 	{
+ 		float dwell = 3.0f;           // tsm_bot_mech_dwell: the least seconds between two switches the bot chose itself
+@@ -510,6 +559,38 @@ namespace mech
+ 		return d;
+ 	}
+ 
++	// INFANTRY WITH THE LAUNCHER (CHANGE 38), on Strategy's maps: a bot's launcher is for enemy vehicles and buildings. The rule is the
++	// Mech's, with the gun beside the launcher in the M60's place: these are its numbers. A rifle does next to nothing to armour, so an
++	// emptied launcher stays in hand for its reload while the target is one for it and no man is a nearer threat (menFirst).
++	inline Tuning infantry(const Tuning& mech, const float reload, const float salvo)
++	{
++		Tuning t = mech;
++
++		t.dwell = 1.5f;
++		t.minFire = 320.0f;
++		t.farFactor = 1.05f;
++		t.maxFire = 2400.0f;
++		t.suppressRange = 0.0f;
++		t.groupFactor = 1.0f;
++		t.floorFire = 320.0f;
++		t.settle = 0.3f;
++		t.reloadAssume = salvo + AUTO_RELOAD_IDLE_MOST + std::min(std::max(reload, 0.5f), 30.0f) + 1.5f;
++		t.reloadWait = t.reloadAssume + 1.0f;
++		return t;
++	}
++
++	// Whether a man in sight comes before a vehicle in sight: he is this near, or the launcher cannot answer the vehicle now.
++	inline bool menFirst(const float man, const bool ready)
++	{
++		return !ready || man < 350.0f;
++	}
++
++	// Whether a rocket can hit what moves at this speed: it has to be where it was aimed when the rocket gets there.
++	inline bool hittable(const float dist, const float targetSpeed, const float rocketSpeed)
++	{
++		return targetSpeed * (dist / std::max(rocketSpeed, 100.0f)) <= 700.0f;
++	}
++
+ 	// The distance within which a shot lands close enough to the aim point to count: a share of the blast radius.
+ 	inline float aimTolerance(const float radius)
+ 	{
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index eb90985..3bdd59b 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -89,9 +89,12 @@ namespace objplan
+ 	// CHANGE 32: whether the artillery's gunner fires now: reTS publishes its state in pev vuser2 (y bits: 4 deploying, 8 deployed,
+ 	// 16 packing up; z the side's marks it may fire at). Deployed, settled and with a mark: it holds attack, and the piece fires on its
+ 	// mark whenever the gun is laid and loaded (st_arty_rate), as a human gunner's attack does.
+-	inline bool vehArtyFires(const int stateBits, const int marks)
++	// CHANGE 40: and only while one of them is chosen (pev impulse bits 16..19: the gunner's target, its slot + 1; 0 his own aim, which is wherever
++	// the bot happens to look). st_designator.amxx chooses it for the bot, with nobody of its side near the mark. bChosen: that plugin does so
++	// (st_designator and st_designator_bots 1); without it any mark will do, as before.
++	inline bool vehArtyFires(const int stateBits, const int marks, const int packed, const bool bChosen)
+ 	{
+-		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
++		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0 && (!bChosen || ((packed >> 16) & 15) != 0);
+ 	}
+ 
+ 	// CHANGE 33: a vehicle (reTS h9_veh_*: pev team its side, iuser3 set on a wreck) is an enemy of a bot of side mySide only when it
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+index d790154..10a07b4 100644
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -102,6 +102,12 @@ cvar_t bot_ver_cvar = { BOT_VER_CVAR,BOT_VER,FCVAR_SERVER };
+ // 1: a TS bot is made no guns of its own choice at a spawn and buys none, it carries what the mode gives it; st_bots.amxx sets it on a
+ // Strategy map (CHANGE 37)
+ cvar_t bot_kitonly_cvar = { "rcbot_kit_only", "0", 0 };
++// 1: a bot on foot takes the rocket launcher to the other side's vehicles and buildings on a Strategy map (CHANGE 38)
++cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "0", 0 };   // 0 until a run has shown bots use the launcher well
++// 1: a bot throws the frag grenades of its kit on a Strategy map, at men in a group or behind cover (CHANGE 39)
++cvar_t bot_frags_cvar = { "rcbot_st_frags", "0", 0 };       // 0 until a run has shown the new aim good
++// 1: waypoints that a building or a parked vehicle stands on are left out on a Strategy map (CHANGE 42)
++cvar_t bot_wptfree_cvar = { "rcbot_st_wptfree", "0", 0 };   // 0 until a run has shown it
+ 
+ std::FILE* fpMapConfig = nullptr;
+ 
+diff --git a/dlls/rcbot_meta_api.cpp b/dlls/rcbot_meta_api.cpp
+index 675d5b4..b03ad2f 100644
+--- a/dlls/rcbot_meta_api.cpp
++++ b/dlls/rcbot_meta_api.cpp
+@@ -64,6 +64,9 @@ meta_globals_t* gpMetaGlobals;      // metamod globals
+ // From SDK dlls/h_export.cpp:
+ extern cvar_t bot_ver_cvar;
+ extern cvar_t bot_kitonly_cvar;
++extern cvar_t bot_rockets_cvar;
++extern cvar_t bot_frags_cvar;
++extern cvar_t bot_wptfree_cvar;
+ //! Holds engine functionality callbacks
+ enginefuncs_t g_engfuncs;
+ globalvars_t* gpGlobals;
+@@ -383,6 +386,9 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS* pFunctionTable, m
+ 
+ 	CVAR_REGISTER(&bot_ver_cvar);
+ 	CVAR_REGISTER(&bot_kitonly_cvar);
++	CVAR_REGISTER(&bot_rockets_cvar);
++	CVAR_REGISTER(&bot_frags_cvar);
++	CVAR_REGISTER(&bot_wptfree_cvar);
+ 	// ask the engine to register the CVARs this plugin uses
+ 	/*CVAR_REGISTER (&cheesys_cvar_1);
+ 	CVAR_REGISTER (&cheesys_cvar_2);

@@ -48,7 +48,7 @@ void MSSlots_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", msslots::PROTOCOL);
-	CVAR_CREATE("_msslots", want, FCVAR_USERINFO); // the protocol of msscript's weapon slots this game reads (MSSlots); 0: the server sends none
+	CVAR_CREATE("_msslots", want, 0); // the protocol of msscript's weapon slots this game reads (MSSlots); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSSlots", __MsgFunc_MSSlots);
 	s_state.Clear();
 	H9Sheen_Init();

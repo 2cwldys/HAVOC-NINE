@@ -66,6 +66,7 @@ skeleton's shape, never from the bones' names (they differ: "Bip01 Head" and "Bi
 #include "h9_body.h"
 #include "h9_body_retarget.h"
 #include "h9_rallycar.h"
+#include "h9_vehcrew.h"
 
 #include <string.h>
 #include <math.h>
@@ -168,6 +169,8 @@ static bool Decide(cl_entity_t* local)
 		return false;
 	if (local->curstate.iuser1 != 0 || (local->curstate.effects & EF_NODRAW) != 0)
 		return false;
+	if (H9VehCrew_AtTower(local->index) != 0)
+		return false; // at an MG Tower's gun his own body is the man drawn there
 	if (TS_PlayerSpectating(local->index))
 		return false;
 	if (H9RallyCam_LocalIsCar())

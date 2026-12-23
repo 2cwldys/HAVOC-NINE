@@ -16,6 +16,9 @@
 #   ./setup.sh --with-pose        also installs the pose model without asking (--no-pose: leaves it out); it finds the
 #                                 person's joints in the pictures for the part outlines (optional, about 28 MB)
 #
+#   ./setup.sh --with-agent       also fetches the optional AI helper (about 6.2 GB into model/agent): a small vision model that
+#                                 chooses the repair loop's next step with --agent. Never asked for and never fetched without this
+#                                 word; h9modelgen.py --remove-agent takes it away again
 #   ./setup.sh --with-blender     also fetches, without asking, what --shape blender needs (--no-blender: leaves it out):
 #                                 a portable Blender 5.3.1 into model/blender (about 410 MB to download; Linux, on a Mac
 #                                 install Blender yourself) and MakeHuman's base body into model/base (about 9 MB)
@@ -33,12 +36,14 @@ fi
 TSR=""
 POSE=""
 BLEND=""
+AGENT=""
 for A in "$@"; do
 	case "$A" in
 		--with-triposr) TSR=yes ;;
 		--no-triposr) TSR=no ;;
 		--with-pose) POSE=yes ;;
 		--no-pose) POSE=no ;;
+		--with-agent) AGENT=yes ;;
 		--with-blender) BLEND=yes ;;
 		--no-blender) BLEND=no ;;
 	esac
@@ -147,6 +152,11 @@ if [ "$BLEND" = yes ]; then
 	else
 		echo "  (no portable Blender for this system: install Blender 4.2 or newer and give --blender or BLENDER_PATH)"
 	fi
+fi
+
+if [ "$AGENT" = yes ]; then
+	echo "--- the AI helper into model/agent (says the size and asks; resumes if stopped)"
+	"$VPY" h9modelgen.py --fetch-agent || echo "  The helper was not fetched; everything else works without it."
 fi
 
 echo

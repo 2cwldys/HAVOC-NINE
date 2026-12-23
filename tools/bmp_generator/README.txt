@@ -45,7 +45,8 @@ THE SHEET (the main job)
                weapon) joins it; specks too small to be anything, and figures far smaller than the others (a stray prop), go.
 3  EDGES       Each figure is cut again in passes by what the backdrop round it measures (its colour and its noise): closed gaps,
                rims, the floor's shadow, a JPEG's noise and specks go, figure pixels cut by mistake come back, until a pass finds
-               nothing more (12 at most). The log says per figure what each pass removed and whether any backdrop is left. The
+               nothing more (12 at most). On a coloured backdrop its hue goes last, lighter or darker: a glow, a shadow, a haze behind
+               the figure (cloth of a greyer or another hue stays). The log says per figure what each pass removed and whether any backdrop is left. The
                outline is soft, and the backdrop's colour is taken back out of the edge pixels, so no halo of it stays.
 4  SIDES       Each figure's side is guessed: a figure much narrower than the widest is a profile (left when the head sits
                to the picture's left of the shoulders); the heads with the most detail (a face) look at the viewer, the others

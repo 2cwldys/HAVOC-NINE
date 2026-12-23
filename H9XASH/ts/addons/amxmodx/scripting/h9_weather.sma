@@ -47,13 +47,21 @@
  * Scripts and other plugins ask with the server command h9_weather_map <name|auto> [lock].
  * What the host sets (h9_weather_set, h9_weather_force) goes before all of it.
  *
+ * STRATEGY'S STORMS (an h9_st_ map in a match): a sandstorm is a real one (FL_STORMY: the client's fog thick, the sand in full) and,
+ * whoever asks for it (ts_strategy's st_sandstorm_* timer, h9_weather_set), comes and goes over h9_weather_stormramp seconds (25).
+ *
+ * WHAT THE AI MAY SEE. Once a second this plugin also works out how far a player can make out a man right now, out under the open sky,
+ * from the map's haze (its ts_fog), the weather's fog as the games draw it at this moment and the view distance, and publishes it as
+ * the cvar h9_ai_sight (units, 0 no limit; h9_ai_fog 0 keeps it at 0). Bots, soldiers, towers and vehicles' gunners aim at nothing
+ * farther away (include/h9_ai_sight.inc). It does so on every map, with h9_weather 0 too: a map's own haze hides from the AI as well.
+ *
  * FOR TRYING IT OUT, the server's console alone (the host's own console in a game of his own, or rcon):
  *   h9_weather_set, h9_weather_info, and the cvars h9_weather_debug*: 1 logs every change; the others put one value in
  *   the place of the one worked out, and are empty when they do nothing.
  *
- * H9Weather (13 bytes), only to a game whose userinfo has _h9wx 1:
- *   kind, strength, clouds, fog, temperature + 64, wind, wind's direction, seconds to blend over, flags, seed,
- *   snow lying, water lying, the fog's colour.
+ * H9Weather (14 bytes), only to a game whose userinfo has _h9wx 1:
+ *   kind, strength, clouds, fog, temperature + 64, wind, wind's direction, seconds to blend over, flags (the first eight), seed,
+ *   snow lying, water lying, the fog's colour, the flags past the eighth (FL_STORMY). A game that reads 13 reads the rest as before.
  * Acid rain goes as rain with the flag FL_ACID and the fog's colour WX_TINT_ACID: a game that does not know it shows rain.
  */
 #include <amxmodx>
@@ -76,8 +84,10 @@ stock Float:Wx_Cos(Float:v)
 	return floatcos(v, radian);
 }
 #include <h9_weather_calc>
+#include <h9_ai_sight>
 // Apollo RP's one test of an airless map (configs/arp/space_maps.ini), so weather and the choking agree on which maps those are
 #include <ApolloRP_H9Vacuum>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define PLUGIN  "H9 Weather"
 #define VERSION "1.0"
@@ -93,6 +103,8 @@ stock Float:Wx_Cos(Float:v)
 #define FL_BREATH   32
 #define FL_ACID     64
 #define FL_MAPNEAR  128 // with FL_MAPFALLS: the game yields to the map's rain only near the map's own emitters
+#define FL_STORMY   256  // a Strategy map (h9_st_): with FL_MATCH, a sandstorm is a real one (thick fog, the sand in full; reTS h9_weather_calc.h F_STORMY);
+                         // the flags past the eighth go in the message's 14th byte (flags >> 8)
 
 #define TICK          5.0
 #define BLEND_SELF    80      // seconds a change takes that comes by itself
@@ -106,6 +118,11 @@ stock Float:Wx_Cos(Float:v)
 #define TASK_SEND     88200   // + slot
 #define TASK_TRIGGERS 88101
 #define TASK_ACID     88102
+#define TASK_SIGHT    88103
+#define SIGHT_FADED   0.65    // out of sight: so much of a man is the haze's colour (Rustwater in a storm: 1,790 units; at 1,600 he is faint, at 2,000 a ghost)
+#define SIGHT_PLACES  256     // places looked at to tell an indoor map from an open one ...
+#define SIGHT_LOOKS   30      // ... so many tries a second
+#define SIGHT_TRIES   600     // ... and so many in all
 #define ACID_HISS     "h9/weather/acid_hiss.wav"
 #define ACID_DMG      (DMG_ACID | (1 << 27)) // 1 << 27: DMG_IGNOREARMOR (reTS cdll_dll.h), else kevlar cuts 1 to nothing
 #define ACID_HOURS    240     // minutes at h9_weather_rate 1: a stretch of rain is acid or not as a whole
@@ -136,6 +153,11 @@ new const g_zones[WXZ_COUNT][] = { "polar", "cold", "temperate", "oceanic", "con
 new g_cv_on, g_cv_rate, g_cv_fade, g_cv_region, g_cv_force, g_cv_fog, g_cv_matchfog, g_cv_breath, g_cv_country;
 new g_cv_debug, g_cv_dtemp, g_cv_dwind, g_cv_dsnow, g_cv_dwater, g_cv_dhours;
 new g_cv_acid, g_cv_acid_every, g_cv_acid_damage, g_cv_mapfalls;
+new g_cv_aifog, g_cv_aisight;  // h9_ai_fog, h9_ai_sight (what the AI may see)
+new Float:g_haze_near, Float:g_haze_far;               // the map's ts_fog; both 0: it has none
+new Float:g_place_at[SIGHT_PLACES][3], g_places, g_open_places, g_place_tries; // the walk that finds how much of the map is under the sky
+new Float:g_sight_set = -1.0;  // h9_ai_sight as last written
+new g_cv_stormramp;            // Strategy's storms: how many seconds one takes to come and to go
 new g_falls_map = -1;         // what the map says to h9_weather_mapfalls (mapfalls 0, ownfalls 1, nearfalls 2); -1: nothing
 new g_spr_acid; // the steam of an acid burn (sprites/steam1.spr), 0 when the game has none
 new Float:g_acid_next[MAXPL];  // when the acid rain burns him next; 0: he is not out in it
@@ -206,7 +228,7 @@ public filter_native(const name[], index, trap)
 public plugin_precache()
 {
 	// registered whatever the cvars say, so that every game learns the message at connect
-	g_msg = engfunc(EngFunc_RegUserMsg, "H9Weather", 13);
+	g_msg = engfunc(EngFunc_RegUserMsg, "H9Weather", 14);
 	precache_sound(ACID_HISS);
 	if (file_exists("sprites/steam1.spr", true))
 	{
@@ -231,6 +253,10 @@ public plugin_init()
 	g_cv_acid       = register_cvar("h9_weather_acid", "0");
 	g_cv_acid_every = register_cvar("h9_weather_acid_interval", "5");
 	g_cv_acid_damage = register_cvar("h9_weather_acid_damage", "1");
+	g_cv_stormramp  = register_cvar("h9_weather_stormramp", "25");
+
+	g_cv_aifog      = register_cvar("h9_ai_fog", "1");
+	g_cv_aisight    = register_cvar("h9_ai_sight", "0"); // read only: written every second (task_sight)
 
 	g_cv_debug    = register_cvar("h9_weather_debug", "0");
 	g_cv_dtemp    = register_cvar("h9_weather_debug_temp", "");
@@ -248,6 +274,8 @@ public plugin_init()
 	read_kept();
 	set_task(TICK, "task_tick", TASK_TICK, _, _, "b");
 	set_task(1.0, "task_acid", TASK_ACID, _, _, "b");
+	read_haze();
+	set_task(1.0, "task_sight", TASK_SIGHT, _, _, "b");
 }
 
 /// The map is read before its triggers go off; where the config turns the weather on later, at the first tick after it.
@@ -319,7 +347,7 @@ public client_infochanged(id)
 bool:knows(id)
 {
 	new v[4];
-	get_user_info(id, "_h9wx", v, charsmax(v));
+	h9_uinfo_get(id, "_h9wx", v, charsmax(v));
 	return str_to_num(v) >= 1;
 }
 
@@ -400,6 +428,7 @@ send_state(id, const w[WXO_SIZE], seconds)
 	if (w[WXO_THUNDER])                    { flags |= FL_THUNDER; }
 	if (get_pcvar_num(g_cv_breath) != 0 && w[WXO_KIND] != WX_SANDSTORM) { flags |= FL_BREATH; }
 	if (w[WXO_KIND] == WX_ACIDRAIN)        { flags |= FL_ACID; }
+	if (stormy())                          { flags |= FL_STORMY; }
 	new Float:fog = float(w[WXO_FOG]) * Wx_Clamp(get_pcvar_float(g_match ? g_cv_matchfog : g_cv_fog), 0.0, 2.0);
 
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
@@ -411,18 +440,19 @@ send_state(id, const w[WXO_SIZE], seconds)
 	write_byte(clamp(w[WXO_WIND], 0, 255));
 	write_byte(w[WXO_WINDDIR] & 255);
 	write_byte(clamp(seconds, 0, 255));
-	write_byte(flags);
+	write_byte(flags & 255);
 	write_byte(g_seed & 255);
 	write_byte(Wx_Byte(g_snow));
 	write_byte(Wx_Byte(g_wet));
 	write_byte(w[WXO_TINT]);
+	write_byte(flags >> 8);
 	message_end();
 }
 
 send_off(id)
 {
 	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg, Float:{0.0, 0.0, 0.0}, id);
-	for (new i = 0; i < 13; i++)
+	for (new i = 0; i < 14; i++)
 	{
 		write_byte(i == 8 ? FL_OFF : 0);
 	}
@@ -509,6 +539,12 @@ public task_tick()
 	if (blend == BLEND_MAP && (next[WXO_KIND] == WX_SANDSTORM || g_to[WXO_KIND] == WX_SANDSTORM))
 	{
 		blend = BLEND_SAND;
+	}
+	if (stormy() && (next[WXO_KIND] == WX_SANDSTORM) != (g_to[WXO_KIND] == WX_SANDSTORM))
+	{
+		// Strategy's sandstorm is an event of the match: it rolls in and out over h9_weather_stormramp seconds, whoever asked
+		blend = clamp(get_pcvar_num(g_cv_stormramp), 1, 255);
+		hand = true;
 	}
 	if (!g_on || moved)
 	{
@@ -821,6 +857,12 @@ public task_triggers()
 	}
 }
 
+/// A Strategy map in a match: its sandstorm is a real one (FL_STORMY), and comes and goes over h9_weather_stormramp seconds.
+bool:stormy()
+{
+	return g_match && equali(g_map, "h9_st_", 6);
+}
+
 /* ---- acid rain ----------------------------------------------------------- */
 
 /// Once a second: whoever stands out in acid rain is burnt now and then.
@@ -933,14 +975,21 @@ bool:acid_exposed(id)
 	{
 		return false;
 	}
-	new Float:from[3], Float:ofs[3], Float:to[3], Float:fraction;
+	new Float:from[3], Float:ofs[3];
 	pev(id, pev_origin, from);
 	pev(id, pev_view_ofs, ofs);
 	from[2] += ofs[2];
+	return sky_above(from, id);
+}
+
+/// Whether the line from a point straight up ends at the sky, with nothing of the map or of a brush on the way.
+bool:sky_above(const Float:from[3], skip)
+{
+	new Float:to[3], Float:fraction;
 	to[0] = from[0];
 	to[1] = from[1];
-	to[2] = from[2] + 8192.0;
-	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, id, 0);
+	to[2] = from[2] + 65536.0; // as the client reaches (Field::REACH): Rustwater's sky is over 10,000 up, and 8192 found no sky there, so acid never burned
+	engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, skip, 0);
 	get_tr2(0, TR_flFraction, fraction);
 	if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_pHit) > 0 || fraction >= 1.0)
 	{
@@ -951,6 +1000,204 @@ bool:acid_exposed(id)
 	new tex[32];
 	engfunc(EngFunc_TraceTexture, 0, from, to, tex, charsmax(tex));
 	return equali(tex, "sky", 3) != 0;
+}
+
+/* ---- what the AI may see (include/h9_ai_sight.inc) ----------------------- */
+
+public task_sight()
+{
+	walk_places();
+	new Float:sight = get_pcvar_num(g_cv_aifog) != 0 ? sight_now() : 0.0;
+	if (floatabs(sight - g_sight_set) >= 1.0 || floatabs(get_pcvar_float(g_cv_aisight) - g_sight_set) >= 1.0)
+	{
+		g_sight_set = float(floatround(sight));
+		set_pcvar_float(g_cv_aisight, g_sight_set);
+	}
+}
+
+/// How far a man can be made out right now, out under the sky; 0: as far as the map goes.
+Float:sight_now()
+{
+	new Float:start = g_haze_near, Float:end = g_haze_far, Float:wstart, Float:wend;
+	new bool:strategy = equali(g_map, "h9_st_", 6) != 0;
+	if (g_on)
+	{
+		// as the games have it: every value on a straight line from what it was to what it becomes
+		new Float:t = g_blend > 0 ? Wx_Clamp(float(get_systime() - g_changed_at) / float(g_blend), 0.0, 1.0) : 1.0;
+		new Float:fog = (float(g_from[WXO_FOG]) + float(g_to[WXO_FOG] - g_from[WXO_FOG]) * t) * Wx_Clamp(get_pcvar_float(g_match ? g_cv_matchfog : g_cv_fog), 0.0, 2.0);
+		new Float:sand_from = g_from[WXO_KIND] == WX_SANDSTORM ? float(g_from[WXO_STRENGTH]) : 0.0;
+		new Float:sand_to = g_to[WXO_KIND] == WX_SANDSTORM ? float(g_to[WXO_STRENGTH]) : 0.0;
+		new Float:amount = Wx_Clamp(fog / 255.0, 0.0, 1.0) * AiSight_Share(open_share());
+		if (AiSight_Weather(amount, g_match, Wx_Clamp((sand_from + (sand_to - sand_from) * t) / 255.0, 0.0, 1.0), stormy(), wstart, wend))
+		{
+			AiSight_Both(start, end, wstart, wend);
+		}
+	}
+	new Float:limit = get_cvar_float("sv_zmax") * H9VD_CLIP;
+	AiSight_ViewDist(limit, strategy, start, end);
+	new Float:sight = AiSight_Man(start, end, SIGHT_FADED);
+	// past the far clip nothing is drawn at all
+	return limit > 0.0 && (sight <= 0.0 || sight > limit) ? limit : sight;
+}
+
+/// The map's own haze: the near and far of its last ts_fog, out of the map's text (the entity takes itself away as the map begins).
+read_haze()
+{
+	new path[96], header[3];
+	formatex(path, charsmax(path), "maps/%s.bsp", g_map);
+	new f = fopen(path, "rb");
+	if (!f)
+	{
+		return;
+	}
+	fread_blocks(f, header, 3, BLOCK_INT); // the version, where the text begins, how long it is
+	fseek(f, header[1], SEEK_SET);
+	new left = header[2], bool:quoted = false, bool:value = false, n = 0, bool:fog = false, Float:near = 0.0, Float:far = 0.0;
+	static key[32];
+	while (left > 0)
+	{
+		new got = fread_blocks(f, g_buf, min(left, sizeof g_buf), BLOCK_CHAR);
+		if (got <= 0)
+		{
+			break;
+		}
+		left -= got;
+		for (new i = 0; i < got; i++)
+		{
+			new c = g_buf[i] & 255;
+			if (quoted && c != '"')
+			{
+				if (n < charsmax(g_tok))
+				{
+					g_tok[n++] = c;
+				}
+			}
+			else if (quoted)
+			{
+				quoted = false;
+				g_tok[n] = 0;
+				if (!value)
+				{
+					copy(key, charsmax(key), g_tok);
+				}
+				else if (equal(key, "classname"))
+				{
+					fog = equali(g_tok, "ts_fog") != 0;
+				}
+				else if (equal(key, "near"))
+				{
+					near = str_to_float(g_tok);
+				}
+				else if (equal(key, "far"))
+				{
+					far = str_to_float(g_tok);
+				}
+				value = !value;
+			}
+			else if (c == '"')
+			{
+				quoted = true;
+				n = 0;
+			}
+			else if (c == '}')
+			{
+				if (fog && far > near)
+				{
+					g_haze_near = near;
+					g_haze_far = far;
+				}
+				fog = false;
+				value = false;
+				near = 0.0;
+				far = 0.0;
+			}
+		}
+	}
+	fclose(f);
+}
+
+/// How much of the map lies under the open sky, 0 to 1. The games walk the whole map for it (cl_dll h9_weather.cpp StepWalk); here some
+/// hundred places reached from the spawn points do, in the first seconds of the map. Until there are a few of them: all of it.
+Float:open_share()
+{
+	return g_places >= 16 ? float(g_open_places) / float(g_places) : 1.0;
+}
+
+walk_places()
+{
+	if (g_place_tries >= SIGHT_TRIES)
+	{
+		return;
+	}
+	if (g_place_tries == 0)
+	{
+		new const starts[][] = { "info_player_deathmatch", "info_player_start", "info_player_team1", "info_player_team2" };
+		for (new c = 0; c < sizeof starts; c++)
+		{
+			new ent = -1;
+			while (g_places < SIGHT_PLACES / 4 && (ent = engfunc(EngFunc_FindEntityByString, ent, "classname", starts[c])) > 0)
+			{
+				new Float:at[3];
+				pev(ent, pev_origin, at);
+				add_place(at);
+			}
+		}
+	}
+	for (new i = 0; i < SIGHT_LOOKS && g_place_tries < SIGHT_TRIES; i++)
+	{
+		g_place_tries++;
+		if (g_places < 1 || g_places >= SIGHT_PLACES)
+		{
+			g_place_tries = SIGHT_TRIES;
+			return;
+		}
+		// from a place it knows straight ahead somewhere, a step short of the wall, and down to the floor
+		new Float:from[3], Float:to[3], Float:fraction;
+		new k = random(g_places);
+		from[0] = g_place_at[k][0];
+		from[1] = g_place_at[k][1];
+		from[2] = g_place_at[k][2];
+		new Float:yaw = random_float(0.0, 360.0), Float:far = random_float(160.0, 1200.0);
+		new Float:ahead[2];
+		ahead[0] = floatcos(yaw, degrees);
+		ahead[1] = floatsin(yaw, degrees);
+		to[0] = from[0] + ahead[0] * far;
+		to[1] = from[1] + ahead[1] * far;
+		to[2] = from[2];
+		engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, fraction);
+		far = far * fraction - 40.0;
+		if (get_tr2(0, TR_AllSolid) || far < 96.0)
+		{
+			continue;
+		}
+		from[0] += ahead[0] * far;
+		from[1] += ahead[1] * far;
+		to[0] = from[0];
+		to[1] = from[1];
+		to[2] = from[2] - 4096.0;
+		engfunc(EngFunc_TraceLine, from, to, IGNORE_MONSTERS, 0, 0);
+		get_tr2(0, TR_flFraction, fraction);
+		if (get_tr2(0, TR_AllSolid) || fraction >= 1.0)
+		{
+			continue;
+		}
+		get_tr2(0, TR_vecEndPos, to);
+		to[2] += 40.0;
+		add_place(to);
+	}
+}
+
+add_place(const Float:at[3])
+{
+	g_place_at[g_places][0] = at[0];
+	g_place_at[g_places][1] = at[1];
+	g_place_at[g_places][2] = at[2];
+	g_places++;
+	if (sky_above(at, 0))
+	{
+		g_open_places++;
+	}
 }
 
 /// The engine has thrown the map's mstrig_weather away, as it knows no such class; a counter of the same name takes its place.
@@ -1725,6 +1972,9 @@ public cmd_map()
 
 public cmd_info()
 {
+	new Float:sight = get_pcvar_float(g_cv_aisight);
+	console_print(0, "[WEATHER] the AI sees a man at %.0f units at most%s (h9_ai_fog %d; the map's haze %.0f to %.0f; %d of %d places under the sky)", sight,
+		sight > 0.0 ? "" : ": no limit", get_pcvar_num(g_cv_aifog), g_haze_near, g_haze_far, g_open_places, g_places);
 	new id = 0;
 	if (!g_on)
 	{

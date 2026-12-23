@@ -44,6 +44,15 @@
  * <level> <character>, and the plugin passes it on ("character"). h9web counts each level of a
  * character once. Adventure maps (adv_ at the start) are not rated, as roleplay maps are not.
  *
+ * STRATEGY (ts_strategy.amxx, st_api.inc; docs\STRATEGY.txt section 17). A Strategy match is on the match ladder and rates in
+ * Strategy's own table at havoc9.org, which knows it by its mode ("strategy", tsm_pres_mode) or its map (h9_st_). It starts as it
+ * goes live (st_match_start, after the commander vote and the countdown), not at ts_matchmode's round, and plays as one round.
+ * Its bots do not make it unrated: h9web rates it when each side had st_rank_min_humans proven players as it went live and at
+ * its end, and it lasted st_rank_min_minutes (h9web holds its own floor, 4 and 15, which these can raise and not lower). The
+ * end report adds each player's zones captured (a zone that changed hands credits every live player of the taking side inside
+ * it), buildings destroyed (null: nothing reports who destroyed one yet) and seconds as his side's commander, and the most bots
+ * seen on each side, which the site lists as not rated. st_rank 0 reports no Strategy match at all.
+ *
  * KILLS come from DeathMsg, which ts_matchmode relies on too. A headshot is marked when TSX's
  * client_death says so for the same kill; without it a kill counts as a body shot. Bots and HLTV
  * are left out, and so are suicides and kills by the world.
@@ -68,11 +77,12 @@
 #include <h9_community>
 #include <h9_presence>  // h9p_account: the slot's proven account
 #include <tsm_api>
+#include <st_api>       // st_active, the phase, the commanders and the zones: Strategy's ranking
 
 #pragma dynamic 16384
 
 #define PLUGIN  "H9 Compete"
-#define VERSION "1.4"
+#define VERSION "1.5"
 #define AUTHOR  "2cwldys, after xjiro"
 
 #define MAX_BODY     12000   // h9_presence signs at most 12287 characters
@@ -87,6 +97,7 @@
 #define TASK_WATCH   59311
 #define TASK_DM      59312
 #define TASK_LEVELS  59313
+#define TASK_ST      59314   // Strategy's second: the commanders' time, the zones taken, the bots on each side
 #define TASK_JOIN    59400   // + the slot
 
 #define LADDER_OFF   0
@@ -94,8 +105,10 @@
 #define LADDER_DM    2
 
 new g_cv_on, g_cv_ladder, g_cv_notice;
+new g_cv_st_rank, g_cv_st_min_humans, g_cv_st_min_minutes;
 new bool:g_have_presence = true;
 new bool:g_have_tsm = true;
+new bool:g_have_st = true;               // ts_strategy is loaded (its natives are bound)
 new bool:g_have_assists = true;          // ts_matchmode has tsm_assists (its match-bar build and later)
 new bool:g_have_assists_ranked = true;   // and tsm_assists_ranked, the count without a bot's kills
 new g_maxplayers;
@@ -121,6 +134,15 @@ new g_oneround = 0;                      // 1 when the mode plays its match as o
 new g_bots = 0;                          // the most bots seen on the sides at once
 new g_others[3];                         // the most humans seen on each side without a proven h9_clientid
 new g_last_batch = 0;
+new bool:g_strategy = false;             // the match under way is a Strategy match
+new g_botside[3];                        // Strategy: the most bots seen on each side at once
+
+// Strategy's zones as the match went live: where each is, and who held it at the last look.
+new g_zn = 0;
+new g_zowner[ST_MAX_ZONES + 1];
+new Float:g_zorg[ST_MAX_ZONES + 1][3];
+new Float:g_zrad[ST_MAX_ZONES + 1];
+new Float:g_zhgt[ST_MAX_ZONES + 1];
 
 // Everyone the match has seen, by h9_clientid: side, rounds played, seconds in it, and whether
 // they are here now.
@@ -132,6 +154,8 @@ new g_rsince[MAX_ROSTER];
 new bool:g_rhere[MAX_ROSTER];
 new g_rassists[MAX_ROSTER];              // assists banked from the times the player left the match
 new g_rbase[MAX_ROSTER];                 // ts_matchmode's count for them when they last joined it
+new g_rcap[MAX_ROSTER];                  // Strategy: zones captured
+new g_rcmd[MAX_ROSTER];                  // Strategy: seconds as the side's commander
 new g_rcount = 0;
 new g_entry[MAX_PLAYERS + 1];            // the slot's roster entry, -1 for none
 
@@ -175,6 +199,9 @@ public plugin_init()
 	g_cv_on = register_cvar("h9_compete", "0", FCVAR_SERVER);
 	g_cv_ladder = register_cvar("h9_compete_ladder", "auto");
 	g_cv_notice = register_cvar("h9_compete_notice", "1");
+	g_cv_st_rank = register_cvar("st_rank", "1");
+	g_cv_st_min_humans = register_cvar("st_rank_min_humans", "4");
+	g_cv_st_min_minutes = register_cvar("st_rank_min_minutes", "15");
 	register_srvcmd("h9_compete_status", "cmd_status");
 	register_srvcmd("h9_career_level", "cmd_level");
 	register_event("DeathMsg", "ev_death", "a");
@@ -218,6 +245,11 @@ public native_filter(const name[], index, trap)
 		g_have_tsm = false;
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "st_", 3))
+	{
+		g_have_st = false;
+		return PLUGIN_HANDLED;
+	}
 	return PLUGIN_CONTINUE;
 }
 
@@ -236,6 +268,7 @@ public plugin_cfg()
 	set_task(5.0, "task_watch", TASK_WATCH, _, _, "b");
 	set_task(20.0, "task_dm", TASK_DM);
 	set_task(15.0, "task_levels", TASK_LEVELS, _, _, "b");
+	set_task(1.0, "task_strategy", TASK_ST, _, _, "b");
 }
 
 // ---- which ladder this map plays ----------------------------------------------------------------
@@ -290,6 +323,12 @@ pick_ladder()
 		return LADDER_MATCH;
 	}
 	return LADDER_DM;
+}
+
+/** This map plays Strategy (ts_strategy claimed it). False without ts_strategy. */
+bool:strategy_map()
+{
+	return g_have_st && st_active();
 }
 
 bool:ready()
@@ -366,6 +405,10 @@ reset_match()
 	g_bots = 0;
 	g_others[1] = 0;
 	g_others[2] = 0;
+	g_strategy = false;
+	g_botside[1] = 0;
+	g_botside[2] = 0;
+	g_zn = 0;
 	g_rcount = 0;
 	g_kn = 0;
 	g_kdropped = 0;
@@ -423,6 +466,8 @@ roster_join(id)
 		g_rsecs[k] = 0;
 		g_rhere[k] = false;
 		g_rassists[k] = 0;
+		g_rcap[k] = 0;
+		g_rcmd[k] = 0;
 	}
 	if (!g_rhere[k])
 	{
@@ -492,6 +537,10 @@ assists_of(k)
 public tsm_round_live(round)
 {
 	#pragma unused round
+	if (strategy_map())
+	{
+		return; // a Strategy match starts as it goes live, after its vote and countdown (st_match_start)
+	}
 	if (!g_open)
 	{
 		if (pick_ladder() != LADDER_MATCH || !g_have_tsm || !tsm_match_running() || !ready())
@@ -504,10 +553,16 @@ public tsm_round_live(round)
 	{
 		return;
 	}
+	count_round();
+}
+
+/** A round went live: its players' rounds, and the bots and unproven humans on the sides. */
+count_round()
+{
 	g_rounds++;
-	g_oneround = tsm_one_round() ? 1 : 0;
+	g_oneround = (g_strategy || tsm_one_round()) ? 1 : 0;
 	new bots = 0;
-	new others[3];
+	new others[3], botside[3];
 	for (new i = 1; i <= g_maxplayers; i++)
 	{
 		if (!is_user_connected(i) || is_user_hltv(i))
@@ -522,6 +577,7 @@ public tsm_round_live(round)
 		if (is_user_bot(i))
 		{
 			bots++;
+			botside[s]++;
 			continue;
 		}
 		if (g_entry[i] < 0)
@@ -540,6 +596,133 @@ public tsm_round_live(round)
 	g_bots = max(g_bots, bots);
 	g_others[1] = max(g_others[1], others[1]);
 	g_others[2] = max(g_others[2], others[2]);
+	g_botside[1] = max(g_botside[1], botside[1]);
+	g_botside[2] = max(g_botside[2], botside[2]);
+}
+
+// ---- Strategy -----------------------------------------------------------------------------------
+
+/** ts_strategy: the match went live (ST_PHASE_PLAY). A Strategy match is reported from here, as one round. */
+public st_match_start()
+{
+	if (g_open || !strategy_map() || !get_pcvar_num(g_cv_st_rank) || pick_ladder() != LADDER_MATCH || !g_have_tsm || !tsm_match_running() || !ready())
+	{
+		return;
+	}
+	begin_match(LADDER_MATCH);
+	g_strategy = true;
+	count_round();
+	zones_begin();
+	tell_strategy_rule();
+}
+
+/** The map's zones as the match goes live: where each is, and who holds it, so only a change from here is a capture. */
+zones_begin()
+{
+	g_zn = min(st_zone_count(), ST_MAX_ZONES);
+	for (new z = 1; z <= g_zn; z++)
+	{
+		new name[4], base, start;
+		new Float:radius, Float:height;
+		st_zone_info(z, name, charsmax(name), g_zorg[z], radius, height, base, start);
+		g_zrad[z] = radius + 64.0;   // a second's walk of slack: the look is once a second
+		g_zhgt[z] = height + 64.0;
+		g_zowner[z] = st_zone_owner(z);
+	}
+}
+
+/** Whether a player stands in a zone: within its radius across, and its height window up or down. */
+bool:in_zone(id, z)
+{
+	new o[3];
+	get_user_origin(id, o);
+	new Float:dx = float(o[0]) - g_zorg[z][0];
+	new Float:dy = float(o[1]) - g_zorg[z][1];
+	new Float:dz = float(o[2]) - g_zorg[z][2];
+	return dx * dx + dy * dy <= g_zrad[z] * g_zrad[z] && floatabs(dz) <= g_zhgt[z];
+}
+
+/** Tells everyone, as the match goes live, whether it can be rated: each side's proven players against st_rank_min_humans. */
+tell_strategy_rule()
+{
+	if (!get_pcvar_num(g_cv_notice))
+	{
+		return;
+	}
+	new n[3];
+	for (new i = 1; i <= g_maxplayers; i++)
+	{
+		if (is_human(i) && g_entry[i] >= 0)
+		{
+			new s = side_of(i);
+			if (s == 1 || s == 2)
+			{
+				n[s]++;
+			}
+		}
+	}
+	new need = max(get_pcvar_num(g_cv_st_min_humans), 1);
+	if (n[1] < need || n[2] < need)
+	{
+		client_print(0, print_chat, "[H9] Strategy: not rated, each side needs %d players signed in to havoc9.org (%d and %d now). Kills between them still count.", need, n[1], n[2]);
+	}
+	else
+	{
+		client_print(0, print_chat, "[H9] Strategy: rated once it has lasted %d minutes. Bots play and never count.", max(get_pcvar_num(g_cv_st_min_minutes), 1));
+	}
+}
+
+/** Strategy's second in play: the commanders' time, the zones that changed hands, and the most bots on each side. */
+public task_strategy()
+{
+	if (!g_open || !g_strategy || g_ending || !g_have_st || st_phase() != ST_PHASE_PLAY)
+	{
+		return;
+	}
+	for (new s = 1; s <= 2; s++)
+	{
+		new c = st_commander(s);
+		if (c >= 1 && c <= g_maxplayers && is_human(c) && g_entry[c] >= 0)
+		{
+			g_rcmd[g_entry[c]]++;
+		}
+	}
+	for (new z = 1; z <= g_zn; z++)
+	{
+		new owner = st_zone_owner(z);
+		if (owner == g_zowner[z])
+		{
+			continue;
+		}
+		g_zowner[z] = owner;
+		if (owner != 1 && owner != 2)
+		{
+			continue;
+		}
+		// taken: every live proven player of the side that took it, inside it, captured it
+		for (new i = 1; i <= g_maxplayers; i++)
+		{
+			if (is_human(i) && g_entry[i] >= 0 && is_user_alive(i) && side_of(i) == owner && in_zone(i, z))
+			{
+				g_rcap[g_entry[i]]++;
+			}
+		}
+	}
+	new botside[3];
+	for (new i = 1; i <= g_maxplayers; i++)
+	{
+		if (is_user_connected(i) && is_user_bot(i))
+		{
+			new s = side_of(i);
+			if (s == 1 || s == 2)
+			{
+				botside[s]++;
+			}
+		}
+	}
+	g_botside[1] = max(g_botside[1], botside[1]);
+	g_botside[2] = max(g_botside[2], botside[2]);
+	g_bots = max(g_bots, botside[1] + botside[2]);
 }
 
 public tsm_match_complete(winner)
@@ -988,6 +1171,14 @@ send_end()
 		{
 			app_raw("null");
 		}
+		if (g_strategy)
+		{
+			// zones captured, buildings destroyed (nothing reports who destroyed one yet), seconds as commander
+			app_raw(",");
+			app_num(g_rcap[k]);
+			app_raw(",null,");
+			app_num(g_rcmd[k]);
+		}
 		app_raw("]");
 	}
 	app_raw("],^"others^":{^"1^":");
@@ -996,6 +1187,19 @@ send_end()
 	app_num(g_others[2]);
 	app_raw("},^"bots^":");
 	app_num(g_bots);
+	if (g_strategy)
+	{
+		// the bots on each side, listed as not rated; and this server's own rule, which h9web takes only where it is stricter
+		app_raw(",^"botSides^":{^"1^":");
+		app_num(g_botside[1]);
+		app_raw(",^"2^":");
+		app_num(g_botside[2]);
+		app_raw("},^"rule^":{^"minPerSide^":");
+		app_num(max(get_pcvar_num(g_cv_st_min_humans), 1));
+		app_raw(",^"minSeconds^":");
+		app_num(max(get_pcvar_num(g_cv_st_min_minutes), 0) * 60);
+		app_raw("}");
+	}
 	app_raw("}");
 	post_signed("/compete/end", "on_end");
 }
@@ -1227,6 +1431,10 @@ bool:send_rating(id)
 	{
 		app_str("dm");
 	}
+	else if (strategy_map())
+	{
+		app_str("strategy");
+	}
 	else
 	{
 		app_str("match");
@@ -1278,7 +1486,14 @@ public on_rating(EzHttpRequest:request_id)
 		{
 			new name[64];
 			get_user_name(id, name, charsmax(name));
-			client_print(0, print_chat, "[H9] %s: #%d on this server (%d).", name, rank, elo);
+			if (strategy_map())
+			{
+				client_print(0, print_chat, "[H9] %s: #%d in Strategy on this server (%d).", name, rank, elo);
+			}
+			else
+			{
+				client_print(0, print_chat, "[H9] %s: #%d on this server (%d).", name, rank, elo);
+			}
 		}
 	}
 	if (players != EzInvalid_JSON)
@@ -1413,8 +1628,8 @@ public cmd_status()
 	}
 	if (g_open)
 	{
-		server_print("[H9]   match %d (%s), %d rounds, batch %d, %d kills waiting, %d dropped",
-			g_match, LADDER_NAMES[g_ladder], g_rounds, g_seq, g_kn, g_kdropped);
+		server_print("[H9]   match %d (%s%s), %d rounds, batch %d, %d kills waiting, %d dropped",
+			g_match, LADDER_NAMES[g_ladder], g_strategy ? ", Strategy" : "", g_rounds, g_seq, g_kn, g_kdropped);
 		if (g_ending)
 		{
 			server_print("[H9]   the match is ending: its last kills and its end are on the way");
@@ -1423,6 +1638,11 @@ public cmd_status()
 	else
 	{
 		server_print("[H9]   no match under way");
+	}
+	if (strategy_map())
+	{
+		server_print("[H9]   Strategy map: st_rank %d, rated with %d proven players a side for %d minutes (h9web's floor 4 and 15)",
+			get_pcvar_num(g_cv_st_rank), get_pcvar_num(g_cv_st_min_humans), get_pcvar_num(g_cv_st_min_minutes));
 	}
 	if (g_last_code || g_last_error[0])
 	{

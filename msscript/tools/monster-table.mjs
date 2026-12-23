@@ -30,7 +30,7 @@ monsters.push("monsters/skeleton_mutant_crystal", "monsters/brute_mutant_crystal
 monsters.push("monsters/lobber_mutant", "monsters/lobber_mutant_crystal"); // the rock thrower and its Crystal kind
 monsters.push("monsters/boss_mech", "monsters/boss_cyclopus", "monsters/boss_insanecancer", "monsters/boss_tubequeen"); // an info_ms_boss names them
 const kinds = new Map([...readFileSync(join(ROOT, "src/plugin/lurkers.cpp"), "latin1")
-  .matchAll(/\{"(monsters\/\w+)", (\d+), (\d+), (true|false)\}/g)].map((m) => [m[1], { city: +m[2], other: +m[3], big: m[4] === "true" }]));
+  .matchAll(/\{"(monsters\/\w+)", (\d+), (\d+), (true|false)(?:, \d+)?\}/g)].map((m) => [m[1], { city: +m[2], other: +m[3], big: m[4] === "true" }]));
 
 // A script and what it includes, nearest first, without its comments. Only ours: Classic's bases have no monster's numbers
 const textOf = (name, dir = "scripts") => readFileSync(join(ROOT, dir, name + ".script"), "latin1").replace(/\/\/.*$/gm, "");

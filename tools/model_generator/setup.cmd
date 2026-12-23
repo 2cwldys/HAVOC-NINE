@@ -21,6 +21,10 @@ REM   setup.cmd --with-blender     also fetches, without asking, what --shape bl
 REM                                a portable Blender 5.3.1 into model\blender (about 430 MB to download) and MakeHuman's
 REM                                base body into model\base (about 9 MB); both pinned and hash checked
 REM
+REM   setup.cmd --with-agent       also fetches the optional AI helper (about 6.2 GB into model\agent): a small vision model that
+REM                                chooses the repair loop's next step when a make or repair is run with --agent. Never asked for
+REM                                and never fetched without this word; h9modelgen.py --remove-agent takes it away again
+REM
 REM H9_SETUP_TEMP=FOLDER puts pip's temporary files there instead of %%TEMP%%.
 setlocal
 cd /d "%~dp0"
@@ -34,7 +38,9 @@ if defined H9_SETUP_TEMP (
 set "TSR="
 set "POSE="
 set "BLEND="
+set "AGENT="
 for %%A in (%*) do (
+	if /i "%%~A"=="--with-agent" set "AGENT=yes"
 	if /i "%%~A"=="--with-blender" set "BLEND=yes"
 	if /i "%%~A"=="--no-blender" set "BLEND=no"
 	if /i "%%~A"=="--with-triposr" set "TSR=yes"
@@ -138,11 +144,16 @@ if /i "%ANS%"=="n" set "BLEND=no"
 if /i "%ANS%"=="no" set "BLEND=no"
 
 :blender_decided
-if /i not "%BLEND%"=="yes" goto :report
+if /i not "%BLEND%"=="yes" goto :agent
 echo --- Blender body: MakeHuman's base body into model\base
 "%VPY%" h9modelgen.py --fetch-base || goto :failed
 echo --- Blender body: a portable Blender into model\blender (resumes if stopped)
 "%VPY%" h9modelgen.py --fetch-blender || goto :failed
+
+:agent
+if /i not "%AGENT%"=="yes" goto :report
+echo --- the AI helper into model\agent (says the size and asks; resumes if stopped)
+"%VPY%" h9modelgen.py --fetch-agent || echo   The helper was not fetched; everything else works without it.
 
 :report
 echo.

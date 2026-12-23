@@ -25,6 +25,7 @@
 #include "gamerules.h"
 #include "ts_gamerules.h"
 #include "race.h" // RaceRallyMode
+#include "h9_vehicle.h" // H9Veh_Rides
 
 // @0x89b0c Observer_FindNextPlayer — the next (or, reversed, the previous) client to watch: alive, in
 // play (iuser1 0) and drawn. In the objective modes (2/3) and in last man standing a spectator whose
@@ -56,7 +57,7 @@ void CBasePlayer::Observer_FindNextPlayer(bool bReverse)
 			continue;
 		if (pEnt == this)
 			continue;
-		if (pEnt->pev->iuser1 != 0 || (pEnt->pev->effects & EF_NODRAW) != 0)
+		if (pEnt->pev->iuser1 != 0 || ((pEnt->pev->effects & EF_NODRAW) != 0 && !H9Veh_Rides(pEnt))) // H9 Strategy: hidden in a vehicle's seat, still in play
 			continue;
 		if (!pEnt->IsAlive())
 			continue;

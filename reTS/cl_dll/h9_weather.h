@@ -13,6 +13,12 @@ void H9Weather_View(struct ref_params_s* pparams);
 // From TS_ApplyFog: the map's fog (`on`, colour 0 to 255) and the weather's together. Returns what pTriAPI->Fog takes as its last argument:
 // 0 no fog, 1 the map's (gl_fog is its switch), 2 the weather's alone (part of the game, whatever gl_fog says; the sky is left to the clouds).
 int H9Weather_Fog(bool on, float color[3], float& start, float& end);
+float H9Weather_FogBefore(float dist); // how much of the frame's fog lies before a point so many units off, 0 to 1
+void H9Weather_NoFog(); // this frame has none (the commander's view from above)
+// From TS_ApplyFog, the view distance (client.dll item 340, h9_viewdist_calc.h): the colour (0 to 255) of a fog it brings where the map has
+// none (the sky's horizon, greyer), and the fog as it was given at last, so the weather's "fog on again" gives that one.
+void H9Weather_SkyFogColor(const char* skyName, float color[3]);
+void H9Weather_FogGiven(const float color[3], float start, float end, int how);
 // From CHud::Redraw, under every element: what lands on the screen out in the weather (cl_h9_weather_screen), the flash as the weather turns (cl_h9_weather_notice).
 void H9Weather_DrawHud();
 // From HUD_DrawNormalTriangles: the clouds, over the sky and behind everything else.
@@ -31,3 +37,8 @@ void H9Weather_Shatter(const float* middle);
 void H9Weather_Amounts(float* rain, float* snow, float* sand, float* water, float* acid, float* snowing);
 bool H9Weather_Sky(const float* point);
 bool H9Weather_Puddle(const float* point);
+// For the vehicles' dust (h9_vehdust.cpp): what the weather has laid on the ground at a point (false: nothing); the wind, units a second; and
+// drops off a wet ground there, `size` 1 a boot's.
+bool H9Weather_Lies(const float* point, bool* snow, bool* sand, bool* puddle, bool* wet);
+void H9Weather_Wind(float* x, float* y);
+void H9Weather_Spray(const float* point, const float* velocity, float size, bool ring);

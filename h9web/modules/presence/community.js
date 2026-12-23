@@ -519,7 +519,8 @@ export function createCommunity(deps) {
 
   // The account behind a player on this server: the h9_clientid must be an account's, and that
   // account in game here now by the plugin's own report. verified: the game proved the player id
-  // (a proof of it, or the web client's relay), which a copied h9_clientid cannot do.
+  // (a proof of it, or the web client's relay), which a copied h9_clientid cannot do. slot: the
+  // player slot that gave the proof, null when only the relay speaks for the account.
   function presentAccount(server, id) {
     if (typeof id !== "string" || !CLIENT_ID.test(id.toLowerCase())) throw new HttpError(400, "bad_request", "id is the player's h9_clientid.");
     const accountId = accounts.clientIdIndex ? accounts.clientIdIndex(server).get(id.toLowerCase()) : undefined;
@@ -528,7 +529,7 @@ export function createCommunity(deps) {
     if (!row || row.plugin_at === null) throw new HttpError(403, "not_here", "That account is not in game on this server.");
     const account = accounts.getById(accountId);
     if (!account) throw new HttpError(403, "not_an_account", "That player has no havoc9.org account.");
-    return { account, row, verified: row.proven === 1 || row.relay === 1 };
+    return { account, row, verified: row.proven === 1 || row.relay === 1, slot: row.proven === 1 || deps.webSlot(accountId, server) === row.slot ? row.slot : null };
   }
 
   router.post("/api/presence/server/chat", async (req, res, rc) => {

@@ -50,8 +50,34 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-18 is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 173)
                 the build of 2026-12-18 later is target client alone, cmake --build reTS\build-win32 --config Release --target client (items 174 and 175)
                 the build of 2026-12-18, later again, is target client alone, cmake --build reTS\build-win32 --config Release --target client (item 176)
-Size          : 3083776 bytes
-SHA256        : BA0DA4A222DA5432C1F349EA159012CF081E3A73D4BFEA92525CC9FD88387AFC
+                the build of 2026-12-17 21:51 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 177)
+                the build of 2026-12-17 22:42 is target client alone, on the strategy-mode branch, cmake --build reTS\build-win32 --config Release --target client (item 179)
+                the build of 2026-12-18 02:55 is target client alone, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (item 180)
+                the build of 2026-12-18 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 181)
+                the build of 2026-12-18 06:32 is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 182)
+                the build of 2026-12-18 (the merge of origin/main into strategy-mode) is both targets, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 183)
+                the build of 2026-12-18 12:00 is both targets, on the strategy-mode branch from the shared tree (the Strategy UI pass's work then under way, items 184 and on, is in it), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client (item 190)
+                the build of 2026-12-18 12:15 is target client alone, on the strategy-mode branch from the shared tree after a39fee9c, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (items 184 to 187)
+                the build of 2026-12-18 later is target client alone, on the strategy-mode branch from the shared tree after 121f16a1, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 191; it has mp.dll change 77's press gate, item 190's note)
+                the build of 2026-12-18 later is both targets, on the strategy-mode branch from the shared tree after b3b9ff28, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (item 195)
+                the build of 2026-12-18 later still is both targets, the same way from the shared tree after 35c2b6dc (item 196)
+                the build of 2026-12-18 19:10 is both targets, the same way from the shared tree after b740051f (item 197)
+                the build of 2026-12-18 19:19 is target client alone, from the shared tree after b7d8bdf3, under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target client (item 198)
+                item 230 (the overview's centre line) is in that 19:19 build too: its sources were in the shared tree when it compiled (the same client.dll)
+                the build of 2026-12-18 19:40 is target client alone, on the strategy-mode branch from the shared tree after 60154037, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target client (items 210 to 213)
+                the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (item 199)
+                the build of 2026-12-18 20:3x is both targets, a clean build of 59bfd932's tree (item 220)
+                the build of 2026-12-19 is both targets, a clean build of 3df4f556's tree (item 231 with mp.dll change 96)
+                the build of 2026-12-19 later is both targets, a clean build of cb2e343c's tree (item 236 with mp.dll change 121)
+                the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (items 237, 240, 241, 260 to 263, 280, 300, 320, 330)
+                the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (items 264, 321, 242, 243, 244, 350, 357; with mp.dll changes 147, 148, 130)
+                the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
+                the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
+                the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
+Size          : 4564480 bytes
+SHA256        : 57BC7BFF02AD8E3161109F44F0D152E6B339546FAF19363D809338CEB7EC45E9
+MD5           : 9B94CDE1C0D32EF38C06292B8A31550B
+mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -2649,3 +2675,782 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    in a game: the owner's bots left blood prints with the build before; the wet prints of other bodies are not confirmed yet.
 
     client.dll MD5 : 56c325560ee77eb675f62668a2a68af7
+
+177. Strategy's screen: the radar, the world markers, the kill feed left of the radar, the team chat window, the fair haze and the
+     storms (2026-12-17; docs\STRATEGY.txt 15.2 to 15.4; branch strategy-mode)
+   Everything here is inert until the server's HELLO (st_radar.amxx's message H9StRadar) says the mode is Strategy, and only on an
+   h9_st_ map: every other mode draws, routes chat and fogs exactly as before.
+   h9_strategy_calc.h (no engine): the feed H9StRadar read into a model (HELLO, ZONES, ZSTATE, NODES, NSTATE, BUILD, UNITS, MARKS; the
+   format is at the top of the file and of src\st_radar.sma), counts and sizes held to the client's own limits; the world-to-radar
+   transform turned with the view or north up, the range, clipping to the rim, the headings; the spotting hold and its fade; the world
+   markers' size clamp (largest within 1500 units, least past 7000) and fade (full to 12000, gone at 16000); the chat lines' kinds, routes
+   and name colours; the team chat window's rows (ARP's OOC frame and wrapping, h9_arphud_layout.h); the typed keys; the gates.
+   h9_strategy_draw.h: the round radar at the top right (cl_h9_st_radar, _range, _size, _rotate; h9_st_radar_zoom steps 2000, 4000,
+   8000): zones as rings in their holders' colours (amber, flashing, while taken; their letter at the rim when out of range), nodes as
+   diamonds (a red ring when cut off, hollow while a frame), buildings as squares, teammates as arrows, the commander's with a white
+   heart, spotted enemies as discs fading over the last second of their hold, the trucks and vehicles, the commander's marks; and the
+   icons over each zone and node (sprites\h9_st_markers.spr, modelling\make-strategy-markers.py: a beacon with the zone's letter, a
+   ring of 24 cells filling amber with the capture, a skull and the count of neutral defenders; a free crystal, a refinery, a scaffold).
+   h9_strategy_hud.cpp: the message, the canvas (pfnFillRGBABlend, the icons as additive TriAPI squares in the HUD's pixels, drawn
+   through walls), teammates in the PVS drawn where the engine has them, the glows on the ground in the transparent pass (h9_ctxglow.spr,
+   cl_h9_st_markers 1; 2 the icons alone), the userinfo key _h9st. death.cpp: the notices end at H9Strategy_FeedRight, left of the
+   radar while it is drawn, at the screen's edge otherwise. h9_teamchat.cpp: say_team in a window of its own, a VGUI copy of ARP's OOC
+   panel ("#panel" art, the cl_h9_arphud_ooc_* size cvars) titled [TEAM], global chat in it too with "[ALL]" and each name in its team's
+   colour (cl_h9_teamchat_global); the say_team key (messagemode2) types in it, Enter sends say_team, Escape cancels, a key held when
+   typing began is let go in the game. cl_h9_teamchat 1 Strategy only (shipped), 2 every team mode, 0 never; ARP's own OOC window is
+   untouched. saytext.cpp hands it the say text first; vgui_TeamFortressViewport.cpp its keys. ts_emitter.cpp: the FAIR HAZE, the
+   map's ts_fog whatever gl_fog says on a Strategy map, four times as far while the commander's top-down view is up (H9Strategy_TopDown,
+   set by M2's view). h9_weather_calc.h, h9_weather.cpp, h9_weather_sand.inl: F_STORMY (h9_weather.amxx on h9_st_ maps): a sandstorm's
+   fog is all there at about 2,000 units and its sand flies in full; other match modes are as they were.
+   tests: strategy_test 421 checks, 0 failed (the feed, the transform at every 45 degrees, the rim, the spotting fade, the markers, the
+   chat routes and rows, the gates, the layout on five screen sizes; it also draws the previews); weather_calc_test ALL PASSED with
+   three new Strategy checks (2000 units at amount 0.6 and 0.95; other matches 10200).
+   One build for item 177. Tests of this build: gore_test rules 25936 checks, 0 failed; spotlight_test 32 passed; flashlightpose_test
+   rules ok; weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test 68 maps; ctxanim_test view (416,
+   408) and player (292, 282) 0 failures; implantpose_test all passed; shovepose_test player (292, 284) and view (416, 408) 0 failures;
+   arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks. Not seen in a game yet.
+
+    client.dll MD5 : fa4495e0f2f58407bdcb982b800403ce
+
+178. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2;
+   with mp.dll item 73)
+   The shared dlls/ files of mp.dll item 73 (the rows, the tools' left and right clicks, no reload, their idle) are in this build too.
+   ev_ts.cpp: their fire-sound rows (none); EV_H9StWork, hooked to events/h9_stwork.sc (hl/hl_events.cpp): a stroke of the torch draws
+   a small flame at its tip (sprites/gun_muzzle.spr tinted orange, a blue-white light), plays h9/sapperstorch/work.wav, and where it
+   touched something within reach a shower of sparks, metal glints and a hot light; a press of the kit lights its lens cyan and
+   chirps (h9/buildkit/open.wav) for its holder. StudioModelRenderer.cpp: a player holding either has his gun anchor at the tool's tip
+   (their p_ models carry it as attachments 0 and 1), as the flashlight's lens. ts_buymenu.cpp, .h: their caliber rows (none), the
+   icon table 49 long; they are never on the menu. ts_weaponbar.cpp: column 1 rows 8 and 9, their own pictures
+   (sprites\weapons\sapperstorch.spr, buildkit.spr). h9_ownweapons.cpp: v_sapperstorch.mdl 1030784 bytes, FNV-1a 64
+   189A8B9B950A7606; v_buildkit.mdl 875652, 9B29C64287482B7D. The third person's hold is the donors' twohanded animations.
+   One build for item 178. Tests of this build: gore_test rules 25936 checks, 0 failed, models (292) 0 hit box faults; spotlight_test
+   32 passed; flashlightpose_test rules ok, player (292, 284) 0 failures; weather_calc_test and weather_ground_test ALL PASSED;
+   ctxanim_test view on the two v_ models and their 8 team hands copies each (18, 18 with a hand to raise) and player (292, 282) 0
+   failures; implantpose_test all passed, view (18, 18) 0 failures; shovepose_test view (18, 18) and player (292, 284) 0 failures.
+   Not seen in a game yet.
+
+    client.dll MD5 : 7d1167edaa0f756e6a47beb2d04ac22a
+    client.dll SHA256 : AAB03E53808D10F296246736904DABFF88A267AD18B2A565DE67079D388B44D3
+
+179. The Sapper's Torch redrawn: a gas bottle, a hose, a valve block and a lance (2026-12-17; export-weapons\sapperstorch\build\design.mjs; branch strategy-mode)
+   The torch's model is our own design now: a safety-orange gas bottle with a hazard band, straps, a dented skin, a valve and a gauge,
+   lying along the arm on the right of the grip, where the first person sees it; a hose from its valve to a round steel valve block with a
+   brass T-handle on top; a bent brass and steel lance to the copper nozzle and the white-hot tip, as before. The red, blue and green
+   knobs and the pilot lamp are gone, and the hose is in the first person too. The flame, the sparks and the tip attachments are as they were.
+   h9_ownweapons.cpp: v_sapperstorch.mdl 1034816 bytes, FNV-1a 64 F373031D1EBE7230 (was 1030784, 189A8B9B950A7606).
+   One build for item 179. Tests of this build: gore_test rules 25936 checks, 0 failed, models 0 hit box faults; spotlight_test 32 passed;
+   flashlightpose_test player 292 models, 0 failures; weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test
+   68 maps; ctxanim_test view 434 models and player 292, 0 failures; implantpose_test view 434 and player 292, 0 failures; shovepose_test
+   player 292 and view 434, 0 failures. Not seen in a game yet.
+
+    client.dll MD5 : F3DD8BCA8647B8332859CB013CB23ADF
+    client.dll SHA256 : 21382778BC27735EEF3A071C5F3EEB8B565438F2D03034F38D49E77C59348A7F
+
+180. Strategy's commander's top-down view (2026-12-18; docs\STRATEGY.txt 15.7; with st_command.amxx; branch strategy-mode)
+   Everything here is inert until st_command.amxx puts the commander in the view (its message H9StCmd, VIEW on), and only on an h9_st_
+   map: every other mode is as before. The game tells the server it has the view with st_cmd_hello on a Strategy map.
+   h9_commander_calc.h (no engine): the feed H9StCmd read into a model (VIEW, STATE, GHOST; the bytes are at the top of the file and of
+   src\st_command.sma) and st_units.amxx's H9StUnits (the side's AI, the selected ones, their groups); the camera (a middle on the
+   ground, a distance, a pitch, the side's yaw) held inside the worldmodel's box and its eye under the box's top, the pan along the
+   camera's own axes and at the screen's edges, the wheel's zoom, the middle's height easing to the ground; the FOV's tangents as Xash
+   widens them (and measured from the engine's own WorldToScreen each frame), the ray under a pixel, its meeting with a level, the
+   projection back, where a trace for the ground starts; a footprint's corners as st_build turns them; the mark slots (the rule of
+   st_rules.inc St_MarkSlot); the clicks (a tool, a ghost, a selection, a mark); the floor rectangle under a box; the HUD's layout (the
+   strip, the minimap, nine buttons in one row or two, the info box) and the minimap's view and inverse.
+   h9_commander_draw.h: the view's HUD over h9_strategy_draw.h's Painter: the strip (credits, income a minute, refineries, buildings and
+   frames, research, the zones), the minimap (the radar's drawing north up, the camera's patch outlined, the selected AI), the buttons
+   with their keys, the info box, the ghost's footprint green or red, the selection box, the AI's rings and group numbers, the word at the
+   cursor, the red edge when his body is hurt.
+   h9_commander_view.cpp: H9StCmd and H9StUnits, the camera in V_CalcRefdef after the normal refdef (view.cpp; no gun model while it is
+   up), the free cursor (TeamFortressViewport::UpdateCursorState), the clicks (inputw32.cpp IN_MouseEvent, after the windows; not on the
+   server's menu panel), the keys (TeamFortressViewport::KeyInput after the server's panel: the movement keys and arrows pan, the wheel
+   zooms, B R X Q F V C Delete Space Escape 1-9 and Ctrl+1-9, the use key leaves), no movement or buttons sent while it is up
+   (input.cpp CL_CreateMove), TS's gun, health and ammo parts hidden (hud_redraw.cpp, as for a rally car), the ground under the cursor by
+   the engine's trace, and the commands it sends (st_cmd_cam, st_cmd_aim, st_cmd_place, st_cmd_cancel, st_cmd_turn, st_cmd_raze,
+   st_cmd_mark, st_cmd_unmark, st_build, st_research, st_command_view; st_sel_pick, st_sel_box, st_sel_group, st_group_save,
+   st_sel_clear, st_order). cl_h9_st_cam_pitch (60), cl_h9_st_cam_dist (5000), cl_h9_st_cam_edge (1), cl_h9_st_cam_speed (1).
+   h9_strategy_hud.cpp: the commander's marks and the side's order dots as dots on the world for every player (their kind's colour, the
+   distance under each); in the view the zones' and nodes' icons are drawn from the camera and never fade; the radar gives way to the
+   minimap. h9_strategy_calc.h: the rally mark (kind 5), the marks' colours, View.minimap; h9_strategy_draw.h: Line, MarkDot, the rally
+   flag on the radar, no player arrow on the minimap.
+   tests: commander_test 3536 checks, 0 failed (the feeds, the camera's hold, pan, zoom and edges, the FOV on five screens, the ray and
+   the projection each the other's inverse at every 45 degrees and four pitches, the trace's start, the footprints, the mark slots, the
+   clicks, the layout on five screen sizes; given a folder it draws the previews over Rustwater rendered from the same cameras).
+   One build for item 180. Tests of this build: strategy_test 421 checks, 0 failed; gore_test rules 25936 checks, 0 failed;
+   arphud_layout_test 158548 checks, 0 failed; racehud_test 3330 checks; test_arpctx 41031 checks, 0 failed; keymap_test 104 checks;
+   weather_calc_test, weather_ground_test and weather_sand_test ALL PASSED; weather_sky_test 68 maps; ctxanim_test view 434 and player
+   292, 0 failures; shovepose_test player 292 and view 434, 0 failures; implantpose_test all passed; flashlightpose_test rules ok; and
+   the 22 other client tests 0 failed. Not seen in a game yet.
+
+    client.dll MD5 : 574D27F249EEA1482A44C8C06A5DD1ED
+    client.dll SHA256 : 6F0C7B9E9D711CF2789FDD0D3715B31C29EE4B9A0BACC6D971DA5FE12E4A1BAD
+
+181. Strategy's ground vehicles: the seat's view, the crew's HUD, the seat keys, exhaust and dust (2026-12-18; docs\STRATEGY.txt 8.10; with mp.dll
+   change 74 and st_vehicles.amxx; branch strategy-mode)
+   Everything here is inert until the server puts the player in a vehicle's seat (H9Veh), except the exhaust and dust, which only a
+   Strategy vehicle's model (models/h9/strategy/st_tank, st_apc, st_truck) makes: every other mode is as before.
+   h9_vehicle_view.cpp (new; dlls/h9_vehicle_calc.h shared with the server): H9Veh and H9VehHud; the view from the seat's eye (the
+   gunner's turns with the turret, read from the entity's controllers) with the player's own view angles, from the vehicle as the engine
+   draws it, the screen's shake kept (view.cpp, after the commander's view), or from behind the vehicle with cl_h9_veh_chase 1 (R in a seat,
+   or h9_veh_camera); the crew's HUD (hull, the four facings' armour, the guns' readiness, the speed, the seats, a crosshair and where the
+   turret's gun points); the number keys 1-8 send h9_veh_seat (ammo.cpp TS_MenuTakesSlot, after a menu and the server's panel); exhaust
+   from attachments 1 (2) and dust at speed for every vehicle in view (entity.cpp HUD_AddEntity). In a seat: no movement sent, the buttons
+   are (input.cpp CL_CreateMove), the own gun predicts nothing (hl/hl_weapons.cpp), TS's gun and health parts hidden (hud_redraw.cpp).
+   cl_h9_veh_chase (0), cl_h9_veh_hud (1), cl_h9_veh_fx (1). Built with no warning. Tests: every client test 0 failed (43 runs: strategy 420,
+   commander 3536, gore 25936, arphud_layout 158548, ctxanim view 434 and player 292, shovepose, flashlightpose, implantpose, handsgen 148,
+   weather, rally and race and the rest); dlls vehicle_test 164 PASS. Not seen in a game yet.
+
+    client.dll MD5 : 95A5AA9B79153A9474FB55F41684D488
+    client.dll SHA256 : 1B93DD340D5E4BAFBA2FE6FE1644C6028F75C084FD531A7016124718E750D84F
+
+182. Strategy's vehicles: the driver's own vehicle predicted, everyone else's drawn evenly, the turret at once for its layer (2026-12-18;
+   docs\STRATEGY.txt 8.10.3; with mp.dll change 76; branch strategy-mode)
+   Inert until the server puts the player in a vehicle's seat, except that every Strategy vehicle's model in view is drawn between its
+   packets: every other mode is as before.
+   h9_vehicle_pred.cpp, h9_vehicle_pred.h (new; dlls/h9_vehicle_move.h shared with the server): while the server has the local player
+   in a driver's seat, each command he makes carries a tag (input.cpp CL_CreateMove: usercmd_t impact_position[0]); the engine's own
+   prediction runs every new command through HUD_PlayerMove (cdll_int.cpp, before PM_Move), where his vehicle is stepped by it at once
+   with pmove's traces (PM_TraceLineEx: the map, its brushes, other vehicles and props where the last packet had them; his own vehicle,
+   players and MOVETYPE_STEP monsters left out) and the body after it kept by tag (256 commands); H9VehSt is the server's body after a
+   tagged command, and where it is not what was kept for that tag the server's is taken and the later commands stepped again; the
+   difference is eased out of what is shown over a tenth of a second (past 256 units at once). Nothing while the engine does not
+   predict (the pose is used only within 0.3 s of its last step). cl_h9_veh_predict (1).
+   h9_vehicle_view.cpp: PoseOf, the one place a vehicle's drawn pose comes from, for the view, the model (HUD_AddEntity sets the entity's
+   origin and angles), the exhaust and the dust: the local driver's predicted pose, else the vehicle's last eight packets read back
+   ex_interp late (0.03 to 0.1 s) between the two round that time (the engine draws a MOVETYPE_NONE studio entity where the last packet
+   had it, and a vehicle now moves when its driver's commands arrive); cl_h9_veh_lerp (1). The seat that lays the turret (the gunner; the
+   tank's driver alone) sees it step toward where he looks at once, by the server's rule, within 0.3 s of turning and 3 degrees of the
+   server's (TurretFollow), his eye riding it, and the HUD's mark where its gun points is traced each frame from it; the driver's speed
+   on the HUD is the predicted one. H9Veh_Controller, from StudioModelRenderer.cpp StudioCalcBoneAdj: for the local crew's own vehicle
+   the turret, the gun and the steered wheels are drawn from those values in degrees, put through the server's own controller setting
+   unrounded, in place of the entity's bytes. cl_h9_veh_debug (0): a line about the prediction on the driver's HUD.
+   Built with no warning. Tests: every client and dlls test, 48 runs, 0 failed (dlls vehicle_move_test 197 and vehicle_test 164,
+   strategy 420, commander 3536, gore rules 25936, arphud_layout 158548, ctxanim view 434 and player 292, shovepose, handsgen 148 and the
+   rest). Not seen in a game yet.
+
+    client.dll MD5 : 774B3F47B1D098306A2F1ECA5D611A41
+    client.dll SHA256 : 480FA24CDAEF0F58A0D4A2A3BC077998280DC8DAF72C12455CECEF2EC7074C0E
+
+183. The merge of origin/main into strategy-mode: items 173 to 176 (main's weather, prints and blood) and 177 to 182 (Strategy's,
+   numbered 173 to 178 on the branch before the merge) in one build; H9Weather's 14th byte (2026-12-18; branch strategy-mode)
+   The two sides each took the weather message's eighth flag bit, 128: main's F_MAPNEAR (h9_weather_mapfalls 2, item 173) and
+   Strategy's F_STORMY (item 177). F_MAPNEAR keeps 128, as main shipped it. F_STORMY is now 256, the first of the flags past the
+   eighth, which h9_weather.amxx sends as the message's 14th byte (flags >> 8; the message is registered with 14 bytes, and
+   send_off writes 14). h9_weather_calc.h: MSG_BYTES stays 13 (what a message must have at least), MSG_BYTES_MORE 14, and
+   Decode(b, size) reads b[13] into the flags' second byte only when the message has it, so a 13-byte message of an older
+   h9_weather.amxx has no F_STORMY, and an older game reads the first 13 bytes of the new one as before (it never sees F_STORMY:
+   on an h9_st_ map it holds the sand back as in any match). h9_weather.cpp: MsgFunc_H9Weather passes the message's size.
+   tests: weather_calc_test has three new checks (the two bits distinct and F_STORMY past the byte of eight; a 14-byte message
+   brings F_STORMY beside F_MAPNEAR, with MapFallsHere and SandHeld as each side meant; a 13-byte one has no F_STORMY).
+   One build for item 183 (and with it the source of 173 to 182). Built with no warning. Tests of this build: every client
+   and dlls test, 48 runs, 0 failed: strategy 420, commander 3536, gore rules 25944, arphud_layout 158548, ctxanim view 434 and player
+   292, shovepose player 292 and view 434, flashlightpose 292, implantpose, handsgen 148, ragdoll 4587, minimize 4059, weather_calc,
+   weather_ground and weather_sand ALL PASSED, weather_sky 68 maps, racehud 3330, keymap 104 and the rest; dlls vehicle_test 164,
+   vehicle_move_test 197, race_test 119, rally_test 158, smartlink_test 48. Not seen in a game yet.
+
+    client.dll MD5 : 5C91D06E436E5BAED0163CB7CD37FE0D
+    client.dll SHA256 : 687B5DF2F072434AA4B0A51F5C05D6C5280AE3BBADADC0617D9D1A76EEFFB139
+
+190. Weapon 49, Strategy's medpack: its weapon bar place and the heal's beam, motes, sounds, flash, number and bar (2026-12-18;
+   docs\STRATEGY.txt 10.3; with mp.dll change 77 and st_medic.amxx; branch strategy-mode)
+   The shared dlls/ files of mp.dll change 77 (the row, MedpackUse's timing on the client) are in this build too, as they stood at 12:00:
+   the press gate mp.dll took at 12:30 (no timer while a button is held) reaches the client with its next build (the client's copy only
+   times the presses; what a press does is the server's).
+   ev_ts.cpp: its fire-sound rows (none); EV_H9StWork hands iparam2 4 to 7 (st_medic's TS_STWORK_HEAL_*) to h9_medpack_fx.cpp and
+   draws nothing for a press (3); H9_MedpackTip: the nozzle (the view model's attachment 0 in the user's own first-person view, the gun
+   anchor else). StudioModelRenderer.cpp: a player holding the medpack has his gun anchor at its nozzle (p_medpack.mdl carries it as
+   attachments 0 and 1). h9_medpack_fx.cpp, .h (new) and h9_medpack_calc.h (new, no engine): START begins a channel (one a medic) and
+   plays the hum (h9/medpack/channel.wav) and the open click; every frame of a channel a short-lived green beam from the nozzle to the
+   patient's chest (sprites/laserbeam.spr, R_BeamPoints), green motes riding its arc (sprites/glow01.spr, 40 a second) and a soft pulse
+   of light on the patient, or for a self-heal motes circling him; DONE stops the hum, plays the chime (done.wav) at the patient, bursts
+   14 motes and a light round him, flashes the patient's screen green (up in 0.08 s, gone by 0.7 s) and shows the patient and the medic
+   "+N HP" rising under the crosshair (1.6 s); STOP stops beam and hum; DENIED plays the medic's buzz (denied.wav). While the user heals
+   or is healed a progress bar under the crosshair, "HEALING", "BEING HEALED" or "HEALING SELF". A channel left past its end by a lost
+   event goes 0.5 s later. hud.cpp (VidInit), hud_redraw.cpp (the screen part, under the HUD) and entity.cpp (the beams and motes) call
+   it. ts_buymenu.cpp, .h: its caliber row (none), the icon table 50 long; never on the menu. ts_weaponbar.cpp: column 1 row 10, its
+   own picture (sprites\weapons\medpack.spr). h9_ownweapons.cpp: v_medpack.mdl 762040 bytes, FNV-1a 64 D61F230C1D06956C. The third
+   person's hold is the Glock-18's onehanded animations.
+   Tests of this build: medpack_test (new target, h9_medpack_calc.h) 81 passed; weaponslots_test 34, spotlight_test 32, strategy_test
+   421 checks, 0 failed; flashlightpose_test rules ok; implantpose_test all passed; ctxanim_test, shovepose_test and implantpose_test
+   view on 443 models (the medpack's v_ and its 8 team hands copies among them) 0 failures. Not seen in a game yet.
+
+    client.dll MD5 : DCAB61153B29C00C2E48C0CD46EB0C6D
+    client.dll SHA256 : C3A38ED34674517A79EF88E6FA2016E1178D8D96D7E3640C8EA1DC22C1F4743C
+
+184. Strategy's window on the menu key: tabs, live chips, rows, help, confirmations (2026-12-18; docs\STRATEGY.txt 15.8; with st_menu.amxx;
+   branch strategy-mode)
+   Inert until the server sends H9StTab, and only while Strategy's HELLO stands on an h9_st_ map: every other mode is as before, and on
+   them arp_menu is Apollo RP's menu exactly as it was (st_menu passes it on off a Strategy map).
+   h9_sttab_model.h (new, no engine): the message H9StTab read into a model (OPEN, TABS, CHIPS, ROWS, TIP, NOTE, CLOSE; the bytes at the
+   top of the file), every index and string checked and cut to the client's limits (9 tabs, 6 chips, 12 rows, 95-character help lines),
+   the byte reader and the row flags shared with the ARP context menu (h9_arpctx_model.h). h9_sttab_ui.h (new): the layout (a heading
+   with the side and the commander, the chips, the tab strip with an icon a tab, the rows at the left, the detail pane at the right,
+   the answer line), the mouse and the keys (a tab or a row, a greyed row says why, a costly or destructive row armed by the first
+   click and chosen by a second within 3 s, Tab and the arrows, Enter, the wheel, ESC, a right click, the menu key), the sounds an
+   action asks for, and the drawing over arpctx::CtxCanvas: the ARP windows' panel, rail and band, corner brackets, a hover bar, a
+   white flash on a chosen row, a scan line as it opens, the help line wrapped to the pane. h9_sttab.cpp, .h (new): the message, the
+   canvas (the blended fill and the HUD font in the player's theme colour), the cursor, the mouse (inputw32.cpp, before the
+   commander's view), the keys (TeamFortressViewport::KeyInput, after the context menu), the game's own menu sounds for a click, a tab,
+   an armed row, a refusal and the server's answer, at most 10 commands a second ("sttab pick|tab|close <serial> ..."), and the hello
+   "sttab_hello 1" once Strategy's HELLO comes (and once more 10 s later). cl_h9_sttab (1; 0: the server's text menu),
+   cl_h9_sttab_state. hud.cpp (Init, VidInit).
+   tests: sttab_test 165 checks, 0 failed (the messages and every refusal, the cuts, a refresh keeping an armed row, the clicks, the
+   confirm and its lapse, the tabs, the keys, the layout on five screens, the longest help line fitting the pane at each);
+   render_sttab draws the previews (export-weapons\strategy\previews\ui) with the very Painters.
+
+185. The window's MAP tab: the Strategy map (2026-12-18; docs\STRATEGY.txt 15.6; branch strategy-mode)
+   A tab the server marks T_MAP has the map in the body and its rows (the zones) beside it: h9_sttab_ui.h's Painter calls a hook for the
+   box, h9_strategy_hud.cpp's H9Strategy_DrawMap draws the radar's own drawing there for the whole field (h9_strategy_calc.h MapView:
+   north up, round the overview's middle out to its edge, or round the zones out to the farthest thing the feed has) and the player's
+   arrow where he stands, the way he looks.
+
+186. The map's overview under the radar, the commander's minimap and the MAP tab (2026-12-18; docs\STRATEGY.txt 15.9; branch
+   strategy-mode)
+   gfx\overviews\<map>.spr and <map>.txt ("edge <units>", tools\strategy\overview_sprite.py), looked for once a map on an h9_st_ map;
+   h9_strategy_draw.h's Canvas has Backdrop, which the radar calls after its dark disc: the engine's canvas lays the sprite in the disc
+   as a fan of 48 triangles whose corners take the texture at the world points under them (h9_strategy_calc.h FromRadar, the radar's
+   transform inverted, and OverviewUV), at 0.92 alpha, then a little dark over it so the marks read. Turned with the view on the radar,
+   north up on the minimap and the MAP tab. A map without the files keeps the plain dark radar. h9_st_rustwater's ships with it.
+
+187. The wrist comes up with the Strategy window (2026-12-18; docs\STRATEGY.txt 15.8; branch strategy-mode)
+   h9_ctxanim.cpp: H9ArpWindow_IsUp counts the Strategy window, so the cursor is the player's and his left wrist comes up with its
+   light while it is open, as for Apollo RP's windows (the E context menus on Strategy's things are the ARP context menu's own window,
+   item 42, and raise it already). The server turns the animations on for a Strategy map (st_menu: h9_anim on 1).
+   One build for items 184 to 187. Tests of this build: sttab_test 165 checks, 0 failed; test_arpctx 41015 checks, 0 failed;
+   strategy_test 420 checks, 0 failed; commander_test 3536 checks, 0 failed; vgui_mouse_test 35 checks, 0 failed. Not seen in a game
+   yet.
+
+    client.dll MD5 : 42701C4BEA8892D8600E59A1614A688D
+    client.dll SHA256 : D3C34C27388E8FD7C57DEDDC8CC7B67485ADC46768A46A3E931EA7074A2C00BF
+
+191. The medpack's back screen, live (2026-12-18; docs\STRATEGY.txt 10.3; with st_medic.amxx's H9StMed; branch strategy-mode)
+   v_medpack.mdl has a bodypart "medpack_status" of ten submodels (export-weapons\medpack\build\models.mjs), the back panel's screen
+   in ten pictures (medpack_status.bmp, fullbright): bars 0 to 4, plus 5 while cooling down. h9_medpack_fx.cpp: H9Medpack_Init hooks
+   H9StMed (st_medic: byte charges, byte the most, byte the cooldown left in tenths; to the holder alone); H9Medpack_ViewBody, which
+   StudioModelRenderer.cpp calls before the view model is drawn, sets that bodypart's submodel on v_medpack.mdl and its team hands
+   copies (by the bodypart's name and base, the other bodyparts' bits kept): the charges as bars (quarters of the most, rounded up),
+   amber while cooling down, an empty screen outlined in red at none; with nothing heard, full and ready. h9_medpack_calc.h: Status,
+   Bars, StatusModel, ReadStatus, BodyWith. hud.cpp: H9Medpack_Init. h9_ownweapons.cpp: v_medpack.mdl 799916 bytes, FNV-1a 64
+   FC32689DAA32093D (was 762040, D61F230C1D06956C).
+   Tests of this build: medpack_test 110 passed (29 new: the bars, the submodel, the message, the body number); ctxanim_test,
+   shovepose_test and implantpose_test view on 443 models (v_medpack and its 8 team hands copies again among them) 0 failures. Not
+   seen in a game yet.
+
+    client.dll MD5 : E3C11687DDC70DF0CE5BC0DCBF8FFB29
+    client.dll SHA256 : E69366DB78C862D42B555778E15EB51C54FF9884FE45E813ABE45A8EB71A76C6
+
+195. Strategy's light buggy (2026-12-18; docs\STRATEGY.txt 8.10.11; with mp.dll change 85; branch strategy-mode)
+   No code of the client's changed: h9_vehicle_view.cpp and h9_vehicle_pred.cpp work from dlls/h9_vehicle_calc.h's table, which has
+   the buggy's row now (TYPE_BUGGY), so its seat's view, the crew's HUD, the seat keys, its exhaust and dust and the driver's
+   prediction come with it. Rebuilt for the table.
+
+    client.dll MD5 : 13BD71867C40D0F65B5AF3448517451B
+    client.dll SHA256 : B6A00CC4E9DA7042A70C4B14CE06B1AD65E0813DC4B44C65F68A3D8199A8BD14
+
+196. Strategy's artillery: its HUD, its ground mark, Q deploys (2026-12-18; docs\STRATEGY.txt 8.10.11; with mp.dll change 86; branch
+   strategy-mode)
+   h9_vehicle_view.cpp: H9VehHud's new fields (the deploy and its progress, the gunner's target and its mark's kind, the marks there are,
+   the range, why it cannot fire, the flight, the splash's radius). The crew's panel shows the artillery's legs (travelling, deploying
+   with a bar, deployed, packing up) and, for its gunner, his target (his aim or the kind and slot of the mark; attack2 the next), the
+   range and the flight, or why it cannot fire; where the shells will land is marked on the ground for him, a cross and the splash's
+   ring, green laid and loaded, amber loading, red out of range. The artillery's turret is not laid on his screen (it is laid on its
+   arc by the server: the turret as the server has it is drawn). Q and the middle mouse (+alt1) send h9_veh_act deploy for the
+   artillery's driver or gunner; the hint line says so. The prediction steps with the top speed as the wire gives it (the server now
+   drives at it). Built from the shared tree: the Strategy work of others then under way in cl_dll (h9_strategy_calc.h, h9_stfx_*.h)
+   is in it. Not seen in a game yet.
+
+    client.dll MD5 : BEF4A9085076029F3C9BB61847338E32
+    client.dll SHA256 : 3FCD84390936D3632FB5A2D6108DE0B068FB72291E71B0EF050F8DD71D629CFD
+
+197. Strategy's vehicles: the heat, each gun's rounds, a stalled engine, weapon groups (2026-12-18; docs\STRATEGY.txt 8.10.11; with mp.dll
+   change 87; branch strategy-mode)
+   h9_vehicle_view.cpp: H9VehHud's new fields (the rounds of his two guns, the heat, his seat's group mode and whether it has two). The
+   crew's panel: each gun's rounds (red when empty) and which button fires it by his group mode, a heat bar that flashes at the warning,
+   OVERHEATED and ENGINE STALLED said plainly; the warning tone (heat_warn.wav) to the crew while it runs hot, faster when overheated.
+   F (firemode) in a seat sends h9_veh_act group; the hint line names it. h9_vehicle_pred.cpp: H9VehSt's WIRE_STALLED holds the driver's
+   own predicted steps, as the server's do (no correction when his engine dies). Built from the shared tree: the helicopter's client
+   (h9_heli_pred.cpp) and the other Strategy work then under way are in it. Not seen in a game yet.
+
+    client.dll MD5 : 1597942719F4C106F6C2187885C77271
+    client.dll SHA256 : 632B35BF9319B6AA3D720E5849468E3D25DBD67DAFFD43EA70ABA0C1D06B4637
+
+198. Strategy's vehicles leave track and tyre marks (2026-12-18; docs\STRATEGY.txt 8.10.11; branch strategy-mode)
+   h9_vehicle_view.cpp: every vehicle in view (H9Veh_NoteEntity, where it is drawn) lays marks behind its two rear wheels or its tracks'
+   rear ends with h9_racefx_calc.h's PlaceSegment, the rally cars' own: a segment each time the point has gone 7 units over the ground (a
+   track, 32 wide, its links dark and light in turn) or 12 (a tyre's ribbon, 13 or 17 wide), only where the floor is within 14 units below
+   it and not a wall (MarkGround: one world trace a segment), so a vehicle standing still leaves nothing, one in the air or off a ledge
+   breaks its mark, and a tank pivoting scrubs its tracks round. One ring of 2400 segments for all of them (the oldest goes first);
+   H9Veh_DrawMarks draws them through sprites/ombra.spr's middle row (a ribbon with soft sides), alpha-blended, whole for most of
+   cl_h9_veh_marks_life (30 s) and faded over the last six, none past 4500 units, lifted a little more the farther they are. A new map
+   clears them. tri.cpp: H9Veh_DrawMarks in HUD_DrawTransparentTriangles. cl_h9_veh_marks (1), cl_h9_veh_marks_life (30). No server
+   cost and no message. Built with no warning from the shared tree: the helicopter's client (item 220) and the other Strategy work then
+   in the tree are in it. Not seen in a game yet.
+
+    client.dll MD5 : DF6D0FB21A7F385EB30C4157B5893ABB
+    client.dll SHA256 : 262A703CC58B7160D73BE18885B0213FF0A60E22AA71CCA90F11CE3646F8F9BC
+
+230. The overview's centre line: a map's overview square need not be round the world's origin (2026-12-18; docs\STRATEGY.txt 15.9;
+   tools\radar_maker; branch strategy-mode)
+   h9_strategy_calc.h: Overview has cx, cy (0 0 by default); OverviewUV lays the square round them; OverviewCentre reads
+   "centre <x> <y>" (or "center") from gfx\overviews\<map>.txt; MapView centres the MAP tab and the minimap on them; OverviewEdge takes
+   256 units and up (was 1000), for small maps. h9_strategy_hud.cpp EnsureOverview reads the centre beside the edge. A .txt with no
+   centre line (h9_st_rustwater's) is drawn as before. tools\radar_maker writes the line for an off-centre map (--centre origin
+   leaves it out for an older client). strategy_test CheckOverview covers it. In the 19:19 build (same client.dll as item 198).
+
+210. Strategy's Orbital Lance, drawn: the warning's ring, the beams, the banner (2026-12-18; docs\STRATEGY.txt 9; with st_lance.amxx's
+   H9StLance; branch strategy-mode)
+   Inert until the server sends H9StLance: off a Strategy map nothing is drawn and nothing is sent but the hello's answer there.
+   h9_stfx_calc.h (new, no engine): H9StLance (STRIKE, BEAM, END, STATE) and H9StPing read into an Fx, every id, count and size held to
+   the client's limits (8 strikes, 48 beams, 16 pings, 64 bytes); a strike's warning (the seconds left, a ring that pulses twice a second
+   and four times in the last two, the ring closing on it from 1.9 times, the dashes' and the sweep's turn), a beam's fall (0.12 s),
+   width and fade (0.9 s), the flash, the shock ring (out to 1.3 blasts), the embers and the light; who stands in a ring; the Lance's
+   cooldown as the game counts it down (READY, 2:14, FIRING). h9_stfx.cpp, .h (new): the messages, "st_lance_hello 1" once Strategy's
+   HELLO comes (and once more 10 s later), the world's pass (HUD_DrawTransparentTriangles, tri.cpp): the ring laid on the ground the
+   engine's traces find (72 pieces traced once a strike) as a dark band (sprites\h9\st_lance_shade.spr, index alpha) under an added red
+   band and a bright line (sprites\h9\st_lance.spr, tools\strategy\lance_sprite.py), the turning dashes, the closing ring, four chevrons,
+   the sweep, a faint red floor and the thin red targeting beam; each beam as three pillars turned to the eye (halo, warm middle,
+   white core) falling from the sky over it, a flash, a shock ring, embers, and a dynamic light as it lands; the commander's preview ring
+   under his cursor (amber, dashed); the HUD's banner "ORBITAL STRIKE 3.2 / LEAVE THE RED RING" for a player inside a ring (blinking
+   faster in the last two seconds). hud.cpp (Init).
+
+211. The Lance and the pings on the radars (2026-12-18; docs\STRATEGY.txt 9, 15.3, 15.6; branch strategy-mode)
+   h9_stfx_draw.h (new): over the radar's Painter, a strike as a red ring at its size that pulses while it warns, a closing ring, a cross
+   at its middle and the seconds left beside it; each beam's flash and embers; a ping as a cyan diamond with rings pulsing out (at the
+   rim when out of range). h9_strategy_hud.cpp draws it on the radar and the MAP tab, h9_commander_view.cpp on the minimap.
+
+212. A click on the MAP tab's map: the commander's mark menu, everyone else's ping (2026-12-18; docs\STRATEGY.txt 15.6; with
+   st_menu.amxx's st_map_mark, st_map_ping and H9StPing; branch strategy-mode)
+   h9_strategy_calc.h: MapDisc (the disc the map is drawn in, shared by the drawing and the click) and MapPoint (the world's point under a
+   pixel, the radar's transform inverted, nothing outside the disc). h9_strategy_hud.cpp: H9Strategy_MapPick (the point, and the ground's
+   height there by a trace from the world's top). h9_sttab_ui.h: the Layout's mapBox; a click on the map opens, for the commander, a
+   MARK MENU at the point (h9_stfx_calc.h MarkMenu: ATTACK, DEFEND, MOVE, RALLY, ORBITAL LANCE once researched and greyed with its
+   cooldown, CAMERA HERE in the top-down view, PING; kept inside the window), drawn in the window's own look with a crosshair at the
+   point; an item sends st_map_mark <kind> <x> <y> [z] or st_map_ping; a greyed one says why; ESC, a right click or a click elsewhere
+   let it go. Anyone else's click sends st_map_ping. The answer line says what a click on the map does. h9_sttab.cpp: the hook, the
+   Lance's state, CAMERA HERE (H9Commander_CameraTo). h9_sttab_model.h: PROTOCOL 2 (sttab_hello 2: the map's clicks and pings).
+   The pings: a cyan diamond on the world with the pinger's name and the distance, through walls, pulsing as it comes, six seconds;
+   a blip (sound\h9\strategy\st_ping.wav, tools\make-lance-sounds.py).
+
+213. The commander's view: LANCE [L], the minimap's mark menu (2026-12-18; docs\STRATEGY.txt 15.7; branch strategy-mode)
+   h9_commander_calc.h: BTN_LANCE (L) between RALLY and CLEAR (ten buttons; two rows of five on a narrow screen), TOOL_LANCE,
+   CLICK_LANCE. h9_commander_draw.h: the LANCE button in red, greyed with its cooldown under it until the Lance is ready; the info box
+   for the Lance in hand. h9_commander_view.cpp: L or the button takes the Lance in hand (refused with a buzz until ready); its ring
+   stands on the ground under the cursor; a click strikes there (st_lance_at); a tool in hand works on the minimap too; a right click
+   on the minimap opens the mark menu there (in the dot font: the marks, the Lance, camera here, ping); ESC lets it go;
+   H9Commander_CameraTo for the window's CAMERA HERE.
+   One build for items 210 to 213, from the shared tree (the other engineers' Strategy work then under way in cl_dll is in it).
+   Tests of this build: stfx_test 367 checks, 0 failed (new: the messages and their refusals, the shapes over time, who stands in a ring,
+   the cooldown, the pings, the mark menu, the map's click back to the world against ToRadar over every pixel of the disc, the drawing);
+   sttab_test 185 (20 new: the map's clicks, the menu, its keys); commander_test 3596; strategy_test 429; all 0 failed. Previews:
+   export-weapons\strategy\previews\ui 19 to 19c (render_sttab) and previews\lance\06 (commander_test). Not seen in a game yet.
+
+    client.dll MD5 : DF6D0FB21A7F385EB30C4157B5893ABB
+    client.dll SHA256 : 262A703CC58B7160D73BE18885B0213FF0A60E22AA71CCA90F11CE3646F8F9BC
+
+199. Strategy: the commander sits in the command truck; the vehicles' menus; HEAD's helicopter camera hook put back (2026-12-18;
+   docs\STRATEGY.txt 15.7, 8.10.11; with mp.dll change 88; branch strategy-mode)
+   h9_vehicle_view.cpp: in the command truck's command seat (ROLE_HQ) nothing of a seat's is done (InHq: no seat's eye, HUD, seat keys or
+   held movement; H9Veh_InSeat is false there): the command view is his camera and keys; when the truck's hull and armour fall (its
+   H9VehHud) the view's red edge flashes (H9Commander_Hurt). The crew panel's seat list stops at KeySeats. HEAD's CmdCamera hook of the
+   helicopter (a pilot's R toggles cl_h9_heli_chase), which 32d2ad29 had put inside SlotOf (it did not compile), is back at the top of
+   CmdCamera. h9_commander_view.cpp/.h: H9Commander_Hurt. tests/render_sttab.cpp: the Vehicles tab with "Side's vehicles", that page,
+   a seated artillery gunner's and a stalled tank driver's Team tab, an Engineer's E menu on a vehicle (sttab_test 185, PASS). Built with
+   no warning from a clean export of its commit's tree. Not seen in a game yet.
+
+    client.dll MD5 : E9FBEFCBD5E4A73CE15BCDDBF9B2380E
+    client.dll SHA256 : 1ADC624A0836F9B1D16E9CE8A33DCC1770BBBF55325D9EFEF161C4F6CD91FEDB
+
+220. Strategy's helicopter: its pilot's prediction and camera (M4's feasibility spike; 2026-12-18; docs\STRATEGY.txt 8.11; with mp.dll
+   change 115; branch strategy-mode)
+   h9_heli_pred.cpp, h9_heli_pred.h (new): the pilot's client predicts his helicopter with dlls/h9_heli_move.h, by the ground vehicles'
+   rule: each command carries a tag (usercmd_t impact_position[0]) and, for a helicopter, the view's yaw as a whole number
+   (impact_position[1]), since its nose follows his look and both ends must fly the same number; the engine's own prediction steps it
+   through HUD_PlayerMove with pmove's traces (the map and its brushes only, as on the server); H9HeliSt is the server's word, and a
+   difference is corrected by flying the later commands again and eased out of what is drawn. cl_h9_veh_predict 0 turns it off; the
+   look is still sent. cl_h9_heli_chase (1, saved): the camera behind a helicopter, R switches it.
+   h9_vehicle_pred.cpp: its entry points hand a DRIVE_AIR type to h9_heli_pred.cpp. h9_vehicle_view.cpp: the camera's choice for a
+   helicopter, and no wheel dust under one. Everything else (the seat's view, the crew's HUD, the seat keys, another's helicopter
+   drawn between its packets) comes of the type's row in dlls/h9_vehicle_calc.h.
+   dlls/h9_heli_move.h's roof's-edge change (mp.dll change 115) is the client's as well: the pilot's client flies the same step, so
+   mp.dll and client.dll must be one build's pair, or his helicopter is corrected by the server wherever the two steps differ (near
+   the ground with the nose or the boom lowest). The prediction has run only in tests/heli_test.cpp; no pilot's client has flown it.
+   Built from the shared tree (the other engineers' work then under way is in it).
+   DEPLOYED 2026-12-18 as one pair with mp.dll: a clean build of commit 59bfd932's tree (git archive, no working-tree file),
+   cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under the heavy-job lock.
+
+    client.dll MD5 : D43DBC7E31BBEF7D17722D5CF5394246
+    client.dll SHA256 : CA5495F0C940A3F207709CD1C5F1E8952EB04F7237794E143FF3DF13E92426B0
+
+231. A model with more than four attachments no longer closes the game (2026-12-19; branch strategy-mode)
+   StudioModelRenderer.cpp StudioCalcAttachments: the SDK ended the process with exit(-1) for a model with more than four attachments
+   (cl_entity_t has four slots). Strategy's vehicles have 8 to 15 (st_apc 15, st_tank and st_arty 12, st_truck 10, st_buggy 8), so
+   the first client to draw one closed at once, with nothing on screen (the line goes to the developer console only). Two listen
+   games on h9_st_rustwater closed that way on 2026-12-18 (21:08 and 21:23). Windows named easy_http_amxx.dll (0xc0000409 at
+   +0x9bdb6, its CRT's abort), because the module's teardown at that exit is where the process faulted. The two crash dumps show
+   client.dll's exit(-1) beneath it, drawing models/h9/strategy/st_truck.mdl. Now the first four are kept; the others (the
+   server's seats, eyes and fx points) are not worked out on the client. tools\studio_attachments_check.py (was
+   cl_dll\tests\check_attachments.py) fails on the old code and passes
+   now, and lists the shipped models with more than four.
+   DEPLOYED 2026-12-19 as one pair with mp.dll: a clean build of commit 3df4f556's tree (git archive, no working-tree file; it holds
+   mp.dll change 96 and client.dll item 231), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under
+   the heavy-job lock.
+
+    client.dll MD5 : 0D3801BDCB67B46AA130111ED3947B4A
+    client.dll SHA256 : AFDFDF046048BF4F6E01298412EAE4ED3AC515D33006606DFF376A9B7159A803
+
+236. Strategy's first in-game pictures, fixed: the black squares, the team chat window, the bottom-left boxes (2026-12-19; docs\STRATEGY.txt
+   4.4, 15.4; with mp.dll change 121; branch strategy-mode)
+   h9_vehicle_view.cpp: the exhausts' puffs were sprites/black_smoke1.spr, TS's, an ADDITIVE sprite (texture format 1) drawn blended
+   (kRenderTransAlpha): its black background is opaque that way, a dark square round every puff. They are now sprites/h9/st_smoke.spr
+   (index alpha, made by tools\strategy\smoke_sprite.py; mp.dll precaches it), else HL's steam1.spr, each puff in its own colour (a dark
+   exhaust grey; the dust sandy). The rest of the squares were the server's TE_SMOKE (mp.dll change 121).
+   h9_teamchat.cpp: the [TEAM] window was a box standing open in every frame. It is now on the screen only while the player types in it
+   and for 10 seconds after a line comes into it (h9_strategy_calc.h WindowShown, tests\strategy_test.cpp); H9TeamChat_Rect gives its box
+   to the panels that keep clear of it.
+   ts_status.cpp: in Strategy the credits box says "team credits" (ts_strategy sends the side's pool in TSCash); the free slots box is not
+   drawn at 255, "no limit" (mp.dll change 121 holds the count to a byte: a lifted limit, 999, showed as "231 free slots").
+   DEPLOYED 2026-12-19 as one pair with mp.dll: a clean build of commit cb2e343c's tree 65839894 (git archive of reTS, no working-tree
+   file; it holds mp.dll change 121 and client.dll item 236), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl
+   client, under the heavy-job lock at below-normal priority.
+
+    client.dll MD5 : 9563B2B9B2AF1B72F069D1D6B4CCC2FE
+    client.dll SHA256 : 5E532D502CC154977C2EC3EE21BD70A31DE3C42D86FD9AC262AB8471E911ADBF
+
+237. The local crew's own turret through the same controller setting as the server's (2026-12-19; with mp.dll change 122; branch
+   strategy-mode)
+   StudioModelRenderer.cpp StudioCalcBoneAdj: the crew's own turret and wheels (H9Veh_Controller) went through a copy of the SDK's
+   SetController, with its wrap of a full-circle controller into 0..360: a -180..180 turret turned to the right was drawn pointing back
+   on the gunner's own screen too. It now calls h9ctl::Setting (dlls/h9_controller_calc.h), the server's own, so the two agree.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree: mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49,
+   client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+240. Strategy's notices as popups, the status panel at the left and the live bars under the crosshair (2026-12-19; docs\STRATEGY.txt
+   15.10; branch strategy-mode)
+   h9_stnote.cpp (h9_stnote_calc.h, h9_stnote_draw.h): the user message H9StNote (ts_strategy's st_notify) as toasts stacked under the radar
+   at the right: an icon, a title, a line of detail, the side's colour, info / warning / alert with a soft sound each (sound\h9\strategy\
+   note_*.wav, tools\strategy\note_sounds.py), rise, slide, fade and a life bar; the same news merges ("x3", the sender's plural), a
+   burst goes into one "more" toast (three at once, then one every 1.25 s; alerts never wait); a history of 32 (st_notices, and N or the
+   NOTICES button in the Strategy window, h9_sttab.cpp). The side's status panel at the left (op STATUS: credits, commander, zones and
+   refineries as cells, tickets, votes, respawns cut, the hold to victory) and four live bars under the crosshair (op PROGRESS). The
+   column keeps clear of the radar (H9Strategy_RadarRect), the kill feed, the H9 VGUI's panels (H9Vgui_ShownRects), the team chat window,
+   the crosshair, the Strategy window and the commander's view; sizes from 1080p, the HUD font unscaled; the look is h9note::Style's
+   tokens. _h9stn tells the server; cl_h9_st_notices, _sound, _max; cl_h9_st_notices_demo and _state. tests\stnote_test.cpp (637
+   checks: the message, merges, rate, full stack, history, sounds, timing, wrap, icons, the column at 800x600 to 2560x1440 with the
+   radar, a panel, the window and the top-down view); tests\render_stnote.cpp draws the previews.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+260. The driver's prediction meets other vehicles hull against hull, as the server does (2026-12-19; docs\STRATEGY.txt 8.10.3; with mp.dll
+   change 140; branch strategy-mode)
+   h9_vehicle_pred.cpp: pmove's filter leaves the vehicles and wrecks out of the step's traces (VehicleOfPhysent: a physent's model name,
+   as pmove keeps it, cut to its 32 bytes), and H9VehPred_Others gives the step the vehicles in pmove's physents as oriented boxes
+   (dlls/h9_vehicle_move.h Others), so the driver's own screen stops, slides and glances where the server does and no correction comes
+   for it. A push the server gave another vehicle is corrected and eased as a shove was. h9_heli_pred.cpp: the helicopter's prediction
+   asks the same (it lands on a roof, a hull stops it). Tests: dlls/tests/vehicle_move_test.cpp (the same body bit for bit among parked
+   vehicles on the server's kind of map and the client's).
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+241. On a Strategy map, every plugin's chat, centre and HUD text in the H9 look: the router (2026-12-19; docs\STRATEGY.txt 15.10b; branch
+   strategy-mode)
+   text_message.cpp MsgFunc_TextMsg: a plugin's chat line (HUD_PRINTTALK) and centre line (HUD_PRINTCENTER) go to H9StNote_TextMsg,
+   which on a Strategy map with cl_h9_st_notices 1 makes them notices (h9_stnote_calc.h RouteLine: the "[TAG]" is the title and the
+   kind, colour codes and line breaks out; a centre line is the player's own). Players' chat is SayText and is never touched.
+   message.cpp CHudMessage::MessageAdd: a HUD text (TE_TEXTMESSAGE) goes to H9StNote_HudText and is drawn as an H9 panel at its place
+   for its time (HudTextPanel; the same channel replaces, an unchanged line keeps its start). tests\stnote_test.cpp 660 checks.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+261. The driver's prediction climbs ramps as the server does (2026-12-19; with mp.dll change 143 (its commit 382590e4 called it 142, which
+   change 142 of fff14455 already had); branch strategy-mode)
+   dlls/h9_vehicle_move.h is compiled in: a ground surface (41 degrees or flatter) is no wall to the step's rays, and they lean with the
+   hull (mp.dll change 143 says why). The driver's own screen climbs where the server does.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+262. The driver's prediction meets the map's wrecks, girders, slabs and tank traps as the server does (2026-12-19; with mp.dll change 144;
+   branch strategy-mode)
+   h9_vehicle_pred.cpp ListStatics: twice a second, every entity in this frame's packet whose model is one of h9_vehicle_move.h's set
+   pieces (PropOf) as a hull; H9VehPred_Others gives them to the step (and the helicopter's) after the vehicles, so the driver's own
+   screen stops where the server does.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+280. Weather on a tall map: rain, snow and sand fall on Rustwater at last (2026-12-19; branch strategy-mode; the owner's playtest: "I saw the
+   fog haze but never the actual effects on that map", even with h9_weather_set)
+   h9_weather_calc.h Field::REACH 8192 -> 65536. Each column of the weather's field looks up from the eye for the sky and down for the
+   floor, at most REACH. Rustwater's sky is at z 10,240 over a valley floor near 0, out of reach: no column was open, so no drop, flake,
+   grain, sheet or drift was drawn, the wind's and the rain's sound (by how near the open air is) was silent and bodies stayed dry; the
+   fog, worked out apart from the field, showed. Every column now reaches a big world's whole height (+-32,768). The map's sky walk
+   (h9_weather_sky.h) was never the fault: weather_sky_test on Rustwater, 20,000 places, 100% under the sky.
+   tests\weather_calc_test.cpp: a tracer that honours a line's length, the valley's column under a sky 10,240 up and a big world's floor
+   to ceiling: FAIL with 8192, pass with 65536 (all of the test passes).
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+263. The helicopter's prediction meets the buildings, frames and barricades as the server does (2026-12-19; with mp.dll change 146;
+   branch strategy-mode)
+   h9_heli_pred.cpp LeaveOutAllButMapAndBuildings: pmove's traces keep the map and the boxes with an st_ model that is no vehicle's
+   (h9_vehicle_pred.cpp H9VehPred_IsVehicle), so the pilot's own screen stops where the server's flight does.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+330. No more "CL_GetLocalPlayer: client entities are not initialized yet" spam in the console (2026-12-19; branch strategy-mode)
+   cdll_int.cpp HUD_Frame: H9CtxAnim_Frame, H9RallySnd_Frame and H9Snd_Frame each ask the engine for the local player every frame; at the
+   menu, while connecting and after a disconnect the engine has no client entities and warns on every call. They run only while
+   GetMaxClients() > 0 and entity 0 exists.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+320. No TS buy menu on a Strategy map (2026-12-19; docs\STRATEGY.txt 10.1; branch strategy-mode)
+   ts_spectate.cpp: TS opens its config menu (Use New/Last/Empty Config, Buy, Remove Item...) as the local player starts waiting to
+   spawn. On a Strategy map, where the weapons come only from the kit and the server refuses every buy, it came up over the Strategy
+   window at every join and death (the owner's playtest: menus "overlapping" before Strategy's own). It is not opened while
+   H9Strategy_Active(); ts_commands.cpp's "buy" does nothing there either.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+300. The commander's view queues an order with Shift + right click (2026-12-19; docs\STRATEGY.txt 14.3; with st_units.amxx's queue,
+   st_order_queue; branch strategy-mode)
+   h9_commander_calc.h OrderQueue: a right click on the ground with Shift held sends st_order +<kind> x y z (the server adds it to the end
+   of each selected unit's queue); without Shift it sends st_order <kind> as before, which replaces the queue. h9_commander_draw.h: the
+   selection's info box says "ENEMY BUILDING: ATTACK  SHIFT: QUEUE" (the row count is unchanged). tests\commander_test.cpp checks it.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+264. The driver's and the pilot's prediction meet a turned building by its footprint, as the server does (2026-12-21; with mp.dll change
+   148; branch strategy-mode)
+   h9_vehicle_pred.cpp FootprintOf: a physent with an st_ model whose entity carries a footprint in its startpos (the server's, mp.dll
+   change 148) is left out of the vehicle step's traces and given to it as a hull (H9VehPred_Others), from this frame's physents;
+   h9_heli_pred.cpp leaves it out of the flight's traces too (H9VehPred_IsFootprinted). The shared step drives over low set pieces and
+   the flare sees roofs, as on the server.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+321. The server knows from the connect on that this game draws the Strategy window (2026-12-21; docs\STRATEGY.txt 15.8; branch
+   strategy-mode)
+   h9_sttab.cpp: the userinfo key _h9sttab is the window's protocol (2) while cl_h9_sttab is on, 0 off, set at the start and kept in
+   step every frame. The server only learned it from the hello (sttab_hello), which goes once Strategy's own HELLO has come, so a menu
+   shown before it went out as the old menu and the window came as well later: the owner's "duplicate old vgui and the new vgui, so you
+   have to go through the same menus twice". st_menu's one decision (has_window) reads the key first, the hello after.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+242. On a Strategy map, the kill feed in the notices' look, and every non-player SayText line as a notice (2026-12-21; docs\STRATEGY.txt
+   15.10b, 15.10d; with mp.dll change 130; branch strategy-mode)
+   death.cpp: DeathMsg's flags byte (mp.dll change 130: 1 monster, 2 headshot, 4 a vehicle's kill; a missing byte reads as none) and each
+   death handed to H9StNote_Kill; CHudDeathNotice::Draw draws nothing while H9StNote_KillFeed (a Strategy map, cl_h9_st_notices 1).
+   h9_stnote*: KillFeed (rows that merge a burst of the same killer and weapon within 4 s, 5 rows, hud_deathnotice_time) drawn at the top
+   of the notices' column (KillRows: side colours, a vehicle's icon, a skull for a headshot, "+N"), the notices under it.
+   saytext.cpp: a SayText line that is not the game's own player chat (h9_stnote_calc.h IsPlayerSay: "\x02" ["(TEAM) "] <the speaker's
+   name>: from his index) goes to H9StNote_SayText: client_print_color, a server's say. tests\stnote_test.cpp 687 checks.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+243. Strategy's notices in the UI v2 look (2026-12-21; docs\STRATEGY.txt 15.10; with client.dll item 250's command UI; branch strategy-mode)
+   h9_stnote_v2.h: the toasts, the kill feed, the live bars, other plugins' HUD texts, the status panel, the history and the Strategy
+   window's NOTICES button drawn through h9_cmdui.h / h9_cmdui_kit.h to the design's numbers (toast 420 x 66 or 42, chamfer 10, the
+   level's wash and colour, the side's rail, line icons, Orbitron / Rajdhani / Share Tech Mono, segmented life bars; kill rows 40 tall
+   with the weapon's icon, KILLED YOU / TEAM KILL tags, an orange frame for the player's own kill). h9_stnote.cpp picks it while
+   H9CmdUi_On() (cl_h9_st_ui 1); the column's arithmetic is the same (Metrics' v2 sizes, MetricsV2). cl_h9_st_notices_max 3 by
+   default (the owner's minimal HUD). tests\render_stnote_v2.cpp draws the previews over tests\cmdui_raster.h.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+244. On a Strategy map, the last notices out of the chat and the HUD text: print_notify, TS's own notices, the server's console lines
+   (2026-12-21; docs\STRATEGY.txt 15.10b; with engine-h9-printhook.patch; branch strategy-mode)
+   text_message.cpp: a plugin's print_notify line (HUD_PRINTNOTIFY) goes to H9StNote_TextMsg and is a notice (it stays in the console).
+   ts_message.cpp: TS's TSMessage (a headshot, a blade kill), localised, goes to H9StNote_TSMessage ("Headshot" with the skull, else
+   "The Specialists"). h9_stnote.cpp hooks H9Print, which engine-h9-printhook.patch hands over for each svc_print line: on a Strategy map
+   with the console closed it is a notice ("Server says" for the server console's say). The demo's sample line names no side.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+   The H9Print half waits for a xash.dll built with engine-h9-printhook.patch (the engine's next install).
+
+350. The sides' names and tags from the server's cvars, not a fixed MSR / Insurgents (2026-12-21; docs\strategy\STRATEGY_ADMIN.txt; with
+   st_radar.amxx's op 9; branch strategy-mode; commit f0d37347)
+   h9_strategy_calc.h: the radar message's op 9 NAMES (byte n, then for each side a name and a tag, each a length byte and its
+   characters; control bytes dropped) fills Model.sideName and sideTag; h9st::SideName gives the side's name ("Side 1" / "Side 2"
+   until told) and SideTag its short form (the name when there is none). st_radar sends it with every full picture (connect, team
+   change, match, map start), from tsm_teamN_name_h9 / tsm_teamN_tag_h9 (st_side.inc). h9_commander_draw.h: the commander view's
+   title is "COMMAND VIEW  <the side's name in capitals>" where it was MSR or INSURGENTS. tests: strategy_test checks the op. Entry
+   written at the install (the commit gave the number without a note).
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+357. The adventure's inventory title keeps the job: a faction rank shows (2026-12-19; H9ApolloRP\ORIGIN.txt 179; from fix/main-playtest-fixes, main's item 177)
+   h9_arpinv_draw.h: the title of the adventure's window (MSInv head) put the character's class, level and power and the credits in
+   the job's place and left the job out, so a faction rank and its title ("Officer, Iron Wolves", which come as the job) never showed
+   on an adventure map. The longest form now keeps the job beside the name ("Deoroot  |  Novice  |  Heavy, level 3, power 87  |
+   CREDITS ..."), and the old line and its shorter forms follow it when the title has no room. ARP_Core runs ARP_H9Carry on adventure
+   maps as well, so the load line comes there too. tests: test_arpinv 34657 checks, 0 failed, from the merged tree. The branch's other
+   client changes, the console spam guard and Field::REACH 65536, are here already as items 330 and 280.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+360. H9's one-flag userinfo keys go as ONE key, _h9f, to a server that reads it: room for TS's team key (2026-12-21;
+   docs\H9_USERINFO_FLAGS.txt; STRATEGY_FIX_LOG #28; with mp.dll change 150 and engine-h9-userinfo*.patch's 1024 bytes; branch strategy-mode)
+   A human's userinfo was 499 of 512 bytes, so TS's "team" key never fitted and the drift check's jointeam killed living players.
+   h9_uinfo.cpp (new): the 23 one-flag keys of dlls\h9_uinfo.h (_h9corpse, _h9gore, _h9qt, _h9race, _h9hive, _h9wx, _h9st, _h9stn,
+   _h9sttab, _h9rage, _h9tts, _h9arphud, _h9chatbubble, _h9bank, _h9rank, _msabil, _mschar, _msimp, _msboss, _msshield, _mslog,
+   _msobj, _msslots) are plain cvars now (their CVAR_CREATE lost FCVAR_USERINFO; the parts set them as before), and h9_uinfo.cpp puts
+   them in the userinfo with PlayerInfo_SetValueForKey four times a second: one by one, as every client did, until the server stuffs
+   "h9_uinfo 1"; then, while connected to that server, as _h9f ("1,1,1,1,1,1,1,1,2,1,1,1,1s,1,2,2,2,1,1,1,1,1,3"), set before the
+   single keys are taken out. Elsewhere, and at the menu, one by one again. cl_h9_uinfo_pack 0 keeps them one by one. A plain cvar
+   _h9f keeps config.cfg from saving the key. _h9vgui, _h9arpvgui, _msinv and the engine's keys stay keys of their own.
+   Measured (h9_st_rustwater, clientinfo 0): 323 bytes at join, 336 with the team key (505 and 523 without the packing).
+   DEPLOYED 2026-12-21 in the pair built from strategy-mode e128b8fa's tree with this change (the shared reTS tree held no other
+   change: git status), cmake --build reTS\build-win32 --config Release --target hl client, heavy-job lock, no game running:
+   mp.dll SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8, client.dll SHA256 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58; with msscript_mm.dll item 74.
+
+340. The view distance: cl_h9_viewdist, the server's far clip, and a Strategy map's haze (2026-12-21; docs\STRATEGY.txt 20.4; with
+   ts_strategy.amxx's st_viewdist and ref_gl.dll's engine-h9-farcull.patch; the perf engineer's work, finished on strategy-mode)
+   h9_viewdist_calc.h (tested by tests\viewdist_test.cpp, all passed): the limit is the server's (1.73 x sv_zmax from the movevars,
+   the renderer's far clip) or the player's own cl_h9_viewdist when nearer (0 none; no nearer than 2048); the commander's view from
+   above takes it 4 times as far, as its haze. ts_emitter.cpp TS_ApplyFog pulls the frame's fog in to end at the limit (its start no
+   later than 0.6 of its end) and gives such a fog, and a Strategy map's haze, as TriFog kind 3: drawn whatever gl_fog says, with the
+   sky in it, so the renderer's cut past the fog's end is all haze for everyone. Where the map has no fog, the player's own distance,
+   or a Strategy map, brings one, from 0.4 of the limit, in the colour of the sky's horizon, greyer (h9_weather.cpp
+   H9Weather_SkyFogColor). A map without fog elsewhere keeps its look. On a Strategy map with the server's limit holding, a
+   haze that ends nearer is pushed OUT to the limit too (Apply's stretch; a fog ending before 16,000, a storm's, never), so
+   st_viewdist chooses the view both ways (tests: 3 more checks). hud.cpp registers cl_h9_viewdist (archive); view.cpp hands
+   TS_ApplyFog the movevars' zmax and sky.
+   DEPLOYED 2026-12-21: client.dll SHA256 89B91BC33BCCBD5723739107BF8D61383CBEA5EF977D91F9D85251EDF7C0EB1C (target client alone; mp.dll B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 unchanged).
+
+340b. The player's own view distance only on a map listed in ts/viewdistance_maps.ini (2026-12-21; docs\STRATEGY.txt 20.4; owner's
+   wish; commit 3e112be6)
+   ts_emitter.cpp H9Vd_Listed reads the file once a map (CHud::VidInit's H9Vd_NewMap marks it) with h9_viewdist_calc.h MapListed
+   (exact names, * and ?, any case, comments, bad lines skipped; no file: no map). cl_h9_viewdist counts only on a listed map; the
+   floor is 4096 (MIN_OWN, was 2048), the server's far clip stays the ceiling. viewdist_test all passed.
+   Checked live: h9_te_meridian (not listed) at cl_h9_viewdist 0 and 4096: the same wpoly, epoly and models in every view on both
+   renderers, fps at the 200 cap (scratchpad opus\vd\results-meridian.json, shots-meridian).
+   DEPLOYED 2026-12-21: client.dll SHA256 78EECAE5E29034102923F2ABC046773BCD79607C13A10829560824602876EBBE (target client alone; mp.dll B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 unchanged).
+   LATER THE SAME DAY: H9Vd_Listed is keyed on the level's name (read again when it changes), not on VidInit alone: at the first
+   VidInit of a game the engine may still name the menu's background level. Checked live with a trace build (Rustwater, listen
+   server): listed 1, cl_h9_viewdist 4096 reaches the fog as the limit. DEPLOYED: client.dll SHA256 F17FC22B2BE0F1D19120AC8278FF12F425CECBAE5475F2DCEC2BBFC7A5C8403B.
+
+361. Strategy's screens in the UI v2 look (2026-12-21; docs\STRATEGY.txt 15.7 to 15.11; branch strategy-mode; commits 99729459, c71d1fa3)
+   New files, each a drawing header with a preview test (tests\render_*_v2.cpp) and the wiring in its .cpp: h9_sthud (vitals, weapon,
+   zones, wave strip), h9_cmdhud (the command view), h9_vehhud (vehicles), h9_respawn, h9_teamsel, h9_vote, h9_board (the scoreboard).
+   They stand on a Strategy map only (H9CmdUi_On); every other mode draws as before. The wave shows how many wait, not who.
+
+362. The vehicle designer's window, the full-screen map, the clear command view (2026-12-21; docs\STRATEGY.txt 8.7, 15.7, 15.10;
+   with mp.dll change 152; st_factory, st_menu, st_vmod; branch strategy-mode)
+   h9_vehdes*.h/.cpp: the designer, fed by H9StNote ops 10 to 13; h9_mdlpic.h draws a model's picture. h9_fullmap*: the map on N
+   (h9_st_map), zone names by op 15. h9_force_v2.h: the FORCE WAVE button (op 14). h9_stnote.cpp: the limit of 32 messages a second
+   counts notices only; the windows' data came in bursts and lost its last message. h9_board_v2.h: a name is measured first, no badge
+   shortens it. ts_emitter.cpp TS_ApplyFog and h9_weather: from the command view there is no haze, fog, rain, snow or sand in the air;
+   what lies on the ground stays. h9_weather_blast.inl: a tank's shot lifts dust, snow and puddles. h9_heli_pred.cpp: the map's fence.
+   DEPLOYED 2026-12-21 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 334958F6DC1A144181849DC0CB303A2AA2A1634B63CB0DE6FE9A40E368D60E61, client.dll SHA256 B5A7BE6EBEDD6078B646839C9F400850FD9B7651365616450F8CF1F6AAAC793A.
+
+363. Dust behind the vehicles, the armour kinds, the shield on the bar, the chat's ping (2026-12-21; docs\STRATEGY.txt 5, 7, 8, 15;
+   with mp.dll change 153; st_factory, st_vehicles, st_mines, st_aa, st_radar, st_shield; branch strategy-mode)
+   h9_vehdust*: a vehicle on the move lifts sand, snow, dust or spray by what its wheels stand on (cl_h9_veh_dust). h9_vehdes_v2.h,
+   h9_vehhud_v2.h: reactive, cage and composite armour, smoke and flares, the lock-on warning. ts_weaponbar, h9_sthud: the combat
+   shield is a cell of the weapon bar. h9_teamchat, saytext: a sound with a chat line on a Strategy map. h9_board_v2.h: a lighter bot
+   sign. h9_gore: a shell that goes through a man takes him apart.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 2B392B5D0F46F0A60FEA1B13456C299954186D8BFEB02ED9974A510A3DE3E62F, client.dll SHA256 69FBD675195B55BD56F1D2B66D0A8BE8BE8CA16BEB9192A9FB111814CBDDD802.
+
+364. The crews seen at their guns, watching a driver, the parachute, the flash at a gun's muzzle, the held sentry kit (2026-12-22;
+   docs\STRATEGY.txt 5, 6.3, 8.1, 8.12, 8.24; with mp.dll change 154, tsx_amxx.dll, the vehicle models with hatches, the MG tower with
+   room for a man and the plugins of weapon 50; branch strategy-mode)
+   h9_vehcrew*: whoever sits or stands in the open in a vehicle is drawn as his own player model, hands on the gun, the wheel or his
+   knees (H9VehCrew; cl_h9_veh_crew), with his name when aimed at; an MG tower's man by the same code; one's own body from the seat,
+   without the head; from a gunner's seat the eye is behind the ring sight, so the ring lies round the crosshair (SwivelEye, TowerEye).
+   h9_vehchase_calc.h: the camera behind a vehicle climbs over the hull at a wall and gives way to the seat's view without room.
+   h9_vehicle_view.cpp: seats whose gun turns by itself (tank commander, helicopter doors), a spectator's camera on
+   the vehicle (H9VehSpec), the tower's gun in one's own hands. h9_vehflash*: fire, light and smoke at a vehicle's muzzle (H9VehFire; cl_h9_veh_flash;
+   sprites/h9/st_muzzle.spr). h9_vehdust*: what the wheels throw up, plain to see. h9_vehhud_v2.h: seconds to the next shell, a dark edge
+   round the crosshair's ticks. Tests: vehchase_test, vehcrew_test, vehflash_test, vehdust_test, parachute_test.
+   h9_parachute_view.cpp and pm_shared/h9_parachute.h: the parachute. Weapon 50: the Sentry Kit's viewmodel, ghost and bar cell.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 BE17F59D4C1D8C84EE3B8355BE8AD9B7FF2FCE7730CB98660F51BEEEDA228FC2, client.dll SHA256 AA1F8A3F3F083B67AAD65D4FA1C0E8B20422FDECBB3B57902B4776590E350B5E.
+
+365. Strategy: supplies on the map, name plates, one click selects, the badge after a resize, the helicopters' smoke and voices (2026-12-22;
+   docs\STRATEGY.txt 8.12, 8.19, 8.25, 8.26, 15; with mp.dll change 155, the plugins of the same commit; branch strategy-mode)
+   h9_supply_calc.h, h9_fullmap*, h9_sttab*: each place's stock beside its mark, the supply trucks and lost crates, the SUPPLIES / TRUCKS
+   list, a tooltip with the kind of what is under the mouse; the Radar Mast's mutants and AI soldiers (userinfo _h9st "12").
+   h9_sttab*: a click selects a row, its button, Enter or a double click does it (op VERBS). h9_stnote*, h9_respawn_v2.h: NO SUPPLIES;
+   the notices stay clear of the NOTICES button, the line under the crosshair hides under an open window. h9_stplates*: name and health over one's own side and vehicles, the commander's star
+   (cl_h9_st_plates 1). h9_cmdui*: how solid the panels are (cl_h9_ui_opacity 1). h9_vidinit.h: a new size of the window is no new map,
+   so the scoreboard keeps its career levels, pictures and signs, and the seat, implants and shielding stay. h9_stkeys.h: the key's own
+   name in a notice; F4 opens the orders to nearby AI where it is free (st_nearby). h9_helifx*: smoke, sparks, fire, turbine and warning
+   tone of a hurt helicopter (cl_h9_heli_sounds 1). h9_vehicle_view.cpp, h9_vehhud_v2.h: rounds go where the crosshair is, GUN AT ITS
+   LIMIT in red, the tower's camera behind. ev_ts.cpp: no concrete sound over a vehicle that is hit. Weapons 41 (light) and 51 (satchel).
+   Tests: sttab_test, stnote_test, strategy_test, stkeys_test, vidinit_test, vehicle_test, all passed.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 F6ABFEBCB5D52CFD552990579CD8832B1597944E5B7C0777C3B3A14DF55C9ABE, client.dll SHA256 DF76EE9A319B3EE4254C580CF26377C972D418437DC5347607F07717F06AC6F8.
+
+366. Strategy: the class icon in the name plate, and three things of TS put back beside the new HUD (2026-12-22; docs\STRATEGY.txt 15.1, 15.2b,
+   15.10f, 8.12; with mp.dll change 157; branch strategy-mode)
+   h9_stplates*, h9_cmdui* SpriteFrame, entity.cpp: ts_matchmode's class icon stands left of the name in the plate; the one floating over
+   his head is left out while the plate shows it, and one that would lie on another man's plate is drawn beside it.
+   h9_sthud_v2.h DrawCarried, ts_weaponbar.cpp: the row of carried weapons while the bar is shut (cl_showequipment 1 to 3).
+   h9_respawn*, vgui_SpectatorPanel.cpp, vgui_TeamFortressViewport.cpp, hud_spectator.cpp, input.cpp: TS's spectator menu in the
+   watcher's strip's place, with duck or spec_menu, on Strategy maps; other modes as before.
+   h9_fullmap_v2.h: the legend stays with supplies on, SUPPLIES and TRUCKS have panels of their own.
+   Tests: render_stplates, render_sthud_v2, render_respawn_v2, render_fullmap_v2, all passed. Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 A1638DC2A2B99F470FCDAD6FF2ED335800FFDEB2F717BF402CF1CF5997C40816, client.dll SHA256 3A33F6DD62CEC66772F3BF40830A7B8F65EFB282B80259E4E090507A3D73EC3C.
+
+367. Strategy: a zone's glow lies on the floor (2026-12-22; docs\STRATEGY.txt 15.2; with mp.dll change 158; branch strategy-mode)
+   h9_strategy_hud.cpp GlowHeight: the glow in the holder's colour lay 4 units over the map's zone point, on Rustwater's bases 12 over the
+   pad, and tinted wheels, crates and feet blue; now the floor under the point is traced once and the glow lies 2 over it. A node's too.
+   Size, colour, strength and cl_h9_st_markers as before. Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 302852E55757CDA54C6C50AC87F71FAEE859E4D39BB98ADF65F548B156E6CB99, client.dll SHA256 4773C47F22F6DD756FD422F55D76191220C10128FE0D19FE7A17A5CD63CEC3A5.
+
+368. Four sides: the game reads how each side looks, and sides 3 and 4 (2026-12-22; with mp.dll change 159; branch strategy-mode)
+   h9_strategy_hud.cpp, h9_strategy_calc.h, h9_stnote_calc.h, h9_cmdui.h, h9_commander_calc.h, h9_commander_view.cpp, h9_fullmap_v2.h:
+   H9StRadar 15 LOOK (sides in play, a side's colour, soldiers' model, emblem and picture name), NAMES up to four, HELLO version 2 with room
+   for sides 3 and 4, H9StNote SIDES for them; every Strategy window takes a side's colour from one table. The userinfo says _h9st 123.
+   With two sides and a server that sends none of it everything is as it was. Built from a7698e80.
+   h9_teamsel.cpp, h9_teamsel_v2.h, h9_teamsel_pics.h, h9_mdlpic.h, vgui_ScorePanel.cpp: each card of the team select window shows the
+   side's emblem and soldier (gfx/vgui/h9_sides), for two, three or four sides; the keys 3 and 4 as before with two.
+   Not tried in a game but one short start with two sides.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 950AEDE99D4F588BB99C560E43EB11A8FC1DCE2ECED47C4D52347936BBB686BA, client.dll SHA256 C69776A1E628F597303BEB22BB9FAF406073B1108910FFF1AFC5785742184C04.
+
+369. Strategy: the match mode's class icon no longer floats over one's own side; the sides' colours from the server (2026-12-22; with mp.dll change 160;
+   branch strategy-mode)
+   h9_stplates.cpp, h9_stplates.h, h9_stplates_v2.h: the floating class icon of ts_matchmode is not drawn over one's own side in Strategy, where
+   the plates already show the class (024a309a). Every other mode keeps it.
+   h9_strategy_calc.h, h9_strategy_hud.cpp, h9_cmdui.h, death.cpp, h9_chatbubble.cpp, h9_vgui.cpp, hud.cpp, ts_objectives.cpp, ts_status.cpp,
+   vgui_ScorePanel.cpp: a side's colour from the server is followed on the radar, glows, marks, kill feed, names and boards (918c840e);
+   sides 3 and 4 yellow and green (3cfcc3fe). The userinfo says _h9st 124. Built from 80e46d2f.
+   Not tried in a game but one short start with two sides.
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   E84CAC6707EF0C09FEF728673DCDBE3F810BF8F5B719A84C44DB07C037F0BA8D, client.dll SHA256 E16C0AAF764A9098F1CA632E64455886BBE8320F27CFE5BF5845BF240288E647.
+370. Strategy: items 341 to 345 (2026-12-22; with mp.dll changes 161 to 164; branch strategy-mode; built from e1c112d9)
+   341 (in the DLL since item 369's build, whose entry did not say so; 80e46d2f): the driver's own picture of running over a sentry.
+   342 (ae957165): the match bar and the scoreboard for three and four teams; with two teams as before, pixel for pixel in the offline pictures.
+   343 (51979965): the zone one stands in is told at the top, under NEXT WAVE; without that cluster on the screen it stays under the crosshair.
+   344 (8274887a): the Anti-Tank Gun's soldier and view; nothing of it shows while st_atgun is 0.
+   345 (9d7101b3; h9_teampaint.cpp, new): vehicles and buildings in their team's own colour and emblem, made by the client; off (cl_h9_st_teampaint 0).
+   One start with two sides, no crash; the five items themselves were not tried in a game beyond it.
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   5562B7B140A6657CBF5E82045C5A1E55566A20C54CAE1B14912DAC9B1E81AC7B, client.dll SHA256 EBCBF4A69BBE55B40429C9DD3402B251275C222F16AA8DD539363B824F1B1FF6.
+371. Strategy: the colours of every side, and sides 3 and 4 in the rest of the HUD (2026-12-22; with mp.dll change 165; branch strategy-mode; built from f78b8611)
+   09706d25, 731def56: vehicles, buildings and defences are painted in their team's colour, with small badges larger or left out; ON by default. The
+   setting is cl_h9_st_teamcolors 1 (saved); its first name cl_h9_st_teampaint, 0 in item 370's build, is gone.
+   8d522ff1: the popups, the kill feed, the team chat window and its commander badge, the old HUD's credits and the marks know sides 3 and 4.
+   One start with two sides and one with four, no crash; three and four sides are off by default (st_sides 2).
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   09B216DF4C1C7BAF6D6A06B023AFFD1CD27519B2FAA390E5490DE28E0F481ECE, client.dll SHA256 F2CB6FBDAE9A4F103348287923EF63F9DD355802A082FCB2C94030EEEB4BDD2C.
+372. Strategy: the yellow and green side's vehicles and buildings are painted (2026-12-22; 74ca25f9; with mp.dll change 166; branch strategy-mode; built from f9ae743f)
+   h9_teampaint.cpp reads sides 3 and 4 from what the server sends now, and paints every whole building and vehicle of the map ahead as the match's
+   sides become known, a texture a frame, so that none is seen tan first. With an old mp.dll they stay tan.
+   Two starts in a test folder before it went in, two and four sides: see the commit.
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   333B65810A26C71442C44DDF0BFD42FBE6A700412158460EF31024E525D1E6AE, client.dll SHA256 3981DDF8E827CF1A303B035CEEEC20502DD0FCFCD4AD296DA71F3AE44499F004.
+373. Strategy: a tank goes through an enemy sandbag line at once on its driver's screen (2026-12-23; ec3c5d33; with mp.dll change 167; branch strategy-mode)
+   h9_vehicle_pred.cpp uses the shared step SentryRun (h9_vehicle_move.h) for the lines the server marks as breakable for this vehicle.
+   One start of a build with this source and other, uncommitted menus, on a Roleplay map: no crash. The driver's view of it was not looked at.
+   DEPLOYED 2026-12-23 (no game running); the pair is mp.dll SHA256
+   43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 41DC6C55120772E4E2C57B417CA9C3EFE6E3D71C384DF5268339FA655452048F.
+374. The browser game joins adventures that already run (2026-12-23; branch strategy-mode)
+   h9_travel.cpp: at a gate the browser game goes to an adventure server that its page reaches, once back to the server it came from when that fails, and
+   into a friend's own game while havoc9.org has that open (off at first). It never starts a game of its own. The desktop game travels as before.
+   Linked without errors; not started in a game.

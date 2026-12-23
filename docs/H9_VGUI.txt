@@ -7,6 +7,12 @@
  plugins, and any plugin author who wants a real panel on an H9XASH
  player's screen instead of AMX Mod X's text.
 
+ Update (2026-12-19): a plugin's own user message (H9Vgui and every other one a plugin registers with
+ engfunc(EngFunc_RegUserMsg, ...)) is begun with engfunc(EngFunc_MessageBegin, dest, id, Float:{0.0, 0.0, 0.0}, to), never
+ with message_begin: under Metamod-R, AMX Mod X refuses it ("invalid message id") and nothing is sent. The same for a name
+ the game DLL does not register: engfunc(EngFunc_RegUserMsg, name, -1) finds its number, get_user_msgid answers 0.
+ tools\amxx_msgbegin_check.py fails on both; docs\PITFALLS.txt, 2.
+
  Update (2026-11-09): what players say in chat (ts_floatchat's words over heads) is drawn by an H9 client
  itself, in a box of the panels' style (the banner art, the H9 Text fonts, the purple) over the head of the
  speaker its crosshair is on: reTS cl_dll\h9_chatbubble.cpp, the H9Say message, docs\CHAT_BUBBLES.txt. It is
@@ -749,8 +755,9 @@ smaller plaque, an msscript monster's: the same plate at 0.7 of the art scale an
 
    The web client draws VGUI fonts through the browser's canvas, by family
    name (xash3d-fwgs 3rdparty\freevgui\platform\emscripten\font.cpp:1-60).
-   fonts.txt is read on Windows only, so the web client's menus are in the
-   browser's Arial.
+   The page registers the fonts fonts.txt names before the engine starts, from
+   the package's manifest (havoc9.org\webclient\client.js, loadFonts), so the
+   web client's menus are in Square 721 too.
 
  4. THE DESIGN
  -------------

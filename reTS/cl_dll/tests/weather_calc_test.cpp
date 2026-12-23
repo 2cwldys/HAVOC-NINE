@@ -122,6 +122,15 @@ int main()
 	Check("mode 2 far from known emitters: draws its own", !MapFallsHere(F_MAPFALLS | F_MAPNEAR, 0));
 	Check("mode 2 with no emitter known (sprites): yields", MapFallsHere(F_MAPFALLS | F_MAPNEAR, -1));
 	Check("F_MAPNEAR alone is no map rain", !MapFallsHere(F_MAPNEAR, 1));
+	{
+		// the flags past the eighth (F_STORMY) come in a 14th byte; F_MAPNEAR keeps the eighth, and a message of 13 has none past it
+		const unsigned char b14[MSG_BYTES_MORE] = {SANDSTORM, 255, 255, 255, 84, 220, 0, 10, F_MATCH | F_MAPFALLS | F_MAPNEAR, 1, 0, 0, TINT_SAND, F_STORMY >> 8};
+		const Message m14 = Decode(b14, MSG_BYTES_MORE), m13 = Decode(b14, MSG_BYTES);
+		Check("F_STORMY and F_MAPNEAR are distinct bits, F_STORMY past the byte of eight", (F_STORMY & F_MAPNEAR) == 0 && F_STORMY > 255 && F_MAPNEAR < 256);
+		Check("a 14-byte message brings F_STORMY beside F_MAPNEAR", m14.flags == (F_MATCH | F_MAPFALLS | F_MAPNEAR | F_STORMY) && !SandHeld(m14.flags) &&
+			MapFallsHere(m14.flags, 1) && !MapFallsHere(m14.flags, 0));
+		Check("a 13-byte message (an older plugin) has no F_STORMY", m13.flags == (F_MATCH | F_MAPFALLS | F_MAPNEAR) && SandHeld(m13.flags));
+	}
 	printf("the message\n");
 	{
 		const unsigned char b[MSG_BYTES] = {SNOW, 153, 255, 128, 64 - 7, 255, 64, 90, F_BREATH | F_MATCH, 9, 255, 51, 0};
@@ -173,6 +182,47 @@ int main()
 			Decode(ac).kind == RAIN);
 		Check("acid rain is told as it begins and as it ends, not while it stays", AcidNotice(0, F_ACID) != nullptr && AcidNotice(F_ACID, 0) != nullptr && AcidNotice(F_ACID, F_ACID) == nullptr &&
 			AcidNotice(0, 0) == nullptr);
+	}
+
+	printf("a tall map (Rustwater: the sky at 10,240 over a valley floor near 0, client.dll item 280)\n");
+	{
+		// a tracer that honours a line's length: a line that ends short of the sky or the ground meets nothing
+		struct Tall : Tracer
+		{
+			float sky = 10240, ground = 0;
+			bool Trace(const V3& a, const V3& b, V3& hit, bool& isSky, bool& inside) override
+			{
+				inside = a.z <= ground || a.z >= sky;
+				if (inside)
+				{
+					hit = a;
+					return true;
+				}
+				const float end = b.z > a.z ? sky : ground;
+				if ((b.z > a.z && b.z < end) || (b.z < a.z && b.z > end))
+					return false; // the line ends in the air
+				isSky = b.z > a.z;
+				hit = V3(a.x, a.y, end);
+				return true;
+			}
+			bool Water(const V3&) override { return false; }
+		} tall;
+		static Field f;
+		f.Clear();
+		const V3 eye(-15000, 9000, 64);
+		for (int frames = 0; frames < 200; frames++)
+			f.Update(eye, frames / 60.0f, 8, tall);
+		const Cell* c = f.At(eye.x, eye.y);
+		Check("the valley's columns reach the sky 10,240 up: it falls there", c != nullptr && c->open && f.Falls(V3(eye.x, eye.y, 40)) && c->top == 10240);
+		Check("and down to the floor", c != nullptr && c->floor == 0);
+		tall.sky = 32000;
+		tall.ground = -32000;
+		f.Clear();
+		const V3 deep(30000, -30000, -31900);
+		for (int frames = 0; frames < 200; frames++)
+			f.Update(deep, frames / 60.0f, 8, tall);
+		Check("a big world's floor to its ceiling (-32,000 to 32,000) is in reach", f.Falls(V3(deep.x, deep.y, -31950)));
+		Check("REACH covers a big world's height", Field::REACH >= 65536.0f);
 	}
 
 	printf("the columns\n");
@@ -377,6 +427,15 @@ int main()
 		Check("never all of it over less than FOG_NEAREST, nor nearer than 800 units", sand.end - sand.start >= FOG_NEAREST - 0.5f && r.end - r.start >= FOG_NEAREST - 0.5f &&
 			sand.end > 800 && r.end > 800);
 		Check("no weather fog: none", !none.On());
+		// Strategy (F_STORMY): a sandstorm's fog is all there at about 2,000 units whatever its amount; without sand, or on another match map, a match's
+		const FogLine st6 = WeatherFog(0.6f, true, grey, 1.0f, true), st9 = WeatherFog(0.95f, true, grey, 1.0f, true);
+		const FogLine plain = WeatherFog(0.6f, true, grey, 1.0f), noSand = WeatherFog(0.6f, true, grey, 0.0f, true), half = WeatherFog(0.6f, true, grey, 0.5f, true);
+		printf("  (Strategy sandstorm: all of it at %.0f (amount 0.6) and %.0f (0.95); another match's at %.0f)\n", st6.end, st9.end, plain.end);
+		Check("a Strategy sandstorm: all of it between 1,500 and 2,500 units, none nearer than a match's 200", st6.end >= 1500 && st6.end <= 2500 &&
+			st9.end >= 1500 && st9.end <= 2500 && st6.start == MATCH_FOG_START);
+		Check("other match maps, and a Strategy map with no sand, keep a match's fog; half the sand is half way", plain.end > 9000 && noSand.end == plain.end &&
+			half.end < plain.end && half.end > st6.end);
+		Check("the sand is held back in a match but not in a Strategy one", SandHeld(F_MATCH) && !SandHeld(F_MATCH | F_STORMY) && !SandHeld(0) && !SandHeld(F_STORMY));
 		FogLine own;
 		own.start = 2048;
 		own.end = 9000;

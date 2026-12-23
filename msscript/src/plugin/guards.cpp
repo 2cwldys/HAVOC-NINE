@@ -74,6 +74,26 @@
 // in water deeper than GD_WADE over the floor; its walk turns aside as from a wall, or stops. One that stands in such water already
 // may step anywhere, so that it can get out. Every other monster walks as before.
 //
+// STRATEGY (HAVOC 9's Strategy mode, ts_strategy.amxx; docs/STRATEGY.txt). On a Strategy map (an h9_st_ map, or one whose mapconfig
+// sets st_enabled 2: world.cpp, MSHost_Strategy) the soldiers are loaded as the map starts and are on whatever arp_h9_guards and
+// arp_h9_factionai say (Apollo RP's switches: Apollo RP stands down there, and its arp.cfg may not run). The mode publishes arp_h9_guard_foes from its
+// players' team fields, and sends its posts (msscript_guard_post, side 99 for the neutral defenders) and its own soldiers
+// (msscript_soldier) and orders (msscript_soldier_order, ORDERS below).
+//
+// SOLDIERS AT WAR. On a Strategy map (and on any map with msscript_soldier_wars 1; default 0) the soldiers of two sides at war are
+// each other's foes. Two sides are at war once arp_h9_guard_foes has listed, for one of them, an entity whose team field is the
+// other (guards_calc.h, MSGuard_Wars): Strategy's side 1 lists side 2's players, its side 99 both sides'. A war once seen is kept
+// for the map. The soldiers' race (hguard) is its own ally; for two soldiers of sides at war msscript's word on their relationship
+// (msmonsterserver.cpp, IRelationship) is hate instead, so each one's own AI sees, takes and shoots the other as it does a mutant:
+// the sight is the engine's look that each soldier takes anyway (every half second, its allies included), so no trace is added.
+// Neutral posts (99) never fight each other. Elsewhere (Apollo RP's roleplay maps, adventure maps) nothing of this changes: there
+// Apollo RP's list puts the Republic and the Insurrection at war too, but its guards have never fought each other, and do not.
+//
+// THE COST AT 64 TO 128 PLAYERS (a Strategy map only; elsewhere as before). A soldier looks for its foes every GD_AIM seconds, each
+// at its own moment (a random start), and at most GD_AIMS_FRAME soldiers look in one frame: the others look in the next. Each look
+// traces only to the foe it has and to the others nearest first, until one is seen, and to at most GD_LOOKS_ST of them
+// (MSGuard_PickNear): the nearest visible foe, as before, unless six nearer ones are all hidden.
+//
 // The server's console: msscript_guards lists the posts, the soldiers and the faction soldiers.
 #include "inc_weapondefs.h"
 #include "logfile.h"
@@ -86,6 +106,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include <string>
+#include <map>
 #include <vector>
 #include <algorithm>
 #include "lurkers.h"
@@ -97,6 +118,7 @@ const rets_interface_t *MSPlugin_ReTS(); // plugin.cpp: reTS's table, NULL witho
 CBaseEntity *MSHost_Entity(int idx);
 extern void (*g_pfnMSMonsterDied)(CMSMonster *pMonster, entvars_t *pevAttacker); // msmonsterserver.cpp
 extern bool (*g_pfnMSMonsterFooting)(CMSMonster *pMonster, const Vector &To); // msmonsterserver.cpp: FOOTING, below
+extern bool (*g_pfnMSMonsterRelation)(CMSMonster *pMonster, CMSMonster *pOther, int &Relation); // msmonsterserver.cpp: SOLDIERS AT WAR
 extern DLL_GLOBAL bool g_fInPrecache;
 
 #define GD_SCRIPT "h9/soldier"
@@ -148,6 +170,13 @@ extern DLL_GLOBAL bool g_fInPrecache;
 #define GD_SIDE_NEUTRAL 99	// Apollo RP's post of no faction (side neutral)
 #define GD_GUARDS_INI "addons/amxmodx/configs/arp/maps/%s/guards.ini" // POST MODELS AND POST GUNS
 #define GD_GUARDS_ANY "addons/amxmodx/configs/arp/guards.ini"
+#define GD_AIMS_FRAME 12	// STRATEGY: soldiers that look for foes in one frame at the most
+#define GD_LOOKS_ST 6		// STRATEGY: traces to foes other than its own in one look at the most
+#define GD_WARS 32			// SOLDIERS AT WAR: pairs of sides kept for a map
+#define FA_LEASH 600.0f		// ORDERS: how far from its point a soldier that holds one chases (STRATEGY.txt, st_ai_leash)
+#define FA_ARRIVE 96.0f		// ORDERS: within this of its point it is there
+#define FA_PASS 120.0f		// ORDERS: this near a point of its way it heads for the next (48, and a run's 240 units a second for GD_AIM)
+#define FA_STRAY 300.0f		// ORDERS: farther than this from its way it is given a new way
 
 enum
 {
@@ -159,6 +188,14 @@ enum
 	GD_DEAD
 };
 static const char *s_StateName[] = {"at its post", "fighting", "going back", "hunting", "walking off", "dead"};
+
+enum // ORDERS to a point (FACTION AI, below)
+{
+	FA_ORDER_NONE = 0,
+	FA_ORDER_MOVE,
+	FA_ORDER_ATTACK,
+	FA_ORDER_DEFEND
+};
 
 struct post_t
 {
@@ -204,8 +241,12 @@ struct soldier_t
 	float Company;	 // a hunter: when it was last seen or could reach somebody
 	float BestWalk, BestAt; // a hunter: the shortest way it has had, and when
 	int Target;		 // the foe Apollo RP's list gave it, 0: none
+	bool Hazy = false; // haze stands about: its script was last told how far off its foe is in it (Steady)
+	int AimAt = 0;	 // STRATEGY: the person it aims at, since when, when it may fire and when it last saw it (Steady)
+	float AimSince = 0, AimReady = 0, AimSeen = 0;
 	bool Woke;		 // its script's home is set
 	bool Fresh;		 // a new place: it comes at once, seen or not
+	bool Held; // ZONE SOLDIERS: it would come back, and somebody is too near or looks
 	bool Returning;	 // a guard gave up a chase
 	bool Ended;		 // a hunter is walking off by msscript_hunt_end
 	bool Remove;
@@ -224,6 +265,17 @@ struct soldier_t
 	bool HasGoal, RoamOff; // RoamOff: its AI's own walk about is off
 	float GoalSince, GoalBest, StayUntil;
 	int Stucks;			   // spots given up in a row
+	int Ordered;		   // ORDERS: a faction soldier's order to a point (FA_ORDER_*), FA_ORDER_NONE: none
+	Vector OrderAt;		   // its point
+	float Leash;		   // how far from its point it chases while it holds it
+	bool Arrived;		   // a move or an attack has come to its point: it holds it now
+	float NextWay;		   // when it may ask for a long way again (MSLurk_LongPath)
+	float NextJam, Aside;  // JAMS: the next look whether it gets on; until when it goes aside
+	Vector JamAt, AsideAt; // where it was at the last look; where aside
+	int Parked;			   // SEATS: the vehicle it rides in, hidden (Strategy's board), 0: none
+	bool ParkDies;		   // it dies with that vehicle (st_veh_crew_dies)
+	int ParkSolid, ParkMove; // its solid and movetype before it boarded
+	float ParkTake;		   // and its takedamage
 	float HurtAt[MAXPLAYERS + 1];	// when each attacker was told
 	float StruckAt[MAXPLAYERS + 1]; // when each last hurt it
 };
@@ -279,7 +331,92 @@ static const char *CvarText(const char *pszName, const char *pszDefault)
 
 static bool On()
 {
-	return MSHost_MapStarted() && s_Ready && CvarNum("arp_h9_guards", 1) != 0;
+	return MSHost_MapStarted() && s_Ready && (MSHost_Strategy() || CvarNum("arp_h9_guards", 1) != 0);
+}
+
+// HOW WELL A STRATEGY SOLDIER SHOOTS AT A PERSON (guards_calc.h, docs\STRATEGY.txt 14.6): st_soldier_skill, and the single numbers over it
+// (-1: the skill's). Strategy's maps only
+static cvar_t s_AimCvar[] = {
+	{"st_soldier_skill", "1", FCVAR_SERVER},   // 1 easy, 2 the middle, 3 as Apollo RP's soldiers shoot
+	{"st_soldier_near", "-1", FCVAR_SERVER},   // percent of rounds that hit a person within 300 units
+	{"st_soldier_far", "-1", FCVAR_SERVER},	   // and at 1600
+	{"st_soldier_react", "-1", FCVAR_SERVER},  // seconds from seeing a person to the first round, up to 0.4 more
+	{"st_soldier_steady", "-1", FCVAR_SERVER}, // seconds on one person until it aims its best
+	{"st_soldier_crowd", "-1", FCVAR_SERVER},  // so many shoot at one person their best, the others half as well; 0 all
+	{"st_soldier_damage", "-1", FCVAR_SERVER}, // times arp_h9_guard_damage, on a person
+};
+// Asked by name: Metamod registers a copy, so the struct's own value never leaves its default
+static float AimNum(int i)
+{
+	static cvar_t *s_p[sizeof(s_AimCvar) / sizeof(s_AimCvar[0])];
+	if (!s_p[i])
+		s_p[i] = CVAR_GET_POINTER(s_AimCvar[i].name);
+	return s_p[i] ? s_p[i]->value : (float)atof(s_AimCvar[i].string);
+}
+static msguardaim_t AimSkill()
+{
+	msguardaim_t A = MSGuard_AimSkill((int)AimNum(0));
+	if (AimNum(1) >= 0)
+	{
+		A.Near = AimNum(1);
+		A.Far = A.Far < 0 ? A.Near : A.Far;
+	}
+	if (AimNum(2) >= 0 && A.Near >= 0)
+		A.Far = AimNum(2);
+	if (AimNum(3) >= 0)
+	{
+		A.ReactMin = AimNum(3);
+		A.ReactMax = A.ReactMin > 0 ? A.ReactMin + 0.4f : 0;
+	}
+	if (AimNum(4) >= 0)
+		A.Steady = AimNum(4);
+	if (AimNum(5) >= 0)
+		A.Crowd = (int)AimNum(5);
+	if (AimNum(6) >= 0)
+		A.Damage = AimNum(6);
+	return A;
+}
+
+// SOLDIERS AT WAR (above): the pairs of sides seen at war on this map, from arp_h9_guard_foes as it was last read
+static cvar_t s_WarsCvar = {"msscript_soldier_wars", "0", FCVAR_SERVER};
+static int s_Wars[2 * GD_WARS], s_nWars;
+static std::string s_WarsFrom;
+static int s_AimsLeft; // STRATEGY: looks left in this frame
+
+static bool WarsOn() { return MSHost_Strategy() || CVAR_GET_FLOAT(s_WarsCvar.name) != 0; }
+
+static int TeamOfEnt(int Id, void *)
+{
+	if (Id < 1 || Id >= gpGlobals->maxEntities)
+		return 0;
+	edict_t *pEdict = INDEXENT(Id);
+	return pEdict && !pEdict->free ? pEdict->v.team : 0;
+}
+
+// The list is read again when it changes (Apollo RP and Strategy publish it twice a second)
+static void LearnWars()
+{
+	if (!WarsOn())
+		return;
+	const char *pszFoes = CvarText("arp_h9_guard_foes", "");
+	if (s_WarsFrom == pszFoes)
+		return;
+	s_WarsFrom = pszFoes;
+	int Was = s_nWars;
+	s_nWars = MSGuard_Wars(pszFoes, TeamOfEnt, NULL, s_Wars, s_nWars, GD_WARS);
+	for (int i = Was; i < s_nWars; i++)
+		ALERT(at_console, "msscript: the soldiers of sides %d and %d are at war\n", s_Wars[2 * i], s_Wars[2 * i + 1]);
+}
+
+// msmonsterserver.cpp's question for two monsters with a race: two soldiers of sides at war hate each other; false: their races say
+static bool Relation(CMSMonster *pMe, CMSMonster *pOther, int &Relation)
+{
+	if (!s_nWars || !s_Mark || pMe->pev->noise1 != s_Mark || pOther->pev->noise1 != s_Mark || !WarsOn())
+		return false;
+	if (!MSGuard_AtWar(s_Wars, s_nWars, pMe->pev->team, pOther->pev->team))
+		return false;
+	Relation = RELATIONSHIP_HT;
+	return true;
 }
 
 static const char *SideName(int Side)
@@ -287,8 +424,17 @@ static const char *SideName(int Side)
 	return Side == 1 ? "Middle Sea Republic soldier" : Side == 2 ? "Insurrection soldier" : Side == 3 ? "Proletarian soldier" : Side == GD_SIDE_NEUTRAL ? "Guard" : "Faction soldier";
 }
 
+// A model's path as long as the engine can keep it (MAX_QPATH, 64 with the end): a longer one is cut, and does not load. Its soldiers had no
+// model on the server: no animation, so no speed, and they stood where they appeared for good, and nobody saw them
+#define GD_PATH_MOST 63
+
 static bool FileThere(const char *pszPath)
 {
+	if (strlen(pszPath) > GD_PATH_MOST)
+	{
+		ALERT(at_console, "msscript: %s is longer than %d characters, the engine cannot load it: not used\n", pszPath, GD_PATH_MOST);
+		return false;
+	}
 	int Size = 0;
 	byte *pFile = LOAD_FILE_FOR_ME((char *)pszPath, &Size);
 	if (!pFile)
@@ -544,10 +690,23 @@ static bool Precached(const std::string &Model)
 	return false;
 }
 
+// Strategy: a soldier's model another plugin precached as the map loaded (the class models of sides 3 and 4, st_faction3 / 4: ts_strategy has
+// them before a soldier is made). Asked of the engine once a map for each name, as it logs every name it has not.
+static std::map<std::string, bool> s_EngineHas;
+static bool EngineHas(const std::string &Model)
+{
+	if (Model.empty() || !MSHost_Strategy() || !MSHost_MapStarted())
+		return false;
+	auto it = s_EngineHas.find(Model);
+	if (it == s_EngineHas.end())
+		it = s_EngineHas.insert(std::make_pair(Model, MODEL_INDEX(Model.c_str()) > 0)).first;
+	return it->second;
+}
+
 // The model a soldier of the side wears: the one asked for when it was precached, else one of the side's list, else of any
 static std::string PickModel(int Side, const std::string &Model)
 {
-	if (Precached(Model))
+	if (Precached(Model) || EngineHas(Model))
 		return Model;
 	int List = Side == GD_SIDE_NEUTRAL ? 2 : MSGuard_SideList(Side); // a post of no faction: the Proletarians' list
 	for (int Try = 0; Try < 4; Try++)
@@ -592,8 +751,38 @@ static Vector EyesOf(CBaseEntity *pEnt)
 	return pEnt->IsPlayer() ? pEnt->pev->origin + pEnt->pev->view_ofs : pEnt->pev->origin + Vector(0, 0, (pEnt->pev->mins.z + pEnt->pev->maxs.z) / 2);
 }
 
+// h9_ai_sight (h9_weather.sma): how far a player can make out a man through the haze right now, 0 no limit or no such plugin
+static float HazeSight() { return CvarNum("h9_ai_sight", 0); }
+
+// STRATEGY: the vehicles' smoke clouds that hang now, looked for four times a second: bit 32 of an h9_veh_*'s vuser2.y while it is in its smoke
+#define GD_CLOUDS 16
+static Vector s_Clouds[GD_CLOUDS];
+static int s_nClouds;
+static float s_NextClouds;
+static bool Smoked(const Vector &From, const Vector &To)
+{
+	if (!MSHost_Strategy())
+		return false;
+	if (gpGlobals->time >= s_NextClouds || s_NextClouds > gpGlobals->time + 1)
+	{
+		static const char *s_Classes[] = {"h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty"};
+		s_NextClouds = gpGlobals->time + 0.25f;
+		s_nClouds = 0;
+		for (int c = 0; c < 5; c++)
+			for (edict_t *p = FIND_ENTITY_BY_CLASSNAME(NULL, s_Classes[c]); !FNullEnt(p) && s_nClouds < GD_CLOUDS; p = FIND_ENTITY_BY_CLASSNAME(p, s_Classes[c]))
+				if (((int)p->v.vuser2.y & 32) && p->v.iuser3 != 1) // iuser3 1: a wreck
+					s_Clouds[s_nClouds++] = p->v.origin + Vector(0, 0, 50);
+	}
+	for (int i = 0; i < s_nClouds; i++)
+		if (MSGuard_ThroughCloud((const float *)&From, (const float *)&To, (const float *)&s_Clouds[i]))
+			return true;
+	return false;
+}
+
 static bool Sees(const Vector &From, const Vector &To, edict_t *pIgnore)
 {
+	if (MSGuard_InHaze(HazeSight(), (To - From).Length()) || Smoked(From, To))
+		return false;
 	TraceResult tr;
 	UTIL_TraceLine(From, To, ignore_monsters, pIgnore, &tr);
 	return tr.flFraction >= 1.0f;
@@ -688,6 +877,17 @@ static void Disarm(soldier_t &S)
 }
 
 static float Damage(const soldier_t &S); // below, with the guards' damage
+
+// Whether a weapon's model is in the game: its file is read once a map. Asked for every soldier at every step (Arm), it was read from the
+// disk ten times a second for each of them
+static signed char s_GunFile[ARRAYSIZE(s_Weapons)]; // 0 not asked yet on this map, 1 there, -1 not
+static bool GunThere(const gdweapon_t *pW)
+{
+	signed char &There = s_GunFile[pW - s_Weapons];
+	if (!There)
+		There = FileThere(pW->Model) ? 1 : -1;
+	return There > 0;
+}
 
 // Its side's loadout once, behind its post's own gun (POST GUNS); then whenever the weapon in its hands changes, its script is told
 // how to fire it and how to stand
@@ -807,7 +1007,7 @@ static void Arm(soldier_t &S, CMSMonster *pBody)
 	Equip(S, pBody);
 	const gdweapon_t *pW = S.Gun >= 0 && S.Gun < S.nGuns ? WeaponOf(S.Guns[S.Gun]) : NULL;
 	std::string Model = pW ? pW->Model : "";
-	if (pW && !FileThere(pW->Model))
+	if (pW && !GunThere(pW))
 		Model = s_Gun; // a model the map could not load: the gun of arp_h9_guard_gun
 	bool Want = !Model.empty() && CvarNum("arp_h9_guard_gunmodel", 1) != 0;
 	edict_t *pGun = GunOf(S);
@@ -869,6 +1069,108 @@ static float Damage(const soldier_t &S)
 }
 
 void MSBeam_Arrive(CBaseEntity *pEnt); // charwindow.cpp: the transporter's light as an NPC arrives
+// ZONE SOLDIERS of a Strategy map: the posts of side 99 that ts_strategy.amxx puts at its neutral zones (docs/STRATEGY.txt 12.5).
+#define GD_ZONE_CLEAR 1500.0f // a killed one does not come back while anybody of either team is this near its place
+#define GD_ZONE_EYES 3000.0f  // or sees the place from this near
+#define GD_ZONE_ASIDE 320.0f  // its place is not free: it stands up to this far beside it
+static bool OfZone(const soldier_t &S) { return S.Post && S.Side == GD_SIDE_NEUTRAL && MSHost_Strategy(); }
+
+// Such a post is near: the roaming mutants do not come into being there (lurkers.cpp)
+bool MSGuards_ZoneNear(const Vector &At, float Dist)
+{
+	if (!MSHost_Strategy())
+		return false;
+	for (int n = 1; n <= GD_POSTS; n++)
+		if (s_Posts[n].Used && s_Posts[n].Side == GD_SIDE_NEUTRAL && (s_Posts[n].At - At).Length() < Dist)
+			return true;
+	return false;
+}
+
+// Anybody of either team, a player, a bot or a side's soldier, is near the place or sees it
+static bool ZoneWatched(const Vector &At, float &Near) // Near: how far off the nearest who is within the first distance
+{
+	Near = 0;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		edict_t *pPlayer = LivePlayer(i);
+		if (!pPlayer)
+			continue;
+		float Dist = (pPlayer->v.origin - At).Length();
+		if (Dist < GD_ZONE_CLEAR)
+			Near = Near > 0 ? min(Near, Dist) : max(Dist, 1.0f);
+		TraceResult tr;
+		if (Dist < GD_ZONE_CLEAR || Dist >= GD_ZONE_EYES)
+			continue;
+		UTIL_TraceLine(pPlayer->v.origin + pPlayer->v.view_ofs, At, ignore_monsters, pPlayer, &tr);
+		if (tr.flFraction >= 1.0f)
+			return true;
+	}
+	for (size_t i = 0; i < s_Free.size(); i++)
+		if (CMSMonster *pBody = BodyOf(s_Free[i]))
+		{
+			float Dist = (pBody->pev->origin - At).Length();
+			if (Dist < GD_ZONE_CLEAR)
+				Near = Near > 0 ? min(Near, Dist) : max(Dist, 1.0f);
+		}
+	return Near > 0;
+}
+
+// Free ground beside a place that is not free (a rock, a building, another of the post): level enough, dry, not shut in, the nearest
+// first, and first of all one in sight of the post
+static bool RoomBeside(const Vector &Place, const Vector &Post, Vector &Out)
+{
+	for (int Pass = 0; Pass < 2; Pass++)
+		for (float Off = 40; Off <= GD_ZONE_ASIDE; Off += 40)
+			for (int k = 0; k < 12; k++)
+			{
+				float Turn = k * (float)M_PI / 6;
+				Vector Top = Place + Vector(cos(Turn) * Off, sin(Turn) * Off, 72);
+				TraceResult tr;
+				UTIL_TraceHull(Top, Top - Vector(0, 0, 264), ignore_monsters, human_hull, NULL, &tr);
+				if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1.0f || tr.vecPlaneNormal.z < 0.7f)
+					continue;
+				Vector At = tr.vecEndPos + Vector(0, 0, 1);
+				if (!Free(At, NULL) || MSGuards_Wet(At))
+					continue;
+				if (!Pass)
+				{
+					UTIL_TraceLine(At + Vector(0, 0, 28), Post + Vector(0, 0, 60), ignore_monsters, NULL, &tr);
+					if (tr.flFraction < 1.0f)
+						continue;
+				}
+				int Open = 0;
+				for (int w = 0; w < 8; w++)
+				{
+					float Way = w * (float)M_PI / 4;
+					UTIL_TraceHull(At + Vector(0, 0, 18), At + Vector(cos(Way) * 96, sin(Way) * 96, 18), ignore_monsters, human_hull, NULL, &tr);
+					Open += tr.flFraction >= 1.0f && !tr.fStartSolid;
+				}
+				if (Open < 4)
+					continue;
+				Out = At;
+				return true;
+			}
+	return false;
+}
+
+// Whose blow killed it, in a word or two for Strategy's log
+static int KillerOf(entvars_t *pevAttacker);
+static std::string BlowOf(entvars_t *pevAttacker)
+{
+	if (!pevAttacker)
+		return "nobody";
+	edict_t *pBy = ENT(pevAttacker);
+	if (int Killer = KillerOf(pevAttacker))
+		pBy = INDEXENT(Killer);
+	CBaseEntity *pEnt = CBaseEntity::Instance(pBy);
+	CMSMonster *pMonster = pEnt && pEnt->IsMSMonster() && !pEnt->IsPlayer() ? (CMSMonster *)pEnt : NULL;
+	std::string Name = FBitSet(pBy->v.flags, FL_CLIENT) ? STRING(pBy->v.netname) : pMonster ? pMonster->DisplayName() : STRING(pBy->v.classname);
+	for (size_t i = 0; i < Name.size(); i++)
+		if (Name[i] == '"' || Name[i] == ';' || (unsigned char)Name[i] < 32)
+			Name[i] = '_';
+	return Name.empty() ? "nobody" : Name;
+}
+
 static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 {
 	CMSMonster *pBody = MSHost_SpawnMonster(GD_SCRIPT, At - Vector(0, 0, GD_MID), Vector(0, Yaw, 0));
@@ -891,12 +1193,12 @@ static bool Spawn(soldier_t &S, const Vector &At, float Yaw)
 	S.Body = pBody;
 	S.Health = pBody->pev->health;
 	S.State = S.Post ? GD_GUARDING : GD_HUNTING;
-	S.NextAim = gpGlobals->time + GD_WAKE;
+	S.NextAim = gpGlobals->time + GD_WAKE + (MSHost_Strategy() ? RANDOM_FLOAT(0, GD_AIM) : 0); // STRATEGY: each looks at its own moment
 	S.Since = S.Company = S.BestAt = S.LastSaw = gpGlobals->time;
 	S.Best = S.BestWalk = 1e9f;
 	S.Away = 0;
 	S.Target = 0;
-	S.Woke = S.Fresh = S.Returning = false;
+	S.Woke = S.Fresh = S.Returning = S.Held = false;
 	S.nPath = S.AtPath = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
@@ -928,7 +1230,7 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.GunsSet = false;
 	S.GunShown = -1;
 	S.Target = 0;
-	S.Woke = S.Returning = S.Ended = S.Remove = false;
+	S.Woke = S.Returning = S.Ended = S.Remove = S.Held = false;
 	S.Fresh = true;
 	S.Leader = 0;
 	S.LeaderSaw = 0;
@@ -941,6 +1243,17 @@ static soldier_t NewSoldier(int Post, int Slot, int Hunted, int Side, const std:
 	S.HasGoal = S.RoamOff = false;
 	S.GoalSince = S.GoalBest = S.StayUntil = 0;
 	S.Stucks = 0;
+	S.Ordered = 0; // FA_ORDER_NONE
+	S.OrderAt = g_vecZero;
+	S.Leash = 0;
+	S.Arrived = false;
+	S.NextWay = 0;
+	S.NextJam = S.Aside = 0;
+	S.JamAt = S.AsideAt = g_vecZero;
+	S.Parked = 0;
+	S.ParkDies = false;
+	S.ParkSolid = S.ParkMove = 0;
+	S.ParkTake = 0;
 	memset(S.HurtAt, 0, sizeof(S.HurtAt));
 	memset(S.StruckAt, 0, sizeof(S.StruckAt));
 	return S;
@@ -990,6 +1303,8 @@ static void Died(CMSMonster *pMonster, entvars_t *pevAttacker)
 		int Killer = KillerOf(pevAttacker);
 		const Vector &At = pMonster->pev->origin;
 		SERVER_COMMAND(UTIL_VarArgs("arp_h9_guard_killed %d %.0f %.0f %.0f %d %d\n", S.Side, At.x, At.y, At.z, Killer, S.Post ? 0 : S.Hunted));
+		if (OfZone(S))
+			SERVER_COMMAND(UTIL_VarArgs("st_neutral_killed %d %.0f %.0f %.0f \"%s\"\n", S.Post, At.x, At.y, At.z, BlowOf(pevAttacker).c_str()));
 		Disarm(S);
 		s_Fallen.push_back(S.Body); // its mark stays until pickups.cpp has seen it (below in the chain), then goes
 		S.Body = NULL;
@@ -1185,6 +1500,41 @@ static void Hurt(soldier_t &S, CMSMonster *pBody)
 	SERVER_COMMAND(UTIL_VarArgs("arp_h9_guard_hurt %d %d\n", S.Side, idx));
 }
 
+// A soldier's look for its foes (MSGuard_PickNear): the foes listed, and its eyes
+struct gdlook_t
+{
+	CMSMonster *pBody;
+	CBaseEntity *pFoe[GD_FOES];
+};
+static bool LookAt(int i, void *pCtx)
+{
+	gdlook_t *pL = (gdlook_t *)pCtx;
+	return Sees(pL->pBody->pev->origin + Vector(0, 0, 28), EyesOf(pL->pFoe[i]), pL->pBody->edict());
+}
+
+// Which foe it takes (MSGuard_Pick, its traces taken only where they decide), and when it last saw the one it has
+static int PickFoe(soldier_t &S, gdlook_t &L, msguardfoe_t *pFoes, int m, float Range, float Chase, bool Returning)
+{
+	float Time = gpGlobals->time;
+	int Pick = MSGuard_PickNear(pFoes, m, S.Target, Time - S.LastSaw, Range, Chase, Returning, LookAt, &L, MSHost_Strategy() ? GD_LOOKS_ST : 0);
+	for (int i = 0; i < m; i++)
+		if (pFoes[i].Index == S.Target && pFoes[i].Visible)
+			S.LastSaw = Time;
+	return Pick;
+}
+
+// STRATEGY: whether it looks for its foes now; at most GD_AIMS_FRAME soldiers in a frame, the others in the next
+static bool AimNow(soldier_t &S, float Time)
+{
+	if (Time < S.NextAim)
+		return false;
+	if (MSHost_Strategy() && s_AimsLeft <= 0)
+		return false;
+	s_AimsLeft--;
+	S.NextAim = Time + GD_AIM;
+	return true;
+}
+
 static msguardfoe_t FoeOf(soldier_t &S, CMSMonster *pBody, CBaseEntity *pFoe, int idx)
 {
 	msguardfoe_t F;
@@ -1195,6 +1545,63 @@ static msguardfoe_t FoeOf(soldier_t &S, CMSMonster *pBody, CBaseEntity *pFoe, in
 	if (idx == S.Target && F.Visible)
 		S.LastSaw = gpGlobals->time;
 	return F;
+}
+
+// STRATEGY: how well it shoots at its foe from now on: H9_SHOT_HOLD (it has not brought its gun up yet) and H9_SHOT_PCT, both read by
+// soldier.script for a person only
+#define GD_AIM_LOST 3.0f // seconds out of sight after which it has to find its aim again
+static void Steady(soldier_t &S, CMSMonster *pBody)
+{
+	// haze, on every map and whatever it fights (its script takes up whoever hurt it by itself): it walks on, and holds its fire until it sees
+	// something (H9_SHOT_HAZE). Near the limit fewer of its rounds hit
+	float Sight = HazeSight(), Blur = 1;
+	if (Sight > 0 || S.Hazy || s_nClouds > 0)
+	{
+		CBaseEntity *pNow = Fighting(pBody) ? pBody->RetrieveEntity(pBody->GetFirstScriptVar("NPCATK_TARGET")) : NULL;
+		float Dist = pNow ? (pNow->pev->origin - pBody->pev->origin).Length() : 0;
+		Blur = MSGuard_HazeBlur(Sight, Dist);
+		pBody->SetScriptVar("H9_SHOT_HAZE", MSGuard_InHaze(Sight, Dist) || (pNow && Smoked(pBody->pev->origin + Vector(0, 0, 28), EyesOf(pNow))) ? 1 : 0);
+		pBody->SetScriptVar("H9_SHOT_BLUR", Blur);
+		S.Hazy = Sight > 0 || s_nClouds > 0; // once more when it has cleared
+	}
+	if (!MSHost_Strategy())
+		return;
+	float Time = gpGlobals->time;
+	edict_t *pFoe = S.Target ? LivePlayer(S.Target) : NULL;
+	if (!pFoe)
+	{
+		S.AimAt = 0;
+		return;
+	}
+	msguardaim_t A = AimSkill();
+	bool InSight = S.LastSaw >= Time - 0.01f;
+	if (S.AimAt != S.Target || (InSight && Time - S.AimSeen > GD_AIM_LOST))
+	{
+		if (!InSight)
+		{
+			pBody->SetScriptVar("H9_SHOT_HOLD", A.ReactMax > 0 ? 1 : 0);
+			return; // it knows of a foe that it does not see
+		}
+		S.AimAt = S.Target;
+		S.AimSince = Time;
+		S.AimReady = Time + RANDOM_FLOAT(A.ReactMin, A.ReactMax) * Blur;
+	}
+	if (InSight)
+		S.AimSeen = Time;
+	int Before = 0;
+	if (A.Crowd > 0)
+		for (size_t i = 0; i < s_Men.size() + s_Free.size(); i++)
+		{
+			const soldier_t &O = i < s_Men.size() ? s_Men[i] : s_Free[i - s_Men.size()];
+			if (&O == &S)
+				break;
+			Before += O.AimAt == S.AimAt && Time - O.AimSeen < 2.0f;
+		}
+	bool Ground = (pFoe->v.flags & FL_ONGROUND) != 0, Low = (pFoe->v.flags & FL_DUCKING) != 0;
+	float Speed = pFoe->v.velocity.Length2D();
+	bool Air = !Ground || (Low && Speed > 250); // a jump, a dive, a slide
+	pBody->SetScriptVar("H9_SHOT_HOLD", Time < S.AimReady ? 1 : 0);
+	pBody->SetScriptVar("H9_SHOT_PCT", MSGuard_AimPercent(A, (pFoe->v.origin - pBody->pev->origin).Length(), Speed, Air, Low, Time - S.AimSince, Before));
 }
 
 static void Guard(soldier_t &S, CMSMonster *pBody)
@@ -1211,12 +1618,21 @@ static void Guard(soldier_t &S, CMSMonster *pBody)
 
 	int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES);
 	msguardfoe_t Foes[GD_FOES];
+	gdlook_t L;
+	L.pBody = pBody;
 	int m = 0;
 	for (int i = 0; i < n; i++)
 		if (CBaseEntity *pFoe = Foe(Ids[i]))
 			if ((pFoe->pev->origin - pBody->pev->origin).Length() <= Range * 1.5f)
-				Foes[m++] = FoeOf(S, pBody, pFoe, Ids[i]);
-	Aim(S, pBody, MSGuard_Pick(Foes, m, S.Target, Time - S.LastSaw, Range, Chase, S.Returning));
+			{
+				msguardfoe_t &F = Foes[m];
+				F.Index = Ids[i];
+				F.Dist = (pFoe->pev->origin - pBody->pev->origin).Length();
+				F.FromPost = (pFoe->pev->origin - S.Home).Length();
+				F.Visible = false;
+				L.pFoe[m++] = pFoe;
+			}
+	Aim(S, pBody, PickFoe(S, L, Foes, m, Range, Chase, S.Returning));
 
 	bool Busy = S.Target || Fighting(pBody);
 	S.State = Busy ? GD_FIGHTING : S.Returning || FromPost > GD_HOME ? GD_RETURNING : GD_GUARDING;
@@ -1330,8 +1746,19 @@ static void Step(soldier_t &S)
 			S.State = GD_DEAD;
 			S.Until = Time + max(CvarNum("arp_h9_guard_respawn", 300), 5.0f);
 		}
-		if (Time < S.Until || !Free(S.Home, NULL))
+		if (Time < S.Until)
 			return;
+		if (!Free(S.Home, NULL))
+		{
+			if (!OfZone(S) || Time < S.NextLook)
+				return;
+			S.NextLook = Time + GD_LOOK_SEEN;
+			Vector At;
+			if (!RoomBeside(S.Home, s_Posts[S.Post].At, At))
+				return;
+			S.Home = At;
+			S.NextLook = 0;
+		}
 		if (!S.Fresh)
 		{
 			if (Time < S.NextLook)
@@ -1339,6 +1766,14 @@ static void Step(soldier_t &S)
 			S.NextLook = Time + GD_LOOK_SEEN;
 			if (Seen(S.Home))
 				return;
+			float Near;
+			if (OfZone(S) && ZoneWatched(S.Home, Near))
+			{
+				if (!S.Held) // told once a death: the log counts how often this holds one back
+					SERVER_COMMAND(UTIL_VarArgs("st_neutral_held %d %.0f\n", S.Post, Near));
+				S.Held = true;
+				return;
+			}
 		}
 		if (!Spawn(S, S.Home, S.Yaw))
 			S.Until = Time + 60.0f;
@@ -1358,9 +1793,8 @@ static void Step(soldier_t &S)
 		}
 		return;
 	}
-	if (Time < S.NextAim)
+	if (!AimNow(S, Time))
 		return;
-	S.NextAim = Time + GD_AIM;
 	pBody->SetScriptVar("H9_GUN_DMG", Damage(S));
 	if (!S.Woke)
 	{
@@ -1372,6 +1806,7 @@ static void Step(soldier_t &S)
 		Guard(S, pBody);
 	else
 		Hunt(S, pBody);
+	Steady(S, pBody);
 }
 
 // Each post has a soldier for each of its places (a new one comes at once)
@@ -1402,7 +1837,9 @@ static void FactionThink(); // FACTION AI, below
 
 void MSGuards_Think()
 {
+	s_AimsLeft = GD_AIMS_FRAME; // STRATEGY: the looks of this frame
 	DroppedThink(); // the weapons knocked away
+	LearnWars();	// SOLDIERS AT WAR
 	FactionThink(); // the faction soldiers, on arp_h9_factionai
 	if (!On())
 	{
@@ -1519,13 +1956,28 @@ static int Place(int Player, int Side, int Count, const std::string &Model)
 //              player who gave this order, in the last GD_STRUCK seconds, is fought as an engaged soldier would; then it
 //              holds its fire again
 //   engage     it fights again
+// And the orders of a commander (Strategy's st_units; docs/STRATEGY.txt, 14.3), each to a point, a standing player's origin:
+//   msscript_soldier_order <soldier> move <x> <y> <z> [leash]     it goes there along the net of points (MSLurk_LongPath: the
+//              whole map on a Strategy map, else MSLURK_WALK), running while it is far; on its way it takes as its foe only a
+//              player who hurt it in the last GD_STRUCK seconds (what its own AI sees, a mutant or a soldier at war, it still
+//              fights, and walks on after). There (within FA_ARRIVE) it holds the point, as defend does
+//   msscript_soldier_order <soldier> attack <x> <y> <z> [leash]   it goes there and fights every foe it meets on the way (the
+//              attack-move; a zone: its middle, and its radius for the leash), then holds the point
+//   msscript_soldier_order <soldier> defend <x> <y> <z> [leash]   it goes to the point and holds it: it takes only foes within
+//              the leash of the point, gives a fight up farther from it than that, and walks back
+//   leash: how far from the point it chases while it holds it, default FA_LEASH (600, Strategy's st_ai_leash). follow, stay and free
+//   end such an order; disengage and engage leave it. The order is done when the soldier stands within FA_ARRIVE of its point
+//   (the plugin sees that by its origin); a soldier off the net, or with no way, walks straight. A way of more than GD_PATH
+//   points is walked a stretch at a time. Board and unload: SEATS, below (item 72).
+// A long way is the net's walks to its point, worked out once (a few milliseconds on a net of 16,384 points) and kept for the
+// next soldiers sent there (lurkers.cpp: four points kept, one new one worked out in a frame at the most).
 static cvar_t s_Alive = {"msscript_soldiers_alive", "", 0};
 static cvar_t s_PatrolsAlive = {"msscript_patrols_alive", "", 0}; // PATROLS (above)
 static float s_NextFree, s_NextLook, s_NextAlive;
 
 static bool FactionOn()
 {
-	return MSHost_MapStarted() && s_Ready && CvarNum("arp_h9_factionai", 1) != 0;
+	return MSHost_MapStarted() && s_Ready && (MSHost_Strategy() || CvarNum("arp_h9_factionai", 1) != 0);
 }
 
 // A living body of h9/faction_soldier
@@ -1578,7 +2030,7 @@ static void Adopt(CMSMonster *pBody, const std::string &Model)
 	S.Health = pBody->pev->health;
 	S.State = GD_GUARDING;
 	S.Home = At;
-	S.NextAim = gpGlobals->time + GD_WAKE;
+	S.NextAim = gpGlobals->time + GD_WAKE + (MSHost_Strategy() ? RANDOM_FLOAT(0, GD_AIM) : 0); // STRATEGY: each looks at its own moment
 	S.LastSaw = gpGlobals->time;
 	S.Fresh = false;
 	Arm(S, pBody);
@@ -1632,6 +2084,7 @@ static bool Order(soldier_t &S, CMSMonster *pBody, const char *pszOrder, int Pla
 		S.Leader = Player;
 		S.LeaderSaw = gpGlobals->time;
 		S.Staying = false;
+		S.Ordered = FA_ORDER_NONE;
 		pBody->SetScriptVar("H9_HOLD", "0");
 		pBody->SetScriptVar("NPC_NO_MOVE", "0");
 		Roam(pBody, false);
@@ -1640,6 +2093,7 @@ static bool Order(soldier_t &S, CMSMonster *pBody, const char *pszOrder, int Pla
 	{
 		S.Leader = 0;
 		S.Staying = true;
+		S.Ordered = FA_ORDER_NONE;
 		Halt(pBody);
 		pBody->SetScriptVar("H9_HOLD", "1");
 		pBody->SetScriptVar("NPC_NO_MOVE", "1");
@@ -1653,6 +2107,7 @@ static bool Order(soldier_t &S, CMSMonster *pBody, const char *pszOrder, int Pla
 		pBody->SetScriptVar("NPC_NO_MOVE", "0");
 		Roam(pBody, S.Town.empty()); // a patrol soldier goes back to its rounds (PatrolStep)
 		S.HasGoal = false;
+		S.Ordered = FA_ORDER_NONE;
 	}
 	else if (!stricmp(pszOrder, "disengage"))
 	{
@@ -1794,8 +2249,311 @@ static void PatrolStep(soldier_t &S, CMSMonster *pBody)
 		Walk(pBody, Next, false);
 }
 
+// SEATS (msscript_mm item 72; docs/STRATEGY.txt 8.10.10). Strategy's st_units seats a faction soldier at the wheel of a vehicle (reTS's
+// h9_veh_*, which is told with h9_veh_aidriver and holds the body at its seat):
+//   msscript_soldier_order <soldier> board <vehicle> [dies 0|1]   it is hidden, not solid, takes no damage, walks nowhere and fights
+//              nobody while it rides; with dies 1 (the default, as st_veh_crew_dies) it dies when the vehicle is wrecked, else it is put
+//              out beside the wreck; a vehicle that goes puts it out where it last was
+//   msscript_soldier_order <soldier> unload <x> <y> <z> [leash]   out at the point (the nearest free place round it), seen, solid, hurt
+//              again and fighting again (unless it was disengaged), and it holds the point (defend, the leash)
+// Any other order to a soldier that rides puts it out first, beside its vehicle.
+static bool IsVehicle(edict_t *pEnt)
+{
+	return pEnt && !pEnt->free && pEnt->pvPrivateData && !strncmp(STRING(pEnt->v.classname), "h9_veh_", 7) && strcmp(STRING(pEnt->v.classname), "h9_veh_shell");
+}
+
+static void Park(soldier_t &S, CMSMonster *pBody, edict_t *pVeh, bool Dies)
+{
+	if (!S.Parked)
+	{
+		S.ParkSolid = pBody->pev->solid;
+		S.ParkMove = pBody->pev->movetype;
+		S.ParkTake = pBody->pev->takedamage;
+	}
+	Halt(pBody);
+	Roam(pBody, false);
+	Drop(S, pBody, "h9_board");
+	S.Leader = 0;
+	S.Staying = true;
+	S.Ordered = FA_ORDER_NONE;
+	S.HasGoal = false;
+	S.nPath = S.AtPath = 0;
+	pBody->SetScriptVar("H9_HOLD", "1");
+	pBody->SetScriptVar("NPC_NO_MOVE", "1");
+	pBody->SetScriptVar("H9_HOLDFIRE", "1");
+	S.Parked = ENTINDEX(pVeh);
+	S.ParkDies = Dies;
+	pBody->pev->effects |= EF_NODRAW;
+	pBody->pev->solid = SOLID_NOT;
+	pBody->pev->movetype = MOVETYPE_FLY;
+	pBody->pev->takedamage = DAMAGE_NO;
+	pBody->pev->velocity = g_vecZero;
+	UTIL_SetOrigin(pBody->pev, pVeh->v.origin + Vector(0, 0, GD_MID + 8));
+}
+
+// Out of its vehicle at a point (the nearest free place round it), as it was before it boarded
+static void Unpark(soldier_t &S, CMSMonster *pBody, const Vector &At)
+{
+	if (!S.Parked)
+		return;
+	S.Parked = 0;
+	pBody->pev->effects &= ~EF_NODRAW;
+	pBody->pev->solid = S.ParkSolid ? S.ParkSolid : SOLID_SLIDEBOX;
+	pBody->pev->movetype = S.ParkMove ? S.ParkMove : MOVETYPE_STEP;
+	pBody->pev->takedamage = S.ParkTake ? S.ParkTake : DAMAGE_YES;
+	pBody->pev->velocity = g_vecZero;
+	Vector Spot = At;
+	for (int i = 0; i <= 6; i++)
+	{
+		float Off[2];
+		MSGuard_FreeOffset(i, Off);
+		Vector Try = At + Vector(Off[0], Off[1], 0);
+		if (Free(Try, pBody->edict()))
+		{
+			Spot = Try;
+			break;
+		}
+	}
+	UTIL_SetOrigin(pBody->pev, Spot);
+	pBody->SetScriptVar("H9_HOLD", "0");
+	pBody->SetScriptVar("NPC_NO_MOVE", "0");
+	pBody->SetScriptVar("H9_HOLDFIRE", S.HoldFire ? "1" : "0");
+	S.Staying = false;
+}
+
+// A soldier that rides, each step: it stays hidden; its vehicle gone, it is out where it was; wrecked, it dies with it or is out
+// beside it. True while it still rides.
+static bool ParkStep(soldier_t &S, CMSMonster *pBody)
+{
+	edict_t *pVeh = S.Parked > 0 && S.Parked < gpGlobals->maxEntities ? INDEXENT(S.Parked) : NULL;
+	if (!IsVehicle(pVeh))
+	{
+		Unpark(S, pBody, pBody->pev->origin);
+		return false;
+	}
+	if (pVeh->v.iuser3 != 0) // a wreck
+	{
+		const bool Dies = S.ParkDies;
+		Vector Beside = pVeh->v.origin + Vector(0, 0, GD_MID + 4);
+		Beside.x += (pVeh->v.maxs.x + 48) * (RANDOM_LONG(0, 1) ? 1 : -1);
+		Unpark(S, pBody, Beside);
+		if (Dies && pBody->pev->health > 0)
+		{
+			entvars_t *pevBy = pVeh->v.enemy && !pVeh->v.enemy->free ? &pVeh->v.enemy->v : &pVeh->v;
+			pBody->TakeDamage(&pVeh->v, pevBy, pBody->pev->health + 1000, DMG_BLAST);
+		}
+		return false;
+	}
+	pBody->pev->effects |= EF_NODRAW;
+	pBody->pev->solid = SOLID_NOT;
+	pBody->pev->takedamage = DAMAGE_NO;
+	pBody->pev->velocity = g_vecZero;
+	return true;
+}
+
+// Out beside its vehicle before another order (SEATS, above)
+static void UnparkForOrder(soldier_t &S, CMSMonster *pBody)
+{
+	if (!S.Parked)
+		return;
+	edict_t *pVeh = S.Parked < gpGlobals->maxEntities ? INDEXENT(S.Parked) : NULL;
+	Vector Beside = pBody->pev->origin;
+	if (IsVehicle(pVeh))
+		Beside = pVeh->v.origin + Vector(0, pVeh->v.maxs.y + 48, GD_MID + 4);
+	Unpark(S, pBody, Beside);
+}
+
+// ORDERS to a point (above): the order given
+static void OrderPoint(soldier_t &S, CMSMonster *pBody, int Kind, const Vector &At, float Leash)
+{
+	S.Leader = 0;
+	S.Staying = false;
+	S.HasGoal = false;
+	pBody->SetScriptVar("H9_HOLD", "0");
+	pBody->SetScriptVar("NPC_NO_MOVE", "0");
+	Roam(pBody, false);
+	S.Ordered = Kind;
+	S.OrderAt = At;
+	S.Leash = Leash > 0 ? Leash : FA_LEASH;
+	S.Arrived = false;
+	S.nPath = S.AtPath = 0;
+	S.NextWay = 0;
+	S.GoalSince = gpGlobals->time;
+	S.GoalBest = (pBody->pev->origin - At).Length();
+	if (Kind == FA_ORDER_MOVE && (S.Target || Fighting(pBody)))
+		Drop(S, pBody, "h9_order_move"); // it leaves the fight and goes
+}
+
+// A long way to its point, a stretch of GD_PATH points of it; none: straight there, and asked again later
+static void OrderWay(soldier_t &S, CMSMonster *pBody)
+{
+	float Way = 0;
+	int n = MSLurk_Points() ? MSLurk_LongPath(pBody->pev->origin, S.OrderAt, S.Path, GD_PATH, Way) : 0;
+	S.AtPath = 0;
+	if (n < 0) // another long way was worked out in this frame: in the next one
+	{
+		S.nPath = 0;
+		S.NextWay = gpGlobals->time + 0.1f;
+		return;
+	}
+	S.nPath = n;
+	S.NextWay = gpGlobals->time + (n ? 0.0f : 3.0f);
+	while (S.AtPath + 1 < S.nPath && S.AtPath < 2 && MSLurk_Straight(pBody->pev->origin, MSLurk_Point(S.Path[S.AtPath + 1])))
+		S.AtPath++;
+}
+
+// JAMS. Soldiers on one road all aim at the same points of the net: they meet there, and a body that another one stands before, or in, does not
+// move again by itself. So each keeps a little to its own side of the points, and one that does not get on because of somebody else goes aside:
+// put out of a body it stands in (at most 96, onto free ground it could walk to), else round it for a moment.
+#define JAM_LOOK 0.8f
+static cvar_t s_AsideCvar = {"st_soldier_aside", "1", FCVAR_SERVER}; // Strategy only; 0: they walk as before
+static bool AsideOn() { return MSHost_Strategy() && CVAR_GET_FLOAT(s_AsideCvar.name) != 0; }
+static bool Someone(edict_t *pHit) { return pHit && !pHit->free && ENTINDEX(pHit) > 0 && FBitSet(pHit->v.flags, FL_CLIENT | FL_MONSTER); }
+
+// A place beside it where it can stand: From is free of the map between, and there is ground at most 40 under it
+static bool Beside(CMSMonster *pBody, float Yaw, float Far, Vector &To)
+{
+	Vector Here = pBody->pev->origin;
+	Vector At = Here + Vector(cos(Yaw), sin(Yaw), 0) * Far + Vector(0, 0, 18);
+	TraceResult tr;
+	UTIL_TraceLine(Here + Vector(0, 0, 18), At, ignore_monsters, pBody->edict(), &tr);
+	if (tr.fStartSolid || tr.flFraction < 1.0f)
+		return false;
+	UTIL_TraceHull(At, At - Vector(0, 0, 58), dont_ignore_monsters, human_hull, pBody->edict(), &tr);
+	if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1.0f || Someone(tr.pHit))
+		return false;
+	To = tr.vecEndPos + Vector(0, 0, 1);
+	return !Wade(To);
+}
+
+// Whether it goes aside now (true: its order waits); Next: where it wants to go
+static bool Jam(soldier_t &S, CMSMonster *pBody, const Vector &Next)
+{
+	float Time = gpGlobals->time;
+	Vector Here = pBody->pev->origin;
+	if (S.Aside > Time + 5 || S.NextJam > Time + 5)
+		S.Aside = S.NextJam = 0; // another map's clock
+	if (Time < S.Aside)
+	{
+		if ((S.AsideAt - Here).Length2D() > 20)
+		{
+			if (!Walking(pBody) || (pBody->m_MoveDest.Origin - S.AsideAt).Length() > 1.0f)
+				Walk(pBody, S.AsideAt, false);
+			return true;
+		}
+		S.Aside = 0;
+	}
+	if (Time < S.NextJam)
+		return false;
+	bool Moved = (Here - S.JamAt).Length2D() > 12;
+	S.NextJam = Time + JAM_LOOK;
+	S.JamAt = Here;
+	if (Moved)
+		return false;
+	Vector Way = Next - Here;
+	float Yaw = atan2(Way.y, Way.x);
+	const float Side = (ENTINDEX(pBody->edict()) & 1) ? 1.0f : -1.0f;
+	static const float s_Turn[7] = {1.57f, 1.05f, 2.1f, -1.57f, -1.05f, -2.1f, 3.14f};
+	Vector To;
+	if (!Free(Here, pBody->edict()))
+	{
+		TraceResult tr;
+		UTIL_TraceHull(Here, Here + Vector(0, 0, 1), ignore_monsters, human_hull, pBody->edict(), &tr);
+		const bool Map = tr.fStartSolid || tr.fAllSolid;
+		for (int Far = 36; Far <= 96; Far += 20)
+			for (int i = 0; i < 7; i++)
+				if (Beside(pBody, Yaw + s_Turn[i] * Side, (float)Far, To))
+				{
+					ALERT(at_aiconsole, "msscript: soldier %d stood in %s at %.0f %.0f %.0f: put %d aside\n", ENTINDEX(pBody->edict()), Map ? "the map" : "a body", Here.x, Here.y, Here.z, Far);
+					UTIL_SetOrigin(pBody->pev, To);
+					S.nPath = S.AtPath = 0;
+					S.NextWay = 0;
+					return false;
+				}
+		return false;
+	}
+	TraceResult tr;
+	UTIL_TraceHull(Here + Vector(0, 0, 18), Here + Vector(cos(Yaw), sin(Yaw), 0) * 40 + Vector(0, 0, 18), dont_ignore_monsters, human_hull, pBody->edict(), &tr);
+	if (!Someone(tr.pHit))
+		return false;
+	for (int i = 0; i < 7; i++)
+		if (Beside(pBody, Yaw + s_Turn[i] * Side, 64, To))
+		{
+			S.AsideAt = To;
+			S.Aside = Time + 1.2f;
+			Walk(pBody, To, false);
+			return true;
+		}
+	return false;
+}
+
+// Its own side of a point of its way: up to 40 off it, where that is straight from the point and from here
+static Vector OwnSide(CMSMonster *pBody, const Vector &Here, const Vector &Next)
+{
+	int i = ENTINDEX(pBody->edict()) % 5;
+	if (!i || (Next - Here).Length2D() < 96)
+		return Next;
+	float Yaw = i * 1.5708f;
+	Vector Own = Next + Vector(cos(Yaw), sin(Yaw), 0) * 40;
+	return MSLurk_Straight(Next, Own) && MSLurk_Straight(Here, Own) ? Own : Next;
+}
+
+// Its order, while it has no fight: on its way to its point, or back to it
+static void OrderStep(soldier_t &S, CMSMonster *pBody)
+{
+	float Time = gpGlobals->time;
+	Vector Here = pBody->pev->origin;
+	float Far = (Here - S.OrderAt).Length();
+	if (!S.Arrived && S.Ordered != FA_ORDER_DEFEND && Far <= FA_ARRIVE)
+		S.Arrived = true;
+	if ((S.Ordered == FA_ORDER_DEFEND || S.Arrived) && Far <= GD_HOME)
+	{
+		Halt(pBody);
+		S.nPath = S.AtPath = 0;
+		S.GoalBest = Far;
+		S.GoalSince = Time;
+		return;
+	}
+	if (Far < S.GoalBest - 16.0f)
+	{
+		S.GoalBest = Far;
+		S.GoalSince = Time;
+	}
+	else if (Time - S.GoalSince > PA_STUCK) // no headway: a new way from here
+	{
+		S.nPath = S.AtPath = 0;
+		S.NextWay = 0;
+		S.GoalBest = Far;
+		S.GoalSince = Time;
+	}
+	if (S.nPath && S.AtPath < S.nPath && (MSLurk_Point(S.Path[S.AtPath]) - Here).Length2D() > FA_STRAY)
+		S.nPath = S.AtPath = 0; // a fight took it off its way
+	if ((!S.nPath || (S.AtPath >= S.nPath && S.nPath >= GD_PATH)) && Time >= S.NextWay)
+		OrderWay(S, pBody);
+	Vector Next = MSLurk_WayPoint(Here, S.OrderAt, S.Path, S.nPath, S.AtPath);
+	// it would be at this point before its next step (GD_AIM), stop there (Walk's nearness) and stand until then: on to the next one now,
+	// when that is straight from here
+	if (S.AtPath < S.nPath && (Next - Here).Length2D() < FA_PASS)
+	{
+		Vector After = S.AtPath + 1 < S.nPath ? MSLurk_Point(S.Path[S.AtPath + 1]) : S.OrderAt;
+		if (MSLurk_Straight(Here, After))
+		{
+			S.AtPath++;
+			Next = After;
+		}
+	}
+	bool Own = AsideOn();
+	if (Own && Jam(S, pBody, Next))
+		return;
+	// told again only when the point is another one: its own side of it is looked for once
+	if (!Walking(pBody) || (pBody->m_MoveDest.Origin - Next).Length() > (Own ? 42.0f : 1.0f))
+		Walk(pBody, Own && S.AtPath < S.nPath ? OwnSide(pBody, Here, Next) : Next, Far > 400.0f);
+}
+
 static void FreeStep(soldier_t &S, CMSMonster *pBody)
 {
+	if (S.Parked && ParkStep(S, pBody))
+		return; // SEATS: it rides
 	float Time = gpGlobals->time, Range = CvarNum("arp_h9_guard_range", 1200), Chase = CvarNum("arp_h9_guard_chase", 900);
 	int Side = SideOf(pBody);
 	if (Side != S.Side) // a script gave it another side
@@ -1813,6 +2571,11 @@ static void FreeStep(soldier_t &S, CMSMonster *pBody)
 		Order(S, pBody, "free", 0);
 	if (pLeader && (S.Target || Fighting(pBody)) && (pBody->pev->origin - pLeader->v.origin).Length() > Chase)
 		Drop(S, pBody, "h9_leash"); // no fight farther from him than arp_h9_guard_chase
+	// ORDERS: on its way to its point it fights back only; holding it, it fights only within its leash of it
+	const bool Moving = S.Ordered == FA_ORDER_MOVE && !S.Arrived;
+	const bool Holds = S.Ordered != FA_ORDER_NONE && (S.Ordered == FA_ORDER_DEFEND || S.Arrived) && !pLeader;
+	if (Holds && (S.Target || Fighting(pBody)) && (pBody->pev->origin - S.OrderAt).Length() > S.Leash)
+		Drop(S, pBody, "h9_leash");
 	int Pick = 0;
 	// held fire: who hurt the player who gave that order counts as one who hurt it (a player's own hurt: TS's dmg_inflictor)
 	const bool Defend = S.HoldFire && CvarNum("arp_h9_factionai_defend", 0) > 0;
@@ -1839,18 +2602,26 @@ static void FreeStep(soldier_t &S, CMSMonster *pBody)
 	{
 		int Ids[GD_FOES], n = MSGuard_Foes(CvarText("arp_h9_guard_foes", ""), S.Side, Ids, GD_FOES);
 		msguardfoe_t Foes[GD_FOES];
+		gdlook_t L;
+		L.pBody = pBody;
 		int m = 0;
 		for (int i = 0; i < n; i++)
 			if (CBaseEntity *pFoe = Foe(Ids[i]))
 				if ((pFoe->pev->origin - pBody->pev->origin).Length() <= Range * 1.5f
-					&& (!S.HoldFire || (Ids[i] >= 1 && Ids[i] <= MAXPLAYERS && S.StruckAt[Ids[i]] && Time - S.StruckAt[Ids[i]] < GD_STRUCK)))
+					&& ((!S.HoldFire && !Moving) || (Ids[i] >= 1 && Ids[i] <= MAXPLAYERS && S.StruckAt[Ids[i]] && Time - S.StruckAt[Ids[i]] < GD_STRUCK)))
 				{
-					Foes[m] = FoeOf(S, pBody, pFoe, Ids[i]);
+					msguardfoe_t &F = Foes[m];
+					F.Index = Ids[i];
+					F.Dist = (pFoe->pev->origin - pBody->pev->origin).Length();
+					F.FromPost = 0;
+					F.Visible = false;
 					if (pLeader)
-						Foes[m].FromPost = (pFoe->pev->origin - pLeader->v.origin).Length(); // a follower: within the chase of its leader
-					m++;
+						F.FromPost = (pFoe->pev->origin - pLeader->v.origin).Length(); // a follower: within the chase of its leader
+					else if (Holds)
+						F.FromPost = (pFoe->pev->origin - S.OrderAt).Length(); // holding a point: within its leash of it
+					L.pFoe[m++] = pFoe;
 				}
-		Pick = MSGuard_Pick(Foes, m, S.Target, Time - S.LastSaw, Range, pLeader ? Chase : 0, pLeader != NULL);
+		Pick = PickFoe(S, L, Foes, m, Range, pLeader ? Chase : Holds ? S.Leash : 0, pLeader != NULL || Holds);
 	}
 	// held fire: its script fights only while it defends
 	if (S.HoldFire && (Pick != 0) != S.Defending)
@@ -1863,6 +2634,10 @@ static void FreeStep(soldier_t &S, CMSMonster *pBody)
 	S.State = Busy ? GD_FIGHTING : GD_GUARDING;
 	if (pLeader && !Busy)
 		FollowStep(S, pBody, pLeader);
+	else if (S.Ordered != FA_ORDER_NONE && !pLeader && !Busy)
+		OrderStep(S, pBody);
+	else if (S.Ordered != FA_ORDER_NONE && !pLeader && Busy)
+		S.GoalSince = Time; // a fight is no lack of headway
 	else if (!S.Town.empty() && !Busy && !pLeader && !S.Staying)
 		PatrolStep(S, pBody);
 	else if (!S.Town.empty() && Busy)
@@ -1911,7 +2686,7 @@ static void FactionThink()
 	float Time = gpGlobals->time;
 	if (!s_Ready || Time < s_NextFree)
 		return;
-	s_NextFree = Time + GD_AIM;
+	s_NextFree = Time + (MSHost_Strategy() ? GD_AIM / 6 : GD_AIM); // STRATEGY: each soldier at its own moment (AimNow), a few each time
 	for (size_t i = 0; i < s_Fallen.size(); i++)
 		if (CBaseEntity *pBody = s_Fallen[i])
 			pBody->pev->noise1 = 0; // its body on the floor is not taken for a soldier
@@ -1939,6 +2714,8 @@ static void FactionThink()
 				Remove(S, false); // gone without the death's word (another plugin removed it)
 				continue;
 			}
+			if (MSHost_Strategy() && Time < S.NextAim && S.State != GD_LEAVING)
+				continue; // STRATEGY: this ticks every GD_AIM / 6; each soldier's step comes at its own moment, once a GD_AIM as before
 			Arm(S, pBody);
 			Hurt(S, pBody);
 			if (S.State == GD_LEAVING) // a patrol soldier sent off (msscript_patrol_end)
@@ -1953,10 +2730,10 @@ static void FactionThink()
 				}
 				continue;
 			}
-			if (Time >= S.NextAim)
+			if (AimNow(S, Time))
 			{
-				S.NextAim = Time + GD_AIM;
 				FreeStep(S, pBody);
+				Steady(S, pBody);
 			}
 		}
 	}
@@ -2185,8 +2962,46 @@ static void Cmd_SoldierOrder()
 		SERVER_PRINT(UTIL_VarArgs("msscript: no living faction soldier #%d\n", Me));
 		return;
 	}
-	if (!Order(*pS, pBody, CMD_ARGV(2), Him))
-		SERVER_PRINT("msscript_soldier_order <soldier> <follow|stay|free|disengage|engage> <player>\n");
+	const char *pszOrder = CMD_ARGV(2);
+	int Kind = !stricmp(pszOrder, "move") ? FA_ORDER_MOVE : !stricmp(pszOrder, "attack") ? FA_ORDER_ATTACK : !stricmp(pszOrder, "defend") ? FA_ORDER_DEFEND : FA_ORDER_NONE;
+	if (Kind != FA_ORDER_NONE) // ORDERS to a point
+	{
+		if (CMD_ARGC() < 6)
+		{
+			SERVER_PRINT(UTIL_VarArgs("msscript_soldier_order <soldier> %s <x> <y> <z> [leash]\n", pszOrder));
+			return;
+		}
+		Vector At(atof(CMD_ARGV(3)), atof(CMD_ARGV(4)), atof(CMD_ARGV(5)));
+		UnparkForOrder(*pS, pBody);
+		OrderPoint(*pS, pBody, Kind, At, CMD_ARGC() >= 7 ? atof(CMD_ARGV(6)) : 0);
+		return;
+	}
+	if (!stricmp(pszOrder, "board")) // SEATS (above)
+	{
+		edict_t *pVeh = Him > gpGlobals->maxClients && Him < gpGlobals->maxEntities ? INDEXENT(Him) : NULL;
+		if (!IsVehicle(pVeh) || pVeh->v.iuser3 != 0)
+		{
+			SERVER_PRINT(UTIL_VarArgs("msscript: #%d is no standing vehicle\n", Him));
+			return;
+		}
+		Park(*pS, pBody, pVeh, CMD_ARGC() >= 5 ? atoi(CMD_ARGV(4)) != 0 : true);
+		return;
+	}
+	if (!stricmp(pszOrder, "unload"))
+	{
+		if (CMD_ARGC() < 6)
+		{
+			SERVER_PRINT("msscript_soldier_order <soldier> unload <x> <y> <z> [leash]\n");
+			return;
+		}
+		Vector At(atof(CMD_ARGV(3)), atof(CMD_ARGV(4)), atof(CMD_ARGV(5)));
+		Unpark(*pS, pBody, At);
+		OrderPoint(*pS, pBody, FA_ORDER_DEFEND, pBody->pev->origin, CMD_ARGC() >= 7 ? atof(CMD_ARGV(6)) : 0);
+		return;
+	}
+	UnparkForOrder(*pS, pBody);
+	if (!Order(*pS, pBody, pszOrder, Him))
+		SERVER_PRINT("msscript_soldier_order <soldier> <follow|stay|free|disengage|engage> <player>, or <soldier> <move|attack|defend> <x> <y> <z> [leash]\n");
 }
 
 // POST MODELS AND POST GUNS: the model and gun words of the post lines of the map's guards.ini (Apollo RP's file, as ARP_FileOpen finds
@@ -2275,11 +3090,13 @@ void MSGuards_MapStart()
 		s_Models[l].clear();
 	s_Gun.clear();
 	s_PostModels.clear();
+	s_EngineHas.clear();
 	s_PostGuns.clear();
 	s_Ready = s_Was = s_Told = false;
 	s_NextTick = 0;
 	s_Mark = ALLOC_STRING(GD_MARK);
 	s_Dropped.clear();
+	memset(s_GunFile, 0, sizeof(s_GunFile));
 	memset(s_Names, 0, sizeof(s_Names));
 	if (g_pfnMSMonsterDied != Died) // pickups.cpp's, set as the map started; lurkers.cpp puts its own before this one later
 	{
@@ -2289,9 +3106,14 @@ void MSGuards_MapStart()
 	g_pfnMSMonsterFooting = Footing; // FOOTING
 	CVAR_SET_STRING(s_PatrolsAlive.name, "");
 	s_Cvars.clear();
-	if (CvarNum("arp_h9_guards", 1) == 0 && CvarNum("arp_h9_factionai", 1) == 0)
+	s_nWars = 0; // SOLDIERS AT WAR: each map learns its own
+	s_WarsFrom.clear();
+	g_pfnMSMonsterRelation = Relation;
+	// a Strategy map has them whatever Apollo RP's switches say (STRATEGY, above); every other map as before
+	const bool Strategy = MSHost_Strategy();
+	if (!Strategy && CvarNum("arp_h9_guards", 1) == 0 && CvarNum("arp_h9_factionai", 1) == 0)
 		return;
-	if (!MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) && MSHost_Mode() != MSMODE_ADVENTURE && CvarNum("arp_h9_guards", 0) == 0 &&
+	if (!Strategy && !MSHost_RoleplayMapName(STRING(gpGlobals->mapname)) && MSHost_Mode() != MSMODE_ADVENTURE && CvarNum("arp_h9_guards", 0) == 0 &&
 		CvarNum("arp_h9_factionai", 0) == 0)
 		return;
 	g_fInPrecache = true;
@@ -2543,12 +3365,14 @@ static void Cmd_Shot()
 		int Melee = CMD_ARGC() > 3 ? atoi(CMD_ARGV(3)) : 0; // 1 its fists, 2 its blade
 		float Dmg = Melee == 1 ? GD_PUNCH : Damage(S);
 		int Type = Melee == 1 ? DMG_CLUB : Melee == 2 ? DMG_SLASH : DMG_BULLET;
+		if (MSHost_Strategy())
+			Dmg *= AimSkill().Damage; // st_soldier_damage: on people only
 		float Before = pVictim->v.health;
 		if (Plain)
 			MSHost_PlayerHurt(pVictim, pBody->pev, pBody->pev, Dmg, Type);
 		else
 			MSHost_PlayerTakeDamage(pVictim, pBody->pev, pBody->pev, Dmg, Type);
-		ALERT(at_console, "msscript: soldier #%d hits %s for %.0f (%s): hp %.0f -> %.0f\n", Me, STRING(pVictim->v.netname), Damage(), Plain ? "a player's shot" : "a monster's blow",
+		ALERT(at_console, "msscript: soldier #%d hits %s for %.0f (%s): hp %.0f -> %.0f\n", Me, STRING(pVictim->v.netname), Dmg, Plain ? "a player's shot" : "a monster's blow",
 			  Before, pVictim->v.health);
 		return;
 	}
@@ -2571,8 +3395,12 @@ static void FoeCounts(soldier_t &S, CMSMonster *pBody, int &nListed, int &nNear,
 		}
 }
 
+bool MSLoot_Instanced(); // pickups.cpp
 static void Cmd_Guards()
 {
+	msguardaim_t A = AimSkill();
+	SERVER_PRINT(UTIL_VarArgs("settings as read now: aim skill %d (near %.0f, far %.0f, react %.1f, steady %.1f, crowd %d, damage x%.2f), wars %d, boss loot %s\n", (int)AimNum(0), A.Near, A.Far,
+							  A.ReactMin, A.Steady, A.Crowd, A.Damage, WarsOn(), MSLoot_Instanced() ? "each its own" : "anyone's"));
 	int nPosts = 0;
 	for (int n = 1; n <= GD_POSTS; n++)
 		nPosts += s_Posts[n].Used;
@@ -2620,6 +3448,9 @@ static void Cmd_Guards()
 		char szOrder[64];
 		if (pLeader)
 			_snprintf(szOrder, sizeof(szOrder) - 1, "follow %s", STRING(pLeader->v.netname));
+		else if (S.Ordered != FA_ORDER_NONE)
+			_snprintf(szOrder, sizeof(szOrder) - 1, "%s %.0f %.0f %.0f%s, leash %.0f", S.Ordered == FA_ORDER_MOVE ? "move" : S.Ordered == FA_ORDER_ATTACK ? "attack" : "defend",
+					  S.OrderAt.x, S.OrderAt.y, S.OrderAt.z, S.Arrived ? " (there)" : "", S.Leash);
 		else
 			_snprintf(szOrder, sizeof(szOrder) - 1, "%s%s", S.Staying ? "staying" : S.Town.empty() ? "free" : "patrol of ", S.Staying ? "" : S.Town.c_str());
 		szOrder[sizeof(szOrder) - 1] = 0;
@@ -2676,4 +3507,8 @@ void MSGuards_Register()
 	CVAR_REGISTER(&s_Melee);
 	REG_SVR_COMMAND("msscript_soldier_fired", Cmd_Fired);
 	CVAR_REGISTER(&s_Disarm);
+	CVAR_REGISTER(&s_WarsCvar); // SOLDIERS AT WAR
+	CVAR_REGISTER(&s_AsideCvar); // JAMS
+	for (size_t i = 0; i < sizeof(s_AimCvar) / sizeof(s_AimCvar[0]); i++)
+		CVAR_REGISTER(&s_AimCvar[i]);
 }

@@ -168,6 +168,13 @@ static void TestHits()
 	CHECK(h.what == HIT_LEAVE);
 	md.flags = 0;
 	CHECK(!CanLeave(md));
+	CHECK(MustChoose(md));
+	md.page = PAGE_RECLASS;
+	CHECK(!MustChoose(md)); // a loaded character without a class: Later
+	md.page = PAGE_SLOTS;
+	md.flags = 1;
+	CHECK(!MustChoose(md));
+	md.flags = 0;
 	// the delete question takes every click
 	ui.confirmDel = 2;
 	h = HitTest(L, md, ui, Mid(L.col[0]), L.col[0].y + 20);

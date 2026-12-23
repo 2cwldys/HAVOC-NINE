@@ -2,10 +2,8 @@
    preview each of them gets in the admin panel. */
 .needs-back {
   margin-bottom: 1.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.15em;
-}
+  font-family: var(--font-body);
+  font-size: 0.95rem;font-weight:600;}
 
 .needs-back a,
 .needs-help a {
@@ -57,17 +55,14 @@
 }
 
 .needs-tag {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
   color: var(--orange);
   border: 1px solid var(--border);
-  padding: 0.05rem 0.45rem;
-}
+  padding: 0.05rem 0.45rem;font-weight:600;}
 
 .needs-title {
   font-family: var(--font-display);
-  letter-spacing: 0.05em;
   color: #fff;
   overflow-wrap: anywhere;
 }
@@ -119,11 +114,10 @@
 .needs-updated,
 .needs-help {
   margin-top: 1.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   color: var(--text-muted);
-  text-align: center;
-}
+  text-align: center;font-weight:600;}
 
 /* ---- the downloads page's patch notes (downloads/, and the admin panel's preview) ---- */
 .pn-page {
@@ -144,10 +138,25 @@
 }
 
 .pn-entry {
+  scroll-margin-top: 84px; /* the bar at the top */
   padding: 1rem 1.2rem;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-left: 3px solid var(--text-muted);
+}
+
+.pn-lines {
+  margin: 0.2rem 0 1rem;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.pn-lines li {
+  margin: 0.25rem 0;
+}
+
+.pn-lines li::marker {
+  color: var(--orange);
 }
 
 /* the newest release is the one already open */
@@ -177,9 +186,8 @@
 
 .pn-summary .pn-head::before {
   content: "+";
-  font-family: var(--font-mono);
-  color: var(--orange);
-}
+  font-family: var(--font-body);
+  color: var(--orange);font-weight:600;}
 
 .pn-entry[open] .pn-summary .pn-head::before {
   content: "-";
@@ -188,18 +196,15 @@
 .pn-version {
   font-family: var(--font-display);
   font-size: 1.05rem;
-  letter-spacing: 0.06em;
   color: #fff;
 }
 
 .pn-tag {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
   color: var(--orange);
   border: 1px solid var(--border);
-  padding: 0.05rem 0.45rem;
-}
+  padding: 0.05rem 0.45rem;font-weight:600;}
 
 .pn-tag.is-hotfix {
   color: #a45cff;
@@ -210,32 +215,89 @@
 }
 
 .pn-headline {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
+  overflow-wrap: anywhere;font-weight:600;}
 
 .pn-date {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   color: var(--text-muted);
-  white-space: nowrap;
-}
+  white-space: nowrap;font-weight:600;}
 
 .pn-body {
   margin-top: 0.6rem;
 }
 
+/* the downloads page's list: one line a release, to its own page */
+a.pn-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.pn-link:first-child,
+a.pn-link:hover,
+a.pn-link:focus-visible {
+  border-left-color: var(--orange);
+}
+
+a.pn-link:hover .pn-version,
+a.pn-link:focus-visible .pn-version {
+  color: var(--orange);
+}
+
+.pn-all {
+  margin-top: 1rem;
+}
+
+.pn-go {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+/* a release's own page */
+.pn-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1.2rem 0;
+}
+
+.pn-to {
+  padding: 0.25rem 0.7rem;
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.pn-to:hover,
+.pn-to:focus-visible {
+  color: var(--orange);
+  border-color: var(--orange);
+}
+
+.pn-part {
+  scroll-margin-top: 84px;
+  margin: 1.8rem 0 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 1.25rem;
+  color: #fff;
+}
+
 .pn-empty,
 .pn-updated {
   margin-top: 1.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
   color: var(--text-muted);
-  text-align: center;
-}
+  text-align: center;font-weight:600;}
 
 /* the editor's narrow fields, so a version and a date do not take a whole row each */
 .pn-edit-version {

@@ -181,10 +181,24 @@ target_sources(client PRIVATE
 	GameStudioModelRenderer.cpp
 	geiger.cpp
 	h9_weather.cpp
+	h9_vehdust.cpp
+	h9_helifx.cpp
+	h9_vehflash.cpp
 	h9_screencopy.cpp
 	h9_arphud.cpp
 	h9_arpctx.cpp
+	h9_sttab.cpp
+	h9_cmdui.cpp
+	h9_cmdui_engine.cpp
+	h9_sthud.cpp
+	h9_respawn.cpp
+	h9_teamsel.cpp
+	h9_teampaint.cpp
+	h9_fullmap.cpp
+	h9_vehdes.cpp
+	h9_stnote.cpp
 	h9_arpinv.cpp
+	h9_arpshop.cpp
 	h9_faction.cpp
 	h9_minimize.cpp
 	h9_windows.cpp
@@ -196,6 +210,16 @@ target_sources(client PRIVATE
 	h9_keymap.cpp
 	h9_rallysnd.cpp
 	h9_racehud.cpp
+	h9_strategy_hud.cpp
+	h9_commander_view.cpp
+	h9_stfx.cpp
+	h9_stplates.cpp
+	h9_vehcrew.cpp
+	h9_parachute_view.cpp
+	h9_vehicle_view.cpp
+	h9_vehicle_pred.cpp
+	h9_teamchat.cpp
+	h9_heli_pred.cpp
 	h9_rallyhud.cpp
 	h9_carmenu.cpp
 	h9_chatbubble.cpp
@@ -213,7 +237,9 @@ target_sources(client PRIVATE
 	ms/weaponslots.cpp
 	h9_sheen.cpp
 	h9_implantfx.cpp
+	h9_medpack_fx.cpp
 	h9_rage.cpp
+	h9_uinfo.cpp
 	h9_body.cpp
 	h9_gore.cpp
 	h9_ragdoll.cpp
@@ -342,9 +368,51 @@ target_sources(client PRIVATE
 	GameStudioModelRenderer.h
 	h9_arphud.h
 	h9_arphud_layout.h
+	h9_arphud_v2.h
+	h9_facwin_v2.h
+	ms/objpanel_v2.h
 	h9_arpctx.h
 	h9_arpctx_model.h
 	h9_arpctx_ui.h
+	h9_arpctx_v2.h
+	h9_arpctx_arp.h
+	h9_minimize_v2.h
+	h9_charsel_v2.h
+	h9_sttab.h
+	h9_cmdui.h
+	h9_cmdui_engine.h
+	h9_cmdui_icons.h
+	h9_cmdui_kit.h
+	h9_sttab_v2.h
+	h9_radar_v2.h
+	h9_sthud.h
+	h9_respawn.h
+	h9_respawn_v2.h
+	h9_vote_v2.h
+	h9_force_v2.h
+	h9_vehhud_v2.h
+	h9_cmdhud_v2.h
+	h9_marker_v2.h
+	h9_teamsel.h
+	h9_teampaint.h
+	h9_teampaint_marks.h
+	h9_teampaint_view.h
+	h9_teamsel_v2.h
+	h9_teamsel_pics.h
+	h9_fullmap.h
+	h9_fullmap_v2.h
+	h9_vehdes.h
+	h9_vehdes_v2.h
+	h9_vehdes_pics.h
+	h9_mdlpic.h
+	h9_panel_v2.h
+	h9_sthud_v2.h
+	h9_sttab_model.h
+	h9_sttab_ui.h
+	h9_stnote.h
+	h9_stnote_calc.h
+	h9_stnote_draw.h
+	h9_stnote_v2.h
 	h9_ctxanim.h
 	h9_flashlightpose.h
 	h9_flashlightpose_calc.h
@@ -365,12 +433,23 @@ target_sources(client PRIVATE
 	h9_arpinv_draw.h
 	h9_arpinv_model.h
 	h9_arpinv_ui.h
+	h9_arpinv_v2.h
+	h9_arpkit_v2.h
+	h9_arpshop.h
+	h9_arpshop_model.h
+	h9_arpshop_v2.h
 	h9_buywindow.h
 	h9_racefx.h
 	h9_rallycar.h
 	h9_keymap.h
 	h9_keymap_calc.h
 	h9_weather.h
+	h9_vehdust.h
+	h9_vehdust_calc.h
+	h9_helifx.h
+	h9_helifx_calc.h
+	h9_vehflash.h
+	h9_vehflash_calc.h
 	h9_screencopy.h
 	h9_weather_body.inl
 	h9_weather_body_calc.h
@@ -378,6 +457,7 @@ target_sources(client PRIVATE
 	h9_weather_glass.inl
 	h9_weather_glass_calc.h
 	h9_weather_ground.inl
+	h9_weather_blast.inl
 	h9_weather_ground_calc.h
 	h9_weather_sand.inl
 	h9_weather_sand_calc.h
@@ -393,6 +473,21 @@ target_sources(client PRIVATE
 	h9_rallyfx_calc.h
 	h9_racehud.h
 	h9_racehud_draw.h
+	h9_strategy_hud.h
+	h9_strategy_calc.h
+	h9_strategy_draw.h
+	h9_commander_view.h
+	h9_vehcrew.h
+	h9_vehcrew_calc.h
+	h9_vehicle_view.h
+	../dlls/h9_vehicle_calc.h
+	../dlls/h9_vehicle_move.h
+	h9_vehicle_pred.h
+	h9_commander_calc.h
+	h9_heli_pred.h
+	h9_commander_draw.h
+	h9_teamchat.h
+	h9_teamchat_v2.h
 	h9_rallyhud.h
 	h9_carmenu.h
 	h9_carmenu_calc.h
@@ -440,6 +535,10 @@ target_sources(client PRIVATE
 	h9_sheen_calc.h
 	h9_implantfx.h
 	h9_implantfx_calc.h
+	h9_medpack_fx.h
+	h9_stplates.h
+	h9_stplates_v2.h
+	h9_medpack_calc.h
 	h9_rage.h
 	h9_rage_calc.h
 	h9_implantpose.h
@@ -546,9 +645,165 @@ add_executable(racehud_test EXCLUDE_FROM_ALL
 	../dlls/race.h)
 target_include_directories(racehud_test PRIVATE ../dlls)
 
+# Strategy's screen alone (h9_strategy_calc.h, h9_strategy_draw.h): the H9StRadar feed, the radar's transform, turning and rim, the spotting
+# fade, the world markers' size and fade, the team chat's routes and rows, the gates; given a folder and sprites/h9_st_markers.spr it also draws
+# previews of the radar, the markers, the kill feed and the chat window there.
+#   cmake --build <dir> --target strategy_test --config Release, then run strategy_test [<folder> <h9_st_markers.spr>]
+add_executable(strategy_test EXCLUDE_FROM_ALL
+	tests/strategy_test.cpp
+	h9_strategy_calc.h
+	h9_strategy_draw.h
+	h9_arphud_layout.h
+	h9_racehud_draw.h)
+target_include_directories(strategy_test PRIVATE . ../dlls)
+
+# The commander's top-down view alone (h9_commander_calc.h, h9_commander_draw.h): the H9StCmd feed, the camera held over the map, its pan and
+# zoom, the pick under the cursor and the projection back, the footprints, the mark slots, the clicks and the HUD's layout; given a folder and
+# sprites/h9_st_markers.spr it also draws previews there, over bg-<name>.ppm pictures of Rustwater from the same cameras (--cameras lists them).
+#   cmake --build <dir> --target commander_test --config Release, then run commander_test [<folder> <h9_st_markers.spr>]
+add_executable(commander_test EXCLUDE_FROM_ALL
+	tests/commander_test.cpp
+	h9_commander_calc.h
+	h9_commander_draw.h
+	h9_strategy_calc.h
+	h9_strategy_draw.h
+	h9_arphud_layout.h
+	h9_racehud_draw.h)
+target_include_directories(commander_test PRIVATE . ../dlls)
+
+# The Orbital Lance and the map's pings alone (h9_stfx_calc.h, h9_stfx_draw.h): H9StLance and H9StPing and their refusals, a strike's warning,
+# a beam's shapes over its life, who stands in a ring, the cooldown, the pings, the map's mark menu, a click on the map back to the world
+# (h9_strategy_calc.h MapDisc, MapPoint), and the radar's drawing of it all.
+#   cmake --build <dir> --target stfx_test --config Release, then run stfx_test
+add_executable(stfx_test EXCLUDE_FROM_ALL
+	tests/stfx_test.cpp
+	h9_stfx_calc.h
+	h9_stfx_draw.h
+	h9_strategy_calc.h
+	h9_strategy_draw.h)
+target_include_directories(stfx_test PRIVATE . ../dlls)
+
+# The Strategy UI v2's design sheet drawn by the game's own UI code over a CPU stand-in for TriAPI (h9_cmdui*.h, tests\cmdui_raster.h):
+#   cmake --build <dir> --target render_cmdui --config Release, then render_cmdui <fonts folder> <out.ppm> [plain]
+add_executable(render_cmdui EXCLUDE_FROM_ALL tests/render_cmdui.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_cmdui.h h9_cmdui_kit.h h9_cmdui_icons.h)
+target_include_directories(render_cmdui PRIVATE .)
+set_target_properties(render_cmdui PROPERTIES CXX_STANDARD 17)
+# The Strategy window in the UI v2 look (h9_sttab_v2.h), drawn by its own painter: render_sttab_v2 <fonts folder> <out folder> [backdrop.ppm] [map.ppm]
+add_executable(render_sttab_v2 EXCLUDE_FROM_ALL tests/render_sttab_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sttab_v2.h h9_sttab_ui.h h9_sttab_model.h)
+target_include_directories(render_sttab_v2 PRIVATE . ../dlls)
+set_target_properties(render_sttab_v2 PROPERTIES CXX_STANDARD 17)
+# The Strategy radar in its UI v2 octagon (h9_radar_v2.h): render_radar_v2 <fonts folder> <out.ppm> [backdrop.ppm] [map.ppm]
+add_executable(render_radar_v2 EXCLUDE_FROM_ALL tests/render_radar_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_radar_v2.h h9_strategy_draw.h h9_strategy_calc.h)
+target_include_directories(render_radar_v2 PRIVATE . ../dlls)
+set_target_properties(render_radar_v2 PROPERTIES CXX_STANDARD 17)
+# Strategy's name plates and the commander's star (h9_stplates_v2.h): render_stplates <fonts folder> <out folder> [backdrop.ppm] [W H]
+add_executable(render_stplates EXCLUDE_FROM_ALL tests/render_stplates.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stplates_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_stplates PRIVATE . ../dlls)
+set_target_properties(render_stplates PROPERTIES CXX_STANDARD 17)
+# Vehicles and buildings in any team's colour (h9_teampaint.h), on the models on disk: render_teampaint <models/h9/strategy folder> <gfx/vgui/h9_sides folder> <out folder>
+add_executable(render_teampaint EXCLUDE_FROM_ALL tests/render_teampaint.cpp h9_teampaint.h h9_teampaint_marks.h h9_mdlpic.h h9_teamsel_pics.h)
+target_include_directories(render_teampaint PRIVATE . ../dlls)
+set_target_properties(render_teampaint PROPERTIES CXX_STANDARD 17)
+# Strategy's in-fight clusters and weapon bar (h9_sthud_v2.h): render_sthud_v2 <fonts folder> <out folder> [backdrop.ppm] [W H]
+add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_sthud_v2 PRIVATE . ../dlls)
+set_target_properties(render_sthud_v2 PROPERTIES CXX_STANDARD 17)
+# The crew's HUD in a vehicle (h9_vehhud_v2.h): render_vehhud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_vehhud_v2 EXCLUDE_FROM_ALL tests/render_vehhud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_vehhud_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_vehhud_v2 PRIVATE . ../dlls)
+set_target_properties(render_vehhud_v2 PROPERTIES CXX_STANDARD 17)
+# The commander's top-down HUD (h9_cmdhud_v2.h) and its layout: render_cmdhud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_cmdhud_v2 EXCLUDE_FROM_ALL tests/render_cmdhud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_cmdhud_v2.h h9_force_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_cmdhud_v2 PRIVATE . ../dlls)
+set_target_properties(render_cmdhud_v2 PROPERTIES CXX_STANDARD 17)
+# The respawn screen (h9_respawn_v2.h), its layout and its messages: render_respawn_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_respawn_v2 EXCLUDE_FROM_ALL tests/render_respawn_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_respawn_v2.h h9_sthud_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_respawn_v2 PRIVATE . ../dlls)
+set_target_properties(render_respawn_v2 PROPERTIES CXX_STANDARD 17)
+# The vehicle designer (h9_vehdes_v2.h), its arithmetic, its messages and its pictures: render_vehdes_v2 <fonts folder> <out folder> <game folder with models> [W H]
+add_executable(render_vehdes_v2 EXCLUDE_FROM_ALL tests/render_vehdes_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_vehdes_v2.h h9_vehdes_pics.h h9_mdlpic.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_vehdes_v2 PRIVATE . ../dlls)
+set_target_properties(render_vehdes_v2 PROPERTIES CXX_STANDARD 17)
+# The full-screen map (h9_fullmap_v2.h), its arithmetic and the zones' names: render_fullmap_v2 <fonts folder> <out folder> [overview.ppm] [W H]
+add_executable(render_fullmap_v2 EXCLUDE_FROM_ALL tests/render_fullmap_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_fullmap_v2.h h9_strategy_calc.h h9_stfx_calc.h h9_marker_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_fullmap_v2 PRIVATE . ../dlls)
+set_target_properties(render_fullmap_v2 PROPERTIES CXX_STANDARD 17)
+# The team select window (h9_teamsel_v2.h), its pictures and its rules: render_teamsel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H] [game folder]
+add_executable(render_teamsel_v2 EXCLUDE_FROM_ALL tests/render_teamsel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamsel_v2.h h9_teamsel_pics.h h9_mdlpic.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_teamsel_v2 PRIVATE . ../dlls)
+set_target_properties(render_teamsel_v2 PROPERTIES CXX_STANDARD 17)
+# A server's menus, notices and panels in the UI v2 look (h9_panel_v2.h): render_panel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_panel_v2 EXCLUDE_FROM_ALL tests/render_panel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_panel_v2.h h9_vgui.h h9_notice_lines.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_panel_v2 PRIVATE . ../dlls)
+set_target_properties(render_panel_v2 PROPERTIES CXX_STANDARD 17)
+# The ARP HUD's panels in the UI v2 look (h9_arphud_v2.h): render_arphud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H] [scale]
+add_executable(render_arphud_v2 EXCLUDE_FROM_ALL tests/render_arphud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_arphud_v2.h h9_arphud_layout.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_arphud_v2 PRIVATE . ../dlls)
+set_target_properties(render_arphud_v2 PROPERTIES CXX_STANDARD 17)
+# The faction, bank and rank windows in the UI v2 look (h9_facwin_v2.h): render_facwin_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_facwin_v2 EXCLUDE_FROM_ALL tests/render_facwin_v2.cpp tests/rank_msgs.h tests/cmdui_raster.h h9_cmdui.cpp h9_facwin_v2.h h9_faction_ui.h h9_bank_ui.h h9_rank_ui.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_facwin_v2 PRIVATE . ../dlls)
+set_target_properties(render_facwin_v2 PROPERTIES CXX_STANDARD 17)
+# The three rally menus in the UI v2 look (h9_carmenu_v2.h): render_carmenu_v2 <fonts folder> <out folder> [car.ppm|-] [W H]
+add_executable(render_carmenu_v2 EXCLUDE_FROM_ALL tests/render_carmenu_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_carmenu_v2.h h9_carmenu_calc.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_carmenu_v2 PRIVATE . ../dlls)
+set_target_properties(render_carmenu_v2 PROPERTIES CXX_STANDARD 17)
+# The objectives, their popup and the key list in the UI v2 look (ms/objpanel_v2.h): render_objpanel_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_objpanel_v2 EXCLUDE_FROM_ALL tests/render_objpanel_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp ms/objpanel_v2.h ms/objpanel_calc.h h9_arphud_v2.h h9_arphud_layout.h h9_arpkit_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_objpanel_v2 PRIVATE . ../dlls)
+set_target_properties(render_objpanel_v2 PROPERTIES CXX_STANDARD 17)
+# The scoreboard (h9_board_v2.h) at every size to 128 players: render_board_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
+add_executable(render_board_v2 EXCLUDE_FROM_ALL tests/render_board_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_board_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_board_v2 PRIVATE . ../dlls)
+set_target_properties(render_board_v2 PROPERTIES CXX_STANDARD 17)
+# Strategy's E context menus in the UI v2 look (h9_arpctx_v2.h), drawn by their own painter with st_menu's rows: render_arpctx_v2 <fonts folder>
+#   <out folder> [vehicle backdrop.ppm] [unit backdrop.ppm]; it also checks how the server's heading lines are read
+add_executable(render_arpctx_v2 EXCLUDE_FROM_ALL tests/render_arpctx_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_arpctx_v2.h h9_arpctx_ui.h h9_arpctx_model.h)
+target_include_directories(render_arpctx_v2 PRIVATE .)
+set_target_properties(render_arpctx_v2 PROPERTIES CXX_STANDARD 17)
+
+# Roleplay's and Adventure's windows in the new look (cl_h9_arp_ui 1), each with what it checks: render_arpctx_arp and render_charsel_v2 <fonts folder>
+# <out folder> [...], render_arpinv_v2 and render_arpshop_v2 as their first lines say; test_arpshop the shop window's rules:
+#   cmake --build <dir> --target test_arpshop render_arpctx_arp render_charsel_v2 render_arpinv_v2 render_arpshop_v2 --config Release
+add_executable(test_arpshop EXCLUDE_FROM_ALL tests/test_arpshop.cpp h9_arpshop_model.h)
+foreach(t render_arpctx_arp render_charsel_v2 render_arpinv_v2 render_arpshop_v2)
+	add_executable(${t} EXCLUDE_FROM_ALL tests/${t}.cpp tests/cmdui_raster.h h9_cmdui.cpp)
+endforeach()
+foreach(t test_arpshop render_arpctx_arp render_charsel_v2 render_arpinv_v2 render_arpshop_v2)
+	target_include_directories(${t} PRIVATE .)
+	set_target_properties(${t} PROPERTIES CXX_STANDARD 17)
+endforeach()
+# Strategy's chat in the UI v2 look (h9_teamchat_v2.h), reading and typing: render_teamchat_v2 <fonts folder> <out folder> [backdrop.ppm ...]
+add_executable(render_teamchat_v2 EXCLUDE_FROM_ALL tests/render_teamchat_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_teamchat_v2.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_teamchat_v2 PRIVATE .)
+set_target_properties(render_teamchat_v2 PROPERTIES CXX_STANDARD 17)
+# The Strategy tablet's model, clicks, keys and layout (h9_sttab_model.h, h9_sttab_ui.h), and its previews with the Strategy E context menus:
+#   cmake --build <dir> --target sttab_test render_sttab --config Release, then run sttab_test, and render_sttab <folder> (tools\render_arpinv.py <folder>)
+add_executable(sttab_test EXCLUDE_FROM_ALL tests/sttab_test.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_stfx_calc.h)
+target_include_directories(sttab_test PRIVATE . ../dlls)
+add_executable(render_sttab EXCLUDE_FROM_ALL tests/render_sttab.cpp h9_sttab_model.h h9_sttab_ui.h h9_arpctx_model.h h9_arpctx_ui.h h9_strategy_draw.h h9_strategy_calc.h h9_stfx_calc.h h9_stfx_draw.h)
+target_include_directories(render_sttab PRIVATE . ../dlls)
+set_target_properties(sttab_test render_sttab stfx_test PROPERTIES CXX_STANDARD 17)
+
+# The Strategy notices alone (h9_stnote_calc.h, h9_stnote_draw.h): H9StNote byte by byte, the merges, the rate, the stack, the history, the
+# column clear of the radar, the panels and the commander's view at 800x600 to 2560x1440; and the previews (tools\render_arpinv.py <folder>):
+#   cmake --build <dir> --target stnote_test render_stnote --config Release, then run stnote_test, and render_stnote <folder>
+add_executable(stnote_test EXCLUDE_FROM_ALL tests/stnote_test.cpp h9_stnote_calc.h h9_stnote_draw.h)
+target_include_directories(stnote_test PRIVATE . ../dlls)
+add_executable(render_stnote EXCLUDE_FROM_ALL tests/render_stnote.cpp h9_stnote_calc.h h9_stnote_draw.h h9_commander_calc.h h9_strategy_calc.h)
+target_include_directories(render_stnote PRIVATE . ../dlls)
+set_target_properties(stnote_test render_stnote PROPERTIES CXX_STANDARD 17)
+# ... and in the UI v2 look (h9_stnote_v2.h) over the command UI's CPU rasteriser: render_stnote_v2 <fonts folder> <bg.ppm or -> <folder> [W H]
+add_executable(render_stnote_v2 EXCLUDE_FROM_ALL tests/render_stnote_v2.cpp tests/cmdui_raster.h h9_stnote_v2.h h9_stnote_calc.h h9_cmdui.cpp h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_stnote_v2 PRIVATE .)
+set_target_properties(render_stnote_v2 PROPERTIES CXX_STANDARD 17)
+
 # The weather's arithmetic alone (the message, the columns under the sky, the drops, the fog's limits, the clouds), and the walk over a map that says
 # whether a player can stand under its sky.
 #   cmake --build <dir> --target weather_calc_test weather_sky_test --config Release, then run weather_calc_test and weather_sky_test <maps folder>
+# The view distance (client.dll item 340): the server's and the player's limit, and the fog pulled in to it (h9_viewdist_calc.h).
+#   cmake --build <dir> --target viewdist_test --config Release, then run viewdist_test
+add_executable(viewdist_test EXCLUDE_FROM_ALL tests/viewdist_test.cpp h9_viewdist_calc.h)
 add_executable(weather_calc_test EXCLUDE_FROM_ALL
 	tests/weather_calc_test.cpp
 	h9_weather_calc.h
@@ -619,6 +874,40 @@ add_executable(ctxanim_test EXCLUDE_FROM_ALL
 	h9_ctxanim_table.h)
 target_include_directories(ctxanim_test PRIVATE . ../common)
 set_target_properties(ctxanim_test PROPERTIES CXX_STANDARD 17)
+
+# The people in the vehicles' seats (h9_vehcrew_calc.h): every player model posed in every seat of every vehicle, the hands on the guns, the
+# feet on the floor, the arms not stretched; "pose" writes one out for a picture.
+#   cmake --build <dir> --target vehcrew_test --config Release, then run vehcrew_test <game>/models/h9/strategy <game>/models/player
+add_executable(vehcrew_test EXCLUDE_FROM_ALL
+	tests/vehcrew_test.cpp
+	h9_vehcrew_calc.h
+	h9_flashlightpose_calc.h
+	h9_ctxanim_pose.h)
+target_include_directories(vehcrew_test PRIVATE . ../common)
+set_target_properties(vehcrew_test PROPERTIES CXX_STANDARD 17)
+
+# The flash at a vehicle gun's muzzle (h9_vehflash_calc.h): its sizes, how it grows and goes, the way its flames lie.
+#   cmake --build <dir> --target vehflash_test --config Release, then run vehflash_test
+add_executable(vehflash_test EXCLUDE_FROM_ALL
+	tests/vehflash_test.cpp
+	h9_vehflash_calc.h)
+target_include_directories(vehflash_test PRIVATE .)
+set_target_properties(vehflash_test PROPERTIES CXX_STANDARD 17)
+
+# The parachute's rules and movement (pm_shared/h9_parachute.h): when it opens and closes, how it falls.
+#   cmake --build <dir> --target parachute_test --config Release, then run parachute_test
+add_executable(parachute_test EXCLUDE_FROM_ALL
+	tests/parachute_test.cpp
+	../pm_shared/h9_parachute.h)
+set_target_properties(parachute_test PROPERTIES CXX_STANDARD 17)
+
+# What wheels and tracks throw up (h9_vehdust_calc.h): the ground's kind from its texture and the weather, the colour, how much at what speed.
+#   cmake --build <dir> --target vehdust_test --config Release, then run vehdust_test
+add_executable(vehdust_test EXCLUDE_FROM_ALL
+	tests/vehdust_test.cpp
+	h9_vehdust_calc.h)
+target_include_directories(vehdust_test PRIVATE . ../common)
+set_target_properties(vehdust_test PROPERTIES CXX_STANDARD 17)
 
 # How another player holds the ARP Flashlight (h9_flashlightpose_calc.h): the swing's curve, the torch's place and way, and with a folder the
 # right arm found and posed on every player model; "pose" writes one out for a picture.
@@ -814,6 +1103,13 @@ add_executable(sheen_test EXCLUDE_FROM_ALL
 add_executable(implantfx_test EXCLUDE_FROM_ALL
 	tests/implantfx_test.cpp
 	h9_implantfx_calc.h)
+
+# Strategy's medpack effects' rules alone (h9_medpack_calc.h): the channels (one a medic, replaced, ended, expired after a lost DONE, found
+# by medic or patient), the progress, the beam's arc, the patient's flash, the rising number and its text, the motes' rate and carry.
+#   cmake --build <dir> --target medpack_test --config Release, then run medpack_test
+add_executable(medpack_test EXCLUDE_FROM_ALL
+	tests/medpack_test.cpp
+	h9_medpack_calc.h)
 
 # Spice's rage haze alone (h9_rage_calc.h): H9Rage read from its bytes (and refused when bad), the haze building in, holding with its
 # throb, fading out, taken again while it holds or fades, ended early, the withdrawal's flicker, and the cvar.

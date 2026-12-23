@@ -139,10 +139,12 @@ class WorkArea(object):
                 "no gitlink for xash3d-fwgs in %s HEAD" % root)
         eng_dir = self.pristine_gitdir("engine")
         res = {"engine": engine_commit}
-        sub = g.ro_out(eng_dir, "ls-tree", engine_commit, "3rdparty/")
+        sub = g.ro_out(eng_dir, "ls-tree", engine_commit, "3rdparty/",
+                       "3rdparty/mbedtls/mbedtls")
         want = {"3rdparty/mainui": "mainui",
                 "3rdparty/freevgui": "freevgui",
-                "3rdparty/library_suffix": "library_suffix"}
+                "3rdparty/library_suffix": "library_suffix",
+                "3rdparty/mbedtls/mbedtls": "mbedtls"}
         for line in sub.splitlines():
             if not line.startswith("160000"):
                 continue

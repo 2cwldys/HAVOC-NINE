@@ -14,6 +14,7 @@
 #include <ApolloRP_H9Box>
 #include <ApolloRP_H9Wanted>
 #include <ApolloRP_H9Treasury>
+#include <h9_sphere>
 
 // H9: ARP_H9Stalls -- market stalls that players run (arp_h9_stalls 1; needs ARP_Inventory). docs\ARP_STALLS.txt is the guide, for players and for admins.
 //
@@ -447,7 +448,7 @@ public FxFullPack(es,e,ent,host,hostflags,player,pSet)
 
 stall_of(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return -1
 	for(new s;s < STALLS;s++)
 		if(g_SOn[s] && (g_SEnt[s] == ent || g_SBox[s] == ent))
@@ -802,6 +803,10 @@ line(m,const text[],const fmt[],any:...)
 	menu_additem(m,text,info)
 }
 
+// a row that only says something: grey, and its key does nothing
+note(m,const text[])
+	menu_additem(m,text,"-",0,arpvgui_off())
+
 // a buyer's: what is for sale, and for police and admins what they may do
 menu_stall(id,s)
 {
@@ -816,7 +821,7 @@ menu_stall(id,s)
 			n++
 		}
 	if(!n)
-		line(m,"\dNothing is for sale here now","- %d",g_SNum[s])
+		note(m,"Nothing is for sale here now")
 	if(h9_is_law(id) && runs("ARP_H9Wanted.amxx"))
 		line(m,"Police: look for contraband","P %d",g_SNum[s])
 	if(ARP_AdminAccess(id))
@@ -878,7 +883,7 @@ menu_put(id,s)
 		n++
 	}
 	if(!n)
-		line(m,"\dYou have nothing that a stall sells","- %d",g_SNum[s])
+		note(m,"You have nothing that a stall sells")
 	arpvgui_menu_display(id,m,"arpstall.put","Put in your stall","MenuPick")
 }
 
@@ -893,8 +898,13 @@ menu_cells(id,s,what)
 		if(g_CNum[s][c] < 1 || (what != 'T' && !g_CItem[s][c]) || (what == 'S' && !contraband(g_CItem[s][c])))
 			continue
 		if(!g_CItem[s][c])
-			formatex(text,charsmax(text),"\d%s x %d (unknown here)",g_CName[s][c],g_CNum[s][c])
-		else if(what == 'R')
+		{
+			formatex(text,charsmax(text),"%s x %d (unknown here)",g_CName[s][c],g_CNum[s][c])
+			note(m,text)
+			n++
+			continue
+		}
+		if(what == 'R')
 			formatex(text,charsmax(text),g_CPrice[s][c] ? "%s x %d - $%d" : "%s x %d (not for sale)",g_CName[s][c],g_CNum[s][c],g_CPrice[s][c])
 		else
 			formatex(text,charsmax(text),"%s x %d",g_CName[s][c],g_CNum[s][c])
@@ -903,7 +913,7 @@ menu_cells(id,s,what)
 		n++
 	}
 	if(!n)
-		line(m,what == 'S' ? "\dNo contraband: it is clean" : "\dIt is empty","- %d",g_SNum[s])
+		note(m,what == 'S' ? "No contraband: it is clean" : "It is empty")
 	arpvgui_menu_display(id,m,"arpstall.cells",what == 'T' ? "Take out of your stall" : what == 'R' ? "Prices" : "Contraband","MenuPick")
 }
 
@@ -1482,7 +1492,7 @@ near_what(const Float:at[3],out[],len)
 	from[0] = at[0]
 	from[1] = at[1]
 	from[2] = at[2] + 30.0
-	while((ent = engfunc(EngFunc_FindEntityInSphere,ent,from,64.0)) > 0)
+	while((ent = h9_sphere_next(ent,from,64.0)) > 0)
 	{
 		if(!pev_valid(ent))
 			continue
@@ -1674,7 +1684,8 @@ public BooksTick()
 	{
 		if(central_begin("H9Central_State"))
 			what = callfunc_end()
-		if(what == 2 && now - since < 40)
+		// ARP_H9Central decides within its CONNECT_WAIT (150 s) while h9_presence is still reaching havoc9.org
+		if(what == 2 && now - since < 200)
 			return
 		g_Books = what == 1 ? BOOKS_CENTRAL : BOOKS_LOCAL
 		if(g_Books == BOOKS_LOCAL)

@@ -287,7 +287,7 @@ public:
 		const float high = High(m);
 		const bool atm = (m.flags & BF_ATM) != 0, credits = (m.flags & BF_CREDITS) != 0;
 		WholeBegin(c, WIDE, high);
-		Text(28, 18, atm ? "ATM" : "BANK", LIT, F21B);
+		Title(atm ? "ATM" : "BANK", 380);
 		if (minimizable)
 		{
 			RollButton(440, B_ROLL);
@@ -339,7 +339,7 @@ public:
 			more("THE FACTION'S BANK ...", TXT, B_FACTION);
 		if (!atm && (m.flags & BF_ROB))
 			more("ROB THE BANK", BAD, B_ROB);
-		Text(28, high - 34, "TYPE AN AMOUNT OR CLICK ONE     ESC CLOSES", DET, F11);
+		Foot(high - 34, high - 46, 532, "TYPE AN AMOUNT OR CLICK ONE     ESC CLOSES");
 		EndBar(WIDE);
 	}
 

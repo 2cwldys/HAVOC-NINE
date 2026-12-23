@@ -85,7 +85,7 @@ about the first kind:
 | 40 | `engine-h9-listen.patch` | `client/cl_h9listen.c` (new), `client.h` (a `CL_H9Listen_Init` section before `cl_pmove.c`'s), `cl_main.c` (`CL_InitLocal`, after `cl_fixtimerate`) | a listen server's own player in presence (docs/H9_PRESENCE.txt section 8a): `h9_idlisten <a.b.c.d:port> [<nonce>]`, answered only over loopback, salts `h9_clientid` with the address the listen server reports as (sent with `CL_UpdateInfo`) and, with a nonce, answers the ID proof with S = that address; the userinfo key `_h9idl` says the game has it. Builds `cl_idproof.c`'s hashing into its own file (`H9_IDPROOF_SELFTEST`) rather than touching #32. **Applies after the whole chain**; its hunks are clear of every other patch's (`cl_main.c` and `client.h` are touched by many, none within three lines of these) |
 | 41 | `engine-h9-reliableburst.patch` | `server/sv_frame.c` (`SV_UpdateUserInfo`, new `SV_BroadcastReliable` after it, `SV_UpdateToReliableMessages`), `server/sv_client.c` (`SV_DropClient`'s notification), `server/server.h` (the prototype after `SV_FullClientUpdate`'s) | a userinfo update enters `sv.reliable_datagram` only whole (written apart first; the room check counts the ~24 bytes around the userinfo, not 6), else it waits a frame with `FCL_RESEND_USERINFO` set; a dropped player's update spills into each client's own reliable stream when the shared buffer is full; an overflowed `sv.reliable_datagram` is dropped (and every spawned player's userinfo resent) rather than copied out cut off. **Applies after the whole chain**; #33 (slots128) touches `SV_FullClientUpdate` and `sv_frame.c`'s pings, not these lines |
 | 42 | `engine-h9-link.patch` | `client/cl_h9link.c` (new), `client.h` (a `CL_H9Link_Init` section after `cl_remap.c`'s), `cl_main.c` (the end of `CL_InitLocal`, after `cl_list_messages`) | this game's id in `user_id.ini` sealed for the Windows user with DPAPI (`CryptProtectData`, crypt32 loaded at run time, an entropy of its own), read by the engine itself; `cl_h9_userid` loses `FCVAR_ARCHIVE` and gains `FCVAR_READ_ONLY` at run time (#15's definition line is untouched), so config.cfg no longer keeps it and no config sets it; a plain `id=` line (older builds, `enter_userid.cmd`) is sealed on load and `user_id.ini.bak` deleted. `h9_link [open|cancel]`: a device code from h9web (`GET /api/link/start`, `/poll`), the account's player id and a link token sealed on approval, `h9_clientid` salted again while connected; `h9_unlink` (privileged); a linked game asks `GET /api/link/status` once a start, and in a game again a few seconds into each map and every 5 minutes, and unlinks when h9web says so. The link belongs to the site that made it (`site=` in the record, always canonical): the status check asks that site only, while `cl_h9_site` points to it, only its answer unlinks, and `h9_unlink` tells it. `cl_h9_site` is read leniently (no scheme, a trailing slash) and said in the console. A record with an id and no link asks the site to adopt it (`/api/link/adopt`, the ID proof with S = `h9link-adopt`). Cvars `_h9lnk` (userinfo), `_h9link_account`, `_h9link_flow`, `_h9link_code`, `_h9link_text`, `_h9link_site` for the menu; an in-game panel in #28's registry. Windows only, never the browser build. **Applies after the whole chain**; its hunks are clear of every other patch's |
-| 42a | `engine-h9-userinfo.patch` | `server/server.h`, `server/sv_client.c`, `server/sv_game.c` | the server half of the long userinfo: `sv_client_t.userinfo` is `H9_MAX_USERINFO`, twice `MAX_INFO_STRING`, and `pfnSetClientKeyValue` writes a player's own buffer at that size. At 256 bytes FWGS's `Info_SetValueForKey` removes the key it is writing and saves nothing, which cost a human his `team` infokey on the respawn after joining (TS keeps the team there, and a long team name overran it) and landed him on the emptiest team. The client half is #59 |
+| 42a | `engine-h9-userinfo.patch` | `server/server.h`, `server/sv_client.c`, `server/sv_game.c` | the server half of the long userinfo: `sv_client_t.userinfo` is `H9_MAX_USERINFO`, four times `MAX_INFO_STRING` (1024; twice before 2026-12-21), and `pfnSetClientKeyValue` writes a player's own buffer at that size. At 256 bytes FWGS's `Info_SetValueForKey` removes the key it is writing and saves nothing, which cost a human his `team` infokey on the respawn after joining (TS keeps the team there, and a long team name overran it) and landed him on the emptiest team. The client half is #59 |
 | 43 | `mainui-h9-link.patch` | `3rdparty/mainui/menus/Main.cpp` (new `CMenuH9LinkDialog` and `CMenuH9LinkButton` above `CMenuMain`, `H9LinkCb`, two members, the end of `_Init`) | Link your Account / Unlink your Account in the main menu's column directly below Change Game, above Quit (`H9LinkPlace`, after `VidInit`), with the scoreboard's chain beside it (`gfx/vgui/h9_link.tga` green, `h9_unlink.tga` red), all read from #42's cvars: no network call. Hidden in an engine without `_h9lnk`; compiled out of the browser build (`__EMSCRIPTEN__`). Clear of `engine-mainui.patch`'s `VidInit` hunks |
 | 44 | `mainui-h9-default64.patch` | `3rdparty/mainui/menus/CreateGame.cpp` (`maxClients.onCvarGet`) | Create Game's Max players starts at 64 (for a `maxplayers` of 1 or less). Made against HEAD's `"16"`, so it carries the untracked `"16"` -> `"32"` hand-edit that sat in the working tree before it. Independent of every other patch |
 | 45 | `engine-h9-serverinfo.patch` | `server/sv_client.c` (`SV_Info`), `client/cl_main.c` (`CL_ParseGoldSrcStatusMessage`) | the server's info reply names its bots (`bots`, a line that sat in the working tree in no patch) and says `auth` 1 while the cvar `h9_require_account` (h9_presence's) is 1; a GoldSrc server's A2S_INFO, whose player count holds the bots, reaches mainui with `numcl` the people alone and `bots` apart. Since 2026-11-05 the info reply also carries `desc`, the game description (cut to 31), and a GoldSrc reply's description names the `mode` key mainui is given (`CL_H9_ServerMode`, #16's). **Applies after the whole chain**; clear of #30's and #41's `sv_client.c` hunks. Needs #16 for `CL_H9_ServerMode` |
@@ -104,7 +104,7 @@ about the first kind:
 | 55a | `engine-h9-framesize.patch` | `server/sv_frame.c` | `SV_SendClientDatagram` builds a client's frame in `SV_H9_FRAME_MAX` rather than a `MAX_DATAGRAM` buffer of 16,384 bytes. The first update after a spawn holds every entity in view whole, about 10 bytes each and a player about 30, so a spawn seeing ~1,500 map entities passed it: the frame was cleared and not sent ("Datagram overflowed for <name>"), the client got no update and no delta base, and in the game it is a model running its legs while the view does not move |
 | 57 | `engine-h9-upscale.patch` | `ref/gl/gl_upscale.c` (new), `ref/gl/gl_fbo.c` (`GL_BlitTarget`), `ref/gl/gl_opengl.c` (two cvars, their registration, `R_Shutdown`), `ref/gl/gl_local.h` | `h9_upscale` 0 or 1 and `h9_upscale_sharp` 0 to 1 (0.84): with `h9_upscale` on, the scene target's blit into the screen target (`GL_BlitTarget` asks `GL_UpscaleBlit` first) is drawn by AMD FidelityFX Super Resolution 1.0 instead: EASU into a target of the screen's size and RCAS from it, or RCAS alone at `r_scene_scale` 1, as GLSL 1.10 shaders through the ARB shader objects `gl_opengl.c` loaded and nothing called. The plain blit when it is off, when the scene is bigger than the screen and whenever the upscaler cannot work (one console line, no retry until `h9_upscale` goes to 0 and 1). AMD's MIT notice is in `gl_upscale.c` and in `overlay/ref_gl.FSR1-LICENSE.txt`. The OpenGL ES and WebGL renderers compile `gl_upscale.c` to a stub (the cvars stay). **Applies after the whole chain**: its hunks in `gl_fbo.c`, `gl_opengl.c` and `gl_local.h` sit clear of every hunk of `engine.patch` (the lines of `GL_BindScreenTarget`, the cvar block and the registration block are its), so every earlier patch still reverse-checks as in place. See `docs\H9_UPSCALE.txt` |
 | 58 | `engine-h9-chatraise.patch` (now folded into `engine-h9-chatinput.patch`, file in `retired/`) | `client/console.c` (`Con_ChatInputPosition`, cvar `h9_chatraise`) | the say: line is raised `h9_chatraise` pixels (16; 0 = where the chat lines end), clear of the team box and the health box of TS's HUD in the lower left |
-| 59 | `engine-h9-userinfo-client.patch` | `client/cl_main.c` (`CL_H9PacketUserinfo`, `CL_H9SendLateUserinfo`, the two connect packets, `CL_SendCommand`), `client/client.h` (`cls.userinfo`), `common/common.h` (`H9_MAX_USERINFO`), `client/cl_presence.c`, `client/cl_travel.c`, `common/cvar.c`, `client/dll_int/cl_gameui.c` (`UI_UpdateUserinfo`), `common/infostring.c` (`Info_SetValueForStarKey`: `>=`) | the client keeps `H9_MAX_USERINFO` (512) of its own userinfo, where the 255 of before refused keys one by one (h9_clientid, even `_h9rel`); a connect packet gets the keys a server needs first and what else fits in 255, the rest goes with `setinfo` once connected |
+| 59 | `engine-h9-userinfo-client.patch` | `client/cl_main.c` (`CL_H9PacketUserinfo`, `CL_H9SendLateUserinfo`, the two connect packets, `CL_SendCommand`), `client/client.h` (`cls.userinfo`), `common/common.h` (`H9_MAX_USERINFO`), `client/cl_presence.c`, `client/cl_travel.c`, `common/cvar.c`, `client/dll_int/cl_gameui.c` (`UI_UpdateUserinfo`), `common/infostring.c` (`Info_SetValueForStarKey`: `>=`) | the client keeps `H9_MAX_USERINFO` (1024 since 2026-12-21, 512 before) of its own userinfo, where the 255 of before refused keys one by one (h9_clientid, even `_h9rel`); a connect packet gets the keys a server needs first and what else fits in 255, the rest goes with `setinfo` once connected |
 | 59a | `engine-h9-menubgvideo.patch` | `client/avi/avi_ffmpeg.c/.h`, `client/client.h`, `client/dll_int/cl_gameui.c`, `common/common.h`, `menu_int.h` | the native (non-browser) FFmpeg menu background video: `CIN_MENUBG`, the extended menu API v2 and its four `ui_extendedfuncs_t` pointers, the `menubg_*` gameui fields, the forced AVI demuxer and the `AVI_REWIND` loop-by-reopen that works around an FFmpeg `avio_seek` crash on long menu sessions, and the `UI_*MenuBgVideo` wiring. **Applies last** -- it edits lines #59 adds, so it is generated from the fully patched tree. Its mainui half is #49a |
 | 60 | `engine-h9-hdsky.patch` | `client/dll_int/ref_common.c` (`R_SetupSky`) | with texture replacement on, a whole sky set under `materials/gfx/env` is used before the game's own `gfx/env` one; a missing or half set falls back to the game's |
 | 61 | `engine-h9-newrenderer.patch` | `ref/gl` (10 files; new `gl_newrender.c`, `gl_h9water.c`) | HAVOC 9's own renderer behind `h9_newrenderer` (0 = the old renderer, the default): per-pixel light from the map's lights, rev4's reflections on every surface (`h9_nr_reflect_base`), cube shadow maps (`h9_nr_shadows`), interactive water with planar reflection, refraction and player ripples (`h9_nr_water*`), the mcs1v post look (`h9_nr_post_look`), indirect light (`h9_nr_gi`), a halo on light fixtures (`h9_nr_glow`); the sky is left untouched. Applied last, after engine-h9-hdsky.patch. Not for the web client. |
@@ -137,7 +137,34 @@ about the first kind:
 | 88 | `engine-h9-flashlight.patch` | `ref/gl/gl_newrender.c` (`H9_SpotLightsBegin`, `H9_AddSpotLight` exported, `NR_SpotPick`, `NR_SpotReserve`, `NR_SpotDrawMaps`, `NR_SpotDrawBeams`, `NR_ShadowWorldTris`, `NR_ShadowRun`, the shader's `spotShadow` and spot loop, `nr_beam_fs`, `H9_SpotGlare` exported, `NR_SpotDrawGlare`, `nr_glare_fs`) | with h9_newrenderer 1 flashlights are cones of light with shadows and a beam in the air, and a lens turned on you glares (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #87 |
 | 89 | `engine-h9-bloodpools.patch` | `ref/gl/gl_nrblood.c` and `gl_nrblood.h` (new: `H9_BloodPoolsBegin`, `H9_AddBloodPool`, `H9_AddBloodWet`, `H9_BloodPoolsDraw`, `H9_BloodRipple`, `H9_BloodModel` exported, `R_BloodModelPick`, `R_BloodModelBind`), `ref/gl/gl_h9water.c` (`R_H9WaterRippleField`, `R_H9WaterAddDrop`, the ripple field steps while pools are drawn, the cvars and shutdown), `ref/gl/gl_nrground.c` (one line: `NR_GROUND_OWN`), `ref/gl/gl_nrground.h` (`NR_GROUND_DECL`, `NR_GROUND_SURFACE` and `NR_GROUND_LIGHT` renamed `*_WEATHER` and made again as the weather's part followed by `NR_BLOOD_*`; `R_BodyCover` and `R_BodyBind` named `R_BloodBodyCover` and `R_BloodBodyBind` outside gl_nrground.c) | with h9_newrenderer 1 and h9_nr_water 1 blood pools are liquid and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models, boots and the first-person hands (h9_nr_bloodmodels), handed in by client.dll; the OpenGL ES renderers export stubs that answer 0. After #88, the last of the chain |
 | 90 | `engine-h9-glowshellguard.patch` | `ref/gl/gl_studio.c` (`R_StudioMeshNorms`, `R_StudioShellIndex`, `R_StudioChromeByTris` new; `R_StudioSetupChrome` and `R_StudioLighting` hold the bone inside MAXSTUDIOBONES; `R_StudioBuildNormalTable` skips a vertex outside the table; the two glow shell chrome builders take `R_StudioShellIndex`; the lighting loop of `R_StudioDrawPoints` stops at the submodel's own normals) | a glow shell on a model whose meshes claim more normals than their submodel has (the lens of the damaged RepuHeavy and RepuTengu variants) no longer crashes the game: Spice's glow on such a model was an access violation in `R_StudioBuildArrayChromeMesh`. Both renderers. After #89, the last of the chain |
-| 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90, the last of the chain |
+| 91 | `engine-h9-nrshadegrid.patch` | `ref/gl/gl_newrender.c` (`nr_up_fs` rewritten: the exact grid `uMap`, a 4 x 4 cubic B-spline, the tent at exactly 2 x 2; `nr_ao_fs` reads the depth at texel centres; `NR_ShadeDivisor`, `NR_ShadeSize`, `NR_ShadeScale`, `NR_ShadeBegin`, `NR_ShadeEnd`, `nrsh_map`; `NR_CompositeTargets` rounds the half- and quarter-size targets up; `nr_fx_program_t.uMap`) | with h9_newrenderer 1 no faint lines down (and across) the screen: the automatic shading resolution is a whole divisor of the screen and the light is put back the same at every column. h9_newrenderer 0 untouched. After #90 |
+| 92 | `engine-h9-nullmodel.patch` | `ref/gl/gl_rmain.c` (`R_EntityHasModel` new; `R_DrawEntitiesOnList`'s solid, sprite and translucent loops), `ref/gl/gl_studio.c` (`R_FindParentEntity`) | an entity on the draw list whose model is gone by the time the list is drawn is left out of the frame instead of ending the game with Host_Error "assert failed at ...gl_rmain.c:858" (the solid loop; 898 the sprites, 949 the translucent one); developer 1 names it (index, modelindex and the model that index names, player, rendermode, origin), once a second at most. A parent (MOVETYPE_FOLLOW) without a model is not drawn under its child. Upstream already skipped a player without a model outside the world view. After #91, the last of the chain |
+| 93 | `engine-h9-farcull.patch` | `ref/gl/gl_h9water.c` (`Water_MirrorNear` new, `Water_PickPlane`, `R_H9WaterMirrorModels` new), `ref/gl/gl_newrender.c` (cvars `h9_nr_model_dist` and `h9_nr_water_mirror_dist`, `NR_ModelFar` new, `R_NewRenderStudioBegin`, `R_NewRenderShadowCaster`), `ref/gl/gl_studio.c` (`R_StudioFarCulled` new, `R_StudioComputeBBox`), `ref/gl/gl_fbo.c` (`GL_GlowBegin`), `ref/gl/gl_backend.c` (`R_H9SpeedsLog` new, `GL_BackendStartFrame`, `GL_BackendEndFrame`), `ref/gl/gl_opengl.c` (cvar `h9_r_speedslog`), `gl_local.h` | the far view of an open map: the new renderer's planar water mirror only for water within `h9_nr_water_mirror_dist` (4096) of the eye, and in it only the models within twice that (the mirror is the whole scene drawn again: on Rustwater the toxic pools had it re-draw the whole valley whenever one was in sight); a model farther than `h9_nr_model_dist` (4096) is drawn by the old path alone, without the new renderer's second per-vertex pass, its lamp and probe search, or its triangles among the shadow casters; `GL_GlowBegin` is not used from a pass into a target of its own (the mirror, a probe), whose rest it drew into the scene target; `h9_r_speedslog 1` prints the frame rate, the slowest frame, the 3D view's CPU time and r_speeds' counts once a second. After #92 |
+| 94 | `engine-h9-printhook.patch` | `engine/client/parse/cl_parse.c` (`CL_H9PrintHooked` new, `CL_ParseCommonHLMessage`'s `svc_print`) | a client.dll that hooks the `H9Print` user message gets each line the server prints to its console (`svc_print`) as well, through `CL_DispatchUserMessage`, after the console has it; a client.dll that does not hook it changes nothing. Strategy's notices show the server console's `say` and the like as a popup with it (client.dll item 244). After #93 |
+| 95 | `engine-h9-consolemenu.patch` | `engine/client/cl_view.c` (`V_RenderView`) | the console opened over the pause menu has the game behind it. The menu is not drawn under an open console, and the world was not drawn while the menu was up, so nothing painted there: the last menu frame stayed and the HUD's see-through rows added up to white. After `engine-h9-joinscreen.patch` |
+| 96 | `mainui-h9-webupdate.patch` | `menus/Configuration.cpp` (`CMenuOptions::_Init`) | Options has no Update row in the browser build, which is always the site's current one; the desktop keeps it. After `mainui-h9-windows.patch` |
+| 97 | `engine-h9-tlsverify.patch` | `engine/common/http/net_http_tls.c` and `.h` (`HTTP_TlsRefused`, `HTTP_TlsForget`, `HTTP_TlsRefuseNoList`, `HTTP_TlsSeen`, `HTTP_TlsRefuse` new, `HTTP_TlsNew`, `HTTP_TlsHandshake`), `engine/common/http/net_http_xash.c` and `engine/common/net_ws.h` (`HTTP_MemoryRefused` new), `engine/client/cl_h9update.c` (`H9Upd_Received`) | without a readable list of trusted certificates no https request goes out (it went on unchecked, except H9's own calls); a refused certificate is named in the console with who signed it, and `_h9upd_info` carries the reason for the player. After `engine-h9-motd.patch` and `engine-h9-update.patch` |
+| 98 | `mbedtls-h9-emptyaki.patch` | `3rdparty/mbedtls/mbedtls`: `library/x509_crt.c` (`x509_get_authority_key_id`) | a certificate whose authority key identifier is an empty sequence is read, not refused: Avast's scanner root is such a one |
+| 99 | `mainui-h9-tlsreason.patch` | `menus/Main.cpp` (the update button's hint) | "Unreachable" says why when it was the certificate. After `mainui-h9-update.patch` |
+| 100 | `engine-h9-menupreview.patch` | `ref/gl/gl_fbo.c` (`GL_BindInsetTarget` new, `GL_BindScreenTarget`), `ref/gl/gl_rmain.c` (`R_SetupGL`), `ref/gl/gl_local.h` | the player models' 3D preview in Customize is drawn over the menu. A view without the world was drawn into the scene's target, and the whole target, black but for the model, was copied over the menu. After `engine-h9-newrenderer.patch` |
+| 101 | `engine-h9-goggles.patch` | `ref/gl/gl_newrender.c` (`nr_studio_words`) | with `h9_newrenderer 1` a skin named goggles is cloth, goggles_frame plastic and soft_arms cloth: goggles.bmp is the Recon's whole mask, which shone like a visor. The lens is goggles_glass.bmp, glass by its own word |
+| 102 | `engine-h9-outs.patch` | `engine/server/sv_filter.c` (`SV_H9NoteOut`, `SV_H9PutOut` new, `SV_BanID_f`, `SV_AddIP_f`, `SV_InitIDFilter`), `sv_client.c` (`SV_KickPlayer`), `server.h`, `engine/common/net_h9p2p.c` (`H9P_NewGuest`) | `_h9sv_outs`: who was kicked or banned and until when, for the server's plugins, a kick written before the game hears of the drop. Server only, read only, no address and no id in it. And a guest of havoc9.org's relay is 127.100.x.y:port, the 32 bits of x.y and the port being the number of their flow, so that ARP_H9Central names who was put out by the way they came. After `engine-h9-banid.patch` (row 105) |
+| 103 | `engine-h9-webmotd.patch` | `engine/client/cl_motd.c` (`H9M_InfoPart`) | browser build only: a splash message from a game on 240.72.57.x, a friend's own game through havoc9.org, is not taken. The page would fetch its picture from an address of the host's choice and so show the host this player's IP address. After `engine-h9-motd.patch` |
+| 104 | `engine-h9-nrbatch.patch` | `ref/gl/gl_nruniform.c`, `gl_nruniform.h` (new), `gl_newrender.c` (`R_NewRenderStudioMeshes` new), `gl_studio.c`, `gl_local.h` | `h9_nr_batch` (1, the default since the evening of 2026-12-22; 0 as before). 1: the new renderer hands a model to the graphics driver in whole meshes and does not send a setting its shader has already. |
+| 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
+| 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
+| 107 | `engine-h9-worldbatch.patch` | `ref/gl/gl_rsurf.c` (`WB_*`, `R_WorldBatchShutdown`, `R_RenderBrushPolyBatched` new; `R_DrawTextureChains`, `R_BlendLightmaps`, `R_RenderFullbrights`, `R_RenderDetails`, `R_DrawWorld`, `GL_BuildLightmaps`), `gl_opengl.c`, `gl_local.h` | `h9_world_batch` (1, not saved). Without `gl_vbo` the world's faces that follow each other with the same texture, lightmap page, fullbright or detail texture go to the driver in one call, from one buffer. 0: each on its own, as before. After `engine-h9-nrbatch.patch` |
+| 108 | `engine-h9-nrorder.patch` | `ref/gl/gl_newrender.c` (`NR_OrderReady`, `NR_WorldOrder`, `NR_DrawWorldOrdered`, `NR_DrawOrdered`, `NR_FreeOrder` new; `NR_DrawList`, `R_NewRenderDrawWorld`, `NR_FreeVBO`) | `h9_nr_order` (1, not saved). `h9_newrenderer`'s pass over the map: the order of the faces is worked out once a map, not by a sort in every frame. 0: as before. After `engine-h9-worldbatch.patch` |
+| 109 | `engine-h9-nrpick.patch` | `ref/gl/gl_newrender.c` (`NR_PickFrame`, `NR_PickFind`, `NR_PickFree` new; `NR_SetFaceShadows`, `NR_ShGridBuild`'s call, `NR_FreeVBO`) | `h9_nr_pick` (1, not saved). `h9_newrenderer`: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame. 0: as before. After `engine-h9-nrorder.patch` |
+| 110 | `engine-h9-corners.patch` | `ref/gl/gl_h9lod.c` (`R_StudioCorners`, `Corners_*` new; `R_StudioLodForget`), `gl_h9lod.h`, `gl_studio.c` (`R_StudioBuildArrayCorners` new; `R_StudioSubmitMesh`, `R_StudioDrawNewRenderArrays`, `R_StudioDrawPoints`), `gl_local.h`, `gl_opengl.c` | `h9_studio_corners` (1, not saved). A model's different corners are worked out and sent once each, not once for every strip that names them, on both renderers. 0: as before. After `engine-h9-nrpick.patch` |
+| 111 | `engine-h9-worldflat.patch` | `ref/gl/gl_rsurf.c` (`WF_*`, `R_WorldFaceSeen`, `R_WorldFlatDecal` new; `R_RecursiveWorldNode`, `R_DrawTextureChains`, `R_BlendLightmaps`, `R_DrawWorld`, `GL_RebuildLightmaps`), `gl_newrender.c` (`NR_DrawFlat`, `R_NewRenderWorldOrder` new; `NR_DrawWorldOrdered`, `NR_DrawList`), `gl_h9water.c`, `gl_decals.c`, `gl_local.h`, `gl_opengl.c` | `h9_world_flat` (1, not saved). What a frame needs of the world's plain faces lies side by side in the memory, the walk down the tree notes a bit a face and the passes run down the bits. Needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1. 0: as before. The same paused scene on h9_st_rustwater with 38 bots: 29.5 ms a frame with 1, 33.6 with 0; the picture differs no more than two pictures of one setting do. After `engine-h9-corners.patch` |
+| 112 | `engine-h9-studiocache.patch` | `engine/common/mod_studio.c` (`h9_store`, `H9_BoxKey`, `H9_StoreFind`, `H9_StoreAdd` new; `Mod_HullForStudio`, `Mod_ClearStudioCache`), `model.c`, `mod_local.h` | xash.dll. `h9_studiocache` (1, not saved). The hit boxes of up to 512 models are kept (8,192 boxes, 1.1 MB), found by a hash; it was about six models. The same boxes. 0: as before. After `engine-h9-worldflat.patch` |
+| 113 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/client/cl_h9browse.c` and `cl_h9modget.c` (new), `engine/client/cl_h9update.c` (`CL_H9Upd_Updater`), `engine/client/cl_motd.c` and `.h` (the view lent to Browse Content), `engine/client/cl_view.c` (`V_PostRender`), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`, `CL_Init`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Windows: `h9_browse` shows havoc9.org's mods page in the menu through `h9webview.dll` (API 5), docs/MODS_BRIDGE.txt, and `h9_modget` has H9XASH-Updater fetch a mod, update it or say which ones were taken down. Not in a dedicated server and not in the browser build. The last engine patch of the chain; the menu patch 109 comes after it |
+| 114 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, Update it, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
+| 115 | `engine-h9-modcfg.patch` | `engine/common/h9_mods.c` (`s_allowed`, `Mods_ReadOwn`) | xash.dll. A mod may hold `mapconfigs/*.cfg`, with any console commands in them, but none with the name of a map config the game has. After `engine-h9-mods.patch` |
+| 116 | `mainui-h9-smokeall.patch` | `BaseMenu.cpp` (`UI_UpdateMenu`), `controls/H9MenuLogo.cpp` and `.h` (`CMenuH9Logo::Backdrop`, `UI_H9Backdrop` new), `menus/CustomGame.cpp` | menu.dll. The smoke of `mainui-h9-menuhelm.patch` is drawn behind every screen of the menu; the helmet and the name only on the main menu, as before. Browse Content's text names map configs. After `mainui-h9-mods.patch` |
+| 117 | `engine-h9-modfiles.patch` | `engine/common/h9_mods.c` (`Mods_ReadUpTo`, `Mods_AddFile`, `Mods_WalkFiles`, `Mods_ListFiles`, `Mods_Files`, `Mods_OpenFolder` new; `Mods_ReadText`, `Mods_Label`, `Mods_Record`, `Mods_Show`, `Mods_f`), `engine/client/cl_h9modget.c` (`H9Get_Tell`, `H9Get_Look`) | xash.dll. `h9_mod files <mod>` writes `ts_mods/files.txt`: the mod's files with their sizes, marked added, changed or removed against the release before it when that one is still on the disk. `h9_mod folder <mod>` opens its folder in the system's file window. It hands on which HAVOC 9 a mod is made for. After `engine-h9-modcfg.patch` |
+| 118 | `mainui-h9-modfiles.patch` | `controls/H9Mods.cpp` and `.h` (`CMenuH9FileList` new), `menus/CustomGame.cpp` | menu.dll. Browse Content, Installed: the button Files shows the picked mod's files and sizes in place of its picture, green added, orange changed with the old and the new size, red removed; it scrolls. Open folder opens the mod's folder. "Made for HAVOC 9 1.75" stands there and in the question before an install. After `mainui-h9-smokeall.patch`; needs `engine-h9-modfiles.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3225,3 +3252,649 @@ full size: 1920 x 1080 before 0.73 (0.86 on a wall turned 35 degrees), after 0.0
 grid to be seen); 2560 x 1440 0 both; with the old 2/3 kept, the B-spline alone gives 0.14. ref_gl.dll built with waf
 (`--targets=ref_gl`), no warning in gl_newrender.c. Not seen in a game yet. The automatic light at 1920 x 1080 is now
 960 x 540, cheaper and a little softer than 1280 x 720; `h9_nr_shade_scale 1` gives full-size light.
+
+### 2026-12-17 -- engine-h9-presence.patch and engine-h9-maptitles.patch (changed): h9_st_ maps are Strategy
+
+What changed: `engine/client/cl_presence.c`: `h9p_keys` has `{ "strategy", "Strategy" }` (the key ts_strategy.amxx claims the map
+with, published as `tsm_pres_mode`, and the game description "Strategy" through `CL_H9_KeyFromDescription`), and `h9p_maps` has
+`{ "h9_st_", "Strategy" }` after `h9_as_`, so `CL_H9_ModeName` names a Strategy server on the card, the join screen and the in-game
+browser. The comment above `CL_H9_ModeName` names the key. `engine/common/con_utils.c`: `h9_mapprefixes` has `h9_st_` "Strategy",
+so an untitled h9_st_ map is listed as "<Name> -- Strategy" and not with its prefix dropped and no mode. The new-file hunk of
+cl_presence.c grew by 3 lines (its `index` line now carries the new blob's real hash); the first hunk of con_utils.c grew by 1 and
+the hunks after it start 1 line later.
+
+Why: the new Strategy mode (docs/STRATEGY.txt, docs/GAME_MODES.txt), map prefix `h9_st_`. h9_presence.sma's `mode_name()`,
+ts_matchmode's `capture_map()` and h9web's `modeFor()` name it the same way.
+
+Verified: `h9chain check presence,maptitles --no-dev` (repo root C:\GITStorage\HAVOC-NINE for the pristine e8d773ea submodule,
+this branch's xash.bat and patches) replays all 96 links plain, offset 0, both links forward-clean. Its two findings (SHADOW on
+#19's cl_main.c lines, DRIFT on #69's index metadata) are the same on origin/main's patches and are not from this change. Not built:
+xash.dll is not rebuilt in this change; the Strategy milestone's final engine build (xash.dll, then the web client's engine and the
+Linux build) carries it. Until then the in-game browser and the card read an h9_st_ server as Team Deathmatch (teamplay, no rule)
+while havoc9.org already shows "Strategy".
+
+### 2026-12-18 -- the merge of origin/main into strategy-mode: no patch changed, the chain order checked
+
+What changed: nothing in any patch. origin/main brought #90 `engine-h9-glowshellguard.patch` and #91 `engine-h9-nrshadegrid.patch`
+(ref_gl), wired in xash.bat after `engine-h9-bloodpools.patch`, the last two links; strategy-mode had changed only
+`engine-h9-presence.patch` and `engine-h9-maptitles.patch` (xash.dll, the entry of 2026-12-17 above), which stay in their places
+(#19 and #69 in h9chain's plan). The table's rows 90 and 91 are main's; no row was added or renumbered.
+
+Verified: `h9chain check --all --no-dev` (repo root C:\GITStorage\HAVOC-NINE for the pristine e8d773ea submodule, this branch's
+xash.bat, patches and webassembly-patch) replays all 98 links plain; its findings (39 SHADOW, 16 DRIFT, exit 11) are word for word
+those of the same check on origin/main's xash.bat and patches, and the final mainui, freevgui and library_suffix trees are
+main's; only the engine tree differs, by the two strategy-mode patches in engine/. ref_gl.dll is therefore main's build as it
+is (no ref/gl source differs) and is not rebuilt; xash.dll is not rebuilt either, as the entry of 2026-12-17 says.
+
+### 2026-12-18 -- no patch changed: xash.dll rebuilt for the h9_st_ mode names; xash.bat's ref_gl.dll note line fixed
+
+What changed: no patch. `xash.bat engine` was run on strategy-mode so the installed xash.dll carries `engine-h9-presence.patch`'s
+`CL_H9_ModeName` ("h9_st_" -> "Strategy") and `engine-h9-maptitles.patch`'s title entry (the server browser called h9_st_ servers
+"Team Deathmatch"). All 98 links applied to the pristine e8d773ea submodule in order. Against the build of 2026-12-16 the xash.dll
+diff differs only in cl_presence.c (+3 lines) and con_utils.c (+1). ref_gl.dll, menu.dll, vgui.dll, filesystem_stdio.dll and
+HAVOC 9.exe were rebuilt by the same script from unchanged source (their notes say so, with Size, SHA256 and MD5).
+xash.bat: the `call :dllpatch ref_gl.dll` line passed its second note as an argument of about 3,300 characters, which :dllpatch
+expands three times in one line; cmd stops with "The input line is too long" past 8,191, after the xash.dll note and before the
+others. Its text now goes through `MORE` like xash.dll's. Note for the next builder: a submodule whose origin/master has moved on
+(here f31b8c3b, 141 commits past the pin) makes :workdiff write every upstream change as a reversal into the notes; the notes of this
+build were taken with origin/master set back to e8d773ea for the run (the ref restored afterwards), and the tree restored to pristine.
+
+### 2026-12-19 -- engine-h9-nullmodel.patch (new): no "assert failed at gl_rmain.c:858"
+
+What changed: a new link at the end of the chain, #92, in `ref/gl` only (ref_gl.dll).
+- `R_DrawEntitiesOnList`'s three loops (the opaque entities, their sprite pass, the translucent ones) asked
+  `Assert( RI.currententity != NULL ); Assert( RI.currentmodel != NULL );`. The renderer's Assert (`ref/common/ref_common.h`) is
+  `gEngfuncs.Host_Error( "assert failed at %s:%i" )` in every build, release included (xash.bat configures `-T release`): with
+  developer 0 a "Host Error" box, and the game back at the menu. `R_EntityHasModel` now leaves such an entity out of the frame and,
+  with developer 1, names it once a second at most (index, modelindex and the model that index names, player, rendermode,
+  origin), so the next one says which code put it there. Upstream's own skip of a player without a model outside the world view
+  (the menu's model preview) stays, silent as before. `R_FindParentEntity` (MOVETYPE_FOLLOW) takes no parent without a model.
+
+Why: the owner's game stopped on 2026-12-19 with "assert failed at C:\GITStorage\HAVOC-NINE\xash3d-fwgs\ref\gl\gl_rmain.c:858".
+Line 858 of the source the installed ref_gl.dll was built from (pristine e8d773ea plus the chain, as H9XASH\ref_gl.dll.patch
+holds it) is `Assert( RI.currentmodel != NULL )` in the first loop. Every way onto the draw list refuses a NULL model at the time
+of adding (`CL_AddVisibleEntity`, the client's `CL_CreateVisibleEntity`, temporary entities), so an entity lost its model after it
+was added: the list holds pointers. Not reproduced in four runs of the AI engineer and three of the null-model engineer
+(a dedicated server with a capture client for 640 s and for 500 s, a listen game for 423 s; Strategy battles on h9_st_rustwater
+with 18 vehicles, two walkers, the helicopter, soldiers, the Lance, the commander view, deaths and spectating), so which entity it
+was is open; the developer-1 line is there to name it next time. docs\PITFALLS.txt section 4 says how to find it.
+
+Verified: `xash.bat engine` on the pristine e8d773ea submodule, origin/master set to the pin for the run and put back, the tree
+restored: every link applied, #92 included (h9chain check --all: engine-h9-nullmodel.patch plain, offset 0, OK; the run also
+built a trial xash.dll that is not part of this change), ref_gl.dll built without a
+warning in gl_rmain.c or gl_studio.c (1,559,040 bytes; Size, SHA256 and MD5 in its note). That ref_gl.dll ran a 500 s
+dedicated-server Strategy battle with a developer-1 capture client: no assert and no `R_EntityHasModel` line.
+
+### 2026-12-21 -- engine-h9-farcull.patch (new): the far view of an open map, the new renderer's share
+
+What changed: a new link at the end of the chain, #93, in `ref/gl` only (ref_gl.dll).
+- `gl_h9water.c`: `h9_nr_water_reflect 2` gave the planar mirror to the upward water plane with the most water in sight by
+  area / distance squared, from 0.002; Rustwater's six toxic pools (about 3,000,000 square units each) pass that 37,000 units off,
+  so from either base looking across the valley the whole scene, world and every model, was drawn a second time for the mirror,
+  again every 0.05 s while the eye moved or turned. Now only water whose box is within `h9_nr_water_mirror_dist` (4096; 0 no
+  limit) of the eye counts (`Water_MirrorNear`); farther water takes the reflection probes, as every other face does. In the
+  mirror's own pass a model farther than twice that from its eye is not drawn (`R_H9WaterMirrorModels`, `R_StudioFarCulled`).
+- `gl_newrender.c`: every studio mesh was drawn twice with the new renderer on, the old path's and then
+  `R_StudioDrawNewRender`'s, immediate mode a vertex at a time with its own light, after `R_NewRenderStudioBegin` had looked up
+  the model's lamps (a line of sight to each) and its probe; and every mesh went to the shadow casters. A model farther than
+  `h9_nr_model_dist` (4096; 0 no limit) from the eye (`NR_ModelFar`) is now drawn by the old path alone and casts no shadow in
+  the lamps' maps, so it no longer brings a lamp's map to be drawn again either. Up close nothing changes.
+- `gl_fbo.c`: `GL_GlowBegin` (msr-web's bloom, additive studio meshes) returns false in a pass with `RF_DRAW_CUBEMAP` (the
+  water's mirror, a probe's face): `GL_GlowEnd` binds the scene's target, so the rest of such a pass was drawn into the scene
+  with the pass's own view.
+- `gl_backend.c`: `h9_r_speedslog 1` prints `[h9 speeds] fps .. slowest .. ms view .. ms wpoly .. epoly .. spoly .. models ..
+  sprites ..` once a second: the frame rate, the slowest frame, the CPU time of the 3D view (`GL_BackendStartFrame` to
+  `GL_BackendEndFrame`) and r_speeds' counts as a frame's mean. The perf harness reads it from the client's -log.
+
+Why: the owner, 2026-12-19, on h9_st_rustwater: "the game lags EXTREMELY bad when looking across at the other end of the map",
+"the epoly count is like nearly half a million", worse with the new renderer.
+
+Measured (a listen server with 16 bots in its capture client, 1920 x 1080, h9_r_speedslog, the same DLL with these cvars at 0
+for "before"): MSR spawn looking north, new renderer 9.9 fps, 474k epoly, 47.9k wpoly, 561 models -> 17.5 fps, 230k epoly,
+25.7k wpoly, 239 models; INS spawn looking south 9.9 -> 17.9 fps (493k -> 243k epoly); the middle looking west 29 -> 50 fps,
+east 44 -> 85. The old renderer is unchanged by this link (36.5 fps, 242k epoly at the MSR spawn looking north).
+
+Verified: h9chain check --all with the link: #100 engine-h9-farcull.patch applies plain, offset 0, and adds no shadow
+(55 findings before and after, all older). ref_gl.dll built from the chain's tree with waf, release, msvc.
+
+### 2026-12-21 -- engine-h9-printhook.patch (new): the server's console lines to client.dll
+
+What changed: a new link at the end of the chain, #94, in `engine/client/parse/cl_parse.c` only (xash.dll).
+- `CL_ParseCommonHLMessage`, `svc_print`: the line still goes to the console (`Con_Printf`); then, when client.dll has hooked the
+  `H9Print` user message (`CL_H9PrintHooked`, new: a look through `clgame.msg` for the name and its function), it is handed to it as
+  well with `CL_DispatchUserMessage("H9Print", ...)`. Nothing is sent to the server; a client.dll without the hook sees no change.
+
+Why: the owner, 2026-12-21: every notification on a Strategy map is a popup. The server console's `say` comes as `svc_print`
+(`SV_ConSay_f`, "<hostname>: text"), and engine-h9-consoleoverlay.patch keeps the console's notify lines off the screen, so a player
+never saw it. client.dll (h9_stnote.cpp, item 244) shows such a line as a notice on a Strategy map while the console is closed (a
+line he asked for in his console, a plugin's console_print, stays there).
+
+Verified: h9chain check --all --no-dev with the link: #101 engine-h9-printhook.patch applies plain, offset 0, and adds no finding
+(55 before and after, all older). xash.dll is not built in this change: the next engine build of the chain carries it.
+
+
+### 2026-12-21 -- engine-h9-userinfo.patch and engine-h9-userinfo-client.patch: H9_MAX_USERINFO 1024 (four times MAX_INFO_STRING)
+
+What changed: `H9_MAX_USERINFO` is `( MAX_INFO_STRING * 4 )`, 1024, in both places it is defined (`server/server.h` in #45, `common/common.h`
+in #64; the two stay the same value, so server.h's definition after common.h's is an identical redefinition). Comments say so. Both links
+were regenerated with `h9chain regen` from their own post trees (`tree 45 --post`, `tree 64 --post`), so their hunk headers and index
+lines are re-anchored to the chain as it is (they had applied with an offset of one line); no other line of either patch changed.
+
+Why: a human's userinfo on an H9 server was 499 of 512 bytes (42 keys; about 18 one-flag `_h9*`/`_ms*` keys from client.dll), so TS's own
+`team` key (`"middle sea republic"`, 30 bytes with its separators) no longer fit: `Info_SetValueForStarKey` removes the key it writes and
+saves nothing when the result does not fit. TS re-derives the team at every spawn from that key, found none, gave the player the team with
+the fewest players (often Spectator) and ts_matchmode's drift check then sent jointeam, which kills a living player: the owner's "silent
+deaths" (STRATEGY_FIX_LOG #26/#28). The other half of the cure, in its own change, is client.dll packing its one-flag keys into one.
+
+Audit of every place a whole userinfo is held or copied at the new size (the patched chain's final tree):
+- Server: `sv_client_t.userinfo` [H9_MAX_USERINFO]; `SV_FullClientUpdate`'s `info[H9_MAX_USERINFO]` copy, then `Info_RemovePrefixedKeys`
+  and, when still >= `MAX_INFO_STRING`, `SV_UserinfoForOthers` cuts it to 255 for the other players (unchanged): every client, a stock
+  one too, still gets at most what its `player_info_t.userinfo[256]` keeps, so the 320-byte message buffers in `SV_DropClient`'s
+  notification and `SV_UpdateUserInfo` (`MAX_INFO_STRING + 64`) still hold it. The connect packet's `userinfo[MAX_INFO_STRING]`
+  (`SV_ConnectClient`, refused above 255) and `SV_FakeConnect`'s bots stay at 256: a stock client's path is unchanged. `SV_SetInfo_f`,
+  `SV_UserinfoChanged` and `pfnSetClientKeyValue` write with `sizeof( cl->userinfo )`. `pfnSetValueForKey` writes only localinfo and
+  serverinfo. `pfnGetInfoKeyBuffer` hands the game the pointer; reTS, Metamod-R, RCBot, msscript and AMX Mod X read single values from it
+  (`pfnInfoKeyValue`, at most 127 characters) and none copies the whole buffer into a fixed array (searched). `SV_UpdateUserInfo`'s room
+  check counts `strlen( cl->userinfo ) + 32`, which only waits a frame sooner. Nothing is saved to a savegame or a demo from it.
+- Common: every `Info_*` function works key by key with `MAX_KV_SIZE` (128) buffers and takes the buffer's size from its caller;
+  `Info_SetValueForStarKey`'s `new[1024]` holds one pair. `Info_WriteVars` (config.cfg) works per pair.
+- Client: `cls.userinfo` [H9_MAX_USERINFO]; `cl_h9_late`, `cl_h9_fullinfo` and `CL_H9SendLateUserinfo`'s copy are H9_MAX_USERINFO;
+  the connect packets (`cl_h9_packetinfo`, the GoldSrc 48 one included) stay at `MAX_INFO_STRING`. `cvar.c`, `cl_presence.c`,
+  `cl_travel.c`, `cl_h9link.c`, `cl_h9listen.c`, `cl_game.c`'s `pfnSetValueForKey` write with H9_MAX_USERINFO / `sizeof( cls.userinfo )`.
+  `UI_UpdateUserinfo` copies 255 into the menu's `player_info_t` and reads its keys from `cls.userinfo` (unchanged). The players' own
+  `cl.players[].userinfo` stays 256 (filled from the server's cut message).
+Old and new together: an old server (512) with a new client: the late keys that do not fit are refused key by key, as a stock server
+does. A new server with an old client: nothing changes for it. Memory: 512 bytes more per client slot (64 KB at 128 slots).
+
+Verified: h9chain regen 45 and regen 64, PROOF pass (every link still applies plain, no shadow, residual 125 as before).
+
+### 2026-12-21 -- engine-h9-farcull.patch (the view distance folded in) and mainui-h9-viewdist.patch (new)
+
+What changed: the perf engineer's view-distance work (written as a new link, engine-h9-viewdist.patch) is folded into
+engine-h9-farcull.patch (#100, ref/gl only, ref_gl.dll), because as a separate link it changed lines farcull owns
+(gl_backend.c, gl_local.h) and farcull would stop reverse-checking. `h9chain fold 102 --into 100`: every link applies plain, the
+final engine tree is unchanged (5972710d077a either way), and no link is shadowed that was not already (the shadowed set is a
+subset of the 39 of the baseline). mainui-h9-viewdist.patch is a new link at the end of the mainui list (#102, menu.dll).
+- The view distance. The server's is the far clip the renderer already had, 1.73 x sv_zmax (a map's MaxRange, or Strategy's
+  st_viewdist, ts_strategy.amxx); the player's own cl_h9_viewdist (client.dll item 340) can only shorten it. client.dll pulls the
+  frame's fog in to end there and gives such a fog as TriFog's new kind 3 (`gl_triapi.c`): drawn whatever gl_fog says (as 2 is),
+  with the sky in it (as 1 is), so what the renderer leaves out past the fog's end is all fog. `R_FogAllowed` takes kind 2 and 3.
+  An engine without this link takes 3 as 1.
+- `gl_rmain.c` `R_H9FogCullDist`, `R_H9FogCullBox` (new), `gl_rsurf.c` `R_RecursiveWorldNode`, `gl_studio.c`
+  `R_StudioFarCulled`: a world node, a world face or a model that lies wholly deeper along the view than a linear fog's end
+  (players and creatures 1.75 times it, the fade engine-h9-fogplayers.patch gives them) is not drawn, in both renderers and in
+  the water's mirror. Only when the sky is in the fog too (kinds 1 and 3), so what shows through is all fog; never with the
+  water's or the server's exponential fog, nor from the overview. GL's linear fog goes by the eye's depth or by the distance,
+  never less, so the test by depth along the view loses no pixel. `h9_r_fogcull` (1; 2 also prints what decides it once a
+  second; 0 off).
+- `gl_triapi.c` `TriFog`: the fog it turns on or off is `glState.isFogEnabled` from then on (it was read once a view, before
+  client.dll gave its fog, so `R_AllowFog( false )` could not take the fog off an additive sprite drawn after a mid-frame TriFog:
+  the far-view "black boxes" round muzzle flashes, #13).
+- `gl_studio.c` `R_StudioFarCulled`: a model that is not a player or a creature is not drawn when its bounding sphere's radius
+  would cover fewer than `h9_r_studio_minpx` (2) pixels: a sandbag line 13,000 units off, a dropped gun, a shell, a gib.
+- `gl_newrender.c`: `h9_nr_shadow_dist` (6144): a lamp whose reach ends farther than that from the eye casts no shadow map
+  (its light stays); on an open map every lamp in sight had one, redrawn whenever a model was in its reach. Each lamp's world
+  triangles are found once and kept (`nrsh_wtri`), instead of a look through every face of the map each time its map is drawn.
+- `gl_backend.c`: `h9_r_speedslog 2` also lists the models that drew the most triangles over the second.
+- `mainui`: Video options has a View distance slider under the test picture (cl_h9_viewdist: 2,048 at the left to 62,000; its
+  right end 0, as far as the server lets you); the test picture is a little smaller, the same shape.
+
+Verified: h9chain check --all, against the baseline without the change: the new findings are RESIDUAL (the dev mirror is not
+rebuilt yet) and NOT_IN_DEV for the new mainui link, both expected. ref_gl.dll and menu.dll built with waf (release, msvc) from the
+chain's materialized tree; client.dll item 340 and ts_strategy's st_viewdist with them; viewdist_test all passed.
+
+
+### 2026-12-21 -- the build keeps to the chain: xash.bat resets the tree to the pin first, and diffs each DLL against the pin
+
+The engine build of 07:39 left the chain applied in xash3d-fwgs's working tree (124 files, plus mainui, freevgui and
+library_suffix). After the farcull fold above, that tree no longer matched any link: farcull neither reverse-checked nor
+applied, so the next xash.bat stopped there. Forty links are edited again by later links (h9chain class SHADOW), so an already
+patched tree can never be re-checked link by link; only a tree at the pin applies every link.
+
+- The tree was checked before it was reset: it was byte for byte the chain as it stood before the farcull fold (pristine
+  e8d773ea and the 101 links of that xash.bat, replayed with :patch's own steps). Nothing in it was outside the chain. It was then
+  put back to the pinned commits.
+- `xash3d-h9-patches\pristine.ps1` (new), run by xash.bat before the first link unless H9_SKIP_PATCH_VERIFY=1: a tree (or one of
+  the three patched submodules) with changes is saved first under `stage\worktree-backup\<time>\` (`<repo>.diff` from
+  `git diff --binary`, its new files under `<repo>.new\`, `<repo>.status.txt`), then checked out and cleaned (ignored files,
+  the build output, stay). A submodule not at the commit the engine records is never moved: the script stops and says so.
+  H9_SKIP_PATCH_VERIFY=1 still builds a tree edited in place as it stands.
+- xash.bat diffs each DLL's `.patch` against PIN, the superproject's xash3d-fwgs gitlink (e8d773ea), not origin/master. A fetch
+  had moved origin/master to f31b8c3b, so xash.dll.patch's diff of 07:39 carried upstream's later changes reversed (the PS4
+  port deleted, and so on) and did not replay on the pin.
+- H9XASH `xash.dll.patch`, `ref_gl.dll.patch` and `menu.dll.patch` gained a block re-taken from the chain's tree (pristine e8d773ea
+  and all 102 links): xash.dll's against the pin; ref_gl.dll's and menu.dll's because their diffs were the builds before the
+  view distance (the DLLs themselves were built from it: ref_gl.dll has h9_r_fogcull, h9_r_studio_minpx, h9_nr_shadow_dist).
+- `tools\h9chain\chain.config.json`: repo_root and dev_root are this checkout and its submodule (they named D:\ folders that are
+  gone, so every run stopped at ENVIRONMENT), and work goes to `xash3d-h9-patches\stage\h9chain` (ignored).
+
+Verified: all 102 links of xash.bat apply, in order, to pristine e8d773ea and its three submodules with :patch's own steps (no
+link skipped as in place, none by --3way). Each of the five DLL .patch files (xash, ref_gl, menu, vgui, filesystem_stdio) applies
+with plain `git apply` to the pin and gives the chain's files exactly (vgui and filesystem_stdio already did). pristine.ps1 on a
+copy of the chain's tree: 125 + 26 + 6 + 4 entries saved and reset, all four clean, a second run reports pristine, and the
+backup put back gives the chain's tree again; run through xash.bat's own lines in cmd. `tools\chain.cmd check --all --no-dev`:
+102 links, no CHAIN or REJECT; SHADOW (40) and DRIFT (14) as before.
+
+### 2026-12-21 -- engine-h9-farcull.patch: h9_r_studio_minpx 8 (was 2), and not saved
+
+What changed: one line of `gl_opengl.c` in #100: `h9_r_studio_minpx` defaults to 8 and loses FCVAR_ARCHIVE (a config.cfg that
+kept the old default, as the owner's did, would otherwise hold every player at 2 for ever). Regenerated with `chain regen 100`
+from its post tree: PROOF pass (every link applies plain, no new shadow, residual 125 as before).
+
+Why: queue item 4c, the new renderer's far epoly. Measured on h9_st_rustwater (listen server + capture client, 1920x1080,
+r_speeds, fixed cameras; scratchpad opus\vd\results-lodsweep.json and shots-lodsweep): new renderer, MSR spawn looking north
+200,509 -> 140,205 epoly, 142 -> 68 models, 30.1 -> 35.2 fps; INS spawn looking south 204,371 -> 129,447 epoly, 30.9 -> 37.0 fps;
+the middle 105,668 -> 90,209 epoly, 55.9 -> 60.3 fps; the old renderer 52.7 -> 71.4 fps at the MSR spawn. Players and creatures are
+never left out; the pictures of 2 and 8 show no missing building, vehicle or soldier. The other knobs tried gave nothing reliable:
+h9_nr_model_dist 2048 and h9_nr_shadow_dist 3072 (within noise, epoly up or flat).
+
+### 2026-12-21 -- mainui-h9-viewdist.patch: the slider's floor 4096, and its hint (viewdistance_maps.ini)
+
+What changed: #102, `menus/VideoOptions.cpp`: the View distance slider's left end is 4,096 (was 2,048), the floor client.dll now
+clamps a player's own distance to; its status line says it applies on large maps listed in viewdistance_maps.ini and never farther
+than the server allows. The slider stays enabled everywhere (owner, 2026-12-21). Regenerated with `chain regen 102`: PROOF pass
+(every link applies plain, no shadow, residual as before). menu.dll built with waf from a scratch tree materialized from the chain;
+the submodule untouched.
+
+Why: the owner's "add a viewdistance_maps.ini file ... and then the options in the main menu settings lets them tweak it, regardless if
+map youre on or not supports it". The rule that decides is client.dll's (item 340: ts/viewdistance_maps.ini, h9vd::MapListed,
+tested in reTS\cl_dll\tests\viewdist_test.cpp); the engine is unchanged.
+
+### 2026-12-21 -- engine-h9-consolemenu.patch and mainui-h9-webupdate.patch (new)
+
+What changed: `V_RenderView` returned while `UI_IsVisible()`, which stays true when the console is opened over the pause menu, and
+`UI_UpdateMenu` draws no menu while the console has the keyboard. Now the world is drawn whenever the console has the keyboard. The white
+boxes at the left were the rows of a server menu: see-through fills added onto a frame nobody cleared. The second patch compiles
+Options' Update row out of the browser build.
+
+Why: seen in the web client on 2026-12-21, while the menu's smear was checked (that one was the page's, client.js).
+
+Verified: the whole chain applies clean from the pin (tools\webclient-tree.mjs, 104 patches), the submodule untouched. The code of the
+first patch is shared, so the desktop has the same fault by reading; the desktop has not been built or run with it.
+In the browser (local package and server, Edge, 2026-12-22): the console over the main menu, over the join screen and its file list, over the
+pause menu, and in the main menu after a game: full picture each time, no old frame, no white boxes, the menu or the game as before once it
+is closed; Options has no Update row. Not seen: other browsers, the live site signed in.
+
+### 2026-12-22 -- engine-h9-farcull.patch: no dark box behind see-through things over the sky (#29); far models with fewer triangles, off
+
+What changed (#100, ref/gl only): `R_NewRenderSeeThrough`, `...Begin` and `...End` (gl_newrender.c): what is blended over the scene
+keeps the sky's mark (alpha 0), so the last pass no longer grades the sky inside the quad of a blast, a puff, a beam, a particle or a
+client triangle; called from gl_sprite.c, gl_triapi.c, gl_rpart.c, gl_rmain.c (beams, added-light brushes and models) and gl_studio.c
+(a mesh of added light, the view model's too). An additive sprite sent as a blended one (TE_SPRITE_SPRAY, TE_SMOKE) is added.
+gl_h9lod.c/.h new: `h9_r_studio_lodpx` draws a far model from a coarser copy whose corners moved no farther than so many pixels;
+0, off, until its measurements are in. Regenerated with `chain regen 100 --from`: PROOF pass (every link applies plain, no link
+shadowed, residual 0). ref_gl.dll built with waf from the chain's tree; the submodule untouched.
+
+Seen in the game (2026-12-22, h9_st_rustwater, one camera under an overcast sky, thirteen kinds of see-through thing each alone against it,
+before with the DLL that was installed and after with this one, h9_newrenderer 1 and 0): before, the sky inside the quad of an additive
+sprite was 8 of 255 darker than beside it, with a straight edge (79 67 62 beside, 71 59 54 inside); after, it is the same as with the old
+renderer to a tenth (81 69 64, the sprite's own black is not quite black). The same for the glow, the puffs of smoke, blood, beams and
+beam rings; the tank's cannon and pintle MG in snow, a blast in a sandstorm: no edge. h9_r_studio_lodpx was 0 throughout.
+
+### 2026-12-22 -- engine-h9-farcull.patch: no dark square round a glowing skin against the sky (#29, second part)
+
+What changed (#100, ref/gl/gl_fbo.c): `GL_ComposeGlow` puts the blurred halo of glowing skins over the scene with the alpha channel closed.
+The blur's own alpha lay in a wide square round every pair of glowing eyes, and the last pass of h9_newrenderer 1 took the sky in it for
+the world's. Regenerated with `chain regen 100 --from`; every link applies plain; ref_gl.dll built from the chain's tree, the submodule
+untouched.
+
+Seen in the game (2026-12-22): ts_lobby and alexandria_msr_b5, h9_newrenderer 1, a soldier with glowing eyes before a wall, glass and
+water: the halo shows, no square. The view against Rustwater's sky was covered by a window in that run and is taken again.
+
+### 2026-12-22 -- engine-h9-tlsverify.patch, mbedtls-h9-emptyaki.patch and mainui-h9-tlsreason.patch (new)
+
+What changed: see rows 97 to 99. mbedTLS is a fifth repository of the chain, two folders deep (`3rdparty/mbedtls/mbedtls`), so
+`pristine.ps1`, `tools\h9chain` and `:dllpatch` for xash.dll know it now.
+
+Why: on a PC whose Avast scans HTTPS the game could not reach havoc9.org although h9_cacerts.ps1 had put Avast's root in the list.
+The root has an empty authority key identifier, which RFC 5280 (4.2.1.1) allows and OpenSSL takes; mbedTLS 4.1.0 read past its end
+and left the root out, with nothing but a developer message.
+
+Verified offline (2026-12-22): Avast's own root and its certificate for havoc9.org, checked with the engine's mbedTLS and config:
+refused before, accepted after; a root made for the test with the same empty field: the same. The engine's net_http_tls.c against a
+local TLS server, over pipes: good list connects; missing, empty, broken and cut-off list, unknown signer, expired certificate and
+another site's name are refused, the server got no request. `http_tls_insecure 1` still connects. The chain applies clean from the
+pin (tools\webclient-tree.mjs, 107 patches), the submodule untouched.
+
+### 2026-12-22 -- engine-h9-farcull.patch, mainui-h9-viewdist.patch; engine-h9-menupreview.patch and engine-h9-goggles.patch (new)
+
+What changed: h9_r_studio_lodpx is 1 by default (it was 0). Under TriFog's kind 3 (the view distance) `R_AllowFog( false )` keeps the fog
+in black instead of taking it off, so additive sprites, beams and triangles fade with the haze; every other fog is as it was. Video
+options' View distance slider stands under Brightness with the rows closer, Auto scale HUD under the test picture, and its hint alone on
+a line below all options. For the two new patches see rows 100 and 101.
+
+Why: far models were the bulk of a large map's polygons; a zone's ring shone white through the nearest haze; the slider's hint was drawn
+over Texture filtering; the 3D preview blacked out the menu; the Recon's mask was a mirror in the new renderer.
+
+### 2026-12-22 -- engine-h9-banid.patch: a ban by id holds (new)
+
+What changed: see row 105.
+
+Why: a ban by id never held. The id a plugin passes begins with ID_, which banid did not take off; the ban comes a frame after the kick,
+when the player is gone ("no such player"); #<user id>, which the ban menu sends, was answered with "not supported"; removeid ID_... compared
+the whole text and lifted nothing; and a ban written by writeid was never read again, because the engine does not run banned.cfg, and
+running it would not have helped: banid refused an id that was not on the server.
+
+A change for every server: amx_ban, amx_addban and the ban menu now keep the player out, through map changes and, when permanent,
+through restarts. A temporary ban is not written and ends with the server, as before. An old banned.cfg counts from the first start with this
+engine: each line "banid 0 <whole id>" is a ban again; lines with any other id (STEAM_..., a part of an id) do nothing, as before, and are
+counted in the console. A ban by a whole id (28 characters or more) holds for every connection with that id, also when several have it at
+the same time, and all of them are named as banned; only a shorter piece that fits two players is refused. listip.cfg (bans by address) is still not read by the engine after a restart; nothing about it was changed.
+
+### 2026-12-22 -- engine-h9-outs.patch: a plugin can tell a kick from somebody who left (new)
+
+What changed: see row 102. It stands after engine-h9-banid.patch in the chain.
+
+Why: a browser player in a friend's own game must not come straight back after a kick or a ban, and a plugin could not tell a kick from
+somebody who left.
+
+### 2026-12-22 -- engine-h9-webmotd.patch: no splash page from a friend's own game in the browser (new)
+
+What changed: see row 103.
+
+### 2026-12-22 -- engine-h9-farcull.patch: no ghost of the last picture in the sky past the haze
+
+What changed: `R_DrawWorld` (ref/gl/gl_rsurf.c) draws the whole sky box while faces behind a fog are left out (`r_h9_fogcull`), by the new
+`R_WholeSkyBox` (ref/gl/gl_warp.c, gl_local.h). Without such a fog nothing changed.
+
+Why: the sky is drawn only where the world has sky faces in view. Those past the haze's end were left out with the rest of the world, nothing
+else drew there, and the colour buffer is not cleared: a band of old hills and soldiers stood under a clear sky once the View distance
+slider was moved.
+
+Verified: h9chain: every link applies plain. In the game on h9_st_rustwater (2026-12-22, 1920x1080, both renderers): clear, overcast, rain and sandstorm, with cl_h9_viewdist 4096, 20480 and 0, the
+view turned from the left and from the right to the same spot, and a picture in the middle of turning: no trace of an earlier picture in the sky. The slider
+moved with the arrow keys in a running game writes the cvar (0 at the right end). Not seen: a night sky (this map has none).
+
+### 2026-12-22 -- engine-h9-nrbatch.patch: models in whole meshes in the new renderer (new, off by default)
+
+What changed: see row 104. `gl_nruniform.c` keeps what each of the new renderer's shader programs was last told and leaves a repeat out;
+`R_NewRenderStudioMeshes` draws a model's meshes with one state for all that share it. With `h9_nr_batch 0` every call goes out as before.
+
+Why: at a base with many soldiers and vehicles the new renderer spends its time in the driver, in thousands of small calls.
+
+Verified: h9chain's tree plus this patch is, file for file, what was built with waf without an error (then with 1 as the default). NOT verified:
+that every picture is the same with 1; that is why it is off. The ref_gl.dll in H9XASH does not hold it: the next build of it will.
+
+### 2026-12-22 -- mainui-h9-menuhelm.patch: the website's helmet, name and smoke in the main menu (new)
+
+What changed: see row 106. `CMenuH9Logo` is the menu's first item, so everything else is drawn over it. The smoke is the website's own
+(assets/smoke.js, the same formula, numbers and random table): worked out 30 times a second on a grid of 112 rows, a few rows in each frame, and
+handed to the renderer as one picture (`#h9_menu_smoke.tga`, the way the colour picker does it), drawn with `PIC_DrawAdditive`. The mouse pushes
+it aside and leaves a swirl that closes again within 2.8 seconds. The eyes: the lenses' colour, their bright spots, and then the helmet, which has holes for them. All of it goes by the
+clock, not by the frame, and no engine function is new. The small helmet beside the build's number stays.
+`ui_menu_logo` and `ui_menu_smoke` are saved, 1 by default; the browser build starts with the smoke off.
+A picture that is missing leaves its part out.
+
+Later the same day: the smoke three times as strong as the website's (`SMOKE_GAIN`), because the menu's film is brighter and busier than the
+website's page and the owner did not see it; the eyes' violet light as before. `ui_menu_smoke_strength` (saved, 1, from 0 to 4) scales both.
+
+And then, asked for by the owner: the smoke comes from all sides. The website's drifts one way, up and to the right, and its large clouds can
+leave a side bare for a long time. Now it drifts inwards from the left, the right, the top and the bottom, each at its own changing pace
+(`DriftIn`), in two layers that take turns every 5 seconds, and `SmokeEven` holds the amount in each of 12 parts of the screen near the right
+one, which rises and falls slowly and at different times. The clouds' own formula, the strength, the eyes' light and the mouse's swirl are unchanged.
+
+Why: asked for by the owner, after the header of havoc9.org.
+
+Verified: h9chain: the link applies plain. In the game's menu (2026-12-22, own folder): the old renderer at 1920x1080 and the new one at 1024x768
+and 640x480, the smoke and the logo each switched off, Video options with both boxes, a start without the helmet's pictures and one without any:
+no crash, the menu goes without. The smoke beside the website's, out of the game and before it was made stronger: the same clouds, swirl and brightness (red 4.0 to 3.8 of 255 on
+average, 16 at most in both), 0.4 to 0.8 ms of CPU a frame at 60 frames a second. NOT verified yet: the mouse's push and the frame time in the
+game itself, the menu over a running game (left out by code), and the browser build.
+The smoke from all sides: out of the game, over 60 seconds, the four quarters have 13.2, 12.4, 13.3 and 13.9 of 255 on average (before: 17.1, 12.0,
+9.4 and 11.9), at the worst moment one has 2.3 times as much as another (before: 11.7), 1.3 ms of CPU a frame at 60 frames a second (before: 0.7).
+Started once in the menu with the new renderer at 1920x1080, exit 0. Not tried: the frame time in the game.
+
+### 2026-12-22 -- engine-h9-worldbatch.patch: the world in batches without gl_vbo (new)
+
+What changed: see row 107. The same corners, coordinates, order and triangles (the polygon's own fan) as `DrawGLPoly` and `DrawGLPolyChain` sent one by
+one now lie in a buffer made once a map, and `glDrawElements` takes all that share a texture. Water, conveyors, tiled faces, brush entities, dynamic
+lightmaps and decals stay on the old path, at their place in the order. Not with `gl_vbo 1`, `-glcore`, GLES or the browser build.
+
+Why: measured on h9_st_rustwater at a base with 38 bots (2026-12-22): the world took 31 of a frame's 82 ms, all of it in 54,000 calls for 25,000
+faces, each drawn once for its texture and once for its lightmap.
+
+Verified: h9chain: the link applies plain, and its tree is what was built with waf without an error. NOT verified when this was written: the picture
+beside the old one and the time it saves. Both come with the next start.
+
+### 2026-12-22 -- engine-h9-worldbatch.patch and engine-h9-nrbatch.patch: in the shipped ref_gl.dll, both on by default
+
+What changed: `h9_nr_batch` is 1 by default (one number in the patch; its help text still says "not yet tried enough"). `h9_world_batch` stays 1.
+
+Measured in one start of h9_st_rustwater at the base with 38 bots, 1280x720 (2026-12-22): with both off 74.9 ms a frame, with the world alone 70.4
+(the soldiers' sight in RCBot was off in that part too, which costs 3 ms), with both 56.0. The world went from 54,588 calls and 32.6 ms to 4,017 calls
+and 24.0 ms, a part of a player from 416 calls to 8, all models from 18.4 ms to 10.8.
+
+Verified: pictures one after the other from one place with 0/0, 0/0, 1/0, 0/1 and 1/1. The scene moved, so they are not equal as a whole. What stands
+still (floor, building, hills, the gun) differs between old and new no more than between two old ones. The players look the same by eye. The floor
+has two looks between which it changes, also with both off and in older runs: not from these patches.
+NOT verified: a picture of a moving model pixel for pixel.
+
+### 2026-12-22 -- engine-h9-nrorder.patch: the new renderer's order of the map's faces, once a map (new)
+
+What changed: see row 108. `NR_SortChain` sorted each texture's faces in every frame, and each face was asked again for its lightmap page, seam, probe,
+lamps and shadow lamps. Now each face has its place in that order from the start (texture, then `NR_SurfOrder`, then the group that shares a pick of
+shadow lamps), what the list needs of it lies side by side in the memory, and a face with the same state as the one before it only adds its
+triangles. The faces, their state and the depth test are the same. Brush entities and ships go the old way.
+
+Why: with the world in batches (engine-h9-worldbatch.patch) the world still takes 24 ms of a frame's 56 at a base with 38 bots, 25,414 faces, in only
+4,000 calls: the rest is work of the processor.
+
+Verified: h9chain: the link applies plain; built with waf without an error. In one start on h9_st_rustwater, the scene paused, 38 bots at the base:
+`h9_nr_order` 0 43.3 ms a frame, 1 39.1 ms; the two pictures differ in 5 pixels, by 3 of 255 at most.
+
+### 2026-12-22 -- engine-h9-nrpick.patch: the lamps that can shade a part of the map, once a map (new)
+
+What changed: see row 109. Every frame `NR_ShGridBuild` put the frame's shadow lamps into a grid of cells of 256 units, and `NR_SetFaceShadows` walked
+up to 64 cells for every group of faces in view to find the strongest eight. Now a group, a seam or a face of no group keeps the list of all lamps whose
+reach meets its box, the strongest first, from the first time it is seen; the frame's pick runs down that list and takes those with a map. The grid is
+made only when a brush entity or a ship asks for it.
+
+One difference on purpose: the grid holds 65,536 entries and dropped every lamp after that without a word. h9_st_rustwater's 102 lamps need 108,848 if all
+have a map, so a lamp's shadow could be missing on a face and come back with the next look. The lists drop none. Two lamps of exactly the same strength at
+a face may stand in another order than before; it matters only where a face has more than eight.
+
+Why: with `h9_nr_order` 1 this pass still takes 8.2 of the world's 17.3 ms at a base with 38 bots.
+
+Verified: h9chain: the link applies plain; built with waf without an error. In one start on h9_st_rustwater, the scene paused, 38 bots at the base:
+`h9_nr_pick` 0 38.9 ms a frame, 1 32.0 ms; the two pictures differ no more than two pictures of the same setting do.
+
+### 2026-12-22 -- engine-h9-corners.patch: every corner of a model once (new)
+
+What changed: see row 110. A mesh comes as strips and fans, and a corner stands in each of them again: hel_assault.mdl names 8,640 for its 2,880
+triangles, of which 3,179 differ. Each was given its light, place and texture coordinates, copied, copied again by the driver, and all of it a second time
+for `h9_newrenderer`. Now a mesh keeps the list of its different corners (vertex, normal, s, t) and its triangles from the first time it is drawn, and a
+frame works through the list. The triangles, their order and the order of their corners are the strips' own. A model that is freed takes its lists with it
+(`R_StudioLodForget`). Glow shells keep the old way. Also: without a dynamic light at the model the place of each vertex to the lights is not worked out.
+
+Why: the models' meshes take 19 of a frame's 61 ms at a base with 38 bots.
+
+Verified: h9chain: the link applies plain; built with waf without an error. `Corners_Make` as a DLL over 500 models of the game: 2,374 meshes, 1,204,066
+triangles, all the same as from the strips; 1,409,082 corners in place of 2,936,724. In one start on h9_st_rustwater, the scene paused, 38 bots at the
+base: `h9_studio_corners` 0 34.0 ms a frame, 1 32.0 ms; the two pictures differ no more than two pictures of the same setting do.
+
+### 2026-12-22 -- engine-h9-worldflat.patch: the world's faces read once (new)
+
+What changed: see row 111. A frame asked each face in view for its surface, plane, box, texture, lightmap page and polygon, each in another place of the
+memory, and did so in the walk down the tree, for the textures, for the lightmaps and for `h9_newrenderer`'s pass. Now the walk reads one record of 44
+bytes a face, by the face's number, and notes a bit for each face in view, by its place in the order that is worked out once a map (`h9_nr_order`'s, or the
+texture and the lightmap page without the new renderer). The passes run down the bits and read a second short record. What is culled, and how, is
+`R_CullSurface`'s and the fog's rule as before. Old and unchanged is the way of every face that needs more: water, sky, tiled, conveyor, animated, or
+near a dynamic light in this frame. A face with a light style that changes, with a decal, a detail or a glow texture is asked for that only.
+The faces of one texture come in the order of the list, no longer in that of the walk; the depth test decides as before.
+
+Why: with `h9_nr_pick` 1 the world still takes 16 of a frame's 46 ms at a base with 38 bots, for 26,427 faces.
+
+Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
+come with the next start.
+
+### 2026-12-22 -- engine-h9-studiocache.patch: the hit boxes of a whole crowd are kept (new, xash.dll)
+
+What changed: see row 112. Every trace that passes the box of a player, bot or soldier asks `Mod_HullForStudio` for his hit boxes, which means working out
+all his bones. The engine keeps answers, but only 128 boxes, about six players, and drops them all when one more comes. With 38 players at a place nothing
+was ever found again. Now 512 models and 8,192 boxes are kept, the oldest go first. An answer is used again only for the same model (and the same file in
+the memory), sequence, frame, angles, place, size, controllers, blending and shield, and nothing else goes into the engine's own bones. A game library with
+bones of its own (`Server_GetBlendingInterface`; ours has none) keeps the old store. Emptied at a map change as before. Server and client use the same one.
+
+One difference on purpose: the old store did not look at the shield (`v.gamestate` 1), so a man who had just raised or lowered it could be answered with
+the boxes from before.
+
+Verified: h9chain: the link applies plain, `engine-h9-mods.patch` of the branch browse-content applies on top; xash.dll built with waf without an error.
+`tests/studiocache/test_studiocache.py` runs mod_studio.c itself as a library over the game's 1,346 models with hit boxes (78,505 sequences): 1,020,000
+questions about 6 to 3,000 men who move, turn, change model, sequence, frame, controllers, blending and shield, each compared with the boxes worked out
+anew: all the same. A look at one of 38 men who stand: 1.06 microseconds before, 0.05 now. NOT verified: in a game. The xash.dll in H9XASH is not
+built with it yet.
+
+### 2026-12-22 -- engine-h9-mods.patch: mods in folders of their own (new)
+
+What changed: see row 113. `docs/MODS_BRIDGE.txt`, section 7, has the folders and the files a mod may hold.
+The list `ts_mods/mods.lst` says which mods are on and in what order; what is changed counts from the next start.
+A start with mods writes `ts_mods/starting.txt` and removes it after 60 drawn frames: found again at the next start, the mods stay
+out of that one and the menu says why. A mod with a config is left out whole because the engine runs `ts.rc` and `userconfig.cfg` from whatever
+folder has them. Removing takes a mod's number and nothing else, deletes only `ts_mods/<number>/`, does not follow links and does not touch
+`ts_mods/local/`; a mod in use goes at the next start. The same routine is for Uninstall and for mods havoc9.org has taken down.
+`h9_mod` lists what it finds into `ts_mods/shown.txt`, which the menu reads.
+`terms_seen.ini` holds the version of the mods pages' terms that the site has stored the account's Yes to (`H9Mods_Terms`, `H9Mods_SetTerms`;
+the message that calls them comes with the window).
+
+Why: asked for by the owner: a mod browser that does not put files into the game's folder and can take a mod out whole.
+
+Verified: `h9_mods.c` out of the game, as a DLL in a test: 66 cases, no fault (order and flags, the marker, `-nomods`, 21 kinds of forbidden files
+and names, a link inside a mod, as the mod's folder, as `local` and as `ts_mods` itself, removing a mod in use, read-only files, names that lead out,
+Uninstall all with and without the hand-made ones, going back a release, a damaged record, `terms_seen.ini` missing and broken).
+A folder given to the engine with the same flags, once in the game: its file wins over `ts/`, a DLL in it is not loaded. `xash.dll` compiles.
+NOT tried yet: a start of the game with this patch. Not in the shipped xash.dll.
+
+### 2026-12-22 -- mainui-h9-mods.patch: Browse Content in place of Change game (new)
+
+**What it does.** The main menu's Change game is called Browse Content where the engine has `h9_mod` and the game is
+`ts`. The page (`menu_customgame`, as before) has three tabs. Full conversions is the old page whole: the sortable table
+with the running game picked, Activate with its question, Visit web site, Done, and the keys d, a and v. Installed draws
+`ts_mods/shown.txt`, which `h9_mod list` writes, and does everything by `h9_mod` commands, so the menu itself never
+touches a file. Browse says that the list is not open yet; the window for it comes with a later patch.
+
+**Installed.** A click on a row picks the mod, a click on its box or Enter turns it on or off, Del asks to uninstall it.
+Move up and Move down set who wins when two mods hold the same file. Uninstall asks with the size; one in use is marked
+and goes at the next start. Mods put in by hand have no Uninstall, only a line that says where their folder is. Uninstall
+all asks once with number and size, and takes the ones put in by hand only with a tick of its own. The bottom line
+counts the changes that wait for a start, and Restart now starts the game again (asking first in a running game). When a
+start with mods did not reach the menu, the page opens on Installed and says so.
+
+**Also.** Change game's table had no first direction for its sorting (`CMenuModListModel::m_bAscend` was never set), so
+it could come up from Z to A. It starts at A now.
+
+**Tried** with this menu's own code in one DLL that paints into a picture instead of a screen: every button, the
+dialogs, 640 x 480 to 2560 x 1080, 0, 4 and 20 mods, together with the real `h9_mods.c`. Not tried in a game yet.
+
+### 2026-12-22 -- engine-h9-mods.patch, mainui-h9-mods.patch and h9webview.dll (API 5): the mods page in the menu
+
+**What it does.** The Browse tab shows https://havoc9.org/mods/ inside the menu, signed in as the account this game is linked
+to, and the page can ask the game to turn a mod on or off or to uninstall one (docs/MODS_BRIDGE.txt). Installing came
+after this, see the next entry. While the site's part is closed the tab says that the
+list is not open yet.
+
+**h9webview.dll.** `H9WV_OpenMods` opens the view for those pages and no others: the address is in the DLL, the ticket goes
+into the body of one POST, and a link elsewhere is reported (the player's own browser opens it, only after a click). Web
+messages are on for this view alone, from a document of those pages in the top frame, up to 256 characters. It has a private
+session of its own, and its cookies are deleted when it opens and when it closes. `H9WV_Open`, the splash's way, has the same
+rules as before. The engine and h9webview.dll must be built together (xash.bat does).
+In a test on a hidden desktop the window once showed /forum/ and WebView2 had not asked first: the site's music.js shows other
+pages in a frame of the page that holds the music, and only changes the address (history.pushState), which is no navigation.
+In the game's window music.js no longer runs. There a frame loads nothing, and the address is looked at whenever it changes
+(SourceChanged, ContentLoading): any other than /mods/ ends the view. Compiled, not yet seen at work.
+
+**cl_motd.c.** There is one view, so Browse Content and a splash take turns: opening the tab ends a splash on its way (its
+text comes), and a splash or another map closes the page. Its window may take the keys, for the search box; a splash's may not.
+
+**cl_h9browse.c (new).** The ticket (`POST /api/mods/ticket`, with the link's token, which stays in the engine), the messages
+and the answers. A message that is not exactly one of the agreement is dropped. Uninstall is asked in the menu, with the name
+and size from the game's own record. A page that failed is not opened again by itself.
+
+**Tried** offline: the bridge in a test DLL with stand-ins (50 checks, among them 20000 messages with random faults), the
+menu's states in the renderer that paints into a picture, and the 67 checks of `h9_mods.c` again. NOT tried: the window with
+a real page, a splash with the new h9webview.dll, and a start of the game. Not in the shipped files.
+
+### 2026-12-22 -- engine-h9-mods.patch and mainui-h9-mods.patch: mods are fetched, updated and taken down
+
+**What it does.** Install and Update, on havoc9.org's page or under Installed, fetch the mod. The game asks the site for the
+release, H9XASH-Updater checks who signed it and what is in it, and the menu asks the player: name, version, size, whose
+server the files come from, that this server sees his internet address, that HAVOC 9 does not host them, own risk. An older
+release says so in its first line. After the Yes the files come from the author's server, with a bar, Stop, and going on later
+from where it was. A new mod is on and at the top of the list, from the next start of the game.
+
+**cl_h9modget.c (new, Windows: the account link is Windows' own).** The engine asks the site and starts the updater hidden
+(`--mods check`, `install`, `removed`; tools/updater/h9mods.py with DeltaPatcher's client); they talk through files in
+`ts_mods/.job/`. No signature is judged in the engine. In the menu, ten seconds after the start and then once an hour, it reads the
+list of mods taken down and the newest releases, only when a mod from havoc9.org is installed. A mod on a list with a good
+signature is removed through `H9Mods_Remove`, with one line that says which and why; one that is in use goes at the next start.
+Updates set to automatic are fetched without a question, never an older release, and stop when a game begins.
+
+**The approval key is not built in yet** (tools/updater/h9mods.py, APPROVAL_KEY), so the updater refuses every mod for now. A
+game whose updater is older than this says that the game has to be updated first.
+
+**Also.** Uninstall, Uninstall all and clear_mods take away what an unfinished download has left.
+
+**Tried** offline: engine code in a test DLL with the updater's own code and a stand-in for the site and for the author's
+server (44 checks from the page's message to the files on the disk, taken down and gone at the next start), the 51 and 67 checks
+of before, and the menu's states in the renderer that paints into a picture. NOT tried: the game, the updater as an exe, the
+real site. Not in the shipped files.
+
+### 2026-12-23 -- mainui-h9-mods.patch: the texts of Browse Content break into even lines
+
+**What it does.** `UI_H9TextBox` breaks a text itself (`H9_Lines`): as few lines as fit the box, then the narrowest width that needs no
+more of them, so no word is left alone on the last line. A line break in the text is kept. Lines stand up to 1.2 of their height
+apart where the box has room, and it returns where it ended, so the texts of the Browse tab follow each other instead of
+standing at fixed places. Those texts are shorter.
+
+**Tried** in the renderer that paints into a picture (1920x1080, 1024x768, 640x480: Browse, Installed, the empty list, the note, the
+questions before an install) and in the game at 1280x720 in a test folder. In the shipped menu.dll.
+
+### 2026-12-23 -- engine-h9-modcfg.patch: map configs in mods (new)
+
+**What it does.** `mapconfigs/<map>.cfg` is on the list of what a mod may hold. The engine runs it by itself when that map starts in a
+game this PC hosts (`engine-h9-autoconfig.patch` looks through the normal file search, so it finds the one in a mod). What stands in it is
+not looked at: any console command may. A mod with a map config of the game's own name is refused, as with maps. The same rule is in
+tools/updater/h9mods.py and h9web/modules/mods/rules.js.
+
+**Tried:** the updater's and the site's tests. NOT tried in a game. In the shipped xash.dll.
+
+### 2026-12-23 -- mainui-h9-smokeall.patch: the smoke on every screen of the menu (new)
+
+**What it does.** The smoke was part of the main menu's helmet and went away on every other screen. `UI_UpdateMenu` now draws it right after
+the background, so every screen has it behind its own things. `ui_menu_smoke` and `ui_menu_smoke_strength` work as before; not in a game
+that is running, as before.
+
+**NOT tried** in a game. In the shipped menu.dll.
+
+### 2026-12-23 -- engine-h9-modfiles.patch and mainui-h9-modfiles.patch: the files of a mod (new)
+
+**What they do.** Under Installed each mod has a button Files. It shows every file of the mod with its size, and what the release in use has
+added (green), changed (orange, old -> new size) and removed (red) against the release before it, as long as that one is still on the disk.
+What is not the same comes first. A changed file of the same size is told by the hashes in DeltaPatcher's own notes in each release
+(`.deltapatcher/state.json`); without them by the size alone. A mod put in by hand has a plain list. A long list scrolls: wheel, bar, arrows,
+Page Up and Down, Home and End. Open folder beside the mod's name opens its folder in the file explorer; it only ever opens a folder. Which HAVOC 9 a mod is made for comes from havoc9.org with the release, through the updater
+(`game` in .job/state.txt and in ts_mods/<number>/<release>.txt), and is to show only. The files are read when the button is
+pressed, not at the start. The website's mod page and the approval list show the same (havoc9.org/mods/files.js).
+
+**Tried** in the renderer that paints into a picture, with the real h9_mods.c, at 1920x1080 and 1024x768, with 448 files too. NOT tried in a game. In the shipped
+xash.dll and menu.dll.
+
+### 2026-12-23 -- engine-h9-worldflat.patch: no map on The Specialists' own maps (fixed)
+
+What was wrong: on ts_dojo and other small maps floors, walls and roofs were missing with `h9_world_flat` 1, on both renderers, from one place and not
+from another. `R_BlendLightmaps` is not the world's alone: every brush entity with a lightmap (a door, a lamp, a sliding panel) goes through it as well,
+and each took the world's plain faces of the view into its own pass once more. There `wb.active` is off, so nobody began or ended the list. Once it was
+full, `WB_Flush` drew it in the middle of the entity and left the vertex arrays on; the next frame's texture pass then took its pointers for set. The list
+holds a whole map's corners: soon full on a small map with many such entities, hardly ever on h9_st_rustwater, the one map this was tried on before.
+
+What changed: `R_BlendLightmaps` takes the world's plain faces only in `R_DrawWorld`'s call (`worldflat`: `r_worldflat.active && wb.active`).
+
+Verified in the game, 1280x720, `h9_newrenderer` 1. ts_dojo, one view: 7,350 faces in a frame's lightmap passes before, for 350 in view. The same three
+spawn points with `h9_world_flat` 1 against 0: 37, 10 and 4 dB before (two of the three without the map), 31, 42 and 47 dB now; the first pair differs in
+the text on the screen and a thing that swings. ts_bikini at three places 37 to 43 dB, ts_awaken at one 44 dB; ts_casa and ts_neobaroque looked at. The
+old renderer looked at on ts_dojo. h9chain: every link applies plain. NOT measured: the time it saves. The browser build never had the fault: `WB_Ready` is off there
+(`XASH_EMSCRIPTEN`), and with it all of this patch.
+
+### 2026-12-23 -- engine-h9-webidproof.patch (new)
+
+- `engine/client/cl_idproof.c`: the browser build answers the server's question for the player id too, as the Windows game does.
+- After `engine-h9-modfiles.patch` in `xash.bat`. The Windows build's code is unchanged by it; the browser build was rebuilt with it.

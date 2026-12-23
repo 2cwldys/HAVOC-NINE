@@ -301,8 +301,8 @@ extern bool g_bScoreLives;
 // ts_matchmode for a mode that asked for it: Assault). A side's row then shows its pool in the lives column,
 // what is left out of what the round started with, and the players' own rows show nothing there.
 extern bool g_bScorePool;
-extern int g_iScorePoolLeft[3];   // by side, 1 and 2
-extern int g_iScorePoolStart[3];
+extern int g_iScorePoolLeft[5];   // by side, 1 to 4
+extern int g_iScorePoolStart[5];
 
 // ---- H9 KILLS: set once this map's server has sent an H9Kills message, which says its frags are
 // points (H9's ts_matchmode, tsm_score 1): the frags column is then headed SCORE, and a K column
@@ -406,6 +406,12 @@ private:
 	void PlaceClips();
 	void PlaceScrollBars();
 	// ---- end H9 SCROLL
+	bool m_bV2 = false; // the panel is laid out for it
+	int m_iHome[4];     // its own place
+	void LayoutV2(bool on);
+	void PressedV2();
+	int SlotUnderMouse(bool* picture);
+	void ToggleMute(int player);
 	int m_iSpecPlayers[MAX_PLAYERS_HUD];
 	int m_iNumSpec;
 
@@ -451,6 +457,11 @@ public:
 	void ScrollThink();					  // every frame while the board is up: the eased motion
 	void ResetScroll();
 	// ---- end H9 SCROLL
+
+	// ---- H9 UI v2: on a Strategy map the board is drawn from the HUD in the command look (h9_board_v2.h), this panel empty and full screen
+	// under it, for the mouse, the wheel and the voice's mute
+	bool V2();
+	void DrawV2();
 
 	// InputSignal overrides.
 public:

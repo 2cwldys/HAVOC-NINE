@@ -27,6 +27,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "h9_rally_srv.h"
+#include "h9_vehicle.h" // H9 Strategy: H9Veh_Rides, who sits in a vehicle
 #include "h9_ctxanim.h"
 #include "h9_ctxanim_kinds.h"
 
@@ -77,7 +78,7 @@ static bool Blocked(edict_t* ent, const AnimSlot& s)
 {
 	const entvars_t& v = ent->v;
 	return v.deadflag != DEAD_NO || v.health <= 0.0f || v.iuser1 != 0 || (v.flags & FL_SPECTATOR) != 0 || v.fuser4 != 0.0f || s.held ||
-		(v.iuser4 & STUNT) != 0 || H9RallyIsCar(ent);
+		(v.iuser4 & STUNT) != 0 || H9RallyIsCar(ent) || H9Veh_Rides(CBaseEntity::Instance(const_cast<edict_t*>(ent)));
 }
 
 void H9CtxAnim_Frame()

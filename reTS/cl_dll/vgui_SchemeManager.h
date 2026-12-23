@@ -22,6 +22,9 @@ void Scheme_Init();
 int H9Scheme_FontGen();
 // H9: the factor the schemes' text is drawn at on this screen (cl_h9_fontscale, or the screen's own when it is 0)
 float H9Scheme_TextScale(int xRes, int yRes);
+// H9: how much bigger or smaller than the screen's own size the player has set the text (cl_h9_fontscale; 1 while it is 0): for the new look, whose letters
+// come from the command UI's fonts and grow with the screen by themselves
+float H9Scheme_TextStep(int xRes, int yRes);
 
 
 //-----------------------------------------------------------------------------

@@ -28,12 +28,16 @@
 #include "ts_weapon_info.h" // Set_ammo_count (the SrvSett id-2 shared call)
 #include "ts_hud.h"
 #include "demo_api.h"
+#include "h9_strategy_hud.h" // H9Strategy_Active: the credits box is the side's in Strategy
 #include "triangleapi.h"
 #include "player_info.h" // g_PlayerExtraInfo (team name)
 #include "vgui_TeamFortressViewport.h" // iTeamColors / iNumberOfTeamColors (team box color)
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 
 #include <stdio.h>
 #include "h9_vgui.h" // H9Look_HideTeamDots
+#include "h9_stplates.h"
+#include "h9_sthud.h" // H9 Strategy: the clusters in the command look
 #include "h9_racehud.h" // H9: H9RaceHud_Driving
 
 extern "C" int CL_IsThirdPerson();
@@ -221,7 +225,7 @@ void CHudTSStatus::DrawTeamDots()
 	const int local = lp ? lp->index : 0;
 	const int maxClients = gEngfuncs.GetMaxClients();
 	// H9: a roleplay map's server may ask for no dots (H9Look); the seen flags are used up all the same
-	const bool hide = H9Look_HideTeamDots();
+	const bool hide = H9Look_HideTeamDots() || H9StPlates_On();
 	for (int i = 0; i <= maxClients && i < MAX_PLAYERS + 2; i++)
 	{
 		if (!s_bSeen[i])
@@ -283,6 +287,12 @@ bool CHudTSStatus::Draw(float flTime)
 	TS_AimNames();
 	if (TSHud_RealHud())
 		return true;
+
+	if (H9StHud_On())
+	{
+		H9StHud_Vitals(m_iHealth, m_iArmor, m_iState, m_iSpace, m_iCash);
+		return true;
+	}
 
 	// client.dll 0x1004a3e0, fixed pixels (only y follows the screen height). The boxes use the full HUD
 	// colour at alpha 0x0f, their contents half of it, (195, 45, 45) when low.
@@ -347,14 +357,18 @@ bool CHudTSStatus::Draw(float flTime)
 		int tn = g_PlayerExtraInfo[idx].teamnumber;
 		if (tn < 0 || tn >= iNumberOfTeamColors)
 			tn = 0;
-		const int tr = iTeamColors[tn][0], tg = iTeamColors[tn][1], tb = iTeamColors[tn][2];
+		int tr = iTeamColors[tn][0], tg = iTeamColors[tn][1], tb = iTeamColors[tn][2];
+		H9Strategy_TeamColour(tn, tr, tg, tb); // Strategy: the server's, where it gave one
 		const int tbY = hbY - 0x14;
 		FillRGBA(8, tbY, BOXW, 0x13, tr, tg, tb, 0x23);
 		TSHud_DrawString(10, tbY, SW, g_PlayerExtraInfo[idx].teamname, tr, tg, tb);
 	}
 
 	// Free slots box at (136, SH-28): the count two digits wide, then "#HUD_Free_Slots"; red at 0.
+	// H9: 255 is "no limit" (mp.dll holds the count to a byte; a plugin that lifts the limit sets 999), and then there is no box: there is
+	// no count to show. The credits box takes its row.
 	int boxY = SH - 0x1c;
+	if (m_iSpace < 255)
 	{
 		FillRGBA(0x88, boxY, BOXW, 0x13, hr, hg, hb, 0x0f);
 		const bool lo = m_iSpace == 0;
@@ -362,9 +376,11 @@ bool CHudTSStatus::Draw(float flTime)
 		const int xEnd = TSHud_DrawNumber(0x90, boxY + 2, TSHN_DRAWZERO | TSHN_2DIGITS, m_iSpace, nr, ng, nb);
 		TSHud_DrawString(xEnd + 8, boxY, SW, CHudTextMessage::BufferedLocaliseTextString("#HUD_FreeSlots"), nr, ng, nb);
 	}
-
+	else
+		boxY += 0x14; // the credits box goes down into the free row
 	// Credits box above it when the GameMode byte is above 1 or the server runs the cash economy
 	// (SrvSett id 1): the cash five digits wide, then "#HUD_Credits"; red below 1000.
+	// H9: in Strategy nobody has cash of his own; ts_strategy sends the side's credit pool in TSCash, so the box says whose they are.
 	if (gHUD.m_iTeamplay > 1 || g_iTSUseCash != 0)
 	{
 		boxY -= 0x14;
@@ -372,7 +388,7 @@ bool CHudTSStatus::Draw(float flTime)
 		const bool lo = m_iCash < 1000;
 		const int nr = lo ? wR : halfR, ng = lo ? wG : halfG, nb = lo ? wB : halfB;
 		const int xEnd = TSHud_DrawNumber(0x88, boxY + 2, TSHN_DRAWZERO | TSHN_5DIGITS, m_iCash, nr, ng, nb);
-		TSHud_DrawString(xEnd + 8, boxY, SW, CHudTextMessage::BufferedLocaliseTextString("#HUD_Credits"), nr, ng, nb);
+		TSHud_DrawString(xEnd + 8, boxY, SW, H9Strategy_Active() ? "team credits" : CHudTextMessage::BufferedLocaliseTextString("#HUD_Credits"), nr, ng, nb);
 	}
 
 	return true;

@@ -49,7 +49,6 @@
 
 .media-title {
   font-family: var(--font-display);
-  letter-spacing: 0.04em;
   color: #fff;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -97,12 +96,10 @@
   top: 50%;
   transform: translate(-50%, -50%);
   padding: 0.5rem 1.1rem;
-  background: rgba(10, 6, 8, 0.85);
+  background: rgba(13, 7, 16, 0.85);
   border: 1px solid var(--orange);
-  font-family: var(--font-mono);
-  letter-spacing: 0.2em;
-  color: var(--orange);
-}
+  font-family: var(--font-body);
+  color: var(--orange);font-weight:600;}
 
 .media-play:hover .media-play-mark,
 .media-play:focus-visible .media-play-mark {
@@ -119,10 +116,8 @@
 
 .media-back {
   margin-bottom: 1rem;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.15em;
-}
+  font-family: var(--font-body);
+  font-size: 0.95rem;font-weight:600;}
 
 .media-back a,
 .media-months a {
@@ -141,7 +136,7 @@
 
 .media-comment {
   padding: 0.8rem 0;
-  border-bottom: 1px solid rgba(255, 77, 0, 0.12);
+  border-bottom: 1px solid var(--border);
 }
 
 .media-archive {
@@ -154,7 +149,6 @@
   flex-wrap: wrap;
   gap: 0.5rem 1.5rem;
   padding: 0;
-  font-family: var(--font-mono);
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--text-muted);font-weight:600;}

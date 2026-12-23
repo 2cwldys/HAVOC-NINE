@@ -1,0 +1,163 @@
+// HAVOC 9: the RUST HOUND: quick, four or five together (lurkers.cpp, Pack); it bites, claws and leaps at you from a distance.
+// Our own (model and script). The model's events: frame_attack (600) as a bite or a claw lands, frame_leap as it leaves the ground.
+#scope server
+{
+	setvar ANIM_IDLE idle
+	setvar ANIM_WALK walk
+	setvar ANIM_RUN run
+	setvard ANIM_ATTACK attack1
+	setvard ANIM_FLINCH flinch
+	setvard ANIM_DEATH die1
+
+	const ANIM_BITE attack1
+	const ANIM_CLAWS attack2
+	const ANIM_LEAP leap
+
+	setvard NPC_GIVE_EXP 45
+	setvar NPC_ALLY_RESPONSE_RANGE 1024 //one is hurt, all come
+
+	setvard ATTACK_RANGE 70
+	setvard MOVE_RANGE 44
+	setvard ATTACK_MOVERANGE 44
+	setvard ATTACK_HITRANGE 104
+	setvard FLINCH_DAMAGE_THRESHOLD 30
+	setvard FLINCH_CHANCE 20
+	setvard FLINCH_DELAY 5.0
+
+	const DMG_BITE $rand(6,10)
+	const DMG_CLAW $rand(4,7) //each of two
+	const DMG_LEAP $rand(10,15)
+	const FREQ_LEAP $randf(4.0,8.0)
+	const LEAP_NEAR 150
+	const LEAP_FAR 430
+
+	const SOUND_IDLE1 monsters/spider/spideridle.wav
+	const SOUND_BITE monsters/spider/spiderlatch.wav
+	const SOUND_CLAW zombie/claw_miss1.wav
+	const SOUND_CLAWHIT zombie/claw_strike1.wav
+	const SOUND_LEAP monsters/spider/spiderhiss.wav
+	const SOUND_PAIN1 monsters/zombie1/zo_pain1.wav
+	const SOUND_PAIN2 debris/flesh1.wav
+	const SOUND_DEATH monsters/spider/spiderdie.wav
+
+	const MONSTER_MODEL msscript/monsters/rust_hound.mdl
+	precache MONSTER_MODEL
+	precache SOUND_DEATH
+	setvard H9V_SKIN_BASE 0
+}
+
+#include monsters/base_monster_new
+
+{ npc_spawn
+	name a|Rust Hound
+	setmodel MONSTER_MODEL
+	width 36
+	height 48
+	race demon
+	blood green
+	hp 140 //fodder: about five rifle rounds
+	roam 1
+	hearingsensitivity 6
+	setvard HEAR_RANGE_MAX 2500
+	setvard NPC_SIGHT_RANGE 2000
+	setvard HEAR_RANGE_PLAYER 2000
+	setidleanim ANIM_IDLE
+	setmoveanim ANIM_WALK
+	setvard IN_LEAP 0
+	setvard NEXT_LEAP game.time
+	add NEXT_LEAP $randf(0.5,3.0) //a pack does not leap as one
+}
+
+{ npc_post_spawn
+	takedmg fire 1.25
+	takedmg poison 0.5
+}
+
+{ npc_selectattack
+	setvard ANIM_ATTACK ANIM_BITE
+	if ( $rand(1,3) == 1 ) setvard ANIM_ATTACK ANIM_CLAWS
+}
+
+{ frame_attack
+	if ( IN_LEAP )
+	{
+		playsound 0 10 SOUND_CLAW
+		setvard LEAP_HIT 1
+		dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_LEAP 90% slash
+	}
+	else
+	{
+		if ( ANIM_ATTACK equals ANIM_CLAWS )
+		{
+			playsound 0 10 SOUND_CLAW
+			dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_CLAW 80% slash
+		}
+		else
+		{
+			playsound 0 10 SOUND_BITE
+			dodamage NPCATK_TARGET ATTACK_HITRANGE DMG_BITE 85% pierce
+		}
+	}
+}
+
+{ game_dodamage
+	if PARAM1
+	playsound 1 8 SOUND_CLAWHIT
+	if LEAP_HIT
+	setvard LEAP_HIT 0
+	addvelocity PARAM2 $relvel(0,220,90)
+}
+
+{ npc_targetsighted
+	if $get(ent_me,isalive)
+	if game.time > NEXT_LEAP
+	if !IN_LEAP
+	local L_RANGE $get(NPCATK_TARGET,range)
+	if L_RANGE > LEAP_NEAR
+	if L_RANGE < LEAP_FAR
+	setvard NEXT_LEAP game.time
+	add NEXT_LEAP FREQ_LEAP
+	setvard AS_ATTACKING game.time
+	add AS_ATTACKING 1.2
+	setvard IN_LEAP 1
+	setvard NPC_NO_ATTACK 1
+	setmovedest NPCATK_TARGET 9999
+	playanim critical ANIM_LEAP
+	playsound 0 10 SOUND_LEAP
+	callevent 1.1 leap_over
+}
+
+{ frame_leap //in the air for about 0.4 seconds: so fast that it lands on him
+	if IN_LEAP
+	local L_SPEED $get(NPCATK_TARGET,range)
+	multiply L_SPEED 2.0
+	if ( L_SPEED > 800 ) local L_SPEED 800
+	if ( L_SPEED < 250 ) local L_SPEED 250
+	addvelocity ent_me $relvel(0,L_SPEED,190)
+}
+
+{ leap_over
+	setvard IN_LEAP 0
+	setvard LEAP_HIT 0
+	setvard NPC_NO_ATTACK 0
+}
+
+{ npcatk_hunt
+	if ( NPCATK_TARGET equals unset )
+	{
+		if game.time > NEXT_IDLE
+		setvard NEXT_IDLE game.time
+		add NEXT_IDLE $randf(10.0,20.0)
+		playsound 0 6 SOUND_IDLE1
+	}
+	else
+	{
+		//shot down as it runs it goes over its head, beside its prey onto its side
+		setvard ANIM_DEATH die1
+		if ( $get(NPCATK_TARGET,range) > 200 ) setvard ANIM_DEATH die2
+	}
+}
+
+{ game_struck
+	playrandomsound 0 8 SOUND_PAIN1 SOUND_PAIN2 SOUND_PAIN2
+}

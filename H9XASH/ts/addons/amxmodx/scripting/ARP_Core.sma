@@ -32,6 +32,7 @@
 #include <arrayx_array>
 #else
 #include <arrayx_travtrie>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 #endif
 
 // CAPTAIN! WE NEED MORE DILITHIUM CRYSTALS!
@@ -1429,7 +1430,7 @@ bool:H9_AdventureMap()
 // ARP_H9PiecePay stays for the mining's pay alone (the work "mine"; it pays no other work there), paid at the payday as on a roleplay map: no salary.
 new const g_H9AdventurePlugins[][] = {"ARP_Siege.amxx","ARP_H9Wanted.amxx","ARP_Commands.amxx","ARP_HUD.amxx","ARP_Items.amxx","ARP_TalkArea.amxx","ARP_Inventory.amxx","ARP_H9Ctx.amxx","ARP_ForceModel.amxx","ARP_Uniforms.amxx","ARP_H9Switch.amxx","ARP_H9Ships.amxx","ARP_H9Factions.amxx","ARP_H9Central.amxx","ARP_H9Anim.amxx","ARP_H9Chars.amxx","ARP_H9Trash.amxx","ARP_HungerMod.amxx","ARP_TS.amxx","ARP_JailMod.amxx","ARP_H9Menu.amxx","ARP_NPCs.amxx",
 	"ARP_H9Travel.amxx","ARP_H9Stories.amxx","ARP_H9Shielding.amxx","ARP_H9Cloak.amxx","ARP_H9SpawnGuard.amxx","ARP_H9Ranks.amxx","ARP_H9Fountains.amxx","ARP_H9NpcVoices.amxx","ARP_H9CombatLog.amxx","ARP_H9Vault.amxx","ARP_H9Beam.amxx","ARP_H9Gate.amxx","ARP_H9Tags.amxx","ARP_H9Mech.amxx",
-	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx",
+	"ARP_FactionMarks.amxx","ARP_H9Logout.amxx","ARP_H9Stuck.amxx","ARP_H9Sit.amxx","ARP_H9Turrets.amxx","ARP_H9Craft.amxx","ARP_H9Air.amxx","ARP_H9Transporter.amxx","ARP_H9Mining.amxx","ARP_H9Carry.amxx",
 	"ARP_H9PiecePay.amxx"}
 
 // H9: an adventure map with its own configs\arp\maps\<map>\guards.ini (adv_space_safeasteroid, the MSR's mining base) keeps ARP_H9Guards as well:
@@ -3180,7 +3181,7 @@ public client_PreThink(id)
 	{
 		get_user_aiming(id,Index,Body,400)
 		Index = H9_SalesmanShop(Index)
-		if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
+		if(Index <= MaxClients || !is_valid_ent(Index))
 			Index = 0
 		else
 		{
@@ -3445,7 +3446,7 @@ H9_TrashOpen(id)
 // H9: the aimed entity is no player and no NPC, who come before a trash can beside them
 bool:H9_NoNpc(Index)
 {
-	if(Index >= 1 && Index <= MAX_PLAYERS)
+	if(Index >= 1 && Index <= MaxClients)
 		return false
 	if(!Index || !is_valid_ent(Index))
 		return true
@@ -3816,7 +3817,7 @@ H9_PlaqueDoor(id,Property,Door)
 // NPC's iuser2 is that body's entity, -1 while he is dead and the shop closed, 0 for an NPC that stands as Apollo RP made it. The body aimed at is its NPC
 H9_SalesmanShop(Index)
 {
-	if(Index <= MAX_PLAYERS || !is_valid_ent(Index))
+	if(Index <= MaxClients || !is_valid_ent(Index))
 		return Index
 
 	static Mark[8]
@@ -4563,7 +4564,7 @@ H9_ItemLook(id)
 GetMsg(id,Index)
 {
 	// H9: a cloaked player (ARP_H9Cloak) is looked through
-	if(Index >= 1 && Index <= MAX_PLAYERS && h9_cloaked(Index))
+	if(Index >= 1 && Index <= MaxClients && h9_cloaked(Index))
 		Index = 0
 
 	// H9: nothing is aimed at (the world: a pack on the floor is too small for the crosshair) or the crosshair is on the pack itself: a dropped item the player
@@ -9096,7 +9097,7 @@ ArpHudWhy(id)
 		return HUDWHY_NOVGUI
 	
 	new Value[8]
-	get_user_info(id,"_h9arphud",Value,7)
+	h9_uinfo_get(id,"_h9arphud",Value,7)
 	if(!Value[0])
 		return HUDWHY_NOKEY
 	
@@ -9328,7 +9329,7 @@ public CmdHudState(id,cid)
 			continue
 		}
 	
-		get_user_info(Player,"_h9arphud",Key,7)
+		h9_uinfo_get(Player,"_h9arphud",Key,7)
 		if(!Key[0])
 			copy(Key,7,"missing")
 	
@@ -9850,7 +9851,7 @@ public H9_DoorUse(Door,Caller,Activator,UseType,Float:Value)
 // when it has shut: one press would move a gate twice, the second time some seconds later. Shut, a door's origin is 0. With the flag 32 it stays pressed, and each way is a press.
 H9_PanelBack(Ent)
 {
-	if(Ent <= MAX_PLAYERS || !is_valid_ent(Ent) || !get_pcvar_num(p_Panels))
+	if(Ent <= MaxClients || !is_valid_ent(Ent) || !get_pcvar_num(p_Panels))
 		return 0
 
 	new Classname[16],Float:Vec[3]
@@ -10081,7 +10082,7 @@ bool:H9_FacesZone(id,ent)
 H9_SalesmanMenu(id,Npc)
 {
 	new Body = entity_get_int(Npc,EV_INT_iuser2),Mark[8]
-	if(Body <= MAX_PLAYERS || !is_valid_ent(Body))
+	if(Body <= MaxClients || !is_valid_ent(Body))
 		return 0
 	entity_get_string(Body,EV_SZ_noise1,Mark,7)
 	if(!equal(Mark,"ms_arp"))
@@ -10106,7 +10107,7 @@ H9_SalesmanMenu(id,Npc)
 // H9: ARP_H9Ctx's Shop row on a salesman: the use key on his NPC as it was, his shop (the event NPC_Use, then the NPC's handler)
 public H9_SalesmanUse(id,Npc)
 {
-	if(!is_user_alive(id) || Npc <= MAX_PLAYERS || !is_valid_ent(Npc))
+	if(!is_user_alive(id) || Npc <= MaxClients || !is_valid_ent(Npc))
 		return 0
 
 	static Classname[33],Data[3]

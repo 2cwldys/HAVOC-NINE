@@ -86,7 +86,7 @@ public Kicking()
 // the player behind a blow: the one who struck it, or whose the thing is
 striker(by)
 {
-	if(by > MAX_PLAYERS && pev_valid(by))
+	if(by > MaxClients && pev_valid(by))
 		by = pev(by,pev_owner)
 
 	return by >= 1 && by <= MAX_PLAYERS && is_user_connected(by) ? by : 0

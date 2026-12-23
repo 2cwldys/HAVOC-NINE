@@ -2,6 +2,7 @@
 // routines for setting up to draw 3DStudio models
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "const.h"
 #include "com_model.h"
@@ -25,6 +26,8 @@
 #include "h9_flashlightpose.h" // H9: another player's right arm holding the ARP Flashlight, the torch in his fist
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_gestures.h" // H9: the MG42's arm gestures on players' models (cl_h9_gestures)
+#include "h9_parachute_view.h" // H9 Strategy: the canopy in a side's colour
+#include "h9_vehcrew.h" // H9 Strategy: the people in the vehicles' seats (cl_h9_veh_crew)
 #include "h9_gore.h" // H9: what a body lacks, and the limbs (cl_h9_gore)
 #include "h9_ragdoll.h" // H9: dead bodies that fall (cl_h9_ragdoll)
 #include "h9_npcgait.h" // H9: a creature in a TS player model walks with its legs and holds its weapon with its upper body (cl_h9_npc_gait)
@@ -46,9 +49,13 @@ const float* TS_PlayerGunAtt(int idx, int n)
 }
 #include "GameStudioModelRenderer.h"
 #include "h9_rallyfx.h" // H9RallyFx_NoteExhaust
+#include "h9_vehicle_view.h" // H9Veh_Controller: the local crew's turret and steered wheels
+#include "h9_controller_calc.h" // h9ctl::Setting: the server's SetController, shared
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
+#include "h9_teampaint_view.h" // H9 Strategy: vehicles and buildings in their team's own colour (cl_h9_st_teamcolors)
+#include "h9_medpack_fx.h" // H9 Strategy: the medpack's live back screen in the view model (H9Medpack_ViewBody)
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
 
@@ -145,7 +152,7 @@ static int MsgFunc_H9Corpse(const char* pszName, int iSize, void* pbuf)
 // from CHud::Init: the userinfo key that tells the server this game reads H9Corpse, and the message
 void H9Corpse_Init()
 {
-	CVAR_CREATE("_h9corpse", "1", FCVAR_USERINFO);
+	CVAR_CREATE("_h9corpse", "1", 0);
 	gEngfuncs.pfnHookUserMsg("H9Corpse", MsgFunc_H9Corpse);
 }
 static H9BodyLook* s_bodyLook; // the body that is being drawn
@@ -209,8 +216,21 @@ static H9BodyLook* H9BodyLook_Find(const cl_entity_t* ent, int player, float now
 // a new map: the models of the last one are gone
 void H9BodyLook_Clear()
 {
+	if (H9VidInit_Resize())
+		return;
 	memset(s_bodyLooks, 0, sizeof(s_bodyLooks));
 	s_bodyLook = NULL;
+}
+
+// H9 Strategy: the sentry kit, the satchel and the light rocket launcher in a player's hands (v_ and p_ models) wear his side's colours: a skin a side, 0 for neither.
+// -1 for any other model.
+int H9Board_SideOf(int slot); // vgui_ScorePanel.cpp
+static int H9KitSkin(const model_t* model, const studiohdr_t* header, int slot)
+{
+	if (model == NULL || header == NULL || (strstr(model->name, "_sentrykit.mdl") == NULL && strstr(model->name, "_satchel.mdl") == NULL && strstr(model->name, "_lightrocket.mdl") == NULL))
+		return -1;
+	const int side = H9Board_SideOf(slot);
+	return side < header->numskinfamilies ? side : 0;
 }
 
 // H9: an armed walker (h9_npcgait.cpp) being drawn: the sequence its upper body is in, and its spine bone; -1 none
@@ -341,6 +361,19 @@ void CStudioModelRenderer::StudioCalcBoneAdj(float dadt, float* adj, const byte*
 				if (value > 1.0)
 					value = 1.0;
 				value = (1.0 - value) * pbonecontroller[j].start + value * pbonecontroller[j].end;
+			}
+			// H9 Strategy: the local crew's own vehicle: its turret as the seat that lays it sees it and its driver's steered wheels, given
+			// in degrees and put through the server's own setting (CBaseAnimating::SetBoneController) unrounded, so they are finer than
+			// the entity's byte and do not wait for it (h9_vehicle_view.cpp)
+			float h9Degrees;
+			if (H9Veh_Controller(m_pCurrentEntity, i, &h9Degrees))
+			{
+				const float start = pbonecontroller[j].start, end = pbonecontroller[j].end;
+				const float setting = h9ctl::Setting(h9Degrees, start, end, pbonecontroller[j].type);
+				if ((pbonecontroller[j].type & STUDIO_RLOOP) != 0)
+					value = setting * (360.0 / 256.0) + start;
+				else
+					value = (1.0 - setting / 255.0) * start + (setting / 255.0) * end;
 			}
 			// Con_DPrintf( "%d %d %f : %f\n", m_pCurrentEntity->curstate.controller[j], m_pCurrentEntity->latched.prevcontroller[j], value, dadt );
 		}
@@ -1229,6 +1262,22 @@ void CStudioModelRenderer::StudioSetupBones()
 			[](float* angles, float* quat) { AngleQuaternion(angles, quat); });
 	}
 
+	// H9 Strategy: the gunship's gun under its nose, two bones turned by their names (h9_vehicle_view.cpp)
+	float h9Yaw, h9Pitch;
+	if (m_pPlayerInfo == NULL && H9Veh_ChinGun(m_pCurrentEntity, m_pRenderModel->name, StudioEstimateInterpolant(), &h9Yaw, &h9Pitch))
+	{
+		for (i = 0; i < m_pStudioHeader->numbones; i++)
+		{
+			const bool yaw = 0 == strcmp(pbones[i].name, "chin_yaw");
+			if (!yaw && 0 != strcmp(pbones[i].name, "chin_pitch"))
+				continue;
+			float turn[3];
+			QuaternionAngles(q[i], turn); // roll, pitch, yaw
+			turn[yaw ? 2 : 1] += (yaw ? h9Yaw : -h9Pitch) * (float)(M_PI / 180.0);
+			AngleQuaternion(turn, q[i]);
+		}
+	}
+
 	// H9 rally: the local car's suspension (HL Rally, StudioModelRenderer.cpp:896-915): four bones found by their names get the trace's offset along z
 	if (m_carShockOn)
 	{
@@ -1408,6 +1457,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		return StudioDrawMSFigure(flags);
 	if (H9Gore_IsLimb(IEngineStudio.GetCurrentEntity()))
 		return StudioDrawLimb(flags);
+	if (H9VehCrew_IsCrew(IEngineStudio.GetCurrentEntity()))
+		return StudioDrawCrew(flags);
 	if (MSCharSel_IsUp() && IEngineStudio.GetCurrentEntity() == gEngfuncs.GetViewModel())
 		return false; // no hands over the character screen
 	if (IEngineStudio.GetCurrentEntity()->curstate.movetype == MOVETYPE_FOLLOW &&
@@ -1561,6 +1612,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	// what gathers on it and falls off it is where the body lies
 	if (h9Creature)
 		H9Ragdoll_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, 0, false, m_nFrameCount);
+	if (h9Creature)
+		H9VehCrew_NoteBones(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, m_nFrameCount); // H9 Strategy: a vehicle: its crew sits on these
 	H9Weather_Body(m_pCurrentEntity, m_pStudioHeader, *m_pbonetransform, false); // H9: a human out in the cold breathes (h9_weather.cpp)
 	StudioSaveBones();
 
@@ -1579,9 +1632,11 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	if ((flags & STUDIO_RENDER) != 0)
 	{
 		lighting.plightvec = dir;
+		H9TeamPaint_Begin(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader); // H9 Strategy: its team's paint; before H9Para_Tint, which tints what has none
 		IEngineStudio.StudioDynamicLight(m_pCurrentEntity, &lighting);
 
 		IEngineStudio.StudioEntityLight(&lighting);
+		H9Para_Tint(m_pCurrentEntity, &lighting);
 
 		// model and frame independant
 		IEngineStudio.StudioSetupLighting(&lighting);
@@ -1607,7 +1662,17 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
 		// H9: the rarity sheen of the weapon in the view model (h9_sheen.cpp; the renderer leaves the arms out)
 		const bool h9Sheen = m_pCurrentEntity == gEngfuncs.GetViewModel() && H9Sheen_Begin(m_pCurrentEntity, H9Sheen_ViewPlayer(), m_clTime);
+		// H9 Strategy: the medpack's back screen shows its charges and cooldown (a bodypart's submodel; h9_medpack_fx.cpp)
+		if (m_pCurrentEntity == gEngfuncs.GetViewModel())
+			H9Medpack_ViewBody(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader);
+		// H9 Strategy: the sentry kit in his side's colours
+		const int h9Kit = m_pCurrentEntity == gEngfuncs.GetViewModel() ? H9KitSkin(m_pRenderModel, m_pStudioHeader, H9Sheen_ViewPlayer()) : -1;
+		const int h9Skin = m_pCurrentEntity->curstate.skin;
+		if (h9Kit >= 0)
+			m_pCurrentEntity->curstate.skin = h9Kit;
 		StudioRenderModel();
+		m_pCurrentEntity->curstate.skin = h9Skin;
+		H9TeamPaint_End(m_pStudioHeader);
 		if (h9Sheen)
 			H9Sheen_End(m_pCurrentEntity);
 		if (h9Hands)
@@ -2000,6 +2065,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// the pitch the server sent (a third of the view's, made negative: TS_PlayerEye), not what the blend above left of it
 	model_t* h9Held = (!m_bH9Body && 0 != pplayer->weaponmodel) ? IEngineStudio.GetModelByIndex(pplayer->weaponmodel) : NULL;
 	const bool h9Torch = h9Held != NULL && H9FlashPose_IsTorch(h9Held->name);
+	// H9: Strategy's tools (weapons 47, 48): their p_ models carry the tip (the torch's nozzle, the kit's lens) as attachments 0 and 1,
+	// where the stroke's flame and the kit's light are drawn from (ev_ts.cpp EV_H9StWork reads the gun anchor)
+	const bool h9StTool = h9Held != NULL && (strstr(h9Held->name, "h9/p_sapperstorch.mdl") != NULL || strstr(h9Held->name, "h9/p_buildkit.mdl") != NULL ||
+		strstr(h9Held->name, "h9/p_medpack.mdl") != NULL); // and the medpack's nozzle, where its heal beam leaves (h9_medpack_fx.cpp)
 	const float h9LookUp = m_pCurrentEntity->curstate.angles[PITCH] * 3.0f;
 	if (h9Torch && s_bodyLook == NULL)
 		H9FlashPose_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW], h9LookUp);
@@ -2119,6 +2188,10 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 
 			IEngineStudio.StudioSetupLighting(&lighting);
 
+			// H9 Strategy: the sentry kit in his side's colours (saveent puts his own skin back)
+			const int h9Kit = H9KitSkin(pweaponmodel, m_pStudioHeader, m_nPlayerIndex + 1);
+			if (h9Kit >= 0)
+				m_pCurrentEntity->curstate.skin = h9Kit;
 			// H9: the rarity sheen of the weapon he holds (h9_sheen.cpp); saveent puts the entity back below as well
 			const bool h9Sheen = H9Sheen_Begin(m_pCurrentEntity, m_nPlayerIndex + 1, m_clTime);
 			StudioRenderModel();
@@ -2126,8 +2199,9 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 				H9Sheen_End(m_pCurrentEntity);
 
 			StudioCalcAttachments();
-			// H9: the held flashlight's light comes from its lens (attachment 0, and 1 ahead of it): the gun anchors the spot reads
-			if (h9Torch && saveent.index > 0 && saveent.index <= 64)
+			// H9: the held flashlight's light comes from its lens (attachment 0, and 1 ahead of it): the gun anchors the spot reads;
+			// so do Strategy's tools' flame and light, from their tips
+			if ((h9Torch || h9StTool) && saveent.index > 0 && saveent.index <= 64)
 				for (int a = 0; a < 2; a++)
 					g_tsPlayerGunAtt[saveent.index][a] = m_pCurrentEntity->attachment[a];
 
@@ -2321,15 +2395,14 @@ void CStudioModelRenderer::StudioCalcAttachments()
 	int i;
 	mstudioattachment_t* pattachment;
 
-	if (m_pStudioHeader->numattachments > 4)
-	{
-		gEngfuncs.Con_DPrintf("Too many attachments on %s\n", m_pCurrentEntity->model->name);
-		exit(-1);
-	}
+	// H9: a model may have more attachments than the entity's four slots (cl_entity_t attachment[4]): Strategy's vehicles have 8 to 15,
+	// the rest are the server's (seats, eyes, fx points). The SDK's exit(-1) here closed the game the first time one was drawn, and
+	// easy_http_amxx.dll's teardown at that exit was what the crash report named. Only the first four are the client's: they are kept.
+	const int count = m_pStudioHeader->numattachments < 4 ? m_pStudioHeader->numattachments : 4;
 
 	// calculate attachment points
 	pattachment = (mstudioattachment_t*)((byte*)m_pStudioHeader + m_pStudioHeader->attachmentindex);
-	for (i = 0; i < m_pStudioHeader->numattachments; i++)
+	for (i = 0; i < count; i++)
 	{
 		VectorTransform(pattachment[i].org, (*m_plighttransform)[pattachment[i].bone], m_pCurrentEntity->attachment[i]);
 	}

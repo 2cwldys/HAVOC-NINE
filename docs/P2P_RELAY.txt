@@ -71,8 +71,10 @@
    h9_p2p_ttl, h9_p2p_uses   how long an invite lives (600 s) and how many uses it has (1)
    h9_p2p_require_account    guests must sign in to havoc9.org (stock 0)
    h9_p2p_name               the name on the public list (empty = the hostname)
-   Commands: h9_p2p_invite, h9_p2p_list, h9_p2p_kick, h9_p2p_revoke, h9_p2p_close,
-   h9_p2p_status (server console, rcon, a listen game's console, ADMIN_RCON). COMMANDS.txt
+   h9_p2p_web 0|1            take browser players by invite or group (stock 1; havoc9.org has it
+                             closed for everybody until an admin opens it: P2P_HOSTING.txt)
+   Commands: h9_p2p_invite, h9_p2p_list, h9_p2p_kick, h9_p2p_unban, h9_p2p_revoke,
+   h9_p2p_close, h9_p2p_status (server console, rcon, a listen game's console, ADMIN_RCON). COMMANDS.txt
    has each one in full, under P2P JOIN.
 
  6. WHAT IS SAFE

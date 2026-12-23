@@ -115,6 +115,9 @@ def subject(name: str, pos, uv, faces, size: int, height: float):
     return sub
 
 
+RING_REACH = 4.0        # voxels: how far apart two points of the ring over an armpit may be and still become one
+
+
 def build(carved, views, name: str = "model", height: float = 72.0, triangles: int = 2000, size: int = 512,
           even_light: bool = True, fill: str = "mirror", log=print, evened=None, unwarp=None) -> Made:
     """The carved surface (carved.verts, in voxels) made a game mesh and painted. Each view's place comes from the carving
@@ -138,10 +141,11 @@ def build(carved, views, name: str = "model", height: float = 72.0, triangles: i
         weight[on & ((V - o) @ h["axis"] > 0.12 * h["length"])] = 0.02
         target -= len(h["faces"]) + 20
     limb = C.seam_limbs(carved) if carved.seams else None
-    got = CT.cut(P, carved.faces, target, weight, group=limb, hold=C.RING)
+    got = CT.cut(P, carved.faces, target, weight, group=limb, hold=C.RING, reach=RING_REACH * scale)
     p, f, limb = got if limb is not None else got + (None,)
     p = np.asarray(p, dtype=np.float64)
     f = np.asarray(f, dtype=np.int64)
+    p, f, limb = no_crumbs(p, f, limb)
     if hands:
         from mg import hand as HD
         p, f, limb = HD.graft(p, f, hands, to_work, limb, log)
@@ -158,6 +162,33 @@ def build(carved, views, name: str = "model", height: float = 72.0, triangles: i
         # the carving was reshaped (mg/body.py): paint from where each point was before, in the pictures' frame
         m.pos_paint = (unwarp(m.to_voxels(pos)) - m.off) * scale - np.array([0.0, 0.0, zshift])
     return repaint(m, views, log=log, evened=evened)
+
+
+def no_crumbs(p, f, limb=None, share: float = 0.02):
+    """What the cut down to the budget leaves of a small hollow or a thin web: a flat piece of its own, two sheets back to back with nothing
+    between, floating in or beside the body. Pieces with under `share` of the triangles and next to no volume go."""
+    lab = np.arange(len(p))
+    while True:
+        m = lab.copy()
+        least = lab[f].min(axis=1)
+        for k in range(3):
+            np.minimum.at(m, f[:, k], least)
+        m = m[m]
+        if (m == lab).all():
+            break
+        lab = m
+    piece = lab[f[:, 0]]
+    a, b, c = (p[f[:, k]] - p.mean(axis=0) for k in range(3))
+    vol = np.bincount(piece, np.einsum("ij,ij->i", a, np.cross(b, c)) / 6.0, minlength=len(p))
+    many = np.bincount(piece, minlength=len(p))
+    go = (many < share * len(f)) & (np.abs(vol) < 1e-4 * np.abs(vol).max())
+    if not (go & (many > 0)).any():
+        return p, f, limb
+    f = f[~go[piece]]
+    used = np.unique(f)
+    at = np.zeros(len(p), dtype=np.int64)
+    at[used] = np.arange(len(used))
+    return p[used], at[f], None if limb is None else np.asarray(limb)[used]
 
 
 def shifted(fit, dz: float):
@@ -378,18 +409,22 @@ def _own_pixels(fr, tri_parts, lab, X, Y, tops=None):
     arm or hand, everything else's only where it has neither, and nothing's where the outline is not sure (parts.UNSURE, below 0).
     (A hand drawn a little thinner than the picture's would otherwise leave its rim painted on the thigh behind it, and the
     trousers on the hand.) tops: how high each arm was taken off the body; above that arm and body are one surface, and a strap
-    that runs over both is painted as it is seen."""
+    that runs over both is painted as it is seen. A triangle with corners on both is that surface as well, wherever it is: either's
+    pixels will do (else a torn line of the vest's colour runs round a sleeve where the shoulder begins)."""
     mine = limb_of(fr, tri_parts)
+    t = _limb_table()[np.asarray(tri_parts, dtype=np.int64)]
+    low, high = t.min(axis=1)[fr.tid], t.max(axis=1)[fr.tid]
+    also = np.where(high == mine, low, high)                         # the other of the two parts its corners are of (or the same one)
     L = np.where(lab < 0, -1, _limb_table()[np.maximum(lab, 0).astype(np.int64)])
     h, w = lab.shape
     c = np.clip(np.floor(X).astype(np.int64), 0, w - 1)
     r = np.clip(np.floor(Y).astype(np.int64), 0, h - 1)
     here = L[r, c]
-    ok = here == mine
+    ok = (here == mine) | (here == also)
     # a pixel beside another part's is a blend of the two: only pixels whose neighbours are their own part's (or backdrop) count
     for dr, dc in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         rr, cc = np.clip(r + dr, 0, h - 1), np.clip(c + dc, 0, w - 1)
-        ok &= (L[rr, cc] == mine) | (lab[rr, cc] == 0)
+        ok &= (L[rr, cc] == mine) | (L[rr, cc] == also) | (lab[rr, cc] == 0)
     if tops is not None:
         t = np.array([-np.inf, tops[0], tops[1]])
         limit = np.maximum(t[mine], np.where(here > 0, t[np.maximum(here, 0)], np.where(here < 0, t.max(), -np.inf)))
@@ -427,7 +462,7 @@ def round_body(fr, col, W, rest, tri_parts, height, plain=False):
     from mg import parts as PT
     group = np.zeros(len(PT.PARTS), dtype=np.int64)
     for p, i in PT.INDEX.items():
-        group[i] = 1 if p == "head" else 0 if p in ("none", "torso", "skirt") else (2 if p.endswith("L") else 3) + (2 if p.startswith(("arm", "hand")) else 0)
+        group[i] = 6 if p == "worn" else 1 if p == "head" else 0 if p in ("none", "torso", "skirt") else (2 if p.endswith("L") else 3) + (2 if p.startswith(("arm", "hand")) else 0)
     g = group[np.asarray(tri_parts, dtype=np.int64)]
     tg = np.where(g[:, 1] == g[:, 2], g[:, 1], g[:, 0])              # two of the three corners', else the first's
     of = tg[fr.tid]

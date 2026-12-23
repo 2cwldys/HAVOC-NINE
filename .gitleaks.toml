@@ -30,6 +30,7 @@ description = "Public certificate bundles, upstream test data and documented pla
 paths = [
   '''xash3d-fwgs/3rdparty/''',
   '''cacert\.pem$''',
+  '''cacert_mozilla\.pem$''',
 ]
 regexes = [
   # docs/ARP_ADMINS.txt: the example xash id of an SQL statement, a run of the digits 0 to 9 and the letters a to f

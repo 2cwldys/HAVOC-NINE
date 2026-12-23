@@ -29,6 +29,8 @@
 #include "cbase.h"
 #include "player.h"
 #include "h9_shielding.h" // H9: combat shielding
+#include "h9_vehicle.h" // H9: H9Vehicle_AimedAt
+#include "h9_towerman.h" // H9: H9TowerMan_UseKey
 #include "h9_smartlink.h" // H9: the smart guns' locks
 #include "race.h"
 #include "h9_rally_srv.h"
@@ -53,6 +55,9 @@
 #include "ts_gun.h" // CTSGun::Reset (StartObserver arsenal wipe), GetPlayerTSGun
 #include "ts_shared.h" // InterpolateSlowMotion (the fuser1 slow-motion ease)
 #include "ts_player.h" // glast_headshot (TS TraceAttack hitgroup multiplier)
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // H9UInfo_Announce: this server reads the packed userinfo key _h9f
+#include "h9_parachute.h" // H9 Strategy: H9Para_PreThink
 
 // #define DUCKFIX
 
@@ -365,9 +370,9 @@ void CBasePlayer::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vec
 		if (bitsDamageType & 0x8000002)
 		{
 			flDamage *= (bitsDamageType & 0x2000000) ? 1.5f : 2.0f;
-			glast_headshot = true;
 			bHead = true;
 		}
+		TSNoteHeadHit(entindex(), bHead);
 		break;
 	case HITGROUP_LEFTLEG:  // 6
 	case HITGROUP_RIGHTLEG: // 7
@@ -1770,6 +1775,10 @@ void CBasePlayer::PlayerUse()
 		}
 	}
 	pObject = pClosest;
+	if (!pObject && (m_afButtonPressed & IN_USE) != 0)
+		pObject = H9Vehicle_AimedAt(this); // H9 Strategy: a vehicle in sight as far as its E menu reaches
+	if (!pObject && H9TowerMan_UseKey(this, (m_afButtonPressed & IN_USE) != 0, (m_afButtonReleased & IN_USE) != 0)) // ... an MG Tower's gun: a tap
+		return;
 
 	// Found an object
 	if (pObject)
@@ -2029,6 +2038,8 @@ void CBasePlayer::PreThink()
 	g_pGameRules->PlayerThink(this);
 
 	H9MechJump(this);
+	H9Veh_Spectate(this); // H9 Strategy: he watches somebody in a vehicle (h9_vehicle.cpp)
+	H9Para_PreThink(this); // H9 Strategy: the parachute (h9_parachute.cpp)
 
 	if (g_fGameOver)
 		return; // intermission or finale
@@ -4435,6 +4446,8 @@ void CBasePlayer::UpdateClientData()
 
 		if (!m_fGameHUDInitialized)
 		{
+			H9UInfo_Announce(edict()); // H9: the game may pack its one-flag userinfo keys into _h9f (h9_uinfo.h)
+
 			MESSAGE_BEGIN(MSG_ONE, gmsgInitHUD, NULL, pev);
 			MESSAGE_END();
 
@@ -4588,7 +4601,11 @@ void CBasePlayer::UpdateClientData()
 
 		// TSSpace — the free carry slots. The original sends the MAINTAINED int at 0x548 directly
 		// (no clamp at the write); our slots derive from the arsenal, so the recompute IS the member.
-		const int freeSlots = TSPlayerFreeSlots(this);
+		// H9: the count goes out held to a byte's 0..255. A plugin that lifts the limit sets 999 free slots (ts_setuserslots: the kits of
+		// Strategy and the match's loadouts), and WRITE_BYTE kept only its low byte: "231 free slots", or after enough pickups a red 0.
+		// 255 is "no limit" to the client (ts_status.cpp), which then shows no free slots box.
+		int freeSlots = TSPlayerFreeSlots(this);
+		freeSlots = freeSlots < 0 ? 0 : (freeSlots > 255 ? 255 : freeSlots);
 		if (freeSlots != m_iClientTSSpace)
 		{
 			m_iClientTSSpace = freeSlots;

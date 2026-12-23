@@ -100,6 +100,35 @@ CHalfLifeTeamplay::CHalfLifeTeamplay()
 	RecountTeams();
 }
 
+// H9: mp_teamlist is read once, when the world spawns. A match that only learns later how many sides
+// it has (st_sides 3 or 4, known after the plugins have loaded) hands the list in again here: what
+// the ctor does with it, then the names to everybody. The first names stay as they were, so the men
+// already on those teams keep them.
+void CHalfLifeTeamplay::ReloadTeamList(const char* pList)
+{
+	TSGameRules->SetTeamList(pList);
+
+	m_szTeamList[0] = 0;
+	for (int i = 0; i < TS_MAX_TEAMS; i++)
+	{
+		const char* nm = TSGameRules->GetIndexedTeamName(i);
+		if (nm && nm[0])
+		{
+			strcat(m_szTeamList, nm);
+			strcat(m_szTeamList, ";");
+		}
+	}
+	m_teamLimit = true;
+	RecountTeams(true);
+
+	MESSAGE_BEGIN(MSG_ALL, gmsgTeamNames);
+	const int wireTeams = num_teams > TS_WIRE_TEAMS ? TS_WIRE_TEAMS : num_teams; // a fifth name would overrun the client
+	WRITE_BYTE(wireTeams);
+	for (int i = 0; i < wireTeams; i++)
+		WRITE_STRING(team_names[i]);
+	MESSAGE_END();
+}
+
 #include "voice_gamemgr.h"
 extern CVoiceGameMgr g_VoiceGameMgr;
 
@@ -288,8 +317,9 @@ void CHalfLifeTeamplay::InitHUD(CBasePlayer* pPlayer)
 
 	// Send down the team names
 	MESSAGE_BEGIN(MSG_ONE, gmsgTeamNames, NULL, pPlayer->edict());
-	WRITE_BYTE(num_teams);
-	for (i = 0; i < num_teams; i++)
+	const int wireTeams = num_teams > TS_WIRE_TEAMS ? TS_WIRE_TEAMS : num_teams; // a fifth name would overrun the client
+	WRITE_BYTE(wireTeams);
+	for (i = 0; i < wireTeams; i++)
 	{
 		WRITE_STRING(team_names[i]);
 	}
@@ -398,8 +428,9 @@ void CHalfLifeTeamplay::ChangePlayerTeam(CBasePlayer* pPlayer, const char* pTeam
 
 	// TS DELTA D: rebroadcast the team roster
 	MESSAGE_BEGIN(MSG_ALL, gmsgTeamNames);
-	WRITE_BYTE(num_teams);
-	for (int i = 0; i < num_teams; i++)
+	const int wireTeams = num_teams > TS_WIRE_TEAMS ? TS_WIRE_TEAMS : num_teams;
+	WRITE_BYTE(wireTeams);
+	for (int i = 0; i < wireTeams; i++)
 		WRITE_STRING(team_names[i]);
 	MESSAGE_END();
 }
@@ -517,6 +548,12 @@ bool CHalfLifeTeamplay::IsTeamplay()
 
 bool CHalfLifeTeamplay::FPlayerCanTakeDamage(CBasePlayer* pPlayer, CBaseEntity* pAttacker)
 {
+	// H9 (mp.dll change 97): a hit from no player but from a side's own machine or soldier -- a Strategy vehicle (an AI gunner's MG), its
+	// shell, an msscript soldier, a building's gun: their pev->team is the side, as a player's is -- is a teammate's too while friendly
+	// fire is off
+	if (pAttacker && !pAttacker->IsPlayer() && friendlyfire.value == 0 && pAttacker->pev->team > 0 && pAttacker->pev->team == pPlayer->pev->team)
+		return false;
+
 	if (pAttacker && PlayerRelationship(pPlayer, pAttacker) == GR_TEAMMATE)
 	{
 		// my teammate hit me.

@@ -36,7 +36,7 @@ describe("media: links and the page's CSP", () => {
   test("the MEDIA page's CSP names exactly the thumbnail and player hosts the code uses", () => {
     const html = fs.readFileSync(path.join(SITE, "media", "index.html"), "utf8");
     assert.match(html, new RegExp("img-src 'self' https://" + THUMB_HOST.replace(/\./g, "\\.") + ";"));
-    assert.match(html, new RegExp("frame-src https://" + EMBED_HOST.replace(/\./g, "\\.") + ";"));
+    assert.match(html, new RegExp("frame-src 'self' https://" + EMBED_HOST.replace(/\./g, "\\.") + ";"));
   });
 
   test("mediaFrontCount: 30 by default, 1 to 200", () => {

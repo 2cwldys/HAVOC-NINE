@@ -79,7 +79,7 @@ def mittens(quads, groups):
     return faces
 
 
-def make_mesh(name, pos, quads, paint=None, fill_holes=True):
+def make_mesh(name, pos, quads, paint=None, fill_holes=True, outward=True):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(map(float, p)) for p in pos], [], [tuple(int(i) for i in q) for q in quads])
     me.validate()
@@ -104,7 +104,8 @@ def make_mesh(name, pos, quads, paint=None, fill_holes=True):
     if open_edges and fill_holes:
         res = bmesh.ops.holes_fill(bm, edges=open_edges, sides=0)
         filled = len(res.get("faces", []))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if outward:                             # (the carve path's mesh faces the right way already, and Blender can guess an open piece wrong)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
     me.update()
@@ -240,7 +241,7 @@ def main():
     if groups:
         faces = mittens(faces, groups)
         print("H9FINISH mittens: %d hands, each its points' convex hull (%s points)" % (len(groups), ", ".join(str(len(g)) for g in groups)))
-    mesh_ob, filled = make_mesh("h9_body", pos, faces, paint, J.get("fill_holes", True))
+    mesh_ob, filled = make_mesh("h9_body", pos, faces, paint, J.get("fill_holes", True), J.get("outward", True))
     head_group(mesh_ob, z["head"])
     arm_ob = make_armature(J["bones"])
     if J.get("weights") == "makehuman" and "weights" in z.files:
@@ -265,6 +266,7 @@ def main():
         print("H9FINISH mittens: %d points inside the hands dropped" % dropped)
     decimate(mesh_ob, int(J["triangles"]))
     pos, tris, bone, weight, paint = read_out(mesh_ob, names)
+    bpy.context.preferences.filepaths.save_version = 0        # no NAME.blend1 beside it
     bpy.ops.wm.save_as_mainfile(filepath=J["blend"])
     np.savez(J["out"], pos=pos, tris=tris, bone=bone, weight=weight, names=np.asarray(names), filled=filled,
              paint=pos if paint is None else paint)

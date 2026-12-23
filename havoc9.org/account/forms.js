@@ -61,13 +61,96 @@
       : d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
   }
 
+  // Sign-up has two steps: name and password, then the terms (the article of terms/index.html, the one copy of them). Nothing is
+  // sent before "I agree", and that can be pressed once the reader has been at the text's end. "I do not agree", and the browser's
+  // Back, make nothing, empty the form and start over.
   const signupForm = $("signupForm");
   if (signupForm) {
     keepNext();
+    const err = $("formError"), note = $("signupNote"), step = $("termsStep"), box = $("termsRead"), yes = $("termsYes"), no = $("termsNo");
+    const DECLINED = "No account was made: a HAVOC 9 account needs your agreement to the terms of service.";
+    const NEAR = 8; // pixels: zoomed in, a box may never reach its last one
+    let version = 0, seen = false, entry = false, sending = false; // the text shown, whether its end was; our own entry in the browser's history
+
+    async function load() {
+      const url = new URL("terms/index.html", root);
+      try {
+        const r = await fetch(url.href, { cache: "no-cache" });
+        const text = r.ok ? new DOMParser().parseFromString(await r.text(), "text/html").getElementById("terms") : null;
+        if (!text) return false;
+        if (Number(text.dataset.version) !== version) seen = false;
+        version = Number(text.dataset.version);
+        const own = document.importNode(text, true);
+        for (const a of own.querySelectorAll("a[href]")) { // in a tab of their own: this one holds what was typed
+          a.href = new URL(a.getAttribute("href"), url).href;
+          a.target = "_blank";
+          a.rel = "noopener";
+        }
+        const end = document.createElement("p");
+        end.className = "terms-end";
+        end.tabIndex = 0; // the Tab key and a screen reader get to the end by it, and the box scrolls along
+        end.textContent = "End of the terms of service";
+        box.replaceChildren(own, end);
+        return true;
+      } catch (x) {
+        return false;
+      }
+    }
+
+    function look() {
+      if (step.hidden || sending) return;
+      if (!seen && box.clientHeight > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - NEAR) seen = true;
+      if (seen !== yes.disabled && $("termsSay").textContent) return;
+      yes.disabled = !seen;
+      say($("termsSay"), seen ? "You have reached the end. You can agree now." : "Scroll to the end to agree");
+    }
+
+    function show(terms) {
+      step.hidden = !terms;
+      $("signupBox").hidden = terms;
+      if (terms) step.scrollIntoView({ block: "start", behavior: "instant" });
+      else window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    // back to the form; the entry the step put in the history goes too
+    function leave() {
+      show(false);
+      if (entry) {
+        entry = false;
+        history.back();
+      }
+    }
+
+    function decline() {
+      leave();
+      signupForm.reset();
+      seen = false;
+      say(err, "");
+      note.hidden = false;
+      say(note, DECLINED);
+      signupForm.elements.username.focus({ preventScroll: true });
+    }
+
+    async function send(terms) {
+      const username = signupForm.elements.username.value.trim(), password = signupForm.elements.password.value;
+      try {
+        const res = await call("POST", "signup", { username, password, terms });
+        if (res.status === 201) {
+          location.href = nextUrl();
+          return true;
+        }
+        if (res.data.error === "old_terms") version = 0;
+        say(err, message(res));
+      } catch (x) {
+        say(err, OFFLINE);
+      }
+      return false;
+    }
+
     signupForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const err = $("formError");
-      err.textContent = "";
+      say(err, "");
+      if (note) note.hidden = true;
       const username = signupForm.elements.username.value.trim();
       const password = signupForm.elements.password.value;
       if (username.length < 3 || username.length > 20) return say(err, "Use 3 to 20 characters for the username.");
@@ -75,18 +158,42 @@
       if (password !== signupForm.elements.password2.value) return say(err, "The two passwords are not the same.");
       busy(signupForm, true);
       try {
-        const res = await call("POST", "signup", { username, password });
-        if (res.status === 201) {
-          location.href = nextUrl();
-          return;
-        }
-        say(err, message(res));
-      } catch (x) {
-        say(err, OFFLINE);
+        // the browser's old copy of this page has no second step: the service's answer says what to do
+        if (!step) return await send(null);
+        if (!(await load())) return say(err, "The terms of service could not be loaded. Try again in a minute.");
       } finally {
         busy(signupForm, false);
       }
+      say($("termsSay"), "");
+      show(true);
+      box.scrollTop = 0;
+      box.focus({ preventScroll: true });
+      history.pushState({ h9terms: 1 }, "");
+      entry = true;
+      look();
     });
+
+    if (step) {
+      box.addEventListener("scroll", look, { passive: true });
+      if (window.ResizeObserver) new ResizeObserver(look).observe(box);
+      no.addEventListener("click", decline);
+      yes.addEventListener("click", async () => {
+        if (!seen || sending) return;
+        sending = yes.disabled = no.disabled = true;
+        const made = await send(version);
+        sending = no.disabled = false;
+        if (made) return;
+        yes.disabled = !seen;
+        leave();
+        signupForm.elements.username.focus({ preventScroll: true });
+        err.scrollIntoView({ block: "center" });
+      });
+      window.addEventListener("popstate", () => {
+        if (!entry) return;
+        entry = false;
+        if (!step.hidden && !sending) decline();
+      });
+    }
   }
 
   const loginForm = $("loginForm");
@@ -138,7 +245,7 @@
       $("fLastLogin").textContent = day(a.lastLogin, true);
       shortPlayerId = a.playerIdShort + "...";
       $("fPlayerId").textContent = shortPlayerId;
-      $("playerIdShow").textContent = "SHOW";
+      $("playerIdShow").textContent = "Show";
       $("fSessions").textContent = a.sessions + (a.sessions === 1 ? " browser" : " browsers");
       $("pwUsername").value = a.username;
       const box = $("serverIds");
@@ -179,15 +286,15 @@
     }
 
     $("playerIdShow").addEventListener("click", async () => {
-      if ($("playerIdShow").textContent === "HIDE") {
+      if ($("playerIdShow").textContent === "Hide") {
         $("fPlayerId").textContent = shortPlayerId;
-        $("playerIdShow").textContent = "SHOW";
+        $("playerIdShow").textContent = "Show";
         return;
       }
       const id = await fullPlayerId();
       if (!id) return;
       $("fPlayerId").textContent = id;
-      $("playerIdShow").textContent = "HIDE";
+      $("playerIdShow").textContent = "Hide";
     });
 
     $("playerIdCopy").addEventListener("click", async () => {
@@ -271,7 +378,7 @@
         const revoke = document.createElement("button");
         revoke.type = "button";
         revoke.className = "account-mini";
-        revoke.textContent = "REVOKE";
+        revoke.textContent = "Revoke";
         revoke.addEventListener("click", async () => {
           $("linkedError").textContent = "";
           if (!window.confirm("Revoke " + g.label + ", linked " + day(g.linked) + "? It finds out the next time it starts, and gets an id of its own again.")) return;
@@ -293,7 +400,7 @@
       $("discordError").textContent = "";
       const res = await call("POST", "discord/sync", {}).catch(() => null);
       if (res && res.status === 200 && /^https?:\/\//.test(String(res.data.url || ""))) {
-        location.href = res.data.url;
+        window.top.location.href = res.data.url; // another site: never inside the music's frame
         return;
       }
       say($("discordError"), res ? message(res) : OFFLINE);

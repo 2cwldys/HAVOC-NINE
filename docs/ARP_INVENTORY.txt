@@ -545,9 +545,9 @@ THE MENU OF MSSCRIPT'S NPCS (arp_h9_ctx_npc). The same menu, for the same player
 players (an info_target with FL_MONSTER, drawn, its name in noise2 and no "ms_hostile" in noise3). Its heading is the NPC's name, the line under it its health. Three ways bring it up: msscript hands
 over the use key on its NPCs (arp_h9_npc_used <npc> <player> <talks>; its guards.cpp), ARP_Core asks for a salesman's body before it opens his shop (H9Ctx_NpcPress), and ARP_H9Guards for a free
 faction soldier (H9Ctx_NpcPress). A press the menu cannot take (a game below 10, arp_h9_ctx_npc 0, a cuffed player) is the use key as it was: msscript_npc_use, the shop, the soldier's own menu.
-A citizen on foot (msscript's civilians) or a posted guard has nothing of its own on the use key: msscript hands it over all the same, and its menu has no Talk, only Heal and the other plugins' entries.
+A citizen on foot (msscript's civilians) or a posted guard has nothing of its own on the use key: msscript hands it over all the same, and its menu has no Speak, only Heal and the other plugins' entries.
 THE ENTRIES OF AN NPC, in this order:
-  Talk, or Shop             Talk when the NPC has something of its own on the use key (its script's game_playerused, its menu): the use key as it was (msscript_npc_use). Shop for a salesman: his shop,
+  Speak                     Speak when the NPC has something of its own on the use key (its script's game_playerused, its menu): the use key as it was (msscript_npc_use). For a salesman, Speak is his shop,
                             through ARP_Core's NPC use (H9_SalesmanUse).
   Heal                      with arp_h9_heal 1. As on a player (a medic heals arp_h9_heal_medic percent for nothing, anybody else uses a First Aid Kit, which helps 15 percent and not one below half),
                             but the NPC is not asked: msscript heals it up to its most (msscript_npc_heal). Reasons: "Not wounded", "You have no First Aid Kit", "Badly wounded: needs a medic",

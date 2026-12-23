@@ -54,6 +54,9 @@ H9XASH/**/save/
 H9XASH/**/logs/
 H9XASH/**/screenshots/
 H9XASH/ts_downloads/
+# The player's mods, and which version of the mods pages' terms was agreed to (the template: xash3d-h9-patches/overlay).
+H9XASH/ts_mods/
+H9XASH/terms_seen.ini
 H9XASH/*.log
 H9XASH/ts/menu_music_resolved.cfg
 
@@ -228,6 +231,9 @@ mail.env
 accounts.json
 secrets.json
 *.pem
+# Mozilla's certificate list, which the starters make the game's two lists from. Those two (amxx_easy_http_cacert.pem beside it and
+# valve/cacert.pem) hold the PC's own certificates and stay out.
+!H9XASH/ts/addons/amxmodx/data/cacert_mozilla.pem
 *.ppk
 *.jks
 *.keystore
@@ -309,6 +315,9 @@ tools/du.exe.stackdump
 /tools/weaponmodel_gui/.venv/
 /tools/bmp_generator/.venv/
 /tools/model_generator/.venv/
+# H9 Radar Maker's virtual environment and its built program (tools/radar_maker: setup.cmd, build.cmd).
+/tools/radar_maker/.venv/
+/tools/radar_maker/dist/
 # The model generator's mesh model weights (Hunyuan3D-2mv, 4.93 GB), fetched by its setup.cmd
 /tools/model_generator/model/
 
@@ -324,6 +333,8 @@ tools/du.exe.stackdump
 /H9XASH/ts/addons/amxmodx/data/h9_central_ships.txt
 /H9XASH/ts/addons/amxmodx/data/h9_market_*.txt
 H9XASH/ts/addons/amxmodx/data/arp_h9_mech.txt
+# who went through a city's gate in the last three days (ARP_H9Gate), written by the server
+/H9XASH/ts/addons/amxmodx/data/arp_h9_gate.txt
 
 # The Xash BSP Viewer's program and its staging folder, made by tools/xash_bspviewer/build.mjs (about 100 MB).
 /tools/xash_bspviewer/dist/
@@ -335,3 +346,4 @@ H9XASH/ts/addons/amxmodx/data/arp_h9_mech.txt
 **/addons/amxmodx/configs/arp-legacy/custom.cfg
 **/addons/amxmodx/configs/arp-legacy/custom.ini
 **/addons/amxmodx/configs/arp-legacy/plugins-custom.ini
+H9XASH/ts/addons/amxmodx/data/zz_deathlog.txt

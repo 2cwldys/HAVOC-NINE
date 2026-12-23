@@ -13,12 +13,34 @@
 #include "cbase.h"
 #include "ts_weapons.h"
 #include "ts_mechrocket.h" // TSMechRocketResolveAssets
+#include "h9_vehicle.h" // H9Vehicle_Precache
+#include "h9_parachute.h" // H9Para_Precache
+
+// H9: whether this map is a Strategy map (h9_st_...), the only maps that have Strategy's two tools (TS_IsStrategyTool): their
+// models are precached and the arsenal takes them only there, so nothing of them reaches another mode. The map's name only: the
+// tools must be precached before any plugin has read its configs.
+bool TS_StrategyToolsHere()
+{
+	const char *map = STRING(gpGlobals->mapname);
+	return map != nullptr && strnicmp(map, "h9_st_", 6) == 0;
+}
+
+void H9Satchel_ResolveAssets(bool strategy); // h9_sentrykit.cpp
 
 void PrecacheAllTSWeapons()
 {
 	TSMechRocketResolveAssets(); // before the loop: the Mech rocket launcher's row takes the models that are on disk
+	const bool strategy = TS_StrategyToolsHere();
+	H9Satchel_ResolveAssets(strategy); // H9: the satchel's models, when they are on disk
+	if (strategy)
+	{
+		H9Vehicle_Precache(); // H9: Strategy's vehicles, their wrecks, sprites and sounds (h9_vehicle.cpp), only on a Strategy map
+		H9Para_Precache();    // ... and the parachute (h9_parachute.cpp)
+	}
 	for (int i = 0; i < TSW_COUNT; i++)
 	{
+		if (TS_IsStrategyTool(i) && !strategy)
+			continue; // H9: Strategy's tools, only on a Strategy map
 		const s_weapon_info *wi = get_weapon_info((tsweapon_t)i);
 		if (wi->pszViewModel)   PRECACHE_MODEL((char *)wi->pszViewModel);
 		if (wi->pszPlayerModel) PRECACHE_MODEL((char *)wi->pszPlayerModel);

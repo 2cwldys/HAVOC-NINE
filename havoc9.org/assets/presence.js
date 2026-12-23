@@ -3,9 +3,9 @@
 //
 //   data-h9-presence="now"                        who's playing: each server, its map picture,
 //                                                 "<map> (<mode>)", and the players on it
-//   data-h9-presence="online"                     online now: a line each for in game, in the web
-//                                                 client and on the site, in that order: how many,
-//                                                 and who
+//   data-h9-presence="online"                     how many are online, as a button; it opens who
+//                                                 they are and where: each server with its map
+//                                                 and players, the web client, the site
 //   data-h9-presence="author" data-h9-user="Neo"  a forum post's author: a dot and the state
 //                                                 ("PLAYING ON <server> / <map> (<mode>) / <n>
 //                                                 MIN", "IN THE WEB CLIENT", "ON THE SITE", "LAST
@@ -63,57 +63,76 @@
   const UNVERIFIED = "This game did not prove it holds the player's id (an older H9XASH, or someone using a copied id). It shows, but counts for nothing.";
 
   const STYLE = [
-    ".h9p-dot{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--text-muted,#5c4538);margin-right:.45em;vertical-align:middle;flex-shrink:0}",
+    ".h9p-dot{display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--text-muted,#98848f);margin-right:.45em;vertical-align:middle;flex-shrink:0}",
     ".is-online>.h9p-dot,.h9p-dot.is-online{background:#be8cff;box-shadow:0 0 8px rgba(190,140,255,.55)}",
     ".h9p-dot.is-web{background:#4aa3df;box-shadow:0 0 8px rgba(74,163,223,.55)}",
     ".h9p-dot.is-site{background:var(--orange,#ff4d00);box-shadow:0 0 8px var(--orange-glow,rgba(255,77,0,.35))}",
     ".h9p-status.is-web{color:#4aa3df}.h9p-status.is-site{color:var(--orange,#ff4d00)}",
     ".h9p-settings{display:flex;flex-direction:column;gap:.9rem;max-width:640px;margin:0 auto}",
     ".h9p-switch-label{display:block}",
-    ".h9p-switch-help{display:block;margin-top:.15rem;font-family:var(--font-body,sans-serif);font-size:.95rem;letter-spacing:0;color:var(--text-dim,#9a7f6e)}",
+    ".h9p-switch-help{display:block;margin-top:.15rem;font-family:var(--font-body,sans-serif);font-size:0.95rem;letter-spacing:0;color:var(--text-dim,#c0adb8)}",
     ".h9p-settings .h9p-switch{align-items:flex-start}.h9p-settings .h9p-switch input{margin-top:.15rem;flex-shrink:0}",
-    ".h9p-badge{display:inline-block;font-family:var(--font-mono,monospace);font-size:.7rem;letter-spacing:.12em;color:var(--orange,#ff4d00);",
-    "border:1px solid var(--border,rgba(255,77,0,.25));padding:.05rem .4rem;white-space:nowrap}",
-    ".h9p-author{display:flex;flex-direction:column;gap:.2rem;margin-top:.15rem;font-family:var(--font-mono,monospace);font-size:.72rem;",
-    "letter-spacing:.06em;color:var(--text-dim,#9a7f6e);min-width:0}",
+    ".h9p-badge{display:inline-block;font-family:var(--font-body,sans-serif);font-size:0.88rem;color:var(--orange,#ff4d00);",
+    "border:1px solid var(--border,#3a2140);padding:.05rem .4rem;white-space:nowrap}",
+    ".h9p-author{display:flex;flex-direction:column;gap:.2rem;margin-top:.15rem;font-family:var(--font-body,sans-serif);font-size:0.88rem;",
+    "letter-spacing:.06em;color:var(--text-dim,#c0adb8);min-width:0}",
     ".h9p-author .h9p-status{color:#be8cff;display:flex;align-items:center}",
     ".h9p-author .h9p-status.is-site{color:var(--orange,#ff4d00)}",
-    ".h9p-author .h9p-where,.h9p-card .h9p-where{color:var(--text-dim,#9a7f6e);overflow-wrap:anywhere}",
+    ".h9p-author .h9p-where,.h9p-card .h9p-where{color:var(--text-dim,#c0adb8);overflow-wrap:anywhere}",
     ".h9p-author .h9p-line{display:flex;flex-wrap:wrap;gap:.3rem .5rem;align-items:center}",
-    ".h9p-card{background:var(--bg-card,#1a0f14);border:1px solid var(--border,rgba(255,77,0,.25));color:var(--text,#e8d5c4);overflow:hidden}",
-    ".h9p-card-pic{display:block;width:100%;aspect-ratio:1024/560;max-height:220px;object-fit:cover;border-bottom:1px solid var(--border,rgba(255,77,0,.25));background:var(--bg,#0a0608)}",
+    ".h9p-card{background:var(--bg-card,#160b1c);border:1px solid var(--border,#3a2140);color:var(--text,#f4e9e2);overflow:hidden}",
+    ".h9p-card-pic{display:block;width:100%;aspect-ratio:1024/560;max-height:220px;object-fit:cover;border-bottom:1px solid var(--border,#3a2140);background:var(--bg,#0d0710)}",
     ".h9p-card-body{padding:1.1rem 1.25rem 1.25rem;display:flex;flex-direction:column;gap:.75rem}",
     ".h9p-card-head{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}",
-    ".h9p-card-name{font-family:var(--font-display,sans-serif);font-size:1.15rem;letter-spacing:.06em;color:#fff;overflow-wrap:anywhere}",
+    ".h9p-card-name{font-family:var(--font-display,sans-serif);font-size:1.15rem;color:#fff;overflow-wrap:anywhere}",
     // the forum's DEVELOPER flag: the name in the forum's developer purple wherever presence draws it
     ".h9p-card-name.is-developer,a.h9p-name.is-developer,.h9p-online a.h9p-name.is-developer,.h9p-names a.h9p-name.is-developer{color:#be8cff}",
     "a.h9p-name.is-developer:hover{color:#fff}",
-    ".h9p-card .h9p-status{font-family:var(--font-mono,monospace);font-size:.85rem;letter-spacing:.05em;display:flex;align-items:baseline;flex-wrap:wrap;color:var(--text,#e8d5c4)}",
+    ".h9p-card .h9p-status{font-family:var(--font-body,sans-serif);font-size:0.95rem;display:flex;align-items:baseline;flex-wrap:wrap;color:var(--text,#f4e9e2)}",
     ".h9p-card .h9p-status.is-online{color:#be8cff}",
-    ".h9p-author .h9p-status.is-unverified,.h9p-card .h9p-status.is-unverified,.h9p-names .is-unverified{color:var(--text-dim,#9a7f6e)}",
-    ".h9p-card .h9p-detail{font-family:var(--font-mono,monospace);font-size:.8rem;color:var(--text-dim,#9a7f6e)}",
+    ".h9p-author .h9p-status.is-unverified,.h9p-card .h9p-status.is-unverified,.h9p-names .is-unverified{color:var(--text-dim,#c0adb8)}",
+    ".h9p-card .h9p-detail{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
     ".h9p-rows{max-width:none;margin:0}",
     ".h9p-rows .feature-row{grid-template-columns:110px 1fr;padding:.55rem .9rem;font-size:.85rem}",
-    ".h9p-quiet{font-family:var(--font-mono,monospace);font-size:.85rem;color:var(--text-dim,#9a7f6e)}",
-    ".h9p-links{display:flex;flex-wrap:wrap;gap:.75rem;font-family:var(--font-mono,monospace);font-size:.78rem;letter-spacing:.12em}",
+    ".h9p-quiet{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
+    ".h9p-links{display:flex;flex-wrap:wrap;gap:.75rem;font-family:var(--font-body,sans-serif);font-size:0.95rem;}",
     ".h9p-links a,.h9p-name{color:var(--orange,#ff4d00);text-decoration:none}",
     ".h9p-links a:hover,.h9p-name:hover{color:#fff}",
     ".h9p-now{display:flex;flex-direction:column;gap:1rem}",
-    ".h9p-server{display:flex;gap:1rem;align-items:flex-start;padding:1rem;background:var(--bg-card,#1a0f14);border:1px solid var(--border,rgba(255,77,0,.25))}",
-    ".h9p-thumb{width:112px;height:61px;object-fit:cover;flex-shrink:0;border:1px solid var(--border,rgba(255,77,0,.25));background:var(--bg,#0a0608)}",
+    ".h9p-server{display:flex;gap:1rem;align-items:flex-start;padding:1rem;background:var(--bg-card,#160b1c);border:1px solid var(--border,#3a2140)}",
+    ".h9p-thumb{width:112px;height:61px;object-fit:cover;flex-shrink:0;border:1px solid var(--border,#3a2140);background:var(--bg,#0d0710)}",
     ".h9p-server-text{display:flex;flex-direction:column;gap:.25rem;min-width:0}",
-    ".h9p-server-name{font-family:var(--font-display,sans-serif);font-size:.95rem;letter-spacing:.06em;color:#fff}",
-    ".h9p-server-game{font-family:var(--font-mono,monospace);font-size:.85rem;color:var(--text-dim,#9a7f6e);overflow-wrap:anywhere}",
-    ".h9p-names{list-style:none;display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-top:.35rem;padding:0;font-family:var(--font-mono,monospace);font-size:.88rem}",
-    ".h9p-names .h9p-more{color:var(--text-dim,#9a7f6e)}",
+    ".h9p-server-name{font-family:var(--font-display,sans-serif);font-size:0.95rem;color:#fff}",
+    ".h9p-server-game{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8);overflow-wrap:anywhere}",
+    ".h9p-names{list-style:none;display:flex;flex-wrap:wrap;gap:.35rem 1rem;margin-top:.35rem;padding:0;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
+    ".h9p-names .h9p-more{color:var(--text-dim,#c0adb8)}",
     ".h9-level{display:inline-block;vertical-align:middle;margin:0 .3rem;flex-shrink:0}",
-    ".h9-elo{display:inline-block;vertical-align:middle;margin-right:.3rem;font-family:var(--font-mono,monospace);font-size:.72rem;letter-spacing:.08em;color:#be8cff;white-space:nowrap}",
+    ".h9-elo{display:inline-block;vertical-align:middle;margin-right:.3rem;font-family:var(--font-body,sans-serif);font-size:0.88rem;color:#be8cff;white-space:nowrap}",
     ".h9p-names li{display:flex;align-items:center}",
-    ".h9p-names .h9p-for{color:var(--text-muted,#5c4538);margin-left:.4rem;font-size:.78rem}",
-    ".h9p-online{font-family:var(--font-mono,monospace);font-size:.85rem;letter-spacing:.08em;color:var(--text-dim,#9a7f6e)}",
-    // online now: its lines (each an .h9p-online) one under the other, the middle of the spot
-    ".h9p-online-box{display:flex;flex-direction:column;align-items:center;gap:.4rem}",
-    ".h9p-online .h9p-count{color:#be8cff}",
+    ".h9p-names .h9p-for{color:var(--text-muted,#98848f);margin-left:.4rem;font-size:.78rem}",
+    ".h9p-online{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
+    // online now: the count, and what it opens
+    ".h9p-who{position:relative;display:inline-block;max-width:100%;text-align:left;font-family:var(--font-body,sans-serif)}",
+    ".h9p-who>summary{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 .9rem;cursor:pointer;list-style:none;font-size:1.05rem;font-weight:600;color:var(--text,#f4e9e2);background:rgba(22,11,28,.8);border:1px solid var(--border,#3a2140);user-select:none}",
+    ".h9p-who summary::-webkit-details-marker{display:none}",
+    ".h9p-who summary{list-style:none;cursor:pointer}",
+    ".h9p-who>summary .h9p-dot{margin:0}",
+    ".h9p-who>summary::after{content:'';width:.45rem;height:.45rem;margin:-.2rem 0 0 .2rem;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}",
+    ".h9p-who[open]>summary::after{margin-top:.25rem;transform:rotate(225deg)}",
+    ".h9p-who>summary:hover,.h9p-who[open]>summary{border-color:var(--orange,#ff4d00)}",
+    ".h9p-who-list{display:flex;flex-direction:column;margin-top:.5rem;padding:.3rem 1rem;max-height:min(440px,60vh);overflow:auto;overscroll-behavior:contain;background:var(--bg-card,#160b1c);border:1px solid var(--border,#3a2140)}",
+    ".h9p-grp{border-top:1px solid var(--border,#3a2140)}.h9p-grp:first-child{border-top:0}",
+    ".h9p-grp>summary{display:flex;align-items:center;gap:.8rem;min-height:52px;padding:.4rem 0}",
+    ".h9p-grp>summary:hover .h9p-grp-name{color:var(--orange,#ff4d00)}",
+    ".h9p-grp .h9p-thumb{width:62px;height:34px;object-fit:cover;flex:none}",
+    ".h9p-grp-text{display:flex;flex-direction:column;flex:1;min-width:0}",
+    ".h9p-grp-name{font-size:1.05rem;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".h9p-grp-game{font-size:.92rem;color:var(--text-dim,#c0adb8);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".h9p-grp-count{flex:none;min-width:2ch;text-align:right;font-size:1.1rem;font-weight:700;color:#be8cff;font-variant-numeric:tabular-nums}",
+    ".h9p-grp>summary::after{content:'';flex:none;width:.4rem;height:.4rem;margin:-.2rem .2rem 0 0;border:solid var(--text-dim,#c0adb8);border-width:0 2px 2px 0;transform:rotate(45deg)}",
+    ".h9p-grp[open]>summary::after{margin-top:.2rem;transform:rotate(225deg)}",
+    ".h9p-grp .h9p-names{margin:0;padding:0 0 .8rem}",
+    ".h9p-who-more{padding:.8rem 0;border-top:1px solid var(--border,#3a2140);color:var(--text-dim,#c0adb8)}.h9p-who-more a{color:var(--text,#f4e9e2);font-weight:600}",
     ".h9p-online .h9p-count.is-site,.h9p-online .h9p-label.is-site{color:var(--orange,#ff4d00)}",
     // the players online, by name: on the online line and in the who's-playing block
     ".h9p-online .h9p-name,.h9p-names .h9p-name{color:#fff}",
@@ -121,27 +140,27 @@
     ".h9p-account{display:flex;flex-direction:column;gap:1rem;max-width:640px;margin:0 auto}",
     ".h9p-account .h9p-card .h9p-status{font-size:.9rem}",
     // a player's RANK block: the ACCOUNT page and a forum profile
-    ".h9p-rank{background:var(--bg-card,#1a0f14);border:1px solid var(--border,rgba(255,77,0,.25));color:var(--text,#e8d5c4);",
+    ".h9p-rank{background:var(--bg-card,#160b1c);border:1px solid var(--border,#3a2140);color:var(--text,#f4e9e2);",
     "padding:1.1rem 1.25rem 1.25rem;display:flex;flex-direction:column;gap:.75rem}",
     ".h9p-rank:empty{display:none}",
     ".h9p-rank-head{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem}",
     ".h9p-rank-head .h9-level{margin:0}",
     ".h9p-rank-title{display:flex;flex-direction:column;gap:.2rem;min-width:0}",
-    ".h9p-rank-level{font-family:var(--font-display,sans-serif);font-size:1.5rem;letter-spacing:.08em;color:#be8cff}",
-    ".h9p-rank-season{font-family:var(--font-mono,monospace);font-size:.78rem;letter-spacing:.12em;color:var(--text-dim,#9a7f6e)}",
-    ".h9p-list{list-style:none;margin:0;padding:0;font-family:var(--font-mono,monospace);font-size:.82rem;color:var(--text-dim,#9a7f6e)}",
+    ".h9p-rank-level{font-family:var(--font-display,sans-serif);font-size:1.5rem;color:#be8cff}",
+    ".h9p-rank-season{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
+    ".h9p-list{list-style:none;margin:0;padding:0;font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
     ".h9p-list li{padding:.35rem 0;border-bottom:1px solid rgba(255,77,0,.12)}",
     ".h9p-list li:last-child{border-bottom:none}",
-    ".h9p-sub{font-family:var(--font-mono,monospace);font-size:.75rem;letter-spacing:.18em;color:var(--orange,#ff4d00)}",
-    ".h9p-switch{display:flex;align-items:center;gap:.6rem;font-family:var(--font-mono,monospace);font-size:.85rem;letter-spacing:.12em;color:var(--text,#e8d5c4);cursor:pointer}",
+    ".h9p-sub{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--orange,#ff4d00)}",
+    ".h9p-switch{display:flex;align-items:center;gap:.6rem;font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text,#f4e9e2);cursor:pointer}",
     ".h9p-switch input{width:1.1rem;height:1.1rem;accent-color:var(--orange,#ff4d00);cursor:pointer}",
-    ".h9p-note{font-size:.95rem;line-height:1.5;color:var(--text-dim,#9a7f6e)}",
+    ".h9p-note{font-size:.95rem;line-height:1.5;color:var(--text-dim,#c0adb8)}",
     ".h9p-note code{background:rgba(0,0,0,.35);padding:.1em .35em;font-family:var(--font-mono,monospace);font-size:.9em;color:var(--orange,#ff4d00)}",
-    ".h9p-error{min-height:1.2em;font-family:var(--font-mono,monospace);font-size:.82rem;color:#e0603f}",
-    ".h9p-modal{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(10,6,8,.78);backdrop-filter:blur(4px)}",
+    ".h9p-error{min-height:1.2em;font-family:var(--font-body,sans-serif);font-size:0.95rem;color:#e0603f}",
+    ".h9p-modal{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(13, 7, 16,.78);backdrop-filter:blur(4px)}",
     ".h9p-modal-box{position:relative;width:min(520px,100%);max-height:calc(100vh - 2rem);overflow:auto;box-shadow:0 0 32px rgba(255,77,0,.18)}",
-    ".h9p-modal-close{position:absolute;top:.5rem;right:.5rem;z-index:1;font-family:var(--font-mono,monospace);font-size:.72rem;letter-spacing:.15em;",
-    "padding:.35rem .6rem;background:rgba(10,6,8,.85);color:var(--text,#e8d5c4);border:1px solid var(--border,rgba(255,77,0,.25));cursor:pointer}",
+    ".h9p-modal-close{position:absolute;top:.5rem;right:.5rem;z-index:1;font-family:var(--font-body,sans-serif);font-size:0.88rem;",
+    "padding:.35rem .6rem;background:rgba(13, 7, 16,.85);color:var(--text,#f4e9e2);border:1px solid var(--border,#3a2140);cursor:pointer}",
     ".h9p-modal-close:hover,.h9p-modal-close:focus-visible{color:var(--orange,#ff4d00);border-color:var(--orange,#ff4d00)}",
     "[data-h9-card]{cursor:pointer}",
     "@media (max-width:560px){.h9p-server{flex-direction:column}.h9p-thumb{width:100%;height:auto;aspect-ratio:1024/560}}",
@@ -249,7 +268,7 @@
   }
 
   function badge(view) {
-    return view && view.badge ? el("span", { class: "h9p-badge", title: "Seen in game with this account", text: "PLAYS IN GAME" }) : null;
+    return view && view.badge ? el("span", { class: "h9p-badge", title: "Seen in game with this account", text: "Plays in game" }) : null;
   }
 
   // An ELO rating in thousands, as the forum shows it beside the badge: one decimal under 10K, a
@@ -345,14 +364,14 @@
     if (!view) return "";
     if (view.state === "game" && view.playing) {
       const p = view.playing;
-      const parts = p.server ? ["PLAYING ON " + p.server.name] : ["IN GAME"];
+      const parts = p.server ? ["Playing on " + p.server.name] : ["In game"];
       if (p.server && gameText(p)) parts.push(gameText(p));
-      if (typeof p.minutes === "number") parts.push(p.minutes + " MIN");
-      return parts.join(" / ") + (p.verified === false ? DOT + "UNVERIFIED" : "");
+      if (typeof p.minutes === "number") parts.push(p.minutes + " min");
+      return parts.join(" / ") + (p.verified === false ? DOT + "Unverified" : "");
     }
-    if (view.state === "web") return "IN THE WEB CLIENT";
-    if (view.state === "site") return "ON THE SITE";
-    if (view.lastSeen) return "LAST SEEN " + ago(view.lastSeen).toUpperCase();
+    if (view.state === "web") return "In the web client";
+    if (view.state === "site") return "On the site";
+    if (view.lastSeen) return "Last seen " + ago(view.lastSeen);
     return "";
   }
 
@@ -371,7 +390,7 @@
     if (!view) return null;
     const text = stateText(view);
     const line = el("span", { class: "h9p-line" }, badge(view),
-      view.playtimeSeconds > 0 ? el("span", { text: duration(view.playtimeSeconds).toUpperCase() + " PLAYED" }) : null);
+      view.playtimeSeconds > 0 ? el("span", { text: duration(view.playtimeSeconds) + " played" }) : null);
     if (!text && !line.childNodes.length) return null;
     style();
     const box = el("span", { class: "h9p-author" });
@@ -386,7 +405,7 @@
   function statusLine(view) {
     const text = stateText(view);
     // with the playtime shown, a zero means never; hidden, it says nothing either way
-    if (!text) return el("div", { class: "h9p-status" }, el("i", { class: "h9p-dot" }), view.playtimeSeconds === 0 && !view.badge ? "NOT SEEN IN GAME YET" : "OFFLINE");
+    if (!text) return el("div", { class: "h9p-status" }, el("i", { class: "h9p-dot" }), view.playtimeSeconds === 0 && !view.badge ? "Not seen in game yet" : "Offline");
     return el("div", { class: statusClass(view), title: view.playing && view.playing.verified === false ? UNVERIFIED : null }, dot(view), text);
   }
 
@@ -414,27 +433,28 @@
     if (detail) body.append(el("div", { class: "h9p-detail", text: detail }));
     const top = Array.isArray(view.servers) && view.servers.length ? view.servers[0] : null;
     const facts = [
-      view.playtimeSeconds !== null && view.playtimeSeconds !== undefined ? ["PLAYTIME", duration(view.playtimeSeconds)] : null,
-      view.firstSeen ? ["FIRST SEEN", day(view.firstSeen)] : null,
-      top ? ["MOST PLAYED", top.server.name + DOT + duration(top.seconds)] : null,
+      view.playtimeSeconds !== null && view.playtimeSeconds !== undefined ? ["Playtime", duration(view.playtimeSeconds)] : null,
+      view.firstSeen ? ["First seen", day(view.firstSeen)] : null,
+      top ? ["Most played", top.server.name + DOT + duration(top.seconds)] : null,
     ];
     if (facts.some(Boolean)) body.append(rows(facts));
-    body.append(el("div", { class: "h9p-links" }, el("a", { href: profileHref(username), text: "FORUM PROFILE" })));
+    body.append(el("div", { class: "h9p-links" }, el("a", { href: profileHref(username), text: "Forum profile" })));
     return card;
   }
 
   // A player's RANK block (the ACCOUNT page, a forum profile), from a view's "rank" (compete.js,
   // rankOf): the career level's badge and its experience, the H9 ladder's rating as the ELO figure
   // ("1.2K ELO"), this season, its rating and place there, the season's matches, wins and losses,
-  // kills, deaths (and assists, where a server counted them) and K/D. An empty box, which the page
+  // kills, deaths (and assists, where a server counted them) and K/D, and the H9 ladder's STRATEGY
+  // rating, place and record once the player has one (rank.strategy). An empty box, which the page
   // hides, when rank is null.
   function renderRank(rank, { name } = {}) {
     style();
     const box = el("div", { class: "h9p-rank" });
     if (!rank) return box;
     const level = Number.isInteger(rank.level) ? rank.level : null;
-    const season = rank.season ? "SEASON " + rank.season.number + (rank.season.started ? ", SINCE " + day(rank.season.started).toUpperCase() : "") : "";
-    box.append(el("span", { class: "h9p-sub", text: "RANK" }),
+    const season = rank.season ? "Season " + rank.season.number + (rank.season.started ? ", since " + day(rank.season.started) : "") : "";
+    box.append(el("span", { class: "h9p-sub", text: "Rank" }),
       el("div", { class: "h9p-rank-head" }, levelBadge(level, 72),
         el("div", { class: "h9p-rank-title" },
           level !== null ? el("span", { class: "h9p-rank-level", text: "LV " + level }) : null,
@@ -443,15 +463,16 @@
     const h9 = rank.h9 || null;
     const played = !!h9 && h9.matches > 0;
     box.append(rows([
-      h9 ? ["H9 LADDER", h9.elo + DOT + "#" + h9.place] : null,
-      ["MATCHES", played ? h9.matches + DOT + h9.wins + " WON" + DOT + h9.losses + " LOST" : "NONE YET"],
+      h9 ? ["H9 ladder", h9.elo + DOT + "#" + h9.place] : null,
+      ["Matches", played ? h9.matches + DOT + h9.wins + " won" + DOT + h9.losses + " lost" : "None yet"],
       h9 && (h9.kills || h9.deaths || h9.assists) ? (Number.isInteger(h9.assists)
         ? ["K / D / A", h9.kills + " / " + h9.deaths + " / " + h9.assists + DOT + "K/D " + Number(h9.kd).toFixed(2)]
         : ["K / D", h9.kills + " / " + h9.deaths + DOT + Number(h9.kd).toFixed(2)]) : null,
-      ["CAREER XP", String(rank.xp || 0)],
+      rank.strategy ? ["Strategy", rank.strategy.elo + DOT + "#" + rank.strategy.place + DOT + rank.strategy.wins + " won" + DOT + rank.strategy.losses + " lost"] : null,
+      ["Career XP", String(rank.xp || 0)],
     ]));
     if (!played) box.append(el("p", { class: "h9p-quiet", text: "No ranked matches yet this season." }));
-    if (name) box.append(el("div", { class: "h9p-links" }, el("a", { href: ladderHref(name), text: "ON THE LADDER" })));
+    if (name) box.append(el("div", { class: "h9p-links" }, el("a", { href: ladderHref(name), text: "On the ladder" })));
     return box;
   }
 
@@ -473,6 +494,22 @@
     if (list.length > NAMES_SHOWN) line.append(" and " + (list.length - NAMES_SHOWN) + " others");
   }
 
+  // The people on a server who play without an account: their number, never who they are.
+  const GUEST = "Playing without a havoc9.org account.";
+  const guestCount = (s) => Number(s.guestCount) || 0;
+  const onServer = (s) => s.players.length + guestCount(s);
+
+  function guestLine(s) {
+    const n = guestCount(s);
+    return n ? el("li", { class: "h9p-more", title: GUEST, text: n + (n === 1 ? " guest" : " guests") + ", playing without an account" }) : null;
+  }
+
+  // "3 playing, 1 guest": everybody on the server, and how many of them are guests; "" without guests
+  function playingCount(s) {
+    const n = guestCount(s);
+    return n ? onServer(s) + " playing, " + n + (n === 1 ? " guest" : " guests") : "";
+  }
+
   // Who's playing: each server with its picture, "<map> (<mode>)" and its players; then the
   // players in game somewhere they keep to themselves, and who is in the web client or on the site.
   function renderNow(data) {
@@ -492,7 +529,8 @@
           el("span", { class: "h9p-server-name", text: s.server.name }),
           gameText(s) ? el("span", { class: "h9p-server-game", text: gameText(s) }) : null,
           progress(s) ? el("span", { class: "h9p-server-game", text: progress(s) }) : null,
-          el("ul", { class: "h9p-names" }, capped(s.players, who)))));
+          playingCount(s) ? el("span", { class: "h9p-server-game", text: playingCount(s) }) : null,
+          el("ul", { class: "h9p-names" }, capped(s.players, who), guestLine(s)))));
     }
     if (elsewhere.length) {
       box.append(el("div", { class: "h9p-server" }, el("div", { class: "h9p-server-text" },
@@ -500,7 +538,7 @@
         el("span", { class: "h9p-server-game", text: "on a server they keep to themselves" }),
         el("ul", { class: "h9p-names" }, capped(elsewhere, who)))));
     }
-    for (const [list, label, cls] of [[data && data.web, "IN THE WEB CLIENT", "is-web"], [data && data.site, "ON THE SITE", "is-site"]]) {
+    for (const [list, label, cls] of [[data && data.web, "In the web client", "is-web"], [data && data.site, "On the site", "is-site"]]) {
       if (!list || !list.length) continue;
       const line = el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot " + cls }), el("span", { class: "h9p-label " + cls, text: label }), ": ");
       namesInto(line, list);
@@ -509,27 +547,94 @@
     return box;
   }
 
-  // Online now: a line each for everyone in game, in the web client and on the site, in that order,
-  // the count first and then that group's own names.
-  function renderOnline(data) {
-    style();
-    const box = el("div", { class: "h9p-online-box" });
-    if (!data) return box;
-    const game = [];
-    for (const s of data.servers || []) for (const p of s.players) game.push(p);
-    for (const p of data.elsewhere || []) game.push(p);
-    const groups = [[game, "IN GAME", "is-online"], [data.web || [], "IN THE WEB CLIENT", "is-web"], [data.site || [], "ON THE SITE", "is-site"]].filter(([l]) => l.length);
-    if (!groups.length) {
-      box.append(el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), "NOBODY ONLINE RIGHT NOW"));
-      return box;
+  // One player in a list: the dot, the name, and the minutes on the server.
+  function whoItem(p, cls) {
+    return el("li", p.verified === false ? { class: "is-unverified", title: UNVERIFIED } : null,
+      el("i", { class: p.verified === false ? "h9p-dot" : "h9p-dot " + cls }), nameLink(p.username, null, p.developer),
+      cls === "is-online" ? el("span", { class: "h9p-for", text: p.verified === false ? "unverified" : typeof p.minutes === "number" ? p.minutes + " min" : "" }) : null);
+  }
+
+  // Who the count stands for and where they are, however many: a row with its own count for each
+  // server (the SERVERS_SHOWN fullest; the servers page has them all), for those who keep theirs to
+  // themselves, for the web client and for the site. A row opens its names, NAMES_OPEN at most.
+  // With few people about every row is open from the start; a row somebody opened or closed stays so.
+  const SERVERS_SHOWN = 6, NAMES_OPEN = 30, FEW = 12, LIST_LIMIT = 200; // LIST_LIMIT: what h9web sends of one list at most
+  const amount = (list) => list.length + (list.length >= LIST_LIMIT ? "+" : "");
+
+  function whoRow(key, name, game, map, count, list, cls, open, server) {
+    const names = el("ul", { class: "h9p-names" }, list.slice(0, NAMES_OPEN).map((p) => whoItem(p, cls)));
+    if (list.length > NAMES_OPEN) names.append(el("li", { class: "h9p-more", text: "and " + (list.length - NAMES_OPEN) + (list.length >= LIST_LIMIT ? " or more" : "") + " others" }));
+    if (server && guestCount(server)) names.append(guestLine(server));
+    const people = server ? playingCount(server) : "";
+    return el("details", { class: "h9p-grp", "data-h9-row": key, open },
+      el("summary", null, map ? picture(map, "h9p-thumb") : el("i", { class: "h9p-dot " + cls }),
+        el("span", { class: "h9p-grp-text" }, el("span", { class: "h9p-grp-name", text: name }), game ? el("span", { class: "h9p-grp-game", text: game }) : null,
+          people ? el("span", { class: "h9p-grp-game", text: people }) : null),
+        el("span", { class: "h9p-grp-count", text: count })), names);
+  }
+
+  function whoList(data, people, chosen) {
+    const servers = data.servers || [], out = [];
+    const isOpen = (key) => chosen.has(key) ? chosen.get(key) : people <= FEW;
+    for (const s of servers.slice(0, SERVERS_SHOWN)) {
+      const key = "server " + s.server.address;
+      out.push(whoRow(key, s.server.name, [gameText(s), progress(s)].filter(Boolean).join(DOT), s.mapPicture, guestCount(s) ? String(onServer(s)) : amount(s.players), s.players, "is-online", isOpen(key), s));
     }
-    for (const [list, label, cls] of groups) {
-      const line = el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot " + cls }), el("span", { class: "h9p-count " + cls, text: list.length + " " + label }), ": ");
-      namesInto(line, list);
-      box.append(line);
+    if (servers.length > SERVERS_SHOWN) {
+      const rest = servers.slice(SERVERS_SHOWN), n = rest.reduce((sum, s) => sum + onServer(s), 0);
+      const here = /\/servers\/?(index\.html)?$/.test(location.pathname);
+      out.push(el("div", { class: "h9p-who-more" }, n + " more on " + rest.length + (rest.length === 1 ? " other server" : " other servers") + (here ? ", all in the list above." : ". "),
+        here ? null : el("a", { href: new URL("servers/", root).href, text: "See every server" })));
+    }
+    for (const [key, list, label, cls] of [["elsewhere", data.elsewhere, "In game, server not shown", "is-online"], ["web", data.web, "In the web client", "is-web"], ["site", data.site, "On the site", "is-site"]]) {
+      if (list && list.length) out.push(whoRow(key, label, null, null, amount(list), list, cls, isOpen(key)));
+    }
+    return out;
+  }
+
+  // Online now: only how many, as a button that opens who and where. Given the element drawn
+  // before, it is brought up to date in place, so it stays open and keeps the keyboard.
+  function renderOnline(data, before) {
+    style();
+    if (!data) return before || el("div", { class: "h9p-online-box" });
+    // data.players counts everyone in game, also past what the lists hold
+    const web = (data.web || []).length, site = (data.site || []).length, listed = (data.servers || []).reduce((n, s) => n + s.players.length, (data.elsewhere || []).length);
+    const guests = (data.servers || []).reduce((n, s) => n + guestCount(s), 0);
+    const playing = Math.max(Number(data.players) || 0, listed) + Math.max(Number(data.guests) || 0, guests), count = playing + web + site, more = web >= LIST_LIMIT || site >= LIST_LIMIT;
+    // who looks at the site without being signed in: a number of its own (h9web/lib/guests.js)
+    const visitors = typeof data.siteGuests === "number" ? DOT + data.siteGuests.toLocaleString("en-US") + (data.siteGuests === 1 ? " guest" : " guests") + " online" : "";
+    if (!count) return el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), data.siteGuests ? "0 online" + visitors : "Nobody online right now");
+    const box = before && before.matches("details.h9p-who") ? before
+      : el("details", { class: "h9p-who" }, el("summary"), el("div", { class: "h9p-who-list" }));
+    box.firstChild.replaceChildren(el("i", { class: "h9p-dot " + (playing ? "is-online" : web ? "is-web" : "is-site") }), count.toLocaleString("en-US") + (more ? "+" : "") + " online" + visitors);
+    // drawn anew in place: the scroll, the keyboard's place and the rows somebody opened or closed stay
+    const list = box.lastChild, top = list.scrollTop, chosen = box.h9rows || (box.h9rows = new Map());
+    const at = list.contains(document.activeElement) ? document.activeElement : null, row = at && at.closest("[data-h9-row]");
+    const place = at && { row: row && row.getAttribute("data-h9-row"), card: at.getAttribute("data-h9-card") };
+    list.replaceChildren(...whoList(data, count, chosen));
+    for (const d of list.querySelectorAll("details")) d.firstChild.addEventListener("click", () => chosen.set(d.getAttribute("data-h9-row"), !d.open));
+    list.scrollTop = top;
+    if (place) {
+      const d = [...list.querySelectorAll("[data-h9-row]")].find((n) => n.getAttribute("data-h9-row") === place.row);
+      const a = d && (place.card ? [...d.querySelectorAll("[data-h9-card]")].find((n) => n.getAttribute("data-h9-card") === place.card) : d.firstChild);
+      if (a) a.focus({ preventScroll: true });
     }
     return box;
   }
+
+  function drawOnline(node, data) {
+    const before = node.firstElementChild, now = renderOnline(data, before);
+    if (now !== before) node.replaceChildren(now);
+  }
+
+  // a click beside the open list, or Escape, closes it (not while a player's card lies over the page)
+  document.addEventListener("click", (e) => {
+    for (const d of document.querySelectorAll("details.h9p-who[open]")) if (e.target.isConnected && !d.contains(e.target) && !e.target.closest(".h9p-modal")) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || document.querySelector(".h9p-modal")) return;
+    for (const d of document.querySelectorAll("details.h9p-who[open]")) { d.open = false; d.firstChild.focus(); }
+  });
 
   // The signed-in player's own presence: everything, whatever the privacy switches say.
   function renderAccount(me) {
@@ -557,7 +662,7 @@
       if (text) body.append(el("div", { class: "h9p-detail", text }));
     }
     if ((me.sessions || []).length) {
-      body.append(el("span", { class: "h9p-sub", text: "LATEST SESSIONS" }));
+      body.append(el("span", { class: "h9p-sub", text: "Latest sessions" }));
       body.append(el("ul", { class: "h9p-list" }, me.sessions.slice(0, 5).map((x) =>
         el("li", { text: x.server.name + DOT + duration(x.seconds) + DOT + ago(x.ended) + (x.name ? DOT + "as " + x.name : "") + (x.via === "web" ? DOT + "in the browser" : "") }))));
     }
@@ -572,11 +677,11 @@
 
   // The privacy switches, for the ACCOUNT page: each saved as soon as it is changed.
   const SWITCHES = [
-    ["game", "SHOW THAT I'M IN GAME", "Others see when you are in game on an H9 server."],
-    ["where", "SHOW WHICH SERVER AND MAP", "With the above: which server, map and mode, with the map's picture."],
-    ["web", "SHOW WHEN I'M IN THE WEB CLIENT", "Others see when the web client is open and you are in its menu."],
-    ["site", "SHOW WHEN I'M ON THE SITE", "Others see when you used havoc9.org in the last few minutes, signed in."],
-    ["playtime", "SHOW MY PLAYTIME", "Your playtime and the PLAYS IN GAME badge."],
+    ["game", "Show that I'm in game", "Others see when you are in game on an H9 server."],
+    ["where", "Show which server and map", "With the above: which server, map and mode, with the map's picture."],
+    ["web", "Show when I'm in the web client", "Others see when the web client is open and you are in its menu."],
+    ["site", "Show when I'm on the site", "Others see when you used havoc9.org in the last few minutes, signed in."],
+    ["playtime", "Show my playtime", "Your playtime and the PLAYS IN GAME badge."],
     ["lastSeen", "SHOW \"LAST SEEN\"", "When you are none of the above: when you were last seen, in what you show."],
   ];
 
@@ -668,7 +773,7 @@
     closeCard();
     opener = document.activeElement;
     const content = el("div", null, el("div", { class: "h9p-card" }, el("div", { class: "h9p-card-body" }, el("span", { class: "h9p-quiet", text: "Loading " + name + "..." }))));
-    const close = el("button", { type: "button", class: "h9p-modal-close", text: "CLOSE" });
+    const close = el("button", { type: "button", class: "h9p-modal-close", text: "Close" });
     close.addEventListener("click", closeCard);
     const box = el("div", { class: "h9p-modal-box" }, close, content);
     modal = el("div", { class: "h9p-modal", role: "dialog", "aria-modal": "true", "aria-label": name + "'s player card" }, box);
@@ -773,12 +878,13 @@
     if (live.length) {
       const draw = () => fetchNow().then((data) => {
         for (const n of of("now")) if (data || !n.childNodes.length) n.replaceChildren(renderNow(data));
-        for (const n of of("online")) if (data || !n.childNodes.length) n.replaceChildren(renderOnline(data));
+        for (const n of of("online")) if (data || !n.childNodes.length) drawOnline(n, data);
       });
       work.push(draw());
       for (const n of live) refreshEvery(n, () => fetchNow().then((data) => {
         if (!data) return;
-        n.replaceChildren(n.getAttribute("data-h9-presence") === "now" ? renderNow(data) : renderOnline(data));
+        if (n.getAttribute("data-h9-presence") === "now") n.replaceChildren(renderNow(data));
+        else drawOnline(n, data);
       }));
     }
 

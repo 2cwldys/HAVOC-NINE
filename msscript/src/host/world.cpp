@@ -43,7 +43,10 @@ CBaseEntity *MSHost_Unbind(edict_t *pEdict);
 	"monsters/great_shambler_mutant;monsters/great_shambler_mutant_toxic;monsters/great_shambler_mutant_acid;" \
 	"monsters/great_shambler_mutant_alpha;" \
 	"monsters/tube_mutant;monsters/tube_mutant_toxic;monsters/tube_mutant_acid;monsters/tube_mutant_alpha;" \
-	"monsters/huge_mutant;monsters/huge_mutant_toxic;monsters/huge_mutant_acid;monsters/huge_mutant_alpha;"
+	"monsters/huge_mutant;monsters/huge_mutant_toxic;monsters/huge_mutant_acid;monsters/huge_mutant_alpha;" \
+	"monsters/rust_hound_mutant;monsters/rust_hound_mutant_toxic;monsters/rust_hound_mutant_acid;monsters/rust_hound_mutant_alpha;" \
+	"monsters/gatecrusher_mutant;monsters/gatecrusher_mutant_toxic;monsters/gatecrusher_mutant_acid;monsters/gatecrusher_mutant_alpha;" \
+	"monsters/sand_reaper_mutant;monsters/sand_reaper_mutant_toxic;monsters/sand_reaper_mutant_acid;monsters/sand_reaper_mutant_alpha;"
 
 static bool s_MapStarted;
 static msmode_e s_Mode = MSMODE_OFF;
@@ -84,7 +87,16 @@ static msmode_e DecideMode(const char *pszMap)
 msmode_e MSHost_Mode() { return s_Mode; }
 // Mutants now and then: on a roleplay map, and with msscript_mutants_all on every other map too, as a third side in its game.
 // Not on an adv_ map, which has monsters of its own, nor where msscript_mode is off, nor on a map whose name begins with a
-// word of msscript_mutants_not
+// word of msscript_mutants_not, and never on an EntMod map (the owner, 2026-12-22), a map with "entmap" or "entmod" in its name
+static bool EntModMap(const char *pszMap)
+{
+	for (; pszMap && *pszMap; pszMap++)
+	{
+		if (!strnicmp(pszMap, "entmap", 6) || !strnicmp(pszMap, "entmod", 6))
+			return true;
+	}
+	return false;
+}
 static bool NotHere(const char *pszMap)
 {
 	const char *psz = CVAR_GET_STRING("msscript_mutants_not");
@@ -102,9 +114,46 @@ static bool DecideLurkers(const char *pszMap)
 	if (s_Mode == MSMODE_RP)
 		return true;
 	const char *pszSet = CVAR_GET_STRING("msscript_mode");
-	return s_Mode != MSMODE_ADVENTURE && !NotHere(pszMap) && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
+	return s_Mode != MSMODE_ADVENTURE && !EntModMap(pszMap) && !NotHere(pszMap) && !(pszSet && !stricmp(pszSet, "off")) && CVAR_GET_FLOAT("msscript_mutants") >= 1 && CVAR_GET_FLOAT("msscript_mutants_all") != 0;
 }
 bool MSHost_Lurkers() { return s_Lurkers; }
+// HAVOC 9's Strategy mode (ts_strategy.amxx, docs/STRATEGY.txt): a map named h9_st_, or one whose own mapconfig
+// (mapconfigs/<map>.cfg, which h9_autoconfig runs after the precache) sets st_enabled 2, as ts_strategy's claim has it.
+// Decided as the map starts, so that its soldiers are loaded then (guards.cpp) and its net may be big (lurkers.cpp)
+static bool s_Strategy;
+static bool MapconfigSays(const char *pszMap, const char *pszName, const char *pszValue)
+{
+	char cPath[128];
+	_snprintf(cPath, sizeof(cPath) - 1, "mapconfigs/%s.cfg", pszMap);
+	cPath[sizeof(cPath) - 1] = 0;
+	int Size = 0;
+	byte *pFile = LOAD_FILE_FOR_ME(cPath, &Size);
+	if (!pFile)
+		return false;
+	bool Says = false;
+	size_t Len = strlen(pszName);
+	for (const char *p = (const char *)pFile, *End = p + Size; p < End;)
+	{
+		const char *Eol = p;
+		while (Eol < End && *Eol != '\n')
+			Eol++;
+		while (p < Eol && (*p == ' ' || *p == '\t'))
+			p++;
+		if ((size_t)(Eol - p) > Len && !strnicmp(p, pszName, Len) && (p[Len] == ' ' || p[Len] == '\t'))
+		{
+			const char *v = p + Len;
+			while (v < Eol && (*v == ' ' || *v == '\t' || *v == '"'))
+				v++;
+			size_t n = strlen(pszValue);
+			Says = (size_t)(Eol - v) >= n && !strncmp(v, pszValue, n) && (v + n == Eol || v[n] == '"' || v[n] == ' ' || v[n] == '\t' || v[n] == '\r');
+		}
+		p = Eol + 1;
+	}
+	FREE_FILE(pFile);
+	return Says;
+}
+static bool DecideStrategy(const char *pszMap) { return !strnicmp(pszMap, "h9_st_", 6) || MapconfigSays(pszMap, "st_enabled", "2"); }
+bool MSHost_Strategy() { return s_Strategy; }
 bool MSHost_OutOfPlay(entvars_t *pev)
 {
 	return FBitSet(pev->flags, FL_CLIENT) && (pev->iuser1 || FBitSet(pev->flags, FL_SPECTATOR) || pev->movetype == MOVETYPE_NOCLIP ||
@@ -125,6 +174,7 @@ void MSHost_MapStart(const char *pszMapName)
 	s_MapStarted = true;
 	s_Mode = DecideMode(pszMapName);
 	s_Lurkers = DecideLurkers(pszMapName);
+	s_Strategy = DecideStrategy(pszMapName);
 	ALERT(at_console, "msscript: %s plays %s\n", pszMapName, s_Mode == MSMODE_OFF ? "no adventure (msscript_mode, or adv_, rp_, tsrp_ maps)" : MSHost_ModeName());
 	g_fInPrecache = true;
 	s_Loaded.clear();
@@ -151,6 +201,9 @@ void MSHost_MapStart(const char *pszMapName)
 		TokenizeString(pszList && *pszList ? pszList : MSHOST_MONSTERS, Monsters);
 	else if (s_Lurkers)
 		TokenizeString(MSHOST_MUTANTS, Monsters);
+	// and on a Strategy map the adventure's Mutant, the neutral zones' defender (ts_strategy, ST_DEF_MUTANT: msscript_monster_at mutant)
+	if (s_Mode == MSMODE_OFF && !strnicmp(pszMapName, "h9_st_", 6))
+		Monsters.add("monsters/zombie");
 	for (int i = 0; i < Monsters.size(); i++)
 	{
 		ALERT(at_console, "msscript: precaching monster %s\n", Monsters[i].c_str());

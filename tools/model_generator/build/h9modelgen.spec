@@ -22,12 +22,15 @@ SMAK = REPO / "SMAK"
 ICON = BMP / "h9.ico"
 
 datas = [(str(HERE / "README.txt"), "."), (str(HERE / "CLI.txt"), "."),
-         (str(HERE / "mg" / "smak_build.mjs"), "mg"), (str(HERE / "mg" / "smak_retexture.mjs"), "mg"),
+         (str(HERE / "mg" / "smak_build.mjs"), "mg"), (str(HERE / "mg" / "smak_retexture.mjs"), "mg"), (str(HERE / "mg" / "smak_look.mjs"), "mg"),
+         (str(HERE / "mg" / "smak_test.mjs"), "mg"), (str(HERE / "mg" / "agent_files.json"), "mg"),
          (str(HERE / "mg" / "triposr_files.json"), "mg"),
          (str(HERE / "mg" / "pose_files.json"), "mg"),
          # --shape blender: what setup --with-blender fetches, and the script Blender runs (a file Blender reads, not a module)
          (str(HERE / "mg" / "base_files.json"), "mg"), (str(HERE / "mg" / "blender_files.json"), "mg"),
-         (str(HERE / "mg" / "bl" / "finish.py"), str(Path("mg") / "bl"))]
+         *[(str(HERE / "mg" / "bl" / f), str(Path("mg") / "bl")) for f in ("finish.py", "mend.py", "touch.py")]]
+# the playermodel maker's loop closing (mg/paths.py topo())
+datas.append((str(HERE.parent / "playermodel_gui" / "core" / "topo.py"), str(Path("playermodel_gui") / "core")))
 for d in ("src", "core", "make", "check", "cli", "kits", "profiles", "bin"):
     for f in sorted((SMAK / d).rglob("*")):
         if f.is_file() and f.suffix in (".mjs", ".js", ".json") and "node_modules" not in f.parts:
@@ -45,7 +48,7 @@ a = Analysis(
         "numpy", filter=lambda n: not any(s in n for s in (".tests", ".testing", "distutils", "f2py", "_pyinstaller", "typing"))),
     hookspath=[],
     excludes=["torch", "torchvision", "matplotlib", "scipy", "pandas", "IPython",
-              "notebook", "pytest", "pip", "onnxruntime", "cv2", "sklearn", "numba", "tensorflow", "tkinter", "core.jobs", "ui",
+              "notebook", "pytest", "pip", "onnxruntime", "cv2", "sklearn", "numba", "tensorflow", "core.jobs", "ui",
               # TripoSR is a .venv install only (setup --with-triposr): the standalone build carves
               "einops", "omegaconf", "yaml", "antlr4", "sympy", "networkx", "jinja2", "fsspec", "tsr",
               # the pose model (setup --with-pose) is a .venv install only too

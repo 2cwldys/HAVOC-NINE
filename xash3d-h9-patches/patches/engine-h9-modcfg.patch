@@ -1,0 +1,25 @@
+diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
+index d7582ca..a0afbaf 100644
+--- a/engine/common/h9_mods.c
++++ b/engine/common/h9_mods.c
+@@ -373,8 +373,9 @@ static const struct
+ } s_allowed[] =
+ {
+ 	{ "maps/",        " bsp ",         KIND_MAP,     true },
+ 	{ "maps/",        " txt ",         KIND_OTHER,   true },
++	{ "mapconfigs/",  " cfg ",         KIND_OTHER,   true }, // run when that map starts in a game this PC hosts
+ 	{ "models/",      " mdl ",         KIND_MODEL,   false },
+ 	{ "sound/",       " wav mp3 ogg ", KIND_SOUND,   false },
+ 	{ "sprites/",     " spr ",         KIND_SPRITE,  false },
+ 	{ "materials/",   " tga png bmp ", KIND_TEXTURE, false },
+@@ -420,9 +421,9 @@ static int Mods_CmpPath( const void *a, const void *b )
+ 
+ // before any mod is there, or the game's own files could not be told from a mod's
+ static void Mods_ReadOwn( void )
+ {
+-	static const char *const what[] = { "maps/*.bsp", "maps/*.txt", "*.wad" };
++	static const char *const what[] = { "maps/*.bsp", "maps/*.txt", "mapconfigs/*.cfg", "*.wad" };
+ 	int i, j;
+ 
+ 	if( mods.ownread )
+ 		return;

@@ -1,0 +1,536 @@
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index ce25873..e9e9c0d 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -434,6 +434,8 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel );
+ qboolean R_NewRenderStudioCover( void );
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname );
+ void R_NewRenderStudioMeshEnd( void );
++void R_NewRenderStudioMeshes( qboolean begin );
++extern convar_t h9_nr_batch;
+ void R_NewRenderStudioFog( float start, float end );
+ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts );
+ qboolean R_NewRenderWantSelfShadow( void );
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index 29d1d80..92f5675 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -17,6 +17,9 @@ GNU General Public License for more details.
+ #include "xash3d_mathlib.h"
+ #include "studio.h"
+ #include "gl_nrground.h"
++#if !XASH_GLES
++#include "gl_nruniform.h"
++#endif
+ 
+ /*
+ ================
+@@ -141,6 +144,7 @@ void R_NewRenderRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_batch );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_dist );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_mirror_dist );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_playermodels );
+@@ -10282,6 +10286,7 @@ static struct
+ 	int lights[NR_SURF_LIGHTS];
+ 	int numlights;
+ 	int probe;
++	int open;           // the pass stays open from one mesh to the next: 1, or 2 and up for one with that glass and mask
+ 	qboolean cover;     // the weather is on this model: so much snow, water and sand
+ 	float snow, water, sand;
+ } nrm;
+@@ -10350,6 +10355,18 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+ 		mat = NR_MAT_PLASTIC;
+ 
+ 	nr.cur = nrm.cover ? &nr_ground[2] : &nr.model;
++	if( nrm.open )
++	{
++		const int kind = 2 + ( glass ? 1 : 0 ) + ( FBitSet( flags, STUDIO_NF_MASKED ) ? 2 : 0 );
++
++		if( nrm.open == kind )
++		{
++			GL_SelectTexture( XASH_TEXTURE0 );
++			NR_SetMaterial( mat, 0.0f, 0.0f );
++			return true;
++		}
++		nrm.open = kind;
++	}
+ 	NR_BeginPass( glass, FBitSet( flags, STUDIO_NF_MASKED ) ? true : false, false );
+ 	if( nrm.cover )
+ 		R_BodyBind( nr.cur->program, nrm.snow, nrm.water, nrm.sand );
+@@ -10365,10 +10382,26 @@ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const cha
+ 
+ void R_NewRenderStudioMeshEnd( void )
+ {
++	if( nrm.open )
++		return;
+ 	NR_EndPass();
+ 	nr.cur = &nr.surf;
+ }
+ 
++// H9 (engine-h9-nrbatch.patch): the pass over several meshes of one model, one after the other: what they share is set once
++void R_NewRenderStudioMeshes( qboolean begin )
++{
++	if( begin )
++	{
++		nrm.open = 1;
++		return;
++	}
++	if( nrm.open > 1 )
++		NR_EndPass();
++	nrm.open = 0;
++	nr.cur = &nr.surf;
++}
++
+ /*
+ ================
+ the coverage check
+@@ -10635,6 +10668,7 @@ qboolean R_NewRenderStudioBegin( cl_entity_t *e, qboolean viewmodel ) { (void)e;
+ qboolean R_NewRenderStudioMeshBegin( int flags, const char *modelname, const char *texname ) { (void)flags; (void)modelname; (void)texname; return false; }
+ qboolean R_NewRenderStudioCover( void ) { return false; }
+ void R_NewRenderStudioMeshEnd( void ) { }
++void R_NewRenderStudioMeshes( qboolean begin ) { (void)begin; }
+ void R_NewRenderStudioFog( float start, float end ) { (void)start; (void)end; }
+ qboolean R_NewRenderSkyMask( void ) { return false; }
+ qboolean R_NewRenderComposite( const gl_rendertarget_t *scene, const gl_rendertarget_t *depth, const gl_rendertarget_t *screen )
+diff --git a/ref/gl/gl_nruniform.c b/ref/gl/gl_nruniform.c
+new file mode 100644
+index 0000000..622af3d
+--- /dev/null
++++ b/ref/gl/gl_nruniform.c
+@@ -0,0 +1,170 @@
++/*
++gl_nruniform.c - h9_newrenderer: a uniform its program holds already is not sent again (gl_nruniform.h)
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#include "gl_local.h"
++
++CVAR_DEFINE_AUTO( h9_nr_batch, "1", 0, "h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before" );
++
++#if !XASH_GLES
++#define NRU_OWN
++#include "gl_nruniform.h"
++
++#define NRU_PROGRAMS 48
++#define NRU_LOCS     512
++#define NRU_FLOATS   4096
++
++typedef struct
++{
++	GLhandleARB program;
++	int used;                  // of v
++	short at[NRU_LOCS];        // where in v a location's values are
++	short num[NRU_LOCS];       // how many, 0 none yet
++	float v[NRU_FLOATS];
++} nru_program_t;
++
++static nru_program_t nru[NRU_PROGRAMS], *nru_cur;
++
++static void NRU_Forget( GLhandleARB program )
++{
++	for( int i = 0; i < NRU_PROGRAMS; i++ )
++	{
++		if( nru[i].program != program )
++			continue;
++		nru[i].program = 0;
++		if( nru_cur == &nru[i] )
++			nru_cur = NULL;
++	}
++}
++
++// true: the program in use has these values there already
++static qboolean NRU_Has( GLint loc, int num, const void *v )
++{
++	nru_program_t *p = nru_cur;
++
++	if( loc < 0 )
++		return true; // the program has no such uniform: the driver would do nothing
++	if( !p || loc >= NRU_LOCS )
++		return false;
++
++	if( num > p->num[loc] )
++	{
++		if( p->used + num > NRU_FLOATS )
++		{
++			p->num[loc] = 0;
++			return false;
++		}
++		p->at[loc] = p->used;
++		p->num[loc] = num;
++		p->used += num;
++	}
++	else if( !memcmp( &p->v[p->at[loc]], v, num * 4 ))
++		return h9_nr_batch.value > 0.0f;
++
++	memcpy( &p->v[p->at[loc]], v, num * 4 );
++	return false;
++}
++
++GLhandleARB NRU_Create( void )
++{
++	const GLhandleARB program = pglCreateProgramObjectARB();
++
++	NRU_Forget( program ); // a new context gives old names again
++	return program;
++}
++
++void NRU_Delete( GLhandleARB object )
++{
++	NRU_Forget( object );
++	pglDeleteObjectARB( object );
++}
++
++void NRU_Use( GLhandleARB program )
++{
++	pglUseProgramObjectARB( program );
++	if( nru_cur && nru_cur->program == program )
++		return;
++
++	nru_cur = NULL;
++	if( !program )
++		return;
++
++	for( int i = 0; i < NRU_PROGRAMS; i++ )
++	{
++		if( nru[i].program == program )
++		{
++			nru_cur = &nru[i];
++			return;
++		}
++	}
++	for( int i = 0; i < NRU_PROGRAMS; i++ )
++	{
++		if( nru[i].program )
++			continue;
++		nru_cur = &nru[i];
++		nru_cur->program = program;
++		nru_cur->used = 0;
++		memset( nru_cur->num, 0, sizeof( nru_cur->num ));
++		return;
++	}
++}
++
++void NRU_1i( GLint loc, GLint v )
++{
++	if( !NRU_Has( loc, 1, &v ))
++		pglUniform1iARB( loc, v );
++}
++
++void NRU_1f( GLint loc, GLfloat a )
++{
++	if( !NRU_Has( loc, 1, &a ))
++		pglUniform1fARB( loc, a );
++}
++
++void NRU_2f( GLint loc, GLfloat a, GLfloat b )
++{
++	const float v[2] = { a, b };
++
++	if( !NRU_Has( loc, 2, v ))
++		pglUniform2fARB( loc, a, b );
++}
++
++void NRU_3f( GLint loc, GLfloat a, GLfloat b, GLfloat c )
++{
++	const float v[3] = { a, b, c };
++
++	if( !NRU_Has( loc, 3, v ))
++		pglUniform3fARB( loc, a, b, c );
++}
++
++void NRU_4f( GLint loc, GLfloat a, GLfloat b, GLfloat c, GLfloat d )
++{
++	const float v[4] = { a, b, c, d };
++
++	if( !NRU_Has( loc, 4, v ))
++		pglUniform4fARB( loc, a, b, c, d );
++}
++
++void NRU_4fv( GLint loc, GLsizei count, const GLfloat *v )
++{
++	if( !NRU_Has( loc, count * 4, v ))
++		pglUniform4fvARB( loc, count, v );
++}
++
++// always the same way round: a location is set with one transpose
++void NRU_M4( GLint loc, GLsizei count, GLboolean transpose, const GLfloat *v )
++{
++	if( !NRU_Has( loc, count * 16, v ))
++		pglUniformMatrix4fvARB( loc, count, transpose, v );
++}
++#endif // !XASH_GLES
+diff --git a/ref/gl/gl_nruniform.h b/ref/gl/gl_nruniform.h
+new file mode 100644
+index 0000000..e360745
+--- /dev/null
++++ b/ref/gl/gl_nruniform.h
+@@ -0,0 +1,57 @@
++/*
++gl_nruniform.h - h9_newrenderer: a uniform its program holds already is not sent again
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++#ifndef GL_NRUNIFORM_H
++#define GL_NRUNIFORM_H
++
++// a program keeps its uniforms while another one is in use, so what a pass over one mesh set need not go to the driver again for the
++// next. gl_newrender.c's calls come here by the names below; h9_nr_batch 0 sends every one. Only for programs made and used through
++// these names: another file that sets a uniform of the same program must be the only one to set it (gl_nrground.c's uGndNow)
++extern convar_t h9_nr_batch;
++
++GLhandleARB NRU_Create( void );
++void NRU_Delete( GLhandleARB object );
++void NRU_Use( GLhandleARB program );
++void NRU_1i( GLint loc, GLint v );
++void NRU_1f( GLint loc, GLfloat a );
++void NRU_2f( GLint loc, GLfloat a, GLfloat b );
++void NRU_3f( GLint loc, GLfloat a, GLfloat b, GLfloat c );
++void NRU_4f( GLint loc, GLfloat a, GLfloat b, GLfloat c, GLfloat d );
++void NRU_4fv( GLint loc, GLsizei count, const GLfloat *v );
++void NRU_M4( GLint loc, GLsizei count, GLboolean transpose, const GLfloat *v );
++
++#ifndef NRU_OWN
++#undef pglCreateProgramObjectARB
++#undef pglDeleteObjectARB
++#undef pglUseProgramObjectARB
++#undef pglUniform1iARB
++#undef pglUniform1fARB
++#undef pglUniform2fARB
++#undef pglUniform3fARB
++#undef pglUniform4fARB
++#undef pglUniform4fvARB
++#undef pglUniformMatrix4fvARB
++#define pglCreateProgramObjectARB NRU_Create
++#define pglDeleteObjectARB        NRU_Delete
++#define pglUseProgramObjectARB    NRU_Use
++#define pglUniform1iARB           NRU_1i
++#define pglUniform1fARB           NRU_1f
++#define pglUniform2fARB           NRU_2f
++#define pglUniform3fARB           NRU_3f
++#define pglUniform4fARB           NRU_4f
++#define pglUniform4fvARB          NRU_4fv
++#define pglUniformMatrix4fvARB    NRU_M4
++#endif
++
++#endif // GL_NRUNIFORM_H
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index f37d577..bdbe3a1 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -2186,6 +2186,9 @@ static void R_StudioDrawArrays( uint startverts, uint startelems )
+ 		pglDisableClientState( GL_COLOR_ARRAY );
+ }
+ 
++// H9 (engine-h9-nrbatch.patch): where in the arrays the mesh submitted last begins: h9_newrenderer's pass draws it from there again
++static struct { uint verts, elems; } nr_studio_mesh;
++
+ /*
+ ===============
+ R_StudioSubmitMesh
+@@ -2200,8 +2203,8 @@ static void R_StudioSubmitMesh( short *ptricmds, vec3_t *pstudionorms, float s,
+ 	}
+ 	else if( r_studio_drawelements.value )
+ 	{
+-		uint startArrayVerts = g_studio.numverts;
+-		uint startArrayElems = g_studio.numelems;
++		uint startArrayVerts = nr_studio_mesh.verts = g_studio.numverts;
++		uint startArrayElems = nr_studio_mesh.elems = g_studio.numelems;
+ 
+ 		if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
+ 			R_StudioBuildArrayChromeMesh( ptricmds, pstudionorms, s, t, shellscale );
+@@ -2324,6 +2327,89 @@ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float
+ 	}
+ }
+ 
++// H9 (engine-h9-nrbatch.patch): the tangent frame of each normal, made once
++static vec3_t nr_studio_tans[MAXSTUDIOVERTS], nr_studio_bits[MAXSTUDIOVERTS];
++
++static void R_StudioTangent( int k )
++{
++	const float *n = nr_studio_norms[k];
++	vec3_t axis;
++
++	if( fabsf( n[2] ) < 0.9f )
++		VectorSet( axis, 0.0f, 0.0f, 1.0f );
++	else VectorSet( axis, 1.0f, 0.0f, 0.0f );
++	CrossProduct( n, axis, nr_studio_tans[k] );
++	VectorNormalize( nr_studio_tans[k] );
++	CrossProduct( n, nr_studio_tans[k], nr_studio_bits[k] );
++}
++
++// the arrays R_StudioSubmitMesh made hold this mesh whole: the places, the light and the triangles
++static qboolean R_StudioNewRenderArrays( void )
++{
++	return h9_nr_batch.value > 0.0f && r_studio_drawelements.value && !FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME );
++}
++
++// H9 (engine-h9-nrbatch.patch): R_StudioDrawNewRender with one call to the driver for the mesh, not some for each of its corners.
++// verts, elems, endelems: where R_StudioSubmitMesh put it
++static void R_StudioDrawNewRenderArrays( short *ptricmds, float s, float t, uint verts, uint elems, uint endelems )
++{
++	static struct { vec3_t normal, tan, bit, light; vec2_t st; } out[MAXSTUDIOVERTS];
++	const qboolean cover = R_NewRenderStudioCover();
++	const qboolean weights = FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ) && m_pSubModel->blendvertinfoindex != 0;
++	const matrix3x4 *rest = cover && !weights ? R_StudioRestBones() : NULL;
++	const byte *vertbone = (const byte *)m_pStudioHeader + m_pSubModel->vertinfoindex;
++	const vec3_t *mverts = (const vec3_t *)((const byte *)m_pStudioHeader + m_pSubModel->vertindex);
++	uint v = verts;
++	int i;
++
++	if( endelems == elems )
++		return;
++
++	while(( i = *( ptricmds++ )))
++	{
++		for( i = abs( i ); i > 0; i--, ptricmds += 4, v++ )
++		{
++			VectorCopy( nr_studio_norms[ptricmds[1]], out[v].normal );
++			if( rest )
++				Matrix3x4_VectorTransform( rest[vertbone[ptricmds[0]]], mverts[ptricmds[0]], out[v].tan );
++			else if( cover )
++				VectorCopy( mverts[ptricmds[0]], out[v].tan );
++			else VectorCopy( nr_studio_tans[ptricmds[1]], out[v].tan );
++			VectorCopy( nr_studio_bits[ptricmds[1]], out[v].bit );
++			VectorSet( out[v].light, g_studio.arraycolor[v][0] / 255.0f, g_studio.arraycolor[v][1] / 255.0f, g_studio.arraycolor[v][2] / 255.0f );
++			if( FBitSet( g_nFaceFlags, STUDIO_NF_UV_COORDS ))
++				Vector2Set( out[v].st, HalfToFloat( ptricmds[2] ), HalfToFloat( ptricmds[3] ));
++			else Vector2Set( out[v].st, ptricmds[2] * s, ptricmds[3] * t );
++		}
++	}
++
++	pglEnableClientState( GL_VERTEX_ARRAY );
++	pglVertexPointer( 3, GL_FLOAT, 12, g_studio.arrayverts );
++	pglEnableClientState( GL_NORMAL_ARRAY );
++	pglNormalPointer( GL_FLOAT, sizeof( out[0] ), out[0].normal );
++	for( i = 4; i >= 2; i-- )
++	{
++		pglClientActiveTextureARB( GL_TEXTURE0_ARB + i );
++		pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++		pglTexCoordPointer( 3, GL_FLOAT, sizeof( out[0] ), i == 4 ? out[0].light : i == 3 ? out[0].bit : out[0].tan );
++	}
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++	pglEnableClientState( GL_TEXTURE_COORD_ARRAY );
++	pglTexCoordPointer( 2, GL_FLOAT, sizeof( out[0] ), out[0].st );
++
++	GL_DrawRangeElements( GL_TRIANGLES, verts, v - 1, endelems - elems, GL_UNSIGNED_SHORT, &g_studio.arrayelems[elems] );
++
++	pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	for( i = 4; i >= 2; i-- )
++	{
++		pglClientActiveTextureARB( GL_TEXTURE0_ARB + i );
++		pglDisableClientState( GL_TEXTURE_COORD_ARRAY );
++	}
++	pglClientActiveTextureARB( GL_TEXTURE0_ARB );
++	pglDisableClientState( GL_NORMAL_ARRAY );
++	pglDisableClientState( GL_VERTEX_ARRAY );
++}
++
+ static const studio_lod_t *g_lod; // H9 (engine-h9-farcull.patch): the copy m_pSubModel is drawn with, NULL the model as it is
+ 
+ // H9 (engine-h9-farcull.patch): the copy of this submodel for how far off it stands (gl_h9lod.c). A view model, a glow shell and the
+@@ -2349,6 +2435,17 @@ static const studio_lod_t *R_StudioLodNow( void )
+ 	return R_StudioLodPick( m_pStudioHeader, m_pSubModel, origin, radius * Q_max( scale, 1.0f ), scale );
+ }
+ 
++// one of the meshes adds its light to what is behind it
++static qboolean R_StudioAnyAdditive( const mstudiotexture_t *ptexture, const short *pskinref, const mstudiomesh_t *pmesh )
++{
++	for( int i = 0; i < m_pSubModel->nummesh; i++ )
++	{
++		if( FBitSet( ptexture[pskinref[pmesh[i].skinref]].flags | g_nForceFaceFlags, STUDIO_NF_ADDITIVE ))
++			return true;
++	}
++	return false;
++}
++
+ static void R_StudioDrawPoints( void )
+ {
+ 	float		shellscale = 0.0f;
+@@ -2511,8 +2608,14 @@ static void R_StudioDrawPoints( void )
+ 				VectorCopy( g_studio.norms[i], nr_studio_norms[i] );
+ 			else Matrix3x4_VectorRotate( g_studio.bonestransform[pnb[i]], pstudionorms[i], nr_studio_norms[i] );
+ 			VectorNormalize( nr_studio_norms[i] );
++			R_StudioTangent( i );
+ 		}
+ 	}
++	// H9 (engine-h9-nrbatch.patch): the pass comes over the meshes together, after all of them: what lies before what is the depth's
++	// matter either way. Where a mesh is blended over the others it comes after each, as before
++	const qboolean nr_arrays = nr_model && R_StudioNewRenderArrays();
++	const qboolean nr_together = nr_arrays && m_pSubModel->nummesh <= 64 && R_ModelOpaque( RI.currententity->curstate.rendermode ) && !R_StudioAnyAdditive( ptexture, pskinref, pmesh );
++	struct { uint verts, elems, endelems; } nr_mesh[64];
+ 
+ 	// backface culling for left-handed weapons
+ 	//
+@@ -2601,9 +2704,17 @@ static void R_StudioDrawPoints( void )
+ 		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
+ 		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
+ 			R_NewRenderShadowCaster( ptricmds, g_studio.verts );
+-		if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
++		if( nr_together )
+ 		{
+-			R_StudioDrawNewRender( ptricmds, pstudionorms, s, t );
++			nr_mesh[j].verts = nr_studio_mesh.verts;
++			nr_mesh[j].elems = nr_studio_mesh.elems;
++			nr_mesh[j].endelems = g_studio.numelems;
++		}
++		else if( nr_model && R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
++		{
++			if( nr_arrays )
++				R_StudioDrawNewRenderArrays( ptricmds, s, t, nr_studio_mesh.verts, nr_studio_mesh.elems, g_studio.numelems );
++			else R_StudioDrawNewRender( ptricmds, pstudionorms, s, t );
+ 			R_NewRenderStudioMeshEnd();
+ 		}
+ 		g_sheen.mesh = false;
+@@ -2633,6 +2744,31 @@ static void R_StudioDrawPoints( void )
+ 		R_H9SpeedsModel( RI.currentmodel, numtris );
+ 		tr.blend = oldblend;
+ 	}
++
++	if( !nr_together )
++		return;
++
++	R_NewRenderStudioMeshes( true );
++	for( int j = 0; j < m_pSubModel->nummesh; j++ )
++	{
++		pmesh = g_studio.meshes[j].mesh;
++		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh->triindex);
++
++		if( lod )
++		{
++			const int n = pmesh - (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex);
++
++			if( lod->mesh[n].numtris <= 0 )
++				continue;
++			ptricmds = lod->mesh[n].cmds;
++		}
++
++		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
++		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
++		if( R_NewRenderStudioMeshBegin( g_nFaceFlags, RI.currentmodel ? RI.currentmodel->name : NULL, ptexture[pskinref[pmesh->skinref]].name ))
++			R_StudioDrawNewRenderArrays( ptricmds, 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width, 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height, nr_mesh[j].verts, nr_mesh[j].elems, nr_mesh[j].endelems );
++	}
++	R_NewRenderStudioMeshes( false );
+ }
+ 
+ /*

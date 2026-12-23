@@ -4224,6 +4224,13 @@ void CScript::RunScriptEvents(bool fOnlyRunNamedEvents)
 	for (int i = 0; i < events; i++)
 	{
 		SCRIPT_EVENT &Event = m.Events[i];
+		// msscript: an event that is not due costs a look at its times and no more. A soldier's or a mutant's script has some 400 events and
+		// goes through them at every think, a player's at every frame; the name for the error log (below) was put together for each of them
+		bool fDue = Event.fNextExecutionTime > -1 && gpGlobals->time >= Event.fNextExecutionTime;
+		for (int e = 0; e < Event.TimedExecutions.size() && !fDue; e++)
+			fDue = gpGlobals->time >= Event.TimedExecutions[e];
+		if (!fDue)
+			continue;
 		//Skip unnamed events when running named events only
 		msstring thoth_event_name = (m.ScriptFile.c_str());
 		thoth_event_name.append("->");

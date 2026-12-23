@@ -1,0 +1,350 @@
+STRATEGY PLAYER GUIDE -- classes, spawning, building, vehicles and the screens
+===============================================================================
+
+For anyone who plays a soldier in Strategy. New here? Read STRATEGY_OVERVIEW.txt first. Every key is also on one page in
+STRATEGY_CONTROLS.txt. The commander's job has its own guide, STRATEGY_COMMANDER.txt.
+
+Status marks (see the overview): BUILT, UNTESTED, NOT BUILT. All numbers are first guesses.
+
+This guide says what each screen does, not where its pieces are.
+
+
+YOUR JOB IN ONE MINUTE
+----------------------
+
+ * Take zones by standing in them. Hold them. Kill what is in the way.
+ * Build up the frames the commander places, and repair what is hurt, with the Sapper's Torch every player carries.
+ * Fight and ride in the vehicles the commander buys. Ask for one with .request.
+ * Respawn at barracks, or at an Officer's radio or a deployed APC.
+ * Follow the commander's marks and your own order, shown as dots on your screen.
+
+
+CLASSES AND LOADOUTS
+--------------------
+
+Strategy keeps the eight siege classes (health, speed, perks and models are the match mode's). The Mech is not a class here;
+it is a vehicle. The TS buy menu does nothing on a Strategy map: weapons come only from your kit.
+
+A kit has four slots: PRIMARY, SECONDARY, GADGET and ARMOUR. Each class has a default kit and options that research unlocks.
+Kits cost nothing. The kit window is the LOADOUT tab of the Strategy window (M), and .loadout opens it too. Your last kit of
+each class is remembered on that server.
+
+  Class            Health  Speed  Perk / role                       Default primary
+  ---------------  ------  -----  --------------------------------  -------------------------
+  Assault          100     1.00   all-rounder, no cap               M4A1 (MSR) / AK47 (Ins)
+  Combat Engineer  100     1.00   builds and repairs faster;        UMP (MSR) / PPSh-41 (Ins)
+                                  defences
+  Marksman         85      1.00   target designator                 Barrett M82A1
+  Heavy            200     0.60   armour 50, regeneration           M60E3
+  Breacher         125     1.00   demolition charges                Benelli M3
+  Medic            100     1.00   the medpack                       Glock-20C (and the medpack)
+  Officer          100     1.00   respawn radio, .follow bots       Laser Rifle
+  Recon            75      1.20   cloak, target designator          STEYR-AUG
+
+Better weapons and gadgets unlock with research on the commander's side (see STRATEGY_RESEARCH.txt): Field Armour gives the
+Kevlar slot, Improved Arms more primaries (Engineer, Marksman, Medic), Anti-Armour Rockets the Heavy's launcher, Demolitions
+more charges and frags, Energy Weapons the laser rifle (Assault, Recon) and the Heavy's Red Laser MG42.
+
+Open from the start:
+  Assault    your side's rifle first, then the other side's (M4A1, AK47), M16A4, STEYR-AUG; a choice of eight pistols
+  Heavy      M60E3 (the Red Laser MG42 and the rocket launcher need research)
+  Breacher   Benelli M3, SPAS-12, Mossberg 500, USAS-12
+
+COMBAT SHIELDING (not yet run live). Once your side has researched it, every class may carry it as the gadget, in place of the
+frags, turret, designator or charges. Each spawn with it costs your side 75 credits; when the pool is short you spawn without it.
+Say .shield (or bind a key to st_shield) to switch it on and off; that takes a second. While it is on, a blue field (yellow for the
+second side) takes 150 points of damage before your armour does. The points come back slowly after 8 seconds without a hit, on or
+off. At 0 it is destroyed, and you have a new one at your next spawn. It is off in a vehicle and in the Mech, and a cloaked Recon's
+field is not seen.
+
+Class caps per side apply (for example Engineer 6, Marksman 3, Heavy 4, Recon 4).
+
+A changed kit takes effect at your next spawn, at once while you stand at an Armory (or in your base in the lobby), and at a
+Barracks only in the first 5 seconds after you spawn there. A class picked before the match is in play (lobby, vote,
+countdown) goes on at once; later, at an Armory or at your next spawn. .class opens the Loadout tab; the match mode's own
+class menu never shows on a Strategy map. You always have a class: your last one where your side has room, else Assault.
+.ready does nothing here: the lobby starts the match when its time is up.
+The full kit tables are STRATEGY.txt section 10.
+
+
+SPAWNING AND RESPAWNS
+---------------------
+
+Respawns come in WAVES, every 25 seconds per side. After you die the respawn screen shows who killed you, the time to
+the wave, how many wait, your kit and every spawn point your side has. Pick one by its number and be ready. If you
+do nothing you go to the open spawn nearest the front.
+
+ * BARRACKS are the root of all spawning. Each side starts with one free, finished barracks. If every barracks of a side is
+   destroyed, nobody on that side respawns until a new one is finished. The screen says "NO BARRACKS: respawn cut off".
+   Nothing is charged while you wait. Frames do not count.
+ * RESPAWN RADIO: the Officer plants it (hold E for 2 seconds). It holds 8 spawns and gets one back every 30 seconds. It
+   works only while a finished barracks of your side stands.
+ * DEPLOYED APC: a driver can deploy a stopped APC (5 seconds); it spawns up to 6 players a wave. Also only while a
+   barracks stands.
+ * Closed spawns are greyed with the reason: enemy near, no charges, no barracks.
+ * COST: each respawn draws 10 credits from the side's pool (20 for Heavy and Officer) when the wave takes you. If the pool
+   is empty, the dead wait in order of death and the screen says "WAITING FOR CREDITS". The lobby is free. The truck's own
+   income means a side is never locked out for good.
+ * Spawn protection is 2 seconds (3 at a radio or APC).
+
+Other respawn modes exist (tickets, free); the server picks (STRATEGY_ADMIN.txt).
+
+
+ZONES AND NODES
+---------------
+
+A zone is a circle on the ground with a letter, a ring in its holder's colour (grey neutral, blue MSR, red Insurgents,
+amber while being taken) and a flag. A map has 6 to 10 zones, with one base zone for each side.
+
+ * TAKING A ZONE. Stand in it with no living enemy there. One player takes a neutral zone in 30 seconds; each extra player
+   makes it faster (up to 6 count). A zone the enemy holds is worn down to neutral first, so it takes twice as long. Both
+   sides in it means nothing moves. Enemy buildings in it, defences and barricades too, have to be destroyed first. Bots and AI soldiers count. Players in vehicles count, except in helicopters.
+ * LINKS. A zone can be taken only if it is linked (by the map) to a zone your side holds, so there is a front line.
+ * DEFENDED ZONES. At the start every field zone has neutral defenders (soldiers) that shoot both sides; once captured, a zone never gets them back.
+   A neutral zone cannot be taken while any defender is alive inside it. Its ring shows grey with a skull and the count
+   ("Defended: 4"). Kill them or draw them out, then take it.
+ * A capture gives 5 scoreboard points to each capturer.
+ * NODES are the resource points inside zones. A free node shows as a grey diamond. The commander puts a refinery on it,
+   which pays only while its zone is held by its own side or neutral. A refinery cut off by an enemy capture shows a red
+   ring. So the fight runs: take the zone, hold it, then build or destroy the refinery.
+
+Details: STRATEGY.txt sections 12 and 4.
+
+
+THE SAPPER'S TORCH: BUILDING AND REPAIRING
+------------------------------------------
+
+Every player carries the Sapper's Torch (weapon 47), outside the kit slots. Hold the left mouse button on a frame (an unbuilt,
+see-through building) or a damaged building, barricade or vehicle of your side within 96 units: it builds it up or repairs it.
+The right button is a light whack.
+
+ * A frame builds at one second of build time per second per builder; an Engineer works twice as fast. Up to 4 builders
+   stack on one frame, so four players finish a 45-second barracks in about 11 seconds.
+ * Repair puts back 40 health a second on a building (25 on a vehicle), twice that for an Engineer. It stops for 3 seconds
+   after each hit, so a building under fire cannot be held up forever. A destroyed building cannot be repaired.
+ * Holding E on a frame or a damaged building does the same, as a shortcut.
+ * Frames can be shot and destroyed while unfinished, and take extra damage. Guard the ones being built.
+ * Frames are solid. The commander cannot place one where anyone stands.
+ * Only the commander razes (removes) buildings.
+
+The Combat Engineer also carries the CONSTRUCTION KIT (weapon 48): left button opens a build menu of DEFENCES (barricades,
+the MG Tower, the sentry turret and transporter pads), each placed with a ghost, green where it may stand and red where not,
+paid from the team pool. The pieces and numbers are in STRATEGY_BUILDINGS.txt.
+
+THE SENTRY. A Combat Engineer carries 2 sentry kits (st_sentry_carry), given again at each spawn and at an Armory, less the
+sentries he has standing. They are the SENTRY KIT on his weapon bar (weapon 50, beside the tools; the number is how many): take
+it in hand, or type .turret, and the turret's ghost stands before him. Left click puts it down (100 credits from the pool),
+right click or R turns it 15 degrees, another weapon puts it away. The hint line under the crosshair says the cost and whether it may stand
+there. A sentry shoots the other side's players within 1200 units (16 a round, 8 rounds a second), never a cloaked Recon,
+and blows up when its Engineer dies. Aim at it and press E:
+  Repair    +100 health, once every 30 seconds. Its Engineer and any Combat Engineer of the side.
+  Pick up   its Engineer only: back into his kits with the health it has; a damaged sentry stays damaged. Refused below 25%
+            of its health. .pickup on it does the same.
+  Scrap     its Engineer only: gone for good, 15% of its cost back to the side's pool.
+The Sapper's Torch repairs a sentry too, 40 health a second, by anyone of its side. A destroyed sentry is gone: the next
+spawn or an Armory gives a new kit.
+The commander carries 2 kits too, whatever his class, and places, repairs, picks up and scraps the same way. A new commander
+gets them as he takes the chair, once a life; without the chair he cannot place them. His standing sentries stay up.
+
+The torch and the kit exist on h9_st_ maps only. UNTESTED in a full human match.
+
+
+THE MEDIC AND THE MEDPACK
+-------------------------
+
+The Medic carries the MEDPACK (weapon 49), outside the kit slots. It is the Medic's only heal in Strategy; the usual E-heal
+perk is off on these maps.
+
+ * LEFT CLICK on a wounded teammate within 80 units to heal: a 1.5-second channel (green beam, bar under the crosshair), then
+   40 health, never past the patient's class health. RIGHT CLICK heals yourself for half as much. E on a teammate calls the
+   same heal from the context menu.
+ * It uses one of 4 CHARGES; an Armory refills them. 4 seconds between heals.
+ * The channel BREAKS (nothing healed, no charge used) if you get more than 128 units apart, the medic loses 20 health in a
+   tenth of a second, either dies, leaves, changes side or takes a vehicle seat.
+ * It cannot start on an enemy, a full-health or seated teammate, or one that another medic is already healing.
+ * Bot Medics heal on their own.
+
+BUILT, with its first in-game pictures seen. Details: STRATEGY.txt 10.3.
+
+
+OTHER GADGETS
+-------------
+
+ * SATCHEL CHARGE, against vehicles and buildings. A Combat Engineer spawns with one; anybody buys one at an Armory for 150 credits
+   of the side's pool, two carried at most. It is a weapon in your hand: attack sticks it to what you look at within reach, or throws
+   it a short way; attack2 sets off all of yours (.satchel and st_satchel_fire do the same). Alone it goes off after 12 seconds:
+   700 to a vehicle, 400 to a building. An enemy Combat Engineer beside it takes it off in 3 seconds. UNTESTED.
+ * LIGHT ROCKET LAUNCHER, against vehicles. A Heavy spawns with one, loaded and one rocket spare; anybody buys one at an Armory for 100
+   credits, two spare. 400 a rocket, 8 seconds to reload, no lock-on. Not beside the big launcher or a Barrett. Lost at death. UNTESTED.
+ * ANTI-TANK MINE (Combat Engineer, once Mines is researched): .mine or the Build tab. Stand still for 2.5 seconds; 60 credits, 10 a
+   side. An enemy vehicle over it takes 400 to the belly. The other side sees it from 300 units; an Engineer lifts it the same way.
+ * TARGET DESIGNATOR (Marksman, Recon): hold attack2 for 1 second on a point within 8000 to put a mark there for 30 seconds.
+   The side sees it as a dot, and artillery and the Orbital Lance can fire on it. One mark each. UNTESTED.
+ * DEMOLITION CHARGE (Breacher): .demo plants a charge on the enemy building, frame or barricade you aim at; it goes off 8
+   seconds later for 600 to buildings. In this build it is planted by the .demo command; holding E and the enemy disarm are
+   not built yet.
+
+
+VEHICLES
+--------
+
+The commander buys vehicles; any player can ask for one with .request <design> (for example .request tank) or from the
+TEAM tab. The request reaches the commander with one-click approval, and the vehicle is reserved for you for 30 seconds.
+The enemy can never enter your side's vehicles. The full table is STRATEGY_VEHICLES.txt.
+
+ * ENTERING. Tap E on a vehicle to take the free seat nearest you. E again to get out. Number keys 1 to 8 move to that seat
+   when it is free. HOLD E (about 0.4 seconds) for the vehicle's menu: Drive, Gunner, Passenger, Refit on a pad.
+ * DRIVING. W and S drive, A and D steer, jump brakes. The mouse aims for gunners; attack and attack2 fire.
+ * CAMERA. R switches between your seat's eye and a view from behind the vehicle (a helicopter defaults to behind).
+ * WEAPON GROUPS. In a seat with two guns, F cycles what attack fires: the first, the second, or both. A tank driver with
+   the gunner's seat empty lays the turret himself and fires both.
+ * HEAT. Every gun adds heat, and full throttle too. The vehicle sheds heat steadily. Past 80 the heat bar flashes and a tone
+   plays; at 100 the vehicle OVERHEATS: nobody can fire and it cannot move for 4 seconds, then it restarts at 40. A single MG
+   never overheats; a cannon fired flat out does.
+ * AMMUNITION. Each gun has a load; an empty gun clicks. A Repair and Refit Depot's pad, the factory pad, or an Engineer's E
+   (a quarter of each load, once every 30 seconds) refills it.
+ * STALLS. A hit that gets through the rear armour into the hull can stall the engine for 3 seconds (it still fires). The
+   driver restarts it; the starter turns on its own and may catch.
+ * ARTILLERY. Q (or the middle mouse) deploys or packs it (6 seconds, cannot move while deployed). It fires at a mark, never
+   at what it sees: the gunner's own aim or the side's marks. Shells arrive 3 to 6 seconds later with a whistle 1.5 seconds
+   before impact.
+ * THE DEPOT. A vehicle parked on a Repair and Refit Depot is repaired (50 hp a second, free) and rearmed.
+ * OPEN SEATS. The buggy's two seats are open: a rider can be shot. Riders in closed seats cannot.
+ * DESTROYED. A vehicle at 0 health explodes (200 damage within 300 units) and, by default, everyone aboard dies. The wreck
+   stays 60 seconds.
+ * MECH WALKER. Tap E on one to climb in; your own kit is put away and returned when you climb out. Built at the factory.
+ * HELICOPTER. Ordered at your side's Helipad after Rotor Flight research (the gunship: Gunship Armament). Assist controls: mouse looks, W/S nose down/up, A/D bank, jump up, duck
+   down, E out. One transport and one gunship a side, six seats each; the pilot's G drops flares against missiles. The
+   transport has two door gunners; the gunship adds rocket pods for the pilot and a chin gun. Bots in a gun seat fire it.
+ * SUPPLY TRUCK. On a server with supplies on (see SUPPLIES below): a driver and one beside him, no weapons.
+ * BOTS IN YOUR VEHICLE. .ai or F4, "Get in my vehicle", calls the AI near you; .botsout puts them out, .takeseat takes a
+   bot's seat.
+ * RUNNING OVER. A vehicle faster than 120 units a second runs people over; the faster and heavier it is, the more it hurts.
+
+Vehicles in this build were last seen driven by AI in a real match; a human crewing a purchased vehicle with the design
+screens is UNTESTED in a full game.
+
+
+SUPPLIES (a server switch, off by default: st_supply 1)
+-------------------------------------------------------
+
+With supplies on, a side needs goods as well as credits.
+
+ * Each side starts with a full HOME STOCK. After that only SUPPLY DEPOTS make more.
+ * A respawn takes one supply from your barracks, and no credits. An empty barracks brings nobody back ("NO SUPPLIES").
+ * A vehicle costs supplies on top of its credits.
+ * Buildings near home draw on the home stock. Every building farther off has its own, filled by SUPPLY TRUCKS. A soldier
+   drives a truck that no player is in.
+ * By hand: hold E on your side's supply truck, "Unload crates here"; E on a crate puts it in your side's truck near it; E on
+   a Supply Depot, "Load the truck".
+ * A destroyed supply truck leaves part of its load in crates. Either side can take them.
+ * The map (M and N) shows each place's stock, amber when low and blinking red when empty, your side's trucks with their
+   loads, and the lost crates, with a list beside it.
+
+The numbers are in STRATEGY.txt 8.19.
+
+
+THE STRATEGY WINDOW (M)
+-----------------------
+
+M (the menu key) opens the Strategy window on the tab you used last, the MAP the first time. Click a tab or press Tab or the
+arrows; click a row or press its number key; ESC, a right click or the menu key closes it. A row that costs a lot or destroys
+something (raze, resign, mutiny) asks for a second click within 3 seconds. A greyed row says why when clicked.
+
+  Tab       For     What it does
+  --------  ------  ----------------------------------------------------------------------
+  MAP       all     the map with zones, nodes, buildings, vehicles, teammates, spotted enemies and marks, plus one row
+                    per zone (holder, taking or losing percent). A click pings the point for your side.
+  LOADOUT   all     your class and the four kit slots, the medpack's charges, apply now or at next spawn
+  SPAWN     all     choose where you respawn
+  TEAM      all     the commander chair: stand for commander, vote, start a mutiny, take the empty chair; and request a vehicle
+  BUILD     cmdr    place buildings, the truck's deploy
+  VEHICLES  cmdr    the factory queue, requests, designs, the side's vehicles
+  RESEARCH  cmdr    start and cancel research
+  UNITS     cmdr    select and order the side's AI
+  RAZE      cmdr    remove a building
+
+A dot on a tab says something waits there: a vote, a mutiny, a vehicle request. The top of the window shows live chips:
+credits, tickets (tickets mode), zones held, the phase or clock; the commander also sees the research under way and the queue.
+
+On any other kind of map, M is still the Apollo RP menu: the Strategy window takes over only on h9_st_ maps.
+
+
+E CONTEXT MENUS
+---------------
+
+Tap E on a teammate, an AI unit of your side, a finished building, a frame or a node to open its menu (hold E on a frame or a
+damaged building still builds or repairs). On a vehicle or the truck, a tap boards it and HOLDING E opens the menu. Hold E on
+open ground inside a zone for the zone's menu.
+
+  Target     What it offers
+  ---------  -------------------------------------------------------------------
+  teammate   Heal (Medic with charges)
+  AI unit    follow me, hold here, defend this spot, release (commander orders)
+  vehicle    Drive, Gunner, Passenger or second gun; Refit on a pad
+  building   its health; Repair (hold E); Change kit at an Armory; Respawn here at a Barracks; research or vehicles for the
+             commander; Raze (commander)
+  frame      Build it up (hold E); Raze (commander)
+  node       free or taken, its richness; Place a refinery (commander)
+  zone       its holder; marks for the commander
+  vehicle+   also a bot's seat, call a crew, bots out
+  supplies   (st_supply 1) your supply truck: Unload crates here; a crate: into your truck; a Supply Depot: Load the truck
+
+The menu closes when its target dies, leaves, or is too far away.
+
+
+RADAR, MARKERS, DOTS AND PINGS
+------------------------------
+
+ * RADAR (top right, round, turns with you). Shows nodes, zones, teammates as arrows, your side's vehicles and buildings, and
+   SPOTTED enemies only: an enemy is shown while a teammate sees him and for 5 seconds after, or while a designator mark is
+   on him. The zoom key steps the range 2000, 4000, 8000. The kill feed sits to the left of it. cl_h9_st_radar 0 turns it off.
+   On a map with an overview picture, the radar, minimap and MAP tab draw it underneath; otherwise the radar is plain dark.
+ * WORLD MARKERS. Each zone has a glow and an icon over its centre (letter, holder colour, a ring that fills as it is
+   taken, a skull and count while defended). Each node has its own icon (free, yours, the enemy's, cut off, being built).
+   cl_h9_st_markers: 1 glow and icons, 2 icons only, 0 off.
+ * NAME PLATES. Teammates and your side's vehicles carry a name and a health bar; aim at one for more. A star in your side's colour
+   stands over your commander, on the radar too. The enemy sees neither. cl_h9_st_plates 0 turns the plates off.
+ * OBJECTIVE DOTS. Small coloured dots with a distance: your own order or the nearest commander mark; zones being taken or
+   lost; buildings under attack; frames waiting to be built (Engineers); designator marks. At most 8 at once. The server
+   sends every dot.
+ * COMMANDER MARKS. Attack red, move green, defend blue, rally white.
+ * PINGS. Click the MAP tab as a non-commander to ping a point: a cyan diamond with your name and the distance, for 6 seconds,
+   for your whole side. Limited to about 4 in 10 seconds.
+ * TEAM CHAT. say_team goes to a [TEAM] window; global chat appears in it too, in team colours (cl_h9_teamchat_global 0 keeps
+   global chat in the normal chat area). It is on screen only while you type and for 10 seconds after a line arrives.
+ * NOTIFICATIONS. Building under attack, zone taken or lost, vote results, vehicle destroyed, "the commander's mark", and the
+   like arrive as HUD lines and chat lines today. Most also show as popups under the radar, three at a time (cl_h9_st_notices 0 turns
+   the popups off).
+
+The HUD strip at the top shows the zone letters in their holders' colours, credits, net income a minute and refineries
+paying ("2,840 cr +612/min Ref 4/5"), the goals line, "CMDR <name>", a clock if the server set a time limit, and any vote.
+
+
+THE COMMANDER AND YOU
+---------------------
+
+The commander cannot give you orders; he can mark places, and you see his marks as dots. You can vote him in, ask for a
+vehicle, and, if he is not doing his job, start a MUTINY: .mutiny or a row on the TEAM tab. It cannot start in the first 120
+seconds of his term, within 180 seconds of a failed one, or on a side with fewer than 2 humans. It passes when more than half
+of the side's humans (the commander excluded) vote Yes within 30 seconds; those who do not vote count against. A removed
+commander cannot stand in the next vote. Bots do not vote.
+
+If you want the chair, say .volunteer in the lobby, or .command when the chair is empty.
+
+Nobody wants it? The AI COMMANDER takes it, or vote for it (.vote), or put it into an empty chair with .aicommander. It never gives you
+orders: follow its marks (attack, rally, defend) if you like. It answers vehicle requests. Its suggestions to you go off and on with
+.aihints. While it commands you may order up to 4 AI near you yourself (follow, hold, attack what you look at, get in your vehicle). Say .command to take over from it: at once when you are your side's only player, else by a vote.
+
+
+GOOD HABITS
+-----------
+
+ * Carry the torch to a frame the moment one appears. A barracks or refinery frame is worth a squad.
+ * Kill defenders and capture a zone before the commander can put a refinery on its node.
+ * Do not park a vehicle where the commander cannot find it: an abandoned vehicle (nobody in it, more than 2000 units from a
+   teammate for 3 minutes) is recycled.
+ * Bring a Medic and an Engineer on every push. The Engineer's E also rearms vehicles.
+ * Do not shoot your own buildings: they take no damage from your side, whatever friendly fire is.
+
+For commanders: STRATEGY_COMMANDER.txt. For every key: STRATEGY_CONTROLS.txt. For all the rules: STRATEGY.txt.

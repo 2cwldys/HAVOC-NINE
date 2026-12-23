@@ -48,9 +48,17 @@
 #include "keydefs.h"
 #include "h9_vgui.h" // H9 VGUI: ESC closes a server's panel
 #include "h9_arpinv.h" // H9 ARP inventory: the cursor while its window is up, its keys
+#include "h9_arpshop.h" // H9ArpShop_KeyInput
 #include "h9_arpctx.h" // H9 ARP context menu: the cursor while it is up, its keys
+#include "h9_sthud.h" // H9StHud_VoteKey
+#include "h9_fullmap.h"
+#include "h9_vehdes.h"
+#include "h9_respawn.h"
+#include "h9_teamsel.h" // H9: the team select window
+#include "h9_sttab.h"  // H9 Strategy tablet: its keys
 #include "h9_ctxanim.h" // H9ArpWindow_IsUp: the cursor while any ARP window is up
 #include "h9_faction.h" // H9 faction window: its keys
+#include "h9_teamchat.h" // H9 Strategy: the team chat window's typing
 #include "ms/ms_charsel.h" // H9 adventure: the character screen: the cursor while it is up, its keys
 #include "ms/objpanel.h" // H9: MSObjPanel_CharacterMap
 #include "demo.h"
@@ -63,6 +71,8 @@
 #include "vgui_ScorePanel.h"
 #include "vgui_SpectatorPanel.h"
 #include "h9_customvgui.h" // H9: h9_customvgui 0, VGUI's own grey
+#include "h9_commander_view.h" // H9 Strategy: the cursor and the keys of the commander's top-down view
+#include "h9_vehicle_view.h" // H9 Strategy: R switches a vehicle seat's camera
 
 #include "shake.h"
 #include "screenfade.h"
@@ -1207,7 +1217,8 @@ void TeamFortressViewport::UpdateSpectatorPanel()
 		return;
 
 	m_bCharSelUp = MSCharSel_IsUp(); // its buttons are where the bar would be
-	if (0 != g_iUser1 && !m_bCharSelUp && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission) // don't draw in dev_overview mode (nohud == 0 = HUD on)
+	if (0 != g_iUser1 && !m_bCharSelUp && 0 == gHUD.m_pCvarNoHud->value && !gHUD.m_iIntermission &&
+		(!H9Respawn_OwnsWatch() || H9Respawn_SpecMenuUp())) // don't draw in dev_overview mode (nohud == 0 = HUD on)
 	{
 		char bottomText[128];
 		char helpString2[128];
@@ -1224,10 +1235,13 @@ void TeamFortressViewport::UpdateSpectatorPanel()
 			m_pSpectatorPanel->setVisible(true); // show spectator panel, but
 			m_pSpectatorPanel->ShowMenu(false);	 // dsiable all menus/buttons
 
-			snprintf(tempString, sizeof(tempString) - 1, "%c%s", HUD_PRINTCENTER, CHudTextMessage::BufferedLocaliseTextString("#Spec_Duck"));
-			tempString[sizeof(tempString) - 1] = '\0';
+			if (!H9Respawn_OwnsWatch()) // H9 Strategy: its strip names the key
+			{
+				snprintf(tempString, sizeof(tempString) - 1, "%c%s", HUD_PRINTCENTER, CHudTextMessage::BufferedLocaliseTextString("#Spec_Duck"));
+				tempString[sizeof(tempString) - 1] = '\0';
 
-			gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(tempString) + 1, tempString);
+				gHUD.m_TextMessage.MsgFunc_TextMsg(NULL, strlen(tempString) + 1, tempString);
+			}
 		}
 
 		// The bar's two lines as client.dll's UpdateSpectatorPanel (0x10063870) builds them. The help
@@ -1694,7 +1708,11 @@ void TeamFortressViewport::UpdateCursorState()
 	// Need cursor if any VGUI window is up — OR the TS buy menu (HUD-drawn but mouse-clickable: the
 	// original lets you click entries, FUN_10038360; cont.69l). A free cursor lets the player click.
 	if (m_pSpectatorPanel->m_menuVisible || m_pCurrentMenu || m_pTeamMenu->isVisible() || GetClientVoiceMgr()->IsInSquelchMode() || gHUD.m_TSBuyMenu.IsUp() ||
-		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor()) // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
+		H9ArpWindow_IsUp() || MSCharSel_IsUp() || H9Vgui_WantsCursor() || // H9: a menu that asked for the mouse, at an ARP salesman (h9_vgui.cpp)
+		H9FullMap_IsUp() || // H9 Strategy: the full-screen map (h9_fullmap.cpp)
+		H9VehDes_IsUp() || // H9 Strategy: the vehicle designer (h9_vehdes.cpp)
+		H9Respawn_IsUp() || // H9 Strategy: a dead player's spawn cards (h9_respawn.cpp)
+		H9Commander_IsUp()) // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
 	{
 		g_iVisibleMouse = true;
 		App::getInstance()->setCursorOveride(App::getInstance()->getScheme()->getCursor(Scheme::scu_arrow));
@@ -1866,8 +1884,36 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 	if (H9ArpCtx_KeyInput(down, keynum))
 		return false;
 
+	// H9 Strategy: the vehicle designer has every key while it is up, the console's apart (h9_vehdes.cpp).
+	if (H9VehDes_KeyInput(down, keynum))
+		return false;
+
+	// H9 Strategy: the Strategy menu has ESC, the digits, Tab, the arrows, Enter, the wheel and its own key while it is up (h9_sttab.cpp).
+	if (!H9TeamSel_IsUp() && H9StTab_KeyInput(down, keynum, pszCurrentBinding)) // the team select window stands over it
+		return false;
+
+	// H9 Strategy: N opens the full-screen map; while it is up its few keys, the rest stay the game's (h9_fullmap.cpp)
+	if (H9FullMap_KeyInput(down, keynum, pszCurrentBinding))
+		return false;
+
+	// H9 Strategy: F1 to F4 answer the vote strip (h9_vote_v2.h)
+	if (H9StHud_VoteKey(down, keynum))
+		return false;
+
+	// H9 Strategy: L on the respawn screen opens the kit (h9_respawn.cpp)
+	if (!H9TeamSel_IsUp() && H9Respawn_KeyInput(down, keynum))
+		return false;
+
 	// H9 faction window: while it is up it has ESC, the wheel, the arrows and the typing of a name (h9_faction.cpp).
 	if (H9Faction_KeyInput(down, keynum))
+		return false;
+
+	// H9 Strategy: the say_team key types in the team chat window while it is shown, and the window has every key pressed while typing (h9_teamchat.cpp).
+	if (H9TeamChat_KeyInput(down, keynum, pszCurrentBinding))
+		return false;
+
+	// H9 ARP shop: while its window is up it has ESC, Enter, Tab, the digits and the wheel (h9_arpshop.cpp).
+	if (H9ArpShop_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// H9 ARP inventory: while its window is up it has ESC, the wheel and the keys of its boxes (h9_arpinv.cpp).
@@ -1881,6 +1927,14 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 
 	// H9 VGUI: ESC closes the newest server panel first, and goes no further (h9_vgui.cpp).
 	if (H9Vgui_KeyInput(down, keynum))
+		return false;
+
+	// H9 Strategy: the commander's top-down view: the pan, the wheel, its hotkeys, the use key to leave (h9_commander_view.cpp). After the
+	// server's panel, which has ESC and its number keys first.
+	if (H9Commander_KeyInput(down, keynum, pszCurrentBinding))
+		return false;
+	// H9 Strategy: in a vehicle's seat R switches the camera between the seat's eye and the chase view (h9_vehicle_view.cpp)
+	if (H9Veh_KeyInput(down, keynum, pszCurrentBinding))
 		return false;
 
 	// ---- H9 SCROLL: while the scoreboard is held open and a column of it scrolls, the wheel
@@ -2255,7 +2309,7 @@ bool TeamFortressViewport::MsgFunc_H9Class(const char* pszName, int iSize, void*
 
 // Message handler for H9Pool (H9's ts_matchmode, for a mode that keeps one pool of lives for a whole side)
 // accepts three values:
-//		byte: the side, 1 or 2; 0 says no pool is counted now, and the lives column goes back to the players' own
+//		byte: the side, 1 to 4; 0 says no pool is counted now, and the lives column goes back to the players' own
 //		short: the lives left in the side's pool
 //		short: the pool the side started the round with
 bool TeamFortressViewport::MsgFunc_H9Pool(const char* pszName, int iSize, void* pbuf)
@@ -2268,7 +2322,7 @@ bool TeamFortressViewport::MsgFunc_H9Pool(const char* pszName, int iSize, void* 
 	if (side == 0)
 	{
 		g_bScorePool = false;
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < 5; i++)
 		{
 			g_iScorePoolLeft[i] = 0;
 			g_iScorePoolStart[i] = 0;
@@ -2276,7 +2330,7 @@ bool TeamFortressViewport::MsgFunc_H9Pool(const char* pszName, int iSize, void* 
 		return true;
 	}
 
-	if (side <= 2)
+	if (side <= 4)
 	{
 		g_bScorePool = true;
 		g_iScorePoolLeft[side] = left;

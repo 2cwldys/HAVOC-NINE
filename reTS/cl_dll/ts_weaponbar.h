@@ -33,6 +33,8 @@ public:
 	bool VidInit() override;
 	bool Draw(float flTime) override;
 	void DrawBar(bool passive); // client.dll 0x1004e030
+	void DrawStrategyBar(int level);
+	int ShowEquipment() const;     // H9 Strategy: the same select in the command look (h9_sthud_v2.h)
 	void Think() override; // FIRE-commits the highlighted weapon while the select menu is open
 	void Reset() override;
 	bool MsgFunc_WStatus(const char* pszName, int iSize, void* pbuf);
@@ -66,9 +68,10 @@ private:
 
 	int m_iClip[TSW_COUNT];          // loaded rounds if owned, else -1
 	HSPRITE m_hIcon[TSW_COUNT];      // sprites/weapons/<name>.spr handle (0 if none)
+	HSPRITE m_hLauncher[2];          // the rocket launcher's cell: the big one's picture, Strategy's light one's
 
 	bool m_selecting = false;        // the select menu is open (this+0x73c)
-	int m_selType = -1;              // highlighted tsweapon_t (the cursor's cell, -1 when empty)
+	int m_selType = -1;              // highlighted tsweapon_t (the cursor's cell, -1 when empty), or H9ST_BAR_SHIELD
 	int m_selRow = 0;                // cursor row (this+0x740)
 	int m_selCol = 0;                // cursor column (this+0x744)
 	float m_selTime = 0;             // last input time (for the auto-close timeout)

@@ -1,0 +1,192 @@
+STRATEGY MAPPING GUIDE -- making an h9_st_ map
+==============================================
+
+For map makers. The brief is STRATEGY.txt section 20. The one shipped map, h9_st_rustwater, is the worked example: its
+folder export-map\h9_st_rustwater has a README.txt with the whole plan, the layout and the numbers, and its scripts build the
+map from data. Server settings are in STRATEGY_ADMIN.txt. Vehicle driving ways are in STRATEGY_VEHICLES.txt.
+
+Status: the entities and files below are BUILT and are what Rustwater uses. Whether a SECOND map built from scratch from this
+page works has not been tried: UNTESTED. Items marked "left for the production build" in the Rustwater README are not done.
+
+
+REQUIREMENTS (STRATEGY.txt 20)
+------------------------------
+
+  Name              h9_st_<name>. It shows as "Strategy". (Or any name, with st_enabled 2 in the map's mapconfig.)
+  Size              playable area 16,000 to 24,000 units across in the brief; Rustwater is 61,440 across (inside the
+                    +-32,768 bigworld limit with 2,048 spare). Compiled as BSP2.
+  Bases             at least 12,000 units apart (Rustwater, four bases: 28,300 to 49,500; sides 1 and 2 44,100)
+  Brushes           at most 26,000 of the 32,768 cap, detail and brush entities included (Rustwater: 21,534)
+  Brush models      at most 400
+  Entities          at most 800 at run time (a full 128-player match must fit under the 2048-entity send cap; see
+                    PLAYER_LIMIT_128.txt). Rustwater uses 611.
+  Slopes            ground a vehicle must cross no steeper than 30 degrees; ramps at least 256 wide; roads and passes at
+                    least 384 wide
+  Zones             6 to 10, one base zone for each side
+  Nodes             8 to 12, never fewer than 6
+  Fair              mirror-fair: each side has the same number of nodes, the same total richness, the same distances
+  Routes            zone links make at least two routes base to base
+  Landing           every zone has open ground at least 512 x 512 for a helicopter
+  Mutant nests      3 to 6 info_ms_hold, in the field, never inside a zone
+  Theme             HAVOC 9's apocalyptic wasteland: ruined industry, craters, toxic pools, wrecks, ridges, a dry riverbed. No
+                    faction art from any studied game.
+
+Hold the line on budgets: check the brush, plane, leaf and lightmap counts as you go. Rustwater's counts (out/counts.json) are a
+model of what a big map costs: 19,034 of 26,000 brushes, 49,461 of 131,072 planes, 196 of 256 lightmap pages (the next limit to
+watch).
+
+
+THE ENTITIES (STRATEGY.txt 20.2)
+--------------------------------
+
+Every key is checked at load. A bad key is reported in the server log and the map still loads if it can.
+
+  info_st_base       One for each side: the truck's start spot and the middle of the base.
+                       team        1 or 2
+                       angles      the truck's facing
+                       radius      the base's build area (default st_build_radius_truck)
+                       barracks    "x y z yaw" of the free start barracks; without it the barracks is placed 600 in front of
+                                   the truck
+  info_st_node       A resource node.
+                       richness    0.5 to 2.0 (default 1.0). Put the richest in the middle zones.
+                       zone        the letter of the zone it lies in (it must lie inside that zone)
+                       home        0 for a field node, or 1 or 2 for a side's home node (inside its base zone)
+  info_st_zone       A control zone.
+                       letter      A, B, C...
+                       name        shown on the map, for example "Slag Works"
+                       radius      default st_zone_radius (512)
+                       height      the height window (default 192)
+                       links       letters of linked zones, for example "B,D"; links work both ways
+                       base        0, or 1 or 2 for a side's base zone
+                       defenders   neutral defenders for this zone (0 = none); ignored on a base zone
+                       kind        soldiers, mutants or mixed
+                       start       the holder at the countdown: 0, 1 or 2 (a base zone starts held by its side)
+  st_barricade       A map barricade, destructible and put back each match. kind: sandbags, barrier, hedgehog or wall;
+                     team 0 (nobody's), 1 or 2; angles.
+  st_prop            A static prop: a model, not solid and not shootable (the map clips it with its own brushes). Keys model
+                     (models/h9/strategy/...), skin, body, scale, angles.
+  func_st_nobuild    A brush volume where nothing can be placed: roads to keep open, the spawn yard, cliff edges.
+  info_ms_hold       A roaming mutant nest (msscript's entity). 3 to 6, between zones.
+  Spawn points       Lobby spawns in each base, as in every match mode (below).
+
+Rustwater's plan, for scale: eleven zones (A and I are the bases of sides 1 and 2, B to H field zones; partners A-I, B-H, C-G, D-F; J and K
+the bases of sides 3 and 4), twelve nodes (1, 10, 11 and 12 home nodes, 5 and 6 at Furnace Nine richest at x1.5). While two sides play,
+J, K, 11 and 12 are out of the match. A link table gives 74 base-to-base routes, a concrete channel
+crossed at three fords, four gullies and two bridges, 32 set pieces, six mutant nests, and 124 map barricades.
+
+Instead of entities, every key can come from configs\strategy\<map>.ini, with [base], [node], [zone] and [nobuild] sections and
+one line per entity ("key" "value" pairs, matched by team, targetname or letter; a [nobuild] has "mins" "x y z" "maxs" "x y z").
+The .ini wins over the map, so a server can fix a map without recompiling it.
+
+
+LAYOUT RULES (STRATEGY.txt 20.3)
+--------------------------------
+
+ * Each base sits on a plateau with 2 or 3 ground ways in, and a flat area at least 3000 across for building.
+ * The home node is inside the base zone. Every node is inside a zone and reachable by ground vehicles.
+ * Zones need links: a zone can be taken only from a linked zone a side holds. Make the links form a front that can turn.
+ * Put msscript points inside each field zone (at least 6) for the neutral defenders to stand on and patrol.
+ * Previews from above (both bases and a middle zone) go to the owner before the map is installed.
+
+
+THE FILES A MAP SHIPS
+---------------------
+
+  maps\h9_st_<name>.bsp                          the map (BSP2)
+  maps\h9_st_<name>_drive.txt                    the vehicle DRIVE NET (below)
+  ts\mapconfigs\h9_st_<name>.cfg                 the mapconfig (below)
+  addons\amxmodx\configs\tsm_spawns_h9_st_<name>.cfg   the spawn file: each side's spawn points in its base
+  addons\msscript\mutants\h9_st_<name>.txt       msscript's net, with the mutants' spots
+  rcbot\waypoints\ts\h9_st_<name>.rcw            RCBot's waypoints (also under ts\addons\rcbot\waypoints\ts)
+  gfx\overviews\h9_st_<name>.spr and .txt        the radar and map overview (below)
+  configs\arp\maps\h9_st_<name>\guards.ini       names the neutral defenders' model
+  models\h9\strategy\...                         the st_* models the map stands; the mod must precache each (tools\st_models_check.py)
+
+THE SPAWN FILE. Each side's spawn points in its base, as in every match mode (tier 0 of the map's spawn file;
+CUSTOM_SPAWNPOINTS.txt). Rustwater has 64 first spawns on each yard (8 x 8, 128 apart).
+
+THE MAPCONFIG. ts\mapconfigs\h9_st_<name>.cfg runs when the map loads, before the mode takes it, so it can change any st_* cvar
+for this map alone. Rustwater's sets: no round clock (tsm_roundtime 0, st_timelimit 0), tsm_respawns 1 with st_respawn_mode
+credits, st_start_credits 2500 (the first refinery is far from the base), st_barricade_reach 2600, a sandstorm every 15 minutes
+(st_sandstorm_every, st_sandstorm_for), and st_bots if the map wants fewer than 63. Keep it to what the size asks for.
+
+
+BOTS AND THE NETS
+-----------------
+
+The map is far too big for the usual tools' walk, so Rustwater's nets are written from the plan (export-map\h9_st_rustwater\
+nets.mjs; run it with deploy after any change).
+
+ * msscript's net (lurkers). Up to 16,384 points on a Strategy map. Rustwater: a 512 lattice, 9,883 points, 36,370 links,
+   joined where the walk is good, no channel wall crossed but at fords, gullies and bridges. Points no more than 4000 apart
+   (a soldier's route is limited to 4500 a leg). 266 points are the mutants' spots: on a Strategy map roaming mutants spawn only
+   there, on hidden ground and never in a zone or within its margin or within 500 of a way.
+ * RCBot waypoints. The patched bot holds 4,096 (the writer of SMAK stops at 1,024, so nets.mjs writes the file itself).
+   Rustwater: 1,526 waypoints, 2,746 paths, along the ways, the channel bed, zones, nodes and plateaus. Their visibility table
+   ships beside them (export-map\rcbot_vis.mjs), so nothing is worked out at the map's load. Check the bots in a game.
+ * export-map\waypoints.mjs and export-map\darkspots.mjs are the general tools (darkspots allows 16,384 points on an h9_st_
+   map, 4,096 elsewhere).
+
+THE VEHICLE DRIVE NET. AI-driven vehicles (the commander's DRIVE order) read maps\<map>_drive.txt: points where a hull stands and
+links where it drives, found by A*. Without the file they fall back to msscript's net, then to straight lines. Rustwater's is
+from export-map\h9_st_rustwater\drivenet.mjs: a 384 lattice where the ground under and 160 round a hull is no steeper than 23
+degrees, clear of landmarks by 150 and of toxic pools by 320, craters kept out (a hull noses into a bowl and cannot climb out),
+links where a hull drives every 32, into the river bed only at a ford or over a bridge. Result: 13,099 points and 49,352 links,
+every zone's middle within 240 of a point and every node within 220. Run `node drivenet.mjs deploy` again whenever the ways, set
+pieces, landmarks, pools or crossings change; it stops if the two bases are no longer joined.
+
+THE OVERVIEW (radar and map picture). On a Strategy map the game draws a picture of the map under the radar, the commander's
+minimap and the Strategy window's MAP tab. It is two small files per map: gfx\overviews\<map>.spr (a 1024-square, 8-bit
+sprite, north up) and <map>.txt ("edge <units>", plus an optional "centre <x> <y>" for a map not round the origin). H9 Radar
+Maker makes both from the compiled .bsp (BSP2 too) or its .map: drag the map onto H9RadarMaker.exe, press Save next to map and
+Install into game, or use h9radar make <map> --install. See tools\radar_maker\README.txt (the files, the steps, the options,
+checking in game, what to ship, troubleshooting). A map without the files plays the same with a plain dark radar.
+
+
+BIG-WORLD LIMITS AND THE COMPILERS
+----------------------------------
+
+ * COORDINATES. The engine's bigworld patch allows +-32,768. Wider is not possible with the current engine and tools.
+   XASH_MAPPING_LIMITATIONS.txt section 7 says what limits it and what each part would need.
+ * BSP2. A map this size is a BSP2 file, only H9's engine loads it. Compile with -engine xash and the owner's sdhlt fork
+   (the submodule sdhlt\, follows the fork's goldsrc branch; BUILDING.txt). Compiler fixes go to the fork, never into the
+   submodule. H9_VHLT names the folder of the built compilers.
+ * Rustwater's compile: hlcsg 16 s, hlbsp 34 s, hlvis 1 s, hlrad about 3.6 minutes at -bounce 2 -minlight 26. It has about 500
+   "ambiguous leafnode" warnings where detail brushes overlap (rails on beds); a close render shows no face missing.
+ * Planes: the compiler's working array was too small for very large rock maps; that matters to adv_space_asteroid and is
+   covered in XASH_MAPPING_LIMITATIONS.txt 5b, not a limit Rustwater hits.
+ * Check a map with smak map-check --engine xash. Compiling is a heavy job: run one at a time (the repo's export-map\heavy.mjs
+   lock does this).
+
+
+BUILDING RUSTWATER (the model to copy)
+--------------------------------------
+
+All in export-map\h9_st_rustwater (node scripts, SMAK from the repo's SMAK folder or H9_SMAK):
+
+  node check.mjs           the plan alone: grades, the river's crossings, spawns, nodes in their zones, links, counts, fairness
+  node build.mjs [--compile [--draft]]   the .map, then the .bsp and out\counts.json
+  node nets.mjs deploy     msscript's net and RCBot's waypoints
+  node drivenet.mjs deploy the vehicle drive net
+  node ..\st_overview.mjs h9_st_rustwater 2048 && python ..\..\tools\strategy\overview_sprite.py .   the overview
+  node shots.mjs, zones.mjs, layout.mjs   pictures to review before installing
+
+The map is point-symmetric: turned half round about the origin, everything lands on its partner, so neither side has the
+better ground. check.mjs proves it.
+
+
+TESTING A MAP
+-------------
+
+ 1. Run check.mjs (or your map's checks) until clean. Read the brush, plane and entity counts against the caps.
+ 2. Load the map on a listen server (STRATEGY_OVERVIEW.txt) and run amx_st_status: it lists every zone (holder, links, defenders),
+    base, node and spawn point the mode found. amx_st_zones and amx_st_buildings show more.
+ 3. Check each node lies in its zone and each zone's links, by taking zones in play. Look at any key error in the server log.
+ 4. Walk a base to base route. Spawn a vehicle (amx_st_vehicle tank) and drive each ford and ramp; spawn an AI driver and watch it
+    take the drive net (h9_veh_pilot_debug 1 draws its way).
+ 5. Fill with bots (st_bots) and watch whether they reach nodes and clear defenders.
+ 6. Put the overview in and open the MAP tab (M).
+ 7. Check the entity count in play against 800, and a vehicle count against the vehicle caps.
+
+Before you ship, run tools\st_models_check.py (every model and sprite the map names is on disk and precached) and
+tools\amxx_msgbegin_check.py if plugins changed.

@@ -1,0 +1,9 @@
+# Blender's pictures of the helicopter (run.mjs render): view:paint
+front34:neutral_0
+side:neutral_0
+back:neutral_0
+top:neutral_0
+front34:msr_0
+front34:ins_0
+front34:msr_2
+front34:burnt

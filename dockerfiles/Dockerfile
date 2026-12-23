@@ -85,7 +85,8 @@ RUN apt-get update \
 #   metamod/plugins.ini     Metamod loads nothing at all without it. Scoped by full path on
 #                           purpose: amxmodx/configs/plugins.ini is a DIFFERENT file, the list of
 #                           plugins to run, and that one must stay the clone's.
-#   easy_http bits          the third-party module's licence and its certificate list
+#   easy_http bits          the third-party module's licence and its certificate list (a clone's own clean list,
+#                           cacert_mozilla.pem, replaces the package's below)
 RUN set -eux; \
     curl -fsSL "$SERVER_ZIP_URL" -o /tmp/server.zip; \
     mkdir -p /bin-overlay /tmp/unzipped; \
@@ -156,6 +157,16 @@ COPY linux/h9xash_server.sh /srv/h9xash/h9xash_server.sh
 # sits inside a git checkout; in the image it does not.
 COPY dist/H9XASH-Update[r] /srv/h9xash/
 
+# The web module's certificate list. A clone tracks Mozilla's list as cacert_mozilla.pem and has no list of its own (each
+# start makes it, h9xash_server.sh), so the module's list starts as that; a published package from before that file brings
+# its own. An image without a list could reach nothing over https, and one with a PC's own certificates in it must not go out.
+RUN set -eu; cd /srv/h9xash/ts/addons/amxmodx/data; \
+    if [ -f cacert_mozilla.pem ]; then cp -f cacert_mozilla.pem amxx_easy_http_cacert.pem; fi; \
+    grep -q -e '-----BEGIN CERTIFICATE-----' amxx_easy_http_cacert.pem \
+      || { echo "STOPPED: no certificate in ts/addons/amxmodx/data/amxx_easy_http_cacert.pem (cacert_mozilla.pem is its source)"; exit 1; }; \
+    ! grep -q '^# ---- H9: the certificates this PC trusts' amxx_easy_http_cacert.pem \
+      || { echo "STOPPED: amxx_easy_http_cacert.pem holds the certificates of the PC that built it"; exit 1; }
+
 # A clone made without Git LFS leaves a 130-byte text pointer where every map, model and wad
 # should be. The image would build, start, and fail to load a single map. The updater guards
 # against exactly this (tools/updater/h9xash_updater.py, LFS_POINTER); so does this.
@@ -207,8 +218,8 @@ ARG WITH_P2P=0
 # packages do not exist and nothing loads.
 #
 # ca-certificates is NOT optional. h9xash_server.sh rebuilds the game's own certificate lists
-# (ts/addons/amxmodx/data/amxx_easy_http_cacert.pem and valve/cacert.pem) from the system bundle
-# on every launch. With no bundle in the image it leaves them alone, and the web module that
+# (ts/addons/amxmodx/data/amxx_easy_http_cacert.pem and valve/cacert.pem) from Mozilla's list and
+# the system bundle on every launch. With no bundle in the image it leaves them alone, and the web module that
 # talks to havoc9.org can fail its TLS handshake with nothing obvious in the log.
 RUN dpkg --add-architecture i386 \
  && apt-get update \

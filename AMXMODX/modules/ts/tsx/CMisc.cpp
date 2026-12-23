@@ -23,8 +23,36 @@ void CPlayer::Disconnect()
 {
 	if ( ignoreBots(pEdict) || !isModuleActive() ) // ignore if he is bot and bots rank is disabled or module is paused
 		return;
-	rank->updatePosition( &life );
+	if ( FindRank() ) // H9: a player (a bot) put in before the map's ServerActivate has no rank entry yet
+		rank->updatePosition( &life );
 	ingame = false;
+}
+
+// H9: his rank entry, found now when he has none: a bot that joined while the map was still loading was put in before
+// ServerActivate_Post read tsstats_rankbots (so it was skipped) and Init'ed the table (which forgets the entry; the rank table
+// itself is cleared at the end of each map, so an entry kept from the last map is never used). NULL when he is not ranked
+// (a bot with tsstats_rankbots 0) or the table has no room.
+RankSystem::RankStats* CPlayer::FindRank()
+{
+	if ( rank || !ingame || !pEdict || ignoreBots(pEdict) )
+		return rank;
+	const char* unique;
+	const char* name = STRING(pEdict->v.netname);
+	bool isip = false;
+	switch((int)tsstats_rank->value) {
+	case 1:
+		if ( (unique = GETPLAYERAUTHID(pEdict)) == 0 )
+			unique = name; // failed to get authid
+		break;
+	case 2:
+		unique = ip;
+		isip = true;
+		break;
+	default:
+		unique = name;
+	}
+	rank = g_rank.findEntryInRank( unique , name , isip);
+	return rank;
 }
 void CPlayer::PutInServer()
 {
@@ -56,25 +84,11 @@ void CPlayer::PutInServer()
 	//debug
 	frags = 0;
 
+	rank = 0; // H9: a new entry for whoever this slot holds now (FindRank)
 	if ( ignoreBots(pEdict) )
 		return;
 
-	const char* unique;
-	const char* name = STRING(pEdict->v.netname);
-	bool isip = false;
-	switch((int)tsstats_rank->value) {
-	case 1: 
-		if ( (unique = GETPLAYERAUTHID(pEdict)) == 0 )
-			unique = name; // failed to get authid
-		break;
-	case 2: 
-		unique = ip; 
-		isip = true;
-		break;
-	default: 
-		unique = name;
-	}
-	if ( ( rank = g_rank.findEntryInRank( unique , name , isip) ) == 0 )
+	if ( FindRank() == 0 )
 		ingame = false;
 }
 void CPlayer::Connect(const char* ippp)
@@ -106,6 +120,7 @@ void CPlayer::Init( int pi, edict_t* pe )
 {
     pEdict = pe;
     index = pi;
+	rank = 0; // H9: a new map's table: FindRank finds the entry again (the last map's were freed with it)
 	current = 0;
 	clearStats = 0.0f;
 	ingame = false;

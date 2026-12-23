@@ -54,6 +54,10 @@ Classic team's work (greatguys1's chumtoad among them), renamed and rebalanced f
 (`scripts-classic/README.txt`). Their models are by the Master Sword team and the Master Sword Classic team, released by
 MSRevive (MSRevive/assets, GPLv3), every picture painted again by H9 for the Mars hive (`models/NOTICE.txt`).
 
+The Rust Hound, the Gatecrusher and the Sand Reaper Mutants, each with its toxic, acid and alpha kinds, are H9's own: models,
+animations, paint and scripts (`../export-weapons/strategy/mutants/`, `models/NOTICE.txt`). Their scripts stand on Classic's
+monster base (`scripts-classic/`), and their voices are Master Sword Classic's sounds (MSRevive/assets, GPLv3).
+
 The Lobber Mutant, the hive's rock thrower, and its Crystal kind for the asteroid's mine are Master Sword Classic's Troll Lobber
 (`monsters/troll_lobber.script` and its rock, `items/proj_troll_rock.script`, by **Thothie**), renamed and rebalanced for HAVOC 9
 (`scripts-classic/README.txt`). Its model is Classic's troll (`models/monsters/troll.mdl`, MSRevive/assets, GPLv3), painted again
@@ -65,8 +69,9 @@ in its hands and growing from it.
 ## The Specialists
 
 - **The Specialists 3.0** by Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini and the TS team. The adventure runs
-  in their game, and uses their sounds (the robot grunt's gunfire, among others) and the five TS tracks in
-  `sound/music/` (`itsadream`, `ihateher`, `fivefingers`, `deadinsects`, `twoplustwo`) by name, without copying them.
+  in their game, and uses their sounds (the robot grunt's gunfire, among others) by name, without copying them.
+- **Five tracks from the 1984 movie Nineteen Eighty-Four** in `sound/music/` (`itsadream`, `ihateher`, `fivefingers`,
+  `deadinsects`, `twoplustwo`), played by name, without copying them.
 - **The "merc" player model** by **Morfeo** (model) and **Omega** (skin mapping and skin). The robot grunt
   (`models/monsters/robot_grunt.mjs`, its input model in `models/monsters/robot_grunt_src/`) is our own mesh and paint on merc's skeleton, with animations made from merc's.
   Its readme (`models/monsters/merc.txt`) says: "Don't reproduce or modify the model without permission, don't use it in

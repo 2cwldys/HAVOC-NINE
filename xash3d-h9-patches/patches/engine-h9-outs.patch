@@ -1,0 +1,193 @@
+diff --git a/engine/common/net_h9p2p.c b/engine/common/net_h9p2p.c
+--- a/engine/common/net_h9p2p.c
++++ b/engine/common/net_h9p2p.c
+@@ -17,7 +17,9 @@
+ Nobody opens a port, and nobody learns anybody's address. The rest of the engine does not know of it:
+ 
+   the host    Its server plugin asks the site for a session, in a call signed with the server's key, and
+-              gives the answer to h9_p2p_host. A guest is a player at 127.100.x.y to the game.
++              gives the answer to h9_p2p_host. A guest is a player at 127.100.x.y:port to the game:
++              the 32 bits of x.y and the port are the number of the guest's flow, so that a plugin can
++              tell the site whom it put out by the way they came, and not by an id they claim.
+   the guest   cl_h9ships.c asks the site to let the player aboard a ship, and gives the answer to
+               NET_H9P2P_Join. The game connects to an address of 240.72.57.0/24, which no network has:
+               the one the site made for that server. The player's id and proof are made for it as for
+@@ -130,7 +132,6 @@
+ {
+ 	h9p_end_t  host;
+ 	h9p_peer_t guests[H9P_GUESTS];
+-	uint16_t   next_guest;  // 127.100.x.y
+ 
+ 	h9p_end_t  join;
+ 	h9p_peer_t server;
+@@ -381,19 +382,15 @@
+ 	if( !p )
+ 		return NULL;
+ 
+-	// never an address that somebody had a moment ago
+-	if( !h9p.next_guest )
+-		h9p.next_guest = 1 + COM_RandomLong( 0, 20000 );
+ 	p->flow = flow;
+ 	memcpy( p->key, key, 32 );
+ 	NET_NetadrSetType( &p->adr, NA_IP );
+ 	p->adr.ip[0] = 127;
+ 	p->adr.ip[1] = 100;
+-	p->adr.ip[2] = h9p.next_guest >> 8;
+-	p->adr.ip[3] = h9p.next_guest & 255;
+-	p->adr.port = htons( 27005 );
+-	if( ++h9p.next_guest >= 65000 )
+-		h9p.next_guest = 1;
++	// the flow's number, which nobody had a moment ago: ARP_H9Central reads it from the player's address
++	p->adr.ip[2] = flow >> 24;
++	p->adr.ip[3] = ( flow >> 16 ) & 255;
++	p->adr.port = htons( flow & 0xFFFF );
+ 	Con_Reportf( "relay: a guest, %s\n", NET_AdrToString( p->adr ));
+ 	return p;
+ }
+diff --git a/engine/server/server.h b/engine/server/server.h
+--- a/engine/server/server.h
++++ b/engine/server/server.h
+@@ -612,6 +612,7 @@
+ //
+ void SV_InitFilter( void );
+ void SV_H9Gone( const sv_client_t *cl );
++void SV_H9PutOut( const sv_client_t *cl, qboolean ban, float minutes );
+ qboolean SV_CheckIP( netadr_t *adr );
+ qboolean SV_CheckID( const char *id );
+ 
+diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
+--- a/engine/server/sv_client.c
++++ b/engine/server/sv_client.c
+@@ -777,6 +777,7 @@
+ 			Netchan_OutOfBandPrint( NS_SERVER, cl->netchan.remote_address, S2C_ERRORMSG"\nYou were kicked from the game\n" );
+ 	}
+ 
++	SV_H9PutOut( cl, false, 0.0f );
+ 	SV_DropClient( cl, false );
+ }
+ 
+diff --git a/engine/server/sv_filter.c b/engine/server/sv_filter.c
+--- a/engine/server/sv_filter.c
++++ b/engine/server/sv_filter.c
+@@ -16,6 +16,67 @@
+ #include "common.h"
+ #include "server.h"
+ 
++
++/*
++=============================================================================
++
++H9: WHO WAS PUT OUT
++
++A plugin hears that a player is gone, not why. _h9sv_outs says who was kicked or banned and nobody else: the last 16, the newest first, each
++"<user id> k 0" or "<user id> b <the ban's end in unix time, 0 for never>" and a semicolon. A user id is given once while this program runs, so
++an old entry never speaks of a later player. A kick is written before the game hears of the drop. It holds no address and no player id, is on
++the server only (not in its info, not for clients, not kept), and nobody can set it.
++
++=============================================================================
++*/
++#define H9_OUTS 16
++
++typedef struct
++{
++	int       userid;   // 0: free
++	qboolean  ban;
++	long long ends;
++} h9out_t;
++
++static CVAR_DEFINE( h9sv_outs, "_h9sv_outs", "", FCVAR_PROTECTED|FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: who was kicked or banned last, for the server's plugins (set by the engine, sv_filter.c)" );
++static h9out_t h9outs[H9_OUTS];
++
++static void SV_H9NoteOut( int userid, qboolean ban, float minutes )
++{
++	char text[H9_OUTS * 40];
++	size_t len = 0;
++	int i;
++
++	if( userid <= 0 )
++		return;
++
++	// their own entry, else the oldest, makes room
++	for( i = 0; i < H9_OUTS - 1; i++ )
++	{
++		if( h9outs[i].userid == userid )
++			break;
++	}
++
++	if( h9outs[i].userid == userid && h9outs[i].ban && !ban )
++		return; // a kick takes no ban back
++
++	memmove( &h9outs[1], &h9outs[0], sizeof( h9outs[0] ) * i );
++	h9outs[0].userid = userid;
++	h9outs[0].ban = ban;
++	h9outs[0].ends = ban && minutes > 0.0f ? (long long)time( NULL ) + (long long)( minutes * 60.0f ) : 0;
++
++	text[0] = '\0';
++	for( i = 0; i < H9_OUTS && h9outs[i].userid; i++ )
++		len += Q_snprintf( text + len, sizeof( text ) - len, "%d %c %lld;", h9outs[i].userid, h9outs[i].ban ? 'b' : 'k', h9outs[i].ends );
++
++	Cvar_DirectFullSet( &h9sv_outs, text, FCVAR_PROTECTED|FCVAR_PRIVILEGED|FCVAR_READ_ONLY );
++}
++
++void SV_H9PutOut( const sv_client_t *cl, qboolean ban, float minutes )
++{
++	if( !FBitSet( cl->flags, FCL_FAKECLIENT ))
++		SV_H9NoteOut( cl->userid, ban, minutes );
++}
+ 
+ /*
+ =============================================================================
+@@ -248,6 +309,7 @@
+ 	float time = Q_atof( Cmd_Argv( 1 ));
+ 	const char *id = Cmd_Argv( 2 );
+ 	const h9gone_t *gone = NULL;
++	const float minutes = time;
+ 	sv_client_t *cl = NULL;
+ 
+ 	if( time )
+@@ -332,6 +394,19 @@
+ 	SV_RemoveID( id );
+ 	SV_H9AddID( id, time );
+ 
++	// each of them, whoever is still here and whoever just left
++	for( int i = 0; svs.clients && i < svs.maxclients; i++ )
++	{
++		if( SV_H9HasID( &svs.clients[i], cidfilter->id ))
++			SV_H9NoteOut( svs.clients[i].userid, true, minutes );
++	}
++
++	for( int i = 0; i < H9_GONES; i++ )
++	{
++		if( h9gones[i].userid && host.realtime - h9gones[i].at <= H9_GONE_TIME && SV_H9SameID( cidfilter->id, h9gones[i].id ))
++			SV_H9NoteOut( h9gones[i].userid, true, minutes );
++	}
++
+ 	if( !Q_stricmp( Cmd_Argv( Cmd_Argc() - 1 ), "kick" ))
+ 	{
+ 		for( int i = 0; svs.clients && i < svs.maxclients; i++ )
+@@ -413,6 +488,7 @@
+ 
+ static void SV_InitIDFilter( void )
+ {
++	Cvar_RegisterVariable( &h9sv_outs );
+ 	Cmd_AddRestrictedCommand( "banid", SV_BanID_f, "ban player by ID" );
+ 	Cmd_AddRestrictedCommand( "listid", SV_ListID_f, "list banned players" );
+ 	Cmd_AddRestrictedCommand( "removeid", SV_RemoveID_f, "remove player from banned list" );
+@@ -615,8 +691,17 @@
+ 		if( !NET_CompareAdrByMask( clientadr, filter.adr, filter.prefixlen ))
+ 			continue;
+ 
++		if( svs.clients[i].state >= cs_connected )
++			SV_H9PutOut( &svs.clients[i], true, minutes );
++
+ 		SV_ClientPrintf( &svs.clients[i], "The server operator has added you to banned list\n" );
+ 		SV_DropClient( &svs.clients[i], false );
++	}
++
++	for( int i = 0; i < H9_GONES; i++ )
++	{
++		if( h9gones[i].userid && host.realtime - h9gones[i].at <= H9_GONE_TIME && NET_CompareAdrByMask( h9gones[i].adr, filter.adr, filter.prefixlen ))
++			SV_H9NoteOut( h9gones[i].userid, true, minutes );
+ 	}
+ }
+ 

@@ -24,6 +24,7 @@ enum Kind
 	TRADE,   // the exchange of goods
 	SEARCH,  // the search of a handcuffed player
 	INVENTORY, // the inventory window and the one beside it: rolled up, never minimized
+	SHOP,    // the shop window
 	KINDS
 };
 

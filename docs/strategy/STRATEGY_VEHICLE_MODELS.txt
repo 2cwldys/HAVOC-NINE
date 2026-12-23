@@ -1,0 +1,321 @@
+STRATEGY VEHICLE MODELS -- what a vehicle model must have, how to make one, and how a server swaps it in
+=========================================================================================================
+
+For modellers and server hosts. The vehicles' rules are in STRATEGY_VEHICLES.txt; the cvars of a server are in STRATEGY_ADMIN.txt.
+Every fact below is read from reTS\dlls\h9_vehicle.cpp and h9_vehicle_calc.h (the type table mp.dll runs on), from client.dll's
+vehicle code, from st_vmod.sma, and from the stock models in H9XASH\ts\models\h9\strategy.
+
+
+1. WHAT A SWAP IS
+-----------------
+
+A host can replace the model of a vehicle type, for one side or both, and of its wreck, with a cvar or a mapconfig line. No code
+changes. mp.dll still drives the vehicle: it moves it, turns its turret, plays its sequences, picks its skin. The new model must
+therefore carry what mp.dll moves, and be built where mp.dll puts the seats and guns. A model that does not is refused at the
+map's start, with a line in the server log, and the stock model stays.
+
+Not covered: the Mech walker (its model cvars are st_mech_model1 and st_mech_model2, in STRATEGY_ADMIN.txt), the buildings
+(they have their own models), sounds and sprites (they are the type table's; see section 9).
+
+
+2. WHAT MP.DLL READS FROM A VEHICLE MODEL, AND WHAT IT DOES NOT
+----------------------------------------------------------------
+
+Read from the model, by number:
+  * Bone controllers. 0 turns the turret (yaw), 1 pitches the gun, 2 and 3 steer the wheels (wheeled types only). mp.dll writes them every
+    frame it moves a turret or a wheel (SetBoneController in h9_vehicle.cpp).
+  * Sequences, by index. idle 0 on every type; the others as in section 6. mp.dll sets pev->sequence to them and plays fire
+    sequences for t.fireTime seconds.
+  * Skin, by number: skin = colour + 3 x damage, plus 10 x tread phase on a tracked vehicle; a burnt-out hull is 9 (+ 10 x phase).
+    colour 0 neutral, 1 side 1 (blue), 2 side 2 (red); damage 0 whole, 1 damaged, 2 heavily damaged; phase 0..2 (a tank: 30 skin families,
+    every other vehicle 10). A wreck model: skin 0 burnt, 1 to 3 aged (neutral, side 1, side 2).
+  * Body, by number: only the buggy's crew. pev->body = driver + 2 x gunner; body part 1 is the hull, part 2 the driver (2
+    submodels), part 3 the gunner (2 submodels: none, shown).
+  * The bounding box of the model is NOT used for collision. mp.dll fits its own box (length x width x height in section 6, the origin
+    on the ground in the middle) and the model is drawn in it.
+
+NOT read from the model: the muzzles, the seats, the eyes, the turret and gun pivots and the APC's exits. They are numbers in the type
+table (section 6), in the model's space at rest. The model's attachments with the stock names are the modellers' record of the same points
+(rig.json holds them); the code never asks the model for them. So a model whose gun stands somewhere else shows its shots coming out
+of the stock barrel's place, and its crew sitting in the stock seats.
+
+Read by client.dll: the first four attachments of every model (PITFALLS.txt, 1). The tank's exhaust smoke comes from attachments 1 and
+2, every other vehicle's from attachment 1. Attachments past the fourth are ignored by the client: keep them, if any, after the first four,
+and do not name them like effects (muzzle, exhaust, flash, smoke): python tools\studio_attachments_check.py fails on that.
+client.dll also holds the same type table (the view's eye, the prediction): the points of section 6 are the client's too.
+
+
+3. THE CHECK A SWAPPED MODEL MUST PASS
+--------------------------------------
+
+st_vmod.amxx runs one function, profile_check, on every model a cvar names, at the map's start. Another plugin can ask the same:
+st_vmodel_check(path, type, wreck, reason, len) in include\st_api.inc (library st_vmod; type is st_vehicles' number 1 tank, 2 apc, 3 truck,
+4 buggy, 5 arty, 6 heli). The designer's looks (section 10) pass it too. The profile is include\st_vprofile.inc, written from the type table
+by node tools\strategy\gen_vprofile.mjs; node --test tools\strategy fails when the table changed and the include did not.
+
+A hull model is REFUSED when any of these fails, checked in this order:
+
+  Check                              Refused when
+  ---------------------------------  ---------------------------------------------------------------------------------------------
+  the path                           it is not models/.../x.mdl
+  the file                           it is not in the game folder (the game's search paths: ts\, valve\)
+  the format                         it is not a GoldSrc studio model: IDST, version 10
+  bone controllers                   fewer than the type's: tracked 2, wheeled 4, helicopter 0
+  sequences                          fewer than the type's (tank 3, apc 6, truck 3, buggy 4, arty 9, heli 2)
+  crew body parts (buggy)            fewer than 3 body parts
+  size                               under 0.6 of the fitted length, width or height, or over 2.5 times the length or 3 times the width
+  the ground                         the model's lowest point is under -40 or over 30 units
+  every muzzle, eye, seat, pivot     lies more than 30 units outside the model's box (a model not facing +x, or not of the stock size)
+
+A WARNING is logged, and the model is used: fewer skin families than the stock model's (some skins show another one), or no attachments (the
+effects use the table's points anyway).
+
+A WRECK model is refused when it has no sequence, or is under 0.4 or over 2.5 of the type's fitted length.
+
+What a refusal looks like in the server log (one line per cvar, at the map's start; the stock model is then used):
+
+  [ST VMOD] st_veh_model_apc2 "models/h9/strategy/st_tank.mdl": lacks bone controller 2 (the left wheels' steering): it has 2, the apc needs 4; the stock model stays
+  [ST VMOD] st_veh_model_tank2 "models/mymod/tank.mdl": the Tank Cannon (225, 0, 81) lies outside the model's box on x (-90 to 120): it must face +x with the stock layout; the stock model stays
+  [ST VMOD] st_veh_model_tank "models/mymod/none.mdl": no such file in the game folder; the stock model stays
+  [ST VMOD] st_veh_model_tank1 "models/mymod/tank.mdl": fits the tank, precached
+  [ST VMOD] st_veh_model_tank1 "models/mymod/tank.mdl": fits the tank, precached; warning: 12 skin families, the stock tank has 30 (...)
+
+Nothing crashes: the file is read as bytes (its header), and only a model that passed is precached.
+
+
+4. WHERE THE FILES GO, AND WHICH CVARS NAME THEM
+-------------------------------------------------
+
+Put the model under the game folder (ts\models\<yourpack>\tank.mdl; a texture-in-model file as the stock ones are, not a T file), and name it in a
+cvar as models/<yourpack>/tank.mdl. Players need the file too: add it to the server's download list (the same way as any custom model; a
+player without it sees the vehicle as an error model).
+
+  Cvar                       Default  Meaning
+  -------------------------  -------  -------------------------------------------------------------------------------
+  st_veh_model_<type>        ""       the hull's model, both sides
+  st_veh_model_<type>1       ""       side 1's hull (over the line above)
+  st_veh_model_<type>2       ""       side 2's hull
+  st_veh_wreck_<type>        ""       the wreck's model, both sides
+  st_veh_wreck_<type>1 / 2   ""       the wreck's for one side
+  ...<type>3 / 4             ""       the same for sides 3 and 4, read only when they play
+
+<type> is tank, apc, truck, buggy, arty or heli. Blank is the stock model.
+
+The cvars are READ FROM THE CONFIG FILES at the map's start (configs\ts_strategy.cfg, then ts\mapconfigs\<map>.cfg, the last line of a
+cvar wins), because a model must be precached while the map loads and a map's own config runs after that. A model first named
+later (rcon) is refused with a log line and needs a map change; a model named at the start can be switched back to the stock one (blank)
+or to another model named at the start while the match runs, for vehicles made afterwards.
+
+Mapconfig example, ts\mapconfigs\h9_st_rustwater.cfg: side 2 drives tanks in its own colours, with its own burnt-out hull, and side 1 keeps the
+stock ones:
+
+  st_veh_model_tank2  "models/mymod/tank_red.mdl"
+  st_veh_wreck_tank2  "models/mymod/tank_red_wreck.mdl"
+
+What a swap keeps: the vehicle's own box, health, speed, seats, guns, sounds and effects (the type table's). A vehicle already standing
+keeps the model it had.
+
+
+5. HOW TO MAKE ONE
+------------------
+
+THE REPOSITORY'S OWN WAY (SMAK native design scripts; export-weapons\strategy\vehicles\README.txt). Each vehicle is a folder
+(tank, apc, truck, buggy, arty, heli) on a shared library:
+  1. Blender, headless: <vehicle>\blender\<vehicle>_build.py builds the parts (lib\vehlib.py's lofts, prisms, lathes, plates, track bands), each
+     on a bone, unwraps one 512 x 512 atlas and paints every skin texel. It writes <name>.obj, .mtl and rig.json into <vehicle>\source.
+  2. SMAK: <vehicle>\build\<vehicle>.mjs with lib\vehicle.mjs puts the parts on their bones, adds the sequences and the controllers, makes every
+     skin family and checks the model for GoldSrc.
+  3. node export-weapons\strategy\vehicles\run.mjs <vehicle> [model] [mdl] [render] [previews] builds it (it takes the heavy-job lock).
+  Needs Blender 5.3 (BLENDER), Node 18+, SMAK (SMAK_DIR, else ..\..\..\SMAK, else C:\GITStorage\smak).
+  A new look for an existing vehicle: copy its folder, change the build script's shapes and paints, keep rig.json's bones and points.
+
+FROM YOUR OWN MESH. Model it in Blender (or any tool) to the stock size and layout of section 6, export a Wavefront .obj with materials,
+then turn it into a model with SMAK:
+
+  node C:\GITStorage\smak\bin\smak.mjs obj tank.obj -o tank.mdl
+
+That gives a static model. It still needs: the bones (hull, turret, gun, and for wheeled vehicles the wheels), the controllers on them,
+the sequences, the skin families and the attachments, which SMAK's scripts add (use lib\vehicle.mjs as the example: it is the one place that
+does it for all six vehicles). Then check it with the check of section 3 before playing.
+
+THE RIG THE CODE EXPECTS (every number from the stock models):
+  * bones: hull as the root; turret (child of hull) carrying controller 0, a rotation about the turret pivot's vertical axis, +-180
+    degrees; gun (child of turret) carrying controller 1, a rotation about the gun pivot's lateral axis (the tank +10 to -20 degrees, an APC +10
+    to -45, a buggy or truck +10 to -50, the howitzer +5 to -70); wheeled vehicles: wheel_l1 and wheel_r1 with controllers 2 and 3, +-30 degrees
+    of steering (the buggy +-32, the howitzer +-28); the rest of the wheels turn with the drive sequence. The tank's six bones: hull, turret,
+    gun, tracks; the stock apc has 13, the howitzer 14 (legs, spade, barrel).
+  * attachments, in this order (the client keeps the first four): the muzzle, the exhaust(s), the gunner's eye, then the server-only points
+    (driver's eye, seats, fx points). The stock tank's: muzzle, exhaust_l, exhaust_r, gunner_eye, driver_eye, driver_seat, gunner_seat,
+    commander_mg, fx_engine, fx_turret_ring, fx_skirt, fx_hull_side.
+  * sequences: section 6, in that order; idle is 0. A fire sequence is played for the type's fireTime (the tank 0.8 s, 24 frames at 30 fps).
+  * skins: section 2. The stock atlas is 512 x 512 once for each of the ten paints, and the track band once for each tread phase.
+  * the wreck: a second model, one sequence (idle; the apc's, buggy's second is "rolled"), four skin families, attachments for the smoke and fire
+    points (smoke_turret, smoke_engine, fire_skirt on the tank).
+  * budgets: the stock hulls are 2.7 to 2.9 MB each with 1.1 to 1.2 MB wrecks (the tank 14 textures, the others 10); the helicopter stand-in is
+    24 KB. A vehicle is drawn by every client in sight: a hull over about 10,000 triangles or 2 MB of textures costs frames on a full server.
+
+
+6. THE PROFILE OF EACH TYPE (mp.dll's type table, as st_vprofile.inc holds it)
+------------------------------------------------------------------------------
+
+Points are in the model's space at rest: x ahead, y to the left, z up, the origin on the ground in the middle of the vehicle. A stock hull's
+bounding box, ahead to behind, across, height: tank 393 x 170 x 188; apc 351 x 151 x 160; truck 353 x 126 x 184; buggy 216 x 108 x 123; arty
+440 x 135 x 217; heli 514 x 460 x 152.
+
+TANK (class h9_veh_tank, st_vehicles type 1)
+--------------------------------------------
+  stock model  models/h9/strategy/st_tank.mdl, wreck st_tank_wreck.mdl
+  fitted box   300 long x 170 wide x 100 high, origin on the ground in the middle (the model may be larger: stock hull bbox is in section 6)
+  controllers  2: turret yaw -180..180, gun pitch +10..-20 (as the stock rig has them)
+  sequences    3, in this order: idle, fire, drive
+  skin families 30 (stock)
+  seats 3 (model space: x ahead, y left, z up):
+    1  Driver        eye (100, 22, 59)      seat (88, 22, 30)
+    2  Gunner        eye (-3, -24, 98.5)    seat (-22, -24, 48)
+    3  Commander     eye (-26, 29, 120)     seat (-34, 25, 48)
+  muzzle  Tank Cannon            (225, 0, 81)
+  muzzle  Coaxial MG             (110, -16, 78)
+  muzzle  Pintle MG              (-11.5, 29, 107.8)
+  pivot   turret pivot           (-20, 0, 62)
+  pivot   gun pivot              (28, 0, 81)
+
+APC (h9_veh_apc, type 2)
+------------------------
+  stock model  models/h9/strategy/st_apc.mdl, wreck st_apc_wreck.mdl
+  fitted box   300 long x 150 wide x 108 high, origin on the ground in the middle (the model may be larger: stock hull bbox is in section 6)
+  controllers  4: turret yaw, gun pitch +10..-45, wheel_l1 steer -30..30, wheel_r1 steer -30..30
+  sequences    6, in this order: idle, drive, fire, ramp_open, ramp_close, deployed
+  skin families 10 (stock)
+  seats 8 (model space: x ahead, y left, z up):
+    1  Driver        eye (78, 30, 79)       seat (64, 30, 40)
+    2  Gunner        eye (27.5, -8, 105)    seat (8, -22, 40)
+    3  Passenger 1   eye (-40, 30, 76)      seat (-40, 30, 40)
+    4  Passenger 2   eye (-75, 30, 76)      seat (-75, 30, 40)
+    5  Passenger 3   eye (-110, 30, 76)     seat (-110, 30, 40)
+    6  Passenger 4   eye (-40, -30, 76)     seat (-40, -30, 40)
+    7  Passenger 5   eye (-75, -30, 76)     seat (-75, -30, 40)
+    8  Passenger 6   eye (-110, -30, 76)    seat (-110, -30, 40)
+  muzzle  APC MG                 (70.5, 0, 104.5)
+  pivot   turret pivot           (12, 0, 82)
+  pivot   gun pivot              (18, 0, 104)
+  passenger exits (behind the ramp): (-205, -34, 2); (-205, 0, 2); (-205, 34, 2); (-245, -34, 2); (-245, 0, 2); (-245, 34, 2)
+
+COMMAND TRUCK (h9_veh_truck, type 3)
+------------------------------------
+  stock model  models/h9/strategy/st_truck.mdl, wreck st_truck_wreck.mdl
+  fitted box   350 long x 126 wide x 118 high, origin on the ground in the middle (the model may be larger: stock hull bbox is in section 6)
+  controllers  4: turret yaw, gun pitch +10..-50, wheel_l1, wheel_r1 (-30..30)
+  sequences    3, in this order: idle, drive, fire
+  skin families 10 (stock)
+  seats 5 (model space: x ahead, y left, z up):
+    1  Driver        eye (84, 26, 100)      seat (70, 26, 60)
+    2  Gunner        eye (66, 0, 141)       seat (64, 0, 80)
+    3  Passenger 1   eye (70, -26, 96)      seat (70, -26, 60)
+    4  Passenger 2   eye (20, -30, 88)      seat (20, -30, 52)
+    5  Command       eye (60, 0, 100)       seat (52, 0, 60)
+  muzzle  Truck MG               (120.5, 0, 134.4)
+  pivot   turret pivot           (70, 0, 118)
+  pivot   gun pivot              (74, 0, 134)
+
+BUGGY (h9_veh_buggy, type 4)
+----------------------------
+  stock model  models/h9/strategy/st_buggy.mdl, wreck st_buggy_wreck.mdl
+  fitted box   212 long x 108 wide x 80 high, origin on the ground in the middle (the model may be larger: stock hull bbox is in section 6)
+  controllers  4: turret yaw, gun pitch +10..-50, wheel_l1, wheel_r1 (-32..32)
+  sequences    4, in this order: idle, drive, fire, land
+  skin families 10 (stock); body parts: body, driver (2 submodels), gunner (2 submodels): pev->body = driver + 2 x gunner
+  seats 2 (model space: x ahead, y left, z up):
+    1  Driver        eye (8, 16, 62)        seat (5, 16, 24)
+    2  Gunner        eye (-34, 0, 96)       seat (-44, 0, 30)
+  muzzle  Buggy MG               (8, 0, 85.4)
+  pivot   turret pivot           (-35, 0, 64)
+  pivot   gun pivot              (-25, 0, 85)
+
+ARTILLERY (h9_veh_arty, type 5)
+-------------------------------
+  stock model  models/h9/strategy/st_arty.mdl, wreck st_arty_wreck.mdl
+  fitted box   360 long x 130 wide x 125 high, origin on the ground in the middle (the model may be larger: stock hull bbox is in section 6)
+  controllers  4: turret yaw, gun pitch +5..-70, wheel_l1, wheel_r1 (-28..28)
+  sequences    9, in this order: idle, drive, fire, deploy, undeploy, deployed, fire_mid, fire_high, fire_top
+  skin families 10 (stock)
+  seats 2 (model space: x ahead, y left, z up):
+    1  Driver        eye (100, 24, 94)      seat (98, 24, 58)
+    2  Gunner        eye (-50, 24, 131)     seat (-54, 24, 92)
+  muzzle  Howitzer               (201, 0, 110)
+  pivot   turret pivot           (-60, 0, 80)
+  pivot   gun pivot              (-30, 0, 110)
+
+HELICOPTER (h9_veh_heli, type 6)
+--------------------------------
+  stock model  models/h9/strategy/st_heli.mdl, wreck st_heli_wreck.mdl
+  fitted box   300 long x 110 wide x 150 high, origin on the ground in the middle (the model may be larger: stock hull bbox is in section 6)
+  controllers  0: none (the rotor is the "spin" sequence)
+  sequences    2, in this order: idle, spin
+  skin families 10 (stock)
+  seats 6 (model space: x ahead, y left, z up):
+    1  Pilot         eye (96, 20, 82)       seat (84, 20, 40)
+    2  Co-pilot      eye (96, -20, 82)      seat (84, -20, 40)
+    3  Door gunner   eye (20, 34, 84)       seat (14, 30, 40)
+    4  Door gunner   eye (20, -34, 84)      seat (14, -30, 40)
+    5  Passenger     eye (-30, 30, 84)      seat (-36, 30, 40)
+    6  Passenger     eye (-30, -30, 84)     seat (-36, -30, 40)
+  muzzle  Door MG (left)         (20, 46, 72)
+  muzzle  Door MG (right)        (20, -46, 72)
+  pivot   turret pivot           (0, 0, 136)
+  pivot   gun pivot              (0, 0, 136)
+
+The type table also holds, for each type, the turret's traverse and elevation speed and the gun's limits (tank 40 and 20 degrees a second, -10 to
+20; apc 90 and 45, -10 to 45; truck 120 and 60, -10 to 50; buggy 150 and 75, -10 to 50; arty 24 and 12, -5 to 70). A model's controllers
+should cover those ranges. Which seat lays the turret and which has a gun of its own is the table's: a swap does not change it.
+
+
+7. TESTING A MODEL
+------------------
+
+  1. Name it in a mapconfig (section 4). Start the map. Read the server log for the [ST VMOD] line: "fits the <type>, precached" is a pass.
+  2. amx_st_vehicle <tank|apc|truck|buggy|arty|heli> [side] spawns one at your aim on the side you give.
+  3. Climb in (E): drive it, turn the turret and pitch the gun (the controllers), fire (the muzzle's place), take every seat (the eyes), take
+     damage (skins 3 to 8), destroy it (the wreck model). For the APC: the ramp (sequences 3 and 4) and the passengers' exits.
+  4. python tools\st_models_check.py names every model Strategy uses and checks it is on disk and precached.
+
+Common mistakes, and what shows:
+  * The turret does not turn or the gun does not pitch: the controllers are not 0 and 1, or not on the right bones.
+  * Shots come out in front of or behind the barrel: the model's barrel is not where the table has the muzzle (section 6).
+  * The crew sit in the air: the seats of section 6 are outside the hull or too low.
+  * The vehicle sinks into or floats over the ground: the origin is not on the ground in the middle.
+  * Everyone sees a vehicle of the wrong colour: skins are not in the colour + 3 x damage order.
+  * Players without the file see an error model: the file is not in the download list.
+
+
+8. NOT YET
+----------
+
+  * The skin and body of a swapped model cannot be set per side by a cvar: mp.dll writes them every frame (SkinOf; CrewBody). A side's colour
+    comes from the model's own skin families, so a recoloured model (swapped palettes) is how "other-coloured tanks" are made.
+  * The wreck is changed a tenth of a second after mp.dll puts its own on (st_vehicle_destroyed): the stock wreck may show for a frame.
+
+
+9. SOUNDS AND SPRITES
+---------------------
+
+The engine, rev and movement loops of each type are the type table's (h9/vehicles/<type>_idle.wav, _rev.wav and the surface loops), the gun's
+sound and the effects' sprites are mp.dll's (s_a: muzzleflash2.spr or muzzle1.spr, laserbeam.spr for the shell's trail, sprites\h9\st_smoke.spr). They
+are files of the game: replacing the file with a same-named one swaps them for every server that ships it. A cvar for them does not exist
+(they are precached by name inside mp.dll); the tracers and trails the plugins add are the ones in STRATEGY.txt 8.12.
+
+
+10. LOOKS THE DESIGNER OFFERS
+------------------------------
+
+st_veh_looks_<type> lists models players may choose in the vehicle designer (LOOK), beside the stock one. Each is checked and precached as
+in section 3 and read from the config files at the map's start as in section 4:
+
+  st_veh_looks_tank  "Winter=models/mymod/tank_winter.mdl; Old iron=models/mymod/tank_old.mdl"
+
+  * 16 looks in all types together, a name of 23 characters, a line of 479. One that fails the check is refused with an [ST VMOD] line in the
+    log and is not offered.
+  * A look changes the model alone: price, weight, box, guns and speed stay the design's. It is the same for both sides, coloured by its own
+    skin families.
+  * A saved design keeps its look by the model's path. When the host takes the look off the list, the design wears the stock model.
+  * A player whose game lacks the file sees the stock model of the type.
+  * The wreck is the type's (st_veh_wreck_<type>).

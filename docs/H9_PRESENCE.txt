@@ -59,7 +59,7 @@
  at a map's start as well. A report holds:
    * the map, and the mode named the way the Discord card names it (Team
      Elimination, Siege, Capture the Uplink, Wave Survival, Mech Warrior,
-     Assault, Capture the Flag, Roleplay, Match Mode, Deathmatch), with the mode's progress where
+     Assault, Capture the Flag, Strategy, Roleplay, Match Mode, Deathmatch), with the mode's progress where
      there is one ("Siege - Insurgents attacking: 2 of 5 objectives", "Assault
      - points: Middle Sea Republic 2, Insurrectionists 1 of 5"). Its sides go by the
      names the game itself shows (h9_presence 1.7): entries 1 and 2 of
@@ -179,6 +179,8 @@
    requireProof          false: an unproven game sighting shows as unverified
                          and counts for nothing; true: it is dropped
    inGameNames           true: answer a server that asks for names (section 10)
+   guests                true: how many people play without an account shows,
+                         false: it does not (section 5b)
    siteActiveSeconds     300: how recent a signed-in request is "on the site"
    sessionTimeoutSeconds 180, rejoinSeconds 120, maxCreditSeconds 150,
    clockSkewSeconds 120, proofMaxAgeSeconds 600,
@@ -211,6 +213,12 @@
       same CA bundle in ts/addons/amxmodx/data/; linux\build-linux.sh assemble
       installs both (AmxxEasyHttp 1.4.0, the same version as the Windows
       module; linux\LICENSE-AMXXEASYHTTP.txt).
+      The bundle in H9XASH is not in version control: every launch makes it,
+      and valve\cacert.pem for the engine, from data\cacert_mozilla.pem
+      (Mozilla's list, tracked) and the certificates this PC trusts
+      (h9_cacerts.ps1; h9xash.sh and h9xash_server.sh on Linux). A package
+      ships it clean, and the packagers stop when it is missing or holds
+      any other certificate.
    2. h9_presence.amxx in plugins and in plugins.ini. build.bat builds,
       deploys and registers it with the other plugins.
    3. Nothing more for a dedicated server: the plugin enrolls it by itself
@@ -236,10 +244,17 @@
  The other cvars (h9_presence.cfg):
    h9_presence_url        default https://game.havoc9.org/api/presence/report (a DNS-only name with an IPv4 address and
                         no IPv6 one: a server enrolls from its IPv4 address, and havoc9.org itself is answered over IPv6 too)
+                        Looked at again before every call, so it may be emptied while a map runs: nothing is sent then. An address without a
+                        host, with a bad port or with a space in it counts as none (http:// only for 127.0.0.1 and localhost)
    h9_presence_interval   seconds between reports, 30 to 600 (default 60)
    h9_presence_challenge  1: the id proof (section 8); the default. With 0 no
                           one is proven and an announced id can be copied
    h9_presence_names      1: names in game (section 10). Needs the challenge
+   h9_presence_guests     1: the report also says how many people play here
+                          without an account (section 5b); the default. 0: the
+                          site shows no number
+   h9_presence_local      more addresses of this machine, with spaces between:
+                          who joins from one is no guest (dedicated servers)
    h9_presence_autoenroll 1: a dedicated server enrolls by itself (default);
                           0: a hand-made key only
    h9_presence_enroll     the enrollment code, set and cleared by the plugin
@@ -292,7 +307,26 @@
  h9web flags it (re-enrolled) for the admins and writes it to the audit log.
  A server whose key file is gone, or whose key stops working (revoked, or a
  new enroll-key on the VPS), enrolls again by itself after three refused
- reports.
+ reports. Before it throws the key away it asks h9web's enrollment check,
+ signed with that key: a key the check still accepts is kept (a passing
+ fault at the site), and the reports go on after 15, 30, 60, then 120
+ seconds ("the key is kept" in the log); one the check refuses is dropped
+ and the server enrolls again at once (a listen server within 5 seconds,
+ finding its own player itself; its tries are at most a minute apart while
+ that player is in game). Other plugins read the link with callfunc
+ "H9P_Link" (0 none, 1 connecting, 2 online, 3 trouble).
+
+ Long bodies (2026-12-19). AMX Mod X hands a native at most 16383
+ characters of a string. A report that carries the list of what the server
+ runs is about 16.5 KB with H9's plugins (more with players and the crafting
+ files), so it went out cut off while its signature covered all of it, and
+ h9web answered 401 bad_signature: now and then, as the size crossed the
+ line, until three in a row threw the key away. The report now goes to
+ easy_http in 4000-character pieces (report_body), and h9p_sign_n(body,
+ bodylen, out, len) signs a body of up to 65535 characters whole, read as an
+ array; ARP_H9Central signs its calls with it. h9p_sign still sees at most
+ 16383 characters: keep its bodies shorter (h9_community, h9_compete and
+ h9_rank do).
 
  Housekeeping: a live key with no report for 30 days (enrollStaleDays)
  expires; the server enrolls again when it is back. H9's admins approve,
@@ -514,7 +548,7 @@
  it). Any changed byte is another hash; .gitattributes keeps them the same everywhere.
 
  PER GAME MODE. Beside official-preset.json (everything every mode ships) the folder holds one
- official-preset-<Mode>.json for each presets\plugins.<Mode>.ini (Assault, Siege, TeamElimination): what that one mode
+ official-preset-<Mode>.json for each presets\plugins.<Mode>.ini (Assault, Siege, Strategy, TeamElimination): what that one mode
  ships, that is the plugins its plugins.<Mode>.ini switches on, every module and every Metamod plugin. A server that
  runs a mode's official preset is checked against that mode's file, so a plugin that is on the allowlist but is not
  in that mode's list reads as modified, and a mode's list changes only when its own plugins.<Mode>.ini does (today
@@ -573,7 +607,7 @@
    * with no entry at all no preset is kept, and every server that reports
      counts as authenticated until one is imported.
  The lists. An entry is on the list of one game mode (a preset tag: Assault, Siege,
- TeamElimination; compared without regard to case) or on the shared list "*", which
+ Strategy, TeamElimination; compared without regard to case) or on the shared list "*", which
  every mode accepts. The import's "gameMode" says which list it fills; left out, or
  "*", it fills the shared one. preset-seed.js --import fills each mode's list from its
  own plugins.<Mode>.ini (the plugins it switches on, every module, every Metamod
@@ -695,6 +729,9 @@
      its players; then players in game who hide the server, and who is in the
      web client or on the site;
    * "online now": one line with the counts and the names;
+   * both also count who plays there WITHOUT an account: "3 playing, 1 guest"
+     is three people, one of them a guest. A number only, no names (section
+     5b);
    * the player's own ACCOUNT page: everything about them, and the switches.
 
  5a. The badge and the numbers
@@ -702,6 +739,35 @@
    playtime        the counted time, in total and per server
    first seen      the first verified sighting
    last seen       the last time in any state the player shows
+
+ 5b. Guests: how many people play without an account
+   A number per server and in all, and nothing else: no name, no minutes, no
+   slot, on no page and in no answer of the API. A server's report says it (its
+   "guestCount", h9_presence 1.18). h9web keeps it in memory, until the next
+   report or sessionTimeoutSeconds without one. A private community's servers
+   and a Create Game that is not announced show none.
+   Who counts is up to the plugin. Not: bots, HLTV, accounts, who is still
+   proving one, two games that show the same h9_clientid, and on a dedicated
+   server whoever connects from the machine it runs on: 127.x.x.x, the address
+   it is bound to, the machine's own (the engine's net_address), the address it
+   reports as when the machine holds that one itself, and those of
+   h9_presence_local. Another computer of the same house counts, also when it
+   comes in through the router's address. So does a browser player, who comes
+   in through the site's relay, which may run on that very machine: the page
+   sets h9_web 1 in the userinfo. (Anybody can set that; all it gives is a place
+   in this number.) So does a friend who comes in through the P2P helper
+   (127.100.x.x). On a Create Game everybody counts, its own player too, but it
+   shows only while it is announced.
+   An account that hides being in game, or that did not prove itself, is not a
+   guest: h9web's answer to a report names the slots that are an account's
+   ("proven", "known"), and whoever says an h9_clientid is counted only after
+   it. h9web also never shows more than the server's people less the accounts
+   on it.
+   Plugin 1.17 sent a list (slot, name, minutes). It is counted by slot; the
+   names and minutes are neither read nor kept. For a server whose plugin says
+   nothing (before 1.17) the number is its people (players less bots) less the
+   accounts on it, never below 0, which may count somebody who plays on the
+   server's own machine.
 
  6. THE PRIVACY SWITCHES
  -----------------------
@@ -861,7 +927,11 @@
  a slot whose id another player announces too. h9_compete.amxx names only proven
  players to h9web, as the roster, the killer or the victim of a kill, so the id a
  player takes for the moment of a kill credits and blames nobody; h9_rank.amxx
- and /find name only a proven game as the asker.
+ and /find name only a proven game as the asker. A Strategy match is rated on
+ Strategy's own table, with its bots left out (docs\H9_COMPETITIVE.txt,
+ section 5a): the site knows it by the mode a report or a start names
+ ("strategy", "Strategy") or its map's h9_st_ prefix, as modes.js has it, and
+ the presence views, the server list and the ladder all call it "Strategy".
 
  8a. CREATE GAME: A LISTEN SERVER, ITS OWN PLAYER AND ITS KEY
  ------------------------------------------------------------

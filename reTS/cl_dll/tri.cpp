@@ -31,6 +31,11 @@
 #include "h9_ctxanim.h" // H9: the contextual animations' glow
 #include "h9_shielding.h" // H9: combat shielding
 #include "h9_carmenu.h" // H9: the rally car menu's showroom shadow
+#include "h9_strategy_hud.h" // H9: Strategy's glows on the ground
+#include "h9_helifx.h" // H9: a helicopter's smoke and voices
+#include "h9_vehflash.h" // H9: the fire at the muzzles of Strategy's vehicles
+#include "h9_vehicle_view.h"  // H9: Strategy's vehicles' track and tyre marks
+#include "h9_stfx.h"         // H9: Strategy's Orbital Lance and pings on the world
 extern IParticleMan* g_pParticleMan;
 
 /*
@@ -78,6 +83,11 @@ void DLLEXPORT HUD_DrawTransparentTriangles()
 	H9CtxAnim_DrawGlows(); // H9: the light on the wrists of the players drawn (h9_ctxanim.cpp)
 	H9Shielding_Draw(); // H9: the shells of combat shielding (h9_shielding.cpp); nothing while nobody has one on
 	H9CarMenu_Draw(); // H9: the car menu's showroom car's shadow (nothing while no rally menu shows a car)
+	H9Strategy_DrawWorld(); // H9: Strategy's glows under the zones and nodes (h9_strategy_hud.cpp); nothing outside Strategy
+	H9Veh_DrawMarks();      // H9: Strategy's vehicles' track and tyre marks (h9_vehicle_view.cpp); nothing while none was laid
+	H9HeliFx_Frame();       // H9: a helicopter that is gone falls silent (h9_helifx.cpp)
+	H9VehFlash_Draw();      // H9: the fire at the muzzles of Strategy's vehicles (h9_vehflash.cpp); nothing while none fires
+	H9StFx_DrawWorld(); // H9: Strategy's Orbital Lance, its warning ring and beams (h9_stfx.cpp); nothing while none strikes
 
 	// The client bullet simulation: step every queued round, draw them in slow motion. Last in
 	// client.dll's HUD_DrawTransparentTriangles too (FUN_10034e60 at 0x10056e59, after the

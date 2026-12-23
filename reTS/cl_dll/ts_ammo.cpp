@@ -24,18 +24,21 @@
 //
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "ts_attachments.h" // TS_LocalActiveAttach — which equipped attachments are toggled ON
 #include "event_api.h"      // pEventAPI->EV_PlaySound (the breathing loop; PlaySoundByName is unreliable)
 #include "in_buttons.h"
+#include "h9_sthud.h" // H9 Strategy: the clusters in the command look
 #include "../dlls/ts_weapon_info.h" // get_weapon_info, get_ammo_info
 #include "ms/weaponslots.h"        // MSSlots_HeldName: the adventure item a TS weapon stands in for
 
 #include <stdio.h>
 
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp (engine export, C linkage)
+int H9Veh_TowerView();             // h9_vehicle_view.cpp
 void CAM_ToThirdPerson();          // in_camera.cpp — the `thirdperson`/`firstperson` toggles
 void CAM_ToFirstPerson();
 
@@ -64,10 +67,9 @@ bool CHudTSAmmo::Init()
 
 bool CHudTSAmmo::VidInit()
 {
-	m_flMeleeBar = 100.0f; // @0x1004cd2d: a new map starts the melee bar full
+	if (!H9VidInit_Resize())
+		m_flMeleeBar = 100.0f, m_iWeaponType = 0, g_iTSActiveWeapon = 0; // @0x1004cd2d: a new map starts the melee bar full
 	// @0x1004cc55: a new map starts on kung fu, and a gun the server has out says otherwise.
-	m_iWeaponType = 0;
-	g_iTSActiveWeapon = 0;
 	// The attachment rows' dot (weapon bar +0x144, loaded with the weapon sprites at 0x1004cbb5);
 	// handles go stale across a map change, so it is reloaded here.
 	m_hInstalled = SPR_Load("sprites/weapons/item_installed.spr");
@@ -111,7 +113,7 @@ bool CHudTSAmmo::MsgFunc_WeaponInfo(const char* pszName, int iSize, void* pbuf)
 		static cvar_t* s_tpswitch = nullptr;
 		if (s_tpswitch == nullptr)
 			s_tpswitch = gEngfuncs.pfnGetCvarPointer("cl_thirdpersonswitch");
-		if (s_tpswitch != nullptr && s_tpswitch->value == 1.0f)
+		if (s_tpswitch != nullptr && s_tpswitch->value == 1.0f && H9Veh_TowerView() < 0) // (H9: an MG Tower's gun has its own camera)
 		{
 			if (m_iWeaponType == 0 && 0 == CL_IsThirdPerson())
 				CAM_ToThirdPerson();
@@ -289,11 +291,27 @@ bool CHudTSAmmo::Draw(float flTime)
 		return true;
 	if (m_iWeaponType == 0)
 	{
-		DrawKungFu();
+		if (H9StHud_On())
+			H9StHud_Weapon(0, 0, 0, "", "", 0, 0, m_flMeleeBar);
+		else
+			DrawKungFu();
 		return true;
 	}
 	if (TSHud_RealHud())
 		return true;
+
+	static const char* const s_mode[6] = {"#HUD_FullAuto", "#HUD_SemiAuto", "#HUD_Burst", "#HUD_PumpAction", "#HUD_FreeSemi", "#HUD_FreeFull"};
+	const int mode = (m_iFireMode >= 1 && m_iFireMode <= 5) ? m_iFireMode : 0;
+	if (H9StHud_On())
+	{
+		const s_weapon_info* gun = get_weapon_info((tsweapon_t)m_iWeaponType);
+		const bool rocket = TS_IsRocketWeapon(m_iWeaponType);
+		H9StHud_Weapon(m_iWeaponType, m_iClip, m_iReserve,
+			rocket ? (mode == TSFM_BURST ? "Volley" : "Single") : CHudTextMessage::BufferedLocaliseTextString(s_mode[mode]),
+			gun->iCaliber == 0 ? "" : (rocket ? "Missile" : get_ammo_info(gun->iCaliber)->szName), m_iEquip, TS_LocalActiveAttach(), m_flMeleeBar);
+		DrawZoom();
+		return true;
+	}
 
 	// client.dll 0x1004d7e0: a 128 wide box at x = ScreenWidth - 136, rows 20 tall stacked upward from
 	// ScreenHeight - 8, each backed by a 128 x 19 fill of the HUD colour. Bottom to top: the equipped
@@ -356,8 +374,6 @@ bool CHudTSAmmo::Draw(float flTime)
 			loRes ? 195 : tr, loRes ? 45 : tg, loRes ? 45 : tb);
 
 		// Fire mode (0x1004dd74: modes 1..5, anything else Full Auto), then the caliber's name.
-		static const char* const s_mode[6] = {"#HUD_FullAuto", "#HUD_SemiAuto", "#HUD_Burst", "#HUD_PumpAction", "#HUD_FreeSemi", "#HUD_FreeFull"};
-		const int mode = (m_iFireMode >= 1 && m_iFireMode <= 5) ? m_iFireMode : 0;
 		y -= LINEH;
 		FillRGBA(x, y, 0x80, LINEH - 1, hr, hg, hb, 0x0f);
 		// The Mech's launcher names its two modes for what they do: the burst is its volley, semi one rocket a pull.
@@ -378,15 +394,20 @@ bool CHudTSAmmo::Draw(float flTime)
 	const char* heldName = MSSlots_HeldName(m_iWeaponType);
 	TSHud_DrawString(x + 2, y, SW, heldName ? heldName : wi->pszName, tr, tg, tb);
 
-	// Zoomed below a field of view of 40, "<80 / fov>x" at (24, 24) in the full colour (0x1004dfb8).
-	if (gHUD.m_iFOV < 40 && gHUD.m_iFOV > 0)
-	{
-		char buf[16];
-		sprintf(buf, "%ix", 80 / gHUD.m_iFOV);
-		TSHud_DrawString(0x18, 0x18, SW, buf, hr, hg, hb);
-	}
-
+	DrawZoom();
 	return true;
+}
+
+// Zoomed below a field of view of 40, "<80 / fov>x" at (24, 24) in the full colour (0x1004dfb8).
+void CHudTSAmmo::DrawZoom()
+{
+	if (gHUD.m_iFOV >= 40 || gHUD.m_iFOV <= 0)
+		return;
+	int hr, hg, hb;
+	TSHud_Color(hr, hg, hb);
+	char buf[16];
+	sprintf(buf, "%ix", 80 / gHUD.m_iFOV);
+	TSHud_DrawString(0x18, 0x18, ScreenWidth, buf, hr, hg, hb);
 }
 
 // client.dll 0x1004d700, kung fu's box: the melee bar at (ScreenWidth - 136, ScreenHeight - 28), the

@@ -14,6 +14,7 @@
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Craft>
 #include <ApolloRP_H9Piece>
+#include <h9_sphere>
 
 // H9: ARP_H9Craft -- crafting benches (arp_h9_craft 1; needs ARP_Inventory). docs\ARP_CRAFTING.txt is the guide, for players, for who writes recipes and for admins.
 //
@@ -2648,7 +2649,7 @@ public MenuPick(id,menu,item)
 
 bench_of(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent) || pev(ent,pev_iuser2) != BN_MAGIC)
+	if(ent <= MaxClients || !pev_valid(ent) || pev(ent,pev_iuser2) != BN_MAGIC)
 		return -1
 	new b = pev(ent,pev_iuser1)
 
@@ -3178,7 +3179,7 @@ near_what(const Float:at[3],out[],len)
 	from[0] = at[0]
 	from[1] = at[1]
 	from[2] = at[2] + 30.0
-	while((ent = engfunc(EngFunc_FindEntityInSphere,ent,from,64.0)) > 0)
+	while((ent = h9_sphere_next(ent,from,64.0)) > 0)
 	{
 		if(!pev_valid(ent))
 			continue
@@ -3974,7 +3975,8 @@ public BooksTick()
 	{
 		if(central_begin("H9Central_State"))
 			what = callfunc_end()
-		if(what == 2 && now - since < 40)
+		// ARP_H9Central decides within its CONNECT_WAIT (150 s) while h9_presence is still reaching havoc9.org
+		if(what == 2 && now - since < 200)
 			return
 		g_Books = what == 1 ? BOOKS_CENTRAL : BOOKS_LOCAL
 		if(g_Books == BOOKS_LOCAL)

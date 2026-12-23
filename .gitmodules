@@ -63,3 +63,8 @@
 [submodule "sculta"]
 	path = sculta
 	url = https://github.com/wrong-nebula/sculta
+[submodule "tools/deltapatcher"]
+	path = tools/deltapatcher
+	url = https://github.com/2cwldys/deltapatcher
+	ignore = dirty
+	# Pristine and pinned: H9XASH-Updater's --mods (tools/updater/h9mods.py) is built with its client. Faults in it are mended there.

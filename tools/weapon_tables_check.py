@@ -261,6 +261,7 @@ for f in sorted(glob.glob(path(RCB + "*.cpp"))):
 # ---- bounds written with a literal ---------------------------------------------------------------------------------
 # A line that is right as it is: (file suffix, the line's text stripped, why).
 ALLOW = [
+    ("ARP_NPCs.sma", "new g_WeaponNum[50][3]", "how many weapons each of 50 dealers sells: a place for each NPC, not for each weapon"),
     ("ARP_NPCs.sma", "new Access,Info[16],Name[4],Callback,Row[8],Gear[8]",
      "a menu item's info string of 16 characters, no caliber (the word 'Callback' carries 'cal')"),
 ]

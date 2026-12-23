@@ -36,6 +36,7 @@
 #include "ts_player.h" // glast_closecombat
 #include "ts_gamerules.h" // g_theOneMode
 #include "ts_slowmotionpoint.h" // a spectacular kill's slow-motion bubble
+#include "h9_vehicle.h" // H9Vehicle_KillName
 
 char GetWeaponType(tsweapon_t w);   // ts_gun.cpp
 
@@ -959,7 +960,7 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 			// @0x7a434-0x7a5cd: the headshot, knife, katana and coldcock notices, each naming the
 			// killer. The blade notice needs the killer's own blow with a blade out (fire type 3 knife,
 			// 10 katana), not a close-combat one.
-			if (glast_headshot)
+			if (TSWasHeadshot(pVictim->entindex()))
 				TSHudMessageAll(0, 0xff, 0, 1, 20, UTIL_VarArgs("#TS_Headshot #TS_FrgFr %s!", pszKiller));
 			if (pInflictor == pKiller && peKiller->m_pActiveItem && peKiller->m_pActiveItem->m_iId == TSGUN_WEAPON_ID &&
 				((CTSGun*)peKiller->m_pActiveItem)->m_pActiveItem && !glast_closecombat)
@@ -1269,8 +1270,12 @@ static const char* TSKillWeaponName(CBasePlayer* pVictim, entvars_t* pKiller, en
 		killer_weapon_name = "Shrapnel";
 	else if (strncmp(killer_weapon_name, "grenade", 8) == 0) // @0x10c734 = "handgrenade"+4
 		killer_weapon_name = "M61 Grenade";
+	else if (strcmp(killer_weapon_name, "h9_mechrocket_light") == 0) // Strategy's light rocket launcher
+		killer_weapon_name = "Light Rocket";
 	else if (strncmp(killer_weapon_name, "h9_mechrocket", 14) == 0) // the Mech rocket launcher's rocket
 		killer_weapon_name = "Mech Rocket";
+	else if (const char* pszVehicle = H9Vehicle_KillName(killer_weapon_name, pevInflictor)) // H9 Strategy: a vehicle's shell, guns or tracks (h9_vehicle.cpp)
+		killer_weapon_name = pszVehicle;
 
 	return killer_weapon_name;
 }
@@ -1287,8 +1292,16 @@ void CHalfLifeMultiplay::DeathNotice(CBasePlayer* pVictim, entvars_t* pKiller, e
 	WRITE_BYTE((pKiller->flags & FL_CLIENT) != 0 ? ENTINDEX(ENT(pKiller)) : 0); // the killer
 	WRITE_BYTE(ENTINDEX(pVictim->edict())); // the victim
 	WRITE_STRING(killer_weapon_name);		// what they were killed by (should this be a string?)
-	if (H9MonsterName(pKiller))
-		WRITE_BYTE(1); // H9: that is a monster's name, the killer's. A client that does not know the byte leaves it unread
+	// H9: a byte of flags after the name, sent only when one is set (a client that does not know it leaves it unread): 1 the name is a
+	// monster's, the killer's; 2 a headshot (a player's own shot or blow, some of it in the head); 4 a vehicle's kill (its shell, guns or
+	// tracks: h9_vehicle.cpp). A client older than mp.dll change 130 reads 1 alone (a monster) and takes 2, 4 and 6 for no monster.
+	int deathFlags = H9MonsterName(pKiller) ? 1 : 0;
+	if ((pKiller->flags & FL_CLIENT) != 0 && pevInflictor == pKiller && TSHeadHitNow(pVictim->entindex()))
+		deathFlags |= 2;
+	if (pevInflictor && H9Vehicle_KillName(STRING(pevInflictor->classname)))
+		deathFlags |= 4;
+	if (deathFlags)
+		WRITE_BYTE(deathFlags);
 	MESSAGE_END();
 
 	MESSAGE_BEGIN(MSG_SPEC, SVC_DIRECTOR);

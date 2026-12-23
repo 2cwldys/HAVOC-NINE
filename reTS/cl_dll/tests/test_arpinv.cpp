@@ -2872,7 +2872,9 @@ static void TestMsDrawing()
 		CHECK(cv.Has("Heavy, level 3, power 87"));
 		CHECK(cv.Has("CREDITS \xA2 500"));
 		CHECK(!cv.Has("GOLD"));
-		CHECK(!cv.Has("BANK") && !cv.Has("Novice"));
+		CHECK(!cv.Has("BANK"));
+		// the job (a faction rank and its title come as the job) stays in the adventure's title beside the name
+		CHECK(cv.Has("Deoroot  |  Novice  |  Heavy, level 3, power 87"));
 		// the Fine AK47's border and the panel's words in the tier's colour, as the tier's (never moved by the panels' colour)
 		CHECK(cv.exactFills >= 5);
 		bool fine = false;

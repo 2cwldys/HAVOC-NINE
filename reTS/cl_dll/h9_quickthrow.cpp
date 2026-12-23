@@ -50,7 +50,7 @@ int MsgThrow(const char* name, int size, void* buf)
 void H9QuickThrow_Init()
 {
 	s_cvView = CVAR_CREATE("cl_h9_quickthrow_view", "1", FCVAR_ARCHIVE); // 1: the key J's grenade toss by the left arm in the view; 0: not
-	s_cvInfo = CVAR_CREATE("_h9qt", "1", FCVAR_USERINFO);               // the server sends H9QThrow only to a game that says 1
+	s_cvInfo = CVAR_CREATE("_h9qt", "1", 0);               // the server sends H9QThrow only to a game that says 1
 	s_cvFreeKeys = CVAR_CREATE("cl_h9_freekeys", "0", FCVAR_ARCHIVE);    // ms/objpanel.cpp's, the same cvar
 	gEngfuncs.pfnHookUserMsg("H9QThrow", MsgThrow);
 }

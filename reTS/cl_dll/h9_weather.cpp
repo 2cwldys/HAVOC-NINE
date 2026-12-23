@@ -27,6 +27,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "pmtrace.h"
 #include "ref_params.h"
 #include "Exports.h"
+#include "parsemsg.h" // H9Blast
 #include "ms/ms_charsel.h"
 
 #include "h9_chatbubble.h" // H9_IsCloaked
@@ -42,6 +43,7 @@ extern playermove_t* pmove; // pm_shared.cpp: the client's player move, the engi
 #include "h9_screencopy.h"
 #include "h9_implantfx.h" // H9ImplantFx_SoundSlow
 #include "h9_weather_sky.h"
+#include "h9_strategy_hud.h" // H9Strategy_TopDown
 #include "ms/eventlog.h" // MSEventLog_Line
 
 #include <ctype.h>
@@ -1073,11 +1075,15 @@ void DrawPuffs()
 }
 
 #include "h9_weather_ground.inl"
+#include "h9_weather_blast.inl"
 #include "h9_weather_sand.inl"
 #include "h9_weather_body.inl"
 #include "h9_weather_glass.inl"
 
 // Nothing to draw: no weather, the character screen, or a spectator's map from above (g_iUser1 5 and 6).
+// Strategy's commander looks down from the sky: nothing of the weather between him and the ground; what lies on it stays
+bool FromAbove() { return H9Strategy_TopDown(); }
+
 bool Hidden() { return !s_have || !s_sky || MSCharSel_IsUp() || g_iUser1 >= 5; }
 
 #include "h9_weather_screen.inl"
@@ -1151,11 +1157,23 @@ void Tell(const Message& was, const Message& is)
 	}
 }
 
+// H9Blast: coord x, y, z of the ground under the muzzle, byte the gun's heading (x 360 / 256), byte the strength (hundredths)
+int MsgFunc_H9Blast(const char* name, int size, void* buf)
+{
+	BEGIN_READ(buf, size);
+	V3 at;
+	at.x = READ_COORD(), at.y = READ_COORD(), at.z = READ_COORD();
+	const int yaw = READ_BYTE(), strength = READ_BYTE();
+	if (READ_OK() && strength > 0)
+		GroundBlast(at, yaw * 6.2831853f / 256.0f, strength / 100.0f);
+	return 1;
+}
+
 int MsgFunc_H9Weather(const char* name, int size, void* buf)
 {
 	if (size < MSG_BYTES)
 		return 1;
-	const Message m = Decode((const unsigned char*)buf);
+	const Message m = Decode((const unsigned char*)buf, size);
 	if ((m.flags & F_OFF) && !s_have)
 		return 1;
 	if (s_have && m.seconds > 0)
@@ -1187,8 +1205,9 @@ void H9Weather_Init()
 	s_cvPrintDebug = CVAR_CREATE("cl_h9_footprints_debug", "0", 0); // 1: why steps leave no print, every 2 seconds; 2: every step (h9_weather_ground.inl)
 	s_cvNotice = CVAR_CREATE("cl_h9_weather_notice", "1", FCVAR_ARCHIVE);
 	s_cvScreen = CVAR_CREATE("cl_h9_weather_screen", "1", FCVAR_ARCHIVE);
-	CVAR_CREATE("_h9wx", "1", FCVAR_USERINFO); // the server sends H9Weather only to a game that says it knows it
+	CVAR_CREATE("_h9wx", "1", 0); // the server sends H9Weather only to a game that says it knows it
 	gEngfuncs.pfnHookUserMsg("H9Weather", MsgFunc_H9Weather);
+	gEngfuncs.pfnHookUserMsg("H9Blast", MsgFunc_H9Blast);
 	Forget();
 }
 
@@ -1289,6 +1308,38 @@ void H9Weather_View(struct ref_params_s* pparams)
 	OwnBreath();
 }
 
+// H9 (client.dll item 340): the colour of a fog the view distance brings where the map has none: the sky's horizon, greyer, as the
+// weather's own fog takes it (FogColor) without the weather's tint
+void H9Weather_SkyFogColor(const char* skyName, float color[3])
+{
+	ReadSky(skyName);
+	const float l = Lum(s_horizon);
+	for (int k = 0; k < 3; k++)
+		color[k] = Lerp(s_horizon[k], l, 0.6f);
+}
+
+// H9 (client.dll item 340): the fog as TS_ApplyFog gave it at last, after the view distance, for SetFog's "on again"
+void H9Weather_FogGiven(const float color[3], float start, float end, int how)
+{
+	if (!s_fog.on)
+		return;
+	for (int k = 0; k < 3; k++)
+		s_fog.color[k] = color[k];
+	s_fog.start = start;
+	s_fog.end = end;
+	s_fog.how = how;
+}
+
+void H9Weather_NoFog() { s_fog.on = false; }
+
+float H9Weather_FogBefore(float dist)
+{
+	if (!s_fog.on || s_fog.end <= s_fog.start)
+		return 0.0f;
+	const float f = (dist - s_fog.start) / (s_fog.end - s_fog.start);
+	return f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
+}
+
 int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 {
 	s_fog.on = false;
@@ -1306,7 +1357,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 		float c[3];
 		FogColor(c);
 		// a light haze at most indoors, under a roof or a closed door: the fog comes in as the doors open or a step goes out (FogOpen)
-		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * (s_fogOpen < 0 ? FogOpen(s_exposed) : s_fogOpen), (s_msg.flags & F_MATCH) != 0, c, s_now.sand));
+		both = Both(own, WeatherFog(s_now.fog * FogShare(s_share) * (s_fogOpen < 0 ? FogOpen(s_exposed) : s_fogOpen), (s_msg.flags & F_MATCH) != 0, c, s_now.sand,
+			(s_msg.flags & F_STORMY) != 0));
 	}
 	if (!both.On())
 		return on ? 1 : 0;
@@ -1323,6 +1375,8 @@ int H9Weather_Fog(bool on, float color[3], float& start, float& end)
 
 void H9Weather_DrawHud()
 {
+	if (FromAbove())
+		return;
 	DrawScreen(); // what has landed on the screen
 	const float now = gEngfuncs.GetClientTime();
 	if (s_tintAt < 0 || Hidden() || gEngfuncs.pfnFillRGBABlend == nullptr)
@@ -1340,7 +1394,7 @@ void H9Weather_DrawHud()
 
 void H9Weather_DrawClouds()
 {
-	if (Hidden())
+	if (Hidden() || FromAbove())
 		return;
 	const bool match = (s_msg.flags & F_MATCH) != 0;
 	const float haze = Clamp(s_now.fog * FogShare(s_share), 0.0f, 1.0f) * (match ? 0.4f : 0.9f);
@@ -1422,9 +1476,9 @@ void H9Weather_Draw()
 	tri->CullFace(TRI_NONE);
 	const int level = Level();
 	DrawPrints();
-	if (level > 0 && !s_wet && OthersFall())
+	if (level > 0 && !s_wet && (OthersFall() || FromAbove()))
 		DrawSplashes(); // a foot's, in a puddle
-	if (level > 0 && !s_wet && !OthersFall())
+	if (level > 0 && !s_wet && !OthersFall() && !FromAbove())
 	{
 		const float most = (s_msg.flags & F_MATCH) ? MATCH_SNOW : 1.0f;
 		DrawFurthest(SPR_RAIN, s_rainT * RAIN_FAR.speed, s_now.rain, FURTHEST_RAIN_ALPHA * RainBright() * RainSheets(s_now.rain, (s_msg.flags & F_MATCH) != 0), level);
@@ -1529,4 +1583,34 @@ bool H9Weather_Sky(const float* point)
 bool H9Weather_Puddle(const float* point)
 {
 	return s_have && s_sky && wxground::PuddleAt(point[0], point[1], s_lieWater * (1.0f - s_lieSnow)) && s_field.Shows(V3(point[0], point[1], point[2] + 4.0f));
+}
+
+bool H9Weather_Lies(const float* point, bool* snow, bool* sand, bool* puddle, bool* wet)
+{
+	*snow = *sand = *puddle = *wet = false;
+	if (!s_have || !s_sky)
+		return false;
+	const bool open = s_field.Shows(V3(point[0], point[1], point[2] + 4.0f), FOOT_SLACK);
+	const int lies = wxground::FootAcross(point[0], point[1], false, point[0], point[1], open, s_lieSnow, s_lieSand, GroundShown() ? s_lieWater : 0.0f, 0);
+	*snow = lies == wxground::FOOT_SNOW;
+	*sand = lies == wxground::FOOT_SAND;
+	*puddle = lies == wxground::FOOT_PUDDLE;
+	*wet = open && s_lieWater > 0.25f;
+	return *snow || *sand || *puddle || *wet;
+}
+
+void H9Weather_Wind(float* x, float* y)
+{
+	*x = s_have && s_sky ? s_now.windX : 0.0f;
+	*y = s_have && s_sky ? s_now.windY : 0.0f;
+}
+
+void H9Weather_Spray(const float* point, const float* velocity, float size, bool ring)
+{
+	if (!SplashesOn())
+		return;
+	const V3 at(point[0], point[1], point[2]);
+	if (ring)
+		BlastRing(at, size * 1.6f);
+	BlastDrop(at + V3(0, 0, 1), V3(velocity[0], velocity[1], velocity[2]), size);
 }

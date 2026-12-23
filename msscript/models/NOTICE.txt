@@ -38,6 +38,11 @@ Monsters (monsters/, built into monsters/built/msscript/monsters/ and monsters/b
                                   (H9's crystals and their pictures, modelling/make-crystals.mjs); skins 0 to 5 the
                                   crystal kinds
 
+  rust_hound, gatecrusher, sand_reaper
+      Our own: mesh, skeleton, animations and paint, made with Blender by the scripts in
+      export-weapons/strategy/mutants/ (blender/, built by build/mutants.mjs with SMAK). Skins 0 to 3: the plain,
+      toxic, acid and alpha kinds. Nothing of another game's is in them.
+
   robot_grunt
       Our own robot (meshes and paint), built on The Specialists' player skeleton and with animations made from
       the TS "merc" player model's animations. The merc model is by Morfeo (model) and Omega (skin), The

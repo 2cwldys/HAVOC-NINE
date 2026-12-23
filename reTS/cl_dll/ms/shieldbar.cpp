@@ -5,6 +5,7 @@
 // edges (a blue-white flash at the break, a slow dark red pulse while the shield is empty and the health low).
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -125,7 +126,7 @@ void MSShieldBar_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msshield", want, FCVAR_USERINFO); // the protocol of msscript's shield bar this game reads (MSShield); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msshield", want, 0); // the protocol of msscript's shield bar this game reads (MSShield); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSShield", __MsgFunc_MSShield);
 	s_state.Clear();
 	s_cues.Clear();
@@ -136,6 +137,8 @@ void MSShieldBar_Init()
 
 void MSShieldBar_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

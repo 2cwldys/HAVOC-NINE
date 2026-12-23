@@ -75,6 +75,7 @@
 #include "waypoint.h"
 #include "bot_commands.h"
 #include "bot_briefcase.h"
+#include "bot_mapgate.h"
 
 #ifndef RCBOT_META_BUILD
 extern GETENTITYAPI other_GetEntityAPI;
@@ -99,6 +100,23 @@ extern CWaypointVisibilityTable WaypointVisibility;
 extern CWaypointLocations WaypointLocations;
 
 cvar_t bot_ver_cvar = { BOT_VER_CVAR,BOT_VER,FCVAR_SERVER };
+// 1: a TS bot is made no guns of its own choice at a spawn and buys none, it carries what the mode gives it; st_bots.amxx sets it on a
+// Strategy map (CHANGE 37)
+cvar_t bot_kitonly_cvar = { "rcbot_kit_only", "0", 0 };
+// 1: a bot on foot takes the rocket launcher to the other side's vehicles and buildings on a Strategy map (CHANGE 38)
+cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "1", 0 };   // on by default since 22 Dec 2026, not tried in a game; 0 turns it off (CHANGE 50)
+// 1: a bot throws the frag grenades of its kit on a Strategy map, at men in a group or behind cover (CHANGE 39)
+cvar_t bot_frags_cvar = { "rcbot_st_frags", "0", 0 };       // 0 until a run has shown the new aim good
+// 1: waypoints that a building or a parked vehicle stands on are left out on a Strategy map (CHANGE 42)
+cvar_t bot_wptfree_cvar = { "rcbot_st_wptfree", "0", 0 };   // 0 until a run has shown it
+// 1: a bot in a helicopter's door, at a gunship's chin gun or in its pilot's seat fires that seat's gun; 0: it only rides (CHANGE 43)
+cvar_t bot_air_cvar = { "rcbot_st_air", "1", 0 };
+// 1: the gunners of Strategy's ground vehicles lead what moves and hold fire with their own side in the line; 0: as before (CHANGE 46)
+cvar_t bot_gunners_cvar = { "rcbot_st_gunners", "1", 0 };
+// suppressing fire, and the use of low cover (CHANGE 51); not tried in a game; 0 each: as before
+cvar_t bot_suppress_cvar = { "rcbot_st_suppress", "1", 0 };
+cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
+cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
 
 std::FILE* fpMapConfig = nullptr;
 
@@ -184,6 +202,9 @@ void GameDLLInit()
 ///////////////////////////////////////////////////////////////////
 int DispatchSpawn(edict_t* pent)
 {
+	if (std::strcmp(STRING(pent->v.classname), "worldspawn") == 0)
+		gBotMapGate.MapDown();   // the old map's game rules go now: no bot joins until ServerActivate (CHANGE 44)
+
 	if (gpGlobals->deathmatch)
 	{
 		char* pClassname = const_cast<char*>(STRING(pent->v.classname));
@@ -1078,6 +1099,7 @@ void ClientUserInfoChanged(edict_t* pEntity, char* infobuffer)
 void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 {
 	std::memset(gBotGlobals.m_iJoiningClients, 0, sizeof(int) * MAX_PLAYERS);
+	gBotMapGate.MapUp();
 
 	//	gBotGlobals.m_iJoiningClients = 0;
 #ifdef RCBOT_META_BUILD
@@ -1095,6 +1117,7 @@ void ServerDeactivate()
 	// free our memory, I call it local meaning not everywhere,
 	// since we are only changing maps, not quitting the game
 	// usually when this function is called...
+	gBotMapGate.MapDown();
 	gBotGlobals.FreeLocalMemory();
 
 	gBotGlobals.m_bNetMessageStarted = false;
@@ -1167,6 +1190,10 @@ void PlayerPostThink(edict_t* pEntity)
 void StartFrame()
 {
 	gBotGlobals.StartFrame();
+
+	std::string sKept;
+	if (gBotMapGate.Next(sKept))   // a bot asked for while the map loaded (CHANGE 44)
+		SERVER_COMMAND(const_cast<char*>(sKept.c_str()));
 
 #ifdef RCBOT_META_BUILD
 	RETURN_META(MRES_IGNORED);

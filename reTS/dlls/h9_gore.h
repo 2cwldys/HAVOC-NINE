@@ -19,6 +19,9 @@ void H9Gore_Corpse(CBasePlayer* pPlayer, CBaseEntity* pCorpse); // his body take
 // A bullet's or a blade's way, and a blast: bodies on the ground are not solid, so the game's own trace does not find them
 bool H9Gore_ClientCommand(edict_t* pEntity); // client.cpp, ClientCommand: h9rp, where a game's ragdoll lies; true when it was that
 void H9Gore_Line(const Vector& vecFrom, const Vector& vecTo, entvars_t* pevAttacker, float flDamage, int bitsDamageType);
+// A cannon's or an artillery piece's shell, a rocket: whom it kills in this frame bursts. pDirect: what it struck itself, always; others within
+// flInner of vecAt by flChance. Told before the damage is done
+void H9Gore_Burst(const Vector& vecAt, float flInner, float flChance, CBaseEntity* pDirect);
 void H9Gore_Blast(const Vector& vecAt, float flDamage, float flInner, float flOuter);
 
 int H9Gore_Word(const edict_t* pEdict, bool player); // entity_state_t's iuser4 (client.cpp, AddToFullPack)

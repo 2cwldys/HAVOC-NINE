@@ -47,7 +47,7 @@ const RECORD = path.join(BIN, "INPUTS.json");
 const CACHE = path.join(OUT, ".sync-cache.json");
 const PAGE = path.join(ROOT, "havoc9.org", "webclient");
 const LOCK = lockFile(); // the shared heavy-job lock (export-map\heavy.mjs)
-const REPO = process.env.H9_REPO || "D:\\GIT Storage\\ts_h9_team_elimination";
+const REPO = process.env.H9_REPO || ROOT;
 const HL = process.env.H9_HL || "D:\\SteamLibrary\\steamapps\\common\\Half-Life";
 const LOCAL = process.env.H9WEB_LOCAL || path.join(process.env.LOCALAPPDATA || os.homedir(), "h9web-local");
 

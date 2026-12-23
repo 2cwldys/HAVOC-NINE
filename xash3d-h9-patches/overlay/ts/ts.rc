@@ -1,0 +1,6 @@
+// ts.rc -- the engine runs this as the game starts (a client: a dedicated server always takes its command line).
+// stuffcmds runs the + commands of the command line (+connect <address>, +map <map>, +exec autoexec.cfg) after the
+// engine has run config.cfg (which runs userconfig.cfg) and userconfig.d. Without it a client left them out: the
+// engine looks for <game>.rc and H9 shipped none. Half-Life's valve.rc has the same line; config.cfg is not run
+// here, as the engine runs it itself when this file did not.
+stuffcmds

@@ -1,0 +1,13 @@
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+index 3c204aa..4edf00a 100644
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -104,7 +104,7 @@ cvar_t bot_ver_cvar = { BOT_VER_CVAR,BOT_VER,FCVAR_SERVER };
+ // Strategy map (CHANGE 37)
+ cvar_t bot_kitonly_cvar = { "rcbot_kit_only", "0", 0 };
+ // 1: a bot on foot takes the rocket launcher to the other side's vehicles and buildings on a Strategy map (CHANGE 38)
+-cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "0", 0 };   // 0 until a run has shown bots use the launcher well
++cvar_t bot_rockets_cvar = { "rcbot_st_rockets", "1", 0 };   // on by default since 22 Dec 2026, not tried in a game; 0 turns it off (CHANGE 50)
+ // 1: a bot throws the frag grenades of its kit on a Strategy map, at men in a group or behind cover (CHANGE 39)
+ cvar_t bot_frags_cvar = { "rcbot_st_frags", "0", 0 };       // 0 until a run has shown the new aim good
+ // 1: waypoints that a building or a parked vehicle stands on are left out on a Strategy map (CHANGE 42)

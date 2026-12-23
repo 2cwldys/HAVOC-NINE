@@ -64,6 +64,21 @@ with this install -- with additive changes:
  22. No briefcase for a bot: a bot's learned weapon choice never hands it TS's briefcase (weapon 29), which looked like a combat knife,
      walked as the briefcase and, dropped where the bot died, put the briefcase in the hands of the player who walked over it (see
      CHANGE 28)
+ 23. Strategy: on a Strategy map (tsm_pres_mode "strategy") the bots take, retake and hold the zones as Assault's points, leave out a zone
+     their side may not take now, clear a defended zone in a group, attack the other side's command truck and barracks, shoot its
+     buildings when nobody else is in sight, defend their own buildings under attack, and build their side's frames by holding the use
+     key on them; the posts grow with the side for 64 to 128 players (see CHANGE 29)
+ 24. Commanded orders: on a Strategy map a bot the commander has ordered (st_units.amxx publishes an st_order entity for it) plays
+     the order ahead of its objectives -- move, attack-move, attack a building, capture a zone, defend, hold, follow -- and is left
+     out of the plan; a defended zone is cleared by a side the map's links join to it (see CHANGE 30)
+ 25. Vehicle seats: on a Strategy map a bot st_units.amxx seats in a vehicle (the commander's board order) rides there, and in a
+     gunner's seat aims the seat's gun at the enemies it sees and fires; the command truck (reTS's h9_veh_truck) is still the truck
+     the bots attack and defend, the other side's vehicles are enemies, and the Vehicle Factory and the Repair Depot are buildings of
+     the plan (see CHANGE 31)
+ 26. AI drivers: a bot st_units.amxx puts at the wheel of a vehicle is driven by reTS's pilot (it presses nothing of driving), and
+     the tank's driver lays the turret and fires while nobody sits in the gunner's seat (see CHANGE 32)
+ 27. Friendly vehicles: a vehicle is an enemy only of the other side's bots, standing and taking damage -- never the bot's own
+     side's, nobody's or any out of a Strategy match (see CHANGE 33)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1152,6 +1167,525 @@ yet seen in a game.
 
 
 ===============================================================================
+CHANGE 29: STRATEGY -- ZONES, BUILDINGS AND FRAMES (rcbot-ts-strategy.patch)
+===============================================================================
+
+    objplan::strategyDemands, strategyScale, roleValid, plan, MODE_STRATEGY, K_BUILDING, R_ATTACK, R_DEFEND, R_BUILD (bot_objective.h);
+    STRATEGY over g_Obj, StratOn, StratBuildingHurt, StratBuildingIsEnemy, ObjFillBuildingWaypoints, ObjAddBuilding, ObjBuildingEdict,
+    ObjAddRing, ObjRefresh, StratAttackTarget, CBot::ObjRunTask, CBot::IsEnemy, CBot::FindEnemy, the see-waypoint check in CBot::Think
+    (bot.cpp)
+
+Strategy (docs\STRATEGY.txt) publishes what the bots need on its own entities (docs\BOT_OBJECTIVES.txt 2.5 and 2.6): st_zones each zone
+as Assault's ring, tsm_cap, with the sides that may move it now (iuser4, bit 1 side 1, bit 2 side 2) and its neutral defenders alive
+inside it (fuser4); st_build every building, frame, barricade and command truck as an st_building (an MG Tower as a turret) with its
+side in team, its kind in iuser1, its state in iuser2 (0 a frame, 1 finished, 2 being razed, 3 a wreck). All of it runs only while
+the map is played as Strategy: tsm_enabled above 0 and tsm_pres_mode "strategy" (StratOn, read once a second). Every other mode, and
+a map without the plugins, is as before: the zone fields keep their defaults there (mayTake 3, no defenders), and none of the new
+rules asks anything before StratOn or MODE_STRATEGY.
+
+THE ZONES (objective play, CHANGE 11's switch tsm_bot_objectives and the round's rings as before). tsm_pres_mode "strategy" reads the
+tsm_cap rings as Assault's points (MODE_STRATEGY), with Strategy's rules in strategyDemands:
+  - TAKE, RETAKE and HOLD as Assault's. A zone whose iuser4 lacks the bot's side (no link to it, or a base zone with a finished
+    building of its side in it) is not taken: roleValid drops a TAKE there too.
+  - A neutral zone whose defenders still live (fuser4 > 0; st_zones' iuser4 is 0 then, for both sides) is "cleared first": the
+    defended zones nearest a zone the side holds (one, and one more for each step of the scale) get a CLEAR post of one more bot than
+    its defenders, at least 3 (ST_CLEAR_LEAST) and at most the cap on one zone, and only while the side has that many bots free of the
+    25 percent: a group or nobody. The bots stand in the ring and fight there; with the defenders dead the zone is a TAKE.
+  - The neutral defenders (msscript soldiers of side 99) and the other side's soldiers are enemies on sight in Strategy, not only when
+    they hurt the bot (CHANGE 23); the mutant defenders are ms_hostile monsters, enemies already (CHANGE 16).
+  - THE SCALE (strategyScale): a side of n bots multiplies its counts by max(1, (n + 8) / 16): 1 up to 23 bots, 2 up to 39, 3 up to 55,
+    4 for 56 to 71 (a server of 128 players, 64 a side). It multiplies what each zone asks for (TAKE 2 or 3, RETAKE 2 or 3, HOLD 1),
+    the cap on one zone (4) and the bots that may change post in one plan (4). The 25 percent left free to fight and roam is kept.
+
+THE BUILDINGS. The rows (ObjAddBuilding, read only while a ring is in play): a truck or a barracks of either side, a frame, and a finished
+building whose health fell in the last 12 seconds (ST_HURT_FOR: st_build keeps no "under attack" mark on the entity, but a finished
+building's health falls only by a hit, so rcbot watches it, StratBuildingHurt). Barricades are read last, so their frames never crowd
+a barracks out of the 96 rows (OBJ_MAX_ROWS, 48 before). A building's waypoints are those 24 to 400 units from its box (12 kept).
+  - ATTACK: the other side's command truck (3 bots), and the two of its barracks nearest a zone the side holds (2 each, a frame first:
+    it takes half again of every hit). The bot walks to within 350 of the building's half width, faces it and shoots it.
+  - DEFEND: a building of the side that is being hurt, at most two at once (2 bots, 3 for the truck), the truck first. The bots stay
+    within 300 of it and fight what comes.
+  - BUILD: a frame of the side (iuser2 0, drawn see-through): a couple of bots (ST_BUILDERS 2) on each of the frames that matter most
+    (barracks, then refinery, MG Tower, the rest, barricades last), 2 frames at once and one more for each step of the scale. The bot
+    walks to one of the three waypoints nearest the frame, then straight to within 44 units of its box, looks at the point of the box
+    nearest its eye and holds +USE (pev->button IN_USE, held from think to think). st_build's gather_builders counts a player holding
+    E with his eye's line within st_eng_range (96) of the frame as a builder, so no tool is needed: the Sapper's Torch (weapon 47) stays
+    a weapon no bot uses. The post ends when the frame is finished (iuser2 1), razed or destroyed.
+  - Shooting: IsEnemy takes the other side's st_building (a frame, finished or being razed; not a wreck, which st_build makes
+    DAMAGE_NO) for an enemy, as CHANGE 7 takes its turret. FindEnemy shoots a building only when no player, monster or soldier is in
+    sight (the nearest building), and an attacker at its post the building it was sent for when in clear sight. A barricade is an
+    enemy only while it stands in the bot's way: a barricade is no brush, so the see-waypoint trace (ignore_monsters) passes through it;
+    in Strategy a second trace (every 0.3 s) remembers the other side's or nobody's barricade within 96 units on the line to the next
+    waypoint as CHANGE 6 remembers a breakable door, and the bot shoots it down. Bullets do a tenth to buildings (STRATEGY 5.3): the
+    bots' grenades and the Mech's rockets do more.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 36 new checks for Strategy (116 checks, 0 failed), test_bot_briefcase 205 checks
+0 failed, scenario runs; built (MetaMod Release, Win32, toolset v143, 523776 bytes); the twenty-four patches applied in order give
+rcbot-patch\src file for file. Not yet seen in a game.
+
+Not done, and for later:
+  - FOG. h9_weather sends the weather to each client as its own message (kind, strength, a fog byte, flags); the client works the fog's
+    reach out itself (reTS cl_dll\h9_weather_calc.h: a blend over seconds, a thicker sandstorm with F_STORMY on h9_st_ maps). For a
+    bot not to see through a sandstorm rcbot would need that arithmetic, or simpler, h9_weather publishing the fog's end in units on a
+    server cvar (h9_weather_sight, say: 0 for no limit), which BOT_VIEW_DISTANCE in UpdateVisibles would then be held to.
+  - An "under attack" mark on the building itself (st_build's g_last_hit, say as fuser2, the time of the last hit) would replace the
+    health watch. The links of a defended zone are not published (iuser4 is 0 while defenders live, whatever the links), so a
+    defended zone is chosen by its nearness to the side's own; st_zones could publish the linked sides in another field.
+  - The commander's orders (STRATEGY 14.4) and repair of damaged buildings with E are not played. (The orders are CHANGE 30's, and so
+    are the links of a defended zone.)
+
+===============================================================================
+CHANGE 30: STRATEGY -- THE COMMANDER'S ORDERS (rcbot-ts-orders.patch)
+===============================================================================
+
+    objplan::Order, OrderKind, orderPlayable, orderFor, OrderShape, orderShape, orderMayChase, orderSeeksFight, Bot::commanded,
+    Obj::links, botsInside, plan, strategyDemands (bot_objective.h); COMMANDED ORDERS over g_Cmd, CmdRefresh, CmdOf, CmdBuilding,
+    CmdQuiet, CmdMayChase, ObjBot::bCmd, ObjPlanAll, ObjAddRing, StratAttackTarget, CBot::ObjPlay, CBot::ObjLookForNewTasks,
+    CBot::ObjUpkeep, CBot::ObjRunTask, CBot::WantToFindEnemy, CBot::WantToFollowEnemy (bot.cpp)
+
+Strategy's commander orders his side's AI (docs\STRATEGY.txt 14) through st_units.amxx, one order layer over msscript's soldiers and
+the bots. For a bot it publishes the order on an entity of its own, one per commanded bot, as CHANGE 11's objectives are published
+(docs\BOT_OBJECTIVES.txt 2.7):
+
+    classname st_order
+    iuser1    the bot's edict index
+    iuser2    the order: 1 move, 2 attack-move, 3 attack, 4 capture, 5 defend, 6 hold, 7 follow (include\st_units.inc ST_ORDER_*;
+              8 board, 9 unload and 10 build are M3's and never published until then, 11 release is no entity)
+    iuser3    the target's edict index: the building of an attack, the player of a follow; 0 none
+    iuser4    the order's serial: a new order has a new number, and the bot starts its walk again
+    team      the side (the bot plays an order only of its own side, pev->team)
+    origin    the point, on the floor: the mark, a zone's middle, the building's foot, where a holder stands
+    fuser1    a zone's radius (capture, attack-move to a zone), 0 for a point
+    fuser2    the leash: how far from the point a defender chases (st_ai_leash, 600), 0 the kind's own
+
+rcbot reads them once a second, only while StratOn() (tsm_enabled on, tsm_pres_mode "strategy"); every other mode reads nothing.
+A bot with an order plays it ahead of its own plan, whatever tsm_bot_objectives says, in a squad or not (the order takes it out of
+the squad, STRATEGY 14.1), and the plan leaves it out (objplan::plan skips Bot::commanded: it is given no post, counts for nothing in
+the side's free quarter and scale, and in a ring it counts as a player does). The order is a BOT_TASK_TS_OBJECTIVE like a post,
+worked out each think from where the bot stands (ObjRunTask), with the walk, the paths and the fight of CHANGE 11:
+
+    move         to the point (within 72 across the floor, 60 percent of a zone's radius); on its way it looks for no fight and
+                 follows no enemy until hurt (1.5 s), as a carrier does
+    attack-move  to the point or into the zone, fighting what it meets
+    attack       to within its building's half width and 350 (ST_ATTACK_STANDOFF), facing it; FindEnemy takes it in clear sight
+                 when nothing else is a target (StratAttackTarget gives the commanded building first)
+    capture      into the zone, and stands there
+    defend       to the point, and holds it: it follows an enemy it lost sight of no farther than the leash from the point
+    hold         stands where the plugin says (where it stood), and follows no enemy: it fires at what is in range
+    follow       within 300 of its player (STRATEGY 14.3: 150 to 300 behind), walking after him past 450
+Every one fights back when hurt (a fight pre-empts the task and it resumes). An order is never given up: a bot that gets nowhere
+walking straight asks for a path again instead of blocking the post. The plugin ends an order (done, released, lapsed after
+st_order_timeout, the bot's death) by taking the entity away: the task sees no order, ends, and the next think plays the plan again.
+A done move, attack-move or attack comes back as a hold at its point, a done capture as a defend of the zone, so a moved bot stays
+moved.
+
+THE LINKS OF A DEFENDED ZONE. st_zones publishes the sides the map's links join to a zone in the ring's vuser2 x (bit 1 side 1,
+bit 2 side 2), defenders or not (commit fefbc8b8). strategyDemands now gives CLEAR posts only to a defended zone linked to the side,
+the nearest the side's own first; one no link joins to the side is not cleared, since taking it would not be allowed after. Where no
+ring publishes links (every vuser2 0: an st_zones before them) the nearest are cleared, as in CHANGE 29. Obj::links is 3 in every
+other mode, so nothing changes there.
+
+Log: "[RCBOT CMD] bot N (side S) takes order K (serial X) at x y z", the first 60 of a map.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 36 new checks for the orders and the links (152 checks, 0 failed),
+test_bot_briefcase 205 checks 0 failed, the scenario runs; built (MetaMod Release, Win32, toolset v143, 528384 bytes, SHA256
+62BEA191FF0044AF217C0468933EDF382DA7C242C88A1389C599D7DB588B850C) with no warning in the new code; the twenty-five patches applied in
+order give rcbot-patch\src file for file, and rcbot-ts-orders.patch reverses cleanly. Not yet seen in a game.
+
+Not done, and for later:
+  - Board, unload and build (M3): the kinds are fixed (8, 9, 10) and st_units answers "not yet"; rcbot plays none of them.
+  - The order queue (STRATEGY 14.3, st_order_queue): one order a bot.
+  - A respawned bot reads no order of its last life only because st_units takes the entity away within half a second of the
+    death; rcbot itself does not tie an order to a life.
+
+===============================================================================
+CHANGE 31: STRATEGY -- VEHICLE SEATS (rcbot-ts-vehicles.patch)
+===============================================================================
+
+    objplan::VT_*, SR_*, VTK_*, vehSeats, vehSeatRole, vehSeatFires, vehRange, vehTargetScore, vehMayFire, vehUseSecond, BK_FACTORY,
+    BK_DEPOT, BK_LAST (bot_objective.h); StratIsVehicle, StratKindState, StratVehicleIsEnemy, StratBuildingIsEnemy, CmdBuilding,
+    ObjAddBuilding, ObjBuildingEdict, the building scan of ObjRefresh, VehBot, VehSeatOf, CBot::VehThink, CBot::Think, CBot::FindEnemy,
+    CBot::IsEnemy (bot.cpp); CBot::VehThink (bot.h)
+
+Strategy's M3 second pass (docs\STRATEGY.txt 8.10.7, 14.3) makes st_units' BOARD and UNLOAD live. reTS's vehicles (h9_veh_tank,
+h9_veh_apc, h9_veh_truck; iuser1 the type, iuser3 1 once a wreck, euser1..4 the players in seats 1..4) seat a player by hiding him,
+making him not solid and noclip, holding him at the seat and becoming his owner. st_units walks a bot ordered to board to the vehicle
+(published to rcbot as a move order to it, CHANGE 30) and seats it (st_vehicle_board) in the seat include\st_factory.inc's St_AiSeat
+picks: a passenger's, then the gunner's, then the tank commander's gun; never the driver's in this pass.
+
+A SEATED BOT (CBot::VehThink, while StratOn: pev->owner a vehicle, the bot EF_NODRAW) does nothing else of its think: it walks
+nowhere, presses no use key (the vehicle reads use as getting out) and no jump, and keeps no enemy of its own.
+  - A PASSENGER rides.
+  - A GUNNER (the gunner's seat, or the tank's commander with his pintle MG) looks every 0.25 s for the best enemy it sees from its
+    seat within its reach (the tank's gunner 6000, an MG 3500): the players and soldiers IsEnemy takes (a player hidden in a vehicle is
+    noclip and nobody's enemy, CHANGE 25: his vehicle is), the other side's standing vehicles and its buildings and MG Towers (no
+    barricade), scored by objplan::vehTargetScore (the tank's cannon before all for vehicles and buildings, an MG for infantry). It
+    looks at it (pev->v_angle and pev->angles, which RunPlayerMove hands the engine as the view) and, once it has aimed at the same one
+    for VEH_SETTLE (0.8 s: the turret follows the view at its own rate), holds attack, and the tank's gunner attack2 (the coaxial MG) at
+    infantry. The vehicle lays the turret where it looks and fires the seat's guns.
+  - Nothing drives: a bot is never given the driver's seat (driving would be waypoint following with the vehicle's own handling; a
+    later pass).
+
+THE TRUCK AND THE VEHICLES AS TARGETS. The command truck is reTS's h9_veh_truck from this pass (st_build). StratKindState reads it as a
+building of kind 1 (BK_TRUCK), finished or (iuser3) a wreck, so the ATTACK and DEFEND posts of CHANGE 29 and an attack order of CHANGE
+29 (CmdBuilding) go for it as before; the scan of ObjRefresh reads h9_veh_truck beside st_building. IsEnemy takes the other side's
+standing vehicle for an enemy, and FindEnemy shoots it, as a building, only when nobody else is in sight (bullets do a tenth to it).
+BK_LAST is 14: the Vehicle Factory (13) and the Repair Depot (14) are built, defended and attacked as the other buildings.
+
+Every other mode sees none of it: VehThink runs only while StratOn(), and the vehicle classes exist only on Strategy's maps.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 24 new checks for the seats, the targets and the factory as a frame (176 checks,
+0 failed); built (MetaMod Release, Win32, toolset v143, 531456 bytes, SHA256
+AAD023390C13DA3917E6D5D39035F79A35FD2165EE94795C89880F603E34D40D) with no warning in the new code, under the heavy-job lock at
+below-normal priority; rcbot-ts-vehicles.patch applies to the twenty-five patches' source (rcbot-patch\src before it) and reverses
+cleanly from the result. Not yet seen in a game.
+
+Not done, and for later:
+  - Driving: a bot in the driver's seat (follow waypoints to an ordered point with the vehicle's handling).
+  - msscript's soldiers in seats (they are not players: msscript needs an order that parks and hides the body).
+  - A gunner leads no moving target and knows nothing of the turret's limits (an elevation it cannot reach just misses).
+
+After the merge of origin/main (2026-12-18): CHANGES 29 to 31 were the strategy-mode branch's CHANGES 28 to 30, made before main's
+CHANGE 28 (rcbot-ts-weaponpick.patch). They now come after it: their three patches are rebased onto the twenty-four patches'
+source, the CHANGE numbers in their comments moved up by one, and nothing else in them changed. The twenty-seven applied in order
+to a fresh v1.51b13 give rcbot-patch\src file for file, and the four last reverse cleanly from the result. Tested:
+test_bot_objective 176 checks and test_bot_briefcase 205 checks, 0 failed; weapon_tables_check passes; built (MetaMod Release,
+Win32, toolset v143, 531456 bytes, SHA256 4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC) under the heavy-job
+lock at below-normal priority. Not yet seen in a game.
+
+===============================================================================
+CHANGE 32: STRATEGY -- AI DRIVERS (rcbot-ts-drive.patch)
+===============================================================================
+
+    objplan::vehRoleNow (bot_objective.h); CBot::VehThink (bot.cpp)
+
+Strategy's AI drivers (docs\STRATEGY.txt 8.10.10): st_units.amxx seats a bot at the wheel of a vehicle (the commander's Drive order,
+14.3's 12) and reTS drives it: the pilot of mp.dll change 95 (dlls\h9_vehicle_drive.h) follows a way over the map's drive net to the
+commander's point through the same step a human driver's commands take, and while it drives a bot's own commands step nothing.
+So the bot at the wheel stays the seated bot of CHANGE 31 -- it walks nowhere, presses no use key and no jump -- and nothing of the
+driving is in rcbot. What changes is its role: objplan::vehRoleNow(type, seat, gunner seat taken) is the seat's role NOW, and the
+tank's driver with the gunner's seat empty is SR_GUNNER (8.1: the driver lays the turret and fires the main gun then; reTS's
+TurretSeat gives him the turret). It then looks for, aims at and fires on the best enemy it sees exactly as a gunner does, cannon
+range and all, while the pilot drives. Every other driver fires nothing.
+The buggy (type 4) and the artillery piece (5) of M3's third pass are seats of the plan too (objplan::vehSeats 2 each): the
+buggy's seat 2 is a gunner with an MG (VEH_MG_RANGE); the artillery's seat 2 is SR_ARTY, which aims at nothing it sees: it holds attack
+while objplan::vehArtyFires says so -- the piece deployed (pev vuser2.y bit 8, not 4 deploying or 16 packing up) with a mark of the
+side to fire on (vuser2.z) -- and reTS fires on the mark whenever the gun is laid and loaded, as for a human gunner.
+
+Tested: rcbot-patch\test\test_bot_objective.cpp has 10 new checks (186 checks, 0 failed); test_bot_briefcase 205 checks, 0 failed;
+built (MetaMod Release, Win32, toolset v143, 531968 bytes, SHA256 D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60)
+under the heavy-job lock at below-normal priority: rcbot-upstream with rcbot-patch\src laid over its dlls\. rcbot-ts-drive.patch
+applies to the twenty-seven patches' source and reverses cleanly from rcbot-patch\src.
+
+===============================================================================
+CHANGE 33: FRIENDLY VEHICLES (rcbot-ts-friendly.patch)
+===============================================================================
+
+    objplan::vehIsEnemy (bot_objective.h); CBot::IsEnemy, StratVehicleIsEnemy (bot.cpp)
+
+The owner's playtest: "My same team rcbots tend to attack my own vehicles when right up against it. Is that damage negated?"
+What a bot TARGETS was already right on a Strategy match: CHANGE 31's StratVehicleIsEnemy takes only the other side's standing
+vehicles (pev team its side), and CHANGE 29's StratBuildingIsEnemy only the other side's buildings and frames. The damage the owner
+saw was the hull in the way: a bot pressed against its own side's vehicle fires at an enemy just past it (TS's bullets leave the eye,
+the hull's corner takes them), kicks, or a grenade's splash; reTS counted every hit from no player (an msscript soldier, an AI
+gunner's shell or MG) whatever its side. That is mp.dll change 97's: a vehicle's own side's fire, from whoever or whatever of the
+side, does nothing to it while mp_friendlyfire is 0 (the default), and an AI gunner's shot does nothing to its side's men.
+Here the rule is made one tested function, objplan::vehIsEnemy(my side, its side, wreck, takes damage), and out of a Strategy match
+(StratOn) a vehicle or an st_building is nobody's enemy outright: before, one there fell through to the breakable rules below it.
+Tested: rcbot-patch\test\test_bot_objective.cpp has 4 new checks (190 checks, 0 failed: own side's never, nobody's never, a bot of
+no side never, a wreck or one taking no damage never); test_bot_briefcase 205 checks, 0 failed; built (MetaMod Release, Win32,
+toolset v143, 531968 bytes, SHA256 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174) under the heavy-job lock: rcbot-upstream with rcbot-patch\src laid over its dlls\.
+rcbot-ts-friendly.patch applies to the twenty-eight patches' source and reverses cleanly from rcbot-patch\src.
+
+===============================================================================
+CHANGE 34: STRATEGY -- WHAT KEEPS A SIDE OUT OF A ZONE, AND THE MAST (rcbot-ts-blockers.patch)
+===============================================================================
+
+    Obj::zblock, ST_BLOCKERS_ATTACKED, strategyDemands, BK_LAST (bot_objective.h); ObjAddBuilding, StratBuildingIsEnemy (bot.cpp)
+
+A side moves no zone while finished enemy buildings stand in it (docs\STRATEGY.txt 12.2); st_zones marks each such building's iuser4
+with the sides it keeps out. A bot without an order attacks up to 3 of them, the nearest to its side's zones first, barricades too.
+BK_LAST is 20 (was 14), so the Radar Mast (kind 15) is a target. Tested: test_bot_objective 193 checks, 0 failed; built (MetaMod
+Release, Win32, toolset v143, 536576 bytes, SHA256 39323F7B44FA3A86984922C6CF9B8683688344B8FF3560C9767B6D4C406428A7).
+Not seen in a game yet.
+
+===============================================================================
+CHANGE 35: HAZE HIDES FROM THE BOTS TOO (rcbot-ts-haze.patch)
+===============================================================================
+
+    haze:: (bot_haze.h, new); HazeSight, CBot::InHaze, CBot::FVisible, CBot::GetAimVector, the normal attack in CBot::Think (bot.cpp)
+
+h9_ai_sight (src\h9_weather.sma, once a second) is how far a player can make out a man right now through haze, weather and view distance, in
+units; 0 or no such cvar: no limit, as before. Nothing beyond it is visible to a bot: no enemy is found there, and the one it has is lost, also
+where stock rcbot counts an enemy as seen while the place it last saw him is (it then goes to that place). From 60 percent of the distance on
+the aim's error grows up to twice, and the first shot at a new enemy waits up to 0.6 s. On every map and in every mode. Bots look
+BOT_VIEW_DISTANCE (2048) far at most, so clear air changes nothing.
+On a Strategy map a ground vehicle's smoke (st_smoke; bit 32 of the h9_veh_*'s vuser2.y while it lasts) hides in the same way whatever stands
+within 210 units of it or behind it (haze::throughCloud, SmokeBetween).
+Tested: rcbot-patch\test\test_bot_haze.cpp 16 checks, 0 failed; built (MetaMod Release, Win32, toolset v143). Seen on
+h9_st_rustwater 2026-12-22: in a storm (limit 1792) bots fired up to 1700 units and not at 1850 or 2000 (but for one shot the moment it was put there). The smoke is not seen in a game yet.
+
+===============================================================================
+CHANGE 36: UNDER ORDERS, OFF THE WAYPOINTS (rcbot-ts-offway.patch)
+===============================================================================
+
+    OffCount, OffLog, OffStepsSafe, CBot::ObjectiveTask (bot.cpp)
+
+A path starts at a waypoint in sight within REACHABLE_RANGE of the bot. A bot with a Strategy order (st_order) that is farther from all of
+them got no path and stood there, order after order. It now walks straight: to its mark when that is within 900 units, else to the nearest
+waypoint (up to 3000), and to the other of the two when it gets nowhere. It looks 144 units ahead for a drop, water, slime or lava and
+turns up to 105 degrees round it, or stops. Bots without an order, and every other mode, are as before.
+The log counts it once a minute ("[RCBOT OFF] walks off the waypoints").
+Seen in a match of two AI commanders on h9_st_rustwater, 2026-12-22, 40 bots, 41 minutes: 2390 walks begun, 2166 came to a waypoint, 205 to
+the mark, 155 times a bot got nowhere and tried the other place. No drop was met there.
+
+===============================================================================
+CHANGE 37: THE CLASS'S KIT AND NO OTHER GUN (rcbot-ts-offway.patch)
+===============================================================================
+
+    rcbot_kit_only (dll.cpp); the spawn's own guns, the buying and the picking up of guns in CBot::Think (bot.cpp)
+
+rcbot makes every bot three guns of its own choice at each spawn. While the new cvar rcbot_kit_only is 1 it makes and buys none, and a bot
+picks a gun up only when it has nothing to shoot with. Default 0: as before. st_bots.amxx sets it to 1 on Strategy's maps, where the class
+gives the guns, and back to 0 when the map ends.
+Seen in the same match: no bot with a gun that was not its class's.
+
+===============================================================================
+CHANGE 41: NO WAYPOINT BEHIND A WALL (rcbot-ts-offwall.patch)
+===============================================================================
+
+    OffWalled, OffCount::nWalled, CBot::ObjectiveTask (bot.cpp)
+
+A bot under orders that walks off the waypoints (CHANGE 36) took the nearest waypoint within 3000 units, also one behind a wall, and pushed
+into that wall: at the wall of h9_st_rustwater's north base bots let 12 orders go in one test. A waypoint with something steep within the
+first 200 units of the straight way to it is now left out; with none left the bot walks straight to its mark. The log's line says how often.
+Seen on h9_st_rustwater, 2026-12-22, 40 bots on a dedicated server: in 4 minutes under test orders no bot hung at that wall; in a 10 minute
+match of two AI commanders 2 of 433 walks got nowhere (three matches of 11 minutes without it: 116 of 1756; the AI plugins were older there).
+
+===============================================================================
+CHANGE 38: STRATEGY -- ROCKETS FOR MEN ON FOOT (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    mech::infantry (bot_mech.h); CBot::RocketMan, RocketReady, MechThink, MechFire, FindEnemy (bot.cpp); rcbot_st_rockets (dll.cpp)
+
+While rcbot_st_rockets is 1 a bot on foot with the rocket launcher uses it on a Strategy map against the other side's vehicles and
+buildings, never against men, from 320 to 2400 units, with nobody of its side in the line. st_antiveh gives bots the launcher only then.
+Default 0: not tried in a game.
+
+===============================================================================
+CHANGE 39: STRATEGY -- THE FRAG GRENADE (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    frag:: (bot_frag.h, new); CBot::FragThink, FragWatch, FragCaught (bot.cpp); rcbot_st_frags (dll.cpp)
+
+While rcbot_st_frags is 1 a bot on a Strategy map throws the M61 of its kit with the game's quick throw ("ms_ability grenade"), at two men or
+more who stand or walk, or at one who has just gone behind something, 300 to 900 units off, with nobody of its side near the place. It works
+out the whole flight, its own running and the hops on the floor included, and takes the throw that goes off nearest to the place, within 120
+units; only where a wall stands between it and the blast or from 550 units on. Then it runs for cover.
+A first version without the running and the hops was tried on h9_st_rustwater, 2026-12-22 (40 bots, 11 minutes): 31 thrown, they burst 752
+units from the place on average, 6 kills, one bot killed by its own. The aim above replaces it and has not been tried in a game. Default 0.
+Tested: rcbot-patch\test\test_bot_frag.cpp 1803 checks, 0 failed (the flight at most 62 units from the engine's own steps).
+
+===============================================================================
+CHANGE 40: STRATEGY -- THE ARTILLERY'S GUNNER FIRES AT A CHOSEN MARK (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    vehArtyFires (bot_objective.h); the seats' part of CBot::Think (bot.cpp)
+
+While st_designator and st_designator_bots are 1 (st_designator.amxx) a bot at the artillery's gun fires only while that plugin has chosen a mark
+for it. Otherwise it fires as before, as soon as its side has any mark. Tested: test_bot_objective 195 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 42: STRATEGY -- WAYPOINTS SOMETHING STANDS ON (rcbot-ts-gadgets.patch)
+===============================================================================
+
+    WptUnder, WptsUnder, ObjNow (bot.cpp); rcbot_st_wptfree (dll.cpp)
+
+A building put up on a waypoint, or a vehicle parked on it, is solid, and a bot sent there walks into it for good. While rcbot_st_wptfree is 1 such
+a waypoint has rcbot's flag "unreachable", looked at every 5 seconds, until the way is free again. Do not save a map's waypoints
+meanwhile: the flag would go into the file. The log says how many ("[RCBOT WPT]"). Default 0: not tried in a game.
+
+===============================================================================
+CHANGE 43: STRATEGY -- THE GUNS OF THE FLYING MACHINES (rcbot-ts-air.patch)
+===============================================================================
+
+    air:: (bot_air.h, new); CBot::AirGunThink, VehThink, WptsUnder (bot.cpp); rcbot_st_air (dll.cpp)
+
+A bot in a seat of the Helicopter (h9_veh_heli, type 6) or the Gunship (h9_veh_gunship, 8) fires that seat's gun: a door gun, the chin gun, or
+as the Gunship's pilot the rocket pods. It takes only what the gun can reach from where the machine hangs (52 or 60 degrees to each side, 45
+down, 20 up in the doors; the chin gun 90, 50 and 5; the pods 10, 25 and 12), what it sees itself (haze and smoke hide) and what is worth the
+rounds: a door gun men, buggies and Helicopters, the chin gun armour and buildings too while more than half its load is left, the pods
+vehicles, buildings and three men or more. It leads by its own machine's movement and the target's, and presses attack when the gun, whose
+aim the vehicle publishes in its controllers, points there, with nobody of its side in the line and, for the pods, within 340 units of the target.
+It presses no key of flying (reTS's pilot flies, as it drives) and no use key, so it leaves no seat by itself. A flying machine that stands is
+a parked one for CHANGE 42. rcbot_st_air 0: bots there only ride. Default 1.
+Tested: rcbot-patch\test\test_bot_air.cpp against reTS's own tables and sums, 20812 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 44: NO BOT JOINS WHILE A MAP LOADS (rcbot-ts-mapgate.patch)
+===============================================================================
+
+    CBotMapGate (bot_mapgate.h, new); RCBot_ServerCommand (bot_commands.cpp); DispatchSpawn, ServerActivate, ServerDeactivate, StartFrame (dll.cpp)
+
+The game's worldspawn deletes the old map's game rules, and InstallGameRules runs the engine's whole command buffer (exec game.cfg and
+SERVER_EXECUTE) before it makes the new ones. An "rcbot addbot" that a plugin of the old map had queued ran right there: the game's
+ClientConnect called into the deleted rules and the server crashed with a call to address 0 (a 1.74 test server, once, on changelevel;
+found from the four return addresses). Now the command is kept while no map runs, up to 32 of them, and carried out one a frame after
+ServerActivate. The game's own half, setting g_pGameRules to null after the delete, is not in this patch.
+Tested: rcbot-patch\test\test_bot_mapgate.cpp, 110 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 45: A BOT KEEPS ITS OWN GUN (rcbot-ts-hand.patch)
+===============================================================================
+
+    hand:: (bot_hand.h, new); CBot::HandRead, HandThink, the task BOT_TASK_DROP_WEAPON (bot.cpp); WStatus, ResetHUD, H9Reserve (bot_client.cpp)
+
+A bot threw loaded guns away. TS's "drop" throws the gun in the hand, and the bot sent it on what it believed:
+  - any weapon that left its arsenal (a thrown grenade, a foreign gun that a plugin takes off after a spawn) made it believe it held nothing, and
+    that belief counted as an empty gun; until the next message it also fought with its hands while it held a rifle;
+  - a message with no rounds (bare hands at a spawn) queued a "drop" that ran when the kit had already been given.
+And the game sends no message for the last round fired, so a bot never learned that the gun in its hand was empty.
+Now the hand is read from the game itself five times a second (UpdateClientData: the weapon, its clip, its spare rounds, loading or not), and only
+that decides. Without rcbot_kit_only an empty gun is dropped as before, a loaded one never. With it nothing of the kit is thrown away: another gun
+of the kit comes out, then a blade, then the hands, and the first one again when rounds were given back and no enemy is in sight (H9Reserve,
+Strategy's maps). With bare hands and a gun on him (one knocked away) that gun comes out after 6 s, or 1 s with an enemy in sight. Tools, blades,
+grenades and rocket launchers in the hand are let be, and a Mech. A gun knocked out of the hands by a blow is still lost: that is play.
+Tested: rcbot-patch\test\test_bot_hand.cpp, 834 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 46: STRATEGY -- GUNNERS LEAD, AND HOLD FIRE FOR THEIR OWN (rcbot-ts-gunners.patch)
+===============================================================================
+
+    ground:: (bot_ground.h, new); CBot::GroundGunThink, VehThink (bot.cpp); air::lookFor (bot_air.h); rcbot_st_gunners (dll.cpp)
+
+A bot at the gun of a tank, APC, truck or buggy, or at the tank commander's own gun, looked at the middle of its target and held fire down 0.8 s
+later: shells went behind anything that moved, its own men in the line were fired on, and it fired whether the turret had come round or not.
+Now it works out where its gun has to point: a shell as far ahead as it flies and as high as it falls, with the tank's own movement in it, a
+round one frame ahead. It fires when the gun, whose angles the vehicle publishes, points there (a shell only once the turret has been steady
+for 0.16 s), when the first thing in the line is not of its own side nor a wall, and, with mp_friendlyfire on, no shell where it would burst
+within 200 units of its own men. A target that the gun cannot be tipped to, or that haze or smoke hides, is no target. At men the tank's gunner
+lays for the coaxial gun while the cannon loads. rcbot_st_gunners 0: as before. Default 1.
+A designed tank with another cannon (grenades, missiles) is led as if it had the tank's own: the vehicle does not publish its gun.
+Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables and sums, 19252 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 47: STRATEGY -- THE GUNNER KNOWS WHAT GUN HE HAS (rcbot-ts-designs.patch)
+===============================================================================
+
+    ground::Fit, Shot, fitOf, next, leadShell (bot_ground.h); CBot::VehThink, GroundGunThink (bot.cpp)
+
+CHANGE 46 aimed every designed vehicle as if it had the type's own guns: a grenade launcher on an APC was fired as an MG, a missile led like a
+shell. mp.dll now publishes what is in a design's slots (pev weapons, reTS MountsPacked; an older one leaves 0 there: the type's own guns, as
+before), and each gun is aimed as it flies: grenades 1600 units a second in a high arc, and only as far as they go (about 2200 units from a tank,
+3500 from an APC); the light cannon as the cannon; rockets 2400 to 3000; a missile is aimed at the target itself and the gun kept on it until it
+lands, because it flies to where the gun points. The first and the second gun can each be the one that fires shells.
+Mended with it: the cannon was reckoned to load in 3 s, but h9_veh_tank_reload is 5.5: the gunner now reads it and uses the coaxial gun at men for
+the whole time between. A gun without ammunition is left for the other one, and with none left he picks no target.
+Under rcbot_st_gunners (1), no new cvar. Not changed: the Gunship's pods and guns (CHANGE 43) are still aimed as its own.
+Tested: rcbot-patch\test\test_bot_ground.cpp against reTS's own tables, all 2916 ways to fill the slots, 36589 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 48: STRATEGY -- THE BOTS COUNT THE SIDES (rcbot-ts-sides.patch)
+===============================================================================
+
+    objplan::g_sides, setSides, isSide, isFoe, sideBit, sideBits, foesIn, holdOf (bot_objective.h); StratOn, ObjAddRing, StratBuildingIsEnemy,
+    CBot::SoldierOwnSide, CBot::IsEnemy, the hand grenades' side lists (bot.cpp)
+
+Preparation for Strategy with three and four sides. The bots' code asked "is it 1 or 2" and took the enemy to be 3 minus one's own side. It now
+asks isSide and isFoe over g_sides, which is 2: with two sides every answer is the same as before, and nothing changes in a game.
+g_sides becomes 3 or 4 only in Strategy and only when the cvar st_sides_play says so. No plugin makes that cvar yet, and st_zones does not
+publish sides 3 and 4 yet (the fields are in docs\BOT_OBJECTIVES.txt 2.5.1); without it the number is 2. With more than two sides a side attacks
+the command truck nearest its own zones, not all of them at once; the rest follows from the same rules over all enemies.
+Two sides only, as before: TS's own briefcase game (CHANGE 12), Assault, Uplink and Capture the Flag.
+Tested: this header against CHANGE 47's over random two-side cases (199505 plans for 4.1 million bots, 47 million single questions): none
+differs. rcbot-patch\test\test_bot_objective.cpp has cases for three and four sides, 327 checks, 0 failed. Not tried in a game.
+
+===============================================================================
+CHANGE 49: STRATEGY -- NO ROCKET NEAR ONE'S OWN PEOPLE (rcbot-ts-rocketfriends.patch)
+===============================================================================
+
+    CBot::RocketFriendsNear, CBot::MechAimedAt (bot.cpp)
+
+A bot on foot with the rocket launcher (CHANGE 38) held his fire for a teammate in the line, but for one near the blast only with friendly fire
+on, and never for the AI soldiers of his side. Now he does not fire while a player or an AI soldier of his side is alive within 1.1 times the
+rocket's radius of where it would burst, friendly fire or not, as the tanks and the artillery do. He looks again at every thought and fires
+when they are gone. The Mech's rockets are as before.
+Compiled only: no rule test covers it and it was not tried in a game. rcbot_st_rockets is still 0 by default.
+
+===============================================================================
+CHANGE 50: STRATEGY -- ROCKETS FOR MEN ON FOOT, ON BY DEFAULT (rcbot-ts-rocketson.patch)
+===============================================================================
+
+    rcbot_st_rockets (dll.cpp)
+
+rcbot_st_rockets (CHANGE 38 and 49) is 1 by default since 22 December 2026; 0 turns it off. Nothing else changed.
+A bot has a launcher only while st_antiveh gives it one, st_rocket_light 1. Not tried in a game.
+
+===============================================================================
+CHANGE 51: STRATEGY -- SUPPRESSING FIRE AND LOW COVER (rcbot-ts-cover.patch)
+===============================================================================
+
+    cover:: (bot_cover.h, new); CBot::CoverThink, CoverMove, CoverClear (bot.cpp); rcbot_st_suppress, rcbot_st_cover (dll.cpp)
+
+On Strategy's maps, bots on foot. Roamers, a Mech and other modes are as before.
+SUPPRESSING FIRE (rcbot_st_suppress 1): the enemy a bot fought goes out of its sight, 300 to 2000 units off. From 0.3 to 4 seconds after that it
+may fire bursts for 2.6 seconds at the place where it last saw him; it never knows more than that place. Only with somebody of its side within
+1200 units of it or of the place, at most two of a side at one place, with nobody of its side in the line, nothing but his cover in the way, no
+haze or smoke between, and with 40 rounds left at least. It walks on meanwhile; with the M60 or the MG42 it kneels and stays. Then 5 seconds' pause.
+LOW COVER (rcbot_st_cover 1): something low (sandbags, a wreck, a wall to the chest) stands within 110 units of a bot, between it and the enemy it
+sees, and he is farther than 350: it stays up to 7 seconds, up for 2 to fire, down for 1.1, at once when it is hit, and 2 to load. When nobody shows it goes on.
+Then its order has the say for 9 seconds. It looks for no cover: it uses what it comes by.
+Its aim at an enemy in sight is not changed. The AI soldiers (msscript) are not: they kneel and suppress no more than before.
+Cost: five looks a second for a bot with an enemy in sight or just lost, one trace each and one more while it fires; the smoke and those near are
+looked at only when all else says yes. Counted, not measured.
+Tested: rcbot-patch\test\test_bot_cover.cpp, 604 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game. 0 each: as before.
+
+===============================================================================
+CHANGE 52: STRATEGY -- LOOKING COSTS LESS (rcbot-ts-sight.patch)
+===============================================================================
+
+    sight:: (bot_sight.h, new); SightRay, CBot::FVisibleAgain, FVisible, UpdateVisibles (bot.cpp); rcbot_st_sight (dll.cpp)
+
+At a base with 38 standing bots on h9_st_rustwater RCBot took 10 of a frame's 82 ms, 7.3 of them for 161 looks (CBot::FVisible), one or two traces
+each against everything and everybody between (measured 2026-12-22). While rcbot_st_sight is 1, on Strategy's maps only:
+1. A trace against the world alone goes first. Where the world is in the way before the thing's own box begins, no other obstacle can change the
+answer, and the dear trace is spared. The answer is the same.
+2. A bot that has not moved 8 units keeps for 3 to 5 seconds what it saw of a thing, or of a man of its own side, that has not moved either. Never of
+its enemy, of anybody of another side, or of an animal or soldier that may be one: those are looked at every time, so nobody is noticed later. What is
+new for that time: somebody who steps between a standing bot and a building does not hide the building.
+Tested: rcbot-patch\test\test_bot_sight.cpp, 3709 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game when it was written. 0: as before.
+
+===============================================================================
+CHANGE 53: STRATEGY -- A SIDE THAT IS OUT IS LEFT ALONE (rcbot-ts-out.patch)
+===============================================================================
+
+    objplan::g_out, setOut, isOut, roleValid, strategyDemands (bot_objective.h); StratOn (bot.cpp)
+
+With three or four sides a side with nobody on it is out: ts_strategy does not count it for the win. The bots without an order went for its command
+truck and barracks all the same when those were the nearest. Now they go for those of the sides that still have people. What of an empty side's keeps
+a zone shut is still cleared, and its zones are taken as before. Who is there is counted once a second. With two sides nothing changes.
+Not known here: a side out of tickets with nobody alive (st_respawn_mode tickets); the AI commander knows it (st_ai_foes).
+The zone fields of 2.5.1 of docs\BOT_OBJECTIVES.txt are written by st_zones since cad976c2; CHANGE 48 reads them as they are.
+Tested: rcbot-patch\test\test_bot_objective.cpp, 332 checks, 0 failed (built as a library and called from python: no program is started); bot.cpp
+compiles. The rcbot_mm.dll is not built with it yet. Not tried in a game.
+
+===============================================================================
+CHANGE 54: STRATEGY -- A MAN IS A BOX FIRST (rcbot-ts-boxes.patch)
+===============================================================================
+
+    sight::SIMPLE_BOX, byBoxes (bot_sight.h); SightRay (bot.cpp)
+
+A look at something was a trace that works out all the bones of every man whose box the line passes, 38 bots and the soldiers beside them. The engine
+keeps the bones of about six men at a time, so at a full base nearly every one was worked out anew: 6.25 ms a frame in 134 looks. While
+rcbot_st_sight is 1, on Strategy's maps only, the line is tried against plain boxes first (the engine's FTRACE_SIMPLEBOX). Nothing met, or the thing
+itself met first: it is seen. A wall first: it is not. Only where the box of somebody else is met first is the old trace made, and its answer stands.
+What can differ: an arm or a gun that sticks out of a man's own box no longer hides what is behind it.
+Tested: rcbot-patch\test\test_bot_sight.cpp, 3720 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game when it was written. rcbot_st_sight 0: as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1182,15 +1716,39 @@ REBUILDING
     git apply rcbot-xash.patch
     git apply rcbot-ts-models.patch
     git apply rcbot-ts-weaponpick.patch
+    git apply rcbot-ts-strategy.patch
+    git apply rcbot-ts-orders.patch
+    git apply rcbot-ts-vehicles.patch
+    git apply rcbot-ts-drive.patch
+    git apply rcbot-ts-friendly.patch
+    git apply rcbot-ts-blockers.patch
+    git apply rcbot-ts-haze.patch
+    git apply rcbot-ts-offway.patch
+    git apply rcbot-ts-offwall.patch
+    git apply rcbot-ts-gadgets.patch
+    git apply rcbot-ts-air.patch
+    git apply rcbot-ts-mapgate.patch
+    git apply rcbot-ts-hand.patch
+    git apply rcbot-ts-gunners.patch
+    git apply rcbot-ts-designs.patch
+    git apply rcbot-ts-sides.patch
+    git apply rcbot-ts-rocketfriends.patch
+    git apply rcbot-ts-rocketson.patch
+    git apply rcbot-ts-cover.patch
+    git apply rcbot-ts-sight.patch
+    git apply rcbot-ts-out.patch
+    git apply rcbot-ts-boxes.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The twenty-four together give, file for file, the source in src\;
+In this order. The forty-six together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
-with --index. The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is the build of
-all twenty-four, CHANGE 28 included.
+with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
+apply those to the working tree, without --index (all forty-six applied to the working
+tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
+the build of all forty-six, CHANGE 54 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
-/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, and 2026-12-16, CHANGE 27, were made that way).
+/p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
 
 Output lands at
     dlls\HPB_bot___Win32_MetaMod_Release\HPB_bot.dll

@@ -1,36 +1,36 @@
 {
  "format": 1,
- "builtAt": "2026-12-12T07:41:05.597Z",
+ "builtAt": "2026-12-23T11:22:37.212Z",
  "inputs": {
-  "engine": "2d81f09c36b6110f3a252d688cbf07b357710def3d12c57822ff497ca8557436",
-  "client": "af86259751693f88c9f32bf068501b3e01b7f97624ceabf1d5c0e3662d638f64",
-  "patches": "5733f5b7e6dc3cd51c22cbcc6e90e4a201117ac31a205c3a94a10d6aa7691a8c",
-  "builder": "5e8c99a476f87af440f2146b7ccf9469b00bd0bdb1c61ece4e131d651244ee4c",
-  "stager": "5c8ff140ffc5ce926e594a9d15cc175f79864abc34edb6dfde736d723c792b8e",
-  "pages": "c2932872c68721c68233479e753b5fbb25493b4b68e5dfd6ecafa760c142a011"
+  "engine": "df6180906170ecccc080056f82fcdf381d8adca140612f11ad48021094f1212b",
+  "client": "bf5de47277adb7abf497ace750cbed5e3a3268a7826fae61b3cc6a4aae1720a6",
+  "patches": "c38dcba95d0bfdc681ed4213b66d8e64645e46a707b42ee3eaed9caf6765f673",
+  "builder": "d58c32cf5bc52e59d0b776d46598b589da3666a76f3e7ef5fbd40289af556cff",
+  "stager": "f4ecdb4a527b9224b1b8c8e0ea35f346ba9eac4f5468dc0b727bd2b54f44799a",
+  "pages": "58089c9f235ee12d711440d4c9ea29983382292f61fc99d436fa6a13c926e7d3"
  },
  "counts": {
-  "engine": 7049,
-  "client": 1392,
-  "patches": 89
+  "engine": 7016,
+  "client": 1620,
+  "patches": 127
  },
  "outputs": {
-  "engine/xash.wasm": "07288b2e330f",
-  "engine/xash.js": "91a567fff7ad",
-  "cl_dll/client_emscripten_wasm32.wasm": "842079819a72",
-  "3rdparty/mainui/libmenu.wasm": "abd19f5bacfc"
+  "engine/xash.wasm": "a1aeab7f17db",
+  "engine/xash.js": "37ac5c7c5b08",
+  "cl_dll/client_emscripten_wasm32.wasm": "52a15de3f645",
+  "3rdparty/mainui/libmenu.wasm": "9b568f450d30"
  },
  "smoke": {
   "ok": true,
   "checks": 6,
-  "at": "2026-12-12T07:41:05.909Z",
+  "at": "2026-12-23T11:22:37.218Z",
   "perf": {
    "fps": 60,
    "frameMs": {
     "p50": 16.7,
     "p95": 16.8,
     "p99": 16.9,
-    "max": 17.2
+    "max": 17
    },
    "longTasks": {
     "count": 0,

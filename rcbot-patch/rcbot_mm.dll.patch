@@ -99,13 +99,126 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   23. rcbot-ts-models.patch       CHANGE 27: no mech models for a bot's own pick
   24. rcbot-ts-weaponpick.patch   CHANGE 28: a bot's learned weapon choice never hands it TS's
                                   briefcase (29), which wore the combat knife's models;
-                                  that place gives the combat knife (the last entry below)
+                                  that place gives the combat knife (the fourth entry from the end)
+  25. rcbot-ts-strategy.patch     CHANGE 29: Strategy -- the zones as Assault's rings with Strategy's
+                                  rules (iuser4, the defenders cleared by a group), posts that grow with
+                                  the side, the other side's buildings shot and its truck and barracks
+                                  attacked, a building under attack defended, the side's frames built with
+                                  the use key (strategy-mode's CHANGE 28 before the merge of origin/main)
+  26. rcbot-ts-orders.patch       CHANGE 30: Strategy's commanded orders -- a bot st_units gives an order
+                                  (an st_order entity: move, attack-move, attack, capture, defend, hold,
+                                  follow) plays it ahead of the plan and is left out of it; and a defended
+                                  zone is cleared by a side its links join (st_zones' vuser2) (was CHANGE 29)
+  27. rcbot-ts-vehicles.patch     CHANGE 31: Strategy's vehicle seats -- a bot st_units seats in a vehicle
+                                  rides (no walk, no use key), and as a gunner aims the seat's gun at the
+                                  enemy it sees and fires; the command truck (reTS's h9_veh_truck) is a
+                                  building row of kind 1, the other side's vehicles are enemies, the Vehicle
+                                  Factory (13) and the Repair Depot (14) are buildings of the plan (was
+                                  CHANGE 30)
+  28. rcbot-ts-drive.patch        CHANGE 32: Strategy's AI drivers -- a bot at the wheel of a vehicle is driven
+                                  by reTS's pilot (mp.dll change 95) and presses nothing of driving; the tank's
+                                  driver lays the turret and fires while the gunner's seat is empty
+                                  (objplan::vehRoleNow); the buggy's gunner fires its MG and the artillery's
+                                  fires on the side's marks once deployed (the last entry below)
+  29. rcbot-ts-friendly.patch     CHANGE 33: a vehicle is an enemy only of the other side's bots
+                                  (objplan::vehIsEnemy: never the bot's own side's, nobody's, a
+                                  wreck, or any out of a Strategy match), and a building or a vehicle
+                                  never falls to the breakable rules out of one
+  30. rcbot-ts-blockers.patch     CHANGE 34: bots attack the buildings and barricades that keep their
+                                  side out of a zone (their side's bit in iuser4), and the Radar Mast
+                                  (BK_LAST 20)
+  31. rcbot-ts-haze.patch         CHANGE 35: haze, weather and a vehicle's smoke hide from the bots what
+                                  they hide from a player (h9_ai_sight, haze::)
+  32. rcbot-ts-offway.patch       CHANGES 36 and 37: a bot under orders far from every waypoint walks
+                                  straight; rcbot_kit_only 1 leaves out rcbot's own guns
+  33. rcbot-ts-offwall.patch      CHANGE 41: off the waypoints, no waypoint behind a wall
+  34. rcbot-ts-gadgets.patch      CHANGES 38 to 40 and 42: launcher, frags, the artillery's gunner, waypoints
+                                  under buildings; switches rcbot_st_rockets, rcbot_st_frags, rcbot_st_wptfree, all 0
+  35. rcbot-ts-air.patch          CHANGE 43: the guns of the Helicopter and the Gunship; rcbot_st_air 1
+  36. rcbot-ts-mapgate.patch      CHANGE 44: an "rcbot addbot" that comes while a map loads waits for ServerActivate
+  37. rcbot-ts-hand.patch         CHANGE 45: "drop" only for a gun that is really empty; with rcbot_kit_only another gun instead
+  38. rcbot-ts-gunners.patch      CHANGE 46: the tank, APC, truck and buggy gunners lead what moves and spare their own side; rcbot_st_gunners 1
+  39. rcbot-ts-designs.patch      CHANGE 47: a designed vehicle's grenade launcher, light cannon, missile and rockets are aimed with their own figures
+  40. rcbot-ts-sides.patch        CHANGE 48: every question about a side runs over the number of sides, 2 now, ready for 3 and 4
+  41. rcbot-ts-rocketfriends.patch CHANGE 49: a man on foot holds his rocket while a player or an AI soldier of his side is within the blast
+  42. rcbot-ts-rocketson.patch    CHANGE 50: rcbot_st_rockets is 1 by default
+  43. rcbot-ts-cover.patch        CHANGE 51: bots fire where an enemy went out of their sight, and use low cover
+  44. rcbot-ts-sight.patch        CHANGE 52: a look costs less: the world alone first, and a standing bot keeps for some seconds what it saw of what stands
+  45. rcbot-ts-out.patch          CHANGE 53: with three or four sides a side with nobody on it is left alone
+  46. rcbot-ts-boxes.patch        CHANGE 54: a man is a box first when a bot looks; his parts only where the box is hit
 
-Size   : 500224 bytes
-SHA256 : F09A521ACC60BB782CE49300D1160D056A796D634575393883BA57F0727058A3
-MD5    : 0a58c86bfd720c95b05f96fbb19e5b8e
-Latest : 2026-12-18, the twenty-four patches (CHANGE 28), toolset v143. The lines below from "Built" on
-         are the 2026-12-09 build's account and the builds before it; CHANGES 24 to 28 are at the end.
+Size   : 602112 bytes
+SHA256 : 1554322220831CEBEF4ADDF3A86AFD4872E53172173B1411CBA6BA282637F20B
+MD5    : 3c46cda64fe8fd62123b13e99e38a6ff
+Latest : 2026-12-22, the forty-six patches (CHANGE 54), MetaMod Release, Win32, toolset v143. Rule test 3720 checks, 0 failed.
+         It ran in two starts as a copy with time counters, built from the same source.
+         Before it: 601600 bytes, SHA256 0CE149502F66D7D30BBCDEDEC7131E4A404005C9717FC3D394EAE6E7EAB001C0,
+         MD5 eeefe293af85c535ca46b87e4c5c27fd: 2026-12-22, the forty-five patches (CHANGE 53), MetaMod Release, Win32, toolset v143. Rule test 332 checks, 0 failed.
+         It ran in one start of 5 minutes as a copy with time counters, built from the same source.
+         Before it: 601088 bytes, SHA256 608969F46CD13194848C4AB22FE8FE2E8FE4807284892CC82640C75ABE70A855,
+         MD5 c17dd12071e49aa310ed798ea23e9511: 2026-12-22, the forty-four patches (CHANGE 52), MetaMod Release, Win32, toolset v143. Rule test 3709 checks, 0 failed.
+         It ran in one start of 5 minutes as a copy with time counters, built from the same source.
+         Before it: 599040 bytes, SHA256 4197F1ADE23EB9BBAFB27B6D7B592B273947F05DF06F38B9101027E36ED1DC52,
+         MD5 3fc353cbbe50b7a34e91cfcfe6c267e8: 2026-12-22, the forty-three patches (CHANGE 51), MetaMod Release, Win32, toolset v143. Rule test 604 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 592896 bytes, SHA256 E942B9F4DBC5B78CE23B7FF20FF66EC8A25AE4D6326683384B8CBFAF1ED62C9F,
+         MD5 4820ccb50aeed39c667968f7640e7367: 2026-12-22, the forty-two patches (CHANGE 50), MetaMod Release, Win32, toolset v143. Only a default changed.
+         This exact DLL had not run when it was committed.
+         Before it: 592896 bytes, SHA256 257872DD475B01F4BE78C02088CEA0B4888E389E311D4C69F2A1548A59736CFD,
+         MD5 75335a62e906d77cf556363e21ee06d7: 2026-12-22, the forty-one patches (CHANGE 49), MetaMod Release, Win32, toolset v143. No rule test covers this change.
+         This exact DLL had not run when it was committed.
+         Before it: 592384 bytes, SHA256 DF5F82D52EAFEE507D300508047A729AA1709604E4699B3D017BE0A634E1EDC0,
+         MD5 6f3c415c168c344827c2f64a210cc3fb: 2026-12-22, the forty patches (CHANGE 48), MetaMod Release, Win32, toolset v143. test_bot_objective: 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 589824 bytes, SHA256 DB7F436D49D85D194D6750F6A855D9CD145243FD89335732AB0E2BF39AB60200,
+         MD5 fff197fafdee73d4290fdf948cbc563f: 2026-12-22, the thirty-nine patches (CHANGE 47), MetaMod Release, Win32, toolset v143. test_bot_ground 36589 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 586240 bytes, SHA256 7133DBE9593534A4D43CED1031FF8715CB1155E25EE444ACD923F889C8DBBC7F,
+         MD5 816d9f390b6c5d10d89477179fe9b01e: 2026-12-22, the thirty-eight patches (CHANGE 46), MetaMod Release, Win32, toolset v143. test_bot_ground 19252 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 576000 bytes, SHA256 DCFE40ECD4D97505867CB6F79E13485CCCF1D7E11EF7A454B5DC46226EE4103F,
+         MD5 f7e8f173eee48847b126963e91b8ef97: 2026-12-22, the thirty-seven patches (CHANGE 45), MetaMod Release, Win32, toolset v143. test_bot_hand 834 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 573440 bytes, SHA256 D48A9E2EAC22727CC8AD1579273CF157AD85E5733AD2A4845210D1E031CA2D4C,
+         MD5 26eb850a604566fe5a7a4e4e90eeca2b: 2026-12-22, the thirty-six patches (CHANGE 44), MetaMod Release, Win32, toolset v143. test_bot_mapgate 110 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 570368 bytes, SHA256 E42A602CBC9CCFAE0A9FB1D6BA60A12363013FA376EFAE0884ACA70F2783FAA3,
+         MD5 5df23c4bea4fc4e1094b8123a840964b: 2026-12-22, the thirty-five patches (CHANGE 43), MetaMod Release, Win32, toolset v143. test_bot_air 20812 checks, 0 failed.
+         This exact DLL had not run when it was committed.
+         Before it: 556544 bytes, SHA256 7DC470DBB889C4C65178D6F7EA1A3B4E547E81AE9EE78C7911BAF5B18C2F2252,
+         MD5 de4937f8e3838ee05562277eab581225: 2026-12-22, the thirty-four patches (CHANGES 38 to 40 and 42), MetaMod Release, Win32, toolset v143. test_bot_frag 1803 checks,
+         test_bot_objective 195 checks, 0 failed. This exact DLL had not run when it was committed.
+         Before it: 541184 bytes, SHA256 388F4E39D37AA502CF71A0C14473F5C92D374C120E9C43BC3BF2DF7367A54EF9,
+         MD5 5c40ab3aeeaadf852ffd188ca593e56e: 2026-12-22, the thirty-three patches (CHANGE 41), MetaMod Release, Win32, toolset v143. Seen on a dedicated server with 40 bots on
+         h9_st_rustwater the same day: no bot hung at the north base's wall in two runs (4 and 10 minutes), 2 of 433 walks off the waypoints got nowhere.
+         Before it: 540672 bytes, SHA256 AB5CE1A9E1B8CD1BDD44AE2F0CE836D280F60EB83653299F21300EC151641B56,
+         MD5 ba82307d9118b00b3c5b4e00bbef987f: 2026-12-22, the thirty-two patches (CHANGES 36 and 37), MetaMod Release, Win32, toolset v143. Seen in a 41 minute match of two AI
+         commanders with 40 bots on h9_st_rustwater the same day: 2390 walks off the waypoints begun, 2166 came to a waypoint, 205 to the mark;
+         with st_bots.amxx no bot held a gun that was not its class's.
+         Before it: 538112 bytes, SHA256 C40B454D6E4EA5EC3072A60E807DF74158ED431C50027524264E69B1C4920413,
+         MD5 52f5c87328ed00ba8018c0654c688119: 2026-12-22, the thirty-one patches (CHANGE 35, haze), MetaMod Release, Win32, toolset v143. test_bot_haze 16 checks,
+         0 failed. Seen on a dedicated server on h9_st_rustwater 2026-12-22: in a sandstorm (limit 1792 units) bots fired up to
+         1700 and not at 1850 or 2000 (but for one shot the moment it was put there), in clear air at every distance tried (600 to 2000). The smoke has not been seen in a game.
+         It needs h9_weather.amxx with h9_ai_sight; without that cvar bots see as before.
+         Before it: 536576 bytes, SHA256 39323F7B44FA3A86984922C6CF9B8683688344B8FF3560C9767B6D4C406428A7,
+         MD5 a8668be346afe3d852264430dbb1b083: 2026-12-21, the thirty patches (CHANGE 34, zone blockers and the Radar Mast), MetaMod Release, Win32, toolset v143,
+         below-normal priority. test_bot_objective 193 checks, 0 failed. Not yet seen in a game.
+         Before it: 531968 bytes, SHA256 61593C6E05258FAE9ED0111CE4C8E52346128614A476614891B53EB5D59A0174:
+         2026-12-19, the twenty-nine patches (CHANGE 33, friendly vehicles), MetaMod Release, Win32, toolset v143, under the
+         heavy-job lock (rcbot-upstream with rcbot-patch\src laid over its dlls\, in a worktree of its own).
+         Before it: the twenty-eight patches (CHANGE 32), 531968 bytes, SHA256
+         D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60, MD5 651d9715c577e497ec3db48556c560fa; and before that
+         the twenty-seven patches (CHANGE 31), 531456 bytes, SHA256
+         4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC, MD5 411eb06c23a5c45172600f58c8697720, under the heavy-job lock at
+         below-normal priority, on the strategy-mode branch after the merge of origin/main: main's CHANGE 28 (weaponpick) and
+         strategy-mode's three Strategy patches after it, renumbered 29 to 31 and rebased onto it (the code is the
+         same; only the CHANGE numbers in its comments moved up by one).
+         The builds before it: origin/main's of the twenty-four patches (CHANGE 28), 500224 bytes, SHA256
+         F09A521ACC60BB782CE49300D1160D056A796D634575393883BA57F0727058A3, MD5 0a58c86bfd720c95b05f96fbb19e5b8e; and
+         strategy-mode's of its twenty-six (no weaponpick, its CHANGE 30), 531456 bytes, SHA256
+         AAD023390C13DA3917E6D5D39035F79A35FD2165EE94795C89880F603E34D40D, MD5 9f6fd3d665727d2431b0ff97d27814bb.
+         The lines below from "Built" on are the 2026-12-09 build's account and the builds before it; CHANGES 24 to
+         31 are at the end.
 Built  : 2026-12-09, from the nineteen patches as rcbot-patch\src now has them. The build before it
          (2026-12-08 21:09, 499200 bytes, SHA256
          367C3071C6C22BFA6B9BA9FBEEBF5C6A0DD73A9ED9BDA067E7D72D96C2ED214D, the eighteen patches) is kept as
@@ -7995,3 +8108,2264 @@ index 3fa03ba..685fe63 100644
  // weapon ID values for Science and Industry
  enum class SIWeapon : std::uint8_t
  {
+
+# CHANGE 29: Strategy -- zones, buildings and frames (rcbot-ts-strategy.patch); rcbot_mm.dll MD5 bd1848930cca54f48c0b11ee31aef72f (the build of strategy-mode's CHANGE 28, before the merge)
+# The twenty-four patches, built with the toolset v143. rcbot_mm.dll 523776 bytes, SHA256 5414015693AC4726CB84FA967E078268BBEC8F47B47D1B1B69308B4CC59EAB6A -- without weaponpick; the patch below is rebased onto it
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 3d2977a..7c8239b 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -486,7 +486,7 @@ namespace
+ 	// CBot::ObjPlay, says what a bot does with its post.
+ 	static_assert(MAX_PLAYERS <= objplan::MAX_BOTS, "the planner has a place for every player slot");
+ 
+-	constexpr int OBJ_MAX_ROWS = 48;                  // objectives read from the map at once
++	constexpr int OBJ_MAX_ROWS = 96;                  // objectives read from the map at once (48 before Strategy's buildings, CHANGE 29)
+ 	constexpr int OBJ_RING_WPTS = 12;                 // waypoints inside a ring that a bot may stand on
+ 	constexpr int OBJ_MAX_BLOCKED = 4;                // objectives one bot has given up at a time
+ 	constexpr int OBJ_FREE_PCT = 25;                  // percent of a side's bots left to fight and roam as before
+@@ -538,6 +538,124 @@ namespace
+ 
+ 	ObjWorld g_Obj;
+ 
++	// STRATEGY (CHANGE 29). docs\BOT_OBJECTIVES.txt 2.5 and 2.6: st_zones publishes each zone as Assault's ring (tsm_cap) with the sides
++	// that may move it now (iuser4) and its neutral defenders alive inside it (fuser4); st_build makes every building, frame, barricade
++	// and command truck an st_building (an MG Tower a turret) with its side in team, its kind in iuser1 and its state in iuser2 (0 a
++	// frame, 1 finished, 2 being razed, 3 a wreck). While the map is played as Strategy (tsm_enabled on, tsm_pres_mode "strategy"):
++	//   - the zones are played as Assault's points, with Strategy's rules, and the buildings give posts (objplan::strategyDemands):
++	//     ATTACK the other side's truck and barracks, DEFEND a building of the side whose health falls, BUILD a frame of the side
++	//     (the bot walks up to it, looks at it and holds the use key, which st_build counts as a builder: no tool is needed)
++	//   - the other side's st_building is an enemy, as its turret is (CHANGE 7), and is shot when no player, monster or soldier is
++	//     in sight; a barricade only when it stands in the bot's way. The neutral defenders (soldiers of side 99) and the other
++	//     side's soldiers are enemies on sight
++	// Every other mode sees none of it.
++	constexpr float ST_HURT_FOR = 12.0f;              // a building whose health fell this lately is being hurt
++	constexpr int ST_HURT_RECORDS = 192;              // buildings whose health is watched
++	constexpr float ST_BLD_WPT_NEAREST = 24.0f;       // a building's waypoints lie this far from its box at least
++	constexpr float ST_BLD_WPT_FARTHEST = 400.0f;     // and this far at most
++	constexpr int ST_BUILD_GOALS = 3;                 // a builder walks to one of the nearest few
++	constexpr float ST_BUILD_REACH = 44.0f;           // a builder works this near the frame's box, across the floor (st_eng_range is 96 from the eye)
++	constexpr float ST_ATTACK_STANDOFF = 350.0f;      // an attacker stands this far outside the building's half width
++	constexpr float ST_DEFEND_NEAR = 300.0f;          // a defender stays this near it
++	constexpr int ST_NEUTRAL_SIDE = 99;               // the side of a neutral defender (ts_strategy.sma ST_NEUTRAL)
++	constexpr float ST_BLOCK_CHECK_EVERY = 0.3f;      // how often a bot looks for a barricade in its way
++
++	struct StratSettings
++	{
++		bool bOn = false;
++		float fNextRead = 0.0f;
++	};
++
++	StratSettings g_Strat;
++	float g_fStratBlockNext[MAX_PLAYERS + 1] = {};   // by edict index: when a bot next looks for a barricade in its way
++
++	// Whether the map is played as Strategy, read once a second. The clock starts again at each map.
++	bool StratOn()
++	{
++		if (g_Strat.fNextRead <= gpGlobals->time || g_Strat.fNextRead > gpGlobals->time + 2.0f)
++		{
++			g_Strat.fNextRead = gpGlobals->time + 1.0f;
++
++			const char* szMode = CVAR_GET_STRING("tsm_pres_mode");
++
++			g_Strat.bOn = gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsm_enabled") > 0.0f && szMode != nullptr &&
++				std::strcmp(szMode, "strategy") == 0;
++		}
++
++		return g_Strat.bOn;
++	}
++
++	// A building's health as last read, to tell one that is being hurt: st_build keeps no "under attack" mark on the entity, and a
++	// finished building's health falls only by a hit (repair raises it).
++	struct BldHealth
++	{
++		int iIndex = 0;
++		int iSerial = 0;
++		float fHealth = 0.0f;
++		float fHurtUntil = 0.0f;
++		float fSeen = 0.0f;
++	};
++
++	BldHealth g_BldHealth[ST_HURT_RECORDS];
++
++	bool StratBuildingHurt(const edict_t* pEnt, const float fNow)
++	{
++		const int iIndex = ENTINDEX(const_cast<edict_t*>(pEnt));
++		BldHealth* pRec = nullptr;
++		BldHealth* pOldest = nullptr;
++
++		for (BldHealth& r : g_BldHealth)
++		{
++			if (r.iIndex == iIndex && r.iSerial == pEnt->serialnumber && r.fSeen <= fNow)
++			{
++				pRec = &r;
++				break;
++			}
++
++			// a record of another map (its clock ahead of this one's) is the first to go
++			if (pOldest == nullptr || r.fSeen > fNow || (pOldest->fSeen <= fNow && r.fSeen < pOldest->fSeen))
++				pOldest = &r;
++		}
++
++		if (pRec == nullptr)
++		{
++			*pOldest = BldHealth();
++			pOldest->iIndex = iIndex;
++			pOldest->iSerial = pEnt->serialnumber;
++			pOldest->fHealth = pEnt->v.health;
++			pOldest->fSeen = fNow;
++			return false;
++		}
++
++		if (pEnt->v.health < pRec->fHealth - 0.5f)
++			pRec->fHurtUntil = fNow + ST_HURT_FOR;
++
++		pRec->fHealth = pEnt->v.health;
++		pRec->fSeen = fNow;
++
++		return pRec->fHurtUntil > fNow;
++	}
++
++	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
++	// barricade (bullets do a tenth to it) only when it stands in the bot's way, and then nobody's as well.
++	bool StratBuildingIsEnemy(const edict_t* pEnt, const int iSide, const bool bInTheWay)
++	{
++		const int iOwner = pEnt->v.team;
++		const int iKind = pEnt->v.iuser1;
++		const int iState = pEnt->v.iuser2;
++
++		if (iSide != 1 && iSide != 2)
++			return false;
++
++		if (iState < objplan::BS_FRAME || iState >= objplan::BS_WRECK || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST)
++			return false;
++
++		if (objplan::isBarricade(iKind))
++			return bInTheWay && iOwner != iSide;
++
++		return (iOwner == 1 || iOwner == 2) && iOwner != iSide;
++	}
++
+ 	// What a bot is doing with its post, by edict index.
+ 	struct ObjBot
+ 	{
+@@ -687,7 +805,7 @@ namespace
+ 		objplan::Obj& o = g_Obj.row[iRow];
+ 
+ 		o = objplan::Obj();
+-		o.kind = (mode == objplan::MODE_ASSAULT) ? objplan::K_POINT : objplan::K_ZONE;
++		o.kind = (mode == objplan::MODE_ASSAULT || mode == objplan::MODE_STRATEGY) ? objplan::K_POINT : objplan::K_ZONE;
+ 		o.number = iNumber;
+ 		o.id = static_cast<int>(o.kind) * 256 + iNumber;
+ 		o.owner = v.team;
+@@ -702,6 +820,13 @@ namespace
+ 		o.nIn[1] = static_cast<int>(v.vuser1.x + 0.5f);
+ 		o.nIn[2] = static_cast<int>(v.vuser1.y + 0.5f);
+ 
++		// Strategy's own (CHANGE 29): the sides that may move it now, and its neutral defenders alive inside it
++		if (mode == objplan::MODE_STRATEGY)
++		{
++			o.mayTake = v.iuser4 & 3;
++			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
++		}
++
+ 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
+ 		ObjFillRingWaypoints(iRow, o.radius * OBJ_RING_WPT_SHARE);
+ 		g_Obj.iNearWpt[iRow] = -1;
+@@ -804,6 +929,138 @@ namespace
+ 		o.pathable = g_Obj.iNearWpt[iRow] != -1;
+ 	}
+ 
++	// The waypoints around a building of Strategy (CHANGE 29): up to OBJ_RING_WPTS of those between ST_BLD_WPT_NEAREST and
++	// ST_BLD_WPT_FARTHEST from its box across the floor, and within OBJ_WPT_Z_RANGE of a standing player's height at its foot, the
++	// nearest the box first.
++	void ObjFillBuildingWaypoints(const int iRow, const edict_t* pEnt)
++	{
++		const objplan::Obj& o = g_Obj.row[iRow];
++		const Vector vMin = pEnt->v.absmin;
++		const Vector vMax = pEnt->v.absmax;
++		float fBest[OBJ_RING_WPTS] = {};
++		int nBest = 0;
++
++		for (int i = 0; i < num_waypoints; i++)
++		{
++			if (!ObjWaypointUsable(i))
++				continue;
++
++			const Vector& vWpt = waypoints[i].origin;
++
++			if (std::fabs(vWpt.z - (o.z + OBJ_WPT_HEIGHT)) > OBJ_WPT_Z_RANGE)
++				continue;
++
++			const float dx = std::max(0.0f, std::max(vMin.x - vWpt.x, vWpt.x - vMax.x));
++			const float dy = std::max(0.0f, std::max(vMin.y - vWpt.y, vWpt.y - vMax.y));
++			const float fOut = std::sqrt(dx * dx + dy * dy);
++
++			if (fOut < ST_BLD_WPT_NEAREST || fOut > ST_BLD_WPT_FARTHEST)
++				continue;
++
++			int iAt = nBest;
++
++			while (iAt > 0 && fBest[iAt - 1] > fOut)
++				iAt--;
++
++			if (iAt >= OBJ_RING_WPTS)
++				continue;
++
++			const int iLast = std::min(nBest, OBJ_RING_WPTS - 1);
++
++			for (int k = iLast; k > iAt; k--)
++			{
++				fBest[k] = fBest[k - 1];
++				g_Obj.iWpt[iRow][k] = g_Obj.iWpt[iRow][k - 1];
++			}
++
++			fBest[iAt] = fOut;
++			g_Obj.iWpt[iRow][iAt] = i;
++			nBest = std::min(nBest + 1, OBJ_RING_WPTS);
++		}
++
++		g_Obj.nWpt[iRow] = nBest;
++	}
++
++	// A building of Strategy as a row, when it can give a post: a truck or a barracks of either side (the other side attacks it),
++	// a frame (its side builds it, and the other attacks a barracks frame), or a finished building of a side that is being hurt
++	// (its side defends it). An MG Tower is a turret with kind 5. Every finished building's health is watched as it is read. The
++	// barricades are read in a pass of their own, after the rest, so that sixty barricade frames never crowd a barracks out.
++	void ObjAddBuilding(edict_t* pEnt, const float fNow, const bool bBarricades)
++	{
++		const entvars_t& v = pEnt->v;
++		const int iSide = v.team;
++		const int iKind = v.iuser1;
++		const int iState = v.iuser2;
++
++		if ((iSide != 1 && iSide != 2) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
++			iState >= objplan::BS_WRECK || v.takedamage == DAMAGE_NO || pEnt->free || objplan::isBarricade(iKind) != bBarricades)
++			return;
++
++		const bool bHurt = iState == objplan::BS_DONE && !objplan::isBarricade(iKind) && StratBuildingHurt(pEnt, fNow);
++
++		if (iKind != objplan::BK_TRUCK && iKind != objplan::BK_BARRACKS && iState != objplan::BS_FRAME && !bHurt)
++			return;
++
++		if (g_Obj.nRows >= OBJ_MAX_ROWS)
++			return;
++
++		const int iIndex = ENTINDEX(pEnt);
++		const int iRow = g_Obj.nRows++;
++		objplan::Obj& o = g_Obj.row[iRow];
++		const Vector vHalf = (v.absmax - v.absmin) * 0.5f;
++
++		o = objplan::Obj();
++		o.kind = objplan::K_BUILDING;
++		o.number = iIndex;
++		o.id = objplan::BUILDING_ID_BASE + iIndex;
++		o.owner = iSide;
++		o.x = (v.absmin.x + v.absmax.x) * 0.5f;
++		o.y = (v.absmin.y + v.absmax.y) * 0.5f;
++		o.z = v.origin.z;            // st_build stands a building on its foot
++		o.radius = std::sqrt(vHalf.x * vHalf.x + vHalf.y * vHalf.y);
++		o.reach = OBJ_WPT_Z_RANGE;
++		o.bkind = iKind;
++		o.bstate = iState;
++		o.hurt = bHurt;
++
++		g_Obj.iEdict[iRow] = iIndex;
++		ObjFillBuildingWaypoints(iRow, pEnt);
++		g_Obj.iNearWpt[iRow] = -1;
++
++		if (g_Obj.nWpt[iRow] == 0)
++		{
++			g_Obj.iNearWpt[iRow] = ObjNearestWaypoint(Vector(o.x, o.y, o.z + OBJ_WPT_HEIGHT));
++
++			if (g_Obj.iNearWpt[iRow] != -1 && ObjWaypointUsable(g_Obj.iNearWpt[iRow]))
++			{
++				g_Obj.iWpt[iRow][0] = g_Obj.iNearWpt[iRow];
++				g_Obj.nWpt[iRow] = 1;
++			}
++		}
++		else
++			g_Obj.iNearWpt[iRow] = g_Obj.iWpt[iRow][0];
++
++		o.pathable = g_Obj.nWpt[iRow] > 0;
++	}
++
++	// The building a row was read from, if it is still that building: a destroyed one's edict is freed and may be reused.
++	edict_t* ObjBuildingEdict(const ObjWorld& world, const int iRow)
++	{
++		edict_t* pEnt = INDEXENT(world.iEdict[iRow]);
++
++		if (pEnt == nullptr || pEnt->free)
++			return nullptr;
++
++		const char* szClassname = STRING(pEnt->v.classname);
++
++		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
++			return nullptr;
++
++		const objplan::Obj& o = world.row[iRow];
++
++		return pEnt->v.team == o.owner && pEnt->v.iuser1 == o.bkind ? pEnt : nullptr;
++	}
++
+ 	// The row of an objective id, -1 when the map has no such objective now.
+ 	int ObjRowOf(const int iObj)
+ 	{
+@@ -1243,6 +1500,8 @@ namespace
+ 			g_Obj.mode = objplan::MODE_UPLINK;
+ 		else if (std::strcmp(szMode, "ctf") == 0)
+ 			g_Obj.mode = objplan::MODE_CTF;
++		else if (std::strcmp(szMode, "strategy") == 0)
++			g_Obj.mode = objplan::MODE_STRATEGY;   // CHANGE 29
+ 
+ 		const float fPad = CVAR_GET_FLOAT("tsm_cf_pad_radius");
+ 
+@@ -1250,12 +1509,36 @@ namespace
+ 
+ 		edict_t* pEnt = nullptr;
+ 
+-		if (g_Obj.mode == objplan::MODE_ASSAULT || g_Obj.mode == objplan::MODE_UPLINK)
++		if (g_Obj.mode == objplan::MODE_ASSAULT || g_Obj.mode == objplan::MODE_UPLINK || g_Obj.mode == objplan::MODE_STRATEGY)
+ 		{
+ 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "tsm_cap")) != nullptr)
+ 				ObjAddRing(pEnt, g_Obj.mode);
+ 		}
+ 
++		// Strategy's buildings, while a zone is in play (the match is live): an st_building, or a turret that is an MG Tower
++		if (g_Obj.mode == objplan::MODE_STRATEGY && g_Obj.nRows > 0)
++		{
++			const float fNow = gpGlobals->time;
++
++			pEnt = nullptr;
++
++			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
++				ObjAddBuilding(pEnt, fNow, false);
++
++			pEnt = nullptr;
++
++			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "turret")) != nullptr)
++			{
++				if (pEnt->v.iuser1 == objplan::BK_TOWER)
++					ObjAddBuilding(pEnt, fNow, false);
++			}
++
++			pEnt = nullptr;
++
++			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
++				ObjAddBuilding(pEnt, fNow, true);
++		}
++
+ 		if (g_Obj.mode == objplan::MODE_UPLINK)
+ 		{
+ 			pEnt = nullptr;
+@@ -4697,6 +4980,29 @@ void CBot::Think()
+ 		{
+ 			UpdateCondition(BOT_CONDITION_SEE_NEXT_WAYPOINT);
+ 			m_fLastSeeWaypoint = 0.0f;
++
++			// Strategy (CHANGE 29): a barricade is no brush, so the line above passes through it. A barricade of the other side's
++			// (or nobody's) close in the way is remembered as a breakable door is, and IsEnemy has the bot shoot it down.
++			const int iSelf = ENTINDEX(m_pEdict);
++
++			if (gBotGlobals.IsMod(MOD_TS) && iSelf >= 1 && iSelf <= MAX_PLAYERS && StratOn() &&
++				(g_fStratBlockNext[iSelf] <= gpGlobals->time || g_fStratBlockNext[iSelf] > gpGlobals->time + 1.0f))
++			{
++				g_fStratBlockNext[iSelf] = gpGlobals->time + ST_BLOCK_CHECK_EVERY;
++
++				TraceResult trBlock;
++
++				UTIL_TraceLine(pev->origin, m_vMoveToVector, dont_ignore_monsters, ignore_glass, m_pEdict, &trBlock);
++
++				if (trBlock.flFraction < 1.0f && trBlock.pHit != nullptr && !trBlock.pHit->free &&
++					std::strcmp(STRING(trBlock.pHit->v.classname), "st_building") == 0 && objplan::isBarricade(trBlock.pHit->v.iuser1) &&
++					trBlock.pHit->v.team != pev->team && trBlock.pHit->v.takedamage != DAMAGE_NO &&
++					(trBlock.vecEndPos - pev->origin).Length() < BLOCKING_DOOR_REACH)
++				{
++					m_pBlockingDoor = trBlock.pHit;
++					m_fBlockingDoorTime = gpGlobals->time;
++				}
++			}
+ 		}
+ 		else
+ 		{
+@@ -6376,6 +6682,22 @@ bool CBot::MechFire()
+ // RETURN it when dropped, HUNT the carrier of it. A bot is sent to take a flag only with the 20 free inventory slots TS asks for
+ // (canTakeFlag, read from the speed the game gave it). The restraint, the task and the walk are CHANGE 11's.
+ 
++// The building an attacker of Strategy was sent for, when it is at that post (CHANGE 29); nullptr else.
++edict_t* StratAttackTarget(const int iIndex)
++{
++	if (iIndex < 1 || iIndex > MAX_PLAYERS)
++		return nullptr;
++
++	const ObjBot& st = g_ObjBot[iIndex];
++
++	if (!st.bRunning || st.iRole != objplan::R_ATTACK)
++		return nullptr;
++
++	const int iRow = ObjRowOf(st.iObj);
++
++	return iRow < 0 ? nullptr : ObjBuildingEdict(g_Obj, iRow);
++}
++
+ // The side a bot plays for: pev->team where the plugin stamps it, TS's team number on its own capture game
+ int CBot::ObjSide() const
+ {
+@@ -6609,6 +6931,10 @@ void CBot::ObjRunTask(bool& bDone)
+ 	bool bTrack = false;                             // the mark is a player, who moves
+ 	bool bStay = false;                              // it stays near the mark and follows when it gets far
+ 	int iRing = -1;                                  // the row whose waypoints it may stand on
++	bool bShuffle = true;                            // at its mark it walks among the row's waypoints now and then
++	bool bFace = false;                              // at its mark it looks at vFace (CHANGE 29)
++	Vector vFace(0, 0, 0);
++	bool bUse = false;                               // at its mark it holds the use key (CHANGE 29)
+ 
+ 	switch (a.role)
+ 	{
+@@ -6682,6 +7008,64 @@ void CBot::ObjRunTask(bool& bDone)
+ 		break;
+ 	}
+ 
++	// Strategy's buildings (CHANGE 29)
++	case objplan::R_ATTACK:
++	case objplan::R_DEFEND:
++	case objplan::R_BUILD:
++	{
++		const edict_t* pBld = ObjBuildingEdict(world, iRow);
++
++		if (pBld == nullptr)
++		{
++			g_Obj.fNextRead = 0.0f;
++			st.bRunning = false;
++			bDone = true;
++			return;
++		}
++
++		const Vector vMin = pBld->v.absmin;
++		const Vector vMax = pBld->v.absmax;
++		const Vector vMid = (vMin + vMax) * 0.5f;
++
++		// a point inside the box as near the given one as may be, 8 units in from its faces
++		const auto inside = [](const float f, const float fLo, const float fHi)
++		{
++			return fHi - fLo > 16.0f ? std::max(fLo + 8.0f, std::min(fHi - 8.0f, f)) : (fLo + fHi) * 0.5f;
++		};
++
++		bHold = true;
++		iRing = iRow;
++
++		if (a.role == objplan::R_BUILD)
++		{
++			// the nearest point of the frame across the floor is the mark; there it looks at the nearest point of the frame from its
++			// eye and holds the use key, which st_build's builders are (aim_slot: the eye's line within st_eng_range of the box)
++			const Vector vEye = vOrigin + pev->view_ofs;
++
++			vMark = Vector(std::max(vMin.x, std::min(vMax.x, vOrigin.x)), std::max(vMin.y, std::min(vMax.y, vOrigin.y)), o.z + OBJ_WPT_HEIGHT);
++			fHere = ST_BUILD_REACH;
++			bShuffle = false;
++			bFace = true;
++			vFace = Vector(inside(vEye.x, vMin.x, vMax.x), inside(vEye.y, vMin.y, vMax.y), inside(vEye.z, vMin.z, vMax.z));
++			bUse = true;
++		}
++		else
++		{
++			vMark = Vector(vMid.x, vMid.y, o.z + OBJ_WPT_HEIGHT);
++			fHere = o.radius + (a.role == objplan::R_ATTACK ? ST_ATTACK_STANDOFF : ST_DEFEND_NEAR);
++
++			// an attacker stands and faces it: its eyes then list it, and FindEnemy takes it when nobody else is in sight
++			if (a.role == objplan::R_ATTACK)
++			{
++				bShuffle = false;
++				bFace = true;
++				vFace = vMid;
++			}
++		}
++
++		break;
++	}
++
+ 	case objplan::R_ESCORT:
+ 	case objplan::R_HUNT:
+ 	{
+@@ -6728,8 +7112,23 @@ void CBot::ObjRunTask(bool& bDone)
+ 		StopMoving();
+ 		m_CurrentLookTask = BOT_LOOK_TASK_LOOK_AROUND;
+ 
++		// a builder or an attacker of Strategy looks at its building; a builder holds the use key on it (CHANGE 29)
++		if (bFace)
++		{
++			CBotTask* pPost = m_Tasks.CurrentTask();
++
++			if (pPost != nullptr && pPost->Task() == BOT_TASK_TS_OBJECTIVE)
++			{
++				pPost->SetVector(vFace);
++				m_CurrentLookTask = BOT_LOOK_TASK_FACE_TASK_VECTOR;
++			}
++		}
++
++		if (bUse)
++			pev->button |= IN_USE;
++
+ 		// a bot holding a ring walks to another waypoint of it now and then, so that a ring of bots spreads
+-		if (bHold && iRing >= 0 && world.nWpt[iRing] > 1 && fNow >= st.fNextShuffle)
++		if (bHold && bShuffle && iRing >= 0 && world.nWpt[iRing] > 1 && fNow >= st.fNextShuffle)
+ 		{
+ 			st.fNextShuffle = fNow + RANDOM_FLOAT(OBJ_SHUFFLE_LEAST, OBJ_SHUFFLE_MOST);
+ 
+@@ -6751,7 +7150,12 @@ void CBot::ObjRunTask(bool& bDone)
+ 	if (!bTrack && iGoal == -1)
+ 	{
+ 		if (iRing >= 0 && world.nWpt[iRing] > 0)
+-			iGoal = world.iWpt[iRing][iIndex % world.nWpt[iRing]];
++		{
++			// a builder walks to one of the waypoints nearest its frame (CHANGE 29), the others spread over the ring
++			const int nGoals = a.role == objplan::R_BUILD ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
++
++			iGoal = world.iWpt[iRing][iIndex % nGoals];
++		}
+ 		else if (a.role == objplan::R_CARRY)
+ 			iGoal = ObjNearestWaypoint(vMark);
+ 		else
+@@ -11874,10 +12278,32 @@ edict_t* CBot::FindEnemy()
+ 		m_pVisibles->resetIter();
+ 		//return NULL;
+ 
++		// Strategy (CHANGE 29): the other side's buildings are shot only when no other enemy is in sight, the nearest first; the one
++		// shot last is not passed over, as the other enemies are when TS looks again
++		const bool bStrat = gBotGlobals.IsMod(MOD_TS) && StratOn();
++		edict_t* pBuilding = nullptr;
++		float fBuilding = 0.0f;
++
+ 		while ((pEntity = m_pVisibles->nextVisible()) != nullptr)//!tempStack.IsEmpty() )
+ 		{
+ 			//pEntity = tempStack.ChooseFromStack();
+ 
++			if (bStrat && pEntity != m_pBlockingDoor && std::strcmp(STRING(pEntity->v.classname), "st_building") == 0)
++			{
++				if (IsEnemy(pEntity))
++				{
++					const float fDistance = DistanceFromEdict(pEntity);
++
++					if (pBuilding == nullptr || fDistance < fBuilding)
++					{
++						pBuilding = pEntity;
++						fBuilding = fDistance;
++					}
++				}
++
++				continue;
++			}
++
+ 			if (pEntity == pOldEnemy)
+ 				continue;
+ 
+@@ -11991,6 +12417,19 @@ edict_t* CBot::FindEnemy()
+ 			}
+ 		}
+ 
++		// Strategy (CHANGE 29): a building of the other side when nothing else is in sight; at an ATTACK post, the building it was
++		// sent for, in clear sight
++		if (m_pEnemy == nullptr && pBuilding != nullptr)
++			m_pEnemy = pBuilding;
++
++		if (m_pEnemy == nullptr && bStrat)
++		{
++			edict_t* pPost = StratAttackTarget(ENTINDEX(m_pEdict));
++
++			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE && FVisible(pPost))
++				m_pEnemy = pPost;
++		}
++
+ 		// The breakable door in the way, when nothing else is a target: the visibles scan can miss a
+ 		// door the bot stands against (its middle out of the view cone), so it is not left to list it.
+ 		if (m_pEnemy == nullptr && m_pBlockingDoor != nullptr && IsEnemy(m_pBlockingDoor))
+@@ -12131,6 +12570,17 @@ bool CBot::IsEnemy(edict_t* pEntity)
+ 	if (EntityIsHostileMonster(pEntity))
+ 		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
+ 
++	// Strategy (CHANGE 29): a neutral defender (a soldier of side 99) and a soldier of the other side are enemies on sight; one of its
++	// own side is left to the rule below
++	if (EntityIsSoldier(pEntity) && StratOn() && !IsRoamer())
++	{
++		const int iSoldierSide = pEntity->v.team;
++
++		if (iSoldierSide == ST_NEUTRAL_SIDE || ((iSoldierSide == 1 || iSoldierSide == 2) && (pev->team == 1 || pev->team == 2) &&
++			iSoldierSide != pev->team))
++			return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
++	}
++
+ 	// one of Apollo RP's soldiers: the one that hurt it, and for a faction roamer the soldiers of the sides it is hostile to, a
+ 	// roamer's rules before (CHANGE 23)
+ 	if (EntityIsSoldier(pEntity))
+@@ -12309,6 +12759,12 @@ bool CBot::IsEnemy(edict_t* pEntity)
+ 			if (std::strcmp(szClassname, "turret") == 0)
+ 				return pev->team > 0 && pEntity->v.team > 0 && pev->team != pEntity->v.team;
+ 
++			// A building of Strategy (st_build's st_building: a frame, a building, a barricade, the command truck): the other side's,
++			// as its turret is; a barricade only when it stands in the way (CHANGE 29). Only while the map is played as Strategy.
++			if (std::strcmp(szClassname, "st_building") == 0 && StratOn())
++				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
++					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
++
+ 			if (std::strcmp(szClassname, "func_breakable") == 0)
+ 			{
+ 				edict_t* pPlayer = nullptr;
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index e8586e6..0ecc97f 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -21,11 +21,23 @@ namespace objplan
+ 	constexpr int MAX_BOTS = 128;     // a slot count, as MAX_PLAYERS in bot_const.h
+ 	constexpr int MAX_DEMANDS = 96;   // posts one side asks for at once
+ 
+-	enum Mode : std::uint8_t { MODE_NONE = 0, MODE_ASSAULT, MODE_UPLINK, MODE_CTF };
++	// MODE_STRATEGY (CHANGE 29): Strategy's zones, read as Assault's points, and its buildings (st_zones, st_build)
++	enum Mode : std::uint8_t { MODE_NONE = 0, MODE_ASSAULT, MODE_UPLINK, MODE_CTF, MODE_STRATEGY };
+ 
+-	// The kinds of objective. A point is one of Assault's, a zone one of the Uplink's; the uplink and a flag
+-	// are carried things.
+-	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG };
++	// The kinds of objective. A point is one of Assault's (and a zone of Strategy's), a zone one of the Uplink's; the uplink and
++	// a flag are carried things; a building is one of Strategy's (st_building, an MG Tower's turret), a frame among them.
++	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG, K_BUILDING };
++
++	// Strategy's building kinds (st_build's iuser1, include\st_field.inc ST_KIND_*) and states (iuser2, ST_BSTATE_*)
++	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
++		BK_LAB = 10, BK_LAST = 10 };
++	enum : int { BS_FRAME = 0, BS_DONE = 1, BS_RAZING = 2, BS_WRECK = 3 };
++	constexpr int BUILDING_ID_BASE = 0x10000;       // a building's id: this and its edict index, apart from kind * 256 + number
++
++	inline bool isBarricade(const int bkind)
++	{
++		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
++	}
+ 
+ 	// What a bot does at its post.
+ 	//   TAKE    stands in a point or a zone the other side holds or nobody does, until it is its own
+@@ -38,7 +50,12 @@ namespace objplan
+ 	//   HUNT    goes after the other side's carrier
+ 	//   RETURN  walks onto its own side's dropped flag
+ 	//   GUARD   stands near its own flag at its pad
+-	enum Role : std::uint8_t { R_NONE = 0, R_TAKE, R_RETAKE, R_HOLD, R_FETCH, R_CARRY, R_ESCORT, R_HUNT, R_RETURN, R_GUARD, R_CLEAR };
++	// Strategy's (CHANGE 29); CLEAR there is a zone whose neutral defenders still live: the bots go in together and kill them
++	//   ATTACK  goes near the other side's command truck or a barracks of it and shoots it
++	//   DEFEND  stands by a building of its side that is being hurt
++	//   BUILD   walks up to a frame of its side and holds the use key on it (st_build counts it as a builder)
++	enum Role : std::uint8_t { R_NONE = 0, R_TAKE, R_RETAKE, R_HOLD, R_FETCH, R_CARRY, R_ESCORT, R_HUNT, R_RETURN, R_GUARD, R_CLEAR,
++		R_ATTACK, R_DEFEND, R_BUILD };
+ 
+ 	// State of a point or a zone, as the plugins publish it (pev->iuser2).
+ 	enum : int { ST_QUIET = 0, ST_TAKEN = 1, ST_CONTESTED = 2 };
+@@ -77,6 +94,14 @@ namespace objplan
+ 		float padReach = 0.0f;    // a flag: how near its pad counts as at it, 0 for the setting's (tsm_cf_pad_radius)
+ 		bool scoreReady = false;  // a flag, ST_CARRIED: its carrier would score at his pad now
+ 		bool pathable = true;     // a waypoint leads to it
++		// Strategy (CHANGE 29). A zone: the sides that may move it now (st_zones' iuser4: bit 1 side 1, bit 2 side 2; 3, both, in
++		// every other mode, so nothing changes there) and its neutral defenders alive inside it (fuser4). A building: its kind
++		// (BK_*), its state (BS_*), and whether its health fell lately (it is being hurt)
++		int mayTake = 3;
++		int defenders = 0;
++		int bkind = 0;
++		int bstate = 0;
++		bool hurt = false;
+ 	};
+ 
+ 	struct Bot
+@@ -169,7 +194,8 @@ namespace objplan
+ 		switch (role)
+ 		{
+ 		case R_TAKE:
+-			return isRing(*o) && o->pathable && o->owner != side;
++			// a Strategy zone the side may not move now (no link, defenders inside, a base with its buildings) is no TAKE
++			return isRing(*o) && o->pathable && o->owner != side && (o->mayTake & side) != 0;
+ 		case R_CLEAR:
+ 			return isRing(*o) && o->pathable;
+ 		case R_RETAKE:
+@@ -196,6 +222,12 @@ namespace objplan
+ 			return o->kind == K_FLAG && o->owner == side && o->state == ST_DROPPED && o->pathable && !leavingSoon(*o);
+ 		case R_GUARD:
+ 			return o->kind == K_FLAG && o->owner == side && o->state == ST_HOME && o->pathable;
++		case R_ATTACK:
++			return o->kind == K_BUILDING && o->owner == other && o->bstate != BS_WRECK && o->pathable;
++		case R_DEFEND:
++			return o->kind == K_BUILDING && o->owner == side && o->bstate == BS_DONE && o->hurt && o->pathable;
++		case R_BUILD:
++			return o->kind == K_BUILDING && o->owner == side && o->bstate == BS_FRAME && o->pathable;
+ 		default:
+ 			return false;
+ 		}
+@@ -476,6 +508,299 @@ namespace objplan
+ 		return n;
+ 	}
+ 
++	// Strategy (CHANGE 29): how much a side's posts are scaled up for its size. 1 up to 23 bots a side, 2 up to 39, 3 up to 55, 4 at 56
++	// to 71 (a server of 128 players, 64 a side), and so on.
++	inline int strategyScale(const int nSide)
++	{
++		return std::max(1, (nSide + 8) / 16);
++	}
++
++	constexpr int ST_CLEAR_LEAST = 3;               // a zone's defenders are cleared by this many bots together, or by none
++	constexpr int ST_BARRACKS_ATTACKED = 2;         // enemy barracks given attack posts at once: the nearest the side's zones
++	constexpr int ST_DEFENDED_AT_ONCE = 2;          // own buildings under attack given defenders at once
++	constexpr int ST_BUILDERS = 2;                  // bots on one frame: a couple
++	constexpr int ST_FRAMES_LEAST = 2;              // frames given builders at once, and one more for each step of strategyScale
++
++	// The nearest across the floor from a place to a zone the side holds; 1e18 when it holds none.
++	inline float nearestHeld(const Obj* objs, const int nObjs, const int side, const float x, const float y)
++	{
++		float best = 1e18f;
++
++		for (int i = 0; i < nObjs; i++)
++		{
++			if (objs[i].kind == K_POINT && objs[i].owner == side)
++				best = std::min(best, flatDist(objs[i].x, objs[i].y, x, y));
++		}
++
++		return best;
++	}
++
++	// Strategy's posts for one side (CHANGE 29; docs\BOT_OBJECTIVES.txt 2.5, 2.6). The zones are Assault's points, as
++	// assaultDemands asks for them, with Strategy's rules: a zone whose iuser4 lacks the side is not taken; a neutral zone whose
++	// defenders live is "cleared first": the defended zones nearest the side's own get a CLEAR post of ST_CLEAR_LEAST or more bots
++	// (one more than its defenders, up to the cap on one zone), and only while the side has that many bots to send. Every count is
++	// scaled by sc (strategyScale). The buildings: ATTACK the other side's command truck (3) and its barracks nearest the side's
++	// zones (2 each, frames first); DEFEND the side's buildings that are being hurt (2, 3 the truck); BUILD the side's frames (a
++	// couple each, the barracks and refineries first).
++	inline int strategyDemands(Demand* d, const int side, const Obj* objs, const int nObjs, const Bot* bots, const int nBots,
++		const int nAvail, const int sc, const int perObj)
++	{
++		int n = 0;
++		const int other = 3 - side;
++		const Obj* quiet[64];
++		const Obj* defended[64];
++		int nQuiet = 0;
++		int nDefended = 0;
++		int nHeld = 0;
++		int nOpen = 0;
++
++		for (int i = 0; i < nObjs; i++)
++		{
++			const Obj& o = objs[i];
++
++			if (o.kind != K_POINT || !o.pathable)
++				continue;
++
++			if (o.owner == side)
++				nHeld++;
++			else
++				nOpen++;
++		}
++
++		// the zones
++		for (int i = 0; i < nObjs; i++)
++		{
++			const Obj& o = objs[i];
++
++			if (o.kind != K_POINT || !o.pathable)
++				continue;
++
++			const float q = o.progress * (side == 1 ? 1.0f : -1.0f);
++			const int mineIn = botsInside(o, bots, nBots, side);
++			const int others = std::max(0, o.nIn[side] - mineIn);
++			const bool enemyIn = o.nIn[other] > 0;
++
++			if (o.owner != side)
++			{
++				if (o.owner == 0 && o.defenders > 0)
++				{
++					if (nDefended < 64)
++						defended[nDefended++] = &o;
++
++					continue;
++				}
++
++				// no link to it, or a base zone with its side's buildings still in it
++				if ((o.mayTake & side) == 0)
++					continue;
++
++				int base = (o.owner == other) ? 3 : 2;
++
++				if (enemyIn)
++					base++;
++
++				float prio = 1.0f;
++
++				if (o.owner == other)
++					prio += 0.3f;
++				if (o.state == ST_CONTESTED)
++					prio += 0.5f;
++				if (q > 0.3f)
++					prio += 0.4f;
++
++				int want = std::max(1, base * sc - others);
++
++				if (o.state == ST_TAKEN && o.taker == side && !enemyIn && (1.0f - q) <= OBJ_FINISHING_LEFT)
++					want = std::max(1, mineIn);
++
++				addDemand(d, n, o, R_TAKE, want, prio);
++			}
++			else if (underAttack(o, side))
++			{
++				const float wear = std::max(0.0f, std::min(1.0f, 1.0f - q));
++				const int base = o.nIn[other] >= 3 ? 3 : 2;
++
++				addDemand(d, n, o, R_RETAKE, std::max(1, base * sc - others), 2.0f + wear);
++			}
++			else if (nQuiet < 64)
++			{
++				quiet[nQuiet++] = &o;
++			}
++		}
++
++		// a quiet zone of the side's is held only at the front, as in Assault
++		if (nQuiet > 0 && nOpen > 0)
++		{
++			float nearest[64];
++			int order[64];
++
++			for (int k = 0; k < nQuiet; k++)
++			{
++				nearest[k] = 1e18f;
++				order[k] = k;
++
++				for (int i = 0; i < nObjs; i++)
++				{
++					const Obj& o = objs[i];
++
++					if (o.kind == K_POINT && o.pathable && o.owner != side)
++						nearest[k] = std::min(nearest[k], flatDist(o.x, o.y, quiet[k]->x, quiet[k]->y));
++				}
++			}
++
++			std::sort(order, order + nQuiet, [&](const int a, const int b)
++				{
++					if (nearest[a] != nearest[b])
++						return nearest[a] < nearest[b];
++
++					return quiet[a]->id < quiet[b]->id;
++				});
++
++			const int guards = std::max(1, nHeld / 2);
++
++			for (int k = 0; k < nQuiet && k < guards; k++)
++				addDemand(d, n, *quiet[order[k]], R_HOLD, sc, 0.3f);
++		}
++
++		// the defended zones nearest the side's own are cleared first, by a group or not at all
++		if (nDefended > 0)
++		{
++			float nearest[64];
++			int order[64];
++
++			for (int k = 0; k < nDefended; k++)
++			{
++				nearest[k] = nearestHeld(objs, nObjs, side, defended[k]->x, defended[k]->y);
++				order[k] = k;
++			}
++
++			std::sort(order, order + nDefended, [&](const int a, const int b)
++				{
++					if (nearest[a] != nearest[b])
++						return nearest[a] < nearest[b];
++
++					return defended[a]->id < defended[b]->id;
++				});
++
++			int left = nAvail;
++
++			for (int k = 0; k < nDefended && k < sc; k++)
++			{
++				const Obj& o = *defended[order[k]];
++				const int want = std::max(ST_CLEAR_LEAST, std::min(perObj, o.defenders + 1));
++
++				if (left < want)
++					break;
++
++				left -= want;
++				addDemand(d, n, o, R_CLEAR, want, 0.9f);
++			}
++		}
++
++		// the buildings
++		const Obj* barracks[64];
++		const Obj* hurt[64];
++		const Obj* frames[64];
++		int nBarracks = 0;
++		int nHurt = 0;
++		int nFrames = 0;
++
++		for (int i = 0; i < nObjs; i++)
++		{
++			const Obj& o = objs[i];
++
++			if (o.kind != K_BUILDING || !o.pathable || o.bstate == BS_WRECK)
++				continue;
++
++			if (o.owner == other)
++			{
++				if (o.bkind == BK_TRUCK)
++					addDemand(d, n, o, R_ATTACK, 3 * sc, 0.6f);
++				else if (o.bkind == BK_BARRACKS && nBarracks < 64)
++					barracks[nBarracks++] = &o;
++			}
++			else if (o.owner == side)
++			{
++				if (o.bstate == BS_DONE && o.hurt && !isBarricade(o.bkind) && nHurt < 64)
++					hurt[nHurt++] = &o;
++				else if (o.bstate == BS_FRAME && nFrames < 64)
++					frames[nFrames++] = &o;
++			}
++		}
++
++		if (nBarracks > 0)
++		{
++			float nearest[64];
++			int order[64];
++
++			for (int k = 0; k < nBarracks; k++)
++			{
++				nearest[k] = nearestHeld(objs, nObjs, side, barracks[k]->x, barracks[k]->y);
++				order[k] = k;
++			}
++
++			std::sort(order, order + nBarracks, [&](const int a, const int b)
++				{
++					if (nearest[a] != nearest[b])
++						return nearest[a] < nearest[b];
++
++					return barracks[a]->id < barracks[b]->id;
++				});
++
++			for (int k = 0; k < nBarracks && k < ST_BARRACKS_ATTACKED; k++)
++			{
++				const Obj& o = *barracks[order[k]];
++
++				// a frame takes half again of every hit: the cheaper kill
++				addDemand(d, n, o, R_ATTACK, 2 * sc, o.bstate == BS_FRAME ? 1.0f : 0.8f);
++			}
++		}
++
++		// the truck first, then the lower id
++		std::sort(hurt, hurt + nHurt, [](const Obj* a, const Obj* b)
++			{
++				if ((a->bkind == BK_TRUCK) != (b->bkind == BK_TRUCK))
++					return a->bkind == BK_TRUCK;
++
++				return a->id < b->id;
++			});
++
++		for (int k = 0; k < nHurt && k < ST_DEFENDED_AT_ONCE; k++)
++			addDemand(d, n, *hurt[k], R_DEFEND, (hurt[k]->bkind == BK_TRUCK ? 3 : 2) * sc, 2.2f);
++
++		// the frames that matter most first: a barracks is the side's spawn, a refinery its pay
++		const auto framePrio = [](const Obj* o) -> float
++		{
++			switch (o->bkind)
++			{
++			case BK_BARRACKS:
++				return 1.6f;
++			case BK_REFINERY:
++				return 1.4f;
++			case BK_TOWER:
++				return 1.2f;
++			default:
++				return isBarricade(o->bkind) ? 0.7f : 1.1f;
++			}
++		};
++
++		std::sort(frames, frames + nFrames, [&](const Obj* a, const Obj* b)
++			{
++				const float pa = framePrio(a);
++				const float pb = framePrio(b);
++
++				if (pa != pb)
++					return pa > pb;
++
++				return a->id < b->id;
++			});
++
++		for (int k = 0; k < nFrames && k < ST_FRAMES_LEAST + sc - 1; k++)
++			addDemand(d, n, *frames[k], R_BUILD, ST_BUILDERS, framePrio(frames[k]));
++
++		return n;
++	}
++
+ 	struct Pair
+ 	{
+ 		float cost;
+@@ -524,6 +849,11 @@ namespace objplan
+ 
+ 			std::sort(mine, mine + nMine, [&](const int a, const int b) { return bots[a].slot < bots[b].slot; });
+ 
++			// Strategy's caps grow with the side (CHANGE 29); every other mode keeps its own
++			const int sc = (mode == MODE_STRATEGY) ? strategyScale(nMine) : 1;
++			const int perObj = p.perObj * sc;
++			const int maxNew = p.maxNew * sc;
++
+ 			auto byId = [&](const int id) -> const Obj*
+ 			{
+ 				if (id == 0)
+@@ -634,6 +964,9 @@ namespace objplan
+ 			case MODE_CTF:
+ 				nDemands = flagDemands(demands, side, objs, nObjs);
+ 				break;
++			case MODE_STRATEGY:
++				nDemands = strategyDemands(demands, side, objs, nObjs, bots, nBots, nCand - freed, sc, perObj);
++				break;
+ 			default:
+ 				break;
+ 			}
+@@ -715,12 +1048,12 @@ namespace objplan
+ 				if (onRole >= dm.want)
+ 					continue;
+ 
+-				if ((dm.role == R_TAKE || dm.role == R_RETAKE || dm.role == R_HOLD || dm.role == R_CLEAR) && onObj >= p.perObj)
++				if ((dm.role == R_TAKE || dm.role == R_RETAKE || dm.role == R_HOLD || dm.role == R_CLEAR) && onObj >= perObj)
+ 					continue;
+ 
+ 				if (!(bots[i].curObj == dm.obj->id && bots[i].curRole == dm.role))
+ 				{
+-					if (changes >= p.maxNew)
++					if (changes >= maxNew)
+ 					{
+ 						deferred[i] = true;
+ 						continue;
+
+# CHANGE 30: Strategy's commanded orders, and the links of a defended zone (rcbot-ts-orders.patch); rcbot_mm.dll MD5 47353d4a554982838f4159a946b66523 (the build of strategy-mode's CHANGE 29, before the merge)
+# The twenty-five patches, built with the toolset v143. rcbot_mm.dll 528384 bytes, SHA256 62BEA191FF0044AF217C0468933EDF382DA7C242C88A1389C599D7DB588B850C -- without weaponpick; the patch below is rebased onto it
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 7c8239b..0e4c868 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -679,10 +679,150 @@ namespace
+ 		int iNextBlock = 0;
+ 		int iBlockedObj[OBJ_MAX_BLOCKED] = { 0, 0, 0, 0 };
+ 		float fBlockedUntil[OBJ_MAX_BLOCKED] = { 0.0f, 0.0f, 0.0f, 0.0f };
++		bool bCmd = false;                 // the post is the commander's order (CHANGE 30), not the plan's
++		int iCmdSerial = 0;                // and that order's serial
+ 	};
+ 
+ 	ObjBot g_ObjBot[MAX_PLAYERS + 1];
+ 
++	// COMMANDED ORDERS (CHANGE 30). st_units.amxx publishes the order of each bot that Strategy's commander has given one on an entity
++	// of its own, classname st_order (objplan::Order says its fields; docs\BOT_OBJECTIVES.txt 2.7). Read once a second, only while the
++	// map is played as Strategy (StratOn). A bot with an order plays it ahead of the plan (CBot::ObjRunTask), whatever
++	// tsm_bot_objectives says, and the plan leaves it out; with none it plays the objectives as before. The plugin ends an order
++	// (done, released, lapsed, the bot dead) by taking its entity away. Every other mode sees none of it.
++	constexpr int CMD_MAX = 128;                      // orders read at once: one a bot
++	constexpr float CMD_HURT_GRACE = 1.5f;            // a bot on a move order that was hurt this lately fights back
++
++	struct CmdWorld
++	{
++		float fNextRead = 0.0f;
++		int n = 0;
++		objplan::Order order[CMD_MAX];
++		int iLogged = 0;
++		int iLastSerial[MAX_PLAYERS + 1] = {};       // by edict index: the serial last written to the log
++	};
++
++	CmdWorld g_Cmd;
++
++	// The st_order entities, read again.
++	void CmdRefresh()
++	{
++		g_Cmd.n = 0;
++
++		if (!StratOn())
++			return;
++
++		edict_t* pEnt = nullptr;
++
++		while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_order")) != nullptr && g_Cmd.n < CMD_MAX)
++		{
++			const entvars_t& v = pEnt->v;
++
++			if (v.iuser1 < 1 || v.iuser1 > gpGlobals->maxClients || v.iuser1 > MAX_PLAYERS || !objplan::orderPlayable(v.iuser2))
++				continue;
++
++			objplan::Order& o = g_Cmd.order[g_Cmd.n++];
++
++			o = objplan::Order();
++			o.slot = v.iuser1;
++			o.kind = v.iuser2;
++			o.target = v.iuser3;
++			o.serial = v.iuser4;
++			o.side = v.team;
++			o.x = v.origin.x;
++			o.y = v.origin.y;
++			o.z = v.origin.z;
++			o.radius = std::max(0.0f, v.fuser1);
++			o.leash = std::max(0.0f, v.fuser2);
++
++			// the first orders of a map, for the log
++			if (g_Cmd.iLogged < 60 && g_Cmd.iLastSerial[o.slot] != o.serial)
++			{
++				g_Cmd.iLogged++;
++				g_Cmd.iLastSerial[o.slot] = o.serial;
++				UTIL_LogPrintf("[RCBOT CMD] bot %d (side %d) takes order %d (serial %d) at %.0f %.0f %.0f\n", o.slot, o.side, o.kind,
++					o.serial, o.x, o.y, o.z);
++			}
++		}
++	}
++
++	// The order a bot plays now, by its edict index: one for it and its side (pev->team); nullptr for none. The clock starts again at
++	// each map, so a read due far ahead of it is due now.
++	const objplan::Order* CmdOf(const int iIndex)
++	{
++		if (iIndex < 1 || iIndex > MAX_PLAYERS || iIndex > gpGlobals->maxClients)
++			return nullptr;
++
++		if (g_Cmd.fNextRead <= gpGlobals->time || g_Cmd.fNextRead > gpGlobals->time + 2.0f)
++		{
++			g_Cmd.fNextRead = gpGlobals->time + 1.0f;
++			CmdRefresh();
++		}
++
++		if (g_Cmd.n == 0)
++			return nullptr;
++
++		const edict_t* pBot = INDEXENT(iIndex);
++
++		if (pBot == nullptr || pBot->free)
++			return nullptr;
++
++		return objplan::orderFor(g_Cmd.order, g_Cmd.n, iIndex, pBot->v.team);
++	}
++
++	// The building an attack order goes for, while it is one the bot's side may shoot: an st_building or an MG Tower's turret of the
++	// other side, not a wreck (a barricade too: the commander chose it); nullptr else.
++	edict_t* CmdBuilding(const objplan::Order& o)
++	{
++		if (o.kind != objplan::O_ATTACK || o.target <= gpGlobals->maxClients)
++			return nullptr;
++
++		edict_t* pEnt = INDEXENT(o.target);
++
++		if (pEnt == nullptr || pEnt->free)
++			return nullptr;
++
++		const char* szClassname = STRING(pEnt->v.classname);
++
++		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
++			return nullptr;
++
++		return StratBuildingIsEnemy(pEnt, o.side, true) ? pEnt : nullptr;
++	}
++
++	// Whether a bot on its way under a move order looks for no fight: until it is there, or hurt lately
++	bool CmdQuiet(const edict_t* pBot)
++	{
++		if (pBot == nullptr)
++			return false;
++
++		const int iIndex = ENTINDEX(const_cast<edict_t*>(pBot));
++		const objplan::Order* pCmd = CmdOf(iIndex);
++
++		if (pCmd == nullptr)
++			return false;
++
++		const ObjBot& st = g_ObjBot[iIndex];
++
++		return !objplan::orderSeeksFight(objplan::orderShape(*pCmd), st.bHere, gpGlobals->time - st.fHurtTime <= CMD_HURT_GRACE);
++	}
++
++	// Whether a bot under an order goes after an enemy it lost sight of: a holder never, a defender within its leash of its point
++	bool CmdMayChase(const edict_t* pBot, const edict_t* pEnemy)
++	{
++		if (pBot == nullptr || pEnemy == nullptr)
++			return true;
++
++		const objplan::Order* pCmd = CmdOf(ENTINDEX(const_cast<edict_t*>(pBot)));
++
++		if (pCmd == nullptr)
++			return true;
++
++		const Vector vEnemy = EntityOrigin(const_cast<edict_t*>(pEnemy));
++
++		return objplan::orderMayChase(objplan::orderShape(*pCmd), objplan::flatDist(vEnemy.x, vEnemy.y, pCmd->x, pCmd->y));
++	}
++
+ 	// A bot starts again: nothing of the post it had, or the posts it gave up, carries over.
+ 	void ObjForgetBot(const int iIndex)
+ 	{
+@@ -825,6 +965,7 @@ namespace
+ 		{
+ 			o.mayTake = v.iuser4 & 3;
+ 			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
++			o.links = static_cast<int>(v.vuser2.x + 0.5f) & 3;   // CHANGE 30
+ 		}
+ 
+ 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
+@@ -1167,6 +1308,7 @@ namespace
+ 			b.planOk = !bot.IsRoamer() && bot.getSquad() == nullptr && !(bot.pev->flags & FL_FROZEN);
+ 			b.busy = bot.m_pEnemy != nullptr || bot.m_Tasks.HasTask(BOT_TASK_NORMAL_ATTACK);
+ 			b.canTake = !g_Obj.bStock || brief::canTakeFlag(bot.pev->maxspeed);
++			b.commanded = CmdOf(iSlot) != nullptr;   // CHANGE 30
+ 
+ 			if (st.bRunning)
+ 			{
+@@ -6688,6 +6830,10 @@ edict_t* StratAttackTarget(const int iIndex)
+ 	if (iIndex < 1 || iIndex > MAX_PLAYERS)
+ 		return nullptr;
+ 
++	// the building the commander sent it for (CHANGE 30)
++	if (const objplan::Order* pCmd = CmdOf(iIndex))
++		return CmdBuilding(*pCmd);
++
+ 	const ObjBot& st = g_ObjBot[iIndex];
+ 
+ 	if (!st.bRunning || st.iRole != objplan::R_ATTACK)
+@@ -6706,8 +6852,14 @@ int CBot::ObjSide() const
+ 
+ bool CBot::ObjPlay() const
+ {
+-	return gBotGlobals.IsMod(MOD_TS) && m_pEdict != nullptr && pev != nullptr && !IsRoamer() && m_stSquad == nullptr &&
+-		!(pev->flags & FL_FROZEN) && ObjNow().bOn;
++	if (!gBotGlobals.IsMod(MOD_TS) || m_pEdict == nullptr || pev == nullptr || IsRoamer() || (pev->flags & FL_FROZEN))
++		return false;
++
++	// a bot under the commander's order plays it, whatever the objectives' switch says (CHANGE 30)
++	if (CmdOf(ENTINDEX(m_pEdict)) != nullptr)
++		return true;
++
++	return m_stSquad == nullptr && ObjNow().bOn;
+ }
+ 
+ // A bot with nothing to do asks for a post. True when it has been given a task for one, or told to wait a moment for one.
+@@ -6724,13 +6876,46 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
+ 	ObjBot& st = g_ObjBot[iIndex];
+ 	const float fNow = gpGlobals->time;
+ 
+-	// a post that was queued and is gone without finishing: its path failed, or something flushed it
++	// a post that was queued and is gone without finishing: its path failed, or something flushed it (an order is never given up:
++	// it ends when the plugin ends it)
+ 	if (st.bRunning)
+ 	{
+ 		st.bRunning = false;
+-		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
++
++		if (!st.bCmd)
++			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+ 	}
+ 
++	// the commander's order, ahead of the plan (CHANGE 30)
++	if (const objplan::Order* pCmd = CmdOf(iIndex))
++	{
++		// a wave of orders asks for its paths over a few seconds, as a wave of posts does (ObjNow starts the count again each second)
++		if (ObjNow().iStarts >= OBJ_STARTS_PER_READ)
++		{
++			AddTask(CBotTask(BOT_TASK_WAIT, iSchedule, nullptr, 0, 0.4f));
++			return true;
++		}
++
++		g_Obj.iStarts++;
++
++		st.bRunning = true;
++		st.bCmd = true;
++		st.iCmdSerial = pCmd->serial;
++		st.iObj = 0;
++		st.iRole = 0;
++		st.iTarget = 0;
++		st.iGoalWpt = -1;
++		st.nAsks = 0;
++		st.fNextAsk = 0.0f;
++		st.bHere = false;
++		st.bWalking = false;
++
++		AddTask(CBotTask(BOT_TASK_TS_OBJECTIVE, iSchedule));
++		return true;
++	}
++
++	st.bCmd = false;
++
+ 	const objplan::Assign& a = ObjNow().assign[iIndex];
+ 
+ 	if (a.role == objplan::R_NONE)
+@@ -6816,7 +7001,9 @@ void CBot::ObjUpkeep()
+ 	if (st.bRunning && !bHasTask)
+ 	{
+ 		st.bRunning = false;
+-		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
++
++		if (!st.bCmd)
++			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+ 	}
+ 
+ 	if (bHasTask)
+@@ -6843,17 +7030,23 @@ void CBot::ObjUpkeep()
+ 
+ 	st.fNextAdopt = fNow + 1.0f;
+ 
+-	// a post in the plan, and the bot out on a stock walk: nothing else queued that matters
++	// a post in the plan, or the commander's order (CHANGE 30), and the bot out on a stock walk: nothing else queued that matters
+ 	const objplan::Assign& a = ObjNow().assign[iIndex];
++	const bool bCmd = CmdOf(iIndex) != nullptr;
++
++	// an order takes a bot out of a squad it follows (STRATEGY.txt 14.1)
++	if (bCmd && m_stSquad != nullptr)
++		SetFollowTarget(nullptr);
++
+ 	const CBotTask* pFront = m_Tasks.CurrentTask();
+ 
+-	if (a.role == objplan::R_NONE || m_pEnemy != nullptr || pFront == nullptr || pFront->Task() != BOT_TASK_FIND_PATH ||
+-		ObjIsBlocked(st, a.obj, fNow))
++	if ((!bCmd && a.role == objplan::R_NONE) || m_pEnemy != nullptr || pFront == nullptr || pFront->Task() != BOT_TASK_FIND_PATH ||
++		(!bCmd && ObjIsBlocked(st, a.obj, fNow)))
+ 		return;
+ 
+-	const int iRow = ObjRowOf(a.obj);
++	const int iRow = bCmd ? -1 : ObjRowOf(a.obj);
+ 
+-	if (iRow < 0 || !objplan::roleValid(&g_Obj.row[iRow], a.role, ObjSide(), iIndex))
++	if (!bCmd && (iRow < 0 || !objplan::roleValid(&g_Obj.row[iRow], a.role, ObjSide(), iIndex)))
+ 		return;
+ 
+ 	static const eBotTask s_Keep[] = { BOT_TASK_NORMAL_ATTACK, BOT_TASK_PICKUP_ITEM, BOT_TASK_USE, BOT_TASK_WAIT_FOR_LIFT,
+@@ -6894,13 +7087,24 @@ void CBot::ObjRunTask(bool& bDone)
+ 		return;
+ 	}
+ 
++	// the commander's order (CHANGE 30): one that ended, a new one, or one that comes over a post of the plan ends the task, and the
++	// next think starts what is due
++	const objplan::Order* pCmd = CmdOf(iIndex);
++
++	if (st.bCmd ? (pCmd == nullptr || pCmd->serial != st.iCmdSerial) : pCmd != nullptr)
++	{
++		st.bRunning = false;
++		bDone = true;
++		return;
++	}
++
+ 	const ObjWorld& world = ObjNow();
+ 	const objplan::Assign& a = world.assign[iIndex];
+-	const int iRow = ObjRowOf(a.obj);
++	const int iRow = st.bCmd ? -1 : ObjRowOf(a.obj);
+ 
+ 	// the plan has no post for it now, or the post makes no sense any more: the task is done, and the next think asks again
+-	if (a.role == objplan::R_NONE || iRow < 0 || ObjIsBlocked(st, a.obj, fNow) ||
+-		!objplan::roleValid(&world.row[iRow], a.role, ObjSide(), iIndex))
++	if (!st.bCmd && (a.role == objplan::R_NONE || iRow < 0 || ObjIsBlocked(st, a.obj, fNow) ||
++		!objplan::roleValid(&world.row[iRow], a.role, ObjSide(), iIndex)))
+ 	{
+ 		st.bRunning = false;
+ 		bDone = true;
+@@ -6910,7 +7114,7 @@ void CBot::ObjRunTask(bool& bDone)
+ 	// the plan's word is the bot's: a new post, or a carrier's new zone, starts the walk again
+ 	const int iRole = static_cast<int>(a.role);
+ 
+-	if (a.obj != st.iObj || iRole != st.iRole || a.target != st.iTarget)
++	if (!st.bCmd && (a.obj != st.iObj || iRole != st.iRole || a.target != st.iTarget))
+ 	{
+ 		st.iObj = a.obj;
+ 		st.iRole = iRole;
+@@ -6922,10 +7126,9 @@ void CBot::ObjRunTask(bool& bDone)
+ 		st.bWalking = false;
+ 	}
+ 
+-	const objplan::Obj& o = world.row[iRow];
+ 	const Vector vOrigin = pev->origin;
+ 
+-	Vector vMark(o.x, o.y, o.z + OBJ_WPT_HEIGHT);    // where it wants to be
++	Vector vMark(0, 0, 0);                           // where it wants to be
+ 	float fHere = 0.0f;                              // how near across the floor is there
+ 	bool bHold = false;                              // it stands there, in a ring, and walks about it now and then
+ 	bool bTrack = false;                             // the mark is a player, who moves
+@@ -6935,6 +7138,74 @@ void CBot::ObjRunTask(bool& bDone)
+ 	bool bFace = false;                              // at its mark it looks at vFace (CHANGE 29)
+ 	Vector vFace(0, 0, 0);
+ 	bool bUse = false;                               // at its mark it holds the use key (CHANGE 29)
++	int iNearWpt = -1;                               // the waypoint nearest the mark, for a mark with no ring
++	bool bNearestNow = false;                        // that waypoint is worked out from where the mark is now (a carrier, an order)
++	bool bBuildGoals = false;                        // a builder: it walks to one of the few waypoints nearest its frame
++	float fStayNear = OBJ_ESCORT_STAY;               // an escort or a follower stands this near its player
++	float fStayFar = OBJ_ESCORT_FOLLOW;              // and walks after him when he is farther
++
++	if (st.bCmd)
++	{
++		// the commander's order (CHANGE 30): a point, a zone, a building or a player of the side; objplan::orderShape says how
++		const objplan::Order& c = *pCmd;
++		const objplan::OrderShape s = objplan::orderShape(c);
++
++		vMark = Vector(c.x, c.y, c.z + OBJ_WPT_HEIGHT);   // the plugin gives a floor point
++		fHere = s.here;
++		bHold = s.hold;
++		bShuffle = false;
++		bNearestNow = true;
++
++		if (c.kind == objplan::O_ATTACK)
++		{
++			// near its building, outside it by the standoff, facing it; fallen, it stands where it is until the plugin ends the order
++			const edict_t* pBld = CmdBuilding(c);
++
++			if (pBld == nullptr)
++			{
++				vMark = vOrigin;
++				fHere = ST_ATTACK_STANDOFF;
++			}
++			else
++			{
++				const Vector vMid = (pBld->v.absmin + pBld->v.absmax) * 0.5f;
++				const Vector vHalf = (pBld->v.absmax - pBld->v.absmin) * 0.5f;
++
++				vMark = Vector(vMid.x, vMid.y, pBld->v.absmin.z + OBJ_WPT_HEIGHT);
++				fHere = std::sqrt(vHalf.x * vHalf.x + vHalf.y * vHalf.y) + ST_ATTACK_STANDOFF;
++				bFace = true;
++				vFace = vMid;
++			}
++		}
++		else if (c.kind == objplan::O_FOLLOW)
++		{
++			// his player, while he lives and is of the side; else it stays where it is until the plugin ends the order
++			const edict_t* pLeader = ObjPlayerEdict(c.target);
++
++			if (pLeader == nullptr || pLeader->v.team != c.side || pLeader == m_pEdict)
++			{
++				vMark = vOrigin;
++				fHere = objplan::ORDER_REACH;
++				bHold = true;
++			}
++			else
++			{
++				vMark = pLeader->v.origin;
++				bTrack = true;
++				bStay = true;
++				fStayNear = objplan::ORDER_FOLLOW_NEAR;
++				fStayFar = objplan::ORDER_FOLLOW_FAR;
++			}
++		}
++	}
++	else
++	{
++	const objplan::Obj& o = world.row[iRow];
++
++	vMark = Vector(o.x, o.y, o.z + OBJ_WPT_HEIGHT);
++	iNearWpt = world.iNearWpt[iRow];
++	bNearestNow = a.role == objplan::R_CARRY;
++	bBuildGoals = a.role == objplan::R_BUILD;
+ 
+ 	switch (a.role)
+ 	{
+@@ -7090,6 +7361,7 @@ void CBot::ObjRunTask(bool& bDone)
+ 		bDone = true;
+ 		return;
+ 	}
++	}
+ 
+ 	const float fFlat = Vector(vMark.x - vOrigin.x, vMark.y - vOrigin.y, 0.0f).Length();
+ 	const float fDz = vMark.z - vOrigin.z;
+@@ -7099,7 +7371,7 @@ void CBot::ObjRunTask(bool& bDone)
+ 	if (bHold)
+ 		bHere = fFlat <= fHere && std::fabs(fDz) <= OBJ_WPT_Z_RANGE;
+ 	else if (bStay)
+-		bHere = fFlat <= (st.bHere ? OBJ_ESCORT_FOLLOW : OBJ_ESCORT_STAY) && std::fabs(fDz) <= OBJ_WPT_Z_RANGE * 2.0f;
++		bHere = fFlat <= (st.bHere ? fStayFar : fStayNear) && std::fabs(fDz) <= OBJ_WPT_Z_RANGE * 2.0f;
+ 	else if (bTrack)
+ 		bHere = fFlat <= OBJ_HUNT_CLOSE && std::fabs(fDz) <= OBJ_WPT_Z_RANGE;
+ 
+@@ -7152,14 +7424,14 @@ void CBot::ObjRunTask(bool& bDone)
+ 		if (iRing >= 0 && world.nWpt[iRing] > 0)
+ 		{
+ 			// a builder walks to one of the waypoints nearest its frame (CHANGE 29), the others spread over the ring
+-			const int nGoals = a.role == objplan::R_BUILD ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
++			const int nGoals = bBuildGoals ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
+ 
+ 			iGoal = world.iWpt[iRing][iIndex % nGoals];
+ 		}
+-		else if (a.role == objplan::R_CARRY)
++		else if (bNearestNow)
+ 			iGoal = ObjNearestWaypoint(vMark);
+ 		else
+-			iGoal = world.iNearWpt[iRow];
++			iGoal = iNearWpt;
+ 
+ 		st.iGoalWpt = iGoal;
+ 	}
+@@ -7213,6 +7485,16 @@ void CBot::ObjRunTask(bool& bDone)
+ 	}
+ 	else if (fNow - st.fProgressTime > OBJ_PROGRESS_TIME)
+ 	{
++		// an order is never given up (the plugin lets it lapse): a new path is asked for (CHANGE 30)
++		if (st.bCmd)
++		{
++			st.iGoalWpt = -1;
++			st.nAsks = 0;
++			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
++			st.bWalking = false;
++			return;
++		}
++
+ 		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+ 		st.bRunning = false;
+ 		bDone = true;
+@@ -7239,8 +7521,9 @@ bool CBot::ObjCarrierRuns() const
+ bool CBot::WantToFindEnemy() const
+ {
+ 	if (gBotGlobals.IsMod(MOD_TS)) {
+-		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11)
+-		if (ObjCarrierRuns())
++		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11), nor one on its way under a
++		// move order (CHANGE 30)
++		if (ObjCarrierRuns() || CmdQuiet(m_pEdict))
+ 			return false;
+ 
+ 		// a roaming citizen looks for a fight only when it has one: its attacker, or the players it
+@@ -14314,8 +14597,9 @@ bool CBot::WantToFollowEnemy(const edict_t* pEnemy) const
+ // return true if bot wants to follow an enemy once out of sight
+ // might want to add a few more things to it though
+ {
+-	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11)
+-	if (ObjCarrierRuns())
++	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11); one under the commander's order not past its
++	// leash, and a holder none (CHANGE 30)
++	if (ObjCarrierRuns() || !CmdMayChase(m_pEdict, pEnemy))
+ 		return false;
+ 
+ 	std::vector<ga_value> weights;
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index 0ecc97f..a47a516 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -99,6 +99,9 @@ namespace objplan
+ 		// (BK_*), its state (BS_*), and whether its health fell lately (it is being hurt)
+ 		int mayTake = 3;
+ 		int defenders = 0;
++		// Strategy (CHANGE 30): the sides the map's links join to a zone (st_zones' vuser2 x: bit 1 side 1, bit 2 side 2), whether
++		// or not defenders live in it; 3 in every other mode. A defended zone is cleared by a side it is linked to
++		int links = 3;
+ 		int bkind = 0;
+ 		int bstate = 0;
+ 		bool hurt = false;
+@@ -116,6 +119,8 @@ namespace objplan
+ 		Role curRole = R_NONE;
+ 		int curTarget = 0;
+ 		int carryingObj = 0;      // id of the uplink or flag it carries, else 0
++		bool commanded = false;   // Strategy's commander has given it an order (CHANGE 30): it is no bot of the plan, and counts
++		                          // in a ring as a player does
+ 	};
+ 
+ 	struct Blocked { int slot; int obj; };   // a bot that gave an objective up: not sent there again for a while
+@@ -277,7 +282,7 @@ namespace objplan
+ 
+ 		for (int i = 0; i < nBots; i++)
+ 		{
+-			if (bots[i].side != side)
++			if (bots[i].side != side || bots[i].commanded)
+ 				continue;
+ 
+ 			if (flatDist(bots[i].x, bots[i].y, o.x, o.y) > o.radius)
+@@ -662,19 +667,32 @@ namespace objplan
+ 				addDemand(d, n, *quiet[order[k]], R_HOLD, sc, 0.3f);
+ 		}
+ 
+-		// the defended zones nearest the side's own are cleared first, by a group or not at all
++		// the defended zones the map's links join to the side (CHANGE 30, st_zones' vuser2) are cleared first, the nearest the side's
++		// own first, by a group or not at all; one no link joins to the side is not cleared: taking it would not be allowed after.
++		// Where no zone publishes its links (every one 0: an st_zones before them) the nearest are cleared, as CHANGE 29 did
+ 		if (nDefended > 0)
+ 		{
++			bool linksKnown = false;
++
++			for (int i = 0; i < nObjs; i++)
++			{
++				if (objs[i].kind == K_POINT && objs[i].links != 0)
++					linksKnown = true;
++			}
++
+ 			float nearest[64];
+ 			int order[64];
++			int nLinked = 0;
+ 
+ 			for (int k = 0; k < nDefended; k++)
+ 			{
+ 				nearest[k] = nearestHeld(objs, nObjs, side, defended[k]->x, defended[k]->y);
+-				order[k] = k;
++
++				if (!linksKnown || (defended[k]->links & side) != 0)
++					order[nLinked++] = k;
+ 			}
+ 
+-			std::sort(order, order + nDefended, [&](const int a, const int b)
++			std::sort(order, order + nLinked, [&](const int a, const int b)
+ 				{
+ 					if (nearest[a] != nearest[b])
+ 						return nearest[a] < nearest[b];
+@@ -684,7 +702,7 @@ namespace objplan
+ 
+ 			int left = nAvail;
+ 
+-			for (int k = 0; k < nDefended && k < sc; k++)
++			for (int k = 0; k < nLinked && k < sc; k++)
+ 			{
+ 				const Obj& o = *defended[order[k]];
+ 				const int want = std::max(ST_CLEAR_LEAST, std::min(perObj, o.defenders + 1));
+@@ -801,6 +819,127 @@ namespace objplan
+ 		return n;
+ 	}
+ 
++	// COMMANDED ORDERS (CHANGE 30; docs\BOT_OBJECTIVES.txt 2.7, docs\STRATEGY.txt 14). Strategy's commander orders his side's bots
++	// through st_units.amxx, which publishes each commanded bot's order on an entity of its own, classname st_order: iuser1 the
++	// bot's edict index, iuser2 the kind (st_units.inc's ST_ORDER_*, the numbers below), iuser3 the target's edict index (a building
++	// to attack, a player to follow; 0 none), iuser4 the order's serial (a new order, a new number), team the side, origin the point,
++	// fuser1 a zone's radius (0 a point), fuser2 the leash (0 the kind's own). A bot with an order plays it ahead of the plan; the
++	// plugin ends it (done, released, lapsed, the bot dead) by taking the entity away, and the bot goes back to the plan.
++	enum OrderKind : int { O_NONE = 0, O_MOVE = 1, O_ATTACKMOVE = 2, O_ATTACK = 3, O_CAPTURE = 4, O_DEFEND = 5, O_HOLD = 6,
++		O_FOLLOW = 7, O_BOARD = 8, O_UNLOAD = 9, O_BUILD = 10, O_RELEASE = 11 };
++
++	constexpr float ORDER_REACH = 96.0f;        // st_units' ST_ORDER_REACH: within this of its point across the floor it is there
++	constexpr float ORDER_LEASH = 600.0f;       // a defender's leash when the order gives none (st_ai_leash)
++	constexpr float ORDER_ZONE_SHARE = 0.6f;    // in a zone it stands within this share of the radius, as at a ring (OBJ_HERE_SHARE)
++	constexpr float ORDER_FOLLOW_NEAR = 300.0f; // a follower stays within this of its player (STRATEGY.txt 14.3: 150 to 300 behind)
++	constexpr float ORDER_FOLLOW_FAR = 450.0f;  // and walks after him when he is farther
++
++	struct Order
++	{
++		int slot = 0;             // the bot's edict index (iuser1)
++		int kind = O_NONE;        // iuser2
++		int target = 0;           // iuser3: a building (attack), a player (follow); 0 none
++		int serial = 0;           // iuser4
++		int side = 0;             // team
++		float x = 0.0f, y = 0.0f, z = 0.0f;   // origin: the point
++		float radius = 0.0f;      // fuser1: a zone's radius (capture, attack-move to a zone); 0 a point
++		float leash = 0.0f;       // fuser2: how far from the point it chases (defend); 0 the kind's own
++	};
++
++	// Whether a bot plays an order of this kind: board, unload and build wait for Strategy's M3, release is no order.
++	inline bool orderPlayable(const int kind)
++	{
++		return kind >= O_MOVE && kind <= O_FOLLOW;
++	}
++
++	// The order a bot plays of those published: one for its slot and its side, playable, the newest (the highest serial; the lower
++	// index on a tie, the same answer whatever the order of the array). nullptr for none.
++	inline const Order* orderFor(const Order* orders, const int n, const int slot, const int side)
++	{
++		const Order* best = nullptr;
++
++		for (int i = 0; i < n; i++)
++		{
++			const Order& o = orders[i];
++
++			if (o.slot != slot || o.side != side || (side != 1 && side != 2) || !orderPlayable(o.kind))
++				continue;
++
++			if (best == nullptr || o.serial > best->serial)
++				best = &o;
++		}
++
++		return best;
++	}
++
++	// How a bot plays its order.
++	struct OrderShape
++	{
++		float here = ORDER_REACH;     // how near its mark across the floor counts as there
++		bool hold = true;             // it stands at its mark (every kind but follow)
++		bool track = false;           // its mark is a player who moves (follow): it stays near him and walks after him
++		bool face = false;            // at its mark it faces its target (attack: bot.cpp works out the building's own here)
++		bool quiet = false;           // on its way it looks for no fight until it is hurt (move)
++		float leash = 0.0f;           // it follows an enemy at most this far from its point; 0 no limit, -1 it follows none
++	};
++
++	// STRATEGY.txt 14.3: move goes and fights back only when hit; attack-move and capture fight what they meet; attack goes for its
++	// building; defend holds the point and chases no farther than the leash; hold stays and fires at what is in range; follow keeps
++	// near its player. Every one still fights back when it is hit.
++	inline OrderShape orderShape(const Order& o)
++	{
++		OrderShape s;
++		const float here = o.radius > 0.0f ? std::max(ORDER_REACH, o.radius * ORDER_ZONE_SHARE) : ORDER_REACH * 0.75f;
++
++		switch (o.kind)
++		{
++		case O_MOVE:
++			s.here = here;
++			s.quiet = true;
++			s.leash = -1.0f;
++			break;
++		case O_ATTACKMOVE:
++		case O_CAPTURE:
++			s.here = here;
++			break;
++		case O_ATTACK:
++			s.face = true;
++			break;
++		case O_DEFEND:
++			s.here = here;
++			s.leash = o.leash > 0.0f ? o.leash : (o.radius > 0.0f ? std::max(o.radius, ORDER_LEASH) : ORDER_LEASH);
++			break;
++		case O_HOLD:
++			s.here = ORDER_REACH;
++			s.leash = -1.0f;
++			break;
++		case O_FOLLOW:
++			s.hold = false;
++			s.track = true;
++			s.here = ORDER_FOLLOW_NEAR;
++			break;
++		default:
++			break;
++		}
++
++		return s;
++	}
++
++	// Whether a commanded bot goes after an enemy it has lost sight of: an enemy this far from the order's point
++	inline bool orderMayChase(const OrderShape& s, const float enemyFromPoint)
++	{
++		if (s.leash < 0.0f)
++			return false;
++
++		return s.leash == 0.0f || enemyFromPoint <= s.leash;
++	}
++
++	// Whether a commanded bot looks for a fight now: a quiet one (move) only at its mark or when hurt lately
++	inline bool orderSeeksFight(const OrderShape& s, const bool here, const bool hurtLately)
++	{
++		return !s.quiet || here || hurtLately;
++	}
++
+ 	struct Pair
+ 	{
+ 		float cost;
+@@ -838,9 +977,10 @@ namespace objplan
+ 			int mine[MAX_BOTS];
+ 			int nMine = 0;
+ 
++			// a bot under the commander's order (CHANGE 30) plays its order, not the plan: it is given nothing and counts for nothing
+ 			for (int i = 0; i < nBots; i++)
+ 			{
+-				if (bots[i].side == side)
++				if (bots[i].side == side && !bots[i].commanded)
+ 					mine[nMine++] = i;
+ 			}
+ 
+
+# CHANGE 31: Strategy's vehicle seats: a seated bot rides, a gunner fights from its seat; the command truck as a building row, the other side's vehicles as enemies, the factory and the depot in the plan (rcbot-ts-vehicles.patch); rcbot_mm.dll MD5 9f6fd3d665727d2431b0ff97d27814bb (the build of strategy-mode's CHANGE 30, before the merge)
+# The twenty-six patches, built with the toolset v143. rcbot_mm.dll 531456 bytes, SHA256 AAD023390C13DA3917E6D5D39035F79A35FD2165EE94795C89880F603E34D40D -- without weaponpick; the patch below is rebased onto it
+
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index 0e4c868..f3f1f35 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -636,13 +636,51 @@ namespace
+ 		return pRec->fHurtUntil > fNow;
+ 	}
+ 
++	// VEHICLES (CHANGE 31): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
++	bool StratIsVehicle(const edict_t* pEnt)
++	{
++		if (pEnt == nullptr || pEnt->free)
++			return false;
++
++		const char* szClassname = STRING(pEnt->v.classname);
++
++		return std::strncmp(szClassname, "h9_veh_", 7) == 0 && std::strcmp(szClassname, "h9_veh_shell") != 0;
++	}
++
++	// A building's kind and state as st_build publishes them; the command truck from M3 is a vehicle: BK_TRUCK, finished or a wreck.
++	void StratKindState(const edict_t* pEnt, int& iKind, int& iState)
++	{
++		if (StratIsVehicle(pEnt))
++		{
++			iKind = pEnt->v.iuser1 == objplan::VT_TRUCK ? objplan::BK_TRUCK : 0;
++			iState = pEnt->v.iuser3 ? objplan::BS_WRECK : objplan::BS_DONE;
++			return;
++		}
++
++		iKind = pEnt->v.iuser1;
++		iState = pEnt->v.iuser2;
++	}
++
++	// Whether a vehicle of Strategy is an enemy of a side: the other side's, standing (a neutral one is nobody's).
++	bool StratVehicleIsEnemy(const edict_t* pEnt, const int iSide)
++	{
++		const int iOwner = pEnt->v.team;
++
++		if ((iSide != 1 && iSide != 2) || (iOwner != 1 && iOwner != 2) || iOwner == iSide || pEnt->v.iuser3 != 0)
++			return false;
++
++		return pEnt->v.takedamage != DAMAGE_NO;
++	}
++
+ 	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
+ 	// barricade (bullets do a tenth to it) only when it stands in the bot's way, and then nobody's as well.
+ 	bool StratBuildingIsEnemy(const edict_t* pEnt, const int iSide, const bool bInTheWay)
+ 	{
+ 		const int iOwner = pEnt->v.team;
+-		const int iKind = pEnt->v.iuser1;
+-		const int iState = pEnt->v.iuser2;
++		int iKind = 0;
++		int iState = 0;
++
++		StratKindState(pEnt, iKind, iState);
+ 
+ 		if (iSide != 1 && iSide != 2)
+ 			return false;
+@@ -784,6 +822,9 @@ namespace
+ 
+ 		const char* szClassname = STRING(pEnt->v.classname);
+ 
++		if (StratIsVehicle(pEnt))
++			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 31)
++
+ 		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
+ 			return nullptr;
+ 
+@@ -1130,8 +1171,10 @@ namespace
+ 	{
+ 		const entvars_t& v = pEnt->v;
+ 		const int iSide = v.team;
+-		const int iKind = v.iuser1;
+-		const int iState = v.iuser2;
++		int iKind = 0;
++		int iState = 0;
++
++		StratKindState(pEnt, iKind, iState);
+ 
+ 		if ((iSide != 1 && iSide != 2) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
+ 			iState >= objplan::BS_WRECK || v.takedamage == DAMAGE_NO || pEnt->free || objplan::isBarricade(iKind) != bBarricades)
+@@ -1193,12 +1236,14 @@ namespace
+ 			return nullptr;
+ 
+ 		const char* szClassname = STRING(pEnt->v.classname);
++		const objplan::Obj& o = world.row[iRow];
++
++		if (StratIsVehicle(pEnt))
++			return pEnt->v.team == o.owner && o.bkind == objplan::BK_TRUCK && pEnt->v.iuser1 == objplan::VT_TRUCK ? pEnt : nullptr;
+ 
+ 		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
+ 			return nullptr;
+ 
+-		const objplan::Obj& o = world.row[iRow];
+-
+ 		return pEnt->v.team == o.owner && pEnt->v.iuser1 == o.bkind ? pEnt : nullptr;
+ 	}
+ 
+@@ -1667,6 +1712,12 @@ namespace
+ 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
+ 				ObjAddBuilding(pEnt, fNow, false);
+ 
++			// the command truck from M3: reTS's h9_veh_truck (CHANGE 31)
++			pEnt = nullptr;
++
++			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "h9_veh_truck")) != nullptr)
++				ObjAddBuilding(pEnt, fNow, false);
++
+ 			pEnt = nullptr;
+ 
+ 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "turret")) != nullptr)
+@@ -4464,6 +4515,10 @@ void CBot::Think()
+ 		return;
+ 	}
+ 
++	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
++	if (gBotGlobals.IsMod(MOD_TS) && StratOn() && VehThink())
++		return;
++
+ 	// Haven't added another goal waypoint to our list of failed waypoint goals
+ 	// Clear the list so we have a chance of checking them again to see if we dont
+ 	// fail them next time
+@@ -12571,7 +12626,7 @@ edict_t* CBot::FindEnemy()
+ 		{
+ 			//pEntity = tempStack.ChooseFromStack();
+ 
+-			if (bStrat && pEntity != m_pBlockingDoor && std::strcmp(STRING(pEntity->v.classname), "st_building") == 0)
++			if (bStrat && pEntity != m_pBlockingDoor && (std::strcmp(STRING(pEntity->v.classname), "st_building") == 0 || StratIsVehicle(pEntity)))
+ 			{
+ 				if (IsEnemy(pEntity))
+ 				{
+@@ -12838,6 +12893,183 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
+ //
+ // return true if pEntity is an enemy and can be damaged
+ // return false if not.
++// STRATEGY'S VEHICLE SEATS (CHANGE 31). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
++// not solid and noclip, holds it at its seat and is its owner. Here it rides: no walk, no use key (the vehicle reads that as getting
++// out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
++// (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
++// vehicle is), looks at it and, once it has aimed at it for VEH_SETTLE, holds attack (and the tank gunner attack2 at infantry): the
++// vehicle lays the turret where it looks and fires the seat's guns. A driver's seat is never given to a bot in this pass. The view
++// angles are written to pev->angles too, which RunPlayerMove hands the engine as the view.
++namespace
++{
++	struct VehBot
++	{
++		int iTarget = 0;           // the edict it aims at, 0 none
++		int iTargetKind = 0;
++		float fAimedSince = 0.0f;
++		float fNextLook = 0.0f;
++		float fSeen = 0.0f;        // the clock of the last think, so a new map starts clean
++	};
++
++	VehBot g_VehBot[MAX_PLAYERS + 1];
++
++	// The seat a bot has in its vehicle, from 1: seats 1 to 4 are published (euser1..4), the rest are passengers'.
++	int VehSeatOf(const edict_t* pVeh, const edict_t* pBot)
++	{
++		const edict_t* seats[4] = { pVeh->v.euser1, pVeh->v.euser2, pVeh->v.euser3, pVeh->v.euser4 };
++
++		for (int i = 0; i < 4; i++)
++		{
++			if (seats[i] == pBot)
++				return i + 1;
++		}
++
++		return 5;
++	}
++}
++
++bool CBot::VehThink()
++{
++	edict_t* pVeh = pev->owner;
++
++	if (pVeh == nullptr || !(pev->effects & EF_NODRAW) || !StratIsVehicle(pVeh) || pVeh->v.iuser3 != 0)
++		return false;
++
++	const int iIndex = ENTINDEX(m_pEdict);
++
++	if (iIndex < 1 || iIndex > MAX_PLAYERS)
++		return false;
++
++	VehBot& vb = g_VehBot[iIndex];
++	const float fNow = gpGlobals->time;
++
++	if (vb.fSeen > fNow)
++		vb = VehBot();
++
++	vb.fSeen = fNow;
++
++	// ride: nothing moves it, nothing presses use or jump
++	m_fMoveSpeed = 0.0f;
++	m_fStrafeSpeed = 0.0f;
++	m_fUpSpeed = 0.0f;
++	m_fHoldAttackTime = 0.0f;
++	m_fEndJumpTime = 0.0f;
++	m_fEndDuckTime = 0.0f;
++	pev->button = 0;
++	m_pEnemy = nullptr;
++
++	const int iType = pVeh->v.iuser1;
++	const int iRole = objplan::vehSeatRole(iType, VehSeatOf(pVeh, m_pEdict));
++
++	if (!objplan::vehSeatFires(iRole))
++		return true;
++
++	const Vector vEye = pev->origin + pev->view_ofs;
++	const float fRange = objplan::vehRange(iType, iRole);
++
++	if (vb.fNextLook <= fNow)
++	{
++		vb.fNextLook = fNow + objplan::VEH_TARGET_EVERY;
++
++		edict_t* pBest = nullptr;
++		int iBestKind = 0;
++		float fBestScore = 0.0f;
++		edict_t* pEnt = nullptr;
++
++		while ((pEnt = UTIL_FindEntityInSphere(pEnt, vEye, fRange)) != nullptr)
++		{
++			if (pEnt == m_pEdict || pEnt == pVeh || pEnt->free || pEnt->v.takedamage == DAMAGE_NO)
++				continue;
++
++			int iKind;
++
++			if (StratIsVehicle(pEnt))
++			{
++				if (!StratVehicleIsEnemy(pEnt, pev->team))
++					continue;
++
++				iKind = objplan::VTK_VEHICLE;
++			}
++			else if (std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0)
++			{
++				int iBKind = 0;
++				int iBState = 0;
++
++				StratKindState(pEnt, iBKind, iBState);
++
++				if (objplan::isBarricade(iBKind) || !IsEnemy(pEnt))
++					continue;
++
++				iKind = objplan::VTK_BUILDING;
++			}
++			else if ((pEnt->v.flags & (FL_CLIENT | FL_MONSTER)) != 0)
++			{
++				if ((pEnt->v.effects & EF_NODRAW) || !EntityIsAlive(pEnt) || !IsEnemy(pEnt))
++					continue;
++
++				iKind = objplan::VTK_INFANTRY;
++			}
++			else
++				continue;
++
++			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
++			TraceResult tr;
++
++			UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, ignore_glass, m_pEdict, &tr);
++
++			if (tr.flFraction < 1.0f && tr.pHit != pEnt)
++				continue;
++
++			const float fScore = objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
++
++			if (pBest == nullptr || fScore < fBestScore)
++			{
++				pBest = pEnt;
++				iBestKind = iKind;
++				fBestScore = fScore;
++			}
++		}
++
++		const int iBest = pBest != nullptr ? ENTINDEX(pBest) : 0;
++
++		if (iBest != vb.iTarget)
++		{
++			vb.iTarget = iBest;
++			vb.iTargetKind = iBestKind;
++			vb.fAimedSince = iBest ? fNow : 0.0f;
++		}
++	}
++
++	edict_t* pTarget = vb.iTarget ? INDEXENT(vb.iTarget) : nullptr;
++
++	if (pTarget == nullptr || pTarget->free)
++	{
++		vb.iTarget = 0;
++		vb.fAimedSince = 0.0f;
++		return true;
++	}
++
++	// look at it: the player's view pitch is the other way up from UTIL_VecToAngles'
++	const Vector vAt = (pTarget->v.absmin + pTarget->v.absmax) * 0.5f;
++	Vector vAngles = UTIL_VecToAngles(vAt - vEye);
++
++	UTIL_FixAngles(&vAngles);
++	pev->v_angle = Vector(-vAngles.x, vAngles.y, 0.0f);
++	pev->angles = pev->v_angle;
++	pev->ideal_yaw = vAngles.y;
++	pev->idealpitch = -vAngles.x;
++
++	if (objplan::vehMayFire(fNow, vb.fAimedSince))
++	{
++		pev->button |= IN_ATTACK;
++
++		if (objplan::vehUseSecond(iType, iRole, vb.iTargetKind))
++			pev->button |= IN_ATTACK2;
++	}
++
++	return true;
++}
++
+ bool CBot::IsEnemy(edict_t* pEntity)
+ {
+ 	//	int iUser3 = pEntity->v.iuser3;
+@@ -13048,6 +13280,10 @@ bool CBot::IsEnemy(edict_t* pEntity)
+ 				return StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
+ 					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
+ 
++			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight
++			if (StratIsVehicle(pEntity) && StratOn())
++				return StratVehicleIsEnemy(pEntity, pev->team);
++
+ 			if (std::strcmp(szClassname, "func_breakable") == 0)
+ 			{
+ 				edict_t* pPlayer = nullptr;
+diff --git a/dlls/bot.h b/dlls/bot.h
+index aa8113f..f71ef00 100644
+--- a/dlls/bot.h
++++ b/dlls/bot.h
+@@ -3898,6 +3898,9 @@ public:
+ 	void EnemyDown(edict_t* pEnemy);
+ 	bool IsEnemy(edict_t* pEntity);
+ 
++	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner aims and fires; true while it sits in one
++	bool VehThink();
++
+ 	// FREE LOCAL MEMORY
+ 	// free memory of structures inside the bot
+ 	// do NOT call within bot functions
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index a47a516..9cf55dc 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -29,8 +29,10 @@ namespace objplan
+ 	enum Kind : std::uint8_t { K_NONE = 0, K_POINT, K_ZONE, K_UPLINK, K_FLAG, K_BUILDING };
+ 
+ 	// Strategy's building kinds (st_build's iuser1, include\st_field.inc ST_KIND_*) and states (iuser2, ST_BSTATE_*)
++	// M3 (CHANGE 31): the Vehicle Factory 13 and the Repair Depot 14; the command truck is reTS's h9_veh_truck from then, read as
++	// BK_TRUCK (stratKindState in bot.cpp)
+ 	enum : int { BK_TRUCK = 1, BK_BARRACKS = 2, BK_REFINERY = 3, BK_ARMORY = 4, BK_TOWER = 5, BK_SANDBAGS = 6, BK_SCRAPWALL = 9,
+-		BK_LAB = 10, BK_LAST = 10 };
++		BK_LAB = 10, BK_FACTORY = 13, BK_DEPOT = 14, BK_LAST = 14 };
+ 	enum : int { BS_FRAME = 0, BS_DONE = 1, BS_RAZING = 2, BS_WRECK = 3 };
+ 	constexpr int BUILDING_ID_BASE = 0x10000;       // a building's id: this and its edict index, apart from kind * 256 + number
+ 
+@@ -39,6 +41,72 @@ namespace objplan
+ 		return bkind >= BK_SANDBAGS && bkind <= BK_SCRAPWALL;
+ 	}
+ 
++	// VEHICLE SEATS (CHANGE 31). Strategy's vehicles are reTS entities (h9_veh_tank, h9_veh_apc, h9_veh_truck: iuser1 the type 1, 2, 3;
++	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
++	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
++	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).
++	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3 };
++	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4 };
++	enum : int { VTK_INFANTRY = 0, VTK_VEHICLE = 1, VTK_BUILDING = 2 };   // what a gunner's target is
++
++	constexpr float VEH_TARGET_EVERY = 0.25f;     // a gunner looks for a target this often
++	constexpr float VEH_SETTLE = 0.8f;            // and fires once it has aimed at one this long (the turret follows its view at its rate)
++	constexpr float VEH_MG_RANGE = 3500.0f;       // how far a gunner's MG reaches for a target
++	constexpr float VEH_CANNON_RANGE = 6000.0f;   // and the tank's gun
++
++	inline int vehSeats(const int type)
++	{
++		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : 0));
++	}
++
++	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.
++	inline int vehSeatRole(const int type, const int seat)
++	{
++		if (seat < 1 || seat > vehSeats(type))
++			return SR_NONE;
++		if (seat == 1)
++			return SR_DRIVER;
++		if (seat == 2)
++			return SR_GUNNER;
++		return type == VT_TANK ? SR_GUN : SR_PASSENGER;
++	}
++
++	// Whether a seat fires anything (a gunner, a gun of his own).
++	inline bool vehSeatFires(const int role)
++	{
++		return role == SR_GUNNER || role == SR_GUN;
++	}
++
++	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
++	inline float vehRange(const int type, const int role)
++	{
++		return type == VT_TANK && role == SR_GUNNER ? VEH_CANNON_RANGE : VEH_MG_RANGE;
++	}
++
++	// A target's score, lower first: its distance, shortened for what the seat's gun is for -- the tank's cannon for vehicles and
++	// buildings (bullets do a tenth to them), an MG for infantry.
++	inline float vehTargetScore(const float fDistance, const int targetKind, const int type, const int role)
++	{
++		const bool bCannon = type == VT_TANK && role == SR_GUNNER;
++
++		if (bCannon)
++			return targetKind == VTK_INFANTRY ? fDistance : fDistance * 0.5f;
++
++		return targetKind == VTK_INFANTRY ? fDistance * 0.6f : fDistance;
++	}
++
++	// Whether a gunner fires now: it has aimed at the same target for VEH_SETTLE (the turret turns at its rate after the view).
++	inline bool vehMayFire(const float fNow, const float fAimedSince)
++	{
++		return fAimedSince > 0.0f && fNow - fAimedSince >= VEH_SETTLE;
++	}
++
++	// The coaxial gun (attack2 of the tank's gunner) at infantry as well as the cannon.
++	inline bool vehUseSecond(const int type, const int role, const int targetKind)
++	{
++		return type == VT_TANK && role == SR_GUNNER && targetKind == VTK_INFANTRY;
++	}
++
+ 	// What a bot does at its post.
+ 	//   TAKE    stands in a point or a zone the other side holds or nobody does, until it is its own
+ 	//   RETAKE  stands in a point of its side that the other side is wearing down
+
+# The twenty-seven patches (CHANGES 1 to 31, weaponpick then the three Strategy patches), built with the toolset v143 after the merge of origin/main. rcbot_mm.dll 531456 bytes, SHA256 4EE59EF67BD26DD891DBB9CFA0D6D9926940008800D2C713A54D021EB1077FFC, MD5 411eb06c23a5c45172600f58c8697720
+
+# CHANGE 32: Strategy's AI drivers: a bot at the wheel presses nothing of driving (reTS's pilot drives it, mp.dll change 95); the tank's driver is its gunner while the gunner's seat is empty; the buggy's gunner (4) and the artillery's (5) fight from their seats (rcbot-ts-drive.patch); rcbot_mm.dll MD5 411eb06c23a5c45172600f58c8697720 (the build of CHANGE 31)
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index f3f1f35..09d387c 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -12898,7 +12898,8 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
+ // out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
+ // (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
+ // vehicle is), looks at it and, once it has aimed at it for VEH_SETTLE, holds attack (and the tank gunner attack2 at infantry): the
+-// vehicle lays the turret where it looks and fires the seat's guns. A driver's seat is never given to a bot in this pass. The view
++// vehicle lays the turret where it looks and fires the seat's guns. A bot at the wheel (CHANGE 32) is driven by reTS's pilot and presses
++// nothing of driving; the tank's driver is its gunner while the gunner's seat is empty. The view
+ // angles are written to pev->angles too, which RunPlayerMove hands the engine as the view.
+ namespace
+ {
+@@ -12959,7 +12960,16 @@ bool CBot::VehThink()
+ 	m_pEnemy = nullptr;
+ 
+ 	const int iType = pVeh->v.iuser1;
+-	const int iRole = objplan::vehSeatRole(iType, VehSeatOf(pVeh, m_pEdict));
++	// CHANGE 32: the tank's driver with the gunner's seat empty lays the turret (reTS's pilot drives; the bot presses no key of driving)
++	const int iRole = objplan::vehRoleNow(iType, VehSeatOf(pVeh, m_pEdict), pVeh->v.euser2 != nullptr);
++
++	// CHANGE 32: the artillery's gunner fires on the side's marks, by the piece's state (it aims at nothing it sees)
++	if (iRole == objplan::SR_ARTY)
++	{
++		if (objplan::vehArtyFires(static_cast<int>(pVeh->v.vuser2.y + 0.5f), static_cast<int>(pVeh->v.vuser2.z + 0.5f)))
++			pev->button |= IN_ATTACK;
++		return true;
++	}
+ 
+ 	if (!objplan::vehSeatFires(iRole))
+ 		return true;
+diff --git a/dlls/bot_objective.h b/dlls/bot_objective.h
+index 9cf55dc..1cb10c0 100644
+--- a/dlls/bot_objective.h
++++ b/dlls/bot_objective.h
+@@ -45,8 +45,8 @@ namespace objplan
+ 	// iuser3 1 once a wreck; euser1..4 the players in seats 1..4). A bot st_units seated in one rides there (the vehicle hides it and
+ 	// holds it at the seat, its owner the vehicle): it walks nowhere and presses no use key (that would put it out); in a gunner's seat it
+ 	// aims at an enemy it sees and fires, which the vehicle turns into its gun's fire (the turret laid where the gunner looks).
+-	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3 };
+-	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4 };
++	enum : int { VT_NONE = 0, VT_TANK = 1, VT_APC = 2, VT_TRUCK = 3, VT_BUGGY = 4, VT_ARTY = 5 };   // 4 and 5: CHANGE 32
++	enum : int { SR_NONE = 0, SR_DRIVER = 1, SR_GUNNER = 2, SR_GUN = 3, SR_PASSENGER = 4, SR_ARTY = 5 };   // SR_ARTY: CHANGE 32
+ 	enum : int { VTK_INFANTRY = 0, VTK_VEHICLE = 1, VTK_BUILDING = 2 };   // what a gunner's target is
+ 
+ 	constexpr float VEH_TARGET_EVERY = 0.25f;     // a gunner looks for a target this often
+@@ -56,7 +56,7 @@ namespace objplan
+ 
+ 	inline int vehSeats(const int type)
+ 	{
+-		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : 0));
++		return type == VT_TANK ? 3 : (type == VT_APC ? 8 : (type == VT_TRUCK ? 4 : (type == VT_BUGGY || type == VT_ARTY ? 2 : 0)));
+ 	}
+ 
+ 	// A seat's role, seats from 1 (include\st_factory.inc St_VehSeatRole): 1 drives, 2 the gunner, the tank's 3 its commander's gun.
+@@ -67,7 +67,7 @@ namespace objplan
+ 		if (seat == 1)
+ 			return SR_DRIVER;
+ 		if (seat == 2)
+-			return SR_GUNNER;
++			return type == VT_ARTY ? SR_ARTY : SR_GUNNER;   // CHANGE 32: the artillery's gunner lays on marks, not on what it sees
+ 		return type == VT_TANK ? SR_GUN : SR_PASSENGER;
+ 	}
+ 
+@@ -77,6 +77,23 @@ namespace objplan
+ 		return role == SR_GUNNER || role == SR_GUN;
+ 	}
+ 
++	// STRATEGY'S AI DRIVERS (CHANGE 32): the role a seat plays now. A bot at the wheel is driven by reTS's pilot (it presses nothing),
++	// but the tank's driver lays the turret and fires its guns while nobody sits in the gunner's seat (8.1): then it is the gunner.
++	inline int vehRoleNow(const int type, const int seat, const bool bGunnerTaken)
++	{
++		const int iRole = vehSeatRole(type, seat);
++
++		return iRole == SR_DRIVER && type == VT_TANK && !bGunnerTaken ? SR_GUNNER : iRole;
++	}
++
++	// CHANGE 32: whether the artillery's gunner fires now: reTS publishes its state in pev vuser2 (y bits: 4 deploying, 8 deployed,
++	// 16 packing up; z the side's marks it may fire at). Deployed, settled and with a mark: it holds attack, and the piece fires on its
++	// mark whenever the gun is laid and loaded (st_arty_rate), as a human gunner's attack does.
++	inline bool vehArtyFires(const int stateBits, const int marks)
++	{
++		return (stateBits & 8) != 0 && (stateBits & (4 | 16)) == 0 && marks > 0;
++	}
++
+ 	// How far a seat reaches for a target: the tank's gunner lays the cannon, the rest an MG.
+ 	inline float vehRange(const int type, const int role)
+ 	{
+
+# The twenty-eight patches (CHANGES 1 to 32), built with the toolset v143. rcbot_mm.dll 531968 bytes, SHA256 D846CC2BCE5FEAC5AE7620174984CF3112A50E6DEE4CBE5ECFC49F7BFDE68E60, MD5 651d9715c577e497ec3db48556c560fa

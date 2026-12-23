@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC GATECRUSHER: the Gatecrusher (gatecrusher_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint.
+#scope server
+{
+	const H9V_NAME "a|Toxic Gatecrusher"
+	const H9V_HP 2620
+	const H9V_EXP 960
+	const H9V_SKIN 1
+}
+
+#include monsters/gatecrusher_mutant
+#include monsters/mutant_variant_toxic

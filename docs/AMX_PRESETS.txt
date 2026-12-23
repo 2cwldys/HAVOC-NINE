@@ -132,6 +132,17 @@
  That's a separate, larger integration task -- this tool is what you'd use
  once it's done, to switch into and out of it cleanly.
 
+ 6a. THE GAME-MODE PROFILES THAT SHIP
+ -------------------------------------
+ Four tags ship in H9XASH\presets, each a whole server setup: Siege, Assault,
+ TeamElimination and Strategy. Each has its plugins.<Tag>.ini, its
+ h9_preset.<Tag>.cfg (the name h9_presence reports, docs\H9_PRESENCE.txt 4d),
+ its h9_compete.<Tag>.cfg, and a copy of each mode's config with that mode
+ switched on and the others off. Strategy's (the h9_st_ maps, docs\STRATEGY.txt)
+ adds ts_strategy.amxx to the plugin list and ts_strategy.Strategy.cfg, and its
+ ts_matchmode.Strategy.cfg is the Assault one with the browser name Strategy.
+ tools\preset-check.mjs --write makes official-preset-<Tag>.json for each.
+
  7. FILES
  --------
  H9XASH\h9_presets.bat          the entry point -- run this

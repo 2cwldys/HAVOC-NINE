@@ -1202,7 +1202,7 @@ const char *MPlugin::str_reason(PL_UNLOAD_REASON reason) const
 // NOW is to describe current situation of load/unload attempt.
 const char *MPlugin::str_loadtime(PLUG_LOADTIME ptime, STR_LOADTIME fmt)
 {
-	if (ptime >= PT_NEVER || ptime <= PT_ANYPAUSE)
+	if (ptime >= PT_NEVER && ptime <= PT_ANYPAUSE)
 		return s_rPrintLoadTime[ptime][fmt];
 
 	return UTIL_VarArgs((fmt == SL_SHOW) ? "UNK-%i" : "unknown (%i)", ptime);

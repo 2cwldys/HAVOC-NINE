@@ -30,7 +30,7 @@ describe("accounts API", () => {
   });
 
   test("sign up: 201, signed in, cookie HttpOnly Secure SameSite=Strict Path=/ __Host-", async () => {
-    const r = await request(t.base, "POST", "/api/signup", { body: { username: "Trinity", password: PW } });
+    const r = await request(t.base, "POST", "/api/signup", { body: { username: "Trinity", password: PW, terms: 1 } });
     assert.equal(r.status, 201);
     assert.deepEqual(r.json, { ok: true, user: { username: "Trinity", role: "user" } });
     const c = r.setCookie[0];
@@ -47,7 +47,7 @@ describe("accounts API", () => {
   test("sign up: taken names, any case, and look-alikes", async () => {
     await signup(t.base, "Morpheus");
     for (const name of ["morpheus", "MORPHEUS", "M0rpheus", "Morph_eus"]) {
-      const r = await request(t.base, "POST", "/api/signup", { body: { username: name, password: PW } });
+      const r = await request(t.base, "POST", "/api/signup", { body: { username: name, password: PW, terms: 1 } });
       assert.equal(r.status, 409, name);
       assert.equal(r.json.error, "username_taken");
     }
@@ -65,7 +65,7 @@ describe("accounts API", () => {
       [{ username: ["Tank"], password: PW }, "invalid_username"],
     ];
     for (const [body, code] of cases) {
-      const r = await request(t.base, "POST", "/api/signup", { body });
+      const r = await request(t.base, "POST", "/api/signup", { body: { ...body, terms: 1 } });
       assert.equal(r.status, 400, JSON.stringify(body));
       assert.equal(r.json.error, code);
     }
@@ -263,10 +263,10 @@ describe("rate limits", () => {
   test("sign-up per IP, with Retry-After", async () => {
     await signup(t.base, "Alpha1", PW, { ip: "198.51.100.1" });
     await signup(t.base, "Bravo1", PW, { ip: "198.51.100.1" });
-    const third = await request(t.base, "POST", "/api/signup", { body: { username: "Charlie1", password: PW }, ip: "198.51.100.1" });
+    const third = await request(t.base, "POST", "/api/signup", { body: { username: "Charlie1", password: PW, terms: 1 }, ip: "198.51.100.1" });
     assert.equal(third.status, 429);
     assert.equal(third.headers["retry-after"], "30");
-    const bad = await request(t.base, "POST", "/api/signup", { body: { username: "x", password: PW }, ip: "198.51.100.1" });
+    const bad = await request(t.base, "POST", "/api/signup", { body: { username: "x", password: PW, terms: 1 }, ip: "198.51.100.1" });
     assert.equal(bad.status, 400, "a form filled in wrong is answered, not counted");
     await signup(t.base, "Charlie1", PW, { ip: "198.51.100.2" });
   });

@@ -412,7 +412,7 @@ export function createArpShips(c) {
   }
 
   router.post("/api/presence/arp/commit", async (req, res, rc) => {
-    const { server, body } = await serverCall(req, rc, { write: true, player: false });
+    const { server, body, on } = await serverCall(req, rc, { write: true, player: false });
     const saves = body.saves === undefined ? [] : body.saves;
     const ships = body.ships === undefined ? [] : body.ships;
     if (!Array.isArray(saves) || saves.length > MAX_SAVES || !Array.isArray(ships) || ships.length > MAX_SHIPS || !(saves.length + ships.length)) throw new HttpError(400, "bad_request", "saves: at most " + MAX_SAVES + ", ships: at most " + MAX_SHIPS + ".");
@@ -463,6 +463,7 @@ export function createArpShips(c) {
         made.money += k.cost;
         parts.push({ kind: "saves", write: () => {
           const r = p.write();
+          c.played(ch, server, on.stay, t);
           const op = factions.run(account, ch.id, k, server, t, changed);
           if (b.release === true) {
             c.q.unlease.run(ch.id);
@@ -487,6 +488,7 @@ export function createArpShips(c) {
           once("s" + b.id);
         } catch (e) {
           if (e instanceof HttpError) {
+            for (const k of seen) if (k[0] === "c") c.loadedAgain(Number(k.slice(1))); // the game may load whoever is in it again
             out = { status: e.status, body: { error: e.code, message: e.message, ship: b && b.id } };
             return;
           }

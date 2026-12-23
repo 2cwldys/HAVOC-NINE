@@ -86,6 +86,9 @@ export const DEFAULTS = Object.freeze({
   needsEditors: Object.freeze(["moderator", "developer"]),
   // the same, for the downloads page's patch notes (patchnotes.js)
   patchNotesEditors: Object.freeze(["moderator", "developer"]),
+  // where the notes of a delivery and the version handed out are read (autonotes.js); empty: beside this code, and site\downloads\.build
+  patchNotesFolder: "",
+  patchNotesBuildFile: "",
   // the MEDIA page (media.js): its front page shows the pinned posts and this many others; older
   // ones are in the archive, by month
   mediaFrontCount: 30,

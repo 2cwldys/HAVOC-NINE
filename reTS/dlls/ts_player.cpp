@@ -19,6 +19,7 @@
 #include "game.h"         // friendlyfire cvar (the melee twins' teammate gate)
 #include "gamerules.h"    // g_pGameRules->PlayerRelationship
 #include "weapons.h"      // ClearMultiDamage/ApplyMultiDamage
+#include "h9_vehicle.h" // H9Veh_WreckClang
 #include "h9_gore.h"      // H9Gore_Line: a melee blow on a body on the ground
 
 extern int gmsgTSHaveFlag; // wire name "TSFlag" (4) — defined in ts_flag.cpp
@@ -36,6 +37,26 @@ CTSGameRules *TSGameRules = &s_TSGameRules;
 bool glast_closecombat = false;
 bool glast_coldcock = false;
 bool glast_headshot = false;
+static int s_iHeadVictim = 0;
+static float s_flHeadTime = -1;
+
+void TSNoteHeadHit(int victim, bool bullet)
+{
+	const bool same = victim == s_iHeadVictim && gpGlobals->time == s_flHeadTime;
+	glast_headshot = bullet || (same && glast_headshot); // of one shot's pellets any one in the head is enough
+	s_iHeadVictim = victim;
+	s_flHeadTime = gpGlobals->time;
+}
+
+bool TSHeadHitNow(int victim)
+{
+	return victim == s_iHeadVictim && gpGlobals->time == s_flHeadTime;
+}
+
+bool TSWasHeadshot(int victim)
+{
+	return glast_headshot && TSHeadHitNow(victim);
+}
 
 // TS powerup user messages — registered centrally in LinkUserMessages (UserMessages.cpp),
 // in the original's slot order (see ts_player.h).
@@ -578,6 +599,11 @@ void CBasePlayer::UpdatePlayerState()
 bool CBasePlayer::PickUpWeapon(int type, TSItem *pStatus, int iAttach, bool bSelect, bool bRecordOwner)
 {
 	CTSGun *pGun = GetPlayerTSGun(this); // orig: this->m_pActiveItem gated on m_iId == 0x10
+	// H9: a living player whose arsenal a plugin stripped (strip_user_weapons drops weapon_tsgun whole) gets a new one, so a weapon
+	// given after the strip (ts_giveweapon is a pickup) lands and he has his hands again. The original refused every pickup then:
+	// a kit put on mid-life left him unable to fire, switch or use kung fu (Strategy's "Apply now", the owner's playtest 2026-12-19).
+	if (!pGun && IsAlive() && !IsObserver() && type >= 0 && type < TSW_COUNT)
+		pGun = EnsurePlayerTSGun(this);
 	if (!pGun || type < 0 || type >= TSW_COUNT)
 		return false;
 	// tsm_loadoutrework: a Mech takes no dropped weapon from the floor (the plugin hands it its own kit with ts_giveweapon,
@@ -899,7 +925,10 @@ CBaseEntity *CBasePlayer::CloseCombatAttack(Vector vecSrc, Vector vecEnd, Vector
 	if (pVictim->pev->takedamage == DAMAGE_NO || !pVictim->IsAlive())
 		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: what it struck is no one alive: a body there takes it
 	if (pVictim->pev->takedamage == DAMAGE_NO)
+	{
+		H9Veh_WreckClang(pVictim); // H9
 		return nullptr;
+	}
 	if ((pVictim->pev->flags & FL_WORLDBRUSH) != 0)
 		return nullptr;
 	if ((pVictim->pev->effects & EF_NODRAW) != 0)
@@ -979,7 +1008,10 @@ CBaseEntity *CBasePlayer::ColdCockAttack(Vector vecSrc, Vector vecEnd, Vector ve
 	if (pVictim->pev->takedamage == DAMAGE_NO || !pVictim->IsAlive())
 		H9MeleeOnBody(this, vecSrc, vecEnd, flDamage); // H9: what it struck is no one alive: a body there takes it
 	if (pVictim->pev->takedamage == DAMAGE_NO)
+	{
+		H9Veh_WreckClang(pVictim); // H9
 		return nullptr;
+	}
 	if ((pVictim->pev->flags & FL_WORLDBRUSH) != 0)
 		return nullptr;
 	if ((pVictim->pev->effects & EF_NODRAW) != 0)

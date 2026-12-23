@@ -49,6 +49,12 @@
        ./h9_userid.sh --new     a new random id, as h9_regenerate_userid.bat
    Either takes effect on the next start. Keep your account's id to yourself.
 
+ A mod keeps the game from opening
+ ---------------------------------
+   Close the game and run ./clear_mods.sh: it lists your mods (ts_mods) and
+   turns all off, or deletes them; the ones you put in by hand only when
+   you say so. README_H9XASH.txt has more.
+
  Steam and Proton
  ----------------
    1. Steam > Games > Add a Non-Steam Game to My Library > Browse. Pick

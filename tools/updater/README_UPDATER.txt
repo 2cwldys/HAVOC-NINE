@@ -66,6 +66,14 @@ Options (H9XASH-Updater.exe --help lists them all):
                      patch's size beside Update Game, Repair Game when the build is current but files differ, or an
                      update that did not finish. An older updater that does not know the option fails, and the menu
                      goes by the build alone.
+  --mods check|install  for the game's Browse Content, started hidden by it with --dir <folder> --mod <number>
+                     --mod-version <number> (and --mods-in-use, --game-pid): checks the release havoc9.org described in
+                     ts_mods\.job\package.json (the approval of the mod, its author's signature, the names and kinds of its
+                     files), and with "install" fetches it from its author's host and puts it in ts_mods\<mod>\<release>.
+                     --mods removed checks who signed the list of mods taken down (ts_mods\.job\removed.txt).
+                     How it goes is in ts_mods\.job\state.txt. It asks nothing, the game has asked before, and it writes
+                     nothing outside ts_mods. The download and the signatures are DeltaPatcher's, tools\deltapatcher; an exe
+                     built without that submodule says so and does everything else.
   --hd-url <url>     where the HD textures are published (default: hd/ under --web-url)
 
 
@@ -106,8 +114,8 @@ publish_files.py writes:
   <sha256>                each distinct file once, named by its SHA-256
   .htaccess               the rule below, for an Apache host
 
-The files a new player starts from (the stock config.cfg, networking.ini and tempdecal.wad) go in as
-seeds: the updater puts one only where the folder has none. A new file is written under a temporary
+The files a new player starts from (the stock config.cfg, networking.ini, terms_seen.ini and
+tempdecal.wad) go in as seeds: the updater puts one only where the folder has none. A new file is written under a temporary
 name and checked before it is renamed; every file is in place before the manifest that names it,
 and files that neither this build nor the one before it names are removed after it, so a player in
 the middle of an update can always finish it. The first publish copies about 1.2 GB; later ones only
@@ -162,9 +170,9 @@ updater never installs, replaces, removes or rolls it back, whatever a manifest 
 lists:
 
   - ids: user_id.ini, device_id.ini, .xash_id, every *_resolved.cfg;
-  - settings: config.cfg (in any folder), video.cfg, opengl.cfg, networking.ini;
+  - settings: config.cfg (in any folder), video.cfg, opengl.cfg, networking.ini, terms_seen.ini;
   - your own files: the console history, the server history and favorites, saves, screenshots,
-    demos, downloads (ts_downloads), the font cache, your spray (ts\tempdecal.wad), the spray cache
+    demos, downloads (ts_downloads), your mods (ts_mods), the font cache, your spray (ts\tempdecal.wad), the spray cache
     (custom.hpk), voice_ban.dt;
   - a server's: ts_advertise.cfg, h9_presence.cfg, Legacy Roleplay's plugin list (configs\plugins-arp.ini)
     and its owner's own custom.cfg, custom.ini and plugins-custom.ini (configs\arp-legacy, docs\LEGACY_ROLEPLAY.txt),

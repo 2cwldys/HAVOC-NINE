@@ -1425,3 +1425,215 @@ describe("compete: a character's new level gives its account career experience",
     }
   });
 });
+
+// Strategy (docs\STRATEGY.txt section 17, H9_COMPETITIVE.txt section 5a): its own table on the MATCH ladder, rated with bots on the
+// sides when each side had 4 proven players as it went live and at its end and it lasted 15 minutes; every other mode as before.
+describe("compete: Strategy, its own rating and its rule", () => {
+  let t;
+  let admin;
+  const A = ["sa1", "sa2", "sa3", "sa4", "sa5"];
+  const B = ["sb1", "sb2", "sb3", "sb4", "sb5"];
+  const everyone = () => [...A, ...B].map((n, i) => [n, i + 1, DEV((i % 9) + 1)]);
+  const roster = (a = A, b = B) => [...a.map((n) => [cid(t, n), 1]), ...b.map((n) => [cid(t, n), 2])];
+  const startSt = async (players, extra = {}) => {
+    const r = await call(t, "start", { ladder: "match", map: "h9_st_slagvale", mode: "strategy", humans: players.length, bots: 20, players, ...extra });
+    assert.equal(r.status, 200, r.text);
+    return r.json;
+  };
+  // the match's time passes, and every player's game proves its id again on the way (a proof counts for 10 minutes)
+  const play = async (seconds) => {
+    for (let left = seconds; left > 0; left -= 400) {
+      t.advance(Math.min(400, left));
+      await present(t, everyone());
+    }
+  };
+  // [id, side, rounds, seconds, left, assists, captures, buildings, command]
+  const line = (n, side, secs, { left = 0, caps = 0, bld = 0, cmd = 0 } = {}) => [cid(t, n), side, 1, secs, left, 0, caps, bld, cmd];
+  const endSt = (m, winner, players, extra = {}) =>
+    call(t, "end", { match: m, result: { how: "finished", winner, score1: 0, score2: 0, rounds: 1, oneRound: 1 }, players, others: { 1: 0, 2: 0 }, bots: 20, botSides: { 1: 10, 2: 10 }, ...extra });
+  const allLines = (secs) => [...A.map((n) => line(n, 1, secs)), ...B.map((n) => line(n, 2, secs))];
+
+  before(async () => {
+    t = await app();
+    for (const n of [...A, ...B]) await signup(t.base, n);
+    admin = await signup(t.base, "stboss");
+    t.app.accounts.setRole(idOf(t, "stboss"), "admin");
+    await present(t, everyone());
+  });
+  after(() => t.close());
+
+  test("with bots on both sides, 5 proven a side and 16 minutes: rated, in the Strategy table only, kills too", async () => {
+    const s = await startSt(roster());
+    assert.equal(s.table, "strategy");
+    const row = t.app.db.prepare("SELECT ladder, track, proven1, proven2, bots FROM compete_matches WHERE id = ?").get(s.match);
+    assert.deepEqual({ ...row }, { ladder: "match", track: "strategy", proven1: 5, proven2: 5, bots: 20 });
+    let r = await call(t, "kills", { match: s.match, seq: 1, kills: [[cid(t, "sa1"), cid(t, "sb1"), 0, 0]] });
+    assert.equal(r.json.counted, 1);
+    assert.equal(elo(t, S, "sa1", "strategy"), 1001);
+    assert.equal(elo(t, "n", "sb1", "strategy"), 999);
+    assert.equal(elo(t, S, "sa1", "match"), null, "a Strategy kill moves nothing in the MATCH table");
+    await play(960);
+    r = await endSt(s.match, 1, allLines(960));
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.rated, true, r.json.why);
+    assert.equal(elo(t, S, "sa1", "strategy"), 1101);
+    assert.equal(elo(t, "n", "sa2", "strategy"), 1100);
+    assert.equal(elo(t, "n", "sb2", "strategy"), 930);
+    assert.equal(elo(t, "n", "sa2", "match"), null);
+    assert.equal(r.json.changes[cid(t, "sa2")].network, 100);
+    const m = t.app.db.prepare("SELECT bots1, bots2, rated FROM compete_matches WHERE id = ?").get(s.match);
+    assert.deepEqual([m.bots1, m.bots2, m.rated], [10, 10, 1]);
+    assert.ok(xpOf(t, "sa2") > 0, "a Strategy match gives career experience like any rated match");
+  });
+
+  test("fewer than 4 proven a side as it went live: not rated, even when a fourth joins later", async () => {
+    const s = await startSt(roster(A, B.slice(0, 3)));
+    let r = await call(t, "kills", { match: s.match, seq: 1, players: roster(), kills: [] });
+    assert.equal(r.status, 200, r.text);
+    await play(960);
+    r = await endSt(s.match, 2, allLines(960));
+    assert.equal(r.json.rated, false);
+    assert.match(r.json.why, /fewer than 4 proven players a side when it went live/);
+  });
+
+  test("too short (past 5 minutes, before 15), or too few at the end: recorded, not rated; the experience for playing it stays", async () => {
+    let s = await startSt(roster());
+    await play(600);
+    const before0 = xpOf(t, "sa3");
+    let r = await endSt(s.match, 1, allLines(600));
+    assert.equal(r.json.rated, false);
+    assert.match(r.json.why, /shorter than 15 minutes/);
+    assert.ok(xpOf(t, "sa3") > before0, "playing it out still gives experience");
+    s = await startSt(roster());
+    await play(960);
+    // two of side 2 left after 2 minutes: they count for nothing, and side 2 has 3 at the end
+    const lines = [...A.map((n) => line(n, 1, 960)), line("sb1", 2, 120, { left: 1 }), line("sb2", 2, 120, { left: 1 }), ...B.slice(2).map((n) => line(n, 2, 960))];
+    r = await endSt(s.match, 1, lines);
+    assert.equal(r.json.rated, false);
+    assert.match(r.json.why, /Strategy needs 4 proven players a side at the end/);
+  });
+
+  test("a leaver after 5 minutes counts and loses; a commander's experience never drops for fighting little", async () => {
+    const s = await startSt(roster());
+    // sb1 commands side 2 the whole match and dies 3 times; sb2 does the same without commanding; sb3 captures 3 zones and dies once
+    const kills = [["sa1", "sb1"], ["sa1", "sb1"], ["sa1", "sb1"], ["sa2", "sb2"], ["sa2", "sb2"], ["sa2", "sb2"], ["sa3", "sb3"]].map(([k, v]) => [cid(t, k), cid(t, v), 0, 0]);
+    let r = await call(t, "kills", { match: s.match, seq: 1, kills });
+    assert.equal(r.json.counted, 7);
+    await play(960);
+    const xp0 = Object.fromEntries(["sb1", "sb2", "sb3"].map((n) => [n, xpOf(t, n)]));
+    const before = Object.fromEntries(["sb1", "sb2", "sb3", "sb5"].map((n) => [n, elo(t, "n", n, "strategy")]));
+    const lines = [...A.map((n) => line(n, 1, 960)), line("sb1", 2, 960, { cmd: 960 }), line("sb2", 2, 960), line("sb3", 2, 960, { caps: 3 }), line("sb4", 2, 960),
+      line("sb5", 2, 400, { left: 1 })];
+    r = await endSt(s.match, 1, lines);
+    assert.equal(r.json.rated, true, r.json.why);
+    assert.equal(elo(t, "n", "sb5", "strategy"), before.sb5 - 70, "a leaver after 5 minutes loses");
+    const got = (n) => xpOf(t, n) - xp0[n];
+    const expect = (n, kda) => Math.round(100 * kda * Math.min(2, Math.max(0.5, elo(t, "n", n, "strategy") / 1000)));
+    assert.equal(got("sb1"), expect("sb1", 1), "the commander's factor is at least 1");
+    assert.equal(got("sb2"), expect("sb2", 0.5), "a player who only died keeps the lowest factor");
+    assert.equal(got("sb3"), expect("sb3", 2), "zones captured count beside kills");
+    const row = t.app.db.prepare("SELECT st_captures, st_command, result FROM compete_players WHERE match_id = ? AND account_id = ?").get(s.match, idOf(t, "sb1"));
+    assert.deepEqual({ ...row }, { st_captures: 0, st_command: 960, result: "loss" });
+
+    // the site: the Strategy board, the player page, the match page and the rank
+    r = await request(t.base, "GET", "/api/presence/compete/board?scope=network&ladder=strategy");
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.ladder, "strategy");
+    assert.ok(r.json.players.some((p) => p.username === "sa1"));
+    r = await request(t.base, "GET", "/api/presence/compete/board?scope=network");
+    assert.equal(r.json.ladder, "match");
+    assert.ok(!r.json.players.some((p) => p.username === "sa1"), "the MATCH board holds no Strategy rating");
+    r = await request(t.base, "GET", "/api/presence/compete/player/sb1");
+    assert.ok(r.json.ratings.some((x) => x.kind === "network" && x.ladder === "strategy"));
+    assert.deepEqual(r.json.strategy, { commanded: 1, commandedWon: 0 });
+    const ml = r.json.matches.find((x) => x.id === s.match);
+    assert.equal(ml.ladder, "strategy");
+    assert.equal(ml.mode, "Strategy");
+    assert.equal(ml.commanded, true);
+    r = await request(t.base, "GET", "/api/presence/compete/match/" + s.match);
+    assert.equal(r.json.ladder, "strategy");
+    assert.equal(r.json.mode, "Strategy");
+    assert.equal(r.json.bots, 20);
+    assert.deepEqual(r.json.botSides, [10, 10]);
+    assert.deepEqual(r.json.strategy.atStart, [5, 5]);
+    const p3 = r.json.players.find((p) => p.name === "sb3");
+    assert.equal(p3.captures, 3);
+    assert.equal(r.json.players.find((p) => p.name === "sb1").commanded, true);
+    r = await request(t.base, "GET", "/api/presence/compete/rank/sb1");
+    const order = r.json.ladders.filter((l) => l.kind === "network").map((l) => l.ladder);
+    assert.deepEqual(order, ["strategy"]);
+    assert.equal(t.p.compete.rankOf(idOf(t, "sb1")).strategy.elo, elo(t, "n", "sb1", "strategy"));
+  });
+
+  test("a void takes back the Strategy table's points; the join line reads the Strategy table on a Strategy map", async () => {
+    const s = await startSt(roster());
+    await play(960);
+    const before = elo(t, "n", "sa4", "strategy");
+    let r = await endSt(s.match, 1, allLines(960));
+    assert.equal(r.json.rated, true, r.json.why);
+    assert.equal(elo(t, "n", "sa4", "strategy"), before + 100);
+    r = await call(t, "rating", { ladder: "strategy", ids: [cid(t, "sa4")] });
+    assert.equal(r.json.ladder, "strategy");
+    assert.equal(r.json.players[cid(t, "sa4")].network.elo, before + 100);
+    r = await request(t.base, "POST", "/api/presence/compete/matches/" + s.match + "/void", { cookie: admin, body: { note: "test" } });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(elo(t, "n", "sa4", "strategy"), before);
+  });
+
+  test("a server's own rule (st_rank_min_humans, st_rank_min_minutes) counts where it asks for more, never for less", async () => {
+    let s = await startSt(roster());
+    await play(960);
+    let r = await endSt(s.match, 1, allLines(960), { rule: { minPerSide: 6, minSeconds: 600 } });
+    assert.equal(r.json.rated, false);
+    assert.match(r.json.why, /fewer than 6 proven players a side when it went live/);
+    s = await startSt(roster());
+    await play(960);
+    r = await endSt(s.match, 1, allLines(960), { rule: { minPerSide: 4, minSeconds: 1200 } });
+    assert.equal(r.json.rated, false);
+    assert.match(r.json.why, /shorter than 20 minutes/);
+    s = await startSt(roster(A, B.slice(0, 3)));
+    await play(960);
+    r = await endSt(s.match, 1, allLines(960), { rule: { minPerSide: 1, minSeconds: 60 } });
+    assert.equal(r.json.rated, false, "a looser rule changes nothing");
+    assert.match(r.json.why, /fewer than 4 proven players/);
+  });
+
+  test("every other mode keeps today's rule: a Team Elimination match with bots is not rated, and rates in the MATCH table", async () => {
+    const r0 = await call(t, "start", { ladder: "match", map: "h9_te_neuropolis", mode: "Team Elimination", humans: 10, bots: 4, players: roster() });
+    assert.equal(r0.json.table, "match");
+    const m = r0.json.match;
+    assert.equal(t.app.db.prepare("SELECT track FROM compete_matches WHERE id = ?").get(m).track, null);
+    await call(t, "kills", { match: m, seq: 1, kills: [[cid(t, "sa5"), cid(t, "sb5"), 0, 0]] });
+    assert.equal(elo(t, S, "sa5", "match"), 1001);
+    await play(960);
+    const r = await call(t, "end", { match: m, result: { how: "finished", winner: 1, rounds: 5 }, players: allLines(960).map((l) => [l[0], l[1], 5, l[3], 0, 0]), bots: 4 });
+    assert.equal(r.json.rated, false);
+    assert.match(r.json.why, /bots played/);
+  });
+});
+
+describe("compete: migration 48 keeps every rating and lets the Strategy table in", () => {
+  test("ratings made before it are copied whole; strategy is a ladder after it, and nothing else is", async () => {
+    const t = await startApp({ limits: CORE_ROOMY });
+    try {
+      const db = t.app.db;
+      migrate(db, "presence", MIGRATIONS.filter((x) => x.version <= 47), {});
+      await signup(t.base, "olda");
+      const id = t.app.accounts.getByUsername("olda").id;
+      db.prepare("INSERT INTO compete_ratings (scope, ladder, account_id, elo, kills, deaths, headshots, wins, losses, matches, last_at, decayed_at, assists) VALUES ('n', 'match', ?, 1234, 5, 6, 1, 2, 3, 5, 100, NULL, 7)").run(id);
+      assert.throws(() => db.prepare("INSERT INTO compete_ratings (scope, ladder, account_id, elo, last_at) VALUES ('n', 'strategy', ?, 1000, 1)").run(id));
+      migrate(db, "presence", MIGRATIONS, {});
+      const r = db.prepare("SELECT * FROM compete_ratings WHERE account_id = ?").get(id);
+      assert.deepEqual([r.scope, r.ladder, r.elo, r.kills, r.deaths, r.headshots, r.wins, r.losses, r.matches, r.last_at, r.assists], ["n", "match", 1234, 5, 6, 1, 2, 3, 5, 100, 7]);
+      db.prepare("INSERT INTO compete_ratings (scope, ladder, account_id, elo, last_at) VALUES ('n', 'strategy', ?, 1000, 1)").run(id);
+      assert.throws(() => db.prepare("INSERT INTO compete_ratings (scope, ladder, account_id, elo, last_at) VALUES ('n', 'bogus', ?, 1000, 1)").run(id));
+      const idx = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'compete_ratings' AND name LIKE 'compete_ratings_%'").all().map((x) => x.name).sort();
+      assert.deepEqual(idx, ["compete_ratings_account", "compete_ratings_board"]);
+      // deleting the account still takes its ratings with it
+      db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM compete_ratings WHERE account_id = ?").get(id).n, 0);
+    } finally {
+      await t.close();
+    }
+  });
+});

@@ -107,7 +107,9 @@ static const signed char s_weaponCaliber[TSW_COUNT] = {
 	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, -1, 7, 11, 4, 3, 0, 0, 13, 12, 0, 14, 15, 13, 16,
 	/*43*/ 1, 7,  // the smart pistol (9 mm) and the smart SMG (5.7 mm): not in s_weapons or s_roster, so never on the menu
 	/*45*/ 17,    // the mining laser (mining cells): likewise never on the menu (TS_IsNotForSale)
-	/*46*/ 0};    // the held flashlight: no ammunition, never on the menu (TS_IsNotForSale)
+	/*46*/ 0,     // the held flashlight: no ammunition, never on the menu (TS_IsNotForSale)
+	/*47*/ 0, 0,  // Strategy's Sapper's Torch and construction kit: likewise
+	/*49*/ 0, 0, 0}; // its medpack, its sentry kit and its satchel
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 

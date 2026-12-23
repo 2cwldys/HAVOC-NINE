@@ -203,7 +203,7 @@ lp_aim(id,Float:point[3])
 bool:lp_is_door(ent)
 {
 	new cls[24]
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return false
 
 	pev(ent,pev_classname,cls,charsmax(cls))
@@ -353,7 +353,7 @@ lp_done(id)
 
 	new name[33],other[33],n = lp_open(id,door)
 	pev(door,pev_targetname,name,32)
-	for(new e = MAX_PLAYERS;name[0] && (e = engfunc(EngFunc_FindEntityByString,e,"targetname",name)) > 0;)
+	for(new e = MaxClients;name[0] && (e = engfunc(EngFunc_FindEntityByString,e,"targetname",name)) > 0;)
 		if(e != door && lp_is_door(e) && get_pdata_int(e,PD_DOOR_STATE) == DOOR_SHUT)
 		{
 			pev(e,pev_targetname,other,32)

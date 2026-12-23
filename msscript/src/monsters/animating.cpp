@@ -150,6 +150,10 @@ void CBaseAnimating ::DispatchAnimEvents(float flInterval)
 		//ALERT( at_aiconsole, "Gibbed monster is thinking!\n" );
 		return;
 	}
+	// msscript: no events from a sequence before the model's table (-1, a lookup that found nothing); GetAnimationEvent checks
+	// the rest (the end of the table, a header that is not a studio model's, events outside the model): docs\PITFALLS.txt, 3
+	if (pev->sequence < 0)
+		return;
 
 	// FIXME: I have to do this or some events get missed, and this is probably causing the problem below
 	flInterval = 0.1;

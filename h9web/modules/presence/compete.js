@@ -32,7 +32,17 @@
 //                  ticked this server (COUNTS FOR THE LADDER)
 //   "n"            the H9 ladder, for every server enrolled with havoc9.org
 // Ladders: "match" (ts_matchmode's matches, results and kills) and "dm" (TS's own deathmatch
-// maps: kills only, each map one match for the history).
+// maps: kills only, each map one match for the history). A Strategy match (modes.js names its map or
+// mode "Strategy") is on the MATCH ladder and rates in a table of its own, "strategy" (its track),
+// beside each scope's MATCH and DM: compete_ratings' ladder is "match", "dm" or "strategy".
+//
+// Strategy's rule (docs\STRATEGY.txt section 17), and only Strategy's: bots on the sides do not make
+// its result unrated (they are left out, as unproven humans are, and their kills move nothing as in
+// every mode); it is rated when each side had strategyMinPerSide proven players as it went live and
+// at its end, and it lasted strategyMinSeconds. A player counts when he played half of it, or left
+// after strategyLeftSeconds (a leaver loses). Its career experience is every match's, with zones
+// captured and buildings destroyed counted beside kills in the kills-to-deaths factor, and a factor
+// of at least 1 for a player who commanded his side for half his time or more.
 //
 // A void takes back exactly what a match gave and took in the scopes voided (compete_deltas);
 // voiding the H9 ladder's takes back the career experience the match gave (compete_xp) too.
@@ -89,7 +99,7 @@
 // Every limit is a setting, and 0 turns one off.
 
 import path from "node:path";
-import { adventureMap, cleanMap, cleanText, roleplayMap } from "./modes.js";
+import { adventureMap, cleanMap, cleanText, modeFor, roleplayMap } from "./modes.js";
 import { backupDatabase } from "../../lib/db.js";
 
 // Either form: the 32 hex an engine sends today, or the seven base36 it sends once
@@ -97,6 +107,10 @@ import { backupDatabase } from "../../lib/db.js";
 // engine is recognised and the two halves need not ship together.
 const CLIENT_ID = /^(?:[0-9a-f]{32}|[0-9a-z]{7})$/;
 const LADDERS = ["match", "dm"];
+// the tables a scope keeps: each ladder's, and Strategy's on the MATCH ladder
+const TABLES = ["match", "dm", "strategy"];
+const tableOf = (m) => (m.track === "strategy" ? "strategy" : m.ladder);
+const asTable = (v) => (TABLES.includes(v) ? v : "match");
 const HOWS = ["finished", "forfeit", "cancelled"];
 const MAX_LEVELS = 32; // characters' levels in one call
 const iso = (t) => (t ? new Date(t * 1000).toISOString().replace(/\.\d+Z$/, "Z") : null);
@@ -132,6 +146,11 @@ export const COMPETE_DEFAULTS = Object.freeze({
   minRoundSeconds: 20,
   xpPerDayMax: 6000,
   eloGainPerDayMax: 1500,
+  // Strategy (docs\STRATEGY.txt section 17): proven players needed on each side as it goes live and at its end, in every
+  // scope; the least length of a rated match; the least time a leaver played to count (and lose)
+  strategyMinPerSide: 4,
+  strategyMinSeconds: 900,
+  strategyLeftSeconds: 300,
   limits: Object.freeze({
     callsPerServer: Object.freeze({ max: 240, windowSeconds: 60, blockSeconds: 60, maxBlockSeconds: 600 }),
     staffPerAccount: Object.freeze({ max: 120, windowSeconds: 60, blockSeconds: 60, maxBlockSeconds: 600 }),
@@ -147,6 +166,7 @@ const RANGES = {
   pageSize: [10, 200], matchesShown: [1, 100],
   listenRated: [0, 1], matchKillsPerMinute: [0, 100000], playerKillsPerMinute: [0, 10000], killBurst: [0, 100000],
   minRoundSeconds: [0, 3600], xpPerDayMax: [0, 100000000], eloGainPerDayMax: [0, 100000000],
+  strategyMinPerSide: [1, 64], strategyMinSeconds: [0, 86400], strategyLeftSeconds: [0, 86400],
 };
 
 // moduleSettings.presence.compete, each with a default (COMPETE_DEFAULTS).
@@ -294,8 +314,10 @@ export function createCompete(deps) {
     isStaff: db.prepare("SELECT 1 AS x FROM presence_community_staff WHERE community_id = ? AND account_id = ?"),
     isMember: db.prepare("SELECT 1 AS x FROM presence_community_members WHERE community_id = ? AND account_id = ?"),
     linkedTo: db.prepare("SELECT community_id FROM presence_community_servers WHERE server = ?"),
-    insertMatch: db.prepare(`INSERT INTO compete_matches (server, community_id, scopes, ladder, map, mode, started_at, last_at, humans, bots, season)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    insertMatch: db.prepare(`INSERT INTO compete_matches (server, community_id, scopes, ladder, map, mode, started_at, last_at, humans, bots, season, track)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    startSides: db.prepare("UPDATE compete_matches SET proven1 = ?, proven2 = ? WHERE id = ?"),
+    botSides: db.prepare("UPDATE compete_matches SET bots1 = ?, bots2 = ? WHERE id = ?"),
     match: db.prepare("SELECT * FROM compete_matches WHERE id = ?"),
     openOn: db.prepare("SELECT * FROM compete_matches WHERE server = ? AND status = 'open'"),
     openBefore: db.prepare("SELECT * FROM compete_matches WHERE status = 'open' AND last_at < ?"),
@@ -312,6 +334,11 @@ export function createCompete(deps) {
       WHERE match_id = ? AND account_id = ?`),
     endPlayer: db.prepare("UPDATE compete_players SET side = CASE WHEN ? > 0 THEN ? ELSE side END, rounds = ?, seconds = ?, left_early = ? WHERE match_id = ? AND account_id = ?"),
     playerAssists: db.prepare("UPDATE compete_players SET assists = ? WHERE match_id = ? AND account_id = ?"),
+    playerStrategy: db.prepare("UPDATE compete_players SET st_captures = ?, st_buildings = ?, st_command = ? WHERE match_id = ? AND account_id = ?"),
+    // an account's Strategy matches as its side's commander (half its time in them or more), and those won
+    commandedOf: db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN p.result = 'win' THEN 1 ELSE 0 END), 0) AS won
+      FROM compete_players p JOIN compete_matches m ON m.id = p.match_id
+      WHERE p.account_id = ? AND m.track = 'strategy' AND m.status = 'over' AND p.st_command > 0 AND p.st_command * 2 >= p.seconds`),
     rateAssists: db.prepare("UPDATE compete_ratings SET assists = COALESCE(assists, 0) + ? WHERE scope = ? AND ladder = ? AND account_id = ?"),
     deltaAssists: db.prepare(`INSERT INTO compete_deltas (match_id, scope, account_id, delta, kills, deaths, headshots, wins, losses, matches, assists)
       VALUES (?, ?, ?, 0, 0, 0, 0, 0, 0, 0, ?) ON CONFLICT(match_id, scope, account_id) DO UPDATE SET assists = assists + excluded.assists`),
@@ -348,7 +375,8 @@ export function createCompete(deps) {
     above: db.prepare(`SELECT COUNT(*) AS n FROM compete_ratings r LEFT JOIN presence_settings ps ON ps.account_id = r.account_id
       WHERE r.scope = ? AND r.ladder = ? AND r.elo > ? AND r.account_id <> ? AND ${VISIBLE}`),
     ratingsOf: db.prepare("SELECT * FROM compete_ratings WHERE account_id = ? ORDER BY scope, ladder"),
-    matchesOf: db.prepare(`SELECT m.*, p.side, p.kills AS p_kills, p.deaths AS p_deaths, p.headshots AS p_headshots, p.assists AS p_assists, p.result AS p_result, p.place AS p_place
+    matchesOf: db.prepare(`SELECT m.*, p.side, p.kills AS p_kills, p.deaths AS p_deaths, p.headshots AS p_headshots, p.assists AS p_assists, p.result AS p_result, p.place AS p_place,
+        p.seconds AS p_seconds, p.st_captures AS p_st_captures, p.st_buildings AS p_st_buildings, p.st_command AS p_st_command
       FROM compete_players p JOIN compete_matches m ON m.id = p.match_id
       WHERE p.account_id = ? AND m.status <> 'voided' ORDER BY m.started_at DESC, m.id DESC LIMIT ?`),
     deltaOf: db.prepare("SELECT delta FROM compete_deltas WHERE match_id = ? AND scope = ? AND account_id = ?"),
@@ -598,15 +626,18 @@ export function createCompete(deps) {
 
   // The RANK block of the ACCOUNT page and the forum profile (presence.js, renderRank), the same for
   // everyone: the career level and its experience, and this season's standing on the H9 ladder's
-  // MATCH table (h9, ladderLine's; null with no rating there yet). rule is always "career".
+  // MATCH table (h9, ladderLine's; null with no rating there yet) and its Strategy table (strategy,
+  // the same). rule is always "career".
   function rankOf(accountId) {
     const r = q.rating.get("n", "match", accountId);
+    const st = q.rating.get("n", "strategy", accountId);
     return {
       season: seasonView(currentSeason()),
       level: publicLevel(accountId),
       rule: "career",
       xp: careerXp(accountId),
       h9: r ? ladderLine(r, accountId) : null,
+      strategy: st ? ladderLine(st, accountId) : null,
     };
   }
 
@@ -622,9 +653,10 @@ export function createCompete(deps) {
       if (!sv) continue;
       ladders.push({ ...sv, ladder: r.ladder, ...ladderLine(r, account.id) });
     }
-    // the H9 ladder first, then servers' tables, then communities'; MATCH before DM in each
+    // the H9 ladder first, then servers' tables, then communities'; MATCH, then STRATEGY, then DM in each
     const order = { network: 0, server: 1, community: 2 };
-    ladders.sort((a, b) => order[a.kind] - order[b.kind] || (a.ladder === b.ladder ? 0 : a.ladder === "match" ? -1 : 1) || String(a.name).localeCompare(String(b.name)));
+    const table = { match: 0, strategy: 1, dm: 2 };
+    ladders.sort((a, b) => order[a.kind] - order[b.kind] || table[a.ladder] - table[b.ladder] || String(a.name).localeCompare(String(b.name)));
     return {
       username: account.username, private: false,
       level: publicLevel(account.id), rule: "career", xp: careerXp(account.id), elo: eloOf(account.id),
@@ -645,12 +677,23 @@ export function createCompete(deps) {
     return out;
   }
 
-  // A career's experience for one rated match on the H9 ladder, as the settings have it.
-  function matchXp(cfg, row, won, elo) {
-    const kda = clamp(((row ? row.kills : 0) + 1) / ((row ? row.deaths : 0) + 1), cfg.kdaMin, cfg.kdaMax);
+  // A career's experience for one rated match on the H9 ladder, as the settings have it. Strategy's
+  // (strategy true): zones captured and buildings destroyed count beside kills, and a player who
+  // commanded his side for half his time or more has a factor of at least 1, so commanding, which
+  // kills little, never costs him experience.
+  function matchXp(cfg, row, won, elo, strategy = false) {
+    let ratio = ((row ? row.kills : 0) + 1) / ((row ? row.deaths : 0) + 1);
+    if (strategy && row) {
+      ratio = ((row.kills || 0) + (row.st_captures || 0) + (row.st_buildings || 0) + 1) / ((row.deaths || 0) + 1);
+      if (commanded(row)) ratio = Math.max(ratio, 1);
+    }
+    const kda = clamp(ratio, cfg.kdaMin, cfg.kdaMax);
     const mult = clamp(elo / 1000, cfg.eloMultMin, cfg.eloMultMax);
     return Math.max(0, Math.round((cfg.matchXp + (won ? cfg.winXp : 0)) * kda * mult));
   }
+
+  // A Strategy player who commanded his side for half his time in the match or more.
+  const commanded = (row) => !!row && row.st_command > 0 && row.st_command * 2 >= row.seconds;
 
   // ---- reading what a server sends ----------------------------------------------------------------
 
@@ -675,15 +718,18 @@ export function createCompete(deps) {
     });
   }
 
-  // [h9_clientid, side, rounds, seconds, left, assists]: assists a whole number, or null (or left
-  // out) from a server that counts none
+  // [h9_clientid, side, rounds, seconds, left, assists, captures, buildings, command]: assists a whole
+  // number, or null (or left out) from a server that counts none; captures, buildings and command
+  // (seconds as commander) Strategy's, whole numbers or null (or left out) elsewhere
+  const wholeOrNull = (v, max) => (Number.isSafeInteger(v) && v >= 0 ? Math.min(v, max) : null);
   function readEnd(list) {
     if (!Array.isArray(list) || list.length > c.maxPlayers * 2) throw new HttpError(400, "bad_request", "players: at most " + c.maxPlayers * 2 + " entries.");
     return list.map((e) => {
       if (!Array.isArray(e) || !CLIENT_ID.test(String(e[0]))) throw new HttpError(400, "bad_request", "players: [h9_clientid, side, rounds, seconds, left, assists] entries.");
       return {
         id: e[0], side: e[1] === 1 || e[1] === 2 ? e[1] : 0, rounds: whole(e[2], 1000), seconds: whole(e[3], 86400 * 7), left: e[4] === 1,
-        assists: Number.isSafeInteger(e[5]) && e[5] >= 0 ? Math.min(e[5], 10000) : null,
+        assists: wholeOrNull(e[5], 10000),
+        captures: wholeOrNull(e[6], 1000), buildings: wholeOrNull(e[7], 1000), command: wholeOrNull(e[8], 86400 * 7),
       };
     });
   }
@@ -733,16 +779,17 @@ export function createCompete(deps) {
     const d = day(t);
     q.pairHit.run(d, ka, va);
     if (q.pair.get(d, ka, va).n > c.pairKillsPerDay) return true;
+    const table = tableOf(m);
     for (const scope of m.scopes.split(" ").filter(Boolean)) {
-      const rk = rating(scope, m.ladder, ka, t);
-      const rv = rating(scope, m.ladder, va, t);
+      const rk = rating(scope, table, ka, t);
+      const rv = rating(scope, table, va, t);
       const bonus = Math.floor(Math.max(0, rv.elo - rk.elo) / c.bonusPer);
       const gain = c.killPoints + bonus + (hs ? c.headshotPoints : 0);
       const loss = Math.min(rv.elo, c.killPoints + Math.floor(bonus / 2));
       // on the H9 ladder what an account gains in a day has a limit; the kill itself still counts
       const gained = scope === "n" ? Math.min(gain, eloRoom(ka, t)) : gain;
-      q.rateKill.run(gained, 1, hs ? 1 : 0, 0, t, scope, m.ladder, ka);
-      q.rateKill.run(-loss, 0, 0, 1, t, scope, m.ladder, va);
+      q.rateKill.run(gained, 1, hs ? 1 : 0, 0, t, scope, table, ka);
+      q.rateKill.run(-loss, 0, 0, 1, t, scope, table, va);
       q.delta.run(m.id, scope, ka, gained, 1, 0, hs ? 1 : 0, 0, 0, 0);
       q.delta.run(m.id, scope, va, -loss, 0, 1, 0, 0, 0, 0);
       if (scope === "n" && touched) {
@@ -768,15 +815,21 @@ export function createCompete(deps) {
   function addAssists(m, acct, n, t) {
     q.playerAssists.run(n, m.id, acct);
     for (const scope of m.scopes.split(" ").filter(Boolean)) {
-      if (n > 0) rating(scope, m.ladder, acct, t);
-      q.rateAssists.run(n, scope, m.ladder, acct);
+      if (n > 0) rating(scope, tableOf(m), acct, t);
+      q.rateAssists.run(n, scope, tableOf(m), acct);
       if (n > 0) q.deltaAssists.run(m.id, scope, acct, n);
     }
   }
 
   // The end of a match: the result for the history, and on the MATCH ladder its points where the
-  // match rules hold. Returns { rated, why }.
-  function finish(m, server, index, { how, winner, score1, score2, rounds, oneRound, players, others, bots }, t) {
+  // match rules hold (a Strategy match: Strategy's rule, in its own table). Returns { rated, why }.
+  function finish(m, server, index, { how, winner, score1, score2, rounds, oneRound, players, others, bots, rule = {} }, t) {
+    const strategy = m.track === "strategy";
+    const table = tableOf(m);
+    const length = Math.max(0, t - m.started_at);
+    // Strategy's numbers: the site's own, or the server's where it asks for more (st_rank_min_humans, st_rank_min_minutes)
+    const stNeed = Math.max(c.strategyMinPerSide, rule.minPerSide || 0);
+    const stLength = Math.max(c.strategyMinSeconds, rule.minSeconds || 0);
     const sides = { 1: { proven: [], unproven: others[1] }, 2: { proven: [], unproven: others[2] } };
     // the assists go in once the match's results have made their table rows
     const assisted = [];
@@ -797,8 +850,9 @@ export function createCompete(deps) {
       }
       const seconds = Math.min(p.seconds, secondsCap);
       q.endPlayer.run(p.side, p.side, p.rounds, seconds, p.left ? 1 : 0, m.id, acct);
+      if (strategy) q.playerStrategy.run(p.captures, p.buildings, p.command === null ? null : Math.min(p.command, seconds), m.id, acct);
       if (p.assists !== null) assisted.push([acct, p.assists]);
-      if (p.side) sides[p.side].proven.push({ acct, rounds: p.rounds, left: p.left });
+      if (p.side) sides[p.side].proven.push({ acct, rounds: p.rounds, left: p.left, seconds });
       ended.push({ acct, seconds, left: p.left });
     }
 
@@ -819,20 +873,27 @@ export function createCompete(deps) {
       return { rated: false, why: "deathmatch: kills only" };
     }
 
+    // Strategy plays its match as one round and is rated on its own rule: bots do not stop it (they are left out of the sides,
+    // as unproven humans are), and it needs strategyMinPerSide proven players a side as it went live and strategyMinSeconds
+    const one = oneRound || strategy;
     let why = null;
     if (how === "cancelled") why = "the match was cancelled";
     else if (!winner) why = "the match had no winner";
-    else if (Math.max(bots, m.bots || 0) > 0) why = "bots played"; // at the start or at the end
-    else if (rounds < (oneRound ? 1 : c.minRounds)) why = oneRound ? "no round was played" : "fewer than " + c.minRounds + " rounds"; // a mode that plays one round (Assault, Capture the Flag) is rated on that round and the minimum time
-    else if (t - m.started_at < c.minSeconds) why = "shorter than " + Math.ceil(c.minSeconds / 60) + " minutes";
-    else if (c.minRoundSeconds > 0 && rounds > 0 && (t - m.started_at) / rounds < c.minRoundSeconds) why = "its rounds ran faster than a round can be played";
+    else if (!strategy && Math.max(bots, m.bots || 0) > 0) why = "bots played"; // at the start or at the end
+    else if (strategy && length < stLength) why = "shorter than " + Math.ceil(stLength / 60) + " minutes";
+    else if (strategy && Math.min(m.proven1 || 0, m.proven2 || 0) < stNeed) why = "fewer than " + stNeed + " proven players a side when it went live";
+    else if (rounds < (one ? 1 : c.minRounds)) why = one ? "no round was played" : "fewer than " + c.minRounds + " rounds"; // a mode that plays one round (Assault, Capture the Flag) is rated on that round and the minimum time
+    else if (length < c.minSeconds) why = "shorter than " + Math.ceil(c.minSeconds / 60) + " minutes";
+    else if (c.minRoundSeconds > 0 && rounds > 0 && length / rounds < c.minRoundSeconds) why = "its rounds ran faster than a round can be played";
 
+    // who counts: half its rounds, or a leaver after a round; in Strategy half its time, or a leaver after strategyLeftSeconds
     const half = Math.ceil(rounds / 2);
-    const counts = (p) => (p.left ? p.rounds >= 1 : p.rounds >= half);
+    const leaver = strategy ? (p) => p.left && p.seconds >= c.strategyLeftSeconds : (p) => p.left && p.rounds >= 1;
+    const counts = strategy ? (p) => (p.left ? leaver(p) : p.seconds * 2 >= length) : (p) => (p.left ? p.rounds >= 1 : p.rounds >= half);
     if (how !== "cancelled" && winner) {
       for (const s of [1, 2]) {
         for (const p of sides[s].proven) {
-          const r = p.left && p.rounds >= 1 ? "left" : counts(p) ? (s === winner ? "win" : "loss") : null;
+          const r = leaver(p) ? "left" : counts(p) ? (s === winner ? "win" : "loss") : null;
           q.result.run(r, m.id, p.acct);
         }
       }
@@ -846,7 +907,9 @@ export function createCompete(deps) {
       if (!no) {
         const n1 = sides[1].proven.filter(counts).length;
         const n2 = sides[2].proven.filter(counts).length;
-        if (scope === "n") {
+        if (strategy && (n1 < stNeed || n2 < stNeed)) {
+          no = "Strategy needs " + stNeed + " proven players a side at the end";
+        } else if (scope === "n") {
           if (n1 < c.networkMinPerSide || n2 < c.networkMinPerSide) no = "the H9 ladder needs " + c.networkMinPerSide + " proven players a side";
         } else if (n1 < 1 || n2 < 1) {
           no = "each side needs a proven player";
@@ -862,9 +925,9 @@ export function createCompete(deps) {
         for (const p of sides[s].proven) {
           if (!counts(p)) continue;
           const won = !p.left && s === winner;
-          const now0 = rating(scope, m.ladder, p.acct, t);
+          const now0 = rating(scope, table, p.acct, t);
           const pts = won ? (scope === "n" ? Math.min(c.winPoints, eloRoom(p.acct, t)) : c.winPoints) : -Math.min(now0.elo, c.lossPoints);
-          q.rateResult.run(pts, won ? 1 : 0, won ? 0 : 1, t, scope, m.ladder, p.acct);
+          q.rateResult.run(pts, won ? 1 : 0, won ? 0 : 1, t, scope, table, p.acct);
           q.delta.run(m.id, scope, p.acct, pts, 0, 0, 0, won ? 1 : 0, won ? 0 : 1, 1);
         }
       }
@@ -877,7 +940,7 @@ export function createCompete(deps) {
         for (const p of sides[s].proven) {
           if (p.left || !counts(p)) continue;
           const won = ratedN && s === winner;
-          giveXp(m.id, p.acct, matchXp(cfg, q.player.get(m.id, p.acct), won, ratingFor(p.acct, m.ladder)), t, server);
+          giveXp(m.id, p.acct, matchXp(cfg, q.player.get(m.id, p.acct), won, ratingFor(p.acct, table), strategy), t, server);
         }
       }
     }
@@ -897,7 +960,7 @@ export function createCompete(deps) {
     const drop = scopes ? all.filter((k) => scopes.includes(k)) : all;
     for (const d of q.deltas.all(m.id)) {
       if (!drop.includes(d.scope)) continue;
-      q.unrate.run(d.delta, d.kills, d.deaths, d.headshots, d.wins, d.losses, d.matches, d.assists || 0, d.scope, m.ladder, d.account_id);
+      q.unrate.run(d.delta, d.kills, d.deaths, d.headshots, d.wins, d.losses, d.matches, d.assists || 0, d.scope, tableOf(m), d.account_id);
     }
     const relevelled = new Set();
     if (drop.includes("n")) {
@@ -923,6 +986,8 @@ export function createCompete(deps) {
     const t = now();
     const { keys, communityId } = scopesFor(server);
     const index = clientIdIndex(server);
+    // a Strategy match, by its mode or its map's name as modes.js has them, rates in Strategy's table and on Strategy's rule
+    const track = body.ladder === "match" && modeFor(body.map, body.mode) === "Strategy" ? "strategy" : null;
     let id = 0;
     let proven = 0;
     tx(() => {
@@ -930,16 +995,21 @@ export function createCompete(deps) {
       q.ensureServer.run(server);
       q.touchServer.run(t, server);
       id = Number(q.insertMatch.run(server, communityId, keys.join(" "), body.ladder, cleanMap(body.map), cleanText(body.mode, 48) || null,
-        t, t, whole(body.humans, 1000), whole(body.bots, 1000), currentSeason().id).lastInsertRowid);
+        t, t, whole(body.humans, 1000), whole(body.bots, 1000), currentSeason().id, track).lastInsertRowid);
       const m = q.match.get(id);
+      const onSide = { 1: 0, 2: 0 };
       for (const [cid, side] of roster) {
         const acct = index.get(cid);
-        if (acct && see(m, server, acct, side)) proven++;
+        if (acct && see(m, server, acct, side)) {
+          proven++;
+          if (side) onSide[side]++;
+        }
       }
+      if (track) q.startSides.run(onSide[1], onSide[2], id);
     });
     enrollment.serverIdFor(server);
-    log.info("presence.compete.start", { server, match: id, ladder: body.ladder, scopes: keys.map(kindOf).join(","), proven });
-    rc.json(200, { ok: true, match: id, scopes: keys.map(kindOf), proven });
+    log.info("presence.compete.start", { server, match: id, ladder: track || body.ladder, scopes: keys.map(kindOf).join(","), proven });
+    rc.json(200, { ok: true, match: id, scopes: keys.map(kindOf), proven, table: track || body.ladder });
   }, { csrf: false });
 
   router.post("/api/presence/compete/kills", async (req, res, rc) => {
@@ -1000,13 +1070,19 @@ export function createCompete(deps) {
     if (!HOWS.includes(r.how)) throw new HttpError(400, "bad_request", "result.how: finished, forfeit or cancelled.");
     const players = readEnd(body.players === undefined ? [] : body.players);
     const o = body.others && typeof body.others === "object" ? body.others : {};
+    // botSides { "1": n, "2": n }: the most bots seen on each side at once, kept to be shown (as not rated); optional.
+    // rule { minPerSide, minSeconds }: a Strategy server's own numbers, taken only where they ask for more than the site's
+    const b = body.botSides && typeof body.botSides === "object" && !Array.isArray(body.botSides) ? body.botSides : null;
+    const ru = body.rule && typeof body.rule === "object" && !Array.isArray(body.rule) ? body.rule : {};
     const t = now();
     const index = clientIdIndex(server);
     let out = null;
     tx(() => {
+      if (b) q.botSides.run(whole(b["1"], 1000), whole(b["2"], 1000), m.id);
       out = finish(m, server, index, {
         how: r.how, winner: r.winner === 1 || r.winner === 2 ? r.winner : 0, score1: r.score1, score2: r.score2,
         rounds: whole(r.rounds, 1000), oneRound: r.oneRound === 1 || r.oneRound === true, players, others: { 1: whole(o["1"], 1000), 2: whole(o["2"], 1000) }, bots: whole(body.bots, 1000),
+        rule: { minPerSide: whole(ru.minPerSide, 64), minSeconds: whole(ru.minSeconds, 86400) },
       }, t);
     });
     // each proven player's change in this match, by slot-free id: the server scope and the H9 ladder
@@ -1020,7 +1096,7 @@ export function createCompete(deps) {
       };
       changes[p.id] = { server: d("s:" + server), network: d("n") };
     }
-    log.info("presence.compete.end", { server, match: m.id, how: r.how, rated: out.rated });
+    log.info("presence.compete.end", { server, match: m.id, how: r.how, table: tableOf(m), rated: out.rated });
     rc.json(200, { ok: true, match: m.id, rated: out.rated, why: out.why, changes });
   }, { csrf: false });
 
@@ -1061,7 +1137,7 @@ export function createCompete(deps) {
 
   router.post("/api/presence/compete/rating", async (req, res, rc) => {
     const { server, body } = await signed(req, rc, 4096);
-    const ladder = body.ladder === "dm" ? "dm" : "match";
+    const ladder = asTable(body.ladder);
     if (!Array.isArray(body.ids) || body.ids.length > 64 || !body.ids.every((x) => CLIENT_ID.test(String(x)))) {
       throw new HttpError(400, "bad_request", "ids: at most 64 h9_clientids.");
     }
@@ -1163,7 +1239,7 @@ export function createCompete(deps) {
     return { scope: "s:" + enrollment.serverIdFor(server), kind: "server", name: serverName(server) };
   }
 
-  const ladderOf = (v) => (v === "dm" ? "dm" : "match");
+  const ladderOf = asTable;
   const line = (r, rank) => ({
     rank, username: r.username, level: r.level ? r.level : levelConfig().showZero ? 0 : null, elo: r.elo, kills: r.kills, deaths: r.deaths, headshots: r.headshots,
     assists: r.assists === undefined ? null : r.assists,
@@ -1207,9 +1283,15 @@ export function createCompete(deps) {
   // The ladder's player page: the level and every table it may show to this viewer, whatever the
   // account's switches; its matches (where and when it played) only while SHOW WHICH SERVER AND MAP
   // and SHOW WHEN I WAS LAST SEEN let others see them (everything: the account itself, a site admin).
+  // A match's ladder reads "strategy" for a Strategy match (its table); strategy counts the Strategy
+  // matches the account commanded (half its time in them or more) and won, over its whole career.
   function playerView(account, viewer, everything) {
     const priv = everything ? { playtime: true, where: true, lastSeen: true } : privacyOf(account.id);
-    const out = { username: account.username, level: publicLevel(account.id), elo: eloOf(account.id), ratings: [], matches: null };
+    const cmd = q.commandedOf.get(account.id);
+    const out = {
+      username: account.username, level: publicLevel(account.id), elo: eloOf(account.id), ratings: [], matches: null,
+      strategy: { commanded: cmd.n, commandedWon: cmd.won },
+    };
     for (const r of q.ratingsOf.all(account.id)) {
       const sv = scopeView(r.scope, viewer);
       if (!sv) continue;
@@ -1221,10 +1303,13 @@ export function createCompete(deps) {
         const priv2 = community.privateCommunityOf(m.server);
         if (priv2 && !isMember(viewer, priv2)) continue;
         const d = q.deltaOf.get(m.id, "s:" + m.server, account.id);
+        const st = m.track === "strategy";
         out.matches.push({
-          id: m.id, ladder: m.ladder, map: m.map, mode: m.mode, server: serverName(m.server), started: iso(m.started_at), ended: iso(m.ended_at),
+          id: m.id, ladder: tableOf(m), map: m.map, mode: st ? "Strategy" : m.mode, server: serverName(m.server), started: iso(m.started_at), ended: iso(m.ended_at),
           status: m.status, how: m.how, rated: m.rated === 1, side: m.side, result: m.p_result, place: m.p_place,
           kills: m.p_kills, deaths: m.p_deaths, headshots: m.p_headshots, assists: m.p_assists, change: d ? d.delta : null,
+          ...(st ? { captures: m.p_st_captures, buildings: m.p_st_buildings, command: m.p_st_command,
+            commanded: commanded({ st_command: m.p_st_command, seconds: m.p_seconds }) } : {}),
         });
       }
     }
@@ -1260,6 +1345,7 @@ export function createCompete(deps) {
     if (priv && !isMember(rc.account, priv)) throw new HttpError(404, "not_found", "No such match.");
     const admin = isSiteAdmin(rc.account);
     const scopes = m.scopes.split(" ").filter(Boolean);
+    const st = m.track === "strategy";
     const players = q.players.all(m.id).map((p) => {
       const a = p.account_id ? accounts.getById(p.account_id) : null;
       const shown = a && (admin || (rc.account && rc.account.id === a.id) || privacyOf(a.id).where);
@@ -1272,12 +1358,16 @@ export function createCompete(deps) {
         name: a ? (shown ? a.username : "a hidden player") : "a deleted player", linked: !!shown,
         side: p.side, kills: p.kills, deaths: p.deaths, headshots: p.headshots, assists: p.assists, teamkills: p.teamkills,
         rounds: p.rounds, seconds: p.seconds, result: p.result, place: p.place, change,
+        ...(st ? { captures: p.st_captures, buildings: p.st_buildings, command: p.st_command, commanded: commanded(p) } : {}),
       };
     });
     const cm = m.community_id ? q.communityById.get(m.community_id) : null;
     const mine = !!rc.account && q.player.get(m.id, rc.account.id);
+    // a Strategy match: its table and mode read "strategy" and "Strategy", and its bots, never rated, are counted on each side
     rc.json(200, {
-      id: m.id, ladder: m.ladder, map: m.map, mode: m.mode, server: serverName(m.server), serverId: enrollment.serverIdFor(m.server),
+      id: m.id, ladder: tableOf(m), map: m.map, mode: st ? "Strategy" : m.mode, server: serverName(m.server), serverId: enrollment.serverIdFor(m.server),
+      bots: m.bots || 0, botSides: m.bots1 === null || m.bots1 === undefined ? null : [m.bots1, m.bots2 || 0],
+      ...(st ? { strategy: { minPerSide: c.strategyMinPerSide, minMinutes: Math.ceil(c.strategyMinSeconds / 60), atStart: [m.proven1 || 0, m.proven2 || 0] } } : {}),
       community: cm && (cm.visibility !== "private" || isMember(rc.account, cm)) ? { slug: cm.slug, name: cm.name } : null,
       scopes: scopes.map(kindOf), started: iso(m.started_at), ended: iso(m.ended_at), status: m.status, how: m.how,
       winner: m.winner, score: m.score1 === null ? null : [m.score1, m.score2], rounds: m.rounds, rated: m.rated === 1, why: m.why,
@@ -1575,7 +1665,7 @@ export function createCompete(deps) {
     let ladder = null;
     if (body.field === "elo") {
       key = scopeFor(body.scope || "network", rc.account).key;
-      ladder = body.ladder === "dm" ? "dm" : "match";
+      ladder = asTable(body.ladder);
     }
     if (typeof auth.confirmAdmin !== "function") throw new HttpError(503, "not_ready", "This h9web cannot check an admin's password here.");
     const actor = await auth.confirmAdmin(rc, body.password);

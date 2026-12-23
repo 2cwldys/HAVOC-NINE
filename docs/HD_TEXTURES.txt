@@ -119,6 +119,11 @@ SKYBOXES ARE COVERED TOO, by a pass of their own. gfx\env\ holds 25 sets of six 
 any wad, bsp, mdl or spr, so extract.mjs never sees them. tools\texpack\skies.py makes each set
 4x into materials\gfx\env (section 5). The 25 are 366 MB of the pack.
 
+A SKY OF OUR OWN goes in tools\texpack\skies_own\<set>\ as rt bk lf ft up dn .png: skies.py places those
+six in place of an upscale, without the model. tsccity_ (ts_lobby) is one: its 256 px city came out of
+the upscaler as crooked boxes, so it is a city built in Blender (city.py beside the pictures). Players
+without HD textures keep the original.
+
 GLASS IS NOT UPSCALED BUT DRAWN NEW. The old glass textures are dirty streaks, and four times the size
 is four times the dirt. tools\texpack\art.mjs makes clear panes with a soft reflection for glass_med,
 glass_bright, glass_dark and h9p_glass; place.mjs puts them in place of the upscale. How clear a pane is
@@ -447,6 +452,13 @@ blobs first and manifest.json last, and every delivery after that is a delta lik
 THE ORDER MATTERS AND IT IS NOT OPTIONAL. Upload blobs first, swap the manifest last. A manifest
 that names blobs which are not there yet gives every client that polls in between a run of 404s,
 and the updater reports exactly that: "the site has no file <sha> that its manifest names".
+
+A FEW FILES ONLY. The delivery removes every blob that dist\files\hd here does not hold, so never turn
+[deploy] hd on with a folder that has only the new textures in it: the host would lose the rest of the
+pack. Either publish the whole pack first, or add the few by hand, as the ts_lobby sky went out with 1.75:
+take the host's manifest.json, change the rows of those files (sha256, size), copy the new blobs into
+site\files\hd, check each against its name and that no file of the new manifest is missing, and put
+the new manifest.json in place last. Keep the old one.
 
 WHAT NEVER CARRIES THE TEXTURES
 

@@ -1,0 +1,154 @@
+diff --git a/dlls/bot_commands.cpp b/dlls/bot_commands.cpp
+index f421213..a63ea9f 100644
+--- a/dlls/bot_commands.cpp
++++ b/dlls/bot_commands.cpp
+@@ -62,6 +62,7 @@
+ 
+ #include "bot_commands.h"
+ #include "bot_menu.h"
++#include "bot_mapgate.h"
+ 
+ extern CBotGlobals gBotGlobals;
+ extern CWaypointLocations WaypointLocations;
+@@ -2160,9 +2161,32 @@ void SetupCommands()
+ 	gBotGlobals.m_BotCvars.AddCvar(new CRemoveBotCommand());
+ }
+ 
++// the bots asked for while a map loads (CHANGE 44)
++CBotMapGate gBotMapGate;
++
+ void RCBot_ServerCommand()
+ {
+ 	const char* pcmd = CMD_ARGV(1);
++
++	if (pcmd && std::strcmp(pcmd, "addbot") == 0)
++	{
++		// no quote and no end of a command goes into the line it is asked for with again
++		std::string sLine = "rcbot addbot";
++		for (int i = 2; i <= 5 && CMD_ARGV(i) && *CMD_ARGV(i); i++)
++		{
++			std::string sArg = CMD_ARGV(i);
++			for (char& c : sArg)
++				if (c == '"' || c == '\n' || c == '\r')
++					c = ' ';
++			sLine += " \"" + sArg + "\"";
++		}
++		if (!gBotMapGate.Ask(sLine + "\n"))
++		{
++			BotMessage(nullptr, 0, "The map is loading: the bot joins when it runs");
++			return;
++		}
++	}
++
+ 	const char* arg1 = CMD_ARGV(2);
+ 	const char* arg2 = CMD_ARGV(3);
+ 	const char* arg3 = CMD_ARGV(4);
+diff --git a/dlls/bot_mapgate.h b/dlls/bot_mapgate.h
+new file mode 100644
+index 0000000..44842f8
+--- /dev/null
++++ b/dlls/bot_mapgate.h
+@@ -0,0 +1,54 @@
++// H9 (CHANGE 44): no bot joins while a map loads.
++//
++// A plugin of the old map asks for a bot with a server command, and the command can still wait in the engine's buffer when the map
++// changes. The game runs that buffer itself while the new map loads: worldspawn deletes the old game rules and InstallGameRules
++// executes game.cfg (SERVER_EXECUTE) before it makes the new ones. "rcbot addbot" run there called the game's ClientConnect, which
++// called into the deleted rules, and the server crashed (a call to address 0; srv174, 2026-12-22). So an "addbot" that comes
++// before ServerActivate is kept, and carried out once the map runs, one a frame.
++#ifndef BOT_MAPGATE_H
++#define BOT_MAPGATE_H
++
++#include <cstddef>
++#include <deque>
++#include <string>
++
++class CBotMapGate
++{
++public:
++	// more than the bot slots of a server would only be refused later
++	static constexpr std::size_t MOST = 32;
++
++	void MapDown() { m_bUp = false; }
++	void MapUp() { m_bUp = true; }
++	bool IsUp() const { return m_bUp; }
++
++	// true: carry the command out now. False: it is kept, or dropped with MOST of them kept already.
++	bool Ask(const std::string& line)
++	{
++		if (m_bUp)
++			return true;
++		if (m_Kept.size() < MOST)
++			m_Kept.push_back(line);
++		return false;
++	}
++
++	// a kept command to carry out this frame, in the order they came
++	bool Next(std::string& line)
++	{
++		if (!m_bUp || m_Kept.empty())
++			return false;
++		line = m_Kept.front();
++		m_Kept.pop_front();
++		return true;
++	}
++
++	std::size_t Kept() const { return m_Kept.size(); }
++
++private:
++	bool m_bUp = false;   // rcbot loads with the server only (PT_STARTUP), so before the first map
++	std::deque<std::string> m_Kept;
++};
++
++extern CBotMapGate gBotMapGate;
++
++#endif
+diff --git a/dlls/dll.cpp b/dlls/dll.cpp
+index a7dcd1b..ab9d337 100644
+--- a/dlls/dll.cpp
++++ b/dlls/dll.cpp
+@@ -75,6 +75,7 @@
+ #include "waypoint.h"
+ #include "bot_commands.h"
+ #include "bot_briefcase.h"
++#include "bot_mapgate.h"
+ 
+ #ifndef RCBOT_META_BUILD
+ extern GETENTITYAPI other_GetEntityAPI;
+@@ -195,6 +196,9 @@ void GameDLLInit()
+ ///////////////////////////////////////////////////////////////////
+ int DispatchSpawn(edict_t* pent)
+ {
++	if (std::strcmp(STRING(pent->v.classname), "worldspawn") == 0)
++		gBotMapGate.MapDown();   // the old map's game rules go now: no bot joins until ServerActivate (CHANGE 44)
++
+ 	if (gpGlobals->deathmatch)
+ 	{
+ 		char* pClassname = const_cast<char*>(STRING(pent->v.classname));
+@@ -1089,6 +1093,7 @@ void ClientUserInfoChanged(edict_t* pEntity, char* infobuffer)
+ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
+ {
+ 	std::memset(gBotGlobals.m_iJoiningClients, 0, sizeof(int) * MAX_PLAYERS);
++	gBotMapGate.MapUp();
+ 
+ 	//	gBotGlobals.m_iJoiningClients = 0;
+ #ifdef RCBOT_META_BUILD
+@@ -1106,6 +1111,7 @@ void ServerDeactivate()
+ 	// free our memory, I call it local meaning not everywhere,
+ 	// since we are only changing maps, not quitting the game
+ 	// usually when this function is called...
++	gBotMapGate.MapDown();
+ 	gBotGlobals.FreeLocalMemory();
+ 
+ 	gBotGlobals.m_bNetMessageStarted = false;
+@@ -1179,6 +1185,10 @@ void StartFrame()
+ {
+ 	gBotGlobals.StartFrame();
+ 
++	std::string sKept;
++	if (gBotMapGate.Next(sKept))   // a bot asked for while the map loaded (CHANGE 44)
++		SERVER_COMMAND(const_cast<char*>(sKept.c_str()));
++
+ #ifdef RCBOT_META_BUILD
+ 	RETURN_META(MRES_IGNORED);
+ #else

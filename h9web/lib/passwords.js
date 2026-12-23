@@ -1,15 +1,18 @@
 // Passwords: scrypt with a random 16-byte salt per hash and a server-side pepper.
 //
-// Stored form:  $scrypt$ln=15,r=8,p=3,k=1$<salt, base64>$<32-byte hash, base64>
+// Stored form:  $scrypt$ln=15,r=8,p=3,k=2$<salt, base64>$<32-byte hash, base64>
 //   ln, r, p   scrypt's cost (N = 2^ln); each hash keeps its own, so the cost can be raised later
 //              and older hashes are redone at their owner's next sign-in
-//   k=1        the password went through HMAC-SHA256 with secrets.json's passwordPepper first, so
-//              a copy of the database alone is not enough to try guesses offline
+//   k=2        scrypt's result went through HMAC-SHA256 with secrets.json's passwordPepper, so a
+//              copy of the database alone is not enough to try guesses offline
+//   k=1        the older order, the pepper before scrypt (passwords-k1.js): still checked, and
+//              redone as k=2 at its owner's next sign-in
 // The password is NFKC-normalised first, so the same text typed on different devices matches.
 // Hashes are compared in constant time. At most maxConcurrent hashes run at once (each holds
 // 128 * 2^ln * r bytes); the rest wait in a short queue, and past that the caller gets "busy".
 
 import crypto from "node:crypto";
+import { pepperFirst } from "./passwords-k1.js";
 
 const PREFIX = "$scrypt$";
 
@@ -25,7 +28,7 @@ export class PasswordHasher {
   constructor({ pepper, ln = 15, r = 8, p = 3, maxConcurrent = 2, maxQueue = 64 }) {
     if (!Buffer.isBuffer(pepper) || pepper.length < 32) throw new Error("passwords: a 32-byte pepper is needed");
     this.pepper = pepper;
-    this.params = { ln, r, p, k: 1 };
+    this.params = { ln, r, p, k: 2 };
     this.maxConcurrent = maxConcurrent;
     this.maxQueue = maxQueue;
     this.running = 0;
@@ -35,7 +38,7 @@ export class PasswordHasher {
 
   input(password, k) {
     const bytes = Buffer.from(String(password).normalize("NFKC"), "utf8");
-    return k === 1 ? crypto.createHmac("sha256", this.pepper).update(bytes).digest() : bytes;
+    return k === 1 ? pepperFirst(bytes, this.pepper) : bytes;
   }
 
   async slot(fn) {
@@ -54,9 +57,10 @@ export class PasswordHasher {
     }
   }
 
-  derive(password, salt, { ln, r, p, k }) {
+  async derive(password, salt, { ln, r, p, k }) {
     const N = 2 ** ln;
-    return this.slot(() => scryptAsync(this.input(password, k), salt, 32, { N, r, p, maxmem: 128 * N * r * 2 + 1048576 }));
+    const slow = await this.slot(() => scryptAsync(this.input(password, k), salt, 32, { N, r, p, maxmem: 128 * N * r * 2 + 1048576 }));
+    return k === 2 ? crypto.createHmac("sha256", this.pepper).update(slow).digest() : slow;
   }
 
   async hash(password) {
@@ -71,7 +75,7 @@ export class PasswordHasher {
     if (!m) return null;
     const params = { ln: +m[1], r: +m[2], p: +m[3], k: m[4] === undefined ? 0 : +m[4] };
     // bounds, so a damaged row cannot ask for gigabytes
-    if (params.ln < 10 || params.ln > 20 || params.r < 1 || params.r > 32 || params.p < 1 || params.p > 16 || params.k > 1) return null;
+    if (params.ln < 10 || params.ln > 20 || params.r < 1 || params.r > 32 || params.p < 1 || params.p > 16 || params.k > 2) return null;
     const salt = Buffer.from(m[5], "base64");
     const key = Buffer.from(m[6], "base64");
     if (salt.length < 16 || key.length !== 32) return null;

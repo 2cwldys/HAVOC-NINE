@@ -1,0 +1,45 @@
+H9 RADAR MAKER -- COMMAND LINE
+==============================
+
+The window's work without the window: the same code (core\overview.py), the same files.
+
+    h9radar make <map.bsp | map.map> [more maps] [options]
+    h9radar <maps> [options]                   the same (h9radar.exe, the console program, only)
+    h9radar --check                            what it found (numpy, Pillow, tkinter, the game folder), then exit
+    h9radar --selftest                         make, draw and check two small maps and a .map, then exit (0 = passed)
+
+In the built folder it is dist\H9RadarMaker\h9radar.exe; from source, .venv\Scripts\python h9radar.py (setup.cmd makes the .venv).
+H9RadarMaker.exe with no arguments, or with maps, opens the window. Exit status: 0 done, 1 a map failed (the others are still made),
+2 wrong use.
+
+Each map gives <map>.spr and <map>.txt (what the game loads from gfx\overviews) and <map>_overview.png, beside the map unless --out.
+
+OPTIONS
+    --out <folder>        write there instead of beside the map
+    --install             also copy the .spr and .txt into <game>\gfx\overviews
+    --game <folder>       the mod folder for --install (default: the map's own when it is in <mod>\maps, else the H9XASH\ts the
+                          program sits under); its WADs are searched too
+    --size <pixels>       256, 512, 1024 (default) or 2048
+    --style terrain|tactical
+                          terrain: textures, baked light, relief, shadows; tactical: flat colours, hard outlines, height bands
+    --interiors           the cutaway (the default for a .bsp): the highest floor players reach under a roof, walls as dark lines,
+                          roofs as a light veil with their edges
+    --roofs               the map as from the sky
+    --floors              also <map>_level0.png, _level1.png ...: one picture per storey players reach (0 the lowest)
+    --level <n>           the sprite shows storey n instead of the cutaway
+    --edge <units>        half the square's side (default: the map's extent and a margin)
+    --centre <x,y>        the square's middle (default: the map's middle); --centre origin is 0,0, which a client older than the
+                          centre line needs (README.txt, section 6)
+    --margin <units>      room round the map (default: enough for the faded border)
+    --zmax <z>, --zmin <z>  leave out surfaces above / below a height
+    --all-parts           keep the scenery round the map and far-off rooms in the square
+    --no-light            ignore the baked light
+    --no-shadows          no sun shadows
+    --wad <file|folder>   more WADs to take textures from (may be repeated)
+    --name <name>         the files' name (one map only)
+
+EXAMPLES
+    h9radar make C:\game\ts\maps\ts_metro.bsp
+    h9radar make H9XASH\ts\maps\h9_st_mymap.bsp --install
+    h9radar make mymap.map --style tactical --size 2048 --out C:\temp\radar
+    h9radar make mymap.bsp --floors --level 1

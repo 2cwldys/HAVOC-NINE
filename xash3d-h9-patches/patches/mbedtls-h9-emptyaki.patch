@@ -1,0 +1,17 @@
+diff --git a/library/x509_crt.c b/library/x509_crt.c
+index 3232760..7589828 100644
+--- a/library/x509_crt.c
++++ b/library/x509_crt.c
+@@ -633,6 +633,12 @@ static int x509_get_authority_key_id(unsigned char **p,
+                                  MBEDTLS_ERR_ASN1_LENGTH_MISMATCH);
+     }
+ 
++    /* H9: every field is OPTIONAL (RFC 5280, 4.2.1.1), so an empty sequence is a valid one. Avast's
++     * scanner root has it, and was refused as a whole for it */
++    if (len == 0) {
++        return 0;
++    }
++
+     ret = mbedtls_asn1_get_tag(p, end, &len,
+                                MBEDTLS_ASN1_CONTEXT_SPECIFIC);
+ 

@@ -1,0 +1,12 @@
+// HAVOC 9: the ACID RUST HOUND: the Rust Hound (rust_hound_mutant), tougher; its blows burn with acid, and now and then it throws a ball of acid (monsters/mutant_variant_acid).
+// Its model's skin 2 is its own paint.
+#scope server
+{
+	const H9V_NAME "an|Acid Rust Hound"
+	const H9V_HP 220
+	const H9V_EXP 85
+	const H9V_SKIN 2
+}
+
+#include monsters/rust_hound_mutant
+#include monsters/mutant_variant_acid

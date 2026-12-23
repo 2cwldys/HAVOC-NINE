@@ -1,0 +1,8 @@
+# st_supply: the body's atlas and the track band (neutral, whole); the other skins are the st_supply_*.bmp files
+newmtl st_supply
+Kd 1 1 1
+map_Kd st_supply.bmp
+
+newmtl st_supply_track
+Kd 1 1 1
+map_Kd st_supply_track.bmp

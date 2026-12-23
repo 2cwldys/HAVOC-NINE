@@ -4,13 +4,13 @@
 //                     v enabled stopping public direct relay direct_public require_account service ttl uses name map players
 //                     maxplayers password time end. The helper reads it every second and ignores a file that does not end in end=1.
 //   h9_p2p_cmd.txt    appended by the plugin: "<unix time> <number> <command>", the command being
-//                     invite <label> [direct] [account] | kick <n> | revoke <invite> | close | public <0|1> | quit.
+//                     invite <label> [direct] [account] | kick <n> | out <n> left|kick|ban [minutes] | unban [account] | revoke <invite> | close | public <0|1> | quit.
 //                     The helper reads from where it stopped, drops a line older than 30 s, and empties the file when it has read it all.
 //   h9_p2p_out.txt    appended by the helper: "<unix time> <type> [re=<number>] <fields>" with the types
 //                       status      <text>                     (the first word of the text names it: beat, opened, closed, public ...)
 //                       invite      <code> <label> id=<id> ttl=<s> uses=<n> exp=<unix> [snap]
 //                       invite-end  <id> <used|revoked|expired|closed>
-//                       joiner      <n> <label> <account|-> <invite id|-> <relay|direct> [public] [snap]
+//                       joiner      <n> <label> <account|-> <invite id|-> <relay|direct> [public] [web=<its address here>] [snap]
 //                       left        <n> <reason>
 //                       error       <text>
 //                     re=<number> is the number of the command the line answers; snap marks a line that repeats what is already known
@@ -68,6 +68,8 @@ export function parseState(text) {
     relay: flag("relay", true),
     directPublic: flag("direct_public", false),
     requireAccount: flag("require_account", false),
+    // browser players. A plugin from before 1.75 does not write it and could not show who is one: no
+    web: flag("web", false),
     service: printable(kv.service, 200).trim(),
     ttl: num("ttl", 600, 10, 900),
     uses: num("uses", 1, 1, 8),
@@ -112,6 +114,7 @@ export class HostIpc extends EventEmitter {
     this.lastOpenError = "";
     this.joiners = new Map(); // n -> { n, flow, label, account, invite, path, public }
     this.byFlow = new Map();
+    this.outFlows = new Map(); // n -> flow of the browser players who are gone, the last 32
     this.invites = new Map(); // id -> { id, code, label, exp (unix s), usesLeft, ttl }
     this.nextN = 1;
     this.cmdOff = 0;
@@ -217,6 +220,7 @@ export class HostIpc extends EventEmitter {
     this.reconcile();
     this.sweep(t);
     this.listingTick(t);
+    this.webTick();
     if (t - this.lastBeat >= this.o.beatEveryMs) this.beat(t);
     if (t - this.lastPid >= 5000) this.writePid();
   }
@@ -333,7 +337,7 @@ export class HostIpc extends EventEmitter {
       return;
     }
     const h = this.o.makeHost({
-      service, token: this.o.token, game: this.o.game, name: st.name, direct: st.direct, relay: st.relay,
+      service, token: this.o.token, game: this.o.game, name: st.name, direct: st.direct, relay: st.relay, web: st.web,
       allowPrivatePeers: this.o.allowPrivatePeers, bindAddress: this.o.bindAddress,
     });
     h.on("error", (e) => this.note("error", "socket: " + printable(e && e.message, 80)));
@@ -360,6 +364,7 @@ export class HostIpc extends EventEmitter {
     }
     this.openFailures = 0;
     this.host = h;
+    this.webTold = st.web;
     this.pub = { listed: false, disabled: false, busy: false, nextAt: 0, error: "", failing: false };
     this.emitLine("status", "opened session=" + printable(h.session, 6) + " direct=" + (h.direct ? 1 : 0) + " relay=" + (h.relay ? 1 : 0));
     this.say("the path is open (" + (h.relay ? "relay" : "no relay") + (h.direct ? ", direct allowed" : ", relay only") + ")");
@@ -404,7 +409,7 @@ export class HostIpc extends EventEmitter {
     const n = this.nextN++;
     const rec = {
       n, flow: j.flow, label: word(j.public ? "public" : j.label, 24, "friend"), account: j.account && j.account.name ? word(j.account.name, 32, "?") : "-",
-      invite: j.invite ? word(j.invite, 16, "-") : "-", path: "relay", public: !!j.public,
+      invite: j.invite ? word(j.invite, 16, "-") : "-", path: "relay", public: !!j.public, web: !!j.web, at: /^127\.[\d.]+:\d+$/.test(j.loopback || "") ? j.loopback : "",
     };
     this.joiners.set(n, rec);
     this.byFlow.set(j.flow, n);
@@ -417,7 +422,7 @@ export class HostIpc extends EventEmitter {
       }
     }
     this.writeJoiner(rec, false);
-    this.say(rec.label + " joined" + (rec.account !== "-" ? " (account " + rec.account + ")" : "") + ", number " + n);
+    this.say(rec.label + (rec.web ? " (browser)" : "") + " joined" + (rec.account !== "-" ? " (account " + rec.account + ")" : "") + ", number " + n);
   }
 
   onPath(h, p) {
@@ -437,12 +442,16 @@ export class HostIpc extends EventEmitter {
     const rec = this.joiners.get(n);
     this.byFlow.delete(g.flow);
     this.joiners.delete(n);
+    if (rec && rec.web) {
+      this.outFlows.set(n, g.flow);
+      if (this.outFlows.size > 32) this.outFlows.delete(this.outFlows.keys().next().value);
+    }
     this.emitLine("left", n + " " + word(g.reason, 40, "gone"));
     if (rec) this.say(rec.label + " left (" + printable(g.reason, 40) + ")");
   }
 
   writeJoiner(j, snap) {
-    this.emitLine("joiner", [j.n, j.label, j.account, j.invite, j.path].join(" ") + (j.public ? " public" : "") + (snap ? " snap" : ""));
+    this.emitLine("joiner", [j.n, j.label, j.account, j.invite, j.path].join(" ") + (j.public ? " public" : "") + (j.web ? " web=" + (j.at || "?") : "") + (snap ? " snap" : ""));
   }
 
   writeInvite(inv, re, snap) {
@@ -460,6 +469,20 @@ export class HostIpc extends EventEmitter {
 
   postListing(h, body) {
     return h.listing(body);
+  }
+
+  // h9_p2p_web was changed: the relay hears it, and with 0 the browser players who are in leave at once
+  webTick() {
+    const h = this.host, st = this.state;
+    if (!h || !st || !h.allowWeb || this.webBusy || this.webTold === st.web) return;
+    this.webBusy = true;
+    const want = st.web;
+    h.allowWeb(want).then((r) => {
+      if (r.status === 200) {
+        this.webTold = want;
+        this.emitLine("status", "browser players " + (want ? "may come in" : "may not come in"));
+      }
+    }).catch(() => {}).finally(() => { setTimeout(() => { this.webBusy = false; }, 1000).unref(); });
   }
 
   listingTick(t) {
@@ -574,6 +597,8 @@ export class HostIpc extends EventEmitter {
     switch (c.verb) {
       case "invite": return this.cmdInvite(c);
       case "kick": return this.cmdKick(c);
+      case "out": return this.cmdOut(c);
+      case "unban": return this.cmdUnban(c);
       case "revoke": return this.cmdRevoke(c);
       case "close": return this.cmdClose(c);
       case "public": return this.cmdPublic(c);
@@ -611,7 +636,23 @@ export class HostIpc extends EventEmitter {
     const rec = this.joiners.get(n);
     if (!rec || !this.host) return this.emitLine("error", "no friend has the number " + printable(c.args[0], 8), c.seq);
     await this.host.kick(rec.flow);
-    this.emitLine("status", "kicked " + n, c.seq);
+    this.emitLine("status", "kicked " + n + (rec.account && rec.account !== "-" ? ": out for 5 minutes, or until you make a new invite" : ": they have no account, so any open invite lets them in again"), c.seq);
+  }
+
+  // the game's word that a browser player is out of it. The page may have been quicker, so their number is remembered a while (onGone)
+  async cmdOut(c) {
+    const n = Number(c.args[0]), rec = this.joiners.get(n), flow = rec ? rec.flow : this.outFlows.get(n);
+    if (flow === undefined || !this.host || !["left", "kick", "ban"].includes(c.args[1])) return;
+    await this.host.out(flow, c.args[1], Math.max(0, Math.floor(Number(c.args[2]) || 0)));
+  }
+
+  async cmdUnban(c) {
+    if (!this.host) return this.emitLine("error", "there is no open path", c.seq);
+    const name = c.args[0] || "", r = await this.host.unban(name);
+    if (!r || !r.ok) return this.emitLine("error", "the relay did not take that", c.seq);
+    if (name) return this.emitLine("status", r.unbarred ? "may come in again: " + (name === "*" ? "everybody" : printable(name, 32)) : "nobody of that name is out", c.seq);
+    const who = r.out.map((o) => printable(o.name, 32) + (o.ban ? o.minutes ? " (ban, " + o.minutes + " min)" : " (ban)" : " (kick)"));
+    this.emitLine("status", who.length ? "out: " + who.join(", ").slice(0, 160) : "nobody is out", c.seq);
   }
 
   async cmdRevoke(c) {

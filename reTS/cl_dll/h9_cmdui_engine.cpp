@@ -1,0 +1,156 @@
+// ---- H9 Command UI in the game (h9_cmdui_engine.h) -------------------------------------------------------------------------------------
+#include "hud.h"
+#include "cl_util.h"
+#include "triangleapi.h"
+#include "ts_hud.h"
+#include "h9_cmdui_engine.h"
+#include "h9_theme.h"
+
+#include <memory>
+
+int H9Render_MakeUiTexture(const char* name, int width, int height, const void* rgba); // h9_hands.cpp
+bool H9Render_Ready();
+bool H9Render_Bind(int texture);
+
+namespace
+{
+cvar_t* s_cvOn = nullptr;
+cvar_t* s_cvScale = nullptr;
+cvar_t* s_cvSolid = nullptr; // cl_h9_ui_opacity
+
+struct EngineGfx : cmdui::Gfx
+{
+	int white = 0; // a small white texture: the untextured triangles draw with it
+	bool tried = false;
+	int gen = 0;   // bumped by Reset: the textures of the last level are gone
+	bool themed = false; // the Roleplay windows: H9's purples in the player's colour (H9CmdUi_ArpFrame)
+	bool exact = false;
+	void Exact(bool on) override { exact = on; }
+
+	int Width() override { return ScreenWidth; }
+	int Height() override { return ScreenHeight; }
+	bool Plain() override { return !H9Render_Ready() || !gEngfuncs.pTriAPI || !gEngfuncs.pTriAPI->Color4fRendermode; }
+
+	int White()
+	{
+		if (!white && !tried)
+		{
+			tried = true;
+			uint8_t px[4 * 4 * 4];
+			memset(px, 255, sizeof(px));
+			char name[32];
+			snprintf(name, sizeof(name), "h9ui_white_%d", gen);
+			white = H9Render_MakeUiTexture(name, 4, 4, px);
+		}
+		return white;
+	}
+	int Upload(const char* name, int w, int h, const uint8_t* rgba) override
+	{
+		char n[64];
+		snprintf(n, sizeof(n), "%s_g%d", name, gen);
+		return H9Render_MakeUiTexture(n, w, h, rgba);
+	}
+	bool LoadFile(const char* file, std::vector<uint8_t>& out) override
+	{
+		int len = 0;
+		byte* data = gEngfuncs.COM_LoadFile((char*)file, 5, &len);
+		if (!data || len <= 0)
+			return false;
+		out.assign(data, data + len);
+		gEngfuncs.COM_FreeFile(data);
+		return true;
+	}
+	void Tris(int tex, const cmdui::Vtx* v, int n, bool add) override
+	{
+		const int t = tex ? tex : White();
+		if (n < 3 || !t || !H9Render_Bind(t))
+			return;
+		triangleapi_s* tri = gEngfuncs.pTriAPI;
+		const int mode = add ? kRenderTransAdd : kRenderTransAlpha;
+		tri->RenderMode(mode);
+		tri->CullFace(TRI_NONE);
+		tri->Begin(TRI_TRIANGLES);
+		const bool move = themed && !exact && !h9theme::Held().shift.identity;
+		int r = 0, g = 0, b = 0, last = -1;
+		for (int i = 0; i < n - n % 3; i++)
+		{
+			const cmdui::Vtx& p = v[i];
+			const int key = p.r << 16 | p.g << 8 | p.b;
+			if (key != last) // most of a shape's corners have one colour
+			{
+				last = key;
+				r = p.r, g = p.g, b = p.b;
+				if (move)
+					h9theme::TintHeld(r, g, b);
+			}
+			tri->Color4fRendermode(r / 255.0f, g / 255.0f, b / 255.0f, p.a / 255.0f, mode);
+			tri->TexCoord2f(p.u, p.v);
+			tri->Vertex3f(p.x, p.y, 0.0f);
+		}
+		tri->End();
+		tri->RenderMode(kRenderNormal);
+		tri->CullFace(TRI_FRONT);
+	}
+	void PlainRect(int x, int y, int w, int h, cmdui::Rgb c, int a) override
+	{
+		if (gEngfuncs.pfnFillRGBABlend)
+			gEngfuncs.pfnFillRGBABlend(x, y, w, h, c.r, c.g, c.b, a);
+		else
+			FillRGBA(x, y, w, h, c.r, c.g, c.b, a);
+	}
+	int PlainText(int x, int y, int maxX, const char* s, cmdui::Rgb c) override { return TSHud_DrawString(x, y, maxX, s, c.r, c.g, c.b); }
+	int PlainTextW(const char* s) override { return TSHud_StringWidth(s); }
+	int PlainCharH() override { return gHUD.m_scrinfo.iCharHeight > 0 ? gHUD.m_scrinfo.iCharHeight : 12; }
+};
+
+EngineGfx s_gfx;
+std::unique_ptr<cmdui::Ui> s_ui;
+} // namespace
+
+void H9CmdUi_Init()
+{
+	s_cvOn = CVAR_CREATE("cl_h9_st_ui", "1", FCVAR_ARCHIVE);
+	s_cvScale = CVAR_CREATE("cl_h9_st_uiscale", "1", FCVAR_ARCHIVE);
+	s_cvSolid = CVAR_CREATE("cl_h9_ui_opacity", "1", FCVAR_ARCHIVE);
+}
+
+bool H9CmdUi_On()
+{
+	return s_cvOn == nullptr || s_cvOn->value != 0.0f;
+}
+
+cmdui::Ui& H9CmdUi_Frame()
+{
+	if (!s_ui)
+		s_ui.reset(new cmdui::Ui(s_gfx));
+	s_ui->Begin(s_cvScale ? s_cvScale->value : 1.0f, gHUD.m_flTime);
+	s_ui->Solid(s_cvSolid ? s_cvSolid->value : 1.0f);
+	s_gfx.themed = s_gfx.exact = false;
+	return *s_ui;
+}
+
+cmdui::Ui& H9CmdUi_ArpFrame()
+{
+	cmdui::Ui& u = H9CmdUi_Frame();
+	h9theme::Generation(); // reads the player's colour
+	s_gfx.themed = true;
+	return u;
+}
+
+bool H9CmdUi_Can()
+{
+	return !s_gfx.Plain();
+}
+
+int H9CmdUi_Generation()
+{
+	return s_gfx.gen;
+}
+
+void H9CmdUi_Reset()
+{
+	s_gfx.white = 0;
+	s_gfx.tried = false;
+	s_gfx.gen++;
+	s_ui.reset(); // its atlases name textures of the level that ended
+}

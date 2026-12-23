@@ -24,10 +24,13 @@
 //
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "demo_api.h"
+#include "h9_sthud.h" // H9 Strategy: the bar in the command look
+#include "h9_stnote.h" // H9StNote_Live: a ghost being placed shuts it
 #include "h9_buywindow.h" // H9BuyWindow_KeepsMenu
 #include "../dlls/ts_weapon_info.h" // get_weapon_info: names, clip sizes, carry caps
 #include "ms/weaponslots.h" // H9 adventure: keys 1 to 4 are the character's four slots (MSSlots, _msslots)
@@ -52,7 +55,8 @@ static const int s_weaponColumn[] = {
 	/*32 m60       */ 4, /*33 sawedoff  */ 4, /*34 katana    */ 1, /*35 sealknife */ 1,
 	/*36 contender */ 2, /*37 skorpion_ak*/5, /*38 none      */ 0, /*39 ppsh41    */ 3,
 	/*40 laserrifle*/ 4, /*41 mechrocket*/ 4, /*42 mg42      */ 4, /*43 smartpistol*/2,
-	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1,
+	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1, /*47 sapperstorch*/1,
+	/*48 buildkit  */ 1, /*49 medpack   */ 1, /*50 sentrykit */ 1, /*51 satchel   */ 1,
 };
 
 // Per-tsweapon_t select-grid row (0..16), each weapon's s_weapon_info +0x85 byte, read from every
@@ -72,6 +76,8 @@ static const int s_weaponRow[] = {
 	/*36 contender */ 8, /*37 skorpion_ak*/6, /*38 none      */ 0, /*39 ppsh41    */ 7,
 	/*40 laserrifle*/ 12, /*41 mechrocket*/ 13, /*42 mg42      */ 14, /*43 smartpistol*/10,
 	/*44 smartsmg  */ 8, /*45 mininglaser*/15, /*46 flashlight*/ 7, // the melee column's free row
+	/*47 sapperstorch*/8, /*48 buildkit  */ 9, // Strategy's tools: the melee column's next free rows
+	/*49 medpack   */ 10, /*50 sentrykit */ 11, /*51 satchel   */ 12, // and the medpack, the sentry kit and the satchel, the rows after them
 };
 
 // Per-tsweapon_t icon sprite base name → sprites/weapons/<name>.spr (the files the
@@ -85,7 +91,13 @@ static const char* const s_spriteName[] = {
 	"mg42", "smartpistol", "smartsmg", // 43, 44: their own pictures (export-weapons/smartpistol, smartsmg: build/hudsprite.mjs)
 	"mininglaser", // 45: its own picture (export-weapons/mininglaser/build/models.mjs, through smartpistol's hudsprite.mjs)
 	"flashlight", // 46: its own picture (export-weapons/flashlight, through smartpistol's hudsprite.mjs)
+	"sapperstorch", "buildkit", // 47, 48: Strategy's tools, their own pictures (export-weapons/sapperstorch, buildkit)
+	"medpack", // 49: Strategy's medpack, its own picture (export-weapons/medpack, through smartpistol's hudsprite.mjs)
+	"sentrykit", // 50: Strategy's sentry kit, its own picture (export-weapons/sentrykit, through smartpistol's hudsprite.mjs)
+	"satchel", // 51: Strategy's satchel, its own picture once it is drawn (none: its name)
 };
+// Strategy: his combat shield is the last cell of the tools' column while he has one (h9_sthud.h H9ST_BAR_SHIELD)
+static const int SHIELD_COL = 1, SHIELD_ROW = 16;
 static const int TSW_COUNT_LOCAL = sizeof(s_weaponColumn) / sizeof(s_weaponColumn[0]);
 // A weapon's column and row on the bar: TS's, unless an adventure map's server said which slot holds it (ms/weaponslots.cpp)
 static int ColumnOf(int t)
@@ -110,10 +122,27 @@ static const int s_weaponAkimbo[] = {
 	-1, -1, 8, 16, -1, -1, -1, -1, -1, 10, -1, -1, -1, -1, 30, -1, -1, 37, -1, -1,
 	-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
+// H9Reserve (byte caliber, short rounds): what he carries for each caliber, held or not, from H9's mp.dll on a Strategy map. The bar shows it;
+// until one came only the held weapon's reserve is known (WeaponInfo).
+static short s_iReserve[TS_NUM_CALIBERS];
+
+static int MsgFunc_H9Reserve(const char* pszName, int iSize, void* pbuf)
+{
+	BEGIN_READ(pbuf, iSize);
+	const int cal = READ_BYTE();
+	const int rounds = READ_SHORT();
+	if (cal > 0 && cal < TS_NUM_CALIBERS)
+		s_iReserve[cal] = (short)rounds;
+	return 1;
+}
+
 bool CHudTSWeaponBar::Init()
 {
 	for (int i = 0; i < TSW_COUNT; i++)
 		m_iClip[i] = -1;
+	for (short& r : s_iReserve)
+		r = -1;
+	gEngfuncs.pfnHookUserMsg("H9Reserve", MsgFunc_H9Reserve);
 
 	HOOK_MESSAGE(WStatus);
 	HOOK_MESSAGE(ClipInfo); // 1 byte: the ACTIVE weapon's clip cell (original client hooks it)
@@ -163,7 +192,7 @@ void CHudTSWeaponBar::Think()
 		// RIGHT-CLICK during select = DROP the highlighted weapon (original client.dll sends
 		// "drop_<type>", mirroring the left-click "weapon_<type>"). Then close the menu and swallow
 		// the held +attack2 so it doesn't leak into secondary fire on the weapon we keep.
-		if (m_selType >= 0)
+		if (m_selType >= 0 && m_selType < TSW_COUNT)
 		{
 			char cmd[32];
 			sprintf(cmd, "drop_%d\n", m_selType);
@@ -179,7 +208,13 @@ void CHudTSWeaponBar::Think()
 
 bool CHudTSWeaponBar::VidInit()
 {
-	MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
+	if (!H9VidInit_Resize())
+	{
+		H9StHud_ShieldGone();
+		MSSlots_VidInit(); // a new map: TS's columns until the server sends the slots
+		for (short& r : s_iReserve)
+			r = -1;
+	}
 	// Load each weapon's HUD icon (the original loads sprites/weapons/<name>.spr).
 	char path[64];
 	for (int t = 0; t < TSW_COUNT_LOCAL && t < TSW_COUNT; t++)
@@ -190,6 +225,8 @@ bool CHudTSWeaponBar::VidInit()
 		sprintf(path, "sprites/weapons/%s.spr", s_spriteName[t]);
 		m_hIcon[t] = SPR_Load(path);
 	}
+	m_hLauncher[0] = m_hIcon[TSW_MECHROCKET];
+	m_hLauncher[1] = SPR_Load("sprites/weapons/lightrocket.spr");
 	return true;
 }
 
@@ -258,7 +295,7 @@ bool CHudTSWeaponBar::MsgFunc_ClipInfo(const char* pszName, int iSize, void* pbu
 // restricts to that HUD column (slot select); colOnly<0 = any. Returns the type, or -1 if none.
 int CHudTSWeaponBar::FindOwned(int from, bool fNext, int colOnly) const
 {
-	int order[TSW_COUNT];
+	int order[TSW_COUNT + 1];
 	int n = 0, cur = -1;
 	for (int col = 1; col <= 5; col++)
 	{
@@ -283,6 +320,12 @@ int CHudTSWeaponBar::FindOwned(int from, bool fNext, int colOnly) const
 				cur = n;
 			order[n++] = t;
 		}
+		if (col == SHIELD_COL && H9StHud_ShieldHave())
+		{
+			if (from == H9ST_BAR_SHIELD)
+				cur = n;
+			order[n++] = H9ST_BAR_SHIELD;
+		}
 	}
 	if (n == 0)
 		return -1;
@@ -302,6 +345,8 @@ int CHudTSWeaponBar::CellType(int row, int col) const
 		if (m_iClip[t] >= 0 && RowOf(t) == row && ColumnOf(t) == col)
 			return t;
 	}
+	if (row == SHIELD_ROW && col == SHIELD_COL && H9StHud_ShieldHave())
+		return H9ST_BAR_SHIELD;
 	return -1;
 }
 
@@ -313,6 +358,11 @@ void CHudTSWeaponBar::SetCursor(int t)
 	{
 		m_selRow = RowOf(t);
 		m_selCol = ColumnOf(t);
+	}
+	else if (t == H9ST_BAR_SHIELD)
+	{
+		m_selRow = SHIELD_ROW;
+		m_selCol = SHIELD_COL;
 	}
 }
 
@@ -444,14 +494,15 @@ void CHudTSWeaponBar::SelectSlot(int slot)
 	m_selRow = row;
 	do
 	{
-		if (CellType(row, slot) != -1)
+		const int at = CellType(row, slot);
+		if (at != -1 && at != H9ST_BAR_SHIELD) // at once and with no look: the keys walk the weapons, the wheel reaches the shield
 			break;
 		if (++row > 16)
 			row = 0;
 	} while (m_selRow != row);
 	m_selRow = row;
 	const int t = CellType(row, slot);
-	if (t >= 0)
+	if (t >= 0 && t < TSW_COUNT)
 	{
 		sprintf(cmd, "weapon_%i", t);
 		ServerCmd(cmd);
@@ -466,7 +517,9 @@ void CHudTSWeaponBar::Commit()
 {
 	// client.dll's think (0x1004d2b6) sends weapon_<type> for the cursor's cell whenever it holds a
 	// weapon, the one already in hand included.
-	if (m_selType >= 0)
+	if (m_selType == H9ST_BAR_SHIELD)
+		ServerCmd("st_shield\n");
+	else if (m_selType >= 0)
 	{
 		char cmd[24];
 		sprintf(cmd, "weapon_%d\n", m_selType);
@@ -483,13 +536,19 @@ void CHudTSWeaponBar::CloseSelect()
 
 bool CHudTSWeaponBar::Draw(float flTime)
 {
+	// one id for two launchers: the server tells whoever has the light one that it holds a single rocket (ts_mechrocket.cpp)
+	m_hIcon[TSW_MECHROCKET] = m_hLauncher[m_hLauncher[1] != 0 && get_weapon_info(TSW_MECHROCKET)->iClip == 1 ? 1 : 0];
 	// client.dll's weapon bar Draw (0x1004d3f0) draws the bar after the laser dot, only while nohud is 0
 	// and the player is neither dead for the HUD nor spectating; with the select open (and no demo
 	// playing) in full, else passively.
 	if (gHUD.m_iHideHUDDisplay & (HIDEHUD_WEAPONS | HIDEHUD_ALL))
 		return true;
 	if (TSHud_NoHud() || TSHud_PlayerPartsHidden())
+	{
+		if (H9StHud_On()) // Strategy: a death shuts the open bar, so he does not respawn into it
+			CloseSelect();
 		return true;
+	}
 	// Alive and playing with the buy menu up anywhere but its change team level, the weapon bar Draw
 	// closes it (0x1004d42f). A menu a buy window put up (h9_buywindow.cpp) stays while the window is open, and has the top of the
 	// screen: the bar is not drawn over its loadout columns.
@@ -499,8 +558,60 @@ bool CHudTSWeaponBar::Draw(float flTime)
 			return true;
 		gHUD.m_TSBuyMenu.Close();
 	}
+	if (H9StHud_On())
+	{
+		// Strategy's bar (previews ui_v2\\19b) while the select is open, else the row of what he carries (cl_showequipment)
+		if (H9StNote_Live(2)) // a ghost stands: a click places it, so the bar and its hints go
+			CloseSelect();
+		if (m_selecting && 0 == gEngfuncs.pDemoAPI->IsPlayingback())
+			DrawStrategyBar(0);
+		else if (const int level = ShowEquipment())
+			DrawStrategyBar(level);
+		return true;
+	}
 	DrawBar(!m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback());
 	return true;
+}
+
+// cl_showequipment while it is 1, 2 or 3, else 0: the shut bar draws nothing
+int CHudTSWeaponBar::ShowEquipment() const
+{
+	static cvar_t* s_showequip = nullptr;
+	if (s_showequip == nullptr)
+		s_showequip = gEngfuncs.pfnGetCvarPointer("cl_showequipment");
+	const int mode = s_showequip != nullptr ? (int)s_showequip->value : 1;
+	return mode >= 1 && mode <= 3 ? mode : 0;
+}
+
+// The grid's owned weapons column by column in row order, and where the cursor is among them, for Strategy's bar.
+// level: 0 the open bar, else the shut one's cl_showequipment.
+void CHudTSWeaponBar::DrawStrategyBar(int level)
+{
+	static H9StBarCell cells[5][17];
+	int counts[5] = {}, selRow = -1;
+	for (int col = 1; col <= 5; col++)
+	{
+		for (int row = 0; row < 17; row++)
+		{
+			const int t = CellType(row, col);
+			if (t < 0)
+				continue;
+			if (col == m_selCol && row == m_selRow)
+				selRow = counts[col - 1];
+			if (t == H9ST_BAR_SHIELD)
+			{
+				cells[col - 1][counts[col - 1]++] = {t, 0, 0};
+				continue;
+			}
+			const int cal = get_weapon_info((tsweapon_t)t)->iCaliber;
+			const int reserve = t == g_iTSActiveWeapon ? gHUD.m_TSAmmo.Reserve() : (cal > 0 && cal < TS_NUM_CALIBERS ? s_iReserve[cal] : -1);
+			cells[col - 1][counts[col - 1]++] = {t, m_iClip[t], reserve};
+		}
+	}
+	if (level > 0)
+		H9StHud_Carried(cells, counts, g_iTSActiveWeapon, m_hIcon, level);
+	else
+		H9StHud_Bar(cells, counts, m_selCol - 1, selRow, g_iTSActiveWeapon, m_hIcon);
 }
 
 // client.dll 0x1004e030. Passively the bar draws only for cl_showequipment 1, 2 or 3, every colour
@@ -632,6 +743,8 @@ int CHudTSWeaponBar::DrawnBottom(int x0, int x1) const
 		return 0;
 	if (gHUD.m_TSBuyMenu.IsUp() && !gHUD.m_TSBuyMenu.AtChangeTeam() && H9BuyWindow_KeepsMenu())
 		return 0;
+	if (H9StHud_On())
+		return 0; // Strategy's bar opens at the bottom of the screen
 	const bool passive = !m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback();
 	if (passive)
 	{

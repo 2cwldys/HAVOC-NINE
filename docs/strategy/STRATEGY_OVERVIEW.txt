@@ -1,0 +1,129 @@
+STRATEGY OVERVIEW -- what Strategy is, how a match flows, and how to start one
+===============================================================================
+
+This is the first page of the Strategy guides. Strategy is HAVOC 9's team-versus-team war mode: two sides, two commanders,
+a big wasteland to hold (three or four sides with st_sides, not tried in a game: STRATEGY_ADMIN.txt). The full rules (every number, every design reason) are in STRATEGY.txt; these guides are the
+friendly version, split by reader.
+
+The guides, in the folder docs\strategy:
+
+ * STRATEGY_OVERVIEW.txt     this page: what it is, the match, how to start one
+ * STRATEGY_PLAYER.txt       for the soldier on foot or in a vehicle
+ * STRATEGY_COMMANDER.txt    for the player who runs a side
+ * STRATEGY_BUILDINGS.txt    reference: buildings, barricades
+ * STRATEGY_VEHICLES.txt     reference: vehicles, parts, helicopters
+ * STRATEGY_VEHICLE_MODELS.txt  making a vehicle model and swapping it in (modellers, hosts)
+ * STRATEGY_RESEARCH.txt     reference: the research tree
+ * STRATEGY_ADMIN.txt        for the server owner: setup, cvars, commands, troubleshooting
+ * STRATEGY_MAPPING.txt      for the map maker: how to make an h9_st_ map
+ * STRATEGY_CONTROLS.txt     one page: every Strategy key and command
+
+The guides have no pictures yet: they say what each screen does, not where its pieces sit.
+
+
+HOW TO READ THE STATUS MARKS
+----------------------------
+
+Strategy is still being built, and parts of it have never been played by a full set of people. The guides say so plainly:
+
+ * BUILT        the code exists and the rules below are what it does.
+ * UNTESTED     built, but not yet confirmed in a real game by people playing it. Expect rough edges.
+ * NOT BUILT    in the rules sheet, but not in the game yet. Do not look for it.
+ * First guess  every cost, health, time and range is a first guess to be tuned in play. Each is a cvar or a config line.
+
+What has been seen in a real game so far (STRATEGY.txt 8.10.10 and the owner's first in-game pictures): a dedicated
+h9_st_rustwater with AI soldiers and bots driving tanks, APCs, buggies and artillery against each other, both sides
+crossing the river ford; and the first screens of the Strategy window, the team chat window and the E menu.
+
+
+WHAT IT IS, IN ONE PAGE
+-----------------------
+
+ * Two sides, the Middle Sea Republic (MSR, side 1) and the Insurrectionists (side 2). The names and models are the
+   match mode's, so they follow whatever the server set.
+ * Each side has one COMMANDER, voted in by the side. He runs the side from a top-down view inside the COMMAND TRUCK.
+ * Each side has one CREDIT POOL. Refineries standing on the map's resource nodes fill it. Only the commander spends it
+   on purpose. Every respawn also draws a small sum from it.
+ * Everyone else is a soldier, in one of eight classes with a chosen kit. Soldiers can be humans, bots and AI soldiers.
+ * The commander buys vehicles: buggies, APCs, tanks, artillery, the Mech walker, and helicopters at a Helipad
+   (see STRATEGY_VEHICLES.txt).
+ * The map is split into control zones, taken by standing in them. Nodes sit inside zones.
+ * By default there is no clock. A side wins by meeting EVERY goal that is switched on at once: every node refined and
+   held, the enemy truck destroyed, every zone held, every enemy building gone. Expect long matches (30 minutes to a few
+   hours).
+
+
+A MATCH, START TO FINISH
+------------------------
+
+    LOBBY -> COMMANDER VOTE -> COUNTDOWN -> LIVE -> END -> (lobby again, or the next map)
+
+ 1. LOBBY. Players join a side, pick a class and a kit, and walk their own base. Nobody can build, research or spend, and
+    a death costs nothing. A player who wants to command types .volunteer (or ticks "Stand for commander" on the TEAM
+    tab). The lobby lasts 90 seconds (st_lobby_time), and longer until each side has a player and a human is on a side;
+    the warmup bar counts it down. .ready does nothing here; an admin's amx_st_start cuts it short (STRATEGY.txt 2.1).
+ 2. COMMANDER VOTE. Both sides vote at once, for their own volunteers. More than half of a side's humans for one
+    candidate wins at once; otherwise the most votes after 30 seconds. No volunteers: a draft lists every human of the
+    side for 15 more seconds. Nobody chosen: the chair stays empty and any human can take it with .command. Bots never
+    vote and are never candidates.
+ 3. COUNTDOWN. About 10 seconds. Each side's free start barracks appears beside its truck, everyone respawns at their
+    base with a full kit, the pools are set, and the commander sits in the truck's command seat.
+ 4. LIVE. Every field zone starts neutral and held by neutral defenders (AI soldiers that shoot BOTH sides).
+    Each side pushes out, clears the nearest field zones, takes them, and puts refineries on their nodes. The sides
+    usually first meet in the middle after a few minutes of clearing.
+ 5. END. The winner is shown with how it was won ("TOTAL VICTORY", or the goals that were on, or "WINS ON TIME", or
+    "FORFEITED"), then an end scoreboard of kills, deaths, captures, building points and the commander's credits spent.
+    After about 15 seconds the server goes back to the lobby or to the next map; every building, frame and vehicle is
+    removed.
+
+A beaten side can end a hopeless match early with .forfeit, through the core's vote. The full flow is STRATEGY.txt
+section 2; winning is section 13.
+
+
+THE ONE-PARAGRAPH TOUR OF THE ECONOMY
+-------------------------------------
+
+The commander starts with a pool (1500 credits by default; Rustwater raises it to 2500). The deployed command truck pays a
+small income that grows with the side's headcount, sized to pay for ordinary dying. Refineries, one per node, add 25
+credits a tick times the node's richness, but only while their zone is held by their own side or neutral. Respawns cost 10
+credits each (20 for Heavy and Officer) when the wave takes the player; with too little in the pool the dead wait. The
+commander can never spend the pool below a 150-credit respawn reserve. Infantry kits are free. Details: STRATEGY.txt
+section 4 and STRATEGY_COMMANDER.txt.
+
+
+QUICK START: A LISTEN SERVER ON h9_st_rustwater
+-----------------------------------------------
+
+The one shipped map is h9_st_rustwater, a 61,440-unit valley with nine zones and ten resource nodes, built for 64 to 128
+players. MSR holds Firebase Halcyon in the south, the Insurrectionists Camp Rustgate in the north. In a match of three or four
+sides the third holds Ashgate Post in the west and the fourth Emberline Post in the east, each with a zone and a node of its own;
+while two sides play, those two are empty yards and count for nothing.
+
+ 1. Pick the Strategy preset. Run H9XASH\h9_presets.bat, choose "Apply a full profile" and the tag Strategy. That puts
+    Strategy's plugin list and configs in place (plugins.Strategy.ini loads ts_strategy.amxx and the st_* plugins). Not
+    needed if the server already runs the Strategy preset.
+ 2. Start the game, create a game (or use the console) and load the map: map h9_st_rustwater. Any map whose name begins
+    h9_st_ is played as Strategy while st_enabled is 1.
+ 3. The sides fill with bots: st_bots 63, one slot left to join, a bot leaving for each person who does. Set st_bots in the
+    console for more or fewer. With no human on a side the bots keep to spectators: a bot joins a
+    side only once a human has picked one (STRATEGY.txt 8.10.10).
+ 4. Join a side and pick a class. Type .volunteer to stand for commander, or let the vote run its course. Bots never
+    stand or vote; a side with no human is led by the AI commander (st_ai_commander), and .command takes over from it.
+ 5. When the countdown ends, play. Open the Strategy window with M at any time.
+
+For friends to join over the internet, see P2P_HOSTING.txt and P2P_JOIN.txt. For a dedicated server, see
+STRATEGY_ADMIN.txt. To test alone, the admin commands (amx_st_commander, amx_st_credits, amx_st_research) let you make
+yourself commander, grant credits and unlock research; the listing is in STRATEGY_ADMIN.txt.
+
+UNTESTED: the exact lobby behaviour on a fresh listen server with no other humans (the commander vote opens when the
+match's round starts, because the lobby cvars are not registered yet).
+
+
+WHERE TO GO NEXT
+----------------
+
+ * Playing: STRATEGY_PLAYER.txt, then STRATEGY_CONTROLS.txt.
+ * Commanding: STRATEGY_COMMANDER.txt, with STRATEGY_BUILDINGS.txt, STRATEGY_VEHICLES.txt and STRATEGY_RESEARCH.txt beside it.
+ * Hosting: STRATEGY_ADMIN.txt. The cvar list is in CVARS.md, and the commands in COMMANDS.txt.
+ * Making a map: STRATEGY_MAPPING.txt.
+ * All the rules and numbers: STRATEGY.txt. The design reasons: STRATEGY_STUDY.txt. Other modes: GAME_MODES.txt.

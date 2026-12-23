@@ -39,6 +39,10 @@
 #include "h9_vgui.h"
 #include "vgui_H9Panel.h"
 #include "h9_chatbubble.h"
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
+#include "h9_cmdui_engine.h"
+#include "h9_chatbubble_v2.h" // the new look on Roleplay and Adventure (cl_h9_arp_ui)
+#include "h9_theme.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -576,6 +580,7 @@ void TeamColour(int slot, const BubbleStyle& st, int& r, int& g, int& b)
 		r = iTeamColors[tn][0];
 		g = iTeamColors[tn][1];
 		b = iTeamColors[tn][2];
+		H9Strategy_TeamColour(tn, r, g, b); // Strategy: the server's, where it gave one
 	}
 }
 
@@ -881,6 +886,40 @@ private:
 	int m_iR, m_iG, m_iB;
 };
 
+// The new look (h9_chatbubble_v2.h): the same words at the same places, for as long; the HUD element draws them after they are placed, and the
+// panels above stay hidden.
+struct NewBubble
+{
+	bubble2::Look look;
+	int x, y, tipX, tipW, tipH; // tipW 0: no pointer
+	int r, g, b, alpha;
+	bool action;
+};
+NewBubble s_New[MAX_SHOWN];
+
+void DrawNew(int count)
+{
+	if (count <= 0 || !H9PanelV2_Arp())
+		return;
+	cmdui::Ui& ui = H9PanelV2_ArpFrame();
+	for (int k = 0; k < count; k++)
+	{
+		const NewBubble& n = s_New[k];
+		const cmdui::Rgb c = {(uint8_t)n.r, (uint8_t)n.g, (uint8_t)n.b};
+		ui.Fade(n.alpha / 255.0f);
+		if (n.tipW > 0)
+		{
+			const float at = (float)(n.y + n.look.h);
+			const cmdui::Pt tail[3] = {{n.tipX - n.tipW * 0.5f, at}, {n.tipX + n.tipW * 0.5f, at}, {(float)n.tipX, at + n.tipH}};
+			ui.G().Exact(true);
+			ui.Poly(tail, 3, c, 255);
+			ui.G().Exact(false);
+		}
+		bubble2::Paint(ui, n.look, (float)n.x, (float)n.y, c, n.action);
+	}
+	ui.Fade(1.0f);
+}
+
 CH9BubblePanel* s_pBox[MAX_SHOWN];
 CH9BubbleTail* s_pTail[MAX_SHOWN];
 vgui::Panel* s_pParent = nullptr;
@@ -954,9 +993,22 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 	if (st.name && g_PlayerInfoList[slot].name)
 		name = g_PlayerInfoList[slot].name;
 	CH9BubblePanel* box = s_pBox[k];
-	box->Set(st, name, line.text, nr, ng, nb, line.action);
+	const bool look = H9PanelV2_Arp();
 	int bw, bh;
-	box->getSize(bw, bh);
+	if (look)
+	{
+		static const float steps[4] = {1.0f, 0.85f, 0.73f, 0.62f};
+		const bool large = st.fontKind == H9V_FONT_FLASH;
+		const float maxW = (float)Min(ScreenWidth * (large ? 40 : 30) / 100, Max(64, ScreenWidth - 16));
+		bubble2::Fit(H9PanelV2_ArpFrame(), name, line.text, st.lines, large ? 1.45f : steps[Clamp(st.fontStep, 0, 3)], st.box, maxW, s_New[k].look);
+		bw = s_New[k].look.w;
+		bh = s_New[k].look.h;
+	}
+	else
+	{
+		box->Set(st, name, line.text, nr, ng, nb, line.action);
+		box->getSize(bw, bh);
+	}
 
 	int sx0, sy0, sx1, sy1;
 	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
@@ -1022,6 +1074,20 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 			return false;
 	}
 
+	placed[k].x = x;
+	placed[k].y = y;
+	placed[k].w = bw;
+	placed[k].h = bh;
+	if (look)
+	{
+		NewBubble& n = s_New[k];
+		h9theme::Tint(nr, ng, nb); // in the player's colour, as the panels' own drawing has it
+		n.x = x, n.y = y, n.r = nr, n.g = ng, n.b = nb, n.alpha = alpha, n.action = line.action;
+		n.tipX = hx, n.tipW = pointer ? tw : 0, n.tipH = th;
+		box->setVisible(false);
+		s_pTail[k]->setVisible(false);
+		return true;
+	}
 	box->SetAlpha(alpha);
 	box->setPos(x, y);
 	box->setVisible(true);
@@ -1036,10 +1102,6 @@ bool Show(int k, int slot, const Probe* pr, const BubbleStyle& st, float now, Rc
 	{
 		s_pTail[k]->setVisible(false);
 	}
-	placed[k].x = x;
-	placed[k].y = y;
-	placed[k].w = bw;
-	placed[k].h = bh;
 	return true;
 }
 
@@ -1233,6 +1295,7 @@ void Update(float now)
 		if (s_pTail[k])
 			s_pTail[k]->setVisible(false);
 	}
+	DrawNew(shown);
 }
 
 // What the userinfo key _h9chatbubble says, which the server reads (docs\CHAT_BUBBLES.txt, section 1): "0" when this game does not
@@ -1385,7 +1448,7 @@ void H9ChatBubble_Init()
 	s_bInited = true;
 	for (const Switch& sw : s_Switches)
 		*sw.cv = CVAR_CREATE(sw.name, sw.def, FCVAR_ARCHIVE);
-	s_cvInfo = CVAR_CREATE("_h9chatbubble", InfoValue(), FCVAR_USERINFO);
+	s_cvInfo = CVAR_CREATE("_h9chatbubble", InfoValue(), 0);
 	gEngfuncs.pfnHookUserMsg("H9Say", __MsgFunc_H9Say);
 	gEngfuncs.pfnAddCommand("cl_h9_chatbubble_list", CmdList);
 	gEngfuncs.pfnAddCommand("cl_h9_chatbubble_test", CmdTest);

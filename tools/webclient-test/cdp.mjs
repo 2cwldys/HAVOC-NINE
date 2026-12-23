@@ -40,7 +40,7 @@ export async function launch({ browser, profile, port = 9444, size = "1280,800",
     ...(headless ? ["--headless=new"] : []),
     // --disable-extensions: the browser's own add-ons (a Discord presence extension among them) run scripts in the page, throw errors of
     // their own into the test's exception list and draw popups over its screenshots
-    `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+    `--remote-debugging-port=${port}`, `--user-data-dir=${path.resolve(profile)}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions",
     "--autoplay-policy=no-user-gesture-required", `--window-size=${size}`,
     // the tests judge pictures and the engine's own account of itself, and a test run is heard through the speakers of the PC it runs
     // on: silent unless H9_TEST_SOUND is set (the audio backend's own checks)
@@ -48,22 +48,39 @@ export async function launch({ browser, profile, port = 9444, size = "1280,800",
     "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
     ...extra, "about:blank",
   ];
+  // a browser that already answers on this port would take the whole test, with its own profile and its own cache
+  let taken = false;
+  try { taken = (await fetch(`http://127.0.0.1:${port}/json/version`)).ok; } catch (e) { /* free, as it should be */ }
+  if (taken) throw new Error(`port ${port} already has a browser on it: stop that one first`);
   const child = spawn(found.exe, args, { stdio: "ignore", windowsHide: true, detached: false });
   child.on("error", (e) => console.log("browser spawn error: " + e.message));
   let version = null;
   for (let i = 0; i < 80 && !version; i++) {
     await sleep(250);
-    try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { /* not up yet */ }
+    try {
+      const said = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+      version = { Browser: String(said.Browser).split("/").pop().split(".").map(Number).join(".") }; // its number only: the test's results are kept in files
+    } catch (e) { /* not up yet */ }
   }
   if (!version) { try { child.kill(); } catch (e) { /* gone */ } throw new Error("the browser did not open its debugging port"); }
   return { child, exe: found.exe, name: found.name, version, port, profile };
 }
 
-/** Stops the browser this test started, found by its own profile folder: nobody else's. */
+/** Stops the browser this test started, found by its own profile folder: nobody else's. False when something of it is still running. */
 export function killBrowser(profile) {
-  const like = profile.replace(/\\/g, "\\\\").replace(/'/g, "''");
-  spawnSync("powershell", ["-NoProfile", "-Command",
-    `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${like}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`]);
+  const script = `
+    $dir = '--user-data-dir="?' + [regex]::Escape($env:H9_TEST_PROFILE) + '["\\s]'
+    function Mine { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe' or Name='opera.exe'" | Where-Object { ($_.CommandLine + ' ') -match $dir }) }
+    for ($i = 0; $i -lt 20; $i++) {
+      $left = Mine
+      if (-not $left.Count) { exit 0 }
+      $left | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+      Start-Sleep -Milliseconds 250
+    }
+    exit 1`;
+  const r = spawnSync("powershell", ["-NoProfile", "-Command", script], { env: { ...process.env, H9_TEST_PROFILE: path.resolve(profile) }, windowsHide: true });
+  if (r.status !== 0) console.log("the test browser is still running: " + profile);
+  return r.status === 0;
 }
 
 export class Cdp {
@@ -117,7 +134,7 @@ export async function newTab(port) {
   return new Cdp(t.webSocketDebuggerUrl).open();
 }
 
-/** Opens the page with the test hooks (inject.js) in, waits for PLAY, plays, and waits for the engine's main menu. */
+/** Opens the page with the test hooks (inject.mjs) in, waits for PLAY, plays, and waits for the engine's main menu. */
 export async function playToMenu({ tab, url, inject, say = () => {}, upSeconds = 120 }) {
   await tab.send("Page.enable");
   await tab.send("Runtime.enable");
@@ -128,13 +145,13 @@ export async function playToMenu({ tab, url, inject, say = () => {}, upSeconds =
   for (let i = 0; i < 120; i++) {
     await sleep(500);
     try {
-      state = await tab.eval(`(() => ({ title: (document.getElementById('webclientTitle')||{}).textContent, play: [...document.querySelectorAll('button')].some(e => e.textContent.trim() === 'PLAY'), gl: window.__perf && window.__perf.gl }))()`);
+      state = await tab.eval(`(() => ({ title: (document.getElementById('webclientTitle')||{}).textContent, play: [...document.querySelectorAll('button')].some(e => /^play$/i.test(e.textContent.trim())), gl: window.__perf && window.__perf.gl }))()`);
     } catch (e) { continue; }
     if (state.play && /PLAY IN YOUR BROWSER/i.test(state.title || "")) break;
   }
   if (!state || !state.play || !/PLAY IN YOUR BROWSER/i.test(state.title || "")) throw new Error("the page never offered PLAY: " + JSON.stringify(state));
   say("page offers PLAY, drawing on " + ((state.gl && state.gl.renderer) || "an unknown GPU"));
-  await tab.eval(`[...document.querySelectorAll('button')].find(e => e.textContent.trim() === 'PLAY').click()`);
+  await tab.eval(`[...document.querySelectorAll('button')].find(e => /^play$/i.test(e.textContent.trim())).click()`);
   let up = false;
   for (let i = 0; i < upSeconds * 2 && !up; i++) {
     await sleep(500);

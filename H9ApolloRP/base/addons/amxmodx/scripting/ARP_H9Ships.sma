@@ -5,6 +5,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Vacuum>
+#include <ApolloRP_H9Web>
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Wanted>
 #include <ApolloRP_VGui>
@@ -424,6 +425,7 @@ new g_MText[1024]
 new g_MLen
 new g_MKeys
 new g_MRow
+new bool:g_MWeb                                  // a row of this menu is dim because the player is in the browser game
 new const g_MName[] = "ARP_H9Ships"
 
 enum
@@ -504,7 +506,8 @@ enum
 	A_PAD,
 	A_BUYS,
 	A_QTY,
-	A_GEAR
+	A_GEAR,
+	A_SOFT_BUY
 }
 
 // what menu_qty asks how many of
@@ -1708,7 +1711,7 @@ public _Scrap(id,ItemId)
 
 public _Deed(id,ItemId)
 {
-	if(!g_Up || !g_StKnown[id])
+	if(!g_Up || !g_StKnown[id] || web_refuse(id))
 		return
 
 	for(new i = ArraySize(g_Ships) - 1;i >= 0;i--)
@@ -2582,15 +2585,18 @@ public TouchDoor(door,id)
 	if(i < 0 || leaves(door,ent,id))
 		return PLUGIN_CONTINUE
 
-	new sh[SHIP]
+	new sh[SHIP],bool:web = h9_is_web(id)
 	ArrayGetArray(g_Ships,i,sh)
-	if((crew_rights(id,sh) & RIGHT_BOARD) || guest_has(id,sh[S_NUM]))
+	if(!web && ((crew_rights(id,sh) & RIGHT_BOARD) || guest_has(id,sh[S_NUM])))
 		return PLUGIN_CONTINUE
 
 	if(get_gametime() >= g_NextTouch[id])
 	{
 		g_NextTouch[id] = get_gametime() + 3.0
-		say(id,"%s is locked. Only its owner, crew and guest-pass holders come aboard.",sh[S_NAME])
+		if(web)
+			say(id,H9_WEB_SHIPS)
+		else
+			say(id,"%s is locked. Only its owner, crew and guest-pass holders come aboard.",sh[S_NAME])
 	}
 
 	return PLUGIN_HANDLED
@@ -2621,6 +2627,7 @@ menu_begin(id,const head[])
 	g_MLen = formatex(g_MText,charsmax(g_MText),"\y%s^n",head)
 	g_MKeys = 0
 	g_MRow = 0
+	g_MWeb = false
 	g_Ask[id] = A_NONE
 	for(new k;k < 10;k++)
 	{
@@ -2639,13 +2646,37 @@ menu_line(const fmt[],any:...)
 menu_gap()
 	g_MLen += copy(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n")
 
-// A row on the next free key, 1 to 9. A row that cannot be chosen now (act A_NONE) is dim.
+// Ships are not for a player of the browser game (ApolloRP_H9Web.inc): of these menus they have a port's goods alone, and every other row is a ship's.
+// Whatever is added here later is refused to them until it is named below
+bool:web_cannot(id,act)
+{
+	switch(act)
+	{
+		case A_NONE,A_EXIT,A_PORT,A_BUYS,A_QTY,A_FUEL,A_SUIT_BUY,A_GEAR: return false
+	}
+	return h9_is_web(id)
+}
+
+// The same for what comes by another way than a menu's row: true, and told why
+bool:web_refuse(id)
+{
+	if(!h9_is_web(id))
+		return false
+
+	say(id,H9_WEB_SHIPS)
+	return true
+}
+
+// A row on the next free key, 1 to 9. A row that cannot be chosen now (act A_NONE) is dim. So is one that is not for the browser game, and it says why when pressed.
 menu_row(id,act,arg,const fmt[],any:...)
 {
 	static text[128]
 	vformat(text,charsmax(text),fmt,5)
 	if(g_MRow >= 9)
 		return
+	new bool:web = web_cannot(id,act)
+	if(web)
+		g_MWeb = true
 
 	new k = g_MRow++
 	if(act != A_NONE)
@@ -2654,7 +2685,7 @@ menu_row(id,act,arg,const fmt[],any:...)
 		g_MAct[id][k] = act
 		g_MArg[id][k] = arg
 	}
-	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,act == A_NONE ? "\d%d. %s^n" : "\y%d. \w%s^n",k + 1,text)
+	g_MLen += formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,act == A_NONE || web ? "\d%d. %s^n" : "\y%d. \w%s^n",k + 1,text)
 }
 
 // the head of menu_begin is the panel's title: none is given here, or the panel would show it twice (h9vgui_menu_from_text)
@@ -2662,6 +2693,11 @@ menu_show(id,const panel[])
 {
 	g_MKeys |= MENU_KEY_0
 	g_MAct[id][9] = A_EXIT
+	if(g_MWeb)
+	{
+		menu_gap()
+		menu_line(H9_WEB_SHIPS)
+	}
 	formatex(g_MText[g_MLen],charsmax(g_MText) - g_MLen,"^n\y0. \wClose")
 	arpvgui_show_menu(id,g_MKeys,g_MText,-1,g_MName,panel)
 }
@@ -2685,6 +2721,11 @@ public MenuKey(id,key)
 
 menu_act(id,act,arg)
 {
+	if(web_cannot(id,act))
+	{
+		say(id,H9_WEB_SHIPS)
+		return
+	}
 	switch(act)
 	{
 		case A_PREV,A_NEXT:
@@ -2734,6 +2775,7 @@ menu_act(id,act,arg)
 		case A_SCUTTLE: do_scuttle_ask(id)
 		case A_FUEL: do_fuel(id,arg)
 		case A_SUIT_BUY: do_suit(id,arg)
+		case A_SOFT_BUY: do_suit(id,0,true)
 		case A_BUYS: menu_buys(id)
 		case A_QTY: menu_qty(id,arg)
 		case A_GEAR: do_gear(id,arg)
@@ -4168,7 +4210,7 @@ public CmdText(id)
 
 	// only the answer to the question he was asked last, about the ship it was asked for
 	g_Ask[id] = A_NONE
-	if(what == A_NONE || !text[0] || !is_user_alive(id) || g_AskShip[id] != g_MShip[id])
+	if(what == A_NONE || !text[0] || !is_user_alive(id) || g_AskShip[id] != g_MShip[id] || web_refuse(id))
 		return PLUGIN_HANDLED
 
 	if(what == A_RENAME && equal(cmd,"arp_ship_name"))
@@ -4512,6 +4554,8 @@ public ARP_BoxAsk(id,ent,what,cell,item,boxnum,idnum)
 	new num = box_ship(ent),i = ship_find(num),sh[SHIP],name[33]
 	if(i < 0)
 		return 0
+	if(web_refuse(id))
+		return 1
 
 	ArrayGetArray(g_Ships,i,sh)
 	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
@@ -4541,6 +4585,8 @@ public ARP_BoxMove(id,ent,from,to,num)
 	new ship = box_ship(ent),i = ship_find(ship),sh[SHIP]
 	if(i < 0)
 		return 0
+	if(web_refuse(id))
+		return 1
 
 	ArrayGetArray(g_Ships,i,sh)
 	if(!g_StKnown[id] || !(rights_of(id,sh) & RIGHT_CARGO))
@@ -4569,7 +4615,7 @@ public ARP_BoxMove(id,ent,from,to,num)
 // A game without the inventory window gets menus
 public ARP_BoxMenu(id,ent)
 {
-	if(box_ship(ent) < 1 || !g_StKnown[id])
+	if(box_ship(ent) < 1 || !g_StKnown[id] || web_refuse(id))
 		return
 
 	g_MBox[id] = ent
@@ -5007,6 +5053,8 @@ public _FuelPort(id,ent)
 	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
 		return PLUGIN_HANDLED
 
+	if(web_refuse(id))
+		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	menu_tank(id)
 
@@ -5105,12 +5153,12 @@ do_fuel(id,count)
 
 // ---------------------------------------------------------------------------------------------------------------------- space suits and oxygen
 //
-// A port with "suit" in its does line (the Dock Master of h9_tsrp_hive) sells ARP_Uniforms' Space Suit and Oxygen Tank, while arp_h9_spacesuit is 1. The prices are
-// arp_h9_spacesuit_price and arp_h9_oxygen_tank_price (ARP_Uniforms' cvars, docs\ARP_UNIFORMS.txt, 12).
+// A port with "suit" in its does line (the Dock Master of h9_tsrp_hive) sells ARP_Uniforms' Space Suit, Softsuit and Oxygen Tank, while arp_h9_spacesuit is 1. The
+// prices are arp_h9_spacesuit_price, arp_h9_softsuit_price and arp_h9_oxygen_tank_price (ARP_Uniforms' cvars, docs\ARP_UNIFORMS.txt, 12).
 
 new const g_TankCounts[] = {1,5}
 
-// the item: 0 the Space Suit, 1 the Oxygen Tank; 0 when ARP_Uniforms has none or suits are off
+// the item: 0 the Space Suit, 1 the Oxygen Tank, 2 the Softsuit; 0 when ARP_Uniforms has none or suits are off
 suit_item(which)
 {
 	if(get_cvar_num("arp_h9_spacesuit") < 1 || is_plugin_loaded("ARP_Uniforms.amxx",true) < 0 || callfunc_begin("H9_SpaceItem","ARP_Uniforms.amxx") != 1)
@@ -5122,15 +5170,16 @@ suit_item(which)
 }
 
 suit_price(which)
-	return clamp(get_cvar_num(which ? "arp_h9_oxygen_tank_price" : "arp_h9_spacesuit_price"),0,1000000)
+	return clamp(get_cvar_num(which == 1 ? "arp_h9_oxygen_tank_price" : which == 2 ? "arp_h9_softsuit_price" : "arp_h9_spacesuit_price"),0,1000000)
 
-// count 0: a space suit; else that many oxygen tanks
-do_suit(id,count)
+// count 0: a space suit, or with soft the softsuit; else that many oxygen tanks
+do_suit(id,count,bool:soft = false)
 {
 	if(!at_port(id,DOES_SUIT) || count < 0 || count > 5)
 		return
 
-	new item = suit_item(count ? 1 : 0),n = count ? count : 1,cost = n * suit_price(count ? 1 : 0),bank,wallet,town[H9TR_TOWN_LEN],tax = port_tax(g_MPort[id],cost,town)
+	new which = count ? 1 : soft ? 2 : 0
+	new item = suit_item(which),n = count ? count : 1,cost = n * suit_price(which),bank,wallet,town[H9TR_TOWN_LEN],tax = port_tax(g_MPort[id],cost,town)
 	if(!item)
 		return
 	cost += tax
@@ -5141,7 +5190,7 @@ do_suit(id,count)
 	}
 	if(ARP_InvRoom(id,item,n) < n)
 	{
-		say(id,"Your inventory has no room for %s.",count ? "them" : "a space suit")
+		say(id,"Your inventory has no room for %s.",count ? "them" : soft ? "a softsuit" : "a space suit")
 		return
 	}
 
@@ -5158,7 +5207,7 @@ do_suit(id,count)
 	if(count)
 		say(id,"You bought %d oxygen tank%s for $%d. Use one from your items to fill your suit's air.",n,n == 1 ? "" : "s",cost)
 	else
-		say(id,"You bought a space suit for $%d. Use it from your items to put it on.",cost)
+		say(id,"You bought a %s for $%d. Use it from your items to put it on.",soft ? "softsuit" : "space suit",cost)
 	if(count)
 		menu_qty(id,Q_TANK)
 	else
@@ -5306,6 +5355,14 @@ menu_buys(id)
 	{
 		price_text(p,suit_price(0),"",pr,charsmax(pr))
 		menu_row(id,A_SUIT_BUY,0,"Space suit  %s",pr)
+		if(suit_item(2))
+		{
+			// what makes it cheap is said before he buys it
+			new store = clamp(get_cvar_num("arp_h9_softsuit_store"),1,100),Float:use = floatclamp(get_cvar_float("arp_h9_softsuit_use"),0.1,10.0)
+			price_text(p,suit_price(2),"",pr,charsmax(pr))
+			menu_row(id,A_SOFT_BUY,0,"Softsuit  %s",pr)
+			menu_line("Cheap: %d%% of the air, used %.1fx as fast, %.1f min.",store,use,get_cvar_float("arp_h9_oxygen_minutes") * store / 100.0 / use)
+		}
 		if(suit_item(1))
 		{
 			price_text(p,suit_price(1),"",pr,charsmax(pr))
@@ -5370,7 +5427,7 @@ menu_qty(id,what)
 
 			new price = suit_price(1)
 			menu_begin(id,"Oxygen")
-			menu_line("An oxygen tank fills a space suit's air again.")
+			menu_line("An oxygen tank fills a space suit or a softsuit.")
 			qty_tax_line(g_MPort[id])
 			menu_gap()
 			for(new c;c < sizeof(g_TankCounts);c++)
@@ -6055,7 +6112,15 @@ books_wait()
 	else if(!what || now - since >= 30)
 	{
 		if(what)
+		{
 			central_ask("H9Central_Local")
+			// ARP_H9Central waits longer while h9_presence is still reaching havoc9.org: the ships wait with it
+			if(central_begin("H9Central_State") && callfunc_end() == 2)
+			{
+				next = now + 5
+				return
+			}
+		}
 		g_Books = BOOKS_LOCAL
 		log_amx("[ARP] ships: the central database is not used on this map: the ships are this server's own")
 		if(!g_OwnBooks)
@@ -7455,6 +7520,7 @@ public H9Ships_Found(id,what,num,code,const member[],const name[])
 // new bay cannot take is stashed, as after any map change. On an adventure map the ship is not there: it stays in open space, and /ship takes everybody back up.
 
 #define TRIP_WAIT 10         // seconds the books have to be written, and the map to change
+#define TRIP_WAIT_CENTRAL 45 // on the central books: a call that does not get through is sent again meanwhile (ARP_H9Central)
 #define TRIP_ARRIVE 300      // seconds the people aboard have to come in on the new map
 #define TRIP_FEET 37.0       // a standing player's origin over the floor, and a little
 
@@ -7737,6 +7803,8 @@ public _Terminal(id,ent)
 	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
 		return PLUGIN_HANDLED
 
+	if(web_refuse(id))
+		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	g_AtPad[id] = 0
 	menu_fly(id)
@@ -7750,6 +7818,8 @@ public _Pad(id,ent)
 	if(!g_Up || !is_user_alive(id) || !pev_valid(ent) || !g_StKnown[id])
 		return PLUGIN_HANDLED
 
+	if(web_refuse(id))
+		return PLUGIN_HANDLED
 	g_MShip[id] = pev(ent,pev_iuser2)
 	g_AtPad[id] = ent
 	menu_pad(id)
@@ -8102,11 +8172,8 @@ bool:random_flies()
 
 random_trip(id,i,const sh[SHIP])
 {
-	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
-	{
-		say(id,"%s cannot leave now.",sh[S_NAME])
+	if(leave_refused(id,sh))
 		return
-	}
 	if(sh[S_FUEL] < trip_fuel())
 	{
 		say(id,"A trip takes %d fuel. %s has %d.",trip_fuel(),sh[S_NAME],sh[S_FUEL])
@@ -8231,11 +8298,8 @@ do_fly(id)
 		say(id,"Ships do not fly from this server.")
 		return
 	}
-	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
-	{
-		say(id,"%s cannot leave now.",sh[S_NAME])
+	if(leave_refused(id,sh))
 		return
-	}
 
 	g_FTow = g_MWay[id] == 2
 	new need = g_MDest[id] < 0 ? space_fuel() : trip_fuel()
@@ -8585,11 +8649,8 @@ over_down_begin(id)
 	new sh[SHIP],i = at_beam(id,sh)
 	if(i < 0 || !g_Space || g_OverShip != sh[S_NUM] || !may(id,sh,RIGHT_LAUNCH))
 		return
-	if(g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
-	{
-		say(id,"%s cannot do that now.",sh[S_NAME])
+	if(leave_refused(id,sh))
 		return
-	}
 
 	net_end()
 	g_FOverDown = true
@@ -8960,15 +9021,18 @@ trip_leave(now)
 	{
 		new bool:wrote = g_StCentral ? !sh[S_DIRTY] && !sh[S_SENT] : !g_StOut && !sh[S_RESAVE]
 		// the players' last saves are in the central books, or have had all but two seconds of the wait (a slow site does not keep the ship)
-		new bool:players = players_written() || now - g_FGo >= TRIP_WAIT - 2
-		if(g_FLeft ? now - g_FLeft >= TRIP_WAIT : now - g_FGo >= TRIP_WAIT || (!g_StCentral && sh[S_RESAVE]))
-			trip_back(i,pilot)
+		new wait = trip_wait()
+		new bool:players = players_written() || now - g_FGo >= wait - 2
+		if(g_FLeft ? now - g_FLeft >= TRIP_WAIT : now - g_FGo >= wait || (!g_StCentral && sh[S_RESAVE]))
+			trip_back(i,pilot,!wrote)
 		else if(wrote && players && !g_FLeft)
 		{
 			g_FLeft = now
 			trip_write(sh)
 			server_cmd("changelevel %s",g_FTo)
 		}
+		else if(!g_FLeft && now - g_FGo >= 3 && pilot && is_user_connected(pilot))
+			h9vgui_center(pilot,"ship.say",200,160,255,1.5,"Waiting for HAVOC 9's central register to confirm the flight^n%d s",max(0,wait - (now - g_FGo)))
 		return
 	}
 
@@ -9042,6 +9106,14 @@ trip_leave(now)
 		for(new id = 1;id <= MAX_PLAYERS;id++)
 			if(is_user_alive(id) && inside(id,lo,hi))
 			{
+				// the browser game cannot follow: said while there is time to step off (net_leave puts out who is still aboard)
+				if(g_FNet && h9_is_web(id))
+				{
+					static stay[160]
+					formatex(stay,charsmax(stay),"The ship leaves in %d s without you: step off now^n%s",left,H9_WEB_ONLY)
+					h9vgui_notice_bar(id,"ship.leave",stay,left * 1000 / length,1.6,255,200,120,-1.0,0.3)
+					continue
+				}
 				h9vgui_notice_bar(id,"ship.leave",text,left * 1000 / length,1.6,200,160,255,-1.0,0.3)
 				if(beam)
 					beam_fx(id,left)
@@ -9144,9 +9216,11 @@ trip_go(i,pilot,now)
 	}
 }
 
-// The books could not be written, or the map did not change: everything is as it was before
-trip_back(i,pilot)
+// The books could not be written (unwritten), or the map did not change: everything is as it was before
+trip_back(i,pilot,bool:unwritten)
 {
+	new bool:left = g_FLeft != 0,bool:down = unwritten && central_down(),to[32]
+	copy(to,charsmax(to),g_FTo)
 	if(!g_FUp)
 	{
 		new sh[SHIP]
@@ -9172,7 +9246,51 @@ trip_back(i,pilot)
 	}
 	if(file_exists(g_TripFile))
 		delete_file(g_TripFile)
-	trip_off("The trip could not begin. %s stays.")
+	log_amx("[ARP] ships: ship %d did not leave for %s: %s",g_FShip,to,left ? "the map did not change" : down ? "the link to HAVOC 9's central database is down" : unwritten ? "the central database did not confirm its trip in time" : "its trip could not be written")
+	if(left)
+		trip_off("The map did not change. %s stays.")
+	else if(down)
+		trip_off("HAVOC 9's central database is not connected (it is being reconnected), so the flight was not confirmed. %s stays and nothing was charged: try again in a moment.")
+	else if(unwritten)
+		trip_off("HAVOC 9's central database did not confirm the flight in time. %s stays and nothing was charged: try again in a moment.")
+	else
+		trip_off("The trip could not begin. %s stays.")
+}
+
+// Seconds the books have to be written before a trip of this game is called off: longer on the central books, which go over the internet
+trip_wait()
+	return g_StCentral ? TRIP_WAIT_CENTRAL : TRIP_WAIT
+
+// The central books are this map's, and their link is down now (ARP_H9Central's H9Central_Online; being reconnected)
+bool:central_down()
+{
+	if(!g_StCentral || !central_begin("H9Central_Online"))
+		return false
+	return callfunc_end() == 0
+}
+
+// Why a ship cannot leave now, said to him: false when nothing stops it
+bool:leave_refused(id,const sh[SHIP])
+{
+	new why[128]
+	if(g_FShip && g_FShip == sh[S_NUM])
+		copy(why,charsmax(why),"its departure is already under way")
+	else if(g_FShip)
+		copy(why,charsmax(why),"another ship is leaving from here: wait until it has gone")
+	else if(sh[S_STATE] == STATE_RECALLED)
+		copy(why,charsmax(why),"it is recalled and is about to be stashed (any spaceport can bring it out afterwards)")
+	else if(sh[S_STATE] != STATE_DOCKED)
+		copy(why,charsmax(why),"it is not docked here")
+	else if(sh[S_COUNT])
+		copy(why,charsmax(why),"a countdown is already running for it")
+	else if(!sh[S_OPEN])
+		copy(why,charsmax(why),"it has not come to rest in its bay yet")
+	else if(central_down())
+		copy(why,charsmax(why),"HAVOC 9's central database is not connected right now (it is being reconnected): try again in a moment")
+	else
+		return false
+	say(id,"%s cannot leave now: %s.",sh[S_NAME],why)
+	return true
 }
 
 // ---- over the map change
@@ -9558,6 +9676,8 @@ space_take(num)
 public CmdShip(id)
 {
 	if(!g_Up || !is_user_alive(id) || !g_StKnown[id] || !g_Placed)
+		return PLUGIN_HANDLED
+	if(web_refuse(id))
 		return PLUGIN_HANDLED
 
 	new num,n = space_ships(id,num)
@@ -10007,11 +10127,13 @@ net_begin(id,const to[],const name[],way)
 	new bool:beam = way == NET_DOWN && in_space(sh) && equal(sh[S_ORBIT],to)
 	if(beam ? !(rights_of(id,sh) & RIGHT_BOARD) : !may(id,sh,RIGHT_LAUNCH))
 		return
-	if(!net_on() || g_FShip || sh[S_STATE] != STATE_DOCKED || sh[S_COUNT] || !sh[S_OPEN])
+	if(!net_on())
 	{
-		say(id,"%s cannot leave now.",sh[S_NAME])
+		say(id,"%s cannot fly to another server now: %s.",sh[S_NAME],g_StCentral ? "flights to other servers are off on this server" : "that needs HAVOC 9's central database, which this map is not using")
 		return
 	}
+	if(leave_refused(id,sh))
+		return
 	if(sh[S_FUEL] < net_fuel(sh,to))
 	{
 		say(id,"A trip takes %d fuel. %s has %d.",net_fuel(sh,to),sh[S_NAME],sh[S_FUEL])
@@ -10151,7 +10273,8 @@ net_depart(const sh[SHIP],pilot,now)
 	pev(sh[S_ENT],pev_origin,base)
 	for(new id = 1;id <= MAX_PLAYERS && n < 32;id++)
 	{
-		if(!g_StKnown[id] || g_StKey[id][0] != 'c' || !is_user_alive(id) || !inside(id,lo,hi))
+		// a player of the browser game does not come along: they are no rider
+		if(!g_StKnown[id] || g_StKey[id][0] != 'c' || !is_user_alive(id) || !inside(id,lo,hi) || h9_is_web(id))
 			continue
 		rider_place(id,base,at)
 		len += formatex(text[len],charsmax(text) - len,"%s[^"%s^",1,%.1f,%.1f,%.1f,%.1f,%.1f]",n++ ? "," : "",g_StKey[id],at[0],at[1],at[2],at[3],at[4])
@@ -10214,6 +10337,11 @@ game_to(id,const to[],const name[])
 {
 	if(is_user_bot(id))
 		return
+	if(!equal(to,"aboard") && h9_is_web(id))
+	{
+		say(id,"%s: your game cannot follow, and you stay here. %s",name,H9_WEB_ONLY)
+		return
+	}
 
 	// the ship takes him away: that is no unsafe leave
 	if(is_plugin_loaded("ARP_H9Central.amxx",true) >= 0 && callfunc_begin("H9Central_Leaving","ARP_H9Central.amxx") == 1)
@@ -10280,6 +10408,19 @@ net_others()
 	return n
 }
 
+// How many are still aboard whose game can follow the ship
+net_followers()
+{
+	new Float:lo[3],Float:hi[3],n
+	pev(g_FEnt,pev_absmin,lo)
+	pev(g_FEnt,pev_absmax,hi)
+	for(new id = 1;id <= MAX_PLAYERS;id++)
+		if(is_user_alive(id) && !h9_is_web(id) && inside(id,lo,hi))
+			n++
+
+	return n
+}
+
 net_leave(now)
 {
 	new answer[128],gone = now - g_FLeft,wait = net_up() ? NET_LEAVE_UP : NET_LEAVE
@@ -10293,7 +10434,8 @@ net_leave(now)
 		g_HostGo = true
 		net_send(1,g_FShip,net_up(),g_NetName)
 	}
-	if(aboard(g_FEnt) && gone < wait)
+	// once nobody but players of the browser game is left aboard there is nothing to wait for: they are put out onto the pad now
+	if(aboard(g_FEnt) && gone < wait && (gone < 2 || net_followers()))
 	{
 		new Float:lo[3],Float:hi[3],bool:tell = !g_LeaveSaid && gone >= wait - 8
 		g_LeaveSaid |= tell
@@ -10762,6 +10904,8 @@ beam_begin(id)
 		say(id,"You cannot go aboard %s now.",sh[S_NAME])
 		return
 	}
+	if(web_refuse(id))
+		return
 	if(beam_held(id))
 	{
 		say(id,"You are not free to go.")

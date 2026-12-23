@@ -1,0 +1,179 @@
+{
+ "bones": [
+  {
+   "name": "base",
+   "parent": null,
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "turret",
+   "parent": "base",
+   "at": [
+    0,
+    0,
+    7
+   ]
+  },
+  {
+   "name": "gun",
+   "parent": "turret",
+   "at": [
+    3,
+    0,
+    44
+   ]
+  },
+  {
+   "name": "barrel",
+   "parent": "gun",
+   "at": [
+    3,
+    0,
+    46
+   ]
+  }
+ ],
+ "controllers": {
+  "0": "turret, yaw: byte 0..255 = 0..360 degrees, + to the left",
+  "1": "gun, pitch: byte 0..255 = -60..60 degrees, + up; free from 20 down to 25 up"
+ },
+ "floor": 7,
+ "recoil": 13,
+ "crew_points": {
+  "grips": [
+   {
+    "name": "at_left",
+    "bone": "gun",
+    "at": [
+     -6.5,
+     24.4,
+     40.5
+    ],
+    "local": [
+     -9.5,
+     24.4,
+     -3.5
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 0.9,
+    "length": 6,
+    "modelled": true
+   },
+   {
+    "name": "at_right",
+    "bone": "gun",
+    "at": [
+     -6.5,
+     17.6,
+     40.5
+    ],
+    "local": [
+     -9.5,
+     17.6,
+     -3.5
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "radius": 0.9,
+    "length": 6,
+    "modelled": true
+   }
+  ],
+  "guns": [
+   {
+    "name": "at",
+    "yaw": "turret",
+    "pitch": "gun",
+    "axis": "y",
+    "sign": 1,
+    "pivot": [
+     3,
+     0,
+     44
+    ],
+    "pivot_local": [
+     3,
+     0,
+     37
+    ],
+    "bore": 46,
+    "muzzle": [
+     118,
+     0,
+     46
+    ],
+    "muzzle_local": [
+     115,
+     0,
+     2
+    ]
+   }
+  ],
+  "seats": [
+   {
+    "name": "gunner",
+    "bone": "turret",
+    "pose": "sit",
+    "hip": [
+     -23.5,
+     21,
+     24.6
+    ],
+    "hip_local": [
+     -23.5,
+     21,
+     17.6
+    ],
+    "eye": [
+     -13.5,
+     21,
+     53.6
+    ],
+    "eye_local": [
+     -13.5,
+     21,
+     46.6
+    ],
+    "foot": [
+     -3.5,
+     21,
+     7
+    ],
+    "foot_local": [
+     -3.5,
+     21,
+     0
+    ],
+    "face": 0,
+    "gun": "at",
+    "lean": 8,
+    "leanDown": 0.1,
+    "splay": 0.24,
+    "feet": {
+     "l": [
+      0,
+      5.5,
+      0
+     ],
+     "r": [
+      0,
+      -4.5,
+      0
+     ]
+    },
+    "hidden": false
+   }
+  ]
+ }
+}

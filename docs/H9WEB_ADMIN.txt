@@ -39,7 +39,11 @@
      Every page's nav has SIGN IN and CREATE ACCOUNT, or, once signed in, the
      username and ACCOUNT, and ADMIN for moderators and admins.
    * Accounts. Anyone can make one with a username and a password; there is
-     no email. A sign-in lasts 30 days, or 14 days unused.
+     no email. A sign-in lasts 30 days, or 14 days unused. A new account
+     agrees to the terms of service (havoc9.org/terms/) as the second step
+     of signing up ("I agree" opens once the text was scrolled to its end);
+     which version, and when, is kept with it. One made with h9web-admin.js
+     create has agreed to nothing yet.
    * PLAY is the web client: H9XASH in the browser, from the main menu to
      the server browser to a game. It starts only for a signed-in account
      that is not suspended. Its game traffic goes through the relay on the
@@ -322,7 +326,11 @@
    admin panel   SITE tab (admins)       CLOSE IT / OPEN IT for each part, with a note visitors see while it is closed (200 characters)
    API           GET /api/site (anyone) the state; POST /api/admin/site { "part": "downloads", "enabled": false, "note": "..." } (admin)
 
- The third part, "site", is MAINTENANCE MODE: it closes the whole site rather than one area. A visitor gets havoc9.org/maintenance.html
+ "friendgames" is browser players in games on players' own PCs (docs\P2P_HOSTING.txt). It starts CLOSED, and
+ "friendgames": true in config.json's "site" starts it open. Closed again, whoever came in that way is out within two seconds.
+ "mods" is the mods page (docs\MODS_SITE.txt). It starts CLOSED too, in the same way; admins see it before.
+
+ The part "site" is MAINTENANCE MODE: it closes the whole site rather than one area. A visitor gets havoc9.org/maintenance.html
  wherever they go (503, the H9 helmet and "This website is currently under maintenance"), with the admin's note under it when there is
  one, and the header leads nowhere. Caddy serves it from the same gate the other parts use (vps\windows\Caddyfile.template,
  gate_maintenance), and h9web holds non-page requests itself (lib/app.js).
@@ -626,7 +634,12 @@
                   admins:
                   "moduleSettings": { "forum": { "patchNotesEditors": ["moderator", "developer"] } }
                   ([] leaves it to admins)
-                  Limits: 100 entries, 20000 characters an entry, 400000 the page.
+                  Limits: 100 entries, 40000 characters an entry, 400000 the page.
+                  AUTOMATIC PATCH NOTES, for admins: ON or OFF, off at first. On, the
+                  notes that came with a delivery go on the page when that version is
+                  handed out, and the Discord bot's post links to them. An entry
+                  somebody changed or removed is left alone
+                  (docs\RELEASE_NOTES.txt, section 4)
                   tools\release-notes.mjs writes the whole page out of the commits
                   (docs\RELEASE_NOTES.txt): --json gives exactly what SAVE stores.
      AUDIT LOG    every moderator and admin action, the latest first, all or by a
@@ -733,7 +746,8 @@
    card a click on a name opens, as "online now" on HOME and "who's playing" on
    SERVERS. Only accounts count: a player whose game uses the account's player id
    (the web client does by itself; H9XASH after enter_userid.cmd). Everyone else's
-   id is thrown away on arrival. Each player picks what others see under ACCOUNT,
+   id is thrown away on arrival; those two lists say how many they are, a
+   number only (moduleSettings.presence: guests; docs\H9_PRESENCE.txt, 5b). Each player picks what others see under ACCOUNT,
    WHAT OTHERS SEE. docs\H9_PRESENCE.txt is the whole story: the game server plugin,
    what is kept and for how long, what it does and does not protect against, and
    troubleshooting (its section 12).

@@ -12,6 +12,7 @@
 #include <ApolloRP_H9Teams>
 #include <ApolloRP_H9Carry>
 #include <ApolloRP_H9Treasury>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 #define NOTICE_Y 0.2	// H9: how far down the screen the banners of a purchase and of a recruiter stand
 
@@ -48,8 +49,9 @@ enum SELLING
 }
 
 // H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
-// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45 and flashlight 46
-#define MAX_WEAPONS 47
+// launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46 and Strategy's Sapper's Torch 47 and
+// construction kit 48 (no shop sells them)
+#define MAX_WEAPONS 52
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -99,7 +101,12 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	210,//"smartpistol" (H9: 43, as the Glock-18)
 	200,//"smartsmg" (H9: 44, as the MP7)
 	400,//"mininglaser" (H9: 45, four packs of mining cells)
-	0//"flashlight" (H9: 46, no rounds)
+	0,//"flashlight" (H9: 46, no rounds)
+	0,//"sapperstorch" (H9: 47, Strategy's, sold by no shop)
+	0,//"buildkit" (H9: 48, Strategy's, sold by no shop)
+	0,//"medpack" (H9: 49, Strategy's, sold by no shop)
+	0,//"sentrykit" (H9: 50, Strategy's, sold by no shop)
+	0//"satchel" (H9: 51, Strategy's, sold by no shop)
 }
 
 // the max possible in any given area is 44 assuming
@@ -149,6 +156,39 @@ new bool:g_BankUp[MAX_PLAYERS + 1]
 new g_BankWas[MAX_PLAYERS + 1][5]            // what it shows
 new Float:g_BankCmd[MAX_PLAYERS + 1]         // the last command of it
 
+// H9: what came of a purchase (BuyDo) and of a sale (SellDo)
+enum
+{
+	BUY_OK = 0,
+	BUY_BROKEN,
+	BUY_DEAR,
+	BUY_POOR,
+	BUY_FULL
+}
+
+enum
+{
+	SELL_OK = 0,
+	SELL_FEW,
+	SELL_CHEAP,
+	SELL_NO
+}
+
+// H9: the shop window (the section "the shop window")
+#define BUY_MOST 100         // of one row, in one order
+new p_ShopWindow
+new g_MsgShop                                // H9Shop
+new bool:g_ShopUp[MAX_PLAYERS + 1]
+new g_ShopMoney[MAX_PLAYERS + 1]             // what it shows: the wallet, the player's things, the prices, the rows that are not goods
+new g_ShopHash[MAX_PLAYERS + 1]
+new g_ShopVer[MAX_PLAYERS + 1]
+new g_ShopRest[MAX_PLAYERS + 1]
+new Float:g_ShopCmdAt[MAX_PLAYERS + 1]       // the commands of this second, and the last order
+new g_ShopCmds[MAX_PLAYERS + 1]
+new bool:g_ShopBusy[MAX_PLAYERS + 1]
+new Float:g_ShopOrderAt[MAX_PLAYERS + 1]
+new g_MktVer                                 // another number whenever a price has moved
+
 new g_ModeNames[GUNSHOP_MODES][] =
 {
 	"Permitted",
@@ -190,6 +230,7 @@ enum _:MKT
 }
 
 #define SELL_MOST 1000
+#define SUM_MOST 1000000000     // the largest sum of one order, its tax not counted: twice it still fits in a number
 #define ANY_PAY 5            // a salesman who buys anything pays this for an item that no salesman of the map sells or buys
 
 new g_BuyAny[50]             // the percent of its price he pays for any item (npcs.ini:  buy "* percent" ), 0: he buys only what his block lists
@@ -299,6 +340,9 @@ public plugin_init()
 	register_clcmd("h9bank","CmdBankWindow")
 	p_BankWindow = register_cvar("arp_h9_bank_window","0")
 	g_MsgBank = engfunc(EngFunc_RegUserMsg,"H9BankWin",-1)
+	register_clcmd("h9shop","CmdShopWindow")
+	p_ShopWindow = register_cvar("arp_h9_shop_window","0")
+	g_MsgShop = engfunc(EngFunc_RegUserMsg,"H9Shop",-1)
 	
 	p_FillCost = register_cvar("arp_ammofill_cost","50")
 	p_ProfitFraction = register_cvar("arp_profit_fraction","0.25")
@@ -677,6 +721,9 @@ public EdekaHandle(id,Ent)
 	TaxLook(id,Ent)
 	g_MenuPage[id] = 0
 	g_Front[id] = mkt_buys(FindNpc(Ent))
+	BankShut(id,true)
+	if(ShopOpen(id,Ent))
+		return
 	g_Front[id] ? ShopFront(id,Ent,0) : Edeka(id,Ent)
 }
 
@@ -762,7 +809,6 @@ public EdekaMenuHandle(id,Menu,Item)
 		return
 			
 	//new Item = g_MenuPage[id] * 7 + Key,UserCash = ARP_GetUserWallet(id)
-	new UserCash = ARP_GetUserWallet(id)
 	//if(!g_RobProfile[g_CurNpc[id]][0])
 	//	Item--
 	
@@ -808,59 +854,30 @@ public EdekaMenuHandle(id,Menu,Item)
 	if(RecruitWrit("H9Writ_Refused",id,g_Selling[g_CurNpc[id]][Item][ITEMID]) == 1 || clone_refused(id,g_Selling[g_CurNpc[id]][Item][ITEMID]))
 		return
 
-	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
-	if(Cost > g_Shown[id][Item])
-	{
-		client_print(id,print_chat,"[ARP] The price has just changed.")
-		Edeka(id,g_CurNpcId[id])
-		return
-	}
-
-	// H9: the sales tax on top of the price
-	new Tax = TaxOn(id,Cost)
-	if(UserCash < Cost + Tax)
-	{
-		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
-		npc_tells(id,TELL_POOR)
-		return
-	}
-	
-	new ItemName[33]
-	if(!ARP_ValidItemId(g_Selling[g_CurNpc[id]][Item][ITEMID]))
-	{
-		client_print(id,print_chat,"[ARP] This item is broken; please contact the administrator.")
-		return
-	}
-	
-	ARP_GetItemName(g_Selling[g_CurNpc[id]][Item][ITEMID],ItemName,32)
-	
-	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
 	// H9: a sell line of adventure gear (its key, "ammo_special#0") may end in the number it is sold in: one purchase is that many, for the price of the line
-	new KeyText[2],Bundle = ARP_GetItemKey(g_Selling[g_CurNpc[id]][Item][ITEMID],KeyText,1) ? max(g_Selling[g_CurNpc[id]][Item][LICENSE],1) : 1
-	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],Bundle) < Bundle)
+	new What = g_Selling[g_CurNpc[id]][Item][ITEMID],Bundle = ShopBundle(What,g_Selling[g_CurNpc[id]][Item][LICENSE]),ItemName[33]
+	new Said = BuyDo(id,What,g_Selling[g_CurNpc[id]][Item][COST],true,Bundle,1,g_Shown[id][Item] + TaxOn(id,g_Shown[id][Item]),true)
+	switch(Said)
 	{
-		new Full[32]
-		h9_full_text(id,Full,charsmax(Full))
-		client_print(id,print_chat,"[ARP] %s",Full)
-		npc_tells(id,TELL_FULL)
-		return
+		case BUY_OK :
+		{
+			ARP_GetItemName(What,ItemName,32)
+			Bought(id,"You have bought %d %s.",Bundle,ItemName)
+			npc_tells(id,TELL_SALE)
+		}
+		case BUY_DEAR :
+		{
+			client_print(id,print_chat,"[ARP] The price has just changed.")
+			Edeka(id,g_CurNpcId[id])
+		}
+		default :
+			BuyRefused(id,Said)
 	}
-	
-	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + Bundle)
-	ARP_SetUserWallet(id,UserCash - Cost - Tax)
-	TaxPaid(id,Tax)
-	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
-	
-	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
-	if(ARP_ValidProperty(Property))
-		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
-	
-	Bought(id,"You have bought %d %s.",Bundle,ItemName)
-	npc_tells(id,TELL_SALE)
 }
 
 public BankHandle(id,Ent)
 {
+	ShopShut(id,true)
 	new Npc = FindNpc(Ent),Menu[512],Len = sizeof Menu - 1
 	
 	g_CurNpc[id] = Npc
@@ -1127,6 +1144,9 @@ public DoctorHandle(id,Ent)
 	TaxLook(id,Ent)
 	g_MenuPage[id] = 0
 	g_Front[id] = mkt_buys(FindNpc(Ent))
+	BankShut(id,true)
+	if(ShopOpen(id,Ent))
+		return
 	g_Front[id] ? ShopFront(id,Ent,1) : Doctor(id,Ent)
 }
 
@@ -1237,7 +1257,6 @@ public DoctorMenuHandle(id,Menu,Item)
 	}
 		
 	//new Item = g_MenuPage[id] * 7 + Key,Cash = ARP_GetUserWallet(id)
-	new Cash = ARP_GetUserWallet(id)
 	//if(!g_Selling[g_CurNpc[id]][Item][COST])
 	//{
 	//	Doctor(id,g_CurNpcId[id])
@@ -1261,52 +1280,49 @@ public DoctorMenuHandle(id,Menu,Item)
 
 	if(g_Heal[g_CurNpc[id]] < 0 || g_Front[id]) Item++
 
-	new Cost = mkt_price(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],g_Selling[g_CurNpc[id]][Item][COST])
-	if(Cost > g_Shown[id][Item])
-	{
-		client_print(id,print_chat,"[ARP] The price has just changed.")
-		Doctor(id,g_CurNpcId[id])
-		return
-	}
-
-	if(clone_refused(id,g_Selling[g_CurNpc[id]][Item][ITEMID]))
+	new What = g_Selling[g_CurNpc[id]][Item][ITEMID],ItemName[33]
+	if(clone_refused(id,What))
 		return
 
-	// H9: the sales tax on top of the price
-	new Tax = TaxOn(id,Cost)
-	if(Cash < Cost + Tax)
+	new Said = BuyDo(id,What,g_Selling[g_CurNpc[id]][Item][COST],true,1,1,g_Shown[id][Item] + TaxOn(id,g_Shown[id][Item]),false)
+	switch(Said)
 	{
-		client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
-		npc_tells(id,TELL_POOR)
-		return
+		case BUY_OK :
+		{
+			ARP_GetItemName(What,ItemName,32)
+			Bought(id,"You have bought 1 %s.",ItemName)
+			npc_tells(id,TELL_SALE)
+		}
+		case BUY_DEAR :
+		{
+			client_print(id,print_chat,"[ARP] The price has just changed.")
+			Doctor(id,g_CurNpcId[id])
+		}
+		default :
+			BuyRefused(id,Said)
 	}
+}
 
-	new ItemName[33]
-	if(!ARP_ValidItemId(g_Selling[g_CurNpc[id]][Item][ITEMID]))
+// what a menu says of a purchase that was refused (BuyDo)
+BuyRefused(id,Said)
+{
+	switch(Said)
 	{
-		client_print(id,print_chat,"[ARP] This item is broken; please contact the administrator.")
-		return
+		case BUY_POOR :
+		{
+			client_print(id,print_chat,"[ARP] You don't have enough money for that item.")
+			npc_tells(id,TELL_POOR)
+		}
+		case BUY_FULL :
+		{
+			new Full[32]
+			h9_full_text(id,Full,charsmax(Full))
+			client_print(id,print_chat,"[ARP] %s",Full)
+			npc_tells(id,TELL_FULL)
+		}
+		default :
+			client_print(id,print_chat,"[ARP] This item is broken; please contact the administrator.")
 	}
-	
-	ARP_GetItemName(g_Selling[g_CurNpc[id]][Item][ITEMID],ItemName,32)
-	
-	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
-	if(ARP_InvRoom(id,g_Selling[g_CurNpc[id]][Item][ITEMID],1) < 1)
-	{
-		new Full[32]
-		h9_full_text(id,Full,charsmax(Full))
-		client_print(id,print_chat,"[ARP] %s",Full)
-		npc_tells(id,TELL_FULL)
-		return
-	}
-	
-	ARP_SetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID],ARP_GetUserItemNum(id,g_Selling[g_CurNpc[id]][Item][ITEMID]) + 1)
-	ARP_SetUserWallet(id,Cash - Cost - Tax)
-	TaxPaid(id,Tax)
-	mkt_traded(g_CurNpc[id],g_Selling[g_CurNpc[id]][Item][ITEMID],1)
-	
-	Bought(id,"You have bought 1 %s.",ItemName)
-	npc_tells(id,TELL_SALE)
 }
 
 // H9: the Cloning Officer opens the install mode of msscript's implants (msscript_implant_open; its answer is in msscript_implant_got) and the player's
@@ -1316,14 +1332,14 @@ ImplantsOpen(id)
 {
 	if(!cvar_exists("msscript_implant_got"))
 	{
-		client_print(id,print_chat,"[ARP] The doctor cannot install implants here.")
+		ShopSay(id,false,"The doctor cannot install implants here.")
 		return
 	}
 
 	new Price = max(0,get_pcvar_num(p_ImplantPrice)),Cash = ARP_GetUserWallet(id),Answer[96],Said[96]
 	if(Cash < Price)
 	{
-		client_print(id,print_chat,"[ARP] You don't have enough money for that.")
+		ShopSay(id,false,"You don't have enough money for that.")
 		npc_tells(id,TELL_POOR)
 		return
 	}
@@ -1336,7 +1352,7 @@ ImplantsOpen(id)
 	if(Answer[0] == '1')
 	{
 		copy(Said,95,Answer[2])
-		client_print(id,print_chat,"[ARP] %s",Said[0] ? Said : "The doctor cannot install implants now.")
+		ShopSay(id,false,"%s",Said[0] ? Said : "The doctor cannot install implants now.")
 		return
 	}
 
@@ -1347,6 +1363,7 @@ ImplantsOpen(id)
 	}
 
 	// the inventory window, with the slots the install mode opened
+	ShopShut(id,true)
 	server_cmd("arp_h9_gear_window %d",id)
 	server_exec()
 }
@@ -1355,20 +1372,20 @@ DoctorHeal(id)
 {
 	if(get_user_health(id) >= 100)
 	{
-		client_print(id,print_chat,"[ARP] You are not injured.")
+		ShopSay(id,false,"You are not injured.")
 		return
 	}
 	
 	if(g_MaxSpeed[id])
 	{
-		client_print(id,print_chat,"[ARP] You are already being healed.")
+		ShopSay(id,false,"You are already being healed.")
 		return
 	}
 	
 	new Cash = ARP_GetUserWallet(id)
 	if(Cash < g_Heal[g_CurNpc[id]])
 	{
-		client_print(id,print_chat,"[ARP] You do not have enough money to be healed.")
+		ShopSay(id,false,"You do not have enough money to be healed.")
 		npc_tells(id,TELL_POOR)
 		return
 	}
@@ -1386,7 +1403,7 @@ DoctorHeal(id)
 	
 	ARP_SetUserWallet(id,Cash - g_Heal[g_CurNpc[id]])
 	
-	client_print(id,print_chat,"[ARP] You are now being healed.")
+	ShopSay(id,true,"You are now being healed.")
 	npc_tells(id,TELL_HEAL)
 	
 	set_rendering(id,kRenderFxGlowShell,255,255,255,kRenderNormal,16)
@@ -1422,6 +1439,7 @@ public HealUser(id)
 
 public AtmHandle(id,Ent)
 {
+	ShopShut(id,true)
 	new Results[1],Items = ARP_FindItemId("ATM Card",Results,1)
 	if(!Items)
 	{
@@ -1589,7 +1607,7 @@ bool:BankUses(id)
 	if(g_MsgBank < 1 || !get_pcvar_num(p_BankWindow) || is_user_bot(id))
 		return false
 
-	get_user_info(id,"_h9bank",Key,3)
+	h9_uinfo_get(id,"_h9bank",Key,3)
 
 	return str_to_num(Key) > 0
 }
@@ -1759,6 +1777,9 @@ public GunshopHandle(id,Ent)
 	TaxLook(id,Ent)
 	g_MenuPage[id] = 0
 	g_Front[id] = mkt_buys(FindNpc(Ent))
+	BankShut(id,true)
+	if(ShopOpen(id,Ent))
+		return
 	Gunshop(id,Ent)
 }
 
@@ -1973,58 +1994,29 @@ public GunshopUseMenuHandle(id,Menu,Item)
 		}
 	}
 	
-	if(!ARP_ValidItemId(ItemId))
+	new Said = BuyDo(id,ItemId,Cost,g_Mode[id] < 2,1,1,g_Mode[id] < 2 ? g_Shown[id][Item] + TaxOn(id,g_Shown[id][Item]) : -1,true)
+	switch(Said)
 	{
-		client_print(id,print_chat,"[ARP] This item is broken; please contact an administrator.")
-		return
-	}
-	
-	if(g_Mode[id] < 2)
-	{
-		Cost = mkt_price(g_CurNpc[id],ItemId,Cost)
-		if(Cost > g_Shown[id][Item])
+		case BUY_OK :
+		{
+			ARP_GetItemName(ItemId,ItemName,32)
+			Bought(id,"You have purchased a %s.",ItemName)
+			npc_tells(id,TELL_SALE)
+		}
+		case BUY_DEAR :
 		{
 			client_print(id,print_chat,"[ARP] The price has just changed.")
 			GunshopMenuHandle2(id,g_Mode[id])
-			return
 		}
+		case BUY_POOR :
+		{
+			client_print(id,print_chat,"[ARP] You do not have enough money for this item.")
+			npc_tells(id,TELL_POOR)
+			GunshopMenuHandle2(id,g_Mode[id])
+		}
+		default :
+			BuyRefused(id,Said)
 	}
-
-	// H9: the sales tax on top of the price
-	new Tax = TaxOn(id,Cost),Money = ARP_GetUserWallet(id),Total = Money - Cost - Tax
-
-	if(Total < 0)
-	{
-		client_print(id,print_chat,"[ARP] You do not have enough money for this item.")
-		npc_tells(id,TELL_POOR)
-		GunshopMenuHandle2(id,g_Mode[id])
-		return
-	}
-	
-	ARP_GetItemName(ItemId,ItemName,32)
-	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
-	if(ARP_InvRoom(id,ItemId,1) < 1)
-	{
-		new Full[32]
-		h9_full_text(id,Full,charsmax(Full))
-		client_print(id,print_chat,"[ARP] %s",Full)
-		npc_tells(id,TELL_FULL)
-		return
-	}
-	
-	ARP_SetUserItemNum(id,ItemId,ARP_GetUserItemNum(id,ItemId) + 1)
-	
-	Bought(id,"You have purchased a %s.",ItemName)
-	npc_tells(id,TELL_SALE)
-	
-	ARP_SetUserWallet(id,Total)
-	TaxPaid(id,Tax)
-	if(g_Mode[id] < 2)
-		mkt_traded(g_CurNpc[id],ItemId,1)
-
-	new Property = ARP_GetNpcProperty(g_CurNpcId[id])
-	if(ARP_ValidProperty(Property))
-		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
 }
 
 //public client_PreThink(id)
@@ -2037,6 +2029,816 @@ public EventDeathMsg()
 	//entity_set_float(id,EV_FL_maxspeed,g_MaxSpeed[id])
 	ARP_SetUserSpeed(id,Speed_None)
 	g_MaxSpeed[id] = 0.0
+}
+
+// ---- H9: the shop window (arp_h9_shop_window)
+//
+// A game that draws it (its userinfo key _h9shop is 1; reTS\cl_dll\h9_arpshop.cpp) gets a shop, a doctor or a gunshop as one window for buying and selling, in the message H9Shop, and
+// answers with the client command "h9shop". Every other game has the text menus. Both use the same functions for the prices, the goods and the money (BuyDo, SellDo).
+// The message, at most 188 bytes, its first byte the op:
+//   1 OPEN    byte version (1), byte kind (0 a shop, 1 a doctor, 2 a gunshop), byte flags (1 he buys from players, 2 the credit sign), byte the tax's per cent, long wallet, string his name
+//   2 GOODS   byte first row, byte count, byte rows in all, count of { short item, byte flags, long the price of one purchase with its tax, byte how many pieces that is, short its weight
+//             in 10 g, string name }. flags: bits 0 and 1 the list (0 none, 1 Permitted, 2 Restricted, 3 Licenses), 4 the price is high, 8 low, 16 the player has not the licence
+//   3 OFFERS  byte first, byte count, byte rows in all, count of { short item, short how many the player has, long what he gets for one after the tax, byte flags (4 high, 8 low, 16 worn,
+//             32 made at a bench) }
+//   4 EXTRAS  byte count, count of { byte id (SHX_), long price (0: none), string label }
+//   5 ANSWER  byte (1: it was done), long wallet, string
+//   6 CLOSE
+//   7 QUOTE   byte (0 buy, 1 sell), short row or item, short how many, long the sum with or after the tax, short the most it can be now
+//   8 MONEY   long wallet
+// h9shop quote buy|sell <row or item> <n>, buy <row> <n> <sum he saw>, sell <item> <n> <sum he saw>, extra <id>, close
+// An order is a wish: who the salesman is, the place, the goods, the price, the money and the room are looked at here. The sum only keeps the player from paying more, or getting less, than
+// he saw.
+
+#define SHOP_TASK 42000
+#define SHOP_MSG 188           // the bytes of one message
+#define SHOP_OFFERS 128        // the player's things that are listed
+#define SHOP_CMDS 10           // commands a second
+
+enum
+{
+	SHX_ROB = 1,
+	SHX_HEAL,
+	SHX_CURE,
+	SHX_IMPLANTS,
+	SHX_PAYOFF,
+	SHX_MECH,
+	SHX_MECHSELL
+}
+
+// the lists of the window, as they are sent
+new g_OfNum                                  // SellFill's rows, when it is asked for the window (its Menu is -2)
+new g_OfRow[SHOP_OFFERS]
+new g_OfGear[SHOP_OFFERS]
+new g_OfItem[SHOP_OFFERS]
+new g_OfHave[SHOP_OFFERS]
+new g_OfPay[SHOP_OFFERS]
+new g_OfFlags[SHOP_OFFERS]
+
+bool:ShopUses(id)
+{
+	new Key[4]
+	if(g_MsgShop < 1 || !get_pcvar_num(p_ShopWindow) || is_user_bot(id))
+		return false
+
+	// "your things" in the window come from the inventory window (ARP_Inventory's inv_window): without that one there is no shop window either
+	if(!get_cvar_num("arp_h9_inv_window") || !arpvgui_wanted(id))
+		return false
+
+	h9_uinfo_get(id,"_h9shop",Key,3)
+
+	return str_to_num(Key) > 0
+}
+
+// For the context menu (ARP_H9Ctx): whether the press at this NPC opens the shop window for this player (a shop, a gunshop or a doctor, not a bank or a recruiter)
+public H9Shop_Uses(id,Ent)
+{
+	new Npc = FindNpc(Ent)
+	if(Npc < 0 || !is_user_connected(id) || !ShopUses(id))
+		return 0
+
+	return ShopKind(Npc) || equal(g_Npcs[g_NpcType[Npc]],"shop") ? 1 : 0
+}
+
+// Whether the player still stands at the salesman of his window
+bool:ShopHere(id)
+	return is_user_alive(id) && is_valid_ent(g_CurNpcId[id]) && ARP_NpcDistance(id,g_CurNpcId[id])
+
+ShopKind(Npc)
+	return equal(g_Npcs[g_NpcType[Npc]],"gunshop") ? 2 : equal(g_Npcs[g_NpcType[Npc]],"doctor") ? 1 : 0
+
+// The window comes up with this salesman (TaxLook has been called); false: the player's game has none
+bool:ShopOpen(id,Ent)
+{
+	new Npc = FindNpc(Ent)
+	if(Npc < 0 || !ShopUses(id))
+		return false
+
+	new Name[33]
+	entity_get_string(Ent,EV_SZ_noise1,Name,32)
+	g_CurNpc[id] = Npc
+	g_CurNpcId[id] = Ent
+	g_ShopUp[id] = true
+	g_ShopMoney[id] = ARP_GetUserWallet(id)
+
+	ShopBegin(id,1)
+	write_byte(1)
+	write_byte(ShopKind(Npc))
+	write_byte((g_Front[id] ? 1 : 0) | (arp_credit_sign(id) ? 2 : 0))
+	write_byte(g_TaxTown[id][0] ? clamp(g_TaxPct[id],0,100) : 0)
+	write_long(g_ShopMoney[id])
+	write_string(Name)
+	message_end()
+
+	ShopGoods(id)
+	ShopOffers(id)
+	g_ShopRest[id] = 0
+	ShopExtras(id)
+	g_ShopHash[id] = ShopThings(id)
+	g_ShopVer[id] = g_MktVer
+	remove_task(id + SHOP_TASK)
+	set_task(1.0,"ShopTick",id + SHOP_TASK,_,_,"b")
+
+	return true
+}
+
+ShopShut(id,bool:Tell)
+{
+	if(!g_ShopUp[id])
+		return
+
+	g_ShopUp[id] = false
+	remove_task(id + SHOP_TASK)
+	if(!Tell || !is_user_connected(id))
+		return
+
+	ShopBegin(id,6)
+	message_end()
+}
+
+ShopBegin(id,Op)
+{
+	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgShop,Float:{0.0,0.0,0.0},id)
+	write_byte(Op)
+}
+
+// What a salesman has to say about an order: in chat, and in the window when it is up
+ShopSay(id,bool:Done,const Text[],any:...)
+{
+	static Line[160]
+	vformat(Line,159,Text,4)
+	client_print(id,print_chat,"[ARP] %s",Line)
+	if(!g_ShopUp[id])
+		return
+
+	if(arp_credit_sign(id))
+		arp_credit_convert(Line,160,false)
+
+	g_ShopMoney[id] = ARP_GetUserWallet(id)
+	ShopBegin(id,5)
+	write_byte(Done)
+	write_long(g_ShopMoney[id])
+	write_string(Line)
+	message_end()
+}
+
+// A row of the goods: what npcs.ini has this salesman sell, in its order; a gunshop's three lists one after the other. False: there is no such row
+bool:ShopRow(id,Row,&Item,&Normal,&Bundle,&List)
+{
+	new Npc = g_CurNpc[id]
+	Bundle = 1
+	List = 0
+	if(Row < 0)
+		return false
+
+	if(ShopKind(Npc) != 2)
+	{
+		if(++Row >= g_ItemNum[Npc])
+			return false
+
+		Item = g_Selling[Npc][Row][ITEMID]
+		Normal = g_Selling[Npc][Row][COST]
+		if(ShopKind(Npc) == 0)
+			Bundle = ShopBundle(Item,g_Selling[Npc][Row][LICENSE])
+
+		return true
+	}
+
+	while(List < 3 && Row >= g_WeaponNum[Npc][List])
+		Row -= g_WeaponNum[Npc][List++]
+	switch(List++)
+	{
+		case 0 :
+		{
+			Item = g_NonRestricted[Npc][Row][ITEMID]
+			Normal = g_NonRestricted[Npc][Row][COST]
+		}
+		case 1 :
+		{
+			Item = g_Restricted[Npc][Row][ITEMID]
+			Normal = g_Restricted[Npc][Row][COST]
+		}
+		case 2 :
+		{
+			Item = g_Licenses[Npc][Row][ITEMID]
+			Normal = g_Licenses[Npc][Row][COST]
+		}
+		default :
+			return false
+	}
+
+	return true
+}
+
+// A sell line of adventure gear (its key, "ammo_special#0") may end in the number it is sold in: one purchase is that many, for the price of the line
+ShopBundle(Item,Num)
+{
+	new Key[2]
+
+	return ARP_GetItemKey(Item,Key,1) ? max(Num,1) : 1
+}
+
+// a gunshop's list and the licence for it, which the player has to hold (the licences themselves need none)
+bool:ShopLicence(id,List)
+{
+	new Results[1]
+	if(List != 1 && List != 2)
+		return true
+
+	return ARP_FindItemId(g_ModeNames[List - 1],Results,1) && Results[0] && ARP_GetUserItemNum(id,Results[0]) > 0
+}
+
+ShopRows(Npc)
+	return ShopKind(Npc) == 2 ? g_WeaponNum[Npc][0] + g_WeaponNum[Npc][1] + g_WeaponNum[Npc][2] : g_ItemNum[Npc] - 1
+
+ShopGoods(id)
+{
+	new Npc = g_CurNpc[id],Rows = min(ShopRows(Npc),250),First,Item,Normal,Bundle,List
+	do
+	{
+		// as many rows as one message holds
+		new Size = 4,Num,Name[33]
+		for(new i = First;i < Rows && ShopRow(id,i,Item,Normal,Bundle,List);i++,Num++)
+		{
+			ShopName(Item,Name)
+			Size += 11 + strlen(Name)
+			if(Size > SHOP_MSG)
+				break
+		}
+
+		ShopBegin(id,2)
+		write_byte(First)
+		write_byte(Num)
+		write_byte(Rows)
+		for(new i = First;i < First + Num;i++)
+		{
+			ShopRow(id,i,Item,Normal,Bundle,List)
+			ShopName(Item,Name)
+			new Cost = List == 3 ? Normal : mkt_price(Npc,Item,Normal),Float:Level = List == 3 ? 1.0 : mkt_level(Npc,Item)
+			write_short(Item)
+			write_byte(List | (Level >= 1.1 ? 4 : 0) | (Level <= 0.9 ? 8 : 0) | (ShopLicence(id,List) ? 0 : 16))
+			write_long(Cost + TaxOn(id,Cost))
+			write_byte(min(Bundle,255))
+			write_short(clamp(ShopWeight(Item,Bundle) / 10,0,32767))
+			write_string(Name)
+		}
+		message_end()
+		First += Num
+		if(!Num)
+			break
+	}
+	while(First < Rows)
+}
+
+ShopName(Item,Name[33])
+{
+	ARP_ValidItemId(Item) ? ARP_GetItemName(Item,Name,32) : copy(Name,32,"BAD ITEM ID: Contact admin")
+}
+
+// what so many of an item weigh, in grams (ARP_H9Carry); 0 without it
+ShopWeight(Item,Num)
+	return max(0,RecruitWrit("H9Carry_Weight",Item,Num,"ARP_H9Carry.amxx"))
+
+// SellFill has a row for the window
+ShopOffer(id,Row,Gear,Item,Have,Pay,Float:Level,Flags)
+{
+	if(g_OfNum >= SHOP_OFFERS)
+		return
+
+	g_OfRow[g_OfNum] = Row
+	g_OfGear[g_OfNum] = Gear
+	g_OfItem[g_OfNum] = Item
+	g_OfHave[g_OfNum] = Have
+	g_OfPay[g_OfNum] = Pay - TaxOn(id,Pay)
+	g_OfFlags[g_OfNum++] = Flags | (Level >= 1.1 ? 4 : 0) | (Level <= 0.9 ? 8 : 0)
+}
+
+ShopOffers(id)
+{
+	new Rest,First
+	g_OfNum = 0
+	if(g_Front[id])
+		SellFill(id,-2,false,Rest)
+
+	do
+	{
+		new Num = min(g_OfNum - First,(SHOP_MSG - 4) / 9)
+		ShopBegin(id,3)
+		write_byte(First)
+		write_byte(Num)
+		write_byte(g_OfNum)
+		for(new i = First;i < First + Num;i++)
+		{
+			write_short(g_OfItem[i])
+			write_short(min(g_OfHave[i],32767))
+			write_long(g_OfPay[i])
+			write_byte(g_OfFlags[i])
+		}
+		message_end()
+		First += Num
+	}
+	while(First < g_OfNum)
+}
+
+// The rows that are not goods, as the text menus have them: Price 0 for none. False: this salesman has no such row for him now
+bool:ShopExtra(id,What,&Price,Label[],Len)
+{
+	new Npc = g_CurNpc[id],Ent = g_CurNpcId[id],Kind = ShopKind(Npc)
+	Price = 0
+	switch(What)
+	{
+		case SHX_ROB :
+		{
+			copy(Label,Len,"Rob")
+			return Kind == 0 && g_RobProfile[Npc][0]
+		}
+		case SHX_HEAL :
+		{
+			copy(Label,Len,"Heal Me")
+			Price = max(0,g_Heal[Npc])
+			return Kind == 1 && g_Heal[Npc] >= 0
+		}
+		case SHX_CURE :
+		{
+			copy(Label,Len,"Cure addiction")
+			Price = max(0,get_cvar_num("arp_h9_spice_cure_price"))
+			return Kind == 1 && SpiceCall("H9Spice_Addiction",id,0) > 0
+		}
+		case SHX_IMPLANTS :
+		{
+			copy(Label,Len,"Implants")
+			Price = max(0,get_pcvar_num(p_ImplantPrice))
+			return Kind == 1 && g_Implants[Npc] && !g_Front[id]
+		}
+		case SHX_PAYOFF :
+		{
+			copy(Label,Len,"Pay off your bounties")
+			return Kind == 0 && (Price = RecruitWrit("H9Wanted_PayOffCost",id,Ent,"ARP_H9Wanted.amxx")) > 0
+		}
+		case SHX_MECH :
+		{
+			copy(Label,Len,"Mech")
+			return Kind == 0 && (Price = RecruitWrit("H9Mech_DealerPrice",id,Ent,"ARP_H9Mech.amxx")) > 0
+		}
+		case SHX_MECHSELL :
+		{
+			copy(Label,Len,"Sell your mech")
+			return Kind == 0 && (Price = RecruitWrit("H9Mech_DealerOffer",id,Ent,"ARP_H9Mech.amxx")) > 0
+		}
+	}
+
+	return false
+}
+
+// ... sent when they are others than before
+ShopExtras(id)
+{
+	new Has[SHX_MECHSELL + 1],Price[SHX_MECHSELL + 1],Label[32],Num,Hash = 1
+	for(new i = 1;i <= SHX_MECHSELL;i++)
+		if(ShopExtra(id,i,Price[i],Label,31))
+		{
+			Has[i] = 1
+			Num++
+			Hash = (Hash * 31 + i) * 31 + Price[i]
+		}
+	if(Hash == g_ShopRest[id])
+		return
+
+	g_ShopRest[id] = Hash
+	ShopBegin(id,4)
+	write_byte(Num)
+	for(new i = 1;i <= SHX_MECHSELL;i++)
+		if(Has[i])
+		{
+			new None
+			ShopExtra(id,i,None,Label,31)
+			write_byte(i)
+			write_long(Price[i])
+			write_string(Label)
+		}
+	message_end()
+}
+
+// one number for all that the player carries: another one, and the lists are looked at again
+ShopThings(id)
+{
+	new Hash = 1
+	for(new Item = 1;ARP_ValidItemId(Item);Item++)
+	{
+		new Have = ARP_GetUserItemNum(id,Item)
+		if(Have > 0)
+			Hash = (Hash * 31 + Item) * 31 + Have
+	}
+
+	return Hash
+}
+
+// Sends what has changed: All after an order and after a refused price
+ShopFresh(id,bool:All = false)
+{
+	new Things = ShopThings(id),Money = ARP_GetUserWallet(id)
+	if(All || Things != g_ShopHash[id] || g_ShopVer[id] != g_MktVer)
+	{
+		g_ShopHash[id] = Things
+		g_ShopVer[id] = g_MktVer
+		ShopGoods(id)
+		ShopOffers(id)
+	}
+	ShopExtras(id)
+	if(Money != g_ShopMoney[id])
+	{
+		g_ShopMoney[id] = Money
+		ShopBegin(id,8)
+		write_long(Money)
+		message_end()
+	}
+}
+
+// Once a second while the window is open: he has walked away or died, the prices have moved, or he has other things or other money
+public ShopTick(Task)
+{
+	new id = Task - SHOP_TASK
+	if(!ShopHere(id) || !ShopUses(id))
+		ShopShut(id,true)
+	else
+		ShopFresh(id)
+}
+
+// What so many cost, without the tax: each one bought raises the price of the next, as when they are bought one by one. Tax: the tax on it, of each one by itself.
+// Most: how many of them a wallet pays for. More than SUM_MOST: they cost too much for one order, and nobody can pay it
+BuySum(id,Item,Normal,bool:Moves,Num,&Tax,&Most = 0,Wallet = 0)
+{
+	new Npc = g_CurNpc[id],Total,Cost = Moves ? mkt_price(Npc,Item,Normal) : Normal,Float:Level,Float:Step
+	Tax = 0
+	Most = 0
+	if(Moves && mkt_row(Npc,Item) >= 0 && g_MktUp && get_pcvar_num(p_Market) && !mkt_fixed(Item) && !g_Steady[Npc])
+	{
+		Level = mkt_level(Npc,Item)
+		Step = get_pcvar_float(p_MktTrade) / 100.0
+	}
+	for(new i;i < Num;i++)
+	{
+		if(i && Step)
+		{
+			Level = floatclamp(Level + Step,mkt_min(),mkt_max())
+			Cost = Normal > 0 ? max(1,floatround(Normal * Level)) : Normal
+		}
+		if(Cost > SUM_MOST || Total > SUM_MOST - Cost)
+		{
+			Tax = 0
+			return SUM_MOST + 1
+		}
+
+		Total += Cost
+		Tax += TaxOn(id,Cost)
+		if(Total + Tax <= Wallet)
+			Most = i + 1
+	}
+
+	return Total
+}
+
+// A purchase, by the menus (one) and by the window: Num times Bundle of the item, for no more than Seen with the tax (-1: whatever it costs now). Nothing moves unless it is BUY_OK.
+// Moves: the market has a level for it (all but the licences). Profit: a part goes to the property the salesman stands in
+BuyDo(id,Item,Normal,bool:Moves,Bundle,Num,Seen,bool:Profit)
+{
+	new Tax,Cost,Money = ARP_GetUserWallet(id)
+	if(Num < 1 || Num > BUY_MOST || !ARP_ValidItemId(Item))
+		return BUY_BROKEN
+
+	Cost = BuySum(id,Item,Normal,Moves,Num,Tax)
+	if(Seen >= 0 && Cost + Tax > Seen)
+		return BUY_DEAR
+
+	if(Cost > SUM_MOST || Money < Cost + Tax)
+		return BUY_POOR
+
+	// H9: an item that does not fit in the player's inventory (arp_h9_inv_slots) is not sold: no money moves for it
+	if(ARP_InvRoom(id,Item,Bundle * Num) < Bundle * Num)
+		return BUY_FULL
+
+	ARP_SetUserItemNum(id,Item,ARP_GetUserItemNum(id,Item) + Bundle * Num)
+	ARP_SetUserWallet(id,Money - Cost - Tax)
+	TaxPaid(id,Tax)
+	if(Moves)
+		mkt_traded(g_CurNpc[id],Item,Num)
+
+	new Property = Profit ? ARP_GetNpcProperty(g_CurNpcId[id]) : 0
+	if(Profit && ARP_ValidProperty(Property))
+		ARP_PropertySetProfit(Property,floatround(ARP_PropertyGetProfit(Property) + Cost * get_pcvar_float(p_ProfitFraction)))
+
+	return BUY_OK
+}
+
+// A sale's sum, or the wallet after it, would not fit in a number: nothing is sold then
+bool:SellOver(id,Row,Item,Num,Float:Worth)
+{
+	new One = SellPay(Row,Item,1,Worth)
+
+	return One < 0 || float(One) * Num > float(SUM_MOST) || float(ARP_GetUserWallet(id)) + float(One) * Num > 2.0 * SUM_MOST
+}
+
+// A sale of what g_SellRow and g_SellGear say, by the menus and by the window: for no less than Seen, before the tax. Nothing moves unless it is SELL_OK. Total: what he pays, Tax: what
+// the town takes of it
+SellDo(id,Num,Seen,&Total,&Tax,Name[33])
+{
+	new Row = g_SellRow[id],Npc = g_CurNpc[id],Float:Worth,Item = SellItem(id,Row,Worth),As = ArrayGetCell(g_Mkt,Row,M_ITEM),Have = Item ? ARP_GetUserItemNum(id,Item) : 0
+	if(Item)
+		ARP_GetItemName(Item,Name,32)
+	if(Num < 1 || Num > SELL_MOST || Have < Num)
+		return SELL_FEW
+
+	if(SellOver(id,Row,Item,Num,Worth))
+		return SELL_NO
+
+	Total = SellPay(Row,Item,Num,Worth)
+	if(Total < Seen)
+		return SELL_CHEAP
+
+	ARP_SetUserItemNum(id,Item,Have - Num)
+	if(ARP_GetUserItemNum(id,Item) != Have - Num)
+		return SELL_NO
+
+	// H9: the sales tax comes off what he is paid, and goes to the town
+	Tax = TaxOn(id,Total)
+	ARP_SetUserWallet(id,ARP_GetUserWallet(id) + Total - Tax)
+	TaxPaid(id,Tax)
+	mkt_traded(Npc,As,-Num)
+
+	return SELL_OK
+}
+
+SellSaid(id,Num,const Name[],Total,Tax)
+{
+	if(Tax > 0)
+		ShopSay(id,true,"You have sold %d %s for $%d: $%d after $%d tax.",Num,Name,Total,Total - Tax,Tax)
+	else
+		ShopSay(id,true,"You have sold %d %s for $%d.",Num,Name,Total)
+	npc_tells(id,TELL_BUY)
+}
+
+// The player's thing the window names: g_SellRow and g_SellGear are set as the sell menu sets them. False: it is not bought here
+bool:ShopPick(id,Item)
+{
+	new Rest
+	g_OfNum = 0
+	if(!g_Front[id] || Item < 1)
+		return false
+
+	SellFill(id,-2,false,Rest)
+	for(new i;i < g_OfNum;i++)
+		if(g_OfItem[i] == Item)
+		{
+			g_SellRow[id] = g_OfRow[i]
+			g_SellGear[id] = g_OfGear[i]
+			return true
+		}
+
+	return false
+}
+
+ShopQuote(id,bool:Sell,What,Num)
+{
+	new Sum,Most
+	if(Sell)
+	{
+		if(!ShopPick(id,What))
+		{
+			ShopSay(id,false,"That is not bought here.")
+			return
+		}
+		new Float:Worth,Item = SellItem(id,g_SellRow[id],Worth)
+		Most = Item ? min(ARP_GetUserItemNum(id,Item),SELL_MOST) : 0
+		Num = clamp(Num,1,SELL_MOST)
+		if(Item && SellOver(id,g_SellRow[id],Item,Num,Worth))
+			Most = 0
+		else if(Item)
+			Sum = SellPay(g_SellRow[id],Item,Num,Worth)
+		Sum -= TaxOn(id,Sum)
+	}
+	else
+	{
+		new Item,Normal,Bundle,List,Tax,Cost
+		if(!ShopRow(id,What,Item,Normal,Bundle,List) || !ARP_ValidItemId(Item))
+			return
+
+		Num = clamp(Num,1,BUY_MOST)
+		Cost = BuySum(id,Item,Normal,List != 3,Num,Tax)
+		Sum = Cost + Tax
+		if(ShopLicence(id,List))
+		{
+			BuySum(id,Item,Normal,List != 3,BUY_MOST,Tax,Most,ARP_GetUserWallet(id))
+			if(Most)
+				Most = min(Most,ARP_InvRoom(id,Item,Most * Bundle) / Bundle)
+			// one policy covers one life, and nobody holds two
+			if(Item == g_CloneItem)
+				Most = min(Most,ARP_GetUserItemNum(id,Item) > 0 ? 0 : 1)
+		}
+	}
+
+	ShopBegin(id,7)
+	write_byte(Sell)
+	write_short(What)
+	write_short(Num)
+	write_long(Sum)
+	write_short(Most)
+	message_end()
+}
+
+// Every answer to an order is followed by the goods and the player's things, also when he was refused
+ShopBuy(id,Row,Num,Seen)
+{
+	ShopBuyTry(id,Row,Num,Seen)
+	ShopFresh(id,true)
+}
+
+ShopBuyTry(id,Row,Num,Seen)
+{
+	new Item,Normal,Bundle,List,Name[33]
+	if(!ShopRow(id,Row,Item,Normal,Bundle,List) || Num < 1 || Num > BUY_MOST)
+	{
+		ShopSay(id,false,"That is not sold here.")
+		return
+	}
+	if(!ShopLicence(id,List))
+	{
+		ShopSay(id,false,"You do not have a %s license.",g_ModeNames[List - 1])
+		return
+	}
+
+	// the Writ of Cassus Belli is not for everybody (ARP_Siege tells him), and Cloning Insurance is one at a time
+	if(ShopKind(g_CurNpc[id]) == 0 && RecruitWrit("H9Writ_Refused",id,Item) == 1)
+	{
+		ShopSay(id,false,"That is not sold to you.")
+		return
+	}
+	if(clone_refused(id,Item))
+		return
+	if(Item && Item == g_CloneItem && Num > 1)
+	{
+		ShopSay(id,false,"One policy is all you can hold.")
+		return
+	}
+
+	ShopName(Item,Name)
+	switch(BuyDo(id,Item,Normal,List != 3,Bundle,Num,Seen,ShopKind(g_CurNpc[id]) != 1))
+	{
+		case BUY_OK :
+		{
+			ShopSay(id,true,"You have bought %d %s.",Bundle * Num,Name)
+			npc_tells(id,TELL_SALE)
+		}
+		case BUY_BROKEN :
+			ShopSay(id,false,"This item is broken; please contact the administrator.")
+		case BUY_DEAR :
+			ShopSay(id,false,"The price has just changed.")
+		case BUY_POOR :
+		{
+			ShopSay(id,false,"You don't have enough money for that item.")
+			npc_tells(id,TELL_POOR)
+		}
+		case BUY_FULL :
+		{
+			h9_full_text(id,Name,charsmax(Name))
+			ShopSay(id,false,"%s",Name)
+			npc_tells(id,TELL_FULL)
+		}
+	}
+}
+
+ShopSell(id,Item,Num,Seen)
+{
+	if(Num < 1 || Num > SELL_MOST || !ShopPick(id,Item))
+	{
+		ShopSay(id,false,"That is not bought here.")
+		ShopFresh(id,true)
+		return
+	}
+
+	// the sum the player saw is after the tax
+	new Total,Tax,Name[33],Float:Worth,Said = SELL_FEW
+	if(SellItem(id,g_SellRow[id],Worth) == Item && ARP_GetUserItemNum(id,Item) >= Num)
+	{
+		Total = SellPay(g_SellRow[id],Item,Num,Worth)
+		Said = SellOver(id,g_SellRow[id],Item,Num,Worth) ? SELL_NO : Total - TaxOn(id,Total) < Seen ? SELL_CHEAP : SellDo(id,Num,Total,Total,Tax,Name)
+	}
+	switch(Said)
+	{
+		case SELL_OK :
+			SellSaid(id,Num,Name,Total,Tax)
+		case SELL_FEW :
+			ShopSay(id,false,"You do not have that many any more.")
+		case SELL_CHEAP :
+			ShopSay(id,false,"The price has just changed.")
+		case SELL_NO :
+			ShopSay(id,false,"This cannot be sold right now.")
+	}
+	ShopFresh(id,true)
+}
+
+ShopDoExtra(id,What)
+{
+	new Price,Label[32]
+	if(!ShopExtra(id,What,Price,Label,31))
+	{
+		ShopSay(id,false,"That is not to be had here now.")
+		ShopFresh(id)
+		return
+	}
+
+	switch(What)
+	{
+		case SHX_ROB :
+		{
+			ShopShut(id,true)
+			ShopRob(id)
+			return
+		}
+		case SHX_HEAL :
+			DoctorHeal(id)
+		case SHX_CURE :
+			DoctorCure(id)
+		case SHX_IMPLANTS :
+		{
+			// the inventory window comes in its place; when he is refused, the shop stays
+			ImplantsOpen(id)
+			if(!g_ShopUp[id])
+				return
+		}
+		case SHX_PAYOFF :
+			RecruitWrit("H9Wanted_PayOff",id,g_CurNpcId[id],"ARP_H9Wanted.amxx")
+		case SHX_MECH :
+			RecruitWrit("H9Mech_DealerBuy",id,g_CurNpcId[id],"ARP_H9Mech.amxx")
+		case SHX_MECHSELL :
+			RecruitWrit("H9Mech_DealerSell",id,g_CurNpcId[id],"ARP_H9Mech.amxx")
+	}
+	ShopFresh(id)
+}
+
+public CmdShopWindow(id)
+{
+	if(!g_ShopUp[id])
+		return PLUGIN_HANDLED
+
+	new What[8],Arg[4][12],Num[4],Float:Now = get_gametime()
+	read_argv(1,What,7)
+	if(equal(What,"close"))
+	{
+		ShopShut(id,false)
+		return PLUGIN_HANDLED
+	}
+
+	if(!ShopHere(id))
+	{
+		ShopShut(id,true)
+		return PLUGIN_HANDLED
+	}
+
+	if(Now - g_ShopCmdAt[id] >= 1.0 || Now < g_ShopCmdAt[id])
+	{
+		g_ShopCmdAt[id] = Now
+		g_ShopCmds[id] = 0
+	}
+	new bool:Order = bool:(equal(What,"buy") || equal(What,"sell")),bool:Soon
+	if(Order)
+	{
+		// two orders at once are one press that was sent twice
+		Soon = Now - g_ShopOrderAt[id] < 0.2 && Now >= g_ShopOrderAt[id]
+		if(!Soon)
+			g_ShopOrderAt[id] = Now
+	}
+	if(++g_ShopCmds[id] > SHOP_CMDS || Soon)
+	{
+		// an order is answered, a question is not; and only once until one is taken again
+		if(!equal(What,"quote") && g_ShopCmds[id] < SHOP_CMDS + 10 && !g_ShopBusy[id])
+		{
+			g_ShopBusy[id] = true
+			ShopSay(id,false,"Not so fast.")
+		}
+		return PLUGIN_HANDLED
+	}
+	g_ShopBusy[id] = false
+
+	// whole numbers of at most nine digits; anything else is none
+	for(new i;i < 4;i++)
+	{
+		read_argv(i + 2,Arg[i],11)
+		Num[i] = Arg[i][0] && strlen(Arg[i]) < 10 && is_str_num(Arg[i]) ? str_to_num(Arg[i]) : -1
+	}
+
+	if(equal(What,"quote") && (equal(Arg[0],"buy") || equal(Arg[0],"sell")))
+	{
+		if(Num[1] >= 0 && Num[2] > 0)
+			ShopQuote(id,equal(Arg[0],"sell") ? true : false,Num[1],Num[2])
+	}
+	else if(Order && Num[0] >= 0 && Num[1] > 0 && Num[2] >= 0)
+		equal(What,"buy") ? ShopBuy(id,Num[0],Num[1],Num[2]) : ShopSell(id,Num[0],Num[1],Num[2])
+	else if(equal(What,"extra") && Num[0] > 0)
+		ShopDoExtra(id,Num[0])
+	else
+		ShopSay(id,false,"That is not a command.")
+
+	return PLUGIN_HANDLED
 }
 
 // ---- H9: the recruiting offices (NPC type "recruiter") -------------------------------------------------------------------------------------------
@@ -2283,6 +3085,7 @@ bool:RecruitEnemy(id,Team)
 
 public RecruiterHandle(id,Ent)
 {
+	ShopShut(id,true)
 	g_MenuPage[id] = 0
 	Recruiter(id,Ent)
 }
@@ -2332,15 +3135,15 @@ Recruiter(id,Ent)
 	// the free things together (uniform, equipment), then what is bought: the writ, the turret, the shielding
 	menu_additem(Menu,"Get your uniform (free)","3")
 
-	// grey until the time is up
+	// grey until the time is up; a press then says how long
 	if(get_pcvar_num(p_Enlist) > 0)
 	{
 		new Left = EnlistLeft(id)
 		if(Left > 0)
-			format(Line,95,"\dEquipment (in %d min)",(Left + 59) / 60)
+			format(Line,95,"Equipment (in %d min)",(Left + 59) / 60)
 		else
 			copy(Line,95,"Enlistment equipment (free)")
-		menu_additem(Menu,Line,"5")
+		menu_additem(Menu,Line,"5",0,Left > 0 ? arpvgui_dim() : -1)
 	}
 
 	new Cost = RecruitWrit("H9Writ_Price")
@@ -2536,6 +3339,7 @@ public RecruiterMenuHandle(id,Menu,Item)
 
 public client_disconnected(id)
 {
+	ShopShut(id,false)
 	g_RecruitAt[id] = 0.0
 	g_EnlistAt[id] = 0
 	g_EnlistSeq[id]++
@@ -2884,7 +3688,7 @@ bool:clone_refused(id,Item)
 	if(!Item || Item != g_CloneItem || ARP_GetUserItemNum(id,Item) < 1)
 		return false
 
-	client_print(id,print_chat,"[ARP] You already hold a Cloning Insurance policy. One covers one life: it is used up when it brings you back.")
+	ShopSay(id,false,"You already hold a Cloning Insurance policy. One covers one life: it is used up when it brings you back.")
 
 	return true
 }
@@ -2902,6 +3706,7 @@ mkt_traded(Npc,Item,Num)
 	if(Index < 0 || !g_MktUp || !get_pcvar_num(p_Market) || mkt_fixed(Item) || g_Steady[Npc])
 		return
 
+	g_MktVer++
 	new Float:Level = mkt_level(Npc,Item) + Num * get_pcvar_float(p_MktTrade) / 100.0
 	ArraySetCell(g_Mkt,Index,_:floatclamp(Level,mkt_min(),mkt_max()),M_LEVEL)
 }
@@ -3115,6 +3920,7 @@ bool:mkt_buys(Npc)
 mkt_drift(Steps)
 {
 	new Float:Low = mkt_min(),Float:High = mkt_max()
+	g_MktVer++
 	for(new i,Num = ArraySize(g_Mkt);i < Num;i++)
 	{
 		new Float:Level = Float:ArrayGetCell(g_Mkt,i,M_LEVEL),Float:Goal = Float:ArrayGetCell(g_Mkt,i,M_GOAL)
@@ -3399,7 +4205,7 @@ SellMenu(id,bool:All = false)
 	}
 }
 
-// Puts the rows of a list into Menu and returns their number; with Menu -1 it only counts. Rest: how many things he buys that the player has none of
+// Puts the rows of a list into Menu and returns their number; with Menu -1 it only counts, with -2 they go to the shop window (ShopOffer). Rest: how many things he buys that the player has none of
 SellFill(id,Menu,bool:All,&Rest)
 {
 	new Npc = g_CurNpc[id],Name[33],Line[64],Info[16],Mark[10],Rows,For[32]
@@ -3417,6 +4223,8 @@ SellFill(id,Menu,bool:All,&Rest)
 			continue
 
 		Rows++
+		if(Menu == -2)
+			ShopOffer(id,Row,Gear,Gear,ARP_GetUserItemNum(id,Gear),Pay,mkt_level(Npc,As),mkt_bench(Gear) ? 32 : Worth < 1.0 ? 16 : 0)
 		if(Menu < 0)
 			continue
 
@@ -3447,6 +4255,8 @@ SellFill(id,Menu,bool:All,&Rest)
 				continue
 
 			Rows++
+			if(Menu == -2)
+				ShopOffer(id,Any,Other,Other,Have,any_pay(Npc,Other,1),mkt_level(Npc,0),0)
 			if(Menu < 0)
 				continue
 
@@ -3471,6 +4281,8 @@ SellFill(id,Menu,bool:All,&Rest)
 				continue
 
 			Rows++
+			if(Menu == -2)
+				ShopOffer(id,i,0,Item,Have,Pay,mkt_level(Npc,Item),0)
 			if(Menu < 0)
 				continue
 
@@ -3582,42 +4394,27 @@ public SellAmountHandle(id,Menu,Pick)
 	if(Row < 0 || Row >= ArraySize(g_Mkt) || ArrayGetCell(g_Mkt,Row,M_NPC) != Npc || !get_pcvar_num(p_ShopBuy))
 		return
 
-	new Float:Worth,Item = SellItem(id,Row,Worth),As = ArrayGetCell(g_Mkt,Row,M_ITEM),Have = Item ? ARP_GetUserItemNum(id,Item) : 0,Name[33]
-	if(Item)
-		ARP_GetItemName(Item,Name,32)
-	if(Num < 1 || Have < Num)
+	new Total,Tax,Name[33]
+	switch(SellDo(id,Num,g_SellFor[id][Pick],Total,Tax,Name))
 	{
-		client_print(id,print_chat,"[ARP] You do not have that many any more.")
-		SellAmount(id)
-		return
+		case SELL_OK :
+		{
+			SellSaid(id,Num,Name,Total,Tax)
+			SellMenu(id)
+		}
+		case SELL_FEW :
+		{
+			client_print(id,print_chat,"[ARP] You do not have that many any more.")
+			SellAmount(id)
+		}
+		case SELL_CHEAP :
+		{
+			client_print(id,print_chat,"[ARP] The price has just changed.")
+			SellAmount(id)
+		}
+		default :
+			client_print(id,print_chat,"[ARP] This cannot be sold right now.")
 	}
-
-	new Total = SellPay(Row,Item,Num,Worth)
-	if(Total < g_SellFor[id][Pick])
-	{
-		client_print(id,print_chat,"[ARP] The price has just changed.")
-		SellAmount(id)
-		return
-	}
-
-	ARP_SetUserItemNum(id,Item,Have - Num)
-	if(ARP_GetUserItemNum(id,Item) != Have - Num)
-	{
-		client_print(id,print_chat,"[ARP] This cannot be sold right now.")
-		return
-	}
-	// H9: the sales tax comes off what he is paid, and goes to the town
-	new Tax = TaxOn(id,Total)
-	ARP_SetUserWallet(id,ARP_GetUserWallet(id) + Total - Tax)
-	TaxPaid(id,Tax)
-	mkt_traded(Npc,As,-Num)
-
-	if(Tax > 0)
-		client_print(id,print_chat,"[ARP] You have sold %d %s for $%d: $%d after $%d tax.",Num,Name,Total,Total - Tax,Tax)
-	else
-		client_print(id,print_chat,"[ARP] You have sold %d %s for $%d.",Num,Name,Total)
-	npc_tells(id,TELL_BUY)
-	SellMenu(id)
 }
 
 // ---- H9: salesmen who do not stay in one place ------------------------------------------------------------------------------------------------------

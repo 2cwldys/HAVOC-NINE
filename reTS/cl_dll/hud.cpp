@@ -33,17 +33,28 @@
 #include "h9_chatbubble.h"  // H9 chat bubbles: H9ChatBubble_Init
 #include "h9_buywindow.h"   // H9 buy window: H9BuyWindow_Init, the loadout rework's window
 #include "h9_faction.h"     // H9 faction window: H9Faction_Init, the faction a player is in on an Apollo RP server
+#include "h9_arpshop.h"     // H9 ARP shop window: H9ArpShop_Init, buying and selling at a salesman
 #include "h9_arpinv.h"      // H9 ARP inventory: H9ArpInv_Init, Apollo RP's inventory and exchange windows
 #include "h9_travel.h" // H9: a ship flies to another server: H9Travel_Init, H9Travel_VidInit
 #include "h9_ctxanim.h" // H9 contextual animations: H9CtxAnim_Init, H9CtxAnim_VidInit
 #include "h9_shielding.h" // H9 combat shielding: H9Shielding_Init, H9Shielding_VidInit
 #include "h9_arpctx.h"      // H9 ARP context menu: H9ArpCtx_Init, the menu of the use key on a player
+#include "h9_respawn.h"
+#include "h9_teamsel.h"     // H9: the team select window
+#include "h9_fullmap.h"
+#include "h9_vehdes.h"
+#include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
+#include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
+#include "h9_cmdui_engine.h" // H9 Strategy UI v2: H9CmdUi_Init, H9CmdUi_Reset, the look of Strategy's screens (client.dll item 250)
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
 #include "ms/implanthud.h" // H9 adventure: MSImplantHud_Init, the implant meters and the neural load bar
 #include "ms/scancard.h" // H9 adventure: MSScanCard_Init, the Scanner Eye's brackets and card
 #include "ms/smartlock.h" // H9 adventure: MSSmartLock_Init, the Smart Link's lock brackets
 #include "h9_implantfx.h" // H9 adventure: H9ImplantFx_Init, the Sandevistan's look and sound
+#include "h9_teampaint_view.h" // H9 Strategy: H9TeamPaint_Init, H9TeamPaint_VidInit
+#include "h9_medpack_fx.h" // H9 Strategy: H9Medpack_VidInit, the medpack's heal effects
 #include "h9_rage.h" // H9: H9Rage_Init, Spice's red rage haze (Apollo RP)
 #include "ms/objpanel.h" // H9 adventure: MSObjPanel_Init, the objective panel and the key list
 #include "ms/bossbar.h" // H9 adventure: MSBossBar_Init, a strike boss's health bar
@@ -53,6 +64,12 @@
 #include "h9_keymap.h"      // H9 key layouts: H9Keys_Init, H9Keys_VidInit
 #include "h9_rallycar.h"     // H9 rally mode: H9RallyCam_Init, H9RallyCam_VidInit
 #include "h9_racehud.h"     // H9 race HUD: H9RaceHud_Init, the race mode's HUD
+#include "h9_strategy_hud.h" // H9 Strategy: H9Strategy_Init, the radar and the world markers
+#include "h9_stplates.h"
+#include "h9_commander_view.h" // H9 Strategy: H9Commander_Init, the commander's top-down view
+#include "h9_stfx.h"         // H9 Strategy: H9StFx_Init, the Orbital Lance and the map's pings
+#include "h9_vehicle_view.h" // H9 Strategy: H9Veh_Init, H9Veh_VidInit, the vehicles' seats and their HUD
+#include "h9_teamchat.h"    // H9 Strategy: H9TeamChat_Init, the team chat window
 #include "h9_racefx.h"      // H9 race effects: H9RaceFx_Init, H9RaceFx_VidInit
 #include "h9_carmenu.h"     // H9 rally car menu: H9CarMenu_Init, H9CarMenu_VidInit
 #include "h9_weather.h"     // H9 weather: H9Weather_Init, H9Weather_VidInit
@@ -87,6 +104,7 @@ public:
 			color[0] = iTeamColors[iTeam][0];
 			color[1] = iTeamColors[iTeam][1];
 			color[2] = iTeamColors[iTeam][2];
+			H9Strategy_TeamColour(iTeam, color[0], color[1], color[2]); // Strategy: the server's, where it gave one
 		}
 	}
 
@@ -433,6 +451,10 @@ void CHud::Init()
 	// TS_ApplyFog (FUN_10056c20, the V_CalcRefdef tail) over the ts_fog parsed from the map's
 	// entity lump (cl_dll/ts_emitter.cpp).
 	CVAR_CREATE("gl_fog", "0", FCVAR_ARCHIVE);
+	// H9 (client.dll item 340): the player's own view distance, in units (0: the server's alone, 1.73 x sv_zmax; else no nearer than
+	// 4096, never farther than the server's): the world and the models past it are not drawn and the fog ends there, on a map listed in
+	// ts/viewdistance_maps.ini only; elsewhere it is kept and does nothing (h9_viewdist_calc.h, ts_emitter.cpp H9Vd_Listed)
+	CVAR_CREATE("cl_h9_viewdist", "0", FCVAR_ARCHIVE);
 	gEngfuncs.pfnRegisterVariable("gl_fog_start", "0", 0);
 	gEngfuncs.pfnRegisterVariable("gl_fog_end", "2048", 0);
 	gEngfuncs.pfnRegisterVariable("gl_fog_red", ".5", 0);
@@ -496,6 +518,7 @@ void CHud::Init()
 	GetClientVoiceMgr()->Init(&g_VoiceStatusHelper, (vgui::Panel**)&gViewPort);
 
 	m_Menu.Init();
+	H9CmdUi_Init(); // H9 Strategy UI v2: cl_h9_st_ui, cl_h9_st_uiscale (h9_cmdui_engine.cpp)
 	H9Vgui_Init(); // H9: server panels, the H9Vgui message and cl_h9_vgui (h9_vgui.cpp, H9 VGUI)
 	H9Tts_Init();  // H9: spoken chat, the H9Tts message, cl_h9_tts and cl_h9_tts_volume (h9_tts.cpp)
 	H9ArpHud_Init(); // H9: Apollo RP's HUD as panels, the H9ArpHud message and cl_h9_arphud* (h9_arphud.cpp)
@@ -506,9 +529,24 @@ void CHud::Init()
 	H9RaceFx_Init(); // H9: the race's visual effects, cl_h9_racefx* and cl_h9_raceweather (h9_racefx.cpp)
 	H9Weather_Init(); // H9: the weather under the open sky, H9Weather, cl_h9_weather*, cl_h9_breath and the userinfo key _h9wx (h9_weather.cpp)
 	H9RaceHud_Init(); // H9: the race mode's HUD, the H9R* messages, cl_h9_racehud and the userinfo key _h9race (h9_racehud.cpp)
+	H9StPlates_Init(); // H9: Strategy's name plates and the commander's star, cl_h9_st_plates (h9_stplates.cpp); before the radar, which is drawn over them
+	H9Strategy_Init(); // H9: Strategy's radar and world markers, H9StRadar, cl_h9_st_radar*, cl_h9_st_markers and the userinfo key _h9st (h9_strategy_hud.cpp)
+	H9Commander_Init(); // H9: Strategy's commander's top-down view, H9StCmd, cl_h9_st_cam_* (h9_commander_view.cpp); after the radar, so that it is drawn over its markers
+	H9StFx_Init(); // H9: Strategy's Orbital Lance and the map's pings, H9StLance and H9StPing (h9_stfx.cpp); after the view, its banner over it
+	H9Veh_Init(); // H9: Strategy's vehicles, H9Veh and H9VehHud, the seat's view, cl_h9_veh_chase, _hud, _fx (h9_vehicle_view.cpp)
+	H9TeamChat_Init(); // H9: Strategy's team chat window, cl_h9_teamchat and cl_h9_teamchat_global (h9_teamchat.cpp)
 	H9CarMenu_Init(); // H9: rally mode's car menu and shop, the H9RMoney, H9RParts and H9RCar messages (h9_carmenu.cpp)
 	H9ArpInv_Init(); // H9: Apollo RP's inventory and exchange windows, H9Inv and H9Trade, cl_h9_arpinv, cl_h9_inventory (h9_arpinv.cpp)
+	H9ArpShop_Init(); // H9: Apollo RP's shop window, H9Shop and _h9shop (h9_arpshop.cpp)
 	H9ArpCtx_Init(); // H9: the menu of the use key on a player, H9Ctx, cl_h9_ctxmenu (h9_arpctx.cpp); after the inventory window, so that it is drawn over it
+	H9StTab_Init(); // H9 Strategy: the Strategy menu on the menu key, H9StTab, cl_h9_sttab (h9_sttab.cpp); after the context menu, drawn over the commander's view
+	H9StNote_Init(); // H9 Strategy: the notices as toasts under the radar, H9StNote, cl_h9_st_notices*, _h9stn, st_notices (h9_stnote.cpp); after the window
+	H9Vgui_InitV2(); // H9: the server's menus, notices and panels in the UI v2 look (h9_vgui.cpp, h9_panel_v2.h); under the team select window
+	H9Respawn_Init(); // H9: a dead player's respawn screen and the watcher's strip on a Strategy map (h9_respawn.cpp)
+	H9FullMap_Init(); // H9 Strategy: the full-screen map, N, h9_st_map (h9_fullmap.cpp)
+	H9VehDes_Init(); // H9 Strategy: the vehicle designer's window (h9_vehdes.cpp); over the Strategy window
+	H9TeamSel_Init(); // H9: the team select window for the side menu on a Strategy map (h9_teamsel.cpp); over the Strategy window
+	H9TeamPaint_Init(); // H9 Strategy: vehicles and buildings in their team's colour (h9_teampaint.cpp)
 	H9Faction_Init(); // H9: the faction window, H9FacWin, cl_h9_factionwin and cl_h9_faction (h9_faction.cpp)
 	MSCharSel_Init(); // H9 adventure: Master Sword's character screen, MSChar and the userinfo key _mschar (ms/ms_charsel.cpp)
 	MSAbilityHud_Init(); // H9 adventure: the ability meters, MSAbil, the userinfo key _msabil and cl_ms_abilitybinds (ms/abilityhud.cpp)
@@ -517,10 +555,19 @@ void CHud::Init()
 	MSSmartLock_Init(); // H9 adventure: the Smart Link's lock brackets, MSSmart (ms/smartlock.cpp)
 	H9Rage_Init(); // H9: Spice's red rage haze and the withdrawal's flicker, H9Rage, cl_h9_rage and the userinfo key _h9rage (h9_rage.cpp)
 	H9ImplantFx_Init(); // H9 adventure: the Sandevistan's tint, pitch, screen trail and afterimages, MSImp FX, MSImpGhost, cl_h9_implantfx (h9_implantfx.cpp)
+	H9Medpack_Init(); // H9 Strategy: the medpack's back screen, H9StMed (h9_medpack_fx.cpp)
 	MSBossBar_Init(); // H9 adventure: a strike boss's health bar, MSBoss and the userinfo key _msboss (ms/bossbar.cpp)
 	MSShieldBar_Init(); // H9 adventure: the player's shield bar by the health, MSShield and the userinfo key _msshield (ms/shieldbar.cpp)
 	MSEventLog_Init(); // H9 adventure: the event log at the bottom left, MSLog and the userinfo key _mslog (ms/eventlog.cpp)
 	MSObjPanel_Init(); // H9 adventure: the objective panel and popups, MSObj and the userinfo key _msobj; the key list, h9_keys (ms/objpanel.cpp)
+	{
+		extern void H9Board_Init();
+		H9Board_Init(); // H9 UI v2: the scoreboard on a Strategy map (vgui_ScorePanel.cpp, h9_board_v2.h); over every other element
+	}
+	{
+		extern void H9UInfo_Init();
+		H9UInfo_Init(); // H9: the one-flag userinfo keys (_h9corpse, _msabil, ...), one by one or packed in _h9f, cl_h9_uinfo_pack (h9_uinfo.cpp); after every module that makes one
+	}
 
 	MsgFunc_ResetHUD(0, 0, NULL);
 
@@ -573,6 +620,8 @@ void CHud::VidInit()
 	H9BodyLook_Clear();
 	extern void H9Gore_VidInit(); // h9_gore.cpp
 	H9Gore_VidInit();
+	H9TeamPaint_VidInit(); // H9 Strategy: the painted textures go with the map
+	H9CmdUi_Reset(); // H9 Strategy UI v2: the glyph atlases are baked again for the new level (their textures went with the last)
 	extern void H9Ragdoll_VidInit(); // h9_ragdoll.cpp
 	H9Ragdoll_VidInit();
 	m_scrinfo.iSize = sizeof(m_scrinfo);
@@ -689,10 +738,24 @@ void CHud::VidInit()
 	m_TSDebris.VidInit();
 	m_TSObjectives.VidInit();
 	H9ArpInv_VidInit(); // H9: the inventory window forgets the last map and reads the item pictures; the H9 elements are not members, and this does not walk the list (h9_arpinv.cpp)
+	H9ArpShop_VidInit(); // H9: the shop window goes with the last map; the same bridge (h9_arpshop.cpp)
 	H9Travel_VidInit(); // H9: another map, no ship is followed any more (h9_travel.cpp)
 	H9CtxAnim_VidInit(); // H9: the contextual animations forget the last map's players; the same bridge (h9_ctxanim.cpp)
 	H9Shielding_VidInit(); // H9: nobody has combat shielding on until the server says so; the same bridge (h9_shielding.cpp)
 	H9ArpCtx_VidInit(); // H9: the context menu forgets the last map; the same bridge (h9_arpctx.cpp)
+	extern void H9Strategy_VidInit(); // h9_strategy_hud.cpp
+	H9Strategy_VidInit(); // H9 Strategy: the radar: sprite handles do not live past a map or a new window (h9_strategy_hud.cpp)
+	extern void H9StFx_VidInit(); // h9_stfx.cpp
+	H9StFx_VidInit(); // H9 Strategy: the lances and lights: sprite handles do not live past a map or a new window (h9_stfx.cpp)
+	extern void H9VehDes_VidInit(); // h9_vehdes.cpp
+	H9VehDes_VidInit(); // H9 Strategy: the vehicle designer: sprite handles do not live past a map or a new window (h9_vehdes.cpp)
+	extern void H9Respawn_VidInit(); // h9_respawn.cpp
+	H9Respawn_VidInit(); // H9 Strategy: the respawn screen: sprite handles do not live past a map or a new window (h9_respawn.cpp)
+	H9StTab_VidInit(); // H9 Strategy: the Strategy menu goes with the last map; the same bridge (h9_sttab.cpp)
+	{
+		extern void H9Vd_NewMap();
+		H9Vd_NewMap(); // H9: viewdistance_maps.ini is read again for the new map (ts_emitter.cpp, client.dll item 340)
+	}
 	H9Faction_VidInit(); // H9: the faction window goes with the last map; the same bridge (h9_faction.cpp)
 	MSCharSel_VidInit(); // H9 adventure: the character screen goes with the last map; the same bridge (ms/ms_charsel.cpp)
 	MSAbilityHud_VidInit(); // H9 adventure: the ability meters go with the last map; the same bridge (ms/abilityhud.cpp)
@@ -701,6 +764,7 @@ void CHud::VidInit()
 	MSSmartLock_VidInit(); // H9 adventure: the locks go with it (ms/smartlock.cpp)
 	H9Rage_VidInit(); // H9: no rage haze carries over to the next map (h9_rage.cpp)
 	H9ImplantFx_VidInit(); // H9 adventure: no Sandevistan run or afterimage trail carries over to the next map (h9_implantfx.cpp)
+	H9Medpack_VidInit(); // H9 Strategy: no heal beam, flash or number carries over to the next map (h9_medpack_fx.cpp)
 	MSBossBar_VidInit(); // H9 adventure: the boss bar goes with the last map; the same bridge (ms/bossbar.cpp)
 	MSShieldBar_VidInit(); // H9 adventure: the shield bar goes with the last map; the same bridge (ms/shieldbar.cpp)
 	MSEventLog_VidInit(); // H9 adventure: the event log empties with the last map; the same bridge (ms/eventlog.cpp)
@@ -711,6 +775,7 @@ void CHud::VidInit()
 	H9Keys_VidInit();         // H9: the per-gamemode key layouts read again (h9_keymap.cpp)
 	H9RallyCam_VidInit();     // H9: rally mode: the car's model looked up again, no car remembered across a map
 	H9RaceFx_VidInit();       // H9: no mark, puff or flake carries across a map; sprite handles reloaded
+	H9Veh_VidInit();          // H9 Strategy: out of any vehicle's seat; the smoke sprites looked up again
 	H9Weather_VidInit();      // H9: the last map's weather is forgotten; the server sends this one's
 	H9CarMenu_VidInit();      // H9: the car, money and parts of the last map are forgotten; the showroom's model is asked for again
 	GetClientVoiceMgr()->VidInit();

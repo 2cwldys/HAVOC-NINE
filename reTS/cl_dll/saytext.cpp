@@ -28,6 +28,8 @@
 #include "vgui_TeamFortressViewport.h"
 #include "h9_racehud.h" // H9: H9RaceHud_ChatLeft
 #include "ms/eventlog.h" // H9 adventure: MSEventLog_Top, the chat above the event log
+#include "h9_teamchat.h" // H9 Strategy: H9TeamChat_Take, team chat in its own window
+#include "h9_stnote.h"   // H9 Strategy: a line that is not a player's chat as a notice
 
 extern float* GetClientColor(int clientIndex);
 
@@ -194,7 +196,14 @@ bool CHudSayText::MsgFunc_SayText(const char* pszName, int iSize, void* pbuf)
 	BEGIN_READ(pbuf, iSize);
 
 	int client_index = READ_BYTE(); // the client who spoke the message
-	SayTextPrint(READ_STRING(), iSize - 1, client_index);
+	const char* text = READ_STRING();
+	// H9: on a Strategy map a line that is not a player's own chat (client_print_color, a server's say) is a notice (h9_stnote.cpp)
+	if (H9StNote_SayText(text, client_index))
+	{
+		ConsolePrint(text);
+		return true;
+	}
+	SayTextPrint(text, iSize - 1, client_index);
 
 	return true;
 }
@@ -203,6 +212,10 @@ void CHudSayText::SayTextPrint(const char* pszBuf, int iBufSize, int clientIndex
 {
 	// Print it straight to the console
 	ConsolePrint(pszBuf);
+
+	// H9 Strategy: say_team (and global chat, cl_h9_teamchat_global) goes to the team chat window while it is shown (h9_teamchat.cpp)
+	if (H9TeamChat_Take(pszBuf, clientIndex))
+		return;
 
 	if (gViewPort && gViewPort->AllowedToPrintText() == false)
 	{
@@ -256,7 +269,7 @@ void CHudSayText::SayTextPrint(const char* pszBuf, int iBufSize, int clientIndex
 	}
 
 	m_iFlags |= HUD_ACTIVE;
-	PlaySound("misc/talk.wav", 1);
+	H9TeamChat_Sound(pszBuf, clientIndex); // H9: misc/talk.wav, or Strategy's ping
 
 	Y_START = ScreenHeight - 60 - (line_height * (MAX_LINES + 2));
 }

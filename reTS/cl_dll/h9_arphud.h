@@ -29,3 +29,6 @@ void H9ArpHud_Init();
 // closed by what it is (its title) in cl_h9_minimized, through map changes and in later games; cl_h9_minimize 0 takes the "^" and the
 // "X" away and shows every panel rolled down (h9_minimize.h).
 bool H9ArpHud_RollClick(int mx, int my);
+
+// Apollo RP's server sends its HUD here now: this is a roleplay server whatever the map is called.
+bool H9ArpHud_Shown();

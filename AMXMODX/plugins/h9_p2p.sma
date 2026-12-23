@@ -6,7 +6,7 @@
  * h9_p2p_host.bat or beside the dedicated server), and the two talk through three small files in addons/amxmodx/data:
  *
  *   h9_p2p_state.txt  the plugin writes it, whole, every 10 seconds while h9_p2p is 1: lines key=value, the last one end=1:
- *                     v enabled stopping public direct relay direct_public require_account service ttl uses name map
+ *                     v enabled stopping public direct relay direct_public require_account web service ttl uses name map
  *                     players maxplayers password time end. It carries no secret: the host token lives in p2p.ini only.
  *                     One more write with enabled=0 when h9_p2p goes back to 0, one with stopping=1 when the plugin ends (a
  *                     map change or a shutdown): the helper then waits for the next state instead of closing the path.
@@ -56,9 +56,10 @@
 #define TASK_BOOT     74210
 #define TASK_STATE    74211
 #define TASK_TAIL     74212
+#define TASK_WEB      7430000 // and the friend's number
 
 new g_cv_on, g_cv_public, g_cv_direct, g_cv_direct_public, g_cv_relay, g_cv_service;
-new g_cv_ttl, g_cv_uses, g_cv_account, g_cv_name;
+new g_cv_ttl, g_cv_uses, g_cv_account, g_cv_name, g_cv_web;
 
 new g_dir[64], g_state_path[96], g_cmd_path[96], g_out_path[96];
 
@@ -78,6 +79,7 @@ new g_facct[MAX_FRIENDS][LEN_ACCT];
 new g_finv[MAX_FRIENDS][LEN_ID];
 new g_fpath[MAX_FRIENDS];        // 0 through the relay, 1 directly
 new g_fpublic[MAX_FRIENDS];      // came through the public list
+new g_fweb[MAX_FRIENDS][32];     // a browser player: their address in this game (empty: the downloaded game)
 new g_fwhen[MAX_FRIENDS];        // unix time the friend joined
 
 new g_iid[MAX_INVITES][LEN_ID];  // an invite's id (empty: a free slot)
@@ -106,11 +108,13 @@ public plugin_init()
 	g_cv_uses          = register_cvar("h9_p2p_uses", "1");
 	g_cv_account       = register_cvar("h9_p2p_require_account", "0");
 	g_cv_name          = register_cvar("h9_p2p_name", "");
+	g_cv_web           = register_cvar("h9_p2p_web", "1");
 
 	register_concmd("h9_p2p_invite", "cmd_invite", ADMIN_RCON, "<label> [direct] [account] - an invite for one friend");
 	register_concmd("h9_p2p_list",   "cmd_list",   ADMIN_RCON, "- the friends in this game over the path, and the open invites");
 	register_concmd("h9_p2p_kick",   "cmd_kick",   ADMIN_RCON, "<n> - remove a friend now");
 	register_concmd("h9_p2p_revoke", "cmd_revoke", ADMIN_RCON, "<invite> - kill an invite that was not used");
+	register_concmd("h9_p2p_unban",  "cmd_unban",  ADMIN_RCON, "[account | *] - let somebody in again who was kicked or banned; alone: who is out");
 	register_concmd("h9_p2p_close",  "cmd_close",  ADMIN_RCON, "- close the path: every friend and every invite");
 	register_concmd("h9_p2p_status", "cmd_status", ADMIN_RCON, "- what the path is doing");
 
@@ -146,6 +150,99 @@ public plugin_end()
 	{
 		write_state(true);
 	}
+}
+
+// Why the player of that user id is out, as the server itself did it (_h9sv_outs, engine-h9-outs.patch) and not by any text: 0 left or lost the
+// line, 1 kicked, 2 banned, with the minutes that are left of it (0: for ever). An engine without the list: always 0, said once in the log
+out_why(uid, &minutes)
+{
+	new list[700], told[4];
+	minutes = 0;
+	if (!cvar_exists("_h9sv_outs"))
+	{
+		get_localinfo("h9_outs_told", told, charsmax(told));
+		if (!told[0])
+		{
+			set_localinfo("h9_outs_told", "1");
+			log_amx("[P2P] This engine does not say who was kicked or banned, so a browser player who is put out could come straight back: this game takes no browser players. Update the engine (xash.dll).");
+		}
+		return 0;
+	}
+	get_cvar_string("_h9sv_outs", list, charsmax(list));
+	new at = 0, id[12], what[4], ends[16];
+	while (list[at])
+	{
+		new end = at;
+		while (list[end] && list[end] != ';')
+			end++;
+		new entry[40];
+		copy(entry, min(charsmax(entry), end - at), list[at]);
+		parse(entry, id, charsmax(id), what, charsmax(what), ends, charsmax(ends));
+		if (str_to_num(id) == uid)
+		{
+			if (what[0] != 'b')
+				return 1;
+			new until = str_to_num(ends);
+			if (until && until <= get_systime())
+				return 0; // it is over
+			minutes = until ? (until - get_systime() + 59) / 60 : 0;
+			return 2;
+		}
+		at = list[end] ? end + 1 : end;
+	}
+	return 0;
+}
+
+// A browser player who is out of the game, kicked, banned or gone: the way in closes too, however it was done, and the relay hears which
+// it was. Looked at half a second later: a ban comes after the kick, and a map change lets everybody go as well, which takes this task along.
+// Two looks more, for a ban that is given after they are gone: the engine takes one for a minute.
+public client_disconnected(id)
+{
+	if (!g_on || is_user_bot(id))
+	{
+		return;
+	}
+	new at[32];
+	get_user_ip(id, at, charsmax(at), 0);
+	for (new i = 0; i < MAX_FRIENDS; i++)
+	{
+		if (g_fn[i] && g_fweb[i][0] && equal(g_fweb[i], at))
+		{
+			new data[2];
+			data[0] = get_user_userid(id);
+			data[1] = 0;
+			set_task(0.5, "task_web_out", TASK_WEB + g_fn[i], data, sizeof(data));
+		}
+	}
+}
+
+public task_web_out(const data[], task)
+{
+	new minutes, why = out_why(data[0], minutes), look = data[1];
+	// who left and is off the list already needs no word; a kick or a ban does. Later only a ban is news
+	if (g_on && (look ? why == 2 : (why || find_friend(task - TASK_WEB) >= 0)))
+	{
+		send_cmd(0, "out %d %s %d", task - TASK_WEB, why == 2 ? "ban" : why ? "kick" : "left", minutes);
+	}
+	if (why != 2 && look < 2)
+	{
+		new more[2];
+		more[0] = data[0];
+		more[1] = look + 1;
+		set_task(look ? 47.0 : 14.0, "task_web_out", task, more, sizeof(more));
+	}
+}
+
+// Browser players may come in: the host wants them, and the engine can say who was put out
+bool:web_open()
+{
+	new minutes;
+	if (!get_pcvar_num(g_cv_web))
+		return false;
+	if (cvar_exists("_h9sv_outs"))
+		return true;
+	out_why(0, minutes); // says it once in the log
+	return false;
 }
 
 public task_boot()
@@ -251,6 +348,7 @@ bool:write_state(bool:stopping)
 
 	fprintf(f, "v=1^nenabled=%d^nstopping=%d^npublic=%d^n", get_pcvar_num(g_cv_on) ? 1 : 0, stopping ? 1 : 0, get_pcvar_num(g_cv_public) ? 1 : 0);
 	fprintf(f, "direct=%d^nrelay=%d^ndirect_public=%d^nrequire_account=%d^n", get_pcvar_num(g_cv_direct) ? 1 : 0, get_pcvar_num(g_cv_relay) ? 1 : 0, get_pcvar_num(g_cv_direct_public) ? 1 : 0, get_pcvar_num(g_cv_account) ? 1 : 0);
+	fprintf(f, "web=%d^n", web_open() ? 1 : 0);
 	fprintf(f, "service=%s^nttl=%d^nuses=%d^n", service, clamp(get_pcvar_num(g_cv_ttl), 60, 900), clamp(get_pcvar_num(g_cv_uses), 1, 8));
 	fprintf(f, "name=%s^nmap=%s^nplayers=%d^nmaxplayers=%d^n", name, map, num, get_maxplayers());
 	fprintf(f, "password=%d^ntime=%d^nend=1^n", (pw[0] && !equali(pw, "none")) ? 1 : 0, g_state_at);
@@ -306,6 +404,15 @@ public cmd_invite(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
+	// said once while this game runs: browser players may use it too
+	new told[4];
+	get_localinfo("h9_p2p_web_told", told, charsmax(told));
+	if (get_pcvar_num(g_cv_web) && !told[0])
+	{
+		set_localinfo("h9_p2p_web_told", "1");
+		console_print(id, "[P2P] The invite is good in the browser game too. h9_p2p_web 0: no browser players here.");
+	}
+
 	if (!send_cmd(id, "invite %s%s%s", label, direct ? " direct" : "", account ? " account" : ""))
 	{
 		console_print(id, "[P2P] cannot write %s: no invite can be made.", g_cmd_path);
@@ -355,7 +462,7 @@ public cmd_list(id, level, cid)
 		{
 			copy(acct, charsmax(acct), "-");
 		}
-		console_print(id, "  %-3d %-24s %-18s %-7s joined %s%s", g_fn[i], g_flabel[i], acct, g_fpath[i] ? "direct" : "relay", when, g_fpublic[i] ? "  (public list)" : "");
+		console_print(id, "  %-3d %-24s %-18s %-7s joined %s%s", g_fn[i], g_flabel[i], acct, g_fpath[i] ? "direct" : "relay", when, g_fpublic[i] ? "  (public list)" : g_fweb[i][0] ? "  (browser)" : "");
 	}
 	if (!shown)
 	{
@@ -449,6 +556,24 @@ public cmd_revoke(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 	console_print(id, "[P2P] asking the helper to kill that invite ...");
+	warn_helper(id);
+	return PLUGIN_HANDLED;
+}
+
+public cmd_unban(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 1) || !path_wanted(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new arg[40];
+	read_argv(1, arg, charsmax(arg));
+	clean_token(arg, arg, charsmax(arg));
+	if (!send_cmd(id, "unban %s", arg))
+	{
+		console_print(id, "[P2P] cannot write %s.", g_cmd_path);
+		return PLUGIN_HANDLED;
+	}
 	warn_helper(id);
 	return PLUGIN_HANDLED;
 }
@@ -857,15 +982,29 @@ on_invite_end(bool:live, asker, const body[])
 
 on_joiner(bool:live, const body[])
 {
-	new tn[12], label[LEN_LABEL], acct[LEN_ACCT], inv[LEN_ID], path[12], flag1[12], flag2[12];
-	parse(body, tn, charsmax(tn), label, charsmax(label), acct, charsmax(acct), inv, charsmax(inv), path, charsmax(path), flag1, charsmax(flag1), flag2, charsmax(flag2));
+	new tn[12], label[LEN_LABEL], acct[LEN_ACCT], inv[LEN_ID], path[12], flags[3][40];
+	parse(body, tn, charsmax(tn), label, charsmax(label), acct, charsmax(acct), inv, charsmax(inv), path, charsmax(path), flags[0], charsmax(flags[]), flags[1], charsmax(flags[]), flags[2], charsmax(flags[]));
 	new n = str_to_num(tn);
 	if (n <= 0 || !label[0])
 	{
 		return;
 	}
-	new bool:snap = equal(flag1, "snap") || equal(flag2, "snap");
-	new pub = (equal(flag1, "public") || equal(flag2, "public")) ? 1 : 0;
+	new bool:snap = false, pub = 0, web[32];
+	for (new i = 0; i < sizeof flags; i++)
+	{
+		if (equal(flags[i], "snap"))
+		{
+			snap = true;
+		}
+		else if (equal(flags[i], "public"))
+		{
+			pub = 1;
+		}
+		else if (equal(flags[i], "web=", 4))
+		{
+			copy(web, charsmax(web), flags[i][4]);
+		}
+	}
 	new p = equal(path, "direct") ? 1 : 0;
 
 	new at = find_friend(n);
@@ -898,17 +1037,18 @@ on_joiner(bool:live, const body[])
 			copy(g_finv[at], LEN_ID - 1, inv);
 		}
 		g_fpublic[at] = pub;
+		copy(g_fweb[at], charsmax(g_fweb[]), web);
 		if (live && !snap)
 		{
 			if (g_facct[at][0])
 			{
-				say_out(0, "%s joined (account %s) by %s, number %d", label, g_facct[at], p ? "a direct path" : "the relay", n);
+				say_out(0, "%s%s joined (account %s) by %s, number %d", label, web[0] ? " (browser)" : "", g_facct[at], p ? "a direct path" : "the relay", n);
 			}
 			else
 			{
 				say_out(0, "%s joined by %s, number %d", label, p ? "a direct path" : "the relay", n);
 			}
-			log_amx("[P2P] %s joined (number %d, %s)", label, n, p ? "direct" : "relay");
+			log_amx("[P2P] %s joined (number %d, %s%s)", label, n, p ? "direct" : "relay", web[0] ? ", browser" : "");
 		}
 		return;
 	}

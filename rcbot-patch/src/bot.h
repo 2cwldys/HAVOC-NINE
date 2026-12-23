@@ -59,6 +59,10 @@
 #include "bot_menu.h"
 #include "bot_weapons.h"
 #include "bot_mech.h"
+#include "bot_hand.h"
+#include "bot_ground.h"
+#include "bot_frag.h"
+#include "bot_cover.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
@@ -3238,6 +3242,10 @@ public:
 	// Mech weapons (rcbot-patch CHANGE 13, bot.cpp, MECH WEAPONS): a bot that carries the M60 and the Mech rocket launcher
 	// alternates between them in a fight, and fires the launcher itself: one press, at the target's feet, led.
 	bool MechPlay() const;
+	// Infantry with the launcher on Strategy's maps (rcbot-patch CHANGE 38, bot.cpp, INFANTRY ROCKETS)
+	bool RocketMan() const;
+	bool RocketReady() const;
+	bool LauncherPlay() const { return RocketMan() || MechPlay(); }
 	void MechThink();
 	bool MechFire();
 	bool MechFit(const edict_t* pEnemy) const;
@@ -3246,6 +3254,7 @@ public:
 	bool MechPathClear(const Vector& vAim, const edict_t* pTarget);
 	bool MechAimedAt(const Vector& vAim, const edict_t* pTarget);
 	bool MechAlliesNear(const Vector& vPoint, float fRadius);
+	bool RocketFriendsNear(const Vector& vPoint, float fRadius) const;
 	int MechGroupAt(const edict_t* pTarget, float fRadius);
 	bool MechRocketInFlight() const;
 	void MechSelect(int iType, bool bForced);
@@ -3253,6 +3262,28 @@ public:
 
 	// what it knows of its two weapons, and its own clocks for them (reset at each spawn, SpawnInit)
 	mech::State m_Mech;
+
+	// what it holds, from the game itself, and what it does when that is empty (rcbot-patch CHANGE 45, bot_hand.h)
+	hand::Read HandRead() const;
+	void HandThink();
+	hand::State m_Hand;
+
+	// The frag grenade on Strategy's maps (rcbot-patch CHANGE 39, bot.cpp, FRAGS; bot_frag.h has the rule and the arc)
+	bool FragMan() const;
+	void FragThink();
+	void FragWatch();
+	void FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const;
+	bool FragFriendsNear(const Vector& vPlace) const;
+	int FragGroupAt(const Vector& vPlace);
+
+	frag::State m_Frag;
+
+	// Suppressing fire and low cover on Strategy's maps (rcbot-patch CHANGE 51, bot.cpp, COVER; bot_cover.h has the rules)
+	void CoverThink();
+	void CoverMove();
+	bool CoverClear(const Vector& vPlace) const;
+
+	cover::State m_Cover;
 
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the
@@ -3898,6 +3929,12 @@ public:
 	void EnemyDown(edict_t* pEnemy);
 	bool IsEnemy(edict_t* pEntity);
 
+	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner aims and fires; true while it sits in one
+	bool VehThink();
+	// the guns of a flying machine from its seat (CHANGE 43)
+	void AirGunThink(edict_t* pVeh, int iSeat);
+	void GroundGunThink(edict_t* pVeh, const ground::Gun& gun, const ground::Fit& fit, const bool* pUse, edict_t* pTarget, const air::Aim& now, float fTurret);
+
 	// FREE LOCAL MEMORY
 	// free memory of structures inside the bot
 	// do NOT call within bot functions
@@ -3957,6 +3994,8 @@ public:
 	bool HasUpgraded(int iUpgrade) const;
 
 	bool FVisible(const edict_t* pEntity);
+	bool FVisibleAgain(const edict_t* pEntity, int iIndex); // what a standing bot saw a moment ago (CHANGE 52)
+	bool InHaze(const edict_t* pEntity) const; // the haze hides it from a player, so from the bot (CHANGE 35)
 
 	bool FVisible(const Vector& vecOrigin) const;
 

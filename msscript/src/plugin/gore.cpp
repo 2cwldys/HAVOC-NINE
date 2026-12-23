@@ -23,6 +23,7 @@
 #include "logfile.h"
 #include "Script.h"
 #include "Global.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 extern void *MSPlugin_GameFunction();
 extern DLL_GLOBAL short g_sModelIndexBloodDrop, g_sModelIndexBloodSpray; // host/weapons_classic.cpp
@@ -208,7 +209,7 @@ static bool Bleed(CMSMonster *pMonster, damage_t &Damage)
 		edict_t *pEdict = INDEXENT(i);
 		if (!pEdict || pEdict->free || !pEdict->pvPrivateData || (pEdict->v.flags & FL_FAKECLIENT) || !(pEdict->v.flags & FL_CLIENT) || (pEdict->v.origin - At).Length() > 2048)
 			continue;
-		const char *pszGore = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(pEdict), (char *)"_h9gore");
+		const char *pszGore = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEdict), "_h9gore");
 		if (pszGore && pszGore[0] >= '1')
 			continue;
 		MESSAGE_BEGIN(MSG_ONE_UNRELIABLE, SVC_TEMPENTITY, NULL, pEdict);

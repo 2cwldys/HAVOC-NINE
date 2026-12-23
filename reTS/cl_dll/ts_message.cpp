@@ -8,6 +8,7 @@
 #include "ts_hud.h"
 #include "ts_message.h"
 #include "h9_vgui.h"
+#include "h9_stnote.h" // H9 Strategy: TS's notices as notices
 
 #include <string.h>
 
@@ -120,6 +121,13 @@ bool CHudTSMessage::MsgFunc_TSMessage(const char* pszName, int iSize, void* pbuf
 	char text[128];
 	strncpy(text, READ_STRING(), sizeof(text) - 1);
 	text[sizeof(text) - 1] = '\0';
+	// H9: on a Strategy map TS's own notices (a headshot, a blade kill) are notices (h9_stnote.cpp)
+	{
+		char local[128];
+		CHudTextMessage::LocaliseTextString(text, local, sizeof(local));
+		if (H9StNote_TSMessage(local))
+			return true;
+	}
 	Add(text, r, g, b, hold, flags);
 	m_iFlags |= HUD_ACTIVE;
 	return true;

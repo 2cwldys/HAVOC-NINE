@@ -18,6 +18,7 @@
 #include "in_defs.h"
 #include "Exports.h"
 #include "h9_rallycar.h" // H9RallyCam_ChaseActive
+#include "h9_vehicle_view.h" // H9Veh_TowerView
 
 
 float CL_KeyState(kbutton_t* key);
@@ -644,6 +645,10 @@ int DLLEXPORT CL_IsThirdPerson()
 	// client.dll (0x1004fec0): the camera state alone. Death turns it on through the thirdperson
 	// toggle (TSHealth, ts_status.cpp), the death camera being the third-person camera (view.cpp).
 	// H9 rally mode: the chase camera is a view from outside, so the engine draws the local player (as the car, StudioDrawCar)
+	// H9 Strategy: at an MG Tower's gun the view is the gun's sight or its own camera behind it, also for a man with bare hands
+	const int tower = H9Veh_TowerView();
+	if (tower >= 0)
+		return tower;
 	return static_cast<int>(cam_thirdperson || H9RallyCam_ChaseActive());
 }
 

@@ -1,25 +1,35 @@
 // ---- H9 ARP context menu: the engine's part -------------------------------------------------------------------------------------------------
 // h9_arpctx.h is the outline; the model and the rules of the clicks are h9_arpctx_model.h and h9_arpctx_ui.h, the drawing h9_arpctx_ui.h's Painter.
 // Here: the message, the canvas that draws with the engine's blended fill and the HUD font, the cursor, the mouse, the keys and the
-// commands.
+// commands. In Strategy (its HELLO on an h9_st_ map) with cl_h9_st_ui on, the menu is laid out and drawn in Strategy's UI v2 look
+// (h9_arpctx_v2.h, client.dll item 253); everywhere else, with cl_h9_arp_ui on,
+// in Roleplay's and Adventure's new look (h9_arpctx_arp.h). With the look switched off, either keeps h9_arpctx_ui.h's.
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "keydefs.h"
 #include "vgui_TeamFortressViewport.h"
 #include "h9_arpctx.h"
 #include "h9_arpctx_ui.h"
-#include "h9_arpinv.h"  // H9ArpInv_SyncMouse
+#include "h9_arpinv.h"  // H9ArpInv_SyncMouse, H9ArpUi_On
 #include "h9_vgui.h"    // H9Vgui_SafeArea
 #include "h9_windows.h" // where the menu lies among H9's windows
 #include "h9_theme.h"   // the colour the player gives H9's panels in place of the purple
+#include "h9_arpctx_v2.h"      // Strategy's E menus in the UI v2 look
+#include "h9_arpctx_arp.h"     // Roleplay's and Adventure's in theirs
+#include "h9_cmdui_engine.h"   // H9CmdUi_On, H9CmdUi_Frame, H9CmdUi_ArpFrame
+#include "h9_strategy_hud.h"   // H9Strategy_Active, H9Strategy_Model: the sides' names and the player's own
+#include "h9_strategy_calc.h"  // h9st::Model, SideName, SideTag
+#include "kbutton.h"
 
 #include <stdio.h>
 #include <string.h>
 
 void IN_GetMousePos(int* mx, int* my);
 extern int mouse_oldbuttonstate; // inputw32.cpp: the mouse buttons as the last IN_MouseEvent saw them
+extern kbutton_t in_use;         // input.cpp: the use key, held when a hold of it opened the menu
 
 namespace
 {
@@ -42,6 +52,8 @@ float s_flCmdStart = 0.0f;
 int s_iCmdCount = 0;
 int s_iPrevButtons = 0;
 int s_iIgnoreButtons = 0;
+float s_flRingHeld = -1.0f;  // the use key was held when the menu came up (a hold opened it): when, -1 for not
+float s_flRingLetGo = -1.0f; // and when it was let go since
 
 float UserScale()
 {
@@ -89,9 +101,52 @@ IRect SafeRect()
 	return IRect(x0, y0, x1 - x0, y1 - y0);
 }
 
+// Strategy's E menus in the new look: only while Strategy is up (never Roleplay's) and cl_h9_st_ui is on
+bool StrategyLook()
+{
+	return H9Strategy_Active() && H9CmdUi_On();
+}
+
+// Roleplay's and Adventure's in theirs; Strategy with its own look switched off keeps the old menu
+bool ArpLook()
+{
+	return !H9Strategy_Active() && H9ArpUi_On();
+}
+
+cmdui::Ui& ArpUi()
+{
+	cmdui::Ui& u = H9CmdUi_ArpFrame();
+	u.ScaleTo(rp::MenuScale(ScreenWidth, ScreenHeight, UserScale()));
+	return u;
+}
+
+// the sides as Strategy's feed names them, and the player's own
+v2::Sides StrategySides()
+{
+	v2::Sides s;
+	const h9st::Model& m = H9Strategy_Model();
+	s.own = m.side;
+	for (int i = 1; i <= 2; i++)
+	{
+		snprintf(s.name[i], sizeof(s.name[i]), "%s", h9st::SideName(m, i));
+		snprintf(s.tag[i], sizeof(s.tag[i]), "%s", h9st::SideTag(m, i));
+	}
+	return s;
+}
+
+// the menu where it lies by its own rule, before the player's moving of it
+CtxLayout HomeLayout()
+{
+	if (StrategyLook())
+		return v2::BuildLayout(s_md, H9CmdUi_Frame(), SafeRect(), StrategySides());
+	if (ArpLook())
+		return rp::BuildLayout(s_md, ArpUi(), SafeRect());
+	return BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
+}
+
 CtxLayout CurrentLayout()
 {
-	CtxLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
+	CtxLayout L = HomeLayout();
 	ShiftLayout(L, s_ui.dx, s_ui.dy);
 	return L;
 }
@@ -101,7 +156,7 @@ int s_iWin = -1, s_iGrip = 1; // H9Win_Add; the mouse moves the menu by its head
 // Once a frame while the menu is open: where it lies
 void PlaceMenu()
 {
-	const CtxLayout L = BuildLayout(s_md, ScreenWidth, ScreenHeight, s_Canvas.CharH(), UserScale(), SafeRect(), true);
+	const CtxLayout L = HomeLayout();
 	if (L.title.h != s_iGrip)
 		H9Win_Add("use", h9win::WINDOW, s_iGrip = L.title.h);
 	int x = L.panel.x, y = L.panel.y;
@@ -176,6 +231,7 @@ void CloseMenu(bool tell, int buttons)
 	s_bDemo = false;
 	s_iPrevButtons = 0;
 	s_iIgnoreButtons = 0;
+	s_flRingHeld = s_flRingLetGo = -1.0f;
 	H9ArpInv_SyncMouse(buttons);
 	UpdateCursor();
 }
@@ -185,6 +241,8 @@ void OpenedNow()
 	s_ui.Reset();
 	s_iPrevButtons = mouse_oldbuttonstate;
 	s_iIgnoreButtons = mouse_oldbuttonstate; // a button that was down when the menu came up is not a click on it
+	s_flRingHeld = (in_use.state & 1) ? gHUD.m_flTime : -1.0f;
+	s_flRingLetGo = -1.0f;
 	UpdateCursor();
 }
 
@@ -239,8 +297,32 @@ int __MsgFunc_H9Ctx(const char* pszName, int iSize, void* pbuf)
 
 // ---- the HUD element -------------------------------------------------------------------------------------------------------------------
 
+// The ring round the crosshair of the hold that opened the menu: full while the use key is held, fading once it is let go (and after a while).
+float RingAlpha(float now)
+{
+	if (s_flRingHeld < 0.0f || now < s_flRingHeld)
+		return 0.0f;
+	if (s_flRingLetGo < 0.0f && !(in_use.state & 1))
+		s_flRingLetGo = now;
+	const float from = s_flRingLetGo >= 0.0f ? s_flRingLetGo : s_flRingHeld + 3.0f;
+	const float a = now <= from ? 1.0f : 1.0f - (now - from) / 0.4f;
+	return a > 0.0f ? a : 0.0f;
+}
+
 void DrawMenu(float time)
 {
+	if (StrategyLook())
+	{
+		v2::Painter p(H9CmdUi_Frame(), s_md, s_ui, time, SafeRect(), StrategySides());
+		p.ring = RingAlpha(time);
+		p.DrawAll();
+		return;
+	}
+	if (ArpLook())
+	{
+		rp::Painter(ArpUi(), s_md, s_ui, time, SafeRect()).DrawAll();
+		return;
+	}
 	Painter p(s_Canvas, s_md, s_ui, time, SafeRect(), UserScale());
 	p.DrawAll();
 }
@@ -366,6 +448,8 @@ void H9ArpCtx_Init()
 
 void H9ArpCtx_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

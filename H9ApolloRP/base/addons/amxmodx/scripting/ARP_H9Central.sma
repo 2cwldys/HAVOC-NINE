@@ -78,6 +78,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Cover>
+#include <ApolloRP_H9Web>
 
 #pragma dynamic 65536
 
@@ -126,6 +127,8 @@ new const KEY[] = "H9:"  // in front of a central character's key in this server
 new g_state[MAXPL], g_slot[MAXPL], g_rev[MAXPL], g_inv[MAXPL], g_invRev[MAXPL]
 new g_bank[MAXPL], g_bankRev[MAXPL]   // the container of the kind bank (ARP_H9Vault), 0: he has none
 new g_cid[MAXPL][40], g_adminBits[MAXPL], g_tries[MAXPL]
+new g_own[MAXPL]            // the havoc9.org account whose characters he was shown: the one his own game has proved here (h9p_account); 0: none yet
+new g_listOf[MAXPL][40]     // the player id the last list was asked for
 new g_names[MAXPL][SLOTS][33], g_money[MAXPL][SLOTS], g_bankm[MAXPL][SLOTS], g_where[MAXPL][SLOTS][48], g_slots[MAXPL]
 new bool:g_naming[MAXPL], g_newSlot[MAXPL]
 
@@ -174,9 +177,22 @@ new g_seqSec, g_seqNum, g_seqAhead
 new bool:g_ending
 
 // what the banner at the top of his screen said last
-enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED }
+enum { SAID_NONE = 0, SAID_WAIT, SAID_LOCAL, SAID_MAP, SAID_CENTRAL, SAID_REFUSED, SAID_LINK }
 #define WAIT_KEY 60   // seconds it says "connecting" while h9_presence has no key yet
+// The link to havoc9.org (h9_presence's key, key_look). A map that uses the central database waits this long from its start for h9_presence to
+// reach havoc9.org before it plays on this server's own database: the players who come meanwhile are held at "connecting", and never handed a
+// local character as if it were their central one. A server h9_presence is not reaching at all (not enrolled, no account) goes local as before.
+#define CONNECT_WAIT 150
+#define LINK_LOST 10  // seconds without the key (or with h9_presence's reports refused and no call of this plugin taken for 90 s) before those in play are told
+new bool:g_keyWait[MAXPL]          // held at "connecting" while h9_presence reaches havoc9.org: his central characters come once it has
+new g_linkBad                      // since when the link has been down while the map is central, 0: it is up
+new g_keyLost                      // since when those in play were told that it is down, 0: they were not
+new g_lastOk                       // when a call of this plugin was last answered 200
+new bool:g_localAsked              // H9Central_Local was put off because the link is still being reached (logged once)
+new bool:g_noKey                   // the map went local because havoc9.org could not be reached in CONNECT_WAIT
 new p_notice, g_said[MAXPL], g_waitFrom[MAXPL], p_webnote, bool:g_webSaid[MAXPL]
+new bool:g_ownKick[MAXPL]   // put out by this plugin itself, for no doing of theirs
+new g_webOpen = -1   // what the relay of this own game was told of h9_p2p_web, -1 nothing yet
 new Float:g_saidAt[MAXPL]          // when it said that
 #define CENTRAL_HOLD 8.0           // seconds the banner "CONNECTED TO THE CENTRAL DATABASE" stays
 
@@ -206,7 +222,7 @@ new Array:g_lost
 // the call a request was for, kept in its user data
 enum { CALL_LIST = 1, CALL_CREATE, CALL_CLAIM, CALL_COMMIT, CALL_ADMIN, CALL_RENEW, CALL_DELETE, CALL_HERE, CALL_NUMBERS, CALL_SHIPS, CALL_SHIP, CALL_FIND, CALL_PORT, CALL_PORTS, CALL_DEPART, CALL_GRAVES,
 	CALL_OPEN, CALL_RELAY, CALL_INVITE, CALL_UNINVITE, CALL_DOWN, CALL_CREWOFF, CALL_FACTIONS, CALL_SERVERS, CALL_ADVENTURES, CALL_SQUAD, CALL_FOLLOW, CALL_BENCHES, CALL_BENCHSET,
-	CALL_STALLS, CALL_STALLSET }
+	CALL_STALLS, CALL_STALLSET, CALL_WEBGONE }
 
 public plugin_precache()
 {
@@ -320,7 +336,12 @@ public ARP_Event(name[], data[], len)
 		new bool:rekey = g_rekey[id]
 		g_rekey[id] = false
 		if (!central_on())
-			char_local(id)   // it ended while he was being loaded
+		{
+			if (key_waiting())
+				key_wait(id)     // havoc9.org is still being reached: he waits for his central characters, not a local one
+			else
+				char_local(id)   // it ended while he was being loaded
+		}
 		else
 		{
 			if (rekey)
@@ -370,8 +391,10 @@ public ARP_Event(name[], data[], len)
 
 public client_disconnected(id)
 {
+	web_out(id)
 	if (id >= 1 && id < MAXPL)
 	{
+		g_keyWait[id] = false
 		g_realName[id][0] = 0
 		g_cloned[id] = false
 		g_clonedAt[id] = 0.0
@@ -534,6 +557,7 @@ public client_putinserver(id)
 		g_rekey[id] = false
 		g_state[id] = ST_NONE
 		g_said[id] = SAID_NONE
+		g_keyWait[id] = false
 		g_webSaid[id] = false
 		g_waitFrom[id] = 0
 		g_dead[id] = false
@@ -563,6 +587,7 @@ screen_start(id)
 	g_state[id] = ST_SCREEN
 	g_adminBits[id] = 0
 	hold(id, true)
+	g_own[id] = 0
 	g_cid[id][0] = 0
 	h9_cid_get(id, g_cid[id], charsmax(g_cid[]))
 	list_in(id, 2.0)
@@ -629,15 +654,39 @@ public CmdScreen(id)
 	return PLUGIN_HANDLED
 }
 
+// The player id a client names is his word alone. His characters are the account's his own game has proved in this very slot (h9_presence):
+// the list's answer names the account of the id, and nothing is loaded, made or deleted before the two are the same.
+bool:own(id)
+	return g_own[id] > 0 && h9p_account(id) == g_own[id]
+
+bool:own_list(id, const account[])
+{
+	new name[64]
+	g_own[id] = 0
+	if (equal(g_listOf[id], g_cid[id]) && h9p_account_name(id, name, charsmax(name)) && equali(name, account))
+		g_own[id] = h9p_account(id)
+	else if (name[0] && !equali(name, account) && g_tries[id] % 6 == 0)
+		log_amx("[arp_h9_central] #%d says the player id of %s, and his game proved the account %s: nothing is loaded", get_user_userid(id), account, name)
+	return g_own[id] > 0
+}
+
+own_wait(id)
+{
+	if (++g_tries[id] % 6 == 0)
+		tell(id, "Waiting for your game to prove your havoc9.org account to this server.")
+	if (g_state[id] == ST_SCREEN)
+		list_in(id, g_tries[id] > 20 ? 5.0 : 2.0)
+}
+
 public AskList(id)
 {
 	if (!is_user_connected(id) || (g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED))
 		return
 	if (!g_cid[id][0])
 		h9_cid_get(id, g_cid[id], charsmax(g_cid[]))
+	copy(g_listOf[id], charsmax(g_listOf[]), g_cid[id])
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw("}")
 	if (!post_call(id, CALL_LIST, "/arp/characters") && g_state[id] == ST_SCREEN)
 	{
@@ -814,9 +863,13 @@ public SrvDel()
 		tell(id, "That character is in play: take another one first.")
 		return PLUGIN_HANDLED
 	}
+	if (!own(id))
+	{
+		own_wait(id)
+		return PLUGIN_HANDLED
+	}
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(slot)
 	app_raw(",^"name^":")
@@ -842,11 +895,15 @@ srv_player()
 
 create(id, slot, const name[])
 {
+	if (!own(id))
+	{
+		own_wait(id)
+		return
+	}
 	g_newSlot[id] = slot
 	copy(g_newName[id], charsmax(g_newName[]), name)
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(slot)
 	app_raw(",^"gender^":")
@@ -1193,6 +1250,19 @@ claims_answer(EzJSON:root)
 claim(id, slot)
 {
 	g_slot[id] = slot
+	if (!own(id))
+	{
+		g_state[id] = ST_SCREEN
+		if (!g_own[id] || h9p_account(id))
+			own_wait(id)
+		else
+		{
+			// his proof is asked for again (h9_presence): the same character when it is there
+			remove_task(id)
+			set_task(2.0, "Retry", id)
+		}
+		return
+	}
 	// his last save of a moment ago comes first, and which ships are here: he may carry a deed
 	if (lost_has(g_cid[id]) || ships_do("H9Ships_Books") == 1)
 	{
@@ -1203,8 +1273,7 @@ claim(id, slot)
 	}
 	g_state[id] = ST_CLAIM
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(slot)
 	new bool:space = ships_do("H9Ships_InSpace") > 0
@@ -1233,8 +1302,9 @@ claim(id, slot)
 // msscript loads and offers no character of the server's own while the central database is in use
 ms_tell_mode()
 {
-	if (cvar_exists("msscript_central") && get_cvar_num("msscript_central") != (central_on() ? 1 : 0))
-		set_cvar_num("msscript_central", central_on() ? 1 : 0)
+	new bool:on = central_on() || key_waiting()   // while havoc9.org is being reached, msscript offers none of the server's own either
+	if (cvar_exists("msscript_central") && get_cvar_num("msscript_central") != (on ? 1 : 0))
+		set_cvar_num("msscript_central", on ? 1 : 0)
 }
 
 // The player's characters are msscript's to show: false when it is not on this server or this map has none
@@ -1344,6 +1414,16 @@ ms_load(id, EzJSON:ch, EzJSON:data)
 		log_amx("[arp_h9_central] %s's adventure part (slot %d) could not be read here: it stays in the database as it is", g_cid[id], g_slot[id])
 		tell(id, "Your character's adventure part could not be read on this server. It is safe in the database, and nothing of it is changed here.")
 	}
+}
+
+// Who a call is about: the player id, which anyone can say, and the slot on this server, which the site compares with the slot that gave
+// the proof
+app_id(id)
+{
+	app_raw(",^"id^":")
+	app_str(g_cid[id])
+	app_raw(",^"at^":")
+	app_num(id)
 }
 
 // What msscript has of his character now into g_adv and the summary's variables; false: the database keeps what it has.
@@ -2568,8 +2648,7 @@ admin_mask()
 ask_admin(id)
 {
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw("}")
 	post_call(id, CALL_ADMIN, "/arp/admin")
 }
@@ -3932,11 +4011,130 @@ public H9Central_State()
 // The ships have waited long enough: the whole map plays on this server's own database
 public H9Central_Local()
 {
+	if (g_off || !central_set() || h9p_ready())
+		return
+	// still being reached, or central characters in play here: the map stays central and waits (key_look ends the wait)
+	if (key_waiting() || in_play())
+	{
+		if (!g_localAsked)
+		{
+			g_localAsked = true
+			log_amx("[arp_h9_central] h9_presence is still reaching havoc9.org: the map waits for it (up to %d seconds from its start) before it plays on its local database", CONNECT_WAIT)
+		}
+		return
+	}
+	key_give_up()
+}
+
+// 1: the central database is in use and answers, 0: not used here, or its link is down now (being reconnected)
+public H9Central_Online()
+	return central_on() && !g_keyLost && !g_noAuth ? 1 : 0
+
+// ---- the link to havoc9.org ------------------------------------------------------------------------------------------
+
+// h9_presence's link (its H9P_Link): 0 none and none coming, 1 connecting, 2 online, 3 trouble (live, its last report refused or lost).
+// A plugin from before H9P_Link: what h9p_ready says
+link()
+{
+	new r = callfunc_begin("H9P_Link", "h9_presence.amxx")
+	if (r == 1)
+		return callfunc_end()
+	return h9p_ready() ? 2 : 0
+}
+
+// The map is to be central, and havoc9.org is still being reached: the players wait for it
+// (from the map's start, or from when the key was lost in the middle of it)
+bool:key_waiting()
+	return central_set() && !g_off && !h9p_ready() && link() == 1 && get_systime() - (g_linkBad ? g_linkBad : g_mapAt) < CONNECT_WAIT
+
+key_wait(id)
+{
+	if (g_keyWait[id])
+		return
+	g_keyWait[id] = true
+	g_state[id] = ST_NONE
+	hold(id, true)
+	tell(id, "Connecting to HAVOC 9's central database: your characters come as soon as it answers.")
+}
+
+// havoc9.org could not be reached: the map plays on this server's own database, and everybody who waited is told it is not his central character
+key_give_up()
+{
 	if (g_off || !central_set())
 		return
 	g_off = true
-	log_amx("[arp_h9_central] h9_presence has no key for this server yet: ARP plays on its local database for this map")
+	g_noKey = true
+	log_amx("[arp_h9_central] h9_presence did not reach havoc9.org (link %d, %d seconds since the map's start): ARP plays on its local database for this map", link(), get_systime() - g_mapAt)
+	copy(g_whyNot, charsmax(g_whyNot), "HAVOC 9's central database could not be reached: this game plays its own characters until the next map.")
+	for (new p = 1; p < MAXPL; p++)
+	{
+		if (!g_keyWait[p])
+			continue
+		g_keyWait[p] = false
+		if (!is_user_connected(p))
+			continue
+		client_print(p, print_chat, "[HAVOC 9] The central database could not be reached: you play this server's own (local) character, not your central one.")
+		client_print(p, print_chat, "[HAVOC 9] Your central character is untouched. It comes back at the next map once the connection is there.")
+		hold(p, false)
+		if (cvar_exists("msscript_central"))
+			server_cmd("msscript_central_end %d", p)
+		char_local(p)
+	}
 	ms_tell_mode()
+}
+
+// Every 2 seconds: who waits gets his characters once the key is here; those in play are told when the link goes down and comes back
+key_look()
+{
+	if (!central_set() || g_off)
+		return
+	new now = get_systime(), bool:ready = h9p_ready() != 0
+	if (ready)
+	{
+		for (new p = 1; p < MAXPL; p++)
+		{
+			if (!g_keyWait[p])
+				continue
+			g_keyWait[p] = false
+			if (!is_user_connected(p) || g_state[p] != ST_NONE)
+				continue
+			tell(p, "Connected to HAVOC 9's central database.")
+			screen_start(p)
+		}
+		ms_tell_mode()
+	}
+	// down: no key, or h9_presence's reports refused or lost and no call of this plugin taken for longer than a renewal's interval
+	new bool:bad = !ready || (link() == 3 && now - g_lastOk > 90)
+	if (!bad)
+	{
+		g_linkBad = 0
+		if (g_keyLost)
+		{
+			log_amx("[arp_h9_central] the link to havoc9.org is back after %d seconds: what was kept is sent now", now - g_keyLost)
+			g_keyLost = 0
+			tell_play("Reconnected to HAVOC 9's central database: your character is saved again.")
+			g_notBefore = 0.0
+			remove_task(TASK_COMMIT)
+			soon(0.1)
+		}
+		return
+	}
+	if (!g_linkBad)
+		g_linkBad = now
+	for (new p = 1; p < MAXPL; p++)   // a spawn lets him loose
+		if (g_keyWait[p] && is_user_connected(p))
+			hold(p, true)
+	if (!g_keyLost && in_play() && now - g_linkBad >= LINK_LOST)
+	{
+		g_keyLost = now
+		log_amx("[arp_h9_central] the link to havoc9.org is down (%s): those in play keep their central characters, which are sent when it is back", ready ? "h9_presence's reports are refused" : "h9_presence has no key")
+		tell_play("The connection to HAVOC 9's central database was lost. It is being reconnected.")
+		tell_play("Your character stays in play and is saved as soon as the connection is back.")
+	}
+	// nobody in play, and havoc9.org is not being reached any more, or not in time: this map plays local, and says so
+	// (not in the map's first half minute: a listen server's own player has not come in yet, and h9_presence goes live from its file)
+	if (!ready && !in_play() && !key_waiting() && now - g_mapAt >= 30)
+		key_give_up()
 }
 
 // The map begins: which ships are here
@@ -4301,8 +4499,7 @@ bool:ship_call(id)
 	if (id < 1 || id >= MAXPL || g_state[id] != ST_LOADED || !is_user_connected(id))
 		return false
 	body_begin()
-	app_raw(",^"id^":")
-	app_str(g_cid[id])
+	app_id(id)
 	app_raw(",^"slot^":")
 	app_num(g_slot[id])
 	return true
@@ -4409,7 +4606,7 @@ bool:gate_begin(const func[])
 
 // The adventure servers that are open now, for Join random: havoc9.org lists those that it authenticates, on an adventure map that
 // is not a test map, with room for `room` players; dedicated servers first. `who` is the plugin that asks and hears the answer:
-// 0 ARP_H9Gate, 1 ARP_H9Ships. It hears H9Adv_Begin(id), H9Adv_Add(id, address, name, map, n[humans, max, own]) for each, and
+// 0 ARP_H9Gate, 1 ARP_H9Ships. It hears H9Adv_Begin(id), H9Adv_Add(id, address, name, map, n[humans, max, own, web]) for each, and
 // H9Adv_End(id, code): 200 the list is complete (it may be empty), anything else havoc9.org did not answer.
 public H9Central_Adventures(id, room, who)
 {
@@ -4522,7 +4719,7 @@ adv_end(id, who, code)
 
 adv_answer(id, who, EzJSON:root)
 {
-	new address[32], name[48], map[33], n[3]
+	new address[32], name[48], map[33], n[4]
 	if (adv_begin(who, "H9Adv_Begin"))
 	{
 		callfunc_push_int(id)
@@ -4539,6 +4736,7 @@ adv_answer(id, who, EzJSON:root)
 		n[0] = ezjson_object_get_number(p, "humans")
 		n[1] = ezjson_object_get_number(p, "max")
 		n[2] = ezjson_object_get_number(p, "own")
+		n[3] = ezjson_object_get_number(p, "web")
 		ezjson_free(p)
 		if (!adv_begin(who, "H9Adv_Add"))
 			continue
@@ -4563,7 +4761,7 @@ servers_end(id, code)
 
 servers_answer(id, EzJSON:root)
 {
-	new address[32], name[48], map[33], n[2]
+	new address[32], name[48], map[33], n[3]
 	if (gate_begin("H9Gate_ServersBegin"))
 	{
 		callfunc_push_int(id)
@@ -4579,6 +4777,7 @@ servers_answer(id, EzJSON:root)
 		ezjson_object_get_string(p, "map", map, charsmax(map))
 		n[0] = ezjson_object_get_number(p, "humans")
 		n[1] = ezjson_object_get_number(p, "max")
+		n[2] = ezjson_object_get_number(p, "web")
 		ezjson_free(p)
 		if (!gate_begin("H9Gate_ServersAdd"))
 			continue
@@ -4685,6 +4884,9 @@ public H9Central_Relay(id)
 {
 	if (ship_call(id))
 	{
+		g_webOpen = web_allowed()
+		app_raw(",^"web^":")
+		app_num(g_webOpen)
 		// the password of a ship's own game (ARP_H9Ships, arp_h9_ships_password): havoc9.org gives it only to those it lets in, and keeps it no longer than the relay
 		new pw[64]
 		if (cvar_exists("_h9_shippw"))
@@ -4717,6 +4919,154 @@ public H9Central_Relay(id)
 			return
 	}
 	relayed(0, "", "", "")
+}
+
+// Browser players in a game on a player's own PC, one tagged to its player (h9web arpfollow.js, lib/friendgames.js). h9_p2p_web 0 (h9_p2p.amxx;
+// 1 without it) keeps them out, and puts those out who are in: the relay is told again at once
+web_allowed()
+{
+	new minutes
+	if (cvar_exists("h9_p2p_web") && !get_cvar_num("h9_p2p_web"))
+		return 0
+	if (cvar_exists("_h9sv_outs"))
+		return 1
+	out_why(0, minutes)   // says it once in the log
+	return 0
+}
+
+// The player of this own game reads who came in from a browser, and once how to keep browser players out. havoc9.org says who is one, not the
+// player's own userinfo
+web_in(id, EzJSON:root)
+{
+	if (id < 2 || is_dedicated_server() || ezjson_object_get_number(root, "web") != 1 || !is_user_connected(1))
+		return
+	client_print(1, print_chat, "[HAVOC 9] %s plays in the browser.", g_charName[id])
+	new told[4]
+	get_localinfo("h9_p2p_web_told", told, charsmax(told))
+	if (told[0])
+		return
+	set_localinfo("h9_p2p_web_told", "1")
+	client_print(1, print_chat, "[HAVOC 9] Browser players in your group can come into your game. To keep them out: h9_p2p_web 0 in the console.")
+}
+
+WebSetting()
+{
+	if (g_webOpen >= 0 && g_webOpen != web_allowed() && !is_dedicated_server())
+		H9Central_Relay(1)
+}
+
+// Why the player of that user id is out, as the server itself did it (_h9sv_outs, engine-h9-outs.patch) and not by any text: 0 left or lost the
+// line, 1 kicked, 2 banned, with the minutes that are left of it (0: for ever). An engine without the list: always 0, said once in the log
+out_why(uid, &minutes)
+{
+	new list[700], told[4]
+	minutes = 0
+	if (!cvar_exists("_h9sv_outs"))
+	{
+		get_localinfo("h9_outs_told", told, charsmax(told))
+		if (!told[0])
+		{
+			set_localinfo("h9_outs_told", "1")
+			log_amx("[arp_h9_central] This engine does not say who was kicked or banned, so a browser player who is put out could come straight back: this game takes no browser players. Update the engine (xash.dll).")
+		}
+		return 0
+	}
+	get_cvar_string("_h9sv_outs", list, charsmax(list))
+	new at = 0, id[12], what[4], ends[16]
+	while (list[at])
+	{
+		new end = at
+		while (list[end] && list[end] != ';')
+			end++
+		new entry[40]
+		copy(entry, min(charsmax(entry), end - at), list[at])
+		parse(entry, id, charsmax(id), what, charsmax(what), ends, charsmax(ends))
+		if (str_to_num(id) == uid)
+		{
+			if (what[0] != 'b')
+				return 1
+			new until = str_to_num(ends)
+			if (until && until <= get_systime())
+				return 0 // it is over
+			minutes = until ? (until - get_systime() + 59) / 60 : 0
+			return 2
+		}
+		at = list[end] ? end + 1 : end
+	}
+	return 0
+}
+
+// The way a guest came in through the relay, 8 hex digits: the engine makes his address of the flow's number, 127.100.x.y:port (net_h9p2p.c),
+// and the relay knows whose flow it is. False: he came another way.
+bool:web_flow(const at[], flow[], len)
+{
+	new n[6], k = 0
+	for (new i = 0; at[i]; i++)
+	{
+		if (at[i] >= '0' && at[i] <= '9')
+			n[k] = n[k] * 10 + at[i] - '0'
+		else if ((k < 3 && at[i] == '.') || (k == 3 && at[i] == ':'))
+			k++
+		else
+			return false
+	}
+	if (k != 4 || n[0] != 127 || n[1] != 100 || n[2] > 255 || n[3] > 255 || !n[4] || n[4] > 65535)
+		return false
+	formatex(flow, len, "%02x%02x%04x", n[2], n[3], n[4])
+	return true
+}
+
+// Somebody is out of this own game, kicked, banned or gone, however it was done: their way in through the browser ends too, and havoc9.org hears
+// which it was. Looked at half a second later: a ban comes after the kick, and a map change lets everybody go as well, which takes this task
+// along. Two looks more for a ban that is given after they are gone: the engine takes one for a minute
+web_out(id)
+{
+	if (id < 2 || id >= MAXPL)
+		return
+	if (g_webOpen > 0 && !is_dedicated_server() && !is_user_bot(id))
+	{
+		new data[26], flow[9]
+		get_user_ip(id, data[2], charsmax(data) - 2, 0)
+		if (web_flow(data[2], flow, charsmax(flow)))
+		{
+			data[0] = g_ownKick[id] ? 0 : get_user_userid(id)
+			set_task(0.5, "WebGone", 0, data, sizeof(data))
+		}
+	}
+	g_ownKick[id] = false
+}
+
+public WebGone(const data[])
+{
+	new at[24], flow[9], minutes, why = data[0] ? out_why(data[0], minutes) : 0, look = data[1]
+	copy(at, charsmax(at), data[2])
+	if (!web_flow(at, flow, charsmax(flow)))
+		return
+	if (data[0] && why != 2 && look < 2)
+	{
+		new more[26]
+		more[0] = data[0]
+		more[1] = look + 1
+		copy(more[2], charsmax(more) - 2, at)
+		set_task(look ? 47.0 : 14.0, "WebGone", 0, more, sizeof(more))
+	}
+	if (look && why != 2)
+		return
+	// only left, and back already on the same way
+	new now[24]
+	for (new id = 1; id < MAXPL && !why; id++)
+	{
+		if (!is_user_connected(id) && !is_user_connecting(id))
+			continue
+		get_user_ip(id, now, charsmax(now), 0)
+		if (equal(now, at))
+			return
+	}
+	body_begin()
+	new more[64]
+	formatex(more, charsmax(more), ",^"flow^":^"%s^",^"why^":^"%s^",^"minutes^":%d}", flow, why == 2 ? "ban" : why ? "kick" : "left", minutes)
+	app_raw(more)
+	post_call(0, CALL_WEBGONE, "/arp/web/gone")
 }
 
 relayed(code, const udp[], const flow[], const key[])
@@ -4809,6 +5159,11 @@ public H9Central_Invite(id, ship, who, const text[])
 			app_num(ship)
 			app_raw(who ? ",^"guest^":" : ",^"text^":")
 			app_str(who ? g_cid[who] : text)
+			if (who)
+			{
+				app_raw(",^"guestAt^":")
+				app_num(who)
+			}
 			app_raw("}")
 			if (post_call(id, CALL_INVITE, "/arp/space/invite", ship))
 				return
@@ -5292,7 +5647,7 @@ go_local()
 		log_amx("[arp_h9_central] %s isn't on the central list: ARP plays on its local database for this map", g_map)
 	else
 	{
-		log_amx("[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
+		log_amx(g_noKey ? "[arp_h9_central] havoc9.org could not be reached: ARP plays on its local database for this map" : "[arp_h9_central] havoc9.org does not authenticate this server now: ARP plays on its local database for this map")
 		if (g_whyNot[0])
 			log_amx("[arp_h9_central] havoc9.org: %s", g_whyNot)
 	}
@@ -5365,7 +5720,10 @@ public Answer(EzHttpRequest:request)
 	if (refused)
 		refused_again(err)
 	else if (code == 200)
+	{
+		g_lastOk = get_systime()
 		taken_again()
+	}
 
 	if (what == CALL_COMMIT)
 		commit_answer(ud[3], code, err, root, ud[4], ud[5])
@@ -5517,6 +5875,13 @@ answer_for(id, what, code, const err[], EzJSON:root)
 			}
 			if (g_state[id] != ST_SCREEN && g_state[id] != ST_LOADED)
 				return
+			new account[33], server[48], there[48]
+			ezjson_object_get_string(root, "account", account, charsmax(account))
+			if (!own_list(id, account))
+			{
+				own_wait(id)
+				return
+			}
 			g_slots[id] = min(SLOTS, ezjson_object_get_number(root, "slots"))
 			if (ezjson_object_has_value(root, "renewSeconds", EzJSONNumber))
 				g_renewSeconds = max(15, ezjson_object_get_number(root, "renewSeconds"))
@@ -5525,8 +5890,6 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				g_names[id][s][0] = 0
 				g_where[id][s][0] = 0
 			}
-			new account[33], server[48], there[48]
-			ezjson_object_get_string(root, "account", account, charsmax(account))
 			h9p_server(server, charsmax(server))
 			new EzJSON:list = ezjson_object_get_value(root, "characters")
 			new count = ezjson_array_get_count(list)
@@ -5672,6 +6035,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				ships_ready(id)
 				aboard_answer(id, root)
 				follows_of(root, "follow")
+				web_in(id, root)
 				if (ezjson_object_has_value(root, "faction", EzJSONObject))
 				{
 					new EzJSON:f = ezjson_object_get_value(root, "faction")
@@ -5712,6 +6076,7 @@ answer_for(id, what, code, const err[], EzJSON:root)
 				replace_string(why, charsmax(why), ";", ",")
 				replace_string(why, charsmax(why), "%", "")
 				log_amx("[arp_h9_central] %s is not let aboard the ship in space", g_cid[id])
+				g_ownKick[id] = true // no player's doing: they may try again
 				server_cmd("kick #%d ^"%s^"", get_user_userid(id), why)
 				return
 			}
@@ -5742,7 +6107,9 @@ kept_where(id)
 	if (g_said[id] == SAID_NONE && !is_user_alive(id))
 		return SAID_NONE
 	if (g_state[id] == ST_LOADED)
-		return g_noAuth ? SAID_REFUSED : SAID_CENTRAL
+		return g_noAuth ? SAID_REFUSED : g_keyLost ? SAID_LINK : SAID_CENTRAL
+	if (g_keyWait[id])
+		return SAID_WAIT
 	if (g_state[id] != ST_NONE || !ARP_PlayerReady(id))
 		return SAID_NONE
 	if (g_offList)
@@ -5772,7 +6139,7 @@ Notices()
 		g_saidAt[id] = get_gametime()
 		switch (where)
 		{
-			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(WAIT_KEY), 225, 225, 255)
+			case SAID_WAIT: notice(id, "CONNECTING TO THE CENTRAL DATABASE", float(g_keyWait[id] ? CONNECT_WAIT : WAIT_KEY), 225, 225, 255)
 			case SAID_LOCAL:
 			{
 				notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis character is kept on this server only", 10.0, 255, 200, 120)
@@ -5787,12 +6154,13 @@ Notices()
 			case SAID_MAP: notice(id, "NOT CONNECTED TO THE CENTRAL DATABASE^nThis map isn't on the central list: this character is kept on this server only", 10.0, 255, 200, 120)
 			case SAID_CENTRAL: notice(id, "CONNECTED TO THE CENTRAL DATABASE^nThis character is the same on every HAVOC 9 server", CENTRAL_HOLD, 130, 235, 160)
 			case SAID_REFUSED: notice(id, "CONNECTION TO THE CENTRAL DATABASE LOST^nYour character is not being saved right now", 15.0, 255, 110, 100)
+			case SAID_LINK: notice(id, "CENTRAL DATABASE: RECONNECTING^nYour character stays in play and is saved as soon as the connection is back", 15.0, 255, 170, 90)
 		}
 	}
 }
 
-// A player of the browser game (the page puts h9_web 1 into his userinfo) is told once, when his character has come into play, that roleplay
-// and adventure are made for the full game. arp_h9_webnote 0 (the plugin's own default): nobody is told.
+// A player of the browser game (h9_is_web) is told once, when their character has come into play, what needs the desktop client.
+// arp_h9_webnote 0 (the plugin's own default): nobody is told.
 WebNotices()
 {
 	if (!get_pcvar_num(p_webnote))
@@ -5801,16 +6169,14 @@ WebNotices()
 	{
 		if (g_webSaid[id] || !is_user_connected(id) || is_user_bot(id))
 			continue
-		new web[4]
-		get_user_info(id, "h9_web", web, charsmax(web))
-		if (web[0] != '1')
+		if (!h9_is_web(id))
 			continue
 		new where = kept_where(id)
 		if (where == SAID_NONE || where == SAID_WAIT)
 			continue
 		g_webSaid[id] = true
-		h9vgui_notice(id, "arpweb", H9V_NOTICE_BANNER, "ROLEPLAY AND ADVENTURE ARE MADE FOR THE FULL GAME^nDownload it at havoc9.org/downloads, or enjoy the other modes here in the browser", 14.0, 0.8, 255, 220, 140, -1.0, 0.14)
-		client_print(id, print_chat, "[HAVOC 9] Roleplay and Adventure are made for the full game. Download it at havoc9.org/downloads, or enjoy the other modes here in the browser.")
+		h9vgui_notice(id, "arpweb", H9V_NOTICE_BANNER, "YOU ARE PLAYING IN THE BROWSER^nFlying a ship, the adventure gates and hosting a game need the desktop client: havoc9.org/downloads", 14.0, 0.8, 255, 220, 140, -1.0, 0.14)
+		client_print(id, print_chat, "[HAVOC 9] Browser game: ships, adventure gates and hosting need the desktop client: havoc9.org/downloads")
 	}
 }
 
@@ -5852,9 +6218,11 @@ public Enforce()
 	ms_tell_mode()
 	map_close_look()
 	host_mark()
+	key_look()
 	Notices()
 	UnsafeNotices()
 	WebNotices()
+	WebSetting()
 	if (!central_on())
 		return
 	for (new id = 1; id < MAXPL; id++)   // a spawn lets him loose
@@ -5886,7 +6254,10 @@ public CmdStatus()
 			loaded++
 	server_print("commits %d, on its way %d, last saves of players who left still to be sent %d, ships here %d", g_commit, g_busy, ArraySize(g_lost), ships_do("H9Ships_Held"))
 	server_print("arp_h9_central %d: %s; %d players loaded from it; renew every %d s", central_set() ? 1 : 0,
-		!central_set() ? "off, local database" : g_offList ? "this map isn't on the central list: local for this map" : g_closeAt ? "on, but this map was taken off the central list: local soon" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+		!central_set() ? "off, local database" : g_offList ? "this map isn't on the central list: local for this map" : g_closeAt ? "on, but this map was taken off the central list: local soon" : g_off ? "havoc9.org does not authenticate this server: local for this map" : g_noAuth ? "on, but havoc9.org refuses this server now: nothing is saved" : g_keyLost ? "on, but the link to havoc9.org is down: kept, sent when it is back" : h9p_ready() ? "on" : "waiting for h9_presence's key", loaded, g_renewSeconds)
+	new const LINKS[][] = { "none (not enrolled, or not trying now)", "connecting", "online", "trouble: its last report was refused or lost, tried again" }
+	new l = link()
+	server_print("link to havoc9.org (h9_presence): %s", l >= 0 && l < sizeof(LINKS) ? LINKS[l] : "unknown")
 	if (central_set())
 		server_print("map %s, checksum %s", g_map, g_mapSum[0] ? g_mapSum : "none: maps/<map>.bsp is not in the game's folder")
 	return PLUGIN_HANDLED
@@ -5902,7 +6273,8 @@ bool:post_call(id, what, const path[], a = 0, b = 0, c = 0)
 		return false
 	}
 	new sig[72], server[48], url[224]
-	if (!h9p_server(server, charsmax(server)) || !h9p_sign(g_body, sig, charsmax(sig)) || strlen(sig) != 64)
+	// signed whole: h9p_sign sees only the first 16383 characters of a string, and a longer call (a commit with an adventure part) was refused
+	if (!h9p_server(server, charsmax(server)) || !h9p_sign_n(g_body, g_len, sig, charsmax(sig)) || strlen(sig) != 64)
 		return false
 	h9p_api(url, charsmax(url))
 	if (!(equal(url, "https://", 8) || equal(url, "http://127.0.0.1", 16) || equal(url, "http://localhost", 16)))

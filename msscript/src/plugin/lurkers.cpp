@@ -45,6 +45,15 @@
 //
 // It goes again when for LURK_ALONE seconds nobody has seen it and nobody can be walked to, or when it has been stuck for LURK_STUCK seconds
 // unseen, so that an empty district does not fill the count.
+//
+// A STRATEGY MAP'S NET (MSHost_Strategy: h9_st_, 36,000 to 44,000 units across). Its file may have up to LURK_NODES_ST points (16,384)
+// where any other map's has LURK_NODES_STD (4,096), and its points are found through a grid of LURK_CELL squares (NodeAt, Learn)
+// instead of a look at every point. The mutants' and the hunters' walks stay within LURK_WALK (4,500): the mutants come within 4,000
+// of a player. Only the soldiers' orders walk farther: MSLurk_LongPath, the net's walks to a point over the whole map, worked out at
+// most once a frame and kept for LURK_FIELDS points (the next soldier sent to the same point reads it). Its cost on 16,384 points:
+// about 1 to 3 ms for a new point (a breadth-first pass over every link, each point a few times at most), 64 KB kept for each point;
+// then a stretch of GD_PATH points is read from it in microseconds. Every other map is as before: the same cap, the same look at
+// every point, the same walks.
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
@@ -57,7 +66,13 @@ CBaseEntity *MSHost_Entity(int idx);
 void *MSHost_Private(edict_t *pent);
 bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 
-#define LURK_NODES 4096 // the points: spots and ways (darkspots.mjs knows the number)
+#define LURK_NODES 16384	   // the points a net can hold: a Strategy map's most (LURK_NODES_ST)
+#define LURK_NODES_STD 4096 // the points of any other map's net at the most (darkspots.mjs knows the number)
+#define LURK_NODES_ST 16384 // of a Strategy map's (A STRATEGY MAP'S NET, above)
+#define LURK_WALK_ST 131072.0f // MSLurk_LongPath on a Strategy map: no walk on a map of +/-32,768 is longer
+#define LURK_FIELDS 4		   // MSLurk_LongPath's points kept, with their walks
+#define LURK_CELL 384.0f	   // the grid of a Strategy map's net (NodeAt's reach)
+#define LURK_CELLS 171		   // across +/-32,768
 #define LURK_LINKS 8
 #define LURK_MAX 32
 #define LURK_NEAR 600.0f
@@ -74,6 +89,7 @@ bool MSProbe_Bots(); // monprobe.cpp: bots count as people, in a test
 #define MATCH_FAR 4000.0f
 #define MATCH_BACK 800.0f
 #define MATCH_BOT 256.0f // a bot's eyes do not count, but nothing comes right beside it
+#define MATCH_ZONE 1800.0f // this far from a neutral zone's soldiers at the least (Strategy)
 #define MATCH_RETRY 1.0f
 #define MATCH_ALONE 45.0f
 #define MATCH_STUCK 20.0f
@@ -99,12 +115,14 @@ static cvar_t s_Strong = {"msscript_mutants_strong", "0", 0};
 // How often each comes against the others, in a city (a roleplay map) and on any other map, 0: never there; the wide and tall
 // ones only at a big spot. One that comes on other maps must be in world.cpp's MSHOST_MUTANTS, in cities in MSHOST_MONSTERS.
 // The hive's monsters below the first thirteen (models/monsters/lib/hive.mjs) come with their toxic, acid and alpha kinds, each
-// rarer than its own; together they are about a third of what comes in a city and a quarter on the other maps
+// rarer than its own; together they are about a third of what comes in a city and a quarter on the other maps. The last three (Rust Hound,
+// Gatecrusher, Sand Reaper) are our own; at a wide spot about one time in fifteen it is one of them, at another one in thirty
 struct lurkkind_t
 {
 	const char *Script;
 	int City, Other;
 	bool Big;
+	int Pack; // so many come together, as far as there is room under the limit (0: alone). They count as one in the rates
 };
 static const lurkkind_t s_Kinds[] = {
 	{"monsters/leaper_mutant", 120, 120, false},
@@ -188,6 +206,18 @@ static const lurkkind_t s_Kinds[] = {
 	{"monsters/huge_mutant_toxic", 1, 1, true},
 	{"monsters/huge_mutant_acid", 1, 1, true},
 	{"monsters/huge_mutant_alpha", 1, 1, true},
+	{"monsters/rust_hound_mutant", 14, 14, false, 5},
+	{"monsters/rust_hound_mutant_toxic", 4, 4, false, 4},
+	{"monsters/rust_hound_mutant_acid", 3, 3, false, 4},
+	{"monsters/rust_hound_mutant_alpha", 1, 1, false, 4},
+	{"monsters/gatecrusher_mutant", 6, 6, true},
+	{"monsters/gatecrusher_mutant_toxic", 1, 1, true},
+	{"monsters/gatecrusher_mutant_acid", 1, 1, true},
+	{"monsters/gatecrusher_mutant_alpha", 1, 1, true},
+	{"monsters/sand_reaper_mutant", 10, 10, true},
+	{"monsters/sand_reaper_mutant_toxic", 3, 3, true},
+	{"monsters/sand_reaper_mutant_acid", 2, 2, true},
+	{"monsters/sand_reaper_mutant_alpha", 1, 1, true},
 };
 #define LURK_KINDS ((int)(sizeof(s_Kinds) / sizeof(s_Kinds[0])))
 // The strongest of them when no strong.ini says otherwise: every one of 600 health or more (docs/MSSCRIPT_MONSTERS.txt's table), as the shipped
@@ -207,7 +237,9 @@ static const char *s_StrongBuiltIn[] = {
 	"monsters/skeleton_mutant_alpha", "monsters/great_shambler_mutant", "monsters/great_shambler_mutant_toxic",
 	"monsters/great_shambler_mutant_acid", "monsters/great_shambler_mutant_alpha", "monsters/tube_mutant_toxic",
 	"monsters/tube_mutant_alpha", "monsters/huge_mutant", "monsters/huge_mutant_toxic", "monsters/huge_mutant_acid",
-	"monsters/huge_mutant_alpha",
+	"monsters/huge_mutant_alpha", "monsters/gatecrusher_mutant", "monsters/gatecrusher_mutant_toxic",
+	"monsters/gatecrusher_mutant_acid", "monsters/gatecrusher_mutant_alpha", "monsters/sand_reaper_mutant",
+	"monsters/sand_reaper_mutant_toxic", "monsters/sand_reaper_mutant_acid", "monsters/sand_reaper_mutant_alpha",
 };
 // Each kind's place among the strongest on this map: 0 not one of them, -1 with its own weight, else the weight its line gave
 static int Weight(const lurkkind_t &K, bool Big);
@@ -305,6 +337,35 @@ struct lurknode_t
 };
 static lurknode_t s_Nodes[LURK_NODES];
 static int s_nNodes, s_nSpots, s_nLinks;
+static int s_NodeCap = LURK_NODES_STD; // this map's most points
+
+// A STRATEGY MAP'S NET: each grid square's first point, and each point's next in its square; -1 none. s_Grid off: every point is looked at
+static bool s_Grid;
+static int s_CellFirst[LURK_CELLS * LURK_CELLS];
+static short s_CellNext[LURK_NODES];
+static int CellOf(float x)
+{
+	int c = (int)floor((x + LURK_CELLS * LURK_CELL / 2) / LURK_CELL);
+	return c < 0 ? 0 : c >= LURK_CELLS ? LURK_CELLS - 1 : c;
+}
+static void GridAdd(int Node)
+{
+	if (!s_Grid)
+		return;
+	int k = CellOf(s_Nodes[Node].Origin.y) * LURK_CELLS + CellOf(s_Nodes[Node].Origin.x);
+	s_CellNext[Node] = (short)s_CellFirst[k];
+	s_CellFirst[k] = Node;
+}
+// The points in the squares within Reach of the point (each once), into pOut; the count, at most Max
+static int GridNear(const Vector &At, float Reach, int *pOut, int Max)
+{
+	int n = 0;
+	for (int cy = CellOf(At.y - Reach); cy <= CellOf(At.y + Reach); cy++)
+		for (int cx = CellOf(At.x - Reach); cx <= CellOf(At.x + Reach); cx++)
+			for (int i = s_CellFirst[cy * LURK_CELLS + cx]; i >= 0 && n < Max; i = s_CellNext[i])
+				pOut[n++] = i;
+	return n;
+}
 
 static bool s_Learn; // no file: the points are learned
 static bool s_File;	 // the map has the file
@@ -329,6 +390,13 @@ struct lurker_t
 	char Name[48];
 };
 static lurker_t s_Live[LURK_MAX];
+#define PACK_FOR 8.0f // so long the rest of a pack looks for room near where its first one came
+static struct
+{
+	const char *Kind;
+	int Spot, For, Left;
+	float Until;
+} s_Pack;
 static float s_NextAt, s_NextThink, s_NextGuide;
 
 enum
@@ -399,9 +467,14 @@ static void Link(int a, int b)
 	s_nLinks++;
 }
 
+static void ForgetFields();
 void MSLurk_MapStart(const char *pszMap)
 {
 	s_nNodes = s_nSpots = s_nLinks = 0;
+	s_NodeCap = MSHost_Strategy() ? LURK_NODES_ST : LURK_NODES_STD;
+	s_Grid = MSHost_Strategy();
+	memset(s_CellFirst, -1, sizeof(s_CellFirst));
+	ForgetFields();
 	memset(s_Live, 0, sizeof(s_Live));
 	s_NextThink = s_NextGuide = s_NextLearn = 0;
 	s_Since = gpGlobals->time;
@@ -429,6 +502,7 @@ void MSLurk_MapStart(const char *pszMap)
 		return;
 	}
 	const char *p = (const char *)pFile, *End = p + Size;
+	int Over = 0; // points past s_NodeCap
 	while (p < End)
 	{
 		char Line[128];
@@ -444,8 +518,11 @@ void MSLurk_MapStart(const char *pszMap)
 		bool Spot = sscanf(Line, "spot %f %f %f %7s", &x, &y, &z, Room) >= 3;
 		if (Spot || sscanf(Line, "way %f %f %f", &x, &y, &z) == 3)
 		{
-			if (s_nNodes >= LURK_NODES)
+			if (s_nNodes >= s_NodeCap)
+			{
+				Over++;
 				continue;
+			}
 			lurknode_t &N = s_Nodes[s_nNodes++];
 			memset(&N, 0, sizeof(N));
 			N.Origin = Vector(x, y, z);
@@ -453,6 +530,7 @@ void MSLurk_MapStart(const char *pszMap)
 			N.Spot = Spot;
 			N.Big = !stricmp(Room, "big");
 			s_nSpots += Spot;
+			GridAdd(s_nNodes - 1);
 		}
 		else if (sscanf(Line, "link %d %d", &a, &b) == 2 && a >= 1 && b >= 1 && a <= s_nNodes && b <= s_nNodes)
 		{
@@ -463,6 +541,8 @@ void MSLurk_MapStart(const char *pszMap)
 	g_engfuncs.pfnFreeFile(pFile);
 	s_File = true;
 	ALERT(at_console, "msscript: %d spots for mutants on %s, %d points with %d links\n", s_nSpots, pszMap, s_nNodes, s_nLinks);
+	if (Over)
+		ALERT(at_console, "msscript: %s has %d points more than the %d a net may hold here: they are left out\n", cPath, Over, s_NodeCap);
 }
 
 // A living player in play, bots too
@@ -526,8 +606,11 @@ static int NodeAt(const Vector &At, float Reach = 384.0f)
 {
 	int Best[4] = {-1, -1, -1, -1};
 	float Far[4] = {Reach, Reach, Reach, Reach};
-	for (int i = 0; i < s_nNodes; i++)
+	static int s_Near[LURK_NODES];
+	int nNear = s_Grid ? GridNear(At, Reach, s_Near, LURK_NODES) : s_nNodes; // A STRATEGY MAP'S NET: the grid's squares about it
+	for (int k0 = 0; k0 < nNear; k0++)
 	{
+		int i = s_Grid ? s_Near[k0] : k0;
 		Vector D = s_Nodes[i].Origin - At;
 		if (fabs(D.z) > 72 || fabs(D.x) >= Far[3] || fabs(D.y) >= Far[3])
 			continue;
@@ -553,7 +636,7 @@ static int NodeAt(const Vector &At, float Reach = 384.0f)
 
 // How far each point's walk to the one given is, in s_Walk: LURK_WALK or more, there is none
 static float s_Walk[LURK_NODES];
-static void WalkTo(int Node)
+static void WalkTo(int Node, float Limit = LURK_WALK)
 {
 	static short s_Queue[LURK_NODES];
 	static bool s_In[LURK_NODES];
@@ -561,7 +644,7 @@ static void WalkTo(int Node)
 		s_Walk[i] = 1e9f;
 	if (Node < 0)
 		return;
-	memset(s_In, 0, sizeof(s_In));
+	memset(s_In, 0, s_nNodes * sizeof(s_In[0]));
 	int Head = 0, Count = 1;
 	s_Queue[0] = (short)Node;
 	s_Walk[Node] = 0;
@@ -576,7 +659,7 @@ static void WalkTo(int Node)
 		{
 			int o = N.Link[i];
 			float Far = s_Walk[n] + (s_Nodes[o].Origin - N.Origin).Length();
-			if (Far >= s_Walk[o] || Far >= LURK_WALK)
+			if (Far >= s_Walk[o] || Far >= Limit)
 				continue;
 			s_Walk[o] = Far;
 			if (s_In[o])
@@ -648,8 +731,11 @@ static void Learn()
 		int Here = -1;
 		float Best = LEARN_APART;
 		bool SpotNear = false;
-		for (int k = 0; k < s_nNodes; k++)
+		static int s_Near[LURK_NODES];
+		int nNear = s_Grid ? GridNear(At, LEARN_SPOT, s_Near, LURK_NODES) : s_nNodes; // A STRATEGY MAP'S NET: the grid's squares about him
+		for (int k0 = 0; k0 < nNear; k0++)
 		{
+			int k = s_Grid ? s_Near[k0] : k0;
 			float Dist = (s_Nodes[k].Origin - At).Length();
 			if (Dist < Best)
 			{
@@ -661,7 +747,7 @@ static void Learn()
 		}
 		if (Here < 0)
 		{
-			if (s_nNodes >= LURK_NODES)
+			if (s_nNodes >= s_NodeCap)
 				continue;
 			Here = s_nNodes++;
 			lurknode_t &N = s_Nodes[Here];
@@ -673,6 +759,7 @@ static void Learn()
 			N.Spot = s_Learn && !SpotNear && N.Start >= LEARN_LEAST; // learned for MSLurk_LearnAlso only: no spot of the mutants'
 			N.Big = N.Spot && Roomy(At);
 			s_nSpots += N.Spot;
+			GridAdd(Here);
 		}
 		if (From >= 0 && From != Here && (s_Nodes[From].Origin - s_Nodes[Here].Origin).Length() < LEARN_LINK && Straight(s_Nodes[From].Origin, s_Nodes[Here].Origin))
 		{
@@ -724,10 +811,12 @@ static int Weight(const lurkkind_t &K, bool Big)
 {
 	return K.Big && !Big ? 0 : MSHost_Mode() == MSMODE_RP ? K.City : K.Other;
 }
+// By name, as the other cvars here: Metamod registers a copy, so the struct's own value never leaves its default
+static float StrongShare() { return CVAR_GET_FLOAT(s_Strong.name); }
 // Strong: only the strongest kinds (msscript_mutants_strong's share); none of them fits this spot, then any kind
 static const char *PickKind(bool Big)
 {
-	bool Strong = s_Strong.value > 0 && RANDOM_LONG(1, 100) <= (int)s_Strong.value;
+	bool Strong = StrongShare() > 0 && RANDOM_LONG(1, 100) <= (int)StrongShare();
 	for (int Pass = Strong ? 0 : 1; Pass < 2; Pass++)
 	{
 		int Sum = 0;
@@ -757,6 +846,7 @@ static int AtSpot(int Spot)
 }
 
 // How far from a team's start a spot has to be: LEARN_START, or less on a map with hardly any floor that far from one
+bool MSGuards_ZoneNear(const Vector &At, float Dist); // guards.cpp
 static float StartRoom()
 {
 	for (float Room = LEARN_START; Room > LEARN_LEAST; Room -= 64)
@@ -789,6 +879,8 @@ static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Ro
 		if (CBasePlayer *pOther = IsMatch ? Anyone(i) : Someone(i))
 			if ((S.Origin - pOther->pev->origin).Length() < (Someone(i) ? Near : MATCH_BOT))
 				return NO_NEAR;
+	if (IsMatch && MSGuards_ZoneNear(S.Origin, MATCH_ZONE)) // Strategy: not beside the soldiers of a neutral zone
+		return NO_NEAR;
 	int PerSpot = (int)CVAR_GET_FLOAT(s_PerSpot.name);
 	if (PerSpot > 0 && AtSpot(Node) >= PerSpot)
 		return NO_TAKEN;
@@ -798,10 +890,12 @@ static int Refuse(int Node, CBasePlayer *pFor, bool Net, bool OwnFloor, float Ro
 	return UTIL_EntitiesInBox(pList, 4, Feet - Vector(48, 48, 8), Feet + Vector(48, 48, 96), FL_MONSTER | FL_CLIENT) ? NO_ROOM : NO_SPOT;
 }
 
-static bool Place(lurker_t &L, int Node, int For, bool Net)
+static bool Place(lurker_t &L, int Node, int For, bool Net, const char *pszKind = NULL)
 {
 	const lurknode_t &S = s_Nodes[Node];
-	const char *pszKind = PickKind(S.Big);
+	bool First = !pszKind;
+	if (First)
+		pszKind = PickKind(S.Big);
 	CMSMonster *pMonster = MSHost_SpawnMonster(pszKind, S.Origin - Vector(0, 0, LURK_FEET), Vector(0, RANDOM_FLOAT(0, 360), 0));
 	if (!pMonster)
 	{
@@ -834,7 +928,42 @@ static bool Place(lurker_t &L, int Node, int For, bool Net)
 	ALERT(at_console, "msscript: %s lurks at %.0f %.0f %.0f, %.0f units from the nearest player\n", L.Name, At.x, At.y, At.z, Dist);
 	Tell(1, "%s (#%d, hp %.0f) comes at %.0f %.0f %.0f (spot %d) for %s, %.0f units away, %s", L.Name, ENTINDEX(pEdict), pMonster->pev->health, At.x, At.y, At.z, Node + 1,
 		 pFor ? STRING(pFor->pev->netname) : "nobody", Dist, Net ? UTIL_VarArgs("a walk of %.0f", s_Walk[Node]) : "no way known");
+	int Kind = First ? KindOf(pszKind) : -1;
+	if (Kind >= 0 && s_Kinds[Kind].Pack > 1)
+	{
+		s_Pack.Kind = s_Kinds[Kind].Script;
+		s_Pack.Spot = Node;
+		s_Pack.For = For;
+		s_Pack.Left = s_Kinds[Kind].Pack - 1 - RANDOM_LONG(0, 1);
+		s_Pack.Until = gpGlobals->time + PACK_FOR;
+	}
 	return true;
+}
+
+// One more of a pack, at a point beside the spot its first one came at (its links, and theirs), unseen as every other
+static bool ComeWithPack(lurker_t &L)
+{
+	int List[1 + LURK_LINKS + LURK_LINKS * LURK_LINKS], n = 0;
+	List[n++] = s_Pack.Spot;
+	for (int i = 0; i < n && n < (int)(sizeof(List) / sizeof(List[0])) && i <= LURK_LINKS; i++)
+		for (int k = 0; k < s_Nodes[List[i]].nLinks && n < (int)(sizeof(List) / sizeof(List[0])); k++)
+		{
+			int To = s_Nodes[List[i]].Link[k], j = 0;
+			while (j < n && List[j] != To)
+				j++;
+			if (j >= n && (s_Nodes[To].Origin - s_Nodes[s_Pack.Spot].Origin).Length() < 600.0f)
+				List[n++] = To;
+		}
+	for (int i = 0; i < n; i++)
+	{
+		Vector Feet = s_Nodes[List[i]].Origin - Vector(0, 0, LURK_FEET);
+		CBaseEntity *pList[4];
+		if ((Match() && MSGuards_ZoneNear(s_Nodes[List[i]].Origin, MATCH_ZONE)) || InSight(Feet, Match()) || UTIL_EntitiesInBox(pList, 4, Feet - Vector(40, 40, 8), Feet + Vector(40, 40, 72), FL_MONSTER | FL_CLIENT))
+			continue;
+		if (Place(L, List[i], s_Pack.For, false, s_Pack.Kind))
+			return true;
+	}
+	return false;
 }
 
 // One mutant, for a player picked by chance, at a spot picked by chance among those that will do for him now
@@ -1032,6 +1161,44 @@ static bool FindPath(lurker_t &L, CMSMonster *pMonster)
 	return true;
 }
 
+// A Gatecrusher (its script's H9_RAMS 1) with nobody in sight goes for a building of either side near it: a Strategy map's (st_build's
+// "st_building" and its MG Tower, "turret"). Its script's h9_ram gets the nearest point of it, how far that is, and the building
+#define RAM_REACH 900.0f
+static bool Rams(CMSMonster *pMonster)
+{
+	if (!MSHost_Strategy() || strcmp(pMonster->GetFirstScriptVar("H9_RAMS"), "1") || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1"))
+		return false;
+	static const char *s_Class[] = {"st_building", "turret"};
+	const Vector &At = pMonster->pev->origin;
+	edict_t *pBest = NULL;
+	Vector To;
+	float Far = RAM_REACH;
+	for (int c = 0; c < 2; c++)
+		for (edict_t *p = FIND_ENTITY_BY_STRING(NULL, "classname", s_Class[c]); p && !FNullEnt(p); p = FIND_ENTITY_BY_STRING(p, "classname", s_Class[c]))
+		{
+			if (p->v.takedamage == DAMAGE_NO || p->v.health <= 0 || p->v.solid == SOLID_NOT || FBitSet(p->v.effects, EF_NODRAW))
+				continue;
+			Vector Near(max(p->v.absmin.x, min(At.x, p->v.absmax.x)), max(p->v.absmin.y, min(At.y, p->v.absmax.y)), At.z);
+			float Dist = (Near - At).Length2D();
+			if (Dist < Far && p->v.absmin.z < At.z + 160 && p->v.absmax.z > At.z - 64)
+			{
+				Far = Dist;
+				pBest = p;
+				To = Near;
+			}
+		}
+	CBaseEntity *pBuilding = pBest ? MSHost_Entity(ENTINDEX(pBest)) : NULL;
+	if (!pBuilding)
+		return false;
+	msstringlist Params;
+	Params.add(VecToString(To));
+	Params.add(UTIL_VarArgs("%.0f", Far));
+	Params.add(EntToString(pBuilding));
+	pMonster->SetScriptVar("NPC_LASTSEEN_POS", VecToString(To));
+	pMonster->CallScriptEvent("h9_ram", &Params);
+	return true;
+}
+
 // It is told whom to hunt, and while it does not see him its script walks to the next point of the way instead of straight at
 // where he was (base_npc_attack_new.script, NPC_LASTSEEN_POS)
 static void Guide(lurker_t &L, CMSMonster *pMonster)
@@ -1044,6 +1211,12 @@ static void Guide(lurker_t &L, CMSMonster *pMonster)
 	if (Now >= L.NextPath)
 	{
 		L.NextPath = Now + RANDOM_FLOAT(0.9f, 1.3f);
+		if (Rams(pMonster))
+		{
+			L.LastCompany = L.BestAt = Now; // at work: neither alone nor stuck
+			L.NextTarget = Now + 1.3f;
+			return;
+		}
 		FindPath(L, pMonster);
 	}
 	if (!strcmp(pMonster->GetFirstScriptVar("NPCATK_TARGET"), "unset"))
@@ -1117,7 +1290,8 @@ void MSLurk_Think()
 			L.Seen |= Seen;
 			if (Near)
 				L.LastCompany = Now;
-			if (Seen || !s_nLinks || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1")) // with somebody: it is not stuck
+			bool Buried = !strcmp(pMonster->GetFirstScriptVar("H9_BURIED"), "1"); // the Sand Reaper, waiting under the ground
+			if (Seen || Buried || !s_nLinks || !strcmp(pMonster->GetFirstScriptVar("NPC_CANSEE_TARGET"), "1")) // with somebody: it is not stuck
 			{
 				L.Best = 1e9f;
 				L.BestAt = Now;
@@ -1139,6 +1313,17 @@ void MSLurk_Think()
 		if (Free < 0)
 			Free = i;
 	}
+	if (s_Pack.Left > 0 && Cap)
+	{
+		if (Now > s_Pack.Until || s_Pack.Until > Now + PACK_FOR || s_Pack.Spot >= s_nNodes) // none beside it unseen, or another map's
+			s_Pack.Left = 0;
+		else if (Alive < Cap && Free >= 0)
+		{
+			if (ComeWithPack(s_Live[Free]))
+				s_Pack.Left--;
+			return;
+		}
+	}
 	if (!Cap || Now < s_NextAt)
 		return;
 	if (Alive >= Cap || Free < 0 || (IsMatch && !AnyPerson())) // the wait starts again once there is room
@@ -1153,7 +1338,7 @@ static void Cmd_Show()
 	SERVER_PRINT(UTIL_VarArgs("mutants (%s): at most %d, one every %.0f s on average: %d %s spots on %s, %d points with %d links, the next one due in %.0f s\n",
 							  MSHost_Mode() == MSMODE_RP ? "roleplay" : WaveSurvival() ? "Wave Survival, the roleplay rates" : Match() ? "a match" : MSHost_ModeName(), Most(), Every(), s_nSpots,
 							  s_Learn ? "learned" : "dark", STRING(gpGlobals->mapname), s_nNodes, s_nLinks, max(0.0f, s_NextAt - gpGlobals->time)));
-	SERVER_PRINT(UTIL_VarArgs("  the strongest: %d kinds, from %s; msscript_mutants_strong %.0f percent of those that come\n", s_nStrong, s_StrongFrom, s_Strong.value));
+	SERVER_PRINT(UTIL_VarArgs("  the strongest: %d kinds, from %s; msscript_mutants_strong %.0f percent of those that come\n", s_nStrong, s_StrongFrom, StrongShare()));
 	SERVER_PRINT(UTIL_VarArgs("  in %.1f minutes: %d attempts, %d came (%.1f a minute), %d killed, %d went by themselves\n", Minutes, s_Tries, s_Came, s_Came / Minutes, s_Died, s_Went));
 	for (int i = 0; i < LURK_MAX; i++)
 		if (CMSMonster *pMonster = Living(s_Live[i]))
@@ -1246,6 +1431,75 @@ Vector MSLurk_WayPoint(const Vector &From, const Vector &To, const short *pPath,
 		AtPath++;
 	}
 	return To;
+}
+// MSLurk_LongPath's points: each one's walks from every point of the net (s_Walk as WalkTo left them), as the net was then
+struct lurkfield_t
+{
+	int Goal; // -1: none
+	int Nodes, Links; // the net it was worked out on: one that has grown since is worked out again
+	float Used;
+	float Walk[LURK_NODES];
+};
+static lurkfield_t *s_Fields; // LURK_FIELDS of them, made on the first use
+static float s_FieldAt = -1; // when the last one was worked out: one a frame
+static void ForgetFields()
+{
+	for (int i = 0; s_Fields && i < LURK_FIELDS; i++)
+		s_Fields[i].Goal = -1;
+	s_FieldAt = -1;
+}
+float MSLurk_LongWalk() { return MSHost_Strategy() ? LURK_WALK_ST : LURK_WALK; }
+int MSLurk_LongPath(const Vector &From, const Vector &To, short *pPath, int Max, float &Walk)
+{
+	Walk = 1e9f;
+	int Node = NodeAt(From), Goal = NodeAt(To);
+	if (Node < 0 || Goal < 0)
+		return 0;
+	if (!s_Fields)
+	{
+		s_Fields = new lurkfield_t[LURK_FIELDS];
+		for (int i = 0; i < LURK_FIELDS; i++)
+			s_Fields[i].Goal = -1;
+	}
+	lurkfield_t *pF = NULL, *pOld = &s_Fields[0];
+	for (int i = 0; i < LURK_FIELDS && !pF; i++)
+	{
+		lurkfield_t &F = s_Fields[i];
+		if (F.Goal == Goal && F.Nodes == s_nNodes && F.Links == s_nLinks)
+			pF = &F;
+		else if (F.Goal < 0 || F.Used < pOld->Used)
+			pOld = &F;
+	}
+	if (!pF)
+	{
+		if (s_FieldAt == gpGlobals->time)
+			return -1; // one was worked out in this frame: ask again in the next
+		s_FieldAt = gpGlobals->time;
+		WalkTo(Goal, MSLurk_LongWalk());
+		pF = pOld;
+		pF->Goal = Goal;
+		pF->Nodes = s_nNodes;
+		pF->Links = s_nLinks;
+		memcpy(pF->Walk, s_Walk, s_nNodes * sizeof(float));
+	}
+	pF->Used = gpGlobals->time;
+	if (pF->Walk[Node] >= MSLurk_LongWalk())
+		return 0;
+	Walk = pF->Walk[Node];
+	int n = 0;
+	for (int At = Node; n < Max;)
+	{
+		pPath[n++] = (short)At;
+		int Next = -1;
+		float Far = pF->Walk[At];
+		for (int i = 0; i < s_Nodes[At].nLinks; i++)
+			if (pF->Walk[s_Nodes[At].Link[i]] < Far)
+				Far = pF->Walk[Next = s_Nodes[At].Link[i]];
+		if (Next < 0)
+			break;
+		At = Next;
+	}
+	return n;
 }
 void MSLurk_LearnAlso()
 {

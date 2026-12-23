@@ -8,10 +8,11 @@ toolchain is fetched at pinned versions and checked against the SHA-256 written 
 
   1. the toolchain: emsdk 6.0.12 installed into emsdk\ (the emsdk scripts this repository carries),
      with its own Python, Node and ninja, and CMake 4.3.0 unpacked into <out>\tools;
-  2. the engine: xash3d-fwgs (H9's patch chain already applied in this tree) copied to
-     <out>\xash3d-fwgs and built with waf for Emscripten into its build-web folder;
+  2. the engine: xash3d-fwgs's recorded commits with H9's patch chain applied, in xash.bat's order, laid out
+     in <out>\engine-tree (tools\webclient-tree.mjs; the checkout's xash3d-fwgs stays without patches),
+     copied to <out>\xash3d-fwgs and built with waf for Emscripten into its build-web folder;
   3. the client library: reTS's cl_dll built with emcmake and ninja into <out>\reTS-wasm, with
-     xash3d-fwgs\3rdparty\freevgui compiled in;
+     that tree's 3rdparty\freevgui compiled in;
   4. <out>\webclient-bin: the builds in the layout of the tracked webclient-bin folder, with a
      BUILDINFO.txt (tools\make_webclient_bin.py);
   5. <out>\stage: the files the page serves -- engine\, game\, manifest.json and preload.json -- laid
@@ -21,6 +22,9 @@ Options:
     -Out <dir>        where everything above goes (default: <checkout>\webclient-build, which git ignores)
     -Jobs <n>         compile jobs for waf and ninja (default 6)
     -H9Xash <dir>     the game folder the stage is made from (default: <checkout>\H9XASH)
+    -Fwgs <dir>       the xash3d-fwgs to read the engine's commits from (default: <checkout>\xash3d-fwgs)
+    -EmsdkDir <dir>   the emsdk folder to use (default: <checkout>\emsdk). With -Fwgs, a second worktree
+                      builds from the first one's submodule and toolchain
     -NoStage          stop after step 4 (and skip the check of the game folder below)
     -UpdateTracked    also copy <out>\webclient-bin over <checkout>\webclient-bin, the builds git tracks
     -Clean            build the engine and the client library from scratch
@@ -35,6 +39,8 @@ param(
     [string]$Out,
     [int]$Jobs = 6,
     [string]$H9Xash,
+    [string]$Fwgs,
+    [string]$EmsdkDir,
     [switch]$NoStage,
     [switch]$UpdateTracked,
     [switch]$Clean
@@ -75,7 +81,7 @@ $CMakePin = @{ File = 'cmake-4.3.0-windows-x86_64.zip';
     Url = 'https://github.com/Kitware/CMake/releases/download/v4.3.0/cmake-4.3.0-windows-x86_64.zip';
     Sha256 = '0f664f44eeb5b35b77f83e0984459c0dfa70539bd215c54ae1059604fd4f77ea' }
 
-$Emsdk    = Join-Path $Root 'emsdk'
+$Emsdk    = if ($EmsdkDir) { [IO.Path]::GetFullPath($EmsdkDir) } else { Join-Path $Root 'emsdk' }
 $Python   = Join-Path $Emsdk 'python\3.13.3_64bit\python.exe'
 $NodeDir  = Join-Path $Emsdk 'node\24.19.0_64bit'
 $NinjaDir = Join-Path $Emsdk 'ninja\1.13.2_64bit'
@@ -83,7 +89,8 @@ $EmDir    = Join-Path $Emsdk 'upstream\emscripten'
 $Tools    = Join-Path $Out 'tools'
 $CMakeDir = Join-Path $Tools 'cmake-4.3.0-windows-x86_64'
 
-$Fwgs       = Join-Path $Root 'xash3d-fwgs'
+$Fwgs       = if ($Fwgs) { [IO.Path]::GetFullPath($Fwgs) } else { Join-Path $Root 'xash3d-fwgs' }
+$EngineTree = Join-Path $Out 'engine-tree'
 $Rets       = Join-Path $Root 'reTS'
 $EngineCopy = Join-Path $Out 'xash3d-fwgs'
 $EngineOut  = Join-Path $EngineCopy 'build-web'
@@ -223,11 +230,14 @@ try {
         Say '  emcc:'
         Run (Join-Path $EmDir 'emcc.exe') @('--version')
         if ($Clean -and (Test-Path -LiteralPath $EngineCopy)) { Remove-Item -LiteralPath $EngineCopy -Recurse -Force }
-        # A copy, so the build never writes into the source tree. robocopy leaves what it excludes by name
+        # The patched tree: the checkout's xash3d-fwgs holds no patch (pristine.ps1), so a copy of it would be FWGS's engine.
+        Run (Join-Path $NodeDir 'node.exe') @((Join-Path $Root 'tools\webclient-tree.mjs'), '--out', $EngineTree, '--fwgs', $Fwgs,
+            '--bat', (Join-Path $Root 'xash3d-h9-patches\xash.bat'))
+        # A copy, so the build never writes into that tree. robocopy leaves what it excludes by name
         # alone in the copy too: waf's unpacked library, its lock file and build-web stay, so a second run
         # is incremental, while a file gone from the source goes from the copy. The source's own build
         # folder is named by full path: mpg123 has a source folder called build.
-        Robo $Fwgs $EngineCopy @('/MIR', '/XD', (Join-Path $Fwgs '.git'), (Join-Path $Fwgs 'build'),
+        Robo $EngineTree $EngineCopy @('/MIR', '/XD', '.git', (Join-Path $EngineTree 'build'),
             'build-web', 'waf3-*', '__pycache__', '/XF', '.git', '.lock-waf*', '*.bak_*')
         Push-Location $EngineCopy
         try {
@@ -247,7 +257,7 @@ try {
             # The install prefix must end in the mod's folder name; nothing is installed.
             Run $Python @((Join-Path $EmDir 'emcmake.py'), 'cmake', '-S', $Rets, '-B', $RetsBuild, '-G', 'Ninja',
                 '-DCMAKE_BUILD_TYPE=Release', "-DCMAKE_INSTALL_PREFIX=$(Join-Path $Out 'reTS-install\ts')",
-                "-DHALFLIFE_XASH3D_DIR=$Fwgs")
+                "-DHALFLIFE_XASH3D_DIR=$EngineTree")
         }
         Run (Join-Path $CMakeDir 'bin\cmake.exe') @('--build', $RetsBuild, '--target', 'client', '--', "-j$Jobs")
         if (-not (Test-Path -LiteralPath $ClientWasm)) { Fail "no $ClientWasm after the build" }
@@ -255,7 +265,7 @@ try {
 
     Step 'webclient-bin (make_webclient_bin.py)' {
         Run $Python @((Join-Path $Root 'tools\make_webclient_bin.py'), '--engine-build', $EngineOut, '--client', $ClientWasm,
-            '--out', $Bin, '--fwgs', $Fwgs, '--patches', (Join-Path $Root 'xash3d-h9-patches'), '--emsdk', $Emsdk, '--rets', $Rets)
+            '--out', $Bin, '--fwgs', $EngineTree, '--patches', (Join-Path $Root 'xash3d-h9-patches'), '--emsdk', $Emsdk, '--rets', $Rets)
     }
 
     if (-not $NoStage) {

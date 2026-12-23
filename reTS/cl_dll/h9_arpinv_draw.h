@@ -799,7 +799,9 @@ struct InvPainter
 		const char* ropts[4] = {md.job[0] ? r0 : r1, r1, r2, r3};
 		// on an adventure (MSInv): the character's class, level and power in the job's place, and the money as the header words it (credits, as msscript's
 		// server says) without the bank, which an adventure has not
-		char m0[160], m1[120], m2[64], m3[48], purse[48];
+		// the job (the faction rank and its title, "Officer, Iron Wolves"; the job's name) stays beside the name, as it is in a roleplay window
+		char mj[220], m0[160], m1[120], m2[64], m3[48], purse[48];
+		const char* mopts[5] = {};
 		if (md.ms.head)
 		{
 			char amount[32];
@@ -811,14 +813,16 @@ struct InvPainter
 				snprintf(head, sizeof(head), "%s, level %d, power %d", md.ms.className, md.ms.level, md.ms.power);
 			else
 				snprintf(head, sizeof(head), "Level %d, power %d", md.ms.level, md.ms.power);
+			snprintf(mj, sizeof(mj), "%s  |  %s  |  %s  |  %s", md.name, md.job, head, digits);
 			snprintf(m0, sizeof(m0), "%s  |  %s  |  %s", md.name, head, digits);
 			snprintf(m1, sizeof(m1), "%s  |  %s", head, digits);
 			snprintf(m2, sizeof(m2), "%s", head);
 			snprintf(m3, sizeof(m3), "%s", digits);
-			ropts[0] = m0;
-			ropts[1] = m1;
-			ropts[2] = m2;
-			ropts[3] = m3;
+			mopts[0] = md.job[0] ? mj : m0;
+			mopts[1] = m0;
+			mopts[2] = m1;
+			mopts[3] = m2;
+			mopts[4] = m3;
 		}
 		const bool bags = L.bag[0].w > 0;
 		const char* title = bags ? "" : "INVENTORY";
@@ -827,10 +831,12 @@ struct InvPainter
 		// the load (H9Inv CARRY) after the count: "Carry 20.5 / 55 kg" and its bar, "20.5/55 kg" and the bar where that is too long, the words alone, or nothing;
 		// it goes before the name and the job, and leaves the wallet its room where it can
 		const int room = ChromeX(0, L.xBtn) - 12 - titleEnd;
-		CarryFit cf = FitCarry(room, cv.TextW(ropts[3]), cv.TextW(wal));
+		const char* const* topts = md.ms.head ? mopts : ropts;
+		const int tn = md.ms.head ? 5 : 4;
+		CarryFit cf = FitCarry(room, cv.TextW(topts[tn - 1]), cv.TextW(wal));
 		// a window narrow beside a bench on a small screen: the sum alone, or nothing, rather than words over the title
 		const int roomR = room - (cf.w > 0 ? cf.w + 16 : 0);
-		const char* tell = FitText(ropts, 4, roomR);
+		const char* tell = FitText(topts, tn, roomR);
 		if (cv.TextW(tell) > roomR)
 			tell = cv.TextW(wal) <= roomR ? wal : "";
 		DrawTitle(L.win, L.xBtn, title, tell, 0);

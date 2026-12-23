@@ -14,6 +14,7 @@
 #include "cbase.h"
 #include "player.h"
 #include "ts_animation.h"
+#include "ts_gun.h" // whose hands hold a launcher
 #include <string.h>
 
 // Leg locomotion gait speed split (original fc_180): above -> run2, below (moving) -> walk2.
@@ -56,6 +57,14 @@ void CTSAnimation::Init()
 	m_flBulletDanceWindow = 0;
 	m_bBulletDance = 0;
 	m_bCCStarted = false;
+}
+
+// H9: a rocket launcher (weapon 41, the Heavy's and Strategy's light one) in a soldier's hands. The Republic's men have another aim_twohanded, the
+// gun at the hip, where the tube goes through the body; the pose shoot_twohanded ends in is the shoulder's on everybody. A Mech keeps its own.
+static bool ShouldersTube(CBasePlayer *pPlayer)
+{
+	const CTSGun *gun = GetPlayerTSGun(pPlayer);
+	return gun != NULL && TS_IsRocketWeapon(gun->m_weaponType) && pPlayer->pev->fuser4 == 0.0f;
 }
 
 // ---- UpdateTimers (@0x5b37c) -----------------------------------------------------
@@ -480,7 +489,7 @@ void CTSAnimation::Animate(CBasePlayer *pPlayer, int activity)
 			strcpy(name, ducking ? "crouch_shoot_" : "shoot_");
 			strcat(name, grip);
 			// alt fire-stance "2" variant: recent stunt (leg timer) + standing + not scoped + one/two-handed
-			if (m_flLegTimer > 0.001f && !ducking && pev->fov == 0 &&
+			if (m_flLegTimer > 0.001f && !ducking && pev->fov == 0 && !ShouldersTube(pPlayer) && // (H9: "2" is a hold at the hip)
 				(strncmp(grip, "one", 3) == 0 || strncmp(grip, "two", 3) == 0))
 			{
 				strcat(name, "2");
@@ -802,7 +811,10 @@ void CTSAnimation::Animate(CBasePlayer *pPlayer, int activity)
 			else
 				strcpy(name, aiming ? "aim_" : "idle_");
 			strcat(name, grip);
-			SetAnim(pPlayer, name, 0x12, 0);
+			if (aiming && !ducking && ShouldersTube(pPlayer))
+				SetAnim(pPlayer, "shoot_twohanded", 0x12 | TSSA_SETFRAME, 255); // its last frame: from the first it would be the recoil
+			else
+				SetAnim(pPlayer, name, 0x12, 0);
 		}
 		break;
 	}

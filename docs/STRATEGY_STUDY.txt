@@ -1,0 +1,317 @@
+STRATEGY STUDY -- what four older games do well, and what HAVOC 9's Strategy mode takes from each
+=================================================================================================
+
+The design study behind docs\STRATEGY.txt, the rules sheet. It is a study only:
+
+  * No code was copied or translated, and none will be.
+  * No names, units, factions or art from these games appear in Strategy. Where this file has to say what
+    a source calls something, it says it once, to identify the idea, and then uses the HAVOC 9 name.
+  * Licences: C&C Renegade's source is GPLv3, and OpenRTS is MIT. LICENSE.md keeps GPL code out of reTS\
+    (SDK licence). Ideas and rules are not code, so nothing here touches either licence. Strategy's code
+    will be written fresh: plugins (GPLv3 like every AMXX plugin), and reTS and client code (SDK licence).
+    The two meet only through messages, cvars and natives.
+
+Sources:
+  1. C&C Renegade (2002), source on GitHub (electronicarts/CnC_Renegade, GPLv3). Read through the GitHub web
+     pages, mainly Code/Combat (building, base controller, refinery, harvester, vehicle factory, repair
+     bay, beacon) and Code/Commando (purchase, team settings, game-mode data).
+  2. OpenRTS (methusalah/OpenRTS, MIT), core/src: input, command manager, tactical AI, mover, flow field
+     and weapon.
+  3. Empires (a Half-Life 2 mod), from what is known of its design.
+  4. PlanetSide 1 and 2, from what is known of their design.
+  5. HAVOC 9's own match modes. These are the base Strategy is built on, so the last section maps each
+     borrowed idea onto an existing system.
+
+Naming used throughout (HAVOC 9 names):
+  Command Truck (the HQ vehicle), Barracks, Refinery, Resource Node, Armory, Vehicle Factory, Research Lab,
+  Radar Mast, Repair Depot, Helipad, MG Tower, Rocket Tower, barricade pieces, Respawn Radio, the Mech
+  walker, the Orbital Lance (the laser barrage), credits (the team's money), tickets (reinforcements),
+  control zones, zone links.
+
+
+1. C&C RENEGADE -- a base you can walk into
+-------------------------------------------
+
+What it is: a first-person shooter set inside an RTS base. Each side has a fixed set of buildings that
+cannot be rebuilt. Players buy characters and vehicles with credits, and the match is won by destroying
+the other base.
+
+What it does well, as read in the source:
+
+1.1 Every building's death takes something away, and everyone can see it
+  * A single "base controller" per side knows every building. Each building type has one job. When it
+    dies, that job stops for the whole side:
+      - lose the soldier factory, and only the free characters are left;
+      - lose the vehicle factory, and vehicles stop;
+      - lose the communications building, and radar goes;
+      - lose every power plant, and the base runs at half speed. Build times double, refinery income
+        halves and purchase prices double.
+  * A dead building stays dead. Destroyed buildings ignore damage and healing alike, so they cannot be
+    repaired back.
+  * Building damage is drawn in five health bands, each with a powered and an unpowered look, so the state
+    of the base is visible at a glance.
+  TAKEN: every Strategy building has ONE job, and its loss removes exactly that job for the side
+  (STRATEGY 5.4). The settled barracks cut-off (STRATEGY 11.0) is this idea at its strongest: lose your
+  last barracks, and your side cannot respawn. Damage bands become skin and smoke states at 75, 50 and
+  25%. Unlike the source, Strategy lets the commander rebuild, because a match with no time limit needs a
+  way back.
+  LEFT OUT: power plants and the "everything costs double" penalty. A second, global failure state on top
+  of the barracks cut-off would make comebacks too hard on a long, untimed match.
+
+1.2 Money has two speeds: a slow trickle, and a lump on a cycle
+  * The refinery pays a small sum each second. A harvesting vehicle also drives to a resource field,
+    gathers for about 15 seconds in short random stops, drives back, and unloads a larger sum over a few
+    seconds. The amounts are per-map data, not code.
+  * Every teammate gets the full amount, not a share. Players also earn credits from score.
+  * Starting credits are a server option.
+  TAKEN: a steady per-tick payout per refinery (STRATEGY 4.2), and starting credits as a server cvar,
+  st_start_credits (settled by the owner). We give the money to ONE team pool that only the commander
+  spends (that part is Empires', section 3), not to each player.
+  LEFT OUT: the harvester run. A driving AI truck on a 16,000-unit map is a large vehicle-AI job for little
+  play value. Nodes that must be held (zones, section 4) give the same "protect your income" pressure.
+
+1.3 Purchases are checked by the server, and need the right building alive
+  * The client only asks. The server checks the money and that the needed factory is alive and not busy.
+  * A refill (full ammo, health and armour) is free.
+  TAKEN: every commander request is checked again on the server (the pool, the cap, placement, the needed
+  building). The Armory gives a free refill. Kits cost nothing, so a player never spends the pool
+  (STRATEGY 4.3, 10.4).
+
+1.4 The vehicle cap, and its weak spot
+  * Each side has a vehicle cap (8 by default, with the harvester not counted). The factory builds one at a
+    time, clears its pad, and drives the vehicle out.
+  * A new vehicle is locked to its buyer for about half a minute.
+  * As read, the cap is enforced in the purchase menu rather than on the server.
+  TAKEN: a per-side cap plus a cap per type, enforced ON THE SERVER, not only in the menu (STRATEGY 8.1).
+  The factory builds one at a time from a short queue. A requested vehicle is reserved for its requester
+  for 30 seconds (8.2).
+
+1.5 The repair pad
+  * A zone that heals any crewed vehicle inside it, every half second.
+  TAKEN: the Repair Depot (5.1), which heals and rearms vehicles parked on it.
+
+1.6 The super-weapon you have to defend on the ground
+  * A beacon is planted on the ground over 10 seconds. It goes off 30 seconds later and warns everyone 5
+    seconds after it is armed. It is disarmed by damaging it.
+  * Planted in the enemy's base zone, it can end the game.
+  TAKEN, reshaped as two things:
+    - the Breacher's DEMOLITION CHARGE: planted with E, an 8-second fuse, disarmed by an enemy engineer
+      (10.3);
+    - the ORBITAL LANCE: a visible warning beam, then the strike, so that a strike can always be run from
+      (section 9).
+  LEFT OUT: any single item that ends the match.
+
+1.7 Win rules
+  * Destroying the whole base ends the game, and a beacon in the base can count as that.
+  * The default has a time limit (25 minutes), decided on score.
+  TAKEN: destroying every building is a win condition (st_win_buildings), and there is a tie-break order
+  for an optional time limit. Our default is NO time limit (the owner's rule), and the tie-break is zones,
+  then refineries, then tickets, rather than score.
+
+
+2. OPENRTS -- selection and orders
+----------------------------------
+
+What it is: a small open RTS engine. Its unit command code is clear, and a good model for commanding
+HAVOC 9's bots and msscript soldiers from the truck.
+
+What it does well, as read in the source:
+
+2.1 Selection
+  * Left click selects, right click orders.
+  * Dragging more than 10 pixels draws a box. Ctrl+click adds or removes a unit. A double click selects
+    every unit of that type on screen.
+  TAKEN: click, box, Ctrl+click and double-click (STRATEGY 14.2).
+  CHANGED:
+    - Only the commander's own side's AI can be selected. As read, the source's box picked up anything.
+    - We add number-key groups (Ctrl+1..9), which the source does not have.
+    - We cap a selection at 32 units.
+
+2.2 One order, one shared path
+  * An order turns the selection into a fresh group, and the group shares one path field to the goal.
+  * A right click on an enemy means attack. A click anywhere else means move, or attack-move with the A
+    key.
+  TAKEN: a context order (right click on an enemy building means Attack, and on a zone means Capture), and
+  a group order that moves the units together. For the shared route, our bots already have the RCBot
+  waypoints and msscript has its lurk net. The idea we keep is "one route a group, not one a unit", which
+  saves server time with 64 to 128 units.
+
+2.3 Orders are a small stack of states, and an idle unit guards its spot
+  * A unit runs the top state of a stack: move, then stop, then wait.
+  * An idle unit remembers its post. Pushed off it, it walks back after a second. It attacks what comes in
+    range, and fights back when hit.
+  * It never chases more than a short leash from its post.
+  * An attacked unit calls on nearby friends.
+  * Hold: stay put and fire only at what is in range.
+  TAKEN:
+    - Defend with a leash (st_ai_leash 600) and a return to the post.
+    - Hold.
+    - Attack-move.
+    - "Fights back when hit" in every order (STRATEGY 14.3).
+    - An order that lapses back to the unit's own play (Release, and the 180-second timeout in 14.5), so
+      that no bot is left standing forever on a stale order.
+  CHANGED: every new order in the source wipes the stack, so there is no queue. We add a SHIFT-QUEUE of up
+  to 4 orders, because a commander moving squads across a large map needs "go here, then take that zone,
+  then hold".
+
+2.4 Moving as a group without piling up
+  * Group mates steer apart while moving. When one arrives, the mates near it also count as arrived, so
+    they do not crowd the exact point.
+  TAKEN: an "arrived" radius around a move goal, so that a squad spreads at the destination instead of
+  fighting over one spot. This matters for both RCBots and msscript soldiers.
+
+2.5 Targeting
+  * In range, a weapon picks the weakest target, with distance as the tie-break. Out of range, it picks
+    the nearest seen target and moves to it.
+  TAKEN (for towers): an MG Tower or Rocket Tower prefers the weakest target in range, so towers finish
+  kills and do not spread their damage. This goes on top of the existing turret's "never a cloaked Recon"
+  rule.
+
+
+3. EMPIRES -- the commander, the refineries and the research tree
+-----------------------------------------------------------------
+
+What it is: a Half-Life 2 mod. Two sides, each with one player voted as commander, who sits in an HQ
+vehicle with an RTS view. The commander builds the base and researches. Everyone else fights as infantry
+or in vehicles.
+
+What it does well:
+
+3.1 A voted commander in a vehicle, who can be voted out
+  * At the start, the side votes. The winner takes the HQ vehicle's top-down view.
+  * The side can remove a commander it doesn't want by a mutiny vote.
+  * The HQ vehicle can drive, to move the base or flee. It must be parked and deployed to command.
+  TAKEN, and settled by the owner:
+    - a commander vote in the lobby (STRATEGY 2.2);
+    - a mutiny vote passed by a majority of the side's humans, followed by a new vote (3.6, 3.7);
+    - the COMMAND TRUCK, which drives undeployed and commands deployed (8.8);
+    - a grace period, cooldowns and an away timer for a commander out of the truck, so that the vote
+      cannot be spammed and the seat cannot be held while empty (3.5).
+
+3.2 Resources come only from refineries on fixed resource points
+  * Refineries can be built only on the map's resource points, and their income is the side's only real
+    money. The commander spends it.
+  TAKEN, settled by the owner: refineries only on the map's RESOURCE NODES. The refineries fund all
+  building after a starting sum, and only the commander spends (STRATEGY 4). We add node RICHNESS, so a
+  map can put its best income in the contested middle, and a small truck income so a side is never stuck
+  at 0 forever.
+
+3.3 Engineers build what the commander places
+  * The commander puts down a building outline. Engineers build it up by hitting it with a tool. Engineers
+    repair it later.
+  TAKEN, settled by the owner: ONLY the commander places and razes. Engineers build up frames and repair
+  (STRATEGY 5.2). In HAVOC 9 the engineer holds E (+USE) instead of swinging a tool, as he already does to
+  repair the match-mode turret. A frame slowly builds itself at a quarter speed when no engineer is on it,
+  so that bot-only sides work until bots learn to build.
+
+3.4 A research tree that makes the side choose
+  * Research costs money and time, unlocks better infantry kit and vehicles, and is too expensive to buy
+    all at once.
+  TAKEN: a small 12-item tree. Armour, arms, demolition and barricades are cheap. Tanks, artillery, the
+  Mech, air and the Orbital Lance are dear. The whole tree costs about 20 minutes of good income, so each
+  side picks a path (STRATEGY 7). Research is kept if the lab falls, and a new lab resumes paused work.
+
+3.5 Vehicles designed at the factory
+  * Vehicles are put together from chassis, engine, armour and weapon choices.
+  LEFT OUT for now: a fixed roster of eight vehicles is easier to balance, model and teach bots to use.
+  Research gives what customisation would have given, by unlocking new chassis. Recorded as a possible
+  later idea.
+
+3.6 Tickets and spawn buildings
+  * Each side has a reinforcement count. Barracks are spawn points. An armoured carrier can act as a
+    mobile spawn.
+  TAKEN:
+    - Tickets, as Assault's reinforcement pool already does, refilled by refineries and zones (4.4).
+    - Barracks as the side's ONLY spawn root, settled by the owner: losing all of them cuts off respawn
+      (11.0).
+    - The APC as a forward spawn (11.2).
+
+
+4. PLANETSIDE -- zones, links, and spawning near the fight
+----------------------------------------------------------
+
+What it is: a huge-scale online shooter. Hundreds of players fight over linked bases on large continents.
+
+What it does well:
+
+4.1 The front is a chain of linked zones
+  * A base can be attacked only if it is linked to a base your side already holds. This makes clear front
+    lines and stops pointless captures deep behind the enemy.
+  TAKEN: ZONE LINKS (st_zone_links 1). A map lists each zone's links, and a zone can be taken only from a
+  linked, held zone (STRATEGY 12.2). The map rule "at least two routes from base to base" keeps the front
+  from being one corridor (20.3). The links are also clean targets for bots and for the commander's AI.
+
+4.2 Holding all of a region locks it
+  * Taking every base of a continent wins it.
+  TAKEN: "control every zone" is a win condition (st_win_zones), but only after holding for 60 seconds, so a
+  last-second capture is not enough.
+
+4.3 Capture speed grows with numbers, and is stopped by a contest
+  * More attackers take a point faster. Defenders present freeze it.
+  ALREADY IN HAVOC 9: Assault's capture rule (speedup per extra capturer, contested means no progress, a
+  held point is worn to neutral first). Strategy reuses it with longer times for a bigger map.
+
+4.4 Mobile and squad spawns, with spacing rules
+  * A deployable spawn vehicle must be parked and deployed. It cannot deploy too close to another of its
+    kind, or to the enemy.
+  * A squad leader can drop a small spawn beacon for his squad.
+  TAKEN:
+    - The APC deploys to spawn, with a gap between two deployed APCs and from enemy buildings (11.2).
+    - The Officer's RESPAWN RADIO, the forward spawn of one Officer, with charges and a cooldown after
+      it is destroyed.
+    - Both work only while a barracks stands (11.0, the coordinator's reading of the owner's rule).
+
+4.5 Choosing where you come back
+  * At death you choose a spawn from a map of what is open.
+  TAKEN, settled by the owner: the SPAWN AND LOADOUT SCREEN shows every barracks and forward spawn on the
+  map. The default is the one nearest the front, or the last one picked (11.3).
+
+4.6 Building in the field
+  * Players build small outposts with walls and turrets, inside build limits.
+  TAKEN: buildable, destructible BARRICADES and towers, placed by the commander (settled) within the base
+  build areas or near held zones (STRATEGY 6). A per-side cap keeps the entity count sane.
+
+4.7 Scale needs entity discipline
+  * Big battles are paid for in network and entity budget.
+  TAKEN: hard caps on buildings, barricades and vehicles, and a map entity budget (STRATEGY 20.1), set
+  against reTS's 2048-entity send cap (docs\PLAYER_LIMIT_128.txt 6.2).
+
+
+5. WHAT STRATEGY ADDS OF ITS OWN
+--------------------------------
+
+  * One mode for four kinds of fighter: humans, RCBots, msscript soldiers and neutral mutant nests that
+    guard outlying nodes.
+  * The Mech, HAVOC 9's own, moves from a class to a walker vehicle with today's numbers.
+  * Kits, not a buy menu: research decides what each class can carry. The inventory is kept per player
+    and is separate from ARP and adventure.
+  * Ranking that ignores bots: a match with bots can still be rated, if at least 4 proven humans are on
+    each side.
+  * No default time limit. The win conditions are nodes, truck, zones, buildings and a ticket wipe.
+
+
+6. HOW THE BORROWED IDEAS MAP ONTO HAVOC 9 CODE THAT EXISTS
+-----------------------------------------------------------
+
+  Idea                                Existing base in the repo
+  ----------------------------------  ---------------------------------------------------------------------
+  Mode, rounds, end, forfeit          ts_matchmode.sma + include\tsm_api.inc (tsm_mode_claim,
+                                      tsm_match_complete, the forfeit vote)
+  Zones, capture speed, links         ts_assault.sma capture circles (tsm_as_*); links are new
+  Tickets                             tsm_pool_set / tsm_pool_add (Assault's reinforcements)
+  Classes and perks                   tsm_class1..8 in configs\ts_matchmode.cfg; perks in tsm_api.inc
+  Towers, building health and repair  the engineer turret (turret_place, damage, repair and destroy in
+                                      ts_matchmode)
+  Placement checks                    ARP_H9Craft bench checks (spot, near_what, walls_off)
+  Nodes                               ARP_H9Mining node entities and the seeded placement of the
+                                      asteroid build
+  Vehicles                            reTS\dlls\h9_car.cpp (to become h9_vehicle), func_tank
+  The Mech walker                     ARP_H9Mech enter and exit; ts_mechrocket (salvo and splash
+                                      falloff, reused for artillery)
+  Bots on objectives                  rcbot-patch CHANGE 11 (docs\BOT_OBJECTIVES.txt); orders are a new
+                                      CHANGE
+  AI soldiers' orders                 msscript_soldier_order (follow, stay, hold fire), to be extended
+  Mutants                             msscript lurkers (LURK_MAX 32), info_ms_hold
+  Ranking                             h9_compete.sma and h9web compete.js (a Strategy table, bots
+                                      ignored)
+  Big maps                            SMAK BSP2, engine-h9-bigworld.patch (+/-32,768), relief.mjs terrain

@@ -20,6 +20,7 @@
 
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "netadr.h"
 #include "interface.h"
@@ -43,8 +44,10 @@ TeamFortressViewport* gViewPort = NULL;
 
 
 #include "particleman.h"
-#include "ts_emitter.h" // TSEmitter_Frame
+#include "ts_emitter.h"
+void EV_LightRocketFrame(); // ev_ts.cpp // TSEmitter_Frame
 #include "h9_rallysnd.h" // H9RallySnd_Frame
+#include "h9_vehicle_pred.h" // H9VehPred_PlayerMove
 #include "h9_keymap.h" // H9Keys_Frame
 #include "h9_travel.h"
 #include "h9_ctxanim.h" // H9CtxAnim_Frame
@@ -114,6 +117,8 @@ void DLLEXPORT HUD_PlayerMove(struct playermove_s* ppmove, int server)
 {
 	//	RecClClientMove(ppmove, server);
 
+	if (!server)
+		H9VehPred_PlayerMove(ppmove); // H9 Strategy: a driver's vehicle is stepped by this command at once (h9_vehicle_pred.cpp)
 	PM_Move(ppmove, server);
 	// H9 rally: the wall-hit sound, from the movement's own crash amount (HL Rally's cdll_int.cpp:195-204)
 	if (!server && g_h9RallyCrashAmount != 0)
@@ -178,12 +183,20 @@ so the HUD can reinitialize itself.
 ==========================
 */
 
+static char s_szVidLevel[64]; // the last frame's map and its clock
+static float s_flVidTime = 0;
+static bool s_bVidResize = false;
+
+bool H9VidInit_Resize() { return s_bVidResize; }
+
 int DLLEXPORT HUD_VidInit()
 {
+	s_bVidResize = h9vid::IsResize(gEngfuncs.pfnGetLevelName(), gEngfuncs.GetClientTime(), s_szVidLevel, s_flVidTime);
 	//	RecClHudVidInit();
 	gHUD.VidInit();
 
 	VGui_Startup();
+	s_bVidResize = false;
 
 	return 1;
 }
@@ -273,17 +286,30 @@ Called by engine every frame that client .dll is loaded
 
 void DLLEXPORT HUD_Frame(double time)
 {
+	s_flVidTime = gEngfuncs.GetClientTime();
+	strncpy(s_szVidLevel, gEngfuncs.pfnGetLevelName() ? gEngfuncs.pfnGetLevelName() : "", sizeof(s_szVidLevel) - 1);
 	//	RecClHudFrame(time);
 
 	GetClientVoiceMgr()->Frame(time);
+	EV_LightRocketFrame(); // ev_ts.cpp: the light launcher's reload
 	TSEmitter_Frame(time); // client.dll HUD_Frame -> FUN_1003ab40: the map's ts_emitter effects
 	H9Travel_Frame(); // H9: the ship this player is aboard leaves for another server (h9_travel.cpp)
-	H9CtxAnim_Frame(); // H9: the contextual animations (h9_ctxanim.cpp)
+	{
+		extern void H9UInfo_Frame();
+		H9UInfo_Frame(); // H9: the one-flag userinfo keys follow their cvars, packed in _h9f only for a server that asked (h9_uinfo.cpp)
+	}
+	// H9: the three frame hooks below ask the engine for the local player; at the menu, while connecting or after a disconnect the
+	// engine has no client entities and prints "CL_GetLocalPlayer: client entities are not initialized yet" for every call
+	const bool h9InGame = gEngfuncs.GetMaxClients() > 0 && gEngfuncs.GetEntityByIndex(0) != nullptr;
+	if (h9InGame)
+		H9CtxAnim_Frame(); // H9: the contextual animations (h9_ctxanim.cpp)
 	H9Keys_Frame(); // H9 key layouts: a mode that has ended lets go of the keys it holds (h9_keymap.cpp)
-	H9RallySnd_Frame(); // H9 rally mode: the engine loops, the squeal and the backfire of the cars (h9_rallysnd.cpp)
+	if (h9InGame)
+		H9RallySnd_Frame(); // H9 rally mode: the engine loops, the squeal and the backfire of the cars (h9_rallysnd.cpp)
 	{
 		extern void H9Snd_Frame();
-		H9Snd_Frame(); // H9: bubbles behind grenades sinking in water (h9_watersounds.cpp, cl_h9_watertrails)
+		if (h9InGame)
+			H9Snd_Frame(); // H9: bubbles behind grenades sinking in water (h9_watersounds.cpp, cl_h9_watertrails)
 	}
 	h9customvgui::Frame(); // H9: h9_customvgui, the console colour and a line when it changes (h9_customvgui.h)
 	gHUD.m_TSPowerUp.InterpolateSlow((float)time); // 0x10055ae0, the slow factor's easing

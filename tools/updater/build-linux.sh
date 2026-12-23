@@ -33,7 +33,7 @@ trap 'rm -rf "$WORK"' EXIT
 echo "  sources : $HERE"
 echo "  work    : $WORK"
 
-for f in h9xash_updater.py h9link.py h9tls.py h9color.py cacert.pem; do
+for f in h9xash_updater.py h9link.py h9mods.py h9tls.py h9color.py cacert.pem; do
 	if [ ! -f "$HERE/$f" ]; then
 		echo "  [FAIL] $f is not beside this script" >&2
 		exit 1
@@ -41,13 +41,24 @@ for f in h9xash_updater.py h9link.py h9tls.py h9color.py cacert.pem; do
 	cp -p "$HERE/$f" "$WORK/$f"
 done
 
+# Browse Content's downloads (h9mods.py) are DeltaPatcher's: the submodule tools/deltapatcher, pinned at its commit.
+MODS=()
+if [ -f "$REPO/tools/deltapatcher/deltapatcher/client.py" ]; then
+	cp -rp "$REPO/tools/deltapatcher/deltapatcher" "$WORK/deltapatcher"
+	cp -p "$REPO/tools/deltapatcher/LICENSE" "$WORK/deltapatcher/LICENSE"
+	MODS=(--add-data "$WORK/deltapatcher/LICENSE:deltapatcher")
+else
+	echo "  [WARN] tools/deltapatcher is not fetched: this binary updates the game, but cannot fetch mods for" >&2
+	echo "         Browse Content. To have that too: git submodule update --init tools/deltapatcher" >&2
+fi
+
 cd "$WORK"
 python3 -m PyInstaller \
 	--noconfirm --clean --onefile --console --noupx \
 	--name H9XASH-Updater \
 	--distpath "$WORK/dist" --workpath "$WORK/work" --specpath "$WORK" \
 	--paths "$WORK" \
-	--add-data "$WORK/cacert.pem:." \
+	--add-data "$WORK/cacert.pem:." "${MODS[@]}" \
 	--log-level WARN \
 	"$WORK/h9xash_updater.py"
 

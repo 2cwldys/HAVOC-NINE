@@ -168,12 +168,13 @@ REM Internet tab. heartbeat=0 under [server] in networking.ini turns it off (a L
 REM private server). It stops by itself when the server does.
 start "" /b powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0h9_heartbeat.ps1" -Port %H9PORT%
 
-REM -log makes the engine mirror its console to engine.log (default name; see
+REM -log makes the engine mirror its console to logs\engine.log (see
 REM Sys_CheckParm("-log") in xash3d-fwgs\engine\common\sys_con.c). Without it a crash
 REM leaves NOTHING behind: the AMXX log records the map change and stops there, and a
 REM hard crash writes no minidump either, so there is no evidence of what happened.
 REM It is cleared first so whatever is in it belongs to this run and no other.
-if exist engine.log del /q engine.log
+if not exist logs md logs
+if exist logs\engine.log del /q logs\engine.log
 
 REM By full path, same reason h9xash.bat uses one: a shell with
 REM NoDefaultCurrentDirectoryInExePath set will not run a program from the current
@@ -181,7 +182,7 @@ REM folder by its bare name. -dedicated is the engine's own flag (see -help), no
 REM separate binary -- host.c switches it into headless mode at startup, same as
 REM HLDS does from the one GoldSrc engine. start /b /wait runs it in this window at the
 REM priority above and waits for it to exit, its exit code in ERRORLEVEL.
-start "" /b /wait %H9PRIOSW% "%~dp0HAVOC 9.exe" -dedicated -game ts -console -log -num_edicts 4096 %H9PORTARG% +ip 0.0.0.0 +mp_teamplay 1 +sv_lan 0 +maxplayers 64 +map h9_te_neuropolis +hostname "HAVOC 9 TEAM ELIMINATION" %*
+start "" /b /wait %H9PRIOSW% "%~dp0HAVOC 9.exe" -dedicated -game ts -console -log logs/engine.log -num_edicts 4096 %H9PORTARG% +ip 0.0.0.0 +mp_teamplay 1 +sv_lan 0 +maxplayers 64 +map h9_te_neuropolis +hostname "HAVOC 9 TEAM ELIMINATION" %*
 set "SRVEXIT=%ERRORLEVEL%"
 
 REM hlds has exited -- by quit, by crash, or by this window being closed. Take the bot
@@ -208,21 +209,21 @@ echo ===============================================================
 REM The tail of the console is where the engine says what killed it. A Host_Error
 REM names itself; a silent stop with no FATAL line is an access violation, and the
 REM last lines still say what it was doing at the time.
-if not exist engine.log goto :nolog
+if not exist logs\engine.log goto :nolog
 echo.
-echo ---- last 40 lines of engine.log ----
-powershell -NoProfile -Command "Get-Content engine.log -Tail 40"
+echo ---- last 40 lines of logs\engine.log ----
+powershell -NoProfile -Command "Get-Content logs\engine.log -Tail 40"
 echo ---- end ----
 echo.
 echo ---- lines that look fatal ----
-powershell -NoProfile -Command "Select-String -Path engine.log -Pattern 'FATAL|Host_Error|Sys_Error|Mod_NumForName|not precached|SZ_GetSpace|overflow|Bad model' | Select-Object -Last 15 | ForEach-Object { $_.Line }"
+powershell -NoProfile -Command "Select-String -Path logs\engine.log -Pattern 'FATAL|Host_Error|Sys_Error|Mod_NumForName|not precached|SZ_GetSpace|overflow|Bad model' | Select-Object -Last 15 | ForEach-Object { $_.Line }"
 echo ---- end ----
 echo.
-echo  The whole console is in engine.log beside HAVOC 9.exe.
+echo  The whole console is in logs\engine.log.
 goto :held
 
 :nolog
-echo  No engine.log was written, so it died before the engine opened one.
+echo  No logs\engine.log was written, so it died before the engine opened one.
 
 :held
 echo.

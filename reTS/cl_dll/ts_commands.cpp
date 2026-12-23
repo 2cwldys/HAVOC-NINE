@@ -25,6 +25,7 @@
 #include "kbutton.h"
 #include "ts_hud.h"          // TSHud_PlayerPartsHidden
 #include "h9_buywindow.h"  // H9BuyWindow_Open / _OpenMenu
+#include "h9_strategy_hud.h" // H9Strategy_Active: no TS buy menu in Strategy
 
 // +alt2 (coldcock) is a BUTTON, not a server command: the original client's +alt2 sets the
 // IN_CANCEL bit (0x40) in the usercmd, and the SERVER's base ItemPostFrame dispatches
@@ -63,6 +64,8 @@ static void TS_Buy()
 {
 	if (gHUD.m_TSBuyMenu.IsUp())
 		gHUD.m_TSBuyMenu.Close();
+	else if (H9Strategy_OnMap())
+		return; // Strategy's weapons come only from the kit (docs\STRATEGY.txt 10.1)
 	else if (gHUD.m_Spectate.IsActive())
 		gHUD.m_TSBuyMenu.Open();
 	else if (H9BuyWindow_Open() && !TSHud_PlayerPartsHidden())

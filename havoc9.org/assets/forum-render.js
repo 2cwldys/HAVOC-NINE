@@ -248,7 +248,7 @@
     intro.addEventListener("input", later);
     const buttons = el("div", "panel-actions");
     buttons.append(
-      act("ADD ITEM", () => {
+      act("Add item", () => {
         addRow({ category: "other", status: "needed", title: "", description: "" });
         redraw();
       }),
@@ -287,6 +287,44 @@
     return head;
   }
 
+  // a release's notes: lines that begin with "- " become a real list, everything else is drawn as blocks() does
+  function noteBlocks(list, parent) {
+    for (const b of Array.isArray(list) ? list : []) {
+      if (!b || b.t !== "p" || !Array.isArray(b.c)) {
+        blocks([b], parent);
+        continue;
+      }
+      const lines = [[]];
+      for (const n of b.c) {
+        if (typeof n !== "string") lines[lines.length - 1].push(n);
+        else n.split("\n").forEach((part, i) => {
+          if (i) lines.push([]);
+          if (part) lines[lines.length - 1].push(part);
+        });
+      }
+      let ul = null;
+      let words = [];
+      const flush = () => {
+        if (words.length) blocks([{ t: "p", c: words }], parent);
+        words = [];
+      };
+      for (const line of lines) {
+        if (typeof line[0] === "string" && line[0].startsWith("- ")) {
+          flush();
+          if (!ul) parent.append(ul = el("ul", "pn-lines"));
+          const li = el("li");
+          inline([line[0].slice(2), ...line.slice(1)], li, 0);
+          ul.append(li);
+        } else {
+          ul = null;
+          if (words.length) words.push("\n");
+          words.push(...line);
+        }
+      }
+      flush();
+    }
+  }
+
   function patchNotes(view, parent) {
     parent.textContent = "";
     if (!view || !view.page) return;
@@ -303,7 +341,7 @@
     const list = el("div", "pn-list");
     entries.forEach((x, i) => {
       const body = el("div", "pn-body forum-body");
-      blocks(trees[i], body);
+      noteBlocks(trees[i], body);
       // the newest release is open; the ones behind it fold away, so the page stays short
       let card;
       if (i === 0) {
@@ -315,6 +353,7 @@
         sum.append(noteHead(view, x));
         card.append(sum, body);
       }
+      if (/^[\w.-]+$/.test(x.version || "")) card.id = "notes-" + x.version; // downloads/#notes-1.75
       list.append(card);
     });
     parent.append(list);
@@ -322,6 +361,68 @@
       const d = new Date(view.updated);
       parent.append(el("p", "pn-updated", "Updated " + (isFinite(d) ? d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "") + "."));
     }
+  }
+
+  const versionOf = (x) => (/^[\w.-]+$/.test((x && x.version) || "") ? x.version : "");
+
+  // the downloads page's list: one line for each release, a link to its own page (patchnotes/#1.75). skip: a version left out.
+  // most: only so many of the newest, with a link to the list of all of them (patchnotes/#all) when there are more
+  function patchNotesList(view, parent, page, skip, most) {
+    parent.textContent = "";
+    const intro = el("div", "pn-intro forum-body");
+    if (!skip) blocks(view && view.content && view.content.intro, intro);
+    if (intro.childNodes.length) parent.append(intro);
+    const list = el("div", "pn-list");
+    const all = ((view && view.page && view.page.entries) || []).filter((x) => versionOf(x) && x.version !== skip);
+    for (const x of most ? all.slice(0, most) : all) {
+      const row = el("a", "pn-entry pn-link");
+      row.href = page + "#" + x.version;
+      const head = noteHead(view, x);
+      head.append(el("span", "pn-go", "Read"));
+      row.append(head);
+      list.append(row);
+    }
+    if (list.childNodes.length) parent.append(list);
+    else if (!skip) parent.append(el("p", "pn-empty", "No patch notes yet."));
+    if (most && all.length > most) {
+      const more = el("a", "", "All patch notes (" + all.length + ")");
+      more.href = page + "#all";
+      const line = el("p", "pn-all");
+      line.append(more);
+      parent.append(line);
+    }
+    return list.childNodes.length;
+  }
+
+  // one release's notes as a page of their own: its parts (a paragraph that begins with a bold line of its own) under headings, with a
+  // button for each at the top. false: there is no such release
+  function patchNotesRelease(view, version, parent) {
+    parent.textContent = "";
+    const entries = (view && view.page && view.page.entries) || [];
+    const i = entries.findIndex((x) => x.version === version);
+    if (i < 0) return false;
+    parent.append(noteHead(view, entries[i]));
+    const jump = el("div", "pn-jump");
+    const body = el("div", "pn-body forum-body");
+    parent.append(jump, body);
+    for (const b of (view.content && view.content.entries && view.content.entries[i]) || []) {
+      const c = b && b.t === "p" && Array.isArray(b.c) ? b.c : [];
+      const head = c[0] && c[0].t === "b" && Array.isArray(c[0].c) && c[0].c.length === 1 && typeof c[0].c[0] === "string"
+        && typeof c[1] === "string" && c[1].startsWith("\n") ? c[0].c[0] : "";
+      if (!head) {
+        noteBlocks([b], body);
+        continue;
+      }
+      const h = el("h2", "pn-part", head);
+      const to = el("button", "pn-to", head);
+      to.type = "button";
+      to.addEventListener("click", () => h.scrollIntoView({ behavior: "smooth" }));
+      jump.append(to);
+      body.append(h);
+      noteBlocks([{ t: "p", c: [c[1].slice(1), ...c.slice(2)] }], body);
+    }
+    if (jump.childNodes.length < 3) jump.remove();
+    return true;
   }
 
   function patchNotesEditor(box, view, call, onSaved) {
@@ -365,7 +466,7 @@
         v: control("input", "forum-input pn-edit-version", { type: "text", maxlength: "32", placeholder: "1.68", "aria-label": "Version" }),
         d: control("input", "forum-input pn-edit-date", { type: "date", "aria-label": "Date" }),
         t: control("input", "forum-input", { type: "text", maxlength: "120", placeholder: "Headline, if it wants one", "aria-label": "Headline" }),
-        body: control("textarea", "forum-textarea", { rows: "4", maxlength: "8000", "aria-label": "What changed" }),
+        body: control("textarea", "forum-textarea", { rows: "8", maxlength: "40000", "aria-label": "What changed" }),
       };
       r.k.setAttribute("aria-label", "Kind");
       r.v.value = x.version || "";
@@ -399,7 +500,7 @@
     const buttons = el("div", "panel-actions");
     buttons.append(
       // a new release goes on top: the list reads newest first, and that is the one being written
-      act("ADD RELEASE", () => {
+      act("Add release", () => {
         addRow({ kind: "release", version: "", date: "", title: "", body: "" }, true);
         redraw();
       }),
@@ -414,11 +515,27 @@
         }
       }, "primary"));
     const help = el("p", "forum-row-meta", "One entry a release, newest at the top. A version starts with a digit (1.68) and the date is the day it went out. The intro and the bodies take the forum's formatting: bold, italic, lists, links, and pictures linked from the forum's picture hosts. SAVE stores the whole page and goes into the audit log.");
-    box.append(help, labelled("TITLE", title), labelled("INTRO", intro), el("h3", "forum-section", "RELEASES"), list, buttons, msg,
+    // the notes that come with a delivery (h9web's autonotes.js): only an admin has the switch
+    const auto = el("div", "panel-item");
+    function drawAuto(on, error) {
+      auto.textContent = "";
+      auto.append(el("p", "", "Automatic patch notes: " + (on ? "ON" : "OFF")),
+        el("p", error ? "forum-error" : "forum-row-meta", error || (on
+          ? "A new version's notes go on this page by themselves when it is handed out, and the Discord post links to them. An entry you change or remove here is left as you made it."
+          : "The page changes only when you save it, and the Discord post has no link to it.")),
+        act(on ? "TURN OFF" : "TURN ON", async () => {
+          const r = await call("POST", "forum/patchnotes/auto", { enabled: !on });
+          if (r.status !== 200) return drawAuto(on, (r.data && r.data.message) || "Not changed (" + r.status + ").");
+          if (onSaved) onSaved(r.data);
+          patchNotesEditor(box, r.data, call, onSaved);
+        }, on ? "" : "primary"));
+    }
+    if (view.canAuto) drawAuto(view.auto === true);
+    box.append(...(view.canAuto ? [auto] : []), help, labelled("TITLE", title), labelled("INTRO", intro), el("h3", "forum-section", "RELEASES"), list, buttons, msg,
       el("h3", "forum-section", "PREVIEW"), preview);
     redraw(true);
     patchNotes(view, preview);
   }
 
-  window.H9ForumRender = { blocks, needs, needsEditor, patchNotes, patchNotesEditor };
+  window.H9ForumRender = { blocks, needs, needsEditor, patchNotes, patchNotesList, patchNotesRelease, patchNotesEditor };
 })();

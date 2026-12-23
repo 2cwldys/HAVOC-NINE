@@ -1,0 +1,182 @@
+STRATEGY CONTROLS -- every Strategy key and command on one page
+================================================================
+
+Keys are the defaults. Movement keys follow whatever you bound. The long explanations are in STRATEGY_PLAYER.txt and
+STRATEGY_COMMANDER.txt. Status: all BUILT; nothing here has been confirmed in a full human match (UNTESTED), except that the
+menu, team chat and E menu have been seen in a real game.
+
+
+EVERYONE, ON FOOT
+
+  Key / action              What it does
+  ------------------------  ---------------------------------------------------------------------------------
+  M                         the Strategy window (on any other kind of map, M is Apollo RP's menu as before)
+  Tab, arrows (in window)   step the tabs / rows; Enter chooses; number keys choose rows; ESC or right click closes
+  E, tap                    the context menu of a teammate, an AI unit, a finished building, a frame or a node;
+                            boards a vehicle; (commander) opens the command view at the truck
+  E, hold (about 0.4 s)     on a vehicle or the truck: its menu; on open ground in a zone: the zone's menu
+  E, hold on a frame        builds it up (a damaged building or barricade: repairs it)
+  Left mouse (Sapper's Torch)  build or repair what the flame touches within 96 units
+  Right mouse (torch)       a light whack
+  Left mouse (Construction Kit)  Engineer, commander: opens the build menu
+  Left mouse (Medpack)      heal the teammate you aim at (channels 1.5 s)
+  Right mouse (Medpack)     heal yourself
+  Left mouse (Sentry Kit)   place the turret where its ghost stands (green); right mouse or R turns it 15 degrees
+  Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s)
+  Hold E 2 s                Officer: plant the respawn radio; Breacher: (planned) plant a charge
+  Zoom key                  steps the radar range 2000, 4000, 8000
+  say_team                  team chat (the [TEAM] window)
+  Click on the MAP tab      ping that point for your side (commander: a mark menu)
+  N                         the full-screen map, open and close (bind h9_st_map to use another key): wheel zooms, drag moves,
+                            HOME shows the whole map or where you are, a click pings or marks, ESC closes; you can keep walking
+  F1 to F4                  answer the vote strip under the zones
+  F4 (no vote up)           NEARBY AI, orders to your side's bots and soldiers near you: get in my vehicle, follow me, hold
+                            here, attack what I look at, help build, all out of my vehicle, back to the commander (a bind
+                            of your own on F4 stays; the key is under STRATEGY in the controls menu; chat: .ai)
+  1 to 8 (menu open)        a menu's rows
+  Jump, held, falling       with 400 units or more under you: the parachute; the movement keys steer, letting go closes it
+  Use, at your MG Tower     a tap takes its gun (hold: the menu); attack fires, the mouse aims; a tap gets you down
+
+IN A VEHICLE
+
+  Key / action     What it does
+  ---------------  ------------------------------------------------------------------------
+  E (tap)          get into the free seat nearest you; again, get out
+  1 to 8           move to that seat when it is free
+  W, S             drive forward / back (driver)
+  A, D             steer (driver)
+  Jump             brake (ground driver)
+  Mouse            aim (gunners, tank commander)
+  Attack, attack2  fire the seat's weapon group (first, second)
+  F                cycle the seat's weapon group: first, second, both (a seat with two guns)
+  Q or middle mouse  deploy / pack up the artillery (driver or gunner)
+  R                camera: the seat's eye or from behind (a helicopter defaults to behind)
+  G                driver: smoke, when the vehicle carries it (a helicopter: flares)
+  Hold E on vehicle  its menu: Drive, Gunner, Passenger, Refit
+                     also: take a bot's seat, call a crew, put the bots out
+
+SUPPLIES (only when the server has st_supply 1)
+
+  Key / action                    What it does
+  ------------------------------  ------------------------------------------------------------------------
+  Hold E on your supply truck     Unload crates here: its load goes on the ground beside it
+  E on a crate                    into your side's supply truck standing near
+  E on a Supply Depot             Load the truck: fills your side's supply truck beside it
+
+HELICOPTER
+
+  Key              What it does
+  ---------------  ------------------------------------------------------------------------
+  Mouse            look; the nose follows
+  W / S            nose down / up: fly forward / back
+  A / D            bank and slide left / right
+  Jump             up (hold to take off after the rotor has spun up, 4 s)
+  Duck             down (hold to land)
+  G                pilot: flares (2; each comes back after 20 seconds)
+  Attack           gunners; the gunship's pilot fires the rocket pods
+  R                camera, behind or seat's eye
+  E                out (even in the air)
+
+THE COMMANDER'S VIEW
+
+  Key / action            What it does
+  ----------------------  -------------------------------------------------------------------------
+  E on the truck          go in (stand within 300 units); E again to leave
+  W A S D or arrows       pan the camera
+  Screen edge             pans the camera (cl_h9_st_cam_edge 0 turns it off)
+  Shift (held)            pan faster
+  Mouse wheel             zoom (800 to 14000)
+  Space                   camera back to the truck
+  Minimap: click / drag   move the camera there
+  Minimap: right click    the mark menu at that point (marks, Orbital Lance, camera here, ping)
+  B                       BUILD menu
+  R                       RESEARCH menu
+  X                       RAZE, then click a building
+  Q / F / V / C           attack / defend / move / rally mark tool, then click the ground
+  L                       Orbital Lance, then click the ground
+  Delete                  clear all marks of the side
+  Left click              place the ghost; select a unit; drag a box to select several (with nothing in hand)
+  Right click             cancel the ghost; order the selection (move); on a mark, remove it
+  Ctrl + right click      attack-move
+  Right click on an enemy building   attack it
+  Shift + click           add to selection / keep a mark tool in hand
+  Ctrl + click            add or remove one unit
+  Double-click a unit     select every unit of that kind on screen
+  1 to 9                  pick an AI group; double-tap moves the camera to it (rules sheet)
+  Ctrl + 1 to 9           save the selection as a group
+  , and . / Ctrl + wheel  turn the ghost 15 degrees
+  G, twice                FORCE WAVE: brings your side's waiting soldiers back now (500 credits, every 180 s)
+  Escape                  closes the menu, then drops the tool, ghost or selection, then opens the game menu
+  M                       the Strategy window, also in the view
+
+CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
+
+  Command                   What it does
+  ------------------------  ------------------------------------------------------------------------------
+  .menu                     the Strategy window
+  .loadout  .kit            the kit and spawn window
+  .shield                   combat shielding on or off (the command st_shield, for a key); its entry in the weapon bar does the same
+  .ai    (st_nearby)        the NEARBY AI menu (F4)
+  .takeseat .botsout .crew  take a bot's seat; put the bots out of your vehicle; call bots to crew it (st_takeseat,
+                            st_botsout, st_crew for keys)
+  .aicommander              give your side's empty chair to the AI commander
+  .aihints                  the AI commander's suggestions to you, off or on
+  .mine                     Combat Engineer: lay a mine, or lift the one beside you (the command st_mine, for a key)
+  .spawn [n]                choose your respawn point
+  .volunteer  .unvolunteer  stand for / withdraw from commander
+  .vote                     the menu of the vote open on your side
+  .command                  take the empty commander's chair
+  .resign                   the commander steps down
+  .mutiny                   start (or vote in) a vote to remove the commander
+  .forfeit                  the core's forfeit vote
+  .request <design>         ask for a vehicle (apc, light, tank, heavy, buggy, artillery, walker, transport,
+                            gunship, a library name; alone: the list)
+  .build                    the construction kit's menu (same as the kit's left mouse)
+  .turret                   the sentry kit in your hands (Engineer or commander, with a kit): left click places, right click or R
+                            turns 15 degrees, another weapon puts it away
+  .transporter              the transporter pad's ghost and its placing menu (Engineer)
+  .pickup                   pick up your own sentry you aim at (refused below 25% health); a pad you stand by
+  E on a sentry             Repair / Pick up / Scrap (its Engineer); Repair alone for another Engineer of the side
+  .class                    the Loadout tab (the match mode's class menu never shows here)
+  .demo                     Breacher: plant a charge on the building you aim at
+  Commander only:
+  .view  (st_command_view)  go into / out of the command view
+  .raze                     raze the building you aim at (at the truck)
+  .research                 the research menu
+  .factory  .vehicles       the factory menu
+  .requests .approve .deny  answer the oldest vehicle request
+  .refit                    refit a stopped vehicle on a pad
+  .designer                 the vehicle designer
+  .deploy  .undeploy        the command truck's deploy / pack up
+  .units                    the AI units text menu
+  .squad                    order a squad of AI soldiers
+  .lance  (st_lance)        fire the Orbital Lance at your aim
+  st_cmd_mark <kind>        put a mark at your aim (out of the view)
+  st_order_all attack       ALL ATTACK at your aim: every AI of your side goes (give it twice)
+  st_map_mark <kind> x y [z]  a mark from the map (1 attack, 2 move, 3 defend, 5 rally, 9 the Lance)
+  st_map_ping x y [z]       a ping
+
+Server-side commands for admins are in STRATEGY_ADMIN.txt; the complete list is COMMANDS.txt.
+
+CLIENT CVARS (each player's own)
+
+  cl_h9_st_markers 1        world markers: 1 glow and icons, 2 icons only, 0 off
+  cl_h9_st_plates 1         names, class icons and health over your side; 0 the old green names
+  cl_showequipment 1        what you carry, over the weapon box: 1 faint, 2, 3 full, 0 none
+  cl_h9_ui_opacity 1        how solid the panels are (0.3 to 1)
+  cl_h9_heli_sounds 1       the helicopters' full sound
+  cl_h9_st_radar 1          the radar; cl_h9_st_radar_range 4000 (2000, 4000, 8000)
+  cl_h9_teamchat_global 1   global chat also in the team window
+  cl_h9_st_cam_pitch 60     the commander's view: degrees down (35 to 90)
+  cl_h9_st_cam_dist 5000    where the view opens (800 to 14000)
+  cl_h9_st_cam_edge 1       edge pan on / off
+  cl_h9_st_cam_speed 1      pan speed times (0.2 to 4)
+  cl_h9_sttab 1             the Strategy window on the menu key; 0 the server's text menu
+  cl_h9_veh_chase 0         vehicle camera behind (1) or the seat's eye (0); cl_h9_heli_chase 1 for helicopters
+  cl_h9_veh_predict 1       predict your own vehicle's movement
+  cl_h9_st_chatsound 1      a soft sound on other players' chat; 2 team chat only, 0 the game's own; cl_h9_st_chatsound_volume 0.5
+  cl_h9_st_uiscale 1        the size of Strategy's screens and HUD
+  cl_h9_veh_dust 2          snow, sand and dirt behind vehicles; 1 half, 0 none
+  cl_h9_veh_flash 1         fire and smoke at the vehicles' guns (0 off)
+  cl_h9_veh_crew 1          the people in the vehicles' open seats (0 off)
+  cl_h9_veh_marks 1         track and tyre marks (0 off)

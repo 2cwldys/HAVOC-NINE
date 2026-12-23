@@ -12,6 +12,7 @@
 #include "logfile.h"
 #include "eventlog.h"
 #include "hitline.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 const char *MSDamageWord(const char *pszType); // msworld.cpp: Classic's damage type as the player reads it (lightning: shock)
@@ -36,7 +37,7 @@ bool MSEventLog_Supported(edict_t *pEdict)
 	if (s_MsgLog <= 0 || !pEdict || pEdict->free || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_mslog") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_mslog") : "";
 	return psz && atoi(psz) >= LOG_PROTOCOL;
 }
 

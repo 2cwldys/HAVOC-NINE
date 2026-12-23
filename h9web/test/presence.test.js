@@ -276,6 +276,47 @@ describe("presence: reports and their authentication", () => {
     assert.ok(t.logs.some((l) => l.includes("presence.report_refused") && l.includes("reason=bad_signature")));
   });
 
+  // 2026-12-19: a listen server's reports were refused now and then with bad_signature. AMX Mod X hands a native at most
+  // 16383 characters of a string (string.cpp, get_amxstring: MAX_BUFFER_LENGTH - 1), and h9_presence gave the whole report to
+  // ezhttp_option_set_body while it signed all g_len bytes: a report with the plugin list (about 16.5 KB with H9's plugins)
+  // went out cut off. It now goes to easy_http in pieces (report_body), and ARP_H9Central signs with h9p_sign_n.
+  test("a report longer than a native's 16383 characters: refused as set_body cut it, taken whole as report_body sends it", async () => {
+    const AMXX_STRING = 16383;
+    const amxString = (text) => text.slice(0, AMXX_STRING);   // what a native sees of a string argument
+    const plugins = [];
+    for (let i = 0; plugins.length < 160; i++) plugins.push({ k: "amxx", f: `ARP_H9Plugin${i}.amxx`, v: "1.0", h: crypto.createHash("sha256").update("p" + i).digest("hex") });
+    const make = () => JSON.stringify({ v: 1, server: A, ts: t.sec(), reason: "tick", map: "adv_space_safeasteroid", mode: "Adventure", plugins, players: [as(t, "Neo", A)] });
+    t.advance(61);   // past the log's one line a minute per server and reason
+    let body = make();
+    assert.ok(body.length > AMXX_STRING, `the report is ${body.length} characters, over what a native is handed`);
+    const signature = hmac(KEYS[A], body).toString("hex");   // h9_presence signs g_len bytes: all of it
+    let r = await send(t, { body: amxString(body), signature });
+    assert.equal(r.status, 401, "before: set_body sent the first 16383 characters under the whole report's signature");
+    assert.equal(r.json.error, "bad_signature");
+    assert.ok(t.logs.some((l) => l.includes("reason=bad_signature") && l.includes("bytes=16383")), "the log says how long the refused body was");
+
+    // after: the plugin's own report_body, its piece size read from the source, each piece within what a native is handed
+    const src = path.join(HERE, "..", "..", "src", "h9_presence.sma");
+    let piece = 4000;
+    if (fs.existsSync(src)) {
+      const code = fs.readFileSync(src, "latin1");
+      const fn = code.slice(code.indexOf("\nreport_body("), code.indexOf("\npublic on_report_done"));
+      assert.ok(fn.includes("ezhttp_option_append_body"), "report_body appends the report in pieces");
+      piece = Number((fn.match(/i \+= (\d+)/) || [])[1]);
+      assert.ok(piece > 0 && piece <= AMXX_STRING, `a piece of ${piece} characters fits a native`);
+      const send_report = code.slice(code.indexOf("\nsend_report("), code.indexOf("\nreport_body("));
+      assert.ok(send_report.includes("report_body(opt)") && !/ezhttp_option_set_body\(opt, g_body\)/.test(send_report), "send_report no longer hands the whole report to set_body");
+      const central = path.join(HERE, "..", "..", "H9ApolloRP", "base", "addons", "amxmodx", "scripting", "ARP_H9Central.sma");
+      if (fs.existsSync(central)) assert.match(fs.readFileSync(central, "latin1"), /h9p_sign_n\(g_body, g_len,/, "ARP_H9Central signs its calls whole");
+    }
+    t.advance(1);
+    body = make();
+    let sent = "";
+    for (let i = 0; i < body.length; i += piece) sent += amxString(body.slice(i, i + piece));
+    r = await send(t, { body: sent, signature: hmac(KEYS[A], body).toString("hex") });
+    assert.equal(r.status, 200, r.text);
+  });
+
   test("a stale or future timestamp, a replayed report and an out-of-order one: refused", async () => {
     const players = [as(t, "Neo", B)];
     let r = await send(t, { server: B, players, ts: t.sec() - 121 });
@@ -1182,6 +1223,9 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(modeFor("h9_as_lift", ""), "Assault");
     assert.equal(modeFor("H9_AS_Drainage", "match"), "Assault", "the map's name before match");
     assert.equal(modeFor("anything", "assault"), "Assault");
+    assert.equal(modeFor("h9_st_slagvale", ""), "Strategy");
+    assert.equal(modeFor("H9_ST_Slagvale", "match"), "Strategy", "the map's name before match");
+    assert.equal(modeFor("anything", "strategy"), "Strategy");
     assert.equal(modeFor("h9_ctf_drainage", ""), "Capture the Flag", "H9's own flag mode, by its map name");
     assert.equal(modeFor("H9_CTF_Drainage", "match"), "Capture the Flag", "the map's name before match");
     assert.equal(modeFor("anything", "ctf"), "Capture the Flag");
@@ -1206,6 +1250,7 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(keyFromDescription("Siege 2/5"), "siege");
     assert.equal(keyFromDescription("Capture the Uplink"), "uplink");
     assert.equal(keyFromDescription("Assault"), "assault");
+    assert.equal(keyFromDescription("Strategy"), "strategy");
     assert.equal(keyFromDescription("Capture the Flag"), "ctf");
     assert.equal(keyFromDescription("The Specialists"), "");
     assert.equal(keyFromDescription("Legacy Roleplay"), "legacy");
@@ -1629,6 +1674,164 @@ describe("a game whose link ends: its proof stops counting at once", () => {
       assert.deepEqual(Object.keys(r.json.avatars || {}), [], "and the slot loses its chain");
     } finally {
       await t.close();
+    }
+  });
+});
+
+describe("presence: guests, how many play without an account", () => {
+  let t;
+  let neo;
+  let trinity;
+  before(async () => {
+    t = await presenceApp();
+    neo = await signup(t.base, "Neo");
+    trinity = await signup(t.base, "Trinity");
+  });
+  after(() => t.close());
+
+  // guestCount: h9_presence 1.18; guests, a list: 1.17
+  async function say({ server = A, players = [], more = {} }) {
+    t.advance(1);
+    const body = { v: 1, server, ts: t.sec(), reason: "tick", map: "h9_te_neuropolis", mode: "Team Elimination", name: "HAVOC 9", max: 32, players, ...more };
+    return send(t, { server, body: JSON.stringify(body) });
+  }
+  const now = async () => (await get(t, "/api/presence/now")).json;
+  const here = async (server = A) => (await now()).servers.find((s) => s.server.address === server);
+  const count = async (server = A) => ((await here(server)) || { guestCount: 0 }).guestCount;
+  const privacy = (cookie, body) => request(t.base, "POST", "/api/presence/settings", { cookie, body });
+  const g = (slot, name, more = {}) => ({ slot, name, minutes: 12, ...more });
+
+  test("the number a server says, under it beside the accounts, and in all", async () => {
+    const r = await say({ players: [{ ...as(t, "Neo", A), slot: 1 }], more: { humans: 3, guestCount: 2 } });
+    assert.equal(r.status, 200, r.text);
+    const all = await now();
+    assert.deepEqual([all.players, all.guests], [1, 2]);
+    const s = await here();
+    assert.deepEqual(s.players.map((p) => p.username), ["Neo"]);
+    assert.equal(s.guestCount, 2);
+    assert.equal("guests" in s, false, "a number, no list");
+  });
+
+  test("a server with guests alone is listed too, the fullest first, and gone with the next report", async () => {
+    await say({ server: B, more: { humans: 5, guestCount: 5 } });
+    const list = (await now()).servers;
+    assert.deepEqual(list.map((s) => s.server.address), [B, A]);
+    assert.deepEqual(list[0].players, []);
+    await say({ server: B, more: { humans: 0, guestCount: 0 } });
+    assert.equal(await here(B), undefined);
+  });
+
+  test("a report with names and minutes (1.17): counted, and none of it in any answer, the database or the log", async () => {
+    const r = await say({ players: [{ ...as(t, "Neo", A), slot: 1 }], more: { humans: 3, guests: [g(2, "Rumata", { minutes: 4711 }), g(3, "Estor", { web: 1 })] } });
+    assert.equal(r.status, 200);
+    assert.equal(await count(), 2);
+    for (const p of ["now", "accounts?u=Neo,Rumata", "account/Neo", "servers/auth"]) {
+      const a = await get(t, "/api/presence/" + p);
+      assert.doesNotMatch(a.text.replace('"Rumata":null', ""), /Rumata|Estor|4711/, p);
+    }
+    assert.doesNotMatch(r.text + storedText(t), /Rumata|Estor|4711/);
+  });
+
+  test("an account on the server is never counted, and the answer tells the plugin which slots are one: hidden, unproven, a bad proof, a copied id, another device", async () => {
+    assert.equal((await privacy(neo, { game: false })).status, 200);
+    const e = { ...as(t, "Neo", A), slot: 1 };
+    const bare = (slot) => ({ ...as(t, "Neo", A, { proof: false }), slot });
+    const cases = {
+      hidden: [[e], []],
+      unproven: [[bare(1)], [1]],
+      "a bad proof": [[{ ...e, proof: "0".repeat(64) }], [1]],
+      "its id listed twice": [[bare(1), bare(7)], []], // the plugin counts neither (two games with one id)
+      "another device": [[{ ...as(t, "Neo", A, { device: DEV2 }), slot: 1 }], [1]],
+    };
+    for (const [what, [players, known]] of Object.entries(cases)) {
+      const r = await say({ players, more: { humans: players.length + 1, guests: [...players.map((p) => g(p.slot, "SomeName")), g(3, "Rumata")] } });
+      assert.equal(r.status, 200, what + ": " + r.text);
+      assert.deepEqual(r.json.known, known, what);
+      assert.deepEqual([await count(), (await here()).players], [1, []], what);
+    }
+    await privacy(neo, { game: true });
+  });
+
+  test("never more than the server's people less the accounts on it", async () => {
+    await say({ players: [{ ...as(t, "Neo", A, { proof: false }), slot: 1 }], more: { humans: 2, guestCount: 2 } });
+    assert.equal(await count(), 1);
+    await say({ more: { humans: 0, guestCount: 9 } });
+    assert.equal(await count(), 0);
+  });
+
+  test("a browser player is an account's: hidden, and with no id in the report, still not counted", async () => {
+    await privacy(trinity, { game: false });
+    t.app.events.emit("relay-game-start", { accountId: idOf(t, "Trinity"), server: A });
+    try {
+      await say({ more: { humans: 2, guests: [g(4, "T", { web: 1 }), g(5, "Rumata")] } });
+      assert.equal(await count(), 1);
+      await say({ more: { humans: 2, guestCount: 2 } });
+      assert.equal(await count(), 1);
+    } finally {
+      t.app.events.emit("relay-game-end", { accountId: idOf(t, "Trinity"), server: A });
+      await privacy(trinity, { game: true });
+    }
+  });
+
+  test("an unlisted server shows none, and one that went quiet drops them", async () => {
+    await say({ server: C, more: { humans: 1, guestCount: 1 } });
+    assert.equal(await here(C), undefined);
+    await say({ more: { humans: 1, guestCount: 1 } });
+    assert.equal((await now()).guests, 1);
+    t.advance(181);
+    assert.equal((await now()).guests, 0);
+    t.p.sweep();
+    assert.equal(await here(), undefined);
+  });
+
+  test("a plugin that does not say: people less accounts, hidden ones too, never below 0", async () => {
+    await say({ players: [{ ...as(t, "Neo", A), slot: 1 }, { slot: 2, name: "Rumata" }], more: { humans: 4 } });
+    assert.equal(await count(), 3);
+    await privacy(neo, { game: false });
+    assert.equal(await count(), 3, "a hidden account does not turn into a guest");
+    await privacy(neo, { game: true });
+    await say({ players: [{ ...as(t, "Neo", A), slot: 1 }], more: { humans: 0 } });
+    assert.equal(await count(), 0);
+  });
+
+  test("a server that reports none (its switch off) shows no number", async () => {
+    for (const off of [{ guestCount: false }, { guests: false }]) {
+      await say({ players: [{ ...as(t, "Neo", A), slot: 1 }], more: { humans: 9, ...off } });
+      assert.equal(await count(), 0);
+    }
+  });
+
+  test("a number or a list that is none is refused, with the report", async () => {
+    for (const guestCount of ["2", true, null, -1, 1.5, 129, [2]]) assert.equal((await say({ more: { humans: 1, guestCount } })).status, 400, JSON.stringify(guestCount));
+    for (const guests of ["x", true, [5], [{ name: "x" }], [{ slot: 0 }], [{ slot: 1.5 }]]) assert.equal((await say({ more: { humans: 1, guests } })).status, 400, JSON.stringify(guests));
+    assert.equal((await say({ more: { guests: Array.from({ length: 129 }, (_, i) => g(i + 1, "x")) } })).status, 413);
+  });
+
+  test("the site's setting: guests false shows not even the number", async () => {
+    const u = await presenceApp({ settings: { guests: false } });
+    try {
+      await signup(u.base, "Neo");
+      const body = JSON.stringify({ v: 1, server: A, ts: u.sec(), map: "h9_te_neuropolis", humans: 6, players: [{ ...as(u, "Neo", A), slot: 9 }], guestCount: 5 });
+      assert.equal((await send(u, { body })).status, 200);
+      const r = (await get(u, "/api/presence/now")).json;
+      assert.deepEqual([r.guests, r.servers[0].guestCount], [0, 0]);
+    } finally {
+      await u.close();
+    }
+    assert.throws(() => presenceSettings({ guests: 1 }));
+  });
+
+  test("a server without the plugin: the number from its own status answer, bots left out", async () => {
+    const game = await fakeGameServer({ players: 5, bots: 2 });
+    const address = "127.0.0.1:" + game.address().port;
+    const u = await presenceApp({ servers: [{ name: "Plain", address }] });
+    try {
+      u.app.status.start();
+      const s = await until(async () => (await get(u, "/api/presence/now")).json.servers[0]);
+      assert.equal(s.guestCount, 3);
+    } finally {
+      await u.close();
+      game.close();
     }
   });
 });

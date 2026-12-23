@@ -64,6 +64,11 @@
 #include "bot_weapons.h"
 #include "perceptron.h"
 #include "bot_visibles.h"
+#include "bot_haze.h"
+#include "bot_sight.h"
+#include "bot_air.h"
+#include "bot_ground.h"
+#include "entity_state.h"
 //#include "megahal.h"
 #include "actionutility.h"
 #include "bot_objective.h"
@@ -440,6 +445,23 @@ namespace
 		return pCvar != nullptr ? pCvar->value : fDefault;
 	}
 
+	// THE HAZE (CHANGE 35): h9_ai_sight, from h9_weather.sma once a second: how far a player can make out a man right now through haze,
+	// weather and view distance; 0: no limit, or a server without it. haze:: (bot_haze.h) is the arithmetic
+	float HazeSight()
+	{
+		static float fSight = 0.0f;
+		static float fNextRead = 0.0f;
+
+		// the clock starts again at each map
+		if (fNextRead <= gpGlobals->time || fNextRead > gpGlobals->time + 1.0f)
+		{
+			fNextRead = gpGlobals->time + 0.5f;
+			fSight = MechCvar("h9_ai_sight", 0.0f);
+		}
+
+		return fSight;
+	}
+
 	const MechSettings& MechNow()
 	{
 		// the clock starts again at each map, so a read due far ahead of it is due now
@@ -486,7 +508,7 @@ namespace
 	// CBot::ObjPlay, says what a bot does with its post.
 	static_assert(MAX_PLAYERS <= objplan::MAX_BOTS, "the planner has a place for every player slot");
 
-	constexpr int OBJ_MAX_ROWS = 48;                  // objectives read from the map at once
+	constexpr int OBJ_MAX_ROWS = 96;                  // objectives read from the map at once (48 before Strategy's buildings, CHANGE 29)
 	constexpr int OBJ_RING_WPTS = 12;                 // waypoints inside a ring that a bot may stand on
 	constexpr int OBJ_MAX_BLOCKED = 4;                // objectives one bot has given up at a time
 	constexpr int OBJ_FREE_PCT = 25;                  // percent of a side's bots left to fight and roam as before
@@ -511,6 +533,8 @@ namespace
 	constexpr float OBJ_ASK_AGAIN = 2.0f;             // seconds before a bot asks for another path
 	constexpr int OBJ_ASKS_PER_MARK = 3;              // paths a bot asks for toward one mark before it just walks
 	constexpr float OBJ_PROGRESS_DISTANCE = 64.0f;    // walking straight, this far from where it last got to is progress
+	constexpr float OBJ_OFF_FAR = 3000.0f;            // OFF THE WAYPOINTS (CHANGE 36): the nearest waypoint is looked for this far
+	constexpr float OBJ_OFF_STRAIGHT = 900.0f;        // a mark no farther than this is walked to first
 	constexpr float OBJ_PROGRESS_TIME = 5.0f;         // seconds without progress before it gives its post up
 	constexpr float OBJ_BLOCK_FOR = 25.0f;            // a post given up is not taken again for this long
 	constexpr float OBJ_HURT_GRACE = 1.5f;            // a carrier hurt this lately fights back
@@ -538,6 +562,216 @@ namespace
 
 	ObjWorld g_Obj;
 
+	// STRATEGY (CHANGE 29). docs\BOT_OBJECTIVES.txt 2.5 and 2.6: st_zones publishes each zone as Assault's ring (tsm_cap) with the sides
+	// that may move it now (iuser4) and its neutral defenders alive inside it (fuser4); st_build makes every building, frame, barricade
+	// and command truck an st_building (an MG Tower a turret) with its side in team, its kind in iuser1 and its state in iuser2 (0 a
+	// frame, 1 finished, 2 being razed, 3 a wreck). While the map is played as Strategy (tsm_enabled on, tsm_pres_mode "strategy"):
+	//   - the zones are played as Assault's points, with Strategy's rules, and the buildings give posts (objplan::strategyDemands):
+	//     ATTACK the other side's truck and barracks, DEFEND a building of the side whose health falls, BUILD a frame of the side
+	//     (the bot walks up to it, looks at it and holds the use key, which st_build counts as a builder: no tool is needed)
+	//   - the other side's st_building is an enemy, as its turret is (CHANGE 7), and is shot when no player, monster or soldier is
+	//     in sight; a barricade only when it stands in the bot's way. The neutral defenders (soldiers of side 99) and the other
+	//     side's soldiers are enemies on sight
+	// Every other mode sees none of it.
+	constexpr float ST_HURT_FOR = 12.0f;              // a building whose health fell this lately is being hurt
+	constexpr int ST_HURT_RECORDS = 192;              // buildings whose health is watched
+	constexpr float ST_BLD_WPT_NEAREST = 24.0f;       // a building's waypoints lie this far from its box at least
+	constexpr float ST_BLD_WPT_FARTHEST = 400.0f;     // and this far at most
+	constexpr int ST_BUILD_GOALS = 3;                 // a builder walks to one of the nearest few
+	constexpr float ST_BUILD_REACH = 44.0f;           // a builder works this near the frame's box, across the floor (st_eng_range is 96 from the eye)
+	constexpr float ST_ATTACK_STANDOFF = 350.0f;      // an attacker stands this far outside the building's half width
+	constexpr float ST_DEFEND_NEAR = 300.0f;          // a defender stays this near it
+	constexpr int ST_NEUTRAL_SIDE = 99;               // the side of a neutral defender (ts_strategy.sma ST_NEUTRAL)
+	constexpr float ST_BLOCK_CHECK_EVERY = 0.3f;      // how often a bot looks for a barricade in its way
+
+	struct StratSettings
+	{
+		bool bOn = false;
+		bool bSight = false; // rcbot_st_sight (CHANGE 52)
+		float fNextRead = 0.0f;
+	};
+
+	StratSettings g_Strat;
+	float g_fStratBlockNext[MAX_PLAYERS + 1] = {};   // by edict index: when a bot next looks for a barricade in its way
+
+	// Whether the map is played as Strategy, read once a second. The clock starts again at each map.
+	bool StratOn()
+	{
+		if (g_Strat.fNextRead <= gpGlobals->time || g_Strat.fNextRead > gpGlobals->time + 2.0f)
+		{
+			g_Strat.fNextRead = gpGlobals->time + 1.0f;
+
+			const char* szMode = CVAR_GET_STRING("tsm_pres_mode");
+
+			g_Strat.bOn = gBotGlobals.IsMod(MOD_TS) && CVAR_GET_FLOAT("tsm_enabled") > 0.0f && szMode != nullptr &&
+				std::strcmp(szMode, "strategy") == 0;
+			g_Strat.bSight = g_Strat.bOn && CVAR_GET_FLOAT("rcbot_st_sight") > 0.0f;
+
+			// how many sides fight (CHANGE 48): 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2)
+			objplan::setSides(g_Strat.bOn ? static_cast<int>(CVAR_GET_FLOAT("st_sides_play")) : 2);
+
+			// three or four sides: those with nobody on them are out, nothing of theirs is attacked (CHANGE 53)
+			if (objplan::g_sides > 2)
+			{
+				int iHere = 0;
+
+				for (int i = 1; i <= gpGlobals->maxClients; i++)
+				{
+					const edict_t* pPlayer = INDEXENT(i);
+
+					if (pPlayer != nullptr && !pPlayer->free && (pPlayer->v.flags & FL_CLIENT) && pPlayer->v.netname != 0)
+						iHere |= objplan::sideBit(pPlayer->v.team);
+				}
+
+				objplan::setOut(objplan::sideBits() & ~iHere);
+			}
+			else
+				objplan::setOut(0);
+		}
+
+		return g_Strat.bOn;
+	}
+
+	// A building's health as last read, to tell one that is being hurt: st_build keeps no "under attack" mark on the entity, and a
+	// finished building's health falls only by a hit (repair raises it).
+	struct BldHealth
+	{
+		int iIndex = 0;
+		int iSerial = 0;
+		float fHealth = 0.0f;
+		float fHurtUntil = 0.0f;
+		float fSeen = 0.0f;
+	};
+
+	BldHealth g_BldHealth[ST_HURT_RECORDS];
+
+	bool StratBuildingHurt(const edict_t* pEnt, const float fNow)
+	{
+		const int iIndex = ENTINDEX(const_cast<edict_t*>(pEnt));
+		BldHealth* pRec = nullptr;
+		BldHealth* pOldest = nullptr;
+
+		for (BldHealth& r : g_BldHealth)
+		{
+			if (r.iIndex == iIndex && r.iSerial == pEnt->serialnumber && r.fSeen <= fNow)
+			{
+				pRec = &r;
+				break;
+			}
+
+			// a record of another map (its clock ahead of this one's) is the first to go
+			if (pOldest == nullptr || r.fSeen > fNow || (pOldest->fSeen <= fNow && r.fSeen < pOldest->fSeen))
+				pOldest = &r;
+		}
+
+		if (pRec == nullptr)
+		{
+			*pOldest = BldHealth();
+			pOldest->iIndex = iIndex;
+			pOldest->iSerial = pEnt->serialnumber;
+			pOldest->fHealth = pEnt->v.health;
+			pOldest->fSeen = fNow;
+			return false;
+		}
+
+		if (pEnt->v.health < pRec->fHealth - 0.5f)
+			pRec->fHurtUntil = fNow + ST_HURT_FOR;
+
+		pRec->fHealth = pEnt->v.health;
+		pRec->fSeen = fNow;
+
+		return pRec->fHurtUntil > fNow;
+	}
+
+	// VEHICLES (CHANGE 31): reTS's h9_veh_tank, h9_veh_apc, h9_veh_truck (not its shell, h9_veh_shell).
+	// THE VEHICLES' SMOKE (CHANGE 35): a ground vehicle's cloud hides what is in it and behind it for the 6 s that bit 32 of its vuser2.y is
+	// set. Looked for four times a second.
+	bool SmokeBetween(const Vector& vFrom, const Vector& vTo)
+	{
+		static Vector vClouds[16];
+		static int iClouds = 0;
+		static float fNextLook = 0.0f;
+
+		if (fNextLook <= gpGlobals->time || fNextLook > gpGlobals->time + 1.0f)
+		{
+			static const char* const szClasses[] = { "h9_veh_tank", "h9_veh_apc", "h9_veh_truck", "h9_veh_buggy", "h9_veh_arty" };
+
+			fNextLook = gpGlobals->time + 0.25f;
+			iClouds = 0;
+
+			for (const char* szClass : szClasses)
+			{
+				edict_t* pEnt = nullptr;
+
+				while (iClouds < 16 && (pEnt = UTIL_FindEntityByClassname(pEnt, szClass)) != nullptr)
+				{
+					if ((static_cast<int>(pEnt->v.vuser2.y) & 32) != 0 && pEnt->v.iuser3 != 1)
+						vClouds[iClouds++] = pEnt->v.origin + Vector(0.0f, 0.0f, 50.0f);
+				}
+			}
+		}
+
+		for (int i = 0; i < iClouds; i++)
+		{
+			if (haze::throughCloud(&vFrom.x, &vTo.x, &vClouds[i].x))
+				return true;
+		}
+
+		return false;
+	}
+
+	bool StratIsVehicle(const edict_t* pEnt)
+	{
+		if (pEnt == nullptr || pEnt->free)
+			return false;
+
+		const char* szClassname = STRING(pEnt->v.classname);
+
+		return std::strncmp(szClassname, "h9_veh_", 7) == 0 && std::strcmp(szClassname, "h9_veh_shell") != 0;
+	}
+
+	// A building's kind and state as st_build publishes them; the command truck from M3 is a vehicle: BK_TRUCK, finished or a wreck.
+	void StratKindState(const edict_t* pEnt, int& iKind, int& iState)
+	{
+		if (StratIsVehicle(pEnt))
+		{
+			iKind = pEnt->v.iuser1 == objplan::VT_TRUCK ? objplan::BK_TRUCK : 0;
+			iState = pEnt->v.iuser3 ? objplan::BS_WRECK : objplan::BS_DONE;
+			return;
+		}
+
+		iKind = pEnt->v.iuser1;
+		iState = pEnt->v.iuser2;
+	}
+
+	// Whether a vehicle of Strategy is an enemy of a side: the other side's, standing (a neutral one is nobody's).
+	bool StratVehicleIsEnemy(const edict_t* pEnt, const int iSide)
+	{
+		return objplan::vehIsEnemy(iSide, static_cast<int>(pEnt->v.team), pEnt->v.iuser3 != 0, pEnt->v.takedamage != DAMAGE_NO);
+	}
+
+	// Whether a building of Strategy is an enemy of a side: the other side's, a frame, finished or being razed, not a wreck; a
+	// barricade (bullets do a tenth to it) only when it stands in the bot's way, and then nobody's as well.
+	bool StratBuildingIsEnemy(const edict_t* pEnt, const int iSide, const bool bInTheWay)
+	{
+		const int iOwner = pEnt->v.team;
+		int iKind = 0;
+		int iState = 0;
+
+		StratKindState(pEnt, iKind, iState);
+
+		if (!objplan::isSide(iSide))
+			return false;
+
+		if (iState < objplan::BS_FRAME || iState >= objplan::BS_WRECK || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST)
+			return false;
+
+		if (objplan::isBarricade(iKind))
+			return (bInTheWay || (pEnt->v.iuser4 & objplan::sideBit(iSide)) != 0) && iOwner != iSide;   // or it keeps the side out of a zone
+
+		return objplan::isFoe(iSide, iOwner);
+	}
+
 	// What a bot is doing with its post, by edict index.
 	struct ObjBot
 	{
@@ -561,9 +795,255 @@ namespace
 		int iNextBlock = 0;
 		int iBlockedObj[OBJ_MAX_BLOCKED] = { 0, 0, 0, 0 };
 		float fBlockedUntil[OBJ_MAX_BLOCKED] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		bool bCmd = false;                 // the post is the commander's order (CHANGE 30), not the plan's
+		int iCmdSerial = 0;                // and that order's serial
+		float fNextOff = 0.0f;             // OFF THE WAYPOINTS (CHANGE 36): when it looks again whether one is in reach
+		bool bOff = false;                 // none is: no path can start here, it walks straight
+		bool bOffAlt = false;              // to the other of the two places it can walk to: the mark, or the nearest waypoint
+		int iOffWpt = -1;                  // that waypoint
+		float fNextLook = 0.0f;            // when it looks for a drop ahead again
+		Vector vOffTo = Vector(0, 0, 0);   // where it walks to until then
 	};
 
 	ObjBot g_ObjBot[MAX_PLAYERS + 1];
+
+	// OFF THE WAYPOINTS (CHANGE 36), counted for the log since the map began: walks begun, those that came to a waypoint in reach, those
+	// that came to the mark, times a bot got nowhere and tried the other place, turns made for a drop or water, stops with no safe way.
+	struct OffCount
+	{
+		int nBegun = 0;
+		int nToWpt = 0;
+		int nToMark = 0;
+		int nNowhere = 0;
+		int nTurned = 0;
+		int nNoWay = 0;
+		int nWalled = 0;        // looks that left out a nearer waypoint behind a wall (CHANGE 41)
+		float fNextLog = 0.0f;
+		int nLogged = 0;
+	};
+
+	OffCount g_Off;
+
+	// Written once a minute while it changes. The clock starts again at each map: so do the numbers.
+	void OffLog(const float fNow)
+	{
+		if (g_Off.fNextLog > fNow + 61.0f)
+			g_Off = OffCount();
+
+		if (fNow < g_Off.fNextLog)
+			return;
+
+		g_Off.fNextLog = fNow + 60.0f;
+
+		const int nAll = g_Off.nBegun + g_Off.nToWpt + g_Off.nToMark + g_Off.nNowhere + g_Off.nTurned + g_Off.nNoWay;
+
+		if (nAll == g_Off.nLogged)
+			return;
+
+		g_Off.nLogged = nAll;
+		UTIL_LogPrintf("[RCBOT OFF] walks off the waypoints: %d begun, %d came to a waypoint, %d to the mark; %d times nowhere, %d turned from a drop, %d stopped at one; %d looks left out a nearer one behind a wall\n",
+			g_Off.nBegun, g_Off.nToWpt, g_Off.nToMark, g_Off.nNowhere, g_Off.nTurned, g_Off.nNoWay, g_Off.nWalled);
+	}
+
+	// Whether something steep stands in the first steps of the straight way to a place (CHANGE 41): a wall, even for a bot that ducks. A slope it
+	// can walk up is none. Rustwater's north base: outside its low wall the nearest waypoint is the one inside, and bots pushed into the wall for good.
+	bool OffWalled(edict_t* pBot, const Vector& vFrom, const Vector& vTo)
+	{
+		constexpr float LOOK = 200.0f;
+		constexpr float STEEP = 0.7f;
+
+		const Vector vUp = Vector(0.0f, 0.0f, 20.0f);
+		const Vector vWay = vTo - vFrom;
+		const float fLength = vWay.Length();
+
+		if (fLength < 1.0f)
+			return false;
+
+		TraceResult tr;
+
+		TRACE_HULL(vFrom + vUp, vFrom + vUp + vWay * (std::min(fLength, LOOK) / fLength), ignore_monsters, head_hull, pBot, &tr);
+
+		return !tr.fStartSolid && !tr.fAllSolid && tr.flFraction < 1.0f && tr.vecPlaneNormal.z < STEEP;
+	}
+
+	// Whether the next steps from a place in a flat direction are on ground: no fall that hurts, no water, slime or lava. What stands in
+	// the way ends the look: that is no drop.
+	bool OffStepsSafe(edict_t* pBot, const Vector& vFrom, const Vector& vDir)
+	{
+		constexpr float STEPS[3] = { 40.0f, 88.0f, 144.0f };
+		constexpr float FALL_MOST = 170.0f;            // from the bot's middle down to the next ground's middle
+
+		TraceResult tr;
+		float fZ = vFrom.z;
+
+		for (const float fStep : STEPS)
+		{
+			const Vector vAt = Vector(vFrom.x + vDir.x * fStep, vFrom.y + vDir.y * fStep, fZ + 20.0f);
+
+			TRACE_HULL(Vector(vFrom.x, vFrom.y, fZ + 20.0f), vAt, ignore_monsters, human_hull, pBot, &tr);
+
+			if (tr.fStartSolid || tr.fAllSolid || tr.flFraction < 1.0f)
+				return true;
+
+			TRACE_HULL(vAt, vAt - Vector(0.0f, 0.0f, FALL_MOST + 20.0f), ignore_monsters, human_hull, pBot, &tr);
+
+			if (tr.fStartSolid || tr.fAllSolid)
+				return true;
+
+			if (tr.flFraction >= 1.0f)
+				return false;
+
+			const int iContents = POINT_CONTENTS(tr.vecEndPos);
+
+			if (iContents == CONTENTS_WATER || iContents == CONTENTS_SLIME || iContents == CONTENTS_LAVA)
+				return false;
+
+			fZ = tr.vecEndPos.z;
+		}
+
+		return true;
+	}
+
+	// COMMANDED ORDERS (CHANGE 30). st_units.amxx publishes the order of each bot that Strategy's commander has given one on an entity
+	// of its own, classname st_order (objplan::Order says its fields; docs\BOT_OBJECTIVES.txt 2.7). Read once a second, only while the
+	// map is played as Strategy (StratOn). A bot with an order plays it ahead of the plan (CBot::ObjRunTask), whatever
+	// tsm_bot_objectives says, and the plan leaves it out; with none it plays the objectives as before. The plugin ends an order
+	// (done, released, lapsed, the bot dead) by taking its entity away. Every other mode sees none of it.
+	constexpr int CMD_MAX = 128;                      // orders read at once: one a bot
+	constexpr float CMD_HURT_GRACE = 1.5f;            // a bot on a move order that was hurt this lately fights back
+
+	struct CmdWorld
+	{
+		float fNextRead = 0.0f;
+		int n = 0;
+		objplan::Order order[CMD_MAX];
+		int iLogged = 0;
+		int iLastSerial[MAX_PLAYERS + 1] = {};       // by edict index: the serial last written to the log
+	};
+
+	CmdWorld g_Cmd;
+
+	// The st_order entities, read again.
+	void CmdRefresh()
+	{
+		g_Cmd.n = 0;
+
+		if (!StratOn())
+			return;
+
+		edict_t* pEnt = nullptr;
+
+		while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_order")) != nullptr && g_Cmd.n < CMD_MAX)
+		{
+			const entvars_t& v = pEnt->v;
+
+			if (v.iuser1 < 1 || v.iuser1 > gpGlobals->maxClients || v.iuser1 > MAX_PLAYERS || !objplan::orderPlayable(v.iuser2))
+				continue;
+
+			objplan::Order& o = g_Cmd.order[g_Cmd.n++];
+
+			o = objplan::Order();
+			o.slot = v.iuser1;
+			o.kind = v.iuser2;
+			o.target = v.iuser3;
+			o.serial = v.iuser4;
+			o.side = v.team;
+			o.x = v.origin.x;
+			o.y = v.origin.y;
+			o.z = v.origin.z;
+			o.radius = std::max(0.0f, v.fuser1);
+			o.leash = std::max(0.0f, v.fuser2);
+
+			// the first orders of a map, for the log
+			if (g_Cmd.iLogged < 60 && g_Cmd.iLastSerial[o.slot] != o.serial)
+			{
+				g_Cmd.iLogged++;
+				g_Cmd.iLastSerial[o.slot] = o.serial;
+				UTIL_LogPrintf("[RCBOT CMD] bot %d (side %d) takes order %d (serial %d) at %.0f %.0f %.0f\n", o.slot, o.side, o.kind,
+					o.serial, o.x, o.y, o.z);
+			}
+		}
+	}
+
+	// The order a bot plays now, by its edict index: one for it and its side (pev->team); nullptr for none. The clock starts again at
+	// each map, so a read due far ahead of it is due now.
+	const objplan::Order* CmdOf(const int iIndex)
+	{
+		if (iIndex < 1 || iIndex > MAX_PLAYERS || iIndex > gpGlobals->maxClients)
+			return nullptr;
+
+		if (g_Cmd.fNextRead <= gpGlobals->time || g_Cmd.fNextRead > gpGlobals->time + 2.0f)
+		{
+			g_Cmd.fNextRead = gpGlobals->time + 1.0f;
+			CmdRefresh();
+		}
+
+		if (g_Cmd.n == 0)
+			return nullptr;
+
+		const edict_t* pBot = INDEXENT(iIndex);
+
+		if (pBot == nullptr || pBot->free)
+			return nullptr;
+
+		return objplan::orderFor(g_Cmd.order, g_Cmd.n, iIndex, pBot->v.team);
+	}
+
+	// The building an attack order goes for, while it is one the bot's side may shoot: an st_building or an MG Tower's turret of the
+	// other side, not a wreck (a barricade too: the commander chose it); nullptr else.
+	edict_t* CmdBuilding(const objplan::Order& o)
+	{
+		if (o.kind != objplan::O_ATTACK || o.target <= gpGlobals->maxClients)
+			return nullptr;
+
+		edict_t* pEnt = INDEXENT(o.target);
+
+		if (pEnt == nullptr || pEnt->free)
+			return nullptr;
+
+		const char* szClassname = STRING(pEnt->v.classname);
+
+		if (StratIsVehicle(pEnt))
+			return StratVehicleIsEnemy(pEnt, o.side) ? pEnt : nullptr;   // the command truck, or any vehicle of the other side (CHANGE 31)
+
+		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
+			return nullptr;
+
+		return StratBuildingIsEnemy(pEnt, o.side, true) ? pEnt : nullptr;
+	}
+
+	// Whether a bot on its way under a move order looks for no fight: until it is there, or hurt lately
+	bool CmdQuiet(const edict_t* pBot)
+	{
+		if (pBot == nullptr)
+			return false;
+
+		const int iIndex = ENTINDEX(const_cast<edict_t*>(pBot));
+		const objplan::Order* pCmd = CmdOf(iIndex);
+
+		if (pCmd == nullptr)
+			return false;
+
+		const ObjBot& st = g_ObjBot[iIndex];
+
+		return !objplan::orderSeeksFight(objplan::orderShape(*pCmd), st.bHere, gpGlobals->time - st.fHurtTime <= CMD_HURT_GRACE);
+	}
+
+	// Whether a bot under an order goes after an enemy it lost sight of: a holder never, a defender within its leash of its point
+	bool CmdMayChase(const edict_t* pBot, const edict_t* pEnemy)
+	{
+		if (pBot == nullptr || pEnemy == nullptr)
+			return true;
+
+		const objplan::Order* pCmd = CmdOf(ENTINDEX(const_cast<edict_t*>(pBot)));
+
+		if (pCmd == nullptr)
+			return true;
+
+		const Vector vEnemy = EntityOrigin(const_cast<edict_t*>(pEnemy));
+
+		return objplan::orderMayChase(objplan::orderShape(*pCmd), objplan::flatDist(vEnemy.x, vEnemy.y, pCmd->x, pCmd->y));
+	}
 
 	// A bot starts again: nothing of the post it had, or the posts it gave up, carries over.
 	void ObjForgetBot(const int iIndex)
@@ -687,7 +1167,7 @@ namespace
 		objplan::Obj& o = g_Obj.row[iRow];
 
 		o = objplan::Obj();
-		o.kind = (mode == objplan::MODE_ASSAULT) ? objplan::K_POINT : objplan::K_ZONE;
+		o.kind = (mode == objplan::MODE_ASSAULT || mode == objplan::MODE_STRATEGY) ? objplan::K_POINT : objplan::K_ZONE;
 		o.number = iNumber;
 		o.id = static_cast<int>(o.kind) * 256 + iNumber;
 		o.owner = v.team;
@@ -701,6 +1181,22 @@ namespace
 		o.progress = v.fuser2;
 		o.nIn[1] = static_cast<int>(v.vuser1.x + 0.5f);
 		o.nIn[2] = static_cast<int>(v.vuser1.y + 0.5f);
+
+		// Strategy's own (CHANGE 29): the sides that may move it now, and its neutral defenders alive inside it
+		if (mode == objplan::MODE_STRATEGY)
+		{
+			o.mayTake = v.iuser4 & objplan::sideBits();
+			o.defenders = std::max(0, static_cast<int>(v.fuser4 + 0.5f));
+			o.links = static_cast<int>(v.vuser2.x + 0.5f) & objplan::sideBits();   // CHANGE 30
+
+			// more than two sides (CHANGE 48): sides 3 and 4 inside, and whose hold fuser2 is (it then runs from 0 to 1)
+			if (objplan::g_sides > 2)
+			{
+				o.nIn[3] = static_cast<int>(v.vuser1.z + 0.5f);
+				o.nIn[4] = objplan::g_sides > 3 ? static_cast<int>(v.vuser2.z + 0.5f) : 0;
+				o.holder = static_cast<int>(v.vuser2.y + 0.5f);
+			}
+		}
 
 		g_Obj.iEdict[iRow] = ENTINDEX(pEnt);
 		ObjFillRingWaypoints(iRow, o.radius * OBJ_RING_WPT_SHARE);
@@ -767,7 +1263,7 @@ namespace
 		const entvars_t& v = pEnt->v;
 		const int iSide = v.team;
 
-		if (iSide != 1 && iSide != 2)
+		if (!objplan::isSide(iSide))
 			return;
 
 		const int iRow = g_Obj.nRows++;
@@ -802,6 +1298,145 @@ namespace
 		ObjFillRingWaypoints(iRow, OBJ_GUARD_RADIUS * OBJ_RING_WPT_SHARE);
 		g_Obj.iNearWpt[iRow] = ObjNearestWaypoint(Vector(o.x, o.y, o.z + OBJ_WPT_HEIGHT));
 		o.pathable = g_Obj.iNearWpt[iRow] != -1;
+	}
+
+	// The waypoints around a building of Strategy (CHANGE 29): up to OBJ_RING_WPTS of those between ST_BLD_WPT_NEAREST and
+	// ST_BLD_WPT_FARTHEST from its box across the floor, and within OBJ_WPT_Z_RANGE of a standing player's height at its foot, the
+	// nearest the box first.
+	void ObjFillBuildingWaypoints(const int iRow, const edict_t* pEnt)
+	{
+		const objplan::Obj& o = g_Obj.row[iRow];
+		const Vector vMin = pEnt->v.absmin;
+		const Vector vMax = pEnt->v.absmax;
+		float fBest[OBJ_RING_WPTS] = {};
+		int nBest = 0;
+
+		for (int i = 0; i < num_waypoints; i++)
+		{
+			if (!ObjWaypointUsable(i))
+				continue;
+
+			const Vector& vWpt = waypoints[i].origin;
+
+			if (std::fabs(vWpt.z - (o.z + OBJ_WPT_HEIGHT)) > OBJ_WPT_Z_RANGE)
+				continue;
+
+			const float dx = std::max(0.0f, std::max(vMin.x - vWpt.x, vWpt.x - vMax.x));
+			const float dy = std::max(0.0f, std::max(vMin.y - vWpt.y, vWpt.y - vMax.y));
+			const float fOut = std::sqrt(dx * dx + dy * dy);
+
+			if (fOut < ST_BLD_WPT_NEAREST || fOut > ST_BLD_WPT_FARTHEST)
+				continue;
+
+			int iAt = nBest;
+
+			while (iAt > 0 && fBest[iAt - 1] > fOut)
+				iAt--;
+
+			if (iAt >= OBJ_RING_WPTS)
+				continue;
+
+			const int iLast = std::min(nBest, OBJ_RING_WPTS - 1);
+
+			for (int k = iLast; k > iAt; k--)
+			{
+				fBest[k] = fBest[k - 1];
+				g_Obj.iWpt[iRow][k] = g_Obj.iWpt[iRow][k - 1];
+			}
+
+			fBest[iAt] = fOut;
+			g_Obj.iWpt[iRow][iAt] = i;
+			nBest = std::min(nBest + 1, OBJ_RING_WPTS);
+		}
+
+		g_Obj.nWpt[iRow] = nBest;
+	}
+
+	// A building of Strategy as a row, when it can give a post: a truck or a barracks of either side (the other side attacks it),
+	// a frame (its side builds it, and the other attacks a barracks frame), or a finished building of a side that is being hurt
+	// (its side defends it). An MG Tower is a turret with kind 5. Every finished building's health is watched as it is read. The
+	// barricades are read in a pass of their own, after the rest, so that sixty barricade frames never crowd a barracks out.
+	void ObjAddBuilding(edict_t* pEnt, const float fNow, const bool bBarricades)
+	{
+		const entvars_t& v = pEnt->v;
+		const int iSide = v.team;
+		int iKind = 0;
+		int iState = 0;
+
+		StratKindState(pEnt, iKind, iState);
+
+		if (!objplan::isSide(iSide) || iKind < objplan::BK_TRUCK || iKind > objplan::BK_LAST || iState < objplan::BS_FRAME ||
+			iState >= objplan::BS_WRECK || v.takedamage == DAMAGE_NO || pEnt->free || objplan::isBarricade(iKind) != bBarricades)
+			return;
+
+		const bool bHurt = iState == objplan::BS_DONE && !objplan::isBarricade(iKind) && StratBuildingHurt(pEnt, fNow);
+
+		const int iBlocks = iKind != objplan::BK_TRUCK ? (v.iuser4 & objplan::sideBits()) : 0;   // (on the truck iuser4 is who may drive it)
+
+		if (iKind != objplan::BK_TRUCK && iKind != objplan::BK_BARRACKS && iState != objplan::BS_FRAME && !bHurt && iBlocks == 0)
+			return;
+
+		if (g_Obj.nRows >= OBJ_MAX_ROWS)
+			return;
+
+		const int iIndex = ENTINDEX(pEnt);
+		const int iRow = g_Obj.nRows++;
+		objplan::Obj& o = g_Obj.row[iRow];
+		const Vector vHalf = (v.absmax - v.absmin) * 0.5f;
+
+		o = objplan::Obj();
+		o.kind = objplan::K_BUILDING;
+		o.number = iIndex;
+		o.id = objplan::BUILDING_ID_BASE + iIndex;
+		o.owner = iSide;
+		o.x = (v.absmin.x + v.absmax.x) * 0.5f;
+		o.y = (v.absmin.y + v.absmax.y) * 0.5f;
+		o.z = v.origin.z;            // st_build stands a building on its foot
+		o.radius = std::sqrt(vHalf.x * vHalf.x + vHalf.y * vHalf.y);
+		o.reach = OBJ_WPT_Z_RANGE;
+		o.bkind = iKind;
+		o.bstate = iState;
+		o.hurt = bHurt;
+		o.zblock = iBlocks;
+
+		g_Obj.iEdict[iRow] = iIndex;
+		ObjFillBuildingWaypoints(iRow, pEnt);
+		g_Obj.iNearWpt[iRow] = -1;
+
+		if (g_Obj.nWpt[iRow] == 0)
+		{
+			g_Obj.iNearWpt[iRow] = ObjNearestWaypoint(Vector(o.x, o.y, o.z + OBJ_WPT_HEIGHT));
+
+			if (g_Obj.iNearWpt[iRow] != -1 && ObjWaypointUsable(g_Obj.iNearWpt[iRow]))
+			{
+				g_Obj.iWpt[iRow][0] = g_Obj.iNearWpt[iRow];
+				g_Obj.nWpt[iRow] = 1;
+			}
+		}
+		else
+			g_Obj.iNearWpt[iRow] = g_Obj.iWpt[iRow][0];
+
+		o.pathable = g_Obj.nWpt[iRow] > 0;
+	}
+
+	// The building a row was read from, if it is still that building: a destroyed one's edict is freed and may be reused.
+	edict_t* ObjBuildingEdict(const ObjWorld& world, const int iRow)
+	{
+		edict_t* pEnt = INDEXENT(world.iEdict[iRow]);
+
+		if (pEnt == nullptr || pEnt->free)
+			return nullptr;
+
+		const char* szClassname = STRING(pEnt->v.classname);
+		const objplan::Obj& o = world.row[iRow];
+
+		if (StratIsVehicle(pEnt))
+			return pEnt->v.team == o.owner && o.bkind == objplan::BK_TRUCK && pEnt->v.iuser1 == objplan::VT_TRUCK ? pEnt : nullptr;
+
+		if (std::strcmp(szClassname, "st_building") != 0 && std::strcmp(szClassname, "turret") != 0)
+			return nullptr;
+
+		return pEnt->v.team == o.owner && pEnt->v.iuser1 == o.bkind ? pEnt : nullptr;
 	}
 
 	// The row of an objective id, -1 when the map has no such objective now.
@@ -894,7 +1529,7 @@ namespace
 
 			const int iSide = ObjSideOf(bot.m_pEdict);
 
-			if (iSide != 1 && iSide != 2)
+			if (!objplan::isSide(iSide))
 				continue;
 
 			const int iSlot = i + 1;
@@ -910,6 +1545,7 @@ namespace
 			b.planOk = !bot.IsRoamer() && bot.getSquad() == nullptr && !(bot.pev->flags & FL_FROZEN);
 			b.busy = bot.m_pEnemy != nullptr || bot.m_Tasks.HasTask(BOT_TASK_NORMAL_ATTACK);
 			b.canTake = !g_Obj.bStock || brief::canTakeFlag(bot.pev->maxspeed);
+			b.commanded = CmdOf(iSlot) != nullptr;   // CHANGE 30
 
 			if (st.bRunning)
 			{
@@ -954,8 +1590,8 @@ namespace
 		// TS's own capture game: when half of a side carries too much to take a flag, the log says so, once a map
 		if (g_Obj.bStock)
 		{
-			int nSide[3] = { 0, 0, 0 };
-			int nHeavy[3] = { 0, 0, 0 };
+			int nSide[objplan::SIDES_MOST + 1] = {};   // (this game has two sides)
+			int nHeavy[objplan::SIDES_MOST + 1] = {};
 
 			for (int i = 0; i < nBots; i++)
 			{
@@ -1232,6 +1868,8 @@ namespace
 			return;
 		}
 
+		StratOn();   // reads how many sides fight, before anything here asks (CHANGE 48)
+
 		const char* szMode = CVAR_GET_STRING("tsm_pres_mode");
 
 		if (szMode == nullptr)
@@ -1243,6 +1881,8 @@ namespace
 			g_Obj.mode = objplan::MODE_UPLINK;
 		else if (std::strcmp(szMode, "ctf") == 0)
 			g_Obj.mode = objplan::MODE_CTF;
+		else if (std::strcmp(szMode, "strategy") == 0)
+			g_Obj.mode = objplan::MODE_STRATEGY;   // CHANGE 29
 
 		const float fPad = CVAR_GET_FLOAT("tsm_cf_pad_radius");
 
@@ -1250,10 +1890,40 @@ namespace
 
 		edict_t* pEnt = nullptr;
 
-		if (g_Obj.mode == objplan::MODE_ASSAULT || g_Obj.mode == objplan::MODE_UPLINK)
+		if (g_Obj.mode == objplan::MODE_ASSAULT || g_Obj.mode == objplan::MODE_UPLINK || g_Obj.mode == objplan::MODE_STRATEGY)
 		{
 			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "tsm_cap")) != nullptr)
 				ObjAddRing(pEnt, g_Obj.mode);
+		}
+
+		// Strategy's buildings, while a zone is in play (the match is live): an st_building, or a turret that is an MG Tower
+		if (g_Obj.mode == objplan::MODE_STRATEGY && g_Obj.nRows > 0)
+		{
+			const float fNow = gpGlobals->time;
+
+			pEnt = nullptr;
+
+			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
+				ObjAddBuilding(pEnt, fNow, false);
+
+			// the command truck from M3: reTS's h9_veh_truck (CHANGE 31)
+			pEnt = nullptr;
+
+			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "h9_veh_truck")) != nullptr)
+				ObjAddBuilding(pEnt, fNow, false);
+
+			pEnt = nullptr;
+
+			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "turret")) != nullptr)
+			{
+				if (pEnt->v.iuser1 == objplan::BK_TOWER)
+					ObjAddBuilding(pEnt, fNow, false);
+			}
+
+			pEnt = nullptr;
+
+			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
+				ObjAddBuilding(pEnt, fNow, true);
 		}
 
 		if (g_Obj.mode == objplan::MODE_UPLINK)
@@ -1292,6 +1962,127 @@ namespace
 		g_Obj.bWasOn = true;
 	}
 
+	// WAYPOINTS SOMETHING STANDS ON (CHANGE 42). A building put up on a waypoint, or a vehicle parked on it, is solid: a bot sent there walks into it
+	// for good. Every 5 s such a waypoint gets rcbot's own flag "unreachable", which every search leaves out, and loses it when the way is free
+	// again. A flag the map's file set itself is left alone. Only while rcbot_st_wptfree is 1.
+	struct WptUnder
+	{
+		bool bMine[MAX_WAYPOINTS] = {};
+		int iVeh[64] = {};             // vehicles at the last look, and where: one that moved is not parked
+		Vector vVeh[64];
+		int nVeh = 0;
+		int nNow = 0;
+		float fNext = 0.0f;
+	};
+
+	WptUnder g_Under;
+
+	void WptsUnder(const bool bOn)
+	{
+		const float fNow = gpGlobals->time;
+
+		if (g_Under.fNext > fNow + 6.0f)
+			g_Under = WptUnder();      // a new map: its waypoints were read anew
+
+		if (g_Under.fNext > fNow || (!bOn && g_Under.nNow == 0))
+			return;
+
+		g_Under.fNext = fNow + 5.0f;
+
+		static Vector vLow[256], vHigh[256];
+		int nBoxes = 0;
+		int iVeh[64];
+		Vector vVeh[64];
+		int nVeh = 0;
+
+		const auto add = [&](const edict_t* pEnt)
+		{
+			if (nBoxes < 256 && (pEnt->v.solid == SOLID_BBOX || pEnt->v.solid == SOLID_BSP || pEnt->v.solid == SOLID_SLIDEBOX))
+			{
+				vLow[nBoxes] = pEnt->v.absmin;
+				vHigh[nBoxes++] = pEnt->v.absmax;
+			}
+		};
+
+		if (bOn)
+		{
+			edict_t* pEnt = nullptr;
+
+			while ((pEnt = UTIL_FindEntityByClassname(pEnt, "st_building")) != nullptr)
+				add(pEnt);
+
+			static const char* const szVehicles[] = { "h9_veh_truck", "h9_veh_tank", "h9_veh_apc", "h9_veh_buggy", "h9_veh_arty", "h9_veh_supply",
+				"h9_veh_heli", "h9_veh_gunship" };   // one that flies is not where it was (CHANGE 43)
+
+			for (const char* szVehicle : szVehicles)
+			{
+				pEnt = nullptr;
+
+				while (nVeh < 64 && (pEnt = UTIL_FindEntityByClassname(pEnt, szVehicle)) != nullptr)
+				{
+					iVeh[nVeh] = ENTINDEX(pEnt);
+					vVeh[nVeh] = pEnt->v.origin;
+
+					for (int i = 0; i < g_Under.nVeh; i++)
+					{
+						if (g_Under.iVeh[i] == iVeh[nVeh] && (g_Under.vVeh[i] - vVeh[nVeh]).Length() < 8.0f)
+						{
+							add(pEnt);
+							break;
+						}
+					}
+
+					nVeh++;
+				}
+			}
+		}
+
+		g_Under.nVeh = nVeh;
+
+		for (int i = 0; i < nVeh; i++)
+		{
+			g_Under.iVeh[i] = iVeh[i];
+			g_Under.vVeh[i] = vVeh[i];
+		}
+
+		const int nWas = g_Under.nNow;
+
+		g_Under.nNow = 0;
+
+		for (int w = 0; w < num_waypoints && w < MAX_WAYPOINTS; w++)
+		{
+			bool bIn = false;
+
+			if (!(waypoints[w].flags & W_FL_DELETED))
+			{
+				const Vector& v = waypoints[w].origin;
+
+				// a man's own half width beside it; what he can stand on or walk under is no hindrance
+				for (int i = 0; i < nBoxes && !bIn; i++)
+				{
+					bIn = v.x > vLow[i].x - 14.0f && v.x < vHigh[i].x + 14.0f && v.y > vLow[i].y - 14.0f && v.y < vHigh[i].y + 14.0f &&
+						v.z - 16.0f < vHigh[i].z && v.z + 32.0f > vLow[i].z;
+				}
+			}
+
+			if (bIn && !g_Under.bMine[w] && !(waypoints[w].flags & W_FL_UNREACHABLE))
+			{
+				g_Under.bMine[w] = true;
+				waypoints[w].flags |= W_FL_UNREACHABLE;
+			}
+			else if (!bIn && g_Under.bMine[w])
+			{
+				g_Under.bMine[w] = false;
+				waypoints[w].flags &= ~W_FL_UNREACHABLE;
+			}
+
+			g_Under.nNow += g_Under.bMine[w];
+		}
+
+		if (g_Under.nNow != nWas)
+			UTIL_LogPrintf("[RCBOT WPT] %d waypoints lie in a building or a parked vehicle and are left out (%d boxes)\n", g_Under.nNow, nBoxes);
+	}
+
 	// The objectives and posts as of the last second. The clock starts again at each map, so a read due far ahead of it is due now.
 	const ObjWorld& ObjNow()
 	{
@@ -1299,6 +2090,7 @@ namespace
 		{
 			g_Obj.fNextRead = gpGlobals->time + OBJ_REFRESH_EVERY;
 			ObjRefresh();
+			WptsUnder(StratOn() && CVAR_GET_FLOAT("rcbot_st_wptfree") > 0.0f);
 		}
 
 		return g_Obj;
@@ -2918,6 +3710,8 @@ void CBot::SpawnInit(const bool bInit)
 
 	// The Mech's weapons are announced again with the next life's ResetHUD (CHANGE 13).
 	m_Mech.reset();
+	m_Frag = frag::State();
+	m_Cover = cover::State();
 
 	// Nothing of the objective post it had in its last life (CHANGE 11).
 	if (!bInit && m_pEdict != nullptr)
@@ -3974,37 +4768,71 @@ eClimbType CBot::GetClimbType() const
 	return BOT_CLIMB_NONE;
 }
 
+// What the bot holds, from the game itself: the numbers a player's own client gets (CHANGE 45).
+hand::Read CBot::HandRead() const
+{
+	hand::Read r;
+	if (gpGamedllFuncs == nullptr || m_pEdict == nullptr || m_pEdict->pvPrivateData == nullptr)
+		return r;
+
+	clientdata_t cd;
+	std::memset(&cd, 0, sizeof cd);
+	MDLL_UpdateClientData(m_pEdict, 1, &cd);
+
+	constexpr int TS_GUN = 16;   // CTSGun's weapon id: the one item that holds all of TS's weapons
+	if (cd.m_iId != TS_GUN)
+		return r;
+	r.ok = true;
+	r.type = static_cast<int>(cd.vuser3.x);
+	if (r.type != hand::NO_WEAPON)
+	{
+		r.clip = static_cast<int>(cd.vuser4.y);
+		r.reserve = static_cast<int>(cd.vuser2.y);
+		r.reloading = cd.vuser4.z != 0.0f;
+	}
+	return r;
+}
+
+// An empty gun in the hand is dropped, or with rcbot_kit_only put by for another of the kit (CHANGE 45, bot_hand.h).
+void CBot::HandThink()
+{
+	if (m_Hand.nextLook > gpGlobals->time && m_Hand.nextLook < gpGlobals->time + 1.0f)
+		return;
+	m_Hand.nextLook = gpGlobals->time + hand::LOOK_EVERY;
+
+	// a Mech sees to its own two weapons (CHANGE 13)
+	if (pev->fuser4 != 0.0f)
+	{
+		m_Hand.wasSpent = false;
+		return;
+	}
+
+	const hand::Read r = HandRead();
+	const int iKnown = r.type == hand::NO_WEAPON ? 36 : r.type;   // rcbot calls bare hands 36
+
+	// what it believes put right: it fought with its hands while it held a gun, and the other way round
+	if (r.ok && m_pCurrentWeapon != nullptr && m_pCurrentWeapon->GetID() != iKnown && gBotGlobals.m_Weapons.GetWeapon(iKnown) != nullptr)
+	{
+		m_pCurrentWeapon = m_Weapons.GetWeapon(0);
+		m_pCurrentWeapon->SetWeapon(iKnown, nullptr);
+		m_pCurrentWeapon->UpdateWeapon(r.clip);
+		m_pCurrentWeapon->setReserve(r.reserve);
+		m_pCurrentWeapon->checkMaxClip(r.clip);
+	}
+
+	const bool bEnemy = m_pEnemy != nullptr && HasCondition(BOT_CONDITION_SEE_ENEMY);
+	const hand::Act act = m_Hand.look(r, CVAR_GET_FLOAT("rcbot_kit_only") > 0.0f, bEnemy, gpGlobals->time);
+
+	if (act.kind == hand::DROP)
+		FakeClientCommand(m_pEdict, "drop");
+	else if (act.kind == hand::SELECT)
+		FakeClientCommand(m_pEdict, "weapon_%d", act.type);
+}
+
 void CBot::Think()
 // Bot think
 // without this function... bots will do nothing!
 {
-	// ---------------------------------------------------------------------
-	// The Specialists: drop a weapon that is completely dry.
-	//
-	// CanReload() for TS is  !m_iClip && *m_iAmmo1 > 0 , so a weapon with no clip
-	// AND no reserve is OutOfAmmo() and cannot be reloaded. Stock rcbot has no
-	// answer for that state: it keeps the empty weapon selected and keeps pulling
-	// the trigger, which is why bots stand there doing nothing with a gun raised.
-	//
-	// Dropping it makes the game hand them the next weapon they are carrying, and
-	// when there is nothing left that is bare hands -- which is at least a weapon.
-	//
-	// Rate limited per bot. 'drop' is a client command and spamming it every frame
-	// would throw away a weapon the moment it was picked up. The stamp is a static
-	// array rather than a new CBot member so this patch does not touch bot.h.
-	if (gBotGlobals.IsMod(MOD_TS) && m_pCurrentWeapon != nullptr
-		&& m_pCurrentWeapon->OutOfAmmo() && !m_pCurrentWeapon->CanReload())
-	{
-		static float s_fNextDryDrop[MAX_PLAYERS + 1] = { 0.0f };
-		const int iDryIdx = ENTINDEX(m_pEdict);
-
-		if (iDryIdx > 0 && iDryIdx <= MAX_PLAYERS && s_fNextDryDrop[iDryIdx] < gpGlobals->time)
-		{
-			s_fNextDryDrop[iDryIdx] = gpGlobals->time + 3.0f;
-			FakeClientCommand(m_pEdict, "drop");
-		}
-	}
-
 	static TraceResult tr;
 
 	m_f3dVelocity = (pev->velocity + pev->basevelocity).Length();
@@ -4038,6 +4866,10 @@ void CBot::Think()
 
 		return;
 	}
+
+	// Strategy's vehicle seats (CHANGE 31): a seated bot rides, and a gunner fights from its seat; nothing else of its think runs
+	if (gBotGlobals.IsMod(MOD_TS) && StratOn() && VehThink())
+		return;
 
 	// Haven't added another goal waypoint to our list of failed waypoint goals
 	// Clear the list so we have a chance of checking them again to see if we dont
@@ -4164,7 +4996,7 @@ void CBot::Think()
 
 				/// doesn't work... ??
 				// a roaming citizen buys nothing (CHANGE 8)
-				if (gBotGlobals.IsMod(MOD_TS) && !IsRoamer())
+				if (gBotGlobals.IsMod(MOD_TS) && !IsRoamer() && CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f)   // (CHANGE 37)
 				{
 					FakeClientCommand(m_pEdict, "buy");
 					FakeClientCommand(m_pEdict, "menuselect 7"); // buy random
@@ -4220,6 +5052,9 @@ void CBot::Think()
 		//m_iLastCurrentWaypoint = m_iCurrentWaypointIndex;
 
 	m_bNeedToInit = true;
+
+	if (gBotGlobals.IsMod(MOD_TS))
+		HandThink();   // the gun in its hand: empty, or none (CHANGE 45)
 
 	//if (gBotGlobals.IsMod(MOD_TFC))
 	//	m_fMaxSpeed = pev->maxspeed;
@@ -4337,7 +5172,8 @@ void CBot::Think()
 
 			// a roaming citizen is armed only when tsrp_roambots_weapons says so (CHANGE 8)
 			// H9 (CHANGE 28): each value picks its weapon through H9_TSBotWeapon (bot_weapons.h), never TS's briefcase
-			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed))
+			// Where rcbot_kit_only is 1 (Strategy) a bot carries its class's kit, given by the mode, and none of these (CHANGE 37)
+			if (!gBotGlobals.IsConfigSettingOn(BOT_CONFIG_TS_KUNGFU) && (!IsRoamer() || RoamNow().bArmed) && CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f)
 			{
 				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(0)));
 				UTIL_makeTSweapon(m_pEdict, H9_TSBotWeapon(m_pTSWeaponSelect->get(1)));
@@ -4374,8 +5210,17 @@ void CBot::Think()
 	//}
 
 	// A Mech picks between its M60 and its rocket launcher (CHANGE 13)
-	if (m_Mech.isMech())
+	// or a man on foot between his gun and his launcher (CHANGE 38)
+	if (m_Mech.isMech() || m_Mech.ownRl)
 		MechThink();
+
+	// the frag grenade of a Strategy kit (CHANGE 39)
+	if (m_Mech.owns(frag::WPN) || m_Frag.watchTo > 0.0f)
+		FragThink();
+
+	// low cover, and fire where the enemy went out of sight (CHANGE 51)
+	if (gBotGlobals.IsMod(MOD_TS))
+		CoverThink();
 
 	// if no new buttons pressed before this statement
 	// reset buttons
@@ -4697,6 +5542,29 @@ void CBot::Think()
 		{
 			UpdateCondition(BOT_CONDITION_SEE_NEXT_WAYPOINT);
 			m_fLastSeeWaypoint = 0.0f;
+
+			// Strategy (CHANGE 29): a barricade is no brush, so the line above passes through it. A barricade of the other side's
+			// (or nobody's) close in the way is remembered as a breakable door is, and IsEnemy has the bot shoot it down.
+			const int iSelf = ENTINDEX(m_pEdict);
+
+			if (gBotGlobals.IsMod(MOD_TS) && iSelf >= 1 && iSelf <= MAX_PLAYERS && StratOn() &&
+				(g_fStratBlockNext[iSelf] <= gpGlobals->time || g_fStratBlockNext[iSelf] > gpGlobals->time + 1.0f))
+			{
+				g_fStratBlockNext[iSelf] = gpGlobals->time + ST_BLOCK_CHECK_EVERY;
+
+				TraceResult trBlock;
+
+				UTIL_TraceLine(pev->origin, m_vMoveToVector, dont_ignore_monsters, ignore_glass, m_pEdict, &trBlock);
+
+				if (trBlock.flFraction < 1.0f && trBlock.pHit != nullptr && !trBlock.pHit->free &&
+					std::strcmp(STRING(trBlock.pHit->v.classname), "st_building") == 0 && objplan::isBarricade(trBlock.pHit->v.iuser1) &&
+					trBlock.pHit->v.team != pev->team && trBlock.pHit->v.takedamage != DAMAGE_NO &&
+					(trBlock.vecEndPos - pev->origin).Length() < BLOCKING_DOOR_REACH)
+				{
+					m_pBlockingDoor = trBlock.pHit;
+					m_fBlockingDoorTime = gpGlobals->time;
+				}
+			}
 		}
 		else
 		{
@@ -5178,6 +6046,10 @@ namespace
 bool CBot::SoldierOwnSide(const edict_t* pSoldier) const
 {
 	const int iSide = pSoldier->v.team;
+
+	// in Strategy the side is the team, however many sides fight (CHANGE 48)
+	if (StratOn() && !IsRoamer() && objplan::isSide(iSide))
+		return pev->team == iSide;
 
 	return iSide >= 1 && iSide <= 3 && RoamSide(m_pEdict) == iSide;
 }
@@ -5903,7 +6775,25 @@ bool CBot::RoamHoldsMelee() const
 
 bool CBot::MechPlay() const
 {
-	return gBotGlobals.IsMod(MOD_TS) && m_Mech.isMech() && !IsRoamer() && MechNow().bOn && MechNow().bLauncher;
+	return gBotGlobals.IsMod(MOD_TS) && m_Mech.isMech() && !IsRoamer() && MechNow().bOn && MechNow().bLauncher && !StratOn();
+}
+
+// INFANTRY ROCKETS (CHANGE 38)
+//
+// On Strategy's maps a bot on foot with the rocket launcher (the light one with its three rockets, a Heavy's from the start, or the four
+// rocket one of the kit) uses it against the other side's vehicles and buildings, never against men, and its other gun for the rest. The
+// rule is the Mech's above, MechThink and MechFire, with mech::infantry's numbers; FindEnemy puts a vehicle in sight before men farther
+// than 350 units while the launcher is loaded. It is aimed at the middle of the box, led by the rocket's flight; it is not fired through
+// haze or a vehicle's smoke, with anybody of its own side in the line or, friendly fire or not, a player or a soldier of its side within
+// the blast (CHANGE 49), at less than 320 units or more than 2400, nor at what is too fast to be hit. rcbot_st_rockets 0 puts it off; st_antiveh gives bots the launcher only where that is 1.
+bool CBot::RocketMan() const
+{
+	return m_Mech.ownRl && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_rockets") > 0.0f;
+}
+
+bool CBot::RocketReady() const
+{
+	return RocketMan() && m_Mech.clipRl != 0 && m_Mech.refusedUntil <= gpGlobals->time;
 }
 
 // A player or a sentry turret is a target for a rocket, a door or a window is not.
@@ -5911,6 +6801,17 @@ bool CBot::MechFit(const edict_t* pEnemy) const
 {
 	if (pEnemy == nullptr || FNullEnt(pEnemy))
 		return false;
+
+	if (RocketMan())
+	{
+		if (StratIsVehicle(pEnemy))
+			return StratVehicleIsEnemy(pEnemy, pev->team);
+
+		if (std::strcmp(STRING(pEnemy->v.classname), "st_building") == 0)
+			return StratBuildingIsEnemy(pEnemy, pev->team, true);
+
+		return std::strcmp(STRING(pEnemy->v.classname), "turret") == 0;
+	}
 
 	if (pEnemy->v.flags & FL_CLIENT)
 		return true;
@@ -5920,7 +6821,7 @@ bool CBot::MechFit(const edict_t* pEnemy) const
 
 bool CBot::MechAimsRocket(const edict_t* pEnemy) const
 {
-	return m_Mech.wielded == mech::WPN_LAUNCHER && MechFit(pEnemy) && MechPlay();
+	return m_Mech.wielded == mech::WPN_LAUNCHER && MechFit(pEnemy) && LauncherPlay();
 }
 
 // Where to aim a rocket at a target whose middle is vCenter: where he will be when it gets there, at his feet if he stands on the
@@ -5947,7 +6848,7 @@ Vector CBot::MechRocketAim(const edict_t* pEnemy, const Vector& vCenter) const
 			vAim = vCenter + (vAim - vCenter) * std::max(0.0f, tr.flFraction - 0.05f);
 	}
 
-	if (pEnemy->v.flags & FL_ONGROUND)
+	if ((pEnemy->v.flags & FL_ONGROUND) && !RocketMan())
 	{
 		const Vector vFeet(vAim.x, vAim.y, vAim.z - pEnemy->v.size.z * 0.5f + MECH_FOOT_RISE);
 
@@ -5965,6 +6866,16 @@ bool CBot::MechPathClear(const Vector& vAim, const edict_t* pTarget)
 {
 	const Vector vGun = GetGunPosition();
 	TraceResult tr;
+
+	// infantry: not into what a player could not see (CHANGE 38)
+	if (RocketMan())
+	{
+		const float fSight = HazeSight();
+
+		if ((fSight > 0.0f && (vAim - vGun).Length() > fSight) || SmokeBetween(vGun, vAim) ||
+			!mech::hittable((vAim - vGun).Length(), pTarget->v.velocity.Length(), MechNow().fSpeed))
+			return false;
+	}
 
 	UTIL_TraceLine(vGun, vAim, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
 
@@ -6010,14 +6921,35 @@ bool CBot::MechAimedAt(const Vector& vAim, const edict_t* pTarget)
 		return false;
 
 	// a teammate (or the other side's sentry's own side) in the line
-	if (bSomeone && pHit != pTarget && MechFit(pHit) && !IsEnemy(pHit))
+	if (bSomeone && pHit != pTarget && (MechFit(pHit) || (RocketMan() && pHit->v.takedamage != DAMAGE_NO)) && !IsEnemy(pHit))
 		return false;
 
 	// and the blast must not reach the bot when the game lets it hurt him, nor a wall right in front of him
 	if ((vImpact - vGun).Length() < (cfg.bSelfDamage ? cfg.fRadius * 1.4f : MECH_WALL_NEAR))
 		return false;
 
+	// infantry: never with its own people there, the AI soldiers among them, as the tanks and the artillery (CHANGE 49)
+	if (RocketMan())
+		return !RocketFriendsNear(vImpact, cfg.fRadius);
+
 	return !(cfg.bFriendlyFire && MechAlliesNear(vImpact, cfg.fRadius));
+}
+
+// Whether a player or an AI soldier of the bot's side is alive within a blast of this point.
+bool CBot::RocketFriendsNear(const Vector& vPoint, const float fRadius) const
+{
+	edict_t* pEnt = nullptr;
+
+	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPoint, fRadius * 1.1f)) != nullptr)
+	{
+		if (pEnt == m_pEdict || (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)))
+			continue;
+
+		if (pEnt->v.team == pev->team && EntityIsAlive(pEnt))
+			return true;
+	}
+
+	return false;
 }
 
 // Whether a teammate is alive within a blast of this point.
@@ -6134,8 +7066,13 @@ void CBot::MechSelect(const int iType, const bool bForced)
 // A Mech bot's look at its fight, ten times a second, while it is alive: which weapon should be in its hand.
 void CBot::MechThink()
 {
-	if (!MechPlay())
+	const bool bRocketMan = RocketMan();
+
+	if (!bRocketMan && !MechPlay())
 	{
+		if (StratOn())
+			return;
+
 		// tsm_bot_mech_rocket was turned off with the launcher out: the M60 is what a stock bot has in hand, so the bot goes back to it
 		if (m_Mech.wielded == mech::WPN_LAUNCHER && m_Mech.own60 && m_Mech.pending == 0 && gBotGlobals.IsMod(MOD_TS) && !IsRoamer() &&
 			!MechNow().bOn && gpGlobals->time - m_Mech.lastSwitch >= MechNow().tune.cmdGap)
@@ -6144,8 +7081,12 @@ void CBot::MechThink()
 		return;
 	}
 
-	const MechSettings& cfg = MechNow();
+	MechSettings cfg = MechNow();
 	const float fNow = gpGlobals->time;
+	const int iGun = bRocketMan ? m_Mech.gunBeside() : mech::WPN_M60;
+
+	if (bRocketMan)
+		cfg.tune = mech::infantry(cfg.tune, MechCvar("st_rocket_light_reload", 8.0f), mech::salvoTime(cfg.iSalvo, cfg.fStagger));
 
 	m_Mech.fixClocks(fNow);
 
@@ -6153,8 +7094,8 @@ void CBot::MechThink()
 	if (!m_Mech.announced)
 	{
 		m_Mech.announced = true;
-		MechLog("carries the M60 and the launcher: Mech play is on (in hand %d, launcher %d/%d)", m_Mech.wielded, m_Mech.clipRl,
-			m_Mech.reserveRl);
+		MechLog("carries %s and the launcher (in hand %d, its gun %d, launcher %d/%d)", bRocketMan ? "a gun" : "the M60", m_Mech.wielded, iGun,
+			m_Mech.clipRl, m_Mech.reserveRl);
 	}
 
 	// A select command that the game never answered with a WeaponInfo was refused: the weapon is not the bot's, or cannot be wielded
@@ -6165,6 +7106,8 @@ void CBot::MechThink()
 
 		if (m_Mech.pending == mech::WPN_LAUNCHER)
 			m_Mech.refusedUntil = fNow + cfg.tune.refusal;
+		else if (bRocketMan)
+			m_Mech.onWStatus(m_Mech.pending, 0, 0);
 		else
 			m_Mech.own60 = false;
 
@@ -6209,9 +7152,10 @@ void CBot::MechThink()
 
 	mech::Look look;
 
-	look.own60 = m_Mech.own60;
+	// infantry's gun, whichever it is, stands in the M60's place in the rule; another weapon in hand is changed for it
+	look.own60 = bRocketMan ? iGun != 0 : m_Mech.own60;
 	look.ownRl = m_Mech.ownRl;
-	look.wielded = m_Mech.wielded;
+	look.wielded = bRocketMan && m_Mech.wielded >= 0 && m_Mech.wielded == iGun ? mech::WPN_M60 : m_Mech.wielded;
 	look.clipRl = m_Mech.clipRl;
 	look.reserveRl = m_Mech.reserveRl;
 	look.refused = m_Mech.refusedUntil > fNow;
@@ -6289,23 +7233,31 @@ void CBot::MechThink()
 	m_Mech.lastPick = static_cast<int>(dec.pick);
 
 	if (dec.pick != mech::KEEP && fNow - m_Mech.lastSwitch >= cfg.tune.cmdGap)
-		MechSelect(dec.pick == mech::TO_LAUNCHER ? mech::WPN_LAUNCHER : mech::WPN_M60, dec.forced);
+		MechSelect(dec.pick == mech::TO_LAUNCHER ? mech::WPN_LAUNCHER : iGun, dec.forced);
 }
 
 // The trigger of a Mech with the launcher in hand. True: it is the Mech code's this frame (pressed or deliberately left alone), and the
 // stock press is skipped. False: the M60 or anything else is in hand, or the bot is no Mech, and the stock press stands.
 bool CBot::MechFire()
 {
-	if (m_Mech.wielded != mech::WPN_LAUNCHER || !MechPlay())
+	if (m_Mech.wielded != mech::WPN_LAUNCHER || !LauncherPlay())
 		return false;
 
-	const MechSettings& cfg = MechNow();
+	MechSettings cfg = MechNow();
+
+	if (RocketMan())
+		cfg.tune = mech::infantry(cfg.tune, MechCvar("st_rocket_light_reload", 8.0f), mech::salvoTime(cfg.iSalvo, cfg.fStagger));
+
 	const float fNow = gpGlobals->time;
 	edict_t* pEnemy = m_pEnemy;
 
 	// not while a switch is on its way, nor at a target a rocket is no use against
 	if (m_Mech.pending != 0 || pEnemy == nullptr || FNullEnt(pEnemy) || pEnemy->free || !MechFit(pEnemy))
 		return true;
+
+	// infantry waits out the reload behind something (CHANGE 38)
+	if (m_Mech.clipRl == 0 && RocketMan())
+		RunForCover(EntityOrigin(pEnemy));
 
 	// the launcher's own delay, its draw, a refusal, an empty clip
 	if (!m_Mech.mayPull(fNow, cfg.tune.deploy))
@@ -6330,10 +7282,392 @@ bool CBot::MechFire()
 
 	m_Mech.onPull(fNow, cfg.iSalvo, cfg.iClip, mech::pullCooldown(cfg.fRate, cfg.iSalvo, cfg.fStagger));
 
-	MechLog("pulls the launcher at %.0f units (clip %d, spare %d, salvo %d, next pull in %.1f s)", fDist, iClipWas, m_Mech.reserveRl,
-		cfg.iSalvo, m_Mech.nextPull - fNow);
+	MechLog("pulls the launcher at %s, %.0f units (clip %d, spare %d, salvo %d, next pull in %.1f s)", STRING(pEnemy->v.classname), fDist, iClipWas,
+		m_Mech.reserveRl, cfg.iSalvo, m_Mech.nextPull - fNow);
 
 	return true;
+}
+
+// FRAGS (CHANGE 39)
+//
+// On Strategy's maps a bot throws the M61 of its kit with the game's own quick throw ("ms_ability grenade", a player's key J: the gun stays in
+// its hands), at men in a group or at one who has just gone behind something, 300 to 900 units off (frag::decide). The place is where the bot sees
+// the enemy or saw him last; it never knows more. It throws with nobody of its side within 350 units of the place (800 where friendly fire is
+// on), at men who stand or walk. It works out the whole way of the grenade, its own running and the hops on the floor included, and takes the throw
+// that goes off nearest to the place, within 120 units and with nothing between it and the men there; because the blast reaches far, only where a
+// wall stands between it and the bot or from 550 units on. Then it runs from the place while the fuse burns. It throws less exactly the less its aim
+// skill is. Two bots of a side do not throw at the same place within four seconds. rcbot_st_frags 0 puts it off.
+namespace
+{
+	constexpr float FRAG_LOOK_EVERY = 0.2f;
+	constexpr int FRAG_SIDE_THROWS = 8;           // the last throws of each side
+	constexpr float FRAG_AIM_ERROR = 5.0f;        // degrees at no aim skill at all
+
+	struct FragThrow
+	{
+		float fTime = frag::LONG_AGO;
+		Vector vPlace = Vector(0, 0, 0);
+	};
+
+	FragThrow g_FragThrows[objplan::SIDES_MOST + 1][FRAG_SIDE_THROWS];
+	int g_iFragNext[objplan::SIDES_MOST + 1] = {};
+
+	// Counted for the log since the map began.
+	struct FragCount
+	{
+		int nGroup = 0;
+		int nCover = 0;
+		int nNoArc = 0;
+		int nBurst = 0;
+		float fOff = 0.0f;       // how far from its place each went off, summed
+		int nFoes = 0;           // enemies caught, men of its own, and bursts that caught no enemy
+		int nOwn = 0;
+		int nEmpty = 0;
+		float fNextLog = 0.0f;
+		int nLogged = 0;
+	};
+
+	FragCount g_Frag;
+
+	void FragLog(const float fNow)
+	{
+		if (g_Frag.fNextLog > fNow + 61.0f)
+			g_Frag = FragCount();
+
+		if (fNow < g_Frag.fNextLog)
+			return;
+
+		g_Frag.fNextLog = fNow + 60.0f;
+
+		const int nAll = g_Frag.nGroup + g_Frag.nCover + g_Frag.nNoArc;
+
+		if (nAll == g_Frag.nLogged)
+			return;
+
+		g_Frag.nLogged = nAll;
+		UTIL_LogPrintf("[RCBOT FRAG] thrown %d at groups, %d behind cover; %d times no throw came near; %d burst, %.0f units from the place on average, %d enemies and %d of their own within 300, %d of them near no enemy\n",
+			g_Frag.nGroup, g_Frag.nCover, g_Frag.nNoArc, g_Frag.nBurst, g_Frag.nBurst > 0 ? g_Frag.fOff / static_cast<float>(g_Frag.nBurst) : 0.0f,
+			g_Frag.nFoes, g_Frag.nOwn, g_Frag.nEmpty);
+	}
+}
+
+bool CBot::FragMan() const
+{
+	return m_Mech.owns(frag::WPN) && gBotGlobals.IsMod(MOD_TS) && StratOn() && !IsRoamer() && CVAR_GET_FLOAT("rcbot_st_frags") > 0.0f;
+}
+
+// Whether somebody of the bot's side, a player or a soldier, is too near to a place for a blast there.
+bool CBot::FragFriendsNear(const Vector& vPlace) const
+{
+	const float fReach = MechNow().bFriendlyFire ? frag::FRIENDS_FF : frag::FRIENDS;
+	edict_t* pEnt = nullptr;
+
+	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPlace, fReach)) != nullptr)
+	{
+		if (pEnt == m_pEdict || (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)))
+			continue;
+
+		if (pEnt->v.team == pev->team && EntityIsAlive(pEnt))
+			return true;
+	}
+
+	return false;
+}
+
+// The enemies in sight of the bot near a place.
+int CBot::FragGroupAt(const Vector& vPlace)
+{
+	edict_t* pEnt = nullptr;
+	int iCount = 0;
+
+	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vPlace, frag::GROUP_IN)) != nullptr)
+	{
+		if (!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt))
+			continue;
+
+		if (EntityIsAlive(pEnt) && IsEnemy(pEnt) && !InHaze(pEnt) && FVisible(pEnt))
+			iCount++;
+	}
+
+	return iCount;
+}
+
+// Whom a blast at a place would hurt out to frag's full 300 units: the living of the other side, and of the bot's own.
+void CBot::FragCaught(const Vector& vBurst, int& iFoes, int& iOwn) const
+{
+	edict_t* pEnt = nullptr;
+
+	iFoes = iOwn = 0;
+
+	while ((pEnt = UTIL_FindEntityInSphere(pEnt, vBurst, 300.0f)) != nullptr)
+	{
+		if ((!(pEnt->v.flags & FL_CLIENT) && !EntityIsSoldier(pEnt)) || !EntityIsAlive(pEnt) || !objplan::isSide(pEnt->v.team))
+			continue;
+
+		TraceResult tr;
+
+		UTIL_TraceLine(vBurst + Vector(0.0f, 0.0f, 8.0f), EntityOrigin(pEnt), ignore_monsters, m_pEdict, &tr);
+
+		if (tr.flFraction >= 0.98f)
+			(pEnt->v.team == pev->team ? iOwn : iFoes)++;
+	}
+}
+
+// The grenade in flight followed for the log: how far from its place it went off.
+void CBot::FragWatch()
+{
+	if (m_Frag.watchTo <= 0.0f)
+		return;
+
+	edict_t* pGren = nullptr;
+
+	if (m_Frag.grenade != 0)
+	{
+		pGren = INDEXENT(m_Frag.grenade);
+
+		if (pGren == nullptr || pGren->free || std::strcmp(STRING(pGren->v.classname), "grenade") != 0 || pGren->v.owner != m_pEdict)
+		{
+			const Vector vOff = Vector(m_Frag.last[0] - m_Frag.aimedAt[0], m_Frag.last[1] - m_Frag.aimedAt[1], m_Frag.last[2] - m_Frag.aimedAt[2]);
+
+			int iFoes = 0, iOwn = 0;
+
+			FragCaught(Vector(m_Frag.last[0], m_Frag.last[1], m_Frag.last[2]), iFoes, iOwn);
+			g_Frag.nBurst++;
+			g_Frag.fOff += vOff.Length();
+			g_Frag.nFoes += iFoes;
+			g_Frag.nOwn += iOwn;
+			g_Frag.nEmpty += iFoes == 0;
+			MechLog("its frag burst %.0f units from the place, %d enemies and %d of its own in the open within 300", vOff.Length(), iFoes, iOwn);
+			m_Frag.watchTo = 0.0f;
+			m_Frag.grenade = 0;
+			return;
+		}
+	}
+	else
+	{
+		while ((pGren = UTIL_FindEntityByClassname(pGren, "grenade")) != nullptr)
+		{
+			if (pGren->v.owner == m_pEdict)
+				break;
+		}
+
+		if (pGren == nullptr)
+		{
+			if (gpGlobals->time > m_Frag.watchTo)
+				m_Frag.watchTo = 0.0f;
+
+			return;
+		}
+
+		m_Frag.grenade = ENTINDEX(pGren);
+	}
+
+	m_Frag.last[0] = pGren->v.origin.x;
+	m_Frag.last[1] = pGren->v.origin.y;
+	m_Frag.last[2] = pGren->v.origin.z;
+}
+
+// Five times a second, while it is alive and on foot.
+void CBot::FragThink()
+{
+	const float fNow = gpGlobals->time;
+
+	m_Frag.fixClocks(fNow);
+
+	if (fNow < m_Frag.nextLook)
+		return;
+
+	m_Frag.nextLook = fNow + FRAG_LOOK_EVERY;
+	FragWatch();
+
+	if (!FragMan())
+		return;
+
+	FragLog(fNow);
+
+	// whom it fights: a man or a soldier, in sight now or a moment ago
+	edict_t* pEnemy = m_pEnemy;
+	const bool bSeen = pEnemy != nullptr && !FNullEnt(pEnemy) && !pEnemy->free && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy) &&
+		((pEnemy->v.flags & FL_CLIENT) || EntityIsSoldier(pEnemy));
+
+	if (bSeen)
+	{
+		const Vector vAt = EntityOrigin(pEnemy);
+
+		// how fast he goes, over the last few looks: a soldier's own velocity says nothing
+		if (m_Frag.seenSince == frag::LONG_AGO || m_Frag.target != ENTINDEX(pEnemy))
+		{
+			m_Frag.seenSince = fNow;
+			m_Frag.speed = 0.0f;
+		}
+		else if (fNow > m_Frag.seenAt)
+		{
+			const float fWent = Vector(vAt.x - m_Frag.at[0], vAt.y - m_Frag.at[1], 0.0f).Length() / (fNow - m_Frag.seenAt);
+
+			m_Frag.speed += (fWent - m_Frag.speed) * 0.5f;
+		}
+
+		m_Frag.seenAt = fNow;
+		m_Frag.at[0] = vAt.x;
+		m_Frag.at[1] = vAt.y;
+		m_Frag.at[2] = vAt.z;
+		m_Frag.target = ENTINDEX(pEnemy);
+		m_Frag.serial = pEnemy->serialnumber;
+	}
+	else
+	{
+		m_Frag.seenSince = frag::LONG_AGO;
+
+		if (m_Frag.target == 0)
+			return;
+
+		// it fell in front of the bot: no throw at a dead man
+		pEnemy = INDEXENT(m_Frag.target);
+
+		if (fNow - m_Frag.seenAt > 4.5f || pEnemy == nullptr || pEnemy->free || pEnemy->serialnumber != m_Frag.serial || !EntityIsAlive(pEnemy))
+		{
+			m_Frag.target = 0;
+			return;
+		}
+	}
+
+	const int iSide = pev->team;
+
+	if (!objplan::isSide(iSide))
+		return;
+
+	const Vector vPlace(m_Frag.at[0], m_Frag.at[1], m_Frag.at[2] - 30.0f);   // the floor under him
+	const Vector vGun = GetGunPosition();
+	frag::Look look;
+	TraceResult tr;
+
+	look.own = true;
+	look.dist = (vPlace - pev->origin).Length2D();
+
+	if (look.dist < frag::NEAR_MOST || look.dist > frag::FAR_MOST)
+		return;
+
+	look.seen = bSeen;
+	look.seenFor = bSeen ? fNow - m_Frag.seenSince : 0.0f;
+	look.lostFor = bSeen ? 0.0f : fNow - m_Frag.seenAt;
+	look.speed = m_Frag.speed;
+	look.sinceMine = fNow - m_Frag.lastThrow;
+
+	for (const FragThrow& t : g_FragThrows[iSide])
+	{
+		if (t.fTime <= fNow && (t.vPlace - vPlace).Length() < 400.0f)
+			look.sinceSide = std::min(look.sinceSide, fNow - t.fTime);
+	}
+
+	if (bSeen)
+		look.group = FragGroupAt(EntityOrigin(pEnemy));
+
+	UTIL_TraceLine(vGun, vPlace + Vector(0.0f, 0.0f, 8.0f), ignore_monsters, m_pEdict, &tr);
+	look.screened = tr.flFraction < 0.98f;
+	look.friends = false;
+
+	// the search for friends last: it is the dear one
+	if (!frag::yes(frag::decide(look)))
+		return;
+
+	look.friends = FragFriendsNear(vPlace);
+
+	const frag::Why why = frag::decide(look);
+
+	if (!frag::yes(why))
+		return;
+
+	// the throw that goes off nearest to the place, and where nothing stands between it and the men there; in the bot's own sight only from
+	// BARE_LEAST on
+	const auto trace = [&](const frag::Vec& vA, const frag::Vec& vB)
+	{
+		TraceResult t;
+		frag::Hit hit;
+
+		UTIL_TraceLine(Vector(vA.x, vA.y, vA.z), Vector(vB.x, vB.y, vB.z), ignore_monsters, m_pEdict, &t);
+		hit.free = t.flFraction;
+		hit.solid = t.fStartSolid != 0;
+		hit.end = { t.vecEndPos.x, t.vecEndPos.y, t.vecEndPos.z };
+		hit.normal = { t.vecPlaneNormal.x, t.vecPlaneNormal.y, t.vecPlaneNormal.z };
+		return hit;
+	};
+	bool bScreened = false;
+	const auto good = [&](const frag::Vec& v)
+	{
+		const Vector vBurst(v.x, v.y, v.z + 8.0f);
+		TraceResult t;
+
+		UTIL_TraceLine(vBurst, vPlace + Vector(0.0f, 0.0f, 30.0f), ignore_monsters, m_pEdict, &t);
+
+		if (t.flFraction < 0.98f)
+			return false;
+
+		UTIL_TraceLine(vBurst, vGun, ignore_monsters, m_pEdict, &t);
+
+		if (t.flFraction >= 0.98f && (vBurst - pev->origin).Length() < frag::BARE_LEAST)
+			return false;
+
+		bScreened = t.flFraction < 0.98f;
+		return true;
+	};
+	frag::Throw shot;
+
+	if (!frag::best({ vGun.x, vGun.y, vGun.z }, { vPlace.x, vPlace.y, vPlace.z }, { pev->velocity.x, pev->velocity.y, pev->velocity.z },
+		std::max(CVAR_GET_FLOAT("sv_gravity"), 1.0f), std::min(std::max(gpGlobals->frametime, 0.005f), 0.05f), shot, trace, good))
+	{
+		g_Frag.nNoArc++;
+		m_Frag.nextLook = fNow + 1.0f;
+		return;
+	}
+
+	// a friend right in front of the hand would send it back
+	{
+		const frag::Vec vOut = frag::leaves(shot.pitch, shot.yaw, { pev->velocity.x, pev->velocity.y, pev->velocity.z });
+		TraceResult t;
+
+		UTIL_TraceLine(vGun, vGun + Vector(vOut.x, vOut.y, vOut.z).Normalize() * 250.0f, dont_ignore_monsters, m_pEdict, &t);
+
+		if (t.flFraction < 1.0f && !FNullEnt(t.pHit) && ((t.pHit->v.flags & FL_CLIENT) || EntityIsSoldier(t.pHit)))
+		{
+			m_Frag.nextLook = fNow + 0.6f;
+			return;
+		}
+	}
+
+	// the look it throws with, for this one command
+	const float fError = FRAG_AIM_ERROR * (1.0f - std::min(std::max(m_Profile.m_fAimSkill, 0.0f), 1.0f)) * haze::blur(HazeSight(), look.dist);
+	const Vector vLook = pev->v_angle;
+
+	pev->v_angle.x = shot.pitch + RANDOM_FLOAT(-fError, fError) * 0.5f;
+	pev->v_angle.y = shot.yaw + RANDOM_FLOAT(-fError, fError);
+	pev->v_angle.z = 0.0f;
+	UTIL_FixAngles(&pev->v_angle);
+	FakeClientCommand(m_pEdict, "ms_ability grenade");
+	pev->v_angle = vLook;
+
+	m_Frag.lastThrow = fNow;
+	m_Frag.watchTo = fNow + 1.0f;
+	m_Frag.grenade = 0;
+	m_Frag.aimedAt[0] = vPlace.x;
+	m_Frag.aimedAt[1] = vPlace.y;
+	m_Frag.aimedAt[2] = vPlace.z;
+
+	FragThrow& t = g_FragThrows[iSide][g_iFragNext[iSide]];
+
+	g_iFragNext[iSide] = (g_iFragNext[iSide] + 1) % FRAG_SIDE_THROWS;
+	t.fTime = fNow;
+	t.vPlace = vPlace;
+
+	if (why == frag::YES_GROUP)
+		g_Frag.nGroup++;
+	else
+		g_Frag.nCover++;
+
+	MechLog("throws a frag: %s, %d there, %.0f units, look %.0f up, runs %.0f, at rest after %.1f s, %.0f off, %s", frag::name(why), look.group, look.dist,
+		-shot.pitch, pev->velocity.Length2D(), shot.rest, shot.off, bScreened ? "screened" : "in the open");
+
+	if (!bScreened)
+		RunForCover(vPlace, true);
 }
 
 // BOT OBJECTIVES (CHANGE 11)
@@ -6376,6 +7710,26 @@ bool CBot::MechFire()
 // RETURN it when dropped, HUNT the carrier of it. A bot is sent to take a flag only with the 20 free inventory slots TS asks for
 // (canTakeFlag, read from the speed the game gave it). The restraint, the task and the walk are CHANGE 11's.
 
+// The building an attacker of Strategy was sent for, when it is at that post (CHANGE 29); nullptr else.
+edict_t* StratAttackTarget(const int iIndex)
+{
+	if (iIndex < 1 || iIndex > MAX_PLAYERS)
+		return nullptr;
+
+	// the building the commander sent it for (CHANGE 30)
+	if (const objplan::Order* pCmd = CmdOf(iIndex))
+		return CmdBuilding(*pCmd);
+
+	const ObjBot& st = g_ObjBot[iIndex];
+
+	if (!st.bRunning || st.iRole != objplan::R_ATTACK)
+		return nullptr;
+
+	const int iRow = ObjRowOf(st.iObj);
+
+	return iRow < 0 ? nullptr : ObjBuildingEdict(g_Obj, iRow);
+}
+
 // The side a bot plays for: pev->team where the plugin stamps it, TS's team number on its own capture game
 int CBot::ObjSide() const
 {
@@ -6384,8 +7738,14 @@ int CBot::ObjSide() const
 
 bool CBot::ObjPlay() const
 {
-	return gBotGlobals.IsMod(MOD_TS) && m_pEdict != nullptr && pev != nullptr && !IsRoamer() && m_stSquad == nullptr &&
-		!(pev->flags & FL_FROZEN) && ObjNow().bOn;
+	if (!gBotGlobals.IsMod(MOD_TS) || m_pEdict == nullptr || pev == nullptr || IsRoamer() || (pev->flags & FL_FROZEN))
+		return false;
+
+	// a bot under the commander's order plays it, whatever the objectives' switch says (CHANGE 30)
+	if (CmdOf(ENTINDEX(m_pEdict)) != nullptr)
+		return true;
+
+	return m_stSquad == nullptr && ObjNow().bOn;
 }
 
 // A bot with nothing to do asks for a post. True when it has been given a task for one, or told to wait a moment for one.
@@ -6402,12 +7762,45 @@ bool CBot::ObjLookForNewTasks(const int iSchedule)
 	ObjBot& st = g_ObjBot[iIndex];
 	const float fNow = gpGlobals->time;
 
-	// a post that was queued and is gone without finishing: its path failed, or something flushed it
+	// a post that was queued and is gone without finishing: its path failed, or something flushed it (an order is never given up:
+	// it ends when the plugin ends it)
 	if (st.bRunning)
 	{
 		st.bRunning = false;
-		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+
+		if (!st.bCmd)
+			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 	}
+
+	// the commander's order, ahead of the plan (CHANGE 30)
+	if (const objplan::Order* pCmd = CmdOf(iIndex))
+	{
+		// a wave of orders asks for its paths over a few seconds, as a wave of posts does (ObjNow starts the count again each second)
+		if (ObjNow().iStarts >= OBJ_STARTS_PER_READ)
+		{
+			AddTask(CBotTask(BOT_TASK_WAIT, iSchedule, nullptr, 0, 0.4f));
+			return true;
+		}
+
+		g_Obj.iStarts++;
+
+		st.bRunning = true;
+		st.bCmd = true;
+		st.iCmdSerial = pCmd->serial;
+		st.iObj = 0;
+		st.iRole = 0;
+		st.iTarget = 0;
+		st.iGoalWpt = -1;
+		st.nAsks = 0;
+		st.fNextAsk = 0.0f;
+		st.bHere = false;
+		st.bWalking = false;
+
+		AddTask(CBotTask(BOT_TASK_TS_OBJECTIVE, iSchedule));
+		return true;
+	}
+
+	st.bCmd = false;
 
 	const objplan::Assign& a = ObjNow().assign[iIndex];
 
@@ -6494,7 +7887,9 @@ void CBot::ObjUpkeep()
 	if (st.bRunning && !bHasTask)
 	{
 		st.bRunning = false;
-		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
+
+		if (!st.bCmd)
+			ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 	}
 
 	if (bHasTask)
@@ -6521,17 +7916,23 @@ void CBot::ObjUpkeep()
 
 	st.fNextAdopt = fNow + 1.0f;
 
-	// a post in the plan, and the bot out on a stock walk: nothing else queued that matters
+	// a post in the plan, or the commander's order (CHANGE 30), and the bot out on a stock walk: nothing else queued that matters
 	const objplan::Assign& a = ObjNow().assign[iIndex];
+	const bool bCmd = CmdOf(iIndex) != nullptr;
+
+	// an order takes a bot out of a squad it follows (STRATEGY.txt 14.1)
+	if (bCmd && m_stSquad != nullptr)
+		SetFollowTarget(nullptr);
+
 	const CBotTask* pFront = m_Tasks.CurrentTask();
 
-	if (a.role == objplan::R_NONE || m_pEnemy != nullptr || pFront == nullptr || pFront->Task() != BOT_TASK_FIND_PATH ||
-		ObjIsBlocked(st, a.obj, fNow))
+	if ((!bCmd && a.role == objplan::R_NONE) || m_pEnemy != nullptr || pFront == nullptr || pFront->Task() != BOT_TASK_FIND_PATH ||
+		(!bCmd && ObjIsBlocked(st, a.obj, fNow)))
 		return;
 
-	const int iRow = ObjRowOf(a.obj);
+	const int iRow = bCmd ? -1 : ObjRowOf(a.obj);
 
-	if (iRow < 0 || !objplan::roleValid(&g_Obj.row[iRow], a.role, ObjSide(), iIndex))
+	if (!bCmd && (iRow < 0 || !objplan::roleValid(&g_Obj.row[iRow], a.role, ObjSide(), iIndex)))
 		return;
 
 	static const eBotTask s_Keep[] = { BOT_TASK_NORMAL_ATTACK, BOT_TASK_PICKUP_ITEM, BOT_TASK_USE, BOT_TASK_WAIT_FOR_LIFT,
@@ -6572,13 +7973,24 @@ void CBot::ObjRunTask(bool& bDone)
 		return;
 	}
 
+	// the commander's order (CHANGE 30): one that ended, a new one, or one that comes over a post of the plan ends the task, and the
+	// next think starts what is due
+	const objplan::Order* pCmd = CmdOf(iIndex);
+
+	if (st.bCmd ? (pCmd == nullptr || pCmd->serial != st.iCmdSerial) : pCmd != nullptr)
+	{
+		st.bRunning = false;
+		bDone = true;
+		return;
+	}
+
 	const ObjWorld& world = ObjNow();
 	const objplan::Assign& a = world.assign[iIndex];
-	const int iRow = ObjRowOf(a.obj);
+	const int iRow = st.bCmd ? -1 : ObjRowOf(a.obj);
 
 	// the plan has no post for it now, or the post makes no sense any more: the task is done, and the next think asks again
-	if (a.role == objplan::R_NONE || iRow < 0 || ObjIsBlocked(st, a.obj, fNow) ||
-		!objplan::roleValid(&world.row[iRow], a.role, ObjSide(), iIndex))
+	if (!st.bCmd && (a.role == objplan::R_NONE || iRow < 0 || ObjIsBlocked(st, a.obj, fNow) ||
+		!objplan::roleValid(&world.row[iRow], a.role, ObjSide(), iIndex)))
 	{
 		st.bRunning = false;
 		bDone = true;
@@ -6588,7 +8000,7 @@ void CBot::ObjRunTask(bool& bDone)
 	// the plan's word is the bot's: a new post, or a carrier's new zone, starts the walk again
 	const int iRole = static_cast<int>(a.role);
 
-	if (a.obj != st.iObj || iRole != st.iRole || a.target != st.iTarget)
+	if (!st.bCmd && (a.obj != st.iObj || iRole != st.iRole || a.target != st.iTarget))
 	{
 		st.iObj = a.obj;
 		st.iRole = iRole;
@@ -6600,15 +8012,86 @@ void CBot::ObjRunTask(bool& bDone)
 		st.bWalking = false;
 	}
 
-	const objplan::Obj& o = world.row[iRow];
 	const Vector vOrigin = pev->origin;
 
-	Vector vMark(o.x, o.y, o.z + OBJ_WPT_HEIGHT);    // where it wants to be
+	Vector vMark(0, 0, 0);                           // where it wants to be
 	float fHere = 0.0f;                              // how near across the floor is there
 	bool bHold = false;                              // it stands there, in a ring, and walks about it now and then
 	bool bTrack = false;                             // the mark is a player, who moves
 	bool bStay = false;                              // it stays near the mark and follows when it gets far
 	int iRing = -1;                                  // the row whose waypoints it may stand on
+	bool bShuffle = true;                            // at its mark it walks among the row's waypoints now and then
+	bool bFace = false;                              // at its mark it looks at vFace (CHANGE 29)
+	Vector vFace(0, 0, 0);
+	bool bUse = false;                               // at its mark it holds the use key (CHANGE 29)
+	int iNearWpt = -1;                               // the waypoint nearest the mark, for a mark with no ring
+	bool bNearestNow = false;                        // that waypoint is worked out from where the mark is now (a carrier, an order)
+	bool bBuildGoals = false;                        // a builder: it walks to one of the few waypoints nearest its frame
+	float fStayNear = OBJ_ESCORT_STAY;               // an escort or a follower stands this near its player
+	float fStayFar = OBJ_ESCORT_FOLLOW;              // and walks after him when he is farther
+
+	if (st.bCmd)
+	{
+		// the commander's order (CHANGE 30): a point, a zone, a building or a player of the side; objplan::orderShape says how
+		const objplan::Order& c = *pCmd;
+		const objplan::OrderShape s = objplan::orderShape(c);
+
+		vMark = Vector(c.x, c.y, c.z + OBJ_WPT_HEIGHT);   // the plugin gives a floor point
+		fHere = s.here;
+		bHold = s.hold;
+		bShuffle = false;
+		bNearestNow = true;
+
+		if (c.kind == objplan::O_ATTACK)
+		{
+			// near its building, outside it by the standoff, facing it; fallen, it stands where it is until the plugin ends the order
+			const edict_t* pBld = CmdBuilding(c);
+
+			if (pBld == nullptr)
+			{
+				vMark = vOrigin;
+				fHere = ST_ATTACK_STANDOFF;
+			}
+			else
+			{
+				const Vector vMid = (pBld->v.absmin + pBld->v.absmax) * 0.5f;
+				const Vector vHalf = (pBld->v.absmax - pBld->v.absmin) * 0.5f;
+
+				vMark = Vector(vMid.x, vMid.y, pBld->v.absmin.z + OBJ_WPT_HEIGHT);
+				fHere = std::sqrt(vHalf.x * vHalf.x + vHalf.y * vHalf.y) + ST_ATTACK_STANDOFF;
+				bFace = true;
+				vFace = vMid;
+			}
+		}
+		else if (c.kind == objplan::O_FOLLOW)
+		{
+			// his player, while he lives and is of the side; else it stays where it is until the plugin ends the order
+			const edict_t* pLeader = ObjPlayerEdict(c.target);
+
+			if (pLeader == nullptr || pLeader->v.team != c.side || pLeader == m_pEdict)
+			{
+				vMark = vOrigin;
+				fHere = objplan::ORDER_REACH;
+				bHold = true;
+			}
+			else
+			{
+				vMark = pLeader->v.origin;
+				bTrack = true;
+				bStay = true;
+				fStayNear = objplan::ORDER_FOLLOW_NEAR;
+				fStayFar = objplan::ORDER_FOLLOW_FAR;
+			}
+		}
+	}
+	else
+	{
+	const objplan::Obj& o = world.row[iRow];
+
+	vMark = Vector(o.x, o.y, o.z + OBJ_WPT_HEIGHT);
+	iNearWpt = world.iNearWpt[iRow];
+	bNearestNow = a.role == objplan::R_CARRY;
+	bBuildGoals = a.role == objplan::R_BUILD;
 
 	switch (a.role)
 	{
@@ -6682,6 +8165,64 @@ void CBot::ObjRunTask(bool& bDone)
 		break;
 	}
 
+	// Strategy's buildings (CHANGE 29)
+	case objplan::R_ATTACK:
+	case objplan::R_DEFEND:
+	case objplan::R_BUILD:
+	{
+		const edict_t* pBld = ObjBuildingEdict(world, iRow);
+
+		if (pBld == nullptr)
+		{
+			g_Obj.fNextRead = 0.0f;
+			st.bRunning = false;
+			bDone = true;
+			return;
+		}
+
+		const Vector vMin = pBld->v.absmin;
+		const Vector vMax = pBld->v.absmax;
+		const Vector vMid = (vMin + vMax) * 0.5f;
+
+		// a point inside the box as near the given one as may be, 8 units in from its faces
+		const auto inside = [](const float f, const float fLo, const float fHi)
+		{
+			return fHi - fLo > 16.0f ? std::max(fLo + 8.0f, std::min(fHi - 8.0f, f)) : (fLo + fHi) * 0.5f;
+		};
+
+		bHold = true;
+		iRing = iRow;
+
+		if (a.role == objplan::R_BUILD)
+		{
+			// the nearest point of the frame across the floor is the mark; there it looks at the nearest point of the frame from its
+			// eye and holds the use key, which st_build's builders are (aim_slot: the eye's line within st_eng_range of the box)
+			const Vector vEye = vOrigin + pev->view_ofs;
+
+			vMark = Vector(std::max(vMin.x, std::min(vMax.x, vOrigin.x)), std::max(vMin.y, std::min(vMax.y, vOrigin.y)), o.z + OBJ_WPT_HEIGHT);
+			fHere = ST_BUILD_REACH;
+			bShuffle = false;
+			bFace = true;
+			vFace = Vector(inside(vEye.x, vMin.x, vMax.x), inside(vEye.y, vMin.y, vMax.y), inside(vEye.z, vMin.z, vMax.z));
+			bUse = true;
+		}
+		else
+		{
+			vMark = Vector(vMid.x, vMid.y, o.z + OBJ_WPT_HEIGHT);
+			fHere = o.radius + (a.role == objplan::R_ATTACK ? ST_ATTACK_STANDOFF : ST_DEFEND_NEAR);
+
+			// an attacker stands and faces it: its eyes then list it, and FindEnemy takes it when nobody else is in sight
+			if (a.role == objplan::R_ATTACK)
+			{
+				bShuffle = false;
+				bFace = true;
+				vFace = vMid;
+			}
+		}
+
+		break;
+	}
+
 	case objplan::R_ESCORT:
 	case objplan::R_HUNT:
 	{
@@ -6706,6 +8247,7 @@ void CBot::ObjRunTask(bool& bDone)
 		bDone = true;
 		return;
 	}
+	}
 
 	const float fFlat = Vector(vMark.x - vOrigin.x, vMark.y - vOrigin.y, 0.0f).Length();
 	const float fDz = vMark.z - vOrigin.z;
@@ -6715,7 +8257,7 @@ void CBot::ObjRunTask(bool& bDone)
 	if (bHold)
 		bHere = fFlat <= fHere && std::fabs(fDz) <= OBJ_WPT_Z_RANGE;
 	else if (bStay)
-		bHere = fFlat <= (st.bHere ? OBJ_ESCORT_FOLLOW : OBJ_ESCORT_STAY) && std::fabs(fDz) <= OBJ_WPT_Z_RANGE * 2.0f;
+		bHere = fFlat <= (st.bHere ? fStayFar : fStayNear) && std::fabs(fDz) <= OBJ_WPT_Z_RANGE * 2.0f;
 	else if (bTrack)
 		bHere = fFlat <= OBJ_HUNT_CLOSE && std::fabs(fDz) <= OBJ_WPT_Z_RANGE;
 
@@ -6728,8 +8270,23 @@ void CBot::ObjRunTask(bool& bDone)
 		StopMoving();
 		m_CurrentLookTask = BOT_LOOK_TASK_LOOK_AROUND;
 
+		// a builder or an attacker of Strategy looks at its building; a builder holds the use key on it (CHANGE 29)
+		if (bFace)
+		{
+			CBotTask* pPost = m_Tasks.CurrentTask();
+
+			if (pPost != nullptr && pPost->Task() == BOT_TASK_TS_OBJECTIVE)
+			{
+				pPost->SetVector(vFace);
+				m_CurrentLookTask = BOT_LOOK_TASK_FACE_TASK_VECTOR;
+			}
+		}
+
+		if (bUse)
+			pev->button |= IN_USE;
+
 		// a bot holding a ring walks to another waypoint of it now and then, so that a ring of bots spreads
-		if (bHold && iRing >= 0 && world.nWpt[iRing] > 1 && fNow >= st.fNextShuffle)
+		if (bHold && bShuffle && iRing >= 0 && world.nWpt[iRing] > 1 && fNow >= st.fNextShuffle)
 		{
 			st.fNextShuffle = fNow + RANDOM_FLOAT(OBJ_SHUFFLE_LEAST, OBJ_SHUFFLE_MOST);
 
@@ -6751,11 +8308,16 @@ void CBot::ObjRunTask(bool& bDone)
 	if (!bTrack && iGoal == -1)
 	{
 		if (iRing >= 0 && world.nWpt[iRing] > 0)
-			iGoal = world.iWpt[iRing][iIndex % world.nWpt[iRing]];
-		else if (a.role == objplan::R_CARRY)
+		{
+			// a builder walks to one of the waypoints nearest its frame (CHANGE 29), the others spread over the ring
+			const int nGoals = bBuildGoals ? std::min(world.nWpt[iRing], ST_BUILD_GOALS) : world.nWpt[iRing];
+
+			iGoal = world.iWpt[iRing][iIndex % nGoals];
+		}
+		else if (bNearestNow)
 			iGoal = ObjNearestWaypoint(vMark);
 		else
-			iGoal = world.iNearWpt[iRow];
+			iGoal = iNearWpt;
 
 		st.iGoalWpt = iGoal;
 	}
@@ -6763,7 +8325,67 @@ void CBot::ObjRunTask(bool& bDone)
 	const bool bNearMark = fFlat <= OBJ_STRAIGHT_FLAT && std::fabs(fDz) <= OBJ_STRAIGHT_HEIGHT;
 	bool bAsk = false;
 
-	if (!bNearMark && fNow >= st.fNextAsk)
+	// OFF THE WAYPOINTS (CHANGE 36). A path starts at a waypoint in sight within REACHABLE_RANGE of the bot (BOT_TASK_FIND_PATH). On a
+	// big map a commanded bot is often farther from all of them, having walked straight to a point of its last order: every path it
+	// asked for failed, and it stood there, order after order. It walks straight instead, to its mark when that is near, else to the
+	// nearest waypoint, and to the other of the two when it gets nowhere.
+	if (st.bCmd && !bNearMark && (fNow >= st.fNextOff || st.fNextOff > fNow + 2.0f))
+	{
+		const bool bWas = st.bOff;
+
+		st.fNextOff = fNow + 1.0f;
+		st.bOff = WaypointLocations.NearestWaypoint(vOrigin, REACHABLE_RANGE, m_iLastFailedWaypoint) == -1;
+		st.iOffWpt = -1;
+
+		if (st.bOff)
+		{
+			float fBest = OBJ_OFF_FAR;
+			bool bWalled = false;
+
+			for (int i = 0; i < num_waypoints; i++)
+			{
+				if (!ObjWaypointUsable(i))
+					continue;
+
+				const float f = (WaypointOrigin(i) - vOrigin).Length();
+
+				if (f >= fBest)
+					continue;
+
+				// one behind a wall leads nowhere (CHANGE 41); with none left it walks straight to its mark
+				if (OffWalled(m_pEdict, vOrigin, WaypointOrigin(i)))
+				{
+					bWalled = true;
+					continue;
+				}
+
+				fBest = f;
+				st.iOffWpt = i;
+			}
+
+			if (bWalled)
+				g_Off.nWalled++;
+		}
+		else
+			st.bOffAlt = false;
+
+		if (st.bOff && !bWas)
+			g_Off.nBegun++;
+		else if (!st.bOff && bWas)
+			g_Off.nToWpt++;
+	}
+
+	if (st.bCmd && st.bOff && bNearMark)
+	{
+		st.bOff = false;
+		g_Off.nToMark++;
+	}
+
+	OffLog(fNow);
+
+	const bool bOff = st.bCmd && st.bOff && !bNearMark;
+
+	if (!bOff && !bNearMark && fNow >= st.fNextAsk)
 	{
 		if (bTrack)
 		{
@@ -6794,7 +8416,57 @@ void CBot::ObjRunTask(bool& bDone)
 	}
 
 	// straight to the mark: the last of the way, or a mark no path leads to; a bot that gets nowhere gives the post up
-	SetMoveVector(vMark);
+	if (bOff)
+	{
+		// no waypoint vouches for the ground here: it looks for a drop or water ahead and walks round it
+		if (fNow >= st.fNextLook || st.fNextLook > fNow + 1.0f)
+		{
+			st.fNextLook = fNow + 0.2f;
+
+			const Vector vTo = st.iOffWpt >= 0 && (fFlat > OBJ_OFF_STRAIGHT) != st.bOffAlt ? WaypointOrigin(st.iOffWpt) : vMark;
+			Vector vDir = Vector(vTo.x - vOrigin.x, vTo.y - vOrigin.y, 0.0f);
+			const float fLength = vDir.Length();
+
+			st.vOffTo = vTo;
+
+			if (fLength > 1.0f && (pev->flags & FL_ONGROUND) != 0)
+			{
+				constexpr float TURNS[7] = { 0.0f, 35.0f, -35.0f, 70.0f, -70.0f, 105.0f, -105.0f };
+				bool bSafe = false;
+
+				vDir = vDir / fLength;
+
+				for (const float fTurn : TURNS)
+				{
+					const float fRad = fTurn * 0.0174533f;
+					const Vector vTry = Vector(vDir.x * std::cos(fRad) - vDir.y * std::sin(fRad), vDir.x * std::sin(fRad) + vDir.y * std::cos(fRad), 0.0f);
+
+					if (!OffStepsSafe(m_pEdict, vOrigin, vTry))
+						continue;
+
+					bSafe = true;
+
+					if (fTurn != 0.0f)
+					{
+						g_Off.nTurned++;
+						st.vOffTo = vOrigin + vTry * 160.0f;
+					}
+
+					break;
+				}
+
+				if (!bSafe)
+				{
+					g_Off.nNoWay++;
+					st.vOffTo = vOrigin;
+				}
+			}
+		}
+
+		SetMoveVector(st.vOffTo);
+	}
+	else
+		SetMoveVector(vMark);
 
 	if (!st.bWalking)
 	{
@@ -6809,6 +8481,21 @@ void CBot::ObjRunTask(bool& bDone)
 	}
 	else if (fNow - st.fProgressTime > OBJ_PROGRESS_TIME)
 	{
+		// an order is never given up (the plugin lets it lapse): a new path is asked for (CHANGE 30)
+		if (st.bCmd)
+		{
+			st.iGoalWpt = -1;
+			st.nAsks = 0;
+			st.fNextAsk = fNow + OBJ_ASK_AGAIN;
+			st.bWalking = false;
+			st.bOffAlt = !st.bOffAlt;
+
+			if (bOff)
+				g_Off.nNowhere++;
+
+			return;
+		}
+
 		ObjBlock(st, st.iObj, fNow + OBJ_BLOCK_FOR);
 		st.bRunning = false;
 		bDone = true;
@@ -6835,8 +8522,9 @@ bool CBot::ObjCarrierRuns() const
 bool CBot::WantToFindEnemy() const
 {
 	if (gBotGlobals.IsMod(MOD_TS)) {
-		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11)
-		if (ObjCarrierRuns())
+		// a bot running the uplink or a flag to its mark looks for no fight on the way (CHANGE 11), nor one on its way under a
+		// move order (CHANGE 30)
+		if (ObjCarrierRuns() || CmdQuiet(m_pEdict))
 			return false;
 
 		// a roaming citizen looks for a fight only when it has one: its attacker, or the players it
@@ -9004,7 +10692,7 @@ bool CBot::UpdateVisibles()
 			gBotGlobals.m_HiveMind.AddStructure(pEntity, i);
 
 		// finally run a traceline
-		if (!FVisible(pEntity))
+		if (!FVisibleAgain(pEntity, i))
 		{
 			m_pVisibles->setVisible(i, false);
 			continue;
@@ -9743,7 +11431,8 @@ Vector CBot::GetAimVector(const edict_t* pBotEnemy)
 		const float flY = RANDOM_FLOAT(-fleY, fleY);
 		const float flZ = RANDOM_FLOAT(-fleZ, fleZ);
 
-		m_vOffsetVector = Vector(flX, flY, flZ);
+		// near the edge of the haze it aims wilder, up to twice (CHANGE 35)
+		m_vOffsetVector = Vector(flX, flY, flZ) * haze::blur(HazeSight(), DistanceFromEdict(pBotEnemy));
 
 		if (m_bZoom)
 			m_vOffsetVector = m_vOffsetVector * 0.5f;
@@ -9803,9 +11492,121 @@ float CBot::DistanceFromEdict(const edict_t* pEntity) const
 	return DistanceFrom(EntityOrigin(pEntity));
 }
 
+// Whether the haze, or on a Strategy map a vehicle's smoke, hides this from a player where the bot stands, so from the bot too (CHANGE 35).
+bool CBot::InHaze(const edict_t* pEntity) const
+{
+	if (pEntity == nullptr)
+		return false;
+
+	if (haze::hides(HazeSight(), DistanceFromEdict(pEntity)))
+		return true;
+
+	return StratOn() && SmokeBetween(GetGunPosition(), EntityOrigin(pEntity));
+}
+
+namespace
+{
+	// WHAT A STANDING BOT SAW A MOMENT AGO (CHANGE 52, bot_sight.h)
+	sight::Place g_SightEye[MAX_PLAYERS + 1];
+	std::vector<sight::Seen> g_SightSeen[MAX_PLAYERS + 1]; // by the bot's edict index, then the thing's; made when first used
+	std::vector<sight::Place> g_SightThing;
+	float g_fSightClock = 0.0f;
+
+	// The bot's eye to a point: nothing between, or the thing itself is what is met first. With bShort the world is asked alone before: where it stands
+	// in the way before the thing's own box begins, no other obstacle can change the answer, and the dear trace against everybody is spared.
+	// Then everybody is asked as a plain box (CHANGE 54): for a line through a man's box the engine works out all his bones, and that only matters
+	// where somebody else's box is what is met first.
+	bool SightRay(const Vector& vEye, const Vector& vTo, const edict_t* pEntity, edict_t* pSelf, const bool bShort)
+	{
+		TraceResult tr;
+
+		if (bShort)
+		{
+			(*g_engfuncs.pfnTraceModel)(vEye, vTo, 0, INDEXENT(0), &tr);
+
+			if (tr.flFraction < 1.0f && !tr.fStartSolid && !tr.fAllSolid &&
+				!sight::reaches(&vEye.x, &tr.vecEndPos.x, &pEntity->v.absmin.x, &pEntity->v.absmax.x))
+				return false;
+
+			gpGlobals->trace_flags |= sight::SIMPLE_BOX; // for the next trace alone: the engine clears it
+			UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);
+
+			const edict_t* pMet = tr.pHit;
+
+			switch (sight::byBoxes(tr.flFraction, pMet == pEntity, pMet != nullptr && pMet->v.solid == SOLID_BSP, tr.fStartSolid || tr.fAllSolid))
+			{
+			case sight::SEEN: return true;
+			case sight::HIDDEN: return false;
+			default: break; // somebody's box is before it: whether he himself is, only his bones tell
+			}
+		}
+
+		UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);
+
+		return tr.flFraction >= 1.0f || tr.pHit == pEntity;
+	}
+}
+
+// FVisible for the round of looks at everything about. On a Strategy map a bot that stands keeps for 3 to 5 seconds what it saw of a thing, or of a man
+// of its own side, that stands too. Not of its enemy, nor of anybody who may be one: those are looked at every time. rcbot_st_sight 0: never.
+bool CBot::FVisibleAgain(const edict_t* pEntity, const int iIndex)
+{
+	const int iBot = ENTINDEX(m_pEdict);
+
+	if (!StratOn() || !g_Strat.bSight || pEntity == m_pEnemy || iIndex <= 0 || iIndex >= gpGlobals->maxEntities || iBot <= 0 || iBot > MAX_PLAYERS)
+		return FVisible(pEntity);
+
+	const bool bMan = (pEntity->v.flags & (FL_CLIENT | FL_FAKECLIENT | FL_MONSTER)) != 0;
+
+	if (bMan && (pev->team <= 0 || pEntity->v.team != pev->team))
+		return FVisible(pEntity);
+
+	// another map: its clock starts again, and nothing is where it was
+	if (gpGlobals->time < g_fSightClock || g_SightThing.size() != static_cast<std::size_t>(gpGlobals->maxEntities))
+	{
+		g_SightThing.assign(gpGlobals->maxEntities, sight::Place());
+
+		for (std::vector<sight::Seen>& seen : g_SightSeen)
+			seen.clear();
+	}
+
+	g_fSightClock = gpGlobals->time;
+
+	std::vector<sight::Seen>& vSeen = g_SightSeen[iBot];
+
+	if (vSeen.empty())
+		vSeen.assign(gpGlobals->maxEntities, sight::Seen());
+
+	if (InHaze(pEntity))
+		return false;
+
+	const Vector vEye = GetGunPosition(), vThing = EntityOrigin(pEntity);
+	const std::uint16_t uEye = g_SightEye[iBot].is(&vEye.x, m_pEdict->serialnumber);
+	const std::uint16_t uThing = g_SightThing[iIndex].is(&vThing.x, pEntity->serialnumber);
+	const unsigned uNow = static_cast<unsigned>(gpGlobals->time * 20.0f);
+	sight::Seen& seen = vSeen[iIndex];
+
+	if (!seen.knows(uEye, uThing, uNow, static_cast<unsigned>(iIndex + iBot)))
+		seen.keep(uEye, uThing, uNow, FVisible(pEntity));
+
+	return seen.yes;
+}
+
 bool CBot::FVisible(const edict_t* pEntity)
 {
 	// is this edict visible?
+
+	if (InHaze(pEntity))
+	{
+		if (pEntity == m_pEnemy)
+		{
+			RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
+			RemoveCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
+			RemoveCondition(BOT_CONDITION_SEE_ENEMY);
+		}
+
+		return false;
+	}
 
 	if (pEntity == m_pEnemy)
 	{
@@ -9814,52 +11615,30 @@ bool CBot::FVisible(const edict_t* pEntity)
 	}
 
 	const Vector vOrigin = EntityOrigin(pEntity);
+	const bool bShort = StratOn() && g_Strat.bSight; // the same answer for less (CHANGE 52)
 
-	TraceResult tr;
-
-	// draw a Traceline
-	UTIL_TraceLine(GetGunPosition(), vOrigin, dont_ignore_monsters, pev->pContainingEntity, &tr);
-
-	// Hit something before the edict
-	if (tr.flFraction < 1.0f)
-	{
-		if (tr.pHit == pEntity)
-		{
-			return true;
-		}
-
-		// this is my enemy, and i probably cant see his body area
-		if (pEntity == m_pEnemy)
-		{
-			// condition...
-			RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
-		}
-
-		// find out if we can see its head then
-
-		// svencoop only
-		/*if( (gBotGlobals.IsMod(MOD_SVENCOOP)) && (pEntity->v.flags & FL_MONSTER) )*/
-		{
-			bool bCanSeeHead = true;
-
-			UTIL_TraceLine(GetGunPosition(), pEntity->v.origin + pEntity->v.view_ofs, dont_ignore_monsters, pev->pContainingEntity, &tr);
-
-			if (tr.flFraction < 1.0f)
-				bCanSeeHead = tr.pHit == pEntity;
-
-			if (bCanSeeHead)
-			{
-				if (m_pEnemy == pEntity)
-				{
-					UpdateCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
-				}
-
-				return true;
-			}
-		}
-	}
-	else
+	if (SightRay(GetGunPosition(), vOrigin, pEntity, pev->pContainingEntity, bShort))
 		return true;
+
+	// something is before the edict
+
+	// this is my enemy, and i probably cant see his body area
+	if (pEntity == m_pEnemy)
+	{
+		// condition...
+		RemoveCondition(BOT_CONDITION_SEE_ENEMY_BODY);
+	}
+
+	// find out if we can see its head then
+	if (SightRay(GetGunPosition(), pEntity->v.origin + pEntity->v.view_ofs, pEntity, pev->pContainingEntity, bShort))
+	{
+		if (m_pEnemy == pEntity)
+		{
+			UpdateCondition(BOT_CONDITION_SEE_ENEMY_HEAD);
+		}
+
+		return true;
+	}
 
 	if (pEntity == m_pEnemy)
 	{
@@ -11403,14 +13182,15 @@ bool CBot::CanPickup(const edict_t* pPickup) const
 		// tsm_bot_powerups keeps the bots off them (BotPowerupsAllowed, CHANGE 10).
 		if (std::strncmp(szClassname, "ts_powerup", 10) == 0)
 			return BotPowerupsAllowed();
-		if (std::strcmp(szClassname, "ts_groundweapon") == 0)
+		if (std::strcmp(szClassname, "ts_groundweapon") == 0 && CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f)
 			return true;
 		// a weapon somebody let go of or had knocked out of his hands (TS's WorldGun, taken with USE, which this task presses near it):
 		// only while the bot holds nothing, or a gun with no round in it and none to load, so a disarmed bot goes back for a gun lying
 		// near it and else fights with what it carries (GetBestWeaponId passes over the empty ones; one whose clip is empty is
 		// reloaded) (CHANGE 24)
-		if (std::strcmp(szClassname, "WorldGun") == 0)
-			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || (m_pCurrentWeapon != nullptr && m_pCurrentWeapon->OutOfAmmo());
+		// With rcbot_kit_only that goes for the guns of the map's making as well (CHANGE 37)
+		if (std::strcmp(szClassname, "WorldGun") == 0 || std::strcmp(szClassname, "ts_groundweapon") == 0)
+			return !pev->weaponmodel || !*STRING(pev->weaponmodel) || m_Hand.wasSpent;   // (CHANGE 45)
 	}
 	break;
 	default:
@@ -11728,6 +13508,8 @@ void CBot::RunPlayerMove()
 		}
 	}*/
 
+	CoverMove();   // (CHANGE 51)
+
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
 	// unstuck strafes at full speed): the forward and side moves together are what a player's walk
@@ -11874,9 +13656,40 @@ edict_t* CBot::FindEnemy()
 		m_pVisibles->resetIter();
 		//return NULL;
 
+		// Strategy (CHANGE 29): the other side's buildings are shot only when no other enemy is in sight, the nearest first; the one
+		// shot last is not passed over, as the other enemies are when TS looks again
+		const bool bStrat = gBotGlobals.IsMod(MOD_TS) && StratOn();
+		edict_t* pBuilding = nullptr;
+		float fBuilding = 0.0f;
+		const bool bRocket = bStrat && RocketReady();   // a loaded launcher: vehicles first (CHANGE 38)
+		edict_t* pVehicle = nullptr;
+		float fVehicle = 0.0f;
+
 		while ((pEntity = m_pVisibles->nextVisible()) != nullptr)//!tempStack.IsEmpty() )
 		{
 			//pEntity = tempStack.ChooseFromStack();
+
+			if (bStrat && pEntity != m_pBlockingDoor && (std::strcmp(STRING(pEntity->v.classname), "st_building") == 0 || StratIsVehicle(pEntity)))
+			{
+				if (IsEnemy(pEntity))
+				{
+					const float fDistance = DistanceFromEdict(pEntity);
+
+					if (pBuilding == nullptr || fDistance < fBuilding)
+					{
+						pBuilding = pEntity;
+						fBuilding = fDistance;
+					}
+
+					if (bRocket && StratIsVehicle(pEntity) && (pVehicle == nullptr || fDistance < fVehicle))
+					{
+						pVehicle = pEntity;
+						fVehicle = fDistance;
+					}
+				}
+
+				continue;
+			}
 
 			if (pEntity == pOldEnemy)
 				continue;
@@ -11989,6 +13802,25 @@ edict_t* CBot::FindEnemy()
 					iBestPriority = iPriority;
 				}
 			}
+		}
+
+		// Strategy (CHANGE 29): a building of the other side when nothing else is in sight; at an ATTACK post, the building it was
+		// sent for, in clear sight
+		if (pVehicle != nullptr && (m_pEnemy == nullptr || !mech::menFirst(DistanceFromEdict(m_pEnemy), true)))
+		{
+			m_pEnemy = pVehicle;
+			m_pEnemyRep = nullptr;
+		}
+
+		if (m_pEnemy == nullptr && pBuilding != nullptr)
+			m_pEnemy = pBuilding;
+
+		if (m_pEnemy == nullptr && bStrat)
+		{
+			edict_t* pPost = StratAttackTarget(ENTINDEX(m_pEdict));
+
+			if (pPost != nullptr && IsEnemy(pPost) && DistanceFromEdict(pPost) <= BOT_VIEW_DISTANCE && FVisible(pPost))
+				m_pEnemy = pPost;
 		}
 
 		// The breakable door in the way, when nothing else is a target: the visibles scan can miss a
@@ -12116,6 +13948,874 @@ bool EntityIsAlienStruct(const edict_t* pEdict)
 //
 // return true if pEntity is an enemy and can be damaged
 // return false if not.
+// STRATEGY'S VEHICLE SEATS (CHANGE 31). st_units seats a bot it ordered to board (st_vehicle_board): the vehicle hides it, makes it
+// not solid and noclip, holds it at its seat and is its owner. Here it rides: no walk, no use key (the vehicle reads that as getting
+// out), no jump; a gunner (the gunner's seat, or the tank's commander and his MG) picks the best enemy it sees from its seat
+// (objplan::vehTargetScore: players, soldiers, the other side's vehicles and buildings; a player hidden in a vehicle is not, his
+// vehicle is), looks at it and, once it has aimed at it for VEH_SETTLE, holds attack (and the tank gunner attack2 at infantry): the
+// vehicle lays the turret where it looks and fires the seat's guns. A bot at the wheel (CHANGE 32) is driven by reTS's pilot and presses
+// nothing of driving; the tank's driver is its gunner while the gunner's seat is empty. The view
+// angles are written to pev->angles too, which RunPlayerMove hands the engine as the view.
+namespace
+{
+	struct VehBot
+	{
+		int iTarget = 0;           // the edict it aims at, 0 none
+		int iTargetKind = 0;
+		float fAimedSince = 0.0f;
+		float fNextLook = 0.0f;
+		float fSeen = 0.0f;        // the clock of the last think, so a new map starts clean
+		air::Track own, target;    // how fast its vehicle and its target move (CHANGE 43, 46)
+		float fLaid = 0.0f;        // its gun points at the target since then, 0 it does not
+		float fShell[2] = {};      // when it last pressed for a shell of each of its two guns (CHANGE 46, 47)
+		float fFly[2] = {};        // and how long that one flies
+	};
+
+	VehBot g_VehBot[MAX_PLAYERS + 1];
+
+	air::Vec AirVec(const Vector& v) { return { v.x, v.y, v.z }; }
+	Vector AirBack(const air::Vec& v) { return Vector(v.x, v.y, v.z); }
+
+	// Somebody or something of a side's own that a shot must not meet: its men, soldiers, vehicles and buildings.
+	bool AirIsOwn(edict_t* pEnt, const int iSide)
+	{
+		if (pEnt == nullptr || pEnt->free || pEnt->v.takedamage == DAMAGE_NO || pEnt->v.team != iSide)
+			return false;
+
+		if ((pEnt->v.flags & (FL_CLIENT | FL_MONSTER)) != 0)
+			return !(pEnt->v.effects & EF_NODRAW) && EntityIsAlive(pEnt);
+
+		return StratIsVehicle(pEnt) ? pEnt->v.iuser3 == 0
+			: std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0;
+	}
+
+	// The ammunition a vehicle has left for one of its weapons.
+	float VehAmmo(const edict_t* pVeh, const int iWeapon)
+	{
+		return iWeapon == 0 ? pVeh->v.vuser1.x : (iWeapon == 1 ? pVeh->v.vuser1.y : (iWeapon == 2 ? pVeh->v.vuser1.z : pVeh->v.vuser2.x));
+	}
+
+	// The seat a bot has in its vehicle, from 1: seats 1 to 4 are published (euser1..4), the rest are passengers'.
+	int VehSeatOf(const edict_t* pVeh, const edict_t* pBot)
+	{
+		const edict_t* seats[4] = { pVeh->v.euser1, pVeh->v.euser2, pVeh->v.euser3, pVeh->v.euser4 };
+
+		for (int i = 0; i < 4; i++)
+		{
+			if (seats[i] == pBot)
+				return i + 1;
+		}
+
+		return 5;
+	}
+}
+
+// COVER (CHANGE 51)
+//
+// On Strategy's maps, for bots on foot. SUPPRESSING FIRE (rcbot_st_suppress): the enemy it fought is out of its sight; for 2.6 seconds it fires bursts at the
+// place where it last saw him while others of its side are near, two of them at one place at the most, with nobody of its side in the line and with enough
+// rounds kept. It walks on meanwhile; with a machine gun it kneels and stays. LOW COVER (rcbot_st_cover): with something low between it and an enemy
+// farther than 350 it stays up to seven seconds, up to fire, down to load, when it is hit and in between. Its aim at what it sees is not changed.
+// Cost: five looks a second, one trace each and only with an enemy in sight or lost a moment ago; the count of those near only when all else says yes.
+namespace
+{
+	constexpr int COVER_SIDE_FIRES = 8;
+	constexpr float COVER_TURN = 400.0f;          // degrees a second
+	constexpr float COVER_SPREAD = 26.0f;         // units round the place, a burst
+
+	struct CoverFire
+	{
+		float fUntil = 0.0f;
+		Vector vPlace = Vector(0, 0, 0);
+	};
+
+	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
+	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
+
+	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42; }   // the M60 and the MG42
+}
+
+// Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
+bool CBot::CoverClear(const Vector& vPlace) const
+{
+	TraceResult tr;
+
+	UTIL_TraceLine(GetGunPosition(), vPlace, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+
+	if (tr.pHit != nullptr && !FNullEnt(tr.pHit) && AirIsOwn(tr.pHit, pev->team))
+		return false;
+
+	return !tr.fStartSolid && (tr.flFraction >= 1.0f || (Vector(tr.vecEndPos) - vPlace).Length() < cover::NEAR_PLACE);
+}
+
+void CBot::CoverThink()
+{
+	const float fNow = gpGlobals->time;
+
+	if (m_Cover.nextLook > fNow && m_Cover.nextLook < fNow + 1.0f)
+		return;
+
+	m_Cover.nextLook = fNow + cover::LOOK_EVERY;
+
+	const bool bCover = CVAR_GET_FLOAT("rcbot_st_cover") > 0.0f, bFire = CVAR_GET_FLOAT("rcbot_st_suppress") > 0.0f;
+	const int iSide = pev->team;
+
+	if ((!bCover && !bFire) || !StratOn() || IsRoamer() || !IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f || !objplan::isSide(iSide))
+	{
+		m_Cover.hold.stance = cover::NONE;
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	if (m_Cover.seenAt > fNow || m_Cover.lastFire > fNow + cover::FIRE_FOR + 1.0f)
+		m_Cover = cover::State();   // a new map's clock
+
+	const bool bHit = pev->health < m_Cover.health;
+
+	m_Cover.health = pev->health;
+
+	edict_t* pEnemy = m_pEnemy;
+	const bool bSeen = pEnemy != nullptr && !FNullEnt(pEnemy) && !pEnemy->free && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy) &&
+		((pEnemy->v.flags & FL_CLIENT) || EntityIsSoldier(pEnemy));
+
+	if (bSeen)
+	{
+		const Vector vAt = EntityOrigin(pEnemy);
+
+		m_Cover.seenAt = fNow;
+		m_Cover.at[0] = vAt.x;
+		m_Cover.at[1] = vAt.y;
+		m_Cover.at[2] = vAt.z;
+		m_Cover.target = ENTINDEX(pEnemy);
+		m_Cover.serial = pEnemy->serialnumber;
+		m_Cover.fireTo = 0.0f;
+	}
+	else if (m_Cover.target != 0)
+	{
+		// it fell in front of the bot, or it is long gone
+		pEnemy = INDEXENT(m_Cover.target);
+
+		if (fNow - m_Cover.seenAt > cover::LOST_MOST + cover::FIRE_FOR + 1.0f || pEnemy == nullptr || pEnemy->free ||
+			pEnemy->serialnumber != m_Cover.serial || !EntityIsAlive(pEnemy))
+		{
+			m_Cover.target = 0;
+			m_Cover.fireTo = 0.0f;
+		}
+	}
+
+	if (m_Cover.target == 0)
+	{
+		if (m_Cover.hold.stance != cover::NONE)
+			m_Cover.hold.end(fNow);
+
+		return;
+	}
+
+	const hand::Read gun = HandRead();
+
+	if (!gun.ok || !hand::isGun(gun.type))
+	{
+		m_Cover.hold.stance = cover::NONE;
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	const Vector vPlace(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
+	const float fDist = (vPlace - pev->origin).Length();
+	const bool bRuns = m_Tasks.HasSchedule(BOT_SCHED_RUN_FOR_COVER) && !gun.reloading;
+
+	if (bCover)
+	{
+		cover::Sees s;
+
+		s.enemy = bSeen;
+		s.dist = fDist;
+		s.loading = gun.reloading;
+		s.hit = bHit;
+		s.runs = bRuns || pev->waterlevel > 1 || (pev->flags & FL_ONGROUND) == 0;
+
+		// from a kneeling man's eye toward him: something that is nobody stands right before it
+		if (bSeen && (m_Cover.hold.stance != cover::NONE || (fNow >= m_Cover.hold.rest && fDist >= cover::ENEMY_LEAST)))
+		{
+			TraceResult tr;
+			const Vector vEye(pev->origin.x, pev->origin.y, pev->absmin.z + 31.0f);
+			const Vector vWay = (vPlace - vEye).Normalize() * cover::COVER_NEAR;
+
+			UTIL_TraceLine(vEye, vEye + vWay, dont_ignore_monsters, m_pEdict, &tr);
+			s.low = tr.flFraction < 1.0f && (tr.pHit == nullptr || (tr.pHit->v.flags & (FL_CLIENT | FL_MONSTER)) == 0);
+		}
+
+		m_Cover.hold.step(s, fNow);
+	}
+	else
+		m_Cover.hold.stance = cover::NONE;
+
+	if (!bFire || bSeen || m_Cover.hold.stance == cover::DOWN || bRuns)
+	{
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	cover::Fire f;
+
+	f.dist = fDist;
+	f.lostFor = fNow - m_Cover.seenAt;
+	f.sinceMine = fNow - m_Cover.lastFire;
+	f.clip = gun.clip;
+	f.reserve = gun.reserve;
+	f.reloading = gun.reloading;
+
+	if (m_Cover.fireTo > fNow)
+	{
+		f.clear = CoverClear(vPlace);
+
+		if (!cover::goOn(f))
+			m_Cover.fireTo = 0.0f;
+
+		// each look another point round the place
+		m_Cover.aim[0] = vPlace.x + RANDOM_FLOAT(-COVER_SPREAD, COVER_SPREAD);
+		m_Cover.aim[1] = vPlace.y + RANDOM_FLOAT(-COVER_SPREAD, COVER_SPREAD);
+		m_Cover.aim[2] = vPlace.z + RANDOM_FLOAT(-4.0f, COVER_SPREAD);
+		return;
+	}
+
+	for (const CoverFire& c : g_CoverFires[iSide])
+	{
+		if (c.fUntil > fNow && c.fUntil < fNow + cover::FIRE_FOR + 1.0f && (c.vPlace - vPlace).Length() < 300.0f)
+			f.others++;
+	}
+
+	if (!cover::mayStart(f) || (HazeSight() > 0.0f && fDist > HazeSight()) || SmokeBetween(GetGunPosition(), vPlace))
+		return;
+
+	// people of its side who have something of it
+	for (int i = 1; i <= gpGlobals->maxClients && f.mates == 0; i++)
+	{
+		edict_t* pMate = INDEXENT(i);
+
+		if (pMate == nullptr || pMate->free || pMate == m_pEdict || pMate->v.team != iSide || (pMate->v.effects & EF_NODRAW) != 0 || !EntityIsAlive(pMate))
+			continue;
+
+		if ((pMate->v.origin - pev->origin).Length() < cover::MATES_IN || (pMate->v.origin - vPlace).Length() < cover::MATES_IN)
+			f.mates++;
+	}
+
+	if (f.mates == 0)
+		return;
+
+	f.clear = CoverClear(vPlace);
+
+	if (!cover::start(f))
+		return;
+
+	m_Cover.fireFrom = fNow;
+	m_Cover.fireTo = fNow + cover::FIRE_FOR;
+	m_Cover.lastFire = m_Cover.fireTo;
+	m_Cover.heavy = CoverHeavyGun(gun.type);
+	m_Cover.aim[0] = vPlace.x;
+	m_Cover.aim[1] = vPlace.y;
+	m_Cover.aim[2] = vPlace.z;
+
+	CoverFire& c = g_CoverFires[iSide][g_iCoverNext[iSide]];
+
+	g_iCoverNext[iSide] = (g_iCoverNext[iSide] + 1) % COVER_SIDE_FIRES;
+	c.fUntil = m_Cover.fireTo;
+	c.vPlace = vPlace;
+}
+
+// Right before the bot's command goes to the engine: the keys and the view of what CoverThink said.
+void CBot::CoverMove()
+{
+	const float fNow = gpGlobals->time;
+	const cover::Stance stance = m_Cover.hold.stance;
+	const bool bFires = m_Cover.fireTo > fNow && m_Cover.fireTo < fNow + cover::FIRE_FOR + 1.0f;
+
+	if ((stance == cover::NONE && !bFires) || !IsAlive() || (pev->effects & EF_NODRAW) != 0)
+	{
+		m_Cover.ownView = false;
+		return;
+	}
+
+	if (stance != cover::NONE || (bFires && m_Cover.heavy))
+	{
+		m_fMoveSpeed = 0.0f;
+		m_fStrafeSpeed = 0.0f;
+		pev->button &= ~(IN_JUMP | IN_ALT1 | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT | IN_DUCK);
+
+		if (stance == cover::DOWN || (stance == cover::NONE && m_Cover.heavy))
+			pev->button |= IN_DUCK;
+		if (stance == cover::DOWN)
+			pev->button &= ~IN_ATTACK;   // his rounds would go into the cover
+	}
+
+	// with the enemy in sight the bot aims as ever
+	if (fNow - m_Cover.seenAt <= cover::LOOK_EVERY * 1.5f)
+	{
+		m_Cover.ownView = false;
+		return;
+	}
+
+	const Vector vTo = bFires ? Vector(m_Cover.aim[0], m_Cover.aim[1], m_Cover.aim[2]) : Vector(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
+	Vector vWant = UTIL_VecToAngles(vTo - GetGunPosition());
+
+	if (vWant.x > 180.0f)
+		vWant.x -= 360.0f;
+
+	vWant.x = -vWant.x;   // the view's pitch is the other way round
+
+	if (!m_Cover.ownView)
+	{
+		m_Cover.ownView = true;
+		m_Cover.pitch = pev->v_angle.x;
+		m_Cover.yaw = pev->v_angle.y;
+		m_Cover.viewAt = fNow;
+	}
+
+	const float fMost = COVER_TURN * std::min(std::max(fNow - m_Cover.viewAt, 0.0f), 0.2f);
+
+	m_Cover.viewAt = fNow;
+	m_Cover.pitch = cover::turn(m_Cover.pitch, vWant.x, fMost);
+	m_Cover.yaw = cover::turn(m_Cover.yaw, vWant.y, fMost);
+
+	const float fOldYaw = pev->angles.y;
+
+	pev->v_angle.x = m_Cover.pitch;
+	pev->v_angle.y = m_Cover.yaw;
+	pev->v_angle.z = 0.0f;
+	UTIL_FixAngles(&pev->v_angle);
+	pev->angles = pev->v_angle;
+	cover::keepWay(fOldYaw, pev->angles.y, m_fMoveSpeed, m_fStrafeSpeed);
+
+	// it fires once it looks there
+	if (bFires && std::fabs(cover::turn(0.0f, vWant.y - m_Cover.yaw, 180.0f)) < 4.0f && std::fabs(vWant.x - m_Cover.pitch) < 4.0f &&
+		cover::burst(fNow - m_Cover.fireFrom))
+		pev->button |= IN_ATTACK;
+	else
+		pev->button &= ~IN_ATTACK;
+}
+
+bool CBot::VehThink()
+{
+	edict_t* pVeh = pev->owner;
+
+	if (pVeh == nullptr || !(pev->effects & EF_NODRAW) || !StratIsVehicle(pVeh) || pVeh->v.iuser3 != 0)
+		return false;
+
+	const int iIndex = ENTINDEX(m_pEdict);
+
+	if (iIndex < 1 || iIndex > MAX_PLAYERS)
+		return false;
+
+	VehBot& vb = g_VehBot[iIndex];
+	const float fNow = gpGlobals->time;
+
+	if (vb.fSeen > fNow)
+		vb = VehBot();
+
+	vb.fSeen = fNow;
+
+	// ride: nothing moves it, nothing presses use or jump
+	m_fMoveSpeed = 0.0f;
+	m_fStrafeSpeed = 0.0f;
+	m_fUpSpeed = 0.0f;
+	m_fHoldAttackTime = 0.0f;
+	m_fEndJumpTime = 0.0f;
+	m_fEndDuckTime = 0.0f;
+	pev->button = 0;
+	m_pEnemy = nullptr;
+
+	const int iType = pVeh->v.iuser1;
+
+	// CHANGE 43: the guns of a flying machine; its pilot is flown by reTS as a driver is driven, and only fires the Gunship's rocket pods
+	if (iType == air::TYPE_HELI || iType == air::TYPE_GUNSHIP)
+	{
+		if (CVAR_GET_FLOAT("rcbot_st_air") > 0.0f)
+			AirGunThink(pVeh, VehSeatOf(pVeh, m_pEdict));
+		return true;
+	}
+
+	// CHANGE 32: the tank's driver with the gunner's seat empty lays the turret (reTS's pilot drives; the bot presses no key of driving)
+	const int iRole = objplan::vehRoleNow(iType, VehSeatOf(pVeh, m_pEdict), pVeh->v.euser2 != nullptr);
+
+	// CHANGE 32: the artillery's gunner fires on the side's marks, by the piece's state (it aims at nothing it sees)
+	if (iRole == objplan::SR_ARTY)
+	{
+		if (objplan::vehArtyFires(static_cast<int>(pVeh->v.vuser2.y + 0.5f), static_cast<int>(pVeh->v.vuser2.z + 0.5f), pVeh->v.impulse,
+			CVAR_GET_FLOAT("st_designator") > 0.0f && CVAR_GET_FLOAT("st_designator_bots") > 0.0f))
+			pev->button |= IN_ATTACK;
+		return true;
+	}
+
+	if (!objplan::vehSeatFires(iRole))
+		return true;
+
+	// CHANGE 46: the seat's gun as the vehicle has it; rcbot_st_gunners 0, or a gun not known here: as before, at the target's middle
+	const ground::Gun* pGun = CVAR_GET_FLOAT("rcbot_st_gunners") > 0.0f ? ground::gunOf(iType, iRole == objplan::SR_GUN) : nullptr;
+	const air::Hull hull = { AirVec(pVeh->v.origin), pVeh->v.angles.x, pVeh->v.angles.y, pVeh->v.angles.z };
+	const float fTurret = -180.0f + pVeh->v.controller[0] * 360.0f / 255.0f;
+	air::Aim now;
+
+	if (pGun != nullptr)
+		now = ground::aimNow(*pGun, pVeh->v.controller[pGun->yawByte], pVeh->v.controller[pGun->yawByte + 1]);
+
+	const Vector vEye = pGun != nullptr ? AirBack(air::toWorld(hull, ground::eyeOf(*pGun, now, fTurret))) : pev->origin + pev->view_ofs;
+	// CHANGE 47: what the seat's guns are (a design has others than the type), and which have ammunition left or a missile to lead
+	const float fLoads = CVAR_GET_FLOAT("h9_veh_tank_reload");
+	const ground::Fit fit = pGun != nullptr ? ground::fitOf(*pGun, pVeh->v.weapons, fLoads > 0.0f ? std::max(1.0f, std::min(fLoads, 30.0f)) : 3.0f) : ground::Fit();
+	bool bUse[2] = { false, false };
+	bool bLeads = false;
+
+	for (int i = 0; i < fit.n; i++)
+	{
+		const bool bInAir = ground::leads(fit.gun[i], fNow, vb.fShell[i], vb.fFly[i]);
+
+		bUse[i] = bInAir || VehAmmo(pVeh, fit.gun[i].index) > 0.0f;
+		bLeads = bLeads || bInAir;
+	}
+
+	if (pGun != nullptr && !bUse[0] && !bUse[1])
+	{
+		vb.iTarget = 0;
+		vb.fAimedSince = 0.0f;
+		return true;   // no gun in its slot, or nothing left to fire
+	}
+
+	const int iFor = ground::forArmour(fit, bUse) ? objplan::VT_TANK : objplan::VT_APC;   // as the tank's gunner chooses, or as one with rounds only
+	const float fRange = pGun != nullptr ? ground::rangeOf(fit, bUse) : objplan::vehRange(iType, iRole);
+
+	if (vb.fNextLook <= fNow)
+	{
+		vb.fNextLook = fNow + objplan::VEH_TARGET_EVERY;
+
+		const float fSight = pGun != nullptr ? HazeSight() : 0.0f;
+		edict_t* pBest = nullptr;
+		int iBestKind = 0;
+		float fBestScore = 0.0f;
+		edict_t* pEnt = nullptr;
+
+		while ((pEnt = UTIL_FindEntityInSphere(pEnt, vEye, fRange)) != nullptr)
+		{
+			if (pEnt == m_pEdict || pEnt == pVeh || pEnt->free || pEnt->v.takedamage == DAMAGE_NO)
+				continue;
+
+			int iKind;
+
+			if (StratIsVehicle(pEnt))
+			{
+				if (!StratVehicleIsEnemy(pEnt, pev->team))
+					continue;
+
+				iKind = objplan::VTK_VEHICLE;
+			}
+			else if (std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0)
+			{
+				int iBKind = 0;
+				int iBState = 0;
+
+				StratKindState(pEnt, iBKind, iBState);
+
+				if (objplan::isBarricade(iBKind) || !IsEnemy(pEnt))
+					continue;
+
+				iKind = objplan::VTK_BUILDING;
+			}
+			else if ((pEnt->v.flags & (FL_CLIENT | FL_MONSTER)) != 0)
+			{
+				if ((pEnt->v.effects & EF_NODRAW) || !EntityIsAlive(pEnt) || !IsEnemy(pEnt))
+					continue;
+
+				iKind = objplan::VTK_INFANTRY;
+			}
+			else
+				continue;
+
+			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
+			// what the gun cannot be laid on, and what haze or smoke hides, is no target (CHANGE 46)
+			if (pGun != nullptr && (!((bUse[0] && ground::shotReaches(*pGun, fit.gun[0], hull, AirVec(vAt), now, fTurret, 0.5f)) ||
+				(bUse[1] && ground::shotReaches(*pGun, fit.gun[1], hull, AirVec(vAt), now, fTurret, 0.5f))) || haze::hides(fSight, (vAt - vEye).Length()) || SmokeBetween(vEye, vAt)))
+				continue;
+
+			TraceResult tr;
+
+			UTIL_TraceLine(vEye, vAt, dont_ignore_monsters, ignore_glass, pGun != nullptr ? pVeh : m_pEdict, &tr);
+
+			if (tr.flFraction < 1.0f && tr.pHit != pEnt)
+				continue;
+
+			float fScore = pGun != nullptr ? objplan::vehTargetScore((vAt - vEye).Length(), iKind, iFor, objplan::SR_GUNNER)
+				: objplan::vehTargetScore((vAt - vEye).Length(), iKind, iType, iRole);
+
+			if (bLeads && ENTINDEX(pEnt) == vb.iTarget)
+				fScore = -1.0f;   // a missile is on its way to it: it is led there
+
+			if (pBest == nullptr || fScore < fBestScore)
+			{
+				pBest = pEnt;
+				iBestKind = iKind;
+				fBestScore = fScore;
+			}
+		}
+
+		const int iBest = pBest != nullptr ? ENTINDEX(pBest) : 0;
+
+		if (iBest != vb.iTarget)
+		{
+			vb.iTarget = iBest;
+			vb.iTargetKind = iBestKind;
+			vb.fAimedSince = iBest ? fNow : 0.0f;
+		}
+	}
+
+	edict_t* pTarget = vb.iTarget ? INDEXENT(vb.iTarget) : nullptr;
+
+	if (pTarget == nullptr || pTarget->free)
+	{
+		vb.iTarget = 0;
+		vb.fAimedSince = 0.0f;
+		return true;
+	}
+
+	if (pGun != nullptr)
+	{
+		GroundGunThink(pVeh, *pGun, fit, bUse, pTarget, now, fTurret);
+		return true;
+	}
+
+	// look at it: the player's view pitch is the other way up from UTIL_VecToAngles'
+	const Vector vAt = (pTarget->v.absmin + pTarget->v.absmax) * 0.5f;
+	Vector vAngles = UTIL_VecToAngles(vAt - vEye);
+
+	UTIL_FixAngles(&vAngles);
+	pev->v_angle = Vector(-vAngles.x, vAngles.y, 0.0f);
+	pev->angles = pev->v_angle;
+	pev->ideal_yaw = vAngles.y;
+	pev->idealpitch = -vAngles.x;
+
+	if (objplan::vehMayFire(fNow, vb.fAimedSince))
+	{
+		pev->button |= IN_ATTACK;
+
+		if (objplan::vehUseSecond(iType, iRole, vb.iTargetKind))
+			pev->button |= IN_ATTACK2;
+	}
+
+	return true;
+}
+
+// THE GROUND VEHICLES' GUNS (CHANGE 46). The gunner looks where the gun has to point to meet a target that moves, from a vehicle that moves: a
+// round a frame ahead, a shell as far ahead as it flies and as high as it falls. He fires when the gun, whose angles the vehicle publishes, points
+// there, with nobody of his side in the line; with mp_friendlyfire on no shell either where it would burst beside his own men. At men the tank's
+// gunner lays for the coaxial gun (attack2) while the cannon loads. The arithmetic is ground:: (bot_ground.h).
+void CBot::GroundGunThink(edict_t* pVeh, const ground::Gun& gun, const ground::Fit& fit, const bool* pUse, edict_t* pTarget, const air::Aim& now, const float fTurret)
+{
+	VehBot& vb = g_VehBot[ENTINDEX(m_pEdict)];
+	const float fNow = gpGlobals->time;
+	const int iSide = pev->team;
+	const air::Hull hull = { AirVec(pVeh->v.origin), pVeh->v.angles.x, pVeh->v.angles.y, pVeh->v.angles.z };
+	const air::Vec vOwn = air::track(vb.own, ENTINDEX(pVeh), hull.at, fNow);
+	const air::Vec vEye = air::toWorld(hull, ground::eyeOf(gun, now, fTurret));
+	const air::Vec vPivot = air::toWorld(hull, ground::pivotOf(gun, now, fTurret));
+	const air::Vec vMiddle = AirVec((pTarget->v.absmin + pTarget->v.absmax) * 0.5f);
+	const bool bMan = (pTarget->v.flags & (FL_CLIENT | FL_MONSTER)) != 0;
+	const air::Vec vMoves = (pTarget->v.flags & FL_CLIENT) != 0 ? AirVec(pTarget->v.velocity) : air::track(vb.target, vb.iTarget, vMiddle, fNow);
+	const float fLate = std::max(gpGlobals->frametime, 0.02f);
+	const float fHalf = std::max(std::min(pTarget->v.size.x, pTarget->v.size.y), 16.0f) * 0.5f;
+	const bool bUse[2] = { pUse[0] && ground::shotReaches(gun, fit.gun[0], hull, vMiddle, now, fTurret, -1.0f),
+		pUse[1] && ground::shotReaches(gun, fit.gun[1], hull, vMiddle, now, fTurret, -1.0f) };
+	const int iGun = std::max(ground::next(fit, bUse, bMan, fNow, vb.fShell, vb.fFly), 0);
+	const ground::Shot& shot = fit.gun[iGun];
+	const bool bShell = shot.shell();
+	const air::Vec vMuzzle = air::toWorld(hull, ground::onGun(gun, shot.muzzle, now, fTurret));
+	float fFlight = 0.0f;
+	// a missile flies to where the gun points: at the target itself, from the shot until it lands. The rest are led.
+	const air::Vec vAim = bShell && !shot.guided ? ground::leadShell(vMuzzle, vMiddle, vMoves, vOwn, fLate, fFlight, shot.speed, shot.fall)
+		: air::leadShot(vMiddle, vMoves, vOwn, fLate);
+
+	if (shot.guided)
+		fFlight = air::len(vMiddle - vMuzzle) / shot.speed;
+
+	const air::Aim want = ground::aimAt(gun, hull, vAim, now, fTurret);
+	TraceResult tr = {};
+
+	const air::Vec vLook = air::lookFor(vEye, vPivot, vAim, [&](const air::Vec& from, const air::Vec& to)
+	{
+		TraceResult look;
+
+		UTIL_TraceLine(AirBack(from), AirBack(to), dont_ignore_monsters, dont_ignore_glass, pVeh, &look);
+		return look.fStartSolid ? from : AirVec(look.vecEndPos);
+	}, gun.commander ? air::NEAREST : 0.0f);
+
+	bool bFire = fFlight >= 0.0f && VehAmmo(pVeh, shot.index) > 0.0f && ground::reaches(gun, want, -1.0f) && air::laid(now, want, air::len(vAim - vPivot), bShell ? fHalf * 0.6f : fHalf);
+
+	if (!bFire)
+		vb.fLaid = 0.0f;
+	else if (vb.fLaid <= 0.0f || vb.fLaid > fNow)
+		vb.fLaid = fNow;
+
+	if (bShell && fNow - vb.fLaid < ground::SHELL_STEADY)
+		bFire = false;   // one shell in 3 s: not while the turret still sweeps
+
+	if (bFire && bShell)
+	{
+		// where the target will be, along the shell's arc: the first thing met is the target, or close by it, and nothing of its own side
+		const air::Vec vMeet = shot.guided ? vMiddle : vMiddle + (vMoves - vOwn) * (fLate + fFlight) + vOwn * fFlight;
+		const int iParts = shot.fall * fFlight * fFlight > 400.0f ? 6 : 2;   // a grenade's way is bent: more pieces of it
+		air::Vec vFrom = vMuzzle;
+
+		for (int i = 1; i <= iParts; i++)
+		{
+			const air::Vec vTo = ground::arcAt(vMuzzle, vMeet, fFlight, static_cast<float>(i) / static_cast<float>(iParts), shot.fall);
+
+			UTIL_TraceLine(AirBack(vFrom), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+
+			if (tr.fStartSolid || tr.flFraction < 1.0f)
+				break;
+
+			vFrom = vTo;
+		}
+
+		bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
+			(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMeet)).Length() < shot.blast * 0.6f);
+
+		if (bFire && CVAR_GET_FLOAT("mp_friendlyfire") > 0.0f)
+		{
+			edict_t* pNear = nullptr;
+
+			while (bFire && (pNear = UTIL_FindEntityInSphere(pNear, AirBack(vMeet), shot.blast)) != nullptr)
+				bFire = (pNear->v.flags & (FL_CLIENT | FL_MONSTER)) == 0 || !AirIsOwn(pNear, iSide);
+		}
+	}
+	else if (bFire)
+	{
+		// along the barrel as it points now: nobody of its own side first, and no wall
+		const float fFar = air::len(vAim - vMuzzle);
+		const air::Vec vTo = vMuzzle + air::dirWorld(hull, ground::gunWay(gun, now, fTurret)) * (fFar + 400.0f);
+
+		UTIL_TraceLine(AirBack(vMuzzle), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+		bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
+			(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMuzzle)).Length() > fFar - 100.0f);
+	}
+
+	float fPitch, fYaw;
+
+	air::viewAngles(vLook, fPitch, fYaw);
+	pev->v_angle = Vector(fPitch, fYaw, 0.0f);
+	pev->angles = pev->v_angle;
+	pev->ideal_yaw = fYaw;
+	pev->idealpitch = fPitch;
+
+	if (!bFire || !objplan::vehMayFire(fNow, vb.fAimedSince))
+		return;
+
+	pev->button |= iGun == 0 ? IN_ATTACK : IN_ATTACK2;
+
+	if (bShell && ground::shellShot(fNow, vb.fShell[iGun], shot.every))
+	{
+		vb.fShell[iGun] = fNow;
+		vb.fFly[iGun] = fFlight;
+	}
+	else if (!bShell && fit.n > 1 && bUse[1 - iGun] && !fit.gun[1 - iGun].shell())
+		pev->button |= IN_ATTACK | IN_ATTACK2;   // two guns of rounds on one mount
+}
+
+// THE FLYING MACHINES' GUNS (CHANGE 43). A bot at a door gun, at the Gunship's chin gun or in its pilot's seat (the rocket pods). It fires only at
+// what its gun can reach from where the machine hangs now, that it sees with its own eyes (haze and smoke hide), that is worth the ammunition, and
+// with nobody of its own side in the line, nor near where a rocket lands. The game turns the gun to where the gunner looks; the vehicle shows where
+// the gun points, and the trigger waits until it points at the target. The arithmetic is air:: (bot_air.h).
+void CBot::AirGunThink(edict_t* pVeh, const int iSeat)
+{
+	const air::Gun* pGun = air::gunOf(pVeh->v.iuser1, iSeat);
+
+	if (pGun == nullptr)
+		return;   // a passenger: it rides
+
+	const air::Gun& gun = *pGun;
+	VehBot& vb = g_VehBot[ENTINDEX(m_pEdict)];
+	const float fNow = gpGlobals->time;
+	const int iSide = pev->team;
+	const air::Hull hull = { AirVec(pVeh->v.origin), pVeh->v.angles.x, pVeh->v.angles.y, pVeh->v.angles.z };
+	const air::Vec vOwn = air::track(vb.own, ENTINDEX(pVeh), hull.at, fNow);
+	const int iAmmo = static_cast<int>(gun.weapon == 0 ? pVeh->v.vuser1.x : gun.weapon == 1 ? pVeh->v.vuser1.y : gun.weapon == 2 ? pVeh->v.vuser1.z : pVeh->v.vuser2.x);
+	air::Aim now;
+
+	if (gun.yawByte >= 0)
+		now = air::aimNow(gun, pVeh->v.controller[gun.yawByte], pVeh->v.controller[gun.yawByte + 1]);
+	else if (gun.yawByte == -1)
+		now = air::aimNow(gun, pVeh->v.blending[0], pVeh->v.blending[1]);
+
+	const air::Vec vEye = air::toWorld(hull, gun.eyeTurns ? air::onGun(gun, gun.eye, now) : gun.eye);
+	const air::Vec vPivot = air::toWorld(hull, gun.pivot);
+	const Vector vEyeAt = AirBack(vEye);
+
+	if (vb.fNextLook <= fNow || vb.fNextLook > fNow + 1.0f)
+	{
+		vb.fNextLook = fNow + objplan::VEH_TARGET_EVERY;
+
+		const float fSight = HazeSight();
+		edict_t* pBest = nullptr;
+		int iBestKind = 0;
+		float fBestScore = 0.0f;
+		edict_t* pEnt = nullptr;
+
+		while ((pEnt = UTIL_FindEntityInSphere(pEnt, vEyeAt, air::rangeOf(gun.kind))) != nullptr)
+		{
+			if (pEnt == m_pEdict || pEnt == pVeh || pEnt->free || pEnt->v.takedamage == DAMAGE_NO)
+				continue;
+
+			int iKind;
+
+			if (StratIsVehicle(pEnt))
+			{
+				if (!StratVehicleIsEnemy(pEnt, iSide))
+					continue;
+
+				iKind = air::vehicleClass(pEnt->v.iuser1);
+			}
+			else if (std::strcmp(STRING(pEnt->v.classname), "st_building") == 0 || std::strcmp(STRING(pEnt->v.classname), "turret") == 0)
+			{
+				int iBKind = 0;
+				int iBState = 0;
+
+				StratKindState(pEnt, iBKind, iBState);
+
+				if (objplan::isBarricade(iBKind) || !IsEnemy(pEnt))
+					continue;
+
+				iKind = air::T_BUILDING;
+			}
+			else if ((pEnt->v.flags & (FL_CLIENT | FL_MONSTER)) != 0)
+			{
+				if ((pEnt->v.effects & EF_NODRAW) || !EntityIsAlive(pEnt) || !IsEnemy(pEnt))
+					continue;
+
+				iKind = air::T_MAN;
+			}
+			else
+				continue;
+
+			const Vector vAt = (pEnt->v.absmin + pEnt->v.absmax) * 0.5f;
+			const float fDistance = (vAt - vEyeAt).Length();
+
+			if ((gun.kind == air::GUN_PODS && fDistance < air::PODS_NEAREST) || !air::inArc(gun, air::aimAt(gun, hull, AirVec(vAt)), 1.5f) ||
+				haze::hides(fSight, fDistance) || SmokeBetween(vEyeAt, vAt))
+				continue;
+
+			int iMen = 1;
+
+			if (gun.kind == air::GUN_PODS && iKind == air::T_MAN)
+			{
+				edict_t* pMan = nullptr;
+
+				iMen = 0;
+
+				while (iMen < air::PODS_MEN && (pMan = UTIL_FindEntityInSphere(pMan, vAt, 200.0f)) != nullptr)
+					iMen += (pMan->v.flags & (FL_CLIENT | FL_MONSTER)) != 0 && !(pMan->v.effects & EF_NODRAW) && EntityIsAlive(pMan) && IsEnemy(pMan);
+			}
+
+			if (!air::worth(gun.kind, iKind, iAmmo, gun.load, iMen))
+				continue;
+
+			TraceResult tr;
+
+			UTIL_TraceLine(vEyeAt, vAt, dont_ignore_monsters, ignore_glass, m_pEdict, &tr);
+
+			if (tr.flFraction < 1.0f && tr.pHit != pEnt)
+				continue;
+
+			const float fScore = air::score(gun.kind, iKind, fDistance);
+
+			if (pBest == nullptr || fScore < fBestScore)
+			{
+				pBest = pEnt;
+				iBestKind = iKind;
+				fBestScore = fScore;
+			}
+		}
+
+		const int iBest = pBest != nullptr ? ENTINDEX(pBest) : 0;
+
+		if (iBest != vb.iTarget)
+		{
+			vb.iTarget = iBest;
+			vb.iTargetKind = iBestKind;
+			vb.fAimedSince = iBest ? fNow : 0.0f;
+		}
+	}
+
+	edict_t* pTarget = vb.iTarget ? INDEXENT(vb.iTarget) : nullptr;
+	air::Vec vLook = air::dirWorld(hull, air::gunWay(gun, { 0.0f, gun.kind == air::GUN_PODS ? 0.0f : -10.0f }));   // nobody: out of the door
+	bool bFire = false;
+
+	if (pTarget == nullptr || pTarget->free || pTarget->v.takedamage == DAMAGE_NO)
+	{
+		vb.iTarget = 0;
+		vb.fAimedSince = 0.0f;
+	}
+	else
+	{
+		const air::Vec vMiddle = AirVec((pTarget->v.absmin + pTarget->v.absmax) * 0.5f);
+		const air::Vec vMoves = (pTarget->v.flags & FL_CLIENT) != 0 ? AirVec(pTarget->v.velocity) : air::track(vb.target, vb.iTarget, vMiddle, fNow);
+		const float fLate = std::max(gpGlobals->frametime, 0.02f);
+		const float fHalf = std::max(std::min(pTarget->v.size.x, pTarget->v.size.y), 16.0f) * 0.5f;
+		TraceResult tr;
+
+		if (gun.kind == air::GUN_PODS)
+		{
+			float fFlight = 0.0f;
+			const air::Vec vAim = air::leadRocket(vPivot, vMiddle, vMoves, vOwn, fLate, fFlight);
+
+			vLook = air::unit(vAim - vPivot);
+
+			if (air::inArc(gun, air::aimAt(gun, hull, vAim), 0.5f))
+			{
+				// where they burst: at the target, or at what is before it, and then not at all
+				UTIL_TraceLine(AirBack(vPivot), AirBack(vMiddle), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+				bFire = tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMiddle)).Length() < 120.0f;
+
+				edict_t* pNear = nullptr;
+
+				while (bFire && (pNear = UTIL_FindEntityInSphere(pNear, AirBack(vMiddle), air::PODS_CLEAR)) != nullptr)
+					bFire = !AirIsOwn(pNear, iSide);
+			}
+		}
+		else
+		{
+			const air::Vec vAim = air::leadShot(vMiddle, vMoves, vOwn, fLate);
+			const air::Aim want = air::aimAt(gun, hull, vAim);
+
+			vLook = air::lookFor(vEye, vPivot, vAim, [&](const air::Vec& from, const air::Vec& to)
+			{
+				TraceResult look;
+
+				UTIL_TraceLine(AirBack(from), AirBack(to), dont_ignore_monsters, dont_ignore_glass, pVeh, &look);
+				return look.fStartSolid ? from : AirVec(look.vecEndPos);
+			});
+
+			if (air::inArc(gun, want, 0.0f) && air::laid(now, want, air::len(vAim - vPivot), fHalf))
+			{
+				// along the barrel as it points now: nobody of its own side first, and no wall
+				const air::Vec vMuzzle = air::toWorld(hull, air::onGun(gun, gun.muzzle, now));
+				const air::Vec vTo = vMuzzle + air::dirWorld(hull, air::gunWay(gun, now)) * (air::len(vAim - vMuzzle) + 400.0f);
+
+				UTIL_TraceLine(AirBack(vMuzzle), AirBack(vTo), dont_ignore_monsters, dont_ignore_glass, pVeh, &tr);
+				bFire = !tr.fStartSolid && (tr.pHit == nullptr || !AirIsOwn(tr.pHit, iSide)) &&
+					(tr.flFraction >= 1.0f || tr.pHit == pTarget || (Vector(tr.vecEndPos) - AirBack(vMuzzle)).Length() > air::len(vAim - vMuzzle) - 100.0f);
+			}
+		}
+	}
+
+	float fPitch, fYaw;
+
+	air::viewAngles(vLook, fPitch, fYaw);
+	pev->v_angle = Vector(fPitch, fYaw, 0.0f);
+	pev->angles = pev->v_angle;
+	pev->ideal_yaw = fYaw;
+	pev->idealpitch = fPitch;
+
+	if (bFire && air::mayFire(fNow, vb.fAimedSince))
+		pev->button |= IN_ATTACK;
+}
+
 bool CBot::IsEnemy(edict_t* pEntity)
 {
 	//	int iUser3 = pEntity->v.iuser3;
@@ -12130,6 +14830,16 @@ bool CBot::IsEnemy(edict_t* pEntity)
 	// a monster that fights players is every bot's enemy, a roamer's too (CHANGE 16)
 	if (EntityIsHostileMonster(pEntity))
 		return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
+
+	// Strategy (CHANGE 29): a neutral defender (a soldier of side 99) and a soldier of the other side are enemies on sight; one of its
+	// own side is left to the rule below
+	if (EntityIsSoldier(pEntity) && StratOn() && !IsRoamer())
+	{
+		const int iSoldierSide = pEntity->v.team;
+
+		if (iSoldierSide == ST_NEUTRAL_SIDE || objplan::isFoe(pev->team, iSoldierSide))
+			return pEntity->v.takedamage != DAMAGE_NO && !(pEntity->v.effects & EF_NODRAW) && EntityIsAlive(pEntity);
+	}
 
 	// one of Apollo RP's soldiers: the one that hurt it, and for a faction roamer the soldiers of the sides it is hostile to, a
 	// roamer's rules before (CHANGE 23)
@@ -12308,6 +15018,18 @@ bool CBot::IsEnemy(edict_t* pEntity)
 			// while it stands. Ahead of the breakable rule, which shoots one whenever anybody is near it.
 			if (std::strcmp(szClassname, "turret") == 0)
 				return pev->team > 0 && pEntity->v.team > 0 && pev->team != pEntity->v.team;
+
+			// A building of Strategy (st_build's st_building: a frame, a building, a barricade, the command truck): the other side's,
+			// as its turret is; a barricade only when it stands in the way (CHANGE 29). Only while the map is played as Strategy.
+			// Out of a Strategy match none is an enemy: one never falls to the breakable rules below (CHANGE 33).
+			if (std::strcmp(szClassname, "st_building") == 0)
+				return StratOn() && StratBuildingIsEnemy(pEntity, pev->team, pEntity == m_pBlockingDoor &&
+					m_fBlockingDoorTime + BLOCKING_DOOR_MEMORY > gpGlobals->time);
+
+			// A vehicle of Strategy (CHANGE 31): the other side's, standing; shot, as a building, when nobody else is in sight. Never
+			// the bot's own side's, nobody's, or any out of a Strategy match (CHANGE 33: objplan::vehIsEnemy).
+			if (StratIsVehicle(pEntity))
+				return StratOn() && StratVehicleIsEnemy(pEntity, pev->team);
 
 			if (std::strcmp(szClassname, "func_breakable") == 0)
 			{
@@ -13858,8 +16580,9 @@ bool CBot::WantToFollowEnemy(const edict_t* pEnemy) const
 // return true if bot wants to follow an enemy once out of sight
 // might want to add a few more things to it though
 {
-	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11)
-	if (ObjCarrierRuns())
+	// a bot running the uplink or a flag to its mark follows no enemy (CHANGE 11); one under the commander's order not past its
+	// leash, and a holder none (CHANGE 30)
+	if (ObjCarrierRuns() || !CmdMayChase(m_pEdict, pEnemy))
 		return false;
 
 	std::vector<ga_value> weights;
@@ -15873,7 +18596,10 @@ void CBot::DoTasks()
 		}
 		break;
 		case BOT_TASK_DROP_WEAPON:
-			FakeClientCommand(m_pEdict, "drop");
+			// queued on a message that may be out of date by now: TS throws what is in the hand, so only a gun that is empty
+			// (CHANGE 45); with a kit HandThink takes out another instead
+			if (!gBotGlobals.IsMod(MOD_TS) || (CVAR_GET_FLOAT("rcbot_kit_only") <= 0.0f && hand::spent(HandRead())))
+				FakeClientCommand(m_pEdict, "drop");
 			bDone = true;
 			break;
 		case BOT_TASK_SECONDARY_ATTACK:
@@ -17579,6 +20305,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 				}
 			}
 
+			// gone into the haze: it goes where it last saw him, and shoots no more (CHANGE 35)
+			if (InHaze(m_pEnemy))
+				RemoveCondition(BOT_CONDITION_SEE_ENEMY);
+
 			if (HasCondition(BOT_CONDITION_SEE_ENEMY))
 			{
 				// Do attacking stuff in HERE!!!
@@ -17590,6 +20320,10 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 
 				m_pLastEnemy = m_pEnemy;
 				m_vLastSeeEnemyPosition.SetVector(vEnemyOrigin);
+
+				// near the edge of the haze it needs a moment longer to be sure of him
+				if (gpGlobals->time < m_fFirstSeeEnemyTime + haze::pause(HazeSight(), fEnemyDist))
+					break;
 
 				if (m_pCurrentWeapon && m_pCurrentWeapon->IsMelee())
 				{
@@ -18356,7 +21090,7 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 
 					RememberPosition(vLastEnemyPosition, m_pEnemy, BOT_REMEMBER_LOST_ENEMY);
 					// used to check if enemy has just gone out of FOV
-					if (FVisible(vLastEnemyPosition))
+					if (FVisible(vLastEnemyPosition) && !InHaze(m_pEnemy))
 					{
 						UpdateCondition(BOT_CONDITION_SEE_ENEMY);
 						m_CurrentLookTask = BOT_LOOK_TASK_FACE_ENEMY;

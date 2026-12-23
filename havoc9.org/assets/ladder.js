@@ -6,6 +6,7 @@
 //   ladder/?scope=c:<community>     a community's ladder: the servers its staff count for it
 //   ladder/?scope=s:<server id>     one rated server's own table
 //     with &ladder=dm               the deathmatch ladder (kills only) instead of the match one,
+//     or &ladder=strategy           Strategy's own rating (Strategy matches, on the MATCH ladder),
 //     and &page=N                   further down the board
 //   ladder/?p=<username>            a player: each rating and rank, and the latest matches
 //     with &season=N                a past season's final standings (the current one without)
@@ -28,29 +29,29 @@
 
   const STYLE = [
     ".h9l{display:flex;flex-direction:column;gap:1.6rem}",
-    ".h9l-quiet{font-family:var(--font-mono,monospace);font-size:.85rem;color:var(--text-dim,#9a7f6e)}",
+    ".h9l-quiet{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
     ".h9l>.h9l-quiet,.h9l>.h9l-error,.h9l>.h9l-done,.h9l-panel>.h9l-quiet,.h9l-panel>.h9l-error,.h9l-panel>.h9l-done{text-align:center}",
     ".h9l-quiet a,.h9l a{color:var(--orange,#ff4d00);text-decoration:none}",
     ".h9l a:hover{color:#fff}",
     ".h9l-tabs{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center}",
-    ".h9l-tab{font-family:var(--font-mono,monospace);font-size:.8rem;letter-spacing:.12em;padding:.35rem .8rem;border:1px solid var(--border,rgba(255,77,0,.25));color:var(--text,#e8d5c4)}",
+    ".h9l-tab{font-family:var(--font-body,sans-serif);font-size:0.95rem;padding:.35rem .8rem;border:1px solid var(--border,#3a2140);color:var(--text,#f4e9e2)}",
     ".h9l-tab.is-on{border-color:var(--orange,#ff4d00);color:var(--orange,#ff4d00)}",
     ".h9l-head{display:flex;flex-direction:column;gap:.3rem;align-items:center;text-align:center}",
-    ".h9l-head h2{font-family:var(--font-display,sans-serif);letter-spacing:.1em;color:#fff;margin:0;font-size:1.2rem}",
+    ".h9l-head h2{font-family:var(--font-display,sans-serif);color:#fff;margin:0;font-size:1.2rem}",
     ".h9l-scroll{overflow-x:auto}",
-    ".h9l-table{width:100%;border-collapse:collapse;font-family:var(--font-mono,monospace);font-size:.85rem}",
+    ".h9l-table{width:100%;border-collapse:collapse;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
     ".h9l-table th,.h9l-table td{text-align:left;padding:.4rem .55rem;border-bottom:1px solid var(--border,rgba(255,77,0,.15));white-space:nowrap}",
-    ".h9l-table th{color:var(--orange,#ff4d00);font-weight:normal;letter-spacing:.1em}",
+    ".h9l-table th{color:var(--orange,#ff4d00);font-weight:normal;}",
     ".h9l-table td.num,.h9l-table th.num{text-align:right}",
     ".h9l-up{color:#2ecc71}.h9l-down{color:#ff6b6b}",
-    ".h9l-pager{display:flex;gap:1rem;justify-content:center;font-family:var(--font-mono,monospace);font-size:.85rem}",
-    ".h9l-panel{display:flex;flex-direction:column;gap:.8rem;padding:1rem 1.2rem;border:1px solid var(--border,rgba(255,77,0,.25))}",
-    ".h9l-panel h3{font-family:var(--font-display,sans-serif);font-size:.95rem;letter-spacing:.12em;color:#fff;margin:0;text-align:center}",
-    ".h9l-row{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:center;text-align:center;font-family:var(--font-mono,monospace);font-size:.85rem}",
-    ".h9l input[type=text]{flex:1;min-width:12rem;max-width:28rem;padding:.5rem .7rem;background:rgba(0,0,0,.35);border:1px solid var(--border,rgba(255,77,0,.25));",
-    "color:var(--text,#e8d5c4);font-family:var(--font-mono,monospace);font-size:.9rem}",
-    ".h9l-error{color:#ff6b6b;font-family:var(--font-mono,monospace);font-size:.85rem;min-height:1em}",
-    ".h9l-done{color:#2ecc71;font-family:var(--font-mono,monospace);font-size:.85rem}",
+    ".h9l-pager{display:flex;gap:1rem;justify-content:center;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
+    ".h9l-panel{display:flex;flex-direction:column;gap:.8rem;padding:1rem 1.2rem;border:1px solid var(--border,#3a2140)}",
+    ".h9l-panel h3{font-family:var(--font-display,sans-serif);font-size:0.95rem;color:#fff;margin:0;text-align:center}",
+    ".h9l-row{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:center;text-align:center;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
+    ".h9l input[type=text]{flex:1;min-width:12rem;max-width:28rem;padding:.5rem .7rem;background:rgba(0,0,0,.35);border:1px solid var(--border,#3a2140);",
+    "color:var(--text,#f4e9e2);font-family:var(--font-mono,monospace);font-size:.9rem}",
+    ".h9l-error{color:#ff6b6b;font-family:var(--font-body,sans-serif);font-size:0.95rem;min-height:1em}",
+    ".h9l-done{color:#2ecc71;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
   ].join("");
 
   // ---- small helpers ----------------------------------------------------------------------------
@@ -103,7 +104,12 @@
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }).toUpperCase() : "");
   const signed = (n) => (n === null || n === undefined ? "" : n > 0 ? "+" + n : String(n));
   const change = (n) => el("span", { class: n > 0 ? "h9l-up" : n < 0 ? "h9l-down" : "", text: signed(n) });
-  const LADDER_NAME = { match: "MATCH", dm: "DEATHMATCH" };
+  // the tables a scope keeps: MATCH, Strategy's (on the MATCH ladder, its own rating) and DEATHMATCH
+  const LADDER_NAME = { match: "Match", strategy: "Strategy", dm: "Deathmatch" };
+  const LADDERS = ["match", "strategy", "dm"];
+  const ladderIn = (v) => (LADDERS.includes(v) ? v : "match");
+  const ladderQ = (l) => (l === "match" ? null : l); // the URL's &ladder=, left out for MATCH
+  const minutes = (s) => (Number.isInteger(s) ? Math.round(s / 60) + " min" : "");
   // a level as everywhere on the site: presence.js's badge, or the plain number without it
   const levelCell = (level, size) => {
     if (level === null || level === undefined) return "";
@@ -144,7 +150,7 @@
 
   async function drawBoard(box, q, me) {
     const scope = q.get("scope") || "network";
-    const ladder = q.get("ladder") === "dm" ? "dm" : "match";
+    const ladder = ladderIn(q.get("ladder"));
     const page = Math.max(1, Number.parseInt(q.get("page") || "1", 10) || 1);
     const season = Number.parseInt(q.get("season") || "0", 10) || 0;
     const [board, list, seasons] = await Promise.all([
@@ -161,8 +167,8 @@
 
     // where to look: the H9 ladder, each community's, each rated server's
     const tabs = el("div", { class: "h9l-tabs" });
-    const tab = (text, sc) => tabs.append(el("a", { class: "h9l-tab" + (sc === scope ? " is-on" : ""), href: here({ scope: sc === "network" ? null : sc, ladder: ladder === "dm" ? "dm" : null }), text }));
-    tab("H9 LADDER", "network");
+    const tab = (text, sc) => tabs.append(el("a", { class: "h9l-tab" + (sc === scope ? " is-on" : ""), href: here({ scope: sc === "network" ? null : sc, ladder: ladderQ(ladder) }), text }));
+    tab("H9 ladder", "network");
     const seen = new Set();
     for (const s of servers) {
       if (s.community && s.community.ladder && !seen.has(s.community.slug)) {
@@ -172,16 +178,17 @@
     }
     for (const s of servers) tab(s.name, "s:" + s.serverId);
     const ladders = el("div", { class: "h9l-tabs" });
-    for (const l of ["match", "dm"]) {
-      ladders.append(el("a", { class: "h9l-tab" + (l === ladder ? " is-on" : ""), href: here({ scope: scope === "network" ? null : scope, ladder: l === "dm" ? "dm" : null }), text: LADDER_NAME[l] }));
+    for (const l of LADDERS) {
+      ladders.append(el("a", { class: "h9l-tab" + (l === ladder ? " is-on" : ""), href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(l) }), text: LADDER_NAME[l] }));
     }
     box.append(tabs, ladders);
 
-    const title = b.scope.kind === "network" ? "THE H9 LADDER" : b.scope.kind === "community" ? b.scope.name.toUpperCase() + "'S LADDER" : b.scope.name.toUpperCase();
+    const title = b.scope.kind === "network" ? "The H9 ladder" : b.scope.kind === "community" ? b.scope.name.toUpperCase() + "'s ladder" : b.scope.name.toUpperCase();
     const note = b.scope.kind === "network" ? "Matches on every server enrolled with havoc9.org, except the ones H9's admins mark UNRANKED."
       : b.scope.kind === "community" ? (b.scope.ladder ? "Matches on the servers this community counts for its ladder." : "This community's ladder is off: what it holds stays, nothing new counts.")
       : "This server's own table: its matches, as the server reports them." + (b.scope.unranked ? " It is UNRANKED: from when it was marked, none of its matches count." : " It counts for the H9 ladder too.");
-    box.append(el("div", { class: "h9l-head" }, el("h2", { text: title + DOT + LADDER_NAME[ladder] }), el("p", { class: "h9l-quiet", text: note }),
+    const tableNote = ladder === "strategy" ? " STRATEGY is its own rating: Strategy matches only, rated with bots on the sides (bots never count) when each side has 4 proven players." : "";
+    box.append(el("div", { class: "h9l-head" }, el("h2", { text: title + DOT + LADDER_NAME[ladder] }), el("p", { class: "h9l-quiet", text: note + tableNote }),
       seasonLine(b, seasons.ok ? seasons.body : null, scope, ladder)));
 
     if (!b.players.length) {
@@ -190,18 +197,18 @@
       const withA = counted(b.players);
       const rows = b.players.map((p) => el("tr", {},
         td(p.rank, true), td(p.deleted ? p.username : playerLink(p.username)), td(levelCell(p.level, 22), true), td(p.elo, true), td(p.kills, true), td(p.deaths, true), td(p.headshots, true),
-        withA ? td(assistText(p.assists), true) : null, ladder === "match" ? td(p.wins + " / " + p.losses, true) : null, td(when(p.lastPlayed))));
-      const head = [["#", true], ["PLAYER"], ["LEVEL", true], ["RATING", true], ["KILLS", true], ["DEATHS", true], ["HEADSHOTS", true]];
-      if (withA) head.push(["ASSISTS", true]);
-      if (ladder === "match") head.push(["WON / LOST", true]);
-      head.push(["LAST PLAYED"]);
+        withA ? td(assistText(p.assists), true) : null, ladder !== "dm" ? td(p.wins + " / " + p.losses, true) : null, td(when(p.lastPlayed))));
+      const head = [["#", true], ["Player"], ["Level", true], ["Rating", true], ["Kills", true], ["Deaths", true], ["Headshots", true]];
+      if (withA) head.push(["Assists", true]);
+      if (ladder !== "dm") head.push(["Won / lost", true]);
+      head.push(["Last played"]);
       box.append(table(head, rows));
     }
     if (b.pages > 1) {
       const pager = el("div", { class: "h9l-pager" });
-      if (page > 1) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladder === "dm" ? "dm" : null, page: page - 1 }), text: "< PREVIOUS" }));
-      pager.append(el("span", { class: "h9l-quiet", text: "PAGE " + page + " OF " + b.pages }));
-      if (page < b.pages) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladder === "dm" ? "dm" : null, page: page + 1 }), text: "NEXT >" }));
+      if (page > 1) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(ladder), page: page - 1 }), text: "< previous" }));
+      pager.append(el("span", { class: "h9l-quiet", text: "Page " + page + " of " + b.pages }));
+      if (page < b.pages) pager.append(el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(ladder), page: page + 1 }), text: "Next >" }));
       box.append(pager);
     }
 
@@ -213,13 +220,13 @@
   function seasonLine(b, seasons, scope, ladder) {
     if (!b.season) return null;
     const s = b.season;
-    const line = el("p", { class: "h9l-quiet" }, "SEASON " + s.number + (s.ended ? ", " + day(s.started) + " TO " + day(s.ended) + ": FINAL STANDINGS" : ", SINCE " + day(s.started)));
+    const line = el("p", { class: "h9l-quiet" }, "Season " + s.number + (s.ended ? ", " + day(s.started) + " to " + day(s.ended) + ": final standings" : ", since " + day(s.started)));
     const others = [];
     if (seasons && seasons.current && seasons.current.number !== s.number) others.push(seasons.current.number);
     for (const p of (seasons && seasons.past) || []) if (p.number !== s.number) others.push(p.number);
     for (const n of others) {
       const current = seasons.current && n === seasons.current.number;
-      line.append(DOT, el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladder === "dm" ? "dm" : null, season: current ? null : n }), text: current ? "THIS SEASON" : "SEASON " + n }));
+      line.append(DOT, el("a", { href: here({ scope: scope === "network" ? null : scope, ladder: ladderQ(ladder), season: current ? null : n }), text: current ? "This season" : "Season " + n }));
     }
     return line;
   }
@@ -233,7 +240,7 @@
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") go();
     });
-    return el("div", { class: "h9l-row" }, input, button("FIND A PLAYER", go));
+    return el("div", { class: "h9l-row" }, input, button("Find a player", go));
   }
 
   async function post(path, body, msg) {
@@ -253,31 +260,31 @@
     const panel = el("div", { class: "h9l-panel" });
     const msg = el("p", { class: "h9l-error" });
     if (scope.kind === "server") {
-      panel.append(el("h3", { text: "H9 ADMIN: UNRANKED" }),
+      panel.append(el("h3", { text: "H9 admin: unranked" }),
         el("p", { class: "h9l-quiet", text: scope.unranked ? "UNRANKED: this server's matches count nowhere, from when it was marked." : "This server's matches count for its own table, its community's ladder and the H9 ladder, as every enrolled server's do. Mark it UNRANKED to count none of them from now on (the admin panel's LEVELS tab can also void its past matches)." }),
-        el("div", { class: "h9l-row" }, button(scope.unranked ? "RANK IT AGAIN" : "MARK IT UNRANKED", async () => {
+        el("div", { class: "h9l-row" }, button(scope.unranked ? "Rank it again" : "Mark it unranked", async () => {
           if (!scope.unranked && !confirm("Mark this server UNRANKED? Its match under way ends, and no match of it counts from now on.")) return;
           if (await post("servers/" + encodeURIComponent(scope.serverId), { unranked: !scope.unranked }, msg)) location.reload();
         })), msg);
     } else if (scope.kind === "community") {
-      panel.append(el("h3", { text: "STAFF: THE COMMUNITY'S LADDER" }),
-        el("div", { class: "h9l-row" }, button(scope.ladder ? "TURN THE LADDER OFF" : "TURN THE LADDER ON", async () => {
+      panel.append(el("h3", { text: "Staff: the community's ladder" }),
+        el("div", { class: "h9l-row" }, button(scope.ladder ? "Turn the ladder off" : "Turn the ladder on", async () => {
           if (await post("communities/" + encodeURIComponent(scope.slug), { ladder: !scope.ladder }, msg)) location.reload();
         })));
       for (const s of servers.filter((x) => x.community && x.community.slug === scope.slug)) {
-        panel.append(el("div", { class: "h9l-row" }, el("span", { text: s.name }), button(s.community.counts ? "COUNTS FOR THE LADDER: YES" : "COUNTS FOR THE LADDER: NO", async () => {
+        panel.append(el("div", { class: "h9l-row" }, el("span", { text: s.name }), button(s.community.counts ? "Counts for the ladder: yes" : "Counts for the ladder: no", async () => {
           if (await post("communities/" + encodeURIComponent(scope.slug) + "/servers/" + encodeURIComponent(s.serverId), { counts: !s.community.counts }, msg)) location.reload();
         })));
       }
       panel.append(el("p", { class: "h9l-quiet", text: "A server that runs h9_compete and is linked to this community shows here once it has reported a match." }), msg);
     } else if (scope.kind === "network" && me && me.role === "admin") {
       const r = await call("disputes?status=open");
-      panel.append(el("h3", { text: "H9 ADMIN: OPEN DISPUTES" }));
+      panel.append(el("h3", { text: "H9 admin: open disputes" }));
       const list = r.ok ? r.body.disputes : [];
       if (!list.length) panel.append(el("p", { class: "h9l-quiet", text: "No open disputes." }));
       for (const d of list) {
-        panel.append(el("div", { class: "h9l-row" }, matchLink(d.match, "MATCH #" + d.match), el("span", { text: d.username + ": " + d.reason }),
-          button("RESOLVE", async () => {
+        panel.append(el("div", { class: "h9l-row" }, matchLink(d.match, "Match #" + d.match), el("span", { text: d.username + ": " + d.reason }),
+          button("Resolve", async () => {
             if (await post("disputes/" + d.id + "/resolve", { note: "" }, msg)) location.reload();
           })));
       }
@@ -299,25 +306,28 @@
     }
     const p = r.body;
     box.append(el("div", { class: "h9l-head" }, el("h2", { text: p.username }), levelCell(p.level, 72) || null,
-      el("a", { href: here({}), text: "< THE LADDER" })));
+      el("a", { href: here({}), text: "< the ladder" })));
     if (!p.ratings.length) {
       box.append(el("p", { class: "h9l-quiet", text: "No rated kills or matches yet." }));
     } else {
       const withA = counted(p.ratings);
-      box.append(table([["WHERE"], ["LADDER"], ["RATING", true], ["#", true], ["KILLS", true], ["DEATHS", true], ["HEADSHOTS", true], withA ? ["ASSISTS", true] : null, ["WON / LOST", true]].filter(Boolean),
+      box.append(table([["Where"], ["Ladder"], ["Rating", true], ["#", true], ["Kills", true], ["Deaths", true], ["Headshots", true], withA ? ["Assists", true] : null, ["Won / lost", true]].filter(Boolean),
         p.ratings.map((x) => el("tr", {},
-          td(el("a", { href: here({ scope: x.scope === "network" ? null : x.scope, ladder: x.ladder === "dm" ? "dm" : null }), text: x.name })),
-          td(LADDER_NAME[x.ladder]), td(x.elo, true), td(x.rank, true), td(x.kills, true), td(x.deaths, true), td(x.headshots, true),
-          withA ? td(assistText(x.assists), true) : null, td(x.ladder === "match" ? x.wins + " / " + x.losses : "", true)))));
+          td(el("a", { href: here({ scope: x.scope === "network" ? null : x.scope, ladder: ladderQ(x.ladder) }), text: x.name })),
+          td(LADDER_NAME[x.ladder] || x.ladder), td(x.elo, true), td(x.rank, true), td(x.kills, true), td(x.deaths, true), td(x.headshots, true),
+          withA ? td(assistText(x.assists), true) : null, td(x.ladder !== "dm" ? x.wins + " / " + x.losses : "", true)))));
+    }
+    if (p.strategy && p.strategy.commanded) {
+      box.append(el("p", { class: "h9l-quiet", text: "STRATEGY: commanded " + p.strategy.commanded + (p.strategy.commanded === 1 ? " match" : " matches") + DOT + p.strategy.commandedWon + " won" }));
     }
     if (p.matches === null) {
       box.append(el("p", { class: "h9l-quiet", text: "Their matches are hidden." }));
     } else if (p.matches.length) {
-      box.append(el("div", { class: "h9l-head" }, el("h2", { text: "LATEST MATCHES" })));
+      box.append(el("div", { class: "h9l-head" }, el("h2", { text: "Latest matches" })));
       const withA = counted(p.matches);
-      box.append(table([["MATCH"], ["WHEN"], ["SERVER"], ["MAP"], ["RESULT"], ["K", true], ["D", true], ["HS", true], withA ? ["A", true] : null, ["CHANGE", true]].filter(Boolean),
+      box.append(table([["Match"], ["When"], ["Server"], ["Map"], ["Mode"], ["Result"], ["K", true], ["D", true], ["HS", true], withA ? ["A", true] : null, ["Change", true]].filter(Boolean),
         p.matches.map((m) => el("tr", {},
-          td(matchLink(m.id)), td(when(m.started)), td(m.server), td(m.map), td(resultText(m)),
+          td(matchLink(m.id)), td(when(m.started)), td(m.server), td(m.map), td(m.mode || ""), td(resultText(m) + (m.commanded ? ", commanded" : "")),
           td(m.kills, true), td(m.deaths, true), td(m.headshots, true), withA ? td(assistText(m.assists), true) : null, td(change(m.change), true)))));
     }
   }
@@ -340,40 +350,54 @@
     const m = r.body;
     const score = m.score ? m.score[0] + " -- " + m.score[1] : "";
     box.append(el("div", { class: "h9l-head" },
-      el("h2", { text: "MATCH #" + m.id + DOT + (m.map || "") }),
+      el("h2", { text: "Match #" + m.id + DOT + (m.map || "") }),
       el("p", { class: "h9l-quiet", text: [m.server, m.mode, when(m.started), score].filter(Boolean).join(DOT) }),
       el("p", { class: "h9l-quiet", text: m.status === "voided" ? "VOID: it counts for nothing." : m.status === "open" ? "Being played now." :
         (m.rated ? "Rated" : "Recorded, result not rated" + (m.why ? ": " + m.why : "")) + DOT + "counts for: " + m.scopes.join(", ") }),
-      el("a", { href: here({}), text: "< THE LADDER" })));
+      el("a", { href: here({}), text: "< the ladder" })));
+    // a Strategy match: the rule it was rated on, and each player's zones, buildings and time as commander in place of rounds
+    const st = m.ladder === "strategy";
+    if (st && m.strategy) {
+      box.append(el("p", { class: "h9l-quiet", text: "STRATEGY: rated when each side has " + m.strategy.minPerSide + " proven players as it goes live and at its end, and it lasts " +
+        m.strategy.minMinutes + " minutes. Proven players as it went live: " + m.strategy.atStart.join(" / ") + ". Bots play, and never count." }));
+    }
     const sides = m.ladder === "dm" ? [0] : [1, 2];
     for (const s of sides) {
       const players = m.players.filter((p) => (m.ladder === "dm" ? true : p.side === s));
-      if (!players.length) continue;
-      if (m.ladder !== "dm") box.append(el("div", { class: "h9l-head" }, el("h2", { text: "SIDE " + s + (m.winner === s ? DOT + "WON" : "") })));
-      const withA = counted(players);
-      const head = [["PLAYER"], ["K", true], ["D", true], ["HS", true]];
-      if (withA) head.push(["A", true]);
-      head.push(["TK", true]);
-      if (m.ladder !== "dm") head.push(["ROUNDS", true], ["RESULT"]);
-      else head.push(["PLACE", true]);
-      for (const k of m.scopes) head.push([k.toUpperCase(), true]);
-      box.append(table(head, players.map((p) => el("tr", {},
-        td(p.linked ? playerLink(p.name) : p.name), td(p.kills, true), td(p.deaths, true), td(p.headshots, true),
-        withA ? td(assistText(p.assists), true) : null, td(p.teamkills, true),
-        m.ladder !== "dm" ? [td(p.rounds, true), td({ win: "won", loss: "lost", left: "left" }[p.result] || "")] : td(p.place, true),
-        m.scopes.map((k) => td(change(p.change[k]), true))))));
+      const bots = m.botSides && s ? m.botSides[s - 1] : 0;
+      if (!players.length && !bots) continue;
+      if (m.ladder !== "dm") box.append(el("div", { class: "h9l-head" }, el("h2", { text: "Side " + s + (m.winner === s ? DOT + "Won" : "") })));
+      if (players.length) {
+        const withA = counted(players);
+        const head = [["Player"], ["K", true], ["D", true], ["HS", true]];
+        if (withA) head.push(["A", true]);
+        head.push(["TK", true]);
+        if (st) head.push(["Zones", true], ["Buildings", true], ["Commanded", true], ["Time", true], ["Result"]);
+        else if (m.ladder !== "dm") head.push(["Rounds", true], ["Result"]);
+        else head.push(["Place", true]);
+        for (const k of m.scopes) head.push([k.toUpperCase(), true]);
+        const result = (p) => td({ win: "won", loss: "lost", left: "left" }[p.result] || "");
+        box.append(table(head, players.map((p) => el("tr", {},
+          td(p.linked ? playerLink(p.name) : p.name), td(p.kills, true), td(p.deaths, true), td(p.headshots, true),
+          withA ? td(assistText(p.assists), true) : null, td(p.teamkills, true),
+          st ? [td(p.captures, true), td(p.buildings, true), td(p.command ? minutes(p.command) : "", true), td(minutes(p.seconds), true), result(p)]
+            : m.ladder !== "dm" ? [td(p.rounds, true), result(p)] : td(p.place, true),
+          m.scopes.map((k) => td(change(p.change[k]), true))))));
+      }
+      if (bots) box.append(el("p", { class: "h9l-quiet", text: bots + (bots === 1 ? " bot" : " bots") + " on this side: not rated (bots never count)." }));
     }
+    if (!m.botSides && m.bots) box.append(el("p", { class: "h9l-quiet", text: m.bots + (m.bots === 1 ? " bot" : " bots") + " played: not rated (bots never count)." }));
     if (m.unratedKills) box.append(el("p", { class: "h9l-quiet", text: m.unratedKills + " kills counted for nothing (bots, team kills, or players not proven)." }));
     if (m.canDispute || m.canVoid) {
       const panel = el("div", { class: "h9l-panel" });
       const msg = el("p", { class: "h9l-error" });
       const reason = el("input", { type: "text", maxlength: "300", placeholder: m.canVoid ? "a note for the audit log" : "what is wrong with this match" });
-      panel.append(el("h3", { text: m.canVoid ? "VOID OR DISPUTE" : "DISPUTE THIS MATCH" }), el("div", { class: "h9l-row" }, reason));
+      panel.append(el("h3", { text: m.canVoid ? "Void or dispute" : "Dispute this match" }), el("div", { class: "h9l-row" }, reason));
       const row = el("div", { class: "h9l-row" });
-      if (m.canDispute) row.append(button("DISPUTE", async () => {
+      if (m.canDispute) row.append(button("Dispute", async () => {
         if (await post("matches/" + m.id + "/dispute", { reason: reason.value.trim() }, msg)) msg.textContent = "H9's admins will look at it.";
       }));
-      if (m.canVoid && m.status !== "voided") row.append(button("VOID THIS MATCH", async () => {
+      if (m.canVoid && m.status !== "voided") row.append(button("Void this match", async () => {
         if (await post("matches/" + m.id + "/void", { note: reason.value.trim() }, msg)) location.reload();
       }));
       panel.append(row, msg);

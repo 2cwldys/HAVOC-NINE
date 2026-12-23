@@ -75,8 +75,8 @@ as above, plus scripts and models from Master Sword Classic. Its credits are in 
 | adv_mars and the test maps' sources | `msscript/maps/` | GPLv3 (H9's own sheets and build scripts, run with SMAK's forge). The compiled map uses TS's and H9's WAD textures, which keep their makers' terms | `msscript/LICENSE-GPLV3.txt` |
 
 The music of a strike is chosen by name from `sound/music/` (the map's `ms_music` key and the `music` keys of its arenas,
-bosses and holds); the adventure adds no music file. Five tracks there are The Specialists' own (`itsadream`, `ihateher`,
-`fivefingers`, `deadinsects`, `twoplustwo`). The others were added to H9 earlier and have no license on file; adv_mars uses
+bosses and holds); the adventure adds no music file. Five tracks there (`itsadream`, `ihateher`,
+`fivefingers`, `deadinsects`, `twoplustwo`) are from the 1984 movie Nineteen Eighty-Four. The others were added to H9 earlier and have no license on file; adv_mars uses
 five of them (`rachels_song`, `clubbedtodeath_ii`, `supression`, `grammaton_cleric`, `equilibrium`).
 
 ## MIT and Apache 2.0: permissive licenses the GPLv3 can contain
@@ -97,6 +97,7 @@ component keeps its own license text beside it, and is not relicensed.
 | Apache 2.0 | **hyperframes**, HTML-to-video rendering (git submodule of [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)) | `hyperframes/LICENSE`, `THIRD_PARTY_LICENSES/hyperframes-Apache-2.0.txt` |
 | MIT | **ES**, the command line for Everything (git submodule of [voidtools/ES](https://github.com/voidtools/ES)) | `ES/LICENSE`, `THIRD_PARTY_LICENSES/ES-MIT.txt` |
 | MIT | **TripoSR**, code and weights (Tripo AI and Stability AI), the optional 3D guess of H9 Model Generator: NOT in the repository, fetched by `tools/model_generator/setup.cmd` / `setup.sh` only after a yes (see below) | `THIRD_PARTY_LICENSES/TripoSR-MIT.txt`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_TRIPOSR.txt` |
+| MIT | **DeltaPatcher**, the download, checks and signatures of Browse Content's mods, inside H9XASH-Updater (git submodule of [2cwldys/deltapatcher](https://github.com/2cwldys/deltapatcher), v0.3.0) | `tools/deltapatcher/LICENSE`, `THIRD_PARTY_LICENSES/DeltaPatcher-MIT.txt` |
 | Apache 2.0 | **rust-blender-mcp**, an MCP server that drives a live Blender, for fixing an H9 Model Generator body by hand (git submodule of [EL4CTEO/rust-blender-mcp](https://github.com/EL4CTEO/rust-blender-mcp), v0.5.7) | `rust-blender-mcp/LICENSE`, `THIRD_PARTY_LICENSES/rust-blender-mcp-Apache-2.0.txt` |
 | CC0 1.0 | **MakeHuman's base body** (base mesh, targets, rig and weights from MPFB's assets), the start of H9 Model Generator's optional `--shape blender`: NOT in the repository, fetched by `setup.cmd` / `setup.sh --with-blender` (see below); MPFB's code (GPLv3) is not used | `THIRD_PARTY_LICENSES/MakeHuman-assets-CC0.md`, `THIRD_PARTY_LICENSES/H9_MODEL_GENERATOR_BLENDER.txt` |
 
@@ -126,6 +127,7 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `Stripper2-GPLv2.txt` | Stripper2, the GoldSrc entity stripper (Stripper2/) | GPLv2 (or newer) |
 | `SMAK-MIT.txt` | SMAK, the map kit (git submodule of deoroot/SMAK) | MIT |
 | `ES-MIT.txt` | ES, the command line for Everything (git submodule of voidtools/ES) | MIT |
+| `DeltaPatcher-MIT.txt` | DeltaPatcher, the mod downloads of H9XASH-Updater (git submodule of 2cwldys/deltapatcher, at `tools/deltapatcher/`) | MIT |
 | `compts-MIT.md` | compts, the Elo plugin backend (compts/) | MIT |
 | `b2executable-GPLv3.txt` | b2executable, the batch-to-exe converter (git submodule of julianollivieira/b2executable, at `bat2exe/`) | GPLv3 |
 | `AMD-FSR1-MIT.txt` | AMD FidelityFX Super Resolution 1 (the scene upscaler) | MIT |
@@ -149,7 +151,8 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 | `rust-blender-mcp-Apache-2.0.txt` | rust-blender-mcp, the Blender MCP server (git submodule of EL4CTEO/rust-blender-mcp, at `rust-blender-mcp/`) | Apache License 2.0 |
 | `sculta-GPLv3.txt` | sculta, a code-driven hard-surface modelling engine kept for later gear and props (git submodule of wrong-nebula/sculta, at `sculta/`) | GPLv3 |
 | `lmstudio-mcp-NOTICE.txt` | the local agent scripts (`agents/lmstudio-mcp/`): the npm packages their installer fetches, and LM Studio itself, which that installer offers to download from [lmstudio.ai](https://lmstudio.ai/) under its own [app terms](https://lmstudio.ai/app-terms) | MIT and Apache License 2.0 for the packages; LM Studio is not part of this repository and keeps its own terms |
-| `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site | SIL Open Font License 1.1 |
+| `OFL-Orbitron.txt`, `OFL-Rajdhani.txt`, `OFL-ShareTechMono.txt` | the website's three typefaces (`havoc9.org/assets/fonts/`), served from the site; and the same three in the game, the .ttf files Strategy mode's screens are drawn in (`H9XASH/ts/resource/fonts/h9ui/`, from `xash3d-h9-patches/overlay/ts/resource/fonts/h9ui/`; Orbitron Bold from The League of Moveable Type, whose licence text sits beside it) | SIL Open Font License 1.1 |
+| `stb_truetype-MIT-or-PublicDomain.txt` | stb_truetype 1.26 by Sean Barrett, the TrueType rasteriser that bakes Strategy's glyph atlases (`reTS/cl_dll/third_party/stb_truetype.h`, built into client.dll) | MIT or public domain (either) |
 | `Asset-PPSh-41-ATTRIBUTION.txt` | PPSh-41 weapon models (zillious) | Creative Commons, attribution |
 | `Asset-LaserRifle-ATTRIBUTION.txt` | laser rifle weapon models (Jett Spaulding) | Creative Commons, attribution |
 | `MasterSwordClassic-BerntA-GPLv3.txt` | Master Sword Classic's source as published by BerntA, from which msscript's code is copied (`msscript/`) | GPLv3 |
@@ -193,6 +196,8 @@ their own permissive licenses, which ship in the Emscripten release that `build-
 - **The website's fonts** (Orbitron, Rajdhani and Share Tech Mono, `havoc9.org/assets/fonts/`) are under the SIL Open Font License 1.1. It lets
   them be bundled and redistributed with software as separate files, and that is how they are used: data served beside the site, not part of
   its GPLv3 code, and not relicensed. Their license texts sit in that folder and in THIRD_PARTY_LICENSES/.
+  The game ships the same three faces the same way, as separate font files in `ts/resource/fonts/h9ui/` with their licence texts
+  beside them, read by client.dll at run time.
 - **Xash3D FWGS** (the engine) is a separate, nested project: see
   [H9XASH/ENGINE_UNLICENSED.md](H9XASH/ENGINE_UNLICENSED.md). The patches in `xash3d-h9-patches/` are patches to it.
 - **The Half-Life 1 SDK** is what the game libraries (`ts/dlls/mp.dll`, `ts/cl_dlls/client.dll`, built from `reTS/`) come

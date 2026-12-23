@@ -9,12 +9,26 @@
 //
 // A server command: the console, rcon and whoever hosts the game give it. ARP_Commands has the same command for ARP's admins
 // in the game, and names the admin here: the answer then goes to his console too.
+//
+// MONSTERS AT A POINT, for a plugin (Strategy's neutral zone defenders, docs/STRATEGY.txt 12.5):
+//   msscript_monster_at <monster> <x> <y> <z> [tag] [leash]   one monster on the floor under the point (within AT_DROP below it,
+//                              or on it; no room there: up to AT_ASIDE beside it), facing a random way. <monster> as msscript_monster_place names it: only one this map
+//                              loaded as it started (a mutant on any map with mutants). tag: a word of up to 23 letters, digits,
+//                              _ or - (default "at") by which its kind are counted and sent off; leash: how far from the point it
+//                              chases (0, the default: as far as its own AI goes). Past the leash it drops its fight, stops its AI
+//                              for AT_BACK seconds and walks back. It fights whom its race fights: a mutant every player and bot of
+//                              both teams, and the soldiers. Its body: noise1 ms_placed, iuser3 the tag's number (atoi: 0 for a
+//                              tag that is no number). At most AT_MAX alive at once (the roaming mutants are not counted)
+//   msscript_monster_at_end <tag|*>   those of the tag (*: all) go once nobody sees them, at the latest AT_LEAVE seconds on
+//   msscript_monsters_alive    a cvar: "tag:count;tag:count", the living ones not sent off, once a second, the tags in the order
+//                              they were first used; "" for none
 #include "inc_weapondefs.h"
 #include "logfile.h"
 #include "Global.h"
 #undef DLLEXPORT
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
+#include <string>
 
 const msstringlist &MSHost_Loaded(); // world.cpp: the monsters the map's start loaded
 
@@ -24,6 +38,26 @@ const msstringlist &MSHost_Loaded(); // world.cpp: the monsters the map's start 
 #define PLACE_OVER 4.0f // a monster's origin is at its feet
 
 static cvar_t s_Hide = {"msscript_noclip_hide", "1", 0};
+
+#define AT_MAX 48	   // MONSTERS AT A POINT alive at once
+#define AT_DROP 512.0f // the floor under the point is looked for this far down
+#define AT_ASIDE 192.0f // no room at the point: its monster stands up to this far beside it
+#define AT_BACK 4.0f   // seconds its AI is stopped while it walks back from past its leash
+#define AT_LEAVE 30.0f // seconds one sent off may still be seen
+static cvar_t s_AtAlive = {"msscript_monsters_alive", "", 0};
+struct placed_t
+{
+	EHANDLE Body;
+	char Tag[24];
+	Vector Home;
+	float Leash;
+	float Back;	 // until when it walks back (its AI stopped), 0: it does not
+	float Leave; // sent off: by when it goes at the latest, 0: not sent off
+};
+static placed_t s_At[AT_MAX];
+static float s_AtNext;
+static string_t s_AtMark;
+bool MSLurk_InSight(const Vector &Feet, bool Back); // lurkers.cpp
 
 static void Say(edict_t *pTo, const char *pszText)
 {
@@ -165,17 +199,206 @@ static void Cmd_Place()
 	Say(pTell, szLine);
 }
 
+// MONSTERS AT A POINT (above)
+static CMSMonster *AtBody(placed_t &P)
+{
+	CBaseEntity *pEnt = P.Body;
+	if (!pEnt || !pEnt->IsMSMonster() || !pEnt->IsAlive() || pEnt->pev->deadflag != DEAD_NO || FBitSet(pEnt->pev->flags, FL_KILLME))
+		return NULL;
+	return (CMSMonster *)pEnt;
+}
+
+static bool TagWord(const char *psz)
+{
+	size_t n = strlen(psz);
+	if (!n || n > 23)
+		return false;
+	for (; *psz; psz++)
+		if (!isalnum((unsigned char)*psz) && *psz != '_' && *psz != '-')
+			return false;
+	return true;
+}
+
+static void Cmd_At()
+{
+	if (CMD_ARGC() < 5)
+	{
+		SERVER_PRINT("msscript_monster_at <monster> <x> <y> <z> [tag] [leash]\n");
+		return;
+	}
+	char szName[96], szTag[24] = "at";
+	_snprintf(szName, sizeof(szName) - 1, "%s", CMD_ARGV(1));
+	szName[sizeof(szName) - 1] = 0;
+	Vector At(atof(CMD_ARGV(2)), atof(CMD_ARGV(3)), atof(CMD_ARGV(4)));
+	if (CMD_ARGC() >= 6)
+	{
+		if (!TagWord(CMD_ARGV(5)))
+		{
+			SERVER_PRINT("msscript_monster_at: a tag is a word of up to 23 letters, digits, _ or -\n");
+			return;
+		}
+		strcpy(szTag, CMD_ARGV(5));
+	}
+	float Leash = CMD_ARGC() >= 7 ? max(0.0f, (float)atof(CMD_ARGV(6))) : 0.0f;
+	if (!MSHost_MapStarted())
+		return;
+	const char *pszScript = Find(szName);
+	if (!pszScript)
+	{
+		SERVER_PRINT(UTIL_VarArgs("msscript_monster_at: no monster \"%s\" was loaded on this map (msscript_monster_place list)\n", szName));
+		return;
+	}
+	int Free = -1;
+	for (int i = 0; i < AT_MAX && Free < 0; i++)
+		if (!AtBody(s_At[i]))
+			Free = i;
+	if (Free < 0)
+	{
+		SERVER_PRINT(UTIL_VarArgs("msscript_monster_at: %d are alive already, the most\n", AT_MAX));
+		return;
+	}
+	TraceResult tr;
+	UTIL_TraceLine(At + Vector(0, 0, 64), At - Vector(0, 0, AT_DROP), ignore_monsters, NULL, &tr);
+	Vector Spot = !tr.fStartSolid && tr.flFraction < 1.0f ? tr.vecEndPos + Vector(0, 0, PLACE_OVER) : At;
+	CMSMonster *pMonster = MSHost_SpawnMonster(pszScript, Spot, Vector(0, RANDOM_FLOAT(0, 360), 0));
+	if (!pMonster)
+	{
+		SERVER_PRINT(UTIL_VarArgs("msscript_monster_at: %s did not come\n", pszScript));
+		return;
+	}
+	edict_t *pEdict = pMonster->edict();
+	TRACE_MONSTER_HULL(pEdict, pEdict->v.origin, pEdict->v.origin, ignore_monsters, pEdict, &tr);
+	// no room for it there: the nearest floor with room, up to AT_ASIDE away and with nothing between
+	for (int k = 0; k < 16 && (tr.fStartSolid || tr.fAllSolid); k++)
+	{
+		float Yaw = (k % 8) * (M_PI / 4), Far = k < 8 ? AT_ASIDE / 2 : AT_ASIDE;
+		Vector Try = Spot + Vector(cos(Yaw) * Far, sin(Yaw) * Far, 64);
+		TraceResult Way, Floor;
+		UTIL_TraceLine(Spot + Vector(0, 0, 64), Try, ignore_monsters, NULL, &Way);
+		if (Way.fStartSolid || Way.flFraction < 1.0f)
+			continue;
+		UTIL_TraceLine(Try, Try - Vector(0, 0, 192), ignore_monsters, NULL, &Floor);
+		if (Floor.fStartSolid || Floor.flFraction >= 1.0f)
+			continue;
+		UTIL_SetOrigin(pMonster->pev, Floor.vecEndPos + Vector(0, 0, PLACE_OVER));
+		TRACE_MONSTER_HULL(pEdict, pEdict->v.origin, pEdict->v.origin, ignore_monsters, pEdict, &tr);
+	}
+	if (tr.fStartSolid || tr.fAllSolid)
+	{
+		UTIL_Remove(pMonster);
+		SERVER_PRINT(UTIL_VarArgs("msscript_monster_at: no room for %s at %.0f %.0f %.0f\n", pszScript, Spot.x, Spot.y, Spot.z));
+		return;
+	}
+	if (!s_AtMark)
+		s_AtMark = ALLOC_STRING("ms_placed");
+	pMonster->pev->noise1 = s_AtMark;
+	pMonster->pev->iuser3 = atoi(szTag);
+	placed_t &P = s_At[Free];
+	P.Body = pMonster;
+	strcpy(P.Tag, szTag);
+	P.Home = pEdict->v.origin;
+	P.Leash = Leash;
+	P.Back = P.Leave = 0;
+	if (Leash > 0) // its own AI's way home, when it has no fight (base_monster_shared, NPC_RETURN_HOME)
+	{
+		pMonster->SetScriptVar("NPC_HOME_LOC", VecToString(P.Home));
+		pMonster->SetScriptVar("NPC_RETURN_HOME", "1");
+	}
+	ALERT(at_console, "msscript: %s (#%d, tag %s) at %.0f %.0f %.0f\n", pMonster->DisplayName(), pMonster->entindex(), P.Tag, P.Home.x, P.Home.y, P.Home.z);
+}
+
+static void Cmd_AtEnd()
+{
+	const char *pszTag = CMD_ARGC() >= 2 ? CMD_ARGV(1) : "";
+	if (!*pszTag)
+	{
+		SERVER_PRINT("msscript_monster_at_end <tag|*>\n");
+		return;
+	}
+	for (int i = 0; i < AT_MAX; i++)
+		if (AtBody(s_At[i]) && !s_At[i].Leave && (!strcmp(pszTag, "*") || !strcmp(pszTag, s_At[i].Tag)))
+			s_At[i].Leave = gpGlobals->time + AT_LEAVE;
+}
+
+// Once a second: its leash, those sent off, and msscript_monsters_alive
+static void AtThink()
+{
+	float Time = gpGlobals->time;
+	if (Time < s_AtNext)
+		return;
+	s_AtNext = Time + 1.0f;
+	std::string Text, Tags[AT_MAX];
+	int Counts[AT_MAX], nTags = 0;
+	for (int i = 0; i < AT_MAX; i++)
+	{
+		placed_t &P = s_At[i];
+		CMSMonster *pMonster = AtBody(P);
+		if (!pMonster)
+		{
+			P.Body = NULL;
+			continue;
+		}
+		if (P.Leave)
+		{
+			if (Time >= P.Leave || !MSLurk_InSight(pMonster->pev->origin, false))
+			{
+				UTIL_Remove(pMonster);
+				P.Body = NULL;
+			}
+			continue;
+		}
+		if (P.Leash > 0 && (pMonster->pev->origin - P.Home).Length() > P.Leash && Time >= P.Back)
+		{
+			// past its leash: it drops its fight, its AI stops a moment (keeping no target), and it walks back
+			msstringlist Params;
+			Params.add("h9_leash");
+			pMonster->CallScriptEvent("npcatk_clear_targets", &Params);
+			msstringlist Wait;
+			Wait.add(UTIL_VarArgs("%.1f", AT_BACK));
+			pMonster->CallScriptEvent("npcatk_suspend_ai", &Wait);
+			pMonster->m_MoveDest.Origin = P.Home;
+			pMonster->m_MoveDest.Proximity = 32.0f;
+			pMonster->m_MoveDest.MoveTarget = (CBaseEntity *)NULL;
+			pMonster->SetConditions(MONSTER_HASMOVEDEST);
+			pMonster->m_Activity = ACT_WALK;
+			P.Back = Time + AT_BACK;
+		}
+		int k = 0;
+		while (k < nTags && Tags[k] != P.Tag)
+			k++;
+		if (k == nTags)
+		{
+			Tags[nTags] = P.Tag;
+			Counts[nTags++] = 0;
+		}
+		Counts[k]++;
+	}
+	for (int k = 0; k < nTags; k++)
+		Text += std::string(k ? ";" : "") + Tags[k] + ":" + UTIL_VarArgs("%d", Counts[k]);
+	if (strcmp(CVAR_GET_STRING(s_AtAlive.name), Text.c_str()))
+		CVAR_SET_STRING(s_AtAlive.name, Text.c_str());
+}
+
 //
 // Noclip
 //
 static bool s_Hidden[MAXPLAYERS + 1], s_HadNoTarget[MAXPLAYERS + 1];
 
-void MSPlace_MapStart() { memset(s_Hidden, 0, sizeof(s_Hidden)); }
+void MSPlace_MapStart()
+{
+	memset(s_Hidden, 0, sizeof(s_Hidden));
+	for (int i = 0; i < AT_MAX; i++)
+		s_At[i].Body = NULL;
+	s_AtNext = 0;
+	s_AtMark = 0; // the engine's strings go with the map
+	CVAR_SET_STRING(s_AtAlive.name, "");
+}
 
 // Every frame: what is not drawn (EF_NODRAW) is sent to nobody else, with its weapon and its light, and the faction marks and
 // RCBot go by it as well; what is not solid is found by no shot and no look
 void MSPlace_Think()
 {
+	AtThink(); // MONSTERS AT A POINT
 	const bool On = MSHost_Adventure() && CVAR_GET_FLOAT(s_Hide.name) != 0;
 	for (int i = 1; i <= gpGlobals->maxClients && i <= MAXPLAYERS; i++)
 	{
@@ -214,4 +437,7 @@ void MSPlace_Register()
 {
 	CVAR_REGISTER(&s_Hide);
 	REG_SVR_COMMAND("msscript_monster_place", Cmd_Place);
+	REG_SVR_COMMAND("msscript_monster_at", Cmd_At);
+	REG_SVR_COMMAND("msscript_monster_at_end", Cmd_AtEnd);
+	CVAR_REGISTER(&s_AtAlive);
 }

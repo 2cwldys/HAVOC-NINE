@@ -28,7 +28,12 @@
 #include <math.h>
 #include <stdlib.h>
 #include "h9_keymap.h" // H9 key layouts: H9Keys_Event
+#include "h9_stkeys.h" // H9 Strategy: H9StKeys_Event, F4 gives orders to nearby AI
 #include "ms/eventlog.h" // H9: MSEventLog_Key, PgUp and PgDn through the event log
+#include "h9_respawn.h" // H9 Strategy: H9Respawn_Duck
+#include "h9_commander_view.h" // H9 Strategy: H9Commander_IsUp, the commander's top-down view
+#include "h9_vehicle_view.h" // H9 Strategy: H9Veh_InSeat, a vehicle's seat
+#include "h9_vehicle_pred.h" // H9 Strategy: H9VehPred_CreateMove, the driver's commands carry a tag
 
 
 extern bool g_iAlive;
@@ -409,6 +414,8 @@ int DLLEXPORT HUD_Key_Event(int down, int keynum, const char* pszCurrentBinding)
 		return 0;
 	if (H9Keys_Event(down, keynum))
 		return 0;
+	if (H9StKeys_Event(0 != down, keynum, pszCurrentBinding)) // H9 Strategy: orders to nearby AI (h9_stnote.cpp)
+		return 0;
 	if (MSEventLog_Key(down, keynum)) // H9: PgUp and PgDn look back through the event log (ms/eventlog.cpp, cl_h9_log_keys)
 		return 0;
 
@@ -551,6 +558,7 @@ void IN_JumpUp() { KeyUp(&in_jump); }
 void IN_DuckDown()
 {
 	KeyDown(&in_duck);
+	H9Respawn_Duck(); // H9 Strategy: TS's spectator menu, for one who watches
 	gHUD.m_Spectator.HandleButtonsDown(IN_DUCK);
 }
 void IN_DuckUp() { KeyUp(&in_duck); }
@@ -890,6 +898,22 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 	// set button and flag bits
 	//
 	cmd->buttons = CL_ButtonBits(true);
+	// H9 Strategy: in a vehicle's seat he does not move (the vehicle holds him); the buttons go, for the vehicle reads them (h9_vehicle_view.cpp)
+	if (H9Veh_InSeat())
+	{
+		cmd->forwardmove = cmd->sidemove = cmd->upmove = 0.0f;
+		cmd->impulse = 0;
+		cmd->weaponselect = 0;
+		H9VehPred_CreateMove(cmd); // the driver's: this command's tag, by which the server's word about his vehicle is matched (h9_vehicle_pred.cpp)
+	}
+	// H9 Strategy: in the commander's top-down view he neither walks nor shoots (h9_commander_view.cpp; the server holds him as well)
+	if (H9Commander_IsUp())
+	{
+		cmd->forwardmove = cmd->sidemove = cmd->upmove = 0.0f;
+		cmd->buttons = 0;
+		cmd->impulse = 0;
+		cmd->weaponselect = 0;
+	}
 	// H9 rally mode: the handling reads "a steering key is down" from IN_LEFT and IN_RIGHT, which HL Rally's client sets from its +left and +right (the
 	// arrow keys, input.cpp:1384-1392; the mouse sets none). A and D (+moveleft, +moveright: IN_MOVELEFT, IN_MOVERIGHT) steer here too, and that is the
 	// one deviation: they count as a steering key as well.

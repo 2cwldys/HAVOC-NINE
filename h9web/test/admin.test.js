@@ -246,7 +246,7 @@ describe("the admin panel's API", () => {
     assert.match(row.detail, /^Neo -> The_One/);
     // the old name is held: nobody signs up as it, or as its look-alike, or asks for it
     for (const name of ["Neo", "NEO", "Ne0"]) {
-      const r = await request(t.base, "POST", "/api/signup", { body: { username: name, password: PW } });
+      const r = await request(t.base, "POST", "/api/signup", { body: { username: name, password: PW, terms: 1 } });
       assert.equal(r.status, 409, name);
     }
     assert.equal((await ask(people.Trinity, "neo")).json.error, "username_taken");
@@ -256,7 +256,7 @@ describe("the admin panel's API", () => {
     assert.equal(soon.json.error, "rename_cooldown");
     // when the hold runs out, the old name is free again
     t.app.db.prepare("UPDATE username_holds SET held_until = ? WHERE username = 'Neo'").run(Math.floor(Date.now() / 1000) - 1);
-    assert.equal((await request(t.base, "POST", "/api/signup", { body: { username: "Neo", password: PW } })).status, 201);
+    assert.equal((await request(t.base, "POST", "/api/signup", { body: { username: "Neo", password: PW, terms: 1 } })).status, 201);
   });
 
   test("username changes: denial with a reason, an admin's own request, and a race at approval", async () => {
@@ -295,7 +295,7 @@ describe("the admin panel's API", () => {
     assert.equal(r.code, 0, r.out);
     assert.match(r.out, /Mouse is now Rat/);
     assert.equal(t.app.accounts.getByUsername("Rat").id, people.Mouse.id);
-    assert.equal((await request(t.base, "POST", "/api/signup", { body: { username: "M0use", password: PW } })).status, 409, "held");
+    assert.equal((await request(t.base, "POST", "/api/signup", { body: { username: "M0use", password: PW, terms: 1 } })).status, 409, "held");
     const row = auditRows("account.rename").at(-1);
     assert.deepEqual([row.actor_name, row.actor_id, row.detail], ["(command line)", null, "Mouse -> Rat"]);
     r = await cli(t, "set-role", "Rat", "moderator");

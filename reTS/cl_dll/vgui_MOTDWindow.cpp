@@ -30,6 +30,9 @@
 
 #include "vgui_int.h"
 #include "vgui_TeamFortressViewport.h"
+#include "vgui_H9Panel.h"	// H9PanelV2_Arp
+#include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
+#include "vgui_H9LongText.h"
 
 #define MOTD_TITLE_X XRES(16)
 #define MOTD_TITLE_Y YRES(16)
@@ -39,6 +42,88 @@
 #define MOTD_WINDOW_SIZE_X XRES(424)
 #define MOTD_WINDOW_SIZE_Y YRES(312)
 
+// H9: on a Roleplay or an Adventure map the window wears the new look (cl_h9_arp_ui 1; h9_longtext_v2.h): the same places, button and keys, only the
+// drawing is another. Everywhere else, and with 0, the pieces below draw as the stock ones do.
+namespace
+{
+const H9LongLook LOOK = {H9PanelV2_Arp, H9CmdUi_ArpFrame};
+
+class CTextWindowBack : public CTransparentPanel
+{
+public:
+	CTextWindowBack(int trans, const char* title) : CTransparentPanel(trans, MOTD_WINDOW_X, MOTD_WINDOW_Y, MOTD_WINDOW_SIZE_X, MOTD_WINDOW_SIZE_Y) { snprintf(m_title, sizeof(m_title), "%s", title ? title : ""); }
+	void paintBackground() override
+	{
+		if (!LOOK.on())
+		{
+			CTransparentPanel::paintBackground();
+			return;
+		}
+		int x = 0, y = 0, wide, tall;
+		localToScreen(x, y);
+		getSize(wide, tall);
+		longtext::Frame(LOOK.frame(), (float)x, (float)y, (float)wide, (float)tall, m_title);
+	}
+
+private:
+	char m_title[96];
+};
+class CTextWindowBorder : public LineBorder
+{
+public:
+	CTextWindowBorder(Color c) : LineBorder(c) {}
+
+protected:
+	void paint(Panel* panel) override
+	{
+		if (!LOOK.on())
+			LineBorder::paint(panel);
+	}
+};
+class CTextWindowTitle : public Label // the new look has it in the window's head
+{
+public:
+	CTextWindowTitle(int x, int y) : Label("", x, y) {}
+
+protected:
+	void paint() override
+	{
+		if (!LOOK.on())
+			Label::paint();
+	}
+	void paintBackground() override
+	{
+		if (!LOOK.on())
+			Label::paintBackground();
+	}
+};
+class CTextWindowButton : public CommandButton
+{
+public:
+	CTextWindowButton(const char* text, int x, int y, int wide, int tall) : CommandButton(text, x, y, wide, tall) { snprintf(m_words, sizeof(m_words), "%s", text ? text : ""); }
+	void paint() override
+	{
+		if (!LOOK.on())
+		{
+			CommandButton::paint();
+			return;
+		}
+		int x = 0, y = 0, wide, tall;
+		localToScreen(x, y);
+		getSize(wide, tall);
+		longtext::Button(LOOK.frame(), (float)x, (float)y, (float)wide, (float)tall, m_words, isArmed());
+	}
+	void paintBackground() override
+	{
+		if (!LOOK.on())
+			CommandButton::paintBackground();
+	}
+
+private:
+	char m_words[MAX_BUTTON_SIZE];
+};
+} // namespace
+
 //-----------------------------------------------------------------------------
 // Purpose: Displays the MOTD and basic server information
 //-----------------------------------------------------------------------------
@@ -46,10 +131,24 @@ class CMessageWindowPanel : public CMenuPanel
 {
 public:
 	CMessageWindowPanel(const char* szMOTD, const char* szTitle, bool iShadeFullScreen, bool iRemoveMe, int x, int y, int wide, int tall);
+	void Look(); // H9: the text's size again when the look has changed while the window is up
 
 private:
 	CTransparentPanel* m_pBackgroundPanel;
+	ScrollPanel* m_pScroll;
+	CH9LongText* m_pText;
+	float m_flLook; // the new look's scale the text was laid out for, 0 the stock look
+	void Fit();
 };
+static CMessageWindowPanel* s_pLatest = nullptr; // the window made last
+
+// From the server panels' every frame (h9_vgui.cpp), never from a paint. The message of the day opens before the server's first Roleplay message says what
+// kind of map this is, so the look may come a moment after the window.
+void H9TextWindow_Look()
+{
+	if (s_pLatest && s_pLatest->isVisible())
+		s_pLatest->Look();
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Creates a new CMessageWindowPanel
@@ -76,9 +175,9 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	int r, g, b, a;
 
 	// Create the window
-	m_pBackgroundPanel = new CTransparentPanel(iShadeFullscreen ? 255 : 100, MOTD_WINDOW_X, MOTD_WINDOW_Y, MOTD_WINDOW_SIZE_X, MOTD_WINDOW_SIZE_Y);
+	m_pBackgroundPanel = new CTextWindowBack(iShadeFullscreen ? 255 : 100, szTitle);
 	m_pBackgroundPanel->setParent(this);
-	m_pBackgroundPanel->setBorder(new LineBorder(Color(255 * 0.7, 170 * 0.7, 0, 0)));
+	m_pBackgroundPanel->setBorder(new CTextWindowBorder(Color(255 * 0.7, 170 * 0.7, 0, 0)));
 	m_pBackgroundPanel->setVisible(true);
 
 	int iXSize, iYSize, iXPos, iYPos;
@@ -86,7 +185,7 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	m_pBackgroundPanel->getSize(iXSize, iYSize);
 
 	// Create the title
-	Label* pLabel = new Label("", iXPos + MOTD_TITLE_X, iYPos + MOTD_TITLE_Y);
+	Label* pLabel = new CTextWindowTitle(iXPos + MOTD_TITLE_X, iYPos + MOTD_TITLE_Y);
 	pLabel->setParent(this);
 	pLabel->setFont(pSchemes->getFont(hTitleScheme));
 	pLabel->setFont(Scheme::sf_primary1);
@@ -100,7 +199,7 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	pLabel->setText("%s", szTitle);
 
 	// Create the Scroll panel
-	ScrollPanel* pScrollPanel = new CTFScrollPanel(iXPos + XRES(16), iYPos + MOTD_TITLE_Y * 2 + YRES(16), iXSize - XRES(32), iYSize - (YRES(48) + BUTTON_SIZE_Y * 2));
+	ScrollPanel* pScrollPanel = new CH9LongScroll(LOOK, iXPos + XRES(16), iYPos + MOTD_TITLE_Y * 2 + YRES(16), iXSize - XRES(32), iYSize - (YRES(48) + BUTTON_SIZE_Y * 2));
 	pScrollPanel->setParent(this);
 
 	//force the scrollbars on so clientClip will take them in account after the validate
@@ -109,8 +208,7 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	pScrollPanel->validate();
 
 	// Create the text panel
-	TextPanel* pText = new TextPanel("", 0, 0, 64, 64);
-	pText->setParent(pScrollPanel->getClient());
+	CH9LongText* pText = new CH9LongText(LOOK, pScrollPanel); // its parent is the scroll panel's client
 
 	// get the font and colors from the scheme
 	pText->setFont(pSchemes->getFont(hMOTDText));
@@ -118,28 +216,41 @@ CMessageWindowPanel::CMessageWindowPanel(const char* szMOTD, const char* szTitle
 	pText->setFgColor(r, g, b, a);
 	pSchemes->getBgColor(hMOTDText, r, g, b, a);
 	pText->setBgColor(r, g, b, a);
-	pText->setText(szMOTD);
+	pText->SetWords(szMOTD);
+	m_pScroll = pScrollPanel;
+	m_pText = pText;
 
-	// Get the total size of the MOTD text and resize the text panel
-	int iScrollSizeX, iScrollSizeY;
-
+	// Get the total size of the MOTD text and resize the text panel (CH9LongText::Fit)
 	// First, set the size so that the client's wdith is correct at least because the
 	//  width is critical for getting the "wrapped" size right.
 	// You'll see a horizontal scroll bar if there is a single word that won't wrap in the
 	//  specified width.
-	pText->getTextImage()->setSize(pScrollPanel->getClientClip()->getWide(), pScrollPanel->getClientClip()->getTall());
-	pText->getTextImage()->getTextSizeWrapped(iScrollSizeX, iScrollSizeY);
+	m_flLook = LOOK.on() ? LOOK.frame().Scale() : 0.0f;
+	Fit();
 
-	// Now resize the textpanel to fit the scrolled size
-	pText->setSize(iScrollSizeX, iScrollSizeY);
-
-	//turn the scrollbars back into automode
-	pScrollPanel->setScrollBarAutoVisible(true, true);
-	pScrollPanel->setScrollBarVisible(false, false);
-
-	pScrollPanel->validate();
-
-	CommandButton* pButton = new CommandButton(CHudTextMessage::BufferedLocaliseTextString("#Menu_OK"), iXPos + XRES(16), iYPos + iYSize - YRES(16) - BUTTON_SIZE_Y, CMENU_SIZE_X, BUTTON_SIZE_Y);
+	CommandButton* pButton = new CTextWindowButton(CHudTextMessage::BufferedLocaliseTextString("#Menu_OK"), iXPos + XRES(16), iYPos + iYSize - YRES(16) - BUTTON_SIZE_Y, CMENU_SIZE_X, BUTTON_SIZE_Y);
 	pButton->addActionSignal(new CMenuHandler_TextWindow(HIDE_TEXTWINDOW));
 	pButton->setParent(this);
+	s_pLatest = this;
+}
+
+// The scroll bars are on when the text is measured, so that it is wrapped beside them; then they show when there is something to scroll
+void CMessageWindowPanel::Fit()
+{
+	m_pText->Fit();
+	m_pScroll->setScrollBarAutoVisible(true, true);
+	m_pScroll->setScrollBarVisible(false, false);
+	m_pScroll->validate();
+}
+
+void CMessageWindowPanel::Look()
+{
+	const float look = LOOK.on() ? LOOK.frame().Scale() : 0.0f;
+	if (look == m_flLook)
+		return;
+	m_flLook = look;
+	m_pScroll->setScrollBarAutoVisible(false, false);
+	m_pScroll->setScrollBarVisible(true, true);
+	m_pScroll->validate();
+	Fit();
 }

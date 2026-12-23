@@ -114,6 +114,18 @@
 //                       without regard to case. The key is kind, file, sha256 and game_mode
 //   presence_servers.preset     the preset tag the server's last report named, NULL when it named none
 
+// v48 (the Strategy rating, compete.js, H9_COMPETITIVE.txt section 5a, STRATEGY.txt section 17):
+//   compete_ratings      rebuilt as it was, its ladder taking 'strategy' beside 'match' and 'dm': Strategy's own table
+//                       per scope and account. Nothing points at it, so every row is copied as it is (as v15 did)
+//   compete_matches.track      'strategy' for a Strategy match (its ladder stays 'match': it is on the MATCH ladder, and
+//                       rates in the 'strategy' table); NULL for every other match, which rates in its ladder's own
+//   compete_matches.proven1, proven2   a Strategy match's proven players on each side as it went live (its rule needs
+//                       st_rank_min_humans a side at the start and at the end); NULL elsewhere
+//   compete_matches.bots1, bots2       the most bots seen on each side at once, from the end report (shown as not rated);
+//                       NULL where the server did not say
+//   compete_players.st_captures, st_buildings, st_command   a Strategy player's zones captured, enemy buildings destroyed
+//                       and seconds as his side's commander; NULL outside Strategy, or where the server counted none
+
 export const MIGRATIONS = [
   {
     version: 1,
@@ -1452,6 +1464,47 @@ export const MIGRATIONS = [
         crewDel.run(member);
         owedDel.run(member);
       }
+    },
+  },
+  {
+    version: 48,
+    description: "compete: the Strategy rating, its own table beside MATCH and DM, and Strategy's numbers in a match (compete.js)",
+    up(db) {
+      // compete_ratings' ladder CHECK takes 'strategy', which SQLite changes only by a new table. Nothing points at this one, so
+      // it is copied whole and renamed (as v15 did); the migration runs in one transaction after the database is copied to
+      // backups. Everything else is new columns.
+      db.exec(`
+        CREATE TABLE compete_ratings_v48 (
+          scope TEXT NOT NULL,
+          ladder TEXT NOT NULL CHECK (ladder IN ('match', 'dm', 'strategy')),
+          account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          elo INTEGER NOT NULL,
+          kills INTEGER NOT NULL DEFAULT 0,
+          deaths INTEGER NOT NULL DEFAULT 0,
+          headshots INTEGER NOT NULL DEFAULT 0,
+          wins INTEGER NOT NULL DEFAULT 0,
+          losses INTEGER NOT NULL DEFAULT 0,
+          matches INTEGER NOT NULL DEFAULT 0,
+          last_at INTEGER NOT NULL,
+          decayed_at INTEGER,
+          assists INTEGER,
+          PRIMARY KEY (scope, ladder, account_id)
+        );
+        INSERT INTO compete_ratings_v48 (scope, ladder, account_id, elo, kills, deaths, headshots, wins, losses, matches, last_at, decayed_at, assists)
+          SELECT scope, ladder, account_id, elo, kills, deaths, headshots, wins, losses, matches, last_at, decayed_at, assists FROM compete_ratings;
+        DROP TABLE compete_ratings;
+        ALTER TABLE compete_ratings_v48 RENAME TO compete_ratings;
+        CREATE INDEX compete_ratings_board ON compete_ratings(scope, ladder, elo);
+        CREATE INDEX compete_ratings_account ON compete_ratings(account_id);
+        ALTER TABLE compete_matches ADD COLUMN track TEXT CHECK (track IN ('strategy'));
+        ALTER TABLE compete_matches ADD COLUMN proven1 INTEGER;
+        ALTER TABLE compete_matches ADD COLUMN proven2 INTEGER;
+        ALTER TABLE compete_matches ADD COLUMN bots1 INTEGER;
+        ALTER TABLE compete_matches ADD COLUMN bots2 INTEGER;
+        ALTER TABLE compete_players ADD COLUMN st_captures INTEGER;
+        ALTER TABLE compete_players ADD COLUMN st_buildings INTEGER;
+        ALTER TABLE compete_players ADD COLUMN st_command INTEGER;
+      `);
     },
   },
 ];

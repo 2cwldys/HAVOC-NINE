@@ -132,6 +132,10 @@ public:
 	void SwitchFireMode();                       // cycle the held weapon's fire-mode
 	void SwitchItems();                          // @SwitchItems__6CTSGun (useitems) — toggle ACTIVE attachments (laser/flash)
 	bool ToggleFlashlight();                     // H9, impulse 100: the flashlight bit alone; false without one equipped
+	void StrategyToolUse();                      // H9: the left click of Strategy's torch (a stroke) or kit (the build menu)
+	bool NoToolInHand();                         // H9: a bot, which never holds Strategy's tools
+	bool SentryKitThink();                       // H9: the sentry kit's step after a placing (h9_sentrykit.cpp)
+	void MedpackUse(bool self);                  // H9: a press of Strategy's medpack: heal the teammate pointed at, or (right button) myself
 	int  GetActiveItems() const;                 // @GetActiveItems__6CTSGun — active attach mask (+0x40 if akimbo)
 
 	void Reset();                     // @0x705e0 — wipe the whole arsenal + active state to bare kung-fu
@@ -224,6 +228,7 @@ public:
 	// The original sends WStatus per arsenal slot on change; we diff against this.
 	int m_iClientWStatus[TSW_COUNT];
 	bool m_bWStatusInit = false;
+	int m_iClientReserves[TS_NUM_CALIBERS]; // H9Reserve: the rounds last sent for each caliber (Strategy maps)
 	// gun+0x9e0 — UpdateClientData runs at most every 0.1 s (@0x758e7); Deploy clears it (@0x71064)
 	float m_flNextClientUpdate = 0;
 };

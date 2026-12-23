@@ -13,6 +13,9 @@
 #include "ts_particles.h"
 #include "ts_emitter.h"
 #include "h9_weather.h" // H9: H9Weather_Fog
+#include "h9_strategy_hud.h" // H9: H9Strategy_Active, the fair haze on Strategy maps
+#include "h9_strategy_calc.h" // H9: MapFogOn
+#include "h9_viewdist_calc.h" // H9: the view distance (client.dll item 340)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -687,7 +690,44 @@ void TSEmitter_Frame(double frametime)
 // off at the end of its FX root; reTS goes through the engine's triangle API, whose Fog takes 0..255
 // colours.
 //-----------------------------------------------------------------------------
-void TS_ApplyFog(const float* vieworg)
+// H9: whether the player's own view distance (cl_h9_viewdist) applies on this map: ts/viewdistance_maps.ini lists it (h9vd::MapListed).
+// Worked out once a map: when the level's name is another than the one last read (a map load; a strcmp a frame, nothing more), or after
+// H9Vd_NewMap (CHud::VidInit). Keyed on the name and not on VidInit alone: at the first VidInit of a game the engine may still name
+// the menu's background level, and a renderer change runs VidInit again (the first live check read it so). No file: no map listed.
+static bool s_vdDirty = true;
+static bool s_vdListed = false;
+static char s_vdLevel[128] = "";
+
+void H9Vd_NewMap()
+{
+	s_vdDirty = true;
+}
+
+bool H9Vd_Listed()
+{
+	const char* level = gEngfuncs.pfnGetLevelName();
+	if (level == nullptr || level[0] == '\0')
+		return false;
+	if (!s_vdDirty && 0 == strcmp(level, s_vdLevel))
+		return s_vdListed;
+	s_vdDirty = false;
+	strncpy(s_vdLevel, level, sizeof(s_vdLevel) - 1);
+	s_vdLevel[sizeof(s_vdLevel) - 1] = '\0';
+	s_vdListed = false;
+	char map[64];
+	h9vd::MapName(level, map, sizeof(map));
+	int len = 0;
+	byte* data = gEngfuncs.COM_LoadFile((char*)"viewdistance_maps.ini", 5, &len);
+	if (data != nullptr)
+	{
+		s_vdListed = len > 0 && h9vd::MapListed((const char*)data, (size_t)len, map);
+		gEngfuncs.COM_FreeFile(data);
+	}
+	gEngfuncs.Con_DPrintf("H9: view distance for %s: %s (ts/viewdistance_maps.ini)\n", map, s_vdListed ? "the player's own applies" : "the map's and the server's");
+	return s_vdListed;
+}
+
+void TS_ApplyFog(const float* vieworg, float zmax, const char* skyName)
 {
 	g_fogOnThisFrame = false;
 	g_fogHaveView = vieworg != NULL;
@@ -700,6 +740,13 @@ void TS_ApplyFog(const float* vieworg)
 	triangleapi_t* tri = gEngfuncs.pTriAPI;
 	if (tri == NULL || tri->Fog == NULL)
 		return;
+	// H9 Strategy: the commander's top-down view sees through haze, storm and view distance fog alike (owner, 2026-12-21). Only the picture:
+	// whom he may see is the server's (st_fog_strict), and how far the server's zmax
+	if (H9Strategy_TopDown())
+	{
+		H9Weather_NoFog();
+		return;
+	}
 
 	float color[3] = {0, 0, 0};
 	float start = 0, end = 0;
@@ -713,8 +760,9 @@ void TS_ApplyFog(const float* vieworg)
 		start = gEngfuncs.pfnGetCvarFloat("gl_fog_start");
 		end = gEngfuncs.pfnGetCvarFloat("gl_fog_end");
 	}
-	// Else the map's ts_fog, unless gl_fog is 0, and only in the hardware renderer.
-	else if (g_fog.active && gEngfuncs.pfnGetCvarFloat("gl_fog") != 0.0f && IEngineStudio.IsHardware() == 1)
+	// Else the map's ts_fog, unless gl_fog is 0, and only in the hardware renderer. H9: on a Strategy map gl_fog cannot switch it off (the fair
+	// haze, h9_strategy_calc.h).
+	else if (h9st::MapFogOn(g_fog.active, IEngineStudio.IsHardware() == 1, gEngfuncs.pfnGetCvarFloat("gl_fog"), H9Strategy_Active()))
 	{
 		color[0] = g_fog.color[0] * 255.0f;
 		color[1] = g_fog.color[1] * 255.0f;
@@ -725,7 +773,31 @@ void TS_ApplyFog(const float* vieworg)
 	else
 		own = false;
 
-	const int how = H9Weather_Fog(own, color, start, end); // H9: with the weather's fog, if there is any (h9_weather.cpp)
+	int how = H9Weather_Fog(own, color, start, end); // H9: with the weather's fog, if there is any (h9_weather.cpp)
+	// H9: the view distance (client.dll item 340, h9_viewdist_calc.h): the server's (1.73 x sv_zmax, the renderer's far clip) and the
+	// player's own cl_h9_viewdist, the nearer; the fog is pulled in to end there, and the renderer draws nothing past a fog's end
+	{
+		static cvar_t* s_viewdist = nullptr;
+		if (s_viewdist == nullptr)
+			s_viewdist = gEngfuncs.pfnGetCvarPointer("cl_h9_viewdist");
+		// the player's own distance counts only on a map listed in ts/viewdistance_maps.ini (worked out once a map, H9Vd_Listed)
+		const float mine = s_viewdist != nullptr && H9Vd_Listed() ? s_viewdist->value : 0.0f;
+		const float limit = h9vd::Limit(zmax, mine);
+		float sky[3] = {128, 128, 128};
+		// where the map has no fog, the player's own distance brings one, and so does a Strategy map's (st_viewdist)
+		const bool bring = h9vd::OwnHolds(zmax, mine) || H9Strategy_Active();
+		if (bring && how == 0)
+			H9Weather_SkyFogColor(skyName, sky);
+		const int was = how;
+		// a Strategy map's haze follows st_viewdist out as well as in, while the server's limit holds (STRATEGY.txt 20.4)
+		const bool stretch = H9Strategy_Active() && zmax > 0.0f && !h9vd::OwnHolds(zmax, mine);
+		how = h9vd::Apply(limit, bring, how, color, start, end, sky, stretch);
+		// a Strategy map's haze is everyone's (the fair haze, h9_strategy_calc.h MapFogOn): the engine draws kind 3 whatever gl_fog says
+		if (how == 1 && H9Strategy_Active())
+			how = h9vd::FOG_VIEWDIST;
+		if (how != was)
+			H9Weather_FogGiven(color, start, end, how);
+	}
 	if (how == 0)
 		return;
 	tri->Fog(color, start, end, how);

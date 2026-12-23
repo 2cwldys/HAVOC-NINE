@@ -21,7 +21,7 @@
 //                       site judges what the server runs, and a server can never be more authenticated than that
 //   off   red    no     not reporting: not enrolled, silent, or a server this module keeps private
 //
-// GAME MODES. An entry is on the list of one game mode (a preset tag: Assault, Siege, TeamElimination,
+// GAME MODES. An entry is on the list of one game mode (a preset tag: Assault, Siege, Strategy, TeamElimination,
 // from H9XASH\presets\plugins.<tag>.ini) or on the shared list "*", which every mode accepts. A server
 // whose report names a preset ("preset": "<tag>", set by h9_preset in h9_presence.sma) that has a list
 // is judged against that list and the shared one; a server that names none, or one that has no list,

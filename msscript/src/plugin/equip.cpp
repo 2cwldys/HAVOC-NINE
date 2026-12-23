@@ -61,6 +61,7 @@
 #include "hitmath.h" // the skill's part of a hit, and critical hits
 #include "selftest.h" // msscript_crit test
 #include "gearshare.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -81,7 +82,12 @@ void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter
 #define TSW_SMARTSMG 44
 #define TSW_MININGLASER 45 // HAVOC 9's mining laser, a tool: the M60's row, mining cells (caliber 17)
 #define TSW_FLASHLIGHT 46 // HAVOC 9's flashlight, a tool held in the hands: no rounds, never gear
-#define TSW_COUNT 47 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46
+#define TSW_SAPPERSTORCH 47 // HAVOC 9's Strategy tools (47 the Sapper's Torch, 48 the construction kit, 49 the medpack, 50 the sentry kit, 51 the satchel): only on h9_st_ maps, never gear
+#define TSW_BUILDKIT 48
+#define TSW_MEDPACK 49
+#define TSW_SENTRYKIT 50
+#define TSW_SATCHEL 51
+#define TSW_COUNT 52 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46, Strategy's torch 47, kit 48, medpack 49, sentry kit 50 and satchel 51
 
 // Each TS weapon's caliber, the reserve it draws from (reTS's ts_weapon_info.cpp kCaliber, and H9's 39..45); 0: none
 static const int s_Caliber[TSW_COUNT] = {
@@ -89,7 +95,7 @@ static const int s_Caliber[TSW_COUNT] = {
 	/*10*/ 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
 	/*30*/ 7, 11, 4, 3, 0, 0, 13, 12, 0, 14,
-	/*40*/ 15, 8, 16, 1, 7, 17, 0};
+	/*40*/ 15, 8, 16, 1, 7, 17, 0, 0, 0, 0, 0, 0};
 
 // The item each TS weapon is as gear: what Apollo RP's item of that weapon becomes when it is used (MSEquip_ItemOf)
 static const char *s_GearItem[TSW_COUNT] = {
@@ -97,7 +103,7 @@ static const char *s_GearItem[TSW_COUNT] = {
 	NULL, "gun_usas", "gun_deagle", "gun_ak47", "gun_fiveseven", "gun_aug", NULL, "gun_skorpion", "gun_m82", "gun_mp7",
 	"gun_spas12", "gun_colts", "gun_glock20", "gun_ump45", NULL, "blade_combatknife", "gun_mossberg", "gun_m16", "gun_ruger", NULL,
 	NULL, "gun_bull", "gun_m60", "gun_sawedoff", "blade_katana", "blade_sealknife", "gun_contender", NULL, NULL,
-	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "gun_mininglaser", NULL};
+	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "gun_mininglaser", NULL, NULL, NULL, NULL, NULL, NULL};
 
 // The pair TS makes of two of a weapon, 0: none; and the one a pair is made of
 static int PairOf(int Weapon)
@@ -155,7 +161,8 @@ static const char *s_ViewModel[TSW_COUNT] = {
 	"v_mk23_akimbo", "v_usas", "v_desert", "v_ak47", "v_fnh", "v_aug", "v_uzi_akimbo", "v_skorpion", "v_m82", "v_pdw",
 	"v_spas12", "v_gold", "v_glock22", "v_ump", "v_m61", "v_knife", "v_mossberg", "v_m16", "v_ruger", "v_knife",
 	"v_fnh_akimbo", "v_bull", "v_m60", "v_sawedoff", "v_katana", "v_sealknife", "v_contender", "v_skorpion_ak", "",
-	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket", "h9/v_mg42", "h9/v_smartpistol", "h9/v_smartsmg", "h9/v_mininglaser", "h9/v_flashlight"};
+	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket", "h9/v_mg42", "h9/v_smartpistol", "h9/v_smartsmg", "h9/v_mininglaser", "h9/v_flashlight",
+	"h9/v_sapperstorch", "h9/v_buildkit", "h9/v_medpack", "h9/v_sentrykit", "h9/v_satchel"};
 
 struct equipstate_t
 {
@@ -1432,7 +1439,7 @@ static bool SlotsSupported(edict_t *pEdict)
 	if (s_MsgSlots <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msslots") : "";
 	return psz && atoi(psz) >= SLOTS_PROTOCOL;
 }
 
@@ -1549,7 +1556,7 @@ static void NameThink(CBasePlayer *pPlayer, equipstate_t &St)
 	if (!SlotsSupported(pEdict))
 		return;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msslots") : "";
 	if (!psz || atoi(psz) < NAME_PROTOCOL)
 		return;
 	int Weapon = InHand(pPlayer), Cell = MSEquip_HandCell(pPlayer);

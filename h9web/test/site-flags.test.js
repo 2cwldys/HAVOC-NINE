@@ -73,6 +73,25 @@ describe("the download area and the web client can be closed", () => {
   });
 });
 
+describe("the part that is closed until somebody opens it", () => {
+  test("nothing but true opens it: not in the kept file, not in config.json", async () => {
+    for (const enabled of ["true", 1, "no", null, undefined, {}]) {
+      const t = await startApp({ site: { friendgames: "true" } });
+      try {
+        const state = async () => { t.app.siteFlags.set("site", true); return t.app.siteFlags.isOpen("friendgames"); };
+        assert.equal(await state(), false, "config.json");
+        fs.writeFileSync(path.join(t.config.dataDir, "site-flags.json"), JSON.stringify({ friendgames: { enabled }, downloads: { note: "x".repeat(typeof enabled === "string" ? enabled.length : 9) } }));
+        assert.equal(t.app.siteFlags.isOpen("friendgames"), false, JSON.stringify(enabled));
+        assert.equal(t.app.siteFlags.isOpen("downloads"), true, "the others: only false closes them, as before");
+        t.app.siteFlags.set("friendgames", true);
+        assert.equal(t.app.siteFlags.isOpen("friendgames"), true);
+      } finally {
+        await t.close();
+      }
+    }
+  });
+});
+
 describe("config.site decides the starting state", () => {
   test("a part set to false in config.json starts closed", async () => {
     const t = await startApp({ site: { downloads: false } });

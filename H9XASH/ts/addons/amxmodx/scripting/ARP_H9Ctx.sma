@@ -42,7 +42,7 @@
 //
 // msscript's NPCs have a menu too (arp_h9_ctx_npc 1), for the same players: a tap of the use key on a living NPC that is no foe of players. msscript hands the press over
 // (arp_h9_npc_used <npc> <player> <talks>: its guards.cpp), and so do ARP_Core for a salesman's body (H9Ctx_NpcPress with his shop) and ARP_H9Guards for a free faction
-// soldier (H9Ctx_NpcPress; its orders are rows of its own, ARP_H9CtxBuildNpc). The rows: Talk (the NPC's own use key, msscript_npc_use; only when it has one) or Shop
+// soldier (H9Ctx_NpcPress; its orders are rows of its own, ARP_H9CtxBuildNpc). The rows: Speak (the NPC's own use key, msscript_npc_use; only when it has one), also Speak
 // (a salesman's: ARP_Core's H9_SalesmanUse), Heal (as on a player, but nobody is asked: msscript_npc_heal), then the entries of the plugins that take ARP_H9CtxBuildNpc
 // (the Shove of h9_shovemod, a soldier's orders). A press the menu cannot take (a game that does not draw it, arp_h9_ctx_npc 0) is the use key as it was.
 // msscript hands it over only while this plugin runs: it sets msscript's arp_h9_ctx_live to 0 as every map loads, this plugin to 1 at its start and to 0 when it is
@@ -531,7 +531,7 @@ stock Float:ctx_dist(a,b)
 // whether the entity is a door the use key opens in ARP_Core (a func_door or a func_door_rotating)
 stock bool:door_is(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return false
 
 	new classname[24]
@@ -554,10 +554,10 @@ stock door_prop(ent)
 
 // whether the menu is about a door, and about an NPC of msscript's (neither is a player)
 stock bool:door_menu(target)
-	return target > MAX_PLAYERS && door_is(target)
+	return target > MaxClients && door_is(target)
 
 stock bool:npc_menu(target)
-	return target > MAX_PLAYERS && !door_is(target)
+	return target > MaxClients && !door_is(target)
 
 // the point of the door the player's aim meets, from his eye (the end of the trace get_user_aiming makes)
 stock door_aim_point(id,Float:at[3])
@@ -1084,7 +1084,7 @@ stock ctx_fine_why(id,target,why[],len)
 	else if(!n)
 		copy(why,len,"No amounts are set")
 	else if(ctx_funds(target) < ctx_least(amounts,n))
-		copy(why,len,"He has no money")
+		copy(why,len,"Has no money")
 	else
 		ctx_reach_why(id,target,RANGE_MONEY,why,len)
 }
@@ -1099,7 +1099,7 @@ stock ctx_give_why(id,target,why[],len)
 	else if(is_user_bot(target))
 		copy(why,len,"Bots cannot hold money")
 	else if(!ARP_PlayerReady(target))
-		copy(why,len,"He is not ready")
+		copy(why,len,"Not ready")
 	else if(ARP_GetUserWallet(id) < ctx_least(amounts,n))
 		copy(why,len,"Your wallet is empty")
 	else
@@ -1249,7 +1249,7 @@ stock ctx_page_amounts(id,target,page)
 		if(!row[0])
 		{
 			if(page == CTXP_FINE && amounts[i] > ctx_funds(target))
-				copy(row,CTX_NOTE_LEN - 1,"He cannot pay")
+				copy(row,CTX_NOTE_LEN - 1,"Cannot pay")
 			else if(page == CTXP_GIVE && amounts[i] > ARP_GetUserWallet(id))
 				copy(row,CTX_NOTE_LEN - 1,"You have less")
 		}
@@ -1732,7 +1732,7 @@ public H9Ctx_Press(id,target)
 // in noise3 (msscript's botfoes.cpp; ARP_Core's H9_IsMsMonster reads them so)
 stock bool:npc_ok(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent))
+	if(ent <= MaxClients || !pev_valid(ent))
 		return false
 
 	new text[16],Float:health
@@ -1798,7 +1798,7 @@ public H9Ctx_NpcPress(id,npc,talk,shop)
 	if(id < 1 || id > MAX_PLAYERS)
 		return 0
 
-	return npc_open(id,npc,talk && shop > MAX_PLAYERS ? NPCT_SHOP : (talk ? NPCT_MS : NPCT_NONE),shop)
+	return npc_open(id,npc,talk && shop > MaxClients ? NPCT_SHOP : (talk ? NPCT_MS : NPCT_NONE),shop)
 }
 
 // msscript: arp_h9_npc_used <npc> <player> <talks>. A press the menu cannot take goes back at once: the use key as it was (msscript_npc_use)
@@ -1821,7 +1821,19 @@ public CmdNpcUsed()
 	return PLUGIN_HANDLED
 }
 
-// its rows: Talk or Shop, Heal, and the plugins' (ARP_H9CtxBuildNpc). The line under the name is its health
+// Whether the salesman's press opens the shop window of ARP_NPCs for this player (H9Shop_Uses there); without it Speak brings the text menu
+stock ctx_shop_window(id)
+{
+	if(callfunc_begin("H9Shop_Uses","ARP_NPCs.amxx") != 1)
+		return 0
+
+	callfunc_push_int(id)
+	callfunc_push_int(g_NpcShop[id])
+
+	return callfunc_end()
+}
+
+// its rows: Speak, Heal, and the plugins' (ARP_H9CtxBuildNpc). The line under the name is its health
 stock npc_build(id,npc)
 {
 	new name[CTX_NAME_LEN],text[40],Float:health,Float:full = heal_full(npc)
@@ -1833,9 +1845,9 @@ stock npc_build(id,npc)
 	ctx_clean(text,g_BSub,CTX_NAME_LEN)
 
 	if(g_NpcTalk[id] == NPCT_SHOP)
-		ctx_add("talk","Shop","")
+		ctx_add("talk","Speak","",0,ctx_shop_window(id) ? "Opens the shop." : "")
 	else if(g_NpcTalk[id] == NPCT_MS)
-		ctx_add("talk","Talk","")
+		ctx_add("talk","Speak","")
 
 	if(get_pcvar_num(p_Heal))
 	{

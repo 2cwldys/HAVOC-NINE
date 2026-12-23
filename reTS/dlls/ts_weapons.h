@@ -29,6 +29,9 @@ edict_t *TSKnifeThrower(CBaseEntity *pEnt);
 class CBaseEntity;
 class CBasePlayer;
 CBaseEntity *GiveTSWeapon(CBasePlayer *pPlayer, tsweapon_t type);
+// H9: the player's arsenal (weapon_tsgun), made and picked up (and deployed) when he has none; NULL if it could not be made.
+class CTSGun;
+CTSGun *EnsurePlayerTSGun(CBasePlayer *pPlayer);
 bool CashBased(); // ts_buy.cpp — the cash economy is compiled OUT in the shipped game (returns false)
 
 // Weapon-select (the faithful protocol — see reference/WEAPON_SELECT.md). The client's

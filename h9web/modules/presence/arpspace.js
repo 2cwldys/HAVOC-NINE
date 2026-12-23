@@ -154,7 +154,8 @@ export function createArpSpace(c) {
     const { server, account, body } = await serverCall(req, rc, { write: true });
     ownGame(server, account);
     if (body.password !== undefined && (typeof body.password !== "string" || !PASSWORD.test(body.password))) throw new HttpError(400, "bad_request", "password: 1 to 32 letters and digits.");
-    const r = peers ? peers.openServer(server, { id: account.id, name: account.username }) : null;
+    // web: that game takes browser players (1.75 on; a game that does not say so cannot show who is one, so it takes none)
+    const r = peers ? peers.openServer(server, { id: account.id, name: account.username }, { web: body.web === 1 }) : null;
     if (!r) throw new HttpError(503, "no_relay", "havoc9.org's relay is not running, or is full.");
     if (body.password === undefined) passwords.delete(server);
     else passwords.set(server, body.password);
@@ -168,7 +169,7 @@ export function createArpSpace(c) {
     let out;
     tx(() => {
       const { ch, sh } = commanded(server, account, body);
-      const a = here ? playerAccount(server, body.guest) : typeof body.text === "string" && body.text.length <= 64 ? accounts.getByUsername(body.text.trim()) : null;
+      const a = here ? playerAccount(server, body.guest, body.guestAt ?? null) : typeof body.text === "string" && body.text.length <= 64 ? accounts.getByUsername(body.text.trim()) : null;
       if (!a) throw new HttpError(404, "not_found", "No HAVOC 9 account of that name.");
       if (a.id === account.id) throw new HttpError(400, "yourself", "That is you.");
       if (!q.guest.get(sh.id, a.id, t) && q.guests.all(sh.id, t).length >= MAX_GUESTS) throw new HttpError(409, "too_many", "At most " + MAX_GUESTS + " guests at a time.");

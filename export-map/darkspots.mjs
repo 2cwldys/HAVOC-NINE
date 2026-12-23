@@ -60,7 +60,7 @@ const PLACE_APART = 192; // between the places the spots are chosen for
 const TRY_APART = 64; // between the floor looked at for a spot
 const WAY_APART = 160;
 const LEAST_GROUND = 400; // cells: a smaller part of the ground has no places and no spots
-const MOST = 1024; // spots; the plugin's LURK_NODES is 4096, spots and ways together
+const MOST = 1024; // spots; the plugin's LURK_NODES is 4096, spots and ways together (16,384 on a Strategy map: CAP below)
 const MOST_LINKS = 8; // the plugin's LURK_LINKS
 const BIG_ROOM = 56; // a wide mutant's middle fits this far each way too
 
@@ -381,7 +381,9 @@ const join2 = (p) => {
 };
 for (const p of pairs) if (links[p.a].length < MOST_LINKS && links[p.b].length < MOST_LINKS && straight(nodes[p.a], nodes[p.b])) join2(p);
 for (const p of pairs) if (find(p.a) !== find(p.b) && links[p.a].length < MOST_LINKS && links[p.b].length < MOST_LINKS) join2(p), bent++;
-if (nodes.length > 4096) throw new Error(`${nodes.length} points: the plugin holds 4096`);
+// the plugin holds 4,096 points on a map, 16,384 on a Strategy map (h9_st_: lurkers.cpp, A STRATEGY MAP'S NET; LURK_NODES_ST)
+const CAP = /^h9_st_/i.test(NAME) ? 16384 : 4096;
+if (nodes.length > CAP) throw new Error(`${nodes.length} points: the plugin holds ${CAP} on this map`);
 
 const lines = [
   `// ${NAME}: the places where a mutant may turn up (msscript_mutants; docs\\COMMANDS.txt), and the ways from them.`,

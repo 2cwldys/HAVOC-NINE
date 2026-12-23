@@ -10,6 +10,7 @@
 #include "pm_shared.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_SpectatorPanel.h"
+#include "h9_respawn.h"
 #include "vgui_ScorePanel.h"
 
 #include "Exports.h"
@@ -302,7 +303,7 @@ void SpectatorPanel::ShowMenu(bool isVisible)
 		gViewPort->HideCommandMenu();
 
 		// if switching from visible menu to invisible menu, show help text
-		if (m_menuVisible && this->isVisible())
+		if (m_menuVisible && this->isVisible() && !H9Respawn_OwnsWatch()) // H9 Strategy: its strip names the key
 		{
 			char string[64];
 

@@ -1,15 +1,15 @@
 diff --git a/engine/server/server.h b/engine/server/server.h
-index f53c20d7..bf1eaa6a 100644
+index f53c20d7..6f888471 100644
 --- a/engine/server/server.h
 +++ b/engine/server/server.h
 @@ -60,6 +60,10 @@ extern int SV_UPDATE_BACKUP;
  #define MAX_PUSHED_ENTS	256
  #define MAX_VIEWENTS	128
  #define MAX_LOCALINFO_STRING	32768	// localinfo used on server and not sended to the clients
-+// a player's userinfo as the server keeps it: twice what a client keeps of another player, so
++// a player's userinfo as the server keeps it: four times what a client keeps of another player, so
 +// the game's own keys (TS's team name, H9's) fit beside the client's; SV_FullClientUpdate sends
-+// the other players no more than MAX_INFO_STRING of it
-+#define H9_MAX_USERINFO	( MAX_INFO_STRING * 2 )
++// the other players no more than MAX_INFO_STRING of it. common.h has the same value for the client
++#define H9_MAX_USERINFO	( MAX_INFO_STRING * 4 )
  
  #define MAX_ENT_LEAFS( ext ) (( ext ) ? MAX_ENT_LEAFS_32 : MAX_ENT_LEAFS_16 )
  
@@ -23,10 +23,10 @@ index f53c20d7..bf1eaa6a 100644
  	char useragent[MAX_INFO_STRING];
  
 diff --git a/engine/server/sv_client.c b/engine/server/sv_client.c
-index 19e6c1b7..c1ecdd58 100644
+index 87ed11ce..fd2180b3 100644
 --- a/engine/server/sv_client.c
 +++ b/engine/server/sv_client.c
-@@ -1299,6 +1299,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
+@@ -1298,6 +1298,34 @@ static float SV_CalcClientTime( sv_client_t *cl )
  	return 0.0f;
  }
  
@@ -61,7 +61,7 @@ index 19e6c1b7..c1ecdd58 100644
  /*
  ===================
  SV_FullClientUpdate
-@@ -1308,7 +1336,7 @@ Writes all update values to a bitbuf
+@@ -1307,7 +1335,7 @@ Writes all update values to a bitbuf
  */
  void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  {
@@ -70,7 +70,7 @@ index 19e6c1b7..c1ecdd58 100644
  	char		digest[16];
  	MD5Context_t	ctx;
  
-@@ -1339,6 +1367,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
+@@ -1338,6 +1366,11 @@ void SV_FullClientUpdate( sv_client_t *cl, sizebuf_t *msg )
  
  		// remove server passwords, etc.
  		Info_RemovePrefixedKeys( info, '_' );

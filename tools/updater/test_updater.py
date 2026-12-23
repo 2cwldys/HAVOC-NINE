@@ -163,6 +163,7 @@ def main():
         stage = f.read().decode('latin-1')
     write(os.path.join(origin, 'stage-h9xash.ps1'), stage + "\n$SkipNames += @('testonly_player.cfg')\n")
     write(os.path.join(origin, 'xash3d-h9-patches', 'overlay', 'networking.ini'), '[client]\nlist_bot=stock\n')
+    write(os.path.join(origin, 'xash3d-h9-patches', 'overlay', 'terms_seen.ini'), '; the stock file\n\nterms_seen = 0\n')
     write(os.path.join(origin, 'README.txt'), 'not in H9XASH, never fetched into the install\n')
     files = {
         'HAVOC 9.exe': b'MZ fake exe\0\1\2', 'h9xash.bat': '@echo off\necho hi\n', 'ts/liblist.gam': 'game "TS"\n',
@@ -171,6 +172,7 @@ def main():
         'ts/addons/amxmodx/data/gamedata/common.games/entities.games/gearbox/offsets-csittingcleansuitscientist.txt': 'deep\n',
         # the developer's own files, which never reach a player
         'ts/config.cfg': 'name "dev"\n', 'user_id.ini': '[client]\nid=' + 'a' * 32 + '\n', 'networking.ini': 'dev\n',
+        'terms_seen.ini': 'terms_seen = 1\n', 'ts_mods/17/42/maps/devmap.bsp': b'dev',
         'ts/tempdecal.wad': b'WAD3dev', 'ts/opengl.cfg.bak': 'x\n', 'ts/testonly_player.cfg': 'x\n',
         'ts/logs/L1.log': 'x\n', 'device_id.ini': '[device]\nid=' + 'b' * 32 + '\n',
         # the developer's database, which never reaches a player, and a map's SQL file, which does
@@ -187,6 +189,7 @@ def main():
               'ts/tempdecal.wad': b'WAD3mine', 'ts/logos/myspray.png': b'png', 'ts/save/s.sav': b's',
               'ts/console_history.txt': 'rcon_password x\n', 'ts/screenshots/a.bmp': b'b',
               'ts/liblist.gam': 'game "TS" (old)\n', 'ts/testonly_player.cfg': 'mine\n',
+              'ts_mods/mods.lst': 'on 17\n', 'ts_mods/17/42/maps/mine.bsp': b'mine', 'ts_mods/local/my pack/sound/a.wav': b'mine',
               'ts/addons/amxmodx/data/sqlite3/arp.sq3': b'SQLite format 3\0mine'}
     for rel, data in player.items():
         write(os.path.join(install, rel), data)
@@ -201,13 +204,19 @@ def main():
     print('install over the existing folder')
     out = updater(common, cmd, 0, 'install')
     rel_ok = [r for r in files if not any(x in r for x in ('config.cfg', 'user_id', 'networking', 'tempdecal',
-                                                           '.bak', 'testonly', 'logs/', 'device_id', 'sqlite3', '.db'))]
+                                                           '.bak', 'testonly', 'logs/', 'device_id', 'sqlite3', '.db',
+                                                           'terms_seen', 'ts_mods'))]
     check(all(read(os.path.join(install, r)).replace(b'\r\n', b'\n') == (files[r] if isinstance(files[r], bytes)
               else files[r].encode()) for r in rel_ok), 'every game file installed with its content')
     check(read(os.path.join(install, 'h9xash.bat')) == b'@echo off\r\necho hi\r\n', '.bat files get CRLF line ends')
     check(read(os.path.join(install, 'ts/sound/x.wav')) == files['ts/sound/x.wav'], 'binary files byte for byte')
     check(read(os.path.join(install, 'networking.ini')).startswith(b'[client]\r\nlist_bot=stock'),
           'networking.ini seeded from the overlay template')
+    check(read(os.path.join(install, 'terms_seen.ini')) == b'; the stock file\r\n\r\nterms_seen = 0\r\n',
+          'terms_seen.ini seeded from the overlay template, not the developer\'s own')
+    check(not os.path.exists(os.path.join(install, 'ts_mods/17/42/maps/devmap.bsp')), 'the developer\'s mods not installed')
+    write(os.path.join(install, 'terms_seen.ini'), 'terms_seen = 1\r\n')
+    before['terms_seen.ini'] = sha(os.path.join(install, 'terms_seen.ini'))
     check(not os.path.exists(os.path.join(install, 'ts/opengl.cfg.bak')) and not os.path.exists(
         os.path.join(install, 'device_id.ini')) and not os.path.exists(os.path.join(install, 'ts/logs/L1.log')),
         'the developer\'s backups, device id and logs not installed')
@@ -232,6 +241,7 @@ def main():
     write(os.path.join(h, 'ts/new dir/new.txt'), 'new\n')
     write(os.path.join(h, 'ts/zz_late.txt'), 'v2\n')
     write(os.path.join(h, 'ts/video.cfg'), 'dev video\n')
+    write(os.path.join(origin, 'xash3d-h9-patches', 'overlay', 'terms_seen.ini'), '; a newer stock file\n\nterms_seen = 0\n')
     write(os.path.join(origin, 'VERSION.txt'), 'Build:     test-2\n')
     os.remove(os.path.join(h, 'ts/remove_me.txt'))
     os.remove(os.path.join(h, 'ts/keep_me.txt'))
@@ -319,19 +329,22 @@ def main():
                 zf.writestr('H9XASH/' + rel, data)
         t = time.time() + later
         os.utime(path, (t, t))
-    make_zip({'networking.ini': '[client]\nzip stock\n', 'ts/tempdecal.wad': b'WAD3stock'})
+    make_zip({'networking.ini': '[client]\nzip stock\n', 'terms_seen.ini': 'terms_seen = 0\n', 'ts/tempdecal.wad': b'WAD3stock'})
     srv, url = serve(web)
     try:
         zc = zcommon + ['--zip-url', url + '/H9XASH.zip']
         updater(zc, cmd, 0, 'install from the ZIP')
         check(read(os.path.join(zinstall, 'ts/tempdecal.wad')) == b'WAD3stock', 'stock spray seeded from the ZIP')
         check(read(os.path.join(zinstall, 'networking.ini')) == b'[client]\nzip stock\n', 'networking.ini from the ZIP')
+        check(read(os.path.join(zinstall, 'terms_seen.ini')) == b'terms_seen = 0\n', 'terms_seen.ini from the ZIP')
+        write(os.path.join(zinstall, 'terms_seen.ini'), 'terms_seen = 1\r\n')
         out = updater(zc, cmd, 0, 'ZIP unchanged')
         check('unchanged since the last download' in out and 'up to date' in out, 'no download when unchanged')
-        make_zip({'networking.ini': 'zip v2\n', 'ts/tempdecal.wad': b'WAD3v2', 'ts/zip_new.txt': 'n\n'}, later=5)
+        make_zip({'networking.ini': 'zip v2\n', 'terms_seen.ini': 'terms_seen = 0\n; v2\n', 'ts/tempdecal.wad': b'WAD3v2', 'ts/zip_new.txt': 'n\n'}, later=5)
         out = updater(zc, cmd, 0, 'ZIP changed')
         check(os.path.isfile(os.path.join(zinstall, 'ts/zip_new.txt')), 'new file from the new ZIP')
         check(read(os.path.join(zinstall, 'networking.ini')) == b'[client]\nzip stock\n', 'seeded files never replaced')
+        check(read(os.path.join(zinstall, 'terms_seen.ini')) == b'terms_seen = 1\r\n', 'a Yes to the terms survives the update')
     finally:
         srv.shutdown()
 
@@ -343,9 +356,9 @@ def main():
     game = {'HAVOC 9.exe': b'MZ web\0', 'h9xash.bat': b'@echo off\r\n', 'h9xash.sh': b'#!/bin/sh\n',
             'ts/liblist.gam': b'game "TS" web1\r\n', 'ts/maps/big.bsp': big1, 'ts/a.txt': b'same\r\n',
             'ts/b.txt': b'same\r\n', 'ts/gone.txt': b'v1 only\r\n', 'ts/empty.cfg': b''}
-    stock = {'networking.ini': b'[client]\r\nweb stock\r\n', 'ts/config.cfg': b'name "Player"\r\n',
+    stock = {'networking.ini': b'[client]\r\nweb stock\r\n', 'terms_seen.ini': b'terms_seen = 0\r\n', 'ts/config.cfg': b'name "Player"\r\n',
              'ts/tempdecal.wad': b'WAD3webstock'}
-    seeds = ['--seed', 'networking.ini', '--seed', 'ts\\config.cfg', '--seed', 'ts\\tempdecal.wad']
+    seeds = ['--seed', 'networking.ini', '--seed', 'terms_seen.ini', '--seed', 'ts\\config.cfg', '--seed', 'ts\\tempdecal.wad']
 
     def publish(build, expect=0):
         p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'publish_files.py'), wstage, wfiles,
@@ -366,7 +379,7 @@ def main():
     os.remove(os.path.join(wstage, 'user_id.ini'))
     publish('web-1')
     man = json.load(open(os.path.join(wfiles, 'manifest.json')))
-    check(len(man['files']) == len(game) and len(man['seeds']) == 3, 'manifest: every game file, and 3 seeds')
+    check(len(man['files']) == len(game) and len(man['seeds']) == 4, 'manifest: every game file, and 4 seeds')
     check(blobs() == set(hashlib.sha256(d).hexdigest() for d in list(game.values()) + list(stock.values())),
           'each distinct file stored once, named by its SHA-256')
     check([e['mode'] for e in man['files'] if e['path'] == 'h9xash.sh'] == ['0755'], '.sh files have mode 0755')
@@ -389,10 +402,11 @@ def main():
         updater(wcommon, cmd, 0, 'install from the web (the default source)')
         check(all(read(os.path.join(winst, r)) == d for r, d in game.items()), 'every game file installed byte for byte')
         check(read(os.path.join(winst, 'networking.ini')) == stock['networking.ini'] and
+              read(os.path.join(winst, 'terms_seen.ini')) == stock['terms_seen.ini'] and
               read(os.path.join(winst, 'ts/tempdecal.wad')) == stock['ts/tempdecal.wad'], 'missing seeds put in')
         check(read(os.path.join(winst, 'ts/config.cfg')) == b'name "me"\r\n', 'the player\'s config.cfg untouched')
         got = [n for n, c, _r in Gated.seen if c == 200 and n != 'manifest.json']
-        want = set(hashlib.sha256(d).hexdigest() for d in list(game.values()) + [stock['networking.ini'],
+        want = set(hashlib.sha256(d).hexdigest() for d in list(game.values()) + [stock['networking.ini'], stock['terms_seen.ini'],
                                                                                  stock['ts/tempdecal.wad']] if d)
         check(len(got) == len(set(got)) and set(got) == want, 'each needed file downloaded once (an empty one not '
               'at all, and not the seed of the player\'s own config.cfg)')

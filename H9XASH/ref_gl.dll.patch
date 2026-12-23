@@ -2,6 +2,23 @@ H9XASH ref_gl.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 
 The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game) and engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls).
 
+Rebuilt 2026-12-21 with engine-h9-farcull.patch: the new renderer's planar water mirror only for water within h9_nr_water_mirror_dist (4096) and only the models near it in the mirror; models past h9_nr_model_dist (4096) drawn by the old path alone, without the new renderer's second pass or its shadow casters; GL_GlowBegin not used from a mirror or probe pass; h9_r_speedslog (fps, slowest frame, view time, r_speeds' counts once a second). Its ref/gl source differs from the build of 2026-12-19 (engine-h9-nullmodel.patch) by that patch alone; the engine source is the same, so it runs with that build's xash.dll.
+Rebuilt 2026-12-21 again with the view distance folded into engine-h9-farcull.patch: the world and models past a linear fog's end are not drawn (h9_r_fogcull), TriFog's kind 3 (the view distance's fog, client.dll item 340), the far-view black boxes round additive sprites gone (TriFog keeps glState.isFogEnabled, #13), far small models left out (h9_r_studio_minpx), far lamps without shadow maps (h9_nr_shadow_dist), h9_r_speedslog 2. Built with waf from the chain's materialized tree (scratchpad opus\fwgs2), not by xash.bat: the history below is the earlier build's.
+Rebuilt 2026-12-21 (later): engine-h9-farcull.patch's h9_r_studio_minpx defaults to 8 and is not saved (queue item 4c: the new renderer's far epoly). Built with waf from the chain's materialized tree; the diff below is the chain's with that one line changed.
+Rebuilt 2026-12-22: engine-h9-farcull.patch again: no dark box behind a see-through sprite, beam, particle or flash over the sky with h9_newrenderer 1 (#29: they leave the sky's mark in the picture's alpha as it is; an additive sprite sent as a blended one is added), and far models with fewer triangles (gl_h9lod.c, h9_r_studio_lodpx, 0 = off by default). The change against the diff below is appended at this file's end.
+Rebuilt 2026-12-22 (later): engine-h9-farcull.patch again: the halo round glowing skins (r_bloom) adds its colour only, no longer its alpha, so no dark square round a soldier with glowing eyes before the sky with h9_newrenderer 1 (#29).
+Rebuilt 2026-12-22 (night): engine-h9-farcull.patch: far models with fewer triangles by default (h9_r_studio_lodpx 1), and under the view distance's haze what adds light (a capture zone's ring, glows, tracers) fades with it (R_AllowFog); engine-h9-menupreview.patch (new): the menu's 3D preview is drawn over the menu, which stayed black; engine-h9-goggles.patch (new): a skin named goggles is cloth and its frame plastic in h9_newrenderer 1, not a mirror. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22 (morning): engine-h9-farcull.patch: past the view distance's or a storm's haze the whole sky is drawn (R_WholeSkyBox); its far faces were left out with the world behind the haze, and the last picture stayed there. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22: engine-h9-nrbatch.patch (new, the chain's last ref/gl link): h9_nr_batch 1 draws a model in whole meshes in the new renderer; 0, the default, is as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22 (evening): engine-h9-worldbatch.patch (new, the chain's last ref/gl link): without gl_vbo the world's faces with one texture go to the driver in one call (h9_world_batch 1; 0 as before). engine-h9-nrbatch.patch: h9_nr_batch 1 is the default, 0 as before. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22 (night): engine-h9-nrorder.patch (new, the chain's last ref/gl link): the order in which h9_newrenderer's pass draws the map's faces is worked out once a map, not by a sort in every frame (h9_nr_order 1; 0 as before). Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22 (late night): engine-h9-nrpick.patch and engine-h9-corners.patch (new, the chain's last ref/gl links): the lamps whose shadows can fall on a part of the map are looked up once a map (h9_nr_pick 1), and a model's corners are worked out and sent once each (h9_studio_corners 1); 0 as before for both. Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-22 (night): engine-h9-worldflat.patch (new, the chain's last ref/gl link): the faces of the world that nothing changes are kept in one short table, read and drawn from it (h9_world_flat 1; 0 as before; needs h9_world_batch 1 and h9_nr_order 1). Built with waf from the chain's materialized tree. The sources are the chain's: xash3d-h9-patches/patches.
+Rebuilt 2026-12-23: engine-h9-worldflat.patch again: on maps with many doors, lamps and other brush entities (most of The Specialists' own) the map itself was not drawn, on both renderers, depending on where one stood. Each brush entity's lightmap pass took all the world's plain faces in view with it (R_BlendLightmaps). Built with waf from the chain's materialized tree in a folder of its own. The sources are the chain's: xash3d-h9-patches/patches.
+Size          : 1617920 bytes
+SHA256        : 595ADB256917170A3B55A614F0887EB7B0053DEA086CB268F691AE69E4D043BB
+MD5           : A493DC7D603092A6CFBCECE14996AF21
+
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus an uncommitted change to ref/gl/gl_studio.c (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
 It is taken from the working tree, so uncommitted work is in it.
@@ -28,6 +45,8 @@ engine-h9-fogplayers.patch (a player or a creature does not vanish in a linear f
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam); client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin and H9_AddSpotLight, and draws its old dot of light while they answer 0.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh).
+engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh). engine-h9-nrshadegrid.patch: with h9_newrenderer 1 no faint lines down the screen: the automatic shading resolution (h9_nr_shade_scale 0) is the screen divided by a whole number, its targets follow the screen's size rounded up, the upsample maps every pixel onto the shading grid exactly and puts the light back with a cubic B-spline (the plain tent where a texel is exactly 2 x 2 pixels), the occlusion reads the depth at texel centres, and the half- and quarter-size targets round up for an odd width.
+The OpenGL renderer. The webassembly patch's renderer part: MSR's bloom and scene MSAA (r_bloom, r_scene_msaa) and gl2_shim fixes, plus engine-h9-suddendeath.patch (movevars fog on a plain game), engine-h9-xray.patch (renderfx 64: sudden death's glow shells, drawn through walls) and engine-h9-shellwhite.patch (a glow shell drawn in white, so in its rendercolor alone, when sprites/shellchrome.spr is not loaded, instead of in the model's last skin), engine-h9-brushshell.patch (kRenderFxGlowShell drawn on a brush entity too, its faces again pushed out, additive, in its rendercolor: ts_matchmode's siege objectives) and engine-h9-serverfog.patch (the server's movevars fog, sudden death's bog, drawn whatever gl_fog says: The Specialists' client.dll registers its own gl_fog with a default of 0, which the engine gives the existing cvar) and engine-h9-glowfix.patch (R_Set2DMode binds GL_MODULATE before the bloom compose: a studio draw leaves GL_REPLACE bound, which dropped the blur taps' weights and blew a glowing mesh out to a white square) and engine-h9-upscale.patch (h9_upscale: the scene target's blit into the screen target drawn by AMD FidelityFX Super Resolution 1.0, EASU then RCAS, as GLSL 1.10 shaders through the ARB shader objects, in the new file gl_upscale.c under AMD's MIT licence, which ships beside this DLL as ref_gl.FSR1-LICENSE.txt; with h9_upscale 0 the plain blit is untouched; the OpenGL ES and WebGL renderers compile it to a stub; see docs\H9_UPSCALE.txt) and engine-h9-nullmodel.patch (an entity whose model is gone by the time the draw list is drawn is left out of the frame, named in the console with developer 1, instead of ending the game with the Host_Error assert failed at gl_rmain.c). Its player model table follows MAX_CLIENTS, 128 since engine-h9-slots128.patch (common\xash3d_types.h): ship it with the xash.dll of the same build.
 engine-h9-png.patch: a materials replacement may be a .png as well as a .tga, and a .png is preferred when both are there -- the same pixels in 41 percent of the bytes. engine-h9-newrenderer.patch: HAVOC 9's own renderer behind h9_newrenderer (0, the default, is the old renderer): per-pixel light, reflections on every surface, shadows, interactive water, the mcs1v post look and indirect light, each with an h9_nr_* switch; not for the web client. engine-h9-shiplight.patch: with the new renderer, the map's light on a ship's outside, changing as it moves, and its shade on the ground (h9_nr_ships); a map's data for the new renderer is made while the map loads. engine-h9-modellight.patch: the new renderer lights a model vertex by vertex, as the old one does. engine-h9-weather.patch: the weather's fog with any gl_fog, and with h9_newrenderer 1 the snow and water that lie on the ground (h9_nr_ground). engine-h9-fogplayers.patch: a player or a creature does not vanish in a linear fog at the distance where it is all of its colour, but fades out beyond it; a see-through sprite leaves no depth, so a map's standing haze does not cut away a glowing or half clear player behind it. engine-h9-flashlight.patch: with the new renderer, flashlights light a cone from the lens with soft edges and an inverse-square falloff, the nearest cast shadows (one perspective map each in the shadow atlas, the holder's own model left out) and show as a beam in the air (h9_nr_flashlights, h9_nr_flashlight_shadows, h9_nr_flashlight_beam, h9_nr_flashlight_glare, h9_nr_flashlight_others), and another player's lens turned on you glares; client.dll hands the cones in through the DLL's exports H9_SpotLightsBegin, H9_AddSpotLight and H9_SpotGlare, and draws its old dot of light while they answer 0. engine-h9-bloodpools.patch: with the new renderer and h9_nr_water, blood pools are liquid (depth, a meniscus, ripples, the probes' and the scene's reflections, all fading as they dry; snow, sand, rain puddles and acid rain change them) and fresh prints shine wet (h9_nr_bloodpools), and blood shows on models where they were hit or splashed, on boots and on the first-person hands (h9_nr_bloodmodels), in the new file gl_nrblood.c; client.dll hands them in through H9_BloodPoolsBegin, H9_AddBloodPool, H9_AddBloodWet, H9_BloodPoolsDraw, H9_BloodRipple and H9_BloodModel, and draws its flat pools while they answer 0. engine-h9-glowshellguard.patch: a glow shell (kRenderFxGlowShell, Spice's glow among them) on a model whose meshes claim more normals than their submodel has, as the lens of the damaged RepuHeavy and RepuTengu variants does, no longer writes chrome over the renderer's normal table nor reads far outside it: the lighting loop stops at the submodel's own normals, a chrome mesh cut short takes its chrome from the normals its triangles use, and a bone or table index outside the tables is held inside them (the access violation in R_StudioBuildArrayChromeMesh). engine-h9-nrshadegrid.patch: with h9_newrenderer 1 no faint lines down the screen: the automatic shading resolution (h9_nr_shade_scale 0) is the screen divided by a whole number, its targets follow the screen's size rounded up, the upsample maps every pixel onto the shading grid exactly and puts the light back with a cubic B-spline (the plain tent where a texel is exactly 2 x 2 pixels), the occlusion reads the depth at texel centres, and the half- and quarter-size targets round up for an odd width.
 == Patch history ==
 Generated Wed 10/21/2026 23:42:17.30, from branch h9 at 7129989e, upstream FWGS master e8d773ea:
@@ -2222,8 +2241,217 @@ Lines of the previous diff that this build replaced, kept here:
 +CVAR_DEFINE_AUTO( h9_nr_shade_scale, "0", FCVAR_ARCHIVE, "h9_newrenderer: the resolution the lighting is worked out at (0 automatic: the screen divided by the whole number that comes nearest 1280 x 720 worth of pixels, full up to about 1700 x 950; 0.25 to 1 that fraction of the screen, 1 full)" );
 Diff sha256 740a233653d94708d2efb7d1edcdfe508311196372f408d88266b5a1e03925bd, the diff below.
 
+Generated Sat 12/19/2026  1:32:27.58, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl2_shim/fragment.glsl.inc
+ M ref/gl/gl2_shim/gl2_shim.c
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+ M ref/gl/wscript
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrblood.c
+?? ref/gl/gl_nrblood.h
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Diff sha256 42c3aa19fa05ff7ed5c0f67d61e2ec65dae16fa5343b171d67683e09ffd9c502, the diff below.
+
+Generated 2026-12-21 by the perf engineer from the chain's tree (h9chain tree 100 --post: pristine e8d773ea and every link of xash.bat through #100 engine-h9-farcull.patch), built with waf (release, msvc), ref_gl only.
+Diff sha256 bf8cfbced8e7fbf5c96f4f13233215faab942ade66913bd47216ce68a3000a94, the diff below.
+
+Generated 2026-12-21, recorded from the chain's own tree (pristine e8d773ea and all 102 links of xash.bat, replayed), the source the installed ref_gl.dll was built from; no rebuild. Upstream FWGS master e8d773ea (the pin):
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M ref/gl/gl2_shim/fragment.glsl.inc
+ M ref/gl/gl2_shim/gl2_shim.c
+ M ref/gl/gl_backend.c
+ M ref/gl/gl_context.c
+ M ref/gl/gl_decals.c
+ M ref/gl/gl_draw.c
+ M ref/gl/gl_fbo.c
+ M ref/gl/gl_image.c
+ M ref/gl/gl_local.h
+ M ref/gl/gl_opengl.c
+ M ref/gl/gl_rmain.c
+ M ref/gl/gl_rsurf.c
+ M ref/gl/gl_sprite.c
+ M ref/gl/gl_studio.c
+ M ref/gl/gl_triapi.c
+ M ref/gl/gl_warp.c
+ M ref/gl/wscript
+?? ref/gl/gl_h9water.c
+?? ref/gl/gl_newrender.c
+?? ref/gl/gl_nrblood.c
+?? ref/gl/gl_nrblood.h
+?? ref/gl/gl_nrground.c
+?? ref/gl/gl_nrground.h
+?? ref/gl/gl_upscale.c
+Commits on h9 since upstream that touch these paths, oldest first:
+Lines of the previous diff that this build replaced, kept here:
+-"#if VER <= 300\n"
+-"#define layout(x)\n"
+-"#endif\n"
+-"#if VER < 300\n"
+-"#define out attribute\n"
+-"#define in varying\n"
+-"#define texture texture2D\n"
+-"#endif\n"
+-"#if VER >= 130 || VER == 100\n"
+-"precision mediump float;\n"
+-"#endif\n"
+-"#if VER == 100\n"
+-"#define PREC mediump\n"
+-"#else\n"
+-"#define PREC\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD0\n"
+-"uniform sampler2D uTex0;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD1\n"
+-"uniform sampler2D uTex1;\n"
+-"#endif\n"
+-"#if FEAT_ALPHA_TEST\n"
+-"uniform float uAlphaTest;\n"
+-"#endif\n"
+-"#if FEAT_FOG\n"
+-"uniform PREC vec4 uFog;\n"
+-"#endif\n"
+-"uniform PREC vec4 uColor;\n"
+-"#if ATTR_COLOR\n"
+-"in PREC vec4 vColor;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD0\n"
+-"in PREC vec2 vTexCoord0;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD1\n"
+-"in PREC vec2 vTexCoord1;\n"
+-"#endif\n"
+-"#if ATTR_NORMAL\n"
+-"in PREC vec2 vNormal;\n"
+-"#endif\n"
+-"#if VER >= 300\n"
+-"out vec4 oFragColor;\n"
+-"#else\n"
+-"#define oFragColor gl_FragColor\n"
+-"#endif\n"
+-"void main()\n"
+-"{\n"
+-"#if ATTR_COLOR\n"
+-"PREC vec4 c = vColor;\n"
+-"#else\n"
+-"PREC vec4 c = uColor;\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD0\n"
+-"c = c * texture(uTex0, vTexCoord0);\n"
+-"#endif\n"
+-"#if ATTR_TEXCOORD1\n"
+-"c = c * texture(uTex1, vTexCoord1);\n"
+-"#endif\n"
+-"#if FEAT_ALPHA_TEST\n"
+-"if(c.a <= uAlphaTest)\n"
+-"discard;\n"
+-"#endif\n"
+-"#if FEAT_FOG\n"
+-"float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
+-"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
+-"#endif\n"
+-"oFragColor = c;\n"
+-"}\n"
++"#if VER <= 300\n"
++"#define layout(x)\n"
++"#endif\n"
++"#if VER < 300\n"
++"#define out attribute\n"
++"#define in varying\n"
++"#define texture texture2D\n"
++"#endif\n"
++"#if VER >= 130 || VER == 100\n"
++"precision mediump float;\n"
++"#endif\n"
++"#if VER == 100\n"
++"#define PREC mediump\n"
++"#else\n"
++"#define PREC\n"
++"#endif\n"
++"#if ATTR_TEXCOORD0\n"
++"uniform sampler2D uTex0;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD1\n"
++"uniform sampler2D uTex1;\n"
++"#endif\n"
++"#if FEAT_ALPHA_TEST\n"
++"uniform float uAlphaTest;\n"
++"#endif\n"
++"#if FEAT_FOG\n"
++"uniform PREC vec4 uFog;\n"
++"#endif\n"
++"uniform PREC vec4 uColor;\n"
++"#if ATTR_COLOR\n"
++"in PREC vec4 vColor;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD0\n"
++"in PREC vec2 vTexCoord0;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD1\n"
++"in PREC vec2 vTexCoord1;\n"
++"#endif\n"
++"#if ATTR_NORMAL\n"
++"in PREC vec2 vNormal;\n"
++"#endif\n"
++"#if VER >= 300\n"
++"out vec4 oFragColor;\n"
++"#else\n"
++"#define oFragColor gl_FragColor\n"
++"#endif\n"
++"void main()\n"
++"{\n"
++"#if ATTR_COLOR\n"
++"PREC vec4 c = vColor;\n"
++"#else\n"
++"PREC vec4 c = uColor;\n"
++"#endif\n"
++"#if ATTR_TEXCOORD0\n"
++"c = c * texture(uTex0, vTexCoord0);\n"
++"#endif\n"
++"#if ATTR_TEXCOORD1\n"
++"c = c * texture(uTex1, vTexCoord1);\n"
++"#endif\n"
++"#if FEAT_ALPHA_TEST\n"
++"if(c.a <= uAlphaTest)\n"
++"discard;\n"
++"#endif\n"
++"#if FEAT_FOG\n"
++"float fogDist = gl_FragCoord.z / gl_FragCoord.w;\n"
++"c.rgb = mix(uFog.rgb, c.rgb, fogRate);\n"
++"#endif\n"
++"oFragColor = c;\n"
++"}\n"
++	int face = 512 >> slot->cls, n = NR_ShadowWorldTris( l->origin, range );
++// H9 (engine-h9-farcull.patch): the frame's numbers in the console (gl_backend.c R_H9SpeedsLog)
++	return gl_fog.value || RI.fogCustom == 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
++H9 (engine-h9-farcull.patch): in h9_nr_water's mirror only the models near the eye are drawn (R_H9WaterMirrorModels):
++one far off is a speck in a third-size reflection, and drawing every model of an open map a second time cost as much
++as the view.
++		return false; // H9: far off in the water's mirror
++	if( RI.fogEnabled || ( !gl_fog.value && bOn != 2 && RI.fogCustom != 2 )) return;
++	if( bOn == 2 )
+ 	RI.fogColor[1] = flFogColor[1] / 255.0f;
+Diff sha256 87e13bb2b14e59336b66ca812382e4da7b28641aeec33e7e5aa35f6e065fc16d, the diff below.
+
 diff --git a/ref/gl/gl2_shim/fragment.glsl.inc b/ref/gl/gl2_shim/fragment.glsl.inc
-index 803bc2bf..8ecdcad1 100644
+index 8e5d1b2..8729058 100644
 --- a/ref/gl/gl2_shim/fragment.glsl.inc
 +++ b/ref/gl/gl2_shim/fragment.glsl.inc
 @@ -25,6 +25,7 @@
@@ -2248,7 +2476,7 @@ index 803bc2bf..8ecdcad1 100644
  "#endif\n"
  "oFragColor = c;\n"
 diff --git a/ref/gl/gl2_shim/gl2_shim.c b/ref/gl/gl2_shim/gl2_shim.c
-index 91541c9b..1de458af 100644
+index 91541c9..1de458a 100644
 --- a/ref/gl/gl2_shim/gl2_shim.c
 +++ b/ref/gl/gl2_shim/gl2_shim.c
 @@ -69,6 +69,7 @@ typedef struct
@@ -2342,8 +2570,138 @@ index 91541c9b..1de458af 100644
  	GL2_OVERRIDE_PTR_B( IsEnabled )
  	GL2_OVERRIDE_PTR_B( DrawRangeElements )
  	GL2_OVERRIDE_PTR_B( DrawElements )
+diff --git a/ref/gl/gl_backend.c b/ref/gl/gl_backend.c
+index 144771c..b9703e8 100644
+--- a/ref/gl/gl_backend.c
++++ b/ref/gl/gl_backend.c
+@@ -47,9 +47,56 @@ qboolean R_SpeedsMessage( char *out, size_t size )
+ GL_BackendStartFrame
+ ==============
+ */
++static double r_h9_viewstart; // H9 (engine-h9-farcull.patch): when this frame's 3D view began, for h9_r_speedslog
++
++// H9: h9_r_speedslog 2, the models' share: each model's triangles drawn over the second, the most first
++#define H9_SPEEDS_MODELS 256
++static struct { const model_t *mod; double tris; int meshes; } r_h9_models[H9_SPEEDS_MODELS];
++static int r_h9_nummodels;
++
++void R_H9SpeedsModel( const model_t *mod, int tris )
++{
++	int i;
++
++	if( h9_r_speedslog.value < 2.0f || !mod )
++		return;
++	for( i = 0; i < r_h9_nummodels && r_h9_models[i].mod != mod; i++ );
++	if( i == r_h9_nummodels )
++	{
++		if( i >= H9_SPEEDS_MODELS )
++			return;
++		r_h9_models[i].mod = mod;
++		r_h9_models[i].tris = 0;
++		r_h9_models[i].meshes = 0;
++		r_h9_nummodels++;
++	}
++	r_h9_models[i].tris += tris;
++	r_h9_models[i].meshes++;
++}
++
++static void R_H9SpeedsModels( int frames )
++{
++	for( int n = 0; n < 12 && r_h9_nummodels > 0; n++ )
++	{
++		int best = 0;
++
++		for( int i = 1; i < r_h9_nummodels; i++ )
++		{
++			if( r_h9_models[i].tris > r_h9_models[best].tris )
++				best = i;
++		}
++		if( r_h9_models[best].tris <= 0.0 )
++			break;
++		gEngfuncs.Con_Printf( "[h9 speeds]   %6.0f tris a frame  %s\n", r_h9_models[best].tris / Q_max( frames, 1 ), r_h9_models[best].mod->name );
++		r_h9_models[best].tris = 0.0;
++	}
++	r_h9_nummodels = 0;
++}
++
+ void GL_BackendStartFrame( void )
+ {
+ 	r_speeds_msg[0] = '\0';
++	r_h9_viewstart = gEngfuncs.pfnTime();
+ }
+ 
+ /*
+@@ -57,8 +104,68 @@ void GL_BackendStartFrame( void )
+ GL_BackendEndFrame
+ ==============
+ */
++/*
++==============
++R_H9SpeedsLog
++
++H9 (engine-h9-farcull.patch): h9_r_speedslog 1 prints, once a second, the frames' rate (from the mean frame time) and the slowest
++frame, the time the 3D view takes on the CPU (client.dll's view setup and the renderer's work, from GL_BackendStartFrame to
++GL_BackendEndFrame; the rest of a frame is the server of a listen game, the HUD and the wait for the GPU), and what r_speeds 1 and 3 count, a frame's mean over that second: world, model (studio) and sprite polygons, models
++and sprites drawn. Every pass of the frame is in the counts (the water's mirror, the probes), as r_speeds has them. With
++r_speeds 0 the counts are cleared here each frame, as r_speeds clears them when it is on.
++==============
++*/
++static void R_H9SpeedsLog( void )
++{
++	static double start, last, slowest;
++	static double wpoly, epoly, spoly, models, sprites, view;
++	static int frames;
++	double now = gEngfuncs.pfnTime();
++
++	if( h9_r_speedslog.value <= 0.0f )
++	{
++		start = 0.0;
++		return;
++	}
++
++	if( start == 0.0 )
++	{
++		start = last = now;
++		frames = 0;
++		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
++	}
++	else
++	{
++		slowest = Q_max( slowest, now - last );
++		last = now;
++		frames++;
++		wpoly += r_stats.c_world_polys;
++		epoly += r_stats.c_studio_polys;
++		spoly += r_stats.c_sprite_polys;
++		models += r_stats.c_studio_models_drawn;
++		sprites += r_stats.c_sprite_models_drawn;
++		view += now - r_h9_viewstart;
++	}
++
++	if( r_speeds->value <= 0 )
++		memset( &r_stats, 0, sizeof( r_stats ));
++
++	if( frames > 0 && now - start >= 1.0 )
++	{
++		gEngfuncs.Con_Printf( "[h9 speeds] fps %.1f slowest %.1f ms view %.1f ms wpoly %.0f epoly %.0f spoly %.0f models %.0f sprites %.0f\n",
++			frames / ( now - start ), slowest * 1000.0, view * 1000.0 / frames, wpoly / frames, epoly / frames, spoly / frames, models / frames, sprites / frames );
++		if( h9_r_speedslog.value >= 2.0f )
++			R_H9SpeedsModels( frames );
++		start = now;
++		frames = 0;
++		slowest = wpoly = epoly = spoly = models = sprites = view = 0.0;
++	}
++}
++
+ void GL_BackendEndFrame( void )
+ {
++	R_H9SpeedsLog();
++
+ 	if( r_speeds->value <= 0 || !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 		return;
+ 
 diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
-index d32a4321..7f2872c9 100644
+index d32a432..7f2872c 100644
 --- a/ref/gl/gl_context.c
 +++ b/ref/gl/gl_context.c
 @@ -432,6 +432,8 @@ static void R_NewMap( void )
@@ -2356,7 +2714,7 @@ index d32a4321..7f2872c9 100644
  
  static void R_FillRenderAPI( render_api_t *api )
 diff --git a/ref/gl/gl_decals.c b/ref/gl/gl_decals.c
-index 1b3fc6df..929e9b93 100644
+index 1b3fc6d..929e9b9 100644
 --- a/ref/gl/gl_decals.c
 +++ b/ref/gl/gl_decals.c
 @@ -733,6 +733,9 @@ static void R_DecalNode( model_t *model, mnode_t *node, decalinfo_t *decalinfo )
@@ -2370,7 +2728,7 @@ index 1b3fc6df..929e9b93 100644
  	{
  		gEngfuncs.Con_Printf( S_ERROR "Decal has invalid texture!\n" );
 diff --git a/ref/gl/gl_draw.c b/ref/gl/gl_draw.c
-index f831be03..0f7ec677 100644
+index f831be0..0f7ec67 100644
 --- a/ref/gl/gl_draw.c
 +++ b/ref/gl/gl_draw.c
 @@ -131,6 +131,10 @@ void R_Set2DMode( qboolean enable )
@@ -2394,7 +2752,7 @@ index f831be03..0f7ec677 100644
  		glState.in2DMode = false;
  
 diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
-index 4d063a62..ca2243c8 100644
+index 4d063a6..c90a3cc 100644
 --- a/ref/gl/gl_fbo.c
 +++ b/ref/gl/gl_fbo.c
 @@ -62,12 +62,12 @@ static qboolean GL_CreateRenderTarget( gl_rendertarget_t *rt, const char *name,
@@ -2513,7 +2871,7 @@ index 4d063a62..ca2243c8 100644
  
  	pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.screen.fbo );
  }
-@@ -308,11 +331,217 @@ static void GL_DrawTargetQuad( const gl_rendertarget_t *rt, int width, int heigh
+@@ -308,11 +331,222 @@ static void GL_DrawTargetQuad( const gl_rendertarget_t *rt, int width, int heigh
  
  static void GL_BlitTarget( const gl_rendertarget_t *src, GLuint dst_fbo, int dst_width, int dst_height, GLenum filter )
  {
@@ -2626,6 +2984,11 @@ index 4d063a62..ca2243c8 100644
 +	if( !tr.targets.glow.fbo || !glState.sceneTargetDrawn )
 +		return false;
 +
++	// H9 (engine-h9-farcull.patch): not from a pass into a target of its own (h9_nr_water's mirror, a reflection probe's cube
++	// face): GL_GlowEnd binds the scene's target, so the rest of that pass was drawn into the scene with the pass's own view
++	if( FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ))
++		return false;
++
 +	pglBindFramebuffer( GL_FRAMEBUFFER, tr.targets.glow_msaa.fbo ? tr.targets.glow_msaa.fbo : tr.targets.glow.fbo );
 +
 +	if( !tr.targets.glowDrawn )
@@ -2731,7 +3094,7 @@ index 4d063a62..ca2243c8 100644
  /*
  ================
  GL_BindSceneTarget
-@@ -370,7 +599,14 @@ void GL_BindScreenTarget( void )
+@@ -370,7 +604,14 @@ void GL_BindScreenTarget( void )
  		if( tr.targets.msaa.fbo )
  			GL_BlitTarget( &tr.targets.msaa, tr.targets.scene.fbo, tr.targets.scene.width, tr.targets.scene.height, GL_NEAREST );
  
@@ -2749,10 +3112,10 @@ index 4d063a62..ca2243c8 100644
  		}
 diff --git a/ref/gl/gl_h9water.c b/ref/gl/gl_h9water.c
 new file mode 100644
-index 00000000..4523f8a5
+index 0000000..1f70983
 --- /dev/null
 +++ b/ref/gl/gl_h9water.c
-@@ -0,0 +1,2307 @@
+@@ -0,0 +1,2330 @@
 +/*
 +gl_h9water.c - h9_newrenderer's water: reflections, refraction, ripples made by whoever moves through it
 +Copyright (C) 2026 Project HAVOC 9
@@ -4242,6 +4605,29 @@ index 00000000..4523f8a5
 +	return w.mirroring;
 +}
 +
++// H9 (engine-h9-farcull.patch): how far from the mirror's eye a model is still drawn in it (gl_studio.c R_StudioFarCulled), 0 no limit
++float R_H9WaterMirrorModels( void )
++{
++	return h9_nr_water_mirror_dist.value > 0.0f ? 2.0f * h9_nr_water_mirror_dist.value : 0.0f;
++}
++
++// H9 (engine-h9-farcull.patch): a water face is near enough for the mirror (h9_nr_water_mirror_dist): its box within reach of the eye
++static qboolean Water_MirrorNear( const water_face_t *f, const vec3_t eye )
++{
++	float reach = h9_nr_water_mirror_dist.value, d2 = 0.0f;
++
++	if( reach <= 0.0f )
++		return true;
++
++	for( int j = 0; j < 3; j++ )
++	{
++		float d = eye[j] < f->mins[j] ? f->mins[j] - eye[j] : eye[j] > f->maxs[j] ? eye[j] - f->maxs[j] : 0.0f;
++		d2 += d * d;
++	}
++
++	return d2 <= reach * reach;
++}
++
 +void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview )
 +{
 +	float c[4], q[4], dot, scale;
@@ -4285,12 +4671,12 @@ index 00000000..4523f8a5
 +		vec3_t c, d;
 +		qboolean seen = false;
 +
-+		if( !f->up || f->alpha < 0.5f || rvp->vieworigin[2] <= f->z + 1.0f )
++		if( !f->up || f->alpha < 0.5f || rvp->vieworigin[2] <= f->z + 1.0f || !Water_MirrorNear( f, rvp->vieworigin ))
 +			continue;
 +
 +		for( int j = 0; j < i; j++ )
 +		{
-+			if( w.prev[j].up && fabs( w.prev[j].z - f->z ) < 0.5f )
++			if( w.prev[j].up && fabs( w.prev[j].z - f->z ) < 0.5f && Water_MirrorNear( &w.prev[j], rvp->vieworigin ))
 +				seen = true;
 +		}
 +		if( seen )
@@ -4300,7 +4686,7 @@ index 00000000..4523f8a5
 +		{
 +			const water_face_t *g = &w.prev[j];
 +
-+			if( !g->up || fabs( g->z - f->z ) >= 0.5f )
++			if( !g->up || fabs( g->z - f->z ) >= 0.5f || !Water_MirrorNear( g, rvp->vieworigin ))
 +				continue;
 +
 +			VectorAverage( g->mins, g->maxs, c );
@@ -5061,7 +5447,7 @@ index 00000000..4523f8a5
 +	w.mainview = w.mirroring = w.mir_valid = false;
 +}
 diff --git a/ref/gl/gl_image.c b/ref/gl/gl_image.c
-index fb0af14f..9b7b2530 100644
+index fb0af14..9b7b253 100644
 --- a/ref/gl/gl_image.c
 +++ b/ref/gl/gl_image.c
 @@ -2125,6 +2125,22 @@ qboolean R_SearchForTextureReplacement( char *out, size_t size, const char *mode
@@ -5088,7 +5474,7 @@ index fb0af14f..9b7b2530 100644
  		return true;
  
 diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
-index 1e4d23e9..8f14c186 100644
+index 1e4d23e..ce9ed1d 100644
 --- a/ref/gl/gl_local.h
 +++ b/ref/gl/gl_local.h
 @@ -73,6 +73,9 @@ void VGL_ShimEndFrame( void );
@@ -5123,7 +5509,17 @@ index 1e4d23e9..8f14c186 100644
  } gl_rendertargets_t;
  
  typedef struct
-@@ -353,7 +363,11 @@ void GL_BindSceneTarget( void );
+@@ -329,6 +339,9 @@ void CL_DrawBeams( int fTrans, BEAM *active_beams );
+ // gl_cull.c
+ //
+ qboolean R_CullModel( const cl_entity_t *e, const vec3_t absmin, const vec3_t absmax );
++float R_H9FogCullDist( void );
++void R_H9SpeedsModel( const model_t *mod, int tris );
++qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist );
+ qboolean R_CullBox( const vec3_t mins, const vec3_t maxs );
+ int R_CullSurface( const msurface_t *surf, const gl_frustum_t *frustum, uint clipflags );
+ 
+@@ -353,7 +366,11 @@ void GL_BindSceneTarget( void );
  void GL_BindScreenTarget( void );
  void GL_BindWindowTarget( void );
  void GL_PresentScreenTarget( void );
@@ -5135,7 +5531,7 @@ index 1e4d23e9..8f14c186 100644
  static inline void GL_CheckRenderTargets( void ) { }
  static inline void GL_FreeRenderTargets( void ) { }
  static inline void GL_BindSceneTarget( void ) { }
-@@ -367,6 +381,60 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
+@@ -367,6 +384,61 @@ static inline void GL_GetSceneTargetSize( int *width, int *height )
  }
  #endif // !XASH_GLES || !XASH_GL_STATIC
  
@@ -5188,6 +5584,7 @@ index 1e4d23e9..8f14c186 100644
 +void R_H9WaterBeforeFrame( const ref_viewpass_t *rvp );
 +qboolean R_H9WaterBindTarget( void );
 +qboolean R_H9WaterMirrorPass( void );
++float R_H9WaterMirrorModels( void );
 +void R_H9WaterClipProjection( matrix4x4 proj, const matrix4x4 worldview );
 +qboolean R_H9WaterSurface( msurface_t *surf, texture_t *tex, float alpha );
 +void R_H9WaterDraw( void );
@@ -5196,7 +5593,7 @@ index 1e4d23e9..8f14c186 100644
  //
  // gl_draw.c
  //
-@@ -419,6 +487,7 @@ void R_FindViewLeaf( void );
+@@ -419,6 +491,7 @@ void R_FindViewLeaf( void );
  void R_PushScene( void );
  void R_PopScene( void );
  void R_DrawFog( void );
@@ -5204,7 +5601,7 @@ index 1e4d23e9..8f14c186 100644
  int CL_FxBlend( cl_entity_t *e );
  
  //
-@@ -776,6 +845,9 @@ extern convar_t	gl_texture_lodbias;
+@@ -776,6 +849,9 @@ extern convar_t	gl_texture_lodbias;
  extern convar_t	gl_texture_nearest;
  extern convar_t	gl_lightmap_nearest;
  extern convar_t	gl_fbo_nearest;
@@ -5214,7 +5611,18 @@ index 1e4d23e9..8f14c186 100644
  extern convar_t	gl_keeptjunctions;
  extern convar_t	gl_round_down;
  extern convar_t	gl_wireframe;
-@@ -811,6 +883,10 @@ extern convar_t r_ripple_updatetime;
+@@ -797,6 +873,10 @@ extern convar_t	r_novis;
+ extern convar_t	r_nocull;
+ extern convar_t	r_lockpvs;
+ extern convar_t	r_lockfrustum;
++extern convar_t	h9_r_fogcull;
++extern convar_t	h9_r_studio_minpx;
++extern convar_t	h9_r_speedslog;
++extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+ extern convar_t	r_vbo;
+ extern convar_t	r_vbo_dlightmode;
+@@ -811,6 +891,10 @@ extern convar_t r_ripple_updatetime;
  extern convar_t r_ripple_spawntime;
  extern convar_t r_large_lightmaps;
  extern convar_t r_scene_scale;
@@ -5227,10 +5635,10 @@ index 1e4d23e9..8f14c186 100644
  // engine shared convars
 diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
 new file mode 100644
-index 00000000..ee6bdfca
+index 0000000..cab9c4c
 --- /dev/null
 +++ b/ref/gl/gl_newrender.c
-@@ -0,0 +1,10537 @@
+@@ -0,0 +1,10628 @@
 +/*
 +gl_newrender.c - h9_newrenderer: HAVOC 9's own lighting, materials, reflections and colour pass for every map
 +Copyright (C) 2026 Project HAVOC 9
@@ -5306,6 +5714,12 @@ index 00000000..ee6bdfca
 +CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
 +CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
++// H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
++CVAR_DEFINE_AUTO( h9_nr_shadow_dist, "6144", FCVAR_ARCHIVE, "h9_nr_shadows: a lamp whose reach ends farther from the eye than this casts no shadow map (its light stays); on an open map every lamp in sight had one drawn (0 no limit)" );
++// H9 (engine-h9-farcull.patch): the pass on models, and their shadows, only near the eye
++CVAR_DEFINE_AUTO( h9_nr_model_dist, "4096", FCVAR_ARCHIVE, "h9_newrenderer: models farther than this are drawn by the old path alone and cast no shadow in the lamps' maps; the pass's light, metal and shadows show up close (0 no limit)" );
++// H9 (engine-h9-farcull.patch): gl_h9water.c's mirror only for water near the eye, and in it only the models near the eye
++CVAR_DEFINE_AUTO( h9_nr_water_mirror_dist, "4096", FCVAR_ARCHIVE, "h9_nr_water_reflect 2: water this near gets the mirror, farther water the reflection probes; models farther than twice this are left out of the mirror (0 no limit)" );
 +CVAR_DEFINE_AUTO( h9_nr_viewmodel, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on the view model (0 drawn as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_playermodels, "1", FCVAR_ARCHIVE, "h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before)" );
 +CVAR_DEFINE_AUTO( h9_nr_post, "1", FCVAR_ARCHIVE, "h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on)" );
@@ -5367,6 +5781,9 @@ index 00000000..ee6bdfca
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_shadow_dist );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_water_mirror_dist );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_playermodels );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post );
 +	gEngfuncs.Cvar_RegisterVariable( &h9_nr_post_brightness );
@@ -12109,8 +12526,29 @@ index 00000000..ee6bdfca
 +	return want;
 +}
 +
++// H9 (engine-h9-viewdist.patch): each lamp's world triangles (NR_ShadowWorldTris), found once: the world does not move, and a lamp
++// with a model in its reach has its map drawn again every frame or two, which looked through every face of the map each time
++static unsigned int **nrsh_wtri;
++static int *nrsh_wtri_n;
++static int nrsh_wtri_num;
++
++static void NR_ShadowFreeTris( void )
++{
++	for( int i = 0; i < nrsh_wtri_num; i++ )
++	{
++		if( nrsh_wtri[i] )
++			Mem_Free( nrsh_wtri[i] );
++	}
++	if( nrsh_wtri ) Mem_Free( nrsh_wtri );
++	if( nrsh_wtri_n ) Mem_Free( nrsh_wtri_n );
++	nrsh_wtri = NULL;
++	nrsh_wtri_n = NULL;
++	nrsh_wtri_num = 0;
++}
++
 +static void NR_ShadowFreeState( void )
 +{
++	NR_ShadowFreeTris();
 +	if( nrsh.st ) Mem_Free( nrsh.st );
 +	if( nrsh.leaf ) Mem_Free( nrsh.leaf );
 +	if( nrsh.kof ) Mem_Free( nrsh.kof );
@@ -12368,6 +12806,11 @@ index 00000000..ee6bdfca
 +
 +		VectorSubtract( l->origin, rvp->vieworigin, d );
 +		dist = VectorLength( d );
++
++		// H9 (engine-h9-viewdist.patch): a lamp whose reach ends past h9_nr_shadow_dist from the eye casts no shadow map
++		if( h9_nr_shadow_dist.value > 0.0f && dist - range > h9_nr_shadow_dist.value )
++			continue;
++
 +		if( dist > range )
 +		{
 +			float a = acosf( bound( -1.0f, DotProduct( d, fwd ) / dist, 1.0f ));
@@ -12559,8 +13002,36 @@ index 00000000..ee6bdfca
 +	const nr_light_t *l = &nr.lights[light];
 +	const nr_shslot_t *slot = &nrsh.slots[nrsh.st[light].slot];
 +	float range = Q_max( l->range, 64.0f );
-+	int face = 512 >> slot->cls, n = NR_ShadowWorldTris( l->origin, range );
++	int face = 512 >> slot->cls, n;
++	const unsigned int *idx = nrsh.idx;
 +	float m[16];
++
++	// H9 (engine-h9-viewdist.patch): the lamp's world triangles from the cache, or found now and kept
++	if( !nrsh_wtri && nrsh.numst > 0 )
++	{
++		nrsh_wtri_num = nrsh.numst;
++		nrsh_wtri = Mem_Calloc( r_temppool, sizeof( *nrsh_wtri ) * nrsh_wtri_num );
++		nrsh_wtri_n = Mem_Calloc( r_temppool, sizeof( *nrsh_wtri_n ) * nrsh_wtri_num );
++		for( int i = 0; i < nrsh_wtri_num; i++ )
++			nrsh_wtri_n[i] = -1;
++	}
++	if( nrsh_wtri && light < nrsh_wtri_num && nrsh_wtri_n[light] >= 0 )
++	{
++		n = nrsh_wtri_n[light];
++		idx = nrsh_wtri[light];
++	}
++	else
++	{
++		n = NR_ShadowWorldTris( l->origin, range );
++		if( nrsh_wtri && light < nrsh_wtri_num )
++		{
++			nrsh_wtri[light] = n ? Mem_Malloc( r_temppool, sizeof( unsigned int ) * n ) : NULL;
++			if( n )
++				memcpy( nrsh_wtri[light], nrsh.idx, sizeof( unsigned int ) * n );
++			nrsh_wtri_n[light] = n;
++			idx = nrsh_wtri[light];
++		}
++	}
 +
 +	pglUniform4fARB( nrsh.uLightS, l->origin[0], l->origin[1], l->origin[2], 1.0f / range );
 +
@@ -12579,7 +13050,7 @@ index 00000000..ee6bdfca
 +		{
 +			pglBindBufferARB( GL_ARRAY_BUFFER_ARB, nrvb.vbo );
 +			pglVertexPointer( 3, GL_FLOAT, NR_VB_FLOATS * sizeof( float ), NULL );
-+			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, nrsh.idx );
++			pglDrawElements( GL_TRIANGLES, n, GL_UNSIGNED_INT, idx );
 +		}
 +
 +		// the models write only the red and green half: blue and alpha keep the world alone
@@ -13658,6 +14129,26 @@ index 00000000..ee6bdfca
 +
 +/*
 +================
++NR_ModelFar
++
++H9 (engine-h9-farcull.patch): a model farther from the eye than h9_nr_model_dist. The pass drew every model in sight a
++second time, a vertex at a time with its own light, and looked up its lamps (with a line of sight to each) and its probe;
++every model also went to the shadow casters. On an open map that is hundreds of models across the valley, where the pass's
++highlights and shadows are a pixel or two. The old path's drawing of it stays.
++================
++*/
++static qboolean NR_ModelFar( const cl_entity_t *e )
++{
++	float reach = h9_nr_model_dist.value;
++
++	if( reach <= 0.0f || !e || e == tr.viewent )
++		return false;
++
++	return VectorDistance( e->origin, RI.rvp.vieworigin ) > reach;
++}
++
++/*
++================
 +R_NewRenderShadowCaster
 +
 +gl_studio.c, a mesh just drawn in the main view: its triangles cast shadows in the next frame's shadow maps
@@ -13675,6 +14166,10 @@ index 00000000..ee6bdfca
 +
 +	// the first-person body casts nothing: the local player's whole model does (R_StudioDrawLocalShadow)
 +	if( RP_H9BODY( RI.currententity ))
++		return;
++
++	// H9 (engine-h9-farcull.patch): a model far off casts nothing, and brings no lamp's map to be drawn again
++	if( NR_ModelFar( RI.currententity ))
 +		return;
 +
 +	if( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow )
@@ -15413,6 +15908,10 @@ index 00000000..ee6bdfca
 +	if( e->curstate.rendermode != kRenderNormal && e->curstate.rendermode != kRenderTransAlpha )
 +		return false;
 +
++	// H9 (engine-h9-farcull.patch): far off, the old path's drawing alone (NR_ModelFar)
++	if( !viewmodel && NR_ModelFar( e ))
++		return false;
++
 +	VectorCopy( viewmodel ? RI.rvp.vieworigin : e->origin, origin );
 +	origin[2] += viewmodel ? 0.0f : 32.0f;
 +
@@ -15770,7 +16269,7 @@ index 00000000..ee6bdfca
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrblood.c b/ref/gl/gl_nrblood.c
 new file mode 100644
-index 00000000..90d570c5
+index 0000000..90d570c
 --- /dev/null
 +++ b/ref/gl/gl_nrblood.c
 @@ -0,0 +1,1150 @@
@@ -16926,7 +17425,7 @@ index 00000000..90d570c5
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrblood.h b/ref/gl/gl_nrblood.h
 new file mode 100644
-index 00000000..8a4d470e
+index 0000000..8a4d470
 --- /dev/null
 +++ b/ref/gl/gl_nrblood.h
 @@ -0,0 +1,28 @@
@@ -16960,7 +17459,7 @@ index 00000000..8a4d470e
 +#endif // GL_NRBLOOD_H
 diff --git a/ref/gl/gl_nrground.c b/ref/gl/gl_nrground.c
 new file mode 100644
-index 00000000..a78c481d
+index 0000000..a78c481
 --- /dev/null
 +++ b/ref/gl/gl_nrground.c
 @@ -0,0 +1,802 @@
@@ -17768,7 +18267,7 @@ index 00000000..a78c481d
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_nrground.h b/ref/gl/gl_nrground.h
 new file mode 100644
-index 00000000..61ea5e02
+index 0000000..61ea5e0
 --- /dev/null
 +++ b/ref/gl/gl_nrground.h
 @@ -0,0 +1,289 @@
@@ -18062,7 +18561,7 @@ index 00000000..61ea5e02
 +
 +#endif // GL_NRGROUND_H
 diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
-index f05a3ddf..a8d51bd5 100644
+index f05a3dd..72ca94d 100644
 --- a/ref/gl/gl_opengl.c
 +++ b/ref/gl/gl_opengl.c
 @@ -11,6 +11,8 @@ CVAR_DEFINE_AUTO( gl_texture_lodbias, "0.0", FCVAR_GLCONFIG, "LOD bias for mipma
@@ -18074,7 +18573,20 @@ index f05a3ddf..a8d51bd5 100644
  CVAR_DEFINE_AUTO( gl_keeptjunctions, "1", FCVAR_GLCONFIG, "removing tjuncs causes blinking pixels" );
  CVAR_DEFINE_AUTO( gl_check_errors, "1", FCVAR_GLCONFIG, "ignore video engine errors" );
  CVAR_DEFINE_AUTO( gl_polyoffset, "2", FCVAR_GLCONFIG, "polygon offset for decals" );
-@@ -41,6 +43,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
+@@ -30,6 +32,12 @@ CVAR_DEFINE_AUTO( r_novis, "0", 0, "ignore vis information (perfomance test)" );
+ CVAR_DEFINE_AUTO( r_nocull, "0", 0, "ignore frustrum culling (perfomance test)" );
+ CVAR_DEFINE_AUTO( r_lockpvs, "0", FCVAR_CHEAT, "lockpvs area at current point (pvs test)" );
+ CVAR_DEFINE_AUTO( r_lockfrustum, "0", FCVAR_CHEAT, "lock frustrum area at current point (cull test)" );
++// H9 (engine-h9-farcull.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist)
++CVAR_DEFINE_AUTO( h9_r_speedslog, "0", 0, "once a second in the console: the frame rate (mean and slowest frame) and the world, model and sprite polygons and models drawn, a frame's mean (0 off)" );
++// H9 (engine-h9-viewdist.patch): the world and the models past a linear fog's opaque end are not drawn (gl_rmain.c R_H9FogCullDist), nor a
++// model too small on screen to see (gl_studio.c R_StudioFarCulled)
++CVAR_DEFINE_AUTO( h9_r_studio_minpx, "8", 0, "leave out a model that is not a player or a creature when its bounding sphere's radius covers fewer pixels than this on screen (0 draw them all); not saved, so a new default reaches everyone" );
++CVAR_DEFINE_AUTO( h9_r_fogcull, "1", FCVAR_ARCHIVE, "leave out the world and models past the depth where a map's linear fog is all of its colour, so they cost nothing (0 draw them)" );
+ CVAR_DEFINE_AUTO( r_traceglow, "0", FCVAR_GLCONFIG, "cull flares behind models" );
+ CVAR_DEFINE_AUTO( gl_round_down, "2", FCVAR_GLCONFIG|FCVAR_READ_ONLY, "round texture sizes to nearest POT value" );
+ CVAR_DEFINE( r_vbo, "gl_vbo", "0", FCVAR_GLCONFIG, "draw world using VBO (known to be glitchy)" );
+@@ -41,6 +49,12 @@ CVAR_DEFINE_AUTO( r_ripple_updatetime, "0.05", FCVAR_GLCONFIG, "how fast ripple
  CVAR_DEFINE_AUTO( r_ripple_spawntime, "0.1", FCVAR_GLCONFIG, "how fast new ripples spawn" );
  CVAR_DEFINE_AUTO( r_large_lightmaps, "0", FCVAR_GLCONFIG|FCVAR_LATCH, "enable larger lightmap atlas textures (might break custom renderer mods)" );
  CVAR_DEFINE_AUTO( r_scene_scale, "1.0", FCVAR_GLCONFIG, "render the 3D scene at this fraction of the window resolution (0.1 to 8.0), HUD is unaffected" );
@@ -18087,7 +18599,7 @@ index f05a3ddf..a8d51bd5 100644
  
  
  gl_globals_t	tr;
-@@ -793,6 +801,9 @@ static void GL_InitExtensionsGLES( void )
+@@ -793,6 +807,9 @@ static void GL_InitExtensionsGLES( void )
  #elif XASH_GLES3COMPAT
  	glConfig.context = CONTEXT_TYPE_GLES_2_X;
  	glConfig.wrapper = GLES_WRAPPER_NONE;
@@ -18097,7 +18609,17 @@ index f05a3ddf..a8d51bd5 100644
  #else
  	#error "unknown gles wrapper"
  #endif
-@@ -1245,11 +1256,19 @@ static void GL_InitCommands( void )
+@@ -1231,6 +1248,9 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &r_detailtextures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockpvs );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_fogcull );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
+@@ -1245,11 +1265,19 @@ static void GL_InitCommands( void )
  	gEngfuncs.Cvar_RegisterVariable( &r_vbo_detail );
  	gEngfuncs.Cvar_RegisterVariable( &r_large_lightmaps );
  	gEngfuncs.Cvar_RegisterVariable( &r_scene_scale );
@@ -18117,7 +18639,7 @@ index f05a3ddf..a8d51bd5 100644
  	gEngfuncs.Cvar_RegisterVariable( &gl_check_errors );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_anisotropy );
  	gEngfuncs.Cvar_RegisterVariable( &gl_texture_lodbias );
-@@ -1365,6 +1384,7 @@ qboolean R_Init( void )
+@@ -1365,6 +1393,7 @@ qboolean R_Init( void )
  	R_CheckVBO();
  	R_InitImages();
  	R_StudioInit();
@@ -18125,7 +18647,7 @@ index f05a3ddf..a8d51bd5 100644
  	R_AliasInit();
  	R_ClearDecals();
  	R_ClearScene();
-@@ -1383,7 +1403,10 @@ void R_Shutdown( void )
+@@ -1383,7 +1412,10 @@ void R_Shutdown( void )
  		return;
  
  	GL_RemoveCommands();
@@ -18137,7 +18659,7 @@ index f05a3ddf..a8d51bd5 100644
  #if !XASH_GLES && !XASH_GL_STATIC
  	GL2_ShimShutdown();
 diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
-index 97b12119..8ad4b24c 100644
+index 97b1211..82519e5 100644
 --- a/ref/gl/gl_rmain.c
 +++ b/ref/gl/gl_rmain.c
 @@ -39,11 +39,28 @@ static int R_RankForRenderMode( int rendermode )
@@ -18158,7 +18680,7 @@ index 97b12119..8ad4b24c 100644
 +*/
 +qboolean R_FogAllowed( void )
 +{
-+	return gl_fog.value || RI.fogCustom == 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
++	return gl_fog.value || RI.fogCustom >= 2 || ( RI.fogEnabled && gp_movevars->fog_settings );
 +}
 +
  void R_AllowFog( qboolean allowed )
@@ -18170,7 +18692,74 @@ index 97b12119..8ad4b24c 100644
  			pglEnable( GL_FOG );
  	}
  	else
-@@ -536,6 +553,7 @@ void R_SetupGL( qboolean set_gl_state )
+@@ -336,6 +353,66 @@ static float R_GetFarClip( void )
+ 	return 2048.0f;
+ }
+ 
++/*
++===============
++R_H9FogCullDist
++
++H9 (engine-h9-viewdist.patch): the depth along the view past which a map's linear fog (a ts_fog, with or without the weather's,
++given by client.dll through TriFog) is all of its colour, or 0 when nothing may be left out there. GL's linear fog goes by the
++eye's depth or, on some drivers, by the distance, which is never less, so whatever lies wholly deeper than the fog's end is drawn
++in the fog's colour alone: leaving it out changes no pixel, and costs nothing. Only when the sky is in the same fog (RI.fogSkybox:
++a map's own fog, TriFog's bOn 1), so what shows through where it was is also all fog. Not the water's or the server's exponential
++fog, not the commander's top-down overview, not with h9_r_fogcull 0. The projection's far clip is left as it is: the weather's sky
++haze is drawn beyond the fog's end on purpose (h9_weather.cpp).
++===============
++*/
++float R_H9FogCullDist( void )
++{
++	// h9_r_fogcull 2: once a second, what decides it
++	if( h9_r_fogcull.value >= 2.0f )
++	{
++		static double next;
++		double now = gEngfuncs.pfnTime();
++
++		if( now >= next )
++		{
++			next = now + 1.0;
++			gEngfuncs.Con_Printf( "[h9 fogcull] gl fog %d engine fog %d custom %d sky %d density %g start %g end %g\n", glState.isFogEnabled, RI.fogEnabled,
++				RI.fogCustom, RI.fogSkybox, RI.fogDensity, RI.fogStart, RI.fogEnd );
++		}
++	}
++
++	if( h9_r_fogcull.value <= 0.0f || !glState.isFogEnabled || RI.fogEnabled || !RI.fogCustom || !RI.fogSkybox )
++		return 0.0f;
++
++	if( RI.fogDensity > 0.0f || RI.fogEnd <= RI.fogStart || RI.fogEnd < 1024.0f || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++		return 0.0f;
++
++	return RI.fogEnd;
++}
++
++/*
++===============
++R_H9FogCullBox
++
++true when the box lies wholly deeper along the view than dist (R_H9FogCullDist)
++===============
++*/
++qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist )
++{
++	vec3_t center, half, rel;
++
++	if( dist <= 0.0f || r_nocull.value )
++		return false;
++
++	VectorAverage( mins, maxs, center );
++	VectorSubtract( maxs, center, half );
++	VectorSubtract( center, RI.cullorigin, rel );
++
++	return DotProduct( rel, RI.cull_vforward ) - ( fabs( RI.cull_vforward[0] ) * half[0] + fabs( RI.cull_vforward[1] ) * half[1]
++		+ fabs( RI.cull_vforward[2] ) * half[2] ) > dist;
++}
++
+ /*
+ ===============
+ R_SetupFrustum
+@@ -536,6 +613,7 @@ void R_SetupGL( qboolean set_gl_state )
  {
  	R_SetupModelviewMatrix( RI.worldviewMatrix );
  	R_SetupProjectionMatrix( RI.projectionMatrix );
@@ -18178,7 +18767,7 @@ index 97b12119..8ad4b24c 100644
  
  	Matrix4x4_Concat( RI.worldviewProjectionMatrix, RI.projectionMatrix, RI.worldviewMatrix );
  
-@@ -560,8 +578,9 @@ void R_SetupGL( qboolean set_gl_state )
+@@ -560,8 +638,9 @@ void R_SetupGL( qboolean set_gl_state )
  	}
  	else
  	{
@@ -18190,7 +18779,7 @@ index 97b12119..8ad4b24c 100644
  		pglViewport( RI.rvp.viewport[0], RI.rvp.viewport[1], RI.rvp.viewport[2], RI.rvp.viewport[3] );
  	}
  
-@@ -660,8 +679,29 @@ from underwater leaf (idea: XaeroX)
+@@ -660,8 +739,29 @@ from underwater leaf (idea: XaeroX)
  */
  static void R_CheckFog( void )
  {
@@ -18221,7 +18810,7 @@ index 97b12119..8ad4b24c 100644
  	{
  		if( !gp_movevars->fog_settings )
  		{
-@@ -785,7 +825,7 @@ R_DrawFog
+@@ -785,7 +885,7 @@ R_DrawFog
  */
  void R_DrawFog( void )
  {
@@ -18230,7 +18819,60 @@ index 97b12119..8ad4b24c 100644
  		return;
  
  	pglEnable( GL_FOG );
-@@ -833,6 +873,12 @@ static void R_DrawEntitiesOnList( void )
+@@ -795,6 +895,41 @@ void R_DrawFog( void )
+ 	pglHint( GL_FOG_HINT, GL_NICEST );
+ }
+ 
++/*
++=============
++R_EntityHasModel
++
++H9 (engine-h9-nullmodel.patch): every way onto the draw list refuses an entity
++without a model, but the list holds pointers, and what one points at can lose its
++model before the list is drawn (an entity the client DLL changed after adding it,
++or a list drawn again in a frame that did not build its own). Such an entity is
++left out of the frame; it used to end the game with "assert failed" (Host_Error).
++developer 1 names it, once a second at most.
++=============
++*/
++static qboolean R_EntityHasModel( const cl_entity_t *e, const char *list )
++{
++	static double next_report;
++	const model_t *should;
++	int index;
++
++	if( e && e->model )
++		return true;
++
++	if( !gpGlobals->developer || gp_host->realtime < next_report )
++		return false;
++
++	next_report = gp_host->realtime + 1.0;
++	index = e ? e->curstate.modelindex : 0;
++	should = index > 0 && index <= MAX_MODELS ? gp_cl->models[index] : NULL;
++
++	gEngfuncs.Con_Printf( S_WARN "%s: an entity without a model on the %s list left out: index %d, modelindex %d (%s), player %d, rendermode %d, origin %.0f %.0f %.0f\n",
++		__func__, list, e ? e->index : -1, index, should ? should->name : "none", e ? e->player : 0, e ? e->curstate.rendermode : 0,
++		e ? e->origin[0] : 0.0f, e ? e->origin[1] : 0.0f, e ? e->origin[2] : 0.0f );
++
++	return false;
++}
++
+ /*
+ =============
+ R_DrawEntitiesOnList
+@@ -814,8 +949,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "solid" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -833,6 +968,12 @@ static void R_DrawEntitiesOnList( void )
  		}
  	}
  
@@ -18243,7 +18885,18 @@ index 97b12119..8ad4b24c 100644
  	GL_CheckForErrors();
  
  	// quake-specific feature
-@@ -870,7 +916,10 @@ static void R_DrawEntitiesOnList( void )
+@@ -849,8 +990,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "solid (sprites)" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -870,7 +1011,10 @@ static void R_DrawEntitiesOnList( void )
  	GL_CheckForErrors();
  
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
@@ -18254,7 +18907,18 @@ index 97b12119..8ad4b24c 100644
  
  	GL_CheckForErrors();
  
-@@ -1056,6 +1105,7 @@ void R_BeginFrame( qboolean clearScene )
+@@ -897,8 +1041,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "translucent" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -1056,6 +1200,7 @@ void R_BeginFrame( qboolean clearScene )
  	}
  
  	R_CheckCvars();
@@ -18262,7 +18926,7 @@ index 97b12119..8ad4b24c 100644
  
  	R_Set2DMode( true );
  
-@@ -1094,6 +1144,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
+@@ -1094,6 +1239,12 @@ void R_RenderFrame( const ref_viewpass_t *rvp )
  	if( r_norefresh->value )
  		return;
  
@@ -18276,7 +18940,7 @@ index 97b12119..8ad4b24c 100644
  	R_SetupRefParams( rvp );
  
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index 18dea062..8604e3af 100644
+index 18dea06..82dacef 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -1511,6 +1511,10 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
@@ -18403,10 +19067,35 @@ index 18dea062..8604e3af 100644
  	if( r_showhull->value > 0.0f )
  	{
  		GL_PushPolygonOffset( 1.0f, 2.0f );
-@@ -3530,6 +3619,10 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+@@ -3464,6 +3553,9 @@ qboolean R_AddSurfToVBO( msurface_t *surf, qboolean buildlightmap )
+ 
+ =============================================================
+ */
++// H9 (engine-h9-viewdist.patch): this view's R_H9FogCullDist, for R_RecursiveWorldNode (0: nothing left out)
++static float r_h9_fogcull;
++
+ /*
+ ================
+ R_RecursiveWorldNode
+@@ -3493,6 +3585,10 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
+ 		}
+ 	}
+ 
++	// H9 (engine-h9-viewdist.patch): all of it past the fog's opaque end, where it would be drawn in the fog's colour alone
++	if( r_h9_fogcull > 0.0f && R_H9FogCullBox( node->minmaxs, node->minmaxs + 3, r_h9_fogcull ))
++		return;
++
+ 	// if a leaf node, draw stuff
+ 	if( node->contents < 0 )
+ 	{
+@@ -3530,6 +3626,14 @@ static void R_RecursiveWorldNode( mnode_t *node, uint clipflags )
  		if( R_CullSurface( surf, &RI.frustum, clipflags ))
  			continue;
  
++		// H9 (engine-h9-viewdist.patch): a face past the fog's opaque end (a node's box holds its faces, and on open ground it is a big one)
++		if( r_h9_fogcull > 0.0f && surf->info && R_H9FogCullBox( surf->info->mins, surf->info->maxs, r_h9_fogcull ))
++			continue;
++
 +		// h9_newrenderer: its pass draws over the same faces (gl_newrender.c)
 +		if( nr_world_collect && !FBitSet( surf->flags, SURF_DRAWSKY ))
 +			R_NewRenderAddSurface( surf, R_TextureAnimation( surf ));
@@ -18414,7 +19103,7 @@ index 18dea062..8604e3af 100644
  		if( surf->flags & SURF_DRAWSKY )
  		{
  			// make sky chain to right clip the skybox
-@@ -3685,6 +3778,25 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
+@@ -3685,6 +3789,25 @@ static void R_DrawWorldTopView( mnode_t *node, uint clipflags )
  R_DrawWorld
  =============
  */
@@ -18440,7 +19129,7 @@ index 18dea062..8604e3af 100644
  void R_DrawWorld( void )
  {
  	// paranoia issues: when gl_renderer is "0" we need have something valid for currententity
-@@ -3708,11 +3820,16 @@ void R_DrawWorld( void )
+@@ -3708,11 +3831,17 @@ void R_DrawWorld( void )
  	tr.blend = 1.0f;
  
  	R_ClearSkyBox ();
@@ -18453,12 +19142,13 @@ index 18dea062..8604e3af 100644
 +	else
 +	{
 +		R_NewRenderWorldBegin();
++		r_h9_fogcull = R_H9FogCullDist();
 +		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
 +	}
  	double end = gEngfuncs.pfnTime();
  
  	r_stats.t_world_node = end - start;
-@@ -3728,6 +3845,7 @@ void R_DrawWorld( void )
+@@ -3728,6 +3857,7 @@ void R_DrawWorld( void )
  		R_BlendLightmaps();
  		R_RenderFullbrights( R_HasEnabledVBO( ));
  		R_RenderDetails( R_HasEnabledVBO() ? 2 : 3 );
@@ -18466,7 +19156,7 @@ index 18dea062..8604e3af 100644
  		R_DrawTriangleOutlines();
  
  		if( skychain )
-@@ -3887,7 +4005,7 @@ void GL_RebuildLightmaps( void )
+@@ -3887,7 +4017,7 @@ void GL_RebuildLightmaps( void )
  		if( m == NULL )
  			continue;
  
@@ -18475,7 +19165,7 @@ index 18dea062..8604e3af 100644
  			continue;
  
  		for( int j = 0; j < m->numsurfaces; j++ )
-@@ -3914,6 +4032,9 @@ void GL_BuildLightmaps( void )
+@@ -3914,6 +4044,9 @@ void GL_BuildLightmaps( void )
  {
  	int	nColinElim = 0;
  
@@ -18485,7 +19175,7 @@ index 18dea062..8604e3af 100644
  	// release old lightmaps
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
-@@ -3950,7 +4071,7 @@ void GL_BuildLightmaps( void )
+@@ -3950,7 +4083,7 @@ void GL_BuildLightmaps( void )
  		if( m == NULL )
  			continue;
  
@@ -18495,7 +19185,7 @@ index 18dea062..8604e3af 100644
  
  		for( int j = 0; j < m->numsurfaces; j++ )
 diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
-index 5ae3bc3a..72e2b1fa 100644
+index 5ae3bc3..72e2b1f 100644
 --- a/ref/gl/gl_sprite.c
 +++ b/ref/gl/gl_sprite.c
 @@ -425,6 +425,12 @@ void R_DrawSpriteModel( cl_entity_t *e )
@@ -18512,7 +19202,7 @@ index 5ae3bc3a..72e2b1fa 100644
  	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
  	pglEnable( GL_ALPHA_TEST );
 diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
-index 39873fb4..d1fc7e7e 100644
+index 39873fb..2ecc70b 100644
 --- a/ref/gl/gl_studio.c
 +++ b/ref/gl/gl_studio.c
 @@ -166,6 +166,8 @@ R_StudioSetupTimings
@@ -18524,7 +19214,75 @@ index 39873fb4..d1fc7e7e 100644
  static void R_StudioSetupTimings( void )
  {
  	if( FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
-@@ -1004,7 +1006,8 @@ static void R_StudioBuildNormalTable( void )
+@@ -200,6 +202,58 @@ static qboolean R_AllowFlipViewModel( cl_entity_t *e )
+ 	return false;
+ }
+ 
++/*
++================
++R_StudioFarCulled
++
++H9 (engine-h9-viewdist.patch): a model that lies wholly past the depth where the map's linear fog is all of its colour
++(R_H9FogCullDist) is not drawn; a player or a creature keeps the fade engine-h9-fogplayers.patch gives him, to 1.75 times
++the fog's end (R_StudioFogBegin's H9_FOG_FAR). Nor is one that is not a player or a creature when it would cover fewer
++than h9_r_studio_minpx pixels. (engine-h9-farcull.patch) In h9_nr_water's mirror only the models near the eye are drawn
++(R_H9WaterMirrorModels): one far off is a speck in a third-size reflection, and drawing every model of an open map a
++second time cost as much as the view.
++================
++*/
++static qboolean R_StudioFarCulled( const cl_entity_t *e, const vec3_t mins, const vec3_t maxs )
++{
++	const qboolean living = e->player || e->curstate.movetype == MOVETYPE_STEP || e->curstate.movetype == MOVETYPE_PUSHSTEP;
++	float dist = R_H9FogCullDist();
++
++	if( dist > 0.0f )
++	{
++		if( living )
++			dist *= 1.75f;
++		if( R_H9FogCullBox( mins, maxs, dist ))
++			return true;
++	}
++
++	// a thing that is not a player or a creature, so small on screen that it would cover a few pixels (h9_r_studio_minpx: the
++	// pixels its bounding sphere's radius spans): a sandbag 13,000 units off, a dropped gun, a shell, a gib, a far prop's scrap
++	if( !living && h9_r_studio_minpx.value > 0.0f && RI.rvp.viewport[3] > 0 && RI.rvp.fov_y > 0.0f && !FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++	{
++		vec3_t center, rel;
++		float depth, radius = 0.5f * VectorDistance( mins, maxs );
++
++		VectorAverage( mins, maxs, center );
++		VectorSubtract( center, RI.cullorigin, rel );
++		depth = DotProduct( rel, RI.cull_vforward );
++		if( depth > radius && radius * ( 0.5f * RI.rvp.viewport[3] / tanf( RI.rvp.fov_y * ( M_PI_F / 360.0f ))) < h9_r_studio_minpx.value * depth )
++			return true;
++	}
++
++	if( R_H9WaterMirrorPass( ))
++	{
++		float reach = R_H9WaterMirrorModels();
++		vec3_t center;
++
++		VectorAverage( mins, maxs, center );
++		if( reach > 0.0f && VectorDistance( center, RI.cullorigin ) - 0.5f * VectorDistance( mins, maxs ) > reach )
++			return true;
++	}
++
++	return false;
++}
++
+ /*
+ ================
+ R_StudioComputeBBox
+@@ -254,6 +308,8 @@ static qboolean R_StudioComputeBBox( vec3_t bbox[8] )
+ 
+ 	if( !bbox && R_CullModel( e, studio_mins, studio_maxs ))
+ 		return false; // model culled
++	if( !bbox && e != tr.viewent && R_StudioFarCulled( e, studio_mins, studio_maxs ))
++		return false; // H9: past the fog's end, too small to see, or far off in the water's mirror
+ 	return true; // visible
+ }
+ 
+@@ -1004,7 +1060,8 @@ static void R_StudioBuildNormalTable( void )
  
  			for( ; i > 0; i--, ptricmds += 4 )
  			{
@@ -18534,7 +19292,7 @@ index 39873fb4..d1fc7e7e 100644
  					g_studio.normaltable[ptricmds[0]] = ptricmds[1];
  			}
  		}
-@@ -1111,6 +1114,47 @@ static void R_StudioGenerateNormals( void )
+@@ -1111,6 +1168,47 @@ static void R_StudioGenerateNormals( void )
  		VectorNormalize( g_studio.norms[i] );
  }
  
@@ -18582,7 +19340,7 @@ index 39873fb4..d1fc7e7e 100644
  /*
  ====================
  StudioSetupChrome
-@@ -1119,6 +1163,10 @@ StudioSetupChrome
+@@ -1119,6 +1217,10 @@ StudioSetupChrome
  */
  static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
  {
@@ -18593,7 +19351,7 @@ index 39873fb4..d1fc7e7e 100644
  	if( g_studio.chromeage[bone] != g_studio.framecount )
  	{
  		// calculate vectors from the viewer to the bone. This roughly adjusts for position
-@@ -1152,6 +1200,33 @@ static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
+@@ -1152,6 +1254,33 @@ static void R_StudioSetupChrome( float *pchrome, int bone, vec3_t normal )
  	pchrome[1] = (n + 1.0f) * 32.0f;
  }
  
@@ -18627,7 +19385,7 @@ index 39873fb4..d1fc7e7e 100644
  /*
  ====================
  StudioCalcAttachments
-@@ -1338,7 +1413,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
+@@ -1338,7 +1467,7 @@ static void R_StudioLighting( float *lv, int bone, int flags, vec3_t normal )
  	else
  	{
  		float lightcos;
@@ -18636,7 +19394,7 @@ index 39873fb4..d1fc7e7e 100644
  		else lightcos = DotProduct( normal, g_studio.lightvec ); // -1 colinear, 1 opposite
  		if( lightcos > 1.0f ) lightcos = 1.0f;
  
-@@ -1428,12 +1503,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
+@@ -1428,12 +1557,157 @@ static void R_LightLambert( vec4_t light[MAX_LOCALLIGHTS], const vec3_t normal,
  	}
  }
  
@@ -18794,7 +19552,7 @@ index 39873fb4..d1fc7e7e 100644
  }
  
  static void R_StudioSetColorBegin( short *ptricmds, vec3_t *pstudionorms )
-@@ -1481,7 +1701,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
+@@ -1481,7 +1755,16 @@ static void R_StudioSetupSkin( studiohdr_t *ptexturehdr, int index )
  	mstudiotexture_t	*ptexture = NULL;
  
  	if( FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME ))
@@ -18811,7 +19569,7 @@ index 39873fb4..d1fc7e7e 100644
  
  	if( ptexturehdr == NULL )
  		return;
-@@ -1680,7 +1909,7 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
+@@ -1680,7 +1963,7 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
  			{
  				color24 *clr = &RI.currententity->curstate.rendercolor;
  
@@ -18820,7 +19578,7 @@ index 39873fb4..d1fc7e7e 100644
  				float *av = g_studio.verts[ptricmds[0]];
  				float *lv = g_studio.norms[ptricmds[0]];
  				vec3_t vert;
-@@ -1849,7 +2078,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
+@@ -1849,7 +2132,7 @@ static void R_StudioBuildArrayChromeMesh( short *ptricmds, vec3_t *pstudionorms,
  			int idx;
  			if( glowShell )
  			{
@@ -18829,7 +19587,7 @@ index 39873fb4..d1fc7e7e 100644
  				float *av = g_studio.verts[ptricmds[0]];
  				float *lv = g_studio.norms[ptricmds[0]];
  
-@@ -1945,6 +2174,101 @@ R_StudioDrawPoints
+@@ -1945,6 +2228,101 @@ R_StudioDrawPoints
  
  ===============
  */
@@ -18931,7 +19689,7 @@ index 39873fb4..d1fc7e7e 100644
  static void R_StudioDrawPoints( void )
  {
  	float		shellscale = 0.0f;
-@@ -2020,9 +2344,12 @@ static void R_StudioDrawPoints( void )
+@@ -2020,9 +2398,12 @@ static void R_StudioDrawPoints( void )
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED|STUDIO_NF_ADDITIVE ))
  			need_sort = true;
  
@@ -18945,7 +19703,7 @@ index 39873fb4..d1fc7e7e 100644
  			{
  				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
  					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
-@@ -2031,7 +2358,7 @@ static void R_StudioDrawPoints( void )
+@@ -2031,7 +2412,7 @@ static void R_StudioDrawPoints( void )
  		}
  		else
  		{
@@ -18954,7 +19712,7 @@ index 39873fb4..d1fc7e7e 100644
  			{
  				float lv_tmp;
  				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
-@@ -2043,6 +2370,11 @@ static void R_StudioDrawPoints( void )
+@@ -2043,6 +2424,11 @@ static void R_StudioDrawPoints( void )
  				VectorScale( g_studio.lightcolor, lv_tmp, g_studio.lightvalues[k] );
  			}
  		}
@@ -18966,7 +19724,7 @@ index 39873fb4..d1fc7e7e 100644
  	}
  
  	if( r_studio_sort_textures.value && need_sort )
-@@ -2054,6 +2386,24 @@ static void R_StudioDrawPoints( void )
+@@ -2054,6 +2440,24 @@ static void R_StudioDrawPoints( void )
  	// NOTE: rewind normals at start
  	pstudionorms = (vec3_t *)((byte *)m_pStudioHeader + m_pSubModel->normindex);
  
@@ -18991,7 +19749,7 @@ index 39873fb4..d1fc7e7e 100644
  	// backface culling for left-handed weapons
  	//
  	// there is a bug in GoldSrc that sets backface culling to GL_FRONT
-@@ -2084,6 +2434,14 @@ static void R_StudioDrawPoints( void )
+@@ -2084,6 +2488,14 @@ static void R_StudioDrawPoints( void )
  
  		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
  
@@ -19006,7 +19764,7 @@ index 39873fb4..d1fc7e7e 100644
  		float s = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].width;
  		float t = 1.0f / (float)ptexture[pskinref[pmesh->skinref]].height;
  
-@@ -2109,7 +2467,29 @@ static void R_StudioDrawPoints( void )
+@@ -2109,7 +2521,29 @@ static void R_StudioDrawPoints( void )
  
  		R_StudioSetupSkin( m_pStudioHeader, pskinref[pmesh->skinref] );
  
@@ -19036,7 +19794,15 @@ index 39873fb4..d1fc7e7e 100644
  
  		if( FBitSet( g_nFaceFlags, STUDIO_NF_MASKED ))
  		{
-@@ -2538,6 +2918,64 @@ static void R_StudioSetRenderModel( model_t *model )
+@@ -2124,6 +2558,7 @@ static void R_StudioDrawPoints( void )
+ 		}
+ 
+ 		r_stats.c_studio_polys += pmesh->numtris;
++		R_H9SpeedsModel( RI.currentmodel, pmesh->numtris );
+ 		tr.blend = oldblend;
+ 	}
+ }
+@@ -2538,6 +2973,64 @@ static void R_StudioSetRenderModel( model_t *model )
  	RI.currentmodel = model;
  }
  
@@ -19101,7 +19867,7 @@ index 39873fb4..d1fc7e7e 100644
  /*
  ===============
  R_StudioSetupRenderer
-@@ -2550,6 +2988,7 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2550,6 +3043,7 @@ static void R_StudioSetupRenderer( int rendermode )
  
  	if( rendermode > kRenderTransAdd ) rendermode = 0;
  	g_studio.rendermode = bound( 0, rendermode, kRenderTransAdd );
@@ -19109,7 +19875,7 @@ index 39873fb4..d1fc7e7e 100644
  
  	if( g_studio.rendermode == kRenderTransAdd || g_studio.rendermode == kRenderGlow )
  		R_AllowFog( false );
-@@ -2569,6 +3008,69 @@ static void R_StudioSetupRenderer( int rendermode )
+@@ -2569,6 +3063,69 @@ static void R_StudioSetupRenderer( int rendermode )
  	}
  }
  
@@ -19179,7 +19945,7 @@ index 39873fb4..d1fc7e7e 100644
  /*
  ===============
  R_StudioRestoreRenderer
-@@ -2586,6 +3088,14 @@ static void R_StudioRestoreRenderer( void )
+@@ -2586,6 +3143,14 @@ static void R_StudioRestoreRenderer( void )
  	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
  	pglShadeModel( GL_FLAT );
  	m_fDoRemap = false;
@@ -19194,7 +19960,16 @@ index 39873fb4..d1fc7e7e 100644
  }
  
  /*
-@@ -3242,16 +3752,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+@@ -3230,7 +3795,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+ {
+ 	for( uint i = 0; i < num_entities; i++ )
+ 	{
+-		if( entities[i]->index == e->curstate.aiment )
++		if( entities[i]->index == e->curstate.aiment && entities[i]->model ) // H9 (engine-h9-nullmodel.patch): a parent that lost its model is not drawn
+ 			return entities[i];
+ 	}
+ 
+@@ -3242,16 +3807,76 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
  R_DrawStudioModel
  =================
  */
@@ -19273,7 +20048,7 @@ index 39873fb4..d1fc7e7e 100644
  	}
  	else if( e->curstate.movetype == MOVETYPE_FOLLOW )
  	{
-@@ -3265,6 +3835,10 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3265,6 +3890,10 @@ void R_DrawStudioModel( cl_entity_t *e )
  		if( !parent )
  			parent = R_FindParentEntity( e, tr.draw_list->trans_entities, tr.draw_list->num_trans_entities );
  
@@ -19284,7 +20059,7 @@ index 39873fb4..d1fc7e7e 100644
  		if( parent )
  		{
  			RI.currententity = parent;
-@@ -3273,12 +3847,20 @@ void R_DrawStudioModel( cl_entity_t *e )
+@@ -3273,12 +3902,20 @@ void R_DrawStudioModel( cl_entity_t *e )
  			VectorCopy( RI.currententity->origin, e->origin );
  			RI.currententity = e;
  
@@ -19308,10 +20083,10 @@ index 39873fb4..d1fc7e7e 100644
  }
  
 diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
-index 1b9748c7..15e374c1 100644
+index 1b9748c..6e0d074 100644
 --- a/ref/gl/gl_triapi.c
 +++ b/ref/gl/gl_triapi.c
-@@ -261,12 +261,16 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
+@@ -261,12 +261,23 @@ int TriSpriteTexture( model_t *pSpriteModel, int frame )
  TriFog
  
  enables global fog on the level
@@ -19319,27 +20094,35 @@ index 1b9748c7..15e374c1 100644
 +H9: bOn 2 is fog that belongs to the game (the weather's, cl_dll/h9_weather.cpp), not a map's
 +atmosphere: it is drawn whatever gl_fog says (R_FogAllowed), always linear, and the sky is
 +left out of it.
++
++H9 (engine-h9-viewdist.patch): bOn 3 is the view distance's (cl_dll/ts_emitter.cpp, cl_h9_viewdist
++and the server's sv_zmax): drawn whatever gl_fog says too, always linear, and with the sky in it, so
++what lies past its end, where the renderer stops drawing (R_H9FogCullDist), is all fog either way.
++An engine without this patch takes 3 as 1. The fog that is on is glState.isFogEnabled from here on
++as well, so R_AllowFog can take it off for what adds light (it was read once a view, before
++client.dll had given its fog).
  =============
  */
  void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
  {
  	// overrided by internal fog
 -	if( RI.fogEnabled || !gl_fog.value ) return;
-+	if( RI.fogEnabled || ( !gl_fog.value && bOn != 2 && RI.fogCustom != 2 )) return;
++	if( RI.fogEnabled || ( !gl_fog.value && bOn < 2 && RI.fogCustom < 2 )) return;
  	RI.fogCustom = bOn;
  
  	// check for invalid parms
-@@ -281,6 +285,9 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+@@ -280,6 +291,10 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+ 	if( RI.fogCustom )
  		pglEnable( GL_FOG );
  	else pglDisable( GL_FOG );
- 
-+	if( bOn == 2 )
-+		RI.fogDensity = 0.0f; // what a swim has left there
++	glState.isFogEnabled = RI.fogCustom ? true : false;
 +
++	if( bOn >= 2 )
++		RI.fogDensity = 0.0f; // what a swim has left there
+ 
  	// copy fog params
  	RI.fogColor[0] = flFogColor[0] / 255.0f;
- 	RI.fogColor[1] = flFogColor[1] / 255.0f;
-@@ -298,7 +305,7 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
+@@ -298,7 +313,7 @@ void TriFog( float flFogColor[3], float flStart, float flEnd, int bOn )
  	else
  	{
  		pglFogi( GL_FOG_MODE, GL_LINEAR );
@@ -19350,7 +20133,7 @@ index 1b9748c7..15e374c1 100644
  	pglFogfv( GL_FOG_COLOR, RI.fogColor );
 diff --git a/ref/gl/gl_upscale.c b/ref/gl/gl_upscale.c
 new file mode 100644
-index 00000000..25792bf5
+index 0000000..25792bf
 --- /dev/null
 +++ b/ref/gl/gl_upscale.c
 @@ -0,0 +1,632 @@
@@ -19987,7 +20770,7 @@ index 00000000..25792bf5
 +
 +#endif // !XASH_GLES
 diff --git a/ref/gl/gl_warp.c b/ref/gl/gl_warp.c
-index a80b878d..0258e94d 100644
+index a80b878..0258e94 100644
 --- a/ref/gl/gl_warp.c
 +++ b/ref/gl/gl_warp.c
 @@ -302,6 +302,8 @@ R_DrawSkybox
@@ -20030,7 +20813,7 @@ index a80b878d..0258e94d 100644
  		R_AllowFog( true );
  
 diff --git a/ref/gl/wscript b/ref/gl/wscript
-index c6503a6a..15208253 100644
+index c6503a6..1520825 100644
 --- a/ref/gl/wscript
 +++ b/ref/gl/wscript
 @@ -61,6 +61,11 @@ def build(bld):
@@ -20045,3 +20828,941 @@ index c6503a6a..15208253 100644
  	}
  
  	for k,v in targets.items():
+
+==== 2026-12-22: engine-h9-farcull.patch, what changed since the diff above ====
+diff --git a/ref/gl/gl_context.c b/ref/gl/gl_context.c
+index 7f2872c..853059f 100644
+--- a/ref/gl/gl_context.c
++++ b/ref/gl/gl_context.c
+@@ -108,6 +108,8 @@ static void Mod_UnloadTextures( model_t *mod )
+ 	switch( mod->type )
+ 	{
+ 	case mod_studio:
++		if( mod->cache.data )
++			R_StudioLodForget( mod->cache.data ); // H9 (engine-h9-farcull.patch)
+ 		Mod_StudioUnloadTextures( mod->cache.data );
+ 		break;
+ 	case mod_alias:
+@@ -400,6 +402,7 @@ static void R_NewMap( void )
+ 	R_ClearDecals(); // clear all level decals
+ 
+ 	R_StudioResetPlayerModels();
++	R_StudioLodForget( NULL ); // H9 (engine-h9-farcull.patch)
+ 
+ 	// clear out efrags in case the level hasn't been reloaded
+ 	for( int i = 0; i < WORLDMODEL->numleafs; i++ )
+diff --git a/ref/gl/gl_h9lod.c b/ref/gl/gl_h9lod.c
+new file mode 100644
+index 0000000..57798c0
+--- /dev/null
++++ b/ref/gl/gl_h9lod.c
+@@ -0,0 +1,453 @@
++/*
++gl_h9lod.c - far studio models with fewer triangles, made from the model itself
++Copyright (C) 2026 Project HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++*/
++
++/*
++A soldier of 5,000 triangles 6,000 units off covers some twenty pixels. R_StudioLodPick finds, for the submodel being drawn, the
++coarsest copy whose vertices moved no farther than h9_r_studio_lodpx pixels on this view (a scope's zoom counts), so what is left
++out cannot be seen, and nobody disappears. A copy is made once, when it is first wanted: the vertices of one bone that share a
++cell of the copy's grid become the one nearest their middle, triangles that fall together go, the rest is stripped again. The
++corners keep their own normals and texture places, so a mesh's flags, skins and light work as before.
++*/
++#include "gl_local.h"
++#include "studio.h"
++#include "gl_h9lod.h"
++
++#define LOD_LEVELS	6
++#define LOD_CELL	0.75f	// the finest copy's grid, in units; each next one's is twice as wide
++#define LOD_HASH	1024
++#define LOD_A_FRAME	3	// copies made in one frame at most, so that none is felt
++#define LOD_LEAST	96	// a submodel with fewer triangles is left as it is
++
++CVAR_DEFINE_AUTO( h9_r_studio_lodpx, "0", 0, "a far model is drawn with fewer triangles, none of its corners moved more than this many pixels (0 every model whole); not saved" );
++
++typedef struct lod_entry_s
++{
++	struct lod_entry_s *next;
++	const studiohdr_t *hdr;
++	int length, model, numverts, numnorms, nummesh, level;
++	studio_lod_t *lod; // NULL: no copy is worth it at this level
++} lod_entry_t;
++
++static lod_entry_t *lod_hash[LOD_HASH];
++static int lod_frame, lod_made;
++
++static uint Lod_Key( const studiohdr_t *hdr, int model, int level )
++{
++	uint h = (uint)( (uintptr_t)hdr >> 4 ) * 2654435761u;
++
++	h ^= (uint)model * 40503u + (uint)level * 977u;
++	return ( h ^ ( h >> 15 )) & ( LOD_HASH - 1 );
++}
++
++static void Lod_FreeEntry( lod_entry_t *e )
++{
++	if( e->lod )
++		Mem_Free( e->lod );
++	Mem_Free( e );
++}
++
++// the copies of a model that goes (NULL: of all)
++void R_StudioLodForget( const void *hdr )
++{
++	for( int i = 0; i < LOD_HASH; i++ )
++	{
++		lod_entry_t **p = &lod_hash[i];
++
++		while( *p )
++		{
++			lod_entry_t *e = *p;
++
++			if( hdr && e->hdr != hdr )
++			{
++				p = &e->next;
++				continue;
++			}
++			*p = e->next;
++			Lod_FreeEntry( e );
++		}
++	}
++}
++
++typedef struct
++{
++	int bone, x, y, z, count, best;
++	vec3_t sum;
++	float dist;
++} lod_cell_t;
++
++// rep[i]: the vertex that stands for vertex i
++static void Lod_Cluster( const byte *bone, const vec3_t *verts, int numverts, float cell, int *rep )
++{
++	int size = 16;
++
++	while( size < numverts * 2 )
++		size *= 2;
++
++	int *table = Mem_Malloc( r_temppool, size * sizeof( int ));
++	lod_cell_t *cells = Mem_Malloc( r_temppool, numverts * sizeof( *cells ));
++	int numcells = 0;
++
++	memset( table, 0xFF, size * sizeof( int ));
++	for( int i = 0; i < numverts; i++ )
++	{
++		const int x = (int)floor( verts[i][0] / cell ), y = (int)floor( verts[i][1] / cell ), z = (int)floor( verts[i][2] / cell );
++		uint h = (uint)x * 73856093u ^ (uint)y * 19349663u ^ (uint)z * 83492791u ^ (uint)bone[i] * 2654435761u;
++		int c;
++
++		for( h ^= h >> 13; ( c = table[h & ( size - 1 )] ) >= 0; h++ )
++		{
++			if( cells[c].bone == bone[i] && cells[c].x == x && cells[c].y == y && cells[c].z == z )
++				break;
++		}
++		if( c < 0 )
++		{
++			c = numcells++;
++			table[h & ( size - 1 )] = c;
++			memset( &cells[c], 0, sizeof( cells[c] ));
++			cells[c].bone = bone[i], cells[c].x = x, cells[c].y = y, cells[c].z = z;
++			cells[c].best = -1;
++		}
++		VectorAdd( cells[c].sum, verts[i], cells[c].sum );
++		cells[c].count++;
++		rep[i] = c;
++	}
++	for( int i = 0; i < numcells; i++ )
++		VectorScale( cells[i].sum, 1.0f / cells[i].count, cells[i].sum );
++	for( int i = 0; i < numverts; i++ )
++	{
++		lod_cell_t *c = &cells[rep[i]];
++		const float d = VectorDistance( verts[i], c->sum );
++
++		if( c->best < 0 || d < c->dist )
++			c->best = i, c->dist = d;
++	}
++	for( int i = 0; i < numverts; i++ )
++		rep[i] = cells[rep[i]].best;
++	Mem_Free( cells );
++	Mem_Free( table );
++}
++
++typedef struct
++{
++	const int *rep;
++	int numverts, numnorms;
++	short (*corner)[4]; // the mesh's corners, each once
++	int numcorners;
++	int *ctable, csize;
++	int (*tri)[3];      // of corners
++	int numtris;
++	int *ttable, tsize;
++	qboolean bad;
++} lod_mesh_t;
++
++static int Lod_Corner( lod_mesh_t *m, const short *c )
++{
++	const short v[4] = { (short)m->rep[c[0]], c[1], c[2], c[3] };
++	uint h = (uint)(uint16_t)v[0] * 73856093u ^ (uint)(uint16_t)v[1] * 19349663u ^ (uint)(uint16_t)v[2] * 83492791u ^ (uint)(uint16_t)v[3] * 2654435761u;
++	int i;
++
++	for( h ^= h >> 13; ( i = m->ctable[h & ( m->csize - 1 )] ) >= 0; h++ )
++	{
++		if( !memcmp( m->corner[i], v, sizeof( v )))
++			return i;
++	}
++	i = m->numcorners++;
++	memcpy( m->corner[i], v, sizeof( v ));
++	m->ctable[h & ( m->csize - 1 )] = i;
++	return i;
++}
++
++static void Lod_Triangle( lod_mesh_t *m, const short *a, const short *b, const short *c )
++{
++	const short *in[3] = { a, b, c };
++	int v[3], low, n;
++
++	for( int i = 0; i < 3; i++ )
++	{
++		if( in[i][0] < 0 || in[i][0] >= m->numverts || in[i][1] < 0 || in[i][1] >= m->numnorms )
++		{
++			m->bad = true;
++			return;
++		}
++		v[i] = m->rep[in[i][0]];
++	}
++	if( v[0] == v[1] || v[1] == v[2] || v[0] == v[2] )
++		return;
++
++	// the same three vertices, turning the same way, are one triangle
++	low = v[0] < v[1] ? ( v[0] < v[2] ? 0 : 2 ) : ( v[1] < v[2] ? 1 : 2 );
++	const int k0 = v[low], k1 = v[( low + 1 ) % 3], k2 = v[( low + 2 ) % 3];
++	uint h = (uint)k0 * 73856093u ^ (uint)k1 * 19349663u ^ (uint)k2 * 83492791u;
++
++	for( h ^= h >> 13; ( n = m->ttable[h & ( m->tsize - 1 )] ) >= 0; h++ )
++	{
++		const int *t = m->tri[n];
++
++		if( m->corner[t[0]][0] == k0 && m->corner[t[1]][0] == k1 && m->corner[t[2]][0] == k2 )
++			return;
++	}
++	n = m->numtris++;
++	m->ttable[h & ( m->tsize - 1 )] = n;
++	for( int i = 0; i < 3; i++ )
++		m->tri[n][i] = Lod_Corner( m, in[( low + i ) % 3] );
++}
++
++// the triangle not used yet that has the edge a to b; *third its other corner
++static int Lod_FindEdge( const lod_mesh_t *m, const int *head, const int *next, const byte *used, int a, int b, int *third )
++{
++	for( int e = head[a]; e >= 0; e = next[e] )
++	{
++		const int *t = m->tri[e / 3];
++
++		if( used[e / 3] || t[( e + 1 - e / 3 * 3 ) % 3] != b )
++			continue;
++		*third = t[( e + 2 - e / 3 * 3 ) % 3];
++		return e / 3;
++	}
++	return -1;
++}
++
++// the mesh as triangle strips in the model file's own form; returns the shorts written
++static int Lod_Strips( const lod_mesh_t *m, short *out )
++{
++	int *head = Mem_Malloc( r_temppool, Q_max( m->numcorners, 1 ) * sizeof( int ));
++	int *next = Mem_Malloc( r_temppool, Q_max( m->numtris, 1 ) * 3 * sizeof( int ));
++	byte *used = Mem_Calloc( r_temppool, Q_max( m->numtris, 1 ));
++	int at = 0;
++
++	memset( head, 0xFF, Q_max( m->numcorners, 1 ) * sizeof( int ));
++	for( int e = 0; e < m->numtris * 3; e++ )
++	{
++		const int c = m->tri[e / 3][e % 3];
++
++		next[e] = head[c];
++		head[c] = e;
++	}
++	for( int n = 0; n < m->numtris; n++ )
++	{
++		int turn = 0, third, a, b, count = 3;
++
++		if( used[n] )
++			continue;
++		used[n] = true;
++		// the turn from which the strip goes on
++		for( int i = 0; i < 3; i++ )
++		{
++			if( Lod_FindEdge( m, head, next, used, m->tri[n][( i + 2 ) % 3], m->tri[n][( i + 1 ) % 3], &third ) >= 0 )
++			{
++				turn = i;
++				break;
++			}
++		}
++		const int start = at++;
++
++		for( int i = 0; i < 3; i++, at += 4 )
++			memcpy( &out[at], m->corner[m->tri[n][( turn + i ) % 3]], 4 * sizeof( short ));
++		a = m->tri[n][( turn + 1 ) % 3];
++		b = m->tri[n][( turn + 2 ) % 3];
++		while( count < 32000 )
++		{
++			// the fourth corner's triangle turns b, a, new; the fifth's a, b, new; and so on
++			const int t = ( count & 1 ) ? Lod_FindEdge( m, head, next, used, b, a, &third ) : Lod_FindEdge( m, head, next, used, a, b, &third );
++
++			if( t < 0 )
++				break;
++			used[t] = true;
++			memcpy( &out[at], m->corner[third], 4 * sizeof( short ));
++			at += 4;
++			count++;
++			a = b;
++			b = third;
++		}
++		out[start] = (short)count;
++	}
++	out[at++] = 0;
++	Mem_Free( used );
++	Mem_Free( next );
++	Mem_Free( head );
++	return at;
++}
++
++static studio_lod_t *Lod_Make( const studiohdr_t *hdr, const mstudiomodel_t *sub, float cell )
++{
++	const byte *base = (const byte *)hdr;
++	const mstudiomesh_t *mesh = (const mstudiomesh_t *)( base + sub->meshindex );
++	int corners = 0, tris = 0, most = 0, shorts = 0, left = 0, sent = 0;
++	qboolean bad = false;
++
++	for( int j = 0; j < sub->nummesh; j++ )
++	{
++		const short *p = (const short *)( base + mesh[j].triindex );
++		int i, here = 0;
++
++		while(( i = *( p++ )))
++		{
++			i = abs( i );
++			here += i;
++			tris += Q_max( i - 2, 0 );
++			p += i * 4;
++		}
++		corners += here;
++		most = Q_max( most, here );
++	}
++	if( tris < LOD_LEAST || sub->numverts < 3 || corners <= 0 )
++		return NULL;
++
++	int *rep = Mem_Malloc( r_temppool, sub->numverts * sizeof( int ));
++	short **cmds = Mem_Calloc( r_temppool, sub->nummesh * sizeof( *cmds ));
++	int *count = Mem_Calloc( r_temppool, sub->nummesh * sizeof( *count ) * 2 );
++
++	Lod_Cluster( base + sub->vertinfoindex, (const vec3_t *)( base + sub->vertindex ), sub->numverts, cell, rep );
++	for( int j = 0; j < sub->nummesh && !bad; j++ )
++	{
++		const short *p = (const short *)( base + mesh[j].triindex );
++		lod_mesh_t m = { 0 };
++		int i;
++
++		m.rep = rep;
++		m.numverts = sub->numverts;
++		m.numnorms = sub->numnorms;
++		for( m.csize = 16; m.csize < most * 2; m.csize *= 2 );
++		m.tsize = m.csize;
++		m.corner = Mem_Malloc( r_temppool, ( most + 1 ) * sizeof( *m.corner ));
++		m.tri = Mem_Malloc( r_temppool, ( most + 1 ) * sizeof( *m.tri ));
++		m.ctable = Mem_Malloc( r_temppool, m.csize * sizeof( int ));
++		m.ttable = Mem_Malloc( r_temppool, m.tsize * sizeof( int ));
++		memset( m.ctable, 0xFF, m.csize * sizeof( int ));
++		memset( m.ttable, 0xFF, m.tsize * sizeof( int ));
++		while(( i = *( p++ )))
++		{
++			const qboolean fan = i < 0;
++
++			i = abs( i );
++			for( int k = 2; k < i; k++ )
++			{
++				if( fan )
++					Lod_Triangle( &m, p, p + ( k - 1 ) * 4, p + k * 4 );
++				else if( k & 1 )
++					Lod_Triangle( &m, p + ( k - 1 ) * 4, p + ( k - 2 ) * 4, p + k * 4 );
++				else
++					Lod_Triangle( &m, p + ( k - 2 ) * 4, p + ( k - 1 ) * 4, p + k * 4 );
++			}
++			p += i * 4;
++		}
++		cmds[j] = Mem_Malloc( r_temppool, ( m.numtris * 13 + 1 ) * sizeof( short ));
++		count[j * 2] = Lod_Strips( &m, cmds[j] );
++		count[j * 2 + 1] = m.numtris;
++		shorts += count[j * 2];
++		sent += count[j * 2] / 4;
++		left += m.numtris;
++		bad = m.bad;
++		Mem_Free( m.ttable );
++		Mem_Free( m.ctable );
++		Mem_Free( m.tri );
++		Mem_Free( m.corner );
++	}
++
++	studio_lod_t *lod = NULL;
++
++	// worth it only with a good part gone, and never more corners than the whole model sends (the arrays' room)
++	if( !bad && left < tris - tris / 6 && sent <= corners )
++	{
++		const size_t head = sizeof( *lod ) + sub->nummesh * sizeof( lod->mesh[0] );
++		byte *mem = Mem_Calloc( r_temppool, head + shorts * sizeof( short ) + sub->numverts + sub->numnorms );
++		short *to = (short *)( mem + head );
++
++		lod = (studio_lod_t *)mem;
++		lod->usevert = mem + head + shorts * sizeof( short );
++		lod->usenorm = lod->usevert + sub->numverts;
++		for( int j = 0; j < sub->nummesh; j++ )
++		{
++			const short *p = to;
++			int i;
++
++			memcpy( to, cmds[j], count[j * 2] * sizeof( short ));
++			lod->mesh[j].cmds = to;
++			lod->mesh[j].numtris = count[j * 2 + 1];
++			while(( i = *( p++ )))
++			{
++				for( ; i > 0; i--, p += 4 )
++				{
++					lod->usevert[p[0]] = 1;
++					lod->usenorm[p[1]] = 1;
++				}
++			}
++			to += count[j * 2];
++		}
++	}
++	for( int j = 0; j < sub->nummesh; j++ )
++	{
++		if( cmds[j] )
++			Mem_Free( cmds[j] );
++	}
++	Mem_Free( count );
++	Mem_Free( cmds );
++	Mem_Free( rep );
++	return lod;
++}
++
++// the copy to draw this submodel with in this view, or NULL: the model as it is. origin and radius: the entity's place and size
++const studio_lod_t *R_StudioLodPick( const studiohdr_t *hdr, const mstudiomodel_t *sub, const vec3_t origin, float radius, float scale )
++{
++	if( h9_r_studio_lodpx.value <= 0.0f || RI.rvp.viewport[3] <= 0 || RI.rvp.fov_y <= 0.0f || FBitSet( RI.rvp.flags, RF_DRAW_OVERVIEW ))
++		return NULL;
++
++	const float dist = VectorDistance( origin, RI.rvp.vieworigin ) - radius;
++
++	if( dist <= 64.0f )
++		return NULL;
++
++	// how many units of the model one allowed step spans at that distance
++	const float px = 0.5f * RI.rvp.viewport[3] / tanf( RI.rvp.fov_y * ( M_PI_F / 360.0f ));
++	const float units = Q_min( h9_r_studio_lodpx.value, 8.0f ) * dist / ( px * Q_max( scale, 0.01f ));
++	int level = -1;
++
++	while( level + 1 < LOD_LEVELS && LOD_CELL * ( 1 << ( level + 1 )) <= units )
++		level++;
++
++	if( lod_frame != tr.realframecount )
++		lod_frame = tr.realframecount, lod_made = 0;
++
++	for( ; level >= 0; level-- )
++	{
++		const int model = (int)( (const byte *)sub - (const byte *)hdr );
++		lod_entry_t **slot = &lod_hash[Lod_Key( hdr, model, level )], *e;
++
++		for( e = *slot; e; e = e->next )
++		{
++			if( e->hdr == hdr && e->length == hdr->length && e->model == model && e->level == level && e->numverts == sub->numverts && e->numnorms == sub->numnorms && e->nummesh == sub->nummesh )
++				break;
++		}
++		if( !e )
++		{
++			if( lod_made >= LOD_A_FRAME )
++				continue; // a finer one, if there is one; this one in a frame to come
++			lod_made++;
++			e = Mem_Calloc( r_temppool, sizeof( *e ));
++			e->hdr = hdr;
++			e->length = hdr->length;
++			e->model = model;
++			e->level = level;
++			e->numverts = sub->numverts;
++			e->numnorms = sub->numnorms;
++			e->nummesh = sub->nummesh;
++			e->lod = Lod_Make( hdr, sub, LOD_CELL * ( 1 << level ));
++			e->next = *slot;
++			*slot = e;
++		}
++		return e->lod;
++	}
++	return NULL;
++}
+diff --git a/ref/gl/gl_h9lod.h b/ref/gl/gl_h9lod.h
+new file mode 100644
+index 0000000..7de87d7
+--- /dev/null
++++ b/ref/gl/gl_h9lod.h
+@@ -0,0 +1,3 @@
++// gl_h9lod.c: the copy with fewer triangles a far submodel is drawn with (engine-h9-farcull.patch); after studio.h
++#pragma once
++const studio_lod_t *R_StudioLodPick( const studiohdr_t *hdr, const mstudiomodel_t *sub, const vec3_t origin, float radius, float scale );
+diff --git a/ref/gl/gl_local.h b/ref/gl/gl_local.h
+index ce9ed1d..e46688b 100644
+--- a/ref/gl/gl_local.h
++++ b/ref/gl/gl_local.h
+@@ -341,6 +341,20 @@ void CL_DrawBeams( int fTrans, BEAM *active_beams );
+ qboolean R_CullModel( const cl_entity_t *e, const vec3_t absmin, const vec3_t absmax );
+ float R_H9FogCullDist( void );
+ void R_H9SpeedsModel( const model_t *mod, int tris );
++
++//
++// gl_h9lod.c: far models with fewer triangles (engine-h9-farcull.patch)
++//
++void R_StudioLodForget( const void *hdr );
++typedef struct
++{
++	byte *usevert, *usenorm; // which vertices and normals of the submodel the copy still has
++	struct
++	{
++		short *cmds; // the mesh's triangles, as the model file has them
++		int numtris;
++	} mesh[1];
++} studio_lod_t;
+ qboolean R_H9FogCullBox( const vec3_t mins, const vec3_t maxs, float dist );
+ qboolean R_CullBox( const vec3_t mins, const vec3_t maxs );
+ int R_CullSurface( const msurface_t *surf, const gl_frustum_t *frustum, uint clipflags );
+@@ -424,6 +438,9 @@ qboolean R_NewRenderWantSelfShadow( void );
+ qboolean R_NewRenderCapturing( void );
+ void R_StudioDrawLocalShadow( void );
+ qboolean R_NewRenderSkyMask( void );
++void R_NewRenderSeeThrough( qboolean on );
++void R_NewRenderSeeThroughBegin( void );
++void R_NewRenderSeeThroughEnd( void );
+ 
+ //
+ // gl_h9water.c
+@@ -875,6 +892,7 @@ extern convar_t	r_lockpvs;
+ extern convar_t	r_lockfrustum;
+ extern convar_t	h9_r_fogcull;
+ extern convar_t	h9_r_studio_minpx;
++extern convar_t	h9_r_studio_lodpx;
+ extern convar_t	h9_r_speedslog;
+ extern convar_t	h9_nr_water_mirror_dist;
+ extern convar_t	r_traceglow;
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index cab9c4c..41fab61 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -10079,6 +10079,34 @@ qboolean R_NewRenderSkyMask( void )
+ 	return NR_On() && nr.programs && !nr.capturing && !FBitSet( RI.rvp.flags, RF_DRAW_CUBEMAP ) && tr.draw_stack_pos == 0;
+ }
+ 
++/*
++================
++R_NewRenderSeeThrough
++
++what is blended over the scene (a sprite, a beam, particles, the client's triangles) leaves that mark as it is. It added
++its own alpha over its whole quad, so the sky behind the clear part of a blast or a puff was graded as the world is: a
++dark box round it (#29). Only between R_NewRenderSeeThroughBegin and End (the entities' pass): a clear needs the mask whole
++================
++*/
++static qboolean nr_seethrough;
++
++void R_NewRenderSeeThrough( qboolean on )
++{
++	if( nr_seethrough )
++		pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, on ? GL_FALSE : GL_TRUE );
++}
++
++void R_NewRenderSeeThroughBegin( void )
++{
++	nr_seethrough = R_NewRenderSkyMask();
++}
++
++void R_NewRenderSeeThroughEnd( void )
++{
++	R_NewRenderSeeThrough( false );
++	nr_seethrough = false;
++}
++
+ qboolean R_NewRenderWantsHDR( void )
+ {
+ 	return NR_On() && h9_nr_hdr.value > 0.0f && GL_Support( GL_ARB_TEXTURE_FLOAT_EXT );
+@@ -10586,6 +10614,9 @@ void R_NewRenderBeginFrame( void )
+ }
+ void R_NewRenderBeforeFrame( const ref_viewpass_t *rvp ) { (void)rvp; }
+ void R_NewRenderShadowCaster( const short *ptricmds, vec3_t *verts ) { (void)ptricmds; (void)verts; }
++void R_NewRenderSeeThrough( qboolean on ) { (void)on; }
++void R_NewRenderSeeThroughBegin( void ) { }
++void R_NewRenderSeeThroughEnd( void ) { }
+ qboolean R_NewRenderWantSelfShadow( void ) { return false; }
+ qboolean R_NewRenderCapturing( void ) { return false; }
+ qboolean R_NewRenderBindCaptureTarget( void ) { return false; }
+diff --git a/ref/gl/gl_opengl.c b/ref/gl/gl_opengl.c
+index 5cf5547..7b2dfef 100644
+--- a/ref/gl/gl_opengl.c
++++ b/ref/gl/gl_opengl.c
+@@ -1250,6 +1250,7 @@ static void GL_InitCommands( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &r_lockfrustum );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_fogcull );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_minpx );
++	gEngfuncs.Cvar_RegisterVariable( &h9_r_studio_lodpx );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_r_speedslog );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_traceglow );
+ 	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+index 82519e5..31f05cc 100644
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -939,6 +939,7 @@ static void R_DrawEntitiesOnList( void )
+ {
+ 	tr.blend = 1.0f;
+ 	GL_CheckForErrors();
++	R_NewRenderSeeThroughBegin(); // H9: see-through things leave the sky's mark (#29)
+ 
+ 	// first draw solid entities
+ 	for( int i = 0; i < tr.draw_list->num_solid_entities && !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ); i++ )
+@@ -1005,7 +1006,9 @@ static void R_DrawEntitiesOnList( void )
+ 
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 	{
++		R_NewRenderSeeThrough( true );
+ 		gEngfuncs.CL_DrawEFX( tr.frametime, false );
++		R_NewRenderSeeThrough( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -1014,6 +1017,7 @@ static void R_DrawEntitiesOnList( void )
+ 	{
+ 		pglShadeModel( GL_SMOOTH ); // H9: the weather's clouds have a colour at each corner; a model drawn before leaves flat shading
+ 		gEngfuncs.pfnDrawNormalTriangles();
++		R_NewRenderSeeThrough( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -1038,6 +1042,9 @@ static void R_DrawEntitiesOnList( void )
+ 
+ 		if( tr.blend <= 0.0f ) continue;
+ 
++		// H9: light added over the scene (a beam of light, an energy dome) leaves the sky's mark as well (#29)
++		R_NewRenderSeeThrough( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow );
++
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+@@ -1062,6 +1069,7 @@ static void R_DrawEntitiesOnList( void )
+ 			break;
+ 		}
+ 	}
++	R_NewRenderSeeThrough( false );
+ 
+ 	GL_CheckForErrors();
+ 
+@@ -1069,6 +1077,7 @@ static void R_DrawEntitiesOnList( void )
+ 	{
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+ 		gEngfuncs.pfnDrawTransparentTriangles ();
++		R_NewRenderSeeThrough( false );
+ 	}
+ 
+ 	GL_CheckForErrors();
+@@ -1076,7 +1085,9 @@ static void R_DrawEntitiesOnList( void )
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 	{
+ 		R_AllowFog( false );
++		R_NewRenderSeeThrough( true );
+ 		gEngfuncs.CL_DrawEFX( tr.frametime, true );
++		R_NewRenderSeeThrough( false );
+ 		R_AllowFog( true );
+ 	}
+ 
+@@ -1086,6 +1097,7 @@ static void R_DrawEntitiesOnList( void )
+ 
+ 	if( !FBitSet( RI.rvp.flags, RF_ONLY_CLIENTDRAW ))
+ 		R_DrawViewModel();
++	R_NewRenderSeeThroughEnd();
+ 	gEngfuncs.CL_ExtraUpdate();
+ 
+ 	GL_CheckForErrors();
+diff --git a/ref/gl/gl_rpart.c b/ref/gl/gl_rpart.c
+index 96b36fd..377b117 100644
+--- a/ref/gl/gl_rpart.c
++++ b/ref/gl/gl_rpart.c
+@@ -53,6 +53,7 @@ void CL_DrawParticles( double frametime, particle_t *cl_active_particles, float
+ 	pglEnable( GL_BLEND );
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
++	R_NewRenderSeeThrough( true ); // H9: the sky's mark stays (#29)
+ 
+ 	GL_Bind( XASH_TEXTURE0, tr.particleTexture );
+ 	pglTexEnvf( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
+@@ -173,6 +174,7 @@ void CL_DrawTracers( double frametime, particle_t *cl_active_tracers )
+ 	R_AllowFog( false );
+ 	pglEnable( GL_BLEND );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE );
++	R_NewRenderSeeThrough( true );
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglDepthMask( GL_FALSE );
+ 
+diff --git a/ref/gl/gl_sprite.c b/ref/gl/gl_sprite.c
+index 72e2b1f..4ac7730 100644
+--- a/ref/gl/gl_sprite.c
++++ b/ref/gl/gl_sprite.c
+@@ -397,11 +397,22 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 
+ 	r_stats.c_sprite_models_drawn++;
+ 
+-	if( e->curstate.rendermode == kRenderGlow || e->curstate.rendermode == kRenderTransAdd )
++	// H9: an additive sprite is a picture on black, with no alpha of its own. Drawn blended by its alpha (TE_SPRITE_SPRAY, TE_SMOKE,
++	// the player attachments) its black was opaque: a black square round every bit (#29). It is added, as it was made for
++	// (engine-h9-farcull.patch)
++	int rendermode = e->curstate.rendermode;
++	if( rendermode == kRenderTransAlpha && psprite->texFormat == SPR_ADDITIVE )
++		rendermode = kRenderTransAdd;
++
++	if( rendermode == kRenderGlow || rendermode == kRenderTransAdd )
+ 		R_AllowFog( false );
+ 
++	// H9: the sky's mark stays (#29)
++	if( rendermode != kRenderNormal )
++		R_NewRenderSeeThrough( true );
++
+ 	// select properly rendermode
+-	switch( e->curstate.rendermode )
++	switch( rendermode )
+ 	{
+ 	case kRenderTransAlpha:
+ 		pglDepthMask( GL_FALSE );
+@@ -492,7 +503,7 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 	{
+ 		float dot = RI.vforward[2];
+ 		if(( dot > 0.999848f ) || ( dot < -0.999848f ))	// cos(1 degree) = 0.999848
+-			return; // invisible
++			goto restore; // invisible (H9: a bare return left the fog, the blending and the depth writes off for what came next)
+ 		VectorSet( v_up, 0.0f, 0.0f, 1.0f );
+ 		VectorSet( v_right, RI.vforward[1], -RI.vforward[0], 0.0f );
+ 		VectorNormalize( v_right );
+@@ -570,14 +581,16 @@ void R_DrawSpriteModel( cl_entity_t *e )
+ 	if( psprite->facecull == SPR_CULL_NONE )
+ 		GL_Cull( GL_FRONT );
+ 
++restore:
+ 	pglDisable( GL_ALPHA_TEST );
+ 	pglDepthMask( GL_TRUE );
+ 
+-	if( e->curstate.rendermode == kRenderGlow || e->curstate.rendermode == kRenderTransAdd )
++	if( rendermode == kRenderGlow || rendermode == kRenderTransAdd )
+ 		R_AllowFog( true );
+ 
+-	if( e->curstate.rendermode != kRenderNormal )
++	if( rendermode != kRenderNormal )
+ 	{
++		R_NewRenderSeeThrough( false );
+ 		pglDisable( GL_BLEND );
+ 		pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE );
+ 		pglEnable( GL_DEPTH_TEST );
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+index 2ecc70b..f37d577 100644
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -20,6 +20,7 @@ GNU General Public License for more details.
+ #include "triangleapi.h"
+ #include "studio.h"
+ #include "pm_local.h"
++#include "gl_h9lod.h"
+ 
+ #define EVENT_CLIENT	5000	// less than this value it's a server-side studio events
+ #define MAX_LOCALLIGHTS	4
+@@ -2323,6 +2324,31 @@ static void R_StudioDrawNewRender( short *ptricmds, vec3_t *pstudionorms, float
+ 	}
+ }
+ 
++static const studio_lod_t *g_lod; // H9 (engine-h9-farcull.patch): the copy m_pSubModel is drawn with, NULL the model as it is
++
++// H9 (engine-h9-farcull.patch): the copy of this submodel for how far off it stands (gl_h9lod.c). A view model, a glow shell and the
++// rarity sheen's band want every vertex
++static const studio_lod_t *R_StudioLodNow( void )
++{
++	const cl_entity_t *e = RI.currententity;
++	vec3_t origin;
++	float radius = 64.0f, scale;
++
++	if( e == tr.viewent || !m_pSubModel || e->curstate.renderfx == kRenderFxGlowShell || ( e->curstate.fuser4 == H9_SHEEN_MAGIC && e->curstate.vuser4[1] > 0.0f ))
++		return NULL;
++
++	Matrix3x4_OriginFromMatrix( g_studio.rotationmatrix, origin );
++	// a scaled entity's matrix carries the scale
++	scale = sqrt( g_studio.rotationmatrix[0][0] * g_studio.rotationmatrix[0][0] + g_studio.rotationmatrix[1][0] * g_studio.rotationmatrix[1][0]
++		+ g_studio.rotationmatrix[2][0] * g_studio.rotationmatrix[2][0] );
++	if( RI.currentmodel )
++	{
++		for( int i = 0; i < 3; i++ )
++			radius = Q_max( radius, Q_max( fabs( RI.currentmodel->mins[i] ), fabs( RI.currentmodel->maxs[i] )));
++	}
++	return R_StudioLodPick( m_pStudioHeader, m_pSubModel, origin, radius * Q_max( scale, 1.0f ), scale );
++}
++
+ static void R_StudioDrawPoints( void )
+ {
+ 	float		shellscale = 0.0f;
+@@ -2348,6 +2374,7 @@ static void R_StudioDrawPoints( void )
+ 
+ 	const int numverts = m_pSubModel->numverts;
+ 	const int numnorms = m_pSubModel->numnorms;
++	const studio_lod_t *lod = g_lod = R_StudioLodNow();
+ 
+ 	if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ) && m_pSubModel->blendvertinfoindex != 0 && m_pSubModel->blendnorminfoindex != 0 )
+ 	{
+@@ -2368,6 +2395,16 @@ static void R_StudioDrawPoints( void )
+ 			Matrix3x4_VectorRotate( skinMat, pstudionorms[i], g_studio.norms[i] );
+ 		}
+ 	}
++	else if( lod )
++	{
++		for( int i = 0; i < numverts; i++ )
++		{
++			if( !lod->usevert[i] )
++				continue;
++			Matrix3x4_VectorTransform( g_studio.bonestransform[pvertbone[i]], pstudioverts[i], g_studio.verts[i] );
++			R_LightStrength( pvertbone[i], pstudioverts[i], g_studio.lightpos[i] );
++		}
++	}
+ 	else
+ 	{
+ 		for( int i = 0; i < numverts; i++ )
+@@ -2410,6 +2447,23 @@ static void R_StudioDrawPoints( void )
+ 				VectorSet( g_studio.lightvalues[k], tr.blend, tr.blend, tr.blend );
+ 			}
+ 		}
++		else if( lod )
++		{
++			// H9: only the normals this far copy uses (gl_h9lod.c)
++			for( int i = 0; i < meshnorms; i++, k++, pstudionorms++, pnormbone++ )
++			{
++				float light;
++
++				if( !lod->usenorm[k] )
++					continue;
++				if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ))
++					R_StudioLighting( &light, -1, g_nFaceFlags, g_studio.norms[k] );
++				else R_StudioLighting( &light, *pnormbone, g_nFaceFlags, (float *)pstudionorms );
++				if( FBitSet( g_nFaceFlags, STUDIO_NF_CHROME ))
++					R_StudioSetupChrome( g_studio.chrome[k], *pnormbone, (float *)pstudionorms );
++				VectorScale( g_studio.lightcolor, light, g_studio.lightvalues[k] );
++			}
++		}
+ 		else
+ 		{
+ 			for( int i = 0; i < meshnorms; i++, k++, pstudionorms++, pnormbone++ )
+@@ -2451,6 +2505,8 @@ static void R_StudioDrawPoints( void )
+ 
+ 		for( int i = 0; i < numnorms && i < MAXSTUDIOVERTS; i++ )
+ 		{
++			if( lod && !lod->usenorm[i] )
++				continue;
+ 			if( FBitSet( m_pStudioHeader->flags, STUDIO_HAS_BONEWEIGHTS ) && m_pSubModel->blendnorminfoindex != 0 )
+ 				VectorCopy( g_studio.norms[i], nr_studio_norms[i] );
+ 			else Matrix3x4_VectorRotate( g_studio.bonestransform[pnb[i]], pstudionorms[i], nr_studio_norms[i] );
+@@ -2485,6 +2541,17 @@ static void R_StudioDrawPoints( void )
+ 
+ 		pmesh = g_studio.meshes[j].mesh;
+ 		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh->triindex);
++		int numtris = pmesh->numtris;
++
++		if( lod )
++		{
++			const int n = pmesh - (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex);
++
++			numtris = lod->mesh[n].numtris;
++			if( numtris <= 0 )
++				continue;
++			ptricmds = lod->mesh[n].cmds;
++		}
+ 
+ 		g_nFaceFlags = ptexture[pskinref[pmesh->skinref]].flags | g_nForceFaceFlags;
+ 
+@@ -2527,6 +2594,9 @@ static void R_StudioDrawPoints( void )
+ 			g_flow_t = t;
+ 		}
+ 		g_sheen.mesh = g_sheen.on && R_StudioSheenTexture( &ptexture[pskinref[pmesh->skinref]], g_nFaceFlags );
++		// H9: a mesh of added light (a flash, a rotor's blur) leaves the sky's mark as it is (#29)
++		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
++			R_NewRenderSeeThrough( true );
+ 		R_StudioSubmitMesh( ptricmds, pstudionorms, s, t, shellscale, 0 );
+ 		// H9: h9_nr_shadows: the mesh's triangles cast shadows in the next frame's shadow maps (gl_newrender.c)
+ 		if( !FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
+@@ -2537,6 +2607,8 @@ static void R_StudioDrawPoints( void )
+ 			R_NewRenderStudioMeshEnd();
+ 		}
+ 		g_sheen.mesh = false;
++		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ))
++			R_NewRenderSeeThrough( RI.currententity->curstate.rendermode == kRenderTransAdd || RI.currententity->curstate.rendermode == kRenderGlow );
+ 		// msr-web, bloom: what is drawn additively goes a second time into the target that is blurred over the scene
+ 		if( FBitSet( g_nFaceFlags, STUDIO_NF_ADDITIVE ) && GL_GlowBegin( ))
+ 		{
+@@ -2557,8 +2629,8 @@ static void R_StudioDrawPoints( void )
+ 			R_AllowFog( true );
+ 		}
+ 
+-		r_stats.c_studio_polys += pmesh->numtris;
+-		R_H9SpeedsModel( RI.currentmodel, pmesh->numtris );
++		r_stats.c_studio_polys += numtris;
++		R_H9SpeedsModel( RI.currentmodel, numtris );
+ 		tr.blend = oldblend;
+ 	}
+ }
+@@ -3188,7 +3260,9 @@ static void R_StudioDrawPointsShadow( void )
+ 		mstudiomesh_t *pmesh = (mstudiomesh_t *)((byte *)m_pStudioHeader + m_pSubModel->meshindex) + k;
+ 		short *ptricmds = (short *)((byte *)m_pStudioHeader + pmesh->triindex);
+ 
+-		r_stats.c_studio_polys += pmesh->numtris;
++		if( g_lod )
++			ptricmds = g_lod->mesh[k].cmds; // only its vertices were made
++		r_stats.c_studio_polys += g_lod ? g_lod->mesh[k].numtris : pmesh->numtris;
+ 
+ 		int i;
+ 		while(( i = *( ptricmds++ )))
+diff --git a/ref/gl/gl_triapi.c b/ref/gl/gl_triapi.c
+index 6e0d074..3e69f8a 100644
+--- a/ref/gl/gl_triapi.c
++++ b/ref/gl/gl_triapi.c
+@@ -41,6 +41,7 @@ void TriRenderMode( int mode )
+ {
+ 	ds.renderMode = mode;
+ 	pglTexEnvi( GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE );
++	R_NewRenderSeeThrough( mode != kRenderNormal ); // H9: the sky's mark stays (#29)
+ 
+ 	switch( mode )
+ 	{
+
+==== 2026-12-22 (later): engine-h9-farcull.patch, what changed since the diff above ====
+diff --git a/ref/gl/gl_fbo.c b/ref/gl/gl_fbo.c
+index c90a3cc..de6eb3d 100644
+--- a/ref/gl/gl_fbo.c
++++ b/ref/gl/gl_fbo.c
+@@ -539,8 +539,11 @@ static void GL_ComposeGlow( void )
+ 	GL_GlowPass( b, a, wide * 2.6f / a->width, 0.0f, 1.0f, true );
+ 	GL_GlowPass( a, b, 0.0f, wide * 2.6f / a->height, 1.0f, true );
+ 
+-	// over the scene
++	// over the scene. H9: its colour only. The blur's own alpha lay in a wide square round every glowing skin (a pair of eyes), and
++	// h9_newrenderer's composite takes a sky pixel with alpha for the world's: a dark box round a soldier's head (#29, engine-h9-farcull.patch)
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE );
+ 	GL_GlowPass( &tr.targets.scene, a, 0.0f, 0.0f, gain, false );
++	pglColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
+ 
+ 	pglColor4f( 1.0f, 1.0f, 1.0f, 1.0f );
+ 	pglBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );

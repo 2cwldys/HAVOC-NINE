@@ -7,6 +7,7 @@
 *  divestepc, divestepb +0x158..0x160, the wires +0x36e4..0x36f8.
 ***/
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"   // NextStunt (the stunt-meter byte)
 #include "cl_entity.h"  // cl_entity_t (GetLocalPlayer)
@@ -17,6 +18,8 @@
 #include "event_api.h"
 #include "ts_attachments.h" // the local laser pass's dots and range
 #include "ts_reticle.h"
+#include "h9_vehcrew.h" // H9VehCrew_AimText
+#include "h9_stplates.h"
 #include "h9_vgui.h" // H9Look_HideAimName
 #include "player_info.h" // g_PlayerExtraInfo, g_PlayerInfoList
 #include "com_model.h"
@@ -88,6 +91,7 @@ void TS_AimNames()
 	s_vecAimPoint = tr.endpos;
 	cl_entity_t* hit = gEngfuncs.GetEntityByIndex(gEngfuncs.pEventAPI->EV_IndexFromTrace(&tr));
 	g_iTSAimTarget = 0;
+	H9StPlates_Aimed(hit != nullptr && hit->index > 0 ? hit->index : 0);
 	if (hit != nullptr && 0 != hit->player)
 	{
 		const int idx = hit->index;
@@ -96,7 +100,7 @@ void TS_AimNames()
 		if (name != nullptr)
 		{
 			// An H9 server may say it draws a teammate's name itself, as a plaque, or that no name is drawn at all (a roleplay map).
-			if (!H9Look_HideAimName(!enemy))
+			if (!H9Look_HideAimName(!enemy) && (enemy || !H9StPlates_On()))
 			{
 				if (enemy)
 					TSHud_DrawString(ScreenWidth / 2, ScreenHeight / 2 - 0x28, ScreenWidth, name, 0xc3, 0x2d, 0x2d);
@@ -104,6 +108,19 @@ void TS_AimNames()
 					TSHud_DrawString(ScreenWidth / 2, ScreenHeight / 2 - 0x28, ScreenWidth, name, 0x2d, 0xc3, 0x2d);
 			}
 			g_iTSAimTarget = enemy ? 2 : 1;
+		}
+	}
+	else
+	{
+		// H9 Strategy: a man in a vehicle's seat, or who is in a vehicle of his side (h9_vehcrew.cpp)
+		char text[160];
+		bool enemy = false;
+		if (H9VehCrew_AimText((const float*)&eye, (const float*)&fwd, (tr.endpos - eye).Length(), hit != nullptr ? hit->index : 0, text, sizeof(text), &enemy) && (enemy || !H9StPlates_On()))
+		{
+			const int x = V_max(0, (ScreenWidth - TSHud_StringWidth(text)) / 2);
+			TSHud_DrawString(x, ScreenHeight / 2 - 0x28, ScreenWidth, text, enemy ? 0xc3 : 0x2d, enemy ? 0x2d : 0xc3, 0x2d);
+			if (enemy)
+				g_iTSAimTarget = 2;
 		}
 	}
 	gEngfuncs.pEventAPI->EV_PopPMStates();
@@ -153,8 +170,8 @@ bool CHudTSReticle::VidInit()
 	m_hWireCut[0] = SPR_Load("sprites/wires/rwirecutted.spr");
 	m_hWireCut[1] = SPR_Load("sprites/wires/gwirecutted.spr");
 	m_hWireCut[2] = SPR_Load("sprites/wires/bwirecutted.spr");
-	m_flStuntTime = 0;
-	m_iLaserRange = 0;
+	if (!H9VidInit_Resize())
+		m_flStuntTime = 0, m_iLaserRange = 0;
 	extern void TS_ScopeVidInit();
 	TS_ScopeVidInit();
 	return true;

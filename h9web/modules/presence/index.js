@@ -28,7 +28,7 @@
 //
 // The routes:
 //   POST /api/presence/report                 game servers only: X-H9-Server, X-H9-Signature
-//   GET  /api/presence/now                    who is playing where (accounts that show it)
+//   GET  /api/presence/now                    who is playing where (accounts that show it, and how many guests)
 //   GET  /api/presence/accounts?u=a,b,c       several accounts at once (a forum thread's authors)
 //   GET  /api/presence/account/:username      one account's card
 //   GET  /api/presence/me                     signed in: everything about your own presence
@@ -52,6 +52,13 @@
 // action needs (the flags, the account view). Servers marked "listed": false in servers.json never
 // appear in a public read. A report that asks for names gets, per player slot, the account name a
 // verified player plays under, or that a name is an account's (the plugin applies them).
+//
+// Guests: how many people play on a server without an account, a number and nothing else. The plugin
+// (1.18) counts them and leaves out bots and the server's own machine; the answer's "known" tells it
+// which slots are an account that did not prove itself, so that a player who hides being in game does
+// not turn up in it. Never more than the server's people less the accounts on it, and that alone for a
+// server whose plugin does not say. An older plugin (1.17) lists them: they are counted here by slot,
+// and their names and minutes are neither read nor kept.
 //
 // The report's authentication: X-H9-Signature is HMAC-SHA256 over the raw body, keyed with that
 // server's own key (keys.js; bin/presence-key.js makes it). The body's ts must be within
@@ -90,6 +97,8 @@ export const DEFAULTS = Object.freeze({
   // answer a report that asks for names (h9_presence_names on the game server): a verified account
   // plays under its username, and nobody else under a registered name
   inGameNames: true,
+  // how many people play without an account, in "who's playing" and "online now"; false: not even that
+  guests: true,
   // the largest report body taken: h9_presence's report is at most about 82 KiB, every one of
   // 128 slots at its largest (nginx's location /api/ and Caddy's @api allow 128k)
   maxBodyBytes: 131072,
@@ -209,7 +218,7 @@ export function presenceSettings(raw = {}) {
   for (const k of Object.keys(s.privacy)) {
     if (!PRIVACY.some(([p]) => p === k)) throw new Error("presence: moduleSettings.presence.privacy has no switch " + k);
   }
-  for (const k of ["requireProof", "inGameNames", "enrollSameIp", "enrollAutoApprove"]) {
+  for (const k of ["requireProof", "inGameNames", "guests", "enrollSameIp", "enrollAutoApprove"]) {
     if (typeof s[k] !== "boolean") throw new Error("presence: moduleSettings.presence." + k + " must be true or false");
   }
   for (const [k, [lo, hi]] of Object.entries(WHOLE)) {
@@ -308,6 +317,9 @@ const iso = (t) => (t ? new Date(t * 1000).toISOString().replace(/\.\d+Z$/, "Z")
 const whole = (v) => Number.isSafeInteger(v) && v >= 0;
 
 // A row's state (migrations.js): in game now, verified, and counted.
+// The device id of every browser game (engine-h9-webproof.patch): these sixteen characters
+const WEB_DEVICE_ID = Buffer.from("h9-browser-game.", "latin1");
+const WEB_DEVICE = crypto.createHash("sha256").update("h9device1:").update(WEB_DEVICE_ID).digest("hex").slice(0, 32); // as verifyIdProof gives it
 const active = (r) => r.plugin_at !== null || r.relay === 1;
 const verified = (r) => r.proven === 1 || r.relay === 1;
 const counts = (r) => active(r) && verified(r) && r.held === 0;
@@ -417,7 +429,7 @@ export function createPresence(deps) {
   const community = createCommunity({
     db, s, log, router, auth, accounts, serverAuth, enrollment, limit, ipKey, audit, store, http: deps.http, now, transaction: tx,
     nowView: () => nowView(), publicPlace: (id) => publicPlace(id), serverInfo: (key) => serverInfo(key),
-    playersOn: (key) => playersOn(key), refresh: () => changed(), events,
+    playersOn: (key) => playersOn(key), refresh: () => changed(), events, webSlot: (accountId, server) => webSlots.get(accountId + " " + server),
   });
 
   // A private community's server (community.js), and a listen server (Create Game, enroll.js: its
@@ -445,11 +457,22 @@ export function createPresence(deps) {
 
   // The central ARP database (arp.js, docs\ARP_CENTRAL.txt): one roleplay store for every server havoc9.org
   // authenticates, on this module's keys, proven players and the preset's verdict.
+  // Who the last report of a server names: account -> the slots, with the time of joining, that say its id (all), and the one it was
+  // counted in (one). A character in play is that player's until he is named no more (arp.js).
+  const stays = new Map(); // server -> { all, one }
+  const stayOf = (p) => p.slot + " " + p.joined;
+  const staysOf = {
+    of: (server, accountId) => stays.get(server)?.one.get(accountId) || null,
+    here: (server, accountId, who) => { const r = stays.get(server); return !r || (r.all.get(accountId) || []).includes(who); },
+  };
   const arp = createArp({
+    stays: staysOf,
     db, router, auth, accounts, serverAuth, enrollment, community, preset, limit, ipKey, audit, log, now, transaction: tx,
     http: deps.http, settings: s, serverName: (key) => serverView(key).name, dataDir: deps.dataDir,
-    portInfo: (key) => (serverView(key).listed && !privateServer(key) ? serverInfo(key) : null),
+    // web: the browser game reaches it, as its relay sends to the servers of servers.json alone (lib/relay.js)
+    portInfo: (key) => (serverView(key).listed && !privateServer(key) ? { ...serverInfo(key), web: servers && servers.get(key) ? 1 : 0 } : null),
     peers: deps.peers || null,
+    friends: deps.friends || null,
   });
 
   // A refused report is logged once a minute per server and reason, and never with its body,
@@ -468,6 +491,9 @@ export function createPresence(deps) {
 
   // ---- the views' caches -------------------------------------------------------------------------
 
+  // server -> { at, count: how many play there without an account, or null (it does not say), known: the
+  // accounts its last report placed }: in memory alone, replaced by every report
+  const guestsOn = new Map();
   const views = new Map(); // account id -> { at, card }
   let nowCache = null;
   function changed(accountIds) {
@@ -733,6 +759,19 @@ export function createPresence(deps) {
     };
   }
 
+  // How many people play on a server without an account. From its last report; for a server that does not
+  // say (a plugin before 1.17), or without the plugin, its people less the accounts on it, and those are
+  // only counted, never told, so one that hides being in game does not count as a guest either.
+  function guestsAt(key, t) {
+    if (!s.guests || !serverView(key).listed || privateServer(key)) return 0;
+    const g = guestsOn.get(key);
+    const fresh = !!g && t - g.at <= s.sessionTimeoutSeconds;
+    if (fresh && g.count !== null) return g.count;
+    const known = new Set(fresh ? g.known : []);
+    for (const r of store.onlineOn(key)) if (active(r)) known.add(r.account_id);
+    return Math.max(0, (serverInfo(key).humans || 0) - known.size);
+  }
+
   // Who is where, for "who's playing" and "online now": in game by server (or, with "where"
   // hidden, in game somewhere), in the web client's menu, and on the site; each account under its
   // own switches. At most 200 names in each list. A private community's servers are not listed:
@@ -745,6 +784,12 @@ export function createPresence(deps) {
   function playersOn(key) {
     const e = nowAll().byServer.get(key);
     return e ? e.players.map((p) => p.username) : [];
+  }
+
+  function entryFor(key, t) {
+    const sv = serverView(key);
+    const g = gameOn(key, t);
+    return { server: { name: sv.name, address: sv.address }, map: g.map, mode: g.mode, detail: g.detail, mapPicture: pictureFor(g.map), players: [], guestCount: 0 };
   }
 
   function nowAll() {
@@ -773,9 +818,7 @@ export function createPresence(deps) {
         }
         let entry = byServer.get(st.row.server);
         if (!entry) {
-          const sv = serverView(st.row.server);
-          const g = gameOn(st.row.server, t);
-          entry = { server: { name: sv.name, address: sv.address }, map: g.map, mode: g.mode, detail: g.detail, mapPicture: pictureFor(g.map), players: [] };
+          entry = entryFor(st.row.server, t);
           byServer.set(st.row.server, entry);
         }
         if (entry.players.length < 200) entry.players.push(who);
@@ -789,6 +832,19 @@ export function createPresence(deps) {
     for (const [id, n] of webSockets) if (n > 0) consider(id);
     for (const id of webPage.keys()) if (pageOpen(id, t)) consider(id);
     if (activeSince) for (const id of activeSince(t - s.siteActiveSeconds) || []) consider(id);
+    // guests: their number under the server, which is listed for them alone too
+    let guests = 0;
+    for (const key of new Set([...byServer.keys(), ...guestsOn.keys(), ...(servers && typeof servers.listed === "function" ? servers.listed().map((e) => e.address) : [])])) {
+      const n = guestsAt(key, t);
+      let entry = byServer.get(key);
+      if (!entry) {
+        if (!n) continue;
+        entry = entryFor(key, t);
+        byServer.set(key, entry);
+      }
+      entry.guestCount = n;
+      guests += n;
+    }
     const bySince = (a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : a.username.localeCompare(b.username));
     const shown = [];
     for (const [key, e] of byServer) {
@@ -799,8 +855,9 @@ export function createPresence(deps) {
     elsewhere.sort(bySince);
     web.sort((a, b) => a.username.localeCompare(b.username));
     site.sort((a, b) => a.username.localeCompare(b.username));
-    const list = shown.sort((a, b) => b.players.length - a.players.length || a.server.name.localeCompare(b.server.name));
-    const data = { generated: iso(t), players, servers: list, elsewhere, web, site };
+    const list = shown.sort((a, b) => b.players.length + b.guestCount - a.players.length - a.guestCount || a.server.name.localeCompare(b.server.name));
+    // players: the accounts in game; guests: how many beside them play without one
+    const data = { generated: iso(t), players, guests, servers: list, elsewhere, web, site, siteGuests: deps.siteGuests ? deps.siteGuests() : null };
     nowCache = { at: tms, data, byServer };
     return nowCache;
   }
@@ -938,6 +995,53 @@ export function createPresence(deps) {
     });
   }
 
+  // What a report says of its guests: their number ("guestCount", h9_presence 1.18), or the slots of the
+  // list 1.17 sends, each with whether it is the browser client: nothing else of that list is read. 0: that
+  // server reports none (its h9_presence_guests 0). null: it does not say (an older plugin).
+  function readGuests(body) {
+    if (body.guestCount === false || (body.guestCount === undefined && body.guests === false)) return 0;
+    if (body.guestCount !== undefined) {
+      if (!whole(body.guestCount) || body.guestCount > s.maxPlayers) throw new HttpError(400, "bad_request", "guestCount must be a number up to " + s.maxPlayers + ", or false.");
+      return body.guestCount;
+    }
+    const list = body.guests;
+    if (list === undefined || list === null) return null;
+    if (!Array.isArray(list)) throw new HttpError(400, "bad_request", "guests must be a list, or false.");
+    if (list.length > s.maxPlayers) throw new HttpError(413, "too_many_players", "At most " + s.maxPlayers + " guests a report.");
+    const out = new Map(); // slot -> whether it is the browser client
+    for (const g of list) {
+      if (!g || typeof g !== "object" || Array.isArray(g)) throw new HttpError(400, "bad_request", "Each guest must be an object.");
+      if (!(Number.isSafeInteger(g.slot) && g.slot >= 1 && g.slot <= 255)) throw new HttpError(400, "bad_request", "A guest's slot must be a player slot, 1 to 255.");
+      out.set(g.slot, g.web === 1);
+    }
+    return out;
+  }
+
+  // Keeps the number. Of a list, every slot whose id is an account's goes, also one whose proof failed,
+  // whose id is listed twice or whose device is refused: a player who hides being in game must not turn up
+  // as a guest. A browser player whose game named no id is still an account's: the relay says which
+  // accounts are on this server, so as many browser guests go as there are of those without a slot. No
+  // number is above the server's people less the accounts known to be on it.
+  function keepGuests(server, said, people, players, index, slots, t) {
+    const known = new Set(slots.map((e) => e.accountId).filter(Boolean));
+    let count = said;
+    if (said instanceof Map) {
+      for (const p of players) {
+        const accountId = p.id && p.slot ? index.get(p.id) : undefined;
+        if (accountId !== undefined && accountId !== null) said.delete(p.slot);
+      }
+      const unplaced = store.onlineOn(server).filter((r) => r.relay === 1 && !known.has(r.account_id)).length;
+      const browsers = [...said.values()].filter(Boolean).length;
+      count = said.size - Math.min(unplaced, browsers);
+    }
+    if (count !== null && people !== null) {
+      const here = new Set(known);
+      for (const r of store.onlineOn(server)) if (active(r)) here.add(r.account_id);
+      count = Math.min(count, Math.max(0, people - here.size));
+    }
+    guestsOn.set(server, { at: t, count, known });
+  }
+
   // The players a report lists, checked; a malformed one refuses the whole report. A report may
   // also list players with no usable h9_clientid by slot ({ slot, name } only): for the name check
   // (a report that asks for names) and for a members-only server's gate. They are never stored or
@@ -1006,7 +1110,9 @@ export function createPresence(deps) {
     const expected = crypto.createHmac("sha256", rk.key).update(raw).digest();
     const given = SIGNATURE.test(signature) ? Buffer.from(signature, "hex") : Buffer.alloc(0);
     if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-      throw refused(401, "bad_signature", "The report's signature does not match this server's key.", { server, ip: rc.ip });
+      // its length in the log: a body cut short on its way (16383 characters is what an AMX Mod X native is handed of a string,
+      // the cause of the listen servers' refused reports of 2026-12) shows as that length, a wrong key as any length
+      throw refused(401, "bad_signature", "The report's signature does not match this server's key.", { server, ip: rc.ip, bytes: raw.length });
     }
     if (rk.state === "pending_approval") throw refused(403, "pending_approval", "An H9 admin has not approved this server yet.", { server });
     // authentic from here on: only now does it count against the server's own limit
@@ -1029,6 +1135,7 @@ export function createPresence(deps) {
     if (last && body.ts <= last.last_ts) throw refused(409, "replay", "A report as new or newer has already been accepted from this server.", { server });
     const withNames = body.names === true;
     const players = readPlayers(body.players, withNames);
+    const guests = readGuests(body);
     const map = cleanMap(body.map);
     const mode = cleanText(body.mode, 48) || null;
     const detail = cleanText(body.detail, 96) || null;
@@ -1054,9 +1161,14 @@ export function createPresence(deps) {
       // an id no account gives on this server: dropped here, never stored or logged
       if (accountId === undefined || accountId === null) continue;
       if (sightings.has(accountId) || !accounts.getById(accountId)) continue;
+      const web = p.proof && verifyIdProof ? webProved(accountId, server, p, t) : false;
+      if (!web && !p.proof && notTheBrowser(accountId, server, p, body.ts, t)) continue;
       const placed = { slot: p.slot || null, accountId, device: null };
       slots.push(placed);
-      if (p.proof && verifyIdProof) {
+      if (web) {
+        // the relay vouches for the account, the proof says which slot it is; no device of its own (WEB_DEVICE)
+        if (!proofOnly) sightings.set(accountId, { p, proven: false, device: null, net: null, web: true });
+      } else if (p.proof && verifyIdProof) {
         const v = verifyIdProof(accountId, { ...p.proof, server });
         if (v && v.valid) placed.device = v.device;
         if (!v || !v.valid) {
@@ -1065,8 +1177,9 @@ export function createPresence(deps) {
         }
         // a nonce h9web never issued to this server (an older plugin's own) proves nothing new: the
         // sighting stays unverified. One it issued too long ago is an old proof sent again: refused.
+        // The browsers' shared device id without the relay's player behind it proves nothing either.
         const issued = nq.issued.get(p.proof.nonce, server);
-        if (!issued) {
+        if (!issued || v.device === WEB_DEVICE) {
           if (proofOnly) continue;
           sightings.set(accountId, { p, proven: false, device: null, net: null });
           continue;
@@ -1088,6 +1201,14 @@ export function createPresence(deps) {
         sightings.set(accountId, { p, proven: false, device: null, net: null });
       }
     }
+
+    const named = { all: new Map(), one: new Map() };
+    for (const p of players) {
+      const accountId = p.id && whole(p.joined) ? index.get(p.id) : null;
+      if (accountId) named.all.set(accountId, [...(named.all.get(accountId) || []), stayOf(p)]);
+    }
+    for (const [accountId, sg] of sightings) if (whole(sg.p.joined)) named.one.set(accountId, stayOf(sg.p));
+    stays.set(server, named);
 
     const touched = new Set();
     tx(() => {
@@ -1115,6 +1236,8 @@ export function createPresence(deps) {
       for (const [accountId, sg] of sightings) {
         const p = sg.p;
         const row = rows.get(accountId);
+        if (sg.web && p.slot) webSlots.set(accountId + " " + server, p.slot);
+        else webSlots.delete(accountId + " " + server);
         if (row) {
           // back from away: the gap is not counted
           if (!active(row)) row.last_at = t;
@@ -1147,6 +1270,7 @@ export function createPresence(deps) {
       }
       for (const accountId of touched) resolve(accountId, t);
     });
+    keepGuests(server, guests, whole(body.humans) ? body.humans : null, players, index, slots, t);
     changed(touched);
     log.debug("presence.report", { server, players: players.length, matched: sightings.size });
     // every other slot the report lists, for a members-only server's gate: an id no account gives
@@ -1172,6 +1296,8 @@ export function createPresence(deps) {
     }
     // the slots that proved an account, for an accounts-only server's check (h9_require_account)
     reply.proven = slots.filter((e) => e.slot && e.proven).map((e) => e.slot);
+    // the slots that are an account's all the same: the plugin does not count them as guests
+    reply.known = slots.filter((e) => e.slot && e.accountId && !e.proven).map((e) => e.slot);
     if (community.membersOnly(server)) reply.members = true;
     // the country the server itself reports from, for its weather's season (h9_weather.sma); not stored
     if (rc.country) reply.country = rc.country;
@@ -1334,13 +1460,70 @@ export function createPresence(deps) {
 
   // ---- the relay's events (web client players) ---------------------------------------------------
 
+  // The relay vouches for an account, and the report says in which slot that account's id is. A slot whose player was in game before
+  // the account's browser began to play is not that browser: it says somebody else's id. "<account> <server>" -> when the relay's
+  // session began, and the slot it was taken for ({ slot, joined }), which it keeps when only the browser's line was opened again.
+  const relayFrom = new Map();
+  const RELAY_SLACK = 10; // seconds: the clocks of the game server and of h9web
+  // h9web was started again: the page opens its line by itself, later than its player joined. "<account> <server>" -> what the row of
+  // before said (forgetRelay). slot, at: the slot the server's last report had the player in, and when; the one who was in that slot by
+  // then is still the browser. A player no report had named yet: from, when that session began; good for a line opened again soon.
+  const relayBefore = new Map();
+  const RELAY_BACK = 120; // seconds
+  function notTheBrowser(accountId, server, p, ts, t) {
+    const r = relayFrom.get(accountId + " " + server);
+    if (!r || !r.on) return false;
+    if (r.proves) return true; // that browser's game gives a proof: an entry without one is not it, or not yet
+    if (!whole(p.joined)) return false;
+    if (r.slot === p.slot && r.joined === p.joined) return false;
+    const was = r.slot === undefined ? relayBefore.get(accountId + " " + server) : null;
+    if (was && was.slot === p.slot && p.joined + (t - ts) <= was.at + 2) {
+      relayBefore.delete(accountId + " " + server);
+      r.slot = p.slot;
+      r.joined = p.joined;
+      return false;
+    }
+    if (p.joined + (t - ts) >= r.from - RELAY_SLACK) {
+      r.slot = p.slot;
+      r.joined = p.joined;
+      return false;
+    }
+    if (r.told !== p.slot + " " + p.joined) {
+      r.told = p.slot + " " + p.joined;
+      log.warn("presence.not_the_browser", { server, account: accountId, slot: p.slot, name: p.name || null, earlier: r.from - (p.joined + (t - ts)) });
+    }
+    return true;
+  }
+
+  // The browser's game answers the server's challenge as every game does (cl_idproof.c), with the page's player id and one device id that
+  // all browsers share: WEB_DEVICE. It counts only while the relay has that account's player on that server; it is never bound to the
+  // account and never a "second device". "<account> <server>" -> the slot that gave it in the last report.
+  const webSlots = new Map();
+  function webProved(accountId, server, p, t) {
+    const v = verifyIdProof(accountId, { ...p.proof, server });
+    if (!v || !v.valid || v.device !== WEB_DEVICE) return false;
+    const issued = nq.issued.get(p.proof.nonce, server);
+    const row = store.online(accountId, server);
+    return !!(issued && t - issued.issued_at <= s.proofMaxAgeSeconds && row && row.relay === 1);
+  }
+
   function relayStart(e) {
     const server = addressKey(e && e.server);
     const accountId = e && Number.isSafeInteger(e.accountId) ? e.accountId : null;
     if (!server || !accountId || !servers || !servers.get(server) || !accounts.getById(accountId)) return;
     const t = now();
     tx(() => {
-      const row = store.online(accountId, server);
+      const k = accountId + " " + server;
+      let row = store.online(accountId, server);
+      // An unproven row that is not this browser's own stay (its line opened again) can be a player's who only says the account's id:
+      // its slot and its beginning must not be taken for the browser's, by forgetRelay above all. It is over, and a new one begins.
+      if (row && !row.relay && !row.proven) {
+        const r = relayFrom.get(k), stay = stays.get(server)?.one.get(accountId);
+        if (row.plugin_at === null || !r || r.slot === undefined || stay !== stayOf(r)) {
+          endRow(row, row.last_at);
+          row = null;
+        }
+      }
       if (row) {
         if (!active(row)) row.last_at = t;
         else credit(row, t);
@@ -1351,6 +1534,9 @@ export function createPresence(deps) {
       } else {
         startRow(accountId, server, t, { relay: true });
       }
+      const was = relayFrom.has(k) ? null : relayBefore.get(k);
+      if (relayFrom.size > 5000) for (const [x, r] of relayFrom) if (!r.on) relayFrom.delete(x);
+      relayFrom.set(k, { ...relayFrom.get(k), on: true, from: was && was.from && t - was.boot <= RELAY_BACK ? was.from : t, proves: e.proves === true });
       resolve(accountId, t);
     });
     changed([accountId]);
@@ -1362,7 +1548,10 @@ export function createPresence(deps) {
     if (!server || !accountId) return;
     const t = now();
     tx(() => {
+      const r = relayFrom.get(accountId + " " + server);
+      if (r) r.on = false;
       const row = store.online(accountId, server);
+      webSlots.delete(accountId + " " + server);
       if (!row || !row.relay) return;
       credit(row, t);
       row.relay = 0;
@@ -1436,6 +1625,7 @@ export function createPresence(deps) {
       nq.prune.run(t - s.proofMaxAgeSeconds - 60);
     });
     for (const [k, at] of unlinkedProofs) if (t - at > s.proofMaxAgeSeconds + 60) unlinkedProofs.delete(k);
+    for (const [k, g] of guestsOn) if (t - g.at > s.sessionTimeoutSeconds) guestsOn.delete(k);
     for (const [id, at] of webPage) {
       if (t - at > s.webClientSeconds) {
         webPage.delete(id);
@@ -1455,6 +1645,7 @@ export function createPresence(deps) {
       for (const row of store.relayRows()) {
         row.relay = 0;
         ids.add(row.account_id);
+        relayBefore.set(row.account_id + " " + row.server, row.plugin_at !== null && row.slot ? { slot: row.slot, at: row.plugin_at, boot: t } : { from: row.since, boot: t });
         if (row.plugin_at !== null) store.updateOnline(row);
         else endRow(row, row.last_at);
       }
@@ -1875,8 +2066,10 @@ export default {
       router: ctx.router,
       auth: ctx.auth,
       accounts: ctx.accounts,
+      siteGuests: ctx.siteGuests,
       servers: ctx.servers || null,
       peers: ctx.peers || null,
+      friends: ctx.friends || null,
       events: ctx.events,
       audit: ctx.audit || null,
       log: ctx.log,

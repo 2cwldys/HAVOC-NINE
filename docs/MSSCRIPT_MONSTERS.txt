@@ -1,7 +1,7 @@
 THE MONSTERS OF HAVOC 9 -- what they do and their numbers
 =========================================================
 
-Ninety-four monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's seventeen further mutants
+A hundred and six monsters: the Mars outpost's machines and their boss, the Mutant, twelve kinds of mutants, the hive's twenty further mutants
 with their toxic, acid and alpha kinds, the Lobber Mutant, four Crystal mutants and three more bosses for the asteroid (adv_space_asteroid).
 How to change one or add one is in docs\MSSCRIPT.txt, sections 4 and 5. The derelict ship (adv_space_derelict_1) uses plain mutants and a Huge
 Mutant as its boss, The Captain, with 4000 health (export-map\adv_space_derelict_1\strike.mjs).
@@ -70,6 +70,13 @@ THE HIVE'S FURTHER MUTANTS (roleplay maps and the other game modes). Each comes 
     Great Shambler Mutant  Big and slow. Slashes, and now and then crushes with a blow that throws you far. Needs a wide spot.
     Tube Mutant            Keeps its distance. Shoots needles from afar, lobs a spread of blinding poison globs, runs from those who come close.
     Huge Mutant            The Mutant grown huge. Swings hard, and every few seconds a blow that carries its disease. Needs a wide spot.
+    Rust Hound             Quick, four or five together. Bites, claws, and leaps at you from up to 430 units; the leap throws you back.
+    Gatecrusher            Big, slow and armoured. Fists, tusks that throw you into the air, and every ten seconds or so both fists on the ground:
+                           everybody within 180 units is hurt and thrown. On a Strategy map it breaks buildings within 900 units while
+                           it has nobody in sight. Needs a wide spot.
+    Sand Reaper            Lies buried; only the plates of its back show. Bursts out when somebody comes within 190 units, or after 25 to 40
+                           seconds, and hunts. Two scythes and a bite. Badly hurt it digs itself in once more and heals until somebody comes.
+                           Buried it takes a quarter of the damage. Needs a wide spot.
 
 THE CRYSTAL MUTANTS (adv_space_asteroid's mine, levels 2 and 3; any map can place them). Mutants grown through with the asteroid's crystals
 (monsters\mutant_variant_crystal.script): tougher than an alpha, their blows half as hard again, little harm from fire, cold and poison, more from
@@ -277,6 +284,18 @@ Huge Mutant                                  huge_mutant  1100-1400     320   19
 Toxic Huge Mutant                      huge_mutant_toxic       2190     640   3846       20-50   tough   demon    50   120
 Acid Huge Mutant                        huge_mutant_acid       2000     610   3666       20-50   tough   demon    50   120
 Alpha Huge Mutant                      huge_mutant_alpha       2750     830   4986       20-50   tough   demon    50   120
+Rust Hound                             rust_hound_mutant        140      45    276           -  fodder   demon    36    48
+Toxic Rust Hound                 rust_hound_mutant_toxic        240      90    546           -   tough   demon    36    48
+Acid Rust Hound                   rust_hound_mutant_acid        220      85    516           -   tough   demon    36    48
+Alpha Rust Hound                 rust_hound_mutant_alpha        310     115    696           -   tough   demon    36    48
+Gatecrusher                           gatecrusher_mutant       1500     480   2886           -   tough   demon    72   100
+Toxic Gatecrusher               gatecrusher_mutant_toxic       2620     960   5766           -   tough   demon    72   100
+Acid Gatecrusher                 gatecrusher_mutant_acid       2400     910   5466           -   tough   demon    72   100
+Alpha Gatecrusher               gatecrusher_mutant_alpha       3300    1250   7506           -    boss   demon    72   100
+Sand Reaper                           sand_reaper_mutant        800     260   1566           -   tough   demon    48    96
+Toxic Sand Reaper               sand_reaper_mutant_toxic       1400     520   3126           -   tough   demon    48    96
+Acid Sand Reaper                 sand_reaper_mutant_acid       1280     495   2976           -   tough   demon    48    96
+Alpha Sand Reaper               sand_reaper_mutant_alpha       1760     675   4056           -   tough   demon    48    96
 Crystal Skeleton Mutant          skeleton_mutant_crystal       1250     430   2586   0 or 5-15   tough   demon    32    96
 Crystal Brute Mutant                brute_mutant_crystal       1900     640   3846           -   tough   demon    96    72
 Crystal Crawler Mutant            crawler_mutant_crystal        780     200   1206       10-20   tough   demon    32    48
@@ -376,6 +395,18 @@ Huge Mutant                       1   1.25      1      1        2  0.25       0 
 Toxic Huge Mutant                 1   1.25      1      1        2  0.25       0     1
 Acid Huge Mutant                  1   1.25      1      1        2  0.25     0.5     1
 Alpha Huge Mutant                 1   1.25      1      1     0.25  0.25       0     1
+Rust Hound                        1      1      1      1     1.25     1     0.5     0
+Toxic Rust Hound                  1      1      1      1     1.25     1       0     0
+Acid Rust Hound                   1      1      1      1     1.25     1     0.5     0
+Alpha Rust Hound                  1      1      1      1     0.25     1     0.5     0
+Gatecrusher                     0.7    0.7      1      1     1.25     1     0.5     0
+Toxic Gatecrusher               0.7    0.7      1      1     1.25     1       0     0
+Acid Gatecrusher                0.7    0.7      1      1     1.25     1     0.5     0
+Alpha Gatecrusher               0.7    0.7      1      1     0.25     1     0.5     0
+Sand Reaper                    0.21   0.25   0.25   0.25     0.31  0.25    0.12     0
+Toxic Sand Reaper              0.21   0.25   0.25   0.25     0.31  0.25       0     0
+Acid Sand Reaper               0.21   0.25   0.25   0.25     0.31  0.25    0.12     0
+Alpha Sand Reaper              0.21   0.25   0.25   0.25     0.06  0.25    0.12     0
 Crystal Skeleton Mutant           1      1    1.2    1.5     0.25  0.25    0.25     3
 Crystal Brute Mutant           0.75   0.75   0.94   1.12     0.19  0.19    0.19  1.12
 Crystal Crawler Mutant            1      1      1    1.5     0.25  0.25    0.25     1
@@ -471,6 +502,18 @@ Huge Mutant                              3            3                yes
 Toxic Huge Mutant                        1            1                yes
 Acid Huge Mutant                         1            1                yes
 Alpha Huge Mutant                        1            1                yes
+Rust Hound                              14           14                 no
+Toxic Rust Hound                         4            4                 no
+Acid Rust Hound                          3            3                 no
+Alpha Rust Hound                         1            1                 no
+Gatecrusher                              6            6                yes
+Toxic Gatecrusher                        1            1                yes
+Acid Gatecrusher                         1            1                yes
+Alpha Gatecrusher                        1            1                yes
+Sand Reaper                             10           10                yes
+Toxic Sand Reaper                        3            3                yes
+Acid Sand Reaper                         2            2                yes
+Alpha Sand Reaper                        1            1                yes
 
 THE ATTACKS' CONSTANTS, as they are named in the script. DMG and DAMAGE: one hit. DOT: each second or tick. FREQ: seconds between two.
 
@@ -588,6 +631,21 @@ Huge Mutant             ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Toxic Huge Mutant       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Acid Huge Mutant        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
 Alpha Huge Mutant       H9V_DOT 3   H9V_DMG_MULTI 1.4   ATTACK_DAMAGE 20-30   DISEASE_FREQ 5   DISEASE_DMG 2-3
+Rust Hound              DMG_BITE 6-10   DMG_CLAW 4-7   DMG_LEAP 10-15   FREQ_LEAP 4-8
+Toxic Rust Hound        H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_BITE 6-10   DMG_CLAW 4-7   DMG_LEAP 10-15   FREQ_LEAP 4-8
+Acid Rust Hound         H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_BITE 6-10   DMG_CLAW 4-7   DMG_LEAP 10-15   FREQ_LEAP 4-8
+Alpha Rust Hound        H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_BITE 6-10   DMG_CLAW 4-7   DMG_LEAP 10-15   FREQ_LEAP 4-8
+Gatecrusher             DMG_FIST 22-30   DMG_TUSKS 26-36   DMG_SLAM 26   DMG_RAM 240   FREQ_SLAM 7-12   FREQ_RAM 3
+Toxic Gatecrusher       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_FIST 22-30   DMG_TUSKS 26-36   DMG_SLAM 26   DMG_RAM 240
+                        FREQ_SLAM 7-12   FREQ_RAM 3
+Acid Gatecrusher        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_FIST 22-30   DMG_TUSKS 26-36   DMG_SLAM 26   DMG_RAM 240
+                        FREQ_SLAM 7-12   FREQ_RAM 3
+Alpha Gatecrusher       H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_FIST 22-30   DMG_TUSKS 26-36   DMG_SLAM 26   DMG_RAM 240   FREQ_SLAM 7-12
+                        FREQ_RAM 3
+Sand Reaper             DMG_ONE 15-22   DMG_BOTH 20-30   DMG_BITE 7-11   DMG_BURST 30
+Toxic Sand Reaper       H9V_DOT 2   H9V_BURST_DMG 10   H9V_BURST_DOT 1.5   DMG_ONE 15-22   DMG_BOTH 20-30   DMG_BITE 7-11   DMG_BURST 30
+Acid Sand Reaper        H9V_DOT 2   H9V_FREQ_BOMB 10-18   H9V_BOMB_DMG 14   DMG_ONE 15-22   DMG_BOTH 20-30   DMG_BITE 7-11   DMG_BURST 30
+Alpha Sand Reaper       H9V_DOT 3   H9V_DMG_MULTI 1.4   DMG_ONE 15-22   DMG_BOTH 20-30   DMG_BITE 7-11   DMG_BURST 30
 Crystal Skeleton Mutant  H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   ATTACK_DAMAGE_LOW/HIGH 12-20
 Crystal Brute Mutant    H9V_DMG_MULTI 1.5   H9V_SHARD_DMG 18   DOT_BREATH 2   DMG_BITE_SHORT 18   DMG_BITE_LONG 26   FREQ_SPECIAL 10-20
                         DMG_LSHIELD 1

@@ -42,6 +42,8 @@ public:
 	bool StudioDrawMSFigure(int flags);
 	// H9: a severed limb (h9_gore.cpp, cl_h9_gore)
 	bool StudioDrawLimb(int flags);
+	// H9 Strategy: a man in a vehicle's seat (h9_vehcrew.cpp, cl_h9_veh_crew)
+	bool StudioDrawCrew(int flags);
 
 public:
 	// Local interfaces

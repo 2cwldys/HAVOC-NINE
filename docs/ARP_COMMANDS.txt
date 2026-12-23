@@ -62,7 +62,7 @@
    Tax owed (an officer of the town's holder sees it), Lockpick and Electric Lockpick (when you carry one: the item's own use) and Seize property (only an officer of the town's holder sees it: /seize).
    Each runs the stock command at that door, so its rules are the command's own (docs\ARP_INVENTORY.txt, 10).
    The use key (E) on a living NPC that is no foe (a salesman, a citizen, a faction soldier): with arp_h9_ctx_npc 1 the same H9 game gets the menu on
-   it: Talk (its own use key, when it has one) or Shop (a salesman's shop), Heal (a medic for nothing, anybody else with a First Aid Kit), Shove, and on
+   it: Speak (its own use key, when it has one, or a salesman's shop), Heal (a medic for nothing, anybody else with a First Aid Kit), Shove, and on
    a free soldier of your own side its orders (Follow me, Stay here, Engage the enemy). Without the menu the use key is as it was.
    Items that do something when used (in the inventory window: double-click, or right-click Use): Cuffs (as /cuff), Tape (gags the player you look
    at, within 100 units, and is used up; he cannot talk in chat, team chat or, with arp_voice 1, by voice, until /removetape, his death or leaving),
@@ -229,7 +229,7 @@
                 the plugin's own default is 0), arp_h9_ctx_range 150 (the menu closes beyond this many units; 0 is no limit), arp_h9_ctx_cuff 1, arp_h9_ctx_fine 1 and arp_h9_ctx_give 1 (the
                 entries that no other switch is behind; 0 leaves one out), arp_h9_ctx_fine_amounts "50 100 250 500 1000" and arp_h9_ctx_give_amounts "10 50 100 500 1000" (up to 8 amounts each;
                 docs\ARP_INVENTORY.txt, 10), arp_h9_ctx_doors 1 (the same menu on a property's door: Knock, Buy, Lock, sale, tax, lockpicks, Seize; the plugin's own default is 0, which keeps the
-                use key on a door as it was), arp_h9_ctx_npc 1 (the same menu on msscript's NPCs: Talk or Shop, Heal, Shove, a soldier's orders; the plugin's
+                use key on a door as it was), arp_h9_ctx_npc 1 (the same menu on msscript's NPCs: Speak, Heal, Shove, a soldier's orders; the plugin's
                 own default is 0, which keeps the use key on them as it was), arp_h9_plaque 1 (what you look at is a plaque on an H9 client: a property door's name, owner
                 or FOR SALE and the price, affiliation, and OPEN or SEALED; an NPC's name and role; a player's name, job and affiliation; docs\APOLLO_RP.txt 2, docs\ARP_CONTENT.txt 9; the player's own switch is cl_h9_arphud_plaque),
                 arp_h9_plaque_level 1 (plugin 0; a player's plaque has the level and the title of the adventure character, "12 Gunslinger";

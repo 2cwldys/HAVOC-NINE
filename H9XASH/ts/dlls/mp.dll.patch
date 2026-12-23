@@ -29,10 +29,25 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-14 21:17 is both, cmake -G "Visual Studio 17 2022" -A Win32, VS 2022 Build Tools (MSVC 14.44) (change 67)
                 the build of 2026-12-15 is both, cmake --build reTS\build-win32 --config Release --target hl client (change 68)
                 the build of 2026-12-15 05:04 is target hl alone, cmake --build reTS\build-win32 --config Release --target hl (change 69)
-Size          : 1268224 bytes
-SHA256        : 916ECCBDE210F73650BF22DD3AC1DFA57AFA75C17DB86ED6D283A84847C789F2
-client.dll    : 2682368 bytes (its own client.dll.patch)
-SHA256        : 7BA49C39F28BF39BBEF55340FC0D20C8A964A0C4A27BDE130EE8BE101D18D6C6
+                the build of 2026-12-18 is both, on the strategy-mode branch, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 74)
+                the build of 2026-12-18 04:24 is target hl alone, on the strategy-mode branch, from a private copy of reTS at that branch's last commit with change 75 (so no work then under way in the shared tree went in), under the heavy-job lock at below-normal priority, cmake -G "Visual Studio 17 2022" -A Win32 then --build --config Release --target hl (change 75)
+                the build of 2026-12-18 06:32 is both, on the strategy-mode branch at a8d54f57 and later (change 75 is in it) with change 76, under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 76)
+                the build of 2026-12-18 12:00 is both, on the strategy-mode branch from the shared tree (the Strategy UI pass's client work then under way is in its client.dll), under the heavy-job lock, cmake --build reTS\build-win32 --config Release --target hl client; the build of 2026-12-18 12:30 is target hl alone (the medpack's press gate), the same way (change 77)
+                the build of 2026-12-18 later is both, on the strategy-mode branch from the shared tree after b3b9ff28 (the other engineers' committed work is in it), under the heavy-job lock at below-normal priority, cmake --build reTS\build-win32 --config Release --target hl client (change 85)
+                the build of 2026-12-18 later still is both, the same way from the shared tree after 35c2b6dc (change 86)
+                the build of 2026-12-18 19:10 is both, the same way from the shared tree after b740051f (change 87)
+                the build of 2026-12-18 20:00 is both, from a CLEAN export of its own commit's tree (HEAD 04643ed8 with change 88 and the helicopter hooks' placement fix; nobody's uncommitted work in it), cmake -G "Visual Studio 17 2022" -A Win32, --target hl client, under the heavy-job lock (change 88)
+                the build of 2026-12-18 20:3x is both, a clean build of 59bfd932's tree (change 115)
+                the build of 2026-12-19 is both, a clean build of 3df4f556's tree (change 96 with client.dll item 231)
+                the build of 2026-12-19 later is both, a clean build of cb2e343c's tree (change 121 with client.dll item 236)
+                the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
+                the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
+                the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
+Size          : 1501184 bytes
+SHA256        : B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8
+MD5           : 43CA76F7B3CD3436EB99574CBD223FF2
+client.dll    : 3670016 bytes (its own client.dll.patch)
+SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the 128-slot build below (2026-11-01), changes 7 and 8
                 (2026-11-02), change 9 (2026-11-03), change 10 (2026-11-04), change 11 (2026-11-05) and changes 12 to 16
@@ -1194,3 +1209,630 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    switches its light as a gun's attachment. Built. Not seen in a game yet; the Linux mp.so is not built here.
 
     mp.dll MD5 : 8dbcae0e7bcba5634ba12acc34c8ed3a
+
+73. Weapons 47 and 48, Strategy's Sapper's Torch and construction kit (2026-12-17; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 5.2,
+   reTS\reference\DEVIATIONS.md; with client.dll item 178)
+   dlls/ts_weapon_info.h: TSW_SAPPERSTORCH = 47, TSW_BUILDKIT = 48, TSW_COUNT 49; TS_IsNotForSale has both; TS_IsStrategyTool,
+   TS_StrategyToolsHere; the event's numbers (TS_STWORK_TORCH 1, TS_STWORK_KIT 2, a stroke every 0.2 s, 96 units of reach) and the
+   torch's whack (15). dlls/ts_weapon_info.cpp: their rows from the UMP's and the MP5K's, whole (the donors' hands, draw, idle, bash and
+   "twohanded" grip), then h9/v_, p_, w_sapperstorch.mdl and h9/v_, p_, w_buildkit.mdl, no rounds, no sound, no shell, no attachment,
+   no zoom, no hold stance, no price and no slot (they take no room of a kit). dlls/ts_gun.cpp: the auto-select order has them after
+   the flashlight; their draw sequences (1, 2); CTSGun::StrategyToolUse (ts_gun.h): neither fires; the torch held plays
+   events/h9_stwork.sc every 0.2 s with the entity a 96-unit trace along the look touched, the kit once a press; the plugin st_tools
+   reads that event (FM_PlaybackEvent) and calls st_build (the SDK code and the GPL plugins meet only through it). The torch's right
+   click is the bash (ColdCock), the kit's nothing; no reload; their idle. Never let go of: CBasePlayer::DropWeapon refuses them alive
+   (the drop key, the weapon bar, a disarm) and takes them away at death with no world gun. ONLY ON A STRATEGY MAP (h9_st_):
+   PrecacheAllTSWeapons and TSPrecache leave their models out elsewhere, CTSGun::TakeWeapon refuses them, a ts_groundweapon of one
+   removes itself, and the event and their two sounds (h9/sapperstorch/work.wav, h9/buildkit/open.wav) are precached there alone, so
+   no other mode changes. dlls/game.cpp: h9_sapperstorch 1 and h9_buildkit 1, the presence cvars plugins test. Behind
+   h9_customweapons as every H9 weapon. Built with no warning. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : e02740b78141b6f9aed47cb3acbcfd02
+    mp.dll SHA256 : EBF648D542B4E21FB99B5A79653D186942B2FB8982DEEBD2EA576B6AB3CCB314
+
+74. Strategy's ground vehicles: h9_veh_tank, h9_veh_apc, h9_veh_truck (M3, first pass; 2026-12-18; docs\STRATEGY.txt 8.10, docs\COMMANDS.txt;
+   with client.dll item 181 and st_vehicles.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h (new, no engine, shared with the client): the type table from the stock designs of STRATEGY.txt 8.9.7 and the
+   models' rig.json (export-weapons\strategy\vehicles: pivots, eyes, seats, muzzles, fx points, exits, sequences, controllers); the
+   design's top speed (8.9.2), armour by facing and the hull (8.9.3), where a hit lands (splash from above on the rear), repair (the hull
+   first), the damage state and the skin (colour + 3 x damage, burnt 9, + 10 x the tread phase on the tank), the nearest free seat, the
+   seat that lays the turret (the tank's driver while the gunner's seat is empty), each seat's weapons, the exits, the model's rotation as
+   the engine draws it (AngleMatrix of -pitch, yaw, roll), points on the turret and the gun, the turret's traverse within the gun's limits,
+   crushing and ramming, the handling (a tracked hull pivots, a wheeled one steers its front axle), the ground under four points, the fall.
+   dlls/h9_vehicle.cpp (new): CH9Vehicle, one class for the three classnames, entered with +use through CBasePlayer::m_pTank as h9_car
+   (which is unchanged): seats, h9_veh_seat N, exits, the driver's W/S A/D and jump, four ground traces, bumper rays, a turn that would
+   swing a corner into a wall refused, infantry pushed or run over by speed and mass, ramming between vehicles, the turret laid at the
+   point the gunner looks at, the cannon's shell (CH9VehShell: its own arc, a direct hit whole, then TSExplosion with a quarter-radius
+   inner ring), hitscan MGs with tracers, damage by facing (bullets x the type's 0.10), skins and fx by health, the explosion (200 within
+   300), the crew killed or put out, the wreck model for "wrecktime" seconds; engine, track, turret, fire, reload, impact and ramp sounds
+   from sound/h9/vehicles (each only when on disk); the messages H9Veh and H9VehHud; the server commands h9_veh_board, _leave, _repair,
+   _remove, _deploy, _list; keys side, steal, crewdies, wrecktime and the design's hull, plates, power, weight, maxweight, design; pev team,
+   iuser1 type, iuser2 seats, iuser3 wreck, health, euser1..4 for the plugins. Precached only on an h9_st_ map (PrecacheAllTSWeapons) or
+   when a map places one (before ServerActivate); a vehicle spawned anywhere else removes itself. game.cpp (H9Vehicle_Init),
+   UserMessages.cpp, client.cpp (ServerActivate, ServerDeactivate, ClientCommand), ts_weapons.cpp (the precache), multiplay_gamerules.cpp
+   (the kill feed names "Tank Cannon", "Tank", "APC", "Truck"). tests/vehicle_test.cpp: 164 checks, PASS. Built with no warning. Not seen in
+   a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 590b86f91811b3165f25bdbb7a2289c5
+    mp.dll SHA256 : C59D110AE1E9744F5F318A4702B6991870225A67580AF12A40B9838A3F3C06A0
+
+75. Strategy's command truck and factory hooks (M3, second pass; 2026-12-18; docs\STRATEGY.txt 8.10, docs\COMMANDS.txt; with st_build.amxx's
+   drivable command truck and st_factory.amxx; branch strategy-mode)
+   dlls/h9_vehicle.cpp: h9_veh_deploy holds any type still while deployed (the command truck has no deployed sequence; the APC keeps its
+   deployed pose), so st_build's deployed truck cannot drive. The server command h9_veh_driver <vehicle> <player|0|-1> keeps the driver's
+   seat for one player (pev iuser4: 0 anyone, -1 nobody): CH9Vehicle::Barred is that seat for anyone else, and +use (the nearest free
+   seat; "Only the commander drives it" when the driver's is the only one), a seat key, h9_veh_board and Board itself leave it out;
+   CH9Vehicle::SetDriver puts out a driver who may not drive any more (a new commander). The key "top" (the design's chassis top speed)
+   replaces the type's chassis speed in the design's top speed, so st_factory's light and heavy tanks run at their chassis's speed on
+   h9_veh_tank. Nothing else changed; every other mode is as it was (the vehicles exist only on Strategy's maps). Built with no warning.
+   Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 351abda4552d20a0ba9ba9e7c173b22f
+    mp.dll SHA256 : BE3A1CCDFB556FF89EFDD37E5C8926193E975F5423E963A6798353E309ED60B4
+
+76. Strategy's vehicles: the movement shared with the driver's client, which predicts it (2026-12-18; docs\STRATEGY.txt 8.10.3; with client.dll
+   item 182; branch strategy-mode)
+   dlls/h9_vehicle_move.h (new, no engine; the server, the client and the test run this one file): Body (place, heading, tilt and what it
+   eases to, speed, steering, fall, the ground last felt under the four points), World (what a step asks of the map: a line, the large
+   hull; and the server's own doings as callbacks), DriveStep (h9_vehicle_calc.h's Step, the turn refused when it would swing a corner
+   or a flank into something, the travel, the ground, the fall), the wire of H9VehSt (Pack, Unpack, Same), the tag (1 to 32767 in
+   usercmd_t impact_position[0], which delta.lst already sends as 16 bits of eighths and nothing else uses), the Predictor, Track and
+   TurretFollow the client uses (client.dll item 182).
+   dlls/h9_vehicle.cpp: Blocked, TurnBlocked, Move and Settle's own bodies are gone; CH9VehWorld answers the shared step with the engine's
+   traces (UTIL_TraceLine, UTIL_TraceHull large_hull, the vehicle left out) and does what no client predicts: a man by a corner swept
+   aside, CrushPrep and CrushDone round the travel, Ram and a breakable's crush on what it struck (the crush at most every 0.02 s), the
+   bump's and the landing's sounds. GetBody, SetBody, HoldBody, StepBody, AfterStep (the box, the tread phase, the steered wheels).
+   A DRIVEN VEHICLE IS STEPPED BY ITS DRIVER'S COMMANDS: client.cpp CmdStart calls H9Vehicle_CmdStart (the command's tag, length and
+   buttons), and the driver's PlayerPostThink, through m_pTank's Use(USE_SET, 2), calls CH9Vehicle::DriverCmd, which steps the vehicle by
+   that command's length; no more of his commands than time has passed (half a second in hand, filled a twentieth faster than the
+   server's clock). The think steps it only with nobody at the wheel or after half a second with none of the driver's commands (it
+   brakes). A deployed vehicle stands, whoever asks (InputOf). CH9Vehicle::SendState: the message H9VehSt to the driver alone,
+   unreliable, the body after his last stepped command with its tag (45 bytes; every think while it moves, 5 a second while it stands;
+   none to a bot). The seats, the driver lock (pev iuser4), the weapons, damage, the wreck and every command are as change 75 left them.
+   THE MOVEMENT ITSELF, changed where the test's map showed it wrong: any surface facing the move stops it (one met flatter than six
+   degrees did not, and the hull sank into it); the hull goes up to what it meets (4 units short) and spends the rest of the move
+   along it (it crawled along a wall met at a slant); the speed kept against a wall is by how squarely it is met (1 - headOn squared,
+   per fiftieth of a second whatever the command's length: nearly all at a graze, none head on) and a wheeled hull's refused turn costs
+   the same per time; a turn swings the corners the travel's rays leave from (the whole length); each flank is watched on a move and on
+   a turn (a line down the side at nine tenths of the width, the map and its brushes), so a wall's end the nose has passed does not
+   enter the side.
+   tests/vehicle_move_test.cpp (new target vehicle_move_test): 197 checks, PASS: the server's kind of map and the client's give the same
+   body bit for bit over 6000 commands for each type and four drives (walls, the ramp, the ledge); no wall driven through by its middle
+   or a flank; head on, at a slant, a graze, a refused pivot, the same loss at 50 and 250 commands a second; the wire and the tags; the
+   client never corrected while the two agree at 0, 6, 21 and 75 frames of wait; a shove, a lost command, a deploy, commands in halves,
+   the tag's wrap, a stale word, a teleport; the easing; Track; TurretFollow. tests/vehicle_test.cpp: 164 checks, PASS. Built with no
+   warning. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 2f0e8ea4dd7a8646e3adace0a9d3f5ac
+    mp.dll SHA256 : 443AE346D38F5FFFD60D4BACCBAF44ADF0BDE7E5D049470CE63B2CE4CCBE1917
+
+77. Weapon 49, Strategy's medpack, the Medic's heal tool (2026-12-18; docs\ADDING_A_WEAPON.txt, docs\STRATEGY.txt 10.3, with client.dll
+   item 190 and st_medic.amxx; branch strategy-mode)
+   dlls/ts_weapon_info.h: TSW_MEDPACK = 49, TSW_COUNT 50; TS_IsNotForSale and TS_IsStrategyTool take it (so everything the torch and
+   the kit have holds for it: made on an h9_st_ map alone, its models, sounds and event precached there alone, TakeWeapon refuses it
+   elsewhere, a ts_groundweapon of it removes itself, never dropped, thrown or disarmed, no reload); TS_STWORK_MEDPACK 3 (a press),
+   TS_STWORK_HEAL_START 4, _DONE 5, _STOP 6, _DENIED 7 (st_medic's answers, which the client draws), TS_MEDPACK_REACH 96,
+   TS_MEDPACK_RATE 0.35.
+   dlls/ts_weapon_info.cpp: the tools' loop makes three rows; the medpack's is the Glock-18's, whole (hands, draw, idle, the "onehanded"
+   grip), then h9/v_, p_, w_medpack.mdl, no rounds, sound, shell, attachment, zoom, stance, price, slot or bash.
+   dlls/ts_gun.cpp: CTSGun::MedpackUse (ts_gun.h): once a press, the left button plays events/h9_stwork.sc with iparam2 3 and iparam1
+   the player a 96-unit line along the look touches, else the one a head-sized hull along the same line touches (0: none; bparam1 1
+   for a player; origin his origin), the right button the same with the holder himself and bparam2 1. A press, not a hold: while a button
+   is held nothing happens and no timer runs, so the next press is never lost. It heals nobody: every rule is
+   the GPL plugin st_medic's, which reads the event (FM_PlaybackEvent) and plays it back for the clients. The weapon priority puts 49
+   after 48, the draw is the Glock-18's sequence 2; h9/medpack/open.wav, channel.wav, done.wav and denied.wav are precached with the
+   event on a Strategy map. dlls/game.cpp: h9_medpack 1, the presence cvar plugins test. Behind h9_customweapons like the rest.
+   Tests: weapon_tables_check PASS (50 ids, 18 calibers). Built with no error. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : a67ae77f3936f0e4e5042821a2e4c661
+    mp.dll SHA256 : 15741858372B7D3C0D3B17FC3E2025B5A8C2883EFE5A6B7D4D0F27EE3F50B958
+
+85. Strategy's light buggy, h9_veh_buggy (M3, third pass; 2026-12-18; docs\STRATEGY.txt 8.10.11, docs\COMMANDS.txt; with client.dll item 195
+   and st_vehicles.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h: TYPE_BUGGY, the row MakeBuggy from 8.9.7's stock Buggy and the model's rig.json
+   (export-weapons\strategy\vehicles\buggy): wheeled, 3 t, the chassis's 900 at a third of its weight (975 a second, the fastest),
+   quick to start and to stop, 32 degrees of steering, hull 400 and one front plate (550 in all), bullets x0.5 (8.1's light vehicles),
+   a gunner on a ring MG (150 and 75 degrees a second, -10 to +50) and a driver who fires nothing; both seats OPEN. Type gains crewBody,
+   seqLand and landTime; CrewBody (the model's body number for its crew) and OpenSeatHit (a hit on an open seat's rider: within a
+   reach of the line from his seat up to his eye).
+   dlls/h9_vehicle.cpp: LINK_ENTITY_TO_CLASS(h9_veh_buggy). An open seat's rider is hurt (takedamage DAMAGE_AIM while seated, set at
+   Board and SwitchSeat), and TraceAttack gives him a round that strikes him (blood, AddMultiDamage to him; the vehicle takes nothing
+   of it). pev->body shows the crew figures (driver + 2 x gunner) while their seats are taken, 0 on a wreck. A landing harder than 280
+   a second plays the bounce (sequence 3). Nothing changes for the tank, the APC or the truck.
+   tests/vehicle_test.cpp: 193 checks, PASS (29 new: the buggy's row, speed, open seats, crew body, the rider's hit).
+   tests/vehicle_move_test.cpp: 238 checks, PASS (the buggy in every drive; run 1 now drives straight at the ramp first, as run 3 does
+   off the ledge, so a fast vehicle reaches it). Built with no warning from the shared tree: the AI-driving work then under way
+   (h9_vehicle_ai.h, h9_vehicle_drive.h, its hooks; mp.dll change 95, not committed with this) was in it, so this mp.dll already has
+   h9_veh_pilot, h9_veh_aidriver and h9_veh_pilot_debug. Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : b6d3e5a1fb69ca3e39fae7cfe92e5abe
+    mp.dll SHA256 : 5ADB7EB80C91DDF7F8182482A091596DF367E315781F55C7D462BB448701B1BA
+
+86. Strategy's artillery, h9_veh_arty (8.4; M3, third pass; 2026-12-18; docs\STRATEGY.txt 8.10.11, docs\COMMANDS.txt; with client.dll
+   item 196 and st_vehicles.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h: TYPE_ARTY, the row MakeArty from 8.9.7's stock Artillery and the model's rig.json
+   (export-weapons\strategy\vehicles\arty): a wheeled 6x6, 18 t, 383 a second, hull 1000 and 1/1/1 plates (1600), the howitzer in a
+   gun house (24 degrees a second, the gun 12, -5 to +70, and at least +2.5 within 26 degrees of ahead, over the cab: GunFloor), the
+   driver and the gunner. WPN_ARTY. Type gains seqDeploy, seqUndeploy, deploySeqTime, deployTime, indirect, cabArc and cabMin;
+   SlowDeploy, TurretStepOf (a type's turret step: under the floor of where it would turn, the gun rises first and the turret holds;
+   with no floor TurretStep as before), ArtySolve (the arc from the muzzle to a mark: 4 s of flight at the least range to 6 at the most,
+   flattened to the gun's highest elevation when steeper; ARTY_OK, _NONE, _NEAR, _FAR, _STEEP), ArtyAt, ArtySpread, DeployShare, and
+   WireTop: a vehicle drives at its top speed in whole eighths, as H9VehSt carries it (a top that was no whole eighth -- the artillery's,
+   many a factory design's -- had its driver's client corrected now and then).
+   dlls/h9_vehicle_move.h: TurretFollow steps by TurretStepOf.
+   dlls/h9_vehicle.cpp: LINK_ENTITY_TO_CLASS(h9_veh_arty) and (h9_veh_artyshell). StCvar reads the plugins' st_arty_* by name (the type's
+   own numbers while none is registered). THE DEPLOY of a SlowDeploy type takes st_arty_deploy seconds each way (DEP_TRAVEL, DOWN, SET,
+   UP; only standing still; turning back halfway goes from where the legs are), the deploy sequence played over that time, the
+   deployed pose held, the undeploy back; the vehicle holds still from the start of a deploy to the end of the pack-up (the driver's
+   client hears it as deployed, as before); the APC's and the truck's stay at once. THE GUN: AimArty lays it on the gunner's target (his
+   own aim, within his sight and not the sky; or one of the side's marks st_vehicles hands over with h9_veh_marks) along ArtySolve's
+   arc, the turret held in its travel lock while not deployed; attack2 picks the next target, attack fires (FireArty) once it is
+   deployed, the target in range (st_arty_min, st_arty_max), the gun laid within 0.75 degrees and loaded (st_arty_rate), each refusal
+   said on his screen; the shell lands within st_arty_spread of the mark at the greatest range (less nearer). CH9VehShell::Arc and
+   ArcFly: the artillery's shell's place is worked out from its launch, so it lands where the arc said; into the sky on its way up it
+   flies on unseen and untraced until it is back under it; ARTY_WARN (1.5 s) before it lands the incoming whistle plays at the mark;
+   its blast (st_arty_damage within st_arty_radius, TSExplosion's quarter-radius falloff) is bigger, with a second burst, a column of
+   smoke and earth and the ground shaking within three radii. Firing: the flash, the light, smoke out of the brake, dust off the ground,
+   the howitzer's report heard far, the crew's and those near's screens shaken, the fire sequence (the recoil), the reload sound before
+   the next shell. Sounds arty_fire, arty_whistle, arty_impact, arty_deploy, arty_reload (tools\make-vehicle-sounds.py). H9VehHud
+   gains the deploy and its progress, the target, its kind, the marks, the range, why it cannot fire, the flight and the splash. The
+   server commands h9_veh_act <player> <deploy|target> [arg] and h9_veh_marks <vehicle> <n> [slot kind x y z]...; the client command
+   h9_veh_act (the seated player's own keys). pev vuser2[1] the deploy (4 going down, 8 deployed, 16 packing up), vuser2[2] the marks.
+   The kill feed's "Artillery". Every other type is as it was.
+   tests/vehicle_test.cpp: 226 checks, PASS (33 new: the row, the arc exact to half a unit near and far, high and low, its times and
+   elevations, too near, too far, too steep, flattened, the spread, the floor over the cab and the turret holding, the deploy's
+   progress, WireTop). tests/vehicle_move_test.cpp: 279 checks, PASS (the artillery in every drive; the prediction's link runs at the
+   wire's top, as the server now does). Built with no warning from the shared tree (the AI-driving work then under way, change 95, is
+   in it as in change 85's). Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 8d5da292e971d0b6650d44f4a93adb58
+    mp.dll SHA256 : 5531FDF3BEFDAB5D4D6433A90ED404B7208E6074F9B2A3F50346FB8CF3AB7908
+
+87. Strategy's vehicles: heat, ammunition, stalls and weapon groups (8.9.2, 8.9.4 to 8.9.6; 2026-12-18; docs\STRATEGY.txt 8.10.11,
+   docs\COMMANDS.txt; with client.dll item 197, st_vehicles.amxx and st_factory.amxx; branch strategy-mode)
+   dlls/h9_vehicle_calc.h: Weapon gains ammo (a full load) and heat (a shot's): an MG 300 and 0.4, a cannon 30 and 18, the artillery gun
+   20 and 20; Type gains heatOut (12; the buggy 15, the artillery 10); Input gains stalled; Heat, HeatShot, HeatTick (throttle against heat
+   out, the overheat for its time, back at HEAT_RESTART 40), SecondsToOverheat, Rearm, StallChance (through the rear into the hull: the
+   engine's chance; into a hull under a third: the damaged chance), RestartChance, GroupFire and NextGroup (attack fires the first, the
+   second or both), VHUD_HEATWARN. Step's stalled (no drive; it rolls on, a wheeled one steers) is now InputOf's.
+   dlls/h9_vehicle_move.h: InputOf's fourth argument stalled; WIRE_STALLED in H9VehSt's flags (Pack, Unpack); the Predictor holds the
+   driver's own steps by it, as it does a deploy.
+   dlls/h9_vehicle.cpp: every shot spends a round (st_veh_ammo; an empty gun clicks and says where to rearm) and adds its heat
+   (st_veh_heat); full throttle adds st_veh_throttle_heat a second (the key "throttle": a Performance engine's twice) against the heat out
+   (the key "heatout": a design's); at 100 it overheats (steam, the engine out, no seat fires, it cannot move) for st_veh_overheat_time,
+   then comes back at 40; the crew's HUD is told at st_veh_heat_warn. A hit through the rear into the hull has the engine's stall chance
+   (the key "stall", else 5 percent), any hull hit under a third of its health st_veh_stall_damaged; stalled, the engine is out (the
+   driver's client told) and the starter turns every 1.2 s after st_veh_stall_time, catching with RestartChance of st_veh_restart (the
+   crank and the catch heard). EngineOut, HeldInput (the driver's commands, the think and the AI's pilot step by it). Weapons fire by the
+   seat's group mode. H9VehHud gains the two guns' rounds, the heat and the group. h9_veh_act group [n] and restart; h9_veh_rearm
+   <vehicle> <share>. pev fuser1 the heat, vuser1 and vuser2[0] the rounds of weapons 0..3, vuser2[1] bits 1 stalled, 2 overheated.
+   Sounds engine_crank, engine_catch, overheat, heat_warn (the client's). Every rule a cvar of st_vehicles' read by name (StCvar), the
+   type's numbers without it. tests/vehicle_test.cpp 255 checks, PASS (29 new); tests/vehicle_move_test.cpp 284 checks, PASS (5 new:
+   the engine out on the wire, the step and the driver's client). Built with no warning from the shared tree (the helicopter's and the
+   AI driving's work then under way is in it). Not seen in a game yet; the Linux mp.so is not built here.
+
+    mp.dll MD5 : 43bc56f6a1d4b8dec807a221ead28700
+    mp.dll SHA256 : 4648C2A32C1D972BA5135CF66760D298EEE94CA862AF6001BDAF10FE4456A79E
+
+95. Strategy's AI drivers: reTS's pilot drives a vehicle for a bot or an msscript soldier at the wheel (M3/M5; 2026-12-18; docs\STRATEGY.txt
+   8.10.10, docs\COMMANDS.txt; with rcbot_mm.dll CHANGE 32, msscript_mm.dll item 72, st_units.amxx; branch strategy-mode)
+   dlls/h9_vehicle_drive.h (new, no engine; the server and the test run it): DriveNet (a map's net file: "spot|way <x> <y> <z>", "link
+   <a> <b>"; a grid of 512 for the nearest point; A* by the links' length and half the climb), PlanWay (from where it stands to the
+   goal, the lattice's straight runs made one, at most 160 points), Sense (the floor under a point, water, a clear line: the server's
+   traces, the test's map), Pilot and PilotStep: the driver's keys for a step (BTN_*), following a point ahead on the way (220 to 800
+   ahead by its speed), a tracked hull pivoting past 40 degrees off, a wheeled one setting its steering for the yaw rate it needs and
+   backing round (a K-turn) to a point behind; its speed by the share asked, the next bend, a steep way down, the heading's error, the
+   stop at the end and short of trouble; a look ahead ten times a second at speed (six floors, waters and lines past the nose at two
+   distances: a drop, water or a wall is trouble it slows for and steers round); a stall (2.5 s without moving 48) backs it off with
+   the wheels turned, puts a side point round trouble (520 off, six at most till headway), and after four back-offs asks for a new way,
+   the third time standing STUCK. States off, driving, arrived, held, stuck, no way.
+   dlls/h9_vehicle_ai.h (new, included once by h9_vehicle.cpp): the members and commands. The map's drive net is read at its first use
+   (maps/<map>_drive.txt, else addons/msscript/mutants/<map>.txt, else straight), one way a server frame. CH9VehSense: UTIL_TraceLine
+   (ignore_monsters) and UTIL_PointContents. AiDriver, AiAtWheel, PilotOn, SetAiDriver, PilotPlan, PilotGoTo, PilotSet, PilotDrive (the
+   think steps the vehicle by the pilot's keys through StepBody and AfterStep, as a driver's command does), PilotDebug (TE_LINE along
+   the way), PilotStatus. Server commands h9_veh_pilot <vehicle> go <x> <y> <z> [arrive] [share] | stop | off | status, and
+   h9_veh_aidriver <vehicle> <entity|0>; cvar h9_veh_pilot_debug (0).
+   dlls/h9_vehicle.cpp, small hooks: the includes; the class's pilot members (m_pilot, m_hAiDriver); Occupied() sets the driver's seat's
+   bit for an AI driver; Board() refuses a taken seat by Occupied() and starts a bot at the wheel held (a human turns the pilot off);
+   PlaceCrew() holds the AI driver at the driver's seat; Destroy() lets it go; UpdateFields() writes pev vuser4 (state, the AI driver's
+   entity, the way left) and vuser3 (the goal); DriverCmd() steps nothing of a bot's while the pilot drives; Drive() hands the think to
+   PilotDrive while it does; H9Vehicle_Init() registers the commands. Nothing else of the vehicle changes, and no other mode sees it.
+   tests/vehicle_drive_test.cpp (new target vehicle_drive_test): 57 checks, PASS (the net file and A*, the way; the tank, the APC and
+   the truck from a mesa down its ramp, round a wall and past a pool to a mark and stopped there, never fallen, wet or in the wall; at a
+   cliff, a pool and a wall with no net; a point behind; held; bit for bit twice; the look's rate). vehicle_move_test 238 checks and
+   vehicle_test PASS. Built with no warning; the shared tree's builds since change 85 carry it (the installed mp.dll).
+
+88. Strategy's vehicles: the menus' state, the artillery's recoil by its elevation, the command truck's command seat; HEAD's
+   helicopter hooks put back where they belong (2026-12-18; docs\STRATEGY.txt 8.10.11, 15.7; with client.dll item 199,
+   st_vehicles.amxx, st_factory.amxx and st_command.amxx; branch strategy-mode)
+   dlls/h9_vehicle.cpp, h9_vehicle_calc.h:
+   - THE MENUS' STATE: pev impulse on a vehicle: bits 0..15 each seat's weapon-group mode, 16..19 the artillery gunner's target
+     (0 his own aim, else its mark's slot + 1), 20..27 the seats that have two guns; st_vehicles' rows read it.
+   - THE ARTILLERY'S RECOIL: laid high, its full recoil drove the breech down through the gun house's floor. Type gains seqFireMid,
+     seqFireHigh, seqFireTop and the elevations they start at (14, 22, 32); FireSeqFor gives the sequence for the gun's elevation; the
+     artillery's model has them as sequences 6 to 8 (the recoil 36, 18, 6, 2.5: each the room at its band's top); FireArty plays the
+     band's, m_iFireSeq keeps it for Animate.
+   - THE COMMAND SEAT (STRATEGY.txt 15.7, the owner's word): ROLE_HQ; the truck has a fifth seat "Command" (closed, in the cab,
+     fires nothing), taken by name alone (h9_veh_board ... 5: st_command seats the commander in it as he goes into his top-down view):
+     NearestFreeSeat never offers it, CanSwitch never goes to or from it, KeySeats (the seat keys) stops before it, Board says
+     nothing for it. A hit on the truck is on its hull; a destroyed truck kills him with its crew (st_veh_crew_dies).
+   - HEAD's helicopter hooks (32d2ad29, staged with zero context) stood at the wrong lines and the file did not compile; they are where
+     the working tree always had them (H9Heli_Messages in H9Vehicle_Messages, LINK_ENTITY_TO_CLASS(h9_veh_heli), WreckThink's,
+     StepBody's, H9Vehicle_CmdStart's, SendState's, Animate's, Sounds' and H9Vehicle_Init's lines; the AI's members after the
+     helicopter's): the same lines, moved, nothing added or lost.
+   tests/vehicle_test.cpp 270 checks, PASS (FireSeqFor and the breech over the floor at each band's top; the command seat);
+   vehicle_move_test 284, PASS. Built with no warning from a clean export of this commit's tree. Not seen in a game yet; the Linux mp.so
+   is not built here.
+
+    mp.dll MD5 : 4e8bf25800a18fb39b7a4645ad0b2d15
+    mp.dll SHA256 : EC5B04B5C324346393701E002246CEE44C1A603729E3F39ACEB0E91963D6AD71
+
+115. Strategy's helicopter: the flight (M4's feasibility spike; 2026-12-18; docs\STRATEGY.txt 8.11, docs\COMMANDS.txt; with client.dll
+   item 220; branch strategy-mode)
+   A helicopter is one more type of the vehicle framework: h9_veh_heli, TYPE_HELI (6), drive DRIVE_AIR. A stand-in transport: six seats
+   (Pilot, Co-pilot, two Door gunners with an MG each, fired along their look as the tank commander's is, two Passengers), hull 600 and
+   plates 1/1/0, bullets x0.5. Its seats, the use key, the crew's messages, damage by facing, the wreck and every h9_veh_ command are the
+   framework's, unchanged.
+   dlls/h9_heli_move.h (new; no engine; the pilot's client and tests/heli_test.cpp run it too): the flight. Spec (its numbers), Body
+   (place, velocity, attitude and rates, collective, rotor), Input (the keys and the look, whole numbers), FlyStep: the rotor's spool
+   (4 s), the assist (W/S/A/D lean it, no key leans against the drift to a hover, jump and duck ask a vertical speed, the nose follows
+   the look at 115 degrees a second at most, a lean limit and a flare near the ground), lift along the rotor's axis with the ground
+   cushion, clean air at speed, the ceiling and its own downwash, drag by the body's axes, the travel of three boxes of the large hull
+   with what they meet, the skids on the ground (a landing is the middle box, upright; the nose or the boom on the ground is a strike),
+   four rotor-tip rays, the engine out (the rotor windmills; one pull of jump cushions the landing). A step longer than 16 ms is flown
+   in equal parts and every lag is stepped exactly. Events and DamageOf: what a landing, a strike, a scrape and a tip in the map cost.
+   The wire (H9HeliSt, 62 bytes, floats as they are) and the Predictor (h9veh::Predictor's rule for this body).
+   dlls/h9_heli_server.h (new; included at the end of h9_vehicle.cpp, CH9Vehicle's Air* members): AirSpawn (on the ground under it,
+   the ceiling 1,300 under the sky over it, or h9_heli_ceiling), AirStep (one step for each of the pilot's commands, by the command's
+   length, his keys and his look; the think's with none; the engine out when the framework says so; a crash's damage through
+   TakeDamage, blamed on the pilot, fatal past the thresholds), AirSendState (H9HeliSt to the pilot alone, unreliable, twenty times a
+   second in flight, five at rest), AirAnimate (the rotor's sequence at the rotor's speed), AirSounds (the rotor's loop),
+   AirWreckFall (a wreck in the air falls, turning, trailing smoke). It meets the map and its brushes only. The cvar h9_heli_ceiling;
+   the server commands h9_heli_spawn, h9_heli_fly, h9_heli_demo and h9_heli_state (tests and demos with nobody aboard; the state's
+   line says who last hurt it, and a wreck answers too).
+   dlls/h9_vehicle_calc.h: TYPE_HELI, DRIVE_AIR, MakeHeli and its row. dlls/h9_vehicle.cpp: the hooks, each marked h9_heli_server.h (the
+   include, the message, the class block, LINK_ENTITY_TO_CLASS, Spawn, WreckThink, StepBody, CmdStart, DriverCmd, SendState, Animate,
+   Sounds, Init). The pilot's look rides usercmd_t impact_position[1] (the tag rides [0]). No engine change, no delta.lst change.
+   tests/heli_test.cpp (new): 138 checks, PASS (8.11.6). tests/vehicle_test.cpp and vehicle_move_test.cpp skip the row where they
+   drive every type on the ground. tools\make-vehicle-sounds.py: heli_rotor.wav. Its stand-in model: export-weapons\strategy\vehicles\heli.
+   FLOWN FROM THE SERVER'S SIDE on h9_st_rustwater (a -dedicated server, nobody aboard, the map's twelve bots playing; docs\STRATEGY.txt
+   8.11.6): it takes off, climbs, hovers, turns, flies ahead, back and sideways, brakes itself, and lands unhurt on the flat and on a
+   slope; a step cost 17 to 19 microseconds there. That flight found a fault, mended in this change: coming down with its middle
+   beside a roof's edge and its nose over the roof, the nose's box met the roof at the full sink (the flare looked only under the
+   middle) and was charged as a wall struck, 550 of its 1,050, and it hung there neither landed nor flying. Now HeightOver gives the
+   least clearance of its three boxes too (a line down under each), which the flare, the lean near the ground and the standing test
+   fly by, and Stands(): a body come down level (within 8 degrees) on the nose's or the boom's box stands there as on its skids;
+   nose first is still a strike. tests/heli_test.cpp TestLedge fails on the code as it was (struck 360, 550) and passes now.
+   Not tested in the engine yet: that change, people aboard, the door guns, a crash with people aboard, the map's far edge, a
+   pilot's client. Built from the shared tree (the other engineers' work then under way is in it). The Linux mp.so is not built here.
+   DEPLOYED 2026-12-18 as one pair with client.dll: a clean build of commit 59bfd932's tree (git archive, no working-tree file),
+   cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under the heavy-job lock.
+
+    mp.dll MD5 : e3890b2bb2bf26b054225f13ed0b8615
+    mp.dll SHA256 : 48F9350C33EF77EE5D776B9F6AAA8DC314D8176BDA303FFD5DDD261B96E8ED98
+
+96. Strategy's AI drivers, second pass: the AI gunner, a stall's place left out of the ways (2026-12-19; docs\STRATEGY.txt 8.10.10,
+   docs\COMMANDS.txt; branch strategy-mode)
+   dlls/h9_vehicle_drive.h: DriveNet::MarkBad and Path's `now` (the points round a place a pilot stalled at are not driven through
+   until a time; a and b themselves may be), PlanWay's `now`, Pilot::stallAt (the place ahead of the nose when it asks for a new
+   way); GunnerScore, GunnerFires, GunnerLift (the AI gunner's choice of target, when it fires, the cannon's lift for its shell's fall).
+   dlls/h9_vehicle_ai.h: PilotPlan marks the stall's place bad for 120 s (320 round) before it asks again; the AI gunner (cvar
+   h9_veh_ai_gunner 1): AiGunner (an AI at the wheel and nobody laying the turret), AiGunScan (every 0.4 s the best target it sees
+   from the gun: the other side's living players and soldiers, team-99 defenders, standing vehicles, buildings and turrets; the
+   hidden left out), PilotGunAim (the turret turned to it, the cannon lifted), PilotArtyMark (the artillery's AI gunner lays on the
+   side's first mark), PilotGunFire (the cannon at vehicles and buildings, an MG at infantry, once laid 0.5 s within 2.5 / 5 degrees,
+   never the cannon nearer than 350; AI artillery that stands with a mark deploys and fires once laid; the shots are the bot driver's,
+   else the vehicle's); PilotGoTo packs a deployed artillery piece up before it drives.
+   dlls/h9_vehicle.cpp, hooks: the members; Aim() lets PilotGunAim lay a turret nobody lays; AimArty() takes the AI gunner and its
+   mark; Weapons() calls PilotGunFire. Nothing changes for a human or a bot gunner.
+   tests/vehicle_drive_test.cpp: 69 checks PASS (12 new). vehicle_move_test 284 and vehicle_test 270 PASS.
+   SEEN LIVE: a dedicated h9_st_rustwater, seven vehicles a side driven by msscript soldiers through st_units' DRIVE, the AI
+   gunners firing (shells all through the log), both sides across Furnace Ford, ten vehicles destroyed, a tank of each side at the
+   other's staging. The binary is the pair built from the commit that holds this change (see the header).
+   DEPLOYED 2026-12-19 as one pair with client.dll: a clean build of commit 3df4f556's tree (git archive, no working-tree file; it holds
+   mp.dll change 96 and client.dll item 231), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl client, under
+   the heavy-job lock.
+
+    mp.dll MD5 : 81b04839f80c283c0bd1b0c45748301c
+    mp.dll SHA256 : D89EA6E95355B2C368E7FED00CA4D91B8030FF05C89BFC91EB69D74F3375FA4E
+
+121. Strategy's smoke without black squares, and the free slots held to a byte (2026-12-19; docs\STRATEGY.txt 4.4; with client.dll
+   item 236; branch strategy-mode)
+   dlls/h9_vehicle.cpp: the vehicles' smoke (TE_SMOKE: a hit or burning vehicle, a cannon's muzzle, the artillery's blast, the
+   helicopter's fall) was sprites/black_smoke1.spr, TS's ADDITIVE sprite. The engine draws TE_SMOKE blended (kRenderTransAlpha, in a
+   grey of 20 to 35), and an additive sprite's black background is opaque that way: a black square round every puff, the first thing seen
+   in the first in-game Strategy pictures. It is now sprites/h9/st_smoke.spr (index alpha, tools\strategy\smoke_sprite.py), else HL's
+   steam1.spr.
+   dlls/player.cpp: TSSpace is a byte, and a plugin that lifts the carry limit sets 999 free slots (Strategy's kits, the match's
+   loadouts); WRITE_BYTE kept the low byte, "231 free slots", or after pickups any number down to a red 0. The count now goes out held to
+   0..255; 255 is "no limit" to the client (item 236), which then draws no free slots box.
+   DEPLOYED 2026-12-19 as one pair with client.dll: a clean build of commit cb2e343c's tree 65839894 (git archive of reTS, no working-tree
+   file; it holds mp.dll change 121 and client.dll item 236), cmake -G "Visual Studio 17 2022" -A Win32, --config Release --target hl
+   client, under the heavy-job lock at below-normal priority.
+
+    mp.dll MD5 : be53e3ca2f901737ec19606160312276
+    mp.dll SHA256 : 15E101A09DA0326FC03C53C4FCCDA28EC9FB84F1B9D58C9B0CDCE6316E6EB8B3
+
+122. A vehicle's turret turned to the right is drawn where it points (2026-12-19; with client.dll item 237; branch strategy-mode)
+   dlls/animation.cpp SetController wrapped a full-circle bone controller (range 360 or more) into 0..360 whatever its start. Every
+   Strategy turret is a -180..180 controller (st_tank, st_apc, st_buggy, st_truck, st_arty), so each angle to the right (below 0) became
+   180..359 and was clamped to the controller's end: the turret was drawn pointing straight back while the server fired from where it
+   really pointed. The gameplay video showed it: the artillery's flash and smoke over its cab, its barrel drawn pointing back. A
+   full-circle controller now wraps into start..start+360 (dlls/h9_controller_calc.h, h9ctl::Setting; a 0..360 controller, the SDK's own
+   case, gives exactly what it gave before). The muzzle tables were checked against each model's attachment 0 (st_tank 225, st_apc 70.5,
+   st_buggy 8, st_arty 201 ahead of the hull's origin, at rest): they agree, so the flash and smoke now come out of the drawn muzzle.
+   dlls/tests/vehicle_test.cpp TestController (286 checks pass; the old wrap gives byte 255 for 30 degrees right, the check wants 106).
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree: mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49,
+   client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+140. Strategy's vehicles meet each other hull against hull: no more sinking in and locking (2026-12-19; docs\STRATEGY.txt 8.10.3; with
+   client.dll item 260; branch strategy-mode)
+   The owner, from a gameplay video: "Vehicles seem to easily get stuck in each other". The cause: a vehicle's step met another vehicle
+   through the engine's traces, against the entity's box square to the map (FitBox), which holds the turned body and is up to a third
+   larger than the hull at a slant. So one stopped short of nothing visible, could not turn beside another, and a ray that started
+   inside the other's box saw nothing of it (start-solid rays are passed by): side by side or met at a slant they sank in (33 units deep
+   in the test's side swipe) and then locked, since every ray out of the box ignored it and every turn hit it; nothing ever parted them.
+   dlls/h9_vehicle_move.h: Other, Hull, Depth, Sweep, MeetOthers, Unstick, Nudge, Gather; World::Others and World::Push. The step's
+   travel sweeps its oriented hull against each nearby vehicle's (separating axes, the heights too), stops a unit short and slides along
+   what it met; corner to corner with less than 40 units across each other they glance off sideways; head on a hull loses only the other's
+   mass share of its speed and presses the other on by its own share (the server moves it); a turn may not deepen an overlap; two found in
+   each other part at up to 160 units a second, each by its share (all of it from a wreck), never into the map.
+   dlls/h9_vehicle.cpp: a list of every vehicle and wreck (ListVehicle, OthersNear); CH9Vehicle::ShouldCollide leaves every vehicle out of
+   another's step's own traces (and only those: bullets, men on foot, the AI's sight and the AI gunner still meet the box); OtherOf;
+   Pressed (a push, up to what it meets). dlls/h9_heli_move.h, h9_heli_server.h: the helicopter's cabin meets them too (it flew through
+   them): it lands on a roof, a hull stops it.
+   dlls/tests/vehicle_move_test.cpp TestHulls (297 checks pass; the same seven cases against the old step fail 9 of 13: sunk 33 deep side
+   by side, 66 and 107 never parted, a wreck entered, no push), heli_test.cpp TestVehicles (141 pass), vehicle_test 286, vehicle_drive_test 69.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+141. Strategy's AI pilot sees the traffic: it follows, swerves, keeps right, gives way and never rams a friend (2026-12-19;
+   docs\STRATEGY.txt 8.10.10; branch strategy-mode)
+   It "saw men and vehicles only by bumping into them": the stall's back-off, and a stall's place left out of every pilot's ways for two
+   minutes, as if a vehicle were a crater. dlls/h9_vehicle_drive.h PilotTraffic: at each look (ten a second at most) the vehicles, wrecks
+   and its own side's men on foot near it, from a list (Sense::Vehicles; h9_vehicle.cpp TrafficNear: the vehicles' list and its side's
+   players and soldiers; no trace but two lines asking for room to pass), and the nearest in its path. It follows one going its way at a
+   spacing matched in speed, swerves round one standing (the offset across that clears it), keeps right of one coming, gives way where
+   there is no room (the lower entity first; the other waits short and backs straight off), backs off a little when it stands against
+   one it means to go round, waits up to 7 s on traffic before a stall, parks behind a column's head at a shared goal; a stall a vehicle
+   caused leaves the drive net as it is (h9_vehicle_ai.h PilotPlan, Pilot::wedged). dlls/tests/vehicle_drive_test.cpp TestTraffic: a
+   column through a one-hull ford, head on there and in the open, a truck parked and a wreck in the way, a friend on foot (75 checks
+   pass; vehicle_move_test 297, vehicle_test 286, heli_test 141).
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+142. A living player whose arsenal a plugin stripped gets one again with his next weapon (2026-12-19; branch strategy-mode)
+   ts_player.cpp PickUpWeapon refused every pickup when the player had no weapon_tsgun, and strip_user_weapons (the fun module's, the
+   SDK's RemoveAllItems) drops it whole. So a kit put on mid-life (strip, then ts_giveweapon, which is a pickup) gave nothing: no weapon,
+   no bare hands, no active item. The player could not fire, switch weapons or use kung fu (the owner's playtest: Strategy's "Apply
+   now"). PickUpWeapon now makes the arsenal for a living player who has none (ts_gun.cpp EnsurePlayerTSGun, which GiveTSWeapon uses
+   too) and deploys it when the pickup left no active item (TSDeployArsenal). st_loadout no longer strips (ts_takeweapon, one weapon at a
+   time); ts_matchmode's mid-round loadouts still strip, and are covered by this.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+143. Strategy's vehicles climb ramps and slopes: a ground surface is no wall (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item
+   261; branch strategy-mode)
+   (Its commit, 382590e4, called it change 142, a number change 142 of fff14455 had already taken.)
+   The owner: "Vehicles often get stuck trying to go up surfaces". dlls/h9_vehicle_move.h: the step's rays ran level from the nose at a
+   climb's height and the body's middle; up a ramp its own face rose into them within a step or two and, facing the move, was taken for a
+   wall, and the flank's line (level, nose to tail) met the ramp and stopped the hull dead: every type stood at the foot of a 22-degree
+   ramp. A surface 41 degrees or flatter (FLOOR_Z, normal z 0.75) is now ground (Settle's four points climb it), never a wall to the rays,
+   the large hull or a turn's corners; the rays, the corners and the flanks lean with the hull's pitch and roll (Lean). A brush edge's
+   bevel and steeper faces stay walls. dlls/tests/vehicle_move_test.cpp TestSurfaces, a map of brushes solid to every trace as the
+   engine's: a seam, a curb, the ramp onto a deck, the deck's wall (317 checks pass; the old step fails all five types' ramp and wall
+   checks); vehicle_drive_test 75, vehicle_test 286, heli_test 141.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+144. Strategy's vehicles and helicopter meet the map's wrecks, girders, slabs and tank traps (2026-12-19; docs\STRATEGY.txt 8.10.3;
+   with client.dll item 262; branch strategy-mode)
+   The owner: "Some vehicles are driving through the mapped destroyed tanks". They are st_prop models, not solid (st_build), with a CLIP
+   box in the map under each: CLIP is in the hulls men and the large hull use, never in a point trace, and the vehicles' rays are point
+   traces. The tank trap (st_building kind 8) is not solid on purpose (men walk through) and nothing stopped a vehicle at it.
+   dlls/h9_vehicle_move.h PropOf, PropOther: a table of the set pieces' models and sizes (export-map plan.mjs PROPS, BARRICADES), a hull
+   for each at its yaw, a wreck on its side as the map lifts it, met as a wreck (never pushed). dlls/h9_vehicle.cpp ListStatics: every
+   st_prop and standing tank trap once a second over the edicts; OthersNear gives the step, the helicopter and the AI pilot the vehicles
+   and then those near it. dlls/tests/vehicle_move_test.cpp TestProps (323 checks pass): the table's hulls, a tank driven at a girder and
+   at a tank wreck, stopped at each, never in it, never pushing it.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+145. Getting out of a Strategy vehicle never leaves a man stuck in it, nor does it turning onto him (2026-12-19; docs\STRATEGY.txt
+   8.10.3; branch strategy-mode)
+   The owner: "When getting in and out of the vehicles I get stuck in them". dlls/h9_vehicle.cpp ExitSpot tested each spot with the
+   vehicle left out of the trace; its box square to the map (FitBox) holds the turned hull, so at a slant the side spots lay inside it
+   and the man stood stuck there. StandAt: a spot is a standing man's hull clear of everything (the vehicle's box too), found from a step
+   over it down to the floor within 72, with a clear line from the hull's middle; past the type's spots a ring at three distances
+   (h9_vehicle_calc.h ExitRingSpot; its third circle is outside the box at any yaw), then the roof. FreeMen: after a step that moved or
+   turned it, a man its box now holds is put the least way out of it, away from its middle. dlls/tests/vehicle_test.cpp TestExit (289
+   checks pass).
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+97. Friendly fire on Strategy's vehicles from all of a side, not only its players (2026-12-19; docs\STRATEGY.txt 8.10.1;
+   rcbot-patch CHANGE 33; branch strategy-mode)
+   The owner: "My same team rcbots tend to attack my own vehicles when right up against it. Is that damage negated?" It was, for a
+   teammate PLAYER's hit (a bot is one) while mp_friendlyfire is 0; a hit from no player counted whatever its side: an msscript
+   soldier's shots through a friendly hull, another vehicle's AI gunner's MG (the vehicle is its attacker) and its shells (their
+   blast blamed on the shell, which had no side), so an AI gun's splash hurt its own vehicles and men.
+   dlls/h9_vehicle.cpp: H9VehBlameSide (the attacker's team -- a player, a monster, a vehicle, a shell, a building, a building's gun
+   -- else the inflictor's); CH9Vehicle::TakeDamage does nothing for its own side's hit while mp_friendlyfire is 0. A shell carries
+   its vehicle's side (pev team) from both places it is fired.
+   dlls/teamplay_gamerules.cpp FPlayerCanTakeDamage: a hit from no player whose pev team is the player's (a side's vehicle, shell,
+   msscript soldier, building gun) is a teammate's too while mp_friendlyfire is 0. With it 1 everything is as before.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+146. Strategy's helicopter meets the buildings, frames and barricades (2026-12-19; docs\STRATEGY.txt 8.10.3; with client.dll item 263;
+   branch strategy-mode)
+   The owner: buildings and barricades could be passed through. Their solidity is 89e0fee5's (st_build relinks them); the helicopter's
+   flight (dlls/h9_heli_server.h CH9HeliWorld) traced with ignore_monsters, which leaves out every entity but brushes, so it flew through
+   them all the same. Its lines and its large hull now trace them (st_building and turret, and brushes); a man, a projectile or anything
+   else met is passed through with a second try (up to four, each made not solid for the try and given its solid back), and the other
+   vehicles are left out (s_pTracing: met hull against hull). Not covered by a test (the engine's traces); seen live with the pair.
+   DEPLOYED 2026-12-19 in the pair built from 462dd0c9's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 BE5900AF55B3FDCBC74F243514EB39074DBD9F6FA6B790DC9B9CA5786CF88D49, client.dll SHA256 642388FE8CB8490B96C268B41EA0647B9BD6E8A34BD334692F8D986645AFBE45.
+
+147. Strategy's AI pilot parks behind its own column only, not behind the other side's vehicles (2026-12-19; docs\STRATEGY.txt 8.10.10;
+   branch strategy-mode)
+   Seen live in the collision engineer's after clip (h9_st_rustwater, an MSR column of three north through Furnace Ford with the INS
+   standing in the channel beyond): two of the column took "arrived" short of their goal behind the INS's parked vehicles. The rule
+   that a column sent to one place parks behind its head (change 141) now asks that the one standing in the way is its own side's, and
+   within two lengths more than its arrival of the way's end (three before). dlls/h9_vehicle_drive.h; vehicle_drive_test 75 pass.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+148. Strategy's vehicles meet a turned building by its footprint, drive over low set pieces; the helicopter's flare sees roofs
+   (2026-12-21; docs\STRATEGY.txt 8.10.3; with client.dll item 264; branch strategy-mode)
+   Buildings, frames and barricades turn in 15-degree steps; their box square to the map holds the turned footprint and is fatter at a
+   slant, and the vehicles met it as they had met each other's (stopping short, rays started inside it seeing nothing). dlls/h9_vehicle.cpp
+   H9Veh_Footprinted, H9Veh_StepPasses (asked by dlls/ts_worldgun.cpp ShouldCollide): the vehicle's and the helicopter's step traces
+   pass every solid st_building (not a wreck) and the MG Tower's turret with st_build's footprint (pev vuser1), and ListStatics gives
+   them to the step as hulls (h9_vehicle_move.h BuildingOther), four times a second. dlls/client.cpp AddToFullPack sends the footprint
+   in the entity's startpos (beams' alone till now) for the driver's client. h9_vehicle_move.h Climbable: a set piece no higher over the
+   ground the hull stands on than it climbs is ground to Settle's four points, not a wall (a tank was stopped by a 24-high slab).
+   h9_heli_move.h RoofUnder: the flare (HeightOver) and the standing check see the roofs under it of the vehicles, wrecks and buildings
+   it travels among (one Gather a part). Tests: vehicle_move_test 327, heli_test 142 (down onto a truck at 196 a second, under the 300 it
+   takes unhurt; it was 315), vehicle_drive_test 75, vehicle_test 289.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+130. DeathMsg's flags: a headshot and a vehicle's kill, for Strategy's kill feed (2026-12-21; docs\STRATEGY.txt 15.10d; with client.dll
+   item 242; branch strategy-mode)
+   multiplay_gamerules.cpp DeathNotice: the byte after the weapon's name (H9's, sent only when one is set) is now flags: 1 the killer is
+   a monster (as before), 2 a headshot (a player's own shot and the victim's last hit group the head), 4 a vehicle's kill (the inflictor
+   is a vehicle's shell, guns or tracks: H9Vehicle_KillName). A client older than this reads 1 alone as before.
+   DEPLOYED 2026-12-21 in the pair built from beaf1a9d's tree (git archive of reTS, cmake VS 2022 Win32 Release, --target hl client,
+   heavy-job lock): mp.dll SHA256 37FB8500297167954041D3F8C831BB14A9F13FA5D758ED41E8CD61AD4DB56423, client.dll SHA256 9996BFBA7791679BB81004FD91C96876C9A26908FE4BED3DE24AC492A156216F.
+
+150. The one-flag userinfo keys, one by one or packed in _h9f (2026-12-21; docs\H9_USERINFO_FLAGS.txt; with client.dll item 360;
+   branch strategy-mode)
+   h9_uinfo.h (new, shared with the client): the list of the packed keys, H9UInfo_Get (the field of _h9f when the player's game sends
+   it, else the key) and H9UInfo_Announce. ts_deadcorpse.cpp (_h9corpse), h9_gore.cpp (_h9gore, twice), h9_quickthrow.cpp (_h9qt)
+   and race.cpp (_h9race) read through H9UInfo_Get. player.cpp UpdateClientData: at the first HUD init of a map, before InitHUD,
+   H9UInfo_Announce stuffs "h9_uinfo 1" to H9's game (one that sends _h9rel; never a bot, a proxy or a stock client).
+   DEPLOYED 2026-12-21 in the pair built from strategy-mode e128b8fa's tree with this change (the shared reTS tree held no other
+   change: git status), cmake --build reTS\build-win32 --config Release --target hl client, heavy-job lock, no game running:
+   mp.dll SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8, client.dll SHA256 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58; with msscript_mm.dll item 74.
+
+151. E boards a vehicle as far as its prompt shows (2026-12-21; docs\STRATEGY.txt 8.10; commit c71d1fa3; branch strategy-mode)
+   player.cpp PlayerUse: nothing within the engine's 64 units: H9Vehicle_AimedAt gives the vehicle he looks at within st_menu_range (at
+   most 256). UserMessages.cpp and ts_gun.cpp (99729459): what the weapon cluster shows of a shot's kind.
+
+152. Strategy's vehicles carry a design's weapons, the helicopter's fence, its rotor against men (2026-12-21; docs\STRATEGY.txt 8.7, 8.10;
+   with client.dll item 362; branch strategy-mode)
+   h9_vehicle.cpp / h9_vehicle_calc.h: the key "mounts" (three numbers) puts a design's weapon in each slot, with its own shot, heat and
+   ammunition. The vehicles' models are precached again when the same map loads a second time (they were only at the first).
+   h9_heli_move.h / h9_heli_server.h: h9_heli_fence keeps the helicopter inside the map; rotor and hull push and hurt men they meet.
+   st_tank_blast: the shot's push on the ground. Tests: vehicle_test and heli_test, all passed.
+   DEPLOYED 2026-12-21 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 334958F6DC1A144181849DC0CB303A2AA2A1634B63CB0DE6FE9A40E368D60E61, client.dll SHA256 B5A7BE6EBEDD6078B646839C9F400850FD9B7651365616450F8CF1F6AAAC793A.
+
+153. The armour kinds, mines, anti-air, a shell through a man, the smoke pad (2026-12-21; docs\STRATEGY.txt 7, 8;
+   with client.dll item 363; branch strategy-mode)
+   h9_vehicle.cpp / h9_vehicle_calc.h: reactive, cage and composite armour, smoke grenades and flares, the anti-air vehicle's lock and
+   missiles, the gunship (TYPE_GUNSHIP, not offered yet), mines under a vehicle; CH9VehShell::Bore with h9_veh_shell_gib (1): a direct
+   hit of a tank's shell gibs. client.cpp AddToFullPack: an enemy's mine is sent only to who may see it. The guns on Strategy's
+   buildings shoot as they aim (1ec5a065). Tests: vehicle_test, heli_test, gore_test, all passed.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 2B392B5D0F46F0A60FEA1B13456C299954186D8BFEB02ED9974A510A3DE3E62F, client.dll SHA256 69FBD675195B55BD56F1D2B66D0A8BE8BE8CA16BEB9192A9FB111814CBDDD802.
+
+154. The crew told to the clients, guns of their own at seats, the man at the MG tower, the parachute, the cannon's reload, the AI
+   gunners' haze limit, the held sentry kit (2026-12-22; docs\STRATEGY.txt 5, 6.3, 8; with client.dll item 364; branch strategy-mode)
+   h9_vehicle.cpp / h9_vehicle_calc.h: SendCrew (H9VehCrew; an AI wears the side's default model), SendFire (H9VehFire), Swivel (the
+   tank commander's and the door gunners' own aim), h9_veh_tank_reload (5.5 s, was 3), a rider hit in an open seat or a hatch
+   (ExposedOf, RiderHit; h9_veh_hatch_open), bodies beside a wreck (h9_veh_crew_bodies), pev movedir: a gunner a bot can aim at,
+   H9Veh_Spectate. h9_vehicle_ai.h / h9_vehicle_drive.h: the AI at a gun sees no farther than h9_ai_sight and not through a vehicle's
+   smoke. h9_towerman.cpp: the soldier at an MG tower's gun, or a player, taken
+   and left with a tap of E (st_tower_man_hp; H9TowerMan_UseKey). h9_parachute.cpp: st_parachute, _height,
+   _speed. h9_sentrykit.cpp: weapon 50, set by st_build and st_tools (h9_sentrykit_set). A team's model name may have 31 letters
+   (was 15). Tests: vehicle_test, vehicle_drive_test, vehcrew_test, vehflash_test, parachute_test.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 BE17F59D4C1D8C84EE3B8355BE8AD9B7FF2FCE7730CB98660F51BEEEDA228FC2, client.dll SHA256 AA1F8A3F3F083B67AAD65D4FA1C0E8B20422FDECBB3B57902B4776590E350B5E.
+
+155. Vehicles ring when hit and run people over, the guns' aim, the supply truck, AI soldiers at guns, the light launcher, the satchel
+   (2026-12-22; docs\STRATEGY.txt 5, 6.2, 8; with client.dll item 365; branch strategy-mode)
+   h9_vehicle.cpp: Clang, debris/metal1 to 5 on every hit, one each 0.09 s, a wreck too (ts_player.cpp, ts_gun.cpp: blades and thrown
+   things). Running over from 120 units a second by speed and weight, the body thrown. Swivel guns shoot at the crosshair's point at every
+   range and on slopes; the limits of buggy, APC, truck and tank commander. h9_veh_supply: the supply truck. h9_veh_track: a track off.
+   h9_vehicle_ai.h: h9_veh_aigunner seats an AI soldier at a turret's gun (h9_veh_soldier_gun 1); an artillery gunner fires at a mark
+   only with nobody, no vehicle and no building of his side near it. h9_vehicle_calc.h: the driver's eyes of truck, tank and artillery and
+   the truck's front seats, clear of the hull. h9_vehicle_drive.h, h9_heli_server.h: smoke and landing.
+   h9_towerman.cpp: a tap takes and leaves the tower's gun, the view behind. ts_mechrocket.cpp: h9_rocket_light, the light launcher.
+   h9_sentrykit.cpp: weapon 51, the satchel (h9_satchel, h9_satchel_set); after a placement the hands go back to the weapon before.
+   client.cpp: the health of one's own side in entity_state (delta.lst), nobody else's. Tests: vehicle_test, vehicle_move_test,
+   vehicle_drive_test, heli_test, all passed.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 F6ABFEBCB5D52CFD552990579CD8832B1597944E5B7C0777C3B3A14DF55C9ABE, client.dll SHA256 DF76EE9A319B3EE4254C580CF26377C972D418437DC5347607F07717F06AC6F8.
+
+156. A headshot is only the shot that hit the head, in every mode (2026-12-22; docs\STRATEGY.txt 8.19; branch strategy-mode)
+   ts_player.cpp TSNoteHeadHit, TSHeadHitNow, TSWasHeadshot; player.cpp TraceAttack; multiplay_gamerules.cpp. The notice "Headshot for ..."
+   read a mark set at the first head hit and never taken back; DeathMsg's flag 2 read the place of the last pellet. Both now ask: this man,
+   this moment, a hit in the head. One of a shot's pellets is enough; a later kill by a vehicle, a blast, fire or a fall is none. The
+   career's and TSX's own headshot counts read neither and count as before.
+
+157. AI pilots and gunners in helicopters; no use of the old game rules at a map change (2026-12-22; docs\STRATEGY.txt 8.11.8; with client.dll
+   item 366, the plugins st_aicmdr, st_units, st_seats of the same commit and rcbot_mm.dll CHANGE 43 and 44; branch strategy-mode)
+   h9_heli_ai.h, h9_heli_pilot.h, h9_vehicle.cpp, h9_vehicle_ai.h: an AI soldier at the stick takes off, flies to where st_units sends him,
+   lands by it or on a pad, circles, fires a gunship's guns and rockets, drops flares; AI soldiers man the side guns. h9_heli_pilot 1,
+   0: none of it. Test heli_pilot_test, 79 of 79.
+   world.cpp, client.cpp: g_pGameRules is null between the delete in worldspawn and the new rules, and what a queued addbot or kick calls
+   in that gap asks for it (a crash seen once on a 1.74 server).
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 A1638DC2A2B99F470FCDAD6FF2ED335800FFDEB2F717BF402CF1CF5997C40816, client.dll SHA256 3A33F6DD62CEC66772F3BF40830A7B8F65EFB282B80259E4E090507A3D73EC3C.
+
+158. AI vehicles go round buildings; a designed vehicle publishes its guns, for the bots' gunners (2026-12-22; with client.dll item 367 and rcbot_mm.dll CHANGE 48; branch
+   strategy-mode)
+   h9_vehicle_drive.h, h9_vehicle.cpp, h9_vehicle_ai.h: an AI driver steers round a building instead of standing before it.
+   h9_vehicle.cpp, h9_vehicle_calc.h: pev->weapons of a vehicle built from a design holds what is in its three slots, 4 bits each (0: the
+   type's own guns). Nothing else reads it, no player sees anything of it; the gunners of rcbot_mm.dll CHANGE 47 aim by it.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 302852E55757CDA54C6C50AC87F71FAEE859E4D39BB98ADF65F548B156E6CB99, client.dll SHA256 4773C47F22F6DD756FD422F55D76191220C10128FE0D19FE7A17A5CD63CEC3A5.
+
+159. The light rocket launcher is offered; the vehicles count the sides (2026-12-22; branch strategy-mode; with client.dll item 368)
+   game.cpp, ts_mechrocket.h: the cvar h9_rocket_light_has 1 says that this mp.dll knows the light rocket launcher, so the Strategy plugins
+   offer it; before, they never saw it and never did.
+   h9_vehicle.cpp, h9_vehicle_calc.h, h9_vehicle_ai.h, h9_heli_ai.h: the vehicles count the sides by one number, 2 now, ready for 3 and 4.
+   With two sides nothing plays differently.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 950AEDE99D4F588BB99C560E43EB11A8FC1DCE2ECED47C4D52347936BBB686BA, client.dll SHA256 C69776A1E628F597303BEB22BB9FAF406073B1108910FFF1AFC5785742184C04.
+
+160. AI crews use smoke and flares (2026-12-22; branch strategy-mode; with client.dll item 369, st_aicmdr.amxx and st_factory.amxx)
+   h9_vehicle.cpp, h9_vehicle_ai.h, h9_vehicle_calc.h, h9_heli_ai.h: with st_ai_smoke 1 (the default) an AI at the wheel of a ground vehicle
+   uses its smoke when it was hit for 15 in 100 of its hull within three seconds and drives away from there, or under 40 in 100 of its hull;
+   an AI pilot flares against a missile as before, and from a full load against a lock that is four fifths on. Only the charges the vehicle
+   has, never when a person sits at the wheel or a gun. 0: as before.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 E84CAC6707EF0C09FEF728673DCDBE3F810BF8F5B719A84C44DB07C037F0BA8D, client.dll SHA256 E16C0AAF764A9098F1CA632E64455886BBE8320F27CFE5BF5845BF240288E647.
+161 to 164, and the library's part for more than two sides (2026-12-22; branch strategy-mode; built from e1c112d9; with client.dll item 370)
+   161 (in the DLL since the build before this one, whose entry did not say so; 80e46d2f): a vehicle that drives over an enemy sentry crushes it
+   (st_sentry_crush 1, st_sentry_crush_speed 60, st_sentry_crush_hull 15).
+   162 (27ec4fff; h9_vehicle.cpp, h9_vehicle_ai.h, h9_vehicle_drive.h): AI drivers go round the mines their side has seen (st_ai_mines 1).
+   163 (df5b4458; h9_vehicle.cpp, h9_vehicle_ai.h): an AI tank driver goes over an enemy sentry beside his way (st_ai_crush 1).
+   164 (8274887a; h9_vehicle.cpp, h9_towerman): the Anti-Tank Gun's soldier, seat and shell; switched off (st_atgun 0), its model is not in the tree yet.
+   cd77bd4c, bf2f1059, 87cf3b4e: a fifth team slot for the spectators, h9_teamlist reads the team list in again, st_sides_play goes back to 2 as a map ends.
+   Two sides play as before.
+   One start with two sides, no crash; the four changes themselves were not tried in a game.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
+   mp.dll SHA256 5562B7B140A6657CBF5E82045C5A1E55566A20C54CAE1B14912DAC9B1E81AC7B, client.dll SHA256 EBCBF4A69BBE55B40429C9DD3402B251275C222F16AA8DD539363B824F1B1FF6.
+165 (2026-12-22; 4de6d1a3; branch strategy-mode; built from f78b8611; with client.dll item 371; h9_vehicle.cpp)
+   The Anti-Tank Gun is on (st_atgun 1) and its model is in the tree. Its gunner, the MG Tower's gunner and the crews of AI vehicles of sides 3 and 4
+   wear their own side's soldier: st_build says which with the server command h9_veh_soldier <side 1-4> <models/player folder or model path>.
+   Sides 1 and 2 as before. One start with two sides and one with four, no crash; the gun itself was not tried in a game.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
+   mp.dll SHA256 09B216DF4C1C7BAF6D6A06B023AFFD1CD27519B2FAA390E5490DE28E0F481ECE, client.dll SHA256 F2CB6FBDAE9A4F103348287923EF63F9DD355802A082FCB2C94030EEEB4BDD2C.
+166 (2026-12-22; 74ca25f9; branch strategy-mode; built from f9ae743f; with client.dll item 372; dlls/h9_sentside.h, client.cpp)
+   Side 3 or 4 of a thing with a model of models/h9/strategy goes to the clients in its colormap (AddToFullPack), so that the yellow and green side's
+   vehicles and buildings are painted. delta.lst is unchanged; with two sides and for all else what is sent is as before.
+   Two starts in a test folder before it went in, two and four sides: see the commit.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, no game running):
+   mp.dll SHA256 333B65810A26C71442C44DDF0BFD42FBE6A700412158460EF31024E525D1E6AE, client.dll SHA256 3981DDF8E827CF1A303B035CEEEC20502DD0FCFCD4AD296DA71F3AE44499F004.
+167 (2026-12-23; ec3c5d33; branch strategy-mode; with client.dll item 373; dlls/h9_vehicle.cpp, h9_vehicle_move.h, client.cpp)
+   A vehicle of 20 t and up at more than 100 units a second flattens an enemy sandbag line and goes on (st_sandbag_crush 1; 0 as before).
+   Several starts of a dedicated server: a tank wrecked the line and went on, with 0 it stopped, an APC stopped. No player has driven it yet.
+   DEPLOYED 2026-12-23 as one pair (no game running):
+   mp.dll SHA256 43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 41DC6C55120772E4E2C57B417CA9C3EFE6E3D71C384DF5268339FA655452048F.

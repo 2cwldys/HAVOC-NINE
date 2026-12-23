@@ -4,6 +4,10 @@
 //   GET  /api/forum/patchnotes            anyone: the page as text and as rendered trees, and canEdit
 //   PUT  /api/forum/patchnotes            its editors: { title, intro, entries }, the whole page
 //   POST /api/forum/patchnotes/preview    its editors: the same body, rendered, nothing stored
+//   POST /api/forum/patchnotes/auto       admins: { enabled }: the notes that come with a delivery (autonotes.js) go on the page by
+//                                         themselves, and the Discord bot's release post links to them
+//   GET  /api/forum/patchnotes/link?version=1.75   anyone: { url }, where that version's notes are; null while the switch is off or
+//                                         there are none (serverlist-bot asks this before it posts)
 // Its editors: admins, and whom patchNotesEditors names: "moderator" (moderators and up) and
 // "developer" (accounts with the DEVELOPER flag).
 //
@@ -16,6 +20,8 @@
 // (migration 12) holds the page as JSON; none means the default below.
 
 import { parse, cleanText, cleanLine } from "./markup.js";
+import { createAutoNotes, merge } from "./autonotes.js";
+import { transaction } from "../../lib/db.js";
 
 export const PATCHNOTES_KINDS = Object.freeze({
   release: "Release", hotfix: "Hotfix", preview: "Preview",
@@ -23,7 +29,7 @@ export const PATCHNOTES_KINDS = Object.freeze({
 const MAX_ENTRIES = 100;
 // One release of a busy week runs to a few hundred lines, so the body is roomy; the page is one
 // row and one request, so the whole of it is held well under the 512 KB a PUT body may be.
-const MAX_BODY = 20000;
+const MAX_BODY = 40000;
 const MAX_PAGE = 400000;
 // A version as the build files write it (1.68, 1.68.1, 1.69-rc1), and a word for an entry that has
 // no number yet ("next"), which is what tools\release-notes.mjs --unreleased writes: the build
@@ -44,7 +50,12 @@ export function createPatchNotes(h) {
     get: db.prepare("SELECT * FROM forum_patchnotes WHERE id = 1"),
     set: db.prepare(`INSERT INTO forum_patchnotes (id, doc, updated_at, updated_by) VALUES (1, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, updated_by = excluded.updated_by`),
+    auto: db.prepare("SELECT enabled, seen FROM forum_patchnotes_auto WHERE id = 1"),
+    setAuto: db.prepare(`INSERT INTO forum_patchnotes_auto (id, enabled, seen) VALUES (1, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled, seen = excluded.seen`),
   };
+  const notes = createAutoNotes({ ...(s.patchNotesFolder && { folder: s.patchNotesFolder }), ...(s.patchNotesBuildFile && { buildFile: s.patchNotesBuildFile }), cleanLine, cleanText, log: ctx.log });
+  const auto = () => { const r = q.auto.get(); return { enabled: !!r && r.enabled === 1, seen: r ? JSON.parse(r.seen) : {} }; };
   const render = (text) => (text ? parse(text, { maxImages: s.maxImagesPerPost }) : []);
   const canEdit = (a) => !!a && (ctx.auth.roleAtLeast(a, "admin")
     || (s.patchNotesEditors.includes("moderator") && h.isMod(a)) || (s.patchNotesEditors.includes("developer") && h.isDeveloper(a)));
@@ -94,10 +105,11 @@ export function createPatchNotes(h) {
       kinds: PATCHNOTES_KINDS,
       updated: row ? h.iso(row.updated_at) : null,
       editors: s.patchNotesEditors, canEdit: canEdit(a),
+      auto: auto().enabled, canAuto: !!a && ctx.auth.roleAtLeast(a, "admin"),
     };
   }
 
-  function current() {
+  function stored() {
     const row = q.get.get();
     let page = DEFAULT_PAGE;
     if (row) {
@@ -105,9 +117,30 @@ export function createPatchNotes(h) {
         page = JSON.parse(row.doc);
       } catch (e) {
         ctx.log.error("forum.patchnotes_unreadable", { error: e.message });
+        return { page, row, broken: true };
       }
     }
     return { page, row };
+  }
+
+  // The page as it stands, after the notes of the version that is being handed out have gone on it (the switch on).
+  function current() {
+    const was = stored(), a = auto();
+    const build = a.enabled && !was.broken ? notes.build() : null;
+    if (!build) return was;
+    const m = merge(was.page, a.seen, notes.read(), build, new Date(h.now() * 1000).toISOString().slice(0, 10));
+    if (!m) return was;
+    const c = check(m.page);
+    if (c.error) {
+      ctx.log.error("forum.autonotes_refused", { error: c.error });
+      return was;
+    }
+    transaction(db, () => {
+      q.set.run(JSON.stringify(c.page), h.now(), null);
+      q.setAuto.run(1, JSON.stringify(m.seen));
+    });
+    ctx.audit.record({ actorName: "Automatic", action: "forum.patchnotes.edit", subject: "Patch notes", detail: "with the delivery: " + m.changed.join(", ") });
+    return stored();
   }
 
   const editor = (handler) => ctx.auth.requireSession(async (req, res, rc) => {
@@ -117,6 +150,21 @@ export function createPatchNotes(h) {
   const r = ctx.router;
 
   r.get("/api/forum/patchnotes", ctx.auth.optionalSession(async (req, res, rc) => {
+    const { page, row } = current();
+    rc.json(200, view(page, row, rc.account));
+  }));
+
+  r.get("/api/forum/patchnotes/link", (req, res, rc) => {
+    const version = String(rc.query.get("version") || "");
+    const there = VERSION_RE.test(version) && auto().enabled && current().page.entries.some((e) => e.version === version && e.body);
+    rc.json(200, { url: there ? "https://havoc9.org/patchnotes/#" + version : null });
+  });
+
+  r.post("/api/forum/patchnotes/auto", ctx.auth.requireRole("admin", async (req, res, rc) => {
+    const { enabled } = await rc.body();
+    if (typeof enabled !== "boolean") throw new HttpError(400, "bad_request", "enabled must be true or false.");
+    q.setAuto.run(enabled ? 1 : 0, JSON.stringify(auto().seen));
+    h.audit(rc.account, "forum.patchnotes.auto", { subject: "Patch notes", detail: enabled ? "automatic: on" : "automatic: off" });
     const { page, row } = current();
     rc.json(200, view(page, row, rc.account));
   }));

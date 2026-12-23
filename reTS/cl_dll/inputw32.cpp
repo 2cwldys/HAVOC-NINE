@@ -27,10 +27,17 @@
 #include "Exports.h"
 #include "h9_rallycar.h" // H9RallySteer_*: rally mode's mouse
 #include "h9_arpinv.h" // H9 ARP inventory: its window takes the mouse buttons while the cursor is up
+#include "h9_arpshop.h" // H9ArpShop_HandleMouse
 #include "h9_arpctx.h" // H9 ARP context menu: it takes them before the inventory window
+#include "h9_respawn.h" // H9: a dead player's spawn cards take the click as well
+#include "h9_fullmap.h"
+#include "h9_vehdes.h"
+#include "h9_teamsel.h" // H9: the team select window takes every click while it is up
+#include "h9_sttab.h"  // H9 Strategy tablet: it takes them before the commander's view
 #include "h9_faction.h" // H9 faction window: it takes them while it is up
 #include "h9_vgui.h" // H9 VGUI: the "_" of an ARP menu takes a press before them
 #include "ms/ms_charsel.h" // H9 adventure: the character screen takes them while it is up
+#include "h9_commander_view.h" // H9 Strategy: the commander's top-down view takes the clicks on the map
 
 #include "PlatformHeaders.h"
 
@@ -506,16 +513,28 @@ void DLLEXPORT IN_MouseEvent(int mstate)
 		if (gHUD.m_TSBuyMenu.IsUp() && !TS_VGUIMenuUp())
 			gHUD.m_TSBuyMenu.HandleMouse(mstate);
 		// the ARP inventory window takes the buttons the same way: a click it takes is not a shot; the context menu, which may stand over it, takes them first and leaves it none
-		if (H9Vgui_MinClick(mstate))
+		if (TS_VGUIMenuUp() && H9TeamSel_IsUp())
+			; // H9: a VGUI window (the MOTD) stands over the team select window: the click is its own
+		else if (H9Vgui_MinClick(mstate) || H9TeamSel_IsUp() || H9Respawn_IsUp())
 			; // H9: a tab of a minimized window, or the "_" or "^" of an ARP menu, took it (h9_minimize.h)
+		else if (H9VehDes_IsUp() && !TS_VGUIMenuUp())
+			H9VehDes_HandleMouse(mstate); // H9 Strategy: the vehicle designer (h9_vehdes.cpp), over the Strategy menu
+		else if (H9FullMap_IsUp() && !TS_VGUIMenuUp())
+			H9FullMap_HandleMouse(mstate); // H9 Strategy: the full-screen map (h9_fullmap.cpp)
 		else if (H9ArpCtx_IsUp() && !TS_VGUIMenuUp())
 			H9ArpCtx_HandleMouse(mstate);
 		else if (H9Faction_IsUp() && !TS_VGUIMenuUp())
 			H9Faction_HandleMouse(mstate); // H9: the faction window (h9_faction.cpp), over the inventory window
+		else if (H9ArpShop_IsUp() && !TS_VGUIMenuUp())
+			H9ArpShop_HandleMouse(mstate); // H9: the shop window (h9_arpshop.cpp)
 		else if (H9ArpInv_IsUp() && !TS_VGUIMenuUp())
 			H9ArpInv_HandleMouse(mstate);
 		else if (MSCharSel_IsUp() && !TS_VGUIMenuUp())
 			MSCharSel_HandleMouse(mstate); // H9 adventure: the character screen (ms/ms_charsel.cpp)
+		else if (H9StTab_IsUp() && !TS_VGUIMenuUp())
+			H9StTab_HandleMouse(mstate); // H9 Strategy: the Strategy menu (h9_sttab.cpp), over the commander's view
+		else if (H9Commander_IsUp() && !TS_VGUIMenuUp())
+			H9Commander_HandleMouse(mstate); // H9 Strategy: the commander's top-down view (h9_commander_view.cpp)
 
 		// Keep the edge-detect state in sync while the cursor is up. Otherwise mouse_oldbuttonstate stays
 		// frozen, and once the cursor goes the next IN_MouseEvent compares the live button to that stale

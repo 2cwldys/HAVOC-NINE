@@ -36,8 +36,16 @@ const texture = S.textureFrom(readFileSync(job.texture), texName);
 const first = S.readMdl(src).bodyparts[0];
 const shown = first.models[S.bodyOf(src, 0)[0]];
 const own = shown?.meshes.find((m) => m.numtris && m.texture)?.texture?.name;
-// one normal a point (smooth 180): a carved body has no hard edges, and the engine holds 2048 normals a submodel
-const put = S.putBody(src, { body: 0, bodypart: 0, tris, texture: own ?? texture, pose: job.pose, smooth: 180, quiet: true });
+// normals shared over every bend up to 110 degrees: a fold sharper than that (an armpit, a cuff) is lit from both its own sides. Where that makes
+// more normals than the engine holds in a submodel (2048), one a point
+const body = (smooth) => S.putBody(src, { body: 0, bodypart: 0, tris, texture: own ?? texture, pose: job.pose, smooth, quiet: true });
+let put;
+try {
+  put = body(110);
+  if (Math.max(...S.readMdl(put.mdl).bodyparts[0].models.map((m) => m.numnorms)) > 2048) throw new Error("normals");
+} catch {
+  put = body(180);
+}
 let mdl = put.mdl;
 if (own) mdl = S.replaceTexture(mdl, own, { ...texture, name: texName, flags: 0 }, { quiet: true });
 

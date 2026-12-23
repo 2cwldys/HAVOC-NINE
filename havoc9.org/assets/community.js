@@ -51,34 +51,34 @@
 
   const STYLE = [
     ".h9c{display:flex;flex-direction:column;gap:2rem}",
-    ".h9c-quiet{font-family:var(--font-mono,monospace);font-size:.85rem;color:var(--text-dim,#9a7f6e)}",
+    ".h9c-quiet{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
     ".account-section>.h9c-quiet{text-align:center}",
-    ".h9c-quiet a{color:var(--orange,#ff4d00);text-decoration:none;letter-spacing:.1em}",
+    ".h9c-quiet a{color:var(--orange,#ff4d00);text-decoration:none;}",
     ".h9c-quiet a:hover{color:#fff}",
     ".h9c-list{display:flex;flex-direction:column;gap:.6rem}",
-    ".h9c-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1rem;padding:.8rem 1rem;background:var(--bg-card,#1a0f14);",
-    "border:1px solid var(--border,rgba(255,77,0,.25))}",
-    ".h9c-item a{font-family:var(--font-display,sans-serif);letter-spacing:.06em;color:var(--orange,#ff4d00);text-decoration:none}",
+    ".h9c-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1rem;padding:.8rem 1rem;background:var(--bg-card,#160b1c);",
+    "border:1px solid var(--border,#3a2140)}",
+    ".h9c-item a{font-family:var(--font-display,sans-serif);color:var(--orange,#ff4d00);text-decoration:none}",
     ".h9c-item a:hover{color:#fff}",
     ".h9c-bar{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:center}",
-    ".h9c-members{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem;font-family:var(--font-mono,monospace);font-size:.9rem;justify-content:center}",
+    ".h9c-members{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem;font-family:var(--font-body,sans-serif);font-size:0.95rem;justify-content:center}",
     ".h9c-member{display:inline-flex;gap:.4rem;align-items:center}",
     ".h9c-warn{border-left:2px solid var(--orange,#ff4d00);padding-left:.75rem;font-size:.95rem}",
-    ".h9c-meta{font-family:var(--font-mono,monospace);font-size:.8rem;color:var(--text-dim,#9a7f6e)}",
+    ".h9c-meta{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8)}",
     ".h9c-servers{display:grid;gap:.8rem}",
-    ".h9c-server{padding:.9rem 1rem;background:var(--bg-card,#1a0f14);border:1px solid var(--border,rgba(255,77,0,.25));display:flex;flex-direction:column;gap:.45rem}",
+    ".h9c-server{padding:.9rem 1rem;background:var(--bg-card,#160b1c);border:1px solid var(--border,#3a2140);display:flex;flex-direction:column;gap:.45rem}",
     ".h9c-server-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem .8rem}",
-    ".h9c-tag{font-family:var(--font-mono,monospace);font-size:.75rem;letter-spacing:.12em;color:var(--orange,#ff4d00);border:1px solid var(--border,rgba(255,77,0,.25));padding:.05rem .4rem}",
-    ".h9c-name{font-family:var(--font-display,sans-serif);letter-spacing:.05em;color:#fff;overflow-wrap:anywhere}",
-    ".h9c-players{display:flex;flex-wrap:wrap;gap:.3rem .6rem;font-family:var(--font-mono,monospace);font-size:.85rem}",
+    ".h9c-tag{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--orange,#ff4d00);border:1px solid var(--border,#3a2140);padding:.05rem .4rem}",
+    ".h9c-name{font-family:var(--font-display,sans-serif);color:#fff;overflow-wrap:anywhere}",
+    ".h9c-players{display:flex;flex-wrap:wrap;gap:.3rem .6rem;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
     ".h9c-players a{color:var(--orange,#ff4d00)}",
-    ".h9c-connect{font-family:var(--font-mono,monospace);font-size:.8rem;color:var(--text-dim,#9a7f6e);display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}",
-    ".h9c-connect code{color:var(--text,#e8d5c4)}",
+    ".h9c-connect{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--text-dim,#c0adb8);display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}",
+    ".h9c-connect code{color:var(--text,#f4e9e2)}",
     ".h9c-chat{display:flex;flex-direction:column;gap:.6rem}",
-    ".h9c-lines{height:22rem;overflow-y:auto;padding:.75rem .9rem;background:rgba(0,0,0,.35);border:1px solid var(--border,rgba(255,77,0,.25));",
+    ".h9c-lines{height:22rem;overflow-y:auto;padding:.75rem .9rem;background:rgba(0,0,0,.35);border:1px solid var(--border,#3a2140);",
     "font-family:var(--font-mono,monospace);font-size:.88rem;line-height:1.45;display:flex;flex-direction:column;gap:.15rem}",
     ".h9c-line{overflow-wrap:anywhere}",
-    ".h9c-line time{color:var(--text-muted,#5c4538);margin-right:.5rem}",
+    ".h9c-line time{color:var(--text-muted,#98848f);margin-right:.5rem}",
     ".h9c-line .h9c-who{color:var(--orange,#ff4d00)}",
     ".h9c-line.is-web .h9c-who{color:#4aa3df}",
     ".h9c-line.is-announce{color:#ffd27f}",
@@ -86,22 +86,22 @@
     ".h9c-say{display:flex;gap:.5rem}",
     ".h9c-say input{flex:1;min-width:0}",
     ".h9c input[type=text],.h9c input[type=number],.h9c input[type=datetime-local],.h9c select{padding:.55rem .7rem;background:rgba(0,0,0,.35);",
-    "border:1px solid var(--border,rgba(255,77,0,.25));border-radius:0;color:var(--text,#e8d5c4);font-family:var(--font-mono,monospace);font-size:.9rem}",
+    "border:1px solid var(--border,#3a2140);border-radius:0;color:var(--text,#f4e9e2);font-family:var(--font-mono,monospace);font-size:.9rem}",
     ".h9c input:focus,.h9c select:focus{outline:none;border-color:var(--orange,#ff4d00)}",
     ".h9c-form{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:center}",
-    ".h9c-form label{font-family:var(--font-mono,monospace);font-size:.75rem;letter-spacing:.12em;color:var(--orange,#ff4d00);display:flex;align-items:center;gap:.4rem}",
-    ".h9c-panel{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.2rem;border:1px solid var(--border,rgba(255,77,0,.25))}",
-    ".h9c-panel h3{font-family:var(--font-display,sans-serif);font-size:.95rem;letter-spacing:.12em;color:#fff;margin:0;text-align:center}",
+    ".h9c-form label{font-family:var(--font-body,sans-serif);font-size:0.95rem;color:var(--orange,#ff4d00);display:flex;align-items:center;gap:.4rem}",
+    ".h9c-panel{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.2rem;border:1px solid var(--border,#3a2140)}",
+    ".h9c-panel h3{font-family:var(--font-display,sans-serif);font-size:0.95rem;color:#fff;margin:0;text-align:center}",
     ".h9c-panel>.h9c-quiet,.h9c-panel>.h9c-error,.h9c-panel>.h9c-done,.h9c-panel>p{text-align:center}",
     ".h9c-panel>.h9c-warn{border-left:none;padding-left:0}",
     ".h9c-panel .h9c-bar,.h9c-panel .h9c-members{justify-content:center}",
     ".h9c-panel input[type=text],.h9c-panel input[type=number],.h9c-panel input[type=datetime-local],.h9c-panel select{flex:1 1 12rem;min-width:12rem;max-width:28rem}",
-    ".h9c-table{width:100%;border-collapse:collapse;font-family:var(--font-mono,monospace);font-size:.8rem}",
+    ".h9c-table{width:100%;border-collapse:collapse;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
     ".h9c-table th,.h9c-table td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--border,rgba(255,77,0,.15));vertical-align:top;overflow-wrap:anywhere}",
-    ".h9c-table th{color:var(--orange,#ff4d00);font-weight:normal;letter-spacing:.1em}",
+    ".h9c-table th{color:var(--orange,#ff4d00);font-weight:normal;}",
     ".h9c-scroll{overflow-x:auto}",
-    ".h9c-error{color:#ff6b6b;font-family:var(--font-mono,monospace);font-size:.85rem;min-height:1em}",
-    ".h9c-done{color:#2ecc71;font-family:var(--font-mono,monospace);font-size:.85rem}",
+    ".h9c-error{color:#ff6b6b;font-family:var(--font-body,sans-serif);font-size:0.95rem;min-height:1em}",
+    ".h9c-done{color:#2ecc71;font-family:var(--font-body,sans-serif);font-size:0.95rem}",
     ".h9c-line.is-discord .h9c-who{color:#8c9eff}",
   ].join("");
 
@@ -184,14 +184,14 @@
   }
 
   function copyButton(text) {
-    const b = button("COPY", async () => {
+    const b = button("Copy", async () => {
       try {
         await navigator.clipboard.writeText(text);
-        b.textContent = "COPIED";
+        b.textContent = "Copied";
       } catch (e) {
-        b.textContent = "SELECT IT";
+        b.textContent = "Select it";
       }
-      setTimeout(() => { b.textContent = "COPY"; }, 2000);
+      setTimeout(() => { b.textContent = "Copy"; }, 2000);
     });
     return b;
   }
@@ -220,7 +220,7 @@
     }
     const list = r.body.communities || [];
     if (user) box.append(yoursSection(box, user, r.body));
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "COMMUNITIES" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "Communities" }));
     if (!list.length) section.append(el("p", { class: "h9c-quiet", text: "No communities yet." }));
     const rows = el("div", { class: "h9c-list" });
     for (const c of list) {
@@ -230,7 +230,7 @@
           DOT + c.members + (c.members === 1 ? " member" : " members") + (c.joinMode === "open" ? "" : DOT + "join: " + c.joinMode) })));
     }
     section.append(rows);
-    if (!user) section.append(el("p", { class: "h9c-quiet" }, "Sign in to chat with a community or make one. ", el("a", { href: new URL("account/login/?next=community/", root).href, text: "SIGN IN" })));
+    if (!user) section.append(el("p", { class: "h9c-quiet" }, "Sign in to chat with a community or make one. ", el("a", { href: new URL("account/login/?next=community/", root).href, text: "Sign in" })));
     box.append(section);
 
     if (user) box.append(createForm());
@@ -239,7 +239,7 @@
 
   // The signed-in account's communities, its invitations (accept, decline) and its requests (withdraw).
   function yoursSection(box, user, data) {
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "YOUR COMMUNITIES" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "Your communities" }));
     const st = status();
     const again = () => showList(box, user);
     const act = async (slug, path, then) => {
@@ -258,13 +258,13 @@
     for (const i of data.invitations || []) {
       rows.append(el("div", { class: "h9c-item" }, el("a", { href: "?c=" + enc(i.slug), text: i.name }),
         el("span", { class: "h9c-meta", text: "invited" + (i.by ? " by " + i.by : "") }),
-        button("ACCEPT", () => act(i.slug, "/join", () => { location.search = "?c=" + enc(i.slug); })),
-        button("DECLINE", () => act(i.slug, "/invitation/decline", again))));
+        button("Accept", () => act(i.slug, "/join", () => { location.search = "?c=" + enc(i.slug); })),
+        button("Decline", () => act(i.slug, "/invitation/decline", again))));
     }
     for (const q of data.requests || []) {
       rows.append(el("div", { class: "h9c-item" }, el("a", { href: "?c=" + enc(q.slug), text: q.name }),
         el("span", { class: "h9c-meta", text: "your request waits for its admins" }),
-        button("WITHDRAW", () => act(q.slug, "/leave", again))));
+        button("Withdraw", () => act(q.slug, "/leave", again))));
     }
     section.append(rows, st.line);
     return section;
@@ -274,7 +274,7 @@
     const slug = el("input", { type: "text", maxlength: 32, placeholder: "short-name", autocomplete: "off", spellcheck: "false" });
     const name = el("input", { type: "text", maxlength: 40, placeholder: "Its name" });
     const st = status();
-    const form = el("form", { class: "h9c-form" }, field("SHORT NAME", slug), field("NAME", name), el("button", { type: "submit", class: "btn btn-primary", text: "MAKE IT" }));
+    const form = el("form", { class: "h9c-form" }, field("Short name", slug), field("Name", name), el("button", { type: "submit", class: "btn btn-primary", text: "Make it" }));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const s = slug.value.trim().toLowerCase();
@@ -287,7 +287,7 @@
       location.search = "?c=" + enc(s);
     });
     return el("section", { class: "account-section" },
-      el("h2", { class: "sub-title", text: "MAKE A COMMUNITY" }),
+      el("h2", { class: "sub-title", text: "Make a community" }),
       el("p", { text: "You own it: you link your servers to it and name its admins. The short name is its address on this page and cannot change." }),
       form, st.line);
   }
@@ -301,26 +301,26 @@
     const r = await call("communities/" + enc(slug));
     box.textContent = "";
     if (!r.ok) {
-      box.append(el("p", { class: "h9c-quiet", text: r.body.message }), el("p", {}, el("a", { href: "./", text: "ALL COMMUNITIES" })));
+      box.append(el("p", { class: "h9c-quiet", text: r.body.message }), el("p", {}, el("a", { href: "./", text: "All communities" })));
       return;
     }
     const c = r.body;
     const title = document.getElementById("communityTitle");
     if (title) title.textContent = c.name;
-    document.title = c.name + " -- HAVOC9";
+    document.title = c.name + " · HAVOC 9";
     const reload = () => showCommunity(box, c.slug, user);
 
     if (c.private) {
       // a private community the viewer does not belong to: its name and how to get in
-      box.append(el("p", { class: "h9c-meta" }, el("a", { href: "./", text: "ALL COMMUNITIES" }), DOT, c.slug, DOT, "private"),
-        el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "A PRIVATE COMMUNITY" }),
+      box.append(el("p", { class: "h9c-meta" }, el("a", { href: "./", text: "All communities" }), DOT, c.slug, DOT, "private"),
+        el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "A private community" }),
           el("p", { class: "h9c-quiet", text: "Only its members see its servers, its members and its chat." }),
           membershipBar(c, user, reload)));
       return;
     }
 
     box.append(el("p", { class: "h9c-meta" },
-      el("a", { href: "./", text: "ALL COMMUNITIES" }), DOT, c.slug, DOT,
+      el("a", { href: "./", text: "All communities" }), DOT, c.slug, DOT,
       c.owner ? "run by " + c.owner : "no owner", c.staff.length ? DOT + "admins: " + c.staff.join(", ") : "",
       DOT + c.members + (c.members === 1 ? " member" : " members"), DOT + "join: " + c.joinMode, c.visibility === "listed" ? "" : DOT + c.visibility,
       c.whitelist ? DOT + "members-only servers" : ""));
@@ -346,20 +346,20 @@
     };
     const say = (text) => el("span", { class: "h9c-meta", text });
     if (!user) {
-      bar.append(el("a", { href: new URL("account/login/?next=" + enc("community/?c=" + c.slug), root).href, text: "SIGN IN" }), say("to join."));
+      bar.append(el("a", { href: new URL("account/login/?next=" + enc("community/?c=" + c.slug), root).href, text: "Sign in" }), say("to join."));
     } else if (me.member) {
       bar.append(say(me.owner ? "You own this community." : me.staff ? "You are one of its admins." : "You are a member."));
-      if (!me.owner) bar.append(button("LEAVE", () => { if (confirm("Leave " + c.name + "?")) go("/leave"); }, "btn btn-ghost"));
+      if (!me.owner) bar.append(button("Leave", () => { if (confirm("Leave " + c.name + "?")) go("/leave"); }, "btn btn-ghost"));
     } else if (me.banned) {
       bar.append(say("You are banned from this community."));
     } else if (me.invited) {
-      bar.append(say("You are invited."), button("ACCEPT", () => go("/join"), "btn btn-primary"), button("DECLINE", () => go("/invitation/decline"), "btn btn-ghost"));
+      bar.append(say("You are invited."), button("Accept", () => go("/join"), "btn btn-primary"), button("Decline", () => go("/invitation/decline"), "btn btn-ghost"));
     } else if (me.requested) {
-      bar.append(say("Your request waits for its admins."), button("WITHDRAW", () => go("/leave"), "btn btn-ghost"));
+      bar.append(say("Your request waits for its admins."), button("Withdraw", () => go("/leave"), "btn btn-ghost"));
     } else if (c.joinMode === "open") {
-      bar.append(button("JOIN", () => go("/join"), "btn btn-primary"));
+      bar.append(button("Join", () => go("/join"), "btn btn-primary"));
     } else if (c.joinMode === "request") {
-      bar.append(button("REQUEST TO JOIN", () => go("/join"), "btn btn-primary"));
+      bar.append(button("Request to join", () => go("/join"), "btn btn-primary"));
     } else {
       bar.append(say("Members join by invitation from its admins."));
     }
@@ -370,7 +370,7 @@
   // and invite.
   function membersSection(c, reload) {
     const base = "communities/" + enc(c.slug);
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "MEMBERS" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "Members" }));
     const st = status();
     const list = el("div", { class: "h9c-members" });
     section.append(list, st.line);
@@ -385,30 +385,30 @@
         const one = el("span", { class: "h9c-member" }, cardLink(m.username));
         if (m.role !== "member") one.append(el("span", { class: "h9c-tag", text: m.role }));
         if (c.me.staff && m.role !== "owner" && (m.role !== "admin" || c.me.owner)) {
-          one.append(button("REMOVE", () => { if (confirm("Remove " + m.username + " from " + c.name + "?")) post("/members/" + enc(m.username), "DELETE"); }));
+          one.append(button("Remove", () => { if (confirm("Remove " + m.username + " from " + c.name + "?")) post("/members/" + enc(m.username), "DELETE"); }));
         }
         list.append(one);
       }
       if (!c.me.staff) return;
       const requests = r.body.requests || [];
-      const reqBox = el("div", { class: "h9c-panel" }, el("h3", { text: "REQUESTS TO JOIN" }));
+      const reqBox = el("div", { class: "h9c-panel" }, el("h3", { text: "Requests to join" }));
       if (!requests.length) reqBox.append(el("p", { class: "h9c-quiet", text: "None waiting." }));
       for (const q of requests) {
         reqBox.append(el("div", { class: "h9c-bar" }, cardLink(q.username), el("span", { class: "h9c-meta", text: when(q.created) }),
-          button("APPROVE", () => post("/requests/" + enc(q.username) + "/approve", "POST", {})),
-          button("REFUSE", () => post("/requests/" + enc(q.username) + "/refuse", "POST", {}))));
+          button("Approve", () => post("/requests/" + enc(q.username) + "/approve", "POST", {})),
+          button("Refuse", () => post("/requests/" + enc(q.username) + "/refuse", "POST", {}))));
       }
       const who = el("input", { type: "text", maxlength: 32, placeholder: "username" });
-      const form = el("form", { class: "h9c-form" }, field("INVITE", who), el("button", { type: "submit", class: "btn btn-ghost", text: "INVITE" }));
+      const form = el("form", { class: "h9c-form" }, field("Invite", who), el("button", { type: "submit", class: "btn btn-ghost", text: "Invite" }));
       form.addEventListener("submit", (ev) => {
         ev.preventDefault();
         post("/invites", "POST", { username: who.value.trim() });
       });
-      const invBox = el("div", { class: "h9c-panel" }, el("h3", { text: "INVITATIONS" }),
+      const invBox = el("div", { class: "h9c-panel" }, el("h3", { text: "Invitations" }),
         el("p", { class: "h9c-quiet", text: "An invited account accepts or declines on this page; an invitation works in any join mode." }), form);
       for (const i of r.body.invites || []) {
         invBox.append(el("div", { class: "h9c-bar" }, cardLink(i.username), el("span", { class: "h9c-meta", text: "invited" + (i.by ? " by " + i.by : "") + DOT + when(i.created) }),
-          button("WITHDRAW", () => post("/invites/" + enc(i.username), "DELETE"))));
+          button("Withdraw", () => post("/invites/" + enc(i.username), "DELETE"))));
       }
       section.append(reqBox, invBox);
     });
@@ -416,7 +416,7 @@
   }
 
   function serversSection(c) {
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "SERVERS" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "Servers" }));
     if (!c.servers.length) {
       section.append(el("p", { class: "h9c-quiet", text: "No servers linked yet." }));
       return section;
@@ -440,7 +440,7 @@
   // ---- the chat -----------------------------------------------------------------------------------
 
   function chatSection(c, user, reload) {
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "COMMUNITY CHAT" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "Community chat" }));
     const bridged = c.discord ? el("p", { class: "h9c-quiet", text: "This chat is bridged with a Discord channel: what is written here and with .relay in game shows there too, and what is written there shows here and on every server." }) : null;
     if (!user || !(c.me && c.me.chat)) {
       section.append(el("p", { class: "h9c-quiet", text: c.chatOpen ? "The chat is open to every signed-in player: sign in to read and write." : "The chat is for the community's members." }));
@@ -450,7 +450,7 @@
     }
     const lines = el("div", { class: "h9c-lines", "aria-live": "polite" });
     const input = el("input", { type: "text", maxlength: CHAT_MAX, placeholder: c.chat ? "Say something to every server" : "The chat is off", autocomplete: "off" });
-    const send = el("button", { type: "submit", class: "btn btn-primary", text: "SAY" });
+    const send = el("button", { type: "submit", class: "btn btn-primary", text: "Say" });
     const st = status();
     const form = el("form", { class: "h9c-say" }, input, send);
     section.append(el("p", { text: "Players on the community's servers write here with " }, el("code", { text: ".relay <text>" }), " in game chat; what you write here shows in their chat as [Web] and your username."));
@@ -471,12 +471,12 @@
         row.append(el("span", { class: "h9c-who", text: "[" + m.tag + "] " + m.name + ": " }), m.text);
       }
       if (staff) {
-        row.append(button("DELETE", async () => {
+        row.append(button("Delete", async () => {
           const r = await call("communities/" + enc(c.slug) + "/chat/" + m.id, { method: "DELETE" });
           if (r.ok) row.remove();
           else st.fail(r);
         }));
-        if (m.kind === "chat" && m.name) row.append(button("MUTE", () => prefillSanction(m.name, "mute")));
+        if (m.kind === "chat" && m.name) row.append(button("Mute", () => prefillSanction(m.name, "mute")));
       }
       return row;
     }
@@ -541,7 +541,7 @@
   function staffTools(c, user) {
     const base = "communities/" + enc(c.slug);
     const reload = () => showCommunity(document.querySelector("[data-h9-community]"), c.slug, user);
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "RUNNING IT" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "Running it" }));
 
     // settings
     {
@@ -559,11 +559,11 @@
       // the owner's alone (and H9's site admins'): the web chat for every signed-in player
       const chatOpen = el("input", { type: "checkbox", checked: c.chatOpen, disabled: !(c.me && c.me.owner) });
       const st = status();
-      const form = el("form", { class: "h9c-form" }, field("NAME", name), field("JOIN", joinMode), field("VISIBILITY", visibility), field("CHAT ON", chat),
-        field("CHAT OPEN TO EVERYONE", chatOpen),
-        field("CHAT NEEDS PROVEN PLAYERS", chatProof), field("DATA NEEDS PROVEN PLAYERS", dataProof),
-        field("MEMBERS-ONLY SERVERS", whitelist), field("WHITELIST NEEDS PROVEN PLAYERS", whitelistProof),
-        el("button", { type: "submit", class: "btn btn-ghost", text: "SAVE" }));
+      const form = el("form", { class: "h9c-form" }, field("Name", name), field("Join", joinMode), field("Visibility", visibility), field("Chat on", chat),
+        field("Chat open to everyone", chatOpen),
+        field("Chat needs proven players", chatProof), field("Data needs proven players", dataProof),
+        field("Members-only servers", whitelist), field("Whitelist needs proven players", whitelistProof),
+        el("button", { type: "submit", class: "btn btn-ghost", text: "Save" }));
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const r = await call(base, { method: "PATCH", body: { name: name.value, chat: chat.checked, chatProof: chatProof.checked, dataProof: dataProof.checked,
@@ -571,7 +571,7 @@
         if (!r.ok) return st.fail(r);
         reload();
       });
-      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "SETTINGS" }),
+      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "Settings" }),
         el("p", { class: "h9c-quiet", text: "Proven players (on from the start): only games that prove the player's H9 id (h9_presence_challenge 1 on the server) may chat, or have data read or written. Switched off, any game that announces an account's id may, and every player on a server can read that id and copy it." }),
         el("p", { class: "h9c-quiet", text: "Chat open to everyone (the owner's switch): every signed-in player may read and write the chat on this page, not only members. A private community's chat stays its members'. Off by default." }),
         el("p", { class: "h9c-quiet", text: "Join: open, anyone signed in joins; request, an admin approves each; invite, only those invited. Visibility: listed on the communities page; unlisted, only by its link; private, only members (and H9's site admins) see its page, servers, members and chat, and its servers are left out of the site's public lists and of /find." }),
@@ -588,14 +588,14 @@
         if (!r.ok) return st.fail(r);
         reload();
       };
-      const form = el("form", { class: "h9c-form" }, field("DISCORD CHANNEL", channel), el("button", { type: "submit", class: "btn btn-ghost", text: "BRIDGE" }),
-        c.discordChannel ? button("STOP", () => save(null)) : null);
+      const form = el("form", { class: "h9c-form" }, field("Discord channel", channel), el("button", { type: "submit", class: "btn btn-ghost", text: "Bridge" }),
+        c.discordChannel ? button("Stop", () => save(null)) : null);
       form.addEventListener("submit", (ev) => {
         ev.preventDefault();
         save(channel.value.trim() || null);
       });
       const how = c.discordStatus ? (c.discordStatus.ok ? "The channel answers." : "The channel does not answer: " + c.discordStatus.error + ".") : c.discordChannel ? "Not read yet." : "";
-      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "DISCORD BRIDGE (H9 ADMIN)" }),
+      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "Discord bridge (H9 admin)" }),
         el("p", { class: "h9c-quiet", text: "Bridges this community's chat with a Discord channel through H9's bot: the game's .relay lines, this page's chat and announcements go there, and what people write there goes to every server of the community and to this page. The bot needs View Channel, Read Message History and Send Messages there, and its Message Content intent on. A channel serves one community." }),
         how ? el("p", { class: "h9c-quiet", text: how }) : null, form, st.line));
     }
@@ -605,14 +605,14 @@
       const code = el("input", { type: "text", maxlength: 9, placeholder: "abcd-2345", autocomplete: "off", spellcheck: "false" });
       const tag = el("input", { type: "text", maxlength: 12, placeholder: "Tag" });
       const st = status();
-      const form = el("form", { class: "h9c-form" }, field("CODE", code), field("TAG", tag), el("button", { type: "submit", class: "btn btn-primary", text: "LINK" }));
+      const form = el("form", { class: "h9c-form" }, field("Code", code), field("Tag", tag), el("button", { type: "submit", class: "btn btn-primary", text: "Link" }));
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const r = await call(base + "/claim", { method: "POST", body: { code: code.value.trim(), tag: tag.value.trim() } });
         if (!r.ok) return st.fail(r);
         reload();
       });
-      const panel = el("div", { class: "h9c-panel" }, el("h3", { text: "LINK A SERVER" }),
+      const panel = el("div", { class: "h9c-panel" }, el("h3", { text: "Link a server" }),
         el("p", {}, "On the server's console (or over rcon), run ", el("code", { text: "h9_community_claim" }),
           ": it prints a one-time code, good for 15 minutes. The server has to be enrolled with havoc9.org first (h9_presence does that by itself). The tag (1 to 12 letters, digits, space _ . -) is how its players' lines are marked."),
         el("p", { class: "h9c-quiet", text: ENROLLED }),
@@ -621,9 +621,9 @@
         const t = el("input", { type: "text", maxlength: 12, value: s.tag });
         const ro = el("input", { type: "checkbox", checked: s.readOnly });
         const st2 = status();
-        const f = el("form", { class: "h9c-form" }, el("span", { class: "h9c-name", text: s.name || s.tag }), field("TAG", t), field("READ-ONLY DATA", ro),
-          el("button", { type: "submit", class: "account-mini", text: "SAVE" }),
-          button("UNLINK", async () => {
+        const f = el("form", { class: "h9c-form" }, el("span", { class: "h9c-name", text: s.name || s.tag }), field("Tag", t), field("Read-only data", ro),
+          el("button", { type: "submit", class: "account-mini", text: "Save" }),
+          button("Unlink", async () => {
             if (!confirm("Unlink " + (s.name || s.tag) + " from " + c.name + "?")) return;
             const r = await call(base + "/servers/" + enc(s.serverId), { method: "DELETE" });
             if (!r.ok) return st2.fail(r);
@@ -644,7 +644,7 @@
     if (c.me.owner) {
       const name = el("input", { type: "text", maxlength: 32, placeholder: "username" });
       const st = status();
-      const form = el("form", { class: "h9c-form" }, field("USERNAME", name), el("button", { type: "submit", class: "btn btn-ghost", text: "ADD" }));
+      const form = el("form", { class: "h9c-form" }, field("Username", name), el("button", { type: "submit", class: "btn btn-ghost", text: "Add" }));
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const r = await call(base + "/staff", { method: "POST", body: { username: name.value.trim() } });
@@ -653,18 +653,18 @@
       });
       const list = el("div", { class: "h9c-form" });
       for (const u of c.staff) {
-        list.append(el("span", { class: "h9c-tag", text: u }), button("REMOVE", async () => {
+        list.append(el("span", { class: "h9c-tag", text: u }), button("Remove", async () => {
           const r = await call(base + "/staff/" + enc(u), { method: "DELETE" });
           if (!r.ok) return st.fail(r);
           reload();
         }));
       }
-      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "ADMINS" }),
+      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "Admins" }),
         el("p", { class: "h9c-quiet", text: "They can do everything here but name admins, put data back and delete the community." }),
         c.staff.length ? list : el("p", { class: "h9c-quiet", text: "None yet." }), form, st.line));
     }
 
-    section.append(sanctionsPanel(base + "/sanctions", "BANS, MUTES AND KICKS",
+    section.append(sanctionsPanel(base + "/sanctions", "Bans, mutes and kicks",
       "A ban kicks the account from every server of the community and keeps it out, on any device it has proved its id on; a mute stops its chat in game and here; a kick removes it once. Each takes effect within seconds."));
     section.append(announcePanel(base + "/announce", "Shows on every server of the community and in its chat, as [" + c.name + "]."));
     section.append(dataPanel(c, base));
@@ -672,14 +672,14 @@
     if (c.me.owner) {
       const confirmBox = el("input", { type: "text", maxlength: 32, placeholder: c.slug, autocomplete: "off" });
       const st = status();
-      const form = el("form", { class: "h9c-form" }, field("TYPE " + c.slug, confirmBox), el("button", { type: "submit", class: "btn btn-ghost", text: "DELETE THE COMMUNITY" }));
+      const form = el("form", { class: "h9c-form" }, field("TYPE " + c.slug, confirmBox), el("button", { type: "submit", class: "btn btn-ghost", text: "Delete the community" }));
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const r = await call(base, { method: "DELETE", body: { confirm: confirmBox.value.trim() } });
         if (!r.ok) return st.fail(r);
         location.search = "";
       });
-      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "DELETE" }),
+      section.append(el("div", { class: "h9c-panel" }, el("h3", { text: "Delete" }),
         el("p", { class: "h9c-quiet", text: "Its servers, chat, sanctions and shared data go with it. The servers stay enrolled with havoc9.org." }),
         form, st.line));
     }
@@ -693,8 +693,8 @@
     const reason = el("input", { type: "text", maxlength: 60, placeholder: "reason (letters, digits, . , : ! ? ( ) -)" });
     const days = el("input", { type: "number", min: 1, max: 3650, placeholder: "days (none: until revoked)" });
     const st = status();
-    const form = el("form", { class: "h9c-form" }, field("WHO", username), field("WHAT", kind), field("WHY", reason), field("DAYS", days),
-      el("button", { type: "submit", class: "btn btn-primary", text: "APPLY" }));
+    const form = el("form", { class: "h9c-form" }, field("Who", username), field("What", kind), field("Why", reason), field("Days", days),
+      el("button", { type: "submit", class: "btn btn-primary", text: "Apply" }));
     const table = el("div", { class: "h9c-scroll" });
     sanctionForm = { username, kind, reason };
 
@@ -709,14 +709,14 @@
         body.append(el("tr", {},
           el("td", { text: x.username }), el("td", { text: x.kind }), el("td", { text: x.reason || "" }), el("td", { text: x.by || "" }),
           el("td", { text: when(x.created) }), el("td", { text: x.kind === "kick" ? "" : x.until ? when(x.until) : "until revoked" }),
-          el("td", {}, x.active && x.kind !== "kick" ? button("REVOKE", async () => {
+          el("td", {}, x.active && x.kind !== "kick" ? button("Revoke", async () => {
             const r = await call(base + "/" + x.id + "/revoke", { method: "POST", body: {} });
             if (!r.ok) return st.fail(r);
             draw(r.body.sanctions || []);
           }) : x.revoked ? "revoked " + when(x.revoked) : x.active ? "" : "over")));
       }
       table.append(el("table", { class: "h9c-table" },
-        el("thead", {}, el("tr", {}, ["WHO", "WHAT", "WHY", "BY", "WHEN", "UNTIL", ""].map((h) => el("th", { text: h })))), body));
+        el("thead", {}, el("tr", {}, ["Who", "What", "Why", "By", "When", "Until", ""].map((h) => el("th", { text: h })))), body));
     }
 
     form.addEventListener("submit", async (ev) => {
@@ -738,7 +738,7 @@
   function announcePanel(path, help) {
     const text = el("input", { type: "text", maxlength: CHAT_MAX, placeholder: "The announcement" });
     const st = status();
-    const form = el("form", { class: "h9c-say" }, text, el("button", { type: "submit", class: "btn btn-primary", text: "ANNOUNCE" }));
+    const form = el("form", { class: "h9c-say" }, text, el("button", { type: "submit", class: "btn btn-primary", text: "Announce" }));
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const r = await call(path, { method: "POST", body: { text: text.value } });
@@ -746,7 +746,7 @@
       text.value = "";
       st.done("Sent.");
     });
-    return el("div", { class: "h9c-panel" }, el("h3", { text: "ANNOUNCE" }), el("p", { class: "h9c-quiet", text: help }), form, st.line);
+    return el("div", { class: "h9c-panel" }, el("h3", { text: "Announce" }), el("p", { class: "h9c-quiet", text: help }), form, st.line);
   }
 
   // The shared data's history (every write, with the server that made it) and, for the owner,
@@ -755,7 +755,7 @@
     const who = el("input", { type: "text", maxlength: 32, placeholder: "username (all: empty)" });
     const st = status();
     const table = el("div", { class: "h9c-scroll" });
-    const form = el("form", { class: "h9c-form" }, field("WHOSE", who), el("button", { type: "submit", class: "account-mini", text: "SHOW" }));
+    const form = el("form", { class: "h9c-form" }, field("Whose", who), el("button", { type: "submit", class: "account-mini", text: "Show" }));
 
     async function load() {
       const q = who.value.trim() ? "?username=" + enc(who.value.trim()) : "";
@@ -775,14 +775,14 @@
           el("td", { text: String(x.version) }), el("td", { text: x.server || "" })));
       }
       table.append(el("table", { class: "h9c-table" },
-        el("thead", {}, el("tr", {}, ["WHEN", "WHO", "KEY", "WAS", "NOW", "VERSION", "BY SERVER"].map((h) => el("th", { text: h })))), body));
+        el("thead", {}, el("tr", {}, ["When", "Who", "Key", "Was", "Now", "Version", "By server"].map((h) => el("th", { text: h })))), body));
     }
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       load();
     });
 
-    const panel = el("div", { class: "h9c-panel" }, el("h3", { text: "SHARED DATA" }),
+    const panel = el("div", { class: "h9c-panel" }, el("h3", { text: "Shared data" }),
       el("p", { class: "h9c-quiet", text: "What the community's servers keep for each account (other plugins write it through h9_community). The last 200 writes, kept 30 days." }),
       form, st.line, table);
 
@@ -790,7 +790,7 @@
       const to = el("input", { type: "datetime-local" });
       const whose = el("input", { type: "text", maxlength: 32, placeholder: "username (all: empty)" });
       const st2 = status();
-      const back = el("form", { class: "h9c-form" }, field("BACK TO", to), field("WHOSE", whose), el("button", { type: "submit", class: "btn btn-ghost", text: "PUT IT BACK" }));
+      const back = el("form", { class: "h9c-form" }, field("Back to", to), field("Whose", whose), el("button", { type: "submit", class: "btn btn-ghost", text: "Put it back" }));
       back.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         const t = new Date(to.value);
@@ -813,9 +813,9 @@
   // ---- H9's site admins -----------------------------------------------------------------------------
 
   function adminTools() {
-    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "H9 ADMIN" }));
+    const section = el("section", { class: "account-section" }, el("h2", { class: "sub-title", text: "H9 admin" }));
     section.append(serversPanel());
-    section.append(sanctionsPanel("admin/sanctions", "H9-WIDE BANS, MUTES AND KICKS", "On every enrolled server, in every community."));
+    section.append(sanctionsPanel("admin/sanctions", "H9-wide bans, mutes and kicks", "On every enrolled server, in every community."));
     section.append(announcePanel("admin/announce", "Shows on every enrolled server, and in every community's chat, as [H9]."));
     return section;
   }
@@ -852,23 +852,23 @@
       for (const s of list) {
         const marks = (flags.get(s.address) || []).map((f) => f.kind.replace("_", " ") + (f.count > 1 ? " x" + f.count : "") + " (" + when(f.last) + ")");
         const actions = el("td", {});
-        if (s.status === "pending_approval") actions.append(button("APPROVE", () => act(s, "approve")));
-        if (s.status === "active" || s.status === "pending_approval") actions.append(button("REVOKE", () => act(s, "revoke")));
-        actions.append(s.blocked ? button("UNBLOCK", () => act(s, "unblock")) : button("BLOCK", () => act(s, "block")));
-        if (marks.length) actions.append(button("RESOLVE FLAGS", () => act(s, "flags/resolve")));
+        if (s.status === "pending_approval") actions.append(button("Approve", () => act(s, "approve")));
+        if (s.status === "active" || s.status === "pending_approval") actions.append(button("Revoke", () => act(s, "revoke")));
+        actions.append(s.blocked ? button("Unblock", () => act(s, "unblock")) : button("Block", () => act(s, "block")));
+        if (marks.length) actions.append(button("Resolve flags", () => act(s, "flags/resolve")));
         body.append(el("tr", {}, el("td", { text: s.serverId }), el("td", { text: s.address }),
           el("td", { text: s.status.replace("_", " ") + (s.listed ? DOT + "on servers.json" : "") + (s.manual ? DOT + "hand-made key" : "") }),
           el("td", { text: when(s.live) }), el("td", { text: when(s.lastReport) }), el("td", { text: marks.join("; ") }), actions));
       }
       table.append(el("table", { class: "h9c-table" },
-        el("thead", {}, el("tr", {}, ["ID", "ADDRESS", "STATUS", "LIVE SINCE", "LAST REPORT", "FLAGS", ""].map((h) => el("th", { text: h })))), body));
+        el("thead", {}, el("tr", {}, ["ID", "Address", "Status", "Live since", "Last report", "Flags", ""].map((h) => el("th", { text: h })))), body));
     }
     filter.addEventListener("change", load);
     load();
-    return el("div", { class: "h9c-panel" }, el("h3", { text: "ENROLLED SERVERS" }),
+    return el("div", { class: "h9c-panel" }, el("h3", { text: "Enrolled servers" }),
       el("p", { class: "h9c-quiet", text: ENROLLED }),
       el("p", { class: "h9c-quiet", text: "A server not on servers.json goes live once approved here. Revoke stops its key at once (it may enroll again, and waits for approval again); block stops it enrolling at all. Re-enrolled flags a key replaced by a new enrollment." }),
-      el("div", { class: "h9c-form" }, field("SHOW", filter)), st.line, table);
+      el("div", { class: "h9c-form" }, field("Show", filter)), st.line, table);
   }
 
   // ---- start ------------------------------------------------------------------------------------------

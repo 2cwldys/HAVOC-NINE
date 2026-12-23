@@ -324,6 +324,21 @@ inline bool Worn(const Blow& b, const Numbers& n, const Taken& t, Cuts& out)
 	return pile;
 }
 
+// A shell that kills: the body bursts, everything it has comes off and a pile is left. direct: what the shell itself struck, always; else
+// within the blast's inner radius by the chance. False where the numbers or the creature let nothing come off
+inline bool Burst(const Blow& b, const Numbers& n, bool direct, float dist, float inner, float chance, unsigned int seed, Cuts& out)
+{
+	if (b.kind != KIND_BLAST || n.all <= 0.0f || n.chance[KIND_BLAST] <= 0.0f || b.chance <= 0.0f || (!direct && dist > inner))
+		return false;
+	Dice dice(seed ^ 0x5bd1u);
+	if (!direct && dice.F01() >= chance)
+		return false;
+	for (int p = 0; p < PART_N; p++)
+		if (b.has[p] && b.off[p] == 0 && out.level[p] == 0)
+			TakeOff(b, out, p);
+	return true;
+}
+
 inline Numbers StockNumbers()
 {
 	Numbers n;

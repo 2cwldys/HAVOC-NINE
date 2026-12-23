@@ -55,6 +55,7 @@
 #include "../character/shield.h" // the class's shield numbers, read from its table
 #include "rets_api.h"
 #include "looks.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 bool MSCharLink_Ready(CBasePlayer *pPlayer);
@@ -185,7 +186,7 @@ static bool NewScreen(edict_t *pEdict)
 	if (s_MsgChar <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_mschar") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_mschar") : "";
 	return psz && atoi(psz) >= MSCHAR_PROTOCOL;
 }
 

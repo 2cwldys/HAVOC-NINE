@@ -437,7 +437,7 @@ document applies to it: docs\LEGACY_ROLEPLAY.txt is its guide.
     arp_h9_key_lock 1 any keyholder's, else the owner's), Put up for sale or Change the price (the owner; the price is typed in the chat line and is /sell <price>) and Take off sale (/sell 0), Pay tax (the owner's /renew) or Tax owed (seen by an
     officer of the town's holder), Lockpick and Electric Lockpick (when he carries one: the item's own use), and Seize property (an officer of the town's holder only: /seize). It comes up at once on a door
     that is locked to him, and on any other only when he stands and HOLDS the use key for half a second, so a press opens a door as it always did. No client change: the client draws whatever the server sends.
-    With arp_h9_ctx_npc 1 a living NPC of msscript's that is no foe has it too, at a tap of the use key: Talk (its own use key) or Shop (a salesman's shop), Heal, Shove (h9_shovemod) and, on a free
+    With arp_h9_ctx_npc 1 a living NPC of msscript's that is no foe has it too, at a tap of the use key: Speak (its own use key, or a salesman's shop), Heal, Shove (h9_shovemod) and, on a free
     faction soldier of one's own side, its orders (ARP_H9Guards). docs\ARP_INVENTORY.txt, 10.
   * CREDITS. arp_h9_credits (1) words the money of the window and of this plugin's messages as credits ("1,250 credits"); 0 words it as cash ("$1,250"). The HUD's money line says "Credits:" with 1 where stock ARP says "Wallet:".
     The wallet and the bank are ARP's: only the words change.

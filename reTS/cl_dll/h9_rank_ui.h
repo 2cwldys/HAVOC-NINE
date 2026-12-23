@@ -251,8 +251,11 @@ public:
 		WholeBegin(c, wide, high);
 		Upper(s, sizeof(s), m.side);
 		const float shift = minimizable ? 64 : 0; // the "^" and the "_" stand left of the X
-		Text(28, 18, s, LIT, F21B, right - 148 - shift);
-		Right(right - 40 - shift, 25, "RANKS", DET, F12B);
+		Title(s, right - 148 - shift);
+		if (c.look)
+			c.look->Chip(X(right - 40 - shift), Y(32), "RANKS");
+		else
+			Right(right - 40 - shift, 25, "RANKS", DET, F12B);
 		if (minimizable)
 		{
 			RollButton(right - 92, R_ROLL);
@@ -280,7 +283,7 @@ public:
 			Strip(high - LOW - STRIP + 2, right, s, m.every - m.strikes <= 1 ? BAD : WARN);
 		if (now - m.noteAt < NOTE_TIME)
 			Text(28, high - 56, m.note, m.refused ? WARN : OK, F12, right - 28);
-		Text(28, high - 32, "TAKE A RANK THAT YOUR REPUTATION HAS REACHED     ESC CLOSES", DET, F11, right - 28 - (pages > 1 ? 130 : 0));
+		Foot(high - 32, high - 42, right, "TAKE A RANK THAT YOUR REPUTATION HAS REACHED     ESC CLOSES", right - 28 - (pages > 1 ? 130 : 0));
 		if (pages > 1)
 		{
 			snprintf(s, sizeof(s), "%d / %d", page + 1, pages);
@@ -340,11 +343,12 @@ private:
 	{
 		char s[96];
 		const int next = m.Next();
-		Box(28, 154, right - 28, 12, NIGHT, 200, RAIL);
+		if (!m_c->look)
+			Box(28, 154, right - 28, 12, NIGHT, 200, RAIL);
 		if (next < 0)
 		{
 			Text(28, 133, "You have the highest rank of this ladder", OK, F12);
-			Fill(30, 156, right - 32, 8, OK, 220);
+			Full(right, 1, OK);
 			return;
 		}
 		const RankLine& k = m.list[next];
@@ -357,7 +361,17 @@ private:
 		snprintf(s, sizeof(s), "%d / %d", m.rep, k.need);
 		Right(right, 133, s, there ? OK : TXT, F12B);
 		if (m.rep > 0 || there)
-			Fill(30, 156, (right - 32) * (there ? 1.0f : (float)m.rep / k.need), 8, there ? OK : LIT, 220);
+			Full(right, there ? 1.0f : (float)m.rep / k.need, there ? OK : LIT);
+		else if (m_c->look)
+			Full(right, 0, LIT);
+	}
+
+	void Full(float right, float part, const Col& c)
+	{
+		if (m_c->look)
+			m_c->look->Progress(X(28), Y(155), X(right) - X(28), Y(165) - Y(155), part, c);
+		else
+			Fill(30, 156, (right - 32) * part, 8, c, 220);
 	}
 
 	void Ladder(const RankModel& m, const Column& col, float x, float w)
@@ -400,7 +414,12 @@ private:
 		if (high > 28 && m_c->TextW(F12, s) > (int)((right - 52) * m_s))
 			Wrapped(40, y + 5, s, c, F12, right - 52, 16);
 		else
-			Text(40, y + high / 2 - 8, s, c, F12, right - 52);
+		{
+			const float in = m_c->look ? 18.0f : 0.0f; // the new look's sign before the words
+			if (m_c->look)
+				m_c->look->Warning(X(40), Y(y + high / 2), c);
+			Text(40 + in, y + high / 2 - 8, s, c, F12, right - 52 - in);
+		}
 	}
 };
 } // namespace h9fac

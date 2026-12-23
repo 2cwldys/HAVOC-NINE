@@ -279,7 +279,7 @@ export class HostHelper extends EventEmitter {
   async open() {
     const r = await httpJson(this.o.service, "/v1/host/open", {
       headers: { Authorization: "Bearer " + this.o.token },
-      body: { v: 1, name: this.o.name || "", directAllowed: this.o.direct, relayAllowed: this.o.relay },
+      body: { v: 1, name: this.o.name || "", directAllowed: this.o.direct, relayAllowed: this.o.relay, web: this.o.web === true },
     });
     if (r.status !== 200 || !r.json) throw Object.assign(new Error("open refused: " + r.status + " " + JSON.stringify(r.json)), { status: r.status, retryAfter: r.retryAfter });
     const j = r.json;
@@ -325,6 +325,12 @@ export class HostHelper extends EventEmitter {
   // The session's public listing (POST /v1/host/listing). Answers { status, json, retryAfter } as the service gave them.
   async listing(body) {
     return this.api("/v1/host/listing", body);
+  }
+
+  // Whether browser players may come in (POST /v1/host/web). No: those who are in leave at once.
+  async allowWeb(allow) {
+    this.o.web = allow === true;
+    return this.api("/v1/host/web", { allow: this.o.web });
   }
 
   async revoke(what) {
@@ -387,7 +393,7 @@ export class HostHelper extends EventEmitter {
       local.on("error", () => {});
       ep.hello();
       this.emit("joiner", {
-        flow: ev.flow, label: ev.label, account: ev.account, invite: ev.invite || null, public: ev.public === true,
+        flow: ev.flow, label: ev.label, account: ev.account, invite: ev.invite || null, public: ev.public === true, web: ev.web === true,
         direct: !!ev.direct && this.direct, loopback: hf.localAddress.address + ":" + hf.localAddress.port,
       });
     });
@@ -405,11 +411,27 @@ export class HostHelper extends EventEmitter {
     this.flows.delete(flow);
     if (hf.ep) hf.ep.close(false);
     try { hf.local.close(); } catch (e) { /* closed */ }
-    this.emit("gone", { flow, reason });
+    // the relay's CLOSE may come before its word that this was the host's own kick
+    this.emit("gone", { flow, reason: hf.kicked ? "kicked" : reason });
   }
 
   kick(flow) {
-    return this.revoke({ flow });
+    const hf = this.flows.get(flow);
+    if (hf) hf.kicked = true;
+    return this.revoke({ flow, why: "kick" }); // with the word, a flow that has just ended counts too
+  }
+
+  // A browser player is out of the game: why is left, kick or ban, with the ban's minutes (0: for ever). Also when the flow is gone already
+  out(flow, why, minutes = 0) {
+    const hf = this.flows.get(flow);
+    if (hf && why !== "left") hf.kicked = true;
+    return this.revoke({ flow, why, minutes });
+  }
+
+  // Lets an account in again that was kicked or banned, "*" everybody; without a name: who is out
+  async unban(name) {
+    const r = await this.api("/v1/host/unban", name ? { name } : {});
+    return r.json;
   }
 
   onPacket(msg, rinfo) {

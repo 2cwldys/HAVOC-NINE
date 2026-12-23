@@ -54,7 +54,7 @@ test("passwords: scrypt hash, constant-time verify, rehash on new cost", async (
   const pepper = crypto.randomBytes(32);
   const h = new PasswordHasher({ pepper, ln: 10, r: 8, p: 1 });
   const stored = await h.hash("correct horse battery staple");
-  assert.match(stored, /^\$scrypt\$ln=10,r=8,p=1,k=1\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
+  assert.match(stored, /^\$scrypt\$ln=10,r=8,p=1,k=2\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
   assert.notEqual(stored, await h.hash("correct horse battery staple"), "salted: two hashes differ");
   assert.deepEqual(await h.verify("correct horse battery staple", stored), { ok: true, needsRehash: false });
   assert.equal((await h.verify("correct horse battery stapl", stored)).ok, false);
@@ -64,7 +64,18 @@ test("passwords: scrypt hash, constant-time verify, rehash on new cost", async (
   const stronger = new PasswordHasher({ pepper, ln: 11, r: 8, p: 1 });
   assert.deepEqual(await stronger.verify("correct horse battery staple", stored), { ok: true, needsRehash: true });
   assert.equal((await h.verify("x", "garbage")).ok, false);
-  assert.equal(PasswordHasher.parse("$scrypt$ln=30,r=8,p=1,k=1$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(43) + "="), null, "absurd cost refused");
+  assert.equal(PasswordHasher.parse("$scrypt$ln=30,r=8,p=1,k=2$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(43) + "="), null, "absurd cost refused");
+});
+
+test("passwords: a hash of the older order (k=1, made by build 1.74's code) still opens the account and asks to be redone", async () => {
+  const old = "$scrypt$ln=10,r=8,p=1,k=1$OeifPnwW+hJ9T1BBP4b1GQ==$oPWwrMmn4KKb5zjDdun0OdQzY02Iz+K8BGXF1g7luM4=";
+  const h = new PasswordHasher({ pepper: Buffer.alloc(32, 9), ln: 10, r: 8, p: 1 });
+  assert.deepEqual(await h.verify("correct horse battery staple", old), { ok: true, needsRehash: true });
+  assert.equal((await h.verify("correct horse battery stapl", old)).ok, false);
+  assert.equal((await new PasswordHasher({ pepper: Buffer.alloc(32, 8), ln: 10, r: 8, p: 1 }).verify("correct horse battery staple", old)).ok, false, "the pepper matters there too");
+  const redone = await h.hash("correct horse battery staple");
+  assert.match(redone, /,k=2\$/);
+  assert.deepEqual(await h.verify("correct horse battery staple", redone), { ok: true, needsRehash: false });
 });
 
 test("player id: stable per account, 32 hex, and the engine's h9_clientid", () => {

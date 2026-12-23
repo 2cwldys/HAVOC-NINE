@@ -67,7 +67,7 @@ havoc9.org's allowlist its import fills.
 
 WHICH PRESET A SERVER RUNS
 --------------------------
-h9_preset.<Tag>.cfg (Assault, Siege, TeamElimination) is a real preset: applying a profile puts it in configs\ as
+h9_preset.<Tag>.cfg (Assault, Siege, Strategy, TeamElimination) is a real preset: applying a profile puts it in configs\ as
 h9_preset.cfg, with one line, h9_preset "<Tag>". h9_presence.amxx runs it after h9_presence.cfg and names the preset in
 every report to havoc9.org, which then judges the server's plugins against that game mode's list of official files and
 the ones every mode shares. Without the file, the server is judged against every mode's list together. Keep the tags

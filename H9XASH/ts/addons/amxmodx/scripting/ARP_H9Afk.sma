@@ -6,6 +6,7 @@
 #include <ApolloRP_Chat>
 #include <ApolloRP_Events>
 #include <h9_vgui>
+#include <h9_sphere>
 
 // H9: ARP_H9Afk -- the AFK room: a sealed room of the map where a player who steps away waits in safety (docs\ARP_AFK.txt; arp_h9_afk).
 //
@@ -745,10 +746,10 @@ sweep(bool:someone)
 	}
 	reach = floatsqroot(reach)
 
-	new ent = MAX_PLAYERS,mark[12]
-	while((ent = engfunc(EngFunc_FindEntityInSphere,ent,middle,reach)) > 0)
+	new ent = MaxClients,mark[12]
+	while((ent = h9_sphere_next(ent,middle,reach)) > 0)
 	{
-		if(ent <= MAX_PLAYERS || !pev_valid(ent) || ent == g_PadEnt)
+		if(ent <= MaxClients || !pev_valid(ent) || ent == g_PadEnt)
 			continue
 		if(!(pev(ent,pev_flags) & FL_MONSTER) || pev(ent,pev_flags) & FL_KILLME)
 			continue
@@ -811,13 +812,13 @@ public HurtAfter(id,inflictor,by,Float:damage,bits)
 		return HAM_IGNORED
 
 	g_Took[id] = true
-	if(by > MAX_PLAYERS && pev_valid(by))
+	if(by > MaxClients && pev_valid(by))
 	{
 		new owner = pev(by,pev_owner)
 		if(owner >= 1 && owner <= MAX_PLAYERS)
 			by = owner
 	}
-	if(by >= 1 && by <= MAX_PLAYERS)
+	if(by >= 1 && by <= MAX_PLAYERS && by <= MaxClients)
 	{
 		if(by != id)
 		{
@@ -825,7 +826,7 @@ public HurtAfter(id,inflictor,by,Float:damage,bits)
 			stop(by,"You attacked^nYou stay here")
 		}
 	}
-	else if(by > MAX_PLAYERS && pev_valid(by) && pev(by,pev_flags) & FL_MONSTER)
+	else if(by > MaxClients && pev_valid(by) && pev(by,pev_flags) & FL_MONSTER)
 		stop(id,"You were hurt^nYou stay here")
 
 	return HAM_IGNORED

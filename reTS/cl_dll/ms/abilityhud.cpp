@@ -4,6 +4,7 @@
 // boxes), and the binds sent to the engine.
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -220,7 +221,7 @@ void MSAbilityHud_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msabil", want, FCVAR_USERINFO); // the protocol of msscript's ability meters this game reads (MSAbil); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msabil", want, 0); // the protocol of msscript's ability meters this game reads (MSAbil); 0: the server sends none
 	s_cvBinds = CVAR_CREATE("cl_ms_abilitybinds", "0", FCVAR_ARCHIVE); // 1 once the ability keys' defaults (J, L, N) have been given where free; 0 gives them again at the next adventure map
 	gEngfuncs.pfnHookUserMsg("MSAbil", __MsgFunc_MSAbil);
 	s_state.Clear();
@@ -231,6 +232,8 @@ void MSAbilityHud_Init()
 
 void MSAbilityHud_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }
 

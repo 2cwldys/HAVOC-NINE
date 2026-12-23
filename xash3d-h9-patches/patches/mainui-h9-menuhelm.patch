@@ -1,0 +1,734 @@
+diff --git a/BaseMenu.cpp b/BaseMenu.cpp
+index 9fd3ca1..9470034 100755
+--- a/BaseMenu.cpp
++++ b/BaseMenu.cpp
+@@ -39,6 +39,9 @@ cvar_t		*ui_background_stretch;
+ cvar_t		*ui_background_video;
+ cvar_t		*ui_background_video_file;
+ cvar_t		*ui_logohorizontal;
++cvar_t		*ui_menu_logo;
++cvar_t		*ui_menu_smoke;
++cvar_t		*ui_menu_smoke_strength;
+ 
+ uiStatic_t	uiStatic;
+ static CMenuEntry	*s_pEntries = NULL;
+@@ -1247,6 +1250,14 @@ void UI_Init( void )
+ 	// menu_bg_video_resolved.cfg (exec'd from userconfig.cfg)
+ 	ui_background_video_file = EngFuncs::CvarRegister( "ui_background_video_file", "mainmenu_bg.avi", FCVAR_ARCHIVE );
+ 	ui_logohorizontal = EngFuncs::CvarRegister( "ui_logohorizontal", "0", FCVAR_ARCHIVE );
++	// H9: the main menu's helmet with the name, and its smoke (controls/H9MenuLogo.cpp); Video options has a switch for each
++	ui_menu_logo = EngFuncs::CvarRegister( "ui_menu_logo", "1", FCVAR_ARCHIVE );
++	ui_menu_smoke_strength = EngFuncs::CvarRegister( "ui_menu_smoke_strength", "1", FCVAR_ARCHIVE );
++#if defined( __EMSCRIPTEN__ )
++	ui_menu_smoke = EngFuncs::CvarRegister( "ui_menu_smoke", "0", FCVAR_ARCHIVE ); // not measured in a browser yet
++#else
++	ui_menu_smoke = EngFuncs::CvarRegister( "ui_menu_smoke", "1", FCVAR_ARCHIVE );
++#endif
+ 
+ 	// show cl_predict dialog
+ 	EngFuncs::CvarRegister( "menu_mp_firsttime2", "1", FCVAR_ARCHIVE );
+diff --git a/BaseMenu.h b/BaseMenu.h
+index 7a9b826..b7ef670 100755
+--- a/BaseMenu.h
++++ b/BaseMenu.h
+@@ -64,6 +64,9 @@ extern cvar_t	*ui_background_stretch;
+ extern cvar_t	*ui_background_video;
+ extern cvar_t	*ui_background_video_file;
+ extern cvar_t	*ui_logohorizontal;
++extern cvar_t	*ui_menu_logo;  // H9: the main menu's helmet and name, controls/H9MenuLogo.cpp
++extern cvar_t	*ui_menu_smoke; // and its smoke
++extern cvar_t	*ui_menu_smoke_strength;
+ 
+ enum EUISounds
+ {
+diff --git a/controls/H9MenuLogo.cpp b/controls/H9MenuLogo.cpp
+new file mode 100644
+index 0000000..ddb5d4a
+--- /dev/null
++++ b/controls/H9MenuLogo.cpp
+@@ -0,0 +1,504 @@
++/*
++H9MenuLogo.cpp - H9: the helmet, the name and the smoke of the main menu (mainui-h9-menuhelm.patch)
++*/
++#include "extdll_menu.h"
++#include "BaseMenu.h"
++#include "Utils.h"
++#include "H9MenuLogo.h"
++#include <math.h>
++
++// assets/smoke.js
++#define SMOKE_BASE	0.042f	// how much light it adds at most when it is thin
++#define SMOKE_SWELL	0.026f	// and so much more in a swell
++#define SMOKE_FPS	30.0f
++#define SMOKE_GAIN	3.0f	// the menu's film is brighter and busier than the website's page: so much stronger to look the same
++#define DRIFT_TIME	10.0f	// seconds a layer of smoke drifts in; two take turns, or the drift would pull the smoke out of shape
++#define DRIFT_SPEED	0.05f	// screen heights a second at the edge
++#define WAKE_LIFE	2.8f	// seconds until the smoke has closed behind the mouse
++#define WAKE_STEP	0.035f	// a new place in the trail each time the mouse has gone so far
++#define SMOKE_NAME	"#h9_menu_smoke.tga"
++
++#define NAME_PAD	0.45f	// free room round the name for its glow, in letter heights (tools\make_menu_logo.py)
++#define EYE_LX		0.351f	// the lenses in the helmet's box (assets/home.css)
++#define EYE_LY		0.555f
++#define EYE_RX		0.693f
++#define EYE_RY		0.563f
++
++static const char *const s_pics[] =
++{
++	"gfx/vgui/h9_logo_helm.tga",
++	"gfx/vgui/h9_logo_lens.tga",
++	"gfx/vgui/h9_logo_glow.tga",
++	"gfx/vgui/h9_logo_name.tga"
++};
++
++// the same numbers in [0, 1) at every start, so the smoke needs no memory of its puffs
++static float Hash( int i, int k )
++{
++	unsigned int v = (unsigned int)( i * 7919 + k * 104729 + 17 );
++	v = ( v ^ ( v >> 13 )) * 1274126177u;
++	return (float)(( v ^ ( v >> 16 )) & 0xFFFF ) / 65536.0f;
++}
++
++static float Smoothstep( float a, float b, float v )
++{
++	v = bound( 0.0f, ( v - a ) / ( b - a ), 1.0f );
++	return v * v * ( 3.0f - 2.0f * v );
++}
++
++static float s_noise[256][256];
++
++// the website's own random numbers, so that it is the same smoke
++static float SmokeHash( float x, float y )
++{
++	x *= 123.34f;
++	y *= 456.21f;
++	x -= floorf( x );
++	y -= floorf( y );
++	const float d = x * ( x + 45.32f ) + y * ( y + 45.32f ), v = ( x + d ) * ( y + d );
++	return v - floorf( v );
++}
++
++static inline float Noise( float x, float y )
++{
++	const int fx = (int)x - ( x < 0.0f ), fy = (int)y - ( y < 0.0f );
++	const float *r0 = s_noise[fy & 255], *r1 = s_noise[( fy + 1 ) & 255];
++	const int i = fx & 255, j = ( fx + 1 ) & 255;
++
++	x -= fx;
++	y -= fy;
++	x = x * x * x * ( x * ( x * 6.0f - 15.0f ) + 10.0f );
++	y = y * y * y * ( y * ( y * 6.0f - 15.0f ) + 10.0f );
++	const float a = r0[i] + ( r0[j] - r0[i] ) * x, b = r1[i] + ( r1[j] - r1[i] ) * x;
++	return a + ( b - a ) * y;
++}
++
++static float Fbm( float x, float y, int octaves )
++{
++	float v = 0.0f, a = 0.5f;
++
++	for( int i = 0; i < octaves; i++ )
++	{
++		v += a * Noise( x, y );
++		const float nx = 1.6f * x - 1.2f * y + 7.1f;
++		y = 1.2f * x + 1.6f * y + 7.1f;
++		x = nx;
++		a *= 0.5f;
++	}
++	return v + a - 0.015625f; // the octaves left out, at their mean
++}
++
++CMenuH9Logo::CMenuH9Logo() : CMenuBaseItem(), over( NULL ), m_helmX( 0 ), m_helmY( 0 ), m_helmW( 1 ), m_helmH( 1 ), m_em( 1 ),
++	m_wakes( 0 ), m_mouseX( 0 ), m_mouseY( 0 ), m_mouseIn( false ), m_seenX( 0 ), m_seenY( 0 ), m_everMoved( false ), m_moved( 0 ), m_last( 0 ),
++	m_smoke( 0 ), m_fade( 0 ), m_cols( 0 ), m_done( 0 ), m_due( 0 ), m_t( 0 ), m_swell( 0 ), m_glow( 0 ), m_gain( 0 ), m_pushes( 0 ), m_shown( 0 ), m_gazeX( -0.03f ), m_gazeY( -0.02f ), m_heat( 0 ), m_blink( 5 ), m_lit( 0.72f )
++{
++	iFlags = QMF_INACTIVE; // decoration, takes neither the mouse nor the keyboard
++	memset( m_pic, 0, sizeof( m_pic ));
++	memset( m_looked, 0, sizeof( m_looked ));
++	memset( m_wake, 0, sizeof( m_wake ));
++	memset( m_even, 0, sizeof( m_even ));
++	memset( m_sum, 0, sizeof( m_sum ));
++}
++
++void CMenuH9Logo::VidInit()
++{
++	CMenuBaseItem::VidInit();
++	memset( m_looked, 0, sizeof( m_looked )); // another renderer or size: the old pictures are gone
++	m_smoke = 0;
++	m_wakes = 0;
++	m_mouseIn = false;
++	m_everMoved = false;
++}
++
++HIMAGE CMenuH9Logo::Pic( int i )
++{
++	if( !m_looked[i] )
++	{
++		m_looked[i] = true;
++		m_pic[i] = EngFuncs::FileExists( s_pics[i] ) ? EngFuncs::PIC_Load( s_pics[i] ) : 0;
++	}
++	return m_pic[i];
++}
++
++void CMenuH9Logo::Draw()
++{
++	const bool logo = ui_menu_logo->value != 0.0f, smoke = ui_menu_smoke->value != 0.0f;
++
++	if(( !logo && !smoke ) || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
++		return;
++
++	const float now = uiStatic.realTime * 0.001f;
++	float dt = now - m_last;
++	if( dt < 0.0f || dt > 0.1f )
++		dt = dt < 0.0f ? 0.0f : 0.1f;
++	m_last = now;
++
++	// 84 units to the letter, the helmet 1.62 of it, over the row given, with air between
++	const float k = uiStatic.scaleY;
++	m_em = 84.0f * k;
++	m_helmH = 1.62f * m_em;
++	m_helmW = m_helmH * 381.0f / 489.0f;
++	m_helmX = over ? over->GetRenderPosition().x + 1.0f * k : 113.0f * k;
++	m_helmY = ( over ? over->GetRenderPosition().y : 401.0f * k ) - 163.0f * k;
++
++	Mouse( now );
++	Eyes( now, dt );
++	if( smoke )
++		Smoke( now, dt, logo && m_helmY >= 0.0f && Pic( PIC_HELM ));
++	else m_fade = 0.0f;
++	if( logo && m_helmY >= 0.0f )
++		Logo();
++}
++
++// the mouse's way: a new place each time it has gone a little further, the last WAKES of them count
++void CMenuH9Logo::Mouse( float now )
++{
++	const float h = (float)ScreenHeight, x = uiStatic.cursorX / h, y = 1.0f - uiStatic.cursorY / h;
++
++	if( !uiStatic.mouseInRect )
++	{
++		m_mouseIn = false; // it comes back somewhere else: no trail to there
++		return;
++	}
++	if( !m_mouseIn )
++	{
++		m_mouseIn = true;
++		m_mouseX = m_seenX = x;
++		m_mouseY = m_seenY = y;
++		return;
++	}
++	const float sx = x - m_seenX, sy = y - m_seenY;
++	if( sx == 0.0f && sy == 0.0f )
++		return;
++	m_seenX = x;
++	m_seenY = y;
++	m_moved = now;
++	m_everMoved = true;
++
++	// the eyes flare as it moves near them
++	const float ex = x - ( m_helmX + m_helmW * 0.5f ) / h, ey = y - 1.0f + ( m_helmY + m_helmH * 0.5f ) / h;
++	const float away = sqrtf( ex * ex + ey * ey ) * h / m_helmH;
++	m_heat = Q_min( 1.0f, m_heat + sqrtf( sx * sx + sy * sy ) * 4.0f * Q_max( 0.0f, 1.5f - away ));
++
++	const float dx = x - m_mouseX, dy = y - m_mouseY, far_ = sqrtf( dx * dx + dy * dy );
++	if( far_ < WAKE_STEP )
++		return; // slow moves add up from the last place
++
++	const float k = Q_min( far_, 0.16f ) / far_ * 1.5f;
++	memmove( m_wake + 1, m_wake, sizeof( m_wake[0] ) * ( WAKES - 1 ));
++	m_wake[0].x = m_mouseX = x;
++	m_wake[0].y = m_mouseY = y;
++	m_wake[0].vx = dx * k;
++	m_wake[0].vy = dy * k;
++	m_wake[0].born = now;
++	m_wakes = Q_min( m_wakes + 1, (int)WAKES );
++}
++
++// assets/helm.js: the lenses breathe, flicker now and then and look towards the mouse, or wander when nobody moves it
++void CMenuH9Logo::Eyes( float now, float dt )
++{
++	float tx = sinf( now * 0.5f ) * 0.035f, ty = sinf( now * 0.37f + 1.0f ) * 0.016f;
++
++	if( m_everMoved && uiStatic.mouseInRect && now - m_moved < 20.0f )
++	{
++		const float dx = uiStatic.cursorX - m_helmX - m_helmW * 0.49f, dy = uiStatic.cursorY - m_helmY - m_helmH * 0.52f;
++		const float d = Q_max( 1.0f, sqrtf( dx * dx + dy * dy )), near_ = Q_min( 1.0f, d / m_helmW );
++		tx = dx / d * 0.05f * near_;
++		ty = dy / d * 0.03f * near_;
++	}
++	const float follow = 1.0f - expf( -dt * 5.0f );
++	m_gazeX += ( tx - m_gazeX ) * follow;
++	m_gazeY += ( ty - m_gazeY ) * follow;
++	m_heat *= expf( -dt * 1.3f );
++	m_blink -= dt;
++	if( m_blink < -0.45f )
++		m_blink = 6.0f + Hash( uiStatic.realTime, 3 ) * 8.0f;
++
++	const float drop = m_blink < 0.0f ? 0.55f * fabsf( sinf( m_blink * 21.0f )) : 0.0f;
++	m_lit = bound( 0.25f, Q_min( 1.0f, 0.72f + 0.16f * sinf( now * 1.5f ) + 0.3f * m_heat ) - drop, 1.0f );
++}
++
++// what the trail does at a place: it shifts the smoke along its way, turns it round and lights it a little
++void CMenuH9Logo::Push( float x, float y, float &px, float &py, float &lit ) const
++{
++	px = py = lit = 0.0f;
++	for( int i = 0; i < m_pushes; i++ )
++	{
++		const wake_t &w = m_push[i];
++		const float ax = x - w.x, ay = y - w.y, d = ( ax * ax + ay * ay ) * 42.0f;
++		if( d > 9.0f )
++			continue;
++		const float g = expf( -d ) * w.born, turn = w.vx > 0.0f ? 2.6f : -2.6f;
++		px += ( w.vx - ay * turn ) * g;
++		py += ( w.vy + ax * turn ) * g;
++		lit += g;
++	}
++}
++
++// how far the smoke has come in from a side by then, in screen heights: always inwards, now faster, now slower
++static float DriftIn( int side, float t )
++{
++	static const float pace[4] = { 1.25f, 1.1f, 0.9f, 1.0f }, turn[4] = { 0.23f, 0.31f, 0.19f, 0.27f }, start[4] = { 0.0f, 2.1f, 4.0f, 5.3f };
++	return DRIFT_SPEED * pace[side] * ( t + 0.6f / turn[side] * sinf( t * turn[side] + start[side] ));
++}
++
++// the next picture shows this moment
++void CMenuH9Logo::SmokeStart( bool eyes )
++{
++	const float t = m_last, h = (float)ScreenHeight;
++	const float s = 0.5f + 0.28f * sinf( t * 0.33f - 1.2f ) + 0.22f * sinf( t * 0.21f + 0.6f );
++
++	m_t = t;
++	m_swell = s * s * ( 3.0f - 2.0f * s );
++	m_cols = bound( 32, (int)( ROWS * ScreenWidth / h + 2.0f ) & ~3, (int)COLS );
++	m_done = 0;
++	memset( m_sum, 0, sizeof( m_sum ));
++	for( int l = 0; l < 2; l++ )
++	{
++		// a layer is in its true shape when it is at its strongest, and is new when it is gone
++		const float at = t / DRIFT_TIME + l * 0.5f, turn = floorf( at ), part = at - turn, mid = t + ( 0.5f - part ) * DRIFT_TIME;
++		m_mix[l] = Smoothstep( 0.0f, 1.0f, 1.0f - fabsf( part * 2.0f - 1.0f ));
++		m_seed[l] = Hash( (int)turn, 11 + l ) * 90.0f;
++		for( int k = 0; k < 4; k++ )
++			m_in[l][k] = DriftIn( k, t ) - DriftIn( k, mid );
++	}
++	const float strength = bound( 0.0f, ui_menu_smoke_strength->value, 4.0f );
++	m_gain = SMOKE_GAIN * strength;
++	m_glow = eyes ? 0.24f * ( m_lit + m_heat * 0.5f ) * strength : 0.0f;
++	m_eye[0][0] = ( m_helmX + EYE_LX * m_helmW ) / h;
++	m_eye[0][1] = 1.0f - ( m_helmY + EYE_LY * m_helmH ) / h;
++	m_eye[1][0] = ( m_helmX + EYE_RX * m_helmW ) / h;
++	m_eye[1][1] = 1.0f - ( m_helmY + EYE_RY * m_helmH ) / h;
++
++	m_pushes = 0;
++	for( int i = 0; i < m_wakes; i++ )
++	{
++		const float age = ( t - m_wake[i].born ) / WAKE_LIFE;
++		if( age >= 1.0f || age < 0.0f )
++			continue;
++		m_push[m_pushes] = m_wake[i];
++		m_push[m_pushes++].born = Smoothstep( 0.0f, 0.07f, age ) * ( 1.0f - age ) * ( 1.0f - age );
++	}
++}
++
++// the warp of the smoke: smooth, so every second row and column will do
++void CMenuH9Logo::SmokeCoarse( int row )
++{
++	const float t = m_t, wide = (float)ScreenWidth / ScreenHeight;
++	const float y = 1.0f - row * 2.0f / ROWS, up = y * y, down = ( 1.0f - y ) * ( 1.0f - y );
++
++	for( int i = 0; i <= m_cols / 2; i++ )
++	{
++		const float u = i * 2.0f / m_cols, x = u * wide, left = ( 1.0f - u ) * ( 1.0f - u ), right = u * u;
++		float sx, sy, lit;
++		Push( x, y, sx, sy, lit );
++
++		for( int l = 0; l < 2; l++ )
++		{
++			const float *in = m_in[l];
++			const float px = ( x - left * in[0] + right * in[1] ) * 1.7f + 11.3f + m_seed[l] - sx;
++			const float py = ( y - down * in[2] + up * in[3] ) * 1.7f + 4.7f + m_seed[l] * 0.7f - sy;
++
++			const float qx = Fbm( px + t * 0.035f, py + t * 0.035f, 4 ), qy = Fbm( px + 5.2f - t * 0.03f, py + 1.3f - t * 0.03f, 4 );
++			const float rx = Fbm( px + 2.0f * qx + 1.7f + t * 0.03f, py + 2.0f * qy + 9.2f + t * 0.03f, 4 );
++			const float ry = Fbm( px + 2.0f * qx + 8.3f - t * 0.035f, py + 2.0f * qy + 2.8f - t * 0.035f, 4 );
++			vec4_s &v = m_coarse[l][row][i];
++			v.x = px + 2.2f * rx;
++			v.y = py + 2.2f * ry;
++			v.z = qy;
++			v.w = rx;
++		}
++	}
++}
++
++void CMenuH9Logo::SmokeFine( int row )
++{
++	const float wide = (float)ScreenWidth / ScreenHeight, y = 1.0f - ( row + 0.5f ) / ROWS;
++	const float fy = ( row + 0.5f ) * 0.5f - ( row >> 1 );
++	const float low = 0.40f - 0.05f * m_swell, light = ( SMOKE_BASE + SMOKE_SWELL * m_swell ) * m_gain;
++	const float clear = 1.0f / sqrtf( m_mix[0] * m_mix[0] + m_mix[1] * m_mix[1] ); // two layers at once would be a flat haze
++	byte *out = m_tga + 18 + row * m_cols * 3;
++	unsigned int seed = (unsigned int)( m_t * 1000.0f ) * 2654435761u + row * 7919u;
++
++	// the parts of the screen above and below the row's middle, for m_even
++	const float zy = bound( 0.0f, ( row + 0.5f ) * ZY / ROWS - 0.5f, ZY - 1.001f );
++	const int zr = (int)zy;
++	float *sum = m_sum[row * ZY / ROWS];
++
++	for( int i = 0; i < m_cols; i++, out += 3 )
++	{
++		const float x = ( i + 0.5f ) / m_cols * wide, fx = ( i + 0.5f ) * 0.5f - ( i >> 1 );
++		float n = 0.0f, qy = 0.0f, rx = 0.0f;
++		for( int l = 0; l < 2; l++ )
++		{
++			if( m_mix[l] < 0.01f )
++				continue;
++			const vec4_s *a = m_coarse[l][row >> 1] + ( i >> 1 ), *b = m_coarse[l][( row >> 1 ) + 1] + ( i >> 1 );
++			#define MIX( m ) (( a[0].m + ( a[1].m - a[0].m ) * fx ) * ( 1.0f - fy ) + ( b[0].m + ( b[1].m - b[0].m ) * fx ) * fy )
++			n += ( Fbm( MIX( x ), MIX( y ), 5 ) - 0.5f ) * m_mix[l];
++			qy += MIX( z ) * m_mix[l];
++			rx += MIX( w ) * m_mix[l];
++			#undef MIX
++		}
++		const float zx = bound( 0.0f, ( i + 0.5f ) * ZX / m_cols - 0.5f, ZX - 1.001f );
++		const int zc = (int)zx;
++		const float *e0 = m_even[zr] + zc, *e1 = m_even[zr + 1] + zc, ex = zx - zc, ey = zy - zr;
++		n = 0.5f + n * clear + ( e0[0] + ( e0[1] - e0[0] ) * ex ) * ( 1.0f - ey ) + ( e1[0] + ( e1[1] - e1[0] ) * ex ) * ey;
++
++		float px, py, lit;
++		Push( x, y, px, py, lit );
++		lit = Q_min( lit, 1.0f );
++
++		const float own = Smoothstep( low, 0.90f, n ) * ( 0.75f + 0.5f * qy );
++		sum[i * ZX / m_cols] += own;
++		const float d = own + lit * 0.45f * Smoothstep( 0.25f, 0.7f, n );
++		const float k = bound( 0.0f, d * 1.35f, 1.0f ) * light, warm = Smoothstep( 0.35f, 0.75f, rx );
++		float r = k, g = k * ( 0.26f + 0.18f * warm ), l = k * ( 0.04f + 0.10f * warm );
++
++		// before the eyes it takes on their purple light
++		if( m_glow > 0.0f )
++		{
++			const float ax = x - m_eye[0][0], ay = y - m_eye[0][1], bx = x - m_eye[1][0], by = y - m_eye[1][1];
++			const float da = ( ax * ax + ay * ay ) * 38.0f, db = ( bx * bx + by * by ) * 38.0f;
++			if( Q_min( da, db ) < 9.0f )
++			{
++				const float e = ( expf( -da ) + expf( -db )) * ( Smoothstep( 0.30f, 0.72f, n ) * 0.8f + 0.12f + lit * 0.3f ) * m_glow;
++				r += 0.46f * e;
++				g += 0.12f * e;
++				l += e;
++			}
++		}
++
++		// half a step of noise on the screen, or the faint light would show in bands
++		seed = seed * 1664525u + 1013904223u;
++		const float grain = ( seed >> 16 ) / 65536.0f;
++		out[0] = (byte)bound( 0.0f, l * 255.0f + grain, 255.0f );
++		out[1] = (byte)bound( 0.0f, g * 255.0f + grain, 255.0f );
++		out[2] = (byte)bound( 0.0f, r * 255.0f + grain, 255.0f );
++	}
++}
++
++// large clouds would leave one side bare for a long time, or the whole screen: where there is too little, a little more
++// shows, and the other way round. How much is right for a part rises and falls slowly, each at its own time, so that it does not look flat.
++void CMenuH9Logo::SmokeEven()
++{
++	const float cells = (float)( ROWS * m_cols ) / ( ZX * ZY ), all = 0.17f + 0.12f * m_swell, rate = m_shown < 6 ? 0.4f : 0.07f;
++
++	for( int i = 0; i < ZX * ZY; i++ )
++	{
++		const float right_ = all * ( 1.0f + 0.3f * sinf( m_t * ( 0.17f + 0.16f * Hash( i, 21 )) + 6.283f * Hash( i, 22 )));
++		m_even[0][i] = bound( -0.3f, m_even[0][i] + ( right_ - m_sum[0][i] / cells ) * rate, 0.3f );
++	}
++	m_shown++;
++}
++
++// the picture is done: it takes the old one's place
++void CMenuH9Logo::SmokeShow()
++{
++	memset( m_tga, 0, 18 );
++	m_tga[2] = 2; // plain colour, 24 bits, the top row first
++	m_tga[12] = m_cols & 255;
++	m_tga[13] = m_cols >> 8;
++	m_tga[14] = ROWS;
++	m_tga[16] = 24;
++	m_tga[17] = 0x20;
++	EngFuncs::PIC_Free( SMOKE_NAME );
++	m_smoke = EngFuncs::PIC_Load( SMOKE_NAME, m_tga, 18 + ROWS * m_cols * 3, PIC_NOMIPMAP );
++}
++
++void CMenuH9Logo::Smoke( float now, float dt, bool eyes )
++{
++	const int rows = ROWS / 2 + 1 + ROWS;
++
++	static bool s_made;
++
++	if( !s_made )
++	{
++		for( int i = 0; i < 256 * 256; i++ )
++			s_noise[i >> 8][i & 255] = SmokeHash( (float)(signed char)( i & 255 ), (float)(signed char)( i >> 8 ));
++		s_made = true;
++	}
++	if( m_fade <= 0.0f )
++	{
++		SmokeStart( eyes );
++		m_due = rows; // the first one at once, even from the start: worked out a few times while it is still unseen
++		for( m_shown = 0; m_shown < 6; SmokeEven())
++		{
++			memset( m_sum, 0, sizeof( m_sum ));
++			for( int i = 0; i <= ROWS / 2 && !m_shown; i++ )
++				SmokeCoarse( i );
++			for( int i = 0; i < ROWS; i++ )
++				SmokeFine( i );
++		}
++		memset( m_sum, 0, sizeof( m_sum ));
++	}
++	else m_due += dt * SMOKE_FPS * rows;
++
++	for( ; m_done < rows && m_done < (int)m_due; m_done++ )
++	{
++		if( m_done <= ROWS / 2 )
++			SmokeCoarse( m_done );
++		else SmokeFine( m_done - ROWS / 2 - 1 );
++	}
++	if( m_done >= rows )
++	{
++		SmokeEven();
++		SmokeShow();
++		SmokeStart( eyes );
++		m_due = Q_min( m_due - rows, (float)rows ); // slower than the smoke's pictures: one in each frame
++	}
++	m_fade = Q_min( 1.0f, m_fade + Q_max( dt, 0.001f ));
++
++	if( m_smoke )
++	{
++		const int v = (int)( 255.0f * m_fade + 0.5f );
++		EngFuncs::PIC_Set( m_smoke, v, v, v );
++		EngFuncs::PIC_DrawAdditive( 0, 0, ScreenWidth, ScreenHeight );
++	}
++}
++
++// the lenses and their bright spots first, then the helmet, which has holes for them, then their light on it, then the name
++void CMenuH9Logo::Logo()
++{
++	const HIMAGE helm = Pic( PIC_HELM ), lens = Pic( PIC_LENS ), glow = Pic( PIC_GLOW ), name = Pic( PIC_NAME );
++	const float x = m_helmX, y = m_helmY, w = m_helmW, h = m_helmH;
++	const float eye[2][2] = {{ x + EYE_LX * w, y + EYE_LY * h }, { x + EYE_RX * w, y + EYE_RY * h }};
++	const int lit = (int)( 255.0f * m_lit );
++
++	if( helm && lens )
++	{
++		EngFuncs::PIC_Set( lens, lit, lit, lit );
++		EngFuncs::PIC_DrawTrans( (int)x, (int)y, (int)w, (int)h );
++		if( glow )
++		{
++			const int side = (int)( w * 0.192f );
++			for( int i = 0; i < 2; i++ )
++			{
++				EngFuncs::PIC_Set( glow, 240, 226, 255, lit );
++				EngFuncs::PIC_DrawTrans( (int)( eye[i][0] + m_gazeX * w ) - side / 2, (int)( eye[i][1] + m_gazeY * h ) - side / 2, side, side );
++			}
++		}
++	}
++	if( helm )
++	{
++		// the picture has the shoulders too: its left edge is 0.8373 of the box to the left (assets/home.css)
++		EngFuncs::PIC_Set( helm, 255, 255, 255 );
++		EngFuncs::PIC_DrawTrans( (int)( x - 0.8373f * w ), (int)y, (int)( 2.4672f * w ), (int)( 1.137f * h ));
++		if( lens && glow )
++		{
++			const int side = (int)( w * 0.46f );
++			for( int i = 0; i < 2; i++ )
++			{
++				EngFuncs::PIC_Set( glow, 122, 40, 255, lit / 2 );
++				EngFuncs::PIC_DrawAdditive( (int)eye[i][0] - side / 2, (int)eye[i][1] - side / 2, side, side );
++			}
++		}
++	}
++	if( name )
++	{
++		const float t = m_em * ( 1.08f + 2.0f * NAME_PAD );
++		EngFuncs::PIC_Set( name, 255, 255, 255 );
++		EngFuncs::PIC_DrawTrans( (int)( x + w + ( 0.1f - NAME_PAD ) * m_em ), (int)( y + 0.12f * m_em + ( 1.53f - 1.08f ) * 0.5f * m_em - NAME_PAD * m_em ),
++			(int)( t * EngFuncs::PIC_Width( name ) / Q_max( 1, EngFuncs::PIC_Height( name ))), (int)t );
++	}
++}
+diff --git a/controls/H9MenuLogo.h b/controls/H9MenuLogo.h
+new file mode 100644
+index 0000000..927dff4
+--- /dev/null
++++ b/controls/H9MenuLogo.h
+@@ -0,0 +1,89 @@
++/*
++H9MenuLogo.h - H9: the helmet, the name and the smoke of the main menu (mainui-h9-menuhelm.patch)
++*/
++#ifndef H9MENULOGO_H
++#define H9MENULOGO_H
++
++#include "BaseItem.h"
++
++/*
++The website's header in the main menu: the H9 helmet whose eyes follow the mouse and HAVOC 9 beside it, over the first
++row of the menu, and smoke that drifts behind the writing and that the mouse stirs. Added to the menu before its other
++items, so that they are drawn over it. Not drawn while a game runs.
++
++ui_menu_logo and ui_menu_smoke (saved, 1 by default; the smoke 0 in the browser build) turn the two off; what is off
++costs nothing. ui_menu_smoke_strength (saved, 1): how strong the smoke is, 0 to 4. The pictures are ts/gfx/vgui/h9_logo_*.tga (tools\make_menu_logo.py), loaded once after each video
++restart; what has no picture is left out. The smoke has no picture: it is the website's own formula (assets/smoke.js),
++but it drifts in from all four sides,
++each at its own changing pace, and no side keeps more of it than another. It is worked out 30 times a second on a small grid, a few rows in each frame, and drawn as one soft picture.
++*/
++class CMenuH9Logo : public CMenuBaseItem
++{
++public:
++	CMenuH9Logo();
++
++	void VidInit() override;
++	void Draw() override;
++
++	// the row the logo stands over
++	CMenuBaseItem *over;
++
++private:
++	enum { WAKES = 10, ROWS = 112, COLS = 272, ZX = 4, ZY = 3 };
++	enum { PIC_HELM, PIC_LENS, PIC_GLOW, PIC_NAME, PICS };
++
++	struct wake_t
++	{
++		float x, y, vx, vy; // where the mouse was and how it pushes, in screen heights from the bottom left
++		float born;
++	};
++
++	struct vec4_s { float x, y, z, w; };
++
++	HIMAGE Pic( int i );
++	void Mouse( float now );
++	void Eyes( float now, float dt );
++	void Smoke( float now, float dt, bool eyes );
++	void SmokeStart( bool eyes );
++	void SmokeCoarse( int row );
++	void SmokeFine( int row );
++	void SmokeShow();
++	void SmokeEven();
++	void Push( float x, float y, float &px, float &py, float &lit ) const;
++	void Logo();
++
++	HIMAGE m_pic[PICS];
++	bool m_looked[PICS];
++
++	float m_helmX, m_helmY, m_helmW, m_helmH; // the helmet's box in pixels, as the website lays it out
++	float m_em; // the name's letter height in pixels
++
++	wake_t m_wake[WAKES]; // newest first
++	int m_wakes;
++	float m_mouseX, m_mouseY; // the last place in the trail
++	bool m_mouseIn;
++	float m_seenX, m_seenY; // the mouse in the last frame
++	bool m_everMoved;
++	float m_moved; // when the mouse moved last
++	float m_last;
++
++	// the smoke: the picture on the screen, and the next one as far as it is done
++	HIMAGE m_smoke;
++	float m_fade; // it comes up in a second
++	int m_cols, m_done; // the grid's width; rows done of the coarse and then of the fine grid
++	float m_due; // rows that should be done by now
++	float m_t, m_swell, m_glow, m_gain; // the moment the picture shows
++	float m_eye[2][2];
++	wake_t m_push[WAKES]; // born: the strength
++	int m_pushes;
++	vec4_s m_coarse[2][ROWS / 2 + 1][COLS / 2 + 1];
++	float m_in[2][4], m_seed[2], m_mix[2]; // two layers in turn: how far each side has come in, the place in the noise, the weight
++	float m_even[ZY][ZX]; // a little more or less smoke in each part of the screen
++	float m_sum[ZY][ZX];
++	int m_shown; // pictures since the smoke began
++	byte m_tga[18 + ROWS * COLS * 3];
++
++	float m_gazeX, m_gazeY, m_heat, m_blink, m_lit;
++};
++
++#endif // H9MENULOGO_H
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index 2bffe68..1a99dc1 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -30,6 +30,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "gameinfo.h"
+ #include "AnimatedBanner.h"
+ #include "MovieBanner.h"
++#include "H9MenuLogo.h"
+ 
+ #define ART_MINIMIZE_N	"gfx/shell/min_n"
+ #define ART_MINIMIZE_F	"gfx/shell/min_f"
+@@ -487,6 +488,7 @@ private:
+ 
+ 	CMenuAnimatedBanner animatedBanner;
+ 	CMenuMovieBanner movieBanner;
++	CMenuH9Logo h9logo; // H9: the helmet, the name and the smoke behind the items
+ 
+ 	CMenuPicButton	console;
+ 	CMenuPicButton	resumeGame;
+@@ -899,6 +901,10 @@ void CMenuMain::_Init( void )
+ 		newGame.SetGrayed( true );
+ 	}
+ 
++	// H9: before every other item, which are drawn over it; it stands over the row Console has with developer 1
++	h9logo.over = &console;
++	AddItem( h9logo );
++
+ 	if( FBitSet( gMenu.m_gameinfo.flags, GFL_ANIMATED_TITLE ))
+ 	{
+ 		if( animatedBanner.TryLoad())
+diff --git a/menus/VideoOptions.cpp b/menus/VideoOptions.cpp
+index 3094c85..e32fe47 100644
+--- a/menus/VideoOptions.cpp
++++ b/menus/VideoOptions.cpp
+@@ -65,6 +65,8 @@ public:
+ 	CMenuCheckBox	hudscale;
+ 	CMenuCheckBox	smooth; // msr-web: r_scene_msaa
+ 	CMenuCheckBox	bloom;  // msr-web: r_bloom
++	CMenuCheckBox	menusmoke; // H9: ui_menu_smoke and ui_menu_logo, the main menu's (controls/H9MenuLogo.cpp)
++	CMenuCheckBox	menulogo;
+ 	// H9: cl_h9_viewdist, the view distance (mainui-h9-viewdist.patch): a slider with its value written beside the bar
+ 	class CMenuViewDist : public CMenuSlider
+ 	{
+@@ -167,6 +169,8 @@ void CMenuVidOptions::SaveAndPopMenu( void )
+ 	hudscale.WriteCvar();
+ 	smooth.WriteCvar();
+ 	bloom.WriteCvar();
++	menusmoke.WriteCvar();
++	menulogo.WriteCvar();
+ 	// gamma and brightness is already written
+ 
+ 	CMenuFramework::SaveAndPopMenu();
+@@ -300,6 +304,14 @@ void CMenuVidOptions::_Init( void )
+ 	bloom.szName = L( "Glow of magic" );
+ 	bloom.SetCoord( 640, 658 );
+ 
++	// H9 (mainui-h9-menuhelm.patch): the main menu's smoke and its helmet with the name
++	menusmoke.szName = L( "Menu smoke" );
++	menusmoke.szStatusText = L( "Smoke that drifts in the main menu and follows the mouse." );
++	menusmoke.SetCoord( 640, 614 );
++	menulogo.szName = L( "Menu logo" );
++	menulogo.szStatusText = L( "The helmet and the name in the main menu." );
++	menulogo.SetCoord( 859, 614 );
++
+ 	msgBox.SetMessage( L( "^1WARNING: This is an experimental option and turning it on might break mods!^7\n\nReload the game or reconnect to the server to apply the settings."));
+ 	msgBox.onNegative.pExtra = &hudscale;
+ 	SET_EVENT_MULTI( msgBox.onNegative,
+@@ -362,6 +374,8 @@ void CMenuVidOptions::_Init( void )
+ 	AddItem( hudscale );
+ 	AddItem( smooth );
+ 	AddItem( bloom );
++	AddItem( menusmoke );
++	AddItem( menulogo );
+ 	AddItem( testImage );
+ 
+ #if LEGACY_VIEWSIZE
+@@ -379,6 +393,8 @@ void CMenuVidOptions::_Init( void )
+ 	hudscale.LinkCvar( "hud_scale" );
+ 	smooth.LinkCvar( "r_scene_msaa" );
+ 	bloom.LinkCvar( "r_bloom" );
++	menusmoke.LinkCvar( "ui_menu_smoke" );
++	menulogo.LinkCvar( "ui_menu_logo" );
+ 	viewdist.LinkCvar( "cl_h9_viewdist" );
+ }
+ 

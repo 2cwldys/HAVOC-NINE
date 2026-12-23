@@ -1,0 +1,17 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index 41fab61..7d36827 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -384,7 +384,11 @@ static const nr_keyword_t nr_studio_words[] =
+ 	{ "gun", NR_MAT_GUNMETAL }, { "slide", NR_MAT_GUNMETAL }, { "bolt", NR_MAT_GUNMETAL }, { "scope", NR_MAT_GUNMETAL },
+ 	{ "receiver", NR_MAT_GUNMETAL }, { "silencer", NR_MAT_GUNMETAL }, { "muzzle", NR_MAT_GUNMETAL }, { "mag", NR_MAT_GUNMETAL },
+ 	{ "pistol", NR_MAT_GUNMETAL }, { "rifle", NR_MAT_GUNMETAL }, { "shotgun", NR_MAT_GUNMETAL }, { "trigger", NR_MAT_GUNMETAL },
+-	{ "glass", NR_MAT_GLASS }, { "lens", NR_MAT_GLASS }, { "visor", NR_MAT_VISOR }, { "goggle", NR_MAT_VISOR },
++	{ "glass", NR_MAT_GLASS }, { "lens", NR_MAT_GLASS }, { "visor", NR_MAT_VISOR },
++	// H9 (engine-h9-goggles.patch): the word alone is no lens. goggles.bmp is the Recon's whole balaclava, mask and straps, goggles_frame.bmp
++	// the rubber round the lens; the lens beside them is goggles_glass.bmp, glass by its own word
++	{ "goggles_frame", NR_MAT_PLASTIC }, { "goggle", NR_MAT_CLOTH },
++	{ "soft_arms", NR_MAT_CLOTH }, // the softsuit's sleeves, not skin
+ 	{ "001a6ac6", NR_MAT_VISOR }, // the stock Specialists visor (hash-named), on every Repu and Tengu player model
+ 	{ "plastic", NR_MAT_PLASTIC },
+ 	{ "grip", NR_MAT_PLASTIC }, { "stock", NR_MAT_WOOD }, { "wood", NR_MAT_WOOD }, { "leather", NR_MAT_CLOTH },

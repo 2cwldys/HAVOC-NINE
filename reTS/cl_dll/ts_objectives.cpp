@@ -18,6 +18,7 @@
 #include "ts_hud.h"      // TSHud_Color / TSHud_DrawString
 #include "player_info.h" // g_PlayerInfoList (carrier name)
 #include "vgui_TeamFortressViewport.h" // iTeamColors
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 #include "ts_objectives.h"
 
 #include <string.h>
@@ -215,7 +216,9 @@ bool CHudTSObjectives::Draw(float flTime)
 		const bool lit = (f.action == 1) ? m_bBlinkFast : m_bBlinkSlow;
 		const float k = (lit ? 1.0f : 0.5f) * 0.75f;
 		const int tc = f.team < iNumberOfTeamColors ? f.team : 0;
-		SPR_Set(m_hFlag, (int)(iTeamColors[tc][0] * k), (int)(iTeamColors[tc][1] * k), (int)(iTeamColors[tc][2] * k));
+		int cr = iTeamColors[tc][0], cg = iTeamColors[tc][1], cb = iTeamColors[tc][2];
+		H9Strategy_TeamColour(f.team, cr, cg, cb); // Strategy: the server's, where it gave one
+		SPR_Set(m_hFlag, (int)(cr * k), (int)(cg * k), (int)(cb * k));
 		SPR_DrawAdditive(0, iconX, iconY, nullptr);
 
 		if (f.carrier > 0 && f.carrier < 0x41)

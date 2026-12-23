@@ -28,6 +28,7 @@
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
 #include "gearshare.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 void MSShield_Heal(CBasePlayer *pPlayer, float Amount); // shield.h
@@ -996,7 +997,7 @@ static int HudProtocol(edict_t *pEdict)
 	if (s_MsgAbil <= 0 || !pEdict || FBitSet(pEdict->v.flags, FL_FAKECLIENT))
 		return 0;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msabil") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msabil") : "";
 	return psz ? atoi(psz) : 0;
 }
 

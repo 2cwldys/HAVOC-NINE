@@ -32,6 +32,7 @@
 #define DLLEXPORT __declspec(dllexport)
 #include <meta_api.h>
 #include "mshost.h"
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -223,7 +224,7 @@ static bool Reads(edict_t *pEdict)
 	if (MSEquip_SlotsMsg() <= 0 || !pEdict || pEdict->free || FBitSet(pEdict->v.flags, FL_FAKECLIENT) || !FBitSet(pEdict->v.flags, FL_CLIENT))
 		return false;
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
-	const char *psz = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_msslots") : "";
+	const char *psz = pInfo ? H9UInfo_Get(pInfo, "_msslots") : "";
 	return psz && atoi(psz) >= SHEEN_PROTOCOL;
 }
 

@@ -203,6 +203,17 @@ Before any work on a spaceship, its pad, its hangar or a map it flies in, read `
 - A pad or hangar for every ship is at least that large (`info_h9_dock`, size "2400 1056 706").
 - When SMAK work on a ship is given to another agent, these numbers and the check go into its task.
 
+## Client testing: always with r_speeds
+
+Every test session that runs a game client (a capture client, a listen server, a scripted run) starts the client with
+`+r_speeds 1` (and `+cl_showfps 1`), so wpoly, epoly and fps are on screen and in the log. This is the owner's rule.
+
+- Report the numbers with the result: fps, wpoly, epoly, models, for each view checked, under `h9_newrenderer 0` and `1`.
+- On a big map (h9_st_rustwater and the like) always include the worst view: from the MSR spawn looking north across the
+  valley. That is where the new renderer's epoly climbs toward half a million and the frames drop.
+- A change that touches drawing, models, maps or view distance shows the before and after numbers from the same views.
+- Close the client and its server when the run ends, even when it fails (a hard timeout in the harness).
+
 ## General project rules
 
 - Test everything where able, and prefer a test that can fail over a claim that
@@ -272,6 +283,11 @@ Before any work on a spaceship, its pad, its hangar or a map it flies in, read `
   takes the lock); `H9XASH-linux\` is its git-ignored output and `stage-h9xash` packs it. It runs in
   tandem with the web sync (the section above says when and how).
   Pinned downloads (easy_http) are checked against the SHA-256 in `linux\build-linux.sh`.
+- Two pitfalls, each with a check (`docs\PITFALLS.txt`): a model the client draws uses attachments 0 to 3 only (the client
+  has four slots; more are the server's alone), `python tools\studio_attachments_check.py`; and a plugin's own user message is
+  begun with `engfunc(EngFunc_MessageBegin, ...)`, never `message_begin` (Metamod-R knows only the game DLL's messages, so AMX
+  Mod X refuses it, and `get_user_msgid` of such a name answers 0), `python tools\amxx_msgbegin_check.py`. A crash report names
+  the module where the process ended, not always what ended it: read the dump in `%LOCALAPPDATA%\CrashDumps`.
 - A plugin, module or preset-list change ships with its hash: `build.bat` rewrites
   `H9XASH\presets\official-preset.json` (`tools\preset-check.mjs --write`); commit it with
   the `.amxx` files (the workflow `preset-hash.yml` fails otherwise). The site's official plugin

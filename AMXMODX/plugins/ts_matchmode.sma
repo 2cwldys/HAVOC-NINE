@@ -34,6 +34,7 @@
 #include <amxmisc>
 #include <fakemeta>
 #include <h9_mechpilot>
+#include <h9_sphere>
 #include <fun>
 #include <tsfun>
 #include <newmenus>
@@ -82,7 +83,7 @@ stock Float:pev_f(ent, field)
 }
 
 #define PLUGIN  "TS Match Mode"
-#define VERSION "1.74"
+#define VERSION "1.75"
 #define AUTHOR  "tsm"
 
 // Player slots this plugin is built for: AMX Mod X's MAX_PLAYERS (amxconst.inc), which
@@ -607,11 +608,22 @@ new Float:g_plant_snd_at[TSM_OBJ_MAX + 1];       // when each objective last pla
 
 new g_state = ST_WARMUP;
 new g_round = 0;
-new g_score[3];              // [1] team1, [2] team2
+/*
+ * FOUR SIDES. A match is two sides unless the mode that holds the claim asks for three or four (tsm_set_sides; only Strategy
+ * does, st_sides). Side number == team number == pev_team; the spectators are the team after the last side. With g_sides 2
+ * every loop over the sides ends at 2 and is_side() answers what "1 or 2" did.
+ */
+#define TSM_SIDES 4
+new g_sides = 2;
+// what sides 3 and 4 are called (tsm_set_side_name; sides 1 and 2 have their cvars): the join name, the long one, the short one
+new g_side_name[TSM_SIDES + 1][32];
+new g_side_label[TSM_SIDES + 1][48];
+new g_side_short[TSM_SIDES + 1][16];
+new g_score[TSM_SIDES + 1];  // [side]
 new bool:g_resetting = false;
 new bool:g_halted = false;        // a round stopped over an imbalance; the score is kept
 new bool:g_halt_waived = false;   // an admin is playing this match out as it stands
-new g_start_alive[3];        // players per team when the round went live
+new g_start_alive[TSM_SIDES + 1];   // players per team when the round went live
 new bool:g_warned_empty = false;
 new g_prethink_calls = 0;
 new g_speed_fixes = 0;        // restores from the post-PreThink hook
@@ -786,12 +798,10 @@ new Float:g_save_origin[MAXPL][3];
 new Float:g_spawns[TSM_MAXSPAWNS][3];
 new g_spawn_count = 0;
 
-new Float:g_spawn_t1[TSM_MAXSPAWNS][3];
-new g_spawn_t1_count = 0;
-new Float:g_spawn_t2[TSM_MAXSPAWNS][3];
-new g_spawn_t2_count = 0;
-new g_spawn_t1_tier[TSM_MAXSPAWNS];                       // forward tier of each point; 0 is the team default set
-new g_spawn_t2_tier[TSM_MAXSPAWNS];
+// by side (1 to TSM_SIDES). Sides 3 and 4 get points only from tsm_spawn lines and from a mode
+new Float:g_spawn_t[TSM_SIDES + 1][TSM_MAXSPAWNS][3];
+new g_spawn_t_count[TSM_SIDES + 1];
+new g_spawn_t_tier[TSM_SIDES + 1][TSM_MAXSPAWNS];         // forward tier of each point; 0 is the team default set
 
 new g_cv_enabled, g_cv_rounds, g_cv_freeze, g_cv_roundtime, g_cv_minteam;
 new bool:g_was_enabled = true;                 // tsm_enabled as watch_enabled() last saw it
@@ -1014,7 +1024,9 @@ new g_class_name[TSM_MAXCLASS][32];
  * Index 1 is MSR, index 2 the Insurgents, matching g_class_wpn. 96 is sized for
  * the longest list (the Insurgent Assault's three).
  */
-new g_class_model[TSM_MAXCLASS][3][TSM_MODELLIST];
+new g_class_model[TSM_MAXCLASS][TSM_SIDES + 1][TSM_MODELLIST];
+// sides 3 and 4: a faction's own model for a class (tsm_set_side_class_model); "" what the class line's copy above says
+new g_faction_model[TSM_MAXCLASS][TSM_SIDES + 1][32];
 new g_model_pick[MAXPL];      // which entry of the list this player drew, 1-based
 new g_model_pick_key[MAXPL];  // the (class, side) pair that pick was drawn for
 new g_precached = 0;          // class models precached at map load
@@ -1054,9 +1066,9 @@ new Float:g_bot_reload_at[MAXPL];  // last forced reload, so it is not every fra
 new Float:g_bot_dry_at[MAXPL];     // last dry-weapon cycle, same reasoning
 new g_bot_dry_weapon[MAXPL];       // weapon id currently being dry-counted
 new g_bot_dry_count[MAXPL];        // consecutive dry reads of that weapon
-new g_class_wpn[TSM_MAXCLASS][3][TSM_MAXWPN];
-new g_class_clips[TSM_MAXCLASS][3][TSM_MAXWPN];
-new g_class_wcount[TSM_MAXCLASS][3];
+new g_class_wpn[TSM_MAXCLASS][TSM_SIDES + 1][TSM_MAXWPN];
+new g_class_clips[TSM_MAXCLASS][TSM_SIDES + 1][TSM_MAXWPN];
+new g_class_wcount[TSM_MAXCLASS][TSM_SIDES + 1];
 new g_class_hp[TSM_MAXCLASS];
 new g_class_ap[TSM_MAXCLASS];
 new g_class_perk[TSM_MAXCLASS];
@@ -1199,8 +1211,7 @@ new g_pc_customweapons; // h9_customweapons, which reTS registers (1 plays the P
 // Facing for each team spawn. Only meaningful for config-placed spawns -- the
 // entity scan has no angles to copy, so it leaves players looking wherever they
 // already were.
-new Float:g_ang_t1[TSM_MAXSPAWNS][3];
-new Float:g_ang_t2[TSM_MAXSPAWNS][3];
+new Float:g_ang_t[TSM_SIDES + 1][TSM_MAXSPAWNS][3];
 new bool:g_spawns_have_angles = false;
 new g_cfg_spawns = 0;        // how many spawns the per-map cfg supplied
 
@@ -1240,9 +1251,9 @@ new Float:g_count_until;      // when that countdown runs out
  * death draws its class's cost from it, a death with the pool empty is final, and the scoreboard shows the pool in the side's row
  * (H9Pool, byte side, short left, short start). Without the flag none of this runs.
  */
-new g_pool[3];                  // lives left in each side's pool, 1 and 2
-new g_pool_start[3];            // what each side started the round with
-new g_pool_sent[3];             // left * 4096 + start as last sent to everyone, -1 none yet
+new g_pool[TSM_SIDES + 1];      // lives left in each side's pool, by side
+new g_pool_start[TSM_SIDES + 1]; // what each side started the round with
+new g_pool_sent[TSM_SIDES + 1];  // left * 4096 + start as last sent to everyone, -1 none yet
 new bool:g_pool_counting;       // the last H9Pool said pools are counted
 new g_msg_pool;                 // H9Pool, registered at precache
 new g_class_cost[TSM_MAXCLASS];       // lives a death draws from the pool, by class: tsm_class_cost, 1 unless listed
@@ -1254,8 +1265,8 @@ new g_cv_classcost, g_cv_poolbase, g_cv_poolplayer;
  * points of the forward tiers it has open, else the side's tier 0 points. Siege's own rule (an objective's tier unlocks when that
  * objective has fallen) is the default and is not touched.
  */
-new bool:g_spawn_ctl[3];                    // a mode has taken charge of this side's respawn points
-new g_open_set[3][TSM_SPAWN_TIER_MAX + 1];  // which forward tiers it has open, by side
+new bool:g_spawn_ctl[TSM_SIDES + 1];        // a mode has taken charge of this side's respawn points
+new g_open_set[TSM_SIDES + 1][TSM_SPAWN_TIER_MAX + 1];  // which forward tiers it has open, by side
 
 // THE MATCH BAR (bar_set): the round line, the freeze countdown and the warmup readout, for a game
 // that draws it, as two lines on the banner art under TS's notice band, sent again only on a change.
@@ -1265,8 +1276,8 @@ new g_bar_clock = -1;         // the clock's seconds as it was set, -1 for none
 new Float:g_bar_end;          // the game time its clock runs out
 new g_bar_sig_sent[MAXPL];    // per player: what he was last sent, 0 nothing
 new Float:g_bar_end_sent[MAXPL];
-new Float:g_wave_secs[3];     // a side's wave interval while the mode runs; 0 = tsm_respawn_wave
-new g_wave_num[3];            // natural waves fired this round, per side
+new Float:g_wave_secs[TSM_SIDES + 1];   // a side's wave interval while the mode runs; 0 = tsm_respawn_wave
+new g_wave_num[TSM_SIDES + 1];          // natural waves fired this round, per side
 new g_fw_round_start = -1, g_fw_round_live = -1, g_fw_round_end = -1, g_fw_timeout = -1;
 new g_fw_wave = -1, g_fw_loadout = -1, g_fw_armed = -1;
 new g_fw_match_complete = -1;   // tsm_match_complete: a match played to its end (task_match_end)
@@ -1505,7 +1516,7 @@ new bool:g_revive_pending[MAXPL];      // eliminated with lives left: waiting fo
 new bool:g_revive_active[MAXPL];       // a wave is actively trying to revive this player RIGHT NOW --
                                         // narrower than g_revive_pending, which covers the whole wait
 new Float:g_died_at[MAXPL];            // when the pending death happened
-new Float:g_wave_left[3];              // seconds to each team's next wave, indexed 1 and 2
+new Float:g_wave_left[TSM_SIDES + 1];  // seconds to each team's next wave, by side
 new Float:g_reinforce_next[MAXPL];     // the Officer's .reinforce cooldown
 new g_revive_slot[MAXPL];             // where in the team's points this player is put on a wave
 new g_wait_sig[MAXPL];                // what the Officer's waiting-list panel on his screen says (a checksum), 0 when none is up
@@ -1557,7 +1568,7 @@ new Float:g_gate_deadline;    // when the LIVE gate stops waiting and forces go-
 #define TSM_PICK_NOW   1   // the freeze countdown: it is his class at once, and the arm that follows dresses him in it
 #define TSM_PICK_NEXT  2   // held for his next respawn, or until a late joiner is let in
 new g_side_menuid, g_class_menuid;
-new g_team_menu_text[256];   // the side menu as sent, rebuilt with the team names
+new g_team_menu_text[384];   // the side menu as sent, rebuilt with the team names
 new g_team_menu_keys;
 new Float:g_reassert_at[MAXPL];
 new bool:g_issuing[MAXPL];   // our buy commands are executing for this player right now
@@ -1606,8 +1617,8 @@ new g_msg_assists;                         // H9Assists, registered at precache
 new g_cv_score, g_cv_sc_kill, g_cv_sc_teamkill, g_cv_sc_assist, g_cv_sc_heal, g_cv_sc_resupply;
 new g_cv_sc_plant, g_cv_sc_objective, g_cv_sc_zone, g_cv_sc_carry, g_cv_sc_carrysecs, g_cv_sc_wave, g_cv_sc_capture, g_cv_sc_return;
 new g_points[MAXPL];                       // this match's points
-new g_points_side[3];                      // each side's points this match
-new g_deaths_side[3];                      // each side's eliminations this match, its TeamScore deaths
+new g_points_side[TSM_SIDES + 1];          // each side's points this match
+new g_deaths_side[TSM_SIDES + 1];          // each side's eliminations this match, its TeamScore deaths
 new g_carry_secs[MAXPL];                   // seconds carried toward the next tsm_score_carry
 new g_score_class[MAXPL];                  // the playerclass and team number TS last sent in his
 new g_score_teamnum[MAXPL];                // ScoreInfo, for the ones this plugin sends
@@ -1745,6 +1756,100 @@ dbg(const fmt[], any:...)
 
 /* ---- the mode a plugin has claimed (see include\tsm_api.inc) ------------- */
 
+/// Every side's score in side order: "2 -- 1", "2 -- 1 -- 0".
+score_text(out[], len, const sep[] = " -- ")
+{
+	new at = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		at += formatex(out[at], len - at, "%s%d", s > 1 ? sep : "", g_score[s]);
+	}
+}
+
+/// The side with the most rounds. Level: 0, or the last of the level ones when later is set.
+top_score(bool:later = false)
+{
+	new best = 1, bool:level = false;
+	for (new s = 2; s <= g_sides; s++)
+	{
+		if (g_score[s] > g_score[best])
+		{
+			best = s;
+			level = false;
+		}
+		else if (g_score[s] == g_score[best])
+		{
+			level = true;
+			if (later)
+			{
+				best = s;
+			}
+		}
+	}
+	return (level && !later) ? 0 : best;
+}
+
+/// How many sides had somebody alive as the round went live.
+sides_started()
+{
+	new n = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		if (g_start_alive[s])
+		{
+			n++;
+		}
+	}
+	return n;
+}
+
+/// Whether t is one of the sides of this match: 1 or 2, and 3 or 4 when a mode asked for them.
+stock bool:is_side(t)
+{
+	return t >= 1 && t <= g_sides;
+}
+
+/// The side with the fewest (or the most) men on it, of the match's sides but skip; the lowest number where they are level.
+side_smallest(skip = 0)
+{
+	new best = 0, n = 0;
+	for (new t = 1; t <= g_sides; t++)
+	{
+		if (t != skip && (!best || count_on_team(t) < n))
+		{
+			best = t;
+			n = count_on_team(t);
+		}
+	}
+	return best;
+}
+
+side_largest()
+{
+	new best = 1;
+	for (new t = 2; t <= g_sides; t++)
+	{
+		if (count_on_team(t) > count_on_team(best))
+		{
+			best = t;
+		}
+	}
+	return best;
+}
+
+/// Whether a late joiner can take any side at all.
+bool:late_join_any()
+{
+	for (new t = 1; t <= g_sides; t++)
+	{
+		if (late_join_open(t))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 /// 1 when the claimed mode asked for this TSM_MODE_* flag; always 0 with no claim.
 mode_flag(flag)
 {
@@ -1790,10 +1895,40 @@ line_add(line[], len, const part[])
 	add(line, len, part);
 }
 
+/// Every side with the rounds it has won; with two, "MSR 2  --  1 INS".
+tally_line(const t1[], const t2[], out[], len)
+{
+	if (g_sides == 2)
+	{
+		return formatex(out, len, "%s %d  --  %d %s", t1, g_score[1], g_score[2], t2);
+	}
+	new tag[32], at = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		team_short(s, tag, charsmax(tag));
+		at += formatex(out[at], len - at, "%s%s %d", s > 1 ? "  --  " : "", tag, g_score[s]);
+	}
+	return at;
+}
+
 /// The sides on a bar's second line: "MSR 2  --  1 INS" with the rounds each has won, or "MSR  --  INS" when the match is one round or the
 /// mode counts no rounds, and there is no tally of rounds to show.
 score_line(const t1[], const t2[], out[], len)
 {
+	if (g_sides > 2)
+	{
+		if (!mode_flag(TSM_MODE_ONE_ROUND) && !mode_flag(TSM_MODE_NO_ROUNDS))
+		{
+			return tally_line(t1, t2, out, len);
+		}
+		new tag[32], at = 0;
+		for (new s = 1; s <= g_sides; s++)
+		{
+			team_short(s, tag, charsmax(tag));
+			at += formatex(out[at], len - at, "%s%s", s > 1 ? "  --  " : "", tag);
+		}
+		return at;
+	}
 	if (mode_flag(TSM_MODE_ONE_ROUND) || mode_flag(TSM_MODE_NO_ROUNDS))
 	{
 		return formatex(out, len, "%s  --  %s", t1, t2);
@@ -1804,7 +1939,7 @@ score_line(const t1[], const t2[], out[], len)
 /// Seconds between this side's waves: the claimed mode's interval, or tsm_respawn_wave.
 Float:wave_interval(side)
 {
-	if (side >= 1 && side <= 2 && g_wave_secs[side] > 0.0)
+	if (is_side(side) && g_wave_secs[side] > 0.0)
 	{
 		return g_wave_secs[side];
 	}
@@ -1864,7 +1999,7 @@ bool:class_change_on()
 /// whole match (or whose run is the match) has no round to come.
 bool:late_join_open(team)
 {
-	if (!late_join_on() || (team != 1 && team != 2))
+	if (!late_join_on() || (!is_side(team)))
 	{
 		return false;
 	}
@@ -1887,7 +2022,7 @@ bool:late_join_open(team)
 /// side the people play, where the bots have the other.
 late_when(team, out[], len)
 {
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		team = mode_flag(TSM_MODE_SIDE2_BOTS) ? human_side() : 1;
 	}
@@ -2020,7 +2155,7 @@ siege_plant_warn(id, n)
 {
 	new team = g_match_team[id];
 	new Float:now = get_gametime();
-	if ((team != 1 && team != 2) || now - g_plant_warn_at[id] < 3.0)
+	if ((!is_side(team)) || now - g_plant_warn_at[id] < 3.0)
 	{
 		return;
 	}
@@ -2263,7 +2398,7 @@ alarm_draw()
 		set_hudmessage(r, g, b, -1.0, TSM_ALARM_Y, 0, 0.0, hold, 0.1, 1.0, 2);
 		for (new id = 1; id <= g_maxplayers; id++)
 		{
-			if ((g_match_team[id] == 1 || g_match_team[id] == 2) && g_match_team[id] != g_alarm_side
+			if ((is_side(g_match_team[id])) && g_match_team[id] != g_alarm_side
 				&& is_user_connected(id) && !is_user_bot(id))
 			{
 				alarm_show(id, dmsg, r, g, b, hold);
@@ -2271,7 +2406,7 @@ alarm_draw()
 		}
 	}
 
-	if (amsg[0] && (g_alarm_side == 1 || g_alarm_side == 2))
+	if (amsg[0] && (is_side(g_alarm_side)))
 	{
 		new r, g, b;
 		if (g_alarm_side == 1)
@@ -2315,7 +2450,7 @@ alarm_start(id, bool:force = false)
 	// side falls back to the objective cvar's own attackers, so the recipients
 	// are never "side zero".
 	g_alarm_side = get_pcvar_num(g_cv_objteam);
-	if (g_match_team[id] == 1 || g_match_team[id] == 2)
+	if (is_side(g_match_team[id]))
 	{
 		g_alarm_side = g_match_team[id];
 	}
@@ -2432,7 +2567,7 @@ bool:rename_bot(id, bool:apply = true)
 	}
 
 	new team = g_match_team[id];
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		// Back in spectator: give the number up so the next bot on that side can use it.
 		g_bot_slot[id] = 0;
@@ -2440,7 +2575,14 @@ bool:rename_bot(id, bool:apply = true)
 	}
 
 	new prefix[32];
-	get_pcvar_string(team == 1 ? g_cv_botname1 : g_cv_botname2, prefix, charsmax(prefix));
+	if (team > 2)
+	{
+		team_short(team, prefix, charsmax(prefix));   // sides 3 and 4: their short name
+	}
+	else
+	{
+		get_pcvar_string(team == 1 ? g_cv_botname1 : g_cv_botname2, prefix, charsmax(prefix));
+	}
 	if (!prefix[0])
 	{
 		return false;   // blank prefix means leave this side's names alone
@@ -2534,7 +2676,7 @@ bool:bot_needs_flow(id)
 	tsname[0] = 0;
 	get_user_team(id, tsname, charsmax(tsname));
 	new t = tsm_team_from_name(tsname);
-	if ((t != 1 && t != 2) || g_match_team[id] != t)
+	if ((!is_side(t)) || g_match_team[id] != t)
 	{
 		return true;
 	}
@@ -2616,7 +2758,7 @@ humans_playing()
 	for (new i = 0; i < pnum; i++)
 	{
 		if (!is_user_bot(players[i])
-			&& (g_match_team[players[i]] == 1 || g_match_team[players[i]] == 2))
+			&& (is_side(g_match_team[players[i]])))
 		{
 			n++;
 		}
@@ -2678,7 +2820,7 @@ assign_bot(id)
 		from_mod = 0;
 	}
 
-	if (from_mod == 1 || from_mod == 2)
+	if (is_side(from_mod))
 	{
 		if (g_match_team[id] != from_mod)
 		{
@@ -2746,7 +2888,7 @@ assign_bot(id)
 		else
 		{
 			// Whichever side is short, so bots fill BOTH rather than stacking one.
-			team = (count_on_team(1) <= count_on_team(2)) ? 1 : 2;
+			team = side_smallest();
 		}
 
 		// Through set_ts_team, so rcbot and TS see the move too. A bot placed only in
@@ -2814,7 +2956,7 @@ assign_bot(id)
 
 bool:is_spectating(id)
 {
-	if (g_match_team[id] == 1 || g_match_team[id] == 2)
+	if (is_side(g_match_team[id]))
 	{
 		return false;
 	}
@@ -2852,17 +2994,17 @@ live_spectator_index()
 		return 0;
 	}
 
-	new list[96];
+	new list[192];
 	get_cvar_string("mp_teamlist", list, charsmax(list));
 	if (!list[0])
 	{
 		return 0;
 	}
 
-	new rest[96], carry[96], name[32];
+	new rest[192], carry[192], name[32];
 	copy(rest, charsmax(rest), list);
 
-	for (new slot = 1; slot <= 4 && rest[0]; slot++)
+	for (new slot = 1; slot <= TSM_SIDES + 1 && rest[0]; slot++)
 	{
 		strtok(rest, name, charsmax(name), carry, charsmax(carry), ';', 0);
 		copy(rest, charsmax(rest), carry);
@@ -2894,7 +3036,7 @@ live_spectator_index()
  */
 set_ts_team(id, team)
 {
-	if (!is_user_connected(id) || team < 1 || team > 2)
+	if (!is_user_connected(id) || !is_side(team))
 	{
 		return;
 	}
@@ -3398,6 +3540,18 @@ parse_class(idx, const spec[])
 	}
 	if (g_class_scale[idx] < 0.80) { g_class_scale[idx] = 0.80; }
 	if (g_class_scale[idx] > 1.50) { g_class_scale[idx] = 1.50; }
+
+	// A class line names two sides. Side 3 takes side 1's kit and models, side 4 side 2's.
+	for (new s = 3; s <= TSM_SIDES; s++)
+	{
+		copy(g_class_model[idx][s], charsmax(g_class_model[][]), g_class_model[idx][s - 2]);
+		g_class_wcount[idx][s] = g_class_wcount[idx][s - 2];
+		for (new i = 0; i < g_class_wcount[idx][s]; i++)
+		{
+			g_class_wpn[idx][s][i]   = g_class_wpn[idx][s - 2][i];
+			g_class_clips[idx][s][i] = g_class_clips[idx][s - 2][i];
+		}
+	}
 }
 
 load_classes()
@@ -3510,7 +3664,7 @@ side_players()
 	new n = 0;
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (is_user_connected(p) && (g_match_team[p] == 1 || g_match_team[p] == 2))
+		if (is_user_connected(p) && (is_side(g_match_team[p])))
 		{
 			n++;
 		}
@@ -3919,7 +4073,7 @@ close_menu(id)
 /// A side picked from the menu: 0 and 1 are the two teams, anything else spectates.
 pick_side(id, item)
 {
-	if (item == 0 || item == 1)
+	if (item >= 0 && item < g_sides)
 	{
 		// Sides are fixed for the duration of a match. A late joiner waits it out, or, where tsm_latejoin lets him, waits for his side's next respawn.
 		new bool:late = false;
@@ -3930,7 +4084,7 @@ pick_side(id, item)
 				return;   // back in warmup: the side menu is offered to everyone in a moment
 			}
 			// Whoever plays a side keeps it; a person who waits on one may change it.
-			if (!late_join_open(item + 1) || ((g_match_team[id] == 1 || g_match_team[id] == 2) && !g_late[id]))
+			if (!late_join_open(item + 1) || ((is_side(g_match_team[id])) && !g_late[id]))
 			{
 				match_chat(id, "[MATCH] A match is already in progress -- join when it finishes.");
 				center_tell(id, "A match is in progress: join the next one.");
@@ -3975,32 +4129,41 @@ pick_side(id, item)
 
 		if (!equali(bmode, "off") && !equali(bmode, "warn") && !mode_flag(TSM_MODE_SIDE2_BOTS))
 		{
-			new n1 = count_on_team(1);
-			new n2 = count_on_team(2);
-
-			// A late joiner changing sides is counted off the one he leaves.
-			if (g_late[id])
+			new n[TSM_SIDES + 1];
+			for (new s = 1; s <= g_sides; s++)
 			{
-				if (g_match_team[id] == 1) { n1--; } else if (g_match_team[id] == 2) { n2--; }
+				// A late joiner changing sides is counted off the one he leaves.
+				n[s] = count_on_team(s) - ((g_late[id] && g_match_team[id] == s) ? 1 : 0);
 			}
 
 			// Their own arrival counts towards the gap.
-			if (team == 1) { n1++; } else { n2++; }
+			n[team]++;
 
-			new gap = n1 - n2;
+			// the emptiest of the other sides
+			new least = 0;
+			for (new s = 1; s <= g_sides; s++)
+			{
+				if (s != team && (!least || n[s] < n[least]))
+				{
+					least = s;
+				}
+			}
+
+			new gap = n[team] - n[least];
 			if (gap < 0)
 			{
-				gap = -gap;
+				// With two sides either way round counts, as it did; with more, only a side that is too full is refused.
+				gap = (g_sides == 2) ? -gap : 0;
 			}
 
 			if (gap > get_pcvar_num(g_cv_balgap))
 			{
 				new other[32];
-				team_rawname(team == 1 ? 2 : 1, other, charsmax(other));
+				team_rawname(least, other, charsmax(other));
 				match_chat(id,
 					"[MATCH] %s is full relative to %s. Join %s instead.", name, other, other);
 				center_tell(id, "%s is full. Join %s instead.", name, other, other);
-				dbg("balance: refused %d joining team %d (would be %d v %d)", id, team, n1, n2);
+				dbg("balance: refused %d joining team %d (would be %d v %d)", id, team, n[team], n[least]);
 
 				g_team_menu_at[id] = 0.0;
 				set_task(0.5, "task_show_side", id + 2000);
@@ -4014,7 +4177,14 @@ pick_side(id, item)
 		// One call that moves them on BOTH sides. See set_ts_team().
 
 		new shown[48];
-		get_pcvar_string(team == 1 ? g_cv_t1label : g_cv_t2label, shown, charsmax(shown));
+		if (team > 2)
+		{
+			copy(shown, charsmax(shown), g_side_label[team]);
+		}
+		else
+		{
+			get_pcvar_string(team == 1 ? g_cv_t1label : g_cv_t2label, shown, charsmax(shown));
+		}
 		if (!shown[0])
 		{
 			copy(shown, charsmax(shown), name);
@@ -4058,10 +4228,11 @@ pick_side(id, item)
 	}
 }
 
-/// The side menu key press, 0-based: 1. and 2. are the teams, 3. spectates, 0. exits.
+/// The side menu key press, 0-based: 1. and 2. are the teams, 3. spectates, 0. exits. With three or four sides they come first
+/// and spectating is the number after the last.
 public team_menu_key(id, key)
 {
-	if (key <= 2)
+	if (key <= g_sides)
 	{
 		pick_side(id, key);
 	}
@@ -4118,9 +4289,24 @@ build_team_menu()
 		copy(l2, charsmax(l2), t2);
 	}
 
-	formatex(g_team_menu_text, charsmax(g_team_menu_text),
-		"\y1. Join %s^n2. Join %s^n\d3. Spectate Match\y^n^n0. Exit", l1, l2);
-	g_team_menu_keys = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9);
+	if (g_sides == 2)
+	{
+		formatex(g_team_menu_text, charsmax(g_team_menu_text),
+			"\y1. Join %s^n2. Join %s^n\d3. Spectate Match\y^n^n0. Exit", l1, l2);
+		g_team_menu_keys = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 9);
+	}
+	else
+	{
+		new at = formatex(g_team_menu_text, charsmax(g_team_menu_text), "\y1. Join %s^n2. Join %s^n", l1, l2);
+		g_team_menu_keys = (1 << 0) | (1 << 1) | (1 << 9);
+		for (new s = 3; s <= g_sides; s++)
+		{
+			at += formatex(g_team_menu_text[at], charsmax(g_team_menu_text) - at, "%d. Join %s^n", s, g_side_label[s]);
+			g_team_menu_keys |= (1 << (s - 1));
+		}
+		formatex(g_team_menu_text[at], charsmax(g_team_menu_text) - at, "\d%d. Spectate Match\y^n^n0. Exit", g_sides + 1);
+		g_team_menu_keys |= (1 << g_sides);
+	}
 	g_team_menu = 1;
 }
 
@@ -4188,7 +4374,7 @@ show_team_menu(id)
 	// The old rule refused the menu to anyone already on a side, which meant a player
 	// could never switch -- including off an over-full team the balance check was
 	// complaining about.
-	if ((g_match_team[id] == 1 || g_match_team[id] == 2)
+	if ((is_side(g_match_team[id]))
 		&& g_state != ST_WARMUP && g_state != ST_READYUP && !g_late[id])
 	{
 		return;
@@ -4213,8 +4399,21 @@ show_team_menu(id)
 	new sn1[32], sn2[32];
 	team_short(1, sn1, charsmax(sn1));
 	team_short(2, sn2, charsmax(sn2));
-	match_chat(id, "[MATCH] Sides: %s %d -- %d %s",
-		sn1, count_on_team(1), count_on_team(2), sn2);
+	if (g_sides == 2)
+	{
+		match_chat(id, "[MATCH] Sides: %s %d -- %d %s",
+			sn1, count_on_team(1), count_on_team(2), sn2);
+	}
+	else
+	{
+		new all[160], at = 0;
+		for (new s = 1; s <= g_sides; s++)
+		{
+			team_short(s, sn1, charsmax(sn1));
+			at += formatex(all[at], charsmax(all) - at, "%s%s %d", s > 1 ? " -- " : "", sn1, count_on_team(s));
+		}
+		match_chat(id, "[MATCH] Sides: %s", all);
+	}
 
 	// Every game gets the text menu; an H9 game draws it on a panel (h9_vgui.inc).
 	h9vgui_show_menu(id, g_team_menu_keys, g_team_menu_text, -1, TSM_SIDE_MENU, "tsm.side", "Pick a side");
@@ -4248,7 +4447,7 @@ public task_verify_join(taskid)
 	}
 
 	new want = g_match_team[id];
-	if (want != 1 && want != 2)
+	if (!is_side(want))
 	{
 		return;   // they are not trying to be on a side any more
 	}
@@ -4297,7 +4496,7 @@ public task_verify_join(taskid)
 		 * own teammates.
 		 */
 		new adopted = tsm_team_from_name(live);
-		if (adopted == 1 || adopted == 2)
+		if (is_side(adopted))
 		{
 			// Mirrored into g_side, which elimination does not clear: see g_side. Every route
 			// that puts somebody on a side has to set it, or they stop counting toward that
@@ -6053,6 +6252,9 @@ public plugin_natives()
 
 	// The mode API, for ts_uplink and ts_survival: include\tsm_api.inc documents each one.
 	register_native("tsm_mode_claim",    "native_mode_claim");
+	register_native("tsm_set_sides",     "native_set_sides");
+	register_native("tsm_set_side_name", "native_set_side_name");
+	register_native("tsm_set_side_class_model", "native_set_side_model");
 	register_native("tsm_mode_flag",     "native_mode_flag");
 	register_native("tsm_end_round",     "native_end_round");
 	register_native("tsm_reward_lives",  "native_reward_lives");
@@ -7431,10 +7633,14 @@ public plugin_cfg()
 	// validator replaces a name left blank with the literal word "empty" before anything here
 	// reads it, so a blank name never arrives blank: Create Game with the name box cleared
 	// produced a server called "empty" rather than one this names.
+	//
+	// "Half-Life" counts as unnamed too: it is the engine's own name for a server started with none (sv_init.c names it by the game
+	// library's description, and the game rules do not exist yet then, so reTS answers "Half-Life"). AMX Mod X's info message then said
+	// "Welcome to Half-Life" over the screen every few minutes on a listen server.
 	new host[64];
 	get_cvar_string("hostname", host, charsmax(host));
 	trim(host);
-	if (!host[0] || equali(host, "empty"))
+	if (!host[0] || equali(host, "empty") || equal(host, "Half-Life"))
 	{
 		set_cvar_string("hostname", "Havoc 9 Server");
 	}
@@ -7710,8 +7916,7 @@ update_class_icon(id)
 		&& is_user_alive(id) != 0
 		&& !g_elim[id]
 		&& !unseen
-		&& g_match_team[id] >= 1
-		&& g_match_team[id] <= 2);
+		&& is_side(g_match_team[id]));
 
 	if (!want)
 	{
@@ -7796,8 +8001,8 @@ icon_view(owner, host)
 	// The other side sees it only as the sudden-death marker, and never over a cloaked Recon:
 	// the marker would point straight at the man the cloak is hiding.
 	if (g_sudden && g_state == ST_LIVE && get_pcvar_num(g_cv_sudden) > 0 && !g_cloaked[owner]
-		&& g_match_team[host] >= 1 && g_match_team[host] <= 2
-		&& g_match_team[owner] >= 1 && g_match_team[owner] <= 2
+		&& is_side(g_match_team[host])
+		&& is_side(g_match_team[owner])
 		&& icon_frame_for(resolved_class(owner) - 1, 2) >= 0)
 	{
 		return 2;
@@ -8259,7 +8464,7 @@ collect_spawns()
 		{
 			g_spawn_count = 0;
 			tlog("[TSM] Using configured spawns for %s (team1=%d team2=%d).",
-				g_mapname, g_spawn_t1_count, g_spawn_t2_count);
+				g_mapname, g_spawn_t_count[1], g_spawn_t_count[2]);
 			return;
 		}
 
@@ -8334,20 +8539,20 @@ collect_spawns()
  */
 partition_spawns()
 {
-	g_spawn_t1_count = 0;
-	g_spawn_t2_count = 0;
+	g_spawn_t_count[1] = 0;
+	g_spawn_t_count[2] = 0;
 
 	if (g_spawn_count < 2)
 	{
 		// Nothing to split. Both teams share what little there is.
 		for (new i = 0; i < g_spawn_count; i++)
 		{
-			copy_vec(g_spawn_t1[g_spawn_t1_count], g_spawns[i]);
-			g_spawn_t1_tier[g_spawn_t1_count] = 0;
-			g_spawn_t1_count++;
-			copy_vec(g_spawn_t2[g_spawn_t2_count], g_spawns[i]);
-			g_spawn_t2_tier[g_spawn_t2_count] = 0;
-			g_spawn_t2_count++;
+			copy_vec(g_spawn_t[1][g_spawn_t_count[1]], g_spawns[i]);
+			g_spawn_t_tier[1][g_spawn_t_count[1]] = 0;
+			g_spawn_t_count[1]++;
+			copy_vec(g_spawn_t[2][g_spawn_t_count[2]], g_spawns[i]);
+			g_spawn_t_tier[2][g_spawn_t_count[2]] = 0;
+			g_spawn_t_count[2]++;
 		}
 		tlog("[TSM] Only %d spawn(s) -- teams share them.", g_spawn_count);
 		return;
@@ -8376,26 +8581,26 @@ partition_spawns()
 		new Float:db = get_distance_f(g_spawns[k], g_spawns[best_b]);
 		if (da <= db)
 		{
-			if (g_spawn_t1_count < sizeof(g_spawn_t1))
+			if (g_spawn_t_count[1] < TSM_MAXSPAWNS)
 			{
-				copy_vec(g_spawn_t1[g_spawn_t1_count], g_spawns[k]);
-				g_spawn_t1_tier[g_spawn_t1_count] = 0;
-				g_spawn_t1_count++;
+				copy_vec(g_spawn_t[1][g_spawn_t_count[1]], g_spawns[k]);
+				g_spawn_t_tier[1][g_spawn_t_count[1]] = 0;
+				g_spawn_t_count[1]++;
 			}
 		}
 		else
 		{
-			if (g_spawn_t2_count < sizeof(g_spawn_t2))
+			if (g_spawn_t_count[2] < TSM_MAXSPAWNS)
 			{
-				copy_vec(g_spawn_t2[g_spawn_t2_count], g_spawns[k]);
-				g_spawn_t2_tier[g_spawn_t2_count] = 0;
-				g_spawn_t2_count++;
+				copy_vec(g_spawn_t[2][g_spawn_t_count[2]], g_spawns[k]);
+				g_spawn_t_tier[2][g_spawn_t_count[2]] = 0;
+				g_spawn_t_count[2]++;
 			}
 		}
 	}
 
 	tlog("[TSM] Spawn clusters: team1=%d team2=%d (anchors %.0f units apart).",
-		g_spawn_t1_count, g_spawn_t2_count, best_d);
+		g_spawn_t_count[1], g_spawn_t_count[2], best_d);
 }
 
 copy_vec(Float:dest[3], const Float:src[3])
@@ -8424,7 +8629,7 @@ copy_vec(Float:dest[3], const Float:src[3])
  */
 bool:try_set_team(id, team)
 {
-	if (!is_user_connected(id) || team < 1 || team > 2)
+	if (!is_user_connected(id) || !is_side(team))
 	{
 		return false;
 	}
@@ -8491,7 +8696,11 @@ reassert_team(id)
  */
 team_label(team, out[], len, bool:upper)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_name[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(team_name_cvar(1), out, len);
 	}
@@ -8608,11 +8817,7 @@ bool:balance_ok()
 		return true;
 	}
 
-	new gap = count_on_team(1) - count_on_team(2);
-	if (gap < 0)
-	{
-		gap = -gap;
-	}
+	new gap = count_on_team(side_largest()) - count_on_team(side_smallest());
 
 	if (gap <= get_pcvar_num(g_cv_balgap))
 	{
@@ -8632,7 +8837,11 @@ bool:balance_ok()
  */
 team_rawname(team, out[], len)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_name[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(team_name_cvar(1), out, len);
 	}
@@ -8670,6 +8879,14 @@ tsm_team_from_name(const name[])
 	{
 		return 2;
 	}
+	for (new t = 3; t <= g_sides; t++)
+	{
+		team_rawname(t, t1, charsmax(t1));
+		if (t1[0] && equali(name, t1))
+		{
+			return t;
+		}
+	}
 	return 0;
 }
 
@@ -8685,7 +8902,11 @@ tsm_team_from_name(const name[])
  */
 team_display(team, out[], len)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_label[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(g_cv_t1label, out, len);
 	}
@@ -8702,7 +8923,11 @@ team_display(team, out[], len)
 
 team_short(team, out[], len)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_short[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(g_cv_t1short, out, len);
 	}
@@ -8814,17 +9039,10 @@ id_of_first_teamless()
 /// The team that needs people, or 0 when the teams are even enough.
 balance_short_team()
 {
-	new n1 = count_on_team(1);
-	new n2 = count_on_team(2);
-	new allowed = get_pcvar_num(g_cv_balgap);
-
-	if (n1 - n2 > allowed)
+	new small = side_smallest();
+	if (count_on_team(side_largest()) - count_on_team(small) > get_pcvar_num(g_cv_balgap))
 	{
-		return 2;
-	}
-	if (n2 - n1 > allowed)
-	{
-		return 1;
+		return small;
 	}
 	return 0;
 }
@@ -8874,7 +9092,7 @@ autofill_teams()
 		{
 			new id = players[i];
 
-			if (g_match_team[id] == 1 || g_match_team[id] == 2)
+			if (is_side(g_match_team[id]))
 			{
 				continue;   // already playing
 			}
@@ -8883,21 +9101,15 @@ autofill_teams()
 				continue;
 			}
 
-			new n1 = count_on_team(1);
-			new n2 = count_on_team(2);
-			new gap = n1 - n2;
-			if (gap < 0)
-			{
-				gap = -gap;
-			}
+			new short_team = side_smallest();
+			new small = count_on_team(short_team);
+			new big = count_on_team(side_largest());
 
-			// Both sides are fine, or neither has anyone -- nothing to fill.
-			if (gap <= allowed && n1 > 0 && n2 > 0)
+			// Every side is fine, and none stands empty -- nothing to fill.
+			if (big - small <= allowed && small > 0)
 			{
 				return;
 			}
-
-			new short_team = (n1 <= n2) ? 1 : 2;
 
 			g_locked_out[id] = false;
 			g_spectator[id] = false;
@@ -8912,7 +9124,7 @@ autofill_teams()
 			new nm[32];
 			get_user_name(id, nm, charsmax(nm));
 			all_print("[MATCH] %s joins %s to even the sides.", nm, shown);
-			dbg("autofill: %d -> team %d (was %d v %d)", id, short_team, n1, n2);
+			dbg("autofill: %d -> team %d (was %d against %d)", id, short_team, small, big);
 		}
 	}
 }
@@ -8937,11 +9149,7 @@ public cmd_shuffle(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	new big = 1;
-	if (short_team == 1)
-	{
-		big = 2;
-	}
+	new big = side_largest();
 
 	new players[TSM_SLOTS], pnum, moved = 0;
 	get_players(players, pnum, g_pf);
@@ -8978,23 +9186,20 @@ public cmd_shuffle(id, level, cid)
 
 add_cfg_spawn(team, const Float:org[3], const Float:ang[3], tier = 0)
 {
-	if (team == 1 && g_spawn_t1_count < sizeof(g_spawn_t1))
-	{
-		copy_vec(g_spawn_t1[g_spawn_t1_count], org);
-		g_spawn_t1_tier[g_spawn_t1_count] = tier;
-		copy_vec(g_ang_t1[g_spawn_t1_count], ang);
-		g_spawn_t1_count++;
-	}
-	else if (team == 2 && g_spawn_t2_count < sizeof(g_spawn_t2))
-	{
-		copy_vec(g_spawn_t2[g_spawn_t2_count], org);
-		g_spawn_t2_tier[g_spawn_t2_count] = tier;
-		copy_vec(g_ang_t2[g_spawn_t2_count], ang);
-		g_spawn_t2_count++;
-	}
-	else
+	if (team < 1 || team > TSM_SIDES || g_spawn_t_count[team] >= TSM_MAXSPAWNS)
 	{
 		return 0;
+	}
+	new at = g_spawn_t_count[team];
+	copy_vec(g_spawn_t[team][at], org);
+	g_spawn_t_tier[team][at] = tier;
+	copy_vec(g_ang_t[team][at], ang);
+	g_spawn_t_count[team]++;
+
+	// A point of side 3 or 4 is read before the mode has said how many sides there are: it is only kept.
+	if (team > 2)
+	{
+		return 1;
 	}
 
 	g_cfg_spawns++;
@@ -9053,7 +9258,7 @@ public srv_spawn()
 		tier = str_to_num(a);
 	}
 
-	if (team < 1 || team > 2)
+	if (team < 1 || team > TSM_SIDES)
 	{
 		server_print("[TSM] tsm_spawn: team must be 1 or 2, got %d", team);
 		return PLUGIN_HANDLED;
@@ -9076,8 +9281,7 @@ spawn_cfg_path(path[], len)
 load_spawn_cfg()
 {
 	g_cfg_spawns = 0;
-	g_spawn_t1_count = 0;
-	g_spawn_t2_count = 0;
+	arrayset(g_spawn_t_count, 0, sizeof g_spawn_t_count);
 	g_spawns_have_angles = false;
 
 	new path[160];
@@ -9092,7 +9296,7 @@ load_spawn_cfg()
 	server_cmd("exec %s", path);
 	server_exec();
 	tlog("[TSM] Loaded %d spawn(s) from %s (team1=%d team2=%d)",
-		g_cfg_spawns, path, g_spawn_t1_count, g_spawn_t2_count);
+		g_cfg_spawns, path, g_spawn_t_count[1], g_spawn_t_count[2]);
 
 	prune_map_spawns();
 	return g_cfg_spawns;
@@ -9143,21 +9347,14 @@ prune_map_spawns()
 
 	new dropped = 0;
 
-	for (new team = 1; team <= 2; team++)
+	for (new team = 1; team <= TSM_SIDES; team++)
 	{
-		new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+		new count = g_spawn_t_count[team];
 
 		for (new i = count - 1; i >= 0; i--)
 		{
 			new Float:org[3];
-			if (team == 1)
-			{
-				copy_vec(org, g_spawn_t1[i]);
-			}
-			else
-			{
-				copy_vec(org, g_spawn_t2[i]);
-			}
+			copy_vec(org, g_spawn_t[team][i]);
 
 			if (!is_map_spawn(org))
 			{
@@ -9167,18 +9364,9 @@ prune_map_spawns()
 			// Shuffle the rest down over the hole, exactly as amx_tsm_spawn_del does.
 			for (new k = i; k < count - 1; k++)
 			{
-				if (team == 1)
-				{
-					copy_vec(g_spawn_t1[k], g_spawn_t1[k + 1]);
-					copy_vec(g_ang_t1[k], g_ang_t1[k + 1]);
-					g_spawn_t1_tier[k] = g_spawn_t1_tier[k + 1];
-				}
-				else
-				{
-					copy_vec(g_spawn_t2[k], g_spawn_t2[k + 1]);
-					copy_vec(g_ang_t2[k], g_ang_t2[k + 1]);
-					g_spawn_t2_tier[k] = g_spawn_t2_tier[k + 1];
-				}
+				copy_vec(g_spawn_t[team][k], g_spawn_t[team][k + 1]);
+				copy_vec(g_ang_t[team][k], g_ang_t[team][k + 1]);
+				g_spawn_t_tier[team][k] = g_spawn_t_tier[team][k + 1];
 			}
 
 			count--;
@@ -9187,19 +9375,12 @@ prune_map_spawns()
 				team, i + 1, org[0], org[1], org[2]);
 		}
 
-		if (team == 1)
-		{
-			g_spawn_t1_count = count;
-		}
-		else
-		{
-			g_spawn_t2_count = count;
-		}
+		g_spawn_t_count[team] = count;
 	}
 
 	if (dropped)
 	{
-		g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+		g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 		tlog("[TSM] Pruned %d map spawn(s) from the custom set. Run amx_tsm_spawn_save to keep it that way.",
 			dropped);
 	}
@@ -9221,7 +9402,7 @@ public cmd_spawn_add(id, level, cid)
 	new a[8];
 	read_argv(1, a, charsmax(a));
 	new team = str_to_num(a);
-	if (team < 1 || team > 2)
+	if (!is_side(team))
 	{
 		console_print(id, "[TSM] usage: amx_tsm_spawn_add <1|2> [tier]");
 		return PLUGIN_HANDLED;
@@ -9266,10 +9447,10 @@ public cmd_spawn_add(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	new n = g_spawn_t2_count;
+	new n = g_spawn_t_count[2];
 	if (team == 1)
 	{
-		n = g_spawn_t1_count;
+		n = g_spawn_t_count[1];
 	}
 	console_print(id, "[TSM] Team %d spawn #%d added at %.0f %.0f %.0f. Run amx_tsm_spawn_save to keep it.",
 		team, n, org[0], org[1], org[2]);
@@ -9296,8 +9477,8 @@ public cmd_spawn_del(id, level, cid)
 	read_argv(2, a, charsmax(a));
 	new n = str_to_num(a);
 
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
-	if (team < 1 || team > 2 || n < 1 || n > count)
+	new count = g_spawn_t_count[(team >= 1 && team <= TSM_SIDES) ? team : 2];
+	if (!is_side(team) || n < 1 || n > count)
 	{
 		console_print(id, "[TSM] usage: amx_tsm_spawn_del <1|2> <1..%d>", count);
 		return PLUGIN_HANDLED;
@@ -9306,71 +9487,36 @@ public cmd_spawn_del(id, level, cid)
 	// Shuffle the rest down over the hole.
 	for (new i = n - 1; i < count - 1; i++)
 	{
-		if (team == 1)
-		{
-			copy_vec(g_spawn_t1[i], g_spawn_t1[i + 1]);
-			copy_vec(g_ang_t1[i], g_ang_t1[i + 1]);
-			g_spawn_t1_tier[i] = g_spawn_t1_tier[i + 1];
-		}
-		else
-		{
-			copy_vec(g_spawn_t2[i], g_spawn_t2[i + 1]);
-			copy_vec(g_ang_t2[i], g_ang_t2[i + 1]);
-			g_spawn_t2_tier[i] = g_spawn_t2_tier[i + 1];
-		}
+		copy_vec(g_spawn_t[team][i], g_spawn_t[team][i + 1]);
+		copy_vec(g_ang_t[team][i], g_ang_t[team][i + 1]);
+		g_spawn_t_tier[team][i] = g_spawn_t_tier[team][i + 1];
 	}
 
-	if (team == 1)
-	{
-		g_spawn_t1_count--;
-	}
-	else
-	{
-		g_spawn_t2_count--;
-	}
-	g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+	g_spawn_t_count[team]--;
+	g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 
 	console_print(id, "[TSM] Removed team %d spawn #%d. team1=%d team2=%d. Run amx_tsm_spawn_save to keep it.",
-		team, n, g_spawn_t1_count, g_spawn_t2_count);
+		team, n, g_spawn_t_count[1], g_spawn_t_count[2]);
 	return PLUGIN_HANDLED;
 }
 
 /// Removes one forward tier's points from a team's list, keeping the rest in order.
 drop_tier(team, tier)
 {
-	if (team == 1)
+	new n = 0;
+	for (new i = 0; i < g_spawn_t_count[team]; i++)
 	{
-		new n = 0;
-		for (new i = 0; i < g_spawn_t1_count; i++)
+		if (g_spawn_t_tier[team][i] == tier)
 		{
-			if (g_spawn_t1_tier[i] == tier)
-			{
-				continue;
-			}
-			copy_vec(g_spawn_t1[n], g_spawn_t1[i]);
-			copy_vec(g_ang_t1[n], g_ang_t1[i]);
-			g_spawn_t1_tier[n] = g_spawn_t1_tier[i];
-			n++;
+			continue;
 		}
-		g_spawn_t1_count = n;
+		copy_vec(g_spawn_t[team][n], g_spawn_t[team][i]);
+		copy_vec(g_ang_t[team][n], g_ang_t[team][i]);
+		g_spawn_t_tier[team][n] = g_spawn_t_tier[team][i];
+		n++;
 	}
-	else
-	{
-		new n = 0;
-		for (new i = 0; i < g_spawn_t2_count; i++)
-		{
-			if (g_spawn_t2_tier[i] == tier)
-			{
-				continue;
-			}
-			copy_vec(g_spawn_t2[n], g_spawn_t2[i]);
-			copy_vec(g_ang_t2[n], g_ang_t2[i]);
-			g_spawn_t2_tier[n] = g_spawn_t2_tier[i];
-			n++;
-		}
-		g_spawn_t2_count = n;
-	}
-	g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+	g_spawn_t_count[team] = n;
+	g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 }
 public cmd_spawn_clear(id, level, cid)
 {
@@ -9390,6 +9536,35 @@ public cmd_spawn_clear(id, level, cid)
 		drop = str_to_num(tierarg);
 	}
 
+	// Sides 3 and 4, where the match has them: a 3 or a 4 means that side alone, "all" takes them along.
+	if (team > 2 && is_side(team))
+	{
+		if (drop >= 0)
+		{
+			drop_tier(team, drop);
+		}
+		else
+		{
+			g_spawn_t_count[team] = 0;
+		}
+		console_print(id, "[TSM] Team %d spawns cleared, %d left. Run amx_tsm_spawn_save to keep it.", team, g_spawn_t_count[team]);
+		return PLUGIN_HANDLED;
+	}
+	for (new s = 3; s <= g_sides; s++)
+	{
+		if (team != 1 && team != 2)
+		{
+			if (drop >= 0)
+			{
+				drop_tier(s, drop);
+			}
+			else
+			{
+				g_spawn_t_count[s] = 0;
+			}
+		}
+	}
+
 	if (drop >= 0)
 	{
 		if (team != 2)
@@ -9405,17 +9580,17 @@ public cmd_spawn_clear(id, level, cid)
 	{
 		if (team != 2)
 		{
-			g_spawn_t1_count = 0;
+			g_spawn_t_count[1] = 0;
 		}
 		if (team != 1)
 		{
-			g_spawn_t2_count = 0;
+			g_spawn_t_count[2] = 0;
 		}
 	}
 
-	g_cfg_spawns = g_spawn_t1_count + g_spawn_t2_count;
+	g_cfg_spawns = g_spawn_t_count[1] + g_spawn_t_count[2];
 	console_print(id, "[TSM] Cleared. team1=%d team2=%d. Run amx_tsm_spawn_save to persist.",
-		g_spawn_t1_count, g_spawn_t2_count);
+		g_spawn_t_count[1], g_spawn_t_count[2]);
 	return PLUGIN_HANDLED;
 }
 
@@ -9435,15 +9610,23 @@ public cmd_spawn_list(id, level, cid)
 	console_print(id, "[TSM] Map %s -- %d configured spawn(s), facing stored: %s",
 		g_mapname, g_cfg_spawns, angnote);
 
-	for (new i = 0; i < g_spawn_t1_count; i++)
+	for (new i = 0; i < g_spawn_t_count[1]; i++)
 	{
 		console_print(id, "  T1 #%d  %.0f %.0f %.0f  yaw %.0f  tier %d",
-			i + 1, g_spawn_t1[i][0], g_spawn_t1[i][1], g_spawn_t1[i][2], g_ang_t1[i][1], g_spawn_t1_tier[i]);
+			i + 1, g_spawn_t[1][i][0], g_spawn_t[1][i][1], g_spawn_t[1][i][2], g_ang_t[1][i][1], g_spawn_t_tier[1][i]);
 	}
-	for (new i = 0; i < g_spawn_t2_count; i++)
+	for (new i = 0; i < g_spawn_t_count[2]; i++)
 	{
 		console_print(id, "  T2 #%d  %.0f %.0f %.0f  yaw %.0f  tier %d",
-			i + 1, g_spawn_t2[i][0], g_spawn_t2[i][1], g_spawn_t2[i][2], g_ang_t2[i][1], g_spawn_t2_tier[i]);
+			i + 1, g_spawn_t[2][i][0], g_spawn_t[2][i][1], g_spawn_t[2][i][2], g_ang_t[2][i][1], g_spawn_t_tier[2][i]);
+	}
+	for (new s = 3; s <= TSM_SIDES; s++)
+	{
+		for (new i = 0; i < g_spawn_t_count[s]; i++)
+		{
+			console_print(id, "  T%d #%d  %.0f %.0f %.0f  yaw %.0f  tier %d", s,
+				i + 1, g_spawn_t[s][i][0], g_spawn_t[s][i][1], g_spawn_t[s][i][2], g_ang_t[s][i][1], g_spawn_t_tier[s][i]);
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -9488,29 +9671,44 @@ public cmd_spawn_save(id, level, cid)
 	 */
 	new written = 0, skipped = 0;
 
-	for (new i = 0; i < g_spawn_t1_count; i++)
+	for (new i = 0; i < g_spawn_t_count[1]; i++)
 	{
-		if (is_map_spawn(g_spawn_t1[i]))
+		if (is_map_spawn(g_spawn_t[1][i]))
 		{
 			skipped++;
 			continue;
 		}
 		formatex(line, charsmax(line), "tsm_spawn 1 %.2f %.2f %.2f %.2f %.2f %d",
-			g_spawn_t1[i][0], g_spawn_t1[i][1], g_spawn_t1[i][2], g_ang_t1[i][0], g_ang_t1[i][1], g_spawn_t1_tier[i]);
+			g_spawn_t[1][i][0], g_spawn_t[1][i][1], g_spawn_t[1][i][2], g_ang_t[1][i][0], g_ang_t[1][i][1], g_spawn_t_tier[1][i]);
 		write_file(path, line);
 		written++;
 	}
-	for (new i = 0; i < g_spawn_t2_count; i++)
+	for (new i = 0; i < g_spawn_t_count[2]; i++)
 	{
-		if (is_map_spawn(g_spawn_t2[i]))
+		if (is_map_spawn(g_spawn_t[2][i]))
 		{
 			skipped++;
 			continue;
 		}
 		formatex(line, charsmax(line), "tsm_spawn 2 %.2f %.2f %.2f %.2f %.2f %d",
-			g_spawn_t2[i][0], g_spawn_t2[i][1], g_spawn_t2[i][2], g_ang_t2[i][0], g_ang_t2[i][1], g_spawn_t2_tier[i]);
+			g_spawn_t[2][i][0], g_spawn_t[2][i][1], g_spawn_t[2][i][2], g_ang_t[2][i][0], g_ang_t[2][i][1], g_spawn_t_tier[2][i]);
 		write_file(path, line);
 		written++;
+	}
+	for (new s = 3; s <= TSM_SIDES; s++)
+	{
+		for (new i = 0; i < g_spawn_t_count[s]; i++)
+		{
+			if (is_map_spawn(g_spawn_t[s][i]))
+			{
+				skipped++;
+				continue;
+			}
+			formatex(line, charsmax(line), "tsm_spawn %d %.2f %.2f %.2f %.2f %.2f %d", s,
+				g_spawn_t[s][i][0], g_spawn_t[s][i][1], g_spawn_t[s][i][2], g_ang_t[s][i][0], g_ang_t[s][i][1], g_spawn_t_tier[s][i]);
+			write_file(path, line);
+			written++;
+		}
 	}
 
 	console_print(id, "[TSM] Saved %d spawn(s) to %s", written, path);
@@ -9546,27 +9744,16 @@ public cmd_spawn_tp(id, level, cid)
 	read_argv(2, a, charsmax(a));
 	new n = str_to_num(a);
 
-	new count = g_spawn_t2_count;
-	if (team == 1)
-	{
-		count = g_spawn_t1_count;
-	}
+	new count = g_spawn_t_count[(team >= 1 && team <= TSM_SIDES) ? team : 2];
 
-	if (team < 1 || team > 2 || n < 1 || n > count)
+	if (!is_side(team) || n < 1 || n > count)
 	{
 		console_print(id, "[TSM] usage: amx_tsm_spawn_tp <1|2> <1..%d>", count);
 		return PLUGIN_HANDLED;
 	}
 
 	new Float:org[3];
-	if (team == 1)
-	{
-		copy_vec(org, g_spawn_t1[n - 1]);
-	}
-	else
-	{
-		copy_vec(org, g_spawn_t2[n - 1]);
-	}
+	copy_vec(org, g_spawn_t[team][n - 1]);
 
 	engfunc(EngFunc_SetOrigin, id, org);
 	console_print(id, "[TSM] Teleported to team %d spawn #%d.", team, n);
@@ -9791,7 +9978,7 @@ cmd_forfeit(id)
 	}
 
 	new team = g_match_team[id];
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		match_chat(id, "[MATCH] You are not on a side.");
 		center_tell(id, "You are not on a side.");
@@ -9843,6 +10030,22 @@ cmd_forfeit(id)
 
 	// Everyone on that side agreed. The other takes it, by the same path an emptied
 	// side is taken on: score, announce, end, back to warmup.
+	// With three or four sides one side's giving up ends nothing for the others: its people go to the spectators, and
+	// the match goes on (check_match_viable ends it once only one side has anybody left).
+	if (g_sides > 2)
+	{
+		all_print("[MATCH] %s forfeits and leaves the match.", tname);
+		tlog("[TSM] side %d forfeited: all %d human player(s) agreed.", team, want);
+		for (new i = 0; i < pnum; i++)
+		{
+			if (tsm_live_team_of(players[i]) == team)
+			{
+				force_spectator(players[i]);
+			}
+		}
+		return PLUGIN_HANDLED;
+	}
+
 	new w = (team == 1) ? 2 : 1;
 	new wname[48];
 	team_display(w, wname, charsmax(wname));
@@ -10060,7 +10263,7 @@ public cmd_model(id)
 	console_print(id, "[TSM] last written: %s", g_model_last[id][0] ? g_model_last[id] : "(none)");
 
 	// The list it was drawn from, so a truncated list is visible from in game.
-	if (ci >= 0 && ci < g_class_count && team >= 1 && team <= 2)
+	if (ci >= 0 && ci < g_class_count && is_side(team))
 	{
 		new list[TSM_MODELLIST];
 		copy(list, charsmax(list), g_class_model[ci][team]);
@@ -10572,7 +10775,7 @@ public cmd_watch_join(id)
 		}
 		// Where tsm_latejoin lets a person take a side now, the console's jointeam is the same ask as the side menu's.
 		new lt = str_to_num(arg);
-		if ((lt == 1 || lt == 2) && late_join_open(lt))
+		if ((is_side(lt)) && late_join_open(lt))
 		{
 			pick_side(id, lt - 1);
 			return PLUGIN_HANDLED;
@@ -10596,7 +10799,7 @@ public cmd_watch_join(id)
 	before[0] = 0;
 	new bnum = get_user_team(id, before, charsmax(before));
 
-	new list[64];
+	new list[192];
 	get_cvar_string("mp_teamlist", list, charsmax(list));
 
 	dbg("JOIN WATCH: %d sent '%s %s' -- team was #%d '%s', mp_teamlist='%s'",
@@ -10755,7 +10958,7 @@ public cmd_teaminfo(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	new list[64], models[96];
+	new list[192], models[96];
 	get_cvar_string("mp_teamlist", list, charsmax(list));
 	get_cvar_string("mp_teammodels", models, charsmax(models));
 
@@ -10815,7 +11018,7 @@ public cmd_team(id)
 			return PLUGIN_HANDLED;
 		}
 		// Where tsm_latejoin lets a person take a side now, .team offers him the menu; so it does a late joiner who waits on one, to change it.
-		if ((late_join_open(1) || late_join_open(2)) && ((g_match_team[id] != 1 && g_match_team[id] != 2) || g_late[id]))
+		if (late_join_any() && ((!is_side(g_match_team[id])) || g_late[id]))
 		{
 			if (!g_team_menu)
 			{
@@ -10918,7 +11121,7 @@ public cmd_simwin(id, level, cid)
 	new a[8];
 	read_argv(1, a, charsmax(a));
 	new team = str_to_num(a);
-	if (team < 1 || team > 2)
+	if (!is_side(team))
 	{
 		console_print(id, "[TSM] usage: amx_tsm_simwin <1|2>");
 		return PLUGIN_HANDLED;
@@ -10997,7 +11200,7 @@ set_class_model(id, ci)
 	}
 
 	new team = g_match_team[id];
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		return;
 	}
@@ -11013,6 +11216,10 @@ set_class_model(id, ci)
 	 */
 	new list[TSM_MODELLIST];
 	copy(list, charsmax(list), g_class_model[ci][team]);
+	if (team > 2 && g_faction_model[ci][team][0])
+	{
+		copy(list, charsmax(list), g_faction_model[ci][team]);
+	}
 
 	if (!list[0] && g_class_count > 0)
 	{
@@ -11228,7 +11435,7 @@ apply_class(id)
 	// Weapons are per team: Assault carries an M4A1 for MSR and an AK47 for the
 	// Insurrectionists, off one class and one menu entry.
 	new team = g_match_team[id];
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		team = 1;
 	}
@@ -11830,7 +12037,7 @@ give_class_weapons(id)
 	}
 
 	new team = g_match_team[id];
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		team = 1;
 	}
@@ -12408,7 +12615,7 @@ arm_give_kit(id)
 	if (ciH >= 0 && ciH < g_class_count)
 	{
 		new teamH = g_match_team[id];
-		if (teamH != 1 && teamH != 2)
+		if (!is_side(teamH))
 		{
 			teamH = 1;
 		}
@@ -12529,7 +12736,7 @@ public task_arm_respawn(taskid)
 	if (g_state == ST_LIVE)
 	{
 		if (!g_armed[id] && is_user_alive(id)
-			&& (tsm_live_team_of(id) == 1 || tsm_live_team_of(id) == 2))
+			&& (is_side(tsm_live_team_of(id))))
 		{
 			arm_give_kit(id);
 			officer_powerup(id);   // the Officer's kung fu, as at the round start: nothing before this arm gave it
@@ -12897,7 +13104,7 @@ mech_bay_fill(id)
 		return;
 	}
 	new team = g_match_team[id];
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		team = 1;
 	}
@@ -14311,7 +14518,7 @@ resupply_one_bot()
 		{
 			continue;
 		}
-		if (g_match_team[id] != 1 && g_match_team[id] != 2)
+		if (!is_side(g_match_team[id]))
 		{
 			continue;
 		}
@@ -14722,7 +14929,7 @@ public task_hover_info()
 		}
 
 		new team = g_match_team[id];
-		if (team != 1 && team != 2)
+		if (!is_side(team))
 		{
 			continue;
 		}
@@ -16298,7 +16505,7 @@ reward_lives(side)
 	// Where the lives are one pool a side's reward is its pool back up to what it started with.
 	if (mode_flag(TSM_MODE_LIFE_POOL))
 	{
-		for (new s = 1; s <= 2; s++)
+		for (new s = 1; s <= g_sides; s++)
 		{
 			if ((!side || side == s) && g_pool[s] < g_pool_start[s])
 			{
@@ -16315,7 +16522,7 @@ reward_lives(side)
 	{
 		id = players[i];
 		team = g_match_team[id];
-		if ((team != 1 && team != 2) || g_locked_out[id] || (side && team != side))
+		if ((!is_side(team)) || g_locked_out[id] || (side && team != side))
 		{
 			continue;
 		}
@@ -17608,7 +17815,7 @@ public fw_traceline(const Float:start[3], const Float:end[3], noMonsters, skip, 
 	g_traces_seen++;
 
 	new team = g_match_team[skip];
-	if (team != 1 && team != 2 || g_state != ST_LIVE)
+	if (!is_side(team) || g_state != ST_LIVE)
 	{
 		return FMRES_IGNORED;
 	}
@@ -17738,7 +17945,7 @@ handoff_target(id)
 /// Two players on one side: the match's own assignment where there is one, else the team name TS gave both.
 bool:handoff_same_side(a, b)
 {
-	if (g_match_team[a] == 1 || g_match_team[a] == 2)
+	if (is_side(g_match_team[a]))
 	{
 		return g_match_team[b] == g_match_team[a];
 	}
@@ -18330,7 +18537,7 @@ bool:turret_can_shoot(t, id, Float:muzzle[3])
 		{
 			// a faction's turret: its side's enemies (rp_refresh), whatever their match team
 		}
-		else if ((side != 1 && side != 2) || side == g_turret_side[t])
+		else if ((!is_side(side)) || side == g_turret_side[t])
 		{
 			return false;
 		}
@@ -18373,8 +18580,8 @@ turret_seek(t, Float:muzzle[3])
 	// the monsters too, while msscript says there are any: the nearest target of either kind
 	if (cvar_exists("msscript_hostiles") && get_cvar_num("msscript_hostiles") > 0)
 	{
-		new ent = -1;
-		while ((ent = engfunc(EngFunc_FindEntityInSphere, ent, muzzle, get_pcvar_float(g_cv_turret_range))) > 0)
+		new ent = 0;
+		while ((ent = h9_sphere_next(ent, muzzle, get_pcvar_float(g_cv_turret_range))) > 0)
 		{
 			if (ent <= g_maxplayers || !turret_can_shoot(t, ent, muzzle))
 			{
@@ -18568,7 +18775,7 @@ turret_fire(t, Float:pivot[3], Float:yaw, Float:pitch)
 	// Only the other side and monsters are ever hurt: a stray round through a teammate does nothing.
 	new bool:monster = turret_monster(hit);
 	if (monster || (hit >= 1 && hit <= g_maxplayers && is_user_alive(hit)
-		&& (g_match_team[hit] == 1 || g_match_team[hit] == 2) && g_match_team[hit] != g_turret_side[t]))
+		&& (is_side(g_match_team[hit])) && g_match_team[hit] != g_turret_side[t]))
 	{
 		// TS's TakeDamage draws no blood of its own: the burst where the round went in.
 		if (g_turret_blood)
@@ -18881,7 +19088,7 @@ cmd_turret(id)
 		return;
 	}
 	new side = g_match_team[id];
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return;
 	}
@@ -19185,7 +19392,7 @@ public rp_menu_key(id, key)
 /// ARP_H9Turrets (callfunc): a faction's turret of this side before the player. 1 when it stands.
 public TSM_RpTurretPlace(id, side)
 {
-	if (!g_turret_ok || (side != 1 && side != 2) || id < 1 || id > g_maxplayers || !is_user_alive(id))
+	if (!g_turret_ok || (!is_side(side)) || id < 1 || id > g_maxplayers || !is_user_alive(id))
 	{
 		return 0;
 	}
@@ -19489,7 +19696,7 @@ cmd_transporter(id)
 		return;
 	}
 	new side = g_match_team[id];
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return;
 	}
@@ -20207,7 +20414,7 @@ tsm_live_team_of(id)
 	 * classes all read, it simply becomes the source of truth. TS is still told, but
 	 * the match no longer depends on TS agreeing.
 	 */
-	if (g_match_team[id] == 1 || g_match_team[id] == 2)
+	if (is_side(g_match_team[id]))
 	{
 		return g_match_team[id];
 	}
@@ -20232,7 +20439,7 @@ tsm_live_team_of(id)
 
 	if (equali(mode, "number"))
 	{
-		if (tnum == 1 || tnum == 2)
+		if (is_side(tnum))
 		{
 			return tnum;
 		}
@@ -20253,6 +20460,14 @@ tsm_live_team_of(id)
 	{
 		return 2;
 	}
+	for (new t = 3; t <= g_sides; t++)
+	{
+		team_rawname(t, t1, charsmax(t1));
+		if (t1[0] && equali(tname, t1))
+		{
+			return t;
+		}
+	}
 	return 0;
 }
 
@@ -20268,7 +20483,7 @@ cache_teams()
 		// Never overwrite an assignment the player made themselves. This used to
 		// re-read TS every round, which would wipe a plugin-side team back to 0 the
 		// moment TS reported nothing.
-		if (g_match_team[id] == 1 || g_match_team[id] == 2)
+		if (is_side(g_match_team[id]))
 		{
 			continue;
 		}
@@ -20393,18 +20608,18 @@ pool_start()
 		return;
 	}
 
-	new count[3];
+	new count[TSM_SIDES + 1];
 	new players[TSM_SLOTS], pnum, id;
 	get_players(players, pnum, g_pf);
 	for (new i = 0; i < pnum; i++)
 	{
 		id = players[i];
-		if ((g_match_team[id] == 1 || g_match_team[id] == 2) && !g_late[id])
+		if ((is_side(g_match_team[id])) && !g_late[id])
 		{
 			count[g_match_team[id]]++;
 		}
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= g_sides; s++)
 	{
 		g_pool_start[s] = clamp(get_pcvar_num(g_cv_poolbase) + get_pcvar_num(g_cv_poolplayer) * count[s], 0, 4095);
 		g_pool[s] = g_pool_start[s];
@@ -20418,7 +20633,7 @@ pool_start()
 pool_death(victim)
 {
 	new side = g_match_team[victim];
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return;
 	}
@@ -20496,7 +20711,7 @@ pool_publish()
 		return;
 	}
 	g_pool_counting = true;
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= g_sides; s++)
 	{
 		new value = clamp(g_pool[s], 0, 4095) * 4096 + clamp(g_pool_start[s], 0, 4095);
 		if (value != g_pool_sent[s])
@@ -20514,7 +20729,7 @@ pool_sync(id)
 	{
 		return;
 	}
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= g_sides; s++)
 	{
 		pool_write(id, s, g_pool[s], g_pool_start[s]);
 	}
@@ -20608,7 +20823,7 @@ team_lives_left(team)
 {
 	if (mode_flag(TSM_MODE_LIFE_POOL))
 	{
-		return (team == 1 || team == 2) ? g_pool[team] : 0;
+		return (is_side(team)) ? g_pool[team] : 0;
 	}
 	new total = 0;
 	new players[TSM_SLOTS], pnum, id;
@@ -20646,8 +20861,10 @@ start_wave_clocks()
 
 	// Per side: a claimed mode can give a side its own interval (wave_interval), and the bots' side
 	// can wait for waves even with tsm_respawns 0 when the mode made it endless.
-	g_wave_left[1] = wave_interval(1);
-	g_wave_left[2] = wave_interval(2);
+	for (new t = 1; t <= g_sides; t++)
+	{
+		g_wave_left[t] = wave_interval(t);
+	}
 	g_wave_num[1] = 0;
 	g_wave_num[2] = 0;
 	if (side_respawns(1) || side_respawns(2))
@@ -20680,8 +20897,10 @@ lives_reset_round()
 	}
 
 	pool_clear();
-	g_wave_left[1] = 0.0;
-	g_wave_left[2] = 0.0;
+	for (new t = 1; t <= TSM_SIDES; t++)
+	{
+		g_wave_left[t] = 0.0;
+	}
 }
 
 /// Waves were switched off in a live round (tsm_respawns 0). Nobody waiting can come back now,
@@ -21039,7 +21258,7 @@ public task_wave_tick()
 		return;
 	}
 
-	for (new t = 1; t <= 2; t++)
+	for (new t = 1; t <= g_sides; t++)
 	{
 		// One side can lose its waves while the other keeps them -- tsm_respawns 0 under a
 		// mode whose bots' side is endless. Nobody left waiting on it may hold the round open.
@@ -21084,7 +21303,7 @@ public task_wave_tick()
 		}
 
 		new team = g_match_team[id];
-		if (team != 1 && team != 2)
+		if (!is_side(team))
 		{
 			continue;
 		}
@@ -21470,13 +21689,17 @@ public cmd_wave(id, level, cid)
 	new a[8];
 	read_argv(1, a, charsmax(a));
 	new team = str_to_num(a);
-	if (team == 1 || team == 2)
+	if (is_side(team))
 	{
 		console_print(id, "[TSM] Wave for team %d: %d revived.", team, fire_wave(team, true));
 	}
 	else
 	{
 		console_print(id, "[TSM] Waves for both teams: %d and %d revived.", fire_wave(1, true), fire_wave(2, true));
+		for (new s = 3; s <= g_sides; s++)
+		{
+			console_print(id, "[TSM] Wave for team %d: %d revived.", s, fire_wave(s, true));
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -22097,13 +22320,13 @@ bool:may_watch(viewer, cand)
 	{
 		return false;
 	}
-	if (g_match_team[cand] != 1 && g_match_team[cand] != 2)
+	if (!is_side(g_match_team[cand]))
 	{
 		return false;   // not playing, nothing to watch
 	}
 
 	new vteam = g_match_team[viewer];
-	if (vteam != 1 && vteam != 2)
+	if (!is_side(vteam))
 	{
 		return true;    // no side of their own: anyone will do
 	}
@@ -23139,7 +23362,7 @@ public task_late_native(taskid)
 	new id = taskid - 11500;
 	new lt = g_late_pick[id];
 	g_late_pick[id] = 0;
-	if (!is_user_connected(id) || (lt != 1 && lt != 2) || g_match_team[id] == 1 || g_match_team[id] == 2)
+	if (!is_user_connected(id) || (!is_side(lt)) || is_side(g_match_team[id]))
 	{
 		return;
 	}
@@ -23211,13 +23434,10 @@ public fw_userinfo(id, buffer)
 		new got[32];
 		engfunc(EngFunc_InfoKeyValue, buffer, "team", got, charsmax(got));
 
-		new t1[32], t2[32];
-		team_rawname(1, t1, charsmax(t1));
-		team_rawname(2, t2, charsmax(t2));
+		new lt = tsm_team_from_name(got);
 
-		if (got[0] && (equali(got, t1) || equali(got, t2)))
+		if (lt)
 		{
-			new lt = equali(got, t1) ? 1 : 2;
 			if (late_join_open(lt))
 			{
 				// Where tsm_latejoin lets him take it, this is the same ask as the side menu's, answered once this forward has returned.
@@ -23389,7 +23609,7 @@ check_team_names()
 	new n[32];
 	new limit = g_xash ? TSM_MAX_TEAMNAME_H9 : TSM_MAX_TEAMNAME; // H9 TEAMNAMES
 
-	for (new t = 1; t <= 2; t++)
+	for (new t = 1; t <= g_sides; t++)
 	{
 		team_rawname(t, n, charsmax(n));
 		if (n[0] && strlen(n) > limit)
@@ -23424,7 +23644,29 @@ force_team_list()
 
 	// Quoted: an unquoted semicolon ends the command early in the engine's command
 	// buffer, which silently drops everything after the first team.
-	if (sp[0])
+	if (g_sides > 2)
+	{
+		// Three or four sides. The library reads mp_teamlist only as the world spawns, long before the mode asked for
+		// them, so it is handed the list again (mp.dll's h9_teamlist). The first two names are the same as before.
+		new list[192], one[32], at = 0;
+		for (new t = 1; t <= g_sides; t++)
+		{
+			team_rawname(t, one, charsmax(one));
+			if (!one[0])
+			{
+				tlog("[TSM] side %d has no name: the team list stays as it is (tsm_set_side_name).", t);
+				return;
+			}
+			at += formatex(list[at], charsmax(list) - at, "%s%s", at ? ";" : "", one);
+		}
+		if (sp[0])
+		{
+			formatex(list[at], charsmax(list) - at, ";%s", sp);
+		}
+		server_cmd("mp_teamlist ^"%s^"", list);
+		server_cmd("h9_teamlist ^"%s^"", list);
+	}
+	else if (sp[0])
 	{
 		server_cmd("mp_teamlist ^"%s;%s;%s^"", t1, t2, sp);
 	}
@@ -23447,7 +23689,7 @@ force_team_list()
 	 * local variables regardless of what was actually sent, so it reported a two-team
 	 * list while the command above was setting three -- the log was wrong, not the code.
 	 */
-	new live[96];
+	new live[192];
 	get_cvar_string("mp_teamlist", live, charsmax(live));
 	tlog("[TSM] mp_teamlist is now '%s' (spectator slot %d).", live, live_spectator_index());
 
@@ -24084,7 +24326,7 @@ public fw_prethink(id)
 			/*
 			 * CHECKED, AND RESOLVED, EXACTLY ONCE PER HOLD. Without g_warmup_spread,
 			 * this ran every single frame of warmup/ready-up -- and place_at_spawn()
-			 * picks its destination from g_spawn_t1/g_spawn_t2, which are themselves
+			 * picks its destination from g_spawn_t, which are themselves
 			 * built FROM g_spawns (see where they're populated), so the point a body
 			 * was just moved to is, by construction, also within TSM_SPAWN_CLEARANCE
 			 * of an entry in g_spawns. The very next frame's on_spawn check found that
@@ -24637,7 +24879,7 @@ public msg_teamscore(msg_id, msg_dest, msg_entity)
 	new name[48];
 	get_msg_arg_string(1, name, charsmax(name));
 	new side = tsm_team_from_name(name);
-	if (side == 1 || side == 2)
+	if (is_side(side))
 	{
 		set_msg_arg_int(2, ARG_SHORT, g_points_side[side]);
 		set_msg_arg_int(3, ARG_SHORT, g_deaths_side[side]);
@@ -24670,7 +24912,7 @@ points_send_sides(to)
 		return;
 	}
 	new name[48];
-	for (new side = 1; side <= 2; side++)
+	for (new side = 1; side <= g_sides; side++)
 	{
 		team_rawname(side, name, charsmax(name));
 		if (!name[0])
@@ -24706,14 +24948,14 @@ points_add(id, pts, const why[])
 	}
 	g_points[id] += pts;
 	new side = g_match_team[id];
-	if (side == 1 || side == 2)
+	if (is_side(side))
 	{
 		g_points_side[side] += pts;
 	}
 	points_send(id);
 	points_send_sides(0);
 	dbg("points: %d %s%d for %s, now %d (side %d: %d)", id, (pts > 0) ? "+" : "", pts, why,
-		g_points[id], side, (side == 1 || side == 2) ? g_points_side[side] : 0);
+		g_points[id], side, (is_side(side)) ? g_points_side[side] : 0);
 	return pts;
 }
 
@@ -24726,7 +24968,7 @@ points_elimination(killer, victim)
 		return;
 	}
 	new vside = g_match_team[victim];
-	if (vside == 1 || vside == 2)
+	if (is_side(vside))
 	{
 		g_deaths_side[vside]++;
 	}
@@ -24793,10 +25035,11 @@ points_reset()
 {
 	arrayset(g_points, 0, sizeof g_points);
 	arrayset(g_carry_secs, 0, sizeof g_carry_secs);
-	g_points_side[1] = 0;
-	g_points_side[2] = 0;
-	g_deaths_side[1] = 0;
-	g_deaths_side[2] = 0;
+	for (new t = 1; t <= TSM_SIDES; t++)
+	{
+		g_points_side[t] = 0;
+		g_deaths_side[t] = 0;
+	}
 	if (!points_on())
 	{
 		return;
@@ -24838,7 +25081,7 @@ public native_points(plugin, params)
 public native_points_side(plugin, params)
 {
 	new side = get_param(1);
-	return (side == 1 || side == 2) ? g_points_side[side] : 0;
+	return (is_side(side)) ? g_points_side[side] : 0;
 }
 
 /// tsm_assists(id): his assists on this map, as the scoreboard's A column counts them.
@@ -24935,7 +25178,7 @@ lives_value(id)
 		return 0;
 	}
 	new side = g_match_team[id];
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return 0;
 	}
@@ -25639,7 +25882,14 @@ report_elimination(killer, victim)
 	if (!has_killer)
 	{
 		team_print(vteam, "[MATCH] %s was eliminated.", vname);
-		team_print(vteam == 1 ? 2 : 1, "[MATCH] %s was eliminated.", vname);
+		for (new s = 1; s <= g_sides; s++)
+		{
+			// every other side; a man on no side is told of to side 1 alone, as before
+			if (vteam ? s != vteam : s == 1)
+			{
+				team_print(s, "[MATCH] %s was eliminated.", vname);
+			}
+		}
 	}
 	else if (kteam == vteam)
 	{
@@ -25681,7 +25931,7 @@ report_elimination(killer, victim)
 
 team_print(team, const fmt[], any:...)
 {
-	if (team != 1 && team != 2)
+	if (!is_side(team))
 	{
 		return;
 	}
@@ -25780,27 +26030,24 @@ check_round_end()
 	// never anyone to eliminate. Without this the round ends the instant it starts,
 	// forever, which also leaves everyone permanently frozen and weaponless because
 	// the freeze and the loadout reset are re-run on every cycle.
-	if (!g_start_alive[1] || !g_start_alive[2])
+	if (sides_started() < 2)
 	{
 		return;
 	}
 
-	new a1 = count_alive(1);
-	new a2 = count_alive(2);
+	new winner = 0, left = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		if (count_alive(s) > 0)
+		{
+			winner = s;
+			left++;
+		}
+	}
 
-	if (a1 > 0 && a2 > 0)
+	if (left > 1)
 	{
 		return;
-	}
-
-	new winner = 0;
-	if (a1 > 0)
-	{
-		winner = 1;
-	}
-	else if (a2 > 0)
-	{
-		winner = 2;
 	}
 
 	/*
@@ -25862,13 +26109,17 @@ end_round(winner)
 		team_display(winner, wonname, charsmax(wonname));
 		if (!one_round && !mode_flag(TSM_MODE_NO_ROUNDS))
 		{
-			all_print("[MATCH] Round %d won by %s. Score: %d -- %d.",
-				g_round, wonname, g_score[1], g_score[2]);
+			new res[48];
+			score_text(res, charsmax(res));
+			all_print("[MATCH] Round %d won by %s. Score: %s.",
+				g_round, wonname, res);
 		}
 	}
 	else if (!one_round && !mode_flag(TSM_MODE_NO_ROUNDS))
 	{
-		all_print("[MATCH] Round %d drawn. Score: %d -- %d.", g_round, g_score[1], g_score[2]);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] Round %d drawn. Score: %s.", g_round, res);
 	}
 
 	show_score_hud();
@@ -25886,7 +26137,7 @@ end_round(winner)
 	}
 	// A one-run mode (survival) has no best-of: the run that just ended was the match. A one-round mode (assault) likewise,
 	// with the round's winner for the match's.
-	if (mode_flag(TSM_MODE_ONE_RUN) || one_round || g_score[1] >= need || g_score[2] >= need)
+	if (mode_flag(TSM_MODE_ONE_RUN) || one_round || g_score[top_score(true)] >= need)
 	{
 		set_task(3.0, "task_match_end", TSM_TASK_MATCHEND);
 		endpath_log("round ended, the match ends in 3s");
@@ -25926,7 +26177,7 @@ public task_match_end()
 	else if (mode_flag(TSM_MODE_ONE_ROUND))
 	{
 		// The round was the match: its winner won it, and a drawn round is a drawn match, which nothing is rated on.
-		w = (g_score[1] > g_score[2]) ? 1 : ((g_score[2] > g_score[1]) ? 2 : 0);
+		w = top_score();
 		new t1[32], t2[32], res[96];
 		team_short(1, t1, charsmax(t1));
 		team_short(2, t2, charsmax(t2));
@@ -25936,7 +26187,7 @@ public task_match_end()
 		}
 		else
 		{
-			formatex(res, charsmax(res), "%s  --  %s", t1, t2);
+			score_line(t1, t2, res, charsmax(res));   // the mode names no rounds: names alone
 		}
 		if (w)
 		{
@@ -25954,15 +26205,18 @@ public task_match_end()
 	}
 	else
 	{
-		w = (g_score[1] > g_score[2]) ? 1 : 2;
+		w = top_score(true);
 		new wname[32];
 		team_display(w, wname, charsmax(wname));
-		all_print("[MATCH] MATCH OVER -- %s wins, %d -- %d.", wname, g_score[1], g_score[2]);
-		new t1[32], t2[32], ws[32];
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] MATCH OVER -- %s wins, %s.", wname, res);
+		new t1[32], t2[32], ws[32], line[96];
 		team_short(1, t1, charsmax(t1));
 		team_short(2, t2, charsmax(t2));
 		team_short(w, ws, charsmax(ws));
-		bar_set(0, 220, 120, -1, 0.0, "MATCH OVER -- %s WINS^n%s %d  --  %d %s", ws, t1, g_score[1], g_score[2], t2);
+		tally_line(t1, t2, line, charsmax(line));
+		bar_set(0, 220, 120, -1, 0.0, "MATCH OVER -- %s WINS^n%s", ws, line);
 	}
 	match_end_reset();
 
@@ -26028,8 +26282,7 @@ clear_match_state()
 		g_elim[i] = false;
 		g_m60_skip[i] = -1;
 		g_mech_hp_watch[i] = 0;
-		g_start_alive[1] = 0;
-		g_start_alive[2] = 0;
+		arrayset(g_start_alive, 0, sizeof g_start_alive);
 		remove_task(i);          // any pending armament respawn
 	}
 	g_warned_empty = false;
@@ -26193,8 +26446,7 @@ enter_warmup(const why[])
 	bench_everyone();
 	g_round = 0;
 	siege_reset();
-	g_score[1] = 0;
-	g_score[2] = 0;
+	arrayset(g_score, 0, sizeof g_score);
 	reset_ready();
 	if (gate_on())
 	{
@@ -26359,7 +26611,7 @@ bool:stranded_recover(id, const where[])
 /// round-end check is suspended, and no person is left in play to change that.
 bool:run_cannot_end()
 {
-	if (g_state != ST_LIVE || !mode_flag(TSM_MODE_NO_CLOCK) || (g_start_alive[1] && g_start_alive[2]))
+	if (g_state != ST_LIVE || !mode_flag(TSM_MODE_NO_CLOCK) || sides_started() >= 2)
 	{
 		return false;
 	}
@@ -26369,7 +26621,7 @@ bool:run_cannot_end()
 	for (new i = 0; i < pnum; i++)
 	{
 		id = players[i];
-		if ((g_match_team[id] == 1 || g_match_team[id] == 2) && ((!g_elim[id] && is_user_alive(id)) || g_revive_pending[id]))
+		if ((is_side(g_match_team[id])) && ((!g_elim[id] && is_user_alive(id)) || g_revive_pending[id]))
 		{
 			return false;
 		}
@@ -26380,7 +26632,8 @@ bool:run_cannot_end()
 /// Called every second by task_tick.
 ///  - A round's or match's end that has stood tsm_end_watchdog seconds with nothing pending to leave it is
 ///    forced back to warmup.
-///  - A no-clock run that cannot end by itself and has nobody left in play for as long is ended as a lost run.
+///  - A no-clock run that cannot end by itself and has nobody left in play for as long is ended as a lost run; with nobody on
+///    either side at all it goes back to warmup instead, the map kept (never a match end, so never a map vote).
 ///  - The side menu's wait for the map vote is counted from its first ask; this ends the count when the vote is over.
 end_watchdog()
 {
@@ -26419,6 +26672,20 @@ end_watchdog()
 		else if (now - g_stranded_since > float(limit))
 		{
 			g_stranded_since = 0.0;
+			if (count_side(1) + count_side(2) == 0)
+			{
+				// Nobody belongs to either side (a server left empty, a match forced live with none): the match is
+				// abandoned and the server goes back to warmup, as when the last player of both sides leaves. It was
+				// not played to its end, so no map vote follows and the map stays; a claimed mode is told by the
+				// forfeit forward with no winner.
+				endpath_log("no-clock run with nobody on either side, abandoned to warmup");
+				all_print("[MATCH] Nobody on either side: back to warmup.");
+				g_state = ST_MATCHEND;
+				schedule_to_warmup("nobody on either side");
+				match_end_reset();
+				match_forfeited(0);
+				return;
+			}
 			endpath_log("no-clock run cannot end by itself and nobody is in play, ending it");
 			end_round(0);
 		}
@@ -27069,10 +27336,10 @@ finish_round_start()
 spawn_tier_points(team, tier, idx[], size)
 {
 	new n = 0;
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[team];
 	for (new i = 0; i < count; i++)
 	{
-		new t = (team == 1) ? g_spawn_t1_tier[i] : g_spawn_t2_tier[i];
+		new t = g_spawn_t_tier[team][i];
 		// TSM_SPAWN_SETS asks for every point of the forward tiers a mode has opened for the team
 		new bool:take = (tier == TSM_SPAWN_SETS) ? (t >= 1 && t <= TSM_SPAWN_TIER_MAX && g_open_set[team][t] != 0) : (t == tier);
 		if (take && n < size)
@@ -27140,14 +27407,7 @@ bool:pick_spawn_point(id, team, tier, slot, Float:org[3], Float:ang[3])
 	for (new k = 0; k < n; k++)
 	{
 		new Float:cand[3];
-		if (team == 1)
-		{
-			copy_vec(cand, g_spawn_t1[idx[k]]);
-		}
-		else
-		{
-			copy_vec(cand, g_spawn_t2[idx[k]]);
-		}
+		copy_vec(cand, g_spawn_t[team][idx[k]]);
 
 		new bool:occupied = false;
 		for (new o = 0; o < onum; o++)
@@ -27188,36 +27448,28 @@ bool:pick_spawn_point(id, team, tier, slot, Float:org[3], Float:ang[3])
 		pick = (fn > 0) ? free[random_num(0, fn - 1)] : random_num(0, n - 1);
 	}
 
-	if (team == 1)
-	{
-		copy_vec(org, g_spawn_t1[idx[pick]]);
-		copy_vec(ang, g_ang_t1[idx[pick]]);
-	}
-	else
-	{
-		copy_vec(org, g_spawn_t2[idx[pick]]);
-		copy_vec(ang, g_ang_t2[idx[pick]]);
-	}
+	copy_vec(org, g_spawn_t[team][idx[pick]]);
+	copy_vec(ang, g_ang_t[team][idx[pick]]);
 	return true;
 }
 
 /// The middle of a team's spawn points at a tier (0 is its base) in `out`, and how many there are; 0 and zeros for none.
 spawn_middle(team, tier, Float:out[3])
 {
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[team];
 	new n = 0;
 	out[0] = 0.0;
 	out[1] = 0.0;
 	out[2] = 0.0;
 	for (new i = 0; i < count; i++)
 	{
-		if (((team == 1) ? g_spawn_t1_tier[i] : g_spawn_t2_tier[i]) != tier)
+		if ((g_spawn_t_tier[team][i]) != tier)
 		{
 			continue;
 		}
-		out[0] += (team == 1) ? g_spawn_t1[i][0] : g_spawn_t2[i][0];
-		out[1] += (team == 1) ? g_spawn_t1[i][1] : g_spawn_t2[i][1];
-		out[2] += (team == 1) ? g_spawn_t1[i][2] : g_spawn_t2[i][2];
+		out[0] += g_spawn_t[team][i][0];
+		out[1] += g_spawn_t[team][i][1];
+		out[2] += g_spawn_t[team][i][2];
 		n++;
 	}
 	if (n > 0)
@@ -27235,9 +27487,18 @@ spawn_middle(team, tier, Float:out[3])
 /// set has a point for the side: its own base.
 front_open_set(team)
 {
-	new foe = (team == 1) ? 2 : 1;
-	new Float:base[3];
-	new bool:known = (spawn_middle(foe, 0, base) > 0);
+	// the bases of every other side of the match; with two, the one other
+	new Float:base[TSM_SIDES + 1][3];
+	new bool:has[TSM_SIDES + 1];
+	new bool:known = false;
+	for (new foe = 1; foe <= g_sides; foe++)
+	{
+		if (foe != team && spawn_middle(foe, 0, base[foe]) > 0)
+		{
+			has[foe] = true;
+			known = true;
+		}
+	}
 	new best = 0;
 	new Float:best_d = 0.0;
 	for (new t = 1; t <= TSM_SPAWN_TIER_MAX; t++)
@@ -27251,7 +27512,18 @@ front_open_set(team)
 		{
 			continue;
 		}
-		new Float:d = known ? get_distance_f(mid, base) : float(t);
+		new Float:d = float(t);
+		if (known)
+		{
+			d = -1.0;
+			for (new foe = 1; foe <= g_sides; foe++)
+			{
+				if (has[foe] && (d < 0.0 || get_distance_f(mid, base[foe]) < d))
+				{
+					d = get_distance_f(mid, base[foe]);
+				}
+			}
+		}
 		if (best == 0 || d < best_d)
 		{
 			best = t;
@@ -27268,16 +27540,16 @@ active_spawn_tier(team)
 	// A mode that opens spawn sets for this side (tsm_spawn_open) decides: the points of the sets it has open, or the side's
 	// own points (tier 0) while none of them has a point. Several open sets: the front one (front_open_set). Siege's objectives do
 	// not enter into it.
-	if ((team == 1 || team == 2) && g_spawn_ctl[team])
+	if ((is_side(team)) && g_spawn_ctl[team])
 	{
 		return front_open_set(team);
 	}
 
 	new best = 0;
-	new count = (team == 1) ? g_spawn_t1_count : g_spawn_t2_count;
+	new count = g_spawn_t_count[team];
 	for (new i = 0; i < count; i++)
 	{
-		new t = (team == 1) ? g_spawn_t1_tier[i] : g_spawn_t2_tier[i];
+		new t = g_spawn_t_tier[team][i];
 		if (t > best && siege_tier_open(t))
 		{
 			best = t;
@@ -27430,7 +27702,7 @@ place_at_spawn(id, slot = -1, bool:respawn = false, const why[] = "", tier = -1)
 	new use_tier = (tier >= 0) ? tier : (respawn ? active_spawn_tier(team) : 0);
 	g_place_tier[id] = use_tier;
 
-	if (respawn && (team == 1 || team == 2) && get_pcvar_num(g_cv_officerspawn))
+	if (respawn && (is_side(team)) && get_pcvar_num(g_cv_officerspawn))
 	{
 		found = pick_officer_spawn(id, team, slot, org, ang);
 		if (found)
@@ -27440,7 +27712,7 @@ place_at_spawn(id, slot = -1, bool:respawn = false, const why[] = "", tier = -1)
 		}
 	}
 
-	if (!found && (team == 1 || team == 2))
+	if (!found && (is_side(team)))
 	{
 		found = pick_spawn_point(id, team, use_tier, slot, org, ang);
 		if (found)
@@ -27723,7 +27995,7 @@ show_spectator_hud()
 		}
 
 		new side[48];
-		if (g_match_team[id] == 1 || g_match_team[id] == 2)
+		if (is_side(g_match_team[id]))
 		{
 			team_display(g_match_team[id], side, charsmax(side));
 		}
@@ -27964,7 +28236,7 @@ bar_result(winner)
 		{
 			formatex(res, charsmax(res), "%s  --  %s", t1, t2);
 		}
-		if (winner == 1 || winner == 2)
+		if (is_side(winner))
 		{
 			team_short(winner, w, charsmax(w));
 			bar_set(0, 220, 120, -1, 0.0, "%s WINS^n%s", w, res);
@@ -27975,16 +28247,20 @@ bar_result(winner)
 		}
 		return;
 	}
-	if (winner == 1 || winner == 2)
+	if (is_side(winner))
 	{
 		team_short(winner, w, charsmax(w));
-		bar_set(0, 220, 120, -1, 0.0, "ROUND %d WON BY %s^n%s %d  --  %d %s -- FIRST TO %d",
-			g_round, w, t1, g_score[1], g_score[2], t2, need);
+		new line[96];
+		tally_line(t1, t2, line, charsmax(line));
+		bar_set(0, 220, 120, -1, 0.0, "ROUND %d WON BY %s^n%s -- FIRST TO %d",
+			g_round, w, line, need);
 	}
 	else
 	{
-		bar_set(0, 220, 120, -1, 0.0, "ROUND %d DRAWN^n%s %d  --  %d %s -- FIRST TO %d",
-			g_round, t1, g_score[1], g_score[2], t2, need);
+		new line[96];
+		tally_line(t1, t2, line, charsmax(line));
+		bar_set(0, 220, 120, -1, 0.0, "ROUND %d DRAWN^n%s -- FIRST TO %d",
+			g_round, line, need);
 	}
 }
 
@@ -28134,7 +28410,7 @@ public task_start_songs()
 			skipped++;
 			continue;
 		}
-		if (g_match_team[id] != 1 && g_match_team[id] != 2)
+		if (!is_side(g_match_team[id]))
 		{
 			skipped++;
 			continue;
@@ -28281,8 +28557,10 @@ show_score_hud()
 		return;   // no tally of rounds in a match that is one round, or in a mode that counts none
 	}
 	set_hudmessage(0, 220, 120, -1.0, 0.18, 0, 0.0, 4.0, 0.2, 0.3, 3);
-	bar_hud("Round %d  --  %d : %d  (first to %d).",
-		g_round, g_score[1], g_score[2], (get_pcvar_num(g_cv_rounds) / 2) + 1);
+	new res[48];
+	score_text(res, charsmax(res), " : ");
+	bar_hud("Round %d  --  %s  (first to %d).",
+		g_round, res, (get_pcvar_num(g_cv_rounds) / 2) + 1);
 }
 
 /// Every non-spectator player on a live team has finished arming this round.
@@ -28297,7 +28575,7 @@ stock bool:gate_all_armed()
 		{
 			continue;
 		}
-		if (tsm_live_team_of(id) != 1 && tsm_live_team_of(id) != 2)
+		if (!is_side(tsm_live_team_of(id)))
 		{
 			continue;   // spectator or unassigned -- not gated
 		}
@@ -28399,7 +28677,7 @@ public task_go_live()
 		{
 			continue;
 		}
-		if (tsm_live_team_of(id) != 1 && tsm_live_team_of(id) != 2)
+		if (!is_side(tsm_live_team_of(id)))
 		{
 			continue;
 		}
@@ -28533,7 +28811,7 @@ public task_go_live()
 	// A fresh round is not sudden death, whatever the last one ended as.
 	g_sudden = false;
 
-	if (!g_start_alive[1] || !g_start_alive[2])
+	if (sides_started() < 2)
 	{
 		if (!g_warned_empty)
 		{
@@ -28626,19 +28904,29 @@ round_time_expired()
 		return;
 	}
 
-	new a1 = count_alive(1);
-	new a2 = count_alive(2);
-
-	all_print("[MATCH] Time up -- %d alive versus %d.", a1, a2);
-
-	if (a1 == a2)
+	// the side with the most alive wins; level at the top is a draw
+	new said[64], at = 0, best = 1, bool:level = false;
+	for (new s = 1; s <= g_sides; s++)
 	{
-		end_round(0);
+		at += formatex(said[at], charsmax(said) - at, "%s%d", s > 1 ? " versus " : "", count_alive(s));
+		if (s > 1 && count_alive(s) > count_alive(best))
+		{
+			best = s;
+			level = false;
+		}
+		else if (s > 1 && count_alive(s) == count_alive(best))
+		{
+			level = true;
+		}
 	}
-	else
+	at = contain(said, " versus ");
+	if (at > 0)
 	{
-		end_round(a1 > a2 ? 1 : 2);
+		new first[8];
+		copy(first, min(at, charsmax(first)), said);
+		all_print("[MATCH] Time up -- %s alive versus %s.", first, said[at + 8]);
 	}
+	end_round(level ? 0 : best);
 }
 
 /* ---- ready-up ------------------------------------------------------------ */
@@ -28926,7 +29214,7 @@ public native_end_round(plugin, params)
 		return 0;
 	}
 	new winner = get_param(1);
-	end_round((winner == 1 || winner == 2) ? winner : 0);
+	end_round((is_side(winner)) ? winner : 0);
 	return 1;
 }
 
@@ -28944,7 +29232,7 @@ public native_reward_lives(plugin, params)
 public native_wave_seconds(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return 0;
 	}
@@ -28964,7 +29252,7 @@ public native_wave_seconds(plugin, params)
 public native_fire_wave(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return 0;
 	}
@@ -29036,7 +29324,7 @@ public native_one_round(plugin, params)
 public native_score(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return 0;
 	}
@@ -29056,11 +29344,11 @@ public native_side_of(plugin, params)
 	{
 		return 0;
 	}
-	if (g_match_team[id] == 1 || g_match_team[id] == 2)
+	if (is_side(g_match_team[id]))
 	{
 		return g_match_team[id];
 	}
-	return (g_side[id] == 1 || g_side[id] == 2) ? g_side[id] : 0;
+	return (is_side(g_side[id])) ? g_side[id] : 0;
 }
 
 /// tsm_bot_side(): the side the bots-only and endless claim flags speak of, 2 unless a mode moved it.
@@ -29069,11 +29357,66 @@ public native_bot_side(plugin, params)
 	return bot_side();
 }
 
+/// tsm_set_sides(sides): how many sides this map's match has, 2 to 4. Only while a mode holds the claim.
+public native_set_sides(plugin, params)
+{
+	if (!g_mode_name[0])
+	{
+		return 0;
+	}
+	new was = g_sides;
+	g_sides = clamp(get_param(1), 2, TSM_SIDES);
+	if (g_sides != was && g_sides > 2)
+	{
+		if (!get_pcvar_num(g_cv_forceteams))
+		{
+			tlog("[TSM] *** %d sides, but tsm_force_teamlist is 0: mp_teamlist must name all of them and the spectators at map load.", g_sides);
+		}
+		set_task(0.2, "task_force_teams");
+	}
+	return g_sides;
+}
+
+/// tsm_set_side_name(side, name, label, short): what side 3 or 4 is called. Before tsm_set_sides.
+public native_set_side_name(plugin, params)
+{
+	new side = get_param(1);
+	if (side < 3 || side > TSM_SIDES)
+	{
+		return 0;
+	}
+	get_string(2, g_side_name[side], charsmax(g_side_name[]));
+	get_string(3, g_side_label[side], charsmax(g_side_label[]));
+	get_string(4, g_side_short[side], charsmax(g_side_short[]));
+	return 1;
+}
+
+/// tsm_set_side_class_model(side, class name, model): the model side 3 or 4 wears for a class. The model is the caller's to precache.
+public native_set_side_model(plugin, params)
+{
+	new side = get_param(1), cname[32], model[32];
+	get_string(2, cname, charsmax(cname));
+	get_string(3, model, charsmax(model));
+	if (side < 3 || side > TSM_SIDES)
+	{
+		return 0;
+	}
+	for (new ci = 0; ci < g_class_count; ci++)
+	{
+		if (equali(g_class_name[ci], cname))
+		{
+			copy(g_faction_model[ci][side], charsmax(g_faction_model[][]), model);
+			return 1;
+		}
+	}
+	return 0;
+}
+
 /// tsm_set_bot_side(side): moves it to 1 or 2 (anything else is ignored). A mode sets it before it claims. 1 when it was set.
 public native_set_bot_side(plugin, params)
 {
 	new side = get_param(1);
-	if (side != 1 && side != 2)
+	if (!is_side(side))
 	{
 		return 0;
 	}
@@ -29093,19 +29436,19 @@ sync_spawn_roles()
 	new Float:v[3], t, n;
 	for (new i = 0; i < TSM_MAXSPAWNS; i++)
 	{
-		copy_vec(v, g_spawn_t1[i]);
-		copy_vec(g_spawn_t1[i], g_spawn_t2[i]);
-		copy_vec(g_spawn_t2[i], v);
-		copy_vec(v, g_ang_t1[i]);
-		copy_vec(g_ang_t1[i], g_ang_t2[i]);
-		copy_vec(g_ang_t2[i], v);
-		t = g_spawn_t1_tier[i];
-		g_spawn_t1_tier[i] = g_spawn_t2_tier[i];
-		g_spawn_t2_tier[i] = t;
+		copy_vec(v, g_spawn_t[1][i]);
+		copy_vec(g_spawn_t[1][i], g_spawn_t[2][i]);
+		copy_vec(g_spawn_t[2][i], v);
+		copy_vec(v, g_ang_t[1][i]);
+		copy_vec(g_ang_t[1][i], g_ang_t[2][i]);
+		copy_vec(g_ang_t[2][i], v);
+		t = g_spawn_t_tier[1][i];
+		g_spawn_t_tier[1][i] = g_spawn_t_tier[2][i];
+		g_spawn_t_tier[2][i] = t;
 	}
-	n = g_spawn_t1_count;
-	g_spawn_t1_count = g_spawn_t2_count;
-	g_spawn_t2_count = n;
+	n = g_spawn_t_count[1];
+	g_spawn_t_count[1] = g_spawn_t_count[2];
+	g_spawn_t_count[2] = n;
 }
 
 /// tsm_fog(on): the sudden-death fog, on or off, for a claimed mode that brings the bog without sudden death.
@@ -29130,7 +29473,7 @@ bool:player_in_play(id)
 	{
 		return false;
 	}
-	return (g_match_team[id] == 1 || g_match_team[id] == 2);
+	return (is_side(g_match_team[id]));
 }
 
 /// tsm_in_play(id): alive, on a side, not eliminated and not sitting the match out.
@@ -29179,7 +29522,7 @@ public native_set_carrying(plugin, params)
 public native_side_alive(plugin, params)
 {
 	new side = get_param(1);
-	return (side == 1 || side == 2) ? count_alive(side) : 0;
+	return (is_side(side)) ? count_alive(side) : 0;
 }
 
 /// tsm_give_powerup(id, type): a TSPWUP_* through TS's own pickup (tsm_grant_powerup).
@@ -29225,7 +29568,7 @@ public native_refresh_abilities(plugin, params)
 	{
 		id = players[i];
 		new team = g_match_team[id] ? g_match_team[id] : g_side[id];
-		if ((team != 1 && team != 2) || (side && team != side))
+		if ((!is_side(team)) || (side && team != side))
 		{
 			continue;
 		}
@@ -29298,21 +29641,21 @@ public native_mode_bot_class(plugin, params)
 public native_pool_get(plugin, params)
 {
 	new side = get_param(1);
-	return (mode_flag(TSM_MODE_LIFE_POOL) && (side == 1 || side == 2)) ? g_pool[side] : 0;
+	return (mode_flag(TSM_MODE_LIFE_POOL) && (is_side(side))) ? g_pool[side] : 0;
 }
 
 /// tsm_pool_start(side): the pool a side started the round with.
 public native_pool_start(plugin, params)
 {
 	new side = get_param(1);
-	return (mode_flag(TSM_MODE_LIFE_POOL) && (side == 1 || side == 2)) ? g_pool_start[side] : 0;
+	return (mode_flag(TSM_MODE_LIFE_POOL) && (is_side(side))) ? g_pool_start[side] : 0;
 }
 
 /// tsm_pool_set(side, amount): a side's pool, and what it started with, to amount.
 public native_pool_set(plugin, params)
 {
 	new side = get_param(1);
-	if (!mode_flag(TSM_MODE_LIFE_POOL) || (side != 1 && side != 2))
+	if (!mode_flag(TSM_MODE_LIFE_POOL) || (!is_side(side)))
 	{
 		return 0;
 	}
@@ -29327,7 +29670,7 @@ public native_pool_set(plugin, params)
 public native_pool_add(plugin, params)
 {
 	new side = get_param(1);
-	if (!mode_flag(TSM_MODE_LIFE_POOL) || (side != 1 && side != 2))
+	if (!mode_flag(TSM_MODE_LIFE_POOL) || (!is_side(side)))
 	{
 		return 0;
 	}
@@ -29359,7 +29702,7 @@ public native_spawn_open(plugin, params)
 {
 	new side = get_param(1);
 	new set = get_param(2);
-	if ((side != 1 && side != 2) || set < 1 || set > TSM_SPAWN_TIER_MAX)
+	if ((!is_side(side)) || set < 1 || set > TSM_SPAWN_TIER_MAX)
 	{
 		return 0;
 	}
@@ -29372,7 +29715,7 @@ public native_spawn_open(plugin, params)
 public native_spawn_open_clear(plugin, params)
 {
 	new side = get_param(1);
-	for (new s = 1; s <= 2; s++)
+	for (new s = 1; s <= g_sides; s++)
 	{
 		if (side != 0 && side != s)
 		{
@@ -29445,8 +29788,10 @@ public native_class_of(plugin, params)
 
 print_status(id)
 {
-	match_reply(id, "[MATCH] State %d, round %d, score %d - %d",
-		g_state, g_round, g_score[1], g_score[2]);
+	new res[48];
+	score_text(res, charsmax(res), " - ");
+	match_reply(id, "[MATCH] State %d, round %d, score %s",
+		g_state, g_round, res);
 
 	new players[TSM_SLOTS], pnum, p, name[32];
 	get_players(players, pnum, g_pf);
@@ -29623,8 +29968,7 @@ begin_match()
 
 	g_round = 0;
 	siege_reset();
-	g_score[1] = 0;
-	g_score[2] = 0;
+	arrayset(g_score, 0, sizeof g_score);
 	if (mode_flag(TSM_MODE_ONE_ROUND))
 	{
 		all_print("[MATCH] All ready -- one round decides the match. Good luck.");
@@ -29677,8 +30021,7 @@ public cmd_cancel(id, level, cid)
 	g_state = ST_WARMUP;
 	g_round = 0;
 	siege_reset();
-	g_score[1] = 0;
-	g_score[2] = 0;
+	arrayset(g_score, 0, sizeof g_score);
 	g_freeze_left = 0;
 	g_round_left = 0;
 	reset_ready();
@@ -29722,8 +30065,10 @@ public cmd_restart(id, level, cid)
 public cmd_score(id, level, cid)
 {
 	if (!cmd_access(id, level, cid, 1)) { return PLUGIN_HANDLED; }
-	client_print(id, print_console, "[MATCH] Round %d, score %d - %d, state %d",
-		g_round, g_score[1], g_score[2], g_state);
+	new res[48];
+	score_text(res, charsmax(res), " - ");
+	client_print(id, print_console, "[MATCH] Round %d, score %s, state %d",
+		g_round, res, g_state);
 	return PLUGIN_HANDLED;
 }
 
@@ -29850,12 +30195,12 @@ public cmd_debug(id, level, cid)
 		get_pcvar_num(g_cv_rounds), (get_pcvar_num(g_cv_rounds) / 2) + 1);
 	console_print(id, "[TSM] team_mode='%s' team1='%s' team2='%s'", mode, t1, t2);
 
-	new live_list[64];
+	new live_list[192];
 	get_cvar_string("mp_teamlist", live_list, charsmax(live_list));
 	console_print(id, "[TSM] mp_teamlist is now '%s' (force_teamlist=%d)",
 		live_list, get_pcvar_num(g_cv_forceteams));
 	console_print(id, "[TSM] warmup_hold_active=%d  spawns: total=%d t1=%d t2=%d",
-		warmup_hold_active() ? 1 : 0, g_spawn_count, g_spawn_t1_count, g_spawn_t2_count);
+		warmup_hold_active() ? 1 : 0, g_spawn_count, g_spawn_t_count[1], g_spawn_t_count[2]);
 
 	new smode[16], bmode[16];
 	get_pcvar_string(g_cv_spawnmode, smode, charsmax(smode));
@@ -29990,7 +30335,7 @@ public cmd_debug(id, level, cid)
 			console_print(id, "[TSM]   %-20s mod='%s' ours=%d slot=%d class=%d prethinks=%d%s%s",
 				pname, rawname, g_match_team[p], g_bot_slot[p], g_player_class[p],
 				g_bot_prethinks[p],
-				(g_match_team[p] != 1 && g_match_team[p] != 2) ? "  <-- NOT PLACED" : "",
+				(!is_side(g_match_team[p])) ? "  <-- NOT PLACED" : "",
 				(g_bot_prethinks[p] == 0) ? "  <-- PreThink NEVER FIRES: no per-frame fix can reach this bot" : "");
 		}
 
@@ -30748,7 +31093,7 @@ public task_default_spectator(taskid)
 	 * a player off the side they had already chosen and dumped them back on spectator
 	 * with the wrong model -- long after they had joined.
 	 */
-	if (g_match_team[id] == 1 || g_match_team[id] == 2)
+	if (is_side(g_match_team[id]))
 	{
 		dbgv("default-spectator skipped for %d: already on side %d", id, g_match_team[id]);
 		return;
@@ -30787,7 +31132,7 @@ public task_late_join(id)
 	{
 		g_elim[id] = true;
 		remove_from_play(id);
-		if (late_join_open(1) || late_join_open(2))
+		if (late_join_any())
 		{
 			new when[24];
 			late_when(0, when, charsmax(when));
@@ -31014,7 +31359,12 @@ bool:check_match_viable()
 
 	// count_side, not count_on_team: see count_side. Asking the live field here ended the
 	// match every time a side was eliminated, which is every round.
-	if (count_side(1) > 0 && count_side(2) > 0)
+	new held = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		held += count_side(s) > 0 ? 1 : 0;
+	}
+	if (held == g_sides)
 	{
 		return false;
 	}
@@ -31023,11 +31373,25 @@ bool:check_match_viable()
 	// joiner standing by is a better outcome than ending the match.
 	autofill_teams();
 
-	new n1 = count_side(1);
-	new n2 = count_side(2);
-	if (n1 > 0 && n2 > 0)
+	new w = 0;
+	held = 0;
+	for (new s = 1; s <= g_sides; s++)
+	{
+		if (count_side(s) > 0)
+		{
+			held++;
+			w = s;
+		}
+	}
+	if (held == g_sides)
 	{
 		all_print("[MATCH] A side was left empty and has been filled. Play on.");
+		return false;
+	}
+
+	// three or four sides: as long as two of them have people, they play on
+	if (held >= 2)
+	{
 		return false;
 	}
 
@@ -31036,23 +31400,15 @@ bool:check_match_viable()
 	cancel_round_end_tasks();
 	remove_task(5);
 
-	new w = 0;
-	if (n1 > 0)
-	{
-		w = 1;
-	}
-	else if (n2 > 0)
-	{
-		w = 2;
-	}
-
 	if (w)
 	{
 		new wname[48];
 		team_display(w, wname, charsmax(wname));
 		g_score[w]++;
-		all_print("[MATCH] MATCH OVER -- the other side has no players left. %s wins by forfeit, %d -- %d.",
-			wname, g_score[1], g_score[2]);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] MATCH OVER -- the other side has no players left. %s wins by forfeit, %s.",
+			wname, res);
 		tlog("[TSM] Match forfeited to team %d: opposing side empty.", w);
 	}
 	else
@@ -31208,7 +31564,13 @@ bool:halt_for_imbalance()
 	 */
 	new h1 = count_humans_on_team(1);
 	new h2 = count_humans_on_team(2);
-	new hgap = (h1 > h2) ? (h1 - h2) : (h2 - h1);
+	new hmost = max(h1, h2), hleast = min(h1, h2);
+	for (new s = 3; s <= g_sides; s++)
+	{
+		hmost = max(hmost, count_humans_on_team(s));
+		hleast = min(hleast, count_humans_on_team(s));
+	}
+	new hgap = hmost - hleast;
 	new bool:humans_short = false;
 
 	if (get_pcvar_num(g_cv_halthumans))
@@ -31228,7 +31590,7 @@ bool:halt_for_imbalance()
 		 * With bots off there is nobody to carry that side, so the rule is right and
 		 * stays.
 		 */
-		if (!get_pcvar_num(g_cv_bots) && (h1 == 0 || h2 == 0))
+		if (!get_pcvar_num(g_cv_bots) && hleast == 0)
 		{
 			humans_short = true;
 		}
@@ -31263,7 +31625,7 @@ bool:halt_for_imbalance()
 	 * So an empty server goes all the way back to warmup, exactly as amx_match_cancel
 	 * leaves it, rather than sitting halted.
 	 */
-	if (h1 == 0 && h2 == 0)
+	if (hmost == 0)
 	{
 		remove_task(2);
 		remove_task(3);
@@ -31283,8 +31645,7 @@ bool:halt_for_imbalance()
 		g_state = ST_WARMUP;
 		g_round = 0;
 		siege_reset();
-		g_score[1] = 0;
-		g_score[2] = 0;
+		arrayset(g_score, 0, sizeof g_score);
 		bench_everyone();
 
 		all_print("[MATCH] Everyone left -- match abandoned, back to warmup.");
@@ -31293,8 +31654,9 @@ bool:halt_for_imbalance()
 		return true;
 	}
 
-	new n1 = count_on_team(1);
-	new n2 = count_on_team(2);
+	// the counts the message gives: the two sides, or with more the fullest against the emptiest
+	new n1 = count_on_team(g_sides == 2 ? 1 : side_largest());
+	new n2 = count_on_team(g_sides == 2 ? 2 : side_smallest());
 
 	new short_team = balance_short_team();
 	if (!short_team)
@@ -31352,8 +31714,10 @@ bool:halt_for_imbalance()
 	{
 		all_print("[MATCH] HALTED -- the sides went uneven at %d v %d. Round %d does not count.",
 			n1, n2, g_round);
-		all_print(gate_on() ? "[MATCH] Score is kept at %d -- %d. %s is short; type .ready to carry on." : "[MATCH] Score is kept at %d -- %d. %s is short; the match carries on once the sides are even.",
-			g_score[1], g_score[2], shortname);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print(gate_on() ? "[MATCH] Score is kept at %s. %s is short; type .ready to carry on." : "[MATCH] Score is kept at %s. %s is short; the match carries on once the sides are even.",
+			res, shortname);
 	}
 	all_print("[MATCH] Admins: amx_match_continue plays the match out as it stands.");
 
@@ -31390,8 +31754,10 @@ resume_match()
 	}
 	else
 	{
-		all_print("[MATCH] Resuming at round %d. Score: %d -- %d.",
-			g_round + 1, g_score[1], g_score[2]);
+		new res[48];
+		score_text(res, charsmax(res));
+		all_print("[MATCH] Resuming at round %d. Score: %s.",
+			g_round + 1, res);
 	}
 	tlog("[TSM] Halted match resumed at round %d with the score at %d-%d.",
 		g_round + 1, g_score[1], g_score[2]);
@@ -31707,7 +32073,7 @@ bool:lr_class_ok(ci)
 	{
 		return false;
 	}
-	for (new t = 1; t <= 2; t++)
+	for (new t = 1; t <= g_sides; t++)
 	{
 		for (new i = 0; i < g_class_wcount[ci][t]; i++)
 		{
@@ -31738,7 +32104,7 @@ bool:lr_eligible(id)
 lr_team(id)
 {
 	new t = g_match_team[id];
-	return (t == 1 || t == 2) ? t : 1;
+	return (is_side(t)) ? t : 1;
 }
 
 /// 1 when the class carries this weapon in its own kit, on either side's list.
@@ -31748,7 +32114,7 @@ bool:lr_class_has(ci, w)
 	{
 		return false;
 	}
-	for (new t = 1; t <= 2; t++)
+	for (new t = 1; t <= g_sides; t++)
 	{
 		for (new i = 0; i < g_class_wcount[ci][t]; i++)
 		{
@@ -31858,7 +32224,7 @@ bool:lr_window_open(id)
 		case ST_LIVE:
 		{
 			new t = tsm_live_team_of(id);
-			return ((t == 1 || t == 2) && is_user_alive(id) && !g_elim[id] && get_gametime() < g_lr_win_until[id]);
+			return ((is_side(t)) && is_user_alive(id) && !g_elim[id] && get_gametime() < g_lr_win_until[id]);
 		}
 	}
 	return false;
@@ -32219,7 +32585,7 @@ lr_cmd(id)
 lr_regive(id)
 {
 	new t = tsm_live_team_of(id);
-	if (!is_user_alive(id) || (t != 1 && t != 2))
+	if (!is_user_alive(id) || (!is_side(t)))
 	{
 		return;
 	}
@@ -32559,7 +32925,7 @@ bool:lr_buy_auto(id)
 lr_buy_secs(id)
 {
 	new t = tsm_live_team_of(id);
-	if ((t != 1 && t != 2) || !is_user_alive(id) || !lr_window_open(id))
+	if ((!is_side(t)) || !is_user_alive(id) || !lr_window_open(id))
 	{
 		return 0;
 	}
@@ -32654,7 +33020,7 @@ lr_close_all()
 		}
 		lr_record(id);
 		new t = tsm_live_team_of(id);
-		if (lr_eligible(id) && (t == 1 || t == 2))
+		if (lr_eligible(id) && (is_side(t)))
 		{
 			g_lr_lock[id] = true;
 			lr_lock_tell(id);
@@ -32692,7 +33058,7 @@ lr_round_start()
 		g_lr_cart_open[id] = false;
 		g_lr_win_until[id] = 0.0;
 		remove_task(TSM_TASK_LR + id);
-		if (!lr_eligible(id) || (tsm_live_team_of(id) != 1 && tsm_live_team_of(id) != 2))
+		if (!lr_eligible(id) || (!is_side(tsm_live_team_of(id))))
 		{
 			continue;
 		}
@@ -33169,7 +33535,7 @@ public task_tick()
 	{
 		sid = sp[i];
 
-		if (is_user_bot(sid) || g_match_team[sid] < 1 || g_match_team[sid] > 2)
+		if (is_user_bot(sid) || !is_side(g_match_team[sid]))
 		{
 			continue;
 		}
@@ -33250,7 +33616,7 @@ public task_tick()
 			get_user_team(bid, blive, charsmax(blive));
 			bteam = tsm_team_from_name(blive);
 
-			if ((bteam == 1 || bteam == 2) && humans > 0)
+			if ((is_side(bteam)) && humans > 0)
 			{
 				// Settled where the mod wants it. Only act if we disagree, or if its name
 				// is due (a bot that missed its rename kept its profile name for good) --

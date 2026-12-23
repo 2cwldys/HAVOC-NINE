@@ -14,7 +14,7 @@
     "maxSocketsPerIp": 12,
     "idleSeconds": 180
   },
-  "modules": ["forum", "discord", "presence", "p2p"],
+  "modules": ["forum", "discord", "presence", "p2p", "mods"],
   "moduleSettings": {
     "forum": { "guestRead": true },
     "discord": {

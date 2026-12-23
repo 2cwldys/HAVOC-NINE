@@ -64,6 +64,10 @@ int gmsgTSPlayerInfo = 0;
 #include "netadr.h"
 #include "pm_shared.h"
 #include "UserMessages.h"
+#include "h9_vehicle.h" // H9 Strategy: the vehicles' seat key and the map's precache window
+#include "h9_towerman.h" // H9TowerMan_Frame
+#include "ts_mechrocket.h" // TSLightRocket_Turn
+#include "h9_sentside.h" // H9 Strategy: whose a vehicle or building is
 
 DLL_GLOBAL unsigned int g_ulFrameCount;
 
@@ -176,7 +180,8 @@ void ClientDisconnect(edict_t* pEntity)
 
 	// TSPlayerDisconnect is NOT called here — its original home is
 	// CHalfLifeMultiplay::ClientDisconnected @0xbf960 (reached via g_pGameRules below).
-	g_pGameRules->ClientDisconnected(pEntity);
+	if (g_pGameRules) // H9: none while worldspawn makes the new ones (world.cpp)
+		g_pGameRules->ClientDisconnected(pEntity);
 }
 
 
@@ -247,6 +252,9 @@ called each time a player is spawned
 */
 void ClientPutInServer(edict_t* pEntity)
 {
+	if (!g_pGameRules) // H9: none while worldspawn makes the new ones (world.cpp); ClientConnect refused him already
+		return;
+
 	CBasePlayer* pPlayer;
 
 	entvars_t* pev = &pEntity->v;
@@ -636,14 +644,17 @@ void ClientCommand(edict_t* pEntity)
 	const char* pstr;
 
 	// Is the client spawned yet?
-	if (!pEntity->pvPrivateData)
+	if (!pEntity->pvPrivateData || !g_pGameRules) // H9: no rules while worldspawn makes the new ones (world.cpp)
 		return;
+	TSLightRocket_Turn((CBasePlayer*)GET_PRIVATE(pEntity));
 
 	auto player = GetClassPtr<CBasePlayer>(reinterpret_cast<CBasePlayer*>(&pEntity->v));
 
 	if (H9Gore_ClientCommand(pEntity)) // H9: where a game's ragdoll of a body lies (h9_gore.cpp)
 		return;
 	if (H9QuickThrow_ClientCommand(pEntity)) // H9: ms_ability grenade where msscript did not take it, the grenade he carries (h9_quickthrow.cpp)
+		return;
+	if (H9Vehicle_ClientCommand(pEntity)) // H9 Strategy: h9_veh_seat N, the number keys in a vehicle (h9_vehicle.cpp)
 		return;
 	if (FStrEq(pcmd, "say"))
 	{
@@ -898,7 +909,7 @@ it gets sent into the rest of the engine.
 void ClientUserInfoChanged(edict_t* pEntity, char* infobuffer)
 {
 	// Is the client spawned yet?
-	if (!pEntity->pvPrivateData)
+	if (!pEntity->pvPrivateData || !g_pGameRules) // H9: no rules while worldspawn makes the new ones (world.cpp)
 		return;
 
 	// msg everyone if someone changes their name,  and it isn't the first time (changing no name to current name)
@@ -964,6 +975,12 @@ void ServerDeactivate()
 	}
 
 	s_Emitter.KillAll(); // TS: clear the particle/emitter manager on map shutdown (orig ServerDeactivate)
+	H9Vehicle_ServerDeactivate(); // H9: the next map may precache vehicles again (h9_vehicle.cpp)
+	// H9: every map starts with two sides. Only Strategy's plugins raise st_sides_play, and a map of another mode does
+	// not load them: without this a 4 of the last map would still be read here (MoreThanTwoSides), by the vehicles and by
+	// rcbot. A map ends before the next one's plugins load, so ts_strategy's own setting of the next map comes after.
+	if (CVAR_GET_POINTER("st_sides_play"))
+		CVAR_SET_FLOAT("st_sides_play", 2.0f);
 
 	g_serveractive = 0;
 
@@ -978,6 +995,7 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 
 	// Every call to ServerActivate should be matched by a call to ServerDeactivate
 	g_serveractive = 1;
+	H9Vehicle_ServerActivate(); // H9: from here a vehicle spawns only where its assets were precached (h9_vehicle.cpp)
 	H9CtxAnim_MapStart();
 	H9Factions_MapStart();
 	H9Shielding_MapStart();
@@ -1024,7 +1042,10 @@ void PlayerPreThink(edict_t* pEntity)
 	CBasePlayer* pPlayer = (CBasePlayer*)GET_PRIVATE(pEntity);
 
 	if (pPlayer)
+	{
+		TSLightRocket_Turn(pPlayer);
 		pPlayer->PreThink();
+	}
 }
 
 /*
@@ -1069,6 +1090,7 @@ void StartFrame()
 	H9ShipTrip_Frame();
 	H9CtxAnim_Frame();
 	H9Shielding_Frame();
+	H9TowerMan_Frame(); // H9 Strategy: the men at the MG Towers' guns (h9_towerman.cpp)
 	H9Gore_Frame(); // H9: whether the games show ragdolls (h9_gore.cpp, h9_ragdoll)
 	if (g_pGameRules)
 		g_pGameRules->Think();
@@ -1363,6 +1385,17 @@ void SetupVisibility(edict_t* pViewEntity, edict_t* pClient, unsigned char** pvs
 
 #include "entity_state.h"
 
+// H9 Strategy: how well a player or a vehicle of the receiver's own side is, 1 to 100, for the name plates (cl_dll/h9_stplates.cpp); 0 for
+// everything else and in every other mode: nobody's game is told how the enemy is. (health is in delta.lst's two entity tables for this.)
+static int H9StPlateHealth(edict_t* ent, edict_t* host)
+{
+	if (ent == host || ent->v.team == 0 || ent->v.team != host->v.team || ent->v.health <= 0 || !TS_StrategyToolsHere())
+		return 0;
+	const float whole = ent->v.max_health > 1 ? ent->v.max_health : 100.0f;
+	const int share = (int)(ent->v.health * 100.0f / whole + 0.5f);
+	return share < 1 ? 1 : (share > 100 ? 100 : share);
+}
+
 /*
 AddToFullPack
 
@@ -1398,6 +1431,11 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	// don't send if flagged for NODRAW and it's not the host getting the message
 	if ((ent->v.effects & EF_NODRAW) != 0 &&
 		(ent != host))
+		return 0;
+
+	// a mine (st_mines.amxx: iuser4 H9_SEEN_NEAR): the other side's players have it only from within fuser4 units
+	const int H9_SEEN_NEAR = 0x4D494E45; // 'MINE'
+	if (ent->v.iuser4 == H9_SEEN_NEAR && ent->v.team != host->v.team && (ent->v.origin - host->v.origin).Length() > ent->v.fuser4)
 		return 0;
 
 	// Ignore ents without valid / visible models
@@ -1477,6 +1515,20 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 
 	memcpy(state->startpos, ent->v.startpos, 3 * sizeof(float));
 	memcpy(state->endpos, ent->v.endpos, 3 * sizeof(float));
+	// H9 Strategy: a building's footprint along its yaw (st_build's vuser1) rides its startpos, unused but by beams, so that the
+	// driver's client meets it as the server's vehicle step does (h9_vehicle_move.h BuildingOther; mp.dll change 148)
+	extern bool H9Veh_Footprinted(const edict_t* e);
+	if (H9Veh_Footprinted(ent))
+		memcpy(state->startpos, ent->v.vuser1, 3 * sizeof(float));
+	// and an enemy sentry this client's vehicle runs over is marked in it (h9_vehicle_move.h SENTRY_MARK; mp.dll change 161)
+	extern bool H9Veh_RunsOver(const edict_t* host, const edict_t* e);
+	if (H9Veh_RunsOver(host, ent))
+	{
+		if (H9Veh_Footprinted(ent) && ent->v.iuser1 == 6)
+			state->startpos[2] = -state->startpos[2]; // a sandbag line: its footprint, the height below 0 (FootprintMarked; mp.dll change 167)
+		else
+			state->startpos[0] = state->startpos[1] = state->startpos[2] = -1.0f;
+	}
 
 	state->impacttime = ent->v.impacttime;
 	state->starttime = ent->v.starttime;
@@ -1581,6 +1633,8 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 	if (0 == player)
 	{
 		state->playerclass = ent->v.playerclass;
+		// H9 Strategy: a vehicle's or building's side when its model has no skin of it (h9_sentside.h; mp.dll change 166)
+		state->colormap = h9sentside::ToSend(ent->v.team, STRING(ent->v.model), ent->v.colormap);
 	}
 
 	// Special stuff for players only
@@ -1597,7 +1651,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		//		state->team			= ent->v.team;
 		//
 		state->usehull = (ent->v.flags & FL_DUCKING) != 0 ? 1 : 0;
-		state->health = ent->v.health;
+		state->health = H9StPlateHealth(ent, host);
 
 		// H9 rally mode: the other clients draw this car with its class's brand model (cl_dll/h9_rallycar.cpp), so the class rides in the player's
 		// playerclass (4 bits in delta.lst's entity_state_player_t; classes are 1..10). Not to the car's own client: that one reads its physinfo,
@@ -1611,6 +1665,9 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 				state->playerclass = H9CtxAnim_Shown(ENTINDEX(ent));
 		}
 	}
+
+	else if (0 != ent->v.iuser1 && 0 == strncmp(STRING(ent->v.classname), "h9_veh_", 7))
+		state->health = H9StPlateHealth(ent, host);
 
 	CBaseEntity* pEntity = static_cast<CBaseEntity*>(GET_PRIVATE(ent));
 	if (pEntity && pEntity->Classify() != CLASS_NONE && pEntity->Classify() != CLASS_MACHINE)
@@ -2219,6 +2276,7 @@ void CmdStart(const edict_t* player, const struct usercmd_s* cmd, unsigned int r
 	}
 
 	pl->random_seed = random_seed;
+	H9Vehicle_CmdStart(player, cmd); // H9 Strategy: a driver's command steps his vehicle, by its own length (h9_vehicle.cpp)
 }
 
 /*

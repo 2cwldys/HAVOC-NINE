@@ -3,6 +3,7 @@
 // and the HUD font in TS's HUD colour (as TS's melee bar, ts_hud.cpp TSHud_MeleeBar, and its boxes), the health in TS's red.
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -108,7 +109,7 @@ void MSBossBar_Init()
 	s_bInited = true;
 	char want[8];
 	snprintf(want, sizeof(want), "%d", PROTOCOL);
-	s_cvInfo = CVAR_CREATE("_msboss", want, FCVAR_USERINFO); // the protocol of msscript's boss bar this game reads (MSBoss); 0: the server sends none
+	s_cvInfo = CVAR_CREATE("_msboss", want, 0); // the protocol of msscript's boss bar this game reads (MSBoss); 0: the server sends none
 	gEngfuncs.pfnHookUserMsg("MSBoss", __MsgFunc_MSBoss);
 	s_state.Clear();
 	s_iWin = H9Win_Add("boss", h9win::PART);
@@ -118,5 +119,7 @@ void MSBossBar_Init()
 
 void MSBossBar_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }

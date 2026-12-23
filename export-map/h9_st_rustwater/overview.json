@@ -1,0 +1,21 @@
+{
+ "map": "h9_st_rustwater",
+ "image": "overview.png",
+ "pixels": 2048,
+ "edge": 30720,
+ "unitsPerPixel": 30,
+ "worldMin": [
+  -30720,
+  -30720
+ ],
+ "worldMax": [
+  30720,
+  30720
+ ],
+ "pixelOf": "col = (x + edge) / (2 edge) * pixels; row = (edge - y) / (2 edge) * pixels (from the top-left corner; north, +y, is up; pixel centres at +0.5)",
+ "clip": 27904,
+ "heightRange": [
+  -352,
+  3680
+ ]
+}

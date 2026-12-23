@@ -42,19 +42,19 @@
   }
 
   function offerSignIn() {
-    say("SIGN IN TO PLAY", "The web client is for HAVOC 9 members. Sign in, or make an account: a name and a password, nothing else.",
+    say("Sign in to play", "The web client is for HAVOC 9 members. Sign in, or make an account: a name and a password, nothing else.",
       "Your account carries your player id, so the servers know you from one visit to the next.");
     const login = new URL("account/login/", root);
     const signup = new URL("account/signup/", root);
     login.searchParams.set("next", back);
     signup.searchParams.set("next", back);
-    buttons([["SIGN IN", login.href, true], ["CREATE ACCOUNT", signup.href, false]]);
+    buttons([["Sign in", login.href, true], ["Create account", signup.href, false]]);
   }
 
   function unavailable() {
-    say("SIGN-IN UNAVAILABLE", "The account service is not answering right now, so the web client cannot start.",
+    say("Sign-in unavailable", "The account service is not answering right now, so the web client cannot start.",
       "Try again in a minute. The native H9XASH client needs no account.");
-    buttons([["TRY AGAIN", location.href, true], ["GET THE CLIENT", new URL("downloads/index.html", root).href, false]]);
+    buttons([["Try again", location.href, true], ["Get the client", new URL("downloads/index.html", root).href, false]]);
   }
 
   async function getJson(url) {

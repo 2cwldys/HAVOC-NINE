@@ -74,6 +74,7 @@ clientdata_t none
 
 entity_state_t gamedll Entity_Encode
 {
+	DEFINE_DELTA( health, DT_INTEGER, 7, 1.0 ), // 1 to 100 for one's own side on a Strategy map, else 0
 	// DEFINE_DELTA( animtime, DT_TIMEWINDOW_8, 8, 1.0 ),
 	DEFINE_DELTA( animtime, DT_TIMEWINDOW_BIG, 8, 100.0 ),
 	DEFINE_DELTA( frame, DT_FLOAT, 10, 4.0 ),
@@ -138,6 +139,7 @@ entity_state_t gamedll Entity_Encode
 
 entity_state_player_t gamedll Player_Encode
 {
+	DEFINE_DELTA( health, DT_INTEGER, 7, 1.0 ), // 1 to 100 for one's own side on a Strategy map, else 0
 	// DEFINE_DELTA( animtime, DT_TIMEWINDOW_8, 8, 1.0 ),
 	DEFINE_DELTA( animtime, DT_TIMEWINDOW_BIG, 8, 100.0 ),
 	DEFINE_DELTA( frame, DT_FLOAT, 8, 1.0 ),

@@ -7,34 +7,40 @@
 #                                                      cacert.pem inside valve\extras.pk3
 #   valve\cacert-extra.pem                             tracked intermediates a server leaves out of its handshake,
 #                                                      added to both lists (mbedTLS does not fetch a missing one)
-# Both start as Mozilla's list (curl.se). An antivirus that scans HTTPS (Avast, AVG, Kaspersky, ESET, Bitdefender
+#   ts\addons\amxmodx\data\cacert_mozilla.pem        tracked and only read here: Mozilla's list (curl.se), what both start as
+# The two lists are made here, on this PC, and are not in version control: a file with one PC's own certificates in it
+# must not reach anybody else's. A list that is not there yet is made. An antivirus that scans HTTPS (Avast, AVG, Kaspersky, ESET, Bitdefender
 # and others) puts its own certificate in front of every site, and only Windows knows it: without this step the
 # game cannot reach havoc9.org on such a PC. h9xash.bat and h9xash_server.bat run it on every launch, so each list
 # is Mozilla's plus the certificates in Windows' trusted root stores right now. This is the trust a browser on this
 # PC gives.
 #
 # A LIST IS NEVER SHORTENED. Every certificate a list already holds stays in it, whether or not this PC still trusts
-# it; this PC's roots and the intermediates in cacert-extra.pem are only ever added. The file is in version control and
-# shipped, so one PC's change of mind would remove a certificate for everybody, and a missing root is a TLS handshake
+# it; this PC's roots and the intermediates in cacert-extra.pem are only ever added. A missing root is a TLS handshake
 # that used to work and now blocks -- which presents as the game freezing during plugin init with nothing in the
 # console.
 #
-# The Mozilla part is everything above the marker line in amxx_easy_http_cacert.pem; an update that ships a new list
-# replaces the whole file, and the next launch adds this PC's certificates below it again. If anything fails, the
-# lists stay as they are and the game starts anyway.
+# Without cacert_mozilla.pem (or with one that holds no certificate) nothing is written: the lists stay as they are, and
+# this says so. If anything else fails, a list that is there stays as it is, one that is missing becomes Mozilla's alone,
+# and the game starts anyway.
 
 $ErrorActionPreference = 'Stop'
 $Marker = '# ---- H9: the certificates this PC trusts (h9_cacerts.ps1, on every launch) ----'
+$certRx = '-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----'
+$ascii = New-Object System.Text.ASCIIEncoding
+$root = $PSScriptRoot
+$data = Join-Path $root 'ts\addons\amxmodx\data'
+$mozilla = Join-Path $data 'cacert_mozilla.pem'
+$amxx = Join-Path $data 'amxx_easy_http_cacert.pem'
+$engine = Join-Path $root 'valve\cacert.pem'
+if (-not (Test-Path -LiteralPath $data)) { exit 0 }
+$base = ''
 try {
-    $root = $PSScriptRoot
-    $amxx = Join-Path $root 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'
-    $engine = Join-Path $root 'valve\cacert.pem'
-    if (-not (Test-Path -LiteralPath $amxx)) { exit 0 }
-
-    $text = [IO.File]::ReadAllText($amxx)
-    $at = $text.IndexOf($Marker)
-    $base = if ($at -ge 0) { $text.Substring(0, $at) } else { $text }
-    $base = $base.TrimEnd() + "`n"
+    if (-not (Test-Path -LiteralPath $mozilla)) { throw 'ts\addons\amxmodx\data\cacert_mozilla.pem is missing' }
+    $base = [IO.File]::ReadAllText($mozilla) -replace "`r", ''
+    if (-not [regex]::IsMatch($base, $certRx)) { $base = ''; throw 'ts\addons\amxmodx\data\cacert_mozilla.pem holds no certificate' }
+    # as it is written below (the names in the comments can hold other letters), or it would look changed on every launch
+    $base = $ascii.GetString($ascii.GetBytes($base.TrimEnd() + "`n"))
 
     # Windows' trusted roots (the machine's and this user's), each once, in force today, and not on Windows' own
     # list of distrusted certificates
@@ -71,8 +77,6 @@ try {
     $full = $base + $pem.ToString()
 
     # written only when it changed, through a temporary file, so a game that is starting never reads half a list
-    $ascii = New-Object System.Text.ASCIIEncoding
-    $certRx = '-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----'
     $inFull = @{}
     foreach ($m in [regex]::Matches($full, $certRx)) { $inFull[($m.Groups[1].Value -replace '\s', '')] = $true }
     foreach ($out in $amxx, $engine) {
@@ -81,9 +85,9 @@ try {
         if (Test-Path -LiteralPath $out) {
             $have = [IO.File]::ReadAllText($out)
             if ($have -ceq $full) { continue }
-            # Never shorten a list. What this PC trusts today is not the authority on what the game needs: this file
-            # is tracked and shipped, so dropping a root here drops it for everyone, and the symptom is a blocked
-            # handshake that looks like a freeze rather than a certificate error. Each certificate the file holds
+            # Never shorten a list. What this PC trusts today is not the authority on what the game needs: the
+            # symptom of a dropped root is a blocked handshake that looks like a freeze rather than a certificate
+            # error. Each certificate the file holds
             # that the new list lacks is carried over at its end, once.
             $keep = New-Object System.Text.StringBuilder
             $kept = @{}
@@ -102,5 +106,11 @@ try {
     }
 } catch {
     Write-Host "[h9_cacerts] the certificate lists were left as they are: $($_.Exception.Message)"
+    if ($base) {
+        foreach ($out in $amxx, $engine) {
+            if ((Test-Path -LiteralPath $out) -or -not (Test-Path -LiteralPath (Split-Path -Parent $out))) { continue }
+            try { [IO.File]::WriteAllText($out, $base, $ascii); Write-Host "[h9_cacerts] $out was missing: it is Mozilla's list alone for now" } catch { Write-Host "[h9_cacerts] $out could not be written: $($_.Exception.Message)" }
+        }
+    }
 }
 exit 0

@@ -19,6 +19,7 @@
 # Exit code 0: every check passed.
 
 import argparse
+import base64
 import difflib
 import glob
 import hashlib
@@ -101,6 +102,17 @@ def bsp(version=30, lumps=None, size=204):
     return data + bytes(max(0, size - len(data)))
 
 
+def pem(*names):
+    """A certificate list with one made-up certificate for each name."""
+    body = lambda n: base64.b64encode((n * 40).encode()[:96]).decode()
+    return "# a list\r\n" + "".join("%s\r\n-----BEGIN CERTIFICATE-----\r\n%s\r\n%s\r\n-----END CERTIFICATE-----\r\n"
+                                    % (n, body(n)[:64], body(n)[64:]) for n in names)
+
+
+CERT_LIST = "ts/addons/amxmodx/data/amxx_easy_http_cacert.pem"
+CERT_CLEAN = "ts/addons/amxmodx/data/cacert_mozilla.pem"
+
+
 def make_base(T):
     """The fake H9XASH of the project's own fixture, with the files the scrub, skip and platform rules act on."""
     S = os.path.join(T, "H9XASH")
@@ -114,8 +126,11 @@ def make_base(T):
     w(S, "xash.dll.patch", "note\r\n")
     w(S, "h9xash.bat", "@echo off\r\n")
     w(S, "h9_userid.ps1", "Write-Host 1\r\n")
+    w(S, "clear_mods.bat", "@echo off\r\n")
+    w(S, "h9_clear_mods.ps1", "Write-Host 2\r\n")
     w(S, "h9xash.sh", "#!/bin/bash\r\necho wine\r\n")
     w(S, "h9_userid.sh", "#!/bin/bash\r\necho id\r\n")
+    w(S, "clear_mods.sh", "#!/bin/bash\r\necho clear\r\n")
     w(S, "README_LINUX.txt", "wine readme\r\n")
     w(S, "webview2/h9webview_extra.dll", MZ)
     w(S, "webview2/readme.txt", "x\r\n")
@@ -135,6 +150,10 @@ def make_base(T):
     w(S, "ts/userconfig.cfg", "echo hi\r\n")
     w(S, "ts/addons/amxmodx/configs/plugins.ini", "x.amxx\r\n")
     w(S, "ts/addons/amxmodx/configs/amxx.cfg", "echo\r\n")
+    # the certificate lists: the clean one, the one a launch made of it on this PC, and compts' clean copy that ships
+    w(S, CERT_CLEAN, pem("root one", "root two"))
+    w(S, CERT_LIST, pem("root one", "root two", "a virus scanner of this PC"))
+    w(T, "compts/" + CERT_LIST, pem("root one", "root two").replace("\r\n", "\n"))
     os.makedirs(os.path.join(S, "ts", "addons", "amxmodx", "logs"), exist_ok=True)
     os.makedirs(os.path.join(S, "ts", "addons", "amxmodx", "data", "vault"), exist_ok=True)
 
@@ -162,6 +181,10 @@ def make_base(T):
     w(S, "ts/config.cfg",
       'name "RealPlayer"\r\nrcon_password "hunter2"\r\nsensitivity "3"\r\ncl_h9_userid "abc123"\r\n'
       'connect 8.8.8.8:27015\r\nsetinfo "_pw" "x"\r\nbind "x" "+use"\r\n')
+    # this player said Yes to the mods pages' terms, and has mods: neither ever ships
+    w(S, "terms_seen.ini", "terms_seen = 1\r\n")
+    w(S, "ts_mods/mods.lst", "on 17\r\n")
+    w(S, "ts_mods/17/42/maps/mine.txt", "mine\r\n")
     w(S, "networking.ini", "[net]\r\nserver=1.2.3.4\r\nport=27015\r\nlocal=192.168.1.5\r\n")
     w(S, "ts/tempdecal.wad", b"WAD3" + struct.pack("<ii", 0, 12))
     # kept, and scrubbed line by line
@@ -247,15 +270,17 @@ def add_stock(T):
       'name "Stock"\r\nrcon_password "stockpw"\r\nbind "z" "+jump"\r\nhost 5.5.5.5\r\n')
     w(T, "reTS/game/ts/tempdecal.wad", b"WAD3" + struct.pack("<ii", 0, 12))
     w(T, "xash3d-h9-patches/overlay/networking.ini", "[net]\r\nport=27015\r\n")
+    w(T, "xash3d-h9-patches/overlay/terms_seen.ini", "; stock\r\n\r\nterms_seen = 0\r\n")
     w(T, "xash3d-h9-patches/overlay/h9xash.sh", "#!/bin/bash\r\necho overlay\r\n")
     w(T, "xash3d-h9-patches/overlay/h9_userid.sh", "#!/bin/bash\r\necho id\r\n")
+    w(T, "xash3d-h9-patches/overlay/clear_mods.sh", "#!/bin/bash\r\necho clear\r\n")
     w(T, "xash3d-h9-patches/overlay/README_LINUX.txt", "overlay readme\r\n")
     # H9XASH has no h9_userid.sh yet: it comes from the overlay; h9xash.sh differs from the overlay's
     os.remove(os.path.join(T, "H9XASH", "h9_userid.sh"))
 
 
 def remove_launchers(T):
-    for lf in ("h9xash.sh", "h9_userid.sh", "README_LINUX.txt"):
+    for lf in ("h9xash.sh", "h9_userid.sh", "clear_mods.sh", "README_LINUX.txt"):
         os.remove(os.path.join(T, "H9XASH", lf))
 
 
@@ -279,6 +304,13 @@ def make_fixtures(FX):
     w(d, "H9XASH/ts/autoexec.cfg", "echo hi\r\necho " + tok + "\r\n")
     w(d, "H9XASH/ts/notes.txt", "https://discord" + ".com/api/webhooks/" + "1" * 18 + "/" + "x" * 20 + "\n")
     w(d, "H9XASH/ts/server_key.pem", "-----BEGIN RSA " + "PRIVATE KEY-----\nAAAA\n-----END RSA " + "PRIVATE KEY-----\n")
+
+    os.remove(os.path.join(derive("nocerts"), "compts", CERT_LIST))
+    os.remove(os.path.join(derive("nocleancerts"), "H9XASH", CERT_CLEAN))
+    d = derive("morecerts")
+    w(d, "compts/" + CERT_LIST, pem("root one", "root two", "a virus scanner of this PC"))
+    w(d, "linux-native/" + CERT_LIST, pem("root two", "an older root"))
+    w(derive("nativecerts"), "linux-native/" + CERT_LIST, pem("root one", "root two"))
 
     d = derive("badbsp")
     w(d, "H9XASH/ts/maps/cut.bsp", bsp(30, {3: (1000, 500)}, size=200))
@@ -595,13 +627,14 @@ def rules_windows_zip(label, path):
     check(all(n.startswith("H9XASH/") for n in names), label + ": everything under H9XASH/")
     check(not any("\\" in n for n in names), label + ": forward slashes only")
     leaves = [n.rsplit("/", 1)[-1].lower() for n in names if not n.endswith("/")]
-    linux = [l for l in leaves if l in ("h9xash.sh", "h9_userid.sh", "readme_linux.txt") or re.search(r"\.so(\.\d+)*(\.patch)?$", l)]
+    linux = [l for l in leaves if l in ("h9xash.sh", "h9_userid.sh", "clear_mods.sh", "readme_linux.txt") or re.search(r"\.so(\.\d+)*(\.patch)?$", l)]
     check(not linux, label + ": no Linux-only file", "\n".join(linux))
     check("H9XASH/ts/addons/amxmodx/data/vault/" in names and "H9XASH/ts/addons/amxmodx/logs/" in names,
           label + ": entries for the empty vault and logs folders")
     database_rules(label, names)
     check("H9XASH/ts/dlls/thing.sox" in names, label + ": a .sox file is not taken for a library")
     check("H9XASH/HAVOC 9.exe" in names and "H9XASH/ts/dlls/mp.dll.patch" in names, label + ": Windows files present")
+    check("H9XASH/clear_mods.bat" in names and "H9XASH/h9_clear_mods.ps1" in names, label + ": clear_mods.bat and its script, for a game that no longer opens")
     return ms
 
 
@@ -610,7 +643,7 @@ def skipped_names_absent(label, ms):
     leak_names = ("user_id.ini", "device_id.ini", "listip.cfg", "video.cfg", "mail.env", "thumbs.db", "system.reg",
                   ".gitattributes", ".xash_id", "custom.hpk", "h9_presence.cfg", "h9_presence.key", "h9_presence_dev.key", "arp_h9_spot.txt", "x_resolved.cfg")
     leak_dirs = ("logs", "save", "screenshots", "downloads", "node_modules", "drive_c", "userconfig.d", ".h9xash-updater",
-                 "ts_downloads", "sqlite3")
+                 "ts_downloads", "ts_mods", "sqlite3")
     leak_ext = (".log", ".bak", ".bak_2", ".env", ".key", ".dem", ".sav", ".tmp", ".orig", ".pid",
                 ".sq3", ".sqlite", ".sqlite3", ".db", ".sq3-journal", ".sqlite3-wal", ".db-shm")
     leaked = []
@@ -727,6 +760,10 @@ def main():
         ("no-launchers", "nolauncher", {"native": nat("nolauncher")}),
         ("web-files", "stock", {"native": nat("stock"), "web": True}),
         ("stop-secrets", "secrets", {"native": nat("secrets")}),
+        ("stop-no-certificates", "nocerts", {"native": nat("nocerts")}),
+        ("stop-no-clean-certificates", "nocleancerts", {"native": nat("nocleancerts")}),
+        ("stop-more-certificates", "morecerts", {"native": nat("morecerts")}),
+        ("native-with-certificates", "nativecerts", {"native": nat("nativecerts")}),
         ("stop-bad-bsp", "badbsp", {"native": nat("badbsp")}),
         ("stop-lfs-pointer", "lfsptr", {"native": nat("lfsptr")}),
     ]
@@ -808,6 +845,8 @@ def main():
         check(b"Stock" in cfg and b"stockpw" not in cfg and b"5.5.5.5" not in cfg and b"+jump" in cfg,
               tag + "ts/config.cfg is the stock one, scrubbed")
         check(d["H9XASH/networking.ini"]["data"] == b"[net]\r\nport=27015\r\n", tag + "networking.ini is the overlay template")
+        check(d["H9XASH/terms_seen.ini"]["data"] == b"; stock\r\n\r\nterms_seen = 0\r\n", tag + "terms_seen.ini is the overlay template, with 0")
+        check(not [n for n in d if n.startswith("H9XASH/ts_mods")], tag + "no mods of this player")
         check("H9XASH/ts/tempdecal.wad" in d, tag + "tempdecal.wad comes from the stock copy")
         check(r.stage is not None and os.path.isfile(os.path.join(r.stage, "h9_userid.sh"))
               and open(os.path.join(r.stage, "h9_userid.sh"), "rb").read() == b"#!/bin/bash\necho id\n",
@@ -819,6 +858,8 @@ def main():
         heading(tag + "stock files, overlay and a Wine package")
         lz = dict((m["name"], m) for m in read_zip(os.path.join(r.out, "H9XASH-linux.zip")))
         check(lz["H9XASH/h9_userid.sh"]["data"] == b"#!/bin/bash\necho id\n", tag + "the Wine package holds the overlay's h9_userid.sh, LF")
+        check(lz["H9XASH/clear_mods.sh"]["data"] == b"#!/bin/bash\necho clear\n", tag + "and clear_mods.sh, LF")
+        check(b"terms_seen = 0" in lz["H9XASH/terms_seen.ini"]["data"], tag + "the Wine package's terms_seen.ini holds 0")
         check(lz["H9XASH/h9xash.sh"]["data"] == b"#!/bin/bash\necho wine\n", tag + "H9XASH's own h9xash.sh goes out (LF), not the overlay's")
         rules_unix_zip(tag + "H9XASH-linux.zip", os.path.join(r.out, "H9XASH-linux.zip"), native=False)
 
@@ -828,11 +869,23 @@ def main():
         check("is in neither H9XASH nor the overlay" in r.text, tag + "warns")
 
         for case, phrase in (("stop-secrets", "STOPPED, nothing was zipped"), ("stop-bad-bsp", "STOP:"),
-                             ("stop-lfs-pointer", "Git LFS pointer")):
+                             ("stop-lfs-pointer", "Git LFS pointer"),
+                             ("stop-no-certificates", "amxx_easy_http_cacert.pem is missing: it comes from compts"),
+                             ("stop-no-clean-certificates", "cacert_mozilla.pem is missing or holds no certificate"),
+                             ("stop-more-certificates", "is not the clean list: 1 certificate(s) that")):
             r = runs[case][kind]
             heading(tag + case)
             check(r.rc == 1 and not r.zips, tag + "exit 1 and no ZIP written")
             check(phrase in r.text, tag + "says: " + phrase)
+        r = runs["stop-more-certificates"][kind]
+        check(r.text.count("is not the clean list: 1 certificate(s) that") == 2 and "cacert_mozilla.pem does not have, 0 missing" in r.text
+              and "cacert_mozilla.pem does not have, 1 missing" in r.text, tag + "names the package's list and the native build's")
+        r = runs["native-with-certificates"][kind]
+        for z in ("H9XASH.zip", "H9XASH-linux.zip"):
+            d = dict((m["name"], m) for m in read_zip(os.path.join(r.out, z))) if r.rc == 0 else {}
+            got = [d["H9XASH/" + n]["data"] for n in (CERT_LIST, CERT_CLEAN) if "H9XASH/" + n in d]
+            check(len(got) == 2 and all(g.count(b"BEGIN CERTIFICATE") == 2 and b"virus" not in g for g in got),
+                  tag + z + " holds both lists, with the clean certificates and none of this PC's")
         r = runs["stop-secrets"][kind]
         check("Discord bot token" in r.text and "Discord webhook URL" in r.text and "private key" in r.text,
               tag + "names all three hard stops")

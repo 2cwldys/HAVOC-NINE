@@ -88,7 +88,8 @@
    between an arm and the body, rims, the floor's shadow, a JPEG's noise,
    specks) and puts back figure pixels the first cut had taken. The next pass
    measures closer to the figure. It stops when a pass finds nothing more or
-   is not better, after 12 at most. The line "matte: figure N: ..." says what
+   is not better, after 12 at most. On a coloured backdrop its hue goes last,
+   lighter or darker (a glow, a shadow, a haze between the legs). The line "matte: figure N: ..." says what
    each pass removed and whether any backdrop is left; a backdrop that is not
    plain (a photo) is cut once and reported as NOT checked.
    A picture with a transparent background is cut out by its transparency
@@ -116,7 +117,7 @@
 
  3b'. The shaping (on every make; --no-shaping turns it off)
    A visual hull is the largest body that fits every outline, so it is right
-   in every picture and too big where no picture looks. Two steps take that
+   in every picture and too big where no picture looks. Three steps take that
    back, each without changing any picture's outline (a voxel goes only when
    every line of sight through it keeps a voxel that stays):
      mirror  a voxel whose mirror across the body's middle is outside goes: a
@@ -125,7 +126,11 @@
              one-sided detail the pictures show stays
      round   the corners of each cross-section go, three layers: where no
              view looks, the hull's slices end in corners a body does not have
-   The steps were chosen on a test set of nine characters, never one
+     quarters  the head only, and only without a three quarter picture: the
+             surface goes to where the front (or back) and the side picture
+             show the same colours, so a visor's frame or an eye has one
+             place and is not painted twice
+   Mirror and round were chosen on a test set of nine characters, never one
    picture (section 4). The log and NAME_report.json give the outline
    against each picture before and after, overall and per band of the body
    (head, upper body, hips to knees, lower legs) and the worst; the picture
@@ -320,13 +325,40 @@
    densely. Numpy only: no network, no download, no tokens. A search, not a
    neural net. Off by default.
 
+   The mend (mg\blmend.py, when Blender is found; --no-mend: never) then cuts
+   rings of points round the joints in a background Blender, so a bent elbow
+   or knee folds in one line, and keeps the set that stretches least over the
+   same 150 poses with nothing else worse. The shape stays the pictures'.
+
+   SMAK then tests the written .mdl (mg\smaktest.py): bone controllers, hit
+   boxes, attachments, names, texture, budget, winding, normals, bones,
+   holes, spikes and what tears in seven fixed poses. What is wrong in the
+   file SMAK mends in the file; the shape goes to the repair loop. Each step
+   is one named action of one table and is tested by SMAK again.
+
+   The repair loop (mg\heal.py; --loop-steps, --loop-minutes) comes last: it
+   measures 32 areas of the body, takes the worst one that is broken, mends
+   it, measures again, keeps the step only when nothing else is worse, else
+   undoes it and tries the next way. It goes on until nothing is over the
+   limits (the game's own hand-made models', and a quarter more), every way
+   was tried, or 40 steps or 3 minutes are over. It ends with REPAIRED,
+   NOTHING BROKEN, or STILL BROKEN with the places, what was tried and
+   pictures (NAME_broken_<area>.png); then the make says NOT FINISHED.
+     h9modelgen test NAME.mdl                     SMAK's test, nothing changed
+     h9modelgen repair NAME.mdl [--minutes M]     the whole repair again
+     h9modelgen repair NAME.mdl --undo            the files before it
+   Exit code 3 from make, test or repair: the model is still broken.
+   An optional AI helper may choose the steps (--agent; setup --with-agent;
+   README.txt AI HELPER). The measurements decide with it or without it.
+
    To fix one by hand: open NAME.blend in Blender (an AI can drive a live
    Blender through the Blender MCP, the repository's rust-blender-mcp
    submodule), change the mesh or the vertex groups, keep the armature,
    save, then
-     h9modelgen finish NAME.blend <pictures> --out W --name NAME
+     h9modelgen finish NAME.blend
    takes the mesh and its weights as they are, paints them again and writes
-   the .mdl again.
+   the .mdl again (after --shape blender also give the same pictures, --out
+   and --name).
 
 
  4. WHAT A GOOD RUN PRINTS
@@ -410,6 +442,15 @@
      1  views(pictures=[...])             check the sides
      2  make(pictures=[...], name=NAME, views=... only if the guess was wrong)
 
+     3  read the last lines: STILL BROKEN names the places. Look at the
+        pictures; for a place you see is wrong:
+        areas(name) -> look_at(name, area, animation) ->
+        mend(name, area, how) -> compare the before and after it answers
+        with -> mend(name, how="undo") when it is not better
+     4  repair(name, minutes=10)          the whole repair again, longer
+        or step by step: test(name) -> actions() -> act(name, action, area)
+        -> undo(name) when the test after it is not better
+
    Do not run the same make again hoping for a different result: every step
    is deterministic.
 
@@ -431,9 +472,16 @@
                             mg\basemesh.py (MakeHuman's base body),
                             mg\basefit.py (its fit), mg\blender.py (Blender
                             found, fetched, run), mg\bl\finish.py (inside
-                            Blender), mg\blbody.py (start to end)
+                            Blender), mg\blbody.py (start to end); mg\blmend.py
+                            (rings), mg\touch.py (mends by area), mg\heal.py
+                            (the repair loop), mg\smaktest.py and
+                            mg\smak_test.mjs (SMAK's test, the action table),
+                            mg\agent.py (the optional helper),
+                            mg\toolkit.py (the Blender MCP)
    The Blender MCP          <repo>\rust-blender-mcp (Apache-2.0; drives a live
-                            Blender from an AI client; not run by the tool)
+                            Blender from an AI client; when it is installed
+                            the tool starts it by itself for its mends, with
+                            a background Blender of its own)
    Read from the BMP generator   core\sheet.py, core\cutout.py (the matte),
                             core\generate.py, core\project.py (the paint),
                             core\look.py, core\mdl_read.py

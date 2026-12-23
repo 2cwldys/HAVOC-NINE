@@ -219,8 +219,10 @@ note() { # <file> <text>
 		"$(sha256sum "$1" | cut -d' ' -f1)" "$(glibc_floor "$1")" "$(date -u +%Y-%m-%d)" >> "$1.patch"
 }
 
-# Installs the AmxxEasyHttp module and its CA bundle into <amxmodx folder> from the project's own release, which is
-# downloaded once (into $WORK/dl) and must match the pinned SHA-256; nothing of it is rebuilt or changed.
+# Installs the AmxxEasyHttp module into <amxmodx folder> from the project's own release, which is downloaded once (into
+# $WORK/dl) and must match the pinned SHA-256; nothing of it is rebuilt or changed. Its certificate list is not the
+# release's (an older one) but H9's: compts' copy of Mozilla's list, the one the Windows package ships, which the packagers
+# check (certificate_stops in stage_h9xash.py).
 install_easy_http() { # <amxmodx folder in the output>
 	local dest=$1 zip=${H9_EASYHTTP_ZIP:-$WORK/dl/release_linux_v$EASYHTTP_VERSION.zip}
 	if [ ! -f "$zip" ]; then
@@ -231,19 +233,20 @@ install_easy_http() { # <amxmodx folder in the output>
 	fi
 	[ "$(sha256sum "$zip" | cut -d' ' -f1)" = "$EASYHTTP_ZIP_SHA256" ] \
 		|| die "$zip is not the AmxxEasyHttp $EASYHTTP_VERSION release (its SHA-256 differs from the one pinned in build-linux.sh): delete it, or point H9_EASYHTTP_ZIP at the right file"
+	local certs="$SRC/compts/ts/addons/amxmodx/data/amxx_easy_http_cacert.pem"
+	grep -q -e '-----BEGIN CERTIFICATE-----' "$certs" 2>/dev/null || die "$certs is missing or holds no certificate"
 	mkdir -p "$dest/modules" "$dest/data"
 	python3 -I - "$zip" "$dest" "release_linux_v$EASYHTTP_VERSION" <<'PYEOF'
 import sys, zipfile
 zpath, dest, top = sys.argv[1:4]
 with zipfile.ZipFile(zpath) as z:
-    for member, target in (("addons/amxmodx/modules/easy_http_amxx_i386.so", "modules/easy_http_amxx_i386.so"),
-                           ("addons/amxmodx/data/amxx_easy_http_cacert.pem", "data/amxx_easy_http_cacert.pem")):
-        with open(dest + "/" + target, "wb") as out:
-            out.write(z.read(top + "/" + member))
+    with open(dest + "/modules/easy_http_amxx_i386.so", "wb") as out:
+        out.write(z.read(top + "/addons/amxmodx/modules/easy_http_amxx_i386.so"))
 PYEOF
 	[ "$(sha256sum "$dest/modules/easy_http_amxx_i386.so" | cut -d' ' -f1)" = "$EASYHTTP_SO_SHA256" ] \
 		|| die "easy_http_amxx_i386.so out of $zip is not the pinned one"
 	chmod 755 "$dest/modules/easy_http_amxx_i386.so"
+	tr -d '\r' < "$certs" > "$dest/data/amxx_easy_http_cacert.pem" || die "could not write $dest/data/amxx_easy_http_cacert.pem"
 	chmod 644 "$dest/data/amxx_easy_http_cacert.pem"
 	# the license goes into each folder that holds one of the project's files
 	install -m 644 "$SRC/linux/LICENSE-AMXXEASYHTTP.txt" "$dest/modules/easy_http_LICENSE.txt"

@@ -1,0 +1,123 @@
+// Writes src\include\st_vprofile.inc: each vehicle type's PROFILE, read from reTS\dlls\h9_vehicle_calc.h (the type table mp.dll runs
+// on), for st_vmod.amxx to hold a swapped model against: the points the code puts in the model's space (muzzles, eyes, seats, the
+// turret's and the gun's pivots, the APC's exits), the bone controllers and sequences it moves, the collision box.
+//
+//   node tools/strategy/gen_vprofile.mjs            write the include (and its copies in AMXMODX\plugins\include and H9XASH's scripting\include)
+//   node tools/strategy/gen_vprofile.mjs --check    exit 1 when an include differs from what the table gives now
+//
+// tools/strategy/st_vprofile.test.mjs runs --check, so a change of the table that is not carried over fails the tests.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const SRC = path.join(ROOT, "reTS", "dlls", "h9_vehicle_calc.h"), FLAGS = path.join(ROOT, "reTS", "dlls", "h9_vehicle_models.h");
+// the type table, after the header it includes that says which models it is for (H9_HATCH_MODELS)
+export const table = () => fs.readFileSync(FLAGS, "utf8") + "\n" + fs.readFileSync(SRC, "utf8");
+const OUTS = [
+  path.join(ROOT, "src", "include", "st_vprofile.inc"),
+  path.join(ROOT, "AMXMODX", "plugins", "include", "st_vprofile.inc"),
+  path.join(ROOT, "H9XASH", "ts", "addons", "amxmodx", "scripting", "include", "st_vprofile.inc"),
+];
+// st_vehicles' type numbers (1..6) and the table's builders
+export const TYPES = [["tank", "MakeTank"], ["apc", "MakeApc"], ["truck", "MakeTruck"], ["buggy", "MakeBuggy"], ["arty", "MakeArty"], ["heli", "MakeHeli"]];
+const num = (s) => Number(s.replace(/f$/, ""));
+const MAKE = /Make\(\s*(-?[\d.]+f?)\s*,\s*(-?[\d.]+f?)\s*,\s*(-?[\d.]+f?)\s*\)/g;
+const pts = (s) => [...s.matchAll(MAKE)].map((m) => [num(m[1]), num(m[2]), num(m[3])]);
+
+// The table keeps what it was before the models with a hatch in "#else": only the lines that are compiled are read.
+export function compiled(text) {
+  const flags = Object.fromEntries([...text.matchAll(/^#define (H9_\w+) (\d+)/gm)].map((m) => [m[1], Number(m[2]) !== 0]));
+  let on = true, inside = false;
+  return text.split("\n").filter((l) => {
+    const m = /^#if (H9_\w+)\s*$/.exec(l);
+    if (m) {
+      if (!(m[1] in flags)) throw new Error(`${m[1]}: no #define of it in the table`);
+      inside = true, on = flags[m[1]];
+      return false;
+    }
+    if (inside && /^#else\b/.test(l)) return (on = !on, false);
+    if (inside && /^#endif\b/.test(l)) return (on = true, inside = false, false);
+    return on;
+  }).join("\n");
+}
+
+export function profileOf(whole, fn) {
+  const text = compiled(whole.replace(/\r\n/g, "\n"));
+  const a = text.indexOf(`inline Type ${fn}()`);
+  if (a < 0) throw new Error(`${fn} not found in the table`);
+  const b = text.indexOf("\ninline ", a + 10);
+  const body = text.slice(a, b < 0 ? text.length : b);
+  const one = (re) => { const m = re.exec(body); return m ? m[1] : null; };
+  const p = { points: [], seq: -1 };
+  p.drive = one(/t\.drive = (DRIVE_\w+);/);
+  p.nSeats = Number(one(/t\.nSeats = (\d+);/));
+  p.length = num(one(/t\.length = ([\d.]+f?);/) ?? "0");
+  p.width = num(one(/t\.width = ([\d.]+f?);/) ?? "0");
+  p.height = num(one(/t\.height = ([\d.]+f?);/) ?? "0");
+  p.crew = /t\.crewBody = true;/.test(body);
+  for (const m of body.matchAll(/t\.(?:seq\w+) = (\d+);/g)) p.seq = Math.max(p.seq, Number(m[1]));
+  for (const m of body.matchAll(/t\.seats\[\d+\] = SeatOf\("([^"]+)",\s*\w+,\s*\w+,\s*(Make\([^)]*\)),\s*(Make\([^)]*\))/g)) {
+    const [eye, sit] = [pts(m[2])[0], pts(m[3])[0]];
+    p.points.push({ kind: "eye", label: `${m[1]} eye`, at: eye });
+    p.points.push({ kind: "sit", label: `${m[1]} seat`, at: sit });
+  }
+  for (const m of body.matchAll(/t\.weapons\[\d+\] = Wpn\("([^"]+)",\s*\w+,\s*\w+,\s*(Make\([^)]*\))/g))
+    p.points.push({ kind: "muzzle", label: `${m[1]} muzzle`, at: pts(m[2])[0] });
+  for (const k of ["turretPivot", "gunPivot"]) {
+    const m = new RegExp(`t\\.${k} = (Make\\([^)]*\\));`).exec(body);
+    if (m) p.points.push({ kind: "pivot", label: k === "turretPivot" ? "turret pivot" : "gun pivot", at: pts(m[1])[0] });
+  }
+  let e = 0;
+  for (const m of body.matchAll(/t\.exits\[\d+\] = (Make\([^)]*\));/g)) p.points.push({ kind: "exit", label: `exit ${++e}`, at: pts(m[1])[0] });
+  if (!p.nSeats || !p.drive || !p.points.length) throw new Error(`${fn}: the table could not be read`);
+  p.ctl = p.drive === "DRIVE_WHEELED" ? 4 : p.drive === "DRIVE_TRACKED" ? 2 : 0;
+  return p;
+}
+
+export function render(text) {
+  const f = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+  const profs = TYPES.map(([, fn]) => profileOf(text, fn));
+  const all = [];
+  profs.forEach((p, i) => p.points.forEach((q) => all.push({ type: i + 1, ...q })));
+  let o = "";
+  o += "/*\n * st_vprofile.inc -- GENERATED by tools\\strategy\\gen_vprofile.mjs from reTS\\dlls\\h9_vehicle_calc.h: do not edit.\n";
+  o += " * Each vehicle type's PROFILE, what mp.dll's type table expects of its model (docs\\strategy\\STRATEGY_VEHICLE_MODELS.txt). Types are\n";
+  o += " * st_vehicles': 1 tank 2 apc 3 truck 4 buggy 5 arty 6 heli. Points are in the model's space at rest (x ahead, y left, z up).\n */\n";
+  o += "#if defined _st_vprofile_included\n\t#endinput\n#endif\n#define _st_vprofile_included\n\n";
+  o += `#define VP_TYPES    ${TYPES.length}\n#define VP_POINTS   ${all.length}\n\n`;
+  o += "#define VP_MUZZLE   0\n#define VP_EYE      1\n#define VP_SEAT     2\n#define VP_PIVOT    3\n#define VP_EXIT     4\n\n";
+  const arr = (name, vals, tag = "") => `new const ${tag}${name}[VP_TYPES + 1] = { ${tag ? "0.0" : "0"}, ${vals.join(", ")} };\n`;
+  o += "// what mp.dll moves: bone controllers (0 turret yaw, 1 gun pitch, 2 and 3 steering), the sequences it plays (the highest index + 1)\n";
+  o += arr("g_vp_ctl", profs.map((p) => p.ctl));
+  o += arr("g_vp_seq", profs.map((p) => p.seq + 1));
+  o += arr("g_vp_crew", profs.map((p) => (p.crew ? 1 : 0)));
+  o += "// the collision box mp.dll fits (the origin on the ground in its middle): length ahead, width across, height\n";
+  o += arr("g_vp_len", profs.map((p) => f(p.length)), "Float:");
+  o += arr("g_vp_wid", profs.map((p) => f(p.width)), "Float:");
+  o += arr("g_vp_hgt", profs.map((p) => f(p.height)), "Float:");
+  o += "\n// the points: the type of each, its kind, its place and its name for the log\n";
+  o += `new const g_vp_type[VP_POINTS] = { ${all.map((q) => q.type).join(", ")} };\n`;
+  const kinds = { muzzle: "VP_MUZZLE", eye: "VP_EYE", sit: "VP_SEAT", pivot: "VP_PIVOT", exit: "VP_EXIT" };
+  o += `new const g_vp_kind[VP_POINTS] = { ${all.map((q) => kinds[q.kind]).join(", ")} };\n`;
+  o += "new const Float:g_vp_at[VP_POINTS][3] = {\n" + all.map((q) => `\t{ ${q.at.map(f).join(", ")} }`).join(",\n") + "\n};\n";
+  o += "new const g_vp_name[VP_POINTS][24] = {\n" + all.map((q) => `\t"${q.label}"`).join(",\n") + "\n};\n";
+  return o;
+}
+
+export function check() {
+  const want = render(table());
+  return OUTS.filter((p) => !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") !== want);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes("--check")) {
+    const bad = check();
+    if (bad.length) { console.error("out of date: " + bad.map((p) => path.relative(ROOT, p)).join(", ")); process.exit(1); }
+    console.log("st_vprofile.inc is current");
+  } else {
+    const o = render(table());
+    for (const p of OUTS) fs.writeFileSync(p, o);
+    console.log(`wrote ${OUTS.length} copies`);
+  }
+}

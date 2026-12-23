@@ -1,0 +1,90 @@
+diff --git a/ref/gl/gl_rmain.c b/ref/gl/gl_rmain.c
+--- a/ref/gl/gl_rmain.c
++++ b/ref/gl/gl_rmain.c
+@@ -835,6 +835,41 @@ void R_DrawFog( void )
+ 	pglHint( GL_FOG_HINT, GL_NICEST );
+ }
+ 
++/*
++=============
++R_EntityHasModel
++
++H9 (engine-h9-nullmodel.patch): every way onto the draw list refuses an entity
++without a model, but the list holds pointers, and what one points at can lose its
++model before the list is drawn (an entity the client DLL changed after adding it,
++or a list drawn again in a frame that did not build its own). Such an entity is
++left out of the frame; it used to end the game with "assert failed" (Host_Error).
++developer 1 names it, once a second at most.
++=============
++*/
++static qboolean R_EntityHasModel( const cl_entity_t *e, const char *list )
++{
++	static double next_report;
++	const model_t *should;
++	int index;
++
++	if( e && e->model )
++		return true;
++
++	if( !gpGlobals->developer || gp_host->realtime < next_report )
++		return false;
++
++	next_report = gp_host->realtime + 1.0;
++	index = e ? e->curstate.modelindex : 0;
++	should = index > 0 && index <= MAX_MODELS ? gp_cl->models[index] : NULL;
++
++	gEngfuncs.Con_Printf( S_WARN "%s: an entity without a model on the %s list left out: index %d, modelindex %d (%s), player %d, rendermode %d, origin %.0f %.0f %.0f\n",
++		__func__, list, e ? e->index : -1, index, should ? should->name : "none", e ? e->player : 0, e ? e->curstate.rendermode : 0,
++		e ? e->origin[0] : 0.0f, e ? e->origin[1] : 0.0f, e ? e->origin[2] : 0.0f );
++
++	return false;
++}
++
+ /*
+ =============
+ R_DrawEntitiesOnList
+@@ -854,8 +889,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "solid" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -895,8 +930,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "solid (sprites)" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+@@ -946,8 +981,8 @@ static void R_DrawEntitiesOnList( void )
+ 		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+ 			continue;
+ 
+-		Assert( RI.currententity != NULL );
+-		Assert( RI.currentmodel != NULL );
++		if( !R_EntityHasModel( RI.currententity, "translucent" ))
++			continue;
+ 
+ 		switch( RI.currentmodel->type )
+ 		{
+diff --git a/ref/gl/gl_studio.c b/ref/gl/gl_studio.c
+--- a/ref/gl/gl_studio.c
++++ b/ref/gl/gl_studio.c
+@@ -3740,7 +3740,7 @@ static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities,
+ {
+ 	for( uint i = 0; i < num_entities; i++ )
+ 	{
+-		if( entities[i]->index == e->curstate.aiment )
++		if( entities[i]->index == e->curstate.aiment && entities[i]->model ) // H9 (engine-h9-nullmodel.patch): a parent that lost its model is not drawn
+ 			return entities[i];
+ 	}
+ 

@@ -62,9 +62,9 @@ H9's changes in it
           it did nothing, also with another game library or a reTS before 9.
 
 Deployed file : tsx_amxx.dll
-Size          : 478208 bytes
-SHA256        : A6C58FB4C48155DDE786CA0245F54E5AD76F243EF42204231A71157B805F3817
-Built         : 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
+Size          : 478720 bytes
+SHA256        : DA5F54A922BF1958585016C78BE0702D4D3FBB81AAD15E7A31BF366BBAD7B1B5
+Built         : 2026-12-18 (a bot that joins while the map loads: the rank entry found, not a NULL read); 2026-12-18 (weapon 49, the medpack: toolset v143, VS 2022 Build Tools); 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
                 alliedmodders/metamod-hl1 (18a10db6), with the project fixes H9-SOURCE.txt lists.
@@ -109,3 +109,42 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           weapon id 48 (tsconst.inc TSMAX_WEAPONS 53). Built with VS 2022 Build Tools, toolset v143, from the SDK commits in
           AMXMODX\H9-SOURCE.txt (hlsdk dd2c6d6, metamod-hl1 18a10db); KERNEL32.dll only, the same 20 exports, loads in a 32-bit
           process. 478208 bytes, SHA256 7B94DAA2F916993E21FB9488D078C93BB360436703F14356AFC4265F9628D1EA.
+
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp (2026-12-17)
+          Weapons 47 and 48 (Strategy's Sapper's Torch and construction kit, only on h9_st_ maps): their names and stats slots
+          (weaponData; the torch a melee weapon: its whack is the bash), no caliber and no unit slots, the fire event's filter takes
+          them; kung fu's stats slot now 49, the first custom weapon id 50 (tsconst.inc TSMAX_WEAPONS 55). Built with VS 2022 Build
+          Tools, toolset v143, from the SDK commits in AMXMODX\H9-SOURCE.txt (hlsdk dd2c6d6, metamod-hl1 18a10db); KERNEL32.dll only,
+          the same 20 exports. 478208 bytes, SHA256 : 98E5C0B7809C9ACA83E81CAF04FF8541F00332E303E93539132BB3BE1ADD7FCB.
+
+  modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp (2026-12-18)
+          Weapon 49 (Strategy's medpack, the Medic's heal, only on h9_st_ maps): its name and stats slot (weaponData, no hit), no
+          caliber and no unit slots, the fire event's filter takes it; kung fu's stats slot now 50, the first custom weapon id 51
+          (tsconst.inc TSMAX_WEAPONS 56). Built with VS 2022 Build Tools, toolset v143, from the SDK commits in AMXMODX\H9-SOURCE.txt
+          (hlsdk dd2c6d6, metamod-hl1 18a10db), the same project and settings as the build before. 478208 bytes,
+          SHA256 : C3647C69D13C7AB898194034895422CB711A5D367453534B85E13A7C3DBC19FC.
+
+  modules\ts\tsx\CMisc.h, CMisc.cpp, moduleconfig.cpp (2026-12-18)
+          A bot that joins while the map is still loading no longer crashes the server. It was put in before ServerActivate_Post
+          read tsstats_rankbots and Init'ed the player table, so it had no rank entry (NULL; the table's entries of the last map
+          are freed with it), and the first stats clear after its spawn (PlayerPreThink_Post, clearStats) read rank->: an access
+          violation at moduleconfig.cpp:228, seen on a dedicated h9_st_rustwater with tsm_bots' bots at map start. CPlayer::FindRank
+          (new) finds his entry when he has none (the same lookup PutInServer made, by tsstats_rank's key; none for a bot with
+          tsstats_rankbots 0), and every reader of rank goes through it: the stats clear, Disconnect, and a name change with
+          tsstats_rank 1; Init and PutInServer forget the slot's entry, so a new map or a new player never reads the last one's.
+          A player whose entry cannot be had is simply not ranked. Built with VS 2022 Build Tools, toolset v143, from the SDK
+          commits in AMXMODX\H9-SOURCE.txt (hlsdk dd2c6d6, metamod-hl1 18a10db), the same project and settings as the build before.
+          478720 bytes, SHA256 : DA5F54A922BF1958585016C78BE0702D4D3FBB81AAD15E7A31BF366BBAD7B1B5.
+
+  modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-21)
+          Weapon 50, Strategy's sentry kit: known by name, a tool like the construction kit (no shots, no statistics of its own); the
+          tables hold one weapon more, so a custom weapon's statistics begin one place later. Built as the build before.
+          478720 bytes, SHA256 : 776F2F43D8093A7BB1EC38D5AE9C3DD7941DD7F168D56B2A39CE7009F2E03688.
+
+  modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-22)
+          Weapon 51, Strategy's satchel charge: known by name; the tables hold one weapon more, so a custom weapon's statistics begin
+          one place later. CMisc.h's tables lie inside the player object, so EVERY source of the module has to be compiled again after
+          a change there: a build that kept old objects crashed at a player's first statistics clear (PlayerPreThink_Post,
+          moduleconfig.cpp:229). Built from an empty folder with VS 2022 Build Tools, toolset v143, from the SDK commits in
+          AMXMODX\H9-SOURCE.txt, the same project and settings as the build before. 479232 bytes,
+          SHA256 : 25AD565A243CD5FC1A4DE0D6161B03C171301DF670E172925B1562F241C41E27.

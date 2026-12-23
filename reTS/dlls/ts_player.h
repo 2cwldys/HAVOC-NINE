@@ -30,6 +30,10 @@ bool TSBotKeptOffPowerups(const CBasePlayer *pPlayer);
 extern bool glast_closecombat;
 extern bool glast_coldcock;
 extern bool glast_headshot;
+// A hit in the head belongs to the man and the moment it was made: a later kill by anything else (run over, a blast, a fall) is none.
+void TSNoteHeadHit(int victim, bool bullet); // CBasePlayer::TraceAttack
+bool TSHeadHitNow(int victim);				 // a blow or a shot, some of it in his head, at this moment
+bool TSWasHeadshot(int victim);				 // ... a bullet's or a pellet's
 
 // The TS close-combat damage marker bit riding TraceAttack's bitsDamageType alongside
 // DMG_CLUB|DMG_NEVERGIB (RE CloseCombatAttack @0x8646c: bits 0x4001080). Shared by

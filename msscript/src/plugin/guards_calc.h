@@ -57,6 +57,75 @@ static inline int MSGuard_Foes(const char *pszText, int Side, int *pOut, int Max
 	return n;
 }
 
+// SOLDIERS AT WAR (Strategy, msscript_soldier_wars): side S's list names an entity whose side (TeamOf: its team field) is T, another
+// side above 0, so S and T are at war, and the soldiers of each are the other's foes as its players are. Wars once seen are kept
+// (the caller keeps them for the map). pWars holds pairs (the lower side, the higher) at [2 i] and [2 i + 1], n of them; the new
+// ones are added, at most Max pairs. Returns the pairs now
+static inline int MSGuard_Wars(const char *pszText, int (*TeamOf)(int Id, void *pCtx), void *pCtx, int *pWars, int n, int Max)
+{
+	const char *p = pszText;
+	while (p && *p)
+	{
+		while (*p == ' ' || *p == ';')
+			p++;
+		if (!*p)
+			break;
+		char *pEnd = NULL;
+		long Of = strtol(p, &pEnd, 10);
+		const char *q = pEnd;
+		while (*q == ' ')
+			q++;
+		bool Side = pEnd != p && *q == ':' && Of > 0;
+		p = *q == ':' ? q + 1 : q;
+		while (*p && *p != ';')
+		{
+			while (*p == ' ' || *p == ',')
+				p++;
+			if (!*p || *p == ';')
+				break;
+			long Id = strtol(p, &pEnd, 10);
+			if (pEnd == p)
+			{
+				while (*p && *p != ',' && *p != ';')
+					p++;
+				continue;
+			}
+			p = pEnd;
+			int T = Side && Id > 0 ? TeamOf((int)Id, pCtx) : 0;
+			if (T <= 0 || T == (int)Of)
+				continue;
+			int a = (int)Of < T ? (int)Of : T, b = (int)Of < T ? T : (int)Of;
+			bool Known = false;
+			for (int i = 0; i < n && !Known; i++)
+				Known = pWars[2 * i] == a && pWars[2 * i + 1] == b;
+			if (!Known && n < Max)
+			{
+				pWars[2 * n] = a;
+				pWars[2 * n + 1] = b;
+				n++;
+			}
+		}
+	}
+	return n;
+}
+
+// Whether the soldiers of two sides are at war (MSGuard_Wars's pairs); a side is never at war with itself
+static inline bool MSGuard_AtWar(const int *pWars, int n, int a, int b)
+{
+	if (a == b || a <= 0 || b <= 0)
+		return false;
+	if (a > b)
+	{
+		int t = a;
+		a = b;
+		b = t;
+	}
+	for (int i = 0; i < n; i++)
+		if (pWars[2 * i] == a && pWars[2 * i + 1] == b)
+			return true;
+	return false;
+}
+
 // A guard gives up when it is farther than Chase from its post; a hunter has no post (Chase 0)
 static inline bool MSGuard_TooFar(float FromPost, float Chase)
 {
@@ -91,6 +160,42 @@ static inline int MSGuard_Pick(const msguardfoe_t *pFoes, int n, int Current, fl
 		Best = F.Index;
 	}
 	return Best;
+}
+
+// MSGuard_Pick with its looks (the traces) taken only where they decide: the foe it has first, then the others nearest first until
+// one is seen. Look(i, pCtx) is asked for pFoes[i] and its answer put in pFoes[i].Visible; a foe not looked at keeps Visible false.
+// MaxLooks: at most so many looks at the others (0: no limit). With no limit the pick is MSGuard_Pick's, the same foe for the same
+// sights: of two foes as near, the later in the list, as MSGuard_Pick takes it. n at most 256
+static inline int MSGuard_PickNear(msguardfoe_t *pFoes, int n, int Current, float LostFor, float Range, float Chase, bool Returning,
+								   bool (*Look)(int i, void *pCtx), void *pCtx, int MaxLooks)
+{
+	n = n < 0 ? 0 : n > 256 ? 256 : n;
+	for (int i = 0; i < n && Current; i++)
+		if (pFoes[i].Index == Current)
+		{
+			pFoes[i].Visible = Look(i, pCtx);
+			if (pFoes[i].Dist <= Range * 1.5f && (pFoes[i].Visible || LostFor < MSGUARD_LOST) && !(Returning && MSGuard_TooFar(pFoes[i].FromPost, Chase)))
+				return Current;
+		}
+	// the others within the range, nearest first (as near: the later first)
+	int Order[256], m = 0;
+	for (int i = 0; i < n; i++)
+	{
+		const msguardfoe_t &F = pFoes[i];
+		if (F.Index == Current || F.Dist > Range || (Returning && MSGuard_TooFar(F.FromPost, Chase)))
+			continue;
+		int k = m++;
+		while (k > 0 && pFoes[Order[k - 1]].Dist >= F.Dist)
+		{
+			Order[k] = Order[k - 1];
+			k--;
+		}
+		Order[k] = i;
+	}
+	for (int k = 0, Looks = 0; k < m && (MaxLooks <= 0 || Looks < MaxLooks); k++, Looks++)
+		if ((pFoes[Order[k]].Visible = Look(Order[k], pCtx)))
+			return pFoes[Order[k]].Index;
+	return 0;
 }
 
 // Whether a soldier tells Apollo RP again that this attacker hurt him: once in Every seconds (time going back is a new map)
@@ -184,8 +289,106 @@ static inline void MSGuard_FreeOffset(int i, float *Out)
 	Out[1] = MSGUARD_RING * (float)sin(Rad);
 }
 
+// HOW WELL A STRATEGY SOLDIER SHOOTS AT A PERSON (docs\STRATEGY.txt 14.6). Everywhere else, and at another soldier, a mutant, a building
+// or a vehicle, a round hits by soldier.script's SHOT_ACCURACY (60), as it always did.
+#define MSGUARD_SHOT_NEAR 300.0f  // units: the best chance to hit, up to here
+#define MSGUARD_SHOT_FAR 1600.0f  // the least from here on (soldier.script's SHOT_RANGE)
+#define MSGUARD_AS_BEFORE 60	  // SHOT_ACCURACY
+struct msguardaim_t
+{
+	float Near, Far;		   // percent of the rounds that hit a person at MSGUARD_SHOT_NEAR and MSGUARD_SHOT_FAR; Near < 0: as before
+	float ReactMin, ReactMax;  // seconds from seeing a person to the first round
+	float Steady;			   // seconds on the same person until it aims its best
+	int Crowd;				   // so many shoot at one person their best, the others half as well (0: all)
+	float Damage;			   // times arp_h9_guard_damage, on a person
+};
+
+// st_soldier_skill: 1 easy, 2 the middle, 3 as Apollo RP's soldiers shoot
+static inline msguardaim_t MSGuard_AimSkill(int Skill)
+{
+	static const msguardaim_t s_Skill[3] = {
+		{43, 14, 0.5f, 0.9f, 2.5f, 3, 0.75f},
+		{50, 20, 0.3f, 0.6f, 1.5f, 5, 0.8f},
+		{-1, -1, 0, 0, 0, 0, 1.0f},
+	};
+	return s_Skill[Skill <= 1 ? 0 : Skill == 2 ? 1 : 2];
+}
+
+// Percent of the rounds that hit. Speed: the person's, units a second; Air: off the ground (a jump, a dive) or sliding; Low: crouched or
+// prone; OnIt: seconds it has had this person in sight; Before: soldiers that shoot at the same person ahead of it
+static inline float MSGuard_AimPercent(const msguardaim_t &A, float Dist, float Speed, bool Air, bool Low, float OnIt, int Before)
+{
+	if (A.Near < 0)
+		return MSGUARD_AS_BEFORE;
+	float k = (Dist - MSGUARD_SHOT_NEAR) / (MSGUARD_SHOT_FAR - MSGUARD_SHOT_NEAR);
+	k = k < 0 ? 0 : k > 1 ? 1 : k;
+	float P = A.Near + (A.Far - A.Near) * k;
+	if (Air)
+		P *= 0.5f;
+	else if (Speed > 150)
+		P *= 0.6f;
+	else if (Speed < 10)
+		P *= 1.15f;
+	if (Low)
+		P *= 0.85f;
+	if (A.Steady > 0 && OnIt < A.Steady)
+		P *= 0.5f + 0.5f * (OnIt < 0 ? 0 : OnIt) / A.Steady; // the first burst goes wide
+	if (A.Crowd > 0 && Before >= A.Crowd)
+		P *= 0.5f;
+	return P < 1 ? 1 : P > 95 ? 95 : P;
+}
+
+// THROUGH HAZE (docs\WEATHER.txt, src\include\h9_ai_sight.inc: the same sums). Sight: h9_ai_sight, how far a player can make out a man
+// right now, 0 no limit
+#define MSGUARD_SIGHT_NEAR 0.6f // from this share of it on a soldier is slower and wilder, up to twice at the limit
+static inline bool MSGuard_InHaze(float Sight, float Dist) { return Sight > 0 && Dist > Sight; }
+static inline float MSGuard_HazeBlur(float Sight, float Dist)
+{
+	if (Sight <= 0)
+		return 1;
+	float k = (Dist - Sight * MSGUARD_SIGHT_NEAR) / (Sight * (1 - MSGUARD_SIGHT_NEAR));
+	return k < 0 ? 1.0f : k > 1 ? 2.0f : 1.0f + k;
+}
+
+// A VEHICLE'S SMOKE (reTS h9_vehicle.cpp, "h9_veh_act decoy"): for 6 s a cloud round a ground vehicle, that hides whatever is in it or behind it
+#define MSGUARD_CLOUD 210.0f // its radius, about the middle of the vehicle
+static inline bool MSGuard_ThroughCloud(const float *From, const float *To, const float *Cloud)
+{
+	float D[3], C[3], DD = 0, CD = 0;
+	for (int k = 0; k < 3; k++)
+	{
+		D[k] = To[k] - From[k];
+		C[k] = Cloud[k] - From[k];
+		DD += D[k] * D[k];
+		CD += C[k] * D[k];
+	}
+	float t = DD > 0 ? CD / DD : 0, Off = 0;
+	t = t < 0 ? 0 : t > 1 ? 1 : t;
+	for (int k = 0; k < 3; k++)
+		Off += (C[k] - D[k] * t) * (C[k] - D[k] * t);
+	return Off <= MSGUARD_CLOUD * MSGUARD_CLOUD;
+}
+
 static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 {
+	msguardaim_t E = MSGuard_AimSkill(1), As = MSGuard_AimSkill(3);
+	{
+		const float O[3] = {0, 0, 0}, F[3] = {1000, 0, 0}, Mid[3] = {500, 100, 50}, Side[3] = {500, 220, 0}, Past[3] = {1300, 0, 0}, At[3] = {1100, 0, 0};
+		Check(MSGuard_ThroughCloud(O, F, Mid) && !MSGuard_ThroughCloud(O, F, Side) && !MSGuard_ThroughCloud(O, F, Past) && MSGuard_ThroughCloud(O, F, At) && MSGuard_ThroughCloud(O, F, O),
+			  "guard smoke: what is behind the cloud or in it is hidden, what is beside it or before it is not");
+	}
+	Check(!MSGuard_InHaze(0, 9999) && !MSGuard_InHaze(1500, 1500) && MSGuard_InHaze(1500, 1501), "guard haze: nothing past the sight, 0 no limit");
+	Check(MSGuard_HazeBlur(0, 9999) == 1 && MSGuard_HazeBlur(1500, 800) == 1 && fabs(MSGuard_HazeBlur(1500, 1200) - 1.5f) < 0.01f && MSGuard_HazeBlur(1500, 1600) == 2,
+		  "guard haze: twice as slow and wild at the limit");
+	Check(MSGuard_AimPercent(As, 100, 0, false, false, 0, 9) == 60 && MSGuard_AimPercent(As, 1600, 400, true, true, 0, 9) == 60, "guard aim: skill 3 hits 60 of 100 whatever happens");
+	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) - 43) < 0.01f && fabs(MSGuard_AimPercent(E, 1600, 100, false, false, 5, 0) - 14) < 0.01f, "guard aim: 43 near, 14 far");
+	Check(fabs(MSGuard_AimPercent(E, 200, 300, false, false, 5, 0) - 25.8f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 300, true, false, 5, 0) - 21.5f) < 0.01f, "guard aim: a runner x0.6, one in the air x0.5");
+	Check(MSGuard_AimPercent(E, 800, 0, false, false, 5, 0) > MSGuard_AimPercent(E, 800, 100, false, false, 5, 0) &&
+			  MSGuard_AimPercent(E, 800, 0, false, true, 5, 0) < MSGuard_AimPercent(E, 800, 0, false, false, 5, 0), "guard aim: better at one who stands still, worse at one who crouches");
+	Check(fabs(MSGuard_AimPercent(E, 200, 100, false, false, 0, 0) - 21.5f) < 0.01f && fabs(MSGuard_AimPercent(E, 200, 100, false, false, 3, 0) - 43) < 0.01f, "guard aim: half as good at first, its best after 2.5 s");
+	Check(MSGuard_AimPercent(E, 200, 100, false, false, 5, 2) == MSGuard_AimPercent(E, 200, 100, false, false, 5, 0) &&
+			  fabs(MSGuard_AimPercent(E, 200, 100, false, false, 5, 3) - 21.5f) < 0.01f, "guard aim: the fourth on one person hits half as often");
+
 	int Ids[8];
 	int n = MSGuard_Foes("1:3,5,7;2:4;101:9,10", 1, Ids, 8);
 	Check(n == 3 && Ids[0] == 3 && Ids[1] == 5 && Ids[2] == 7, "guard foes: side 1 of three sides lists 3, 5 and 7");
@@ -217,6 +420,70 @@ static inline void MSGuard_SelfTest(void (*Check)(bool Ok, const char *pszWhat))
 	Check(MSGuard_Pick(F, 3, 4, 0, 1200, 900, false) == 6, "guard pick: a foe beyond a range and a half is dropped");
 	Check(MSGuard_Pick(F, 0, 4, 0, 1200, 900, false) == 0, "guard pick: an empty list");
 
+	{
+		// the lazy pick against the whole one: the same foe for the same sights, and as few looks as decide it
+		struct seen_t
+		{
+			bool Sees[8];
+			int Looks;
+			static bool Look(int i, void *pCtx)
+			{
+				seen_t *p = (seen_t *)pCtx;
+				p->Looks++;
+				return p->Sees[i];
+			}
+		};
+		unsigned Seed = 12345;
+		bool Same = true;
+		for (int Round = 0; Round < 400 && Same; Round++)
+		{
+			msguardfoe_t A[8], B[8];
+			seen_t Seen;
+			Seen.Looks = 0;
+			int n = 1 + (int)((Seed = Seed * 1103515245u + 12345u) >> 16) % 8;
+			for (int i = 0; i < n; i++)
+			{
+				A[i].Index = 1 + i;
+				A[i].Dist = (float)(((Seed = Seed * 1103515245u + 12345u) >> 16) % 8) * 250.0f; // ties on purpose
+				A[i].FromPost = (float)(((Seed = Seed * 1103515245u + 12345u) >> 16) % 6) * 300.0f;
+				Seen.Sees[i] = ((Seed = Seed * 1103515245u + 12345u) >> 16) % 3 != 0;
+				A[i].Visible = Seen.Sees[i];
+				B[i] = A[i];
+				B[i].Visible = false;
+			}
+			int Current = (int)((Seed = Seed * 1103515245u + 12345u) >> 16) % (n + 2); // n + 1: not listed
+			float Lost = (float)(((Seed = Seed * 1103515245u + 12345u) >> 16) % 10);
+			bool Ret = ((Seed = Seed * 1103515245u + 12345u) >> 16) % 2 != 0;
+			Same = MSGuard_Pick(A, n, Current, Lost, 1200, 900, Ret) == MSGuard_PickNear(B, n, Current, Lost, 1200, 900, Ret, seen_t::Look, &Seen, 0);
+		}
+		Check(Same, "guard pick near: the same foe as the whole pick, 400 random lists (ties, a foe kept, the way back)");
+		msguardfoe_t G[4] = {{4, 700, 0, false}, {6, 400, 0, false}, {9, 300, 0, false}, {11, 1300, 0, false}};
+		seen_t S2;
+		S2.Looks = 0;
+		S2.Sees[0] = true, S2.Sees[1] = true, S2.Sees[2] = false, S2.Sees[3] = true;
+		Check(MSGuard_PickNear(G, 4, 0, 0, 1200, 900, false, seen_t::Look, &S2, 0) == 6 && S2.Looks == 2,
+			  "guard pick near: the nearest is hidden, the next one is taken after two looks; one out of range is not looked at");
+		S2.Looks = 0;
+		Check(MSGuard_PickNear(G, 4, 0, 0, 1200, 900, false, seen_t::Look, &S2, 1) == 0 && S2.Looks == 1, "guard pick near: one look allowed, the nearest hidden: none this time");
+	}
+	{
+		struct team_t
+		{
+			static int Of(int Id, void *pCtx) { return Id >= 1 && Id <= 9 ? ((const int *)pCtx)[Id] : 0; }
+		};
+		int Teams[10] = {0, 1, 1, 2, 2, 0, 1, 2, 99, 3}; // the team field of entities 1 to 9
+		int W[16], nW = MSGuard_Wars("1:3,4;2:1,2,6;99:1,2,3,4", team_t::Of, Teams, W, 0, 8);
+		Check(nW == 3 && MSGuard_AtWar(W, nW, 1, 2) && MSGuard_AtWar(W, nW, 2, 1) && MSGuard_AtWar(W, nW, 99, 1) && MSGuard_AtWar(W, nW, 2, 99),
+			  "soldier wars: Strategy's list puts 1 and 2 at war, and the neutral 99 with both");
+		Check(!MSGuard_AtWar(W, nW, 1, 1) && !MSGuard_AtWar(W, nW, 99, 99) && !MSGuard_AtWar(W, nW, 1, 3) && !MSGuard_AtWar(W, nW, 0, 1),
+			  "soldier wars: no side with itself, none not listed, no side 0");
+		nW = MSGuard_Wars("1:5", team_t::Of, Teams, W, nW, 8);
+		Check(nW == 3, "soldier wars: an entity of no side teaches nothing, and the wars seen are kept");
+		nW = MSGuard_Wars("3:1;x:9;2:7", team_t::Of, Teams, W, nW, 8);
+		Check(nW == 4 && MSGuard_AtWar(W, nW, 1, 3) && !MSGuard_AtWar(W, nW, 2, 3), "soldier wars: a new war is added; a part without a side and a side's own man teach nothing");
+		Check(MSGuard_Wars("1:3;2:1;99:1", team_t::Of, Teams, W, 0, 1) == 1, "soldier wars: no more pairs than the room given");
+		Check(MSGuard_Wars("", team_t::Of, Teams, W, 0, 8) == 0 && MSGuard_Wars(NULL, team_t::Of, Teams, W, 0, 8) == 0, "soldier wars: an empty or missing list");
+	}
 	Check(MSGuard_MayTell(10, 0, 3) && !MSGuard_MayTell(12, 10, 3) && MSGuard_MayTell(13, 10, 3) && MSGuard_MayTell(5, 10, 3), "guard hurt: once in 3 s, and again on a new map");
 
 	float O[2];

@@ -17,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launch, killBrowser, newTab, playToMenu, sleep, findBrowser } from "./cdp.mjs";
 import { startServer, STUB_AUTH } from "./server.mjs";
+import { inject } from "./inject.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -43,7 +44,6 @@ export async function smoke({ stage = path.join(ROOT, "webclient-build", "stage"
       const from = d.url || (d.stackTrace && d.stackTrace.callFrames && d.stackTrace.callFrames[0] && d.stackTrace.callFrames[0].url) || "";
       consoleLines.push("[exception] " + ((d.exception && d.exception.description) || d.text) + (from ? " (from " + from + ")" : ""));
     });
-    const inject = fs.readFileSync(path.join(HERE, "inject.js"), "utf8");
     try {
       await playToMenu({ tab, url: srv.url + "/webclient/index.html", inject, say: (t) => say("  " + t) });
       check("engine", true, found.name + " " + br.version.Browser);
@@ -90,7 +90,7 @@ export async function smoke({ stage = path.join(ROOT, "webclient-build", "stage"
     let size = 0;
     for (let i = 0; i < 20 && !size; i++) {
       await sleep(300);
-      size = await tab.eval(`(() => { try { return window.h9web.module().FS.stat(${JSON.stringify(file)}).size; } catch (e) { return 0; } })()`);
+      size = await tab.eval(`(() => { try { return window.h9web.module().FS.stat("${file}").size; } catch (e) { return 0; } })()`);
     }
     check("picture", size > 100, size ? `${file} is ${size} bytes` : `${file} was not written`);
 

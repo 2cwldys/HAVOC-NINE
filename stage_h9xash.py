@@ -5,7 +5,7 @@
 # Python 3.8 or newer; standard library only. stage-h9xash.ps1's header comment describes what
 # goes in and what stays out; this file follows it rule for rule, in the same order, with the same
 # report and the same stop conditions. One run writes:
-#   dist/H9XASH.zip                Windows files (leaves out h9xash.sh, h9_userid.sh,
+#   dist/H9XASH.zip                Windows files (leaves out h9xash.sh, h9_userid.sh, clear_mods.sh,
 #                                  README_LINUX.txt and every *.so)
 #   dist/H9XASH-linux.zip          the native Linux build laid over the game data when the folder
 #                                  H9XASH-linux (or --linux-native) holds an xash3d client;
@@ -80,7 +80,7 @@ def lower_rules(items):
 
 # Folders left out wherever they are.
 SKIP_DIR_NAMES = lower_rules([
-    'logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'downloads',
+    'logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
     '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules',
     # a Wine prefix someone keeps inside H9XASH
     'drive_c', 'dosdevices',
@@ -108,7 +108,7 @@ SKIP_NAMES = set(lower_rules([
     'config.cfg', 'video.cfg', 'opengl.cfg', 'custom.hpk', 'voice_ban.dt', 'tempdecal.wad',
     'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
     'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
-    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
     # DF_admins.txt holds real player ids + the admin password (it is gitignored); only DF_admins.example.txt ships.
     'df_admins.txt',
     'thumbs.db', 'desktop.ini', '.ds_store',
@@ -135,20 +135,29 @@ REPLACEMENTS = [
      'sources': ['H9XASH/ts/config.stock.cfg', 'reTS/game/ts/config.cfg', 'ts3.0/ts/config.cfg'],
      'fallback': 'scrub'},
     {'at': 'networking.ini', 'sources': ['xash3d-h9-patches/overlay/networking.ini'], 'fallback': 'scrub'},
+    # which version of the mods pages' terms this player agreed to: a new player's is always the template's 0
+    {'at': 'terms_seen.ini', 'sources': ['xash3d-h9-patches/overlay/terms_seen.ini'], 'fallback': 'drop'},
     {'at': 'ts/tempdecal.wad', 'sources': ['reTS/game/ts/tempdecal.wad', 'ts3.0/ts/tempdecal.wad'],
      'fallback': 'drop'},
-    # Mozilla's list as shipped: the launchers add the building machine's own certificates to H9XASH's copy
+    # Mozilla's list as shipped: the launchers make H9XASH's copy, with the building machine's own certificates in it, so
+    # H9XASH's is never the one to ship. The final scan checks what went in (certificate_stops)
     {'at': 'ts/addons/amxmodx/data/amxx_easy_http_cacert.pem',
      'sources': ['compts/ts/addons/amxmodx/data/amxx_easy_http_cacert.pem'], 'fallback': 'drop'},
 ]
 
+# The game server's certificate list, and the clean one (Mozilla's, tracked) the launchers make it from on every start.
+CERT_LIST = 'ts/addons/amxmodx/data/amxx_easy_http_cacert.pem'
+CERT_CLEAN = 'ts/addons/amxmodx/data/cacert_mozilla.pem'
+RX_CERT = re.compile(r'-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----', re.DOTALL)
+
 # The Linux launcher, its id tool and their README, in H9XASH from the overlay.
-LINUX_FILES = ['h9xash.sh', 'h9_userid.sh', 'README_LINUX.txt']
+LINUX_FILES = ['h9xash.sh', 'h9_userid.sh', 'clear_mods.sh', 'README_LINUX.txt']
 
 # Files that must reach the ZIP whenever H9XASH has them.
 ESSENTIALS = [slash(e) for e in (
     'HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll', 'filesystem_stdio.dll',
     'h9xash.bat', 'h9_userid.ps1', 'h9_networking.ps1', 'h9_cacerts.ps1', 'h9_vcruntime.ps1', 'redist\\vc14-x86\\msvcp140.dll', 'redist\\vc14-x86\\vcruntime140.dll', 'enter_userid.cmd',
+    'clear_mods.bat', 'h9_clear_mods.ps1',
     'ts\\liblist.gam', 'ts\\gameinfo.txt', 'ts\\delta.lst', 'ts\\dlls\\mp.dll', 'ts\\cl_dlls\\client.dll',
     'ts\\autoexec.cfg', 'ts\\userconfig.cfg', 'ts\\addons\\metamod\\plugins.ini',
     'ts\\addons\\amxmodx\\configs\\plugins.ini', 'ts\\addons\\amxmodx\\configs\\amxx.cfg')] + LINUX_FILES
@@ -333,6 +342,37 @@ def copy_into_stage(src, dst):
 
 
 # ---- the skip rules -------------------------------------------------------------------
+
+def certificates(path):
+    """The certificates in a list, each once, compared by their content and not by the comments or line ends around them."""
+    if path is None or not os.path.isfile(path):
+        return set()
+    return set(re.sub(r'\s', '', m) for m in RX_CERT.findall(read_latin1(path)))
+
+
+def certificate_stops(stage, linux_native):
+    """The certificate list a package ships must be there and be the clean list, no more and no less: H9XASH's own copy holds
+    the building PC's certificates (an antivirus program's among them), and a server without a list reaches nothing over
+    https. A native Linux build (None: no Linux package) lays its own copy over the stage's, so it is checked too."""
+    clean = certificates(find_path(stage, CERT_CLEAN))
+    if not clean:
+        return ['%s is missing or holds no certificate (it is in version control: git checkout brings it back)' % native(CERT_CLEAN)]
+    places = [(stage, native(CERT_LIST), True)]
+    if linux_native is not None:
+        places.append((linux_native, os.path.join(linux_native, native(CERT_LIST)), False))
+    out = []
+    for folder, shown, must in places:
+        path = find_path(folder, CERT_LIST) if os.path.isdir(folder) else None
+        if path is None or not os.path.isfile(path):
+            if must:
+                out.append('%s is missing: it comes from %s' % (shown, native('compts/' + CERT_LIST)))
+            continue
+        have = certificates(path)
+        if have != clean:
+            out.append('%s is not the clean list: %d certificate(s) that %s does not have, %d missing'
+                       % (shown, len(have - clean), native(CERT_CLEAN), len(clean - have)))
+    return out
+
 
 def get_skip_reason(rel, is_dir):
     """Why a path under H9XASH stays out of the package, or None."""
@@ -1090,13 +1130,15 @@ def stage_main(a):
             warn("%s: no stock copy found beside H9XASH, so this install's own was scrubbed instead (%d lines removed)"
                  % (native(at), n))
         else:
+            if os.path.isfile(dest):    # step 1 copied H9XASH's own, unless a skip rule names it
+                os.remove(dest)
             say('  %s: no stock copy, left out' % native(at))
 
     # ---- the Linux package's own files
     linux_ok = False
     if not a.no_linux:
         say('')
-        say('2b. Linux files (h9xash.sh, h9_userid.sh, README_LINUX.txt)')
+        say('2b. Linux files (h9xash.sh, h9_userid.sh, clear_mods.sh, README_LINUX.txt)')
         overlay = os.path.join(root, 'xash3d-h9-patches', 'overlay')
         linux_ok = True
         for lf in LINUX_FILES:
@@ -1175,6 +1217,8 @@ def stage_main(a):
         if find_path(source, e) is not None and find_path(stage, e) is None:
             stops.append('%s is in H9XASH but missing from the stage' % native(e))
 
+    stops.extend(certificate_stops(stage, None if a.no_linux else full_path(linux_native)))
+
     if stops:
         say('  STOPPED, nothing was zipped:')
         for s in stops:
@@ -1184,6 +1228,7 @@ def stage_main(a):
         say('  report: ' + report_path)
         return 1
     say('  clean: no tokens, webhooks or private keys; nothing left out came back; essentials present')
+    say("  certificate list: Mozilla's %d certificates and no others" % len(certificates(find_path(stage, CERT_CLEAN))))
 
     # ---- what goes in which package
     say('')

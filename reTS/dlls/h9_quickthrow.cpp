@@ -29,6 +29,8 @@
 
 #include <stdlib.h>
 #include <string.h>
+#define H9UINFO_SERVER
+#include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
 
 extern int gmsgTSWeaponStatus; // ts_gun.cpp
 
@@ -97,7 +99,7 @@ static void Look(CBasePlayer* p)
 	EMIT_SOUND_DYN(p->edict(), CHAN_ITEM, "weapons/gr_pull.wav", 0.8f, ATTN_NORM, 0, PITCH_NORM);
 	if (gmsgH9QThrow == 0 || (p->pev->flags & FL_FAKECLIENT))
 		return;
-	const char* knows = g_engfuncs.pfnInfoKeyValue(g_engfuncs.pfnGetInfoKeyBuffer(p->edict()), "_h9qt");
+	const char* knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(p->edict()), "_h9qt");
 	if (knows == nullptr || knows[0] < '1')
 		return; // a game without the view's part: an unknown message would drop it
 	MESSAGE_BEGIN(MSG_ONE, gmsgH9QThrow, nullptr, p->pev);

@@ -17,14 +17,17 @@ import { createAuth } from "./auth.js";
 import { RateLimiter } from "./ratelimit.js";
 import { Router, HttpError, sendError } from "./http.js";
 import { registerCoreRoutes } from "./api.js";
+import { createGuests } from "./guests.js";
 import { ServerList, StatusPoller, parseAddress } from "./servers.js";
 import { createRelay } from "./relay.js";
+import { createFriendGames } from "./friendgames.js";
 import { refuseUpgrade } from "./websocket.js";
 import { loadModules } from "./modules.js";
 import { serveStatic } from "./static.js";
 import { createAudit } from "./audit.js";
 import { createRenames, registerRenameRoutes } from "./renames.js";
 import { registerAdminRoutes } from "./admin.js";
+import { createTerms } from "./terms.js";
 import { createSiteFlags, registerSiteRoutes } from "./siteflags.js";
 import { createClientIds } from "./clientids.js";
 import { loadDataKey, createDataBox } from "./datakey.js";
@@ -44,6 +47,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   events.setMaxListeners(50);
   const hasher = new PasswordHasher({ pepper: secrets.passwordPepper, ...config.scrypt });
   const accounts = createAccounts({ db, hasher, secrets, config, events });
+  const terms = createTerms({ db });
   const clientIds = createClientIds({ db, secrets, events });
   const auth = createAuth({ db, config, accounts, events });
   const audit = createAudit({ db, retentionDays: config.admin.auditRetentionDays });
@@ -58,7 +62,8 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   status.start();
 
   const router = new Router({ log, csrfGuard: auth.checkSameOrigin, trustProxy: config.trustProxy });
-  registerCoreRoutes(router, { auth, accounts, limits, servers, status, config, log: log.child("api") });
+  const guests = createGuests();
+  registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log: log.child("api"), guests });
   const renames = createRenames({ db, accounts, audit, config, events });
   registerRenameRoutes(router, { auth, renames, limits, config, log: log.child("account") });
   const adminRoutes = registerAdminRoutes(router, { db, auth, accounts, renames, audit, limits, config, log: log.child("admin") });
@@ -95,9 +100,10 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   const links = createLinks({ db, accounts, audit, config, events, clientIds, log: log.child("link") });
   registerLinkRoutes(router, { auth, links, limits, accounts, confirmAdmin: adminRoutes.confirmAdmin });
   const relay = createRelay({ config, auth, servers, events, log: log.child("relay") });
+  const friends = createFriendGames({ config, auth, siteFlags, events, log: log.child("friends"), limits: config.relay.friendLimits });
   const modules = await loadModules({
     names: config.modules, dir: config.modulesDir, router, db, auth, accounts, audit, events, config, log, backupDir,
-    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf,
+    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf, siteGuests: guests.count, friends, siteFlags, terms,
   });
 
   // ---- maintenance mode ----------------------------------------------------------------
@@ -193,9 +199,14 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   server.keepAliveTimeout = 5000;
   server.on("upgrade", (req, socket, head) => {
     socket.on("error", () => socket.destroy());
-    let pathname = "";
-    try { pathname = new URL(req.url, "http://h9web.invalid").pathname; } catch (e) { /* refused below */ }
+    let pathname = "", friend = false;
+    try {
+      const u = new URL(req.url, "http://h9web.invalid");
+      pathname = u.pathname;
+      friend = u.searchParams.has("friend"); // a game on a player's own PC (friendgames.js): never relay.js's servers
+    } catch (e) { /* refused below */ }
     if (pathname === config.relay.path && !siteFlags.isOpen("webclient")) refuseUpgrade(socket, 503); // the web client is closed: so is its relay
+    else if (pathname === config.relay.path && friend) friends.handleUpgrade(req, socket, head);
     else if (pathname === config.relay.path) relay.handleUpgrade(req, socket, head);
     else refuseUpgrade(socket, 404);
   });
@@ -234,6 +245,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
     clearInterval(housekeeping);
     links.stop();
     await relay.stop();
+    await friends.stop();
     status.stop();
     servers.stop();
     await modules.stop();
@@ -245,5 +257,5 @@ export async function createApp(config, { logSink, logLevel } = {}) {
     log.info("stopped");
   }
 
-  return { config, log, db, events, siteFlags, accounts, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, auth, audit, renames, links, limits, servers, status, relay, router, modules, server, listen, stop };
+  return { config, log, db, events, siteFlags, accounts, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, auth, audit, renames, links, limits, servers, status, relay, friends, router, modules, server, listen, stop };
 }

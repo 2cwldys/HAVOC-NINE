@@ -8,6 +8,7 @@
 ***/
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
@@ -47,8 +48,9 @@ bool CHudTSPowerUp::VidInit()
 	// stale <1 value from the previous session persists → the view.cpp slow-mo tint stays up on EVERY
 	// reconnect (even with no players on), clearing only once you spawn and the HUD draws again.
 	extern float g_flClientSlow;
-	g_flClientSlow = 1.0f; // current (matches the original's VidInit reset)
-	m_flSlowAmt = 100.0f;  // target  (ours isn't otherwise reset on connect — belt-and-suspenders)
+	if (!H9VidInit_Resize())
+		g_flClientSlow = 1.0f, m_flSlowAmt = 100.0f; // current (matches the original's VidInit reset)
+	// target  (ours isn't otherwise reset on connect — belt-and-suspenders)
 	// The figures' sprites, loaded with the status sprites (0x10049d1f: +100 and +0x68).
 	m_hKungFu = SPR_Load("sprites/player/kungfu.spr");
 	m_hSuperJump = SPR_Load("sprites/player/movement.spr");

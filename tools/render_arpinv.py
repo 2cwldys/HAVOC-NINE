@@ -20,6 +20,60 @@ def font():
     return ImageFont.load_default()
 
 
+_sprites = {}
+
+
+def _sprite(rel):
+    """A one-frame GoldSrc sprite of the game folder (H9XASH/ts) as an RGB picture, read once."""
+    if rel not in _sprites:
+        import struct
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "H9XASH", "ts", rel)
+        d = open(path, "rb").read()
+        w, h = struct.unpack_from("<ii", d, 20)
+        o = 40
+        pal = d[o + 2:o + 2 + 768]
+        o += 2 + 768 + 4 + 16
+        im = Image.frombytes("P", (w, h), d[o:o + w * h])
+        im.putpalette(pal)
+        _sprites[rel] = im.convert("RGB")
+    return _sprites[rel]
+
+
+def overview(img, op):
+    """["o", cx, cy, r, ox, oy, range, yaw, rotate, edge, sprite]: the map's overview laid in a radar's disc, with the client's transform
+    (reTS cl_dll/h9_strategy_calc.h FromRadar and OverviewUV), at the alpha the game draws it (0.92)."""
+    import math
+    _, cx, cy, r, ox, oy, rng, yaw, rot, edge, rel = op
+    src = _sprite(rel)
+    sw, sh = src.size
+    spx = src.load()
+    k = rng / max(r, 1)
+    a = math.radians(yaw)
+    c, s = math.cos(a), math.sin(a)
+    x0, y0 = max(0, cx - r), max(0, cy - r)
+    x1, y1 = min(img.width, cx + r + 1), min(img.height, cy + r + 1)
+    if x1 <= x0 or y1 <= y0:
+        return
+    layer = img.crop((x0, y0, x1, y1)).convert("RGBA")
+    lp = layer.load()
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            if dx * dx + dy * dy > r * r:
+                continue
+            right, ahead = dx * k, -dy * k
+            if rot:
+                wx, wy = ox + ahead * c + right * s, oy + ahead * s - right * c
+            else:
+                wx, wy = ox + right, oy + ahead
+            u = min(max((wx + edge) / (2 * edge), 0.0), 1.0)
+            v = min(max((edge - wy) / (2 * edge), 0.0), 1.0)
+            pr, pg, pb = spx[min(int(u * sw), sw - 1), min(int(v * sh), sh - 1)]
+            br, bg, bb, _ = lp[x - x0, y - y0]
+            lp[x - x0, y - y0] = (int(br + (pr - br) * 0.92), int(bg + (pg - bg) * 0.92), int(bb + (pb - bb) * 0.92), 255)
+    img.paste(layer, (x0, y0))
+
+
 def render(path, out):
     d = json.load(open(path))
     w, h = d["w"], d["h"]
@@ -37,6 +91,8 @@ def render(path, out):
             _, frame, x, y = op
             fr = atlas.crop(((frame % 16) * 32, (frame // 16) * 32, (frame % 16) * 32 + 32, (frame // 16) * 32 + 32))
             img.alpha_composite(fr, (x, y)) if x >= 0 and y >= 0 else None
+        elif op[0] == "o":
+            overview(img, op)
         elif op[0] == "f":
             _, x, y, fw, fh, r, g, b, a = op
             if fw <= 0 or fh <= 0 or a == 0:

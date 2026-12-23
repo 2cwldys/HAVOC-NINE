@@ -1,0 +1,314 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index 92f567524aea142a2ea52007aa47686113e3d643..e5fd1210bd7137270ebb9f14b6fdd4d014065c3b 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -75,6 +75,7 @@ CVAR_DEFINE_AUTO( h9_nr_dlights, "1", FCVAR_ARCHIVE, "h9_newrenderer: highlights
+ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new lighting on brush entities, doors, glass (0 off, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
++CVAR_DEFINE_AUTO( h9_nr_order, "1", 0, "h9_newrenderer: the order the map's faces are drawn in is worked out once a map, not in every frame: the same picture, less work (0 as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
+ // H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
+ CVAR_DEFINE_AUTO( h9_nr_shadow_dist, "6144", FCVAR_ARCHIVE, "h9_nr_shadows: a lamp whose reach ends farther from the eye than this casts no shadow map (its light stays); on an open map every lamp in sight had one drawn (0 no limit)" );
+@@ -141,6 +142,7 @@ void R_NewRenderRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_brushents );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probes );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_order );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
+@@ -4979,8 +4981,11 @@ static void NR_TexCacheFree( void )
+ 	nrtc_num = 0;
+ }
+ 
++static void NR_FreeOrder( void );
++
+ static void NR_FreeVBO( void )
+ {
++	NR_FreeOrder();
+ 	if( nrvb.vbo )
+ 		pglDeleteBuffersARB( 1, &nrvb.vbo );
+ 	if( nrvb.idx )
+@@ -9081,6 +9086,240 @@ static msurface_t *NR_SortChain( msurface_t *chain )
+ 	return nrvb.sort[0];
+ }
+ 
++/*
++================
++the world's list in an order worked out once a map (h9_nr_order)
++
++H9 (engine-h9-nrorder.patch). NR_SortChain sorts each texture's faces in every frame, and NR_DrawSurface asks each face again
++for its lamps, its seam, its probe, its shadows and its lightmap page: on an open map 25000 faces, each of them in several
++places of the memory. All of that is known when the map is built. Here every face has its place in that order once and for all,
++what the list needs of it lies side by side, and a face that draws with what the one before it had only adds its triangles.
++The faces, their state and what reaches the driver are the same. Only the world's own list: brush entities and ships go as before.
++================
++*/
++typedef struct
++{
++	int vfirst;            // nr_surface_t's
++	int vcount;
++	int state;             // the same number as the face before: the same page, seam, probe, lamps and shadows. -1 never the same
++	byte skip;             // sky and water
++	byte up;               // it lies as a floor does
++} nr_orderface_t;
++
++static struct
++{
++	const msurface_t *surfaces; // the world it was made of, NULL not made
++	int num;
++	qboolean blends;       // made with the seams' fading on
++	int *rank;             // a face's place in the order
++	msurface_t **surf;     // by place, as all below
++	nr_orderface_t *face;
++	int *next;             // this frame's next face of the same texture
++	unsigned int *seen;    // this frame's faces, a bit each
++	short *slot;           // this frame's texture
++	int *head;             // by texture: this frame's first face
++} nrorder;
++
++static qboolean nr_worldlist; // R_NewRenderDrawWorld draws
++
++static void NR_FreeOrder( void )
++{
++	if( nrorder.rank ) Mem_Free( nrorder.rank );
++	if( nrorder.surf ) Mem_Free( nrorder.surf );
++	if( nrorder.face ) Mem_Free( nrorder.face );
++	if( nrorder.next ) Mem_Free( nrorder.next );
++	if( nrorder.seen ) Mem_Free( nrorder.seen );
++	if( nrorder.slot ) Mem_Free( nrorder.slot );
++	if( nrorder.head ) Mem_Free( nrorder.head );
++	memset( &nrorder, 0, sizeof( nrorder ));
++}
++
++// NR_SurfOrder, the texture before it and the group behind it (a group has one pick of shadow lamps)
++static int NR_WorldOrder( const void *a, const void *b )
++{
++	const msurface_t *sa = *(const msurface_t * const *)a, *sb = *(const msurface_t * const *)b;
++	const texture_t *ta = sa->texinfo ? sa->texinfo->texture : NULL, *tb = sb->texinfo ? sb->texinfo->texture : NULL;
++	int d;
++
++	if( ta != tb )
++		return (uintptr_t)ta < (uintptr_t)tb ? -1 : 1;
++	if(( d = NR_SurfOrder( a, b )) != 0 )
++		return d;
++	if(( d = NR_SurfData( sa )->group - NR_SurfData( sb )->group ) != 0 )
++		return d;
++	return sa < sb ? -1 : sa > sb;
++}
++
++static qboolean NR_OrderSameState( const msurface_t *a, const msurface_t *b )
++{
++	const nr_surface_t *na = NR_SurfData( a ), *nb = NR_SurfData( b );
++
++	return a->lightmaptexturenum == b->lightmaptexturenum
++		&& FBitSet( a->flags, SURF_DRAWTILED ) == FBitSet( b->flags, SURF_DRAWTILED )
++		&& NR_BlendOf( na ) == NR_BlendOf( nb ) && na->probe == nb->probe && na->group == nb->group
++		&& !memcmp( na->light, nb->light, sizeof( na->light ));
++}
++
++static qboolean NR_OrderReady( void )
++{
++	const qboolean blends = h9_nr_probe_blend.value > 0.0f && nrblends && nr.cur->uBl >= 0; // as NR_BlendOf
++	const int num = WORLDMODEL->numsurfaces;
++	int state = 0;
++
++	if( h9_nr_order.value <= 0.0f || !nr_worldlist || nrsub_cur || nrship_cur || nr_moved )
++		return false;
++
++	if( nrorder.surfaces == WORLDMODEL->surfaces && nrorder.num == num && nrorder.blends == blends )
++		return true;
++
++	NR_FreeOrder();
++	if( num <= 0 || nr.numtex <= 0 || nr.numtex > 32767 )
++		return false;
++
++	nrorder.surfaces = WORLDMODEL->surfaces;
++	nrorder.num = num;
++	nrorder.blends = blends;
++	nrorder.rank = Mem_Malloc( r_temppool, sizeof( *nrorder.rank ) * num );
++	nrorder.surf = Mem_Malloc( r_temppool, sizeof( *nrorder.surf ) * num );
++	nrorder.face = Mem_Calloc( r_temppool, sizeof( *nrorder.face ) * num );
++	nrorder.next = Mem_Malloc( r_temppool, sizeof( *nrorder.next ) * num );
++	nrorder.seen = Mem_Calloc( r_temppool, sizeof( *nrorder.seen ) * ( num / 32 + 1 ));
++	nrorder.slot = Mem_Malloc( r_temppool, sizeof( *nrorder.slot ) * num );
++	nrorder.head = Mem_Malloc( r_temppool, sizeof( *nrorder.head ) * nr.numtex );
++
++	for( int i = 0; i < num; i++ )
++		nrorder.surf[i] = &WORLDMODEL->surfaces[i];
++	qsort( nrorder.surf, num, sizeof( *nrorder.surf ), NR_WorldOrder );
++
++	for( int r = 0; r < num; r++ )
++	{
++		const msurface_t *s = nrorder.surf[r];
++		const nr_surface_t *ns = NR_SurfData( s );
++		nr_orderface_t *f = &nrorder.face[r];
++
++		nrorder.rank[s - WORLDMODEL->surfaces] = r;
++		f->vfirst = ns->vfirst;
++		f->vcount = ns->vcount;
++		f->skip = FBitSet( s->flags, SURF_DRAWSKY|SURF_DRAWTURB ) != 0;
++		f->up = s->plane && ( FBitSet( s->flags, SURF_PLANEBACK ) ? -s->plane->normal[2] : s->plane->normal[2] ) > 0.7f;
++		if( r && !NR_OrderSameState( nrorder.surf[r - 1], s ))
++			state++;
++		// a face of no group picks its shadow lamps by its own box
++		f->state = ( ns->group >= 0 || NR_BlendOf( ns ) >= 0 ) ? state : -1;
++	}
++	return true;
++}
++
++static void NR_DrawOrdered( int r, int *cur_state, int *cur_light, int *cur_probe, int *cur_lightmap, qboolean haslightmap )
++{
++	const nr_orderface_t *f = &nrorder.face[r];
++
++	if( f->state >= 0 && f->state == *cur_state && f->vfirst >= 0 && nrvb.active && nrvb.numidx + ( f->vcount - 2 ) * 3 <= nrvb.maxidx )
++	{
++		unsigned int *idx = nrvb.idx + nrvb.numidx;
++
++		for( int k = 2; k < f->vcount; k++ )
++		{
++			*idx++ = f->vfirst;
++			*idx++ = f->vfirst + k - 1;
++			*idx++ = f->vfirst + k;
++		}
++		nrvb.numidx = idx - nrvb.idx;
++		return;
++	}
++
++	if( f->vfirst < 0 && !nrorder.surf[r]->polys )
++		return;
++	NR_DrawSurface( nrorder.surf[r], cur_light, cur_probe, cur_lightmap, haslightmap );
++	*cur_state = f->state;
++}
++
++// NR_DrawList's faces by their places
++static void NR_DrawWorldOrdered( int count, qboolean haslightmap )
++{
++	int cur_light[3] = { -2, -2, -2 };
++	int cur_probe = -1, cur_lightmap = -1, cur_state = -1;
++	const texture_t *last = NULL;
++	int slot = -1;
++
++	for( int i = 0; i < nr.numtex; i++ )
++		nrorder.head[i] = -1;
++
++	for( int i = 0; i < count; i++ )
++	{
++		const ptrdiff_t s = nr.framesurfs[i] - nrorder.surfaces;
++		int r;
++
++		if( s < 0 || s >= nrorder.num )
++			continue;
++		if( nr.frametexs[i] != last )
++		{
++			last = nr.frametexs[i];
++			slot = NR_TextureSlot( last );
++		}
++		if( slot < 0 )
++			continue;
++		r = nrorder.rank[s];
++		nrorder.slot[r] = slot;
++		SetBits( nrorder.seen[r >> 5], 1u << ( r & 31 ));
++	}
++
++	// from the last place to the first, so that each texture's list begins with its first
++	for( int w = nrorder.num >> 5; w >= 0; w-- )
++	{
++		const unsigned int bits = nrorder.seen[w];
++
++		if( !bits )
++			continue;
++		nrorder.seen[w] = 0;
++		for( int b = 31; b >= 0; b-- )
++		{
++			int r = ( w << 5 ) + b;
++
++			if( !FBitSet( bits, 1u << b ) || nrorder.face[r].skip )
++				continue;
++			nrorder.next[r] = nrorder.head[nrorder.slot[r]];
++			nrorder.head[nrorder.slot[r]] = r;
++		}
++	}
++
++	for( int i = 0; i < nr.numtex; i++ )
++	{
++		nr_texture_t *nt = &nr.tex[i];
++		int floors = -1, *tail = &floors;
++
++		if( nrorder.head[i] < 0 )
++			continue;
++
++		NR_FlushRun();
++		nt->seen = true;
++		GL_Bind( XASH_TEXTURE0, nt->texture->gl_texturenum );
++		GL_Bind( XASH_TEXTURE2, nt->normalmap ? nt->normalmap : tr.grayTexture );
++		NR_SetMaterial( nt->mat, false, false );
++		NR_TextureFade( nt, nt->mat );
++
++		for( int r = nrorder.head[i], next; r >= 0; r = next )
++		{
++			next = nrorder.next[r];
++			if( nt->floormat != nt->mat && nrorder.face[r].up )
++			{
++				*tail = r;
++				tail = &nrorder.next[r];
++				*tail = -1;
++			}
++			else NR_DrawOrdered( r, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
++		}
++
++		if( floors < 0 )
++			continue;
++		NR_FlushRun();
++		NR_SetMaterial( nt->floormat, false, false );
++		NR_TextureFade( nt, nt->floormat );
++		for( int r = floors; r >= 0; r = nrorder.next[r] )
++			NR_DrawOrdered( r, &cur_state, cur_light, &cur_probe, &cur_lightmap, haslightmap );
++	}
++}
++
+ // the collected faces, grouped by texture
+ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ {
+@@ -9091,11 +9330,14 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 	if( !count )
+ 		return;
+ 
++	// the map's own list has its order ready
++	const qboolean ordered = NR_OrderReady();
++
+ 	// chains per texture slot
+ 	for( int i = 0; i < nr.numtex; i++ )
+ 		nr.tex[i].chain = NULL;
+ 
+-	for( int i = count - 1; i >= 0; i-- )
++	for( int i = count - 1; i >= 0 && !ordered; i-- )
+ 	{
+ 		msurface_t *surf = nr.framesurfs[i];
+ 		int slot = NR_TextureSlot( nr.frametexs[i] );
+@@ -9113,6 +9355,8 @@ static void NR_DrawList( int count, qboolean glass, qboolean alphatest )
+ 	if( nr.cur >= nr_ground && nr.cur < nr_ground + 2 )
+ 		R_GroundBind( nr.cur->program );
+ 	NR_ArraysBegin();
++	if( ordered )
++		NR_DrawWorldOrdered( count, haslightmap );
+ 
+ 	for( int i = 0; i < nr.numtex; i++ )
+ 	{
+@@ -9583,6 +9827,7 @@ void R_NewRenderDrawWorld( void )
+ 		return;
+ 	}
+ 
++	nr_worldlist = true;
+ 	if( NR_ShadeBegin( ))
+ 	{
+ 		nr.cur = NR_WithGround( &nr.split );
+@@ -9602,6 +9847,7 @@ void R_NewRenderDrawWorld( void )
+ 		NR_DrawList( nr.numframesurfs, false, false );
+ 		nr.cur = &nr.surf;
+ 	}
++	nr_worldlist = false;
+ 	nr.numframesurfs = 0;
+ 
+ 	NR_DrawHalos();

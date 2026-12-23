@@ -178,7 +178,8 @@
               members and chat. Its servers are left out of the site's
               public lists ("who's playing", "online now", a player's card),
               where its players read as in game with the server hidden, as
-              when a player hides which server; off the site's server board
+              when a player hides which server (how many play there
+              without an account is not shown); off the site's server board
               (the SERVERS page, /api/servers), though a server on servers.json
               stays in the game's own server list; and out of /find for
               anyone who is not a member (section 4).

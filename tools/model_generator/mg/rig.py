@@ -242,10 +242,11 @@ def rank(mdl: Mdl, pos_work: np.ndarray, faces: np.ndarray, pose: str = "match",
         ov = _outline_overlap(to_model(pos_work, xf)[faces], tris, f)
         rows.append(PoseFit(ov, spec, label, seq, xf, tris, bones, f))
         log("  pose %-26s outlines overlap %.3f" % (label, ov))
-    # the first pose in the order tried (rest, then the animations by number) within TIE of the best: near equal outlines are
-    # no reason to bind in a weapon's idle rather than the plain one
+    # the first pose in the order tried (the animations by number, rest last) within TIE of the best: near equal outlines are no reason to
+    # bind in a weapon's idle rather than the plain one, nor in the rest pose, which no player ever stands in
     best = max(r.overlap for r in rows)
-    pick = next(i for i, r in enumerate(rows) if r.overlap >= best - TIE)
+    tied = [i for i, r in enumerate(rows) if r.overlap >= best - TIE]
+    pick = next((i for i in tied if rows[i].seq is not None), tied[0])
     return rows, pick
 
 
@@ -319,7 +320,7 @@ def smooth_bones(bone: np.ndarray, e: np.ndarray, passes: int = 2) -> np.ndarray
 
 PART_ROLES = {"head": ("head", "neck"), "torso": ("spine", "pelvis", "clavicle", "neck"), "skirt": ("pelvis", "thigh", "spine"),
               "arm": ("clavicle", "upperarm", "forearm"), "hand": ("hand", "finger", "forearm"), "leg": ("thigh", "calf", "pelvis"),
-              "foot": ("foot", "toe", "calf")}
+              "foot": ("foot", "toe", "calf"), "worn": ("spine",)}
 
 
 def _allowed(sk, part: str) -> np.ndarray:
@@ -378,8 +379,108 @@ def assign(mdl: Mdl, sk: SK.Skel, p: np.ndarray, faces: np.ndarray, recipe: dict
     bone = _own_parts(sk, up, bone, vp, only=("skirt",))
     if recipe.get("cloth") and vp is not None:
         bone = cloth_bones(sk, up, bone, vp)
+    bone = own_shoulder(sk, up, own_leg(sk, up, bone, e, seat=True))
     bone = head_bones(sk, up, bone)
+    if recipe.get("hung"):
+        from mg import parts as PT
+        bone = hung_on_head(sk, up, bone, e, p[faces], None if vp is None else vp == PT.INDEX["worn"])
+    if vp is not None:
+        # a tank or a pack is stiff: all of it on the uppermost spine bone
+        from mg import parts as PT
+        spine = [b for b in set(sk.carrier.tolist()) if sk.role[b] == "spine"]
+        if spine:
+            bone[vp == PT.INDEX["worn"]] = max(spine, key=lambda b: sk.org[b][2])
     return bone[wid]
+
+
+SHOULDER_TOP, SHOULDER_DEEP = 0.5, 1.7   # own_shoulder: the round of a shoulder, in arm radii above the joint and before or behind it
+
+
+def own_shoulder(sk, up, bone):
+    """The round of the shoulder goes with the arm. An arm is cut off the body up to the armpit; what lies above that and outside the joint
+    would stay behind on the collar bone and stick out like a flap when the arm moves. In 19 of the game's own models 71 to 100 of a hundred
+    points outside the joint and up to half an arm's radius above it are the upper arm's; so they start here (the sweep may choose again). Where the figure's arms hang nearer
+    to the body than the skeleton's, outside means outside the middle of its own upper arm."""
+    bone = np.asarray(bone).copy()
+    a, b = sk.bone("upperarm", "L"), sk.bone("upperarm", "R")
+    if a is None or b is None or np.linalg.norm((sk.org[a] - sk.org[b])[:2]) < 1e-6:
+        return bone
+    d = (sk.org[a] - sk.org[b])[:2]
+    d = d / np.linalg.norm(d)
+    r = sk.radius["arm"]
+    trunk = np.array([str(x) in ("clavicle", "spine") for x in sk.role])
+    for ua, sg in ((a, 1.0), (b, -1.0)):
+        q = up[:, :2] - sk.org[ua][:2]
+        out, high = sg * (q @ d), up[:, 2] - sk.org[ua][2]
+        fore = np.abs(q @ np.array([-d[1], d[0]]))
+        top = (bone == ua) & (high > -2.5 * r)
+        if top.sum() < 5:
+            continue                                   # no free arm here: nothing for the shoulder to go with
+        bone[trunk[bone] & (out > min(0.0, float(out[top].mean()))) & (high < SHOULDER_TOP * r) & (high > -2.5 * r) & (fore < SHOULDER_DEEP * r)] = ua
+    return bone
+
+
+LEG_PIECE = 0.02        # of the points below the hips: what a leg's piece of the surface has at least
+LEG_SEAT = 0.3          # of the way from the hips to the ground: how far down a point between the thighs can be the pelvis's
+LEG_STEPS = 24          # heights looked at between the hips and the ground
+LEG_LINE = 0.1          # of a leg's radius: nearer than this to the line between the legs a point may follow either
+
+
+def own_leg(sk, up, bone, e, seat=False):
+    """A leg follows its own bones. Below the crotch a leg in trousers is a piece of the surface by itself; where one of its points hangs on
+    the other leg's bone (legs that stand closer together or farther to one side than the skeleton's are nearer to the wrong one there) it
+    takes the same bone of its own side, else a sheet is torn between the legs with every step. up, bone: a welded point each; e: their edges
+    both ways. Above, where they touch, the line between them decides. seat: the crotch hung on the pelvis, for the first binding (the sweep's
+    choice is not taken back later). Unchanged where the legs are one piece down to the ground (a robe)."""
+    tl, tr = sk.bone("thigh", "L"), sk.bone("thigh", "R")
+    if tl is None or tr is None:
+        return bone
+    a, b = sk.org[tl], sk.org[tr]
+    d = (a - b)[:2]
+    if np.linalg.norm(d) < 1e-6:
+        return bone
+    bone = np.asarray(bone).copy()
+    role, side = np.array([str(r) for r in sk.role]), np.array([str(s) for s in sk.side])
+    leg = np.isin(role, ("thigh", "calf", "foot", "toe")) & np.isin(side, ("L", "R"))
+    twin = np.arange(len(role))
+    for x in np.nonzero(leg)[0]:
+        o = sk.bone(role[x], "R" if side[x] == "L" else "L")
+        twin[x] = x if o is None else sk.carrier[o]
+    across = (up[:, :2] - 0.5 * (a + b)[:2]) @ (d / np.linalg.norm(d))
+    ground, hips = float(up[:, 2].min()), 0.5 * float(a[2] + b[2])
+    low = ~np.isin(role, ("clavicle", "upperarm", "forearm", "hand", "finger"))[bone] & (up[:, 2] < hips)
+    n = len(up)
+    for z in np.linspace(hips, ground, LEG_STEPS + 1)[1:-1]:
+        # from the hips down: the first height below which two pieces stand on the ground
+        on = low & (up[:, 2] < z)
+        ee = e[on[e[:, 0]] & on[e[:, 1]]]
+        lab = np.where(on, np.arange(n), n)
+        while True:
+            m = lab.copy()
+            np.minimum.at(m, ee[:, 0], lab[ee[:, 1]])
+            if (m == lab).all():
+                break
+            lab = m
+        ids, count = np.unique(lab[on], return_counts=True)
+        stand = [k for k, c in zip(ids, count) if c >= LEG_PIECE * low.sum() and up[lab == k, 2].min() < ground + 0.1 * (hips - ground)]
+        if len(stand) < 2:
+            continue
+        at = {k: float(across[lab == k].mean()) for k in stand}
+        mid = 0.5 * (max(at.values()) + min(at.values()))
+        for k in stand:
+            q = (lab == k) & leg[bone] & (side[bone] != ("L" if at[k] > mid else "R"))
+            bone[q] = twin[bone[q]]
+        # above it, where the legs touch (knees, thighs) or a jacket hangs over them: by the line between the two
+        q = low & (up[:, 2] >= z) & leg[bone] & (side[bone] != np.where(across > mid, "L", "R")) & (np.abs(across - mid) > LEG_LINE * sk.radius["leg"])
+        bone[q] = twin[bone[q]]
+        # the crotch is the pelvis's: a triangle from one thigh straight to the other is pulled long as soon as the legs part
+        hip = sk.bone("pelvis", None) if seat else None
+        if hip is not None:
+            both = ((bone[e[:, 0]] == tl) & (bone[e[:, 1]] == tr)) | ((bone[e[:, 0]] == tr) & (bone[e[:, 1]] == tl))
+            pts = np.unique(e[both])
+            bone[pts[up[pts, 2] > hips - LEG_SEAT * (hips - ground)]] = hip
+        break
+    return bone
 
 
 HEAD_REACH = 0.11       # of the height: how far from the head's axis a point is still the head's (a cap's brim, not a shoulder)
@@ -400,6 +501,105 @@ def head_bones(sk, up, bone):
     near = np.linalg.norm(up[:, :2] - o[:2], axis=1) < HEAD_REACH * float(sk.height)
     bone = bone.copy()
     bone[(up[:, 2] >= cut) & near] = head
+    return bone
+
+
+HUNG_WIDE = 1.1         # hung_on_head: farther from the neck's line than this many of the head's own radii ...
+HUNG_LOW = 0.5          # ... and this many arm radii above the shoulder joints
+HUNG_AIR = 0.6          # with at least this much air under it before the shoulder comes (units)
+HUNG_NEAR = 2.0         # and at most this many times as far from the head's points, along the surface, as from the body's
+
+
+def _solid_ends(P, tris):
+    """For each point just inside a closed surface: how far straight down the solid goes on, and how much air is under that."""
+    a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+    d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    d = np.where(np.abs(d) < 1e-9, np.nan, d)
+    thick, air = np.zeros(len(P)), np.full(len(P), np.inf)
+    for n, p in enumerate(P):
+        u = ((b[:, 1] - c[:, 1]) * (p[0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[1] - c[:, 1])) / d
+        v = ((c[:, 1] - a[:, 1]) * (p[0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[1] - c[:, 1])) / d
+        hit = (u >= 0) & (v >= 0) & (u + v <= 1)
+        z = np.sort(p[2] - (u * a[:, 2] + v * b[:, 2] + (1 - u - v) * c[:, 2])[hit])
+        z = z[z > 0]
+        if len(z):
+            thick[n] = z[0]
+            air[n] = z[1] - z[0] if len(z) > 1 else np.inf
+    return thick, air
+
+
+def hung_on_head(sk, up, bone, e, tris, worn=None):
+    """What hangs on the head goes with it whole: the lower half of a mask, a chin, a hose. head_bones ends the head where the skeleton's own
+    face ends, and the rest stays on the chest: it smears over the figure when the head turns. Two things are taken, above the shoulders and
+    beside the neck only: what lies before the neck within the head's own width; and what is joined to the head and has air under it before
+    the shoulder comes and touches the head with most of its edge (a loop of hose; not a shoulder pad or a collar), up to where the body is much nearer along the surface: a hose's
+    last bit goes over to the chest. tris: the surface (triangles' corners); worn: the points of a thing on the back, which stay."""
+    head, sh = sk.bone("head"), [sk.org[b][2] for b in (sk.bone("upperarm", "L"), sk.bone("upperarm", "R")) if b is not None]
+    spine = [b for b in range(len(sk.role)) if sk.role[b] == "spine"]
+    on = bone == head
+    toes = [q - a for b, a, q in sk.segments if sk.role[b] == "foot"]
+    if head is None or not sh or not spine or not toes or on.sum() < 8:
+        return bone
+    ahead = np.mean(toes, axis=0)[:2]
+    ahead = ahead / max(np.linalg.norm(ahead), 1e-9)
+    o, s = sk.org[head], sk.org[max(spine, key=lambda b: sk.org[b][2])]
+    low = float(np.mean(sh)) + HUNG_LOW * sk.radius["arm"]
+    t = np.clip((up[:, 2] - s[2]) / max(o[2] - s[2], 1e-6), 0.0, 1.0)[:, None]
+    d = up[:, :2] - (s[:2] + t * (o[:2] - s[:2]))
+    r = np.linalg.norm(d, axis=1)
+    top = on & (up[:, 2] > o[2])
+    if not top.any():
+        return bone
+    own = float(np.median(r[top]))
+    free = (up[:, 2] >= low) & (r > HUNG_WIDE * own) & ~on
+    if worn is not None:
+        free &= ~worn
+    chin = free & (d @ ahead > 0.0) & (np.abs(d @ np.array([-ahead[1], ahead[0]])) < own)
+    # inside the surface by a little, along the way to its neighbours' middle
+    cnt = np.bincount(e[:, 0], minlength=len(up))
+    mid = np.stack([np.bincount(e[:, 0], weights=up[e[:, 1], q], minlength=len(up)) for q in range(3)], axis=1) / np.maximum(cnt, 1)[:, None]
+    at = np.nonzero(free)[0]
+    if not len(at):
+        return bone
+    thick, air = _solid_ends(up[at] + 0.3 * (mid[at] - up[at]), tris)
+    loop = np.zeros(len(up), dtype=bool)
+    loop[at] = (air >= HUNG_AIR) & (up[at, 2] - thick > low - sk.radius["arm"])
+    # a loop's own small pieces between such points come along
+    for _ in range(2):
+        n = np.bincount(e[:, 0], weights=loop[e[:, 1]].astype(np.float64), minlength=len(up))
+        loop |= free & (n > 0.5 * cnt)
+    long = np.linalg.norm(up[e[:, 0]] - up[e[:, 1]], axis=1)
+
+    def far(start, over):
+        """The way along the surface from any of `start`, over the points `over` only."""
+        d = np.where(start, 0.0, np.inf)
+        go = over[e[:, 1]]
+        for _ in range(len(up)):
+            n = d.copy()
+            np.minimum.at(n, e[go, 1], d[e[go, 0]] + long[go])
+            if (n == d).all():
+                break
+            d = n
+        return d
+    # what sits on the shoulders (pads, a collar, a pack's top) also arches over air; but a hose is held by the head with most of its edge
+    loop &= ~chin
+    piece = np.arange(len(up))
+    ee = e[loop[e[:, 0]] & loop[e[:, 1]]]
+    for _ in range(len(up)):
+        m = piece.copy()
+        np.minimum.at(m, ee[:, 0], piece[ee[:, 1]])
+        if (m == piece).all():
+            break
+        piece = m
+    for k in np.unique(piece[loop]):
+        mine = loop & (piece == k)
+        beside = np.unique(e[mine[e[:, 0]] & ~mine[e[:, 1]], 1])
+        if not len(beside) or np.mean((on | chin)[beside]) <= 0.5:
+            loop[mine] = False
+    a = far(on | chin, loop)
+    take = chin | (loop & np.isfinite(a) & (a <= HUNG_NEAR * far(~on & ~free, free)))
+    bone = bone.copy()
+    bone[take] = head
     return bone
 
 

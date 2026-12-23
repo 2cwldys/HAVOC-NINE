@@ -22,6 +22,8 @@
 #include "filesystem_utils.h"
 #include "cbase.h"
 #include "ts_gamerules.h" // TSGameRules/WeaponRestrictionByID (cmd_weaponrestriction)
+#include "gamerules.h"
+#include "teamplay_gamerules.h" // CHalfLifeTeamplay::ReloadTeamList (cmd_h9_teamlist)
 
 cvar_t displaysoundlist = {"displaysoundlist", "0"};
 
@@ -63,6 +65,14 @@ cvar_t h9_smartpistol = {"h9_smartpistol", "1", FCVAR_SERVER};
 cvar_t h9_smartsmg = {"h9_smartsmg", "1", FCVAR_SERVER};
 cvar_t h9_mininglaser = {"h9_mininglaser", "1", FCVAR_SERVER}; // the mining laser (45) is in this game library
 cvar_t h9_flashlight = {"h9_flashlight", "1", FCVAR_SERVER}; // the held flashlight (46) is in this game library
+cvar_t h9_sapperstorch = {"h9_sapperstorch", "1", FCVAR_SERVER}; // Strategy's Sapper's Torch (47) is in this game library
+cvar_t h9_buildkit = {"h9_buildkit", "1", FCVAR_SERVER}; // Strategy's construction kit (48) is in this game library
+cvar_t h9_medpack = {"h9_medpack", "1", FCVAR_SERVER}; // Strategy's medpack (49) is in this game library
+cvar_t h9_rocket_light = {"h9_rocket_light", "1", FCVAR_SERVER}; // Strategy's light rocket launcher is in this game library
+// The engine refuses the cvar above: its name is already the server command's (TSLightRocket_Init). So st_antiveh asks for this one.
+cvar_t h9_rocket_light_has = {"h9_rocket_light_has", "1", FCVAR_SERVER};
+cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
+cvar_t h9_satchel = {"h9_satchel", "0", FCVAR_SERVER}; // 1: Strategy's satchel in the hand (51) is in this game library and its models are here (set at each map)
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -224,6 +234,20 @@ static void cmd_restartround()
 	TSGameRules->ResetRestartRound(2);
 }
 
+// H9: h9_teamlist "A;B;C;D;Spectator" - the team list during a map (mp_teamlist itself is only read
+// when the world spawns). Server console and plugins only. ts_matchmode sends it for 3 or 4 sides.
+static void cmd_h9_teamlist()
+{
+	if (CMD_ARGC() != 2 || !strchr(CMD_ARGV(1), ';'))
+	{
+		ALERT(at_console, "usage: h9_teamlist \"Team 1;Team 2;...;Spectator\"\n");
+		return;
+	}
+	if (!g_pGameRules || !g_pGameRules->IsTeamplay())
+		return;
+	static_cast<CHalfLifeTeamplay*>(g_pGameRules)->ReloadTeamList(CMD_ARGV(1));
+}
+
 // @0xb5580 cmd_globalslow — the "Permanent Slow-motion?" server setting (a COMMAND, not a cvar; the
 // settings.scr entry sends `globalslow <percent>`). Parses percent -> a 0..2.0 scale (100% = normal =
 // OFF), then drives CTSGameRules::SetGlobalSlowMotion (duration 0 = permanent).
@@ -281,7 +305,12 @@ void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_s
 void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
 void H9Attach_Init(); // h9_attach.cpp: the held weapon's attachments, the command h9_attach
+void TSLightRocket_Init(); // ts_mechrocket.cpp: Strategy's light rocket launcher, the command h9_rocket_light
+void H9SentryKit_Init(); // h9_sentrykit.cpp: Strategy's sentry kit in the hands, the command h9_sentrykit_set
 void H9QuickThrow_Init(); // h9_quickthrow.cpp: the cvar h9_grenade_enemiesonly
+void H9Vehicle_Init(); // h9_vehicle.cpp: Strategy's vehicles, the commands h9_veh_board, _leave, _repair, _remove, _deploy, _list
+void H9TowerMan_Init(); // h9_towerman.cpp: Strategy's MG Tower, st_tower_man_hp
+void H9Para_Init(); // h9_parachute.cpp: Strategy's parachute, st_parachute, _height, _speed
 
 void GameDLLInit()
 {
@@ -292,7 +321,12 @@ void GameDLLInit()
 	H9Shielding_Init();
 	H9Gore_Init();
 	H9Attach_Init();
+	H9SentryKit_Init();
+	TSLightRocket_Init();
 	H9QuickThrow_Init();
+	H9Vehicle_Init();
+	H9TowerMan_Init();
+	H9Para_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);
@@ -301,6 +335,7 @@ void GameDLLInit()
 	g_engfuncs.pfnAddServerCommand("weaponrestriction", cmd_weaponrestriction);
 	g_engfuncs.pfnAddServerCommand("loadweapons", cmd_loadweapons);
 	g_engfuncs.pfnAddServerCommand("saveweapons", cmd_saveweapons);
+	g_engfuncs.pfnAddServerCommand("h9_teamlist", cmd_h9_teamlist);
 
 	g_psv_gravity = CVAR_GET_POINTER("sv_gravity");
 	g_psv_aim = CVAR_GET_POINTER("sv_aim");
@@ -346,6 +381,13 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_smartsmg);
 	CVAR_REGISTER(&h9_mininglaser);
 	CVAR_REGISTER(&h9_flashlight);
+	CVAR_REGISTER(&h9_sapperstorch);
+	CVAR_REGISTER(&h9_buildkit);
+	CVAR_REGISTER(&h9_medpack);
+	CVAR_REGISTER(&h9_sentrykit);
+	CVAR_REGISTER(&h9_satchel);
+	CVAR_REGISTER(&h9_rocket_light);
+	CVAR_REGISTER(&h9_rocket_light_has);
 	CVAR_REGISTER(&h9_customweapons);
 	CVAR_REGISTER(&h9_realfall);
 	CVAR_REGISTER(&h9_realfall_safe);

@@ -82,7 +82,21 @@ target_sources(hl PRIVATE
 	ts_gun.cpp
 	ts_mechrocket.cpp
 	h9_attach.cpp
+	h9_sentrykit.cpp
 	h9_car.cpp
+	h9_parachute.cpp
+	h9_towerman.cpp
+	h9_towerman.h
+	h9_parachute.h
+	h9_vehicle.cpp
+	h9_vehicle_calc.h
+	h9_vehicle_move.h
+	h9_vehicle_drive.h
+	h9_vehicle_ai.h
+	h9_heli_ai.h
+	h9_heli_pilot.h
+	h9_heli_move.h
+	h9_heli_server.h
 	h9_ctxanim.cpp
 	h9_factions.cpp
 	h9_shielding.cpp
@@ -240,6 +254,54 @@ add_executable(race_test EXCLUDE_FROM_ALL
 add_executable(smartlink_test EXCLUDE_FROM_ALL
 	tests/smartlink_test.cpp
 	h9_smartlink_calc.h)
+
+# Strategy's ground vehicles alone, with no engine (h9_vehicle_calc.h, shared with the client): the type table, the design's speed,
+# armour by facing and the hull, repair, the seats, the frames and the turret's traverse, crushing and ramming, the skins and the tread
+# phase, the handling of a tracked and a wheeled hull, the ground and the fall.
+#   cmake --build <dir> --target vehicle_test --config Release, then run vehicle_test
+add_executable(vehicle_test EXCLUDE_FROM_ALL
+	tests/vehicle_test.cpp
+	h9_vehicle_calc.h)
+
+# A Strategy vehicle's movement and its driver's prediction alone, with no engine (h9_vehicle_move.h, which the server and the client both
+# run): the same commands give the same body on both, the client is never corrected while they agree, a shove and a lost command are
+# corrected and eased, the wire, the tags, another's vehicle read back evenly, the turret on its layer's screen.
+#   cmake --build <dir> --target vehicle_move_test --config Release, then run vehicle_move_test
+add_executable(vehicle_move_test EXCLUDE_FROM_ALL
+	tests/vehicle_move_test.cpp
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
+
+# The AI's driving alone, with no engine (h9_vehicle_drive.h, which the server runs through the same step as a human's commands): the
+# drive net, the way over it, and the pilot driving the tank, the APC and the truck on a made-up map (a mesa, a ramp, a wall, a pool,
+# cliffs), stopping at the mark, never falling or wet, backing off and going round, giving up when it cannot.
+#   cmake --build <dir> --target vehicle_drive_test --config Release, then run vehicle_drive_test
+add_executable(vehicle_drive_test EXCLUDE_FROM_ALL
+	tests/vehicle_drive_test.cpp
+	h9_vehicle_drive.h
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
+
+# A Strategy helicopter's flight and its pilot's prediction alone, with no engine (h9_heli_move.h, which the server and the client both
+# run): the hover, the keys, the ground cushion, the limits, what a crash costs, the same step everywhere and at any frame rate, the
+# prediction at the origin and at the map's far corner, the wire, anyone else's view. "heli_test measure" prints the report's numbers.
+#   cmake --build <dir> --target heli_test --config Release, then run heli_test
+add_executable(heli_test EXCLUDE_FROM_ALL
+	tests/heli_test.cpp
+	h9_heli_move.h
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
+
+# The AI pilot of a helicopter alone, with no engine (h9_heli_pilot.h over h9_heli_move.h): base to zone over hills and past towers, round
+# what is too high, a landing place, home to the pad, the circle and its attack runs, two that meet, a hundred random towns.
+#   cmake --build <dir> --target heli_pilot_test --config Release, then run heli_pilot_test
+add_executable(heli_pilot_test EXCLUDE_FROM_ALL
+	tests/heli_pilot_test.cpp
+	h9_heli_pilot.h
+	h9_heli_move.h
+	h9_vehicle_drive.h
+	h9_vehicle_move.h
+	h9_vehicle_calc.h)
 
 # Rally mode handling maths alone, with no engine (pm_shared/h9_rally.h): top speeds by surface, slides, the
 # handbrake, stopping, symmetry, the texture-name rules.

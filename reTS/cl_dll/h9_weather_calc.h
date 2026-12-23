@@ -69,7 +69,12 @@ enum Flag
 	F_BREATH = 32,  // breath shows in the cold
 	F_ACID = 64,    // the rain is acid rain: green, and it burns (the server's half); an older game shows plain rain
 	F_MAPNEAR = 128, // with F_MAPFALLS: the map's rain is only where its emitters are (h9_weather_mapfalls 2); the game draws its own elsewhere
+	F_STORMY = 256,  // Strategy (an h9_st_ map, with F_MATCH): a sandstorm is a real one, its fog thick (STORMY_FOG_SPAN) and its sand flying in full;
+	                 // the flags past the eighth come in the message's 14th byte (MSG_BYTES_MORE)
 };
+
+// The sand is held back (wxsand::MATCH_SAND, MATCH_THIN) in a match, but not in a stormy one.
+inline bool SandHeld(int flags) { return (flags & F_MATCH) != 0 && (flags & F_STORMY) == 0; }
 
 // Whether the map's own rain or snow is here, so that the game draws no second set: `flags` the message's, `near` what
 // TSEmitter_FallsNear says (-1 no such emitter is known, 0 some but not near, 1 near). With F_MAPNEAR and a known emitter
@@ -82,6 +87,8 @@ inline bool MapFallsHere(int flags, int near)
 }
 
 const int MSG_BYTES = 13;
+// h9_weather.amxx sends a 14th byte, the flags past the eighth (F_STORMY); a message of 13 (an older plugin) has none of them.
+const int MSG_BYTES_MORE = 14;
 
 // The colours of the fog (the message's last byte; 0: the sky's own), 0 to 255 by day: 1 to 6 those a map can ask for, 7 sand, 10 acid rain.
 // 8 and 9 the message does not carry: Decode gives them to a storm and a blizzard that come with the sky's own colour.
@@ -114,12 +121,12 @@ struct Message
 	float lyingSnow = 0, lyingWater = 0; // on the ground now, 0 to 1
 };
 
-inline Message Decode(const unsigned char b[MSG_BYTES])
+inline Message Decode(const unsigned char* b, int size = MSG_BYTES)
 {
 	Message m;
 	const int kind = b[0] < KINDS ? b[0] : CLEAR;
 	const float strength = b[1] / 255.0f;
-	m.flags = b[8];
+	m.flags = b[8] | (size >= MSG_BYTES_MORE ? b[13] << 8 : 0);
 	m.seed = b[9];
 	m.seconds = (float)b[7];
 	if (m.flags & F_OFF)
@@ -257,7 +264,10 @@ class Field
 public:
 	static const int N = 32;          // cells a side (a power of two)
 	static constexpr float SIZE = 64.0f;
-	static constexpr float REACH = 8192.0f;
+	// How far a column's traces look up for the sky and down for the floor: the whole height of a big world (+-32768). At 8192 the sky of a
+	// tall map was out of reach: Rustwater's is 10,240 over a valley floor near 0, so no column of the valley was open and no drop, flake
+	// or grain was ever drawn there (only its haze), whatever the weather (client.dll item 280). A trace's length costs next to nothing.
+	static constexpr float REACH = 65536.0f;
 
 	void Clear()
 	{
@@ -946,8 +956,10 @@ struct FogLine
 // behind the eye), never faster than all of it over FOG_NEAREST. At its thickest 30 percent at the eye, 45 at 200 units, 84 at 700, all at 910;
 // fog 24, 36 and 67 percent, a storm 17, 26 and 48, rain 9, 14 and 25. Nobody close by is hidden: at 100 units at most two fifths. `sand`: how much
 // of a sandstorm it is, 0 to 1; out of a match that is a tenth thicker. In a match: none nearer than 200 units, a fifth as thick, sand no thicker.
-const float FOG_NEAR = 0.30f, FOG_SPAN = 1300.0f, FOG_NEAREST = 1200.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f;
-inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0)
+// stormy (F_STORMY, Strategy): in a match the sandstorm's fog runs from MATCH_FOG_SPAN / amount toward STORMY_FOG_SPAN as the sand comes in, so at
+// its height all of it is reached at about 2,000 units (a player is seen at 1,500 to 2,500), whatever the fog amount; other weather is a match's.
+const float FOG_NEAR = 0.30f, FOG_SPAN = 1300.0f, FOG_NEAREST = 1200.0f, MATCH_FOG_START = 200.0f, MATCH_FOG_SPAN = 6000.0f, STORMY_FOG_SPAN = 1800.0f;
+inline FogLine WeatherFog(float amount, bool match, const float color[3], float sand = 0, bool stormy = false)
 {
 	FogLine f;
 	const float thick = Clamp(amount, 0.0f, 1.0f) * (match ? 1.0f : 1.0f + 0.1f * Clamp(sand, 0.0f, 1.0f));
@@ -957,6 +969,8 @@ inline FogLine WeatherFog(float amount, bool match, const float color[3], float 
 	{
 		f.start = MATCH_FOG_START;
 		f.end = f.start + MATCH_FOG_SPAN / thick;
+		if (stormy && sand > 0.0f)
+			f.end = f.start + Lerp(MATCH_FOG_SPAN / thick, STORMY_FOG_SPAN, Clamp(sand, 0.0f, 1.0f));
 	}
 	else
 	{

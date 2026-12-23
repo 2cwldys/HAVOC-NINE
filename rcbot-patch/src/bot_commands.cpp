@@ -62,6 +62,7 @@
 
 #include "bot_commands.h"
 #include "bot_menu.h"
+#include "bot_mapgate.h"
 
 extern CBotGlobals gBotGlobals;
 extern CWaypointLocations WaypointLocations;
@@ -2160,9 +2161,32 @@ void SetupCommands()
 	gBotGlobals.m_BotCvars.AddCvar(new CRemoveBotCommand());
 }
 
+// the bots asked for while a map loads (CHANGE 44)
+CBotMapGate gBotMapGate;
+
 void RCBot_ServerCommand()
 {
 	const char* pcmd = CMD_ARGV(1);
+
+	if (pcmd && std::strcmp(pcmd, "addbot") == 0)
+	{
+		// no quote and no end of a command goes into the line it is asked for with again
+		std::string sLine = "rcbot addbot";
+		for (int i = 2; i <= 5 && CMD_ARGV(i) && *CMD_ARGV(i); i++)
+		{
+			std::string sArg = CMD_ARGV(i);
+			for (char& c : sArg)
+				if (c == '"' || c == '\n' || c == '\r')
+					c = ' ';
+			sLine += " \"" + sArg + "\"";
+		}
+		if (!gBotMapGate.Ask(sLine + "\n"))
+		{
+			BotMessage(nullptr, 0, "The map is loading: the bot joins when it runs");
+			return;
+		}
+	}
+
 	const char* arg1 = CMD_ARGV(2);
 	const char* arg2 = CMD_ARGV(3);
 	const char* arg3 = CMD_ARGV(4);

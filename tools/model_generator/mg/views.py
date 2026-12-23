@@ -23,6 +23,7 @@ from mg import paths
 
 paths.bmpgen()
 from core import alpha as AL  # noqa: E402
+from core import imgops as I  # noqa: E402
 from core import matte as MT  # noqa: E402
 from core import sheet as SH  # noqa: E402
 

@@ -3,6 +3,7 @@
 // entity is on the screen, and the drawing with FillRGBA and the HUD font, in the purples of the plaque (h9_arphud.cpp).
 
 #include "hud.h"
+#include "../h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ms_charsel.h"
@@ -142,5 +143,7 @@ void MSScanCard_Init()
 
 void MSScanCard_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_Hud.VidInit();
 }

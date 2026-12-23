@@ -4,31 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <title>LADDER -- HAVOC9</title>
+  <title>Ladder · HAVOC 9</title>
   <meta name="description" content="HAVOC 9 ratings: the H9 ladder, each community's ladder and each rated server's own table, with every player's matches">
   <!-- link preview (Open Graph) -->
-  <meta property="og:site_name" content="HAVOC 9">
+  <meta property="og:site_name" content="havoc9.org">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://havoc9.org/ladder/">
-  <meta property="og:title" content="LADDER -- HAVOC9">
+  <meta property="og:title" content="Ladder · HAVOC 9">
   <meta property="og:description" content="HAVOC 9 ratings: the H9 ladder, each community&#x27;s ladder and each rated server&#x27;s own table, with every player&#x27;s matches">
-  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg">
+  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="HAVOC 9: The Specialists 3.0, heavily modified">
+  <meta property="og:image:alt" content="HAVOC 9: play free, right in your browser">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg">
-  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg">
+  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg?v=3">
   <meta property="og:image:type" content="image/jpeg">
   <meta name="theme-color" content="#ff4d00">
   <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../styles.css?v=1208">
-  <link rel="stylesheet" href="../assets/account.css">
+  <link rel="stylesheet" href="../styles.css?v=1267">
+  <link rel="stylesheet" href="../assets/account.css?v=1265">
 </head>
 <body>
-  <div class="scanlines"></div>
-  <div class="vignette"></div>
 
   <nav class="nav" id="nav">
     <div class="nav-inner">
@@ -40,15 +38,16 @@
         <span></span><span></span><span></span>
       </button>
       <ul class="nav-links" id="navLinks">
-        <li><a href="../index.html">HOME</a></li>
-        <li><a href="../webclient/index.html">PLAY</a></li>
-        <li><a href="../downloads/index.html">DOWNLOADS</a></li>
-        <li><a href="../servers/index.html">SERVERS</a></li>
-        <li><a href="../forum/index.html">FORUM</a></li>
-        <li><a href="../community/index.html">COMMUNITIES</a></li>
-        <li><a href="../join/index.html">JOIN</a></li>
-        <li><a href="../museum/index.html">MUSEUM</a></li>
-        <li><a href="../credits/index.html">CREDITS</a></li>
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../webclient/index.html">Play</a></li>
+        <li><a href="../downloads/index.html">Downloads</a></li>
+        <li><a href="../servers/index.html">Servers</a></li>
+        <li><a href="../mods/index.html">Mods</a></li>
+        <li><a href="../forum/index.html">Forum</a></li>
+        <li><a href="../community/index.html">Communities</a></li>
+        <li><a href="../join/index.html">Join</a></li>
+        <li><a href="../museum/index.html">Museum</a></li>
+        <li><a href="../credits/index.html">Credits</a></li>
       </ul>
     </div>
   </nav>
@@ -56,25 +55,23 @@
   <main class="page account-page">
     <div class="container">
       <div class="page-header">
-        <span class="section-label">// RATED PLAY</span>
-        <h1 class="section-title" id="ladderTitle">LADDER</h1>
-        <div class="title-line"></div>
+        <h1 class="section-title" id="ladderTitle">Ladder</h1>
       </div>
 
       <div data-h9-ladder></div>
 
       <noscript>
         <div class="placeholder-box">
-          <h2>JAVASCRIPT</h2>
+          <h2>JavaScript</h2>
           <p>This page reads the ratings from the site as it opens, which needs JavaScript.</p>
         </div>
       </noscript>
 
       <div class="account-section">
-        <h2 class="sub-title">HOW THE RATING WORKS</h2>
+        <h2 class="sub-title">How the rating works</h2>
         <p>The rule is xjiro's Competitive TS, the plugin TS players have known as compts. Everyone starts at 1000. A kill is +1 to the killer and -1 to the victim, and a headshot is +1 more. Killing a better player pays +1 more for each 100 points between you, and they lose half of that too. A rated match is +100 to each winner and -70 to each loser, and leaving a match, or forfeiting it, counts as a loss. After 30 days without a counted kill or match, a rating loses 10 a day.</p>
-        <p>Only proven havoc9.org accounts are tracked: the web client proves yours by itself, and the downloaded game does once it is linked to your account. Bots, and players who are not signed in, get no rating and no level, and change nobody's: killing a bot, or being killed by one, counts for nothing, and a match with bots in it has no rated result (the kills between proven players in it still count). Team kills and suicides count for nothing either. Every game mode counts, Team Elimination, Siege, Uplink, Assault, Capture the Flag, Mech Warrior, Wave Survival, and TS's own deathmatch and teamplay maps (one map, one match), on every server enrolled with havoc9.org; only roleplay maps count for nothing, and so does a server H9's admins mark UNRANKED. Every server keeps its own table; a community's ladder counts the servers its staff choose, and the H9 ladder counts them all. A server reports its own matches, so each table is only as honest as the servers it counts. Each season starts with everyone unrated; when H9's admins start a new one, the last season's final standings stay here to read.</p>
-        <h2 class="sub-title">THE LEVEL BESIDE YOUR NAME</h2>
+        <p>Only proven havoc9.org accounts are tracked: the web client proves yours by itself, and the downloaded game does once it is linked to your account. Bots, and players who are not signed in, get no rating and no level, and change nobody's: killing a bot, or being killed by one, counts for nothing, and a match with bots in it has no rated result (the kills between proven players in it still count), except in Strategy. Team kills and suicides count for nothing either. Every game mode counts, Team Elimination, Siege, Uplink, Assault, Capture the Flag, Mech Warrior, Wave Survival, Strategy, and TS's own deathmatch and teamplay maps (one map, one match), on every server enrolled with havoc9.org; only roleplay maps count for nothing, and so does a server H9's admins mark UNRANKED. Every server keeps its own table; a community's ladder counts the servers its staff choose, and the H9 ladder counts them all. A server reports its own matches, so each table is only as honest as the servers it counts. Strategy has its own rating, STRATEGY, beside MATCH: its bots play but never count, and a Strategy match is rated when each side has 4 proven players as it goes live and at its end and it lasts 15 minutes. Each season starts with everyone unrated; when H9's admins start a new one, the last season's final standings stay here to read.</p>
+        <h2 class="sub-title">The level beside your name</h2>
         <p>Your badge is your career level, Lv 0 to 99: your overall experience on havoc9.org, on top of the rating above, which stays the skill figure (the ELO beside the badge on the forum). Each kill of a proven player gives experience, and so does each match or deathmatch map you play out: more for a rated win, and more again the better your kills-to-deaths and your rating. It only rises, it stays from one season to the next, and the road to Lv 99 is years of regular play. Leaving early gives none, and a voided match's is taken back. Everyone sees your level and your rating, whatever your privacy switches: SHOW MY PLAYTIME hides your playtime and where you are, and SHOW WHICH SERVER AND MAP with SHOW "LAST SEEN" hide your matches.</p>
       </div>
     </div>
@@ -88,15 +85,17 @@
           <span>HAVOC<span class="orange">9</span></span>
         </div>
         <p class="footer-tag">Open source &middot; Inspired by the original Havoc9 community</p>
-        <p class="footer-copy">Non-commercial &middot; See NON_COMMERCIAL.md</p>
-        <p class="footer-copy"><a href="../privacy/index.html">Privacy</a></p>
+        <p class="footer-copy">Non-commercial &middot; See <a href="https://github.com/2cwldys/HAVOC-NINE/blob/main/NON_COMMERCIAL.MD" target="_blank" rel="noopener">NON_COMMERCIAL.MD</a></p>
+        <p class="footer-copy"><a href="../privacy/index.html">Privacy</a> &middot; <a href="../terms/index.html">Terms</a></p>
       </div>
     </div>
   </footer>
 
-  <script src="../script.js"></script>
-  <script src="../assets/account.js"></script>
-  <script src="../assets/presence.js"></script>
-  <script src="../assets/ladder.js"></script>
+  <script src="../script.js?v=1222"></script>
+  <script src="../assets/smoke.js?v=1251" defer></script>
+  <script src="../assets/music.js?v=1254" defer></script>
+  <script src="../assets/account.js?v=1268"></script>
+  <script src="../assets/presence.js?v=1268"></script>
+  <script src="../assets/ladder.js?v=1222"></script>
 </body>
 </html>

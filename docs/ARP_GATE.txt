@@ -31,14 +31,19 @@ The adventure maps themselves go on from one to the next as they always did; the
    a bar "Going with <you> in N". Whoever of them moves stays. They go where you go: to the server Join random found, or into your OWN game. For that this
    server tells havoc9.org who they are, and your game waits for its answer (three seconds at most); then each of their games goes into yours through
    havoc9.org's relay once yours is up (your game keeps the relay open while they are expected, and then while they are there). Whoever cannot follow
-   (no central characters, a game that is not linked to a havoc9.org account, cl_h9_gatetravel 0, the browser game) is told so and stays.
+   (no central characters, a game that is not linked to a havoc9.org account, cl_h9_gatetravel 0) is told so and stays.
+   A player of the browser game goes along to a server that their page reaches, and into your own game when it takes browser players (h9_p2p_web 1) and
+   havoc9.org has that open (docs\P2P_HOSTING.txt); else they stay and read why.
  * GO. You stand still for arp_h9_gate_wait seconds (10) in the transporter's violet light (ARP_H9Beam), with a bar that counts down. Move, or die, and you
    stay. At the end your game leaves this server and starts your OWN game on that adventure map, with the character you played here (central
    characters only: without HAVOC 9's central database you pick the character there).
  * It is your own game: a server can name a map of your own game and never an address. cl_h9_gatetravel 0 keeps your game on the server when the gate
-   sends you out (the console says so). The browser game cannot follow.
+   sends you out (the console says so).
    The game is called "<character>'s adventure" in the lists of games, with the name of the character you played, on every adventure
    map it goes on to (the engine's SV_H9ShipName, engine-h9-gamename.patch). On any other map it has your own name for servers again.
+ * THE BROWSER GAME never starts a game of its own, whatever a row, a command or the server says. Its gate menu offers the adventure servers that run now
+   and that its page reaches; the other rows are grey and say why when pressed. With none running: "No adventure server is running right now". A join that
+   fails goes back once to the server it came from, and says why.
  * YOUR SQUAD AND YOUR SHIP'S CREW come along by themselves, both ways: whoever of them is within 600 units as you step into the light is held in it
    with you, and everybody tagged to you from anywhere on the map. Whoever moves stays. Seven at most.
  * With arp_h9_gate 0 the gate is not there and E at its place does nothing.
@@ -63,9 +68,9 @@ The adventure maps themselves go on from one to the next as they always did; the
    Step 3 and 4 matter on a map the site does not list as a port (adv_space_derelict_1, say): there the server's own question gets no list at all.
    The travel rules are those of /menu's way back: the hold of arp_h9_ships_return seconds in the transporter's light, no mech, your squad, crew and
    tagged players with you, and each client follows only an address havoc9.org authenticates. Its log line is "returns to", below.
-   cl_h9_gatetravel 0, or the browser game: your game says so and does not look; after HIVE_GIVE (20) seconds the gate says you stay.
+   The browser game goes to a hive server that its page reaches, and nowhere else. cl_h9_gatetravel 0: your game says so and does not look; after HIVE_GIVE (20) seconds the gate says you stay.
  * THE ARRIVAL. Come back to the server that sent you out, and you stand at the gate's [arrive] spot, in the transporter's light, instead of the usual
-   place. The server remembers who went through its gate for three days (datarp_h9_gate.txt, one line a character). A ship that brings you aboard comes
+   place. The server remembers who went through its gate for three days (data\arp_h9_gate.txt, one line a character). A ship that brings you aboard comes
    first: you are where it puts you. Any other server places you as it always does.
    A central character that has been on another map since it left this one (this server's or another's, by the places its data keeps) comes
    out of the gate's [arrive] spot too, not where it stood here long ago (ARP_H9Central hands ARP_H9Gate "elsewhere"); back on the same
@@ -106,7 +111,7 @@ The adventure maps themselves go on from one to the next as they always did; the
     authenticates it ("Beaming to <name>" on the join screen; for his own game under cl_h9_gatetravel). The server never names an address with
     "hive", and an address it hands on is no more trusted than any other.
     h9_gate_nohive: section 1, step 5. An answer that comes when none is wanted (no "hive" was sent, or it came late) is ignored.
- 5. The client follows a second "hive" only 20 seconds after the last (AGAIN), and never with cl_h9_gatetravel 0 or in the browser game.
+ 5. The client follows a second "hive" only 20 seconds after the last (AGAIN), and never with cl_h9_gatetravel 0. The browser game never looks by itself: it answers "No hive server was found".
 
 3. gates.ini
 ------------

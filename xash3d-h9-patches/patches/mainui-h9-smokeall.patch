@@ -1,0 +1,159 @@
+diff --git a/BaseMenu.cpp b/BaseMenu.cpp
+index 9470034..cfa3303 100644
+--- a/BaseMenu.cpp
++++ b/BaseMenu.cpp
+@@ -26,8 +26,9 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+ #include "Utils.h"
+ #include "Btns.h"
+ #include "YesNoMessageBox.h"
+ #include "BackgroundBitmap.h"
++#include "H9MenuLogo.h"
+ #include "FontManager.h"
+ #include "cursor_type.h"
+ #include "utflib.h"
+ 
+@@ -771,8 +772,9 @@ void UI_UpdateMenu( float flTime )
+ 	// background doesn't need to be drawn with transparency
+ 	bool enableAlphaFactor = uiStatic.enableAlphaFactor;
+ 	uiStatic.enableAlphaFactor = false;
+ 	uiStatic.background->Draw();
++	UI_H9Backdrop(); // H9: the smoke
+ 	uiStatic.enableAlphaFactor = enableAlphaFactor;
+ 
+ 	uiStatic.menu.Update();
+ }
+diff --git a/controls/H9MenuLogo.cpp b/controls/H9MenuLogo.cpp
+index ddb5d4a..5414ae6 100644
+--- a/controls/H9MenuLogo.cpp
++++ b/controls/H9MenuLogo.cpp
+@@ -87,12 +87,16 @@ static float Fbm( float x, float y, int octaves )
+ 	}
+ 	return v + a - 0.015625f; // the octaves left out, at their mean
+ }
+ 
++static CMenuH9Logo *s_logo; // the main menu's, the one there is
++
+ CMenuH9Logo::CMenuH9Logo() : CMenuBaseItem(), over( NULL ), m_helmX( 0 ), m_helmY( 0 ), m_helmW( 1 ), m_helmH( 1 ), m_em( 1 ),
+ 	m_wakes( 0 ), m_mouseX( 0 ), m_mouseY( 0 ), m_mouseIn( false ), m_seenX( 0 ), m_seenY( 0 ), m_everMoved( false ), m_moved( 0 ), m_last( 0 ),
+ 	m_smoke( 0 ), m_fade( 0 ), m_cols( 0 ), m_done( 0 ), m_due( 0 ), m_t( 0 ), m_swell( 0 ), m_glow( 0 ), m_gain( 0 ), m_pushes( 0 ), m_shown( 0 ), m_gazeX( -0.03f ), m_gazeY( -0.02f ), m_heat( 0 ), m_blink( 5 ), m_lit( 0.72f )
+ {
++	m_here = false;
++	s_logo = this;
+ 	iFlags = QMF_INACTIVE; // decoration, takes neither the mouse nor the keyboard
+ 	memset( m_pic, 0, sizeof( m_pic ));
+ 	memset( m_looked, 0, sizeof( m_looked ));
+ 	memset( m_wake, 0, sizeof( m_wake ));
+@@ -119,9 +123,16 @@ HIMAGE CMenuH9Logo::Pic( int i )
+ 	}
+ 	return m_pic[i];
+ }
+ 
+-void CMenuH9Logo::Draw()
++// once a frame, over the background and under every window of the menu: the smoke, whichever screen is open
++void UI_H9Backdrop( void )
++{
++	if( s_logo )
++		s_logo->Backdrop();
++}
++
++void CMenuH9Logo::Backdrop()
+ {
+ 	const bool logo = ui_menu_logo->value != 0.0f, smoke = ui_menu_smoke->value != 0.0f;
+ 
+ 	if(( !logo && !smoke ) || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
+@@ -132,23 +143,36 @@ void CMenuH9Logo::Draw()
+ 	if( dt < 0.0f || dt > 0.1f )
+ 		dt = dt < 0.0f ? 0.0f : 0.1f;
+ 	m_last = now;
+ 
++	const bool eyes = m_here; // their light is on the smoke where the helmet stands: the main menu alone
++	m_here = false;
++	Mouse( now );
++	Eyes( now, dt );
++	if( smoke )
++		Smoke( now, dt, eyes );
++	else m_fade = 0.0f;
++}
++
++// the main menu's own: the helmet and the name
++void CMenuH9Logo::Draw()
++{
++	if( ui_menu_logo->value == 0.0f || uiStatic.lowmemory || CL_IsActive() || EngFuncs::ClientInGame() || ScreenHeight <= 0 )
++		return;
++
+ 	// 84 units to the letter, the helmet 1.62 of it, over the row given, with air between
+ 	const float k = uiStatic.scaleY;
+ 	m_em = 84.0f * k;
+ 	m_helmH = 1.62f * m_em;
+ 	m_helmW = m_helmH * 381.0f / 489.0f;
+ 	m_helmX = over ? over->GetRenderPosition().x + 1.0f * k : 113.0f * k;
+ 	m_helmY = ( over ? over->GetRenderPosition().y : 401.0f * k ) - 163.0f * k;
+ 
+-	Mouse( now );
+-	Eyes( now, dt );
+-	if( smoke )
+-		Smoke( now, dt, logo && m_helmY >= 0.0f && Pic( PIC_HELM ));
+-	else m_fade = 0.0f;
+-	if( logo && m_helmY >= 0.0f )
++	if( m_helmY >= 0.0f )
++	{
++		m_here = Pic( PIC_HELM ) != 0;
+ 		Logo();
++	}
+ }
+ 
+ // the mouse's way: a new place each time it has gone a little further, the last WAKES of them count
+ void CMenuH9Logo::Mouse( float now )
+diff --git a/controls/H9MenuLogo.h b/controls/H9MenuLogo.h
+index 927dff4..5718270 100644
+--- a/controls/H9MenuLogo.h
++++ b/controls/H9MenuLogo.h
+@@ -7,10 +7,10 @@ H9MenuLogo.h - H9: the helmet, the name and the smoke of the main menu (mainui-h
+ #include "BaseItem.h"
+ 
+ /*
+ The website's header in the main menu: the H9 helmet whose eyes follow the mouse and HAVOC 9 beside it, over the first
+-row of the menu, and smoke that drifts behind the writing and that the mouse stirs. Added to the menu before its other
+-items, so that they are drawn over it. Not drawn while a game runs.
++row of the menu, and smoke that drifts behind the writing and that the mouse stirs. The helmet and the name are an item of
++the main menu, before its others, so that they are drawn over it; the smoke is behind every screen of the menu (UI_H9Backdrop). Not drawn while a game runs.
+ 
+ ui_menu_logo and ui_menu_smoke (saved, 1 by default; the smoke 0 in the browser build) turn the two off; what is off
+ costs nothing. ui_menu_smoke_strength (saved, 1): how strong the smoke is, 0 to 4. The pictures are ts/gfx/vgui/h9_logo_*.tga (tools\make_menu_logo.py), loaded once after each video
+ restart; what has no picture is left out. The smoke has no picture: it is the website's own formula (assets/smoke.js),
+@@ -23,8 +23,9 @@ public:
+ 	CMenuH9Logo();
+ 
+ 	void VidInit() override;
+ 	void Draw() override;
++	void Backdrop();
+ 
+ 	// the row the logo stands over
+ 	CMenuBaseItem *over;
+ 
+@@ -83,7 +84,10 @@ private:
+ 	int m_shown; // pictures since the smoke began
+ 	byte m_tga[18 + ROWS * COLS * 3];
+ 
+ 	float m_gazeX, m_gazeY, m_heat, m_blink, m_lit;
++	bool m_here; // the helmet was drawn since the last picture
+ };
+ 
++void UI_H9Backdrop( void );
++
+ #endif // H9MENULOGO_H
+diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
+index e17032f..ef540bc 100644
+--- a/menus/CustomGame.cpp
++++ b/menus/CustomGame.cpp
+@@ -1033,9 +1033,9 @@ void CMenuCustomGame::DrawPanel( void )
+ 	{
+ 		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
+ 
+ 		UI_H9Text( x, 300, wide, L( "You have no mods." ), uiPromptFocusColor, 34 );
+-		UI_H9TextBox( x, 352, wide, 110, L( "To put one in by hand, make a folder with its name in ts_mods\\local\\ beside the game, and lay its files out in it as they lie in ts\\: maps, models, sound, sprites. No programs and no configs: the game leaves such a mod out." ),
++		UI_H9TextBox( x, 352, wide, 110, L( "To put one in by hand, make a folder with its name in ts_mods\\local\\ beside the game, and lay its files out in it as they lie in ts\\: maps, mapconfigs, models, sound, sprites. No programs, and no configs but in mapconfigs: the game leaves such a mod out." ),
+ 			uiInputTextColor, 22 );
+ 		return;
+ 	}
+ 

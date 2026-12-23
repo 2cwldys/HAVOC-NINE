@@ -125,7 +125,7 @@ class Measure:
         rows, per_tri = [], np.zeros(len(wf))
         by_word = {}
         bandsum = np.zeros(BANDS)
-        flips = []
+        flips, each = [], []
         for word, M in self.poses:
             P = np.einsum("nab,nb->na", M[B][:, :, :3], local) + M[B][:, :, 3]
             n1, a1 = _normals(P, wf)
@@ -147,9 +147,10 @@ class Measure:
             bandsum += bl
             score = float((W * t).sum()) + 0.5 * float(bl.mean())
             rows.append((word, score, float((W * stretch).sum()), float((W * area).sum()), float(flip.mean()),
-                         float((W * crease).sum()), float(bl.mean())))
+                         float((W * crease).sum()), float(bl.mean()), float((W * flip).sum())))
             by_word.setdefault(word, []).append(score)
             per_tri += t
+            each.append(t.astype(np.float32))
             flips.append(float(flip.mean()))
         nposes = max(1, len(self.poses))
         per_tri /= nposes
@@ -162,13 +163,13 @@ class Measure:
         wb = int(np.argmax(bandsum))
         col = lambda k: float(np.mean([r[k] for r in rows])) if rows else 0.0  # noqa: E731
         return {
-            "score": col(1), "stretch": col(2), "area": col(3), "flips": col(4), "crease": col(5), "bloat": col(6),
+            "score": col(1), "stretch": col(2), "area": col(3), "flips": col(4), "crease": col(5), "bloat": col(6), "flip_area": col(7),
             "p99": float(np.percentile(per_tri, 99)) if len(per_tri) else 0.0,
             "per_animation": {w: float(np.mean(v)) for w, v in by_word.items()},
             "animations": [(w, n) for w, _, n, _ in self.keys],
             "worst_parts": [(plain(self.mdl.bones[b].name), round(s, 3)) for s, b in bones_bad[:4]],
             "worst_band": "%d%% to %d%% of the height" % (100 * wb // BANDS, 100 * (wb + 1) // BANDS),
-            "per_triangle": per_tri, "welded_faces": wf,
+            "per_triangle": per_tri, "welded_faces": wf, "pose_triangle": np.array(each).reshape(len(each), len(wf)),
         }
 
 
@@ -179,4 +180,4 @@ def summary(r: dict) -> str:
 
 
 def public(r: dict) -> dict:
-    return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items() if k not in ("per_triangle", "welded_faces")}
+    return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items() if k not in ("per_triangle", "welded_faces", "pose_triangle")}

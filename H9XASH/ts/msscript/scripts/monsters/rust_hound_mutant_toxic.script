@@ -1,0 +1,12 @@
+// HAVOC 9: the TOXIC RUST HOUND: the Rust Hound (rust_hound_mutant), tougher; its blows poison, and it bursts with poison as it dies (monsters/mutant_variant_toxic).
+// Its model's skin 1 is its own paint.
+#scope server
+{
+	const H9V_NAME "a|Toxic Rust Hound"
+	const H9V_HP 240
+	const H9V_EXP 90
+	const H9V_SKIN 1
+}
+
+#include monsters/rust_hound_mutant
+#include monsters/mutant_variant_toxic

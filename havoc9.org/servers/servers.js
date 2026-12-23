@@ -106,7 +106,7 @@
               "</td>" +
               '<td class="col-mode"><span class="mode-tag' + (siege ? " mode-siege" : "") + '">'
                 + escapeHtml(mode) + "</span></td>" +
-              '<td class="col-players">' + (down ? "OFFLINE" : playersText(s)) + "</td>" +
+              '<td class="col-players">' + (down ? "Offline" : playersText(s)) + "</td>" +
               '<td class="col-ping"><span class="' + pingClass(s.ping_ms) + '">' + pingText(down ? null : s.ping_ms) + "</span></td>" +
             "</tr>"
           );
@@ -185,8 +185,13 @@
         var text = node("div", "server-detail-text");
         text.appendChild(node("strong", null, (s.map || "") + (modeFor(s) ? " (" + modeFor(s) + ")" : "")));
         var bots = Number(s.bots) || 0;
+        var mine = null;
+        (now && Array.isArray(now.servers) ? now.servers : []).forEach(function (e) {
+          if (e.server && e.server.address === s.address) mine = e;
+        });
+        var guestCount = mine ? Number(mine.guestCount) || 0 : 0; // people without an account: their number alone
         text.appendChild(node("span", "h9-dim", s.online === false ? "Not answering right now." :
-          humansOf(s) + " of " + (Number(s.max) || 0) + " playing" + (bots ? ", and " + bots + (bots === 1 ? " bot" : " bots") : "") + "."));
+          humansOf(s) + " of " + (Number(s.max) || 0) + " playing" + (guestCount ? ", " + guestCount + (guestCount === 1 ? " guest" : " guests") : "") + (bots ? ", and " + bots + (bots === 1 ? " bot" : " bots") : "") + "."));
         var entry = null;
         var list = now && Array.isArray(now.servers) ? now.servers : [];
         for (var i = 0; i < list.length; i++) {

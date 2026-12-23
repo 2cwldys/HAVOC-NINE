@@ -63,7 +63,20 @@ including the H9XASH updater on the site in the downloads/ section, and within t
 - THE WIKI IS CURRENT (the owner, 2026-12-10: "any new docs get the wiki updated"): python docs\make_wiki.py --out "D:\GIT Storage\HAVOC-NINE.wiki"
   --clean rebuilds every page of https://github.com/2cwldys/HAVOC-NINE/wiki from docs\, then its commit (only with the owner's OK) and the owner's
   push in GitHub Desktop. --check first lists links to docs that are not there.
+- THE PATCH NOTES ARE THERE: node tools\player-notes.mjs before the ship, both its files committed, and "Automatic patch notes" ON in the admin
+  panel's Patch notes tab BEFORE the deploy (docs\RELEASE_NOTES.txt, section 4). The switch was off for 1.75, so the Discord post went out without its
+  link: GET https://havoc9.org/api/forum/patchnotes/link?version=<build> answers a url when all is well.
 Say in the ship report, for each of them, the value checked (the build, the hash, the wiki's commit) and where it was read.
+
+0d. FROM A PC WITHOUT THE MASTER TREE (1.75 went out this way)
+--------------------------------------------------------------
+With no TSM folder and no D: drive, ship.ps1's plugin and export steps have nothing to run on. Go step by step, from the git copy:
+- the build number, plugins and presets are made and committed first; node tools\release-check.mjs and tools\preset-check.mjs must both be clean.
+- the Linux server: linux\build-linux.sh in any Ubuntu, a virtual machine will do when WSL does not run; H9_SRC, H9_WORK and H9_OUT name its folders.
+  RCBot's base source is not in git. Start the server once on a match map and run "meta list", "amxx modules" and "amxx plugins" before it ships.
+- .\build-webclient.ps1, then node tools\webclient-sync.mjs --check.
+- .\deploy-vps.ps1. It warns "the release is not prepared: no source tree", which is right here: the release was prepared by hand.
+- update-game.ps1 -Apply -StopServer on the host, then start the server on the host's own desktop with h9xash_server.bat.
 
 1. THE ORDER (what ran for 1.63; ~45 minutes of machine time)
 -------------------------------------------------------------

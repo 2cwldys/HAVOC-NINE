@@ -3,6 +3,11 @@ H9XASH vgui.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 The VGUI1 library, FWGS's open freevgui. freevgui.patch (webassembly) and freevgui-h9-scheme.patch: H9's purple scheme.
 Those six colours are all that H9's patched GoldSrc vgui.dll changes (18 bytes, see Half-Life\vgui.dll.patch); the textschemes, HUD and menu colours live in ts\, not here.
 
+Rebuilt 2026-12-18 by the same engine build (xash.dll's h9_st_ mode names); this binary's source is the same as before, so it differs from the one before it only as any rebuild does.
+Size          : 957440 bytes
+SHA256        : 7A678CF9C69CB34105584C2320C12134090A0C8C9E6D2234147FCA9331731A41
+MD5           : D48E2AA881132D2FB74996A38D6A6254
+
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
 
@@ -29,6 +34,18 @@ Commits on h9 since upstream that touch these paths, oldest first:
 In 3rdparty/freevgui, since its upstream commit 410c35cd7ed4271ebc0b49ddb5351a248447c319:
 839501d 2026-10-20 h9: webassembly support (freevgui.patch)
 c83f47f 2026-10-20 h9: purple VGUI1 scheme defaults (freevgui-h9-scheme.patch)
+Diff sha256 7a247d273029ce8d452b763bd78f48b37d82b3a0442032dc09cd82104e566c9c, the diff below.
+
+Generated Fri 12/18/2026 11:53:08.54, from branch h9 at e8d773ea, upstream FWGS master e8d773ea:
+Working tree status for these paths (anything listed is not committed, and is in the diff):
+ M platform/win32/font.cpp
+ M platform/xash3d-fwgs/support.h
+ M platform/xash3d-fwgs/surface.cpp
+ M scheme.cpp
+ M vgui.cpp
+?? platform/emscripten/
+Commits on h9 since upstream that touch these paths, oldest first:
+In 3rdparty/freevgui, since its upstream commit 410c35cd7ed4271ebc0b49ddb5351a248447c319:
 Diff sha256 7a247d273029ce8d452b763bd78f48b37d82b3a0442032dc09cd82104e566c9c, the diff below.
 
 diff --git a/3rdparty/freevgui/platform/emscripten/font.cpp b/3rdparty/freevgui/platform/emscripten/font.cpp

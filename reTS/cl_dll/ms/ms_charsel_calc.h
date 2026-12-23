@@ -172,6 +172,11 @@ inline bool CanLeave(const Model& md)
 {
 	return md.page == PAGE_SLOTS && (md.flags & 1) != 0;
 }
+// Nobody is in play and none is loaded: Escape does not close the screen, a player without a character would walk about with nothing saved
+inline bool MustChoose(const Model& md)
+{
+	return md.page != PAGE_RECLASS && (md.flags & 1) == 0;
+}
 
 inline int Clampi(int v, int lo, int hi)
 {

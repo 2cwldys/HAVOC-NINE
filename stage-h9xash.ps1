@@ -11,6 +11,7 @@
       *.env (a server's h9web key), ban lists (listip.cfg, banned.cfg);
     - a player's own files: config.cfg (any folder), video.cfg, opengl.cfg, the console
       history, the server history and favorites, saves, screenshots, demos, downloads,
+      mods (ts_mods), the version of the mods pages' terms agreed to (terms_seen.ini),
       the font cache, the spray cache, AMXX stats and vaults, RCBot's player-name list;
     - databases: Apollo RP's SQLite database (ts\addons\amxmodx\data\sqlite3\arp.sq3: a server's accounts,
       wallets and inventories) and any other *.sq3, *.sqlite or *.db file, with its -journal, -wal and
@@ -22,7 +23,7 @@
   A new player then starts from the stock files a fresh install would have:
     - ts\config.cfg from TS 3.0: H9XASH\ts\config.stock.cfg, or reTS\game\ts or ts3.0\ts
       beside H9XASH;
-    - networking.ini from the overlay template (xash3d-h9-patches\overlay);
+    - networking.ini and terms_seen.ini from the overlay templates (xash3d-h9-patches\overlay);
     - tempdecal.wad from TS 3.0, when there is one.
   Every config-like file left (.cfg .ini .lst .rc .json) is then scrubbed line by line:
   a line is removed when it sets a password, key, token, secret or player id, holds a
@@ -33,7 +34,7 @@
 
   One run writes two packages, each in its own ZIP, from the same scrubbed stage:
     - dist\H9XASH.zip for Windows players: every file of H9XASH except the Linux-only ones
-      (h9xash.sh, h9_userid.sh, README_LINUX.txt, *.so);
+      (h9xash.sh, h9_userid.sh, clear_mods.sh, README_LINUX.txt, *.so);
     - dist\H9XASH-linux.zip for Linux players, with one H9XASH\ folder in it. Python's zipfile
       (through the py launcher) writes it as a Unix ZIP: the .sh files and every ELF binary at
       mode 0755, the .sh files with LF line ends, which unzip and Linux archive managers give
@@ -46,7 +47,7 @@
   build brings its own); the read-back refuses a Windows file in it. A build with only xashds
   (the dedicated server) also gives dist\H9XASH-linux-server.zip the same way, and the players'
   Linux ZIP stays the Wine/Proton package. With no native build the Linux ZIP is that Wine/Proton
-  package: the Windows game plus h9xash.sh, h9_userid.sh and README_LINUX.txt (from xash3d-h9-
+  package: the Windows game plus h9xash.sh, h9_userid.sh, clear_mods.sh and README_LINUX.txt (from xash3d-h9-
   patches\overlay when H9XASH has none yet), run under Wine or Proton; the run warns about it.
   Without Python 3 the Wine package keeps no file modes (its players start it with "bash
   h9xash.sh") and a native package is not made. Left out of every package: a Wine prefix kept
@@ -62,7 +63,7 @@
   the build and every file's path, size, SHA-256 and mode, and each distinct file once,
   named by its SHA-256. havoc9.org serves that folder as /files/, and the updater downloads
   only the files a player's folder lacks or has changed. The files a new player starts from
-  (the stock config.cfg, networking.ini and tempdecal.wad above) go in as seeds, which the
+  (the stock config.cfg, networking.ini, terms_seen.ini and tempdecal.wad above) go in as seeds, which the
   updater puts only where a player has none. Files neither this release nor the one before
   it names are removed. Copy the folder to the site's files/ (tools\updater\
   README_UPDATER.txt, section 3).
@@ -193,7 +194,7 @@ $UpdaterExe = Join-Path $OutDir 'H9XASH-Updater.exe'
 # ---- rules ----------------------------------------------------------------------------
 
 # Folders left out wherever they are.
-$SkipDirNames = @('logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'downloads',
+$SkipDirNames = @('logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
     '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules')
 # Folders left out at this path under H9XASH. Each is made again, empty, when $RecreateDirs lists it.
 # webview2\data is the splash MOTD's embedded browser's own files; webview2\runtime a player's own WebView2 runtime.
@@ -209,7 +210,7 @@ $SkipNames = @(
     'config.cfg', 'video.cfg', 'opengl.cfg', 'custom.hpk', 'voice_ban.dt', 'tempdecal.wad',
     'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
     'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
-    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
     # DF_admins.txt holds real player ids + the admin password (it is gitignored); only DF_admins.example.txt ships.
     'df_admins.txt',
     'thumbs.db', 'desktop.ini', '.ds_store',
@@ -252,19 +253,26 @@ $SkipNames += @('plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.i
 $Replacements = @(
     @{ At = 'ts\config.cfg'; From = @('H9XASH\ts\config.stock.cfg', 'reTS\game\ts\config.cfg', 'ts3.0\ts\config.cfg'); Fallback = 'scrub' },
     @{ At = 'networking.ini'; From = @('xash3d-h9-patches\overlay\networking.ini'); Fallback = 'scrub' },
+    # which version of the mods pages' terms this player agreed to: a new player's is always the template's 0
+    @{ At = 'terms_seen.ini'; From = @('xash3d-h9-patches\overlay\terms_seen.ini'); Fallback = 'drop' },
     @{ At = 'ts\tempdecal.wad'; From = @('reTS\game\ts\tempdecal.wad', 'ts3.0\ts\tempdecal.wad'); Fallback = 'drop' },
-    # Mozilla's list as shipped: h9_cacerts.ps1 adds the building PC's own certificates to H9XASH's copy on every launch
+    # Mozilla's list as shipped: h9_cacerts.ps1 makes H9XASH's copy, with the building PC's own certificates in it, so
+    # H9XASH's is never the one to ship. The final scan checks what went in (Get-CertificateStops)
     @{ At = 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'; From = @('compts\ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'); Fallback = 'drop' }
 )
 
 # Files that must reach the ZIP whenever H9XASH has them.
 $Essentials = @('HAVOC 9.exe', 'xash.dll', 'menu.dll', 'ref_gl.dll', 'SDL2.dll', 'filesystem_stdio.dll',
     'h9xash.bat', 'h9_userid.ps1', 'h9_networking.ps1', 'h9_cacerts.ps1', 'h9_vcruntime.ps1', 'redist\vc14-x86\msvcp140.dll', 'redist\vc14-x86\vcruntime140.dll', 'enter_userid.cmd',
+    'clear_mods.bat', 'h9_clear_mods.ps1',
     'ts\liblist.gam', 'ts\gameinfo.txt', 'ts\delta.lst', 'ts\dlls\mp.dll', 'ts\cl_dlls\client.dll',
     'ts\autoexec.cfg', 'ts\userconfig.cfg', 'ts\addons\metamod\plugins.ini',
     'ts\addons\amxmodx\configs\plugins.ini', 'ts\addons\amxmodx\configs\amxx.cfg')
+# The game server's certificate list, and the clean one (Mozilla's, tracked) h9_cacerts.ps1 makes it from on every launch.
+$CertList = 'ts\addons\amxmodx\data\amxx_easy_http_cacert.pem'
+$CertClean = 'ts\addons\amxmodx\data\cacert_mozilla.pem'
 # The Linux launcher, its id tool and their README (README_LINUX.txt), in H9XASH from the overlay.
-$LinuxFiles = @('h9xash.sh', 'h9_userid.sh', 'README_LINUX.txt')
+$LinuxFiles = @('h9xash.sh', 'h9_userid.sh', 'clear_mods.sh', 'README_LINUX.txt')
 $Essentials += $LinuxFiles
 
 # What only Windows runs and what only Linux runs, by path under H9XASH. The Windows ZIP leaves out the
@@ -671,7 +679,8 @@ $prepareJs = $null
 $stateFile = Join-Path $OutDir '.release-state.json'
 if (-not $NoPrepare) {
     foreach ($cand in @($Tsm, $env:H9_TSM, 'D:\Downloads\TSM', (Join-Path (Split-Path $Here -Parent) 'TSM'))) {
-        if ($cand -and (Test-Path -LiteralPath (Join-Path $cand 'tools\release-prepare.mjs'))) { $prepareJs = Join-Path $cand 'tools\release-prepare.mjs'; break }
+        # Combine, not Join-Path: that one throws for a drive this PC does not have
+        if ($cand -and (Test-Path -LiteralPath ([IO.Path]::Combine($cand, 'tools\release-prepare.mjs')))) { $prepareJs = [IO.Path]::Combine($cand, 'tools\release-prepare.mjs'); break }
     }
     $nodeExe = Get-Command node -ErrorAction SilentlyContinue
     if (-not $prepareJs -or -not $nodeExe) {
@@ -790,6 +799,7 @@ foreach ($r in $Replacements) {
         $n = Invoke-Scrub $dest $r.At -ResetName
         Warn "$($r.At): no stock copy found beside H9XASH, so this install's own was scrubbed instead ($n lines removed)"
     } else {
+        if (Test-Path -LiteralPath $dest -PathType Leaf) { Remove-Item -LiteralPath $dest -Force }   # step 1 copied H9XASH's own, unless a skip rule names it
         Say "  $($r.At): no stock copy, left out"
     }
 }
@@ -800,7 +810,7 @@ $linuxOk = $false
 $PyVersion = $null
 if (-not $NoLinux) {
     Say ''
-    Say '2b. Linux files (h9xash.sh, h9_userid.sh, README_LINUX.txt)'
+    Say '2b. Linux files (h9xash.sh, h9_userid.sh, clear_mods.sh, README_LINUX.txt)'
     $overlay = Join-Path $Root 'xash3d-h9-patches\overlay'
     $linuxOk = $true
     foreach ($lf in $LinuxFiles) {
@@ -886,6 +896,40 @@ foreach ($e in $Essentials) {
     }
 }
 
+# the certificates in a list, each once, compared by their content and not by the comments or line ends around them
+function Get-Certificates([string]$path) {
+    $set = New-Object 'System.Collections.Generic.HashSet[string]'
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $rx = '(?s)-----BEGIN CERTIFICATE-----(.+?)-----END CERTIFICATE-----'
+        foreach ($m in [regex]::Matches([IO.File]::ReadAllText($path, $Latin1), $rx)) { [void]$set.Add(($m.Groups[1].Value -replace '\s', '')) }
+    }
+    return , $set
+}
+
+# The certificate list a package ships must be there and be the clean list, no more and no less: H9XASH's own copy holds the
+# building PC's certificates (an antivirus program's among them), and a server without a list reaches nothing over https.
+function Get-CertificateStops {
+    $clean = Get-Certificates (Join-Path $stage $CertClean)
+    if ($clean.Count -eq 0) { "$CertClean is missing or holds no certificate (it is in version control: git checkout brings it back)"; return }
+    $places = @(@{ Dir = $stage; Shown = $CertList; Must = $true })
+    if (-not $NoLinux) {
+        $dir = [IO.Path]::GetFullPath($LinuxNative).TrimEnd('\')
+        $places += @{ Dir = $dir; Shown = (Join-Path $dir $CertList); Must = $false }
+    }
+    foreach ($p in $places) {
+        $file = Join-Path $p.Dir $CertList
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            if ($p.Must) { "$($p.Shown) is missing: it comes from compts\$CertList" }
+            continue
+        }
+        $have = Get-Certificates $file
+        $more = @($have | Where-Object { -not $clean.Contains($_) }).Count
+        $less = @($clean | Where-Object { -not $have.Contains($_) }).Count
+        if ($more -or $less) { "$($p.Shown) is not the clean list: $more certificate(s) that $CertClean does not have, $less missing" }
+    }
+}
+foreach ($s in @(Get-CertificateStops)) { $stops.Add($s) }
+
 function Write-Report {
     New-Item -ItemType Directory -Path $OutDir -Force | Out-Null
     $lines = @($Report) + @('', 'Warnings:') + @(if ($Warnings.Count) { $Warnings | ForEach-Object { "  $_" } } else { '  none' })
@@ -901,6 +945,7 @@ if ($stops.Count -gt 0) {
     exit 1
 }
 Say "  clean: no tokens, webhooks or private keys; nothing left out came back; essentials present"
+Say "  certificate list: Mozilla's $((Get-Certificates (Join-Path $stage $CertClean)).Count) certificates and no others"
 
 # ---- what goes in which package --------------------------------------------------------
 

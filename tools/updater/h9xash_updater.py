@@ -31,6 +31,7 @@ import zipfile
 
 import h9color
 import h9link
+import h9mods
 import h9tls
 from h9color import paint
 
@@ -51,9 +52,10 @@ LFS_POINTER = b'version https://git-lfs.github.com/spec/v1'
 HEX64 = re.compile(r'^[0-9a-f]{64}$')
 
 # What the git cache checks out: H9XASH itself, plus the few repo files the updater reads (the
-# release's own build number, the packer's rules, the stock networking.ini a new install starts from).
+# release's own build number, the packer's rules, the stock networking.ini and terms_seen.ini a new
+# install starts from).
 SPARSE_PATTERNS = ['/.gitattributes', '/H9XASH/', '/VERSION.txt', '/stage-h9xash.ps1',
-                   '/xash3d-h9-patches/overlay/networking.ini']
+                   '/xash3d-h9-patches/overlay/networking.ini', '/xash3d-h9-patches/overlay/terms_seen.ini']
 
 
 class UpdaterError(Exception):
@@ -65,7 +67,7 @@ class UpdaterError(Exception):
 # to one player or one server and is never installed, overwritten, removed or rolled back here.
 # The release's own stage-h9xash.ps1 is read too, and whatever it adds joins these lists.
 
-SKIP_DIR_NAMES = ['logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'downloads',
+SKIP_DIR_NAMES = ['logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
                   '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules',
                   'drive_c', 'dosdevices', STATE_DIR]
 SKIP_DIR_PATHS = ['presets\\backup', 'ts\\addons\\amxmodx\\data\\vault', 'ts\\addons\\amxmodx\\data\\sqlite3', 'webview2\\data',
@@ -76,7 +78,7 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'config.cfg', 'video.cfg', 'opengl.cfg', 'custom.hpk', 'voice_ban.dt', 'tempdecal.wad',
               'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
               'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
-              'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+              'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
               '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
               # Legacy Roleplay: H9_RpMode.amxx's plugin list and the server owner's own files in configs\arp-legacy
@@ -648,8 +650,8 @@ class GitSource(Source):
         return os.path.join(self.dir, 'stage-h9xash.ps1')
 
     def seed_sources(self, rel):
-        if rel.lower() == 'networking.ini':
-            return [os.path.join(self.dir, 'xash3d-h9-patches', 'overlay', 'networking.ini')]
+        if rel.lower() in ('networking.ini', 'terms_seen.ini'):
+            return [os.path.join(self.dir, 'xash3d-h9-patches', 'overlay', rel.lower())]
         return []
 
     def cleanup(self):
@@ -768,7 +770,7 @@ class ZipSource(Source):
         return None
 
     def seed_sources(self, rel):
-        if rel.lower() in ('networking.ini', 'ts\\tempdecal.wad'):
+        if rel.lower() in ('networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad'):
             return [os.path.join(self.root, native(rel))]
         return []
 
@@ -996,7 +998,7 @@ class WebSource(Source):
 # Files a new install starts from, copied only when the install has none: the player edits them
 # afterwards, so they are never owned, replaced or removed. (h9xash.bat makes ts\config.cfg from
 # ts\config.stock.cfg itself.)
-SEEDS = ['networking.ini', 'ts\\tempdecal.wad']
+SEEDS = ['networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad']
 
 
 # ---- manifests ---------------------------------------------------------------------------------
@@ -1914,6 +1916,15 @@ def parse_args(argv):
                    help='first wait until this process has ended (the game that started the update), at most 120 seconds')
     p.add_argument('--launch', action='store_true',
                    help='start the game from the folder when the update is over, whether it worked or not')
+    p.add_argument('--mods', choices=('check', 'install', 'removed'),
+                   help='for the game\'s Browse Content: look at the mod release in <folder>/ts_mods/.job/package.json, or '
+                        'download it too and put it in ts_mods, or look at the list of mods taken down in removed.txt '
+                        'there; how it goes is in state.txt beside it. It asks nothing and '
+                        'touches nothing outside ts_mods')
+    p.add_argument('--mod', type=int, default=0, help='with --mods: the mod\'s number on havoc9.org')
+    p.add_argument('--mod-version', type=int, default=0, help='with --mods: the release\'s number')
+    p.add_argument('--mods-in-use', default='', help='with --mods: the mod\'s releases the running game reads, as 3,4')
+    p.add_argument('--game-pid', type=int, default=0, help='with --mods: stop when this process has ended')
     p.add_argument('--hd-url', default=None,
                    help='where the HD textures are published (default: hd/ under --web-url)')
     p.add_argument('--version', action='version', version='H9XASH-Updater ' + VERSION)
@@ -2053,6 +2064,12 @@ def run(args):
         args.force = True  # it changes nothing, so a developer's folder in a source checkout may be compared too ("dev")
         install, cache = choose_install_dir(args, False)
         return run_check_json(args, install, cache, os.path.join(install, STATE_DIR))
+    if args.mods:
+        args.no_pause, args.launch = True, False
+        if not args.dir or args.mods != 'removed' and not (0 < args.mod <= h9mods.MAX_ID and 0 < args.mod_version <= h9mods.MAX_ID):
+            raise UpdaterError('--mods needs --dir, --mod and --mod-version.')
+        return h9mods.run(args.dir, args.mods, args.mod, args.mod_version,
+                          [int(n) for n in args.mods_in_use.split(',') if n.isdigit()], args.game_pid)
     print(paint('H9XASH-Updater %s' % VERSION, 'head'))
     print()
     if args.hd_only:

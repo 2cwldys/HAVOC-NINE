@@ -79,7 +79,7 @@ GAMEDIR = os.environ.get("WEB_GAMEDIR") or "ts"
 
 # Never served, whatever the rules below say: the run stops before writing if one is selected.
 NEVER_NAMES = {"ts_advertise.cfg", "user_id.ini", "userid_resolved.cfg", "bot.pid", "mail.env",
-               "accounts.json", ".xash_id", "networking.ini"}
+               "accounts.json", ".xash_id", "networking.ini", "terms_seen.ini"}
 NEVER_EXT = (".key", ".env", ".pem")
 
 # Under ts\ and valve\: folders that are the server's, a player's own (saves, the engine's font
@@ -102,7 +102,9 @@ SKIP_NAMES = {"config.cfg", "video.cfg", "opengl.cfg", "vfs.cfg", "server.cfg", 
               "cacert.pem", "cacert-extra.pem"}  # cacert.pem: this PC's trusted certificates, written by h9_cacerts.ps1;
               # cacert-extra.pem: intermediates for the desktop radio; the browser checks certificates itself
 SKIP_EXT = (".exe", ".dll", ".so", ".dylib", ".pdb", ".bat", ".cmd", ".ps1", ".py", ".log", ".fgd",
-            ".zip", ".tmp", ".new", ".md")
+            ".zip", ".tmp", ".new", ".md",
+            ".map", ".rmf",  # a map's source, for the map editor: the game reads the .bsp
+            ".db", ".db.dcm")  # Windows' thumbnail lists
 
 # What an emscripten build of xash3d-fwgs makes (in waf's out folder), and where each goes.
 ENGINE_FILES = [
@@ -122,11 +124,13 @@ def skip_reason(rel):
     name = parts[-1].lower()
     if parts[0] in (GAMEDIR, "valve") and len(parts) > 2 and parts[1].lower() in TS_SKIP_DIRS:
         return "server side, client binaries or a player's own folder (" + parts[1] + ")"
+    if len(parts) > 3 and parts[0] == GAMEDIR and [p.lower() for p in parts[1:3]] == ["msscript", "save"]:
+        return "server side, client binaries or a player's own folder (msscript/save)"
     if name in SKIP_NAMES:
         return "server setting or a player's own file"
     if name.endswith("_resolved.cfg"):
         return "written by h9xash.bat for one player"
-    if ".bak" in name:
+    if ".bak" in name or name.endswith((".backup", ".orig")):
         return "backup"
     if name.endswith(SKIP_EXT):
         return "program, script, log, archive or document"
@@ -172,8 +176,9 @@ def not_whole(path):
 
 
 def never(rel):
-    name = rel.split("/")[-1].lower()
-    return name in NEVER_NAMES or name.endswith(NEVER_EXT)
+    parts = rel.lower().split("/")
+    # ts_mods: the mods this player installed (docs\\MODS_INSTALLING.txt)
+    return parts[-1] in NEVER_NAMES or parts[-1].endswith(NEVER_EXT) or "ts_mods" in parts[:-1]
 
 
 def walk(root, top):

@@ -178,6 +178,13 @@ void CTSGameRules::SetObjective()
 // (SendRoundTime DELETED, fold-plan G3: the original has no such method — the joiner
 // round-clock catch-up is INLINE in CTSGameRules::InitHUD @0x69134, where it now lives.)
 
+// Whether this map plays three or four sides.
+bool CTSGameRules::MoreThanTwoSides()
+{
+	cvar_t* cv = CVAR_GET_POINTER("st_sides_play"); // the Strategy plugins' own; no such cvar anywhere else
+	return cv && cv->value > 2.0f;
+}
+
 // @0x69024 RoundTimeLeft — the round ran out of time (a round running, the round timer on): the
 // active objective manager's targetontimeleft fires, or without one a draw (TeamWin 2), which
 // schedules the round restart.
@@ -186,7 +193,7 @@ void CTSGameRules::RoundTimeLeft()
 	if (m_flRoundEnd == 0.0f || !m_bRoundTimerEnabled)
 		return;
 	if (!m_pActiveManager || FStringNull(m_pActiveManager->end_round_target))
-		TeamWin(2, 0, true, false); // 2 = draw (nobody)
+		TeamWin(DrawTeam(), 0, true, false); // nobody
 	else
 		FireTargets(STRING(m_pActiveManager->end_round_target), m_pActiveManager, m_pActiveManager, USE_TOGGLE, 0);
 }
@@ -252,7 +259,7 @@ void CTSGameRules::TeamWin(int team, int cash, bool bRestart, bool bScore)
 			MESSAGE_END();
 		}
 
-		if (team == 2)
+		if (team < 0 || team >= TS_MAX_TEAMS || (team == 2 && !MoreThanTwoSides()))
 		{
 			TSHudMessageAll(0, 0, 0, 8, 30, "Game Draw");
 			UTIL_LogPrintf("Round draw\n");
@@ -376,7 +383,7 @@ void CTSGameRules::CheckDeads()
 	if ((unsigned char)(m_iGameMode - 2) >= 2)
 		return;
 
-	int count[4] = {};
+	int count[TS_MAX_TEAMS] = {};
 	int total = 0;
 	for (int i = 1; i <= gpGlobals->maxClients; i++)
 	{
@@ -411,7 +418,7 @@ void CTSGameRules::CheckDeads()
 
 	int winner;
 	if (total < 1)
-		winner = 2; // nobody left: a draw
+		winner = DrawTeam(); // nobody left: a draw
 	else if (count[1] < 1)
 		winner = 0;
 	else if (count[0] < 1)
@@ -1043,7 +1050,7 @@ void CTSGameRules::Think()
 		if (gpGlobals->time >= m_flRoundEnd && m_flRoundRestart == 0 && m_bRoundTimerEnabled)
 		{
 			if (m_iGameMode == 2)
-				TeamWin(2, 0, true, false);
+				TeamWin(DrawTeam(), 0, true, false);
 			else
 				RoundTimeLeft();
 		}
@@ -1201,12 +1208,18 @@ void CTSGameRules::InitTeams()
 	{
 		m_teamScore[i] = 0;                                    // +0x24 (and +0x20, no reTS member)
 		m_teamCash[i] = (int)initial_cash.value;              // +0x1c
+		if (i >= TS_DEF_TEAMS)
+		{
+			strcpy(m_teamSpot[i], "info_player_deathmatch"); // named by mp_teamlist only
+			strcpy(m_teamSpotFallback[i], "info_player_deathmatch");
+			continue;
+		}
 		snprintf(m_teamNames[i], sizeof(m_teamNames[i]), "Team%i", i + 1);
 		snprintf(m_teamSpot[i], sizeof(m_teamSpot[i]), "info_player_team%i", i + 1);
 		strcpy(m_teamSpotFallback[i], "info_player_deathmatch");
 		SetTeamModelList(i, defTeamModels[i]);
 	}
-	m_numTeams = TS_MAX_TEAMS;
+	m_numTeams = TS_DEF_TEAMS;
 	if ((unsigned char)(m_iGameMode - 2) < 2) // @0x6807a
 	{
 		SetTeamModelList(0, "seal");

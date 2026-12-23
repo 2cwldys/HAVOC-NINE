@@ -27,7 +27,8 @@
 // Events on the shared emitter, for modules (modules/presence):
 //   relay-open { accountId }                     a socket opened for the account
 //   relay-close { accountId }                    that socket closed
-//   relay-game-start { accountId, server }       the account's first socket to do so began sending a
+//   relay-game-start { accountId, server, proves }  proves: the page says its game answers the server's id proof (?proof=1)
+//                                                the account's first socket to do so began sending a
 //                                                listed server the game's own traffic (not a
 //                                                connectionless query); server is its address as
 //                                                servers.json lists it
@@ -62,13 +63,16 @@ export function createRelay({ config, auth, servers, events, log }) {
 
   // The game events are the account's: how many of its sockets are sending each server game traffic decides when they fire.
   const playing = new Map(); // "accountId server" -> sockets of that account sending the server game traffic
+  // h9web is going down: its lines close, but nobody has left a game. The page opens its line again by itself, so no end is told.
+  let stopping = false;
   function gameStart(r, server) {
     const k = r.accountId + " " + server;
     const n = (playing.get(k) || 0) + 1;
     playing.set(k, n);
-    if (n === 1) tell("relay-game-start", { accountId: r.accountId, server });
+    if (n === 1) tell("relay-game-start", { accountId: r.accountId, server, ...(r.proves ? { proves: true } : {}) });
   }
   function gameEnd(r, server) {
+    if (stopping) return;
     const k = r.accountId + " " + server;
     const n = (playing.get(k) || 0) - 1;
     if (n > 0) {
@@ -129,10 +133,10 @@ export function createRelay({ config, auth, servers, events, log }) {
     }
     acceptUpgrade(socket, v.key);
     const ws = new WebSocketConnection(socket, head, { maxMessage: 6 + rc.maxDatagram, maxPendingBytes: rc.maxPendingBytes });
-    open(ws, s, ipk);
+    open(ws, s, ipk, new URL(req.url, "http://relay").searchParams.get("proof") === "1");
   }
 
-  function open(ws, s, ipk) {
+  function open(ws, s, ipk, proves) {
     const accountKey = String(s.account.id);
     const acct = group("account", accountKey, rc.perAccount);
     const byIp = group("ip", ipk, rc.perIp);
@@ -141,7 +145,7 @@ export function createRelay({ config, auth, servers, events, log }) {
     const t = Date.now();
     const r = {
       ws, ipk, accountKey, accountId: s.account.id, username: s.account.username, tokenHash: s.session.token_hash,
-      udp: dgram.createSocket("udp4"),
+      proves, udp: dgram.createSocket("udp4"),
       openedAt: t, lastFromPage: t, lastPing: t,
       sec: { passed: 0, dropped: 0 }, floodSeconds: 0,
       masterBucket: new TokenBucket(rc.masterQueriesPerSecond, rc.masterQueriesPerSecond * 3),
@@ -310,6 +314,7 @@ export function createRelay({ config, auth, servers, events, log }) {
   for (const [name, fn] of Object.entries(listeners)) events.on(name, fn);
 
   async function stop() {
+    stopping = true;
     clearInterval(tick);
     clearInterval(checker);
     clearInterval(sweeper);

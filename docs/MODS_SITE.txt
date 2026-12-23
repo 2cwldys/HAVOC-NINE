@@ -1,0 +1,104 @@
+HAVOC 9 mods: the site's side (havoc9.org/mods/ and h9web's module "mods")
+==========================================================================
+
+How the page and the game talk to each other is docs\MODS_BRIDGE.txt. This file is for whoever runs the site, checks mods or changes the
+code. What an author has to do: docs\MODS_PUBLISHING.txt. State: on havoc9.org since 23 Dec 2026, CLOSED (admins only); not tried in a game.
+
+
+1. What it is
+-------------
+Players list their own maps, models, sounds and textures; others install them from the game. An author publishes with DeltaPatcher
+(https://github.com/2cwldys/deltapatcher) on their own web host. havoc9.org keeps the listing, the pictures, and each release's
+manifest.json with its signature. No file of a mod is ever on this server.
+
+  h9web\modules\mods\   index.js (the API; its head lists every route), rules.js (what a mod may hold), store.js (reads a release from its
+                        host), signed.js (the signed texts), visits.js (the game's window), migrations.js, gamenames.txt, bin\mods-key.js
+  havoc9.org\mods\      the page: index.html, mods.js, bridge.js, mods.css (the terms: havoc9.org\terms\index.html)
+  havoc9.org\admin\mods.js   the admin panel's Mods tab
+
+Who sees it: somebody with a havoc9.org account who has said Yes to the terms, on the website and in the game's window. The API refuses
+everything else, not only the page. Without an account there are only: the terms, a takedown request, the signed list of taken-down mods,
+and the newest release numbers of mods asked for by number.
+
+
+2. Open and close it
+--------------------
+The site part "mods" (docs\H9WEB_ADMIN.txt, admin panel, Site tab, or "site": { "mods": true } in config.json). It is CLOSED until an admin
+opens it. Closed, admins see everything; the taken-down list stays readable, and authors can still hide and take down their own mods.
+The module itself is loaded when "mods" is in config.json's "modules" (config.example.json has it; an installed config.json is never changed
+by an update, so it is added by hand).
+The top menu of every page has "Mods", right of Servers. While it is closed a visitor reads "The mods page is not open yet."
+
+
+3. Nothing to set up
+--------------------
+Approving is an admin's press on Approve (4.). There is no key to make, to copy or to build into the game.
+
+By itself, at its first start, the service makes two stamps in <dataDir>\modules\mods\ (approval-key.pem, list-key.pem, list-key.txt). It puts one
+on each approval and the other on the list of taken-down mods. If a file is lost, new ones are made at the next start and nothing has to be
+approved again. The game does not look at whose stamp it is: it takes the word of https://havoc9.org, an address that is fixed in the game, with
+the certificate checked. So whoever breaks into the server, or gets hold of an admin's signed-in browser, can approve a mod.
+
+(bin\mods-key.js and the setting approvalKey are for approving on a PC away from the server. Not used on havoc9.org.)
+
+Other settings in moduleSettings.mods:
+  gameManifest   path of the H9XASH release's manifest.json on the server: the game's version, and "replaces N files of the game". Optional.
+  approveOwn     false: somebody else must approve an admin's own mod. true is the default: an admin may do it.
+  listKeyFile, listKeyText   other places for the two files.
+  limits         submit, release, look, edit, report, claim, read (index.js, LIMITS).
+
+
+4. Checking a mod (the mods page's Admin tab, or the admin panel, Mods: the same screen)
+---------------------------------------------------------------------------------------
+Waiting shows a mod's FIRST release, and a later one whose key or DeltaPatcher name is new. For each:
+  1. Look at it: texts, pictures, credits, files. Is it theirs? Does a file replace one of the game's own?
+  2. Approve. The site first fetches every file from the author's host once, checks it against the manifest and its name, and keeps none. If one
+     is not right it says which, and the mod is not approved. To see the mod in the game first: "Look through its files first", then
+     "Download it to try it", all of them as one ZIP for ts_mods\local\. At most two releases are looked through at a time.
+  3. Or send it back with a reason.
+A new key of an author who did not tell you about it, by another way than the same account, is a reason to send it back.
+
+After that the author's releases with the same key and name go out by themselves when the automatic checks pass: updates, shadow patches (new
+files under the same version text) and roll backs (the older files published again). All releases lists the last 100 with what changed.
+Block this release takes one out of the list: players get the one before it. It does not take the files from those who have it; for that,
+take the mod down.
+
+What the automatic checks see: folders, file types and names; the signature; that every new file is there with its size and begins like what
+its name says (of more than 60 new files a random 60; the first review looks at all). They do not see what a map or a sound contains.
+
+
+5. Hide and take down
+---------------------
+On the mod's own page, for its author and for admins.
+  Hide        gone from the list, nobody new gets it, players keep it. Show it again undoes it.
+  Take down   gone from the list, and in the signed list: every game deletes it the next time it is online. Asks once. Put
+              back in the list, players have to install it again.
+What an admin hid or took down, its author cannot bring back. Every step stays in the mod's history with who, when and why. An admin's reason is
+shown to the author and, after a take-down, in players' games.
+The author's account is deleted: the mods leave the list, players keep them.
+
+Reports come from players, one a mod from each. Takedown requests come from anybody, without an account and also while the page is closed:
+mods/?v=claim. Both land in the Admin tab, under Reports and Takedown requests. The terms promise: we hide the mod while we look into it, and
+tell its author. An admin does both by hand; the site sends no messages by itself. While something waits, an admin's menu says "Mods (2)" on
+every page, and that link opens the Admin tab.
+Against spam: two takedown requests a day from one address, 20 a day from everybody together (then the form names the Discord), the same request
+only once, and a field only a program fills in. "Spam: delete" removes one.
+Approve and Take down ask for no password: being signed in as an admin is enough.
+
+
+6. The terms
+------------
+In havoc9.org\terms\index.html, the one copy: a page of its own, linked in every footer; sign-up shows its article, and so does the mods page at the
+Yes and under Terms. Their version is TERMS_VERSION in h9web\lib\terms.js, named in that page too; raised, everybody is asked again. A new account says yes at sign-up and is not asked here; an older one is asked here once. Both are kept in account_terms. The
+game keeps the number of the version its account said yes to in terms_seen.ini; the site goes by the account's own Yes only.
+
+
+7. Before it is opened
+----------------------
+  1. The owner has read the terms and said yes.
+  2. "mods" in config.json's modules, the Caddyfile with the 8 MB limit for /api/mods/* (vps\windows\Caddyfile.template).
+  3. A backup of the database is made by the first start by itself (h9web\README.txt, section 13).
+  4. The privacy page: its date, and how long closed reports and takedown requests are kept.
+
+What to know: to look at a release, this server fetches from the author's host. That host sees the server's own address (the site is otherwise
+behind Cloudflare). store.js goes to public https addresses only, follows no redirects, and takes no more than it asked for.

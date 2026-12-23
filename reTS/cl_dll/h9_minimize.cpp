@@ -1,12 +1,16 @@
 // ---- H9 minimized and rolled-up windows: the engine's part ----------------------------------------------------------------------------
 // h9_minimize.h is the outline, h9_minimize_calc.h the rules. The tabs at the top of the screen are drawn by a HUD element of their own,
-// with FillRGBA and the HUD font as the inventory window is, in the colour the player gives H9's panels.
+// with FillRGBA and the HUD font as the inventory window is, in the colour the player gives H9's panels; with cl_h9_arp_ui on, in
+// Roleplay and Adventure, in the new look of the windows (h9_minimize_v2.h).
 
 #include "hud.h"
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "h9_theme.h"
 #include "h9_minimize.h"
+#include "h9_minimize_v2.h"
+#include "h9_cmdui_engine.h" // H9CmdUi_ArpFrame
+#include "vgui_H9Panel.h"    // H9PanelV2_Arp
 
 #include <ctype.h>
 #include <stdio.h>
@@ -246,14 +250,24 @@ void DrawTabs()
 		else
 			snprintf(hint, sizeof(hint), "BIND A KEY TO h9_restore");
 	}
+	int mx = -1, my = -1;
+	if (g_iVisibleMouse)
+		IN_GetMousePos(&mx, &my);
+	if (H9PanelV2_Arp()) // where the windows have it: Roleplay and Adventure, no other mode
+	{
+		const char* title[h9min::MAX];
+		for (int i = 0; i < n; i++)
+			title[i] = H9Min_Title(i);
+		s_iTabs = h9min::DrawTabsNew(H9CmdUi_ArpFrame(), title, n, hint, mx, my, s_Tabs);
+		s_flTabsAt = gHUD.m_flTime;
+		return;
+	}
 	const int hintW = hint[0] ? TSHud_StringWidth(hint) + pad * 2 : 0;
 	int hidden = 0;
 	h9min::Rect hr;
 	s_iTabs = h9min::TabLayout(ScreenWidth, 2, h, want, n, ch * 4, ScreenWidth / 5, gap, 8, hintW, s_Tabs, &hidden, &hr);
 	s_flTabsAt = gHUD.m_flTime;
 
-	int mx = 0, my = 0;
-	IN_GetMousePos(&mx, &my);
 	for (int i = 0; i < s_iTabs; i++)
 	{
 		const h9min::Rect& r = s_Tabs[i];

@@ -35,7 +35,7 @@ void SandFrame(float dt, EngineTracer& tr)
 	const int level = Level();
 	if (level <= 0 || !SandFlies())
 		return;
-	s_dustDue = fminf(s_dustDue + dt * 22.0f * s_now.sand * wxsand::Most(IsMatch()) * (level == 1 ? 0.3f : 1.0f), (float)wxsand::DUST_BIRTHS);
+	s_dustDue = fminf(s_dustDue + dt * 22.0f * s_now.sand * wxsand::Most(SandHeld(s_msg.flags)) * (level == 1 ? 0.3f : 1.0f), (float)wxsand::DUST_BIRTHS);
 	for (; s_dustDue >= 1.0f; s_dustDue -= 1.0f)
 	{
 		const float ahead = Rnd(60, 520), side = Rnd(-0.8f, 0.8f) * ahead, len = sqrtf(s_fwd.x * s_fwd.x + s_fwd.y * s_fwd.y) + 0.001f;
@@ -69,7 +69,7 @@ void SandSounds(float vol, float out, float in, int pitch)
 void DrawSandSheets(int level, float amount, const float col[3])
 {
 	const int n = Count(wxsand::MAX_SHEETS, amount, level);
-	const float alpha = wxsand::SHEET_ALPHA * wxsand::Thin(IsMatch()) * wxsand::Gust(s_time) * Smooth(0, 0.3f, s_now.sand);
+	const float alpha = wxsand::SHEET_ALPHA * wxsand::Thin(SandHeld(s_msg.flags)) * wxsand::Gust(s_time) * Smooth(0, 0.3f, s_now.sand);
 	for (int f = 0; f < 3; f++)
 	{
 		if (!Bind(SPR_SAND, f))
@@ -95,7 +95,7 @@ void DrawSandSheets(int level, float amount, const float col[3])
 void DrawSandDrifts(int level, float amount, const float col[3])
 {
 	const int n = Count(wxsand::MAX_DRIFTS, amount, level);
-	const float alpha = wxsand::DRIFT_ALPHA * wxsand::Thin(IsMatch()) * wxsand::Gust(s_time + 2.0) * Smooth(0, 0.2f, s_now.sand);
+	const float alpha = wxsand::DRIFT_ALPHA * wxsand::Thin(SandHeld(s_msg.flags)) * wxsand::Gust(s_time + 2.0) * Smooth(0, 0.2f, s_now.sand);
 	for (int f = 0; f < 3; f++)
 	{
 		if (!Bind(SPR_SAND, f))
@@ -183,7 +183,7 @@ void DrawSand(int level)
 {
 	if (!SandFlies())
 		return;
-	const float amount = (0.15f + 0.85f * s_now.sand) * wxsand::Most(IsMatch()), light = Lum(s_horizon);
+	const float amount = (0.15f + 0.85f * s_now.sand) * wxsand::Most(SandHeld(s_msg.flags)), light = Lum(s_horizon);
 	float far_[3], near_[3];
 	wxsand::Color(light, 1.0f, far_);
 	wxsand::Color(light, 1.18f, near_);

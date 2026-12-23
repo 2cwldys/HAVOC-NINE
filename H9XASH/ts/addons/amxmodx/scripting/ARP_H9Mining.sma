@@ -10,6 +10,7 @@
 #include <ApolloRP_H9Cfg>
 #include <ApolloRP_H9Piece>
 #include <h9_vgui>
+#include <h9_uinfo> // the one-flag userinfo keys, one by one or packed in _h9f (h9_uinfo_get)
 
 // H9: ARP_H9Mining -- the crystals of the asteroid, the ore, the Mining Laser that breaks them, and Spice (arp_h9_mining 1; docs\ARP_MINING.txt is the guide).
 //
@@ -441,7 +442,7 @@ bool:knows_rage(id)
 	if(is_user_bot(id))
 		return false
 	new v[4]
-	get_user_info(id,"_h9rage",v,charsmax(v))
+	h9_uinfo_get(id,"_h9rage",v,charsmax(v))
 	return str_to_num(v) >= 1
 }
 
@@ -747,7 +748,7 @@ rock_add(k,const Float:at[3],Float:yaw)
 
 rock_of(ent)
 {
-	if(ent <= MAX_PLAYERS || !pev_valid(ent) || pev(ent,pev_iuser4) != ROCK_MAGIC)
+	if(ent <= MaxClients || !pev_valid(ent) || pev(ent,pev_iuser4) != ROCK_MAGIC)
 		return -1
 
 	new r = pev(ent,pev_iuser3)
@@ -1011,7 +1012,7 @@ pieces(r,id,n)
 
 	// the picture over the pack goes with it (ARP_Core's iuser3)
 	new icon = pev(pack,pev_iuser3),Float:now[3]
-	if(icon > MAX_PLAYERS && pev_valid(icon))
+	if(icon > MaxClients && pev_valid(icon))
 	{
 		new Float:ip[3]
 		pev(pack,pev_origin,now)
@@ -1268,7 +1269,8 @@ rage(id,op,alpha,tenths,Float:seconds)
 	g_KnowsRage[id] = knows_rage(id)
 	if(g_KnowsRage[id] && g_MsgRage)
 	{
-		message_begin(MSG_ONE,g_MsgRage,_,id)
+		// fakemeta's MessageBegin: AMX Mod X's message_begin refuses a message a plugin registered (docs\PITFALLS.txt, 2)
+		engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgRage,Float:{0.0,0.0,0.0},id)
 		write_byte(op)
 		write_byte(clamp(alpha,0,255))
 		write_short(clamp(tenths,0,32767))

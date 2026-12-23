@@ -1,0 +1,12 @@
+// HAVOC 9: the ACID GATECRUSHER: the Gatecrusher (gatecrusher_mutant), tougher; its blows burn with acid, and now and then it throws a ball of acid (monsters/mutant_variant_acid).
+// Its model's skin 2 is its own paint.
+#scope server
+{
+	const H9V_NAME "an|Acid Gatecrusher"
+	const H9V_HP 2400
+	const H9V_EXP 910
+	const H9V_SKIN 2
+}
+
+#include monsters/gatecrusher_mutant
+#include monsters/mutant_variant_acid

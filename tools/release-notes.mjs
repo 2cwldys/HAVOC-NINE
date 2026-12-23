@@ -217,7 +217,7 @@ function main() {
   const entries = all.map((r) => ({ version: r.version, date: r.date, kind: r.kind, title: r.title, body: bodyOf(r.list, max) }));
   for (const [i, e] of entries.entries()) {
     if (all[i].list.length > max) console.error("release-notes: " + e.version + " has " + all[i].list.length + " changes; " + max + " are listed (--max-notes raises it)");
-    if (e.body.length > 20000) console.error("release-notes: " + e.version + "'s body is " + e.body.length + " characters, over the 20000 the site takes -- lower --max-notes");
+    if (e.body.length > 40000) console.error("release-notes: " + e.version + "'s body is " + e.body.length + " characters, over the 40000 the site takes -- lower --max-notes");
   }
 
   if (flag("json")) {

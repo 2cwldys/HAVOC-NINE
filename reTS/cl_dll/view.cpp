@@ -25,6 +25,8 @@ int CL_IsThirdPerson();
 #include "h9_rallycar.h" // H9RallyCam_Apply: rally mode's two cameras
 #include "h9_rallyhud.h" // H9RallyHud_NoteView: the camera for the countdown's numerals
 #include "h9_carmenu.h" // H9CarMenu_ApplyCamera: the rally menus' camera
+#include "h9_commander_view.h" // H9Commander_ApplyCamera: Strategy's commander's top-down view
+#include "h9_vehicle_view.h" // H9Veh_ApplyCamera: a vehicle seat's view
 void CL_CameraOffset(float* ofs);
 
 void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams);
@@ -2054,12 +2056,15 @@ void V_CalcSpectatorRefdef(struct ref_params_s* pparams)
 		gHUD.m_Spectator.m_iDrawCycle = 0;
 	}
 
+	// H9 Strategy: his target sits in a vehicle and is hidden: the camera is the vehicle's (h9_vehicle_view.cpp), and there is no gun in the hand
+	const bool h9Vehicle = pparams->nextView == 0 && 0 == pparams->spectator && (g_iUser1 == OBS_CHASE_LOCKED || g_iUser1 == OBS_CHASE_FREE || g_iUser1 == OBS_IN_EYE) && H9Veh_SpectatorCamera(pparams);
+
 	// The eyes: the target's gun as the view model (0x10069843..0x10069b0c). Its model is found again
 	// when his weapon model changes; then its v_ model, the frame and colormap cleared, the angles from
 	// the view with the punch (V_CalcGunAngle), the origin the view's, shaken at 0.9, with the bob's
 	// offset, 1 lower. client.dll's bob terms here read a value it never sets (0x10191dac), so they add
 	// nothing and are left out.
-	if (g_iUser1 == OBS_IN_EYE && ent != nullptr && g_iUser2 != 0 && gunModel != nullptr)
+	if (!h9Vehicle && g_iUser1 == OBS_IN_EYE && ent != nullptr && g_iUser2 != 0 && gunModel != nullptr)
 	{
 		if (lastWeaponModelIndex != ent->curstate.weaponmodel)
 		{
@@ -2144,6 +2149,12 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 			H9RallyCam_MirrorBegin(pparams);
 		}
 	}
+	// H9 Strategy: the commander's top-down view, over everything above (nothing while it is not up; h9_commander_view.cpp)
+	if (0 == pparams->intermission && 0 == pparams->spectator && 0 == g_iUser1)
+		H9Commander_ApplyCamera(pparams);
+	// H9 Strategy: a vehicle seat's view, his seat's eye with his own mouse look (nothing out of a seat; h9_vehicle_view.cpp)
+	if (0 == pparams->intermission && 0 == pparams->spectator && 0 == g_iUser1)
+		H9Veh_ApplyCamera(pparams);
 
 	// The screen fade, set every frame (client.dll 0x10069bd0..0x10069e1e): the slow motion tint while
 	// cl_slowfade is not 0 and the slow factor is under 1, alpha (1 - slow) x 50, else nothing; while the
@@ -2199,7 +2210,7 @@ void DLLEXPORT V_CalcRefdef(struct ref_params_s* pparams)
 		H9ViewLog_View(pparams); // H9: cl_h9_viewlog (h9_viewlog.cpp)
 	}
 	H9Weather_View(pparams); // H9: the weather's frame, from the camera as it will be drawn (h9_weather.cpp)
-	TS_ApplyFog(pparams->vieworg);
+	TS_ApplyFog(pparams->vieworg, pparams->movevars != nullptr ? pparams->movevars->zmax : 0.0f, pparams->movevars != nullptr ? pparams->movevars->skyName : nullptr);
 	if (pparams->nextView == 0)
 		TS_Spots_Feed(); // H9: the flashlight cones for the new renderer, before the view is drawn (ts_attachments.cpp)
 

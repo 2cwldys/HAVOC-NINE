@@ -326,6 +326,48 @@ What it breaks, against the original and plugins built for it: the original clie
 one more element. H9's TSX knows 46 (kung fu's own stats slot is 47, the custom weapons 48 to 52, `tsconst.inc`'s
 TSMAX_WEAPONS 53): rank data kept by slot for kung fu and the custom weapons moves with it again.
 
+### Strategy's two tools, the Sapper's Torch and the construction kit (weapons 47 and 48)
+
+Two more weapons TS 3.0 does not have, Strategy's held tools (`docs/STRATEGY.txt` 5.2; `export-weapons/sapperstorch/`,
+`export-weapons/buildkit/`): `TSW_SAPPERSTORCH` (47), the build tool every player carries, and `TSW_BUILDKIT` (48), the
+construction kit of the commander and the Combat Engineers (`dlls/ts_weapon_info.cpp`, after the flashlight; `TSW_COUNT` is
+49). Their rows are the UMP's and the MP5K's, whole (the donors' hands, draw, idle, bash and "twohanded" grip; our tools on
+their bones), with their own names and models (`models/h9/{v,p,w}_sapperstorch.mdl`, `{v,p,w}_buildkit.mdl`), no rounds, no
+sound, no shell, no attachment, no zoom, no hold stance, no price and no slot cost. Neither fires (`CTSGun::StrategyToolUse`):
+the torch held plays `events/h9_stwork.sc` every 0.2 seconds with the entity a 96-unit trace along the look touched, the kit
+once a press. The client draws the torch's flame and sparks and the kit's light from that event; the plugin `st_tools`
+reads the same event (fakemeta's PlaybackEvent hook) and hands it to `st_build` (`st_build_work`, `st_build_menu`), so the
+SDK code and the GPL plugins meet through a message only. The torch's right click is the bash with it (15), the kit's
+nothing; neither reloads. They are never let go of: not dropped, thrown or disarmed; a dead player's are gone.
+
+They exist on a Strategy map alone (a map named `h9_st_`, `TS_StrategyToolsHere`): only there are their models, sounds and
+event precached, only there does the arsenal take them (`CTSGun::TakeWeapon`), and a `ts_groundweapon` of one removes itself
+anywhere else, so no other mode changes. Not bought anywhere (`TS_IsNotForSale`); `st_loadout` gives them (`st_tool_weapon`,
+`st_kit_weapon`). Weapon bar column 1 (melee), rows 8 and 9. The server registers read-only `h9_sapperstorch` and
+`h9_buildkit` (1); both are behind `h9_customweapons`.
+
+What it breaks, against the original and plugins built for it: the original client has no ids 47 and 48; `CTSGun::m_items`
+has two more elements. H9's TSX knows them (kung fu's own stats slot is 49, the custom weapons 50 to 54, `tsconst.inc`'s
+TSMAX_WEAPONS 55): rank data kept by slot for kung fu and the custom weapons moves with it again.
+
+### Strategy's medpack (weapon 49)
+
+A third Strategy tool (`docs/STRATEGY.txt` 10.3; `export-weapons/medpack/`): `TSW_MEDPACK` (49), the Medic's medpack
+(`TSW_COUNT` is 50). Its row is the Glock-18's, whole (its hands, draw and idle and the "onehanded" grip; our medkit on its bones),
+with its own name and models (`models/h9/{v,p,w}_medpack.mdl`) and, as the other two tools, no rounds, sound, shell, attachment,
+zoom, hold stance, price, slot cost or bash. It is in `TS_IsStrategyTool`, so everything the section above says of the torch and
+the kit holds for it: made on an `h9_st_` map alone, never sold, dropped, thrown or disarmed. It fires nothing and heals nobody by
+itself (`CTSGun::MedpackUse`): each press of the left button plays `events/h9_stwork.sc` with iparam2 3 (`TS_STWORK_MEDPACK`) and
+the player its trace touches within 96 units (a line along the look, then a head-sized hull, so a patient need not be aimed at
+exactly), the right button the same with the holder himself and bparam2 1. Every rule of a heal is the GPL plugin `st_medic`'s,
+which reads that event and plays the same event back with iparam2 4 to 7 (start, done, stop, denied); the client draws those
+(`cl_dll/h9_medpack_fx.cpp`: the beam and motes, the chime, the patient's green flash, the number, the bar). Four sounds,
+`h9/medpack/{open,channel,done,denied}.wav`, are precached with the event, on a Strategy map alone. Weapon bar column 1, row 10.
+The server registers read-only `h9_medpack` (1), behind `h9_customweapons`.
+
+What it breaks, against the original and plugins built for it: the original client has no id 49; `CTSGun::m_items` has one more
+element. H9's TSX knows it (kung fu's own stats slot is 50, the custom weapons 51 to 55, `tsconst.inc`'s TSMAX_WEAPONS 56).
+
 ### A marked Mech lets go of no weapon (server)
 
 ts_matchmode sets `pev->fuser4` to 1 on a player of its Mech class each time it hands the kit over (match mode on); a library without the plugin never sees

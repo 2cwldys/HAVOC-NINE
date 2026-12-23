@@ -83,6 +83,9 @@ def evaluate(st: State, look: bool = True, shape: bool = True) -> State:
         vparts = PT.vertex_parts(st.views, st.labels, st.made)
         if st.carved.seams and st.made.limb is not None:
             vparts, parted = BD.seam_parts(st.carved, st.made, vparts)
+        if getattr(st.carved, "worn", None):
+            from mg import worn as WN
+            vparts = WN.parts(st.carved, st.made, vparts)
         if st.carved.legs:
             vparts = BD.leg_parts(st.carved, st.made, vparts)
             st.recipe["cloth"] = True
@@ -162,6 +165,47 @@ def _rule(target, gain_key, allow: dict, why_fmt=None):
     return rule
 
 
+ARM_WEBS = 12           # the most webs a step wanted for its own sake may bring
+ARM_FREE = {"deform": 0.35, "look": 0.15}       # what freeing stuck arms may cost: the later steps mend bends and webs, none can free an arm
+
+
+def _arms_rule(allow: dict):
+    """The keep rule of the arms' cut: the webs fall; or, where the arms are stuck to the body (not all of the limbs' bones carry points:
+    an arm that hangs on the chest has no webs and hardly deforms, it just never moves), the cut gives them their bones."""
+    falls = _rule("webs", "webs", allow)
+
+    def rule(c, s):
+        ok, why = falls(c, s)
+        if ok or c.scores["coverage"] <= s.scores["coverage"]:
+            return ok, why
+        ok, why = _rule("webs", "webs", ARM_FREE)(c, _with(s, webs=c.scores["webs"] + 1))
+        return ok, why.replace("webs %d against %d" % (c.scores["webs"], c.scores["webs"] + 1), "webs %d against %d" % (
+            c.scores["webs"], s.scores["webs"])) + ", limb bones with points %d against %d: the arms were stuck to the body" % (
+            c.scores["coverage"], s.scores["coverage"])
+    return rule
+
+
+HUNG_COST = 1.15        # of the deformation: what is hung on the head stretches the one seam to the body more and no longer smears; the sweep after
+#                         this step settles that seam, and the finished model's own checks stay as they are
+
+
+def _unless_worse(c, s, cost=1.08):
+    """For what is wanted for its own sake, since no score here sees it (a tank is no hump as wide as the back, an arm no board as deep as
+    the chest): kept unless it costs the look, the bend, webs or a hole."""
+    a, b, d0, d1 = s.scores["look"]["score"], c.scores["look"]["score"], s.scores["deform"]["score"], c.scores["deform"]["score"]
+    # (webs are counted because they stretch: where the stretch itself is no worse, their number says nothing)
+    ok = b <= a * 1.05 and d1 <= d0 * cost and (d1 <= d0 or c.scores["webs"] <= s.scores["webs"] + ARM_WEBS) and c.scores["holes"] <= s.scores["holes"] \
+        and c.scores["coverage"] >= s.scores["coverage"]
+    return ok, "look %.4g against %.4g, deformation %.4g against %.4g, webs %d against %d" % (b, a, d1, d0, c.scores["webs"], s.scores["webs"])
+
+
+def _with(st, **scores):
+    n = copy.copy(st)
+    n.scores = dict(st.scores, **scores)
+    return n
+
+
+LIMB_BONES = 12         # upper arm, forearm, hand, thigh, calf, foot, each side (body.coverage)
 NAMES = {"look": "look", "deform": "deformation", "joints": "joints off (units)", "webs": "webs", "asym": "asymmetry"}
 POSE_NEAR = 0.02        # an attach pose is tried only when its outline overlap is within this of the best
 
@@ -237,11 +281,11 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
     seams = False
     if st.labels is not None:
         car, F, n = BD.arm_seams(st.carved, st.bound.skel, st.bound, st.made, views, st.labels, log)
-        if n and (st.scores["webs"] > 0 or (st.scores["hands"] or 0.0) > 0):
+        if n and (st.scores["webs"] > 0 or (st.scores["hands"] or 0.0) > 0 or st.scores["coverage"] < LIMB_BONES):
             was, s0 = st, st.copy()
             s0.carved = car
             judge("arms taken off the body along the pictures' line", remade(s0, F),
-                  _rule("webs", "webs", {"deform": 0.05, "look": 0.15}), "%d voxels cut" % n)
+                  _arms_rule({"deform": 0.05, "look": 0.15}), "%d voxels cut" % n)
             seams = st is not was
         elif car.seams:
             s0 = st.copy()                  # the arms hang free already: the line is noted, and the mesh made with its arms marked
@@ -252,9 +296,27 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
             st.labels = BD.seam_labels(st.carved, views, st.labels)
         F, n = BD.trim_arms(st.carved, st.bound.skel, st.bound, st.made, views, st.labels, log)
         if n:
+            # an arm cut off the body with the body's whole depth is a board: the trim is wanted for its own sake, unless it costs something
             judge("arms and hands as deep as the side view shows them", remade(st, F),
-                  _rule("look", "look", {"deform": 0.05}), "%d voxels" % n)
+                  _unless_worse if seams else _rule("look", "look", {"deform": 0.05}), "%d voxels" % n)
+        # a tank or a pack on the back: as wide as the back picture shows it, and a piece of its own
+        from mg import worn as WN
+        segs, _ = BD._vox_segments(st.bound.skel, st.bound, st.made)
+        neck = [p[2] for b, p, _ in segs if st.bound.skel.role[b] == "neck"] or [p[2] for b, p, _ in segs if st.bound.skel.role[b] == "head"]
+        item = WN.find(st.carved, views, st.labels, float(min(neck)), log) if neck else None
+        if item is not None:
+            s0 = st.copy()
+            s0.carved = copy.copy(st.carved)
+            s0.carved.worn = item
+            F, n = WN.cut(s0.carved, item, views)
+            s0.labels = WN.labels_of(s0.carved, views, st.labels)
+            judge("the thing on the back as wide as the back picture shows it", remade(s0, F),
+                  _unless_worse, "%d voxels" % n)
         if seams:
+            from mg import shape as SH
+            F, n = SH.shoulder_quarters(st.carved, views, log)
+            if n:
+                judge("the shoulders' square corners rounded", remade(st, F), _unless_worse, "%d voxels" % n)
             # hands: built ones wherever the pictures show a human hand. A rule, not a try: the outlines cannot give a hand's shape,
             # and no score here sees a split or flat hand
             from mg import hand as HD
@@ -294,9 +356,9 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
         if info:
             judge("arms rebuilt as limbs along the skeleton", remade(st, F), _rule("webs", "webs", {"deform": 0.05, "look": 0.15}),
                   ", ".join("%s %d voxels" % (k, v[0]) for k, v in info.items()))
-    # more cutting round the arms only while too many webs are left: once the seam has freed them it costs more than it gives
-    from mg import checks as CK
-    joined = st.scores["webs"] > (CK.WEBS if seams else 0)
+    # more cutting round the arms only where no seam has freed them: after it these cuts went through the shoulders and the thighs, and the few
+    # triangles left between an armpit and the body are the sweep's work
+    joined = not seams and st.scores["webs"] > 0
     rings = False
     if st.labels is not None and joined:
         F, n = BD.arm_rings(st.carved, st.bound.skel, st.bound, st.made, views, st.labels, log)
@@ -406,7 +468,24 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
         c.scores["look"] = M.look(c.made)
         judge("the arms and the body painted each from its own outline", c, _rule("look", "look", {}))
 
-    # ---- the backdrop on the finished texture: the cut-outs refined where it came from, those texels spread from around
+    c = st.copy()
+    c.recipe["hung"] = True
+    c = evaluate(c, look=False, shape=False)
+    if (c.bound.bone != st.bound.bone).any():
+        judge("what hangs on the head (a mask's lower half, a hose) goes with the head", c, lambda c, s: _unless_worse(c, s, HUNG_COST),
+              "%d points" % int((c.bound.bone != st.bound.bone).sum()))
+
+    st = clean_backdrop(st, views, tried, log)
+
+    log("self-repair: after: " + line(st))
+    log("  " + DF.summary(st.scores["deform"]))
+    return {"before": before, "after": st, "tried": tried, "seconds": time.time() - t0}
+
+
+def clean_backdrop(st, views, tried, log=print):
+    """The backdrop on the finished texture taken off: the cut-outs refined where it came from, those texels spread from around, up to
+    BACKDROP_ROUNDS rounds, each kept only when less is left and the look holds. Returns the state."""
+    from mg import checks as CK
     for n in range(BACKDROP_ROUNDS):
         found = CK.backdrop_texels(st.made, views)
         if found is None or found[1] <= 0.0:
@@ -431,10 +510,25 @@ def run(carved, made, bound, mdl, views, triangles: int, log=print, labels=None)
         if not ok:
             break
         st = c
+    return st
 
-    log("self-repair: after: " + line(st))
-    log("  " + DF.summary(st.scores["deform"]))
-    return {"before": before, "after": st, "tried": tried, "seconds": time.time() - t0}
+
+def rescore(st, made, bound, vparts=None):
+    """The state with another finished mesh and binding (the sweep's bones, the Blender mend's points), measured as they are: nothing is
+    bound again."""
+    c = st.copy()
+    c.made, c.bound = made, bound
+    if vparts is not None:
+        c.vparts = vparts
+    sk = bound.skel
+    c.scores["deform"] = DF.Measure(c.mdl, bound.seq, made.faces, bound.pos)(bound.pos, bound.bone)
+    c.scores["webs"] = BD.webs(bound, sk)
+    c.scores["joints"] = BD.joint_report(bound, sk)
+    c.scores["holes"], c.scores["pinched"] = M.edges(made.faces, made.pos)
+    c.scores["points"] = int(len(np.unique(np.round(made.pos / 1e-4).astype(np.int64), axis=0)))
+    c.scores["coverage"] = BD.coverage(bound, sk)
+    c.scores["look"] = M.look(made)
+    return c
 
 
 def _depth(mdl, i):

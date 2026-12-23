@@ -412,8 +412,11 @@ void CTSAmmoPack::WaitTouch(CBaseEntity *pOther)
 // ShouldCollide virtual decides, unless it is being removed (FL_KILLME); either edict may be NULL (the
 // engine passes a trace's NULL passedict), and then it collides.
 //============================================================================
+bool H9Veh_StepPasses(edict_t* pentTouched, edict_t* pentOther); // h9_vehicle.cpp (mp.dll change 148)
 extern "C" int ShouldCollide(edict_t *pentTouched, edict_t *pentOther)
 {
+	if (H9Veh_StepPasses(pentTouched, pentOther))
+		return 0; // a vehicle's step meets a Strategy building by its footprint, not its box square to the map
 	CBaseEntity *pTouched = pentTouched ? CBaseEntity::Instance(pentTouched) : NULL;
 	CBaseEntity *pOther = pentOther ? CBaseEntity::Instance(pentOther) : NULL;
 	if (pTouched && !(pTouched->pev->flags & FL_KILLME))
@@ -457,7 +460,8 @@ void CTSGroundWeapon::Spawn()
 	Precache();
 
 	const s_weapon_info *wi = get_weapon_info((tsweapon_t)tsweaponid);
-	if (!wi || !wi->pszName || wi->pszName[0] == '\0') // @0xa1b55: a type with no name (kung fu, a gap)
+	// @0xa1b55: a type with no name (kung fu, a gap); H9: or one of Strategy's tools off a Strategy map (not precached there)
+	if (!wi || !wi->pszName || wi->pszName[0] == '\0' || (TS_IsStrategyTool(tsweaponid) && !TS_StrategyToolsHere()))
 	{
 		// unfilled weapon row -> self-delete (orig: SetThink(SUB_Remove) + nextthink 0.1).
 		SetThink(&CTSGroundWeapon::SUB_Remove);

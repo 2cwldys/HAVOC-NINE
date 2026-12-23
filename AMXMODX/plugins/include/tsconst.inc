@@ -17,7 +17,7 @@
 #endif
 #define _tsconst_included
 
-#define TSMAX_WEAPONS 53	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-46 + kung fu stats (47) + 5 custom weapon slots (48-52)
+#define TSMAX_WEAPONS 58	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-51 + kung fu stats (52) + 5 custom weapon slots (53-57)
 
 #define TSPWUP_NONE			0
 #define TSPWUP_RANDOM			0
@@ -109,6 +109,11 @@ enum {
   TSW_SMARTSMG,  // 44: the smart SMG of H9's reTS (not in TS 3.0, not in the buy menu)
   TSW_MININGLASER,// 45: the mining laser of H9's reTS, a tool (not in TS 3.0, not in the buy menu)
   TSW_FLASHLIGHT, // 46: the held flashlight of H9's reTS, Apollo RP's Flashlight item (not in TS 3.0, not in the buy menu)
+  TSW_SAPPERSTORCH,// 47: Strategy's Sapper's Torch, the build tool (H9's reTS only, only on h9_st_ maps, not in the buy menu)
+  TSW_BUILDKIT,  // 48: Strategy's construction kit, the build menu (H9's reTS only, only on h9_st_ maps, not in the buy menu)
+  TSW_MEDPACK,   // 49: Strategy's medpack, the Medic's heal (H9's reTS only, only on h9_st_ maps, not in the buy menu; st_medic)
+  TSW_SENTRYKIT, // 50: Strategy's sentry kit in the hands (H9's reTS only, only on h9_st_ maps, not in the buy menu; st_sentry)
+  TSW_SATCHEL, // 51: Strategy's satchel charge in the hand (likewise; st_antiveh)
 };
 
 /* The Specialists 3.0 names for ids the list above names after older weapons. */
@@ -159,6 +164,11 @@ valid tsweaponid in TS_GiveWeapon
 44: "Smart SMG" (H9's reTS only)
 45: "Mining Laser" (H9's reTS only)
 46: "Flashlight" (H9's reTS only)
+47: "Sapper's Torch" (H9's reTS only, only on a Strategy map: h9_st_)
+48: "Construction Kit" (H9's reTS only, only on a Strategy map: h9_st_)
+49: "Medpack" (H9's reTS only, only on a Strategy map: h9_st_)
+50: "Sentry Kit" (H9's reTS only, only on a Strategy map: h9_st_)
+51: "Satchel" (likewise)
 
 valid pwuptype in TS_GivePwUp
 

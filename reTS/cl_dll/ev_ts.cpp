@@ -35,6 +35,7 @@
 #include "pm_materials.h" // CHAR_TEX_* material classes
 #include "pm_shared.h"    // PM_FindTextureType
 #include "eventscripts.h"
+#include "h9_vehicle_pred.h" // H9VehPred_IsVehicle
 #include "ts_weapon_info.h" // the SHARED s_weapon_info table (now built into the client too)
 #include "ts_weapon_predict.h" // the active-weapon param cache (refreshed by each TS event)
 #include "ts_recoil.h"      // TS_TriggerViewShake — the melee bounce
@@ -49,6 +50,7 @@
 #include "h9_smartlink_calc.h"   // H9: the smart guns' bend rule, the server's own (dlls/)
 #include "com_model.h"           // mod_brush (a smart shot on a brush entity is a miss)
 #include "h9_flashlightpose.h"   // H9: the held flashlight's smack swings his arm in the third person
+#include "h9_medpack_fx.h"       // H9 Strategy: the medpack's heal effects (EV_H9StWork hands TS_STWORK_HEAL_* to them)
 
 #include <string.h>
 #include <math.h>
@@ -77,6 +79,11 @@ static const char* const s_fireSound[] = {
 	/*44*/ "h9/smartsmg/fire.wav",    // the smart SMG's own report (export-weapons/smartsmg/build/make_sounds.py)
 	/*45*/ "h9/mg42/fire.wav",        // the mining laser: the MG42's red beam, its sound too
 	/*46*/ nullptr,                   // the held flashlight never fires
+	/*47*/ nullptr,                   // nor Strategy's Sapper's Torch (its work sound is events/h9_stwork.sc's)
+	/*48*/ nullptr,                   // nor its construction kit
+	/*49*/ nullptr,                   // nor its medpack (its sounds are events/h9_stwork.sc's)
+	/*50*/ nullptr,                   // nor its sentry kit
+	/*51*/ nullptr,                   // nor its satchel
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -106,6 +113,11 @@ static const char* const s_fireSilSound[] = {
 	/*44*/ nullptr, // nor the smart SMG
 	/*45*/ nullptr, // nor the mining laser
 	/*46*/ nullptr, // nor the held flashlight
+	/*47*/ nullptr, // nor the Sapper's Torch
+	/*48*/ nullptr, // nor the construction kit
+	/*49*/ nullptr, // nor the medpack
+	/*50*/ nullptr, // nor the sentry kit
+	/*51*/ nullptr, // nor the satchel
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small
@@ -663,6 +675,10 @@ static char TS_MeleePlayTextureSound(pmtrace_t* tr, const float* start, const fl
 	const int hitIdx = gEngfuncs.pEventAPI->EV_IndexFromTrace(tr);
 	if (hitIdx >= 1 && hitIdx <= gEngfuncs.GetMaxClients())
 		return CHAR_TEX_FLESH;
+	// H9: a Strategy vehicle or its wreck is metal, and the server plays its note (CH9Vehicle::Clang); a model has no texture to ask
+	const physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(tr->ent);
+	if (pe && H9VehPred_IsVehicle(pe))
+		return CHAR_TEX_METAL;
 
 	char chType = CHAR_TEX_CONCRETE;
 	const char* texName = gEngfuncs.pEventAPI->EV_TraceTexture(tr->ent, (float*)start, (float*)end);
@@ -973,6 +989,104 @@ void EV_TSColdCock(event_args_t* args)
 	gEngfuncs.pEventAPI->EV_PopPMStates();
 }
 
+// H9 Strategy: where a player's medpack nozzle is, for the heal beam (h9_medpack_fx.cpp): the view model's attachment 0 in the user's
+// own first-person view, the gun anchor (the p_ model's tip, StudioModelRenderer.cpp) for everyone else.
+bool H9_MedpackTip(int idx, float* pos)
+{
+	return TS_MuzzlePos(idx, TSW_MEDPACK, 0, pos);
+}
+
+// events/h9_stwork.sc -> EV_H9StWork (H9, Strategy's tools: dlls/ts_weapon_info.h TS_STWORK_*). The server plays it, unpredicted, for
+// every stroke of the Sapper's Torch and every press of the construction kit; the plugin st_tools reads the same event to work on
+// the building (st_build). Here only what is seen and heard:
+//  - the torch: a flame at its tip (the dim muzzle sprite, small and orange, and a light that flickers), its hiss, and where it
+//    touches something within reach (bparam1) a shower of sparks and glints off metal and a hot light on the spot (origin);
+//  - the kit: its screen's light comes up and a chirp, for its holder alone;
+//  - the medpack's press (TS_STWORK_MEDPACK): nothing here, st_medic answers it with the heal's own events, which the plugin plays
+//    (TS_STWORK_HEAL_START, _DONE, _STOP, _DENIED) and h9_medpack_fx.cpp draws: the beam, the motes, the chime, the flash, the number.
+void EV_H9StWork(event_args_t* args)
+{
+	const int idx = args->entindex;
+	const float now = gEngfuncs.GetClientTime();
+	float tip[3];
+	if (args->iparam2 >= TS_STWORK_HEAL_START && args->iparam2 <= TS_STWORK_HEAL_DENIED)
+	{
+		H9Medpack_Event(args);
+		return;
+	}
+	if (args->iparam2 == TS_STWORK_KIT)
+	{
+		if (!EV_IsLocal(idx))
+			return;
+		gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON, "h9/buildkit/open.wav", 0.7f, ATTN_STATIC, 0,
+			PITCH_NORM);
+		if (TS_MuzzlePos(idx, TSW_BUILDKIT, 0, tip))
+		{
+			dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(0);
+			if (dl)
+			{
+				VectorCopy(tip, dl->origin);
+				dl->radius = 40.0f;
+				dl->color.r = 60;
+				dl->color.g = 200;
+				dl->color.b = 255;
+				dl->die = now + 0.35f;
+				dl->decay = 100.0f;
+			}
+		}
+		return;
+	}
+	if (args->iparam2 != TS_STWORK_TORCH)
+		return;
+
+	gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON, "h9/sapperstorch/work.wav", 0.65f, ATTN_NORM, 0,
+		PITCH_NORM + gEngfuncs.pfnRandomLong(-6, 6));
+	if (TS_MuzzlePos(idx, TSW_SAPPERSTORCH, 0, tip))
+	{
+		const int spr = gEngfuncs.pEventAPI->EV_FindModelIndex("sprites/gun_muzzle.spr");
+		if (spr)
+		{
+			struct tempent_s* flame = gEngfuncs.pEfxAPI->R_TempSprite(tip, vec3_origin, gEngfuncs.pfnRandomFloat(0.06f, 0.1f),
+				spr, kRenderTransAdd, kRenderFxNoDissipation, 0.9f, TS_STWORK_TORCH_RATE, 0);
+			if (flame)
+			{
+				flame->entity.curstate.rendercolor.r = 255;
+				flame->entity.curstate.rendercolor.g = 170;
+				flame->entity.curstate.rendercolor.b = 90;
+				flame->entity.angles[2] = gEngfuncs.pfnRandomFloat(0.0f, 360.0f);
+			}
+		}
+		dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(0);
+		if (dl)
+		{
+			VectorCopy(tip, dl->origin);
+			dl->radius = gEngfuncs.pfnRandomFloat(44.0f, 60.0f);
+			dl->color.r = 150;
+			dl->color.g = 190;
+			dl->color.b = 255;
+			dl->die = now + TS_STWORK_TORCH_RATE;
+		}
+	}
+	if (args->bparam1)
+	{
+		Vector fwd, right, up;
+		AngleVectors(args->angles, fwd, right, up);
+		const float normal[3] = {-fwd[0], -fwd[1], -fwd[2]};
+		TS_MeleeImpact(args->origin, normal, CHAR_TEX_METAL, 4);
+		gEngfuncs.pEfxAPI->R_SparkShower(args->origin);
+		dlight_t* dl = gEngfuncs.pEfxAPI->CL_AllocDlight(0);
+		if (dl)
+		{
+			VectorCopy(args->origin, dl->origin);
+			dl->radius = gEngfuncs.pfnRandomFloat(60.0f, 80.0f);
+			dl->color.r = 255;
+			dl->color.g = 150;
+			dl->color.b = 60;
+			dl->die = now + TS_STWORK_TORCH_RATE;
+		}
+	}
+}
+
 // Where a fire event's gun smoke comes out (the FUN_10047130 call sites in 0x1003dfa0, 0x1003f090,
 // 0x10040c20 and 0x100419a0): the shooter's own first-person view takes viewmodel attachment `vmAtt`,
 // everyone else player gun anchor `plAtt`, and only for a player drawn this frame (0x100579a0).
@@ -1062,6 +1176,33 @@ void EV_TSEmpty(event_args_t* args)
 		"weapons/pistol-empty.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
 }
 
+// Strategy's light rocket launcher takes longer to load than its sequence runs (st_rocket_light_reload 8, the tube thrown away and the next
+// one pulled open 3): the sequence starts so that it ends as the new round is ready, and not when he has put the launcher away meanwhile.
+static const float LIGHT_ROCKET_SEQ = 3.0f;
+static float s_lightReloadAt = 0; // client time; 0: none waits
+static int s_lightReloadAnim = 0;
+
+static bool LightRocketInHand()
+{
+	cl_entity_t* vm = gEngfuncs.GetViewModel();
+	return vm != nullptr && vm->model != nullptr && strstr(vm->model->name, "v_lightrocket.mdl") != nullptr;
+}
+
+// Each frame, from HUD_Frame.
+void EV_LightRocketFrame()
+{
+	if (s_lightReloadAt == 0)
+		return;
+	const float now = gEngfuncs.GetClientTime();
+	if (!LightRocketInHand() || now < s_lightReloadAt - 60.0f)
+		s_lightReloadAt = 0;
+	else if (now >= s_lightReloadAt)
+	{
+		s_lightReloadAt = 0;
+		TS_EvWeaponAnim(s_lightReloadAnim, 0);
+	}
+}
+
 // events/reload.sc → EV_TSReload — FUN_10042690 faithful. iparam1=weaponType, iparam2=attach
 // mask, fparam1 = the PHASE, which IS the anim-block index (0 whole-clip -> block[1]; 8 pump
 // open / 9 shell insert / 10 close play block[8/9/10]). Phase 9 shucks insert-shell.wav for
@@ -1094,7 +1235,12 @@ void EV_TSReload(event_args_t* args)
 		return;
 	}
 
-	if (localish) // viewmodel anim FIRST (no 3rd-person gate in the original)
+	if (localish && weaponType == TSW_MECHROCKET && phase == 0 && wi->flReloadTime > LIGHT_ROCKET_SEQ + 0.2f && LightRocketInHand())
+	{
+		s_lightReloadAt = gEngfuncs.GetClientTime() + wi->flReloadTime - LIGHT_ROCKET_SEQ;
+		s_lightReloadAnim = TS_BlockAnim(wi, 1);
+	}
+	else if (localish) // viewmodel anim FIRST (no 3rd-person gate in the original)
 		TS_EvWeaponAnim(TS_BlockAnim(wi, phase == 0 ? 1 : phase),
 			GetBodyByItems(weaponType, attach));
 

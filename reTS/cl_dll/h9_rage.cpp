@@ -3,6 +3,7 @@
 // the cvars, the test command, and the fill over the view (FillRGBABlend, as the sandstorm's haze; an engine without it adds the red).
 
 #include "hud.h"
+#include "h9_vidinit.h" // H9: a new size of the window is no new map
 #include "cl_util.h"
 #include "h9_rage.h"
 #include "h9_rage_calc.h"
@@ -58,13 +59,15 @@ void H9Rage_Init()
 	s_bInited = true;
 	s_rage.Clear();
 	s_cvLevel = CVAR_CREATE("cl_h9_rage", "1", FCVAR_ARCHIVE); // how strong Spice's red rage haze and the withdrawal's flicker are for you: 1 full, 0 off, between them fainter
-	CVAR_CREATE("_h9rage", "1", FCVAR_USERINFO);			  // the server sends H9Rage only to a game that says it knows it
+	CVAR_CREATE("_h9rage", "1", 0);			  // the server sends H9Rage only to a game that says it knows it
 	gEngfuncs.pfnAddCommand("cl_h9_rage_test", CmdTest);
 	gEngfuncs.pfnHookUserMsg("H9Rage", __MsgFunc_H9Rage);
 }
 
 void H9Rage_VidInit()
 {
+	if (H9VidInit_Resize())
+		return;
 	s_rage.Clear();
 }
 

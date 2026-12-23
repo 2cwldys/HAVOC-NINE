@@ -66,8 +66,10 @@ SIGNS ON THE WALLS (check-walls.mjs): a sign (sign() in build.mjs, the airlocks'
   before the wall over the airlock's roof; they stand on the roof now, their faces on the wall's outer face.
 
 THE COMPILER: our own (the sdhlt submodule), with Xash3D's limits; the map is BSP2 and only H9's engine loads it.
-  H9_VHLT = the folder with its sdHLCSG_x64.exe and the others. It needs sdhlt-more-planes.patch: the rock's 23,000
-  facets overrun hlcsg's own array of planes while it works. The finished map holds 82,500 planes of 131,072.
+  H9_VHLT = the folder with its sdHLCSG_x64.exe and the others. The rock's 23,000 facets make hlcsg's own array of planes
+  large while it works (241,170 in the 2026-12-15 build, under the release binaries' 262,144). The submodule's array is
+  2048 x 1024 (fork commit d676528), so sdhlt-more-planes.patch is not needed any more. The finished map holds 74,687
+  planes of 131,072. See docs/XASH_MAPPING_LIMITATIONS.txt 5b.
 
 THE ROCK: heights on a grid (kit.mjs, field), in steps of 32 so that facets share their planes. Boxes round it seal it.
   Great crystals have no hull of their own for a body: a plain clip box stands in their foot.

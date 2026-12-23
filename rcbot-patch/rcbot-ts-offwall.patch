@@ -1,0 +1,78 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index e41fffa..879dd20 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -790,6 +790,7 @@ namespace
+ 		int nNowhere = 0;
+ 		int nTurned = 0;
+ 		int nNoWay = 0;
++		int nWalled = 0;        // looks that left out a nearer waypoint behind a wall (CHANGE 41)
+ 		float fNextLog = 0.0f;
+ 		int nLogged = 0;
+ 	};
+@@ -813,8 +814,29 @@ namespace
+ 			return;
+ 
+ 		g_Off.nLogged = nAll;
+-		UTIL_LogPrintf("[RCBOT OFF] walks off the waypoints: %d begun, %d came to a waypoint, %d to the mark; %d times nowhere, %d turned from a drop, %d stopped at one\n",
+-			g_Off.nBegun, g_Off.nToWpt, g_Off.nToMark, g_Off.nNowhere, g_Off.nTurned, g_Off.nNoWay);
++		UTIL_LogPrintf("[RCBOT OFF] walks off the waypoints: %d begun, %d came to a waypoint, %d to the mark; %d times nowhere, %d turned from a drop, %d stopped at one; %d looks left out a nearer one behind a wall\n",
++			g_Off.nBegun, g_Off.nToWpt, g_Off.nToMark, g_Off.nNowhere, g_Off.nTurned, g_Off.nNoWay, g_Off.nWalled);
++	}
++
++	// Whether something steep stands in the first steps of the straight way to a place (CHANGE 41): a wall, even for a bot that ducks. A slope it
++	// can walk up is none. Rustwater's north base: outside its low wall the nearest waypoint is the one inside, and bots pushed into the wall for good.
++	bool OffWalled(edict_t* pBot, const Vector& vFrom, const Vector& vTo)
++	{
++		constexpr float LOOK = 200.0f;
++		constexpr float STEEP = 0.7f;
++
++		const Vector vUp = Vector(0.0f, 0.0f, 20.0f);
++		const Vector vWay = vTo - vFrom;
++		const float fLength = vWay.Length();
++
++		if (fLength < 1.0f)
++			return false;
++
++		TraceResult tr;
++
++		TRACE_HULL(vFrom + vUp, vFrom + vUp + vWay * (std::min(fLength, LOOK) / fLength), ignore_monsters, head_hull, pBot, &tr);
++
++		return !tr.fStartSolid && !tr.fAllSolid && tr.flFraction < 1.0f && tr.vecPlaneNormal.z < STEEP;
+ 	}
+ 
+ 	// Whether the next steps from a place in a flat direction are on ground: no fall that hurts, no water, slime or lava. What stands in
+@@ -7645,6 +7667,7 @@ void CBot::ObjRunTask(bool& bDone)
+ 		if (st.bOff)
+ 		{
+ 			float fBest = OBJ_OFF_FAR;
++			bool bWalled = false;
+ 
+ 			for (int i = 0; i < num_waypoints; i++)
+ 			{
+@@ -7653,12 +7676,22 @@ void CBot::ObjRunTask(bool& bDone)
+ 
+ 				const float f = (WaypointOrigin(i) - vOrigin).Length();
+ 
+-				if (f < fBest)
++				if (f >= fBest)
++					continue;
++
++				// one behind a wall leads nowhere (CHANGE 41); with none left it walks straight to its mark
++				if (OffWalled(m_pEdict, vOrigin, WaypointOrigin(i)))
+ 				{
+-					fBest = f;
+-					st.iOffWpt = i;
++					bWalled = true;
++					continue;
+ 				}
++
++				fBest = f;
++				st.iOffWpt = i;
+ 			}
++
++			if (bWalled)
++				g_Off.nWalled++;
+ 		}
+ 		else
+ 			st.bOffAlt = false;

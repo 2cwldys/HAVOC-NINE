@@ -13,6 +13,8 @@ export const SMAK = (process.env.SMAK ?? `${TSM}/smak`).replace(/\\/g, "/");
 export const MAPS_DIR = process.env.H9_MAPS ?? `${TSM}/H9XASH/ts/maps`;
 export const CFG_DIR = process.env.H9_CFG ?? `${TSM}/H9XASH/ts/addons/amxmodx/configs`;
 export const MAPCFG_DIR = process.env.H9_MAPCFG ?? `${TSM}/H9XASH/ts/mapconfigs`;
+// Strategy's forward spots are not entities of the map: they are read from its build's layout.json (export-map\<map>\out)
+export const LAYOUT_DIR = process.env.H9_LAYOUT ?? `${TSM}/export-map`;
 export const WP_DIR = process.env.H9_WAYPOINTS ?? `${TSM}/H9XASH/rcbot/waypoints/ts`;
 
 const K = await import(pathToFileURL(`${SMAK}/src/index.mjs`).href);
@@ -91,11 +93,11 @@ export function mapBspFile(map) {
   return join(MAPS_DIR, `${map}.bsp`);
 }
 
-/** The maps with objectives of a mode plugin: the h9_as_, h9_up_ and h9_ctf_ maps, and any with its own mode config. */
+/** The maps with objectives of a mode plugin: the h9_as_, h9_up_, h9_ctf_ and h9_st_ (Strategy) maps, and any with its own mode config. */
 export function objectiveMaps() {
   const names = new Set();
   for (const f of readdirSync(MAPS_DIR)) {
-    const m = /^(h9_(?:as|up|ctf)_.+)\.bsp$/.exec(f);
+    const m = /^(h9_(?:as|up|ctf|st)_.+)\.bsp$/.exec(f);
     if (m) names.add(m[1]);
   }
   for (const f of readdirSync(CFG_DIR)) {
@@ -110,6 +112,7 @@ export function modeOf(map, bsp) {
   if (/^h9_as_/.test(map)) return "assault";
   if (/^h9_ctf_/.test(map)) return "ctf";
   if (/^h9_up_/.test(map)) return "uplink";
+  if (/^h9_st_/.test(map)) return "strategy";
   if (existsSync(join(CFG_DIR, `tsm_assault_${map}.cfg`))) return "assault";
   if (existsSync(join(CFG_DIR, `tsm_ctf_${map}.cfg`))) return "ctf";
   if (existsSync(join(CFG_DIR, `tsm_uplink_${map}.cfg`))) return "uplink";
@@ -167,6 +170,21 @@ export function objectivesOf(map, bsp) {
     }
     for (const [n, z] of [...zones].sort((a, b) => a[0] - b[0])) out.rings.push({ label: `CAP${n}`, number: n, ...z, r: Math.max(z.r, 16) });
     out.uplink = home;
+  } else if (mode === "strategy") {
+    // the zones (info_st_zone) are the rings, the refinery nodes and the forward spawns items, and the bases' headquarters where a side starts
+    // (an entity's origin is 8 over the floor, a base's 16)
+    out.items = [];
+    out.spawns = [];
+    for (const e of bsp.entities) {
+      const o = numbers(val(e, "origin"));
+      const cls = val(e, "classname");
+      if (cls === "info_st_zone") out.rings.push({ label: `Z${val(e, "letter")}`, number: out.rings.length + 1, x: o[0], y: o[1], z: o[2] - 8, r: Number(val(e, "radius")) || 384 });
+      else if (cls === "info_st_node") out.items.push({ kind: "node", label: `N${String(val(e, "targetname")).replace(/^st_node_/, "")}`, at: [o[0], o[1], o[2] - 8] });
+      else if (cls === "info_st_base") out.spawns.push({ side: Number(val(e, "team")), tier: 0, at: [o[0], o[1], o[2]] });
+    }
+    const layout = join(LAYOUT_DIR, map, "out", "layout.json");
+    if (existsSync(layout))
+      for (const f of JSON.parse(readFileSync(layout, "utf8")).forward ?? []) out.items.push({ kind: "forward", label: `F${f.id.replace(/^fwd_/, "")}`.slice(0, 11), at: [f.at[0], f.at[1], null] });
   } else if (mode === "ctf") {
     const pads = new Map();
     for (const line of lines(join(CFG_DIR, `tsm_ctf_${map}.cfg`))) {
