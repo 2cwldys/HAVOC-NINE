@@ -541,6 +541,19 @@ fourth team is one team, as in the original.
 Code: `dlls/h9_factions.cpp`, `dlls/teamplay_gamerules.cpp`, `cl_dll/vgui_ScorePanel.cpp` (`H9Factions_SameTeam`).
 2026-12-08.
 
+### Joining a team game puts nobody on "Spectator" (team death match, Capture the Briefcase)
+
+A joiner who had not picked a side yet was kept on a team named Spectator, and the scoreboard went on showing him there after he had spawned with
+a side. Now he is on no side until he has one, and only a player who asks to watch is a watcher; the server says who watches (`TSWatchTeam`), so the
+scoreboard lists watchers apart from players. Code: `dlls/teamplay_gamerules.cpp`, `dlls/client.cpp`, `dlls/player.cpp`,
+`cl_dll/vgui_ScorePanel.cpp`. 2026-12-23.
+
+### The entity mover (weapon 52)
+
+EntMod's phaser is a weapon of the game: it is held, kept, switched to and from, and never sold, dropped or picked up. The server command
+`h9_entmover <slot> <1|0>` gives and takes it; `h9_entmover_answer` says what came of it. EntMod calls it after its own check of who may. TSX counts
+weapons up to 52, so its slots for custom weapons begin one later. Code: `dlls/h9_entmover.cpp`, `dlls/ts_weapon_info.cpp`. 2026-12-23.
+
 ### Enter while spectating (client)
 
 In TS 3.0's client Enter opens the team menu for a spectator. On a roleplay map, and where msscript runs an adventure

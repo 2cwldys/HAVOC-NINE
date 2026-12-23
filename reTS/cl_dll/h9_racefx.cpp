@@ -36,7 +36,7 @@ namespace
 
 // ---- the budgets: every array is fixed, nothing is allocated in a frame ---------------------------------------------------------
 
-const int MAX_CARS = 16;       // cars tracked at once
+const int MAX_CARS = 128;      // cars tracked at once: every player slot
 const int MAX_SEGS = 1500;     // tyre mark segments, all cars together
 const int MAX_PUFFS = 300;     // live spray puffs, all cars together
 const int MAX_FLAKES = 400;    // weather quads

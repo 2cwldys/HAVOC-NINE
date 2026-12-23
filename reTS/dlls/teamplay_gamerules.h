@@ -23,6 +23,11 @@
 
 #define TEAMPLAY_TEAMLISTLENGTH MAX_TEAMS* MAX_TEAMNAME_LENGTH
 
+// H9 (reference/DEVIATIONS.md): the team of those who only watch. H9's mp_teamlist ends in one called "Spectator" for the match mode, which looks after it itself. TS's own team
+// modes, where the match mode does not run, take it for one more side; so there nobody is put on it unasked, and whoever is on it watches until he picks a side.
+bool TSWatchTeam(const char* pTeamName);
+#define TS_WATCH_LINE "You are watching. Press Enter to pick a side."
+
 class CHalfLifeTeamplay : public CHalfLifeMultiplay
 {
 public:

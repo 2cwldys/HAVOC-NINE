@@ -27,7 +27,9 @@ third person or in a rally car.
     h9_customhands 0          TS 3.0's own hands
 
 With 1 your game makes the pictures itself the first time you wear a model, and keeps them beside it:
-models\player\<model>\<model>_h9hands_*.bmp and _h9legs_*.bmp. They can be deleted; they are made again. A Mech and a
+models\player\<model>\<model>_h9hands_*.bmp and _h9legs_*.bmp. They can be deleted; they are made again. The
+hands of what you carry are made ahead, and a weapon waits a moment for them, at most a second, so the default hands do not show first.
+EntMod's phaser is held in the same hand of your own. A Mech and a
 droid keep their own sets. The knives and swords of adventure maps show your own hands too.
 docs\COMMANDS.txt (h9_customhands, tsm_rp_hands) has the sets.
 

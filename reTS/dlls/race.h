@@ -34,7 +34,7 @@ bool RaceFinishedCar(CBasePlayer* pPlayer); // rally mode: this racer has finish
 // The player's grid slot, 1 = pole, given in the order players joined (the lowest slot free); 0 with no race.
 int RacePlayerSlot(CBasePlayer* pPlayer);
 // The race_grid entity with this slot: its place and its angles. False when the map has none.
-bool RaceGridSlot(int slot, Vector& origin, Vector& angles);
+bool RaceGridSlot(int slot, Vector& origin, Vector& angles); // the map's race_grid, or in rally mode a place added behind it
 // Where to put this player's car back: the race_respawn of the last checkpoint he passed (or of the nearest
 // one before it that has a respawn); before his first checkpoint, and outside a race, his grid slot.
 // False when the map has neither.
@@ -108,7 +108,7 @@ void RaceRegisterCvars();
 //             short first, byte count, then count times: short x, short y (the map's, divided by RACE_HUD_COORD)
 //             A part with kind 0 and first 0 begins a new map: what the client held is dropped.
 //   H9RPos    to a racer, unreliable, RACE_HUD_POS_EVERY: where every racer is
-//             byte flags (RACE_PF_FIRST: drop the list held), byte count, then count times: byte player index,
+//             byte flags (RACE_PF_FIRST: drop the list held; RACE_PF_HIGH: the places of this part are 64 more), byte count, then count times: byte player index,
 //             byte place (low 6 bits; RACE_PP_FINISHED, RACE_PP_RETIRED), short x, short y,
 //             short the way behind the first still racing, in RACE_HUD_GAP units (0xFFFF: not known)
 //   H9RRes    to everybody with the HUD, reliable, when the results show:
@@ -142,6 +142,7 @@ enum
 	RACE_NF_BEST = 2,
 
 	RACE_PF_FIRST = 1,
+	RACE_PF_HIGH = 2,
 	RACE_PP_PLACE = 0x3f,
 	RACE_PP_RETIRED = 0x40,
 	RACE_PP_FINISHED = 0x80,

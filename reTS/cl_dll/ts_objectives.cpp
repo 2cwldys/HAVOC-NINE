@@ -221,17 +221,31 @@ bool CHudTSObjectives::Draw(float flTime)
 		const int tc = f.team < iNumberOfTeamColors ? f.team : 0;
 		int cr = iTeamColors[tc][0], cg = iTeamColors[tc][1], cb = iTeamColors[tc][2];
 		H9Strategy_TeamColour(f.team, cr, cg, cb); // Strategy: the server's, where it gave one
+		const bool look = H9MatchUi_On();
+		if (look)
+		{
+			const bool held = f.carrier > 0 && f.carrier <= MAX_PLAYERS_HUD && g_PlayerInfoList[f.carrier].name != nullptr;
+			h9match::TextPainter(H9CmdUi_Frame()).Taken((float)iconX, (float)iconY, f.team, held ? g_PlayerInfoList[f.carrier].name : "", held && g_PlayerExtraInfo[f.carrier].teamnumber == localTeam, lit);
+		}
 		SPR_Set(m_hFlag, (int)(cr * k), (int)(cg * k), (int)(cb * k));
 		SPR_DrawAdditive(0, iconX, iconY, nullptr);
 
-		if (f.carrier > 0 && f.carrier < 0x41)
+		if (f.carrier > 0 && f.carrier <= MAX_PLAYERS_HUD)
 		{
 			if (f.carrier == localIdx)
 			{
 				const char* prompt = "Take the Briefcase to the base!";
 				const int pr = hr + 0x23 > 0xff ? 0xff : hr + 0x23;
-				TSHud_DrawString(ScreenWidth - ObjStringWidth(prompt) - 0x20, 0x140, ScreenWidth, prompt, pr, hg, hb);
+				if (look)
+				{
+					cmdui::Ui& ui = H9CmdUi_Frame();
+					h9match::TextPainter(ui).Note(ScreenWidth - ui.S(28), 0x140, cmdui::AL_RIGHT, prompt, cmdui::ORANGE, 1);
+				}
+				else
+					TSHud_DrawString(ScreenWidth - ObjStringWidth(prompt) - 0x20, 0x140, ScreenWidth, prompt, pr, hg, hb);
 			}
+			if (look)
+				continue;
 			char name[25] = "";
 			if (g_PlayerInfoList[f.carrier].name != nullptr)
 				strncpy(name, g_PlayerInfoList[f.carrier].name, 24);

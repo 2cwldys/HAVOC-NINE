@@ -208,6 +208,7 @@ int DFPlayerPreThink(edict_t *player)
 		return 0;
 
 	int idx = ENTINDEX(player);
+	WeaponSync(player);   // H9: the entity mover is a weapon of the game's (weaponcore.cpp)
 
 	// path recorder: drop a path_corner at the player every half second while armed (EIi +0x14 counter)
 	if (EIi(idx, 0x14) != 0 && IsAlive(player) && EIf(idx, 0x18) + 0.5f <= gpGlobals->time)

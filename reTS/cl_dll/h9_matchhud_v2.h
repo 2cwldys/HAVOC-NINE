@@ -4,9 +4,9 @@
 // its own figures where they are looked for: rounds won in Team Elimination, Siege and Mech Warrior, zones in Uplink, points and reinforcements in
 // Assault, captures in Capture the Flag, the wave in Survival. What it does not know it shows as it came.
 //
-// WHO GETS IT (Look): every map the match mode plays on, and h9_tdm_. Never plain deathmatch, never a deathmatch map with mp_teamplay on, never
-// Capture the Briefcase, never Roleplay or an adventure (their windows have cl_h9_arp_ui), and Strategy has its own (cl_h9_st_ui). A race and an EntMod
-// map wear it too (KindOf), an EntMod map under a setting of its own.
+// WHO GETS IT (KindOf): every map the match mode plays on, h9_tdm_, a race (cl_h9_match_ui); and TS's own modes (deathmatch, a
+// deathmatch map with mp_teamplay on, Capture the Briefcase) and the EntMod maps; all of it with h9_customvgui 1 alone. Never Roleplay or an adventure (their windows have cl_h9_arp_ui), and
+// Strategy has its own (cl_h9_st_ui).
 //
 // Pure, as h9_cmdui.h: tests\render_match_v2.cpp draws it over the CPU rasteriser and checks the rule and the reading.
 #pragma once
@@ -60,10 +60,11 @@ inline bool Look(const char* level, int said)
 // What kind of map this is for the look. race: the server sends a race's words; entmod: EntMod's tools are on there (its cvar in the server's info).
 enum Kind
 {
-	K_NONE = 0, // TS's own look, or another's
+	K_NONE = 0, // one with a look of its own, or no map
 	K_MATCH,
 	K_RACE,
-	K_ENTMOD // cl_h9_entmod_ui
+	K_ENTMOD, // EntMod's tools are on
+	K_PLAIN	  // TS's own deathmatch, team deathmatch and Capture the Briefcase
 };
 inline Kind KindOf(const char* level, int said, bool race, bool entmod)
 {
@@ -77,7 +78,7 @@ inline Kind KindOf(const char* level, int said, bool race, bool entmod)
 		return K_RACE;
 	if (Look(level, said))
 		return K_MATCH;
-	return entmod ? K_ENTMOD : K_NONE;
+	return entmod ? K_ENTMOD : K_PLAIN;
 }
 
 // "UPLINK  /  LIFT" for the side window: the mode by the map's name, and the map; the map alone where its name says no mode.

@@ -178,7 +178,7 @@ struct Remote
 	bool playing;
 	bool seen;
 };
-Remote R[33];
+Remote R[MAX_PLAYERS_HUD];
 const Asset* s_remoteEng = NULL;
 float s_crashMs = -1.0f;
 
@@ -369,9 +369,9 @@ void RemoteFrame(float now, float dt, cl_entity_t* local)
 	if (cap > kMaxSlots)
 		cap = kMaxSlots;
 	int maxc = gEngfuncs.GetMaxClients();
-	if (maxc > 32)
-		maxc = 32;
-	int rpms[33];
+	if (maxc > MAX_PLAYERS)
+		maxc = MAX_PLAYERS;
+	int rpms[MAX_PLAYERS_HUD];
 	memset(rpms, 0, sizeof(rpms));
 	for (int i = 1; i <= maxc; i++)
 		R[i].seen = false;
@@ -411,7 +411,7 @@ void RemoteFrame(float now, float dt, cl_entity_t* local)
 		const char* const rels[] = {"engine.wav"}; // every other car sounds like the default engine (HL Rally's: the 206's)
 		s_remoteEng = FindFirst(rels, 1, now);
 	}
-	bool inSlot[33];
+	bool inSlot[MAX_PLAYERS_HUD];
 	memset(inSlot, 0, sizeof(inSlot));
 	if (s_remoteEng)
 	{

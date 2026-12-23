@@ -17,7 +17,7 @@
 #endif
 #define _tsconst_included
 
-#define TSMAX_WEAPONS 58	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-51 + kung fu stats (52) + 5 custom weapon slots (53-57)
+#define TSMAX_WEAPONS 59	// 38 TS 3.0 weapons (0-37) + throwing knife + H9's 39-52 + kung fu stats (53) + 5 custom weapon slots (54-58)
 
 #define TSPWUP_NONE			0
 #define TSPWUP_RANDOM			0
@@ -114,6 +114,7 @@ enum {
   TSW_MEDPACK,   // 49: Strategy's medpack, the Medic's heal (H9's reTS only, only on h9_st_ maps, not in the buy menu; st_medic)
   TSW_SENTRYKIT, // 50: Strategy's sentry kit in the hands (H9's reTS only, only on h9_st_ maps, not in the buy menu; st_sentry)
   TSW_SATCHEL, // 51: Strategy's satchel charge in the hand (likewise; st_antiveh)
+  TSW_ENTMOVER, // 52: EntMod's entity mover, the phaser (H9's reTS only; EntMod's weapon_entmover alone gives it)
 };
 
 /* The Specialists 3.0 names for ids the list above names after older weapons. */
@@ -169,6 +170,7 @@ valid tsweaponid in TS_GiveWeapon
 49: "Medpack" (H9's reTS only, only on a Strategy map: h9_st_)
 50: "Sentry Kit" (H9's reTS only, only on a Strategy map: h9_st_)
 51: "Satchel" (likewise)
+52: "Entity Mover" (H9's reTS only, and TS_GiveWeapon cannot give it: EntMod's weapon_entmover does)
 
 valid pwuptype in TS_GivePwUp
 

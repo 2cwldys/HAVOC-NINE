@@ -4,18 +4,21 @@
 #include "player_info.h"
 #include "vgui_TeamFortressViewport.h"
 #include "h9_cmdui_engine.h"
+#include "h9_customvgui.h" // NewLook
 #include "h9_matchhud_v2.h"
 #include "h9_matchui.h"
 #include "h9_entmod_v2.h"
 #include "h9_racehud.h" // H9RaceHud_Here
 #include "h9_sthud.h"	// H9StHud_UnderBoard
+#include "h9_strategy_hud.h" // H9Strategy_OnMap
+#include "ms/objpanel.h"	// MSObjPanel_CharacterMap
 
 #include <stdio.h>
 #include <string.h>
 
 namespace
 {
-cvar_t *s_cvOn, *s_cvEntMod;
+cvar_t *s_cvOn, *s_cvOld;
 char s_level[64];
 int s_said = -1; // the server's word on this map, -1 none yet
 h9match::Kind s_kind = h9match::K_NONE;
@@ -78,7 +81,7 @@ CHudH9EntCard s_cardHud;
 void H9MatchUi_Init()
 {
 	s_cvOn = CVAR_CREATE("cl_h9_match_ui", "1", FCVAR_ARCHIVE);
-	s_cvEntMod = CVAR_CREATE("cl_h9_entmod_ui", "1", FCVAR_ARCHIVE);
+	s_cvOld = CVAR_CREATE("cl_h9_entmod_ui", "", 0); // the EntMod maps' own switch for a day (1.75), h9_customvgui now: a 0 saved then becomes h9_customvgui 2, once
 	s_cardHud.Init();
 	gHUD.AddHudElem(&s_cardHud);
 }
@@ -88,8 +91,18 @@ bool H9MatchUi_On()
 	CheckLevel();
 	if (s_kind == h9match::K_NONE)
 		return false;
-	const cvar_t* cv = s_kind == h9match::K_ENTMOD ? s_cvEntMod : s_cvOn;
-	return cv != nullptr && cv->value != 0.0f && H9CmdUi_Can();
+	if (s_cvOld != nullptr && s_cvOld->string[0] != 0)
+	{
+		if (s_cvOld->value == 0.0f && h9customvgui::NewLook())
+			gEngfuncs.Cvar_Set("h9_customvgui", "2");
+		gEngfuncs.Cvar_Set("cl_h9_entmod_ui", "");
+	}
+	if (s_kind == h9match::K_PLAIN && (H9Strategy_OnMap() || MSObjPanel_CharacterMap())) // by the server's word, whatever the map's name
+		return false;
+	if (!h9customvgui::NewLook())
+		return false;
+	const bool ownSwitch = s_kind != h9match::K_ENTMOD && s_kind != h9match::K_PLAIN; // the match modes and the races have one of their own too
+	return (!ownSwitch || (s_cvOn != nullptr && s_cvOn->value != 0.0f)) && H9CmdUi_Can();
 }
 
 bool H9MatchUi_EntMod() { return H9MatchUi_On() && s_kind == h9match::K_ENTMOD; }

@@ -52,12 +52,12 @@ struct PlayerSnd
 	bool havePrev = false;
 	float nextHorn = 0;
 };
-PlayerSnd g_snd[33];
+PlayerSnd g_snd[MAX_PLAYERS + 1];
 
 PlayerSnd* Of(CBasePlayer* pl)
 {
 	const int i = ENTINDEX(pl->edict());
-	return (i >= 1 && i <= 32) ? &g_snd[i] : NULL;
+	return (i >= 1 && i <= MAX_PLAYERS) ? &g_snd[i] : NULL;
 }
 } // namespace
 

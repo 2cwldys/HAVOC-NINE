@@ -113,7 +113,8 @@ static const signed char s_weaponCaliber[TSW_COUNT] = {
 	/*45*/ 17,    // the mining laser (mining cells): likewise never on the menu (TS_IsNotForSale)
 	/*46*/ 0,     // the held flashlight: no ammunition, never on the menu (TS_IsNotForSale)
 	/*47*/ 0, 0,  // Strategy's Sapper's Torch and construction kit: likewise
-	/*49*/ 0, 0, 0}; // its medpack, its sentry kit and its satchel
+	/*49*/ 0, 0, 0, // its medpack, its sentry kit and its satchel
+	/*52*/ 0};      // EntMod's entity mover
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 

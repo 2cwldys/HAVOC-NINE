@@ -1,5 +1,5 @@
 the main commands are:
-weapon_entmover - equipping the entmover
+weapon_entmover - equipping the entmover (on HAVOC 9 it is a weapon you keep and can switch away from and back to)
 e_rotate_x - rotate entity around x axis
 e_rotate_y - rotate entity around y axis
 e_rotate_z - rotate entity around z axis

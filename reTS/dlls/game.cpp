@@ -304,6 +304,7 @@ void H9Factions_Init(); // h9_factions.cpp: factions that players make, the comm
 void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_shielding
 void H9Push_Init(); // func_break.cpp: h9_push_players
 void H9ShipTrip_Init(); // h9_shiptrip.cpp: the local ship trip, a development tool
+void H9EntMover_Init(); // h9_entmover.cpp: EntMod's phaser as a weapon, the command h9_entmover
 void H9Attach_Init(); // h9_attach.cpp: the held weapon's attachments, the command h9_attach
 void TSLightRocket_Init(); // ts_mechrocket.cpp: Strategy's light rocket launcher, the command h9_rocket_light
 void H9SentryKit_Init(); // h9_sentrykit.cpp: Strategy's sentry kit in the hands, the command h9_sentrykit_set
@@ -321,6 +322,7 @@ void GameDLLInit()
 	H9Shielding_Init();
 	H9Gore_Init();
 	H9Attach_Init();
+	H9EntMover_Init();
 	H9SentryKit_Init();
 	TSLightRocket_Init();
 	H9QuickThrow_Init();

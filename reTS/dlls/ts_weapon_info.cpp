@@ -1374,6 +1374,32 @@ void compile_weapons_info()
     SetSpartaWeapon(id, 0.0f, 0.0f, 0.0f, 0.0f);
   }
 
+  // EntMod's entity mover (H9 addition, TSW_ENTMOVER; h9_entmover.cpp). The Glock-18's row for its one-handed grip and third-person poses,
+  // then EntMod's own two models with sequences of their own, no shot, no bash, no price, no slot and no model on the ground (it is never
+  // let go of). The loops over this table leave its models to h9_entmover.cpp and EntMod.
+  {
+    s_weapon_info &m = g_weaponInfo[TSW_ENTMOVER];
+    m = g_weaponInfo[TSW_MEDPACK]; // the medpack's row is the Glock-18's with everything a tool lacks taken out
+    m.pszName = "Entity Mover";
+    m.pszViewModel = "models/h9/v_entmover.mdl"; // the phaser in TS's own hands (export-weapons/entmover); H9EntMover_Precache
+    m.pszPlayerModel = "addons/EntMod/models/p_phaser.mdl";
+    m.pszWorldModel = nullptr;
+    m.flFireRate = 0.1f;
+    m.iSingleType = TSW_ENTMOVER;
+    m.iIdleAnim = 0;
+    m.iFireAnim = -1;
+    m.iFireAnimL = -1;
+    m.iReloadAnim = -1;
+    m.iReloadKeepAnim = -1;
+    m.iColdCockAnim = -1;
+    m.iColdCockDamage = 0;
+    for (int b = 0; b < 29; b++)
+      m.animBlock[b] = -1; // the donor's numbers mean nothing in the phaser
+    m.animBlock[0] = 0;
+    m.animBlock[2] = TS_ENTMOVER_SEQ_DRAW;
+    SetSpartaWeapon(TSW_ENTMOVER, 0.0f, 0.0f, 0.0f, 0.0f);
+  }
+
   // the original chains the ammo table + the falloff LUT off the weapon-table build:
   // compile_weapons_info -> { Write_<weapon> x38, compile_ammo_info -> Set_ammo_count(0),
   // compile_range_damage }.

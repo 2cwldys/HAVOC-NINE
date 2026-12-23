@@ -94,7 +94,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "94f5811d3945a856c285ddda735ed87a9500d72dc0b62e55d456406b30d380e9",
+      "sha256": "41e4d8201b17d1103c21e954c187fa4983c181ec1529814e404aef4e8f71b459",
       "note": "build 1.75"
     },
     {
@@ -112,7 +112,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "b7f763b3cf37836cd15e761431668b5245d463e4814f7f8f4b899aef9108fe00",
+      "sha256": "9694a40bef8209f819f435c216f58c76584a9f37ffdd90bfef70f5efe68a031e",
       "note": "build 1.75"
     },
     {
@@ -442,7 +442,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "79b25f81651028fd4a64c5a723b9e1d454a3f8e7dc297cec2db44ede2238423a",
+      "sha256": "72f96d12318340c26576ddc1a45d53ce55e0a841594355f593113ec4eb240f4f",
       "note": "build 1.75"
     },
     {
@@ -490,13 +490,13 @@
     {
       "kind": "meta",
       "file": "EntMod_i386.so",
-      "sha256": "5c3ee0ae6f2d586ca8a7c5846657cb611ea945bcd1be15c3a97424b5c281ee58",
+      "sha256": "db53eaa0116030149c4508a8b33f834b6601118b90d7bdca0560698e5b828c18",
       "note": "build 1.75"
     },
     {
       "kind": "meta",
       "file": "EntMod_MM.dll",
-      "sha256": "0ccf015434874621d2cecc69c0e72d2fbb6dbc45cc051fafa18733a48a3c8c2c",
+      "sha256": "d45f818472684c279ea021412d1bc4f14d2b967667a3d8de06e662fbd2e7cff3",
       "note": "build 1.75"
     },
     {
@@ -514,7 +514,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "3529ee088ae3ab98ca57425ece75e6f5872c910c20fbb73158a6283c21bf8598",
+      "sha256": "03c405ed5a11b2987fe86754f6d8da1a9e41a12c971908d86574c62d73261d94",
       "note": "build 1.75"
     },
     {
@@ -604,7 +604,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "25ad565a243cd5fc1a4de0d6161b03c171301df670e172925b1562f241c41e27",
+      "sha256": "a416766ed5630199d3f9ce0c83c3c13e468a44ff295834848d9649365a5f0932",
       "note": "build 1.75"
     }
   ]

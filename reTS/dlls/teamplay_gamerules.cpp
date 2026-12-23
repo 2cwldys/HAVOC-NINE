@@ -286,7 +286,8 @@ const char* CHalfLifeTeamplay::SetDefaultPlayerTeam(CBasePlayer* pPlayer)
 
 	RecountTeams(true);
 
-	if (pPlayer->m_szTeamName[0] != '\0' && IsValidTeam(pPlayer->m_szTeamName) && 0 == defaultteam.value)
+	const bool watched = TSWatchTeam(pPlayer->m_szTeamName); // H9: from the map before, or a plugin spawns him: he plays from here on, so he needs a side
+	if (!watched && pPlayer->m_szTeamName[0] != '\0' && IsValidTeam(pPlayer->m_szTeamName) && 0 == defaultteam.value)
 	{
 		// keep the infokey team; the engine stores that key in lower case, so its spelling is the team list's
 		const int team = GetTeamIndex(pPlayer->m_szTeamName);
@@ -301,6 +302,11 @@ const char* CHalfLifeTeamplay::SetDefaultPlayerTeam(CBasePlayer* pPlayer)
 	const char* pTeamName = (0 == defaultteam.value) ? TeamWithFewestPlayers() : team_names[0];
 	strncpy(pPlayer->m_szTeamName, pTeamName, TEAM_NAME_LENGTH - 1);
 	pPlayer->m_szTeamName[TEAM_NAME_LENGTH - 1] = '\0';
+	if (watched) // H9: and everybody's board has to know it
+	{
+		g_engfuncs.pfnSetClientKeyValue(pPlayer->entindex(), g_engfuncs.pfnGetInfoKeyBuffer(pPlayer->edict()), "team", pPlayer->m_szTeamName);
+		RecountTeams(true);
+	}
 	return pPlayer->m_szTeamName;
 }
 
@@ -664,6 +670,11 @@ bool CHalfLifeTeamplay::IsValidTeam(const char* pTeamName)
 	return (GetTeamIndex(pTeamName) != -1) ? true : false;
 }
 
+bool TSWatchTeam(const char* pTeamName)
+{
+	return g_teamplay && pTeamName && (0 == stricmp(pTeamName, "Spectator") || 0 == stricmp(pTeamName, "Spectators")) && CVAR_GET_FLOAT("tsm_enabled") <= 0.0f;
+}
+
 const char* CHalfLifeTeamplay::TeamWithFewestPlayers()
 {
 	int i;
@@ -689,6 +700,8 @@ const char* CHalfLifeTeamplay::TeamWithFewestPlayers()
 	// Find team with least players
 	for (i = 0; i < num_teams; i++)
 	{
+		if (TSWatchTeam(team_names[i])) // H9: not a side to play on
+			continue;
 		if (teamCount[i] < minPlayers)
 		{
 			minPlayers = teamCount[i];
@@ -696,7 +709,7 @@ const char* CHalfLifeTeamplay::TeamWithFewestPlayers()
 		}
 	}
 
-	return pTeamName;
+	return pTeamName ? pTeamName : team_names[0];
 }
 
 

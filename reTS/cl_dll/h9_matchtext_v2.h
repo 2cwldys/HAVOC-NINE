@@ -199,6 +199,19 @@ struct TextPainter
 		BuyText(at, y, h - 1, text, c, x + w - 3 - at);
 	}
 
+	// ---- a flag or briefcase away from its base, at the right edge ----
+	// x, y: TS's icon there (32 pixels), which the caller draws on top; carrier: who has it, "" it lies somewhere
+	void Taken(float x, float y, int side, const char* carrier, bool mate, bool lit)
+	{
+		char t[64];
+		Clean(t, sizeof(t), carrier);
+		const cmdui::Rgb c = cmdui::SideCol(side);
+		const float h = 40, w = 40 + (t[0] ? ui.TextW(t, cmdui::F_BODY_BOLD, 20) + ui.S(26) : 0), x1 = x + 36, y0 = y - 4;
+		kit.Slab(x1 - w, y0, w, h, 7, cmdui::BG, 214, &c, lit ? 255 : 130);
+		if (t[0])
+			ui.Text(x - 4 - ui.S(10), y0 + h / 2, t, cmdui::F_BODY_BOLD, 20, mate ? cmdui::GOOD : cmdui::BAD, 255, cmdui::AL_RIGHT, 0, true, false);
+	}
+
 	// ---- Siege's objectives over the world ----
 	// level: 1 it is on a floor above, -1 below
 	void Objective(float x, float y, const char* label, int level)

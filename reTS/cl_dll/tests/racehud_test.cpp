@@ -699,7 +699,7 @@ static void CheckProtocol()
 	CHECK(RACE_MSG_STAT_SIZE == 6 + 2 + 1 + 2 + 4 * 4 + 2 * 4 + 4);
 	CHECK(RACE_MSG_STATE_SIZE == 4 + 4 + 4 + 2);
 	CHECK(RACE_MSG_NOTE_SIZE == 4 + 4 + 4);
-	CHECK(MAX_DOTS >= 32 && MAX_ROWS >= 32 && (RACE_PP_PLACE & 32) != 0);
+	CHECK(MAX_DOTS >= 128 && MAX_ROWS >= 128 && RACE_PP_PLACE == 63); // from place 64 on: RACE_PF_HIGH
 	CHECK(PixelSize(1280, 720) == 2 && PixelSize(1920, 1080) == 3 && PixelSize(1024, 768) == 2 && PixelSize(640, 480) == 1);
 	CHECK(PixelSize(800, 600) == 1 && PixelSize(1280, 1024) == 2 && PixelSize(2560, 1440) == 4 && PixelSize(320, 200) == 1);
 	static const int sizes[][2] = {{1280, 720}, {1920, 1080}, {1024, 768}, {800, 600}, {640, 480}, {1600, 900}, {1280, 1024}, {1366, 768}, {1440, 900}};
@@ -915,6 +915,9 @@ static void CheckRallyLayout()
 	CHECK(PlaceLayout(640, 4).suffix == 3);
 	CHECK(PlaceLayout(640, 9).suffix == 3);
 	CHECK(PlaceLayout(640, 10).suffix == 3);
+	p = PlaceLayout(1280, 128); // from place 100: three digits
+	CHECK(p.cells == 3 && p.x == 600 && p.suffixX == 648 && p.suffix == 3 && p.digit[0] == '1' && p.digit[1] == '2' && p.digit[2] == '8');
+	CHECK(PlaceLayout(640, 101).suffix == 0 && PlaceLayout(640, 111).suffix == 3 && PlaceLayout(640, 122).suffix == 1);
 	// the checkpoint counter (:1034-1054): x 16, +8, then 16 a cell (32 for two digits)
 	CpDraw d = CpLayout(1, 3);
 	CHECK(d.leftX == 16 && d.curX == 24 && d.slashX == 40 && d.totalX == 56 && d.rightX == 72 && d.curCells == 1);

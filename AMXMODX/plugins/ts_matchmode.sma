@@ -466,7 +466,7 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           47
+#define TSM_HANDS           48
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -888,6 +888,7 @@ new Float:g_rp_hand_at[MAXPL];
 new bool:g_hg_own[MAXPL];
 new Float:g_hg_at[MAXPL];
 new g_hg_key[MAXPL];
+new bool:g_hg_made[MAXPL];         // his hands are generated, as fw_updateclientdata read it for this update
 
 // Ambient music queue. One track at a time, for each player who has not turned it
 // off. The lengths are the files' own durations, so the next track is armed to start
@@ -1225,6 +1226,7 @@ new g_place_tier[MAXPL];          // the tier that placement asked for: the arm'
 new g_dbgfile[64];
 new g_mapname[32];
 new bool:g_map_h9 = true;    // this map plays the match mode (plugin_precache): H9's own, or its mapconfig says so
+new bool:g_map_tp = true;    // the map was started on teamplay rules (plugin_precache's mp_teamplay)
 
 new g_freeze_left = 0;
 new g_round_left = 0;
@@ -1311,34 +1313,34 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 // the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns. Nor is
 // the mining laser (45), a tool: Apollo RP's Dock Master sells it and its Crafting Bench makes it, nor the held flashlight (46),
 // Apollo RP's Flashlight item in the hand.
-new const TSM_LR_PRICE[47] =
+new const TSM_LR_PRICE[53] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SLOTS[47] =
+new const TSM_LR_SLOTS[53] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SUPPORT[47] =
+new const TSM_LR_SUPPORT[53] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[47][] =
+new const TSM_LR_NAME[53][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight"
+	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", ""
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -4927,7 +4929,8 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_smartpistol.mdl",
 	"h9/v_smartsmg.mdl",
 	"h9/v_mininglaser.mdl",
-	"h9/v_flashlight.mdl"
+	"h9/v_flashlight.mdl",
+	"h9/v_entmover.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -5026,6 +5029,11 @@ precache_hands()
 			continue;
 		}
 
+		// EntMod's phaser, weapon 52: where EntMod runs and the game library has the weapon
+		if (equal(g_hand_files[i], "h9/v_entmover.mdl") && (!cvar_exists("DF_entversion") || !cvar_exists("h9_entmover_answer")))
+		{
+			continue;
+		}
 		if (equal(g_hand_files[i], "h9/v_flashlight.mdl") && !g_has_flashlight)
 		{
 			continue;
@@ -5071,6 +5079,12 @@ precache_hands()
 			// droid copies
 			if ((set == TSM_HAND_MSRDROID || set == TSM_HAND_INSDROID)
 				&& (!(g_droid_listed[set - TSM_HAND_MSRDROID] || rp_set[set]) || equal(g_hand_files[i], "h9/v_mech", 9)))
+			{
+				continue;
+			}
+
+			// the phaser is an admin's tool: one copy, the default set's
+			if (set != TSM_HAND_DEFAULT && equal(g_hand_files[i], "h9/v_entmover.mdl"))
 			{
 				continue;
 			}
@@ -5669,6 +5683,7 @@ public plugin_precache()
 	{
 		teamplay = g_map_h9 || own == 1;
 	}
+	g_map_tp = teamplay;
 	set_cvar_num("mp_teamplay", teamplay ? 1 : 0);
 	if (cvar_exists("teamplay"))
 	{
@@ -7369,6 +7384,7 @@ public plugin_init()
 
 	// The matchmode hands. POST, so the game DLL has already filled CD_ViewModel;
 	// h9_customhands 0 simply stops overriding it and TS's own hands return next frame.
+	register_forward(FM_UpdateClientData, "fw_updateclientdata");
 	register_forward(FM_UpdateClientData, "fw_updateclientdata_post", 1);
 
 	register_forward(FM_GetGameDescription, "fw_gamedesc");
@@ -7679,6 +7695,12 @@ public plugin_cfg()
 		}
 		set_pcvar_num(g_cv_enabled, 0);
 		set_pcvar_num(g_cv_bots, here_bots);
+		// ts_matchmode.cfg and listenserver.cfg say mp_teamplay 1, for H9's maps. TS has chosen this map's rules already, and what asks later (rcbot, h9_compete) must
+		// hear those: a free for all is one. A roleplay map's team play is ARP_Core's to say.
+		if (!g_map_rp)
+		{
+			set_cvar_num("mp_teamplay", g_map_tp ? 1 : 0);
+		}
 		set_cvar_num("usecash", 0);
 		set_cvar_num("initial_cash", 1200);
 		set_cvar_num("cashforwin", 10000);
@@ -22742,6 +22764,28 @@ rp_note_hands(id)
 	g_rp_hand[id] = set + 1;
 }
 
+/// Before the game fills the update: whether this player's hands are generated, and the physics key that says so. The game copies the
+/// physics keys into the update, so the key goes out in the same one as the view model fw_updateclientdata_post swaps in; set after it,
+/// the key came one update late, and the default hands were seen first.
+public fw_updateclientdata(id, sendweapons, cd_handle)
+{
+	new mode = get_pcvar_num(g_cv_customhands);
+	new bool:made = false;
+	if (mode != 0 && mode != 2)
+	{
+		new Float:at = get_gametime();
+		if (at >= g_hg_at[id] || at + 1.0 < g_hg_at[id])
+		{
+			g_hg_at[id] = at + 0.5;
+			g_hg_own[id] = wears_own_hands(id);
+		}
+		made = !g_hg_own[id];
+	}
+	g_hg_made[id] = made;
+	hg_key(id, made);
+	return FMRES_IGNORED;
+}
+
 /*
  * The custom hands, written into the clientdata the server is about to send.
  *
@@ -22769,18 +22813,7 @@ rp_note_hands(id)
 public fw_updateclientdata_post(id, sendweapons, cd_handle)
 {
 	new mode = get_pcvar_num(g_cv_customhands);
-	new bool:made = false;
-	if (mode != 0 && mode != 2)
-	{
-		new Float:at = get_gametime();
-		if (at >= g_hg_at[id] || at + 1.0 < g_hg_at[id])
-		{
-			g_hg_at[id] = at + 0.5;
-			g_hg_own[id] = wears_own_hands(id);
-		}
-		made = !g_hg_own[id];
-	}
-	hg_key(id, made);
+	new bool:made = g_hg_made[id];
 
 	if (!mode)
 	{

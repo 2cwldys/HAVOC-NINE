@@ -65,8 +65,8 @@ enum
 {
 	MAX_LINE = 512, // the server's RACE_MAX_MARKS
 	MAX_CPS = 64,   // RACE_MAX_CHECKPOINTS
-	MAX_DOTS = 32,
-	MAX_ROWS = 32,
+	MAX_DOTS = 128, // RACE_MAX_RACERS
+	MAX_ROWS = 128,
 	NAME_LEN = 32,
 	TABLE_ROWS = 12,
 };
@@ -683,10 +683,10 @@ struct Painter
 		snprintf(lap, sizeof(lap), "%d", ClampI(m.lap, 0, 99));
 		snprintf(laps, sizeof(laps), "/%d", ClampI(m.laps, 0, 99));
 		if (m.place > 0)
-			snprintf(place, sizeof(place), "%d", ClampI(m.place, 0, 99));
+			snprintf(place, sizeof(place), "%d", ClampI(m.place, 0, 999));
 		else
 			snprintf(place, sizeof(place), "-");
-		snprintf(racers, sizeof(racers), "/%d", ClampI(m.racers, 0, 99));
+		snprintf(racers, sizeof(racers), "/%d", ClampI(m.racers, 0, 999));
 		Col thirdCol = DET;
 		third[0] = 0;
 		if (finished || retired)

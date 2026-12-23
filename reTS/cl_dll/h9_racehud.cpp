@@ -230,7 +230,7 @@ int MsgPos(const char* pszName, int iSize, void* pbuf)
 		Dot& d = s_m.dots[s_m.dotCount++];
 		d.index = READ_BYTE();
 		const int place = READ_BYTE();
-		d.place = place & RACE_PP_PLACE;
+		d.place = (place & RACE_PP_PLACE) + ((flags & RACE_PF_HIGH) != 0 ? RACE_PP_PLACE + 1 : 0);
 		d.finished = (place & RACE_PP_FINISHED) != 0;
 		d.retired = (place & RACE_PP_RETIRED) != 0;
 		d.x = (short)READ_SHORT();

@@ -29,6 +29,7 @@
 #include "parsemsg.h"
 #include "ts_hud.h"
 #include "demo_api.h"
+#include "h9_hands.h" // H9Hands_Carry
 #include "h9_sthud.h" // H9 Strategy: the bar in the command look
 #include "h9_stnote.h" // H9StNote_Live: a ghost being placed shuts it
 #include "h9_buywindow.h" // H9BuyWindow_KeepsMenu
@@ -57,6 +58,7 @@ static const int s_weaponColumn[] = {
 	/*40 laserrifle*/ 4, /*41 mechrocket*/ 4, /*42 mg42      */ 4, /*43 smartpistol*/2,
 	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1, /*47 sapperstorch*/1,
 	/*48 buildkit  */ 1, /*49 medpack   */ 1, /*50 sentrykit */ 1, /*51 satchel   */ 1,
+	/*52 entmover  */ 1,
 };
 
 // Per-tsweapon_t select-grid row (0..16), each weapon's s_weapon_info +0x85 byte, read from every
@@ -78,6 +80,7 @@ static const int s_weaponRow[] = {
 	/*44 smartsmg  */ 8, /*45 mininglaser*/15, /*46 flashlight*/ 7, // the melee column's free row
 	/*47 sapperstorch*/8, /*48 buildkit  */ 9, // Strategy's tools: the melee column's next free rows
 	/*49 medpack   */ 10, /*50 sentrykit */ 11, /*51 satchel   */ 12, // and the medpack, the sentry kit and the satchel, the rows after them
+	/*52 entmover  */ 13, // EntMod's entity mover, the row after those
 };
 
 // Per-tsweapon_t icon sprite base name → sprites/weapons/<name>.spr (the files the
@@ -95,6 +98,7 @@ static const char* const s_spriteName[] = {
 	"medpack", // 49: Strategy's medpack, its own picture (export-weapons/medpack, through smartpistol's hudsprite.mjs)
 	"sentrykit", // 50: Strategy's sentry kit, its own picture (export-weapons/sentrykit, through smartpistol's hudsprite.mjs)
 	"satchel", // 51: Strategy's satchel, its own picture once it is drawn (none: its name)
+	"entmover", // 52: EntMod's entity mover, its own picture (EntMod4, p_phaser.mdl through smartpistol's hudsprite.mjs)
 };
 // Strategy: his combat shield is the last cell of the tools' column while he has one (h9_sthud.h H9ST_BAR_SHIELD)
 static const int SHIELD_COL = 1, SHIELD_ROW = 16;
@@ -248,6 +252,7 @@ bool CHudTSWeaponBar::MsgFunc_WStatus(const char* pszName, int iSize, void* pbuf
 	if (type >= 0 && type < TSW_COUNT)
 	{
 		m_iClip[type] = owned ? clip : -1;
+		H9Hands_Carry(type, owned != 0); // H9: its generated hands are made ahead (h9_hands.cpp)
 		if (owned)
 			m_iFlags |= HUD_ACTIVE;
 	}

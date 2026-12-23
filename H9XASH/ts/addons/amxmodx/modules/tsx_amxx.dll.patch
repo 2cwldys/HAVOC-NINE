@@ -62,8 +62,8 @@ H9's changes in it
           it did nothing, also with another game library or a reTS before 9.
 
 Deployed file : tsx_amxx.dll
-Size          : 478720 bytes
-SHA256        : DA5F54A922BF1958585016C78BE0702D4D3FBB81AAD15E7A31BF366BBAD7B1B5
+Size          : 479232 bytes
+SHA256        : A416766ED5630199D3F9CE0C83C3C13E468A44FF295834848D9649365A5F0932
 Built         : 2026-12-18 (a bot that joins while the map loads: the rank entry found, not a NULL read); 2026-12-18 (weapon 49, the medpack: toolset v143, VS 2022 Build Tools); 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
@@ -148,3 +148,8 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           moduleconfig.cpp:229). Built from an empty folder with VS 2022 Build Tools, toolset v143, from the SDK commits in
           AMXMODX\H9-SOURCE.txt, the same project and settings as the build before. 479232 bytes,
           SHA256 : 25AD565A243CD5FC1A4DE0D6161B03C171301DF670E172925B1562F241C41E27.
+
+  modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-23)
+          Weapon 52, EntMod's entity mover: known by name; the tables hold one weapon more, so a custom weapon's statistics begin one
+          place later. Every source compiled again from an empty folder, as the build before. 479232 bytes,
+          SHA256 : A416766ED5630199D3F9CE0C83C3C13E468A44FF295834848D9649365A5F0932.

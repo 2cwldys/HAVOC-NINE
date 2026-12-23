@@ -1,4 +1,8 @@
 #include "plugin.h"
+int GameHasMover(void);
+int MoverInHand(edict_t *player);
+void WeaponForceOff(edict_t *player);
+void WeaponHolster(edict_t *player);
 #ifdef _WIN32
 #include <string.h>
 #else
@@ -23,7 +27,69 @@ static inline int &NW(edict_t *player, int off)
 // on a map where the entmod gate is off, so it never leaves the underlying weapon firing (the kung-fu).
 int EntmoverActive(edict_t *player)
 {
-	return NW(player, 0) >= 0x5a;
+	return NW(player, 0) >= 0x5a || (GameHasMover() && MoverInHand(player));
+}
+
+// ---- H9: the entity mover as a weapon of the game's own ----------------------------------------------
+// H9's game library has the phaser as weapon 52, with its place on the weapon bar (reTS\dlls\h9_entmover.cpp).
+// It gives it and takes it with a server command; the cvar its answer is in tells that it is there. In any other
+// game EntMod lays the phaser over the held weapon, as it always did.
+static cvar_t *GameAnswer(void)
+{
+	static cvar_t *answer = NULL;
+	static int looked = 0;         // once: the game library registers it as it loads, before any player is there
+	if (!looked)
+	{
+		looked = 1;
+		answer = CVAR_GET_POINTER("h9_entmover_answer");
+	}
+	return answer;
+}
+
+int GameHasMover(void) { return GameAnswer() != NULL; }
+
+// Gives the mover and puts it in the hand (1) or takes it away (0). 1 when it was given, or taken.
+int GameMover(edict_t *player, int have)
+{
+	char cmd[64];
+	sprintf(cmd, "h9_entmover %i %i\n", ENTINDEX(player), have ? 1 : 0);
+	SERVER_COMMAND(cmd);
+	SERVER_EXECUTE();
+	cvar_t *a = GameAnswer();
+	return a != NULL && a->string != NULL && strcmp(a->string, have ? "held" : "gone") == 0;
+}
+
+// The phaser is in the player's hand: the view model says so, whoever changed the weapon (the bar, the wheel, a death).
+int MoverInHand(edict_t *player)
+{
+	if (player->v.viewmodel == 0)
+		return 0;
+	const char *view = STRING(player->v.viewmodel);
+	return FStrEq(view, "models/h9/v_entmover.mdl") || FStrEq(view, "addons/EntMod/models/v_phaser.mdl");
+}
+
+// Every frame before the tool's own handling: the tool works while its weapon is in an admin's hand, and stops,
+// letting go of what it holds, when he takes another.
+void WeaponSync(edict_t *player)
+{
+	if (!GameHasMover())
+		return;
+	const int held = IsAlive(player) && MoverInHand(player) && IsAdmin(player, 0);
+	if (held && NW(player, 0) < 0x5a)
+	{
+		NW(player, 0) = 0x5a;
+		NW(player, 4) = 0;
+		NW(player, 8) = 0;
+		NW(player, 0x10) = 0;
+		NW(player, 0x28) = 0;
+	}
+	else if (!held && NW(player, 0) >= 0x5a)
+	{
+		if (NW(player, 4) != 0)
+			WeaponForceOff(player);
+		WeaponHolster(player);
+		NW(player, 0) = 0;
+	}
 }
 
 // PrimaryAttack @0x58360

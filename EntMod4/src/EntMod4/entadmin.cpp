@@ -26,7 +26,7 @@ int IsAdmin(edict_t *player, int flags)
 		return 0;
 
 	int idx = ENTINDEX(player);
-	if (idx < 1 || idx > 32)
+	if (idx < 1 || idx >= ENT_MAXPLAYERS) // H9: 128 players (the original: 32)
 		return 0;
 
 	if (flags == 0)

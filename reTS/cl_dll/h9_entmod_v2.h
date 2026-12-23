@@ -1,4 +1,4 @@
-// ---- H9 EntMod maps in the UI v2 look (cl_h9_entmod_ui 1): what EntMod says of the entity looked at ----------------------------------------------
+// ---- H9 EntMod maps in the UI v2 look (h9_customvgui 1): what EntMod says of the entity looked at ----------------------------------------------
 // EntMod has no menus: its tools are typed or bound commands, and it answers with lines. Two of them print about an entity in the corner of the screen:
 //   entmod_lookingat   Looking at 'func_wall' '0' / MODEL:'*12'('5') '14' FLAGS: 0 DEADFLAG: 0 / X: '1' Y: '2' Z: '3' / Movetype: 7 Solid: 4 / Mins: ... / Maxs: ...
 //   entmod_keys        Classname: func_wall, then for every key  Key: k \n Value: v

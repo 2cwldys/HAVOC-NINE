@@ -1656,8 +1656,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			H9Body_HideViewLegs(m_pStudioHeader, true);
 		// H9: the view model's arms (and v_melee's kick legs) in the local player's own model's colours (h9_hands.cpp)
 		const bool h9Hands = m_pCurrentEntity == gEngfuncs.GetViewModel();
+		bool h9HandsShow = true; // false: its generated picture is not there yet
 		if (h9Hands)
-			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
+			h9HandsShow = H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
 		else // H9: what a creature's body lacks, and its wounds (h9_gore.cpp)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
 		// H9: the rarity sheen of the weapon in the view model (h9_sheen.cpp; the renderer leaves the arms out)
@@ -1670,7 +1671,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		const int h9Skin = m_pCurrentEntity->curstate.skin;
 		if (h9Kit >= 0)
 			m_pCurrentEntity->curstate.skin = h9Kit;
-		StudioRenderModel();
+		if (h9HandsShow)
+			StudioRenderModel();
 		m_pCurrentEntity->curstate.skin = h9Skin;
 		H9TeamPaint_End(m_pStudioHeader);
 		if (h9Sheen)

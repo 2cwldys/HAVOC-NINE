@@ -1,24 +1,73 @@
-EntMod_MM.dll -- EntMod (reconstructed), a Metamod plugin for The Specialists on H9XASH.
+EntMod_MM.dll -- EntMod ("Ent Mod v4"), reconstructed from the shipped DLL, with HAVOC9 changes
+================================================================================================
 
-NOT a patch of an upstream binary. The original EntMod ("Ent Mod v4", Drunken_F00l / remortal,
-adminop.net) was abandoned with no source; it was reverse-engineered from the shipped EntMod_MM.dll /
-EntMod_i386.so into clean, recompilable C++ at EntMod4/src/EntMod4/ (faithful original) +
-EntMod4/src/h9/ (HAVOC9 additions). Metamod-only (the standalone game-DLL shim + entity trampolines
-were dropped; H9XASH runs Metamod-R).
+What this is
+------------
 
-Build:
-  Windows:  MSBuild EntMod4/src/EntMod4/msvc/EntMod.vcxproj /p:Configuration=Release;Platform=Win32;PlatformToolset=v143  -> EntMod4/dist/EntMod_MM.dll
-  Linux:    make -C EntMod4/src/EntMod4  -> EntMod_i386.so
+EntMod_MM.dll is built from a clean, recompilable C++ reconstruction of the abandoned EntMod
+("Ent Mod v4", Drunken_F00l / remortal, adminop.net), which shipped only as a binary with no source.
+It was reverse-engineered from the shipped EntMod_MM.dll / EntMod_i386.so into EntMod4/src/EntMod4/
+(the faithful original) and EntMod4/src/h9/ (the HAVOC9 additions). It is a Metamod-R plugin for The
+Specialists on the H9XASH engine. This file is the Windows build; EntMod_i386.so is the Linux build of
+the same source.
 
-HAVOC9 additions (src/h9): DF_admins admin parity (accept the h9_clientid Xash id as well as the
-engine auth id / SteamID; _entpass still required); the entmod / entmod_maps gate -- the tools turn
-ON when the map name contains "entmap" (the entmod-map naming convention), the map is one of the
-";"-separated names in the entmod_maps cvar, or the operator set "entmod_force 1"; inert otherwise.
-The gate sets the "entmod" cvar to the result (1 = live, 0 = inert) so it is visible in the console,
-and prints the decision each map ("[EntMod] map '<name>' -> tools ON/off"). While active the server
-de-ranks (no career XP / ELO) via the h9_compete.sma / h9_presence.sma entmod_map() gate. EntMod also
-registers all its commands with the engine (restored from the original, which the first
-reconstruction had dropped), so they appear in the console and run when typed.
+Deployed file : addons/EntMod/dlls/EntMod_MM.dll
+Built by      : EntMod4/src/build-windows.ps1 (MSBuild, Win32, Release, PlatformToolset v143)
+                -> EntMod4/dist/EntMod_MM.dll, deployed to H9XASH/ts/addons/EntMod/dlls and
+                EntMod4/win/addons/EntMod/dlls.
+Size          : 215040 bytes
+SHA256        : D45F818472684C279EA021412D1BC4F14D2B967667A3D8DE06E662FBD2E7CFF3
+Source base   : the shipped EntMod_MM.dll (295016 bytes), reverse-engineered to source; the standalone
+                game-DLL shim and entity trampolines were dropped, since H9XASH runs Metamod-R.
+Latest change : the phaser as a weapon of HAVOC 9's, and the real health of what you look at (item 8).
 
-2026-12-14: room for every entity (gpGlobals->maxEntities, GoldSrc and Xash) and 128 players: the table of 1024 was overrun by a map with
-more, h9_tsrp_hive, and the server crashed. EntMod4/patches/EntMod_MM.dll.patch, item 7. Built by build-windows.ps1.
+The chain (newest last)
+-----------------------
+
+1. Reconstruction, Windows + Linux build, H9XASH wiring, DF_admins parity. The decompiled binary was
+   rebuilt as nine source modules (util, strutil, beam, entfuncs, dispatch, weaponcore, admintools,
+   entmover, dll) plus the Metamod glue, with the H9 layer in src/h9. Builds to Windows (MSBuild) and
+   Linux (make). DF_admins.txt admin recognition accepts the h9_clientid Xash id as well as the engine
+   auth id / SteamID; _entpass is still the password. (The real DF_admins.txt is gitignored;
+   DF_admins.example.txt is the committed template.)
+
+2. HAVOC9 gate. Loaded on every map but inert unless the map name contains "entmap", the map is one of
+   the ";"-separated names in the entmod_maps cvar, or the operator set entmod_force 1. The entmod
+   cvar is a state readout the gate sets each map (1 = tools live, 0 = inert). While active the server
+   de-ranks (no career XP / ELO) through the AMXX entmod_map() gate. The decision is printed to the
+   server console each map ("[EntMod] map '<name>' -> tools ON/off").
+
+3. Console-command registration restored. The original registered its commands with the engine; the
+   first reconstruction had dropped that and only caught them through the ClientCommand hook, so they
+   never showed in the console and were not recognised on a listen server. Every command (e_*, es_*,
+   t_*, mm_*, entmod_*, weapon_entmover) registers again, so they appear in the console and run when
+   typed. Added entmod_myid, which privately prints a player's own ids so they can be added to
+   DF_admins.txt.
+
+4. sv_cheats with the tools. The tools (equipping the entmover, spawning, noclip, giving weapons) are
+   cheat-protected, so they did nothing with sv_cheats 0. The gate now sets sv_cheats 1 while the tools
+   are live and back to 0 otherwise.
+
+5. weapon_entmover toggles off. Typing weapon_entmover again while the tool is out now holsters it and
+   restores the player's real weapon.
+
+6. The entity mover blocks the underlying weapon's attack wherever it is equipped. The mover's per-frame
+   handling -- which clears the attack button each frame so the real weapon never fires -- ran only
+   while the entmod gate was active, so with the tool equipped off an entmap (through the console) the
+   held weapon still fired its normal attack: the melee "kung fu" on reTS. It now runs whenever the
+   mover is out (NewWeapons id >= 0x5a), gate or not, so attacking only moves entities.
+
+7. Room for every entity and every player (2026-12-14). The entity-save table was char Entities[1024 * 0x640], as in the
+   original, and was written for every entity of every map, tools on or off, without a look at the number. Entity 1024 and
+   on wrote over the plugin's own data behind the table, and number 2,362 over its gpGlobals: h9_tsrp_hive has about that
+   many, so a server now and then crashed in EntMod_MM.dll (offset 0x42B8) while that map loaded. The table is now made as
+   large as the engine's own limit says (gpGlobals->maxEntities, which GoldSrc and Xash both have) and grows when needed
+   (EntSlot, EntSlotsClear in admintools.cpp). The players' tables had 32 slots and now have 128 (ENT_MAXPLAYERS).
+   Seen in a game: the hive loaded again and again between adventure and space maps with 64 slots; before, the fourth
+   time crashed.
+
+8. The phaser as a weapon, and health (2026-12-23). With a game library that has the entity mover (HAVOC 9's mp.dll, weapon 52), weapon_entmover asks it
+   for the weapon (h9_entmover) and the tool works while that weapon is in the hand; with any other library everything is as before. The line about
+   the thing you look at says its real health: it is a number with a fraction and was printed as a whole one, which reads 0. The admin commands know
+   128 players. Files: weaponcore.cpp, dispatch.cpp, dll.cpp,
+   admintools.cpp, entadmin.cpp, entmod_decl.h.

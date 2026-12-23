@@ -714,7 +714,15 @@ void ClientCommand(edict_t* pEntity)
 		}
 		else if (player->pev->iuser1 != 0) // @0x9da2a: a player in any spectator mode
 		{
-			if (player->m_flTSRespawnTime < 0)
+			if (TSWatchTeam(player->m_szTeamName)) // H9: he chose to watch
+			{
+				if (gpGlobals->time > player->m_flSpecMsgTime)
+				{
+					player->m_flSpecMsgTime = gpGlobals->time + 1.0f;
+					TSHudMessageOne(0, 0, 0, 16, 20, TS_WATCH_LINE, player->pev);
+				}
+			}
+			else if (player->m_flTSRespawnTime < 0)
 			{
 				if (gpGlobals->time > player->m_flSpecMsgTime)
 				{

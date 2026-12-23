@@ -156,8 +156,8 @@ inline bool LastLapLit(float flTime)
 // ---- the place (rallyhud.cpp:1057-1095) ------------------------------------------------------------------------------------------------------
 struct PlaceDraw
 {
-	int cells;       // 1 or 2 digits
-	char digit[2];
+	int cells;       // 1 or 2 digits, 3 from place 100 (128 players: not in HL Rally)
+	char digit[3];
 	int x;           // the first digit's x
 	int suffixX;
 	int suffix;      // 0 st, 1 nd, 2 rd, 3 th
@@ -165,14 +165,23 @@ struct PlaceDraw
 
 inline PlaceDraw PlaceLayout(int screenWidth, int place)
 {
-	PlaceDraw p = {1, {'0', '0'}, 0, 0, 3};
-	place = ClampI(place, 0, 99);
-	const int tens = place / 10, leftover = place % 10;
+	PlaceDraw p = {1, {'0', '0', '0'}, 0, 0, 3};
+	place = ClampI(place, 0, 999);
+	const int tens = place / 10 % 10, leftover = place % 10;
 	if (place < 10)
 	{
 		p.x = screenWidth / 2 - 24;
 		p.digit[0] = (char)('0' + place);
 		p.suffixX = p.x + 16;
+	}
+	else if (place >= 100)
+	{
+		p.cells = 3;
+		p.x = screenWidth / 2 - 40;
+		p.digit[0] = (char)('0' + place / 100);
+		p.digit[1] = (char)('0' + tens);
+		p.digit[2] = (char)('0' + leftover);
+		p.suffixX = p.x + 48;
 	}
 	else
 	{

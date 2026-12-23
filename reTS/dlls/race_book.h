@@ -23,7 +23,7 @@ enum RaceEvent
 	RACE_EV_WRONGWAY,   // the checkpoint passed last, entered again
 };
 
-const int RACE_MAX_RACERS = 32;
+const int RACE_MAX_RACERS = 128; // every player slot (MAX_PLAYERS)
 const int RACE_MAX_CHECKPOINTS = 64;
 const float RACE_AWAY_SECONDS = 2.0f; // moving away from the next checkpoint this long is the wrong way
 const float RACE_AWAY_SPEED = 60.0f;  // slower than this (units a second) is neither towards nor away

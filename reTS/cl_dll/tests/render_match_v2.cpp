@@ -26,7 +26,7 @@ static void CheckRule()
 		{"maps/h9_up_lift.bsp", 1, true}, {"maps/ts_lobby.bsp", 1, true}, // the server plays the match mode there
 		// TS's own team deathmatch on its own maps, whatever is said
 		{"maps/h9_tdm_x.bsp", -1, true}, {"maps/h9_tdm_x.bsp", 0, true}, {"maps/H9_TDM_X.bsp", 0, true},
-		// deathmatch, with mp_teamplay or without, and Capture the Briefcase: never
+		// deathmatch, with mp_teamplay or without, and Capture the Briefcase: no match mode's (they are K_PLAIN, CheckKinds)
 		{"maps/ts_lobby.bsp", -1, false}, {"maps/ts_lobby.bsp", 0, false}, {"maps/ctb_deadheat.bsp", -1, false}, {"maps/ctb_deadheat.bsp", 0, false}, {"maps/h9_dm_x.bsp", -1, false},
 		{"maps/h9_dm_x.bsp", 0, false}, {"maps/h9_ctb_x.bsp", -1, false}, {"maps/h9_ctb_x.bsp", 0, false}, {"maps/h9_up_lift.bsp", 0, false},
 		// those with a look of their own
@@ -40,8 +40,8 @@ static void CheckRule()
 static void CheckKinds()
 {
 	static const struct { const char* map; int said; bool race, entmod; Kind kind; } k[] = {
-		{"maps/h9_up_lift.bsp", -1, false, false, K_MATCH}, {"maps/h9_tdm_x.bsp", 0, false, false, K_MATCH}, {"maps/ts_lobby.bsp", 0, false, false, K_NONE}, {"maps/ctb_deadheat.bsp", -1, false, false, K_NONE},
-		{"maps/rc_rally01.bsp", -1, false, false, K_RACE}, {"maps/rc_rally01.bsp", 0, true, false, K_RACE}, {"maps/ts_track.bsp", 0, true, false, K_RACE}, {"maps/ts_track.bsp", 0, false, false, K_NONE},
+		{"maps/h9_up_lift.bsp", -1, false, false, K_MATCH}, {"maps/h9_tdm_x.bsp", 0, false, false, K_MATCH}, {"maps/ts_lobby.bsp", 0, false, false, K_PLAIN}, {"maps/ctb_deadheat.bsp", -1, false, false, K_PLAIN},
+		{"maps/rc_rally01.bsp", -1, false, false, K_RACE}, {"maps/rc_rally01.bsp", 0, true, false, K_RACE}, {"maps/ts_track.bsp", 0, true, false, K_RACE}, {"maps/ts_track.bsp", 0, false, false, K_PLAIN}, {"maps/h9_dm_x.bsp", 0, false, false, K_PLAIN}, {"maps/h9_ctb_x.bsp", -1, false, false, K_PLAIN},
 		{"maps/the_betterthanbest_entmap.bsp", 0, false, true, K_ENTMOD}, {"maps/The_BetterThanBest_EntMap2.bsp", -1, false, false, K_ENTMOD}, {"maps/ts_lobby.bsp", 0, false, true, K_ENTMOD},
 		{"maps/h9_up_lift.bsp", 1, false, true, K_MATCH}, // a match map with the tools forced on is still the match's
 		{"maps/h9_st_rustwater.bsp", 1, false, true, K_NONE}, {"maps/tsrp_neuropolis.bsp", 0, true, true, K_NONE}, {"maps/adv_space.bsp", 0, false, true, K_NONE}, {"", -1, true, true, K_NONE}};

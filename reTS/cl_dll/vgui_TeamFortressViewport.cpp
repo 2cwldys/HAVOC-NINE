@@ -1982,10 +1982,11 @@ bool TeamFortressViewport::KeyInput(bool down, int keynum, const char* pszCurren
 		int iMenuID = m_pCurrentMenu->GetMenuID();
 
 		// Get number keys as Input for Team/Class menus
-		if (iMenuID == MENU_TEAM || iMenuID == MENU_CLASS)
+		const bool rallyMain = iMenuID == MENU_INTRO && H9CarMenu_MenuUp(); // its buttons carry the keys 1 to 4
+		if (iMenuID == MENU_TEAM || iMenuID == MENU_CLASS || rallyMain)
 		{
 			// Escape gets you out of Team/Class menus if the Cancel button is visible
-			if (keynum == K_ESCAPE)
+			if (keynum == K_ESCAPE && !rallyMain)
 			{
 				if (H9CarMenu_MenuUp() || (iMenuID == MENU_TEAM && 0 != g_iTeamNumber) || (iMenuID == MENU_CLASS && 0 != g_iPlayerClass))
 				{

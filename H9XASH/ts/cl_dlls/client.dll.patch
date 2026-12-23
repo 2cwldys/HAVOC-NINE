@@ -74,10 +74,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
-Size          : 4641280 bytes
-SHA256        : E86B91895FA1C3C59E9BC2415C2800E186D4182847800B271A5F45265BC19FAA
-MD5           : A9449EA4801FBA887D3A60192D55003F
-mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
+Size          : 4661248 bytes
+SHA256        : 4B32830D9FEB26BCCBF238EFE865D1DD9A5B838E0DC12F68AE4C537C6194B5BE
+MD5           : 4275625E0FBE5D25D29B49EAE467FD02
+mp.dll        : 1662464 bytes, SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3482,3 +3482,19 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Not tried: more than one human player.
    DEPLOYED 2026-12-23 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
    43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 E86B91895FA1C3C59E9BC2415C2800E186D4182847800B271A5F45265BC19FAA.
+377. The new look in every mode, one switch for it, the hands without a blink, the entity mover, and the career badges back (2026-12-23; branch
+   strategy-mode; with mp.dll change 168 and ts_matchmode; the patch 1.75a)
+   h9_customvgui is 0, 1 or 2 (h9_customvgui.h, h9_matchui.cpp): 1 the UI v2 look, now in plain Deathmatch, Team Deathmatch and Capture the Briefcase too;
+   2 H9's purple with the HUD, menus and scoreboard of before; 0 TS 3.0's own. cl_h9_entmod_ui is gone: a saved 0 becomes h9_customvgui 2, once.
+   Scoreboard: the career badges of h9_presence stand beside the names again, watchers have a strip of their own, and an EntMod map names no side
+   (h9_board_v2.h, vgui_ScorePanel.cpp).
+   Hands (h9_hands.cpp, h9_handsbake.cpp, StudioModelRenderer.cpp): the default hands blinked in while the model changed and changed back, because a
+   picture made again was freed after the new one of the same name had taken its place. It is freed first; the hands of the weapons one carries are
+   made ahead; a view model waits for its hands for at most a second.
+   Weapon 52, the entity mover: ev_ts.cpp, ts_weaponbar.cpp, ts_buymenu.cpp, ts_weapon_info; its view model in h9_ownweapons.cpp.
+   Races and rallies: every table by player slot holds 128 (h9_rallysnd.cpp, h9_racehud*, h9_rallycar.cpp, h9_racefx.cpp, h9_rallyfx.cpp).
+   Tests: racehud_test 3332, strategy_test 472, weaponslots_test 34 checks; render_board_v2 and render_match_v2 looked at. Tried hidden: team deathmatch with
+   the real h9_presence and a stand-in site (badges), an EntMod map (phaser in the hand, a test player grabbed and moved, FREE FOR ALL), model changes there
+   and back with the old client (blinks) and this one (does not). Not tried: more than one human player.
+   INSTALLED 2026-12-23 (cmake --build reTS\build-win32 --config Release --target client hl, no game running); the pair is mp.dll SHA256
+   3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4, client.dll SHA256 4B32830D9FEB26BCCBF238EFE865D1DD9A5B838E0DC12F68AE4C537C6194B5BE.

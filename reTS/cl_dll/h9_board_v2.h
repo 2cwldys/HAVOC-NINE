@@ -49,8 +49,7 @@ struct Model
 	int sides = 2; // how many play, 2 to 4; 1: nobody plays in teams, side[0] is everybody (team 0)
 	Side side[4];
 	char where[160] = {}; // the server, the map, how many play
-	char spectators[256] = {};
-	int numSpectators = 0;
+	std::vector<Row> watchers; // who watches: the foot has their names and career badges
 	bool kills = true, assists = true, lives = false; // the columns the server feeds
 	const char* scoreCap = "SCORE"; // "K" where the frags are kills and nothing else is counted
 	bool close = false;                               // a box to close it with (a spectator's board stays up)
@@ -528,17 +527,7 @@ struct Painter
 				ui.Icon(ClassIcon(r.cls), clsX + 1, mid - P(8), P(16), r.dead ? cmdui::FAINT : col);
 		}
 		if (r.level >= 0)
-		{
-			tex = image ? image(ctx, IMG_LEVEL, r.level, (int)lv) : 0;
-			if (tex)
-				Picture(tex, bx, floorf(y + (h - lv) / 2), lv, lv, r.dead ? 190 : 255);
-			else
-			{
-				char l[8];
-				snprintf(l, sizeof(l), "%d", r.level);
-				ui.Text(bx + lv / 2, mid, l, cmdui::F_MONO, F(14), r.me ? cmdui::TEXT : cmdui::PURPLE, 255, cmdui::AL_CENTRE, 0, true, false);
-			}
-		}
+			Badge(r, bx, y + h / 2, lv, r.dead ? 190 : 255);
 		// the figures
 		char t[24];
 		const int v[C_COUNT] = {r.score, r.kills, r.deaths, r.assists, 0, r.ping};
@@ -697,14 +686,55 @@ struct Painter
 			kit.Keycap(hx - tw - P(7) - kw, fm - P(10), hint[i][0], F(20), cmdui::ST_NORMAL, F(12));
 			hx -= tw + P(7) + kw + P(18);
 		}
-		if (m.numSpectators > 0)
+		if (!m.watchers.empty())
+			DrawWatchers(m, L, fm, hx - P(10));
+	}
+
+	// The watchers from the left end of the foot to right: each with his career badge, as in a row, and under the mouse like one. "+N" for those with no room.
+	void DrawWatchers(const Model& m, const Layout& L, float mid, float right)
+	{
+		char t[96];
+		const int all = (int)m.watchers.size();
+		snprintf(t, sizeof(t), "SPECTATORS (%d)", all);
+		float x = (float)ui.Text(L.X + P(20), mid, t, cmdui::F_DISPLAY, F(10), cmdui::MUTED, 255, cmdui::AL_LEFT, 1.5f, true) + P(14);
+		const float lv = floorf(P(28)), tall = P(34), more = (float)ui.TextW("+128", cmdui::F_BODY, F(18)) + P(12);
+		for (int i = 0; i < all; i++)
 		{
-			char t[40];
-			snprintf(t, sizeof(t), "SPECTATORS (%d)", m.numSpectators);
-			const int e = ui.Text(L.X + P(20), fm, t, cmdui::F_DISPLAY, F(10), cmdui::MUTED, 255, cmdui::AL_LEFT, 1.5f, true);
-			ui.Fit(line, sizeof(line), m.spectators, cmdui::F_BODY, F(18), hx - e - P(24));
-			ui.Text(e + P(14), fm, line, cmdui::F_BODY, F(18), cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+			const Row& r = m.watchers[i];
+			const float badge = r.level >= 0 ? lv + P(3) : 0;
+			const int font = r.me ? cmdui::F_BODY_BOLD : cmdui::F_BODY;
+			const float room = right - x - badge - (i + 1 < all ? more : 0);
+			const float want = (float)ui.TextW(r.name, font, F(18));
+			if (want > room && (i > 0 || room < P(40)))
+			{
+				snprintf(t, sizeof(t), "+%d", all - i);
+				if (x + ui.TextW(t, cmdui::F_BODY, F(18)) <= right)
+					ui.Text(x, mid, t, cmdui::F_BODY, F(18), cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
+				return;
+			}
+			ui.Fit(t, sizeof(t), r.name, font, F(18), room);
+			if (badge > 0)
+				Badge(r, x, mid, lv, 255);
+			const cmdui::Rgb c = r.muted ? cmdui::BAD : (r.talking ? cmdui::GOOD : (m.hover == r.slot ? cmdui::ORANGE : cmdui::TEXT));
+			const float to = (float)ui.Text(x + badge, mid, t, font, F(18), c, 255, cmdui::AL_LEFT, 0, true);
+			if (hits)
+				hits->push_back({x, mid - tall / 2, to - x, tall, badge, r.slot});
+			x = to + P(16);
 		}
+	}
+
+	// a career badge, lv x lv, on the line mid; its number where the picture is missing
+	void Badge(const Row& r, float x, float mid, float lv, int a)
+	{
+		const int tex = image ? image(ctx, IMG_LEVEL, r.level, (int)lv) : 0;
+		if (tex)
+		{
+			Picture(tex, x, floorf(mid - lv / 2), lv, lv, a);
+			return;
+		}
+		char l[8];
+		snprintf(l, sizeof(l), "%d", r.level);
+		ui.Text(x + lv / 2, mid, l, cmdui::F_MONO, F(14), r.me ? cmdui::TEXT : cmdui::PURPLE, 255, cmdui::AL_CENTRE, 0, true, false);
 	}
 };
 } // namespace h9board

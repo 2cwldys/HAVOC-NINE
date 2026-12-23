@@ -111,10 +111,10 @@ struct Painter
 		snprintf(c[0].big, sizeof(c[0].big), "%d", ClampI(m.lap, 0, 99));
 		snprintf(c[0].small, sizeof(c[0].small), "/%d", ClampI(m.laps, 0, 99));
 		if (m.place > 0)
-			snprintf(c[1].big, sizeof(c[1].big), "%d", ClampI(m.place, 0, 99));
+			snprintf(c[1].big, sizeof(c[1].big), "%d", ClampI(m.place, 0, 999));
 		else
 			snprintf(c[1].big, sizeof(c[1].big), "-");
-		snprintf(c[1].small, sizeof(c[1].small), "/%d", ClampI(m.racers, 0, 99));
+		snprintf(c[1].small, sizeof(c[1].small), "/%d", ClampI(m.racers, 0, 999));
 		c[1].col = m.place == 1 ? cmdui::WARN : cmdui::TEXT;
 		char line[40] = {};
 		cmdui::Rgb lc = cmdui::MUTED;
@@ -134,7 +134,7 @@ struct Painter
 		snprintf(c[0].small, sizeof(c[0].small), "/%d", ClampI(m.laps, 0, 99));
 		snprintf(c[1].big, sizeof(c[1].big), "%d", ClampI(rm.cpCur, 0, 99));
 		snprintf(c[1].small, sizeof(c[1].small), "/%d", ClampI(m.cpTotal > 0 ? m.cpTotal : rm.cpTotalNote, 0, 99));
-		const int place = m.place > 0 ? ClampI(m.place, 0, 99) : 1;
+		const int place = m.place > 0 ? ClampI(m.place, 0, 999) : 1;
 		char ord[12];
 		racehud::Ordinal(ord, sizeof(ord), place);
 		snprintf(c[2].big, sizeof(c[2].big), "%d", place);

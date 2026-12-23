@@ -49,7 +49,7 @@ public:
 	bool GetView(const std::string& path, ViewInfo& out);
 
 	// A bake of this view model's picture of this kind for the current player model. Priority 0 runs before 1, and 1 before 2.
-	// Asking again for one that is waiting or running does nothing.
+	// Asking again for one that is waiting moves it up when the new priority is before its own, and otherwise does nothing.
 	void Request(const std::string& path, int kind, int priority);
 
 	// One finished bake of the current player model, or false when there is none

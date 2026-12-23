@@ -43,9 +43,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
-Size          : 1501184 bytes
-SHA256        : B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8
-MD5           : 43CA76F7B3CD3436EB99574CBD223FF2
+Size          : 1662464 bytes
+SHA256        : 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4
+MD5           : AB04F78FFBB2B4EFF0A11F4A1D3B7AA7
 client.dll    : 3670016 bytes (its own client.dll.patch)
 SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1836,3 +1836,11 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Several starts of a dedicated server: a tank wrecked the line and went on, with 0 it stopped, an APC stopped. No player has driven it yet.
    DEPLOYED 2026-12-23 as one pair (no game running):
    mp.dll SHA256 43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 41DC6C55120772E4E2C57B417CA9C3EFE6E3D71C384DF5268339FA655452048F.
+168 (2026-12-23; branch strategy-mode; with client.dll item 377; the patch 1.75a)
+   Team Deathmatch and Capture the Briefcase keep nobody on "Spectator" who did not ask for it: a joiner is on no side until he has one
+   (TSWatchTeam; teamplay_gamerules.cpp, client.cpp, player.cpp; reTS\reference\DEVIATIONS.md).
+   Weapon 52, the entity mover (EntMod's phaser): dlls\h9_entmover.cpp (new; server command h9_entmover, cvar h9_entmover_answer), ts_weapon_info, ts_gun,
+   ts_weapons, TS_util, ts_worldgun, game.cpp. Never sold, dropped or picked up; its models are sent only where EntMod runs.
+   Races and rallies hold 128 players in every table (race_book.h, race.h, race.cpp, h9_rally_srv.cpp, h9_rally_snd.cpp, pm_shared\h9_rally.cpp).
+   Tests: race_test 123, rally_test 158 checks. Tried hidden with puppets on ts_dojo and the_betterthanbest_entmap.
+   INSTALLED 2026-12-23 as one pair (no game running): mp.dll SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4, client.dll SHA256 4B32830D9FEB26BCCBF238EFE865D1DD9A5B838E0DC12F68AE4C537C6194B5BE.

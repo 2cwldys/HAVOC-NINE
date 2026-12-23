@@ -227,6 +227,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_buyauto` | `1` | the equipment menu comes up by itself when the server opens a buy window (1), in the freeze of a round under tsm_loadoutrework 1; 0: only the buy key (bind one to "buy") | client library |
 | `cl_h9_charnames` | `1` | the scoreboard on roleplay and adventure maps: the name of the character (1), the player's name behind it as well (2), the player's name only (0). | client library |
 | `cl_h9_ctxmenu` | `1` | the menu of the use key (E) on a player (1): a list of what you can do to him, with a cursor, in place of the exchange offer; greyed rows say why they cannot be chosen. | client library |
+| `cl_h9_entmod_ui` | (empty) | the EntMod maps' own switch for a day (1.75), h9_customvgui now: a 0 saved then becomes h9_customvgui 2, once | client library |
 | `cl_h9_faction_place` | (empty) | "": in the middle, as large as at first | client library |
 | `cl_h9_factionwin` | `1` | /faction as a window (1), where the server has it (arp_h9_faction_window); 0: its text menus. | client library |
 | `cl_h9_footprints` | `1` | prints of feet (1): in snow and in sand, both renderers; wet ones for about 10 steps after a rain puddle, a little green from acid rain, carried indoors, dry in about a minute; bloody boots print blood instead. Not under cl_h9_gore | client library |
@@ -256,6 +257,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_linkicons` | `1` | the scoreboard's link icons (1): a green chain on a proven havoc9.org account, a red broken one on anyone else, H9's grey helmet on a bot; 0 leaves them out. | client library |
 | `cl_h9_marks` | `1` | the marks a server shows through the walls (1): Assault's capture points, Capture the Uplink's zones and uplink, Capture the Flag's flags and pads, drawn on the screen | client library |
 | `cl_h9_marks_strip` | `1` | the row of those marks under the top notices (1) | client library |
+| `cl_h9_match_ui` | `1` | the match modes (Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior, every h9_tdm_ map) and the race and rally maps wear the dark | client library |
 | `cl_h9_minimize` | `1` | the "_" and "^" on ARP windows and menus, and the tabs of minimized windows (0: none) | client library |
 | `cl_h9_minimized` | (empty) | what is kept rolled up, closed or minimized, on every server and in later games: HUD panels by title, windows by kind and title; empty keeps nothing. | client library |
 | `cl_h9_muzzlecrack` | `1` | the crack of a weapon fired towards you (1) | client library |
@@ -314,8 +316,6 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
-| `cl_h9_match_ui` | `1` | the match modes (Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior, every h9_tdm_ map) and the race and rally maps wear the dark HUD, side window and scoreboard of Strategy (1); 0 their look before. Plain Deathmatch, Team Deathmatch and Capture the Briefcase never wear it | client library |
-| `cl_h9_entmod_ui` | `1` | EntMod maps (entmap in the name, or a server with `entmod 1`) wear the dark HUD: a card for the thing you look at, the chat, the scoreboard and the equipment menu (1); 0 the old look, exactly as it was. EntMod's commands are the same with both | client library |
 | `cl_h9_st_teamcolors` | `1` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red (st_side1_color to st_side4_color) wear that colour and its emblem (1); 0 as the models | client library |
 | `cl_h9_st_ui` | `1` | the new look of Strategy's HUD, command view, scoreboard and E menus (1); 0: the look of before. | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
@@ -375,8 +375,9 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |
 | `h9_corpse_dm` | `10` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
-| `h9_customvgui` | `1` | H9's purple (1), or The Specialists 3.0's own colours (0): TS's own menus and scoreboard in Half-Life's orange and in Arial, as TS 3.0 has them; H9's panels, the HUD and its | client library |
+| `h9_customvgui` | `1` | how the game's menus and HUD look: 1 H9's dark look in every mode, 2 H9's purple with the HUD, menus and scoreboard of before, 0 The Specialists 3.0's own. | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
+| `h9_entmover_answer` | (empty) | The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
 | `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
 | `h9_gore` | `1` | 1: a killing blow, or hits on a body, can take off a head, an arm or a leg, of players, bots and the adventure's monsters. | server library |

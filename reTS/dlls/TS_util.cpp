@@ -90,6 +90,12 @@ void TSPrecache(void)
 	const bool strategy = TS_StrategyToolsHere();
 	for (int i = 0; i < TSW_COUNT; i++)
 	{
+		if (i == TSW_ENTMOVER)
+		{
+			extern void H9EntMover_Precache();
+			H9EntMover_Precache(); // H9: EntMod's phaser: the view model alone, and only where EntMod runs
+			continue;
+		}
 		if (TS_IsStrategyTool(i) && !strategy)
 			continue; // H9: Strategy's tools, only on a Strategy map (ts_weapons.cpp TS_StrategyToolsHere)
 		const s_weapon_info *wi = get_weapon_info((tsweapon_t)i);
