@@ -2972,6 +2972,11 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     rcbot_st_wptfree 1: no way over a waypoint that a building or a parked vehicle stands on.
   * rcbot_st_air 1 (the default; CHANGE 43, not tried in a game): a bot in a Helicopter's or Gunship's armed seat fires its gun at what that gun
     reaches: door guns at men, buggies and Helicopters, the chin gun also at armour and buildings, the pilot's pods at vehicles, buildings and groups.
+  * rcbot_st_suppress 1 (the default; CHANGE 51, not tried in a game): when the enemy a bot fought goes out of its sight it fires bursts for 2.6
+    seconds at the place where it last saw him, 300 to 2000 units off, while others of its side are near; two at one place at the most, nobody of
+    its side in the line, and it keeps enough rounds. With the M60 or MG42 it kneels for it. It never knows more than that place.
+  * rcbot_st_cover 1 (the default; CHANGE 51, not tried in a game): a bot that comes to stand behind something low with an enemy in sight stays up to
+    seven seconds: up to fire, down to load, when it is hit and in between. Then it goes on with its order. The AI soldiers do neither.
   * rcbot_st_gunners 1 (the default; CHANGE 46, not tried in a game): bot gunners of tanks, APCs, trucks and buggies aim ahead of what moves, fire
     only when the gun points there, and hold fire with their own side in the line. At men a tank's gunner uses the coaxial gun while the cannon loads.
     A designed vehicle's grenade launcher, light cannon, rockets and missile are aimed with their own figures (CHANGE 47; needs the mp.dll that
