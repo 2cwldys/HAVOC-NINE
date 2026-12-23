@@ -342,6 +342,15 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    ANSWERS TO WHAT IT HAS MET (compiled and the rules tested, not tried in a game). It remembers the armour, aircraft and men on foot its side has
+    seen lately (it forgets them bit by bit every 45 seconds). CLASSES (st_ai_classes 1): its bots' shares (10.5) grow by 3 in 100 Heavies for each
+    enemy tank up to three, by 5 Breachers and 2 Heavies while it attacks a building, by 3 Medics against eight or more men on foot and, with no
+    armour about, 3 Marksmen; a bot changes at its next respawn, within the caps, and people's classes and the place kept open for them are not
+    touched. VEHICLES (st_ai_designs 1, with st_veh_custom 1): a stock design is fitted before it is ordered. Against tanks: an APC with a light
+    cannon beside its MG, a heavy tank with a light cannon for its heavy MG, two more plates in front and one more on the sides. Against aircraft: a
+    heavy MG on the APC and the light tank. Against many men: a heavy MG on the APC, rockets on the light tank, a grenade launcher on the buggy, an
+    MG on the artillery, reactive plates or a cage once researched. Every second vehicle of a kind stays as it is, but against tanks. Only what is
+    researched, light enough and within its credits (else the stock one), paid in full; saved designs, helicopters and the walker stay as they are.
     WHERE ITS DEAD BOTS COME BACK (st_ai_spawns 1; compiled and its rules tested, not tried in a game): two of three at the spawn point nearest a
     place of its own under attack (all of them from six enemies on), the others nearest the target of the attack under way, an Engineer nearest a
     frame that waits for builders; with none of these at the front, as before. Never at a spawn point with three enemies at it, and not on a
@@ -3734,6 +3743,9 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_classes                1      its bots' classes lean to what it has met (3.8); 0: fixed shares   not run
+  st_ai_designs                1      its vehicles are fitted for the enemy it has met (3.8); 0: the     not run
+                                      stock designs as they are
   st_ai_spawns                 1      its dead bots come back where they are needed (3.8); 0: at the not run
                                       front
   st_ai_walls                  1      walls where its buildings were attacked (3.8)                  not run

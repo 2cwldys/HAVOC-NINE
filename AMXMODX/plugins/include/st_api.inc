@@ -1093,6 +1093,10 @@ native st_ai_design(side, n, name[], len, &chassis, &cost, &have, &queued);
 /** st_factory: the AI's side orders design n, paid from its pool. ST_FAC_OK, or why not. */
 native st_ai_order(side, n);
 
+/** st_factory: as st_ai_order, but a stock design is fitted for the enemy the side has met: armour, air and foot how many of each it has seen
+ * lately. money: the most the fitted one may cost, else the stock one is ordered. name and cost: of what was ordered. */
+native st_ai_order_for(side, n, armour, air, foot, money, name[], len, &cost);
+
 /** st_factory: the AI answers its side's n-th waiting request (ST_ANSWER_DENY or _APPROVE). 1 when it was answered. */
 native st_ai_answer(side, n, answer);
 
@@ -1113,6 +1117,10 @@ native st_ai_on_way(side, const Float:at[3], room);
 /** st_aicmdr: the spawn point a dead bot of an AI-led side is wanted at (st_ai_spawns): near a place under attack, the attack's target or, for an
  * Engineer, a frame that waits. 0: the one nearest the front, and always for a person. st_loadout asks. */
 native st_ai_spawn(id);
+
+/** st_aicmdr: what an AI-led side's bots should answer with their classes (st_ai_classes): enemy armour, aircraft and men on foot seen lately,
+ * and whether it attacks a building. 0, and nothing set: a person leads it, or st_ai_classes 0. */
+native st_ai_met(side, &armour, &air, &foot, &siege);
 
 /** st_lance: the AI's side fires the Orbital Lance at a point. ST_LANCE_OK, or why not. */
 native st_ai_lance(side, const Float:at[3]);

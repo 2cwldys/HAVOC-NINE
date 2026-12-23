@@ -422,3 +422,31 @@ test("the research mask", () => {
   assert.equal(R.St_HasResearch(1 << 13, 13), true);
   assert.equal(R.St_HasResearch(1 << 12, 13), false);
 });
+
+test("the AI's fittings: what for", () => {
+  const f = R.St_FitFor;   // how many it has, armour, aircraft, men on foot
+  assert.equal(f(0, 0, 0, 0), R.ST_FIT_STOCK);
+  assert.deepEqual([0, 1, 2].map((h) => f(h, 3, 1, 20)), Array(3).fill(R.ST_FIT_TANKS), "tanks come first, every time");
+  assert.equal(f(0, 1, 0, 4), R.ST_FIT_TANKS);
+  assert.deepEqual([0, 1].map((h) => f(h, 1, 0, 12)), [R.ST_FIT_MEN, R.ST_FIT_STOCK], "one tank among many men");
+  assert.deepEqual([0, 1].map((h) => f(h, 0, 1, 12)), [R.ST_FIT_MEN, R.ST_FIT_AIR]);
+});
+
+test("the AI's fittings: every one can be built with what the side has researched, and does its work", () => {
+  const base = (1 << 6) | (1 << 7) | (1 << 13), FITS = [R.ST_FIT_TANKS, R.ST_FIT_AIR, R.ST_FIT_MEN];
+  for (const mask of [base, base | (1 << R.ST_FRES_CAGE), base | (1 << R.ST_FRES_REACTIVE), base | (1 << R.ST_FRES_CAGE) | (1 << R.ST_FRES_REACTIVE)]) {
+    for (let n = 1; n <= R.ST_STOCKS; n++) for (const fit of FITS) {
+      const d = Array(R.ST_DES_CELLS).fill(0), s = Array(R.ST_DES_CELLS).fill(0);
+      R.St_StockDesign(n, d); R.St_StockDesign(n, s);
+      const changed = R.St_FitDesign(d, fit, mask);
+      assert.equal(changed, !R.St_DesignSame(s, d));
+      if (n > R.ST_STOCK_ARTILLERY) { assert.equal(changed, false, "aircraft and the walker stay"); continue; }
+      assert.equal(R.St_DesignCheck(d, mask, true, false), R.ST_DCHK_OK, `design ${n} fit ${fit}`);
+      assert.ok(R.St_DesignCost(d) <= R.St_DesignCost(s) + 250, `design ${n} fit ${fit}: ${R.St_DesignCost(d)} against ${R.St_DesignCost(s)}`);
+      assert.ok(R.St_DesignTop(d) >= R.St_DesignTop(s) * 0.8, `design ${n} fit ${fit} is slow`);
+      const hot = R.St_DesignOverheat(d);
+      assert.ok(hot < 0 || hot >= 10 || hot >= R.St_DesignOverheat(s), `design ${n} fit ${fit} overheats in ${hot}`);
+      if (mask === base) for (const at of [0, 1, 2]) assert.ok(R.St_DesignArmour(d, at) >= R.St_DesignArmour(s, at));
+    }
+  }
+});

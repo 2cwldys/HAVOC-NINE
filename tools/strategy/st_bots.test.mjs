@@ -14,7 +14,7 @@ const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_bots.inc"), "la
   .replace(/^#define (\w+)\s+(\d+)\s*$/gm, "const $1 = $2;")
   .replace(/^stock (\w+)\(([^)]*)\)/gm, (_, n, a) => `function ${n}(${a.replace(/\[\]/g, "")})`).replace(/\bnew /g, "let ")
   .replace(/(\([^()]*(?:\([^()]*\)[^()]*)*\)) \/ (\d+)/g, "Math.trunc($1 / $2)");
-const R = new Function(js + "\nreturn { St_BotTarget, St_BotLeaveScore, St_EmptyStep, St_BotClassWant, St_BotClassNext, St_BotKitDo };")();
+const R = new Function(js + "\nreturn { St_BotTarget, St_BotLeaveScore, St_EmptyStep, St_BotClassWant, St_BotClassWantLean, St_BotClassLean, St_BotClassNext, St_BotKitDo };")();
 
 test("63 bots and one slot for the next person, one bot fewer for each who joins", () => {
   assert.equal(R.St_BotTarget(63, 64, 1, 0), 63);
@@ -103,4 +103,19 @@ test("a bot's kit: one nobody armed gets it after a second, one the match mode a
   assert.equal(k(1, 1, 900, 6, 2, 0, 0), GIVE);
   assert.equal(k(1, 1, 900, 2, 2, 0, 23), FINE);      // knocked out of its hands: play
   assert.equal(k(1, 1, 900, 2, 2, 13, 0), TIDY);      // picked up
+});
+
+test("the classes lean to what an AI-led side has met, and people keep their places", () => {
+  const mix = (armour, foot, siege, bots = 20, cap = 0, people = 0, held = 0) =>
+    [2, 3, 4, 5, 6, 8].map((c) => R.St_BotClassWantLean(c, bots, cap, people, held, R.St_BotClassLean(c, armour, foot, siege)));
+  assert.deepEqual(mix(0, 0, 0), [2, 3, 4, 5, 6, 8].map((c) => R.St_BotClassWant(c, 20, 0, 0, 0)), "nothing met: the fixed shares");
+  assert.ok(mix(3, 0, 0)[2] > mix(0, 0, 0)[2], "Heavies against armour");
+  assert.equal(mix(9, 0, 0)[2], mix(3, 0, 0)[2], "no more of them past three tanks");
+  assert.ok(mix(0, 0, 1)[3] > mix(0, 0, 0)[3], "Breachers for buildings");
+  assert.ok(mix(0, 12, 0)[4] >= mix(0, 0, 0)[4] && mix(0, 12, 0)[1] > mix(0, 0, 0)[1]);
+  for (const a of [0, 1, 2, 3, 9]) for (const f of [0, 8, 30]) for (const s of [0, 1]) for (const n of [8, 10, 16, 20, 31]) {
+    assert.ok(mix(a, f, s, n).reduce((x, y) => x + y, 0) <= (n < 16 ? n - 1 : n * 0.9), "somebody is left for the Assault: " + [a, f, s, n]);
+  }
+  assert.equal(mix(3, 0, 1, 32, 4, 2, 2)[2], 1, "two people are Heavies of four: one bot, one place open");
+  assert.equal(mix(3, 0, 1, 32, 4, 4, 4)[2], 0);
 });

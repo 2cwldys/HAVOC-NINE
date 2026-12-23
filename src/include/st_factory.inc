@@ -1158,6 +1158,93 @@ stock St_StockDesign(n, d[])
 	return 0;
 }
 
+// THE AI COMMANDER'S FITTINGS (st_ai_designs, 3.8): a stock design with parts chosen for the enemy it has met.
+#define ST_FIT_STOCK      0
+#define ST_FIT_TANKS      1
+#define ST_FIT_AIR        2
+#define ST_FIT_MEN        3
+
+/// What a side's next vehicle should be fitted against, from the enemy armour, aircraft and men on foot it has seen lately. have: how many of the
+/// chassis it has already; every second one stays as it is, so that a side never has one kind of gun alone. Tanks it answers with every one.
+stock St_FitFor(have, armour, air, foot)
+{
+	if (armour >= 2 || (armour == 1 && foot < 8))
+	{
+		return ST_FIT_TANKS;
+	}
+	new odd = have % 2;
+	if (air > 0 && (odd == 1 || foot < 8))
+	{
+		return ST_FIT_AIR;
+	}
+	if (foot >= 8 && odd == 0)
+	{
+		return ST_FIT_MEN;
+	}
+	return ST_FIT_STOCK;
+}
+
+/// Puts the parts for ST_FIT_* into a stock design; true when it changed something. The helicopters and the walker stay as they are. The guns:
+/// against tanks shells that load fast, against aircraft and men the heavy machine gun, against men on foot also rockets and grenades. The plates:
+/// more against tanks; against men, whose rockets are the danger, reactive plates or a cage when the side has researched them.
+stock bool:St_FitDesign(d[], fit, mask)
+{
+	new c = d[ST_DES_CHASSIS];
+	if (fit == ST_FIT_STOCK || c < ST_CH_BUGGY || c > ST_CH_ARTILLERY)
+	{
+		return false;
+	}
+	new was[ST_DES_CELLS];
+	St_DesignCopy(was, d);
+	if (c == ST_CH_BUGGY && fit == ST_FIT_MEN)
+	{
+		d[ST_DES_W1] = ST_WP_GL;
+	}
+	if (c == ST_CH_APC)
+	{
+		d[ST_DES_W1 + 1] = (fit == ST_FIT_TANKS) ? ST_WP_LCANNON : ST_WP_HMG;
+	}
+	if (c == ST_CH_LIGHT && fit == ST_FIT_AIR)
+	{
+		d[ST_DES_W1] = ST_WP_HMG;
+	}
+	if (c == ST_CH_LIGHT && fit == ST_FIT_MEN)
+	{
+		d[ST_DES_W1] = ST_WP_ROCKETS;
+	}
+	if (c == ST_CH_HEAVY && fit == ST_FIT_TANKS)
+	{
+		d[ST_DES_W1 + 1] = ST_WP_LCANNON;
+	}
+	if (c == ST_CH_ARTILLERY && fit != ST_FIT_TANKS)
+	{
+		d[ST_DES_W1 + 1] = ST_WP_MG;
+	}
+	new most = St_ChassisPlates(c);
+	if (fit == ST_FIT_TANKS && c != ST_CH_BUGGY && c != ST_CH_ARTILLERY)
+	{
+		d[ST_DES_FRONT] = St_FitLess(d[ST_DES_FRONT] + 2, most);
+		d[ST_DES_SIDE] = St_FitLess(d[ST_DES_SIDE] + 1, most);
+	}
+	if (fit == ST_FIT_MEN && St_HasResearch(mask, ST_FRES_REACTIVE) && c != ST_CH_BUGGY)
+	{
+		d[ST_DES_ARMOUR] = ST_ARM_REACTIVE;
+	}
+	else if (fit == ST_FIT_MEN && St_HasResearch(mask, ST_FRES_CAGE))
+	{
+		d[ST_DES_ARMOUR] = ST_ARM_CAGE;    // half the weight and half the armour of a steel plate: twice as many
+		d[ST_DES_FRONT] = St_FitLess(d[ST_DES_FRONT] * 2, most);
+		d[ST_DES_SIDE] = St_FitLess(d[ST_DES_SIDE] * 2, most);
+		d[ST_DES_REAR] = St_FitLess(d[ST_DES_REAR] * 2, most);
+	}
+	return !St_DesignSame(was, d);
+}
+
+stock St_FitLess(a, b)
+{
+	return a < b ? a : b;
+}
+
 /// The stock design a design is (ST_STOCK_*), 0 for none.
 stock St_StockOf(const d[])
 {

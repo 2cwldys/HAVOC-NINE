@@ -63,6 +63,7 @@ new bool:g_on;
 new bool:g_have_st = true;
 new bool:g_have_tsm = true;
 new bool:g_have_now = true;     // st_loadout with st_class_now
+new bool:g_have_met = true;     // st_aicmdr with st_ai_met
 new bool:g_have_charge = true;  // st_build with st_build_charge
 new g_cv_classes, g_cv_limits;
 
@@ -90,6 +91,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_class_now"))
 	{
 		g_have_now = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_ai_met"))
+	{
+		g_have_met = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_kit_", 7))
@@ -351,9 +357,14 @@ bot_classes()
 		{
 			continue;
 		}
+		new armour = 0, air = 0, foot = 0, siege = 0;
+		if (g_have_met && !st_ai_met(side, armour, air, foot, siege))
+		{
+			armour = foot = siege = 0;
+		}
 		for (new c = 1; c <= ST_BC_COUNT; c++)
 		{
-			want[c] = St_BotClassWant(c, bots, class_cap(c), humans, held[c]);
+			want[c] = St_BotClassWantLean(c, bots, class_cap(c), humans, held[c], St_BotClassLean(c, armour, foot, siege));
 		}
 		for (new id = 1; id <= most; id++)
 		{

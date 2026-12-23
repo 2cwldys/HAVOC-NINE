@@ -682,6 +682,8 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_ai_aggression` | `50` | 0 careful to 100 bold |
+| `st_ai_classes` | `1` | 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics and Marksmen against men; 0: fixed shares |
+| `st_ai_designs` | `1` | 1: its vehicles are fitted for the enemy it has met: guns and plates against tanks, aircraft or men; 0: the stock designs as they are |
 | `st_ai_difficulty` | `2` | 1 easy to 3 hard: how fast it thinks, what it leaves unspent, how many vehicles it keeps |
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |

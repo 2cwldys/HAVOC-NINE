@@ -318,7 +318,7 @@ new Float:g_vstill[ST_VEH_MAX + 1], Float:g_vwas[ST_VEH_MAX + 1][3], g_rode[ST_S
 new g_joined[ST_SIDES + 1];                               // men and vehicles who joined an attack under way
 new g_count[ST_SIDES + 1][8];                 // for amx_st_ai: buildings, research, squads, vehicles, operations, won, lost, stalls
 
-new g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
+new g_cv_classes, g_cv_designs, g_cv_posts, g_cv_spawns, g_cv_old, g_cv_push, g_cv_shells, g_cv_walls, g_cv_march, g_cv_muster, g_cv_vwait, g_cv_diff, g_cv_sdiff[ST_SIDES + 1], g_cv_aggr, g_cv_hints, g_cv_every, g_cv_log, g_cv_veh, g_cv_heli, g_cv_gship;
 new g_maxplayers, bool:g_core = true, bool:g_missing;
 new g_logfile[96];
 
@@ -341,6 +341,7 @@ public plugin_natives()
 	register_native("st_ai_bridge", "nat_bridge");
 	register_native("st_ai_on_way", "nat_on_way");
 	register_native("st_ai_spawn", "nat_spawn");
+	register_native("st_ai_met", "nat_met");
 }
 
 /// A missing plugin's native answers 0: that part of the plan is left out.
@@ -378,6 +379,8 @@ public plugin_init()
 	g_cv_push     = register_cvar("st_ai_push",         "1");    // 1: once it is ahead, or late in a match, everything that can move goes in waves until the enemy has nothing left
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
+	g_cv_classes  = register_cvar("st_ai_classes",      "1");    // 1: its bots' classes lean to what it has met: Heavies against armour, Breachers for buildings, Medics; 0: fixed shares
+	g_cv_designs  = register_cvar("st_ai_designs",      "1");    // 1: its vehicles are fitted for the enemy it has met; 0: the stock designs as they are
 	g_cv_posts    = register_cvar("st_ai_posts",        "1");    // 1: men on guard stand behind cover and face the way the enemy comes, far refineries get a guard; 0: as before
 	g_cv_spawns   = register_cvar("st_ai_spawns",       "1");    // 1: its dead bots come back where they are needed, and a respawn wave saves a place; 0: at the front, as before
 	g_cv_march    = register_cvar("st_ai_march",        "1");    // 1: men on a long way wait for each other, turn on mutants together and go round known nests
@@ -4830,8 +4833,23 @@ vehicle_orders(side, Float:now)
 			copy(bname, charsmax(bname), name);
 		}
 	}
+	new money = purse(side, bs + 60);
+	if (!best || money < bcost)
+	{
+		return;
+	}
 	g_missing = false;
-	if (best && purse(side, bs + 60) >= bcost && st_ai_order(side, best) == ST_FAC_OK && !g_missing)
+	new bool:fitted = !oldplan(side) && get_pcvar_num(g_cv_designs) > 0, why = ST_FAC_DESIGN;
+	if (fitted)
+	{
+		why = st_ai_order_for(side, best, g_arm[side], g_fly[side], g_foot[side], money, bname, charsmax(bname), bcost);
+	}
+	if (!fitted || g_missing)   // the factory's plugin is an older one
+	{
+		g_missing = false;
+		why = st_ai_order(side, best);
+	}
+	if (why == ST_FAC_OK && !g_missing)
 	{
 		g_count[side][3]++;
 		g_vorder[side] = get_gametime();
@@ -8670,6 +8688,21 @@ public nat_on_way(plugin, params)
 		}
 	}
 	return 0;
+}
+
+/// st_ai_met(side, &armour, &air, &foot, &siege): what it has seen of the enemy lately, for its bots' classes (st_bots); 0 when a person leads.
+public nat_met(plugin, params)
+{
+	new side = get_param(1);
+	if (!St_IsSide(side) || !st_ai_commander(side) || oldplan(side) || get_pcvar_num(g_cv_classes) < 1)
+	{
+		return 0;
+	}
+	set_param_byref(2, g_arm[side]);
+	set_param_byref(3, g_fly[side]);
+	set_param_byref(4, g_foot[side]);
+	set_param_byref(5, (g_op[side] != ST_AIO_NONE && g_op[side] != ST_AIO_BACK && g_okind[side] == ST_AIT_BUILDING) ? 1 : 0);
+	return 1;
 }
 
 /// st_ai_spawn(id): the spawn point a dead bot of an AI-led side is wanted at, 0 the front's. A person is never asked for.
