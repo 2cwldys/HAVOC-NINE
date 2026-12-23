@@ -527,6 +527,15 @@ void H9Strategy_DrawWorld()
 	gEngfuncs.pTriAPI->CullFace(TRI_FRONT);
 }
 
+bool H9Strategy_TeamColour(int team, int& r, int& g, int& b)
+{
+	if (!H9Strategy_OnMap() || !cmdui::SideGiven(team))
+		return false;
+	const cmdui::Rgb c = cmdui::SideCol(team);
+	r = c.r, g = c.g, b = c.b;
+	return true;
+}
+
 bool H9Strategy_OnMap()
 {
 	if (!s_bInited)

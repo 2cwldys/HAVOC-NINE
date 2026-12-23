@@ -50,6 +50,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "h9_cmdui.h" // cmdui::SideCols: the colours a server gives its sides
 #include "h9_arphud_layout.h" // the OOC frame and its wrapping, which the team chat window shares (h9hud::OocWrap)
 
 namespace h9st
@@ -946,6 +947,11 @@ const Rgb SELF = {245, 245, 250};    // the player's own arrow
 
 inline Rgb SideColour(int side)
 {
+	if (cmdui::SideGiven(side))
+	{
+		const cmdui::Rgb c = cmdui::SideCol(side);
+		return {c.r, c.g, c.b};
+	}
 	return side == 1 ? MSR : (side == 2 ? INS : (side == 3 ? SIDE3_MAP : (side == 4 ? SIDE4_MAP : NEUTRAL)));
 }
 

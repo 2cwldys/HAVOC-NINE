@@ -35,6 +35,7 @@
 #include "cl_entity.h"
 #include "vgui_TeamFortressViewport.h"
 #include "vgui_ScorePanel.h"
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 #include "vgui_helpers.h"
 #include "vgui_loadtga.h"
 #include "parsemsg.h" // H9 LINK ICONS: the H9Link message
@@ -1756,6 +1757,7 @@ void ScorePanel::FillRow(int r)
 			tr = iTeamColors[team->teamnumber % iNumberOfTeamColors][0];
 			tg = iTeamColors[team->teamnumber % iNumberOfTeamColors][1];
 			tb = iTeamColors[team->teamnumber % iNumberOfTeamColors][2];
+			H9Strategy_TeamColour(team->teamnumber, tr, tg, tb); // Strategy: the server's, where it gave one
 		}
 
 		// the block's players, for the free-for-all count and the assist total
@@ -1863,6 +1865,7 @@ void ScorePanel::FillRow(int r)
 	int fr = iTeamColors[teamColor][0];
 	int fg = iTeamColors[teamColor][1];
 	int fb = iTeamColors[teamColor][2];
+	H9Strategy_TeamColour(extra->teamnumber, fr, fg, fb);
 
 	extern int g_iTSPlayerAward[];
 	extern bool TS_PlayerSpectating(int idx);
@@ -1883,6 +1886,7 @@ void ScorePanel::FillRow(int r)
 		br = iTeamColors[teamColor][0];
 		bg = iTeamColors[teamColor][1];
 		bb = iTeamColors[teamColor][2];
+		H9Strategy_TeamColour(extra->teamnumber, br, bg, bb);
 		ba = 196;
 		fr = fg = fb = 255;
 	}

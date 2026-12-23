@@ -1017,6 +1017,11 @@ static void CheckFourSides()
 {
 	static Model m;
 	Clear(m);
+	cmdui::SideCols().Set(1, {10, 200, 10});
+	cmdui::SideCols().Set(3, {200, 100, 250});
+	CHECK(SideColour(1).g == 200 && SideColour(3).b == 250 && SideColour(2).r == INS.r);
+	cmdui::SideCols().Reset();
+	CHECK(SideColour(1).g == MSR.g && !cmdui::SideGiven(1));
 	CHECK(SideColour(3).r == SIDE3_MAP.r && SideColour(4).g == SIDE4_MAP.g && SideColour(5).r == NEUTRAL.r && SideColour(2).r == INS.r);
 	CHECK(Hello(7, 4, 5, VERSION4).To(m));
 	CHECK(m.on && m.v4 && m.side == 4);

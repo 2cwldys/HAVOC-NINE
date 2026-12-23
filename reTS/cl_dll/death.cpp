@@ -61,6 +61,15 @@ float g_ColorGrey[3] = {0.8, 0.8, 0.8};
 
 float* GetClientColor(int clientIndex)
 {
+	// Strategy, a side the server gave a colour (kept here: a notice holds the pointer)
+	static float s_side[5][3];
+	const int tn = g_PlayerExtraInfo[clientIndex].teamnumber;
+	int r, g, b;
+	if (tn >= 1 && tn <= 4 && H9Strategy_TeamColour(tn, r, g, b))
+	{
+		s_side[tn][0] = r / 255.0f, s_side[tn][1] = g / 255.0f, s_side[tn][2] = b / 255.0f;
+		return s_side[tn];
+	}
 	switch (g_PlayerExtraInfo[clientIndex].teamnumber)
 	{
 	case 1:

@@ -20,6 +20,9 @@ bool H9Strategy_Active();
 // True on an h9_st_ map, before its HELLO too (the side menu may come first).
 bool H9Strategy_OnMap();
 
+// A side's colour as the server gave it, on a Strategy map only; false (r g b untouched) when it gave none.
+bool H9Strategy_TeamColour(int team, int& r, int& g, int& b);
+
 // The x the kill feed's notices end at: left of the radar while it is drawn, else the screen's width (death.cpp).
 int H9Strategy_FeedRight();
 

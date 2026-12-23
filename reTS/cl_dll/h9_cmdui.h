@@ -63,8 +63,13 @@ inline Rgb Mix(Rgb a, Rgb b, float t)
 struct SideColours
 {
 	Rgb c[5];
+	bool given[5]; // the server sent this side's colour
 	SideColours() { Reset(); }
-	void Reset() { c[0] = NEUTRAL, c[1] = SIDE1, c[2] = SIDE2, c[3] = SIDE3, c[4] = SIDE4; }
+	void Reset()
+	{
+		c[0] = NEUTRAL, c[1] = SIDE1, c[2] = SIDE2, c[3] = SIDE3, c[4] = SIDE4;
+		given[0] = given[1] = given[2] = given[3] = given[4] = false;
+	}
 	// one too dark to read on the slabs is lifted
 	void Set(int side, Rgb v)
 	{
@@ -72,12 +77,18 @@ struct SideColours
 			return;
 		const float lum = v.r * 0.3f + v.g * 0.59f + v.b * 0.11f;
 		c[side] = lum < 110.0f ? Mix(v, WHITE, (110.0f - lum) / (255.0f - lum)) : v;
+		given[side] = true;
 	}
 };
 inline SideColours& SideCols()
 {
 	static SideColours s;
 	return s;
+}
+// Whether the server gave this side a colour: the older screens keep their own where it gave none.
+inline bool SideGiven(int side)
+{
+	return side >= 1 && side <= 4 && SideCols().given[side];
 }
 inline Rgb SideCol(int side)
 {

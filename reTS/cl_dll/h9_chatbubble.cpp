@@ -39,6 +39,7 @@
 #include "h9_vgui.h"
 #include "vgui_H9Panel.h"
 #include "h9_chatbubble.h"
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 
 #include <string.h>
 #include <stdio.h>
@@ -576,6 +577,7 @@ void TeamColour(int slot, const BubbleStyle& st, int& r, int& g, int& b)
 		r = iTeamColors[tn][0];
 		g = iTeamColors[tn][1];
 		b = iTeamColors[tn][2];
+		H9Strategy_TeamColour(tn, r, g, b); // Strategy: the server's, where it gave one
 	}
 }
 

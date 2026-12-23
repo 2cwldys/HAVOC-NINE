@@ -32,6 +32,7 @@
 #include "triangleapi.h"
 #include "player_info.h" // g_PlayerExtraInfo (team name)
 #include "vgui_TeamFortressViewport.h" // iTeamColors / iNumberOfTeamColors (team box color)
+#include "h9_strategy_hud.h" // H9Strategy_TeamColour
 
 #include <stdio.h>
 #include "h9_vgui.h" // H9Look_HideTeamDots
@@ -356,7 +357,8 @@ bool CHudTSStatus::Draw(float flTime)
 		int tn = g_PlayerExtraInfo[idx].teamnumber;
 		if (tn < 0 || tn >= iNumberOfTeamColors)
 			tn = 0;
-		const int tr = iTeamColors[tn][0], tg = iTeamColors[tn][1], tb = iTeamColors[tn][2];
+		int tr = iTeamColors[tn][0], tg = iTeamColors[tn][1], tb = iTeamColors[tn][2];
+		H9Strategy_TeamColour(tn, tr, tg, tb); // Strategy: the server's, where it gave one
 		const int tbY = hbY - 0x14;
 		FillRGBA(8, tbY, BOXW, 0x13, tr, tg, tb, 0x23);
 		TSHud_DrawString(10, tbY, SW, g_PlayerExtraInfo[idx].teamname, tr, tg, tb);
