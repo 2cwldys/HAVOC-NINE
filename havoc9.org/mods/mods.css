@@ -29,6 +29,7 @@
 .mods-find .forum-select, .mods-find .forum-input { min-height: 44px; }
 .mods-find .forum-select { width: auto; padding-right: 0.5rem; }
 .mods-under { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1.5rem; margin-bottom: 1rem; color: var(--text-dim); font: 600 1rem var(--font-body); }
+#modsView [hidden] { display: none !important; }
 .mods-check { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; color: var(--text); }
 .mods-check input, .mods-yes input { width: 1.15rem; height: 1.15rem; accent-color: var(--orange); flex: none; }
 .mods-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr)); gap: 1rem; list-style: none; }

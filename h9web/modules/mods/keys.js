@@ -1,6 +1,6 @@
-// The keys of the mods page. Two ways, and config.json decides: with moduleSettings.mods.approvalKey the approval key is on a reviewer's own PC
-// and this service only checks what it signed (bin/mods-key.js). Without it an admin makes the keys here once, on the page's Admin tab
-// (make()), and approves there: then this service signs, and whoever breaks into the server can too.
+// The site's own stamps for the mods page: one on every mod an admin approved, one on the list of mods taken down. The service makes them itself
+// the first time it starts; nobody sets anything up, and the game needs none of it: it takes havoc9.org's word over https. (With
+// moduleSettings.mods.approvalKey approving is done on a PC elsewhere, with bin/mods-key.js, and nothing is made here. Not used on havoc9.org.)
 
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { publicKey, publicOf, readListKey, listKeyText, sign } from "./signed.js
 export function openKeys({ settings, dataDir, log }) {
   const own = path.join(dataDir, "approval-key.pem");
   const listFile = settings.listKeyFile || path.join(dataDir, "list-key.pem"), listText = settings.listKeyText || path.join(dataDir, "list-key.txt");
-  const keys = { approval: null, signer: null, list: null, canMake: () => !settings.approvalKey && !fs.existsSync(own) && !fs.existsSync(listFile) && !fs.existsSync(listText), make };
+  const keys = { approval: null, signer: null, list: null };
 
   function read() {
     keys.approval = publicKey(settings.approvalKey);
@@ -37,18 +37,20 @@ export function openKeys({ settings, dataDir, log }) {
     }
   }
 
-  /** Makes both keys, never over older ones: a lost approval key means a new version of the game and every mod approved again. */
+  // The serial is the time, so that new stamps count as newer in every game than the ones before them.
   function make() {
-    if (!keys.canMake()) throw new Error("there are keys already");
-    const approval = crypto.generateKeyPairSync("ed25519").privateKey, list = crypto.generateKeyPairSync("ed25519").privateKey;
-    const put = (file, text) => fs.writeFileSync(file, text, { flag: "wx", mode: 0o600 });
+    const approval = crypto.generateKeyPairSync("ed25519").privateKey, list = crypto.generateKeyPairSync("ed25519").privateKey, issued = Math.floor(Date.now() / 1000);
+    const put = (file, text) => fs.writeFileSync(file, text, { mode: 0o600 });
     fs.mkdirSync(dataDir, { recursive: true });
     put(listFile, list.export({ format: "pem", type: "pkcs8" }));
-    put(listText, sign(listKeyText({ serial: 1, issued: Math.floor(Date.now() / 1000), key: publicOf(list) }), approval));
+    put(listText, sign(listKeyText({ serial: issued, issued, key: publicOf(list) }), approval));
     put(own, approval.export({ format: "pem", type: "pkcs8" }));
-    read();
+    log.info("mods.keys", { made: true });
   }
 
+  if (!settings.approvalKey && !(fs.existsSync(own) && fs.existsSync(listFile) && fs.existsSync(listText))) {
+    try { make(); } catch (e) { log.error("mods.keys", { error: e.message }); }
+  }
   read();
   return keys;
 }

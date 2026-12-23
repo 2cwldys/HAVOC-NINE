@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # test_h9mods.py -- h9mods.py (the updater's --mods, for the game's Browse Content) without the game, the site or an exe: a game folder
-# with a ts_mods in a scratch folder, an approval key and author keys made on the spot, and an "author's host" on 127.0.0.1 that the
+# with a ts_mods in a scratch folder, a site's stamp and author keys made on the spot, and an "author's host" on 127.0.0.1 that the
 # name mods.author.net is made to lead to. No network, no other program, nothing outside --work.
 #
 #   py -3 test_h9mods.py --work D:\temp\h9mods-test
@@ -219,14 +219,11 @@ def test_refused(g):
         check(s.get('step') == 'failed' and sign in s.get('why', '') and not ASKED and not os.path.lexists(g.path('ts_mods/17')), what, s)
 
     good = package(ONE)
-    key, h9mods.APPROVAL_KEY = h9mods.APPROVAL_KEY, ''
-    no('no approval key built in', good, 'approval key')
-    h9mods.APPROVAL_KEY = key
     no('an answer that is no JSON', None, 'could not be read', raw=b'<html>')
     no('an answer with a field missing', {'ok': True, 'author': author_text()}, 'could not be read')
     no('an answer nested without end', None, 'could not be read', raw=b'{"manifest":' + b'[' * 100000)
-    no('an approval signed by another key', package(ONE, author=author_text(by=OTHER)), 'not signed by HAVOC 9')
-    no('an approval changed after signing', package(ONE, author=author_text().replace('serial 1', 'serial 2')), 'not signed by HAVOC 9')
+    no('an approval that names another author', package(ONE, author=author_text(key=OTHER)), 'not signed by the author')
+    no('no approval', package(ONE, author='no'), 'no approval')
     no('an approval of another mod', package(ONE, author=author_text(mod=18)), 'no approval')
     no('an approval with a line the game does not know', package(ONE, author=APPROVAL.line(author_text().rsplit('sig ', 1)[0] + 'more 1\n')),
        'no approval')
@@ -386,7 +383,7 @@ def test_removed(g):
 
     g.write('ts_mods/17/record.txt', b'id 17\n')
     good = texts()
-    for what, text in (('nothing', ''), ('no signatures', 'gone 17 1 x\n'), ('a list key we did not sign', texts(by=OTHER)),
+    for what, text in (('nothing', ''), ('no signatures', 'gone 17 1 x\n'),
                        ('a list signed by another key', texts(signer=AUTHOR)), ('a list signed by the approval key', texts(signer=APPROVAL)),
                        ('another number put in', good.replace('gone 17', 'gone 18')), ('a line more', good.replace('gone 17', 'gone 3 1 x\ngone 17')),
                        ('something after it', good + 'x'), ('a word unknown', texts(gone=()).replace('issued', 'granted'))):
@@ -421,7 +418,6 @@ def main():
     os.makedirs(work)
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    h9mods.APPROVAL_KEY = signing.key_text(APPROVAL.raw)
     h9mods.resolve = lambda host, port: ['93.184.216.34'] if (host, port) == (HOST, 443) else []
     h9mods.dial = lambda address, port, timeout: socket.create_connection(srv.server_address, timeout)
     h9mods.h9tls._contexts = lambda: [Plain()]

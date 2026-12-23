@@ -18,6 +18,7 @@ import { TERMS_VERSION } from "../lib/terms.js";
 import { createStore, isPublic } from "../modules/mods/store.js";
 import { checkManifest, checkMakerSignature, headProblem, pathProblem, storeAddress, fits, compareVersions, sha256 } from "../modules/mods/rules.js";
 import { publicOf, publicKey, sign, verify, listKeyText, readListKey } from "../modules/mods/signed.js";
+import { openKeys } from "../modules/mods/keys.js";
 import { newApproval, openApproval, newList, review } from "../modules/mods/bin/mods-key.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -315,6 +316,12 @@ describe("the mods page", () => {
     assert.deepEqual((await get("updates?ids=" + id + ",999")).json, { [id]: 3 });
     const seen = (await get("staff/releases", admin)).json.items[0];
     assert.deepEqual([seen.release.version, seen.against.version, seen.against.added.first, seen.against.changed.first, seen.against.removed.first], [3, 2, ["sound/rain.wav"], ["maps/night.bsp"], ["models/v_ak47.mdl"]]);
+    // the files of a release: against the one before it, and against the one a game has
+    const f3 = (await get("mod/" + id + "/files/3", player)).json, f1 = (await get("mod/" + id + "/files/1", player)).json, since = (await get("mod/" + id + "/files/3?since=1", player)).json;
+    assert.deepEqual([f1.against, f1.files.map((f) => [f.path, f.size, f.is, f.game])], [null, [["maps/night.bsp", 300, undefined, undefined], ["models/v_ak47.mdl", 204, undefined, true]]]);
+    assert.deepEqual([f3.against.label, f3.files.map((f) => [f.path, f.is])], ["1.1", [["maps/night.bsp", "changed"], ["models/v_ak47.mdl", "removed"], ["sound/rain.wav", "added"]]]);
+    assert.equal(since.against.version, 1);
+    assert.equal((await get("mod/" + id + "/files/9", player)).status, 404);
     // a program under a known key does not go out
     host.release("night", { "maps/night.bsp": Buffer.from("MZ") }, { key: authorKey });
     assert.equal((await post("mod/" + id + "/release", { owns: true }, author)).json.error, "refused_files");
@@ -451,11 +458,10 @@ describe("the mods page", () => {
     assert.deepEqual(h.slice(0, 3), [["takedown", "staff", "Oracle"], ["show", "maker", "Tank"], ["takedown", "maker", "Tank"]]);
   });
 
-  test("an admin's own mod: somebody else approves it", async () => {
+  test("an admin approves their own mod too", async () => {
     const at = host.release("boss", { "maps/boss.bsp": bsp(9) }, { key: newKey(), name: "Boss map" });
     const id = (await post("submit", form(at, { title: "Boss map" }), admin)).json.id;
-    assert.equal((await approve(id, 1)).json.error, "own_mod");
-    assert.equal((await post("review/" + id + "/1", { action: "approve", approval: await signFor(id, 1) }, admin2)).status, 200);
+    assert.equal((await approve(id, 1)).status, 200);
   });
 
   test("reports, takedown requests, and barring an account", async () => {
@@ -599,17 +605,15 @@ describe("approving on the page, with the key on the server", () => {
   });
   after(async () => { outside.store = saved; await t.close(); await host.stop(); });
 
-  test("the keys: an admin makes them once", async () => {
-    assert.equal((await get("staff/waiting", admin)).json.keys.canMake, true);
-    assert.equal((await post("review/" + id + "/1", { action: "approve" }, admin)).json.error, "no_key");
-    assert.equal((await post("keys", {}, author)).status, 403);
-    const r = await post("keys", {}, admin);
-    assert.equal(r.status, 200, r.text);
-    assert.equal((await post("keys", {}, admin)).status, 409);
-    const k = (await get("staff/waiting", admin)).json.keys;
-    assert.deepEqual([k.public, k.here, k.canMake, !!k.list], [r.json.public, true, false, true]);
-    assert.doesNotMatch((await get("staff/waiting", admin)).text, /PRIVATE/);
-    assert.equal((await get("removed")).status, 200);
+  const ownKey = () => path.join(t.config.dataDir, "modules", "mods", "approval-key.pem");
+
+  test("nothing to set up: the site makes its stamps by itself and shows nobody a key", async () => {
+    const w = await get("staff/waiting", admin);
+    assert.equal(w.status, 200);
+    assert.equal(w.json.keys, undefined);
+    assert.doesNotMatch(w.text, /PRIVATE|ed25519/);
+    assert.equal((await post("keys", {}, admin)).status, 404);
+    assert.match((await get("removed")).text, /^H9MODS-LISTKEY 1/);
   });
 
   test("a check of every file, the files as one ZIP, then the approval", async () => {
@@ -650,7 +654,7 @@ describe("approving on the page, with the key on the server", () => {
     assert.equal((await post(path, { action: "approve" }, admin)).status, 200);
     assert.equal((await post(path, { action: "approve" }, admin)).status, 409);
     assert.equal((await get("list", author)).json.mods.length, 1);
-    const item = t.app.db.prepare("SELECT * FROM mods_items WHERE id = ?").get(id), pub = publicKey((await get("staff/all", admin)).json.keys.public);
+    const item = t.app.db.prepare("SELECT * FROM mods_items WHERE id = ?").get(id), pub = publicOf(crypto.createPrivateKey(fs.readFileSync(ownKey())));
     assert.ok(verify(item.author_text, item.author_text.split("sig ")[0], pub));
   });
 
@@ -662,12 +666,17 @@ describe("approving on the page, with the key on the server", () => {
   });
 });
 
-describe("without keys", () => {
-  test("the page works; the taken-down list says it is not ready and nothing can be approved", async () => {
-    const t = await startApp({ modules: ["mods"], site: { mods: true } }, { modulesDir: MODULES });
+describe("the site's own stamps", () => {
+  test("made when they are missing, kept over a restart, made again when one is lost", () => {
+    const dataDir = fs.mkdtempSync(path.join(HERE, "..", ".mods-test-")), log = { info() {}, error(what, o) { throw new Error(what + " " + o.error); } };
     try {
-      assert.equal((await request(t.base, "GET", "/api/mods/removed")).status, 503);
-      assert.equal((await request(t.base, "GET", "/api/mods/terms")).json.open, true);
-    } finally { await t.close(); }
+      const open = () => openKeys({ settings: {}, dataDir, log }), a = open(), b = open();
+      assert.ok(a.signer && a.list);
+      assert.deepEqual([b.approval.id, b.list.id], [a.approval.id, a.list.id]);
+      fs.rmSync(path.join(dataDir, "list-key.txt"));
+      const n = open();
+      assert.ok(n.signer && n.list && n.list.id !== a.list.id);
+      assert.ok(readListKey(n.list.signed, n.approval));
+    } finally { fs.rmSync(dataDir, { recursive: true, force: true }); }
   });
 });

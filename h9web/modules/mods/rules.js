@@ -120,6 +120,17 @@ export function compare(before, after) {
   };
 }
 
+/** The files of a release beside those of an earlier one (or null), for people: { path, size, is, was }. is: added, changed (was: its size before),
+ *  removed, or nothing for a file that stayed the same. What changed comes first. */
+export function fileList(before, after) {
+  const low = (f) => f.path.toLowerCase(), was = new Map((before || []).map((f) => [low(f), f])), is = new Set(after.map(low));
+  const all = after.map((f) => {
+    const b = was.get(low(f));
+    return { path: f.path, size: f.size, ...(!before || (b && b.sha256 === f.sha256) ? {} : b ? { is: "changed", was: b.size } : { is: "added" }) };
+  }).concat((before || []).filter((f) => !is.has(low(f))).map((f) => ({ path: f.path, size: f.size, is: "removed" })));
+  return all.sort((a, b) => !a.is - !b.is || (a.path < b.path ? -1 : 1));
+}
+
 /**
  * The signature DeltaPatcher laid beside a release (sigs/<hash>.sig): { key } (the author's publisher key, a publicKey) when it is a valid
  * one for exactly this manifest, { error } otherwise. The same check as DeltaPatcher's signing.check_sig.

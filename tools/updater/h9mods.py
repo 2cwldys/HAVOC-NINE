@@ -16,15 +16,16 @@ mods that are here and on it, with the reason, into .job/gone.txt ("17 why"). It
 The release itself is DeltaPatcher's (tools/deltapatcher, github.com/2cwldys/deltapatcher): its manifest, its signature, its download,
 its resume and its checks are the code of that repository. Here is only what is HAVOC 9's own round it:
 
-  - whose mod this number is: the AUTHOR text, signed by the approval key (APPROVAL_KEY below), names the author's key and the mod's
-    name; the manifest has to be signed by that key and carry that name;
+  - whose mod this number is: the AUTHOR text, which havoc9.org gives for a mod that an admin approved there, names the author's key and
+    the mod's name; the manifest has to be signed by that key and carry that name;
   - a release older than the newest one accepted here is offered as OLDER, never as an update;
   - which files a mod may hold and what they may be called;
   - the author's host: https, a public address, no redirect;
   - the folders: ts_mods/.job/<id>-<version>/ while it is built, then ts_mods/<id>/<version>/ in one step. The release in use stays as it
     is until then, and after it, for going back. Nothing outside ts_mods/ is written, and no link is followed.
 
-Nothing here is a key's private half, and while APPROVAL_KEY is empty nothing is accepted.
+The engine fetches what havoc9.org says over https with the certificate checked, from that one address (engine-h9-mods.patch). That is what
+makes an approval an approval: there is no key of HAVOC 9 to build in.
 """
 import base64
 import binascii
@@ -48,9 +49,6 @@ import urllib.request
 import zlib
 
 import h9tls
-
-# The approval key's public half, 'ed25519:<base64 of 32 bytes>'. Empty: no mod is accepted.
-APPROVAL_KEY = ''
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODS = 'ts_mods'
@@ -224,13 +222,11 @@ def signed_by(text, end, keyid, sig, raw, signing):
         return False
 
 
-def read_author(text, mod, approval, signing):
-    """(serial, name, the author's key as raw bytes) of an AUTHOR text for this mod."""
+def read_author(text, mod, signing):
+    """(serial, name, the author's key as raw bytes) of an AUTHOR text for this mod: havoc9.org's word that it is approved."""
     m = _AUTHOR.fullmatch(text) if isinstance(text, str) else None
     if not m or int(m.group(1)) != mod or not is_game_text(m.group(3), 60):
         raise Refused('havoc9.org gave no approval for this mod.')
-    if not signed_by(text, m.start(5), m.group(6), m.group(7), approval, signing):
-        raise Refused('The approval of this mod is not signed by HAVOC 9.')
     return int(m.group(2)), m.group(3), signing.parse_key(m.group(4))
 
 
@@ -240,12 +236,12 @@ _REMOVED = re.compile(r'H9MODS-REMOVED 1\nserial ([0-9]{1,10})\nissued [0-9]{1,1
                       r'(sig ([0-9a-f]{16}) ([A-Za-z0-9+/]{86}==)\n)')
 
 
-def read_removed(text, approval, known, signing):
-    """{mod: why} of the taken-down list. The approval key names the list key, the list key signs the list, and neither text may be older
-    than one that was accepted here before."""
+def read_removed(text, known, signing):
+    """{mod: why} of havoc9.org's taken-down list: whole, signed by the key it comes with, and not older than one that was accepted here
+    before."""
     k = _LISTKEY.match(text)
-    if not k or not signed_by(text, k.start(4), k.group(5), k.group(6), approval, signing):
-        raise Refused('The list of removed mods is not signed by HAVOC 9.')
+    if not k:
+        raise Refused('The list of removed mods could not be read.')
     raw, rest = base64.b64decode(k.group(3)), text[k.end():]
     m = _REMOVED.fullmatch(rest)
     if k.group(2) != key_id(raw) or not m or not signed_by(rest, m.start(3), m.group(4), m.group(5), raw, signing):
@@ -532,8 +528,6 @@ class Job(object):
 
     def check(self):
         _client, manifest, signing, _source = deltapatcher()
-        if not APPROVAL_KEY:
-            raise Refused('Mods cannot be fetched yet: this version of the game does not know HAVOC 9\'s approval key.')
         path = os.path.join(self.dir, 'package.json')
         try:
             if is_link(path) or os.path.getsize(path) > MAX_PACKAGE + 65536:
@@ -547,7 +541,7 @@ class Job(object):
             raise Refused('havoc9.org\'s answer could not be read.')
 
         self.known = Known(self.mods)
-        self.serial, self.name, key = read_author(pack.get('author'), self.mod, signing.parse_key(APPROVAL_KEY), signing)
+        self.serial, self.name, key = read_author(pack.get('author'), self.mod, signing)
         if self.serial < self.known.get('author', self.mod):
             raise Refused('havoc9.org gave an old approval for this mod.')
         try:
@@ -583,10 +577,8 @@ class Job(object):
 
     def removed(self):
         signing = deltapatcher()[2]
-        if not APPROVAL_KEY:
-            raise Refused('This version of the game does not know HAVOC 9\'s approval key.')
         known = Known(self.mods)
-        gone = read_removed(read_text(os.path.join(self.dir, 'removed.txt'), 1 << 20), signing.parse_key(APPROVAL_KEY), known, signing)
+        gone = read_removed(read_text(os.path.join(self.dir, 'removed.txt'), 1 << 20), known, signing)
         known.save()
         write_whole(os.path.join(self.dir, 'gone.txt'), ''.join('%d %s\n' % (n, why) for n, why in sorted(gone.items())
                                                                 if os.path.lexists(os.path.join(self.mods, str(n)))).encode('ascii'))

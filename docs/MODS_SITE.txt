@@ -30,33 +30,20 @@ by an update, so it is added by hand).
 The top menu of every page has "Mods", right of Servers. While it is closed a visitor reads "The mods page is not open yet."
 
 
-3. The keys, once
------------------
-The usual way: the mods page, Admin tab (admins only), "Set up approvals": one press. It makes both keys on the server, in
-<dataDir>\modules\mods\ (approval-key.pem, list-key.pem, list-key.txt), and shows the public half, which is built into the game
-(tools\updater\h9mods.py, APPROVAL_KEY). The files are in the site's backups (backup.cmd): keep one off the server. It never replaces keys.
-What that costs: whoever breaks into the server has the key too and could approve a mod. With the way below they could not.
+3. Nothing to set up
+--------------------
+Approving is an admin's press on Approve (4.). There is no key to make, to copy or to build into the game.
 
-The other way, the approval key on a PC of your own: put its public half in config.json (approvalKey) BEFORE anything is set up on the page;
-then the page makes no keys and approving goes over the review sheet (4., the other way). All of the rest of this section is about it.
+By itself, at its first start, the service makes two stamps in <dataDir>\modules\mods\ (approval-key.pem, list-key.pem, list-key.txt). It puts one
+on each approval and the other on the list of taken-down mods. If a file is lost, new ones are made at the next start and nothing has to be
+approved again. The game does not look at whose stamp it is: it takes the word of https://havoc9.org, an address that is fixed in the game, with
+the certificate checked. So whoever breaks into the server, or gets hold of an admin's signed-in browser, can approve a mod.
 
-Two Ed25519 keys. The APPROVAL key says whose key signs the releases of a mod. It is used only on the reviewer's own PC; the site and the game
-have its public half. The LIST key signs the list of taken-down mods and nothing else; it lies on the web server, because that list changes at
-any time. The approval key signs the list key, so a stolen list key is replaced without a new version of the game.
-
-  node h9web\modules\mods\bin\mods-key.js new-approval D:\keys\approval.pem
-      asks for a passphrase and prints the public half. Put that in config.json: "moduleSettings": { "mods": { "approvalKey": "..." } },
-      and give it to whoever builds the game. Keep a copy of the file offline. It never goes to the server and never into git.
-  node h9web\modules\mods\bin\mods-key.js new-list D:\keys\approval.pem D:\keys\list 1
-      makes list-key.pem and list-key.txt. Both go to <dataDir>\modules\mods\ on the server; restart h9web. The next one gets the number 2.
-
-Without them the page works, but nothing can be approved and /api/mods/removed answers 503.
-The approval key lost: every mod must be approved again with a new one, which needs a new version of the game. The approval key stolen: the same,
-at once, and close the page.
+(bin\mods-key.js and the setting approvalKey are for approving on a PC away from the server. Not used on havoc9.org.)
 
 Other settings in moduleSettings.mods:
   gameManifest   path of the H9XASH release's manifest.json on the server: the game's version, and "replaces N files of the game". Optional.
-  approveOwn     true: an admin may approve their own mod. false is the default: somebody else must.
+  approveOwn     false: somebody else must approve an admin's own mod. true is the default: an admin may do it.
   listKeyFile, listKeyText   other places for the two files.
   limits         submit, release, look, edit, report, claim, read (index.js, LIMITS).
 
@@ -65,16 +52,11 @@ Other settings in moduleSettings.mods:
 ---------------------------------------------------------------------------------------
 Waiting shows a mod's FIRST release, and a later one whose key or DeltaPatcher name is new. For each:
   1. Look at it: texts, pictures, credits, files. Is it theirs? Does a file replace one of the game's own?
-  2. Check every file: the site fetches each one from the author's host once, checks it against the manifest and its name, and keeps none.
-     Download it to try it: all of them as one ZIP, for ts_mods\local\. Then Approve. After a restart of h9web a check
-     has to be made again. At most two releases are checked at a time.
-     The other way (3.): save the review sheet, and on your own PC:
-       node h9web\modules\mods\bin\mods-key.js review D:\keys\approval.pem mod-17-1.json D:\look\17
-     It fetches every file from the author's host, checks each against the manifest and its real type against its name, puts them in that
-     folder and shows the text it would sign. Try them in a game. Type yes, and paste the line it prints into the panel.
+  2. Approve. The site first fetches every file from the author's host once, checks it against the manifest and its name, and keeps none. If one
+     is not right it says which, and the mod is not approved. To see the mod in the game first: "Look through its files first", then
+     "Download it to try it", all of them as one ZIP for ts_mods\local\. At most two releases are looked through at a time.
   3. Or send it back with a reason.
-A mod this PC has signed before is said so, from the file approval.pem.approved.txt beside the key, whatever the web server says. A new key
-that its author did not tell you about, by another way than the same account, is a reason to send it back.
+A new key of an author who did not tell you about it, by another way than the same account, is a reason to send it back.
 
 After that the author's releases with the same key and name go out by themselves when the automatic checks pass: updates, shadow patches (new
 files under the same version text) and roll backs (the older files published again). All releases lists the last 100 with what changed.
@@ -101,8 +83,7 @@ tell its author. An admin does both by hand; the site sends no messages by itsel
 every page, and that link opens the Admin tab.
 Against spam: two takedown requests a day from one address, 20 a day from everybody together (then the form names the Discord), the same request
 only once, and a field only a program fills in. "Spam: delete" removes one.
-Set up approvals, Approve and Take down ask for no password: being signed in as an admin is enough. So whoever gets hold of an admin's signed-in
-browser can approve a mod.
+Approve and Take down ask for no password: being signed in as an admin is enough.
 
 
 6. The terms
@@ -115,7 +96,7 @@ game keeps the number of the version its account said yes to in terms_seen.ini; 
 7. Before it is opened
 ----------------------
   1. The owner has read the terms and said yes.
-  2. The keys (3.: "Set up approvals" on the page, then APPROVAL_KEY in the game's updater), "mods" in config.json's modules, the Caddyfile with the 8 MB limit for /api/mods/* (vps\windows\Caddyfile.template).
+  2. "mods" in config.json's modules, the Caddyfile with the 8 MB limit for /api/mods/* (vps\windows\Caddyfile.template).
   3. A backup of the database is made by the first start by itself (h9web\README.txt, section 13).
   4. The privacy page: its date, and how long closed reports and takedown requests are kept.
 

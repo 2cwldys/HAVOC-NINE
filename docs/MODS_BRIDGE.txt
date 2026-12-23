@@ -130,7 +130,8 @@ The two GET need no link and send none: they also run for a player who has unlin
 Wrong certificate, plain http, a redirect to another host: refused.
 
 Before it asks the player, the game checks, in this order:
- 1. the AUTHOR text's signature, and that it names this mod;
+ 1. that there is an AUTHOR text and it names this mod. It comes from https://havoc9.org, the address
+    fixed in the game, with the certificate checked; that makes it an approval (5.);
  2. DeltaPatcher's signature of the manifest (signing.check_sig), by the key the AUTHOR text names;
  3. that the manifest's "name" is the one the AUTHOR text names, so an author's one mod is never
     given out as another;
@@ -157,7 +158,7 @@ the LF before it. keyid is the first 16 hex digits of the SHA-256 of the 32 byte
 public key. The first line names the kind: one kind never passes for another. A line that
 the game does not know makes the whole text invalid.
 
-H9MODS-AUTHOR 1                        the approval key (docs\MODS_SITE.txt, 3.)
+H9MODS-AUTHOR 1                        the site's stamp, made when an admin approves
 mod 17
 serial 1
 name Two valleys
@@ -180,12 +181,12 @@ So a release is told apart by its manifest's SHA-256 and put in order by the sig
 never by the version text. An old signed manifest played back by somebody else has an old
 "published" and is refused (check 4).
 
-What the site can do by itself: hide a mod, leave a new release out, count, and take a mod down (the
-list key). What it cannot: add a mod, change a file of one, or give one mod's files out as another's.
+What the site cannot do: change a file of a mod, or give one mod's files out as another's. For that it
+would need the author's key.
 
 /api/mods/removed answers with two texts and one empty line between them:
 
-H9MODS-LISTKEY 1                       signed by the approval key
+H9MODS-LISTKEY 1                       the site's stamp again
 serial 1
 issued <unix time>
 key <keyid> <base64 of the 32 bytes of the public key>
@@ -197,16 +198,14 @@ issued <unix time>
 gone 17 <unix time> <why, to the end of the line>
 sig ...
 
-The game has one key built in: the approval key's public half. It is good for AUTHOR and
-LISTKEY and nothing else. The list key comes with the list and is good for REMOVED and
-nothing else, so whoever steals it can remove mods and can never add or change one. It is
-replaced by a LISTKEY with a higher serial; the game needs no new version for that.
+The game has no key of HAVOC 9 built in and does not judge whose stamp is on AUTHOR and LISTKEY: it takes
+havoc9.org's word over https. The list key comes with the list and is good for REMOVED and nothing else.
+The site makes its stamps itself; a new LISTKEY has a higher serial (the time it was made).
 The game remembers the highest serial of LISTKEY and of REMOVED it has accepted, each for
 itself, and refuses a lower one. A new list key does not restart the serial of REMOVED.
 "why" is at most 120 characters of plain ASCII without " % ; ^ \ $ and control characters.
 "name" is at most 60 of the same. A list without a "gone" line is valid; it is signed too.
 No key is ever in git. Tests make their own.
-While the approval key is not built in yet, the game accepts no text at all.
 
 
 6. Taking away
@@ -266,8 +265,7 @@ Without a linked account nothing is updated; what is installed goes on working.
 2026-12-22. Built on the game's side (branch browse-content) and tested without a start of the game: the folders,
 Installed, the one removal routine, clear_mods, terms_seen.ini, the window for Browse with the ticket, all messages of 2.,
 fetching and checking (4., 5.: H9XASH-Updater --mods, tools/updater/h9mods.py, on DeltaPatcher's client), the list of mods taken
-down (6.) and updates by themselves. The approval key's public half is not in the game yet (h9mods.py, APPROVAL_KEY): until
-then every mod and every list is refused. Not built: going back further than one release from the game's own window
+down (6.) and updates by themselves. Not built: going back further than one release from the game's own window
 (/api/mods/releases); the site's page can do it with "update" and an older number.
 /api/mods/ticket answering 404 or 503 is "The list is not open yet" in the game.
 The updater is started only when the list of 6. names a mod that is installed, so most games read it and do nothing.

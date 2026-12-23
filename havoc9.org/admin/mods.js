@@ -15,38 +15,42 @@ window.H9AdminMods = (section, { el, box, button, call, problem, when, field, in
     if (!ok(res)) return section.replaceChildren(el("p", { class: "forum-error", text: problem(res) }));
     const d = res.data, body = el("div");
     const tabs = el("div", { class: "panel-tabs" }, Object.entries(VIEWS).map(([v, t]) => el("button", { type: "button", "aria-selected": v === view ? "true" : "false", text: t + (d.counts[v] ? " (" + d.counts[v] + ")" : ""), on: { click: () => show(v) } })));
-    const state = !d.open && "The page is closed to everybody but admins (Site tab)."
-      , keys = !d.keys.canMake && (!d.keys.approval || !d.keys.list) && "Not set up on this server yet: " + [!d.keys.approval && "the approval key", !d.keys.list && "the key for the taken-down list"].filter(Boolean).join(" and ") + ". See docs\\MODS_SITE.txt.";
-    section.replaceChildren(...[...[state, keys].filter(Boolean).map((t) => el("p", { class: "forum-row-meta", text: t })), d.keys.canMake && setUp(() => show(view)), d.keys.here && el("p", { class: "forum-row-meta", text: "The key for the game (safe to share; it is built into the game): " + d.keys.public }), tabs, body].filter(Boolean));
+    const state = !d.open && "The page is closed to everybody but admins (Site tab).";
+    section.replaceChildren(...[state && el("p", { class: "forum-row-meta", text: state }), tabs, body].filter(Boolean));
     const draw = { waiting, releases, reports, claims, all }[view];
     if (!d.items.length) body.append(el("p", { class: "forum-row-meta", text: "Nothing here." }));
     for (const x of d.items) body.append(draw(x, () => show(view), d));
     if (view === "all") body.append(barBox());
   }
 
-  function setUp(again) {
-    const out = note();
-    return box("Set up approvals", el("p", { class: "forum-row-meta", text: "Press this once. The site then makes a stamp of its own, and the game installs only mods that you approved with it. Afterwards a line called the key for the game appears here: it goes into the next game update. The stamp itself stays on the server and in its backups." }),
-      el("div", { class: "panel-actions" }, button("Set up approvals", () => act(out, call("POST", "mods/keys", {}), again), "primary")), out);
-  }
-
-  // Check every file, try them, approve: all of it here, with the key on the server
+  // One button: Approve. The site looks at every file first and approves when all are right.
   function approving(d, path, out, again) {
     const at = el("p", { class: "forum-row-meta", role: "status" }), mb = (n) => (n / 1048576).toFixed(1);
-    const check = button("1. Check every file", () => { check.disabled = true; act(out, call("POST", path + "/check", {}), (x) => draw(x.check)).then(() => { check.disabled = false; }); }, "primary");
-    const get = el("a", { class: "btn btn-ghost btn-sm", href: "/api/" + path + "/files", text: "2. Download it to try it", hidden: true });
-    const yes = button("3. Approve", () => act(out, call("POST", path, { action: "approve" }), again), "primary");
-    const last = el("div", { hidden: true }, el("div", { class: "panel-actions" }, yes));
+    let wanted = false; // Approve was pressed: approve as soon as the files are found to be right
+    const approve = () => act(out, call("POST", path, { action: "approve" }), again).then(() => { wanted = false; yes.disabled = try_.disabled = false; });
+    const start = (approving) => {
+      wanted = approving;
+      out.textContent = "";
+      yes.disabled = try_.disabled = true;
+      act(out, call("POST", path + "/check", {}), (x) => draw(x.check)).then(() => { if (out.textContent) yes.disabled = try_.disabled = false; });
+    };
+    let good = false;
+    const yes = button("Approve", () => { if (!good) return start(true); yes.disabled = true; approve(); }, "primary");
+    const try_ = button("Look through its files first", () => start(false));
+    const get = el("a", { class: "btn btn-ghost btn-sm", href: "/api/" + path + "/files", text: "Download it to try it", hidden: true });
     function draw(c) {
-      const good = !!c && c.state === "ok";
-      check.hidden = !!c && c.state !== "bad";
-      get.hidden = last.hidden = !good;
-      at.textContent = !c ? "The site fetches every file from the author's host once, checks it and keeps none." : c.state === "running" ? "Checking: " + c.done + " of " + c.files + " files, " + mb(c.bytes) + " of " + mb(c.total) + " MB."
-        : good ? "All " + c.files + " files are there and are what they say. The check does not see what a map shows or a sound says: unpack the ZIP into ts_mods\\local\\ and look at it in the game." : "Stopped: " + c.message;
-      if (c && c.state === "running") setTimeout(async () => { if (!at.isConnected) return; const r = await call("GET", path + "/check"); if (ok(r)) draw(r.data.check); else draw({ state: "bad", message: problem(r) }); }, 1000);
+      good = !!c && c.state === "ok";
+      const running = !!c && c.state === "running";
+      yes.disabled = try_.disabled = running;
+      try_.hidden = get.hidden = good;
+      get.hidden = !good;
+      at.textContent = !c ? "Approve puts it in the list. The site looks at every file first and says so if one is not right." : running ? "Looking at its files: " + c.done + " of " + c.files + ", " + mb(c.bytes) + " of " + mb(c.total) + " MB."
+        : good ? "All " + c.files + " files are right." + (wanted ? " Approving." : " To see it in the game before you approve it, unpack the download into ts_mods\\local\\.") : "Not approved: " + c.message;
+      if (good && wanted) { yes.disabled = true; return approve(); }
+      if (running) setTimeout(async () => { if (!at.isConnected) return; const r = await call("GET", path + "/check"); if (ok(r)) draw(r.data.check); else draw({ state: "bad", message: problem(r) }); }, 1000);
     }
     queueMicrotask(() => draw(d.check));
-    return [el("p", { class: "forum-row-meta", text: "Once it is approved, this author's later releases of this mod go out by themselves." }), at, el("div", { class: "panel-actions" }, check, get), last];
+    return [el("p", { class: "forum-row-meta", text: "Once it is approved, this author's later releases of this mod go out by themselves." }), at, el("div", { class: "panel-actions" }, yes, try_, get)];
   }
 
   const facts = (r) => r.label + ", " + r.files + " files, " + Math.ceil(r.bytes / 1048576) + " MB, " + when(r.created);
@@ -70,13 +74,12 @@ window.H9AdminMods = (section, { el, box, button, call, problem, when, field, in
       a.click();
       URL.revokeObjectURL(a.href);
     });
-    const change = d.against && ["added", "changed", "removed"].filter((k) => d.against[k].length).map((k) => k + ": " + d.against[k].join(", ")).join("\n");
     return box(null,
       d.newKey && el("p", { class: "forum-error", text: "Another key than the one approved before. Ask its author whether that is right, not only through this account." }),
       d.newName && el("p", { class: "forum-error", text: "Another name in DeltaPatcher. It was " + d.newName + "." }),
-      el("p", { class: "forum-row-meta", text: "From " + d.mod.store + ". Key " + d.key + "." }), said(d.mod.summary + "\n\n" + d.mod.description + "\n\nWho made what: " + d.mod.credits),
-      said(d.files.map((f) => f.path + "  " + f.size + (f.game ? "  replaces the game's own" : "")).join("\n")), change && said("Against " + d.against.label + "\n" + change),
-      ...(d.here ? approving(d, path, out, again) : !d.canApprove ? [el("p", { class: "forum-row-meta", text: "It cannot be approved yet: set up approvals first, at the top of this page." })] : [el("p", { class: "forum-row-meta", text: "To approve: save the sheet, run mods-key.js review with it on your own PC, try the files in a game, then paste the line it prints. From then on this author's releases of this mod go out by themselves." }),
+      el("p", { class: "forum-row-meta", text: "From " + d.mod.store }), said(d.mod.summary + "\n\n" + d.mod.description + "\n\nWho made what: " + d.mod.credits),
+      window.H9ModFiles(d.files, d.against),
+      ...(d.here ? approving(d, path, out, again) : !d.canApprove ? [el("p", { class: "forum-row-meta", text: "Approving does not work at the moment. The log of the site's service says why." })] : [el("p", { class: "forum-row-meta", text: "To approve: save the sheet, run mods-key.js review with it on your own PC, try the files in a game, then paste the line it prints. From then on this author's releases of this mod go out by themselves." }),
       el("div", { class: "panel-actions" }, save), field("The line that begins with sig", sig),
       el("div", { class: "panel-actions" }, button("Approve", () => act(out, call("POST", path, { action: "approve", approval: sig.value }), again), "primary"))]),
       field("Why it goes back (its author reads this)", why), el("div", { class: "panel-actions" }, button("Send it back", () => act(out, call("POST", path, { action: "return", why: why.value }), again), "danger")), out);

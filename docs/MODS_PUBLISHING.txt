@@ -292,25 +292,64 @@ Every player downloads from you, so look at your host's limits for traffic and f
        Pictures                              one to five, JPG or PNG. The first is shown in the list
        What is new                           taken over from DeltaPatcher; change it if you like
   5. Tick "Everything in it belongs to me and is mine to share", and press "Send in".
-A person looks at your FIRST release and at your key. Until then it waits under "My mods". After that it is in the list, on the site and in the
+An admin looks at your FIRST release and approves it. Until then it waits under "My mods". After that it is in the list, on the site and in the
 game.
 
 
-6. Release an update
---------------------
-  1. Change the files in C:\Mods\night-market.
-  2. Release again, with the SAME name and the same key, and a new version:
-       App                 change Version to 1.1, write what is new, press Release
-       Command line        the same line as before, with --version 1.1 and --notes "Longer rounds."
-  3. With DeltaPatcher sending to your VPS (4b) it is there now. Otherwise upload to the same folder: the new files in blobs and sigs first,
-     manifest.json last. Files that are there already need not go again.
-  4. On havoc9.org: My mods, the mod, "New release". Press "Look at it", then "Send it out".
-It goes out without waiting for a person, once the automatic checks pass. Players download only the files that changed.
+6. Updates, shadow patches and going back
+-----------------------------------------
+No admin has to approve these again: a mod that is approved is approved. All three go the same way:
 
-  A small repair     the same, with the version left as it was.
-  Going back         release the older folder again.
-  Moving             put the release at the new address first, then change the address under Edit.
-  A second mod       a folder, a Name and an address of its own. In the app, make a project for it: "New project..." in the list of projects.
+  1. Change the files in C:\Mods\night-market, the folder with your assets. Never change anything in the release folder or on the VPS by hand.
+  2. Release again in DeltaPatcher (6a, 6b or 6c), with the SAME name and the SAME signing key.
+  3. Get it onto your VPS or web space. With "Your server (SSH)" (4b) DeltaPatcher has done that already. Otherwise upload to the same
+     folder: the new files in blobs and sigs first, manifest.json last. Files that are there already need not go again.
+  4. On havoc9.org: Mods, My mods, your mod, "New release". Press "Look at it", then "Send it out". It is live at once.
+
+UNTIL YOU PRESS "Send it out", PLAYERS GET THE OLD RELEASE. Press it after every upload: DeltaPatcher keeps the files of the newest release and
+of the one before it on your VPS, and removes older ones. After two uploads without "Send it out", players may not be able to download the mod.
+
+
+6a. An update: a new version number
+-----------------------------------
+For anything players should notice: a new map, new models, changed rules.
+  App                change Version from 1.0 to 1.1, write "What is new, for players", press Release
+  Command line       deltapatcher release night-market --version 1.1 --notes "A second map." and the rest of the line from 4b
+
+
+6b. A shadow patch: the same version number
+-------------------------------------------
+For a quiet repair: a hole in a map, a missing texture, a wrong sound.
+  App                leave Version at 1.1, press Release
+  Command line       the same line as before, with the same --version 1.1
+On havoc9.org leave "What is new" empty if you like. Players' games still see that there is something new and fetch it; only the version number
+they read stays the same.
+
+
+6c. Going back to an older release
+----------------------------------
+Put the older files back into C:\Mods\night-market (so keep a copy of the folder for each version) and release it again, with the old version number
+or a new one. For DeltaPatcher and the game it is the newest release, with the older files in it.
+
+
+6d. What players see
+--------------------
+  * Their game looks for new releases in the main menu, about once an hour, and never during a game.
+  * The mod's page and the game list every file with its size: green is new in this release, orange has changed, red is gone. Players see it
+    before they update.
+  * Under Browse Content, Installed, each player chooses "ask first" (as it is from the start) or "automatic".
+  * Only files that changed are downloaded. A changed map comes whole; the models and sounds that stayed the same are not fetched again.
+  * The new release counts from the next start of the game. The one before it stays on their PC: "version before" goes back to it.
+  * A release that turns out bad can be blocked by an admin. Players then get the one before it.
+
+
+6e. When a person has to look again
+-----------------------------------
+Only when the signing key or the Name in DeltaPatcher is another one than before. Players keep the release they have until an admin approves.
+
+  Moving             put the release at the new address first, then change the address under Edit
+  A second mod       a folder, a Name and an address of its own. In the app, make a project for it: "New project..." in the list of projects
+
 Leave the files on your web space as long as the mod is in the list.
 
 

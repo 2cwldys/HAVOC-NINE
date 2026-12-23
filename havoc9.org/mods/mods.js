@@ -196,6 +196,7 @@
       big.alt = "Picture " + (i + 1) + " of " + m.title;
       for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-current", b === e.currentTarget ? "true" : "false");
     } } }, el("img", { src: p.small, alt: "" }))));
+    const shownFiles = v || m.releases[0], files = shownFiles && filesOf(m, shownFiles);
     const acts = el("div"), releases = el("div"), f = v && fit(m, game.game || m.game);
     redraw = () => {
       acts.replaceChildren(...(v && m.state === "shown" ? gameActs(m) : [el("p", null, "It is not in the list.")]));
@@ -208,10 +209,17 @@
     show(
       m.state !== "shown" && el("p", { class: "mods-found is-bad" }, (m.state === "gone" ? "Taken down" : "Hidden") + (m.stateWhy ? ": " + m.stateWhy : "") + ". Only its author and the team see this page."),
       el("div", { class: "mods-one" },
-        el("div", null, big, thumbs, el("h3", null, "About it"), el("p", { class: "mods-text" }, m.summary + (m.description ? "\n\n" + m.description : "")), el("h3", null, "Who made what"), el("p", { class: "mods-text" }, m.credits), el("h3", null, "Releases"), releases),
+        el("div", null, big, thumbs, el("h3", null, "About it"), el("p", { class: "mods-text" }, m.summary + (m.description ? "\n\n" + m.description : "")), el("h3", null, "Who made what"), el("p", { class: "mods-text" }, m.credits), files && el("h3", null, "Files"), files, el("h3", null, "Releases"), releases),
         el("div", null, acts, f && el("p", null, fitLine(f)), el("dl", { class: "mods-facts" }, facts.filter(Boolean).flatMap(([a, b]) => [el("dt", null, a), el("dd", null, b)])),
           el("p", { class: "mods-dim" }, "At your own risk. The files are not on our machines: " + m.host + " sends them, and sees your IP address."),
           m.mine || m.staff ? ownActs(m, !m.mine) : null, m.mine ? null : reportBox(m))));
+  }
+
+  // the files of a release and their sizes. In the game, when an older release of the mod is there: against that one
+  function filesOf(m, x) {
+    const box = el("div", null, el("p", { class: "mods-dim" }, "Loading\u2026")), have = inGame ? game.of(m.id) : null;
+    call("GET", "mod/" + m.id + "/files/" + x.version + (have && have.version && have.version < x.version ? "?since=" + have.version : "")).then((r) => box.replaceChildren(r.ok ? window.H9ModFiles(r.data.files, r.data.against) : el("p", { class: "mods-dim" }, r.data.message)));
+    return box;
   }
 
   function gameActs(m) {
@@ -231,6 +239,7 @@
   function releaseRow(x, m) {
     const have = inGame && x.state === "out" ? game.of(m.id) : null, other = have && have.version !== x.version && have.state !== "busy" && x.version !== m.release.version;
     return el("div", { class: "mods-release" }, el("p", null, el("b", null, x.label), ", " + day(x.published) + ", " + size(x.bytes) + (STATES[x.state] ? ". " + STATES[x.state] + (x.reason ? ": " + x.reason : "") : "")), x.notes && el("p", { class: "mods-text mods-dim" }, x.notes),
+      m.releases.length > 1 && el("button", { type: "button", class: "forum-act", on: { click: (e) => e.currentTarget.replaceWith(filesOf(m, x)) } }, "Files and what changed"),
       other && btn("Go back to this one", () => game.send("update", m.id, x.version)));
   }
 
@@ -443,7 +452,7 @@
 
   async function staff() {
     title("Mods: admin");
-    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1268", on: { load: () => done(true), error: () => done(false) } })));
+    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1272", on: { load: () => done(true), error: () => done(false) } })));
     if (!there) return stop(OFFLINE);
     const section = el("div", { class: "forum-page" }); // its small buttons are that sheet's
     show(section);
