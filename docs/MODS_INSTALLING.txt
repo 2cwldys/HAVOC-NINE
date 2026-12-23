@@ -28,8 +28,9 @@ The files come from the author's own web space. havoc9.org has only the listing,
 download.
 
 Before it asks you, the game checks that the release is signed by the author HAVOC 9 approved for this mod, that it is not an old release sent
-again, and that it holds only maps, models, sounds, music, sprites and textures. Programs, plugins and configs are refused, and with them the
-whole mod. While it downloads it checks every file against the signed list. Nothing is put in place before all of it is right.
+again, and that it holds only maps, settings for its own maps (mapconfigs), models, sounds, music, sprites and textures. Programs, plugins and
+other configs are refused, and with them the whole mod. A mod's map config runs when you host that map. While it downloads it checks every
+file against the signed list. Nothing is put in place before all of it is right.
 
 A person looks at each mod before it first appears. That is no promise that it is safe or good: you use it at your own risk.
 
@@ -55,8 +56,8 @@ Hidden: nobody new can get it, yours stays. Taken down: your game deletes it the
 
 6. Put one in by hand
 ---------------------
-Make H9XASH\ts_mods\local\<name>\ and lay the files in it as they lie in ts\: maps, models, sound, sprites. Start the game again; it is in the
-list under Installed. The same file types are allowed. To take it away, delete the folder.
+Make H9XASH\ts_mods\local\<name>\ and lay the files in it as they lie in ts\: maps, mapconfigs, models, sound, sprites. Start the game again; it is in
+the list under Installed. The same file types are allowed. To take it away, delete the folder.
 
 
 7. The game does not open any more

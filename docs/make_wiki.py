@@ -131,9 +131,27 @@ def add_links(text, rx, me, found):
     return rx.sub(one, text)
 
 
-def prose(text):
-    """Plain words for Markdown: what it would take as HTML or as the start of something else is written as text."""
-    text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+def plain(text):
+    """The same words in Markdown: a \\ stays one also before a sign (ts_mods\\local\\<name>), and < is no HTML."""
+    return text.replace('\\', '\\\\').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+def prose(text, rx, me, found):
+    """Plain words for Markdown, with the names of other docs as links. What stands between ` ` is shown as it is."""
+    kept = []
+
+    def keep(made):
+        kept.append(made)
+        return '\0%d\0' % (len(kept) - 1)
+    text = re.sub(r'`[^`\n]+`', lambda m: keep(m.group(0)), text)
+    if rx is not None:
+        text = rx.sub(lambda m: m.group(0) if m.group(1) == me else keep(add_links(m.group(0), rx, me, found)), text)
+    text = escaped(text)
+    return re.sub('\0(\\d+)\0', lambda m: kept[int(m.group(1))], text)
+
+
+def escaped(text):
+    text = plain(text)
     text = re.sub(r'^(\s*)([#>+])', lambda m: m.group(1) + '\\' + m.group(2), text)
     text = re.sub(r'^(\s*)(\d+)\. ', r'\1\2\\. ', text)
     text = text.replace('*', '\\*').replace('_', '\\_') if re.search(r'(^|\s)[*_]\S|\S[*_](\s|$)', text) else text
@@ -143,7 +161,7 @@ def prose(text):
 # ---- the conversion of a plain-text doc
 
 UNDER = re.compile(r'^\s*(=+|-+)\s*$')
-BULLET = re.compile(r'^(\s{0,3})([*-]|\d+\.) (\S.*)$')
+BULLET = re.compile(r'^(\s{0,3})([*-]|\d+\.)( {1,2})(\S.*)$')
 COLUMNS = re.compile(r'\S {3,}\S')
 
 
@@ -151,19 +169,38 @@ def tablelike(line):
     return bool(COLUMNS.search(line.strip())) or line.startswith('    ')
 
 
+def framed(lines, i):
+    """Where the frame that opens at line i closes: a line of = or -, a few lines of text, the same line again. Else None."""
+    rule = lines[i].rstrip()
+    if not UNDER.match(rule) or rule.startswith('    ') or len(rule.strip()) < 10:
+        return None
+    for j in range(i + 1, min(i + 16, len(lines))):
+        s = lines[j].rstrip()
+        if UNDER.match(s) and not s.startswith('    ') and len(s.strip()) >= 10:
+            return j if s.strip()[0] == rule.strip()[0] and lines[i + 1].strip() and j > i + 1 else None
+        if not s and rule.strip()[0] == '-':
+            return None
+    return None
+
+
 def convert_txt(text, me, rx, found):
     lines = text.split('\n')
+    closes = set()     # the lines that close a framed heading
     out = []
     para = []          # the lines of the paragraph or the list point being read
     para_kind = None   # 'p' or the list marker's indent as text
+    mark = ['-']       # the point's own mark: - or its number
     block = []         # the lines of a fixed-width box
+    boxed_point = [False]  # is the box being read under a point of a list?
     first_heading = [True]
 
     def flush_para():
         if para:
             words = ' '.join(s.strip() for s in para)
-            body = add_links(prose(words), rx, me, found)
-            out.append(('- ' + body) if para_kind != 'p' else body)
+            body = prose(words, rx, me, found)
+            if para_kind == 'p' and out and out[-1] is None:
+                out[-1] = ''       # else the words would go on with the list's last point
+            out.append((mark[0] + ' ' + body) if para_kind != 'p' else body)
             out.append('' if para_kind == 'p' else None)
             para.clear()
 
@@ -185,15 +222,37 @@ def convert_txt(text, me, rx, found):
         line = lines[i].rstrip()
         nxt = lines[i + 1].rstrip() if i + 1 < len(lines) else ''
 
+        # a heading in a frame, and a line that only divides
+        if UNDER.match(line) and len(line.strip()) >= 10 and (not line.startswith(' ') or i in closes or (not block and not line.startswith('    '))):
+            flush_para()
+            flush_block()
+            if out and out[-1] is None:
+                out[-1] = ''
+            end = None if i in closes else framed(lines, i)
+            if end:
+                closes.add(end)
+                out.append(('# ' if first_heading[0] else '## ') + plain(lines[i + 1].strip()))
+                out.append('')
+                first_heading[0] = False
+                i += 2
+                continue
+            if i not in closes and out:
+                out.append('---')
+                out.append('')
+            i += 1
+            continue
+
         # a heading: a line, and a line of = or - under it
-        if line.strip() and not line.startswith(' ') and UNDER.match(nxt) and len(nxt.strip()) >= 3:
+        if line.strip() and UNDER.match(nxt) and len(nxt.strip()) >= 3 and i + 1 not in closes \
+                and (not line.startswith(' ') or (not block and not line.startswith('    ')
+                                                  and (not tablelike(line) or re.match(r' *\d+\w?\. ', line)))):
             flush_para()
             flush_block()
             if out and out[-1] is None:
                 out[-1] = ''
             level = '#' if first_heading[0] and nxt.strip().startswith('=') else '##'
             first_heading[0] = False
-            heading = line.strip().replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            heading = plain(line.strip())
             out.append('%s %s' % (level, heading))
             out.append('')
             i += 2
@@ -210,10 +269,14 @@ def convert_txt(text, me, rx, found):
             continue
 
         m = BULLET.match(line)
-        if m and not tablelike(m.group(3)) and not block:
+        # a point ends a box that stood under the point before it (the box is indented more than the point is)
+        if m and not tablelike(m.group(4)) and (not block or (boxed_point[0] and len(m.group(1)) < len(block[0]) - len(block[0].lstrip()))):
             flush_para()
-            para_kind = m.group(1) + ' ' * (len(m.group(2)) + 1)
-            para.append(m.group(3))
+            flush_block()
+            boxed_point[0] = True
+            para_kind = m.group(1) + ' ' * len(m.group(2) + m.group(3))
+            mark[0] = m.group(2) if m.group(2)[0].isdigit() else '-'
+            para.append(m.group(4))
             i += 1
             continue
 
@@ -235,6 +298,7 @@ def convert_txt(text, me, rx, found):
 
         if para and para_kind != 'p':
             flush_para()
+        boxed_point[0] = False
         para_kind = 'p'
         para.append(line)
         i += 1
@@ -308,7 +372,7 @@ def build(check_only, out_dir, clean):
         first = FIRST.get(t, [])
         for name in sorted(by_topic[t], key=lambda n: (first.index(n) if n in first else len(first), n.lower())):
             title = titles[name]
-            desc = '' if title.replace('_', ' ').lower() == name.replace('_', ' ').lower() else ': ' + prose(title)
+            desc = '' if title.replace('_', ' ').lower() == name.replace('_', ' ').lower() else ': ' + escaped(title)
             home.append('- [%s](%s)%s' % (name, name, desc))
             side.append('- [%s](%s)' % (name, name))
         home.append('')
