@@ -183,6 +183,7 @@ SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Man
 BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest off; STRATEGY.txt 14.14 to 14.16)
   st_duty 1             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 1
                         (Recons scout) and st_duty_lay 1 (Engineers lay mines and sentries; sentries with st_sentry_bots 1)
+                        st_duty_lift 1: Engineers lift the enemy mines their side has seen (with st_ai_mines 1)
   st_designator 1       1: the Marksman's and Recon's target designator marks targets for the artillery
   st_satchel 1, st_rocket_light 1   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
   rcbot_st_rockets 1: bots use the rocket launcher

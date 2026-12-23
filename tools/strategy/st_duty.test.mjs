@@ -210,6 +210,15 @@ test("a mine with st_ai_mines: roads and bridges first, farther for one with no 
   assert.deepEqual([10, 4, 1, 0].map((n) => D.St_MinesOfBots(n)), [7, 3, 0, 0]);
 });
 
+test("an enemy mine is lifted near home, with nobody and no gun about, by one man", () => {
+  const w = (o = {}) => { const a = { dist: 1000, ours: 1000, foes: 0, guns: 0, taken: false, ...o }; return D.St_LiftWorth(a.dist, a.ours, a.foes, a.guns, a.taken); };
+  assert.ok(w() > 0 && w({ dist: 500 }) > w() && w({ ours: 200 }) > w());
+  assert.ok(w({ dist: D.ST_LAY_FAR, ours: D.ST_LIFT_OURS }) >= 0);
+  assert.deepEqual([w({ foes: 1 }), w({ guns: 1 }), w({ taken: true }), w({ dist: D.ST_LAY_FAR + 1 }), w({ ours: D.ST_LIFT_OURS + 1 })], [-1, -1, -1, -1, -1]);
+  const sma = fs.readFileSync(path.join(ROOT, "src", "st_mines.sma"), "latin1");
+  assert.ok(86 < Number(/#define MN_REACH\s+([\d.]+)/.exec(sma)[1]), "he stands within the command's reach");
+});
+
 test("a sentry goes to a place the enemy is often seen near and that has none", () => {
   const w = (o = {}) => { const a = { kind: D.ST_LK_BASE, seen: 9, dist: 500, guns: 0, foes: 0, idle: true, based: true, ...o };
     return D.St_SentryWorth(a.kind, a.seen, a.dist, a.guns, a.foes, a.idle, a.based); };

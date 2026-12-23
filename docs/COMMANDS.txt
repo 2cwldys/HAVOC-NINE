@@ -8692,6 +8692,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_duty_lay               0 (cfg 1)  with st_duty 1: bot Engineers lay mines and
                                       stand sentries where the enemy was seen to
                                       come; 0: not
+ st_duty_lift              1          with st_duty 1 and st_ai_mines 1: bot
+                                      Engineers lift the enemy mines their side
+                                      has seen; 0: not
  st_duty_rearm             1          1: a bot whose guns are empty goes to the
                                       nearest Armory of its side for rounds and
                                       comes back; also with st_duty 0; 0: not

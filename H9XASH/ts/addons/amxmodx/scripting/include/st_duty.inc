@@ -22,7 +22,8 @@
 #define ST_DUTY_REARM       7   // any bot whose guns are empty goes to an Armory of his side for rounds
 #define ST_DUTY_SATCHEL     8   // a Combat Engineer carries his satchel to an enemy vehicle or building, places it and runs from the blast
 #define ST_DUTY_PACK        9   // a Combat Engineer packs up a sentry of his that nobody comes near any more
-#define ST_DUTY_KINDS       9
+#define ST_DUTY_LIFT        10  // a Combat Engineer lifts an enemy mine his side has seen
+#define ST_DUTY_KINDS       10
 
 #define ST_DUTY_SECS        25    // the longest a duty holds a bot
 #define ST_DUTY_WAIT_SECS   8     // the longest somebody waits for his Medic
@@ -67,6 +68,7 @@
 #define ST_LAY_OURS         3000  // a mine lies no farther than this from something of his side
 #define ST_LAY_MINE_GAP     300   // from another mine
 #define ST_LAY_MINES        2     // Engineers of a side at mines at once
+#define ST_LIFT_OURS        6000  // an enemy mine lies no farther than this from something of his side
 #define ST_LAY_SECS         45    // the longest such a duty holds a bot
 #define ST_LAY_WATCH        1500  // enemies seen this near to a place are what its sentry looks for
 #define ST_LAY_SENTRY_GAP   700   // another sentry this near: the place has one
@@ -351,6 +353,19 @@ stock St_MineWorth(age, seen, dist, ours, gap, bool:base, foes)
 #define ST_LW_NONE   0
 #define ST_LW_ROAD   1
 #define ST_LW_BRIDGE 2
+/**
+ * How much an enemy mine the side knows of is worth an Engineer's walk to lift it; -1: he leaves it.
+ *   dist   from him     ours   from the nearest thing of the side     foes   enemies seen near it     guns   enemy towers and sentries known to reach it
+ */
+stock St_LiftWorth(dist, ours, foes, guns, bool:taken)
+{
+	if (taken || foes > 0 || guns > 0 || dist > ST_LAY_FAR || ours > ST_LIFT_OURS)
+	{
+		return -1;
+	}
+	return ST_LAY_FAR - dist + (ST_LIFT_OURS - ours) / 4;
+}
+
 stock St_MineWays(age, seen, dist, ours, gap, bool:base, foes, bool:idle, way)
 {
 	new far = idle ? ST_LAY_FAR_ZONE : ST_LAY_FAR;

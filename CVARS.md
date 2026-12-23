@@ -860,6 +860,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 |---|---|---|
 | `st_duty` | `0` | 1: bot Medics go to the wounded of their side and bot Engineers to its damaged vehicles and buildings (st_duty.amxx); 0: off |
 | `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
+| `st_duty_lift` | `1` | with st_duty 1 and st_ai_mines 1: bot Engineers lift the enemy mines their side has seen; 0: not |
 | `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
 | `st_duty_rearm` | `1` | 1: a bot whose guns are empty goes to the nearest Armory of its side for rounds and comes back, a sixth of a side's bots at once; also with st_duty 0; 0: not |
 | `st_duty_satchel` | `1` | with st_duty 1 and st_satchel 1: a bot Combat Engineer carries his satchel to an enemy vehicle or building, places it with nobody of his own side near, runs and sets it off; 0: not |

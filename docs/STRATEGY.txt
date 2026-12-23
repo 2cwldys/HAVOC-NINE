@@ -353,7 +353,8 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     where the side saw enemy vehicles drive: a bridge of the side's first, then a road or railway, then open ground; one with no order goes 4000 units
     for it. They leave a quarter of the side's st_mine_max to people. DRIVERS: a side's own mines never go off under its vehicles. Another side's mine is
     known to a side once one of its people had it in a clear line within st_mine_see, the distance a player sees it from; from then on its AI drivers'
-    ways lead round it, also the way a vehicle is on, and over it only when there is no other. Nobody is told of a mine nobody saw.
+    ways lead round it, also the way a vehicle is on, and over it only when there is no other. Nobody is told of a mine nobody saw. Its bot Engineers
+    lift such mines (st_duty_lift, 14.14).
     THE SCOUT (st_ai_scout 1, needs st_duty 1; compiled and the rules tested, not tried in a game). With six people or more, no storm on its base and no
     last push, it sends one at a time to the zone, ore node or base nobody of its side has seen for two minutes, the longest unseen and the enemy's
     first, never where an enemy tower it knows of reaches or where it sees enemies already. An AI buggy with nothing to do goes (up to 16000 units),
@@ -2973,6 +2974,10 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     He repairs it with the torch as any sentry of his side. He PACKS UP one of his own that has stood 2 minutes when the zone it guards is an
     enemy's now, or when nobody was seen near it for 4 minutes, he has no kit left (or the bots have all their sentries) and the enemy was seen at
     another place without one: never with an enemy near it, nor below 30 percent health (he mends it first). Then he stands it there.
+  * ENEMY MINES (st_duty_lift 1, needs st_duty 1 and st_ai_mines 1; compiled and the rule tested, not tried in a game): a bot ENGINEER with nothing to
+    repair and no attack to go to lifts an enemy mine one of his side has seen, within 2500 units of him and 6000 of something of his side, one man a
+    mine. He stands at it and uses a person's command (st_mine), so it takes st_mine_time (2.5) seconds. Never where an enemy is seen near or a known
+    enemy tower or sentry reaches; hit, or with an enemy near, he leaves it.
   * ROUNDS (st_duty_rearm 1, the default, also with st_duty 0; not tried in a game): a bot whose guns are all empty, or who lost them, goes to the
     nearest finished Armory of his side within 5000 units, waits there for the restock a person gets (st_loadout_resupply, 30 seconds between two)
     and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
@@ -4179,6 +4184,7 @@ countdown.
   st_duty                      1      bot Medics go to the wounded, bot Engineers to what is damaged (14.14)       live
   st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
+  st_duty_lift                 1      with st_duty 1 and st_ai_mines 1: bot Engineers lift enemy mines seen (14.14)  not run
   st_duty_rearm                1      a bot with empty guns goes to an Armory for rounds, also with st_duty 0 (14.14) live
   st_duty_satchel              1      with st_duty 1 and st_satchel 1: bot Engineers carry satchels to the enemy (14.14) live
   st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live
