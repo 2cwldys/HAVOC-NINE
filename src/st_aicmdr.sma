@@ -1324,11 +1324,15 @@ side_end(side, bool:playing)
 			st_mark_clear(side, i);
 		}
 	}
-	new Float:none[3];
+	new Float:none[3], flew = 0;
 	for (new i = 0; i < g_un[side]; i++)
 	{
 		new e = g_ul[side][i];
-		if (g_role[e] == SA_R_DRIVE || (g_role[e] == SA_R_AIR && air_in(e, g_rarg[e]) == 1))
+		if (g_role[e] == SA_R_AIR && air_in(e, g_rarg[e]) == 1 && air_comes_down(side, e, g_rarg[e]))
+		{
+			flew++;
+		}
+		else if (g_role[e] == SA_R_DRIVE || (g_role[e] == SA_R_AIR && air_in(e, g_rarg[e]) == 1))
 		{
 			order_to(e, ST_ORDER_HOLD, none);
 		}
@@ -1343,7 +1347,7 @@ side_end(side, bool:playing)
 		g_role[e] = SA_R_FREE;
 	}
 	st_ai_truck_driver(side, 0);
-	ailog(side, "the AI leaves the chair");
+	ailog(side, "the AI leaves the chair%s", flew ? "; its aircraft fly home and land" : "");
 }
 
 public st_ai_commander_changed(side, on)
@@ -3794,6 +3798,28 @@ bool:air_pad(side, const Float:from[3], Float:at[3])
 		}
 	}
 	return found;
+}
+
+/// The AI leaves the chair while a pilot of its is in the air: he flies to the nearest Helipad, or home, and lands (a hold would leave him hovering
+/// until he is shot down). He keeps his seat, those who ride get out there. false: he is on the ground, or somebody else has him.
+bool:air_comes_down(side, e, veh)
+{
+	new Float:height, Float:at[3], Float:to[3], s, order, Float:pt[3], groups;
+	pev(veh, pev_fuser4, height);
+	if (height <= 0.0)
+	{
+		return false;
+	}
+	pev(veh, pev_origin, at);
+	if (!air_pad(side, at, to))
+	{
+		to = g_hpos[side];
+	}
+	if (st_unit_info(e, s, order, pt, groups) && order == ST_ORDER_UNLOAD && flat(pt, to) < 1500.0)
+	{
+		return true;   // on his way there already
+	}
+	return order_to(e, ST_ORDER_UNLOAD, to) == ST_ORDER_GIVEN;
 }
 
 air_stage(h, what, Float:now)

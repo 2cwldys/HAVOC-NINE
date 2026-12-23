@@ -1855,6 +1855,7 @@ guesses.
   stay; hold: where he is; follow. On the ground he waits up to 25 seconds for those on their way to him. Below st_ai_fly_home (35)
   percent of the hull, or with the rockets out, he goes to the nearest free Helipad, waits until it is mended and armed, and goes on with
   his order. Each order is a line in the log: "[STRATEGY] flyer <n> of side <s>: AI pilot ...".
+  WHEN THE AI LEAVES THE CHAIR its aircraft in the air fly to the nearest Helipad, or home, and land; the pilots stay in them (compiled, not run).
   THE AI COMMANDER (st_aicmdr, st_ai_heli 1, st_ai_gunship 1). Rotor Flight, a Helipad and one transport after its economy and first ground
   vehicle, then Gunship Armament and a gunship. The transport takes two men at its door guns and up to three who ride, leaves when the
   attack goes in, puts them down some 1,500 short of the place and comes back for the next. The gunship hunts an enemy vehicle seen in the
