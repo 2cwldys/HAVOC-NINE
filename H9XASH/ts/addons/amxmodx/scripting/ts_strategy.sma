@@ -1100,7 +1100,7 @@ apply_entity(const cls[], bool:from_ini)
 			}
 			else if (equal(g_kk[i], "home"))
 			{
-				g_node_home[h] = clamp(str_to_num(g_kv[i]), 0, 2);
+				g_node_home[h] = St_IsSide(str_to_num(g_kv[i])) ? str_to_num(g_kv[i]) : 0;   // a side that does not play: nobody's
 			}
 		}
 		return;
@@ -1172,11 +1172,11 @@ apply_entity(const cls[], bool:from_ini)
 			}
 			else if (equal(g_kk[i], "base"))
 			{
-				g_zone_base[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+				g_zone_base[z] = St_IsSide(str_to_num(g_kv[i])) ? str_to_num(g_kv[i]) : 0;   // a side that does not play: nobody's
 			}
 			else if (equal(g_kk[i], "start"))
 			{
-				g_zone_start[z] = clamp(str_to_num(g_kv[i]), 0, 2);
+				g_zone_start[z] = St_IsSide(str_to_num(g_kv[i])) ? str_to_num(g_kv[i]) : 0;   // a side that does not play: nobody's
 			}
 			else if (equal(g_kk[i], "defenders"))
 			{
