@@ -665,6 +665,7 @@ public:
 	bool AiMayDecoy(); // the charges are the AI's to use: st_ai_smoke, and no person at the wheel or a gun
 	void AiSmoke();
 	void PilotMines();
+	void PilotCrush(); // a tank's pilot drives over an enemy sentry by its way (st_ai_crush)
 	float AirHeight();
 	CBaseEntity* AirMan(int seat); // an AI soldier at a seat's own gun
 	bool SetAirMan(CBaseEntity* pEntity, int seat);
@@ -772,6 +773,7 @@ private:
 	AiHurt m_aiHurt = {0, -100};       // what it took lately, and toward where that came from: an AI driver's smoke
 	Vector m_vecHurtFrom = g_vecZero;
 	float m_flAiSmokeAt = 0;
+	float m_flCrushLook = 0; // when its pilot looks for a sentry to drive over next
 	unsigned m_uMineSum = 0;           // the mines known as it last looked at its way (PilotMines)
 	float m_flLockUntil = -1, m_flLockShare = 0, m_flMissileUntil = -1;
 	float m_flTop = 400;
@@ -982,6 +984,12 @@ static bool RunsOver(int side, const edict_t* e)
 #define H9VEH_SENTRIES 64
 static int s_sentries[H9VEH_SENTRIES]; // every standing sentry's index, found with the set pieces below; asked again (RunsOver) at each use
 static int s_nSentries = 0;
+// the guns of buildings that hurt a tank: the MG Tower while st_tower_armour is 1, the Anti-Tank Gun (st_field.inc ST_KIND_*, their pev iuser1)
+#define H9VEH_KIND_TOWER 5
+#define H9VEH_KIND_ATGUN 19
+#define H9VEH_GUNS 32
+static int s_guns[H9VEH_GUNS];
+static int s_nGuns = 0;
 
 // The map's set pieces as hulls (h9_vehicle_move.h PropOther; mp.dll change 144): every st_prop of the table and every standing tank
 // trap (st_building of kind 8, not a wreck); and every solid building, frame and barricade with its footprint (BuildingOther, st_build's
@@ -1006,6 +1014,7 @@ static void ListStatics()
 	s_staticsAt = gpGlobals->time;
 	s_nStatics = 0;
 	s_nSentries = 0;
+	s_nGuns = 0;
 	s_nMines = 0;
 	s_mineSum = 0;
 	SidesLook();
@@ -1032,6 +1041,8 @@ static void ListStatics()
 		}
 		if (e->v.iuser1 == H9VEH_KIND_SENTRY && s_nSentries < H9VEH_SENTRIES && !strcmp(cls, "turret"))
 			s_sentries[s_nSentries++] = i;
+		if ((e->v.iuser1 == H9VEH_KIND_TOWER || e->v.iuser1 == H9VEH_KIND_ATGUN) && s_nGuns < H9VEH_GUNS && !strcmp(cls, "turret"))
+			s_guns[s_nGuns++] = i;
 		const bool prop = !strcmp(cls, "st_prop"), trap = !strcmp(cls, "st_building") && e->v.iuser1 == 8 && e->v.iuser2 != 3;
 		s_staticSide[s_nStatics] = prop ? -1 : e->v.team;
 		if ((prop || trap) && PropOther(STRING(e->v.model), W(e->v.origin), e->v.angles, i, s_statics[s_nStatics]))

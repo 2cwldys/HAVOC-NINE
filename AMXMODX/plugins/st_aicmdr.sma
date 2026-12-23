@@ -389,6 +389,7 @@ public plugin_init()
 	g_cv_shells   = register_cvar("st_ai_shells",       "1");    // 1: it marks what its artillery shells: known buildings, towers first, and men it sees together
 	g_cv_walls    = register_cvar("st_ai_walls",        "1");    // 1: sandbags, barriers, tank traps and scrap walls where its buildings were attacked
 	g_cv_mines    = register_cvar("st_ai_mines",        "1");    // 1: Mines is researched against vehicles it has met, its Engineer bots lay on roads and bridges first, its drivers go round mines its people saw; 0: as before
+	register_cvar("st_ai_crush", "1");    // 1: AI tank drivers go a little out of their way to run over an enemy sentry (mp.dll reads it, change 163; with st_sentry_crush 1); 0: only one that stands on it
 	g_cv_walker   = register_cvar("st_ai_walker",       "1");    // 1: it researches the Walker Program, orders the Mech walker and has a bot walk in it with the attack, two men beside it (needs st_mech); 0: walkers are people's alone
 	g_cv_scout    = register_cvar("st_ai_scout",        "1");    // 1: it sends one man or a buggy to look at what nobody of its side has seen for two minutes (needs st_duty 1); 0: only the bot Recons scout
 	g_cv_smoke    = register_cvar("st_ai_smoke",        "1");    // 1: its crews use smoke (hit hard and driving off) and a flare on a lock, and its tanks and APCs are bought with smoke launchers; 0: as before

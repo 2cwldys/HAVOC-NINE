@@ -660,6 +660,62 @@ inline void PilotFollow(Pilot& p, const V3& at, float reach, float look)
 	p.carrot = WayPoint(p, on, look);
 }
 
+// AN ENEMY SENTRY BY ITS WAY (st_ai_crush 1; mp.dll change 163): a tank's pilot drives over it when it stands before the nose and near the way. Where
+// it goes through it to (a little past it), or false: too near for the speed it takes, too far, too much of a turn there or back, beyond its goal, or
+// on the way already. What only the map or the other side can say (what lies between, mines, guns) its owner asks before PilotOver.
+const float OVER_FAR = 700.0f, OVER_ASIDE = 220.0f, OVER_TURN = 30.0f, OVER_BACK = 60.0f;
+inline int OverRejoins(const Pilot& p, const V3& at, const V3& through) // the first point of the way that lies past it
+{
+	int i = p.at;
+	while (i < p.n - 1 && (p.way[i].x - through.x) * (through.x - at.x) + (p.way[i].y - through.y) * (through.y - at.y) <= 0)
+		i++;
+	return i;
+}
+inline bool PilotMayOver(const Pilot& p, const Type& t, const Body& b, const V3& sentry, V3& through)
+{
+	const V3 at = b.origin;
+	const float d = Dist2D(at, sentry), half = t.length * 0.5f;
+	if (p.state != PILOT_DRIVE || p.kturn || p.backUntil > p.clock || p.yieldTo || p.n + 2 > MAX_WAY || b.mo.speed < -CRAWL)
+		return false;
+	if (d > OVER_FAR || d < half + (b.mo.speed > SENTRY_HEAVY_SPEED * 1.3f ? 32.0f : 200.0f) || fabsf(sentry.z - at.z) > 80.0f)
+		return false;
+	if (fabsf(AngleDiff(Bearing(at, sentry), b.yaw)) > OVER_TURN || Dist2D(at, p.way[p.n - 1]) < d + half + Max(p.arrive, 64.0f))
+		return false;
+	float aside = 1e9f; // how far it stands from the way ahead
+	V3 from = at;
+	float run = 0;
+	for (int i = p.at; i < p.n && run < OVER_FAR + half; i++)
+	{
+		const float u = Clamp(Along(from, p.way[i], sentry), 0, 1);
+		aside = fminf(aside, Dist2D(Add(from, Mul(Sub(p.way[i], from), u)), sentry));
+		run += Dist2D(from, p.way[i]);
+		from = p.way[i];
+	}
+	if (aside > OVER_ASIDE || aside < t.width * 0.3f)
+		return false;
+	const V3 dir = Mul(Sub(sentry, at), 1.0f / d);
+	through = Add(sentry, Mul(dir, half + 48.0f));
+	through.z = sentry.z;
+	return fabsf(AngleDiff(Bearing(through, p.way[OverRejoins(p, at, through)]), Bearing(at, through))) <= OVER_BACK;
+}
+// Its way goes over it: from where it is through there, then on along what is left.
+inline void PilotOver(Pilot& p, const Body& b, const V3& through)
+{
+	const int rest = OverRejoins(p, b.origin, through), n = p.n - rest;
+	V3 way[MAX_WAY];
+	for (int i = 0; i < n; i++)
+		way[i] = p.way[rest + i];
+	p.way[0] = b.origin;
+	p.way[1] = through;
+	for (int i = 0; i < n; i++)
+		p.way[2 + i] = way[i];
+	p.n = n + 2;
+	p.at = 1;
+	p.best = 1e9f;
+	p.trouble = 1e9f;
+	p.nextLook = 0;
+}
+
 // The sharpest bend of the way within `ahead` units, and how far off it is.
 inline float PilotBend(const Pilot& p, const V3& at, float ahead, float& dist)
 {

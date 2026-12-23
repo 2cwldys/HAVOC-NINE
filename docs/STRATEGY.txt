@@ -342,6 +342,10 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    OVER A SENTRY (st_ai_crush 1, with st_sentry_crush 1; the driving rule tested, not tried in a game; needs an mp.dll with change 163). An AI tank on its
+    way that has an enemy sentry in sight, ahead of it and at most 220 units beside the way, drives over it and goes on, when its cannon is busy with a
+    vehicle, empty, or loaded only after the tracks are there. Never over a mine its side knows, into the reach of an enemy gun that hurts tanks, past
+    its goal, or where something stands between. Tanks only.
     THE MECH WALKER (st_ai_walker 1; needs st_mech; compiled and the rules tested, not tried in a game). With a factory and two vehicles standing it
     researches the Walker Program and orders one Mech walker (a second with more than 9000 credits). The nearest bot with no job gets in, never a
     Medic or an Engineer, and never within 350 units of a person who may want it. He goes on foot as a man does, at the walker's 0.6 of a run, with
@@ -3819,6 +3823,7 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_crush                  1      AI tanks run over enemy sentries by their way (3.8)                     not run
   st_ai_walker                 1      it orders the Mech walker, a bot fights in it (3.8); 0: people's only  not run
   st_ai_mines                  1      mines on the enemy's roads, its drivers go round known ones (3.8)   not run
   st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run

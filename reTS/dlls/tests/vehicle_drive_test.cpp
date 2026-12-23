@@ -1035,6 +1035,43 @@ static void TestTraffic()
 	}
 }
 
+// An enemy sentry by the way (st_ai_crush; mp.dll change 163)
+static void TestOver()
+{
+	const Type& tank = TypeOf(TYPE_TANK);
+	char what[200];
+	Traffic tr;
+	Car& c = tr.add(tank, Make(0, 0, 0), 0, Make(3000, 0, 0), 1);
+	V3 through = {0, 0, 0};
+	const V3 beside = Make(600, 150, 0);
+	Expect(PilotMayOver(c.p, tank, c.b, beside, through) && through.x > 600 && through.y > 150, "a sentry 150 beside the way, 600 off: over it, to a little past it");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(600, 10, 0), through), "on the way already: nothing to change");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(600, 300, 0), through), "300 beside the way: not worth it");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(260, 140, 0), through), "too near to get the speed, standing");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(-500, 100, 0), through), "behind it: never");
+	Expect(!PilotMayOver(c.p, tank, c.b, Make(600, 150, 200), through), "on a roof: never");
+	{
+		Traffic near;
+		Car& n = near.add(tank, Make(0, 0, 0), 0, Make(640, 0, 0), 1);
+		Expect(!PilotMayOver(n.p, tank, n.b, beside, through), "its goal lies nearer: never past it for a sentry");
+	}
+	Expect(PilotMayOver(c.p, tank, c.b, beside, through), "again");
+	PilotOver(c.p, c.b, through);
+	float met = 1e9f, speed = 0;
+	for (float s = 0.02f; s < 60 && tr.cars[0].p.state == PILOT_DRIVE; s += 0.02f)
+	{
+		tr.Run(s);
+		const Body& b = tr.cars[0].b;
+		if (Dist2D(b.origin, beside) < met)
+		{
+			met = Dist2D(b.origin, beside);
+			speed = b.mo.speed;
+		}
+	}
+	snprintf(what, sizeof(what), "its middle passes %.0f from the sentry's at %.0f a second, and it gets to its goal (%.0f s)", met, speed, tr.seconds);
+	Expect(met < tank.width * 0.5f && speed > SENTRY_HEAVY_SPEED && tr.Arrived() == 1, what);
+}
+
 int main()
 {
 	DriveNet net;
@@ -1045,6 +1082,7 @@ int main()
 	TestReplanAndGunner();
 	TestTraffic();
 	TestBuildings();
+	TestOver();
 	printf("%s: %d checks, %d failed\n", g_failed ? "FAIL" : "PASS", g_checks, g_failed);
 	return g_failed;
 }

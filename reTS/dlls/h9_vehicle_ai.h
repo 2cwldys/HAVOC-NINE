@@ -347,6 +347,87 @@ void CH9Vehicle::PilotMines()
 	}
 }
 
+static float AiSight();
+static bool SmokeHides(const Vector& from, const Vector& to);
+// AN ENEMY SENTRY BY ITS WAY (st_ai_crush 1 and st_sentry_crush 1; mp.dll change 163). Every 0.4 seconds a tank's pilot on his way looks at the enemy
+// sentries near: one that is in sight from the turret (the haze and smoke counted), when the cannon is busy with a vehicle, empty, or loaded later than
+// the tracks are there. Not over a mine his side knows, not into the reach of a gun that hurts a tank and that he is out of now, not where something
+// stands or the floor breaks off between. Then his way goes over it (h9_vehicle_drive.h PilotMayOver, PilotOver).
+void CH9Vehicle::PilotCrush()
+{
+	const int team = (int)pev->team;
+	const float now = gpGlobals->time;
+	if (now < m_flCrushLook && m_flCrushLook < now + 7.0f)
+		return;
+	m_flCrushLook = now + 0.4f;
+	if (T().mass < CRUSH_HEAVY || T().indirect || m_pilot.state != PILOT_DRIVE || !IsSide(team))
+		return;
+	ListStatics();
+	int w[2];
+	if (s_nSentries <= 0 || TurretWeapons(T(), w) <= 0 || T().weapons[w[0]].kind != WPN_CANNON || StCvar("st_ai_crush", 0) == 0)
+		return;
+	CBaseEntity* pTarget = m_hAiTarget;
+	const bool busy = pTarget && VehicleOf(pTarget);
+	const bool empty = StCvar("st_veh_ammo", 1) != 0 && m_iAmmo[w[0]] <= 0;
+	const Body body = GetBody();
+	for (int i = 0; i < s_nSentries; i++)
+	{
+		edict_t* e = INDEXENT(s_sentries[i]);
+		if (!e || (e->v.origin - pev->origin).Length2D() > OVER_FAR || !RunsOver(team, e))
+			continue;
+		const V3 at = Make(e->v.origin.x, e->v.origin.y, e->v.origin.z + e->v.mins.z);
+		V3 through;
+		if (!PilotMayOver(m_pilot, T(), body, at, through))
+			continue;
+		if (!busy && !empty && m_flNextFire[w[0]] - now < Dist2D(body.origin, at) / Max(m_mo.speed, 120.0f))
+			continue; // the shell is there first
+		// in sight
+		const Vector eye = World(TurnYaw(T().gunPivot, T().turretPivot, m_tu.yaw)), mid = (e->v.absmin + e->v.absmax) * 0.5f;
+		TraceResult tr;
+		UTIL_TraceLine(eye, mid, ignore_monsters, edict(), &tr);
+		if ((tr.flFraction < 1.0f && tr.pHit != e) || !SightReach(SightOf(AiSight(), false), (mid - eye).Length()) || SmokeHides(eye, mid))
+			continue;
+		// the way there: floor, nothing in it, no known mine, no gun's reach
+		const float side = T().width * 0.5f;
+		bool clear = true;
+		for (int k = 0; k < s_nMines && clear; k++)
+			clear = !(s_mines[k].sides & (1u << team)) || !LineMeets(s_mines[k].o, body.origin, through, PILOT_ROUND);
+		for (int k = 0; k < s_nStatics && clear; k++)
+			clear = s_statics[k].height < 34.0f || !LineMeets(s_statics[k], body.origin, through, side + 8.0f);
+		for (int k = 0; k < s_nGuns && clear; k++)
+		{
+			const edict_t* g = INDEXENT(s_guns[k]);
+			if (!g || g->free || !IsFoe(team, g->v.team) || g->v.takedamage == DAMAGE_NO)
+				continue;
+			const bool mg = g->v.iuser1 == H9VEH_KIND_TOWER;
+			if (mg && StCvar("st_tower_armour", 0) == 0)
+				continue;
+			const float reach = StCvar(mg ? "st_tower_range" : "st_atgun_range", mg ? 1500.0f : 3000.0f);
+			clear = Dist2D(W(g->v.origin), through) > reach || Dist2D(W(g->v.origin), body.origin) <= reach;
+		}
+		CH9VehSense sense(edict());
+		const V3 dir = Mul(Sub(at, body.origin), 1.0f / Max(Dist2D(body.origin, at), 1.0f));
+		for (int k = -1; k <= 1 && clear; k++)
+		{
+			const V3 off = Make(-dir.y * side * 0.9f * k, dir.x * side * 0.9f * k, T().height * 0.5f);
+			clear = sense.Free(Add(body.origin, off), Add(through, off)) >= 1.0f;
+		}
+		for (int k = 1; k <= 4 && clear; k++)
+		{
+			const V3 p = Add(body.origin, Mul(Sub(through, body.origin), k * 0.25f));
+			float z = 0;
+			clear = sense.Floor(p.x, p.y, p.z + 64.0f, p.z - 96.0f, z) && !sense.Wet(Make(p.x, p.y, z + 10.0f));
+		}
+		if (!clear)
+			continue;
+		PilotOver(m_pilot, body, through);
+		m_flCrushLook = now + 6.0f;
+		if (s_cvPilotDebug.value > 0)
+			g_engfuncs.pfnServerPrint(UTIL_VarArgs("h9_veh #%d: drives over the sentry #%d\n", entindex(), s_sentries[i]));
+		return;
+	}
+}
+
 // The think's part while the pilot drives: its keys for this think, stepped as a driver's command is.
 void CH9Vehicle::PilotDrive(float dt)
 {
@@ -361,6 +442,7 @@ void CH9Vehicle::PilotDrive(float dt)
 	if (m_pilot.wantPlan && m_pilot.state == PILOT_DRIVE && s_lastPlan != gpGlobals->time)
 		PilotPlan(m_pilot.goal, m_pilot.arrive, m_pilot.share, true);
 	PilotMines();
+	PilotCrush();
 	CH9VehSense sense(edict());
 	m_pilot.ent = entindex(); // who it is, for the traffic's order of way (mp.dll change 141)
 	m_pilot.side = (int)pev->team;

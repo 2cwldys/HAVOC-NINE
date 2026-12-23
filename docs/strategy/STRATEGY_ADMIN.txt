@@ -101,6 +101,7 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
   st_ai_push 1: the final push, everybody in waves until the enemy has nothing left (0: single attacks)
   st_ai_shells 1: it marks targets for its artillery: towers, barracks and other buildings it knows, men it sees together (0: only its attack mark)
+  st_ai_crush 1: AI tank drivers go a little out of their way to run over an enemy sentry, with st_sentry_crush 1 (0: they do not)
   st_ai_walker 1: it researches and orders the Mech walker, a bot fights in it with the attack, two men beside it (0: walkers are people's only)
   st_ai_mines 1: it researches Mines once it has met vehicles, its Engineer bots mine roads and bridges first (st_duty_lay 1), its drivers go round mines its people saw (0: none of it)
   st_ai_scout 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes, needs st_duty 1 (0: only the bot Recons scout)
