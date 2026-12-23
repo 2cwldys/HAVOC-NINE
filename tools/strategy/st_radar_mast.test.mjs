@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_radar.inc"), "latin1").replace(/\r\n/g, "\n")
   .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").replace(/^\s*#.*$/gm, "").replace(/^stock (?:bool:)?(\w+)/gm, "function $1").replace(/\bnew /g, "let ").replace(/Float:/g, "");
-const [inMast, foe, takes, share] = new Function("const ST_HOS_NEUTRAL = 3, ST_HOS_MUTANT = 4, float = Number, floatround = Math.ceil, floatround_ceil = 0;\n" + js
+const [inMast, foe, takes, share] = new Function("const ST_HOS_NEUTRAL = 5, ST_HOS_MUTANT = 6, float = Number, floatround = Math.ceil, floatround_ceil = 0;\n" + js
   + "\nreturn [St_InMast, St_Hostile, St_MastTakes, St_SpotShare];")();
 
 test("inside the ring across the ground, the edge included", () => {
@@ -28,17 +28,17 @@ test("a radius of nothing covers nothing", () => {
 test("a soldier of the other side, a neutral one and a mutant are foes; one's own and nothing are not", () => {
   assert.equal(foe(1, 2), true);
   assert.equal(foe(2, 2), false);
-  assert.equal(foe(3, 1), true);
-  assert.equal(foe(3, 2), true);
-  assert.equal(foe(4, 1), true);
+  assert.equal(foe(5, 1), true);
+  assert.equal(foe(5, 2), true);
+  assert.equal(foe(6, 1), true);
   assert.equal(foe(0, 1), false);
 });
 
 test("the mast takes mutants and soldiers each by its own switch", () => {
-  assert.equal(takes(4, 1, 0), true);
-  assert.equal(takes(4, 0, 1), false);
+  assert.equal(takes(6, 1, 0), true);
+  assert.equal(takes(6, 0, 1), false);
   assert.equal(takes(2, 0, 1), true);
-  assert.equal(takes(3, 1, 0), false);
+  assert.equal(takes(5, 1, 0), false);
   assert.equal(takes(0, 1, 1), false);
 });
 

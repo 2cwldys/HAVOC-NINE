@@ -175,6 +175,7 @@ new g_nstate[ST_MAX_NODES + 1];
 new g_bstate[MAX_BUILD + 1];       // a building's flags | side << 8 as last sent; 0 none
 new g_cond[MAX_BUILD + 1];         // its percent | state << 8 | 65536 as last sent; 0 not told
 new g_bknown[MAX_BUILD + 1];       // bit side: that side has seen this (enemy) building
+new g_btold[MAX_BUILD + 1];        // bit side: that side was told of the building
 new g_truck_known;                 // bit side: that side has seen the enemy truck
 new Float:g_vseen[ST_VEH_MAX + 1][ST_SIDES + 1]; // when side 1 or 2 last saw an enemy vehicle (by st_vehicles' handle); 0 never
 new g_spot_next = 1;               // the next enemy the spotting looks at
@@ -429,6 +430,7 @@ reset_sent()
 	for (new b = 0; b <= MAX_BUILD; b++)
 	{
 		g_bstate[b] = 0;
+		g_btold[b] = 0;
 		g_cond[b] = 0;
 		g_bknown[b] = 0;
 	}
@@ -580,7 +582,7 @@ zone_state(z)
 	}
 	new name[2], Float:o[3], Float:radius, Float:height, base, start;
 	st_zone_info(z, name, 0, o, radius, height, base, start);
-	if (base < 0 || base > 2)
+	if (base < 0 || base > ST_SIDES)
 	{
 		base = 0;
 	}
@@ -597,9 +599,8 @@ zone_state(z)
 	{
 		prog = 255;
 	}
-	// zone state packed: the bits byte, the progress, the defenders
-	new bits = owner | (taker << 2) | (base << 4) | (def > 0 ? 64 : 0);
-	return bits | (prog << 8) | (def << 16);
+	// zone state packed (st_radar.inc)
+	return St_ZonePack(owner, taker, base, def > 0 ? 1 : 0, prog & 255, def);
 }
 
 node_state(n)
@@ -672,9 +673,9 @@ send_zones(id)
 w_zstate(z, s)
 {
 	w_byte(z);
-	w_byte(s & 0xFF);
-	w_byte((s >> 8) & 0xFF);
-	w_byte((s >> 16) & 0xFF);
+	w_byte(St_ZoneByte(s));
+	w_byte(St_ZoneProg(s));
+	w_byte(St_ZoneDef(s));
 }
 
 send_nodes(id)
@@ -737,7 +738,7 @@ bool:side_has(b, bst, side)
 	{
 		return false;
 	}
-	return ((bst >> 8) & 3) == side || (g_bknown[b] & (1 << side)) != 0;
+	return St_BuildSide(bst) == side || (g_bknown[b] & (1 << side)) != 0;
 }
 
 // Every building the player's side has (on join), in parts.
@@ -778,7 +779,7 @@ w_building(b, s, ent, side)
 	{
 		pev(ent, pev_origin, o);
 	}
-	new bside = (s >> 8) & 3, flags = s & 7;
+	new bside = St_BuildSide(s), flags = s & 7;
 	if (s && bside != side)
 	{
 		flags |= BLD_SEEN;
@@ -1089,10 +1090,10 @@ changed_buildings()
 		{
 			new ent, s = building_state(b, ent);
 			new key = s | (g_bknown[b] << 24);
-			// what this side was told of it, kept per side in the high bits of g_bstate: bit 30 told to side 1, bit 31 to side 2
-			new bool:had = (g_bstate[b] & (1 << (29 + side))) != 0;
+			// what this side was told of it: its bit in g_btold
+			new bool:had = (g_btold[b] & (1 << side)) != 0;
 			new bool:has = side_has(b, s, side);
-			new bool:same = (g_bstate[b] & 0x3FFFFFFF) == (key & 0x3FFFFFFF);
+			new bool:same = g_bstate[b] == key;
 			if (has == had && (same || !has))
 			{
 				continue;
@@ -1114,7 +1115,7 @@ changed_buildings()
 			w_send_feed(side);
 		}
 	}
-	// what was sent is the state now, with the told bits for both sides
+	// what was sent is the state now, with the told bits of every side
 	for (new b = 1; b <= most; b++)
 	{
 		new ent, s = building_state(b, ent);
@@ -1123,10 +1124,11 @@ changed_buildings()
 		{
 			if (side_has(b, s, side))
 			{
-				told |= 1 << (29 + side);
+				told |= 1 << side;
 			}
 		}
-		g_bstate[b] = ((s | (g_bknown[b] << 24)) & 0x3FFFFFFF) | told;
+		g_bstate[b] = s | (g_bknown[b] << 24);
+		g_btold[b] = told;
 	}
 }
 
@@ -1289,7 +1291,7 @@ send_hostiles(id, side, const Float:me[3], Float:reach, Float:now, Float:hold, &
 		{
 			soldiers++;
 		}
-		if (unit(e, who, kind, 3 - side, floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(e, who, kind, St_IsSide(code) ? code : St_NextFoe(side, 0), floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_PER_MSG)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1479,7 +1481,7 @@ spot_objects()
 		{
 			continue;
 		}
-		new bside = (s >> 8) & 3, Float:o[3];
+		new bside = St_BuildSide(s), Float:o[3];
 		pev(ent, pev_origin, o);
 		o[2] += 48.0;
 		for (new foe = St_NextFoe(bside, 0); foe; foe = St_NextFoe(bside, foe))
@@ -1833,7 +1835,7 @@ public nat_side_knows_building(plugin, params)
 	{
 		return 0;
 	}
-	return (((bst >> 8) & 3) == side || (g_bknown[b] & (1 << side))) ? 1 : 0;
+	return (St_BuildSide(bst) == side || (g_bknown[b] & (1 << side))) ? 1 : 0;
 }
 
 public nat_side_knows_truck(plugin, params)
