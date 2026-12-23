@@ -88,10 +88,12 @@ The haze follows the limit by itself (VIEW_DISTANCE.txt).
   Fire        st_vehicle_ff (0: vehicle weapons spare the own side)
   Seats       st_veh_take_bot_seat, st_veh_call, st_veh_call_radius, st_veh_call_cooldown
 
-Off until they have been tested in a game:
-  st_supply 1         supplies for respawns and vehicles (STRATEGY.txt 8.19); st_supply.amxx must be in the plugin list
+On by default since 22 Dec 2026, not tried in a game (0 turns them off):
   st_satchel 1        the satchel charge (8.23); st_antiveh.amxx must be in the plugin list
   st_rocket_light 1   the light rocket launcher (8.23)
+
+Off until they have been tested in a game:
+  st_supply 1         supplies for respawns and vehicles (STRATEGY.txt 8.19); st_supply.amxx must be in the plugin list
 
 
 8. TWO MAPCONFIGS

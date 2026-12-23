@@ -158,7 +158,7 @@ public plugin_precache()
 public plugin_init()
 {
 	register_plugin("ST Anti-Vehicle", "0.1", "HAVOC 9");
-	g_cv_on = register_cvar("st_satchel", "0");                 // 1: the satchel charge is offered
+	g_cv_on = register_cvar("st_satchel", "1");                 // 1: the satchel charge is offered
 	g_cv_cost = register_cvar("st_satchel_cost", "150");        // credits from the side's pool
 	g_cv_carry = register_cvar("st_satchel_carry", "2");        // on a man at once
 	g_cv_max = register_cvar("st_satchel_max", "12");           // out at once, a side
@@ -166,7 +166,7 @@ public plugin_init()
 	g_cv_damage = register_cvar("st_satchel_damage", "700");    // to the vehicle it sits on
 	g_cv_building = register_cvar("st_satchel_building", "400"); // to the building it sits on
 	g_cv_remove = register_cvar("st_satchel_remove", "3");      // seconds an enemy Engineer takes to take one off
-	g_cv_rocket = register_cvar("st_rocket_light", "0");        // 1: the light launcher is offered (needs mp.dll's part)
+	g_cv_rocket = register_cvar("st_rocket_light", "1");        // 1: the light launcher is offered (needs mp.dll's part)
 	g_cv_rocket_cost = register_cvar("st_rocket_light_cost", "100");
 	g_cv_rocket_refill = register_cvar("st_rocket_light_refill", "40");   // the price of filling one he has
 	register_cvar("st_rocket_light_spare", "2");                // mp.dll reads these three by name

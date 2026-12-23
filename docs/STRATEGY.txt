@@ -2095,7 +2095,7 @@ guesses.
     An AI commander's gunner (a bot) gets out to fix
     one when no enemy it knows of is near, with both off also under fire, while the vehicle stands (not run).
 
-8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both OFF, not seen in a game)
+8.23 The satchel charge and the light rocket launcher (st_antiveh.amxx; both on by default since 22 Dec 2026, not tried in a game; 0 turns it off)
   * Both are taken at the side's Armory (E on it, or st_take_satchel / st_take_rocket beside it), paid from the pool, never into the
     respawn reserve. No research, any class. Lost at death.
   * CLASS KIT, free, at every spawn and class change, once a life: a Combat Engineer has st_satchel_kit (1) satchels; a Heavy has
@@ -2907,7 +2907,7 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
     alone on guard. A sixth of a side's bots at once (at least one, at most six), the empty first. No Armory in reach, or three enemies round it: he
     goes on with his blade. A player's order comes first and ends it; bots in vehicles and Mechs are left alone.
-  * SATCHELS (st_duty_satchel 1, the default; needs st_duty 1 and st_satchel 1, which is off; not tried in a game): a bot ENGINEER with nothing to
+  * SATCHELS (st_duty_satchel 1, the default; needs st_duty 1 and st_satchel 1, both on; not tried in a game): a bot ENGINEER with nothing to
     repair carries his satchel to an enemy vehicle that stands and is in his side's sight, or to an enemy building his side knows: within 2200 units,
     1000 while he has an order to attack or move; not under a tower or sentry his side knows of, not with three enemies round it, one man a target, two
     of a side at once. Beside it the satchel goes on (8.23) as soon as nobody of his own side is within the blast (200 units); after 12 seconds he

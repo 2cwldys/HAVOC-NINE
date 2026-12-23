@@ -168,12 +168,13 @@ SUPPLIES (off: set st_supply 1; STRATEGY.txt 8.19). It also offers Logistics Man
   crates: st_supply_drop_pct 50, st_supply_drop_secs 120, st_supply_crate_fetch 2500, st_supply_hand_secs 600,
   st_supply_hand_wait 300, st_supply_crate_truck 400; st_supply_charge_credits 0 (1: respawns cost credits as well)
 
-BOT DUTIES AND GADGETS (duties and designator on, the rest off; STRATEGY.txt 14.14 to 14.16)
+BOT DUTIES AND GADGETS (duties, designator, satchel and launcher on, the rest off; STRATEGY.txt 14.14 to 14.16)
   st_duty 1             1: bot Medics go to the wounded, bot Engineers to what is damaged; with it, st_duty_scout 1
                         (Recons scout) and st_duty_lay 1 (Engineers lay mines and sentries; sentries need st_sentry_bots 1)
   st_designator 1       1: the Marksman's and Recon's target designator marks targets for the artillery
-  st_satchel 0, st_rocket_light 0   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
-  rcbot_st_frags, rcbot_st_rockets, rcbot_st_wptfree (0): bots use frags, rockets and clear waypoints; rcbot_st_air 1: bots
+  st_satchel 1, st_rocket_light 1   the satchel charge and the light rocket launcher at the Armory (STRATEGY.txt 8.23)
+  rcbot_st_rockets 1: bots use the rocket launcher
+  rcbot_st_frags, rcbot_st_wptfree (0): bots use frags and clear waypoints; rcbot_st_air 1: bots
   in a helicopter's gun seats fire
 
 ZONES AND WINNING

@@ -714,14 +714,14 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 | Cvar | Default | What it does |
 |---|---|---|
-| `st_rocket_light` | `0` | 1: the light launcher is offered |
+| `st_rocket_light` | `1` | 1: the light launcher is offered |
 | `st_rocket_light_cost` | `100` | 1: the light rocket launcher is offered (needs mp.dll's part). |
 | `st_rocket_light_damage` | `400` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
 | `st_rocket_light_kit` | `1` | 1: a Heavy spawns with a launcher (light, or four-rocket once researched) |
 | `st_rocket_light_refill` | `40` | price of filling it |
 | `st_rocket_light_reload` | `8` | Rockets beside the loaded one, a rocket's damage, seconds to reload (mp.dll reads these three). |
 | `st_rocket_light_spare` | `2` | rockets beside the loaded one |
-| `st_satchel` | `0` | 1: the satchel charge is offered (8.23) |
+| `st_satchel` | `1` | 1: the satchel charge is offered (8.23) |
 | `st_satchel_building` | `400` | to the building it sits on |
 | `st_satchel_carry` | `2` | Carried by one man at once, and out at once for a side. |
 | `st_satchel_cost` | `150` | 1: the satchel is offered at the Armory. |
