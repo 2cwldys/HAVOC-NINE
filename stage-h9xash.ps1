@@ -679,7 +679,8 @@ $prepareJs = $null
 $stateFile = Join-Path $OutDir '.release-state.json'
 if (-not $NoPrepare) {
     foreach ($cand in @($Tsm, $env:H9_TSM, 'D:\Downloads\TSM', (Join-Path (Split-Path $Here -Parent) 'TSM'))) {
-        if ($cand -and (Test-Path -LiteralPath (Join-Path $cand 'tools\release-prepare.mjs'))) { $prepareJs = Join-Path $cand 'tools\release-prepare.mjs'; break }
+        # Combine, not Join-Path: that one throws for a drive this PC does not have
+        if ($cand -and (Test-Path -LiteralPath ([IO.Path]::Combine($cand, 'tools\release-prepare.mjs')))) { $prepareJs = [IO.Path]::Combine($cand, 'tools\release-prepare.mjs'); break }
     }
     $nodeExe = Get-Command node -ErrorAction SilentlyContinue
     if (-not $prepareJs -or -not $nodeExe) {
