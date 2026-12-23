@@ -201,6 +201,7 @@ public plugin_precache()
 /// sides 3 and 4 take (st_faction3/4) is not known yet as the map loads.
 precache_looks()
 {
+	precache_side_dir();
 	new dir[96], file[64], path[192];
 	get_configsdir(dir, charsmax(dir));
 	add(dir, charsmax(dir), "/strategy/factions");
@@ -256,6 +257,36 @@ precache_looks()
 	close_dir(h);
 }
 
+/// Every plainly named picture a host keeps with the side cards' ones: a mapconfig's cvars are not read yet when the files are listed, so
+/// whatever they may name is listed. A game that has a file already is sent nothing.
+precache_side_dir()
+{
+	new file[64];
+	new h = open_dir("gfx/vgui/h9_sides", file, charsmax(file));
+	if (!h)
+	{
+		return;
+	}
+	do
+	{
+		new n = strlen(file);
+		if (n < 5 || !equali(file[n - 4], ".tga"))
+		{
+			continue;
+		}
+		new name[64], path[96];
+		copy(name, n - 4, file);
+		new bool:emblem = equali(name, "emblem_", 7) != 0;
+		if (St_PlainName(name[emblem ? 7 : 0], emblem ? 23 : 31))
+		{
+			formatex(path, charsmax(path), "gfx/vgui/h9_sides/%s", file);
+			precache_generic(path);
+		}
+	}
+	while (next_file(h, file, charsmax(file)));
+	close_dir(h);
+}
+
 look_file(bool:emblem, const name[], out[], len)
 {
 	formatex(out, len, emblem ? "gfx/vgui/h9_sides/emblem_%s.tga" : "gfx/vgui/h9_sides/%s.tga", name);
@@ -289,6 +320,11 @@ public plugin_init()
 {
 	register_plugin(PLUGIN, VERSION, AUTHOR);
 	g_cv_on = register_cvar("st_radar", "1");
+	// sides 1 and 2 on the join team cards (sides 3 and 4: their faction file): file names in gfx/vgui/h9_sides, "" the game's own choice by tag
+	register_cvar("st_side1_emblem", "");
+	register_cvar("st_side2_emblem", "");
+	register_cvar("st_side1_picture", "");
+	register_cvar("st_side2_picture", "");
 	g_cv_radar = register_cvar("st_radar_allow", "1");
 	g_cv_markers = register_cvar("st_markers_allow", "1");
 	g_cv_chat_sound = register_cvar("st_chat_sound", "1");            // a ping in the players' games when somebody writes in the chat
@@ -651,7 +687,16 @@ looks(id)
 		{
 			new name[64], tga[96];
 			name[0] = 0;
-			if (side > 2 && st_faction_get(side, k == 0 ? "emblem" : "picture", name, charsmax(name)))
+			if (side > 2)
+			{
+				st_faction_get(side, k == 0 ? "emblem" : "picture", name, charsmax(name));
+			}
+			else
+			{
+				formatex(key, charsmax(key), "st_side%d_%s", side, k == 0 ? "emblem" : "picture");
+				get_cvar_string(key, name, charsmax(name));
+			}
+			if (name[0])
 			{
 				look_file(k == 0, name, tga, charsmax(tga));
 				if (!St_PlainName(name, k == 0 ? 23 : 31) || !file_exists(tga, true))

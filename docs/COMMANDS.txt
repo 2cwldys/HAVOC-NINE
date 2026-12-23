@@ -8840,6 +8840,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_side4_color            "112 200 58"   its colour, red green blue (green)
  st_mech_model4            ""         its Mech walker; "" the neutral one
  st_mech_pilot4            ""         the pilot thrown from its wreck
+st_side1_emblem           ""         side 1's sign on the join team cards: gfx/vgui/h9_sides/emblem_<name>.tga; "" the game's, by the tag
+st_side2_emblem           ""         the same, side 2
+st_side1_picture          ""         side 1's soldier on its card: gfx/vgui/h9_sides/<name>.tga (332 x 360); "" the model's
+st_side2_picture          ""         the same, side 2
  st_veh_model_<type>3 4    ""         a vehicle type's model for that side
  st_veh_wreck_<type>3 4    ""         and its wreck
 
