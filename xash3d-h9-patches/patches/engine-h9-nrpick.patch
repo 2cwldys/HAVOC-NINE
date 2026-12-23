@@ -1,0 +1,200 @@
+diff --git a/ref/gl/gl_newrender.c b/ref/gl/gl_newrender.c
+index e5fd1210bd7137270ebb9f14b6fdd4d014065c3b..aadfcc270af64958e04ad6f8a488601720665c5a 100644
+--- a/ref/gl/gl_newrender.c
++++ b/ref/gl/gl_newrender.c
+@@ -76,6 +76,7 @@ CVAR_DEFINE_AUTO( h9_nr_brushents, "1", FCVAR_ARCHIVE, "h9_newrenderer: the new
+ CVAR_DEFINE_AUTO( h9_nr_probes, "64", FCVAR_ARCHIVE, "h9_newrenderer: most reflection probes a map gets (0 none, up to 128)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_blend, "1", FCVAR_ARCHIVE, "h9_newrenderer: where two parts of one floor or wall meet, their reflections and lamps fade into each other (0 a hard line, 1 on)" );
+ CVAR_DEFINE_AUTO( h9_nr_order, "1", 0, "h9_newrenderer: the order the map's faces are drawn in is worked out once a map, not in every frame: the same picture, less work (0 as before)" );
++CVAR_DEFINE_AUTO( h9_nr_pick, "1", 0, "h9_newrenderer: which lamps' shadows can fall on a part of the map is looked up once a map, not in every frame (0 as before)" );
+ CVAR_DEFINE_AUTO( h9_nr_probe_size, "128", FCVAR_ARCHIVE, "h9_newrenderer: a probe cubemap's face size (32 to 512)" );
+ // H9 (engine-h9-viewdist.patch): shadow maps only for the lamps near the eye
+ CVAR_DEFINE_AUTO( h9_nr_shadow_dist, "6144", FCVAR_ARCHIVE, "h9_nr_shadows: a lamp whose reach ends farther from the eye than this casts no shadow map (its light stays); on an open map every lamp in sight had one drawn (0 no limit)" );
+@@ -143,6 +144,7 @@ void R_NewRenderRegisterCvars( void )
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probes );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_blend );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_order );
++	gEngfuncs.Cvar_RegisterVariable( &h9_nr_pick );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_probe_size );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_viewmodel );
+ 	gEngfuncs.Cvar_RegisterVariable( &h9_nr_model_dist );
+@@ -4982,10 +4984,13 @@ static void NR_TexCacheFree( void )
+ }
+ 
+ static void NR_FreeOrder( void );
++static void NR_PickFree( void );
++static void NR_PickFrame( void );
+ 
+ static void NR_FreeVBO( void )
+ {
+ 	NR_FreeOrder();
++	NR_PickFree();
+ 	if( nrvb.vbo )
+ 		pglDeleteBuffersARB( 1, &nrvb.vbo );
+ 	if( nrvb.idx )
+@@ -6860,6 +6865,7 @@ static struct
+ 	int num;
+ 	int stamp[NR_SHADOW_MAXLAMPS];
+ 	int stampid;
++	qboolean stale;
+ } nrgridsh;
+ 
+ // the face being drawn: its shadow lamps (indices into nrshl), uploaded when they change
+@@ -8286,11 +8292,120 @@ static void NR_RenderShadows( const ref_viewpass_t *rvp )
+ 		GL_Cull( cull );
+ 	}
+ 
+-	NR_ShGridBuild();
++	NR_PickFrame();
++	nrgridsh.stale = true; // made when a face asks for it
+ 	nrsh.nummtris = 0;
+ 	nrsh_numruns = 0;
+ }
+ 
++// H9 (engine-h9-nrpick.patch): the lamps whose reach meets a group of faces are the same in every frame, only which of them have a
++// map changes. They were looked for in the frame's grid of cells for every group in view, in every frame: a third of the world's
++// time on an open map. Here a group, a seam or a face of no group keeps its list, the strongest first, and the frame's pick runs down it.
++typedef struct
++{
++	int first;             // in nrpick.lamps
++	int num;               // -1 not looked for yet
++} nr_picklist_t;
++
++static struct
++{
++	nr_picklist_t *list;   // the groups, then the seams (nrblends), then the world's faces
++	int numlist, groups, blends;
++	short *lamps;          // indices into nr.lights
++	int num, max;
++	int *place;            // per light: its place among the frame's lamps, -1 it has no map in this one
++	int serial, numlights;
++} nrpick;
++
++static void NR_PickFree( void )
++{
++	if( nrpick.list ) Mem_Free( nrpick.list );
++	if( nrpick.lamps ) Mem_Free( nrpick.lamps );
++	if( nrpick.place ) Mem_Free( nrpick.place );
++	memset( &nrpick, 0, sizeof( nrpick ));
++}
++
++// once a frame, when its lamps and their maps are known
++static void NR_PickFrame( void )
++{
++	if( h9_nr_pick.value <= 0.0f || nr.numlights <= 0 || nr.numlights > 32767 || nr.numsurfaces <= 0 )
++	{
++		NR_PickFree();
++		return;
++	}
++	if( !nrpick.list || nrpick.serial != nr.buildserial || nrpick.numlights != nr.numlights || nrpick.groups != nrgroup_num || nrpick.blends != nrblend_num )
++	{
++		NR_PickFree();
++		nrpick.serial = nr.buildserial;
++		nrpick.numlights = nr.numlights;
++		nrpick.groups = nrgroup_num;
++		nrpick.blends = nrblend_num;
++		nrpick.numlist = nrgroup_num + nrblend_num + nr.numsurfaces;
++		nrpick.list = Mem_Malloc( r_temppool, sizeof( *nrpick.list ) * nrpick.numlist );
++		memset( nrpick.list, 0xff, sizeof( *nrpick.list ) * nrpick.numlist );
++		nrpick.place = Mem_Malloc( r_temppool, sizeof( *nrpick.place ) * nr.numlights );
++	}
++	memset( nrpick.place, 0xff, sizeof( *nrpick.place ) * nr.numlights );
++	for( int k = 0; k < nrshl_num; k++ )
++	{
++		const nr_shstate_t *st = &nrsh.st[nrshl[k].light];
++
++		if( st->slot >= 0 && st->ready )
++			nrpick.place[nrshl[k].light] = k;
++	}
++}
++
++// every lamp of the map whose reach meets this box, by the grid's rules, the strongest first
++static void NR_PickFind( nr_picklist_t *list, const vec3_t mins, const vec3_t maxs, const int *lo, const int *hi )
++{
++	static float score[NR_MAX_LIGHTS];
++
++	list->first = nrpick.num;
++	list->num = 0;
++	for( int i = 0; i < nr.numlights; i++ )
++	{
++		const nr_light_t *l = &nr.lights[i];
++		const float r = Q_max( l->range, 64.0f );
++		float d2, sc;
++		qboolean cells = true;
++		int j;
++
++		if( l->type == NR_LIGHT_SUN || l->intensity <= 0.0f )
++			continue; // NR_ShadowPickLamps never takes it
++		d2 = NR_BoxDist2( l->origin, mins, maxs );
++		if( d2 >= r * r )
++			continue;
++		for( j = 0; j < 3 && cells; j++ ) // a very long box is looked at in its first cells only
++			cells = (int)floorf(( l->origin[j] - r ) / NR_SHGRID_CELL ) <= hi[j] && (int)floorf(( l->origin[j] + r ) / NR_SHGRID_CELL ) >= lo[j];
++		if( !cells )
++			continue;
++
++		if( nrpick.num >= nrpick.max )
++		{
++			short *more = Mem_Malloc( r_temppool, sizeof( short ) * ( nrpick.max * 2 + 4096 ));
++
++			if( nrpick.lamps )
++			{
++				memcpy( more, nrpick.lamps, sizeof( short ) * nrpick.num );
++				Mem_Free( nrpick.lamps );
++			}
++			nrpick.lamps = more;
++			nrpick.max = nrpick.max * 2 + 4096;
++		}
++
++		sc = l->intensity / ( d2 + 4096.0f );
++		for( j = list->num; j > 0 && score[j - 1] < sc; j-- )
++		{
++			score[j] = score[j - 1];
++			nrpick.lamps[list->first + j] = nrpick.lamps[list->first + j - 1];
++		}
++		score[j] = sc;
++		nrpick.lamps[list->first + j] = i;
++		list->num++;
++		nrpick.num++;
++	}
++}
++
+ // the face's shadow lamps (those whose reach meets its box, the strongest NR_FACE_SHADOWS), uploaded when they or
+ // the face's own lights change; uLightShadow tells which of its own lights has a map, and where in the list
+ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blend_t *bl )
+@@ -8370,6 +8485,27 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blen
+ 			n++;
+ 		}
+ 
++		if( nrpick.list && !nr_moved )
++		{
++			nr_picklist_t *list = &nrpick.list[bl ? nrpick.groups + (int)( bl - nrblends ) : grp ? ns->group : nrpick.groups + nrpick.blends + (int)( ns - nr.surfs )];
++
++			if( list->num < 0 )
++				NR_PickFind( list, mins, maxs, lo, hi );
++			for( int i = 0; i < list->num && n < NR_FACE_SHADOWS; i++ )
++			{
++				int k = nrpick.place[nrpick.lamps[list->first + i]];
++
++				if( k < 0 || nrgridsh.stamp[k] == nrgridsh.stampid )
++					continue;
++				nrgridsh.stamp[k] = nrgridsh.stampid;
++				set[n++] = k;
++			}
++		}
++		else
++		{
++		if( nrgridsh.stale )
++			NR_ShGridBuild();
++		nrgridsh.stale = false;
+ 		for( int x = lo[0]; x <= hi[0]; x++ )
+ 		for( int y = lo[1]; y <= hi[1]; y++ )
+ 		for( int z = lo[2]; z <= hi[2]; z++ )
+@@ -8411,6 +8547,7 @@ static void NR_SetFaceShadows( msurface_t *surf, const nr_surface_t *ns, nr_blen
+ 				}
+ 			}
+ 		}
++		}
+ 	}
+ 
+ 	if( shframe && !cached )
