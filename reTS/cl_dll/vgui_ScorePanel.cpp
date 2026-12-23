@@ -47,6 +47,7 @@
 #include "h9_sthud.h"
 #include "h9_stnote.h"
 #include "h9_stnote_calc.h"
+#include "h9_teamsel.h" // the sides' emblems
 #include "h9_strategy_calc.h"
 #include "h9_strategy_hud.h"
 
@@ -61,8 +62,8 @@ bool g_bScoreAssists = false;
 bool g_bScoreLives = false; // H9 LIVES
 bool g_bScoreClass = false; // H9 CLASS ICONS
 bool g_bScorePool = false; // H9 POOL
-int g_iScorePoolLeft[3] = {0, 0, 0};
-int g_iScorePoolStart[3] = {0, 0, 0};
+int g_iScorePoolLeft[5] = {0, 0, 0, 0, 0};
+int g_iScorePoolStart[5] = {0, 0, 0, 0, 0};
 bool g_bScoreKills = false; // H9 KILLS
 static bool s_bCellsKills = false; // H9 KILLS: what the cells were last placed for (PlaceCells)
 static bool s_bCellsPool = false;  // H9 POOL: the same, for the lives column's title and width
@@ -204,7 +205,7 @@ bool H9Board_IsBot(int slot)
 	return s_PlayerLinked[slot] == 2 || (bot && bot[0] == '1');
 }
 
-// The side a player is on, 1 or 2: by his team's name, which every joiner and every bot is sent at once (TeamInfo); his number comes only with his
+// The side a player is on, 1 to 4: by his team's name, which every joiner and every bot is sent at once (TeamInfo); his number comes only with his
 // first score (ScoreInfo).
 int H9Board_SideOf(int slot)
 {
@@ -1820,7 +1821,7 @@ void ScorePanel::FillRow(int r)
 			m_Cells[r][SB_CELL_ASSISTS].setText(sz);
 		}
 		// ---- H9 POOL: a side whose lives are one pool shows the pool, what is left of what the round started with
-		if (g_bScorePool && row.index >= 1 && row.index <= 2 && g_iScorePoolStart[row.index] > 0)
+		if (g_bScorePool && row.index >= 1 && row.index <= 4 && g_iScorePoolStart[row.index] > 0)
 		{
 			snprintf(sz, sizeof(sz), "%d/%d", g_iScorePoolLeft[row.index], g_iScorePoolStart[row.index]);
 			m_Cells[r][SB_CELL_LIVES].setText(sz);
@@ -2191,6 +2192,8 @@ int BoardImage(void*, int kind, int id, int size)
 			return 0;
 		px = s_ClassFrames[id - 1].rgba, w = s_ClassFrames[id - 1].wide, h = s_ClassFrames[id - 1].tall;
 	}
+	else if (kind == h9board::IMG_EMBLEM)
+		return id >= 0 && id < 4 ? H9TeamSel_EmblemTexture(s_v2.model.side[id].emblem, size) : 0;
 	else
 	{
 		const int icon = kind == h9board::IMG_BOT ? (int)SB_ICON_BOT : id;
@@ -2335,12 +2338,16 @@ void ScorePanel::DrawV2()
 	// the reinforcements only where the respawns cost tickets
 	const bool pool = g_bScorePool && (status.flags & h9note::S_TICKETS) != 0;
 	int shown = 0;
-	for (int s = 0; s < 2; s++)
+	static const char* const none[4] = {"SIDE 1", "SIDE 2", "SIDE 3", "SIDE 4"};
+	m.sides = st.sides > 2 ? V_min(st.sides, 4) : 2;
+	for (int s = 0; s < m.sides; s++)
 	{
 		h9board::Side& d = m.side[s];
 		d.team = s + 1;
 		snprintf(d.name, sizeof(d.name), "%s", h9st::SideName(st, s + 1));
-		snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s + 1][0] ? st.sideTag[s + 1] : (s ? "SIDE 2" : "SIDE 1"));
+		snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s + 1][0] ? st.sideTag[s + 1] : none[s]);
+		if (m.sides > 2)
+			H9TeamSel_EmblemName(s + 1, d.emblem, sizeof(d.emblem));
 		d.zones = sides.have ? sides.zones[s + 1] : -1;
 		if (pool && g_iScorePoolStart[s + 1] > 0)
 			d.pool = g_iScorePoolLeft[s + 1], d.poolMax = g_iScorePoolStart[s + 1];

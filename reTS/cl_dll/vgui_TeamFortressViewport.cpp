@@ -2304,7 +2304,7 @@ bool TeamFortressViewport::MsgFunc_H9Class(const char* pszName, int iSize, void*
 
 // Message handler for H9Pool (H9's ts_matchmode, for a mode that keeps one pool of lives for a whole side)
 // accepts three values:
-//		byte: the side, 1 or 2; 0 says no pool is counted now, and the lives column goes back to the players' own
+//		byte: the side, 1 to 4; 0 says no pool is counted now, and the lives column goes back to the players' own
 //		short: the lives left in the side's pool
 //		short: the pool the side started the round with
 bool TeamFortressViewport::MsgFunc_H9Pool(const char* pszName, int iSize, void* pbuf)
@@ -2317,7 +2317,7 @@ bool TeamFortressViewport::MsgFunc_H9Pool(const char* pszName, int iSize, void* 
 	if (side == 0)
 	{
 		g_bScorePool = false;
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < 5; i++)
 		{
 			g_iScorePoolLeft[i] = 0;
 			g_iScorePoolStart[i] = 0;
@@ -2325,7 +2325,7 @@ bool TeamFortressViewport::MsgFunc_H9Pool(const char* pszName, int iSize, void* 
 		return true;
 	}
 
-	if (side <= 2)
+	if (side <= 4)
 	{
 		g_bScorePool = true;
 		g_iScorePoolLeft[side] = left;

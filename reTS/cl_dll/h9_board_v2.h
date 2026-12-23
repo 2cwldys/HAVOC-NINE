@@ -3,6 +3,7 @@
 // four columns of 34 rows, nothing hidden. A row: picture with its link sign, class, career level, name, tags, score, kills, deaths, assists, ping.
 // Where the rows would get too small to read (720p) the lists scroll together, and the player's own row stays on the last line. It knows nothing of
 // a mode: what a mode adds (zones, reinforcements, who commands) is passed in. vgui_ScorePanel.cpp fills the model and takes the clicks.
+// Three or four sides stand beside each other with their totals in two lines, or two over two where a side would get too narrow (1024 x 768).
 //
 // Pure, as h9_cmdui.h: tests\render_board_v2.cpp draws it over the CPU rasteriser and checks the layout.
 #pragma once
@@ -37,6 +38,7 @@ struct Row
 struct Side
 {
 	char tag[24] = {}, name[48] = {};
+	char emblem[24] = {};       // its emblem picture, by name; "" none. Shown where three or four play
 	int team = 1;               // whose colour
 	int zones = -1;             // -1 left out
 	int pool = -1, poolMax = 0; // reinforcements, only where the match is played with them; -1 left out
@@ -44,7 +46,8 @@ struct Side
 };
 struct Model
 {
-	Side side[2];
+	int sides = 2; // how many play, 2 to 4
+	Side side[4];
 	char where[160] = {}; // the server, the map, how many play
 	char spectators[256] = {};
 	int numSpectators = 0;
@@ -60,7 +63,8 @@ enum ImageKind
 	IMG_LEVEL,       // id: the level
 	IMG_LINK,        // id: the link sign
 	IMG_BOT,
-	IMG_CLASS        // id: Row::cls
+	IMG_CLASS,       // id: Row::cls
+	IMG_EMBLEM       // id: the side's place in Model::side; white, for the side's colour
 };
 // A picture's texture made for size x size pixels, or 0. ctx is the caller's.
 typedef int (*ImageFn)(void* ctx, int kind, int id, int size);
@@ -107,6 +111,10 @@ struct Layout
 	int cols[2] = {1, 1}, perCol[2] = {0, 0}; // columns a side, players a column
 	float colW = 0, gap = 0, colGap = 0;
 	int scrollMax = 0;
+	// three or four sides: how many stand beside each other, the bands they make and how far one is from the next, a side's columns and width
+	int across = 0, bands = 1, each = 1;
+	float bandStep = 0, sideW = 0;
+	int per[4] = {0, 0, 0, 0}; // players a column, by side
 	float closeX = 0, closeY = 0, closeW = 0;
 	bool OnClose(float x, float y) const { return closeW > 0 && x >= closeX && x < closeX + closeW && y >= closeY && y < closeY + closeW; }
 };
@@ -130,6 +138,42 @@ inline bool Columns(int na, int nb, int rows, int maxCols, int& ca, int& cb)
 	return false;
 }
 
+// The rest of the layout for three or four sides: the slab, the scale and the gaps are Build's.
+inline void BuildMany(const Model& m, Layout& L)
+{
+	const float k = L.k, inner = L.W - 28 * k, narrow = 340 * k;
+	const int N = m.sides;
+	auto wide = [&](int across) { return (inner - (across - 1) * L.gap) / across; };
+	L.across = wide(N) >= narrow ? N : 2;
+	L.bands = (N + L.across - 1) / L.across;
+	L.sideW = wide(L.across);
+	L.headH = (L.across > 2 ? 84 : 50) * k; // where they stand close the totals have a line of their own
+	L.capY = L.top + L.headH + 11 * k, L.y0 = floorf(L.capY + 10 * k);
+	const float between = 8 * k, bandH = (L.foot - 4 * k - L.top - (L.bands - 1) * between) / L.bands, room = bandH - (L.y0 - L.top);
+	L.bandStep = bandH + between;
+	int longest = 1;
+	for (int s = 0; s < N; s++)
+		longest = (int)m.side[s].rows.size() > longest ? (int)m.side[s].rows.size() : longest;
+	const float least = floorf(24 * k), most = floorf(32 * k);
+	const int rows = room > least ? (int)(room / least) : 1;
+	auto column = [&](int n) { return (L.sideW - (n - 1) * L.colGap) / n; };
+	L.each = 1;
+	while (longest > rows * L.each && L.each < 8 && column(L.each + 1) >= narrow)
+		L.each++;
+	L.colW = column(L.each);
+	const bool fits = longest <= rows * L.each;
+	int shown = 1;
+	for (int s = 0; s < N; s++)
+	{
+		const int n = (int)m.side[s].rows.size();
+		L.per[s] = fits ? (L.each > 1 ? rows : n) : (n + L.each - 1) / L.each;
+		shown = L.per[s] > shown ? L.per[s] : shown;
+	}
+	L.rowH = fits && shown < rows ? fminf(most, floorf(room / shown)) : least;
+	L.rowsShown = fits ? shown : rows;
+	L.scrollMax = shown > L.rowsShown ? shown - L.rowsShown : 0;
+}
+
 inline Layout Build(cmdui::Ui& ui, const Model& m, float topY)
 {
 	Layout L;
@@ -144,6 +188,11 @@ inline Layout Build(cmdui::Ui& ui, const Model& m, float topY)
 	L.capY = L.top + L.headH + 11 * k, L.y0 = floorf(L.capY + 10 * k), L.foot = floorf(L.Y + L.H - 34 * k);
 	const float room = L.foot - 4 * k - L.y0, inner = L.W - 28 * k;
 	L.gap = 14 * k, L.colGap = 8 * k;
+	if (m.sides > 2)
+	{
+		BuildMany(m, L);
+		return L;
+	}
 	const int na = (int)m.side[0].rows.size(), nb = (int)m.side[1].rows.size();
 	const float least = floorf(24 * k), most = floorf(32 * k);
 	const int rows = room > least ? (int)(room / least) : 1;
@@ -180,14 +229,14 @@ struct Painter
 	float P(float v) const { return v * k; }                 // the rows' pixels
 	float F(float px) const { return px * k / ui.Scale(); } // and their type's size, as the Ui wants it
 
-	void Picture(int tex, float x, float y, float w, float h, int a = 255)
+	void Picture(int tex, float x, float y, float w, float h, int a = 255, cmdui::Rgb c = cmdui::WHITE)
 	{
 		if (!tex)
 			return;
 		cmdui::Vtx v[6];
 		const float q[6][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}};
 		for (int i = 0; i < 6; i++)
-			v[i] = {x + q[i][0] * w, y + q[i][1] * h, q[i][0], q[i][1], 255, 255, 255, (uint8_t)a};
+			v[i] = {x + q[i][0] * w, y + q[i][1] * h, q[i][0], q[i][1], c.r, c.g, c.b, (uint8_t)a};
 		ui.G().Tris(tex, v, 6, false);
 	}
 
@@ -216,7 +265,7 @@ struct Painter
 		left = r;
 	}
 
-	void Head(const Side& d, float x, float y, float w, float h, bool kills)
+	void Head(const Side& d, float x, float y, float w, float h, bool kills, bool name = true)
 	{
 		const cmdui::Rgb col = cmdui::SideCol(d.team);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
@@ -272,11 +321,89 @@ struct Painter
 			tx -= tw[i];
 		}
 		const float nx = x + P(16) + tagW + P(12), room = tx - nx;
-		if (room >= P(90))
+		if (name && room >= P(90))
 		{
 			char fit[64];
 			ui.Fit(fit, sizeof(fit), d.name, cmdui::F_BODY_BOLD, F(20), room);
 			ui.Text(nx, mid, fit, cmdui::F_BODY_BOLD, F(20), cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		}
+	}
+
+	// The same head where a side has a quarter of the screen: the emblem, the tag and the name, and every total on a line of its own under them.
+	void HeadTall(const Side& d, int at, float x, float y, float w, float h, bool kills)
+	{
+		const cmdui::Rgb col = cmdui::SideCol(d.team);
+		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
+		ui.Grad(x + P(9), y + 1, w - P(18), h - 2, col, 60, col, 0, true);
+		ui.Rect(x, y + P(9), fmaxf(2, P(4)), h - P(9), col, 255);
+		const float es = floorf(P(30));
+		const int tex = d.emblem[0] && image ? image(ctx, IMG_EMBLEM, at, (int)es) : 0;
+		Picture(tex, floorf(x + P(14)), floorf(y + P(7)), es, es, 255, col);
+		const float tx = x + P(tex ? 52.0f : 16.0f), end = x + w - P(12);
+		char fit[64];
+		ui.Fit(fit, sizeof(fit), d.tag, cmdui::F_DISPLAY, F(22), end - tx, 2);
+		const float tw = (float)ui.TextW(fit, cmdui::F_DISPLAY, F(22), 2);
+		ui.Text(tx, y + P(22), fit, cmdui::F_DISPLAY, F(22), col, 255, cmdui::AL_LEFT, 2, true);
+		const float nx = tx + tw + P(12);
+		if (end - nx >= P(40))
+		{
+			ui.Fit(fit, sizeof(fit), d.name, cmdui::F_BODY_BOLD, F(20), end - nx);
+			ui.Text(nx, y + P(22), fit, cmdui::F_BODY_BOLD, F(20), cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+		}
+		int score = 0, kill = 0, deaths = 0, ping = 0, people = 0;
+		for (const Row& r : d.rows)
+		{
+			score += r.score, kill += r.kills, deaths += r.deaths;
+			if (!r.bot)
+				ping += r.ping, people++;
+		}
+		const char* cap[7];
+		char v[7][24];
+		float ww[7];
+		int n = 0;
+		auto add = [&](const char* c, int a) {
+			cap[n] = c;
+			snprintf(v[n++], sizeof(v[0]), "%d", a);
+		};
+		add("PLAYERS", (int)d.rows.size());
+		if (d.zones >= 0)
+			add("ZONES", d.zones);
+		const int pool = d.pool >= 0 ? n : -1;
+		if (d.pool >= 0)
+			add("REINFORCEMENTS", d.pool);
+		add("SCORE", score);
+		if (kills)
+			add("K", kill);
+		add("D", deaths);
+		add("PING", people ? ping / people : 0);
+		// as large as they stand beside each other: first the line's own size, then a smaller one
+		float gap = 0, cs = 9, vs = 21, sp = 1;
+		for (int tight = 0; tight < 2; tight++)
+		{
+			cs = tight ? 8.0f : 9.0f, vs = tight ? 18.0f : 21.0f, sp = tight ? 0.5f : 1.0f;
+			if (pool >= 0 && d.poolMax > 0)
+				snprintf(v[pool], sizeof(v[0]), tight ? "%d/%d" : "%d / %d", d.pool, d.poolMax);
+			float all = 0;
+			for (int i = 0; i < n; i++)
+				all += ww[i] = fmaxf((float)ui.TextW(cap[i], cmdui::F_DISPLAY, F(cs), sp), (float)ui.TextW(v[i], cmdui::F_MONO, F(vs)));
+			gap = (w - P(30) - all) / (n - 1);
+			if (gap >= P(9))
+				break;
+			if (tight && gap < P(4) && pool >= 0) // five figures a side: the long word gives way
+			{
+				cap[pool] = "REINF.";
+				all -= ww[pool];
+				ww[pool] = fmaxf((float)ui.TextW(cap[pool], cmdui::F_DISPLAY, F(cs), sp), (float)ui.TextW(v[pool], cmdui::F_MONO, F(vs)));
+				gap = (w - P(30) - all - ww[pool]) / (n - 1);
+			}
+		}
+		gap = fminf(P(34), gap);
+		float px = x + P(16);
+		for (int i = 0; i < n; i++)
+		{
+			ui.Text(px + ww[i] / 2, y + P(48), cap[i], cmdui::F_DISPLAY, F(cs), cmdui::MUTED, 255, cmdui::AL_CENTRE, sp, true, false);
+			ui.Text(px + ww[i] / 2, y + h - P(15), v[i], cmdui::F_MONO, F(vs), cmdui::TEXT, 255, cmdui::AL_CENTRE, 0, true);
+			px += ww[i] + gap;
 		}
 	}
 
@@ -429,6 +556,60 @@ struct Painter
 			hits->push_back({x, y, w, h, ax + av - x, r.slot});
 	}
 
+	// Three or four sides. Each list stops at its own end; a row of the player's own that is scrolled out of sight stands on the first or the last
+	// line, on the side it went out at.
+	void DrawMany(const Model& m, const Layout& L, int scroll)
+	{
+		for (int s = 0; s < m.sides && s < 4; s++)
+		{
+			const Side& d = m.side[s];
+			const int n = (int)d.rows.size(), per = L.per[s] > 0 ? L.per[s] : 1, most = per > L.rowsShown ? per - L.rowsShown : 0, first = scroll < most ? scroll : most;
+			const float x = L.X + P(14) + (s % L.across) * (L.sideW + L.gap), down = (s / L.across) * L.bandStep, y0 = floorf(L.y0 + down), capY = L.capY + down;
+			if (L.across > 2)
+				HeadTall(d, s, x, L.top + down, L.sideW, L.headH, m.kills);
+			else
+			{
+				Head(d, x, L.top + down, L.sideW, L.headH, m.kills, false);
+				char fit[64];
+				ui.Fit(fit, sizeof(fit), d.name, cmdui::F_BODY_BOLD, F(16), L.colW - P(210)); // under the head: the totals leave it no room there
+				ui.Text(x + P(6), capY, fit, cmdui::F_BODY_BOLD, F(16), cmdui::Mix(cmdui::SideCol(d.team), cmdui::TEXT, 0.55f), 255, cmdui::AL_LEFT, 0, true, false);
+			}
+			int me = -1;
+			for (int i = 0; i < n; i++)
+				me = d.rows[i].me ? i : me;
+			for (int c = 0; c < L.each; c++)
+			{
+				const float cx = x + c * (L.colW + L.colGap), right = cx + L.colW - P(6) - (most && c == L.each - 1 ? P(6) : 0);
+				float edge[C_COUNT], left;
+				Figures(m, right, edge, left);
+				static const char* const cap[C_COUNT] = {"SCORE", "K", "D", "A", "LIVES", "PING"};
+				if (c * per < n || c == 0)
+					for (int i = 0; i < C_COUNT; i++)
+						if (edge[i] > 0)
+							ui.Text(edge[i], capY, cap[i], cmdui::F_DISPLAY, F(8), cmdui::MUTED, 255, cmdui::AL_RIGHT, 0, true, false);
+				const bool mine = me >= 0 && me / per == c;
+				const int above = mine && me % per < first ? 0 : -1, below = mine && me % per >= first + L.rowsShown ? L.rowsShown - 1 : -1;
+				for (int i = 0; i < L.rowsShown; i++)
+				{
+					const bool pin = i == above || i == below;
+					const int at = pin ? me : c * per + first + i;
+					if (!pin && (first + i >= per || at >= n))
+						continue;
+					const float y = y0 + i * L.rowH;
+					DrawRow(m, d.rows[at], d.team, cx, y, L.colW, L.rowH, right, (i & 1) != 0);
+					if (pin)
+						ui.Rect(cx, i == above ? y + L.rowH - 1 : y - 1, L.colW, 1, cmdui::ORANGE, 255);
+				}
+			}
+			if (most)
+			{
+				const float bx = x + L.sideW - P(4), hh = L.rowsShown * L.rowH;
+				ui.Rect(bx, y0, P(3), hh, cmdui::EDGE, 120);
+				ui.Rect(bx, y0 + hh * first / per, P(3), hh * L.rowsShown / per, cmdui::ORANGE, 255);
+			}
+		}
+	}
+
 	void Draw(const Model& m, const Layout& L)
 	{
 		k = L.k;
@@ -450,7 +631,9 @@ struct Painter
 		int scroll = (int)(m.scroll + 0.5f);
 		scroll = scroll < 0 ? 0 : (scroll > L.scrollMax ? L.scrollMax : scroll);
 		float x = L.X + P(14);
-		for (int s = 0; s < 2; s++)
+		if (m.sides > 2)
+			DrawMany(m, L, scroll);
+		for (int s = 0; s < 2 && m.sides <= 2; s++)
 		{
 			const Side& d = m.side[s];
 			const int nc = L.cols[s], n = (int)d.rows.size(), per = L.perCol[s] > 0 ? L.perCol[s] : 1;

@@ -3469,6 +3469,19 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
   Sides 3 and 4: a set cvar goes before the faction file's line. Every plainly named .tga of the server's gfx/vgui/h9_sides
   is on the download list; a name with no file is logged and the game's own shown.
 
+15.10h The match bar and the scoreboard with three or four sides (client.dll h9_sthud_v2.h, h9_board_v2.h; item 342)
+  With two sides both are as they were. How many play, and every side's name, tag, colour and emblem, are the server's (LOOK, 15.10g).
+  * THE MATCH BAR: the player's own side stands first and lit, one more at its right, the others at the right of the zones; each with the
+    zones it holds. It never runs into the radar: with many zones their boxes get narrower first, then a long name is cut.
+  * A side that is out of the match is struck through, OUT in place of its zones; an enemy's total victory is said with the side's tag. Both
+    need two bytes the server may add at the end of H9StNote op 6 (SIDES), after zones 4: byte the sides that are out (1 side 1, 2 side 2,
+    4, 8), byte the side whose total victory runs down (0 none). Without them no side is OUT and the strip says ENEMY VICTORY, as before.
+  * THE SCOREBOARD: the sides beside each other, each with its totals under its name; two over two where a side would get narrower than
+    can be read (four sides at 1024 x 768). 32 a side are all in sight at 1920 x 1080. A longer list takes a second column where the
+    screen has the room, else the lists scroll (wheel), each to its own end; the player's own row stays on the first or the last line.
+  * The reinforcements of sides 3 and 4 come as those of 1 and 2 do: H9Pool, byte side (1 to 4), short left, short of how many.
+  * The old scoreboard (cl_h9_st_ui 0) has a block a side, two columns of them.
+
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
   player's own, short and never held back; GOOD: good news), the popup's title. "a / b": what each side gets. A game without

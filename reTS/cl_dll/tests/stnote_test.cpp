@@ -453,7 +453,12 @@ static void TestSides()
 	const unsigned char four[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1}; // the two more sides' own, after the rest
 	CHECK(ParseSides(four, sizeof(four), s) && s.commander[1] == 7 && s.commander[3] == SIDE_AI && s.commander[4] == 9 && s.zones[3] == 2 && s.zones[4] == 1);
 	CHECK(!ParseSides(four, sizeof(four) - 1, s) && s.commander[4] == 9);
-	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0);
+	CHECK(ParseSides(four, sizeof(four), s) && s.out == 0 && s.holding == 0); // a server that does not say who is out
+	const unsigned char told[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1, 2, 4};
+	CHECK(ParseSides(told, sizeof(told), s) && s.out == 2 && s.holding == 4 && s.zones[4] == 1);
+	const unsigned char odd[] = {OP_SIDES, 7, 0, 3, 2, 1, 1, 4, 255, 9, 2, 1, 255, 9};
+	CHECK(ParseSides(odd, sizeof(odd), s) && s.out == 15 && s.holding == 0);
+	CHECK(ParseSides(b, sizeof(b), s) && s.commander[3] == 0 && s.zones[4] == 0 && s.out == 0);
 }
 
 static void TestStatusAndLive()

@@ -236,8 +236,10 @@ void H9StHud_Objective()
 	if (!wave)
 		wave = gEngfuncs.pfnGetCvarPointer("cl_h9_show_reinforce");
 	cmdui::Ui& ui = H9CmdUi_Frame();
-	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, (!wave || wave->value != 0.0f) && !H9Respawn_IsUp(), gHUD.m_flTime, 18, true, &s_clusterEnd);
-	s_w = (int)ui.S(700);
+	float wide = 0;
+	const float bottom = h9sthud::HudPainter(ui).DrawObjective(m, &shown, name, (!wave || wave->value != 0.0f) && !H9Respawn_IsUp(), gHUD.m_flTime, 18, true, &s_clusterEnd,
+		H9StNote_Sides().have ? &H9StNote_Sides() : nullptr, &wide);
+	s_w = (int)(m.sides > 2 && wide > ui.S(700) ? wide : ui.S(700));
 	s_x = (ScreenWidth - s_w) / 2;
 	s_y = 0;
 	s_h = (int)bottom;

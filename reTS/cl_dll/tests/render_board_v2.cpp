@@ -139,6 +139,7 @@ struct Pics
 		return t;
 	}
 	static int Image(void* ctx, int kind, int id, int size) { return ((Pics*)ctx)->Get(kind, id, size); }
+	void Emblem(int at, const char* name) { src[IMG_EMBLEM * 1000 + at] = Tga(ts + "/gfx/vgui/h9_sides/emblem_" + name + ".tga"); }
 };
 
 static void Fill(Side& d, int team, int n, int bots, int first, int me, bool commander)
@@ -146,8 +147,10 @@ static void Fill(Side& d, int team, int n, int bots, int first, int me, bool com
 	static const char* const who[16] = {"Voss", "Ortega", "Hale", "Kane", "Reyes", "Mori", "Lindqvist", "Osei", "Falk", "Brandt the Unbreakable Warlord", "Ivers", "Nadir", "Pike_77", "Soto [9th]",
 		"Wren", "Calder"};
 	d.team = team, d.zones = team == 1 ? 3 : 4;
-	snprintf(d.tag, sizeof(d.tag), "%s", team == 1 ? "MSR" : "INS");
-	snprintf(d.name, sizeof(d.name), "%s", team == 1 ? "Middle Sea Republic" : "Insurgents");
+	static const char* const tag[5] = {"", "MSR", "INS", "T3", "TEAM 4"};
+	static const char* const name[5] = {"", "Middle Sea Republic", "Insurgents", "Third Team", "The Fourth Team of a Long Name"};
+	snprintf(d.tag, sizeof(d.tag), "%s", tag[team]);
+	snprintf(d.name, sizeof(d.name), "%s", name[team]);
 	for (int i = 0; i < n; i++)
 	{
 		Row r;
@@ -226,6 +229,74 @@ static void Shown(const char* fonts, int na, int nb, int W, int H)
 	CHECK((int)all.size() == na + nb);
 }
 
+// Three and four sides: the layout for all kinds of splits at the usual screens, wide ones too.
+static void LayoutsMany(const char* fonts)
+{
+	const int size[][2] = {{1920, 1080}, {1280, 720}, {2560, 1440}, {3840, 2160}, {1024, 768}, {1280, 1024}, {1366, 768}, {1600, 900}, {2560, 1080}, {3440, 1440}, {5120, 1440}};
+	for (const auto& z : size)
+	{
+		RasterGfx g(z[0], z[1], fonts);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		for (int sides = 3; sides <= 4; sides++)
+			for (int first = 0; first <= 128; first += 4)
+				for (int second = 0; first + second <= 128; second += 8)
+				{
+					Model m;
+					m.sides = sides;
+					const int left = 128 - first - second;
+					m.side[0].rows.resize(first), m.side[1].rows.resize(second), m.side[2].rows.resize(sides == 3 ? left : left / 2);
+					if (sides == 4)
+						m.side[3].rows.resize(left - left / 2);
+					const Layout L = Build(ui, m, ui.S(90));
+					CHECK(L.across * L.bands >= sides && L.across >= 2);
+					CHECK(L.y0 + (L.bands - 1) * L.bandStep + L.rowsShown * L.rowH <= L.foot && L.rowH >= 18);
+					CHECK(L.X + 14 * L.k + L.across * L.sideW + (L.across - 1) * L.gap <= L.X + L.W);
+					CHECK(L.each * L.colW <= L.sideW + 0.5f && L.colW >= 300 * L.k);
+					for (int s = 0; s < sides; s++)
+					{
+						CHECK(L.each * L.per[s] >= (int)m.side[s].rows.size());
+						CHECK(L.per[s] <= L.rowsShown + L.scrollMax);
+					}
+					if (z[1] >= 1080 && z[0] == z[1] * 16 / 9 && sides == 4 && first == 32 && second == 32)
+						CHECK(L.scrollMax == 0); // 32 a side at 1080p with nothing hidden
+				}
+	}
+}
+
+static void ShownMany(const char* fonts, const int (&n)[4], int mySide, int me, int W, int H)
+{
+	RasterGfx g(W, H, fonts);
+	cmdui::Ui ui(g);
+	ui.Begin(1.0f);
+	Model m;
+	m.sides = n[3] >= 0 ? 4 : 3;
+	int slot = 1, mine = 0;
+	for (int s = 0; s < m.sides; s++)
+	{
+		Fill(m.side[s], s + 1, n[s], n[s] / 4, slot, s == mySide ? me : -1, true);
+		mine = s == mySide ? slot + me : mine;
+		slot += n[s];
+	}
+	const Layout L = Build(ui, m, ui.S(90));
+	std::vector<Hit> hits;
+	std::set<int> all;
+	for (int at = 0; at <= L.scrollMax; at++)
+	{
+		m.scroll = (float)at;
+		Painter(ui, nullptr, nullptr, &hits).Draw(m, L);
+		std::set<int> now;
+		for (const Hit& h : hits)
+		{
+			CHECK(now.insert(h.slot).second);
+			CHECK(h.x >= L.X && h.x + h.w <= L.X + L.W && h.y + h.h <= L.foot + 1);
+			all.insert(h.slot);
+		}
+		CHECK(now.count(mine) == 1); // his own row, always
+	}
+	CHECK((int)all.size() == slot - 1); // and everybody else can be reached
+}
+
 int main(int argc, char** argv)
 {
 	if (argc < 3)
@@ -241,6 +312,15 @@ int main(int argc, char** argv)
 		Shown(argv[1], 92, 36, 1920, 1080);
 		Shown(argv[1], 64, 64, 1280, 720);
 		Shown(argv[1], 127, 1, 1024, 768);
+		LayoutsMany(argv[1]);
+		const int even[4] = {32, 32, 32, 32}, one[4] = {125, 1, 1, 1}, late[4] = {10, 90, 20, 8}, three[4] = {43, 43, 42, -1};
+		for (int W2 : {1920, 1024, 3440})
+			for (int me : {0, 5, 20, 31})
+			{
+				const int H2 = W2 == 1920 ? 1080 : (W2 == 1024 ? 768 : 1440);
+				ShownMany(argv[1], even, me % 4, me, W2, H2), ShownMany(argv[1], one, 0, me * 4, W2, H2);
+				ShownMany(argv[1], late, 1, me * 2 + 20, W2, H2), ShownMany(argv[1], three, 2, me, W2, H2);
+			}
 	}
 	const int split[5][2] = {{10, 9}, {32, 32}, {64, 64}, {80, 20}, {92, 36}};
 	for (const auto& s : split)
@@ -266,6 +346,42 @@ int main(int argc, char** argv)
 			(int)hits.size());
 		char name[64];
 		snprintf(name, sizeof(name), "/board_%d_%d_%dx%d.ppm", s[0], s[1], W, H);
+		g.SavePpm((std::string(argv[2]) + name).c_str());
+	}
+	const int more[4][4] = {{10, 11, 10, 9}, {32, 32, 32, 32}, {14, 15, 14, -1}, {50, 20, 30, 28}};
+	for (const auto& s : more)
+	{
+		RasterGfx g(W, H, argv[1]);
+		if (argc > 3 && argv[3][0] != '-')
+			g.LoadPpm(argv[3]);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		Model m;
+		m.sides = s[3] < 0 ? 3 : 4;
+		static const char* const emblem[4] = {"msr", "ins", "hel", "vrd"};
+		const char* ts = getenv("H9_TS");
+		Pics pics = {g, ts ? ts : ""};
+		pics.Classes();
+		int slot = 1;
+		for (int i = 0; i < m.sides; i++)
+		{
+			Fill(m.side[i], i + 1, s[i], s[i] / 4, slot, i == 0 ? (s[0] > 30 ? 26 : 2) : -1, true);
+			m.side[i].pool = 812 - i * 130, m.side[i].poolMax = 1000, m.side[i].zones = 3 - i / 2;
+			snprintf(m.side[i].emblem, sizeof(m.side[i].emblem), "%s", emblem[i]);
+			pics.Emblem(i, emblem[i]);
+			slot += s[i];
+		}
+		snprintf(m.where, sizeof(m.where), "HAVOC 9 Strategy  /  h9_st_rustwater  /  %d of 128", slot - 1);
+		snprintf(m.spectators, sizeof(m.spectators), "Lindqvist, Osei, Tamsin");
+		m.numSpectators = 3;
+		m.scroll = s[0] == 32 ? 4.0f : 0.0f;
+		const Layout L = Build(ui, m, ui.S(90));
+		std::vector<Hit> hits;
+		Painter(ui, ts ? Pics::Image : nullptr, &pics, &hits).Draw(m, L);
+		printf("%d sides (%d ..) at %dx%d: %d across, %d columns each of %.0f px, %d rows of %.0f px, scrolls %d, %d rows drawn\n", m.sides, s[0], W, H, L.across, L.each, L.colW, L.rowsShown, L.rowH,
+			L.scrollMax, (int)hits.size());
+		char name[64];
+		snprintf(name, sizeof(name), "/board_%dsides_%d_%dx%d.ppm", m.sides, s[0], W, H);
 		g.SavePpm((std::string(argv[2]) + name).c_str());
 	}
 	printf("%s\n", s_failed ? "render_board_v2: FAILED" : "render_board_v2: ok");

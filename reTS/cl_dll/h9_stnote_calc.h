@@ -594,10 +594,13 @@ struct Sides
 	int zones[5] = {};
 	int gap = -1;                 // how many more than the other a side may have (tsm_balance_gap); -1 no such rule
 	bool running = false;         // the match is on: a pick is a late join
+	int out = 0;                  // the sides that are out of the match, a bit a side (1: side 1); 0 also from a server that does not say
+	int holding = 0;              // the side whose total victory runs down, 0 none or not said
 };
 
 // byte commander 1, byte commander 2 (255 the AI commander), byte zones 1, byte zones 2, byte gap (255 no rule), byte flags (1 the match is on);
-// where more than two play, after them: byte sides (3 or 4), byte commander 3, byte commander 4, byte zones 3, byte zones 4
+// where more than two play, after them: byte sides (3 or 4), byte commander 3, byte commander 4, byte zones 3, byte zones 4; and then, from a
+// server that says it: byte the sides that are out (a bit a side), byte the side whose total victory runs down (0 none)
 inline bool ParseSides(const void* buf, int size, Sides& o)
 {
 	if (!buf || size <= 0 || size > MSG_MAX)
@@ -623,6 +626,13 @@ inline bool ParseSides(const void* buf, int size, Sides& o)
 		s.zones[4] = r.Byte();
 		if (!r.ok || !slot(s.commander[3]) || !slot(s.commander[4]))
 			return false;
+		if (r.i + 2 <= r.n)
+		{
+			s.out = r.Byte() & 15;
+			s.holding = r.Byte();
+			if (s.holding > 4)
+				s.holding = 0;
+		}
 	}
 	s.gap = gap == 255 ? -1 : gap;
 	s.running = (flags & 1) != 0;

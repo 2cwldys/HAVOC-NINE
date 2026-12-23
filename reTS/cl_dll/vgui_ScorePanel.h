@@ -301,8 +301,8 @@ extern bool g_bScoreLives;
 // ts_matchmode for a mode that asked for it: Assault). A side's row then shows its pool in the lives column,
 // what is left out of what the round started with, and the players' own rows show nothing there.
 extern bool g_bScorePool;
-extern int g_iScorePoolLeft[3];   // by side, 1 and 2
-extern int g_iScorePoolStart[3];
+extern int g_iScorePoolLeft[5];   // by side, 1 to 4
+extern int g_iScorePoolStart[5];
 
 // ---- H9 KILLS: set once this map's server has sent an H9Kills message, which says its frags are
 // points (H9's ts_matchmode, tsm_score 1): the frags column is then headed SCORE, and a K column

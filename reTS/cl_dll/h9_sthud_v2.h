@@ -384,32 +384,100 @@ struct HudPainter
 		return y;
 	}
 
-	// The objective cluster; returns the y under everything it drew. m: the feed (zones, names); s: the side's status, or null (a spectator).
-	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true, float* end = nullptr)
+	// The bar's blocks where three or four sides play: two on the left and the rest on the right, the player's own first and lit, whoever he is.
+	// n zones between them. Sets the zones' measures and where the bar begins and how wide it is.
+	void SideBlocks(const h9st::Model& m, const h9note::Sides* sd, int n, const int* held, float y, float H, float& pw, float& gap, float& pips, float& x, float& W)
 	{
-		int n = 0, held[3] = {0, 0, 0};
+		int order[4], c = 0;
+		const int own = m.side >= 1 && m.side <= m.sides ? m.side : 0, LEFT = 2;
+		if (own)
+			order[c++] = own;
+		for (int k = 1; k <= m.sides && k <= 4; k++)
+			if (k != own)
+				order[c++] = k;
+		const float cx = ui.G().Width() / 2.0f, pad = ui.S(14), half = cx - ui.S(262); // to the radar's left edge
+		float block = fminf(ui.S(222), (half - pips / 2 - pad) / 2);
+		if (block < ui.S(154) && n > 0) // many zones: their boxes give way first, down to 22 a zone
+		{
+			block = fmaxf(ui.S(130), fminf(ui.S(154), (half - pad - n * ui.S(22) / 2) / 2));
+			const float f = fminf(1.0f, fmaxf(0.4f, 2 * (half - pad - 2 * block) / pips));
+			pw *= f, gap *= f, pips *= f;
+		}
+		const bool wide = block >= ui.S(200);
+		x = cx - pips / 2 - pad - LEFT * block;
+		W = cx + pips / 2 + pad + (c - LEFT) * block - x;
+		kit.SlabGlow(x, y, W, H, 12, cmdui::PURPLE_DEEP, 60, 9);
+		kit.Slab(x, y, W, H, 12, cmdui::BG, 214, &cmdui::EDGE, 230);
+		ui.Grad(x + ui.S(12), y + 1, W - ui.S(24), 1, cmdui::PURPLE, 0, cmdui::PURPLE, 170, true);
+		for (int i = 0; i < c; i++)
+		{
+			const int k = order[i];
+			const bool L = i < LEFT, me = k == own, out = sd && (sd->out & (1 << (k - 1))) != 0, end = i == 0 || i == c - 1;
+			const cmdui::Rgb col = out ? cmdui::FAINT : cmdui::SideCol(k);
+			const float bx = L ? x + i * block : cx + pips / 2 + pad + (i - LEFT) * block, size = wide ? 16.0f : 15.0f;
+			const int al = L ? cmdui::AL_LEFT : cmdui::AL_RIGHT, la = L ? cmdui::AL_RIGHT : cmdui::AL_LEFT;
+			if (me)
+				ui.Grad(bx + ui.S(6), y + ui.S(3), block - ui.S(8), H - ui.S(6), col, 84, col, 14, false);
+			ui.Rect(L ? bx + 1 : bx + block - ui.S(5) - 1, y + (!end ? ui.S(8) : (L ? ui.S(12) : 1)), ui.S(5), H - ui.S(end ? 13.0f : 16.0f), col, 255);
+			const float tx = L ? bx + ui.S(17) : bx + block - ui.S(17), nx = L ? bx + block - ui.S(12) : bx + ui.S(12);
+			const float room = block - ui.S(wide ? 17.0f + 12 + 40 : 17.0f + 4), tagRoom = block - ui.S(wide ? 17.0f + 12 + 40 : 17.0f + 12 + 34);
+			char fit[40];
+			ui.Fit(fit, sizeof(fit), h9st::SideTag(m, k), cmdui::F_DISPLAY, 18, tagRoom, 1.5f);
+			ui.Text(tx, y + ui.S(20), fit, cmdui::F_DISPLAY, 18, col, 255, al, 1.5f, true, true);
+			if (out)
+			{
+				const float tw = (float)ui.TextW(fit, cmdui::F_DISPLAY, 18, 1.5f);
+				ui.Rect(L ? tx - ui.S(3) : tx - tw - ui.S(3), y + ui.S(19), tw + ui.S(6), fmaxf(2, ui.S(2)), cmdui::BAD, 230);
+			}
+			ui.Fit(fit, sizeof(fit), h9st::SideName(m, k), cmdui::F_BODY, size, room);
+			ui.Text(tx, y + ui.S(42), fit, cmdui::F_BODY, size, out ? cmdui::FAINT : (me ? cmdui::TEXT : cmdui::MUTED), 255, al, 0, true, false);
+			if (out)
+				ui.Text(nx, y + (wide ? H / 2 : ui.S(20)), "OUT", cmdui::F_DISPLAY, wide ? 16.0f : 13.0f, cmdui::MUTED, 255, la, 1, true, false);
+			else
+			{
+				char t[12];
+				snprintf(t, sizeof(t), "%d", held[k]);
+				ui.Text(nx, y + (wide ? H / 2 : ui.S(21)), t, cmdui::F_MONO, wide ? 40.0f : 27.0f, cmdui::TEXT, 255, la, 0, true);
+			}
+		}
+	}
+
+	// The objective cluster; returns the y under everything it drew. m: the feed (zones, names); s: the side's status, or null (a spectator).
+	// sd: every side's (who is out, whose victory runs down), or null. width: how wide its bar is.
+	float DrawObjective(const h9st::Model& m, const h9note::Status* s, const char* mapName, bool wave, float now, float yRef = 18, bool strips = true, float* end = nullptr,
+		const h9note::Sides* sd = nullptr, float* width = nullptr)
+	{
+		int n = 0, held[5] = {0, 0, 0, 0, 0};
 		for (int i = 1; i <= h9st::MAX_ZONES; i++)
 			if (m.zones[i].have)
 			{
 				n++;
-				if (m.zones[i].owner >= 1 && m.zones[i].owner <= 2)
+				if (m.zones[i].owner >= 1 && m.zones[i].owner <= 4)
 					held[m.zones[i].owner]++;
 			}
 		const float cx = ui.G().Width() / 2.0f, y = ui.S(yRef), H = ui.S(58);
-		const float pw = ui.S(n > 16 ? 22.0f : 30.0f), gap = ui.S(n > 16 ? 3.0f : 5.0f);
-		const float pips = n > 0 ? n * pw + (n - 1) * gap : 0;
+		float pw = ui.S(n > 16 ? 22.0f : 30.0f), gap = ui.S(n > 16 ? 3.0f : 5.0f);
+		float pips = n > 0 ? n * pw + (n - 1) * gap : 0;
+		const bool many = m.sides > 2;
 		// a side's block: its tag, its name under it, the zones it holds
 		float nameW = 0;
 		for (int k = 1; k <= 2; k++)
 			nameW = fmaxf(nameW, fmaxf((float)ui.TextW(h9st::SideName(m, k), cmdui::F_BODY, 16), (float)ui.TextW(h9st::SideTag(m, k), cmdui::F_DISPLAY, 18, 1.5f)));
 		nameW = fminf(nameW, ui.S(150));
 		const float block = nameW + ui.S(22 + 14 + 44);
-		const float W = fminf(2 * block + pips + ui.S(28), ui.G().Width() - ui.S(8)), x = cx - W / 2;
-		kit.SlabGlow(x, y, W, H, 12, cmdui::PURPLE_DEEP, 60, 9);
-		kit.Slab(x, y, W, H, 12, cmdui::BG, 214, &cmdui::EDGE, 230);
-		ui.Grad(x + ui.S(12), y + 1, W - ui.S(24), 1, cmdui::PURPLE, 0, cmdui::PURPLE, 170, true);
+		float W = fminf(2 * block + pips + ui.S(28), ui.G().Width() - ui.S(8)), x = cx - W / 2;
+		if (many)
+			SideBlocks(m, sd, n, held, y, H, pw, gap, pips, x, W);
+		else
+		{
+			kit.SlabGlow(x, y, W, H, 12, cmdui::PURPLE_DEEP, 60, 9);
+			kit.Slab(x, y, W, H, 12, cmdui::BG, 214, &cmdui::EDGE, 230);
+			ui.Grad(x + ui.S(12), y + 1, W - ui.S(24), 1, cmdui::PURPLE, 0, cmdui::PURPLE, 170, true);
+		}
+		if (width)
+			*width = 2 * fmaxf(cx - x, x + W - cx);
 		char t[48];
-		for (int k = 1; k <= 2; k++)
+		for (int k = 1; k <= 2 && !many; k++)
 		{
 			const cmdui::Rgb c = cmdui::SideCol(k);
 			const bool L = k == 1;
@@ -442,7 +510,7 @@ struct HudPainter
 			ui.Poly(p, k, z.owner ? c : cmdui::SURFACE, z.owner ? 70 : 220);
 			ui.Outline(p, k, ui.Hair(), z.owner ? c : cmdui::FAINT, 255);
 			const char l[2] = {z.letter ? z.letter : '?', 0};
-			ui.Text(px + pw / 2, zy + ph / 2, l, cmdui::F_DISPLAY, 15, z.owner ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
+			ui.Text(px + pw / 2, zy + ph / 2, l, cmdui::F_DISPLAY, many && pw < ui.S(26) ? 13.0f : 15.0f, z.owner ? cmdui::TEXT : cmdui::MUTED, 255, cmdui::AL_CENTRE, 0, true, false);
 			if (taking)
 			{
 				ui.Rect(px, zy + ph + ui.S(3), pw, ui.S(3), cmdui::LINE, 255);
@@ -507,7 +575,14 @@ struct HudPainter
 			yy += ah + ui.S(8);
 		};
 		if (s->holdThem >= 0)
-			snprintf(t, sizeof(t), "ENEMY VICTORY IN %d:%02d", s->holdThem / 60, s->holdThem % 60), strip(t, cmdui::BAD);
+		{
+			const bool who = many && sd && sd->holding >= 1 && sd->holding <= m.sides; // of several enemies: which
+			const float at = yy;
+			snprintf(t, sizeof(t), "%s VICTORY IN %d:%02d", who ? h9st::SideTag(m, sd->holding) : "ENEMY", s->holdThem / 60, s->holdThem % 60);
+			strip(t, cmdui::BAD);
+			if (who)
+				ui.Text(cx - (ui.TextW(t, cmdui::F_DISPLAY, 15, 1.5f) + ui.S(66)) / 2 + ui.S(42), at + ui.S(17), h9st::SideTag(m, sd->holding), cmdui::F_DISPLAY, 15, cmdui::SideCol(sd->holding), 255, cmdui::AL_LEFT, 1.5f, true);
+		}
 		if (s->holdUs >= 0)
 			snprintf(t, sizeof(t), "TOTAL VICTORY IN %d:%02d", s->holdUs / 60, s->holdUs % 60), strip(t, cmdui::GOOD);
 		if (s->flags & h9note::S_NO_BARRACKS)
