@@ -1,6 +1,7 @@
 // Installed before the page's own scripts (Page.addScriptToEvaluateOnNewDocument).
 // Records what a player would feel: frames, long tasks, synchronous file reads, the audio callback.
-(() => {
+// It runs in the page, so it uses nothing of this file: `inject` is its text.
+function hooks() {
   if (window.__perf) return;
   const P = (window.__perf = { frames: [], longtasks: [], sync: [], audio: [], audioInfo: null, gl: null, marks: [] });
 
@@ -120,4 +121,6 @@
     const lose = gl && gl.getExtension("WEBGL_lose_context");
     if (lose) lose.loseContext();
   } catch (e) { /* none */ }
-})();
+}
+
+export const inject = "(" + hooks + ")();";

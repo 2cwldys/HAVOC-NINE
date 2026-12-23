@@ -85,7 +85,7 @@ export default async function join({ tab, cmd, sleep, window_, shot, results, no
   await cmd("+showscores");
   await sleep(2500);
   await shot("scoreboard");
-  // what the scoreboard's fonts were made at, and the canvas's drawing buffer against its size on screen (perf.mjs --inject fontlog.js)
+  // what the scoreboard's fonts were made at, and the canvas's drawing buffer against its size on screen (perf.mjs --inject fontlog.mjs)
   results.fonts = await tab.eval("window.__fonts ? window.__fonts.calls : null");
   results.canvas = await tab.eval("window.__canvasInfo ? window.__canvasInfo() : null");
   await cmd("-showscores");

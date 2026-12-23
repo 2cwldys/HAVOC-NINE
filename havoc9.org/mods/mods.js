@@ -476,7 +476,7 @@
     me = r.data;
     if (inGame || (me.account && me.account.game)) document.body.classList.add("in-game");
     if (inGame && me.agreed) game.agreed(me.version); // the game notes it in terms_seen.ini; here only the account's stored Yes counts
-    const id = /^\d{1,10}$/.test(params.get("m") || "") ? params.get("m") : null, asked = params.get("v");
+    const id = /^\d{1,10}$/.test(params.get("m") || "") ? Number(params.get("m")) : null, asked = params.get("v");
     const view = asked === "edit" && id ? "edit" : ["mine", "add", "terms", "claim", "staff"].includes(asked) ? asked : id ? "one" : "list";
     for (const a of $("modsTabs").querySelectorAll("a")) a.classList.toggle("active", a.dataset.view === view);
     const usable = me.open || !!(me.account && me.account.early);

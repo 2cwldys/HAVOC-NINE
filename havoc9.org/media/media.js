@@ -366,8 +366,8 @@
   const m = params.get("m");
   const q = (params.get("q") || "").trim();
   let run;
-  if (p && ID.test(p)) run = one(p);
-  else if (/^\d{4}$/.test(y || "") && /^\d{1,2}$/.test(m || "")) run = month(y, m);
+  if (p && ID.test(p)) run = one(Number(p));
+  else if (/^\d{4}$/.test(y || "") && /^\d{1,2}$/.test(m || "")) run = month(Number(y), Number(m));
   else if (q) run = search(q);
   else run = front();
   run.catch(() => status(OFFLINE, true));

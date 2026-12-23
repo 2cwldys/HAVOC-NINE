@@ -49,15 +49,18 @@ export async function launch({ browser, profile, port = 9444, size = "1280,800",
     ...extra, "about:blank",
   ];
   // a browser that already answers on this port would take the whole test, with its own profile and its own cache
-  let taken = null;
-  try { taken = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { /* free, as it should be */ }
-  if (taken) throw new Error(`port ${port} already has a browser on it (${taken.Browser}): stop that one first`);
+  let taken = false;
+  try { taken = (await fetch(`http://127.0.0.1:${port}/json/version`)).ok; } catch (e) { /* free, as it should be */ }
+  if (taken) throw new Error(`port ${port} already has a browser on it: stop that one first`);
   const child = spawn(found.exe, args, { stdio: "ignore", windowsHide: true, detached: false });
   child.on("error", (e) => console.log("browser spawn error: " + e.message));
   let version = null;
   for (let i = 0; i < 80 && !version; i++) {
     await sleep(250);
-    try { version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch (e) { /* not up yet */ }
+    try {
+      const said = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+      version = { Browser: String(said.Browser).split("/").pop().split(".").map(Number).join(".") }; // its number only: the test's results are kept in files
+    } catch (e) { /* not up yet */ }
   }
   if (!version) { try { child.kill(); } catch (e) { /* gone */ } throw new Error("the browser did not open its debugging port"); }
   return { child, exe: found.exe, name: found.name, version, port, profile };
@@ -131,7 +134,7 @@ export async function newTab(port) {
   return new Cdp(t.webSocketDebuggerUrl).open();
 }
 
-/** Opens the page with the test hooks (inject.js) in, waits for PLAY, plays, and waits for the engine's main menu. */
+/** Opens the page with the test hooks (inject.mjs) in, waits for PLAY, plays, and waits for the engine's main menu. */
 export async function playToMenu({ tab, url, inject, say = () => {}, upSeconds = 120 }) {
   await tab.send("Page.enable");
   await tab.send("Runtime.enable");

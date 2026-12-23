@@ -1,6 +1,6 @@
 // What the satchel charge and the light rocket launcher share: their pictures laid out and painted (the sentry kit's painter), the lamps and
 // screens, three skins, and The Specialists' two hands (v_mp5k.mdl's, the same mesh as the Glock-18's) closed on any two bars.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { K, lay, sample, paint } from "../../sentrykit/build/bake.mjs";
 import { skinFamilies } from "../../sentrykit/build/skins.mjs";
 import { putRigid } from "../../../SMAK/make/bodies.mjs";
@@ -17,6 +17,8 @@ export const carry = ({ move = [0, 0, 0], about = [0, 0, 0], ...t }) => { const 
 const hashOf = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
 export const pngOf = ({ width, height, rgb }) => { const o = new Uint8Array(width * height * 4); for (let i = 0; i < width * height; i++) { o.set(rgb.subarray(i * 3, i * 3 + 3), i * 4); o[i * 4 + 3] = 255; } return K.png(width, height, o); };
 
+/** The layout kept from an earlier run, null when there is none yet (read straight away: no look first, then use). */
+const kept = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
 /**
  * A shape with its pictures. `flat`: { mat: picture(side) } for the pieces that wear a whole small picture on each face (lamps, screens);
  * the others share one painted picture, `colour(texel, side)`.
@@ -24,7 +26,7 @@ export const pngOf = ({ width, height, rgb }) => { const o = new Uint8Array(widt
 export function pictured(all, { size, from, cache, colour, flat, rays = 28, reach = 5 }) {
   const main = all.filter((p) => !flat[p.mat]);
   const key = hashOf(JSON.stringify([size, main.map((p) => [p.name, p.share, p.tris.flat(2).map((v) => Math.round(v * 1000))])]));
-  let layout = existsSync(cache) ? JSON.parse(readFileSync(cache, "utf8")) : null; // slow to find: kept for the same shape
+  let layout = kept(cache); // slow to find: kept for the same shape
   if (layout?.key !== key) {
     const l = lay(main, { size, from });
     layout = { key, size, density: l.density, pieces: l.pieces.map(({ uv, primary }) => ({ uv, primary })) };

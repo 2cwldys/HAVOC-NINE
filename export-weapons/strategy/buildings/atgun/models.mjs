@@ -9,7 +9,7 @@
 //   skins        3 x side + stage, as every building (../lib.mjs): side 0 neutral, 1 blue, 2 red, and 3 yellow, 4 green
 //   rig.json     where he sits and holds (hip, foot, eye in the turret's space, grips and muzzle in the gun's), as the vehicles' crew_points
 // Out: st_atgun.mdl and rig.json in this folder; it goes into the game only when the owner has seen it.
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { K, lay, sample, paint } from "../../../sentrykit/build/bake.mjs";
 import { glowPicture } from "../../../sentrykit/build/paints.mjs";
@@ -21,11 +21,13 @@ const S = K.solids, { sub, cross } = S;
 const all = parts(), NAMES = Object.keys(SIDES);
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
 
+/** The layout kept from an earlier run, null when there is none yet (read straight away: no look first, then use). */
+const kept = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
 /** One set of parts on a picture of its own; the layout is slow to find and is kept beside the scripts while the shape stays. */
 function pictured(tex, size) {
   const main = all.filter((p) => p.tex === tex), file = here(`layout_${tex}.json`);
   const key = hash(JSON.stringify(main.map((p) => [p.name, p.share, p.tris.flat(2).map((v) => Math.round(v * 1000))])));
-  let layout = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  let layout = kept(file);
   if (layout?.key !== key) {
     const l = lay(main, { size, from: 8 });
     layout = { key, size, density: l.density, pieces: l.pieces.map(({ uv, primary }) => ({ uv: uv.map((t) => t.map((c) => c.map((v) => Math.round(v * 100) / 100))), primary })) };

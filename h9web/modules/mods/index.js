@@ -164,10 +164,12 @@ export function createMods(ctx) {
   let official = { stamp: null, paths: new Set(), build: null };
   function game() {
     if (!settings.gameManifest) return official;
+    let fd = null;
     try {
-      const st = fs.statSync(settings.gameManifest), stamp = st.mtimeMs + ":" + st.size;
+      fd = fs.openSync(settings.gameManifest, "r"); // one open file for the look and the read, so both are of the same list
+      const st = fs.fstatSync(fd), stamp = st.mtimeMs + ":" + st.size;
       if (stamp !== official.stamp) {
-        const m = JSON.parse(fs.readFileSync(settings.gameManifest, "utf8")), paths = new Set();
+        const m = JSON.parse(fs.readFileSync(fd, "utf8")), paths = new Set();
         for (const f of m.files) {
           const p = /^(?:ts|valve)\/(.+)$/.exec(String(f.path).replace(/\\/g, "/").toLowerCase());
           if (p) paths.add(p[1]);
@@ -176,6 +178,8 @@ export function createMods(ctx) {
       }
     } catch (e) {
       log.warn("mods.game_manifest", { error: e.message });
+    } finally {
+      if (fd !== null) fs.closeSync(fd);
     }
     return official;
   }

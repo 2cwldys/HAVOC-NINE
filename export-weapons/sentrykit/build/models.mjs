@@ -6,7 +6,7 @@
 // THE v_ SEQUENCES   0 idle: a slow sway of the weight, looping   1 draw: heaved up from below into the hold   2 holster: let down out of sight
 //                    3 place: lifted a little, swung out and down to the ground ahead, let go (it ends out of sight below; follow it with draw)
 // THE SKINS (v_, p_, w_)   0 neutral (olive, amber), 1 blue (Republic), 2 red (Insurrection)
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { K, lay, sample, paint } from "./bake.mjs";
@@ -26,13 +26,15 @@ const S = K.solids, { add, sub, mul, dot, cross, unit } = S;
 const ORDER = ["neutral", "blue", "red"];
 
 // ---- the two shapes with their pictures: the full one for the hands, the light one for a player's and the floor
+/** The layout kept from an earlier run, null when there is none yet (read straight away: no look first, then use). */
+const kept = (file) => { try { return JSON.parse(readFileSync(file, "utf8")); } catch (e) { if (e.code === "ENOENT") return null; throw e; } };
 function pictured(low) {
   const all = parts({ low }), size = low ? 256 : 512;
   const main = all.filter((p) => p.mat !== "lamp"), lamps = all.filter((p) => p.mat === "lamp");
   // the layout is slow to find: kept beside the sources, for the same shape
   const key = hashOf(JSON.stringify(main.map((p) => [p.name, p.tris.flat(2).map((v) => Math.round(v * 1000))])));
   const cache = join(src, `layout_${low ? "low" : "full"}.json`);
-  let layout = existsSync(cache) ? JSON.parse(readFileSync(cache, "utf8")) : null;
+  let layout = kept(cache);
   if (layout?.key !== key) {
     const l = lay(main, { size, from: low ? 5 : 9 });
     layout = { key, size, density: l.density, pieces: l.pieces.map(({ uv, primary }) => ({ uv, primary })) };
