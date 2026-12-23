@@ -1818,7 +1818,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_side4_model` | (empty) | Side 4's soldier model, as side 1's. No effect while two sides play. |
 | `st_side4_color` | `70 170 60` | Side 4's colour, "red green blue" (green). Nothing draws it yet. |
 
-### How to change a team's name, tag, colour, icon and soldier
+**How to change a team's name, tag, colour, icon and soldier**
 
 In a map's `mapconfigs/<map>.cfg` (or `ts_strategy.cfg` for every map):
 
