@@ -46,6 +46,15 @@ test("zones and nodes of a side that does not play are out, for two, three and f
   assert.match(sma, /set_sides_play\(\);\n\tnew gone = drop_absent\(\);/);
 });
 
+test("a map's mapconfig goes before ts_strategy.cfg, and that before the cvar as it stands", () => {
+  const set = new Function(body("St_SidesSet") + "\nreturn St_SidesSet;")();
+  assert.equal(set(3, 2, 4), 3);
+  assert.equal(set(-1, 2, 4), 2);
+  assert.equal(set(-1, -1, 4), 4);
+  assert.match(sma, /set_pcvar_num\(g_cv_sides_play, 2\);|sides_at_start\(\);/);
+  assert.match(sma, /new asked = g_sides_asked/);
+});
+
 test("the cvars are made in plugin_precache, and this build never plays more than ST_SIDES", () => {
   const pre = sma.match(/public plugin_precache\(\)\n\{([\s\S]*?)\n\}/)[1];
   assert.match(pre, /register_cvar\("st_sides", "2"\)/);

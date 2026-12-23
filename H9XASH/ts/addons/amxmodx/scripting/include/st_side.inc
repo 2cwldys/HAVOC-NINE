@@ -63,6 +63,16 @@ stock St_BasesInOrder(have)
 	return n;
 }
 
+/// The st_sides of a map's start: its mapconfig's line, else ts_strategy.cfg's, else the cvar as it stands. -1: no line.
+stock St_SidesSet(mapcfg, maincfg, standing)
+{
+	if (mapcfg >= 0)
+	{
+		return mapcfg;
+	}
+	return maincfg >= 0 ? maincfg : standing;
+}
+
 /// The sides a match is for: the smaller of what st_sides asks and the bases the map has in order, never under 2.
 stock St_SidesPlay(asked, have)
 {

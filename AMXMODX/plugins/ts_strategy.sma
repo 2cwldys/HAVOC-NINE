@@ -273,6 +273,7 @@ new g_node_zletter[ST_MAX_NODES + 1];
 new g_node_home[ST_MAX_NODES + 1];
 
 new g_cv_sides, g_cv_sides_play;   // st_sides (the server's choice) and st_sides_play (what this map plays)
+new g_sides_asked;                 // st_sides as this map started
 new g_bases_mask;                  // bit side: the map has a base for it, sides 1 to ST_SIDES_MAX
 
 // The bases (info_st_base), by side.
@@ -645,13 +646,106 @@ public plugin_precache()
 	// Made here, not in plugin_init: mp.dll and rcbot read st_sides_play as the map's entities spawn (docs\BOT_OBJECTIVES.txt 2.5.1).
 	g_cv_sides = register_cvar("st_sides", "2");
 	g_cv_sides_play = register_cvar("st_sides_play", "2");
-	set_pcvar_num(g_cv_sides_play, 2);   // the last map's value does not carry over
+	sides_at_start();
+}
+
+/// st_sides and st_sides_play before the map's entities spawn: the configs run later, so their st_sides lines are read here.
+sides_at_start()
+{
+	new map[64], dir[64], path[160];
+	get_mapname(map, charsmax(map));
+	formatex(path, charsmax(path), "mapconfigs/%s.cfg", map);
+	new mapcfg = cfg_value(path, true, "st_sides");
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "%s/ts_strategy.cfg", dir);
+	g_sides_asked = St_SidesSet(mapcfg, cfg_value(path, false, "st_sides"), get_pcvar_num(g_cv_sides));
+	set_pcvar_num(g_cv_sides, g_sides_asked);
+	new play = St_SidesPlay(g_sides_asked, bsp_bases(map));
+	set_pcvar_num(g_cv_sides_play, play > ST_SIDES ? ST_SIDES : play);
+}
+
+/// The number a config file's last line for a cvar gives; -1 when the file or the line is not there.
+cfg_value(const path[], bool:game_fs, const cvar[])
+{
+	new f = fopen(path, "rt", game_fs);
+	if (!f)
+	{
+		return -1;
+	}
+	new line[160], key[48], value[32], found = -1;
+	while (!feof(f))
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		if (!line[0] || (line[0] == '/' && line[1] == '/'))
+		{
+			continue;
+		}
+		value[0] = 0;
+		parse(line, key, charsmax(key), value, charsmax(value));
+		if (equali(key, cvar) && value[0])
+		{
+			found = max(str_to_num(value), 0);
+		}
+	}
+	fclose(f);
+	return found;
+}
+
+/// The sides the map's info_st_base entities are for, bit side. (The claim reads them again, with the map's .ini.)
+bsp_bases(const map[])
+{
+	new path[96], mask = 0;
+	formatex(path, charsmax(path), "maps/%s.bsp", map);
+	new f = fopen(path, "rb");
+	if (!f)
+	{
+		return 0;
+	}
+	new at, len;
+	fseek(f, 4, SEEK_SET);
+	fread(f, at, BLOCK_INT);
+	fread(f, len, BLOCK_INT);
+	if (at > 0 && len > 0 && !fseek(f, at, SEEK_SET))
+	{
+		new line[256], key[32], value[64], bool:base, team;
+		while (ftell(f) < at + len && fgets(f, line, charsmax(line)))
+		{
+			trim(line);
+			if (line[0] == '{')
+			{
+				base = false;
+				team = 0;
+			}
+			else if (line[0] == '}')
+			{
+				if (base && team >= 1 && team <= ST_SIDES_MAX)
+				{
+					mask |= 1 << team;
+				}
+			}
+			else if (line[0] == '"')
+			{
+				parse(line, key, charsmax(key), value, charsmax(value));
+				if (equal(key, "classname"))
+				{
+					base = equal(value, "info_st_base") != 0;
+				}
+				else if (equal(key, "team"))
+				{
+					team = str_to_num(value);
+				}
+			}
+		}
+	}
+	fclose(f);
+	return mask;
 }
 
 /// st_sides_play for this map, once its bases are read (the configs and the mapconfig have run by then).
 set_sides_play()
 {
-	new asked = get_pcvar_num(g_cv_sides), play = St_SidesPlay(asked, g_bases_mask);
+	new asked = g_sides_asked, play = St_SidesPlay(asked, g_bases_mask);   // what was asked as the map started
 	if (St_SidesAsked(asked) > ST_SIDES)
 	{
 		log_amx("[STRATEGY] st_sides %d: three and four sides are not ready in this build, so this match has two.", asked);
