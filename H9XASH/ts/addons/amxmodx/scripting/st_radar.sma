@@ -193,6 +193,7 @@ new g_hnext;                       // the next of them the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
 new bool:g_v4;                      // three or four sides on this map: the feed is version 2
+new g_most = ST_SIDES;              // the highest side the feed names
 
 public plugin_precache()
 {
@@ -619,8 +620,8 @@ hello(id, flags, side)
 names(id)
 {
 	w_begin(OP_NAMES);
-	w_byte(2);
-	for (new s = 1; s <= ST_SIDES; s++)
+	w_byte(g_most);
+	for (new s = 1; s <= g_most; s++)
 	{
 		new name[32], tag[8];
 		st_side_name(s, name, charsmax(name));
