@@ -39,6 +39,7 @@ import asyncio
 import configparser
 import hmac
 import ipaddress
+import json
 import os
 import re
 import socket
@@ -1009,7 +1010,7 @@ def make_bot(state, settings):
                 log(f"Discord: release announcements start from H9XASH {build}")
                 return
 
-            if build == self.announced:
+            if already_told(build, self.announced):
                 return
 
             if not settings.release_channel:
@@ -1018,8 +1019,8 @@ def make_bot(state, settings):
                 return
 
             answered, notes = await notes_link(build)
-            if not answered and self.notes_tries < NOTES_TRIES:
-                self.notes_tries += 1                       # a delivery restarts the site: ask again at the next look
+            if not (answered and notes) and self.notes_tries < NOTES_TRIES:
+                self.notes_tries += 1                       # a delivery restarts the site, and its new notes come with that: ask again at the next look
                 return
             self.notes_tries = 0
 
@@ -1054,6 +1055,7 @@ def served_build(settings):
     """
     The H9XASH build the site hands out, from build_file in serverlist.ini (on havoc9.org's host the
     site's file downloads/.build, which a delivery writes), or None: no file, or not a build number.
+    A patch's letter comes with it, 1.75b: release.json beside that file has it, for the build it names.
     """
     if not settings.build_file:
         return None
@@ -1062,7 +1064,24 @@ def served_build(settings):
             text = f.readline().strip()
     except OSError:
         return None
-    return text if re.fullmatch(r"[0-9][A-Za-z0-9._-]{0,31}", text) else None
+    return text + patch_letter(settings.build_file, text) if re.fullmatch(r"[0-9][A-Za-z0-9._-]{0,31}", text) else None
+
+
+def patch_letter(build_file, build):
+    """The letter of the patch this build has had since it came out ("b" of 1.75b), or "" (tools/patch-letter.mjs in the game's repository)."""
+    try:
+        release = json.loads(Path(build_file).with_name("release.json").read_text(encoding="ascii", errors="replace"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(release, dict) or release.get("build") != build:
+        return ""                                           # a delivery writes .build first: this letter is the build's before
+    letter = release.get("patch")
+    return letter if isinstance(letter, str) and re.fullmatch(r"[a-z]", letter) else ""
+
+
+def already_told(build, announced):
+    """Whether this needs no announcement: it was the last one, or it is that patch's own build without the letter."""
+    return build == announced or bool(re.fullmatch(re.escape(build) + r"[a-z]", announced))
 
 
 def read_announced():

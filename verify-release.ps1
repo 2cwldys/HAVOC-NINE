@@ -69,14 +69,15 @@ if ($bf -eq $build) { Result PASS 'downloads build file' $bf } else { Result FAI
 # C:\havoc9\logs rotate daily, and the bot writes a line every poll, so the last About Me line
 # left that window within hours and this check warned on every delivery that kept the version.
 $bio = ''
+$bioWant = '^' + [regex]::Escape($build) + '[a-z]?$'   # with the letter of a patch, 1.75b
 $deadline = (Get-Date).AddSeconds($BioSeconds)
 do {
     $log = OnHost 'powershell -NoProfile -Command "$p = ''C:\havoc9\data\serverlist\serverlist.log''; if (Test-Path $p) { (Select-String -Path $p -Pattern ''About Me now names'' | Select-Object -Last 1).Line }"'
     if ($log -match 'About Me now names H9XASH (\S+)') { $bio = $Matches[1] }
-    if ($bio -eq $build) { break }
+    if ($bio -match $bioWant) { break }
     Start-Sleep -Seconds 10
 } while ((Get-Date) -lt $deadline)
-if ($bio -eq $build) { Result PASS 'server list bot About Me' "H9XASH $bio" }
+if ($bio -match $bioWant) { Result PASS 'server list bot About Me' "H9XASH $bio" }
 elseif ($bio) { Result FAIL 'server list bot About Me' "names H9XASH $bio after $BioSeconds s; the build is $build (is havoc9-serverlist running? start-all.ps1 on the host)" }
 else { Result WARN 'server list bot About Me' "no 'About Me now names' line in C:\havoc9\data\serverlist\serverlist.log (is the bot running, and is discord_token in serverlist.cfg?)" }
 

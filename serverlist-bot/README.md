@@ -72,7 +72,7 @@ appear at once.
 
 The bot's status follows the list, checked every 15 seconds:
 
-* green, "Tracking 3 servers": at least one server on the list answers;
+* green, "tracking 3 servers": at least one server on the list answers;
 * yellow, "no servers to track": the list is empty;
 * red, "2 servers unreachable": servers are on the list, but none has answered in the last
   two polls. A server that stays silent is taken off after `expire_seconds`, and the status
@@ -92,6 +92,9 @@ looks at it every 15 seconds, and when the number changed it sets the bio and lo
 ("About Me not changed") and tries again at the next look. So a version increase reaches the bio by itself: raise the build, deploy, and the line is in the bot's log a few seconds
 after the delivery. No restart and nothing to edit. `verify-release.ps1`, the last step of a deploy, waits up to two minutes for that line and prints PASS or FAIL for it.
 An empty `build_file` leaves the bio alone (a local test).
+
+A patch with a letter (1.75b) counts too: the letter is in `release.json` beside that file, which the same delivery writes. The bio then says 1.75b, and the patch is
+announced as a new version is. Going back to the plain build is not announced.
 
 ## Announcing a release
 
