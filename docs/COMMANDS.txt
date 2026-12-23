@@ -9124,12 +9124,12 @@ st_side4_picture          ""         the same, side 4
                                       announced id can then be copied
  h9_presence_names         0          1: havoc9.org names on H9 maps (needs
                                       h9_presence_challenge 1)
- h9_presence_guests        1          1: havoc9.org also shows who plays here
-                                      without an account, as GUEST: the name and
-                                      the minutes; 0: it shows none of them
+ h9_presence_guests        1          1: havoc9.org also shows how many play here
+                                      without an account, a number only; 0: it
+                                      does not
  h9_presence_local         (empty)    more addresses of this very machine, with
                                       spaces between: who joins from one is not
-                                      shown as a guest (dedicated servers)
+                                      counted as a guest (dedicated servers)
  h9_presence_autoenroll    1          a dedicated server with no hand-made key
                                       enrolls with havoc9.org by itself; a
                                       listen server (Create Game) does once its
