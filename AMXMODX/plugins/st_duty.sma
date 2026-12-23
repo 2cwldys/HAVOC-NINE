@@ -115,6 +115,7 @@ new bool:g_stands[DU_ENTS];
 new g_part[DU_IDS], Float:g_part_at[DU_IDS], bool:g_cloaked_once[DU_IDS];
 new Float:g_place[DU_PLACES + 1][3], g_place_zone[DU_PLACES + 1], g_place_node[DU_PLACES + 1], g_place_base[DU_PLACES + 1], g_places;
 new Float:g_looked[DU_PLACES + 1][ST_SIDES + 1];
+new g_ai_place[ST_SIDES + 1], Float:g_ai_until[ST_SIDES + 1];   // where the AI commander has a scout on the way (st_duty_looked), until when that is so
 new g_n_turned, g_n_home, g_n_seen;     // scouts that turned back before they looked; that came home; places looked at by one
 new g_cover[ST_SIDES + 1], g_cover_of[ST_SIDES + 1];          // st_duty_log: places looked at within ST_SCOUT_OLD seconds, of how many looks
 // where the side saw the enemy: a place, when last, how often, a vehicle or a man
@@ -164,6 +165,8 @@ public plugin_natives()
 {
 	register_library("st_duty");
 	register_native("st_duty_has", "nat_has");
+	register_native("st_duty_unseen", "nat_unseen");
+	register_native("st_duty_looked", "nat_looked");
 	set_native_filter("native_filter");
 }
 
@@ -1075,7 +1078,7 @@ find_place(e, side, Float:now)
 	for (new i = 1; i <= g_places; i++)
 	{
 		new age = floatround(now - g_looked[i][side]), owner = g_place_zone[i] ? st_zone_owner(g_place_zone[i]) : (g_place_node[i] ? st_node_owner(g_place_node[i]) : g_place_base[i]);
-		if (age < ST_SCOUT_OLD || owner == side || (g_block[e] == i && now < g_block_until[e]))
+		if (age < ST_SCOUT_OLD || owner == side || (g_block[e] == i && now < g_block_until[e]) || (g_ai_place[side] == i && now < g_ai_until[side]))
 		{
 			continue;
 		}
@@ -2900,6 +2903,7 @@ drop_kind(duty, Float:now)
 drop_all(Float:now, bool:keep)
 {
 	g_places = 0;   // a new match begins with everything looked at
+	arrayset(g_ai_place, 0, sizeof g_ai_place);
 	for (new side = 1; side <= ST_SIDES; side++)
 	{
 		arrayset(g_sight_n[side], 0, DU_SIGHTS);
@@ -2960,6 +2964,56 @@ public nat_has(plugin, params)
 {
 	new e = get_param(1);
 	return (e >= 1 && e < DU_ENTS && g_duty[e] != ST_DUTY_NONE) ? 1 : 0;
+}
+
+/// st_duty_unseen(side, from[3], far, skip, at[3], &age): see st_api.inc.
+public nat_unseen(plugin, params)
+{
+	new side = get_param(1), far = get_param(3), skip = get_param(4), best = 0, bests = -1, Float:from[3], Float:now = get_gametime();
+	if (!St_IsSide(side) || !g_have_st)
+	{
+		return 0;
+	}
+	get_array_f(2, from, 3);
+	for (new i = 1; i <= g_places; i++)
+	{
+		new age = floatround(now - g_looked[i][side]), dist = floatround(flat(from, g_place[i]));
+		if (i == skip || age < ST_SCOUT_OLD || dist > far)
+		{
+			continue;
+		}
+		new owner = g_place_zone[i] ? st_zone_owner(g_place_zone[i]) : (g_place_node[i] ? st_node_owner(g_place_node[i]) : g_place_base[i]);
+		if (owner == side)
+		{
+			continue;
+		}
+		new s = St_ScoutWorth(age, min(dist, ST_SCOUT_FAR), 0, 0, St_IsFoe(side, owner), at_it(i, ST_DUTY_SCOUT));
+		if (s > bests && towers_near(side, g_place[i]) == 0)   // the towers are asked last: that is the dear part
+		{
+			best = i;
+			bests = s;
+		}
+	}
+	if (best)
+	{
+		set_array_f(5, g_place[best], 3);
+		set_param_byref(6, floatround(now - g_looked[best][side]));
+	}
+	return best;
+}
+
+/// st_duty_looked(side, place): see st_api.inc.
+public nat_looked(plugin, params)
+{
+	new side = get_param(1), i = get_param(2);
+	if (!St_IsSide(side) || i < 1 || i > g_places)
+	{
+		return 0;
+	}
+	new Float:now = get_gametime();
+	g_ai_place[side] = i;
+	g_ai_until[side] = now + 10.0;
+	return max(floatround(now - g_looked[i][side]), 0);
 }
 
 /* ---- the numbers --------------------------------------------------------------------------------------------------- */

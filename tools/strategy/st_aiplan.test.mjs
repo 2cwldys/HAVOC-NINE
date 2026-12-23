@@ -362,6 +362,16 @@ test("one of its people under fire: two enemies at least and more than friends; 
   assert.ok(R.StAp_PostRank(M, 1, 0, false) > R.StAp_PostRank(R.ST_AJ_ESCORT, 0, 1, false));
 });
 
+test("the scout: when one goes, when he turns back, how long until the next", () => {
+  const w = (u, d, s) => !!R.StAp_ScoutWanted(u, d, s), s = R.StAp_ScoutStep;
+  assert.deepEqual([w(12, 0, false), w(5, 0, false), w(12, 60, false), w(12, 0, true)], [true, false, false, false]);
+  assert.equal(s(20, 100, 0, 0, false), R.ST_SO_ON);
+  assert.equal(s(20, 1, 5, 80, false), R.ST_SO_SEEN, "seen is seen, whatever it cost");
+  assert.deepEqual([s(20, 100, 2, 0, false), s(20, 100, 1, 30, false), s(20, 100, 0, 22, true), s(20, 100, 1, 22, false)], [R.ST_SO_BACK, R.ST_SO_BACK, R.ST_SO_BACK, R.ST_SO_ON]);
+  assert.deepEqual([s(130, 200, 0, 0, true), s(130, 200, 0, 0, false), s(150, 200, 0, 0, false)], [R.ST_SO_LATE, R.ST_SO_ON, R.ST_SO_LATE]);
+  assert.ok(R.StAp_ScoutPause(R.ST_SO_SEEN) < R.StAp_ScoutPause(R.ST_SO_LATE) && R.StAp_ScoutPause(R.ST_SO_LATE) < R.StAp_ScoutPause(R.ST_SO_GONE));
+});
+
 test("those late for an attack follow it three together, or after 25 seconds", () => {
   const g = (n, w) => !!R.StAp_LateGo(n, w), sm = R.StAp_SmokeResearch;
   assert.deepEqual([sm(1, 1, 3, 4), sm(3, 0, 3, 4), sm(3, 1, 0, 4)], [50, 50, 50], "smoke for tanks that are there");

@@ -732,6 +732,14 @@ native st_gun_man(veh);
 /** st_duty: 1 while a duty holds this bot (a Medic on the way to the wounded, an Engineer to what is damaged): the AI commander gives it no order. */
 native st_duty_has(unit);
 
+/** st_duty: the place (a zone, ore node or base, as the map shows them) nobody of the side has had in sight for the longest time, 90 seconds at least:
+ * its number, 0 none. from, far: where somebody would set out and how far he may go; skip: a place not to be named. Never one of the side's own, one a
+ * Recon is on his way to, or one an enemy tower the side knows of reaches. at: where; age: seconds since anybody saw it. Needs st_duty 1. */
+native st_duty_unseen(side, const Float:from[3], far, skip, Float:at[3], &age);
+
+/** st_duty: seconds since anybody of the side had that place in sight; who asks has somebody on the way there, so no Recon goes too. */
+native st_duty_looked(side, place);
+
 /** Makes a side's group (1 to ST_GROUPS) exactly these units (others' are skipped). Returns how many are in it. */
 native st_group_set(side, group, const units[], n);
 

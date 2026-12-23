@@ -342,6 +342,13 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
     attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
     4,500 units longer. A builder far from his frame shoots at one as he walks.
+    THE SCOUT (st_ai_scout 1, needs st_duty 1; compiled and the rules tested, not tried in a game). With six people or more, no storm on its base and no
+    last push, it sends one at a time to the zone, ore node or base nobody of its side has seen for two minutes, the longest unseen and the enemy's
+    first, never where an enemy tower it knows of reaches or where it sees enemies already. An AI buggy with nothing to do goes (up to 16000 units),
+    else one man who is in no fight and on no post, a bot before a soldier (9000). He looks and does not fight: he turns back at a quarter of his
+    health lost (the buggy at a fifth of its hull) or with two enemies near. As soon as the place is in sight he is free again. What he sees counts as
+    everybody's eyes count, by distance, haze and walls; nothing is told to the commander. A Recon's own trips (14.14, st_duty_scout) go on, never to
+    the same place. The next one goes half a minute after a look, 100 seconds after one who was caught.
     SMOKE AND FLARES (st_ai_smoke 1; compiled and the rules tested, not tried in a game; needs an mp.dll with change 160). Its crews use what their
     vehicle carries, no more. Flares: against a missile on its way, as before, and against a lock that is four fifths on, that one only from a full
     load, so that one is left for the missile. Smoke, by an AI at the wheel of a ground vehicle: hit for 15 in 100 of its hull within three seconds and
@@ -3771,6 +3778,7 @@ countdown.
   st_ai_shells                 1      it marks targets for its artillery (3.8)                       not run
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
+  st_ai_scout                  1      it sends one man or a buggy where nobody has looked (3.8)           not run
   st_ai_smoke                  1      its crews use smoke and flares, its tanks carry smoke (3.8)        not run
   st_ai_groups                 1      men late for an attack follow it three together (3.8); 0: singly   not run
   st_ai_help                   1      free men go to one of its people who is outnumbered (3.8)          not run

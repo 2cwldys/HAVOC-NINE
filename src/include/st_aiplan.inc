@@ -475,6 +475,46 @@ stock bool:StAp_LateGo(late, waited)
 	return late >= 3 || (late > 0 && waited >= 25);
 }
 
+/* ---- the scout (st_ai_scout) --------------------------------------------------------------------------------------------------------------------- */
+
+#define ST_SO_ON      0   // on his way
+#define ST_SO_SEEN    1   // he (or somebody else) had the place in sight: he comes back
+#define ST_SO_BACK    2   // hit, or two enemies near him: he turns back
+#define ST_SO_LATE    3   // he does not get there
+#define ST_SO_GONE    4   // dead, or somebody else has him now
+#define ST_SCOUT_AGE  120 // seconds nobody has seen a place before the commander sends somebody
+
+/// Whether a side sends a scout: it has people enough, nobody storms its base, and not everybody is on the last attack.
+stock bool:StAp_ScoutWanted(units, danger, bool:storming)
+{
+	return units >= 6 && danger < 50 && !storming;
+}
+
+/// How his trip stands. secs: since he set out; unseen: seconds since anybody of his side saw the place; foes: enemies about him his side sees; lost:
+/// health he lost on the way, per cent; rolls: he drives.
+stock StAp_ScoutStep(secs, unseen, foes, lost, bool:rolls)
+{
+	if (unseen < 3)
+	{
+		return ST_SO_SEEN;
+	}
+	if (lost >= (rolls ? 20 : 25) || foes >= 2)
+	{
+		return ST_SO_BACK;
+	}
+	return secs >= (rolls ? 120 : 150) ? ST_SO_LATE : ST_SO_ON;
+}
+
+/// Seconds until the next one goes: soon after a look that worked, later when the enemy caught him.
+stock StAp_ScoutPause(how)
+{
+	if (how == ST_SO_SEEN)
+	{
+		return 30;
+	}
+	return how == ST_SO_LATE ? 60 : 100;
+}
+
 /* ---- judging the match ---------------------------------------------------------------------------------------------------------------------- */
 
 #define ST_AIS_NONE     0

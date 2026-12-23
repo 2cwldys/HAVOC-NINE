@@ -101,6 +101,7 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
   st_ai_push 1: the final push, everybody in waves until the enemy has nothing left (0: single attacks)
   st_ai_shells 1: it marks targets for its artillery: towers, barracks and other buildings it knows, men it sees together (0: only its attack mark)
+  st_ai_scout 1: it sends one man or a buggy to look where nobody of its side has looked for two minutes, needs st_duty 1 (0: only the bot Recons scout)
   st_ai_smoke 1: its crews use smoke when hit hard and driving off, and a flare on a lock; its tanks and APCs are bought with smoke (0: flares against a missile only)
   st_ai_groups 1: its men who are late for an attack follow it three together (0: one by one)
   st_ai_help 1: its free men go to one of its people, a player too, who has more enemies about him than friends (0: they do not)
