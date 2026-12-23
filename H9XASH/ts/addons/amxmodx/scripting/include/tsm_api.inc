@@ -339,6 +339,13 @@ native tsm_spawn_open(side, set, bool:open);
 /** Closes every spawn set a mode opened for a side (0 both). The mode stays in charge of where that side respawns. */
 native tsm_spawn_open_clear(side);
 
+/**
+ * How many sides the match on this map has, 2 (what every match has unless a mode says so) to 4. Call it after the claim; it lasts
+ * one map, as the claim does. Sides are numbered as their teams are: 1 and 2, then 3 and 4. Returns the number taken, 0 with no
+ * claim.
+ */
+native tsm_set_sides(sides);
+
 /* ---- forwards ---------------------------------------------------------------------------- */
 
 /** A round's freeze has begun: the place to put the mode's own state back to its start. */
