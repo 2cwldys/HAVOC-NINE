@@ -8557,9 +8557,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       command h9_satchel_set <player> <count>
                                       [select|place|fire|-] [<out>] is the
                                       plugin's
- h9_rocket_light           1          mp.dll has the light launcher; the command
-                                      h9_rocket_light <player> <0|1> gives him
-                                      one, fills it, or takes it (console)
+ h9_rocket_light_has       1          mp.dll has the light launcher; do not
+                                      change it
+ h9_rocket_light <player> <0|1>       a command: gives him the light launcher,
+                                      fills it, or takes it (console)
  st_rocket_light_kit       1          1: a Heavy spawns with a launcher
                                       (light, or four-rocket once researched)
  st_veh_tracks             1          0: no track is ever shot off (8.22)

@@ -10,7 +10,7 @@
  * bots get out. An enemy Combat Engineer beside it takes it off with st_satchel. Its classname, "Satchel", is its name in the kill feed.
  *
  * THE LIGHT ROCKET is weapon 41 with one rocket loaded and st_rocket_light_spare more: mp.dll's part ("h9_rocket_light <player> <0|1>",
- * 1 again fills it), offered only while mp.dll has the cvar h9_rocket_light.
+ * 1 again fills it), offered only while mp.dll has the cvar h9_rocket_light_has.
  *
  * ASCII only. GPLv3 (src\LICENSE-GPLV3.txt).
  */
@@ -369,7 +369,7 @@ price(id, what)
 
 bool:rocket_offered()
 {
-	return get_pcvar_num(g_cv_rocket) != 0 && cvar_exists("h9_rocket_light");   // mp.dll's part is there
+	return get_pcvar_num(g_cv_rocket) != 0 && cvar_exists("h9_rocket_light_has");   // mp.dll's part is there; h9_rocket_light is its command, never a cvar
 }
 
 take_why(id, what)

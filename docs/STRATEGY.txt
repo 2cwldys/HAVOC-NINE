@@ -2110,7 +2110,7 @@ guesses.
     close by. It beeps and blinks; the crew is told, bots aboard get out (not from the air). An enemy Combat Engineer takes it off with
     st_satchel (3 s). The kill feed says "Satchel". Own side's: only with st_vehicle_ff 1.
   * LIGHT ROCKET (st_rocket_light 1): 100 credits, one loaded and 2 spare, 400 a rocket, 8 s to reload, filled for 40, no lock-on.
-    Offered only while mp.dll has the cvar h9_rocket_light: "h9_rocket_light <player> <0|1>" gives him the launcher (1 again fills
+    Offered only while mp.dll has the cvar h9_rocket_light_has; the command "h9_rocket_light <player> <0|1>" gives him the launcher (1 again fills
     it, 0 takes it). It is never dropped, and not given beside the big launcher or a Barrett, whose rounds it shares.
   * IN THE HAND (weapon 51 of mp.dll and client.dll, group 1 of the weapon bar): a carried satchel is a weapon of its own. Attack
     sticks or throws it, attack2 sets off all of his. With none carried and some still out he holds the detonator alone; with none

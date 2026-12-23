@@ -421,7 +421,8 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_realfall_curve` | `1.5` | the shape between the two: 1 grows straight with the height, above 1 the last metres hurt most. | server library |
 | `h9_realfall_lethal` | `15` | metres that take 100 health (a full-health player dies from here up) | server library |
 | `h9_realfall_safe` | `3` | metres a player drops unhurt | server library |
-| `h9_rocket_light` | `1` | mp.dll has the light launcher; the command h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him one, fills it, or takes it (console) | server library |
+| `h9_rocket_light` | `1` | a command, not a cvar: h9_rocket_light &lt;player&gt; &lt;0/1&gt; gives him the light launcher, fills it, or takes it (console). The engine refuses the cvar of the same name | server library |
+| `h9_rocket_light_has` | `1` | says that this game library has the light launcher, for st_antiveh: do not change it | server library |
 | `h9_sapperstorch` | `1` | the same for Strategy's Sapper's Torch, weapon 47, the build tool: made on h9_st_ maps only, in no buy menu and no class. | server library |
 | `h9_satchel` | `0` | set by mp.dll at each map: 1 while the satchel's three models are there. | server library |
 | `h9_sentrykit` | `1` | the same for Strategy's sentry kit in the hands (weapon 50): h9_st_ maps only; whoever carries sentry kits has it, its number is how many. | server library |
