@@ -6,6 +6,8 @@
 #pragma once
 
 // From CHud::Init, after H9StTab_Init and H9StNote_Init: drawn over the Strategy window.
+// "Join <name>" of the server's side menu; out is left as it is when that menu has not come
+void H9TeamSel_NameFromMenu(int side, char* out, size_t cap);
 void H9TeamSel_Init();
 // Whether the side menu is this window's here (h9_vgui.cpp asks before it shows the menu's panel).
 bool H9TeamSel_Takes(const char* menuId);

@@ -9,6 +9,7 @@
 #include "h9_commander_view.h" // H9Commander_IsUp: his view has its own strip
 #include "h9_strategy_hud.h"
 #include "h9_sthud.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_sthud_v2.h"
 #include "h9_vote_v2.h"
 #include "h9_fullmap.h"
@@ -18,6 +19,8 @@
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
 #include "ms/weaponslots.h"    // MSSlots_HeldName
+
+extern int g_iTSUseCash; // the server runs TS's cash (SrvSett 1)
 
 #include <stdio.h>
 #include <string.h>
@@ -97,12 +100,12 @@ void Picture(void* ctx, int type, float cx, float cy, float w, float h, cmdui::R
 
 bool H9StHud_On()
 {
-	return H9CmdUi_On() && H9Strategy_Active();
+	return (H9CmdUi_On() && H9Strategy_Active()) || H9MatchUi_On();
 }
 
 bool H9StHud_UnderBoard()
 {
-	return H9CmdUi_On() && Board();
+	return H9StHud_On() && Board();
 }
 
 void H9StHud_MapName(char* out, size_t cap)
@@ -122,6 +125,7 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 	const h9st::Model& m = H9Strategy_Model();
 	const h9note::Status* s = FreshStatus();
 	h9sthud::Vitals v;
+	char team[64];
 	v.hp = health;
 	v.armour = armour;
 	v.stance = stance;
@@ -141,6 +145,24 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 	v.haveIncome = s && s->ext;
 	v.income = s ? s->income : 0;
 	v.slots = freeSlots < 255 ? freeSlots : -1;
+	if (H9MatchUi_On()) // what TS's boxes say: his team, and his own cash where it has any
+	{
+		const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+		const char* name = gHUD.m_iTeamplay != 0 && me && me->index >= 1 && me->index <= MAX_PLAYERS_HUD ? g_PlayerExtraInfo[me->index].teamname : "";
+		size_t n = 0;
+		for (; name[n] && n + 1 < sizeof(team); n++)
+			team[n] = name[n] >= 'a' && name[n] <= 'z' ? name[n] - 32 : name[n];
+		team[n] = 0;
+		v.team = team;
+		v.side = gHUD.m_iTeamplay != 0 ? H9MatchUi_Side() : 0;
+		v.tag = "";
+		v.cls = 0;
+		v.haveCredits = gHUD.m_iTeamplay > 1 || g_iTSUseCash != 0;
+		v.creditsName = "CREDITS";
+		v.creditsLow = 1000;
+		v.credits = cash;
+		v.haveIncome = false;
+	}
 	h9sthud::HudPainter(H9CmdUi_Frame()).DrawVitals(v);
 }
 
@@ -258,14 +280,16 @@ bool H9StHud_ObjectiveShown()
 
 int H9StHud_ObjectiveBottom()
 {
-	const int own = H9StHud_ObjectiveShown() ? s_h : 0;
+	int own = H9StHud_ObjectiveShown() ? s_h : 0, x, y, w, h;
+	if (H9Vgui_MatchBar(x, y, w, h)) // a match mode's bar stands there
+		own = y + h;
 	return Since(s_flVoteShown) && s_voteBottom > own ? s_voteBottom : own;
 }
 
 bool H9StHud_ObjectiveRect(int& x, int& y, int& w, int& h)
 {
 	if (!H9StHud_ObjectiveShown())
-		return false;
+		return H9Vgui_MatchBar(x, y, w, h);
 	x = s_x, y = s_y, w = s_w, h = s_h;
 	return true;
 }

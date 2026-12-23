@@ -18,6 +18,9 @@
 #include "ts_hud.h"      // TSHud_Color / TSHud_DrawString
 #include "player_info.h" // g_PlayerInfoList (carrier name)
 #include "vgui_TeamFortressViewport.h" // iTeamColors
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "h9_strategy_hud.h" // H9Strategy_TeamColour
 #include "ts_objectives.h"
 
@@ -257,6 +260,13 @@ bool CHudTSObjectives::Draw(float flTime)
 
 			const int sx = (int)((1.0f + screen[0]) * 0.5f * (float)ScreenWidth);
 			const int sy = (int)((1.0f - screen[1]) * 0.5f * (float)ScreenHeight);
+
+			if (H9MatchUi_On())
+			{
+				const float dz = e.z - gHUD.m_vecOrigin[2];
+				h9match::TextPainter(H9CmdUi_Frame()).Objective((float)sx, (float)sy, e.label, dz > 72.0f ? 1 : (dz < -72.0f ? -1 : 0));
+				continue;
+			}
 
 			if (m_hCompass != 0)
 			{

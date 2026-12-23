@@ -19,6 +19,7 @@
 #include "h9_medpack_calc.h"
 #include "h9_cmdui_engine.h"
 #include "h9_marker_v2.h"    // Strategy: the bar and the number in its look
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_strategy_hud.h" // H9Strategy_OnMap
 #include "../dlls/ts_weapon_info.h"
 
@@ -313,7 +314,7 @@ void H9Medpack_DrawScreen()
 	if (c != nullptr && now <= c->end + kChannelGrace)
 	{
 		const char* label = c->medic == c->patient ? "HEALING SELF" : (c->medic == me ? "HEALING" : "BEING HEALED");
-		if (H9CmdUi_On() && H9Strategy_OnMap()) // Strategy's look (h9_marker_v2.h)
+		if ((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On()) // Strategy's look (h9_marker_v2.h)
 			h9st::v2::Progress(H9CmdUi_Frame(), "medic", label, Progress(*c, now), cmdui::GOOD);
 		else
 		{
@@ -333,7 +334,7 @@ void H9Medpack_DrawScreen()
 	if (Number(now - s_numberAt, rise, bright) && NumberText(s_numberHp, text, sizeof(text)))
 	{
 		const int tw = (int)strlen(text) * 9;
-		if (H9CmdUi_On() && H9Strategy_OnMap())
+		if ((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On())
 		{
 			H9CmdUi_Frame().Text((float)cx, cy + 24 - rise, text, cmdui::F_MONO, 26, cmdui::GOOD, (int)(255 * bright), cmdui::AL_CENTRE, 0, true);
 			return;

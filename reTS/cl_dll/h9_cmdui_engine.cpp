@@ -4,6 +4,9 @@
 #include "triangleapi.h"
 #include "ts_hud.h"
 #include "h9_cmdui_engine.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "vgui_H9Panel.h"
+#include "vgui_SchemeManager.h"
 #include "h9_theme.h"
 
 #include <memory>
@@ -126,6 +129,12 @@ cmdui::Ui& H9CmdUi_Frame()
 	s_ui->Begin(s_cvScale ? s_cvScale->value : 1.0f, gHUD.m_flTime);
 	s_ui->Solid(s_cvSolid ? s_cvSolid->value : 1.0f);
 	s_gfx.themed = s_gfx.exact = false;
+	if (H9MatchUi_On()) // the match modes: in the player's colour and size of the panels, as Roleplay's windows
+	{
+		h9theme::Generation();
+		s_gfx.themed = true;
+		s_ui->ScaleTo(s_ui->Scale() * H9PanelV2_UserScale() * H9Scheme_TextStep(ScreenWidth, ScreenHeight));
+	}
 	return *s_ui;
 }
 

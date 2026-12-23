@@ -80,6 +80,8 @@ struct NoticeFit
 	int w = 8, h = 8, lineTall = 16, lines = 0;
 	float px = 22;
 	bool slab = false, bar = false;
+	const char* icon = ""; // a sign left of the words (h9_matchhud_v2.h NoticeIcon), iconW wide
+	int iconW = 0;
 	char text[6][H9V_NOTICE_LEN] = {};
 	int lineOf[6] = {};
 };
@@ -241,12 +243,14 @@ struct Painter
 			if (strong)
 				ui.Rect(x + ui.S(8), (float)y, f.w - ui.S(8), fmaxf(2, ui.S(2)), own, 230);
 		}
+		if (f.iconW > 0)
+			ui.Icon(f.icon, x + ui.S(16), y + (f.lines * f.lineTall + 2 * ui.S(9)) / 2 - ui.S(13), ui.S(26), own);
 		float cy = y + ui.S(f.slab ? 9.0f : 2.0f);
 		for (int i = 0; i < f.lines; i++)
 		{
 			int r = d.r, g = d.g, b = d.b;
 			h9noticelines::Colour(d.lines, f.lineOf[i], r, g, b);
-			ui.Text(x + f.w / 2.0f, cy + f.lineTall / 2.0f, f.text[i], NoticeFace(d), f.px, Col(r, g, b), 255, cmdui::AL_CENTRE, 0, true, true);
+			ui.Text(x + (f.w + f.iconW) / 2.0f, cy + f.lineTall / 2.0f, f.text[i], NoticeFace(d), f.px, Col(r, g, b), 255, cmdui::AL_CENTRE, 0, true, true);
 			cy += f.lineTall;
 		}
 		if (f.bar)

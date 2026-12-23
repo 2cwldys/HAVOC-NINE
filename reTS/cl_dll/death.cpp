@@ -24,6 +24,9 @@
 #include <stdio.h>
 
 #include "vgui_TeamFortressViewport.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "h9_strategy_hud.h" // H9Strategy_FeedRight: left of Strategy's radar while it is drawn
 #include "h9_respawn.h" // H9Respawn_Killed: who killed him, on his respawn screen
 #include "h9_stnote.h"       // H9 Strategy: the notices draw the kill feed on a Strategy map
@@ -42,6 +45,7 @@ struct DeathNoticeItem
 	float flDisplayTime;
 	float* KillerColor;
 	float* VictimColor;
+	int iKiller, iVictim, iKillerSide, iVictimSide; // H9: for the match modes' new look
 	char szWeapon[32]; // the weapon's name, drawn as text in place of a sprite (client.dll item +0x9c)
 };
 
@@ -65,6 +69,12 @@ float* GetClientColor(int clientIndex)
 	static float s_side[5][3];
 	const int tn = g_PlayerExtraInfo[clientIndex].teamnumber;
 	int r, g, b;
+	if (tn >= 1 && tn <= 4 && H9MatchUi_On())
+	{
+		const cmdui::Rgb c = cmdui::SideCol(tn);
+		s_side[tn][0] = c.r / 255.0f, s_side[tn][1] = c.g / 255.0f, s_side[tn][2] = c.b / 255.0f;
+		return s_side[tn];
+	}
 	if (tn >= 1 && tn <= 4 && H9Strategy_TeamColour(tn, r, g, b))
 	{
 		s_side[tn][0] = r / 255.0f, s_side[tn][1] = g / 255.0f, s_side[tn][2] = b / 255.0f;
@@ -147,6 +157,27 @@ bool CHudDeathNotice::Draw(float flTime)
 		// Only draw if the viewport will let me
 		if (gViewPort && gViewPort->AllowedToPrintText())
 		{
+			// H9: the match modes' new look (h9_matchtext_v2.h), under the match bar where the screen is too narrow for both
+			if (H9MatchUi_On())
+			{
+				const DeathNoticeItem& d = rgDeathNoticeList[i];
+				const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+				cmdui::Ui& ui = H9CmdUi_Frame();
+				h9match::KillLine l;
+				l.killer = d.iSuicide ? "" : d.szKiller, l.victim = d.iNonPlayerKill ? "" : d.szVictim, l.weapon = d.szWeapon;
+				l.killerSide = d.iKillerSide, l.victimSide = d.iVictimSide, l.teamKill = d.iTeamKill;
+				l.me = me && d.iVictim == me->index, l.mine = me && d.iKiller == me->index && !l.me;
+				float top = ui.S(18);
+				if (gEngfuncs.pfnGetCvarFloat("cl_showfps") != 0.0f) // the counter stands in this corner
+					top = fmaxf(top, 32.0f);
+				int bx, by, bw, bh;
+				if (H9Vgui_MatchBar(bx, by, bw, bh) && bx + bw > ScreenWidth - ui.S(28 + 460))
+					top = fmaxf(top, (float)(by + bh) + ui.S(4));
+				const float left = d.flDisplayTime - flTime;
+				h9match::TextPainter(ui).Kill(l, ScreenWidth - ui.S(28), top + i * ui.S(h9match::TextPainter::KILL_STEP), left < 0.4f ? left / 0.4f : 1.0f);
+				continue;
+			}
+
 			// Draw the death notice
 			y = DEATHNOTICE_TOP * (i + 1);
 
@@ -311,6 +342,8 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 	{
 		const int kt = (killer >= 1 && killer <= MAX_PLAYERS_HUD) ? g_PlayerExtraInfo[killer].teamnumber : 0;
 		const int vt = (((char)victim) != -1 && victim >= 1 && victim <= MAX_PLAYERS_HUD) ? g_PlayerExtraInfo[victim].teamnumber : 0;
+		rgDeathNoticeList[i].iKiller = killer, rgDeathNoticeList[i].iVictim = victim;
+		rgDeathNoticeList[i].iKillerSide = !monster && kt >= 1 && kt <= 4 ? kt : 0, rgDeathNoticeList[i].iVictimSide = vt >= 1 && vt <= 4 ? vt : 0;
 		int kf = 0;
 		if (deathFlags & 2)
 			kf |= h9note::KF_HEADSHOT;

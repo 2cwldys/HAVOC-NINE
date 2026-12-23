@@ -28,6 +28,9 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "ts_attachments.h" // TS_LocalActiveAttach — which equipped attachments are toggled ON
 #include "event_api.h"      // pEventAPI->EV_PlaySound (the breathing loop; PlaySoundByName is unreliable)
 #include "in_buttons.h"
@@ -403,6 +406,11 @@ void CHudTSAmmo::DrawZoom()
 {
 	if (gHUD.m_iFOV >= 40 || gHUD.m_iFOV <= 0)
 		return;
+	if (H9MatchUi_On())
+	{
+		h9match::TextPainter(H9CmdUi_Frame()).Zoom(80 / gHUD.m_iFOV);
+		return;
+	}
 	int hr, hg, hb;
 	TSHud_Color(hr, hg, hb);
 	char buf[16];

@@ -55,6 +55,8 @@ CH9ArtBitmap* H9ArtBitmap(const CH9Art* art, int wide, int tall, float scale);
 // whether it is worn here (cl_h9_arp_ui, on a map with characters or a server that sends Apollo RP's HUD), H9PanelV2_ArpFrame is its painter: the command UI's,
 // at the size the player gives these panels (cl_h9_vgui_scale and cl_h9_fontscale: h9_hud_scale and h9_text_scale go on working).
 bool H9PanelV2_Arp();
+// cl_h9_vgui_scale, held to what the panels take
+float H9PanelV2_UserScale();
 // The window of a long text (vgui_MOTDWindow.cpp) takes the look on or off, once a frame.
 void H9TextWindow_Look();
 cmdui::Ui& H9PanelV2_ArpFrame();

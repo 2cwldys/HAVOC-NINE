@@ -8,6 +8,8 @@
 #include "vgui_H9Panel.h"
 #include "h9_cmdui_engine.h" // H9CmdUi_Frame: the UI v2 look
 #include "h9_strategy_hud.h" // H9Strategy_OnMap
+#include "h9_matchhud_v2.h" // NoticeIcon
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_arpinv.h" // H9ArpUi_On
 #include "h9_arphud.h" // H9ArpHud_Shown
 #include "ms/objpanel.h" // MSObjPanel_CharacterMap
@@ -322,6 +324,8 @@ CH9PictureBitmap* PictureBitmap(int frame, int times)
 	return slot.bitmap;
 }
 } // namespace
+
+float H9PanelV2_UserScale() { return UserScale(); }
 
 // ---- the new look on Roleplay and Adventure -----------------------------------------------------
 
@@ -1181,7 +1185,11 @@ void CH9NoticePanel::Layout(int maxTall)
 {
 	if (V2())
 	{
-		h9panel::FitNotice(H9PanelV2_Frame(), m_Def, ScreenWidth / 2, maxTall, m_Fit);
+		cmdui::Ui& ui = H9PanelV2_Frame();
+		m_Fit.icon = H9MatchUi_On() && m_Def.style != H9V_NOTICE_FLASH ? h9match::NoticeIcon(m_Def.slot) : "";
+		m_Fit.iconW = m_Fit.icon[0] ? ui.Si(28) : 0;
+		h9panel::FitNotice(ui, m_Def, ScreenWidth / 2 - m_Fit.iconW, maxTall, m_Fit);
+		m_Fit.w += m_Fit.iconW;
 		setSize(H9Max(8, m_Fit.w), H9Max(8, m_Fit.h));
 		return;
 	}

@@ -15,6 +15,9 @@
 #include "pm_defs.h"    // PM_STUDIO_BOX
 #include "triangleapi.h" // pTriAPI->WorldToScreen (3rd-person reticle projection)
 #include "ts_hud.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "event_api.h"
 #include "ts_attachments.h" // the local laser pass's dots and range
 #include "ts_reticle.h"
@@ -102,7 +105,12 @@ void TS_AimNames()
 			// An H9 server may say it draws a teammate's name itself, as a plaque, or that no name is drawn at all (a roleplay map).
 			if (!H9Look_HideAimName(!enemy) && (enemy || !H9StPlates_On()))
 			{
-				if (enemy)
+				if (H9MatchUi_On())
+				{
+					cmdui::Ui& ui = H9CmdUi_Frame();
+					h9match::TextPainter(ui).AimName(ScreenWidth / 2.0f, ScreenHeight / 2.0f - ui.S(46), name, enemy, false);
+				}
+				else if (enemy)
 					TSHud_DrawString(ScreenWidth / 2, ScreenHeight / 2 - 0x28, ScreenWidth, name, 0xc3, 0x2d, 0x2d);
 				else
 					TSHud_DrawString(ScreenWidth / 2, ScreenHeight / 2 - 0x28, ScreenWidth, name, 0x2d, 0xc3, 0x2d);
@@ -118,7 +126,13 @@ void TS_AimNames()
 		if (H9VehCrew_AimText((const float*)&eye, (const float*)&fwd, (tr.endpos - eye).Length(), hit != nullptr ? hit->index : 0, text, sizeof(text), &enemy) && (enemy || !H9StPlates_On()))
 		{
 			const int x = V_max(0, (ScreenWidth - TSHud_StringWidth(text)) / 2);
-			TSHud_DrawString(x, ScreenHeight / 2 - 0x28, ScreenWidth, text, enemy ? 0xc3 : 0x2d, enemy ? 0x2d : 0xc3, 0x2d);
+			if (H9MatchUi_On())
+			{
+				cmdui::Ui& ui = H9CmdUi_Frame();
+				h9match::TextPainter(ui).AimName(ScreenWidth / 2.0f, ScreenHeight / 2.0f - ui.S(46), text, enemy, true);
+			}
+			else
+				TSHud_DrawString(x, ScreenHeight / 2 - 0x28, ScreenWidth, text, enemy ? 0xc3 : 0x2d, enemy ? 0x2d : 0xc3, 0x2d);
 			if (enemy)
 				g_iTSAimTarget = 2;
 		}

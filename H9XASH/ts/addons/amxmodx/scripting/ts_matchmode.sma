@@ -15040,7 +15040,8 @@ hover_plaque(id, hit, const hname[], const cname[], hp)
  * H9Look to every player whose game reads it (protocol 5), every second: which of the names TS draws over the player the crosshair is on to leave
  * out. A teammate's, in a live round, while the plaque above takes his place (tsm_hover_plaque); every name, on a roleplay map, where Apollo RP
  * says who anyone is (arp_h9_hidenames); and, on a roleplay map, the green dot over each teammate (arp_h9_hideteamdots). The client believes the
- * last word for 15 seconds.
+ * last word for 15 seconds. It also says (16) whether the match mode plays on this map (8): the client's match HUD (cl_h9_match_ui) is worn by it,
+ * and never on a map of TS's own deathmatch, team deathmatch or Capture the Briefcase.
  */
 public task_look_sync()
 {
@@ -15061,6 +15062,7 @@ public task_look_sync()
 	{
 		flags |= 1;
 	}
+	flags |= get_pcvar_num(g_cv_enabled) ? (16 | 8) : 16;
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		if (!is_user_connected(id) || is_user_bot(id) || h9vgui_protocol(id) < H9VGUI_LOOK_PROTOCOL)

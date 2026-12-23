@@ -1,0 +1,21 @@
+// ---- H9 match modes: the UI v2 look, who gets it (h9_matchhud_v2.h has the rule and draws the match bar) --------------------------------------
+// cl_h9_match_ui 1 (default): every map the match mode plays on, and h9_tdm_, has its bar, marks, notices, scoreboard, side window, vitals, weapon, weapon
+// bar, kill feed, chat and watcher's strip in the command UI's look, in the colour the player gives the panels. 0: as they were.
+// Plain deathmatch, deathmatch with mp_teamplay on and Capture the Briefcase are TS's own whatever it is set to; Strategy, Roleplay and Adventure
+// have cl_h9_st_ui and cl_h9_arp_ui.
+#pragma once
+
+// From CHud::Init: the cvar.
+void H9MatchUi_Init();
+// This map's HUD is drawn in the new look.
+bool H9MatchUi_On();
+// The server's own word (H9Look): the match mode plays on this map.
+void H9MatchUi_Heard(bool plays);
+// The local player's side, 1 up; 0 none.
+int H9MatchUi_Side();
+// From h9_vgui.cpp, which has the server's words: the short name of side 1 or 2 as the match bar last said it, "" before it has.
+const char* H9Vgui_MatchTag(int side);
+// The match bar and what hangs under it, where it is drawn in the top of the screen; false while it is not.
+bool H9Vgui_MatchBar(int& x, int& y, int& w, int& h);
+// print_center's text as a notice of the new look; false: not here, the engine shows it.
+bool H9Vgui_CentreText(const char* text);

@@ -52,6 +52,7 @@ struct Model
 	char spectators[256] = {};
 	int numSpectators = 0;
 	bool kills = true, assists = true, lives = false; // the columns the server feeds
+	const char* scoreCap = "SCORE"; // "K" where the frags are kills and nothing else is counted
 	bool close = false;                               // a box to close it with (a spectator's board stays up)
 	int hover = 0;                                    // the slot under the mouse
 	float scroll = 0; // rows
@@ -265,7 +266,7 @@ struct Painter
 		left = r;
 	}
 
-	void Head(const Side& d, float x, float y, float w, float h, bool kills, bool name = true)
+	void Head(const Side& d, float x, float y, float w, float h, bool kills, bool name = true, const char* scoreCap = "SCORE")
 	{
 		const cmdui::Rgb col = cmdui::SideCol(d.team);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
@@ -295,7 +296,7 @@ struct Painter
 			add("ZONES", true, "%d", d.zones);
 		if (d.pool >= 0)
 			add("REINFORCEMENTS", true, d.poolMax > 0 ? "%d / %d" : "%d", d.pool, d.poolMax);
-		add("SCORE", true, "%d", score);
+		add(scoreCap, true, "%d", score);
 		if (kills)
 			add("K", false, "%d", kill);
 		add("D", false, "%d", deaths);
@@ -330,7 +331,7 @@ struct Painter
 	}
 
 	// The same head where a side has a quarter of the screen: the emblem, the tag and the name, and every total on a line of its own under them.
-	void HeadTall(const Side& d, int at, float x, float y, float w, float h, bool kills)
+	void HeadTall(const Side& d, int at, float x, float y, float w, float h, bool kills, const char* scoreCap = "SCORE")
 	{
 		const cmdui::Rgb col = cmdui::SideCol(d.team);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
@@ -371,7 +372,7 @@ struct Painter
 		const int pool = d.pool >= 0 ? n : -1;
 		if (d.pool >= 0)
 			add("REINFORCEMENTS", d.pool);
-		add("SCORE", score);
+		add(scoreCap, score);
 		if (kills)
 			add("K", kill);
 		add("D", deaths);
@@ -566,10 +567,10 @@ struct Painter
 			const int n = (int)d.rows.size(), per = L.per[s] > 0 ? L.per[s] : 1, most = per > L.rowsShown ? per - L.rowsShown : 0, first = scroll < most ? scroll : most;
 			const float x = L.X + P(14) + (s % L.across) * (L.sideW + L.gap), down = (s / L.across) * L.bandStep, y0 = floorf(L.y0 + down), capY = L.capY + down;
 			if (L.across > 2)
-				HeadTall(d, s, x, L.top + down, L.sideW, L.headH, m.kills);
+				HeadTall(d, s, x, L.top + down, L.sideW, L.headH, m.kills, m.scoreCap);
 			else
 			{
-				Head(d, x, L.top + down, L.sideW, L.headH, m.kills, false);
+				Head(d, x, L.top + down, L.sideW, L.headH, m.kills, false, m.scoreCap);
 				char fit[64];
 				ui.Fit(fit, sizeof(fit), d.name, cmdui::F_BODY_BOLD, F(16), L.colW - P(210)); // under the head: the totals leave it no room there
 				ui.Text(x + P(6), capY, fit, cmdui::F_BODY_BOLD, F(16), cmdui::Mix(cmdui::SideCol(d.team), cmdui::TEXT, 0.55f), 255, cmdui::AL_LEFT, 0, true, false);
@@ -582,7 +583,7 @@ struct Painter
 				const float cx = x + c * (L.colW + L.colGap), right = cx + L.colW - P(6) - (most && c == L.each - 1 ? P(6) : 0);
 				float edge[C_COUNT], left;
 				Figures(m, right, edge, left);
-				static const char* const cap[C_COUNT] = {"SCORE", "K", "D", "A", "LIVES", "PING"};
+				const char* const cap[C_COUNT] = {m.scoreCap, "K", "D", "A", "LIVES", "PING"};
 				if (c * per < n || c == 0)
 					for (int i = 0; i < C_COUNT; i++)
 						if (edge[i] > 0)
@@ -638,7 +639,7 @@ struct Painter
 			const Side& d = m.side[s];
 			const int nc = L.cols[s], n = (int)d.rows.size(), per = L.perCol[s] > 0 ? L.perCol[s] : 1;
 			const float w = nc * L.colW + (nc - 1) * L.colGap;
-			Head(d, x, L.top, w, L.headH, m.kills);
+			Head(d, x, L.top, w, L.headH, m.kills, true, m.scoreCap);
 			int me = -1;
 			for (int i = 0; i < n; i++)
 				me = d.rows[i].me ? i : me;
@@ -650,7 +651,7 @@ struct Painter
 				const float cx = x + c * (L.colW + L.colGap), right = cx + L.colW - P(6) - (bar && c == nc - 1 ? P(6) : 0);
 				float edge[C_COUNT], left;
 				Figures(m, right, edge, left);
-				static const char* const cap[C_COUNT] = {"SCORE", "K", "D", "A", "LIVES", "PING"};
+				const char* const cap[C_COUNT] = {m.scoreCap, "K", "D", "A", "LIVES", "PING"};
 				if (c * per < n || c == 0)
 					for (int i = 0; i < C_COUNT; i++)
 						if (edge[i] > 0)

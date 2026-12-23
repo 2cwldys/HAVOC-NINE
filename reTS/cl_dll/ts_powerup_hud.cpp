@@ -12,6 +12,9 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "cl_entity.h"  // cl_entity_t (GetLocalPlayer)
 #include "event_api.h"  // pEventAPI->EV_PlaySound (goslow.wav, the original's mechanism)
 #include "ts_powerup_hud.h"
@@ -185,6 +188,14 @@ bool CHudTSPowerUp::Draw(float flTime)
 		int hr, hg, hb;
 		TSHud_Color(hr, hg, hb);
 		const int py = ScreenHeight - 0x38;
+		if (H9MatchUi_On())
+		{
+			h9match::TextPainter p(H9CmdUi_Frame());
+			if (m_bKungFu)
+				p.Figure(ScreenWidth / 2 - 0x30 - 2, py - 2, 0x2c);
+			if (m_bSuperJump)
+				p.Figure(ScreenWidth / 2 - 2, py - 2, 0x2c);
+		}
 		if (m_bKungFu)
 		{
 			SPR_Set(m_hKungFu, hr * 2 / 3, hg * 2 / 3, hb * 2 / 3);
@@ -218,6 +229,11 @@ bool CHudTSPowerUp::Draw(float flTime)
 		name = "#Pwr_DoubleFireRate";
 	if (name != nullptr) // client.dll keeps its last label in a static buffer when no known bit is set
 		strncpy(m_szLabel, CHudTextMessage::BufferedLocaliseTextString(name), sizeof(m_szLabel) - 1);
+	if (H9MatchUi_On())
+	{
+		h9match::TextPainter(H9CmdUi_Frame()).PowerUp(m_szLabel, m_flCountdownEnd > gHUD.m_flTime ? (int)(m_flCountdownEnd - gHUD.m_flTime) : m_iSeconds);
+		return true;
+	}
 	const int x = TSHud_DrawString(8, 8, ScreenWidth, m_szLabel, 45, 195, 45);
 	int secs;
 	if (m_flCountdownEnd > gHUD.m_flTime)

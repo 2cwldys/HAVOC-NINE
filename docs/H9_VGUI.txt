@@ -1425,6 +1425,16 @@ docs\ARP_INVENTORY.txt, 10; H9VGUI_CTXMENU_PROTOCOL, carried by ARP_H9Ctx likewi
      flags bit 2   no green dot over a teammate: TS draws a 4 x 4 dot over each teammate's head while team play is on
                    (CHudTSStatus::DrawTeamDots); a roleplay map's teams follow the jobs, so every nearby player of the same job
                    would wear one (arp_h9_hideteamdots, g_map_rp). The client's H9Look_HideTeamDots; the same 15 seconds.
+     flags bit 3   the match mode plays on this map (tsm_enabled as the map ended up with it). Counts only with bit 4.
+     flags bit 4   this server says bit 3 at all (2026-12-23); an older one leaves both out.
+ Bits 3 and 4 decide who wears the match modes' UI v2 look (cl_h9_match_ui, saved, 1; reTS\cl_dll\h9_matchui.cpp, the rule is Look() in
+ h9_matchhud_v2.h): a map where the match mode plays does; h9_tdm_ always does; plain Deathmatch, plain Team Deathmatch (any deathmatch map with
+ mp_teamplay 1) and Capture the Briefcase never do; Strategy, Roleplay and Adventure have a look of their own. Without the server's word the map's
+ name decides: h9_ and tsm_ maps do, but not h9_dm_ and h9_ctb_. The word holds for the whole map, not for 15 seconds. What wears it: the bar at
+ the top with the marks' row inside it, the wave box, the marks in the world, notices and text menus, the side window, the vitals and the weapon's box,
+ the scoreboard, the kill feed, the chat, the centre text, the aim names, the zoom, the Siege objectives and the watcher's strip. The contents and
+ the keys are those of the look before; nothing is asked of a plugin. The painters (h9_matchhud_v2.h, h9_matchtext_v2.h) know nothing of the
+ engine: the target render_match_v2 (reTS\cl_dll\tests) checks the rule and the reading of the bar's text and draws every state to pictures.
  The client keeps the word for 15 seconds and forgets it at a new map; cl_h9_aimplaque 0 draws TS's names always and shows no "aim" notice.
  A game that has no H9 VGUI gets the teammate's readout as the green text it always was, and TS's names.
  Check, in a game with the new client.dll and server: in a live round aim at a teammate (a bot will do): a purple plaque with his name, class,

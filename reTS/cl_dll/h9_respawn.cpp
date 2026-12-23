@@ -13,6 +13,7 @@
 #include "h9_sthud.h"
 #include "h9_stnote.h"         // H9StNote_Status
 #include "h9_strategy_hud.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_sttab.h"          // H9StTab_IsUp: the kit window stands over the cards
 #include "h9_teamsel.h"
 #include "h9_vgui.h"
@@ -41,7 +42,7 @@ bool Dead()
 }
 bool Look()
 {
-	return H9CmdUi_On() && H9Strategy_OnMap() && !gHUD.m_iIntermission;
+	return ((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On()) && !gHUD.m_iIntermission;
 }
 bool Fresh()
 {

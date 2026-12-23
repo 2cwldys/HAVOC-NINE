@@ -74,9 +74,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
-Size          : 4564480 bytes
-SHA256        : 57BC7BFF02AD8E3161109F44F0D152E6B339546FAF19363D809338CEB7EC45E9
-MD5           : 9B94CDE1C0D32EF38C06292B8A31550B
+Size          : 4603904 bytes
+SHA256        : 67729547441FF19C71EEEE07D838A3981812502A0D3D8D5A1D750A44108DF190
+MD5           : CC47482830B04331B0DFC5CAEDB0836C
 mp.dll        : 1501184 bytes, SHA256 B0A96DA73E1CEB7F60F4A433D0DADEE24A145E0A4E06BF9F19B25B849E6DBEE8 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3454,3 +3454,16 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    h9_travel.cpp: at a gate the browser game goes to an adventure server that its page reaches, once back to the server it came from when that fails, and
    into a friend's own game while havoc9.org has that open (off at first). It never starts a game of its own. The desktop game travels as before.
    Linked without errors; not started in a game.
+375. The match modes wear the UI v2 look (2026-12-23; branch strategy-mode; with ts_matchmode's H9Look flags 8 and 16; the shadow patch of 1.75)
+   Team Elimination, Siege, Uplink, Assault, Capture the Flag, Wave Survival, Mech Warrior and every h9_tdm_ map; never plain Deathmatch, plain Team
+   Deathmatch or Capture the Briefcase. Setting: cl_h9_match_ui 1 (saved); 0 is the look before. Same contents, keys and buttons.
+   New: h9_matchui.cpp/.h (who wears it), h9_matchhud_v2.h (bar, wave box, marks), h9_matchtext_v2.h (kill feed, chat, notes, aim names, zoom, equipment
+   menu), tests/render_match_v2.cpp. Changed: h9_vgui.cpp, h9_sthud.cpp, h9_sthud_v2.h, h9_teamsel.cpp, vgui_ScorePanel.cpp, h9_board_v2.h, h9_cmdui_engine.cpp,
+   vgui_H9Panel.cpp, h9_panel_v2.h, h9_respawn.cpp, h9_stplates.cpp, h9_medpack_fx.cpp, death.cpp, saytext.cpp, text_message.cpp, ts_message.cpp, ts_reticle.cpp,
+   ts_powerup_hud.cpp, ts_ammo.cpp, ts_objectives.cpp, ts_buymenu.cpp, hud.cpp.
+   entity.cpp, ts_status.cpp, ts_hud.cpp: the new HUD shows a health above 255 (a Mech's 300); TSHealth is a byte and says 44, which the old HUD still shows.
+   Tried hidden on h9_up_lift, h9_as_neuropolis, h9_siege_meridian, h9_ctf_drainage, h9_te_bullet, h9_mw_asteroid, h9_ws_wasteland and a map named h9_tdm_;
+   ts_dojo with and without teams and ctb_deadheat side by side with the build before: the same look. Not seen in a game: a flag or an uplink carried, sudden
+   death (offline pictures only).
+   DEPLOYED 2026-12-23 (no game running); the pair is mp.dll SHA256
+   43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 67729547441FF19C71EEEE07D838A3981812502A0D3D8D5A1D750A44108DF190.
