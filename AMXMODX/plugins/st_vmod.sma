@@ -113,7 +113,7 @@ public plugin_precache()
 			continue;
 		}
 		// (only the sides in play are precached: a line for a side that does not fight is left alone)
-		if (key_side(key) > St_Sides())
+		if (key_side(key) > max(St_Sides(), sides_asked(map)))
 		{
 			continue;
 		}
@@ -181,6 +181,45 @@ bool:listed(const path[])
 }
 
 /// The side a model cvar's name ends in ("st_veh_model_tank2" -> 2), 0 for both sides' line.
+/// The st_sides the map's configs ask for (its mapconfig's line, else ts_strategy.cfg's). This plugin precaches before
+/// ts_strategy sets st_sides_play for the map, so it reads them itself; a model too many does no harm, a missing one does.
+sides_asked(const map[])
+{
+	new dir[64], path[128];
+	get_configsdir(dir, charsmax(dir));
+	formatex(path, charsmax(path), "mapconfigs/%s.cfg", map);
+	new asked = sides_line(path, true);
+	if (asked < 0)
+	{
+		formatex(path, charsmax(path), "%s/ts_strategy.cfg", dir);
+		asked = sides_line(path, false);
+	}
+	return St_SidesAsked(asked);
+}
+
+sides_line(const path[], bool:valve)
+{
+	new f = fopen(path, "rt", valve ? true : false);
+	if (!f)
+	{
+		return -1;
+	}
+	new line[160], key[48], value[32], found = -1;
+	while (!feof(f))
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		value[0] = 0;
+		parse(line, key, charsmax(key), value, charsmax(value));
+		if (equali(key, "st_sides") && value[0])
+		{
+			found = str_to_num(value);
+		}
+	}
+	fclose(f);
+	return found;
+}
+
 key_side(const key[])
 {
 	new c = key[strlen(key) - 1];

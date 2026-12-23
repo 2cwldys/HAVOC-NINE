@@ -1132,8 +1132,10 @@ set_phase(phase)
 	}
 	if (phase == ST_PHASE_VOTE || phase <= ST_PHASE_LOBBY)
 	{
-		marks_clear(1, -1);   // a new match (or none): no marks
-		marks_clear(2, -1);
+		for (new s = 1; s <= St_Sides(); s++)
+		{
+			marks_clear(s, -1);   // a new match (or none): no marks
+		}
 	}
 	if (g_fw_phase != -1)
 	{
@@ -1807,8 +1809,10 @@ public task_vote_open()
 	{
 		return;
 	}
-	open_vote(1, false);
-	open_vote(2, false);
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		open_vote(s, false);
+	}
 	note(ST_TO_ALL, ST_NK_VOTE, ST_NL_WARN, 0, "Commander vote", "", "Vote for your side's commander (.vote). Stand for it with .volunteer.");
 }
 
@@ -5319,7 +5323,7 @@ note_one(id, kind, flags, side, const title[], const plural[], const detail[])
 		write_byte(NOTE_OP_NOTE);
 		write_byte(kind);
 		write_byte(flags & 15);
-		write_byte(clamp(side, 0, 2));
+		write_byte(clamp(side, 0, St_Sides()));
 		write_string(t);
 		write_string(d);
 		write_string(p);

@@ -844,11 +844,11 @@ rot_box(Float:hx, Float:hy, Float:yaw, &Float:ex, &Float:ey)
 kind_model(kind, side, out[], len)
 {
 	copy(out, len, g_kmodel[kind]);
-	if ((kind == ST_KIND_TOWER || kind == ST_KIND_SENTRY) && side == 2 && equal(out, "models/tsm_turret_blue.mdl") && file_exists("models/tsm_turret_red.mdl", true))
+	if ((kind == ST_KIND_TOWER || kind == ST_KIND_SENTRY) && (side == 2 || side == 4) && equal(out, "models/tsm_turret_blue.mdl") && file_exists("models/tsm_turret_red.mdl", true))
 	{
 		copy(out, len, "models/tsm_turret_red.mdl");
 	}
-	if (kind == ST_KIND_PAD && side == 2 && file_exists("models/tsm_tpad_2.mdl", true))
+	if (kind == ST_KIND_PAD && (side == 2 || side == 4) && file_exists("models/tsm_tpad_2.mdl", true))
 	{
 		copy(out, len, "models/tsm_tpad_2.mdl");
 	}
@@ -6287,7 +6287,7 @@ map_barricade(const cls[], const model[], const origin[], const angles[], const 
 		str_vec(angles, ang, 3);
 	}
 	g_mb_kind[g_mb_n] = k;
-	g_mb_side[g_mb_n] = clamp(str_to_num(team), 0, 2);
+	g_mb_side[g_mb_n] = clamp(str_to_num(team), 0, St_Sides());
 	g_mb_yaw[g_mb_n] = ang[1];
 	g_mb_n++;
 }

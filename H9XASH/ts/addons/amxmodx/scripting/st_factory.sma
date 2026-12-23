@@ -362,7 +362,7 @@ library_load()
 		}
 		if (line[0] == '[')
 		{
-			side = equali(line, "[msr]") ? 1 : (equali(line, "[ins]") ? 2 : 0);
+			side = equali(line, "[msr]") ? 1 : (equali(line, "[ins]") ? 2 : (equali(line, "[side3]") ? 3 : (equali(line, "[side4]") ? 4 : 0)));
 			continue;
 		}
 		if (side < 1 || g_lib_n[side] >= SF_LIB)
@@ -404,9 +404,14 @@ library_save()
 	}
 	fputs(f, "; STRATEGY's design libraries (st_factory.amxx; docs\STRATEGY.txt 8.9.8): the designs each side's commanders saved.^n");
 	fputs(f, "; ^"name^" ^"chassis engine front side rear weapon1 weapon2 weapon3 defence armour^" ^"look's model^" (include\st_factory.inc's numbers).^n");
-	for (new side = 1; side <= St_Sides(); side++)
+	static const section[][] = { "", "msr", "ins", "side3", "side4" };
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
-		fprintf(f, "^n[%s]^n", side == 1 ? "msr" : "ins");
+		if (side > 2 && !g_lib_n[side])
+		{
+			continue;   // sides 3 and 4 have a section once they saved a design (kept through a match without them)
+		}
+		fprintf(f, "^n[%s]^n", section[side]);
 		for (new i = 0; i < g_lib_n[side]; i++)
 		{
 			new text[64];

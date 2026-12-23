@@ -743,7 +743,7 @@ model_keep(id)
 	}
 	// the match mode knows mech_msr and mech_ins alone: the neutral walker is the Insurrection's mech re-skinned, named as it there
 	new want[64];
-	copy(want, charsmax(want), g_side[r] == 1 ? "models/player/mech_msr_bot/mech_msr_bot.mdl" : "models/player/mech_ins_bot/mech_ins_bot.mdl");
+	copy(want, charsmax(want), (g_side[r] == 1 || g_side[r] == 3) ? "models/player/mech_msr_bot/mech_msr_bot.mdl" : "models/player/mech_ins_bot/mech_ins_bot.mdl");
 	new have[64];
 	pev(id, pev_model, have, charsmax(have));
 	if (!equal(have, want))
@@ -1564,7 +1564,7 @@ public cmd_walker(id, level, cid)
 		console_print(id, "[ST] Use it from the game, alive: the walker stands where you aim.");
 		return PLUGIN_HANDLED;
 	}
-	new side = arg[0] ? clamp(str_to_num(arg), 0, 2) : st_side(id);
+	new side = arg[0] ? clamp(str_to_num(arg), 0, St_Sides()) : st_side(id);
 	new Float:eye[3], Float:ofs[3], Float:ang[3], Float:dir[3], Float:end[3], Float:at[3];
 	pev(id, pev_origin, eye);
 	pev(id, pev_view_ofs, ofs);

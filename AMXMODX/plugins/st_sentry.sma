@@ -409,7 +409,7 @@ place(id, side, const Float:org[3], Float:yaw, cost)
 	set_pev(ent, pev_team, side);
 	set_pev(ent, pev_iuser1, ST_KIND_SENTRY);
 	set_pev(ent, pev_iuser2, ST_BSTATE_DONE);
-	engfunc(EngFunc_SetModel, ent, side == 1 ? SN_MDL_1 : SN_MDL_2);
+	engfunc(EngFunc_SetModel, ent, (side == 1 || side == 3) ? SN_MDL_1 : SN_MDL_2);
 	new Float:body[3];
 	body[1] = yaw;
 	set_pev(ent, pev_angles, body);

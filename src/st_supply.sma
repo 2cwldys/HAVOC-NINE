@@ -2280,8 +2280,10 @@ lists_tick()
 	{
 		return;
 	}
-	rows_build(1);
-	rows_build(2);
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		rows_build(s);
+	}
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
 		if (!reads_lists(id))

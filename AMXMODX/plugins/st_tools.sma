@@ -225,7 +225,7 @@ public fw_clientdata_post(id, sendweapons, cd)
 			new side = tsm_side_of(id);
 			if (St_IsSide(side))
 			{
-				want = g_tool_hand[t][side == 1 ? TL_SET_MSR : TL_SET_INS];
+				want = g_tool_hand[t][(side == 1 || side == 3) ? TL_SET_MSR : TL_SET_INS];
 			}
 		}
 		if (want <= 0)

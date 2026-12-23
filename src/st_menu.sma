@@ -1465,7 +1465,7 @@ map_rows(id, page)
 		}
 		else if (owner)
 		{
-			copy(note, charsmax(note), g_side_name[clamp(owner, 0, 2)]);
+			copy(note, charsmax(note), g_side_name[clamp(owner, 0, St_Sides())]);
 		}
 		else
 		{
@@ -2970,7 +2970,7 @@ default_title(id, kind, ent)
 		{
 			new type = pev(ent, pev_iuser1);
 			copy(g_title, charsmax(g_title), g_type_name[(type >= 1 && type < sizeof g_type_name) ? type : 0]);
-			formatex(g_sub, charsmax(g_sub), "%s  %d/%d", g_side_name[clamp(pev(ent, pev_team), 0, 2)], floatround(entity_health(ent)),
+			formatex(g_sub, charsmax(g_sub), "%s  %d/%d", g_side_name[clamp(pev(ent, pev_team), 0, St_Sides())], floatround(entity_health(ent)),
 				floatround(entity_max_health(ent)));
 		}
 		case ST_CTX_NODE:
@@ -2989,11 +2989,11 @@ default_title(id, kind, ent)
 			new owner = st_zone_owner(g_ctx_place[id]), taker = st_zone_taker(g_ctx_place[id]);
 			if (taker)
 			{
-				formatex(g_sub, charsmax(g_sub), "%s taking it  %d%%", g_side_name[clamp(taker, 0, 2)], st_zone_progress(g_ctx_place[id]));
+				formatex(g_sub, charsmax(g_sub), "%s taking it  %d%%", g_side_name[clamp(taker, 0, St_Sides())], st_zone_progress(g_ctx_place[id]));
 			}
 			else
 			{
-				formatex(g_sub, charsmax(g_sub), "held by %s", owner ? g_side_name[clamp(owner, 0, 2)] : "nobody");
+				formatex(g_sub, charsmax(g_sub), "held by %s", owner ? g_side_name[clamp(owner, 0, St_Sides())] : "nobody");
 			}
 		}
 		default:
