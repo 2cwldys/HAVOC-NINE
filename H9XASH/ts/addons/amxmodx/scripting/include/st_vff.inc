@@ -8,6 +8,8 @@
 #endif
 #define _st_vff_included
 
+#define ST_VFF_SIDES   4   // the sides a match can have (st_side.inc ST_SIDES_MAX)
+
 #define ST_VFF_NONE    0   // not a vehicle's fire
 #define ST_VFF_SHELL   1   // a tank's or an artillery piece's shell, a rocket: the hit and its splash
 #define ST_VFF_GUN     2   // a vehicle gun's round
@@ -47,7 +49,7 @@ stock St_VffKind(const cls[], bits)
  */
 stock St_Vff(ff, kind, shot, victim, bool:own)
 {
-	if (kind == ST_VFF_NONE || own || shot < 1 || shot > 2 || shot != victim)
+	if (kind == ST_VFF_NONE || own || shot < 1 || shot > ST_VFF_SIDES || shot != victim)
 	{
 		return ST_VFF_AS_IS;
 	}
@@ -64,7 +66,7 @@ stock bool:St_VffFoe(victim_side, inflictor, bits)
 	static cls[24];
 	pev(inflictor, pev_classname, cls, charsmax(cls));
 	new side = pev(inflictor, pev_team);
-	return St_VffKind(cls, bits) != ST_VFF_NONE && side >= 1 && side <= 2 && side != victim_side;
+	return St_VffKind(cls, bits) != ST_VFF_NONE && side >= 1 && side <= ST_VFF_SIDES && side != victim_side;
 }
 
 /**
