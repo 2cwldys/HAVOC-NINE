@@ -11,6 +11,11 @@ WHAT IS STORED (from h9web's database, lib/db.js and the modules)
   game link, presence a hashed game-installation id, the name played under, ranked results (rating, career level and XP, matches), playtime,
                       online state, for servers enrolled with havoc9.org (docs/H9_PRESENCE.txt, docs/H9_COMPETITIVE.txt).
   discord             Discord user id and display name, only when the user links it.
+  mods                (docs/MODS_SITE.txt; closed until an admin opens it) the terms' version each account said yes to, and when; mods sent in: texts,
+                      pictures (drawn again by the browser, metadata stripped), the author's host address, releases, who did what to them and why;
+                      reports with their account; takedown requests with the contact somebody typed, no account and no address of the sender.
+                      Downloads: HMAC(account:mod:release) with the data key, no account id and no IP. The author's host sees the player's IP; that
+                      host also sees this server's when a release is checked. No retention limit is set for closed reports and requests yet.
   audit_log           what admins and moderators did to accounts; 90 days (config.admin.auditRetentionDays).
   logs                nginx's access logs (IP address, browser): Debian's logrotate keeps 14 days; the journal keeps 30 days
                       (vps/linux/hardening/journald-havoc9.conf). Cloudflare also sees every request.
@@ -22,7 +27,7 @@ DONE IN THE REPOSITORY
     fonts.googleapis.com or fonts.gstatic.com.
   * havoc9.org/privacy/index.html says what is stored, why, on what basis, who else sees it, how long, and the user's rights; every page's
     footer links to it.
-  * The only cookie is the session cookie (needed to sign in): no consent banner is needed for it, and there is no analytics or advertising.
+  * The only cookie is the session cookie (needed to sign in; the mods page inside the game has one of its own, 12 hours, for that window): no consent banner is needed for it, and there is no analytics or advertising.
   * Data minimisation was already the design: no email address is collected.
 
 WHAT THE OWNER STILL HAS TO DO

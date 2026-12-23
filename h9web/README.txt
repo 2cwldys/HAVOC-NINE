@@ -883,7 +883,8 @@
    log         log.info(event, { fields }) etc.; never pass a password,
                token or cookie
    settings    config.json's "moduleSettings": { "<name>": { ... } }
-   site        { origins }: the site's own origins
+   site        { origins, isOpen(part) }: the site's own origins, and whether a
+               part of the site is open (lib/siteflags.js)
    dataDir     <dataDir>/modules/<name>, for files (make it when needed)
 
  Rules for a module:

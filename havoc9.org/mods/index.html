@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Mods · HAVOC 9</title>
+  <meta name="description" content="Maps, models, sounds and textures made by HAVOC 9 players, installed from inside the game">
+  <!-- link preview (Open Graph) -->
+  <meta property="og:site_name" content="havoc9.org">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://havoc9.org/mods/">
+  <meta property="og:title" content="Mods · HAVOC 9">
+  <meta property="og:description" content="Maps, models, sounds and textures made by HAVOC 9 players, installed from inside the game">
+  <meta property="og:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="HAVOC 9: play free, right in your browser">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:secure_url" content="https://havoc9.org/assets/og-card.jpg?v=3">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta name="theme-color" content="#ff4d00">
+  <link rel="icon" type="image/gif" href="../h9helmet_glitch.gif">
+  <link rel="stylesheet" href="../assets/fonts/fonts.css">
+  <link rel="stylesheet" href="../styles.css?v=1251">
+  <link rel="stylesheet" href="../forum/forum.css?v=1222">
+  <link rel="stylesheet" href="./mods.css?v=1260">
+</head>
+<body>
+  <nav class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="../index.html" class="logo">
+        <img src="../h9helmet_glitch.gif" alt="Havoc9" class="logo-img">
+        <span class="logo-text">HAVOC<span class="orange">9</span></span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="../index.html">Home</a></li>
+        <li><a href="../webclient/index.html">Play</a></li>
+        <li><a href="../downloads/index.html">Downloads</a></li>
+        <li><a href="../servers/index.html">Servers</a></li>
+        <li><a href="../forum/index.html">Forum</a></li>
+        <li><a href="../community/index.html">Communities</a></li>
+        <li><a href="../media/index.html">Media</a></li>
+        <li><a href="../join/index.html">Join</a></li>
+        <li><a href="../museum/index.html">Museum</a></li>
+        <li><a href="../credits/index.html">Credits</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="page mods-page">
+    <div class="container">
+      <div class="mods-head">
+        <h1 class="section-title" id="modsTitle">Mods</h1>
+        <nav class="mods-tabs" id="modsTabs" aria-label="Mods" hidden>
+          <a href="./" data-view="list">All mods</a>
+          <a href="./?v=mine" data-view="mine">My mods</a>
+          <a href="./?v=add" data-view="add">Add a mod</a>
+          <a href="./?v=terms" data-view="terms">Terms</a>
+          <a href="./?v=claim" data-view="claim">Takedown request</a>
+        </nav>
+      </div>
+      <p class="forum-status" id="modsStatus" role="status">Loading&hellip;</p>
+      <noscript><p class="forum-status">This page needs JavaScript.</p></noscript>
+      <div id="modsView"></div>
+
+      <!-- The terms, one copy: shown before anybody says yes, and under Terms. Changed in a way that matters: raise TERMS_VERSION in
+           h9web/modules/mods/index.js with it, and everybody is asked again. -->
+      <article class="mods-terms" id="modsTerms" hidden>
+        <h2>HAVOC 9 terms of service (version 1)</h2>
+        <h3>1. Who we are.</h3>
+        <p>havoc9.org is a free fan project run by the HAVOC 9 team. Reach us through the form on this site or on GitHub (<a href="https://github.com/2cwldys/HAVOC-NINE" target="_blank" rel="noopener">github.com/2cwldys/HAVOC-NINE</a>).</p>
+        <h3>2. Your account.</h3>
+        <p>Keep your password to yourself. You are responsible for what is done with your account. We may suspend accounts that break these terms. If you are under 16, ask a parent or guardian first.</p>
+        <h3>3. Your privacy.</h3>
+        <p>We store your username, a scrambled form of your password, and what you do on the site. We do not ask for your email or real name. We do not sell your data. The <a href="../privacy/index.html">privacy page</a> lists everything, how long we keep it, and how to have it deleted.</p>
+        <h3>4. Mods.</h3>
+        <p>Mods are made by other players, not by HAVOC 9. <b>None of the mod files are hosted on our machines:</b> when you download a mod, you download it from its author. We look at a mod before it is first listed and later versions are checked automatically. However, <b>HAVOC 9 cannot authenticate the content of each individual mod package or certify that it is safe</b>, and we cannot promise that mods work well or stay available.</p>
+        <p><b>You download and use mods at your own risk. By downloading a mod from its author, you understand and agree that HAVOC 9 is not liable for any malicious content in it, or for any loss or damage that comes from downloading or using it.</b> Your own legal rights are not affected.</p>
+        <h3>5. Downloads from other sites.</h3>
+        <p>Mod files are stored by the person who made them, not by us. When you install a mod, that person's web host sees your IP address.</p>
+        <h3>6. If you submit a mod.</h3>
+        <p>You confirm that:</p>
+        <ul>
+          <li>everything in it belongs to you and is yours to share;</li>
+          <li>it has no harmful code and nothing illegal;</li>
+          <li>we may show its name, text and pictures, and let players download it from your host;</li>
+          <li>we may refuse it, block it or remove it at any time.</li>
+        </ul>
+        <p>You keep your rights to your work. You can change your mod's page, release a new version or withdraw it whenever you like. The first version is checked by us; later ones go out once they pass the automatic checks. If you take it down, or we do, the game also removes it from players' computers the next time it goes online.</p>
+        <h3>7. Takedowns.</h3>
+        <p>We honor takedown requests. If a mod uses your work without permission, tell us with the <a href="./?v=claim">form at havoc9.org/mods</a> or through the contact above. Say what the work is, which mod it is, and how to reach you. We hide the mod while we look into it. We tell the submitter, who may reply. Repeated violations end an account's right to submit.</p>
+        <h3>8. Changes.</h3>
+        <p>If these terms change in a way that matters, we ask you to agree again.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-logo">
+          <img src="../h9helmet_glitch.gif" alt="Havoc9">
+          <span>HAVOC<span class="orange">9</span></span>
+        </div>
+        <p class="footer-tag">Open source &middot; Inspired by the original Havoc9 community</p>
+        <p class="footer-copy">Non-commercial &middot; See <a href="https://github.com/2cwldys/HAVOC-NINE/blob/main/NON_COMMERCIAL.MD" target="_blank" rel="noopener">NON_COMMERCIAL.MD</a></p>
+        <p class="footer-copy"><a href="../privacy/index.html">Privacy</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../script.js?v=1222"></script>
+  <script src="../assets/smoke.js?v=1250" defer></script>
+  <script src="../assets/music.js?v=1253" defer></script>
+  <script src="../assets/account.js?v=1222"></script>
+  <script src="./bridge.js?v=1260"></script>
+  <script src="./mods.js?v=1260"></script>
+</body>
+</html>

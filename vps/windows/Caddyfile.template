@@ -108,7 +108,7 @@
 	}
 	@api {
 		path /api/*
-		not path /api/forum/avatar
+		not path /api/forum/avatar /api/mods/*
 	}
 
 	# The site is reached through Cloudflare: port 443 is open to every address for {GAMEHOST} (below), so a request that
@@ -146,12 +146,15 @@
 		}
 
 		# request bodies: 128 KB for h9web's API (a 128-slot server's presence report), 11 MB for
-		# a profile picture, 4 KB for the list
+		# a profile picture, 8 MB for the mods page (a mod comes with up to five pictures), 4 KB for the list
 		request_body @api {
 			max_size 128KB
 		}
 		request_body /api/forum/avatar {
 			max_size 11MB
+		}
+		request_body /api/mods/* {
+			max_size 8MB
 		}
 		request_body /serverlist/* {
 			max_size 4KB

@@ -16,8 +16,9 @@ import { HttpError } from "./http.js";
 // app.js holds that gate, because it has to run before any route or any file is served.
 // "friendgames" is browser players in games on players' own PCs (friendgames.js). It is the one part that is closed until an admin
 // opens it (or config.site.friendgames is true; nothing but true opens it, in the kept file too): turned off again, everybody who came in that way leaves at once.
-export const SITE_PARTS = ["downloads", "webclient", "site", "friendgames"];
-const CLOSED_AT_FIRST = new Set(["friendgames"]);
+// "mods" is the mods page (modules/mods), closed until an admin opens it in the same way; admins see it before.
+export const SITE_PARTS = ["downloads", "webclient", "site", "friendgames", "mods"];
+const CLOSED_AT_FIRST = new Set(["friendgames", "mods"]);
 const NOTE_MAX = 200;
 
 export function createSiteFlags({ config, log }) {

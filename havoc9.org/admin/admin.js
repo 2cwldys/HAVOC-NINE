@@ -118,7 +118,7 @@
 
   // ---- tabs --------------------------------------------------------------------------------------
 
-  const TABS = ["reports", "forum", "accounts", "needs", "patchnotes", "renames", "presence", "levels", "roleplay", "site", "audit"];
+  const TABS = ["reports", "forum", "accounts", "needs", "patchnotes", "renames", "presence", "levels", "roleplay", "mods", "site", "audit"];
   // the view of each tab, named in the code: the tab from the address picks one of these, never a property by its name
   function tabView(tab) {
     switch (tab) {
@@ -131,6 +131,7 @@
       case "presence": return showPresence;
       case "levels": return showLevels;
       case "roleplay": return showCentralAdmins;
+      case "mods": return showMods;
       case "site": return showSite;
       case "audit": return showAudit;
       default: return null;
@@ -140,7 +141,7 @@
   const FORUM_TABS = ["reports", "forum", "needs", "patchnotes"];
 
   function open(tab) {
-    if (!tabView(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
+    if (!tabView(tab) || (tab !== "accounts" && !me.admin && (tab === "renames" || tab === "presence" || tab === "levels" || tab === "roleplay" || tab === "mods" || tab === "audit" || tab === "site")) || (!forumOn && FORUM_TABS.includes(tab))) tab = forumOn ? "reports" : "accounts";
     for (const b of $("panelTabs").querySelectorAll("button")) b.setAttribute("aria-selected", b.getAttribute("data-tab") === tab ? "true" : "false");
     for (const name of TABS) $("tab-" + name).hidden = name !== tab;
     const view = tabView(tab);
@@ -929,12 +930,17 @@
     window.H9ForumRender.patchNotesEditor(editor, d, call);
   }
 
+  // ---- mods: mods.js, beside this file ----
+
+  const showMods = (section) => window.H9AdminMods(section, { el, box, button, call, problem, when, field, input, note });
+
   // ---- site: which parts of the site are open (h9web's lib/siteflags.js) ----
 
   const SITE_PARTS = [
     ["downloads", "The download area", "Closed, the pages grey it out and the server refuses its files."],
     ["webclient", "The web client", "Closed, its page and its relay of the game's traffic are refused."],
     ["friendgames", "Browser players in friends' games", "Open, the web client takes a host's invite code, and browser players can follow their group into a player's own game. That game is run by a stranger, in the page that holds the player's sign-in: read docs\\P2P_HOSTING.txt before you open it. Closed, whoever is in one leaves at once."],
+    ["mods", "The mods page", "Open, players with an account who said yes to its terms can browse and install mods, and send in their own (docs\\MODS_SITE.txt says what must be set up first). Closed, only admins see it; the list of taken-down mods stays readable, and authors can still hide and take down their own."],
     // Last on purpose: this one closes everything, so it should not sit under the cursor on the
     // way to the other two.
     ["site", "The whole site (maintenance)", "Closed, every visitor gets the maintenance page and the header leads nowhere. Signing in keeps working and an admin still browses normally, or there would be no way back in."],

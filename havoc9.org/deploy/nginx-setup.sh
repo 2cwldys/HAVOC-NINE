@@ -337,6 +337,21 @@ $ssl_main
         add_header Strict-Transport-Security "max-age=31536000" always;
     }
 
+    # h9web: the mods page (docs/MODS_SITE.txt): a mod comes with up to five pictures, and looking at a release on its author's host takes a while
+    location ^~ /api/mods/ {
+        proxy_pass http://$H9WEB;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header Connection "";
+        client_max_body_size 8m;
+        client_body_timeout 60s;
+        proxy_read_timeout 60s;
+        limit_req zone=h9web_api burst=60 nodelay;
+        limit_req_status 429;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+    }
+
     # h9web's relay: the same service and port, the path passed as it is
     location = /webclient/relay {
         if (\$http_origin !~* "^https://($origin_re)\$") { return 403; }

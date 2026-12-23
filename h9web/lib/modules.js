@@ -103,7 +103,7 @@ export function withAliases({ clientIdIndex, verifyIdProof, peers }) {
   };
 }
 
-export async function loadModules({ names, dir, router, db, auth, accounts, audit, events, config, log, backupDir, servers, status, clientIds, confirmAdmin, dataKey, linkAccount, friends }) {
+export async function loadModules({ names, dir, router, db, auth, accounts, audit, events, config, log, backupDir, servers, status, clientIds, confirmAdmin, dataKey, linkAccount, friends, siteFlags }) {
   const peers = createPeers();
   const ids = withAliases({ clientIdIndex: clientIds ? clientIds.clientIdIndex : undefined, verifyIdProof: accounts.verifyIdProof, peers });
   const serverView = servers ? serversHook({ servers, status }) : null;
@@ -172,7 +172,8 @@ export async function loadModules({ names, dir, router, db, auth, accounts, audi
       events,
       log: mlog,
       settings: Object.freeze({ ...(config.moduleSettings[name] || {}) }),
-      site: Object.freeze({ origins: config.allowedOrigins.slice() }),
+      // isOpen(part): whether that part of the site is open (lib/siteflags.js)
+      site: Object.freeze({ origins: config.allowedOrigins.slice(), isOpen: (part) => !!siteFlags && siteFlags.isOpen(part) }),
       dataDir: path.join(config.dataDir, "modules", name),
     });
     if (typeof mod.setup === "function") await mod.setup(ctx);
