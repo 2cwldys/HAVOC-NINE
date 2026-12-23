@@ -326,6 +326,10 @@ paint(z)
 	if (b > 0 && pev_valid(b))
 	{
 		set_pev(b, pev_skin, g_owner[z] > 2 ? 0 : g_owner[z]);   // the beacon has skins for two sides
+		if (St_Sides() > 2)
+		{
+			set_pev(b, pev_team, g_owner[z]);   // the client paints side 3's and 4's beacon by it (cl_h9_st_teampaint)
+		}
 	}
 	new r = g_ring[z];
 	if (r > 0 && pev_valid(r) && g_ring_ok)
