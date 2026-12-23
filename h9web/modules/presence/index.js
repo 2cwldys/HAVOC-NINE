@@ -482,8 +482,8 @@ export function createPresence(deps) {
 
   // ---- the views' caches -------------------------------------------------------------------------
 
-  // server -> { at, list: [{ name, minutes }] or null (it does not say) or false (it reports none),
-  // known: the accounts its last report placed }: in memory alone, replaced by every report
+  // server -> { at, list: [{ name, since }] or null (it does not say) or false (it reports none), known: the
+  // accounts its last report placed, times: name -> { since, seen } }: in memory alone, replaced by every report
   const guestsOn = new Map();
   const views = new Map(); // account id -> { at, card }
   let nowCache = null;
@@ -761,9 +761,8 @@ export function createPresence(deps) {
     const fresh = !!g && t - g.at <= s.sessionTimeoutSeconds;
     if (fresh && g.list === false) return none;
     if (fresh && g.list) {
-      const since = Math.floor((t - g.at) / 60);
       const names = g.list.filter((x) => !hiddenName(x.name));
-      return { names: names.slice(0, s.guestsPerServer).map((x) => ({ name: x.name, minutes: x.minutes + since })), count: names.length };
+      return { names: names.slice(0, s.guestsPerServer).map((x) => ({ name: x.name, minutes: Math.max(0, Math.floor((t - x.since) / 60)) })), count: names.length };
     }
     const known = new Set(fresh ? g.known : []);
     for (const r of store.onlineOn(key)) if (active(r)) known.add(r.account_id);
@@ -1039,7 +1038,18 @@ export function createPresence(deps) {
         unplaced--;
       }
     }
-    guestsOn.set(server, { at: t, list: list ? [...list.values()].map(({ name, minutes }) => ({ name, minutes })) : list, known });
+    // a map change starts the plugin's minutes anew: a guest who was here within rejoinSeconds goes on, as
+    // an account does
+    const before = guestsOn.get(server);
+    const times = new Map(before ? [...before.times].filter(([, x]) => t - x.seen <= s.rejoinSeconds) : []);
+    const out = [];
+    for (const g of list ? list.values() : []) {
+      const was = g.name ? times.get(g.name) : null;
+      const since = Math.min(t - g.minutes * 60, was ? was.since : t);
+      if (g.name) times.set(g.name, { since, seen: t });
+      out.push({ name: g.name, since });
+    }
+    guestsOn.set(server, { at: t, list: list ? out : list, known, times });
   }
 
   // The players a report lists, checked; a malformed one refuses the whole report. A report may

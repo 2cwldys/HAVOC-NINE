@@ -1728,6 +1728,19 @@ describe("presence: guests, the people who play without an account", () => {
     assert.equal(await here(B), undefined, "gone with the next report");
   });
 
+  test("a map change starts the plugin's minutes anew, not the guest's; who was gone for longer starts anew", async () => {
+    await say({ guests: [g(1, "Rumata", 20)] });
+    t.advance(60);
+    await say({ guests: [] });
+    t.advance(30);
+    await say({ guests: [g(2, "Rumata", 0), g(3, "Late", 0)] });
+    assert.deepEqual((await here()).guests, [{ name: "Rumata", minutes: 21 }, { name: "Late", minutes: 0 }]);
+    await say({ guests: [] });
+    t.advance(130);
+    await say({ guests: [g(2, "Rumata", 0)] });
+    assert.deepEqual((await here()).guests, [{ name: "Rumata", minutes: 0 }]);
+  });
+
   test("names are cleaned, and an empty one stays a guest", async () => {
     await say({ guests: [g(1, "a\u202eb\u0007\n  c"), g(2, ""), g(3, "<img src=x>"), g(4, "x".repeat(90))] });
     assert.deepEqual(names(await here()), ["ab c", "", "<img src=x>", "x".repeat(64)]);
