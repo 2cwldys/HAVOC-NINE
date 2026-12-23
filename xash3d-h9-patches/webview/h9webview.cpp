@@ -867,7 +867,11 @@ void Events( const std::shared_ptr<View> &v )
 
 			args->get_Uri( &uri );
 
-			if( view && view->mods && !ModsPage( uri ) && ( view->ready || !uri || wcscmp( uri, kEnter )))
+			if( !view )
+			{
+				args->put_Cancel( TRUE );
+			}
+			else if( view->mods && !ModsPage( uri ) && ( view->ready || !uri || wcscmp( uri, kEnter )))
 			{
 				BOOL click = FALSE;
 
@@ -878,11 +882,9 @@ void Events( const std::shared_ptr<View> &v )
 			else if( !Allowed( uri ))
 			{
 				args->put_Cancel( TRUE );
-
-				if( view )
-					view->Report( H9WV_BLOCKED, Narrow( uri ));
+				view->Report( H9WV_BLOCKED, Narrow( uri ));
 			}
-			else if( view )
+			else
 			{
 				view->Report( H9WV_NAVIGATED, Narrow( uri ));
 			}
@@ -890,6 +892,28 @@ void Events( const std::shared_ptr<View> &v )
 			CoTaskMemFree( uri );
 			return S_OK;
 		} ).Get(), &token );
+
+	// Browse Content, once more: a script once sent the page to /forum/ in a test and the event above did not come
+	// (runtime 159). So what is really there is looked at too, before its scripts run, and another page ends the view
+	if( v->mods )
+	{
+		wv->add_ContentLoading( Callback<ICoreWebView2ContentLoadingEventHandler>(
+			[weak]( ICoreWebView2 *sender, ICoreWebView2ContentLoadingEventArgs * ) -> HRESULT
+			{
+				auto view = weak.lock();
+				LPWSTR at = nullptr;
+
+				if( view && view->ready && !view->failed && !view->closed && ( FAILED( sender->get_Source( &at )) || !ModsPage( at )))
+				{
+					sender->Stop();
+					view->controller->put_IsVisible( FALSE );
+					view->Fail( "the page left havoc9.org/mods" );
+				}
+
+				CoTaskMemFree( at );
+				return S_OK;
+			} ).Get(), &token );
+	}
 
 	// the page's frames follow the same rule
 	wv->add_FrameNavigationStarting( Callback<ICoreWebView2NavigationStartingEventHandler>(
