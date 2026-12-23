@@ -4,6 +4,9 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Not yet released (after build 1.75)
 -----------------------------------
+  2026-12-23  b88cd8917  Patch notes of 1.75: gun lights, races, rallies and EntMod maps, Ed's podium; the mods guides no longer say 1.75 is not out
+  2026-12-23  7f51f6516  Gun lights work for all 128 slots, races, rallies and EntMod maps wear the new look, and Ed's podium has its stand
+  2026-12-23  72eec7191  Release 1.75 shadow patch: changelog (deployed 2026-12-23 13:14 UTC, verified 0 FAIL 0 WARN, game server updated)
   2026-12-23  ed074bfb0  1.75 shadow patch: the browser client with the match modes' new look, and the patch notes for it
   2026-12-23  1d5ad80c2  The match modes wear the new look: bar, marks, side window, scoreboard, vitals, kill feed, chat, equipment menu
   2026-12-23  5ba66e6ee  Docs: shipping from a PC without the master tree, a few HD textures only, the patch notes page and its switch, h9_web_friend
