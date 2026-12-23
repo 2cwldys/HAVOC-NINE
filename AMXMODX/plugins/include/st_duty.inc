@@ -20,7 +20,8 @@
 #define ST_DUTY_MINE        5   // a Combat Engineer lays an anti-tank mine where the side has seen enemy vehicles drive
 #define ST_DUTY_SENTRY      6   // a Combat Engineer stands a sentry at a place of his side, towards where the enemy comes from
 #define ST_DUTY_REARM       7   // any bot whose guns are empty goes to an Armory of his side for rounds
-#define ST_DUTY_KINDS       7
+#define ST_DUTY_SATCHEL     8   // a Combat Engineer carries his satchel to an enemy vehicle or building, places it and runs from the blast
+#define ST_DUTY_KINDS       8
 
 #define ST_DUTY_SECS        25    // the longest a duty holds a bot
 #define ST_DUTY_WAIT_SECS   8     // the longest somebody waits for his Medic
@@ -82,6 +83,17 @@
 #define ST_REARM_GAP        30    // seconds before he goes again, however it ended
 #define ST_REARM_EACH       6     // one of so many bots of a side may be out for rounds at once
 #define ST_REARM_MOST       6     // and never more than this
+
+// a satchel to the enemy (st_duty_satchel)
+#define ST_SAT_FAR          1000  // the farthest he goes with one while he has an order; with none, or one to defend or hold, ST_SAT_FAR_IDLE
+#define ST_SAT_FAR_IDLE     2200
+#define ST_SAT_FOES         3     // enemies seen round it from which nobody goes there
+#define ST_SAT_MOST         2     // Engineers of a side out with one at once, never two to the same thing
+#define ST_SAT_HURT         50    // health in percent below which he gives the way up
+#define ST_SAT_SECS         35    // the longest way there
+#define ST_SAT_WAIT         12    // the longest he stands beside it (his own people are too near, or it cannot be reached)
+#define ST_SAT_SAFE         450   // so far from the charge he is safe: its blast reaches 200
+#define ST_SAT_RUN          20    // the longest he keeps away: the fuse is 12 seconds
 
 // the parts of a trip
 #define ST_SP_OUT           0
@@ -377,6 +389,60 @@ stock St_RearmTake(rounds, bool:busy, bool:person, bool:seated, bool:fights, foe
 		return St_DutyTake(busy, person, seated, false, order, ST_DUTY_LAST_WAY + 1, 1, 100);
 	}
 	return St_DutyTake(busy, person, seated, fights || foes > 0, order, away, mates, 100);
+}
+
+/**
+ * How little an enemy vehicle or building is worth a satchel (the lowest is gone to first), -1 not at all.
+ *   dist, dz  from the Engineer       foes    enemies the side sees round it    towers  enemy towers and sentries it knows of that reach it
+ *   sent      Engineers on their way  vehicle, crewed (somebody in it), frame (a building not finished)
+ *   idle      he has nothing better to do (St_ScoutFree)
+ */
+stock St_SatchelWorth(dist, dz, foes, towers, sent, bool:vehicle, bool:crewed, bool:frame, bool:idle)
+{
+	new up = dz < 0 ? -dz : dz;
+	if (dist > (idle ? ST_SAT_FAR_IDLE : ST_SAT_FAR) || up > ST_DUTY_HIGH || foes >= ST_SAT_FOES || towers > 0 || sent > 0)
+	{
+		return -1;
+	}
+	return dist + foes * 400 + (vehicle ? (crewed ? 0 : 200) : (frame ? 700 : 400));
+}
+
+/**
+ * Whether the way to it goes on (ST_DE_GOES_ON) or how it ended before a satchel was placed.
+ *   there    it still stands, and has not driven off       carried  satchels on him      left  his health in percent
+ *   foes     enemies seen round it                         at_it    he stands beside it  secs  in this part (the way, beside it)
+ */
+stock St_SatchelOut(bool:there, carried, left, foes, bool:at_it, secs)
+{
+	if (!there)
+	{
+		return ST_DE_GONE;
+	}
+	if (carried <= 0)
+	{
+		return ST_DE_EMPTY;
+	}
+	if (left < ST_SAT_HURT || foes >= ST_SAT_FOES)
+	{
+		return ST_DE_DANGER;
+	}
+	return secs >= (at_it ? ST_SAT_WAIT : ST_SAT_SECS) ? ST_DE_TIME : ST_DE_GOES_ON;
+}
+
+/// Whether he keeps away from it (ST_DE_GOES_ON) or is given back. gone: it went off, or was taken off.
+stock St_SatchelBack(bool:gone, secs)
+{
+	if (gone)
+	{
+		return ST_DE_DONE;
+	}
+	return secs >= ST_SAT_RUN ? ST_DE_TIME : ST_DE_GOES_ON;
+}
+
+/// Whether he sets it off now: he is safe, a second or more after it was placed, and nobody of his side is near it. Else the fuse does it.
+stock bool:St_SatchelFires(dist, own, secs)
+{
+	return dist >= ST_SAT_SAFE && own <= 0 && secs >= 2;
 }
 
 /// How far an Armory is worth the walk (the nearest is gone to), -1 not at all.

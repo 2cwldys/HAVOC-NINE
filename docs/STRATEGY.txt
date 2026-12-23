@@ -2103,7 +2103,7 @@ guesses.
     four-rocket launcher with 4 spare in its place, never both. A second satchel and the light launcher's full spares are bought at
     the Armory, as is either by a man of any other class. No item while st_satchel / st_rocket_light is 0. A re-arm at the Armory
     gives the launcher again (as it refills every gun). A bot Engineer carries his satchel unseen and sticks it on an enemy vehicle
-    or building he stands beside; a bot Heavy is given his launcher only with an rcbot that aims it at vehicles (the cvar
+    or building he stands beside, with nobody of his own side within the blast; he goes there by himself and runs from it (14.14); a bot Heavy is given his launcher only with an rcbot that aims it at vehicles (the cvar
     rcbot_st_rockets above 0; the built rcbot_mm.dll has it, default 0). Rules tested; not seen in a game.
   * SATCHEL (st_satchel 1): 150 credits, two carried. st_satchel (say .satchel) sticks it to the vehicle, wall or building looked at
     within 96 units, else throws it a short way. Off after 12 s, or at st_satchel_fire. 700 to a vehicle, 400 to a building, 200 to men
@@ -2119,7 +2119,7 @@ guesses.
     back on what it is stuck to, and turns with a vehicle. Never for a bot.
   * THE LIGHT LAUNCHER has its own model and icon; its reload is seen in the last 3 of its 8 seconds. Soldiers hold both launchers
     on the shoulder; a Mech keeps its own hold.
-  * Not yet: bots using the light launcher, or running from a satchel on foot.
+  * Bots on foot use either launcher while rcbot_st_rockets is 1 (rcbot-patch CHANGE 38 and 49), and run from a satchel (14.14). Not tried in a game.
 
 8.24 As built: the parachute (reTS: pm_shared\h9_parachute.h, dlls\h9_parachute.cpp, client.dll h9_parachute_view.cpp)
   * Everybody on a Strategy map has one, free. Falling, with st_parachute_height (400) units under his feet, HOLD jump: it opens, brakes
@@ -2907,6 +2907,12 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     and is given back. With 20 percent or less left in every gun he goes too, but not with an enemy near, in a fight, on an attack's last way or
     alone on guard. A sixth of a side's bots at once (at least one, at most six), the empty first. No Armory in reach, or three enemies round it: he
     goes on with his blade. A player's order comes first and ends it; bots in vehicles and Mechs are left alone.
+  * SATCHELS (st_duty_satchel 1, the default; needs st_duty 1 and st_satchel 1, which is off; not tried in a game): a bot ENGINEER with nothing to
+    repair carries his satchel to an enemy vehicle that stands and is in his side's sight, or to an enemy building his side knows: within 2200 units,
+    1000 while he has an order to attack or move; not under a tower or sentry his side knows of, not with three enemies round it, one man a target, two
+    of a side at once. Beside it the satchel goes on (8.23) as soon as nobody of his own side is within the blast (200 units); after 12 seconds he
+    gives it up. Then he runs, and from 450 units on he sets it off if nobody of his side is near it; else the fuse does. Below half his health he
+    turns back. A bot who sticks his on something in passing, on an attack for example, runs the same way and then goes on.
   * amx_st_duty prints who is out and the map's numbers; the log has them once a minute.
 
 14.15 The target designator, and the bot at the artillery's gun (st_designator.amxx; include\st_designator.inc). ON in ts_strategy.cfg (the plugin's own default is st_designator 0), not yet run live
@@ -4061,6 +4067,7 @@ countdown.
   st_duty_scout                1      with st_duty 1: bot Recons scout (14.14)                                     live
   st_duty_lay                  1      with st_duty 1: bot Engineers lay mines and stand sentries (14.14)           live
   st_duty_rearm                1      a bot with empty guns goes to an Armory for rounds, also with st_duty 0 (14.14) live
+  st_duty_satchel              1      with st_duty 1 and st_satchel 1: bot Engineers carry satchels to the enemy (14.14) live
   st_duty_share                25     percent of a side's bots and soldiers that does so at once (at most 25)      live
   st_duty_log                  0      1: a line in the log for every such duty that ends                           live
   st_designator                1      the target designator works (14.15)                                          live

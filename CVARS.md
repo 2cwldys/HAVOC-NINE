@@ -843,7 +843,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_duty
 
-`src/st_duty.sma`. Config: `ts_strategy.cfg`. 6 cvars.
+`src/st_duty.sma`. Config: `ts_strategy.cfg`. 7 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -851,6 +851,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_duty_lay` | `0` | with st_duty 1: bot Engineers lay mines and stand sentries where the enemy was seen to come; 0: not |
 | `st_duty_log` | `0` | 1: a line in the log for every duty that ends, and once a minute how long the wounded and the damaged waited |
 | `st_duty_rearm` | `1` | 1: a bot whose guns are empty goes to the nearest Armory of its side for rounds and comes back, a sixth of a side's bots at once; also with st_duty 0; 0: not |
+| `st_duty_satchel` | `1` | with st_duty 1 and st_satchel 1: a bot Combat Engineer carries his satchel to an enemy vehicle or building, places it with nobody of his own side near, runs and sets it off; 0: not |
 | `st_duty_scout` | `0` | with st_duty 1: bot Recons scout where nobody of their side has looked for a while; 0: not |
 | `st_duty_share` | `25` | percent of a side's bots and soldiers that may be out for this at once (at most 25) |
 

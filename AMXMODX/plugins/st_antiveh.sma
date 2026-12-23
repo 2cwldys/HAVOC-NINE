@@ -76,12 +76,14 @@ new bool:g_kit_rl[AV_SLOTS];                // this life's kit launcher is given
 new bool:g_light_kit[AV_SLOTS];             // his light one came with the class, not from the Armory
 new bool:g_rebuy[AV_SLOTS];                 // a bought light one went with a re-arm: given again
 new Float:g_bot_next;                       // the bots' satchels looked at next
+new g_fw_placed;                            // st_satchel_placed(id, charge, target): one is out; target what it sits on, 0 none
 
 public plugin_natives()
 {
 	set_native_filter("native_filter");
 	register_library("st_antiveh");
 	register_native("st_av_light", "nat_light");
+	register_native("st_av_satchels", "nat_satchels");
 }
 
 public native_filter(const name[], index, trap)
@@ -111,6 +113,13 @@ public native_filter(const name[], index, trap)
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
+}
+
+/// st_av_satchels(id): the satchels he carries, 0 while st_satchel is 0.
+public nat_satchels(plugin, params)
+{
+	new id = get_param(1);
+	return id >= 1 && id < AV_SLOTS && g_ready && get_pcvar_num(g_cv_on) ? g_carry[id] : 0;
 }
 
 /// st_av_light(id): whether the launcher he carries is the light one (no lock-on: st_aa).
@@ -173,6 +182,7 @@ public plugin_init()
 	register_forward(FM_Touch, "fw_touch");
 	register_forward(FM_PlayerPreThink, "fw_prethink");
 	RegisterHam(Ham_Spawn, "player", "fw_spawn", 1);
+	g_fw_placed = CreateMultiForward("st_satchel_placed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL);
 	set_task(AV_TICK, "task_tick", AV_TASK, _, _, "b");
 }
 
@@ -603,7 +613,7 @@ bool:bots_aim_rockets()
 }
 
 /* A bot Engineer has no weapon to hold (the game library's buttons are not rcbot's): he sticks his satchel on an enemy vehicle or
-   building he stands beside, and walks on. */
+   building he stands beside, with nobody of his own side in reach of the blast. st_duty walks him there and away from it. */
 bot_satchels()
 {
 	for (new id = 1; id <= g_maxplayers; id++)
@@ -644,11 +654,41 @@ bot_satchels()
 			get_tr2(0, TR_flFraction, frac);
 			if (frac < 1.0 && get_tr2(0, TR_pHit) == ent)
 			{
-				place(id, dir);
+				get_tr2(0, TR_vecEndPos, end);
+				if (!own_in_blast(id, side, end))
+				{
+					place(id, dir);
+				}
 				break;
 			}
 		}
 	}
+}
+
+/// Whether anybody of a side but this one, a player or an AI soldier, is within the blast of a place.
+bool:own_in_blast(id, side, const Float:at[3])
+{
+	new Float:o[3];
+	for (new p = 1; p <= g_maxplayers; p++)
+	{
+		if (p != id && is_user_connected(p) && is_user_alive(p) && st_side(p) == side)
+		{
+			pev(p, pev_origin, o);
+			if (get_distance_f(o, at) < AV_BLAST)
+			{
+				return true;
+			}
+		}
+	}
+	new e = g_maxplayers;
+	while ((e = st_sphere_next(e, at, AV_BLAST)) > 0)
+	{
+		if (pev_valid(e) && (pev(e, pev_flags) & FL_MONSTER) && pev(e, pev_team) == side && pev(e, pev_deadflag) == DEAD_NO)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool:carries_one(target, side)
@@ -907,6 +947,8 @@ place(id, const Float:aim[3] = { 0.0, 0.0, 0.0 })
 	{
 		stick(free, hit, at, vehicle);
 	}
+	new ret;
+	ExecuteForward(g_fw_placed, ret, id, ent, hs >= 0 ? hit : 0);
 }
 
 /// The satchel rides on the thing from here on. A vehicle's crew is told; its bots get out, unless it flies.

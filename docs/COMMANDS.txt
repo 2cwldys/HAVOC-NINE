@@ -8655,6 +8655,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_duty_rearm             1          1: a bot whose guns are empty goes to the
                                       nearest Armory of its side for rounds and
                                       comes back; also with st_duty 0; 0: not
+ st_duty_satchel           1          with st_duty 1 and st_satchel 1: bot
+                                      Engineers carry their satchel to enemy
+                                      vehicles and buildings and run; 0: not
  st_duty_log               0          1: a line in the log for every duty that
                                       ends, and once a minute how long the
                                       wounded and the damaged waited

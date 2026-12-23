@@ -15,6 +15,10 @@
  *   an enemy vehicle drive (never in a base, not beside another mine), a sentry at a building or zone of his side towards where most enemies near it were
  *   seen. By a person's own commands: st_mine; turret and st_build's ghost, so research, price, kits and caps hold as for anybody.
  *
+ *   A COMBAT ENGINEER with a satchel (st_duty_satchel, 1; only while st_antiveh's st_satchel is 1) carries it to an enemy vehicle that stands or an enemy
+ *   building his side sees or knows, never within reach of a tower it knows of; st_antiveh sticks it on, not with his own people in the blast. Then he runs,
+ *   and sets it off from ST_SAT_SAFE units on when nobody of his side is near it. One who placed his in passing runs too, but not from a player's order.
+ *
  *   ANY BOT whose guns are empty goes to the nearest Armory of his side (st_duty_rearm, 1, also with st_duty 0), within ST_REARM_FAR units, waits there
  *   for his rounds (st_loadout's restock, as a person's) and is given back; nearly empty (ST_REARM_LOW percent) he goes only when no enemy is near. A
  *   sixth of a side's bots at once, at least one. With no Armory in reach he goes on with his blade.
@@ -75,12 +79,13 @@ native st_unit_person(unit);
 #if !defined st_barracks_guard
 native st_barracks_guard(ent);
 #endif
+native st_av_satchels(id);     // st_antiveh: the satchels he carries, 0 while they are off
 
 new bool:g_on;
 new g_event;
 new g_maxplayers;
 new bool:g_have_st = true, bool:g_have_tsm = true, bool:g_have_medic = true, bool:g_have_person = true, bool:g_have_guard = true;
-new bool:g_have_busy = true, bool:g_have_sentry = true, bool:g_have_state = true;
+new bool:g_have_busy = true, bool:g_have_sentry = true, bool:g_have_state = true, bool:g_have_av = true;
 new g_cv_on, g_cv_share, g_cv_log, g_cv_range, g_cv_scout, g_cv_tower;
 
 // by entity
@@ -113,9 +118,11 @@ new g_cv_lay, g_cv_smax;
 // rounds, by bot: the most each gun had since he was armed, what is left (ST_RG_*), when he may go for more
 new g_gun_most[DU_IDS][DU_GUNS], bool:g_had_gun[DU_IDS], g_rounds[DU_IDS], Float:g_rearm_at[DU_IDS], bool:g_rearmed[DU_IDS];
 new g_cv_rearm, g_cv_arange, g_n_rearmed;
+new g_charge[DU_IDS], bool:g_fired[DU_IDS];                   // the satchel an Engineer placed, and whether he has set it off
+new g_cv_sat, g_n_placed, g_n_blown;
 new g_known[ST_SIDES + 1], g_known_of[ST_SIDES + 1];          // and enemy buildings the side knows, of how many that stood
 
-new g_only;                       // a test (amx_st_duty side <1|2>): only this side's bots have duties, 0 both
+new g_only;                       // a test (amx_st_duty side <1|2>): only this side's bots have duties, 0 all
 new bool:g_giving;                // this plugin gives the order: the end of the old one is no one else's doing
 
 // a side as it is this second
@@ -140,7 +147,7 @@ new Float:g_w_secs[ST_SIDES + 1][2], Float:g_w_most[ST_SIDES + 1][2];
 new Float:g_wait_log;
 new Float:g_told_log;
 
-new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry", "rearm" };
+new const g_dname[ST_DUTY_KINDS + 1][] = { "nothing", "heal", "mend", "wait", "scout", "mine", "sentry", "rearm", "satchel" };
 new const g_ename[ST_DE_KINDS + 1][] = { "goes on", "done", "gone", "no charge", "time", "danger", "another order", "died", "no way" };
 
 public plugin_natives()
@@ -186,6 +193,11 @@ public native_filter(const name[], index, trap)
 		g_have_state = false;
 		return PLUGIN_HANDLED;
 	}
+	if (equal(name, "st_av_satchels"))
+	{
+		g_have_av = false;
+		return PLUGIN_HANDLED;
+	}
 	if (equal(name, "tsm_", 4))
 	{
 		g_have_tsm = false;
@@ -220,7 +232,8 @@ public plugin_init()
 	g_cv_scout = register_cvar("st_duty_scout", "0");    // 1: bot Recons scout where nobody of their side has looked for a while; 0: not
 	g_cv_lay   = register_cvar("st_duty_lay",   "0");    // 1: bot Engineers lay mines and stand sentries where the enemy comes; 0: not
 	g_cv_rearm = register_cvar("st_duty_rearm", "1");    // 1: a bot whose guns are empty goes to an Armory of its side; 0: not. Also with st_duty 0
-	register_concmd("amx_st_duty", "cmd_status", ADMIN_KICK, "[side <0|1|2>] - STRATEGY: who is out to heal or repair, and the map's numbers; side: a test, only that side has duties until the map ends (0: both)");
+	g_cv_sat   = register_cvar("st_duty_satchel", "1");  // 1: bot Engineers carry their satchel to enemy vehicles and buildings (with st_duty 1 and st_satchel 1); 0: not
+	register_concmd("amx_st_duty", "cmd_status", ADMIN_KICK, "[side <0|1|2>] - STRATEGY: who is out to heal or repair, and the map's numbers; side: a test, only that side has duties until the map ends (0: all)");
 	if (g_on)
 	{
 		set_task(1.0, "think", _, _, _, "b");
@@ -451,7 +464,7 @@ begin(e, duty, what, left, Float:now)
 	g_left0[e] = left;
 	g_told_at[e] = 0.0;
 	g_there_at[e] = 0.0;
-	if (duty == ST_DUTY_SCOUT)
+	if (duty == ST_DUTY_SCOUT || duty == ST_DUTY_SATCHEL)
 	{
 		g_part[e] = ST_SP_OUT;
 		g_part_at[e] = now;
@@ -478,6 +491,11 @@ over(e, why, bool:let_go, Float:now, left = 0)
 		{
 			g_rearm_at[e] = now + float(ST_REARM_GAP);
 			g_n_rearmed += why == ST_DE_DONE ? 1 : 0;
+		}
+		if (duty == ST_DUTY_SATCHEL && g_part[e] == ST_SP_OUT && why != ST_DE_TAKEN)
+		{
+			g_block[e] = what;   // it came to nothing there: not the same thing again at once
+			g_block_until[e] = now + float(ST_DUTY_BLOCK);
 		}
 		if (g_there_at[e] <= 0.0 && (duty < ST_DUTY_MINE || duty == ST_DUTY_REARM) && (why == ST_DE_TIME || why == ST_DE_NOWAY))
 		{
@@ -606,6 +624,11 @@ go_on(e, Float:now)
 	if (g_duty[e] == ST_DUTY_REARM)
 	{
 		rearm_on(e, side, t, now);
+		return;
+	}
+	if (g_duty[e] == ST_DUTY_SATCHEL)
+	{
+		satchel_on(e, side, t, now);
 		return;
 	}
 	if (g_duty[e] == ST_DUTY_HEAL)
@@ -911,7 +934,7 @@ places_read()
 			place_add(o, 0, n, 0);
 		}
 	}
-	for (new side = 1; side <= 2 && g_places < DU_PLACES; side++)
+	for (new side = 1; side <= ST_SIDES && g_places < DU_PLACES; side++)
 	{
 		new Float:yaw, Float:barracks[4];
 		if (st_base_info(side, o, yaw, barracks, f1))
@@ -938,8 +961,10 @@ place_add(const Float:o[3], zone, node, base)
 	g_place_zone[g_places] = zone;
 	g_place_node[g_places] = node;
 	g_place_base[g_places] = base;
-	g_looked[g_places][1] = now;
-	g_looked[g_places][2] = now;
+	for (new side = 1; side <= ST_SIDES; side++)
+	{
+		g_looked[g_places][side] = now;
+	}
 }
 
 /// Whether a clear line runs from somebody's eye to a man's height over a place.
@@ -1484,6 +1509,253 @@ bool:find_sentry(e, side, Float:now)
 	return true;
 }
 
+/* ---- satchels ----------------------------------------------------------------------------------------------------- */
+
+/// Whether bot Engineers go out with their satchels.
+bool:satchels()
+{
+	return g_have_av && get_pcvar_num(g_cv_sat) > 0;
+}
+
+/// An enemy vehicle or building as a satchel's target: whether it stands there for it. vehicle, crewed, frame: what it is.
+bool:sat_thing(ent, side, &bool:vehicle, &bool:crewed, &bool:frame)
+{
+	vehicle = false;
+	crewed = false;
+	frame = false;
+	if (ent <= g_maxplayers || ent >= DU_ENTS || !pev_valid(ent) || !St_IsFoe(side, pev(ent, pev_team)))
+	{
+		return false;
+	}
+	new h = st_vehicle_of(ent);
+	if (h)
+	{
+		new e, type, vs, bool:alive, crew, Float:hp, Float:most, Float:up;
+		pev(ent, pev_fuser4, up);
+		vehicle = true;
+		if (!st_vehicle_info(h, e, type, vs, alive, crew, hp, most) || !alive || !g_stands[ent] || !st_side_sees_vehicle(side, h)
+			|| ((type == ST_VEH_HELI || type == ST_VEH_GUNSHIP) && up > 60.0))
+		{
+			return false;   // a wreck, one that drives or flies, or one his side does not see
+		}
+		crewed = crew != 0;
+		return true;
+	}
+	for (new b = st_building_max(); b >= 1; b--)
+	{
+		new bs, be, kind, bool:alive, bool:ready;
+		if (st_building_info(b, bs, be, kind, alive, ready) && be == ent)
+		{
+			frame = !ready;
+			return alive && kind != ST_BLD_PAD && st_side_knows_building(side, b) != false;
+		}
+	}
+	return false;
+}
+
+/// What an Engineer carries his satchel to: 0 nothing.
+find_satchel(e, side, Float:now)
+{
+	if (st_av_satchels(e) <= 0 || !g_have_av || at_side(side, ST_DUTY_SATCHEL) >= ST_SAT_MOST)
+	{
+		return 0;
+	}
+	new Float:o[3], best = 0, bests = -1, list[ST_VEH_MAX], bool:idle = St_ScoutFree(order_of(e));
+	pev(e, pev_origin, o);
+	new n = st_vehicle_list(0, list, sizeof list), most = st_building_max();
+	for (new i = -most; i < n; i++)
+	{
+		new t = 0;
+		if (i < 0)
+		{
+			new bs, kind, bool:alive, bool:ready;
+			if (!st_building_info(-i, bs, t, kind, alive, ready) || !alive || !St_IsFoe(side, bs))
+			{
+				continue;
+			}
+		}
+		else
+		{
+			t = list[i];
+		}
+		new bool:vehicle, bool:crewed, bool:frame, Float:p[3];
+		if ((g_block[e] == t && now < g_block_until[e]) || !sat_thing(t, side, vehicle, crewed, frame))
+		{
+			continue;
+		}
+		box_near(t, o, 0.0, p);
+		new s = St_SatchelWorth(floatround(flat(o, p)), floatround(p[2] - o[2]), foes_near(p), towers_near(side, p), at_it(t, ST_DUTY_SATCHEL), vehicle, crewed, frame, idle);
+		if (s >= 0 && (best == 0 || s < bests))
+		{
+			best = t;
+			bests = s;
+		}
+	}
+	return best;
+}
+
+/// His own satchels that are out: the nearest to him, how near his side's people are to any of them.
+Float:charges_of(e, side, &own)
+{
+	new Float:o[3], Float:p[3], Float:u[3], Float:best = 99999.0, c = -1;
+	own = 0;
+	pev(e, pev_origin, o);
+	while ((c = engfunc(EngFunc_FindEntityByString, c, "classname", "Satchel")) > 0)
+	{
+		if (pev(c, pev_owner) != e)
+		{
+			continue;
+		}
+		pev(c, pev_origin, p);
+		best = floatmin(best, get_distance_f(o, p));
+		for (new i = -g_maxplayers; i < g_units; i++)
+		{
+			new t = i < 0 ? -i : g_unit[i];
+			if (t == e || (i < 0 ? (!is_user_connected(t) || !is_user_alive(t) || st_side(t) != side) : (t <= g_maxplayers || !pev_valid(t))))
+			{
+				continue;   // the bots are among the players
+			}
+			pev(t, pev_origin, u);
+			own += get_distance_f(p, u) < 260.0 ? 1 : 0;
+		}
+	}
+	return best;
+}
+
+/// Where he runs from a charge: to what is his side's when that is far enough from it, else straight away from it as far as nothing is in the way.
+run_from(e, side, const Float:c[3], Float:at[3])
+{
+	new Float:o[3], Float:home[3], Float:end[3];
+	pev(e, pev_origin, o);
+	if (home_of(e, side, home) >= 0.0 && flat(home, c) >= float(ST_SAT_SAFE) + 100.0
+		&& (home[0] - o[0]) * (o[0] - c[0]) + (home[1] - o[1]) * (o[1] - c[1]) > 0.0)
+	{
+		at[0] = home[0];
+		at[1] = home[1];
+		at[2] = home[2];
+		return;
+	}
+	new Float:d = floatmax(flat(o, c), 1.0);
+	end[0] = o[0] + (o[0] - c[0]) * 700.0 / d;
+	end[1] = o[1] + (o[1] - c[1]) * 700.0 / d;
+	end[2] = o[2];
+	engfunc(EngFunc_TraceLine, o, end, IGNORE_MONSTERS, e, 0);
+	get_tr2(0, TR_vecEndPos, at);
+}
+
+/// An Engineer with a satchel, on his way, beside his target or running from it, once a second.
+satchel_on(e, side, t, Float:now)
+{
+	new Float:o[3], Float:at[3], secs = floatround(now - g_part_at[e], floatround_floor);
+	pev(e, pev_origin, o);
+	if (g_part[e] == ST_SP_BACK)
+	{
+		new c = g_charge[e], name[16], own;
+		if (pev_valid(c))
+		{
+			pev(c, pev_classname, name, charsmax(name));
+		}
+		new bool:gone = !equal(name, "Satchel") || pev(c, pev_owner) != e, why = St_SatchelBack(gone, secs);
+		if (why != ST_DE_GOES_ON)
+		{
+			g_n_blown += gone ? 1 : 0;
+			over(e, why, true, now);
+			return;
+		}
+		new Float:d = charges_of(e, side, own);
+		if (!g_fired[e] && St_SatchelFires(floatround(d), own, secs))
+		{
+			g_fired[e] = true;
+			amxclient_cmd(e, "st_satchel_fire");   // a person's own button
+			return;
+		}
+		if (d >= float(ST_SAT_SAFE))
+		{
+			if (order_of(e) != ST_ORDER_HOLD)
+			{
+				give(e, ST_ORDER_HOLD, o);   // far enough: he waits for it to go off
+			}
+			return;
+		}
+		new Float:p[3];
+		pev(c, pev_origin, p);
+		run_from(e, side, p, at);
+	}
+	else
+	{
+		new bool:vehicle, bool:crewed, bool:frame, bool:there = sat_thing(t, side, vehicle, crewed, frame), Float:edge[3], Float:d = 0.0;
+		if (there)
+		{
+			box_near(t, o, 0.0, edge);
+			box_near(t, o, -24.0, at);   // a little into it: a bot stops short of its point, and the satchel is stuck on from 96 units
+			d = flat(o, edge);
+			if (d <= 80.0 && g_there_at[e] <= 0.0)
+			{
+				g_there_at[e] = now;
+				g_part_at[e] = now;
+				g_n_there[ST_DUTY_SATCHEL]++;
+				g_walk[ST_DUTY_SATCHEL] += now - g_since[e];
+				secs = 0;
+			}
+		}
+		new why = St_SatchelOut(there, st_av_satchels(e), body_left(e), there ? foes_near(edge) : 0, g_there_at[e] > 0.0, secs);
+		if (why != ST_DE_GOES_ON)
+		{
+			over(e, why, true, now);
+			return;
+		}
+		if (d <= 40.0)
+		{
+			return;   // st_antiveh sticks it on
+		}
+	}
+	new us, order, groups, Float:pt[3];
+	if (!st_unit_info(e, us, order, pt, groups))
+	{
+		over(e, ST_DE_DIED, false, now);
+		return;
+	}
+	if (St_DutyTell(g_told_at[e] > 0.0, floatround(flat(o, at)), floatround(flat(at, g_told[e])), floatround((now - g_told_at[e]) * 10.0),
+		order == ST_ORDER_HOLD || order == ST_ORDER_NONE, false))
+	{
+		if (!give(e, ST_ORDER_MOVE, at))
+		{
+			over(e, ST_DE_NOWAY, false, now);
+			return;
+		}
+		g_told_at[e] = now;
+		g_told[e][0] = at[0];
+		g_told[e][1] = at[1];
+		g_told[e][2] = at[2];
+	}
+}
+
+/// st_antiveh: a satchel is out. A bot runs from it, unless a player has the say over him.
+public st_satchel_placed(id, charge, target)
+{
+	if (id < 1 || id > g_maxplayers || !is_user_bot(id) || !active() || !satchels() || persons_now(id) || st_vehicle_seat(id))
+	{
+		return;
+	}
+	new Float:now = get_gametime();
+	if (g_duty[id] != ST_DUTY_SATCHEL)
+	{
+		if (g_duty[id] != ST_DUTY_NONE)
+		{
+			over(id, ST_DE_TAKEN, false, now);
+		}
+		begin(id, ST_DUTY_SATCHEL, target, 0, now);
+		g_there_at[id] = now;
+		g_n_there[ST_DUTY_SATCHEL]++;
+	}
+	g_n_placed++;
+	g_part[id] = ST_SP_BACK;
+	g_part_at[id] = now;
+	g_told_at[id] = 0.0;
+	g_charge[id] = charge;
+	g_fired[id] = false;
+}
+
 /// Bots of a side at a kind of duty.
 at_side(side, duty)
 {
@@ -1728,6 +2000,11 @@ public think()
 			{
 				new what, left, duty = cls == medics ? ST_DUTY_HEAL : (cls == engineers ? ST_DUTY_MEND : ST_DUTY_SCOUT);
 				what = duty == ST_DUTY_HEAL ? find_wounded(e, side, now, left) : (duty == ST_DUTY_MEND ? find_damaged(e, side, now, left) : find_place(e, side, now));
+				if (!what && duty == ST_DUTY_MEND && satchels())
+				{
+					what = find_satchel(e, side, now);
+					duty = what ? ST_DUTY_SATCHEL : ST_DUTY_MEND;
+				}
 				if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lay) && St_ScoutFree(order_of(e)))
 				{
 					duty = find_mine(e, side, now) ? ST_DUTY_MINE : (find_sentry(e, side, now) ? ST_DUTY_SENTRY : ST_DUTY_NONE);
@@ -1815,7 +2092,7 @@ waits(Float:now)
 	}
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (is_user_connected(p) && is_user_alive(p) && (st_side(p) == 1 || st_side(p) == 2))
+		if (is_user_connected(p) && is_user_alive(p) && St_IsSide(st_side(p)))
 		{
 			wait_one(p, st_side(p), 0, body_left(p), ST_DUTY_HEAL_BELOW, now);
 		}
@@ -2105,10 +2382,9 @@ drop_kind(duty, Float:now)
 drop_all(Float:now, bool:keep)
 {
 	g_places = 0;   // a new match begins with everything looked at
-	for (new i = 0; i < DU_SIGHTS; i++)
+	for (new side = 1; side <= ST_SIDES; side++)
 	{
-		g_sight_n[1][i] = 0;
-		g_sight_n[2][i] = 0;
+		arrayset(g_sight_n[side], 0, DU_SIGHTS);
 	}
 	for (new e = 1; e < DU_ENTS; e++)
 	{
@@ -2181,6 +2457,10 @@ line(duty, text[], len)
 	{
 		n += formatex(text[n], len - n, ", %d places looked at, %d turned back before that, %d came home, %d died before they looked", g_n_seen, g_n_turned, g_n_home, g_n_lost[duty]);
 	}
+	else if (duty == ST_DUTY_SATCHEL)
+	{
+		n += formatex(text[n], len - n, ", %d placed, %d went off or were taken off, %d died on the way", g_n_placed, g_n_blown, g_n_lost[duty]);
+	}
 	else if (duty == ST_DUTY_REARM)
 	{
 		n += formatex(text[n], len - n, ", %d got their rounds, on the way %d died and %d got stuck", g_n_rearmed, g_n_lost[duty], g_n_stuck[duty]);
@@ -2240,8 +2520,15 @@ public cmd_status(id, level, cid)
 			return PLUGIN_HANDLED;
 		}
 		read_argv(2, arg, charsmax(arg));
-		g_only = clamp(str_to_num(arg), 0, 2);
-		console_print(id, "[ST DUTY] duties for %s.", g_only == 0 ? "both sides" : (g_only == 1 ? "side 1 alone" : "side 2 alone"));
+		g_only = clamp(str_to_num(arg), 0, ST_SIDES);
+		if (g_only)
+		{
+			console_print(id, "[ST DUTY] duties for side %d alone.", g_only);
+		}
+		else
+		{
+			console_print(id, "[ST DUTY] duties for all sides.");
+		}
 		return PLUGIN_HANDLED;
 	}
 	console_print(id, "[ST DUTY] %s, for rounds to an Armory %s, natives: person %d guard %d medpack %d rounds %d", active() ? "on" : "off", rearms() ? "on" : "off", g_have_person,

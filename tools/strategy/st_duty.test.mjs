@@ -273,6 +273,50 @@ test("the way for rounds ends: he has them, the Armory is gone, the enemy is the
   assert.equal(e({ at: true, secs: D.ST_REARM_WAIT - 1 }), D.ST_DE_GOES_ON);
 });
 
+const satWorth = (o = {}) => { const a = { dist: 500, dz: 0, foes: 0, towers: 0, sent: 0, vehicle: true, crewed: true, frame: false, idle: true, ...o };
+  return D.St_SatchelWorth(a.dist, a.dz, a.foes, a.towers, a.sent, a.vehicle, a.crewed, a.frame, a.idle); };
+
+test("what a satchel is carried to: near, not guarded, not under a tower, nobody else on his way", () => {
+  assert.ok(satWorth() >= 0);
+  for (const o of [{ foes: D.ST_SAT_FOES }, { towers: 1 }, { sent: 1 }, { dz: D.ST_DUTY_HIGH + 1 }, { dz: -D.ST_DUTY_HIGH - 1 }, { dist: D.ST_SAT_FAR_IDLE + 1 }])
+    assert.equal(satWorth(o), -1, JSON.stringify(o));
+  assert.equal(satWorth({ dist: D.ST_SAT_FAR + 1, idle: false }), -1, "an order keeps him nearer");
+  assert.ok(satWorth({ dist: D.ST_SAT_FAR + 1 }) >= 0);
+  assert.ok(satWorth() < satWorth({ crewed: false }), "a crewed vehicle before an empty one");
+  assert.ok(satWorth({ crewed: false }) < satWorth({ vehicle: false, crewed: false }), "a vehicle before a building");
+  assert.ok(satWorth({ vehicle: false }) < satWorth({ vehicle: false, frame: true }), "a building before a frame");
+  assert.ok(satWorth() < satWorth({ foes: 1 }));
+});
+
+test("the way with a satchel ends: it is gone, he has none, danger, his time is over", () => {
+  const e = (o = {}) => { const a = { there: true, carried: 1, left: 100, foes: 0, at: false, secs: 1, ...o }; return D.St_SatchelOut(a.there, a.carried, a.left, a.foes, a.at, a.secs); };
+  assert.equal(e(), D.ST_DE_GOES_ON);
+  assert.equal(e({ there: false }), D.ST_DE_GONE);
+  assert.equal(e({ carried: 0 }), D.ST_DE_EMPTY);
+  assert.equal(e({ left: D.ST_SAT_HURT - 1 }), D.ST_DE_DANGER);
+  assert.equal(e({ foes: D.ST_SAT_FOES }), D.ST_DE_DANGER);
+  assert.equal(e({ secs: D.ST_SAT_SECS }), D.ST_DE_TIME);
+  assert.equal(e({ at: true, secs: D.ST_SAT_WAIT }), D.ST_DE_TIME, "his own people do not leave: he gives it up");
+});
+
+test("he sets it off from a safe distance with nobody of his side near it, else the fuse does; he keeps away until it is gone", () => {
+  assert.ok(D.St_SatchelFires(D.ST_SAT_SAFE, 0, 2));
+  assert.ok(!D.St_SatchelFires(D.ST_SAT_SAFE - 1, 0, 9));
+  assert.ok(!D.St_SatchelFires(D.ST_SAT_SAFE, 1, 9));
+  assert.ok(!D.St_SatchelFires(D.ST_SAT_SAFE, 0, 1));
+  assert.equal(D.St_SatchelBack(true, 0), D.ST_DE_DONE);
+  assert.equal(D.St_SatchelBack(false, D.ST_SAT_RUN - 1), D.ST_DE_GOES_ON);
+  assert.equal(D.St_SatchelBack(false, D.ST_SAT_RUN), D.ST_DE_TIME);
+});
+
+test("the numbers fit st_antiveh's own: the blast, the fuse, the reach", () => {
+  const sma = fs.readFileSync(path.join(ROOT, "src", "st_antiveh.sma"), "latin1");
+  assert.ok(D.ST_SAT_SAFE >= 2 * Number(/#define AV_BLAST\s+([\d.]+)/.exec(sma)[1]));
+  assert.ok(D.ST_SAT_RUN > Number(/"st_satchel_fuse",\s*"(\d+)"/.exec(sma)[1]));
+  assert.match(sma, /register_native\("st_av_satchels"/);
+  assert.match(sma, /CreateMultiForward\("st_satchel_placed", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL\)/);
+});
+
 test("he waits at the Armory longer than it takes to serve him again", () => {
   const sma = fs.readFileSync(path.join(ROOT, "src", "st_loadout.sma"), "latin1");
   assert.ok(D.ST_REARM_WAIT > Number(/"st_loadout_resupply",\s+"(\d+)"/.exec(sma)[1]));
