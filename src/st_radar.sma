@@ -147,6 +147,8 @@ native st_mark_info(side, slot, Float:origin[3]);
 #define NSTATE_PER_MSG 80     // 2
 #define BUILD_PER_MSG  20     // 8
 #define UNITS_PER_MSG  34     // 5, after 7 bytes of header: 177 bytes
+#define UNITS_PER_MSG4 30     // 6 each with four sides: 187 bytes
+#define UNITS_MOST     (g_v4 ? UNITS_PER_MSG4 : UNITS_PER_MSG)
 #define MAX_MARKS      8
 #define STEP           64.0   // units a step of a unit's dx, dy
 #define MAX_BUILD      256
@@ -1439,7 +1441,7 @@ send_units(id)
 		new age = kind == UNIT_ENEMY ? floatround(now - g_seen[p][side], floatround_floor) : 0;
 		if (unit(p, p, kind, ps, age, me, reach))
 		{
-			if (++n == UNITS_PER_MSG)
+			if (++n == UNITS_MOST)
 			{
 				units_end(id, false, first);
 				first = false;
@@ -1466,7 +1468,7 @@ send_units(id)
 			}
 			age = floatround(now - g_vseen[h][side], floatround_floor);
 		}
-		if (unit(ent, UNIT_TYPE + vtype, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(ent, UNIT_TYPE + vtype, UNIT_VEHICLE, vside, age, me, reach) && ++n == UNITS_MOST)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1482,7 +1484,7 @@ send_units(id)
 		{
 			continue;
 		}
-		if (unit(t, 0, UNIT_TRUCK, s, 0, me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(t, 0, UNIT_TRUCK, s, 0, me, reach) && ++n == UNITS_MOST)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1557,7 +1559,7 @@ send_hostiles(id, side, const Float:me[3], Float:reach, Float:now, Float:hold, &
 		{
 			soldiers++;
 		}
-		if (unit(e, who, kind, St_IsSide(code) ? code : St_NextFoe(side, 0), floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_PER_MSG)
+		if (unit(e, who, kind, St_IsSide(code) ? code : St_NextFoe(side, 0), floatround(now - g_hseen[e][side - 1], floatround_floor), me, reach) && ++n == UNITS_MOST)
 		{
 			units_end(id, false, first);
 			first = false;
@@ -1581,7 +1583,7 @@ units_end(id, bool:last, bool:first)
 	g_buf[1] = (first ? 1 : 0) | (last ? 2 : 0);
 	if (!last)
 	{
-		g_buf[6] = UNITS_PER_MSG;
+		g_buf[6] = UNITS_MOST;
 	}
 	w_send(id);
 }
@@ -1610,7 +1612,15 @@ bool:unit(ent, player, kind, side, age, const Float:me[3], Float:reach)
 		yaw -= 360.0;
 	}
 	w_byte(player > 0 && player < 256 ? player : 0);
-	w_byte(kind | ((side == 2) ? 8 : 0) | (clamp(age, 0, 15) << 4));
+	if (g_v4)
+	{
+		w_byte(kind | (clamp(age, 0, 15) << 4));
+		w_byte(side);
+	}
+	else
+	{
+		w_byte(kind | ((side == 2) ? 8 : 0) | (clamp(age, 0, 15) << 4));
+	}
 	w_byte(qx);
 	w_byte(qy);
 	w_byte(floatround(yaw / 1.40625) & 0xFF);

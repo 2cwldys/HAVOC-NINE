@@ -82,3 +82,10 @@ test("a building's byte: side | flags << 2, or << 3 with four sides", () => {
     if (side <= 2) assert.equal(byte(side, f, false), side | (f << 2));
   }
 });
+
+test("units: a message stays under the client's 192 bytes in both forms", () => {
+  const n = (name) => Number(sma.match(new RegExp("#define " + name + " +(\\d+)"))[1]);
+  assert.ok(7 + 5 * n("UNITS_PER_MSG") <= 192);
+  assert.ok(7 + 6 * n("UNITS_PER_MSG4") <= 192);
+  assert.doesNotMatch(sma, /== UNITS_PER_MSG\b/);
+});
