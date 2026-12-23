@@ -3833,3 +3833,13 @@ game whose updater is older than this says that the game has to be updated first
 server (44 checks from the page's message to the files on the disk, taken down and gone at the next start), the 51 and 67 checks
 of before, and the menu's states in the renderer that paints into a picture. NOT tried: the game, the updater as an exe, the
 real site. Not in the shipped files.
+
+### 2026-12-23 -- mainui-h9-mods.patch: the texts of Browse Content break into even lines
+
+**What it does.** `UI_H9TextBox` breaks a text itself (`H9_Lines`): as few lines as fit the box, then the narrowest width that needs no
+more of them, so no word is left alone on the last line. A line break in the text is kept. Lines stand up to 1.2 of their height
+apart where the box has room, and it returns where it ended, so the texts of the Browse tab follow each other instead of
+standing at fixed places. Those texts are shorter.
+
+**Tried** in the renderer that paints into a picture (1920x1080, 1024x768, 640x480: Browse, Installed, the empty list, the note, the
+questions before an install) and in the game at 1280x720 in a test folder. In the shipped menu.dll.

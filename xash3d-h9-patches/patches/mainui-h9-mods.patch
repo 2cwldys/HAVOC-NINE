@@ -1704,3 +1704,121 @@ index 1a99dc1..a6f18b1 100644
  /*
  =================
  UI_QuitDialog_f
+diff --git a/controls/H9Mods.cpp b/controls/H9Mods.cpp
+index b72462d..3fa65ba 100644
+--- a/controls/H9Mods.cpp
++++ b/controls/H9Mods.cpp
+@@ -64,9 +64,59 @@ int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int he
+ 	return x + Q_min( w, (int)( g_FontMgr->GetTextWideScaled( font, text, SH( height )) / uiStatic.scaleX ) + 1 );
+ }
+ 
+-void UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height )
++// breaks text into lines no wider than wide pixels; returns how many. A word wider than that has a line of its own and is cut when drawn.
++static int H9_Lines( HFont font, int tall, const char *text, int wide, char ( *lines )[256], int most )
+ {
+-	H9_String( height > 22 ? uiStatic.hDefaultFont : uiStatic.hSmallFont, SX( x ), SY( y ), SW( w ), SH( h ), text, color, SH( height ), QM_LEFT|QM_TOP, 0 );
++	int count = 0;
++
++	while( *text && count < most )
++	{
++		char line[256];
++		int  len = 0, fits = 0;
++
++		while( *text == ' ' ) text++;
++		while( text[len] && text[len] != '\n' && len < (int)sizeof( line ) - 1 )
++		{
++			do line[len] = text[len], len++;
++			while( text[len] && text[len] != ' ' && text[len] != '\n' && len < (int)sizeof( line ) - 1 );
++			line[len] = 0;
++			if( fits && g_FontMgr->GetTextWideScaled( font, line, tall ) > wide )
++				break;
++			fits = len;
++		}
++		line[fits] = 0;
++		if( lines )
++			Q_strncpy( lines[count], line, sizeof( lines[count] ));
++		count++;
++		text += fits;
++		while( *text == ' ' ) text++;
++		if( *text == '\n' ) text++;
++	}
++	return count;
++}
++
++int UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height )
++{
++	const HFont font = height > 22 ? uiStatic.hDefaultFont : uiStatic.hSmallFont;
++	const int   tall = SH( height ), room = Q_max( 1, h / height );
++	char        lines[12][256];
++	int         low, high = SW( w ), count, all, step, i;
++
++	// the narrowest width that needs no more lines than the whole one: that makes them even
++	all = H9_Lines( font, tall, text, high, NULL, ARRAYSIZE( lines ));
++	for( low = high / 3; low < high; )
++	{
++		const int mid = ( low + high ) / 2;
++
++		if( H9_Lines( font, tall, text, mid, NULL, ARRAYSIZE( lines ) + 1 ) <= all )
++			high = mid;
++		else low = mid + 1;
++	}
++	count = Q_min( H9_Lines( font, tall, text, high, lines, ARRAYSIZE( lines )), room );
++	step = count > 1 ? bound( height, ( h - height ) / ( count - 1 ), height * 12 / 10 ) : height;
++	for( i = 0; i < count; i++ )
++		H9_String( font, SX( x ), SY( y + i * step ), SW( w ), tall, lines[i], color, tall, QM_LEFT|QM_TOP, ETF_NO_WRAP );
++	return y + ( count - 1 ) * step + height;
+ }
+ 
+ void UI_H9Box( int x, int y, int w, int h, unsigned int fill, unsigned int line )
+diff --git a/controls/H9Mods.h b/controls/H9Mods.h
+index 054e6c5..f1610a4 100644
+--- a/controls/H9Mods.h
++++ b/controls/H9Mods.h
+@@ -58,7 +58,8 @@ char *UI_H9Word( char *p, char *word, size_t size );
+ // one line, cut with ... when it is wider than w; y is its top, all of it in the 1024 x 768 the menu is laid out in. Returns where it ends
+ int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int height, bool bold = false, uint justify = QM_LEFT );
+ // the same in several lines of a box
+-void UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height );
++// lines of about the same length, no last word alone on a line of its own; returns the y under them
++int UI_H9TextBox( int x, int y, int w, int h, const char *text, unsigned int color, int height );
+ void UI_H9Box( int x, int y, int w, int h, unsigned int fill, unsigned int line );
+ // the middle of the picture, as much of it as fits the box's shape
+ void UI_H9Picture( int x, int y, int w, int h, HIMAGE pic, bool dim );
+diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
+index d4bfa25..e17032f 100644
+--- a/menus/CustomGame.cpp
++++ b/menus/CustomGame.cpp
+@@ -976,6 +976,7 @@ void CMenuCustomGame::DrawPanel( void )
+ 	if( shown == TAB_BROWSE )
+ 	{
+ 		const int x = Q_max( 96, W / 2 - 330 ), wide = Q_min( 660, W - x - 96 );
++		int y;
+ 
+ 		if( web == WEB_THERE )
+ 			return; // the page itself
+@@ -990,19 +991,19 @@ void CMenuCustomGame::DrawPanel( void )
+ 
+ 			UI_H9Text( x, 300, wide, web == WEB_FAILED ? L( "The mods page cannot be shown." ) : web == WEB_UNLINKED ? L( "havoc9.org does not know this game's link." ) :
+ 				web < 0 ? L( "The mods page opens in your web browser." ) : L( "First the terms." ), uiPromptFocusColor, 34 );
+-			UI_H9TextBox( x, 352, wide, 66, web == WEB_FAILED ? why : web == WEB_UNLINKED ? L( "It may have been ended on your account page. Link your game again from the main menu, then come back." ) :
++			y = 18 + UI_H9TextBox( x, 352, wide, 90, web == WEB_FAILED ? why : web == WEB_UNLINKED ? L( "It may have been ended on your account page. Link your game again from the main menu, then come back." ) :
+ 				web < 0 ? L( "Installing from there needs HAVOC 9 for Windows. Mods you already have are under Installed." ) :
+-				L( "Maps, models, sounds and textures made by players, with a picture of each. havoc9.org shows you its terms for them once; say Yes there to see the list." ),
++				L( "Maps, models, sounds and textures made by players.\nhavoc9.org shows you its terms once. Say Yes there to see the list." ),
+ 				uiInputTextColor, 22 );
+ 			if( web == WEB_CLOSED )
+-				UI_H9TextBox( x, 430, wide, 66, L( "Staff look at each one before it appears. HAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ), uiInputTextColor, 22 );
++				UI_H9TextBox( x, y, wide, 90, L( "Staff look at every new mod before it appears.\nHAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ), uiInputTextColor, 22 );
+ 			return;
+ 		}
+ 		UI_H9Text( x, 300, wide, web == WEB_NOTYET || web < 0 ? L( "The list is not open yet." ) : L( "The list needs your account." ), uiPromptFocusColor, 34 );
+-		UI_H9TextBox( x, 352, wide, 44, L( "Here you will find maps, models, sounds and textures made by players, with a picture of each." ), uiInputTextColor, 22 );
+-		UI_H9TextBox( x, 408, wide, 66, L( "Staff look at each one before it appears. HAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ),
++		y = 18 + UI_H9TextBox( x, 352, wide, 60, L( "Maps, models, sounds and textures made by players." ), uiInputTextColor, 22 );
++		y = 18 + UI_H9TextBox( x, y, wide, 90, L( "Staff look at every new mod before it appears.\nHAVOC 9 cannot promise that a mod is safe: you use it at your own risk." ),
+ 			uiInputTextColor, 22 );
+-		UI_H9TextBox( x, 470, wide, 44, !linked ? L( "It needs a game that is linked to your havoc9.org account. You can link it now." ) :
++		UI_H9TextBox( x, y, wide, 54, !linked ? L( "Link this game to your havoc9.org account to see the list." ) :
+ 			L( "Mods you already have are under Installed." ), uiColorHelp, 20 );
+ 		return;
+ 	}

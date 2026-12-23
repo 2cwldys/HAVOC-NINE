@@ -4,7 +4,7 @@ The splash MOTD's embedded web page: a server's h9_motd "page", shown inside the
 Microsoft Edge WebView2 (docs\H9_MOTD.txt). The engine loads it by name (cl_motd.c,
 engine-h9-motd.patch) and falls back to the page's picture or text without it.
 
-Built: Sat 12/12/2026  2:25:47.17, 32-bit, MSVC /O2 /MT, against the WebView2 SDK 1.0.4258.31 (NuGet
+Built: Wed 12/23/2026  1:37:37.48, 32-bit, MSVC /O2 /MT, against the WebView2 SDK 1.0.4258.31 (NuGet
 Microsoft.Web.WebView2, its LICENSE.txt shipped as h9webview.WebView2-LICENSE.txt), with
 WebView2LoaderStatic.lib linked in: no WebView2Loader.dll is needed.
 
@@ -12,7 +12,7 @@ Below is the whole source: webview\h9webview.h, then webview\h9webview.cpp.
 
 /*
 h9webview.h - the C interface of h9webview.dll, H9XASH's embedded web page for a server's
-splash MOTD (Microsoft Edge WebView2). The engine loads the DLL itself (cl_motd.c, Windows
+splash MOTD and for havoc9.org's mods pages in Browse Content (Microsoft Edge WebView2). The engine loads the DLL itself (cl_motd.c, Windows
 only) and calls these by name; cl_motd.c keeps its own copy of the numbers below, so a change
 here is a change there, with H9WV_API_VERSION raised.
 
@@ -24,7 +24,7 @@ status callback.
 #ifndef H9WEBVIEW_H
 #define H9WEBVIEW_H
 
-#define H9WV_API_VERSION 4
+#define H9WV_API_VERSION 5
 
 // what the view tells the engine; detail is ASCII
 enum
@@ -34,7 +34,8 @@ enum
 	H9WV_ESCAPE,      // ESC was pressed in the page
 	H9WV_NEWWINDOW,   // the page asked for a new window; detail is its address (nothing was opened)
 	H9WV_NAVIGATED,   // the page is going to detail, an address the rules allow
-	H9WV_BLOCKED      // a navigation was refused; detail is its address
+	H9WV_BLOCKED,     // a navigation was refused; detail is its address
+	H9WV_MESSAGE      // the mods pages only: the page's message, as JSON of at most 256 characters
 };
 
 // H9WV_Open's flags
@@ -72,6 +73,15 @@ H9WV_EXPORT int H9WV_Wine( char *buf, int size );
 // Starts a hidden view in parent (an HWND) and sends it to url. NULL, with the reason in why,
 // when it cannot start; otherwise status reports what follows. user is handed back as it is.
 H9WV_EXPORT void *H9WV_Open( void *parent, const char *url, int flags, h9wv_status_fn status, void *user, char *why, int whysize );
+
+// The same for havoc9.org's mods pages and nothing else (docs\MODS_BRIDGE.txt): the view goes in with the
+// ticket (43 letters, digits, - and _), may stay on https://havoc9.org/mods/ only, and that page alone may
+// send messages (H9WV_MESSAGE). An address elsewhere that the player clicks is H9WV_NEWWINDOW. It keeps
+// nothing: its cookies are its own and go with it.
+H9WV_EXPORT void *H9WV_OpenMods( void *parent, const char *ticket, int flags, h9wv_status_fn status, void *user, char *why, int whysize );
+
+// JSON for the mods page now in the view; dropped when it is not one of them
+H9WV_EXPORT void H9WV_Answer( void *view, const char *json );
 
 // Where the view sits, in the game's render coordinates: x, y, w, h of a render_w x render_h
 // screen, scaled to the parent window's client area. visible 0 hides it.
@@ -112,7 +122,8 @@ missing or fails, the engine shows the page's picture or text and an OPEN PAGE b
 The view is locked down:
   * a private (InPrivate) session: no cookies, storage or history are kept. The browser's own
     files live in <this DLL's folder>\webview2\data;
-  * no host objects and no web messages: the page has no way into the game;
+  * no host objects and no web messages: the page has no way into the game (havoc9.org's mods
+    pages may send one kind of message, below);
   * downloads cancelled; every permission request denied (camera, microphone, location,
     notifications, clipboard and the rest), screen capture refused; no external programs
     (mailto:, steam: and other schemes); no HTTP or client-certificate sign-in prompts;
@@ -129,6 +140,13 @@ The view is locked down:
     127.0.0.1, which resolves the host itself and connects only to public addresses (the
     address it checked is the one it connects to); plain http and WebRTC's UDP do not
     leave at all.
+
+BROWSE CONTENT (H9WV_OpenMods, docs\MODS_BRIDGE.txt) is the same view with narrower rules. It only goes
+to https://havoc9.org/mods/, first through /api/mods/enter with the game's ticket in the body of one
+POST; a link elsewhere is reported, and the engine opens the player's own browser. Messages are on for it,
+taken only from a document of those pages in the top frame and only up to 256 characters; what they mean is
+the engine's business. Its private session is a profile of its own, apart from a splash's page, and its
+cookies are deleted when it opens and when it closes.
 
 Under Wine or Proton the engine asks for --no-sandbox (Chromium's sandbox does not run under
 Wine), and --disable-gpu when the player wants it, and for Wine's per-application Windows
@@ -355,6 +373,24 @@ bool Allowed( const wchar_t *uri )
 	SysFreeString( scheme );
 	SysFreeString( user );
 	SysFreeString( host );
+	return ok;
+}
+
+// Browse Content's pages: https://havoc9.org/mods/ and what is under it, nothing before the host, no port
+static const wchar_t kMods[] = L"https://havoc9.org/mods/";
+static const wchar_t kEnter[] = L"https://havoc9.org/api/mods/enter";
+
+bool ModsPage( const wchar_t *uri )
+{
+	ComPtr<IUri> u;
+	BSTR abs = nullptr;
+	bool ok = false;
+
+	// the canonical form: /mods/../account is not one of them
+	if( Allowed( uri ) && SUCCEEDED( CreateUri( uri, Uri_CREATE_CANONICALIZE, 0, &u )) && SUCCEEDED( u->GetAbsoluteUri( &abs )) && abs )
+		ok = !wcsncmp( abs, kMods, ARRAYSIZE( kMods ) - 1 );
+
+	SysFreeString( abs );
 	return ok;
 }
 
@@ -773,6 +809,10 @@ struct View
 	ComPtr<ICoreWebView2Controller> controller;
 	ComPtr<ICoreWebView2> webview;
 
+	bool mods = false;    // Browse Content: kMods and nothing else, with messages
+	std::string ticket;   // for kEnter, once
+	ULONGLONG clicked = 0; // when the engine last passed a click on (H9WV_Click)
+
 	bool closed = false;
 	bool ready = false;   // the first page has loaded
 	bool failed = false;  // FAILED was sent
@@ -841,7 +881,7 @@ struct Handle
 	std::shared_ptr<View> view;
 };
 
-void Settings( ICoreWebView2 *webview )
+void Settings( ICoreWebView2 *webview, bool mods )
 {
 	ComPtr<ICoreWebView2Settings> s;
 
@@ -849,7 +889,7 @@ void Settings( ICoreWebView2 *webview )
 		return;
 
 	s->put_IsScriptEnabled( TRUE );
-	s->put_IsWebMessageEnabled( FALSE );
+	s->put_IsWebMessageEnabled( mods ? TRUE : FALSE );
 	s->put_AreHostObjectsAllowed( FALSE );
 	s->put_AreDefaultScriptDialogsEnabled( FALSE );
 	s->put_IsStatusBarEnabled( FALSE );
@@ -885,6 +925,62 @@ void Settings( ICoreWebView2 *webview )
 		p3->put_PreferredTrackingPreventionLevel( COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT );
 }
 
+// Browse Content was sent somewhere. Its own pages: go on. Elsewhere: never here; when the player clicked for
+// it, the engine hears of it and opens his browser.
+void Outside( const std::shared_ptr<View> &view, const wchar_t *uri, bool click )
+{
+	click = click || GetTickCount64() - view->clicked < 1000;
+	view->Report( click && Allowed( uri ) ? H9WV_NEWWINDOW : H9WV_BLOCKED, Narrow( uri ));
+}
+
+// The address the view has now is one of the mods pages', or the view ends
+void StayOnMods( const std::shared_ptr<View> &view, ICoreWebView2 *webview )
+{
+	LPWSTR at = nullptr;
+
+	if( !view || !view->ready || view->failed || view->closed )
+		return;
+
+	if( FAILED( webview->get_Source( &at )) || !ModsPage( at ))
+	{
+		webview->Stop();
+		view->controller->put_IsVisible( FALSE );
+		view->Fail( "the page left havoc9.org/mods" );
+	}
+
+	CoTaskMemFree( at );
+}
+
+void DropCookies( ICoreWebView2 *webview )
+{
+	ComPtr<ICoreWebView2_2> w2;
+	ComPtr<ICoreWebView2CookieManager> cookies;
+
+	if( webview && SUCCEEDED( webview->QueryInterface( IID_PPV_ARGS( &w2 ))) && SUCCEEDED( w2->get_CookieManager( &cookies )) && cookies )
+		cookies->DeleteAllCookies();
+}
+
+// The first request of Browse Content: the ticket, in the body of a POST with a header that no page can send
+bool Enter( const std::shared_ptr<View> &v )
+{
+	ComPtr<ICoreWebView2Environment2> env2;
+	ComPtr<ICoreWebView2_2> w2;
+	ComPtr<IStream> body;
+	ComPtr<ICoreWebView2WebResourceRequest> request;
+	std::string form = "ticket=" + v->ticket;
+	LARGE_INTEGER zero = {};
+	ULONG put = 0;
+
+	v->ticket.clear();
+	return SUCCEEDED( v->env.As( &env2 )) && SUCCEEDED( v->webview.As( &w2 ))
+		&& SUCCEEDED( CreateStreamOnHGlobal( nullptr, TRUE, &body ))
+		&& SUCCEEDED( body->Write( form.data(), ( ULONG )form.size(), &put )) && put == form.size()
+		&& SUCCEEDED( body->Seek( zero, STREAM_SEEK_SET, nullptr ))
+		&& SUCCEEDED( env2->CreateWebResourceRequest( kEnter, L"POST", body.Get(),
+			L"Content-Type: application/x-www-form-urlencoded\r\nX-H9-Game: 1", &request ))
+		&& SUCCEEDED( w2->NavigateWithWebResourceRequest( request.Get()));
+}
+
 // every event the view listens to; each handler holds the view weakly, so a closed view is left alone
 void Events( const std::shared_ptr<View> &v )
 {
@@ -901,14 +997,24 @@ void Events( const std::shared_ptr<View> &v )
 
 			args->get_Uri( &uri );
 
-			if( !Allowed( uri ))
+			if( !view )
 			{
 				args->put_Cancel( TRUE );
-
-				if( view )
-					view->Report( H9WV_BLOCKED, Narrow( uri ));
 			}
-			else if( view )
+			else if( view->mods && !ModsPage( uri ) && ( view->ready || !uri || wcscmp( uri, kEnter )))
+			{
+				BOOL click = FALSE;
+
+				args->put_Cancel( TRUE );
+				args->get_IsUserInitiated( &click );
+				Outside( view, uri, click != FALSE );
+			}
+			else if( !Allowed( uri ))
+			{
+				args->put_Cancel( TRUE );
+				view->Report( H9WV_BLOCKED, Narrow( uri ));
+			}
+			else
 			{
 				view->Report( H9WV_NAVIGATED, Narrow( uri ));
 			}
@@ -917,16 +1023,36 @@ void Events( const std::shared_ptr<View> &v )
 			return S_OK;
 		} ).Get(), &token );
 
-	// the page's frames follow the same rule
+	// Browse Content, once more: a page can change its address without a navigation (history.pushState) and show another page
+	// in a frame, and the event above does not come. The site's music.js did just that with /forum/ in a test. So the address
+	// it has is looked at too, whenever it changes and before a new document's scripts run, and another one ends the view
+	if( v->mods )
+	{
+		wv->add_SourceChanged( Callback<ICoreWebView2SourceChangedEventHandler>(
+			[weak]( ICoreWebView2 *sender, ICoreWebView2SourceChangedEventArgs * ) -> HRESULT
+			{
+				StayOnMods( weak.lock(), sender );
+				return S_OK;
+			} ).Get(), &token );
+		wv->add_ContentLoading( Callback<ICoreWebView2ContentLoadingEventHandler>(
+			[weak]( ICoreWebView2 *sender, ICoreWebView2ContentLoadingEventArgs * ) -> HRESULT
+			{
+				StayOnMods( weak.lock(), sender );
+				return S_OK;
+			} ).Get(), &token );
+	}
+
+	// the page's frames follow the same rule; the mods pages have none, so nothing is loaded into one there
+	const bool noframes = v->mods;
 	wv->add_FrameNavigationStarting( Callback<ICoreWebView2NavigationStartingEventHandler>(
-		[]( ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args ) -> HRESULT
+		[noframes]( ICoreWebView2 *, ICoreWebView2NavigationStartingEventArgs *args ) -> HRESULT
 		{
 			LPWSTR uri = nullptr;
 
 			args->get_Uri( &uri );
 
 			// about:blank and about:srcdoc frames are the page's own documents
-			if( uri && _wcsnicmp( uri, L"about:", 6 ) && !Allowed( uri ))
+			if( uri && _wcsnicmp( uri, L"about:", 6 ) && ( noframes || !Allowed( uri )))
 				args->put_Cancel( TRUE );
 
 			CoTaskMemFree( uri );
@@ -985,7 +1111,14 @@ void Events( const std::shared_ptr<View> &v )
 			args->put_Handled( TRUE );
 			args->get_Uri( &uri );
 
-			if( view && Allowed( uri ))
+			if( view && view->mods )
+			{
+				BOOL click = FALSE;
+
+				args->get_IsUserInitiated( &click );
+				Outside( view, uri, click != FALSE );
+			}
+			else if( view && Allowed( uri ))
 				view->Report( H9WV_NEWWINDOW, Narrow( uri ));
 			else if( view )
 				view->Report( H9WV_BLOCKED, Narrow( uri ));
@@ -993,6 +1126,27 @@ void Events( const std::shared_ptr<View> &v )
 			CoTaskMemFree( uri );
 			return S_OK;
 		} ).Get(), &token );
+
+	// only from a document of the mods pages, in the top frame (a frame's own messages do not come here)
+	if( v->mods )
+	{
+		wv->add_WebMessageReceived( Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+			[weak]( ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args ) -> HRESULT
+			{
+				auto view = weak.lock();
+				LPWSTR from = nullptr, json = nullptr;
+
+				if( view && SUCCEEDED( args->get_Source( &from )) && ModsPage( from )
+					&& SUCCEEDED( args->get_WebMessageAsJson( &json )) && json && wcslen( json ) <= 256 )
+				{
+					view->Report( H9WV_MESSAGE, Narrow( json ));
+				}
+
+				CoTaskMemFree( from );
+				CoTaskMemFree( json );
+				return S_OK;
+			} ).Get(), &token );
+	}
 
 	wv->add_PermissionRequested( Callback<ICoreWebView2PermissionRequestedEventHandler>(
 		[]( ICoreWebView2 *, ICoreWebView2PermissionRequestedEventArgs *args ) -> HRESULT
@@ -1110,11 +1264,14 @@ void ControllerReady( const std::shared_ptr<View> &v, ICoreWebView2Controller *c
 		return;
 	}
 
-	Settings( v->webview.Get());
+	Settings( v->webview.Get(), v->mods );
 	Events( v );
 	v->Apply();
 
-	if( FAILED( v->webview->Navigate( v->url.c_str())))
+	if( v->mods )
+		DropCookies( v->webview.Get());
+
+	if( v->mods ? !Enter( v ) : FAILED( v->webview->Navigate( v->url.c_str())))
 		v->Fail( "WebView2 refused the address" );
 }
 
@@ -1130,6 +1287,13 @@ void EnvironmentReady( const std::shared_ptr<View> &v, ICoreWebView2Environment 
 		|| FAILED( options->put_IsInPrivateModeEnabled( TRUE )))
 	{
 		v->Fail( "the WebView2 runtime is too old for a private session" );
+		return;
+	}
+
+	// a session of its own: a server's splash page never shares one with havoc9.org's cookie
+	if( v->mods && FAILED( options->put_ProfileName( L"h9mods" )))
+	{
+		v->Fail( "WebView2 gave no session of its own" );
 		return;
 	}
 
@@ -1206,19 +1370,28 @@ extern "C" H9WV_EXPORT int H9WV_Wine( char *buf, int size )
 	return 1;
 }
 
-extern "C" H9WV_EXPORT void *H9WV_Open( void *parent, const char *url, int flags, h9wv_status_fn status, void *user, char *why, int whysize )
+// url: a splash's page; ticket: Browse Content, and url is not looked at
+static void *Open( void *parent, const char *url, const char *ticket, int flags, h9wv_status_fn status, void *user, char *why, int whysize )
 {
 	Copy( why, whysize, std::string());
 
-	if( !parent || !IsWindow(( HWND )parent ) || !url || !status )
+	if( !parent || !IsWindow(( HWND )parent ) || ( !url && !ticket ) || !status )
 	{
 		Copy( why, whysize, "no game window" );
 		return nullptr;
 	}
 
-	std::wstring wurl = Widen( url );
+	std::wstring wurl = Widen( ticket ? "" : url );
 
-	if( !Allowed( wurl.c_str()))
+	if( ticket )
+	{
+		if( strlen( ticket ) != 43 || strspn( ticket, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_" ) != 43 )
+		{
+			Copy( why, whysize, "the ticket is not one" );
+			return nullptr;
+		}
+	}
+	else if( !Allowed( wurl.c_str()))
 	{
 		Copy( why, whysize, "the address is not one the view may open" );
 		return nullptr;
@@ -1303,6 +1476,8 @@ extern "C" H9WV_EXPORT void *H9WV_Open( void *parent, const char *url, int flags
 	view->status = status;
 	view->user = user;
 	view->url = wurl;
+	view->mods = ticket != nullptr;
+	view->ticket = ticket ? ticket : "";
 
 	std::weak_ptr<View> weak = view;
 
@@ -1347,6 +1522,35 @@ extern "C" H9WV_EXPORT void *H9WV_Open( void *parent, const char *url, int flags
 	handle->view = view;
 	g_views++;
 	return handle;
+}
+
+extern "C" H9WV_EXPORT void *H9WV_Open( void *parent, const char *url, int flags, h9wv_status_fn status, void *user, char *why, int whysize )
+{
+	return Open( parent, url, nullptr, flags, status, user, why, whysize );
+}
+
+extern "C" H9WV_EXPORT void *H9WV_OpenMods( void *parent, const char *ticket, int flags, h9wv_status_fn status, void *user, char *why, int whysize )
+{
+	return Open( parent, nullptr, ticket ? ticket : "", flags, status, user, why, whysize );
+}
+
+extern "C" H9WV_EXPORT void H9WV_Answer( void *handle, const char *json )
+{
+	Handle *hd = ( Handle * )handle;
+
+	if( !hd || !hd->view || !json )
+		return;
+
+	std::shared_ptr<View> v = hd->view;
+	LPWSTR at = nullptr;
+
+	if( v->closed || v->failed || !v->mods || !v->webview )
+		return;
+
+	if( SUCCEEDED( v->webview->get_Source( &at )) && ModsPage( at ))
+		v->webview->PostWebMessageAsJson( Widen( json ).c_str());
+
+	CoTaskMemFree( at );
 }
 
 extern "C" H9WV_EXPORT void H9WV_Place( void *handle, int x, int y, int w, int h, int render_w, int render_h, int visible )
@@ -1551,6 +1755,8 @@ extern "C" H9WV_EXPORT void H9WV_Click( void *handle, int x, int y )
 		L"finally{window.open=o;if(h)window.removeEventListener('click',h);}return u;})();", x, y ) < 0 )
 		return;
 
+	v->clicked = GetTickCount64();
+
 	std::weak_ptr<View> weak = v;
 	v->webview->ExecuteScript( js, Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
 		[weak]( HRESULT hr, LPCWSTR result ) -> HRESULT
@@ -1565,7 +1771,9 @@ extern "C" H9WV_EXPORT void H9WV_Click( void *handle, int x, int y )
 			if( uri.empty())
 				return S_OK;
 
-			if( Allowed( uri.c_str()))
+			if( view->mods )
+				Outside( view, uri.c_str(), true );
+			else if( Allowed( uri.c_str()))
 				view->Report( H9WV_NEWWINDOW, Narrow( uri.c_str()));
 			else
 				view->Report( H9WV_BLOCKED, Narrow( uri.c_str()));
@@ -1594,6 +1802,9 @@ extern "C" H9WV_EXPORT void H9WV_Close( void *handle )
 		SetFocus( v->parent );
 
 	v->closed = true;
+
+	if( v->mods )
+		DropCookies( v->webview.Get());
 
 	if( v->controller )
 		v->controller->Close();

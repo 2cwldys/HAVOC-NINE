@@ -3,9 +3,10 @@ H9XASH xash.dll -- built from patched source by TSM\xash3d-h9-patches\xash.bat
 The engine. The webassembly patch's engine part (emscripten code, compiled out on Windows), engine-h9-cloak.patch (a server-side cloak on your own model), engine-h9-cmdbuf.patch (a command buffer that holds H9's configs), engine-h9-chatmouse.patch (mouse-look while typing in chat) and engine-h9-suddendeath.patch (sudden-death fog read from the h9_fog_* server cvars into movevars; the four cvars exist from engine start, so config.cfg keeps them).
 
 Rebuilt 2026-12-21 from the whole chain: engine-h9-userinfo.patch and engine-h9-userinfo-client.patch keep 1024 bytes of a player's userinfo (H9_MAX_USERINFO, four times MAX_INFO_STRING) on the server and the client, so TS's team key fits; engine-h9-printhook.patch (H9Print) and the rest of the chain as it is are in it too.
-Size          : 4169216 bytes
-SHA256        : 36401AAE5BA2C827E684B51825539150660464999B17A29D60F7F6C15D26B192
-MD5           : 07DBEB7132FE4D57ECC197A072179AAE
+Rebuilt 2026-12-23 from the whole chain (122 patches of xash3d-h9-patches/patches and webassembly-patch, in xash.bat's order): engine-h9-mods.patch (Browse Content), engine-h9-studiocache.patch, engine-h9-tlsverify.patch, engine-h9-banid.patch, engine-h9-outs.patch and the others since 2026-12-21. Built with waf in a folder of its own; the source is those patches, the change below is the earlier build's.
+Size          : 4247552 bytes
+SHA256        : 1F77B9DC0D198B2F448782E7EE1B36C2D2B4BAC1D8706723415686A177E31942
+MD5           : E7CC3C852B6D325D0C68FB302F7D3C0D
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
