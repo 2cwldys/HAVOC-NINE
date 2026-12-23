@@ -210,10 +210,11 @@ int H9Board_SideOf(int slot)
 	if (slot < 1 || slot > MAX_PLAYERS_HUD)
 		return 0;
 	const extra_player_info_t& p = g_PlayerExtraInfo[slot];
-	for (int s = 1; s <= 2 && p.teamname[0]; s++)
+	const int sides = H9Strategy_Model().sides > 2 ? H9Strategy_Model().sides : 2;
+	for (int s = 1; s <= sides && p.teamname[0]; s++)
 		if ((gViewPort && !stricmp(p.teamname, gViewPort->GetTeamName(s))) || !stricmp(p.teamname, H9Strategy_Model().sideName[s]))
 			return s;
-	return p.teamnumber == 1 || p.teamnumber == 2 ? p.teamnumber : 0;
+	return p.teamnumber >= 1 && p.teamnumber <= sides ? p.teamnumber : 0;
 }
 
 // ---- H9 LEVELS ----------------------------------------------------------------------------------

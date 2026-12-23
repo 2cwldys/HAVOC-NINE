@@ -1,9 +1,10 @@
 // ---- H9: a picture of a studio model, drawn on the CPU from its file ----------------------------------------------------------------------------
 // For windows that show a thing the server names (the vehicle designer's chassis and looks): the model's bytes in, an RGBA picture out, so any
-// model a host offers has its picture and none is shipped as a separate file. The pose is the bones' own rest, or the first frame's; body 0.
+// model a host offers has its picture and none is shipped as a separate file. The pose is the bones' own rest; Pose takes the first frame of a
+// sequence instead (a soldier aiming), and HeldBy hangs a second model, a rifle, on the first one's bones. Body 0.
 //
 // The file comes from the server's list, so every index is checked before it is read: a broken model gives no picture, never a crash.
-// Pure (no engine, no game): tests\render_vehdes_v2.cpp draws the shipped vehicles with it.
+// Pure (no engine, no game): tests\render_vehdes_v2.cpp draws the shipped vehicles with it, tests\render_teamsel_v2.cpp soldiers.
 #pragma once
 
 #include <math.h>
@@ -20,6 +21,9 @@ struct View
 	float pitch = 0.0f; // degrees it looks down
 	int skin = 0;
 	float margin = 0.04f; // of the picture, on each side
+	float upper = 0.0f;   // 0: all of it; else a figure: so much of its height from the top down fills the picture's height, its origin in the middle
+	float gain = 1.0f;    // times the light
+	bool shine = false;   // with its added-light skins (lit eyes, a visor) over what stands behind them, and its chrome ones as the game shines them
 };
 
 // A model point in the picture, 0 to 1; what Draw used.
@@ -53,7 +57,7 @@ public:
 	}
 	bool NeedsTextureFile() const { return !m_d.empty() && I(m_d, 180) == 0; }
 
-	bool Draw(int w, int h, const View& view, std::vector<uint8_t>& rgba, Map* map = nullptr)
+	bool Draw(int w, int h, const View& view, std::vector<uint8_t>& rgba, Map* map = nullptr, const Model* held = nullptr)
 	{
 		if (m_d.empty() || w < 8 || h < 8 || w > 1024 || h > 1024)
 			return false;
@@ -82,13 +86,23 @@ public:
 		m.aspect = (float)w / h;
 		m.scale = (1.0f - 2.0f * view.margin) / std::max(sx, sy * m.aspect);
 		m.mid[0] = (lo[0] + hi[0]) / 2, m.mid[1] = (lo[1] + hi[1]) / 2;
+		if (view.upper > 0.0f)
+		{
+			const float tall = sy * view.upper / (1.0f - view.margin); // the margin above the head only
+			m.scale = 1.0f / (tall * m.aspect);
+			m.mid[0] = 0.0f, m.mid[1] = hi[1] + tall * view.margin - tall / 2;
+		}
+		if (held && !held->m_d.empty())
+			held->Gather(0, tris);
 		// twice the size, then averaged: the edges come out smooth
 		const int W = w * 2, H = h * 2;
 		std::vector<float> depth((size_t)W * H, 1e9f);
 		std::vector<uint8_t> big((size_t)W * H * 4, 0);
 		const float light[3] = {-to[0] * 0.55f + m.right[0] * -0.35f, -to[1] * 0.55f + m.right[1] * -0.35f, 0.76f};
 		for (const Tri& t : tris)
-			Raster(t, m, to, light, W, H, depth, big);
+			t.of->Raster(t, m, to, light, view, false, W, H, depth, big);
+		for (size_t i = 0; i < tris.size() && view.shine; i++)
+			tris[i].of->Raster(tris[i], m, to, light, view, true, W, H, depth, big);
 		rgba.assign((size_t)w * h * 4, 0);
 		for (int y = 0; y < h; y++)
 			for (int x = 0; x < w; x++)
@@ -109,6 +123,50 @@ public:
 		return true;
 	}
 
+	// Stands in the first frame of the first of these sequences the file has: between its two blends (aiming down and up) at `blend`. False when it
+	// has none of them (or keeps it in a file of its own): the bones' rest stays.
+	bool Pose(const char* const* names, int n, float blend)
+	{
+		const int seqs = I(m_d, 164), at = I(m_d, 168);
+		if (m_d.empty() || seqs < 1 || seqs > 4096 || !Room(m_d, at, seqs * 176))
+			return false;
+		for (int k = 0; k < n; k++)
+			for (int i = 0; i < seqs; i++)
+			{
+				const int o = at + i * 176;
+				if (0 != strncmp((const char*)&m_d[o], names[k], 32) || I(m_d, o + 156) != 0 || I(m_d, o + 56) < 1)
+					continue;
+				return Bones(I(m_d, o + 124), I(m_d, o + 120) > 1 ? 2 : 1, blend);
+			}
+		return false;
+	}
+	// Hangs this model on another's bones: each bone of the same name takes its place there, the rest follow their parents; one with neither goes to
+	// the right hand. False when it has no hand to go to.
+	bool HeldBy(const Model& body)
+	{
+		if (m_d.empty() || body.m_bone.empty())
+			return false;
+		static const char* const hands[] = {"Bip01 DX Mano", "Bip01 R Hand"};
+		int hand = -1;
+		for (const char* h : hands)
+			hand = hand < 0 ? body.BoneNamed(h) : hand;
+		const int at = I(m_d, 144);
+		for (size_t i = 0; i < m_bone.size(); i++)
+		{
+			const int o = at + (int)i * 112, parent = I(m_d, o + 32);
+			char name[33] = {};
+			memcpy(name, &m_d[o], 32);
+			const int same = body.BoneNamed(name);
+			if (same < 0 && !(parent >= 0 && parent < (int)i) && hand < 0)
+				return false;
+			float v[6];
+			for (int k = 0; k < 6; k++)
+				v[k] = F(m_d, o + 64 + k * 4);
+			m_bone[i] = same >= 0 ? body.m_bone[same] : (parent >= 0 && parent < (int)i ? Join(m_bone[parent], Local(v, v)) : body.m_bone[hand]);
+		}
+		return true;
+	}
+
 	int Skins() const { return m_t.empty() ? 0 : I(m_t, 196); }
 	// A point fixed to a bone (an attachment), in the model's space; false past the last.
 	bool Attachment(int i, float out[3]) const
@@ -125,7 +183,7 @@ public:
 
 private:
 	struct Vert { float p[3]; float s, t; float n[3]; };
-	struct Tri { Vert v[3]; int tex; };
+	struct Tri { Vert v[3]; int tex; const Model* of; };
 	struct Bone { float m[3][4]; };
 	std::vector<uint8_t> m_d, m_t;
 	std::vector<Bone> m_bone;
@@ -166,7 +224,53 @@ private:
 		for (int r = 0; r < 3; r++)
 			out[r] = Dot(b.m[r], p) + b.m[r][3];
 	}
-	bool Bones()
+	int BoneNamed(const char* name) const
+	{
+		const int at = I(m_d, 144);
+		for (size_t i = 0; i < m_bone.size() && name[0]; i++)
+			if (0 == strncmp((const char*)&m_d[at + (int)i * 112], name, 32))
+				return (int)i;
+		return -1;
+	}
+	static void Quat(const float a[3], float q[4])
+	{
+		const float sr = sinf(a[0] / 2), cr = cosf(a[0] / 2), sp = sinf(a[1] / 2), cp = cosf(a[1] / 2), sy = sinf(a[2] / 2), cy = cosf(a[2] / 2);
+		q[0] = sr * cp * cy - cr * sp * sy, q[1] = cr * sp * cy + sr * cp * sy, q[2] = cr * cp * sy - sr * sp * cy, q[3] = cr * cp * cy + sr * sp * sy;
+	}
+	// a bone in its parent from its place and turn (x, y, z, then the three angles), between two of them at t
+	static Bone Local(const float a[6], const float b[6], float t = 0.0f)
+	{
+		float p[4], q[4], dot = 0, len = 0;
+		Quat(a + 3, p), Quat(b + 3, q);
+		for (int k = 0; k < 4; k++)
+			dot += p[k] * q[k];
+		for (int k = 0; k < 4; k++)
+		{
+			p[k] = p[k] * (1.0f - t) + (dot < 0 ? -q[k] : q[k]) * t; // the two are close: the straight way between them will do
+			len += p[k] * p[k];
+		}
+		len = len > 1e-12f ? 1.0f / sqrtf(len) : 0.0f;
+		const float x = p[0] * len, y = p[1] * len, z = p[2] * len, w = p[3] * len;
+		auto at = [&](int k) { return a[k] + (b[k] - a[k]) * t; };
+		return {{{1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), at(0)}, {2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), at(1)},
+			{2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y), at(2)}}};
+	}
+	static Bone Join(const Bone& a, const Bone& b)
+	{
+		Bone c;
+		for (int r = 0; r < 3; r++)
+			for (int k = 0; k < 4; k++)
+				c.m[r][k] = a.m[r][0] * b.m[0][k] + a.m[r][1] * b.m[1][k] + a.m[r][2] * b.m[2][k] + (k == 3 ? a.m[r][3] : 0);
+		return c;
+	}
+	// The first frame's value of one of a bone's six, from its run of (valid, total, values).
+	float First(int anim, int k) const
+	{
+		const int off = Room(m_d, anim + k * 2, 2) ? (uint16_t)S(m_d, anim + k * 2) : 0;
+		return off && Room(m_d, anim + off, 4) && m_d[anim + off] > 0 ? (float)S(m_d, anim + off + 2) : 0.0f;
+	}
+	// The bones, at rest, or in the first frame of the animation at `anim` (one run of a bone, 12 bytes each, a blend).
+	bool Bones(int anim = 0, int blends = 1, float blend = 0.0f)
 	{
 		const int n = I(m_d, 140), at = I(m_d, 144);
 		m_bone.clear();
@@ -178,18 +282,16 @@ private:
 			float v[6];
 			for (int k = 0; k < 6; k++)
 				v[k] = F(m_d, o + 64 + k * 4);
-			const float sr = sinf(v[3]), cr = cosf(v[3]), sp = sinf(v[4]), cp = cosf(v[4]), sy = sinf(v[5]), cy = cosf(v[5]);
-			Bone b = {{{cp * cy, sr * sp * cy - cr * sy, cr * sp * cy + sr * sy, v[0]}, {cp * sy, sr * sp * sy + cr * cy, cr * sp * sy - sr * cy, v[1]}, {-sp, sr * cp, cr * cp, v[2]}}};
-			if (parent >= 0 && parent < i)
+			float u[6];
+			memcpy(u, v, sizeof(u));
+			for (int k = 0; k < 6 && anim > 0; k++)
 			{
-				const Bone& a = m_bone[parent];
-				Bone c;
-				for (int r = 0; r < 3; r++)
-					for (int k = 0; k < 4; k++)
-						c.m[r][k] = a.m[r][0] * b.m[0][k] + a.m[r][1] * b.m[1][k] + a.m[r][2] * b.m[2][k] + (k == 3 ? a.m[r][3] : 0);
-				b = c;
+				const float scale = F(m_d, o + 88 + k * 4);
+				u[k] = v[k] + (blends > 1 ? First(anim + (n + i) * 12, k) : First(anim + i * 12, k)) * scale;
+				v[k] += First(anim + i * 12, k) * scale;
 			}
-			m_bone.push_back(b);
+			const Bone b = Local(v, u, blend);
+			m_bone.push_back(parent >= 0 && parent < i ? Join(m_bone[parent], b) : b);
 		}
 		return true;
 	}
@@ -262,7 +364,7 @@ private:
 						}
 						v[2] = c;
 						Tri t;
-						t.tex = tex;
+						t.tex = tex, t.of = this;
 						t.v[0] = v[0], t.v[1] = v[1], t.v[2] = v[2];
 						out.push_back(t);
 						if (fan)
@@ -277,7 +379,7 @@ private:
 		}
 		return true;
 	}
-	void Raster(const Tri& t, const Map& m, const float to[3], const float light[3], int W, int H, std::vector<float>& depth, std::vector<uint8_t>& big) const
+	void Raster(const Tri& t, const Map& m, const float to[3], const float light[3], const View& view, bool added, int W, int H, std::vector<float>& depth, std::vector<uint8_t>& big) const
 	{
 		float x[3], y[3], z[3];
 		for (int i = 0; i < 3; i++)
@@ -297,7 +399,7 @@ private:
 			if (tw < 1 || th < 1 || tw > 4096 || th > 4096 || !Room(m_t, ti, tw * th + 768))
 				tw = 0;
 		}
-		if (flags & 0x20) // added light (a glow, a beam): not part of the thing
+		if (((flags & 0x20) != 0) != added) // added light (a glow, a beam) is not part of the thing: only where it is asked for, after the rest
 			return;
 		const int x0 = std::max(0, (int)floorf(std::min({x[0], x[1], x[2]}))), x1 = std::min(W - 1, (int)ceilf(std::max({x[0], x[1], x[2]})));
 		const int y0 = std::max(0, (int)floorf(std::min({y[0], y[1], y[2]}))), y1 = std::min(H - 1, (int)ceilf(std::max({y[0], y[1], y[2]})));
@@ -313,12 +415,21 @@ private:
 					continue;
 				const float d = b0 * z[0] + b1 * z[1] + b2 * z[2];
 				const size_t o = (size_t)py * W + px;
-				if (d >= depth[o])
+				if (d >= depth[o] + (added ? 0.05f : 0.0f) || (added && !big[o * 4 + 3]))
 					continue;
 				int c[3] = {150, 150, 150};
 				if (tw)
 				{
-					int s = (int)floorf(b0 * t.v[0].s + b1 * t.v[1].s + b2 * t.v[2].s), q = (int)floorf(b0 * t.v[0].t + b1 * t.v[1].t + b2 * t.v[2].t);
+					float fs = b0 * t.v[0].s + b1 * t.v[1].s + b2 * t.v[2].s, ft = b0 * t.v[0].t + b1 * t.v[1].t + b2 * t.v[2].t;
+					if ((flags & 0x2) && view.shine) // chrome: the skin lies where the surface looks, not where it is
+					{
+						float n[3];
+						for (int k = 0; k < 3; k++)
+							n[k] = b0 * t.v[0].n[k] + b1 * t.v[1].n[k] + b2 * t.v[2].n[k];
+						const float nl = std::max(0.01f, sqrtf(Dot(n, n)));
+						fs = (Dot(n, m.right) / nl + 1.0f) * 0.5f * (tw - 1), ft = (1.0f - Dot(n, m.up) / nl) * 0.5f * (th - 1);
+					}
+					int s = (int)floorf(fs), q = (int)floorf(ft);
 					s = ((s % tw) + tw) % tw, q = ((q % th) + th) % th;
 					const int idx = m_t[(size_t)ti + (size_t)q * tw + s];
 					if ((flags & 0x40) && idx == 255)
@@ -326,12 +437,18 @@ private:
 					const uint8_t* pal = &m_t[(size_t)ti + (size_t)tw * th + (size_t)idx * 3];
 					c[0] = pal[0], c[1] = pal[1], c[2] = pal[2];
 				}
+				if (added)
+				{
+					for (int i = 0; i < 3; i++)
+						big[o * 4 + i] = (uint8_t)std::min(255, big[o * 4 + i] + c[i]);
+					continue;
+				}
 				float n[3];
 				for (int k = 0; k < 3; k++)
 					n[k] = b0 * t.v[0].n[k] + b1 * t.v[1].n[k] + b2 * t.v[2].n[k];
 				const float nl = sqrtf(Dot(n, n));
 				const float lit = nl > 0.01f ? std::max(0.0f, Dot(n, light) / (nl * len)) : 0.5f;
-				const float k = (flags & 0x4) ? 1.1f : 0.62f + 0.85f * lit;
+				const float k = ((flags & 0x4) ? 1.1f : 0.62f + 0.85f * lit) * view.gain;
 				depth[o] = d;
 				for (int i = 0; i < 3; i++)
 					big[o * 4 + i] = (uint8_t)std::min(255.0f, c[i] * k + 6.0f);

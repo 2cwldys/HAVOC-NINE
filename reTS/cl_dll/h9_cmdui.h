@@ -71,7 +71,7 @@ struct SideColours
 		if (side < 1 || side > 4)
 			return;
 		const float lum = v.r * 0.3f + v.g * 0.59f + v.b * 0.11f;
-		c[side] = lum < 80.0f ? Mix(v, WHITE, (80.0f - lum) / (255.0f - lum)) : v;
+		c[side] = lum < 110.0f ? Mix(v, WHITE, (110.0f - lum) / (255.0f - lum)) : v;
 	}
 };
 inline SideColours& SideCols()

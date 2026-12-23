@@ -3390,6 +3390,20 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     the answers are st_vote_for <user id> (0 the AI commander), st_volunteer and st_mutiny_say <1|2>.
   * THE COMMANDER's top-down view has the FORCE WAVE button (11.3b), key G, with its price and cooldown.
 
+15.10g The team select window (client.dll h9_teamsel_v2.h, h9_teamsel_pics.h)
+  One card a side in play, two to four (cl_h9_st_ui 1). Everything of a side is the server's: tag, name and colour, and
+  what stands in the card's head:
+  * THE SOLDIER: the side's own picture, gfx/vgui/h9_sides/<picture>.tga; else the ready one of its soldiers' model,
+    gfx/vgui/h9_sides/<model>.tga (the shipped models have one); else the game draws the model itself, once, from
+    models/player/<model>/<model>.mdl, aiming a rifle, and keeps the picture. With none of them the side's sign stands there.
+  * THE EMBLEM: gfx/vgui/h9_sides/emblem_<name>.tga, white on clear, drawn in the side's colour: another colour needs no file.
+  A picture is a 32-bit .tga (run-length coding allowed), 512 pixels a side at most: a soldier 332 x 360, an emblem 256 x 256.
+  A side with neither has the big sign; when no side has either, and on a screen under 540 lines, the window is the low one it
+  was. The names come in H9StRadar op 15 LOOK (h9_strategy_calc.h) to a game that says _h9st 123; without it
+  gfx/vgui/h9_sides/sides.txt gives model and emblem by the side's tag.
+  Keys: 1 to n the sides; with two, 3 spectate and 4 auto-assign; with three or four, 5 and 6; 0 close. "Full" counts against
+  the smallest other side. Auto-assign takes the smallest side, of equals the one with the fewest people.
+
 15.10a The messages converted (kept in step with the plugins: every line here is a notice now; anything not here is still a line)
   Each row: a piece of the old line (the chat's "[STRATEGY] " left out), the kind (its icon), the priority and flags (OWN: the
   player's own, short and never held back; GOOD: good news), the popup's title. "a / b": what each side gets. A game without
