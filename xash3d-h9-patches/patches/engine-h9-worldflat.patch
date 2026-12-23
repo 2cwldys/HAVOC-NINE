@@ -312,7 +312,7 @@ index 25b4928..8e245c6 100644
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_sort_textures );
  	gEngfuncs.Cvar_RegisterVariable( &r_studio_drawelements );
 diff --git a/ref/gl/gl_rsurf.c b/ref/gl/gl_rsurf.c
-index f397d11..95cc847 100644
+index f397d11..a7333bc 100644
 --- a/ref/gl/gl_rsurf.c
 +++ b/ref/gl/gl_rsurf.c
 @@ -56,6 +56,12 @@ static gllightmapstate_t	gl_lms;
@@ -709,19 +709,29 @@ index f397d11..95cc847 100644
  static qboolean R_HasLightmap( void )
  {
  	if( r_fullbright->value || !WORLDMODEL->lightdata )
-@@ -1389,13 +1762,20 @@ static void R_BlendLightmaps( void )
+@@ -1355,6 +1728,9 @@ static void R_BlendLightmaps( void )
+ 	if( !R_HasLightmap() )
+ 		return;
+ 
++	// R_DrawBrushModel comes here too, for a door's own faces: the world's plain ones are R_DrawWorld's alone
++	const qboolean worldflat = r_worldflat.active && wb.active;
++
+ 	GL_SetupFogColorForSurfacesEx( r_detailtextures.value ? 3 : 2, 1.0f, true );
+ 
+ 	if( !r_lightmap->value )
+@@ -1389,13 +1765,20 @@ static void R_BlendLightmaps( void )
  	// render static lightmaps first
  	for( int i = 0; i < MAX_LIGHTMAPS; i++ )
  	{
 -		if( gl_lms.lightmap_surfaces[i] )
-+		if( gl_lms.lightmap_surfaces[i] || ( r_worldflat.active && flat.page[i] >= 0 ))
++		if( gl_lms.lightmap_surfaces[i] || ( worldflat && flat.page[i] >= 0 ))
  		{
  			GL_Bind( XASH_TEXTURE0, tr.lightmapTextures[i] );
  
  			if( wb.active )
  				WB_Begin( 5 );
  
-+			if( r_worldflat.active )
++			if( worldflat )
 +			{
 +				wb.texture = tr.lightmapTextures[i];
 +				for( int r = flat.page[i]; r >= 0; r = flat.face[r].next )
@@ -731,7 +741,7 @@ index f397d11..95cc847 100644
  			for( msurface_t *surf = gl_lms.lightmap_surfaces[i]; surf != NULL; surf = surf->info->lightmapchain )
  			{
  				if( wb.active && WB_Add( surf, tr.lightmapTextures[i] ))
-@@ -1856,6 +2236,9 @@ static void R_DrawTextureChains( void )
+@@ -1856,6 +2239,9 @@ static void R_DrawTextureChains( void )
  		texture_t *t = WORLDMODEL->textures[i];
  		if( !t ) continue;
  
@@ -741,7 +751,7 @@ index f397d11..95cc847 100644
  		msurface_t *s = t->texturechain;
  
  		if( !s || ( i == tr.skytexturenum ))
-@@ -3883,8 +4266,16 @@ loc0:
+@@ -3883,8 +4269,16 @@ loc0:
  		mleaf_t *pleaf = (mleaf_t *)node;
  		msurface_t **mark = pleaf->firstmarksurface;
  
@@ -760,7 +770,7 @@ index f397d11..95cc847 100644
  
  		// deal with model fragments in this leaf
  		if( pleaf->efrags )
-@@ -3909,6 +4300,9 @@ loc0:
+@@ -3909,6 +4303,9 @@ loc0:
  	// draw stuff
  	for( int i = firstsurface; i < firstsurface + numsurfaces; i++ )
  	{
@@ -770,7 +780,7 @@ index f397d11..95cc847 100644
  		msurface_t *surf = &WORLDMODEL->surfaces[i];
  
  		if( R_CullSurface( surf, &RI.frustum, clipflags ))
-@@ -4123,11 +4517,13 @@ void R_DrawWorld( void )
+@@ -4123,11 +4520,13 @@ void R_DrawWorld( void )
  
  	double start = gEngfuncs.pfnTime();
  	r_h9_fogcull = 0.0f;
@@ -784,7 +794,7 @@ index f397d11..95cc847 100644
  		r_h9_fogcull = R_H9FogCullDist();
  		R_RecursiveWorldNode( WORLDMODEL->nodes, RI.frustum.clipFlags );
  	}
-@@ -4292,6 +4688,8 @@ void GL_RebuildLightmaps( void )
+@@ -4292,6 +4691,8 @@ void GL_RebuildLightmaps( void )
  	if( !ENGINE_GET_PARM( PARM_CLIENT_ACTIVE ) )
  		return; // wait for worldmodel
  

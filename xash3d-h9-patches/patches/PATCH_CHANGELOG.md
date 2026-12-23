@@ -3877,3 +3877,19 @@ pressed, not at the start. The website's mod page and the approval list show the
 
 **Tried** in the renderer that paints into a picture, with the real h9_mods.c, at 1920x1080 and 1024x768, with 448 files too. NOT tried in a game. In the shipped
 xash.dll and menu.dll.
+
+### 2026-12-23 -- engine-h9-worldflat.patch: no map on The Specialists' own maps (fixed)
+
+What was wrong: on ts_dojo and other small maps floors, walls and roofs were missing with `h9_world_flat` 1, on both renderers, from one place and not
+from another. `R_BlendLightmaps` is not the world's alone: every brush entity with a lightmap (a door, a lamp, a sliding panel) goes through it as well,
+and each took the world's plain faces of the view into its own pass once more. There `wb.active` is off, so nobody began or ended the list. Once it was
+full, `WB_Flush` drew it in the middle of the entity and left the vertex arrays on; the next frame's texture pass then took its pointers for set. The list
+holds a whole map's corners: soon full on a small map with many such entities, hardly ever on h9_st_rustwater, the one map this was tried on before.
+
+What changed: `R_BlendLightmaps` takes the world's plain faces only in `R_DrawWorld`'s call (`worldflat`: `r_worldflat.active && wb.active`).
+
+Verified in the game, 1280x720, `h9_newrenderer` 1. ts_dojo, one view: 7,350 faces in a frame's lightmap passes before, for 350 in view. The same three
+spawn points with `h9_world_flat` 1 against 0: 37, 10 and 4 dB before (two of the three without the map), 31, 42 and 47 dB now; the first pair differs in
+the text on the screen and a thing that swings. ts_bikini at three places 37 to 43 dB, ts_awaken at one 44 dB; ts_casa and ts_neobaroque looked at. The
+old renderer looked at on ts_dojo. h9chain: every link applies plain. NOT measured: the time it saves. The browser build never had the fault: `WB_Ready` is off there
+(`XASH_EMSCRIPTEN`), and with it all of this patch.
