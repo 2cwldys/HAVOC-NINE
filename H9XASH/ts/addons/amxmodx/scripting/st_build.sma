@@ -710,8 +710,7 @@ clear_all()
 			dish_drop(s);
 		}
 	}
-	g_truck_slot[1] = -1;
-	g_truck_slot[2] = -1;
+	arrayset(g_truck_slot, -1, sizeof g_truck_slot);
 	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (g_truck_veh[side] && pev_valid(g_truck_veh[side]))
@@ -2876,9 +2875,12 @@ public fw_truck_damage(ent, inflictor, attacker, Float:damage, bits)
 	{
 		return HAM_IGNORED;
 	}
-	if (ent == g_truck_veh[1] || ent == g_truck_veh[2])
+	for (new s = 1; s <= St_Sides(); s++)
 	{
-		return HAM_SUPERCEDE;
+		if (ent == g_truck_veh[s])
+		{
+			return HAM_SUPERCEDE;
+		}
 	}
 	return HAM_IGNORED;
 }

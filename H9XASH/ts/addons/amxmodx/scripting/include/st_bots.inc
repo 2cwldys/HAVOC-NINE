@@ -209,7 +209,7 @@ stock St_BotKitDo(seen, armed, since, cls, as, extra, missing)
 stock St_BotLeaveScore(side, mine, other, aboard, alive)
 {
 	new score = 0;
-	if (side != 1 && side != 2)
+	if (!St_IsSide(side))
 	{
 		score = 1000;
 	}

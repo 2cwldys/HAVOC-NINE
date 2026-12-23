@@ -411,7 +411,7 @@ side_of(id)
 		return 0;
 	}
 	new t = pev(id, pev_team);
-	return (t == 1 || t == 2) ? t : 0;
+	return St_IsSide(t) ? t : 0;
 }
 
 bool:wants_feed(id)
@@ -1872,8 +1872,7 @@ mast_covers(side, const Float:at[3])
 // The sides' finished masts, and every enemy player and vehicle inside their rings marked as seen now.
 mast_sweep(Float:now)
 {
-	g_mast_n[1] = 0;
-	g_mast_n[2] = 0;
+	arrayset(g_mast_n, 0, sizeof g_mast_n);
 	if (!get_pcvar_num(g_cv_mast))
 	{
 		return;
@@ -1882,14 +1881,19 @@ mast_sweep(Float:now)
 	for (new b = 1; b <= most; b++)
 	{
 		new s, ent, kind, bool:alive, bool:ready;
-		if (st_building_info(b, s, ent, kind, alive, ready) && kind == ST_BLD_RADAR && alive && ready && (s == 1 || s == 2)
+		if (st_building_info(b, s, ent, kind, alive, ready) && kind == ST_BLD_RADAR && alive && ready && St_IsSide(s)
 			&& g_mast_n[s] < MAST_MAX && ent > 0 && pev_valid(ent))
 		{
 			pev(ent, pev_origin, g_mast_at[s][g_mast_n[s]]);
 			g_mast_n[s]++;
 		}
 	}
-	if (!g_mast_n[1] && !g_mast_n[2])
+	new masts = 0;
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		masts += g_mast_n[s];
+	}
+	if (!masts)
 	{
 		return;
 	}

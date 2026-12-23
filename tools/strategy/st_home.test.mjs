@@ -14,7 +14,7 @@ const INC = [path.join(ROOT, "src", "include", "st_home.inc"), path.join(ROOT, "
 const js = read(INC).replace(/\/\/.*$/gm, "").replace(/^#define (\w+)\s+(-?[\d.]+)\s*$/gm, "const $1 = $2;").replace(/^\s*#.*$/gm, "")
   .replace(/^stock (?:bool:)?(\w+)\(([^)]*)\)/gm, (m, n, a) => `function ${n}(${a.replace(/bool:/g, "")})`);
 assert.ok(!/\bstock\b|bool:|Float:/.test(js), "the include holds something this test cannot turn into JavaScript");
-const R = new Function(js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND, St_StuckStep, St_StuckWatch, St_StuckRing, ST_STUCK_RINGS, ST_STUCK_AT };")();
+const R = new Function("const St_Sides = () => 2;\n" + js + "\nreturn { St_HomeNeed, St_HomeKeep, ST_HOME_FAR, ST_HOME_WAIT, ST_HOME_OK, ST_HOME_SEND, St_StuckStep, St_StuckWatch, St_StuckRing, ST_STUCK_RINGS, ST_STUCK_AT };")();
 
 // rustwater's bases: side 1 at y -22300, side 2 at +22400; a player is where he is until he is sent
 const BASE = { 1: -22300, 2: 22400 };

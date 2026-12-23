@@ -344,8 +344,7 @@ library_path(path[], len)
 
 library_load()
 {
-	g_lib_n[1] = 0;
-	g_lib_n[2] = 0;
+	arrayset(g_lib_n, 0, sizeof g_lib_n);
 	new path[128];
 	library_path(path, charsmax(path));
 	new f = fopen(path, "rt");
@@ -678,7 +677,7 @@ player_tier()
 	new players = 0;
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (is_user_connected(p) && (st_side(p) == 1 || st_side(p) == 2))
+		if (is_user_connected(p) && St_IsSide(st_side(p)))
 		{
 			players++;
 		}
@@ -937,7 +936,7 @@ fac_reason(why, out[], len)
 /// 1 when a player who is not the commander may order for himself now (st_factory_who 0).
 bool:open_buy_allowed(id)
 {
-	return get_pcvar_num(g_cv_who) == 0 && (st_side(id) == 1 || st_side(id) == 2);
+	return get_pcvar_num(g_cv_who) == 0 && St_IsSide(st_side(id));
 }
 
 /// How far a player stands from the walls of a finished building of his side of one kind (the nearest): -1 when the side has none.
@@ -3788,7 +3787,7 @@ public nat_design_quote(plugin, params)
 	set_param_byref(3, 0);
 	set_param_byref(4, 0);
 	set_param_byref(5, -1);
-	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id) || (st_side(id) != 1 && st_side(id) != 2))
+	if (!active() || id < 1 || id > g_maxplayers || !is_user_connected(id) || !St_IsSide(st_side(id)))
 	{
 		return ST_DCHK_CHASSIS;
 	}

@@ -39,8 +39,10 @@ public st_phase_changed(old, now)
 {
 	if (now == ST_PHASE_LOBBY)
 	{
-		g_ready[1] = 0.0;
-		g_ready[2] = 0.0;
+		for (new s = 1; s <= ST_SIDES; s++)
+		{
+			g_ready[s] = 0.0;
+		}
 	}
 }
 

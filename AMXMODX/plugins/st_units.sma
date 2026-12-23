@@ -2355,8 +2355,7 @@ release_all(reason)
 /// The order dots of each side: the points of its units' orders, one per kind within SU_DOT_MERGE, at most SU_MAX_DOTS.
 build_dots()
 {
-	g_dotn[1] = 0;
-	g_dotn[2] = 0;
+	arrayset(g_dotn, 0, sizeof g_dotn);
 	for (new u = 0; u < g_n; u++)
 	{
 		new k = St_OrderDot(g_order[u]);
@@ -2442,10 +2441,8 @@ public st_phase_changed(old, now)
 			g_seln[id] = 0;
 			g_picked[id] = 0;
 		}
-		g_mark_group[1] = 0;
-		g_mark_group[2] = 0;
-		g_mark_ok[1] = false;
-		g_mark_ok[2] = false;
+		arrayset(g_mark_group, 0, sizeof g_mark_group);
+		arrayset(g_mark_ok, false, sizeof g_mark_ok);
 	}
 }
 

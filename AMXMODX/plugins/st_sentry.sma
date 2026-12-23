@@ -511,11 +511,11 @@ aim_point(id, Float:at[3])
 side_of(id)
 {
 	new s = st_side(id);
-	if (s != 1 && s != 2)
+	if (!St_IsSide(s))
 	{
 		s = tsm_side_of(id);
 	}
-	return (s == 1 || s == 2) ? s : 0;
+	return St_IsSide(s) ? s : 0;
 }
 
 /// A cloaked Recon (ts_matchmode hides him: EF_NODRAW, or rendered nearly see-through): the turret never sees him.

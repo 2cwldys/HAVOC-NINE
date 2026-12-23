@@ -14,7 +14,7 @@ const js = fs.readFileSync(path.join(ROOT, "src", "include", "st_bots.inc"), "la
   .replace(/^#define (\w+)\s+(\d+)\s*$/gm, "const $1 = $2;")
   .replace(/^stock (\w+)\(([^)]*)\)/gm, (_, n, a) => `function ${n}(${a.replace(/\[\]/g, "")})`).replace(/\bnew /g, "let ")
   .replace(/(\([^()]*(?:\([^()]*\)[^()]*)*\)) \/ (\d+)/g, "Math.trunc($1 / $2)");
-const R = new Function(js + "\nreturn { St_BotTarget, St_BotLeaveScore, St_EmptyStep, St_BotClassWant, St_BotClassWantLean, St_BotClassLean, St_BotClassNext, St_BotKitDo };")();
+const R = new Function("const St_IsSide = (n) => n === 1 || n === 2;\n" + js + "\nreturn { St_BotTarget, St_BotLeaveScore, St_EmptyStep, St_BotClassWant, St_BotClassWantLean, St_BotClassLean, St_BotClassNext, St_BotKitDo };")();
 
 test("63 bots and one slot for the next person, one bot fewer for each who joins", () => {
   assert.equal(R.St_BotTarget(63, 64, 1, 0), 63);

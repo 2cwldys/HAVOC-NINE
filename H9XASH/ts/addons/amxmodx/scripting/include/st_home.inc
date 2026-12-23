@@ -25,7 +25,7 @@
 /// admin) and is left alone until he is out; near: units to the nearest spot of his side, -1 when the side has none.
 stock St_HomeNeed(side, settled, bool:alive, bool:still, near)
 {
-	if (side < 1 || side > 2 || side == settled || !alive || still)
+	if (side < 1 || side > St_Sides() || side == settled || !alive || still)
 	{
 		return ST_HOME_WAIT;
 	}
@@ -73,7 +73,7 @@ stock St_StuckRing(last, bool:again)
 /// What stays of "settled": nothing without a side, nothing after a death before play (the next body is looked at again).
 stock St_HomeKeep(side, settled, bool:alive, bool:before_play)
 {
-	if (side < 1 || side > 2 || (before_play && !alive))
+	if (side < 1 || side > St_Sides() || (before_play && !alive))
 	{
 		return 0;
 	}

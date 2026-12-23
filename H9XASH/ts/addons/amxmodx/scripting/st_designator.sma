@@ -126,7 +126,7 @@ arty_max()
 bool:has_it(id)
 {
 	new amount;
-	return is_user_alive(id) && (st_side(id) == 1 || st_side(id) == 2) && !st_vehicle_seat(id) && st_kit_gadget(id, amount) == ST_GADGET_DESIGNATOR;
+	return is_user_alive(id) && St_IsSide(st_side(id)) && !st_vehicle_seat(id) && st_kit_gadget(id, amount) == ST_GADGET_DESIGNATOR;
 }
 
 Float:flat(const Float:a[3], const Float:b[3])

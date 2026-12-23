@@ -2612,7 +2612,7 @@ public nat_trucks()
 public nat_truck()
 {
 	new veh = get_param(1);
-	for (new side = 1; g_live && veh > 0 && side <= 2; side++)
+	for (new side = 1; g_live && veh > 0 && side <= St_Sides(); side++)
 	{
 		for (new k = 0; k < SP_TR; k++)
 		{
