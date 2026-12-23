@@ -4,6 +4,9 @@
 .in-game .mods-head .section-title { font-size: 1.6rem; }
 
 .mods-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.25rem; }
+/* no line with a word or two alone: short texts in even lines, long ones without a stray last word */
+.mods-page p, .mods-page li, .mods-page dd { text-wrap: pretty; }
+.mods-page .mods-say, .mods-page .mods-hint, .mods-page .forum-row-meta, .mods-page .mods-gate > p, .mods-page h1, .mods-page h2, .mods-page h3 { text-wrap: balance; }
 .mods-tabs { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
 .mods-page .mods-tabs a { padding: 0.35rem 0; color: var(--text-dim); font: 600 1.05rem var(--font-body); text-decoration: none; border-bottom: 2px solid transparent; }
 .mods-page .mods-tabs a:hover { color: #fff; }

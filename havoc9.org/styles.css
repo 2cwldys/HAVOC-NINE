@@ -1232,6 +1232,12 @@ h1, h2, h3, h4 {
   }
 }
 
+/* the narrowest screens with the whole menu: one line even with the longest player name */
+@media (min-width: 1241px) and (max-width: 1365px) {
+  .nav .nav-links { column-gap: 0.75rem; }
+  .nav .nav-links .h9a-name { max-width: 8.5rem; }
+}
+
 @media (min-width: 769px) and (max-width: 1240px) {
   .nav-toggle {
     display: flex;

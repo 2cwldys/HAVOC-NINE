@@ -108,7 +108,7 @@
 
   async function gate() {
     title("Mods");
-    const what = el("p", { class: "mods-say" }, "Maps, models, sounds and textures made by HAVOC 9 players. You install them from the game: Browse Content in the main menu.");
+    const what = el("p", { class: "mods-say" }, "Maps, models, sounds and textures made by HAVOC 9 players. Install them in the game: main menu, Browse Content.");
     if (!me.open && !(me.account && me.account.admin)) return show(what, el("p", null, "The mods page is not open yet."));
     const text = await terms();
     if (!me.account) {
