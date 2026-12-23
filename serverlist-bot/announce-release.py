@@ -94,7 +94,9 @@ def main():
     # the link to this build's patch notes, when the site has them and an admin has the automatic notes on
     notes = None
     try:
-        with urllib.request.urlopen("https://havoc9.org/api/forum/patchnotes/link?version=" + build, timeout=10) as r:
+        ask = urllib.request.Request("https://havoc9.org/api/forum/patchnotes/link?version=" + build,
+                                     headers={"User-Agent": "H9-announce-release"})  # the site refuses Python's own name (403)
+        with urllib.request.urlopen(ask, timeout=10) as r:
             notes = json.loads(r.read().decode("utf-8")).get("url")
     except (OSError, ValueError, AttributeError):
         pass
