@@ -244,7 +244,7 @@
     {
       "kind": "amxx",
       "file": "st_antiveh.amxx",
-      "sha256": "b44cd16f12269bd9e936316f730ae682c1362ecd8a457983a699e699febbe5ad",
+      "sha256": "4a1766efbbe0b47c8734819eb2c9d17e870c6107930985c78a4929e24934370b",
       "note": "build 1.74"
     },
     {
@@ -460,7 +460,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "40f31ed6101b12c559e2e01298366559e7cf5c0d2510d644039fdbacc1ba491e",
+      "sha256": "1ee62e02785da8dab33b1c0780ec12815a4c8629b00cf57e0bd4a5f028c9f04a",
       "note": "build 1.74"
     },
     {
@@ -520,7 +520,7 @@
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "257872dd475b01f4be78c02088cea0b4888e389e311d4c69f2a1548a59736cfd",
+      "sha256": "e942b9f4dbc5b78ce23b7ff20ff66ec8a25ae4d6326683384b8cbfaf1ed62c9f",
       "note": "build 1.74"
     },
     {
