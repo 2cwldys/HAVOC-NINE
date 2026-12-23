@@ -66,3 +66,11 @@ test("version 2: a zone's bytes are the ones h9_strategy_calc.h takes apart", ()
     assert.deepEqual([bits(s) & 7, (bits(s) >> 3) & 7, (bits(s) >> 6) & 1, base(s)], [o, t, d, b]);
   }
 });
+
+test("a node's byte: two sides as before, four sides owner | state << 3", () => {
+  const byte = stock("St_NodeByte");
+  for (let o = 0; o <= 4; o++) for (const st of [0, 1, 2]) {
+    assert.equal(byte(o | (st << 3), true), o | (st << 3));
+    if (o <= 2) assert.equal(byte(o | (st << 3), false), o | (st << 2));
+  }
+});

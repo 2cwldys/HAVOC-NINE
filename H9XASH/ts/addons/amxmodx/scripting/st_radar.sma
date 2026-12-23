@@ -886,7 +886,7 @@ node_state(n)
 			}
 		}
 	}
-	return owner | (nst << 2);
+	return owner | (nst << 3);
 }
 
 send_zones(id)
@@ -976,7 +976,7 @@ send_nodes(id)
 		for (new n = first; n <= last; n++)
 		{
 			w_byte(n);
-			w_byte(node_state(n));
+			w_byte(St_NodeByte(node_state(n), g_v4));
 		}
 		w_send(id);
 	}
@@ -1334,7 +1334,7 @@ changed_nodes()
 		}
 		g_nstate[k] = s;
 		w_byte(k);
-		w_byte(s);
+		w_byte(St_NodeByte(s, g_v4));
 		n++;
 	}
 	if (n)

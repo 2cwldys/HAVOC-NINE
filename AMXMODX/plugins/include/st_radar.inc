@@ -66,6 +66,12 @@ stock St_ZoneBase(s)
 	return (s >> 6) & 7;
 }
 
+/// A node as kept is owner | state << 3; the byte sent: the same with four sides, owner | state << 2 with two.
+stock St_NodeByte(s, v4)
+{
+	return v4 ? s : ((s & 3) | ((s >> 3) << 2));
+}
+
 /// Whether the mast's sweep takes it, by the two switches (st_radar_mast_mutants, st_radar_mast_soldiers).
 stock bool:St_MastTakes(code, mutants, soldiers)
 {
