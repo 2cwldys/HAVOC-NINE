@@ -540,11 +540,12 @@ echo   3 H9TE client
 REM 4. The Xash overlay.
 call :commands || exit /b 1
 call :confonts || exit /b 1
-robocopy "%XASH%\overlay" "%H9%" /E /XF networking.ini /NJH /NJS /NDL /NFL /NP >nul
+robocopy "%XASH%\overlay" "%H9%" /E /XF networking.ini terms_seen.ini /NJH /NJS /NDL /NFL /NP >nul
 if errorlevel 8 exit /b 1
-REM networking.ini is the player's file once it exists: a fresh install gets the template,
+REM networking.ini and terms_seen.ini are the player's files once they exist: a fresh install gets the template,
 REM and a rebuild keeps whatever was edited there.
 if not exist "%H9%\networking.ini" copy /y "%XASH%\overlay\networking.ini" "%H9%\" >nul
+if not exist "%H9%\terms_seen.ini" copy /y "%XASH%\overlay\terms_seen.ini" "%H9%\" >nul
 echo   4 Xash overlay
 exit /b 0
 
@@ -567,9 +568,10 @@ if errorlevel 8 exit /b 1
 echo   3 H9TE client
 call :commands || exit /b 1
 call :confonts || exit /b 1
-robocopy "%XASH%\overlay" "%H9%" /E /XO /XF networking.ini /NJH /NJS /NDL /NFL /NP >nul
+robocopy "%XASH%\overlay" "%H9%" /E /XO /XF networking.ini terms_seen.ini /NJH /NJS /NDL /NFL /NP >nul
 if errorlevel 8 exit /b 1
 if not exist "%H9%\networking.ini" copy /y "%XASH%\overlay\networking.ini" "%H9%\" >nul
+if not exist "%H9%\terms_seen.ini" copy /y "%XASH%\overlay\terms_seen.ini" "%H9%\" >nul
 echo   4 Xash overlay
 exit /b 0
 

@@ -178,6 +178,10 @@ def make_base(T):
     w(S, "ts/config.cfg",
       'name "RealPlayer"\r\nrcon_password "hunter2"\r\nsensitivity "3"\r\ncl_h9_userid "abc123"\r\n'
       'connect 8.8.8.8:27015\r\nsetinfo "_pw" "x"\r\nbind "x" "+use"\r\n')
+    # this player said Yes to the mods pages' terms, and has mods: neither ever ships
+    w(S, "terms_seen.ini", "terms_seen = 1\r\n")
+    w(S, "ts_mods/mods.lst", "on 17\r\n")
+    w(S, "ts_mods/17/42/maps/mine.txt", "mine\r\n")
     w(S, "networking.ini", "[net]\r\nserver=1.2.3.4\r\nport=27015\r\nlocal=192.168.1.5\r\n")
     w(S, "ts/tempdecal.wad", b"WAD3" + struct.pack("<ii", 0, 12))
     # kept, and scrubbed line by line
@@ -263,6 +267,7 @@ def add_stock(T):
       'name "Stock"\r\nrcon_password "stockpw"\r\nbind "z" "+jump"\r\nhost 5.5.5.5\r\n')
     w(T, "reTS/game/ts/tempdecal.wad", b"WAD3" + struct.pack("<ii", 0, 12))
     w(T, "xash3d-h9-patches/overlay/networking.ini", "[net]\r\nport=27015\r\n")
+    w(T, "xash3d-h9-patches/overlay/terms_seen.ini", "; stock\r\n\r\nterms_seen = 0\r\n")
     w(T, "xash3d-h9-patches/overlay/h9xash.sh", "#!/bin/bash\r\necho overlay\r\n")
     w(T, "xash3d-h9-patches/overlay/h9_userid.sh", "#!/bin/bash\r\necho id\r\n")
     w(T, "xash3d-h9-patches/overlay/README_LINUX.txt", "overlay readme\r\n")
@@ -633,7 +638,7 @@ def skipped_names_absent(label, ms):
     leak_names = ("user_id.ini", "device_id.ini", "listip.cfg", "video.cfg", "mail.env", "thumbs.db", "system.reg",
                   ".gitattributes", ".xash_id", "custom.hpk", "h9_presence.cfg", "h9_presence.key", "h9_presence_dev.key", "arp_h9_spot.txt", "x_resolved.cfg")
     leak_dirs = ("logs", "save", "screenshots", "downloads", "node_modules", "drive_c", "userconfig.d", ".h9xash-updater",
-                 "ts_downloads", "sqlite3")
+                 "ts_downloads", "ts_mods", "sqlite3")
     leak_ext = (".log", ".bak", ".bak_2", ".env", ".key", ".dem", ".sav", ".tmp", ".orig", ".pid",
                 ".sq3", ".sqlite", ".sqlite3", ".db", ".sq3-journal", ".sqlite3-wal", ".db-shm")
     leaked = []
@@ -835,6 +840,8 @@ def main():
         check(b"Stock" in cfg and b"stockpw" not in cfg and b"5.5.5.5" not in cfg and b"+jump" in cfg,
               tag + "ts/config.cfg is the stock one, scrubbed")
         check(d["H9XASH/networking.ini"]["data"] == b"[net]\r\nport=27015\r\n", tag + "networking.ini is the overlay template")
+        check(d["H9XASH/terms_seen.ini"]["data"] == b"; stock\r\n\r\nterms_seen = 0\r\n", tag + "terms_seen.ini is the overlay template, with 0")
+        check(not [n for n in d if n.startswith("H9XASH/ts_mods")], tag + "no mods of this player")
         check("H9XASH/ts/tempdecal.wad" in d, tag + "tempdecal.wad comes from the stock copy")
         check(r.stage is not None and os.path.isfile(os.path.join(r.stage, "h9_userid.sh"))
               and open(os.path.join(r.stage, "h9_userid.sh"), "rb").read() == b"#!/bin/bash\necho id\n",
@@ -846,6 +853,7 @@ def main():
         heading(tag + "stock files, overlay and a Wine package")
         lz = dict((m["name"], m) for m in read_zip(os.path.join(r.out, "H9XASH-linux.zip")))
         check(lz["H9XASH/h9_userid.sh"]["data"] == b"#!/bin/bash\necho id\n", tag + "the Wine package holds the overlay's h9_userid.sh, LF")
+        check(b"terms_seen = 0" in lz["H9XASH/terms_seen.ini"]["data"], tag + "the Wine package's terms_seen.ini holds 0")
         check(lz["H9XASH/h9xash.sh"]["data"] == b"#!/bin/bash\necho wine\n", tag + "H9XASH's own h9xash.sh goes out (LF), not the overlay's")
         rules_unix_zip(tag + "H9XASH-linux.zip", os.path.join(r.out, "H9XASH-linux.zip"), native=False)
 

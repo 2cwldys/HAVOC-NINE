@@ -79,7 +79,7 @@ GAMEDIR = os.environ.get("WEB_GAMEDIR") or "ts"
 
 # Never served, whatever the rules below say: the run stops before writing if one is selected.
 NEVER_NAMES = {"ts_advertise.cfg", "user_id.ini", "userid_resolved.cfg", "bot.pid", "mail.env",
-               "accounts.json", ".xash_id", "networking.ini"}
+               "accounts.json", ".xash_id", "networking.ini", "terms_seen.ini"}
 NEVER_EXT = (".key", ".env", ".pem")
 
 # Under ts\ and valve\: folders that are the server's, a player's own (saves, the engine's font

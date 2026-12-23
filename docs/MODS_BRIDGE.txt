@@ -68,6 +68,17 @@ update    yes  yes       the same, for a mod that is installed; the old one stay
 remove    yes  no        asks the player, then removes (6.)
 on, off   yes  no        for the next start of the game; not asked, it can be undone with one click
 
+One more message, which asks for nothing:
+    chrome.webview.postMessage( { h9mods: 1, do: "terms", version: 1 } )
+version is here the version of the terms the linked account has said Yes to, a whole number from 1
+to 999. Exactly these three fields. The page sends it once each time it is loaded, after the answer
+to "hello", and only when the site has the account's Yes stored: right after a click on Yes, or on
+opening when it was given earlier, on the website too. The game writes the number into
+H9XASH\terms_seen.ini ("terms_seen = 1"; 0 in a new client) and answers nothing; the same number
+again changes nothing. The file only saves the game showing its own line about the terms. The site
+never asks for it and goes by the account's own Yes: without one the page shows the terms, whatever
+the file says. New terms: the site asks again and then sends 2. A missing or broken file is 0.
+
 id and version are whole numbers from 1 to 2147483647, not texts ("17" is refused).
 version is the release number: the site counts each release of a mod, 1, 2, 3 ... It is never the
 author's own version text ("1.2"), which may stay the same (a shadow patch) or go down (a roll back).
@@ -210,6 +221,9 @@ The Uninstall button and this list use one and the same routine. It gets a numbe
 nothing else, takes the folder from the game's own record of that mod, deletes only
 ts_mods\<number>\, does not follow links out of it, and never touches ts_mods\local\.
 No copy is kept.
+"Uninstall all" in the game's own window goes through the same routine, mod by mod. Mods the
+player put in by hand go with it only when he has ticked their own box; no page and no list can
+ask for that. terms_seen.ini stays.
 
 
 7. On the player's disk
@@ -227,7 +241,7 @@ H9XASH\ts_mods\
     local\<name>\maps\...    put in by hand, laid out as in ts\
 
 Allowed in a mod, everything else makes the game refuse the whole mod:
-    maps\                    .bsp .txt (not the name of one the game has)
+    maps\                    .bsp .txt (not the name of one the game has), no folders in it
     models\                  .mdl
     sound\                   .wav .mp3 .ogg
     sprites\                 .spr

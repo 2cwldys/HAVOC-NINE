@@ -54,6 +54,9 @@ H9XASH/**/save/
 H9XASH/**/logs/
 H9XASH/**/screenshots/
 H9XASH/ts_downloads/
+# The player's mods, and which version of the mods pages' terms was agreed to (the template: xash3d-h9-patches/overlay).
+H9XASH/ts_mods/
+H9XASH/terms_seen.ini
 H9XASH/*.log
 H9XASH/ts/menu_music_resolved.cfg
 

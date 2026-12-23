@@ -11,6 +11,7 @@
       *.env (a server's h9web key), ban lists (listip.cfg, banned.cfg);
     - a player's own files: config.cfg (any folder), video.cfg, opengl.cfg, the console
       history, the server history and favorites, saves, screenshots, demos, downloads,
+      mods (ts_mods), the version of the mods pages' terms agreed to (terms_seen.ini),
       the font cache, the spray cache, AMXX stats and vaults, RCBot's player-name list;
     - databases: Apollo RP's SQLite database (ts\addons\amxmodx\data\sqlite3\arp.sq3: a server's accounts,
       wallets and inventories) and any other *.sq3, *.sqlite or *.db file, with its -journal, -wal and
@@ -22,7 +23,7 @@
   A new player then starts from the stock files a fresh install would have:
     - ts\config.cfg from TS 3.0: H9XASH\ts\config.stock.cfg, or reTS\game\ts or ts3.0\ts
       beside H9XASH;
-    - networking.ini from the overlay template (xash3d-h9-patches\overlay);
+    - networking.ini and terms_seen.ini from the overlay templates (xash3d-h9-patches\overlay);
     - tempdecal.wad from TS 3.0, when there is one.
   Every config-like file left (.cfg .ini .lst .rc .json) is then scrubbed line by line:
   a line is removed when it sets a password, key, token, secret or player id, holds a
@@ -62,7 +63,7 @@
   the build and every file's path, size, SHA-256 and mode, and each distinct file once,
   named by its SHA-256. havoc9.org serves that folder as /files/, and the updater downloads
   only the files a player's folder lacks or has changed. The files a new player starts from
-  (the stock config.cfg, networking.ini and tempdecal.wad above) go in as seeds, which the
+  (the stock config.cfg, networking.ini, terms_seen.ini and tempdecal.wad above) go in as seeds, which the
   updater puts only where a player has none. Files neither this release nor the one before
   it names are removed. Copy the folder to the site's files/ (tools\updater\
   README_UPDATER.txt, section 3).
@@ -193,7 +194,7 @@ $UpdaterExe = Join-Path $OutDir 'H9XASH-Updater.exe'
 # ---- rules ----------------------------------------------------------------------------
 
 # Folders left out wherever they are.
-$SkipDirNames = @('logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'downloads',
+$SkipDirNames = @('logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
     '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules')
 # Folders left out at this path under H9XASH. Each is made again, empty, when $RecreateDirs lists it.
 # webview2\data is the splash MOTD's embedded browser's own files; webview2\runtime a player's own WebView2 runtime.
@@ -209,7 +210,7 @@ $SkipNames = @(
     'config.cfg', 'video.cfg', 'opengl.cfg', 'custom.hpk', 'voice_ban.dt', 'tempdecal.wad',
     'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
     'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
-    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
     # DF_admins.txt holds real player ids + the admin password (it is gitignored); only DF_admins.example.txt ships.
     'df_admins.txt',
     'thumbs.db', 'desktop.ini', '.ds_store',
@@ -252,6 +253,8 @@ $SkipNames += @('plugins-arp.ini', 'custom.cfg', 'custom.ini', 'plugins-custom.i
 $Replacements = @(
     @{ At = 'ts\config.cfg'; From = @('H9XASH\ts\config.stock.cfg', 'reTS\game\ts\config.cfg', 'ts3.0\ts\config.cfg'); Fallback = 'scrub' },
     @{ At = 'networking.ini'; From = @('xash3d-h9-patches\overlay\networking.ini'); Fallback = 'scrub' },
+    # which version of the mods pages' terms this player agreed to: a new player's is always the template's 0
+    @{ At = 'terms_seen.ini'; From = @('xash3d-h9-patches\overlay\terms_seen.ini'); Fallback = 'drop' },
     @{ At = 'ts\tempdecal.wad'; From = @('reTS\game\ts\tempdecal.wad', 'ts3.0\ts\tempdecal.wad'); Fallback = 'drop' },
     # Mozilla's list as shipped: h9_cacerts.ps1 makes H9XASH's copy, with the building PC's own certificates in it, so
     # H9XASH's is never the one to ship. The final scan checks what went in (Get-CertificateStops)

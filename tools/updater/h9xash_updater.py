@@ -51,9 +51,10 @@ LFS_POINTER = b'version https://git-lfs.github.com/spec/v1'
 HEX64 = re.compile(r'^[0-9a-f]{64}$')
 
 # What the git cache checks out: H9XASH itself, plus the few repo files the updater reads (the
-# release's own build number, the packer's rules, the stock networking.ini a new install starts from).
+# release's own build number, the packer's rules, the stock networking.ini and terms_seen.ini a new
+# install starts from).
 SPARSE_PATTERNS = ['/.gitattributes', '/H9XASH/', '/VERSION.txt', '/stage-h9xash.ps1',
-                   '/xash3d-h9-patches/overlay/networking.ini']
+                   '/xash3d-h9-patches/overlay/networking.ini', '/xash3d-h9-patches/overlay/terms_seen.ini']
 
 
 class UpdaterError(Exception):
@@ -65,7 +66,7 @@ class UpdaterError(Exception):
 # to one player or one server and is never installed, overwritten, removed or rolled back here.
 # The release's own stage-h9xash.ps1 is read too, and whatever it adds joins these lists.
 
-SKIP_DIR_NAMES = ['logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'downloads',
+SKIP_DIR_NAMES = ['logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
                   '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules',
                   'drive_c', 'dosdevices', STATE_DIR]
 SKIP_DIR_PATHS = ['presets\\backup', 'ts\\addons\\amxmodx\\data\\vault', 'ts\\addons\\amxmodx\\data\\sqlite3', 'webview2\\data',
@@ -76,7 +77,7 @@ SKIP_NAMES = ['console_history.txt', 'history_servers.lst', 'favorite_servers.ls
               'config.cfg', 'video.cfg', 'opengl.cfg', 'custom.hpk', 'voice_ban.dt', 'tempdecal.wad',
               'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
               'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
-              'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+              'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
               'thumbs.db', 'desktop.ini', '.ds_store',
               '.gitattributes', 'system.reg', 'user.reg', 'userdef.reg', '.update-timestamp',
               # Legacy Roleplay: H9_RpMode.amxx's plugin list and the server owner's own files in configs\arp-legacy
@@ -648,8 +649,8 @@ class GitSource(Source):
         return os.path.join(self.dir, 'stage-h9xash.ps1')
 
     def seed_sources(self, rel):
-        if rel.lower() == 'networking.ini':
-            return [os.path.join(self.dir, 'xash3d-h9-patches', 'overlay', 'networking.ini')]
+        if rel.lower() in ('networking.ini', 'terms_seen.ini'):
+            return [os.path.join(self.dir, 'xash3d-h9-patches', 'overlay', rel.lower())]
         return []
 
     def cleanup(self):
@@ -768,7 +769,7 @@ class ZipSource(Source):
         return None
 
     def seed_sources(self, rel):
-        if rel.lower() in ('networking.ini', 'ts\\tempdecal.wad'):
+        if rel.lower() in ('networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad'):
             return [os.path.join(self.root, native(rel))]
         return []
 
@@ -996,7 +997,7 @@ class WebSource(Source):
 # Files a new install starts from, copied only when the install has none: the player edits them
 # afterwards, so they are never owned, replaced or removed. (h9xash.bat makes ts\config.cfg from
 # ts\config.stock.cfg itself.)
-SEEDS = ['networking.ini', 'ts\\tempdecal.wad']
+SEEDS = ['networking.ini', 'terms_seen.ini', 'ts\\tempdecal.wad']
 
 
 # ---- manifests ---------------------------------------------------------------------------------

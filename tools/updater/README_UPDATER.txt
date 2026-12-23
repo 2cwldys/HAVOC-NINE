@@ -106,8 +106,8 @@ publish_files.py writes:
   <sha256>                each distinct file once, named by its SHA-256
   .htaccess               the rule below, for an Apache host
 
-The files a new player starts from (the stock config.cfg, networking.ini and tempdecal.wad) go in as
-seeds: the updater puts one only where the folder has none. A new file is written under a temporary
+The files a new player starts from (the stock config.cfg, networking.ini, terms_seen.ini and
+tempdecal.wad) go in as seeds: the updater puts one only where the folder has none. A new file is written under a temporary
 name and checked before it is renamed; every file is in place before the manifest that names it,
 and files that neither this build nor the one before it names are removed after it, so a player in
 the middle of an update can always finish it. The first publish copies about 1.2 GB; later ones only
@@ -162,9 +162,9 @@ updater never installs, replaces, removes or rolls it back, whatever a manifest 
 lists:
 
   - ids: user_id.ini, device_id.ini, .xash_id, every *_resolved.cfg;
-  - settings: config.cfg (in any folder), video.cfg, opengl.cfg, networking.ini;
+  - settings: config.cfg (in any folder), video.cfg, opengl.cfg, networking.ini, terms_seen.ini;
   - your own files: the console history, the server history and favorites, saves, screenshots,
-    demos, downloads (ts_downloads), the font cache, your spray (ts\tempdecal.wad), the spray cache
+    demos, downloads (ts_downloads), your mods (ts_mods), the font cache, your spray (ts\tempdecal.wad), the spray cache
     (custom.hpk), voice_ban.dt;
   - a server's: ts_advertise.cfg, h9_presence.cfg, Legacy Roleplay's plugin list (configs\plugins-arp.ini)
     and its owner's own custom.cfg, custom.ini and plugins-custom.ini (configs\arp-legacy, docs\LEGACY_ROLEPLAY.txt),

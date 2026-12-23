@@ -76,6 +76,8 @@ H9XASH/ts/materials
 **/favorite_servers.lst
 **/xashcomm.lst
 **/networking.ini
+**/terms_seen.ini
+**/ts_mods
 **/*_resolved.cfg
 **/userid_resolved.cfg
 

@@ -80,7 +80,7 @@ def lower_rules(items):
 
 # Folders left out wherever they are.
 SKIP_DIR_NAMES = lower_rules([
-    'logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'downloads',
+    'logs', 'save', 'screenshots', 'scrshots', 'ts_downloads', 'ts_mods', 'downloads',
     '.fontcache', 'userconfig.d', '__pycache__', '.venv', 'venv', '.git', 'node_modules',
     # a Wine prefix someone keeps inside H9XASH
     'drive_c', 'dosdevices',
@@ -108,7 +108,7 @@ SKIP_NAMES = set(lower_rules([
     'config.cfg', 'video.cfg', 'opengl.cfg', 'custom.hpk', 'voice_ban.dt', 'tempdecal.wad',
     'tsstats.dat', 'vault.ini', 'bot_playerids.ini',
     'ts_advertise.cfg', 'ts_advertise_local.cfg', 'h9_presence.cfg',
-    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini',
+    'listip.cfg', 'banned.cfg', 'mail.env', 'accounts.json', 'networking.ini', 'terms_seen.ini',
     # DF_admins.txt holds real player ids + the admin password (it is gitignored); only DF_admins.example.txt ships.
     'df_admins.txt',
     'thumbs.db', 'desktop.ini', '.ds_store',
@@ -135,6 +135,8 @@ REPLACEMENTS = [
      'sources': ['H9XASH/ts/config.stock.cfg', 'reTS/game/ts/config.cfg', 'ts3.0/ts/config.cfg'],
      'fallback': 'scrub'},
     {'at': 'networking.ini', 'sources': ['xash3d-h9-patches/overlay/networking.ini'], 'fallback': 'scrub'},
+    # which version of the mods pages' terms this player agreed to: a new player's is always the template's 0
+    {'at': 'terms_seen.ini', 'sources': ['xash3d-h9-patches/overlay/terms_seen.ini'], 'fallback': 'drop'},
     {'at': 'ts/tempdecal.wad', 'sources': ['reTS/game/ts/tempdecal.wad', 'ts3.0/ts/tempdecal.wad'],
      'fallback': 'drop'},
     # Mozilla's list as shipped: the launchers make H9XASH's copy, with the building machine's own certificates in it, so
