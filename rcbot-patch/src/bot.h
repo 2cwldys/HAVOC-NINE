@@ -62,6 +62,7 @@
 #include "bot_hand.h"
 #include "bot_ground.h"
 #include "bot_frag.h"
+#include "bot_cover.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
@@ -3276,6 +3277,13 @@ public:
 	int FragGroupAt(const Vector& vPlace);
 
 	frag::State m_Frag;
+
+	// Suppressing fire and low cover on Strategy's maps (rcbot-patch CHANGE 51, bot.cpp, COVER; bot_cover.h has the rules)
+	void CoverThink();
+	void CoverMove();
+	bool CoverClear(const Vector& vPlace) const;
+
+	cover::State m_Cover;
 
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the

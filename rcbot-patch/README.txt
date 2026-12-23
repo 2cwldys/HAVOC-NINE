@@ -1622,6 +1622,26 @@ rcbot_st_rockets (CHANGE 38 and 49) is 1 by default since 22 December 2026; 0 tu
 A bot has a launcher only while st_antiveh gives it one, st_rocket_light 1. Not tried in a game.
 
 ===============================================================================
+CHANGE 51: STRATEGY -- SUPPRESSING FIRE AND LOW COVER (rcbot-ts-cover.patch)
+===============================================================================
+
+    cover:: (bot_cover.h, new); CBot::CoverThink, CoverMove, CoverClear (bot.cpp); rcbot_st_suppress, rcbot_st_cover (dll.cpp)
+
+On Strategy's maps, bots on foot. Roamers, a Mech and other modes are as before.
+SUPPRESSING FIRE (rcbot_st_suppress 1): the enemy a bot fought goes out of its sight, 300 to 2000 units off. From 0.3 to 4 seconds after that it
+may fire bursts for 2.6 seconds at the place where it last saw him; it never knows more than that place. Only with somebody of its side within
+1200 units of it or of the place, at most two of a side at one place, with nobody of its side in the line, nothing but his cover in the way, no
+haze or smoke between, and with 40 rounds left at least. It walks on meanwhile; with the M60 or the MG42 it kneels and stays. Then 5 seconds' pause.
+LOW COVER (rcbot_st_cover 1): something low (sandbags, a wreck, a wall to the chest) stands within 110 units of a bot, between it and the enemy it
+sees, and he is farther than 350: it stays up to 7 seconds, up for 2 to fire, down for 1.1, at once when it is hit, and 2 to load. When nobody shows it goes on.
+Then its order has the say for 9 seconds. It looks for no cover: it uses what it comes by.
+Its aim at an enemy in sight is not changed. The AI soldiers (msscript) are not: they kneel and suppress no more than before.
+Cost: five looks a second for a bot with an enemy in sight or just lost, one trace each and one more while it fires; the smoke and those near are
+looked at only when all else says yes. Counted, not measured.
+Tested: rcbot-patch\test\test_bot_cover.cpp, 604 checks, 0 failed (built as a library and called from python: no program is started).
+Not tried in a game. 0 each: as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1670,14 +1690,15 @@ REBUILDING
     git apply rcbot-ts-sides.patch
     git apply rcbot-ts-rocketfriends.patch
     git apply rcbot-ts-rocketson.patch
+    git apply rcbot-ts-cover.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-two together give, file for file, the source in src\;
+In this order. The forty-three together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-two applied to the working
+apply those to the working tree, without --index (all forty-three applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-two, CHANGE 50 included.
+the build of all forty-three, CHANGE 51 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

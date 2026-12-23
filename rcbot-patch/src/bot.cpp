@@ -3690,6 +3690,7 @@ void CBot::SpawnInit(const bool bInit)
 	// The Mech's weapons are announced again with the next life's ResetHUD (CHANGE 13).
 	m_Mech.reset();
 	m_Frag = frag::State();
+	m_Cover = cover::State();
 
 	// Nothing of the objective post it had in its last life (CHANGE 11).
 	if (!bInit && m_pEdict != nullptr)
@@ -5195,6 +5196,10 @@ void CBot::Think()
 	// the frag grenade of a Strategy kit (CHANGE 39)
 	if (m_Mech.owns(frag::WPN) || m_Frag.watchTo > 0.0f)
 		FragThink();
+
+	// low cover, and fire where the enemy went out of sight (CHANGE 51)
+	if (gBotGlobals.IsMod(MOD_TS))
+		CoverThink();
 
 	// if no new buttons pressed before this statement
 	// reset buttons
@@ -13416,6 +13421,8 @@ void CBot::RunPlayerMove()
 		}
 	}*/
 
+	CoverMove();   // (CHANGE 51)
+
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
 	// unstuck strafes at full speed): the forward and side moves together are what a player's walk
@@ -13914,6 +13921,290 @@ namespace
 
 		return 5;
 	}
+}
+
+// COVER (CHANGE 51)
+//
+// On Strategy's maps, for bots on foot. SUPPRESSING FIRE (rcbot_st_suppress): the enemy it fought is out of its sight; for 2.6 seconds it fires bursts at the
+// place where it last saw him while others of its side are near, two of them at one place at the most, with nobody of its side in the line and with enough
+// rounds kept. It walks on meanwhile; with a machine gun it kneels and stays. LOW COVER (rcbot_st_cover): with something low between it and an enemy
+// farther than 350 it stays up to seven seconds, up to fire, down to load, when it is hit and in between. Its aim at what it sees is not changed.
+// Cost: five looks a second, one trace each and only with an enemy in sight or lost a moment ago; the count of those near only when all else says yes.
+namespace
+{
+	constexpr int COVER_SIDE_FIRES = 8;
+	constexpr float COVER_TURN = 400.0f;          // degrees a second
+	constexpr float COVER_SPREAD = 26.0f;         // units round the place, a burst
+
+	struct CoverFire
+	{
+		float fUntil = 0.0f;
+		Vector vPlace = Vector(0, 0, 0);
+	};
+
+	CoverFire g_CoverFires[objplan::SIDES_MOST + 1][COVER_SIDE_FIRES];
+	int g_iCoverNext[objplan::SIDES_MOST + 1] = {};
+
+	bool CoverHeavyGun(const int iType) { return iType == 32 || iType == 42; }   // the M60 and the MG42
+}
+
+// Whether rounds from the bot's gun get to a place, or to what stands right before it, and meet nobody of its side.
+bool CBot::CoverClear(const Vector& vPlace) const
+{
+	TraceResult tr;
+
+	UTIL_TraceLine(GetGunPosition(), vPlace, dont_ignore_monsters, dont_ignore_glass, m_pEdict, &tr);
+
+	if (tr.pHit != nullptr && !FNullEnt(tr.pHit) && AirIsOwn(tr.pHit, pev->team))
+		return false;
+
+	return !tr.fStartSolid && (tr.flFraction >= 1.0f || (Vector(tr.vecEndPos) - vPlace).Length() < cover::NEAR_PLACE);
+}
+
+void CBot::CoverThink()
+{
+	const float fNow = gpGlobals->time;
+
+	if (m_Cover.nextLook > fNow && m_Cover.nextLook < fNow + 1.0f)
+		return;
+
+	m_Cover.nextLook = fNow + cover::LOOK_EVERY;
+
+	const bool bCover = CVAR_GET_FLOAT("rcbot_st_cover") > 0.0f, bFire = CVAR_GET_FLOAT("rcbot_st_suppress") > 0.0f;
+	const int iSide = pev->team;
+
+	if ((!bCover && !bFire) || !StratOn() || IsRoamer() || !IsAlive() || (pev->effects & EF_NODRAW) != 0 || pev->fuser4 != 0.0f || !objplan::isSide(iSide))
+	{
+		m_Cover.hold.stance = cover::NONE;
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	if (m_Cover.seenAt > fNow || m_Cover.lastFire > fNow + cover::FIRE_FOR + 1.0f)
+		m_Cover = cover::State();   // a new map's clock
+
+	const bool bHit = pev->health < m_Cover.health;
+
+	m_Cover.health = pev->health;
+
+	edict_t* pEnemy = m_pEnemy;
+	const bool bSeen = pEnemy != nullptr && !FNullEnt(pEnemy) && !pEnemy->free && HasCondition(BOT_CONDITION_SEE_ENEMY) && EntityIsAlive(pEnemy) &&
+		((pEnemy->v.flags & FL_CLIENT) || EntityIsSoldier(pEnemy));
+
+	if (bSeen)
+	{
+		const Vector vAt = EntityOrigin(pEnemy);
+
+		m_Cover.seenAt = fNow;
+		m_Cover.at[0] = vAt.x;
+		m_Cover.at[1] = vAt.y;
+		m_Cover.at[2] = vAt.z;
+		m_Cover.target = ENTINDEX(pEnemy);
+		m_Cover.serial = pEnemy->serialnumber;
+		m_Cover.fireTo = 0.0f;
+	}
+	else if (m_Cover.target != 0)
+	{
+		// it fell in front of the bot, or it is long gone
+		pEnemy = INDEXENT(m_Cover.target);
+
+		if (fNow - m_Cover.seenAt > cover::LOST_MOST + cover::FIRE_FOR + 1.0f || pEnemy == nullptr || pEnemy->free ||
+			pEnemy->serialnumber != m_Cover.serial || !EntityIsAlive(pEnemy))
+		{
+			m_Cover.target = 0;
+			m_Cover.fireTo = 0.0f;
+		}
+	}
+
+	if (m_Cover.target == 0)
+	{
+		if (m_Cover.hold.stance != cover::NONE)
+			m_Cover.hold.end(fNow);
+
+		return;
+	}
+
+	const hand::Read gun = HandRead();
+
+	if (!gun.ok || !hand::isGun(gun.type))
+	{
+		m_Cover.hold.stance = cover::NONE;
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	const Vector vPlace(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
+	const float fDist = (vPlace - pev->origin).Length();
+	const bool bRuns = m_Tasks.HasSchedule(BOT_SCHED_RUN_FOR_COVER) && !gun.reloading;
+
+	if (bCover)
+	{
+		cover::Sees s;
+
+		s.enemy = bSeen;
+		s.dist = fDist;
+		s.loading = gun.reloading;
+		s.hit = bHit;
+		s.runs = bRuns || pev->waterlevel > 1 || (pev->flags & FL_ONGROUND) == 0;
+
+		// from a kneeling man's eye toward him: something that is nobody stands right before it
+		if (bSeen && (m_Cover.hold.stance != cover::NONE || (fNow >= m_Cover.hold.rest && fDist >= cover::ENEMY_LEAST)))
+		{
+			TraceResult tr;
+			const Vector vEye(pev->origin.x, pev->origin.y, pev->absmin.z + 31.0f);
+			const Vector vWay = (vPlace - vEye).Normalize() * cover::COVER_NEAR;
+
+			UTIL_TraceLine(vEye, vEye + vWay, dont_ignore_monsters, m_pEdict, &tr);
+			s.low = tr.flFraction < 1.0f && (tr.pHit == nullptr || (tr.pHit->v.flags & (FL_CLIENT | FL_MONSTER)) == 0);
+		}
+
+		m_Cover.hold.step(s, fNow);
+	}
+	else
+		m_Cover.hold.stance = cover::NONE;
+
+	if (!bFire || bSeen || m_Cover.hold.stance == cover::DOWN || bRuns)
+	{
+		m_Cover.fireTo = 0.0f;
+		return;
+	}
+
+	cover::Fire f;
+
+	f.dist = fDist;
+	f.lostFor = fNow - m_Cover.seenAt;
+	f.sinceMine = fNow - m_Cover.lastFire;
+	f.clip = gun.clip;
+	f.reserve = gun.reserve;
+	f.reloading = gun.reloading;
+
+	if (m_Cover.fireTo > fNow)
+	{
+		f.clear = CoverClear(vPlace);
+
+		if (!cover::goOn(f))
+			m_Cover.fireTo = 0.0f;
+
+		// each look another point round the place
+		m_Cover.aim[0] = vPlace.x + RANDOM_FLOAT(-COVER_SPREAD, COVER_SPREAD);
+		m_Cover.aim[1] = vPlace.y + RANDOM_FLOAT(-COVER_SPREAD, COVER_SPREAD);
+		m_Cover.aim[2] = vPlace.z + RANDOM_FLOAT(-4.0f, COVER_SPREAD);
+		return;
+	}
+
+	for (const CoverFire& c : g_CoverFires[iSide])
+	{
+		if (c.fUntil > fNow && c.fUntil < fNow + cover::FIRE_FOR + 1.0f && (c.vPlace - vPlace).Length() < 300.0f)
+			f.others++;
+	}
+
+	if (!cover::mayStart(f) || (HazeSight() > 0.0f && fDist > HazeSight()) || SmokeBetween(GetGunPosition(), vPlace))
+		return;
+
+	// people of its side who have something of it
+	for (int i = 1; i <= gpGlobals->maxClients && f.mates == 0; i++)
+	{
+		edict_t* pMate = INDEXENT(i);
+
+		if (pMate == nullptr || pMate->free || pMate == m_pEdict || pMate->v.team != iSide || (pMate->v.effects & EF_NODRAW) != 0 || !EntityIsAlive(pMate))
+			continue;
+
+		if ((pMate->v.origin - pev->origin).Length() < cover::MATES_IN || (pMate->v.origin - vPlace).Length() < cover::MATES_IN)
+			f.mates++;
+	}
+
+	if (f.mates == 0)
+		return;
+
+	f.clear = CoverClear(vPlace);
+
+	if (!cover::start(f))
+		return;
+
+	m_Cover.fireFrom = fNow;
+	m_Cover.fireTo = fNow + cover::FIRE_FOR;
+	m_Cover.lastFire = m_Cover.fireTo;
+	m_Cover.heavy = CoverHeavyGun(gun.type);
+	m_Cover.aim[0] = vPlace.x;
+	m_Cover.aim[1] = vPlace.y;
+	m_Cover.aim[2] = vPlace.z;
+
+	CoverFire& c = g_CoverFires[iSide][g_iCoverNext[iSide]];
+
+	g_iCoverNext[iSide] = (g_iCoverNext[iSide] + 1) % COVER_SIDE_FIRES;
+	c.fUntil = m_Cover.fireTo;
+	c.vPlace = vPlace;
+}
+
+// Right before the bot's command goes to the engine: the keys and the view of what CoverThink said.
+void CBot::CoverMove()
+{
+	const float fNow = gpGlobals->time;
+	const cover::Stance stance = m_Cover.hold.stance;
+	const bool bFires = m_Cover.fireTo > fNow && m_Cover.fireTo < fNow + cover::FIRE_FOR + 1.0f;
+
+	if ((stance == cover::NONE && !bFires) || !IsAlive() || (pev->effects & EF_NODRAW) != 0)
+	{
+		m_Cover.ownView = false;
+		return;
+	}
+
+	if (stance != cover::NONE || (bFires && m_Cover.heavy))
+	{
+		m_fMoveSpeed = 0.0f;
+		m_fStrafeSpeed = 0.0f;
+		pev->button &= ~(IN_JUMP | IN_ALT1 | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT | IN_DUCK);
+
+		if (stance == cover::DOWN || (stance == cover::NONE && m_Cover.heavy))
+			pev->button |= IN_DUCK;
+		if (stance == cover::DOWN)
+			pev->button &= ~IN_ATTACK;   // his rounds would go into the cover
+	}
+
+	// with the enemy in sight the bot aims as ever
+	if (fNow - m_Cover.seenAt <= cover::LOOK_EVERY * 1.5f)
+	{
+		m_Cover.ownView = false;
+		return;
+	}
+
+	const Vector vTo = bFires ? Vector(m_Cover.aim[0], m_Cover.aim[1], m_Cover.aim[2]) : Vector(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
+	Vector vWant = UTIL_VecToAngles(vTo - GetGunPosition());
+
+	if (vWant.x > 180.0f)
+		vWant.x -= 360.0f;
+
+	vWant.x = -vWant.x;   // the view's pitch is the other way round
+
+	if (!m_Cover.ownView)
+	{
+		m_Cover.ownView = true;
+		m_Cover.pitch = pev->v_angle.x;
+		m_Cover.yaw = pev->v_angle.y;
+		m_Cover.viewAt = fNow;
+	}
+
+	const float fMost = COVER_TURN * std::min(std::max(fNow - m_Cover.viewAt, 0.0f), 0.2f);
+
+	m_Cover.viewAt = fNow;
+	m_Cover.pitch = cover::turn(m_Cover.pitch, vWant.x, fMost);
+	m_Cover.yaw = cover::turn(m_Cover.yaw, vWant.y, fMost);
+
+	const float fOldYaw = pev->angles.y;
+
+	pev->v_angle.x = m_Cover.pitch;
+	pev->v_angle.y = m_Cover.yaw;
+	pev->v_angle.z = 0.0f;
+	UTIL_FixAngles(&pev->v_angle);
+	pev->angles = pev->v_angle;
+	cover::keepWay(fOldYaw, pev->angles.y, m_fMoveSpeed, m_fStrafeSpeed);
+
+	// it fires once it looks there
+	if (bFires && std::fabs(cover::turn(0.0f, vWant.y - m_Cover.yaw, 180.0f)) < 4.0f && std::fabs(vWant.x - m_Cover.pitch) < 4.0f &&
+		cover::burst(fNow - m_Cover.fireFrom))
+		pev->button |= IN_ATTACK;
+	else
+		pev->button &= ~IN_ATTACK;
 }
 
 bool CBot::VehThink()
