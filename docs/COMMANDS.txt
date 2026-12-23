@@ -1823,6 +1823,10 @@
      connection was lost or that you left, within 5 minutes and as long as the
      host keeps it open. A server cannot send it.
 
+ h9_web_friend
+     The browser game only, sent by its page and not meant to be typed: the page
+     has asked for a friend's game, and the game now waits for the answer.
+
  h9_p2p_revoke <invite>
      Kills an invite that was not used yet: its code (any case) or its id.
 

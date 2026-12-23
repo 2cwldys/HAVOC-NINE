@@ -453,6 +453,13 @@ THE ORDER MATTERS AND IT IS NOT OPTIONAL. Upload blobs first, swap the manifest 
 that names blobs which are not there yet gives every client that polls in between a run of 404s,
 and the updater reports exactly that: "the site has no file <sha> that its manifest names".
 
+A FEW FILES ONLY. The delivery removes every blob that dist\files\hd here does not hold, so never turn
+[deploy] hd on with a folder that has only the new textures in it: the host would lose the rest of the
+pack. Either publish the whole pack first, or add the few by hand, as the ts_lobby sky went out with 1.75:
+take the host's manifest.json, change the rows of those files (sha256, size), copy the new blobs into
+site\files\hd, check each against its name and that no file of the new manifest is missing, and put
+the new manifest.json in place last. Keep the old one.
+
 WHAT NEVER CARRIES THE TEXTURES
 
 H9XASH\ts\materials is skipped by every package, in four separate places, because each of them
