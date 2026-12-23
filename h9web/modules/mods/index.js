@@ -13,7 +13,7 @@
 // Nothing about any mod is told without an account that has said yes to the terms: a sign-in on the site, or a linked game's visit (visits.js).
 //
 // Without an account     GET  /api/mods/terms                     { version, agreed, account, open }: what the page asks first
-//                        POST /api/mods/claim                     a takedown request: { about, work, contact, mod }
+//                        POST /api/mods/claim                     a takedown request: { about, work, contact, mod }; also while the page is closed
 //                        GET  /api/mods/removed                   the signed list of taken-down mods
 //                        GET  /api/mods/updates?ids=17,23         { "17": 4 }: numbers only
 // A linked game          POST /api/mods/ticket                    Authorization: Bearer <link token>; so do the next three
@@ -29,12 +29,13 @@
 //                        POST /api/mods/mod/:id/release           an update, a shadow patch or a roll back: whatever is at its address now
 //                        PUT  /api/mods/mod/:id/release/:n { notes };  POST /api/mods/mod/:id/release/:n/withdraw   one that waits
 // The author, an admin   PUT  /api/mods/mod/:id;  PUT /api/mods/mod/:id/pictures { pictures }      at once
-//                        POST /api/mods/mod/:id/hide, /show, /takedown { why, sure, password }
-// Admins                 GET  /api/mods/staff/:view               waiting, releases, reports, claims, all
-//                        GET  /api/mods/review/:id/:n;  POST /api/mods/review/:id/:n { action: approve | return | block, password or approval, why }
+//                        POST /api/mods/mod/:id/hide, /show, /takedown { why, sure }
+// Admins                 GET  /api/mods/todo                       how many releases, reports and takedown requests wait
+//                        GET  /api/mods/staff/:view               waiting, releases, reports, claims, all
+//                        GET  /api/mods/review/:id/:n;  POST /api/mods/review/:id/:n { action: approve | return | block, approval, why }
 //                        GET, POST /api/mods/review/:id/:n/check       fetches every file once and checks it;  GET .../files   them as one ZIP
-//                        POST /api/mods/keys { password }         makes the two keys here, once
-//                        POST /api/mods/reports/:id/close, /api/mods/claims/:id/close { outcome };  POST /api/mods/bar { username, barred, why }
+//                        POST /api/mods/keys                      makes the two keys here, once
+//                        POST /api/mods/reports/:id/close, /api/mods/claims/:id/close { outcome }, /api/mods/claims/:id/delete (spam);  POST /api/mods/bar { username, barred, why }
 //
 // settings (config.json, moduleSettings.mods): approvalKey, the public half (base64) of an approval key that is kept elsewhere; listKeyFile and listKeyText, the
 // list key and its signed LISTKEY text, in <dataDir>/modules/mods/ by default; gameManifest, the H9XASH release's manifest.json, for the
@@ -63,6 +64,7 @@ const MAX_PICTURES = 5;
 const LARGE = { side: 1280, bytes: 600 * 1024 };
 const SMALL = { side: 400, bytes: 250 * 1024 };
 const SUBMIT_BYTES = 6 * 1024 * 1024;
+const CLAIMS_A_DAY = 20;
 const OWN_WORDS = "withdrawn by its author";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LIMITS = {
@@ -71,7 +73,7 @@ const LIMITS = {
   look: { max: 30, windowSeconds: 3600, blockSeconds: 600, maxBlockSeconds: 3600 }, // reading a release from its host, per account
   edit: { max: 120, windowSeconds: 3600, blockSeconds: 300, maxBlockSeconds: 3600 },
   report: { max: 10, windowSeconds: 3600, blockSeconds: 1800, maxBlockSeconds: 86400 },
-  claim: { max: 5, windowSeconds: 3600, blockSeconds: 3600, maxBlockSeconds: 86400 }, // per address
+  claim: { max: 2, windowSeconds: 86400, blockSeconds: 86400, maxBlockSeconds: 7 * 86400 }, // per address; CLAIMS_A_DAY for all together
   read: { max: 900, windowSeconds: 60, blockSeconds: 30, maxBlockSeconds: 600 }, // per address
 };
 
@@ -127,6 +129,9 @@ export function createMods(ctx) {
     reports: db.prepare("SELECT * FROM mods_reports ORDER BY closed_at IS NOT NULL, id DESC LIMIT 200"),
     closeReport: db.prepare("UPDATE mods_reports SET closed_at = ?, closed_by = ?, outcome = ? WHERE id = ? AND closed_at IS NULL"),
     addClaim: db.prepare("INSERT INTO mods_claims (mod_id, about, work, contact, created_at) VALUES (?, ?, ?, ?, ?)"),
+    claimsSince: db.prepare("SELECT COUNT(*) AS n FROM mods_claims WHERE created_at > ?"),
+    sameClaim: db.prepare("SELECT 1 FROM mods_claims WHERE closed_at IS NULL AND work = ? AND contact = ?"),
+    dropClaim: db.prepare("DELETE FROM mods_claims WHERE id = ?"),
     claims: db.prepare("SELECT * FROM mods_claims ORDER BY closed_at IS NOT NULL, id DESC LIMIT 200"),
     closeClaim: db.prepare("UPDATE mods_claims SET closed_at = ?, closed_by = ?, outcome = ? WHERE id = ? AND closed_at IS NULL"),
     barred: db.prepare("SELECT * FROM mods_barred WHERE account_id = ?"),
@@ -178,6 +183,8 @@ export function createMods(ctx) {
   // ---- who is asking ---------------------------------------------------------------------------------------------------------------------
 
   const open = () => ctx.site.isOpen("mods");
+  // while the page is closed its admins look around in it, on the site and in the game linked to their account
+  const mayLook = (a) => open() || isAdmin(a);
   function limit(kind, key) {
     const l = limits[kind].hit(key);
     if (!l.ok) throw new HttpError(429, "rate_limited", "Too many tries. Wait " + Math.max(1, Math.ceil(l.retryAfter / 60)) + " minutes and try again.", { headers: { "Retry-After": String(l.retryAfter) } });
@@ -194,7 +201,7 @@ export function createMods(ctx) {
     return fn(rc);
   });
   const signedIn = (fn, { always = false } = {}) => anyone((rc) => {
-    if (!always && !open() && !rc.staff) throw closed();
+    if (!always && !mayLook(rc.account)) throw closed();
     if (!rc.account) throw new HttpError(401, "not_signed_in", "Sign in first: the mods are for people with a havoc9.org account.");
     return fn(rc);
   });
@@ -208,9 +215,9 @@ export function createMods(ctx) {
   // a linked game, by its link token. Its answers are JSON with an error status, as the page's.
   const linked = (fn) => async (req, res, rc) => {
     limit("read", ctx.limits.ipKey(rc.ip));
-    if (!open()) throw closed();
     const m = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(String(req.headers.authorization || ""));
     const a = m && accounts.byLinkToken ? accounts.byLinkToken(m[1]) : null;
+    if (!mayLook(a)) throw closed();
     if (!a) throw new HttpError(401, "not_linked", "This game is not linked to a havoc9.org account.");
     if (accounts.isBanned(a, now())) throw new HttpError(403, "account_suspended", "This account is suspended.");
     rc.account = a;
@@ -367,17 +374,28 @@ export function createMods(ctx) {
   // ---- without an account ----------------------------------------------------------------------------------------------------------------------
 
   r.get("/api/mods/terms", anyone((rc) => rc.json(200, {
-    version: terms.version, agreed: agreed(rc.account), open: open(), account: rc.account ? { username: rc.account.username, admin: rc.staff, game: !!rc.visit } : null,
+    version: terms.version, agreed: agreed(rc.account), open: open(), account: rc.account ? { username: rc.account.username, admin: rc.staff, game: !!rc.visit, early: isAdmin(rc.account) } : null,
   })));
 
+  // for an admin's menu: how much waits in the Admin tab
+  r.get("/api/mods/todo", admin((rc) => {
+    const n = (list) => list.filter((x) => !x.closed_at).length;
+    rc.json(200, { waiting: q.waiting.all().length, reports: n(q.reports.all()), claims: n(q.claims.all()) });
+  }));
+
+  // also while the page is closed: whoever's work it is must always reach us
   r.post("/api/mods/claim", anyone(async (rc) => {
-    if (!open() && !rc.staff) throw closed();
     const b = await rc.body({ maxBytes: 32 * 1024 });
     const about = text(b.about, "Which mod it is", { min: 1, max: 200, line: true });
     const work = text(b.work, "Your work, and what the mod uses of it", { min: 20, max: 4000 });
     const contact = text(b.contact, "How we reach you", { min: 5, max: 200, line: true });
     const item = q.item.get(number(b.mod));
-    limit("claim", ctx.limits.ipKey(rc.ip));
+    // against spam: a field no person sees, the same request again, so many a day from one address, and so many a day from everybody
+    if (b.empty) throw bad("This form was filled in by a program.");
+    if (q.sameClaim.get(work, contact)) throw new HttpError(409, "have_it", "We have this request already. An admin will read it.");
+    const elsewhere = " If it cannot wait, write to an admin in the HAVOC 9 Discord.";
+    if (!limits.claim.hit(ctx.limits.ipKey(rc.ip)).ok) throw new HttpError(429, "rate_limited", "You have sent as many requests as one day allows." + elsewhere);
+    if (q.claimsSince.get(now() - 86400).n >= CLAIMS_A_DAY) throw new HttpError(429, "rate_limited", "Too many requests came in today. Try again tomorrow." + elsewhere);
     q.addClaim.run(item ? item.id : null, about, work, contact, now());
     log.info("mods.claim", { mod: item ? item.id : null });
     rc.json(201, { ok: true });
@@ -391,7 +409,7 @@ export function createMods(ctx) {
   });
 
   r.get("/api/mods/updates", anyone((rc) => {
-    if (!open() && !rc.staff) throw closed();
+    if (!mayLook(rc.account)) throw closed();
     const ids = (rc.query.get("ids") || "").split(",").filter(Boolean);
     if (ids.length > 100 || !ids.every(number)) throw bad("ids: at most 100 numbers.");
     const out = {};
@@ -637,7 +655,6 @@ export function createMods(ctx) {
         why = text(b.why, "The reason", { min: 3, max: 120, line: true });
         if (!isGameText(why, 120)) throw bad("The reason is shown in the game: use plain letters, without \" % ; ^ \\ and $.");
       } else if (state === "gone") why = OWN_WORDS;
-      if (staff && state === "gone") await auth.confirmAdmin(rc, b.password);
       tx(() => {
         q.setState.run(state, state === "shown" ? null : staff ? "staff" : "maker", why, state === "shown" ? null : now(), item.id);
         event(item, null, rc.account, staff ? "staff" : "maker", route, why);
@@ -708,7 +725,7 @@ export function createMods(ctx) {
   }));
 
   r.post("/api/mods/keys", admin(async (rc) => {
-    const actor = await auth.confirmAdmin(rc, (await rc.body()).password);
+    const actor = rc.account;
     if (!keys.canMake()) throw new HttpError(409, "has_keys", "The keys are there already.");
     keys.make();
     writeRemoved();
@@ -718,8 +735,8 @@ export function createMods(ctx) {
   }));
 
   r.post("/api/mods/review/:id/:n", admin(async (rc) => {
-    let item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n);
     const b = await rc.body({ maxBytes: 16 * 1024 });
+    const item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n);
     const next = Object.hasOwn({ approve: 1, return: 1, block: 1 }, b.action) ? { approve: "out", return: "returned", block: "blocked" }[b.action] : null;
     if (!next) throw bad("Choose what to do with it.");
     if (v.state !== (b.action === "block" ? "out" : "waiting")) throw new HttpError(409, "decided", "Somebody has decided about this release already.");
@@ -729,10 +746,6 @@ export function createMods(ctx) {
       if (item.owner_id === rc.account.id && settings.approveOwn !== true) throw new HttpError(403, "own_mod", "Somebody else must approve your own mod.");
       if (keys.signer && !b.approval) {
         if (!looks.passed(v.id)) throw new HttpError(409, "not_checked", "Check every file first.");
-        await auth.confirmAdmin(rc, b.password);
-        item = q.item.get(item.id); // as they are now: checking the password took a while
-        v = releaseOf(item, rc.params.n);
-        if (v.state !== "waiting") throw new HttpError(409, "decided", "Somebody has decided about this release already.");
       }
       const said = toSign(item, v);
       signed = keys.signer && !b.approval ? sign(said, keys.signer) : said + String(b.approval || "").replace(/\r/g, "").trim().split("\n").pop() + "\n";
@@ -759,6 +772,13 @@ export function createMods(ctx) {
       rc.json(200, { ok: true });
     }));
   }
+
+  // spam: gone, not closed
+  r.post("/api/mods/claims/:id/delete", admin((rc) => {
+    if (!q.dropClaim.run(number(rc.params.id)).changes) throw new HttpError(404, "not_found", "It is gone already.");
+    audit.record({ actor: rc.account, action: "mods.claim.delete", subject: "claim " + rc.params.id, detail: "spam" });
+    rc.json(200, { ok: true });
+  }));
 
   r.post("/api/mods/bar", admin(async (rc) => {
     const b = await rc.body(), a = accounts.getByUsername(String(b.username || ""));

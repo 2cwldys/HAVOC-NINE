@@ -601,10 +601,12 @@
     const web = (data.web || []).length, site = (data.site || []).length, listed = (data.servers || []).reduce((n, s) => n + s.players.length, (data.elsewhere || []).length);
     const guests = (data.servers || []).reduce((n, s) => n + guestCount(s), 0);
     const playing = Math.max(Number(data.players) || 0, listed) + Math.max(Number(data.guests) || 0, guests), count = playing + web + site, more = web >= LIST_LIMIT || site >= LIST_LIMIT;
-    if (!count) return el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), "Nobody online right now");
+    // who looks at the site without being signed in: a number of its own (h9web/lib/guests.js)
+    const visitors = typeof data.siteGuests === "number" ? DOT + data.siteGuests.toLocaleString("en-US") + (data.siteGuests === 1 ? " guest" : " guests") + " online" : "";
+    if (!count) return el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), data.siteGuests ? "0 online" + visitors : "Nobody online right now");
     const box = before && before.matches("details.h9p-who") ? before
       : el("details", { class: "h9p-who" }, el("summary"), el("div", { class: "h9p-who-list" }));
-    box.firstChild.replaceChildren(el("i", { class: "h9p-dot " + (playing ? "is-online" : web ? "is-web" : "is-site") }), count.toLocaleString("en-US") + (more ? "+" : "") + " online");
+    box.firstChild.replaceChildren(el("i", { class: "h9p-dot " + (playing ? "is-online" : web ? "is-web" : "is-site") }), count.toLocaleString("en-US") + (more ? "+" : "") + " online" + visitors);
     // drawn anew in place: the scroll, the keyboard's place and the rows somebody opened or closed stay
     const list = box.lastChild, top = list.scrollTop, chosen = box.h9rows || (box.h9rows = new Map());
     const at = list.contains(document.activeElement) ? document.activeElement : null, row = at && at.closest("[data-h9-row]");

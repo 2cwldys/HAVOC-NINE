@@ -115,6 +115,18 @@
     const nav = document.getElementById("navLinks");
     if (nav) for (const li of items) nav.appendChild(li);
 
+    // an admin sees on every page when a mod, a report or a takedown request waits: "Mods (2)"
+    const mods = nav && signedIn && data.user.role === "admin" && [...nav.querySelectorAll("a")].find((a) => a.textContent === "Mods");
+    if (mods) {
+      fetch(new URL("api/mods/todo", root), { credentials: "same-origin", cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((t) => {
+        const n = t ? t.waiting + t.reports + t.claims : 0;
+        if (!n) return;
+        mods.textContent = "Mods (" + n + ")";
+        mods.title = t.claims + " takedown requests, " + t.reports + " reports, " + t.waiting + " mods to approve";
+        mods.href = new URL("mods/?v=staff", root).href;
+      }).catch(() => {});
+    }
+
     for (const box of document.querySelectorAll("[data-h9-account]")) {
       box.textContent = "";
       box.classList.add("h9a-line");
@@ -132,4 +144,12 @@
   }
 
   me.then(render);
+
+  // a visitor who is not signed in counts among the "guests online" for as long as a page is open in front of them (h9web/lib/guests.js)
+  me.then((data) => {
+    if (!data || data.signedIn) return;
+    setInterval(() => {
+      if (!document.hidden) fetch(new URL("api/me", root), { credentials: "same-origin", cache: "no-store" }).catch(() => {});
+    }, 120000);
+  });
 })();

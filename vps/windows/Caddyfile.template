@@ -85,6 +85,8 @@
 			path_regexp ^/files/(hd/)?([0-9a-f]+|manifest\.json)$
 		}
 	}
+	# the site's own pages (route, below: a browser asks whether its copy is still the newest)
+	@pages path / */ *.html
 	@files_blob path_regexp ^/files/(hd/)?[0-9a-f]+$
 	# the parts an admin can close (the admin panel's SITE, h9web/lib/siteflags.js): h9web is asked before every request to them
 	# (204 open, 403 closed), as nginx's auth_request does on Linux. While h9web is down they answer 502. The web client's relay
@@ -187,6 +189,10 @@
 
 		# the page, the loader and the lists change with every build
 		header /webclient/* Cache-Control "no-cache"
+
+		# a page: the browser asks whether its copy is still the newest. Without this it shows an old copy for days after a
+		# delivery, with the old menu on it
+		header @pages Cache-Control "no-cache"
 
 		root * {ROOT}/site
 		# the downloads' file index: a listing of that folder only, without its dot files

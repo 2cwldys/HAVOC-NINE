@@ -33,7 +33,7 @@ function text(value, max) {
   return typeof value === "string" && value.length <= max ? value : null;
 }
 
-export function registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log }) {
+export function registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log, guests = null }) {
   const maxPw = config.password.maxLength * 4;
 
   function signIn(res, account) {
@@ -108,6 +108,7 @@ export function registerCoreRoutes(router, { auth, accounts, terms, limits, serv
 
   router.get("/api/me", async (req, res, rc) => {
     const s = auth.sessionFromRequest(req);
+    if (guests) guests.saw(req, rc.ip, !!s && !s.banned);
     if (!s || s.banned) return rc.json(200, { signedIn: false });
     rc.json(200, { signedIn: true, user: userView(s.account) });
   });

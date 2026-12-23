@@ -24,20 +24,19 @@ window.H9AdminMods = (section, { el, box, button, call, problem, when, field, in
     if (view === "all") body.append(barBox());
   }
 
-  const password = () => input({ type: "password", autocomplete: "current-password" });
   function setUp(again) {
-    const pass = password(), out = note();
-    return box("Set up approvals", el("p", { class: "forum-row-meta", text: "Once, before the first mod is approved. This makes the site's key: the game installs only what was approved with it. It stays on the server and is in the site's backups. If it is lost, the game needs an update and every mod must be approved again." }),
-      field("Your password", pass), el("div", { class: "panel-actions" }, button("Set up approvals", () => act(out, call("POST", "mods/keys", { password: pass.value }), again), "primary")), out);
+    const out = note();
+    return box("Set up approvals", el("p", { class: "forum-row-meta", text: "Press this once. The site then makes a stamp of its own, and the game installs only mods that you approved with it. Afterwards a line called the key for the game appears here: it goes into the next game update. The stamp itself stays on the server and in its backups." }),
+      el("div", { class: "panel-actions" }, button("Set up approvals", () => act(out, call("POST", "mods/keys", {}), again), "primary")), out);
   }
 
   // Check every file, try them, approve: all of it here, with the key on the server
   function approving(d, path, out, again) {
-    const at = el("p", { class: "forum-row-meta", role: "status" }), pass = password(), mb = (n) => (n / 1048576).toFixed(1);
+    const at = el("p", { class: "forum-row-meta", role: "status" }), mb = (n) => (n / 1048576).toFixed(1);
     const check = button("1. Check every file", () => { check.disabled = true; act(out, call("POST", path + "/check", {}), (x) => draw(x.check)).then(() => { check.disabled = false; }); }, "primary");
     const get = el("a", { class: "btn btn-ghost btn-sm", href: "/api/" + path + "/files", text: "2. Download it to try it", hidden: true });
-    const yes = button("3. Approve", () => act(out, call("POST", path, { action: "approve", password: pass.value }), again), "primary");
-    const last = el("div", { hidden: true }, field("Your password", pass), el("div", { class: "panel-actions" }, yes));
+    const yes = button("3. Approve", () => act(out, call("POST", path, { action: "approve" }), again), "primary");
+    const last = el("div", { hidden: true }, el("div", { class: "panel-actions" }, yes));
     function draw(c) {
       const good = !!c && c.state === "ok";
       check.hidden = !!c && c.state !== "bad";
@@ -99,7 +98,11 @@ window.H9AdminMods = (section, { el, box, button, call, problem, when, field, in
     return el("div", null, el("div", { class: "panel-actions" }, how, button("Close it", () => act(out, call("POST", "mods/" + what + "/" + x.id + "/close", { outcome: how.value }), again))), out);
   };
   const reports = (x, again, d) => el("div", { class: "panel-item" }, head(link(x.mod), ": " + d.kinds[x.kind] + ", by " + (x.by || "a deleted account") + ", " + when(x.created)), said(x.text), closing("reports", x, again));
-  const claims = (x, again) => el("div", { class: "panel-item" }, head(x.about, x.mod ? " (" : "", x.mod ? link(x.mod) : "", x.mod ? ")" : "", ", " + when(x.created)), said(x.work), el("p", { class: "forum-row-meta", text: "How to reach them: " + x.contact }), el("p", { class: "forum-row-meta", text: "The terms say: hide the mod while you look into it, and tell its author." }), closing("claims", x, again));
+  const spam = (x, again) => {
+    const out = note();
+    return el("div", null, el("div", { class: "panel-actions" }, button("Spam: delete", () => act(out, call("POST", "mods/claims/" + x.id + "/delete", {}), again), "danger")), out);
+  };
+  const claims = (x, again) => el("div", { class: "panel-item" }, head(x.about, x.mod ? " (" : "", x.mod ? link(x.mod) : "", x.mod ? ")" : "", ", " + when(x.created)), said(x.work), el("p", { class: "forum-row-meta", text: "How to reach them: " + x.contact }), el("p", { class: "forum-row-meta", text: "The terms say: hide the mod while you look into it, and tell its author." }), closing("claims", x, again), spam(x, again));
   const all = (x) => el("div", { class: "panel-item" }, head(link(x), " by " + (x.by || "a deleted account") + ", " + x.installs + " downloads" + (x.state === "shown" ? (x.release ? "" : ", not in the list yet") : ", " + (x.state === "gone" ? "taken down" : "hidden") + " by " + (x.stateBy === "staff" ? "the team" : "its author") + (x.stateWhy ? ": " + x.stateWhy : ""))));
 
   function barBox() {

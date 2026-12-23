@@ -845,7 +845,7 @@ export function createPresence(deps) {
     site.sort((a, b) => a.username.localeCompare(b.username));
     const list = shown.sort((a, b) => b.players.length + b.guestCount - a.players.length - a.guestCount || a.server.name.localeCompare(b.server.name));
     // players: the accounts in game; guests: how many beside them play without one
-    const data = { generated: iso(t), players, guests, servers: list, elsewhere, web, site };
+    const data = { generated: iso(t), players, guests, servers: list, elsewhere, web, site, siteGuests: deps.siteGuests ? deps.siteGuests() : null };
     nowCache = { at: tms, data, byServer };
     return nowCache;
   }
@@ -1974,6 +1974,7 @@ export default {
       router: ctx.router,
       auth: ctx.auth,
       accounts: ctx.accounts,
+      siteGuests: ctx.siteGuests,
       servers: ctx.servers || null,
       peers: ctx.peers || null,
       friends: ctx.friends || null,

@@ -23,7 +23,7 @@
       const text = r.ok ? new DOMParser().parseFromString(await r.text(), "text/html").getElementById("terms") : null;
       if (!text) return null;
       const form = text.querySelector("#termsForm");
-      if (form && me.open) form.replaceChildren(el("a", { href: "./?v=claim" }, form.textContent));
+      if (form) form.replaceChildren(el("a", { href: "./?v=claim" }, form.textContent));
       const own = document.importNode(text, true);
       own.className = "mods-terms";
       return own;
@@ -109,7 +109,7 @@
   async function gate() {
     title("Mods");
     const what = el("p", { class: "mods-say" }, "Maps, models, sounds and textures made by HAVOC 9 players. Install them in the game: main menu, Browse Content.");
-    if (!me.open && !(me.account && me.account.admin)) return show(what, el("p", null, "The mods page is not open yet."));
+    if (!me.open && !(me.account && me.account.early)) return show(what, el("p", null, "The mods page is not open yet."));
     const text = await terms();
     if (!me.account) {
       const next = "?next=" + encodeURIComponent("mods/" + (/^\?[A-Za-z0-9_.=&%-]+$/.test(location.search) ? location.search : ""));
@@ -256,9 +256,9 @@
     const asStaff = staff || m.stateBy === "staff";
     const act = async (button, what, body) => { const r = await run(button, out, () => call("POST", "mod/" + m.id + "/" + what, body)); if (r.ok) location.reload(); };
     const ask = (what, words, label) => {
-      const why = asStaff && el("input", { class: "forum-input", maxlength: "120" }), pass = asStaff && what === "takedown" && el("input", { class: "forum-input", type: "password", autocomplete: "current-password" });
-      const go = btn(label, () => act(go, what, { sure: true, why: why ? why.value : undefined, password: pass ? pass.value : undefined }), "btn-primary");
-      const panel = el("div", { class: "mods-ask" }, el("p", null, words), why && field("Why", why, "Its author reads this and, after a take-down, so do the players who have it."), pass && field("Your own password", pass), el("div", { class: "mods-do" }, go, btn("Cancel", () => panel.remove())));
+      const why = asStaff && el("input", { class: "forum-input", maxlength: "120" });
+      const go = btn(label, () => act(go, what, { sure: true, why: why ? why.value : undefined }), "btn-primary");
+      const panel = el("div", { class: "mods-ask" }, el("p", null, words), why && field("Why", why, "Its author reads this and, after a take-down, so do the players who have it."), el("div", { class: "mods-do" }, go, btn("Cancel", () => panel.remove())));
       box.querySelector(".mods-ask")?.remove();
       row.after(panel);
     };
@@ -410,10 +410,11 @@
       scrollTo(0, 0);
     });
     show(el("div", { class: "mods-form" }, f, el("aside", { class: "mods-aside" }, el("h3", null, "How it works"), el("ol", null,
-      el("li", null, "Put your files in a folder, laid out as in the game: maps, models, sound, sprites, materials, gfx/env, media."),
+      el("li", null, "Put your files in a folder, laid out as in the game: maps, mapconfigs, models, sound, sprites, materials, gfx/env, media."),
       el("li", null, "Release that folder with ", el("a", { href: "https://github.com/2cwldys/deltapatcher", target: "_blank", rel: "noopener" }, "DeltaPatcher"), ", with signing turned on. Keep a copy of the key it makes."),
       el("li", null, "Upload what it made to your own web space (https)."), el("li", null, "Give us the address here.")),
-      el("h3", null, "What may be in it"), el("p", null, "Maps, models, sounds, music, sprites and textures. No programs, plugins, configs or archives. Maps need names that the game does not use."),
+      el("p", null, el("a", { href: "https://github.com/2cwldys/HAVOC-NINE/wiki/MODS_PUBLISHING", target: "_blank", rel: "noopener" }, "The full guide, step by step"), ", with DeltaPatcher's app and its command line."),
+      el("h3", null, "What may be in it"), el("p", null, "Maps and their map configs, models, sounds, music, sprites and textures. No programs, plugins, other configs or archives. Maps and map configs need names that the game does not use."),
       el("h3", null, "Yours to share"), el("p", null, "Everything in it must belong to you. None of the mod files are hosted on our machines, and people download them at their own risk."), el("p", null, link("Read the terms", "./?v=terms")))));
   }
 
@@ -429,19 +430,20 @@
     title("Takedown request");
     const id = /^\d{1,10}$/.test(params.get("m") || "") ? params.get("m") : null;
     const about = el("input", { class: "forum-input", maxlength: "200", value: id ? "Mod " + id : "" }), work = el("textarea", { class: "forum-textarea", maxlength: "4000" }), contact = el("input", { class: "forum-input", maxlength: "200" }), out = el("p", { class: "forum-error", role: "alert" });
+    const trap = el("input", { type: "text", name: "homepage_2", tabindex: "-1", autocomplete: "off" }); // nobody sees it; a program that fills in every field does
     const go = btn("Send the request", async () => {
-      const r = await run(go, out, () => call("POST", "claim", { about: about.value, work: work.value, contact: contact.value, mod: id ? Number(id) : undefined }));
-      if (r.ok) show(el("p", { class: "forum-done", role: "status" }, "We have it. We hide the mod while we look into it, and reach you the way you wrote down."));
+      const r = await run(go, out, () => call("POST", "claim", { about: about.value, work: work.value, contact: contact.value, mod: id ? Number(id) : undefined, empty: trap.value }));
+      if (r.ok) show(el("p", { class: "forum-done", role: "status" }, "We have it. An admin reads it and hides the mod while we look into it. We reach you the way you wrote down."));
     }, "btn-primary");
     show(el("div", { class: "mods-gate" }, el("p", { class: "mods-say" }, "We honor takedown requests. If a mod uses your work without permission, tell us here. You need no account."),
-      el("div", { class: "mods-ask" }, field("Which mod", about, "Its name or its address on this site."), field("Your work, and what the mod uses of it", work), field("How we reach you", contact, "An address, or your name on Discord or the forum. Only the team sees it."), el("div", null, go), out)));
+      el("div", { class: "mods-ask" }, field("Which mod", about, "Its name or its address on this site."), field("Your work, and what the mod uses of it", work), field("How we reach you", contact, "An address, or your name on Discord or the forum. Only the team sees it."), el("div", { hidden: true, "aria-hidden": "true" }, trap), el("div", null, go), out)));
   }
 
   // ---- for admins: approving, reports, takedown requests. The same screen as the admin panel's Mods tab (admin/mods.js) ----
 
   async function staff() {
     title("Mods: admin");
-    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1266", on: { load: () => done(true), error: () => done(false) } })));
+    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1268", on: { load: () => done(true), error: () => done(false) } })));
     if (!there) return stop(OFFLINE);
     const section = el("div", { class: "forum-page" }); // its small buttons are that sheet's
     show(section);
@@ -466,13 +468,14 @@
     const id = /^\d{1,10}$/.test(params.get("m") || "") ? params.get("m") : null, asked = params.get("v");
     const view = asked === "edit" && id ? "edit" : ["mine", "add", "terms", "claim", "staff"].includes(asked) ? asked : id ? "one" : "list";
     for (const a of $("modsTabs").querySelectorAll("a")) a.classList.toggle("active", a.dataset.view === view);
-    const usable = me.open || !!(me.account && me.account.admin);
+    const usable = me.open || !!(me.account && me.account.early);
     const admin = !!(me.account && me.account.admin);
     $("modsStaff").hidden = !admin;
-    $("modsTabs").hidden = !usable && !me.account;
+    $("modsTabs").hidden = !usable && !me.account && view !== "claim";
+    if (admin) call("GET", "todo").then((t) => { const n = t.ok ? t.data.waiting + t.data.reports + t.data.claims : 0; if (n) $("modsStaff").textContent = "Admin (" + n + ")"; });
     if (view === "terms") { title("Terms"); return show((await terms()) || el("p", { class: "forum-error", role: "alert" }, NO_TERMS)); }
     if (view === "staff") return admin ? staff() : stop("This part is for admins. Sign in with an admin account.");
-    if (view === "claim" && usable) return claim();
+    if (view === "claim") return claim();
     if (view === "mine" && me.account) return mine(); // also with new terms not read yet: an author can always hide or take down their own
     if (!usable || !me.account || !me.agreed) return gate();
     return { add, edit, one, list }[view](id);

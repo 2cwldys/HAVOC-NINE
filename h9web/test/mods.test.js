@@ -81,15 +81,16 @@ class Host {
 
 describe("the rules, without a site", () => {
   test("paths: content only, in its own folders, with names Windows and the game can hold", () => {
-    for (const p of ["maps/night_market.bsp", "models/player/bob/bob.mdl", "sound/x/hit 1.wav", "gfx/env/dusk_up.tga", "media/song.mp3", "mytextures.wad"]) assert.equal(pathProblem(p), null, p);
-    for (const p of ["", null, "/maps/a.bsp", "maps/../ts.rc", "maps\\a.bsp", "C:/a.bsp", "maps/a.bsp:x", "config.cfg", "maps/a.cfg", "dlls/mp.dll", "models/a.dll", "maps/mapcycle.txt", "maps/a.bsp.", "maps/con.txt", "maps/%n.bsp",
+    for (const p of ["maps/night_market.bsp", "mapconfigs/night_market.cfg", "models/player/bob/bob.mdl", "sound/x/hit 1.wav", "gfx/env/dusk_up.tga", "media/song.mp3", "mytextures.wad"]) assert.equal(pathProblem(p), null, p);
+    for (const p of ["", null, "/maps/a.bsp", "maps/../ts.rc", "maps\\a.bsp", "C:/a.bsp", "maps/a.bsp:x", "config.cfg", "maps/a.cfg", "mapconfigs/a.txt", "mapconfigs/sub/a.cfg", "mapconfigs/a.dll", "dlls/mp.dll", "models/a.dll", "maps/mapcycle.txt", "maps/a.bsp.", "maps/con.txt", "maps/%n.bsp",
       "addons/x.txt", "materials/a.jpg", "sound/a.mdl", "maps/" + "a".repeat(60) + ".bsp", ".deltapatcher/x.wav", "maps/\u00e4.bsp", "maps//a.bsp"]) assert.ok(pathProblem(p), String(p));
   });
 
   test("a manifest: twice the same name, a file that is a folder, the game's own maps, a missing name", () => {
     const f = (p) => ({ path: p, sha256: "a".repeat(64), size: 1 });
     const m = (files, o = {}) => checkManifest(JSON.stringify({ format: 1, name: "N", version: "1", published: "2026-12-22T10:00:00Z", files, ...o }), { names: new Set(["ts_lobby.bsp"]), official: new Set(["models/v_ak47.mdl"]) });
-    assert.deepEqual(m([f("maps/a.bsp")]).problems, []);
+    assert.deepEqual(m([f("maps/a.bsp"), f("mapconfigs/a.cfg")]).problems, []);
+    assert.match(checkManifest(JSON.stringify({ format: 1, name: "N", version: "1", published: "2026-12-22T10:00:00Z", files: [f("mapconfigs/h9_as_lift.cfg")] }), { names: new Set(["h9_as_lift.cfg"]) }).problems[0].message, /map config of this name/);
     assert.equal(m([f("models/v_AK47.mdl")]).replaces, 1);
     assert.equal(m([f("maps/a.bsp"), f("maps/A.bsp")]).problems.length, 1);
     assert.equal(m([f("maps/TS_Lobby.bsp")]).problems.length, 1);
@@ -215,11 +216,25 @@ describe("the mods page", () => {
     assert.equal((await get("terms", player)).json.open, false);
     for (const p of ["list", "mod/1", "updates?ids=1"]) assert.equal((await get(p, player)).status, 503, p);
     assert.equal((await post("terms", { version: 1 }, player)).status, 503);
-    assert.equal((await post("claim", {}, undefined)).status, 503);
+    assert.equal((await post("claim", {}, undefined)).status, 400, "a takedown request is taken while the page is closed");
     assert.equal((await post("terms", { version: 1 }, admin)).status, 200);
     assert.equal((await get("list", admin)).status, 200);
     assert.equal((await get("removed")).status, 200);
     assert.equal((await get("mine", author)).status, 200);
+    t.app.siteFlags.set("mods", true);
+  });
+
+  test("closed: the game linked to an admin's account gets in, nobody else's", async () => {
+    t.app.siteFlags.set("mods", false);
+    const own = await link(player), boss = await link(admin);
+    assert.equal((await bearer("ticket", own)).json.error, "mods_closed");
+    assert.equal((await bearer("ticket", "x".repeat(43))).json.error, "mods_closed");
+    const { ticket } = (await bearer("ticket", boss)).json;
+    const visit = (await post("enter", "ticket=" + ticket, undefined, { origin: null, headers: { "x-h9-game": "1" }, contentType: "application/x-www-form-urlencoded" })).cookie;
+    const me = (await get("terms", visit)).json;
+    assert.deepEqual([me.open, me.account.early, me.account.admin], [false, true, false], "it looks around, it is not staff");
+    assert.equal((await get("list", visit)).status, 200);
+    assert.equal((await get("todo", visit)).status, 401);
     t.app.siteFlags.set("mods", true);
   });
 
@@ -346,7 +361,7 @@ describe("the mods page", () => {
     const visit = r.cookie;
     assert.equal((await enter(ticket)).cookie, null, "a ticket is good once");
     assert.equal((await enter((await bearer("ticket", token)).json.ticket, {})).cookie, null, "only the game's own window");
-    assert.deepEqual((await get("terms", visit)).json.account, { username: "Trinity", admin: false, game: true });
+    assert.deepEqual((await get("terms", visit)).json.account, { username: "Trinity", admin: false, game: true, early: false });
     assert.equal((await get("list", visit)).status, 200);
     assert.equal((await request(t.base, "GET", "/api/me", { cookie: visit })).json?.user ?? null, null, "nothing outside the mods page");
     // an admin's game is a member in the window
@@ -427,9 +442,8 @@ describe("the mods page", () => {
     assert.equal((await post("mod/" + id + "/show", {}, author)).status, 200, "their own take-down they can undo");
     assert.equal((await gone()).serial, one.serial + 1);
     assert.ok(!(await gone()).text.includes("gone " + id + " "));
-    // an admin's take-down: own password, and only an admin undoes it
-    assert.equal((await post("mod/" + id + "/takedown", { sure: true, why: "stolen work", password: "wrong" }, admin)).status, 403);
-    assert.equal((await post("mod/" + id + "/takedown", { sure: true, why: "stolen work", password: PASS }, admin)).status, 200);
+    // an admin's take-down: only an admin undoes it
+    assert.equal((await post("mod/" + id + "/takedown", { sure: true, why: "stolen work" }, admin)).status, 200);
     for (const what of ["show", "hide"]) assert.equal((await post("mod/" + id + "/" + what, {}, author)).json.error, "staff_did", what);
     assert.equal((await post("mod/" + id + "/release", { owns: true }, author)).status, 409);
     assert.match((await gone()).text, new RegExp("^gone " + id + " \\d+ stolen work$", "m"));
@@ -450,9 +464,22 @@ describe("the mods page", () => {
     assert.equal((await post("mod/" + id + "/report", { kind: "broken", text: "It does not load for me." }, player)).status, 409);
     assert.equal((await post("mod/" + id + "/report", { kind: "broken", text: "It does not load." }, author)).status, 400);
     assert.equal((await post("claim", { about: "Arcade", mod: id, work: "The cabinets are from my map of 2009.", contact: "me at example" }, undefined)).status, 201);
+    // spam: the same again, a filled trap, a third one in a day from one address; an admin deletes one
+    const claim = (work, more = {}) => post("claim", { about: "Arcade", mod: id, work, contact: "me at example", ...more }, undefined);
+    assert.equal((await claim("The cabinets are from my map of 2009.")).status, 409);
+    assert.equal((await claim("Buy these cheap things right now.", { empty: "x" })).status, 400);
+    assert.equal((await claim("Buy these cheap things right now.")).status, 201);
+    assert.equal((await claim("Buy these other cheap things now.")).status, 429);
+    const junk = (await get("staff/claims", admin)).json.items.find((x) => /cheap/.test(x.work));
+    assert.equal((await post("claims/" + junk.id + "/delete", {}, player)).status, 403);
+    assert.equal((await post("claims/" + junk.id + "/delete", {}, admin)).status, 200);
+    assert.equal((await post("claims/" + junk.id + "/delete", {}, admin)).status, 404);
     const s = (await get("staff/reports", admin)).json;
     assert.deepEqual([s.counts.reports, s.counts.claims, s.items[0].by], [1, 1, "Trinity"]);
     assert.equal((await get("staff/claims", player)).status, 403);
+    assert.equal((await get("todo", player)).status, 403);
+    const todo = (await get("todo", admin)).json;
+    assert.deepEqual([todo.reports, todo.claims], [1, 1]);
     assert.equal((await post("reports/" + s.items[0].id + "/close", { outcome: "Told the author." }, admin)).status, 200);
     assert.equal((await post("reports/" + s.items[0].id + "/close", { outcome: "Told the author." }, admin)).status, 404);
     assert.equal((await post("bar", { username: "Tank", barred: true, why: "stolen work" }, admin)).status, 200);
@@ -572,15 +599,13 @@ describe("approving on the page, with the key on the server", () => {
   });
   after(async () => { outside.store = saved; await t.close(); await host.stop(); });
 
-  test("the keys: an admin makes them once, with their password", async () => {
+  test("the keys: an admin makes them once", async () => {
     assert.equal((await get("staff/waiting", admin)).json.keys.canMake, true);
-    assert.equal((await post("review/" + id + "/1", { action: "approve", password: PASS }, admin)).json.error, "no_key");
-    assert.equal((await post("keys", { password: PASS }, author)).status, 403);
-    assert.equal((await post("keys", { password: "wrong" }, admin)).status, 403);
-    assert.equal((await post("keys", {}, admin)).status, 400);
-    const r = await post("keys", { password: PASS }, admin);
+    assert.equal((await post("review/" + id + "/1", { action: "approve" }, admin)).json.error, "no_key");
+    assert.equal((await post("keys", {}, author)).status, 403);
+    const r = await post("keys", {}, admin);
     assert.equal(r.status, 200, r.text);
-    assert.equal((await post("keys", { password: PASS }, admin)).status, 409);
+    assert.equal((await post("keys", {}, admin)).status, 409);
     const k = (await get("staff/waiting", admin)).json.keys;
     assert.deepEqual([k.public, k.here, k.canMake, !!k.list], [r.json.public, true, false, true]);
     assert.doesNotMatch((await get("staff/waiting", admin)).text, /PRIVATE/);
@@ -592,14 +617,14 @@ describe("approving on the page, with the key on the server", () => {
     assert.equal((await post(path + "/check", {}, author)).status, 403);
     assert.equal((await get(path + "/files", author)).status, 403);
     assert.equal((await get(path + "/files", admin)).json.error, "not_checked");
-    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).json.error, "not_checked");
+    assert.equal((await post(path, { action: "approve" }, admin)).json.error, "not_checked");
     // same size and start, another end: the first look, at 64 bytes, cannot see it
     host.files.set(cart, Buffer.concat([whole.subarray(0, 100), Buffer.alloc(whole.length - 100, 9)]));
     await post(path + "/check", {}, admin);
     let c = await settled(path);
     assert.equal(c.state, "bad");
     assert.match(c.message, /cart\.mdl: it is not the file the manifest names/);
-    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).json.error, "not_checked");
+    assert.equal((await post(path, { action: "approve" }, admin)).json.error, "not_checked");
     host.files.set(cart, whole);
     await post(path + "/check", {}, admin);
     c = await settled(path);
@@ -620,11 +645,10 @@ describe("approving on the page, with the key on the server", () => {
     assert.equal(at, z.length - 22);
     assert.deepEqual(got, Object.fromEntries(Object.entries(FILES).map(([p, b]) => ["mod-" + id + "-1/" + p, b])));
 
-    assert.equal((await post(path, { action: "approve", password: "wrong" }, admin)).status, 403);
-    assert.equal((await post(path, { action: "approve", password: PASS }, author)).status, 403);
+    assert.equal((await post(path, { action: "approve" }, author)).status, 403);
     assert.equal((await get("list", author)).json.mods.length, 0);
-    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).status, 200);
-    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).status, 409);
+    assert.equal((await post(path, { action: "approve" }, admin)).status, 200);
+    assert.equal((await post(path, { action: "approve" }, admin)).status, 409);
     assert.equal((await get("list", author)).json.mods.length, 1);
     const item = t.app.db.prepare("SELECT * FROM mods_items WHERE id = ?").get(id), pub = publicKey((await get("staff/all", admin)).json.keys.public);
     assert.ok(verify(item.author_text, item.author_text.split("sig ")[0], pub));

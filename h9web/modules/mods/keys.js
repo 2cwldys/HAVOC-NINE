@@ -1,6 +1,6 @@
 // The keys of the mods page. Two ways, and config.json decides: with moduleSettings.mods.approvalKey the approval key is on a reviewer's own PC
 // and this service only checks what it signed (bin/mods-key.js). Without it an admin makes the keys here once, on the page's Admin tab
-// (make()), and approves there with their password: then this service signs, and whoever breaks into the server can too.
+// (make()), and approves there: then this service signs, and whoever breaks into the server can too.
 
 import fs from "node:fs";
 import path from "node:path";

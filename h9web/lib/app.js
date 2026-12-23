@@ -17,6 +17,7 @@ import { createAuth } from "./auth.js";
 import { RateLimiter } from "./ratelimit.js";
 import { Router, HttpError, sendError } from "./http.js";
 import { registerCoreRoutes } from "./api.js";
+import { createGuests } from "./guests.js";
 import { ServerList, StatusPoller, parseAddress } from "./servers.js";
 import { createRelay } from "./relay.js";
 import { createFriendGames } from "./friendgames.js";
@@ -61,7 +62,8 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   status.start();
 
   const router = new Router({ log, csrfGuard: auth.checkSameOrigin, trustProxy: config.trustProxy });
-  registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log: log.child("api") });
+  const guests = createGuests();
+  registerCoreRoutes(router, { auth, accounts, terms, limits, servers, status, config, log: log.child("api"), guests });
   const renames = createRenames({ db, accounts, audit, config, events });
   registerRenameRoutes(router, { auth, renames, limits, config, log: log.child("account") });
   const adminRoutes = registerAdminRoutes(router, { db, auth, accounts, renames, audit, limits, config, log: log.child("admin") });
@@ -101,7 +103,7 @@ export async function createApp(config, { logSink, logLevel } = {}) {
   const friends = createFriendGames({ config, auth, siteFlags, events, log: log.child("friends"), limits: config.relay.friendLimits });
   const modules = await loadModules({
     names: config.modules, dir: config.modulesDir, router, db, auth, accounts, audit, events, config, log, backupDir,
-    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf, friends, siteFlags, terms,
+    servers, status, clientIds, confirmAdmin: adminRoutes.confirmAdmin, dataKey, linkAccount: links.accountOf, siteGuests: guests.count, friends, siteFlags, terms,
   });
 
   // ---- maintenance mode ----------------------------------------------------------------

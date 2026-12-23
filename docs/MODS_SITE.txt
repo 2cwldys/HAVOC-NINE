@@ -32,7 +32,7 @@ The top menu of every page has "Mods", right of Servers. While it is closed a vi
 
 3. The keys, once
 -----------------
-The usual way: the mods page, Admin tab (admins only), "Set up approvals", with your password. It makes both keys on the server, in
+The usual way: the mods page, Admin tab (admins only), "Set up approvals": one press. It makes both keys on the server, in
 <dataDir>\modules\mods\ (approval-key.pem, list-key.pem, list-key.txt), and shows the public half, which is built into the game
 (tools\updater\h9mods.py, APPROVAL_KEY). The files are in the site's backups (backup.cmd): keep one off the server. It never replaces keys.
 What that costs: whoever breaks into the server has the key too and could approve a mod. With the way below they could not.
@@ -66,7 +66,7 @@ Other settings in moduleSettings.mods:
 Waiting shows a mod's FIRST release, and a later one whose key or DeltaPatcher name is new. For each:
   1. Look at it: texts, pictures, credits, files. Is it theirs? Does a file replace one of the game's own?
   2. Check every file: the site fetches each one from the author's host once, checks it against the manifest and its name, and keeps none.
-     Download it to try it: all of them as one ZIP, for ts_mods\local\. Then Approve, with your password. After a restart of h9web a check
+     Download it to try it: all of them as one ZIP, for ts_mods\local\. Then Approve. After a restart of h9web a check
      has to be made again. At most two releases are checked at a time.
      The other way (3.): save the review sheet, and on your own PC:
        node h9web\modules\mods\bin\mods-key.js review D:\keys\approval.pem mod-17-1.json D:\look\17
@@ -89,14 +89,20 @@ its name says (of more than 60 new files a random 60; the first review looks at 
 ---------------------
 On the mod's own page, for its author and for admins.
   Hide        gone from the list, nobody new gets it, players keep it. Show it again undoes it.
-  Take down   gone from the list, and in the signed list: every game deletes it the next time it is online. Asks once; an admin types their own
-              password. Put back in the list, players have to install it again.
+  Take down   gone from the list, and in the signed list: every game deletes it the next time it is online. Asks once. Put
+              back in the list, players have to install it again.
 What an admin hid or took down, its author cannot bring back. Every step stays in the mod's history with who, when and why. An admin's reason is
 shown to the author and, after a take-down, in players' games.
 The author's account is deleted: the mods leave the list, players keep them.
 
-Reports come from players; takedown requests from anybody, without an account. The terms promise: we hide the mod while we look into it, and
-tell its author. The site sends no messages by itself.
+Reports come from players, one a mod from each. Takedown requests come from anybody, without an account and also while the page is closed:
+mods/?v=claim. Both land in the Admin tab, under Reports and Takedown requests. The terms promise: we hide the mod while we look into it, and
+tell its author. An admin does both by hand; the site sends no messages by itself. While something waits, an admin's menu says "Mods (2)" on
+every page, and that link opens the Admin tab.
+Against spam: two takedown requests a day from one address, 20 a day from everybody together (then the form names the Discord), the same request
+only once, and a field only a program fills in. "Spam: delete" removes one.
+Set up approvals, Approve and Take down ask for no password: being signed in as an admin is enough. So whoever gets hold of an admin's signed-in
+browser can approve a mod.
 
 
 6. The terms
