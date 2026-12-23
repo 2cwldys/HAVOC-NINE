@@ -113,10 +113,14 @@
  Passwords
    * scrypt, N = 2^15, r = 8, p = 3 (32 MiB a hash; one of OWASP's
      equal-strength settings), a random 16-byte salt per hash, 32-byte output,
-     compared with crypto.timingSafeEqual. The password is NFKC-normalised and
-     run through HMAC-SHA256 with a server-side pepper (secrets.json) first,
-     so a copy of the database alone is not enough to try guesses offline.
-   * Each hash records its own cost ($scrypt$ln=15,r=8,p=3,k=1$salt$hash); a
+     compared with crypto.timingSafeEqual. The password is NFKC-normalised;
+     scrypt's result goes through HMAC-SHA256 with a server-side pepper
+     (secrets.json), so a copy of the database alone is not enough to try
+     guesses offline.
+   * Hashes made up to build 1.74 (k=1) had the pepper before scrypt. They
+     are still checked, and written again as k=2 at the owner's next sign-in.
+     A site put back to 1.74 cannot read a k=2 hash.
+   * Each hash records its own cost ($scrypt$ln=15,r=8,p=3,k=2$salt$hash); a
      raised cost re-hashes each account at its next sign-in.
    * At most 2 hashes run at once (memory bound), 64 more may wait; past
      that the API answers 503 "busy" instead of piling up.

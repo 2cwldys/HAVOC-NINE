@@ -6,9 +6,13 @@ name: HAVOC 9 CodeQL configuration
 #                source of Legacy Roleplay; its old website\ is upstream's 2011 jQuery site, which H9 never serves.
 #                This workflow does not check submodules out; the line is there for a checkout that has it.
 #   h9web/test, p2p/test   test code: it makes requests to servers it starts itself, with certificates it makes for the run.
+#   h9web/lib/passwords-k1.js   one line: the first step of the older password hashes, whose second is scrypt (passwords.js). The scan
+#                sees that step alone and calls it a password hash. New hashes run scrypt first and are scanned; the file goes when no
+#                account has an old hash left.
 # Everything else, the game's tools, the relay, the web site and the helper, is scanned with the security-extended queries (codeql.yml).
 paths-ignore:
   - SMAK/**
   - ApolloRP/**
   - h9web/test/**
   - p2p/test/**
+  - h9web/lib/passwords-k1.js
