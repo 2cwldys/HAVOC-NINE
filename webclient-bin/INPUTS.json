@@ -1,10 +1,10 @@
 {
  "format": 1,
- "builtAt": "2026-12-23T09:12:29.901Z",
+ "builtAt": "2026-12-23T10:25:29.197Z",
  "inputs": {
   "engine": "df6180906170ecccc080056f82fcdf381d8adca140612f11ad48021094f1212b",
   "client": "bf5de47277adb7abf497ace750cbed5e3a3268a7826fae61b3cc6a4aae1720a6",
-  "patches": "b388785ee47e0d37c57c65aaeba846fe69c35b2b69871bb14256bb9615a63ef5",
+  "patches": "0ab812cadee43fc493f9f689c478e41f3dda214a36f594fea18858099bc1470e",
   "builder": "d58c32cf5bc52e59d0b776d46598b589da3666a76f3e7ef5fbd40289af556cff",
   "stager": "f4ecdb4a527b9224b1b8c8e0ea35f346ba9eac4f5468dc0b727bd2b54f44799a",
   "pages": "19b522540aca29a22fe3b6387bc71694631058c6596623e4925f09bb9e4218d0"
@@ -23,14 +23,14 @@
  "smoke": {
   "ok": true,
   "checks": 6,
-  "at": "2026-12-23T09:12:29.910Z",
+  "at": "2026-12-23T10:25:29.206Z",
   "perf": {
    "fps": 60,
    "frameMs": {
     "p50": 16.7,
     "p95": 16.8,
-    "p99": 16.9,
-    "max": 16.9
+    "p99": 16.8,
+    "max": 17
    },
    "longTasks": {
     "count": 0,

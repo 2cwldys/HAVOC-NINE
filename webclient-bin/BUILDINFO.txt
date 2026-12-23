@@ -1,6 +1,6 @@
 H9 web client builds -- what each file in this folder is, and what it was built from
 
-Written by tools/make_webclient_bin.py, 2026-12-23 09:12 UTC.
+Written by tools/make_webclient_bin.py, 2026-12-23 10:24 UTC.
 tools/make_webclient_game.py takes these files from this folder (havoc9.org/webclient/DEPLOY.txt,
 section 3). Only the builds are here: the game's files come from the repository's H9XASH.
 
@@ -134,7 +134,7 @@ Patches applied, in xash.bat's order (SHA-1 of each patch file):
     dec558765146  engine-h9-nrorder.patch in ../../xash3d-fwgs
     438c368d3ac8  engine-h9-nrpick.patch in ../../xash3d-fwgs
     0d83e6e21b14  engine-h9-corners.patch in ../../xash3d-fwgs
-    e8470be3c921  engine-h9-worldflat.patch in ../../xash3d-fwgs
+    ee67cef3a609  engine-h9-worldflat.patch in ../../xash3d-fwgs
     46812d902233  engine-h9-studiocache.patch in ../../xash3d-fwgs
     c5e4288e4d72  mainui-h9-menuhelm.patch in ../../xash3d-fwgs/3rdparty/mainui
     9d3485f0036b  engine-h9-mods.patch in ../../xash3d-fwgs
@@ -157,7 +157,7 @@ Files (bytes, SHA-1):
         the engine (main module)
     filesystem/filesystem_stdio.wasm            56765  5e55bd49ed06ce74ab4402e9b0616a037e418d43
         the engine's file system (side module)
-    ref/gl/libref_webgl2.wasm                  291645  50ddf4d6ab1d19bb327ff1440fec0410f91e1773
+    ref/gl/libref_webgl2.wasm                  291680  32071292fe5166830fd0ba920911e1c8c1f681f3
         the renderer, WebGL 2 through gl2_shim (side module)
     3rdparty/mainui/libmenu.wasm               366406  b634ca671773e67fe9fbaadd13e13a98b26f8df3
         the main menu, mainui with H9's patches (side module)
