@@ -335,13 +335,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "3cdb1f2ffaca39b75903a029cdbc408151c70710b1e5b9ccbaf24049bf5e9892",
+      "sha256": "3098261ca7dc94a91f060768cf85ed5b5cd3cc87b716d8195fa84332857f4938",
       "note": "build 1.74"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "4197f1ade23eb9bbafb27b6d7b592b273947f05df06f38b9101027e36ed1dc52",
+      "sha256": "608969f46cd13194848c4ab22fe8fe2e8fe4807284892cc82640c75abe70a855",
       "note": "build 1.74"
     },
     {

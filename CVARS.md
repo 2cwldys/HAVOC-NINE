@@ -47,7 +47,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_newrenderer` | `0` | HAVOC 9's own renderer: per-pixel lighting, materials, reflections and colour (0 the old renderer, 1 the new) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao` | `1` | h9_newrenderer: screen-space ambient occlusion in corners and edges (0 off, 1 normal, up to 2) | `engine-h9-newrenderer.patch` |
 | `h9_nr_ao_radius` | `24` | h9_newrenderer: how far ambient occlusion reaches, in map units (4 to 96) | `engine-h9-newrenderer.patch` |
-| `h9_nr_batch` | `0` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (less work a frame, not yet tried enough); 0: as before | `engine-h9-nrbatch.patch` |
+| `h9_nr_batch` | `1` | h9_newrenderer: 1: models go to the graphics driver in whole meshes and settings it has already are not sent again (the same picture, less work a frame); 0: as before | `engine-h9-nrbatch.patch` |
 | `h9_nr_bloodmodels` | `1` | h9_newrenderer: blood on people, creatures and corpses where they were hit or splashed, on boots and on the first-person hands (0 off, 1 on) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloodpools` | `1` | h9_newrenderer: blood pools as liquid, with depth, a meniscus, ripples and reflections, and wet fresh prints (0 flat as before, 1 on; needs h9_nr_water) | `engine-h9-bloodpools.patch` |
 | `h9_nr_bloom` | `1` | h9_newrenderer: a soft glow round bright light and lamps (0 off, 1 normal, up to 3) | `engine-h9-newrenderer.patch` |

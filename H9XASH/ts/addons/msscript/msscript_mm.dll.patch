@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2596864 bytes (the build of 2026-12-21, item 74)
-SHA256        : 4CC9039709504942DA3B3DD46818B8D4163ECBA281A0E6BABB1FD44A48F05EBF
+Size          : 2620416 bytes (the build of 2026-12-22, item 81)
+SHA256        : 3098261CA7DC94A91F060768CF85ED5B5CD3CC87B716D8195FA84332857F4938
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -851,10 +851,12 @@ History
 
     msscript_mm.dll MD5 : c1242236b0e2e5f59bc92d9c362c5209
 
-81. A soldier no longer reads his gun's file ten times a second (2026-12-22; source, this DLL IS NOT BUILT FROM IT YET)
+81. A soldier no longer reads his gun's file ten times a second (2026-12-22)
     plugin\guards.cpp, Arm: whether the model of the weapon in a soldier's hands is in the game was asked by loading the whole file from
     the disk at each of his steps (every 0.1 s for a post's soldier, every 0.3 s for one of a side's own). GunThere asks once a map.
     core\script.cpp, CScript::RunScriptEvents: for each event of a script the name for the error log was put together before it was known
     whether the event is due: some 400 for a soldier or a mutant at every think, and a player's at every frame. An event that is not due
     is passed over first now; what runs, when and in which order is the same.
     No rule, time or distance changed, so there is no setting to go back.
+
+    msscript_mm.dll MD5 : 3a753d5c52624c0d4a37950157b5a243

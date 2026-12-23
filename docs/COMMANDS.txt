@@ -6406,11 +6406,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  triangles, no corner of it moved more than
                                  this many pixels on screen; 0 draws every model
                                  whole. Not saved. ref_gl.dll
- h9_nr_batch 0|1                 0 (default): as before. 1: with h9_newrenderer 1
-                                 soldiers and vehicles go to the graphics driver
-                                 in whole meshes, less work a frame where many
-                                 stand. Try it at a full base and compare. Live;
-                                 not saved. ref_gl.dll
+ h9_nr_batch 0|1                 1 (default): with h9_newrenderer 1 soldiers and
+                                 vehicles go to the graphics driver in whole
+                                 meshes: the same picture, less work a frame
+                                 where many stand. 0: as before. Live; not
+                                 saved. ref_gl.dll
  h9_world_batch 0|1              1 (default): the map's faces that share a
                                  texture go to the graphics driver in one call,
                                  not one by one: the same picture, less work a

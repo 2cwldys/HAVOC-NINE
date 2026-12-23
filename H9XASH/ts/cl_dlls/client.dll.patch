@@ -3422,3 +3422,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Not tried in a game but one short start with two sides.
    DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
    E84CAC6707EF0C09FEF728673DCDBE3F810BF8F5B719A84C44DB07C037F0BA8D, client.dll SHA256 E16C0AAF764A9098F1CA632E64455886BBE8320F27CFE5BF5845BF240288E647.
+370. Strategy: items 341 to 345 (2026-12-22; with mp.dll changes 161 to 164; branch strategy-mode; built from e1c112d9)
+   341 (in the DLL since item 369's build, whose entry did not say so; 80e46d2f): the driver's own picture of running over a sentry.
+   342 (ae957165): the match bar and the scoreboard for three and four teams; with two teams as before, pixel for pixel in the offline pictures.
+   343 (51979965): the zone one stands in is told at the top, under NEXT WAVE; without that cluster on the screen it stays under the crosshair.
+   344 (8274887a): the Anti-Tank Gun's soldier and view; nothing of it shows while st_atgun is 0.
+   345 (9d7101b3; h9_teampaint.cpp, new): vehicles and buildings in their team's own colour and emblem, made by the client; off (cl_h9_st_teampaint 0).
+   One start with two sides, no crash; the five items themselves were not tried in a game beyond it.
+   DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
+   5562B7B140A6657CBF5E82045C5A1E55566A20C54CAE1B14912DAC9B1E81AC7B, client.dll SHA256 EBCBF4A69BBE55B40429C9DD3402B251275C222F16AA8DD539363B824F1B1FF6.
