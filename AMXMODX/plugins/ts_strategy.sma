@@ -142,7 +142,7 @@
 #define ST_TASK_ENDHOLD   72405
 #define ST_TASK_VIEWDIST  72406   // st_viewdist changed: applied (apply_view_distance)
 #define ST_EMPTY_SECONDS  10.0    // a running match with nobody on either side this long is cancelled (empty_watch)
-#define ST_FOES_LEN       1536
+#define ST_FOES_LEN       2048
 #define ST_VOTE_ITEMS     64        // most candidates a vote counts
 #define ST_CLASSES        16        // most classes st_class_cost names
 #define ST_KV_MAX         24        // most keys an info_st_* entity is read with
@@ -274,6 +274,11 @@ new g_node_home[ST_MAX_NODES + 1];
 
 new g_cv_sides, g_cv_sides_play;   // st_sides (the server's choice) and st_sides_play (what this map plays)
 new g_sides_asked;                 // st_sides as this map started
+new g_sides_short[128];            // why fewer sides play than st_sides asks, told to admins; "" when nothing is short
+// the class models of sides 3 and 4, from their faction files: precached as the map loads, given to ts_matchmode after the claim
+#define ST_FMODELS 24
+#define ST_TASK_SHORT     91500    // + player: the line about missing bases to an admin who joins
+new g_fmodel_side[ST_FMODELS], g_fmodel_class[ST_FMODELS][32], g_fmodel[ST_FMODELS][ST_MODEL_NAME + 1], g_fmodel_n;
 new g_bases_mask;                  // bit side: the map has a base for it, sides 1 to ST_SIDES_MAX
 
 // The bases (info_st_base), by side.
@@ -647,6 +652,152 @@ public plugin_precache()
 	g_cv_sides = register_cvar("st_sides", "2");
 	g_cv_sides_play = register_cvar("st_sides_play", "2");
 	sides_at_start();
+	precache_faction_models();
+}
+
+/// The text a config file's last line for a cvar gives into out; false when the file or the line is not there.
+bool:cfg_text(const path[], bool:game_fs, const cvar[], out[], len)
+{
+	new f = fopen(path, "rt", game_fs);
+	if (!f)
+	{
+		return false;
+	}
+	new line[160], key[48], value[64], bool:found = false;
+	while (!feof(f))
+	{
+		fgets(f, line, charsmax(line));
+		trim(line);
+		if (!line[0] || (line[0] == '/' && line[1] == '/'))
+		{
+			continue;
+		}
+		value[0] = 0;
+		parse(line, key, charsmax(key), value, charsmax(value));
+		if (equali(key, cvar))
+		{
+			copy(out, len, value);
+			found = true;
+		}
+	}
+	fclose(f);
+	return found;
+}
+
+/// Three or four sides: the class models of their faction files. Nothing at all while two sides play.
+precache_faction_models()
+{
+	new play = get_pcvar_num(g_cv_sides_play);
+	if (play <= 2)
+	{
+		return;
+	}
+	new map[64], dir[64], mapcfg[96], maincfg[160];
+	get_mapname(map, charsmax(map));
+	formatex(mapcfg, charsmax(mapcfg), "mapconfigs/%s.cfg", map);
+	get_configsdir(dir, charsmax(dir));
+	formatex(maincfg, charsmax(maincfg), "%s/ts_strategy.cfg", dir);
+	for (new s = 3; s <= play && s <= ST_SIDES_MAX; s++)
+	{
+		new key[16], code[32];
+		formatex(key, charsmax(key), "st_faction%d", s);
+		register_cvar(key, "");
+		// as st_sides: the configs run later than this, so their lines are read here
+		if (cfg_text(mapcfg, true, key, code, charsmax(code)) || cfg_text(maincfg, false, key, code, charsmax(code)))
+		{
+			set_cvar_string(key, code);
+		}
+		new path[160];
+		if (!st_faction_path(s, path, charsmax(path)))
+		{
+			continue;
+		}
+		new f = fopen(path, "rt");
+		if (!f)
+		{
+			continue;
+		}
+		static line[512];
+		while (!feof(f) && g_fmodel_n < ST_FMODELS)
+		{
+			fgets(f, line, charsmax(line));
+			trim(line);
+			if (!equali(line, "class ", 6))
+			{
+				continue;
+			}
+			// class <name, spaces allowed> "model,model,...": the first model
+			new quote = contain(line, "^"");
+			if (quote <= 6)
+			{
+				continue;
+			}
+			new name[32], model[64];
+			copy(name, min(quote - 6, charsmax(name)), line[6]);
+			trim(name);
+			copy(model, charsmax(model), line[quote + 1]);
+			new end = contain(model, ",");
+			if (end < 0)
+			{
+				end = contain(model, "^"");
+			}
+			if (end >= 0)
+			{
+				model[end] = EOS;
+			}
+			trim(model);
+			new mdl[160];
+			formatex(mdl, charsmax(mdl), "models/player/%s/%s.mdl", model, model);
+			if (!model[0] || strlen(model) > ST_MODEL_NAME || !file_exists(mdl, true))
+			{
+				continue;
+			}
+			precache_model(mdl);
+			g_fmodel_side[g_fmodel_n] = s;
+			copy(g_fmodel_class[g_fmodel_n], charsmax(g_fmodel_class[]), name);
+			copy(g_fmodel[g_fmodel_n], charsmax(g_fmodel[]), model);
+			g_fmodel_n++;
+		}
+		fclose(f);
+	}
+}
+
+/// After the claim: ts_matchmode is told of sides 3 and 4 (names, class models), then how many play.
+apply_sides()
+{
+	new play = St_Sides();
+	if (play <= 2)
+	{
+		return;
+	}
+	for (new s = 3; s <= play; s++)
+	{
+		new name[32], tag[8];
+		st_side_name(s, name, charsmax(name));
+		replace_all(name, charsmax(name), ";", " ");
+		st_side_tag(s, tag, charsmax(tag));
+		tsm_set_side_name(s, name, name, tag);
+	}
+	for (new i = 0; i < g_fmodel_n; i++)
+	{
+		tsm_set_side_class_model(g_fmodel_side[i], g_fmodel_class[i], g_fmodel[i]);
+	}
+	tsm_set_sides(play);
+}
+
+/// The line about a match with fewer sides than asked, to an admin.
+tell_short(id)
+{
+	if (g_sides_short[0] && is_human(id) && (get_user_flags(id) & ADMIN_CFG))
+	{
+		client_print(id, print_chat, "[STRATEGY] %s", g_sides_short);
+		console_print(id, "[STRATEGY] %s", g_sides_short);
+	}
+}
+
+public task_sides_short(taskid)
+{
+	tell_short(taskid - ST_TASK_SHORT);
 }
 
 /// st_sides and st_sides_play before the map's entities spawn: the configs run later, so their st_sides lines are read here.
@@ -661,7 +812,7 @@ sides_at_start()
 	g_sides_asked = St_SidesSet(mapcfg, cfg_value(path, false, "st_sides"), get_pcvar_num(g_cv_sides));
 	set_pcvar_num(g_cv_sides, g_sides_asked);
 	new play = St_SidesPlay(g_sides_asked, bsp_bases(map));
-	set_pcvar_num(g_cv_sides_play, play > 2 ? 2 : play);
+	set_pcvar_num(g_cv_sides_play, play);
 }
 
 /// The number a config file's last line for a cvar gives; -1 when the file or the line is not there.
@@ -746,15 +897,24 @@ bsp_bases(const map[])
 set_sides_play()
 {
 	new asked = g_sides_asked, play = St_SidesPlay(asked, g_bases_mask);   // what was asked as the map started
-	if (St_SidesAsked(asked) > 2)
-	{
-		log_amx("[STRATEGY] st_sides %d: three and four sides are not ready in this build, so this match has two.", asked);
-	}
-	else if (asked != St_SidesAsked(asked))
+	if (asked != St_SidesAsked(asked))
 	{
 		log_amx("[STRATEGY] st_sides %d is not 2 to 4: taken as %d.", asked, St_SidesAsked(asked));
 	}
-	set_pcvar_num(g_cv_sides_play, play > 2 ? 2 : play);
+	// never more than the map started with: its entities and bases were read for that many (a base only maps\<map>.ini adds)
+	play = min(play, St_Sides());
+	g_sides_short[0] = EOS;
+	if (play < St_SidesAsked(asked))
+	{
+		formatex(g_sides_short, charsmax(g_sides_short), "st_sides %d, but this map has bases for %d sides only: this match has %d.", St_SidesAsked(asked), max(St_BasesInOrder(g_bases_mask), 2), play);
+		log_amx("[STRATEGY] %s", g_sides_short);
+		new maxp = get_maxplayers();
+		for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
+		{
+			tell_short(id);
+		}
+	}
+	set_pcvar_num(g_cv_sides_play, play);
 }
 
 public plugin_cfg()
@@ -781,6 +941,10 @@ public task_claim()
 {
 	if (g_active || !g_have_core || !get_pcvar_num(g_cv_enabled) || !get_cvar_num("tsm_enabled"))
 	{
+		if (!g_active)
+		{
+			set_pcvar_num(g_cv_sides_play, 2);   // no Strategy match on this map: nothing else may read more sides
+		}
 		return;
 	}
 	// THE ONE "IS STRATEGY" RULE: a map named h9_st_, or one whose mapconfig sets st_enabled 2. Everywhere else g_active stays
@@ -788,6 +952,7 @@ public task_claim()
 	// nothing to msscript and publishes nothing.
 	if (!equali(g_mapname, "h9_st_", 6) && get_pcvar_num(g_cv_enabled) != 2)
 	{
+		set_pcvar_num(g_cv_sides_play, 2);
 		return;
 	}
 	load_map_objects();
@@ -806,9 +971,11 @@ public task_claim()
 	if (!tsm_mode_claim("strategy", desc, lives | TSM_MODE_NO_CLOCK | TSM_MODE_NO_SUDDEN | TSM_MODE_ONE_ROUND | TSM_MODE_LATE_JOIN | TSM_MODE_NO_REINFORCE))
 	{
 		log_amx("[STRATEGY] %s is named for Strategy but the claim was refused (siege objectives, another mode, or no ts_matchmode).", g_mapname);
+		set_pcvar_num(g_cv_sides_play, 2);
 		return;
 	}
 	g_active = true;
+	apply_sides();
 	/*
 	 * A team change that does not kill. The game library puts a player who changes team into the observer (a silent death, no death
 	 * message, and a 5 s respawn gate) unless mp_teamchange_spectate is 0. A player's userinfo on this server is full (the client's
@@ -1444,6 +1611,10 @@ resolve_map_objects()
 		}
 	}
 	log_amx("[STRATEGY] %s: %d zone(s), %d node(s), bases %d and %d.", g_mapname, g_zone_n, g_node_n, g_base_have[1], g_base_have[2]);
+	for (new s = 3; s <= St_Sides(); s++)
+	{
+		log_amx("[STRATEGY] %s: side %d base %d.", g_mapname, s, g_base_have[s]);
+	}
 }
 
 zone_by_letter(letter)
@@ -1513,10 +1684,17 @@ public tsm_round_end(winner)
 	{
 		// Ended by ts_matchmode itself: a side wiped out (no tickets, nobody alive) or forfeited.
 		new reasons = 0;
-		if (winner == 1 || winner == 2)
+		if (St_IsSide(winner) && g_resp_mode == ST_RESPAWN_TICKETS)
 		{
-			new foe = 3 - winner;
-			if (g_resp_mode == ST_RESPAWN_TICKETS && tsm_pool_get(foe) <= 0 && tsm_side_alive(foe) <= 0)
+			new bool:wiped = true;
+			for (new foe = St_NextFoe(winner, 0); foe; foe = St_NextFoe(winner, foe))
+			{
+				if (tsm_pool_get(foe) > 0 || tsm_side_alive(foe) > 0)
+				{
+					wiped = false;
+				}
+			}
+			if (wiped)
 			{
 				reasons = ST_WIN_WIPE;
 			}
@@ -1691,12 +1869,12 @@ side_of(id)
 		return 0;
 	}
 	new s = tsm_side_of(id);
-	if (s == 1 || s == 2)
+	if (St_IsSide(s))
 	{
 		return s;
 	}
 	s = pev(id, pev_team);
-	if (s == 1 || s == 2)
+	if (St_IsSide(s))
 	{
 		return s;
 	}
@@ -1707,7 +1885,7 @@ side_of(id)
 foe_team(id)
 {
 	new t = pev(id, pev_team);
-	if (t == 1 || t == 2)
+	if (St_IsSide(t))
 	{
 		return t;
 	}
@@ -1785,6 +1963,11 @@ public client_putinserver(id)
 	if (id > 0 && id < ST_SLOTS)
 	{
 		g_line[id] = ++g_line_seq;
+		if (g_sides_short[0] && !is_user_bot(id))
+		{
+			remove_task(ST_TASK_SHORT + id);
+			set_task(15.0, "task_sides_short", ST_TASK_SHORT + id);
+		}
 		g_home[id] = 0;
 		g_sides_at[id] = 0.0;
 		g_vote_for[id] = 0;
@@ -2248,10 +2431,18 @@ vote_ends_ai(side, const how[])
 /// Both sides decided in the match's first vote: the countdown.
 after_vote()
 {
-	if (g_phase == ST_PHASE_VOTE && g_vote_stage[1] == VS_NONE && g_vote_stage[2] == VS_NONE)
+	if (g_phase != ST_PHASE_VOTE)
 	{
-		start_countdown();
+		return;
 	}
+	for (new s = 1; s <= St_Sides(); s++)
+	{
+		if (g_vote_stage[s] != VS_NONE)
+		{
+			return;
+		}
+	}
+	start_countdown();
 }
 
 vote_menu(id)
@@ -3032,8 +3223,10 @@ public task_tick()
 
 	if (g_phase >= ST_PHASE_VOTE && g_phase <= ST_PHASE_PLAY)
 	{
-		respawn_update(1);
-		respawn_update(2);
+		for (new s = 1; s <= St_Sides(); s++)
+		{
+			respawn_update(s);
+		}
 	}
 	defenders_tick(now);
 	storm_tick(now);
@@ -3124,7 +3317,7 @@ income_tick()
 	{
 		g_reftk_left = max(get_pcvar_num(g_cv_ref_ticket_tick), 1);
 		new each = get_pcvar_num(g_cv_ref_tickets);
-		for (new s = 1; s <= 2 && each > 0; s++)
+		for (new s = 1; s <= St_Sides() && each > 0; s++)
 		{
 			new n = 0;
 			for (new i = 1; i <= g_node_n; i++)
@@ -3144,7 +3337,7 @@ income_tick()
 	{
 		g_zonetk_left = max(get_pcvar_num(g_cv_zone_ticket_tick), 1);
 		new each = get_pcvar_num(g_cv_zone_tickets);
-		for (new s = 1; s <= 2 && each > 0; s++)
+		for (new s = 1; s <= St_Sides() && each > 0; s++)
 		{
 			new n = zones_of(s);
 			if (n > 0)
@@ -3189,16 +3382,38 @@ win_tick(Float:now)
 	new wins[ST_SIDES + 1], mask[ST_SIDES + 1];
 	for (new s = 1; s <= St_Sides(); s++)
 	{
-		new e = 3 - s;
-		mask[s] = St_WinMask(flags, nodes_paying(s), g_node_n, g_truck_placed[e], g_truck_alive[e], zones_of(s), g_zone_n,
-			buildings_placed(e), buildings_alive(e), tsm_pool_get(e), side_living(e));
+		if (St_Sides() == 2)
+		{
+			new e = 3 - s;
+			mask[s] = St_WinMask(flags, nodes_paying(s), g_node_n, g_truck_placed[e], g_truck_alive[e], zones_of(s), g_zone_n,
+				buildings_placed(e), buildings_alive(e), tsm_pool_get(e), side_living(e));
+		}
+		else
+		{
+			mask[s] = many_mask(s, flags);
+		}
 		g_hold[s] = St_HoldStep(g_hold[s], St_GoalsMet(mask[s], flags));
 		wins[s] = St_Wins(mask[s], flags, g_hold[s], hold);
 	}
 	new w = St_WinDecide(wins[1], wins[2]);
+	new all = wins[1] | wins[2];
+	if (St_Sides() > 2)
+	{
+		// one side alone with its goals held wins; two or more at once: a draw
+		w = 0;
+		all = 0;
+		for (new s = 1; s <= St_Sides(); s++)
+		{
+			if (wins[s])
+			{
+				w = w ? -1 : s;
+				all |= wins[s];
+			}
+		}
+	}
 	if (w == -1)
 	{
-		finish(0, wins[1] | wins[2]);
+		finish(0, all);
 		return;
 	}
 	if (w > 0)
@@ -3209,9 +3424,59 @@ win_tick(Float:now)
 	new limit = get_pcvar_num(g_cv_timelimit);
 	if (limit > 0 && now - g_play_start >= float(limit) * 60.0)
 	{
-		finish(St_TimeWinner(St_GoalsCount(mask[1], flags), St_GoalsCount(mask[2], flags), zones_of(1), zones_of(2),
-			nodes_paying(1), nodes_paying(2), buildings_value(1), buildings_value(2)), ST_WIN_TIME);
+		if (St_Sides() == 2)
+		{
+			finish(St_TimeWinner(St_GoalsCount(mask[1], flags), St_GoalsCount(mask[2], flags), zones_of(1), zones_of(2),
+				nodes_paying(1), nodes_paying(2), buildings_value(1), buildings_value(2)), ST_WIN_TIME);
+			return;
+		}
+		// the same order of merit, the best so far against each of the others
+		new best = 1;
+		new bool:tied = false;
+		for (new s = 2; s <= St_Sides(); s++)
+		{
+			new r = St_TimeWinner(St_GoalsCount(mask[best], flags), St_GoalsCount(mask[s], flags), zones_of(best), zones_of(s),
+				nodes_paying(best), nodes_paying(s), buildings_value(best), buildings_value(s));
+			if (r == 2)
+			{
+				best = s;
+				tied = false;
+			}
+			else if (r == 0)
+			{
+				tied = true;
+			}
+		}
+		finish(tied ? 0 : best, ST_WIN_TIME);
 	}
+}
+
+/// A side's goals with three or four sides: "the enemy's" is every other side that has anyone on it.
+many_mask(s, flags)
+{
+	new bool:placed = true, bool:alive = false, any = 0;
+	new bld = 0, standing = 0, tickets = 0, living = 0;
+	for (new e = St_NextFoe(s, 0); e; e = St_NextFoe(s, e))
+	{
+		if (!side_players(e))
+		{
+			continue;
+		}
+		new b = buildings_placed(e);
+		bld = any ? min(bld, b) : b;   // each of them has built something
+		any++;
+		placed = placed && g_truck_placed[e];
+		alive = alive || g_truck_alive[e];
+		standing += buildings_alive(e);
+		tickets += max(tsm_pool_get(e), 0);
+		living += side_living(e);
+	}
+	if (!any)
+	{
+		placed = false;
+		tickets = 1;   // nobody to beat: no wipe
+	}
+	return St_WinMask(flags, nodes_paying(s), g_node_n, placed, alive, zones_of(s), g_zone_n, bld, standing, tickets, living);
 }
 
 /// The match is decided: the forward, the word, and the winner to ts_matchmode.
@@ -3250,7 +3515,7 @@ finish(winner, reasons)
 			{
 				note_one(id, ST_NK_MATCH, ST_NL_ALERT | ST_NF_GOOD, winner, "Victory", "", line);
 			}
-			else if (s == 3 - winner)
+			else if (St_IsFoe(winner, s))
 			{
 				note_one(id, ST_NK_MATCH, ST_NL_ALERT, winner, "Defeat", "", line);
 			}
@@ -3298,7 +3563,7 @@ public task_end_hold()
 end_count(Float:now)
 {
 	new text[64];
-	if (g_end_winner == 1 || g_end_winner == 2)
+	if (St_IsSide(g_end_winner))
 	{
 		new who[40];
 		side_name(g_end_winner, who, charsmax(who));
@@ -3326,7 +3591,7 @@ lobby_tick(Float:now)
 			continue;
 		}
 		new s = side_of(id);
-		if (s == 1 || s == 2)
+		if (St_IsSide(s))
 		{
 			if (is_user_bot(id))
 			{
@@ -3341,6 +3606,25 @@ lobby_tick(Float:now)
 	new min = get_pcvar_num(g_cv_lobby_min);
 	new left = floatround(g_lobby_end - now, floatround_ceil);
 	new wait = St_LobbyWait(left, humans[1], bots[1], humans[2], bots[2], min);
+	new short_side = wait == ST_LOBBY_SIDE1 ? 1 : 2;
+	if (St_Sides() > 2)
+	{
+		// the same order: the clock, then anybody at all, then the first side that is short
+		new people = 0;
+		for (new s = 1; s <= St_Sides(); s++)
+		{
+			people += humans[s];
+		}
+		wait = left > 0 ? ST_LOBBY_TIME : (people < 1 ? ST_LOBBY_HUMAN : ST_LOBBY_GO);
+		for (new s = 1; wait == ST_LOBBY_GO && s <= St_Sides(); s++)
+		{
+			if (!St_LobbySideOk(humans[s], bots[s], min))
+			{
+				wait = ST_LOBBY_SIDE1;
+				short_side = s;
+			}
+		}
+	}
 	new line[48], who[32];
 	switch (wait)
 	{
@@ -3358,9 +3642,9 @@ lobby_tick(Float:now)
 		}
 		default:
 		{
-			side_name(wait == ST_LOBBY_SIDE1 ? 1 : 2, who, charsmax(who));
+			side_name(short_side, who, charsmax(who));
 			strtoupper(who);
-			formatex(line, charsmax(line), "LOBBY -- %d MORE ON %s", max(min, 1) - (wait == ST_LOBBY_SIDE1 ? humans[1] + bots[1] : humans[2] + bots[2]), who);
+			formatex(line, charsmax(line), "LOBBY -- %d MORE ON %s", max(min, 1) - (humans[short_side] + bots[short_side]), who);
 		}
 	}
 	tsm_hud_line(line);
@@ -3409,7 +3693,7 @@ empty_watch(Float:now)
 		if (is_user_connected(id))
 		{
 			new s = tsm_side_of(id);
-			if (s == 1 || s == 2)
+			if (St_IsSide(s))
 			{
 				g_empty_since = 0.0;
 				return;
@@ -4690,15 +4974,16 @@ public task_foes()
 		return;
 	}
 	new out[ST_FOES_LEN], len = 0;
-	for (new s = 1; s <= 3; s++)
+	new last = St_Sides() + 1;
+	for (new s = 1; s <= last; s++)
 	{
-		// 3 here is the neutral defenders' list, side 99: every living player of either team
-		len += formatex(out[len], charsmax(out) - len, "%s%d:", s == 1 ? "" : ";", s == 3 ? ST_NEUTRAL : s);
+		// the last is the neutral defenders' list, side 99: every living player of any team
+		len += formatex(out[len], charsmax(out) - len, "%s%d:", s == 1 ? "" : ";", s == last ? ST_NEUTRAL : s);
 		new bool:first = true;
 		for (new id = 1; id <= maxp && id < ST_SLOTS && len < charsmax(out) - 8; id++)
 		{
 			new t = is_user_alive(id) ? foe_team(id) : 0;
-			if (t < 1 || (s < 3 && t != 3 - s))
+			if (t < 1 || (s < last && !St_IsFoe(s, t)))
 			{
 				continue;
 			}
@@ -4750,6 +5035,39 @@ publish_progress()
 	tsm_set_progress(prog);
 }
 
+/// The other side a side's panel counts against: the only other one of two; of three or four, the one holding the most zones.
+foe_of(s)
+{
+	if (St_Sides() == 2)
+	{
+		return 3 - s;
+	}
+	new best = 0, most = -1;
+	for (new e = St_NextFoe(s, 0); e; e = St_NextFoe(s, e))
+	{
+		if (zones_of(e) > most)
+		{
+			most = zones_of(e);
+			best = e;
+		}
+	}
+	return best;
+}
+
+/// The seconds left on the enemy's running total victory (the nearest of them), -1 none. holds is by side, -1 not running.
+foe_hold(s, const holds[])
+{
+	new left = -1;
+	for (new e = St_NextFoe(s, 0); e; e = St_NextFoe(s, e))
+	{
+		if (holds[e] >= 0 && (left < 0 || holds[e] < left))
+		{
+			left = holds[e];
+		}
+	}
+	return left;
+}
+
 /// Each player's lines until the client's HUD strip comes (M1, client.dll): credits, tickets, commander, zones and refineries, votes, holds.
 hud_tick(Float:now)
 {
@@ -4777,7 +5095,7 @@ hud_tick(Float:now)
 			copy(cname, charsmax(cname), "(empty)");
 		}
 		new len = formatex(text, charsmax(text), "CREDITS %d   COMMANDER %s%s^nZONES %d-%d   REFINERIES %d-%d",
-			g_pool[s], cname, g_commander[s] == id ? " (you)" : "", zones_of(s), zones_of(3 - s), nodes_of(s), nodes_of(3 - s));
+			g_pool[s], cname, g_commander[s] == id ? " (you)" : "", zones_of(s), zones_of(foe_of(s)), nodes_of(s), nodes_of(foe_of(s)));
 		if (g_resp_mode == ST_RESPAWN_TICKETS)
 		{
 			len += formatex(text[len], charsmax(text) - len, "   TICKETS %d", tsm_pool_get(s));
@@ -5119,6 +5437,24 @@ sides_tick(Float:now)
 		z4 = clamp(zones_of(4), 0, 255);
 		sig += (((c3 * 131 + c4) * 131 + z3) * 131 + z4) * 7919;
 	}
+	// and after those: the sides that are out (a bit a side), and the side whose total victory is nearest (0 none)
+	new out = 0, holding = 0;
+	if (sides > 2 && g_phase == ST_PHASE_PLAY)
+	{
+		new hold = max(get_pcvar_num(g_cv_win_hold), 0);
+		for (new s = 1; s <= sides; s++)
+		{
+			if (!side_players(s) || (g_resp_mode == ST_RESPAWN_TICKETS && tsm_pool_get(s) <= 0 && !side_living(s)))
+			{
+				out |= 1 << (s - 1);
+			}
+			if (hold > 0 && g_hold[s] > 0 && (!holding || g_hold[s] > g_hold[holding]))
+			{
+				holding = s;
+			}
+		}
+		sig += (out * 8 + holding) * 104729;
+	}
 	new maxp = get_maxplayers();
 	for (new id = 1; id <= maxp && id < ST_SLOTS; id++)
 	{
@@ -5143,6 +5479,8 @@ sides_tick(Float:now)
 			write_byte(c4);
 			write_byte(z3);
 			write_byte(z4);
+			write_byte(out);
+			write_byte(holding);
 		}
 		message_end();
 	}
@@ -5169,7 +5507,8 @@ bool:note_status(id, s, Float:now)
 		f |= barracks_ready(s) ? 8 : 4;
 	}
 	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
-	new holds[3] = {-1, -1, -1};
+	new holds[ST_SIDES + 1] = {-1, -1, -1, -1, -1};
+	new foe = foe_of(s);
 	for (new t = 1; t <= St_Sides(); t++)
 	{
 		if (g_hold[t] > 0 && hold > 0)
@@ -5188,18 +5527,18 @@ bool:note_status(id, s, Float:now)
 	write_byte((pool >> 8) & 255);
 	write_byte((pool >> 16) & 255);
 	write_byte((pool >> 24) & 255);
-	new zall = max(g_zone_n, zones_of(s) + zones_of(3 - s)), nall = max(g_node_n, nodes_of(s) + nodes_of(3 - s));
+	new zall = max(g_zone_n, zones_of(s) + zones_of(foe)), nall = max(g_node_n, nodes_of(s) + nodes_of(foe));
 	write_byte(clamp(zones_of(s), 0, 255));
-	write_byte(clamp(zones_of(3 - s), 0, 255));
+	write_byte(clamp(zones_of(foe), 0, 255));
 	write_byte(clamp(zall, 0, 255));
 	write_byte(clamp(nodes_of(s), 0, 255));
-	write_byte(clamp(nodes_of(3 - s), 0, 255));
+	write_byte(clamp(nodes_of(foe), 0, 255));
 	write_byte(clamp(nall, 0, 255));
 	w_note_short(g_resp_mode == ST_RESPAWN_TICKETS ? clamp(tsm_pool_get(s), 0, 32767) : 0);
 	w_note_short(g_vote_stage[s] != VS_NONE ? clamp(floatround(g_vote_end[s] - now), 0, 32767) : 0);
 	w_note_short(g_mut_open[s] ? clamp(floatround(g_mut_end[s] - now), 0, 32767) : 0);
 	w_note_short(holds[s]);
-	w_note_short(holds[3 - s]);
+	w_note_short(foe_hold(s, holds));
 	write_string(cname);
 	// what the HUD's own clusters add; an older game reads up to the name
 	new waiting = side_waiting(s);
@@ -5414,7 +5753,7 @@ public cmd_end(id, level, cid)
 	new arg[8];
 	read_argv(1, arg, charsmax(arg));
 	new w = str_to_num(arg);
-	if (w < 0 || w > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (w < 0 || w > St_Sides() || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		console_print(id, "[STRATEGY] No match to end, or the side is not 0, 1 or 2.");
 		return PLUGIN_HANDLED;
@@ -5482,7 +5821,7 @@ public nat_phase(plugin, params)
 public nat_end(plugin, params)
 {
 	new w = get_param(1);
-	if (w < 0 || w > 2 || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
+	if (w < 0 || w > St_Sides() || g_phase < ST_PHASE_VOTE || g_phase > ST_PHASE_PLAY)
 	{
 		return 0;
 	}
