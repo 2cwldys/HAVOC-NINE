@@ -261,7 +261,7 @@ void CH9Vehicle::PilotPlan(const V3& goal, float arrive, float share, bool again
 	if (again && m_pilot.metEnt)
 		PilotMet(m_pilot.metEnt, team);
 	BuildingsOnNet(net); // round what stands there now (mp.dll change 151)
-	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time, team == 1 || team == 2 ? 1u << team : 0u, PILOT_ROUND);
+	const int n = PlanWay(net, W(pev->origin), goal, way, MAX_WAY, 600.0f, gpGlobals->time, IsSide(team) ? 1u << team : 0u, PILOT_ROUND);
 	s_lastPlan = gpGlobals->time;
 	if (again)
 		PilotReplanned(m_pilot, way, n);
@@ -429,7 +429,7 @@ void CH9Vehicle::AiGunScan()
 	const int side = (int)pev->team;
 	int w[2];
 	const int nw = TurretWeapons(T(), w);
-	if ((side != 1 && side != 2) || nw <= 0)
+	if (!IsSide(side) || nw <= 0)
 		return;
 	const bool cannon = T().weapons[w[0]].kind == WPN_CANNON;
 	const Vector eye = World(TurnYaw(T().gunPivot, T().turretPivot, m_tu.yaw));
@@ -455,25 +455,25 @@ void CH9Vehicle::AiGunScan()
 		}
 		if (e->IsPlayer())
 		{
-			if (!e->IsAlive() || team != 3 - side)
+			if (!e->IsAlive() || !IsFoe(side, team))
 				continue;
 			kind = GUN_INFANTRY;
 		}
 		else if (e->pev->flags & FL_MONSTER)
 		{
-			if ((team != 3 - side && team != 99) || e->pev->deadflag != DEAD_NO)
+			if ((!IsFoe(side, team) && team != 99) || e->pev->deadflag != DEAD_NO)
 				continue;
 			kind = GUN_INFANTRY;
 		}
 		else if (VehicleOf(e)) // (a shell in flight is none)
 		{
-			if (team != 3 - side || e->pev->iuser3 || ((int)e->pev->vuser2.y & 32)) // a wreck; one in its own smoke
+			if (!IsFoe(side, team) || e->pev->iuser3 || ((int)e->pev->vuser2.y & 32)) // a wreck; one in its own smoke
 				continue;
 			kind = GUN_VEHICLE;
 		}
 		else if (!strcmp(cls, "st_building") || !strcmp(cls, "turret"))
 		{
-			if (team != 3 - side)
+			if (!IsFoe(side, team))
 				continue;
 			kind = GUN_BUILDING;
 		}

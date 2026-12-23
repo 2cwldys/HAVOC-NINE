@@ -38,6 +38,19 @@ namespace h9veh
 {
 const float RAD = 0.017453292f; // a degree, in radians
 
+// THE SIDES: how many fight, 2 unless the server says 3 or 4 (h9_vehicle.cpp SidesLook, from the plugins' st_sides_play). Every question
+// about a side is asked here: 0 is nobody and 99 Strategy's neutral defenders, neither is a side.
+const int SIDES_MOST = 4;
+inline int& SidesRef()
+{
+	static int n = 2;
+	return n;
+}
+inline void SidesSet(int n) { SidesRef() = n < 2 ? 2 : (n > SIDES_MOST ? SIDES_MOST : n); }
+inline bool IsSide(int side) { return side >= 1 && side <= SidesRef(); }
+// Whether other is a side that fights side. For two sides: other == 3 - side.
+inline bool IsFoe(int side, int other) { return IsSide(side) && IsSide(other) && side != other; }
+
 struct V3
 {
 	float x, y, z;
@@ -1347,7 +1360,7 @@ inline int DamageState(float share)
 const float FIRE_HULL = 0.2f;
 
 // The skin (export-weapons/strategy/vehicles/README.txt): colour + 3 x damage, burnt out 9; a tracked vehicle + 10 x tread phase.
-// colour 0 neutral, 1 MSR, 2 Insurrection (a side: 1 or 2; anything else neutral).
+// colour 0 neutral, 1 MSR, 2 Insurrection (the models are painted for sides 1 and 2; anything else neutral).
 inline int SkinOf(int side, int damage, int phase, bool burnt, bool treads)
 {
 	const int colour = (side == 1 || side == 2) ? side : 0;

@@ -298,6 +298,16 @@ static float StCvar(const char* name, float fallback)
 	return cv ? cv->value : fallback;
 }
 
+// How many sides fight, looked at once a second: 2, but where the plugins say 3 or 4 for this map (st_sides_play; no such cvar: 2).
+static void SidesLook()
+{
+	static float s_next = 0;
+	if (gpGlobals->time < s_next && s_next <= gpGlobals->time + 1.5f)
+		return;
+	s_next = gpGlobals->time + 1.0f;
+	SidesSet((int)StCvar("st_sides_play", 2));
+}
+
 enum
 {
 	DEP_TRAVEL, // legs up: it drives
@@ -959,6 +969,7 @@ static void ListStatics()
 		return;
 	s_staticsAt = gpGlobals->time;
 	s_nStatics = 0;
+	SidesLook();
 	for (int i = gpGlobals->maxClients + 1; i < gpGlobals->maxEntities && s_nStatics < H9VEH_STATICS; i++)
 	{
 		edict_t* e = INDEXENT(i);
@@ -983,7 +994,7 @@ static void PilotMet(int ent, int side)
 {
 	for (int i = 0; i < s_nStatics; i++)
 	{
-		if (s_statics[i].ent != ent || side < 1 || side > 2)
+		if (s_statics[i].ent != ent || !IsSide(side))
 			continue;
 		for (int k = 0; k < s_nMet; k++)
 			if (s_met[k].ent == ent && Dist2D(s_met[k].at, s_statics[i].origin) < 1.0f)
@@ -1025,7 +1036,7 @@ static void BuildingsOnNet(const DriveNet& net)
 			continue; // the map's own pieces are in its net already; a pad is driven over
 		DriveNet::Block b;
 		b.o = s_statics[i];
-		b.sides = s_staticSide[i] == 1 || s_staticSide[i] == 2 ? (1u << s_staticSide[i]) | MetBy(s_statics[i]) : ~0u;
+		b.sides = IsSide(s_staticSide[i]) ? (1u << s_staticSide[i]) | MetBy(s_statics[i]) : ~0u;
 		list.push_back(b);
 	}
 	net.SetBlocks(list.empty() ? NULL : &list[0], (int)list.size(), PILOT_ROUND);
@@ -1114,7 +1125,7 @@ static int TrafficNear(CBaseEntity* self, const V3& at, float reach, Other* out,
 		far = bd;
 	}
 	const int side = self ? (int)self->pev->team : 0;
-	if (side != 1 && side != 2)
+	if (!IsSide(side))
 		return n;
 	CBaseEntity* e = NULL;
 	while (n < max && (e = UTIL_FindEntityInSphere(e, Vector(at.x, at.y, at.z), reach)) != NULL)
@@ -1220,7 +1231,8 @@ void CH9Vehicle::Spawn()
 	pev->solid = SOLID_BBOX;
 	ListVehicle(this);
 	pev->takedamage = DAMAGE_YES;
-	pev->team = (m_iSide == 1 || m_iSide == 2) ? m_iSide : 0;
+	SidesLook();
+	pev->team = IsSide(m_iSide) ? m_iSide : 0;
 	pev->sequence = t.seqIdle >= 0 ? t.seqIdle : 0;
 	pev->frame = 0;
 	pev->framerate = 1;
