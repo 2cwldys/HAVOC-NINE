@@ -136,6 +136,13 @@ if (Test-Path -LiteralPath $Pem) {
 } else {
     Write-Warning "no cacert.pem beside the sources: the exe will fall back to the machine's root store"
 }
+# Browse Content's downloads (h9mods.py) are DeltaPatcher's: the submodule tools\deltapatcher, pinned at its commit.
+$Delta = Join-Path $Repo 'tools\deltapatcher'
+if (Test-Path -LiteralPath (Join-Path $Delta 'deltapatcher\client.py')) {
+    $piArgs += @('--paths', $Delta, '--add-data', ((Join-Path $Delta 'LICENSE') + ';deltapatcher'))
+} else {
+    Write-Warning 'tools\deltapatcher is not fetched: this exe updates the game, but cannot fetch mods for Browse Content. To have that too: git submodule update --init tools/deltapatcher'
+}
 if (Test-Path -LiteralPath $Icon) { $piArgs += @('--icon', $Icon) }
 $piArgs += $Main
 Push-Location $WorkDir

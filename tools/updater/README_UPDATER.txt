@@ -66,6 +66,13 @@ Options (H9XASH-Updater.exe --help lists them all):
                      patch's size beside Update Game, Repair Game when the build is current but files differ, or an
                      update that did not finish. An older updater that does not know the option fails, and the menu
                      goes by the build alone.
+  --mods check|install  for the game's Browse Content, started hidden by it with --dir <folder> --mod <number>
+                     --mod-version <number> (and --mods-in-use, --game-pid): checks the release havoc9.org described in
+                     ts_mods\.job\package.json (the approval of the mod, its author's signature, the names and kinds of its
+                     files), and with "install" fetches it from its author's host and puts it in ts_mods\<mod>\<release>.
+                     How it goes is in ts_mods\.job\state.txt. It asks nothing, the game has asked before, and it writes
+                     nothing outside ts_mods. The download and the signatures are DeltaPatcher's, tools\deltapatcher; an exe
+                     built without that submodule says so and does everything else.
   --hd-url <url>     where the HD textures are published (default: hd/ under --web-url)
 
 

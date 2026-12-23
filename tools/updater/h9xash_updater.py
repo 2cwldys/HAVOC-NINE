@@ -31,6 +31,7 @@ import zipfile
 
 import h9color
 import h9link
+import h9mods
 import h9tls
 from h9color import paint
 
@@ -1915,6 +1916,14 @@ def parse_args(argv):
                    help='first wait until this process has ended (the game that started the update), at most 120 seconds')
     p.add_argument('--launch', action='store_true',
                    help='start the game from the folder when the update is over, whether it worked or not')
+    p.add_argument('--mods', choices=('check', 'install'),
+                   help='for the game\'s Browse Content: look at the mod release in <folder>/ts_mods/.job/package.json, or '
+                        'download it too and put it in ts_mods; how it goes is in state.txt beside it. It asks nothing and '
+                        'touches nothing outside ts_mods')
+    p.add_argument('--mod', type=int, default=0, help='with --mods: the mod\'s number on havoc9.org')
+    p.add_argument('--mod-version', type=int, default=0, help='with --mods: the release\'s number')
+    p.add_argument('--mods-in-use', default='', help='with --mods: the mod\'s releases the running game reads, as 3,4')
+    p.add_argument('--game-pid', type=int, default=0, help='with --mods: stop when this process has ended')
     p.add_argument('--hd-url', default=None,
                    help='where the HD textures are published (default: hd/ under --web-url)')
     p.add_argument('--version', action='version', version='H9XASH-Updater ' + VERSION)
@@ -2054,6 +2063,12 @@ def run(args):
         args.force = True  # it changes nothing, so a developer's folder in a source checkout may be compared too ("dev")
         install, cache = choose_install_dir(args, False)
         return run_check_json(args, install, cache, os.path.join(install, STATE_DIR))
+    if args.mods:
+        args.no_pause, args.launch = True, False
+        if not args.dir or not 0 < args.mod <= h9mods.MAX_ID or not 0 < args.mod_version <= h9mods.MAX_ID:
+            raise UpdaterError('--mods needs --dir, --mod and --mod-version.')
+        return h9mods.run(args.dir, args.mods, args.mod, args.mod_version,
+                          [int(n) for n in args.mods_in_use.split(',') if n.isdigit()], args.game_pid)
     print(paint('H9XASH-Updater %s' % VERSION, 'head'))
     print()
     if args.hd_only:
