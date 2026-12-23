@@ -2017,7 +2017,7 @@ bool:pad_open(veh, pad, const Float:at[3])
 		}
 	}
 	new list[ST_VEH_MAX];
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
 		for (new i = 0; i < n; i++)
@@ -2414,7 +2414,7 @@ public task_tick()
 		help_build();
 	}
 	build_dots();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new id = st_commander(side);
 		if (id > 0 && id <= g_maxplayers && is_user_connected(id))
@@ -4367,7 +4367,7 @@ public cmd_status(id, level, cid)
 			g_kind[u] == ST_UNIT_BOT ? "bot" : "soldier", g_side[u], g_groups[u], name, g_pt[u][0], g_pt[u][1], g_pt[u][2], g_target[u],
 			g_post[u] ? " (st_order)" : "");
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		console_print(id, "  side %d: %d order dots, marks order %s %d", side, g_dotn[side], g_mark_group[side] ? "group" : "the selection",
 			g_mark_group[side]);

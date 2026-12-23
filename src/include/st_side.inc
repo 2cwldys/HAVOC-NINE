@@ -9,7 +9,7 @@
 //         The Mech walker (st_mech_model1 / 2) and its dead pilot (st_mech_pilot1 / 2, blank: the side's first model of the Assault class, tsm_class1) are st_mech's.
 // SIDES 3 AND 4 have the same cvars with 3 and 4 in the name, placeholders as defaults (tsm_team3_name_h9 "Helion Syndicate", tag HEL;
 //         tsm_team4_name_h9 "Verdant Front", tag VRD), and a colour, "red green blue": st_side3_color / st_side4_color (sides 1 and 2 are
-//         blue and red, fixed). Nothing shows them while ST_SIDES is 2; no model of theirs is read or precached then.
+//         blue and red, fixed). Nothing shows them while two sides play; no model of theirs is read or precached then.
 //         A side of 3 or 4 may also name a FACTION FILE, st_faction3 / st_faction4 ("hel": configs/strategy/factions/hel.ini; "" none, and
 //         nothing is read). What a host's cvar says goes before the file, the file before the placeholder. A side that does not fight reads none.
 // A mapconfig (ts\mapconfigs\<map>.cfg) may set every one of them for its map. docs\strategy\STRATEGY_ADMIN.txt has an example.
@@ -18,7 +18,7 @@
 #endif
 #define _st_side_included
 
-#define ST_SIDES 2   // how many sides fight (four are planned: write loops and arrays with this, not with 2 or "3 - side")
+#define ST_SIDES 4   // the most that can fight: per-side arrays are [ST_SIDES + 1]. Loops and checks ask St_Sides(), never 2 or "3 - side".
 #define ST_SIDES_MAX 4   // the sides a host can name and dress: their cvars are there whether or not they fight
 
 // the placeholders of sides 3 and 4: a cvar still saying one gives way to the side's faction file
@@ -30,16 +30,27 @@
 #define ST_SIDE4_COLOR  "112 200 58"
 #define ST_MODEL_NAME   22   // the longest model folder name a faction file may give
 
+/// How many sides this map's match is for (st_sides_play, which ts_strategy sets as the map loads): 2 where nothing says otherwise.
+stock St_Sides()
+{
+	static cv;
+	if (!cv)
+	{
+		cv = get_cvar_pointer("st_sides_play");
+	}
+	return cv ? clamp(get_pcvar_num(cv), 2, ST_SIDES_MAX) : 2;
+}
+
 /// Whether other is a side that fights side. Nobody's (0) and the neutral defenders' (99) are no enemies here.
 stock bool:St_IsEnemy(side, other)
 {
-	return other >= 1 && other <= ST_SIDES && other != side;
+	return other >= 1 && other <= St_Sides() && other != side;
 }
 
 /// Whether n is one of the sides that fight (not 0, nobody, nor 99, the neutral defenders).
 stock bool:St_IsSide(n)
 {
-	return n >= 1 && n <= ST_SIDES;
+	return n >= 1 && n <= St_Sides();
 }
 
 /// st_sides as it is set, brought into 2 to ST_SIDES_MAX.
@@ -110,7 +121,7 @@ stock bool:St_IsFoe(side, other)
 /// The next side after "after" (0: the first) that fights side, 0 when there is no more. For two sides: 3 - side, once.
 stock St_NextFoe(side, after)
 {
-	for (new n = after + 1; n <= ST_SIDES; n++)
+	for (new n = after + 1; n <= St_Sides(); n++)
 	{
 		if (St_IsFoe(side, n))
 		{

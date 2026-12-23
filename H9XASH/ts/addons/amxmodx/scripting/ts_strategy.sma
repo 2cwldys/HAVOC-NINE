@@ -661,7 +661,7 @@ sides_at_start()
 	g_sides_asked = St_SidesSet(mapcfg, cfg_value(path, false, "st_sides"), get_pcvar_num(g_cv_sides));
 	set_pcvar_num(g_cv_sides, g_sides_asked);
 	new play = St_SidesPlay(g_sides_asked, bsp_bases(map));
-	set_pcvar_num(g_cv_sides_play, play > ST_SIDES ? ST_SIDES : play);
+	set_pcvar_num(g_cv_sides_play, play > 2 ? 2 : play);
 }
 
 /// The number a config file's last line for a cvar gives; -1 when the file or the line is not there.
@@ -746,7 +746,7 @@ bsp_bases(const map[])
 set_sides_play()
 {
 	new asked = g_sides_asked, play = St_SidesPlay(asked, g_bases_mask);   // what was asked as the map started
-	if (St_SidesAsked(asked) > ST_SIDES)
+	if (St_SidesAsked(asked) > 2)
 	{
 		log_amx("[STRATEGY] st_sides %d: three and four sides are not ready in this build, so this match has two.", asked);
 	}
@@ -754,7 +754,7 @@ set_sides_play()
 	{
 		log_amx("[STRATEGY] st_sides %d is not 2 to 4: taken as %d.", asked, St_SidesAsked(asked));
 	}
-	set_pcvar_num(g_cv_sides_play, play > ST_SIDES ? ST_SIDES : play);
+	set_pcvar_num(g_cv_sides_play, play > 2 ? 2 : play);
 }
 
 public plugin_cfg()
@@ -1552,7 +1552,7 @@ back_to_lobby()
 	}
 	close_votes();
 	defenders_all_off();
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		set_commander(s, 0);
 		set_ai(s, false);
@@ -1574,7 +1574,7 @@ begin_match()
 {
 	close_votes();
 	defenders_all_off();
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		set_commander(s, 0);
 		set_ai(s, false);
@@ -1650,7 +1650,7 @@ start_countdown()
 		}
 	}
 	new start = max(get_pcvar_num(g_cv_start_credits), 0);
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		pool_change(s, start - g_pool[s]);
 		if (g_resp_mode == ST_RESPAWN_TICKETS)
@@ -1665,7 +1665,7 @@ start_play()
 {
 	tsm_hud_count("", 0);
 	g_play_start = get_gametime();
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		g_hold[s] = 0;
 	}
@@ -1812,7 +1812,7 @@ public client_disconnected(id)
 	g_line[id] = 0;
 	g_volunteer[id] = 0;
 	g_mut_vote[id] = 0;
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (g_commander[s] == id)
 		{
@@ -2013,7 +2013,7 @@ clear_votes(side)
 
 close_votes()
 {
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		g_vote_stage[s] = VS_NONE;
 		g_mut_open[s] = false;
@@ -2978,7 +2978,7 @@ public task_tick()
 	new Float:now = get_gametime();
 	empty_watch(now);
 
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		// A commander who changed side, or went to the spectators, is no longer this side's.
 		if (g_commander[s] && side_of(g_commander[s]) != s)
@@ -3099,7 +3099,7 @@ income_tick()
 	{
 		g_ref_left = max(get_pcvar_num(g_cv_ref_tick), 1);
 		new Float:amount = get_pcvar_float(g_cv_ref_amount);
-		for (new s = 1; s <= ST_SIDES; s++)
+		for (new s = 1; s <= St_Sides(); s++)
 		{
 			new Float:sum = 0.0;
 			for (new i = 1; i <= g_node_n; i++)
@@ -3187,7 +3187,7 @@ win_tick(Float:now)
 	new flags = win_flags();
 	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
 	new wins[ST_SIDES + 1], mask[ST_SIDES + 1];
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new e = 3 - s;
 		mask[s] = St_WinMask(flags, nodes_paying(s), g_node_n, g_truck_placed[e], g_truck_alive[e], zones_of(s), g_zone_n,
@@ -3274,7 +3274,7 @@ finish(winner, reasons)
 		tsm_end_round(winner);
 		return;
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		tsm_wave_seconds(s, -1.0);
 	}
@@ -4462,7 +4462,7 @@ players_in_zone(z)
 home_load()
 {
 	new cls[24], ent, Float:ang[3];
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		g_home_n[s] = 0;
 		formatex(cls, charsmax(cls), "info_player_team%d", s);
@@ -4794,7 +4794,7 @@ hud_tick(Float:now)
 		{
 			len += formatex(text[len], charsmax(text) - len, !barracks_ready(s) ? "^nNO BARRACKS -- NOBODY RESPAWNS" : !barracks_supplied(s) ? "^nNO SUPPLIES: NOBODY RESPAWNS" : "^nNO CREDITS FOR A RESPAWN -- NOBODY RESPAWNS");
 		}
-		for (new t = 1; t <= ST_SIDES; t++)
+		for (new t = 1; t <= St_Sides(); t++)
 		{
 			if (g_hold[t] > 0 && hold > 0)
 			{
@@ -5170,7 +5170,7 @@ bool:note_status(id, s, Float:now)
 	}
 	new hold = max(get_pcvar_num(g_cv_win_hold), 0);
 	new holds[3] = {-1, -1, -1};
-	for (new t = 1; t <= ST_SIDES; t++)
+	for (new t = 1; t <= St_Sides(); t++)
 	{
 		if (g_hold[t] > 0 && hold > 0)
 		{
@@ -5270,7 +5270,7 @@ public cmd_status(id, level, cid)
 	console_print(id, "[STRATEGY] build %s, map %s, claimed %d, core %d, phase %s, respawn mode %d (0 credits, 1 tickets, 2 free), cost %d",
 		ST_BUILD, g_mapname, g_active, g_have_core, names[clamp(g_phase, 0, 5)], g_resp_mode, respawn_cost());
 	new cname[32], kind[16];
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		commander_name(s, cname, charsmax(cname));
 		console_print(id, "  side %d: commander %s, credits %d, tickets %d, zones %d, refineries %d, buildings %d of %d standing, truck %s, barracks %d, respawns %s, vote stage %d, mutiny %d, goals held %ds",
@@ -5286,7 +5286,7 @@ public cmd_status(id, level, cid)
 			g_zone_name[z], g_zone_owner[z], g_zone_taker[z], g_zone_base[z], g_zone_start[z], g_zone_rad[z], g_zone_height[z], g_zone_linkstr[z], g_zone_links[z],
 			g_zone_def[z], g_zone_def_on[z] ? " (posted)" : "");
 	}
-	for (new b = 1; b <= ST_SIDES; b++)
+	for (new b = 1; b <= St_Sides(); b++)
 	{
 		if (g_base_have[b])
 		{
@@ -5685,7 +5685,7 @@ public nat_zone_report(plugin, params)
 {
 	new z = get_param(1), owner = get_param(2), taker = get_param(3);
 	new prog = (params >= 4) ? get_param(4) : -1;   // a caller built before the progress was a parameter sends three
-	if (z < 1 || z > g_zone_n || owner < 0 || owner > ST_SIDES || taker < 0 || taker > ST_SIDES)
+	if (z < 1 || z > g_zone_n || owner < 0 || owner > St_Sides() || taker < 0 || taker > St_Sides())
 	{
 		return 0;
 	}
@@ -5815,7 +5815,7 @@ public nat_node_report(plugin, params)
 {
 	new n = get_param(1), owner = get_param(2);
 	new frame = (params >= 3) ? get_param(3) : 0;   // a caller built before the frame was a parameter sends two
-	if (n < 1 || n > g_node_n || owner < 0 || owner > ST_SIDES || frame < 0 || frame > 2)
+	if (n < 1 || n > g_node_n || owner < 0 || owner > St_Sides() || frame < 0 || frame > 2)
 	{
 		return 0;
 	}
@@ -5919,7 +5919,7 @@ marks_lapse(Float:now)
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		for (new k = 0; k < ST_MARK_SLOTS; k++)
 		{

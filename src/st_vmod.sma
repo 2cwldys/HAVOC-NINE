@@ -113,7 +113,7 @@ public plugin_precache()
 			continue;
 		}
 		// (only the sides in play are precached: a line for a side that does not fight is left alone)
-		if (key_side(key) > ST_SIDES)
+		if (key_side(key) > St_Sides())
 		{
 			continue;
 		}

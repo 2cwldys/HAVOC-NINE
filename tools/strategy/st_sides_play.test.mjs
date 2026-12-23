@@ -55,10 +55,10 @@ test("a map's mapconfig goes before ts_strategy.cfg, and that before the cvar as
   assert.match(sma, /new asked = g_sides_asked/);
 });
 
-test("the cvars are made in plugin_precache, and this build never plays more than ST_SIDES", () => {
+test("the cvars are made in plugin_precache, and this build never plays more than two", () => {
   const pre = sma.match(/public plugin_precache\(\)\n\{([\s\S]*?)\n\}/)[1];
   assert.match(pre, /register_cvar\("st_sides", "2"\)/);
   assert.match(pre, /register_cvar\("st_sides_play", "2"\)/);
-  assert.match(sma, /set_pcvar_num\(g_cv_sides_play, play > ST_SIDES \? ST_SIDES : play\)/);
+  assert.match(sma, /set_pcvar_num\(g_cv_sides_play, play > 2 \? 2 : play\)/);
   assert.match(sma, /three and four sides are not ready in this build/);
 });

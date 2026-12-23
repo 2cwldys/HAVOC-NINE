@@ -965,7 +965,7 @@ places_read()
 			place_add(o, 0, n, 0);
 		}
 	}
-	for (new side = 1; side <= ST_SIDES && g_places < DU_PLACES; side++)
+	for (new side = 1; side <= St_Sides() && g_places < DU_PLACES; side++)
 	{
 		new Float:yaw, Float:barracks[4];
 		if (st_base_info(side, o, yaw, barracks, f1))
@@ -992,7 +992,7 @@ place_add(const Float:o[3], zone, node, base)
 	g_place_zone[g_places] = zone;
 	g_place_node[g_places] = node;
 	g_place_base[g_places] = base;
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		g_looked[g_places][side] = now;
 	}
@@ -1338,7 +1338,7 @@ Float:mines_near(side, const Float:at[3], &count)
 
 bool:in_a_base(const Float:at[3])
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new Float:o[3], Float:yaw, Float:barracks[4], Float:radius;
 		if (st_base_info(side, o, yaw, barracks, radius) && get_distance_f(o, at) < (radius > 0.0 ? radius : 1200.0) + 60.0)
@@ -2607,7 +2607,7 @@ public think()
 			over(e, ST_DE_DIED, false, now);
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		g_units = st_units_list(side, g_unit, DU_UNITS);
 		for (new i = 0; i < g_units; i++)
@@ -2781,7 +2781,7 @@ waits(Float:now)
 			wait_one(p, st_side(p), 0, body_left(p), ST_DUTY_HEAL_BELOW, now);
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new list[DU_UNITS], n = st_units_list(side, list, sizeof list, ST_UNIT_SOLDIER), l, bool:track, bool:crewed;
 		for (new i = 0; i < n; i++)
@@ -2812,7 +2812,7 @@ waits(Float:now)
 	{
 		g_wait_log = now;
 		new text[320];
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			wait_line(side, text, charsmax(text));
 			log_amx("[ST DUTY] %s", text);
@@ -3067,7 +3067,7 @@ drop_all(Float:now, bool:keep)
 {
 	g_places = 0;   // a new match begins with everything looked at
 	arrayset(g_ai_place, 0, sizeof g_ai_place);
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		arrayset(g_sight_n[side], 0, DU_SIGHTS);
 	}
@@ -3265,7 +3265,7 @@ public cmd_status(id, level, cid)
 			return PLUGIN_HANDLED;
 		}
 		read_argv(2, arg, charsmax(arg));
-		g_only = clamp(str_to_num(arg), 0, ST_SIDES);
+		g_only = clamp(str_to_num(arg), 0, St_Sides());
 		if (g_only)
 		{
 			console_print(id, "[ST DUTY] duties for side %d alone.", g_only);
@@ -3299,7 +3299,7 @@ public cmd_status(id, level, cid)
 		g_mend_no[0], g_mend_no[1], g_mend_no[2], g_mend_no[3]);
 	if (get_pcvar_num(g_cv_log))
 	{
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			wait_line(side, text, charsmax(text));
 			console_print(id, "  %s", text);

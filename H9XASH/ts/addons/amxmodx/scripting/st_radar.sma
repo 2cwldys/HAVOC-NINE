@@ -198,7 +198,7 @@ new Float:g_spot_round;            // when the round of spotting in progress beg
 new g_buf[192], g_len;
 new g_card_missing;                 // the card files already logged as not there
 new bool:g_v4;                      // three or four sides on this map: the feed is version 2
-new g_most = ST_SIDES;              // the highest side the feed names
+new g_most = 2;                     // the highest side the feed names
 
 public plugin_precache()
 {
@@ -371,7 +371,7 @@ public plugin_cfg()
 	// st_sides_play is set as the map loads (ts_strategy's precache): two, or the feed is version 2 for the whole map
 	new sides = clamp(get_cvar_num("st_sides_play"), 2, ST_SIDES_MAX);
 	g_v4 = sides > 2;
-	g_most = g_v4 ? sides : ST_SIDES;
+	g_most = g_v4 ? sides : St_Sides();
 	// configs/st_radar.cfg: the server's own settings
 	new file[160];
 	get_configsdir(file, charsmax(file));
@@ -438,7 +438,7 @@ public client_putinserver(id)
 /// Nobody has seen him.
 unseen(p)
 {
-	for (new side = 0; side <= ST_SIDES; side++)
+	for (new side = 0; side <= St_Sides(); side++)
 	{
 		g_seen[p][side] = -1.0;
 	}
@@ -564,7 +564,7 @@ reset_sent()
 	g_truck_known = 0;
 	for (new e = 0; e < ENT_MAX; e++)
 	{
-		for (new s = 0; s < ST_SIDES; s++)
+		for (new s = 0; s < St_Sides(); s++)
 		{
 			g_hseen[e][s] = 0.0;
 		}
@@ -1388,7 +1388,7 @@ changed_nodes()
 changed_buildings()
 {
 	new most = min(st_building_max(), MAX_BUILD);
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new n = 0;
 		w_begin(OP_BUILD);
@@ -1427,7 +1427,7 @@ changed_buildings()
 	{
 		new ent, s = building_state(b, ent);
 		new told = 0;
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			if (side_has(b, s, side))
 			{
@@ -1516,7 +1516,7 @@ send_units(id)
 		}
 	}
 	// the trucks: his own, and the enemy's once his side has seen it
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new t = st_truck_ent(s);
 		if (t <= 0 || !pev_valid(t) || !st_truck_alive(s) || (s != side && !(g_truck_known & (1 << side))))
@@ -1828,7 +1828,7 @@ spot_objects()
 			}
 		}
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new t = st_truck_ent(s);
 		if (t <= 0 || !pev_valid(t))
@@ -1939,7 +1939,7 @@ mast_sweep(Float:now)
 			continue;
 		}
 		pev(e, pev_origin, at);
-		for (new s = 1; s <= ST_SIDES; s++)
+		for (new s = 1; s <= St_Sides(); s++)
 		{
 			if (St_Hostile(g_hcode[e], s) && mast_covers(s, at))
 			{
@@ -2016,7 +2016,7 @@ spot_hostiles(Float:now, Float:rate)
 		}
 		pev(e, pev_origin, at);
 		at[2] += 24.0;
-		for (new s = 1; s <= ST_SIDES; s++)
+		for (new s = 1; s <= St_Sides(); s++)
 		{
 			// seen a moment ago (by a mast, say): no trace is spent on it
 			if (St_Hostile(g_hcode[e], s) && !(g_hseen[e][s - 1] > 0.0 && now - g_hseen[e][s - 1] < rate) && side_sees(s, at, e, range))

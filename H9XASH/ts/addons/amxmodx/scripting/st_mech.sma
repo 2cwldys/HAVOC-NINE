@@ -213,7 +213,7 @@ models_read()
 	copy(g_pilot_name[2], charsmax(g_pilot_name[]), H9PILOT_INS);
 	copy(g_pilot_name[3], charsmax(g_pilot_name[]), H9PILOT_FREE);
 	copy(g_pilot_name[4], charsmax(g_pilot_name[]), H9PILOT_FREE);
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		get_pcvar_string(cv_walker[s], word, charsmax(word));
 		trim(word);
@@ -252,7 +252,7 @@ public plugin_precache()
 		return;
 	}
 	models_read();
-	for (new s = 0; s < ST_SIDES + 1; s++)
+	for (new s = 0; s < St_Sides() + 1; s++)
 	{
 		new path[96];
 		formatex(path, charsmax(path), "models/player/%s/%s.mdl", g_side_model[s], g_side_model[s]);
@@ -264,7 +264,7 @@ public plugin_precache()
 	g_spr_billow = sprite_ok("sprites/black_smoke1.spr");
 	g_spr_boom = sprite_ok("sprites/zerogxplode.spr");
 	g_mdl_gibs = sprite_ok(MDL_GIBS);
-	for (new s = 0; s < ST_SIDES + 1; s++)
+	for (new s = 0; s < St_Sides() + 1; s++)
 	{
 		g_pilot_ok[s] = h9pilot_precache(g_pilot_name[s]);
 	}

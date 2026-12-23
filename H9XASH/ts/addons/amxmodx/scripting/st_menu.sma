@@ -308,7 +308,7 @@ public plugin_precache()
 /// The sides' names: tsm_team1_name_h9 / tsm_team2_name_h9 (a mapconfig may change them), else tsm_team1_name / tsm_team2_name.
 public names_read()
 {
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		st_side_name(s, g_side_name[s], charsmax(g_side_name[]));
 	}

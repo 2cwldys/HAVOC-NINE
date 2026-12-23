@@ -629,7 +629,7 @@ public task_tick()
 		return;
 	}
 	new Float:now = get_gametime();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (!g_busy[side])
 		{
@@ -989,7 +989,7 @@ flee_start(side)
 		return;
 	}
 	new ring = g_ring[side];
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new units[64];
 		new n = st_units_list(s, units, sizeof(units));
@@ -1294,7 +1294,7 @@ public cmd_hello(id)
 		return PLUGIN_HANDLED;
 	}
 	new Float:now = get_gametime();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (!g_busy[side] || now >= g_fire_at[side])
 		{
@@ -1381,7 +1381,7 @@ aim_point(id, Float:out[3])
 public cmd_status(id, level, cid)
 {
 	console_print(id, "[ST Lance] build %s; on this map %s; st_barrage %d", SL_BUILD, on_map() ? "yes" : "no", get_pcvar_num(g_cv_on));
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		console_print(id, "  side %d: researched %d, strike %s, cooldown %d s, ring %d", side, on_map() && researched(side) ? 1 : 0,
 			g_busy[side] ? "UNDER WAY" : "none", cooling_left(side), ring_of());
@@ -1494,7 +1494,7 @@ public st_phase_changed(old, now)
 	if (now == ST_PHASE_VOTE || now == ST_PHASE_LOBBY || now == ST_PHASE_OFF)
 	{
 		// a new match: no strike, no cooldown
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			finish(side);
 			g_cool_until[side] = 0.0;

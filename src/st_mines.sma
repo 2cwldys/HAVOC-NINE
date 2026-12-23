@@ -256,7 +256,7 @@ bool:spot(id, side, Float:at[3], Float:ang[3], why[], len)
 			return false;
 		}
 	}
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new Float:base[3], Float:yaw, Float:bar[4], Float:radius;
 		if (st_base_info(s, base, yaw, bar, radius))
@@ -502,7 +502,7 @@ bool:sees(e, i)
 look()
 {
 	new Float:reach = floatmax(get_pcvar_float(g_cv_see), 0.0), list[160], Float:o[3];
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new n = st_units_list(side, list, 128, ST_UNIT_SOLDIER);
 		for (new p = 1; p <= g_maxplayers && n < sizeof list; p++)
@@ -557,7 +557,7 @@ public task_tick()
 		}
 	}
 	new out = 0;
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		out += g_count[s];
 	}

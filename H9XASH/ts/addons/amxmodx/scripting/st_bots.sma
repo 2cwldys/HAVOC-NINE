@@ -326,7 +326,7 @@ bot_classes()
 		return;
 	}
 	new most = get_maxplayers(), budget = BC_A_SECOND;
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new have[ST_BC_COUNT + 1], held[ST_BC_COUNT + 1], want[ST_BC_COUNT + 1], bots = 0, humans = 0;
 		for (new id = 1; id <= most; id++)

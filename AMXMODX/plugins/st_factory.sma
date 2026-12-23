@@ -405,7 +405,7 @@ library_save()
 	}
 	fputs(f, "; STRATEGY's design libraries (st_factory.amxx; docs\STRATEGY.txt 8.9.8): the designs each side's commanders saved.^n");
 	fputs(f, "; ^"name^" ^"chassis engine front side rear weapon1 weapon2 weapon3 defence armour^" ^"look's model^" (include\st_factory.inc's numbers).^n");
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		fprintf(f, "^n[%s]^n", side == 1 ? "msr" : "ins");
 		for (new i = 0; i < g_lib_n[side]; i++)
@@ -2031,7 +2031,7 @@ depot_tick()
 	new Float:share = g_cv_rearm ? get_pcvar_float(g_cv_rearm) / 100.0 : 0.1;
 	if (share > 0.0)
 	{
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			new list[ST_VEH_MAX];
 			new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2049,7 +2049,7 @@ depot_tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new list[ST_VEH_MAX];
 		new n = st_vehicle_list(side, list, ST_VEH_MAX);
@@ -2071,7 +2071,7 @@ depot_tick()
 			}
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new depots[16];
 		new nd = side_buildings(side, ST_BLD_DEPOT, depots, sizeof depots);
@@ -3839,7 +3839,7 @@ public cmd_status(id, level, cid)
 				g_bv_refit_end[b] > 0.0 ? " (refitting)" : "");
 		}
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		console_print(id, "  library %d: %d saved", side, g_lib_n[side]);
 	}

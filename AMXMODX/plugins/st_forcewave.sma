@@ -231,7 +231,7 @@ public tick()
 	{
 		return;
 	}
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new c = st_commander(side);
 		if (c && (!is_user_connected(c) || is_user_bot(c) || !hud_game(c)))

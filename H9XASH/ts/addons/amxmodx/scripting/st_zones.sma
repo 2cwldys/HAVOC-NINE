@@ -369,7 +369,7 @@ publish(z)
 	}
 	tsb_ring(r, g_state[z], (g_state[z] == TSB_TAKING) ? g_taker[z] : 0, progress, g_height[z], g_cnt[z][1], g_cnt[z][2]);
 	new may = 0;
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (block_for(z, s) == ST_CAPB_OK)
 		{
@@ -379,7 +379,7 @@ publish(z)
 	set_pev(r, pev_iuser4, may);
 	// the sides the links join to it, defenders or not (vuser2 x, bit 1 side 1, bit 2 side 2; docs\BOT_OBJECTIVES.txt 2.5)
 	new linked = 0;
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		if (get_pcvar_num(g_cv_links) == 0 || St_CanTake(st_zone_links(z), held_mask(s)))
 		{
@@ -600,14 +600,14 @@ scan_buildings()
 		while ((ent = engfunc(EngFunc_FindEntityByString, ent, "classname", classes[c])) > 0)
 		{
 			new side = pev(ent, pev_team);
-			if (side >= 1 && side <= ST_SIDES && St_CapCounts(mode, pev(ent, pev_iuser1), pev(ent, pev_iuser2)))
+			if (side >= 1 && side <= St_Sides() && St_CapCounts(mode, pev(ent, pev_iuser1), pev(ent, pev_iuser2)))
 			{
 				building_note(ent, side);
 			}
 		}
 	}
 	// the command truck is reTS's h9_veh_truck, not an st_building: it counts deployed, and in its own base however it stands
-	for (new s = 1; s <= ST_SIDES; s++)
+	for (new s = 1; s <= St_Sides(); s++)
 	{
 		new truck = st_truck_ent(s);
 		if (truck <= 0 || !pev_valid(truck) || !st_truck_alive(s))
@@ -665,7 +665,7 @@ flag_buildings()
 	new flag[ST_MAX_ZONES + 1];
 	for (new z = 1; z <= g_zone_n; z++)
 	{
-		for (new s = 1; s <= ST_SIDES; s++)
+		for (new s = 1; s <= St_Sides(); s++)
 		{
 			if (block_for(z, s) == ST_CAPB_BUILDINGS)
 			{
@@ -699,7 +699,7 @@ block_for(z, side)
 public nat_zone_barring(plugin, params)
 {
 	new z = get_param(1), side = get_param(2), ent;
-	if (z < 1 || z > g_zone_n || side < 1 || side > ST_SIDES)
+	if (z < 1 || z > g_zone_n || side < 1 || side > St_Sides())
 	{
 		set_param_byref(4, 0);
 		return 0;

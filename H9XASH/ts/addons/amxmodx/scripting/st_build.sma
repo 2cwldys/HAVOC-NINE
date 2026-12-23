@@ -688,7 +688,7 @@ public st_phase_changed(old, now)
 		// A new match: the core has cleared its buildings, trucks and spawn points; the base set stands again (registered from the vote on).
 		clear_all();
 		base_set(now == ST_PHASE_VOTE);
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			g_res_item[side] = 0;
 		}
@@ -712,7 +712,7 @@ clear_all()
 	}
 	g_truck_slot[1] = -1;
 	g_truck_slot[2] = -1;
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (g_truck_veh[side] && pev_valid(g_truck_veh[side]))
 		{
@@ -743,7 +743,7 @@ clear_all()
 /// Each side's truck at its base and its free start barracks.
 base_set(bool:report)
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new Float:org[3], Float:yaw, Float:bar[4], Float:radius;
 		new has = st_base_info(side, org, yaw, bar, radius);
@@ -1493,7 +1493,7 @@ drop(s)
 	}
 	g_ent[s] = 0;
 	dish_drop(s);
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (g_truck_slot[side] == s)
 		{
@@ -2804,7 +2804,7 @@ truck_driver(side)
 truck_tick()
 {
 	new Float:now = get_gametime();
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new ent = g_truck_veh[side];
 		if (!ent)
@@ -4386,7 +4386,7 @@ bool:lab_ready(side)
 
 research_tick()
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		new item = g_res_item[side];
 		if (!item || !lab_ready(side))

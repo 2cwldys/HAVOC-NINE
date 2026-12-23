@@ -550,7 +550,7 @@ net_read()
 			fclose(g_file);
 			g_file = 0;
 			g_net = g_nn > 10;
-			for (new side = 1; side <= ST_SIDES; side++)
+			for (new side = 1; side <= St_Sides(); side++)
 			{
 				new Float:at[3], Float:yaw, Float:bb[4], Float:r;
 				if (g_net && st_base_info(side, at, yaw, bb, r))
@@ -1118,7 +1118,7 @@ public task_tick()
 	new Float:now = get_gametime();
 	static ticks;
 	ticks++;
-	new side = 1 + ticks % ST_SIDES;
+	new side = 1 + ticks % St_Sides();
 	if (!g_on[side])
 	{
 		if (!st_ai_commander(side))
@@ -1127,7 +1127,7 @@ public task_tick()
 		}
 		side_begin(side);   // it held the chair as play began
 	}
-	if (ticks % (ST_SIDES * 2) < ST_SIDES)   // every other turn of a side
+	if (ticks % (St_Sides() * 2) < St_Sides())   // every other turn of a side
 	{
 		ms = tickcount();
 		build_strokes(side);
@@ -1555,7 +1555,7 @@ public st_phase_changed(old, now)
 {
 	if (now != ST_PHASE_PLAY)
 	{
-		for (new side = 1; side <= ST_SIDES; side++)
+		for (new side = 1; side <= St_Sides(); side++)
 		{
 			side_end(side, false);
 		}
@@ -9124,7 +9124,7 @@ public cmd_status(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 	console_print(id, "[ST AI] net: %d points, %d links%s", g_nn, g_nl, g_net ? "" : (g_file ? " (reading)" : " (none: straight lines)"));
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		if (!g_on[side])
 		{
@@ -9169,7 +9169,7 @@ public cmd_status(id, level, cid)
 /// amx_st_ai units: every unit it leads, where it is, what it is for and what it was told.
 units_print(id)
 {
-	for (new side = 1; side <= ST_SIDES; side++)
+	for (new side = 1; side <= St_Sides(); side++)
 	{
 		for (new i = 0; g_on[side] && i < g_un[side]; i++)
 		{
