@@ -86,7 +86,7 @@
   {
    "id": 17,
    "section": "Menus and screen",
-   "text": "The credits are now laid out in sections."
+   "text": "The credits are now laid out in sections, and the credits page on havoc9.org names many more makers, including some that were missing."
   },
   {
    "id": 18,
@@ -681,7 +681,7 @@
   {
    "id": 136,
    "section": "Menus and screen",
-   "text": "The main menu now shows the H9 helmet, whose eyes follow your mouse, and drifting smoke you can push aside; each can be switched off in the video options."
+   "text": "The main menu now shows the H9 helmet, whose eyes follow your mouse, and every menu screen has drifting smoke you can push aside; each can be switched off in the video options."
   },
   {
    "id": 137,
@@ -786,7 +786,7 @@
   {
    "id": 158,
    "section": "Menus and screen",
-   "text": "Browse Content replaces Change game: manage mods, and install or update them from havoc9.org once checked and you say Yes; taken-down mods are removed. The mods page is not open to everybody yet."
+   "text": "Browse Content replaces Change game: install and update checked mods from havoc9.org and see their files, author and game version. Taken-down mods are removed. The mods page is not open to all yet."
   },
   {
    "id": 159,
@@ -827,6 +827,16 @@
    "id": 166,
    "section": "Website",
    "text": "Making an account on havoc9.org now asks you to agree to its terms of service, which have their own page."
+  },
+  {
+   "id": 167,
+   "section": "Roleplay and Adventure",
+   "text": "Every Dock Master now sells a softsuit, a $10,000 space suit that holds half the air of the $25,000 Space Suit and uses it twice as fast."
+  },
+  {
+   "id": 168,
+   "section": "Roleplay and Adventure",
+   "text": "In the browser, an Adventure Gate now offers adventure servers already running that you can reach, alone or with a group, and says why when there is none to join."
   }
  ],
  "commits": {
@@ -1787,6 +1797,25 @@
   "06eb15094e": 0,
   "ebccf55e71": 0,
   "c79c49675b": 0,
-  "b234be5adf": 0
+  "b234be5adf": 0,
+  "aa5c9c4178": 167,
+  "e9fddd654d": 168,
+  "d53c6e0c95": 136,
+  "4670027bfa": 158,
+  "3959dc9ceb": 158,
+  "c70962098c": 158,
+  "c712d3f5cb": 124,
+  "6e4da255c0": 17,
+  "0bd2de385a": 0,
+  "1eb46d947a": 0,
+  "9d001ded51": 0,
+  "5858103184": 0,
+  "4defc45254": 0,
+  "63f478d22b": 0,
+  "3bad830cff": 0,
+  "a5752802d7": 0,
+  "0513231e46": 0,
+  "431d8ae403": 0,
+  "6decbff162": 0
  }
 }
