@@ -70,6 +70,7 @@ new g_work[AV_SLOTS], Float:g_from[AV_SLOTS], Float:g_stand[AV_SLOTS][3];   // t
 new g_cv_kit, g_cv_rocket_kit;
 new bool:g_have_kit = true;                 // st_loadout's word on what a player owns
 new bool:g_have_res = true;                 // st_loadout's research is there
+new bool:g_have_ws = true;                  // the TS module's ts_weaponstate: what a player owns, gun by gun
 new Float:g_kit_at[AV_SLOTS];               // when his kit items are seen to, 0 not due
 new g_kit_left[AV_SLOTS], g_kit_held[AV_SLOTS];   // this life's kit satchels: still to give (-1 not read yet), on him
 new bool:g_kit_rl[AV_SLOTS];                // this life's kit launcher is given
@@ -95,6 +96,11 @@ public native_filter(const name[], index, trap)
 	}
 	if (equal(name, "st_menu_", 8))
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "ts_weaponstate"))
+	{
+		g_have_ws = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_kit_owns"))
@@ -324,9 +330,15 @@ bool:at_armory(id)
 }
 
 /// Whether he has a gun, in his hand or not. The game's weapon list cannot say: every TS gun is its one weapon (get_user_weapons
-/// gives 16 whatever he carries). st_loadout keeps what the game tells his client he owns.
+/// gives 16 whatever he carries). ts_weaponstate answers gun by gun; where the TS module has no such native (or its mp.dll cannot
+/// answer it, which reads as "no"), st_loadout's record of what the game told his client, and the gun in his hand.
 bool:owns_gun(id, w)
 {
+	new ws[TSWS_SIZE];
+	if (g_have_ws && ts_weaponstate(id, w, ws))
+	{
+		return true;
+	}
 	if (g_have_kit && st_kit_owns(id, w))
 	{
 		return true;

@@ -19,5 +19,6 @@ test("the launcher, the Barrett and the class tools are asked of st_loadout's re
   const av = read("src/st_antiveh.sma");
   assert.match(av, /return owns_gun\(id, TSW_M82A1\);/);
   assert.match(av, /return owns_gun\(id, AV_LAUNCHER\);/);
+  assert.match(av, /g_have_ws && ts_weaponstate\(id, w, ws\)/);
   assert.match(read("src/st_loadout.sma"), /if \(!owns\(id, wpn\[i\]\) && wpn\[i\] != held\)/);
 });
