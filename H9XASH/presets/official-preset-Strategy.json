@@ -245,7 +245,7 @@
     {
       "kind": "amxx",
       "file": "st_antiveh.amxx",
-      "sha256": "875fba5e87440a5c39ff0a733116e4b24eb0601fb06bdc6e1f6ea7e089474b71",
+      "sha256": "69b492aab3f4badbb92e2adbf37f01b8cd1097892dd9f913168a8275192f2ebc",
       "note": "build 1.74"
     },
     {
@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "st_designator.amxx",
-      "sha256": "bfeab02d8301efa0fa00d760e167960ff0897a2005e90248c1fdd1aee87cfe01",
+      "sha256": "d8bbc321f311fc203a64cf0e15a0b8dfd392821479cf0653f24d2d30e07779e4",
       "note": "build 1.74"
     },
     {
@@ -317,7 +317,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "97c75aeba314a89113e2c710493b68be9e25f9e6eb998dea77cf3aa198c2945d",
+      "sha256": "6a57082d7d1fc2f52a21970f9458f65d798ff55ab5fab83cf515a4294b6427db",
       "note": "build 1.74"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "amxx",
       "file": "st_seats.amxx",
-      "sha256": "fb950b47863a43a90a04c6082842870c79a21d8ba47a80d31d6cf12f25d6c72a",
+      "sha256": "986592a726a33e863ef351fd6f3a20f193d29d4b7936926416434406966f3600",
       "note": "build 1.74"
     },
     {
@@ -359,7 +359,7 @@
     {
       "kind": "amxx",
       "file": "st_supply.amxx",
-      "sha256": "c04218ee8d3c99fcfe4f2299504bb3441bd67e7c02324b6dd43a14012f17ab42",
+      "sha256": "e33f7075742ea6112207252e8d20b8eb130a6975763c3629664ccf2d678e578a",
       "note": "build 1.74"
     },
     {
@@ -377,7 +377,7 @@
     {
       "kind": "amxx",
       "file": "st_vehicles.amxx",
-      "sha256": "a98bd76e52fb3aed815596a0e4c0311a93ae1aeac5af17cccdaf6d04ba718b94",
+      "sha256": "cf6c5218605c7bd10a970375d35984988cbbba47881cad87727b3b8476131656",
       "note": "build 1.74"
     },
     {
@@ -461,7 +461,7 @@
     {
       "kind": "amxx",
       "file": "ts_strategy.amxx",
-      "sha256": "ec833a38d49cbc76c75e99b2ecbb0e8cdfe2d2d37713d4ee356dd8e6b32a4eb4",
+      "sha256": "245eb0c97633b11e44fba3fc68c4cd3f4b794d149c94ddcdada8bc09faca716f",
       "note": "build 1.74"
     },
     {

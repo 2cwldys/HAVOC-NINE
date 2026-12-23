@@ -1306,7 +1306,7 @@ own_action(id, const action[], ent)
 	if (equal(action, "towergun"))
 	{
 		ctx_close(id, CTXC_DONE);
-		client_print(id, print_center, "Tap E on the tower: you take its gun. Tap E again to get down.");
+		st_notify(id, ST_NK_BUILDING, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Tower gun", "", "Tap E on the tower: you take its gun. Tap E again to get down.");
 		return;
 	}
 	if (equal(action, "window"))

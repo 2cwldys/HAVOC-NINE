@@ -392,16 +392,16 @@ bool:person_marks(id)
 	get_tr2(0, TR_vecEndPos, to);
 	if (frac >= 1.0 || engfunc(EngFunc_PointContents, to) == CONTENTS_SKY)
 	{
-		client_print(id, print_center, "Nothing to mark there");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No mark", "", "Nothing to mark there");
 		return false;
 	}
 	if (!put(id, to, 0))
 	{
-		client_print(id, print_center, "Your side has no room for one more mark");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No mark", "", "Your side has no room for one more mark");
 		return false;
 	}
 	g_n_people++;
-	client_print(id, print_center, "Target marked for %d seconds", ST_DES_LIFE);
+	st_notify(id, ST_NK_ATTACK, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Target marked", "", "Target marked for %d seconds", ST_DES_LIFE);
 	return true;
 }
 

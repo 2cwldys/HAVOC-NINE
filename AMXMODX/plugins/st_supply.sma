@@ -1339,7 +1339,7 @@ drive_tick(side, k, const Float:at[3], crew)
 		new driver = pev(g_truck[side][k], pev_euser1);
 		if (g_to[side][k] >= 0 && g_seconds % 10 == 0 && driver > 0 && driver <= g_maxplayers && is_user_connected(driver))
 		{
-			client_print(driver, print_center, "Order: take supplies %s.", g_to[side][k] ? "to the place your commander chose" : "home");
+			st_notify(driver, ST_NK_TRUCK, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "Order: take supplies %s.", g_to[side][k] ? "to the place your commander chose" : "home");
 		}
 		return;
 	}
@@ -1598,18 +1598,18 @@ unload_crates(id, side, k)
 	new veh = g_truck[side][k], load = g_cargo[side][k];
 	if (load <= 0)
 	{
-		client_print(id, print_center, "The truck is empty.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "The truck is empty.");
 		return;
 	}
 	if (!standing(veh) || !g_crate_model[0])
 	{
-		client_print(id, print_center, "The truck is moving.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "The truck is moving.");
 		return;
 	}
 	new n = St_SupplyHandCount(load, room_for_crates());
 	if (!n)
 	{
-		client_print(id, print_center, "Too many crates lie about already.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "Too many crates lie about already.");
 		return;
 	}
 	new Float:o[3], Float:ang[3], put = 0;
@@ -1633,7 +1633,7 @@ unload_crates(id, side, k)
 	g_cargo[side][k] -= put;
 	order_end(side, k);
 	hold_truck(side, k);
-	client_print(id, print_center, "%d supplies put down in crates.", put);
+	st_notify(id, ST_NK_RESPAWN, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%d supplies put down in crates.", put);
 }
 
 /// Crate c into the nearest own lorry beside it: what fits is taken, the rest stays.
@@ -1644,7 +1644,7 @@ load_crate(id, side, c)
 	new k = truck_by(side, at, reach, true);
 	if (k < 0)
 	{
-		client_print(id, print_center, truck_by(side, at, reach, false) < 0 ? "No supply truck of yours is near these crates." : "The supply truck is full.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%s", truck_by(side, at, reach, false) < 0 ? "No supply truck of yours is near these crates." : "The supply truck is full.");
 		return;
 	}
 	new n = St_SupplyMove(g_cr_amount[c], g_cargo[side][k], get_pcvar_num(g_cv_truck_cap), g_cr_amount[c]);
@@ -1659,12 +1659,12 @@ load_crate(id, side, c)
 	if (left <= 0)
 	{
 		crate_gone(c);
-		client_print(id, print_center, "%d supplies loaded into the truck.", n);
+		st_notify(id, ST_NK_RESPAWN, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%d supplies loaded into the truck.", n);
 	}
 	else
 	{
 		set_pev(g_crate[c], pev_body, St_SupplyCrateBody(left));
-		client_print(id, print_center, "%d supplies loaded, %d stay in the crate.", n, left);
+		st_notify(id, ST_NK_RESPAWN, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%d supplies loaded, %d stay in the crate.", n, left);
 	}
 }
 
@@ -1674,19 +1674,19 @@ load_at_depot(id, side, p, const Float:at[3])
 	new k = truck_by(side, at, SP_NEAR, true);
 	if (k < 0)
 	{
-		client_print(id, print_center, truck_by(side, at, SP_NEAR, false) < 0 ? "No supply truck of yours is beside the depot." : "The supply truck is full.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%s", truck_by(side, at, SP_NEAR, false) < 0 ? "No supply truck of yours is beside the depot." : "The supply truck is full.");
 		return;
 	}
 	if (!standing(g_truck[side][k]))
 	{
-		client_print(id, print_center, "The truck is moving.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "The truck is moving.");
 		return;
 	}
 	new bool:home = at_home(side, at), cap = get_pcvar_num(g_cv_truck_cap);
 	new n = St_SupplyMove(home ? g_home[side] / ST_SUP_PART : g_stock[p], g_cargo[side][k], cap, cap);
 	if (n <= 0)
 	{
-		client_print(id, print_center, "The depot is empty.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "The depot is empty.");
 		return;
 	}
 	if (home)
@@ -1700,7 +1700,7 @@ load_at_depot(id, side, p, const Float:at[3])
 	g_cargo[side][k] += n;
 	order_end(side, k);
 	hold_truck(side, k);
-	client_print(id, print_center, "%d supplies loaded into the truck.", n);
+	st_notify(id, ST_NK_RESPAWN, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%d supplies loaded into the truck.", n);
 }
 
 /// The crate the use key takes now: the nearest one looked at within reach, -1 none.
@@ -1784,8 +1784,14 @@ public task_prompt()
 		}
 		if (text[0])
 		{
-			set_hudmessage(235, 235, 235, -1.0, 0.64, 0, 0.0, 0.5, 0.0, 0.1, -1);
-			ShowSyncHudMsg(id, g_hud_hold, "%s", text);
+			new line[96];
+			copy(line, charsmax(line), text);
+			replace_all(line, charsmax(line), "^n", " - ");   // the bar holds one line
+			if (!st_notify_progress(id, ST_LIVE_PLACE, ST_NK_RESPAWN, ST_NL_INFO, -1, 0.6, "%s", line))
+			{
+				set_hudmessage(235, 235, 235, -1.0, 0.64, 0, 0.0, 0.5, 0.0, 0.1, -1);
+				ShowSyncHudMsg(id, g_hud_hold, "%s", text);
+			}
 		}
 	}
 }
@@ -2320,10 +2326,10 @@ public cmd_send(id)
 	new p = str_to_num(arg), side = st_side(id);
 	if (p < 1 || p >= SP_PLACES || !order(side, 0, 0, p, 0))
 	{
-		client_print(id, print_center, "No supply truck can take that order now.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "No supply truck can take that order now.");
 		return PLUGIN_HANDLED;
 	}
-	client_print(id, print_center, "A supply truck is on its way to %s.", g_pname[p]);
+	st_notify(id, ST_NK_TRUCK, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "A supply truck is on its way to %s.", g_pname[p]);
 	return PLUGIN_HANDLED;
 }
 
@@ -2393,7 +2399,7 @@ public cmd_buytruck(id)
 	}
 	if (!buy_truck(st_side(id)))
 	{
-		client_print(id, print_center, "No truck: your side has all it may, or too few credits.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supply truck", "", "No truck: your side has all it may, or too few credits.");
 	}
 	return PLUGIN_HANDLED;
 }
@@ -2502,7 +2508,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 	if (equal(action, "sp_send"))
 	{
 		new p = place_of_ent(ent);
-		client_print(id, print_center, (p && order(side, 0, 0, p, 0)) ? "A supply truck is on its way." : "No supply truck is free.");
+		st_notify(id, ST_NK_TRUCK, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Supplies", "", "%s", (p && order(side, 0, 0, p, 0)) ? "A supply truck is on its way." : "No supply truck is free.");
 	}
 	else if (equal(action, "sp_buy"))
 	{

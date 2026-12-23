@@ -790,7 +790,7 @@ tell_short(id)
 {
 	if (g_sides_short[0] && is_human(id) && (get_user_flags(id) & ADMIN_CFG))
 	{
-		client_print(id, print_chat, "[STRATEGY] %s", g_sides_short);
+		note_one(id, ST_NK_MATCH, ST_NL_WARN | ST_NF_PERSONAL, 0, "Fewer sides", "", g_sides_short);
 		console_print(id, "[STRATEGY] %s", g_sides_short);
 	}
 }

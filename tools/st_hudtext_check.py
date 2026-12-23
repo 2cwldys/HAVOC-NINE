@@ -43,6 +43,8 @@ OFF_PREFIX = (("ARP_", "Apollo RP: roleplay maps only"),)
 
 # Strategy's own raw text calls kept on purpose: "<plugin>:<a piece of the line>" -> reason.
 ALLOW = {
+    "st_menu:h9vgui_notice_bar(id, \"aim\"": "the health plaque of the AI soldier looked at: the one a player gets too (tsm_hover_plaque), drawn by the H9 game in its own look",
+    "st_menu:show_hudmessage(id, \"%s\", text)": "the same plaque for a game without H9's windows (the else of h9vgui_supported)",
 }
 
 CALL = re.compile(r"\b(client_print_color|client_print|set_dhudmessage|show_dhudmessage|set_hudmessage|show_hudmessage|ShowSyncHudMsg|"

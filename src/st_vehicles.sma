@@ -839,13 +839,17 @@ fix_track(id, ent)
 	new Float:need = floatmax(get_pcvar_float(g_cv_track_fix), SV_TOOL_STROKE);
 	if (g_fix_done[h] < need)
 	{
-		client_print(id, print_center, "Fixing the %s track: %d%%", right ? "right" : "left", floatround(g_fix_done[h] * 100.0 / need, floatround_floor));
+		if (!st_notify_progress(id, ST_LIVE_BUILD, ST_NK_VEHICLE, ST_NL_INFO, floatround(g_fix_done[h] * 1000.0 / need), 0.6, "Fixing the %s track", right ? "right" : "left"))
+		{
+			client_print(id, print_center, "Fixing the %s track: %d%%", right ? "right" : "left", floatround(g_fix_done[h] * 100.0 / need, floatround_floor));
+		}
 		return;
 	}
 	g_fix_done[h] = 0.0;
+	st_notify_progress(id, ST_LIVE_BUILD, ST_NK_VEHICLE, ST_NL_INFO, -1, 0.1, "");
 	server_cmd("h9_veh_track %d %d 0", ent, right ? 1 : 0);
 	server_exec();
-	client_print(id, print_center, "The %s track is back on.", right ? "right" : "left");
+	st_notify(id, ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Track fixed", "", "The %s track is back on.", right ? "right" : "left");
 }
 
 /// A track newly off: its crew is told what to do.
@@ -861,7 +865,7 @@ tell_tracks(h, ent, const crew[])
 	{
 		if (crew[s] > 0 && crew[s] <= g_maxplayers && is_user_connected(crew[s]))
 		{
-			client_print(crew[s], print_center, "%s TRACK OFF: get out and fix it with the Sapper's Torch",
+			st_notify(crew[s], ST_NK_VEHICLE, ST_NL_ALERT | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Track off", "", "%s TRACK OFF: get out and fix it with the Sapper's Torch",
 				(fresh & SV_TRACK_L) ? ((fresh & SV_TRACK_R) ? "BOTH: EACH" : "LEFT") : "RIGHT");
 		}
 	}

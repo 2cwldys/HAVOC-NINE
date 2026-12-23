@@ -296,7 +296,7 @@ bool:soldiers_off(ent, side)
 refuse(id, const why[])
 {
 	copy(g_why, charsmax(g_why), why);
-	client_print(id, print_center, "%s", why);
+	st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No seat", "", "%s", why);
 	return 0;
 }
 
@@ -629,7 +629,7 @@ call_crew(id, ent, most = ST_VEH_SEATS)
 	{
 		return refuse(id, (ride > 0 || gun > 0) ? "Nobody near is free to come." : "Only the gun is free: that takes a bot or a player, and none near is free.");
 	}
-	client_print(id, print_center, "%d coming to your %s.", n, g_names[type]);
+	st_notify(id, ST_NK_VEHICLE, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Crew coming", "", "%d coming to your %s.", n, g_names[type]);
 	return n;
 }
 

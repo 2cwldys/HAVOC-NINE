@@ -14,6 +14,7 @@ FAILS (exit 1) when
   1. such a file is in neither H9XASH/ts nor H9XASH/valve, written exactly so (a Linux server tells case apart), or
   2. a plugin sets a model by name (engfunc(EngFunc_SetModel, ent, "x") or entity_set_model, a string or a #define of one) that
      the same plugin never precaches (precache_model / EngFunc_PrecacheModel of that string or #define).
+A name in OPTIONAL passes while the file its code takes instead is there.
 A path the code puts together (format, snprintf) is not followed: the map's own models are read from its entities instead.
 Standard library only.
 """
@@ -31,6 +32,11 @@ SOURCES = [
     ("reTS/cl_dll", re.compile(r"^h9_(strategy|commander|vehicle|heli|stfx|medpack)\w*\.(cpp|h)$")),
 ]
 MAPS = ("H9XASH/ts/maps", re.compile(r"^h9_st_\w+\.bsp$"))
+
+# A file that may be missing: the source looks for it (file_exists) and takes another until it is there. The name -> what it takes instead.
+OPTIONAL = {
+    "models/h9/strategy/st_mine.mdl": "models/h9/strategy/st_charge.mdl",  # st_mines.sma plugin_precache, STRATEGY.txt 8.14
+}
 
 PATH = re.compile(r"\"((?:models|sprites)/[^\"%\s]+?\.(?:mdl|spr))\"", re.I)
 DEFINE = re.compile(r"^\s*#define\s+(\w+)\s+\"([^\"]+)\"", re.M)
@@ -148,7 +154,7 @@ def check(root=ROOT):
                 for cls, key, v in map_models(os.path.join(d, name)):
                     seen.setdefault(v, f"{MAPS[0]}/{name}: {cls} \"{key}\"")
     for v, where in sorted(seen.items()):
-        if not on_disk(v, root):
+        if not on_disk(v, root) and not (v in OPTIONAL and on_disk(OPTIONAL[v], root)):
             problems.append(f"{where}: {v} is not in {' or '.join(GAME_DIRS)} (written exactly so)")
     return problems, len(seen)
 

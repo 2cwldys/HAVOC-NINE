@@ -409,12 +409,12 @@ take(id, what)
 		"You have a launcher already.", "Your side is short of credits." };
 	if (why != ST_AV_OK)
 	{
-		client_print(id, print_center, "%s", text[why]);
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Not taken", "", "%s", text[why]);
 		return;
 	}
 	if (what == ST_AV_ROCKET && !g_light[id] && has_barrett(id))
 	{
-		client_print(id, print_center, "Drop the Barrett first: it takes the launcher's rounds.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Not taken", "", "Drop the Barrett first: it takes the launcher's rounds.");
 		return;
 	}
 	new cost = price(id, what);
@@ -428,17 +428,17 @@ take(id, what)
 		if (!has_launcher(id))
 		{
 			st_pool_add(st_side(id), cost);
-			client_print(id, print_center, "No launcher for you now.");
+			st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Not taken", "", "No launcher for you now.");
 			return;
 		}
 		g_light[id] = true;
 		g_light_kit[id] = false;
-		client_print(id, print_chat, "[ST] Light rocket launcher %s: no lock-on. %d credits.", had ? "filled" : "taken", cost);
+		st_notify(id, ST_NK_KIT, ST_NF_PERSONAL | ST_NF_GOOD, 0, "Rocket launcher", "", "Light rocket launcher %s: no lock-on. %d credits.", had ? "filled" : "taken", cost);
 		return;
 	}
 	g_carry[id]++;
 	hand_set(id, "select");
-	client_print(id, print_chat, "[ST] Satchel (%d carried): st_satchel sticks or throws it, st_satchel_fire sets it off. %d credits.", g_carry[id], cost);
+	st_notify(id, ST_NK_KIT, ST_NF_PERSONAL | ST_NF_GOOD, 0, "Satchel", "", "Satchel (%d carried): st_satchel sticks or throws it, st_satchel_fire sets it off. %d credits.", g_carry[id], cost);
 }
 
 public st_menu_ctx(id, ent, kind)
@@ -833,7 +833,7 @@ public cmd_satchel(id)
 		g_work[id] = g_ent[i];
 		g_from[id] = get_gametime();
 		pev(id, pev_origin, g_stand[id]);
-		client_print(id, print_center, "Taking the satchel off: stand still.");
+		st_notify(id, ST_NK_DEMOLITION, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Satchel", "", "Taking the satchel off: stand still.");
 		return PLUGIN_HANDLED;
 	}
 	place(id);
@@ -845,7 +845,7 @@ place(id, const Float:aim[3] = { 0.0, 0.0, 0.0 })
 	new side = st_side(id), n = 0, free = -1;
 	if (!get_pcvar_num(g_cv_on) || side < 1 || g_carry[id] <= 0)
 	{
-		client_print(id, print_center, "You carry no satchel: take one at your Armory.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "No satchel", "", "You carry no satchel: take one at your Armory.");
 		return;
 	}
 	for (new i = 0; i < AV_MAX; i++)
@@ -861,7 +861,7 @@ place(id, const Float:aim[3] = { 0.0, 0.0, 0.0 })
 	}
 	if (free < 0 || n >= get_pcvar_num(g_cv_max))
 	{
-		client_print(id, print_center, "Your side has all its satchels out.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Satchels", "", "Your side has all its satchels out.");
 		return;
 	}
 	new Float:eye[3], Float:ofs[3], Float:ang[3], Float:fwd[3], Float:end[3], Float:frac;
@@ -885,7 +885,7 @@ place(id, const Float:aim[3] = { 0.0, 0.0, 0.0 })
 	new hs = frac < 1.0 ? target_side(hit, vehicle) : -1;
 	if (hs == side && !friendly_fire())
 	{
-		client_print(id, print_center, "Not on your own side's.");
+		st_notify(id, ST_NK_DENIED, ST_NL_INFO | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Satchel", "", "Not on your own side's.");
 		return;
 	}
 	new Float:at[3], Float:nrm[3] = { 0.0, 0.0, 1.0 };
@@ -996,7 +996,7 @@ stick(i, target, const Float:at[3], bool:vehicle)
 		}
 		if (!is_user_bot(id))
 		{
-			client_print(id, print_center, "A SATCHEL IS ON YOUR VEHICLE: get out! An Engineer can take it off.");
+			st_notify(id, ST_NK_DEMOLITION, ST_NL_ALERT | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Satchel", "", "A SATCHEL IS ON YOUR VEHICLE: get out! An Engineer can take it off.");
 		}
 		else if (!flies)
 		{
@@ -1259,6 +1259,6 @@ taking_off(id, Float:now)
 	{
 		g_work[id] = 0;
 		drop(i);
-		client_print(id, print_center, "The satchel is off.");
+		st_notify(id, ST_NK_DEMOLITION, ST_NL_INFO | ST_NF_GOOD | ST_NF_PERSONAL | ST_NF_CENTRE, 0, "Satchel", "", "The satchel is off.");
 	}
 }
