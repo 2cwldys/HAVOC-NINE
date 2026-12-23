@@ -346,6 +346,12 @@ native tsm_spawn_open_clear(side);
  */
 native tsm_set_sides(sides);
 
+/**
+ * What side 3 or 4 is called: the join name (a team name, at most 31 letters, no ";"), the long name for messages, the short one for
+ * the score lines. Sides 1 and 2 keep their tsm_team1_* and tsm_team2_* cvars. Call it for every side above 2 before tsm_set_sides.
+ */
+native tsm_set_side_name(side, const name[], const label[], const short[]);
+
 /* ---- forwards ---------------------------------------------------------------------------- */
 
 /** A round's freeze has begun: the place to put the mode's own state back to its start. */

@@ -615,6 +615,10 @@ new g_round = 0;
  */
 #define TSM_SIDES 4
 new g_sides = 2;
+// what sides 3 and 4 are called (tsm_set_side_name; sides 1 and 2 have their cvars): the join name, the long one, the short one
+new g_side_name[TSM_SIDES + 1][32];
+new g_side_label[TSM_SIDES + 1][48];
+new g_side_short[TSM_SIDES + 1][16];
 new g_score[TSM_SIDES + 1];  // [side]
 new bool:g_resetting = false;
 new bool:g_halted = false;        // a round stopped over an imbalance; the score is kept
@@ -2866,17 +2870,17 @@ live_spectator_index()
 		return 0;
 	}
 
-	new list[96];
+	new list[192];
 	get_cvar_string("mp_teamlist", list, charsmax(list));
 	if (!list[0])
 	{
 		return 0;
 	}
 
-	new rest[96], carry[96], name[32];
+	new rest[192], carry[192], name[32];
 	copy(rest, charsmax(rest), list);
 
-	for (new slot = 1; slot <= 4 && rest[0]; slot++)
+	for (new slot = 1; slot <= TSM_SIDES + 1 && rest[0]; slot++)
 	{
 		strtok(rest, name, charsmax(name), carry, charsmax(carry), ';', 0);
 		copy(rest, charsmax(rest), carry);
@@ -6068,6 +6072,7 @@ public plugin_natives()
 	// The mode API, for ts_uplink and ts_survival: include\tsm_api.inc documents each one.
 	register_native("tsm_mode_claim",    "native_mode_claim");
 	register_native("tsm_set_sides",     "native_set_sides");
+	register_native("tsm_set_side_name", "native_set_side_name");
 	register_native("tsm_mode_flag",     "native_mode_flag");
 	register_native("tsm_end_round",     "native_end_round");
 	register_native("tsm_reward_lives",  "native_reward_lives");
@@ -8510,7 +8515,11 @@ reassert_team(id)
  */
 team_label(team, out[], len, bool:upper)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_name[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(team_name_cvar(1), out, len);
 	}
@@ -8651,7 +8660,11 @@ bool:balance_ok()
  */
 team_rawname(team, out[], len)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_name[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(team_name_cvar(1), out, len);
 	}
@@ -8689,6 +8702,14 @@ tsm_team_from_name(const name[])
 	{
 		return 2;
 	}
+	for (new t = 3; t <= g_sides; t++)
+	{
+		team_rawname(t, t1, charsmax(t1));
+		if (t1[0] && equali(name, t1))
+		{
+			return t;
+		}
+	}
 	return 0;
 }
 
@@ -8704,7 +8725,11 @@ tsm_team_from_name(const name[])
  */
 team_display(team, out[], len)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_label[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(g_cv_t1label, out, len);
 	}
@@ -8721,7 +8746,11 @@ team_display(team, out[], len)
 
 team_short(team, out[], len)
 {
-	if (team == 1)
+	if (team > 2)
+	{
+		copy(out, len, g_side_short[min(team, TSM_SIDES)]);
+	}
+	else if (team == 1)
 	{
 		get_pcvar_string(g_cv_t1short, out, len);
 	}
@@ -10615,7 +10644,7 @@ public cmd_watch_join(id)
 	before[0] = 0;
 	new bnum = get_user_team(id, before, charsmax(before));
 
-	new list[64];
+	new list[192];
 	get_cvar_string("mp_teamlist", list, charsmax(list));
 
 	dbg("JOIN WATCH: %d sent '%s %s' -- team was #%d '%s', mp_teamlist='%s'",
@@ -10774,7 +10803,7 @@ public cmd_teaminfo(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	new list[64], models[96];
+	new list[192], models[96];
 	get_cvar_string("mp_teamlist", list, charsmax(list));
 	get_cvar_string("mp_teammodels", models, charsmax(models));
 
@@ -20272,6 +20301,14 @@ tsm_live_team_of(id)
 	{
 		return 2;
 	}
+	for (new t = 3; t <= g_sides; t++)
+	{
+		team_rawname(t, t1, charsmax(t1));
+		if (t1[0] && equali(tname, t1))
+		{
+			return t;
+		}
+	}
 	return 0;
 }
 
@@ -23234,13 +23271,10 @@ public fw_userinfo(id, buffer)
 		new got[32];
 		engfunc(EngFunc_InfoKeyValue, buffer, "team", got, charsmax(got));
 
-		new t1[32], t2[32];
-		team_rawname(1, t1, charsmax(t1));
-		team_rawname(2, t2, charsmax(t2));
+		new lt = tsm_team_from_name(got);
 
-		if (got[0] && (equali(got, t1) || equali(got, t2)))
+		if (lt)
 		{
-			new lt = equali(got, t1) ? 1 : 2;
 			if (late_join_open(lt))
 			{
 				// Where tsm_latejoin lets him take it, this is the same ask as the side menu's, answered once this forward has returned.
@@ -23412,7 +23446,7 @@ check_team_names()
 	new n[32];
 	new limit = g_xash ? TSM_MAX_TEAMNAME_H9 : TSM_MAX_TEAMNAME; // H9 TEAMNAMES
 
-	for (new t = 1; t <= 2; t++)
+	for (new t = 1; t <= g_sides; t++)
 	{
 		team_rawname(t, n, charsmax(n));
 		if (n[0] && strlen(n) > limit)
@@ -23447,7 +23481,29 @@ force_team_list()
 
 	// Quoted: an unquoted semicolon ends the command early in the engine's command
 	// buffer, which silently drops everything after the first team.
-	if (sp[0])
+	if (g_sides > 2)
+	{
+		// Three or four sides. The library reads mp_teamlist only as the world spawns, long before the mode asked for
+		// them, so it is handed the list again (mp.dll's h9_teamlist). The first two names are the same as before.
+		new list[192], one[32], at = 0;
+		for (new t = 1; t <= g_sides; t++)
+		{
+			team_rawname(t, one, charsmax(one));
+			if (!one[0])
+			{
+				tlog("[TSM] side %d has no name: the team list stays as it is (tsm_set_side_name).", t);
+				return;
+			}
+			at += formatex(list[at], charsmax(list) - at, "%s%s", at ? ";" : "", one);
+		}
+		if (sp[0])
+		{
+			formatex(list[at], charsmax(list) - at, ";%s", sp);
+		}
+		server_cmd("mp_teamlist ^"%s^"", list);
+		server_cmd("h9_teamlist ^"%s^"", list);
+	}
+	else if (sp[0])
 	{
 		server_cmd("mp_teamlist ^"%s;%s;%s^"", t1, t2, sp);
 	}
@@ -23470,7 +23526,7 @@ force_team_list()
 	 * local variables regardless of what was actually sent, so it reported a two-team
 	 * list while the command above was setting three -- the log was wrong, not the code.
 	 */
-	new live[96];
+	new live[192];
 	get_cvar_string("mp_teamlist", live, charsmax(live));
 	tlog("[TSM] mp_teamlist is now '%s' (spectator slot %d).", live, live_spectator_index());
 
@@ -29114,8 +29170,31 @@ public native_set_sides(plugin, params)
 	{
 		return 0;
 	}
+	new was = g_sides;
 	g_sides = clamp(get_param(1), 2, TSM_SIDES);
+	if (g_sides != was && g_sides > 2)
+	{
+		if (!get_pcvar_num(g_cv_forceteams))
+		{
+			tlog("[TSM] *** %d sides, but tsm_force_teamlist is 0: mp_teamlist must name all of them and the spectators at map load.", g_sides);
+		}
+		set_task(0.2, "task_force_teams");
+	}
 	return g_sides;
+}
+
+/// tsm_set_side_name(side, name, label, short): what side 3 or 4 is called. Before tsm_set_sides.
+public native_set_side_name(plugin, params)
+{
+	new side = get_param(1);
+	if (side < 3 || side > TSM_SIDES)
+	{
+		return 0;
+	}
+	get_string(2, g_side_name[side], charsmax(g_side_name[]));
+	get_string(3, g_side_label[side], charsmax(g_side_label[]));
+	get_string(4, g_side_short[side], charsmax(g_side_short[]));
+	return 1;
 }
 
 public native_set_bot_side(plugin, params)
@@ -29896,7 +29975,7 @@ public cmd_debug(id, level, cid)
 		get_pcvar_num(g_cv_rounds), (get_pcvar_num(g_cv_rounds) / 2) + 1);
 	console_print(id, "[TSM] team_mode='%s' team1='%s' team2='%s'", mode, t1, t2);
 
-	new live_list[64];
+	new live_list[192];
 	get_cvar_string("mp_teamlist", live_list, charsmax(live_list));
 	console_print(id, "[TSM] mp_teamlist is now '%s' (force_teamlist=%d)",
 		live_list, get_pcvar_num(g_cv_forceteams));
