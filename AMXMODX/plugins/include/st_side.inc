@@ -24,10 +24,10 @@
 // the placeholders of sides 3 and 4: a cvar still saying one gives way to the side's faction file
 #define ST_SIDE3_NAME   "Helion Syndicate"
 #define ST_SIDE3_TAG    "HEL"
-#define ST_SIDE3_COLOR  "230 184 40"
+#define ST_SIDE3_COLOR  "240 216 36"
 #define ST_SIDE4_NAME   "Verdant Front"
 #define ST_SIDE4_TAG    "VRD"
-#define ST_SIDE4_COLOR  "70 170 60"
+#define ST_SIDE4_COLOR  "112 200 58"
 #define ST_MODEL_NAME   22   // the longest model folder name a faction file may give
 
 /// Whether other is a side that fights side. Nobody's (0) and the neutral defenders' (99) are no enemies here.

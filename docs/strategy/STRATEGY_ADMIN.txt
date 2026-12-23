@@ -291,7 +291,7 @@ changed in the middle of a match show at the next join, team change or match.
 Sides 3 and 4 (not playing yet) have the same cvars with 3 and 4 in their names: tsm_team3_name_h9 ("Helion Syndicate"),
 tsm_team3_tag_h9 ("HEL"), tsm_team4_name_h9 ("Verdant Front"), tsm_team4_tag_h9 ("VRD"), st_side3_model / st_side4_model,
 st_mech_model3 / 4, st_mech_pilot3 / 4, st_veh_model_<type>3 / 4 and st_veh_wreck_<type>3 / 4, and a colour each, "red green blue":
-st_side3_color "230 184 40", st_side4_color "70 170 60". The names are placeholders: replace them, and set the tag with the name
+st_side3_color "240 216 36", st_side4_color "112 200 58". The names are placeholders: replace them, and set the tag with the name
 ("" takes the name's capitals). Their players' class models are not in tsm_classN yet.
 
 Example, ts\mapconfigs\h9_st_wasteland.cfg: the Free Army against the Raiders, in the Insurrection's soldier skins.
