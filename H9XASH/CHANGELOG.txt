@@ -4,6 +4,8 @@ Newest first. Each line is one change: its date, its commit and what it did. Wri
 
 Build 1.75b (2026-12-23)
 ------------------------
+  2026-12-23  cce1234d9  Downloads: the page and the file names carry the letter of a patch (Version 1.75b, H9XASH-1.75b.zip)
+  2026-12-23  5076aa74e  Changelog and patch notes of 1.75b: the bot and the host setup
   2026-12-23  4a5a1dee1  Host setup: a service that did not stop cleanly is stopped once more, instead of giving the delivery up
   2026-12-23  fd4996268  Discord bot: the letter of a patch (1.75b) in its About Me and in the release post
   2026-12-23  3d7cc0d16  Changelog and patch notes of 1.75b
