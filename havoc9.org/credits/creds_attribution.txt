@@ -570,11 +570,6 @@
   Music whose maker is not written down here
       If you know the right credit, tell us
 
-      Files     alwaysknew, burned, clubbedtodeath_ii, contaminated,
-                equilibrium, equilibrium_final_countdown, equilibrium_suite,
-                floatingmuseum, grammaton_cleric, prophecy_theme,
-                rachels_song, supression and vangelis, in ts\sound\music
-
   Three maps of The Specialists
       Their files name nobody: ts_fall, ts_henningsen and ts_urbannights
 
