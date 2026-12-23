@@ -102,7 +102,7 @@
     const out = el("p", { class: "forum-error", role: "alert" });
     const yes = btn("Yes, I agree", async () => {
       const r = await run(yes, out, () => call("POST", "terms", { version: me.version }));
-      if (r.ok) location.reload();
+      if (r.ok) location.replace(location.pathname + location.search); // not reload(): that opens the list as far down as this button was
     }, "btn-primary");
     return show(el("div", { class: "mods-gate" }, what, el("p", null, "Please read the terms. You say yes once; we ask again only when they change."), terms, el("p", { class: "mods-say" }, RISK), el("div", { class: "mods-do" }, yes), out));
   }
