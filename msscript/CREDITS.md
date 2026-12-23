@@ -69,8 +69,9 @@ in its hands and growing from it.
 ## The Specialists
 
 - **The Specialists 3.0** by Filippo "Morfeo" De Luca, Lorenzo "John_Matrix" Pasini and the TS team. The adventure runs
-  in their game, and uses their sounds (the robot grunt's gunfire, among others) and the five TS tracks in
-  `sound/music/` (`itsadream`, `ihateher`, `fivefingers`, `deadinsects`, `twoplustwo`) by name, without copying them.
+  in their game, and uses their sounds (the robot grunt's gunfire, among others) by name, without copying them.
+- **Five tracks from the 1984 movie Nineteen Eighty-Four** in `sound/music/` (`itsadream`, `ihateher`, `fivefingers`,
+  `deadinsects`, `twoplustwo`), played by name, without copying them.
 - **The "merc" player model** by **Morfeo** (model) and **Omega** (skin mapping and skin). The robot grunt
   (`models/monsters/robot_grunt.mjs`, its input model in `models/monsters/robot_grunt_src/`) is our own mesh and paint on merc's skeleton, with animations made from merc's.
   Its readme (`models/monsters/merc.txt`) says: "Don't reproduce or modify the model without permission, don't use it in

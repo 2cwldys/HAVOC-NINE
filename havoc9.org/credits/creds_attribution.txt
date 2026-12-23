@@ -383,7 +383,7 @@
       Files     ts\sound\music\surviving_hope.mp3
 
   itsadream, ihateher, fivefingers, deadinsects and twoplustwo
-      The Specialists 3.0
+      from the 1984 movie Nineteen Eighty-Four
 
       Files     ts\sound\music
 

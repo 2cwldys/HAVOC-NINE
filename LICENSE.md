@@ -75,8 +75,8 @@ as above, plus scripts and models from Master Sword Classic. Its credits are in 
 | adv_mars and the test maps' sources | `msscript/maps/` | GPLv3 (H9's own sheets and build scripts, run with SMAK's forge). The compiled map uses TS's and H9's WAD textures, which keep their makers' terms | `msscript/LICENSE-GPLV3.txt` |
 
 The music of a strike is chosen by name from `sound/music/` (the map's `ms_music` key and the `music` keys of its arenas,
-bosses and holds); the adventure adds no music file. Five tracks there are The Specialists' own (`itsadream`, `ihateher`,
-`fivefingers`, `deadinsects`, `twoplustwo`). The others were added to H9 earlier and have no license on file; adv_mars uses
+bosses and holds); the adventure adds no music file. Five tracks there (`itsadream`, `ihateher`,
+`fivefingers`, `deadinsects`, `twoplustwo`) are from the 1984 movie Nineteen Eighty-Four. The others were added to H9 earlier and have no license on file; adv_mars uses
 five of them (`rachels_song`, `clubbedtodeath_ii`, `supression`, `grammaton_cleric`, `equilibrium`).
 
 ## MIT and Apache 2.0: permissive licenses the GPLv3 can contain
