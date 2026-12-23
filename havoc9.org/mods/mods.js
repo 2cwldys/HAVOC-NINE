@@ -454,7 +454,7 @@
 
   async function staff() {
     title("Mods: admin");
-    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1272", on: { load: () => done(true), error: () => done(false) } })));
+    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1273", on: { load: () => done(true), error: () => done(false) } })));
     if (!there) return stop(OFFLINE);
     const section = el("div", { class: "forum-page" }); // its small buttons are that sheet's
     show(section);
