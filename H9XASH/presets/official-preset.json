@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "a34803d65ba6841a980ba2ddc40ec085555c231c4899919f0ddbaa4aaa77ad72",
+      "sha256": "b8cba75931f37d611423244ae3d416c48a413e9ec3d6ab02d259e275b07bbaaa",
       "note": "build 1.74"
     },
     {

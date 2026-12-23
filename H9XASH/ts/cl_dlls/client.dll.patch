@@ -3444,3 +3444,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    Two starts in a test folder before it went in, two and four sides: see the commit.
    DEPLOYED 2026-12-22 (cmake --build reTS\build-win32 --config Release --target client, no game running); the pair is mp.dll SHA256
    333B65810A26C71442C44DDF0BFD42FBE6A700412158460EF31024E525D1E6AE, client.dll SHA256 3981DDF8E827CF1A303B035CEEEC20502DD0FCFCD4AD296DA71F3AE44499F004.
+373. Strategy: a tank goes through an enemy sandbag line at once on its driver's screen (2026-12-23; ec3c5d33; with mp.dll change 167; branch strategy-mode)
+   h9_vehicle_pred.cpp uses the shared step SentryRun (h9_vehicle_move.h) for the lines the server marks as breakable for this vehicle.
+   One start of a build with this source and other, uncommitted menus, on a Roleplay map: no crash. The driver's view of it was not looked at.
+   DEPLOYED 2026-12-23 (no game running); the pair is mp.dll SHA256
+   43E052FAD88F46192D628C03B06ED8DEFBF823C8FC153892CEEE06997FC31E4E, client.dll SHA256 41DC6C55120772E4E2C57B417CA9C3EFE6E3D71C384DF5268339FA655452048F.
