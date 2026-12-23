@@ -6085,6 +6085,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  crosshair (1); 0 the old green names and
                                  dots. H9's client.dll; saved
                                  (docs\STRATEGY.txt 15.2b)
+ cl_h9_st_teampaint 0|1          Strategy: vehicles and buildings of a side
+                                 whose colour is not the shipped blue or red
+                                 wear that colour and its emblem (1); 0 as
+                                 the models are painted (0). H9's client.dll;
+                                 saved (docs\STRATEGY.txt 15.10j)
+ cl_h9_st_teampaint_state        what it has painted on this map, how much
+                                 memory it takes and each side's colour
  cl_showequipment 0|1|2|3        the weapons you carry, shown while the weapon
                                  bar is shut: faint (1), clearer (2), full (3),
                                  not (0). On Strategy maps a row over the

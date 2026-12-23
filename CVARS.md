@@ -298,6 +298,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_st_radar_range` | `4000` | the radar's radius in units: 2000, 4000 or 8000 | client library |
 | `cl_h9_st_radar_rotate` | `1` | 1: the radar turns with your view, what is ahead is up; 0: north is up. | client library |
 | `cl_h9_st_radar_size` | `22` | the radar's diameter in percent of the screen's height (22). | client library |
+| `cl_h9_st_teampaint` | `0` | Strategy: vehicles and buildings of a side whose colour is not the shipped blue or red wear that colour and its emblem (1); 0 as the models are painted. | client library |
 | `cl_h9_st_ui` | `1` | (no description yet) | client library |
 | `cl_h9_st_uiscale` | `1` | the size of Strategy's screens and HUD (1). | client library |
 | `cl_h9_sttab` | `1` | Strategy's window on the menu key (1); 0: the server's text menu. | client library |

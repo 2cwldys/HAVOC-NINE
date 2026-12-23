@@ -54,6 +54,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
+#include "h9_teampaint_view.h" // H9 Strategy: vehicles and buildings in their team's own colour (cl_h9_st_teampaint)
 #include "h9_medpack_fx.h" // H9 Strategy: the medpack's live back screen in the view model (H9Medpack_ViewBody)
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
@@ -1631,6 +1632,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	if ((flags & STUDIO_RENDER) != 0)
 	{
 		lighting.plightvec = dir;
+		H9TeamPaint_Begin(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader); // H9 Strategy: its team's paint; before H9Para_Tint, which tints what has none
 		IEngineStudio.StudioDynamicLight(m_pCurrentEntity, &lighting);
 
 		IEngineStudio.StudioEntityLight(&lighting);
@@ -1670,6 +1672,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			m_pCurrentEntity->curstate.skin = h9Kit;
 		StudioRenderModel();
 		m_pCurrentEntity->curstate.skin = h9Skin;
+		H9TeamPaint_End(m_pStudioHeader);
 		if (h9Sheen)
 			H9Sheen_End(m_pCurrentEntity);
 		if (h9Hands)
