@@ -365,15 +365,16 @@
 
   const versionOf = (x) => (/^[\w.-]+$/.test((x && x.version) || "") ? x.version : "");
 
-  // the downloads page's list: one line for each release, a link to its own page (patchnotes/#1.75). skip: a version left out
-  function patchNotesList(view, parent, page, skip) {
+  // the downloads page's list: one line for each release, a link to its own page (patchnotes/#1.75). skip: a version left out.
+  // most: only so many of the newest, with a link to the list of all of them (patchnotes/#all) when there are more
+  function patchNotesList(view, parent, page, skip, most) {
     parent.textContent = "";
     const intro = el("div", "pn-intro forum-body");
     if (!skip) blocks(view && view.content && view.content.intro, intro);
     if (intro.childNodes.length) parent.append(intro);
     const list = el("div", "pn-list");
-    for (const x of (view && view.page && view.page.entries) || []) {
-      if (!versionOf(x) || x.version === skip) continue;
+    const all = ((view && view.page && view.page.entries) || []).filter((x) => versionOf(x) && x.version !== skip);
+    for (const x of most ? all.slice(0, most) : all) {
       const row = el("a", "pn-entry pn-link");
       row.href = page + "#" + x.version;
       const head = noteHead(view, x);
@@ -383,6 +384,13 @@
     }
     if (list.childNodes.length) parent.append(list);
     else if (!skip) parent.append(el("p", "pn-empty", "No patch notes yet."));
+    if (most && all.length > most) {
+      const more = el("a", "", "All patch notes (" + all.length + ")");
+      more.href = page + "#all";
+      const line = el("p", "pn-all");
+      line.append(more);
+      parent.append(line);
+    }
     return list.childNodes.length;
   }
 

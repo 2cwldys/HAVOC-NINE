@@ -249,6 +249,10 @@ a.pn-link:focus-visible .pn-version {
   color: var(--orange);
 }
 
+.pn-all {
+  margin-top: 1rem;
+}
+
 .pn-go {
   color: var(--orange);
   font-weight: 600;

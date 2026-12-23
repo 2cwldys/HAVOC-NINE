@@ -1,4 +1,4 @@
-// HAVOC9: the patch notes on the DOWNLOADS page: one line for each release, a link to its notes on a page of their own (patchnotes/).
+// HAVOC9: the patch notes on the DOWNLOADS page: one line for each of the newest releases, a link to its notes on a page of their own (patchnotes/).
 // Reads GET /api/forum/patchnotes (h9web's forum module, patchnotes.js) and draws it with assets/forum-render.js (createElement and
 // textContent only). Its editors (admins, and moderators and developers by default) get EDIT NOTES, the same editor as the admin
 // panel's PATCH NOTES tab.
@@ -11,6 +11,7 @@
   const script = document.currentScript;
   const root = new URL("../", script && script.src ? script.src : location.href);
   const $ = (id) => document.getElementById(id);
+  const NEWEST = 5; // so many releases in the list here; the others are on patchnotes/
 
   async function load() {
     // the address the first Discord post of 1.75 has: downloads/#notes-1.75
@@ -32,7 +33,7 @@
     if (!view || !view.page) return;
     $("patchNotes").hidden = false;
     if (view.page.title) $("patchNotesTitle").textContent = view.page.title.toUpperCase();
-    const draw = (v) => window.H9ForumRender.patchNotesList(v, $("patchNotesPage"), "../patchnotes/");
+    const draw = (v) => window.H9ForumRender.patchNotesList(v, $("patchNotesPage"), "../patchnotes/", "", NEWEST);
     draw(view);
     if (view.canEdit) {
       $("patchNotesEditOpen").hidden = false;

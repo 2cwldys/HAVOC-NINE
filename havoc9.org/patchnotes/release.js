@@ -1,4 +1,4 @@
-// HAVOC9: one release's patch notes on a page of their own: patchnotes/#1.75, or the newest release without a version. The downloads page
+// HAVOC9: one release's patch notes on a page of their own: patchnotes/#1.75, or the newest release without a version; #all: the list of all of them. The downloads page
 // and the Discord post link here. Reads GET /api/forum/patchnotes and draws it with assets/forum-render.js (createElement and textContent
 // only). The notes are changed on the downloads page or in the admin panel, not here.
 (() => {
@@ -10,6 +10,15 @@
 
   function draw() {
     const entries = view.page.entries || [];
+    if (location.hash === "#all") {
+      $("notesRelease").textContent = "";
+      say(entries.length ? "" : "No patch notes yet.");
+      document.title = "Patch notes \u00b7 HAVOC 9";
+      $("notesMoreTitle").textContent = "All releases";
+      $("notesMore").hidden = !window.H9ForumRender.patchNotesList(view, $("notesList"), "", " ");
+      return;
+    }
+    $("notesMoreTitle").textContent = "Other releases";
     const asked = /^#([\w.-]+)$/.exec(location.hash);
     const version = asked ? asked[1] : (entries[0] && entries[0].version) || "";
     const there = window.H9ForumRender.patchNotesRelease(view, version, $("notesRelease"));
