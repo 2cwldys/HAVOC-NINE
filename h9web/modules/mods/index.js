@@ -3,9 +3,9 @@
 //
 // havoc9.org keeps the listing, the pictures, and each release's manifest.json with its signature. The files stay on their author's own
 // web host; no file of a mod is ever stored here. Authors publish with DeltaPatcher. A person looks at a mod's first release, and with it
-// at the author's key: the approval is a text signed on the reviewer's PC (bin/mods-key.js) that this service only checks. From then on
-// every release signed with that key goes out by itself once the automatic checks pass (rules.js, store.js). So nobody who breaks in here
-// can add a mod or change one.
+// at the author's key: the approval is a signed text, made here when an admin approves (keys.js), or on a reviewer's own PC (bin/mods-key.js). From then on
+// every release signed with that key goes out by itself once the automatic checks pass (rules.js, store.js). With the
+// approval key on a reviewer's PC, nobody who breaks in here can add a mod or change one; with it here, that is not so.
 //
 // The part "mods" of the site (lib/siteflags.js) is closed until an admin opens it. Closed, only admins get an answer, but for what must go
 // on: /api/mods/removed, and an author hiding or taking down their own mod.
@@ -31,10 +31,12 @@
 // The author, an admin   PUT  /api/mods/mod/:id;  PUT /api/mods/mod/:id/pictures { pictures }      at once
 //                        POST /api/mods/mod/:id/hide, /show, /takedown { why, sure, password }
 // Admins                 GET  /api/mods/staff/:view               waiting, releases, reports, claims, all
-//                        GET  /api/mods/review/:id/:n;  POST /api/mods/review/:id/:n { action: approve | return | block, approval, why }
+//                        GET  /api/mods/review/:id/:n;  POST /api/mods/review/:id/:n { action: approve | return | block, password or approval, why }
+//                        GET, POST /api/mods/review/:id/:n/check       fetches every file once and checks it;  GET .../files   them as one ZIP
+//                        POST /api/mods/keys { password }         makes the two keys here, once
 //                        POST /api/mods/reports/:id/close, /api/mods/claims/:id/close { outcome };  POST /api/mods/bar { username, barred, why }
 //
-// settings (config.json, moduleSettings.mods): approvalKey, the approval key's public half (base64); listKeyFile and listKeyText, the
+// settings (config.json, moduleSettings.mods): approvalKey, the public half (base64) of an approval key that is kept elsewhere; listKeyFile and listKeyText, the
 // list key and its signed LISTKEY text, in <dataDir>/modules/mods/ by default; gameManifest, the H9XASH release's manifest.json, for the
 // game's version and "replaces N of the game's files"; approveOwn, whether an admin may approve their own mod (false). Without the keys the
 // page works, but nothing can be approved and the list of taken-down mods answers 503.
@@ -48,7 +50,9 @@ import { MIGRATIONS } from "./migrations.js";
 import { inspectPicture } from "../forum/images.js";
 import { cleanText, cleanLine } from "../forum/markup.js";
 import { TYPES, SHELVES, checkManifest, compare, checkMakerSignature, storeAddress, pageAddress, gameText, isGameText, gameVersion, fits, sha256 } from "./rules.js";
-import { publicKey, publicOf, authorText, removedText, readListKey, sign, verify } from "./signed.js";
+import { publicKey, authorText, removedText, sign, verify } from "./signed.js";
+import { openKeys } from "./keys.js";
+import { createLooks } from "./look.js";
 import { createStore, StoreError } from "./store.js";
 import { createVisits } from "./visits.js";
 
@@ -134,27 +138,12 @@ export function createMods(ctx) {
 
   // ---- the keys, and the signed list of taken-down mods ----------------------------------------------------------------------------
 
-  const approval = publicKey(settings.approvalKey);
-  if (settings.approvalKey && !approval) log.error("mods.approval_key", { error: "moduleSettings.mods.approvalKey is not a public key" });
-  const list = (() => {
-    const file = settings.listKeyFile || path.join(ctx.dataDir, "list-key.pem");
-    const text = settings.listKeyText || path.join(ctx.dataDir, "list-key.txt");
-    if (!approval || !fs.existsSync(file) || !fs.existsSync(text)) return null;
-    try {
-      const key = crypto.createPrivateKey(fs.readFileSync(file));
-      const signed = fs.readFileSync(text, "utf8").replace(/\r\n/g, "\n");
-      const said = readListKey(signed, approval);
-      if (!said) throw new Error("its LISTKEY text is not one the approval key signed");
-      if (said.key.id !== publicOf(key).id) throw new Error("its LISTKEY text names another key");
-      return { key, signed, id: said.key.id };
-    } catch (e) {
-      log.error("mods.list_key", { error: e.message });
-      return null;
-    }
-  })();
+  const keys = openKeys({ settings, dataDir: ctx.dataDir, log });
+  const looks = createLooks({ store: () => outside.store });
 
   // The list is signed again when what it says has changed, or the key; its number only goes up.
   function writeRemoved() {
+    const list = keys.list;
     if (!list) return;
     const gone = q.gone.all().map((g) => ({ ...g, why: gameText(g.why || "", 120) || "taken down" }));
     const body = JSON.stringify(gone), was = q.removed.get();
@@ -396,9 +385,9 @@ export function createMods(ctx) {
 
   r.get("/api/mods/removed", async (req, res, rc) => {
     limit("read", ctx.limits.ipKey(rc.ip));
-    if (!list) throw new HttpError(503, "not_ready", "There is no list of taken-down mods yet.");
+    if (!keys.list) throw new HttpError(503, "not_ready", "There is no list of taken-down mods yet.");
     writeRemoved();
-    rc.send(200, list.signed.trimEnd() + "\n\n" + q.removed.get().signed, "text/plain; charset=utf-8", { "Cache-Control": "public, max-age=60" });
+    rc.send(200, keys.list.signed.trimEnd() + "\n\n" + q.removed.get().signed, "text/plain; charset=utf-8", { "Cache-Control": "public, max-age=60" });
   });
 
   r.get("/api/mods/updates", anyone((rc) => {
@@ -683,7 +672,7 @@ export function createMods(ctx) {
     if (!Object.hasOwn(view, rc.params.view)) throw new HttpError(404, "not_found", "No such list.");
     rc.json(200, {
       open: open(), counts: { waiting: waiting.length, reports: reports.filter((x) => !x.closed_at).length, claims: claims.filter((x) => !x.closed_at).length },
-      keys: { approval: approval ? approval.id : null, list: list ? list.id : null }, items: view[rc.params.view](), kinds: REPORT_KINDS,
+      keys: { approval: keys.approval ? keys.approval.id : null, list: keys.list ? keys.list.id : null, public: keys.approval ? keys.approval.text : null, here: !!keys.signer, canMake: keys.canMake() }, items: view[rc.params.view](), kinds: REPORT_KINDS,
     });
   }));
 
@@ -691,7 +680,7 @@ export function createMods(ctx) {
   r.get("/api/mods/review/:id/:n", admin((rc) => {
     const item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n), have = game().paths;
     rc.json(200, {
-      mod: full(item, { inside: true }), release: releaseView(v), name: v.name, key: publicKey(v.key).id, first: !item.author_text, own: item.owner_id === rc.account.id, canApprove: !!approval,
+      mod: full(item, { inside: true }), release: releaseView(v), name: v.name, key: publicKey(v.key).id, first: !item.author_text, own: item.owner_id === rc.account.id, canApprove: !!keys.approval, here: !!keys.signer, check: looks.of(v.id),
       newKey: !!item.author_text && item.author_key !== v.key, newName: !!item.author_text && item.author_name !== v.name ? item.author_name : null,
       files: filesOf(v).map((f) => ({ path: f.path, size: f.size, game: have.has(f.path.toLowerCase()) })), against: against(v),
       // what the reviewer's own tool reads: it fetches the files, looks at each and signs text (bin/mods-key.js)
@@ -699,18 +688,55 @@ export function createMods(ctx) {
     });
   }));
 
+  const fromHost = async (fn) => {
+    try { return await fn(); } catch (e) {
+      if (e instanceof StoreError) throw bad(e.message, "host");
+      throw e;
+    }
+  };
+  r.get("/api/mods/review/:id/:n/check", admin((rc) => rc.json(200, { check: looks.of(releaseOf(q.item.get(number(rc.params.id)), rc.params.n).id) })));
+  r.post("/api/mods/review/:id/:n/check", admin(async (rc) => {
+    const item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n);
+    if (v.state !== "waiting") throw new HttpError(409, "decided", "Somebody has decided about this release already.");
+    await fromHost(async () => looks.start(v.id, item.store, filesOf(v)));
+    rc.json(200, { check: looks.of(v.id) });
+  }));
+  r.get("/api/mods/review/:id/:n/files", auth.requireRole("admin", async (req, res, rc) => {
+    const item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n);
+    if (!looks.passed(v.id)) throw new HttpError(409, "not_checked", "Check every file first.");
+    await fromHost(() => looks.zip(v.id, item.store, filesOf(v), "mod-" + item.id + "-" + v.n, res));
+  }));
+
+  r.post("/api/mods/keys", admin(async (rc) => {
+    const actor = await auth.confirmAdmin(rc, (await rc.body()).password);
+    if (!keys.canMake()) throw new HttpError(409, "has_keys", "The keys are there already.");
+    keys.make();
+    writeRemoved();
+    audit.record({ actor, action: "mods.keys", subject: "approval key " + keys.approval.id, detail: "made on this server" });
+    log.info("mods.keys", { approval: keys.approval.id, list: keys.list.id, by: actor.username });
+    rc.json(200, { ok: true, public: keys.approval.text });
+  }));
+
   r.post("/api/mods/review/:id/:n", admin(async (rc) => {
-    const item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n), b = await rc.body({ maxBytes: 16 * 1024 });
+    let item = q.item.get(number(rc.params.id)), v = releaseOf(item, rc.params.n);
+    const b = await rc.body({ maxBytes: 16 * 1024 });
     const next = Object.hasOwn({ approve: 1, return: 1, block: 1 }, b.action) ? { approve: "out", return: "returned", block: "blocked" }[b.action] : null;
     if (!next) throw bad("Choose what to do with it.");
     if (v.state !== (b.action === "block" ? "out" : "waiting")) throw new HttpError(409, "decided", "Somebody has decided about this release already.");
     let signed = null, why = null;
     if (b.action === "approve") {
-      if (!approval) throw new HttpError(503, "no_key", "No approval key is set up on this site yet (docs/MODS_SITE.txt).");
+      if (!keys.approval) throw new HttpError(503, "no_key", "No approval key is set up on this site yet (docs/MODS_SITE.txt).");
       if (item.owner_id === rc.account.id && settings.approveOwn !== true) throw new HttpError(403, "own_mod", "Somebody else must approve your own mod.");
+      if (keys.signer && !b.approval) {
+        if (!looks.passed(v.id)) throw new HttpError(409, "not_checked", "Check every file first.");
+        await auth.confirmAdmin(rc, b.password);
+        item = q.item.get(item.id); // as they are now: checking the password took a while
+        v = releaseOf(item, rc.params.n);
+        if (v.state !== "waiting") throw new HttpError(409, "decided", "Somebody has decided about this release already.");
+      }
       const said = toSign(item, v);
-      signed = said + String(b.approval || "").replace(/\r/g, "").trim().split("\n").pop() + "\n";
-      if (!verify(signed, said, approval)) throw bad("This is not the signature of the approval key for this mod.", "bad_signature");
+      signed = keys.signer && !b.approval ? sign(said, keys.signer) : said + String(b.approval || "").replace(/\r/g, "").trim().split("\n").pop() + "\n";
+      if (!verify(signed, said, keys.approval)) throw bad("This is not the signature of the approval key for this mod.", "bad_signature");
     } else why = text(b.why, "The reason", { min: 3, max: 1000 });
     tx(() => {
       q.decide.run(next, why, rc.account.id, now(), v.id);
@@ -720,6 +746,7 @@ export function createMods(ctx) {
       }
       event(item, v.n, rc.account, "staff", b.action, why || v.label);
     });
+    if (b.action !== "block") looks.forget(v.id);
     log.info("mods.review", { mod: item.id, version: v.n, action: b.action, by: rc.account.username });
     rc.json(200, { ok: true, state: next });
   }));
@@ -762,11 +789,12 @@ export function createMods(ctx) {
   ctx.events.on("account-deleted", onDeleted);
   for (const { id } of q.owned.all()) if (!accounts.getById(id)) orphan(id);
   writeRemoved();
-  if (!approval || !list) log.info("mods.keys", { approval: !!approval, list: !!list, note: "docs/MODS_SITE.txt says how they are made" });
+  if (!keys.approval || !keys.list) log.info("mods.keys", { approval: !!keys.approval, list: !!keys.list, note: "docs/MODS_SITE.txt says how they are made" });
   return {
     stop() {
       ctx.events.off("account-deleted", onDeleted);
       visits.stop();
+      looks.stop();
     },
   };
 }

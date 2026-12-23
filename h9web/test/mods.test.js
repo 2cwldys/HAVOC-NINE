@@ -64,7 +64,8 @@ class Host {
     return this;
   }
   /** What createStore() is given in place of https.request: everything goes to this server. */
-  request = (u, o) => http.request({ host: "127.0.0.1", port: this.port, path: u.pathname, method: o.method, headers: o.headers, agent: false });
+  line = new http.Agent({ keepAlive: true });
+  request = (u, o) => http.request({ host: "127.0.0.1", port: this.port, path: u.pathname, method: o.method, headers: o.headers, agent: o.agent ? this.line : false });
   release(folder, files, { key, name = "Night Market", version = "1.0", published = (clock += 60), notes = "First one.", signed = true, tamper } = {}) {
     for (const k of this.files.keys()) if (k.startsWith("/" + folder + "/")) this.files.delete(k);
     const list = Object.entries(files).map(([p, b]) => ({ path: p, sha256: sha256(b), size: b.length }));
@@ -75,7 +76,7 @@ class Host {
     if (signed) this.files.set("/" + folder + "/sigs/" + sha256(served) + ".sig", Buffer.from(JSON.stringify({ format: 1, alg: "ed25519", key: "ed25519:" + publicOf(key).text, manifest_sha256: sha256(text), signature: crypto.sign(null, Buffer.from(text), key).toString("base64") })));
     return "https://mods.example.net/" + folder + "/";
   }
-  stop() { return new Promise((done) => { this.server.close(done); this.server.closeAllConnections(); }); }
+  stop() { this.line.destroy(); return new Promise((done) => { this.server.close(done); this.server.closeAllConnections(); }); }
 }
 
 describe("the rules, without a site", () => {
@@ -539,6 +540,101 @@ describe("the page's own scripts", () => {
     assert.deepEqual([...terms.matchAll(/<h3>(\d)\. /g)].map((m) => m[1]), ["1", "2", "3", "4", "5", "6", "7", "8"]);
     assert.ok(terms.includes("(version " + TERMS_VERSION + ")"));
     for (const words of ["cannot authenticate the content of each individual mod package or certify that it is safe", "HAVOC 9 is not liable for any malicious content in it", "at your own risk", "None of the mod files are hosted on our machines", "everything in it belongs to you", "We honor takedown requests", "not affiliated with, endorsed by or sponsored by Valve Corporation or its affiliates"]) assert.ok(terms.includes(words), words);
+  });
+});
+
+describe("approving on the page, with the key on the server", () => {
+  let t, host, saved, author, admin, authorKey, id;
+  const post = (p, body = {}, cookie) => request(t.base, "POST", "/api/mods/" + p, { body, cookie });
+  const get = (p, cookie) => request(t.base, "GET", "/api/mods/" + p, { cookie });
+  const FILES = { "maps/night.bsp": bsp(3), "models/props/cart.mdl": mdl(5), "sound/night/rain.wav": Buffer.concat([Buffer.from("RIFF0000WAVEfmt "), Buffer.alloc(3000000, 6)]) };
+  const settled = async (path) => {
+    for (let i = 0; i < 200; i++) {
+      const c = (await get(path + "/check", admin)).json.check;
+      if (c.state !== "running") return c;
+      await new Promise((done) => setTimeout(done, 10));
+    }
+    throw new Error("the check does not end");
+  };
+
+  before(async () => {
+    host = await new Host().start();
+    saved = outside.store;
+    outside.store = createStore({ request: host.request });
+    t = await startApp({ modules: ["mods"], site: { mods: true }, limits: { signupPerIp: ROOMY }, moduleSettings: { mods: { limits: { read: ROOMY, submit: ROOMY, look: ROOMY, edit: ROOMY } } } }, { modulesDir: MODULES });
+    [author, admin] = [await signup(t.base, "Tank"), await signup(t.base, "Oracle")];
+    t.app.accounts.setRole(t.app.accounts.getByUsername("Oracle").id, "admin");
+    authorKey = newKey();
+    const at = host.release("night", FILES, { key: authorKey });
+    const s = await post("submit", { title: "Night Market", summary: "A rainy market street at night.", description: "", credits: "Me: everything.", type: "map", shelf: "finished", madeFor: "1.75", owns: true, store: at, pictures: [picture(90)] }, author);
+    assert.equal(s.status, 201, s.text);
+    id = s.json.id;
+  });
+  after(async () => { outside.store = saved; await t.close(); await host.stop(); });
+
+  test("the keys: an admin makes them once, with their password", async () => {
+    assert.equal((await get("staff/waiting", admin)).json.keys.canMake, true);
+    assert.equal((await post("review/" + id + "/1", { action: "approve", password: PASS }, admin)).json.error, "no_key");
+    assert.equal((await post("keys", { password: PASS }, author)).status, 403);
+    assert.equal((await post("keys", { password: "wrong" }, admin)).status, 403);
+    assert.equal((await post("keys", {}, admin)).status, 400);
+    const r = await post("keys", { password: PASS }, admin);
+    assert.equal(r.status, 200, r.text);
+    assert.equal((await post("keys", { password: PASS }, admin)).status, 409);
+    const k = (await get("staff/waiting", admin)).json.keys;
+    assert.deepEqual([k.public, k.here, k.canMake, !!k.list], [r.json.public, true, false, true]);
+    assert.doesNotMatch((await get("staff/waiting", admin)).text, /PRIVATE/);
+    assert.equal((await get("removed")).status, 200);
+  });
+
+  test("a check of every file, the files as one ZIP, then the approval", async () => {
+    const path = "review/" + id + "/1", cart = [...host.files.keys()].find((k) => k.endsWith(sha256(FILES["models/props/cart.mdl"]))), whole = host.files.get(cart);
+    assert.equal((await post(path + "/check", {}, author)).status, 403);
+    assert.equal((await get(path + "/files", author)).status, 403);
+    assert.equal((await get(path + "/files", admin)).json.error, "not_checked");
+    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).json.error, "not_checked");
+    // same size and start, another end: the first look, at 64 bytes, cannot see it
+    host.files.set(cart, Buffer.concat([whole.subarray(0, 100), Buffer.alloc(whole.length - 100, 9)]));
+    await post(path + "/check", {}, admin);
+    let c = await settled(path);
+    assert.equal(c.state, "bad");
+    assert.match(c.message, /cart\.mdl: it is not the file the manifest names/);
+    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).json.error, "not_checked");
+    host.files.set(cart, whole);
+    await post(path + "/check", {}, admin);
+    c = await settled(path);
+    assert.deepEqual([c.state, c.done, c.bytes], ["ok", 3, 300 + 204 + 3000016]);
+
+    const z = Buffer.from(await (await fetch(t.base + "/api/mods/" + path + "/files", { headers: { cookie: admin } })).arrayBuffer());
+    let at = z.readUInt32LE(z.length - 6);
+    const got = {};
+    for (let i = z.readUInt16LE(z.length - 12); i > 0; i--) {
+      assert.equal(z.readUInt32LE(at), 0x02014b50);
+      const n = z.readUInt16LE(at + 28), size = z.readUInt32LE(at + 24), from = z.readUInt32LE(at + 42), name = z.toString("utf8", at + 46, at + 46 + n);
+      assert.equal(z.readUInt32LE(from), 0x04034b50);
+      const start = from + 30 + z.readUInt16LE(from + 26);
+      got[name] = z.subarray(start, start + size);
+      assert.equal(crc(got[name]), z.readUInt32LE(at + 16));
+      at += 46 + n;
+    }
+    assert.equal(at, z.length - 22);
+    assert.deepEqual(got, Object.fromEntries(Object.entries(FILES).map(([p, b]) => ["mod-" + id + "-1/" + p, b])));
+
+    assert.equal((await post(path, { action: "approve", password: "wrong" }, admin)).status, 403);
+    assert.equal((await post(path, { action: "approve", password: PASS }, author)).status, 403);
+    assert.equal((await get("list", author)).json.mods.length, 0);
+    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).status, 200);
+    assert.equal((await post(path, { action: "approve", password: PASS }, admin)).status, 409);
+    assert.equal((await get("list", author)).json.mods.length, 1);
+    const item = t.app.db.prepare("SELECT * FROM mods_items WHERE id = ?").get(id), pub = publicKey((await get("staff/all", admin)).json.keys.public);
+    assert.ok(verify(item.author_text, item.author_text.split("sig ")[0], pub));
+  });
+
+  test("after that its author's update goes out by itself, and its author takes it down", async () => {
+    host.release("night", { ...FILES, "maps/night.bsp": bsp(4) }, { key: authorKey, version: "1.1" });
+    assert.deepEqual((await post("mod/" + id + "/release", { owns: true }, author)).json.state, "out");
+    assert.equal((await post("mod/" + id + "/takedown", { sure: true }, author)).status, 200);
+    assert.match((await get("removed")).text, new RegExp("gone " + id + " "));
   });
 });
 

@@ -157,7 +157,7 @@ the LF before it. keyid is the first 16 hex digits of the SHA-256 of the 32 byte
 public key. The first line names the kind: one kind never passes for another. A line that
 the game does not know makes the whole text invalid.
 
-H9MODS-AUTHOR 1                        the approval key, which is kept on the reviewer's PC
+H9MODS-AUTHOR 1                        the approval key (docs\MODS_SITE.txt, 3.)
 mod 17
 serial 1
 name Two valleys

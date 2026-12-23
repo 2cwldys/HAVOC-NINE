@@ -7,6 +7,7 @@
 import https from "node:https";
 import dns from "node:dns";
 import net from "node:net";
+import crypto from "node:crypto";
 import { MAX_MANIFEST, sha256, headProblem } from "./rules.js";
 
 const NOT_PUBLIC = new net.BlockList();
@@ -118,6 +119,34 @@ export function createStore({ request = https.request, lookup = dns.lookup, time
       }));
       return problems;
     }),
+    /** One whole file, checked against the manifest and its name, given to sink piece by piece (looks: look.js). Nothing is kept.
+     *  line: the one connection all files of a release come over (line()), which its caller closes with destroy(). */
+    line: () => new https.Agent({ keepAlive: true, maxSockets: 1 }),
+    async pull(store, f, sink, line) {
+      const broken = (e) => (e instanceof StoreError ? e : new StoreError(f.path + ": the host broke off (" + (e.code || e.message) + ")."));
+      const req = request(new URL(store + "blobs/" + f.sha256), { method: "GET", headers: { "User-Agent": AGENT, Accept: "*/*", "Accept-Encoding": "identity" }, agent: line, lookup: publicOnly });
+      req.setTimeout(Math.max(timeoutMs, 1) * 4, () => req.destroy(new StoreError(f.path + ": the host does not answer in time.")));
+      try {
+        const res = await new Promise((resolve, reject) => { req.on("error", reject); req.on("response", resolve); req.end(); });
+        if (res.statusCode !== 200) throw new StoreError(f.path + ": it is not on the host (answer " + res.statusCode + ").");
+        if (String(res.headers["content-encoding"] || "identity").toLowerCase() !== "identity") throw new StoreError("The host compresses its answers. Turn that off for the release's folder.");
+        const hash = crypto.createHash("sha256");
+        let size = 0, head = Buffer.alloc(0);
+        for await (const chunk of res) {
+          size += chunk.length;
+          if (size > f.size) throw new StoreError(f.path + ": it is not the file the manifest names.");
+          if (head.length < 64) head = Buffer.concat([head, chunk]).subarray(0, 64);
+          hash.update(chunk);
+          await sink(chunk);
+        }
+        if (size !== f.size || hash.digest("hex") !== f.sha256) throw new StoreError(f.path + ": it is not the file the manifest names.");
+        const why = headProblem(f.path, head);
+        if (why) throw new StoreError(f.path + ": " + why);
+      } catch (e) {
+        req.destroy();
+        throw broken(e);
+      }
+    },
     /** One whole file, checked against the manifest. For the reviewer's tool (bin/mods-key.js): h9web itself never fetches one. */
     file: (store, f) => guarded(async () => {
       const r = await get(store + "blobs/" + f.sha256, { max: f.size });

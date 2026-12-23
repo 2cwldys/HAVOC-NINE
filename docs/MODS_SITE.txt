@@ -32,6 +32,14 @@ The site's menus have no link to the page yet. It is added when the page is open
 
 3. The keys, once
 -----------------
+The usual way: the mods page, Admin tab (admins only), "Set up approvals", with your password. It makes both keys on the server, in
+<dataDir>\modules\mods\ (approval-key.pem, list-key.pem, list-key.txt), and shows the public half, which is built into the game
+(tools\updater\h9mods.py, APPROVAL_KEY). The files are in the site's backups (backup.cmd): keep one off the server. It never replaces keys.
+What that costs: whoever breaks into the server has the key too and could approve a mod. With the way below they could not.
+
+The other way, the approval key on a PC of your own: put its public half in config.json (approvalKey) BEFORE anything is set up on the page;
+then the page makes no keys and approving goes over the review sheet (4., the other way). All of the rest of this section is about it.
+
 Two Ed25519 keys. The APPROVAL key says whose key signs the releases of a mod. It is used only on the reviewer's own PC; the site and the game
 have its public half. The LIST key signs the list of taken-down mods and nothing else; it lies on the web server, because that list changes at
 any time. The approval key signs the list key, so a stolen list key is replaced without a new version of the game.
@@ -53,11 +61,14 @@ Other settings in moduleSettings.mods:
   limits         submit, release, look, edit, report, claim, read (index.js, LIMITS).
 
 
-4. Checking a mod (admin panel, Mods)
--------------------------------------
+4. Checking a mod (the mods page's Admin tab, or the admin panel, Mods: the same screen)
+---------------------------------------------------------------------------------------
 Waiting shows a mod's FIRST release, and a later one whose key or DeltaPatcher name is new. For each:
   1. Look at it: texts, pictures, credits, files. Is it theirs? Does a file replace one of the game's own?
-  2. Save the review sheet, and on your own PC:
+  2. Check every file: the site fetches each one from the author's host once, checks it against the manifest and its name, and keeps none.
+     Download it to try it: all of them as one ZIP, for ts_mods\local\. Then Approve, with your password. After a restart of h9web a check
+     has to be made again. At most two releases are checked at a time.
+     The other way (3.): save the review sheet, and on your own PC:
        node h9web\modules\mods\bin\mods-key.js review D:\keys\approval.pem mod-17-1.json D:\look\17
      It fetches every file from the author's host, checks each against the manifest and its real type against its name, puts them in that
      folder and shows the text it would sign. Try them in a game. Type yes, and paste the line it prints into the panel.
@@ -98,7 +109,7 @@ game keeps the number of the version its account said yes to in terms_seen.ini; 
 7. Before it is opened
 ----------------------
   1. The owner has read the terms and said yes.
-  2. The keys (3.), "mods" in config.json's modules, the Caddyfile with the 8 MB limit for /api/mods/* (vps\windows\Caddyfile.template).
+  2. The keys (3.: "Set up approvals" on the page, then APPROVAL_KEY in the game's updater), "mods" in config.json's modules, the Caddyfile with the 8 MB limit for /api/mods/* (vps\windows\Caddyfile.template).
   3. A backup of the database is made by the first start by itself (h9web\README.txt, section 13).
   4. The privacy page: its date, and how long closed reports and takedown requests are kept.
   5. A link to the page in the site's menus, with a new ?v= in every page.

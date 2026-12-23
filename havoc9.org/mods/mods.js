@@ -2,7 +2,7 @@
 // /api/mods/ (h9web's modules/mods); this page decides nothing. What people wrote is only ever set as text. Shown inside the game it can also
 // ask the game to install (bridge.js).
 //
-// ./               the list          ./?m=12         one mod          ./?v=mine, add, terms, claim      ./?v=edit&m=12
+// ./               the list          ./?m=12         one mod          ./?v=mine, add, terms, claim, staff (admins)      ./?v=edit&m=12
 (() => {
   "use strict";
 
@@ -437,6 +437,23 @@
       el("div", { class: "mods-ask" }, field("Which mod", about, "Its name or its address on this site."), field("Your work, and what the mod uses of it", work), field("How we reach you", contact, "An address, or your name on Discord or the forum. Only the team sees it."), el("div", null, go), out)));
   }
 
+  // ---- for admins: approving, reports, takedown requests. The same screen as the admin panel's Mods tab (admin/mods.js) ----
+
+  async function staff() {
+    title("Mods: admin");
+    const there = await new Promise((done) => document.head.append(el("script", { src: "../admin/mods.js?v=1266", on: { load: () => done(true), error: () => done(false) } })));
+    if (!there) return stop(OFFLINE);
+    const section = el("div", { class: "forum-page" }); // its small buttons are that sheet's
+    show(section);
+    const button = (label, fn, kind) => el("button", { type: "button", class: kind === "primary" ? "btn btn-primary btn-sm" : "forum-act" + (kind === "danger" ? " is-danger" : ""), on: { click: fn } }, label);
+    return window.H9AdminMods(section, {
+      el, button, call: (method, path, body) => call(method, path.replace(/^mods\//, ""), body), problem: (r) => r.data.message || OFFLINE,
+      box: (name, ...kids) => el("div", { class: "panel-box" }, name && el("h3", null, name), ...kids), field: (label, input) => el("label", null, el("span", { class: "forum-label" }, label), input),
+      input: (props = {}) => el("input", { class: "forum-input", type: "text", ...props }), note: () => el("p", { class: "forum-error", role: "alert" }),
+      when: (iso) => (iso ? new Date(iso).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-"),
+    });
+  }
+
   // ---- start ----
 
   (async () => {
@@ -447,11 +464,14 @@
     if (inGame || (me.account && me.account.game)) document.body.classList.add("in-game");
     if (inGame && me.agreed) game.agreed(me.version); // the game notes it in terms_seen.ini; here only the account's stored Yes counts
     const id = /^\d{1,10}$/.test(params.get("m") || "") ? params.get("m") : null, asked = params.get("v");
-    const view = asked === "edit" && id ? "edit" : ["mine", "add", "terms", "claim"].includes(asked) ? asked : id ? "one" : "list";
+    const view = asked === "edit" && id ? "edit" : ["mine", "add", "terms", "claim", "staff"].includes(asked) ? asked : id ? "one" : "list";
     for (const a of $("modsTabs").querySelectorAll("a")) a.classList.toggle("active", a.dataset.view === view);
     const usable = me.open || !!(me.account && me.account.admin);
+    const admin = !!(me.account && me.account.admin);
+    $("modsStaff").hidden = !admin;
     $("modsTabs").hidden = !usable && !me.account;
     if (view === "terms") { title("Terms"); return show((await terms()) || el("p", { class: "forum-error", role: "alert" }, NO_TERMS)); }
+    if (view === "staff") return admin ? staff() : stop("This part is for admins. Sign in with an admin account.");
     if (view === "claim" && usable) return claim();
     if (view === "mine" && me.account) return mine(); // also with new terms not read yet: an author can always hide or take down their own
     if (!usable || !me.account || !me.agreed) return gate();
