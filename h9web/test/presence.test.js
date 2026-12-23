@@ -1677,3 +1677,177 @@ describe("a game whose link ends: its proof stops counting at once", () => {
     }
   });
 });
+
+describe("presence: guests, the people who play without an account", () => {
+  let t;
+  let neo;
+  let trinity;
+  before(async () => {
+    t = await presenceApp();
+    neo = await signup(t.base, "Neo");
+    trinity = await signup(t.base, "Trinity");
+    await signup(t.base, "Tank");
+  });
+  after(() => t.close());
+
+  const g = (slot, name, minutes = 3, more = {}) => ({ slot, name, minutes, ...more });
+  async function say({ server = A, players = [], guests, more = {} }) {
+    t.advance(1);
+    const body = { v: 1, server, ts: t.sec(), reason: "tick", map: "h9_te_neuropolis", mode: "Team Elimination", name: "HAVOC 9", humans: players.length + (guests ? guests.length : 0), max: 32, players, ...more };
+    if (guests !== undefined) body.guests = guests;
+    return send(t, { server, body: JSON.stringify(body) });
+  }
+  const now = async () => (await get(t, "/api/presence/now")).json;
+  const here = async (server = A) => (await now()).servers.find((s) => s.server.address === server);
+  const names = (s) => (s && s.guests ? s.guests.map((x) => x.name) : []);
+  const privacy = (cookie, body) => request(t.base, "POST", "/api/presence/settings", { cookie, body });
+  const empty = (server = A) => say({ server, guests: [] });
+
+  test("under their server beside the accounts: name and minutes, counted, and nothing else of them sent or stored", async () => {
+    const r = await say({ players: [{ ...as(t, "Neo", A), slot: 1 }, { slot: 2, name: "Rumata" }], guests: [g(2, "Rumata", 12)] });
+    assert.equal(r.status, 200, r.text);
+    const all = await now();
+    assert.equal(all.players, 1, "the accounts, as before");
+    assert.equal(all.guests, 1);
+    const s = await here();
+    assert.deepEqual(s.players.map((p) => p.username), ["Neo"]);
+    assert.deepEqual(s.guests, [{ name: "Rumata", minutes: 12 }]);
+    assert.equal(s.guestCount, 1);
+    assert.ok(!storedText(t).includes("Rumata"), "in memory alone");
+    t.advance(120);
+    assert.deepEqual((await here()).guests, [{ name: "Rumata", minutes: 14 }], "the minutes go on between reports");
+  });
+
+  test("a server with guests alone is listed too, the fullest first", async () => {
+    await say({ server: B, guests: [g(1, "one"), g(2, "two"), g(3, "three")] });
+    const list = (await now()).servers;
+    assert.deepEqual(list.map((s) => s.server.address), [B, A]);
+    assert.deepEqual(list[0].players, []);
+    assert.equal(list[0].map, "h9_te_neuropolis");
+    await empty(B);
+    assert.equal(await here(B), undefined, "gone with the next report");
+  });
+
+  test("names are cleaned, and an empty one stays a guest", async () => {
+    await say({ guests: [g(1, "a\u202eb\u0007\n  c"), g(2, ""), g(3, "<img src=x>"), g(4, "x".repeat(90))] });
+    assert.deepEqual(names(await here()), ["ab c", "", "<img src=x>", "x".repeat(64)]);
+  });
+
+  test("an account on the server is never a guest: hidden, unproven, a bad proof, a copied id, another device", async () => {
+    assert.equal((await privacy(neo, { game: false })).status, 200);
+    const e = { ...as(t, "Neo", A), slot: 1 };
+    const cases = {
+      hidden: [e],
+      unproven: [{ ...as(t, "Neo", A, { proof: false }), slot: 1 }],
+      "a bad proof": [{ ...e, proof: "0".repeat(64) }],
+      "its id listed twice": [{ ...as(t, "Neo", A, { proof: false }), slot: 1 }, { ...as(t, "Neo", A, { proof: false }), slot: 7 }],
+      "another device": [{ ...as(t, "Neo", A, { device: DEV2 }), slot: 1 }],
+    };
+    for (const [what, players] of Object.entries(cases)) {
+      const r = await say({ players, guests: [g(1, "SomeName"), g(7, "SomeName"), g(3, "Rumata")].filter((x) => x.slot === 3 || players.some((p) => p.slot === x.slot)) });
+      assert.equal(r.status, 200, what + ": " + r.text);
+      const s = await here();
+      assert.deepEqual(names(s), ["Rumata"], what);
+      assert.equal(s.guestCount, 1, what);
+      assert.deepEqual(s.players, [], what);
+    }
+  });
+
+  test("a guest under the name of an account that hides being in game, or where, is not shown; any other registered name is", async () => {
+    await say({ guests: [g(1, "neo"), g(2, "Trinity"), g(3, "Rumata")] });
+    assert.deepEqual(names(await here()), ["Trinity", "Rumata"], "Neo hides being in game");
+    assert.equal((await here()).guestCount, 2);
+    await privacy(neo, { game: true, where: false });
+    assert.deepEqual(names(await here()), ["Trinity", "Rumata"], "or where");
+    await privacy(neo, { where: true });
+    assert.deepEqual(names(await here()), ["neo", "Trinity", "Rumata"]);
+    assert.deepEqual((await here()).players, [], "and never as the account");
+    assert.equal((await get(t, "/api/presence/account/Trinity")).json.state === "game", false, "the account's card knows nothing of it");
+  });
+
+  test("a browser player is an account's: hidden, and with no id in the report, still no guest", async () => {
+    await privacy(trinity, { game: false });
+    t.app.events.emit("relay-game-start", { accountId: idOf(t, "Trinity"), server: A });
+    try {
+      await say({ guests: [g(4, "T", 1, { web: 1 }), g(5, "Rumata")] });
+      assert.deepEqual(names(await here()), ["Rumata"]);
+      // his id in the report: the slot is his, and another browser guest is one
+      await say({ players: [{ ...as(t, "Trinity", A, { proof: false }), slot: 4 }], guests: [g(4, "T", 1, { web: 1 }), g(6, "Other", 1, { web: 1 })] });
+      assert.deepEqual(names(await here()), ["Other"]);
+    } finally {
+      t.app.events.emit("relay-game-end", { accountId: idOf(t, "Trinity"), server: A });
+      await privacy(trinity, { game: true });
+    }
+  });
+
+  test("an unlisted server shows none, and one that went quiet drops them", async () => {
+    await say({ server: C, guests: [g(1, "Rumata")] });
+    assert.equal(await here(C), undefined);
+    await say({ guests: [g(1, "Rumata")] });
+    assert.equal((await now()).guests, 1);
+    t.advance(181);
+    assert.equal((await now()).guests, 0);
+    t.p.sweep();
+    assert.equal(await here(), undefined);
+  });
+
+  test("an older plugin: the number alone, people less accounts, hidden ones too, never below 0", async () => {
+    await say({ players: [{ ...as(t, "Neo", A), slot: 1 }, { slot: 2, name: "Rumata" }], more: { humans: 4 } });
+    let s = await here();
+    assert.deepEqual(s.guests, []);
+    assert.equal(s.guestCount, 3);
+    await privacy(neo, { game: false });
+    s = await here();
+    assert.deepEqual(s.players, []);
+    assert.equal(s.guestCount, 3, "a hidden account does not turn into a guest");
+    await privacy(neo, { game: true });
+    await say({ players: [{ ...as(t, "Neo", A), slot: 1 }], more: { humans: 0 } });
+    assert.equal((await here()).guestCount, 0);
+    assert.equal((await now()).guests, 0);
+  });
+
+  test("a server that reports none (its switch off) shows neither names nor a number", async () => {
+    await say({ players: [{ ...as(t, "Neo", A), slot: 1 }], guests: false, more: { humans: 9 } });
+    assert.equal((await here()).guestCount, 0);
+  });
+
+  test("a guests list that is none is refused, with the report", async () => {
+    for (const guests of ["x", true, [5], [{ name: "x" }], [{ slot: 0, name: "x" }], [{ slot: 1.5 }]]) {
+      assert.equal((await say({ guests, more: { humans: 1 } })).status, 400, JSON.stringify(guests));
+    }
+    assert.equal((await say({ guests: Array.from({ length: 129 }, (_, i) => g(i + 1, "x")) })).status, 413);
+  });
+
+  test("the site's settings: at most guestsPerServer names, the rest counted; guests false shows none", async () => {
+    for (const [settings, shown, count] of [[{ guestsPerServer: 2 }, 2, 5], [{ guests: false }, 0, 0]]) {
+      const u = await presenceApp({ settings });
+      try {
+        await signup(u.base, "Neo");
+        const body = JSON.stringify({ v: 1, server: A, ts: u.sec(), map: "h9_te_neuropolis", humans: 6, players: [{ ...as(u, "Neo", A), slot: 9 }], guests: [1, 2, 3, 4, 5].map((i) => g(i, "g" + i)) });
+        assert.equal((await send(u, { body })).status, 200);
+        const s = (await get(u, "/api/presence/now")).json.servers[0];
+        assert.equal(s.guests.length, shown);
+        assert.equal(s.guestCount, count);
+      } finally {
+        await u.close();
+      }
+    }
+    assert.throws(() => presenceSettings({ guests: 1 }));
+    assert.throws(() => presenceSettings({ guestsPerServer: 129 }));
+  });
+
+  test("a server without the plugin: the number from its own status answer, bots left out", async () => {
+    const game = await fakeGameServer({ players: 5, bots: 2 });
+    const address = "127.0.0.1:" + game.address().port;
+    const u = await presenceApp({ servers: [{ name: "Plain", address }] });
+    try {
+      u.app.status.start();
+      const s = await until(async () => (await get(u, "/api/presence/now")).json.servers[0]);
+      assert.equal(s.guestCount, 3);
+      assert.deepEqual(s.guests, []);
+    } finally {
+      await u.close();
+      game.close();
+    }
+  });
+});

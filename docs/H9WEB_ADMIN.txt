@@ -736,7 +736,9 @@
    card a click on a name opens, as "online now" on HOME and "who's playing" on
    SERVERS. Only accounts count: a player whose game uses the account's player id
    (the web client does by itself; H9XASH after enter_userid.cmd). Everyone else's
-   id is thrown away on arrival. Each player picks what others see under ACCOUNT,
+   id is thrown away on arrival; they show on those two lists as GUEST, by the
+   name they play under, and nothing of them is stored (moduleSettings.presence:
+   guests, guestsPerServer; docs\H9_PRESENCE.txt, 5b). Each player picks what others see under ACCOUNT,
    WHAT OTHERS SEE. docs\H9_PRESENCE.txt is the whole story: the game server plugin,
    what is kept and for how long, what it does and does not protect against, and
    troubleshooting (its section 12).
