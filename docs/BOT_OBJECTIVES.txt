@@ -114,7 +114,7 @@ player, and none of these fields reaches a client (reTS AddToFullPack copies no 
                 ST_PHASE_PLAY. (iuser1 stays the zone's handle.) rcbot_mm.dll (CHANGE 30) clears a defended zone only for a
                 side whose bit is set, the nearest first; where no ring has any bit set, the nearest, as CHANGE 29 did.
 
-      2.5.1 More than two sides (rcbot_mm.dll CHANGE 48 reads this; no plugin writes it yet). Only while the cvar st_sides_play is 3 or 4
+      2.5.1 More than two sides (rcbot_mm.dll CHANGE 48 reads this; ts_strategy makes and writes it, 2 in this build). Only while the cvar st_sides_play is 3 or 4
       (missing or lower: two sides, all as above). The plugin has to make the cvar in plugin_precache: mp.dll reads it too, and a vehicle
       of side 3 or 4 that the map places would else belong to nobody:
       team, iuser3   1 to 4

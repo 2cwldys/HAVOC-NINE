@@ -42,6 +42,38 @@ stock bool:St_IsSide(n)
 	return n >= 1 && n <= ST_SIDES;
 }
 
+/// st_sides as it is set, brought into 2 to ST_SIDES_MAX.
+stock St_SidesAsked(v)
+{
+	if (v < 2)
+	{
+		return 2;
+	}
+	return v > ST_SIDES_MAX ? ST_SIDES_MAX : v;
+}
+
+/// How many sides in order (1, 2, 3, 4) have a base: have has bit n set where the map has side n's.
+stock St_BasesInOrder(have)
+{
+	new n = 0;
+	while (n < ST_SIDES_MAX && (have & (1 << (n + 1))) != 0)
+	{
+		n++;
+	}
+	return n;
+}
+
+/// The sides a match is for: the smaller of what st_sides asks and the bases the map has in order, never under 2.
+stock St_SidesPlay(asked, have)
+{
+	new a = St_SidesAsked(asked), n = St_BasesInOrder(have);
+	if (n < a)
+	{
+		a = n;
+	}
+	return a < 2 ? 2 : a;
+}
+
 /// Whether side is a side and other one that fights it: for two sides, what "other == 3 - side" asked. St_IsEnemy also answers yes
 /// for a side that is nobody's (0): use that one only where side is known to be a side.
 stock bool:St_IsFoe(side, other)

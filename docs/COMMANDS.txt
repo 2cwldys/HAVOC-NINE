@@ -8002,6 +8002,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       everywhere; 2 (a map's mapconfig): this
                                       map plays it whatever its name
  st_gamedesc               Strategy   the browser's game name while it runs
+ st_sides                  2          sides a match may have, 2 to 4, with a
+                                      base on the map for each (read as the map
+                                      loads; 3 and 4 are not ready yet and play
+                                      as 2)
+ st_sides_play             2          written by the plugin: the sides in play
  st_lobby_time             90         seconds of lobby (warmup) before a match;
                                       it begins once this is up, each side has
                                       its players and a human is on a side

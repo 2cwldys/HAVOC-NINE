@@ -272,6 +272,9 @@ new g_node_name[ST_MAX_NODES + 1][32];
 new g_node_zletter[ST_MAX_NODES + 1];
 new g_node_home[ST_MAX_NODES + 1];
 
+new g_cv_sides, g_cv_sides_play;   // st_sides (the server's choice) and st_sides_play (what this map plays)
+new g_bases_mask;                  // bit side: the map has a base for it, sides 1 to ST_SIDES_MAX
+
 // The bases (info_st_base), by side.
 new bool:g_base_have[ST_SIDES + 1];
 new Float:g_base_org[ST_SIDES + 1][3];
@@ -639,6 +642,25 @@ public plugin_init()
 public plugin_precache()
 {
 	h9vgui_precache();
+	// Made here, not in plugin_init: mp.dll and rcbot read st_sides_play as the map's entities spawn (docs\BOT_OBJECTIVES.txt 2.5.1).
+	g_cv_sides = register_cvar("st_sides", "2");
+	g_cv_sides_play = register_cvar("st_sides_play", "2");
+	set_pcvar_num(g_cv_sides_play, 2);   // the last map's value does not carry over
+}
+
+/// st_sides_play for this map, once its bases are read (the configs and the mapconfig have run by then).
+set_sides_play()
+{
+	new asked = get_pcvar_num(g_cv_sides), play = St_SidesPlay(asked, g_bases_mask);
+	if (St_SidesAsked(asked) > ST_SIDES)
+	{
+		log_amx("[STRATEGY] st_sides %d: three and four sides are not ready in this build, so this match has two.", asked);
+	}
+	else if (asked != St_SidesAsked(asked))
+	{
+		log_amx("[STRATEGY] st_sides %d is not 2 to 4: taken as %d.", asked, St_SidesAsked(asked));
+	}
+	set_pcvar_num(g_cv_sides_play, play > ST_SIDES ? ST_SIDES : play);
 }
 
 public plugin_cfg()
@@ -1004,6 +1026,10 @@ apply_entity(const cls[], bool:from_ini)
 				side = str_to_num(g_kv[i]);
 			}
 		}
+		if (side >= 1 && side <= ST_SIDES_MAX)
+		{
+			g_bases_mask |= 1 << side;
+		}
 		if (!St_IsSide(side))
 		{
 			log_amx("[STRATEGY] %s: an info_st_base without team 1 or 2 is left out.", g_mapname);
@@ -1238,6 +1264,7 @@ resolve_map_objects()
 		}
 	}
 	log_amx("[STRATEGY] %s: %d zone(s), %d node(s), bases %d and %d.", g_mapname, g_zone_n, g_node_n, g_base_have[1], g_base_have[2]);
+	set_sides_play();
 }
 
 zone_by_letter(letter)
