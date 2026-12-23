@@ -6585,6 +6585,13 @@ public st_menu_build(id, tab, page)
 	new note[34];
 	if (tab == ST_TAB_BUILD)
 	{
+		if (page == 2 && cmdr)
+		{
+			st_menu_row(STM_HEAD, "More buildings", "");
+			menu_kind_row(id, ST_KIND_HELIPAD);
+			menu_kind_row(id, ST_KIND_SUPPLYDEPOT);
+			return;
+		}
 		if (page == 1 || !cmdr)
 		{
 			if (!cmdr)
@@ -6619,19 +6626,27 @@ public st_menu_build(id, tab, page)
 		{
 			menu_kind_row(id, base[i]);
 		}
-		if (heli_offered())
+		// twelve rows with Close are the most a page shows: with helicopters, supplies and the truck's row all there, two buildings
+		// go to a second page
+		new ent = g_truck_veh[side];
+		new bool:truck_row = ent && truck_standing(side);
+		new bool:paged = heli_offered() && supply_offered() && truck_row;
+		if (heli_offered() && !paged)
 		{
 			menu_kind_row(id, ST_KIND_HELIPAD);
 		}
-		if (supply_offered())
+		if (supply_offered() && !paged)
 		{
 			menu_kind_row(id, ST_KIND_SUPPLYDEPOT);
+		}
+		if (paged)
+		{
+			st_menu_row(STM_ON | STM_MORE, "More buildings", "Helipad, Supply Depot", "", "bmore");
 		}
 		formatex(note, charsmax(note), "barricades %d of %d", bars, get_pcvar_num(g_cv_bar_max));
 		st_menu_row(STM_ON | STM_MORE | STM_GAP, "Defences", note, "The MG Tower, sentries and the barricades: an Engineer places them too.", "defs");
 		// the truck: deploy and pack up (8.8)
-		new ent = g_truck_veh[side];
-		if (ent && truck_standing(side))
+		if (truck_row)
 		{
 			new st = g_truck_state[side];
 			if (st == ST_TRUCK_DEPLOYED)
@@ -6810,6 +6825,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 	if (tab == -1)
 	{
 		menu_ctx_do(id, ent, action);
+		return;
+	}
+	if (equal(action, "bmore"))
+	{
+		st_menu_page(id, 2);
 		return;
 	}
 	if (equal(action, "defs"))

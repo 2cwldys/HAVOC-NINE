@@ -78,6 +78,7 @@ native st_medpack_charges(id, &max = 0);
 
 #define SM_SLOTS        129     // player slots (H9 runs 128-player servers)
 #define SM_ROWS         12      // rows of a page or a context menu, Back or Close included
+#define SM_ZONE_MORE    100     // + n: the Map tab's further pages of zones (pages 1 up are one zone's marks)
 #define SM_LABEL        28
 #define SM_NOTE         34
 #define SM_VERB         16
@@ -1054,6 +1055,13 @@ add_row(plugin, flags, const label[], const note[], const tip[], const action[],
 {
 	if (g_bn >= SM_ROWS || (g_bn == SM_ROWS - 1 && plugin != g_self))
 	{
+		// a page is rebuilt every second: the same row is said once
+		static said[SM_LABEL];
+		if (!equal(said, label))
+		{
+			copy(said, charsmax(said), label);
+			log_amx("[STRATEGY] st_menu: no room for the row ^"%s^" (%d rows are the most, Back or Close included): it is not shown.", label, SM_ROWS);
+		}
 		return;
 	}
 	g_bflags[g_bn] = flags & 127;
@@ -1378,6 +1386,11 @@ own_action(id, const action[], ent)
 		zone_mark(id, str_to_num(action[4]));
 		return;
 	}
+	if (equal(action, "zmore"))
+	{
+		g_page[id] = g_page[id] > SM_ZONE_MORE ? g_page[id] + 1 : SM_ZONE_MORE + 1;
+		return;
+	}
 	if (equal(action, "zi", 2))
 	{
 		new z = str_to_num(action[2]);
@@ -1443,8 +1456,17 @@ map_rows(id, page)
 	}
 	new note[SM_NOTE], label[SM_LABEL], action[8], tip[SM_TIP];
 	formatex(note, charsmax(note), "%d of %d held", held, zones);
+	// more zones than a page holds: the first ones and "More zones", the rest on a second page
+	new from = 1, to = zones;
+	if (zones > SM_ROWS - 2)
+	{
+		// the heading, this many zones, "More zones" and Back or Close
+		new each = SM_ROWS - 3;
+		from = 1 + each * (page > SM_ZONE_MORE ? page - SM_ZONE_MORE : 0);
+		to = min(from + each - 1, zones);
+	}
 	add_row(g_self, STM_HEAD, "Zones", note, "", "", -1);
-	for (new z = 1; z <= zones && g_bn < SM_ROWS - 1; z++)
+	for (new z = from; z <= to && g_bn < SM_ROWS - 1; z++)
 	{
 		new name[32], Float:org[3], Float:radius, Float:height, base, start;
 		new letter = st_zone_info(z, name, charsmax(name), org, radius, height, base, start);
@@ -1482,6 +1504,10 @@ map_rows(id, page)
 		}
 		add_row(g_self, STM_ON | (cmdr ? STM_MORE : 0) | (owner == side ? STM_SEL : 0) | ((taker && taker != side && owner == side) ? STM_RED : 0),
 			label, note, tip, action, progress);
+	}
+	if (to < zones)
+	{
+		add_row(g_self, STM_ON | STM_MORE, "More zones", "", "The rest of the map's zones.", "zmore", -1);
 	}
 }
 
