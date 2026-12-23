@@ -63,6 +63,14 @@
     "engine-h9-modcfg.patch": {
       "status": "native-only",
       "why": "Map configs in a mod of ts_mods (engine-h9-mods.patch). The browser build has no folder to put a mod in."
+    },
+    "engine-h9-modfiles.patch": {
+      "status": "native-only",
+      "why": "The file list and the folder of a mod in ts_mods (engine-h9-mods.patch), which the browser build does not have."
+    },
+    "mainui-h9-modfiles.patch": {
+      "status": "native-only",
+      "why": "The buttons Files and Open folder on the page Installed of Browse Content, which the browser build does not show."
     }
   }
 }

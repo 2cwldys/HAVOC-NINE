@@ -163,6 +163,8 @@ about the first kind:
 | 114 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, Update it, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
 | 115 | `engine-h9-modcfg.patch` | `engine/common/h9_mods.c` (`s_allowed`, `Mods_ReadOwn`) | xash.dll. A mod may hold `mapconfigs/*.cfg`, with any console commands in them, but none with the name of a map config the game has. After `engine-h9-mods.patch` |
 | 116 | `mainui-h9-smokeall.patch` | `BaseMenu.cpp` (`UI_UpdateMenu`), `controls/H9MenuLogo.cpp` and `.h` (`CMenuH9Logo::Backdrop`, `UI_H9Backdrop` new), `menus/CustomGame.cpp` | menu.dll. The smoke of `mainui-h9-menuhelm.patch` is drawn behind every screen of the menu; the helmet and the name only on the main menu, as before. Browse Content's text names map configs. After `mainui-h9-mods.patch` |
+| 117 | `engine-h9-modfiles.patch` | `engine/common/h9_mods.c` (`Mods_ReadUpTo`, `Mods_AddFile`, `Mods_WalkFiles`, `Mods_ListFiles`, `Mods_Files`, `Mods_OpenFolder` new; `Mods_ReadText`, `Mods_f`) | xash.dll. `h9_mod files <mod>` writes `ts_mods/files.txt`: the mod's files with their sizes, marked added, changed or removed against the release before it when that one is still on the disk. `h9_mod folder <mod>` opens its folder in the system's file window. After `engine-h9-modcfg.patch` |
+| 118 | `mainui-h9-modfiles.patch` | `controls/H9Mods.cpp` and `.h` (`CMenuH9FileList` new), `menus/CustomGame.cpp` | menu.dll. Browse Content, Installed: the button Files shows the picked mod's files and sizes in place of its picture, green added, orange changed with the old and the new size, red removed; it scrolls. Open folder opens the mod's folder. After `mainui-h9-smokeall.patch`; needs `engine-h9-modfiles.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3862,3 +3864,15 @@ the background, so every screen has it behind its own things. `ui_menu_smoke` an
 that is running, as before.
 
 **NOT tried** in a game. In the shipped menu.dll.
+
+### 2026-12-23 -- engine-h9-modfiles.patch and mainui-h9-modfiles.patch: the files of a mod (new)
+
+**What they do.** Under Installed each mod has a button Files. It shows every file of the mod with its size, and what the release in use has
+added (green), changed (orange, old -> new size) and removed (red) against the release before it, as long as that one is still on the disk.
+What is not the same comes first. A changed file of the same size is told by the hashes in DeltaPatcher's own notes in each release
+(`.deltapatcher/state.json`); without them by the size alone. A mod put in by hand has a plain list. A long list scrolls: wheel, bar, arrows,
+Page Up and Down, Home and End. Open folder beside the mod's name opens its folder in the file explorer; it only ever opens a folder. The files are read when the button is
+pressed, not at the start. The website's mod page and the approval list show the same (havoc9.org/mods/files.js).
+
+**Tried** in the renderer that paints into a picture, with the real h9_mods.c, at 1920x1080 and 1024x768, with 448 files too. NOT tried in a game. In the shipped
+xash.dll and menu.dll.
