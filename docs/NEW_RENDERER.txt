@@ -165,7 +165,7 @@ The whole picture
                                          open map's hundreds of far models cost one drawing, not two (0 no limit)
   h9_nr_batch                0           1: a model goes to the graphics driver in whole meshes, and a setting the shader has
                                          already is not sent again: less work a frame where many models stand. Off until its
-                                         pictures are checked; needs a ref_gl.dll with engine-h9-nrbatch.patch
+                                         pictures are checked
   h9_nr_water_mirror_dist    4096        h9_nr_water_reflect 2: only water this near gets the mirror (farther water
                                          the reflection probes), and models farther than twice this are left out of
                                          the mirror; a mirror is the whole scene drawn again (0 no limit)

@@ -1781,3 +1781,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    in that gap asks for it (a crash seen once on a 1.74 server).
    DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
    mp.dll SHA256 A1638DC2A2B99F470FCDAD6FF2ED335800FFDEB2F717BF402CF1CF5997C40816, client.dll SHA256 3A33F6DD62CEC66772F3BF40830A7B8F65EFB282B80259E4E090507A3D73EC3C.
+
+158. AI vehicles go round buildings; a designed vehicle publishes its guns, for the bots' gunners (2026-12-22; with client.dll item 367 and rcbot_mm.dll CHANGE 48; branch
+   strategy-mode)
+   h9_vehicle_drive.h, h9_vehicle.cpp, h9_vehicle_ai.h: an AI driver steers round a building instead of standing before it.
+   h9_vehicle.cpp, h9_vehicle_calc.h: pev->weapons of a vehicle built from a design holds what is in its three slots, 4 bits each (0: the
+   type's own guns). Nothing else reads it, no player sees anything of it; the gunners of rcbot_mm.dll CHANGE 47 aim by it.
+   Not tried in a game but one short start.
+   DEPLOYED 2026-12-22 as one pair (cmake --build reTS\build-win32 --config Release --target client hl, heavy-job lock, no game running):
+   mp.dll SHA256 302852E55757CDA54C6C50AC87F71FAEE859E4D39BB98ADF65F548B156E6CB99, client.dll SHA256 4773C47F22F6DD756FD422F55D76191220C10128FE0D19FE7A17A5CD63CEC3A5.
