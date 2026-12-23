@@ -158,6 +158,7 @@ about the first kind:
 | 109 | `engine-h9-nrpick.patch` | `ref/gl/gl_newrender.c` (`NR_PickFrame`, `NR_PickFind`, `NR_PickFree` new; `NR_SetFaceShadows`, `NR_ShGridBuild`'s call, `NR_FreeVBO`) | `h9_nr_pick` (1, not saved). `h9_newrenderer`: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame. 0: as before. After `engine-h9-nrorder.patch` |
 | 110 | `engine-h9-corners.patch` | `ref/gl/gl_h9lod.c` (`R_StudioCorners`, `Corners_*` new; `R_StudioLodForget`), `gl_h9lod.h`, `gl_studio.c` (`R_StudioBuildArrayCorners` new; `R_StudioSubmitMesh`, `R_StudioDrawNewRenderArrays`, `R_StudioDrawPoints`), `gl_local.h`, `gl_opengl.c` | `h9_studio_corners` (1, not saved). A model's different corners are worked out and sent once each, not once for every strip that names them, on both renderers. 0: as before. After `engine-h9-nrpick.patch` |
 | 111 | `engine-h9-worldflat.patch` | `ref/gl/gl_rsurf.c` (`WF_*`, `R_WorldFaceSeen`, `R_WorldFlatDecal` new; `R_RecursiveWorldNode`, `R_DrawTextureChains`, `R_BlendLightmaps`, `R_DrawWorld`, `GL_RebuildLightmaps`), `gl_newrender.c` (`NR_DrawFlat`, `R_NewRenderWorldOrder` new; `NR_DrawWorldOrdered`, `NR_DrawList`), `gl_h9water.c`, `gl_decals.c`, `gl_local.h`, `gl_opengl.c` | `h9_world_flat` (1, not saved). What a frame needs of the world's plain faces lies side by side in the memory, the walk down the tree notes a bit a face and the passes run down the bits. Needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1. 0: as before. After `engine-h9-corners.patch` |
+| 112 | `engine-h9-studiocache.patch` | `engine/common/mod_studio.c` (`h9_store`, `H9_BoxKey`, `H9_StoreFind`, `H9_StoreAdd` new; `Mod_HullForStudio`, `Mod_ClearStudioCache`), `model.c`, `mod_local.h` | xash.dll. `h9_studiocache` (1, not saved). The hit boxes of up to 512 models are kept (8,192 boxes, 1.1 MB), found by a hash; it was about six models. The same boxes. 0: as before. After `engine-h9-worldflat.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3719,3 +3720,20 @@ Why: with `h9_nr_pick` 1 the world still takes 16 of a frame's 46 ms at a base w
 
 Verified: h9chain: the link applies plain; built with waf without an error. NOT verified when this was written: the picture and the time it saves. Both
 come with the next start.
+
+### 2026-12-22 -- engine-h9-studiocache.patch: the hit boxes of a whole crowd are kept (new, xash.dll)
+
+What changed: see row 112. Every trace that passes the box of a player, bot or soldier asks `Mod_HullForStudio` for his hit boxes, which means working out
+all his bones. The engine keeps answers, but only 128 boxes, about six players, and drops them all when one more comes. With 38 players at a place nothing
+was ever found again. Now 512 models and 8,192 boxes are kept, the oldest go first. An answer is used again only for the same model (and the same file in
+the memory), sequence, frame, angles, place, size, controllers, blending and shield, and nothing else goes into the engine's own bones. A game library with
+bones of its own (`Server_GetBlendingInterface`; ours has none) keeps the old store. Emptied at a map change as before. Server and client use the same one.
+
+One difference on purpose: the old store did not look at the shield (`v.gamestate` 1), so a man who had just raised or lowered it could be answered with
+the boxes from before.
+
+Verified: h9chain: the link applies plain, `engine-h9-mods.patch` of the branch browse-content applies on top; xash.dll built with waf without an error.
+`tests/studiocache/test_studiocache.py` runs mod_studio.c itself as a library over the game's 1,346 models with hit boxes (78,505 sequences): 1,020,000
+questions about 6 to 3,000 men who move, turn, change model, sequence, frame, controllers, blending and shield, each compared with the boxes worked out
+anew: all the same. A look at one of 38 men who stand: 1.06 microseconds before, 0.05 now. NOT verified: in a game. The xash.dll in H9XASH is not
+built with it yet.

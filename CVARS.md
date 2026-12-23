@@ -82,6 +82,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `h9_nr_pick` | `1` | h9_newrenderer: 1: the lamps whose shadows can fall on a part of the map are looked up once a map, not in every frame (less work; no shadow is left out on a map with many lamps); 0: as before | `engine-h9-nrpick.patch` |
 | `h9_studio_corners` | `1` | 1: a model's corners are worked out and sent once each, not once for every strip that names them (the same picture, less work); 0: as before | `engine-h9-corners.patch` |
 | `h9_world_flat` | `1` | Without `gl_vbo`: 1: what a frame needs of the world's plain faces lies side by side in the memory and is read once for all passes (the same picture, less work; needs `h9_world_batch` 1, with `h9_newrenderer` also `h9_nr_order` 1); 0: as before | `engine-h9-worldflat.patch` |
+| `h9_studiocache` | `1` | 1: the hit boxes of up to 512 models are kept between two shots or looks at them (the same boxes, less work in a crowd); 0: of about six, as before. Needs `r_studiocache` 1. xash.dll, client and server | `engine-h9-studiocache.patch` |
 | `h9_nr_playermodels` | `1` | h9_newrenderer: metal and lighting on players and NPCs (0 drawn as before) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post` | `1` | h9_newrenderer: the colour pass over the 3D picture (0 off, 1 on) | `engine-h9-newrenderer.patch` |
 | `h9_nr_post_accent` | `164 123 22` | h9_newrenderer colour pass: the accent colour, red green blue 0 to 255 | `engine-h9-newrenderer.patch` |

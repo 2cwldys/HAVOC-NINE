@@ -6439,6 +6439,12 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  Needs h9_world_batch 1 and, with
                                  h9_newrenderer 1, h9_nr_order 1.
                                  0: as before. Live; not saved. ref_gl.dll
+ h9_studiocache 0|1              1 (default): the hit boxes of up to 512 models
+                                 are kept between two shots or looks at them, so
+                                 that a crowd costs less; the same boxes.
+                                 0: of about six models, as before. Needs
+                                 r_studiocache 1 (default). Live; not saved.
+                                 xash.dll, client and server
  h9_nr_shadow_dist <units>       6144 (default): with h9_newrenderer 1, a lamp
                                  whose reach ends farther than this from the
                                  eye casts no shadow map (its light stays); 0

@@ -1,0 +1,223 @@
+diff --git a/engine/common/mod_local.h b/engine/common/mod_local.h
+index 461b691..fb346c4 100644
+--- a/engine/common/mod_local.h
++++ b/engine/common/mod_local.h
+@@ -134,6 +134,7 @@ typedef struct world_static_s
+ extern world_static_t world;
+ extern poolhandle_t   com_studiocache;
+ extern convar_t       mod_studiocache;
++extern convar_t       h9_studiocache;
+ extern convar_t       r_wadtextures;
+ extern convar_t       r_showhull;
+ extern convar_t       r_allow_wad3_luma;
+diff --git a/engine/common/mod_studio.c b/engine/common/mod_studio.c
+index b6d2327..1f52959 100644
+--- a/engine/common/mod_studio.c
++++ b/engine/common/mod_studio.c
+@@ -59,6 +59,49 @@ static int			cache_current;
+ static int			cache_current_hull;
+ static int			cache_current_plane;
+ 
++/*
++H9 (engine-h9-studiocache.patch): the store above holds MAXSTUDIOBONES boxes, about six players, and is emptied when one
++more comes. With 38 of them at a place every trace through somebody's box worked out his bones again. This one holds
++H9_STORE_ENTRIES models and H9_STORE_BOXES boxes, the oldest go first, and what is asked for is found by a hash. The boxes
++come from the same inputs through the engine's own SV_StudioSetupBones, which depends on nothing else, so a kept one is what
++would be worked out again. A game library with bones of its own (Server_GetBlendingInterface) keeps the store above.
++*/
++#define H9_STORE_ENTRIES	512	// a power of two
++#define H9_STORE_BOXES	8192
++#define H9_STORE_HASH	1024	// a power of two
++
++typedef struct
++{
++	uintptr_t	model, header;
++	int	sequence;
++	float	frame;
++	vec3_t	angles, origin, size;
++	byte	controller[4];
++	byte	blending[2];
++	byte	shield;		// v.gamestate 1: one box is left out
++	byte	pad;
++} h9_boxkey_t;
++
++typedef struct
++{
++	h9_boxkey_t	key;
++	uint	number;		// 0: empty
++	uint	next;		// an older one with the same hash, 0 none
++	uint	hash;
++	uint	first;		// its boxes' number, counted on without end
++	int	numhitboxes;
++} h9_boxes_t;
++
++static struct
++{
++	h9_boxes_t	entries[H9_STORE_ENTRIES];
++	uint		heads[H9_STORE_HASH];
++	uint		last;		// the newest entry's number
++	uint		boxes;		// boxes given out so far
++	mplane_t		planes[H9_STORE_BOXES * 6];
++	uint		hitgroups[H9_STORE_BOXES];
++} h9_store;
++
+ le_struct_begin( studiohdr_swap )
+ 	le_struct_field( studiohdr_t, ident )
+ 	le_struct_field( studiohdr_t, version )
+@@ -254,6 +297,85 @@ void Mod_ClearStudioCache( void )
+ 	cache_current_hull = cache_current_plane = 0;
+ 
+ 	cache_current = 0;
++
++	memset( h9_store.entries, 0, sizeof( h9_store.entries ));
++	memset( h9_store.heads, 0, sizeof( h9_store.heads ));
++	h9_store.last = h9_store.boxes = 0;
++}
++
++static qboolean H9_StoreOn( void );
++
++static uint H9_BoxKey( h9_boxkey_t *key, model_t *model, float frame, int sequence, const vec3_t angles, const vec3_t origin, const vec3_t size, const byte *controller, const byte *blending, const edict_t *ent )
++{
++	uint words[sizeof( *key ) / sizeof( uint )];
++	uint hash = 2166136261u;
++
++	memset( key, 0, sizeof( *key ));
++	key->model = (uintptr_t)model;
++	key->header = (uintptr_t)Mod_StudioExtradata( model );
++	key->sequence = sequence;
++	key->frame = frame;
++	VectorCopy( angles, key->angles );
++	VectorCopy( origin, key->origin );
++	VectorCopy( size, key->size );
++	memcpy( key->controller, controller, sizeof( key->controller ));
++	memcpy( key->blending, blending, sizeof( key->blending ));
++	key->shield = SV_IsValidEdict( ent ) && ent->v.gamestate == 1;
++
++	memcpy( words, key, sizeof( words ));
++	for( size_t i = 0; i < ARRAYSIZE( words ); i++ )
++		hash = ( hash ^ words[i] ) * 16777619u;
++	return hash ^ ( hash >> 15 );
++}
++
++static const h9_boxes_t *H9_StoreFind( const h9_boxkey_t *key, uint hash )
++{
++	for( uint n = h9_store.heads[hash & ( H9_STORE_HASH - 1 )]; n && h9_store.last - n < H9_STORE_ENTRIES; )
++	{
++		const h9_boxes_t *e = &h9_store.entries[n & ( H9_STORE_ENTRIES - 1 )];
++
++		// its place is another's since, or its boxes are
++		if( e->number != n || h9_store.boxes - e->first > H9_STORE_BOXES )
++			return NULL; // and the ones behind it are older still
++		if( e->hash == hash && !memcmp( &e->key, key, sizeof( *key )))
++			return e;
++		n = e->next;
++	}
++
++	return NULL;
++}
++
++static void H9_StoreAdd( const h9_boxkey_t *key, uint hash, int numhitboxes )
++{
++	if( numhitboxes < 0 || numhitboxes > MAXSTUDIOBONES )
++		return;
++
++	if( h9_store.last > 0x7fffff00u || h9_store.boxes > 0x7fff0000u ) // years at a full server
++		Mod_ClearStudioCache();
++
++	uint place = h9_store.boxes % H9_STORE_BOXES;
++
++	if( place + MAXSTUDIOBONES > H9_STORE_BOXES ) // a model's boxes lie in one piece
++	{
++		h9_store.boxes += H9_STORE_BOXES - place;
++		place = 0;
++	}
++
++	const uint number = ++h9_store.last;
++	h9_boxes_t *e = &h9_store.entries[number & ( H9_STORE_ENTRIES - 1 )];
++	uint *head = &h9_store.heads[hash & ( H9_STORE_HASH - 1 )];
++
++	e->key = *key;
++	e->number = number;
++	e->next = *head;
++	e->hash = hash;
++	e->first = h9_store.boxes;
++	e->numhitboxes = numhitboxes;
++	*head = number;
++
++	memcpy( &h9_store.planes[place * 6], studio_planes, numhitboxes * sizeof( mplane_t ) * 6 );
++	memcpy( &h9_store.hitgroups[place], studio_hull_hitgroup, numhitboxes * sizeof( uint ));
++	h9_store.boxes += numhitboxes;
+ }
+ 
+ /*
+@@ -374,7 +496,26 @@ hull_t *Mod_HullForStudio( model_t *model, float frame, int sequence, vec3_t ang
+ 
+ 	*numhitboxes = 0; // assume error
+ 
+-	if( mod_studiocache.value )
++	const qboolean store = mod_studiocache.value && H9_StoreOn( );
++	h9_boxkey_t key;
++	uint hash = 0;
++
++	if( store )
++	{
++		hash = H9_BoxKey( &key, model, frame, sequence, angles, origin, size, pcontroller, pblending, pEdict );
++		const h9_boxes_t *kept = H9_StoreFind( &key, hash );
++
++		if( kept )
++		{
++			const uint place = kept->first % H9_STORE_BOXES;
++
++			memcpy( studio_planes, &h9_store.planes[place * 6], kept->numhitboxes * sizeof( mplane_t ) * 6 );
++			memcpy( studio_hull_hitgroup, &h9_store.hitgroups[place], kept->numhitboxes * sizeof( uint ));
++			*numhitboxes = kept->numhitboxes;
++			return studio_hull;
++		}
++	}
++	else if( mod_studiocache.value )
+ 	{
+ 		mstudiocache_t *bonecache = Mod_CheckStudioCache( model, frame, sequence, angles, origin, size, pcontroller, pblending );
+ 
+@@ -426,7 +567,9 @@ hull_t *Mod_HullForStudio( model_t *model, float frame, int sequence, vec3_t ang
+ 	// tell trace code about hitbox count
+ 	*numhitboxes = (bSkipShield) ? (mod_studiohdr->numhitboxes - 1) : (mod_studiohdr->numhitboxes);
+ 
+-	if( mod_studiocache.value )
++	if( store )
++		H9_StoreAdd( &key, hash, *numhitboxes );
++	else if( mod_studiocache.value )
+ 		Mod_AddToStudioCache( frame, sequence, angles, origin, size, pcontroller, pblending, model, studio_hull, *numhitboxes );
+ 
+ 	return studio_hull;
+@@ -1253,6 +1396,11 @@ static sv_blending_interface_t gBlendAPI =
+ 	SV_StudioSetupBones,
+ };
+ 
++static qboolean H9_StoreOn( void )
++{
++	return h9_studiocache.value && pBlendAPI == &gBlendAPI;
++}
++
+ static server_studio_api_t gStudioAPI =
+ {
+ 	Mod_Calloc,
+diff --git a/engine/common/model.c b/engine/common/model.c
+index 1f7c029..d6b5b87 100644
+--- a/engine/common/model.c
++++ b/engine/common/model.c
+@@ -29,6 +29,7 @@ static model_t	mod_known[MAX_MODELS];
+ static int	mod_numknown = 0;
+ poolhandle_t      com_studiocache;		// cache for submodels
+ CVAR_DEFINE( mod_studiocache, "r_studiocache", "1", FCVAR_ARCHIVE, "enables studio cache for speedup tracing hitboxes" );
++CVAR_DEFINE_AUTO( h9_studiocache, "1", 0, "with r_studiocache 1: 1: the hit boxes of up to 512 models are kept, so that a shot or a look at a crowd does not work them out again and again (the same boxes); 0: of about six, as before" );
+ CVAR_DEFINE_AUTO( r_wadtextures, "0", FCVAR_LATCH, "completely ignore textures in the bsp-file if enabled" );
+ CVAR_DEFINE_AUTO( r_showhull, "0", 0, "draw collision hulls 1-3" );
+ CVAR_DEFINE_AUTO( r_allow_wad3_luma, "0", FCVAR_LATCH|FCVAR_ARCHIVE, "allow usage of luma textures in wad3 (tilde textures)" );
+@@ -234,6 +235,7 @@ void Mod_Init( void )
+ {
+ 	com_studiocache = Mem_AllocPool( "Studio Cache" );
+ 	Cvar_RegisterVariable( &mod_studiocache );
++	Cvar_RegisterVariable( &h9_studiocache );
+ 	Cvar_RegisterVariable( &r_wadtextures );
+ 	Cvar_RegisterVariable( &r_showhull );
+ 	Cvar_RegisterVariable( &r_allow_wad3_luma );
