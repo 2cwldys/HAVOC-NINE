@@ -369,6 +369,7 @@ public:
 	EHANDLE m_hVehicle; // the vehicle that fired it: its traces pass through it
 	EHANDLE m_hAttacker;
 	float m_flDamage = 0, m_flRadius = 0, m_flGravity = 0;
+	float m_flSplash = -1; // the blast's damage where it is not the shell's own (the Anti-Tank Gun's: little to men near it), -1: the same
 	bool m_bGuided = false; // a missile: it turns to where the gun that fired it points
 	bool m_bRocket = false; // a missile or a rocket pod's: reactive and cage armour work on it
 	EHANDLE m_hSeek;        // an anti-air missile: the helicopter it is after (H9VehSeek)
@@ -582,7 +583,7 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	// and the splash then spares it.
 	float spared = DAMAGE_NO;
 	if (H9VehShellGib())
-		H9Gore_Burst(blast, m_flRadius * 0.25f, m_bRocket ? 0.0f : 0.75f, pDirect); // a rocket: only whom it struck
+		H9Gore_Burst(blast, m_flRadius * 0.25f, m_bRocket || m_flSplash >= 0 ? 0.0f : 0.75f, pDirect); // a rocket: only whom it struck
 	if (pDirect && pDirect->pev->takedamage != DAMAGE_NO)
 	{
 		pev->origin = blast; // the facing is worked out from where the shell is
@@ -592,7 +593,7 @@ void CH9VehShell::Detonate(const Vector& at, const Vector& normal, CBaseEntity* 
 	}
 	else
 		pDirect = NULL;
-	TSExplosion(blast, pev, pevAttacker, m_flDamage, DMG_BLAST | DMG_NEVERGIB, m_flRadius * 0.25f, m_flRadius);
+	TSExplosion(blast, pev, pevAttacker, m_flSplash >= 0 ? m_flSplash : m_flDamage, DMG_BLAST | DMG_NEVERGIB, m_flRadius * 0.25f, m_flRadius);
 	if (pDirect && pDirect->pev->takedamage == DAMAGE_NO && pDirect->IsAlive())
 		pDirect->pev->takedamage = spared;
 	UTIL_Remove(this);
@@ -4324,10 +4325,12 @@ CBaseEntity* H9Vehicle_AimedAt(CBasePlayer* pPlayer)
 }
 
 // The kill feed's name for a vehicle's inflictor (its shell, the vehicle itself), NULL for anything else (multiplay_gamerules.cpp).
-const char* H9Vehicle_KillName(const char* classname)
+const char* H9Vehicle_KillName(const char* classname, const entvars_t* pevInflictor)
 {
 	if (!classname)
 		return NULL;
+	if (pevInflictor && pevInflictor->iuser1 == TOWER_AT && strcmp(classname, "h9_veh_shell") == 0)
+		return TowerGunOf(TOWER_AT)->title; // CmdShot marked it
 	if (strcmp(classname, "h9_veh_artyshell") == 0)
 		return "Artillery";
 	if (strcmp(classname, "h9_veh_shell") == 0)
@@ -4509,6 +4512,57 @@ static void CmdMissile()
 	EMIT_SOUND_DYN(pentFrom, CHAN_WEAPON, "weapons/rocketfire1.wav", 1.0f, ATTN_NORM * 0.4f, 0, 88 + RANDOM_LONG(0, 6));
 }
 
+// h9_veh_shot <the entity that fires> <x> <y> <z> <dir x> <y> <z> <damage> <radius> <the blast's damage> [player it is credited to]: a tank's
+// shell from there along that way, for a building's gun: st_build.sma's Anti-Tank Gun. What it strikes takes the damage, what is near it
+// the blast's. Its side is the firing entity's pev team, and its iuser1 that one's (the building's kind).
+static const float SHOT_SPEED = 4500, SHOT_GRAVITY = 0.25f; // as the tank's cannon; st_build.sma's SB_AT_SPEED and SB_AT_FALL lay the gun by them
+static void CmdShot()
+{
+	const int from = CMD_ARGC() > 10 ? atoi(CMD_ARGV(1)) : 0;
+	if (from <= gpGlobals->maxClients || from >= gpGlobals->maxEntities)
+		return;
+	edict_t* pentFrom = INDEXENT(from);
+	if (FNullEnt(pentFrom))
+		return;
+	float v[9];
+	for (int i = 0; i < 9; i++)
+		v[i] = (float)atof(CMD_ARGV(2 + i));
+	const Vector at(v[0], v[1], v[2]), way = Vector(v[3], v[4], v[5]).Normalize();
+	CH9VehShell* pShell = way.Length() > 0.5f ? GetClassPtr((CH9VehShell*)NULL) : NULL;
+	if (!pShell)
+		return;
+	pShell->pev->origin = at;
+	pShell->pev->angles = UTIL_VecToAngles(way);
+	pShell->Spawn();
+	pShell->pev->velocity = way * SHOT_SPEED;
+	pShell->pev->owner = pentFrom;
+	pShell->pev->team = pentFrom->v.team;
+	pShell->pev->iuser1 = pentFrom->v.iuser1;
+	pShell->m_hVehicle = CBaseEntity::Instance(pentFrom);
+	CBasePlayer* pBy = ArgPlayer(11);
+	pShell->m_hAttacker = pBy ? static_cast<CBaseEntity*>(pBy) : CBaseEntity::Instance(pentFrom);
+	pShell->m_flDamage = Clamp(v[6], 0, 10000);
+	pShell->m_flRadius = Clamp(v[7], 0, 1000);
+	pShell->m_flSplash = Clamp(v[8], 0, 10000);
+	pShell->m_flGravity = SHOT_GRAVITY;
+	pShell->Bore(at - way * 110); // the barrel's end is through a wall: the wall is met
+	// as the tank's (FireCannon): st_vfx finds it by its class and this life
+	MESSAGE_BEGIN(MSG_BROADCAST, SVC_TEMPENTITY);
+	WRITE_BYTE(TE_BEAMFOLLOW);
+	WRITE_SHORT(pShell->entindex());
+	WRITE_SHORT(s_a.beam);
+	WRITE_BYTE(4); // life, tenths
+	WRITE_BYTE(3); // width
+	WRITE_BYTE(255);
+	WRITE_BYTE(210);
+	WRITE_BYTE(140);
+	WRITE_BYTE(200);
+	MESSAGE_END();
+	Emit(pentFrom, CHAN_WEAPON, SND_CANNON, 1.0f, ATTN_NORM * 0.35f, 108 + RANDOM_LONG(0, 6));
+	UTIL_ScreenShake(at, 5.0f, 120.0f, 0.5f, 500.0f);
+	GroundBlast(pentFrom, at, way, 0.7f);
+}
+
 // h9_rocket_seek <player> <vehicle|0>: his rocket launcher has a lock on it: a rocket he fires within half a second goes after it.
 static struct
 {
@@ -4591,6 +4645,7 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_rearm", CmdRearm);
 	g_engfuncs.pfnAddServerCommand("h9_veh_lock", CmdLock);
 	g_engfuncs.pfnAddServerCommand("h9_veh_missile", CmdMissile);
+	g_engfuncs.pfnAddServerCommand("h9_veh_shot", CmdShot);
 	g_engfuncs.pfnAddServerCommand("h9_rocket_seek", CmdSeek);
 }
 

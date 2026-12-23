@@ -12,7 +12,9 @@ const vehicles = `${root}/export-weapons/strategy/vehicles`;
 // H9_HATCH_MODELS (reTS/dlls/h9_vehicle_models.h) picks the rows: 1 for the models with hatches (each vehicle's new/ folder, where there is one),
 // 0 for the ones before them, whose numbers the rig.json files no longer have: those rows are only read.
 // The MG Tower's man (dlls/h9_towerman.cpp) is posed by the same table: buildings/mgtower/new/rig.json.
-const rigOf = (name) => name === "tower" ? `${root}/export-weapons/strategy/buildings/mgtower/new/rig.json` : ["", "new/"].map((d) => `${vehicles}/${name}/${d}source/rig.json`).filter((f) => fs.existsSync(f)).pop();
+// So is the Anti-Tank Gun's: buildings/atgun/rig.json, checked where the gun's model is in the tree.
+const atgun = `${root}/export-weapons/strategy/buildings/atgun/rig.json`;
+const rigOf = (name) => name === "atgun" ? atgun : name === "tower" ? `${root}/export-weapons/strategy/buildings/mgtower/new/rig.json` : ["", "new/"].map((d) => `${vehicles}/${name}/${d}source/rig.json`).filter((f) => fs.existsSync(f)).pop();
 
 const text = fs.readFileSync(header, "utf8").replace(/\r/g, "");
 const whole = text.slice(text.indexOf("static const Place p[]"), text.indexOf("n = (int)(sizeof(p)"));
@@ -28,7 +30,7 @@ const table = tableOf(hatches), rows = rowsOf(table);
 test(`every row of the table is read (H9_HATCH_MODELS ${hatches})`, () => assert.equal(rows.length, (table.match(/\{"st_/g) || []).length));
 
 for (const vehicle of hatches ? new Set(rows.map((r) => r.vehicle)) : [])
-  test(`${vehicle}: the seats and grips are the model's (H9_HATCH_MODELS ${hatches})`, () => {
+  test(`${vehicle}: the seats and grips are the model's (H9_HATCH_MODELS ${hatches})`, { skip: vehicle === "atgun" && !fs.existsSync(atgun) && "its model is not in the tree yet" }, () => {
     const file = rigOf(vehicle);
     assert.ok(file, `${vehicle} has a rig.json`);
     const crew = JSON.parse(fs.readFileSync(file, "utf8")).crew_points;

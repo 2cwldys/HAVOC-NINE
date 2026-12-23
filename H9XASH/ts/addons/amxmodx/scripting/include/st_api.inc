@@ -538,6 +538,7 @@ forward st_rearmed(id);
 #define ST_BLD_MG_TOWER     9
 #define ST_BLD_ROCKET_TOWER 10
 #define ST_BLD_SUPPLYDEPOT  13   // 11 and 12 are the sentry and the pad, below
+#define ST_BLD_ATGUN        14   // the Anti-Tank Gun
 
 #if !defined ST_CORE
 

@@ -19,6 +19,7 @@
 #include "h9_vehcrew.h"
 #include "h9_vehcrew_calc.h"
 #include "h9_vehicle_view.h"
+#include "../dlls/h9_vehicle_calc.h" // TowerGunOfModel
 
 extern engine_studio_api_t IEngineStudio;
 extern Vector v_origin;
@@ -29,7 +30,6 @@ using namespace h9crew;
 namespace
 {
 const int kSeats = 8, kVehicles = 64, kDrawn = 96;
-const char* const kTower = "st_tower"; // the MG Tower's model
 const float kSaid = 1.6f; // seconds what the server said holds (it says it again every half second while somebody is in)
 
 struct Rider
@@ -180,7 +180,7 @@ void H9VehCrew_VidInit()
 	s_heard = false;
 }
 
-int H9VehCrew_AtTower(int player)
+int H9VehCrew_AtTower(int player) // the MG Tower's gun or the Anti-Tank Gun's (h9_vehicle_calc.h TowerGun)
 {
 	if (player <= 0 || s_cvCrew == nullptr || s_cvCrew->value == 0)
 		return 0;
@@ -189,7 +189,7 @@ int H9VehCrew_AtTower(int player)
 		if (v.ent <= 0 || (v.mask & 1) == 0 || (v.lent & 1) != 0 || v.rider[0].player != player || !Fresh(v))
 			continue;
 		const cl_entity_t* e = gEngfuncs.GetEntityByIndex(v.ent);
-		if (e != nullptr && e->model != nullptr && strstr(e->model->name, kTower) != nullptr)
+		if (e != nullptr && e->model != nullptr && h9veh::TowerGunOfModel(e->model->name) != nullptr)
 			return v.ent;
 	}
 	return 0;
@@ -291,7 +291,7 @@ void H9VehCrew_CreateEntities()
 			if (p == nullptr || away > p->reach)
 				continue;
 			const Rider& r = v.rider[i];
-			const bool tower = strstr(v.at->model->name, kTower) != nullptr;
+			const bool tower = h9veh::TowerGunOfModel(v.at->model->name) != nullptr;
 			const bool own = tower ? r.player > 0 && (v.lent & 1) == 0 && r.player == gEngfuncs.GetLocalPlayer()->index && 0 == CL_IsThirdPerson() && g_iUser1 == 0 : H9Veh_LooksFrom(v.ent, i); // he sees his own hands, arms, chest and legs, not the inside of his head
 			// whoever watches through this man's eyes does not see him
 			if ((r.player > 0 && (v.lent & (1 << i)) == 0 && g_iUser1 == OBS_IN_EYE && g_iUser2 == r.player))

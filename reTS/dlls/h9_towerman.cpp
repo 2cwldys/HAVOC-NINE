@@ -1,4 +1,7 @@
-// ---- H9 Strategy: the man at an MG Tower's gun (docs\STRATEGY.txt 5.4) -------------------------------------------------------------------
+// ---- H9 Strategy: the man at an MG Tower's gun (docs\STRATEGY.txt 5.4) and at an Anti-Tank Gun's -----------------------------------------
+//
+// THE ANTI-TANK GUN (kind 19) has the same man, who sits beside its breech: all of the following is true of both, a tower being either
+// (h9_vehicle_calc.h TowerGun has the numbers of each). st_atgun_man: 0 nobody sits at it, 1 the side's soldier, 2 a player may take it too.
 //
 // A tower is the plugin's (src\st_build.sma): an entity "turret" with iuser1 = its kind (5) and iuser2 its state (1 finished); it aims and
 // fires by itself. A tower whose model has room for a man (it has attachments) gets one here: h9_tower_man, one entity a tower, that
@@ -26,11 +29,12 @@
 extern int g_iH9VehCrewMsg;
 extern cvar_t friendlyfire;
 
-static cvar_t st_tower_man_hp = {"st_tower_man_hp", "100", FCVAR_SERVER}; // health of the soldier at an MG Tower's gun
+using h9veh::TowerGun;
+using h9veh::TowerGunOf;
 
-static const int kKind = 5, kDone = 1, kRazing = 2; // include\st_field.inc: ST_KIND_TOWER, ST_BSTATE_DONE, ST_BSTATE_RAZING
-static const float kBodyBack = 11; // export-weapons\strategy\buildings\mgtower\new\rig.json
-static const float kLow = 79, kHigh = 114, kHead = 101, kHalf = 11;
+static cvar_t st_tower_man_hp = {"st_tower_man_hp", "100", FCVAR_SERVER}; // health of the soldier at an MG Tower's gun, an Anti-Tank Gun's
+
+static const int kDone = 1, kRazing = 2; // include\st_field.inc: ST_BSTATE_DONE, ST_BSTATE_RAZING
 static const float kReach = 110; // units from which E takes the gun
 static const float kTap = 0.4f;  // seconds: a tap of E takes it, a longer press is a repair's or the wheel menu's
 
@@ -39,6 +43,10 @@ static float Cvar(const char* name, float missing)
 	const cvar_t* c = CVAR_GET_POINTER(name);
 	return c ? c->value : missing;
 }
+
+// Whether a soldier is at such a building's gun at all, and whether a player may take it.
+static bool Manned(const TowerGun& g) { return g.kind != h9veh::TOWER_AT || Cvar("st_atgun_man", 2) >= 1; }
+static bool ForPlayers(const TowerGun& g) { return g.kind == h9veh::TOWER_AT ? Cvar("st_atgun_man", 2) >= 2 : Cvar("st_tower_man", 1) != 0; }
 
 // His body, from the gun to the ground.
 class CH9TowerBody : public CBaseAnimating
@@ -93,6 +101,7 @@ public:
 
 	bool Start(CBaseEntity* pTower);
 	CBaseEntity* Tower() { return m_hTower; }
+	const TowerGun& Gun() const { return *m_pGun; }
 
 private:
 	CBasePlayer* Gunner() { return static_cast<CBasePlayer*>(static_cast<CBaseEntity*>(m_hGunner)); }
@@ -109,6 +118,7 @@ private:
 	void Tell(bool always);
 
 	EHANDLE m_hTower, m_hGunner;
+	const TowerGun* m_pGun = TowerGunOf(h9veh::TOWER_MG);
 	int m_iTower = 0, m_iSaid = -1;
 	float m_flSay = 0, m_flHurt = 0;
 	bool m_bUp = false;
@@ -127,11 +137,13 @@ void CH9TowerMan::Spawn()
 bool CH9TowerMan::Start(CBaseEntity* pTower)
 {
 	m_hTower = pTower;
+	if (const TowerGun* g = TowerGunOf(pTower->pev->iuser1))
+		m_pGun = g;
 	m_iTower = pTower->entindex();
 	pev->owner = pTower->edict(); // the tower's own traces pass through him
 	pev->team = pTower->pev->team;
 	pev->health = pev->max_health = V_max(st_tower_man_hp.value, 1.0f);
-	UTIL_SetSize(pev, Vector(-kHalf, -kHalf, kLow), Vector(kHalf, kHalf, kHigh));
+	UTIL_SetSize(pev, Vector(-Gun().half, -Gun().half, Gun().low), Vector(Gun().half, Gun().half, Gun().high));
 	Place();
 	SetThink(&CH9TowerMan::ManThink);
 	pev->nextthink = gpGlobals->time + 0.1f;
@@ -141,7 +153,7 @@ bool CH9TowerMan::Start(CBaseEntity* pTower)
 bool CH9TowerMan::Up()
 {
 	CBaseEntity* t = m_hTower;
-	return t && t->pev->iuser1 == kKind && (t->pev->iuser2 == kDone || t->pev->iuser2 == kRazing);
+	return t && t->pev->iuser1 == Gun().kind && Manned(Gun()) && (t->pev->iuser2 == kDone || t->pev->iuser2 == kRazing);
 }
 
 bool CH9TowerMan::Empty()
@@ -162,7 +174,8 @@ void CH9TowerMan::Place()
 	if (!t)
 		return;
 	const float yaw = Yaw() * (float)(M_PI / 180.0);
-	const Vector ahead(cosf(yaw), sinf(yaw), 0);
+	const TowerGun& g = Gun();
+	const Vector ahead(cosf(yaw), sinf(yaw), 0), aside(-ahead.y, ahead.x, 0);
 	const bool there = Up() && (Gunner() || !Empty());
 	if (!there)
 		pev->solid = SOLID_NOT;
@@ -171,14 +184,14 @@ void CH9TowerMan::Place()
 		// not into somebody who stands on the tower just now
 		bool clear = true;
 		CBaseEntity* e = NULL;
-		const Vector mid = t->pev->origin + Vector(0, 0, (kLow + kHigh) * 0.5f);
-		while (clear && (e = UTIL_FindEntityInSphere(e, mid, 64)) != NULL)
-			clear = !(e->IsPlayer() && e->pev->solid != SOLID_NOT && e->pev->absmin.z < pev->origin.z + kHigh);
+		const Vector mid = t->pev->origin + Vector(0, 0, (g.low + g.high) * 0.5f);
+		while (g.clear > 0 && clear && (e = UTIL_FindEntityInSphere(e, mid, g.clear)) != NULL)
+			clear = !(e->IsPlayer() && e->pev->solid != SOLID_NOT && e->pev->absmin.z < pev->origin.z + g.high);
 		if (clear)
 			pev->solid = SOLID_BBOX;
 	}
 	pev->takedamage = there && (Gunner() || Cvar("st_tower_man_back", 20) > 0) ? DAMAGE_YES : DAMAGE_NO;
-	UTIL_SetOrigin(pev, t->pev->origin - ahead * kBodyBack);
+	UTIL_SetOrigin(pev, t->pev->origin - ahead * g.back + aside * g.left);
 	if (CBasePlayer* p = Gunner())
 	{
 		p->pev->velocity = g_vecZero;
@@ -186,10 +199,10 @@ void CH9TowerMan::Place()
 		p->pev->viewmodel = 0;
 		p->pev->flags &= ~FL_ONGROUND;
 		// in line with the ring sight of a gun that points where he looks, as his own screen has it (cl_dll/h9_vehicle_view.cpp)
-		float out, up;
+		float out, left, up;
 		const float look = p->pev->v_angle.y * (float)(M_PI / 180.0);
-		h9veh::TowerEye(V_max(-60.0f, V_min(60.0f, -p->pev->v_angle.x)), out, up);
-		Vector eye = t->pev->origin + Vector(cosf(look), sinf(look), 0) * out;
+		h9veh::TowerEye(g, V_max(g.down, V_min(g.up, -p->pev->v_angle.x)), out, left, up);
+		Vector eye = t->pev->origin + Vector(cosf(look), sinf(look), 0) * out + Vector(-sinf(look), cosf(look), 0) * left;
 		eye.z = t->pev->origin.z + up - p->pev->view_ofs.z;
 		if (H9Vehicle_CmdBehind(p->entindex(), up)) // the camera behind him: the rounds go along its line (st_build.sma's tower_manned begins at his eye)
 		{
@@ -234,7 +247,7 @@ void CH9TowerMan::ManThink()
 		t->pev->euser1 = NULL;
 		p = NULL;
 	}
-	if (p && (Cvar("st_tower_man", 1) == 0 || p->pev->team != t->pev->team))
+	if (p && (!ForPlayers(Gun()) || p->pev->team != t->pev->team))
 	{
 		Leave(false);
 		p = NULL;
@@ -292,10 +305,10 @@ void CH9TowerMan::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE us
 	}
 	if (useType == USE_SET && value == 2)
 		return; // every frame at the gun
-	if (!Up() || Cvar("st_tower_man", 1) == 0 || !pPlayer->IsAlive() || pPlayer->m_pTank != NULL || Gunner() == pPlayer)
+	if (!Up() || !ForPlayers(Gun()) || !pPlayer->IsAlive() || pPlayer->m_pTank != NULL || Gunner() == pPlayer)
 		return;
 	if (pPlayer->pev->team != pev->team)
-		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "This is the enemy's MG Tower");
+		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, UTIL_VarArgs("This is the enemy's %s", Gun().title));
 	else if (CBasePlayer* p = Gunner())
 		ClientPrint(pPlayer->pev, HUD_PRINTCENTER, UTIL_VarArgs("%s has this gun", STRING(p->pev->netname)));
 	else
@@ -318,7 +331,7 @@ void CH9TowerMan::Take(CBasePlayer* pPlayer)
 	pPlayer->pev->takedamage = DAMAGE_AIM;
 	Place();
 	Tell(true);
-	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, "MG Tower\nattack fires, the mouse aims, reload changes the camera, use gets down");
+	ClientPrint(pPlayer->pev, HUD_PRINTCENTER, UTIL_VarArgs("%s\nattack fires, the mouse aims, reload changes the camera, use gets down", Gun().title));
 	pev->nextthink = gpGlobals->time;
 }
 
@@ -396,7 +409,7 @@ void CH9TowerMan::Leave(bool dead)
 
 void CH9TowerMan::TraceAttack(entvars_t* pevAttacker, float flDamage, Vector vecDir, TraceResult* ptr, int bitsDamageType)
 {
-	const bool head = ptr->vecEndPos.z > pev->origin.z + kHead;
+	const bool head = ptr->vecEndPos.z > pev->origin.z + Gun().head;
 	if (CBasePlayer* p = Gunner())
 	{
 		TraceResult tr = *ptr;
@@ -471,7 +484,7 @@ void CH9TowerMan::Fall(const Vector& way)
 	b->pev->owner = t ? t->edict() : NULL;
 	b->pev->angles = Vector(0, yaw, 0);
 	b->pev->velocity = out * 150 + Vector(0, 0, 130);
-	UTIL_SetOrigin(b->pev, pev->origin + out * 24 + Vector(0, 0, 90));
+	UTIL_SetOrigin(b->pev, pev->origin + out * 24 + Vector(0, 0, Gun().high - 24));
 }
 
 void CH9TowerMan::OnFreeEntPrivateData()
@@ -533,7 +546,8 @@ void H9TowerMan_Frame()
 	while ((t = UTIL_FindEntityByClassname(t, "turret")) != NULL)
 	{
 		int free = -1;
-		if (t->pev->iuser1 != kKind || t->pev->iuser2 != kDone || !H9Vehicle_SideModel(t->pev->team) || ManOf(t, &free) || free < 0 || !HasRoom(t))
+		const TowerGun* g = TowerGunOf(t->pev->iuser1);
+		if (!g || !Manned(*g) || t->pev->iuser2 != kDone || !H9Vehicle_SideModel(t->pev->team) || ManOf(t, &free) || free < 0 || !HasRoom(t))
 			continue;
 		CH9TowerMan* m = GetClassPtr((CH9TowerMan*)NULL);
 		m->Spawn();
@@ -544,7 +558,7 @@ void H9TowerMan_Frame()
 
 static CBaseEntity* AimedAt(CBasePlayer* pPlayer)
 {
-	if (!pPlayer || Cvar("st_tower_man", 1) == 0)
+	if (!pPlayer)
 		return NULL;
 	const Vector eye = pPlayer->pev->origin + pPlayer->pev->view_ofs;
 	UTIL_MakeVectors(pPlayer->pev->v_angle);
@@ -557,7 +571,7 @@ static CBaseEntity* AimedAt(CBasePlayer* pPlayer)
 	{
 		CBaseEntity* e = h;
 		if (e && (e == hit || static_cast<CH9TowerMan*>(e)->Tower() == hit))
-			return e;
+			return ForPlayers(static_cast<CH9TowerMan*>(e)->Gun()) ? e : NULL;
 	}
 	return NULL;
 }

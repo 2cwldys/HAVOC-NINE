@@ -2441,11 +2441,16 @@ bool:withheld_kind(kind)
 	return kind == ST_CTX_VEHICLE || kind == ST_CTX_TRUCK || kind == ST_CTX_ZONE;
 }
 
-/// Whether this is a finished MG Tower with a man at its gun (mp.dll's h9_tower_man): a tap of E takes the gun, a hold is the menu's, or the
+/// Whether this is a finished MG Tower or Anti-Tank Gun with a man at its gun (mp.dll's h9_tower_man): a tap of E takes the gun, a hold is the menu's, or the
 /// repair's while the tower is damaged (st_build's mark in its pev fuser3).
 bool:tower_gun(ent)
 {
-	if (!pev_valid(ent) || pev(ent, pev_iuser1) != ST_KIND_TOWER || pev(ent, pev_iuser2) != ST_BSTATE_DONE || !get_cvar_num("st_tower_man"))
+	if (!pev_valid(ent) || pev(ent, pev_iuser2) != ST_BSTATE_DONE)
+	{
+		return false;
+	}
+	new kind = pev(ent, pev_iuser1);
+	if (!(kind == ST_KIND_TOWER && get_cvar_num("st_tower_man")) && !(kind == ST_KIND_ATGUN && cvar_exists("st_atgun_man") && get_cvar_num("st_atgun_man") >= 2))
 	{
 		return false;
 	}

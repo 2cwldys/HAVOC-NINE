@@ -1132,7 +1132,8 @@ bool H9Veh_SeatTitle(char* out, int cap)
 	return true;
 }
 
-// ---- an MG Tower's gun (dlls/h9_towerman.cpp) with him at it: it turns with his mouse on his own screen, and he looks through its ring sight
+// ---- an MG Tower's gun or an Anti-Tank Gun's (dlls/h9_towerman.cpp) with him at it: it turns with his mouse on his own screen, and he looks
+// through the tower's ring sight, or through the slit of the gun's shield
 static struct
 {
 	int ent;
@@ -1160,7 +1161,8 @@ static void TowerCamera(struct ref_params_s* pparams)
 	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
 	const int ent = me ? H9VehCrew_AtTower(me->index) : 0;
 	const cl_entity_t* e = ent > 0 ? gEngfuncs.GetEntityByIndex(ent) : nullptr;
-	if (!e || g_iUser1 != 0)
+	const TowerGun* gun = e && e->model ? TowerGunOfModel(e->model->name) : nullptr;
+	if (!gun || g_iUser1 != 0)
 	{
 		if (fabsf(gEngfuncs.GetClientTime() - s_tower.at) > 1.0f)
 			s_bTowerBehind = false;
@@ -1169,11 +1171,11 @@ static void TowerCamera(struct ref_params_s* pparams)
 	s_tower.ent = ent;
 	s_tower.at = gEngfuncs.GetClientTime();
 	s_tower.yaw = pparams->cl_viewangles[1];
-	s_tower.pitch = Clamp(-pparams->cl_viewangles[0], -60, 60);
-	float ahead, up;
-	TowerEye(s_tower.pitch, ahead, up);
+	s_tower.pitch = Clamp(-pparams->cl_viewangles[0], gun->down, gun->up);
+	float ahead, left, up;
+	TowerEye(*gun, s_tower.pitch, ahead, left, up);
 	const float r = s_tower.yaw * RAD;
-	s_tower.eye = Make(e->origin[0] + cosf(r) * ahead, e->origin[1] + sinf(r) * ahead, e->origin[2] + up);
+	s_tower.eye = Make(e->origin[0] + cosf(r) * ahead - sinf(r) * left, e->origin[1] + sinf(r) * ahead + cosf(r) * left, e->origin[2] + up);
 	V3 from = s_tower.eye;
 	s_tower.over = 0;
 	if (s_bTowerBehind)

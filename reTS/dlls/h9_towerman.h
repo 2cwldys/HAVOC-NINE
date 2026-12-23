@@ -1,4 +1,4 @@
-// h9_towerman.h -- the man at an MG Tower's gun (Strategy; h9_towerman.cpp, docs\STRATEGY.txt 5.4).
+// h9_towerman.h -- the man at an MG Tower's or an Anti-Tank Gun's gun (Strategy; h9_towerman.cpp, docs\STRATEGY.txt 5.4).
 #pragma once
 class CBaseEntity;
 class CBasePlayer;

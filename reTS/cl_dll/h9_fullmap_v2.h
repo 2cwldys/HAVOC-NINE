@@ -126,7 +126,7 @@ inline bool ParseNames(const void* buf, int size, Names& n)
 inline const char* BuildingIcon(int kind)
 {
 	// include\st_api.inc's ST_BLD_*
-	static const char* const icon[] = {"build", "barracks", "refinery", "armory", "factory", "lab", "radio", "depot", "heli", "tower", "tower", "gunner", "spawn", "crates"};
+	static const char* const icon[] = {"build", "barracks", "refinery", "armory", "factory", "lab", "radio", "depot", "heli", "tower", "tower", "gunner", "spawn", "crates", "tower"};
 	return kind >= 1 && kind < (int)(sizeof(icon) / sizeof(icon[0])) ? icon[kind] : icon[0];
 }
 const int BLD_RADAR = 6, BLD_REFINERY = 2, BLD_SUPPLY = 13;
@@ -134,7 +134,7 @@ inline const char* BuildingName(int kind)
 {
 	// st_build.sma's names, by ST_BLD_*
 	static const char* const name[] = {"Building", "Barracks", "Refinery", "Armory", "Vehicle Factory", "Research Lab", "Radar Mast", "Repair Depot", "Helipad", "MG Tower", "Anti-Air Tower",
-		"Sentry Turret", "Transporter Pad", "Supply Depot"};
+		"Sentry Turret", "Transporter Pad", "Supply Depot", "Anti-Tank Gun"};
 	return kind >= 1 && kind < (int)(sizeof(name) / sizeof(name[0])) ? name[kind] : name[0];
 }
 inline const char* VehicleName(int type)

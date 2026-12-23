@@ -759,13 +759,24 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_build
 
-`src/st_build.sma`. Config: `ts_strategy.cfg`. 69 cvars.
+`src/st_build.sma`. Config: `ts_strategy.cfg`. 80 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
 | `st_aa_tower_max` | `2` | Anti-Air Towers a side |
 | `st_aa_tower_reload` | `8` | seconds between their missiles |
 | `st_ai_charge_gap` | `40` | seconds between two charges of one AI soldier at a building (0 none) |
+| `st_atgun` | `0` | 1: the Anti-Tank Gun may be placed, and shoots (needs its model and mp.dll change 164) |
+| `st_atgun_aim_time` | `1.0` | seconds from picking a target to the first shot |
+| `st_atgun_damage` | `850` | what its shell does to what it strikes |
+| `st_atgun_man` | `2` | 0: nobody at it; 1: a soldier; 2: and a player may take the gun |
+| `st_atgun_max` | `4` | Anti-Tank Guns a side |
+| `st_atgun_radius` | `120` | how far the blast goes |
+| `st_atgun_range` | `3000` | how far it shoots by itself |
+| `st_atgun_reload` | `5` | seconds between its shots |
+| `st_atgun_splash` | `60` | what its blast does to who is near |
+| `st_atgun_spread` | `0.3` | its own shots' cone, degrees (half angle) |
+| `st_atgun_turn` | `40` | degrees a second it turns by itself; twice that with a player at it |
 | `st_attack_warn` | `20` | seconds between "under attack" warnings |
 | `st_barracks_enemy` | `300` | a barracks takes no respawns while an enemy stands this close |
 | `st_barracks_guard_cost` | `50` | credits each reinforcement soldier costs from the pool (0 free) |

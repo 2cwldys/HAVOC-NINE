@@ -642,8 +642,8 @@ inline float ViewMarkerDist(float dist) { return dist < h9st::FAR_DIST ? dist : 
 inline const char* BuildingName(int kind)
 {
 	static const char* const names[] = {"BUILDING", "BARRACKS", "REFINERY", "ARMORY", "VEHICLE FACTORY", "RESEARCH LAB", "RADAR MAST",
-		"SUPPLY DEPOT", "HELIPAD", "MG TOWER", "ROCKET TOWER", "SENTRY TURRET", "TRANSPORTER PAD"};
-	return kind >= 1 && kind <= 12 ? names[kind] : names[0];
+		"SUPPLY DEPOT", "HELIPAD", "MG TOWER", "ROCKET TOWER", "SENTRY TURRET", "TRANSPORTER PAD", "SUPPLY DEPOT", "ANTI-TANK GUN"};
+	return kind >= 1 && kind <= 14 ? names[kind] : names[0];
 }
 
 inline const char* MarkName(int kind)

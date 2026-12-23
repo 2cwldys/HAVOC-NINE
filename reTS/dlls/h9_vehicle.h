@@ -28,6 +28,6 @@ const char* H9Vehicle_SideModelName(int side);  // its file
 void H9Veh_WreckClang(CBaseEntity* pEntity); // a blade or a blow on it: a vehicle's wreck sounds of metal (all else: nothing)
 bool H9Veh_Rides(CBaseEntity* pEntity); // in a vehicle's seat
 void H9Veh_Spectate(CBasePlayer* pPlayer); // each of his commands: a spectator whose target sits in a vehicle is told which (H9VehSpec) and kept beside it
-const char* H9Vehicle_KillName(const char* classname); // the kill feed's name for a vehicle's inflictor, NULL for anything else
+const char* H9Vehicle_KillName(const char* classname, const entvars_t* pevInflictor = NULL); // the kill feed's name for a vehicle's inflictor, NULL for anything else
 bool H9Vehicle_CmdBehind(int index, float& over); // he looks from the camera behind, its line that far over his eye
 void H9Vehicle_CmdStart(const edict_t* player, const struct usercmd_s* cmd); // CmdStart: a player's command as it starts (a driver's steps his vehicle)
