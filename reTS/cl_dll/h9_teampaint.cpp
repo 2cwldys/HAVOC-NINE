@@ -1,5 +1,5 @@
 /*
-h9_teampaint.cpp -- H9 Strategy: vehicles and buildings in their team's own colour (cl_h9_st_teampaint)
+h9_teampaint.cpp -- H9 Strategy: vehicles and buildings in their team's own colour (cl_h9_st_teamcolors)
 
 The models of models/h9/strategy have painted skins for two sides, blue and red. A third and a fourth side, and a side the server gave another colour
 (st_side1_color .. st_side4_color, sent in H9StRadar's LOOK), have none: their textures are made here, from the blue and the red picture of the same
@@ -421,7 +421,7 @@ void CmdState()
 	int ready = 0;
 	for (const Coat& c : s_coats)
 		ready += c.tex > 0;
-	gEngfuncs.Con_Printf("Team paint: cl_h9_st_teampaint %d; %d textures, %d KB of %d; %d made on this map, %d waiting, %d left as shipped (full)\n",
+	gEngfuncs.Con_Printf("Team paint: cl_h9_st_teamcolors %d; %d textures, %d KB of %d; %d made on this map, %d waiting, %d left as shipped (full)\n",
 		s_cvOn ? (int)s_cvOn->value : 0, ready, (int)(s_bytes >> 10), (int)(MOST_BYTES >> 10), s_made, (int)s_asks.size() + Pt().Out(), s_full);
 	for (int s = 1; s <= h9st::MAX_SIDES; s++)
 		gEngfuncs.Con_Printf("  side %d: %d %d %d%s, emblem \"%s\"\n", s, s_paint[s].rgb.r, s_paint[s].rgb.g, s_paint[s].rgb.b, s <= 2 && !s_paint[s].other ? " (as shipped)" : "",
@@ -431,8 +431,9 @@ void CmdState()
 
 void H9TeamPaint_Init()
 {
-	s_cvOn = CVAR_CREATE("cl_h9_st_teampaint", "1", FCVAR_ARCHIVE);
-	gEngfuncs.pfnAddCommand("cl_h9_st_teampaint_state", CmdState);
+	// not the name cl_h9_st_teampaint: the client.dll of 807bce04 had that one off by default and saves its 0 in config.cfg
+	s_cvOn = CVAR_CREATE("cl_h9_st_teamcolors", "1", FCVAR_ARCHIVE);
+	gEngfuncs.pfnAddCommand("cl_h9_st_teamcolors_state", CmdState);
 }
 
 void H9TeamPaint_VidInit()

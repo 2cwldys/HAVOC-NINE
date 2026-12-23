@@ -1,4 +1,4 @@
-// H9 Strategy: vehicles and buildings in their team's own colour (h9_teampaint.cpp, cl_h9_st_teampaint)
+// H9 Strategy: vehicles and buildings in their team's own colour (h9_teampaint.cpp, cl_h9_st_teamcolors)
 #pragma once
 
 struct cl_entity_s;

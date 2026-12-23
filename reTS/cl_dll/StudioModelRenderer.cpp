@@ -54,7 +54,7 @@ const float* TS_PlayerGunAtt(int idx, int n)
 #include "h9_weather.h" // H9Weather_Body: the breath in the cold
 #include "h9_implantfx.h" // H9 adventure: the Sandevistan's afterimages, drawn as their owner
 #include "h9_sheen.h" // H9: the rarity sheen on a rolled weapon, the view model's and the one others hold (cl_h9_rarity_sheen)
-#include "h9_teampaint_view.h" // H9 Strategy: vehicles and buildings in their team's own colour (cl_h9_st_teampaint)
+#include "h9_teampaint_view.h" // H9 Strategy: vehicles and buildings in their team's own colour (cl_h9_st_teamcolors)
 #include "h9_medpack_fx.h" // H9 Strategy: the medpack's live back screen in the view model (H9Medpack_ViewBody)
 extern "C" int CL_IsThirdPerson(); // in_camera.cpp
 #include "ms/ms_charsel.h" // MSCharSel_IsFigure: the character screen's figures
