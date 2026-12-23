@@ -58,3 +58,11 @@ test("a hostile's unit byte carries the same side bit as before", () => {
   assert.match(sma, /new kind = UNIT_FOE_AI, who = code == ST_HOS_NEUTRAL \? 255 : 0;\n\t\tif \(code == ST_HOS_MUTANT\)\n\t\t\{\n\t\t\tkind = UNIT_MUTANT;/);
   assert.doesNotMatch(sma, /w_(byte|short)\([^;]*g_hcode/);
 });
+
+test("version 2: a zone's bytes are the ones h9_strategy_calc.h takes apart", () => {
+  const bits = stock("St_ZoneBits4"), base = stock("St_ZoneBase");
+  for (let o = 0; o <= 4; o++) for (let t = 0; t <= 4; t++) for (let b = 0; b <= 4; b++) for (const d of [0, 1]) {
+    const s = pack(o, t, b, d, 100, 255);
+    assert.deepEqual([bits(s) & 7, (bits(s) >> 3) & 7, (bits(s) >> 6) & 1, base(s)], [o, t, d, b]);
+  }
+});

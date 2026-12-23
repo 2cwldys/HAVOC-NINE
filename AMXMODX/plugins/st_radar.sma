@@ -142,7 +142,7 @@ native st_mark_info(side, slot, Float:origin[3]);
 
 #define MAX_SLOTS      129
 #define ZONES_PER_MSG  16     // 10 bytes each
-#define ZSTATE_PER_MSG 40     // 4
+#define ZSTATE_PER_MSG 37     // 4, or 5 with four sides
 #define NODES_PER_MSG  18     // 9
 #define NSTATE_PER_MSG 80     // 2
 #define BUILD_PER_MSG  20     // 8
@@ -190,6 +190,7 @@ new Float:g_hseen[ENT_MAX][ST_SIDES];   // when each side last saw it, [side - 1
 new g_hnext;                       // the next of them the spotting looks at
 new Float:g_spot_round;            // when the round of spotting in progress began
 new g_buf[192], g_len;
+new bool:g_v4;                      // three or four sides on this map: the feed is version 2
 
 public plugin_precache()
 {
@@ -929,7 +930,15 @@ send_zones(id)
 w_zstate(z, s)
 {
 	w_byte(z);
-	w_byte(St_ZoneByte(s));
+	if (g_v4)
+	{
+		w_byte(St_ZoneBits4(s));
+		w_byte(St_ZoneBase(s));
+	}
+	else
+	{
+		w_byte(St_ZoneByte(s));
+	}
 	w_byte(St_ZoneProg(s));
 	w_byte(St_ZoneDef(s));
 }

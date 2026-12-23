@@ -55,6 +55,17 @@ stock St_ZoneDef(s)
 	return (s >> 18) & 255;
 }
 
+/// Version 2 (more than two sides): a zone's second and third byte, owner | taker << 3 | 64 defended, and the base.
+stock St_ZoneBits4(s)
+{
+	return (s & 63) | (((s >> 9) & 1) << 6);
+}
+
+stock St_ZoneBase(s)
+{
+	return (s >> 6) & 7;
+}
+
 /// Whether the mast's sweep takes it, by the two switches (st_radar_mast_mutants, st_radar_mast_soldiers).
 stock bool:St_MastTakes(code, mutants, soldiers)
 {
