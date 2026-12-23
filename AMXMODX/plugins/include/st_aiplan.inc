@@ -640,6 +640,31 @@ stock StAp_PushWorth(bool:barracks, bool:chained, dist)
 	return s;
 }
 
+/* ---- the mutants on the way (3.8, st_ai_march) -------------------------------------------------------------------------------------- */
+
+#define ST_NEST_KNOWN   6     // this much seen of them at a place: a nest, the ways go round it
+#define ST_NEST_SECS    480   // forgotten after so long without one seen
+#define ST_NEST_DETOUR  12    // and round it means so many of the net's steps more at the most; where that is not enough the way goes through
+
+/// Whether a man on the long way to the rally point waits a moment for those behind him: alone the mutants get him.
+///   steps    his way to the rally point       mates   men of the attack near him       behind   those a little behind him       waited   seconds so far
+stock bool:StAp_MarchWaits(steps, mates, behind, foes, waited)
+{
+	return steps >= 8 && mates < 3 && behind >= 1 && mates + behind >= 2 && foes <= 0 && waited < 25;
+}
+
+/// Whether he turns on a mutant his side sees near him or near one of those he walks with, instead of walking on.
+stock bool:StAp_MarchFights(dist, steps, foes, spent)
+{
+	return dist < 1100 && steps >= 5 && foes <= 0 && spent < 40;
+}
+
+/// Whether a place where mutants were seen is a nest to go round now.
+stock bool:StAp_NestKnown(seen, since)
+{
+	return seen >= ST_NEST_KNOWN && since >= 0 && since < ST_NEST_SECS;
+}
+
 /* ---- the second front (3.8): credits that lie about go to war in two places -------------------------------------------------------------------- */
 
 /// How many men of an attack open a second front (0: nobody). The base stands, credits lie about, nobody storms it, and the attack keeps what it needs.

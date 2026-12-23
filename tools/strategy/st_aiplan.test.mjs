@@ -212,6 +212,14 @@ test("supply routes are a standing job: so many trucks, and what an ambush chang
   assert.deepEqual([[0, -1], [0, 10], [2, 10], [9, 10], [0, 200]].map(([f, s]) => R.StAp_TruckDanger(f, s)), [0, 40, 80, 100, 0]);
 });
 
+test("the mutants on the way: a man alone waits for those behind, not for ever and never before the enemy", () => {
+  const W = (...a) => !!R.StAp_MarchWaits(...a);
+  assert.ok(W(20, 0, 2, 0, 0)); assert.ok(W(20, 1, 1, 0, 24));
+  for (const a of [[7, 0, 3, 0, 0], [20, 3, 3, 0, 0], [20, 0, 0, 0, 0], [20, 0, 1, 0, 0], [20, 0, 3, 1, 0], [20, 0, 3, 0, 25]]) assert.ok(!W(...a), String(a));
+  assert.ok(R.StAp_MarchFights(1000, 9, 0, 39)); assert.ok(!R.StAp_MarchFights(1000, 9, 0, 40)); assert.ok(!R.StAp_MarchFights(1100, 9, 0, 0)); assert.ok(!R.StAp_MarchFights(500, 4, 0, 0)); assert.ok(!R.StAp_MarchFights(500, 9, 1, 0));
+  assert.deepEqual([[5, 0], [6, 0], [6, 479], [6, 480], [6, -1]].map(([n, t]) => !!R.StAp_NestKnown(n, t)), [false, true, true, false, false]);
+});
+
 test("the second front: only with a base, credits and vehicles, and the attack keeps what it needs", () => {
   const S = R.StAp_SecondFront;
   assert.equal(S(24, 10, A, 4000, 6, 0), 9); assert.equal(S(40, 10, A, 4000, 6, 0), 12, "never the larger part");

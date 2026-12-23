@@ -676,7 +676,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_aicmdr
 
-`src/st_aicmdr.sma`. 15 cvars.
+`src/st_aicmdr.sma`. 16 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -689,6 +689,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (an mp.dll with the AI pilot is needed) |
 | `st_ai_hints` | `60` | seconds between two suggestions to a player; 0 none |
 | `st_ai_log` | `0` | 1: its decisions to logs\st_ai |
+| `st_ai_march` | `1` | 1: its men wait for each other on a long way, turn on mutants together and go round the places where many were seen (3.8); 0: they do not |
 | `st_ai_muster` | `0` | 1: an attack from far away gathers at the barracks first |
 | `st_ai_notice_every` | `25` | seconds between two lines of its plan |
 | `st_ai_oldplan` | `0` | tests only: the side (3: both) that plays the plan of before |

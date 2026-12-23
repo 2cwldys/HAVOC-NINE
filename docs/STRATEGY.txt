@@ -337,6 +337,11 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     THE SECOND FRONT (compiled and its rules tested, not tried in a game): once its base stands and more than 3000 credits lie about, with
     three vehicles or more and nobody storming its base, a second group of up to 12 men takes a third of its tanks, APCs and buggies along (three
     at most) to another zone, or when none can be taken to one of the enemy's refineries or barracks it knows of that hardly anybody guards.
+    THE MUTANTS ON THE WAY (st_ai_march 1; compiled and its rules tested, not tried in a game): a man on the long way to the rally point who has
+    fewer than three others by him and some a little behind waits for them, 25 seconds an attack at the most. When the side sees a mutant (by its
+    men's eyes or its radar, haze counted) within 1100 of him and the target is still far, he turns on it with those about him, 40 seconds an
+    attack at the most. Where it saw many of them within eight minutes the ways of the next attack go round, unless that is more than about
+    4,500 units longer. A builder far from his frame shoots at one as he walks.
     THE FINAL PUSH (st_ai_push 1; compiled and its rules tested, not tried in a game): it begins when hardly anything of the enemy's stands
     (four buildings or fewer, from minute 12), when it is ahead by two zones and as strong (minute 15), level and nearly as strong (25), or not
     much weaker (40), with a barracks and no storm on its own base; both sides may be at it at once. Then everything that can move goes, a guard
@@ -3671,6 +3676,8 @@ countdown.
   st_ai_log                    0      1: its decisions to logs\st_ai                                  live
   st_ai_push                   1      the final push (3.8): everybody, in waves, until nothing of the not run
                                       enemy's is left; 0: only single attacks
+  st_ai_march                  1      on a long way (3.8): wait for each other, mutants together, not run
+                                      round known nests; 0: as before
   st_ai_muster                 0      1: an attack from far away gathers at the barracks first        live
   st_ai_veh_wait               40     seconds a gunner sits in a standing vehicle, no enemy near;     live
                                       the driver of a stuck one twice that; 0 for ever

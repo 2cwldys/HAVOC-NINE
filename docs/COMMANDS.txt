@@ -8049,6 +8049,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_push                1          1: ahead, or late in a match, everything
                                       that can move goes in waves until the
                                       enemy has nothing left; 0: single attacks
+ st_ai_march               1          1: its men wait for each other on a long way,
+                                      turn on mutants together and go round the
+                                      places where many were seen; 0: they do not
  st_ai_muster              0          1: an attack from far away gathers at the
                                       barracks first
  st_ai_veh_wait            40         seconds a gunner sits in a standing
