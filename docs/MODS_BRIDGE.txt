@@ -262,8 +262,13 @@ Without a linked account nothing is updated; what is installed goes on working.
 
 8. State of the work
 --------------------
-2026-12-22. Built on the game's side (branch browse-content), tested without a page and without a start of the game:
-the folders, Installed, the one removal routine, clear_mods, terms_seen.ini, the window for Browse with the ticket, and
-the messages hello, on, off, remove and terms. "install" and "update" answer "failed" with a text that this version
-cannot fetch mods yet. Not built: fetching and checking (4., 5.), the taken-down list (6.), updates by themselves.
+2026-12-22. Built on the game's side (branch browse-content) and tested without a start of the game: the folders,
+Installed, the one removal routine, clear_mods, terms_seen.ini, the window for Browse with the ticket, all messages of 2.,
+fetching and checking (4., 5.: H9XASH-Updater --mods, tools/updater/h9mods.py, on DeltaPatcher's client), the list of mods taken
+down (6.) and updates by themselves. The approval key's public half is not in the game yet (h9mods.py, APPROVAL_KEY): until
+then every mod and every list is refused. Not built: going back further than one release from the game's own window
+(/api/mods/releases); the site's page can do it with "update" and an older number.
 /api/mods/ticket answering 404 or 503 is "The list is not open yet" in the game.
+The updater is started only when the list of 6. names a mod that is installed, so most games read it and do nothing.
+On the disk there is also ts_mods\.job\ (what the engine and the updater tell each other, and a download that is not whole yet)
+and ts_mods\known.txt (the highest serials and "published" that were accepted). Hosts: at the default port, no redirects.

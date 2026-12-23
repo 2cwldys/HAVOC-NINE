@@ -1,9 +1,9 @@
 diff --git a/controls/H9Mods.cpp b/controls/H9Mods.cpp
 new file mode 100644
-index 0000000..55e4fab
+index 0000000..b72462d
 --- /dev/null
 +++ b/controls/H9Mods.cpp
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,475 @@
 +/*
 +H9Mods.cpp -- H9: the buttons and the list of mods of Browse Content (menus/CustomGame.cpp)
 +Copyright (C) 2026 HAVOC 9
@@ -201,7 +201,7 @@ index 0000000..55e4fab
 +{
 +}
 +
-+static char *H9Mods_Word( char *p, char *text, size_t size )
++char *UI_H9Word( char *p, char *text, size_t size )
 +{
 +	char token[1024];
 +
@@ -221,28 +221,29 @@ index 0000000..55e4fab
 +		Q_strncpy( was, Picked()->key, sizeof( was ));
 +	mods.RemoveAll();
 +
-+	// the engine's Mods_Show writes it: a line of 17 quoted words for each mod
++	// the engine's Mods_Show writes it: a line of 18 quoted words for each mod
 +	while( p )
 +	{
 +		memset( &mod, 0, sizeof( mod ));
-+		if( !( p = H9Mods_Word( p, mod.key, sizeof( mod.key ))) || !mod.key[0] )
++		if( !( p = UI_H9Word( p, mod.key, sizeof( mod.key ))) || !mod.key[0] )
 +			break;
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.id = atoi( n );
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.state = atoi( n );
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.mounted = atoi( n ) != 0;
-+		p = H9Mods_Word( p, mod.name, sizeof( mod.name ));
-+		p = H9Mods_Word( p, mod.label, sizeof( mod.label ));
-+		p = H9Mods_Word( p, mod.maker, sizeof( mod.maker ));
-+		p = H9Mods_Word( p, mod.from, sizeof( mod.from ));
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.files = atoi( n );
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.bytes = atof( n );
-+		p = H9Mods_Word( p, mod.holds, sizeof( mod.holds ));
-+		p = H9Mods_Word( p, mod.bad, sizeof( mod.bad ));
-+		p = H9Mods_Word( p, mod.clash, sizeof( mod.clash ));
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.self = atoi( n ) != 0;
-+		p = H9Mods_Word( p, n, sizeof( n )); mod.before = atoi( n );
-+		p = H9Mods_Word( p, mod.beforelabel, sizeof( mod.beforelabel ));
-+		p = H9Mods_Word( p, mod.preview, sizeof( mod.preview ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.id = atoi( n );
++		p = UI_H9Word( p, n, sizeof( n )); mod.state = atoi( n );
++		p = UI_H9Word( p, n, sizeof( n )); mod.mounted = atoi( n ) != 0;
++		p = UI_H9Word( p, mod.name, sizeof( mod.name ));
++		p = UI_H9Word( p, mod.label, sizeof( mod.label ));
++		p = UI_H9Word( p, mod.maker, sizeof( mod.maker ));
++		p = UI_H9Word( p, mod.from, sizeof( mod.from ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.files = atoi( n );
++		p = UI_H9Word( p, n, sizeof( n )); mod.bytes = atof( n );
++		p = UI_H9Word( p, mod.holds, sizeof( mod.holds ));
++		p = UI_H9Word( p, mod.bad, sizeof( mod.bad ));
++		p = UI_H9Word( p, mod.clash, sizeof( mod.clash ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.self = atoi( n ) != 0;
++		p = UI_H9Word( p, n, sizeof( n )); mod.before = atoi( n );
++		p = UI_H9Word( p, mod.beforelabel, sizeof( mod.beforelabel ));
++		p = UI_H9Word( p, mod.preview, sizeof( mod.preview ));
++		p = UI_H9Word( p, n, sizeof( n )); mod.newer = atoi( n );
 +		if( !p )
 +			break; // cut off in the middle
 +		if( mod.preview[0] )
@@ -480,10 +481,10 @@ index 0000000..55e4fab
 +}
 diff --git a/controls/H9Mods.h b/controls/H9Mods.h
 new file mode 100644
-index 0000000..e80c793
+index 0000000..054e6c5
 --- /dev/null
 +++ b/controls/H9Mods.h
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,121 @@
 +/*
 +H9Mods.h -- H9: the buttons and the list of mods of Browse Content (menus/CustomGame.cpp)
 +Copyright (C) 2026 HAVOC 9
@@ -533,10 +534,13 @@ index 0000000..e80c793
 +	int before;            // the release before it, still on the disk; 0: none
 +	char beforelabel[40];
 +	char preview[128];
++	int newer;             // a newer release that havoc9.org has; 0: none is known
 +	HIMAGE pic;
 +};
 +
 +void UI_H9Size( double bytes, char *text, size_t size );
++// the next word, or quoted words, of a text the engine has written; where it ends, NULL: there is none
++char *UI_H9Word( char *p, char *word, size_t size );
 +
 +// one line, cut with ... when it is wider than w; y is its top, all of it in the 1024 x 768 the menu is laid out in. Returns where it ends
 +int UI_H9Text( int x, int y, int w, const char *text, unsigned int color, int height, bool bold = false, uint justify = QM_LEFT );
@@ -603,10 +607,10 @@ index 0000000..e80c793
 +
 +#endif // H9MODS_H
 diff --git a/menus/CustomGame.cpp b/menus/CustomGame.cpp
-index 5237a13..ff9635b 100644
+index 5237a13..d4bfa25 100644
 --- a/menus/CustomGame.cpp
 +++ b/menus/CustomGame.cpp
-@@ -24,9 +24,18 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
+@@ -24,9 +24,19 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
  #include "Action.h"
  #include "Table.h"
  #include "YesNoMessageBox.h"
@@ -620,12 +624,13 @@ index 5237a13..ff9635b 100644
 +// H9: "Browse Content" in place of "Change game", with three tabs. Full conversions is what Change game was, all of it. Installed
 +// shows the mods in ts_mods, which the engine looks after (engine/common/h9_mods.c, command h9_mod): it writes what it finds into
 +// ts_mods/shown.txt, and _h9mods_wait, _h9mods_note and _h9mods_told say what waits for the next start, why the mods are left out
-+// and which mod was taken down. An engine without h9_mod, another game than HAVOC 9 and the browser build have Full conversions
++// and which mod was taken down. What fetches a mod is the engine's too (engine/client/cl_h9modget.c, command h9_modget): _h9modget says
++// how far it is, with everything its question to the player needs. An engine without h9_mod, another game than HAVOC 9 and the browser build have Full conversions
 +// alone, under its old name.
  
  enum
  {
-@@ -82,7 +91,7 @@ struct mod_t
+@@ -82,7 +92,7 @@ struct mod_t
  class CMenuModListModel : public CMenuBaseModel
  {
  public:
@@ -634,7 +639,7 @@ index 5237a13..ff9635b 100644
  
  	void Update() override;
  	int GetColumns() const override { return 4; }
-@@ -106,10 +115,40 @@ private:
+@@ -106,10 +116,68 @@ private:
  	bool m_bAscend;
  };
  
@@ -663,11 +668,39 @@ index 5237a13..ff9635b 100644
 +	char message[256], tickname[96];
 +};
 +
++// the engine's _h9modget: the mod that is being fetched
++struct h9get_t
++{
++	char step[16];         // "": none; asking: it is being looked at; ask: the player's Yes is needed; busy: it comes; failed
++	int id, version, percent;
++	bool older;
++	double size, fetch;
++	char name[64], label[40], have[40], host[256], text[200];
++};
++
++// "Install this mod?": all of it from what its author and we have signed, none of it from the page
++class CMenuH9GetBox : public CMenuYesNoMessageBox
++{
++public:
++	CMenuH9GetBox() : CMenuYesNoMessageBox( false ), get( NULL ) { }
++	void Draw() override;
++
++	const h9get_t *get;
++
++private:
++	void _Init() override;
++	void _VidInit() override;
++};
++
  class CMenuCustomGame: public CMenuFramework
  {
  public:
 -	CMenuCustomGame() : CMenuFramework("CMenuCustomGame") { }
-+	CMenuCustomGame() : CMenuFramework("CMenuCustomGame"), shown( TAB_BROWSE ), footEnd( 72 ), linked( -1 ), web( -1 ), asking( false ) { at[0] = 0; }
++	CMenuCustomGame() : CMenuFramework("CMenuCustomGame"), shown( TAB_BROWSE ), footEnd( 72 ), linked( -1 ), web( -1 ), asking( false ), getting( false ), answered( false )
++	{
++		at[0] = getsaid[0] = news[0] = 0;
++		memset( &get, 0, sizeof( get ));
++	}
 +
 +	void Show() override;
 +	void Hide() override;
@@ -676,7 +709,7 @@ index 5237a13..ff9635b 100644
  
  private:
  	void ShowDialog( void )
-@@ -120,9 +159,72 @@ private:
+@@ -120,9 +188,87 @@ private:
  	void Go2Site( void *pExtra );
  	void UpdateExtras( );
  	virtual void _Init( ) override;
@@ -713,6 +746,16 @@ index 5237a13..ff9635b 100644
 +	void WebAsk( const char *what );
 +	void WebYes( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse yes\n" ); }
 +	void WebNo( void ) { asking = false; EngFuncs::ClientCmd( true, "h9_browse no\n" ); }
+ 
+-	CMenuPicButton	*load;
+-	CMenuPicButton	*go2url;
++	// a mod on its way here
++	void Get( void );
++	void GetYes( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget yes\n" ); }
++	void GetNo( void ) { getting = false; answered = true; EngFuncs::ClientCmd( true, "h9_modget no\n" ); }
++	void GetStop( void ) { EngFuncs::ClientCmd( true, "h9_modget stop\n" ); }
++	void GetSeen( void );
++	void Update( void );
 +
 +	class CPanel : public CMenuBaseItem
 +	{
@@ -720,9 +763,7 @@ index 5237a13..ff9635b 100644
 +		CPanel() { iFlags |= QMF_INACTIVE; }
 +		void Draw() override { ((CMenuCustomGame *)m_pParent )->DrawPanel(); }
 +	} panel;
- 
--	CMenuPicButton	*load;
--	CMenuPicButton	*go2url;
++
 +	// where the page is: what comes to the game's own window there goes on to it
 +	class CPage : public CMenuBaseItem
 +	{
@@ -733,25 +774,32 @@ index 5237a13..ff9635b 100644
 +
 +	CMenuH9Button tabs[TABS];
 +	CMenuH9Button done, load, go2url;                       // Full conversions, and Done under all three
-+	CMenuH9Button onoff, up, down, remove, back, self;      // of the picked mod
++	CMenuH9Button onoff, up, down, remove, back, self, update; // of the picked mod
++	CMenuH9Button stop;                                     // while one is being fetched
 +	CMenuH9Button restart, alloff, removeall;
 +	CMenuH9Button link;                                     // Browse, while the game is not linked
 +	CMenuH9Button webopen, website;                         // Browse, while its page is not there
 +	CMenuH9ModsList list;
 +	CMenuH9UninstallAll uninstallAll;
 +	CMenuYesNoMessageBox ask, webask;
++	CMenuH9GetBox getbox;
++	h9get_t get;
 +	char asked[320], backname[64];
++	mutable char failed[320];
 +
 +	int shown;
 +	int footEnd; // where the bottom row's buttons end
 +	int linked;  // _h9lnk as the page was laid out for: -1 the engine has none, 0 no, 1 yes
 +	int web;     // _h9browse as the page was laid out for: -1 the engine has no window for it, else WEB_...
 +	bool asking; // the page's question is up
++	bool getting; // the question about a mod to fetch is up
++	bool answered; // and has its answer
++	char getsaid[1024], news[16]; // _h9modget and _h9mods_news as last read
 +	char at[64]; // where the engine was last told to put the page
  
  	// prompt dialog
  	CMenuYesNoMessageBox msgBox;
-@@ -131,6 +233,16 @@ private:
+@@ -131,6 +277,16 @@ private:
  	CMenuModListModel modListModel;
  };
  
@@ -768,7 +816,7 @@ index 5237a13..ff9635b 100644
  void CMenuCustomGame::ChangeGame( void *pExtra )
  {
  	char cmd[128];
-@@ -152,11 +264,10 @@ void CMenuCustomGame::UpdateExtras( )
+@@ -152,11 +308,10 @@ void CMenuCustomGame::UpdateExtras( )
  	if( !modListModel.mods.IsValidIndex( i ))
  		return;
  
@@ -783,7 +831,7 @@ index 5237a13..ff9635b 100644
  
  	msgBox.onPositive.pExtra = modListModel.mods[i].dir;
  }
-@@ -235,6 +346,532 @@ bool CMenuModListModel::Sort(int column, bool ascend)
+@@ -235,6 +390,700 @@ bool CMenuModListModel::Sort(int column, bool ascend)
  	return false;
  }
  
@@ -847,6 +895,73 @@ index 5237a13..ff9635b 100644
 +
 +/*
 +=================
++H9: Install this mod?
++=================
++*/
++void CMenuH9GetBox::_Init( void )
++{
++	SetPositiveButton( L( "Install" ), PC_OK, 40 );
++	SetNegativeButton( L( "GameUI_Cancel" ), PC_CANCEL, 40 );
++	SetMessage( "" );
++	CMenuYesNoMessageBox::_Init();
++}
++
++void CMenuH9GetBox::_VidInit( void )
++{
++	CMenuYesNoMessageBox::_VidInit();
++	SetRect( DLG_X + 192, 218, 640, 332 );
++	pos.x += uiStatic.xOffset;
++	pos.y += uiStatic.yOffset;
++	CalcPosition();
++	CalcSizes();
++	CMenuPicButton *const both[] = { &yes, &no };
++	for( CMenuPicButton *b : both )
++	{
++		b->pos.y = 280;
++		b->CalcPosition();
++	}
++}
++
++void CMenuH9GetBox::Draw( void )
++{
++	const int x = pos.x + 28, w = 640 - 56;
++	char size[32], all[32], text[320];
++	int y = pos.y + 22;
++
++	CMenuYesNoMessageBox::Draw();
++	if( !get )
++		return;
++	if( get->older )
++		UI_H9Text( x, y, w, L( "This version is OLDER. Install it all the same?" ), H9_ORANGE, 30 );
++	else UI_H9Text( x, y, w, get->have[0] ? L( "Update this mod?" ) : L( "Install this mod?" ), uiPromptFocusColor, 30 );
++	UI_H9Text( x, y + 44, w, get->name, uiInputTextColor, 26, true );
++
++	UI_H9Size( get->fetch, size, sizeof( size ));
++	UI_H9Size( get->size, all, sizeof( all ));
++	const char *lines[3][2] = { { L( "Version" ), text }, { L( "Download" ), size }, { L( "From" ), get->host } };
++	y += 80;
++	for( int i = 0; i < 3; i++, y += 23 )
++	{
++		if( !i && get->have[0] )
++			snprintf( text, sizeof( text ), "%s (%s %s)", get->label, L( "you have" ), get->have );
++		else if( !i )
++			Q_strncpy( text, get->label, sizeof( text ));
++		else if( i == 1 && get->fetch < get->size )
++		{
++			if( get->fetch > 0 )
++				snprintf( text, sizeof( text ), "%s %s %s", size, L( "of" ), all );
++			else Q_strncpy( text, L( "nothing, it is still here" ), sizeof( text ));
++			lines[1][1] = text;
++		}
++		UI_H9Text( x, y, 120, lines[i][0], uiColorHelp, 21 );
++		UI_H9Text( x + 124, y, w - 124, lines[i][1], uiInputTextColor, 21 );
++	}
++	UI_H9TextBox( x, y + 12, w, 110, L( "The files come from the author's own server, which sees your internet address. HAVOC 9 does not host them and cannot promise that they are safe: you download and use them at your own risk." ),
++		uiInputTextColor, 21 );
++}
++
++/*
++=================
 +H9: the page
 +=================
 +*/
@@ -859,8 +974,8 @@ index 5237a13..ff9635b 100644
 +		return;
 +	}
 +	OpenTab( shown );
-+	if( shown != TAB_INSTALLED && EngFuncs::GetCvarString( "_h9mods_note" )[0] )
-+		OpenTab( TAB_INSTALLED ); // the mods were left out: that comes first
++	if( shown != TAB_INSTALLED && ( EngFuncs::GetCvarString( "_h9mods_note" )[0] || EngFuncs::GetCvarString( "_h9mods_told" )[0] ))
++		OpenTab( TAB_INSTALLED ); // the mods were left out, or one was taken down: that comes first
 +}
 +
 +void CMenuCustomGame::OpenTab( int which )
@@ -869,6 +984,8 @@ index 5237a13..ff9635b 100644
 +
 +	if( shown == TAB_BROWSE && which != TAB_BROWSE && web > WEB_CLOSED )
 +		EngFuncs::ClientCmd( true, "h9_browse close\n" );
++	if( shown == TAB_INSTALLED && which != TAB_INSTALLED )
++		GetSeen();
 +	shown = which;
 +	for( int i = 0; i < TABS; i++ )
 +	{
@@ -894,6 +1011,8 @@ index 5237a13..ff9635b 100644
 +
 +void CMenuCustomGame::Hide( void )
 +{
++	if( shown == TAB_INSTALLED )
++		GetSeen();
 +	if( web > WEB_CLOSED )
 +		EngFuncs::ClientCmd( true, "h9_browse close\n" );
 +	CMenuFramework::Hide();
@@ -940,6 +1059,78 @@ index 5237a13..ff9635b 100644
 +		Q_strncpy( at, cmd, sizeof( at ));
 +		EngFuncs::ClientCmd( true, cmd );
 +	}
++}
++
++// how the engine gets on with a mod it fetches, and its question
++void CMenuCustomGame::Get( void )
++{
++	const char *said = EngFuncs::GetCvarString( "_h9modget" ), *now = EngFuncs::GetCvarString( "_h9mods_news" );
++
++	if( strcmp( now, news ))
++	{
++		Q_strncpy( news, now, sizeof( news ));
++		// an update may have brought another picture
++		FOR_EACH_VEC( list.mods, i )
++			if( get.id && list.mods[i].id == get.id && list.mods[i].preview[0] )
++				EngFuncs::PIC_Free( list.mods[i].preview );
++		if( shown == TAB_INSTALLED )
++			Mod( "list", false );
++	}
++	if( strcmp( said, getsaid ))
++	{
++		char text[1024], n[32], *p = text;
++
++		answered = false;
++		Q_strncpy( getsaid, said, sizeof( getsaid ));
++		Q_strncpy( text, said, sizeof( text ));
++		memset( &get, 0, sizeof( get ));
++		p = UI_H9Word( p, get.step, sizeof( get.step ));
++		p = UI_H9Word( p, n, sizeof( n )); get.id = p ? atoi( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.version = p ? atoi( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.percent = p ? atoi( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.older = p && n[0] == '1';
++		p = UI_H9Word( p, n, sizeof( n )); get.size = p ? atof( n ) : 0;
++		p = UI_H9Word( p, n, sizeof( n )); get.fetch = p ? atof( n ) : 0;
++		p = UI_H9Word( p, get.name, sizeof( get.name ));
++		p = UI_H9Word( p, get.label, sizeof( get.label ));
++		p = UI_H9Word( p, get.have, sizeof( get.have ));
++		p = UI_H9Word( p, get.host, sizeof( get.host ));
++		p = UI_H9Word( p, get.text, sizeof( get.text ));
++		if( !p )
++			memset( &get, 0, sizeof( get ));
++		Refresh();
++	}
++	if( getting && strcmp( get.step, "ask" ))
++	{
++		getting = false; // the engine has let go of it
++		getbox.Hide();
++	}
++	else if( getting && !getbox.IsVisible( ))
++		GetNo(); // closed without an answer
++	else if( !getting && !answered && !strcmp( get.step, "ask" ) && uiStatic.menu.Current() == this )
++	{
++		getting = true;
++		getbox.get = &get;
++		getbox.SetPositiveButton( get.have[0] && !get.older ? L( "Update" ) : L( "Install" ), PC_OK, 40 );
++		getbox.Show();
++	}
++}
++
++// the reason has been on the screen
++void CMenuCustomGame::GetSeen( void )
++{
++	if( !strcmp( get.step, "failed" ))
++		EngFuncs::ClientCmd( true, "h9_modget seen\n" );
++}
++
++void CMenuCustomGame::Update( void )
++{
++	char cmd[64];
++
++	if( !list.Picked() || !list.Picked()->newer )
++		return;
++	snprintf( cmd, sizeof( cmd ), "h9_modget get %d %d\n", list.Picked()->id, list.Picked()->newer );
++	EngFuncs::ClientCmd( true, cmd );
 +}
 +
 +// "remove 17": the page names a number, everything else said here is the game's own record of that mod
@@ -1043,6 +1234,11 @@ index 5237a13..ff9635b 100644
 +{
 +	const char *note = EngFuncs::GetCvarString( "_h9mods_note" );
 +
++	if( !strcmp( get.step, "failed" ))
++	{
++		snprintf( failed, sizeof( failed ), "%s%s%s: %s", L( "Not fetched" ), get.name[0] ? ", " : "", get.name, get.text );
++		return failed;
++	}
 +	return note[0] ? note : EngFuncs::GetCvarString( "_h9mods_told" );
 +}
 +
@@ -1079,6 +1275,8 @@ index 5237a13..ff9635b 100644
 +	remove.SetVisibility( there && mod->id );
 +	self.SetVisibility( there && mod->id );
 +	back.SetVisibility( there && mod->id && mod->before );
++	update.SetVisibility( there && mod->newer && ( !get.step[0] || !strcmp( get.step, "failed" )));
++	stop.SetVisibility( shown != TAB_FULL && !strcmp( get.step, "busy" ));
 +	restart.SetVisibility( in );
 +	alloff.SetVisibility( in );
 +	removeall.SetVisibility( in );
@@ -1134,7 +1332,7 @@ index 5237a13..ff9635b 100644
 +	list.Scroll( 0 );
 +
 +	// the picked mod's buttons, in as many rows as they need, the last one at the panel's bottom
-+	CMenuH9Button *own[] = { &onoff, &up, &down, &remove, &self, &back };
++	CMenuH9Button *own[] = { &onoff, &up, &down, &remove, &self, &back, &update };
 +	int rows = 1, at = side;
 +	for( CMenuH9Button *b : own )
 +	{
@@ -1156,7 +1354,7 @@ index 5237a13..ff9635b 100644
 +		at += b->size.w + 6;
 +	}
 +
-+	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall };
++	CMenuH9Button *foot[] = { &done, &load, &go2url, &restart, &alloff, &removeall, &stop };
 +	x = 72;
 +	for( CMenuH9Button *b : foot )
 +	{
@@ -1182,7 +1380,10 @@ index 5237a13..ff9635b 100644
 +	if( shown == TAB_BROWSE && linked != ( lnk[0] ? lnk[0] == '1' : -1 ))
 +		OpenTab( TAB_BROWSE );
 +	if( UI_H9Mods_Have( ))
++	{
 +		Web();
++		Get();
++	}
 +	CMenuFramework::Think();
 +}
 +
@@ -1201,6 +1402,21 @@ index 5237a13..ff9635b 100644
 +		snprintf( text, sizeof( text ), "%s %s", gMenu.m_gameinfo.title, L( "is running." ));
 +		UI_H9Text( footEnd + 10, 682, W - footEnd - 82, text, uiColorHelp, 20 );
 +		return;
++	}
++	const bool coming = !strcmp( get.step, "busy" ) || !strcmp( get.step, "asking" );
++	if( coming )
++	{
++		const int room = W - footEnd - 82;
++
++		if( get.step[0] == 'a' )
++			Q_strncpy( text, L( "Looking at the mod..." ), sizeof( text ));
++		else snprintf( text, sizeof( text ), "%s %d%%: %s", L( "Fetching" ), get.percent, get.name ); // a narrow screen cuts the name
++		UI_H9Text( footEnd + 10, 676, room, text, H9_ORANGE, 20 );
++		if( get.step[0] == 'b' )
++		{
++			UI_H9Box( footEnd + 10, 700, room, 7, PackRGBA( 12, 6, 20, 225 ), H9_LINE );
++			UI_H9Box( footEnd + 11, 701, ( room - 2 ) * bound( 0, get.percent, 100 ) / 100, 5, H9_ORANGE, 0 );
++		}
 +	}
 +	if( shown == TAB_BROWSE )
 +	{
@@ -1248,7 +1464,7 @@ index 5237a13..ff9635b 100644
 +		end = UI_H9Text( 90, 173, W - 180, L( "In this order: what is higher wins when two mods hold the same file." ), uiColorHelp, 18 );
 +
 +	const int waiting = EngFuncs::GetCvarFloat( "_h9mods_wait" );
-+	if( waiting > 0 )
++	if( waiting > 0 && !coming )
 +	{
 +		snprintf( text, sizeof( text ), waiting == 1 ? L( "%d change waits for the next start of the game." ) : L( "%d changes wait for the next start of the game." ), waiting );
 +		const int room = W - footEnd - 82;
@@ -1316,7 +1532,7 @@ index 5237a13..ff9635b 100644
  /*
  =================
  UI_CustomGame_Init
-@@ -243,15 +880,38 @@ UI_CustomGame_Init
+@@ -243,15 +1092,41 @@ UI_CustomGame_Init
  void CMenuCustomGame::_Init( void )
  {
  	banner.SetPicture( ART_BANNER );
@@ -1326,14 +1542,16 @@ index 5237a13..ff9635b 100644
  	msgBox.SetMessage( L( "GameUI_ForceGameRestart" ) );
  	msgBox.onPositive = MenuCb( &CMenuCustomGame::ChangeGame );
  	msgBox.Link( this );
--
 +	ask.Link( this );
++	getbox.Link( this );
++	getbox.onPositive = VoidCb( &CMenuCustomGame::GetYes );
++	getbox.onNegative = VoidCb( &CMenuCustomGame::GetNo );
 +	webask.Link( this );
 +	webask.onPositive = VoidCb( &CMenuCustomGame::WebYes );
 +	webask.onNegative = VoidCb( &CMenuCustomGame::WebNo );
 +	uninstallAll.Link( this );
 +	uninstallAll.onPositive = VoidCb( &CMenuCustomGame::RemoveAll );
-+
+ 
 +	AddItem( panel );
  	AddItem( banner );
 -	load = AddButton( L( "Activate" ), nullptr, PC_ACTIVATE, VoidCb( &CMenuCustomGame::ShowDialog ) );
@@ -1359,7 +1577,7 @@ index 5237a13..ff9635b 100644
  
  	modList.onChanged = VoidCb( &CMenuCustomGame::UpdateExtras );
  	modList.SetupColumn( 0, L( "GameUI_Type" ), 0.20f );
-@@ -260,10 +920,59 @@ void CMenuCustomGame::_Init( void )
+@@ -260,10 +1135,65 @@ void CMenuCustomGame::_Init( void )
  	modList.SetupColumn( 3, L( "Size" ), 0.15f );
  	modList.SetModel( &modListModel );
  	modList.bAllowSorting = true;
@@ -1386,6 +1604,9 @@ index 5237a13..ff9635b 100644
 +	AddItem( remove );
 +	AddItem( self );
 +	AddItem( back );
++	update.Set( L( "Update it" ), L( "havoc9.org has a newer version of this mod" ));
++	update.onReleased = VoidCb( &CMenuCustomGame::Update );
++	AddItem( update );
 +
 +	link.Set( L( "Link your Account" ), L( "Link this game to your havoc9.org account" ));
 +	link.onReleased = UI_H9Link_Open;
@@ -1417,11 +1638,14 @@ index 5237a13..ff9635b 100644
 +	AddItem( restart );
 +	AddItem( alloff );
 +	AddItem( removeall );
++	stop.Set( L( "Stop" ), L( "What has come so far stays, and the next try goes on from there" ));
++	stop.onReleased = VoidCb( &CMenuCustomGame::GetStop );
++	AddItem( stop );
 +
  	for( int i = 0; i < modListModel.GetRows(); i++ )
  	{
  		if( !stricmp( modListModel.mods[i].dir, gMenu.m_gameinfo.gamefolder ) )
-@@ -276,4 +985,12 @@ void CMenuCustomGame::_Init( void )
+@@ -276,4 +1206,12 @@ void CMenuCustomGame::_Init( void )
  	}
  }
  

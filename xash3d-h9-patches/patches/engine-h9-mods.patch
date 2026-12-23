@@ -1,9 +1,9 @@
 diff --git a/engine/client/cl_h9browse.c b/engine/client/cl_h9browse.c
 new file mode 100644
-index 00000000..f7b93cc3
+index 00000000..ac878aae
 --- /dev/null
 +++ b/engine/client/cl_h9browse.c
-@@ -0,0 +1,449 @@
+@@ -0,0 +1,447 @@
 +/*
 +cl_h9browse.c - H9: Browse Content's first tab: havoc9.org's mods page in the game's webview, and what it may ask for
 +Copyright (C) 2026 HAVOC 9
@@ -76,8 +76,9 @@ index 00000000..f7b93cc3
 +	double        next_open;
 +	qboolean      hello;     // the page listens
 +	int           changes;   // of the mods, as last told
++	int           job;       // the same of the one that is being fetched
++	double        next_tell;
 +	h9b_message_t ask;       // what the player is being asked
-+	h9modjob_t    job;
 +} h9b;
 +
 +static void H9B_Set( convar_t *cv, const char *text )
@@ -106,7 +107,6 @@ index 00000000..f7b93cc3
 +	h9b.queued = 0;
 +	h9b.open[0] = 0;
 +	h9b.hello = false;
-+	memset( &h9b.job, 0, sizeof( h9b.job ));
 +	H9B_NoQuestion();
 +	CL_Motd_BrowseClose();
 +	H9B_State( H9B_CLOSED, "" );
@@ -281,14 +281,15 @@ index 00000000..f7b93cc3
 +
 +	if( !h9b.hello )
 +		return;
-+	H9Mods_PageState( text, sizeof( text ), have ? have->string : "", &h9b.job );
++	H9Mods_PageState( text, sizeof( text ), have ? have->string : "", CL_H9ModGet_Job( &h9b.job ));
 +	h9b.changes = H9Mods_Changes();
++	h9b.next_tell = host.realtime + 1.0;
 +	CL_Motd_BrowseAnswer( text );
 +}
 +
 +static void H9B_Do( const h9b_message_t *m )
 +{
-+	const qboolean busy = h9b.ask.what[0] || ( h9b.job.state && !Q_strcmp( h9b.job.state, "busy" ));
++	const qboolean busy = h9b.ask.what[0] || CL_H9ModGet_Busy();
 +
 +	if( !Q_strcmp( m->what, "hello" ))
 +	{
@@ -321,12 +322,7 @@ index 00000000..f7b93cc3
 +
 +		if( !Q_strcmp( m->what, "update" ) ? !have || have == m->version : have != 0 )
 +			return;
-+		// the downloads are the next piece of work
-+		memset( &h9b.job, 0, sizeof( h9b.job ));
-+		h9b.job.id = m->id;
-+		h9b.job.version = m->version;
-+		h9b.job.state = "failed";
-+		Q_strncpy( h9b.job.text, "This version of the game cannot fetch mods yet.", sizeof( h9b.job.text ));
++		CL_H9ModGet_Start( m->id, m->version ); // and the player is asked, once the release has been looked at
 +		H9B_Tell();
 +	}
 +}
@@ -401,7 +397,9 @@ index 00000000..f7b93cc3
 +			H9B_Do( &m );
 +		else Con_Reportf( "Browse Content: a message that is none was dropped\n" );
 +	}
-+	if( h9b.hello && h9b.changes != H9Mods_Changes( ))
++	// each time all mods are looked at: a download's percents wait for the second to be over
++	CL_H9ModGet_Job( &i );
++	if( h9b.hello && ( h9b.changes != H9Mods_Changes() || ( i != h9b.job && ( !CL_H9ModGet_Busy() || host.realtime >= h9b.next_tell ))))
 +		H9B_Tell();
 +
 +	if( h9b.open[0] )
@@ -453,8 +451,611 @@ index 00000000..f7b93cc3
 +void CL_H9Browse_Frame( void ) { }
 +
 +#endif
+diff --git a/engine/client/cl_h9modget.c b/engine/client/cl_h9modget.c
+new file mode 100644
+index 00000000..c14a5580
+--- /dev/null
++++ b/engine/client/cl_h9modget.c
+@@ -0,0 +1,580 @@
++/*
++cl_h9modget.c - H9: fetches a mod from havoc9.org's list, keeps the mods up to date and takes away the ones that were taken down
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++docs/MODS_BRIDGE.txt, sections 4 to 7. The engine asks and the updater does: H9XASH-Updater (tools/updater/h9mods.py), started
++hidden, checks the signatures, downloads and puts the files in place, with DeltaPatcher's code. They talk through ts_mods/.job/:
++
++  package.json   what havoc9.org says about the release      the engine writes it, for --mods check and --mods install
++  removed.txt    havoc9.org's list of mods taken down        the engine writes it, for --mods removed
++  stop           there: the download is to stop              the engine
++  state.txt      how it goes, "key value" on each line       the updater
++  gone.txt       the mods here that are on a good list       the updater
++
++One mod after the other:
++
++  h9_modget get <mod> <release>    the site is asked for the release, the updater checks it, the player is asked (the menu shows
++                                   the question from _h9modget)
++  h9_modget yes | no               the player's answer; the updater fetches it
++  h9_modget stop                   what was fetched so far stays, and the next try goes on from there
++  h9_modget seen                   the menu has shown why it failed
++
++In the menu and not in a game, ten seconds after the start and then once an hour, the list of mods taken down is read, and which
++releases are the newest. Nothing is asked when no mod from havoc9.org is installed, and only the mods' numbers are sent. A mod on the
++list goes through H9Mods_Remove, once the updater has found the list signed. A mod whose updates are automatic is fetched without a
++question, unless the site offers an older release than one that was here.
++*/
++
++#include "common.h"
++#include "client.h"
++#include "cl_motd.h"
++#include "net_ws.h"
++
++#if XASH_WIN32 && !XASH_EMSCRIPTEN && !XASH_DEDICATED
++
++#include "h9_mods.h"
++
++#define H9G_SITE      "https://havoc9.org"
++#define H9G_LOOK      0.25   // between two looks at state.txt
++#define H9G_CHECK_MAX 180.0  // the check fetches nothing: longer than this and it hangs
++#define H9G_FIRST     10.0
++#define H9G_EVERY     3600.0
++#define H9G_IDS       100    // in one question to the site
++
++typedef enum
++{
++	GET_IDLE = 0,
++	GET_PACKAGE, // the site is asked
++	GET_CHECK,   // the updater looks at what it said
++	GET_ASK,     // the player is asked
++	GET_FETCH,   // the updater downloads
++	GET_REMOVED, // the updater looks at the list of mods taken down
++} getstep_t;
++
++static CVAR_DEFINE( h9g_cv, "_h9modget", "", FCVAR_PRIVILEGED|FCVAR_READ_ONLY, "H9: the mod that is being fetched, for the menu: step, mod, release, percent, older, size, bytes to fetch, name, version, the version here, host, text (set by the engine, cl_h9modget.c)" );
++
++static struct
++{
++	getstep_t  step;
++	int        id, version;
++	qboolean   update;    // a release of it was here
++	qboolean   quiet;     // it updates by itself: no question, and a failure is a line in the console
++	qboolean   stopping;
++	int        ask_no;    // counts the questions to the site: an answer to an older one is none
++	HANDLE     proc;      // the updater
++	double     from, look;
++	int        changes;   // for the mods page
++	h9modjob_t job;       // what the page hears
++	char       name[64], label[36], have[36], host[256];
++	double     size, fetch;
++	qboolean   older;
++	double     next;      // the next look at the lists
++	qboolean   listing;   // one of them is on its way
++	qboolean   again;     // newer releases have been read: the automatic ones are next
++} get;
++
++/*
++==============================================================================
++
++THE UPDATER
++
++==============================================================================
++*/
++// hidden and at low priority, as cl_h9update.c starts it to compare the files
++static qboolean H9Get_Start( const char *what )
++{
++	char                dir[MAX_SYSPATH], exe[MAX_SYSPATH + 32], line[MAX_SYSPATH * 2 + 1024], loaded[256];
++	STARTUPINFOA        si;
++	PROCESS_INFORMATION pi;
++
++	if( !CL_H9Upd_Updater( dir, sizeof( dir ), exe, sizeof( exe )))
++		return false;
++	H9Mods_JobDrop( "state.txt" );
++	H9Mods_JobDrop( "stop" );
++	H9Mods_Loaded( get.id, loaded, sizeof( loaded ));
++	Q_snprintf( line, sizeof( line ), "\"%s\" --dir \"%s\" --mods %s --mod %d --mod-version %d --mods-in-use \"%s\" --game-pid %lu --no-color",
++		exe, dir, what, get.id, get.version, loaded, GetCurrentProcessId( ));
++	memset( &si, 0, sizeof( si ));
++	si.cb = sizeof( si );
++	memset( &pi, 0, sizeof( pi ));
++	if( !CreateProcessA( exe, line, NULL, NULL, FALSE, CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, NULL, dir, &si, &pi ))
++	{
++		Con_Reportf( "mods: the updater could not start (%lu)\n", GetLastError( ));
++		return false;
++	}
++	CloseHandle( pi.hThread );
++	get.proc = pi.hProcess;
++	get.from = get.look = host.realtime;
++	return true;
++}
++
++static qboolean H9Get_Ended( void )
++{
++	if( get.proc && WaitForSingleObject( get.proc, 0 ) != WAIT_OBJECT_0 )
++	{
++		if( get.step == GET_FETCH || host.realtime < get.from + H9G_CHECK_MAX )
++			return false;
++		TerminateProcess( get.proc, 1 );
++	}
++	if( get.proc )
++		CloseHandle( get.proc );
++	get.proc = NULL;
++	return true;
++}
++
++// the value of a key in the updater's state; "" for none
++static void H9Get_Key( const char *text, const char *key, char *value, size_t size )
++{
++	const size_t len = Q_strlen( key );
++
++	value[0] = 0;
++	for( ; text && *text; text = Q_strchr( text, '\n' ) ? Q_strchr( text, '\n' ) + 1 : NULL )
++	{
++		size_t n;
++
++		if( Q_strncmp( text, key, len ) || text[len] != ' ' )
++			continue;
++		text += len + 1;
++		n = strcspn( text, "\r\n" );
++		Q_strncpy( value, text, Q_min( n + 1, size ));
++		return;
++	}
++}
++
++/*
++==============================================================================
++
++WHAT THE MENU AND THE PAGE HEAR
++
++==============================================================================
++*/
++static void H9Get_Tell( void )
++{
++	static const char *const steps[] = { "", "asking", "asking", "ask", "busy", "" };
++	const char *step = get.quiet && get.step != GET_FETCH ? "" : steps[get.step];
++	char       text[1024];
++
++	if( !step[0] && get.job.state )
++		step = get.job.state;
++	text[0] = 0;
++	if( step[0] )
++		Q_snprintf( text, sizeof( text ), "\"%s\" \"%d\" \"%d\" \"%d\" \"%d\" \"%.0f\" \"%.0f\" \"%s\" \"%s\" \"%s\" \"%s\" \"%s\"", step, get.job.id, get.job.version,
++			get.job.percent, get.older, get.size, get.fetch, get.name, get.label, get.have, get.host, get.job.text );
++	if( Q_strcmp( h9g_cv.string, text ))
++		Cvar_DirectFullSet( &h9g_cv, text, FCVAR_PRIVILEGED|FCVAR_READ_ONLY );
++	get.changes++;
++}
++
++static void H9Get_Idle( void )
++{
++	get.step = GET_IDLE;
++	get.ask_no++;
++	memset( &get.job, 0, sizeof( get.job ));
++	H9Get_Tell();
++}
++
++static void H9Get_Fail( const char *why )
++{
++	const qboolean quiet = get.quiet;
++	int            i;
++
++	Con_Printf( "mods: %s was not fetched: %s\n", get.name[0] ? get.name : va( "mod %d", get.id ), why );
++	H9Get_Idle();
++	if( quiet )
++		return;
++	get.job.id = get.id;
++	get.job.version = get.version;
++	get.job.state = "failed";
++	Q_strncpy( get.job.text, why, sizeof( get.job.text ));
++	for( i = 0; get.job.text[i]; i++ )
++		if( get.job.text[i] == '"' )
++			get.job.text[i] = '\'';
++	H9Get_Tell();
++}
++
++/*
++==============================================================================
++
++ONE MOD
++
++==============================================================================
++*/
++static void H9Get_Package( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	const int  status = HTTP_MemoryStatus();
++	const char *refused = HTTP_MemoryRefused();
++	char       *text;
++	qboolean   good;
++
++	if( (int)(intptr_t)userdata != get.ask_no || get.step != GET_PACKAGE )
++		return;
++	if( !success || !data || !size )
++	{
++		H9Get_Fail( refused[0] ? refused : status == 401 ? "havoc9.org does not know this game's link." :
++			status == 403 ? "havoc9.org needs a Yes to its terms first, on the mods page." : status == 404 ? "This mod is not in the list any more." :
++			status == 429 ? "Too many tries. Wait a few minutes." : status == 503 ? "The mods list is closed at the moment." : "havoc9.org did not answer." );
++		return;
++	}
++	text = Mem_Malloc( host.mempool, size + 1 );
++	memcpy( text, data, size );
++	text[size] = 0;
++	good = H9Mods_JobWrite( "package.json", text );
++	Mem_Free( text );
++	if( !good )
++		H9Get_Fail( "ts_mods beside the game cannot be written." );
++	else if( !H9Get_Start( "check" ))
++		H9Get_Fail( "The game's updater is missing. Update the game, then try again." );
++	else get.step = GET_CHECK;
++}
++
++static qboolean H9Get_Begin( int id, int version, qboolean quiet )
++{
++	const int have = H9Mods_Version( id );
++
++	if( get.step != GET_IDLE || id <= 0 || version <= 0 || have == version )
++		return false;
++	get.name[0] = get.label[0] = get.have[0] = get.host[0] = 0;
++	get.size = get.fetch = 0;
++	get.older = false;
++	get.id = id;
++	get.version = version;
++	get.update = have != 0;
++	get.quiet = quiet;
++	get.stopping = false;
++	get.ask_no++;
++	memset( &get.job, 0, sizeof( get.job ));
++	get.job.id = id;
++	get.job.version = version;
++	get.job.state = "busy";
++	get.step = GET_PACKAGE;
++	if( !CL_H9Link_Post( va( "/api/mods/package/%d/%d", id, version ), "{}", H9Get_Package, (void *)(intptr_t)get.ask_no ))
++		H9Get_Fail( "This game is not linked to a havoc9.org account." );
++	else H9Get_Tell();
++	return true;
++}
++
++static void H9Get_Fetch( void )
++{
++	if( !H9Get_Start( "install" ))
++	{
++		H9Get_Fail( "The game's updater is missing. Update the game, then try again." );
++		return;
++	}
++	get.step = GET_FETCH;
++	H9Get_Tell();
++}
++
++static void H9Get_Counted( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++}
++
++// the updater has ended, or says how far it is
++static void H9Get_Look( void )
++{
++	const qboolean ended = H9Get_Ended();
++	char           *state = H9Mods_JobRead( "state.txt" );
++	char           step[16], word[32], why[200];
++
++	H9Get_Key( state, "id", word, sizeof( word ));
++	if( Q_atoi( word ) != get.id )
++		step[0] = 0;
++	else
++	{
++		H9Get_Key( state, "version", word, sizeof( word ));
++		H9Get_Key( state, "step", step, sizeof( step ));
++		if( Q_atoi( word ) != get.version )
++			step[0] = 0;
++	}
++
++	if( !ended )
++	{
++		if( get.step == GET_FETCH )
++		{
++			H9Get_Key( state, "percent", word, sizeof( word ));
++			if( Q_atoi( word ) != get.job.percent )
++			{
++				get.job.percent = bound( 0, Q_atoi( word ), 100 );
++				H9Get_Tell();
++			}
++		}
++	}
++	else if( !step[0] )
++		H9Get_Fail( "The game's updater does not know mods yet. Update the game, then try again." );
++	else if( !Q_strcmp( step, "failed" ))
++	{
++		H9Get_Key( state, "why", why, sizeof( why ));
++		H9Get_Fail( why );
++	}
++	else if( !Q_strcmp( step, "ask" ) && get.step == GET_CHECK )
++	{
++		H9Get_Key( state, "name", get.name, sizeof( get.name ));
++		H9Get_Key( state, "label", get.label, sizeof( get.label ));
++		H9Get_Key( state, "have", get.have, sizeof( get.have ));
++		H9Get_Key( state, "host", get.host, sizeof( get.host ));
++		H9Get_Key( state, "older", word, sizeof( word ));
++		get.older = word[0] == '1';
++		H9Get_Key( state, "size", word, sizeof( word ));
++		get.size = strtod( word, NULL );
++		H9Get_Key( state, "fetch", word, sizeof( word ));
++		get.fetch = strtod( word, NULL );
++		if( !get.quiet )
++		{
++			get.step = GET_ASK;
++			H9Get_Tell();
++		}
++		else if( get.older )
++			H9Get_Fail( "the site offers an older version than one that was here before" );
++		else H9Get_Fetch();
++	}
++	else if( !Q_strcmp( step, "done" ) && get.step == GET_FETCH )
++	{
++		H9Mods_Got( get.id, !get.update );
++		Con_Printf( "mods: %s %s is here, from the next start of the game\n", get.name, get.label );
++		CL_H9Link_Post( "/api/mods/installed", va( "{\"id\":%d,\"version\":%d,\"update\":%s}", get.id, get.version, get.update ? "true" : "false" ), H9Get_Counted, NULL );
++		H9Get_Idle();
++	}
++	else if( !Q_strcmp( step, "stopped" ))
++		H9Get_Idle();
++	else H9Get_Fail( "The game's updater broke off. Try again." );
++
++	if( state )
++		Mem_Free( state );
++}
++
++/*
++==============================================================================
++
++THE LISTS: taken down, and newer
++
++==============================================================================
++*/
++static void H9Get_Newest( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	char       text[4096];
++	const char *s = text;
++
++	get.listing = false;
++	if( !success || !data || size >= sizeof( text ))
++		return;
++	memcpy( text, data, size );
++	text[size] = 0;
++	// { "17": 43, "23": 4 }
++	while(( s = Q_strchr( s, '"' )) != NULL )
++	{
++		const int id = Q_atoi( ++s );
++
++		s += strspn( s, "0123456789" );
++		if( s[0] != '"' )
++			return;
++		s += 1 + strspn( s + 1, ": \t\r\n" );
++		H9Mods_SetNewest( id, Q_atoi( s ));
++	}
++	get.again = true;
++	H9Mods_Told();
++}
++
++static void H9Get_AskNewest( void )
++{
++	int  ids[H9G_IDS], i;
++	char url[1400];
++	const int n = H9Mods_Numbers( ids, H9G_IDS );
++
++	if( !n )
++		return;
++	Q_strncpy( url, H9G_SITE "/api/mods/updates?ids=", sizeof( url ));
++	for( i = 0; i < n; i++ )
++		Q_strncat( url, va( i ? ",%d" : "%d", ids[i] ), sizeof( url ));
++	get.listing = HTTP_GetToMemoryEx( url, H9Get_Newest, NULL, HTTP_MEM_PUBLIC_ONLY | HTTP_MEM_VERIFY_TLS );
++}
++
++// is a mod that is here on the list? Only then is it worth asking the updater who signed it
++static qboolean H9Get_Concerns( const char *text )
++{
++	int       ids[H9G_IDS], i;
++	const int n = H9Mods_Numbers( ids, H9G_IDS );
++
++	for( i = 0; i < n; i++ )
++		if( Q_strstr( text, va( "\ngone %d ", ids[i] )))
++			return true;
++	return false;
++}
++
++static void H9Get_Removed( const char *url, qboolean success, const byte *data, size_t size, void *userdata )
++{
++	char *text;
++
++	get.listing = false;
++	if( success && data && size && size <= 1048576 && get.step == GET_IDLE )
++	{
++		text = Mem_Malloc( host.mempool, size + 1 );
++		memcpy( text, data, size );
++		text[size] = 0;
++		if( H9Get_Concerns( text ) && H9Mods_JobWrite( "removed.txt", text ))
++		{
++			H9Mods_JobDrop( "gone.txt" );
++			get.id = get.version = 0;
++			if( H9Get_Start( "removed" ))
++				get.step = GET_REMOVED;
++		}
++		Mem_Free( text );
++	}
++	if( get.step != GET_REMOVED )
++		H9Get_AskNewest();
++}
++
++static void H9Get_TakeDown( void )
++{
++	char *text, *at, *why;
++
++	if( !H9Get_Ended( ))
++		return;
++	get.step = GET_IDLE;
++	if(( text = H9Mods_JobRead( "gone.txt" )) != NULL )
++	{
++		for( at = text; *at; )
++		{
++			char *end = at + strcspn( at, "\n" );
++			const int id = Q_atoi( at );
++
++			if( *end )
++				*end++ = 0;
++			if(( why = Q_strchr( at, ' ' )) != NULL )
++				H9Mods_Remove( id, why + 1 );
++			at = end;
++		}
++		Mem_Free( text );
++		H9Mods_JobDrop( "gone.txt" );
++		H9Mods_Told();
++	}
++	else
++	{
++		char *state = H9Mods_JobRead( "state.txt" ), why2[200];
++
++		H9Get_Key( state, "why", why2, sizeof( why2 ));
++		Con_Printf( S_WARN "mods: havoc9.org's list of removed mods does nothing here: %s\n", why2[0] ? why2 : "the game's updater does not know it yet" );
++		if( state )
++			Mem_Free( state );
++	}
++	H9Get_AskNewest();
++}
++
++/*
++==============================================================================
++
++FOR THE MODS PAGE (cl_h9browse.c)
++
++==============================================================================
++*/
++qboolean CL_H9ModGet_Start( int id, int version )
++{
++	return H9Get_Begin( id, version, false );
++}
++
++qboolean CL_H9ModGet_Busy( void )
++{
++	return get.step != GET_IDLE;
++}
++
++const h9modjob_t *CL_H9ModGet_Job( int *changes )
++{
++	*changes = get.changes;
++	return &get.job;
++}
++
++/*
++==============================================================================
++
++THE FRAME AND THE MENU'S COMMAND
++
++==============================================================================
++*/
++void CL_H9ModGet_Frame( void )
++{
++	int id, version;
++
++	if( get.step == GET_FETCH && get.quiet && !get.stopping && cls.state != ca_disconnected )
++	{
++		// nobody asked for it, and a game may need the line: it goes on from there another time
++		get.stopping = true;
++		H9Mods_JobWrite( "stop", "" );
++	}
++	if( get.step == GET_CHECK || get.step == GET_FETCH || get.step == GET_REMOVED )
++	{
++		if( host.realtime < get.look + H9G_LOOK )
++			return;
++		get.look = host.realtime;
++		if( get.step == GET_REMOVED )
++			H9Get_TakeDown();
++		else H9Get_Look();
++		return;
++	}
++	if( cls.key_dest != key_menu || cls.state != ca_disconnected || get.step != GET_IDLE || get.listing )
++		return;
++
++	if( !get.next )
++		get.next = host.realtime + H9G_FIRST;
++	if( host.realtime >= get.next )
++	{
++		get.next = host.realtime + H9G_EVERY;
++		if( H9Mods_Numbers( &id, 1 ))
++			get.listing = HTTP_GetToMemoryEx( H9G_SITE "/api/mods/removed", H9Get_Removed, NULL, HTTP_MEM_PUBLIC_ONLY | HTTP_MEM_VERIFY_TLS );
++	}
++	else if( get.again )
++	{
++		get.again = H9Mods_NextUpdate( &id, &version );
++		if( get.again )
++			H9Get_Begin( id, version, true );
++	}
++}
++
++static void H9Get_f( void )
++{
++	const char *what = Cmd_Argv( 1 );
++
++	if( !Q_strcmp( what, "get" ))
++		H9Get_Begin( Q_atoi( Cmd_Argv( 2 )), Q_atoi( Cmd_Argv( 3 )), false );
++	else if( !Q_strcmp( what, "yes" ) || !Q_strcmp( what, "no" ))
++	{
++		if( get.step != GET_ASK )
++			return;
++		if( what[0] == 'y' )
++			H9Get_Fetch();
++		else H9Get_Idle();
++	}
++	else if( !Q_strcmp( what, "stop" ))
++	{
++		if( get.step == GET_PACKAGE )
++			H9Get_Idle();
++		else if( get.step == GET_FETCH )
++			H9Mods_JobWrite( "stop", "" ); // and the updater ends
++	}
++	else if( !Q_strcmp( what, "seen" ))
++	{
++		if( get.step == GET_IDLE )
++			H9Get_Idle();
++	}
++	else Con_Printf( S_USAGE "h9_modget get <mod> <release>|yes|no|stop|seen\n" );
++}
++
++void CL_H9ModGet_Init( void )
++{
++	Cvar_RegisterVariable( &h9g_cv );
++	Cmd_AddRestrictedCommand( "h9_modget", H9Get_f, "H9: fetches a mod from havoc9.org's list (the menu's Browse Content runs it)" );
++}
++
++#else // the account link is Windows' own: elsewhere mods are put in by hand
++
++void CL_H9ModGet_Init( void ) { }
++void CL_H9ModGet_Frame( void ) { }
++
++#endif
+diff --git a/engine/client/cl_h9update.c b/engine/client/cl_h9update.c
+index a24ad216..a9c535d3 100644
+--- a/engine/client/cl_h9update.c
++++ b/engine/client/cl_h9update.c
+@@ -314,6 +314,12 @@ static qboolean H9Upd_GameDir( char *dir, size_t size )
+ 	return dir[0] != 0;
+ }
+ 
++// for the mods (cl_h9modget.c)
++qboolean CL_H9Upd_Updater( char *dir, size_t dirsize, char *exe, size_t size )
++{
++	return H9Upd_GameDir( dir, dirsize ) && H9Upd_Updater( dir, exe, size );
++}
++
+ static qboolean H9Upd_Checking( void )
+ {
+ #if XASH_WIN32
 diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
-index bf528429..02d95823 100644
+index bf528429..0e708ba9 100644
 --- a/engine/client/cl_main.c
 +++ b/engine/client/cl_main.c
 @@ -16,6 +16,7 @@ GNU General Public License for more details.
@@ -465,20 +1066,22 @@ index bf528429..02d95823 100644
  #include "cl_motd.h"
  #include "net_encode.h"
  #include "cl_tent.h"
-@@ -4374,6 +4375,8 @@ void Host_ClientFrame( void )
+@@ -4374,6 +4375,9 @@ void Host_ClientFrame( void )
  
  	// H9: on the way aboard a ship (cl_h9ships.c)
  	CL_H9Ships_Frame();
++	CL_H9ModGet_Frame(); // H9: mods from havoc9.org (cl_h9modget.c)
 +	CL_H9Browse_Frame(); // H9: Browse Content (cl_h9browse.c)
 +	H9Mods_Frame(); // H9: a start with mods that got this far was a good one
  	CL_H9LogoutFrame(); // H9: engine-h9-logout.patch
  
  	// catch changes video settings
-@@ -4424,6 +4427,7 @@ void CL_Init( void )
+@@ -4424,6 +4428,8 @@ void CL_Init( void )
  
  	ID_Init();
  	SteamBroker_Init();
 +	CL_H9Browse_Init(); // H9: Browse Content's window (cl_h9browse.c)
++	CL_H9ModGet_Init(); // H9: mods from havoc9.org (cl_h9modget.c)
  	CL_Motd_Init(); // H9: the splash MOTD's cl_h9_motd (cl_motd.c)
  
  	// client must be always initialized last so it can fetch all cvars
@@ -805,10 +1408,10 @@ index 5e9accd0..49d954b0 100644
  		return;
  
 diff --git a/engine/client/cl_motd.h b/engine/client/cl_motd.h
-index c019dcaa..6ad19f3a 100644
+index c019dcaa..39734e1f 100644
 --- a/engine/client/cl_motd.h
 +++ b/engine/client/cl_motd.h
-@@ -36,6 +36,20 @@ int CL_Motd_MouseFrame( qboolean mouse_active );
+@@ -36,6 +36,28 @@ int CL_Motd_MouseFrame( qboolean mouse_active );
  // IN_ActivateMouse asks first: true while the splash keeps the mouse off (it gives it back when it closes)
  qboolean CL_Motd_KeepsMouse( void );
  
@@ -826,6 +1429,14 @@ index c019dcaa..6ad19f3a 100644
 +void CL_H9Browse_Init( void );
 +void CL_H9Browse_Frame( void );
 +
++// what fetches a mod (cl_h9modget.c)
++struct h9modjob_s;
++qboolean CL_H9ModGet_Start( int id, int version );
++qboolean CL_H9ModGet_Busy( void );
++const struct h9modjob_s *CL_H9ModGet_Job( int *changes );
++void CL_H9ModGet_Init( void );
++void CL_H9ModGet_Frame( void );
++
  
  // ---- H9's engine-drawn panels -------------------------------------------------------------
  // The drawing kit the splash uses, for any other panel (needs client.h before this header), and a
@@ -841,6 +1452,18 @@ index 22e3a31e..553588fc 100644
  		Con_DrawVersion();
  		Con_DrawConsole();
  		Con_DrawDebug(); // must be last
+diff --git a/engine/client/client.h b/engine/client/client.h
+index 13199a04..36172ee9 100644
+--- a/engine/client/client.h
++++ b/engine/client/client.h
+@@ -816,6 +816,7 @@ qboolean CL_NetRequestSend( net_request_t *nr );
+ void CL_Escape_f( void );
+ void CL_H9Srv_Init( void ); // H9: the server browser's chain (cl_h9auth.c)
+ void CL_H9Upd_Init( void ); // H9: the main menu's Update Game (cl_h9update.c)
++qboolean CL_H9Upd_Updater( char *dir, size_t dirsize, char *exe, size_t size ); // H9: the game's folder and its updater; false: it has none
+ void CL_H9Ships_Init( void ); // H9: boarding a ship of the central roleplay store (cl_h9ships.c)
+ void CL_H9Ships_Frame( void );
+ const char *CL_H9Ships_Who( void );
 diff --git a/engine/common/filesystem_engine.c b/engine/common/filesystem_engine.c
 index 9ed62eb2..d8270bd3 100644
 --- a/engine/common/filesystem_engine.c
@@ -879,10 +1502,10 @@ index 9ed62eb2..d8270bd3 100644
  	Cmd_AddRestrictedCommand( "fs_find", FS_FindFile_f_, "find file across search pathes and show all occurences" );
 diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
 new file mode 100644
-index 00000000..7e388e78
+index 00000000..d7582ca0
 --- /dev/null
 +++ b/engine/common/h9_mods.c
-@@ -0,0 +1,1417 @@
+@@ -0,0 +1,1581 @@
 +/*
 +h9_mods.c - H9: mods in folders of their own, ts_mods\<mod>\
 +Copyright (C) 2026 HAVOC 9
@@ -907,6 +1530,8 @@ index 00000000..7e388e78
 +  ts_mods\local\<name>\maps\...    put in by hand
 +  ts_mods\starting.txt             there while a start with mods has not reached the menu yet
 +  ts_mods\shown.txt                what h9_mod list found, for the menu
++  ts_mods\.job\                    what the engine and the updater tell each other, and a download that is not whole yet (cl_h9modget.c)
++  ts_mods\known.txt                what the updater has accepted from havoc9.org, so that nothing older passes for new
 +
 +The folders are chosen once, at the start of the game, and added after the game's own (FS_LoadGameInfo), so a mod's file
 +wins over ts\. They are never searched for DLLs and never written to. A mod with one file that is not allowed is left out
@@ -947,6 +1572,7 @@ index 00000000..7e388e78
 +#define MODS_LIST   MODS_DIR "/mods.lst"
 +#define MODS_START  MODS_DIR "/starting.txt"
 +#define MODS_SHOWN  MODS_DIR "/shown.txt"
++#define MODS_JOB    MODS_DIR "/.job"
 +#define MODS_TERMS  "terms_seen.ini"
 +#define MODS_GAME   "ts"
 +#define MODS_MAX    256
@@ -992,10 +1618,14 @@ index 00000000..7e388e78
 +	qboolean marked;     // starting.txt is ours
 +	int      frames;
 +	int      changes;    // counts what the mods page wants to hear of
++	int      news;       // counts what the menu has to look at again
++	struct { int id, version; qboolean tried; } newest[MODS_MAX]; // the newest releases on havoc9.org, as last read
++	int      numnewest;
 +} mods;
 +
 +static CVAR_DEFINE( mods_note, "_h9mods_note", "", FCVAR_READ_ONLY, "H9: why the mods are left out in this game, for the menu" );
 +static CVAR_DEFINE( mods_wait, "_h9mods_wait", "0", FCVAR_READ_ONLY, "H9: how many changes to the mods wait for the next start, for the menu" );
++static CVAR_DEFINE( mods_news, "_h9mods_news", "0", FCVAR_READ_ONLY, "H9: goes up when the mods have changed without the menu, for the menu" );
 +static CVAR_DEFINE( mods_told, "_h9mods_told", "", FCVAR_READ_ONLY, "H9: which mod was removed and why, for the menu" );
 +
 +/*
@@ -1760,7 +2390,18 @@ index 00000000..7e388e78
 +	return n;
 +}
 +
-+// for the menu: a line for each mod in quoted words, see menus/Mods.cpp
++// the newest release of a mod on havoc9.org, when it is another than the one here; 0: none is known
++static int Mods_Newer( const h9mod_t *mod )
++{
++	int i;
++
++	for( i = 0; mod->id && i < mods.numnewest; i++ )
++		if( mods.newest[i].id == mod->id )
++			return mods.newest[i].version > mod->version ? mods.newest[i].version : 0;
++	return 0;
++}
++
++// for the menu: a line for each mod in quoted words, see controls/H9Mods.cpp
 +static void Mods_Show( void )
 +{
 +	const size_t size = MODS_MAX * 1200 + 1;
@@ -1788,7 +2429,7 @@ index 00000000..7e388e78
 +		Q_strncat( text, va( "\"%d\" \"%.0f\" \"%s\" ", mod->files, mod->bytes, holds ), size );
 +		Q_strncat( text, va( "\"%s\" \"%s\" ", mod->bad, mod->clash ), size );
 +		Q_strncat( text, va( "\"%d\" \"%d\" \"%s\" ", mod->self, mod->before, mod->beforelabel ), size );
-+		Q_strncat( text, va( "\"%s\"\n", Mods_Entry( pic, NULL ) == ENT_FILE ? pic : "" ), size );
++		Q_strncat( text, va( "\"%s\" \"%d\"\n", Mods_Entry( pic, NULL ) == ENT_FILE ? pic : "", Mods_Newer( mod )), size );
 +	}
 +	if( Mods_Entry( MODS_DIR, NULL ) == ENT_DIR )
 +		Mods_WriteText( MODS_SHOWN, text );
@@ -1812,6 +2453,23 @@ index 00000000..7e388e78
 +		return Mods_DeleteTree( va( MODS_DIR "/%d", mod->id ), 0 );
 +	return !Q_strncmp( mod->key, "local/", 6 ) && Mods_GoodName( mod->key + 6 ) && Mods_Entry( MODS_DIR "/local", NULL ) == ENT_DIR
 +		&& Mods_DeleteTree( va( MODS_DIR "/local/%s", mod->key + 6 ), 0 );
++}
++
++// what a download of it that did not end has left; 0: of any
++static void Mods_DropStarted( int id )
++{
++	const char *name, *mine = va( "%d-", id );
++	qboolean   again = true;
++	dirwalk_t  w;
++
++	while( again && Mods_Entry( MODS_DIR, NULL ) == ENT_DIR && Mods_Entry( MODS_JOB, NULL ) == ENT_DIR && Mods_DirOpen( &w, MODS_JOB ))
++	{
++		again = false;
++		while( !again && ( name = Mods_DirNext( &w )) != NULL )
++			if( name[0] >= '0' && name[0] <= '9' && ( !id || !Q_strncmp( name, mine, Q_strlen( mine ))))
++				again = Mods_DeleteTree( va( MODS_JOB "/%s", name ), 0 );
++		Mods_DirClose( &w );
++	}
 +}
 +
 +// now, or at the next start when it is in use. The list is read again after it.
@@ -1839,7 +2497,7 @@ index 00000000..7e388e78
 +void H9Mods_Remove( int id, const char *reason )
 +{
 +	h9mod_t  *mod;
-+	char     name[64], why[160], text[256];
++	char     name[64], why[160], text[512];
 +	qboolean later;
 +
 +	if( id <= 0 )
@@ -1848,11 +2506,13 @@ index 00000000..7e388e78
 +	if( !( mod = Mods_Find( va( "%d", id ))) || mod->id != id || mod->state == MOD_GONE )
 +		return;
 +	Q_strncpy( name, mod->name, sizeof( name ));
++	Mods_DropStarted( id );
 +	if( !Mods_Take( mod, &later ) || !reason )
 +		return;
 +
 +	Mods_Text( why, reason, sizeof( why ));
-+	Q_snprintf( text, sizeof( text ), "%s %s: %s", name, later ? "was taken down and goes at the next start" : "was taken down and removed", why );
++	Q_snprintf( text, sizeof( text ), "%s%s%s %s: %s", mods_told.string, mods_told.string[0] ? ". " : "", name,
++		later ? "was taken down and goes at the next start" : "was taken down and removed", why );
 +	Cvar_FullSet( mods_told.name, text, FCVAR_READ_ONLY );
 +}
 +
@@ -1860,6 +2520,7 @@ index 00000000..7e388e78
 +{
 +	int i;
 +
++	Mods_DropStarted( 0 );
 +	Mods_Read();
 +	for( i = 0; i < mods.count; )
 +	{
@@ -2167,6 +2828,131 @@ index 00000000..7e388e78
 +/*
 +==============================================================================
 +
++THE DOWNLOADS (cl_h9modget.c)
++
++==============================================================================
++*/
++static qboolean Mods_MakeDir( const char *path )
++{
++	if( Mods_Entry( path, NULL ) == ENT_NONE )
++#if XASH_WIN32
++		CreateDirectoryA( path, NULL );
++#else
++		mkdir( path, 0755 );
++#endif
++	return Mods_Entry( path, NULL ) == ENT_DIR;
++}
++
++qboolean H9Mods_JobWrite( const char *name, const char *text )
++{
++	return Mods_MakeDir( MODS_DIR ) && Mods_MakeDir( MODS_JOB ) && Mods_WriteText( va( MODS_JOB "/%s", name ), text );
++}
++
++char *H9Mods_JobRead( const char *name )
++{
++	return Mods_ReadText( va( MODS_JOB "/%s", name ));
++}
++
++void H9Mods_JobDrop( const char *name )
++{
++	if( Mods_Entry( va( MODS_JOB "/%s", name ), NULL ) != ENT_NONE )
++		Mods_DeleteFile( va( MODS_JOB "/%s", name ));
++}
++
++// the releases of a mod that this game reads its files from: "42", or "41,42" after an update and a fs_rescan
++void H9Mods_Loaded( int id, char *text, size_t size )
++{
++	const char *root = va( MODS_DIR "/%d/", id );
++	int        i;
++
++	text[0] = 0;
++	for( i = 0; i < mods.nummounts; i++ )
++		if( !Q_strnicmp( mods.mounts[i], root, Q_strlen( root )))
++			Q_strncat( text, va( "%s%s", text[0] ? "," : "", mods.mounts[i] + Q_strlen( root )), size );
++}
++
++// the menu looks again
++void H9Mods_Told( void )
++{
++	Mods_Read();
++	Mods_Show();
++	Cvar_FullSet( mods_news.name, va( "%d", ++mods.news ), FCVAR_READ_ONLY );
++}
++
++// a release is in its folder and in the record. A new mod is on, and on top: it was fetched to be seen
++void H9Mods_Got( int id, qboolean fresh )
++{
++	h9mod_t *mod, *copy;
++
++	Mods_Read();
++	mod = Mods_Find( va( "%d", id ));
++	if( mod && ( fresh || mod->state == MOD_GONE ))
++	{
++		copy = Mem_Malloc( host.mempool, sizeof( *copy ));
++		*copy = *mod;
++		memmove( &mods.mod[1], &mods.mod[0], ( mod - mods.mod ) * sizeof( *mod ));
++		mods.mod[0] = *copy;
++		mods.mod[0].state = MOD_ON;
++		Mem_Free( copy );
++		Mods_Save();
++	}
++	H9Mods_Told();
++}
++
++void H9Mods_SetNewest( int id, int version )
++{
++	int i;
++
++	for( i = 0; i < mods.numnewest && mods.newest[i].id != id; i++ );
++	if( id <= 0 || version <= 0 || i == MODS_MAX )
++		return;
++	if( i == mods.numnewest )
++		mods.numnewest++;
++	else if( mods.newest[i].version == version )
++		return;
++	mods.newest[i].id = id;
++	mods.newest[i].version = version;
++	mods.newest[i].tried = false;
++}
++
++// a mod whose updates are automatic and that has one; each release once in a game
++qboolean H9Mods_NextUpdate( int *id, int *version )
++{
++	int i, j;
++
++	Mods_Read();
++	for( i = 0; i < mods.count; i++ )
++	{
++		const h9mod_t *mod = &mods.mod[i];
++
++		if( mod->state == MOD_GONE || !mod->self || !Mods_Newer( mod ))
++			continue;
++		for( j = 0; mods.newest[j].id != mod->id; j++ );
++		if( mods.newest[j].tried )
++			continue;
++		mods.newest[j].tried = true;
++		*id = mod->id;
++		*version = mods.newest[j].version;
++		return true;
++	}
++	return false;
++}
++
++// the mods from havoc9.org that are here
++int H9Mods_Numbers( int *ids, int max )
++{
++	int i, n = 0;
++
++	Mods_Read();
++	for( i = 0; i < mods.count && n < max; i++ )
++		if( mods.mod[i].id && mods.mod[i].state != MOD_GONE )
++			ids[n++] = mods.mod[i].id;
++	return n;
++}
++
++/*
++==============================================================================
++
 +THE MENU'S COMMAND
 +
 +==============================================================================
@@ -2296,16 +3082,17 @@ index 00000000..7e388e78
 +	Cvar_RegisterVariable( &mods_note );
 +	Cvar_RegisterVariable( &mods_wait );
 +	Cvar_RegisterVariable( &mods_told );
++	Cvar_RegisterVariable( &mods_news );
 +	Cmd_AddRestrictedCommand( "h9_mod", Mods_f, "H9: the mods in ts_mods: h9_mod list|restart|alloff|removeall [local], or on|off|up|down|back|auto|ask|remove <mod> (the menu's Browse Content runs it)" );
 +}
 +
 +#endif // !XASH_DEDICATED && !XASH_EMSCRIPTEN
 diff --git a/engine/common/h9_mods.h b/engine/common/h9_mods.h
 new file mode 100644
-index 00000000..a2e1c397
+index 00000000..4acce5f1
 --- /dev/null
 +++ b/engine/common/h9_mods.h
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,45 @@
 +/*
 +h9_mods.h - H9: mods in folders of their own (h9_mods.c)
 +*/
@@ -2333,6 +3120,17 @@ index 00000000..a2e1c397
 +int H9Mods_Version( int id );
 +void H9Mods_Switch( int id, qboolean on );
 +void H9Mods_PageState( char *text, size_t size, const char *game, const h9modjob_t *job );
++
++// for the downloads (cl_h9modget.c)
++qboolean H9Mods_JobWrite( const char *name, const char *text ); // a file in ts_mods/.job
++char *H9Mods_JobRead( const char *name ); // NULL: there is none; Mem_Free
++void H9Mods_JobDrop( const char *name );
++void H9Mods_Loaded( int id, char *text, size_t size );
++void H9Mods_Got( int id, qboolean fresh );
++void H9Mods_SetNewest( int id, int version );
++qboolean H9Mods_NextUpdate( int *id, int *version );
++int H9Mods_Numbers( int *ids, int max );
++void H9Mods_Told( void );
 +#else
 +static inline void H9Mods_Init( void ) { }
 +static inline void H9Mods_Mount( void ) { }

@@ -70,6 +70,7 @@ Options (H9XASH-Updater.exe --help lists them all):
                      --mod-version <number> (and --mods-in-use, --game-pid): checks the release havoc9.org described in
                      ts_mods\.job\package.json (the approval of the mod, its author's signature, the names and kinds of its
                      files), and with "install" fetches it from its author's host and puts it in ts_mods\<mod>\<release>.
+                     --mods removed checks who signed the list of mods taken down (ts_mods\.job\removed.txt).
                      How it goes is in ts_mods\.job\state.txt. It asks nothing, the game has asked before, and it writes
                      nothing outside ts_mods. The download and the signatures are DeltaPatcher's, tools\deltapatcher; an exe
                      built without that submodule says so and does everything else.

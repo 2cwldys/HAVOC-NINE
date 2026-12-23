@@ -1916,9 +1916,10 @@ def parse_args(argv):
                    help='first wait until this process has ended (the game that started the update), at most 120 seconds')
     p.add_argument('--launch', action='store_true',
                    help='start the game from the folder when the update is over, whether it worked or not')
-    p.add_argument('--mods', choices=('check', 'install'),
+    p.add_argument('--mods', choices=('check', 'install', 'removed'),
                    help='for the game\'s Browse Content: look at the mod release in <folder>/ts_mods/.job/package.json, or '
-                        'download it too and put it in ts_mods; how it goes is in state.txt beside it. It asks nothing and '
+                        'download it too and put it in ts_mods, or look at the list of mods taken down in removed.txt '
+                        'there; how it goes is in state.txt beside it. It asks nothing and '
                         'touches nothing outside ts_mods')
     p.add_argument('--mod', type=int, default=0, help='with --mods: the mod\'s number on havoc9.org')
     p.add_argument('--mod-version', type=int, default=0, help='with --mods: the release\'s number')
@@ -2065,7 +2066,7 @@ def run(args):
         return run_check_json(args, install, cache, os.path.join(install, STATE_DIR))
     if args.mods:
         args.no_pause, args.launch = True, False
-        if not args.dir or not 0 < args.mod <= h9mods.MAX_ID or not 0 < args.mod_version <= h9mods.MAX_ID:
+        if not args.dir or args.mods != 'removed' and not (0 < args.mod <= h9mods.MAX_ID and 0 < args.mod_version <= h9mods.MAX_ID):
             raise UpdaterError('--mods needs --dir, --mod and --mod-version.')
         return h9mods.run(args.dir, args.mods, args.mod, args.mod_version,
                           [int(n) for n in args.mods_in_use.split(',') if n.isdigit()], args.game_pid)

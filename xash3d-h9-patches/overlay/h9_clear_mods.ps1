@@ -146,7 +146,10 @@ if ($Do -eq 'off') {
     if ($site.Count) {
         $yes = $true
         if ($ask) { $yes = (Read-Host ('Delete the {0} from havoc9.org ({1})? No copy is kept. y or n' -f $site.Count, (Show-Size ($site | Measure-Object Size -Sum).Sum))) -eq 'y' }
-        if ($yes) { $which += $site }
+        if ($yes) {
+            $which += $site
+            if ((Get-Kind ($Mods + '\.job')) -ne 'none') { Remove-Tree ($Mods + '\.job') }   # downloads that were not finished
+        }
     }
     if ($byHand.Count) {
         $yes = [bool]$Local

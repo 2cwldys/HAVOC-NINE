@@ -107,7 +107,10 @@ delete)
 	if [ ${#SITE[@]} -gt 0 ]; then
 		answer=y
 		if [ $ASK = 1 ]; then read -r -p "Delete the ${#SITE[@]} from havoc9.org? No copy is kept. y or n: " answer; fi
-		if [ "$answer" = y ] || [ "$answer" = Y ]; then WHICH+=("${SITE[@]}"); fi
+		if [ "$answer" = y ] || [ "$answer" = Y ]; then
+			WHICH+=("${SITE[@]}")
+			rm -rf --one-file-system -- "$MODS/.job"   # downloads that were not finished
+		fi
 	fi
 	if [ ${#HAND[@]} -gt 0 ]; then
 		answer=n

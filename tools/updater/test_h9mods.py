@@ -368,6 +368,37 @@ def test_cut(g):
     check(s['step'] == 'failed' and 'Another copy' in s['why'], 'two at a time', s)
 
 
+def test_removed(g):
+    print('the taken-down list')
+
+    def texts(gone=((17, 'the author asked'),), serial=5, kserial=1, key=OTHER, by=APPROVAL, signer=OTHER):
+        k = by.line('H9MODS-LISTKEY 1\nserial %d\nissued 1766000000\nkey %s %s\n' % (kserial, h9mods.key_id(key.raw), base64.b64encode(key.raw).decode()))
+        return k + '\n' + signer.line('H9MODS-REMOVED 1\nserial %d\nissued 1766000000\n%s'
+                                      % (serial, ''.join('gone %d 1766000000 %s\n' % g for g in gone)))
+
+    def go(text):
+        g.write('ts_mods/.job/removed.txt', text.encode())
+        if os.path.exists(g.path('ts_mods/.job/gone.txt')):
+            os.remove(g.path('ts_mods/.job/gone.txt'))
+        h9mods.run(g.dir, 'removed', 0, 0)
+        return g.state()['step'], g.read('ts_mods/.job/gone.txt')
+
+    g.write('ts_mods/17/record.txt', b'id 17\n')
+    good = texts()
+    for what, text in (('nothing', ''), ('no signatures', 'gone 17 1 x\n'), ('a list key we did not sign', texts(by=OTHER)),
+                       ('a list signed by another key', texts(signer=AUTHOR)), ('a list signed by the approval key', texts(signer=APPROVAL)),
+                       ('another number put in', good.replace('gone 17', 'gone 18')), ('a line more', good.replace('gone 17', 'gone 3 1 x\ngone 17')),
+                       ('something after it', good + 'x'), ('a word unknown', texts(gone=()).replace('issued', 'granted'))):
+        check(go(text) == ('failed', None), what)
+    check(go(good) == ('done', b'17 the author asked\n'), 'a good one', go(good))
+    check(go(texts(gone=((3, 'x'), (17, 'a";quit')), serial=6)) == ('done', b'17 aquit\n'), 'only what is here is named, in words the game can show')
+    check(go(good)[0] == 'failed', 'an old one played back')
+    check(go(texts(gone=(), serial=7)) == ('done', b''), 'an empty one')
+    check(go(texts(serial=8, kserial=2, key=AUTHOR, signer=AUTHOR))[0] == 'done' and go(texts(serial=9))[0] == 'failed',
+          'a new list key, and the old one after it')
+    check(os.path.exists(g.path('ts_mods/17/record.txt')), 'nothing was deleted by it')
+
+
 def test_program(g):
     print('through H9XASH-Updater')
     import h9xash_updater as up
@@ -393,7 +424,7 @@ def main():
     h9mods.resolve = lambda host, port: ['93.184.216.34'] if (host, port) == (HOST, 443) else []
     h9mods.dial = lambda address, port, timeout: socket.create_connection(srv.server_address, timeout)
     h9mods.h9tls._contexts = lambda: [Plain()]
-    for n, test in enumerate((test_refused, test_life, test_cut, test_program)):
+    for n, test in enumerate((test_refused, test_life, test_cut, test_removed, test_program)):
         test(Game(os.path.join(work, 'game%d' % n)))
     srv.shutdown()
     print('%d wrong' % len(FAILS) if FAILS else 'all well')

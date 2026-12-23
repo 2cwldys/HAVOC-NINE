@@ -1,4 +1,5 @@
 """h9mods.py -- mods from havoc9.org for the game's Browse Content: checks one, asks nothing itself, downloads and puts it in place.
+Also the list of mods that were taken down: who signed it.
 
 The game starts this hidden, as H9XASH-Updater --mods check, and after the player's Yes as --mods install (docs/MODS_BRIDGE.txt,
 sections 4, 5 and 7). Before it does, it has written what havoc9.org said about the release into <game>/ts_mods/.job/package.json.
@@ -8,6 +9,9 @@ What this finds goes into <game>/ts_mods/.job/state.txt, one "key value" on a li
   id version name label host size fetch files older have    what the question says; all of it from the signed texts
   percent   while fetching
   why       in plain words, after failed
+
+--mods removed looks at the taken-down list, which the game has put into <game>/ts_mods/.job/removed.txt, and writes the numbers of the
+mods that are here and on it, with the reason, into .job/gone.txt ("17 why"). It deletes nothing: the game has the one routine for that.
 
 The release itself is DeltaPatcher's (tools/deltapatcher, github.com/2cwldys/deltapatcher): its manifest, its signature, its download,
 its resume and its checks are the code of that repository. Here is only what is HAVOC 9's own round it:
@@ -181,13 +185,14 @@ def whole(text, most=MAX_ID):
 
 
 class Known(object):
-    """ts_mods/known.txt: for each mod the serial of its AUTHOR text and the "published" of its newest release that were accepted here."""
+    """ts_mods/known.txt: for each mod the serial of its AUTHOR text and the "published" of its newest release that were accepted here; and,
+    with 0 for the mod, the serials of the taken-down list and of its key."""
 
     def __init__(self, mods):
         self.path = os.path.join(mods, KNOWN)
         self.rows = {}
         for line in read_text(self.path, 4 << 20).splitlines():
-            m = re.fullmatch(r'(author|newest) (\d{1,10}) (\d{1,12})', line.strip())
+            m = re.fullmatch(r'(author|newest|listkey|removed) (\d{1,10}) (\d{1,12})', line.strip())
             if m:
                 self.rows[m.group(1), int(m.group(2))] = int(m.group(3))
 
@@ -227,6 +232,34 @@ def read_author(text, mod, approval, signing):
     if not signed_by(text, m.start(5), m.group(6), m.group(7), approval, signing):
         raise Refused('The approval of this mod is not signed by HAVOC 9.')
     return int(m.group(2)), m.group(3), signing.parse_key(m.group(4))
+
+
+_LISTKEY = re.compile(r'H9MODS-LISTKEY 1\nserial ([0-9]{1,10})\nissued [0-9]{1,12}\nkey ([0-9a-f]{16}) ([A-Za-z0-9+/]{43}=)\n'
+                      r'(sig ([0-9a-f]{16}) ([A-Za-z0-9+/]{86}==)\n)\n')
+_REMOVED = re.compile(r'H9MODS-REMOVED 1\nserial ([0-9]{1,10})\nissued [0-9]{1,12}\n((?:gone [1-9][0-9]{0,9} [0-9]{1,12} [\x20-\x7e]{1,120}\n)*)'
+                      r'(sig ([0-9a-f]{16}) ([A-Za-z0-9+/]{86}==)\n)')
+
+
+def read_removed(text, approval, known, signing):
+    """{mod: why} of the taken-down list. The approval key names the list key, the list key signs the list, and neither text may be older
+    than one that was accepted here before."""
+    k = _LISTKEY.match(text)
+    if not k or not signed_by(text, k.start(4), k.group(5), k.group(6), approval, signing):
+        raise Refused('The list of removed mods is not signed by HAVOC 9.')
+    raw, rest = base64.b64decode(k.group(3)), text[k.end():]
+    m = _REMOVED.fullmatch(rest)
+    if k.group(2) != key_id(raw) or not m or not signed_by(rest, m.start(3), m.group(4), m.group(5), raw, signing):
+        raise Refused('The list of removed mods is not signed with its key.')
+    if int(k.group(1)) < known.get('listkey', 0) or int(m.group(1)) < known.get('removed', 0):
+        raise Refused('The list of removed mods is an old one.')
+    known.raise_to('listkey', 0, int(k.group(1)))
+    known.raise_to('removed', 0, int(m.group(1)))
+    out = {}
+    for line in m.group(2).splitlines():
+        _gone, mod, _at, why = line.split(' ', 3)
+        if whole(mod):
+            out[int(mod)] = game_text(why, 120) or 'no reason was given'
+    return out
 
 
 # ---- what a mod may hold (the same rules as h9web/modules/mods/rules.js and engine/common/h9_mods.c) --------------------------------------
@@ -546,6 +579,18 @@ class Job(object):
                          older=str(int(self.older)), fetch=str(self.to_fetch()),
                          have=game_text(self.release(have).get('label', '') or have, 32) if have else '')
 
+    # -- the taken-down list
+
+    def removed(self):
+        signing = deltapatcher()[2]
+        if not APPROVAL_KEY:
+            raise Refused('This version of the game does not know HAVOC 9\'s approval key.')
+        known = Known(self.mods)
+        gone = read_removed(read_text(os.path.join(self.dir, 'removed.txt'), 1 << 20), signing.parse_key(APPROVAL_KEY), known, signing)
+        known.save()
+        write_whole(os.path.join(self.dir, 'gone.txt'), ''.join('%d %s\n' % (n, why) for n, why in sorted(gone.items())
+                                                                if os.path.lexists(os.path.join(self.mods, str(n)))).encode('ascii'))
+
     # -- what is on the disk
 
     def record(self):
@@ -753,7 +798,7 @@ def say(e):
 
 
 def run(game, what, mod, version, in_use=(), pid=0):
-    """--mods check or --mods install. 0: state.txt says how it went, well or not."""
+    """--mods check, install or removed (which has no mod and no version). 0: state.txt says how it went, well or not."""
     try:
         job = Job(game, mod, version, in_use, pid)
         job.tell('checking')
@@ -761,11 +806,12 @@ def run(game, what, mod, version, in_use=(), pid=0):
         print('mods: %s' % e)
         return 1
     try:
-        job.check()
-        if what == 'check':
-            job.tell('ask')
+        if what == 'removed':
+            job.removed()
+            job.tell('done')
         else:
-            job.install()
+            job.check()
+            job.tell('ask') if what == 'check' else job.install()
     except Refused as e:
         job.tell('failed', why=e)
     except Exception as e:  # the game has to hear of it, whatever it is

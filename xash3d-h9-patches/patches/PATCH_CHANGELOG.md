@@ -153,8 +153,8 @@ about the first kind:
 | 104 | `engine-h9-nrbatch.patch` | `ref/gl/gl_nruniform.c`, `gl_nruniform.h` (new), `gl_newrender.c` (`R_NewRenderStudioMeshes` new), `gl_studio.c`, `gl_local.h` | `h9_nr_batch` (0, the default: nothing changes). 1: the new renderer hands a model to the graphics driver in whole meshes and does not send a setting its shader has already. Not in the shipped ref_gl.dll yet. The last ref/gl patch of the chain |
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 | 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
-| 107 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/client/cl_h9browse.c` (new), `engine/client/cl_motd.c` and `.h` (the view lent to Browse Content), `engine/client/cl_view.c` (`V_PostRender`), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`, `CL_Init`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Windows: `h9_browse` shows havoc9.org's mods page in the menu through `h9webview.dll` (API 5), docs/MODS_BRIDGE.txt. Not in a dedicated server and not in the browser build. The last engine patch of the chain; the menu patch 108 comes after it |
-| 108 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
+| 107 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/client/cl_h9browse.c` and `cl_h9modget.c` (new), `engine/client/cl_h9update.c` (`CL_H9Upd_Updater`), `engine/client/cl_motd.c` and `.h` (the view lent to Browse Content), `engine/client/cl_view.c` (`V_PostRender`), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`, `CL_Init`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Windows: `h9_browse` shows havoc9.org's mods page in the menu through `h9webview.dll` (API 5), docs/MODS_BRIDGE.txt, and `h9_modget` has H9XASH-Updater fetch a mod, update it or say which ones were taken down. Not in a dedicated server and not in the browser build. The last engine patch of the chain; the menu patch 108 comes after it |
+| 108 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, Update it, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3678,8 +3678,8 @@ dialogs, 640 x 480 to 2560 x 1080, 0, 4 and 20 mods, together with the real `h9_
 ### 2026-12-22 -- engine-h9-mods.patch, mainui-h9-mods.patch and h9webview.dll (API 5): the mods page in the menu
 
 **What it does.** The Browse tab shows https://havoc9.org/mods/ inside the menu, signed in as the account this game is linked
-to, and the page can ask the game to turn a mod on or off or to uninstall one (docs/MODS_BRIDGE.txt). Installing answers that
-this version cannot fetch mods yet: the downloads are the next piece. While the site's part is closed the tab says that the
+to, and the page can ask the game to turn a mod on or off or to uninstall one (docs/MODS_BRIDGE.txt). Installing came
+after this, see the next entry. While the site's part is closed the tab says that the
 list is not open yet.
 
 **h9webview.dll.** `H9WV_OpenMods` opens the view for those pages and no others: the address is in the DLL, the ticket goes
@@ -3702,3 +3702,28 @@ and size from the game's own record. A page that failed is not opened again by i
 **Tried** offline: the bridge in a test DLL with stand-ins (50 checks, among them 20000 messages with random faults), the
 menu's states in the renderer that paints into a picture, and the 67 checks of `h9_mods.c` again. NOT tried: the window with
 a real page, a splash with the new h9webview.dll, and a start of the game. Not in the shipped files.
+
+### 2026-12-22 -- engine-h9-mods.patch and mainui-h9-mods.patch: mods are fetched, updated and taken down
+
+**What it does.** Install and Update, on havoc9.org's page or under Installed, fetch the mod. The game asks the site for the
+release, H9XASH-Updater checks who signed it and what is in it, and the menu asks the player: name, version, size, whose
+server the files come from, that this server sees his internet address, that HAVOC 9 does not host them, own risk. An older
+release says so in its first line. After the Yes the files come from the author's server, with a bar, Stop, and going on later
+from where it was. A new mod is on and at the top of the list, from the next start of the game.
+
+**cl_h9modget.c (new, Windows: the account link is Windows' own).** The engine asks the site and starts the updater hidden
+(`--mods check`, `install`, `removed`; tools/updater/h9mods.py with DeltaPatcher's client); they talk through files in
+`ts_mods/.job/`. No signature is judged in the engine. In the menu, ten seconds after the start and then once an hour, it reads the
+list of mods taken down and the newest releases, only when a mod from havoc9.org is installed. A mod on a list with a good
+signature is removed through `H9Mods_Remove`, with one line that says which and why; one that is in use goes at the next start.
+Updates set to automatic are fetched without a question, never an older release, and stop when a game begins.
+
+**The approval key is not built in yet** (tools/updater/h9mods.py, APPROVAL_KEY), so the updater refuses every mod for now. A
+game whose updater is older than this says that the game has to be updated first.
+
+**Also.** Uninstall, Uninstall all and clear_mods take away what an unfinished download has left.
+
+**Tried** offline: engine code in a test DLL with the updater's own code and a stand-in for the site and for the author's
+server (44 checks from the page's message to the files on the disk, taken down and gone at the next start), the 51 and 67 checks
+of before, and the menu's states in the renderer that paints into a picture. NOT tried: the game, the updater as an exe, the
+real site. Not in the shipped files.
