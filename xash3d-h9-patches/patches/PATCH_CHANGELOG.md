@@ -153,6 +153,7 @@ about the first kind:
 | 104 | `engine-h9-nrbatch.patch` | `ref/gl/gl_nruniform.c`, `gl_nruniform.h` (new), `gl_newrender.c` (`R_NewRenderStudioMeshes` new), `gl_studio.c`, `gl_local.h` | `h9_nr_batch` (0, the default: nothing changes). 1: the new renderer hands a model to the graphics driver in whole meshes and does not send a setting its shader has already. Not in the shipped ref_gl.dll yet. The last ref/gl patch of the chain |
 | 105 | `engine-h9-banid.patch` | `engine/server/sv_filter.c` (`SV_H9BareID`, `SV_H9WholeID`, `SV_H9SameID`, `SV_H9HasID`, `SV_H9Gone`, `SV_H9FindGone`, `SV_H9AddID`, `SV_H9ReadIDs` new, `SV_RemoveID`, `SV_CheckID`, `SV_BanID_f`, `SV_ListID_f`, `SV_RemoveID_f`, `SV_WriteID_f`, `SV_ShutdownIDFilter`), `sv_client.c` (`SV_DropClient`), `server.h` | a ban by id holds, on EVERY server: `banid` and `removeid` take "ID_..." (what this engine gives a plugin as the player's id; 28 of its 32 characters are enough, as amx_ban's texts end there), `banid` takes "#<user id>", a player who left within the last minute, and a whole id of somebody who is not there; `banned.cfg` is read again after a restart (as a list, never run as a config). It stands before `engine-h9-outs.patch` in the chain |
 | 106 | `mainui-h9-menuhelm.patch` | `controls/H9MenuLogo.cpp` and `.h` (new), `menus/Main.cpp` (`CMenuMain::_Init`), `menus/VideoOptions.cpp`, `BaseMenu.cpp` and `.h` (cvars `ui_menu_logo`, `ui_menu_smoke`, `ui_menu_smoke_strength`) | the main menu has the website's header over its first row: the H9 helmet whose eyes follow the mouse, HAVOC 9 beside it, and smoke behind the writing that the mouse stirs. Not while a game runs. Two switches in Video options. Pictures `ts/gfx/vgui/h9_logo_*.tga` (`tools/make_menu_logo.py`). After `mainui-h9-viewdist.patch` and `mainui-h9-tlsreason.patch` |
+| 107 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Not in a dedicated server and not in the browser build. The last engine patch of the chain |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3631,3 +3632,23 @@ game itself, the menu over a running game (left out by code), and the browser bu
 The smoke from all sides: out of the game, over 60 seconds, the four quarters have 13.2, 12.4, 13.3 and 13.9 of 255 on average (before: 17.1, 12.0,
 9.4 and 11.9), at the worst moment one has 2.3 times as much as another (before: 11.7), 1.3 ms of CPU a frame at 60 frames a second (before: 0.7).
 Started once in the menu with the new renderer at 1920x1080, exit 0. Not tried: the frame time in the game.
+
+### 2026-12-22 -- engine-h9-mods.patch: mods in folders of their own (new)
+
+What changed: see row 107. `docs/MODS_BRIDGE.txt`, section 7, has the folders and the files a mod may hold.
+The list `ts_mods/mods.lst` says which mods are on and in what order; what is changed counts from the next start.
+A start with mods writes `ts_mods/starting.txt` and removes it after 60 drawn frames: found again at the next start, the mods stay
+out of that one and the menu says why. A mod with a config is left out whole because the engine runs `ts.rc` and `userconfig.cfg` from whatever
+folder has them. Removing takes a mod's number and nothing else, deletes only `ts_mods/<number>/`, does not follow links and does not touch
+`ts_mods/local/`; a mod in use goes at the next start. The same routine is for Uninstall and for mods havoc9.org has taken down.
+`h9_mod` lists what it finds into `ts_mods/shown.txt`, which the menu reads.
+`terms_seen.ini` holds the version of the mods pages' terms that the site has stored the account's Yes to (`H9Mods_Terms`, `H9Mods_SetTerms`;
+the message that calls them comes with the window).
+
+Why: asked for by the owner: a mod browser that does not put files into the game's folder and can take a mod out whole.
+
+Verified: `h9_mods.c` out of the game, as a DLL in a test: 66 cases, no fault (order and flags, the marker, `-nomods`, 21 kinds of forbidden files
+and names, a link inside a mod, as the mod's folder, as `local` and as `ts_mods` itself, removing a mod in use, read-only files, names that lead out,
+Uninstall all with and without the hand-made ones, going back a release, a damaged record, `terms_seen.ini` missing and broken).
+A folder given to the engine with the same flags, once in the game: its file wins over `ts/`, a DLL in it is not loaded. `xash.dll` compiles.
+NOT tried yet: a start of the game with this patch. Not in the shipped xash.dll.

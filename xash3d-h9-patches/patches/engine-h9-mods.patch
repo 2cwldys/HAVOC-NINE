@@ -1,0 +1,1410 @@
+diff --git a/engine/client/cl_main.c b/engine/client/cl_main.c
+index bf528429..e5dd8964 100644
+--- a/engine/client/cl_main.c
++++ b/engine/client/cl_main.c
+@@ -16,6 +16,7 @@ GNU General Public License for more details.
+ #include <inttypes.h>
+ #include "common.h"
+ #include "client.h"
++#include "h9_mods.h"
+ #include "cl_motd.h"
+ #include "net_encode.h"
+ #include "cl_tent.h"
+@@ -4374,6 +4375,7 @@ void Host_ClientFrame( void )
+ 
+ 	// H9: on the way aboard a ship (cl_h9ships.c)
+ 	CL_H9Ships_Frame();
++	H9Mods_Frame(); // H9: a start with mods that got this far was a good one
+ 	CL_H9LogoutFrame(); // H9: engine-h9-logout.patch
+ 
+ 	// catch changes video settings
+diff --git a/engine/common/filesystem_engine.c b/engine/common/filesystem_engine.c
+index 9ed62eb2..d8270bd3 100644
+--- a/engine/common/filesystem_engine.c
++++ b/engine/common/filesystem_engine.c
+@@ -26,6 +26,7 @@ GNU General Public License for more details.
+ #include "common.h"
+ #include "library.h"
+ #include "platform/platform.h"
++#include "h9_mods.h"
+ 
+ #if XASH_WIN32
+ #include <direct.h>
+@@ -99,6 +100,7 @@ static uint32_t FS_MountFlags( void )
+ void FS_Rescan_f( void )
+ {
+ 	g_fsapi.Rescan( FS_MountFlags(), ui_language.string );
++	H9Mods_Mount(); // H9: the mods in ts_mods, over the game's own folders
+ }
+ 
+ static void FS_LoadVFSConfig( const char *gamedir )
+@@ -163,6 +165,7 @@ void FS_LoadGameInfo( void )
+ 	FS_LoadVFSConfig( g_fsapi.Gamedir( ));
+ 
+ 	g_fsapi.LoadGameInfo( FS_MountFlags(), ui_language.string );
++	H9Mods_Mount(); // H9: the mods in ts_mods, over the game's own folders
+ }
+ 
+ static void FS_ClearPaths_f( void )
+@@ -391,6 +394,7 @@ void FS_Init( void )
+ 		return;
+ 	}
+ 
++	H9Mods_Init(); // H9
+ 	Cmd_AddRestrictedCommand( "fs_rescan", FS_Rescan_f, "rescan filesystem search pathes" );
+ 	Cmd_AddRestrictedCommand( "fs_path", FS_Path_f_, "show filesystem search pathes" );
+ 	Cmd_AddRestrictedCommand( "fs_find", FS_FindFile_f_, "find file across search pathes and show all occurences" );
+diff --git a/engine/common/h9_mods.c b/engine/common/h9_mods.c
+new file mode 100644
+index 00000000..d2d9decc
+--- /dev/null
++++ b/engine/common/h9_mods.c
+@@ -0,0 +1,1322 @@
++/*
++h9_mods.c - H9: mods in folders of their own, ts_mods\<mod>\
++Copyright (C) 2026 HAVOC 9
++
++This program is free software: you can redistribute it and/or modify
++it under the terms of the GNU General Public License as published by
++the Free Software Foundation, either version 3 of the License, or
++(at your option) any later version.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++docs\MODS_BRIDGE.txt, section 7, has the folders, the files a mod may hold and the rules for removing one:
++
++  ts_mods\mods.lst                 "on 17", "off local/my pack", "gone 17": one line per mod, the first wins
++  ts_mods\17\record.txt            of a mod from havoc9.org: id, name, maker, from, version (the release in use), before (the one
++                                   before it, for going back), auto (1: it updates by itself)
++  ts_mods\17\42.txt                of its release 42: label (the author's version text), published, manifest
++  ts_mods\17\42\maps\...           the files of release 42, laid out as in ts\
++  ts_mods\local\<name>\maps\...    put in by hand
++  ts_mods\starting.txt             there while a start with mods has not reached the menu yet
++  ts_mods\shown.txt                what h9_mod list found, for the menu
++
++The folders are chosen once, at the start of the game, and added after the game's own (FS_LoadGameInfo), so a mod's file
++wins over ts\. They are never searched for DLLs and never written to. A mod with one file that is not allowed is left out
++whole: at the start the engine runs ts.rc and userconfig.cfg from whatever folder has them, so a config in a mod
++could do anything the player can. What is changed in the menu counts from the next start.
++
++A start with mods that died before the menu came up is not repeated: starting.txt is still there, the mods stay out,
++and the menu says so, until the player changes something or presses Restart now. -nomods leaves them out too.
++
++Removing takes a mod's number and nothing else, makes the path from it, deletes ts_mods\<number>\ and does not follow links.
++It is the same for Uninstall and for a mod that havoc9.org has taken down. A mod put in by hand has no number; only Uninstall all
++with its own tick takes those. ts_mods or ts_mods\local being a link itself: nothing is loaded and nothing is deleted there.
++clear_mods.bat and clear_mods.sh in the game folder do the same without the game.
++
++terms_seen.ini in the game folder is not about a mod: it holds the version of the mods pages' terms that havoc9.org has
++stored a Yes to, so that the menu's line about them goes. Nothing here removes it.
++
++Not in a dedicated server and not in the browser build.
++*/
++
++#include "common.h"
++
++#if !XASH_DEDICATED && !XASH_EMSCRIPTEN
++
++#include <stdio.h>
++#include <errno.h>
++#if XASH_WIN32
++#include <windows.h>
++#else
++#include <dirent.h>
++#include <unistd.h>
++#include <sys/stat.h>
++#endif
++
++#include "h9_mods.h"
++
++#define MODS_DIR    "ts_mods"
++#define MODS_LIST   MODS_DIR "/mods.lst"
++#define MODS_START  MODS_DIR "/starting.txt"
++#define MODS_SHOWN  MODS_DIR "/shown.txt"
++#define MODS_TERMS  "terms_seen.ini"
++#define MODS_GAME   "ts"
++#define MODS_MAX    256
++#define MODS_PATH   64  // a file's path inside the mod, its end included
++#define MODS_FILES  65536 // in one mod
++#define MODS_DEPTH  12
++#define MODS_FRAMES 60 // drawn since the start before it counts as a good one
++
++typedef enum { MOD_OFF = 0, MOD_ON, MOD_GONE } modstate_t;
++
++typedef struct h9mod_s
++{
++	int        id;          // 0: put in by hand
++	int        version;     // the release in use: the site's number, not the author's version text
++	int        before;      // the release before it, still on the disk; 0: none
++	qboolean   self;        // it updates by itself
++	char       key[72];     // "17" or "local/my pack"
++	char       dir[96];     // ts_mods/17/42 or ts_mods/local/my pack
++	char       name[64], label[36], beforelabel[36], maker[64], from[64];
++	char       bad[160];    // why it is left out; empty: it is fine
++	char       clash[160];  // a file that a mod above has too
++	modstate_t state;
++	qboolean   mounted;     // since the start of the game
++	int        order;       // its place among the mounted
++	qboolean   found;       // its folder is there
++	int        files;
++	int        maps, models, sounds, sprites, textures, music;
++	double     bytes;
++	char     (*paths)[MODS_PATH]; // for the clashes
++	int        maxpaths;
++} h9mod_t;
++
++static struct
++{
++	h9mod_t  mod[MODS_MAX];
++	int      count;
++	char     mounts[MODS_MAX][96]; // the last wins
++	int      nummounts;
++	qboolean started;    // the mods of this start are chosen
++	char     (*own)[MODS_PATH]; // the game's own maps, map texts and wads, sorted, as they were before the first mod
++	int      numown;
++	qboolean ownread;
++	qboolean marked;     // starting.txt is ours
++	int      frames;
++} mods;
++
++static CVAR_DEFINE( mods_note, "_h9mods_note", "", FCVAR_READ_ONLY, "H9: why the mods are left out in this game, for the menu" );
++static CVAR_DEFINE( mods_wait, "_h9mods_wait", "0", FCVAR_READ_ONLY, "H9: how many changes to the mods wait for the next start, for the menu" );
++static CVAR_DEFINE( mods_told, "_h9mods_told", "", FCVAR_READ_ONLY, "H9: which mod was removed and why, for the menu" );
++
++/*
++==============================================================================
++
++FILES
++
++==============================================================================
++*/
++typedef enum { ENT_NONE = 0, ENT_FILE, ENT_DIR, ENT_LINK } entry_t;
++
++#if XASH_WIN32
++static entry_t Mods_Kind( DWORD attributes, DWORD high, DWORD low, double *bytes )
++{
++	if( attributes & FILE_ATTRIBUTE_REPARSE_POINT )
++		return ENT_LINK;
++	if( attributes & FILE_ATTRIBUTE_DIRECTORY )
++		return ENT_DIR;
++	if( bytes )
++		*bytes = high * 4294967296.0 + low;
++	return ENT_FILE;
++}
++#endif
++
++// what is at the path itself: a link is a link, whatever it leads to
++static entry_t Mods_Entry( const char *path, double *bytes )
++{
++#if XASH_WIN32
++	WIN32_FILE_ATTRIBUTE_DATA a;
++
++	if( !GetFileAttributesExA( path, GetFileExInfoStandard, &a ))
++		return ENT_NONE;
++	return Mods_Kind( a.dwFileAttributes, a.nFileSizeHigh, a.nFileSizeLow, bytes );
++#else
++	struct stat s;
++
++	if( lstat( path, &s ))
++		return ENT_NONE;
++	if( S_ISDIR( s.st_mode ))
++		return ENT_DIR;
++	if( !S_ISREG( s.st_mode ))
++		return ENT_LINK; // a device or a pipe is not wanted either
++	if( bytes )
++		*bytes = (double)s.st_size;
++	return ENT_FILE;
++#endif
++}
++
++typedef struct
++{
++#if XASH_WIN32
++	HANDLE           h;
++	WIN32_FIND_DATAA d;
++	qboolean         first;
++#else
++	DIR             *d;
++#endif
++} dirwalk_t;
++
++static qboolean Mods_DirOpen( dirwalk_t *w, const char *path )
++{
++#if XASH_WIN32
++	char all[MAX_SYSPATH];
++
++	if( Q_snprintf( all, sizeof( all ), "%s/*", path ) < 0 )
++		return false;
++	w->h = FindFirstFileA( all, &w->d );
++	w->first = true;
++	return w->h != INVALID_HANDLE_VALUE;
++#else
++	return ( w->d = opendir( path )) != NULL;
++#endif
++}
++
++static const char *Mods_DirNext( dirwalk_t *w )
++{
++	const char *name;
++
++	do
++	{
++#if XASH_WIN32
++		if( !w->first && !FindNextFileA( w->h, &w->d ))
++			return NULL;
++		w->first = false;
++		name = w->d.cFileName;
++#else
++		struct dirent *e = readdir( w->d );
++		if( !e )
++			return NULL;
++		name = e->d_name;
++#endif
++	} while( !Q_strcmp( name, "." ) || !Q_strcmp( name, ".." ));
++
++	return name;
++}
++
++static void Mods_DirClose( dirwalk_t *w )
++{
++#if XASH_WIN32
++	FindClose( w->h );
++#else
++	closedir( w->d );
++#endif
++}
++
++static qboolean Mods_DeleteFile( const char *path )
++{
++#if XASH_WIN32
++	SetFileAttributesA( path, FILE_ATTRIBUTE_NORMAL ); // a file marked read-only cannot be deleted
++	return DeleteFileA( path );
++#else
++	return !unlink( path );
++#endif
++}
++
++static qboolean Mods_DeleteDir( const char *path )
++{
++#if XASH_WIN32
++	return RemoveDirectoryA( path );
++#else
++	return !rmdir( path );
++#endif
++}
++
++// a link goes, what it leads to stays
++static qboolean Mods_DeleteLink( const char *path )
++{
++#if XASH_WIN32
++	const DWORD a = GetFileAttributesA( path );
++	return a != INVALID_FILE_ATTRIBUTES && ( a & FILE_ATTRIBUTE_DIRECTORY ) ? RemoveDirectoryA( path ) : DeleteFileA( path );
++#else
++	return !unlink( path );
++#endif
++}
++
++static qboolean Mods_DeleteTree( const char *path, int depth )
++{
++	qboolean   good = true, again = true;
++	dirwalk_t  w;
++	const char *name;
++
++	switch( Mods_Entry( path, NULL ))
++	{
++	case ENT_NONE: return true;
++	case ENT_LINK: return Mods_DeleteLink( path );
++	case ENT_FILE: return Mods_DeleteFile( path );
++	default: break;
++	}
++
++	if( depth > 32 )
++		return false;
++
++	// what the walk has passed is not looked at again within one round, so it is walked until nothing is left
++	while( again && good )
++	{
++		again = false;
++		if( !Mods_DirOpen( &w, path ))
++			return false;
++		while( good && ( name = Mods_DirNext( &w )) != NULL )
++		{
++			char sub[MAX_SYSPATH];
++
++			again = true;
++			if( Q_snprintf( sub, sizeof( sub ), "%s/%s", path, name ) < 0 )
++				good = false;
++			else good = Mods_DeleteTree( sub, depth + 1 );
++		}
++		Mods_DirClose( &w );
++	}
++
++	return good && Mods_DeleteDir( path );
++}
++
++static char *Mods_ReadText( const char *path )
++{
++	double bytes = 0;
++	char   *text;
++	FILE   *f;
++	size_t n;
++
++	if( Mods_Entry( path, &bytes ) != ENT_FILE || bytes > 262144 || !( f = fopen( path, "rb" )))
++		return NULL;
++	text = Mem_Malloc( host.mempool, (size_t)bytes + 1 );
++	n = fread( text, 1, (size_t)bytes, f );
++	text[n] = 0;
++	fclose( f );
++	return text;
++}
++
++// the whole text or the old one
++static qboolean Mods_WriteText( const char *path, const char *text )
++{
++	char     tmp[MAX_SYSPATH];
++	qboolean good;
++	FILE     *f;
++
++	Q_snprintf( tmp, sizeof( tmp ), "%s.new", path );
++	if( !( f = fopen( tmp, "wb" )))
++		return false;
++	good = fwrite( text, 1, Q_strlen( text ), f ) == Q_strlen( text );
++	good = !fclose( f ) && good;
++#if XASH_WIN32
++	good = good && MoveFileExA( tmp, path, MOVEFILE_REPLACE_EXISTING );
++#else
++	good = good && !rename( tmp, path );
++#endif
++	if( !good )
++		Mods_DeleteFile( tmp );
++	return good;
++}
++
++// one line of a text, its end cut off
++static char *Mods_Line( char **text )
++{
++	char *line = *text, *end;
++
++	if( !line || !*line )
++		return NULL;
++	if(( end = Q_strchr( line, '\n' )) != NULL )
++		*end++ = 0;
++	*text = end;
++	for( end = line + Q_strlen( line ); end > line && (byte)end[-1] <= ' '; )
++		*--end = 0;
++	return line;
++}
++
++// a text to show: plain characters, nothing that ends a quoted word or colours the rest
++static void Mods_Text( char *dst, const char *src, size_t size )
++{
++	size_t n = 0;
++
++	for( ; *src && n + 1 < size; src++ )
++		if( *src >= ' ' && *src < 127 && !Q_strchr( "\"%;^\\$", *src ))
++			dst[n++] = *src;
++	dst[n] = 0;
++}
++
++/*
++==============================================================================
++
++WHAT A MOD MAY HOLD
++
++==============================================================================
++*/
++typedef enum { KIND_MAP, KIND_MODEL, KIND_SOUND, KIND_SPRITE, KIND_TEXTURE, KIND_MUSIC, KIND_OTHER } kind_t;
++
++static const struct
++{
++	const char *folder; // with its slash; "": the top level alone
++	const char *types;
++	kind_t     kind;
++	qboolean   newname; // the game must not have a file of this name; no folders below it
++} s_allowed[] =
++{
++	{ "maps/",        " bsp ",         KIND_MAP,     true },
++	{ "maps/",        " txt ",         KIND_OTHER,   true },
++	{ "models/",      " mdl ",         KIND_MODEL,   false },
++	{ "sound/",       " wav mp3 ogg ", KIND_SOUND,   false },
++	{ "sprites/",     " spr ",         KIND_SPRITE,  false },
++	{ "materials/",   " tga png bmp ", KIND_TEXTURE, false },
++	{ "gfx/env/",     " tga png bmp ", KIND_TEXTURE, false },
++	{ "gfx/h9maps/",  " tga png bmp ", KIND_TEXTURE, false },
++	{ "media/",       " mp3 ogg ",     KIND_MUSIC,   false },
++	{ "",             " wad ",         KIND_TEXTURE, true },
++};
++
++// a name that every system takes and that means the same everywhere
++static qboolean Mods_GoodName( const char *name )
++{
++	static const char *const devices[] = { "con", "prn", "aux", "nul", "conin$", "conout$" };
++	const size_t len = Q_strlen( name );
++	char         stem[16];
++	size_t       i;
++
++	if( !len || name[0] == ' ' || name[len - 1] == '.' || name[len - 1] == ' ' )
++		return false;
++	for( i = 0; i < len; i++ )
++	{
++		const byte c = name[i];
++		if( !(( c >= 'a' && c <= 'z' ) || ( c >= 'A' && c <= 'Z' ) || ( c >= '0' && c <= '9' ) || Q_strchr( "_-.+()!'&, ", c )))
++			return false;
++	}
++	for( i = 0; i < len && i < sizeof( stem ) - 1 && name[i] != '.'; i++ )
++		stem[i] = name[i];
++	stem[i] = 0;
++	while( i && stem[i - 1] == ' ' )
++		stem[--i] = 0;
++	for( i = 0; i < ARRAYSIZE( devices ); i++ )
++		if( !Q_stricmp( stem, devices[i] ))
++			return false;
++	if(( !Q_strnicmp( stem, "com", 3 ) || !Q_strnicmp( stem, "lpt", 3 )) && Q_isdigit( stem + 3 ) && !stem[4] )
++		return false;
++	return true;
++}
++
++static int Mods_CmpPath( const void *a, const void *b )
++{
++	return Q_stricmp( (const char *)a, (const char *)b );
++}
++
++// before any mod is there, or the game's own files could not be told from a mod's
++static void Mods_ReadOwn( void )
++{
++	static const char *const what[] = { "maps/*.bsp", "maps/*.txt", "*.wad" };
++	int i, j;
++
++	if( mods.ownread )
++		return;
++	mods.ownread = true;
++	for( i = 0; i < ARRAYSIZE( what ); i++ )
++	{
++		search_t *found = FS_Search( what[i], true, false );
++
++		if( !found )
++			continue;
++		mods.own = Mem_Realloc( host.mempool, mods.own, ( mods.numown + found->numfilenames ) * sizeof( *mods.own ));
++		for( j = 0; j < found->numfilenames; j++ )
++			Q_strncpy( mods.own[mods.numown++], found->filenames[j], MODS_PATH );
++		Mem_Free( found );
++	}
++	if( mods.numown )
++		qsort( mods.own, mods.numown, MODS_PATH, Mods_CmpPath );
++}
++
++static void Mods_Bad( h9mod_t *mod, const char *path, const char *why )
++{
++	if( !mod->bad[0] )
++		Q_snprintf( mod->bad, sizeof( mod->bad ), "%s: %s", path, why );
++}
++
++static void Mods_CheckFile( h9mod_t *mod, const char *path, double bytes )
++{
++	const char *ext = COM_FileExtension( path );
++	char       type[16];
++	int        i;
++
++	// the picture of a mod put in by hand
++	if( !mod->id && !Q_stricmp( path, "preview.png" ))
++		return;
++
++	mod->bytes += bytes;
++	if( ++mod->files > MODS_FILES )
++	{
++		Mods_Bad( mod, path, "too many files" );
++		return;
++	}
++
++	Q_snprintf( type, sizeof( type ), " %s ", ext );
++	for( i = 0; i < ARRAYSIZE( s_allowed ); i++ )
++	{
++		const char *folder = s_allowed[i].folder;
++
++		if( folder[0] ? Q_strnicmp( path, folder, Q_strlen( folder )) : Q_strchr( path, '/' ) != NULL )
++			continue;
++		if( s_allowed[i].newname && Q_strchr( path + Q_strlen( folder ), '/' ))
++			continue;
++		if( ext[0] && Q_strlen( ext ) < 5 && Q_stristr( s_allowed[i].types, type ))
++			break;
++	}
++	if( i == ARRAYSIZE( s_allowed ) || !Q_stricmp( path, "maps/mapcycle.txt" ))
++	{
++		Mods_Bad( mod, path, "not a kind of file a mod may hold here" );
++		return;
++	}
++	if( s_allowed[i].newname && mods.numown && bsearch( path, mods.own, mods.numown, MODS_PATH, Mods_CmpPath ))
++	{
++		Mods_Bad( mod, path, "the game has a file of this name" );
++		return;
++	}
++
++	switch( s_allowed[i].kind )
++	{
++	case KIND_MAP: mod->maps++; break;
++	case KIND_MODEL: mod->models++; break;
++	case KIND_SOUND: mod->sounds++; break;
++	case KIND_SPRITE: mod->sprites++; break;
++	case KIND_TEXTURE: mod->textures++; break;
++	case KIND_MUSIC: mod->music++; break;
++	default: break;
++	}
++
++	if( mod->files > mod->maxpaths )
++	{
++		mod->maxpaths = mod->maxpaths ? mod->maxpaths * 2 : 256;
++		mod->paths = Mem_Realloc( host.mempool, mod->paths, mod->maxpaths * sizeof( *mod->paths ));
++	}
++	Q_strncpy( mod->paths[mod->files - 1], path, MODS_PATH );
++}
++
++static void Mods_CheckFolder( h9mod_t *mod, const char *rel, int depth )
++{
++	char       full[MAX_SYSPATH];
++	const char *name;
++	dirwalk_t  w;
++
++	Q_snprintf( full, sizeof( full ), "%s%s%s", mod->dir, rel[0] ? "/" : "", rel );
++	if( !Mods_DirOpen( &w, full ))
++	{
++		Mods_Bad( mod, rel[0] ? rel : mod->dir, "cannot be read" );
++		return;
++	}
++
++	// the first fault is enough; the whole size of a mod that is left out does not matter
++	while( !mod->bad[0] && ( name = Mods_DirNext( &w )) != NULL )
++	{
++		char   path[MAX_SYSPATH], shown[MAX_SYSPATH];
++		double bytes = 0;
++
++		if( mod->id && !rel[0] && !Q_stricmp( name, ".deltapatcher" ))
++			continue; // DeltaPatcher's own notes, never a path the game asks for
++		Mods_Text( shown, name, sizeof( shown ));
++		if( !Mods_GoodName( name ))
++			Mods_Bad( mod, shown, "a name with characters that are not allowed" );
++		else if( Q_snprintf( path, sizeof( path ), "%s%s%s", rel, rel[0] ? "/" : "", name ) < 0 || Q_strlen( path ) >= MODS_PATH )
++			Mods_Bad( mod, shown, "its path is longer than 63 characters" );
++		else
++		{
++			Q_snprintf( full, sizeof( full ), "%s/%s", mod->dir, path );
++#if XASH_WIN32
++			// the walk has it already: a question for each of thousands of files would be felt at the start
++			switch( Mods_Kind( w.d.dwFileAttributes, w.d.nFileSizeHigh, w.d.nFileSizeLow, &bytes ))
++#else
++			switch( Mods_Entry( full, &bytes ))
++#endif
++			{
++			case ENT_FILE:
++				Mods_CheckFile( mod, path, bytes );
++				break;
++			case ENT_DIR:
++				if( depth >= MODS_DEPTH )
++					Mods_Bad( mod, path, "too many folders in each other" );
++				else Mods_CheckFolder( mod, path, depth + 1 );
++				break;
++			default:
++				Mods_Bad( mod, path, "a link, not a file" );
++				break;
++			}
++		}
++	}
++	Mods_DirClose( &w );
++}
++
++/*
++==============================================================================
++
++THE LIST
++
++==============================================================================
++*/
++// "17" gives 17; anything else, 0
++static int Mods_Number( const char *text )
++{
++	double n = 0;
++	int    i;
++
++	for( i = 0; text[i]; i++ )
++	{
++		if( text[i] < '0' || text[i] > '9' || i > 9 )
++			return 0;
++		n = n * 10 + ( text[i] - '0' );
++	}
++	return i && text[0] != '0' && n <= 2147483647.0 ? (int)n : 0;
++}
++
++static h9mod_t *Mods_Find( const char *key )
++{
++	int i;
++
++	for( i = 0; i < mods.count; i++ )
++		if( !Q_stricmp( mods.mod[i].key, key ))
++			return &mods.mod[i];
++	return NULL;
++}
++
++static h9mod_t *Mods_Add( const char *key, modstate_t state )
++{
++	const int  id = Mods_Number( key );
++	const char *hand = !Q_strncmp( key, "local/", 6 ) ? key + 6 : NULL;
++	h9mod_t    *mod;
++
++	if( !id && ( !hand || !Mods_GoodName( hand ) || Q_strlen( key ) >= sizeof( mod->key )))
++		return NULL;
++	if(( mod = Mods_Find( key )) != NULL )
++		return NULL; // the first line counts
++	if( mods.count == MODS_MAX )
++		return NULL;
++
++	mod = &mods.mod[mods.count++];
++	memset( mod, 0, sizeof( *mod ));
++	Q_strncpy( mod->key, key, sizeof( mod->key ));
++	mod->id = id;
++	mod->state = state;
++	if( hand )
++	{
++		Q_strncpy( mod->name, hand, sizeof( mod->name ));
++		Q_snprintf( mod->dir, sizeof( mod->dir ), MODS_DIR "/%s", key );
++	}
++	return mod;
++}
++
++// the author's version text of a release
++static void Mods_Label( const h9mod_t *mod, int version, char *label, size_t size )
++{
++	char *text, *at, *line;
++
++	label[0] = 0;
++	if( !version || !( text = Mods_ReadText( va( MODS_DIR "/%d/%d.txt", mod->id, version ))))
++		return;
++	for( at = text; ( line = Mods_Line( &at )) != NULL; )
++		if( !Q_strncmp( line, "label ", 6 ))
++			Mods_Text( label, line + 6, size );
++	Mem_Free( text );
++}
++
++static void Mods_Record( h9mod_t *mod )
++{
++	char *text, *at, *line;
++	int  id = 0;
++
++	if( !mod->id )
++		return;
++	mod->version = mod->before = 0;
++	mod->self = false;
++	mod->label[0] = mod->beforelabel[0] = 0;
++	if(( text = Mods_ReadText( va( MODS_DIR "/%d/record.txt", mod->id ))) != NULL )
++	{
++		for( at = text; ( line = Mods_Line( &at )) != NULL; )
++		{
++			char *value = Q_strchr( line, ' ' );
++
++			if( !value )
++				continue;
++			*value++ = 0;
++			if( !Q_strcmp( line, "id" )) id = Mods_Number( value );
++			else if( !Q_strcmp( line, "version" )) mod->version = Mods_Number( value );
++			else if( !Q_strcmp( line, "before" )) mod->before = Mods_Number( value );
++			else if( !Q_strcmp( line, "auto" )) mod->self = value[0] == '1';
++			else if( !Q_strcmp( line, "name" )) Mods_Text( mod->name, value, sizeof( mod->name ));
++			else if( !Q_strcmp( line, "maker" )) Mods_Text( mod->maker, value, sizeof( mod->maker ));
++			else if( !Q_strcmp( line, "from" )) Mods_Text( mod->from, value, sizeof( mod->from ));
++		}
++		Mem_Free( text );
++	}
++	if( id != mod->id )
++		mod->version = 0;
++	if( mod->before == mod->version || Mods_Entry( va( MODS_DIR "/%d/%d", mod->id, mod->before ), NULL ) != ENT_DIR )
++		mod->before = 0;
++	Mods_Label( mod, mod->version, mod->label, sizeof( mod->label ));
++	Mods_Label( mod, mod->before, mod->beforelabel, sizeof( mod->beforelabel ));
++	Q_snprintf( mod->dir, sizeof( mod->dir ), MODS_DIR "/%d/%d", mod->id, mod->version );
++}
++
++static qboolean Mods_SaveRecord( const h9mod_t *mod )
++{
++	char text[512];
++
++	Q_snprintf( text, sizeof( text ), "id %d\nversion %d\nbefore %d\nauto %d\nname %s\nmaker %s\nfrom %s\n", mod->id, mod->version, mod->before,
++		mod->self ? 1 : 0, mod->name, mod->maker, mod->from );
++	return Mods_WriteText( va( MODS_DIR "/%d/record.txt", mod->id ), text );
++}
++
++// its record and its files, as they are now
++static void Mods_Look( h9mod_t *mod )
++{
++	mod->bad[0] = mod->clash[0] = 0;
++	mod->files = mod->maps = mod->models = mod->sounds = mod->sprites = mod->textures = mod->music = 0;
++	mod->bytes = 0;
++
++	Mods_Record( mod );
++	if( mod->id && !mod->name[0] )
++		Q_snprintf( mod->name, sizeof( mod->name ), "Mod %d", mod->id );
++	mod->found = Mods_Entry( mod->id ? va( MODS_DIR "/%d", mod->id ) : mod->dir, NULL ) != ENT_NONE;
++	if( !mod->found || mod->state == MOD_GONE )
++		return;
++
++	if( mod->id && !mod->version )
++		Mods_Bad( mod, "record.txt", "missing or damaged; install the mod again" );
++	else if( Mods_Entry( mod->dir, NULL ) != ENT_DIR || ( mod->id && Mods_Entry( va( MODS_DIR "/%d", mod->id ), NULL ) != ENT_DIR ))
++		Mods_Bad( mod, mod->dir, "not a folder" );
++	else Mods_CheckFolder( mod, "", 0 );
++	if( !mod->bad[0] && !mod->files )
++		Mods_Bad( mod, mod->dir, "holds nothing" );
++}
++
++// for each mod that is on, one file that another one above it has too
++static void Mods_Clashes( void )
++{
++	int i, j;
++
++	for( i = 0; i < mods.count; i++ )
++		if( mods.mod[i].paths && !mods.mod[i].bad[0] )
++			qsort( mods.mod[i].paths, mods.mod[i].files, MODS_PATH, Mods_CmpPath );
++
++	for( i = 0; i < mods.count; i++ )
++	{
++		h9mod_t *low = &mods.mod[i];
++
++		low->clash[0] = 0;
++		if( low->state != MOD_ON || low->bad[0] )
++			continue;
++		for( j = 0; j < i && !low->clash[0]; j++ )
++		{
++			const h9mod_t *high = &mods.mod[j];
++			int           a = 0, b = 0;
++
++			if( high->state != MOD_ON || high->bad[0] )
++				continue;
++			while( a < low->files && b < high->files )
++			{
++				const int c = Q_stricmp( low->paths[a], high->paths[b] );
++				if( !c )
++				{
++					Q_snprintf( low->clash, sizeof( low->clash ), "%s is in %s too; that one wins", low->paths[a], high->name );
++					break;
++				}
++				if( c < 0 ) a++;
++				else b++;
++			}
++		}
++	}
++}
++
++static void Mods_Clear( void )
++{
++	int i;
++
++	for( i = 0; i < mods.count; i++ )
++		if( mods.mod[i].paths )
++			Mem_Free( mods.mod[i].paths );
++	mods.count = 0;
++}
++
++static void Mods_Folders( const char *path, qboolean hand )
++{
++	const char *name;
++	dirwalk_t  w;
++
++	if( !Mods_DirOpen( &w, path ))
++		return;
++	while(( name = Mods_DirNext( &w )) != NULL )
++	{
++		if( !hand && !Mods_Number( name ))
++			continue;
++		if( Mods_Entry( va( "%s/%s", path, name ), NULL ) == ENT_DIR )
++			Mods_Add( hand ? va( "local/%s", name ) : name, MOD_OFF );
++		// a name that is not taken stays as it is: the player sees in the console why it is not in the list
++		if( hand && !Mods_GoodName( name ))
++			Con_Printf( S_WARN "mods: a folder in " MODS_DIR "/local has a name with characters that are not allowed\n" );
++	}
++	Mods_DirClose( &w );
++}
++
++// the list as it is on the disk now; a folder that is not in it yet is off
++static void Mods_Read( void )
++{
++	char *text, *at, *line;
++	int  i;
++
++	Mods_Clear();
++	if( Mods_Entry( MODS_DIR, NULL ) != ENT_DIR )
++		return;
++	Mods_ReadOwn();
++	if(( text = Mods_ReadText( MODS_LIST )) != NULL )
++	{
++		for( at = text; ( line = Mods_Line( &at )) != NULL; )
++		{
++			if( !Q_strncmp( line, "on ", 3 )) Mods_Add( line + 3, MOD_ON );
++			else if( !Q_strncmp( line, "off ", 4 )) Mods_Add( line + 4, MOD_OFF );
++			else if( !Q_strncmp( line, "gone ", 5 )) Mods_Add( line + 5, MOD_GONE );
++		}
++		Mem_Free( text );
++	}
++	Mods_Folders( MODS_DIR, false );
++	if( Mods_Entry( MODS_DIR "/local", NULL ) == ENT_DIR )
++		Mods_Folders( MODS_DIR "/local", true );
++
++	for( i = 0; i < mods.count; i++ )
++	{
++		int j;
++
++		Mods_Look( &mods.mod[i] );
++		for( j = 0; j < mods.nummounts; j++ )
++			if( mods.mod[i].dir[0] && !Q_stricmp( mods.mounts[j], mods.mod[i].dir ))
++				mods.mod[i].mounted = true;
++	}
++	// a line without a folder says nothing
++	for( i = 0; i < mods.count; i++ )
++	{
++		if( mods.mod[i].found )
++			continue;
++		if( mods.mod[i].paths )
++			Mem_Free( mods.mod[i].paths );
++		memmove( &mods.mod[i], &mods.mod[i + 1], ( mods.count - i - 1 ) * sizeof( mods.mod[0] ));
++		mods.count--;
++		i--;
++	}
++	Mods_Clashes();
++}
++
++static qboolean Mods_Save( void )
++{
++	static const char *const words[] = { "off", "on", "gone" };
++	char     *text = Mem_Malloc( host.mempool, MODS_MAX * 80 + 1 );
++	qboolean good;
++	int      i;
++
++	text[0] = 0;
++	for( i = 0; i < mods.count; i++ )
++		Q_strncat( text, va( "%s %s\n", words[mods.mod[i].state], mods.mod[i].key ), MODS_MAX * 80 + 1 );
++	good = Mods_WriteText( MODS_LIST, text );
++	Mem_Free( text );
++	if( !good )
++		Con_Printf( S_ERROR "mods: %s cannot be written\n", MODS_LIST );
++	return good;
++}
++
++static qboolean Mods_Usable( const h9mod_t *mod )
++{
++	return mod->state == MOD_ON && !mod->bad[0];
++}
++
++// a release of it that this game has loaded, whichever is in use now
++static qboolean Mods_InUse( const h9mod_t *mod )
++{
++	const char *root = va( MODS_DIR "/%s%s", mod->key, mod->id ? "/" : "" );
++	int        i;
++
++	for( i = 0; i < mods.nummounts; i++ )
++		if( mod->id ? !Q_strnicmp( mods.mounts[i], root, Q_strlen( root )) : !Q_stricmp( mods.mounts[i], root ))
++			return true;
++	return false;
++}
++
++// how many changes the next start would bring
++static int Mods_Waiting( void )
++{
++	int i, on = 0, changes = 0, last = mods.nummounts;
++
++	for( i = 0; i < mods.count; i++ )
++	{
++		const h9mod_t *mod = &mods.mod[i];
++		int           j;
++
++		if( mod->state == MOD_GONE ? Mods_InUse( mod ) : Mods_Usable( mod ) ? !mod->mounted : Mods_InUse( mod ))
++			changes++;
++		if( !Mods_Usable( mod ) || !mod->mounted )
++			continue;
++		on++;
++		// mounts: the last wins, the list: the first
++		for( j = 0; j < mods.nummounts && Q_stricmp( mods.mounts[j], mod->dir ); j++ );
++		if( j > last )
++			changes++;
++		last = j;
++	}
++	return changes;
++}
++
++static int Mods_Count( int n, const char *one, const char *more, char *text, size_t size )
++{
++	if( n )
++		Q_strncat( text, va( "%s%d %s", text[0] ? ", " : "", n, n == 1 ? one : more ), size );
++	return n;
++}
++
++// for the menu: a line for each mod in quoted words, see menus/Mods.cpp
++static void Mods_Show( void )
++{
++	const size_t size = MODS_MAX * 1200 + 1;
++	char         *text = Mem_Malloc( host.mempool, size );
++	int          i;
++
++	text[0] = 0;
++	for( i = 0; i < mods.count; i++ )
++	{
++		const h9mod_t *mod = &mods.mod[i];
++		char          holds[160] = "";
++		const char    *pic = mod->id ? va( MODS_DIR "/%d/preview.png", mod->id ) : va( "%s/preview.png", mod->dir );
++
++		Mods_Count( mod->maps, "map", "maps", holds, sizeof( holds ));
++		Mods_Count( mod->models, "model", "models", holds, sizeof( holds ));
++		Mods_Count( mod->sounds, "sound", "sounds", holds, sizeof( holds ));
++		Mods_Count( mod->sprites, "sprite", "sprites", holds, sizeof( holds ));
++		Mods_Count( mod->textures, "texture", "textures", holds, sizeof( holds ));
++		Mods_Count( mod->music, "music track", "music tracks", holds, sizeof( holds ));
++
++		Q_strncat( text, va( "\"%s\" \"%d\" \"%d\" \"%d\" ", mod->key, mod->id, mod->state, mod->mounted ), size );
++		Q_strncat( text, va( "\"%s\" \"%s\" \"%s\" \"%s\" ", mod->name, mod->label, mod->maker, mod->from ), size );
++		Q_strncat( text, va( "\"%d\" \"%.0f\" \"%s\" ", mod->files, mod->bytes, holds ), size );
++		Q_strncat( text, va( "\"%s\" \"%s\" ", mod->bad, mod->clash ), size );
++		Q_strncat( text, va( "\"%d\" \"%d\" \"%s\" ", mod->self, mod->before, mod->beforelabel ), size );
++		Q_strncat( text, va( "\"%s\"\n", Mods_Entry( pic, NULL ) == ENT_FILE ? pic : "" ), size );
++	}
++	if( Mods_Entry( MODS_DIR, NULL ) == ENT_DIR )
++		Mods_WriteText( MODS_SHOWN, text );
++	Mem_Free( text );
++	Cvar_FullSet( mods_wait.name, va( "%d", Mods_Waiting( )), FCVAR_READ_ONLY );
++}
++
++/*
++==============================================================================
++
++REMOVING
++
++==============================================================================
++*/
++// its own folder and nothing else; the path is made from its number, or from its name once that is known to be a plain one
++static qboolean Mods_Delete( const h9mod_t *mod )
++{
++	if( Mods_Entry( MODS_DIR, NULL ) != ENT_DIR )
++		return false;
++	if( mod->id )
++		return Mods_DeleteTree( va( MODS_DIR "/%d", mod->id ), 0 );
++	return !Q_strncmp( mod->key, "local/", 6 ) && Mods_GoodName( mod->key + 6 ) && Mods_Entry( MODS_DIR "/local", NULL ) == ENT_DIR
++		&& Mods_DeleteTree( va( MODS_DIR "/local/%s", mod->key + 6 ), 0 );
++}
++
++// now, or at the next start when it is in use. The list is read again after it.
++static qboolean Mods_Take( h9mod_t *mod, qboolean *later )
++{
++	*later = Mods_InUse( mod );
++	mod->state = MOD_GONE;
++	if( !Mods_Save( ))
++		return false;
++	if( !*later && !Mods_Delete( mod ))
++		*later = true;
++	Con_Printf( "mods: %s %s\n", mod->name, *later ? "goes at the next start" : "removed" );
++	Mods_Read();
++	return Mods_Save();
++}
++
++/*
++=================
++H9Mods_Remove
++
++The one way a mod from havoc9.org leaves the disk, for Uninstall and for a mod taken down (then with a reason). It gets a number;
++the path is made from it here. One that is in use goes at the next start.
++=================
++*/
++void H9Mods_Remove( int id, const char *reason )
++{
++	h9mod_t  *mod;
++	char     name[64], why[160], text[256];
++	qboolean later;
++
++	if( id <= 0 )
++		return;
++	Mods_Read();
++	if( !( mod = Mods_Find( va( "%d", id ))) || mod->id != id || mod->state == MOD_GONE )
++		return;
++	Q_strncpy( name, mod->name, sizeof( name ));
++	if( !Mods_Take( mod, &later ) || !reason )
++		return;
++
++	Mods_Text( why, reason, sizeof( why ));
++	Q_snprintf( text, sizeof( text ), "%s %s: %s", name, later ? "was taken down and goes at the next start" : "was taken down and removed", why );
++	Cvar_FullSet( mods_told.name, text, FCVAR_READ_ONLY );
++}
++
++static void Mods_RemoveAll( qboolean hand )
++{
++	int i;
++
++	Mods_Read();
++	for( i = 0; i < mods.count; )
++	{
++		h9mod_t  *mod = &mods.mod[i];
++		char     key[sizeof( mod->key )];
++		qboolean later;
++
++		if( mod->state == MOD_GONE || ( !mod->id && !hand ))
++		{
++			i++;
++			continue;
++		}
++		Q_strncpy( key, mod->key, sizeof( key ));
++		if( !Mods_Take( mod, &later ))
++			return;
++		// it is out of the list now, or marked; either way the next one is looked for from here
++		if( i < mods.count && !Q_stricmp( mods.mod[i].key, key ))
++			i++;
++	}
++}
++
++/*
++==============================================================================
++
++THE START
++
++==============================================================================
++*/
++static qboolean Mods_Wanted( void )
++{
++	return !Host_IsDedicated() && GI && !Q_stricmp( GI->gamefolder, MODS_GAME );
++}
++
++static void Mods_Note( const char *text )
++{
++	Cvar_FullSet( mods_note.name, text, FCVAR_READ_ONLY );
++	Con_Printf( "mods: %s\n", text );
++}
++
++static void Mods_Choose( void )
++{
++	qboolean saved = true;
++	int      i;
++
++	Mods_Read();
++
++	// the ones that were in use when they were removed
++	for( i = 0; i < mods.count; i++ )
++	{
++		if( mods.mod[i].state != MOD_GONE )
++			continue;
++		if( !Mods_Delete( &mods.mod[i] ))
++			Con_Printf( S_WARN "mods: %s cannot be deleted now\n", mods.mod[i].key );
++		saved = false;
++	}
++	if( !saved )
++	{
++		Mods_Read();
++		Mods_Save();
++	}
++
++	if( Sys_CheckParm( "-nomods" ))
++	{
++		Mods_Note( "All mods are left out in this game: it was started with -nomods." );
++		return;
++	}
++
++	for( i = 0; i < mods.count; i++ )
++		if( mods.mod[i].state == MOD_ON && mods.mod[i].bad[0] )
++			Con_Printf( S_WARN "mods: %s is left out: %s\n", mods.mod[i].name, mods.mod[i].bad );
++	for( i = 0; i < mods.count && !Mods_Usable( &mods.mod[i] ); i++ );
++	if( i == mods.count )
++		return;
++
++	if( Mods_Entry( MODS_START, NULL ) != ENT_NONE )
++	{
++		Mods_Note( "The last start with mods did not reach the menu, so all mods are left out this time. Turn off the newest one, then Restart now." );
++		return;
++	}
++	if( !Mods_WriteText( MODS_START, "A start with mods has not reached the menu yet. While this file is here the mods are left out.\n" ))
++	{
++		Mods_Note( "All mods are left out in this game: " MODS_START " cannot be written." );
++		return;
++	}
++	mods.marked = true;
++
++	for( i = mods.count - 1; i >= 0; i-- )
++	{
++		h9mod_t *mod = &mods.mod[i];
++
++		if( !Mods_Usable( mod ))
++			continue;
++		mod->mounted = true;
++		Q_strncpy( mods.mounts[mods.nummounts++], mod->dir, sizeof( mods.mounts[0] ));
++	}
++}
++
++/*
++=================
++H9Mods_Mount
++
++After the game's own folders have been set up, at the start and again after each fs_rescan
++=================
++*/
++void H9Mods_Mount( void )
++{
++	int i;
++
++	if( !Mods_Wanted( ))
++		return;
++	if( !mods.started )
++	{
++		mods.started = true;
++		if( Mods_Entry( MODS_DIR, NULL ) == ENT_LINK )
++			Mods_Note( "All mods are left out: ts_mods is a link and not a folder." );
++		else if( Mods_Entry( MODS_DIR, NULL ) == ENT_DIR )
++			Mods_Choose();
++	}
++	for( i = 0; i < mods.nummounts; i++ )
++	{
++		// never FS_EXEC_PATH: no DLL is loaded from here
++		g_fsapi.AddGameDirectory( va( "%s/", mods.mounts[i] ), FS_CUSTOM_PATH|FS_NOWRITE_PATH );
++		Con_Printf( "mods: %s\n", mods.mounts[i] );
++	}
++}
++
++/*
++=================
++H9Mods_Frame
++
++The start was a good one once the menu or the game has been drawn for a while
++=================
++*/
++void H9Mods_Frame( void )
++{
++	if( !mods.marked || ++mods.frames < MODS_FRAMES )
++		return;
++	mods.marked = false;
++	Mods_DeleteFile( MODS_START );
++}
++
++/*
++==============================================================================
++
++THE TERMS OF THE MODS PAGES
++
++==============================================================================
++*/
++static qboolean Mods_TermsLine( const char *line )
++{
++	while( *line == ' ' || *line == '\t' )
++		line++;
++	if( Q_strnicmp( line, "terms_seen", 10 ))
++		return false;
++	for( line += 10; *line == ' ' || *line == '\t'; line++ );
++	return *line == '=';
++}
++
++// the version agreed to, 1 to 999; 0 for none, and for a file that is missing, broken or odd
++int H9Mods_Terms( void )
++{
++	char *text = Mods_ReadText( MODS_TERMS ), *rest = text, *line;
++	int  version = 0;
++
++	while(( line = Mods_Line( &rest )) != NULL )
++	{
++		if( !Mods_TermsLine( line ))
++			continue;
++		for( line = Q_strchr( line, '=' ) + 1; *line == ' ' || *line == '\t'; line++ );
++		version = Mods_Number( line ); // 0 when it is anything but a number
++		break;
++	}
++	if( text )
++		Mem_Free( text );
++	return version > 999 ? 0 : version;
++}
++
++/*
++=================
++H9Mods_SetTerms
++
++The site has stored the account's Yes to this version (the page's message "terms"). The notes in the file stay
++=================
++*/
++void H9Mods_SetTerms( int version )
++{
++	char   *old, *rest, *line, *text;
++	size_t size;
++
++	if( version < 1 || version > 999 || H9Mods_Terms() == version )
++		return;
++	if( Mods_Entry( MODS_TERMS, NULL ) > ENT_FILE )
++		return; // a folder or a link: not ours
++	old = rest = Mods_ReadText( MODS_TERMS );
++	size = ( old ? Q_strlen( old ) * 2 : 0 ) + 64;
++	text = Mem_Malloc( host.mempool, size );
++	text[0] = 0;
++	while(( line = Mods_Line( &rest )) != NULL )
++	{
++		if( Mods_TermsLine( line ))
++			continue;
++		Q_strncat( text, line, size );
++		Q_strncat( text, "\r\n", size );
++	}
++	Q_strncat( text, va( "terms_seen = %d\r\n", version ), size );
++	if( !Mods_WriteText( MODS_TERMS, text ))
++		Con_Printf( S_WARN MODS_TERMS " cannot be written: the terms are shown again next time\n" );
++	Mem_Free( text );
++	if( old )
++		Mem_Free( old );
++}
++
++/*
++==============================================================================
++
++THE MENU'S COMMAND
++
++==============================================================================
++*/
++static void Mods_f( void )
++{
++	const char *what = Cmd_Argv( 1 ), *key = Cmd_Argv( 2 );
++	h9mod_t    *mod;
++	int        i, j;
++
++	if( !Mods_Wanted( ))
++	{
++		Con_Printf( "Mods belong to HAVOC 9; this is another game.\n" );
++		return;
++	}
++
++	if( !Q_stricmp( what, "restart" ))
++	{
++		if( !Sys_CanRestart( ))
++		{
++			Con_Printf( "Quit the game and start it again.\n" );
++			return;
++		}
++		// the player has seen the note and wants them in again
++		Mods_DeleteFile( MODS_START );
++		mods.marked = false;
++		host.change_game = true;
++		if( !Sys_NewInstance( GI->gamefolder, "restart for the mods" ))
++			Con_Printf( S_ERROR "Failed to restart the engine\n" );
++		return;
++	}
++
++	Mods_Read();
++	if( !Q_stricmp( what, "list" ) || !what[0] )
++	{
++		for( i = 0; i < mods.count && !what[0]; i++ )
++			Con_Printf( "%-4s %-24s %s%s%s\n", mods.mod[i].state == MOD_ON ? "on" : mods.mod[i].state == MOD_OFF ? "off" : "gone", mods.mod[i].key,
++				mods.mod[i].name, mods.mod[i].bad[0] ? ": left out, " : "", mods.mod[i].bad );
++		if( !what[0] )
++			Con_Printf( S_USAGE "h9_mod list|restart|alloff|removeall [local], or h9_mod on|off|up|down|back|auto|ask|remove <mod>\n" );
++		Mods_Show();
++		return;
++	}
++	if( !Q_stricmp( what, "alloff" ))
++	{
++		for( i = 0; i < mods.count; i++ )
++			if( mods.mod[i].state == MOD_ON )
++				mods.mod[i].state = MOD_OFF;
++		Mods_Save();
++		Mods_Clashes();
++		Mods_Show();
++		return;
++	}
++
++	if( !Q_stricmp( what, "removeall" ))
++	{
++		Mods_RemoveAll( !Q_stricmp( key, "local" ));
++		Mods_Show();
++		return;
++	}
++
++	if( !( mod = Mods_Find( key )))
++	{
++		Con_Printf( "There is no mod \"%s\".\n", key );
++		return;
++	}
++	i = mod - mods.mod;
++
++	if( !Q_stricmp( what, "remove" ))
++	{
++		if( !mod->id )
++		{
++			Con_Printf( "%s was put in by hand: take its folder out of " MODS_DIR "/local yourself.\n", mod->name );
++			return;
++		}
++		H9Mods_Remove( mod->id, NULL );
++		Mods_Show();
++		return;
++	}
++	if( mod->state == MOD_GONE )
++		return;
++	if( !Q_stricmp( what, "auto" ) || !Q_stricmp( what, "ask" ) || !Q_stricmp( what, "back" ))
++	{
++		if( !mod->id || !mod->version || ( !Q_stricmp( what, "back" ) && !mod->before ))
++			return;
++		mod->self = !Q_stricmp( what, "auto" );
++		if( !Q_stricmp( what, "back" ))
++		{
++			// and it stays there: a mod that updates by itself would be carried forward again
++			const int now = mod->version;
++			mod->version = mod->before;
++			mod->before = now;
++		}
++		Mods_SaveRecord( mod );
++		Mods_Read();
++		Mods_Show();
++		return;
++	}
++	if( !Q_stricmp( what, "on" ))
++		mod->state = MOD_ON;
++	else if( !Q_stricmp( what, "off" ))
++		mod->state = MOD_OFF;
++	else if( !Q_stricmp( what, "up" ) || !Q_stricmp( what, "down" ))
++	{
++		j = i + ( !Q_stricmp( what, "up" ) ? -1 : 1 );
++		if( j >= 0 && j < mods.count )
++		{
++			h9mod_t *t = Mem_Malloc( host.mempool, sizeof( *t ));
++
++			*t = mods.mod[i];
++			mods.mod[i] = mods.mod[j];
++			mods.mod[j] = *t;
++			Mem_Free( t );
++		}
++	}
++	else return;
++
++	Mods_Save();
++	Mods_Clashes();
++	Mods_Show();
++}
++
++void H9Mods_Init( void )
++{
++	if( Host_IsDedicated( ))
++		return;
++	Cvar_RegisterVariable( &mods_note );
++	Cvar_RegisterVariable( &mods_wait );
++	Cvar_RegisterVariable( &mods_told );
++	Cmd_AddRestrictedCommand( "h9_mod", Mods_f, "H9: the mods in ts_mods: h9_mod list|restart|alloff|removeall [local], or on|off|up|down|back|auto|ask|remove <mod> (the menu's Browse Content runs it)" );
++}
++
++#endif // !XASH_DEDICATED && !XASH_EMSCRIPTEN
+diff --git a/engine/common/h9_mods.h b/engine/common/h9_mods.h
+new file mode 100644
+index 00000000..7dcd7789
+--- /dev/null
++++ b/engine/common/h9_mods.h
+@@ -0,0 +1,20 @@
++/*
++h9_mods.h - H9: mods in folders of their own (h9_mods.c)
++*/
++#ifndef H9_MODS_H
++#define H9_MODS_H
++
++#if !XASH_DEDICATED && !XASH_EMSCRIPTEN
++void H9Mods_Init( void );
++void H9Mods_Mount( void );
++void H9Mods_Frame( void );
++void H9Mods_Remove( int id, const char *reason );
++int H9Mods_Terms( void );
++void H9Mods_SetTerms( int version );
++#else
++static inline void H9Mods_Init( void ) { }
++static inline void H9Mods_Mount( void ) { }
++static inline void H9Mods_Frame( void ) { }
++#endif
++
++#endif // H9_MODS_H
