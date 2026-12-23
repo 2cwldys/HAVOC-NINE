@@ -1169,3 +1169,54 @@ stock StAp_Max(a, b)
 {
 	return a > b ? a : b;
 }
+
+/* ---- three and four sides: which enemy it makes war on (3.8, st_ai_foes) --------------------------------------------------------------------- */
+
+#define ST_AF_HOLD     240    // seconds it keeps an enemy before it turns to a better one
+#define ST_AF_GAIN     30     // points a new one must be better by
+#define ST_AF_NEAR     8      // steps from its own ground: another enemy's building so near is a target too
+
+/// How good an enemy is to make war on. way, least: the net's steps to his base and to the nearest enemy's; zones: those he holds, most: those the
+/// strongest enemy holds; found: whether buildings of his are known; truck: whether his command truck stands; turn: how many sides after its own in
+/// the order 1, 2, 3, 4, 1 he comes, less one, so that sides equally far from each other do not all go for the same one.
+stock StAp_FoeScore(way, least, zones, most, bool:found, bool:truck, turn)
+{
+	new l = StAp_Max(least, 1), gap = StAp_Max(way - least, 0);
+	new far = (gap * 100) / l;
+	new s = 300 - StAp_Min(far, 200) - turn * 12;
+	s += StAp_Min(StAp_Max(most - zones, 0), 5) * 8;
+	if (found)
+	{
+		s += 10;
+	}
+	if (!truck)
+	{
+		s += 25;
+	}
+	return s;
+}
+
+/// Whether it turns to a better enemy: never while an attack is planned or runs, only after a while with the old one, and only for a clear gain.
+/// lives: whether the old one still fights; held: seconds he has been the enemy.
+stock bool:StAp_FoeTurns(old, best, oldscore, bestscore, bool:lives, bool:busy, held)
+{
+	if (!best || best == old || busy)
+	{
+		return false;
+	}
+	if (!old || !lives)
+	{
+		return true;
+	}
+	return held >= ST_AF_HOLD && bestscore >= oldscore + ST_AF_GAIN;
+}
+
+/// What a zone is worth by whose it is: the enemy's it makes war on, another enemy's, one of a side that is out (as a free one).
+stock StAp_ZoneOf(bool:foe, bool:lives)
+{
+	if (!lives)
+	{
+		return 30;
+	}
+	return foe ? 70 : 45;
+}

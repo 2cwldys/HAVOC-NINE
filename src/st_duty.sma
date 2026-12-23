@@ -61,6 +61,7 @@
 #define DU_IDS       129       // players 1 to 128 (the loops go to maxplayers)
 #define DU_ENTS      4097        // a duty is kept by entity: a bot's id, a soldier's edict
 #define DU_FOES      128
+#define DU_TASK_SIDE 83310       // + side: that side's turn (three or four sides)
 #define DU_PLACES    64
 #define DU_SIGHTS    96          // sightings kept a side
 #define DU_NEW       2           // new duties a side and second
@@ -2594,8 +2595,6 @@ public think()
 	{
 		return;
 	}
-	new medics = tsm_class_of_perk(TSM_PERK_MEDIC), engineers = tsm_class_of_perk(TSM_PERK_ENGINEER);
-	new recons = get_pcvar_num(g_cv_scout) ? tsm_class_of_perk(TSM_PERK_RECON) : 0;
 	if (duties)
 	{
 		if (!g_places)
@@ -2611,112 +2610,141 @@ public think()
 			over(e, ST_DE_DIED, false, now);
 		}
 	}
+	if (St_Sides() > 2)
+	{
+		// three or four sides: one a frame, the others each a tenth of a second or more later, so that not all of them think in one
+		side_duties(1, duties, rounds, now);
+		for (new side = 2; side <= St_Sides(); side++)
+		{
+			remove_task(DU_TASK_SIDE + side);
+			set_task(0.2 * float(side - 1), "task_side", DU_TASK_SIDE + side);
+		}
+		tell_log(now);
+		return;
+	}
 	for (new side = 1; side <= St_Sides(); side++)
 	{
-		g_units = st_units_list(side, g_unit, DU_UNITS);
-		for (new i = 0; i < g_units; i++)
-		{
-			new e = g_unit[i];
-			if (e < 1 || e >= DU_ENTS)
-			{
-				g_unit[i--] = g_unit[--g_units];
-				continue;
-			}
-			pev(e, pev_origin, g_uo[i]);
-			new Float:hp;
-			pev(e, pev_health, hp);
-			new h = floatround(hp);
-			if (h < g_hp[e] && g_hp[e] > 0)
-			{
-				g_hurt_at[e] = now;
-			}
-			g_hp[e] = h;
-		}
-		if (!duties && !rounds_short(side))
-		{
-			continue;   // nobody of it is short of rounds
-		}
-		look_foes(side);
-		if (duties)
-		{
-			places_look(side, now);
-			sightings(side, now);
-		}
-		if (duties && get_pcvar_num(g_cv_log))
-		{
-			sight_count(side, now);
-		}
-		for (new i = 0; i < g_units; i++)
-		{
-			if (g_duty[g_unit[i]] != ST_DUTY_NONE)
-			{
-				go_on(g_unit[i], now);
-			}
-		}
-		if (rounds && (!g_only || g_only == side))
-		{
-			rearm_new(side, now);
-		}
-		new most = duties ? St_DutyMost(g_units, get_pcvar_num(g_cv_share)) : 0, given = 0, bool:looked = false;
-		for (new i = 0; i < g_units && given < DU_NEW && held() < most && (!g_only || g_only == side); i++)
-		{
-			new e = g_unit[(i + floatround(now)) % g_units];
-			if (e > g_maxplayers)
-			{
-				continue;
-			}
-			new cls = tsm_class_of(e);
-			if (cls > 0 && ((cls == medics && g_have_medic) || cls == engineers || cls == recons) && take(e, side, now))
-			{
-				new what, left, duty = cls == medics ? ST_DUTY_HEAL : (cls == engineers ? ST_DUTY_MEND : ST_DUTY_SCOUT);
-				what = duty == ST_DUTY_HEAL ? find_wounded(e, side, now, left) : (duty == ST_DUTY_MEND ? find_damaged(e, side, now, left) : find_place(e, side, now));
-				if (!what && duty == ST_DUTY_MEND && satchels())
-				{
-					what = find_satchel(e, side, now);
-					duty = what ? ST_DUTY_SATCHEL : ST_DUTY_MEND;
-				}
-				if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lift) && (now >= g_lift_look[e] || g_lift_look[e] > now + 5.0) && St_ScoutFree(order_of(e)))
-				{
-					g_lift_look[e] = now + 4.0;
-					g_lay_from[e] = 0.0;
-					what = find_lift(e, side, now);
-					duty = what ? ST_DUTY_LIFT : ST_DUTY_MEND;
-				}
-				if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lay) && St_ScoutFree(order_of(e)))
-				{
-					new bool:look = !looked && now >= g_lay_look[e];   // the places are weighed by one Engineer a side and second, by each every 6 seconds
-					if (look)
-					{
-						looked = true;
-						g_lay_look[e] = now + 6.0;
-					}
-					duty = find_mine(e, side, now) ? ST_DUTY_MINE : (look && find_sentry(e, side, now) ? ST_DUTY_SENTRY : ST_DUTY_NONE);
-					what = duty == ST_DUTY_NONE ? 0 : e;
-					if (!what && look)
-					{
-						what = find_pack(e, side, now);
-						duty = what ? ST_DUTY_PACK : ST_DUTY_NONE;
-					}
-				}
-				if (what)
-				{
-					begin(e, duty, what, left, now);
-					go_on(e, now);
-					given++;
-					if (duty == ST_DUTY_HEAL && what > g_maxplayers)
-					{
-						g_n_soldiers++;
-					}
-					else if (duty == ST_DUTY_HEAL && !is_user_bot(what))
-					{
-						g_n_people++;
-					}
-				}
-			}
-		}
-		g_most_held = max(g_most_held, held());
+		side_duties(side, duties, rounds, now);
 	}
 	tell_log(now);
+}
+
+public task_side(id)
+{
+	new bool:duties = active(), bool:rounds = rearms();
+	if ((duties && g_places) || (!duties && rounds))
+	{
+		side_duties(id - DU_TASK_SIDE, duties, rounds, get_gametime());
+	}
+}
+
+/// A side's second: its men looked at, those with a duty go on, new ones are given.
+side_duties(side, bool:duties, bool:rounds, Float:now)
+{
+	new medics = tsm_class_of_perk(TSM_PERK_MEDIC), engineers = tsm_class_of_perk(TSM_PERK_ENGINEER);
+	new recons = get_pcvar_num(g_cv_scout) ? tsm_class_of_perk(TSM_PERK_RECON) : 0;
+	g_units = st_units_list(side, g_unit, DU_UNITS);
+	for (new i = 0; i < g_units; i++)
+	{
+		new e = g_unit[i];
+		if (e < 1 || e >= DU_ENTS)
+		{
+			g_unit[i--] = g_unit[--g_units];
+			continue;
+		}
+		pev(e, pev_origin, g_uo[i]);
+		new Float:hp;
+		pev(e, pev_health, hp);
+		new h = floatround(hp);
+		if (h < g_hp[e] && g_hp[e] > 0)
+		{
+			g_hurt_at[e] = now;
+		}
+		g_hp[e] = h;
+	}
+	if (!duties && !rounds_short(side))
+	{
+		return;   // nobody of it is short of rounds
+	}
+	look_foes(side);
+	if (duties)
+	{
+		places_look(side, now);
+		sightings(side, now);
+	}
+	if (duties && get_pcvar_num(g_cv_log))
+	{
+		sight_count(side, now);
+	}
+	for (new i = 0; i < g_units; i++)
+	{
+		if (g_duty[g_unit[i]] != ST_DUTY_NONE)
+		{
+			go_on(g_unit[i], now);
+		}
+	}
+	if (rounds && (!g_only || g_only == side))
+	{
+		rearm_new(side, now);
+	}
+	new most = duties ? St_DutyMost(g_units, get_pcvar_num(g_cv_share)) : 0, given = 0, bool:looked = false;
+	for (new i = 0; i < g_units && given < DU_NEW && held() < most && (!g_only || g_only == side); i++)
+	{
+		new e = g_unit[(i + floatround(now)) % g_units];
+		if (e > g_maxplayers)
+		{
+			continue;
+		}
+		new cls = tsm_class_of(e);
+		if (cls > 0 && ((cls == medics && g_have_medic) || cls == engineers || cls == recons) && take(e, side, now))
+		{
+			new what, left, duty = cls == medics ? ST_DUTY_HEAL : (cls == engineers ? ST_DUTY_MEND : ST_DUTY_SCOUT);
+			what = duty == ST_DUTY_HEAL ? find_wounded(e, side, now, left) : (duty == ST_DUTY_MEND ? find_damaged(e, side, now, left) : find_place(e, side, now));
+			if (!what && duty == ST_DUTY_MEND && satchels())
+			{
+				what = find_satchel(e, side, now);
+				duty = what ? ST_DUTY_SATCHEL : ST_DUTY_MEND;
+			}
+			if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lift) && (now >= g_lift_look[e] || g_lift_look[e] > now + 5.0) && St_ScoutFree(order_of(e)))
+			{
+				g_lift_look[e] = now + 4.0;
+				g_lay_from[e] = 0.0;
+				what = find_lift(e, side, now);
+				duty = what ? ST_DUTY_LIFT : ST_DUTY_MEND;
+			}
+			if (!what && duty == ST_DUTY_MEND && get_pcvar_num(g_cv_lay) && St_ScoutFree(order_of(e)))
+			{
+				new bool:look = !looked && now >= g_lay_look[e];   // the places are weighed by one Engineer a side and second, by each every 6 seconds
+				if (look)
+				{
+					looked = true;
+					g_lay_look[e] = now + 6.0;
+				}
+				duty = find_mine(e, side, now) ? ST_DUTY_MINE : (look && find_sentry(e, side, now) ? ST_DUTY_SENTRY : ST_DUTY_NONE);
+				what = duty == ST_DUTY_NONE ? 0 : e;
+				if (!what && look)
+				{
+					what = find_pack(e, side, now);
+					duty = what ? ST_DUTY_PACK : ST_DUTY_NONE;
+				}
+			}
+			if (what)
+			{
+				begin(e, duty, what, left, now);
+				go_on(e, now);
+				given++;
+				if (duty == ST_DUTY_HEAL && what > g_maxplayers)
+				{
+					g_n_soldiers++;
+				}
+				else if (duty == ST_DUTY_HEAL && !is_user_bot(what))
+				{
+					g_n_people++;
+				}
+			}
+		}
+	}
+	g_most_held = max(g_most_held, held());
 }
 
 /// One that may be waiting for help: left its health in percent, 0 dead or gone; below what it counts as badly hurt.

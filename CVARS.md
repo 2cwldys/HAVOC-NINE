@@ -694,6 +694,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_ai_difficulty1` | `0` | side 1's own; 0: st_ai_difficulty |
 | `st_ai_difficulty2` | `0` | side 2's own; 0: st_ai_difficulty |
 | `st_ai_fly_home` | `35` | an AI pilot turns back to the Helipad below this percent of his hull, or with no rockets left (8.11.8; 0: never) |
+| `st_ai_foes` | `1` | 1: with three or four sides it makes war on one enemy at a time (the nearest, the weaker of two as near), guards against all and leaves a side that is out alone; 0: the nearest until he is out. With two sides it does nothing |
 | `st_ai_groups` | `1` | 1: its men who are late for an attack follow it three together; 0: one by one |
 | `st_ai_gunship` | `1` | 0: its AI flies no gunship |
 | `st_ai_heli` | `1` | 0: no Helipad, and its AI flies no transport helicopter (an mp.dll with the AI pilot is needed) |

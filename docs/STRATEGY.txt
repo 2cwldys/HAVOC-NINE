@@ -346,6 +346,15 @@ Players: 64 slots by default (both sides together), up to 128 once the 128-slot 
     way that has an enemy sentry in sight, ahead of it and at most 220 units beside the way, drives over it and goes on, when its cannon is busy with a
     vehicle, empty, or loaded only after the tracks are there. Never over a mine its side knows, into the reach of an enemy gun that hurts tanks, past
     its goal, or where something stands between. Tanks only.
+    THREE AND FOUR SIDES (st_ai_foes 1; compiled and the rules tested, not tried in a game; with two sides nothing of this runs). Each side with no
+    human commander has its own AI, credits and builds. It makes war on one enemy at a time: the nearest by the ways, the weaker of two about as near
+    (fewer zones, no command truck), and of equal ones the next in the order 1, 2, 3, 4, 1, so that three do not go for the same side. It turns to
+    another when that enemy is out, else after 4 minutes at the least, for a clear gain, never during an attack or the final push. A side with nobody on
+    it, or out of tickets with nobody alive, is out: no target (its zones count as free ones). Attacks go for that enemy's base and truck, for any zone
+    (his first), and for another enemy's building only within 3000 units of its own ground. It fights and shells every enemy it sees, sets towers,
+    barriers and guns on the ways of all of them, and posts look where the nearest one comes from. Ahead or behind is counted against the strongest
+    enemy, not all together. Sides think in turn, never two in one frame; each about as often as with two sides, so four cost the server twice what two
+    do over a minute, not in a frame. st_ai_foes 0: the nearest enemy until he is out, defences toward him only. amx_st_ai says whom it is after.
     ANTI-TANK GUNS (st_ai_atgun 1, with st_atgun 1 and the gun's model in the game, 8.27; compiled and the rules tested, not tried in a game). Once it has
     met enemy vehicles on the ground (seen in the last 8 minutes in eight places, or one tank or carrier) it builds one, up to st_atgun_max as more
     come. Tanks seen and no gun yet: before the factory, after the second refinery. They stand beside the ways to its buildings and its foremost zone,
@@ -3883,6 +3892,7 @@ countdown.
   st_ai_posts                  1      men on guard stand behind cover and face the enemy, far        not run
                                       refineries get a guard (3.8); 0: as before
   st_ai_crush                  1      AI tanks run over enemy sentries by their way (3.8)                     not run
+  st_ai_foes                   1      three or four sides: one enemy at a time, guards against all (3.8)     not run
   st_ai_atgun                  1      it builds Anti-Tank Guns once it has met vehicles (3.8; st_atgun 1)     not run
   st_ai_walker                 1      it orders the Mech walker, a bot fights in it (3.8); 0: people's only  not run
   st_ai_mines                  1      mines on the enemy's roads, its drivers go round known ones (3.8)   not run

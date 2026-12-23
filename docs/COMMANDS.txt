@@ -8083,6 +8083,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_ai_posts               1          1: men on guard stand behind cover and face
                                       the enemy, far refineries get a guard; 0:
                                       they do not
+ st_ai_foes                1          1: with three or four sides it makes war on
+                                      one enemy at a time (near, weak), guards
+                                      against all and leaves alone who is out;
+                                      0: the nearest one until he is out. With
+                                      two sides it does nothing
  st_ai_atgun               1          1: with st_atgun 1 it builds Anti-Tank
                                       Guns by the ways enemy vehicles come, once
                                       it has met some, and its bot Engineers

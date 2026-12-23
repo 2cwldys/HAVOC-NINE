@@ -101,6 +101,7 @@ It needs st_aicmdr.amxx in plugins.ini. Without it no AI takes a chair, whatever
   st_ai_vehicles 1, st_ai_hints 60, st_ai_notice_every 25, st_ai_log 0
   st_ai_push 1: the final push, everybody in waves until the enemy has nothing left (0: single attacks)
   st_ai_shells 1: it marks targets for its artillery: towers, barracks and other buildings it knows, men it sees together (0: only its attack mark)
+  st_ai_foes 1: with three or four sides it makes war on one enemy at a time (the nearest, the weaker of two as near), guards against all and leaves a side that is out alone (0: the nearest until he is out); with two sides it does nothing
   st_ai_atgun 1: with st_atgun 1 it builds Anti-Tank Guns by the ways enemy vehicles come, once it has met some, and its bot Engineers stand a sentry by one (0: none)
   st_ai_crush 1: AI tank drivers go a little out of their way to run over an enemy sentry, with st_sentry_crush 1 (0: they do not)
   st_ai_walker 1: it researches and orders the Mech walker, a bot fights in it with the attack, two men beside it (0: walkers are people's only)
