@@ -352,6 +352,12 @@ native tsm_set_sides(sides);
  */
 native tsm_set_side_name(side, const name[], const label[], const short[]);
 
+/**
+ * The player model (a folder of models/player) side 3 or 4 wears for the class of that name. Without one a class of side 3 wears
+ * what side 1 wears, of side 4 what side 2 does (their weapons too). Precache the model yourself. 0 when there is no such class.
+ */
+native tsm_set_side_class_model(side, const class_name[], const model[]);
+
 /* ---- forwards ---------------------------------------------------------------------------- */
 
 /** A round's freeze has begun: the place to put the mode's own state back to its start. */

@@ -1025,6 +1025,8 @@ new g_class_name[TSM_MAXCLASS][32];
  * the longest list (the Insurgent Assault's three).
  */
 new g_class_model[TSM_MAXCLASS][TSM_SIDES + 1][TSM_MODELLIST];
+// sides 3 and 4: a faction's own model for a class (tsm_set_side_class_model); "" what the class line's copy above says
+new g_faction_model[TSM_MAXCLASS][TSM_SIDES + 1][32];
 new g_model_pick[MAXPL];      // which entry of the list this player drew, 1-based
 new g_model_pick_key[MAXPL];  // the (class, side) pair that pick was drawn for
 new g_precached = 0;          // class models precached at map load
@@ -3538,6 +3540,18 @@ parse_class(idx, const spec[])
 	}
 	if (g_class_scale[idx] < 0.80) { g_class_scale[idx] = 0.80; }
 	if (g_class_scale[idx] > 1.50) { g_class_scale[idx] = 1.50; }
+
+	// A class line names two sides. Side 3 takes side 1's kit and models, side 4 side 2's.
+	for (new s = 3; s <= TSM_SIDES; s++)
+	{
+		copy(g_class_model[idx][s], charsmax(g_class_model[][]), g_class_model[idx][s - 2]);
+		g_class_wcount[idx][s] = g_class_wcount[idx][s - 2];
+		for (new i = 0; i < g_class_wcount[idx][s]; i++)
+		{
+			g_class_wpn[idx][s][i]   = g_class_wpn[idx][s - 2][i];
+			g_class_clips[idx][s][i] = g_class_clips[idx][s - 2][i];
+		}
+	}
 }
 
 load_classes()
@@ -6240,6 +6254,7 @@ public plugin_natives()
 	register_native("tsm_mode_claim",    "native_mode_claim");
 	register_native("tsm_set_sides",     "native_set_sides");
 	register_native("tsm_set_side_name", "native_set_side_name");
+	register_native("tsm_set_side_class_model", "native_set_side_model");
 	register_native("tsm_mode_flag",     "native_mode_flag");
 	register_native("tsm_end_round",     "native_end_round");
 	register_native("tsm_reward_lives",  "native_reward_lives");
@@ -7901,8 +7916,7 @@ update_class_icon(id)
 		&& is_user_alive(id) != 0
 		&& !g_elim[id]
 		&& !unseen
-		&& g_match_team[id] >= 1
-		&& g_match_team[id] <= 2);
+		&& is_side(g_match_team[id]));
 
 	if (!want)
 	{
@@ -11202,6 +11216,10 @@ set_class_model(id, ci)
 	 */
 	new list[TSM_MODELLIST];
 	copy(list, charsmax(list), g_class_model[ci][team]);
+	if (team > 2 && g_faction_model[ci][team][0])
+	{
+		copy(list, charsmax(list), g_faction_model[ci][team]);
+	}
 
 	if (!list[0] && g_class_count > 0)
 	{
@@ -21678,6 +21696,10 @@ public cmd_wave(id, level, cid)
 	else
 	{
 		console_print(id, "[TSM] Waves for both teams: %d and %d revived.", fire_wave(1, true), fire_wave(2, true));
+		for (new s = 3; s <= g_sides; s++)
+		{
+			console_print(id, "[TSM] Wave for team %d: %d revived.", s, fire_wave(s, true));
+		}
 	}
 	return PLUGIN_HANDLED;
 }
@@ -29366,6 +29388,27 @@ public native_set_side_name(plugin, params)
 	get_string(3, g_side_label[side], charsmax(g_side_label[]));
 	get_string(4, g_side_short[side], charsmax(g_side_short[]));
 	return 1;
+}
+
+/// tsm_set_side_class_model(side, class name, model): the model side 3 or 4 wears for a class. The model is the caller's to precache.
+public native_set_side_model(plugin, params)
+{
+	new side = get_param(1), cname[32], model[32];
+	get_string(2, cname, charsmax(cname));
+	get_string(3, model, charsmax(model));
+	if (side < 3 || side > TSM_SIDES)
+	{
+		return 0;
+	}
+	for (new ci = 0; ci < g_class_count; ci++)
+	{
+		if (equali(g_class_name[ci], cname))
+		{
+			copy(g_faction_model[ci][side], charsmax(g_faction_model[][]), model);
+			return 1;
+		}
+	}
+	return 0;
 }
 
 /// tsm_set_bot_side(side): moves it to 1 or 2 (anything else is ignored). A mode sets it before it claims. 1 when it was set.
