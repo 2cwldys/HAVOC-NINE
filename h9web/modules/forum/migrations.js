@@ -317,4 +317,17 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 13,
+    description: "the switch of the automatic patch notes",
+    up(db) {
+      db.exec(`
+        CREATE TABLE forum_patchnotes_auto (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
+          seen TEXT NOT NULL DEFAULT '{}'
+        );
+      `);
+    },
+  },
 ];

@@ -315,6 +315,7 @@
         sum.append(noteHead(view, x));
         card.append(sum, body);
       }
+      if (/^[\w.-]+$/.test(x.version || "")) card.id = "notes-" + x.version; // downloads/#notes-1.75
       list.append(card);
     });
     parent.append(list);
@@ -365,7 +366,7 @@
         v: control("input", "forum-input pn-edit-version", { type: "text", maxlength: "32", placeholder: "1.68", "aria-label": "Version" }),
         d: control("input", "forum-input pn-edit-date", { type: "date", "aria-label": "Date" }),
         t: control("input", "forum-input", { type: "text", maxlength: "120", placeholder: "Headline, if it wants one", "aria-label": "Headline" }),
-        body: control("textarea", "forum-textarea", { rows: "4", maxlength: "8000", "aria-label": "What changed" }),
+        body: control("textarea", "forum-textarea", { rows: "8", maxlength: "40000", "aria-label": "What changed" }),
       };
       r.k.setAttribute("aria-label", "Kind");
       r.v.value = x.version || "";
@@ -414,7 +415,23 @@
         }
       }, "primary"));
     const help = el("p", "forum-row-meta", "One entry a release, newest at the top. A version starts with a digit (1.68) and the date is the day it went out. The intro and the bodies take the forum's formatting: bold, italic, lists, links, and pictures linked from the forum's picture hosts. SAVE stores the whole page and goes into the audit log.");
-    box.append(help, labelled("TITLE", title), labelled("INTRO", intro), el("h3", "forum-section", "RELEASES"), list, buttons, msg,
+    // the notes that come with a delivery (h9web's autonotes.js): only an admin has the switch
+    const auto = el("div", "panel-item");
+    function drawAuto(on, error) {
+      auto.textContent = "";
+      auto.append(el("p", "", "Automatic patch notes: " + (on ? "ON" : "OFF")),
+        el("p", error ? "forum-error" : "forum-row-meta", error || (on
+          ? "A new version's notes go on this page by themselves when it is handed out, and the Discord post links to them. An entry you change or remove here is left as you made it."
+          : "The page changes only when you save it, and the Discord post has no link to it.")),
+        act(on ? "TURN OFF" : "TURN ON", async () => {
+          const r = await call("POST", "forum/patchnotes/auto", { enabled: !on });
+          if (r.status !== 200) return drawAuto(on, (r.data && r.data.message) || "Not changed (" + r.status + ").");
+          if (onSaved) onSaved(r.data);
+          patchNotesEditor(box, r.data, call, onSaved);
+        }, on ? "" : "primary"));
+    }
+    if (view.canAuto) drawAuto(view.auto === true);
+    box.append(...(view.canAuto ? [auto] : []), help, labelled("TITLE", title), labelled("INTRO", intro), el("h3", "forum-section", "RELEASES"), list, buttons, msg,
       el("h3", "forum-section", "PREVIEW"), preview);
     redraw(true);
     patchNotes(view, preview);

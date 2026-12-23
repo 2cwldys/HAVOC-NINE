@@ -82,6 +82,9 @@ STATUS_SECONDS = 15                                         # how often the bot'
 # rest of the theme follows, where orange is the thing that moved. Purple has nowhere else to go
 # inside an embed, so it arrives as an image when release_image names one.
 H9_ORANGE = 0xFF7A18
+NOTES_URL = "https://havoc9.org/api/forum/patchnotes/link"  # where a build's patch notes are (h9web's forum module)
+NOTES_LINK = r"https://havoc9\.org/[A-Za-z0-9/#._-]{1,100}"
+NOTES_TRIES = 10                                            # looks at a site that does not answer before the build is announced without
 LIST_CHECK_SECONDS = 60                                     # how often public_url is fetched
 LIST_CHECK_TIMEOUT = 10                                     # how long that fetch may take, in seconds
 HEARTBEAT_FAILS = 10                                        # wrong keys one address may send in HEARTBEAT_WINDOW
@@ -177,6 +180,25 @@ def status_for(served, answering, silent, list_ok):
     if answering:
         return "online", "tracking " + plural(max(served, answering), "server")
     return "idle", "no servers to track"
+
+
+async def notes_link(build):
+    """
+    (whether the site answered, the address of this build's patch notes or None). None while an admin has the automatic notes switched off,
+    while there are none, and from a site that does not know the question: the announcement is then the one without a link.
+    """
+    try:
+        timeout = aiohttp.ClientTimeout(total=LIST_CHECK_TIMEOUT)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get(NOTES_URL, params={"version": build}) as response:
+                if response.status == 404:
+                    return True, None
+                if response.status != 200:
+                    return False, None
+                url = (await response.json()).get("url")
+                return True, url if isinstance(url, str) and re.fullmatch(NOTES_LINK, url) else None
+    except Exception:                                       # noqa: BLE001
+        return False, None
 
 
 async def list_reachable(settings):
@@ -871,7 +893,7 @@ def make_bot(state, settings):
         sys.exit(f"discord_token is set, but discord.py is not installed: {exc}\n"
                  f"  pip install -r requirements.txt")
 
-    def release_embed(build):
+    def release_embed(build, notes=None):
         """
         The release announcement. In here rather than at module level because discord.py is
         imported in this function on purpose: without a token the list runs on its own and the
@@ -880,7 +902,7 @@ def make_bot(state, settings):
         # The title carries the link, so the body says the one thing a reader needs and stops.
         embed = discord.Embed(
             title=f"HAVOC 9  {build}",
-            description="A new version is available.",
+            description="A new version is available." + (f"\n[Read the patch notes]({notes})" if notes else ""),
             colour=H9_ORANGE,
             url="https://havoc9.org/downloads/",
         )
@@ -905,6 +927,7 @@ def make_bot(state, settings):
             self.status_task = None
             self.bio_build = None                           # the build the bot's About Me names now
             self.announced = read_announced()               # the build the last announcement named, or None
+            self.notes_tries = 0                            # how often the site did not answer about its patch notes
             register_commands(self.tree, state, settings)
 
         async def setup_hook(self):
@@ -994,6 +1017,12 @@ def make_bot(state, settings):
                 write_announced(build)
                 return
 
+            answered, notes = await notes_link(build)
+            if not answered and self.notes_tries < NOTES_TRIES:
+                self.notes_tries += 1                       # a delivery restarts the site: ask again at the next look
+                return
+            self.notes_tries = 0
+
             try:
                 channel = self.get_channel(int(settings.release_channel))
                 if channel is None:                         # not in the cache (uncommon): ask for it
@@ -1008,7 +1037,7 @@ def make_bot(state, settings):
                     mentions = discord.AllowedMentions(
                         everyone=False, users=False, roles=[discord.Object(id=int(settings.release_role))]
                     )
-                await channel.send(content=content, embed=release_embed(build), allowed_mentions=mentions)
+                await channel.send(content=content, embed=release_embed(build, notes), allowed_mentions=mentions)
                 # Recorded only after the send worked, so a Discord outage retries next tick
                 # instead of losing the announcement.
                 self.announced = build

@@ -93,7 +93,7 @@ describe("the downloads page's patch notes", () => {
       { ...PAGE, entries: [{ ...one, date: "19-11-2026" }] },
       { ...PAGE, entries: [{ ...one, date: "2026-13-40" }] },
       { ...PAGE, entries: [one, { ...one, title: "again" }] },
-      { ...PAGE, entries: [{ ...one, body: "x".repeat(20001) }] },
+      { ...PAGE, entries: [{ ...one, body: "x".repeat(40001) }] },
       // every entry inside the limits, the page as a whole over them: over 400000 characters, but
       // still small enough to arrive, so the page's own cap is what refuses it
       { ...PAGE, entries: Array.from({ length: 24 }, (_, i) => ({ ...one, version: "1." + i, body: "x".repeat(17000) })) },

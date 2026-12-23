@@ -634,7 +634,12 @@
                   admins:
                   "moduleSettings": { "forum": { "patchNotesEditors": ["moderator", "developer"] } }
                   ([] leaves it to admins)
-                  Limits: 100 entries, 20000 characters an entry, 400000 the page.
+                  Limits: 100 entries, 40000 characters an entry, 400000 the page.
+                  AUTOMATIC PATCH NOTES, for admins: ON or OFF, off at first. On, the
+                  notes that came with a delivery go on the page when that version is
+                  handed out, and the Discord bot's post links to them. An entry
+                  somebody changed or removed is left alone
+                  (docs\RELEASE_NOTES.txt, section 4)
                   tools\release-notes.mjs writes the whole page out of the commits
                   (docs\RELEASE_NOTES.txt): --json gives exactly what SAVE stores.
      AUDIT LOG    every moderator and admin action, the latest first, all or by a

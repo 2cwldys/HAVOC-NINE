@@ -30,6 +30,12 @@
     $("patchNotes").hidden = false;
     if (view.page.title) $("patchNotesTitle").textContent = view.page.title.toUpperCase();
     window.H9ForumRender.patchNotes(view, $("patchNotesPage"));
+    // a link to one version's notes (downloads/#notes-1.75, as the Discord post has it)
+    const card = /^#notes-[\w.-]+$/.test(location.hash) ? $(location.hash.slice(1)) : null;
+    if (card) {
+      if (card.tagName === "DETAILS") card.open = true;
+      card.scrollIntoView();
+    }
     if (view.canEdit) {
       $("patchNotesEditOpen").hidden = false;
       $("patchNotesEdit").addEventListener("click", () => {

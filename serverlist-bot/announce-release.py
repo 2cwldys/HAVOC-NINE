@@ -91,9 +91,20 @@ def main():
         print("That build was announced already. Use --force to send it again.")
         return
 
+    # the link to this build's patch notes, when the site has them and an admin has the automatic notes on
+    notes = None
+    try:
+        with urllib.request.urlopen("https://havoc9.org/api/forum/patchnotes/link?version=" + build, timeout=10) as r:
+            notes = json.loads(r.read().decode("utf-8")).get("url")
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not (isinstance(notes, str) and re.fullmatch(r"https://havoc9\.org/[A-Za-z0-9/#._-]{1,100}", notes)):
+        notes = None
+    print("patch notes       : %s" % (notes or "(no link)"))
+
     embed = {
         "title": "HAVOC 9  " + build,
-        "description": "A new version is available.",
+        "description": "A new version is available." + ("\n[Read the patch notes](%s)" % notes if notes else ""),
         "color": H9_ORANGE,
         "url": "https://havoc9.org/downloads/",
         "timestamp": datetime.now(timezone.utc).isoformat(),
