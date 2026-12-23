@@ -84,7 +84,9 @@ else { Result WARN 'server list bot About Me' "no 'About Me now names' line in C
 # 4. the versioned downloads
 $files = OnHost 'dir /b C:\havoc9\site\downloads\files'
 foreach ($n in @("H9XASH-$build.zip", "H9XASH-linux-$build.zip", "H9XASH-linux-server-$build.zip", "H9XASH-Updater-$build.exe")) {
-    if ($files -match [regex]::Escape($n)) { Result PASS 'versioned download' $n } else { Result FAIL 'versioned download' "$n is not in site\downloads\files" }
+    # a patch's files have its letter in their names: H9XASH-1.75b.zip
+    $there = [regex]::Match(($files -join "`n"), '(?m)^' + [regex]::Escape($n.Substring(0, $n.Length - 4)) + '[a-z]?' + [regex]::Escape($n.Substring($n.Length - 4)) + '\s*$')
+    if ($there.Success) { Result PASS 'versioned download' $there.Value.Trim() } else { Result FAIL 'versioned download' "$n is not in site\downloads\files" }
 }
 
 # 4b. the public file index holds no host package (the site's own installer and code: not a download)

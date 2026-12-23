@@ -174,7 +174,7 @@ function Test-Http([string]$Url)
 # page's three files (and the native Linux server, kept in site\downloads too but on no button) are
 # symbolic links there, so the disk holds one copy and a link always opens the file downloads\
 # holds now, whatever replaced it. With the build in site\downloads\.build (receive-deploy.ps1
-# writes it, a dot file nobody is served) each link carries it in its name, H9XASH-1.61.zip, and
+# writes it, a dot file nobody is served) each link carries it in its name, H9XASH-1.61.zip (a patch with its letter, H9XASH-1.75b.zip), and
 # the link of another build goes; without one the link has the file's own name. Each link is made
 # again when it is missing or points elsewhere, then checked: its SHA-256 must be that of the file
 # in downloads\. A file not there yet is skipped (an old link to it goes). Last, SHA256SUMS.txt
@@ -189,6 +189,12 @@ function Sync-Downloads
     $build = ''
     $bf = Join-Path $dl '.build'
     if (Test-Path -LiteralPath $bf) { $b = ([IO.File]::ReadAllText($bf)).Trim(); if ($b -match '^[0-9][A-Za-z0-9._-]{0,31}$') { $build = $b } }
+    # the letter of the patch this build has had since, 1.75b: release.json beside it (receive-deploy.ps1 writes both)
+    $rf = Join-Path $dl 'release.json'
+    if ($build -and (Test-Path -LiteralPath $rf)) {
+        try { $r = [IO.File]::ReadAllText($rf) | ConvertFrom-Json; if ([string]$r.build -ceq $build -and [string]$r.patch -cmatch '^[a-z]$') { $build += [string]$r.patch } }
+        catch { Note "downloads\release.json cannot be read: the names carry the build alone" }
+    }
     $sums = @{}
     # the index is public: a host package (the site's installer and code) is never in it, whoever put it there
     foreach ($p in @(Get-ChildItem -LiteralPath $idx -File -Force | Where-Object { $_.Name -like 'havoc9-vps-*' })) {

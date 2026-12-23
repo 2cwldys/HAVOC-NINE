@@ -77,6 +77,7 @@ letter is the first word of H9XASH\ts\h9_patch.txt, "1.75a", which ships with th
   CHANGELOG.txt     a section "Build 1.75a" over the build's: what was committed since the patch before, up to the commit that
                     writes the new letter, so write it last
   the updater       manifest.json and downloads\release.json have "patch": "a"
+  the downloads     the page says Version 1.75a and the files in downloads\files\ are named H9XASH-1.75a.zip ..., both from release.json
 The join gate does not look at it: 1.75, 1.75a and 1.75b play together. Whatever must keep older games out needs a new build. The letter names its
 build, so a new build is plain again by itself. The Discord bot names the letter in its About Me and announces the patch as it does a build, with
 the link to its notes (serverlist-bot\README.md).
