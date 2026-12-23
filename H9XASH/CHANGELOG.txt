@@ -2,8 +2,20 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Not yet released (after build 1.75)
------------------------------------
+Build 1.75a (2026-12-23)
+------------------------
+  2026-12-23  db5fbb0b5  Patch notes of 1.75a: the last internal commits are counted
+  2026-12-23  f6334cd29  Linux guide: the old stock libraries go first when the build is laid over H9XASH by hand
+  2026-12-23  1bd6ec334  Patch 1.75a: its letter and its patch notes
+  2026-12-23  f2754bde8  The browser client of 1.75a
+  2026-12-23  94b96e7c2  The new look in Deathmatch, Team Deathmatch and Capture the Briefcase, one switch for all of it, and the phaser is a weapon
+  2026-12-23  e78513cd8  Patches may have a letter, 1.75a, 1.75b, with patch notes of their own; no diagonal shade across the panels
+  2026-12-23  63009572e  havoc9.org for search engines: robots.txt, a sitemap, and what the game is
+
+Build 1.75 (2026-12-23)
+-----------------------
+  2026-12-23  acafc704e  Release 1.75, second shadow patch: changelog (deployed 2026-12-23 20:20 UTC, verified 0 FAIL 0 WARN, game server updated)
+  2026-12-23  8e528ae35  Mods guides: the mods page is open
   2026-12-23  b88cd8917  Patch notes of 1.75: gun lights, races, rallies and EntMod maps, Ed's podium; the mods guides no longer say 1.75 is not out
   2026-12-23  7f51f6516  Gun lights work for all 128 slots, races, rallies and EntMod maps wear the new look, and Ed's podium has its stand
   2026-12-23  72eec7191  Release 1.75 shadow patch: changelog (deployed 2026-12-23 13:14 UTC, verified 0 FAIL 0 WARN, game server updated)
@@ -20,9 +32,6 @@ Not yet released (after build 1.75)
   2026-12-23  fcf3c54b8  Deploy and web client tools: no more paths on the old PC's D: drive
   2026-12-23  b48c4deaa  Staging: works on a PC without a D: drive
   2026-12-23  bc024cd49  Metamod: "meta list" no longer crashes the Linux server
-
-Build 1.75 (2026-12-23)
------------------------
   2026-12-23  2570a00f4  Release 1.75: the build number, the two plugins that carry it, the presets and the notes
   2026-12-23  6c57c26b6  Web client: rebuilt from the engine patches with the TS map fix
   2026-12-23  bfdb598dc  Renderer: the map is there again on The Specialists' own maps (ref_gl.dll, engine-h9-worldflat.patch)
