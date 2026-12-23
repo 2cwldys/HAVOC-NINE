@@ -545,7 +545,7 @@ public plugin_init()
 	g_cv_tower_man    = register_cvar("st_tower_man",             "1");      // 1: a player may take the gun (mp.dll reads it)
 	g_cv_aa_max = register_cvar("st_aa_tower_max", "2");                     // Anti-Air Towers a side
 	g_cv_aa_reload = register_cvar("st_aa_tower_reload", "8");               // seconds between its missiles
-	g_cv_at        = register_cvar("st_atgun",            "0");      // 1: the Anti-Tank Gun may be placed, and shoots
+	g_cv_at        = register_cvar("st_atgun",            "1");      // 1: the Anti-Tank Gun may be placed, and shoots
 	g_cv_at_max    = register_cvar("st_atgun_max",        "4");      // Anti-Tank Guns a side
 	g_cv_at_dmg    = register_cvar("st_atgun_damage",     "850");    // what its shell does to what it strikes
 	g_cv_at_splash = register_cvar("st_atgun_splash",     "60");     // and the blast to who is near it
@@ -702,6 +702,7 @@ public st_phase_changed(old, now)
 	{
 		// A new match: the core has cleared its buildings, trucks and spawn points; the base set stands again (registered from the vote on).
 		clear_all();
+		side_men();
 		base_set(now == ST_PHASE_VOTE);
 		for (new side = 1; side <= St_Sides(); side++)
 		{
@@ -1019,15 +1020,56 @@ side_tint(side, Float:tint[3])
 	}
 }
 
+/// Sides 3 and 4: the soldier mp.dll shows at their guns and seats (h9_veh_soldier; it knows the first two sides' by mp_teammodels). st_sideN_model,
+/// else the faction file's soldier, else the first model of its Assault class (ts_strategy has it precached); none: mp.dll takes side 1's or 2's.
+side_men()
+{
+	for (new side = 3; side <= St_Sides(); side++)
+	{
+		new word[64], path[160];
+		st_side_soldier_model(side, word, charsmax(word));
+		if (!word[0] && st_faction_path(side, path, charsmax(path)))
+		{
+			new f = fopen(path, "rt");
+			if (f)
+			{
+				new line[256], key[16], cls[32], list[64];
+				while (!word[0] && !feof(f))
+				{
+					fgets(f, line, charsmax(line));
+					trim(line);
+					list[0] = EOS;
+					parse(line, key, charsmax(key), cls, charsmax(cls), list, charsmax(list));
+					if (equali(key, "class") && equali(cls, "Assault"))
+					{
+						new comma = contain(list, ",");
+						if (comma >= 0)
+						{
+							list[comma] = EOS;
+						}
+						copy(word, charsmax(word), list);
+					}
+				}
+				fclose(f);
+			}
+		}
+		if (contain(word, ";") < 0 && contain(word, "^"") < 0)
+		{
+			server_cmd("h9_veh_soldier %d ^"%s^"", side, word);
+		}
+	}
+}
+
 /// The skin of a building at a stage: the five base buildings' art has nine skins (3 * side + stage: nobody's, side 1's, side 2's); a third or
-/// fourth side's is nobody's, and its colour is the client's; the barricades and the rest, the stage alone (their models have three).
+/// fourth side's is nobody's, and its colour is the client's. The Anti-Tank Gun's art has fifteen, with yellow and green for sides 3 and 4. The
+/// barricades and the rest: the stage alone (their models have three).
 build_skin(s, stage)
 {
 	new k = g_kind[s];
 	new bool:nine = (k == ST_KIND_BARRACKS || k == ST_KIND_REFINERY || k == ST_KIND_ARMORY || k == ST_KIND_TOWER || k == ST_KIND_LAB ||
 		k == ST_KIND_FACTORY || k == ST_KIND_DEPOT || k == ST_KIND_RADAR || k == ST_KIND_HELIPAD || k == ST_KIND_AATOWER || k == ST_KIND_SUPPLYDEPOT || k == ST_KIND_ATGUN)
 		&& equal(g_kmodel[k], g_kart[k]);
-	if (nine && (g_side[s] == 1 || g_side[s] == 2))
+	if (nine && (g_side[s] == 1 || g_side[s] == 2 || (k == ST_KIND_ATGUN && (g_side[s] == 3 || g_side[s] == 4))))
 	{
 		return 3 * g_side[s] + St_StageSkin(stage);
 	}

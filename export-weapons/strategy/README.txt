@@ -166,6 +166,9 @@ ts\models\h9\strategy\ and are copied into H9XASH\ts\models\h9\strategy\, where 
                     column, a head that turns (controller 0, yaw) with a tracking radar, two boxes of four missiles that tilt (controller 1, elevation
                     -5..75), a search radar that the idle animation turns. Attachments 0 muzzle_l, 1 muzzle_r, 2 tracker, 3 backblast; sequences 0 idle,
                     1 fire, 2 off. Skins as every building: 3 x side + stage.
+  st_atgun.mdl      Anti-Tank Gun (buildings/atgun/: node buildings\atgun\models.mjs, then previews.mjs). A gun on a turning mount behind a shield with
+                    a slit; where its gunner stands, its pin and muzzle are in atgun/rig.json. FIFTEEN skins, 3 x side + stage: 0 nobody's, 1 blue,
+                    2 red, 3 yellow, 4 green; stage 0 whole, 1 damaged, 2 badly damaged.
 FORTIFICATIONS (build\fortify.mjs, node buildings\models.mjs writes them too): barricades with THREE skins, stage only (0 intact, 1 damaged,
 2 wrecked), like build\barricades.mjs.
   st_razorwire.mdl  125.5 x 29 x 40 (x -62.8..62.8). Two concertina coils (radius 13 and 6.5 along x) on three X-section pickets, barbs.

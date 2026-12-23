@@ -619,8 +619,8 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   MG Tower        Anti-infantry gun on a post: the           150   1000     20    8  Barracks
                   engineer turret's gun (16 a round, 8
                   rounds a second, range 1500)
-  Anti-Tank Gun   Slow, heavy shots at ground vehicles only   300   1000     30    4  Barracks (st_atgun 1;
-                  (8.27)                                                              0 is the default)
+  Anti-Tank Gun   Slow, heavy shots at ground vehicles only   300   1000     30    4  Barracks (st_atgun 1)
+                  (8.27)
   Rocket Tower    Anti-vehicle and anti-air: one 200          350   1200     35    6  Anti-Armour Rockets
                   rocket every 3 s, range 2500, locks on                               research
                   to vehicles and helicopters only
@@ -2222,7 +2222,7 @@ guesses.
     3). Blown up, it throws crates about. Without models\h9\strategy\st_supply.mdl it wears the command truck's body.
 
 8.27 The Anti-Tank Gun (st_build.amxx, building kind 19; mp.dll change 164, client.dll item 344; compiled and its rules tested, not tried in a
-     game; OFF by default, st_atgun 0, and not offered while the game has no models\h9\strategy\st_atgun.mdl)
+     game; st_atgun 1, the default; not offered while the game has no models\h9\strategy\st_atgun.mdl)
   * A gun on a turning mount behind a shield, a soldier beside its breech. 300 credits, 1000 health, 30 s, st_atgun_max (4) a side, needs a
     finished Barracks. The commander places it (Defences; or the build menu's page of research and vehicles, 9), an Engineer too (his page, 8),
     with the MG Tower's rules of place. It is repaired, scrapped, razed and hurt as the MG Tower is.
@@ -2238,6 +2238,11 @@ guesses.
     (20) seconds. His health is st_tower_man_hp. 1: he stands there, but nobody may take his place. 0: nobody is there, the gun shoots alone.
   * A PLAYER AT IT takes the gun with a tap of E, as at the MG Tower: it follows his look at twice its own speed, fires while he holds attack
     once it is loaded (a bar shows the loading), and the kill is his. He may shoot at anything, into smoke too.
+  * EVERY SIDE, EVERY COLOUR: fifteen skins, 3 x side + stage: nobody's, blue, red, yellow (side 3) and green (side 4), each whole, damaged and
+    badly damaged. Another colour or emblem (st_sideN_color, st_sideN_emblem) is the client's paint (15.10j). Its soldier is his side's: sides 1
+    and 2 as mp_teammodels says, sides 3 and 4 st_sideN_model, else their faction file's soldier, else its Assault class's first model; without
+    any, side 3 shows side 1's and side 4 side 2's. (st_build tells mp.dll, change 165, with h9_veh_soldier <side> <model>; the MG Tower's gunner and an AI
+    crew of sides 3 and 4 are dressed by it too.)
   * The kill feed says "Anti-Tank Gun". The map and the radar show it with the tower's sign and its name. AI tanks count its reach (st_ai_crush).
   * THE AI COMMANDER builds them with st_ai_atgun 1 (3.8).
   * mp.dll: h9_veh_shot <ent> <x y z> <dx dy dz> <damage> <radius> <splash> [player], a server command, fires the shell; the guns a man can sit

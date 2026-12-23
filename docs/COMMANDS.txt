@@ -8418,7 +8418,7 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_tower_trail_every      2          draw one round in this many
  st_aa_tower_max           2          Anti-Air Towers a side
  st_aa_tower_reload        8          seconds between their missiles
- st_atgun                  0          1: the Anti-Tank Gun may be placed, and
+ st_atgun                  1          1: the Anti-Tank Gun may be placed, and
                                       shoots (needs its model and mp.dll change
                                       164)
  st_atgun_max              4          Anti-Tank Guns a side

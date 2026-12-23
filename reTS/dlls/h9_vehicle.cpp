@@ -4348,6 +4348,32 @@ static CBasePlayer* ArgPlayer(int n)
 	return p && p->IsPlayer() ? static_cast<CBasePlayer*>(p) : NULL;
 }
 
+// h9_veh_soldier <side 1 to 4> <a folder of models/player, or a model's path>: who is shown as that side's soldier at a gun or in a seat (Strategy: st_build
+// tells sides 3 and 4, whom mp_teammodels does not know). It has to be precached; "" or one that is not: side 3 has side 1's, side 4 side 2's.
+static void CmdSoldier()
+{
+	const int side = CMD_ARGC() > 1 ? atoi(CMD_ARGV(1)) : 0;
+	if (side < 1 || side > 4)
+		return;
+	const char* name = CMD_ARGC() > 2 ? CMD_ARGV(2) : "";
+	char path[160];
+	if (strstr(name, ".mdl"))
+		snprintf(path, sizeof(path), "%s", name);
+	else
+		snprintf(path, sizeof(path), "models/player/%s/%s.mdl", name, name);
+	const int index = *name && H9VehOnDisk(path) ? MODEL_INDEX(path) : 0;
+	if (index > 0)
+	{
+		s_iSideModel[side] = index;
+		snprintf(s_szSideModel[side], sizeof(s_szSideModel[side]), "%s", path);
+	}
+	else if (side > 2)
+	{
+		s_iSideModel[side] = s_iSideModel[side - 2];
+		snprintf(s_szSideModel[side], sizeof(s_szSideModel[side]), "%s", s_szSideModel[side - 2]);
+	}
+}
+
 static CH9Vehicle* ArgVehicle(int n)
 {
 	if (CMD_ARGC() <= n)
@@ -4646,6 +4672,7 @@ void H9Vehicle_Init()
 	g_engfuncs.pfnAddServerCommand("h9_veh_lock", CmdLock);
 	g_engfuncs.pfnAddServerCommand("h9_veh_missile", CmdMissile);
 	g_engfuncs.pfnAddServerCommand("h9_veh_shot", CmdShot);
+	g_engfuncs.pfnAddServerCommand("h9_veh_soldier", CmdSoldier);
 	g_engfuncs.pfnAddServerCommand("h9_rocket_seek", CmdSeek);
 }
 

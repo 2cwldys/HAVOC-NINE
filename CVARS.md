@@ -768,7 +768,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_aa_tower_max` | `2` | Anti-Air Towers a side |
 | `st_aa_tower_reload` | `8` | seconds between their missiles |
 | `st_ai_charge_gap` | `40` | seconds between two charges of one AI soldier at a building (0 none) |
-| `st_atgun` | `0` | 1: the Anti-Tank Gun may be placed, and shoots (needs its model and mp.dll change 164) |
+| `st_atgun` | `1` | 1: the Anti-Tank Gun may be placed, and shoots (needs its model and mp.dll change 164; change 165 for the soldiers of sides 3 and 4) |
 | `st_atgun_aim_time` | `1.0` | seconds from picking a target to the first shot |
 | `st_atgun_damage` | `850` | what its shell does to what it strikes |
 | `st_atgun_man` | `2` | 0: nobody at it; 1: a soldier; 2: and a player may take the gun |
