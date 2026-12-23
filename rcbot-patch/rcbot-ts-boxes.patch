@@ -1,0 +1,60 @@
+diff --git a/dlls/bot.cpp b/dlls/bot.cpp
+index ee360ac..6388710 100644
+--- a/dlls/bot.cpp
++++ b/dlls/bot.cpp
+@@ -11514,6 +11514,8 @@ namespace
+ 
+ 	// The bot's eye to a point: nothing between, or the thing itself is what is met first. With bShort the world is asked alone before: where it stands
+ 	// in the way before the thing's own box begins, no other obstacle can change the answer, and the dear trace against everybody is spared.
++	// Then everybody is asked as a plain box (CHANGE 54): for a line through a man's box the engine works out all his bones, and that only matters
++	// where somebody else's box is what is met first.
+ 	bool SightRay(const Vector& vEye, const Vector& vTo, const edict_t* pEntity, edict_t* pSelf, const bool bShort)
+ 	{
+ 		TraceResult tr;
+@@ -11525,6 +11527,18 @@ namespace
+ 			if (tr.flFraction < 1.0f && !tr.fStartSolid && !tr.fAllSolid &&
+ 				!sight::reaches(&vEye.x, &tr.vecEndPos.x, &pEntity->v.absmin.x, &pEntity->v.absmax.x))
+ 				return false;
++
++			gpGlobals->trace_flags |= sight::SIMPLE_BOX; // for the next trace alone: the engine clears it
++			UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);
++
++			const edict_t* pMet = tr.pHit;
++
++			switch (sight::byBoxes(tr.flFraction, pMet == pEntity, pMet != nullptr && pMet->v.solid == SOLID_BSP, tr.fStartSolid || tr.fAllSolid))
++			{
++			case sight::SEEN: return true;
++			case sight::HIDDEN: return false;
++			default: break; // somebody's box is before it: whether he himself is, only his bones tell
++			}
+ 		}
+ 
+ 		UTIL_TraceLine(vEye, vTo, dont_ignore_monsters, pSelf, &tr);
+diff --git a/dlls/bot_sight.h b/dlls/bot_sight.h
+index f265be9..56c68b7 100644
+--- a/dlls/bot_sight.h
++++ b/dlls/bot_sight.h
+@@ -57,6 +57,23 @@ namespace sight
+ 		}
+ 	};
+ 
++	constexpr int SIMPLE_BOX = 1 << 0; // the engine's FTRACE_SIMPLEBOX: men are their upright boxes for one trace, no bones are worked out
++
++	enum Answer { SEEN, HIDDEN, ASK_BONES };
++
++	// What a trace against plain boxes already settles (CHANGE 54). Nothing met, or the thing itself first: seen. A wall or a brush first: hidden, no
++	// box of a man before it. Somebody else's box first, or a start inside something: the trace against the bones must tell.
++	inline Answer byBoxes(const float fFraction, const bool bThing, const bool bBrush, const bool bInside)
++	{
++		if (bInside)
++			return ASK_BONES;
++
++		if (fFraction >= 1.0f || bThing)
++			return SEEN;
++
++		return bBrush ? HIDDEN : ASK_BONES;
++	}
++
+ 	// Whether the straight way from one point to another comes near a box at all, by their upright boxes, as the engine sorts out before it looks.
+ 	inline bool reaches(const float* pFrom, const float* pTo, const float* pMins, const float* pMaxs)
+ 	{

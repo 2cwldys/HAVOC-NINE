@@ -57,6 +57,23 @@ namespace sight
 		}
 	};
 
+	constexpr int SIMPLE_BOX = 1 << 0; // the engine's FTRACE_SIMPLEBOX: men are their upright boxes for one trace, no bones are worked out
+
+	enum Answer { SEEN, HIDDEN, ASK_BONES };
+
+	// What a trace against plain boxes already settles (CHANGE 54). Nothing met, or the thing itself first: seen. A wall or a brush first: hidden, no
+	// box of a man before it. Somebody else's box first, or a start inside something: the trace against the bones must tell.
+	inline Answer byBoxes(const float fFraction, const bool bThing, const bool bBrush, const bool bInside)
+	{
+		if (bInside)
+			return ASK_BONES;
+
+		if (fFraction >= 1.0f || bThing)
+			return SEEN;
+
+		return bBrush ? HIDDEN : ASK_BONES;
+	}
+
 	// Whether the straight way from one point to another comes near a box at all, by their upright boxes, as the engine sorts out before it looks.
 	inline bool reaches(const float* pFrom, const float* pTo, const float* pMins, const float* pMaxs)
 	{

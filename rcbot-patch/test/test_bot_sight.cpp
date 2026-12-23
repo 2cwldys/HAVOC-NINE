@@ -43,6 +43,12 @@ extern "C" int run()
 		}
 		is(near_ > 50 && far_ > 5000, "both kinds came up");
 	}
+	{
+		is(byBoxes(1.0f, false, false, false) == SEEN && byBoxes(0.4f, true, false, false) == SEEN && byBoxes(0.4f, true, true, false) == SEEN, "nothing between, or the thing itself, a building too");
+		is(byBoxes(0.4f, false, true, false) == HIDDEN, "a wall before it");
+		is(byBoxes(0.4f, false, false, false) == ASK_BONES, "a man before it: his bones tell");
+		for (int k = 0; k < 8; k++) is(byBoxes((k & 1) != 0 ? 1.0f : 0.2f, (k & 2) != 0, (k & 4) != 0, true) == ASK_BONES, "inside something: as before");
+	}
 	std::printf("%d checks, %d failed\n", n, bad);
 	return bad ? -bad : n;
 }
