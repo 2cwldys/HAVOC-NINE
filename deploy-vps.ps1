@@ -11,6 +11,10 @@
                                      the list), nothing of the client built or sent. Not together with -Ini.
     .\deploy-vps.ps1 -WhatIf         say what would be built and sent, change nothing (it still asks the host, read only)
     .\deploy-vps.ps1 -FullHost       build, send and install the host package even when the host has it already
+    .\deploy-vps.ps1 -SameLetter     deliver changed game files under the version that is live already
+
+  IT STOPS, before anything on the host is touched, when game files changed and the version is still the live one (tools\updater\letter_check.py):
+  such a patch would go out without a Discord post and patch notes. node tools\patch-letter.mjs --next gives it a letter (docs\H9_RELEASE.txt, 2a).
 
   1. Builds: stage-h9xash.ps1 (the client ZIPs and the updater's files), make-vps-package.ps1 -Target windows (the host package, which
      the host installs and nobody downloads, and the web client's package).
@@ -51,7 +55,8 @@ param(
     [string]$Ini = (Join-Path $PSScriptRoot 'packaging.ini'),
     [switch]$NoBuild,
     [switch]$SiteOnly,
-    [switch]$FullHost
+    [switch]$FullHost,
+    [switch]$SameLetter
 )
 
 $ErrorActionPreference = 'Stop'
@@ -233,6 +238,32 @@ if (-not $NoBuild) {
                 & (Join-Path $Here 'make-vps-package.ps1') @pkArgs
                 if ($LASTEXITCODE) { Fail 'make-vps-package.ps1 failed' }
             }
+        }
+    }
+}
+
+# 1a. a patch of the game is a version of its own: other game files under the version that is live already stop here (the header)
+$newManifest = Join-Path $Dist 'files\manifest.json'
+if ((On 'deploy.updater_files') -and (Test-Path -LiteralPath $newManifest)) {
+    $there = [string](& ssh @ssh $sshHost 'if exist C:\havoc9\site\files\manifest.json (echo yes) else (echo no)' 2>$null | Select-Object -Last 1)
+    if ($there.Trim() -eq 'no') { Say 'the version: nothing is live yet to compare with' }
+    elseif ($there.Trim() -ne 'yes') { Fail "the host did not answer (ssh $sshHost), so the version could not be compared with the live one" }
+    else {
+        $liveManifest = Join-Path $Scratch 'live-manifest.json'
+        if (Test-Path -LiteralPath $liveManifest) { [IO.File]::Delete($liveManifest) }
+        & scp @ssh -q "${sshHost}:C:/havoc9/site/files/manifest.json" $liveManifest 2>$null
+        if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $liveManifest)) { Fail 'could not fetch the live manifest, so the version could not be compared with the live one' }
+        $lcPy = 'python'; $lcArgs = @((Join-Path $Here 'tools\updater\letter_check.py'), $newManifest, $liveManifest)
+        if (Get-Command py -ErrorAction SilentlyContinue) { $lcPy = 'py'; $lcArgs = @('-3') + $lcArgs }
+        $said = (& $lcPy @lcArgs) -join "`n"
+        $lc = $LASTEXITCODE
+        Say "the version: $said"
+        if ($lc -eq 3 -and $SameLetter) { Write-Host '  -SameLetter: it goes out all the same' }
+        elseif ($lc) {
+            Write-Host '  Give this patch its letter: node tools\patch-letter.mjs --next, then its notes (node tools\player-notes.mjs), node tools\changelog.mjs, commit.'
+            Write-Host '  Or, on purpose under the same version, without a Discord post: .\deploy-vps.ps1 -SameLetter'
+            if ($DryRun) { Write-Host '  WHATIF: the deploy would stop here' }
+            else { Fail 'the version was not raised. Nothing was sent.' }
         }
     }
 }

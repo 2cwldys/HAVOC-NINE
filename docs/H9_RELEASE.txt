@@ -78,6 +78,8 @@ letter is the first word of H9XASH\ts\h9_patch.txt, "1.75a", which ships with th
                     writes the new letter, so write it last
   the updater       manifest.json and downloads\release.json have "patch": "a"
   the downloads     the page says Version 1.75a and the files in downloads\files\ are named H9XASH-1.75a.zip ..., both from release.json
+  the deploy        deploy-vps.ps1 stops when game files changed and the version is the live one (tools\updater\letter_check.py): --next first,
+                    or deploy-vps.ps1 -SameLetter to send them unannounced. A delivery of the site alone needs no letter.
 The join gate does not look at it: 1.75, 1.75a and 1.75b play together. Whatever must keep older games out needs a new build. The letter names its
 build, so a new build is plain again by itself. The Discord bot names the letter in its About Me and announces the patch as it does a build, with
 the link to its notes (serverlist-bot\README.md).
