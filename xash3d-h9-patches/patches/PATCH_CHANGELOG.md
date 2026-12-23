@@ -161,6 +161,8 @@ about the first kind:
 | 112 | `engine-h9-studiocache.patch` | `engine/common/mod_studio.c` (`h9_store`, `H9_BoxKey`, `H9_StoreFind`, `H9_StoreAdd` new; `Mod_HullForStudio`, `Mod_ClearStudioCache`), `model.c`, `mod_local.h` | xash.dll. `h9_studiocache` (1, not saved). The hit boxes of up to 512 models are kept (8,192 boxes, 1.1 MB), found by a hash; it was about six models. The same boxes. 0: as before. After `engine-h9-worldflat.patch` |
 | 113 | `engine-h9-mods.patch` | `engine/common/h9_mods.c` and `.h` (new), `engine/client/cl_h9browse.c` and `cl_h9modget.c` (new), `engine/client/cl_h9update.c` (`CL_H9Upd_Updater`), `engine/client/cl_motd.c` and `.h` (the view lent to Browse Content), `engine/client/cl_view.c` (`V_PostRender`), `engine/common/filesystem_engine.c` (`FS_Rescan_f`, `FS_LoadGameInfo`, `FS_Init`), `engine/client/cl_main.c` (`Host_ClientFrame`, `CL_Init`) | mods in folders of their own, `ts_mods/<number>/<release>/` and `ts_mods/local/<name>/`, laid out as `ts/`, chosen at the start of the game and added after its own folders, so a mod's file wins and nothing is ever copied into `ts/`. Maps, models, sounds, sprites, textures and music only: one file of another kind, a map the game has, or a link inside, and the whole mod is left out. Never searched for DLLs. Command `h9_mod` (for the menu), `-nomods`, and `terms_seen.ini`. Windows: `h9_browse` shows havoc9.org's mods page in the menu through `h9webview.dll` (API 5), docs/MODS_BRIDGE.txt, and `h9_modget` has H9XASH-Updater fetch a mod, update it or say which ones were taken down. Not in a dedicated server and not in the browser build. The last engine patch of the chain; the menu patch 109 comes after it |
 | 114 | `mainui-h9-mods.patch` | `controls/H9Mods.cpp` and `.h` (new), `menus/CustomGame.cpp`, `menus/Main.cpp` (`CMenuMain::_Init`, `UI_H9Link_Open`) | Change game is Browse Content, one page with three tabs. Browse: havoc9.org's mods page in the game's window, a step before it while the terms are not agreed to, Link your Account for a game that is not linked, and a plain line while the list is not open. Installed: the mods in `ts_mods`, on and off, their order, Uninstall, Uninstall all, back to the release before, updates automatic or ask first, Update it, a picture, version, maker and size; wheel and scroll bar. Full conversions: all that Change game had. An engine without `h9_mod`, another game folder and the browser build keep Change game under its old name. Picture `ts/gfx/shell/head_browse.tga` (`tools/menu_heads`). After `mainui-h9-menuhelm.patch`; needs `engine-h9-mods.patch` to show the two new tabs |
+| 115 | `engine-h9-modcfg.patch` | `engine/common/h9_mods.c` (`s_allowed`, `Mods_ReadOwn`) | xash.dll. A mod may hold `mapconfigs/*.cfg`, with any console commands in them, but none with the name of a map config the game has. After `engine-h9-mods.patch` |
+| 116 | `mainui-h9-smokeall.patch` | `BaseMenu.cpp` (`UI_UpdateMenu`), `controls/H9MenuLogo.cpp` and `.h` (`CMenuH9Logo::Backdrop`, `UI_H9Backdrop` new), `menus/CustomGame.cpp` | menu.dll. The smoke of `mainui-h9-menuhelm.patch` is drawn behind every screen of the menu; the helmet and the name only on the main menu, as before. Browse Content's text names map configs. After `mainui-h9-mods.patch` |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3843,3 +3845,20 @@ standing at fixed places. Those texts are shorter.
 
 **Tried** in the renderer that paints into a picture (1920x1080, 1024x768, 640x480: Browse, Installed, the empty list, the note, the
 questions before an install) and in the game at 1280x720 in a test folder. In the shipped menu.dll.
+
+### 2026-12-23 -- engine-h9-modcfg.patch: map configs in mods (new)
+
+**What it does.** `mapconfigs/<map>.cfg` is on the list of what a mod may hold. The engine runs it by itself when that map starts in a
+game this PC hosts (`engine-h9-autoconfig.patch` looks through the normal file search, so it finds the one in a mod). What stands in it is
+not looked at: any console command may. A mod with a map config of the game's own name is refused, as with maps. The same rule is in
+tools/updater/h9mods.py and h9web/modules/mods/rules.js.
+
+**Tried:** the updater's and the site's tests. NOT tried in a game. In the shipped xash.dll.
+
+### 2026-12-23 -- mainui-h9-smokeall.patch: the smoke on every screen of the menu (new)
+
+**What it does.** The smoke was part of the main menu's helmet and went away on every other screen. `UI_UpdateMenu` now draws it right after
+the background, so every screen has it behind its own things. `ui_menu_smoke` and `ui_menu_smoke_strength` work as before; not in a game
+that is running, as before.
+
+**NOT tried** in a game. In the shipped menu.dll.

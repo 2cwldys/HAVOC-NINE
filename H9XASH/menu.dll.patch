@@ -10,9 +10,10 @@ Rebuilt 2026-12-22 (evening): mainui-h9-menuhelm.patch: the website's helmet, na
 Rebuilt 2026-12-22 (evening, later): mainui-h9-menuhelm.patch: the main menu's smoke three times as strong; ui_menu_smoke_strength. Built with waf from the chain's materialized tree.
 Rebuilt 2026-12-22 (evening, last): mainui-h9-menuhelm.patch: the main menu's smoke drifts in from all four sides and lies evenly on the screen. Built with waf from the chain's materialized tree.
 Rebuilt 2026-12-23: mainui-h9-mods.patch: Browse Content in place of Change game. Built with waf from the whole chain in a folder of its own; the source is those patches.
-Size          : 1388544 bytes
-SHA256        : 60875A71EC09658AC6C617A296FB8FF8663F50C23B32C81474D1B58FC8513D99
-MD5           : E5D2707FE247CCAD1B71F5635685FDC0
+Rebuilt 2026-12-23 (later): mainui-h9-smokeall.patch: the smoke stays behind every screen of the menu. Built with waf from the whole chain in a folder of its own.
+Size          : 1389056 bytes
+SHA256        : E674F411D21D180B492C613EC60DF7E242B0DD1857E0C7C8E4DC6B2B0315EBCE
+MD5           : BA1039C885864CD334569B633158063B
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e. Below is the whole
 source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

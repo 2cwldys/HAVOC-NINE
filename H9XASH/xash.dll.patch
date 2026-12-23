@@ -4,9 +4,10 @@ The engine. The webassembly patch's engine part (emscripten code, compiled out o
 
 Rebuilt 2026-12-21 from the whole chain: engine-h9-userinfo.patch and engine-h9-userinfo-client.patch keep 1024 bytes of a player's userinfo (H9_MAX_USERINFO, four times MAX_INFO_STRING) on the server and the client, so TS's team key fits; engine-h9-printhook.patch (H9Print) and the rest of the chain as it is are in it too.
 Rebuilt 2026-12-23 from the whole chain (122 patches of xash3d-h9-patches/patches and webassembly-patch, in xash.bat's order): engine-h9-mods.patch (Browse Content), engine-h9-studiocache.patch, engine-h9-tlsverify.patch, engine-h9-banid.patch, engine-h9-outs.patch and the others since 2026-12-21. Built with waf in a folder of its own; the source is those patches, the change below is the earlier build's.
+Rebuilt 2026-12-23 (later): engine-h9-modcfg.patch: a mod may bring map configs (mapconfigs/*.cfg) that do not have the name of one of the game's own. Built with waf from the whole chain in a folder of its own.
 Size          : 4247552 bytes
-SHA256        : 1F77B9DC0D198B2F448782E7EE1B36C2D2B4BAC1D8706723415686A177E31942
-MD5           : E7CC3C852B6D325D0C68FB302F7D3C0D
+SHA256        : 3FE6AB725472C13CF9277DC81D97CE62DCD03C736160A2A7712BB4063399806C
+MD5           : DBC31DD48786EAD54FA966E83405621F
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

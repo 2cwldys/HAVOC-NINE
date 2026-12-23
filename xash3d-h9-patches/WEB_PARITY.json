@@ -59,6 +59,10 @@
     "mainui-h9-mods.patch": {
       "status": "native-only",
       "why": "The page Browse Content shows and changes the mods in ts_mods (engine-h9-mods.patch), which the browser build does not have. Change game keeps its old name and its one page there."
+    },
+    "engine-h9-modcfg.patch": {
+      "status": "native-only",
+      "why": "Map configs in a mod of ts_mods (engine-h9-mods.patch). The browser build has no folder to put a mod in."
     }
   }
 }

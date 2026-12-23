@@ -11,14 +11,14 @@ export const MAX_FILES = 20000;
 
 const PICTURES = [".tga", ".png", ".bmp"]; // the game reads no .jpg
 const FOLDERS = [
-  ["maps/", [".bsp", ".txt"]], ["models/", [".mdl"]], ["sound/", [".wav", ".mp3", ".ogg"]], ["sprites/", [".spr"]],
+  ["maps/", [".bsp", ".txt"]], ["mapconfigs/", [".cfg"]], ["models/", [".mdl"]], ["sound/", [".wav", ".mp3", ".ogg"]], ["sprites/", [".spr"]],
   ["materials/", PICTURES], ["gfx/env/", PICTURES], ["gfx/h9maps/", PICTURES], ["media/", [".mp3", ".ogg"]],
 ];
 const DEVICE = /^(con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3]|conin\$|conout\$)$/i;
 const WHY = {
   ".dll": "Programs are not allowed.", ".exe": "Programs are not allowed.", ".so": "Programs are not allowed.",
   ".amxx": "Server plugins are not allowed.", ".sma": "Server plugins are not allowed.",
-  ".cfg": "Config files are not allowed: the game would run them.", ".rc": "Config files are not allowed: the game would run them.",
+  ".cfg": "Config files go in mapconfigs, named after their map: mapconfigs/<map>.cfg.", ".rc": "Config files are not allowed: the game would run them.",
   ".pak": "Archives are not allowed. Release the files themselves.", ".pk3": "Archives are not allowed. Release the files themselves.",
   ".zip": "Archives are not allowed. Release the files themselves.",
 };
@@ -42,11 +42,13 @@ export function pathProblem(path) {
   const low = path.toLowerCase();
   const dot = low.lastIndexOf(".");
   const ext = dot > low.lastIndexOf("/") ? low.slice(dot) : "";
+  // a map's own config, run when that map starts in a game its player hosts: whatever is in it
+  if (/^mapconfigs\/[^/]+\.cfg$/.test(low)) return null;
   if (WHY[ext]) return WHY[ext];
   if (low === "maps/mapcycle.txt") return "A map cycle can carry server commands, so it is not allowed.";
   if (!low.includes("/")) return ext === ".wad" ? null : "Only .wad files may lie outside a folder.";
   const at = FOLDERS.find(([dir]) => low.startsWith(dir));
-  if (!at) return "Mods hold files in maps, models, sound, sprites, materials, gfx/env, gfx/h9maps and media only.";
+  if (!at) return "Mods hold files in maps, mapconfigs, models, sound, sprites, materials, gfx/env, gfx/h9maps and media only.";
   return at[1].includes(ext) ? null : "In " + at[0] + " only " + at[1].join(", ") + " files are allowed.";
 }
 
@@ -90,8 +92,8 @@ export function checkManifest(text, { names = new Set(), official = new Set() } 
     seen.set(low, path);
     for (let i = low.indexOf("/"); i > 0; i = low.indexOf("/", i + 1)) folders.add(low.slice(0, i));
     const base = low.slice(low.lastIndexOf("/") + 1);
-    if ((low.startsWith("maps/") || low.endsWith(".wad")) && (names.has(base) || official.has(low))) {
-      problem(path, "The game has a " + (low.endsWith(".bsp") ? "map" : low.endsWith(".wad") ? "texture file" : "map text") + " of this name. Give yours another one, or players could no longer join servers.");
+    if ((/^(maps|mapconfigs)\//.test(low) || low.endsWith(".wad")) && (names.has(base) || official.has(low))) {
+      problem(path, "The game has a " + (low.endsWith(".bsp") ? "map" : low.endsWith(".wad") ? "texture file" : low.endsWith(".cfg") ? "map config" : "map text") + " of this name. Give yours another one, or players could no longer join servers.");
     } else if (official.has(low)) replaces++;
     bytes += Number.isSafeInteger(f.size) ? f.size : 0;
     list.push({ path, sha256: f.sha256, size: f.size });
@@ -152,6 +154,7 @@ export function headProblem(path, head) {
     ".bmp": () => at("BM"),
     ".tga": () => head.length >= 18 && head[1] <= 1 && [1, 2, 3, 9, 10, 11].includes(head[2]) && [8, 15, 16, 24, 32].includes(head[16]),
     ".wad": () => at("WAD3") || at("WAD2"),
+    ".cfg": () => !head.some((b) => b < 9 || (b > 13 && b < 32)),
     ".txt": () => !head.some((b) => b < 9 || (b > 13 && b < 32)),
   }[path.slice(path.lastIndexOf(".")).toLowerCase()];
   return ok && ok() ? null : "What is in it is not what its name says.";

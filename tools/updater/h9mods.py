@@ -265,7 +265,7 @@ def read_removed(text, approval, known, signing):
 # ---- what a mod may hold (the same rules as h9web/modules/mods/rules.js and engine/common/h9_mods.c) --------------------------------------
 
 _PICTURES = ('.tga', '.png', '.bmp')
-_FOLDERS = (('maps/', ('.bsp', '.txt')), ('models/', ('.mdl',)), ('sound/', ('.wav', '.mp3', '.ogg')), ('sprites/', ('.spr',)),
+_FOLDERS = (('maps/', ('.bsp', '.txt')), ('mapconfigs/', ('.cfg',)), ('models/', ('.mdl',)), ('sound/', ('.wav', '.mp3', '.ogg')), ('sprites/', ('.spr',)),
             ('materials/', _PICTURES), ('gfx/env/', _PICTURES), ('gfx/h9maps/', _PICTURES), ('media/', ('.mp3', '.ogg')))
 _DEVICE = re.compile(r'(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)', re.I)
 _KIND = 'not a kind of file a mod may hold here'
@@ -289,16 +289,16 @@ def path_problem(path):
     if '/' not in low:
         return None if ext == '.wad' else _KIND
     for folder, types in _FOLDERS:
-        if low.startswith(folder) and ext in types and not (folder == 'maps/' and '/' in low[len(folder):]):
+        if low.startswith(folder) and ext in types and not (folder in ('maps/', 'mapconfigs/') and '/' in low[len(folder):]):
             return None
     return _KIND
 
 
 def own_names(game):
-    """The game's own maps, map texts and .wad files, in lower case: a mod may not take their place."""
+    """The game's own maps, map texts, map configs and .wad files, in lower case: a mod may not take their place."""
     out = set()
     for base in ('ts', 'valve'):
-        for folder, prefix, types in (('maps', 'maps/', ('.bsp', '.txt')), ('', '', ('.wad',))):
+        for folder, prefix, types in (('maps', 'maps/', ('.bsp', '.txt')), ('mapconfigs', 'mapconfigs/', ('.cfg',)), ('', '', ('.wad',))):
             try:
                 names = os.listdir(os.path.join(game, base, folder))
             except OSError:

@@ -158,7 +158,7 @@ class Game(object):
         self.mods = os.path.join(folder, 'ts_mods')
         for d in ('ts/maps', 'valve', 'ts_mods/.job', 'ts_mods/local'):
             os.makedirs(os.path.join(folder, d))
-        for n in ('ts/maps/ts_lobby.bsp', 'valve/halflife.wad', 'ts/keep.txt'):
+        for n in ('ts/maps/ts_lobby.bsp', 'ts/mapconfigs/ts_lobby.cfg', 'valve/halflife.wad', 'ts/keep.txt'):
             self.write(n, b'the game\'s own')
 
     def path(self, name):
@@ -236,7 +236,8 @@ def test_refused(g):
     bad['manifest'] = bad['manifest'].replace('valley.bsp', 'walley.bsp')
     no('a file list changed after signing', bad, 'not signed the way')
     no('another mod of the same author', package(ONE, name='Three valleys'), 'another mod')
-    for path, sign in (('dlls/ts.dll', 'not a kind'), ('ts.rc', 'not a kind'), ('maps/a.cfg', 'not a kind'), ('maps/mapcycle.txt', 'not a kind'),
+    for path, sign in (('dlls/ts.dll', 'not a kind'), ('ts.rc', 'not a kind'), ('maps/a.cfg', 'not a kind'), ('mapconfigs/sub/a.cfg', 'not a kind'), ('mapconfigs/a.dll', 'not a kind'),
+                       ('mapconfigs/ts_lobby.cfg', 'the game has'), ('maps/mapcycle.txt', 'not a kind'),
                        ('maps/sub/a.bsp', 'not a kind'), ('addons/amxmodx/plugins/a.amxx', 'not a kind'), ('maps/ts_lobby.bsp', 'the game has'),
                        ('HalfLife.wad', 'the game has'), ('models/' + 'a' * 60 + '.mdl', 'longer than 63'), ('models/a%s.mdl', 'not allowed'),
                        ('models/ a.mdl', 'not allowed'), ('.deltap~1/x.mdl', '')):

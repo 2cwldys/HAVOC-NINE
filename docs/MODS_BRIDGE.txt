@@ -242,6 +242,7 @@ H9XASH\ts_mods\
 
 Allowed in a mod, everything else makes the game refuse the whole mod:
     maps\                    .bsp .txt (not the name of one the game has), no folders in it
+    mapconfigs\              .cfg (not the name of one the game has), no folders in it; any command, run on the hosting PC when that map starts
     models\                  .mdl
     sound\                   .wav .mp3 .ogg
     sprites\                 .spr

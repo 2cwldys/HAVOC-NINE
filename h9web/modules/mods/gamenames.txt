@@ -1,5 +1,5 @@
-# The names of the game's own maps, their .txt files and .wad files: a mod may not bring one of these (rules.js). One name on a line.
-# Made with: git ls-tree -r --name-only HEAD H9XASH, the .bsp and .txt files in maps folders and every .wad. The H9XASH release's own
+# The names of the game's own maps, their .txt files, their configs (mapconfigs) and .wad files: a mod may not bring one of these (rules.js). One name on a line.
+# Made with: git ls-tree -r --name-only HEAD H9XASH, the .bsp and .txt files in maps folders, the .cfg files in ts\mapconfigs and every .wad. The H9XASH release's own
 # manifest.json (moduleSettings.mods.gameManifest) adds what has come since.
 adv_mars.bsp
 adv_mars_doctors.txt
@@ -19,37 +19,62 @@ ctb_deadheat.txt
 decals.wad
 gfx.wad
 h9_as_drainage.bsp
+h9_as_drainage.cfg
 h9_as_lift.bsp
+h9_as_lift.cfg
 h9_as_neuropolis.bsp
+h9_as_neuropolis.cfg
 h9_as_wasteland.bsp
+h9_as_wasteland.cfg
 h9_ctf_drainage.bsp
+h9_ctf_drainage.cfg
 h9_ctf_wasteland.bsp
+h9_ctf_wasteland.cfg
 h9_meridian.wad
 h9_mw_asteroid.bsp
+h9_mw_asteroid.cfg
 h9_mw_drainage.bsp
+h9_mw_drainage.cfg
 h9_mw_lift.bsp
+h9_mw_lift.cfg
 h9_mw_wasteland.bsp
+h9_mw_wasteland.cfg
 h9_siege_lift.bsp
+h9_siege_lift.cfg
 h9_siege_meridian.bsp
+h9_siege_meridian.cfg
 h9_siege_neuropolis.bsp
 h9_st_rustwater.bsp
+h9_st_rustwater.cfg
 h9_st_rustwater_drive.txt
 h9_te_bullet.bsp
+h9_te_bullet.cfg
 h9_te_meridian.bsp
 h9_te_neuropolis.bsp
 h9_te_wasteland.bsp
+h9_te_wasteland.cfg
+h9_test_example.cfg
 h9_tsrp_hive.bsp
+h9_tsrp_hive.cfg
 h9_tsrp_hive_subbsp.txt
 h9_tsrp_newbyzantium.bsp
+h9_tsrp_newbyzantium.cfg
 h9_tsrp_space.bsp
 h9_tsrp_space_subbsp.txt
 h9_up_drainage.bsp
+h9_up_drainage.cfg
 h9_up_lift.bsp
+h9_up_lift.cfg
 h9_up_neuropolis.bsp
+h9_up_neuropolis.cfg
 h9_up_wasteland.bsp
+h9_up_wasteland.cfg
 h9_ws_drainage.bsp
+h9_ws_drainage.cfg
 h9_ws_lift.bsp
+h9_ws_lift.cfg
 h9_ws_wasteland.bsp
+h9_ws_wasteland.cfg
 h9rustwater.wad
 halflife.wad
 lobby_bido readme.txt
