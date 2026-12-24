@@ -1,6 +1,6 @@
 /***
  *
- *	HAVOC 9: the katana's directional fight, the server's half (h9_blade 1). The rule is common/h9_blade.h; the cut, the guard and the
+ *	HAVOC 9: the directional fight of the katana and the knives, the server's half (h9_blade 1). The rule is common/h9_blade.h; the cut, the guard and the
  *	throw themselves are CTSGun::BladeFrame's (ts_gun.cpp), which the client predicts. Here: the cvars, who stops whose cut, the
  *	stamina, the disarm, what the others see, and the bots.
  *
@@ -127,13 +127,24 @@ bool H9Blade_Here()
 	return h9_blade.value >= 1.0f;
 }
 
-// The gun of a living player with the katana in his hands, while the directions are on
+// The gun of a living player with the katana or a knife in his hands, while the directions are on
 static CTSGun* Gun(CBasePlayer* p)
 {
 	if (p == nullptr || !H9Blade_Here() || !p->IsAlive())
 		return nullptr;
 	CTSGun* g = GetPlayerTSGun(p);
-	return g != nullptr && g->m_weaponType == TSW_KATANA && p->m_pActiveItem == g ? g : nullptr;
+	return g != nullptr && Fights(g->m_weaponType) && p->m_pActiveItem == g ? g : nullptr;
+}
+
+static CTSGun* Katana(CBasePlayer* p)
+{
+	CTSGun* g = Gun(p);
+	return g != nullptr && g->m_weaponType == TSW_KATANA ? g : nullptr;
+}
+
+static bool OnGuard(CBasePlayer* p, CTSGun* g)
+{
+	return g != nullptr && g->Blade().phase == PHASE_GUARD && p->m_flMeleeBar > 0.1f;
 }
 
 static void Lower(CTSGun* g, bool refuse)
@@ -286,7 +297,7 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 	t.foe = 0;
 	if ((p->pev->flags & (FL_FAKECLIENT | FL_FROZEN)) != FL_FAKECLIENT || !H9Blade_Here() || !p->IsAlive() || p->pev->iuser1 != 0)
 		return;
-	CTSGun* mine = Gun(p);
+	CTSGun* mine = Katana(p);
 	if (mine == nullptr && !BareHands(p))
 		return;
 	const char* rests = g_engfuncs.pfnGetPhysicsKeyValue(p->edict(), H9BLADE_REST_KEY);
@@ -306,7 +317,7 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 		CBasePlayer* o = one == 0 || one == i ? (CBasePlayer*)UTIL_PlayerByIndex(i) : nullptr;
 		if (o == nullptr || o == p || !o->IsAlive() || o->pev->iuser1 != 0 || (o->pev->effects & EF_NODRAW) != 0 || o->pev->solid == SOLID_NOT || H9Instance_Apart(o->pev, p->pev))
 			continue;
-		if (one == 0 && Gun(o) == nullptr && (mine == nullptr || !BareHands(o)))
+		if (one == 0 && Katana(o) == nullptr && (mine == nullptr || !BareHands(o)))
 			continue;
 		float d = (o->pev->origin - p->pev->origin).Length();
 		if (i == last)
@@ -418,7 +429,8 @@ bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
 	n.quick = V_min(V_max(h9_blade_quick.value, 0.0f), 2.0f);
 	n.full = V_min(V_max(h9_blade_full.value, 0.0f), 5.0f);
 	n.marks = h9_duel_indicators.value != 0.0f;
-	n.bound = Of(pPlayer).heavy > 0.0f || TSWeaponBound(pPlayer, TSW_KATANA); // an Adventure item's stand-in would be handed straight back
+	const CTSGun* g = GetPlayerTSGun(pPlayer);
+	n.bound = Of(pPlayer).heavy > 0.0f || TSWeaponBound(pPlayer, g != nullptr && Fights(g->m_weaponType) ? g->m_weaponType : TSW_KATANA); // an Adventure item's stand-in would be handed straight back
 	return true;
 }
 
@@ -574,19 +586,23 @@ static void Blocked(CBasePlayer* pAttacker, CTSGun* a, CBasePlayer* pVictim, CTS
 	Took(pVictim, perfect, charged, helped);
 }
 
-// A knife held up (TS's block) against a longer blade: it parries nothing and stuns nobody, it only takes its share off the blow, by the two
-// weapons' damage. What is left comes through.
+// A knife's guard against a longer blade: on the side the cut comes from (a creature's blow: on any) it takes its share off the blow, by the two
+// weapons' damage, and pays for it as any guard does. It parries nothing and stuns nobody, and what is left comes through.
 float H9Blade_PastKnife(CBasePlayer* pVictim, CBaseEntity* pStriker, float damage)
 {
-	if (!H9Blade_Here() || pVictim->m_flKnifeBlock <= 0.0f || !Faces(pVictim, pStriker))
+	CTSGun* g = Gun(pVictim);
+	if (!OnGuard(pVictim, g) || !Small(g->m_weaponType) || !Faces(pVictim, pStriker))
 		return damage;
-	CTSGun* g = GetPlayerTSGun(pVictim);
-	if (g == nullptr || g->m_pActiveInfo == nullptr || g->m_pActiveInfo->iFireType != TSFT_KNIFE)
+	CTSGun* a = pStriker->IsPlayer() ? Katana((CBasePlayer*)pStriker) : nullptr;
+	if (a != nullptr && !GuardStops(g->Blade().dir, a->Blade().dir))
 		return damage;
 	const float his = get_weapon_info(TSW_KATANA)->flDamage > 0.0f ? get_weapon_info(TSW_KATANA)->flDamage : 45.0f;
-	const float left = damage * V_min(V_max(1.0f - g->m_pActiveInfo->flDamage / his, 0.25f), 0.9f);
-	Clang(pStriker, pVictim, kParry, 92, DIR_NONE, false);
+	const float left = damage * V_min(V_max(1.0f - get_weapon_info((tsweapon_t)g->m_weaponType)->flDamage / his, 0.25f), 0.9f);
+	const bool hard = a != nullptr ? a->Blade().charged : fabsf(damage) >= kHardBlow, helped = (Of(pVictim).wish & WISH_AUTO) != 0;
+	Clang(pStriker, pVictim, kParry, 92, g->Blade().dir, false);
 	Log(UTIL_VarArgs("blade: %s's knife takes a blow of %.0f down to %.0f\n", STRING(pVictim->pev->netname), fabsf(damage), fabsf(left)));
+	g->BladeTold(H9BLADE_EV_JOLT, g->Blade().dir);
+	Took(pVictim, !helped && g->Blade().t <= h9_blade_perfect.value, hard, helped, a != nullptr || hard ? 1.0f : V_max(fabsf(damage) / kHardBlow, 0.2f));
 	return left;
 }
 
@@ -617,8 +633,10 @@ extern "C" DLLEXPORT float H9Blade_Leaves(edict_t* player, edict_t* striker, flo
 	if (by == nullptr || p == nullptr || !p->IsPlayer() || !(damage > 0.0f))
 		return damage;
 	CTSGun* g = Gun(p);
-	if (g == nullptr || g->Blade().phase != PHASE_GUARD || p->m_flMeleeBar <= 0.1f || !Faces(p, by))
-		return p->IsAlive() ? H9Blade_PastKnife(p, by, damage) : damage;
+	if (!OnGuard(p, g) || !Faces(p, by))
+		return damage;
+	if (Small(g->m_weaponType))
+		return H9Blade_PastKnife(p, by, damage);
 	const bool hard = damage >= kHardBlow, helped = (Of(p).wish & WISH_AUTO) != 0;
 	const bool perfect = !helped && g->Blade().t <= h9_blade_perfect.value;
 	Clang(by, p, kParry, perfect ? 112 : 100, g->Blade().dir, perfect || hard);
@@ -658,8 +676,8 @@ bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
 		}
 		return true;
 	}
-	if (his.phase != PHASE_GUARD || pVictim->m_flMeleeBar <= 0.1f || !Faces(pVictim, pAttacker) || !GuardStops(his.dir, mine.dir))
-		return false;
+	if (!OnGuard(pVictim, v) || Small(v->m_weaponType) || !Faces(pVictim, pAttacker) || !GuardStops(his.dir, mine.dir))
+		return false; // a knife only takes its share off it: H9Blade_PastKnife
 	Blocked(pAttacker, a, pVictim, v, mine.charged);
 	return true;
 }
@@ -667,7 +685,7 @@ bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
 bool H9Blade_HoldKnife(CBasePlayer* pAttacker, CBasePlayer* pVictim)
 {
 	CTSGun* v = Gun(pVictim);
-	if (v == nullptr || v->Blade().phase != PHASE_GUARD || pVictim->m_flMeleeBar <= 0.1f || !Faces(pVictim, pAttacker))
+	if (!OnGuard(pVictim, v) || !Faces(pVictim, pAttacker))
 		return false;
 	Blocked(pAttacker, nullptr, pVictim, v, false);
 	return true;

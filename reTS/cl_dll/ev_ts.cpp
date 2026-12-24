@@ -809,6 +809,7 @@ void EV_TSKnife(event_args_t* args)
 // and the viewmodel anim — the swing id REMAPPED through the katana's anim block (body = bloody).
 // H9: the same event while the katana cuts by directions (common/h9_blade.h H9BLADE_EV_*): the blade going up, a guard, the cut let go
 // and the cut landing are told apart, for the last two are a moment apart. Its iparam1 has the kind, the direction and TS's swing id.
+extern int g_iTSActiveWeapon; // ts_ammo.cpp
 static void EV_H9Blade(event_args_t* args)
 {
 	const int idx = args->entindex, kind = args->iparam1 >> 8, vm = args->iparam1 & 31, dir = args->iparam1 >> 5 & 7;
@@ -821,7 +822,7 @@ static void EV_H9Blade(event_args_t* args)
 	if (kind == H9BLADE_EV_RAISE || kind == H9BLADE_EV_GUARD)
 	{
 		if (own && !posed && kind == H9BLADE_EV_GUARD)
-			TS_EvWeaponAnim(5, args->iparam2); // v_katana.mdl's block
+			TS_EvWeaponAnim(h9blade::Small(g_iTSActiveWeapon) ? get_weapon_info((tsweapon_t)g_iTSActiveWeapon)->animBlock[0x12] : 5, args->iparam2); // the model's own block
 		return;
 	}
 	if (kind == H9BLADE_EV_CUT)

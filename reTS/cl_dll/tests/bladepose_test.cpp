@@ -1,9 +1,11 @@
 /*
 bladepose_test.cpp -- the katana's own-view poses (h9_blade_pose.h) on model files as they are on disk
 
-  bladepose_test view <folder>          every v_katana*.mdl under it: every move of a fight played at 100 frames a second
+  bladepose_test view <folder>          every v_katana*.mdl and v_*knife.mdl under it: every move of a fight played at 100 frames a second
     Failures: a bone that is no rotation, a blade that jumps, a hand off the grip, a wrist bent past what a wrist does, a pose at rest
     that is not the model's own. Exit code 1.
+
+  With the word knife before the others (bladepose_test knife player <folder>) a knife's poses: guards only, in the left hand.
 
   bladepose_test clip <model> <script> <out>
     The bones of one model, frame by frame, for a picture: out is n x 3 x 4 floats a frame, 60 frames a second. The script is words:
@@ -29,6 +31,8 @@ bladepose_test.cpp -- the katana's own-view poses (h9_blade_pose.h) on model fil
 
 using namespace h9bp;
 namespace fs = std::filesystem;
+
+static bool s_one; // the knives' poses
 
 static bool Load(const fs::path& p, std::vector<unsigned char>& d)
 {
@@ -123,7 +127,7 @@ static int Check(const char* folder)
 	for (const auto& e : fs::recursive_directory_iterator(folder))
 	{
 		const std::string name = e.path().filename().string();
-		if (!e.is_regular_file() || e.path().extension() != ".mdl" || 0 != name.compare(0, 8, "v_katana") || !Load(e.path(), d))
+		if (!e.is_regular_file() || e.path().extension() != ".mdl" || !(s_one ? name.find("knife") != std::string::npos && name.compare(0, 2, "v_") == 0 : name.compare(0, 8, "v_katana") == 0) || !Load(e.path(), d))
 			continue;
 		models++;
 		const File f = {d.data(), (int)d.size()};
@@ -137,7 +141,8 @@ static int Check(const char* folder)
 			const size_t bytes = sizeof(Bone) * v.n;
 			memcpy(was, sk.idle, bytes);
 			Play p;
-			const char* const all = "LROTlrot1234xLxRxOxTxlxrLRLR3R1L2O4T";
+			p.m.one = s_one;
+			const char* const all = s_one ? "123413243142" : "LROTlrot1234xLxRxOxTxlxrLRLR3R1L2O4T";
 			for (const char* c = all; *c != 0; c++)
 				p.Run(*c, 100.0f, [&]() {
 					memcpy(b, sk.idle, bytes);
@@ -160,7 +165,7 @@ static int Check(const char* folder)
 					turned = fmaxf(turned, turn);
 					if (step > 3.0f || turn > 32.0f)
 						snprintf(text, sizeof(text), "the blade jumps %.1f units, %.0f degrees", step, turn);
-					for (int h = 0; h < 2; h++)
+					for (int h = 0; h < (s_one ? 1 : 2); h++)
 					{
 						worst[h] = fmaxf(worst[h], Bend(b, sk, v, h));
 						const Vec mid = V(0.0f, 0.5f, 0.0f), on = T(Rot(b[v.blade])) * (Org(b[v.hand[h]]) - Org(b[v.blade])) - mid, idle = v.handAt[h] - mid;
@@ -198,6 +203,7 @@ static int Clip(const char* model, const char* script, const char* out)
 		return 1;
 	static Bone b[kMaxBones];
 	Play p;
+	p.m.one = s_one;
 	int frames = 0;
 	for (const char* c = script; *c != 0; c++)
 		p.Run(*c, 60.0f, [&]() {
@@ -220,10 +226,11 @@ static std::string Body(const PlayerBlade& v, const Skeleton& sk, float yaw, Bon
 		Set(in[i], r * Rot(sk.idle[i]), r * Org(sk.idle[i]));
 	memcpy(was, in, bytes);
 	BodyMotion m = {};
+	m.one = s_one;
 	const float dt = 0.01f;
 	char text[128] = "";
-	for (int from = 1; from <= 8; from++)
-		for (int to = 0; to <= 8; to++)
+	for (int from = s_one ? 5 : 1; from <= 8; from++)
+		for (int to = 0; to <= 8; to = to == 0 && s_one ? 5 : to + 1)
 			for (int half = 0; half < 2; half++)
 			{
 				const int pose = half == 0 ? from : to;
@@ -250,7 +257,7 @@ static std::string Body(const PlayerBlade& v, const Skeleton& sk, float yaw, Bon
 						if (step > 7.0f)
 							snprintf(text, sizeof(text), "hand %d jumps %.1f units from %d to %d", h, step, from, to);
 					}
-					if (m.q >= 1.0f)
+					if (m.q >= 1.0f && !s_one)
 					{
 						const float scale = (Len(Org(in[v.fore[0]]) - Org(in[v.upper[0]])) + Len(Org(in[v.hand[0]]) - Org(in[v.fore[0]]))) / 21.72f;
 						const Vec hilt = Org(b[v.hand[0]]) + (Rot(b[v.hand[0]]) * V(4.37f, 3.03f, -4.39f)) * scale;
@@ -276,7 +283,7 @@ static bool Armed(std::vector<unsigned char>& d)
 	if (seqs <= 0 || seqs > 4096 || !f.Has(at, seqs * 176))
 		return false;
 	for (int i = 0; i < seqs; i++)
-		if (0 == strncmp((const char*)f.p + at + i * 176, "katana_idle", 32))
+		if (0 == strncmp((const char*)f.p + at + i * 176, s_one ? "knife_idle" : "katana_idle", 32))
 		{
 			memmove(d.data() + at, d.data() + at + i * 176, 176);
 			return true;
@@ -379,7 +386,7 @@ static Wrong Amiss(const Man& m, const Bone* b)
 	Wrong w = {};
 	const PlayerBlade& v = m.v;
 	const Vec chest = (Org(b[v.upper[0]]) + Org(b[v.upper[1]])) * 0.5f;
-	for (int h = 0; h < 2; h++)
+	for (int h = s_one ? 1 : 0; h < 2; h++)
 	{
 		const Vec S = Org(b[v.upper[h]]), E = Org(b[v.fore[h]]), H = Org(b[v.hand[h]]), F = H + (Rot(b[v.hand[h]]) * m.fingers[h]) * 3.5f;
 		for (const auto& x : m.boxes)
@@ -402,10 +409,11 @@ static Wrong Amiss(const Man& m, const Bone* b)
 		const Vec q = V(t.m[2][1] - t.m[1][2], t.m[0][2] - t.m[2][0], t.m[1][0] - t.m[0][1]);
 		w.twist = fmaxf(w.twist, fabsf(2.0f * atan2f(Dot(q, ax), 1.0f + t.m[0][0] + t.m[1][1] + t.m[2][2])) / kDeg);
 	}
-	const Mat hr = Rot(b[v.hand[0]]);
-	const Vec tip = Unit(hr * V(0.0f, -0.10f, 1.0f)), hilt = Org(b[v.hand[0]]) + hr * V(4.4f, 1.5f, 0.0f);
+	const Mat hr = Rot(b[v.hand[s_one ? 1 : 0]]);
+	const Vec tip = Unit(hr * (s_one ? V(0.507f, 0.241f, -0.828f) : V(0.0f, -0.10f, 1.0f))),
+		hilt = Org(b[v.hand[s_one ? 1 : 0]]) + hr * (s_one ? V(2.4f, 0.8f, 0.3f) : V(4.4f, 1.5f, 0.0f));
 	for (const auto& x : m.boxes)
-		for (float s = -8.0f; s <= 38.0f; s += 2.0f)
+		for (float s = s_one ? -3.0f : -8.0f; s <= (s_one ? 11.0f : 38.0f); s += 2.0f)
 			w.blade = fmaxf(w.blade, 0.8f - Outside(m, b, x, hilt + tip * s));
 	return w;
 }
@@ -413,6 +421,7 @@ static Wrong Amiss(const Man& m, const Bone* b)
 static BodyMotion Held(const BodyKey& k)
 {
 	BodyMotion m = {};
+	m.one = s_one;
 	m.q = 1.0f;
 	m.now.at = V(k.hand);
 	m.now.turn = Frame(V(k.tip), V(k.edge));
@@ -458,10 +467,10 @@ static int Players(const char* folder)
 		static Man man;
 		man = Man();
 		if (why.empty() && man.Read(e.path()))
-			for (int pose = 0; pose < 8 && why.empty(); pose++)
+			for (int pose = s_one ? 4 : 0; pose < 8 && why.empty(); pose++)
 			{
 				memcpy(a, man.look[0], sizeof(Bone) * man.v.n);
-				man.v.Apply(Held(BodyOf(pose % 4 + 1, pose >= 4)), 0.0f, a);
+				man.v.Apply(Held(s_one ? SmallBodyOf(pose % 4 + 1) : BodyOf(pose % 4 + 1, pose >= 4)), 0.0f, a);
 				const Wrong w = Amiss(man, a);
 				char text[160];
 				snprintf(text, sizeof(text), "%s: arm %.1f and blade %.1f inside him, elbow %.1f behind him, wrist bent %.0f turned %.0f", s_pose[pose], w.arm, w.blade,
@@ -503,11 +512,14 @@ static int Fit(const char* folder)
 	static const Want s_want[] = {{0, {9, 6, 1}, {-0.42f, 0.40f, 0.81f}}, {1, {7, -10, 0}, {-0.42f, -0.36f, 0.83f}}, {2, {10, -2, 12}, {-0.60f, 0.05f, 0.80f}},
 		{3, {4, -9, -5}, {0.97f, 0.20f, 0.10f}}, {4, {13, 6, -4}, {0.18f, -0.10f, 0.98f}}, {5, {12, -10, -4}, {0.18f, 0.10f, 0.98f}},
 		{6, {13, -6, 10}, {0.15f, 0.97f, 0.10f}}, {6, {13, 3, 10}, {0.15f, -0.97f, 0.10f}}, {7, {13, -6, -8}, {0.20f, 0.97f, 0.05f}}, {7, {13, 3, -8}, {0.20f, -0.97f, 0.05f}}};
+	static const Want s_small[] = {{4, {12, 9, -4}, {0.18f, -0.10f, 0.98f}}, {5, {13, -4, -4}, {0.18f, 0.10f, 0.98f}}, {6, {13, 5, 10}, {0.15f, -0.97f, 0.10f}},
+		{7, {13, 5, -8}, {0.20f, -0.97f, 0.05f}}};
 	srand(9);
 	auto rnd = []() { return rand() / (float)RAND_MAX * 2.0f - 1.0f; };
 	static Bone b[kMaxBones];
-	for (const Want& want : s_want)
+	for (const Want* w0 = s_one ? s_small : s_want; w0 != (s_one ? s_small + 4 : s_want + 10); w0++)
 	{
+		const Want& want = *w0;
 		const Vec wt = Unit(V(want.tip));
 		auto cost = [&](const BodyKey& k, Wrong* worst) {
 			const BodyMotion m = Held(k);
@@ -531,7 +543,8 @@ static int Fit(const char* folder)
 			const float turn = acosf(fminf(1.0f, Dot(Unit(V(k.tip)), wt))) / kDeg;
 			if (worst != nullptr)
 				*worst = all;
-			return c / men.size() + Dot(off, off) * 0.25f + turn * turn * 0.015f;
+			const Vec hang = Unit(V(-0.1f, 0.5f, -0.85f)) - Unit(V(k.elbow[1])); // one arm alone can do it in many ways: the one that hangs as an arm does
+			return c / men.size() + Dot(off, off) * 0.25f + turn * turn * 0.015f + (s_one ? Dot(hang, hang) * 0.5f : 0.0f);
 		};
 		BodyKey best = {};
 		float at = 1e9f;
@@ -588,6 +601,7 @@ static int Stand(char** a)
 		return 1;
 	fclose(in);
 	BodyMotion m = {};
+	m.one = s_one;
 	m.Step(atoi(a[4]), atoi(a[5]) != 0, 1.0f);
 	m.q = (float)atof(a[6]);
 	v.Apply(m, 0.0f, b);
@@ -601,6 +615,8 @@ static int Stand(char** a)
 
 int main(int argc, char** argv)
 {
+	if (argc > 1 && 0 == strcmp(argv[1], "knife"))
+		s_one = true, argc--, argv++;
 	if (argc == 3 && 0 == strcmp(argv[1], "view"))
 		return Check(argv[2]);
 	if (argc == 5 && 0 == strcmp(argv[1], "clip"))

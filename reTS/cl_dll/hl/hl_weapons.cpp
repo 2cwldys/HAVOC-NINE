@@ -861,7 +861,7 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 		}
 	}
 
-	H9Blade_Predicted(g_TSGun.m_weaponType == TSW_KATANA ? g_TSGun.Blade() : h9blade::Fresh()); // H9
+	H9Blade_Predicted(h9blade::Fights(g_TSGun.m_weaponType) ? g_TSGun.Blade() : h9blade::Fresh()); // H9
 
 	// Assume that we are not going to switch weapons
 	to->client.m_iId = from->client.m_iId;

@@ -2601,20 +2601,21 @@ void CTSGun::BladeTold(int kind, int dir)
 {
 #ifndef CLIENT_DLL
 	PLAYBACK_EVENT_FULL(0, m_pPlayer->edict(), m_usKatana, 0.0, g_vecZero, g_vecZero, 0.0, 0.0, 17 | dir << 5 | kind << 8,
-		m_items[TSW_KATANA].bloody, 0, 0);
+		m_items[h9blade::Fights(m_weaponType) ? m_weaponType : TSW_KATANA].bloody, 0, 0);
 #endif
 }
 
-// H9: the katana's directional fight, one command of it, on the server and in the client's prediction alike (common/h9_blade.h).
+// H9: the directional fight of the katana and the knives, one command of it, on the server and in the client's prediction alike (common/h9_blade.h).
 // What it needs besides the keys differs: the server has the cvars, his command's direction and his stamina, the client the physinfo
 // key, its own command and none of the stamina (when it runs out the server lowers the guard and locks him out).
 bool CTSGun::BladeFrame()
 {
 	using namespace h9blade;
 	Numbers n;
-	if (m_weaponType != TSW_KATANA || !m_pActiveItem || !H9Blade_Numbers(m_pPlayer, n))
+	if (!Fights(m_weaponType) || !m_pActiveItem || !H9Blade_Numbers(m_pPlayer, n))
 		return false;
 	entvars_t *ppev = m_pPlayer->pev;
+	const bool small = Small(m_weaponType);
 	State s = Blade();
 	Input in;
 #ifdef CLIENT_DLL
@@ -2630,12 +2631,23 @@ bool CTSGun::BladeFrame()
 	in.guard = (ppev->button & (IN_ATTACK2 | IN_RELOAD)) != 0;
 	in.toss = !n.bound && (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0;
 	in.wish = H9Blade_Wish(m_pPlayer);
+	bool stab = small && in.attack; // a knife's attack stays TS's: no raised blade
 #ifndef CLIENT_DLL
 	if ((ppev->flags & FL_FAKECLIENT) != 0)
+	{
+		if (small && !n.bound && !n.rests && (ppev->button & IN_ATTACK2) != 0 && m_flNextSecondaryAttack <= UTIL_WeaponTimeBase())
+		{
+			m_items[m_weaponType].altMode = 1; // a bot's program throws knives with the right button, as it always has
+			KnifeFire();
+			return true;
+		}
 		H9Blade_Bot(m_pPlayer, s, in);
+	}
 #endif
+	if (small)
+		in.attack = false;
 	if (n.rests)
-		in.attack = in.guard = in.toss = false;
+		in.attack = in.guard = in.toss = stab = false;
 	in.canCut = m_flNextPrimaryAttack <= UTIL_WeaponTimeBase();
 	in.canGuard = strong && (stunt & 0x70c30) == 0 && (s.phase == PHASE_GUARD || m_flNextSecondaryAttack <= UTIL_WeaponTimeBase());
 
@@ -2695,7 +2707,22 @@ bool CTSGun::BladeFrame()
 	if (ev == EVENT_LAND)
 		BladeLand(s);
 	if (ev == EVENT_THROW)
-		KatanaThrow();
+	{
+		if (small)
+		{
+			m_items[m_weaponType].altMode = 1;
+			KnifeFire();
+		}
+		else
+			KatanaThrow();
+	}
+	else if (small && s.phase == PHASE_IDLE)
+	{
+		if (stab && in.canCut)
+			PrimaryAttack();
+		else if ((ppev->button & IN_CANCEL) != 0 && m_flNextAlternateAttack <= UTIL_WeaponTimeBase())
+			AlternateAttack();
+	}
 	return true;
 }
 

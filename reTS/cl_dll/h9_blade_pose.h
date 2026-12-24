@@ -78,6 +78,17 @@ inline const Move& Of(int dir)
 	return s_moves[h9blade::IsDir(dir) ? dir : (int)h9blade::DIR_RIGHT];
 }
 
+// A knife's guard, in one hand: shorter, so nearer the middle
+inline const Key& SmallGuard(int dir)
+{
+	static const Key s_keys[DIR_COUNT] = {{},
+		{{14.0f, 3.5f, -5.6f}, {0.20f, -0.16f, 0.97f}, {0.5f, 0.86f, 0.0f}},
+		{{14.0f, -8.5f, -5.0f}, {0.22f, 0.22f, 0.95f}, {0.5f, -0.86f, 0.0f}},
+		{{14.0f, -5.5f, 1.8f}, {0.12f, 0.98f, 0.14f}, {0.3f, 0.0f, 0.95f}},
+		{{14.0f, -5.5f, -5.6f}, {0.15f, 0.98f, 0.06f}, {0.55f, 0.0f, -0.83f}}};
+	return s_keys[h9blade::IsDir(dir) ? dir : (int)h9blade::DIR_RIGHT];
+}
+
 // The way of a cut: 0 raised, 0.5 where it lands, 1 at its end, one curve through the three
 inline Grip Along(int dir, float u, float drawn)
 {
@@ -127,6 +138,7 @@ enum Stage
 struct Motion
 {
 	int stage, dir;
+	bool one;     // a knife, in one hand
 	float t;      // seconds in the stage
 	float drawn;  // how far it is drawn back, 0..1
 	float weight; // of this pose against the model's own, 0..1
@@ -228,7 +240,7 @@ inline void Motion::Step(const h9blade::State& s, const h9blade::Numbers& n, flo
 		k = Ease(t / (kFollow * 0.4f));
 		break;
 	case STAGE_GUARD:
-		want = Hold(Of(dir).guard);
+		want = Hold(one ? SmallGuard(dir) : Of(dir).guard);
 		k = Out(t / kGuardUp);
 		weight = fromWeight + (1.0f - fromWeight) * k;
 		break;
@@ -384,11 +396,24 @@ inline const BodyKey& BodyOf(int dir, bool guard)
 	return s_keys[guard ? 1 : 0][h9blade::IsDir(dir) ? dir : (int)h9blade::DIR_RIGHT];
 }
 
+// A knife's: TS holds it in the left hand (p_knife.mdl hangs on "Bip01 SX Mano"), and the right one does what its animation has it do.
+// `hand` and the second elbow are the left arm's.
+inline const BodyKey& SmallBodyOf(int dir)
+{
+	static const BodyKey s_small[DIR_COUNT] = {{},
+		{{12.00f, 9.01f, -3.99f}, {0.18f, -0.10f, 0.98f}, {-0.88f, -0.33f, -0.35f}, {{0.38f, -0.33f, 0.86f}, {-0.11f, 0.51f, -0.86f}}},
+		{{13.00f, -4.00f, -4.00f}, {0.18f, 0.10f, 0.98f}, {-0.65f, 0.54f, -0.54f}, {{0.19f, 0.61f, 0.77f}, {-0.10f, 0.51f, -0.86f}}},
+		{{12.99f, 5.02f, 10.00f}, {0.15f, -0.98f, 0.10f}, {0.44f, -0.89f, -0.12f}, {{-0.17f, -0.45f, -0.88f}, {-0.10f, 0.51f, -0.86f}}},
+		{{12.99f, 5.01f, -8.01f}, {0.20f, -0.98f, 0.05f}, {-0.30f, 0.95f, 0.13f}, {{-0.08f, 0.81f, 0.58f}, {-0.11f, 0.51f, -0.85f}}}};
+	return s_small[h9blade::IsDir(dir) ? dir : (int)h9blade::DIR_RIGHT];
+}
+
 const float kBodyUp = 0.16f, kBodyDown = 0.14f; // seconds until the arms are there, and until they let go
 
 struct BodyMotion // one player's
 {
 	int pose; // H9CA_BLADE_*, 0 none
+	bool one; // a knife: `now` is the left hand
 	float q, t, knock;
 	Grip now, from; // the right hand, turned as the player looks, the arm 21.7 units
 	Vec elbow[2], elbowFrom[2];
@@ -410,7 +435,7 @@ struct BodyMotion // one player's
 		q = q < 0.0f ? 0.0f : (q > 1.0f ? 1.0f : q);
 		if (pose == 0)
 			return;
-		const BodyKey& k = BodyOf(dir, guard);
+		const BodyKey& k = one ? SmallBodyOf(dir) : BodyOf(dir, guard);
 		Grip g;
 		g.at = V(k.hand);
 		g.turn = Frame(V(k.tip), V(k.edge));
@@ -525,6 +550,13 @@ inline bool PlayerBlade::Apply(const BodyMotion& m, float yaw, Bone* b) const
 	Grip g = m.now;
 	g.at = g.at + V(-1.8f * m.knock, 0.0f, -0.6f * m.knock);
 	g.turn = Turn(V(0, 1, 0), -0.2f * m.knock) * g.turn;
+	if (m.one)
+	{
+		// p_knife.mdl and p_sealknife.mdl in the left hand's space: the tip, and the flat of the blade across the edge
+		static const Mat s_knife = Frame(V(0.507f, 0.241f, -0.828f), V(-0.862f, 0.140f, -0.487f));
+		Arm(1, chest + (body * g.at) * scale, body * g.turn * T(s_knife), body * m.elbow[1], q, b);
+		return true;
+	}
 	Arm(0, chest + (body * g.at) * scale, body * g.turn * T(s_blade), body * m.elbow[0], q, b);
 	const Mat r = Rot(b[hand[0]]);
 	Mat l = r * s_left;

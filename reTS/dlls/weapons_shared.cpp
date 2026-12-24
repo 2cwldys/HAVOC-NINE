@@ -212,8 +212,8 @@ void CBasePlayerWeapon::ItemPostFrame()
 	if (gun->m_weaponType == TSW_MG42)
 		gun->MG42Frame();
 
-	// H9: the katana's directional fight takes all its keys
-	if (gun->m_weaponType == TSW_KATANA && gun->BladeFrame())
+	// H9: the directional fight of the katana and the knives takes all their keys
+	if (h9blade::Fights(gun->m_weaponType) && gun->BladeFrame())
 	{
 		WeaponIdle();
 		return;

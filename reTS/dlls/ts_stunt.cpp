@@ -235,7 +235,7 @@ void CTSStunt::HandleStunt()
 	m_pPlayer->m_flWhiffLungeForce = 0.0f;
 	m_pPlayer->m_iWhiffLungeType = 0;
 
-	// +alt1 edge; H9: with a katana on guard it throws the katana (CTSGun::BladeFrame)
+	// +alt1 edge; H9: with a blade on guard it throws the blade (CTSGun::BladeFrame)
 	const bool altPressed = (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0 && !H9Blade_Guards(m_pPlayer);
 	const bool jumpHeld = (pev->button & IN_JUMP) != 0;
 

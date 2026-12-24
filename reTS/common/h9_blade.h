@@ -7,6 +7,8 @@
 //   a guard   attack2 or reload held (PHASE_GUARD). It stops a cut that comes from the side it faces, from in front.
 //   a feint   the guard key while the blade is raised: no cut, the guard goes up.
 //   a throw   +alt1 while the guard is up.
+//   a knife   (Small: the combat and the seal knife) has the guard and the throw, in one hand. Its attack is TS's own: held, it stabs on and
+//             on. On its guard a katana's cut is not stopped, only weaker (H9Blade_PastKnife).
 //   a clash   a cut that lands on somebody whose own cut is on its way: the blades meet and nobody is hurt.
 //
 // A DIRECTION is where the blade comes from as its owner sees it. Two people who face each other see it mirrored: what comes from my left
@@ -69,6 +71,9 @@ enum Event
 	EVENT_TURN,    // the guard faces another side
 	EVENT_THROW
 };
+
+inline bool Small(int weapon) { return weapon == 25 || weapon == 35; } // TSW_KNIFE, TSW_SEALKNIFE
+inline bool Fights(int weapon) { return weapon == 34 || Small(weapon); } // and TSW_KATANA: what this rule is for
 
 const int WISH_DIR = 7;  // the direction, 0 for none asked
 const int WISH_KEYS = 8; // the player picks by his movement keys (cl_h9_blade_dir 1)

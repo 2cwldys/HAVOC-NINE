@@ -35,7 +35,6 @@ using namespace h9blade;
 
 namespace
 {
-const int kKatana = 34;       // TSW_KATANA
 const float kRest = 0.6f;     // h9_blade_rest's default; the server tells the bar again when its own pause ends
 const float kStay = 0.2f;     // seconds a direction stays after the blade came down, all of the cut and a little more
 const float kFade = 0.25f;    // and those it then takes to go
@@ -111,21 +110,37 @@ void Age(Seen& s, float now)
 }
 
 // The katana, or what Adventure holds as one (msscript/src/plugin/itemmodels.cpp); which: 'v' in his own hands, 'p' in another's
-bool Blade(const char* model, char which)
+bool Named(const char* model, char which, const char* const* names, int count)
 {
-	static const char* const names[] = {"_katana", "_machete", "_baton"};
 	const char* file = strrchr(model, '/');
 	file = file != nullptr ? file + 1 : model;
-	for (const char* n : names)
-		if (file[0] == which && 0 == strncmp(file + 1, n, strlen(n)))
+	for (int i = 0; i < count; i++)
+		if (file[0] == which && 0 == strncmp(file + 1, names[i], strlen(names[i])))
 			return true;
 	return false;
 }
 
-bool HoldsKatana(const cl_entity_t* e, const entity_state_t* st)
+bool Knife(const char* model, char which) // one hand's
+{
+	static const char* const names[] = {"_knife", "_sealknife", "_combatknife"};
+	return Named(model, which, names, 3);
+}
+
+bool Blade(const char* model, char which)
+{
+	static const char* const names[] = {"_katana", "_machete", "_baton"};
+	return Named(model, which, names, 3) || Knife(model, which);
+}
+
+const model_t* Held(const cl_entity_t* e, const entity_state_t* st)
 {
 	const int index = st != nullptr ? st->weaponmodel : e->curstate.weaponmodel;
-	const model_t* m = index != 0 ? IEngineStudio.GetModelByIndex(index) : nullptr;
+	return index != 0 ? IEngineStudio.GetModelByIndex(index) : nullptr;
+}
+
+bool HoldsBlade(const cl_entity_t* e, const entity_state_t* st)
+{
+	const model_t* m = Held(e, st);
 	return m != nullptr && Blade(m->name, 'p');
 }
 
@@ -145,7 +160,7 @@ public:
 			return true;
 		const float now = gEngfuncs.GetClientTime();
 		const bool marks = Marks();
-		if (marks && s_mine->value != 0.0f && g_iTSActiveWeapon == kKatana && gHUD.m_Health.m_iHealth > 0 && g_iUser1 == 0 && !gHUD.m_TSBuyMenu.IsUp())
+		if (marks && s_mine->value != 0.0f && Fights(g_iTSActiveWeapon) && gHUD.m_Health.m_iHealth > 0 && g_iUser1 == 0 && !gHUD.m_TSBuyMenu.IsUp())
 			Mine(now);
 		Others(local, now, marks);
 		return true;
@@ -190,7 +205,7 @@ private:
 			if (gHUD.m_iTeamplay != 0 && H9Factions_SameTeam(i, local->index))
 				continue;
 			const entity_state_t* st = IEngineStudio.GetPlayerState(i - 1);
-			if (!HoldsKatana(e, st))
+			if (!HoldsBlade(e, st))
 				continue;
 			Vector at = e->origin;
 			at.z += e->curstate.usehull == 1 ? 2.0f : 12.0f;
@@ -332,7 +347,7 @@ int H9Blade_CreateMove(float frametime, const usercmd_s* cmd)
 {
 	float x = s_left, y = s_up;
 	s_left = s_up = 0.0f;
-	if (g_iTSActiveWeapon != kKatana || !On())
+	if (!Fights(g_iTSActiveWeapon) || !On())
 	{
 		s_flick = Flick();
 		return 0;
@@ -421,7 +436,7 @@ void H9Blade_Player(int player, const void* studiohdr, float (*bones)[3][4], flo
 	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
 	if (g_iUser1 == 0 && me != nullptr && me->index == player)
 	{
-		const bool held = g_iTSActiveWeapon == kKatana && IsDir(s_state.dir);
+		const bool held = Fights(g_iTSActiveWeapon) && IsDir(s_state.dir);
 		pose = !held ? 0 : s_state.phase == PHASE_CHARGE ? H9CA_BLADE_RAISE + s_state.dir - 1 : s_state.phase == PHASE_GUARD ? H9CA_BLADE_GUARD + s_state.dir - 1 : 0;
 	}
 	const bool on = pose >= H9CA_BLADE_RAISE && pose < H9CA_BLADE_END;
@@ -433,6 +448,13 @@ void H9Blade_Player(int player, const void* studiohdr, float (*bones)[3][4], flo
 	if (!on && b.motion.q <= 0.0f)
 		return;
 	const bool guard = pose >= H9CA_BLADE_GUARD;
+	const cl_entity_t* e = gEngfuncs.GetEntityByIndex(player);
+	const model_t* weapon = e != nullptr ? Held(e, st) : nullptr;
+	const bool one = weapon != nullptr && Knife(weapon->name, 'p');
+	if (on && one != b.motion.one)
+		b.motion = h9bp::BodyMotion();
+	if (on)
+		b.motion.one = one;
 	if (dt != 0.0f) // drawn again in the same frame (a mirror, a shadow): no time went by
 		b.motion.Step(on ? pose - (guard ? H9CA_BLADE_GUARD : H9CA_BLADE_RAISE) + 1 : 0, guard, dt > 0.0f && dt <= 0.5f ? dt : 1.0f);
 	int length;
@@ -517,7 +539,7 @@ void H9Blade_View(const void* studiohdr, float (*bones)[3][4], float (*light)[3]
 	}
 	State s = Fresh();
 	if (g_iUser1 == 0)
-		s = g_iTSActiveWeapon == kKatana ? s_state : s;
+		s = Fights(g_iTSActiveWeapon) ? s_state : s;
 	else
 	{
 		// through another's eyes: his pose, and between it and the end of his cut the cut itself
@@ -539,7 +561,8 @@ void H9Blade_View(const void* studiohdr, float (*bones)[3][4], float (*light)[3]
 	s_viewAt = now;
 	if (dt < 0.0f || dt > 0.5f)
 		s_motion.Clear();
-	else if (dt > 0.0f)
+	s_motion.one = Knife(vm->model->name, 'v');
+	if (dt > 0.0f && dt <= 0.5f)
 		s_motion.Step(s, n, dt);
 	if (s_motion.weight <= 0.0f)
 		return;
@@ -578,5 +601,5 @@ bool H9Blade_Dueling()
 bool H9Blade_Rests()
 {
 	const float now = gEngfuncs.GetClientTime();
-	return g_iTSActiveWeapon == kKatana && (s_state.phase != PHASE_IDLE || (now < s_restUntil && s_restUntil <= now + kRest)) && On();
+	return Fights(g_iTSActiveWeapon) && (s_state.phase != PHASE_IDLE || (now < s_restUntil && s_restUntil <= now + kRest)) && On();
 }
