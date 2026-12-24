@@ -1,9 +1,8 @@
 /* playh9.rc -- the launcher's icon and the properties Windows shows for it.
  *
- * The icon is the H9 helm. game.ico in the repository root is NOT used: it decodes to a 32x32
- * image with no visible pixels at all, so anything built with it looks blank in Explorer.
- * h9helmet.ico beside this file carries 16, 24, 32, 48, 64, 128 and 256, which is what Explorer,
- * the taskbar and Alt-Tab each want a different one of.
+ * The icon is the H9 helm with the glowing eyes. h9helmet.ico beside this file carries 16, 20, 24,
+ * 32, 40, 48, 64, 128 and 256, which is what Explorer, the taskbar and Alt-Tab each want a different
+ * one of. game.ico in the repository root and ts\game.ico and ts\h9_logo.ico are the same file.
  */
 
 #include <windows.h>

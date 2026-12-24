@@ -166,7 +166,9 @@ about the first kind:
 | 117 | `engine-h9-modfiles.patch` | `engine/common/h9_mods.c` (`Mods_ReadUpTo`, `Mods_AddFile`, `Mods_WalkFiles`, `Mods_ListFiles`, `Mods_Files`, `Mods_OpenFolder` new; `Mods_ReadText`, `Mods_Label`, `Mods_Record`, `Mods_Show`, `Mods_f`), `engine/client/cl_h9modget.c` (`H9Get_Tell`, `H9Get_Look`) | xash.dll. `h9_mod files <mod>` writes `ts_mods/files.txt`: the mod's files with their sizes, marked added, changed or removed against the release before it when that one is still on the disk. `h9_mod folder <mod>` opens its folder in the system's file window. It hands on which HAVOC 9 a mod is made for. After `engine-h9-modcfg.patch` |
 | 118 | `mainui-h9-modfiles.patch` | `controls/H9Mods.cpp` and `.h` (`CMenuH9FileList` new), `menus/CustomGame.cpp` | menu.dll. Browse Content, Installed: the button Files shows the picked mod's files and sizes in place of its picture, green added, orange changed with the old and the new size, red removed; it scrolls. Open folder opens the mod's folder. "Made for HAVOC 9 1.75" stands there and in the question before an install. After `mainui-h9-smokeall.patch`; needs `engine-h9-modfiles.patch` |
 | 119 | `engine-h9-manylights.patch` | `ref/gl/gl_newrender.c` (`nr_maxspots` new; `nr_surface_fs`, `NR_BuildSurfaceProgram`, `NR_BuildPrograms`, `NR_SpotPick`, `NR_SpotSetUniforms`, the function that takes a light in) | ref_gl.dll. h9_newrenderer 1 draws up to 32 flashlights at once instead of 8. |
-| 120 | `engine-h9-hudshade.patch` | `ref/gl/gl_draw.c` (`R_Set2DMode`) | ref_gl.dll. A panel of the HUD or a menu that fades from corner to corner is drawn smoothly, not as two triangles of one colour each. The chain's last link |
+| 120 | `engine-h9-hudshade.patch` | `ref/gl/gl_draw.c` (`R_Set2DMode`) | ref_gl.dll. A panel of the HUD or a menu that fades from corner to corner is drawn smoothly, not as two triangles of one colour each |
+| 121 | `mainui-h9-letter.patch` | `menus/Main.cpp` | menu.dll. The main menu's corner shows the letter of a patch, H9XASH 1.75a, when `ts/h9_patch.txt` names one |
+| 122 | `engine-h9-winicon.patch` | `engine/platform/sdl2/vid_sdl2.c` (`WIN_SetWindowIcon`, `WIN_SetWindowIconFromDisk` new, `VID_SetWindowIcon`) | xash.dll. The window's icon comes from `ts/h9_logo.ico`, the small and the big one each in its own size. The chain's last link |
 
 Not tracked here (already committed on `h9`, see `git log` in `xash3d-fwgs`):
 `engine-h9-spraywad.patch` (the classic-HL "whatever's in tempdecal.wad IS
@@ -3926,3 +3928,13 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
 - `menus/Main.cpp`: the corner says `H9XASH 1.75a` when `ts/h9_patch.txt` names a patch of this build (`tools/patch-letter.mjs` writes it). No file, another
   build's letter or anything else there: the build alone, as before. The join gate and the update check do not look at it.
 - The chain's last link in `xash.bat`. The browser build shows no build there, so nothing changes in it.
+
+### 2026-12-23 -- engine-h9-winicon.patch: the window's icon in the size Windows asks for (new); engine-h9-presence.patch: a new icon in the exe
+
+- `engine/platform/sdl2/vid_sdl2.c`: on Windows `VID_SetWindowIcon` first looks for the .ico that gameinfo.txt names (`ts/h9_logo.ico`, new) and takes two
+  pictures out of it, one in the size of the title bar's icon and one in the size of the taskbar's and Alt+Tab's (`GetSystemMetrics`, so it follows the display's
+  scale). Before, one 16 x 16 .tga was stretched to every size. Without the .ico the .tga is used as before (other systems use it always), then the icon of the exe,
+  now in both sizes as well.
+- The .tga's pixels are freed after SDL has read them. Upstream frees them before, so the icon was read from freed memory.
+- `engine-h9-presence.patch`: `game_launch/havoc9.ico` is the new helmet with the glowing eyes, in nine sizes from 16 to 256 (it was one of 32 x 32).
+- Nothing changes in the browser build.
