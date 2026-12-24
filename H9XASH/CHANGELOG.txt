@@ -2,8 +2,71 @@ HAVOC 9 -- changes by build
 
 Newest first. Each line is one change: its date, its commit and what it did. Written from the project's git history by tools\changelog.mjs.
 
-Build 1.75b (2026-12-23)
+Build 1.75c (2026-12-24)
 ------------------------
+  2026-12-24  367f20010  Patch notes and changelog of 1.75c
+  2026-12-24  88a06bcab  RCBot: its new code builds on Linux too
+  2026-12-24  21f610589  Web client: built again with Duel, the blades and the new panels
+  2026-12-24  f68463386  Credits page: written again from the credits file
+  2026-12-24  50104e7ca  Patch 1.75c: its letter
+  2026-12-24  0b4462513  Docs: how many of each Duel bot, the bots' throws and the new settings
+  2026-12-24  1a94571f9  Blades: bots throw theirs, strike thrown ones down and stop running in circles; a feint costs 12
+  2026-12-24  1aeea29c7  Duel: a duel with a bot in it does not count on the scoreboard (duel_bot_scores)
+  2026-12-24  b9292f531  commands.cfg and the official preset files: RCBot's new settings and DLL
+  2026-12-24  43ba9a867  Docs and credits: rcbot_bursts, rcbot_dodge_grenades; RCBot v1.51b14 and Metamod-P v1.21p119
+  2026-12-24  6ed2abf89  RCBot (CHANGE 56): fixes, bursts and running from grenades, after v1.51b14
+  2026-12-24  834bcb98d  Metamod: small faults, after Metamod-P v1.21p119
+  2026-12-24  7dfbd076f  Site: the Duel clip shows today's strikes
+  2026-12-24  773f395dd  Docs: arriving in a duel, and h9_blade_kick_wait
+  2026-12-24  99380a7c9  Blades: 3 seconds between jump kicks with a blade in the hands (h9_blade_kick_wait; mp.dll 175)
+  2026-12-24  9c2e4dba8  Duel: who comes into the group room or a duel arrives in the Adventure gate's light, seen and heard by his own instance
+  2026-12-24  57f896ce6  Match modes: M opens the packs, and the ammo pack fills only the guns one carries
+  2026-12-24  b862f6964  Breathing when spent: a woman has TS's own sound again (client.dll 384)
+  2026-12-24  75a05bc9d  Site: Duel names its knives, and link previews count twelve more modes
+  2026-12-24  6514114f8  Official preset files: the hashes of the plugins as they are now
+  2026-12-24  3190dd4fa  Docs: how a duel is fought, right mouse + middle mouse to throw, and the new settings
+  2026-12-24  480b1176b  Game libraries: mp.dll 174, client.dll 383, msscript_mm.dll 87
+  2026-12-24  d364dafb1  Roleplay and Adventure: a line a popup already shows stays out of the chat while h9_customvgui is on
+  2026-12-24  ea7784845  Duel: knife duels, bots of three kinds, free camera when watching, and back to your own room
+  2026-12-24  ca65de534  Blades: held guards, perfect blocks, thrown blades struck down, and duels kept to their own instance
+  2026-12-24  f02b5e62a  Breathing when spent: a man's, a woman's and a droid's own sound
+  2026-12-24  1e6cdf579  Docs: E's menu on your own turret or pad, the torch on a teleporter, and st_tpad_torch_rate
+  2026-12-24  e9e20a663  Official preset files: the hashes of the plugins as they are now
+  2026-12-24  57b062725  Game libraries with the knives' guards: mp.dll 173, client.dll 382, msscript_mm.dll 86
+  2026-12-24  8025324b7  Docs: the knives' guards, throws and what gets through them
+  2026-12-24  2a2480953  Adventure: the Combat Knife guards against creatures too
+  2026-12-24  604ba171d  Knives guard in four directions with one hand
+  2026-12-24  bb9b79a49  Sentries and teleporters: damage smokes and sparks, the torch mends a pad, and E on your own opens a menu
+  2026-12-24  e9d078cbe  Match mode: the Combat Engineer's turret and transporter pads are weapons in his hands
+  2026-12-24  c973d4725  Strategy: the teleporter is a weapon, and an Armory hands out its kits again
+  2026-12-24  3973b0217  Landing page: Duel's clip filmed again, with the katana's poses as they are now and at the game's own speed
+  2026-12-24  8cf5398f2  Official preset files: the hashes of the plugins as they are now
+  2026-12-24  9e943bc11  Client, server and msscript DLLs, built from the sources above
+  2026-12-24  dce541672  Docs, commands list and CVARS.md: the katana in every mode, blocking in Adventure, knives, the healing light, say_team in Duel
+  2026-12-24  603b3a81e  The healthy proletarian is the model a new installation starts with
+  2026-12-24  2da6e0fa7  Welcome page: a second game at the same time shows it too (its own WebView2 folder)
+  2026-12-24  94bd1f76b  Duel: E opens no menu, practice swings, grey entries while in a duel; other maps keep their katana
+  2026-12-24  23da3cdca  Whoever is being healed has a cyan light and red crosses about him, from any source, in every mode but Strategy (h9_healfx)
+  2026-12-24  f28240845  Adventure: a raised blade guards against monsters' and soldiers' melee blows, easier with the weapon's skill
+  2026-12-24  d2946ab5c  Raised blades and guards show on one's own body; no arm through the head or behind the back; poses for Adventure's machetes and batons
+  2026-12-24  3bf7a1d20  The katana's combat in every mode (h9_blade 1), Roleplay and Adventure too; a knife's block takes only its share off a katana's blow and parries nothing
+  2026-12-24  4f7b16e1d  Instances: blood, decals, corpses and respawn sounds stay in the duel they belong to; say_team is heard in the same duel or room
+  2026-12-24  8888b6f4a  xash.dll with Duel's name on Discord's card and in the map list (built from the whole patch chain)
+  2026-12-24  db022dc2d  Official preset files: the hashes of the plugins as they are now; DUEL.txt says how Duel gets onto the site's list
+  2026-12-24  af62be18e  Client and server DLLs: built from the sources of 5dfeb6ffb (the katana's directions, Duel, the story HUD, the welcome window)
+  2026-12-24  5dfeb6ffb  Landing page: Duel under Deathmatch, with a fight of two bots in motion; its map picture
+  2026-12-24  4a222b926  Docs: DUEL.txt, how Duel plays, its settings and how to make a map for it; the wiki's list has it
+  2026-12-24  e63ec7ce9  Duel: a small window tells who comes in that M opens the menu
+  2026-12-24  991480ff7  Welcome window in the new look: one shape in the middle of the screen that follows the resolution, whatever the text
+  2026-12-24  2690d0137  Engine patches: Duel has its name on Discord's card and in the map list
+  2026-12-24  04e863ee9  Welcome window: its size, layout and button are the ones of before; only its place is corrected
+  2026-12-24  e435c98e9  Roleplay and Adventure have the health, weapon and wheel panels of the new look (h9_customvgui 1)
+  2026-12-24  df6d26566  Duel, a game mode: one against one in the katana dojo (ts_duel_katanadojo)
+  2026-12-24  aa21b075d  The katana fights in four directions: aimed cuts, a held guard, clashes, and its own poses (h9_blade)
+  2026-12-24  e34a18cc4  Welcome window in Roleplay and Adventure: in the middle of the screen and as big as its text
+  2026-12-24  4d7b12727  Two tracks by GoatBoy in the menu and the match music, and a check that the site's credits follow the repository's
+  2026-12-24  2d4f0a8f8  The phaser: the hand no longer shows through its grip
+  2026-12-23  49ea6053b  Patch notes and changelog of 1.75b: what it brings since
   2026-12-23  e47fdb105  Icon with the shoulders and a thin outline, in the updater too; no engine version text in the corner
   2026-12-23  babb05b8c  New icon for the game: the helmet with the glowing eyes, sharp in every size
   2026-12-23  84d4b1054  RCBot (CHANGE 55): a player's model name of any length is read safely
@@ -18,6 +81,10 @@ Build 1.75b (2026-12-23)
   2026-12-23  4a5a1dee1  Host setup: a service that did not stop cleanly is stopped once more, instead of giving the delivery up
   2026-12-23  fd4996268  Discord bot: the letter of a patch (1.75b) in its About Me and in the release post
   2026-12-23  3d7cc0d16  Changelog and patch notes of 1.75b
+  2026-12-23  136c439fd  Bump ES from `8a88033` to `6ffbc2c`
+
+Build 1.75b (2026-12-23)
+------------------------
   2026-12-23  5ffc408f9  The patch is called 1.75b
   2026-12-23  234703a37  Changelog with patch 1.75a
   2026-12-23  db5fbb0b5  Patch notes of 1.75a: the last internal commits are counted
@@ -27,7 +94,6 @@ Build 1.75b (2026-12-23)
   2026-12-23  94b96e7c2  The new look in Deathmatch, Team Deathmatch and Capture the Briefcase, one switch for all of it, and the phaser is a weapon
   2026-12-23  e78513cd8  Patches may have a letter, 1.75a, 1.75b, with patch notes of their own; no diagonal shade across the panels
   2026-12-23  63009572e  havoc9.org for search engines: robots.txt, a sitemap, and what the game is
-  2026-12-23  136c439fd  Bump ES from `8a88033` to `6ffbc2c`
 
 Build 1.75 (2026-12-23)
 -----------------------
