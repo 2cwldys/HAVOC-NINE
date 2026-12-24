@@ -39,7 +39,7 @@ static cvar_t h9_blade_cost_quick = {"h9_blade_cost_quick", "8"};     // stamina
 static cvar_t h9_blade_cost_charged = {"h9_blade_cost_charged", "15"};
 static cvar_t h9_blade_cost_guard = {"h9_blade_cost_guard", "3"};     // raising the guard
 static cvar_t h9_blade_cost_hold = {"h9_blade_cost_hold", "5"};      // holding it, a second
-static cvar_t h9_blade_cost_feint = {"h9_blade_cost_feint", "5"};
+static cvar_t h9_blade_cost_feint = {"h9_blade_cost_feint", "12"};
 static cvar_t h9_blade_cost_block = {"h9_blade_cost_block", "8"};    // blocking a quick cut or a knife
 static cvar_t h9_blade_cost_block_charged = {"h9_blade_cost_block_charged", "14"};
 static cvar_t h9_blade_cost_perfect = {"h9_blade_cost_perfect", "-8"};
@@ -49,11 +49,13 @@ static cvar_t h9_blade_cost_clash = {"h9_blade_cost_clash", "10"};    // each, i
 static cvar_t h9_blade_rest = {"h9_blade_rest", "0.6"};               // seconds after a cut before the stamina refills
 static cvar_t h9_blade_kick_wait = {"h9_blade_kick_wait", "3"};      // seconds from one jump kick with a blade in the hands to the next; 0: TS's own 0.7
 static cvar_t h9_blade_bot_parry = {"h9_blade_bot_parry", "50"};      // percent of the raised blades a bot guards against on the right side
+static cvar_t h9_blade_bot_throw = {"h9_blade_bot_throw", "4"};        // percent a second that a bot throws its blade at an enemy 160 to 500 units off
+static cvar_t h9_blade_bot_catch = {"h9_blade_bot_catch", "50"};      // percent of the blades thrown at a bot that it strikes down
 static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds a bot's blade is up at the least before it cuts: long enough to see its side
 static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
 static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
 
-static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_kick_wait, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
+static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_kick_wait, &h9_blade_bot_throw, &h9_blade_bot_catch, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
 	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
 	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
 
@@ -86,6 +88,10 @@ struct Slot
 	Vector to;     // where it strolls while its katana rests
 	float walk;    // seconds left of that walk; below 0 it stands, until 0
 	bool strolls;
+	float tossIn;  // seconds until it thinks of throwing again
+	float toss;    // seconds left of a throw it has begun
+	int flying;    // the thrown blade it has made up its mind about
+	bool catches;
 };
 
 // A bot's feet in a sword fight
@@ -93,7 +99,8 @@ enum
 {
 	MOOD_PRESS, // up to him, to cut
 	MOOD_CIRCLE, // round him, just out of reach
-	MOOD_BACK, // away, to breathe
+	MOOD_BACK, // a step or two away
+	MOOD_HOLD, // it stands and breathes, facing him
 };
 static const float FEET_SEE = 900.0f;  // units: from here on they face and close in
 static const float FEET_NEAR = 220.0f; // within this it does not jump, duck or dive any more
@@ -357,7 +364,14 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 	t.foeAt = dist;
 
 	// its eyes: on his chest, no faster than a hand turns
-	const Vector want = UTIL_VecToAngles(foe->pev->origin + Vector(0, 0, 8) - p->EyePosition());
+	Vector aim = foe->pev->origin + Vector(0, 0, 8);
+	if (t.toss > 0.0f && mine != nullptr) // where he will be, and as much above as the blade falls on its way (ts_grenades.cpp, Gravity)
+	{
+		const float flight = dist / (knife ? 1900.0f : 1000.0f);
+		aim = aim + foe->pev->velocity * (flight * 0.7f);
+		aim.z += 0.5f * CVAR_GET_FLOAT("sv_gravity") * (knife ? 0.75f : 0.85f) * flight * flight;
+	}
+	const Vector want = UTIL_VecToAngles(aim - p->EyePosition());
 	const float turn = 420.0f * dt;
 	Vector look = last != 0 ? t.eyes : p->pev->v_angle;
 	look.y += V_min(V_max(UTIL_AngleDiff(want.y, look.y), -turn), turn);
@@ -378,8 +392,13 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 	if (t.moodFor <= 0.0f || last != t.foe || (tired && t.mood == MOOD_PRESS && phase == PHASE_IDLE))
 	{
 		const int dice = RANDOM_LONG(0, 99);
-		t.mood = tired ? (dice < 85 ? MOOD_BACK : MOOD_CIRCLE) : (dice < 78 ? MOOD_PRESS : (dice < 90 ? MOOD_CIRCLE : MOOD_BACK));
-		t.moodFor = t.mood == MOOD_PRESS ? RANDOM_FLOAT(0.9f, 2.0f) : RANDOM_FLOAT(0.4f, 1.0f);
+		// Never twice away or round him in a row: a tired one fled until it had its breath back, the other ran after it, and the two went in circles
+		const bool stood = last == t.foe && (t.mood == MOOD_BACK || t.mood == MOOD_CIRCLE);
+		if (tired)
+			t.mood = !stood && dice < 40 ? MOOD_BACK : MOOD_HOLD;
+		else
+			t.mood = stood || dice < 84 ? MOOD_PRESS : (dice < 91 ? MOOD_CIRCLE : MOOD_BACK);
+		t.moodFor = t.mood == MOOD_PRESS ? RANDOM_FLOAT(0.9f, 2.0f) : (t.mood == MOOD_HOLD ? RANDOM_FLOAT(0.5f, 0.9f) : RANDOM_FLOAT(0.3f, 0.6f));
 		t.side = RANDOM_LONG(0, 1) != 0 ? 1.0f : -1.0f;
 	}
 
@@ -387,17 +406,18 @@ static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
 	const float pace = p->pev->maxspeed > 1.0f ? p->pev->maxspeed : 270.0f;
 	const float keep = t.mood == MOOD_PRESS ? (knife ? 44.0f : 52.0f) : (t.mood == MOOD_CIRCLE ? 100.0f : 150.0f);
 	float ahead = dist > keep + 12.0f ? 1.0f : (dist < keep - 12.0f ? -0.7f : 0.0f);
-	float side = dist < 170.0f ? t.side * (t.mood == MOOD_PRESS ? 0.0f : 0.35f) : 0.0f;
+	float side = dist < 170.0f && t.mood == MOOD_CIRCLE ? t.side * 0.35f : 0.0f;
+	if (t.mood == MOOD_HOLD && dist < 260.0f)
+		ahead = 0.0f;
+	if (t.toss > 0.0f)
+		ahead = side = 0.0f;
 	UTIL_MakeVectors(Vector(0, look.y, 0));
 	TraceResult tr;
 	if (ahead < 0.0f)
 	{
 		UTIL_TraceLine(p->pev->origin, p->pev->origin - gpGlobals->v_forward * 48.0f, dont_ignore_monsters, p->edict(), &tr);
-		if (tr.flFraction < 1.0f) // his back to the wall: out along it
-		{
+		if (tr.flFraction < 1.0f) // its back to the wall: it stands
 			ahead = 0.0f;
-			side = t.side;
-		}
 	}
 	if (side != 0.0f)
 	{
@@ -773,6 +793,40 @@ bool H9Blade_Guards(CBasePlayer* pPlayer)
 
 // ---- the bots ------------------------------------------------------------------------------------------------------------------
 
+// A thrown blade that will hit him within `eta` seconds, 0 for none. The blades in the air are looked up once a frame for all bots
+static int Coming(CBasePlayer* p, float& eta)
+{
+	static int s_knives[16], s_count;
+	static float s_at = -1.0f;
+	if (s_at != gpGlobals->time)
+	{
+		s_at = gpGlobals->time;
+		s_count = 0;
+		for (CBaseEntity* k = nullptr; s_count < 16 && (k = UTIL_FindEntityByClassname(k, "knife")) != nullptr;)
+			if (k->pev->velocity.Length() > 700.0f)
+				s_knives[s_count++] = k->entindex();
+	}
+	for (int i = 0; i < s_count; i++)
+	{
+		CBaseEntity* k = CBaseEntity::Instance(INDEXENT(s_knives[i]));
+		if (k == nullptr || TSKnifeThrower(k) == p->edict() || H9Instance_Apart(k->pev, p->pev))
+			continue;
+		const Vector to = p->pev->origin - k->pev->origin, v = k->pev->velocity;
+		const float speed = v.Length();
+		if (speed < 1.0f)
+			continue;
+		const float in = DotProduct(to, v) / (speed * speed);
+		if (in <= 0.0f || in > 0.8f)
+			continue;
+		const Vector past = to - v * in;
+		if (past.Length2D() > 34.0f || fabs(past.z) > 60.0f)
+			continue;
+		eta = V_max(in - 16.0f / speed, 0.0f);
+		return s_knives[i];
+	}
+	return 0;
+}
+
 // A bot's program only presses attack, as it did for TS's katana. Here it gets a direction, lets go (soon or charged) and guards when
 // a blade is raised at it: now and then on the wrong side, after a moment.
 void H9Blade_Bot(CBasePlayer* p, const State& s, Input& in)
@@ -780,6 +834,47 @@ void H9Blade_Bot(CBasePlayer* p, const State& s, Input& in)
 	Slot& t = Of(p);
 	in.wish = 0;
 	in.guard = false;
+	in.toss = false;
+	CTSGun* mine = Gun(p);
+
+	float eta = 0.0f;
+	const int flying = Coming(p, eta);
+	if (flying != t.flying)
+		t.catches = flying != 0 && RANDOM_LONG(0, 99) < (int)h9_blade_bot_catch.value;
+	t.flying = flying;
+	if (t.catches && s.phase != PHASE_STRIKE && p->m_flMeleeBar > 5.0f)
+	{
+		in.attack = s.phase == PHASE_CHARGE; // a raised cut stays up until it becomes the guard
+		in.guard = eta <= 0.13f; // young enough to be a perfect one
+		in.wish = DIR_OVER;
+		return;
+	}
+
+	if (t.foe == 0 || mine == nullptr || s.phase == PHASE_STRIKE)
+		t.toss = 0.0f;
+	else if (t.toss > 0.0f)
+	{
+		t.toss -= in.dt;
+		in.attack = false;
+		in.guard = true;
+		in.wish = DIR_OVER;
+		in.toss = s.phase == PHASE_GUARD && t.toss < 0.4f;
+		return;
+	}
+	else if (s.phase == PHASE_IDLE && t.foeAt > 160.0f && t.foeAt < 500.0f)
+	{
+		t.tossIn -= in.dt;
+		if (t.tossIn <= 0.0f)
+		{
+			t.tossIn = 1.0f;
+			if (RANDOM_LONG(0, 99) < (int)h9_blade_bot_throw.value)
+			{
+				t.toss = 0.8f; // the guard is up for the half of it, to be seen
+				Log(UTIL_VarArgs("blade: %s is about to throw\n", STRING(p->pev->netname)));
+			}
+		}
+	}
+
 	if (s.phase != PHASE_CHARGE)
 		t.hold = -1.0f;
 	else if (t.hold < 0.0f)

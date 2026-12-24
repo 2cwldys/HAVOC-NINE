@@ -1921,3 +1921,14 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Test: jump held for 7 seconds in front of somebody: 3 kicks with the katana, 3 with the knife; 10 with the wait 0, and 10 with h9_blade 0.
    INSTALLED 2026-12-24 (cmake Release, no game running): mp.dll SHA256
    EBDE5798C001AA93361B192105B680B585B9FC1994BB8ED68A2BB9CA91456EFC.
+
+176. Bots throw their blades, strike thrown ones down and stop running in circles; a feint costs more (2026-12-24; branch melee-rework; with
+   client.dll item 384; built from the sources of item 175)
+   h9_blade.cpp H9Blade_Bot, Coming: a bot in a sword fight throws its blade at an enemy 160 to 500 units off now and then (h9_blade_bot_throw 4, percent
+   a second), its guard up for 0.4 seconds first, aimed where he will be and above the drop (BotFeet). A blade in the air that will hit it, it strikes
+   down half the time with a guard raised just in time (h9_blade_bot_catch 50). ts_gun.cpp BladeFrame: not with an Adventure item's stand-in.
+   BotFeet: a tired bot stands and breathes (MOOD_HOLD) instead of fleeing, never goes away or round twice in a row, and stops at a wall instead of
+   running along it. Hidden duels: circling 35 percent of the time before, 0 to 5 after.
+   h9_blade_cost_feint 5 to 12.
+   INSTALLED 2026-12-24 (cmake Release, no game running): mp.dll SHA256
+   5E42548D34FEE8399150AC757FB75C7B00D932BCF53A08D06AD77699A656F84E.

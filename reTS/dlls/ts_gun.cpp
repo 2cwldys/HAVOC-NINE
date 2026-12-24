@@ -2642,6 +2642,7 @@ bool CTSGun::BladeFrame()
 			return true;
 		}
 		H9Blade_Bot(m_pPlayer, s, in);
+		in.toss = in.toss && !n.bound;
 	}
 #endif
 	if (small)
