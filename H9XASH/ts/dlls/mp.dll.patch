@@ -1914,3 +1914,10 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    040D151473FC0827AD96C4EA37DEA784F1C0CE575B0E9B2B046E1F838FA747BB, client.dll SHA256
    79C6D2D21F30EB0DCF51D94631829BB6B8B238BC0BA6A1BE030A1CC1D4D4B4AD.
+
+175. A wait between jump kicks with a blade in the hands (2026-12-24; branch melee-rework; with client.dll item 384; built from the sources of item 174)
+   h9_blade.cpp h9_blade_kick_wait (3 seconds; 0: TS's 0.7), H9Blade_MayKick, H9Blade_Kicked; ts_stunt.cpp CloseAttack asks them. It runs from a kick that
+   hits, with a katana or a knife in the hands and h9_blade 1. The jump itself, rolls, flips and kicks with bare hands are as before.
+   Test: jump held for 7 seconds in front of somebody: 3 kicks with the katana, 3 with the knife; 10 with the wait 0, and 10 with h9_blade 0.
+   INSTALLED 2026-12-24 (cmake Release, no game running): mp.dll SHA256
+   EBDE5798C001AA93361B192105B680B585B9FC1994BB8ED68A2BB9CA91456EFC.

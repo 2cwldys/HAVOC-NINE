@@ -777,6 +777,8 @@ int CTSStunt::CloseAttack()
 	CTSGun *pGun = GetPlayerTSGun(m_pPlayer);
 	if (!pGun || pGun->m_weaponType == TSW_MELEE)
 		return 0;
+	if (!H9Blade_MayKick(m_pPlayer)) // H9: with a katana or a knife a longer wait (h9_blade_kick_wait); the jump itself goes on
+		return 0;
 
 	// speed-scaled melee damage: clamp(|velocity| / 15, 10, 20), ×2 under the kung-fu powerup.
 	float spd = pev->velocity.Length() * (1.0f / 15.0f);
@@ -802,6 +804,7 @@ int CTSStunt::CloseAttack()
 	// (circfront/latback/circback = ids 0xa/0xe/0xd), re-arm the global attack gate, play the
 	// close-combat swing sound, drain the melee bar.
 	m_flStunCooldown = 0.7f; // one kick per ~0.7s (also gates roll/wheel)
+	H9Blade_Kicked(m_pPlayer); // H9
 	static const int kickActs[3] = { TSA_CC_CIRCFRONT, TSA_CC_LATBACK, TSA_CC_CIRCBACK };
 	// H9: who has not learned the air kicks (an adventure map's Martial Arts level) kicks the plain way
 	static const int plainActs[2] = { TSA_CC_CIRCKICK, TSA_CC_CIRCKICKLOW };

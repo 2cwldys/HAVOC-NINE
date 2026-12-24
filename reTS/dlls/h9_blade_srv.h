@@ -13,6 +13,8 @@ void H9Blade_Init();     // GameDLLInit: the cvars h9_blade*
 void H9Blade_MapStart(); // ServerActivate
 void H9Blade_Leave(int slot);
 void H9Blade_Spawned(CBasePlayer* pPlayer); // nothing of his last life: no refused direction, no empty arms
+bool H9Blade_MayKick(CBasePlayer* pPlayer); // a jump kick with a blade in the hands: h9_blade_kick_wait after the last
+void H9Blade_Kicked(CBasePlayer* pPlayer);
 void H9Blade_CmdStart(CBasePlayer* pPlayer, const usercmd_s* cmd); // the direction his command asks for
 
 bool H9Blade_Here(); // h9_blade, on this map

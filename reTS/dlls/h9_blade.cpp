@@ -47,12 +47,13 @@ static cvar_t h9_blade_cost_auto = {"h9_blade_cost_auto", "1.5"};     // times t
 static cvar_t h9_blade_cost_blocked = {"h9_blade_cost_blocked", "33"}; // a cut that was blocked, instead of the cut's own price
 static cvar_t h9_blade_cost_clash = {"h9_blade_cost_clash", "10"};    // each, instead of the cut's own price
 static cvar_t h9_blade_rest = {"h9_blade_rest", "0.6"};               // seconds after a cut before the stamina refills
+static cvar_t h9_blade_kick_wait = {"h9_blade_kick_wait", "3"};      // seconds from one jump kick with a blade in the hands to the next; 0: TS's own 0.7
 static cvar_t h9_blade_bot_parry = {"h9_blade_bot_parry", "50"};      // percent of the raised blades a bot guards against on the right side
 static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds a bot's blade is up at the least before it cuts: long enough to see its side
 static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
 static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
 
-static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
+static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_kick_wait, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
 	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
 	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
 
@@ -68,6 +69,7 @@ struct Slot
 	bool rested;   // the bar was told after the last pause
 	float rest;    // seconds until it refills
 	float send;
+	float kick;    // game time from which he may jump kick again
 	float heavy;   // times the stamina all of it costs him, by the weapon he holds as the katana (Adventure); 0 is 1
 	char told[24]; // the physinfo key's value
 	// a bot
@@ -175,10 +177,21 @@ void H9Blade_Spawned(CBasePlayer* pPlayer)
 {
 	Slot& t = Of(pPlayer);
 	t.spent = false;
-	t.rest = 0.0f;
+	t.rest = t.kick = 0.0f;
 	t.threat = 0;
 	if (CTSGun* g = GetPlayerTSGun(pPlayer))
 		g->SetBlade(Fresh());
+}
+
+bool H9Blade_MayKick(CBasePlayer* pPlayer)
+{
+	return Gun(pPlayer) == nullptr || gpGlobals->time >= Of(pPlayer).kick;
+}
+
+void H9Blade_Kicked(CBasePlayer* pPlayer)
+{
+	if (Gun(pPlayer) != nullptr)
+		Of(pPlayer).kick = gpGlobals->time + V_max(h9_blade_kick_wait.value, 0.0f);
 }
 
 void H9Blade_MapStart()
