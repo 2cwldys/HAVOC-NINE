@@ -574,7 +574,7 @@ asks for it by name (`H9Blade_On`, `H9Blade_Weight`, `H9Blade_Leaves`). `cl_dll/
 
 ### The breathing when out of stamina (client)
 
-TS plays `player/breathe2.wav`, one woman's voice, for everybody. Here a man, a woman and a droid each have their own, `sound/h9/breath/`, picked by
+TS plays `player/breathe2.wav`, one woman's voice, for everybody. Here a woman keeps it, and a man and a droid each have their own, `sound/h9/breath/`, picked by
 the name of the player's model (`cl_dll/ts_ammo.cpp`, OwnBreath); `modelling/make-breath-sounds.py` makes them. Without the files TS's plays. 2026-12-24.
 
 ### The light about whoever is healed: h9_healfx (server cvar, default 1; server and client)

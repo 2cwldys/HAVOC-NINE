@@ -1,6 +1,6 @@
-"""Out of breath: what a player hears of himself while his stamina is low (reTS cl_dll/ts_ammo.cpp), for a man, a woman and a droid. All of it is
+"""Out of breath: what a player hears of himself while his stamina is low (reTS cl_dll/ts_ammo.cpp), for a man and a droid (a woman's is TS's own player/breathe2.wav). All of it is
 filtered noise and hum, with the standard library alone: no voice, no recording. Each file is several breaths that differ a little, and loops.
-python make-breath-sounds.py <folder>  ->  man.wav, woman.wav, droid.wav (22050 Hz, mono, 16 bit, with a loop mark)"""
+python make-breath-sounds.py <folder>  ->  man.wav, droid.wav (22050 Hz, mono, 16 bit, with a loop mark)"""
 import math, random, struct, sys
 R = 22050
 
@@ -92,5 +92,4 @@ def save(path, x):
 if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else "."
     save(folder + "/man.wav", person(4, 1.0, 1.75, .62, .8))
-    save(folder + "/woman.wav", person(7, 1.17, 1.6, .55, .72))
     save(folder + "/droid.wav", droid(3))

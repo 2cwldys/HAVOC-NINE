@@ -223,7 +223,7 @@ void CHudTSAmmo::Think()
 	// the melee bar breathe2.wav starts at 0.7 (it is loop-marked, so it keeps going); back at 50 it
 	// fades, 0.005 a frame, re-sent with SND_CHANGE_VOL, and stops at 0. Falling below 50 while it
 	// fades starts it again at 0.7. Channel 502, attenuation 0.8, pitch 25 + 75 x the slow factor,
-	// +-5. H9: TS's sample is a woman's voice, for everybody; here a man, a woman and a droid each have
+	// +-5. H9: TS's sample is a woman's voice, for everybody; a woman keeps it, a man and a droid each have
 	// their own (OwnBreath), and its pitch is one for each time he is out of breath, not a new one a frame.
 	if (m_flMeleeBar < 50.0f)
 	{
@@ -249,7 +249,7 @@ void CHudTSAmmo::Think()
 // H9: the breathing of whom he plays, by his model's name, with the words h9_tts.sma knows a voice by; null: the game has no such file
 static const char* OwnBreath()
 {
-	static const char* const s_files[3] = {"h9/breath/man.wav", "h9/breath/woman.wav", "h9/breath/droid.wav"};
+	static const char* const s_files[3] = {"h9/breath/man.wav", "player/breathe2.wav", "h9/breath/droid.wav"};
 	static int s_have = -1;
 	if (s_have < 0)
 	{

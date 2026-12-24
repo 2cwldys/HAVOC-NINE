@@ -3558,3 +3558,8 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    040D151473FC0827AD96C4EA37DEA784F1C0CE575B0E9B2B046E1F838FA747BB, client.dll SHA256
    79C6D2D21F30EB0DCF51D94631829BB6B8B238BC0BA6A1BE030A1CC1D4D4B4AD.
+
+384. A woman out of breath is heard with TS's own sample again (2026-12-24; branch melee-rework; with mp.dll item 174; built from the sources of item 383)
+   ts_ammo.cpp OwnBreath: player\breathe2.wav for a woman's model instead of sound\h9\breath\woman.wav, which is gone. A man and a droid keep their own.
+   INSTALLED 2026-12-24 (cmake Release, no game running): client.dll SHA256
+   B78ACED2F7CC7B529F9FFBF72AC9A9754B179CBE50B44739220545A0C3AC1E93.
