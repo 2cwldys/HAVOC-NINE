@@ -258,6 +258,7 @@ struct ViewBlade
 {
 	bool ok;
 	int n, blade, hand[2], fore[2]; // right, left
+	int hands; // that hold it: 1 or 2
 	unsigned char under[2][kMaxBones], onBlade[kMaxBones];
 	Mat handTurn[2]; // the hands from the blade, as the model's own idle has them
 	Vec handAt[2];
@@ -277,7 +278,7 @@ inline void ViewBlade::Read(const File& f)
 	blade = -1;
 	const int names = f.I(144);
 	for (int i = 0; i < n && blade < 0; i++)
-		if (0 == strncmp((const char*)f.p + names + i * 112, "katana", 32))
+		if (0 == strncmp((const char*)f.p + names + i * 112, "katana", 32) || 0 == strncmp((const char*)f.p + names + i * 112, "knife", 32)) // msscript's machete and baton
 			blade = i;
 	if (blade < 0 || s.parent[blade] < 0 || s.parent[s.parent[blade]] < 0)
 		return;
@@ -304,6 +305,7 @@ inline void ViewBlade::Read(const File& f)
 		handTurn[h] = inv * Rot(s.idle[hand[h]]);
 		handAt[h] = inv * (Org(s.idle[hand[h]]) - Org(s.idle[blade]));
 	}
+	hands = Len(handAt[1]) < 10.0f ? 2 : 1;
 	ok = true;
 }
 
@@ -319,7 +321,7 @@ inline void ViewBlade::Apply(const Grip& g, float weight, Bone* b) const
 	const Grip to = Mix(was, g, weight);
 	static Bone old[kMaxBones];
 	memcpy(old, b, sizeof(Bone) * n);
-	for (int h = 0; h < 2; h++)
+	for (int h = 0; h < hands; h++)
 	{
 		// the hand on the hilt, as its animation has it going over to the grip of the idle
 		const Mat oh = Rot(old[hand[h]]), inv = T(was.turn);
@@ -362,15 +364,23 @@ inline void ViewBlade::Apply(const Grip& g, float weight, Bone* b) const
 struct BodyKey
 {
 	float hand[3], tip[3], edge[3]; // the right wrist from between the shoulders, forward, left and up, for an arm of 21.7 units
+	float elbow[2][3];              // which way each elbow points, right and left
 };
 
 inline const BodyKey& BodyOf(int dir, bool guard)
 {
+	// Fitted by tests/bladepose_test.cpp fit: clear of the head and the body, no elbow behind the back, no wrist past what a wrist does
 	static const BodyKey s_keys[2][DIR_COUNT] = {
-		{{}, {{8.0f, 3.0f, 3.0f}, {-0.50f, 0.42f, 0.76f}, {0.75f, -0.60f, 0.3f}}, {{7.0f, -9.0f, 4.0f}, {-0.45f, -0.42f, 0.79f}, {0.80f, 0.45f, 0.3f}},
-			{{8.0f, -2.0f, 13.0f}, {-0.62f, 0.08f, 0.78f}, {0.78f, 0.0f, 0.6f}}, {{3.0f, -8.0f, -5.0f}, {0.96f, 0.22f, 0.14f}, {0.1f, 0.0f, -1.0f}}},
-		{{}, {{13.0f, 6.0f, -3.0f}, {0.15f, -0.22f, 0.96f}, {0.6f, 0.8f, 0.0f}}, {{12.0f, -10.0f, -3.0f}, {0.15f, 0.25f, 0.96f}, {0.6f, -0.8f, 0.0f}},
-			{{11.0f, -4.5f, 10.0f}, {0.10f, 0.99f, 0.08f}, {0.3f, 0.0f, 0.95f}}, {{12.0f, -7.0f, -7.0f}, {0.20f, 0.97f, 0.05f}, {0.6f, 0.0f, -0.8f}}}};
+		{{},
+			{{6.67f, 5.16f, 3.37f}, {-0.52f, 0.47f, 0.72f}, {0.01f, 0.85f, 0.53f}, {{-0.81f, -0.58f, -0.08f}, {0.29f, -0.29f, -0.91f}}},
+			{{6.62f, -10.08f, -0.02f}, {-0.42f, -0.34f, 0.84f}, {0.80f, 0.29f, -0.53f}, {{-0.95f, 0.28f, -0.14f}, {0.62f, -0.34f, -0.70f}}},
+			{{9.19f, -8.04f, 11.24f}, {-0.60f, 0.07f, 0.80f}, {1.00f, -0.09f, -0.05f}, {{-0.48f, -0.19f, -0.86f}, {0.48f, 0.24f, -0.84f}}},
+			{{5.20f, -8.07f, -4.25f}, {0.94f, 0.23f, 0.24f}, {-0.33f, -0.37f, -0.87f}, {{-0.42f, -0.87f, -0.25f}, {-0.16f, 0.11f, -0.98f}}}},
+		{{},
+			{{10.23f, 0.81f, -2.77f}, {0.09f, 0.05f, 0.99f}, {0.56f, 0.68f, 0.48f}, {{-0.49f, -0.87f, -0.09f}, {-0.56f, 0.71f, 0.42f}}},
+			{{11.79f, -10.57f, -3.62f}, {0.19f, 0.15f, 0.97f}, {0.92f, 0.22f, 0.33f}, {{-0.91f, 0.33f, 0.23f}, {-0.03f, 0.10f, -0.99f}}},
+			{{11.34f, -7.91f, 9.14f}, {0.15f, 0.98f, 0.10f}, {0.81f, 0.19f, -0.56f}, {{-0.02f, -0.99f, -0.16f}, {-0.51f, 0.38f, -0.77f}}},
+			{{12.19f, -4.72f, -4.13f}, {0.36f, 0.91f, 0.22f}, {0.36f, 0.27f, -0.89f}, {{-0.79f, -0.53f, 0.31f}, {-0.28f, 0.93f, 0.25f}}}}};
 	return s_keys[guard ? 1 : 0][h9blade::IsDir(dir) ? dir : (int)h9blade::DIR_RIGHT];
 }
 
@@ -381,6 +391,7 @@ struct BodyMotion // one player's
 	int pose; // H9CA_BLADE_*, 0 none
 	float q, t, knock;
 	Grip now, from; // the right hand, turned as the player looks, the arm 21.7 units
+	Vec elbow[2], elbowFrom[2];
 
 	void Step(int dir, bool guard, float dt) // dir 0: none
 	{
@@ -389,6 +400,8 @@ struct BodyMotion // one player's
 		if (want != pose && want != 0)
 		{
 			from = now;
+			elbowFrom[0] = elbow[0];
+			elbowFrom[1] = elbow[1];
 			t = q <= 0.0f ? kBodyUp : 0.0f; // from nothing: the arms come up by q alone
 		}
 		pose = want;
@@ -401,7 +414,10 @@ struct BodyMotion // one player's
 		Grip g;
 		g.at = V(k.hand);
 		g.turn = Frame(V(k.tip), V(k.edge));
-		now = Mix(from, g, Ease(t / kBodyUp));
+		const float e = Ease(t / kBodyUp);
+		now = Mix(from, g, e);
+		for (int h = 0; h < 2; h++)
+			elbow[h] = elbowFrom[h] * (1.0f - e) + Unit(V(k.elbow[h])) * e;
 	}
 	void Struck() { knock = 1.0f; }
 };
@@ -445,10 +461,10 @@ struct PlayerBlade
 	bool Apply(const BodyMotion& m, float yaw, Bone* b) const;
 
 private:
-	void Arm(int h, const Vec& to, const Mat& turn, const Mat& body, float q, Bone* b) const;
+	void Arm(int h, const Vec& to, const Mat& turn, const Vec& elbow, float q, Bone* b) const;
 };
 
-inline void PlayerBlade::Arm(int h, const Vec& to, const Mat& turn, const Mat& body, float q, Bone* b) const
+inline void PlayerBlade::Arm(int h, const Vec& to, const Mat& turn, const Vec& elbow, float q, Bone* b) const
 {
 	const Vec S = Org(b[upper[h]]), E = Org(b[fore[h]]), H = Org(b[hand[h]]);
 	const float l1 = Len(E - S), l2 = Len(H - E), arm = l1 + l2;
@@ -458,7 +474,7 @@ inline void PlayerBlade::Arm(int h, const Vec& to, const Mat& turn, const Mat& b
 	const float shortest = fabsf(l1 - l2) * 1.02f + 0.01f, reach = fmaxf(shortest, fminf(Len(d), arm * 0.995f));
 	d = Unit(d);
 	const Vec G = S + d * reach;
-	const Vec pole = Unit(body * V(-0.15f, h == 0 ? -0.6f : 0.6f, -0.8f)), hs = Unit(H - S);
+	const Vec pole = Unit(elbow), hs = Unit(H - S);
 	Vec was = (E - S) - hs * Dot(E - S, hs);
 	was = Len(was) > 0.2f ? Unit(was) : pole;
 	Vec side = was * (1.0f - q) + pole * q;
@@ -509,11 +525,11 @@ inline bool PlayerBlade::Apply(const BodyMotion& m, float yaw, Bone* b) const
 	Grip g = m.now;
 	g.at = g.at + V(-1.8f * m.knock, 0.0f, -0.6f * m.knock);
 	g.turn = Turn(V(0, 1, 0), -0.2f * m.knock) * g.turn;
-	Arm(0, chest + (body * g.at) * scale, body * g.turn * T(s_blade), body, q, b);
+	Arm(0, chest + (body * g.at) * scale, body * g.turn * T(s_blade), body * m.elbow[0], q, b);
 	const Mat r = Rot(b[hand[0]]);
 	Mat l = r * s_left;
 	l = Frame(Col(l, 0), Col(l, 1)); // a rotation again, after the rounded numbers above
-	Arm(1, Org(b[hand[0]]) + (r * leftAt) * scale, l, body, q, b);
+	Arm(1, Org(b[hand[0]]) + (r * leftAt) * scale, l, body * m.elbow[1], q, b);
 	return true;
 }
 }

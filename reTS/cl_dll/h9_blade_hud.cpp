@@ -110,11 +110,23 @@ void Age(Seen& s, float now)
 	s.mark.alpha = d < -kStay || d >= kFade ? 0.0f : (d <= 0.0f ? 1.0f : 1.0f - d / kFade);
 }
 
+// The katana, or what Adventure holds as one (msscript/src/plugin/itemmodels.cpp); which: 'v' in his own hands, 'p' in another's
+bool Blade(const char* model, char which)
+{
+	static const char* const names[] = {"_katana", "_machete", "_baton"};
+	const char* file = strrchr(model, '/');
+	file = file != nullptr ? file + 1 : model;
+	for (const char* n : names)
+		if (file[0] == which && 0 == strncmp(file + 1, n, strlen(n)))
+			return true;
+	return false;
+}
+
 bool HoldsKatana(const cl_entity_t* e, const entity_state_t* st)
 {
 	const int index = st != nullptr ? st->weaponmodel : e->curstate.weaponmodel;
 	const model_t* m = index != 0 ? IEngineStudio.GetModelByIndex(index) : nullptr;
-	return m != nullptr && strstr(m->name, "p_katana") != nullptr;
+	return m != nullptr && Blade(m->name, 'p');
 }
 
 class CHudH9Blade : public CHudBase
@@ -404,7 +416,14 @@ void H9Blade_Player(int player, const void* studiohdr, float (*bones)[3][4], flo
 		return;
 	Body& b = s_body[player];
 	const entity_state_t* st = IEngineStudio.GetPlayerState(player - 1);
-	const int pose = st != nullptr ? st->playerclass : 0;
+	int pose = st != nullptr ? st->playerclass : 0;
+	// His own is not sent to him (client.cpp AddToFullPack): in third person his body holds what his prediction has
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (g_iUser1 == 0 && me != nullptr && me->index == player)
+	{
+		const bool held = g_iTSActiveWeapon == kKatana && IsDir(s_state.dir);
+		pose = !held ? 0 : s_state.phase == PHASE_CHARGE ? H9CA_BLADE_RAISE + s_state.dir - 1 : s_state.phase == PHASE_GUARD ? H9CA_BLADE_GUARD + s_state.dir - 1 : 0;
+	}
 	const bool on = pose >= H9CA_BLADE_RAISE && pose < H9CA_BLADE_END;
 	const float now = gEngfuncs.GetClientTime();
 	const float dt = now - b.at;
@@ -472,7 +491,7 @@ bool H9Blade_ViewPosed()
 	if (Sweeps())
 		return false;
 	const cl_entity_t* vm = gEngfuncs.GetViewModel();
-	if (vm == nullptr || vm->model == nullptr || strstr(vm->model->name, "v_katana") == nullptr)
+	if (vm == nullptr || vm->model == nullptr || !Blade(vm->model->name, 'v'))
 		return false;
 	return s_viewHdr == nullptr || s_viewBlade.ok; // not drawn yet: TS's model, which can
 }
@@ -483,7 +502,7 @@ void H9Blade_View(const void* studiohdr, float (*bones)[3][4], float (*light)[3]
 	const int owner = ViewOwner();
 	const float now = gEngfuncs.GetClientTime();
 	Numbers n;
-	if (studiohdr == nullptr || vm == nullptr || vm->model == nullptr || strstr(vm->model->name, "v_katana") == nullptr || owner == 0 ||
+	if (studiohdr == nullptr || vm == nullptr || vm->model == nullptr || !Blade(vm->model->name, 'v') || owner == 0 ||
 		!ReadKey(gEngfuncs.PhysInfo_ValueForKey(H9BLADE_KEY), n) || !ReadView(studiohdr))
 	{
 		if (s_motion.stage != h9bp::STAGE_NONE)
