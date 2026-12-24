@@ -2655,6 +2655,7 @@ bool CTSGun::BladeFrame()
 	SetBlade(s); // before what follows from it, which may change it: a disarm, an empty bar
 	int kind = 0;
 	int vmAnim = 17;
+	bool drawn = false; // the others' games move his arms through the cut
 	switch (ev)
 	{
 	case EVENT_RAISE:
@@ -2668,12 +2669,18 @@ bool CTSGun::BladeFrame()
 	case EVENT_RELEASE:
 	{
 		UTIL_MakeVectors(ppev->v_angle);
-		const KatanaSwing sw = KatanaStance(!s.charged); // TS's sweep behind him: every quick cut while he backs up. Held, it goes where he asks
+		// TS's sweep behind him: a quick cut while he backs up. Held, or a thrust asked for (the key back is the thrust's too), it goes where he asks
+		const KatanaSwing sw = KatanaStance(!s.charged && !(s.chosen && s.dir == DIR_THRUST));
 		m_bladeReach = sw.reach;
 		m_bladeDamage = sw.dmg;
 		int body = sw.bodyAnim;
 		if (body == TSA_CC_KATANA1 || body == TSA_CC_KATANA2)
-			body = s.dir == DIR_LEFT ? TSA_CC_KATANA2 : (s.dir == DIR_OVER ? TSA_CC_KATANAAIR : TSA_CC_KATANA1);
+		{
+			drawn = s.dir == DIR_THRUST || (s.dir == DIR_OVER && s.charged); // TS has none: the arms are h9_blade_pose.h's, over its slash
+			body = s.dir == DIR_LEFT ? TSA_CC_KATANA2 : (s.dir == DIR_OVER && !s.charged ? TSA_CC_KATANAAIR : TSA_CC_KATANA1);
+		}
+		else if (body == TSA_CC_KATANAAIR && (s.charged || s.dir != DIR_OVER))
+			drawn = true, body = -1; // the jump goes on under the arms
 		m_pPlayer->m_TSAnim.Animate(m_pPlayer, body);
 #ifndef CLIENT_DLL
 		if (sw.lock && !(ppev->iuser4 & TSSTUNT_STOP))
@@ -2699,7 +2706,7 @@ bool CTSGun::BladeFrame()
 		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + (ev == EVENT_LOWER ? 0.1f : 3.0f);
 	if (kind != 0) // sound and view model are the client's (ev_ts.cpp EV_TSKatana)
 		PLAYBACK_EVENT_FULL(FEV_NOTHOST, m_pPlayer->edict(), m_usKatana, 0.0, g_vecZero, g_vecZero,
-			0.0, 0.0, vmAnim | s.dir << 5 | kind << 8, m_items[m_weaponType].bloody, 0, 0);
+			0.0, 0.0, vmAnim | s.dir << 5 | kind << 8, m_items[m_weaponType].bloody, drawn ? 1 : 0, 0);
 #ifndef CLIENT_DLL
 	if (ev == EVENT_GUARD || ev == EVENT_FEINT)
 		H9Blade_Pay(m_pPlayer, ev, false);

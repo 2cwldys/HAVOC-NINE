@@ -234,6 +234,23 @@ static void Flicks()
 				d = FlickStep(f, r.x * 5.0f / fps, r.y * 5.0f / fps, 1.0f / fps);
 			CHECK(d == DIR_NONE); // aiming slowly is no flick
 		}
+	// A guard turned by a flick stays when the aim comes back, and turns when a flick the other way is meant
+	for (int fps = 30; fps <= 300; fps *= 3)
+	{
+		Flick f = {};
+		int d = 0;
+		for (int i = 0; i < fps / 10; i++)
+			d = FlickStep(f, 100.0f / fps, 0, 1.0f / fps, FLICK_TURN, true);
+		CHECK(d == DIR_LEFT);
+		for (int i = 0; i < fps / 10; i++)
+		{
+			d = FlickStep(f, -80.0f / fps, 0, 1.0f / fps, FLICK_TURN, true);
+			CHECK(d != DIR_RIGHT);
+		}
+		for (int i = 0; i < fps / 5; i++)
+			d = FlickStep(f, -100.0f / fps, 0, 1.0f / fps, FLICK_TURN, true);
+		CHECK(d == DIR_RIGHT);
+	}
 	CHECK(KeysDir(true, false, true, false) == DIR_LEFT && KeysDir(false, true, false, false) == DIR_RIGHT);
 	CHECK(KeysDir(false, false, true, false) == DIR_OVER && KeysDir(true, true, false, true) == DIR_THRUST && KeysDir(false, false, false, false) == DIR_NONE);
 }

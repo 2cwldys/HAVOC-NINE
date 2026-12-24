@@ -27,8 +27,9 @@ float H9Blade_Dt();
 
 // ev_ts.cpp: what an H9BLADE_EV_* event told of a player; and whether the katana on the screen is one the fight can pose, so that its
 // model's own slashes are not played
-void H9Blade_Told(int player, int kind, int dir);
+void H9Blade_Told(int player, int kind, int dir, bool drawn);
 void H9Blade_Swept();             // his cut is TS's sweep behind him: the view model plays TS's own swing
+void H9Blade_Watched(struct cl_entity_s* gun); // through another's eyes: his blade's view model rests in its idle
 bool H9Blade_ViewPosed();
 // StudioModelRenderer, once the view model's bones are made: the blade and both arms to where the fight has them
 void H9Blade_View(const void* studiohdr, float (*bones)[3][4], float (*light)[3][4], const float (*model)[4]);

@@ -1535,6 +1535,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 
 	memcpy(state->origin, ent->v.origin, 3 * sizeof(float));
 	memcpy(state->angles, ent->v.angles, 3 * sizeof(float));
+	H9Instance_DoorFor(ent, host, state->origin, state->angles); // H9: opened in another instance, shut here
 	memcpy(state->mins, ent->v.mins, 3 * sizeof(float));
 	memcpy(state->maxs, ent->v.maxs, 3 * sizeof(float));
 

@@ -815,7 +815,7 @@ static void EV_H9Blade(event_args_t* args)
 	const int idx = args->entindex, kind = args->iparam1 >> 8, vm = args->iparam1 & 31, dir = args->iparam1 >> 5 & 7;
 	const bool own = (EV_IsLocal(idx) || TS_InEyeSpectating(idx)) && 0 == CL_IsThirdPerson();
 	const s_weapon_info* wi = get_weapon_info(TSW_KATANA);
-	H9Blade_Told(idx, kind, dir);
+	H9Blade_Told(idx, kind, dir, args->bparam1 != 0);
 	if (own && kind == H9BLADE_EV_CUT && vm == 15)
 		H9Blade_Swept();
 	const bool posed = H9Blade_ViewPosed(); // the view's blade follows the fight itself (h9_blade_pose.h)

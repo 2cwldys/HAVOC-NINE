@@ -187,7 +187,14 @@ private:
 
 	static void Others(cl_entity_t* local, float now, bool marks)
 	{
-		const int max = gEngfuncs.GetMaxClients(), inEye = g_iUser1 == OBS_IN_EYE ? g_iUser2 : 0;
+		s_foe.who = 0;
+		if (g_iUser1 != 0) // who looks on at others has nobody to guard against
+			return;
+		const int max = gEngfuncs.GetMaxClients();
+		// In the Duel mode the one he fights alone (src/ts_duel.sma); elsewhere every enemy who faces him
+		const bool duel = H9Blade_Duel();
+		const char* only = gEngfuncs.PhysInfo_ValueForKey(H9BLADE_FOE_KEY);
+		const int foe = only != nullptr ? atoi(only) : 0;
 		Vector fwd, right;
 		gEngfuncs.pfnAngleVectors(local->angles, fwd, right, nullptr);
 		int nearest = 0;
@@ -196,7 +203,7 @@ private:
 		Vector him;
 		for (int i = 1; i <= max && i <= kMost && i <= MAX_PLAYERS_HUD; i++)
 		{
-			cl_entity_t* e = i != local->index && i != inEye ? gEngfuncs.GetEntityByIndex(i) : nullptr;
+			cl_entity_t* e = i != local->index && (!duel || i == foe) ? gEngfuncs.GetEntityByIndex(i) : nullptr;
 			if (e == nullptr || !e->player || e->curstate.messagenum != local->curstate.messagenum || (e->curstate.effects & EF_NODRAW) != 0 ||
 				e->curstate.solid == SOLID_NOT || g_PlayerExtraInfo[i].dead)
 				continue;
@@ -218,7 +225,11 @@ private:
 
 			Seen& s = s_seen[i];
 			Vector his;
-			gEngfuncs.pfnAngleVectors(e->angles, nullptr, his, nullptr);
+			Vector ahead;
+			gEngfuncs.pfnAngleVectors(Vector(0, e->angles[1], 0), ahead, his, nullptr);
+			const Vector me = v_origin - at;
+			if (!duel && ahead.x * me.x + ahead.y * me.y < 0.35f * sqrtf(me.x * me.x + me.y * me.y)) // his back or his side to me: his fight is another's
+				continue;
 			const bool mirrored = DotProduct(right, his) < 0.0f; // he faces me: his left is my right
 			const int pose = st != nullptr ? st->playerclass : e->curstate.playerclass;
 			if (pose >= H9CA_BLADE_RAISE && pose < H9CA_BLADE_END)
@@ -256,7 +267,7 @@ private:
 		if (blow != 0)
 		{
 			const Seen& s = s_seen[blow];
-			const bool covered = inEye == 0 && s_state.phase == PHASE_GUARD && GuardStops(s_state.dir, Mirror(s.mark.dir));
+			const bool covered = s_state.phase == PHASE_GUARD && GuardStops(s_state.dir, Mirror(s.mark.dir));
 			cmdui::Ui& ui = H9CmdUi_Frame();
 			DrawIncoming(ui, ScreenWidth * 0.5f, ScreenHeight * 0.5f, ui.S(118), s.mark.dir, s.mark.alpha, 1.0f - soonest / kReach, covered);
 		}
@@ -373,7 +384,7 @@ int H9Blade_CreateMove(float frametime, const usercmd_s* cmd)
 	who = s_foe.who;
 	yaw = s_foe.yaw;
 	pitch = s_foe.pitch;
-	return FlickStep(s_flick, x, y, frametime, s_state.phase == PHASE_GUARD ? FLICK_TURN : FLICK_DEGREES);
+	return FlickStep(s_flick, x, y, frametime, guard ? FLICK_TURN : FLICK_DEGREES, guard);
 }
 
 void H9Blade_Command(int wish, int stunt, float dt)
@@ -407,8 +418,12 @@ static int ViewOwner()
 	return g_iUser1 == OBS_IN_EYE ? g_iUser2 : (me != nullptr && g_iUser1 == 0 ? me->index : 0);
 }
 
-void H9Blade_Told(int player, int kind, int dir)
+void H9Blade_Told(int player, int kind, int dir, bool drawn)
 {
+	if (player > 0 && player <= kMost && kind == H9BLADE_EV_CUT && drawn && IsDir(dir))
+		s_body[player].motion.Swing(dir);
+	else if (player > 0 && player <= kMost && kind == H9BLADE_EV_STOPPED)
+		s_body[player].motion.cut = 0;
 	if (kind == H9BLADE_EV_JOLT && player > 0 && player <= kMost)
 		s_body[player].motion.Struck();
 	if (player != ViewOwner())
@@ -445,7 +460,7 @@ void H9Blade_Player(int player, const void* studiohdr, float (*bones)[3][4], flo
 	b.at = now;
 	if (dt < 0.0f || dt > 0.5f) // out of sight for a while: as he is
 		b.motion = h9bp::BodyMotion();
-	if (!on && b.motion.q <= 0.0f)
+	if (!on && b.motion.q <= 0.0f && b.motion.cut == 0)
 		return;
 	const bool guard = pose >= H9CA_BLADE_GUARD;
 	const cl_entity_t* e = gEngfuncs.GetEntityByIndex(player);
@@ -506,6 +521,19 @@ static bool Sweeps()
 {
 	const float now = gEngfuncs.GetClientTime();
 	return now < s_sweptUntil && s_sweptUntil <= now + 0.9f;
+}
+
+// His own game brings a player's weapon back to its idle; for one who watches him nobody does, and the katana stayed at the end of the last
+// cut or as it was put away: an arm across the view, or nothing in it
+void H9Blade_Watched(cl_entity_t* gun)
+{
+	if (gun == nullptr || gun->model == nullptr || !Blade(gun->model->name, 'v') || Sweeps() || gun->curstate.sequence == 0)
+		return;
+	gun->curstate.sequence = 0; // idle, in all of them
+	gun->curstate.framerate = 1.0f;
+	gun->curstate.animtime = gEngfuncs.GetClientTime();
+	gun->latched.prevsequence = 0;
+	gun->latched.sequencetime = 0.0f;
 }
 
 bool H9Blade_ViewPosed()

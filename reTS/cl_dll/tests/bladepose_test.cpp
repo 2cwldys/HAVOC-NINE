@@ -15,7 +15,8 @@ bladepose_test.cpp -- the katana's own-view poses (h9_blade_pose.h) on model fil
   bladepose_test player <folder>        every .mdl under it as a player model: each raise and guard, from each into each, in two directions
     A model without TS's skeleton is listed, not a failure. Failures: a bone that is no rotation, an arm that is stretched, a hand that
     jumps, the left hand off the hilt once the arms are up, a pose that is not the same turned with the model; an arm or the blade through
-    his head or his trunk, an elbow behind his back, a wrist past what a wrist does.
+    his head or his trunk, an elbow behind his back, a wrist past what a wrist does. The head is measured by the skin of head and arms,
+    while he looks ahead, up and down and while his run leans and turns him.
   bladepose_test fit <player folder>    looks for hands and elbows that hold each pose so, for BodyOf's table (half a minute)
   bladepose_test stand <model> <bones in> <dir 1..4> <guard 0|1> <q> <bones out>
     One pose of one model, for a picture: the bones n x 3 x 4 floats, the player facing +x.
@@ -293,6 +294,8 @@ static bool Armed(std::vector<unsigned char>& d)
 
 // ---- a body as it can be: how far an arm or the blade is inside the head or the trunk, how wrong the elbows and the wrists are --------
 
+const int kWays = 240;
+
 struct Man
 {
 	std::vector<unsigned char> d;
@@ -302,7 +305,79 @@ struct Man
 	struct Box { int bone; bool head; Vec lo, hi; };
 	std::vector<Box> boxes;
 	Vec fingers[2]; // the way of the hand in its own space
-	Bone look[3][kMaxBones]; // katana_idle looking ahead, 60 degrees down, 60 up: the sequence has the two ends
+	// katana_idle looking ahead, 60 degrees down, 60 up: the sequence has the two ends; then leaned about his hips; then turned as far as a duel in
+	// the game has the chest go from there, 7 and 8 with the blade raised, 9 and 10 on guard (TS's own block turns him)
+	Bone look[11][kMaxBones];
+	struct Point { int bone; Vec at; };
+	std::vector<Point> sleeve[2]; // the skin of the arms, right and left
+	int head;
+	float reach[kWays];          // how far the skin of the head goes each way, in the head's own space
+
+	static const Vec& Way(int k)
+	{
+		static Vec s_ways[kWays];
+		static bool s_made;
+		for (int i = 0; i < kWays && !s_made; i++)
+			s_ways[i] = Round((i * 97) % kWays); // near ones apart: a point outside is known for one soon
+		s_made = true;
+		return s_ways[k];
+	}
+	static Vec Round(int k) // kWays of them, evenly round
+	{
+		const float z = 1.0f - (2.0f * k + 1.0f) / kWays, a = 2.39996f * k, h = sqrtf(1.0f - z * z);
+		return V(h * cosf(a), h * sinf(a), z);
+	}
+	void ReadSkin(const File& f)
+	{
+		for (int i = 0; i < kWays; i++)
+			reach[i] = -1e9f;
+		head = -1;
+		for (int i = 0; i < sk.n && head < 0; i++)
+			if (0 == strncmp((const char*)f.p + f.I(144) + i * 112, "Bip01 Testa", 32))
+				head = i;
+		if (head < 0)
+			return;
+		static unsigned char ofHead[kMaxBones];
+		sk.Mark(head, ofHead);
+		const Mat inv = T(Rot(look[0][head]));
+		for (int p = 0; p < f.I(204); p++)
+		{
+			const int model = f.I(f.I(208) + p * 76 + 72), count = f.I(model + 80); // the first of each part: what the body shows
+			for (int i = 0; i < count; i++)
+			{
+				const int bone = f.p[f.I(model + 84) + i];
+				float a[3];
+				memcpy(a, f.p + f.I(model + 88) + i * 12, sizeof(a));
+				if (ofHead[bone] != 0)
+				{
+					const Vec in = inv * (Org(look[0][bone]) + Rot(look[0][bone]) * V(a) - Org(look[0][head]));
+					for (int k = 0; k < kWays; k++)
+						reach[k] = fmaxf(reach[k], Dot(in, Way(k)));
+				}
+				for (int h = 0; h < 2; h++)
+					if (v.subUpper[h][bone] != 0)
+						sleeve[h].push_back({bone, V(a)});
+			}
+		}
+	}
+	// How deep the arms are in the head, by their skins; below 0 they are that far from it
+	float InHead(const Bone* b, int from) const
+	{
+		float worst = -99.0f;
+		if (head < 0 || reach[0] < -1e8f)
+			return worst;
+		const Mat inv = T(Rot(b[head]));
+		for (int h = from; h < 2; h++)
+			for (const Point& x : sleeve[h])
+			{
+				const Vec l = inv * (Org(b[x.bone]) + Rot(b[x.bone]) * x.at - Org(b[head]));
+				float in = 1e9f;
+				for (int k = 0; k < kWays && in > worst; k++)
+					in = fminf(in, reach[k] - Dot(l, Way(k)));
+				worst = fmaxf(worst, in);
+			}
+		return worst;
+	}
 
 	bool Read(const fs::path& p)
 	{
@@ -340,10 +415,19 @@ struct Man
 		const File f = {d.data(), (int)d.size()};
 		if (!sk.Read(f))
 			return false;
+		static const float s_lean[8][3] = {{14, 0, 0}, {-10, 0, 0}, {0, 12, 0}, {0, -12, 0}, {6, 0, 6}, {6, 0, -6}, {6, 0, 25}, {6, 0, -8}}; // pitch, roll, yaw
+		for (int k = 0; k < 8; k++)
+		{
+			const Mat m = Turn(V(0, 0, 1), s_lean[k][2] * kDeg) * Turn(V(0, 1, 0), s_lean[k][0] * kDeg) * Turn(V(1, 0, 0), s_lean[k][1] * kDeg);
+			const Vec hips = Org(look[0][sk.n > 1 ? 1 : 0]);
+			for (int i = 0; i < sk.n; i++)
+				Set(look[3 + k][i], m * Rot(look[0][i]), hips + m * (Org(look[0][i]) - hips));
+		}
 		v.Read(f);
 		name = p.filename().string();
 		if (!v.ok)
 			return false;
+		ReadSkin(f);
 		for (int k = 0; k < f.I(156); k++)
 		{
 			const int at = f.I(160) + k * 32, group = f.I(at + 4);
@@ -369,6 +453,7 @@ struct Wrong // the worst of each: units inside, units inside, units behind, deg
 {
 	float arm, blade, elbow, bend, twist;
 	int where;
+	float skin; // of the arms in the head
 };
 
 static float Outside(const Man& m, const Bone* b, const Man::Box& x, const Vec& p)
@@ -384,6 +469,7 @@ static float Outside(const Man& m, const Bone* b, const Man::Box& x, const Vec& 
 static Wrong Amiss(const Man& m, const Bone* b)
 {
 	Wrong w = {};
+	w.skin = m.InHead(b, s_one ? 1 : 0);
 	const PlayerBlade& v = m.v;
 	const Vec chest = (Org(b[v.upper[0]]) + Org(b[v.upper[1]])) * 0.5f;
 	for (int h = s_one ? 1 : 0; h < 2; h++)
@@ -438,7 +524,7 @@ static int Players(const char* folder)
 	std::vector<unsigned char> d;
 	static PlayerBlade v;
 	static Skeleton sk;
-	float most = 0.0f;
+	float most = 0.0f, deepest[8] = {-99, -99, -99, -99, -99, -99, -99, -99};
 	for (const auto& e : fs::recursive_directory_iterator(folder))
 	{
 		if (!e.is_regular_file() || e.path().extension() != ".mdl" || !Load(e.path(), d))
@@ -467,15 +553,24 @@ static int Players(const char* folder)
 		static Man man;
 		man = Man();
 		if (why.empty() && man.Read(e.path()))
-			for (int pose = s_one ? 4 : 0; pose < 8 && why.empty(); pose++)
+			for (int pose = s_one ? 4 : 0; pose < 8; pose++)
 			{
 				memcpy(a, man.look[0], sizeof(Bone) * man.v.n);
 				man.v.Apply(Held(s_one ? SmallBodyOf(pose % 4 + 1) : BodyOf(pose % 4 + 1, pose >= 4)), 0.0f, a);
-				const Wrong w = Amiss(man, a);
-				char text[160];
-				snprintf(text, sizeof(text), "%s: arm %.1f and blade %.1f inside him, elbow %.1f behind him, wrist bent %.0f turned %.0f", s_pose[pose], w.arm, w.blade,
-					w.elbow, w.bend, w.twist);
-				if (w.arm > 1.0f || w.blade > 1.0f || w.elbow > 1.0f || w.bend > 80.0f || w.twist > 90.0f)
+				Wrong w = Amiss(man, a);
+				for (int l = 1; l < 11; l++)
+				{
+					if (l > 6 && (l > 8) != (pose >= 4))
+						continue;
+					memcpy(a, man.look[l], sizeof(Bone) * man.v.n);
+					man.v.Apply(Held(s_one ? SmallBodyOf(pose % 4 + 1) : BodyOf(pose % 4 + 1, pose >= 4)), 0.0f, a);
+					w.skin = fmaxf(w.skin, man.InHead(a, s_one ? 1 : 0));
+				}
+				deepest[pose] = fmaxf(deepest[pose], w.skin);
+				char text[200];
+				snprintf(text, sizeof(text), "%s: arm %.1f and blade %.1f inside him, skin %.1f in the head, elbow %.1f behind him, wrist bent %.0f turned %.0f",
+					s_pose[pose], w.arm, w.blade, w.skin, w.elbow, w.bend, w.twist);
+				if (why.empty() && (w.skin > 1.0f || w.arm > 1.0f || w.blade > 1.0f || w.elbow > 1.0f || w.bend > 80.0f || w.twist > 90.0f))
 					why = text;
 			}
 		most = fmaxf(most, off);
@@ -485,6 +580,8 @@ static int Players(const char* folder)
 			printf("FAIL %s: %s\n", e.path().filename().string().c_str(), why.c_str());
 		}
 	}
+	for (int pose = s_one ? 4 : 0; pose < 8; pose++)
+		printf("%s: skin %.1f in a head at the most\n", s_pose[pose], deepest[pose]);
 	printf("%d models, %d with another skeleton, the left hand at most %.2f off the hilt, %d failed\n", models, other, most, bad);
 	return bad != 0 || models == 0 ? 1 : 0;
 }
@@ -493,7 +590,7 @@ const float kBend = 58.0f, kTwist = 58.0f; // degrees
 
 static int Fit(const char* folder)
 {
-	static const char* const names[] = {"merc", "gordon", "Proletarian_healthy", "castor"};
+	static const char* const names[] = {"merc", "gordon", "Proletarian_healthy", "seal", "repuheavy", "hel_engineer", "vrd_officer", "XCCPsgts_woodland"};
 	std::vector<Man> men;
 	for (const char* n : names)
 	{
@@ -505,33 +602,58 @@ static int Fit(const char* folder)
 	for (const Man& man : men)
 	{
 		const Wrong w = Amiss(man, man.look[0]);
-		printf("TS's own katana_idle: arm %.1f blade %.1f elbow %.1f bend %.0f twist %.0f\n", w.arm, w.blade, w.elbow, w.bend, w.twist);
+		printf("%s: TS's own katana_idle: skin", man.name.c_str());
+		static Bone t[kMaxBones];
+		for (int l = 0; l < 9; l++)
+			printf(" %.1f", man.InHead(man.look[l], 0));
+		printf(" (raised left");
+		for (int l = 0; l < 9; l++)
+		{
+			memcpy(t, man.look[l], sizeof(Bone) * man.v.n);
+			man.v.Apply(Held(BodyOf(1, false)), 0.0f, t);
+			printf(" %.1f", man.InHead(t, 0));
+		}
+		printf(") arm %.1f blade %.1f elbow %.1f bend %.0f twist %.0f\n", w.arm, w.blade, w.elbow, w.bend, w.twist);
 	}
 	// what each is to look like: the hand, the tip; two ways to hold the ones that lie across
 	struct Want { int pose; float hand[3], tip[3]; };
-	static const Want s_want[] = {{0, {9, 6, 1}, {-0.42f, 0.40f, 0.81f}}, {1, {7, -10, 0}, {-0.42f, -0.36f, 0.83f}}, {2, {10, -2, 12}, {-0.60f, 0.05f, 0.80f}},
+	static const Want s_want[] = {{0, {11, 6, -4}, {-0.36f, 0.44f, 0.82f}}, {1, {7, -10, 0}, {-0.42f, -0.36f, 0.83f}}, {2, {14, -7, 10}, {-0.55f, 0.05f, 0.83f}},
 		{3, {4, -9, -5}, {0.97f, 0.20f, 0.10f}}, {4, {13, 6, -4}, {0.18f, -0.10f, 0.98f}}, {5, {12, -10, -4}, {0.18f, 0.10f, 0.98f}},
 		{6, {13, -6, 10}, {0.15f, 0.97f, 0.10f}}, {6, {13, 3, 10}, {0.15f, -0.97f, 0.10f}}, {7, {13, -6, -8}, {0.20f, 0.97f, 0.05f}}, {7, {13, 3, -8}, {0.20f, -0.97f, 0.05f}}};
 	static const Want s_small[] = {{4, {12, 9, -4}, {0.18f, -0.10f, 0.98f}}, {5, {13, -4, -4}, {0.18f, 0.10f, 0.98f}}, {6, {13, 5, 10}, {0.15f, -0.97f, 0.10f}},
 		{7, {13, 5, -8}, {0.20f, -0.97f, 0.05f}}};
+	const int only = getenv("FIT") != nullptr ? atoi(getenv("FIT")) : -1; // one pose alone, so that several can be looked for at once
 	srand(9);
 	auto rnd = []() { return rand() / (float)RAND_MAX * 2.0f - 1.0f; };
 	static Bone b[kMaxBones];
 	for (const Want* w0 = s_one ? s_small : s_want; w0 != (s_one ? s_small + 4 : s_want + 10); w0++)
 	{
 		const Want& want = *w0;
+		if (only >= 0 && want.pose != only)
+			continue;
 		const Vec wt = Unit(V(want.tip));
 		auto cost = [&](const BodyKey& k, Wrong* worst) {
 			const BodyMotion m = Held(k);
 			float c = 0.0f;
 			Wrong all = {};
+			all.skin = -99.0f;
 			for (const Man& man : men)
-			for (int l = 0; l < 3; l++)
+			for (int l : {0, 1, 2, 3, 5, 6, want.pose < 4 ? 7 : 9})
 			{
 				const float part = l == 0 ? 1.0f : 0.3f;
 				memcpy(b, man.look[l], sizeof(Bone) * man.v.n);
 				man.v.Apply(m, 0.0f, b);
+				if (l > 2) // a lean: the head alone
+				{
+					const float in = fmaxf(man.InHead(b, s_one ? 1 : 0) + 1.0f, 0.0f);
+					c += in * in * 3.0f;
+					all.skin = fmaxf(all.skin, in - 1.0f);
+					continue;
+				}
 				const Wrong w = Amiss(man, b);
+				const float in = fmaxf(w.skin + 1.0f, 0.0f); // a finger's width between them
+				c += in * in * 3.0f;
+				all.skin = fmaxf(all.skin, in - 1.0f);
 				const float bend = fmaxf(w.bend - kBend, 0.0f), twist = fmaxf(w.twist - kTwist, 0.0f);
 				c += part * (w.arm * w.arm * 6.0f + w.blade * w.blade * 6.0f + w.elbow * w.elbow * 2.0f + bend * bend * 0.02f + twist * twist * 0.02f);
 				if (l != 0)
@@ -544,11 +666,11 @@ static int Fit(const char* folder)
 			if (worst != nullptr)
 				*worst = all;
 			const Vec hang = Unit(V(-0.1f, 0.5f, -0.85f)) - Unit(V(k.elbow[1])); // one arm alone can do it in many ways: the one that hangs as an arm does
-			return c / men.size() + Dot(off, off) * 0.25f + turn * turn * 0.015f + (s_one ? Dot(hang, hang) * 0.5f : 0.0f);
+			return c / men.size() + Dot(off, off) * 0.4f + turn * turn * 0.015f + (s_one ? Dot(hang, hang) * 0.5f : 0.0f);
 		};
 		BodyKey best = {};
 		float at = 1e9f;
-		for (int run = 0; run < 7; run++)
+		for (int run = 0; run < 14; run++)
 		{
 			BodyKey k = {};
 			for (int i = 0; i < 3; i++)
@@ -560,7 +682,7 @@ static int Fit(const char* folder)
 				k.elbow[1][i] = rnd();
 			}
 			float c = cost(k, nullptr), size = 1.0f;
-			for (int n = 0; n < 2500; n++, size *= 0.9985f)
+			for (int n = 0; n < 2000; n++, size *= 0.998f)
 			{
 				BodyKey t = k;
 				for (int i = 0; i < 3; i++)
@@ -581,7 +703,7 @@ static int Fit(const char* folder)
 		Wrong w;
 		cost(best, &w);
 		auto n3 = [](const float* a, bool unit) { Vec u = V(a); if (unit) u = Unit(u); printf("{%.2ff, %.2ff, %.2ff}", u.x, u.y, u.z); };
-		printf("%-12s %.2f  arm %.1f blade %.1f elbow %.1f bend %.0f twist %.0f\n	{", s_pose[want.pose], at, w.arm, w.blade, w.elbow, w.bend, w.twist);
+		printf("%-12s %.2f  skin %.1f arm %.1f blade %.1f elbow %.1f bend %.0f twist %.0f\n	{", s_pose[want.pose], at, w.skin, w.arm, w.blade, w.elbow, w.bend, w.twist);
 		n3(best.hand, false), printf(", "), n3(best.tip, true), printf(", "), n3(best.edge, true), printf(", {"), n3(best.elbow[0], true), printf(", "), n3(best.elbow[1], true), printf("}}\n");
 	}
 	return 0;
@@ -602,8 +724,15 @@ static int Stand(char** a)
 	fclose(in);
 	BodyMotion m = {};
 	m.one = s_one;
-	m.Step(atoi(a[4]), atoi(a[5]) != 0, 1.0f);
-	m.q = (float)atof(a[6]);
+	m.Step(atoi(a[4]), atoi(a[5]) == 1, 1.0f);
+	if (atoi(a[5]) == 2) // a cut, so many seconds after it was let go
+	{
+		m.Swing(atoi(a[4]));
+		for (float t = 0.0f; t < (float)atof(a[6]) - 0.004f; t += 0.01f)
+			m.Step(0, false, 0.01f);
+	}
+	else
+		m.q = (float)atof(a[6]);
 	v.Apply(m, 0.0f, b);
 	FILE* out = fopen(a[7], "wb");
 	if (out == nullptr)

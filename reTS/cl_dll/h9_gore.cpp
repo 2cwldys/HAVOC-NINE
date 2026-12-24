@@ -157,7 +157,17 @@ struct EngineHost : Host
 		pmtrace_t tr;
 		memset(&tr, 0, sizeof(tr));
 		float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z};
+		// Blood lies on the world and what is built, never on a box about a thing or somebody: that is gone later, and the blood hung in the air
 		gEngfuncs.pEventAPI->EV_PlayerTrace(from, to, PM_STUDIO_IGNORE, -1, &tr);
+		for (int again = 0; again < 2 && tr.ent > 0; again++)
+		{
+			const physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(tr.ent);
+			if (pe != nullptr && pe->model != nullptr)
+				break;
+			const int past = tr.ent;
+			memset(&tr, 0, sizeof(tr));
+			gEngfuncs.pEventAPI->EV_PlayerTrace(from, to, again == 0 ? PM_STUDIO_IGNORE : PM_WORLD_ONLY, again == 0 ? past : -1, &tr);
+		}
 		if (tr.fraction >= 1.0f || 0 != tr.allsolid || 0 != tr.startsolid)
 			return false;
 		at = From(tr.endpos);

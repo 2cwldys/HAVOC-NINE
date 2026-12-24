@@ -69,6 +69,17 @@ void H9Instance_Acts(const edict_t* player)
 	if (player == nullptr)
 		return;
 	const int me = ENTINDEX(const_cast<edict_t*>(player));
+	if (player->v.iuser1 != 0) // he looks on: PM_SpectatorMove follows only who is solid
+	{
+		s_passes[me] = false;
+		// and only who is within 256 units: beyond that the engine leaves him out of the movement's list. A fighter put back on his mark, or a
+		// chase begun from the free camera, left the watcher standing where he was
+		const int whom = s_group != 0 && player->v.iuser1 != OBS_ROAMING ? player->v.iuser2 : 0;
+		edict_t* e = whom >= 1 && whom <= gpGlobals->maxClients ? INDEXENT(whom) : nullptr;
+		if (e != nullptr && 0 == e->free && e->v.solid != SOLID_NOT && (e->v.origin - player->v.origin).Length() > 200.0f)
+			UTIL_SetOrigin(const_cast<entvars_t*>(&player->v), e->v.origin);
+		return;
+	}
 	const char* rests = s_group != 0 ? g_engfuncs.pfnGetPhysicsKeyValue(player, H9BLADE_REST_KEY) : nullptr;
 	s_passes[me] = rests != nullptr && (rests[0] == '1' || rests[0] == '2');
 	if (s_group == 0)
@@ -90,7 +101,73 @@ void H9Instance_Acts(const edict_t* player)
 
 bool H9Instance_Passes(const edict_t* player)
 {
-	return player->v.groupinfo != 0 && s_passes[ENTINDEX(const_cast<edict_t*>(player))];
+	return player->v.groupinfo != 0 && player->v.iuser1 == 0 && s_passes[ENTINDEX(const_cast<edict_t*>(player))];
+}
+
+// The doors that are open, by whom: the instances' bits, and those who are alone one by one
+struct Door
+{
+	int ent, groups; // 0: none; the bits, ~0 everybody's
+	bool alone[MAX_PLAYERS + 1];
+	Vector origin, angles; // shut
+};
+static Door s_doors[32];
+
+static Door* DoorOf(const edict_t* e)
+{
+	const int n = ENTINDEX(const_cast<edict_t*>(e));
+	for (Door& d : s_doors)
+		if (d.ent == n && n != 0)
+			return &d;
+	return nullptr;
+}
+
+void H9Instance_Opens(const entvars_t* door, CBaseEntity* who)
+{
+	Door* d = DoorOf(door->pContainingEntity);
+	const int group = who != nullptr ? who->pev->groupinfo : 0;
+	if (d == nullptr)
+	{
+		if (group == 0 || door->velocity != g_vecZero || door->avelocity != g_vecZero) // everybody's, as a door is
+			return;
+		for (Door& free : s_doors)
+			if (free.ent == 0)
+				d = &free;
+		if (d == nullptr)
+			return;
+		*d = Door();
+		d->ent = ENTINDEX(door->pContainingEntity);
+		d->origin = door->origin;
+		d->angles = door->angles;
+	}
+	if (group == 0)
+		d->groups = ~0;
+	else if (group != H9INST_ALONE)
+		d->groups |= group;
+	else if (who->IsPlayer())
+		d->alone[ENTINDEX(who->pev->pContainingEntity)] = true;
+}
+
+void H9Instance_Shut(const entvars_t* door)
+{
+	if (Door* d = DoorOf(door->pContainingEntity))
+		d->ent = 0;
+}
+
+static bool ShutFor(const Door& d, const edict_t* who)
+{
+	const int g = who->v.groupinfo;
+	return g != 0 && d.groups != ~0 && (g & d.groups & ~H9INST_ALONE) == 0 && !((g & H9INST_ALONE) != 0 && d.alone[ENTINDEX(const_cast<edict_t*>(who))]);
+}
+
+bool H9Instance_DoorFor(const edict_t* door, const edict_t* who, float* origin, float* angles)
+{
+	const Door* d = door->v.solid == SOLID_BSP && who->v.groupinfo != 0 ? DoorOf(door) : nullptr;
+	if (d == nullptr || !ShutFor(*d, who))
+		return false;
+	d->origin.CopyToArray(origin);
+	d->angles.CopyToArray(angles);
+	return true;
 }
 
 // A player of the group. Never another entity: AMX Mod X takes a message's entity for a player's
@@ -123,6 +200,18 @@ static void MessageBegin(int dest, int type, const float* origin, edict_t* ed)
 
 static void EmitSound(edict_t* ent, int channel, const char* sample, float volume, float attenuation, int flags, int pitch)
 {
+	const Door* door = ent != nullptr && 0 == ent->free && ent->v.solid == SOLID_BSP && (flags & (SND_STOP | SND_SPAWNING)) == 0 ? DoorOf(ent) : nullptr;
+	if (door != nullptr && door->groups != ~0)
+	{
+		const Vector at = (ent->v.absmin + ent->v.absmax) * 0.5f;
+		for (int i = 1; i <= gpGlobals->maxClients; i++)
+		{
+			edict_t* e = INDEXENT(i);
+			if (e != nullptr && 0 == e->free && e->pvPrivateData != nullptr && (e->v.flags & FL_FAKECLIENT) == 0 && !ShutFor(*door, e))
+				g_engfuncs.pfnBuildSoundMsg(ent, channel, sample, volume, attenuation, flags, pitch, MSG_ONE, SVC_NOP, at, e);
+		}
+		return;
+	}
 	edict_t* to = nullptr;
 	if (ent != nullptr && 0 == ent->free && ent->v.groupinfo != 0 && (flags & (SND_STOP | SND_SPAWNING)) == 0)
 	{
@@ -211,9 +300,21 @@ static void Command()
 			p->TSEnterSpectate(true);
 		p->pev->groupinfo = other->pev->groupinfo;
 		p->m_hObserverTarget = other;
-		p->pev->iuser1 = OBS_ROAMING; // or Observer_SetMode leaves a chase as it is
-		p->Observer_SetMode(OBS_CHASE_FREE);
-		UTIL_SetOrigin(p->pev, other->pev->origin);
+		// he starts with the free camera, a little behind and above the one he picked and looking at him; the jump key goes on to the chases and
+		// the first person view, which follow m_hObserverTarget
+		p->pev->iuser1 = OBS_NONE; // or Observer_SetMode leaves it as it is
+		p->Observer_SetMode(OBS_ROAMING);
+		UTIL_MakeVectors(Vector(0, other->pev->v_angle.y, 0));
+		TraceResult tr;
+		const Vector eye = other->pev->origin + Vector(0, 0, 28);
+		UTIL_TraceLine(eye, eye - gpGlobals->v_forward * 130.0f + gpGlobals->v_right * 50.0f + Vector(0, 0, 40), ignore_monsters, p->edict(), &tr);
+		const Vector at = eye + (tr.vecEndPos - eye) * 0.85f;
+		UTIL_SetOrigin(p->pev, at);
+		Vector look = UTIL_VecToAngles(eye - at);
+		look.x = -look.x;
+		look.z = 0;
+		p->pev->v_angle = p->pev->angles = look;
+		p->pev->fixangle = 1;
 	}
 	else if (0 == strcmp(what, "back"))
 	{
@@ -250,6 +351,7 @@ void H9Instance_Leave(int player)
 
 void H9Instance_Commands()
 {
+	memset(s_doors, 0, sizeof(s_doors));
 	g_engfuncs.pfnAddServerCommand("h9_duel", Command);
 }
 

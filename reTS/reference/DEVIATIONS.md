@@ -567,10 +567,15 @@ The attack key raises the katana and letting go of it cuts, from the left, the r
 damage, a held one up to 1.6 times. The right mouse button and the reload key hold a guard that stops only what comes from its side; the throw
 is guard and middle mouse. Two cuts at the same moment clash and hurt nobody. Cuts, guards and blocks take from TS's melee bar, and with none
 left the next blow takes the katana away. The rule is `common/h9_blade.h`, the server's half `dlls/h9_blade.cpp`, called from `ts_gun.cpp`.
-The backward sweep, the crouched, airborne and stunt slashes, punches, kicks and the disarm are TS's. `h9_blade 0` is TS's own katana and knives.
+The backward sweep, the crouched and stunt slashes, the quick airborne one from above, punches, kicks and the disarm are TS's; the other cuts in a jump keep the jump and move the arms alone. `h9_blade 0` is TS's own katana and knives.
 The combat knife and the seal knife hold the same guard with one hand, and are thrown by guard and middle mouse; their stabs are TS's, key held or
 not. A knife's guard on the right side leaves a katana's blow the difference of the two blades' damage and parries nothing. It holds in every mode; in Adventure msscript
 asks for it by name (`H9Blade_On`, `H9Blade_Weight`, `H9Blade_Leaves`). `cl_dll/tests/blade_test.cpp` checks the rule.
+
+### The breathing when out of stamina (client)
+
+TS plays `player/breathe2.wav`, one woman's voice, for everybody. Here a man, a woman and a droid each have their own, `sound/h9/breath/`, picked by
+the name of the player's model (`cl_dll/ts_ammo.cpp`, OwnBreath); `modelling/make-breath-sounds.py` makes them. Without the files TS's plays. 2026-12-24.
 
 ### The light about whoever is healed: h9_healfx (server cvar, default 1; server and client)
 

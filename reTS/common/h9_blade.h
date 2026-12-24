@@ -25,7 +25,7 @@
 
 #define H9BLADE_KEY "h9bl"
 #define H9BLADE_REST_KEY "h9rest" // physinfo, "1": see Numbers::rests; "0" he fights; "2" he is alone and swings at the air; src/ts_duel.sma sets it
-#define H9BLADE_FOE_KEY "h9foe"   // physinfo of a bot: the one player it fights, 0 or none for whoever is nearest; src/ts_duel.sma sets it
+#define H9BLADE_FOE_KEY "h9foe"   // physinfo: the one player he fights, 0 or none for nobody, for a bot whoever is nearest; src/ts_duel.sma sets it
 
 // events/katana.sc's iparam1 while the directions are on: TS's swing id (15 to 17), the direction << 5, one of these << 8
 enum
@@ -299,8 +299,9 @@ inline bool ReadKey(const char* text, Numbers& n)
 // ---- the direction a player asks for, on his own game ----
 
 const float FLICK_DEGREES = 2.5f; // how far the view must have turned lately
-const float FLICK_TURN = 4.0f;    // and to turn a guard that is up: following somebody must not do it
+const float FLICK_TURN = 3.0f;    // and to turn a guard that is up: following somebody must not do it
 const float FLICK_FADE = 0.12f;   // seconds in which a turn is forgotten
+const float FLICK_BACK = 0.8f;    // and in which the way back from a flick is
 const float FLICK_KEEP = 0.25f;   // and how long the direction it gave is asked for
 
 struct Flick
@@ -308,10 +309,29 @@ struct Flick
 	float x, y; // degrees, to the left and up
 	int dir;
 	float left;
+	float backX, backY; // what a flick turned the view by: bringing the aim back is no flick the other way
 };
 
-inline int FlickStep(Flick& f, float toLeft, float up, float dt, float need = FLICK_DEGREES)
+// Takes the way back out of a move
+inline float FlickBack(float& back, float move)
 {
+	if (back * move >= 0.0f)
+		return move;
+	const float m = fabsf(move) < fabsf(back) ? move : -back;
+	back += m;
+	return move - m;
+}
+
+inline int FlickStep(Flick& f, float toLeft, float up, float dt, float need = FLICK_DEGREES, bool guards = false)
+{
+	const float fades = expf(-dt / FLICK_BACK);
+	f.backX *= fades;
+	f.backY *= fades;
+	if (guards)
+	{
+		toLeft = FlickBack(f.backX, toLeft);
+		up = FlickBack(f.backY, up);
+	}
 	const float keep = expf(-dt / FLICK_FADE);
 	f.x = f.x * keep + toLeft;
 	f.y = f.y * keep + up;
@@ -321,6 +341,10 @@ inline int FlickStep(Flick& f, float toLeft, float up, float dt, float need = FL
 	{
 		f.dir = ax >= ay ? (f.x > 0 ? DIR_LEFT : DIR_RIGHT) : (f.y > 0 ? DIR_OVER : DIR_THRUST);
 		f.left = FLICK_KEEP;
+		if (fabsf(f.x) > fabsf(f.backX))
+			f.backX = f.x;
+		if (fabsf(f.y) > fabsf(f.backY))
+			f.backY = f.y;
 	}
 	else if (f.left <= 0.0f)
 		f.dir = DIR_NONE;

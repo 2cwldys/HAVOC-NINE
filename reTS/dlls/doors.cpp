@@ -22,6 +22,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "doors.h"
+#include "h9_instance.h" // a door is open for the instance of who opened it
 #include "func_break.h" // TS breakable-door reuse: Materials + MaterialSound{Precache,Random}
 #include "ts_func_break.h" // CInfoBreakable — the shared respawn retry-helper (doors ride it too)
 
@@ -718,6 +719,7 @@ void CBaseDoor::DoorTouch(CBaseEntity* pOther)
 	}
 
 	m_hActivator = pOther; // remember who activated the door
+	H9Instance_Opens(pev, pOther); // H9
 
 	if (DoorActivate())
 		SetTouch(NULL); // Temporarily disable the touch function, until movement is finished.
@@ -730,6 +732,7 @@ void CBaseDoor::DoorTouch(CBaseEntity* pOther)
 void CBaseDoor::Use(CBaseEntity* pActivator, CBaseEntity* pCaller, USE_TYPE useType, float value)
 {
 	m_hActivator = pActivator;
+	H9Instance_Opens(pev, pActivator); // H9
 	// if not ready to be used, ignore "use" command.
 	if (m_toggle_state == TS_AT_BOTTOM || FBitSet(pev->spawnflags, SF_DOOR_NO_AUTO_RETURN) && m_toggle_state == TS_AT_TOP)
 		DoorActivate();
@@ -893,6 +896,7 @@ void CBaseDoor::DoorHitBottom()
 		EMIT_SOUND(ENT(pev), CHAN_STATIC, (char*)STRING(pev->noiseArrived), 1, ATTN_NORM);
 	}
 
+	H9Instance_Shut(pev); // H9
 	ASSERT(m_toggle_state == TS_GOING_DOWN);
 	m_toggle_state = TS_AT_BOTTOM;
 
