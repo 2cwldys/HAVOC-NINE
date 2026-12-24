@@ -72,6 +72,10 @@ enum { LIST = 0, PEOPLE, PICK, SETTINGS } // what his menu shows
 enum { DUELIST = 0, BRAWLER, SPARRER } // duels anybody; fights in the group room and takes a duel only there; duels players only, no bots
 new const TAGS[][] = { "", "[No Duel] ", "[Players Only] " }
 #define PICKS_AT 700.0	// units: whom such a bot goes for
+#define COMES_AFTER 0.3	// seconds from his place in an instance to the light he arrives in: he is put on his mark meanwhile
+#define COMES_FOR 2.6	// seconds the light stays on him
+#define COMES_AGAIN 4.0	// seconds before the same one arrives in it again
+#define LIGHT_FRAMES 12
 #define USE_AT 110.0	// units: who may be asked with the use key
 
 new bool:g_on
@@ -89,6 +93,9 @@ new g_set[MAX_PLAYERS + 1][4], Float:g_hint[MAX_PLAYERS + 1] // his own game's s
 public duel_brawl // 1 while somebody of the group room dies: h9_compete leaves that kill out
 new g_wantBy[MAX_PLAYERS + 1], Float:g_wantUntil[MAX_PLAYERS + 1]
 new g_health[MAX_PLAYERS + 1] // as his last frame began
+new const LIGHT[] = "sprites/h9_beam.spr", LIGHT_HEARD[] = "h9/beam/go.wav" // the Adventure gate's (ARP_H9Beam)
+new bool:g_light
+new g_wasIn[MAX_PLAYERS + 1], Float:g_comes[MAX_PLAYERS + 1], Float:g_came[MAX_PLAYERS + 1], g_glow[MAX_PLAYERS + 1] // the instance he was last seen in alive, -1 none; his light
 new g_wins[MAX_PLAYERS + 1], g_losses[MAX_PLAYERS + 1]
 new g_bit[MAX_PLAYERS + 1], g_lastBit // his instance
 new bool:g_room[MAX_PLAYERS + 1] // he chose the group room
@@ -111,6 +118,13 @@ public plugin_precache()
 	get_mapname(map, charsmax(map))
 	h9vgui_precache()
 	g_on = get_pcvar_num(g_cOn) == 2 || (get_pcvar_num(g_cOn) == 1 && equali(map, "ts_duel_", 8))
+	arrayset(g_wasIn, -1, sizeof g_wasIn)
+	if (g_on && file_exists(LIGHT, true) && file_exists("sound/h9/beam/go.wav", true))
+	{
+		precache_model(LIGHT)
+		precache_sound(LIGHT_HEARD)
+		g_light = true
+	}
 }
 
 public plugin_init()
@@ -152,6 +166,8 @@ public plugin_init()
 	set_task(1.0, "tick", TASK_TICK, _, _, "b")
 	server_cmd("h9_anim on 1") // a map starts with the contextual animations off
 	set_task(0.1, "ring", TASK_TICK + 1, _, _, "b")
+	if (g_light)
+		set_task(0.1, "arrivals", TASK_TICK + 2, _, _, "b")
 	new low = engfunc(EngFunc_FindEntityByString, -1, "targetname", "h9_ring_a"), high = engfunc(EngFunc_FindEntityByString, -1, "targetname", "h9_ring_b")
 	if (low > 0 && high > 0)
 	{
@@ -233,6 +249,9 @@ public client_disconnected(id)
 		if (g_angry[i] == id)
 			g_angry[i] = 0
 	}
+	light_off(id)
+	g_wasIn[id] = -1
+	g_comes[id] = g_came[id] = 0.0
 	g_bit[id] = -1
 }
 
@@ -364,6 +383,100 @@ public ring()
 		stay(a)
 		stay(b)
 	}
+}
+
+// Who comes into the group room, by a respawn, out of his own instance or out of a duel, and who is put into a duel, arrives in the light of
+// the Adventure gate. It is of that instance: nobody of another one sees or hears it, and who is by himself has none
+public arrivals()
+{
+	new Float:now = get_gametime(), sounds
+	for (new id = 1; id <= MaxClients; id++)
+	{
+		new in = is_user_connected(id) && is_user_alive(id) && !pev(id, pev_iuser1) ? g_bit[id] : -1
+		if (in != g_wasIn[id])
+		{
+			g_wasIn[id] = in
+			g_comes[id] = in >= 0 && in != ALONE ? now + COMES_AFTER : 0.0
+			light_off(id)
+		}
+		if (g_comes[id] > 0.0 && now >= g_comes[id])
+		{
+			g_comes[id] = 0.0
+			if (in == ROOM && g_came[id] > 0.0 && now - g_came[id] < COMES_AGAIN)
+				continue
+			light_on(id, in, now, (sounds & (1 << in)) == 0) // two who are put on their marks together are heard once
+			sounds |= 1 << in
+		}
+		if (g_glow[id])
+			light_run(id, now)
+	}
+}
+
+light_on(id, in, Float:now, bool:heard)
+{
+	light_off(id)
+	g_came[id] = now
+	new Float:at[3]
+	pev(id, pev_origin, at)
+	for (new i = 1; i <= MaxClients; i++)
+	{
+		if (!is_user_connected(i) || is_user_bot(i) || pev(i, pev_groupinfo) != 1 << in)
+			continue
+		message_begin(MSG_ONE_UNRELIABLE, SVC_TEMPENTITY, _, i)
+		write_byte(TE_DLIGHT)
+		engfunc(EngFunc_WriteCoord, at[0])
+		engfunc(EngFunc_WriteCoord, at[1])
+		engfunc(EngFunc_WriteCoord, at[2])
+		write_byte(30)
+		write_byte(150)
+		write_byte(80)
+		write_byte(255)
+		write_byte(10)
+		write_byte(30)
+		message_end()
+		if (heard) // SVC_NOP: the engine writes the sound itself behind it, as the game library has it do (reTS dlls/h9_instance.cpp)
+			engfunc(EngFunc_BuildSoundMsg, id, CHAN_STATIC, LIGHT_HEARD, 0.9, ATTN_NORM, 0, PITCH_NORM, MSG_ONE, 1, at, i)
+	}
+	new e = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"))
+	if (!pev_valid(e))
+		return
+	engfunc(EngFunc_SetModel, e, LIGHT)
+	engfunc(EngFunc_SetSize, e, Float:{-1.0, -1.0, -1.0}, Float:{1.0, 1.0, 1.0})
+	set_pev(e, pev_classname, "h9_duel_light")
+	set_pev(e, pev_movetype, MOVETYPE_NOCLIP)
+	set_pev(e, pev_solid, SOLID_NOT)
+	set_pev(e, pev_rendermode, kRenderTransAdd)
+	set_pev(e, pev_rendercolor, Float:{255.0, 255.0, 255.0})
+	set_pev(e, pev_groupinfo, 1 << in)
+	g_glow[id] = e
+}
+
+// On him wherever he goes, fainter and fainter
+light_run(id, Float:now)
+{
+	new Float:part = (now - g_came[id]) / COMES_FOR, e = g_glow[id], Float:at[3]
+	if (part >= 1.0 || !pev_valid(e))
+	{
+		light_off(id)
+		return
+	}
+	pev(id, pev_origin, at)
+	set_pev(e, pev_renderamt, 255.0 * (1.0 - part) * (1.0 - part))
+	set_pev(e, pev_scale, 0.48 - 0.1 * part)
+	set_pev(e, pev_frame, float(floatround(now * 10.0, floatround_floor) % LIGHT_FRAMES))
+	engfunc(EngFunc_SetOrigin, e, at)
+}
+
+light_off(id)
+{
+	new e = g_glow[id]
+	g_glow[id] = 0
+	if (!e || !pev_valid(e))
+		return
+	new class[16]
+	pev(e, pev_classname, class, charsmax(class))
+	if (equal(class, "h9_duel_light"))
+		engfunc(EngFunc_RemoveEntity, e)
 }
 
 bool:outside(id)
