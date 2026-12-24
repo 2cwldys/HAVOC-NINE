@@ -84,7 +84,8 @@ new g_bit[MAX_PLAYERS + 1], g_lastBit // his instance
 new bool:g_room[MAX_PLAYERS + 1] // he chose the group room
 new bool:g_hidden[MAX_PLAYERS + 1], g_page[MAX_PLAYERS + 1], g_row[MAX_PLAYERS + 1][ON_A_PAGE], g_drawn[MAX_PLAYERS + 1][512] // his menu
 new g_idAsk, g_idLobby, bool:g_wrist[MAX_PLAYERS + 1]
-new bool:g_rests[MAX_PLAYERS + 1]
+new g_rests[MAX_PLAYERS + 1]
+new bool:g_up[MAX_PLAYERS + 1] // he opened the menu in the middle of his duel
 new bool:g_board[MAX_PLAYERS + 1] // the scoreboard is up for him to pick from
 new g_tag[MAX_PLAYERS + 1], g_award[MAX_PLAYERS + 1] // the word beside his name, and TS's own for him
 new bool:g_told[MAX_PLAYERS + 1] // of /duel <name>
@@ -174,8 +175,14 @@ public fw_Description()
 
 public client_putinserver(id)
 {
+	if (!g_on) // whatever a Duel map before this one left him with: here his blade is his own
+	{
+		engfunc(EngFunc_SetPhysicsKeyValue, id, "h9rest", "")
+		engfunc(EngFunc_SetPhysicsKeyValue, id, "h9foe", "")
+		return
+	}
 	g_told[id] = false
-	g_rests[id] = false
+	g_rests[id] = 0
 	g_wins[id] = g_losses[id] = 0
 	g_room[id] = is_user_bot(id) != 0
 	g_hidden[id] = false
@@ -188,15 +195,17 @@ public client_putinserver(id)
 	g_hint[id] = 0.0
 	g_board[id] = false
 	remove_task(TASK_KEY + id)
-	if (!is_user_bot(id) && g_on)
+	if (!is_user_bot(id))
 		set_task(6.0, "tell_key", TASK_KEY + id)
 	g_tag[id] = g_award[id] = 0
 	clear(id)
-	rest(id, true) // his own game knows the Duel mode by it, from the first moment on
+	rest(id, 1) // his own game knows the Duel mode by it, from the first moment on
 }
 
 public client_disconnected(id)
 {
+	if (!g_on)
+		return
 	if (g_state[id] == COUNTING || g_state[id] == FIGHTING)
 		finish(g_foe[id], id, "left")
 	if (g_foe[id])
@@ -217,6 +226,7 @@ clear(id)
 {
 	g_state[id] = FREE
 	g_foe[id] = 0
+	g_up[id] = false
 	g_bit[id] = g_room[id] ? ROOM : ALONE
 	for (new i = 1; i <= MaxClients; i++) // what they looked on at is over
 		if (g_watch[i] == id)
@@ -513,7 +523,10 @@ public cmd_menu(id)
 
 public cmd_lobby(id)
 {
-	g_hidden[id] = false
+	if (g_state[id] == FREE)
+		g_hidden[id] = false
+	else
+		g_up[id] = true
 	g_drawn[id][0] = 0
 	g_view[id] = LIST
 	lobby(id)
@@ -527,7 +540,7 @@ lobby(id)
 	open = get_user_menu(id, menu, keys) && menu != 0
 	if (g_wantBy[id] && !wants(g_wantBy[id], id)) // the time to answer is over
 		unask(id)
-	if (g_state[id] != FREE || g_wantBy[id] || g_hidden[id])
+	if (g_wantBy[id] || (g_state[id] == FREE ? g_hidden[id] : !g_up[id]))
 	{
 		board(id, false)
 		if (open && menu == g_idLobby)
@@ -553,7 +566,7 @@ lobby(id)
 		return
 	copy(g_drawn[id], charsmax(g_drawn[]), text)
 	h9vgui_menu_send(id, keys, text, -1, LOBBY_MENU)
-	wrist(id, !g_watch[id])
+	wrist(id, !g_watch[id] && g_state[id] == FREE)
 }
 
 // A row for both looks of the menu
@@ -585,15 +598,18 @@ front(id, text[], size, &keys)
 	}
 	h9vgui_menu_begin(LOBBY_PANEL, "Duel")
 	copy(text, size, "\yDuel^n^n")
-	keys = 1 << 0 | 1 << 2 | 1 << 3 | 1 << 9
+	new bool:fights = g_state[id] != FREE, off = fights ? H9V_OFF : 0 // in his duel only how he aims is left to choose
+	keys = 1 << 3 | 1 << 9
+	if (!fights)
+		keys |= 1 << 0 | 1 << 2
 	formatex(here, charsmax(here), "%d free", free)
-	row(text, size, 1, 0, "Begin a duel", here)
+	row(text, size, 1, off, "Begin a duel", here)
 	formatex(here, charsmax(here), "%d going on", duels)
-	if (duels)
+	if (duels && !fights)
 		keys |= 1 << 1
-	row(text, size, 2, duels ? 0 : H9V_OFF, "Watch a duel", here)
+	row(text, size, 2, duels && !fights ? 0 : H9V_OFF, "Watch a duel", here)
 	formatex(here, charsmax(here), "%d here", inside)
-	row(text, size, 3, 0, g_room[id] ? "Leave the group room" : "Group room", here)
+	row(text, size, 3, off, g_room[id] ? "Leave the group room" : "Group room", here)
 	row(text, size, 4, 0, "Attack and block", "how you aim them")
 	row(text, size, 10, H9V_GAP, "Hide", "M shows it")
 }
@@ -819,9 +835,17 @@ public key_lobby(id, key)
 	if (key == 9 && g_view[id] != LIST && !g_watch[id])
 		g_view[id] = LIST
 	else if (key == 9)
-		g_hidden[id] = true
-	else if (g_state[id] != FREE)
+	{
+		if (g_state[id] == FREE)
+			g_hidden[id] = true
+		else
+			g_up[id] = false
+	}
+	else if (g_state[id] != FREE && g_view[id] != SETTINGS && (g_view[id] != LIST || key != 3))
+	{
+		lobby(id)
 		return PLUGIN_HANDLED
+	}
 	else if (g_watch[id])
 	{
 		if (key == 0)
@@ -975,12 +999,15 @@ katana(id)
 }
 
 // His katana rests: the game library and his own game's prediction both read it
-rest(id, bool:still)
+// 0 he fights, 1 his weapon rests, 2 he is alone and may swing at the air
+rest(id, how)
 {
-	if (g_rests[id] == still)
+	if (g_rests[id] == how)
 		return
-	g_rests[id] = still
-	engfunc(EngFunc_SetPhysicsKeyValue, id, "h9rest", still ? "1" : "0")
+	g_rests[id] = how
+	new text[4]
+	num_to_str(how, text, charsmax(text))
+	engfunc(EngFunc_SetPhysicsKeyValue, id, "h9rest", text)
 }
 
 // The one a bot fights, 0 for nobody (its feet and hands are the game library's, h9_blade.cpp)
@@ -1001,26 +1028,6 @@ bool:in_room(id) return id >= 1 && id <= MaxClients && g_state[id] == FREE && g_
 
 bool:wants(who, whom) return g_wantBy[whom] == who && get_gametime() < g_wantUntil[whom]
 
-bool:at_plate(id)
-{
-	new Float:from[3], Float:look[3], Float:to[3]
-	pev(id, pev_origin, from)
-	pev(id, pev_view_ofs, to)
-	from[2] += to[2]
-	pev(id, pev_v_angle, look)
-	angle_vector(look, ANGLEVECTOR_FORWARD, to)
-	for (new k = 0; k < 3; k++)
-		to[k] = from[k] + to[k] * 90.0
-	new tr = create_tr2()
-	engfunc(EngFunc_TraceLine, from, to, DONT_IGNORE_MONSTERS, id, tr)
-	new hit = get_tr2(tr, TR_pHit), class[24]
-	free_tr2(tr)
-	if (hit <= MaxClients || !pev_valid(hit))
-		return false
-	pev(hit, pev_classname, class, charsmax(class))
-	return equal(class, "func_button") != 0
-}
-
 public fw_CmdStart(id, handle)
 {
 	if (!is_user_alive(id))
@@ -1036,7 +1043,7 @@ public fw_CmdStart(id, handle)
 				g_angry[id] = 0
 		}
 		foe_of(id, foe)
-		rest(id, foe == 0)
+		rest(id, foe == 0 ? 1 : 0)
 		if (!foe) // RCBot's own mind is on whoever it sees: the library walks it about instead
 		{
 			set_uc(handle, UC_Buttons, 0)
@@ -1046,19 +1053,18 @@ public fw_CmdStart(id, handle)
 		}
 		return FMRES_IGNORED
 	}
-	new bool:still = g_state[id] != FIGHTING && !in_room(id), buttons = get_uc(handle, UC_Buttons)
-	rest(id, still)
+	new bool:still = g_state[id] != FIGHTING && !in_room(id), buttons = get_uc(handle, UC_Buttons), bool:alone = g_state[id] == FREE && !g_watch[id]
+	rest(id, !still ? 0 : (alone ? 2 : 1))
 	if (still)
 	{
-		set_uc(handle, UC_Buttons, buttons & ~(IN_ATTACK | IN_ATTACK2 | IN_RELOAD))
+		if (!alone)
+			set_uc(handle, UC_Buttons, buttons & ~(IN_ATTACK | IN_ATTACK2 | IN_RELOAD))
 		if (g_state[id] == FREE && (buttons & IN_ATTACK) && get_gametime() > g_hint[id])
 		{
 			g_hint[id] = get_gametime() + 6.0
 			tell(id, g_hidden[id] ? "Press M to begin a duel" : "Begin a duel, or go to the group room")
 		}
 	}
-	if (g_state[id] == FREE && g_hidden[id] && (buttons & IN_USE) && !(pev(id, pev_oldbuttons) & IN_USE) && !at_plate(id))
-		cmd_lobby(id)
 	return FMRES_IGNORED
 }
 
@@ -1201,6 +1207,7 @@ start(a, b, kind)
 	g_foe[a] = b
 	g_foe[b] = a
 	g_state[a] = g_state[b] = COUNTING
+	g_up[a] = g_up[b] = false
 	g_kind[a] = g_kind[b] = kind
 	g_angry[a] = g_angry[b] = 0
 	g_left[a] = g_left[b] = max(1, get_pcvar_num(g_cCountdown))
