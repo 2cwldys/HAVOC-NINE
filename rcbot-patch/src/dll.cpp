@@ -117,6 +117,8 @@ cvar_t bot_gunners_cvar = { "rcbot_st_gunners", "1", 0 };
 cvar_t bot_suppress_cvar = { "rcbot_st_suppress", "1", 0 };
 cvar_t bot_cover_cvar = { "rcbot_st_cover", "1", 0 };
 cvar_t bot_sight_cvar = { "rcbot_st_sight", "1", 0 }; // CHANGE 52
+cvar_t bot_bursts_cvar = { "rcbot_bursts", "1", 0 }; // CHANGE 56
+cvar_t bot_dodge_cvar = { "rcbot_dodge_grenades", "1", 0 };
 
 std::FILE* fpMapConfig = nullptr;
 
@@ -449,7 +451,8 @@ int ClientConnect(edict_t* pEntity, const char* pszName, const char* pszAddress,
 
 		CClient* pClient = gBotGlobals.m_Clients.GetClientByIndex(iIndex);
 
-		gBotGlobals.m_iJoiningClients[iIndex] = 0;
+		if (iIndex >= 0 && iIndex < MAX_PLAYERS)
+			gBotGlobals.m_iJoiningClients[iIndex] = 0;
 		brief::g_Brief.forgetSlot(iIndex + 1);
 
 		if (pClient)
@@ -549,7 +552,8 @@ int ClientConnect(edict_t* pEntity, const char* pszName, const char* pszAddress,
 			}
 		}
 
-		gBotGlobals.m_iJoiningClients[iIndex] = 1;
+		if (iIndex >= 0 && iIndex < MAX_PLAYERS)
+			gBotGlobals.m_iJoiningClients[iIndex] = 1;
 	}
 
 #ifdef RCBOT_META_BUILD
@@ -569,7 +573,7 @@ void ClientDisconnect(edict_t* pEntity)
 	if (EntityIsCommander(pEntity))
 		gBotGlobals.SetCommander(nullptr);
 
-	if (iIndex < MAX_PLAYERS)
+	if (iIndex >= 0 && iIndex < MAX_PLAYERS)
 		gBotGlobals.m_iJoiningClients[iIndex] = 0;
 
 	brief::g_Brief.forgetSlot(iIndex + 1);
@@ -833,7 +837,7 @@ void ClientCommand(edict_t* pEntity)
 		if (bSayTeamMsg)
 		{
 			// player wants to lead squad?
-			if (std::strncmp(arg1, "form", 4) == 0 &&
+			if (arg1 && std::strncmp(arg1, "form", 4) == 0 &&
 				(std::strncmp(&arg1[4], " up", 3) == 0 || (arg2 && std::strncmp(arg2, "up", 2) == 0)))
 			{
 				// loop through bots in team

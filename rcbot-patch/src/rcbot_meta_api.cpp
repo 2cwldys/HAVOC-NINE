@@ -72,6 +72,8 @@ extern cvar_t bot_gunners_cvar;
 extern cvar_t bot_suppress_cvar;
 extern cvar_t bot_cover_cvar;
 extern cvar_t bot_sight_cvar;
+extern cvar_t bot_bursts_cvar;
+extern cvar_t bot_dodge_cvar;
 //! Holds engine functionality callbacks
 enginefuncs_t g_engfuncs;
 globalvars_t* gpGlobals;
@@ -399,6 +401,8 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS* pFunctionTable, m
 	CVAR_REGISTER(&bot_suppress_cvar);
 	CVAR_REGISTER(&bot_cover_cvar);
 	CVAR_REGISTER(&bot_sight_cvar);
+	CVAR_REGISTER(&bot_bursts_cvar);
+	CVAR_REGISTER(&bot_dodge_cvar);
 	// ask the engine to register the CVARs this plugin uses
 	/*CVAR_REGISTER (&cheesys_cvar_1);
 	CVAR_REGISTER (&cheesys_cvar_2);

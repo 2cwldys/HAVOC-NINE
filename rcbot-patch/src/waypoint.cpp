@@ -1113,7 +1113,7 @@ void WaypointDeletePath(const short path_index, const short del_index)
 // initial call. subsequent calls will return other paths if they exist.)
 int WaypointFindPath(PATH** pPath, int* path_index, const int waypoint_index, const int team)
 {
-	if (pPath == nullptr || path_index == nullptr) //Required to reduce crashes? [APG]RoboCop[CL]
+	if (pPath == nullptr || path_index == nullptr || (*pPath != nullptr && *path_index < 0)) //Required to reduce crashes? [APG]RoboCop[CL]
 	{
 		// Handle error
 		return -1;

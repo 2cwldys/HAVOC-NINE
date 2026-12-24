@@ -590,7 +590,8 @@ void BotClient_TS_WeaponInfo::execute(void* p, const int iIndex)
 		pBot->m_pCurrentWeapon = pBot->m_Weapons.GetWeapon(wpn);
 		pBot->m_pCurrentWeapon->UpdateWeapon(clip);
 		pBot->m_pCurrentWeapon->SetWeapon(id, nullptr);
-		pBot->m_iBotWeapons |= id;
+		if (id >= 0 && id < 32)
+			pBot->m_iBotWeapons |= 1 << id;   // the bit HasWeapon reads (CHANGE 56)
 		pBot->m_pCurrentWeapon->setHasWeapon(true);
 		pBot->m_pCurrentWeapon->setReserve(ammo);
 		pBot->m_pCurrentWeapon->checkMaxClip(clip);
@@ -2209,7 +2210,8 @@ void BotClient_Generic_CurrentWeapon::execute(void* p, const int iIndex)
 					pWeapon->UpdateWeapon(iClip);
 
 				pBot->m_pCurrentWeapon = pWeapon;
-				pBot->m_iBotWeapons |= iId;
+				if (iId >= 0 && iId < 32)
+					pBot->m_iBotWeapons |= 1 << iId;   // the bit HasWeapon reads (CHANGE 56)
 			}
 			if (gBotGlobals.IsNS() && !gBotGlobals.IsConfigSettingOn(BOT_CONFIG_NOT_NS3_FINAL))
 			{
