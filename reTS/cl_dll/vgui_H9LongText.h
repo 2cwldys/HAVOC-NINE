@@ -31,9 +31,8 @@ public:
 			CTFScrollButton::paint();
 			return;
 		}
-		int x = 0, y = 0;
-		localToScreen(x, y);
-		longtext::Arrow(m_look.frame(), (float)x, (float)y, (float)getWide(), (float)getTall(), m_arrow, isArmed());
+		longtext::Arrow(m_look.frame(), 0, 0, // while a panel paints, the engine counts from its corner: a place on the screen would be added twice
+			 (float)getWide(), (float)getTall(), m_arrow, isArmed());
 	}
 
 private:
@@ -52,11 +51,10 @@ public:
 			CTFSlider::paintBackground();
 			return;
 		}
-		int x = 0, y = 0, wide, tall, from, to;
-		localToScreen(x, y);
+		int wide, tall, from, to;
 		getPaintSize(wide, tall);
 		getNobPos(from, to);
-		longtext::Slider(m_look.frame(), (float)x, (float)y, (float)wide, (float)tall, (float)from, (float)to, isVertical());
+		longtext::Slider(m_look.frame(), 0, 0, (float)wide, (float)tall, (float)from, (float)to, isVertical());
 	}
 
 private:
@@ -110,6 +108,20 @@ public:
 		setSize(wide, tall);
 	}
 
+	// The widest of its lines before any is broken
+	float Longest()
+	{
+		float most = 0;
+		for (size_t i = 0; i < m_words.size();)
+		{
+			const size_t e = m_words.find('\n', i);
+			const std::string line = m_words.substr(i, (e == std::string::npos ? m_words.size() : e) - i);
+			most = fmaxf(most, (float)m_look.frame().TextW(line.substr(0, 255).c_str(), cmdui::F_BODY, longtext::TEXT_PX));
+			i = e == std::string::npos ? m_words.size() : e + 1;
+		}
+		return most;
+	}
+
 protected:
 	virtual void paint()
 	{
@@ -121,7 +133,7 @@ protected:
 		int x = 0, y = 0, cx = 0, cy = 0;
 		localToScreen(x, y);
 		m_scroll->getClientClip()->localToScreen(cx, cy);
-		longtext::Lines(m_look.frame(), (float)x, (float)y, (float)Wide(), m_words.c_str(), cmdui::F_BODY, longtext::TEXT_PX, longtext::LINE_H, cmdui::TEXT, (float)cy, (float)(cy + m_scroll->getClientClip()->getTall()));
+		longtext::Lines(m_look.frame(), 0, 0, (float)Wide(), m_words.c_str(), cmdui::F_BODY, longtext::TEXT_PX, longtext::LINE_H, cmdui::TEXT, (float)(cy - y), (float)(cy - y + m_scroll->getClientClip()->getTall()));
 	}
 
 private:

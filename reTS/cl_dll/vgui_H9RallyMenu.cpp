@@ -128,10 +128,8 @@ public:
 			CommandButton::paint();
 			return;
 		}
-		int x = 0, y = 0;
-		localToScreen(x, y);
 		const char key[2] = {getBoundKey(), 0};
-		const carmenu2::Rc r = {(float)x, (float)y, (float)PX(m_drawn.w), (float)PY(m_drawn.h)};
+		const carmenu2::Rc r = {0, 0, (float)PX(m_drawn.w), (float)PY(m_drawn.h)};
 		carmenu2::Painter p(LOOK.frame());
 		p.Button(r, m_words, m_chosen ? carmenu2::B_SEL : (isArmed() ? carmenu2::B_HOT : carmenu2::B_NORMAL), key[0] ? key : nullptr);
 	}
