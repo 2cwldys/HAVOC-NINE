@@ -1295,6 +1295,12 @@ describe("compete: integrity, what the site holds a server to whatever its plugi
   test("an account earns at most xpPerDayMax experience and gains at most eloGainPerDayMax points on the H9 ladder in a UTC day", async () => {
     const t = await fresh({ xpPerDayMax: 200, eloGainPerDayMax: 150 });
     try {
+      // the matches below belong to one UTC day: shortly before midnight, begin with the next one
+      const left = 86400 - (t.sec() % 86400);
+      if (left < 7200) {
+        t.advance(left);
+        await present4(t);
+      }
       const play = async () => {
         const m = await start(t, "match", four(t));
         t.advance(400);
