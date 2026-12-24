@@ -6,6 +6,8 @@
 //   data-h9-presence="online"                     how many are online, as a button; it opens who
 //                                                 they are and where: each server with its map
 //                                                 and players, the web client, the site
+//   data-h9-presence="count"                      how many are online and nothing else: no server, no
+//                                                 name, nothing to open (the landing page)
 //   data-h9-presence="author" data-h9-user="Neo"  a forum post's author: a dot and the state
 //                                                 ("PLAYING ON <server> / <map> (<mode>) / <n>
 //                                                 MIN", "IN THE WEB CLIENT", "ON THE SITE", "LAST
@@ -29,7 +31,7 @@
 //   data-h9-card="Neo" on any element             a click opens Neo's card in a dialog (a click
 //                                                 with Ctrl, Shift, Cmd or the middle button
 //                                                 still follows a link)
-//   data-h9-refresh="30"                          on a "now" or "online" element: seconds between
+//   data-h9-refresh="30"                          on a "now", "online" or "count" element: seconds between
 //                                                 redraws (default 30, at least 15)
 //
 // Elements added later (a forum thread drawn after its fetch) are filled as they appear. The
@@ -594,7 +596,7 @@
 
   // Online now: only how many, as a button that opens who and where. Given the element drawn
   // before, it is brought up to date in place, so it stays open and keeps the keyboard.
-  function renderOnline(data, before) {
+  function renderOnline(data, before, countOnly) {
     style();
     if (!data) return before || el("div", { class: "h9p-online-box" });
     // data.players counts everyone in game, also past what the lists hold
@@ -604,6 +606,10 @@
     // who looks at the site without being signed in: a number of its own (h9web/lib/guests.js)
     const visitors = typeof data.siteGuests === "number" ? DOT + data.siteGuests.toLocaleString("en-US") + (data.siteGuests === 1 ? " guest" : " guests") + " online" : "";
     if (!count) return el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot" }), data.siteGuests ? "0 online" + visitors : "Nobody online right now");
+    if (countOnly) {
+      return el("div", { class: "h9p-online" }, el("i", { class: "h9p-dot " + (playing ? "is-online" : web ? "is-web" : "is-site") }),
+        count.toLocaleString("en-US") + (more ? "+" : "") + " online" + visitors);
+    }
     const box = before && before.matches("details.h9p-who") ? before
       : el("details", { class: "h9p-who" }, el("summary"), el("div", { class: "h9p-who-list" }));
     box.firstChild.replaceChildren(el("i", { class: "h9p-dot " + (playing ? "is-online" : web ? "is-web" : "is-site") }), count.toLocaleString("en-US") + (more ? "+" : "") + " online" + visitors);
@@ -623,7 +629,7 @@
   }
 
   function drawOnline(node, data) {
-    const before = node.firstElementChild, now = renderOnline(data, before);
+    const before = node.firstElementChild, now = renderOnline(data, before, node.getAttribute("data-h9-presence") === "count");
     if (now !== before) node.replaceChildren(now);
   }
 
@@ -874,11 +880,11 @@
       }));
     }
 
-    const live = of("now").concat(of("online"));
+    const live = of("now").concat(of("online"), of("count"));
     if (live.length) {
       const draw = () => fetchNow().then((data) => {
         for (const n of of("now")) if (data || !n.childNodes.length) n.replaceChildren(renderNow(data));
-        for (const n of of("online")) if (data || !n.childNodes.length) drawOnline(n, data);
+        for (const n of of("online").concat(of("count"))) if (data || !n.childNodes.length) drawOnline(n, data);
       });
       work.push(draw());
       for (const n of live) refreshEvery(n, () => fetchNow().then((data) => {

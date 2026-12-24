@@ -115,6 +115,18 @@ describe("havoc9.org: the ELO figure beside the career badge", () => {
     P = ctx.H9Presence;
   });
 
+  test("the landing page: how many are online, no server, no name, nothing to open", () => {
+    const data = { players: 2, guests: 1, siteGuests: 3, web: [], elsewhere: [], site: [{ username: "Zed" }],
+      servers: [{ server: { name: "A Server's Name", address: "1.2.3.4:27015" }, map: "h9_tsrp_hive", players: [{ username: "Neo" }, { username: "Trin" }], guestCount: 1 }] };
+    const line = P.renderOnline(data, null, true);
+    assert.match(line.textContent, /^4 online.*3 guests online$/);
+    assert.ok(!/Server|Neo|Trin|Zed|hive/.test(line.textContent), line.textContent);
+    assert.equal(line.tag, "div", "a line, not a list that opens");
+    const home = fs.readFileSync(path.join(SITE, "index.html"), "utf8");
+    assert.match(home, /data-h9-presence="count"/);
+    assert.doesNotMatch(home, /data-h9-presence="(online|now)"/);
+  });
+
   test("a rating in thousands: one decimal under 10K, a .0 dropped, whole thousands from 10K", () => {
     const cases = [
       [1234, "1.2K"], [1000, "1K"], [1050, "1.1K"], [850, "0.9K"], [999, "1K"], [5000, "5K"], [5049, "5K"],
