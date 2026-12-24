@@ -35,6 +35,7 @@ public:
 	void Reset() override;
 	void Think() override; // the melee bar's regeneration, the heartbeat and the breathing (client.dll @0x1004ce10)
 	void PlayLoop(int channel, const char* sample, float volume, int flags); // heartbeat1.wav or breathe2.wav
+	void PlayBreath(float volume, int flags); // H9: a man's, a woman's or a droid's own
 	bool MsgFunc_WeaponInfo(const char* pszName, int iSize, void* pbuf);
 	bool MsgFunc_KFuPower(const char* pszName, int iSize, void* pbuf);
 	// The predicted gun's clip, fire mode and attachments (CTSGun::UpdateClientData, client side).
