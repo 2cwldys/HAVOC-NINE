@@ -45,7 +45,7 @@ SUBDIRS = ['strategy']
 
 # The topics of Home and the sidebar, in order: the first rule a page's name matches puts it there
 TOPICS = [
-    ('Playing and commands', r'^(COMMANDS|CVARS|GAME_MODES|CLASSES|ASSAULT|CAPTURE_THE_FLAG|WEAPON_DAMAGES|LOADOUT_REWORK|RADIO|'
+    ('Playing and commands', r'^(COMMANDS|CVARS|GAME_MODES|CLASSES|ASSAULT|CAPTURE_THE_FLAG|DUEL|WEAPON_DAMAGES|LOADOUT_REWORK|RADIO|'
                              r'TEXT_TO_SPEECH|WEATHER|CHAT_BUBBLES|FIRST_PERSON|CONTEXT_ANIMATIONS|INTRO_VIDEO|CUSTOM_.*|'
                              r'H9_VGUI|BOT_OBJECTIVES|PLAYER_LIMIT_128|NEW_RENDERER|RAGDOLLS)$'),
     ('Strategy mode', r'^STRATEGY(_.*)?$'),

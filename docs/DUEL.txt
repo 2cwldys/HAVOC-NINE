@@ -1,0 +1,144 @@
+DUEL -- one against one: how it plays, every setting, and how to make a map
+===========================================================================
+
+ts_duel.amxx, over The Specialists' own deathmatch rules. Maps named ts_duel_<name>. The shipped map is ts_duel_katanadojo; the script that
+makes it, export-map\ts_duel_katanadojo\build.mjs, is the worked example of this page. COMMANDS.txt (KATANA and DUEL) has the same settings as
+rows.
+
+
+1. HOW IT PLAYS
+---------------
+
+  Nobody can attack or hurt anybody until two players have agreed to a duel.
+
+  The menu       M (arp_menu), or /duel in chat. A small window says so to everybody who comes in.
+                   1  Begin a duel     the scoreboard comes up with the mouse free. Click a name. Grey with DUEL beside it: he is fighting,
+                                       and a click watches him instead
+                   2  Watch a duel     a spectator inside that duel until it is over
+                   3  Group room       everybody who chose it sees everybody else there and may fight for practice; nothing of it counts
+                   4  Attack and block how cuts and guards are aimed, and what is shown of them
+                   0  Hide
+  The question   a player gets a window with ACCEPT and DECLINE for 12 seconds; a bot says yes at once. /duel <part of a name> asks too.
+  The kinds      katana; hand to hand (no blade); specialist (katana, and the kung fu powerup from the start).
+  The duel       both are put on their marks, healed and held while duel_countdown runs, then they fight until one falls or duel_limit
+                 is over (a draw). Who leaves the square brings BOTH back to their marks, health as it is: "Stay in the battle".
+  Instances      every duel is by itself on the one server: its two see, hear and touch nobody else, nor anybody them. Up to 29 at once,
+                 on servers of up to 128 players.
+  Weapons        katana and fists. Every other weapon is taken away and nothing can be bought. A katana that is dropped or knocked away
+                 is gone until the next duel or respawn.
+  Career         between two players signed in to havoc9.org a duel counts: duelXp for the winner, duelLossXp for the loser
+                 (H9_COMPETITIVE.txt, 8a). A duel with a bot and the group room give nothing.
+
+
+2. THE KATANA IN SHORT
+----------------------
+
+  Hold attack    the blade goes up on the side the cut will come from; let go to cut. A quick click does 0.3 times the katana's damage, a cut
+                 held 0.6 seconds 1.6 times.
+  Hold guard     the right mouse button or R. It stops only what comes from the side it faces.
+  Guard + middle throws the katana. The middle mouse button alone dives, as ever.
+  The side       flick the mouse, or the movement keys: cl_h9_blade_dir in the menu's "Attack and block". Up or W is overhead, down or S a thrust.
+  The arrows     a purple arrow around the crosshair is a cut that comes: guard to that side, and it turns green. h9_duel_indicators 0 takes
+                 them away for everybody on the server.
+  Two at once    cuts that meet clash and hurt nobody.
+  Stamina        cuts, guards and blocks take it. With none left the guard falls, and the next blow knocks the katana away.
+  h9_blade 0     The Specialists' own katana.
+
+
+3. SETTINGS
+-----------
+
+  In the map's mapconfig (section 5) or server.cfg. In brackets the default, then what the dojo sets where that differs.
+
+  duel_enabled        (1)       1: Duel on maps called ts_duel_<name>. 2: on every map. 0: never. Read as a map loads, so set it in server.cfg
+  duel_bots           (1, 9)    bots kept on the map while somebody plays. One place always stays open for a player
+  duel_auto           (0, 4)    duels the bots keep going among themselves; each takes two of duel_bots
+  duel_countdown      (10)      seconds from the yes to the fight
+  duel_limit          (180)     seconds until a draw, 0 never
+  duel_powerups       (0)       1: players may use powerups and slow motion. Bots never do
+  h9_duel_indicators  (1)       0: no arrows and no guard marks
+  h9_blade            (1)       0: The Specialists' own katana
+  h9_blade_bot_parry  (50)      how often of a hundred a bot guards the right side
+
+
+4. MAKING A MAP: WHAT GOES INTO IT
+----------------------------------
+
+  Any GoldSrc map editor will do. No entity of ours is needed: four info_target entities with the names below are all the plugin looks for.
+  The map also works without them, with less.
+
+  The name            ts_duel_<name>. That alone switches the mode on, and gives the map its name in the server list and on Discord's card.
+
+  h9_dojo_a           info_target, targetname h9_dojo_a: the first duellist's mark. Its origin is the player's MIDDLE: put it 37 units over the
+                      floor, or he starts in the ground. Its angles are the way he looks: "0 0 0" is along +x.
+  h9_dojo_b           the same for the second, looking at the first ("0 180 0").
+                      600 units apart is good. Keep them within 900: a bot closes in on nobody further away.
+                      Without the marks both fight from where they stand.
+
+  h9_ring_a           info_target, targetname h9_ring_a: one corner of the square.
+  h9_ring_b           the opposite corner. Only x and y are read, so the height does not matter; the square's sides run along the map's axes. The
+                      marks must lie inside it, or the duel puts both back without end.
+                      Without the two corners there is no square, and duellists may go anywhere.
+
+  info_player_start            one, as in every map.
+  info_player_deathmatch       eight or more. People who fight no duel stand there. They pass through each other, so a few do for many players.
+
+  In an editor's text form:
+
+      { "classname" "info_target" "targetname" "h9_dojo_a" "origin" "-300 0 37" "angles" "0 0 0" }
+      { "classname" "info_target" "targetname" "h9_dojo_b" "origin" "300 0 37" "angles" "0 180 0" }
+      { "classname" "info_target" "targetname" "h9_ring_a" "origin" "-384 -256 8" }
+      { "classname" "info_target" "targetname" "h9_ring_b" "origin" "384 256 200" }
+
+  The floor of the square     flat, with nothing to stand on or to fall into, and lit so that the blades can be read. Show its edge: mats, a line,
+                              another floor. The dojo's hall is about 1,000 units wide.
+  A healing pool (optional)   a trigger_hurt with a negative dmg ("-10" is ten health in a second). The plugin keeps it from healing
+                              anybody who is in a duel. The dojo has one in water, behind a func_door that a func_button opens with E.
+  Doors, music, sprites       stock entities, seen and heard by everybody. Every duel uses the same map: what one player opens is open for
+                              all. So keep doors and buttons out of the square.
+  Leave out                   ts_powerup and weapons on the ground: the plugin takes them away unless duel_powerups is 1.
+
+
+5. MAKING A MAP: THE FILES BESIDE IT
+------------------------------------
+
+  ts\maps\ts_duel_<name>.bsp          the map.
+  ts\maps\ts_duel_<name>.txt          a few words for the server's map text (optional).
+  ts\mapconfigs\ts_duel_<name>.cfg    its settings, run once the map is up (GAME_MODES.txt, 4):
+
+      echo "[h9_autoconfig] ts_duel_<name>.cfg applied"
+      duel_bots 9
+      duel_auto 4
+      duel_countdown 10
+      duel_limit 180
+      duel_powerups 0
+      h9_blade 1
+      h9_duel_indicators 1
+      mp_teamplay 0
+      mp_timelimit 0
+      mp_fraglimit 0
+
+  ts\addons\rcbot\waypoints\ts\ts_duel_<name>.rcw    waypoints for the bots. In a duel the game library moves them, but make some as for any map.
+  ts\gfx\h9maps\ts_duel_<name>.png                    the loading picture (LOADING_PICTURES.txt; optional).
+
+  The plugin        ts_duel.amxx, already in configs\plugins.ini. It does nothing on other maps. Its helpers there: h9_compete.amxx (career),
+                    h9_presence.amxx (server list, Discord), h9_shovemod.amxx (keeps E free on Duel maps).
+  Authentication    ts_duel.amxx is on the official plugin list (H9XASH\presets\official-preset.json). A changed copy makes the server
+                    read as modified, and its duels then give no career experience.
+
+
+6. TRYING IT
+------------
+
+  1. Start a game with 8 or more player slots on the map. Bots join one by one, three seconds apart.
+  2. M, 1, click a bot, pick katana. Both should stand on their marks, looking at each other, and be held until FIGHT.
+  3. Walk out of the square: both go back, with "Stay in the battle".
+  4. M, 2: watch a duel of two bots. You should see only those two.
+
+  If                                       then
+  no menu on M                             the map's name does not begin with ts_duel_, or duel_enabled is 0
+  a duellist stuck in the floor or a wall  the mark lies too low (37 over the floor) or too near a wall (16 units and more)
+  both go back all the time                a mark lies outside the square
+  nobody is sent back                      one of h9_ring_a and h9_ring_b is missing or misspelt
+  they look away from each other           the marks' angles
+  no bots                                  duel_bots 0, or no free slots: one always stays open
