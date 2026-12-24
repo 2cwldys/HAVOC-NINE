@@ -800,6 +800,10 @@ new bool:g_cloak_nodraw[MAXPL]; // the EF_NODRAW on him is the cloak's, for RCBo
 new bool:g_carrying[MAXPL];    // he carries a mode's objective (a CTF flag, the uplink), as tsm_set_carrying last told: .cloak is refused
 
 new bool:g_flashlight[MAXPL];  // .light toggle, forced regardless of held weapon
+new bool:g_have_ws = true;     // the TS module has ts_weaponstate
+#define TSM_PACKS_MENU "TSM Packs"
+#define TSM_PACKS_PANEL "tsm.packs"
+new g_packs_menuid, bool:g_packs_up[MAXPL], g_packs_drawn[MAXPL][256]; // the menu key's window (packs_menu)
 new bool:g_ammo_used[MAXPL];   // .ammo used this round already -- once per round, reset in lives_reset_round()
 
 // Saved presentation, so a player is always restorable.
@@ -6386,11 +6390,16 @@ public plugin_natives()
 }
 
 /// A missing rtv_* native is allowed, and a call to it answers 0: the match mode runs without
-/// ts_rtv. Any other missing native still stops the plugin loading.
+/// ts_rtv. So is ts_weaponstate, with an older TS module. Any other missing native still stops the plugin loading.
 public native_filter(const name[], index, trap)
 {
 	if (equal(name, "rtv_", 4))
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "ts_weaponstate"))   // an older TS module: gun_carried
+	{
+		g_have_ws = false;
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
@@ -7546,6 +7555,8 @@ public plugin_init()
 	register_menucmd(g_class_menuid, 1023, "class_menu_key");
 	g_rp_menuid = register_menuid(TSM_RP_MENU);
 	register_menucmd(g_rp_menuid, 1023, "rp_menu_key");
+	g_packs_menuid = register_menuid(TSM_PACKS_MENU);
+	register_menucmd(g_packs_menuid, 1023, "packs_menu_key");
 	// H9 VGUI: the panels standing for those two menus are tsm.side and tsm.class; this also
 	// registers h9_vgui, the server's switch for them (h9_vgui.inc).
 	h9vgui_init("tsm");
@@ -7624,6 +7635,7 @@ public plugin_init()
 		log_amx("[TSM] This game has 1 player slot (maxplayers 1): TS plays it as single-player, where the fire click that spawns a player restarts the map. Start it with maxplayers 2 or more: Create Game, or maxplayers 32 then map <name> in the console.");
 	}
 	register_clcmd("stim", "cmd_stim_console");
+	register_clcmd("arp_menu", "cmd_packs_menu");   // the menu key, M
 	register_clcmd("turret", "cmd_turret_console");
 	register_clcmd("pickup", "cmd_pickup_console");
 	register_clcmd("transporter", "cmd_transporter_console");
@@ -10272,6 +10284,162 @@ cmd_stim(id)
 public cmd_stim_console(id)
 {
 	return cmd_stim(id);
+}
+
+/*
+ * THE MENU KEY (M, the client command arp_menu) in a match: a small window with the two packs everybody has once a round, the
+ * stimpack (.stim) and the ammo pack (.ammo). The left wrist is up while it is open, with its light and beam, in his own view and to
+ * the others (docs/CONTEXT_ANIMATIONS.txt). The key passes on where another plugin has a menu on it: Strategy's maps, Duel's and,
+ * with the match mode off, Apollo RP's.
+ */
+public cmd_packs_menu(id)
+{
+	if (!get_pcvar_num(g_cv_enabled) || equali(g_mapname, "h9_st_", 6) || equali(g_mapname, "ts_duel_", 8))
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (g_packs_up[id])
+	{
+		packs_close(id);
+		return PLUGIN_HANDLED;
+	}
+	if (!player_in_play(id))
+	{
+		center_tell(id, "You have to be in play to use your packs.");
+		return PLUGIN_HANDLED;
+	}
+	new menu, keys;
+	if (get_user_menu(id, menu, keys) && menu != 0)
+	{
+		return PLUGIN_HANDLED;   // a vote, the side or the class menu: answered first
+	}
+	g_packs_up[id] = true;
+	g_packs_drawn[id][0] = 0;
+	packs_menu(id);
+	server_cmd("h9_anim on 1");   // a map starts with the contextual animations off
+	server_cmd("h9_anim menu %d 1", id);
+	return PLUGIN_HANDLED;
+}
+
+packs_row(text[], size, key, flags, const label[], const detail[])
+{
+	new line[96];
+	formatex(line, charsmax(line), "%s%s%d. %s  \d%s^n", (flags & H9V_GAP) ? "^n" : "", (flags & H9V_OFF) ? "\d" : "\w", key % 10, label, detail);
+	add(text, size, line);
+	h9vgui_menu_row(key, flags, label, detail);
+}
+
+packs_menu(id)
+{
+	new text[256], says[40], keys = 1 << 9;
+	new ci = resolved_class(id) - 1;
+	new maxhp = (ci >= 0 && ci < g_class_count) ? max(g_class_hp[ci], 1) : 100;
+	h9vgui_menu_begin(TSM_PACKS_PANEL, "Packs");
+	copy(text, charsmax(text), "\yPacks^n^n");
+
+	new bool:can = false;
+	if (!get_pcvar_num(g_cv_stim))
+		copy(says, charsmax(says), "not on this server");
+	else if (ci >= 0 && g_class_perk[ci] == TSM_PERK_MECH)
+		copy(says, charsmax(says), "not for a Mech");
+	else if (g_stim_used[id])
+		copy(says, charsmax(says), "used this round");
+	else if (get_user_health(id) >= maxhp)
+		copy(says, charsmax(says), "full health");
+	else
+	{
+		can = true;
+		formatex(says, charsmax(says), "+%d to %d health", max(get_pcvar_num(g_cv_stimmin), 1), max(get_pcvar_num(g_cv_stimmax), max(get_pcvar_num(g_cv_stimmin), 1)));
+	}
+	if (can)
+		keys |= 1 << 0;
+	packs_row(text, charsmax(text), 1, can ? 0 : H9V_OFF, "Stimpack", says);
+
+	can = false;
+	if (g_ammo_used[id])
+		copy(says, charsmax(says), "used this round");
+	else if (g_state != ST_LIVE || g_frozen[id])
+		copy(says, charsmax(says), "in a live round");
+	else
+	{
+		can = true;
+		copy(says, charsmax(says), "+25 rounds a gun");
+	}
+	if (can)
+		keys |= 1 << 1;
+	packs_row(text, charsmax(text), 2, can ? 0 : H9V_OFF, "Ammo pack", says);
+	packs_row(text, charsmax(text), 10, H9V_GAP, "Close", "M");
+
+	if (equal(text, g_packs_drawn[id]))
+	{
+		return;
+	}
+	copy(g_packs_drawn[id], charsmax(g_packs_drawn[]), text);
+	h9vgui_menu_send(id, keys, text, -1, TSM_PACKS_MENU);
+}
+
+/// The window is gone from his screen, or goes with it (shut): the wrist comes down.
+packs_close(id, bool:shut = true)
+{
+	if (!g_packs_up[id])
+	{
+		return;
+	}
+	g_packs_up[id] = false;
+	g_packs_drawn[id][0] = 0;
+	server_cmd("h9_anim menu %d 0", id);
+	if (!shut || !is_user_connected(id))
+	{
+		return;
+	}
+	new menu, keys;
+	if (get_user_menu(id, menu, keys) && menu == g_packs_menuid)
+	{
+		if (h9vgui_supported(id))
+		{
+			h9vgui_close(id, TSM_PACKS_PANEL);
+		}
+		show_menu(id, 0, "^n", 1);
+	}
+}
+
+public packs_menu_key(id, key)
+{
+	packs_close(id, false);
+	if (key == 0)
+	{
+		cmd_stim(id);
+	}
+	else if (key == 1)
+	{
+		cmd_ammo(id);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// Once a second: the rows follow what he can still use; another menu in its place, or his death, ends it.
+packs_tick()
+{
+	new menu, keys;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!g_packs_up[id])
+		{
+			continue;
+		}
+		if (!is_user_connected(id) || !player_in_play(id))
+		{
+			packs_close(id);
+		}
+		else if (!get_user_menu(id, menu, keys) || menu != g_packs_menuid)
+		{
+			packs_close(id, false);
+		}
+		else
+		{
+			packs_menu(id);
+		}
+	}
 }
 
 /*
@@ -14413,6 +14581,13 @@ public cmd_light(id)
 	client_print(id, print_chat, "[TSM] Flashlight %s.", g_flashlight[id] ? "ON" : "off");
 }
 
+/// He carries this gun. False for every gun where the game library or the TS module cannot say (ts_weaponstate).
+bool:gun_carried(id, w)
+{
+	new gun[TSWS_SIZE];
+	return g_have_ws && ts_weaponstate(id, w, gun) != 0;
+}
+
 /*
  * .ammo -- +25 spare rounds to every gun the player carries, once per round.
  *
@@ -14459,9 +14634,16 @@ public cmd_ammo(id)
 	// share one baseline, which is what keeps the +25 per-caliber once.
 	new pre[TSW_MININGLASER + 1];
 	new top = top_weapon_id();
+	// Only the guns he carries: the game takes spare rounds of any caliber from whoever has a gun at all, so all of them used to be
+	// filled, and a player whose own guns were full spent the pack on none of them.
+	new bool:some = false;
+	for (new w = 1; w <= top && !some; w++)
+	{
+		some = is_gun_id(w) && gun_carried(id, w);
+	}
 	for (new w = 1; w <= top; w++)
 	{
-		if (!is_gun_id(w))
+		if (!is_gun_id(w) || (some && !gun_carried(id, w)))
 		{
 			continue;
 		}
@@ -14477,7 +14659,7 @@ public cmd_ammo(id)
 	new rounds = 0, guns = 0, full = 0;
 	for (new w = 1; w <= top; w++)
 	{
-		if (!is_gun_id(w))
+		if (!is_gun_id(w) || (some && !gun_carried(id, w)))
 		{
 			continue;
 		}
@@ -27676,7 +27858,7 @@ public cmd_commands(id, level, cid)
 
 	static const clcmds[][] = {
 		"say", "say_team", "tkw", "tka", "tki", "rst_cfg", "cashala", "tsm_model",
-		"stim", "turret", "pickup", "tsm_mechtest", "usepowerup", "powerup", "say .class",
+		"stim", "arp_menu", "turret", "pickup", "tsm_mechtest", "usepowerup", "powerup", "say .class",
 		"say .team", "say .menu", "say .roam", "tsm_music", "tsm_deathsounds", "jointeam", "changeteam", "drop"
 	};
 
@@ -32192,6 +32374,7 @@ player_left(id)
 
 public client_disconnected(id)
 {
+	packs_close(id, false);
 	player_left(id);
 }
 
@@ -34364,6 +34547,7 @@ public cmd_loadout(id, level, cid)
 public task_tick()
 {
 	watch_enabled();
+	packs_tick();
 	end_watchdog();
 	objmarks_update();
 	objglow_update();
