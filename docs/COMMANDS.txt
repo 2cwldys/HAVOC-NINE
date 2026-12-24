@@ -10386,9 +10386,13 @@ st_side4_picture          ""         the same, side 4
  middle mouse button) while on guard throws the katana. A raised cut and a guard
  stop the stamina from refilling. With none left the guard falls, and the next
  blow takes the katana out of his hands. Punches and kicks go through a guard.
- A guard also stops a knife from any side. A knife's own block does not stop a katana: it takes off as
- much as the smaller blade is worth, and the rest gets through (a combat knife lets a third of a katana's
- blow pass, a seal knife a little over half), without a parry. Only two katanas clash.
+ A guard also stops a knife from any side. Only two katanas clash.
+ The combat knife and the seal knife guard in the same way, with one hand: hold +attack2 or +reload, and
+ +alt1 while on guard throws the knife. Hold the attack key to go on stabbing at The Specialists' own pace; a
+ knife has no held cut and no sides to its stabs. Against a katana a knife must guard the side the cut comes
+ from, and still only takes off as much as the smaller blade is worth: a combat knife lets a third of the
+ blow pass, a seal knife a little over half, without a parry. On the wrong side the whole blow lands.
+ Another knife it stops in full.
  In Adventure every blade, club and staff that is swung as the katana has this too, with its own damage
  and stamina, and guards against the monsters' and soldiers' melee blows; the higher the skill the weapon
  uses, the less a block costs (docs\MSSCRIPT.txt).
@@ -10397,8 +10401,9 @@ st_side4_picture          ""         the same, side 4
  h9_blade                  1          1: the katana cuts and guards in four
                                       directions (left, right, overhead,
                                       thrust), in every mode, Roleplay and
-                                      Adventure too. 0: The Specialists 3.0's
-                                      own katana everywhere
+                                      Adventure too, and the knives guard in
+                                      them. 0: The Specialists 3.0's own katana
+                                      and knives everywhere
  h9_blade_strike           0.15       seconds from letting go of the attack key
                                       to the hit; two who cut within it of each
                                       other clash and neither is hurt

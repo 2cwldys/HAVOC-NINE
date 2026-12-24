@@ -43,9 +43,10 @@ rows.
   The arrows     a purple arrow around the crosshair is a cut that comes: guard to that side, and it turns green. h9_duel_indicators 0 takes
                  them away for everybody on the server.
   Two at once    cuts that meet clash and hurt nobody.
-  Knives         a guard stops a knife from any side. A knife's block only takes its share off a katana's blow; the rest gets through.
+  Knives         hold attack to go on stabbing. Guard and throw work as with the katana, one-handed. A guard stops a knife from any side; a
+                 knife's guard, on the right side, only takes its share off a katana's blow, and the rest gets through.
   Stamina        cuts, guards and blocks take it. With none left the guard falls, and the next blow knocks the katana away.
-  h9_blade 0     The Specialists' own katana.
+  h9_blade 0     The Specialists' own katana and knives.
 
 
 3. SETTINGS
@@ -60,7 +61,7 @@ rows.
   duel_limit          (180)     seconds until a draw, 0 never
   duel_powerups       (0)       1: players may use powerups and slow motion. Bots never do
   h9_duel_indicators  (1)       0: no arrows and no guard marks
-  h9_blade            (1)       0: The Specialists' own katana
+  h9_blade            (1)       0: The Specialists' own katana and knives
   h9_blade_bot_parry  (50)      how often of a hundred a bot guards the right side
 
 

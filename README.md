@@ -64,7 +64,7 @@ repository as a git submodule of its own repository.
 > - `h9_customweapons 0` gives TS 3.0's own weapons.
 > - `h9_customhands 0` gives its own hands.
 > - `h9_customvgui 0` gives its own look: its menus and scoreboard, the HUD and crosshair, and the console in TS 3.0's colours.
-> - `h9_blade 0` gives its own katana: TS 3.0's cuts, block and throw. 1 (the default) is HAVOC 9's directional katana combat: aimed cuts, held guards, charged swings and stamina. It is the server's setting.
+> - `h9_blade 0` gives its own katana and knives: TS 3.0's cuts, block and throw. 1 (the default) is HAVOC 9's directional katana combat: aimed cuts, held guards, charged swings and stamina. Knives get the same guards, one-handed. It is the server's setting.
 > - `h9_newrenderer 0` (the default) gives its own renderer; 1 turns on HAVOC 9's: per-pixel light, reflections, shadows and water.
 > - The H9 game modes run only on maps named for them (`h9_te_`, `h9_siege_` and so on), and a race only on a map with a `race_rules` entity. Any other map plays as TS plays it.
 >

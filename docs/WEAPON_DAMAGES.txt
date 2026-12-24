@@ -209,7 +209,9 @@ full bar and x0.5 at an empty one (the kung-fu blows are flat). A fist or a blad
                       with h9_blade 1 (the default; in every mode): a cut aimed with
                       a click does x0.3 of it (14), one held 0.6 s or longer x1.6 (72); between
                       0.2 and 0.6 s it grows with the time held (docs\COMMANDS.txt, KATANA). On a
-                      knife's block x0.33 of the blow passes (Combat Knife), x0.56 (Seal Knife)
+                      knife's guard of the right side x0.33 of the blow passes (Combat Knife), x0.56
+                      (Seal Knife); on the wrong side all of it. A knife's own damage is the same
+                      with h9_blade 0 and 1
                       slash, ducking                            65
                       slash while moving backward               75, swung behind the player
                       slash in the air                          speed x 2/13, from 35 to 55
