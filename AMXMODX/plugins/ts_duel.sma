@@ -42,6 +42,8 @@
 #define KUNGFU 36
 #define ASK_PANEL "duel.ask"
 #define STAY_PANEL "duel.stay"
+#define KEY_PANEL "duel.key"	// says which key opens the menu, once, to who comes in
+#define TASK_KEY 4200
 #define ASK_MENU "Duel Ask"
 #define LOBBY_PANEL "duel.lobby"
 #define LOBBY_MENU "Duel Lobby"
@@ -185,6 +187,9 @@ public client_putinserver(id)
 	g_set[id] = { -1, -1, -1, -1 }
 	g_hint[id] = 0.0
 	g_board[id] = false
+	remove_task(TASK_KEY + id)
+	if (!is_user_bot(id) && g_on)
+		set_task(6.0, "tell_key", TASK_KEY + id)
 	g_tag[id] = g_award[id] = 0
 	clear(id)
 	rest(id, true) // his own game knows the Duel mode by it, from the first moment on
@@ -304,6 +309,22 @@ bool:outside(id)
 	new Float:at[3]
 	pev(id, pev_origin, at)
 	return at[0] < g_ringLow[0] || at[0] > g_ringHigh[0] || at[1] < g_ringLow[1] || at[1] > g_ringHigh[1]
+}
+
+public tell_key(id)
+{
+	id -= TASK_KEY
+	if (!is_user_connected(id))
+		return
+	if (!h9vgui_supported(id))
+	{
+		client_print(id, print_chat, "[Duel] Press M to open the duel menu")
+		return
+	}
+	h9vgui_close(id, KEY_PANEL)
+	h9vgui_panel(id, KEY_PANEL, 0, H9V_T, 0, 56, 300, 44, "#panel", 8)
+	h9vgui_label(id, KEY_PANEL, 1, H9V_T, 0, 9, 284, 26, "Press M to open the duel menu", H9V_FONT_TITLE, H9V_CENTRE)
+	h9vgui_commit(id, KEY_PANEL)
 }
 
 stay(id)
