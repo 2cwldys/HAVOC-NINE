@@ -216,7 +216,7 @@ new Float:g_spawnprot_until[MAXPL];       // when a player's protection ends (0.
 #define TSM_TPAD_NAME      "tsm_tpad"
 #define TSM_TPAD_MDL_1     "models/tsm_tpad_1.mdl"
 #define TSM_TPAD_MDL_2     "models/tsm_tpad_2.mdl"
-#define TSM_TPAD_MAX       16
+#define TSM_TPAD_MAX       64
 #define TSM_TASK_TPAD      90600   // clear of the turret glow tasks, which run from TSM_TASK_TURRET + 1 up, one a turret slot
 #define TSM_TPAD_PLACE_SND "buttons/blip1.wav"
 #define TSM_TPAD_JUMP_SND  "tsm_tpad/hum.wav"   // a faint wavering hum (modelling/make-transporter-sound.py)
@@ -1313,34 +1313,34 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 // the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns. Nor is
 // the mining laser (45), a tool: Apollo RP's Dock Master sells it and its Crafting Bench makes it, nor the held flashlight (46),
 // Apollo RP's Flashlight item in the hand.
-new const TSM_LR_PRICE[53] =
+new const TSM_LR_PRICE[54] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SLOTS[53] =
+new const TSM_LR_SLOTS[54] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SUPPORT[53] =
+new const TSM_LR_SUPPORT[54] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[53][] =
+new const TSM_LR_NAME[54][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", ""
+	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", "", ""
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -6280,6 +6280,11 @@ public plugin_natives()
 	register_native("tsm_bar_shown",     "native_bar_shown");
 	register_native("tsm_state",         "native_state");
 	register_native("tsm_side_of",       "native_side_of");
+	register_native("tsm_tpad_on",       "native_tpad_on");      // the transporter pads, for Strategy's teleporter kit (st_tpad)
+	register_native("tsm_tpad_stand",    "native_tpad_stand");
+	register_native("tsm_tpad_count",    "native_tpad_count");
+	register_native("tsm_tpad_owner",    "native_tpad_owner");
+	register_native("tsm_tpad_take",     "native_tpad_take");
 	register_native("tsm_bot_side",      "native_bot_side");
 	register_native("tsm_set_bot_side",  "native_set_bot_side");
 	register_native("tsm_fog",           "native_fog");
@@ -19557,7 +19562,7 @@ tpad_sprite(const name[], side, Float:org[3], Float:ang[3], Float:fps, Float:sca
 		return 0;
 	}
 	new path[48];
-	formatex(path, charsmax(path), "sprites/tsm_tpad_%s_%d.spr", name, side);
+	formatex(path, charsmax(path), "sprites/tsm_tpad_%s_%d.spr", name, (side == 1 || side == 3) ? 1 : 2);
 	engfunc(EngFunc_SetModel, ent, path);
 	set_pev(ent, pev_spawnflags, 1);     // starts on
 	set_pev(ent, pev_framerate, fps);
@@ -19580,7 +19585,7 @@ tpad_arrow(side, Float:org[3], Float:ang[3])
 		return 0;
 	}
 	new path[48];
-	formatex(path, charsmax(path), "models/tsm_tpad_arrow_%d.mdl", side);
+	formatex(path, charsmax(path), "models/tsm_tpad_arrow_%d.mdl", (side == 1 || side == 3) ? 1 : 2);
 	engfunc(EngFunc_SetModel, ent, path);
 	set_pev(ent, pev_solid, SOLID_NOT);
 	set_pev(ent, pev_movetype, MOVETYPE_NONE);
@@ -19731,21 +19736,6 @@ cmd_transporter(id)
 		center_tell(id, "Your %d transporters are set.", per);
 		return;
 	}
-	new k = -1;
-	for (new j = 0; j < TSM_TPAD_MAX; j++)
-	{
-		if (!g_tpad[j])
-		{
-			k = j;
-			break;
-		}
-	}
-	if (k < 0)
-	{
-		client_print(id, print_chat, "[TSM] No more transporters can stand on this map.");
-		center_tell(id, "No more transporters on this map.");
-		return;
-	}
 	// Under his feet: down from his origin to the floor, on his own level ground.
 	new Float:org[3], Float:down[3], Float:spot[3], Float:frac;
 	pev(id, pev_origin, org);
@@ -19761,6 +19751,42 @@ cmd_transporter(id)
 		return;
 	}
 	get_tr2(0, TR_vecEndPos, spot);
+	if (!tpad_stand(id, side, spot, true))
+	{
+		return;
+	}
+	g_tpad_placed[id]++;
+	if (tpad_count(id) >= 2)
+	{
+		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). The pair is live: your side can step on either to reach the other.", g_tpad_placed[id], per);
+		center_tell(id, "Transporter set: the pair is live.");
+	}
+	else
+	{
+		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). Set a second one to link them; .pickup packs one up.", g_tpad_placed[id], per);
+		center_tell(id, "Transporter set (%d of %d).", g_tpad_placed[id], per);
+	}
+}
+
+/// A pad of id's for a side with its middle at spot, on the floor: its entity, 0 when it cannot stand there (he is told why). lift: it goes
+/// under his own feet and he is put onto it (.transporter); else he may not stand in it either (Strategy's teleporter kit, laid ahead).
+tpad_stand(id, side, const Float:spot[3], bool:lift)
+{
+	new k = -1;
+	for (new j = 0; j < TSM_TPAD_MAX; j++)
+	{
+		if (!g_tpad[j])
+		{
+			k = j;
+			break;
+		}
+	}
+	if (k < 0)
+	{
+		client_print(id, print_chat, "[TSM] No more transporters can stand on this map.");
+		center_tell(id, "No more transporters on this map.");
+		return 0;
+	}
 	// No two on one spot.
 	for (new j = 0; j < TSM_TPAD_MAX; j++)
 	{
@@ -19772,14 +19798,14 @@ cmd_transporter(id)
 			{
 				client_print(id, print_chat, "[TSM] A transporter already stands there.");
 				center_tell(id, "A transporter already stands there.");
-				return;
+				return 0;
 			}
 		}
 	}
 	// Nobody of either side may be standing where the pad goes (it is solid: it would trap him), the engineer aside, who is lifted onto it.
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (p == id || !is_user_alive(p))
+		if ((lift && p == id) || !is_user_alive(p))
 		{
 			continue;
 		}
@@ -19789,19 +19815,19 @@ cmd_transporter(id)
 		{
 			client_print(id, print_chat, "[TSM] Someone is standing there.");
 			center_tell(id, "Someone is standing there.");
-			return;
+			return 0;
 		}
 	}
 	// A func_breakable made without spawning, like the turret: fw_obj_dmg hands its wounds to tpad_damage.
 	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "func_breakable"));
 	if (!pev_valid(ent))
 	{
-		return;
+		return 0;
 	}
 	set_pev(ent, pev_targetname, TSM_TPAD_NAME);
 	set_pev(ent, pev_classname, "transporter");
 	set_pev(ent, pev_team, side);
-	engfunc(EngFunc_SetModel, ent, side == 1 ? TSM_TPAD_MDL_1 : TSM_TPAD_MDL_2);
+	engfunc(EngFunc_SetModel, ent, (side == 1 || side == 3) ? TSM_TPAD_MDL_1 : TSM_TPAD_MDL_2);
 	set_pev(ent, pev_solid, SOLID_BBOX);
 	set_pev(ent, pev_movetype, MOVETYPE_NONE);
 	engfunc(EngFunc_SetSize, ent, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 6.0});
@@ -19810,16 +19836,18 @@ cmd_transporter(id)
 	new Float:full = get_pcvar_float(g_cv_tpad_hp);
 	set_pev(ent, pev_health, full);
 	g_tpad_hp[k] = full;
-	// the engineer's feet are on the floor the pad now covers: up onto it
-	new Float:lift[3];
-	pev(id, pev_origin, lift);
-	lift[2] = spot[2] + 43.0;   // feet on the pad's top (6 up), his origin 36 above them
-	engfunc(EngFunc_SetOrigin, id, lift);
+	// .transporter: the engineer's feet are on the floor the pad now covers: up onto it
+	if (lift)
+	{
+		new Float:up[3];
+		pev(id, pev_origin, up);
+		up[2] = spot[2] + 43.0;   // feet on the pad's top (6 up), his origin 36 above them
+		engfunc(EngFunc_SetOrigin, id, up);
+	}
 	g_tpad[k] = ent;
 	g_tpad_owner[k] = id;
 	g_tpad_side[k] = side;
 	g_tpad_arrow_to[k] = -1;
-	g_tpad_placed[id]++;
 	if (g_tpad_fx)
 	{
 		new Float:fxat[3], Float:flat[3], Float:upright[3];
@@ -19838,16 +19866,7 @@ cmd_transporter(id)
 	{
 		set_task(0.2, "task_tpad_tick", TSM_TASK_TPAD, "", 0, "b");
 	}
-	if (tpad_count(id) >= 2)
-	{
-		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). The pair is live: your side can step on either to reach the other.", g_tpad_placed[id], per);
-		center_tell(id, "Transporter set: the pair is live.");
-	}
-	else
-	{
-		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). Set a second one to link them; .pickup packs one up.", g_tpad_placed[id], per);
-		center_tell(id, "Transporter set (%d of %d).", g_tpad_placed[id], per);
-	}
+	return ent;
 }
 
 /// .pickup for a pad: the engineer's own pad nearest to him, within his +USE's reach. True when one was packed up.
@@ -29364,6 +29383,57 @@ public native_score(plugin, params)
 		return 0;
 	}
 	return g_score[side];
+}
+
+/// tsm_tpad_on(): the pads are on and their files are here.
+public native_tpad_on(plugin, params)
+{
+	return (get_pcvar_num(g_cv_enabled) && get_pcvar_num(g_cv_tpad) && g_tpad_ok) ? 1 : 0;
+}
+
+/// tsm_tpad_stand(id, side, org): a pad of his there, whatever his class and however many he has; its entity, 0 when it cannot stand.
+public native_tpad_stand(plugin, params)
+{
+	new id = get_param(1), side = get_param(2);
+	if (!native_tpad_on(plugin, params) || id < 1 || id > g_maxplayers || !is_user_alive(id) || !is_side(side) || g_state != ST_LIVE)
+	{
+		return 0;
+	}
+	new Float:org[3];
+	get_array_f(3, org, 3);
+	return tpad_stand(id, side, org, false);
+}
+
+/// tsm_tpad_count(id): his pads standing.
+public native_tpad_count(plugin, params)
+{
+	new id = get_param(1);
+	return (id >= 1 && id <= g_maxplayers) ? tpad_count(id) : 0;
+}
+
+/// tsm_tpad_owner(ent): whose pad it is, 0 when it is none.
+public native_tpad_owner(plugin, params)
+{
+	new k = tpad_slot(get_param(1));
+	return k >= 0 ? g_tpad_owner[k] : 0;
+}
+
+/// tsm_tpad_take(ent): the pad is packed up, without an explosion. 1 when it was one.
+public native_tpad_take(plugin, params)
+{
+	new k = tpad_slot(get_param(1));
+	if (k < 0)
+	{
+		return 0;
+	}
+	new owner = g_tpad_owner[k];
+	tpad_remove(k);
+	if (owner >= 1 && owner <= g_maxplayers && g_tpad_placed[owner] > 0)
+	{
+		g_tpad_placed[owner]--;
+	}
+	tpads_clear(-1);   // stops the clock when it was the last pad anywhere
+	return 1;
 }
 
 /// tsm_side_of(id): 1 or 2 for a player on a side this match, eliminated or not; 0 otherwise.

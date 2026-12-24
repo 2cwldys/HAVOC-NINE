@@ -375,6 +375,24 @@ forward tsm_round_end(winner);
  */
 forward tsm_round_timeout();
 
+/* ---- the transporter pads (.transporter), for Strategy's teleporter kit (st_tpad.amxx) ---- */
+
+/** 1 while transporter pads are on (tsm_transporter) and their files are installed. */
+native tsm_tpad_on();
+
+/** Lays a pad of id's for side with its middle at org, on the floor, whatever his class and however many he has. Not onto another pad or a
+ * player, himself included (he is told). Two pads of one owner are a pair. Its entity (classname "transporter"), 0 when it cannot stand. */
+native tsm_tpad_stand(id, side, const Float:org[3]);
+
+/** How many pads id has standing. */
+native tsm_tpad_count(id);
+
+/** The player whose pad this is, 0 when ent is no pad. */
+native tsm_tpad_owner(ent);
+
+/** Packs a pad up, without an explosion. 1 when ent was one. */
+native tsm_tpad_take(ent);
+
 /** A side's wave timer has fired. number counts this round's natural waves, from 1. */
 forward tsm_wave(side, number);
 

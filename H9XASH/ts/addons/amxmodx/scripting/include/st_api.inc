@@ -1049,6 +1049,29 @@ native st_sentry_pickup(id, ent);
 #endif
 
 /* =================================================================================================================== */
+/* ---- ST_TPAD'S BLOCK: the teleporter kit (st_tpad.amxx registers these, NOT the core; STRATEGY.txt 5.1b) */
+/* =================================================================================================================== */
+
+// st_tpad owns who carries ts_matchmode's transporter pads on a Strategy map: two a player a life, free for Combat Engineers, taken at an
+// Armory by anyone. Match "st_tpad_" before a general "st_" in a native filter.
+
+#if !defined ST_CORE
+
+/** 1 while the teleporter kit is in play (st_tpad 1, the pads on); 0: a pad is an Engineer's, under his feet, from the pool. */
+native st_tpad_on();
+
+/** The teleporters id carries. */
+native st_tpad_kits(id);
+
+/** Lays one of id's as a pad of side at org (st_build's ghost, every rule of its already checked). Its entity, 0 when refused; he is told why. */
+native st_tpad_place(id, side, const Float:org[3]);
+
+/** An Armory's restock: a Combat Engineer's back up to st_tpad_carry less those standing. How many were given. */
+native st_tpad_restock(id);
+
+#endif
+
+/* =================================================================================================================== */
 /* ---- THE AI COMMANDER'S BLOCK (STRATEGY.txt 3.8): its hands, and tables read as data. Each native is registered by the plugin named. */
 /* =================================================================================================================== */
 

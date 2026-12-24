@@ -137,6 +137,7 @@
 #define SB_SND_FIRE   "turret/tu_fire1.wav"
 #define SB_SND_PLACE  "buttons/button9.wav"
 #define SB_KIT_VIEW   "models/h9/v_sentrykit.mdl"   // reTS's weapon 50 in a player's hands (h9_sentrykit): its ghost is the sentry's
+#define SB_TPAD_VIEW  "models/h9/v_teleporter.mdl"  // and weapon 53 (h9_teleporter): the pad's
 #define SB_KIT_AGAIN  1.6                           // seconds from a placing to the next ghost: the hands lower it (1.33), then hold the weapon before
 
 // The kinds' table (include\st_field.inc ST_KIND_*, 1 .. ST_KINDS). The building models are placeholders until the art comes: each
@@ -152,7 +153,7 @@ new bool:g_dish_ok, g_spr_ring;
 new g_dish[SB_MAX];   // a mast's dish, by building slot
 new Float:g_ring_at[SB_SLOTS];   // when a placer was last drawn the mast's ring
 new const g_kname[ST_KINDS + 1][] = { "", "Command Truck", "Barracks", "Refinery", "Armory", "MG Tower", "Sandbag line", "Concrete barrier",
-	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Transporter pad", "Vehicle Factory", "Repair Depot", "Radar Mast", "Helipad", "Anti-Air Tower", "Supply Depot", "Anti-Tank Gun" };
+	"Tank trap", "Wall section", "Research Lab", "Sentry turret", "Teleporter", "Vehicle Factory", "Repair Depot", "Radar Mast", "Helipad", "Anti-Air Tower", "Supply Depot", "Anti-Tank Gun" };
 new const g_kart[ST_KINDS + 1][] = { "", "models/h9/strategy/st_truck.mdl", "models/h9/strategy/st_barracks.mdl", "models/h9/strategy/st_refinery.mdl",
 	"models/h9/strategy/st_armory.mdl", "models/h9/strategy/st_tower.mdl", "models/h9/strategy/st_sandbags.mdl", "models/h9/strategy/st_barrier.mdl",
 	"models/h9/strategy/st_hedgehog.mdl", "models/h9/strategy/st_scrapwall.mdl", "models/h9/strategy/st_lab.mdl", "", "",
@@ -175,7 +176,7 @@ new const Float:g_khz[ST_KINDS + 1] = { 0.0, 100.0, 160.0, 96.0, 90.0, 78.0, 40.
 new g_kcost[ST_KINDS + 1] = { 0, 0, 350, 300, 200, 150, 15, 25, 20, 40, 500, 0, 60, 700, 300, 400, 800, 500, 300, 300 };
 new g_khp[ST_KINDS + 1] = { 0, 8000, 3000, 2500, 1500, 1000, 400, 800, 1200, 1500, 2500, 400, 200, 4000, 2000, 1500, 3000, 1200, 2000, 1000 };
 new g_ktime[ST_KINDS + 1] = { 0, 0, 45, 40, 30, 20, 5, 8, 6, 12, 60, 0, 0, 75, 40, 45, 75, 30, 40, 30 };
-new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 8, 2, 2, 1, 1, 2, 3, 4 };
+new g_kcap[ST_KINDS + 1] = { 0, 1, 4, 0, 3, 8, 0, 0, 0, 0, 1, 6, 16, 2, 2, 1, 1, 2, 3, 4 };
 // The kind the core's building table is told (st_building_register): st_api.inc's ST_BLD_* (st_loadout finds the Armories by it).
 new const g_kbld[ST_KINDS + 1] = { 0, 0, ST_BLD_BARRACKS, ST_BLD_REFINERY, ST_BLD_ARMORY, ST_BLD_MG_TOWER, 0, 0, 0, 0, ST_BLD_LAB, ST_BLD_SENTRY, ST_BLD_PAD,
 	ST_BLD_FACTORY, ST_BLD_DEPOT, ST_BLD_RADAR, ST_BLD_HELIPAD, ST_BLD_ROCKET_TOWER, ST_BLD_SUPPLYDEPOT, ST_BLD_ATGUN };
@@ -212,7 +213,7 @@ new g_cv_res_refund, g_cv_res_partial, g_cv_bar_res_hp, g_cv_demo_fuse, g_cv_dem
 
 // The match mode's own pieces an Engineer placed from the kit (ts_matchmode's sentry turret and transporter pad): watched, so the core
 // hears when they go (destroyed, packed up, cleared by the match mode).
-#define SB_ADOPT_MAX 64
+#define SB_ADOPT_MAX 128
 new g_ad_ent[SB_ADOPT_MAX];
 new g_ad_kind[SB_ADOPT_MAX];
 new g_ad_side[SB_ADOPT_MAX];
@@ -293,6 +294,7 @@ new g_truck_driver[ST_SIDES + 1];       // the h9_veh_driver value last set (who
 new bool:g_truck_dead[ST_SIDES + 1];    // its destruction was told
 new bool:g_have_veh = true;  // st_vehicles is loaded (st_vehicle_spawn); cleared by the native filter
 new bool:g_have_sentry = true;   // st_sentry is loaded (st_sentry_place); cleared by the native filter
+new bool:g_have_tpad = true;     // st_tpad is loaded (st_tpad_place); likewise
 new g_cv_truck_veh, g_cv_truck_deploy, g_cv_truck_gap, g_cv_truck_slope, g_cv_truck_reach;
 #define SB_GUARD_MAX 8
 new g_guard[SB_MAX][SB_GUARD_MAX];   // a barracks' guards: msscript soldier entities (they stay when it falls, and do not come back)
@@ -411,6 +413,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_sentry_", 10))
 	{
 		g_have_sentry = false;   // st_sentry missing: no sentry is placed
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_tpad_", 8))
+	{
+		g_have_tpad = false;   // st_tpad missing: a pad is the match mode's, under its Engineer's feet
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_", 3) || equal(name, "tsm_", 4))
@@ -602,6 +609,9 @@ public plugin_init()
 	register_clcmd("say .transporter", "cmd_kit_pad");
 	register_clcmd("say_team .transporter", "cmd_kit_pad");
 	register_clcmd("transporter", "cmd_kit_pad");
+	register_clcmd("say .teleporter", "cmd_kit_pad");
+	register_clcmd("say_team .teleporter", "cmd_kit_pad");
+	register_clcmd("teleporter", "cmd_kit_pad");
 	register_concmd("amx_st_buildings", "cmd_status", ADMIN_KICK, "- STRATEGY: every building, frame and barricade");
 	register_clcmd("say .deploy", "cmd_deploy");
 	register_clcmd("say_team .deploy", "cmd_deploy");
@@ -3420,11 +3430,27 @@ bool:may_place(id, kind)
 			return false;   // a commander of another class: st_sentry's rule
 		}
 	}
+	if (kind == ST_KIND_PAD && tpad_on() && st_tpad_kits(id) > 0)
+	{
+		return true;   // whoever carries a teleporter lays it
+	}
 	if (st_is_commander(id) && (at_truck(id) || is_defence(kind)))
 	{
 		return true;
 	}
 	return is_defence(kind) && is_engineer(id);
+}
+
+/// The pads are the teleporter kit's (st_tpad): carried, laid ahead anywhere, paid for at the Armory. False: the match mode's, as before.
+bool:tpad_on()
+{
+	return g_have_tpad && st_tpad_on() != 0;
+}
+
+/// What placing a kind takes from the pool.
+kind_cost(kind)
+{
+	return (kind == ST_KIND_PAD && tpad_on()) ? 0 : g_kcost[kind];
 }
 
 /* ---- the ground ------------------------------------------------------------------------------------- */
@@ -3627,7 +3653,7 @@ bool:overlaps(kind, const Float:org[3], Float:yaw, skip, placer = 0)
 	}
 	for (new id = 1; id <= g_maxplayers; id++)
 	{
-		if (!is_user_alive(id) || (id == placer && kind == ST_KIND_PAD))
+		if (!is_user_alive(id) || (id == placer && kind == ST_KIND_PAD && !tpad_on()))
 		{
 			continue;   // the match mode lifts its engineer onto his pad
 		}
@@ -4159,9 +4185,9 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	{
 		return why;
 	}
-	// the Engineer's sentry goes anywhere there is room for it (owner, 2026-12-22): no build area, enemy zone, enemy or node gap
+	// the Engineer's sentry goes anywhere there is room for it (owner, 2026-12-22), and so does a teleporter: no build area, enemy zone, enemy or node gap
 	// and no nobuild volume; the spawn points stay clear of it as of everything else
-	new bool:freely = (kind == ST_KIND_SENTRY);
+	new bool:freely = (kind == ST_KIND_SENTRY || (kind == ST_KIND_PAD && tpad_on()));
 	new nodegap = (kind == ST_KIND_REFINERY) ? 0 : get_pcvar_num(g_cv_node_gap);
 	why = St_PlaceNear(spawn_dist(kind, org), get_pcvar_num(g_cv_spawn_gap), (kind == ST_KIND_REFINERY || freely) ? -1 : node_dist(kind, org), nodegap,
 		freely ? -1 : enemy_dist(side, org), get_pcvar_num(g_cv_enemy_gap), fixture_near(kind, org));
@@ -4189,7 +4215,7 @@ place_check(id, kind, Float:org[3], Float:yaw, &node)
 	{
 		return ST_PLACE_WRECK;
 	}
-	if (!pool_can_pay(side, g_kcost[kind]))
+	if (!pool_can_pay(side, kind_cost(kind)))
 	{
 		return ST_PLACE_CREDITS;
 	}
@@ -4203,16 +4229,15 @@ ghost_spot(id, kind, Float:org[3], &Float:yaw)
 {
 	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
 	{
-		// where the match mode puts them: the turret 64 ahead on his level, facing his way; the pad under his feet
+		// the turret 64 ahead on his level, facing his way; a teleporter 72 ahead (its 64 by 64 plate clear of him on the diagonal too),
+		// square to the map; the match mode's pad under his feet
 		new Float:p[3], Float:ang[3];
 		pev(id, pev_origin, p);
 		pev(id, pev_v_angle, ang);
 		yaw = (kind == ST_KIND_SENTRY) ? ang[1] + float(g_gturn[id]) : 0.0;
-		if (kind == ST_KIND_SENTRY)
-		{
-			p[0] += floatcos(ang[1], degrees) * 64.0;
-			p[1] += floatsin(ang[1], degrees) * 64.0;
-		}
+		new Float:ahead = (kind == ST_KIND_SENTRY) ? 64.0 : (tpad_on() ? 72.0 : 0.0);
+		p[0] += floatcos(ang[1], degrees) * ahead;
+		p[1] += floatsin(ang[1], degrees) * ahead;
 		floor_under(p, org);
 		return;
 	}
@@ -4346,25 +4371,36 @@ ghost_move(id)
 	set_pev(ent, pev_rendercolor, tint);
 }
 
-/// Whether he has the sentry kit in his hands (reTS's weapon 50): by its view model, which a vehicle's seat, a Mech and death take away.
-bool:kit_held(id)
+/// The kind whose kit he has in his hands (reTS's weapons 50, the sentry kit, and 53, the teleporter), 0 none: by its view model, which a
+/// vehicle's seat, a Mech and death take away.
+kit_held(id)
 {
 	new view[40];
 	pev(id, pev_viewmodel2, view, charsmax(view));
-	return bool:equal(view, SB_KIT_VIEW);
+	return equal(view, SB_KIT_VIEW) ? ST_KIND_SENTRY : (equal(view, SB_TPAD_VIEW) ? ST_KIND_PAD : 0);
 }
 
-/// The sentry kit's weapon can be taken in his hands: reTS has it, he is on foot and has a kit. How many kits, 0 when it cannot.
-kit_weapon(id)
+/// A kind's kit can be taken in his hands: reTS has the weapon, he is on foot and has a kit. How many kits, 0 when it cannot.
+kit_weapon(id, kind)
 {
-	if (!g_have_sentry || g_rts[id] || !is_user_alive(id) || is_user_bot(id) || !cvar_exists("h9_sentrykit"))
+	if (g_rts[id] || !is_user_alive(id) || is_user_bot(id))
 	{
 		return 0;
 	}
-	return st_sentry_kits(id);
+	if (kind == ST_KIND_PAD)
+	{
+		return (tpad_on() && get_cvar_num("h9_teleporter")) ? st_tpad_kits(id) : 0;
+	}
+	return (kind == ST_KIND_SENTRY && g_have_sentry && cvar_exists("h9_sentrykit")) ? st_sentry_kits(id) : 0;
 }
 
-/// While he holds the sentry kit its ghost is out (green where the turret may stand), and gone when he puts the weapon away.
+/// Tells reTS his count of a kind's kit: how "select" (into his hands) or "place" (one has left them).
+kit_tell(id, kind, const how[])
+{
+	server_cmd("%s %d %d %s", kind == ST_KIND_PAD ? "h9_teleporter_set" : "h9_sentrykit_set", id, kit_weapon(id, kind), how);
+}
+
+/// While he holds a kit its ghost is out (green where the turret or pad may stand), and gone when he puts the weapon away.
 kit_hold_tick()
 {
 	for (new id = 1; id <= g_maxplayers && id < SB_SLOTS; id++)
@@ -4373,14 +4409,14 @@ kit_hold_tick()
 		{
 			continue;
 		}
-		new bool:held = !g_rts[id] && kit_held(id);
-		if (!held && g_ghold[id])
+		new held = g_rts[id] ? 0 : kit_held(id);
+		if (g_ghold[id] && held != g_gkind[id])
 		{
 			ghost_off(id);
 		}
-		else if (held && !g_ghost[id] && get_gametime() >= g_hold_at[id] && kit_weapon(id) > 0 && may_place(id, ST_KIND_SENTRY))
+		else if (held && !g_ghost[id] && get_gametime() >= g_hold_at[id] && kit_weapon(id, held) > 0 && may_place(id, held))
 		{
-			ghost_on(id, ST_KIND_SENTRY);
+			ghost_on(id, held);
 			place_start(id);
 			g_ghold[id] = (g_ghost[id] != 0);
 		}
@@ -4475,7 +4511,7 @@ place_now(id)
 		return why;
 	}
 	new side = st_side(id);
-	new cost = g_kcost[kind];
+	new cost = kind_cost(kind);
 	if (kind == ST_KIND_SENTRY || kind == ST_KIND_PAD)
 	{
 		place_matchmode(id, kind, side, cost, org, yaw);
@@ -4581,7 +4617,8 @@ raze_end(s)
  * rules: the Engineer's kits, E to repair, pick up or scrap): st_sentry_place stands one of his kits where the ghost stood. The PAD is
  * ts_matchmode's (.transporter: tpad_*, its pairs and teleporting), not copied: st_build calls its own console command (callfunc
  * cmd_transporter_console), which stands it with every check of its, with its per-Engineer count (tsm_transporter_per_engineer)
- * lifted for the call alone (SB_MM_LIFT), as Strategy's own pad cap holds instead. Either way st_build only charges the pool, keeps
+ * lifted for the call alone (SB_MM_LIFT), as Strategy's own pad cap holds instead. With st_tpad (the teleporter kit) st_tpad_place
+ * lays one of the player's kits where the ghost lay, and he paid at the Armory. Either way st_build only charges the pool, keeps
  * st_eng_turret_max and the pad cap, and registers them with the core (ST_BLD_SENTRY, ST_BLD_PAD) so the radar shows them.
  */
 place_matchmode(id, kind, side, cost, const Float:org[3], Float:yaw)
@@ -4596,6 +4633,15 @@ place_matchmode(id, kind, side, cost, const Float:org[3], Float:yaw)
 		if (sent)
 		{
 			adopt(id, kind, side, cost, sent);
+		}
+		return;
+	}
+	if (tpad_on())
+	{
+		new pad = st_tpad_place(id, side, org);
+		if (pad)
+		{
+			adopt(id, kind, side, cost, pad);
 		}
 		return;
 	}
@@ -4741,19 +4787,24 @@ public cmd_kit_pad(id)
 	return kit_command(id, ST_KIND_PAD);
 }
 
-/// .turret / .transporter on a Strategy map: the kit's ghost for it (paid from the pool); elsewhere the match mode's own, untouched.
+/// .turret / .transporter (.teleporter) on a Strategy map: the kit in his hands, or its ghost alone; elsewhere the match mode's own, untouched.
 kit_command(id, kind)
 {
 	if (!active())
 	{
 		return PLUGIN_CONTINUE;
 	}
+	if (kind == ST_KIND_PAD && tpad_on() && st_tpad_kits(id) <= 0)
+	{
+		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "No teleporter", "", "You carry no teleporter: take one at an Armory (E on it).");
+		return PLUGIN_HANDLED;
+	}
 	if (!may_place(id, kind))
 	{
 		st_notify(id, ST_NK_DENIED, ST_NF_PERSONAL, 0, "Engineers only", "", "An Engineer places the defences, from the construction kit (.build).");
 		return PLUGIN_HANDLED;
 	}
-	if (kind != ST_KIND_SENTRY || !kit_take(id))
+	if (!kit_take(id, kind))
 	{
 		ghost_on(id, kind);
 		place_start(id);
@@ -4761,15 +4812,14 @@ kit_command(id, kind)
 	return PLUGIN_HANDLED;
 }
 
-/// The sentry kit into his hands (h9_sentrykit_set), whose ghost then follows him (kit_hold_tick). False when he has no such weapon here.
-bool:kit_take(id)
+/// A kind's kit into his hands, whose ghost then follows him (kit_hold_tick). False when there is no such weapon, or he has none.
+bool:kit_take(id, kind)
 {
-	new kits = kit_weapon(id);
-	if (kits <= 0)
+	if (kit_weapon(id, kind) <= 0)
 	{
 		return false;
 	}
-	server_cmd("h9_sentrykit_set %d %d select", id, kits);
+	kit_tell(id, kind, "select");
 	return true;
 }
 
@@ -5490,7 +5540,7 @@ public nat_build_ghost(plugin, params)
 	set_array_f(3, g_gorg[id], 3);
 	set_float_byref(4, g_gyaw[id]);
 	set_param_byref(5, g_gwhy[id]);
-	set_param_byref(6, g_kcost[kind]);
+	set_param_byref(6, kind_cost(kind));
 	set_float_byref(7, g_khx[kind]);
 	set_float_byref(8, g_khy[kind]);
 	set_string(9, g_kname[kind], get_param(10));
@@ -5681,7 +5731,7 @@ public menu_build(id, item)
 	{
 		more_menu(id);
 	}
-	else if (what > 0 && may_place(id, what) && !(what == ST_KIND_SENTRY && kit_take(id)))
+	else if (what > 0 && may_place(id, what) && !kit_take(id, what))
 	{
 		ghost_on(id, what);
 		place_start(id);
@@ -5871,18 +5921,18 @@ public fw_cmdstart(id, uc, seed)
 	if ((btn & IN_ATTACK) && !(old & IN_ATTACK))
 	{
 		// refused (the message says why): it stays out; barricades go one after another
-		new kits = hold ? kit_weapon(id) : 0;
+		new kit = g_gkind[id], kits = hold ? kit_weapon(id, kit) : 0;
 		if (place_now(id) == ST_PLACE_OK && !St_KindBarricade(g_gkind[id]))
 		{
 			if (!hold)
 			{
 				ghost_off(id);
 			}
-			else if (kit_weapon(id) < kits)   // it stands: his hands lower it, then take the weapon he held before (a kit left stays in the bar)
+			else if (kit_weapon(id, kit) < kits)   // it stands: his hands lower it, then take the weapon he held before (a kit left stays in the bar)
 			{
 				ghost_off(id);
 				g_hold_at[id] = get_gametime() + SB_KIT_AGAIN;
-				server_cmd("h9_sentrykit_set %d %d place", id, kit_weapon(id));
+				kit_tell(id, kit, "place");
 			}
 		}
 	}
@@ -6415,7 +6465,7 @@ new const g_ktip[ST_KINDS + 1][] = { "",
 	"A wall section (Reinforced Barricades research).",
 	"Researches upgrades. Needs a finished Refinery.",
 	"The Engineer's sentry turret.",
-	"A transporter pad.",
+	"Your side steps on one pad and comes out at its pair.",
 	"Builds vehicles. Needs a finished Barracks and Refinery.",
 	"Repairs and refits vehicles on its pad. Needs a Factory.",
 	"The side's radar shows enemies round it (6000 units) while it stands. Needs a Research Lab.",
@@ -6433,6 +6483,11 @@ menu_why(id, kind, note[], len)
 	if (!may_place(id, kind))
 	{
 		copy(note, len, st_is_commander(id) && !is_defence(kind) ? "Go to your truck" : "Not yours to place");
+		return;
+	}
+	if (kind == ST_KIND_PAD && tpad_on() && st_tpad_kits(id) <= 0)
+	{
+		copy(note, len, "None carried: go to an Armory");
 		return;
 	}
 	if (!truck_standing(side))
@@ -6517,7 +6572,7 @@ menu_why(id, kind, note[], len)
 	{
 		copy(note, len, g_reason[why]);
 	}
-	else if (!pool_can_pay(side, g_kcost[kind]))
+	else if (!pool_can_pay(side, kind_cost(kind)))
 	{
 		if (st_phase() == ST_PHASE_PLAY && st_credits_short(side, g_kcost[kind]) > 0)
 		{
@@ -6530,9 +6585,14 @@ menu_why(id, kind, note[], len)
 	}
 }
 
-/// What a kind costs him: credits, and for a sentry that costs none, the kits he has left.
+/// What a kind costs him: credits, and for a sentry that costs none and a teleporter, the kits he has left.
 price_text(id, kind, out[], len)
 {
+	if (kind == ST_KIND_PAD && tpad_on())
+	{
+		formatex(out, len, "%d carried", st_tpad_kits(id));
+		return;
+	}
 	if (kind == ST_KIND_SENTRY && g_kcost[kind] <= 0)
 	{
 		new kits = g_have_sentry ? st_sentry_kits(id) : 0;
@@ -6553,11 +6613,12 @@ menu_kind_row(id, kind)
 	else
 	{
 		new frames, bars, count = side_counts(st_side(id), kind, frames, bars);
-		if (kind == ST_KIND_SENTRY && g_kcost[kind] <= 0)
+		if ((kind == ST_KIND_SENTRY && g_kcost[kind] <= 0) || (kind == ST_KIND_PAD && tpad_on()))
 		{
 			new price[16];
 			price_text(id, kind, price, charsmax(price));
-			formatex(note, charsmax(note), "%s   %d/%d", price, count, get_pcvar_num(g_cv_eng_turrets));
+			formatex(note, charsmax(note), "%s   %d/%d", price, kind == ST_KIND_PAD ? adopted_count(st_side(id), kind) : count,
+				kind == ST_KIND_PAD ? g_kcap[kind] : get_pcvar_num(g_cv_eng_turrets));
 		}
 		else if (g_kcap[kind] > 0 && !St_KindBarricade(kind))
 		{
@@ -6861,7 +6922,7 @@ public st_menu_do(id, tab, page, ent, const action[])
 			return;
 		}
 		st_menu_close(id);   // the world is his now: the ghost stands at his aim, or under his cursor in the command view
-		if (kind != ST_KIND_SENTRY || !kit_take(id))
+		if (!kit_take(id, kind))
 		{
 			ghost_on(id, kind);
 			place_start(id);
@@ -7217,7 +7278,7 @@ public nat_build_kind(plugin, params)
 		g_kcap[kind] = get_pcvar_num(g_cv_at_max);
 	}
 	set_string(2, g_kname[kind], get_param(3));
-	set_param_byref(4, g_kcost[kind]);
+	set_param_byref(4, kind_cost(kind));
 	set_param_byref(5, g_kcap[kind]);
 	set_float_byref(6, g_khx[kind]);
 	set_float_byref(7, g_khy[kind]);

@@ -224,13 +224,13 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 51, 52, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 51, 53, 52, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
 // [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
 // [46] the held flashlight after it: a light, not a weapon.
-// [47] the Sapper's Torch, [48] the construction kit, [49] the medpack, [50] the sentry kit and [51] the satchel, Strategy's tools, after it: a player is never handed one in
+// [47] the Sapper's Torch, [48] the construction kit, [49] the medpack, [50] the sentry kit, [51] the satchel and [53] the teleporter kit, Strategy's tools, after it: a player is never handed one in
 // place of a gun. [52] EntMod's entity mover likewise.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
@@ -447,8 +447,8 @@ bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 		return false; // H9: Strategy's tools exist only on a Strategy map (their models are precached nowhere else)
 	if (type == TSW_ENTMOVER && (!s_giveEntMover || m_items[type].owned))
 		return false; // H9: EntMod's phaser, from EntMod alone (h9_entmover.cpp) and once
-	if (type == TSW_SENTRYKIT && NoToolInHand())
-		return false; // H9: no bot has the sentry kit (h9_sentrykit.cpp)
+	if ((type == TSW_SENTRYKIT || type == TSW_TELEPORTER) && NoToolInHand())
+		return false; // H9: no bot has the sentry kit or the teleporter kit (h9_sentrykit.cpp)
 #endif
 
 	// NB (@0x70a04, decompile-exact): the third arg is an ATTACHMENT MASK (BuyWeapon passes the
@@ -634,7 +634,7 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW, TS_SATCHEL_SEQ_DRAW, TS_ENTMOVER_SEQ_DRAW};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW, TS_SATCHEL_SEQ_DRAW, TS_ENTMOVER_SEQ_DRAW, TS_SENTRYKIT_SEQ_DRAW};
 // [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k),
 // [49] medpack draw = seq 2 "draw" of its donor's (v_glock18).
 // [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
@@ -957,7 +957,7 @@ void CTSGun::SecondaryAttack()
 			ColdCock();
 		else if (m_weaponType == TSW_MEDPACK)
 			MedpackUse(true);
-		else if (m_weaponType == TSW_SENTRYKIT || m_weaponType == TSW_SATCHEL)
+		else if (TS_IsPlacedKit(m_weaponType))
 		{
 			{
 				const int kit = m_weaponType;
@@ -1183,7 +1183,7 @@ void CTSGun::PrimaryAttack()
 	{
 		if (m_weaponType == TSW_MEDPACK)
 			MedpackUse(false); // the medpack: a heal of the teammate pointed at, once a press
-		else if (m_weaponType == TSW_SENTRYKIT || m_weaponType == TSW_SATCHEL)
+		else if (TS_IsPlacedKit(m_weaponType))
 		{
 			{
 				const int kit = m_weaponType;
@@ -3383,7 +3383,7 @@ void CTSGun::WeaponIdle()
 		Reload(); // the shell-by-shell continuation (-> ShotgunReload)
 		return;
 	}
-	if ((m_weaponType == TSW_SENTRYKIT || m_weaponType == TSW_SATCHEL) && SentryKitThink())
+	if (TS_IsPlacedKit(m_weaponType) && SentryKitThink())
 		return;
 	if (m_weaponType == TSW_FLASHLIGHT || TS_IsHeldTool(m_weaponType))
 	{

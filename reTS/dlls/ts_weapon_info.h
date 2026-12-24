@@ -77,7 +77,8 @@ enum tsweapon_t
 	TSW_SENTRYKIT = 50,    // H9 addition: the sentry kit, a packed turret in both hands (the MP5K's row, our own models): shows where it would stand and places it, no shot
 	TSW_SATCHEL = 51,      // H9 addition: the satchel charge in the hand (the Glock-18's row, our own models): sticks or throws one, the right button sets them off, no shot
 	TSW_ENTMOVER = 52,     // H9 addition: EntMod's entity mover, the phaser (the Glock-18's row, EntMod's models): grabs and moves the map's things, no shot; EntMod alone hands it out
-	TSW_COUNT = 53
+	TSW_TELEPORTER = 53,   // H9 addition: the teleporter kit, a carried transporter pad in both hands (the MP5K's row, our own models): shows where it would lie and lays it, no shot
+	TSW_COUNT = 54
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -139,8 +140,8 @@ inline bool TS_IsCustomWeapon(int t) { return t >= TSW_PPSH41 && t < TSW_COUNT; 
 inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SMARTSMG; }
 // Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
 // one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, the held
-// flashlight, Apollo RP's Flashlight item in the hand, and Strategy's five tools.
-inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_ENTMOVER; }
+// flashlight, Apollo RP's Flashlight item in the hand, and Strategy's six tools.
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER || t == TSW_ENTMOVER; }
 // Strategy's held tools (docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit): the Sapper's Torch every player carries and the
 // construction kit of the commander and the Combat Engineers, both handed out by the plugin st_loadout (st_tool_weapon, st_kit_weapon).
 // They exist only on a Strategy map (a map named h9_st_): only there are their models precached and only there does the arsenal take
@@ -151,7 +152,7 @@ inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MINI
 // The sentry kit (weapon 50, export-weapons/sentrykit) is the fourth: held by whoever carries sentry kits (st_sentry), its clip the
 // kits he has. The plugins give it, count it and take it with the server command h9_sentrykit_set (h9_sentrykit.cpp); while it is held
 // st_build shows the turret's ghost and places it on a click, so its triggers do nothing here.
-inline bool TS_IsStrategyTool(int t) { return t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL; }
+inline bool TS_IsStrategyTool(int t) { return t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER; }
 // EntMod's entity mover (weapon 52): the phaser as a weapon of its own, with its place on the weapon bar. Only the server command h9_entmover
 // (h9_entmover.cpp), which EntMod runs for an admin who types weapon_entmover, puts one into an arsenal; nothing sells, drops or spawns it. It
 // fires nothing here: EntMod reads the buttons of whoever holds it (weaponcore.cpp WeaponSync) and moves the map's things.
@@ -180,6 +181,12 @@ inline bool TS_IsHeldTool(int t) { return TS_IsStrategyTool(t) || t == TSW_ENTMO
 #define TS_SATCHEL_PLACE_TIME 0.77f // seconds: 24 frames at 30, a frame short
 #define TS_SATCHEL_FIRE_TIME 0.67f  // seconds: 20 frames at 30
 #define TS_SATCHEL_DRAW_ALONE_TIME 0.6f // seconds: 18 frames at 30
+// The teleporter kit (weapon 53, docs/STRATEGY.txt 5.1b) is the sixth, the sentry kit's twin: held by whoever carries teleporters (the plugin
+// st_tpad), its clip how many, given, counted and taken with h9_teleporter_set (h9_sentrykit.cpp); st_build shows the pad's ghost and lays it
+// on a click. v_teleporter.mdl has the sentry kit's sequences and times. Without its three models on disk the row wears the construction
+// kit's and h9_teleporter is 0: the plugins then place it by .transporter as before.
+#define TS_TELEPORTER_MOST 4 // the most the hand can show; the rule is st_tpad.sma: two at most (ST_TP_MOST)
+inline bool TS_IsPlacedKit(int t) { return t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER; } // counted, and its buttons are a plugin's
 bool TS_StrategyToolsHere(); // the map is a Strategy map (h9_st_...): the tools' models are precached and the arsenal takes them (ts_weapons.cpp)
 // events/h9_stwork.sc: iparam1 the entity the stroke touched (0: none), iparam2 what was done, origin the point it touched (the torch) or
 // the player's eye (the kit), bparam1 1 when it touched something within reach.

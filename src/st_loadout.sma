@@ -135,6 +135,7 @@ new bool:g_have_medic = true;  // st_medic is loaded (st_medpack_refill is bound
 new bool:g_have_shield = true; // st_shield is loaded (st_shield_arm is bound)
 new bool:g_bot_shield[KIT_SLOTS]; // this life the bot takes the shield as its gadget (rolled at each arm)
 new bool:g_have_sentry = true; // st_sentry is loaded (st_sentry_restock is bound)
+new bool:g_have_tpad = true;   // st_tpad is loaded (st_tpad_restock is bound)
 new bool:g_claimed = false;    // this map is Strategy's and the claim has been seen
 new g_vault = INVALID_HANDLE;
 new g_fw_research = -1, g_fw_played = -1, g_fw_rearmed = -1;
@@ -229,6 +230,11 @@ public native_filter(const name[], index, trap)
 	if (equal(name, "st_sentry_", 10))
 	{
 		g_have_sentry = false;
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "st_tpad_", 8))
+	{
+		g_have_tpad = false;
 		return PLUGIN_HANDLED;
 	}
 	if (equal(name, "st_building_", 12))
@@ -1537,6 +1543,7 @@ armory_resupply(id)
 	}
 	new bool:refilled = g_have_medic && st_medpack_refill(id) != 0;
 	new kits = g_have_sentry ? st_sentry_restock(id) : 0;   // an Engineer's sentry kits back up to st_sentry_carry (st_sentry)
+	new pads = g_have_tpad ? st_tpad_restock(id) : 0;       // and his teleporters (st_tpad)
 	new what[128], n = 0, side = player_side(id), cls = player_class(id);
 	for (new slot = ST_SLOT_PRIMARY; slot <= ST_SLOT_GADGET; slot++)
 	{
@@ -1551,11 +1558,15 @@ armory_resupply(id)
 			n += formatex(what[n], charsmax(what) - n, "%s%s", n ? ", " : "", label);
 		}
 	}
-	new kitline[32];
+	new kitline[56], kl = 0;
 	kitline[0] = EOS;
 	if (kits > 0)
 	{
-		formatex(kitline, charsmax(kitline), ", %d sentry kit%s", kits, kits == 1 ? "" : "s");
+		kl = formatex(kitline, charsmax(kitline), ", %d sentry kit%s", kits, kits == 1 ? "" : "s");
+	}
+	if (pads > 0)
+	{
+		formatex(kitline[kl], charsmax(kitline) - kl, ", %d teleporter%s", pads, pads == 1 ? "" : "s");
 	}
 	st_notify(id, ST_NK_KIT, ST_NF_GOOD | ST_NF_PERSONAL, 0, "Armory", "", "Armory: restocked %s; health and armour%s%s. Again in %d s. Your kit and class change here (.loadout).",
 		n ? what : "your kit", refilled ? ", medpack refilled" : "", kitline, get_pcvar_num(g_cv_resupply));
@@ -2718,7 +2729,7 @@ hold_first(id)
 
 new const g_class_tip[ST_KIT_CLASSES + 1][] = {"",
 	"Rifles and grenades: the front line.",
-	"Builds, repairs twice as fast, places defences; carries a satchel.",
+	"Builds, repairs twice as fast, places defences; has a satchel and two teleporters.",
 	"A long rifle, and the designator that marks targets.",
 	"Heavy guns and a rocket launcher: holds a line, breaks vehicles.",
 	"Shotguns and demolition charges for enemy buildings.",

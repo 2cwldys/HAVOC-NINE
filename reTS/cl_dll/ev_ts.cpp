@@ -86,6 +86,7 @@ static const char* const s_fireSound[] = {
 	/*50*/ nullptr,                   // nor its sentry kit
 	/*51*/ nullptr,                   // nor its satchel
 	/*52*/ nullptr,                   // nor EntMod's entity mover
+	/*53*/ nullptr,                   // nor Strategy's teleporter kit
 };
 
 // Silenced fire sound, indexed by tsweapon_t — used when the weapon has a SILENCER attached
@@ -121,6 +122,7 @@ static const char* const s_fireSilSound[] = {
 	/*50*/ nullptr, // nor the sentry kit
 	/*51*/ nullptr, // nor the satchel
 	/*52*/ nullptr, // nor the entity mover
+	/*53*/ nullptr, // nor the teleporter kit
 };
 
 // Muzzle-flash grip for tsweapon_t `w`: true = one-handed (pistols + akimbo barrels) -> the small

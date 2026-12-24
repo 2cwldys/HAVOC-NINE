@@ -554,6 +554,13 @@ EntMod's phaser is a weapon of the game: it is held, kept, switched to and from,
 `h9_entmover <slot> <1|0>` gives and takes it; `h9_entmover_answer` says what came of it. EntMod calls it after its own check of who may. TSX counts
 weapons up to 52, so its slots for custom weapons begin one later. Code: `dlls/h9_entmover.cpp`, `dlls/ts_weapon_info.cpp`. 2026-12-23.
 
+### The teleporter kit (weapon 53)
+
+Strategy's transporter pad, held in the hands before it is laid, as the sentry kit (50) is: it neither shoots nor strikes, is never dropped, sold
+or picked up, and its count is how many are carried. The server command `h9_teleporter_set <slot> <count> [select|place]` gives and takes it; the
+cvar `h9_teleporter` is 1 when its models are on the server. Who has how many is the plugin's (`st_tpad.sma`). TSX counts weapons up to 53, so its
+slots for custom weapons begin one later. Code: `dlls/h9_sentrykit.cpp`, `dlls/ts_weapon_info.cpp`. 2026-12-24.
+
 ### The katana's aimed cuts and held guard: h9_blade (server cvar, default 1; server and client)
 
 The attack key raises the katana and letting go of it cuts, from the left, the right, above, or as a thrust; a quick cut does 0.3 times TS's

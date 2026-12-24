@@ -63,7 +63,7 @@ H9's changes in it
 
 Deployed file : tsx_amxx.dll
 Size          : 479232 bytes
-SHA256        : A416766ED5630199D3F9CE0C83C3C13E468A44FF295834848D9649365A5F0932
+SHA256        : ADB6AFB3649CA8A9BBD5FC50653CB8E224A62CF6CDFF1631284EB86C79CBCE1F
 Built         : 2026-12-18 (a bot that joins while the map loads: the rank entry found, not a NULL read); 2026-12-18 (weapon 49, the medpack: toolset v143, VS 2022 Build Tools); 2026-12-14 (weapon 45, the mining laser); 2026-12-13 (weapons 43 and 44, the smart guns; 2026-12-07 the weapon in hand and the weapon states; 2026-12-05 the Mech launcher and the MG42, 2026-11-05 and 2026-11-03 before it), MSBuild modules\ts\tsx\msvc12\tsx.vcxproj, Release|Win32, toolset
                 v145 (Visual Studio 2026), from a copy of TSM\AMXMODX, against the SDKs the
                 fork's CI uses: goldsrc-net/hlsdk branch 64bit (dd2c6d61) and
@@ -153,3 +153,8 @@ AMX Mod X as H9 ships it is built for servers past 32 slots.
           Weapon 52, EntMod's entity mover: known by name; the tables hold one weapon more, so a custom weapon's statistics begin one
           place later. Every source compiled again from an empty folder, as the build before. 479232 bytes,
           SHA256 : A416766ED5630199D3F9CE0C83C3C13E468A44FF295834848D9649365A5F0932.
+
+  modules\ts\tsx\CMisc.h, moduleconfig.cpp, NBase.cpp, Utils.cpp (2026-12-24)
+          Weapon 53, Strategy's teleporter kit: known by name; the tables hold one weapon more, so a custom weapon's statistics begin one
+          place later. Every source compiled again from an empty folder, as the build before. 479232 bytes,
+          SHA256 : ADB6AFB3649CA8A9BBD5FC50653CB8E224A62CF6CDFF1631284EB86C79CBCE1F.

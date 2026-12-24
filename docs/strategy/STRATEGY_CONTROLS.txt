@@ -22,6 +22,7 @@ EVERYONE, ON FOOT
   Left mouse (Medpack)      heal the teammate you aim at (channels 1.5 s)
   Right mouse (Medpack)     heal yourself
   Left mouse (Sentry Kit)   place the turret where its ghost stands (green); right mouse or R turns it 15 degrees
+  Left mouse (Teleporter)   lay the pad where its ghost lies (green)
   Hold attack2 1 s          Marksman, Recon: place a target designator mark (30 s)
   Hold E 2 s                Officer: plant the respawn radio; Breacher: (planned) plant a charge
   Zoom key                  steps the radar range 2000, 4000, 8000
@@ -134,8 +135,11 @@ CHAT AND CONSOLE COMMANDS (typed in chat with a dot, or in the console)
   .build                    the construction kit's menu (same as the kit's left mouse)
   .turret                   the sentry kit in your hands (Engineer or commander, with a kit): left click places, right click or R
                             turns 15 degrees, another weapon puts it away
-  .transporter              the transporter pad's ghost and its placing menu (Engineer)
+  .teleporter               a teleporter in your hands, if you carry one (.transporter is the same): left click lays it, another weapon
+                            puts it away
   .pickup                   pick up your own sentry you aim at (refused below 25% health); a pad you stand by
+  E on an Armory            its menu: a teleporter, a satchel, a light rocket, your kit
+  E on your own teleporter  Pick up
   E on a sentry             Repair / Pick up / Scrap (its Engineer); Repair alone for another Engineer of the side
   .class                    the Loadout tab (the match mode's class menu never shows here)
   .demo                     Breacher: plant a charge on the building you aim at

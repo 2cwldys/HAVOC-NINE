@@ -74,10 +74,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
-Size          : 4720128 bytes
-SHA256        : 147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F
-MD5           : 8E8868166AF13733B6218E77F17F5ED7
-mp.dll        : 1662464 bytes, SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4 (its own mp.dll.patch)
+Size          : 4734976 bytes
+SHA256        : 7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54
+MD5           : 3CA951B90C5A79D4E99BC8F1F985D7D5
+mp.dll        : 1690112 bytes, SHA256 102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3517,6 +3517,13 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
    147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
+380. Weapon 53, Strategy's teleporter kit (2026-12-24; branch melee-rework; with mp.dll item 170)
+   ev_ts.cpp, ts_buymenu.cpp/.h, ts_weaponbar.cpp: one weapon more, in the tools' column after the entity mover, its number how many are carried, its picture
+   sprites\weapons\teleporter.spr. StudioModelRenderer.cpp: it wears its holder's side's colours. h9_ownweapons.cpp: h9\v_teleporter.mdl is H9's own
+   model. The models are export-weapons\teleporter. Not tried in a running client yet.
+   BUILT 2026-12-24 as one pair from an empty folder, with item 381 in it (cmake Release, target hl client): mp.dll SHA256
+   102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586, client.dll SHA256
+   7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54.
 
 381. The raised blade and the guard are seen on one's own body, elbows and head stay whole, the healing light (2026-12-24; branch melee-rework; with
    mp.dll item 171)

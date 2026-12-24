@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2621440 bytes (the build of 2026-12-23, item 83)
-SHA256        : 03C405ED5A11B2987FE86754F6D8DA1A9E41A12C971908D86574C62D73261D94
+Size          : 2622976 bytes (the build of 2026-12-24, items 84 and 85)
+SHA256        : CC90EF8BC6484902CFA44B4B51B1A9E906A85619F2D093DCBAD5508BED1CCF8A
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -871,6 +871,13 @@ History
     plugin\equip.cpp, ammo.cpp: one weapon more; it is never given, sold or kept by msscript.
 
     msscript_mm.dll MD5 : 07f62fa49f950b2b57e4c551bcab7794
+
+84. Weapon 53, Strategy's teleporter kit, is known to the ammunition and equipment tables (2026-12-24)
+    plugin\equip.cpp, ammo.cpp: one weapon more; it is never given, sold or kept by msscript.
+    plugin\h9_uinfo.h: the list of packed userinfo keys has _h9shop (place 23) as reTS's and the AMX Mod X include have; msscript reads
+    none of it, the three lists have to be the same (tools\strategy\h9_uinfo.test.mjs).
+
+    msscript_mm.dll MD5 : 711a99be0e6205d4e67bbf966bcef8a6
 
 85. A raised blade guards against creatures' and soldiers' melee blows (2026-12-24; with mp.dll item 171)
     host\shielding.cpp (MSBlade_Stops, MSBlow_IsMelee), weapons_classic.cpp (DoDamage), plugin\guards.cpp, tsgame.cpp (H9Blade_On, H9Blade_Weight,

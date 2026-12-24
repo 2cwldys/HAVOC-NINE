@@ -43,9 +43,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
-Size          : 1672192 bytes
-SHA256        : 3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D
-MD5           : DAB78FD11475022FEBA566C8324DC535
+Size          : 1690112 bytes
+SHA256        : 102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586
+MD5           : B1E008DD6E2B4C46267BA3141D879C4A
 client.dll    : 3670016 bytes (its own client.dll.patch)
 SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1853,6 +1853,14 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
    147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
+170 (2026-12-24; branch melee-rework; with client.dll item 380)
+   Weapon 53, Strategy's teleporter kit (docs\STRATEGY.txt 5.1b): held and carried by number as the sentry kit (50), never dropped, sold or picked up;
+   it neither shoots nor strikes. ts_weapon_info.h/.cpp (TSW_TELEPORTER, TS_IsPlacedKit), ts_gun.cpp, h9_sentrykit.cpp (server command
+   h9_teleporter_set <slot> <count> [select|place]), game.cpp (cvar h9_teleporter: 1 when its models are on the server). Who has them is st_tpad.sma's.
+   Tests: weapon_tables_check PASS (54 ids). Hidden server with bots. Not tried: the weapon in a player's hands.
+   BUILT 2026-12-24 as one pair from an empty folder, with item 171 in it (cmake Release, target hl client): mp.dll SHA256
+   102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586, client.dll SHA256
+   7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54.
 
 171. The katana in every mode, knives against it, the healing light, nothing leaks out of a duel (2026-12-24; branch melee-rework; with client.dll
    item 381 and msscript_mm.dll item 85)

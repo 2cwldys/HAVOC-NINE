@@ -106,6 +106,8 @@ new g_GunStats[TS_MAX_WEAPONS][WEAPON] =
 	{0,0},
 	{0,0},
 	// H9: 52, EntMod's entity mover: no item (an admin's tool, given by EntMod alone)
+	{0,0},
+	// H9: 53, Strategy's teleporter kit: no item (h9_st_ maps alone)
 	{0,0}
 }
 
@@ -164,7 +166,8 @@ new g_WeaponAmmo[TS_MAX_WEAPONS] =
 	0,//"medpack" (H9: 49, Strategy's Medic tool, no rounds)
 	0,//"sentrykit" (H9: 50, Strategy's, no rounds)
 	0,//"satchel" (H9: 51, Strategy's, no rounds)
-	0//"entmover" (H9: 52, EntMod's, no rounds)
+	0,//"entmover" (H9: 52, EntMod's, no rounds)
+	0//"teleporter" (H9: 53, Strategy's, no rounds)
 }
 
 new g_AmmoTypes[TS_MAX_WEAPONS] =
@@ -222,7 +225,8 @@ new g_AmmoTypes[TS_MAX_WEAPONS] =
 	0,//"medpack" (H9: 49, no rounds)
 	0,//"sentrykit" (H9: 50, no rounds)
 	0,//"satchel" (H9: 51, no rounds)
-	0//"entmover" (H9: 52, no rounds)
+	0,//"entmover" (H9: 52, no rounds)
+	0//"teleporter" (H9: 53, no rounds)
 }
 
 new Handle:g_SqlHandle
@@ -397,6 +401,8 @@ public ARP_RegisterItems()
 		{"",""},
 		{"",""},
 		// H9: 52, EntMod's entity mover: no item
+		{"",""},
+		// H9: 53, Strategy's teleporter kit: no item
 		{"",""}
 	}
 	

@@ -136,7 +136,7 @@ new const g_WorldModel[TS_MAX_WEAPONS][] =
 	"models/w_bull.mdl","models/w_m60.mdl","models/w_sawedoff.mdl","","","models/w_contender.mdl","models/w_skorpion.mdl","",
 	"models/h9/w_ppsh41.mdl","models/h9/w_laserrifle.mdl","","models/h9/w_mg42.mdl","models/h9/w_smartpistol.mdl","models/h9/w_smartsmg.mdl",
 	"models/h9/w_mininglaser.mdl","models/h9/w_flashlight.mdl",
-	"","","","","",""  // 52: EntMod's entity mover, and 47 to 51: Strategy's tools (the Sapper's Torch, the construction kit, the medpack, the sentry kit, the satchel) are never thrown or dropped
+	"","","","","","",""  // 52: EntMod's entity mover, and 47 to 51: Strategy's tools (the Sapper's Torch, the construction kit, the medpack, the sentry kit, the satchel) and its teleporter kit, 53, are never thrown or dropped
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- the plugin

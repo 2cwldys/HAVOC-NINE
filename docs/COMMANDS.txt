@@ -5477,10 +5477,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      aims at (a menu asks first and says the refund); on one being razed it
      keeps it. Only at his truck.
  .turret  /  .transporter  /  turret  /  transporter
+ .teleporter  /  teleporter
      On a Strategy map: .turret takes the sentry kit in your hands (weapon
-     50), its ghost before you; .transporter shows the transporter pad's
-     ghost; both paid from the pool (st_eng_turret_max a side).
-     Elsewhere the match mode's own, as before.
+     50), its ghost before you; .transporter and .teleporter take a
+     teleporter (weapon 53) in the same way. A click places it.
+     Elsewhere .turret and .transporter are the match mode's own, as before.
  .research  /  st_research
      The commander's research menu (at his truck, with a finished Research
      Lab): each item, its cost and time, done, under way or what it needs;
@@ -5688,6 +5689,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
  st_satchel  /  .satchel         stick or throw a satchel; an enemy Combat
                                  Engineer takes one off
  st_satchel_fire                 set off your satchels
+
+ Teleporters (st_tpad.amxx; docs\STRATEGY.txt 5.1b; on: st_tpad 1):
+ st_take_teleporter              take one at your side's Armory (E on it does
+                                 the same); Combat Engineers spawn with two
+ .teleporter                     take one in your hands; a click lays it. Two of
+                                 yours are a pair your side can step through
+ .pickup                         beside your own pad: back in your hands
 
  Mines (st_mines.amxx; docs\STRATEGY.txt 8.14; research Mines):
  st_mine  /  .mine               a Combat Engineer lays an anti-tank mine, or
@@ -7542,6 +7550,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       click places it, right click or R turns it.
                                       Plugins count it with the server command
                                       h9_sentrykit_set <slot> <count> [select|place]
+ h9_teleporter             1          the same for Strategy's teleporter in the hands
+                                      (weapon 53): h9_st_ maps only, 1 while its
+                                      three models are on the server. Whoever
+                                      carries teleporters has it, its number is how
+                                      many. Held, it shows the pad's ghost; left
+                                      click lays it. Plugins count it with
+                                      h9_teleporter_set <slot> <count> [select|place]
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it
@@ -8909,6 +8924,14 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       it
  st_sentry_carry           2          sentry kits an Engineer carries, less
                                       the sentries he has standing
+ st_tpad                   1          1: teleporters in the hand (weapon 53);
+                                      0: only the Engineer's pad under his feet
+ st_tpad_carry             2          teleporters a player may have, carried and
+                                      lying together (0 to 2)
+ st_tpad_engineer          1          1: Combat Engineers get theirs free, at each
+                                      spawn and at an Armory; 0: they pay too
+ st_tpad_cost              60         credits from the side's pool for one taken at
+                                      an Armory
  st_sentry_respawn_restock 1          1: the kits are given at each spawn; 0:
                                       at an Armory only
  st_sentry_scrap_below     25         percent of its health under which it

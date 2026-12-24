@@ -317,7 +317,7 @@ bool:at_armory(id)
 	for (new b = 1; b <= most; b++)
 	{
 		new bs, ent, kind, bool:alive, bool:ready;
-		if (st_building_info(b, bs, ent, kind, alive, ready) && kind == ST_KIND_ARMORY && bs == side && alive && ready && pev_valid(ent))
+		if (st_building_info(b, bs, ent, kind, alive, ready) && kind == ST_BLD_ARMORY && bs == side && alive && ready && pev_valid(ent))
 		{
 			pev(ent, pev_origin, at);
 			if (get_distance_f(me, at) <= get_cvar_float("st_loadout_armory_range"))

@@ -483,6 +483,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
+| `h9_teleporter` | `0` | the same for Strategy's teleporter in the hands (weapon 53): h9_st_ maps only, 1 while its three models are on the server. | server library |
 | `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks, never near its own side (STRATEGY.txt 8.10.10) | server library |
 | `h9_veh_crew_bodies` | `1` | a destroyed vehicle's crew are bodies beside it, some in pieces; 0 all in pieces | server library |
 | `h9_veh_hatch_open` | `1` | the gunners in the hatches of tank, APC and artillery and in the helicopters' doors can be shot; 0 not (docs\STRATEGY.txt 8.1) | server library |
@@ -1245,6 +1246,17 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_supply_veh_walker` | `15` | supplies a mech walker costs |
 | `st_supply_vehicles` | `1` | 0: vehicles cost credits only |
 | `st_supply_zone_pct` | `10` | percent faster for each zone held |
+
+#### st_tpad
+
+`src/st_tpad.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `st_tpad` | `1` | 1: teleporters in the hand (weapon 53); 0: only the Engineer's pad under his feet |
+| `st_tpad_carry` | `2` | teleporters a player may have, carried and lying together (0 to 2) |
+| `st_tpad_cost` | `60` | credits from the side's pool for one taken at an Armory |
+| `st_tpad_engineer` | `1` | 1: Combat Engineers get theirs free, at each spawn and at an Armory; 0: they pay too |
 
 #### st_units
 

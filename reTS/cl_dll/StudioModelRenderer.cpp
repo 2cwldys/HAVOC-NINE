@@ -223,12 +223,12 @@ void H9BodyLook_Clear()
 	s_bodyLook = NULL;
 }
 
-// H9 Strategy: the sentry kit, the satchel and the light rocket launcher in a player's hands (v_ and p_ models) wear his side's colours: a skin a side, 0 for neither.
+// H9 Strategy: the sentry kit, the satchel, the teleporter kit and the light rocket launcher in a player's hands (v_ and p_ models) wear his side's colours: a skin a side, 0 for neither.
 // -1 for any other model.
 int H9Board_SideOf(int slot); // vgui_ScorePanel.cpp
 static int H9KitSkin(const model_t* model, const studiohdr_t* header, int slot)
 {
-	if (model == NULL || header == NULL || (strstr(model->name, "_sentrykit.mdl") == NULL && strstr(model->name, "_satchel.mdl") == NULL && strstr(model->name, "_lightrocket.mdl") == NULL))
+	if (model == NULL || header == NULL || (strstr(model->name, "_sentrykit.mdl") == NULL && strstr(model->name, "_satchel.mdl") == NULL && strstr(model->name, "_teleporter.mdl") == NULL && strstr(model->name, "_lightrocket.mdl") == NULL))
 		return -1;
 	const int side = H9Board_SideOf(slot);
 	return side < header->numskinfamilies ? side : 0;

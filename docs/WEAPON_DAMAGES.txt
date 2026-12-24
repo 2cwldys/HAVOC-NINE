@@ -107,6 +107,7 @@ this is the stock table.
   Medic) hurts nobody either: it heals a teammate (left click) or its holder (right click) by st_medic's rules
   (docs\STRATEGY.txt 10.3; st_medpack_heal 40 a heal). Nor does the sentry kit (id 50): it is the packed turret a Combat
   Engineer or the commander holds before he places it (docs\STRATEGY.txt 5.1); what stands then shoots by st_sentry's rules.
+  Nor does the teleporter (id 53), a pad carried before it is laid (docs\STRATEGY.txt 5.1b).
 
   The Mech's rocket launcher (id 41) is no gun of the table: a shoulder-fired rocket launcher that only the Mech
   class carries (tsm_class9), in no buy menu and never dropped (the Mech's M60 neither, by any route: tsm_mech_nodrop

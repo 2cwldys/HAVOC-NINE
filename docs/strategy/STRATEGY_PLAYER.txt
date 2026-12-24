@@ -128,7 +128,7 @@ The right button is a light whack.
  * Only the commander razes (removes) buildings.
 
 The Combat Engineer also carries the CONSTRUCTION KIT (weapon 48): left button opens a build menu of DEFENCES (barricades,
-the MG Tower, the sentry turret and transporter pads), each placed with a ghost, green where it may stand and red where not,
+the MG Tower, the sentry turret and teleporters), each placed with a ghost, green where it may stand and red where not,
 paid from the team pool. The pieces and numbers are in STRATEGY_BUILDINGS.txt.
 
 THE SENTRY. A Combat Engineer carries 2 sentry kits (st_sentry_carry), given again at each spawn and at an Armory, less the
@@ -146,7 +146,14 @@ spawn or an Armory gives a new kit.
 The commander carries 2 kits too, whatever his class, and places, repairs, picks up and scraps the same way. A new commander
 gets them as he takes the chair, once a life; without the chair he cannot place them. His standing sentries stay up.
 
-The torch and the kit exist on h9_st_ maps only. UNTESTED in a full human match.
+TELEPORTERS. A Combat Engineer carries 2 (weapon 53 on his weapon bar, beside the sentry kit), free, at each spawn. Any other class takes
+one at an Armory: press E on it, "Take a teleporter", 60 credits from the team pool. Take it in hand, or type .teleporter: the
+pad's ghost lies before you, green where it may lie. Left click lays it. Lay the second one somewhere else and the two are linked: anyone of
+your side who steps on one is at the other.
+You can have two at a time, those in your hands and those on the ground together. If the enemy destroys one, an Armory gives you
+another. Both blow up when you die. E on your own pad, or .pickup beside it, takes it back.
+
+The torch and the kits exist on h9_st_ maps only. UNTESTED in a full human match.
 
 
 THE MEDIC AND THE MEDPACK
