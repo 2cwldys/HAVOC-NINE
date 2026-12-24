@@ -7,8 +7,8 @@
  *   - everything is in instances of the one map, on the one server: each duel, each player by himself, and the group room, where those who
  *     chose it in the menu see each other. Who is in one neither sees, touches nor hears another. An instance is a bit of pev_groupinfo,
  *     the engine's own groups; the game library takes sounds, sparks and blood along (reTS dlls/h9_instance.cpp);
- *   - four kinds of duel, picked with the name: katanas; hand to hand; specialists: katanas, with The Specialists' kung fu powerup from the start;
- *     and combat knives;
+ *   - picked with the name: a duel with katanas, hand to hand, or with combat knives; and as specialists, which is any of those three with
+ *     The Specialists' kung fu powerup from the start;
  *   - "Watch a duel" makes a player a spectator inside that duel's instance until it is over;
  *   - both duellists are put on their marks (the info_targets h9_dojo_a and h9_dojo_b, else where they stand), healed, and held there for
  *     the duel_countdown seconds; then they fight until one of them falls. Afterwards each is back where he was, menu and all;
@@ -64,8 +64,9 @@
 #define OVER_FOR 3	// seconds the two are still by themselves after it
 
 enum { FREE = 0, COUNTING, FIGHTING, OVER }
-enum { KATANAS = 0, HANDS, SPECIALISTS, KNIVES, KINDS }
-enum { LIST = 0, PEOPLE, PICK, SETTINGS } // what his menu shows
+enum { KATANAS = 0, HANDS, KNIVES, KINDS } // what a duel is fought with
+#define SPECIAL 4	// and this added to it: as specialists, with the kung fu powerup
+enum { LIST = 0, PEOPLE, PICK, PICK_SPECIAL, SETTINGS } // what his menu shows
 #define TAG_DUEL 12	// the scoreboard's word beside a name (reTS cl_dll/vgui_ScorePanel.cpp)
 #define TAG_WATCH 13
 // What a bot is there for, and what stands before its name
@@ -86,7 +87,7 @@ new bool:g_asks[MAX_PLAYERS + 1] // the use key brought up his hidden menu
 new bool:g_face[MAX_PLAYERS + 1] // whom he picked he stands before: a [No Duel] bot says yes to that
 // a duel is its two players: each has the other in g_foe, and both the same state
 new g_state[MAX_PLAYERS + 1], g_foe[MAX_PLAYERS + 1], g_left[MAX_PLAYERS + 1], Float:g_ends[MAX_PLAYERS + 1]
-new g_kind[MAX_PLAYERS + 1] // of his duel
+new g_kind[MAX_PLAYERS + 1] // of his duel: KATANAS and so on, and SPECIAL
 new g_watch[MAX_PLAYERS + 1] // whose duel he looks on at
 new g_angry[MAX_PLAYERS + 1], Float:g_angryTill[MAX_PLAYERS + 1] // in the group room: whom he trades blows with
 new g_wantKind[MAX_PLAYERS + 1], g_view[MAX_PLAYERS + 1], g_pick[MAX_PLAYERS + 1], g_foeTold[MAX_PLAYERS + 1]
@@ -272,11 +273,12 @@ clear(id)
 		blade(id)
 }
 
-// Katana duels, bare hands, both with the kung fu powerup, or knives
+// "Knife", or "Specialist knife"
 kind_name(kind, name[], len)
 {
-	static const NAMES[KINDS][] = { "Katana", "Hand to hand", "Specialist", "Knife" }
-	copy(name, len, NAMES[kind])
+	static const NAMES[KINDS][] = { "Katana", "Hand to hand", "Knife" }
+	static const SPECIALS[KINDS][] = { "Specialist katana", "Specialist bare hands", "Specialist knife" }
+	copy(name, len, kind & SPECIAL ? SPECIALS[kind & ~SPECIAL] : NAMES[kind])
 }
 
 // A line for him in the middle of the screen, in the new look (h9_vgui.inc) or as TS prints it there
@@ -734,7 +736,7 @@ lobby(id)
 	new text[512]
 	if (g_watch[id])
 		watching(id, text, charsmax(text), keys)
-	else if (g_view[id] == PICK)
+	else if (g_view[id] == PICK || g_view[id] == PICK_SPECIAL)
 		picking(id, text, charsmax(text), keys)
 	else if (g_view[id] == SETTINGS)
 		settings(id, text, charsmax(text), keys)
@@ -859,14 +861,25 @@ picking(id, text[], size, &keys)
 		return
 	}
 	get_user_name(who, name, charsmax(name))
-	formatex(title, charsmax(title), "Duel %s", name)
+	formatex(title, charsmax(title), g_view[id] == PICK_SPECIAL ? "Specialist: %s" : "Duel %s", name)
 	h9vgui_menu_begin(LOBBY_PANEL, title)
 	formatex(text, size, "\y%s^n^n", title)
-	keys = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 9
-	row(text, size, 1, 0, "Katana", "blades")
-	row(text, size, 2, 0, "Hand to hand", "fists and feet")
-	row(text, size, 3, 0, "Specialist", "katana, and the kung fu powerup")
-	row(text, size, 4, 0, "Knife", "combat knives")
+	keys = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 9
+	if (g_view[id] == PICK_SPECIAL)
+	{
+		row(text, size, 0, H9V_DIM, "With the kung fu powerup", "")
+		row(text, size, 1, 0, "Katana", "blades")
+		row(text, size, 2, 0, "Knife", "combat knives")
+		row(text, size, 3, 0, "Bare hands", "fists and feet")
+	}
+	else
+	{
+		keys |= 1 << 3
+		row(text, size, 1, 0, "Katana", "blades")
+		row(text, size, 2, 0, "Hand to hand", "fists and feet")
+		row(text, size, 3, 0, "Specialist", "with the kung fu powerup")
+		row(text, size, 4, 0, "Knife", "combat knives")
+	}
 	row(text, size, 10, H9V_GAP, "Back", "")
 }
 
@@ -1017,7 +1030,7 @@ public key_lobby(id, key)
 {
 	g_drawn[id][0] = 0
 	if (key == 9 && g_view[id] != LIST && !g_watch[id])
-		g_view[id] = LIST
+		g_view[id] = g_view[id] == PICK_SPECIAL ? PICK : LIST
 	else if (key == 9)
 	{
 		if (g_state[id] == FREE)
@@ -1037,14 +1050,21 @@ public key_lobby(id, key)
 		else
 			watch_next(id)
 	}
-	else if (g_view[id] == PICK)
+	else if (g_view[id] == PICK && key == 2)
+		g_view[id] = PICK_SPECIAL
+	else if (g_view[id] == PICK || g_view[id] == PICK_SPECIAL)
 	{
-		new who = find_player("k", g_pick[id])
+		static const KEYS[4] = { KATANAS, HANDS, -1, KNIVES }, SPECIAL_KEYS[4] = { KATANAS, KNIVES, HANDS, -1 }
+		new who = find_player("k", g_pick[id]), kind = -1
+		if (key >= 0 && key < 4)
+			kind = g_view[id] == PICK ? KEYS[key] : SPECIAL_KEYS[key]
+		if (kind >= 0 && g_view[id] == PICK_SPECIAL)
+			kind |= SPECIAL
 		g_view[id] = LIST
 		if (g_asks[id])
 			g_asks[id] = false, g_hidden[id] = true
-		if (who && key < KINDS)
-			ask(id, who, key, g_face[id])
+		if (who && kind >= 0)
+			ask(id, who, kind, g_face[id])
 	}
 	else if (g_view[id] == SETTINGS)
 	{
@@ -1263,7 +1283,8 @@ blade_of(id)
 {
 	if (g_state[id] != COUNTING && g_state[id] != FIGHTING)
 		return KATANA
-	return g_kind[id] == HANDS ? 0 : (g_kind[id] == KNIVES ? KNIFE : KATANA)
+	new with = g_kind[id] & ~SPECIAL
+	return with == HANDS ? 0 : (with == KNIVES ? KNIFE : KATANA)
 }
 
 // That blade and fists: whatever else he has got hold of is taken away, once a second
@@ -1546,11 +1567,11 @@ ready(id)
 {
 	set_user_health(id, 100)
 	arm(id)
-	if (g_kind[id] == HANDS)
+	if ((g_kind[id] & ~SPECIAL) == HANDS)
 		engclient_cmd(id, "weapon_36")
 	else
 		blade(id)
-	server_cmd("h9_duel kungfu %d %d", id, g_kind[id] == SPECIALISTS ? 1 : 0)
+	server_cmd("h9_duel kungfu %d %d", id, g_kind[id] & SPECIAL ? 1 : 0)
 }
 
 to_marks(a, b)
