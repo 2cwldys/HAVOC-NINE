@@ -943,7 +943,7 @@ bool MPlugin::attach(PLUG_LOADTIME now)
 	if (g_GameDLL.funcs.dllapi_table && !m_gamedll_funcs.dllapi_table) {
 		m_gamedll_funcs.dllapi_table = (DLL_FUNCTIONS *)malloc(sizeof(DLL_FUNCTIONS));
 		if (!m_gamedll_funcs.dllapi_table) {
-			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for dllapi_table");
+			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for dllapi_table", m_desc);
 			return false;
 		}
 		Q_memcpy(m_gamedll_funcs.dllapi_table, g_GameDLL.funcs.dllapi_table, sizeof(DLL_FUNCTIONS));
@@ -951,7 +951,7 @@ bool MPlugin::attach(PLUG_LOADTIME now)
 	if (g_GameDLL.funcs.newapi_table && !m_gamedll_funcs.newapi_table) {
 		m_gamedll_funcs.newapi_table = (NEW_DLL_FUNCTIONS *)malloc(sizeof(NEW_DLL_FUNCTIONS));
 		if (!m_gamedll_funcs.newapi_table) {
-			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for newapi_table");
+			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for newapi_table", m_desc);
 			return false;
 		}
 		Q_memcpy(m_gamedll_funcs.newapi_table, g_GameDLL.funcs.newapi_table, sizeof(NEW_DLL_FUNCTIONS));

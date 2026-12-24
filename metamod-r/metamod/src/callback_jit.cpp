@@ -83,7 +83,7 @@ void CForwardCallbackJIT::naked_main()
 			lea(eax, dword_ptr[esp + strbuf_offset]); // buf ptr
 		else
 			mov(eax, esp);
-		mov(ecx, size_t(Q_vsnprintf));
+		mov(ecx, size_t(format_text));
 
 		push(edx);
 		push(dword_ptr[ebp + first_arg_offset + (m_jitdata->args_count - 1) * sizeof(int)]); // last arg of pfn (format string)
@@ -330,7 +330,7 @@ void CForwardCallbackJIT::jit_debug(const char* format, ...)
 	char string[1024] = "";
 
 	va_start(argptr, format);
-	Q_vsnprintf(string, sizeof string, format, argptr);
+	format_text(string, sizeof string, format, argptr);
 	va_end(argptr);
 
 	char* memory_leak = Q_strdup(string); // yes, I'm lazy

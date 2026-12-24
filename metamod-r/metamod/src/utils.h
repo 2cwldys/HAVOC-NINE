@@ -16,6 +16,10 @@ template <typename T, size_t N>
 char(&ArraySizeHelper(T(&array)[N]))[N];
 #define arraysize(array) (sizeof(ArraySizeHelper(array)))
 
+// vsnprintf that always ends the text and returns the length really written. Windows' _vsnprintf returns -1 for a text too long
+// and leaves it without an end; Linux's returns the length it would have had: both are no index into the buffer.
+int format_text(char* dest, size_t size, const char* format, va_list ap);
+
 bool is_yes(const char* str);
 bool is_no(const char* str);
 
