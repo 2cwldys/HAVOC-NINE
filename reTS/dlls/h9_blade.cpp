@@ -22,9 +22,11 @@
 #include "h9_instance.h"
 #include "h9_ctxanim_kinds.h"
 
+bool TSWeaponBound(CBasePlayer* pPlayer, int type); // ts_gun.cpp
+
 using namespace h9blade;
 
-static cvar_t h9_blade = {"h9_blade", "1", FCVAR_SERVER}; // 1: the katana cuts and guards in directions; not on roleplay and adventure maps. 2: there too. 0: TS's own katana
+static cvar_t h9_blade = {"h9_blade", "1", FCVAR_SERVER}; // 1: the katana cuts and guards in directions, in every mode. 0: TS's own katana
 static cvar_t h9_blade_strike = {"h9_blade_strike", "0.15"};          // seconds from letting go to the hit: the window of a clash too
 static cvar_t h9_blade_quick = {"h9_blade_quick", "0.2"};             // held no longer than this it is a quick cut
 static cvar_t h9_blade_full = {"h9_blade_full", "0.6"};               // held this long it is as hard as it gets
@@ -65,6 +67,7 @@ struct Slot
 	bool rested;   // the bar was told after the last pause
 	float rest;    // seconds until it refills
 	float send;
+	float heavy;   // times the stamina all of it costs him, by the weapon he holds as the katana (Adventure); 0 is 1
 	char told[24]; // the physinfo key's value
 	// a bot
 	float hold;    // how long it holds this cut
@@ -94,7 +97,6 @@ static const float FEET_NEAR = 220.0f; // within this it does not jump, duck or 
 static const float FEET_CUT = 74.0f;   // a cut let go here still lands (the reach is 50 from the eyes to his skin)
 
 static Slot s_slot[MAX_SLOT + 1];
-static bool s_story; // a roleplay or adventure map
 
 static Slot& Of(CBasePlayer* p)
 {
@@ -122,7 +124,7 @@ void H9Blade_LogCut(CBasePlayer* pPlayer, const State& s, int met, float dmg)
 
 bool H9Blade_Here()
 {
-	return h9_blade.value >= 2.0f || (h9_blade.value >= 1.0f && !s_story);
+	return h9_blade.value >= 1.0f;
 }
 
 // The gun of a living player with the katana in his hands, while the directions are on
@@ -169,7 +171,6 @@ void H9Blade_Spawned(CBasePlayer* pPlayer)
 
 void H9Blade_MapStart()
 {
-	s_story = H9_StoryMap();
 	for (int i = 1; i <= MAX_SLOT; i++)
 		H9Blade_Leave(i);
 }
@@ -182,7 +183,7 @@ static const char* const kDisarm = "weapons/katana/hit1.wav";
 
 // Blade on blade: a shower off the edge, away from the one who struck, and its light on both of them. `hard`: a clash, a charged cut
 // stopped, a guard raised just in time.
-static void Clang(CBasePlayer* a, CBasePlayer* b, const char* sample, int pitch, int dir, bool hard)
+static void Clang(CBaseEntity* a, CBaseEntity* b, const char* sample, int pitch, int dir, bool hard)
 {
 	const Vector at = (a->pev->origin + b->pev->origin) * 0.5f + Vector(0, 0, dir == DIR_OVER ? 32 : (dir == DIR_THRUST ? 12 : 20));
 	const Vector away = (b->pev->origin - a->pev->origin).Normalize() * 0.35f + Vector(0, 0, 0.6f);
@@ -417,15 +418,22 @@ bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
 	n.quick = V_min(V_max(h9_blade_quick.value, 0.0f), 2.0f);
 	n.full = V_min(V_max(h9_blade_full.value, 0.0f), 5.0f);
 	n.marks = h9_duel_indicators.value != 0.0f;
+	n.bound = Of(pPlayer).heavy > 0.0f || TSWeaponBound(pPlayer, TSW_KATANA); // an Adventure item's stand-in would be handed straight back
 	return true;
 }
 
 // ---- stamina -------------------------------------------------------------------------------------------------------------------
 
+static float Heavy(CBasePlayer* p)
+{
+	const float heavy = Of(p).heavy;
+	return heavy > 0.0f ? heavy : 1.0f;
+}
+
 static void Drain(CBasePlayer* p, float amount)
 {
 	if (amount > 0.0f)
-		p->UpdateMeleeBar(amount);
+		p->UpdateMeleeBar(amount * Heavy(p));
 }
 
 void H9Blade_Emptied(CBasePlayer* pPlayer)
@@ -495,7 +503,7 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 	if (s.phase == PHASE_GUARD)
 	{
 		t.send -= dt;
-		p->m_flMeleeBar -= V_max(h9_blade_cost_hold.value, 0.0f) * dt;
+		p->m_flMeleeBar -= V_max(h9_blade_cost_hold.value, 0.0f) * Heavy(p) * dt;
 		if (p->m_flMeleeBar < 0.01f || t.send <= 0.0f)
 		{
 			t.send = SEND_EVERY;
@@ -525,10 +533,21 @@ bool H9Blade_Stamina(CBasePlayer* p, float dt)
 
 // ---- a blow and who stops it ---------------------------------------------------------------------------------------------------
 
-static bool Faces(CBasePlayer* p, CBasePlayer* other)
+static bool Faces(CBaseEntity* p, CBaseEntity* other)
 {
 	const Vector d = other->pev->origin - p->pev->origin;
 	return InFront(p->pev->v_angle.y, d.x, d.y, h9_blade_arc.value);
+}
+
+static const float kHardBlow = 30.0f; // a creature's blow of this much is as a charged cut
+
+// What a blow his guard took costs him
+static void Took(CBasePlayer* p, bool perfect, bool hard, bool helped, float part = 1.0f)
+{
+	p->UpdateMeleeBar(part * Heavy(p) * (perfect ? h9_blade_cost_perfect.value :
+		(hard ? h9_blade_cost_block_charged.value : h9_blade_cost_block.value) * (helped ? V_max(h9_blade_cost_auto.value, 0.0f) : 1.0f)));
+	if (p->m_flMeleeBar < 0.01f)
+		Disarm(p); // the blow was the last his arms could take
 }
 
 static void Blocked(CBasePlayer* pAttacker, CTSGun* a, CBasePlayer* pVictim, CTSGun* v, bool charged)
@@ -551,11 +570,63 @@ static void Blocked(CBasePlayer* pAttacker, CTSGun* a, CBasePlayer* pVictim, CTS
 	}
 	else
 		pAttacker->m_flNextAttack = 0.5f; // a knife's, as VictimKnifeHold has it
-	pAttacker->UpdateMeleeBar(h9_blade_cost_blocked.value);
-	pVictim->UpdateMeleeBar(perfect ? h9_blade_cost_perfect.value :
-		(charged ? h9_blade_cost_block_charged.value : h9_blade_cost_block.value) * (helped ? V_max(h9_blade_cost_auto.value, 0.0f) : 1.0f));
-	if (pVictim->m_flMeleeBar < 0.01f)
-		Disarm(pVictim); // the blow was the last his arms could take
+	pAttacker->UpdateMeleeBar(h9_blade_cost_blocked.value * Heavy(pAttacker));
+	Took(pVictim, perfect, charged, helped);
+}
+
+// A knife held up (TS's block) against a longer blade: it parries nothing and stuns nobody, it only takes its share off the blow, by the two
+// weapons' damage. What is left comes through.
+float H9Blade_PastKnife(CBasePlayer* pVictim, CBaseEntity* pStriker, float damage)
+{
+	if (!H9Blade_Here() || pVictim->m_flKnifeBlock <= 0.0f || !Faces(pVictim, pStriker))
+		return damage;
+	CTSGun* g = GetPlayerTSGun(pVictim);
+	if (g == nullptr || g->m_pActiveInfo == nullptr || g->m_pActiveInfo->iFireType != TSFT_KNIFE)
+		return damage;
+	const float his = get_weapon_info(TSW_KATANA)->flDamage > 0.0f ? get_weapon_info(TSW_KATANA)->flDamage : 45.0f;
+	const float left = damage * V_min(V_max(1.0f - g->m_pActiveInfo->flDamage / his, 0.25f), 0.9f);
+	Clang(pStriker, pVictim, kParry, 92, DIR_NONE, false);
+	Log(UTIL_VarArgs("blade: %s's knife takes a blow of %.0f down to %.0f\n", STRING(pVictim->pev->netname), fabsf(damage), fabsf(left)));
+	return left;
+}
+
+// ---- Adventure: what msscript asks of the katana, found by these names (msscript/src/plugin/tsgame.cpp) --------------------------------
+// There the club, the machete and the like are held as the katana.
+
+extern "C" DLLEXPORT int H9Blade_On()
+{
+	return H9Blade_Here() ? 1 : 0;
+}
+
+// He holds an item as the katana: times the stamina it costs him to swing and to guard with it, a heavy club more, a light blade less. 0: he
+// holds none, and a katana of his own is his to throw
+extern "C" DLLEXPORT void H9Blade_Weight(edict_t* player, float times)
+{
+	CBasePlayer* p = player != nullptr ? (CBasePlayer*)CBaseEntity::Instance(player) : nullptr;
+	if (p != nullptr && p->IsPlayer())
+		Of(p).heavy = times > 0.0f ? V_min(V_max(times, 0.1f), 5.0f) : 0.0f;
+}
+
+// A monster's or a soldier's blow with a blade, a club or its claws: what is left of it, 0 when the guard of the one it is meant for takes it,
+// less when he holds a knife up. From any side he
+// faces, for a creature shows no direction. Just in time it is cheap, a hard blow is dear, and with no stamina left there is no guard.
+extern "C" DLLEXPORT float H9Blade_Leaves(edict_t* player, edict_t* striker, float damage)
+{
+	CBaseEntity* by = striker != nullptr ? CBaseEntity::Instance(striker) : nullptr;
+	CBasePlayer* p = player != nullptr ? (CBasePlayer*)CBaseEntity::Instance(player) : nullptr;
+	if (by == nullptr || p == nullptr || !p->IsPlayer() || !(damage > 0.0f))
+		return damage;
+	CTSGun* g = Gun(p);
+	if (g == nullptr || g->Blade().phase != PHASE_GUARD || p->m_flMeleeBar <= 0.1f || !Faces(p, by))
+		return p->IsAlive() ? H9Blade_PastKnife(p, by, damage) : damage;
+	const bool hard = damage >= kHardBlow, helped = (Of(p).wish & WISH_AUTO) != 0;
+	const bool perfect = !helped && g->Blade().t <= h9_blade_perfect.value;
+	Clang(by, p, kParry, perfect ? 112 : 100, g->Blade().dir, perfect || hard);
+	Log(UTIL_VarArgs("blade: %s blocks a creature's blow of %.0f%s\n", STRING(p->pev->netname), damage, perfect ? ", just in time" : ""));
+	g->BladeTold(H9BLADE_EV_JOLT, g->Blade().dir);
+	g->m_flNextPrimaryAttack = V_max(g->m_flNextPrimaryAttack, 0.35f);
+	Took(p, perfect, hard, helped, hard ? 1.0f : V_max(damage / kHardBlow, 0.2f)); // a scratch costs less than a swordsman's cut
+	return 0.0f;
 }
 
 bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
@@ -582,7 +653,7 @@ bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
 			guns[i]->m_flNextPrimaryAttack = after[i];
 			guns[i]->m_flNextSecondaryAttack = after[i] * 0.6f; // the later one can still guard against the earlier
 			const bool was = Of(both[i]).spent;
-			both[i]->UpdateMeleeBar(h9_blade_cost_clash.value);
+			both[i]->UpdateMeleeBar(h9_blade_cost_clash.value * Heavy(both[i]));
 			Of(both[i]).spent = was; // a clash alone takes nobody's katana
 		}
 		return true;

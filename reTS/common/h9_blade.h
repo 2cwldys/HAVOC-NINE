@@ -22,7 +22,7 @@
 #include <stdlib.h>
 
 #define H9BLADE_KEY "h9bl"
-#define H9BLADE_REST_KEY "h9rest" // physinfo, "1": see Numbers::rests; src/ts_duel.sma sets it
+#define H9BLADE_REST_KEY "h9rest" // physinfo, "1": see Numbers::rests; "0" he fights; "2" he is alone and swings at the air; src/ts_duel.sma sets it
 #define H9BLADE_FOE_KEY "h9foe"   // physinfo of a bot: the one player it fights, 0 or none for whoever is nearest; src/ts_duel.sma sets it
 
 // events/katana.sc's iparam1 while the directions are on: TS's swing id (15 to 17), the direction << 5, one of these << 8
@@ -80,6 +80,7 @@ struct Numbers // what the client's prediction needs of the server's cvars
 {
 	float strike, quick, full;
 	bool marks = true;  // the players' games may show the directions (h9_duel_indicators)
+	bool bound = false; // what he holds stays with him (an Adventure item's stand-in): no throw
 	bool rests = false; // his katana does not strike and does not guard: the Duel mode, while he is in no duel (H9BLADE_REST_KEY)
 };
 
@@ -274,18 +275,19 @@ inline State Unpack(int a, int b, int c, float f)
 
 inline void WriteKey(char* out, int size, const Numbers& n)
 {
-	snprintf(out, size, "%d,%d,%d,%d", (int)(n.strike * 1000 + 0.5f), (int)(n.quick * 1000 + 0.5f), (int)(n.full * 1000 + 0.5f), n.marks ? 1 : 0);
+	snprintf(out, size, "%d,%d,%d,%d,%d", (int)(n.strike * 1000 + 0.5f), (int)(n.quick * 1000 + 0.5f), (int)(n.full * 1000 + 0.5f), n.marks ? 1 : 0, n.bound ? 1 : 0);
 }
 
 inline bool ReadKey(const char* text, Numbers& n)
 {
-	int a = 0, b = 0, c = 0, marks = 1;
-	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d", &a, &b, &c, &marks) < 3 || a < 0 || b < 0 || c < 0)
+	int a = 0, b = 0, c = 0, marks = 1, bound = 0;
+	if (text == nullptr || text[0] == 0 || sscanf(text, "%d,%d,%d,%d,%d", &a, &b, &c, &marks, &bound) < 3 || a < 0 || b < 0 || c < 0)
 		return false;
 	n.strike = a * 0.001f;
 	n.quick = b * 0.001f;
 	n.full = c * 0.001f;
 	n.marks = marks != 0;
+	n.bound = bound != 0;
 	return true;
 }
 

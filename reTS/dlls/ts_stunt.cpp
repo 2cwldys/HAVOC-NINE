@@ -946,6 +946,8 @@ void CTSStunt::CheckForBreakables()
 			{
 				if (!VictimKatanaHold(m_pPlayer, pHit, dmg))
 				{
+					if (pHit->IsPlayer())
+						dmg = H9Blade_PastKnife((CBasePlayer *)pHit, m_pPlayer, dmg); // H9
 					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/katana/hit-body.wav", VOL_NORM,
 						0.8f, 0, 95 + RANDOM_LONG(0, 31));
 					H9Blade_Struck((CBasePlayer *)pHit); // H9

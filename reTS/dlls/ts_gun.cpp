@@ -2535,6 +2535,8 @@ int CTSGun::KatanaStrike(TraceResult &tr, float dmg)
 		{
 			if (VictimKatanaHold(m_pPlayer, pEnt, dmg))
 				return 2;
+			if (pEnt->IsPlayer())
+				dmg = H9Blade_PastKnife((CBasePlayer *)pEnt, m_pPlayer, dmg); // H9
 			ClearMultiDamage();
 			pEnt->TraceAttack(ppev, fabsf(dmg), gpGlobals->v_forward, &tr, DMG_CLUB | DMG_NEVERGIB);
 			ApplyMultiDamage(ppev, ppev);
@@ -2626,7 +2628,7 @@ bool CTSGun::BladeFrame()
 #endif
 	in.attack = (ppev->button & IN_ATTACK) != 0;
 	in.guard = (ppev->button & (IN_ATTACK2 | IN_RELOAD)) != 0;
-	in.toss = (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0;
+	in.toss = !n.bound && (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0;
 	in.wish = H9Blade_Wish(m_pPlayer);
 #ifndef CLIENT_DLL
 	if ((ppev->flags & FL_FAKECLIENT) != 0)

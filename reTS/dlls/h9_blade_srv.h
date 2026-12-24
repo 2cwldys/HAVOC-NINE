@@ -24,6 +24,7 @@ void H9Blade_Emptied(CBasePlayer* pPlayer); // his stamina just ran out
 bool H9Blade_Stamina(CBasePlayer* pPlayer, float dt); // PreThink: a held guard's price; true while the bar does not refill
 bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim); // a katana's cut: a clash or a guard took it
 bool H9Blade_HoldKnife(CBasePlayer* pAttacker, CBasePlayer* pVictim);
+float H9Blade_PastKnife(CBasePlayer* pVictim, CBaseEntity* pStriker, float damage); // a longer blade's blow: what a knife held up leaves of it
 
 // for CTSGun::BladeFrame
 bool H9Blade_Numbers(CBasePlayer* pPlayer, h9blade::Numbers& n); // false: the katana is TS's own
