@@ -169,7 +169,7 @@ barred, else 0. H9Central_FactionBarText(id, side, out[], len) writes the line t
 2. THE TEAM
 -----------
 With team play (arp_teamplay 1) all player-made factions share one team, the fourth, "Factions". On the scoreboard each faction is a
-block of its own with its title. Only members of the same faction are teammates; another faction is an enemy although it is on the same
+block of its own with its title, on the new board (docs\H9_VGUI.txt, 4j) as on the one of before. Only members of the same faction are teammates; another faction is an enemy although it is on the same
 team. Friendly fire is always on with team play, as for the other teams (Apollo RP sets mp_friendlyfire 1).
 A member who takes a job of the Republic or the Insurrection plays on that side, and is still a member.
 Without team play the factions are there, with their bank and ranks, but there are no sides and no sieges.

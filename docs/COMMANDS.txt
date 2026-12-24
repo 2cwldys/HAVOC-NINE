@@ -6495,9 +6495,9 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  before. Strategy maps only. H9's client.dll;
                                  saved
  cl_h9_arp_ui 0|1                the new look of Roleplay's and Adventure's
-                                 windows, menus and HUD (1); 0: the look of
-                                 before, with the same buttons. H9's client.dll;
-                                 saved
+                                 windows, menus, HUD and scoreboard (1); 0: the
+                                 look of before, with the same buttons. H9's
+                                 client.dll; saved
  cl_h9_st_uiscale <0.75-1.5>     the size of Strategy's screens and HUD (1).
                                  H9's client.dll; saved
  cl_h9_shield 0|1                combat shielding: 1 the shells round players

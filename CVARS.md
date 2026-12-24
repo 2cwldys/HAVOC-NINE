@@ -206,7 +206,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `_h9sttab` | `2` | the window's protocol (PROTOCOL), in the userinfo from the connect on | client library |
 | `_h9wx` | `1` | the server sends H9Weather only to a game that says it knows it | client library |
 | `cl_h9_aimplaque` | `1` | the teammate under the crosshair as a plaque (his name, class, health and armour over a bar), with TS's own green name left out, on a server that sends it (tsm_hover_plaque; 1); 0 | client library |
-| `cl_h9_arp_ui` | `1` | the new look of Roleplay's and Adventure's windows, menus and HUD (1); 0: the look of before, with the same buttons. | client library |
+| `cl_h9_arp_ui` | `1` | the new look of Roleplay's and Adventure's windows, menus, HUD and scoreboard (1); 0: the look of before, with the same buttons. | client library |
 | `cl_h9_arphud` | `1` | Apollo RP's HUD as panels (1); 0: the server's text HUD instead, all of it, and the panels' other switches do nothing. | client library |
 | `cl_h9_arphud_icon` | `1` | the picture of an item lying on the floor, above the notice that names it; 0 leaves the notice as text alone | client library |
 | `cl_h9_arphud_needs` | `1` | the needs (1): the second panel, with hunger as a bar, and the line under it when starving; 0 hides the panel, not as text either. | client library |
