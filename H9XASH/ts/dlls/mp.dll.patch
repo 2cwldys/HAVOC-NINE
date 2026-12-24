@@ -43,9 +43,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
-Size          : 1690112 bytes
-SHA256        : 102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586
-MD5           : B1E008DD6E2B4C46267BA3141D879C4A
+Size          : 1690624 bytes
+SHA256        : 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316
+MD5           : 04A8208B873A397AB899914B0FC2C530
 client.dll    : 3670016 bytes (its own client.dll.patch)
 SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1873,3 +1873,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    2C2DF5FF29670D0F405C14DB9AE593D2CE19FE30EC2275F27ABBDA06DA61437A, client.dll SHA256
    BFEC4EEE49154795C26301660CA60485F1EBA4B64C4F3A92F2EE4FC62D0AF63D.
+
+172. The match mode's Combat Engineer holds his turret and his pads (2026-12-24; ts_matchmode's tsm_kit_weapons; the client is unchanged)
+   Weapons 50 and 53 exist on a match map too when ts_matchmode asked for them as the map loaded: the new server cvar h9_matchkits
+   (game.cpp), latched once a map by H9MatchKits_MapStart (h9_sentrykit.cpp, from CWorld::Precache), 0 again when the turret kit's
+   models are not on the disk, and put back to 0 as the map ends (client.cpp). TS_ToolHere (ts_weapons.cpp) answers whether a tool exists on this
+   map, and takes TS_StrategyToolsHere's place where one weapon is asked about (TS_util.cpp, ts_gun.cpp, ts_worldgun.cpp, the precache).
+   Everything else is as on Strategy's maps: no slot, no drop, no throw, no disarm, nothing left by a dead man, none for a bot.
+   Tests: a hidden game on h9_te_neuropolis, bots as people: every step of the kits passed. Built --clean-first.
+   mp.dll SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316.

@@ -999,6 +999,7 @@ void ServerDeactivate()
 	// rcbot. A map ends before the next one's plugins load, so ts_strategy's own setting of the next map comes after.
 	if (CVAR_GET_POINTER("st_sides_play"))
 		CVAR_SET_FLOAT("st_sides_play", 2.0f);
+	CVAR_SET_FLOAT("h9_matchkits", 0.0f); // likewise: ts_matchmode asks again on the next map of its own (h9_sentrykit.cpp)
 
 	g_serveractive = 0;
 

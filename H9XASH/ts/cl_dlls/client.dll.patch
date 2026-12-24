@@ -77,7 +77,7 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
 Size          : 4734976 bytes
 SHA256        : 7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54
 MD5           : 3CA951B90C5A79D4E99BC8F1F985D7D5
-mp.dll        : 1690112 bytes, SHA256 102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586 (its own mp.dll.patch)
+mp.dll        : 1690624 bytes, SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay

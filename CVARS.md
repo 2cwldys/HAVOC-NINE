@@ -442,6 +442,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_heli_fence` | `1` | 1: a Strategy helicopter is held inside the players' clip round the map (docs\STRATEGY.txt 8.11.2); 0: it flies on past it | server library |
 | `h9_heli_pilot` | `1` | 1: AI pilots fly Strategy's helicopters and gunships (docs\STRATEGY.txt 8.11.8); 0: they stay where they are | server library |
 | `h9_laserrifle` | `1` | the same for the laser rifle (weapon 40) | server library |
+| `h9_matchkits` | `0` | set by ts_matchmode as a map of the match mode loads (not one for you to set): its Engineers hold the turret and the pads as weapons 50 and 53 there. | server library |
 | `h9_mechrocket` | `1` | present and 1 when the game library has the Mech rocket launcher (weapon 41), so a plugin can give a library without it another gun. | server library |
 | `h9_mechrocket_clip` | `4` | rockets in a clip (1 to 30): one salvo | server library |
 | `h9_mechrocket_damage` | `200` | damage at the middle of one rocket's blast (full out to a quarter of the radius, then falling to nothing at the radius; armour takes none of it). | server library |
@@ -475,7 +476,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_rocket_light_has` | `1` | mp.dll has the light launcher; do not change it | server library |
 | `h9_sapperstorch` | `1` | the same for Strategy's Sapper's Torch, weapon 47, the build tool: made on h9_st_ maps only, in no buy menu and no class. | server library |
 | `h9_satchel` | `0` | set by mp.dll at each map: 1 while the satchel's three models are there. | server library |
-| `h9_sentrykit` | `1` | the same for Strategy's sentry kit in the hands (weapon 50): h9_st_ maps only; whoever carries sentry kits has it, its number is how many. | server library |
+| `h9_sentrykit` | `1` | the same for the sentry kit in the hands (weapon 50): h9_st_ maps, and the match mode's (h9_matchkits); whoever carries sentry kits has it, its number is how | server library |
 | `h9_shielding_lib` | `1` | says that this game library has combat shielding, for ARP_H9Shielding: do not change it | server library |
 | `h9_shielding_violet` | `1` | read-only, set by the library: h9_shielding on takes colour 4, violet (ARP_H9Shielding sends violet as blue without it) | server library |
 | `h9_ship_answer` | (empty) | What the last h9_ship_ command answered; ARP_H9Ships reads it. | server library |
@@ -483,7 +484,7 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `h9_ship_devtrip` | `0` | a development tool: 1, the local ship trip works (h9_ship_undock, h9_ship_dock, h9_ship_board, h9_ship_leave); never on a dedicated server | server library |
 | `h9_smartpistol` | `1` | the same for the smart pistol (weapon 43) | server library |
 | `h9_smartsmg` | `1` | the same for the smart SMG (weapon 44). | server library |
-| `h9_teleporter` | `0` | the same for Strategy's teleporter in the hands (weapon 53): h9_st_ maps only, 1 while its three models are on the server. | server library |
+| `h9_teleporter` | `0` | the same for the teleporter in the hands (weapon 53): h9_st_ maps, and the match mode's (h9_matchkits), 1 while its three models are on the server. | server library |
 | `h9_veh_ai_gunner` | `1` | its wheel whose turret nobody lays lays and fires it itself; AI artillery deploys and fires on its side's marks, never near its own side (STRATEGY.txt 8.10.10) | server library |
 | `h9_veh_crew_bodies` | `1` | a destroyed vehicle's crew are bodies beside it, some in pieces; 0 all in pieces | server library |
 | `h9_veh_hatch_open` | `1` | the gunners in the hatches of tank, APC and artillery and in the helicopters' doors can be shot; 0 not (docs\STRATEGY.txt 8.1) | server library |
@@ -1489,7 +1490,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### ts_matchmode
 
-`src/ts_matchmode.sma`. Config: `ts_matchmode.cfg`. 289 cvars.
+`src/ts_matchmode.sma`. Config: `ts_matchmode.cfg`. 290 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1601,6 +1602,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_hover_range` | `640` | how far that reaches |
 | `tsm_icon_height` | `52.0` | units above the player's origin |
 | `tsm_icon_scale` | `0.25` | sprite scale; the sheet is 64x64 per frame |
+| `tsm_kit_weapons` | `1` | the Engineer's turret and transporter pads are weapons in his hands, placed with a click; 0: by .turret and .transporter alone |
 | `tsm_latejoin` | `1` | a person arriving after the match began (or leaving the spectators) may pick a side and is let in at his side's next respawn: the next respawn wave, else the start of the |
 | `tsm_linear_obj` | `1` | numbered order, the default: a charge or a gunshot counts on an objective only when every lower number has fallen ("Objective 2 has to fall first.") |
 | `tsm_listen_guard` | `1` | a game with maxplayers 1 is single-player, where the fire click of "Press Fire To Play" restarts the map in a loop: 1 refuses the click there and says why in chat; no |

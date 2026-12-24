@@ -17,7 +17,8 @@
  *	                                                        out: how many of his lie there, armed: with none on him the detonator stays in
  *	                                                        his hand until none is out (0, or not said: the weapon goes with the last one)
  *	and exists while its three models are on disk (the cvar h9_satchel, set at each map).
- *	Nothing on a map that is not a Strategy map (TS_StrategyToolsHere), nor for a dead player. A bot is given none: it places nothing
+ *	The match mode's Combat Engineer has the turret's and the pad's kits too (h9_matchkits, ts_matchmode's THE ENGINEER'S KITS IN HIS HANDS).
+ *	Nothing on any other map (TS_ToolHere), nor for a dead player. A bot is given none: it places nothing
  *	with its hands.
  *
  *	ASCII only.
@@ -48,6 +49,7 @@ static const HandKit kTeleporter = {TSW_TELEPORTER, TS_TELEPORTER_MOST, TS_SENTR
 static float s_placeEnds[MAX_PLAYERS + 1];
 static const HandKit* s_placeKit[MAX_PLAYERS + 1];
 static bool s_bSatchel, s_bTeleporter; // its models are here
+static bool s_bMatchKits; // a map of the match mode, which asked for the Engineer's two kits
 static int s_out[MAX_PLAYERS + 1]; // his satchels that lie out there, armed
 
 static void PlaySeq(CTSGun* gun, int seq, float idle)
@@ -116,7 +118,7 @@ bool H9SentryKit_Think(CTSGun* gun)
 static void Set(const HandKit& kit)
 {
 	CBasePlayer* player = CMD_ARGC() > 2 ? (CBasePlayer*)UTIL_PlayerByIndex(atoi(CMD_ARGV(1))) : nullptr;
-	if (player == nullptr || !TS_StrategyToolsHere())
+	if (player == nullptr || !TS_ToolHere(kit.weapon))
 		return;
 	const int slot = player->entindex();
 	CTSGun* gun = GetPlayerTSGun(player);
@@ -209,19 +211,35 @@ static void CmdTeleporter()
 		Set(kTeleporter);
 }
 
-// From PrecacheAllTSWeapons, before the models are precached: without all three of its own a kit's row wears the construction kit's
-static bool ResolveKit(bool strategy, int weapon, const char* const (&models)[3], const char* cvar)
+bool H9MatchKits_Here() { return s_bMatchKits; }
+
+static bool AllThere(const char* const (&models)[3])
 {
-	bool here = strategy;
 	for (const char* model : models)
 	{
 		int length = 0;
-		byte* file = strategy ? g_engfuncs.pfnLoadFileForMe((char*)model, &length) : nullptr;
+		byte* file = g_engfuncs.pfnLoadFileForMe((char*)model, &length);
 		if (file != nullptr)
 			g_engfuncs.pfnFreeFile(file);
 		if (file == nullptr || length < 1)
-			here = false;
+			return false;
 	}
+	return true;
+}
+
+// From CWorld::Precache, once a map: what ts_matchmode asked for as it loaded (its plugin_precache runs before the world's), kept for the
+// whole map, since a weapon given later asks again and nothing may be precached then. The turret's models are the least it takes.
+void H9MatchKits_MapStart()
+{
+	static const char* const sentry[3] = {"models/h9/v_sentrykit.mdl", "models/h9/p_sentrykit.mdl", "models/h9/w_sentrykit.mdl"};
+	s_bMatchKits = !TS_StrategyToolsHere() && CVAR_GET_FLOAT("h9_matchkits") != 0.0f && AllThere(sentry);
+	CVAR_SET_FLOAT("h9_matchkits", s_bMatchKits ? 1.0f : 0.0f);
+}
+
+// From PrecacheAllTSWeapons, before the models are precached: without all three of its own a kit's row wears the construction kit's
+static bool ResolveKit(bool strategy, int weapon, const char* const (&models)[3], const char* cvar)
+{
+	const bool here = strategy && AllThere(models);
 	s_weapon_info* row = (s_weapon_info*)get_weapon_info((tsweapon_t)weapon);
 	const s_weapon_info* kit = get_weapon_info(TSW_BUILDKIT);
 	row->pszViewModel = here ? models[0] : kit->pszViewModel;
@@ -236,7 +254,7 @@ void H9Satchel_ResolveAssets(bool strategy)
 	static const char* const satchel[3] = {"models/h9/v_satchel.mdl", "models/h9/p_satchel.mdl", "models/h9/w_satchel.mdl"};
 	static const char* const teleporter[3] = {"models/h9/v_teleporter.mdl", "models/h9/p_teleporter.mdl", "models/h9/w_teleporter.mdl"};
 	s_bSatchel = ResolveKit(strategy, TSW_SATCHEL, satchel, "h9_satchel");
-	s_bTeleporter = ResolveKit(strategy, TSW_TELEPORTER, teleporter, "h9_teleporter");
+	s_bTeleporter = ResolveKit(strategy || s_bMatchKits, TSW_TELEPORTER, teleporter, "h9_teleporter");
 }
 
 // Called from GameDLLInit.

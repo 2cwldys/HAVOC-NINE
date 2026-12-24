@@ -26,6 +26,13 @@ bool TS_StrategyToolsHere()
 }
 
 void H9Satchel_ResolveAssets(bool strategy); // h9_sentrykit.cpp
+bool H9MatchKits_Here(); // h9_sentrykit.cpp
+
+// H9: the Engineer's two kits also on a map of the match mode (h9_matchkits); every other tool on a Strategy map alone
+bool TS_ToolHere(int t)
+{
+	return TS_StrategyToolsHere() || (TS_IsEngineerKit(t) && H9MatchKits_Here());
+}
 
 void PrecacheAllTSWeapons()
 {
@@ -45,8 +52,8 @@ void PrecacheAllTSWeapons()
 			H9EntMover_Precache(); // H9: EntMod's phaser: the view model alone, and only where EntMod runs
 			continue;
 		}
-		if (TS_IsStrategyTool(i) && !strategy)
-			continue; // H9: Strategy's tools, only on a Strategy map
+		if (TS_IsStrategyTool(i) && !TS_ToolHere(i))
+			continue; // H9: Strategy's tools, only on a Strategy map, the Engineer's two kits on a match map too
 		const s_weapon_info *wi = get_weapon_info((tsweapon_t)i);
 		if (wi->pszViewModel)   PRECACHE_MODEL((char *)wi->pszViewModel);
 		if (wi->pszPlayerModel) PRECACHE_MODEL((char *)wi->pszPlayerModel);

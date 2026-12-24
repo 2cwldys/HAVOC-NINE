@@ -187,6 +187,9 @@ inline bool TS_IsHeldTool(int t) { return TS_IsStrategyTool(t) || t == TSW_ENTMO
 // kit's and h9_teleporter is 0: the plugins then place it by .transporter as before.
 #define TS_TELEPORTER_MOST 4 // the most the hand can show; the rule is st_tpad.sma: two at most (ST_TP_MOST)
 inline bool TS_IsPlacedKit(int t) { return t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_TELEPORTER; } // counted, and its buttons are a plugin's
+// The Combat Engineer's two kits, the turret's and the pad's: on the match mode's maps too, when ts_matchmode asks for them (h9_matchkits)
+inline bool TS_IsEngineerKit(int t) { return t == TSW_SENTRYKIT || t == TSW_TELEPORTER; }
+bool TS_ToolHere(int t); // this one of the tools exists on this map: its models are precached and the arsenal takes it (ts_weapons.cpp)
 bool TS_StrategyToolsHere(); // the map is a Strategy map (h9_st_...): the tools' models are precached and the arsenal takes them (ts_weapons.cpp)
 // events/h9_stwork.sc: iparam1 the entity the stroke touched (0: none), iparam2 what was done, origin the point it touched (the torch) or
 // the player's eye (the kit), bparam1 1 when it touched something within reach.

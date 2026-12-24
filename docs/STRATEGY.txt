@@ -657,7 +657,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     weapon bar, the number on it is how many. Taking it in hand shows the ghost; the left click lowers one to the ground
     and the weapon he held before comes back, however many kits are left; with the last one gone the kit leaves the weapon
     bar too. Asking for the next one while one is being lowered draws it. .turret and the build window take it in
-    hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Not in a vehicle, a Mech or the
+    hand. It neither shoots nor strikes, takes no slot, is never dropped, thrown or knocked out of his hands, and shows its side's colours. Not in a vehicle, a Mech or the
     command view, where the ghost follows the cursor. A bot Engineer has
     kits too (st_sentry_bots 1) but never in his hands: he places and packs up by his duty (14.14, MINES AND SENTRIES).
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
@@ -690,7 +690,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * IN THE HANDS (H9's reTS weapon 53, the teleporter): as the sentry kit's, in the tools' column of the weapon bar, its number how many.
     Held, the pad's ghost lies 72 units before him at its real size, green where it may lie and red where not. Left click lays it, and the
     weapon he held before comes back. It is square to the map: turning it changes nothing. .teleporter, .transporter and the build
-    window take it in hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Without its models on the
+    window take it in hand. It neither shoots nor strikes, takes no slot, is never dropped, thrown or knocked out of his hands, and shows its side's colours. Without its models on the
     server (h9_teleporter 0) the same words show the ghost alone.
   * WHERE: anywhere there is room, as the sentry: no build area, enemy zone, enemy or node distance or nobuild volume; the spawn points
     stay clear (st_place_spawn_gap 160). At most st_cost pad's cap (16) a side. Laying one costs nothing.
@@ -2525,8 +2525,8 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
       - the MG Tower and the WALL DEFENCES: sandbags (st_sandbags.mdl), the concrete barrier
         (st_barrier.mdl), the tank trap (st_hedgehog.mdl) and the wall section (st_scrapwall.mdl,
         Reinforced Barricades), as frames that everyone builds up.
-    On a Strategy map .turret and .transporter (.teleporter) take them in hand; everywhere else they are the
-    match mode's, unchanged. The sentries and pads are registered with the core as buildings
+    On a Strategy map .turret and .transporter (.teleporter) take them in hand; on the match mode's other
+    maps its own turret and pads are the same two weapons, by its own rules (tsm_kit_weapons, ts_matchmode). The sentries and pads are registered with the core as buildings
     (ST_BLD_SENTRY, ST_BLD_PAD) for the radar, and do not count toward st_win_buildings (13.1). The
     commander's kit menu shows the base buildings first, the defences on its second page, and research.
   * M1: the demolition charge is planted with .demo (st_demo) on the enemy building, frame or barricade

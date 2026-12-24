@@ -74,6 +74,7 @@ cvar_t h9_rocket_light = {"h9_rocket_light", "1", FCVAR_SERVER}; // Strategy's l
 cvar_t h9_rocket_light_has = {"h9_rocket_light_has", "1", FCVAR_SERVER};
 cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
 cvar_t h9_satchel = {"h9_satchel", "0", FCVAR_SERVER}; // 1: Strategy's satchel in the hand (51) is in this game library and its models are here (set at each map)
+cvar_t h9_matchkits = {"h9_matchkits", "0", FCVAR_SERVER}; // set by ts_matchmode before a map of the match mode loads: its Engineers hold the turret and the pads as weapons 50 and 53; 0 again when they are not here
 cvar_t h9_teleporter = {"h9_teleporter", "0", FCVAR_SERVER}; // 1: Strategy's teleporter kit in the hands (53) is in this game library and its models are here (set at each map)
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
@@ -396,6 +397,7 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_sentrykit);
 	CVAR_REGISTER(&h9_satchel);
 	CVAR_REGISTER(&h9_teleporter);
+	CVAR_REGISTER(&h9_matchkits);
 	CVAR_REGISTER(&h9_rocket_light);
 	CVAR_REGISTER(&h9_rocket_light_has);
 	CVAR_REGISTER(&h9_customweapons);

@@ -443,8 +443,8 @@ bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 	if (!wi->pszViewModel)
 		return false; // invalid weapon (e.g. the unused flag slot 29)
 #ifndef CLIENT_DLL
-	if (TS_IsStrategyTool(type) && !TS_StrategyToolsHere())
-		return false; // H9: Strategy's tools exist only on a Strategy map (their models are precached nowhere else)
+	if (TS_IsStrategyTool(type) && !TS_ToolHere(type))
+		return false; // H9: Strategy's tools exist only on a Strategy map, the Engineer's kits on a match map too (their models are precached nowhere else)
 	if (type == TSW_ENTMOVER && (!s_giveEntMover || m_items[type].owned))
 		return false; // H9: EntMod's phaser, from EntMod alone (h9_entmover.cpp) and once
 	if ((type == TSW_SENTRYKIT || type == TSW_TELEPORTER) && NoToolInHand())

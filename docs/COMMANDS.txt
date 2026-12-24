@@ -336,6 +336,16 @@
      ring spot (8 directions tried) and zeroed. 3-second cooldown. Bots only
      -- never affects humans. Only affects bots currently following YOU.
 
+ THE COMBAT ENGINEER'S TURRET AND PADS ARE WEAPONS (tsm_kit_weapons 1, HAVOC 9's game library)
+     In a live round the Engineer has the Sentry Kit and the Teleporter in
+     the tools' column of his weapon bar; the number is how many he may still
+     place. Held, a picture of the thing lies before him, green where it may
+     stand and red where not. Left click places it, and the weapon he held
+     before comes back. They take no slot, cannot be dropped, thrown or
+     knocked out of his hands, and a dead Engineer leaves none. .turret and
+     .transporter below take the weapon in hand, and place it when it is in
+     hand already. The rules (one turret a round, two pads) are the same.
+
  .turret                       (Combat Engineer only, live round, alive)
      Stand a sentry turret on the floor 64 units in front of you, facing the
      way you face: blue for MSR, red for the Insurgents. It deploys for a
@@ -358,8 +368,8 @@
      stands nearest, within reach, and gives its place back.
 
  .transporter                  (Combat Engineer only, live round, alive)
-     Set a transporter pad on the floor where you stand, in your side's
-     light: tsm_transporter_per_engineer of them a round (two). Two pads of
+     Set a transporter pad on the floor before you (where you stand while
+     tsm_kit_weapons is 0), in your side's light: tsm_transporter_per_engineer of them a round (two). Two pads of
      one engineer are a pair; once they are, an arrow on each pad points at
      the other, and anyone of your side who steps on one is carried to the
      other (then waits tsm_transporter_cooldown seconds). A lone pad does
@@ -7543,20 +7553,27 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       to every Medic (st_medpack_weapon). Left
                                       click heals the teammate it points at,
                                       right click heals yourself (st_medic.amxx)
- h9_sentrykit              1          the same for Strategy's sentry kit in the
-                                      hands (weapon 50): h9_st_ maps only; whoever
+ h9_sentrykit              1          the same for the sentry kit in the hands
+                                      (weapon 50): h9_st_ maps, and the match
+                                      mode's (h9_matchkits); whoever
                                       carries sentry kits has it, its number is how
                                       many. Held, it shows the turret's ghost; left
                                       click places it, right click or R turns it.
                                       Plugins count it with the server command
                                       h9_sentrykit_set <slot> <count> [select|place]
- h9_teleporter             1          the same for Strategy's teleporter in the hands
-                                      (weapon 53): h9_st_ maps only, 1 while its
+ h9_teleporter             1          the same for the teleporter in the hands
+                                      (weapon 53): h9_st_ maps, and the match
+                                      mode's (h9_matchkits), 1 while its
                                       three models are on the server. Whoever
                                       carries teleporters has it, its number is how
                                       many. Held, it shows the pad's ghost; left
                                       click lays it. Plugins count it with
                                       h9_teleporter_set <slot> <count> [select|place]
+ h9_matchkits              0          set by ts_matchmode as a map of the match
+                                      mode loads (not one for you to set): its
+                                      Engineers hold the turret and the pads as
+                                      weapons 50 and 53 there. 0 again when their
+                                      models are not on the server
  h9_mechrocket             1          present and 1 when the game library has the
                                       Mech rocket launcher (weapon 41), so a
                                       plugin can give a library without it
@@ -8089,6 +8106,10 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       monsters that fight players (msscript's,
                                       while msscript_botfight is 1), whichever
                                       side it belongs to, and they attack it
+ tsm_kit_weapons           1          the Engineer's turret and transporter
+                                      pads are weapons in his hands, placed
+                                      with a click; 0: by .turret and
+                                      .transporter alone
  tsm_turret_per_team       2          standing at once per side
  tsm_turret_hp             400        its health
  tsm_turret_resist         0.5        share of each hit its armour turns aside
