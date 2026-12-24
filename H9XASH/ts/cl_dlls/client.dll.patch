@@ -74,9 +74,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
-Size          : 4675072 bytes
-SHA256        : C9502EDD678296CA19B598D76E6482FF59CC2FB33D36A869F05D81627B1BFFE4
-MD5           : B855C8567855451EAD96742BAECFCAD5
+Size          : 4720128 bytes
+SHA256        : 147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F
+MD5           : 8E8868166AF13733B6218E77F17F5ED7
 mp.dll        : 1662464 bytes, SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
@@ -3508,3 +3508,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    factions, more than one human player.
    INSTALLED 2026-12-23 (cmake --build reTS\build-win32 --config Release --target client, no game running); client.dll SHA256
    C9502EDD678296CA19B598D76E6482FF59CC2FB33D36A869F05D81627B1BFFE4.
+379. The katana's directions, Duel's scoreboard, the story HUD, the welcome window (2026-12-24; branch melee-rework; with mp.dll item 169)
+   h9_blade_hud.cpp, h9_blade_pose.h, h9_blade_marker.h (new): the raised blade and the guard in the hands and on the player model, the arrow around the
+   crosshair, prediction. vgui_ScorePanel.cpp: h9_duel_pick puts the board up to click a name. h9_sthud*, ts_ammo, ts_status, ts_weaponbar, ms\*: Roleplay
+   and Adventure have the health, weapon and wheel panels of the new look (h9_customvgui 1). vgui_MOTDWindow.cpp, vgui_H9LongText.h, vgui_H9RallyMenu.cpp:
+   drawn where the window is, its place was added twice; the welcome window keeps one shape at every resolution.
+   Tests: blade_test, abilityhud, implanthud, eventlog, weaponslots, shieldbar, 0 failed. Hidden games on ts_duel_katanadojo and adv_test.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
+   147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.

@@ -43,9 +43,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
-Size          : 1662464 bytes
-SHA256        : 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4
-MD5           : AB04F78FFBB2B4EFF0A11F4A1D3B7AA7
+Size          : 1672192 bytes
+SHA256        : 3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D
+MD5           : DAB78FD11475022FEBA566C8324DC535
 client.dll    : 3670016 bytes (its own client.dll.patch)
 SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1844,3 +1844,12 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Races and rallies hold 128 players in every table (race_book.h, race.h, race.cpp, h9_rally_srv.cpp, h9_rally_snd.cpp, pm_shared\h9_rally.cpp).
    Tests: race_test 123, rally_test 158 checks. Tried hidden with puppets on ts_dojo and the_betterthanbest_entmap.
    INSTALLED 2026-12-23 as one pair (no game running): mp.dll SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4, client.dll SHA256 4B32830D9FEB26BCCBF238EFE865D1DD9A5B838E0DC12F68AE4C537C6194B5BE.
+169 (2026-12-24; branch melee-rework; with client.dll item 379)
+   The katana fights in four directions (h9_blade, default 1; not in Roleplay and Adventure): dlls\h9_blade.cpp and h9_blade_srv.h (new), the rule in
+   common\h9_blade.h (new), called from ts_gun.cpp, TS_gamerules.cpp, ts_stunt.cpp, player.cpp, ts_player.cpp, weapons_shared.cpp, client.cpp, game.cpp.
+   Instances for a game mode (pev->groupinfo): dlls\h9_instance.cpp, .h (new), client.cpp, cbase.cpp, world.cpp, observer.cpp, TS_entities.cpp,
+   h9_rally_srv.cpp, h_export.cpp. Nobody is in one until a plugin says so (src\ts_duel.sma). No powerups for bots with nopowerup 1.
+   Tests: blade_test 2303 checks, 0 failed. Hidden games with bots. Not tried: more than one human player, 100 ms of lag.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
+   147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
