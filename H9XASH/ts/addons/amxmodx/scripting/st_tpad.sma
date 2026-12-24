@@ -33,7 +33,7 @@
 #define TP_TASK_CLASS   75900           // + player
 
 new bool:g_map, bool:g_have_st = true, bool:g_have_tsm = true;
-new g_cv_on, g_cv_carry, g_cv_cost, g_cv_eng;
+new g_cv_on, g_cv_carry, g_cv_cost, g_cv_eng, g_cv_torch;
 new g_kits[TP_SLOTS];                   // carried
 new g_free[TP_SLOTS];                   // of those, the class's (they go back when he changes class)
 
@@ -45,6 +45,7 @@ public plugin_natives()
 	register_native("st_tpad_kits",    "nat_kits");
 	register_native("st_tpad_place",   "nat_place");
 	register_native("st_tpad_restock", "nat_restock");
+	register_native("st_tpad_torch",   "nat_torch");
 }
 
 public native_filter(const name[], index, trap)
@@ -73,6 +74,7 @@ public plugin_init()
 	g_cv_carry = register_cvar("st_tpad_carry", "2");       // a player's, carried and standing together (0 to 2)
 	g_cv_cost = register_cvar("st_tpad_cost", "60");        // credits for one at an Armory
 	g_cv_eng = register_cvar("st_tpad_engineer", "1");      // 1: Combat Engineers get theirs free, at a spawn and at an Armory
+	g_cv_torch = register_cvar("st_tpad_torch_rate", "40"); // health a second the Sapper's Torch puts back on a pad
 	new map[32];
 	get_mapname(map, charsmax(map));
 	g_map = equali(map, "h9_st_", 6) != 0;
@@ -363,6 +365,7 @@ public st_menu_ctx(id, ent, kind)
 	if (owner == id)
 	{
 		st_menu_row(STM_ON, "Pick up", "Back into your hands", "", "tp_pickup");
+		st_menu_row(STM_ON | STM_RED | STM_CONFIRM, "Destroy", "Gone: an Armory has another", "", "tp_destroy");
 	}
 }
 
@@ -379,6 +382,11 @@ public st_menu_do(id, tab, page, ent, const action[])
 	else if (equal(action, "tp_pickup") && tsm_tpad_owner(ent) == id && pick_up(id, ent))
 	{
 		st_menu_close(id);
+	}
+	else if (equal(action, "tp_destroy") && tsm_tpad_owner(ent) == id && tsm_tpad_take(ent, true))
+	{
+		st_menu_close(id);
+		st_notify(id, ST_NK_BUILDING, ST_NF_PERSONAL, 0, "Teleporter", "", "Teleporter destroyed.");
 	}
 }
 
@@ -405,4 +413,20 @@ public nat_place(plugin, params)
 public nat_restock(plugin, params)
 {
 	return restock(get_param(1));
+}
+
+/// A stroke of the torch (0.2 s apart, st_tools): st_tpad_torch_rate health a second, by anyone of the pad's side.
+public nat_torch(plugin, params)
+{
+	new id = get_param(1), ent = get_param(2), hp, full;
+	if (!active() || !is_user_alive(id) || st_phase() != ST_PHASE_PLAY || !tsm_tpad_owner(ent) || st_side(id) != pev(ent, pev_team)
+		|| !tsm_tpad_mend(ent, get_pcvar_float(g_cv_torch) * 0.2, hp, full))
+	{
+		return 0;
+	}
+	if (!is_user_bot(id))
+	{
+		st_notify_progress(id, ST_LIVE_BUILD, ST_NK_BUILDING, ST_NL_INFO, hp * 1000 / max(full, 1), 0.5, "Repairing the teleporter  %d / %d", hp, full);
+	}
+	return 1;
 }

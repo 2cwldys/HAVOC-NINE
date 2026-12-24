@@ -203,7 +203,8 @@ MECH WARRIOR  (ts_mechwarrior.amxx, configs\ts_mechwarrior.cfg)
   Engineer     tsm_mw_engineer (1; 0 leaves him out): the Combat Engineer is played at his
                class's own limit a side (tsm_class_limits) and lives (tsm_class_lives). His
                sentry turret and transporter pads (weapons in his hands; .turret and
-               .transporter take them there) and ammunition
+               .transporter take them there; E on his own: repair, pick up or destroy)
+               and ammunition
                resupply (+USE on a teammate) work as in any match, and the resupply is what
                fills a Mech's ammo bay again. Every bot stays a Mech: only people play him.
   Mech ammo    a Mech's spare rounds are tsm_mech_ammo_mult (2.0) times what it is armed

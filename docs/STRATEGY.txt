@@ -670,7 +670,10 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     his kits with its health, so a damaged sentry stays damaged when set down; refused, greyed with the reason,
     below st_sentry_scrap_below (25) percent of its health); SCRAP (its Engineer: gone for good,
     nothing comes back while it costs nothing; st_sentry_scrap_refund (15) is the share of a set cost). .pickup on it is the same Pick up.
-  * The Sapper's Torch repairs it too, by anyone of its side, st_sentry_torch_rate (40) health a second.
+  * The Sapper's Torch repairs it too, by anyone of its side, st_sentry_torch_rate (40) health a second; a bar under the crosshair
+    shows its health.
+  * DAMAGE SHOWS, with sound, on sentries and teleporters alike and in every mode that has them (include\h9_wear.inc): under two
+    thirds of its health it smokes, under one third the smoke is thicker and it throws crackling sparks; a hit throws sparks.
   * It fires at the other side's players in play and msscript's hostile monsters, never a cloaked Recon; its
     own side's fire does nothing to it; it goes down with its Engineer (st_sentry_with_owner 1), as the match
     mode's does. Its classname is "turret" and its pev_team its side, so the bots shoot an enemy sentry.
@@ -695,10 +698,13 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
   * WHERE: anywhere there is room, as the sentry: no build area, enemy zone, enemy or node distance or nobuild volume; the spawn points
     stay clear (st_place_spawn_gap 160). At most st_cost pad's cap (16) a side. Laying one costs nothing.
   * TWO OF ONE PLAYER'S ARE A PAIR: whoever of his side steps on one is at the other (tsm_transporter_cooldown between rides).
-  * BACK: E on his own pad, Pick up, or .pickup within 128 units of it.
+  * E ON HIS OWN PAD: PICK UP (back into his hands) or DESTROY (asks once more; it blows up and frees its place, an Armory has
+    another). .pickup within 128 units of it is the same Pick up.
+  * The Sapper's Torch repairs it, by anyone of its side, st_tpad_torch_rate (40) health a second, looking at it from up to 128 units
+    away. Its damage shows as a sentry's does (5.1).
   * st_tpad 0, or without the plugin: the pad is as it was before, an Engineer's alone, under his own feet, paid from the pool.
-  TESTED on a server without a window (24 Dec 2026, bots; tools\strategy\st_tpad.test.mjs the counts). NOT YET tried by a person: the
-  weapon in the hand, its ghost and its picture on the bar.
+  TESTED on a server without a window (24 Dec 2026, bots; tools\strategy\st_tpad.test.mjs the counts) and by a scripted player in the
+  real game: the weapon in the hand, its ghost, the weapon bar, the torch, the smoke and E's menu. NOT YET played by a person.
 
 5.2 Frames, building up, repair (SETTLED by the owner: EVERY player builds and repairs with the build tool;
     the commander places the base buildings, Engineers the defences; only the commander razes)

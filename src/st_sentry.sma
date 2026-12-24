@@ -39,6 +39,7 @@
 #include <st_menu>
 #include <st_side>
 #include <st_smoke>
+#include <h9_wear>
 
 #define PLUGIN  "ST Sentry"
 #define VERSION "0.1"
@@ -86,6 +87,7 @@ new g_cv_scrap_below, g_cv_scrap_refund, g_cv_with_owner, g_cv_torch, g_cv_cmdr,
 new g_ent[SN_MAX], g_owner[SN_MAX], g_side[SN_MAX], g_cost[SN_MAX], g_target[SN_MAX], g_shots[SN_MAX];
 new Float:g_slow_until[SN_MAX];   // h9_ai_sight: no first shot before this
 #define SN_HAZE_WAIT  0.5   // seconds more at the very edge of sight
+new Float:g_wear[SN_MAX], Float:g_hit[SN_MAX];   // h9_wear.inc's clocks: its smoke, the sparks of a hit
 new Float:g_hp[SN_MAX], Float:g_repair_at[SN_MAX], Float:g_ready_at[SN_MAX], Float:g_seek_at[SN_MAX], Float:g_shot_at[SN_MAX];
 new Float:g_yaw[SN_MAX];
 
@@ -155,6 +157,7 @@ public plugin_precache()
 	precache_model(SN_MDL_2);
 	precache_sound(SN_PING);
 	precache_sound(SN_DEPLOY);
+	h9wear_precache();
 	precache_sound(SN_BOOM_SND);
 	for (new s = 0; s < sizeof g_fire_snd; s++)
 	{
@@ -810,6 +813,7 @@ public task_sentries()
 			destroy(t);
 			continue;
 		}
+		h9wear_tick(ent, g_hp[t] / floatmax(get_pcvar_float(g_cv_hp), 1.0), 44.0, g_wear[t]);
 		if (now < g_ready_at[t])
 		{
 			continue;
@@ -914,6 +918,7 @@ public fw_damage(ent, inflictor, attacker, Float:damage, bits)
 	set_pev(ent, pev_health, g_hp[t] > 1.0 ? g_hp[t] : 1.0);
 	set_pev(ent, pev_fuser2, get_gametime());   // the mark of the last hit, as st_build's buildings carry it (the bots)
 	emit_sound(ent, CHAN_BODY, g_hit_snd[random(sizeof g_hit_snd)], 1.0, ATTN_NORM, 0, PITCH_NORM);
+	h9wear_hit(ent, 44.0, g_hit[t]);
 	if (g_hp[t] <= 0.0)
 	{
 		if ((bits & DMG_CRUSH) && who <= g_maxplayers && is_user_connected(who) && !is_user_bot(who))
@@ -1284,5 +1289,9 @@ public nat_torch(plugin, params)
 	}
 	g_hp[t] = floatmin(g_hp[t] + get_pcvar_float(g_cv_torch) * 0.2, full);
 	set_pev(g_ent[t], pev_health, g_hp[t]);
+	if (!is_user_bot(id))
+	{
+		st_notify_progress(id, ST_LIVE_BUILD, ST_NK_BUILDING, ST_NL_INFO, floatround(g_hp[t] * 1000.0 / full), 0.5, "Repairing the sentry  %.0f / %.0f", g_hp[t], full);
+	}
 	return 1;
 }

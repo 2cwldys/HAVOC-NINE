@@ -390,8 +390,11 @@ native tsm_tpad_count(id);
 /** The player whose pad this is, 0 when ent is no pad. */
 native tsm_tpad_owner(ent);
 
-/** Packs a pad up, without an explosion. 1 when ent was one. */
-native tsm_tpad_take(ent);
+/** Takes a pad away: packed up, or blown up with blow. 1 when ent was one. */
+native tsm_tpad_take(ent, bool:blow = false);
+
+/** Puts amount health back on a pad. 1 when it lacked some; now and full are its health after it. */
+native tsm_tpad_mend(ent, Float:amount, &now, &full);
 
 /** A side's wave timer has fired. number counts this round's natural waves, from 1. */
 forward tsm_wave(side, number);

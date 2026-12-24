@@ -1069,6 +1069,9 @@ native st_tpad_place(id, side, const Float:org[3]);
 /** An Armory's restock: a Combat Engineer's back up to st_tpad_carry less those standing. How many were given. */
 native st_tpad_restock(id);
 
+/** A stroke of the Sapper's Torch on a pad, by anyone of its side (st_tpad_torch_rate). 1 when it lacked health. */
+native st_tpad_torch(id, ent);
+
 #endif
 
 /* =================================================================================================================== */
