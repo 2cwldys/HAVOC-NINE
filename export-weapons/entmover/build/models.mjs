@@ -18,10 +18,10 @@ const get = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const nums = (s) => s.split(",").map(Number);
 const game = here("../../../H9XASH/ts");
 const out = get("--out", here("../ts/models/h9"));
-const AT = nums(get("--at", "13.6,-5.1,-4.9"));  // where the middle of the phaser goes, in the Glock's space (x ahead, y left, z up)
-const SCALE = Number(get("--scale", "0.78"));     // its size in the hand
-const WIDE = Number(get("--wide", "0.7"));       // and how wide it is of that: its grip is wider than a pistol's
-const [PITCH, YAW] = nums(get("--turn", "0,0")).map((d) => (d * Math.PI) / 180);
+const AT = nums(get("--at", "14.9,-5.6,-3.8"));  // where the middle of the phaser goes, in the Glock's space (x ahead, y left, z up)
+const SCALE = Number(get("--scale", "0.7"));     // its size in the hand
+const WIDE = Number(get("--wide", "0.58"));       // and how wide it is of that: its grip is wider than a pistol's
+const [PITCH, YAW] = nums(get("--turn", "23,3")).map((d) => (d * Math.PI) / 180); // tipped back, so that its handle runs down through the fist and not its body
 
 const phaser = readFileSync(`${game}/addons/EntMod/models/v_phaser.mdl`);
 const glock = readFileSync(`${game}/models/v_glock18.mdl`);
