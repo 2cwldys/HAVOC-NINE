@@ -123,8 +123,9 @@ rows.
 
   The plugin        ts_duel.amxx, already in configs\plugins.ini. It does nothing on other maps. Its helpers there: h9_compete.amxx (career),
                     h9_presence.amxx (server list, Discord), h9_shovemod.amxx (keeps E free on Duel maps).
-  Authentication    ts_duel.amxx is on the official plugin list (H9XASH\presets\official-preset.json). A changed copy makes the server
-                    read as modified, and its duels then give no career experience.
+  Authentication    ts_duel.amxx is switched on in configs\plugins.ini, and what is on there goes onto the site's official plugin list, the one
+                    every mode shares, with each release (tools\preset_bundle.py). Duel needs no preset of its own. A changed copy makes the
+                    server read as modified, and its duels then give no career experience.
 
 
 6. TRYING IT
