@@ -972,6 +972,7 @@ void CBasePlayer::RemoveAllItems(bool removeSuit)
 
 void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 {
+	H9Actor acts(edict()); // H9: his instance's alone (h9_instance.h)
 	H9Smart_Clear(entindex()); // H9: a dead player's smart gun locks nothing (h9_smartlink.cpp)
 
 	extern int gmsgTSMotionBlur; // ts_player.cpp
@@ -3327,6 +3328,7 @@ void CBasePlayer::Spawn()
 {
 	m_flStartCharge = gpGlobals->time;
 	m_bIsSpawning = true;
+	H9Actor acts(edict()); // H9: his instance's alone (h9_instance.h)
 
 	//Make sure this gets reset even if somebody adds an early return or throws an exception.
 	const CallOnDestroy resetIsSpawning{[this]()
@@ -3807,6 +3809,7 @@ void CBasePlayer::GiveNamedItem(const char* szName)
 {
 	auto pent = GiveNamedItem_Common(pev, szName);
 
+	H9Actor acts(edict()); // H9
 	if (!pent)
 	{
 		return;
@@ -3819,6 +3822,7 @@ void CBasePlayer::GiveNamedItem(const char* szName, int defaultAmmo)
 {
 	auto pent = GiveNamedItem_Common(pev, szName);
 
+	H9Actor acts(edict()); // H9
 	if (!pent)
 	{
 		return;

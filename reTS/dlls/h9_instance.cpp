@@ -37,15 +37,19 @@ bool H9Instance_Apart(const entvars_t* a, const entvars_t* b)
 	return a != b && a->groupinfo != 0 && b->groupinfo != 0 && (a->groupinfo & b->groupinfo & ~H9INST_ALONE) == 0;
 }
 
-H9Actor::H9Actor(const edict_t* who) : m_before(s_group)
+H9Actor::H9Actor(const edict_t* who) : m_before(s_group), m_player(s_player)
 {
-	if (who != nullptr && who->v.groupinfo != 0)
-		s_group = who->v.groupinfo;
+	if (who == nullptr || who->v.groupinfo == 0)
+		return;
+	s_group = who->v.groupinfo;
+	if ((who->v.flags & FL_CLIENT) != 0)
+		s_player = const_cast<edict_t*>(who);
 }
 
 H9Actor::~H9Actor()
 {
 	s_group = m_before;
+	s_player = m_player;
 }
 
 void H9Instance_Acts(const edict_t* player)
@@ -66,7 +70,7 @@ void H9Instance_Acts(const edict_t* player)
 		return;
 	const int me = ENTINDEX(const_cast<edict_t*>(player));
 	const char* rests = s_group != 0 ? g_engfuncs.pfnGetPhysicsKeyValue(player, H9BLADE_REST_KEY) : nullptr;
-	s_passes[me] = rests != nullptr && rests[0] == '1';
+	s_passes[me] = rests != nullptr && (rests[0] == '1' || rests[0] == '2');
 	if (s_group == 0)
 		return;
 	s_through = true;
@@ -121,7 +125,18 @@ static void EmitSound(edict_t* ent, int channel, const char* sample, float volum
 {
 	edict_t* to = nullptr;
 	if (ent != nullptr && 0 == ent->free && ent->v.groupinfo != 0 && (flags & (SND_STOP | SND_SPAWNING)) == 0)
-		to = ent->v.groupinfo != H9INST_ALONE ? OneOf(ent->v.groupinfo) : ((ent->v.flags & FL_CLIENT) != 0 ? ent : nullptr);
+	{
+		if (ent->v.groupinfo != H9INST_ALONE)
+			to = OneOf(ent->v.groupinfo);
+		else if ((ent->v.flags & FL_CLIENT) != 0)
+			to = ent;
+		else // what one who is alone holds or dropped: his to hear, nobody else's
+		{
+			to = ent->v.owner != nullptr && (ent->v.owner->v.flags & FL_CLIENT) != 0 ? ent->v.owner : (s_group == H9INST_ALONE ? s_player : nullptr);
+			if (to == nullptr)
+				return;
+		}
+	}
 	if (to == nullptr)
 	{
 		s_EmitSound(ent, channel, sample, volume, attenuation, flags, pitch);
@@ -131,7 +146,7 @@ static void EmitSound(edict_t* ent, int channel, const char* sample, float volum
 	if (at == g_vecZero)
 		at.z = 1; // the engine takes 0 0 0 for no place
 	// SVC_NOP: BuildSoundMsg writes the sound command itself behind it
-	g_engfuncs.pfnBuildSoundMsg(ent, channel, sample, volume, attenuation, flags, pitch, to == ent && ent->v.groupinfo == H9INST_ALONE ? MSG_ONE : (channel == CHAN_STATIC ? MSG_ALL : MSG_PAS_R), SVC_NOP, at, to);
+	g_engfuncs.pfnBuildSoundMsg(ent, channel, sample, volume, attenuation, flags, pitch, ent->v.groupinfo == H9INST_ALONE ? MSG_ONE : (channel == CHAN_STATIC ? MSG_ALL : MSG_PAS_R), SVC_NOP, at, to);
 }
 
 static edict_t* CreateNamed(int name)

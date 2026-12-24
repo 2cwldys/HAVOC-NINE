@@ -581,7 +581,8 @@ void Host_Say(edict_t* pEntity, bool teamonly)
 			if (!(client->IsNetClient())) // Not a client ? (should never be true)
 				continue;
 
-			if (teamonly && g_pGameRules->PlayerRelationship(client, CBaseEntity::Instance(pEntity)) != GR_TEAMMATE)
+			// H9: with instances (the Duel mode) the team is whoever is in the same one, and who looks on at it
+			if (teamonly && (pEntity->v.groupinfo != 0 ? H9Instance_Apart(client->pev, &pEntity->v) : g_pGameRules->PlayerRelationship(client, CBaseEntity::Instance(pEntity)) != GR_TEAMMATE))
 				continue;
 
 			if (roundMode && !senderIn && (client->IsAlive() || client->m_flTSRespawnTime >= 0.0f))
@@ -650,6 +651,7 @@ void ClientCommand(edict_t* pEntity)
 	// Is the client spawned yet?
 	if (!pEntity->pvPrivateData || !g_pGameRules) // H9: no rules while worldspawn makes the new ones (world.cpp)
 		return;
+	H9Actor acts(pEntity); // H9: what he asks for is his instance's alone
 	TSLightRocket_Turn((CBasePlayer*)GET_PRIVATE(pEntity));
 
 	auto player = GetClassPtr<CBasePlayer>(reinterpret_cast<CBasePlayer*>(&pEntity->v));

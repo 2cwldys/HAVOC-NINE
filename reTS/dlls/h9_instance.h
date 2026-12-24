@@ -23,6 +23,7 @@ public:
 
 private:
 	int m_before;
+	edict_t* m_player;
 };
 
 // Around PM_Move: the walker's footsteps
