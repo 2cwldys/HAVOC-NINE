@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals
 
 namespace
 {
@@ -219,7 +220,10 @@ public:
 			return true;
 		if (s_keysAt < 0 || now - s_keysAt >= KEYS_EVERY || now < s_keysAt)
 			ReadKeys();
-		const Places p = Layout(ScreenWidth, ScreenHeight);
+		msabil::Beside has;
+		if (int top; H9StHud_StoryEdges(has.left, has.right, top))
+			has.tall = ScreenHeight - top;
+		const Places p = Layout(ScreenWidth, ScreenHeight, has);
 		int x = p.all.x, y = p.all.y;
 		H9Win_Show(s_iWin, p.all.w, p.all.h, x, y);
 		const int dx = x - p.all.x, dy = y - p.all.y;

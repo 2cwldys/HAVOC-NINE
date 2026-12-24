@@ -550,7 +550,7 @@ bool CHudTSWeaponBar::Draw(float flTime)
 		return true;
 	if (TSHud_NoHud() || TSHud_PlayerPartsHidden())
 	{
-		if (H9StHud_On()) // Strategy: a death shuts the open bar, so he does not respawn into it
+		if (H9StHud_Parts()) // Strategy: a death shuts the open bar, so he does not respawn into it
 			CloseSelect();
 		return true;
 	}
@@ -563,7 +563,7 @@ bool CHudTSWeaponBar::Draw(float flTime)
 			return true;
 		gHUD.m_TSBuyMenu.Close();
 	}
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 	{
 		// Strategy's bar (previews ui_v2\\19b) while the select is open, else the row of what he carries (cl_showequipment)
 		if (H9StNote_Live(2)) // a ghost stands: a click places it, so the bar and its hints go
@@ -748,7 +748,7 @@ int CHudTSWeaponBar::DrawnBottom(int x0, int x1) const
 		return 0;
 	if (gHUD.m_TSBuyMenu.IsUp() && !gHUD.m_TSBuyMenu.AtChangeTeam() && H9BuyWindow_KeepsMenu())
 		return 0;
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 		return 0; // Strategy's bar opens at the bottom of the screen
 	const bool passive = !m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback();
 	if (passive)

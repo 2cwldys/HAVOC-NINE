@@ -288,7 +288,7 @@ bool CHudTSStatus::Draw(float flTime)
 	if (TSHud_RealHud())
 		return true;
 
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 	{
 		int health = m_iHealth;
 		const int full = (int)g_flTSOwnHealth, off = (full & 255) - m_iHealth;

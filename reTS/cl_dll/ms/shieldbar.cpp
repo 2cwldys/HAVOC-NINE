@@ -15,6 +15,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals
 
 namespace
 {
@@ -110,6 +111,7 @@ public:
 		TSHud_Color(hr, hg, hb);
 		Box bar;
 		Layout(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, bar);
+		H9StHud_OverVitals(bar.x, bar.y, bar.w, bar.h);
 		H9Win_Show(s_iWin, bar.w, bar.h, bar.x, bar.y);
 		Fill(bar.x, bar.y, bar.w, bar.h, FrameColour(s_state, now, hr, hg, hb));
 		Fill(bar.x + 1, bar.y + 1, FillWidth(bar, ValueAt(s_state, now), s_state.max), bar.h - 2, FillColour(s_state, now));

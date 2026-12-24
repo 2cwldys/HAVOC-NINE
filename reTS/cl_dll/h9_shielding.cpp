@@ -39,6 +39,7 @@ The bar stands over TS's health, where the adventure's class shield has its bar;
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "h9_sthud.h" // H9StHud_OverVitals
 
 extern Vector v_origin, v_angles; // view.cpp: the eye of this frame
 extern "C" int CL_IsThirdPerson();
@@ -402,6 +403,7 @@ public:
 		const float now = Now();
 		msshield::Box bar;
 		msshield::Layout(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, bar);
+		H9StHud_OverVitals(bar.x, bar.y, bar.w, bar.h);
 		const bool both = MSShieldBar_Shown();
 		if (both) // the class shield's bar is there
 		{

@@ -37,6 +37,7 @@ extern float* GetClientColor(int clientIndex);
 #include "h9_entmod_v2.h" // CHAT_PREFIX
 #include "h9_cmdui_engine.h"
 #include "h9_matchtext_v2.h"
+#include "h9_sthud.h"
 
 #define MAX_LINES 5
 #define MAX_CHARS_PER_LINE 256 /* it can be less than this, depending on char size */
@@ -169,7 +170,10 @@ bool CHudSayText::Draw(float flTime)
 		int filled = 0;
 		while (filled < MAX_LINES && '\0' != *g_szLineBuffer[filled])
 			filled++;
-		const int over = Y_START + filled * line_height - (MSEventLog_Top() - 4);
+		int top = MSEventLog_Top(), left, right, vitals;
+		if (H9StHud_StoryEdges(left, right, vitals)) // and over the new look's vitals and a shield's bar on them
+			top = V_min(top, vitals - 12);
+		const int over = Y_START + filled * line_height - (top - 4);
 		if (over > 0)
 			y -= over;
 	}

@@ -5,6 +5,15 @@
 
 // True while Strategy's clusters stand in for TS's boxes.
 bool H9StHud_On();
+// Roleplay and Adventure in the new look (h9_customvgui 1): their vitals, weapon and weapon bar are the same clusters.
+bool H9StHud_Story();
+// True where those three stand in for TS's boxes: H9StHud_On or H9StHud_Story.
+bool H9StHud_Parts();
+// What the clusters take of a story map's screen, for what TS's boxes had beside them: the vitals' right edge from the left, the weapon's
+// left edge from the right, and the y both start at. False (and nothing written) where TS's own boxes are.
+bool H9StHud_StoryEdges(int& left, int& right, int& top);
+// A thin bar over the health box (the class shield, a player's shielding): over the vitals there. Leaves x, y, w alone elsewhere.
+void H9StHud_OverVitals(int& x, int& y, int& w, int h);
 // The scoreboard is up in the new look: it covers the screen, so the clusters and the radar stay away.
 bool H9StHud_UnderBoard();
 // The map's name as the player reads it: "rustwater" for h9_st_rustwater.

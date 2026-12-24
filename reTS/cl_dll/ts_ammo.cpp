@@ -37,6 +37,7 @@
 #include "h9_sthud.h" // H9 Strategy: the clusters in the command look
 #include "../dlls/ts_weapon_info.h" // get_weapon_info, get_ammo_info
 #include "ms/weaponslots.h"        // MSSlots_HeldName: the adventure item a TS weapon stands in for
+#include "h9_blade_hud.h" // H9: the katana's directional fight
 
 #include <stdio.h>
 
@@ -168,7 +169,7 @@ void CHudTSAmmo::Think()
 		m_iLastKeyBits = gHUD.m_iKeyBits;
 	}
 
-	if (m_flMeleeBar < 100.0f)
+	if (m_flMeleeBar < 100.0f && !H9Blade_Rests()) // H9: not while a katana is raised or on guard, nor just after a cut
 	{
 		extern float g_flClientSlow; // ts_powerup_hud.cpp — the eased local slow factor
 		float dt = (float)gHUD.m_flTimeDelta * (g_flClientSlow < 0.01f ? 0.01f : g_flClientSlow);
@@ -294,7 +295,7 @@ bool CHudTSAmmo::Draw(float flTime)
 		return true;
 	if (m_iWeaponType == 0)
 	{
-		if (H9StHud_On())
+		if (H9StHud_Parts())
 			H9StHud_Weapon(0, 0, 0, "", "", 0, 0, m_flMeleeBar);
 		else
 			DrawKungFu();
@@ -305,7 +306,7 @@ bool CHudTSAmmo::Draw(float flTime)
 
 	static const char* const s_mode[6] = {"#HUD_FullAuto", "#HUD_SemiAuto", "#HUD_Burst", "#HUD_PumpAction", "#HUD_FreeSemi", "#HUD_FreeFull"};
 	const int mode = (m_iFireMode >= 1 && m_iFireMode <= 5) ? m_iFireMode : 0;
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 	{
 		const s_weapon_info* gun = get_weapon_info((tsweapon_t)m_iWeaponType);
 		const bool rocket = TS_IsRocketWeapon(m_iWeaponType);

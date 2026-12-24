@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals
 
 namespace
 {
@@ -188,7 +189,10 @@ public:
 		if (s_keysAt < 0 || now - s_keysAt >= KEYS_EVERY || now < s_keysAt)
 			ReadKeys();
 		Box b[METERS];
-		Layout(ScreenWidth, ScreenHeight, b);
+		msabil::Beside has;
+		if (int top; H9StHud_StoryEdges(has.left, has.right, top))
+			has.tall = ScreenHeight - top;
+		Layout(ScreenWidth, ScreenHeight, b, has);
 		// the meters are moved as one
 		h9win::Box all = {0, 0, 0, 0};
 		for (int i = 0; i < METERS; i++)
