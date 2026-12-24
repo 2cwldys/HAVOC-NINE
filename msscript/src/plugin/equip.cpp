@@ -62,6 +62,7 @@
 #include "selftest.h" // msscript_crit test
 #include "gearshare.h"
 #include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
+#include "shielding.h" // MSBlade_SetSkill
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -1397,6 +1398,27 @@ void MSEquip_OnKill(CBasePlayer *pPlayer, CMSMonster *pMonster)
 	}
 }
 
+typedef int (*bladeon_f)();
+typedef void (*bladeweight_f)(edict_t *pPlayer, float flTimes);
+static bladeon_f s_pfnBladeOn; // the game library's (reTS dlls/h9_blade.cpp), found by tsgame.cpp; one without the directional katana has none
+static bladeweight_f s_pfnBladeWeight;
+// The better he is with the weapon in his hand, the lighter a creature's blow is on his guard: 3 % a level of its skill, to a quarter of it
+static float GuardShare(CBaseEntity *pEntity)
+{
+	CBasePlayer *pPlayer = EquipPlayer(pEntity->entindex());
+	int Slot = pPlayer ? ActiveSlot(pPlayer) : -1;
+	const msitemkind_t *pKind = Slot >= 0 ? SlotKind(pPlayer, Slot) : NULL;
+	int Skill = pKind ? GetSkillStatByName(const_cast<msitemkind_t *>(pKind)->Skill) : -1;
+	return Skill >= 0 ? max(0.25f, 1.0f - 0.03f * pPlayer->GetSkillStat(Skill)) : 1.0f;
+}
+
+void MSEquip_SetBlade(bladeon_f pfnOn, bladeweight_f pfnWeight)
+{
+	s_pfnBladeOn = pfnOn;
+	s_pfnBladeWeight = pfnWeight;
+	MSBlade_SetSkill(GuardShare);
+}
+
 // Before the game reads the buttons: a blade held as an item's stand-in is not thrown (TS's right click hurls the
 // katana or seal knife out of the arsenal, and MSEquip_Think would hand it straight back: endless 150-damage throws)
 void MSEquip_PreThink(edict_t *pEdict)
@@ -1408,10 +1430,16 @@ void MSEquip_PreThink(edict_t *pEdict)
 	int Held = Slot >= 0 ? StandIn(SlotKind(pPlayer, Slot)) : -1;
 	// itemmodels.cpp: the club, short sword or knife in hand shows its own models in place of the katana's or seal knife's
 	if (pPlayer && Alive(pPlayer))
+	{
 		MSItemModels_Hold(pEdict, Slot >= 0 ? Str(SlotKind(pPlayer, Slot)->Script) : NULL, Held);
+		if (s_pfnBladeWeight)
+			s_pfnBladeWeight(pEdict, Held == TSW_KATANA ? SlotKind(pPlayer, Slot)->BladeStamina : 0.0f) /* 0: no item's stand-in */;
+	}
 	// on a roleplay map only the gear's own blade stays: any other is TS's to throw
 	if (!(pEdict->v.button & IN_ATTACK2) || (!SlotsRule() && !(pPlayer && Held > TSW_KUNGFU && ((State(pPlayer)->Bound >> Held) & 1))))
 		return;
+	if (Held == TSW_KATANA && s_pfnBladeOn && s_pfnBladeOn())
+		return; // the right button is its guard, and the game throws nothing that is bound (reTS dlls/h9_blade.cpp)
 	if (Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE)
 		pEdict->v.button &= ~IN_ATTACK2;
 }

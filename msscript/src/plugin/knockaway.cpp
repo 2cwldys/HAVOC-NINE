@@ -28,19 +28,6 @@ static bool IsMutant(CMSMonster *pMonster)
 	return pszScript && (strstr(pszScript, "_mutant") || !strcmp(pszScript, "monsters/zombie"));
 }
 
-static bool IsMelee(CBaseEntity *pAttacker, damage_t &Damage)
-{
-	if (Damage.pInflictor && Damage.pInflictor != pAttacker)
-		return false; // thrown or spat
-	if (Damage.flRange <= 0 || Damage.flAOERange > 0 || FBitSet(Damage.iDamageType, DMG_DIRECT))
-		return false; // a bullet, a blast, or harm that goes on
-	static const char *const Kinds[] = {"slash", "blunt", "pierce", "generic"};
-	for (int i = 0; i < ARRAYSIZE(Kinds); i++)
-		if (!stricmp(Damage.sDamageType.c_str(), Kinds[i]))
-			return true;
-	return false;
-}
-
 static void Struck(CBasePlayer *pPlayer, CBaseEntity *pAttacker, damage_t &Damage)
 {
 	float Chance = CVAR_GET_FLOAT(s_Chance.name);
@@ -49,7 +36,7 @@ static void Struck(CBasePlayer *pPlayer, CBaseEntity *pAttacker, damage_t &Damag
 		return;
 	if (MSShielding_Took(pPlayer, pAttacker))
 		return; // his combat shielding took the blow: it never came to his hands
-	if (!IsMutant((CMSMonster *)pAttacker) || !IsMelee(pAttacker, Damage) || pPlayer->pev->health <= 0 || pPlayer->pev->deadflag != DEAD_NO)
+	if (!IsMutant((CMSMonster *)pAttacker) || !MSBlow_IsMelee(pAttacker, Damage) || pPlayer->pev->health <= 0 || pPlayer->pev->deadflag != DEAD_NO)
 		return;
 	if (s_Last[idx] > gpGlobals->time) // a new map's clock
 		s_Last[idx] = 0;

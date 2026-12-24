@@ -203,6 +203,8 @@ const msitemkind_t *MSItem_Kind(const char *pszScript)
 		pKind->WorldBody = (int)Number(Fields, "MODEL_BODY_OFS");
 		pKind->TSWeapon = (int)Number(Fields, "TS_WEAPON", -1);
 		pKind->Blade = (int)Number(Fields, "BLADE_WEAPON", 0);
+		// Classic's drain of a blow, 0.4 for a short sword and 1 for a club: 1 and 1.3 times the katana's
+		pKind->BladeStamina = Number(Fields, "BLADE_STAMINA", Fields.count("MELEE_ENERGY") ? 0.8f + 0.5f * Number(Fields, "MELEE_ENERGY") : 1.0f);
 		pKind->Ammo = Word(Fields, "GUN_AMMO");
 		pKind->GunClass = Word(Fields, "GUN_CLASS");
 		pKind->ArmorLook = Word(Fields, "ARMOR_LOOK");

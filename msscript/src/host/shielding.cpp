@@ -11,6 +11,34 @@ void MSShielding_SetReader(shieldabsorb_f pfnAbsorb, shieldpoints_f pfnPoints)
 	s_pfnPoints = pfnPoints;
 }
 
+static bladestops_f s_pfnStops;
+void MSBlade_SetReader(bladestops_f pfnStops) { s_pfnStops = pfnStops; }
+static float (*s_pfnShare)(CBaseEntity *pPlayer);
+void MSBlade_SetSkill(float (*pfnShare)(CBaseEntity *pPlayer)) { s_pfnShare = pfnShare; }
+
+bool MSBlow_IsMelee(CBaseEntity *pAttacker, damage_t &Damage)
+{
+	if (Damage.pInflictor && Damage.pInflictor != pAttacker)
+		return false; // thrown or spat
+	if (Damage.flRange <= 0 || Damage.flAOERange > 0 || FBitSet(Damage.iDamageType, DMG_DIRECT))
+		return false; // a bullet, a blast, or harm that goes on
+	static const char *const Kinds[] = {"slash", "blunt", "pierce", "generic"};
+	for (int i = 0; i < ARRAYSIZE(Kinds); i++)
+		if (!stricmp(Damage.sDamageType.c_str(), Kinds[i]))
+			return true;
+	return false;
+}
+
+bool MSBlade_Stops(CBaseEntity *pVictim, CBaseEntity *pAttacker, float &flDamage)
+{
+	if (!s_pfnStops || !pVictim || !pAttacker || !pVictim->IsPlayer() || pAttacker->IsPlayer() || flDamage <= 0)
+		return false;
+	float Share = s_pfnShare ? s_pfnShare(pVictim) : 1.0f; // of its weight on his stamina, not of what gets through
+	float Left = s_pfnStops(pVictim->edict(), pAttacker->edict(), flDamage * Share);
+	flDamage = Left / Share;
+	return Left <= 0;
+}
+
 // The last blow at each player that was taken whole, and whose it was
 struct shieldblow_t
 {

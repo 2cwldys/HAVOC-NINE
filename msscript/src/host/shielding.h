@@ -5,6 +5,13 @@
 
 typedef float (*shieldabsorb_f)(edict_t *pPlayer, entvars_t *pevInflictor, entvars_t *pevAttacker, float flDamage, int bitsDamageType); // what is left of the damage
 typedef float (*shieldpoints_f)(edict_t *pPlayer);																					   // what his has left; 0: none is on
+// A katana's guard, or that of what is held as one (the club, the machete): reTS dlls/h9_blade.cpp counts its stamina
+typedef float (*bladestops_f)(edict_t *pPlayer, edict_t *pStriker, float flDamage); // what his guard, or a knife held up, leaves of the blow
+void MSBlade_SetReader(bladestops_f pfnStops);
+void MSBlade_SetSkill(float (*pfnShare)(CBaseEntity *pPlayer)); // the share of a blow left to a guard by his skill with the weapon (equip.cpp)
+bool MSBlow_IsMelee(CBaseEntity *pAttacker, struct damage_t &Damage); // struck with the body or what is in its hand: not thrown, shot or lasting harm
+bool MSBlade_Stops(CBaseEntity *pVictim, CBaseEntity *pAttacker, float &flDamage); // a blow at a player that is melee: his guard took it whole; a knife held up lessens it
+
 void MSShielding_SetReader(shieldabsorb_f pfnAbsorb, shieldpoints_f pfnPoints); // the plugin's, from the game's library; the harness has its own
 
 bool MSShielding_On(CBaseEntity *pEntity); // a player whose shielding is on
