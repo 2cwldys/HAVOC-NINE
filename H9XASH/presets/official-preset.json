@@ -340,7 +340,7 @@
     {
       "kind": "amxx",
       "file": "st_sentry.amxx",
-      "sha256": "c77fa1a6154d6d1579e2108d76ae74c445a3a0b42d14597806d02faef7fdc2c9",
+      "sha256": "8d6e92f6d57702585b3e796d642c310e135a312b4169978c2ccf6021c284de00",
       "note": "build 1.75"
     },
     {
@@ -364,13 +364,13 @@
     {
       "kind": "amxx",
       "file": "st_tools.amxx",
-      "sha256": "47a8cbef48b7ec8f61ae95d515ce7f7cdad7c6ef8e31f41d154a106a5deebd42",
+      "sha256": "a620bde136c53a697d0245cfc0fbadb93d05b156d71191ec91146cc6d7b89b52",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "st_tpad.amxx",
-      "sha256": "d5eaedd9215e99ab20e4c43281c11333cef0a5a14b757934d8596aef1c89a02e",
+      "sha256": "df2c4bf11bf3c916f53cffcf0ee5ab754fddbd1bb1cd71eb39f7eeba70201b9e",
       "note": "build 1.75"
     },
     {
@@ -448,7 +448,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "2471641a36895d61f7c9c33eaeec1056f1cbb22d75f79eed04dfe3e72407462b",
+      "sha256": "23f7a3399d3b3f3d449d9911a66264d4001b851bf6b2b9cb6f502c3f4256da98",
       "note": "build 1.75"
     },
     {
@@ -520,7 +520,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "cc90ef8bc6484902cfa44b4b51b1a9e906a85619f2d093dcbad5508bed1ccf8a",
+      "sha256": "8be5484d07d4f9a8167b10539907df86d2301fe48bbd2495f82f3be0d643f4e0",
       "note": "build 1.75"
     },
     {

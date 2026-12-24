@@ -269,7 +269,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "2471641a36895d61f7c9c33eaeec1056f1cbb22d75f79eed04dfe3e72407462b",
+      "sha256": "23f7a3399d3b3f3d449d9911a66264d4001b851bf6b2b9cb6f502c3f4256da98",
       "note": "build 1.75"
     },
     {
@@ -335,7 +335,7 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "cc90ef8bc6484902cfa44b4b51b1a9e906a85619f2d093dcbad5508bed1ccf8a",
+      "sha256": "8be5484d07d4f9a8167b10539907df86d2301fe48bbd2495f82f3be0d643f4e0",
       "note": "build 1.75"
     },
     {
