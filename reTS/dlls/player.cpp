@@ -25,6 +25,7 @@
 
 #include "extdll.h"
 #include "util.h"
+#include "h9_instance.h"
 
 #include "cbase.h"
 #include "player.h"
@@ -35,6 +36,7 @@
 #include "race.h"
 #include "h9_rally_srv.h"
 #include "h9_gore.h"
+#include "h9_blade_srv.h" // H9: H9Blade_Stamina
 #include "trains.h"
 #include "nodes.h"
 #include "weapons.h"
@@ -970,6 +972,7 @@ void CBasePlayer::RemoveAllItems(bool removeSuit)
 
 void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 {
+	H9Actor acts(edict()); // H9: his instance's alone (h9_instance.h)
 	H9Smart_Clear(entindex()); // H9: a dead player's smart gun locks nothing (h9_smartlink.cpp)
 
 	extern int gmsgTSMotionBlur; // ts_player.cpp
@@ -977,7 +980,7 @@ void CBasePlayer::Killed(entvars_t* pevAttacker, int iGib)
 	// @0x7ed73: the killer's screen blurs on a roll (80% after a close-combat blow, else 50%; a
 	// close-combat blow that misses its roll gets the 50% one), the victim's on a 50% roll
 	// (TSMBlur {index, 1} and {index, 0}, MSG_PVS at each one's origin).
-	if (!TSBotKeptOffPowerups(pevAttacker) && ((glast_closecombat && RANDOM_LONG(0, 100) <= 79) || RANDOM_LONG(0, 100) <= 49))
+	if (!TSKeptOffPowerups(pevAttacker) && ((glast_closecombat && RANDOM_LONG(0, 100) <= 79) || RANDOM_LONG(0, 100) <= 49))
 	{
 		MESSAGE_BEGIN(MSG_PVS, gmsgTSMotionBlur, pevAttacker->origin);
 		WRITE_BYTE(ENTINDEX(pevAttacker->pContainingEntity));
@@ -2200,7 +2203,8 @@ void CBasePlayer::PreThink()
 		// slow-scaled game time (x1.5 under the double-fire powerup), clamped 100. The regen is
 		// SILENT — KFuPower is only sent by UpdateMeleeBar (drains); the client tracks the refill via
 		// the WeaponInfo melee bar byte.
-		if (m_flMeleeBar < 100.0f)
+		// H9: not while a katana is raised or on guard, nor just after a cut (h9_blade.cpp)
+		if (!H9Blade_Stamina(this, flDecay) && m_flMeleeBar < 100.0f)
 		{
 			// the original adds the raw (unscaled) delta on a negative-bar sentinel; kept verbatim
 			m_flMeleeBar += (m_flMeleeBar >= -0.001f) ? flDecay * 15.0f : flDecay;
@@ -2239,7 +2243,7 @@ void CBasePlayer::PreThink()
 		// second on the +0x754 clock, the seconds left, truncated (the fistp with the rounding set to
 		// chop) after a cap at 30; when that truncates to 0, in the last second before the gate,
 		// "Press Fire To Play!" (hold 30). Nothing is painted once the gate has passed.
-		if (m_flTSRespawnTime > 0.0f && m_flTSRespawnTime > gpGlobals->time && m_flSpecMsgTime < gpGlobals->time)
+		if (m_flTSRespawnTime > 0.0f && m_flTSRespawnTime > gpGlobals->time && m_flSpecMsgTime < gpGlobals->time && !H9Instance_Watches(pev))
 		{
 			m_flSpecMsgTime = gpGlobals->time + 1.0f;
 			// in double, exact as the original's x87 difference is: a float difference can round up to
@@ -3045,6 +3049,8 @@ void CBasePlayer::UpdatePlayerSound()
 
 void CBasePlayer::PostThink()
 {
+	void H9Heal_PostThink(CBasePlayer* p); // h9_heal.cpp
+	H9Heal_PostThink(this); // H9: what healed him since his last frame
 	H9RallyServerThink(this); // H9 rally mode: the player as a car (h9_rally_srv.cpp); nothing while h9_rally is 0
 
 	if (g_fGameOver)
@@ -3322,6 +3328,7 @@ edict_t* EntSelectSpawnPoint(CBaseEntity* pPlayer)
 
 void CBasePlayer::Spawn()
 {
+	H9Actor acts(edict()); // H9: his instance's alone (h9_instance.h)
 	m_flStartCharge = gpGlobals->time;
 	m_bIsSpawning = true;
 
@@ -3802,6 +3809,7 @@ static edict_t* GiveNamedItem_Common(entvars_t* pev, const char* pszName)
 
 void CBasePlayer::GiveNamedItem(const char* szName)
 {
+	H9Actor acts(edict()); // H9
 	auto pent = GiveNamedItem_Common(pev, szName);
 
 	if (!pent)
@@ -3814,6 +3822,7 @@ void CBasePlayer::GiveNamedItem(const char* szName)
 
 void CBasePlayer::GiveNamedItem(const char* szName, int defaultAmmo)
 {
+	H9Actor acts(edict()); // H9
 	auto pent = GiveNamedItem_Common(pev, szName);
 
 	if (!pent)

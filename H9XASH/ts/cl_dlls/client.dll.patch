@@ -74,10 +74,10 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with item 360 (mp.dll change 150), under the heavy-job lock
                 the build of 2026-12-21 later still is target client alone, from strategy-mode 79d35a3b's tree with item 340, heavy-job lock (mp.dll unchanged: the same reTS dlls)
                 the build of 2026-12-22 23:38 is target client alone, ec3c5d338's tree with the Roleplay and Adventure windows (h9_*_v2.h, h9_arpshop, objpanel_v2.h, vgui_H9LongText.h)
-Size          : 4675072 bytes
-SHA256        : C9502EDD678296CA19B598D76E6482FF59CC2FB33D36A869F05D81627B1BFFE4
-MD5           : B855C8567855451EAD96742BAECFCAD5
-mp.dll        : 1662464 bytes, SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4 (its own mp.dll.patch)
+Size          : 4734976 bytes
+SHA256        : 7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54
+MD5           : 3CA951B90C5A79D4E99BC8F1F985D7D5
+mp.dll        : 1690624 bytes, SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316 (its own mp.dll.patch)
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
                 plus the local mouse-release fix below, the 128-slot build (2026-11-01) and the
                 scoreboard's pictures, link icons, lives column, scrolling, Roleplay
@@ -3508,3 +3508,58 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    factions, more than one human player.
    INSTALLED 2026-12-23 (cmake --build reTS\build-win32 --config Release --target client, no game running); client.dll SHA256
    C9502EDD678296CA19B598D76E6482FF59CC2FB33D36A869F05D81627B1BFFE4.
+379. The katana's directions, Duel's scoreboard, the story HUD, the welcome window (2026-12-24; branch melee-rework; with mp.dll item 169)
+   h9_blade_hud.cpp, h9_blade_pose.h, h9_blade_marker.h (new): the raised blade and the guard in the hands and on the player model, the arrow around the
+   crosshair, prediction. vgui_ScorePanel.cpp: h9_duel_pick puts the board up to click a name. h9_sthud*, ts_ammo, ts_status, ts_weaponbar, ms\*: Roleplay
+   and Adventure have the health, weapon and wheel panels of the new look (h9_customvgui 1). vgui_MOTDWindow.cpp, vgui_H9LongText.h, vgui_H9RallyMenu.cpp:
+   drawn where the window is, its place was added twice; the welcome window keeps one shape at every resolution.
+   Tests: blade_test, abilityhud, implanthud, eventlog, weaponslots, shieldbar, 0 failed. Hidden games on ts_duel_katanadojo and adv_test.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
+   147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
+380. Weapon 53, Strategy's teleporter kit (2026-12-24; branch melee-rework; with mp.dll item 170)
+   ev_ts.cpp, ts_buymenu.cpp/.h, ts_weaponbar.cpp: one weapon more, in the tools' column after the entity mover, its number how many are carried, its picture
+   sprites\weapons\teleporter.spr. StudioModelRenderer.cpp: it wears its holder's side's colours. h9_ownweapons.cpp: h9\v_teleporter.mdl is H9's own
+   model. The models are export-weapons\teleporter. Not tried in a running client yet.
+   BUILT 2026-12-24 as one pair from an empty folder, with item 381 in it (cmake Release, target hl client): mp.dll SHA256
+   102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586, client.dll SHA256
+   7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54.
+
+381. The raised blade and the guard are seen on one's own body, elbows and head stay whole, the healing light (2026-12-24; branch melee-rework; with
+   mp.dll item 171)
+   h9_blade_hud.cpp, h9_blade_pose.h: the poses in one's own third person view, machete and baton stand-ins, no arm through the head or behind the back.
+   h9_healfx.cpp, .h (new), hud.cpp, entity.cpp: a cyan light and red crosses about whoever is being healed (sprites h9_heal, h9_healcross).
+   Tests: bladepose_test on 424 player models: 4 mechs hold no katana; HeavyTengu, HF_Lieutenant, insdroid_bot, msrdroid_bot are slightly off.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   2C2DF5FF29670D0F405C14DB9AE593D2CE19FE30EC2275F27ABBDA06DA61437A, client.dll SHA256
+   BFEC4EEE49154795C26301660CA60485F1EBA4B64C4F3A92F2EE4FC62D0AF63D.
+
+382. The knives' one-handed guards are seen, in one's own view and on every body (2026-12-24; branch melee-rework; with mp.dll item 173)
+   h9_blade_hud.cpp, h9_blade_pose.h (SmallGuard, SmallBodyOf), hl_weapons.cpp, ev_ts.cpp: four guards for the combat knife and the seal knife; the
+   arrows and the guard mark hold for them too. Tests: bladepose_test, 19 knife view models 0 failed; 424 player models, 4 failed, the mechs that hold
+   no knife (ed209_ts, mech_bm_bot, mech_ins_bot, mech_msr_bot).
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   59ED4896EB97F3C0771461CAF2003619E714CE3A2EF874E4B0DB2E4E8B29EEAF, client.dll SHA256
+   119A6CFF6572A684E33D8667FED95ABE642F8D370A460F56321DCB41996F40C2.
+
+383. The view through a duellist's eyes, the raised katana clear of the head, breathing by model (2026-12-24; branch melee-rework; with mp.dll
+   item 174; built from the sources of item 382)
+   view.cpp: the watched player's weapon is turned with the view (curstate.angles, which only one's own view kept), without the watcher's old bob;
+   his model's lean is a quarter in the view. h9_blade_hud.cpp H9Blade_Watched: his blade rests in its idle. h9_blade_pose.h: the raises from the
+   left and above, the guard above and the knife's guard above fitted again, with the skin of head and sleeves (tests\bladepose_test.cpp).
+   ts_ammo.cpp OwnBreath: sound\h9\breath\man.wav, woman.wav or droid.wav by the name of the player's model, TS's breathe2.wav without the files.
+   h9_blade_hud.cpp Others: directions are shown of the one he duels only, elsewhere of enemies who face him, and to nobody who looks on.
+   h9_blade.h FlickStep: bringing the aim back after a flick does not turn a guard that is up; it turns from 3 degrees (4).
+   h9_blade_pose.h SwingOf, BodyMotion::Swing: the arms of the thrust, of a held cut from above and of cuts in a jump, over the body's own animation.
+   h9_gore.cpp EngineHost::Trace: blood lies on the world and brushes, never on the box of a thing or a player, where it stayed in the air.
+   Tests: bladepose_test player: The Specialists' seven duel models clear in every pose; of all 424 some hooded, long-haired and bulky ones still
+   touch by 1 to 6 units. View and knife poses: 9 view models 0 failed.
+   h9_customvgui.h, h9_uinfo.h: _h9look in the packed userinfo keys (place 24) tells the server whether h9_customvgui is on.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   040D151473FC0827AD96C4EA37DEA784F1C0CE575B0E9B2B046E1F838FA747BB, client.dll SHA256
+   79C6D2D21F30EB0DCF51D94631829BB6B8B238BC0BA6A1BE030A1CC1D4D4B4AD.
+
+384. A woman out of breath is heard with TS's own sample again (2026-12-24; branch melee-rework; with mp.dll item 174; built from the sources of item 383)
+   ts_ammo.cpp OwnBreath: player\breathe2.wav for a woman's model instead of sound\h9\breath\woman.wav, which is gone. A man and a droid keep their own.
+   INSTALLED 2026-12-24 (cmake Release, no game running): client.dll SHA256
+   B78ACED2F7CC7B529F9FFBF72AC9A9754B179CBE50B44739220545A0C3AC1E93.

@@ -12,6 +12,7 @@
 
 #include "hud.h"
 #include "cl_util.h"
+#include "h9_blade_hud.h" // H9Blade_Duel
 #include "ts_hud.h"
 #include "ts_buymenu.h"
 #include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
@@ -114,7 +115,8 @@ static const signed char s_weaponCaliber[TSW_COUNT] = {
 	/*46*/ 0,     // the held flashlight: no ammunition, never on the menu (TS_IsNotForSale)
 	/*47*/ 0, 0,  // Strategy's Sapper's Torch and construction kit: likewise
 	/*49*/ 0, 0, 0, // its medpack, its sentry kit and its satchel
-	/*52*/ 0};      // EntMod's entity mover
+	/*52*/ 0,       // EntMod's entity mover
+	/*53*/ 0};      // Strategy's teleporter kit
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 
@@ -283,6 +285,8 @@ void CHudTSBuyMenu::Reset()
 // config ("Use Last Config").
 void CHudTSBuyMenu::Open(bool forWindow)
 {
+	if (H9Blade_Duel())
+		return; // H9: nothing is bought in the Duel mode
 	if (m_active)
 		return; // already open — don't reload/re-randomize (FUN_10036670 guards on obj[0]==0). The
 	            // server resends the spectate message each countdown tick, so Open() is called repeatedly.

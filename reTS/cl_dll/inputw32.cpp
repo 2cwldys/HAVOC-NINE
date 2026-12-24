@@ -40,6 +40,7 @@
 #include "h9_commander_view.h" // H9 Strategy: the commander's top-down view takes the clicks on the map
 
 #include "PlatformHeaders.h"
+#include "h9_blade_hud.h" // H9: the katana's directional fight
 
 #include <cmath>
 
@@ -733,6 +734,7 @@ void IN_MouseMove(float frametime, usercmd_t* cmd)
 		// (it has no +strafe or +mlook commands and never reads m_side) and pitches unless in_strafe is
 		// down, which nothing can press
 		viewangles[YAW] -= m_yaw->value * mouse_x;
+		H9Blade_Mouse(-m_yaw->value * mouse_x, -m_pitch->value * mouse_y); // H9: a flick is the katana's direction (h9_blade_hud.cpp)
 
 		if ((in_strafe.state & 1) == 0)
 		{

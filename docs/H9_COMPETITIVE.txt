@@ -213,8 +213,8 @@
           and Wave Survival; Strategy too, in a table of its own (5a).
           Kills, and the result when the match is rated
    DM     every other map: TS's own game on its own rules, deathmatch or
-          teamplay (the stock ts_ and ctb_ maps, h9_dm_, h9_tdm_, h9_ctb_ and the
-          rest). Kills only; each map is one match, ranked by frags minus
+          teamplay (the stock ts_ and ctb_ maps, h9_dm_, h9_tdm_, h9_ctb_, Duel's
+          ts_duel_ and the rest). Kills only; each map is one match, ranked by frags minus
           deaths for the history
  Roleplay maps (rp_ or tsrp_ at the start, _rp_ or _tsrp_ inside, as
  ts_matchmode's roleplay_map has it) are never rated: the plugin sends
@@ -481,7 +481,7 @@
    POST /api/presence/compete/season/reset    { confirm: "RESET" }  (admins)
    POST /api/presence/compete/season/restart  { confirm: "SEASON 1" }  (admins)
    GET  /api/presence/compete/levels   (admins) the settings and the estimate
-   POST /api/presence/compete/levels  { matchXp, winXp, killXp, characterXp,
+   POST /api/presence/compete/levels  { matchXp, winXp, killXp, duelXp, duelLossXp, characterXp,
         kdaMin, kdaMax, eloMultMin, eloMultMax, xpBase, xpPower, showZero }  (admins)
    GET  /api/presence/compete/accounts/<name>   (moderators) a whole rank,
         its experience and its adjustments
@@ -506,6 +506,10 @@
  ladder (not on a roleplay map, not on an UNRANKED server):
    a kill       killXp (1) to the killer, for each kill of a proven player
                 (not a team kill, not past the pair cap)
+   a duel       on a Duel map (ts_duel_) a kill is a duel won: duelXp (10)
+                to the winner and duelLossXp (4) to the loser, in place of
+                killXp. Both proven players; the pair cap (30 a day) and the
+                day's limit stand, and a duel with a bot gives nothing
    a match      each proven player who plays it out: half its rounds or
                 more, and not leaving; a match that finished (not
                 cancelled) and lasted minSeconds (5 minutes)
@@ -820,7 +824,7 @@
    h9_rank_command     1     .rank answers (0: left alone)
    h9_rank_cooldown    5     seconds between one player's asks (1 to 60)
  The level's settings (the admin panel's LEVELS tab, compete_config):
-   matchXp 100, winXp 50, killXp 1, characterXp 10, kdaMin 0.5, kdaMax 2, eloMultMin 0.5,
+   matchXp 100, winXp 50, killXp 1, duelXp 10, duelLossXp 4, characterXp 10, kdaMin 0.5, kdaMax 2, eloMultMin 0.5,
    eloMultMax 2, xpBase 20, xpPower 2.3 (1 to 5), showZero on
  h9web settings, moduleSettings.presence.compete (each has a default):
    startElo 1000, killPoints 1, headshotPoints 1, bonusPer 100,

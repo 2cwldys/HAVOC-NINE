@@ -330,15 +330,15 @@ struct Places
 
 // The two meters at the right end of the ability row, in its size, and the load bar over them. They go on the row itself when there is
 // room before TS's ammo column; else in the row just over the ability row, at its right end.
-inline Places Layout(int sw, int sh)
+inline Places Layout(int sw, int sh, const msabil::Beside& has = msabil::Beside())
 {
 	Box b[msabil::METERS];
-	msabil::Layout(sw, sh, b);
+	msabil::Layout(sw, sh, b, has);
 	Places p;
 	memset(&p, 0, sizeof(p));
 	const int w = b[0].w, h = b[0].h, gap = msabil::GAP;
 	// TS's ammo column is at the right on either row the ability meters take
-	const int limit = sw - msabil::RIGHT_W - 8;
+	const int limit = sw - has.right - 8;
 	const int x0 = b[msabil::METERS - 1].R() + gap;
 	p.beside = x0 + METERS * w + (METERS - 1) * gap <= limit;
 	int x = x0, y = b[0].y;

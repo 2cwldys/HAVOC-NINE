@@ -2165,6 +2165,7 @@ void ScorePanel::DeathMsg(int killer, int victim)
 
 
 extern bool g_iVisibleMouse; // inputw32.cpp
+static bool s_bPick; // a click on the board chooses somebody (CmdPick)
 
 // ---- H9 UI v2: the board on a Strategy map ----------------------------------------------------------------------------------------------------
 namespace
@@ -2274,6 +2275,8 @@ void FillBoardRow(h9board::Row& r, int slot, int commander, bool killer)
 	case 4: tag = "SPEC"; break;
 	case 5: tag = "UNSTOP"; break;
 	case 10: tag = "ONE"; break;
+	case 12: tag = "DUEL", r.tagKind = h9board::TAG_WAIT, r.dead = true; break; // src/ts_duel.sma
+	case 13: tag = "WATCH", r.tagKind = h9board::TAG_WAIT, r.dead = true; break;
 	default:
 		tag = award == 11 || TS_PlayerSpectating(slot) ? "WAIT" : "";
 		r.tagKind = h9board::TAG_WAIT;
@@ -2305,6 +2308,8 @@ CHudH9Board s_BoardHud;
 
 void H9Board_Init()
 {
+	extern void H9Board_PickInit();
+	H9Board_PickInit();
 	s_BoardHud.Init();
 	gHUD.AddHudElem(&s_BoardHud);
 }
@@ -2478,6 +2483,11 @@ void ScorePanel::DrawV2()
 	m.kills = g_bScoreKills, m.assists = g_bScoreAssists;
 	if ((match || arp) && !m.kills)
 		m.scoreCap = "K"; // as on the old board
+	{
+		const char* level = gEngfuncs.pfnGetLevelName();
+		if (level != nullptr && strstr(level, "/ts_duel_") != nullptr) // the duels won and lost (src/ts_duel.sma)
+			m.scoreCap = "WON", m.deathCap = "LOST", m.kills = false;
+	}
 	// the lives only where somebody's are counted: with none the column would be all "-"
 	for (const h9board::Side& d : m.side)
 		for (const h9board::Row& r : d.rows)
@@ -2499,7 +2509,9 @@ void ScorePanel::DrawV2()
 	if (char* ext = strrchr(map, '.'))
 		*ext = 0;
 	snprintf(m.where, sizeof(m.where), "%s%s%s  /  %d of %d", gViewPort->m_szServerName, gViewPort->m_szServerName[0] ? "  /  " : "", map, shown + (int)m.watchers.size(), gEngfuncs.GetMaxClients());
-	m.close = gViewPort->m_pSpectatorPanel && gViewPort->m_pSpectatorPanel->m_menuVisible && !gHUD.m_iIntermission;
+	if (s_bPick)
+		m.title = "BEGIN A DUEL", m.pick = true;
+	m.close = s_bPick || gViewPort->m_pSpectatorPanel && gViewPort->m_pSpectatorPanel->m_menuVisible && !gHUD.m_iIntermission;
 	m.scroll = m_flScroll[0];
 	if (SpectatorPanel* bar = arp ? gViewPort->m_pSpectatorPanel : nullptr) // the watcher's bar at the bottom is VGUI's: it lies over the board
 		if (bar->isVisible() && bar->m_BottomBorder)
@@ -2533,6 +2545,49 @@ int ScorePanel::SlotUnderMouse(bool* picture)
 	return 0;
 }
 
+// The board as a list to choose somebody from, for the Duel mode's menu (src/ts_duel.sma): "h9_duel_pick 1" puts it up with the mouse free
+// and "h9_duel_pick 0" takes it down. The answer is "duel_pick <slot>", 0 for nobody; where the board is not the new one "duel_pick list" asks
+// for the menu's own list.
+static void PickDone(int slot)
+{
+	s_bPick = false;
+	char cmd[24];
+	snprintf(cmd, sizeof(cmd), "duel_pick %d\n", slot);
+	gEngfuncs.pfnServerCmd(cmd);
+	if (slot > 0)
+		gViewPort->HideScoreBoard();
+}
+
+void H9Board_Hidden()
+{
+	if (s_bPick)
+		PickDone(0);
+}
+
+static void CmdPick()
+{
+	if (!gViewPort || !gViewPort->GetScoreBoard())
+		return;
+	if (atoi(gEngfuncs.Cmd_Argv(1)) == 0)
+	{
+		if (s_bPick)
+			gViewPort->HideScoreBoard();
+		return;
+	}
+	if (gHUD.m_iIntermission)
+		return;
+	gViewPort->ShowScoreBoard();
+	if (!gViewPort->GetScoreBoard()->ShowsV2())
+	{
+		gViewPort->HideScoreBoard();
+		gEngfuncs.pfnServerCmd("duel_pick list\n");
+		return;
+	}
+	s_bPick = true;
+	GetClientVoiceMgr()->StartSquelchMode();
+	gViewPort->UpdateCursorState();
+}
+
 // A press while the mouse is free on the board: its close box, or a player's row, which mutes him. A linked player's picture waits for the
 // second click, as on the other board.
 void ScorePanel::PressedV2()
@@ -2546,12 +2601,19 @@ void ScorePanel::PressedV2()
 	}
 	bool picture = false;
 	const int slot = SlotUnderMouse(&picture);
+	if (s_bPick)
+	{
+		if (slot > 0 && !g_PlayerInfoList[slot].thisplayer)
+			PickDone(slot);
+		return;
+	}
 	if (slot <= 0 || (picture && OpensProfile(slot)))
 		return;
 	if (g_PlayerInfoList[slot].thisplayer && 0 == gEngfuncs.IsSpectateOnly())
 		return;
 	ToggleMute(slot);
 }
+void H9Board_PickInit() { gEngfuncs.pfnAddCommand("h9_duel_pick", CmdPick); }
 // ---- end H9 UI v2 -----------------------------------------------------------------------------------------------------------------------------
 
 void ScorePanel::Open()

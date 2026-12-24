@@ -18,7 +18,11 @@
 #include "h9_vehicle_view.h"   // H9Veh_InSeat
 #include "h9_stnote.h"         // H9StNote_Status, H9StNote_Live: the side's status and what he is placing
 #include "../dlls/ts_weapon_info.h"
-#include "ms/weaponslots.h"    // MSSlots_HeldName
+#include "ms/weaponslots.h"    // MSSlots_HeldName, MSSlots_On
+#include "ms/abilityhud.h"     // MSAbilityHud_Shown
+#include "ms/implanthud.h"
+#include "h9_customvgui.h"     // NewLook
+#include "vgui_H9Panel.h"      // H9PanelV2_Arp, H9PanelV2_ArpFrame
 
 extern int g_iTSUseCash; // the server runs TS's cash (SrvSett 1)
 
@@ -103,6 +107,43 @@ bool H9StHud_On()
 	return (H9CmdUi_On() && H9Strategy_Active()) || H9MatchUi_On();
 }
 
+bool H9StHud_Story()
+{
+	return h9customvgui::NewLook() && !H9MatchUi_On() && H9PanelV2_Arp();
+}
+
+bool H9StHud_Parts()
+{
+	return H9StHud_On() || H9StHud_Story();
+}
+
+// The clusters' painter: on a story map in the player's colour and size of its windows
+static cmdui::Ui& HudFrame()
+{
+	return H9StHud_Story() ? H9PanelV2_ArpFrame() : H9CmdUi_Frame();
+}
+
+bool H9StHud_StoryEdges(int& left, int& right, int& top)
+{
+	if (!H9StHud_Story())
+		return false;
+	cmdui::Ui& ui = HudFrame();
+	left = (int)ui.S(28 + 430);
+	right = (int)ui.S(28 + 400);
+	top = ScreenHeight - (int)ui.S(28 + 104);
+	return true;
+}
+
+void H9StHud_OverVitals(int& x, int& y, int& w, int h)
+{
+	int left, right, top;
+	if (!H9StHud_StoryEdges(left, right, top))
+		return;
+	x = (int)HudFrame().S(28);
+	y = top - 4 - h;
+	w = left - x;
+}
+
 bool H9StHud_UnderBoard()
 {
 	return H9StHud_On() && Board();
@@ -145,7 +186,8 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 	v.haveIncome = s && s->ext;
 	v.income = s ? s->income : 0;
 	v.slots = freeSlots < 255 ? freeSlots : -1;
-	if (H9MatchUi_On()) // what TS's boxes say: his team, and his own cash where it has any
+	const bool story = H9StHud_Story();
+	if (story || H9MatchUi_On()) // what TS's boxes say: his team, and his own cash where it has any
 	{
 		const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
 		const char* name = gHUD.m_iTeamplay != 0 && me && me->index >= 1 && me->index <= MAX_PLAYERS_HUD ? g_PlayerExtraInfo[me->index].teamname : "";
@@ -154,7 +196,7 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 			team[n] = name[n] >= 'a' && name[n] <= 'z' ? name[n] - 32 : name[n];
 		team[n] = 0;
 		v.team = team;
-		v.side = gHUD.m_iTeamplay != 0 ? H9MatchUi_Side() : 0;
+		v.side = gHUD.m_iTeamplay != 0 && !story ? H9MatchUi_Side() : 0;
 		v.tag = "";
 		v.cls = 0;
 		v.haveCredits = gHUD.m_iTeamplay > 1 || g_iTSUseCash != 0;
@@ -163,7 +205,7 @@ void H9StHud_Vitals(int health, int armour, int stance, int freeSlots, int cash)
 		v.credits = cash;
 		v.haveIncome = false;
 	}
-	h9sthud::HudPainter(H9CmdUi_Frame()).DrawVitals(v);
+	h9sthud::HudPainter(HudFrame()).DrawVitals(v);
 }
 
 void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const char* ammo, int equipped, int active, float melee)
@@ -189,7 +231,7 @@ void H9StHud_Weapon(int type, int clip, int reserve, const char* mode, const cha
 		w.placing = ghost->text;
 		w.placeOk = (ghost->flags & h9note::F_GOOD) != 0;
 	}
-	h9sthud::HudPainter(H9CmdUi_Frame()).DrawWeapon(w);
+	h9sthud::HudPainter(HudFrame()).DrawWeapon(w);
 }
 
 static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType)
@@ -227,14 +269,23 @@ static const h9sthud::Bar& Cells(const H9StBarCell (*cells)[17], const int* coun
 
 void H9StHud_Bar(const H9StBarCell (*cells)[17], const int* counts, int selCol, int selRow, int heldType, const HSPRITE* icons)
 {
-	h9sthud::HudPainter(H9CmdUi_Frame()).DrawBar(Cells(cells, counts, selCol, selRow, heldType), Picture, (void*)icons);
+	cmdui::Ui& ui = HudFrame();
+	h9sthud::Bar b = Cells(cells, counts, selCol, selRow, heldType);
+	if (H9StHud_Story())
+	{
+		if (MSSlots_On())
+			b.title = h9sthud::Bar::Slots();
+		if (MSAbilityHud_Shown() != 0 || MSImplantHud_Shown()) // their meters stand on the lowest row of the middle
+			b.lift = 44.0f;
+	}
+	h9sthud::HudPainter(ui).DrawBar(b, Picture, (void*)icons);
 }
 
 void H9StHud_Carried(const H9StBarCell (*cells)[17], const int* counts, int heldType, const HSPRITE* icons, int level)
 {
 	if (Board() || H9Veh_InSeat()) // as the weapon's cluster under it (H9StHud_Weapon)
 		return;
-	h9sthud::HudPainter(H9CmdUi_Frame()).DrawCarried(Cells(cells, counts, -1, -1, heldType), Picture, (void*)icons, level);
+	h9sthud::HudPainter(HudFrame()).DrawCarried(Cells(cells, counts, -1, -1, heldType), Picture, (void*)icons, level);
 }
 
 void H9StHud_Objective()

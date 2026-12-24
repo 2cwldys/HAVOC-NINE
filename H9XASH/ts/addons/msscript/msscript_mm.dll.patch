@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2621440 bytes (the build of 2026-12-23, item 83)
-SHA256        : 03C405ED5A11B2987FE86754F6D8DA1A9E41A12C971908D86574C62D73261D94
+Size          : 2622976 bytes (the build of 2026-12-24, items 84 and 85)
+SHA256        : CC90EF8BC6484902CFA44B4B51B1A9E906A85619F2D093DCBAD5508BED1CCF8A
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -871,3 +871,30 @@ History
     plugin\equip.cpp, ammo.cpp: one weapon more; it is never given, sold or kept by msscript.
 
     msscript_mm.dll MD5 : 07f62fa49f950b2b57e4c551bcab7794
+
+84. Weapon 53, Strategy's teleporter kit, is known to the ammunition and equipment tables (2026-12-24)
+    plugin\equip.cpp, ammo.cpp: one weapon more; it is never given, sold or kept by msscript.
+    plugin\h9_uinfo.h: the list of packed userinfo keys has _h9shop (place 23) as reTS's and the AMX Mod X include have; msscript reads
+    none of it, the three lists have to be the same (tools\strategy\h9_uinfo.test.mjs).
+
+    msscript_mm.dll MD5 : 711a99be0e6205d4e67bbf966bcef8a6
+
+85. A raised blade guards against creatures' and soldiers' melee blows (2026-12-24; with mp.dll item 171)
+    host\shielding.cpp (MSBlade_Stops, MSBlow_IsMelee), weapons_classic.cpp (DoDamage), plugin\guards.cpp, tsgame.cpp (H9Blade_On, H9Blade_Weight,
+    H9Blade_Leaves of mp.dll by name), equip.cpp (the right button stays while h9_blade is on; a skill level takes 3 percent off a block's price),
+    character\inventory.cpp (const BLADE_STAMINA, else MELEE_ENERGY). With h9_blade 0, or an older mp.dll, all is as before.
+
+    msscript_mm.dll MD5 : 4799fef218d2987279c8d49d9c503151
+
+86. The Combat Knife guards against creatures as the other blades do (2026-12-24; with mp.dll item 173)
+    plugin\equip.cpp: the stamina weight, and the right button that stays, hold for the knives' stand-ins too. Its guard takes a part off the blow
+    (on adv_test 5 came down to 3); the item is still never thrown.
+
+    msscript_mm.dll MD5 : d8673536d06f5b61e2cb9d720dd6a2f1
+
+87. A line that a panel shows as well stays out of the chat and the event log (2026-12-24; with client.dll's _h9look)
+    plugin\statsheet.cpp (MSNote_Quiet: the game draws H9 VGUI and has h9_customvgui on), dialog.cpp, travel.cpp, charwindow.cpp, pickups.cpp,
+    character\playerskills_classic.cpp: a talk window's words, "Traveling to", leaving and staying, a rolled item, a skill's point. The console
+    keeps each line. With h9_customvgui 0, or an older client.dll, they show as before. plugin\h9_uinfo.h: _h9look, place 24.
+
+    msscript_mm.dll MD5 : 6c95879f56135f24d31ad7830f136a4d

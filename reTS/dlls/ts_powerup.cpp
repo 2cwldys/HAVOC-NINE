@@ -260,6 +260,8 @@ void CTSPowerUp::WaitTouch(CBaseEntity *pOther)
 		return;
 
 	CBasePlayer *pPlayer = (CBasePlayer *)pOther;
+	if (pPlayer->pev->groupinfo != 0 && TSKeptOffPowerups(pPlayer))
+		return; // H9: the Duel mode has none (duel_powerups)
 
 	// --- pickup gate (recovered from WaitTouch's boolean chain) ---
 	// A timed powerup is auto-taken only if the player isn't already holding one

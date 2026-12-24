@@ -85,7 +85,7 @@ namespace frag
 	// a floor or wall takes 1.2 times the speed against it and none of the speed along it, so it hops on; once it lies, each frame takes a
 	// fifth. trace(from, to) says what a line meets; fFrame is one frame of the server. fRest: when it came to rest, FUSE if never.
 	template<typename Trace>
-	Vec flight(const Vec& vFrom, const Vec& vSpeed, const float fGravity, const float fFrame, float& fRest, Trace trace)
+	Vec flight(const Vec& vFrom, const Vec& vSpeed, const float fGravity, const float fFrame, float& fRest, Trace trace, const float fFuse = FUSE)
 	{
 		constexpr float STEP = 0.06f;
 		const float g = fGravity * FALL;
@@ -93,11 +93,11 @@ namespace frag
 		bool bLies = false;
 		int nHits = 0;
 
-		fRest = FUSE;
+		fRest = fFuse;
 
-		for (float t = 0.0f; t < FUSE;)
+		for (float t = 0.0f; t < fFuse;)
 		{
-			const float dt = std::min(bLies ? fFrame : STEP, FUSE - t);
+			const float dt = std::min(bLies ? fFrame : STEP, fFuse - t);
 			Vec move = v * dt;
 
 			if (!bLies)

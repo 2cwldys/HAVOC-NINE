@@ -2366,8 +2366,8 @@ void CBot::BotEvent_SeeTeammateDie(edict_t* pInfo, edict_t* pExtInfo)
 		if (IsEnemy(pExtInfo))
 		{
 			// Attack the enemy
-			m_pEnemy = pInfo;
-			AddPriorityTask(CBotTask(BOT_TASK_NORMAL_ATTACK, m_Tasks.GetNewScheduleId(), pInfo));
+			m_pEnemy = pExtInfo;   // the killer; it was the dead team-mate (CHANGE 56)
+			AddPriorityTask(CBotTask(BOT_TASK_NORMAL_ATTACK, m_Tasks.GetNewScheduleId(), pExtInfo));
 		}
 		// team kill
 		else
@@ -3712,6 +3712,7 @@ void CBot::SpawnInit(const bool bInit)
 	m_Mech.reset();
 	m_Frag = frag::State();
 	m_Cover = cover::State();
+	m_Fight = fight::State();
 
 	// Nothing of the objective post it had in its last life (CHANGE 11).
 	if (!bInit && m_pEdict != nullptr)
@@ -3879,9 +3880,12 @@ void CBot::BotChat(eBotChatType iChatType, edict_t* pChatEdict, const bool bSayN
 	{
 		const int iIndex = ENTINDEX(pChatEdict) - 1;
 
-		if (!(m_iSaidGreetingsTo & 1 << iIndex))
+		if (iIndex < 0 || iIndex >= MAX_PLAYERS)
+			return;
+
+		if (!m_SaidGreetingsTo.test(iIndex))
 		{
-			m_iSaidGreetingsTo |= 1 << iIndex;
+			m_SaidGreetingsTo.set(iIndex);
 
 			iArrayNum = BotFunc_GetRepArrayNum(m_Profile.m_Rep.GetClientRep(pClient));
 			pChatArray = &gBotGlobals.m_BotChat.m_Greetings[iArrayNum];
@@ -5222,6 +5226,10 @@ void CBot::Think()
 	if (gBotGlobals.IsMod(MOD_TS))
 		CoverThink();
 
+	// a shot from somewhere, a live grenade (CHANGE 56)
+	if (gBotGlobals.IsMod(MOD_TS))
+		FightThink();
+
 	// if no new buttons pressed before this statement
 	// reset buttons
 	if (m_iLastButtons == pev->button)
@@ -5503,7 +5511,9 @@ void CBot::Think()
 			//char *szClassname = (char*)STRING(m_pAvoidEntity->v.classname);
 
 			// run for cover from grenades and exploding robo grunts
-			if (UTIL_IsGrenadeRocket(m_pAvoidEntity))
+			// (a live frag is DodgeThink's: here it was asked at each think anew, CHANGE 56)
+			if (UTIL_IsGrenadeRocket(m_pAvoidEntity) &&
+				(CVAR_GET_FLOAT("rcbot_dodge_grenades") <= 0.0f || std::strcmp(STRING(m_pAvoidEntity->v.classname), "grenade") != 0))
 			{
 				TraceResult traceResult;
 				BotFunc_TraceToss(m_pAvoidEntity, nullptr, &traceResult);
@@ -5722,8 +5732,12 @@ void CBot::Think()
 			// Check if it's safe to reload
 			if (m_fLastSeeEnemyTime > 0 && m_fLastSeeEnemyTime + 5.0f < gpGlobals->time) {
 
-				// Check if the current weapon can reload and is out of ammo
-				if (m_pCurrentWeapon && m_pCurrentWeapon->CanReload() && m_pCurrentWeapon->OutOfAmmo()) {
+				// The clip is empty and there are rounds to load: it asked for a gun with none at all that could be reloaded, which there is
+				// not (CHANGE 56). In TS the gun itself says so (CHANGE 45).
+				const hand::Read gun = gBotGlobals.IsMod(MOD_TS) ? HandRead() : hand::Read();
+
+				if (gun.ok ? hand::isGun(gun.type) && !gun.reloading && gun.clip <= 0 && gun.reserve > 0 :
+					m_pCurrentWeapon && m_pCurrentWeapon->NeedToReload()) {
 					AddPriorityTask(CBotTask(BOT_TASK_RELOAD));
 					m_fLastSeeEnemyTime = 0.0f;
 				}
@@ -10475,7 +10489,6 @@ bool CBot::UpdateVisibles()
 	// Lots of stuff for quick bot reactions
 
 	static float fDistance = 0.0f;
-	static float fNearestAvoidEntity = 0.0f;
 	static float fPlayerAvoidDist = 0.0f;
 	static bool bLookForBuildable = false;
 
@@ -10705,11 +10718,11 @@ bool CBot::UpdateVisibles()
 			UpdateCondition(BOT_CONDITION_SEE_ENEMY);
 		}
 
-		if ((!m_pAvoidEntity || fDistance < fNearestAvoidEntity) && !(m_iCurrentWaypointFlags & W_FL_JUMP))
+		// (its distance is asked of the thing itself: the number kept here was the last bot's that looked, CHANGE 56)
+		if ((!m_pAvoidEntity || fDistance < DistanceFromEdict(m_pAvoidEntity)) && !(m_iCurrentWaypointFlags & W_FL_JUMP))
 		{
 			if (CanAvoid(pEntity, fDistance, fPlayerAvoidDist) && m_fAvoidTime < gpGlobals->time)
 			{
-				fNearestAvoidEntity = fDistance;
 				// something to avoid walking into
 				m_pAvoidEntity = pEntity;
 			}
@@ -11876,6 +11889,14 @@ bool CBot::SwitchWeapon(const byte iId)
 void CBot::WorkViewAngles()
 {
 	m_CurrentTask = m_Tasks.CurrentTask();
+
+	// hit, and nobody to be seen: a look at where it came from, unless it aims at something of its own (CHANGE 56)
+	if (m_Fight.turnTo > gpGlobals->time && m_pEnemy == nullptr && (m_CurrentLookTask == BOT_LOOK_TASK_NEXT_WAYPOINT ||
+		m_CurrentLookTask == BOT_LOOK_TASK_LOOK_AROUND || m_CurrentLookTask == BOT_LOOK_TASK_NONE))
+	{
+		SetViewAngles(Vector(m_Fight.from[0], m_Fight.from[1], m_Fight.from[2]));
+		return;
+	}
 
 	// We have a task for looking
 	// what do we want to look at?
@@ -13509,6 +13530,7 @@ void CBot::RunPlayerMove()
 	}*/
 
 	CoverMove();   // (CHANGE 51)
+	DodgeMove();   // (CHANGE 56)
 
 	// A roaming citizen walks (CHANGE 8), and runs only while it fights, a faction's bot also as RoamRuns says (CHANGE 21). The next frame's move is
 	// worked out from the walk, and this one is held to it as well, whatever set it (getting
@@ -14122,7 +14144,7 @@ void CBot::CoverThink()
 
 	const Vector vPlace(m_Cover.at[0], m_Cover.at[1], m_Cover.at[2]);
 	const float fDist = (vPlace - pev->origin).Length();
-	const bool bRuns = m_Tasks.HasSchedule(BOT_SCHED_RUN_FOR_COVER) && !gun.reloading;
+	const bool bRuns = (m_Tasks.HasSchedule(BOT_SCHED_RUN_FOR_COVER) && !gun.reloading) || m_Fight.runTo > fNow;
 
 	if (bCover)
 	{
@@ -14221,6 +14243,235 @@ void CBot::CoverThink()
 	g_iCoverNext[iSide] = (g_iCoverNext[iSide] + 1) % COVER_SIDE_FIRES;
 	c.fUntil = m_Cover.fireTo;
 	c.vPlace = vPlace;
+}
+
+// FIGHTING (CHANGE 56), after RCBot v1.51b14 by [APG]RoboCop
+//
+// BURSTS (rcbot_bursts): from 768 units on, an automatic that kicks is fired in bursts of what its kick allows, then let settle. LIVE FRAGS
+// (rcbot_dodge_grenades): five times a second a bot on foot asks the one list all share where the live ones will go off, and runs from one that is near
+// and has nothing before it, behind something if one of five ways leads there; it keeps its aim meanwhile. Not in a Mech or a vehicle, not a citizen, not
+// under the order to hold. HIT with nobody in sight, it looks there for half a second.
+namespace
+{
+	struct LiveGrenades
+	{
+		float fNext = 0.0f;
+		int n = 0;
+		fight::Grenade g[fight::GRENADES_MOST];
+	};
+
+	LiveGrenades g_Live;
+
+	// The live frags and where each will go off, worked out once for all bots, five times a second and only while somebody asks.
+	const LiveGrenades& LiveNow()
+	{
+		const float fNow = gpGlobals->time;
+
+		if (g_Live.fNext > fNow && g_Live.fNext < fNow + 1.0f)
+			return g_Live;
+
+		LiveGrenades now;
+		edict_t* pGren = nullptr;
+
+		now.fNext = fNow + fight::LOOK_EVERY;
+
+		while (now.n < fight::GRENADES_MOST && (pGren = UTIL_FindEntityByClassname(pGren, "grenade")) != nullptr)
+		{
+			fight::Grenade& g = now.g[now.n++];
+			const edict_t* pOwner = pGren->v.owner;
+
+			g.index = ENTINDEX(pGren);
+			g.serial = pGren->serialnumber;
+			g.born = fNow;
+			g.owner = FNullEnt(pOwner) ? 0 : ENTINDEX(const_cast<edict_t*>(pOwner));
+			g.side = g.owner != 0 ? pOwner->v.team : 0;
+
+			for (int i = 0; i < g_Live.n; i++)
+			{
+				if (g_Live.g[i].index == g.index && g_Live.g[i].serial == g.serial && g_Live.g[i].born <= fNow)
+					g.born = g_Live.g[i].born;
+			}
+
+			frag::Vec vAt = { pGren->v.origin.x, pGren->v.origin.y, pGren->v.origin.z };
+			const float fLeft = frag::FUSE - (fNow - g.born);
+
+			if (fLeft > 0.0f && pGren->v.velocity.Length() > 50.0f)
+			{
+				const auto trace = [&](const frag::Vec& vA, const frag::Vec& vB)
+				{
+					TraceResult t;
+					frag::Hit hit;
+
+					UTIL_TraceLine(Vector(vA.x, vA.y, vA.z), Vector(vB.x, vB.y, vB.z), ignore_monsters, pGren, &t);
+					hit.free = t.flFraction;
+					hit.solid = t.fStartSolid != 0;
+					hit.end = { t.vecEndPos.x, t.vecEndPos.y, t.vecEndPos.z };
+					hit.normal = { t.vecPlaneNormal.x, t.vecPlaneNormal.y, t.vecPlaneNormal.z };
+					return hit;
+				};
+				float fRest;
+
+				vAt = frag::flight(vAt, { pGren->v.velocity.x, pGren->v.velocity.y, pGren->v.velocity.z }, std::max(CVAR_GET_FLOAT("sv_gravity"), 1.0f),
+					std::min(std::max(gpGlobals->frametime, 0.005f), 0.05f), fRest, trace, fLeft);
+			}
+
+			g.at[0] = vAt.x;
+			g.at[1] = vAt.y;
+			g.at[2] = vAt.z + 8.0f;
+		}
+
+		g_Live = now;
+		return g_Live;
+	}
+}
+
+// Whether the trigger may be held at an enemy so far off, or the burst is over.
+bool CBot::BurstHold(const float fDist)
+{
+	if (fDist <= fight::BURST_FROM || pev->fuser4 != 0.0f || CVAR_GET_FLOAT("rcbot_bursts") <= 0.0f)
+		return true;
+
+	const hand::Read gun = HandRead();
+
+	return !gun.ok || gun.reloading || m_Fight.burst.hold(gun.type, gun.clip, fDist, gpGlobals->time);
+}
+
+void CBot::FightThink()
+{
+	const float fNow = gpGlobals->time;
+	const bool bHit = pev->health < m_Fight.health;
+
+	m_Fight.health = pev->health;
+
+	if (!IsAlive() || (pev->effects & EF_NODRAW) != 0 || IsRoamer())
+	{
+		m_Fight.runTo = m_Fight.turnTo = 0.0f;
+		return;
+	}
+
+	if (m_Fight.turnTo > fNow + fight::TURN_FOR || m_Fight.nextLook > fNow + 1.0f)
+		m_Fight = fight::State();   // a new map's clock
+
+	if (bHit && m_pEnemy == nullptr && !IsOnLadder())
+	{
+		const edict_t* pFrom = pev->dmg_inflictor;
+
+		if (pFrom != nullptr && !FNullEnt(pFrom) && !pFrom->free && pFrom != m_pEdict)
+		{
+			const Vector vFrom = EntityOrigin(const_cast<edict_t*>(pFrom));
+
+			if ((vFrom - pev->origin).Length() > 64.0f)
+			{
+				m_Fight.from[0] = vFrom.x;
+				m_Fight.from[1] = vFrom.y;
+				m_Fight.from[2] = vFrom.z;
+				m_Fight.turnTo = fNow + fight::TURN_FOR;
+			}
+		}
+	}
+
+	if (fNow < m_Fight.nextLook)
+		return;
+
+	m_Fight.nextLook = fNow + fight::LOOK_EVERY;
+	DodgeThink();
+}
+
+// A live frag near: which way to run (DodgeMove runs it).
+void CBot::DodgeThink()
+{
+	const float fNow = gpGlobals->time;
+
+	m_Fight.runTo = 0.0f;
+
+	if (pev->fuser4 != 0.0f || pev->waterlevel > 1 || IsOnLadder() || CVAR_GET_FLOAT("rcbot_dodge_grenades") <= 0.0f)
+		return;
+
+	const LiveGrenades& live = LiveNow();
+	const fight::Grenade* pNear = nullptr;
+	float fNear = 0.0f;
+
+	for (int i = 0; i < live.n; i++)
+	{
+		const fight::Grenade& g = live.g[i];
+		const float fDist = (Vector(g.at[0], g.at[1], g.at[2]) - pev->origin).Length();
+
+		if (fDist >= fight::DANGER || (pNear != nullptr && fDist >= fNear))
+			continue;
+
+		// a team-mate's that cannot hurt it; its own while it runs from it already (FragThink)
+		if (g.owner != ENTINDEX(m_pEdict) ? g.side > 0 && g.side == pev->team && !MechNow().bFriendlyFire :
+			fNow - m_Frag.lastThrow < frag::FUSE && m_Tasks.HasSchedule(BOT_SCHED_RUN_FOR_COVER))
+			continue;
+
+		pNear = &g;
+		fNear = fDist;
+	}
+
+	if (pNear == nullptr)
+		return;
+
+	const objplan::Order* pCmd = StratOn() ? CmdOf(ENTINDEX(m_pEdict)) : nullptr;
+
+	if (pCmd != nullptr && pCmd->kind == objplan::O_HOLD)
+		return;
+
+	const Vector vBlast(pNear->at[0], pNear->at[1], pNear->at[2]);
+	TraceResult tr;
+
+	UTIL_TraceLine(vBlast, pev->origin, ignore_monsters, m_pEdict, &tr);
+
+	if (!fight::flee(fNear, frag::FUSE - (fNow - pNear->born), tr.flFraction >= 0.98f))
+		return;
+
+	Vector vAway = pev->origin - vBlast;
+
+	vAway.z = 0.0f;
+
+	const float fAway = vAway.Length() < 16.0f ? pev->angles.y + 180.0f : UTIL_VecToAngles(vAway).y;
+	float fBest = 0.0f;
+
+	for (const float fWay : fight::WAYS)
+	{
+		const float fYaw = (fAway + fWay) * frag::RAD;
+		const Vector vDir(std::cos(fYaw), std::sin(fYaw), 0.0f);
+
+		TRACE_HULL(pev->origin, pev->origin + vDir * fight::RUN, true, (pev->flags & FL_DUCKING) ? head_hull : human_hull, m_pEdict, &tr);
+
+		const Vector vEnd = tr.vecEndPos;
+		const float fFree = (vEnd - pev->origin).Length();
+
+		UTIL_TraceLine(vEnd, vEnd - Vector(0.0f, 0.0f, 160.0f), ignore_monsters, m_pEdict, &tr);
+
+		const bool bGround = tr.flFraction < 1.0f;
+
+		UTIL_TraceLine(vBlast, vEnd, ignore_monsters, m_pEdict, &tr);
+
+		const float fWorth = fight::worth(fFree, (vEnd - vBlast).Length(), bGround, tr.flFraction < 0.98f);
+
+		if (fWorth > fBest)
+		{
+			fBest = fWorth;
+			m_Fight.yaw = fAway + fWay;
+			m_Fight.runTo = fNow + fight::LOOK_EVERY * 1.5f;
+		}
+
+		if (fBest > 1000.0f)
+			break;   // behind something: good enough
+	}
+}
+
+// Right before the bot's command goes to the engine: away from the frag, whatever its task says, its view as it is.
+void CBot::DodgeMove()
+{
+	if (m_Fight.runTo <= gpGlobals->time || m_Fight.runTo > gpGlobals->time + 1.0f || !IsAlive() || (pev->effects & EF_NODRAW) != 0)
+		return;
+
+	const float fTurn = (m_Fight.yaw - pev->angles.y) * frag::RAD, fSpeed = std::max(m_fMaxSpeed, 1.0f);
+
+	m_fMoveSpeed = std::cos(fTurn) * fSpeed;
+	m_fStrafeSpeed = -std::sin(fTurn) * fSpeed;
+	pev->button &= ~(IN_DUCK | IN_USE | IN_FORWARD | IN_BACK | IN_MOVELEFT | IN_MOVERIGHT);
 }
 
 // Right before the bot's command goes to the engine: the keys and the view of what CoverThink said.
@@ -20800,7 +21051,7 @@ if ( !HasUser4Mask(MASK_UPGRADE_9) )
 							RunForCover(vEnemyOrigin);
 							Reload(); // reload the weapon [APG]RoboCop[CL]
 						}
-						else if (m_fHoldAttackTime > gpGlobals->time || RANDOM_LONG(0, 100) < 90)
+						else if (BurstHold(fEnemyDist) && (m_fHoldAttackTime > gpGlobals->time || RANDOM_LONG(0, 100) < 90))
 						{
 							//	if ( DotProductFromOrigin(&vEnemyOrigin) > 0.8 )
 							//	{
@@ -22475,6 +22726,12 @@ void CBot::workEnemyCosts(edict_t* pEntity, const Vector& vOrigin, const float f
 			enemyState = 2; // inanimate
 	}
 
+	// Each spot by its own distance to the thing: all got the same number, the bot's, so the lowest was always the first. The costs only grow, so the
+	// lowest is looked for anew. And a spot lies at the bot's height: its height was added twice (CHANGE 56, after v1.51b14)
+	const float fWeight = m_GASurvival->get(enemyState) * (pEntity->v.size.Length() / pev->size.Length());
+
+	m_fLowestEnemyCost = 99999.0f;
+
 	for (int x = 0; x < BOT_COST_BUCKETS; x++)
 	{
 		const int posx = x - mid;
@@ -22483,16 +22740,14 @@ void CBot::workEnemyCosts(edict_t* pEntity, const Vector& vOrigin, const float f
 		{
 			const int posy = y - mid;
 
-			float fCost = fRangeCosts[x][y];
-
-			fCost += m_GASurvival->get(enemyState) / (fDistance * fDistance) * (pEntity->v.size.Length() / pev->size.Length());
+			const Vector pos(static_cast<float>(posx) * BOT_COST_RANGE, static_cast<float>(posy) * BOT_COST_RANGE, 0.0f);
+			const float fX = pev->origin.x + pos.x - vOrigin.x, fY = pev->origin.y + pos.y - vOrigin.y;
+			const float fCost = fRangeCosts[x][y] + fWeight / std::max(fX * fX + fY * fY, 1.0f);
 
 			fRangeCosts[x][y] = fCost;
 
 			if (fCost < m_fLowestEnemyCost)
 			{
-				Vector pos = Vector(static_cast<float>(posx) * BOT_COST_RANGE, static_cast<float>(posy) * BOT_COST_RANGE, pev->origin.z);
-
 				m_fLowestEnemyCost = fCost;
 				m_vLowestEnemyCostVec = pev->origin + pos;
 			}

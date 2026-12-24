@@ -299,6 +299,10 @@ bool meta_init_gamedll()
 		if (cp) {
 			Q_strlcpy(g_GameDLL.name, cp + 1);
 		}
+		else {
+			// a path with no slash ("D:game")
+			Q_strlcpy(g_GameDLL.name, gamedir);
+		}
 	}
 	else {
 		// New style; GET_GAME_DIR returned game name.  Copy this into our

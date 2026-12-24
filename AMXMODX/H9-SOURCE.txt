@@ -134,6 +134,10 @@ H9's changes
                              old entry.
      Built by the reproducible build below (hlsdk dd2c6d6, metamod-hl1 18a10db), 478720 bytes, into H9XASH.
 
+17. TSX knows weapons 50 to 53 of H9's reTS, the same way: Strategy's sentry kit (50), satchel (51) and teleporter (53), and EntMod's
+     entity mover (52). The teleporter 2026-12-24, by the reproducible build below, 479232 bytes, into H9XASH:
+     modules\ts\tsx\CMisc.h, Utils.cpp, NBase.cpp, moduleconfig.cpp; plugins\include\tsconst.inc TSW_TELEPORTER = 53, TSMAX_WEAPONS 60
+
 TSX and reTS
 ------------
 This fork's TSX reads TS 3.0's members through the gamedata above, which applies only to TS 3.0's own

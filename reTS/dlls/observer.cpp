@@ -17,6 +17,7 @@
 //=============================================================================
 #include "extdll.h"
 #include "util.h"
+#include "h9_instance.h"
 #include "cbase.h"
 #include "player.h"
 #include "weapons.h"
@@ -58,6 +59,8 @@ void CBasePlayer::Observer_FindNextPlayer(bool bReverse)
 		if (pEnt == this)
 			continue;
 		if (pEnt->pev->iuser1 != 0 || ((pEnt->pev->effects & EF_NODRAW) != 0 && !H9Veh_Rides(pEnt))) // H9 Strategy: hidden in a vehicle's seat, still in play
+			continue;
+		if (H9Instance_Apart(pEnt->pev, pev)) // H9: nobody of another instance
 			continue;
 		if (!pEnt->IsAlive())
 			continue;

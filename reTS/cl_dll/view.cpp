@@ -53,6 +53,7 @@ void VectorAngles(const float* forward, float* angles);
 #include "../dlls/ts_weapon_info.h"
 #include "ts_emitter.h"
 #include "h9_quickthrow.h"
+#include "h9_blade_hud.h" // H9Blade_Watched
 #include "ts_attachments.h" // TS_Spots_Feed (the flashlight cones)
 
 extern engine_studio_api_t IEngineStudio;
@@ -2045,6 +2046,8 @@ void V_CalcSpectatorRefdef(struct ref_params_s* pparams)
 		{
 			Vector pos = pparams->vieworg, ang = pparams->viewangles;
 			TS_PlayerEye(g_iUser2, pos, ang);
+			if (ent == nullptr || ent->curstate.solid != SOLID_NOT)
+				ang[2] *= 0.25f; // H9: his model leans four times as far as his own view does (pm_shared.cpp PM_CalcRoll)
 			VectorCopy(pos, pparams->vieworg);
 			VectorCopy(ang, pparams->viewangles);
 			break;
@@ -2084,12 +2087,16 @@ void V_CalcSpectatorRefdef(struct ref_params_s* pparams)
 			gunModel->curstate.frame = 0;
 			gunModel->curstate.colormap = 0;
 			gunModel->index = g_iUser2;
+			H9Blade_Watched(gunModel); // H9
 			VectorCopy(pparams->cl_viewangles, gunModel->angles);
 			V_CalcGunAngle(pparams, 0.0f);
 			VectorCopy(pparams->vieworg, gunModel->origin);
 			gEngfuncs.V_ApplyShake(gunModel->origin, gunModel->angles, 0.9f);
-			VectorAdd(gunModel->origin, s_bobOffset, gunModel->origin);
-			gunModel->origin[2] -= 1.0f;
+			gunModel->origin[2] += s_bobOffset[2] - 1.0f; // H9: its height alone, the rest of it lies along the watcher's own last look
+			// H9: the renderer turns a model by curstate.angles, which only the view of one who plays kept: the gun pointed where the
+			// watcher himself had looked last, beside the view, on its side or out of it
+			VectorCopy(gunModel->angles, gunModel->curstate.angles);
+			VectorCopy(gunModel->angles, gunModel->latched.prevangles);
 		}
 	}
 	else

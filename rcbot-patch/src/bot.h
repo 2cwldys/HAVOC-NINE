@@ -63,12 +63,14 @@
 #include "bot_ground.h"
 #include "bot_frag.h"
 #include "bot_cover.h"
+#include "bot_fight.h"
 #include "bot_client.h"
 #include "megahal.h"
 #include "bot_ga.h"
 #include "bits.h"
 #include "nn.h"
 
+#include <bitset>
 #include <vector>
 #include <queue>
 
@@ -1485,8 +1487,9 @@ public:
 			if (!NoTasksLeft())
 			{
 				this->RemovePaths();
-				pTask = CurrentTask();
-				pTask->SetPathInfo(bPathInfo);
+
+				if ((pTask = CurrentTask()) != nullptr)
+					pTask->SetPathInfo(bPathInfo);
 			}
 		}
 	}
@@ -3285,6 +3288,14 @@ public:
 
 	cover::State m_Cover;
 
+	// Bursts, live grenades and where a shot came from (rcbot-patch CHANGE 56, bot.cpp, FIGHTING; bot_fight.h has the rules)
+	bool BurstHold(float fDist);
+	void FightThink();
+	void DodgeThink();
+	void DodgeMove();
+
+	fight::State m_Fight;
+
 	// Objective play (rcbot-patch CHANGE 11, bot.cpp, BOT OBJECTIVES): while tsm_bot_objectives is 1 on a map that
 	// ts_assault, ts_uplink or ts_ctf runs, a bot goes to the capture points, fetches and carries the uplink and the
 	// flags, escorts its side's carrier and hunts the other side's.
@@ -3581,7 +3592,7 @@ public:
 	edict_t* m_pNearestBuildable;
 
 	// Bit mask of players bot has greeted.
-	int m_iSaidGreetingsTo;
+	std::bitset<MAX_PLAYERS> m_SaidGreetingsTo; // one for every slot, 128 of them (CHANGE 56)
 
 	float m_fKickTime;
 

@@ -16,6 +16,9 @@
 #include "Stats/Stats.h"
 #include "Stats/statdefs.h"
 #include "shielding.h" // combat shielding
+typedef int (*bladeon_f)();
+typedef void (*bladeweight_f)(edict_t *pPlayer, float flTimes);
+void MSEquip_SetBlade(bladeon_f pfnOn, bladeweight_f pfnWeight); // equip.cpp
 
 void *MSPlugin_PatchSlot(void **pVTable, int Slot, void *pNew);
 bool MSPlugin_ModuleIsReTS(const void *pAddress);
@@ -292,8 +295,11 @@ static void HookClass(void *pObject)
 	s_Hooked = s_TraceAttack && s_TakeDamage && s_Killed;
 	// combat shielding (host/shielding.cpp): the game's library counts its points (reTS dlls/h9_shielding.cpp); one without it has no such functions
 	MSShielding_SetReader((shieldabsorb_f)MSPlugin_ModuleFunction(pVTable, "H9Shielding_Absorb"), (shieldpoints_f)MSPlugin_ModuleFunction(pVTable, "H9Shielding_Points"));
-	ALERT(at_console, "msscript: TS's info_target hooked (%s slots %d %d %d)%s\n", s_Slots.TraceAttack == s_SlotsReTS.TraceAttack ? "reTS" : "original TS",
-		s_Slots.TraceAttack, s_Slots.TakeDamage, s_Slots.Killed, s_Hooked ? "" : ": FAILED");
+	// the katana's guard and the clubs' and machetes' stamina (reTS dlls/h9_blade.cpp)
+	MSBlade_SetReader((bladestops_f)MSPlugin_ModuleFunction(pVTable, "H9Blade_Leaves"));
+	MSEquip_SetBlade((bladeon_f)MSPlugin_ModuleFunction(pVTable, "H9Blade_On"), (bladeweight_f)MSPlugin_ModuleFunction(pVTable, "H9Blade_Weight"));
+	ALERT(at_console, "msscript: TS's info_target hooked (%s slots %d %d %d)%s%s\n", s_Slots.TraceAttack == s_SlotsReTS.TraceAttack ? "reTS" : "original TS",
+		s_Slots.TraceAttack, s_Slots.TakeDamage, s_Slots.Killed, s_Hooked ? "" : ": FAILED", MSPlugin_ModuleFunction(pVTable, "H9Blade_Leaves") ? ", katana guard" : "");
 }
 
 // The TS object each monster's edict was given, to tell a freed and reused edict from ours

@@ -94,6 +94,19 @@ struct Bar
 	};
 	Cell cell[COLS][ROWS];
 	int n[COLS] = {};
+	typedef const char* const Titles[COLS];
+	static const Titles& Weapons()
+	{
+		static const Titles t = {"MELEE / TOOLS", "PISTOLS", "SUBMACHINE", "RIFLES / HEAVY", "AKIMBO"};
+		return t;
+	}
+	static const Titles& Slots() // an adventure's character has these instead
+	{
+		static const Titles t = {"PRIMARY", "SPECIAL", "HEAVY", "MELEE", "OTHER"};
+		return t;
+	}
+	const char* const* title = Weapons();
+	float lift = 0; // pixels at the screen's foot that something else has
 	int selCol = -1, selRow = -1; // the cursor: a column and its row in cell[][], -1 none
 };
 // His combat shield, H9StNote op 16 from st_shield: byte 16, byte flags (1 he has one, 2 it is on, 4 it is being switched, 8 he cannot now),
@@ -258,13 +271,12 @@ struct HudPainter
 	// The bar at the bottom centre (previews ui_v2\19b): the hint strip lowest, the five keys over it, each column's weapons over its key.
 	void DrawBar(const Bar& b, PictureFn picture, void* ctx)
 	{
-		static const char* const title[Bar::COLS] = {"MELEE / TOOLS", "PISTOLS", "SUBMACHINE", "RIFLES / HEAVY", "AKIMBO"};
 		const float SW = (float)ui.G().Width(), SH = (float)ui.G().Height();
 		const float cw = ui.S(196), gap = ui.S(8), W = Bar::COLS * cw + (Bar::COLS - 1) * gap, x0 = SW / 2 - W / 2 + ui.S(20);
 		// between the vitals and the weapon where the screen is wide enough, else over them
 		const bool between = x0 >= ui.S(28 + 430 + 8) && x0 + W <= SW - ui.S(28 + 400 + 4);
 		const float bx = between ? x0 : fmaxf(ui.S(4), SW / 2 - W / 2);
-		const float foot = SH - (between ? ui.S(28) : ui.S(28 + 104 + 8)); // the strip's bottom
+		const float foot = SH - (between ? fmaxf(ui.S(28), b.lift) : ui.S(28 + 104 + 8)); // the strip's bottom
 		const float head = foot - ui.S(30 + 6);                            // the keys' bottom
 		int most = 1;
 		for (int c = 0; c < Bar::COLS; c++)
@@ -277,7 +289,7 @@ struct HudPainter
 			kit.Slab(x, head - ui.S(32), cw, ui.S(32), 6, open ? cmdui::RAISED : cmdui::BG, any || open ? 236 : 130, open ? &cmdui::ORANGE : (any ? &cmdui::EDGE : &cmdui::LINE), 255);
 			const char key[2] = {(char)('1' + c), 0};
 			kit.Keycap(x + ui.S(6), head - ui.S(27), key, 22, open ? cmdui::ST_HOT : (any ? cmdui::ST_NORMAL : cmdui::ST_OFF), 13);
-			ui.Text(x + ui.S(36), head - ui.S(16), title[c], cmdui::F_DISPLAY, 11, open ? cmdui::TEXT : (any ? cmdui::MUTED : cmdui::FAINT), 255, cmdui::AL_LEFT, 1, true, false);
+			ui.Text(x + ui.S(36), head - ui.S(16), b.title[c], cmdui::F_DISPLAY, 11, open ? cmdui::TEXT : (any ? cmdui::MUTED : cmdui::FAINT), 255, cmdui::AL_LEFT, 1, true, false);
 			for (int r = 0; r < b.n[c]; r++)
 			{
 				const Bar::Cell& w = b.cell[c][r];

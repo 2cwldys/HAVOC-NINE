@@ -12,6 +12,7 @@
 
 new cShove, cCooldown, cInUse, cPress
 new bool:g_strategy // an h9_st_ map
+new bool:g_duel	// a Duel map (ts_duel.sma)
 new gLastShove[MAX_PLAYERS + 1]
 new Float:gLastUse[MAX_PLAYERS + 1]
 new g_ShoveSound[] = "h9/shove/shove.wav"
@@ -38,6 +39,7 @@ public plugin_init()
 	new map[32]
 	get_mapname(map, charsmax(map))
 	g_strategy = bool:equali(map, "h9_st_", 6)
+	g_duel = get_cvar_num("duel_enabled") == 2 || (get_cvar_num("duel_enabled") == 1 && equali(map, "ts_duel_", 8))
 	register_clcmd("say /shove", "shovePlayer")
 	cShove = register_cvar("shove_force", "7")
 	cCooldown = register_cvar("shove_cooldown", "10")
@@ -91,6 +93,9 @@ public Forward_PlayerPreThink(id)
 		return PLUGIN_CONTINUE
 	// the same on a Strategy map: st_menu's use-key menu on a teammate or a soldier has a Shove row of its own
 	if(g_strategy && get_cvar_num("st_menu_ctx"))
+		return PLUGIN_CONTINUE
+	// and in the Duel mode (ts_duel.sma): there it asks somebody for a duel
+	if(g_duel)
 		return PLUGIN_CONTINUE
 	if(pev( id, pev_button ) & IN_USE && !(pev( id, pev_oldbuttons ) & IN_USE ) & !is_user_bot(id))
 		shovePlayer(id)

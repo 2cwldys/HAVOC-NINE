@@ -62,6 +62,7 @@
 #include "selftest.h" // msscript_crit test
 #include "gearshare.h"
 #include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
+#include "shielding.h" // MSBlade_SetSkill
 
 CBaseEntity *MSHost_Entity(int idx);
 const rets_interface_t *MSPlugin_ReTS();
@@ -88,7 +89,8 @@ void MSGore_Blast(const Vector &At, float flDamage, float flInner, float flOuter
 #define TSW_SENTRYKIT 50
 #define TSW_SATCHEL 51
 #define TSW_ENTMOVER 52
-#define TSW_COUNT 53 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46, Strategy's torch 47, kit 48, medpack 49, sentry kit 50 and satchel 51, EntMod's entity mover 52
+#define TSW_TELEPORTER 53
+#define TSW_COUNT 54 // TS 3.0's 0..37, 38 unused, HAVOC 9's PPSh-41 39, laser rifle 40, Mech rocket 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46, Strategy's torch 47, kit 48, medpack 49, sentry kit 50 and satchel 51, EntMod's entity mover 52
 
 // Each TS weapon's caliber, the reserve it draws from (reTS's ts_weapon_info.cpp kCaliber, and H9's 39..45); 0: none
 static const int s_Caliber[TSW_COUNT] = {
@@ -96,7 +98,7 @@ static const int s_Caliber[TSW_COUNT] = {
 	/*10*/ 2, 3, 5, 6, 7, 4, 1, 12, 8, 7,
 	/*20*/ 3, 2, 9, 2, 0, 0, 3, 4, 10, 0,
 	/*30*/ 7, 11, 4, 3, 0, 0, 13, 12, 0, 14,
-	/*40*/ 15, 8, 16, 1, 7, 17, 0, 0, 0, 0, 0, 0, 0};
+	/*40*/ 15, 8, 16, 1, 7, 17, 0, 0, 0, 0, 0, 0, 0, 0};
 
 // The item each TS weapon is as gear: what Apollo RP's item of that weapon becomes when it is used (MSEquip_ItemOf)
 static const char *s_GearItem[TSW_COUNT] = {
@@ -104,7 +106,7 @@ static const char *s_GearItem[TSW_COUNT] = {
 	NULL, "gun_usas", "gun_deagle", "gun_ak47", "gun_fiveseven", "gun_aug", NULL, "gun_skorpion", "gun_m82", "gun_mp7",
 	"gun_spas12", "gun_colts", "gun_glock20", "gun_ump45", NULL, "blade_combatknife", "gun_mossberg", "gun_m16", "gun_ruger", NULL,
 	NULL, "gun_bull", "gun_m60", "gun_sawedoff", "blade_katana", "blade_sealknife", "gun_contender", NULL, NULL,
-	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "gun_mininglaser", NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+	"gun_ppsh41", "gun_laserrifle", "gun_mechrocket", "gun_mg42", "gun_smartpistol", "gun_smartsmg", "gun_mininglaser", NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 
 // The pair TS makes of two of a weapon, 0: none; and the one a pair is made of
 static int PairOf(int Weapon)
@@ -163,7 +165,7 @@ static const char *s_ViewModel[TSW_COUNT] = {
 	"v_spas12", "v_gold", "v_glock22", "v_ump", "v_m61", "v_knife", "v_mossberg", "v_m16", "v_ruger", "v_knife",
 	"v_fnh_akimbo", "v_bull", "v_m60", "v_sawedoff", "v_katana", "v_sealknife", "v_contender", "v_skorpion_ak", "",
 	"h9/v_ppsh41", "h9/v_laserrifle", "h9/v_mechrocket", "h9/v_mg42", "h9/v_smartpistol", "h9/v_smartsmg", "h9/v_mininglaser", "h9/v_flashlight",
-	"h9/v_sapperstorch", "h9/v_buildkit", "h9/v_medpack", "h9/v_sentrykit", "h9/v_satchel", ""}; // 52: EntMod's phaser is not under models/
+	"h9/v_sapperstorch", "h9/v_buildkit", "h9/v_medpack", "h9/v_sentrykit", "h9/v_satchel", "", "h9/v_teleporter"}; // 52: EntMod's phaser is not under models/
 
 struct equipstate_t
 {
@@ -1397,6 +1399,27 @@ void MSEquip_OnKill(CBasePlayer *pPlayer, CMSMonster *pMonster)
 	}
 }
 
+typedef int (*bladeon_f)();
+typedef void (*bladeweight_f)(edict_t *pPlayer, float flTimes);
+static bladeon_f s_pfnBladeOn; // the game library's (reTS dlls/h9_blade.cpp), found by tsgame.cpp; one without the directional katana has none
+static bladeweight_f s_pfnBladeWeight;
+// The better he is with the weapon in his hand, the lighter a creature's blow is on his guard: 3 % a level of its skill, to a quarter of it
+static float GuardShare(CBaseEntity *pEntity)
+{
+	CBasePlayer *pPlayer = EquipPlayer(pEntity->entindex());
+	int Slot = pPlayer ? ActiveSlot(pPlayer) : -1;
+	const msitemkind_t *pKind = Slot >= 0 ? SlotKind(pPlayer, Slot) : NULL;
+	int Skill = pKind ? GetSkillStatByName(const_cast<msitemkind_t *>(pKind)->Skill) : -1;
+	return Skill >= 0 ? max(0.25f, 1.0f - 0.03f * pPlayer->GetSkillStat(Skill)) : 1.0f;
+}
+
+void MSEquip_SetBlade(bladeon_f pfnOn, bladeweight_f pfnWeight)
+{
+	s_pfnBladeOn = pfnOn;
+	s_pfnBladeWeight = pfnWeight;
+	MSBlade_SetSkill(GuardShare);
+}
+
 // Before the game reads the buttons: a blade held as an item's stand-in is not thrown (TS's right click hurls the
 // katana or seal knife out of the arsenal, and MSEquip_Think would hand it straight back: endless 150-damage throws)
 void MSEquip_PreThink(edict_t *pEdict)
@@ -1408,10 +1431,16 @@ void MSEquip_PreThink(edict_t *pEdict)
 	int Held = Slot >= 0 ? StandIn(SlotKind(pPlayer, Slot)) : -1;
 	// itemmodels.cpp: the club, short sword or knife in hand shows its own models in place of the katana's or seal knife's
 	if (pPlayer && Alive(pPlayer))
+	{
 		MSItemModels_Hold(pEdict, Slot >= 0 ? Str(SlotKind(pPlayer, Slot)->Script) : NULL, Held);
+		if (s_pfnBladeWeight)
+			s_pfnBladeWeight(pEdict, Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE ? SlotKind(pPlayer, Slot)->BladeStamina : 0.0f) /* 0: no item's stand-in */;
+	}
 	// on a roleplay map only the gear's own blade stays: any other is TS's to throw
 	if (!(pEdict->v.button & IN_ATTACK2) || (!SlotsRule() && !(pPlayer && Held > TSW_KUNGFU && ((State(pPlayer)->Bound >> Held) & 1))))
 		return;
+	if ((Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE) && s_pfnBladeOn && s_pfnBladeOn())
+		return; // the right button is its guard, and the game throws nothing that is bound (reTS dlls/h9_blade.cpp)
 	if (Held == TSW_KATANA || Held == TSW_SEALKNIFE || Held == TSW_COMBATKNIFE)
 		pEdict->v.button &= ~IN_ATTACK2;
 }

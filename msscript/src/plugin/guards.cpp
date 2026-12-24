@@ -111,6 +111,7 @@
 #include <algorithm>
 #include "lurkers.h"
 #include "guards_calc.h"
+#include "shielding.h" // MSBlade_Stops
 #include "rets_api.h"
 
 const rets_interface_t *MSPlugin_ReTS(); // plugin.cpp: reTS's table, NULL without it
@@ -3368,6 +3369,11 @@ static void Cmd_Shot()
 		if (MSHost_Strategy())
 			Dmg *= AimSkill().Damage; // st_soldier_damage: on people only
 		float Before = pVictim->v.health;
+		if (Melee == 2 && MSBlade_Stops(MSHost_Entity(Him), pBody, Dmg)) // his blade on the player's
+		{
+			ALERT(at_console, "msscript: soldier #%d's blade is held off by %s\n", Me, STRING(pVictim->v.netname));
+			return;
+		}
 		if (Plain)
 			MSHost_PlayerHurt(pVictim, pBody->pev, pBody->pev, Dmg, Type);
 		else

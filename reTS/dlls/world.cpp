@@ -242,6 +242,7 @@ void CopyToBodyQue(entvars_t* pev)
 	pevHead->movetype = MOVETYPE_TOSS;
 	pevHead->velocity = pev->velocity;
 	pevHead->flags = 0;
+	pevHead->groupinfo = pev->groupinfo; // H9: a body of his instance (h9_instance.h)
 	pevHead->deadflag = pev->deadflag;
 	pevHead->renderfx = kRenderFxDeadPlayer;
 	pevHead->renderamt = ENTINDEX(ENT(pev));
@@ -505,6 +506,7 @@ void CWorld::Spawn()
 
 void H9SubBsp_Precache(); // h9_subbsp.cpp
 void H9Push_MapStart(); // func_break.cpp
+void H9MatchKits_MapStart(); // h9_sentrykit.cpp
 
 void CWorld::Precache()
 {
@@ -516,6 +518,7 @@ void CWorld::Precache()
 	}
 
 	H9Push_MapStart();
+	H9MatchKits_MapStart(); // before the weapons are precached
 
 	// H9: the sub-BSPs this map may place (ships, areas): precached now, so clients build their lightmaps at sign-on
 	H9SubBsp_Precache();

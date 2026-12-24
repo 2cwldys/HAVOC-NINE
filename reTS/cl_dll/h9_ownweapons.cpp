@@ -85,7 +85,8 @@ static const H9StockVm s_stock[] =
 	{"h9/v_buildkit.mdl", 875652, 0x9B29C64287482B7DULL},     // Strategy's construction kit on the MP5K's arms (export-weapons/buildkit)
 	{"h9/v_medpack.mdl", 799916, 0xFC32689DAA32093DULL},      // Strategy's medpack on the Glock-18's arms (export-weapons/medpack)
 	{"h9/v_sentrykit.mdl", 1489016, 0xF49A362EB0034CBFULL},   // Strategy's sentry kit on the MP5K's arms (export-weapons/sentrykit)
-	{"h9/v_entmover.mdl", 552872, 0x1D7D571ACAC6EB7BULL},   // EntMod's phaser on the Glock-18's arms (export-weapons/entmover)
+	{"h9/v_teleporter.mdl", 1436524, 0x9FB02B286F0F9D50ULL},  // Strategy's teleporter kit on the MP5K's arms (export-weapons/teleporter)
+	{"h9/v_entmover.mdl", 552792, 0x59821AD16E429CDCULL},   // EntMod's phaser on the Glock-18's arms (export-weapons/entmover)
 };
 
 struct H9OwnSlot

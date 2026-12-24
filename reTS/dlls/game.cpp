@@ -15,6 +15,7 @@
 #include "extdll.h"
 #include "eiface.h"
 #include "util.h"
+#include "h9_instance.h"
 #include "client.h"
 #include "game.h"
 #include "race.h"
@@ -73,6 +74,8 @@ cvar_t h9_rocket_light = {"h9_rocket_light", "1", FCVAR_SERVER}; // Strategy's l
 cvar_t h9_rocket_light_has = {"h9_rocket_light_has", "1", FCVAR_SERVER};
 cvar_t h9_sentrykit = {"h9_sentrykit", "1", FCVAR_SERVER}; // Strategy's sentry kit in the hands (50) is in this game library
 cvar_t h9_satchel = {"h9_satchel", "0", FCVAR_SERVER}; // 1: Strategy's satchel in the hand (51) is in this game library and its models are here (set at each map)
+cvar_t h9_matchkits = {"h9_matchkits", "0", FCVAR_SERVER}; // set by ts_matchmode before a map of the match mode loads: its Engineers hold the turret and the pads as weapons 50 and 53; 0 again when they are not here
+cvar_t h9_teleporter = {"h9_teleporter", "0", FCVAR_SERVER}; // 1: Strategy's teleporter kit in the hands (53) is in this game library and its models are here (set at each map)
 // reTS addition, not in TS 3.0 (reference/DEVIATIONS.md): 1 plays the weapons H9 adds to TS (the PPSh-41, the laser rifle
 // and any added later: TS_IsCustomWeapon); 0 is TS 3.0's own roster: they cannot be bought or picked up, the buy menu
 // leaves them out (SrvSett id 4), and the match mode gives its classes the stock guns in their place.
@@ -299,6 +302,8 @@ static void cmd_saveweapons()
 
 void H9SubBsp_Init(); // h9_subbsp.cpp
 void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
+void H9Heal_Init(); // h9_heal.cpp: the light about a player being healed, h9_healfx
+void H9Blade_Init(); // h9_blade.cpp: the katana's directional fight, the cvars h9_blade*
 void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
 void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
 void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_shielding
@@ -321,6 +326,8 @@ void GameDLLInit()
 	H9Factions_Init();
 	H9Shielding_Init();
 	H9Gore_Init();
+	H9Blade_Init();
+	H9Heal_Init();
 	H9Attach_Init();
 	H9EntMover_Init();
 	H9SentryKit_Init();
@@ -330,6 +337,7 @@ void GameDLLInit()
 	H9TowerMan_Init();
 	H9Para_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
+	H9Instance_Commands(); // H9: h9_duel, for src/ts_duel.sma
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);
 	g_engfuncs.pfnAddServerCommand("globalslow", cmd_globalslow);
@@ -388,6 +396,8 @@ void GameDLLInit()
 	CVAR_REGISTER(&h9_medpack);
 	CVAR_REGISTER(&h9_sentrykit);
 	CVAR_REGISTER(&h9_satchel);
+	CVAR_REGISTER(&h9_teleporter);
+	CVAR_REGISTER(&h9_matchkits);
 	CVAR_REGISTER(&h9_rocket_light);
 	CVAR_REGISTER(&h9_rocket_light_has);
 	CVAR_REGISTER(&h9_customweapons);

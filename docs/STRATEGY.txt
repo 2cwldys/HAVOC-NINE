@@ -657,7 +657,7 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     weapon bar, the number on it is how many. Taking it in hand shows the ghost; the left click lowers one to the ground
     and the weapon he held before comes back, however many kits are left; with the last one gone the kit leaves the weapon
     bar too. Asking for the next one while one is being lowered draws it. .turret and the build window take it in
-    hand. It neither shoots nor strikes, is never dropped, and shows its side's colours. Not in a vehicle, a Mech or the
+    hand. It neither shoots nor strikes, takes no slot, is never dropped, thrown or knocked out of his hands, and shows its side's colours. Not in a vehicle, a Mech or the
     command view, where the ghost follows the cursor. A bot Engineer has
     kits too (st_sentry_bots 1) but never in his hands: he places and packs up by his duty (14.14, MINES AND SENTRIES).
   * PLACING: .turret (or the construction kit's menu) puts the sentry's ghost before him, green where it may
@@ -670,14 +670,41 @@ default; 4.4 and 11.4). It is the one charge on the pool that the commander does
     his kits with its health, so a damaged sentry stays damaged when set down; refused, greyed with the reason,
     below st_sentry_scrap_below (25) percent of its health); SCRAP (its Engineer: gone for good,
     nothing comes back while it costs nothing; st_sentry_scrap_refund (15) is the share of a set cost). .pickup on it is the same Pick up.
-  * The Sapper's Torch repairs it too, by anyone of its side, st_sentry_torch_rate (40) health a second.
+  * The Sapper's Torch repairs it too, by anyone of its side, st_sentry_torch_rate (40) health a second; a bar under the crosshair
+    shows its health.
+  * DAMAGE SHOWS, with sound, on sentries and teleporters alike and in every mode that has them (include\h9_wear.inc): under two
+    thirds of its health it smokes, under one third the smoke is thicker and it throws crackling sparks; a hit throws sparks.
   * It fires at the other side's players in play and msscript's hostile monsters, never a cloaked Recon; its
     own side's fire does nothing to it; it goes down with its Engineer (st_sentry_with_owner 1), as the match
     mode's does. Its classname is "turret" and its pev_team its side, so the bots shoot an enemy sentry.
-  * NOT YET: an Engineer bot does not place one yet. The transporter pad and the other buildings still use the
-    old placing menu (1 place, 2/3 turn, 0 cancel): it is on the UI v2 list.
-  The transporter pads are the match mode's own .transporter (callfunc cmd_transporter_console), its
-  per-Engineer count (tsm_transporter_per_engineer) lifted for the call: 8 pads a side (st_cost pad).
+  * NOT YET: an Engineer bot does not place one yet.
+
+5.1b The teleporters (SETTLED by the owner, 2026-12-24: "a weapon that places teleporters similar to how the placeable sentries weapon
+    works, max of 2 per person per life, lest they be destroyed, gained at armory but mainly combat engineers get them free")
+  st_tpad.amxx. What lies on the ground is ts_matchmode's transporter pad, as big as ever (64 x 64 units), with its pairs, its health
+  (tsm_transporter_hp 200), its armour and its ride; st_tpad says who has them (natives tsm_tpad_*, include\tsm_api.inc).
+  * WHO: a Combat Engineer has st_tpad_carry (2) at each spawn and again at an Armory's restock, free (st_tpad_engineer 1). Everybody
+    else takes one at his side's Armory: E on it, "Take a teleporter", or st_take_teleporter beside it, st_tpad_cost (60) credits
+    from the side's pool, never into the respawn reserve. The commander is no exception. Bots have none.
+  * HOW MANY: two a player, carried and lying together, whatever the class. Not a third while two exist. One that is
+    destroyed frees its place: an Armory gives another. At death the carried ones are lost and the pads blow up with their owner
+    (ts_matchmode's rule), so each life starts afresh. An Engineer who changes class at an Armory gives the free ones in his hands back;
+    those that lie stay his.
+  * IN THE HANDS (H9's reTS weapon 53, the teleporter): as the sentry kit's, in the tools' column of the weapon bar, its number how many.
+    Held, the pad's ghost lies 72 units before him at its real size, green where it may lie and red where not. Left click lays it, and the
+    weapon he held before comes back. It is square to the map: turning it changes nothing. .teleporter, .transporter and the build
+    window take it in hand. It neither shoots nor strikes, takes no slot, is never dropped, thrown or knocked out of his hands, and shows its side's colours. Without its models on the
+    server (h9_teleporter 0) the same words show the ghost alone.
+  * WHERE: anywhere there is room, as the sentry: no build area, enemy zone, enemy or node distance or nobuild volume; the spawn points
+    stay clear (st_place_spawn_gap 160). At most st_cost pad's cap (16) a side. Laying one costs nothing.
+  * TWO OF ONE PLAYER'S ARE A PAIR: whoever of his side steps on one is at the other (tsm_transporter_cooldown between rides).
+  * E ON HIS OWN PAD: PICK UP (back into his hands) or DESTROY (asks once more; it blows up and frees its place, an Armory has
+    another). .pickup within 128 units of it is the same Pick up.
+  * The Sapper's Torch repairs it, by anyone of its side, st_tpad_torch_rate (40) health a second, looking at it from up to 128 units
+    away. Its damage shows as a sentry's does (5.1).
+  * st_tpad 0, or without the plugin: the pad is as it was before, an Engineer's alone, under his own feet, paid from the pool.
+  TESTED on a server without a window (24 Dec 2026, bots; tools\strategy\st_tpad.test.mjs the counts) and by a scripted player in the
+  real game: the weapon in the hand, its ghost, the weapon bar, the torch, the smoke and E's menu. NOT YET played by a person.
 
 5.2 Frames, building up, repair (SETTLED by the owner: EVERY player builds and repairs with the build tool;
     the commander places the base buildings, Engineers the defences; only the commander razes)
@@ -2499,13 +2526,13 @@ AS BUILT (M4: st_lance.amxx, include\st_lance.inc; client.dll items 210 to 214; 
     (never below st_respawn_reserve, nothing while the chair is empty):
       - the SENTRY TURRET (st_sentry, 5.1: one of his sentry kits; E on it repairs, picks up or scraps
         it), at most st_eng_turret_max (6) a side, and not for an Engineer whose kit carries the ammo pack;
-      - the match mode's TRANSPORTER PADS (.transporter: tpad_*, its pairs and teleporting), at most
-        st_cost pad's cap (8) a side (the match mode's tsm_transporter_per_engineer is lifted for the kit, 5.1);
+      - the TELEPORTERS (st_tpad, 5.1b: two of his own, free), the match mode's transporter pads, at most st_cost pad's
+        cap (16) a side;
       - the MG Tower and the WALL DEFENCES: sandbags (st_sandbags.mdl), the concrete barrier
         (st_barrier.mdl), the tank trap (st_hedgehog.mdl) and the wall section (st_scrapwall.mdl,
         Reinforced Barricades), as frames that everyone builds up.
-    On a Strategy map .turret and .transporter open the kit's ghost for them; everywhere else they are the
-    match mode's, unchanged. The sentries and pads are registered with the core as buildings
+    On a Strategy map .turret and .transporter (.teleporter) take them in hand; on the match mode's other
+    maps its own turret and pads are the same two weapons, by its own rules (tsm_kit_weapons, ts_matchmode). The sentries and pads are registered with the core as buildings
     (ST_BLD_SENTRY, ST_BLD_PAD) for the radar, and do not count toward st_win_buildings (13.1). The
     commander's kit menu shows the base buildings first, the defences on its second page, and research.
   * M1: the demolition charge is planted with .demo (st_demo) on the enemy building, frame or barricade

@@ -157,7 +157,17 @@ struct EngineHost : Host
 		pmtrace_t tr;
 		memset(&tr, 0, sizeof(tr));
 		float from[3] = {a.x, a.y, a.z}, to[3] = {b.x, b.y, b.z};
+		// Blood lies on the world and what is built, never on a box about a thing or somebody: that is gone later, and the blood hung in the air
 		gEngfuncs.pEventAPI->EV_PlayerTrace(from, to, PM_STUDIO_IGNORE, -1, &tr);
+		for (int again = 0; again < 2 && tr.ent > 0; again++)
+		{
+			const physent_t* pe = gEngfuncs.pEventAPI->EV_GetPhysent(tr.ent);
+			if (pe != nullptr && pe->model != nullptr)
+				break;
+			const int past = tr.ent;
+			memset(&tr, 0, sizeof(tr));
+			gEngfuncs.pEventAPI->EV_PlayerTrace(from, to, again == 0 ? PM_STUDIO_IGNORE : PM_WORLD_ONLY, again == 0 ? past : -1, &tr);
+		}
 		if (tr.fraction >= 1.0f || 0 != tr.allsolid || 0 != tr.startsolid)
 			return false;
 		at = From(tr.endpos);
@@ -646,8 +656,9 @@ bool DressOf(int e, Dressed& d)
 	}
 	if (player >= 1 && player <= gEngfuncs.GetMaxClients() && player <= MAX_PLAYERS)
 	{
-		d.model = IEngineStudio.SetupPlayerModel(player - 1);
 		const player_info_t* info = IEngineStudio.PlayerInfo(player - 1);
+		// a player with no model of his own: the renderer would take the entity it draws, and here, between the frames, it draws none (a crash)
+		d.model = info != nullptr && info->model[0] != 0 ? IEngineStudio.SetupPlayerModel(player - 1) : ent->model;
 		d.top = info != nullptr ? info->topcolor : 0;
 		d.bottom = info != nullptr ? info->bottomcolor : 0;
 		d.body = s_players[player].body;

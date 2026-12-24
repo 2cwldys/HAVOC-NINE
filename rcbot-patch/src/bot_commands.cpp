@@ -1982,6 +1982,17 @@ eBotCvarState BotFunc_AddBot(CClient* pClient, const char* arg1, const char* arg
 	(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "tracker", "0");
 	//(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "name", gBotGlobals.m_Bots[iBotIndex].m_Profile.m_szBotName);
 
+	// a profile with no name: named after its slot, never "unnamed" (CHANGE 56, after v1.51b14)
+	const char* szNetName = STRING(pEdict->v.netname);
+
+	if (szNetName == nullptr || szNetName[0] == '\0')
+	{
+		char szFallback[32];
+
+		snprintf(szFallback, sizeof szFallback, "RCBot%d", index);
+		(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, const_cast<char*>("name"), szFallback);
+	}
+
 	if (c_skin)
 	{
 		(*g_engfuncs.pfnSetClientKeyValue)(index, sInfoBuffer, "model", c_skin);

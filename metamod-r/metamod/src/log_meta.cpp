@@ -26,7 +26,7 @@ void META_CONS(const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	size_t len = Q_vsnprintf(buf, sizeof buf - 1, fmt, ap);
+	size_t len = format_text(buf, sizeof buf - 1, fmt, ap);
 	va_end(ap);
 
 	buf[len] = '\n';
@@ -83,7 +83,7 @@ void NOINLINE META_DEBUG_(int level, const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
+	format_text(buf, sizeof buf, fmt, ap);
 	va_end(ap);
 
 	ALERT(at_logged, "[META] (debug:%i) %s\n", level, buf);
@@ -96,7 +96,7 @@ void META_CLIENT(edict_t* pEntity, const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	size_t len = Q_vsnprintf(buf, sizeof buf - 1, fmt, ap);
+	size_t len = format_text(buf, sizeof buf - 1, fmt, ap);
 	va_end(ap);
 
 	buf[len] = '\n';
@@ -122,7 +122,7 @@ void buffered_ALERT(MLOG_SERVICE service, ALERT_TYPE atype, const char* prefix, 
 	char buf[MAX_LOGMSG_LEN];
 
 	if (g_engfuncs.pfnAlertMessage) {
-		Q_vsnprintf(buf, sizeof buf, fmt, ap);
+		format_text(buf, sizeof buf, fmt, ap);
 		ALERT(atype, "%s %s\n", prefix, buf);
 		return;
 	}
@@ -137,7 +137,7 @@ void buffered_ALERT(MLOG_SERVICE service, ALERT_TYPE atype, const char* prefix, 
 	msg->service = service;
 	msg->atype = atype;
 	msg->prefix = prefix;
-	Q_vsnprintf(msg->buf, sizeof buf, fmt, ap);
+	format_text(msg->buf, sizeof msg->buf, fmt, ap);
 	msg->next = nullptr;
 
 	if (!g_messageQueueEnd) {

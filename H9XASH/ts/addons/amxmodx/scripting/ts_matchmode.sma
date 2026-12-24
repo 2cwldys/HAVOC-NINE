@@ -65,6 +65,7 @@
  * into scripting\include before compiling.
  */
 #define TSM_CORE
+#include <h9_wear>
 #include <tsm_api>
 
 /*
@@ -216,7 +217,7 @@ new Float:g_spawnprot_until[MAXPL];       // when a player's protection ends (0.
 #define TSM_TPAD_NAME      "tsm_tpad"
 #define TSM_TPAD_MDL_1     "models/tsm_tpad_1.mdl"
 #define TSM_TPAD_MDL_2     "models/tsm_tpad_2.mdl"
-#define TSM_TPAD_MAX       16
+#define TSM_TPAD_MAX       64
 #define TSM_TASK_TPAD      90600   // clear of the turret glow tasks, which run from TSM_TASK_TURRET + 1 up, one a turret slot
 #define TSM_TPAD_PLACE_SND "buttons/blip1.wav"
 #define TSM_TPAD_JUMP_SND  "tsm_tpad/hum.wav"   // a faint wavering hum (modelling/make-transporter-sound.py)
@@ -227,6 +228,7 @@ new g_tpad_col[TSM_TPAD_MAX];
 new g_tpad_arrow[TSM_TPAD_MAX];
 new g_tpad_arrow_to[TSM_TPAD_MAX];   // the pad slot the arrow points at
 new Float:g_tpad_hp[TSM_TPAD_MAX];   // its health
+new Float:g_tpad_wear[TSM_TPAD_MAX], Float:g_tpad_hit[TSM_TPAD_MAX];         // h9_wear.inc's clocks: its smoke, the sparks of a hit
 new bool:g_tpad_fx;                  // the effect sprites are there and precached
 new bool:g_tpad_arrow_ok;            // the arrow models are there and precached
 new g_tpad_side[TSM_TPAD_MAX];
@@ -235,6 +237,41 @@ new Float:g_tpad_cd[MAXPL];          // when a player may ride a pad again
 new bool:g_tpad_ok;                  // its models are there and precached
 new bool:g_tpad_place_snd, bool:g_tpad_jump_snd;
 new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
+
+/* ---- the Engineer's kits in his hands (see THE ENGINEER'S KITS IN HIS HANDS) ---- */
+#define KIT_TURRET         0
+#define KIT_PAD            1
+#define KIT_KINDS          2
+#define KIT_AHEAD          72.0       // a pad lies this far before him: its 64 by 64 plate is clear of him on the diagonal too
+#define KIT_AGAIN          2.0        // seconds after which his count is told again: new gear starts without the weapon
+#define KIT_LOWER          1.6        // seconds from a placing to the next ghost: the hands lower the kit (1.33) first
+#define KIT_ENTS           4096       // a ghost past this entity number is not made: g_kit_ghost_of could not hide it from the others
+#define TSM_TASK_KITS      90750
+new const g_kit_view[KIT_KINDS][] = { "models/h9/v_sentrykit.mdl", "models/h9/v_teleporter.mdl" };   // weapons 50 and 53 of H9's reTS
+new const g_kit_cmd[KIT_KINDS][] = { "h9_sentrykit_set", "h9_teleporter_set" };
+new bool:g_kit_map;                   // a match map (no Strategy map) on a game library that has the two weapons
+new g_cv_kits;
+new g_kit_told[KIT_KINDS][MAXPL];     // the count the game library was last told; -1 none this life
+new Float:g_kit_at[KIT_KINDS][MAXPL]; // when
+new g_kit_ghost[MAXPL];               // the picture of what he would place; 0 none
+new g_kit_kind[MAXPL];                // of which kind
+new Float:g_kit_hold[MAXPL];          // no ghost before this
+new bool:g_kit_down[MAXPL];           // the attack key was down in his last command
+new g_kit_ghost_of[KIT_ENTS];         // by entity: whose ghost it is
+// The E menu on his own turret or pad: Apollo RP's context menu window (the user message H9Ctx, docs\ARP_INVENTORY.txt 10; a game at _h9vgui 10).
+#define OWN_ROWS           3
+#define OWN_REPAIR         1
+#define OWN_PICKUP         2
+#define OWN_DESTROY        3
+#define OWN_CONFIRM        4.0        // seconds in which Destroy, chosen again, is done
+#define OWN_REACH          60.0       // the menu goes away this much past the use key's reach
+new g_msg_ctx;
+new g_own_ent[MAXPL];                 // the turret or pad whose menu he has open; 0 none
+new g_own_serial[MAXPL];
+new g_own_act[MAXPL][OWN_ROWS];       // what each row he was sent does
+new g_own_sig[MAXPL];                 // of what was last sent
+new Float:g_own_sure[MAXPL];          // Destroy was chosen once: until when a second time does it
+new Float:g_own_next[MAXPL];          // the next look at what the menu says
 // Its sequences, by number as the model keeps them.
 #define TURRET_SEQ_IDLE    0
 #define TURRET_SEQ_FIRE    1
@@ -466,7 +503,7 @@ new g_cv_tpad, g_cv_tpad_per, g_cv_tpad_cd, g_cv_tpad_hp, g_cv_tpad_resist;
  * TSM_HAND_INDEX is Xash3D's protocol MAX_MODELS (12 model bits): a model index past
  * it cannot be mapped, and the stock hand is left in place instead.
  */
-#define TSM_HANDS           48
+#define TSM_HANDS           50
 #define TSM_HAND_INDEX      4096
 #define TSM_HAND_SETS       8
 #define TSM_HAND_MSR        0
@@ -763,6 +800,10 @@ new bool:g_cloak_nodraw[MAXPL]; // the EF_NODRAW on him is the cloak's, for RCBo
 new bool:g_carrying[MAXPL];    // he carries a mode's objective (a CTF flag, the uplink), as tsm_set_carrying last told: .cloak is refused
 
 new bool:g_flashlight[MAXPL];  // .light toggle, forced regardless of held weapon
+new bool:g_have_ws = true;     // the TS module has ts_weaponstate
+#define TSM_PACKS_MENU "TSM Packs"
+#define TSM_PACKS_PANEL "tsm.packs"
+new g_packs_menuid, bool:g_packs_up[MAXPL], g_packs_drawn[MAXPL][256]; // the menu key's window (packs_menu)
 new bool:g_ammo_used[MAXPL];   // .ammo used this round already -- once per round, reset in lives_reset_round()
 
 // Saved presentation, so a player is always restorable.
@@ -910,8 +951,8 @@ new bool:g_hg_made[MAXPL];         // his hands are generated, as fw_updateclien
  * cut. music_is_wav() below has to know about index 6 as well as index 5, or this would put the
  * same problem straight back, worse.
  */
-new const g_music_mp3[][] = { "itsadream.mp3", "ihateher.mp3", "fivefingers.mp3", "deadinsects.mp3", "twoplustwo.mp3", "contaminated.wav", "vangelis.wav", "floatingmuseum.mp3", "grammaton_cleric.mp3", "burned.mp3", "supression.mp3", "alwaysknew.mp3", "equilibrium_suite.mp3", "equilibrium_final_countdown.mp3", "prophecy_theme.mp3", "rachels_song.mp3" };
-new const Float:g_music_len[] = { 70.1, 73.7, 42.2, 107.5, 42.2, 304.0, 618.8, 305.6, 78.5, 129.9, 147.9, 306.9, 1105.2, 858.0, 261.3, 288.0 };
+new const g_music_mp3[][] = { "itsadream.mp3", "ihateher.mp3", "fivefingers.mp3", "deadinsects.mp3", "twoplustwo.mp3", "contaminated.wav", "vangelis.wav", "floatingmuseum.mp3", "grammaton_cleric.mp3", "burned.mp3", "supression.mp3", "alwaysknew.mp3", "equilibrium_suite.mp3", "equilibrium_final_countdown.mp3", "prophecy_theme.mp3", "rachels_song.mp3", "analogcaves.mp3", "echolessfootsteps.mp3" };
+new const Float:g_music_len[] = { 70.1, 73.7, 42.2, 107.5, 42.2, 304.0, 618.8, 305.6, 78.5, 129.9, 147.9, 306.9, 1105.2, 858.0, 261.3, 288.0, 328.3, 199.5 };
 /*
  * The queue's order is a shuffled bag that outlives the map: every track plays once before any
  * track plays again, and a new pass never opens with the track that closed the last one. The
@@ -1104,6 +1145,7 @@ new g_rp_side[MAXPL];                   // each player's side and whom each side
 new bool:g_rp_foe[3][MAXPL];
 new Float:g_rp_at;
 new Float:g_turret_hp[TSM_TURRET_MAX];
+new Float:g_turret_wear[TSM_TURRET_MAX], Float:g_turret_hit[TSM_TURRET_MAX];   // h9_wear.inc's clocks: its smoke, the sparks of a hit
 new Float:g_turret_repair_at[TSM_TURRET_MAX];
 new Float:g_turret_ready_at[TSM_TURRET_MAX];
 new Float:g_turret_seek_at[TSM_TURRET_MAX];
@@ -1313,34 +1355,34 @@ new g_lo_clips[MAXPL][TSM_LOADOUT_MAX];
 // the smart SMG (44) are not sold (price 0: lr_cart_add_weapon refuses them); they are Apollo RP's and the adventure's guns. Nor is
 // the mining laser (45), a tool: Apollo RP's Dock Master sells it and its Crafting Bench makes it, nor the held flashlight (46),
 // Apollo RP's Flashlight item in the hand.
-new const TSM_LR_PRICE[53] =
+new const TSM_LR_PRICE[54] =
 {
 	0, 850, 900, 1300, 3000, 4500, 2500, 1500, 0, 700,
 	0, 5100, 1050, 3000, 1250, 5000, 0, 1100, 9000, 2800,
 	2100, 2600, 1300, 2300, 1000, 100, 2500, 2500, 1500, 0,
-	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 2100, 8000, 1900, 2900, 100, 1500, 0, 0, 2000, 5200, 0, 8000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SLOTS[53] =
+new const TSM_LR_SLOTS[54] =
 {
 	0, 10, 10, 20, 40, 40, 25, 20, 0, 10,
 	0, 40, 15, 40, 10, 30, 0, 15, 70, 25,
 	30, 20, 10, 30, 7, 1, 40, 40, 5, 0,
-	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0
+	0, 15, 70, 20, 10, 1, 15, 0, 0, 35, 40, 0, 70, 10, 25, 70, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_SUPPORT[53] =
+new const TSM_LR_SUPPORT[54] =
 {
 	0, 7, 7, 1, 14, 15, 14, 15, 0, 7,
 	0, 6, 11, 8, 7, 3, 0, 0, 2, 11,
 	6, 0, 7, 15, 0, 0, 6, 14, 2, 0,
-	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+	0, 10, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
-new const TSM_LR_NAME[53][] =
+new const TSM_LR_NAME[54][] =
 {
 	"", "Glock-18", "Beretta 92F", "Mini-Uzi", "Benelli M3", "M4A1", "MP5SD", "MP5K", "", "SOCOM-MK23",
 	"", "USAS-12", "Desert Eagle", "AK47", "Five-seveN", "STEYR-AUG", "", "Skorpion", "Barrett M82A1", "MP7-PDW",
 	"SPAS-12", "Golden Colts", "Glock-20C", "UMP", "M61 Grenade", "Combat Knife", "Mossberg 500", "M16A4", "Ruger-MK1", "",
 	"", "Raging Bull", "M60E3", "Sawed-off", "Katana", "Seal Knife", "Contender G2", "", "", "PPSh-41", "Laser Rifle", "",
-	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", ""
+	"Red Laser MG42", "Smart Pistol", "Smart SMG", "Mining Laser", "Flashlight", "", "", "", "", "", "", ""
 };
 #define TSM_LR_SLOT_CAP     81      // the slots a player carries; the equipment menu refuses a loadout past it
 #define TSM_LR_KEVLAR_COST  1900
@@ -4930,7 +4972,9 @@ new const g_hand_files[TSM_HANDS][] =
 	"h9/v_smartsmg.mdl",
 	"h9/v_mininglaser.mdl",
 	"h9/v_flashlight.mdl",
-	"h9/v_entmover.mdl"
+	"h9/v_entmover.mdl",
+	"h9/v_sentrykit.mdl",
+	"h9/v_teleporter.mdl"
 };
 
 // The sets: their folders under models/matchmode/, in the order of TSM_HAND_MSR, TSM_HAND_INSURGENT, TSM_HAND_DEFAULT,
@@ -5031,6 +5075,11 @@ precache_hands()
 
 		// EntMod's phaser, weapon 52: where EntMod runs and the game library has the weapon
 		if (equal(g_hand_files[i], "h9/v_entmover.mdl") && (!cvar_exists("DF_entversion") || !cvar_exists("h9_entmover_answer")))
+		{
+			continue;
+		}
+		// the Engineer's kits: on a match map alone (on a Strategy map st_tools has their copies)
+		if ((equal(g_hand_files[i], "h9/v_sentrykit.mdl") || equal(g_hand_files[i], "h9/v_teleporter.mdl")) && !g_kit_map)
 		{
 			continue;
 		}
@@ -5685,6 +5734,16 @@ public plugin_precache()
 	}
 	g_map_tp = teamplay;
 	set_cvar_num("mp_teamplay", teamplay ? 1 : 0);
+	// The Engineer's turret and pads as weapons: asked for here, before the world precaches the weapons (reTS h9_sentrykit.cpp).
+	g_kit_map = g_map_h9 && !equali(g_mapname, "h9_st_", 6) && cvar_exists("h9_matchkits");
+	if (cvar_exists("h9_matchkits"))
+	{
+		set_cvar_num("h9_matchkits", g_kit_map ? 1 : 0);
+	}
+	if (g_kit_map)
+	{
+		g_msg_ctx = engfunc(EngFunc_RegUserMsg, "H9Ctx", -1);   // st_menu's too: the engine hands back the number it has
+	}
 	if (cvar_exists("teamplay"))
 	{
 		set_cvar_num("teamplay", teamplay ? 1 : 0);
@@ -5939,6 +5998,10 @@ public plugin_precache()
 	}
 	new tpath[64];
 	g_turret_ok = file_exists(TSM_TURRET_MDL_1, true) && file_exists(TSM_TURRET_MDL_2, true);
+	if (g_turret_ok || g_tpad_ok)
+	{
+		h9wear_precache();
+	}
 	formatex(tpath, charsmax(tpath), "sound/%s", TSM_TURRET_PING);
 	g_turret_ok = g_turret_ok && file_exists(tpath, true);
 	formatex(tpath, charsmax(tpath), "sound/%s", TSM_TURRET_DEPLOY);
@@ -6280,6 +6343,12 @@ public plugin_natives()
 	register_native("tsm_bar_shown",     "native_bar_shown");
 	register_native("tsm_state",         "native_state");
 	register_native("tsm_side_of",       "native_side_of");
+	register_native("tsm_tpad_on",       "native_tpad_on");      // the transporter pads, for Strategy's teleporter kit (st_tpad)
+	register_native("tsm_tpad_stand",    "native_tpad_stand");
+	register_native("tsm_tpad_count",    "native_tpad_count");
+	register_native("tsm_tpad_owner",    "native_tpad_owner");
+	register_native("tsm_tpad_take",     "native_tpad_take");
+	register_native("tsm_tpad_mend",     "native_tpad_mend");
 	register_native("tsm_bot_side",      "native_bot_side");
 	register_native("tsm_set_bot_side",  "native_set_bot_side");
 	register_native("tsm_fog",           "native_fog");
@@ -6321,11 +6390,16 @@ public plugin_natives()
 }
 
 /// A missing rtv_* native is allowed, and a call to it answers 0: the match mode runs without
-/// ts_rtv. Any other missing native still stops the plugin loading.
+/// ts_rtv. So is ts_weaponstate, with an older TS module. Any other missing native still stops the plugin loading.
 public native_filter(const name[], index, trap)
 {
 	if (equal(name, "rtv_", 4))
 	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(name, "ts_weaponstate"))   // an older TS module: gun_carried
+	{
+		g_have_ws = false;
 		return PLUGIN_HANDLED;
 	}
 	return PLUGIN_CONTINUE;
@@ -6960,6 +7034,9 @@ public plugin_init()
 	// The Combat Engineer's sentry turret (.turret): how many, how tough, how far and how hard it shoots,
 	// and its repair.
 	g_cv_turret          = register_cvar("tsm_turret",                 "1");
+	// 1: the Engineer's turret and transporter pads are weapons in his hands (H9's reTS, weapons 50 and 53), placed with a click; 0: by
+	// .turret and .transporter alone, as before.
+	g_cv_kits            = register_cvar("tsm_kit_weapons",            "1");
 	// The Combat Engineer's transporter pads (.transporter): on or off, how many an engineer sets up a round, and how long a player
 	// waits before riding one again.
 	// Spawn protection: 1 = a player who goes live (round start, respawn wave) is unhurt, translucent and glowing white for the seconds below
@@ -7478,6 +7555,8 @@ public plugin_init()
 	register_menucmd(g_class_menuid, 1023, "class_menu_key");
 	g_rp_menuid = register_menuid(TSM_RP_MENU);
 	register_menucmd(g_rp_menuid, 1023, "rp_menu_key");
+	g_packs_menuid = register_menuid(TSM_PACKS_MENU);
+	register_menucmd(g_packs_menuid, 1023, "packs_menu_key");
 	// H9 VGUI: the panels standing for those two menus are tsm.side and tsm.class; this also
 	// registers h9_vgui, the server's switch for them (h9_vgui.inc).
 	h9vgui_init("tsm");
@@ -7556,6 +7635,7 @@ public plugin_init()
 		log_amx("[TSM] This game has 1 player slot (maxplayers 1): TS plays it as single-player, where the fire click that spawns a player restarts the map. Start it with maxplayers 2 or more: Create Game, or maxplayers 32 then map <name> in the console.");
 	}
 	register_clcmd("stim", "cmd_stim_console");
+	register_clcmd("arp_menu", "cmd_packs_menu");   // the menu key, M
 	register_clcmd("turret", "cmd_turret_console");
 	register_clcmd("pickup", "cmd_pickup_console");
 	register_clcmd("transporter", "cmd_transporter_console");
@@ -7638,6 +7718,17 @@ public plugin_init()
 	set_task(MECH_LOOP_PERIOD, "task_mech_loop", 21000, "", 0, "b");
 	// Every sentry turret's sight and fire, ten times a second.
 	set_task(0.1, "task_turrets", TSM_TASK_TURRET, "", 0, "b");
+	// The Engineers' kits: what each has left, and the picture of what he would place.
+	if (g_kit_map)
+	{
+		for (new v = 0; v < MAXPL; v++)
+		{
+			g_kit_told[KIT_TURRET][v] = -1;
+			g_kit_told[KIT_PAD][v] = -1;
+		}
+		set_task(0.1, "task_kits", TSM_TASK_KITS, "", 0, "b");
+		register_clcmd("h9ctx", "cmd_own_ctx");
+	}
 }
 
 public plugin_cfg()
@@ -8064,6 +8155,13 @@ public fw_addtofullpack_pre(es, e, ent, host, hostflags, player, pSet)
 			set_pev(ent, pev_effects, pev(ent, pev_effects) & ~TSM_EF_NODRAW);
 		}
 		return FMRES_IGNORED;
+	}
+
+	// The picture of what an Engineer would place is his alone.
+	if (ent < KIT_ENTS && g_kit_ghost_of[ent] && g_kit_ghost_of[ent] != host)
+	{
+		forward_return(FMV_CELL, 0);
+		return FMRES_SUPERCEDE;
 	}
 
 	// A siege objective's marker: each side is sent only its own, the attackers the reticle and
@@ -10186,6 +10284,162 @@ cmd_stim(id)
 public cmd_stim_console(id)
 {
 	return cmd_stim(id);
+}
+
+/*
+ * THE MENU KEY (M, the client command arp_menu) in a match: a small window with the two packs everybody has once a round, the
+ * stimpack (.stim) and the ammo pack (.ammo). The left wrist is up while it is open, with its light and beam, in his own view and to
+ * the others (docs/CONTEXT_ANIMATIONS.txt). The key passes on where another plugin has a menu on it: Strategy's maps, Duel's and,
+ * with the match mode off, Apollo RP's.
+ */
+public cmd_packs_menu(id)
+{
+	if (!get_pcvar_num(g_cv_enabled) || equali(g_mapname, "h9_st_", 6) || equali(g_mapname, "ts_duel_", 8))
+	{
+		return PLUGIN_CONTINUE;
+	}
+	if (g_packs_up[id])
+	{
+		packs_close(id);
+		return PLUGIN_HANDLED;
+	}
+	if (!player_in_play(id))
+	{
+		center_tell(id, "You have to be in play to use your packs.");
+		return PLUGIN_HANDLED;
+	}
+	new menu, keys;
+	if (get_user_menu(id, menu, keys) && menu != 0)
+	{
+		return PLUGIN_HANDLED;   // a vote, the side or the class menu: answered first
+	}
+	g_packs_up[id] = true;
+	g_packs_drawn[id][0] = 0;
+	packs_menu(id);
+	server_cmd("h9_anim on 1");   // a map starts with the contextual animations off
+	server_cmd("h9_anim menu %d 1", id);
+	return PLUGIN_HANDLED;
+}
+
+packs_row(text[], size, key, flags, const label[], const detail[])
+{
+	new line[96];
+	formatex(line, charsmax(line), "%s%s%d. %s  \d%s^n", (flags & H9V_GAP) ? "^n" : "", (flags & H9V_OFF) ? "\d" : "\w", key % 10, label, detail);
+	add(text, size, line);
+	h9vgui_menu_row(key, flags, label, detail);
+}
+
+packs_menu(id)
+{
+	new text[256], says[40], keys = 1 << 9;
+	new ci = resolved_class(id) - 1;
+	new maxhp = (ci >= 0 && ci < g_class_count) ? max(g_class_hp[ci], 1) : 100;
+	h9vgui_menu_begin(TSM_PACKS_PANEL, "Packs");
+	copy(text, charsmax(text), "\yPacks^n^n");
+
+	new bool:can = false;
+	if (!get_pcvar_num(g_cv_stim))
+		copy(says, charsmax(says), "not on this server");
+	else if (ci >= 0 && g_class_perk[ci] == TSM_PERK_MECH)
+		copy(says, charsmax(says), "not for a Mech");
+	else if (g_stim_used[id])
+		copy(says, charsmax(says), "used this round");
+	else if (get_user_health(id) >= maxhp)
+		copy(says, charsmax(says), "full health");
+	else
+	{
+		can = true;
+		formatex(says, charsmax(says), "+%d to %d health", max(get_pcvar_num(g_cv_stimmin), 1), max(get_pcvar_num(g_cv_stimmax), max(get_pcvar_num(g_cv_stimmin), 1)));
+	}
+	if (can)
+		keys |= 1 << 0;
+	packs_row(text, charsmax(text), 1, can ? 0 : H9V_OFF, "Stimpack", says);
+
+	can = false;
+	if (g_ammo_used[id])
+		copy(says, charsmax(says), "used this round");
+	else if (g_state != ST_LIVE || g_frozen[id])
+		copy(says, charsmax(says), "in a live round");
+	else
+	{
+		can = true;
+		copy(says, charsmax(says), "+25 rounds a gun");
+	}
+	if (can)
+		keys |= 1 << 1;
+	packs_row(text, charsmax(text), 2, can ? 0 : H9V_OFF, "Ammo pack", says);
+	packs_row(text, charsmax(text), 10, H9V_GAP, "Close", "M");
+
+	if (equal(text, g_packs_drawn[id]))
+	{
+		return;
+	}
+	copy(g_packs_drawn[id], charsmax(g_packs_drawn[]), text);
+	h9vgui_menu_send(id, keys, text, -1, TSM_PACKS_MENU);
+}
+
+/// The window is gone from his screen, or goes with it (shut): the wrist comes down.
+packs_close(id, bool:shut = true)
+{
+	if (!g_packs_up[id])
+	{
+		return;
+	}
+	g_packs_up[id] = false;
+	g_packs_drawn[id][0] = 0;
+	server_cmd("h9_anim menu %d 0", id);
+	if (!shut || !is_user_connected(id))
+	{
+		return;
+	}
+	new menu, keys;
+	if (get_user_menu(id, menu, keys) && menu == g_packs_menuid)
+	{
+		if (h9vgui_supported(id))
+		{
+			h9vgui_close(id, TSM_PACKS_PANEL);
+		}
+		show_menu(id, 0, "^n", 1);
+	}
+}
+
+public packs_menu_key(id, key)
+{
+	packs_close(id, false);
+	if (key == 0)
+	{
+		cmd_stim(id);
+	}
+	else if (key == 1)
+	{
+		cmd_ammo(id);
+	}
+	return PLUGIN_HANDLED;
+}
+
+/// Once a second: the rows follow what he can still use; another menu in its place, or his death, ends it.
+packs_tick()
+{
+	new menu, keys;
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!g_packs_up[id])
+		{
+			continue;
+		}
+		if (!is_user_connected(id) || !player_in_play(id))
+		{
+			packs_close(id);
+		}
+		else if (!get_user_menu(id, menu, keys) || menu != g_packs_menuid)
+		{
+			packs_close(id, false);
+		}
+		else
+		{
+			packs_menu(id);
+		}
+	}
 }
 
 /*
@@ -14327,6 +14581,13 @@ public cmd_light(id)
 	client_print(id, print_chat, "[TSM] Flashlight %s.", g_flashlight[id] ? "ON" : "off");
 }
 
+/// He carries this gun. False for every gun where the game library or the TS module cannot say (ts_weaponstate).
+bool:gun_carried(id, w)
+{
+	new gun[TSWS_SIZE];
+	return g_have_ws && ts_weaponstate(id, w, gun) != 0;
+}
+
 /*
  * .ammo -- +25 spare rounds to every gun the player carries, once per round.
  *
@@ -14373,9 +14634,16 @@ public cmd_ammo(id)
 	// share one baseline, which is what keeps the +25 per-caliber once.
 	new pre[TSW_MININGLASER + 1];
 	new top = top_weapon_id();
+	// Only the guns he carries: the game takes spare rounds of any caliber from whoever has a gun at all, so all of them used to be
+	// filled, and a player whose own guns were full spent the pack on none of them.
+	new bool:some = false;
+	for (new w = 1; w <= top && !some; w++)
+	{
+		some = is_gun_id(w) && gun_carried(id, w);
+	}
 	for (new w = 1; w <= top; w++)
 	{
-		if (!is_gun_id(w))
+		if (!is_gun_id(w) || (some && !gun_carried(id, w)))
 		{
 			continue;
 		}
@@ -14391,7 +14659,7 @@ public cmd_ammo(id)
 	new rounds = 0, guns = 0, full = 0;
 	for (new w = 1; w <= top; w++)
 	{
-		if (!is_gun_id(w))
+		if (!is_gun_id(w) || (some && !gun_carried(id, w)))
 		{
 			continue;
 		}
@@ -18861,6 +19129,7 @@ public task_turrets()
 			turret_destroy(t);
 			continue;
 		}
+		h9wear_tick(ent, g_turret_hp[t] / floatmax(get_pcvar_float(g_cv_turret_hp), 1.0), 44.0, g_turret_wear[t]);
 		if (now < g_turret_ready_at[t])
 		{
 			continue;
@@ -18970,6 +19239,7 @@ turret_damage(t, attacker, Float:damage)
 	g_turret_hp[t] -= damage * (1.0 - floatclamp(get_pcvar_float(g_cv_turret_resist), 0.0, 0.95));
 	new ent = g_turret[t];
 	set_pev(ent, pev_health, g_turret_hp[t] > 1.0 ? g_turret_hp[t] : 1.0);
+	h9wear_hit(ent, 44.0, g_turret_hit[t]);
 	// Metal hammered, on every hit, as a mech's armour rings: one fixed channel, so each clang takes
 	// the place of the last under sustained fire.
 	emit_sound(ent, CHAN_BODY, g_mech_hit_snd[random(sizeof g_mech_hit_snd)], 1.0, ATTN_NORM, 0, PITCH_NORM);
@@ -19099,6 +19369,16 @@ public cmd_turret_console(id)
  */
 cmd_turret(id)
 {
+	if (kit_command(id, KIT_TURRET))
+	{
+		return;
+	}
+	turret_try(id);
+}
+
+/// The turret stands up before him, or he is told why not: .turret where his kits are no weapons, and the click with the sentry kit.
+turret_try(id)
+{
 	if (!get_pcvar_num(g_cv_enabled) || !get_pcvar_num(g_cv_turret) || !g_turret_ok)
 	{
 		client_print(id, print_chat, "[TSM] Turrets are off on this server.");
@@ -19131,6 +19411,49 @@ cmd_turret(id)
 	turret_place(id, side, false);
 }
 
+/// Where his turret would stand: 64 units ahead on the level, in clear air from his eyes, then down to the floor, facing his way. 0 when it
+/// may, 1 no room there, 2 no floor under it.
+turret_spot(id, Float:spot[3], &Float:yaw)
+{
+	new Float:eye[3], Float:org[3], Float:ang[3], Float:frac;
+	pev(id, pev_origin, org);
+	pev(id, pev_view_ofs, eye);
+	for (new k = 0; k < 3; k++)
+	{
+		eye[k] += org[k];
+	}
+	pev(id, pev_v_angle, ang);
+	yaw = ang[1];
+	spot[0] = org[0] + floatcos(yaw, degrees) * 64.0;
+	spot[1] = org[1] + floatsin(yaw, degrees) * 64.0;
+	spot[2] = org[2];
+	engfunc(EngFunc_TraceLine, eye, spot, 0, id, 0);
+	get_tr2(0, TR_flFraction, frac);
+	if (frac < 1.0)
+	{
+		return 1;
+	}
+	new Float:down[3];
+	down[0] = spot[0];
+	down[1] = spot[1];
+	down[2] = spot[2] - 160.0;
+	engfunc(EngFunc_TraceLine, spot, down, 0, id, 0);
+	get_tr2(0, TR_flFraction, frac);
+	if (frac >= 1.0)
+	{
+		return 2;
+	}
+	get_tr2(0, TR_vecEndPos, spot);
+
+	// Clear of walls and of anyone standing there: a standing body's hull at the spot.
+	new Float:hull[3];
+	hull[0] = spot[0];
+	hull[1] = spot[1];
+	hull[2] = spot[2] + 37.0;
+	engfunc(EngFunc_TraceHull, hull, hull, 0, TSM_HULL_HUMAN, id, 0);
+	return (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid)) ? 1 : 0;
+}
+
 /// Stands a turret of this side up before the player, his engineer's turret or (rp) a faction's (FACTION TURRETS). He is told how it went.
 turret_place(id, side, bool:rp)
 {
@@ -19150,52 +19473,21 @@ turret_place(id, side, bool:rp)
 		return;
 	}
 
-	// The spot: 64 units ahead on the level, in clear air from his eyes, then down to the floor.
-	new Float:eye[3], Float:org[3], Float:ang[3], Float:spot[3], Float:frac;
-	pev(id, pev_origin, org);
-	pev(id, pev_view_ofs, eye);
-	for (new k = 0; k < 3; k++)
+	new Float:spot[3], Float:yaw;
+	switch (turret_spot(id, spot, yaw))
 	{
-		eye[k] += org[k];
-	}
-	pev(id, pev_v_angle, ang);
-	new Float:yaw = ang[1];
-	spot[0] = org[0] + floatcos(yaw, degrees) * 64.0;
-	spot[1] = org[1] + floatsin(yaw, degrees) * 64.0;
-	spot[2] = org[2];
-	engfunc(EngFunc_TraceLine, eye, spot, 0, id, 0);
-	get_tr2(0, TR_flFraction, frac);
-	if (frac < 1.0)
-	{
-		client_print(id, print_chat, "[TSM] No room for a turret there.");
-		center_tell(id, "No room for a turret there.");
-		return;
-	}
-	new Float:down[3];
-	down[0] = spot[0];
-	down[1] = spot[1];
-	down[2] = spot[2] - 160.0;
-	engfunc(EngFunc_TraceLine, spot, down, 0, id, 0);
-	get_tr2(0, TR_flFraction, frac);
-	if (frac >= 1.0)
-	{
-		client_print(id, print_chat, "[TSM] A turret needs floor under it.");
-		center_tell(id, "A turret needs floor under it.");
-		return;
-	}
-	get_tr2(0, TR_vecEndPos, spot);
-
-	// Clear of walls and of anyone standing there: a standing body's hull at the spot.
-	new Float:hull[3];
-	hull[0] = spot[0];
-	hull[1] = spot[1];
-	hull[2] = spot[2] + 37.0;
-	engfunc(EngFunc_TraceHull, hull, hull, 0, TSM_HULL_HUMAN, id, 0);
-	if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid))
-	{
-		client_print(id, print_chat, "[TSM] No room for a turret there.");
-		center_tell(id, "No room for a turret there.");
-		return;
+		case 1:
+		{
+			client_print(id, print_chat, "[TSM] No room for a turret there.");
+			center_tell(id, "No room for a turret there.");
+			return;
+		}
+		case 2:
+		{
+			client_print(id, print_chat, "[TSM] A turret needs floor under it.");
+			center_tell(id, "A turret needs floor under it.");
+			return;
+		}
 	}
 
 	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "func_breakable"));
@@ -19259,7 +19551,8 @@ turret_place(id, side, bool:rp)
 		center_tell(id, "Turret set down: %.0f / %.0f.", hp, full);
 		return;
 	}
-	client_print(id, print_chat, "[TSM] Turret placed (%.0f / %.0f). +USE on it repairs it, once every %.0f seconds; .pickup packs it up.",
+	client_print(id, print_chat, kits_on() ? "[TSM] Turret placed (%.0f / %.0f). E on it: repair (once every %.0f seconds), pick it up, or destroy it."
+		: "[TSM] Turret placed (%.0f / %.0f). +USE on it repairs it, once every %.0f seconds; .pickup packs it up.",
 		hp, full, get_pcvar_float(g_cv_turret_repaircd));
 	center_tell(id, "Turret placed: %.0f / %.0f.", hp, full, get_pcvar_float(g_cv_turret_repaircd));
 }
@@ -19488,6 +19781,12 @@ cmd_pickup(id)
 		center_tell(id, "Look at your own turret, or stand by your pad.");
 		return;
 	}
+	turret_pack(id, t);
+}
+
+/// His turret t back into his hands, with its health and its repair's wait.
+turret_pack(id, t)
+{
 	new Float:org[3];
 	pev(g_turret[t], pev_origin, org);
 	g_turret_carry[id] = true;
@@ -19496,7 +19795,8 @@ cmd_pickup(id)
 	engfunc(EngFunc_EmitAmbientSound, 0, org, TSM_TURRET_DEPLOY, 1.0, ATTN_NORM, 0, 92);
 	remove_task(TSM_TASK_TURRET + 1 + t);
 	turret_remove(t);
-	client_print(id, print_chat, "[TSM] Turret packed up (%.0f / %.0f). .turret sets it down again.",
+	client_print(id, print_chat, kits_on() ? "[TSM] Turret packed up (%.0f / %.0f): the Sentry Kit is in your weapon bar again."
+		: "[TSM] Turret packed up (%.0f / %.0f). .turret sets it down again.",
 		g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
 	center_tell(id, "Turret packed up: %.0f / %.0f.", g_turret_carry_hp[id], get_pcvar_float(g_cv_turret_hp));
 }
@@ -19535,6 +19835,7 @@ tpad_damage(k, attacker, Float:damage)
 	g_tpad_hp[k] -= damage * (1.0 - floatclamp(get_pcvar_float(g_cv_tpad_resist), 0.0, 0.95));
 	new ent = g_tpad[k];
 	set_pev(ent, pev_health, g_tpad_hp[k] > 1.0 ? g_tpad_hp[k] : 1.0);
+	h9wear_hit(ent, 8.0, g_tpad_hit[k]);
 	emit_sound(ent, CHAN_BODY, g_mech_hit_snd[random(sizeof g_mech_hit_snd)], 1.0, ATTN_NORM, 0, PITCH_NORM);
 	if (g_tpad_hp[k] > 0.0)
 	{
@@ -19557,7 +19858,7 @@ tpad_sprite(const name[], side, Float:org[3], Float:ang[3], Float:fps, Float:sca
 		return 0;
 	}
 	new path[48];
-	formatex(path, charsmax(path), "sprites/tsm_tpad_%s_%d.spr", name, side);
+	formatex(path, charsmax(path), "sprites/tsm_tpad_%s_%d.spr", name, (side == 1 || side == 3) ? 1 : 2);
 	engfunc(EngFunc_SetModel, ent, path);
 	set_pev(ent, pev_spawnflags, 1);     // starts on
 	set_pev(ent, pev_framerate, fps);
@@ -19580,7 +19881,7 @@ tpad_arrow(side, Float:org[3], Float:ang[3])
 		return 0;
 	}
 	new path[48];
-	formatex(path, charsmax(path), "models/tsm_tpad_arrow_%d.mdl", side);
+	formatex(path, charsmax(path), "models/tsm_tpad_arrow_%d.mdl", (side == 1 || side == 3) ? 1 : 2);
 	engfunc(EngFunc_SetModel, ent, path);
 	set_pev(ent, pev_solid, SOLID_NOT);
 	set_pev(ent, pev_movetype, MOVETYPE_NONE);
@@ -19707,6 +20008,10 @@ tpad_partner(k)
  */
 cmd_transporter(id)
 {
+	if (kit_command(id, KIT_PAD))
+	{
+		return;
+	}
 	if (!get_pcvar_num(g_cv_enabled) || !get_pcvar_num(g_cv_tpad) || !g_tpad_ok)
 	{
 		client_print(id, print_chat, "[TSM] Transporters are off on this server.");
@@ -19727,23 +20032,9 @@ cmd_transporter(id)
 	new per = get_pcvar_num(g_cv_tpad_per);
 	if (g_tpad_placed[id] >= per || tpad_count(id) >= per)
 	{
-		client_print(id, print_chat, "[TSM] You have set %d transporters this round. .pickup packs one up.", per);
+		client_print(id, print_chat, kits_on() ? "[TSM] You have set %d transporters this round. E on one of yours: pick it up, or destroy it."
+			: "[TSM] You have set %d transporters this round. .pickup packs one up.", per);
 		center_tell(id, "Your %d transporters are set.", per);
-		return;
-	}
-	new k = -1;
-	for (new j = 0; j < TSM_TPAD_MAX; j++)
-	{
-		if (!g_tpad[j])
-		{
-			k = j;
-			break;
-		}
-	}
-	if (k < 0)
-	{
-		client_print(id, print_chat, "[TSM] No more transporters can stand on this map.");
-		center_tell(id, "No more transporters on this map.");
 		return;
 	}
 	// Under his feet: down from his origin to the floor, on his own level ground.
@@ -19761,6 +20052,34 @@ cmd_transporter(id)
 		return;
 	}
 	get_tr2(0, TR_vecEndPos, spot);
+	if (!tpad_stand(id, side, spot, true))
+	{
+		return;
+	}
+	tpad_told(id);
+}
+
+/// A pad of his stands: counted, and he is told how many.
+tpad_told(id)
+{
+	new per = get_pcvar_num(g_cv_tpad_per);
+	g_tpad_placed[id]++;
+	if (tpad_count(id) >= 2)
+	{
+		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). The pair is live: your side can step on either to reach the other.", g_tpad_placed[id], per);
+		center_tell(id, "Transporter set: the pair is live.");
+	}
+	else
+	{
+		client_print(id, print_chat, kits_on() ? "[TSM] Transporter set (%d of %d). Set a second one to link them; E on it: pick it up, or destroy it."
+			: "[TSM] Transporter set (%d of %d). Set a second one to link them; .pickup packs one up.", g_tpad_placed[id], per);
+		center_tell(id, "Transporter set (%d of %d).", g_tpad_placed[id], per);
+	}
+}
+
+/// What keeps a pad of his from lying at a spot: 0 nothing, 1 another pad, 2 somebody who stands there (he himself too, unless lift).
+tpad_blocked(id, const Float:spot[3], bool:lift)
+{
 	// No two on one spot.
 	for (new j = 0; j < TSM_TPAD_MAX; j++)
 	{
@@ -19770,16 +20089,14 @@ cmd_transporter(id)
 			pev(g_tpad[j], pev_origin, other);
 			if (floatabs(other[0] - spot[0]) < 56.0 && floatabs(other[1] - spot[1]) < 56.0 && floatabs(other[2] - spot[2]) < 24.0)
 			{
-				client_print(id, print_chat, "[TSM] A transporter already stands there.");
-				center_tell(id, "A transporter already stands there.");
-				return;
+				return 1;
 			}
 		}
 	}
 	// Nobody of either side may be standing where the pad goes (it is solid: it would trap him), the engineer aside, who is lifted onto it.
 	for (new p = 1; p <= g_maxplayers; p++)
 	{
-		if (p == id || !is_user_alive(p))
+		if ((lift && p == id) || !is_user_alive(p))
 		{
 			continue;
 		}
@@ -19787,21 +20104,56 @@ cmd_transporter(id)
 		pev(p, pev_origin, at);
 		if (floatabs(at[0] - spot[0]) < 52.0 && floatabs(at[1] - spot[1]) < 52.0 && at[2] - spot[2] > -40.0 && at[2] - spot[2] < 60.0)
 		{
+			return 2;
+		}
+	}
+	return 0;
+}
+
+/// A pad of id's for a side with its middle at spot, on the floor: its entity, 0 when it cannot stand there (he is told why). lift: it goes
+/// under his own feet and he is put onto it (.transporter); else he may not stand in it either (Strategy's teleporter kit, laid ahead).
+tpad_stand(id, side, const Float:spot[3], bool:lift)
+{
+	new k = -1;
+	for (new j = 0; j < TSM_TPAD_MAX; j++)
+	{
+		if (!g_tpad[j])
+		{
+			k = j;
+			break;
+		}
+	}
+	if (k < 0)
+	{
+		client_print(id, print_chat, "[TSM] No more transporters can stand on this map.");
+		center_tell(id, "No more transporters on this map.");
+		return 0;
+	}
+	switch (tpad_blocked(id, spot, lift))
+	{
+		case 1:
+		{
+			client_print(id, print_chat, "[TSM] A transporter already stands there.");
+			center_tell(id, "A transporter already stands there.");
+			return 0;
+		}
+		case 2:
+		{
 			client_print(id, print_chat, "[TSM] Someone is standing there.");
 			center_tell(id, "Someone is standing there.");
-			return;
+			return 0;
 		}
 	}
 	// A func_breakable made without spawning, like the turret: fw_obj_dmg hands its wounds to tpad_damage.
 	new ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "func_breakable"));
 	if (!pev_valid(ent))
 	{
-		return;
+		return 0;
 	}
 	set_pev(ent, pev_targetname, TSM_TPAD_NAME);
 	set_pev(ent, pev_classname, "transporter");
 	set_pev(ent, pev_team, side);
-	engfunc(EngFunc_SetModel, ent, side == 1 ? TSM_TPAD_MDL_1 : TSM_TPAD_MDL_2);
+	engfunc(EngFunc_SetModel, ent, (side == 1 || side == 3) ? TSM_TPAD_MDL_1 : TSM_TPAD_MDL_2);
 	set_pev(ent, pev_solid, SOLID_BBOX);
 	set_pev(ent, pev_movetype, MOVETYPE_NONE);
 	engfunc(EngFunc_SetSize, ent, Float:{-32.0, -32.0, 0.0}, Float:{32.0, 32.0, 6.0});
@@ -19810,16 +20162,18 @@ cmd_transporter(id)
 	new Float:full = get_pcvar_float(g_cv_tpad_hp);
 	set_pev(ent, pev_health, full);
 	g_tpad_hp[k] = full;
-	// the engineer's feet are on the floor the pad now covers: up onto it
-	new Float:lift[3];
-	pev(id, pev_origin, lift);
-	lift[2] = spot[2] + 43.0;   // feet on the pad's top (6 up), his origin 36 above them
-	engfunc(EngFunc_SetOrigin, id, lift);
+	// .transporter: the engineer's feet are on the floor the pad now covers: up onto it
+	if (lift)
+	{
+		new Float:up[3];
+		pev(id, pev_origin, up);
+		up[2] = spot[2] + 43.0;   // feet on the pad's top (6 up), his origin 36 above them
+		engfunc(EngFunc_SetOrigin, id, up);
+	}
 	g_tpad[k] = ent;
 	g_tpad_owner[k] = id;
 	g_tpad_side[k] = side;
 	g_tpad_arrow_to[k] = -1;
-	g_tpad_placed[id]++;
 	if (g_tpad_fx)
 	{
 		new Float:fxat[3], Float:flat[3], Float:upright[3];
@@ -19838,16 +20192,7 @@ cmd_transporter(id)
 	{
 		set_task(0.2, "task_tpad_tick", TSM_TASK_TPAD, "", 0, "b");
 	}
-	if (tpad_count(id) >= 2)
-	{
-		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). The pair is live: your side can step on either to reach the other.", g_tpad_placed[id], per);
-		center_tell(id, "Transporter set: the pair is live.");
-	}
-	else
-	{
-		client_print(id, print_chat, "[TSM] Transporter set (%d of %d). Set a second one to link them; .pickup packs one up.", g_tpad_placed[id], per);
-		center_tell(id, "Transporter set (%d of %d).", g_tpad_placed[id], per);
-	}
+	return ent;
 }
 
 /// .pickup for a pad: the engineer's own pad nearest to him, within his +USE's reach. True when one was packed up.
@@ -19874,15 +20219,608 @@ tpad_pickup(id)
 	{
 		return false;
 	}
+	tpad_pack(id, k);
+	return true;
+}
+
+/// His pad k back into his hands: its place this round is free again.
+tpad_pack(id, k)
+{
 	tpad_remove(k);
 	if (g_tpad_placed[id] > 0)
 	{
 		g_tpad_placed[id]--;
 	}
 	tpads_clear(-1);   // stops the clock when it was the last pad anywhere
-	client_print(id, print_chat, "[TSM] Transporter packed up. .transporter sets it down again.");
+	client_print(id, print_chat, kits_on() ? "[TSM] Transporter packed up: the Teleporter is in your weapon bar again."
+		: "[TSM] Transporter packed up. .transporter sets it down again.");
 	center_tell(id, "Transporter packed up.");
+}
+
+/*
+ * E ON HIS OWN TURRET OR PAD (with the kits in his hands, tsm_kit_weapons 1): the context menu Roleplay and Strategy have, with Repair (a
+ * damaged turret, as E alone did), Pick up and Destroy, which asks again. Only for whoever placed the thing; another Engineer of the side
+ * still repairs a turret with the key itself, and a game without the window has .pickup and that repair. Every choice is checked again here.
+ */
+bool:own_is(id, ent)
+{
+	new t = turret_slot(ent);
+	if (t >= 0)
+	{
+		return g_turret_owner[t] == id && !g_turret_rp[t];
+	}
+	new k = tpad_slot(ent);
+	return k >= 0 && g_tpad_owner[k] == id;
+}
+
+/// From perk_use, an Engineer's use key with hit under his crosshair (below 1: nothing, or the world). True when his menu came up.
+bool:own_use(id, hit)
+{
+	if (!kits_on() || g_msg_ctx <= 0 || is_user_bot(id))
+	{
+		return false;
+	}
+	new v[8];
+	get_user_info(id, "_h9vgui", v, charsmax(v));
+	if (str_to_num(v) < 10)
+	{
+		return false;
+	}
+	new ent = own_is(id, hit) ? hit : 0;
+	if (!ent && hit < 1)
+	{
+		// a pad is flat: looking down beside it, or standing on it, is looking at it
+		new Float:ang[3], Float:me[3], Float:at[3], Float:near = 100.0, Float:d;
+		pev(id, pev_v_angle, ang);
+		if (ang[0] > 25.0)
+		{
+			pev(id, pev_origin, me);
+			for (new k = 0; k < TSM_TPAD_MAX; k++)
+			{
+				if (g_tpad[k] && g_tpad_owner[k] == id && pev_valid(g_tpad[k]))
+				{
+					pev(g_tpad[k], pev_origin, at);
+					d = get_distance_f(me, at);
+					if (d < near)
+					{
+						near = d;
+						ent = g_tpad[k];
+					}
+				}
+			}
+		}
+	}
+	if (!ent)
+	{
+		return false;
+	}
+	g_own_ent[id] = ent;
+	g_own_serial[id] = g_own_serial[id] % 250 + 1;
+	g_own_sure[id] = 0.0;
+	own_send(id, true);
 	return true;
+}
+
+/// What the menu says now, sent when it is new or has changed.
+own_send(id, bool:fresh)
+{
+	new ent = g_own_ent[id], t = turret_slot(ent), Float:now = get_gametime();
+	new title[24], sub[40], label[OWN_ROWS][24], note[OWN_ROWS][34], flags[OWN_ROWS], act[OWN_ROWS], n = 0;
+	if (t >= 0)
+	{
+		new Float:full = get_pcvar_float(g_cv_turret_hp);
+		copy(title, charsmax(title), "Your turret");
+		formatex(sub, charsmax(sub), "%.0f / %.0f", g_turret_hp[t], full);
+		if (g_turret_hp[t] < full)
+		{
+			new bool:ready = now >= g_turret_repair_at[t];
+			copy(label[n], charsmax(label[]), "Repair");
+			if (ready)
+			{
+				formatex(note[n], charsmax(note[]), "+%.0f", get_pcvar_float(g_cv_turret_repair));
+			}
+			else
+			{
+				formatex(note[n], charsmax(note[]), "ready in %.0fs", g_turret_repair_at[t] - now);
+			}
+			flags[n] = ready ? 1 : 0;
+			act[n++] = OWN_REPAIR;
+		}
+	}
+	else
+	{
+		copy(title, charsmax(title), "Your transporter");
+		formatex(sub, charsmax(sub), "%.0f / %.0f", g_tpad_hp[tpad_slot(ent)], get_pcvar_float(g_cv_tpad_hp));
+	}
+	copy(label[n], charsmax(label[]), "Pick up");
+	copy(note[n], charsmax(note[]), "back into your hands");
+	flags[n] = 1;
+	act[n++] = OWN_PICKUP;
+	copy(label[n], charsmax(label[]), "Destroy");
+	copy(note[n], charsmax(note[]), now < g_own_sure[id] ? "again to confirm" : "gone for this round");
+	flags[n] = 1 | 4;   // it can be chosen, drawn red
+	act[n++] = OWN_DESTROY;
+
+	new sig = strlen(sub);
+	for (new i = 0; sub[i]; i++)
+	{
+		sig = sig * 31 + sub[i];
+	}
+	for (new r = 0; r < n; r++)
+	{
+		for (new i = 0; note[r][i]; i++)
+		{
+			sig = sig * 31 + note[r][i];
+		}
+	}
+	if (!fresh && sig == g_own_sig[id])
+	{
+		return;
+	}
+	// a row that came or went renumbers them: a new menu, so that a click on its way for the old one does nothing
+	new bool:same = !fresh;
+	for (new r = 0; r < OWN_ROWS; r++)
+	{
+		if (g_own_act[id][r] != act[r])
+		{
+			same = false;
+		}
+		g_own_act[id][r] = act[r];
+	}
+	if (!same && !fresh)
+	{
+		g_own_serial[id] = g_own_serial[id] % 250 + 1;
+	}
+	g_own_sig[id] = sig;
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_ctx, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(1);   // open
+	write_byte(g_own_serial[id]);
+	write_byte(same ? 1 : 0);
+	write_byte(0);
+	write_byte(n);
+	write_string(title);
+	write_string(sub);
+	message_end();
+	engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_ctx, Float:{0.0, 0.0, 0.0}, id);
+	write_byte(2);   // its rows
+	write_byte(g_own_serial[id]);
+	write_byte(0);
+	write_byte(n);
+	for (new r = 0; r < n; r++)
+	{
+		write_byte(flags[r]);
+		write_byte(r + 1);
+		write_string(label[r]);
+		write_string(note[r]);
+	}
+	message_end();
+}
+
+/// The menu goes away; why, as the game words it: 0 none, 1 the thing is gone, 2 too far, 3 done, 4 he died.
+own_close(id, why)
+{
+	if (g_own_ent[id] && is_user_connected(id) && !is_user_bot(id))
+	{
+		engfunc(EngFunc_MessageBegin, MSG_ONE, g_msg_ctx, Float:{0.0, 0.0, 0.0}, id);
+		write_byte(3);
+		write_byte(g_own_serial[id]);
+		write_byte(why);
+		message_end();
+	}
+	g_own_ent[id] = 0;
+}
+
+/// Whether his menu may stay, and be chosen from; else it is closed.
+bool:own_ok(id)
+{
+	new ent = g_own_ent[id];
+	if (!ent)
+	{
+		return false;
+	}
+	if (!is_user_alive(id))
+	{
+		own_close(id, 4);
+		return false;
+	}
+	if (!kits_on() || g_state != ST_LIVE || !is_engineer(id))
+	{
+		own_close(id, 0);
+		return false;
+	}
+	if (!pev_valid(ent) || !own_is(id, ent))
+	{
+		own_close(id, 1);
+		return false;
+	}
+	new Float:a[3], Float:b[3];
+	pev(id, pev_origin, a);
+	pev(ent, pev_origin, b);
+	if (get_distance_f(a, b) > float(get_pcvar_num(g_cv_engrange)) + OWN_REACH)
+	{
+		own_close(id, 2);
+		return false;
+	}
+	return true;
+}
+
+/// h9ctx pick <serial> <row> | close <serial>, the window's own commands: ours while one of ours is up.
+public cmd_own_ctx(id)
+{
+	if (id < 1 || id > g_maxplayers || !g_own_ent[id])
+	{
+		return PLUGIN_CONTINUE;
+	}
+	new what[8], arg[8];
+	read_argv(1, what, charsmax(what));
+	read_argv(2, arg, charsmax(arg));
+	if (str_to_num(arg) != g_own_serial[id])
+	{
+		return PLUGIN_HANDLED;
+	}
+	if (equal(what, "close"))
+	{
+		g_own_ent[id] = 0;
+		return PLUGIN_HANDLED;
+	}
+	read_argv(3, arg, charsmax(arg));
+	new row = str_to_num(arg);
+	if (!equal(what, "pick") || row < 0 || row >= OWN_ROWS || !own_ok(id))
+	{
+		return PLUGIN_HANDLED;
+	}
+	new t = turret_slot(g_own_ent[id]), k = tpad_slot(g_own_ent[id]);
+	switch (g_own_act[id][row])
+	{
+		case OWN_REPAIR:
+		{
+			if (t >= 0)
+			{
+				turret_repair(id, t);
+				own_send(id, false);
+			}
+		}
+		case OWN_PICKUP:
+		{
+			own_close(id, 3);
+			if (t >= 0)
+			{
+				turret_pack(id, t);
+			}
+			else
+			{
+				tpad_pack(id, k);
+			}
+		}
+		case OWN_DESTROY:
+		{
+			if (get_gametime() >= g_own_sure[id])
+			{
+				g_own_sure[id] = get_gametime() + OWN_CONFIRM;
+				own_send(id, false);
+				return PLUGIN_HANDLED;
+			}
+			own_close(id, 3);
+			if (t >= 0)
+			{
+				remove_task(TSM_TASK_TURRET + 1 + t);
+				turret_destroy(t);
+				center_tell(id, "Turret destroyed.");
+			}
+			else
+			{
+				tpad_destroy(k);
+				tpads_clear(-1);
+				center_tell(id, "Transporter destroyed.");
+			}
+		}
+	}
+	return PLUGIN_HANDLED;
+}
+
+/*
+ * THE ENGINEER'S KITS IN HIS HANDS (tsm_kit_weapons 1, H9's reTS, every match map but Strategy's, whose own plugins do this). The turret and
+ * the transporter pads are weapons 50 and 53, as in Strategy: a Combat Engineer has them from the moment the round is live, the number is
+ * how many he may still place (the round's one turret, or the one he packed up; tsm_transporter_per_engineer pads), and nothing else about
+ * them is new: turret_try and tpad_stand keep every rule. Held, the picture of the thing lies before him, green where it may stand and red
+ * where not, for his eyes alone; the left click places it, and the weapon he held before comes back. .turret and .transporter take the
+ * weapon in his hands, and place it when it is there already. The game library keeps them out of the way of his gear: no slot, no drop, no
+ * throw on the weapon bar, no disarm, and none is left on the floor by a dead man (TS_IsHeldTool). Bots have none.
+ */
+bool:kits_on()
+{
+	return g_kit_map && get_pcvar_num(g_cv_enabled) && get_pcvar_num(g_cv_kits) && get_cvar_num("h9_matchkits");
+}
+
+/// How many of a kind he may place now; 0 for whoever is no Engineer in a live round.
+kit_left(id, kind)
+{
+	if (!kits_on() || g_state != ST_LIVE || is_user_bot(id) || !is_engineer(id) || !is_side(g_match_team[id]))
+	{
+		return 0;
+	}
+	if (kind == KIT_TURRET)
+	{
+		return (get_pcvar_num(g_cv_turret) && g_turret_ok && (g_turret_carry[id] || !g_turret_used[id])) ? 1 : 0;
+	}
+	if (!get_pcvar_num(g_cv_tpad) || !g_tpad_ok || !get_cvar_num("h9_teleporter"))
+	{
+		return 0;
+	}
+	return max(0, get_pcvar_num(g_cv_tpad_per) - max(g_tpad_placed[id], tpad_count(id)));
+}
+
+/// The kind he has in his hands, by his view model; -1 none.
+kit_held(id)
+{
+	new view[40];
+	pev(id, pev_viewmodel2, view, charsmax(view));
+	for (new kind = 0; kind < KIT_KINDS; kind++)
+	{
+		if (equal(view, g_kit_view[kind]))
+		{
+			return kind;
+		}
+	}
+	return -1;
+}
+
+/// Tells the game library his count of a kind; how: "" , "select" (into his hands) or "place" (one has just left them).
+kit_tell(id, kind, left, const how[])
+{
+	g_kit_told[kind][id] = left;
+	g_kit_at[kind][id] = get_gametime();
+	server_cmd("%s %d %d %s", g_kit_cmd[kind], id, left, how);
+}
+
+/// .turret and .transporter with a kit left: into his hands, or placed when it is there. False: the command does as it did before.
+bool:kit_command(id, kind)
+{
+	new left = kit_left(id, kind);
+	if (left <= 0)
+	{
+		return false;
+	}
+	if (kit_held(id) == kind)
+	{
+		kit_lay(id, kind);
+	}
+	else
+	{
+		kit_tell(id, kind, left, "select");
+	}
+	return true;
+}
+
+/// Where a pad of his would lie: KIT_AHEAD before him, in clear air, on level floor with room for who rides it. 0 when it may, 1 no room,
+/// 2 no floor.
+kit_pad_spot(id, Float:spot[3])
+{
+	new Float:org[3], Float:ang[3], Float:down[3], Float:frac, Float:normal[3];
+	pev(id, pev_origin, org);
+	pev(id, pev_v_angle, ang);
+	spot[0] = org[0] + floatcos(ang[1], degrees) * KIT_AHEAD;
+	spot[1] = org[1] + floatsin(ang[1], degrees) * KIT_AHEAD;
+	spot[2] = org[2];
+	engfunc(EngFunc_TraceLine, org, spot, 0, id, 0);
+	get_tr2(0, TR_flFraction, frac);
+	new bool:wall = (frac < 1.0);
+	down[0] = spot[0];
+	down[1] = spot[1];
+	down[2] = spot[2] - 160.0;
+	engfunc(EngFunc_TraceLine, spot, down, 0, id, 0);
+	get_tr2(0, TR_flFraction, frac);
+	if (wall || frac <= 0.0)
+	{
+		return 1;
+	}
+	if (frac >= 1.0)
+	{
+		return 2;
+	}
+	get_tr2(0, TR_vecPlaneNormal, normal);
+	get_tr2(0, TR_vecEndPos, spot);
+	if (normal[2] < 0.7)
+	{
+		return 2;
+	}
+	// The plate itself, 64 by 64, clear of walls and people: the engine's large hull just over the floor.
+	new Float:hull[3];
+	hull[0] = spot[0];
+	hull[1] = spot[1];
+	hull[2] = spot[2] + 33.0;
+	engfunc(EngFunc_TraceHull, hull, hull, 0, HULL_LARGE, id, 0);
+	if (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid))
+	{
+		return 1;
+	}
+	// And whoever rides it stands on it upright.
+	hull[2] = spot[2] + 43.0;
+	engfunc(EngFunc_TraceHull, hull, hull, 0, TSM_HULL_HUMAN, id, 0);
+	return (get_tr2(0, TR_StartSolid) || get_tr2(0, TR_AllSolid)) ? 1 : 0;
+}
+
+/// He places what he holds. The hands lower it and his weapon before comes back; refused, he is told why and keeps it.
+bool:kit_lay(id, kind)
+{
+	new left = kit_left(id, kind);
+	if (left <= 0 || get_gametime() < g_kit_hold[id])
+	{
+		return false;
+	}
+	if (kind == KIT_TURRET)
+	{
+		turret_try(id);
+	}
+	else
+	{
+		new Float:spot[3];
+		switch (kit_pad_spot(id, spot))
+		{
+			case 1:
+			{
+				center_tell(id, "No room for a transporter there.");
+				return false;
+			}
+			case 2:
+			{
+				center_tell(id, "A transporter needs level floor under it.");
+				return false;
+			}
+		}
+		if (!tpad_stand(id, g_match_team[id], spot, false))
+		{
+			return false;
+		}
+		tpad_told(id);
+	}
+	new now_left = kit_left(id, kind);
+	if (now_left >= left)
+	{
+		return false;
+	}
+	kit_ghost_off(id);
+	g_kit_hold[id] = get_gametime() + KIT_LOWER;
+	kit_tell(id, kind, now_left, "place");
+	return true;
+}
+
+/// From fw_prethink: a new press of the attack key places what the picture shows.
+kit_click(id)
+{
+	new bool:down = (pev(id, pev_button) & IN_ATTACK) != 0;
+	new bool:press = down && !g_kit_down[id];
+	g_kit_down[id] = down;
+	if (press && g_kit_ghost[id] && is_user_alive(id))
+	{
+		new kind = kit_held(id);
+		if (kind >= 0)
+		{
+			kit_lay(id, kind);
+		}
+	}
+}
+
+kit_ghost_off(id)
+{
+	new ent = g_kit_ghost[id];
+	g_kit_ghost[id] = 0;
+	if (ent > 0 && ent < KIT_ENTS)
+	{
+		g_kit_ghost_of[ent] = 0;
+		if (pev_valid(ent))
+		{
+			engfunc(EngFunc_RemoveEntity, ent);
+		}
+	}
+}
+
+/// The picture of what he holds, where it would stand.
+kit_ghost_move(id, kind)
+{
+	new side = g_match_team[id];
+	if (g_kit_ghost[id] && (g_kit_kind[id] != kind || !pev_valid(g_kit_ghost[id])))
+	{
+		kit_ghost_off(id);
+	}
+	new ent = g_kit_ghost[id];
+	if (!ent)
+	{
+		ent = engfunc(EngFunc_CreateNamedEntity, engfunc(EngFunc_AllocString, "info_target"));
+		if (!pev_valid(ent))
+		{
+			return;
+		}
+		if (ent >= KIT_ENTS)
+		{
+			engfunc(EngFunc_RemoveEntity, ent);
+			return;
+		}
+		g_kit_ghost[id] = ent;
+		g_kit_kind[id] = kind;
+		g_kit_ghost_of[ent] = id;
+		set_pev(ent, pev_classname, "tsm_kit_ghost");
+		set_pev(ent, pev_movetype, MOVETYPE_NONE);
+		set_pev(ent, pev_solid, SOLID_NOT);
+		set_pev(ent, pev_rendermode, kRenderTransAdd);
+		set_pev(ent, pev_renderamt, 100.0);
+		set_pev(ent, pev_renderfx, kRenderFxGlowShell);
+		set_pev(ent, pev_owner, id);
+		if (kind == KIT_TURRET)
+		{
+			engfunc(EngFunc_SetModel, ent, side == 1 ? TSM_TURRET_MDL_1 : TSM_TURRET_MDL_2);
+			center_tell(id, "Click: place the turret.");
+		}
+		else
+		{
+			engfunc(EngFunc_SetModel, ent, (side == 1 || side == 3) ? TSM_TPAD_MDL_1 : TSM_TPAD_MDL_2);
+			center_tell(id, "Click: place the transporter.");
+		}
+	}
+	new Float:spot[3], Float:ang[3], Float:yaw, bool:ok;
+	if (kind == KIT_TURRET)
+	{
+		ok = (turret_spot(id, spot, yaw) == 0) && turret_count(side) < get_pcvar_num(g_cv_turret_per_team);
+		ang[1] = yaw;
+	}
+	else
+	{
+		ok = (kit_pad_spot(id, spot) == 0) && tpad_blocked(id, spot, false) == 0;
+	}
+	set_pev(ent, pev_angles, ang);
+	engfunc(EngFunc_SetOrigin, ent, spot);
+	new Float:tint[3];
+	tint[0] = ok ? 0.0 : 255.0;
+	tint[1] = ok ? 255.0 : 30.0;
+	tint[2] = ok ? 60.0 : 30.0;
+	set_pev(ent, pev_rendercolor, tint);
+}
+
+/// Ten times a second: what every Engineer has left becomes his weapons' counts, and the picture follows whoever holds one.
+public task_kits()
+{
+	new Float:now = get_gametime();
+	for (new id = 1; id <= g_maxplayers; id++)
+	{
+		if (!is_user_connected(id) || is_user_bot(id) || !is_user_alive(id))
+		{
+			g_kit_told[KIT_TURRET][id] = -1;
+			g_kit_told[KIT_PAD][id] = -1;
+			own_close(id, 4);
+			if (g_kit_ghost[id])
+			{
+				kit_ghost_off(id);
+			}
+			continue;
+		}
+		new left[KIT_KINDS];
+		for (new kind = 0; kind < KIT_KINDS; kind++)
+		{
+			left[kind] = kit_left(id, kind);
+			new told = g_kit_told[kind][id];
+			if (left[kind] > 0 ? (left[kind] != told || now >= g_kit_at[kind][id] + KIT_AGAIN) : told > 0)
+			{
+				kit_tell(id, kind, left[kind], "");
+			}
+		}
+		if (g_own_ent[id] && now >= g_own_next[id])
+		{
+			g_own_next[id] = now + 0.5;
+			if (own_ok(id))
+			{
+				own_send(id, false);
+			}
+		}
+		new held = kit_held(id);
+		if (held >= 0 && left[held] > 0 && now >= g_kit_hold[id])
+		{
+			kit_ghost_move(id, held);
+		}
+		else if (g_kit_ghost[id])
+		{
+			kit_ghost_off(id);
+		}
+	}
 }
 
 /// Four times a second: whoever of a pair's side stands on a pad goes to its partner.
@@ -19912,6 +20850,7 @@ public task_tpad_tick()
 			continue;
 		}
 		left++;
+		h9wear_tick(g_tpad[k], g_tpad_hp[k] / floatmax(get_pcvar_float(g_cv_tpad_hp), 1.0), 8.0, g_tpad_wear[k]);
 		new q = tpad_partner(k);
 		if (q < 0 || !pev_valid(g_tpad[q]))
 		{
@@ -20143,6 +21082,11 @@ perk_use(id)
 
 	engfunc(EngFunc_TraceLine, start, dest, 0, id, 0);
 	new hit = get_tr2(0, TR_pHit);
+	// What he placed himself: its menu.
+	if (perk == TSM_PERK_ENGINEER && own_use(id, hit))
+	{
+		return;
+	}
 	if (hit < 1)
 	{
 		return;
@@ -23928,6 +24872,11 @@ public fw_prethink(id)
 		return FMRES_IGNORED;
 	}
 
+	if (g_kit_map && id >= 1 && id <= g_maxplayers)
+	{
+		kit_click(id);
+	}
+
 	// A mech's stunts get their own sound, in any state.
 	if (id >= 1 && id <= g_maxplayers)
 	{
@@ -26909,7 +27858,7 @@ public cmd_commands(id, level, cid)
 
 	static const clcmds[][] = {
 		"say", "say_team", "tkw", "tka", "tki", "rst_cfg", "cashala", "tsm_model",
-		"stim", "turret", "pickup", "tsm_mechtest", "usepowerup", "powerup", "say .class",
+		"stim", "arp_menu", "turret", "pickup", "tsm_mechtest", "usepowerup", "powerup", "say .class",
 		"say .team", "say .menu", "say .roam", "tsm_music", "tsm_deathsounds", "jointeam", "changeteam", "drop"
 	};
 
@@ -29366,6 +30315,79 @@ public native_score(plugin, params)
 	return g_score[side];
 }
 
+/// tsm_tpad_on(): the pads are on and their files are here.
+public native_tpad_on(plugin, params)
+{
+	return (get_pcvar_num(g_cv_enabled) && get_pcvar_num(g_cv_tpad) && g_tpad_ok) ? 1 : 0;
+}
+
+/// tsm_tpad_stand(id, side, org): a pad of his there, whatever his class and however many he has; its entity, 0 when it cannot stand.
+public native_tpad_stand(plugin, params)
+{
+	new id = get_param(1), side = get_param(2);
+	if (!native_tpad_on(plugin, params) || id < 1 || id > g_maxplayers || !is_user_alive(id) || !is_side(side) || g_state != ST_LIVE)
+	{
+		return 0;
+	}
+	new Float:org[3];
+	get_array_f(3, org, 3);
+	return tpad_stand(id, side, org, false);
+}
+
+/// tsm_tpad_count(id): his pads standing.
+public native_tpad_count(plugin, params)
+{
+	new id = get_param(1);
+	return (id >= 1 && id <= g_maxplayers) ? tpad_count(id) : 0;
+}
+
+/// tsm_tpad_owner(ent): whose pad it is, 0 when it is none.
+public native_tpad_owner(plugin, params)
+{
+	new k = tpad_slot(get_param(1));
+	return k >= 0 ? g_tpad_owner[k] : 0;
+}
+
+/// tsm_tpad_take(ent): the pad is packed up, without an explosion. 1 when it was one.
+public native_tpad_take(plugin, params)
+{
+	new k = tpad_slot(get_param(1));
+	if (k < 0)
+	{
+		return 0;
+	}
+	new owner = g_tpad_owner[k];
+	if (params >= 2 && get_param(2))
+	{
+		tpad_destroy(k);
+	}
+	else
+	{
+		tpad_remove(k);
+	}
+	if (owner >= 1 && owner <= g_maxplayers && g_tpad_placed[owner] > 0)
+	{
+		g_tpad_placed[owner]--;
+	}
+	tpads_clear(-1);   // stops the clock when it was the last pad anywhere
+	return 1;
+}
+
+/// tsm_tpad_mend(ent, amount, now, full): health put back on a pad. 1 when it lacked some.
+public native_tpad_mend(plugin, params)
+{
+	new k = tpad_slot(get_param(1)), Float:full = get_pcvar_float(g_cv_tpad_hp), bool:hurt = false;
+	if (k >= 0 && g_tpad_hp[k] < full)
+	{
+		hurt = true;
+		g_tpad_hp[k] = floatmin(g_tpad_hp[k] + floatmax(get_param_f(2), 0.0), full);
+		set_pev(g_tpad[k], pev_health, g_tpad_hp[k]);
+	}
+	set_param_byref(3, k >= 0 ? floatround(g_tpad_hp[k]) : 0);
+	set_param_byref(4, floatround(full));
+	return hurt ? 1 : 0;
+}
+
 /// tsm_side_of(id): 1 or 2 for a player on a side this match, eliminated or not; 0 otherwise.
 public native_side_of(plugin, params)
 {
@@ -31352,6 +32374,7 @@ player_left(id)
 
 public client_disconnected(id)
 {
+	packs_close(id, false);
 	player_left(id);
 }
 
@@ -33524,6 +34547,7 @@ public cmd_loadout(id, level, cid)
 public task_tick()
 {
 	watch_enabled();
+	packs_tick();
 	end_watchdog();
 	objmarks_update();
 	objglow_update();

@@ -2250,7 +2250,7 @@ aim_target(id, &ent, &place)
 			}
 			pev(e, pev_classname, cls, charsmax(cls));
 		}
-		if ((equal(cls, "st_building") || equal(cls, "turret")) && pev(e, pev_team) == side)
+		if ((equal(cls, "st_building") || equal(cls, "turret") || (equal(cls, "transporter") && pev(e, pev_iuser1) == ST_KIND_PAD)) && pev(e, pev_team) == side)
 		{
 			ent = e;
 			new bstate = pev(e, pev_iuser2);

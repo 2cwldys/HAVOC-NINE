@@ -30,7 +30,7 @@ fire part way through a song and cut the radio off. So h9_radio is the single ow
 player has one music source:
 
     SRC_OFF      nothing
-    SRC_AMBIENT  the local rotation, the same sixteen tracks
+    SRC_AMBIENT  the local rotation, the same eighteen tracks
     SRC_RADIO    an mp3 stream
 
 The ambient scheduler skips anyone on SRC_RADIO. /radio off puts them back on the ambient
@@ -168,7 +168,7 @@ config change, and it is broken right now for every non-browser client they have
 
 7. KNOWN GAPS
 -------------
-  * The sixteen track names and lengths are duplicated between h9_radio.sma and
+  * The eighteen track names and lengths are duplicated between h9_radio.sma and
     ts_matchmode.sma. Two copies of the same list will drift; one should include the other.
   * /radio off restarts the ambient track from the beginning rather than resuming it where it
     was. "mp3 play" has no position argument. The "music" command does, but it looks in

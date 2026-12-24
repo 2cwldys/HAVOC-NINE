@@ -80,6 +80,8 @@ with this install -- with additive changes:
  27. Friendly vehicles: a vehicle is an enemy only of the other side's bots, standing and taking damage -- never the bot's own
      side's, nobody's or any out of a Strategy match (see CHANGE 33)
  28. Long names: a player's model name of any length is read safely (see CHANGE 55)
+ 29. From RCBot v1.51b14 by [APG]RoboCop: its fixes that apply here, short bursts at far targets and running from live grenades, written
+     anew for H9's weapons and 128 players (see CHANGE 56)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1697,6 +1699,51 @@ used it. A chat answer of the greatest length is cut one character earlier, as t
 Tested: the ten rule tests of rcbot-patch\test, 0 failed, and a hidden dedicated server with ten bots and long names. Not tried with real players.
 
 ===============================================================================
+CHANGE 56: FROM RCBOT v1.51b14 (rcbot-ts-b14.patch)
+===============================================================================
+
+    bot.cpp, bot.h, bot_client.cpp, bot_commands.cpp, bot_visibles.cpp, bot_weapons.h, client.cpp, dll.cpp, perceptron.cpp, waypoint.cpp;
+    fight:: (bot_fight.h, new); frag::flight (bot_frag.h); rcbot_bursts, rcbot_dodge_grenades (dll.cpp)
+
+After RCBot v1.51b14 by [APG]RoboCop (https://github.com/APGRoboCop/rcbotold/releases/tag/v1.51b14), the release after the one this chain is built on.
+Its code was not merged: what fits was written into ours, for H9's weapons and for up to 128 players.
+
+Fixes:
+1. A bot that sees a team-mate killed attacks the killer; it attacked the dead team-mate.
+2. The safest spot near a bot under fire (workEnemyCosts): each spot is priced by its own distance to the threat, and the height is not added twice.
+   All spots got the same price, so the first was always taken.
+3. The least and greatest range of a primary weapon were each other's (CWeaponPreset).
+4. A bot nobody shoots at reloads an empty gun: the question asked for a gun with no rounds at all that could be reloaded, which there is not.
+5. Whom a bot has greeted is kept for 128 players, not 32.
+6. A weapon a client carries sets its own bit, not its number.
+7. Numbers and pointers are looked at before they are used: slots, waypoints, an empty chat argument, a bot without a name, a thing in a bot's list
+   of what it sees that is gone (the rest of the list is kept).
+8. The nearest thing to avoid is compared with the bot's own; the distance kept was that of the last bot that looked.
+
+Fighting, TS only:
+9. BURSTS (rcbot_bursts, 1): from 768 units on an automatic is fired in short bursts and let settle. How many rounds, and how long the pause, comes from
+   the kick of each of H9's guns (GUNS in bot_fight.h): a burst may add up to 6 degrees and the next begins when 2 are left. v1.51b14's own numbers
+   helped little with our recoil. Worked out with the game's recoil (simulated, not played), hits a second far off, trigger held and in bursts: M4
+   0.19 and 0.32, AK47 0.14 and 0.26, MP5SD 1.4 and 7.2, AUG 0.53 and 1.45. The Skorpion and the smart SMG hit more with the trigger held and are left
+   so.
+10. GRENADES (rcbot_dodge_grenades, 1): five times a second a bot on foot looks at one list, shared by all bots, of where the live frags will go off. It
+   runs from one within 500 units that has nothing before it, behind something if one of five ways leads there, and keeps its aim. Not in a Mech or
+   a vehicle, not a citizen, not under the order to hold, not from a team-mate's while friendly fire is off.
+11. A bot that is hit with nobody in sight looks where the shot came from for half a second.
+
+Tried and left out: looking at the players besides the round of all things. That round comes to every player five times a second at 100 frames a
+second. With 127 bots the look cost 19 % more of a frame (8.78 ms and 7.39) and nobody was noticed sooner (1.47 s and 1.29).
+Also left out: v1.51b14's weapon list and loadouts (its numbers are not H9's), its packed visibility files (CHANGE 6 has its own), its other games.
+
+Tested: rcbot-patch\test\test_bot_fight.cpp, 591 checks, and the ten tests before it, 0 failed (built as libraries and called from python: no program
+is started). Hidden dedicated servers with bots only, this DLL and the one before it, four times 9 seconds each, milliseconds of processor time a
+frame at 100 frames a second (h9_st_rustwater, no match): 127 bots 10.85 and 11.04, 64 bots 3.95 and 3.85, 32 bots 2.60 and 2.82; the same within
+what two runs differ. On h9_as_wasteland 127 bots 7.50 and 7.70. Live grenades set down 160 units from a bot (20 bots): when they went off 17 % of
+the bots still stood open within 300 units, where the damage is full, and 65 % with rcbot_dodge_grenades 0; behind something 41 % and 21 %.
+Bursts were not measured in a fight: bots hit too seldom beyond 768 units for a number. Not tried with real players.
+0 each: as before.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1750,19 +1797,15 @@ REBUILDING
     git apply rcbot-ts-out.patch
     git apply rcbot-ts-boxes.patch
     git apply rcbot-ts-longnames.patch
+    git apply rcbot-ts-b14.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-seven together give, file for file, the source in src\;
+In this order. The forty-eight together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-seven applied to the working
+apply those to the working tree, without --index (all forty-eight applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-seven, CHANGE 55 included.
-
-Two lines are in src\ and in no patch (seen 2026-12-23): rcbot-ts-gadgets.patch does not apply until they are put into dlls\rcbot_meta_api.cpp by hand,
-    extern cvar_t bot_kitonly_cvar;            after the line    extern cvar_t bot_ver_cvar;
-    CVAR_REGISTER(&bot_kitonly_cvar);          after the line    CVAR_REGISTER(&bot_ver_cvar);
-With them all forty-seven apply and give src\ exactly. A build from src\ needs none of this.
+the build of all forty-eight, CHANGE 56 included.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).

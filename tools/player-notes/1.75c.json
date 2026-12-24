@@ -1,0 +1,186 @@
+{
+ "version": "1.75c",
+ "title": "Duel, and a new way to fight with the katana",
+ "date": "",
+ "lines": [
+  {
+   "id": 1,
+   "section": "New",
+   "text": "Duel is a new mode: one-on-one fights with katana, knife or kung fu, with bots, a group room and free-camera watching. M opens its menu, and by default only duels between players count."
+  },
+  {
+   "id": 2,
+   "section": "New",
+   "text": "The katana now fights in four directions in every mode: aimed cuts and stabs, quick or charged, held and perfect blocks, clashes, a feint, and a thrown blade that can be struck down. All of it costs stamina, and at zero you can lose the blade. h9_blade 0 on a server brings TS's own katana back.",
+   "fixed": true
+  },
+  {
+   "id": 3,
+   "section": "Weapons and combat",
+   "text": "The combat knife and seal knife can now hold a guard in four directions with one hand, and can be thrown from that guard."
+  },
+  {
+   "id": 4,
+   "section": "Weapons and combat",
+   "text": "With a blade in your hands, you now have to wait 3 seconds between jump kicks."
+  },
+  {
+   "id": 5,
+   "section": "Weapons and combat",
+   "text": "In match modes, the Combat Engineer's turret and transporter pads are now weapons in hand: see where one will stand and click to place it."
+  },
+  {
+   "id": 6,
+   "section": "Weapons and combat",
+   "text": "Damaged turrets, sentries and pads now smoke and spark. E on your own turret or pad in match modes opens a menu, and Strategy's torch can mend teleporter pads."
+  },
+  {
+   "id": 7,
+   "section": "Weapons and combat",
+   "text": "In match modes, M now opens the packs, and the ammo pack fills only the guns you carry."
+  },
+  {
+   "id": 8,
+   "section": "Strategy",
+   "text": "A teleporter kit is now a weapon: Combat Engineers spawn with two and others can get one at an Armory, which also hands out satchels and light rockets."
+  },
+  {
+   "id": 9,
+   "section": "Roleplay and Adventure",
+   "text": "Roleplay and Adventure now have health, weapon and wheel panels in the new look, and the old panels can still be chosen."
+  },
+  {
+   "id": 10,
+   "section": "Roleplay and Adventure",
+   "text": "In Adventure, a raised blade or combat knife now guards against the melee blows of creatures and soldiers."
+  },
+  {
+   "id": 11,
+   "section": "Roleplay and Adventure",
+   "text": "In Roleplay and Adventure, a line already shown in a popup no longer repeats in the chat while the new panels are on."
+  },
+  {
+   "id": 12,
+   "section": "Bots",
+   "text": "Bots with a blade now throw it now and then, strike thrown ones down and no longer run in circles.",
+   "fixed": true
+  },
+  {
+   "id": 13,
+   "section": "Bots",
+   "text": "Bots now fire bursts at far targets, run from grenades, reload when things are calm, seek nearby safety and go after a team-mate's killer.",
+   "fixed": true
+  },
+  {
+   "id": 14,
+   "section": "Menus and screen",
+   "text": "A new installation now starts with the healthy proletarian as its player model."
+  },
+  {
+   "id": 15,
+   "section": "Graphics and sound",
+   "text": "Two tracks by GoatBoy now play in the main menu, as match music and on the radio."
+  },
+  {
+   "id": 16,
+   "section": "Graphics and sound",
+   "text": "Anyone being healed now has a cyan light and red crosses around them, in every mode but Strategy."
+  },
+  {
+   "id": 17,
+   "section": "Graphics and sound",
+   "text": "You can now hear when characters are out of breath, with a sound for men, women and droids each.",
+   "fixed": true
+  },
+  {
+   "id": 18,
+   "section": "Fixes",
+   "text": "The hand no longer shows through the grip of the phaser."
+  },
+  {
+   "id": 19,
+   "section": "Fixes",
+   "text": "The welcome window in Roleplay and Adventure now sits in the middle of the screen, in the new look, instead of down and to the right."
+  },
+  {
+   "id": 20,
+   "section": "Fixes",
+   "text": "The welcome page now also shows in a second copy of the game running at the same time."
+  },
+  {
+   "id": 21,
+   "section": "Servers and hosting",
+   "text": "On Windows servers, Metamod error messages now name the plugin in two more cases, and running short of memory is reported."
+  },
+  {
+   "id": 22,
+   "section": "Website",
+   "text": "The website now presents Duel with a clip of a fight, and link previews count twelve more modes."
+  }
+ ],
+ "commits": {
+  "cd473876ee": 0,
+  "39e3e19dfa": 1,
+  "36c23aca12": 1,
+  "7a18f256f2": 1,
+  "c8f9992a24": 1,
+  "b66267abba": 1,
+  "7aec2a586e": 1,
+  "7791e9b8de": 1,
+  "e3bcc00a5c": 1,
+  "4dffe84e93": 2,
+  "4a905a591d": 2,
+  "24a856382b": 2,
+  "a08085a4ec": 2,
+  "2e89962c32": 3,
+  "da9b4995ab": 4,
+  "7e5a01c849": 5,
+  "e1a2aa96bd": 6,
+  "5c91e9a849": 7,
+  "8ea1a1563b": 8,
+  "861fe3e3f9": 9,
+  "c70b4015a9": 10,
+  "35d92765f7": 10,
+  "28d9a24c13": 11,
+  "6ce0e590c7": 12,
+  "8dc80725c1": 13,
+  "9a8f4f9d83": 14,
+  "6f592e5fd1": 15,
+  "f7265834c5": 16,
+  "2f3527e21b": 17,
+  "7f9fc00be8": 17,
+  "964e442b8c": 18,
+  "fa684c9469": 19,
+  "392ec70c34": 19,
+  "93fc445758": 19,
+  "ada1b152b1": 20,
+  "c178e36ef7": 21,
+  "df5689cfc9": 22,
+  "b4abc47ec4": 22,
+  "f760c1a1d9": 22,
+  "473feb4001": 22,
+  "48af82481e": 0,
+  "db8f4af45f": 0,
+  "5cdb4cda36": 0,
+  "cf47406a63": 0,
+  "b48f7ba5a7": 0,
+  "0f7f20c023": 0,
+  "a34f229e7c": 0,
+  "fda9ea6e97": 0,
+  "bd20a2efb3": 0,
+  "686f8e1f41": 0,
+  "aaf0e4cdf5": 0,
+  "e26878354f": 0,
+  "134a3197a5": 0,
+  "a90c81051a": 0,
+  "ed3fc133ed": 0,
+  "1e56bceff9": 0,
+  "e3e40601a6": 0,
+  "9ac6bd481e": 0,
+  "8b230a0d8a": 0,
+  "1729f36335": 0,
+  "fbe6e2326b": 0,
+  "e1ed51aca1": 0,
+  "2caebf881a": 0
+ }
+}

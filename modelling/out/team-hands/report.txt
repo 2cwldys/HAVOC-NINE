@@ -1,10 +1,10 @@
 game C:\GITStorage\HAVOC-NINE\H9XASH\ts
 models 1, sets msr insurgent default msrdroid insdroid prole prolehealthy prolefem
-msr/h9/v_medpack.mdl 1d076471ba73 -> bdb6fa376a6a
-insurgent/h9/v_medpack.mdl 1d076471ba73 -> 337b07188784
-default/h9/v_medpack.mdl 1d076471ba73 -> 846c08feb569
-msrdroid/h9/v_medpack.mdl 1d076471ba73 -> feeec080d209
-insdroid/h9/v_medpack.mdl 1d076471ba73 -> 561816b8d1fd
-prole/h9/v_medpack.mdl 1d076471ba73 -> 117cdfc0261f
-prolehealthy/h9/v_medpack.mdl 1d076471ba73 -> 532753a194a6
-prolefem/h9/v_medpack.mdl 1d076471ba73 -> 8a5dbca7da17
+msr/h9/v_teleporter.mdl e50c7eae31fa -> 5b3c83a3b28c
+insurgent/h9/v_teleporter.mdl e50c7eae31fa -> 3f673d852a54
+default/h9/v_teleporter.mdl e50c7eae31fa -> 8ec029b7a44c
+msrdroid/h9/v_teleporter.mdl e50c7eae31fa -> 831579a363a3
+insdroid/h9/v_teleporter.mdl e50c7eae31fa -> f7d233d67937
+prole/h9/v_teleporter.mdl e50c7eae31fa -> 4374e0b4f2c2
+prolehealthy/h9/v_teleporter.mdl e50c7eae31fa -> 853cccc5a1ea
+prolefem/h9/v_teleporter.mdl e50c7eae31fa -> 9689a478a9d1

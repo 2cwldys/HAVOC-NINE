@@ -147,12 +147,16 @@ rcbot-patch/, applied in this order (rcbot-patch/README.txt, REBUILDING):
   45. rcbot-ts-out.patch          CHANGE 53: with three or four sides a side with nobody on it is left alone
   46. rcbot-ts-boxes.patch        CHANGE 54: a man is a box first when a bot looks; his parts only where the box is hit
   47. rcbot-ts-longnames.patch    CHANGE 55: a player's model name of any length is read safely
+  48. rcbot-ts-b14.patch          CHANGE 56: after RCBot v1.51b14 by [APG]RoboCop: its fixes that apply here, bursts at far targets, running from live grenades
 
-Size   : 601600 bytes
-SHA256 : 6A9B5D6B8F500DD6344680CDE5367B82B09536A590ED624452065B2D4C4495D7
-MD5    : a0c8d45bc563efbb5c9a7a94bed9f2d2
-Latest : 2026-12-23, the forty-seven patches (CHANGE 55), MetaMod Release, Win32, toolset v143. All ten rule tests, 0 failed.
-         This exact DLL ran on a hidden dedicated server with ten bots.
+Size   : 614912 bytes
+SHA256 : 69BF537FC29E19C7CFE884FDAF044C51DDE841F829769E054C7A70B171BBAE10
+MD5    : eb79e017e9e23e4454c8cc573cc675e6
+Latest : 2026-12-24, the forty-eight patches (CHANGE 56), MetaMod Release, Win32, toolset v143. All eleven rule tests, 0 failed.
+         This exact DLL ran on hidden dedicated servers with 32, 64 and 127 bots.
+         Before it: 601600 bytes, SHA256 6A9B5D6B8F500DD6344680CDE5367B82B09536A590ED624452065B2D4C4495D7,
+         MD5 a0c8d45bc563efbb5c9a7a94bed9f2d2: 2026-12-23, the forty-seven patches (CHANGE 55), MetaMod Release, Win32, toolset v143. All ten rule tests, 0 failed.
+         It ran on a hidden dedicated server with ten bots.
          Before it: 602112 bytes, SHA256 1554322220831CEBEF4ADDF3A86AFD4872E53172173B1411CBA6BA282637F20B,
          MD5 3c46cda64fe8fd62123b13e99e38a6ff: 2026-12-22, the forty-six patches (CHANGE 54), MetaMod Release, Win32, toolset v143. Rule test 3720 checks, 0 failed.
          It ran in two starts as a copy with time counters, built from the same source.

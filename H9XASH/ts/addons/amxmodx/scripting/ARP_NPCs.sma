@@ -51,7 +51,7 @@ enum SELLING
 // H9: H9's TSX numbers 0 to 44 (tsconst.inc), the throwing knife 38, H9's reTS PPSh-41 39, laser rifle 40, Mech rocket
 // launcher 41, red laser MG42 42, smart pistol 43, smart SMG 44, mining laser 45, flashlight 46 and Strategy's Sapper's Torch 47 and
 // construction kit 48 (no shop sells them)
-#define MAX_WEAPONS 53
+#define MAX_WEAPONS 54
 new g_WeaponAmmo[MAX_WEAPONS] =
 {
 	0,//"kung_fu" (H9: 0 in H9's TSX)
@@ -107,7 +107,8 @@ new g_WeaponAmmo[MAX_WEAPONS] =
 	0,//"medpack" (H9: 49, Strategy's, sold by no shop)
 	0,//"sentrykit" (H9: 50, Strategy's, sold by no shop)
 	0,//"satchel" (H9: 51, Strategy's, sold by no shop)
-	0//"entmover" (H9: 52, EntMod's, sold by no shop)
+	0,//"entmover" (H9: 52, EntMod's, sold by no shop)
+	0//"teleporter" (H9: 53, Strategy's, sold by no shop)
 }
 
 // the max possible in any given area is 44 assuming
@@ -3053,12 +3054,12 @@ bool:RecruitJob(id,Npc,Ent,Results[1])
 	return true
 }
 
-// H9: something was bought: the line in his log, and a banner on his screen. It stands high, clear of the plaque of the one he is buying from
+// H9: something was bought: the line in his log (the console only, for a game that draws the banner), and a banner on his screen. It stands high, clear of the plaque of the one he is buying from
 Bought(id,const Fmt[],any:...)
 {
 	new Text[160]
 	vformat(Text,159,Fmt,3)
-	client_print(id,print_chat,"[ARP] %s",Text)
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] %s",Text)
 	h9vgui_notice(id,"arp.bought",H9V_NOTICE_BANNER,Text,3.0,0.5,150,235,160,-1.0,NOTICE_Y)
 }
 
@@ -3069,7 +3070,7 @@ RecruitSay(id,const Fmt[],any:...)
 	vformat(Text,159,Fmt,3)
 	if(Text[0] >= 'a' && Text[0] <= 'z')
 		Text[0] -= 32
-	client_print(id,print_chat,"[ARP] %s",Text)
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] %s",Text)
 	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,Text,4.0,0.5,255,190,120,-1.0,NOTICE_Y)
 }
 

@@ -94,7 +94,7 @@
     {
       "kind": "amxx",
       "file": "ARP_NPCs.amxx",
-      "sha256": "41e4d8201b17d1103c21e954c187fa4983c181ec1529814e404aef4e8f71b459",
+      "sha256": "217cb8e91076ed4cc0f926d1bcaa4061081c2e467078394bdc64f686db267102",
       "note": "build 1.75"
     },
     {
@@ -112,7 +112,7 @@
     {
       "kind": "amxx",
       "file": "ARP_TS.amxx",
-      "sha256": "9694a40bef8209f819f435c216f58c76584a9f37ffdd90bfef70f5efe68a031e",
+      "sha256": "f0edb5a2525e21ebd8fe01c564779e43b197de84f1bdba2198c4b2a04a6d2302",
       "note": "build 1.75"
     },
     {
@@ -136,7 +136,7 @@
     {
       "kind": "amxx",
       "file": "h9_compete.amxx",
-      "sha256": "9a787bf631ed9c6532048ed9de4a9c9a0fbe111e1dc4811562887382a39ae31e",
+      "sha256": "9baaf2f3dd58e4b385a16eb26a3002d84abe15847cba664bae1fe185ac4279af",
       "note": "build 1.75"
     },
     {
@@ -154,7 +154,7 @@
     {
       "kind": "amxx",
       "file": "h9_presence.amxx",
-      "sha256": "2e3c8027b349ef9e8c46063dd5b30e63267adbeda84f1b2e6bda86d52895651e",
+      "sha256": "57933e3b66e1a0f377e89e61018c8eb0869a3d00ec33b72d93c4645376b7a841",
       "note": "build 1.75"
     },
     {
@@ -244,7 +244,7 @@
     {
       "kind": "amxx",
       "file": "st_antiveh.amxx",
-      "sha256": "69b492aab3f4badbb92e2adbf37f01b8cd1097892dd9f913168a8275192f2ebc",
+      "sha256": "37e5da4052fa51dcf31974641f6b88644362278f4f53d1f88a5c8b43b8507740",
       "note": "build 1.75"
     },
     {
@@ -256,7 +256,7 @@
     {
       "kind": "amxx",
       "file": "st_build.amxx",
-      "sha256": "b8cba75931f37d611423244ae3d416c48a413e9ec3d6ab02d259e275b07bbaaa",
+      "sha256": "6ad1a84d7112fc31961a9c00339e0065d71a8fa7c586a0345509596853f65aaa",
       "note": "build 1.75"
     },
     {
@@ -298,13 +298,13 @@
     {
       "kind": "amxx",
       "file": "st_loadout.amxx",
-      "sha256": "7232e0752d24f6d23533bde6f58d6be647d11c9ec9503878b9fb482e4644ece5",
+      "sha256": "9e5680464051d8c33778a3c9f34bcb2fc9387509ea750b2e1ef22c6b535a5f38",
       "note": "build 1.75"
     },
     {
       "kind": "amxx",
       "file": "st_mech.amxx",
-      "sha256": "0821f2c58af31bcfb31c2b9ffe46dbd5e8d032822bf9fe92e766e0082ec00841",
+      "sha256": "bfd2d56143713b6f4bb23d327d476692966eceb622af5e851b391e06cc8a0659",
       "note": "build 1.75"
     },
     {
@@ -316,7 +316,7 @@
     {
       "kind": "amxx",
       "file": "st_menu.amxx",
-      "sha256": "6a57082d7d1fc2f52a21970f9458f65d798ff55ab5fab83cf515a4294b6427db",
+      "sha256": "62d3240630cda569c457f5d58689fffa8d0c1ab2e3ae9143e9769fbf89bc2540",
       "note": "build 1.75"
     },
     {
@@ -340,7 +340,7 @@
     {
       "kind": "amxx",
       "file": "st_sentry.amxx",
-      "sha256": "c77fa1a6154d6d1579e2108d76ae74c445a3a0b42d14597806d02faef7fdc2c9",
+      "sha256": "8d6e92f6d57702585b3e796d642c310e135a312b4169978c2ccf6021c284de00",
       "note": "build 1.75"
     },
     {
@@ -364,7 +364,13 @@
     {
       "kind": "amxx",
       "file": "st_tools.amxx",
-      "sha256": "ead91ac7ce30684276f3c4ab061bc17d2b41b3a76cef0d86d2ad9784cfdff2b0",
+      "sha256": "a620bde136c53a697d0245cfc0fbadb93d05b156d71191ec91146cc6d7b89b52",
+      "note": "build 1.75"
+    },
+    {
+      "kind": "amxx",
+      "file": "st_tpad.amxx",
+      "sha256": "df2c4bf11bf3c916f53cffcf0ee5ab754fddbd1bb1cd71eb39f7eeba70201b9e",
       "note": "build 1.75"
     },
     {
@@ -442,7 +448,7 @@
     {
       "kind": "amxx",
       "file": "ts_matchmode.amxx",
-      "sha256": "72f96d12318340c26576ddc1a45d53ce55e0a841594355f593113ec4eb240f4f",
+      "sha256": "e38347bb17c3f19ed5815d2efbaa031a214a611cc8a35f8408e7808ebcf360a6",
       "note": "build 1.75"
     },
     {
@@ -514,13 +520,13 @@
     {
       "kind": "meta",
       "file": "msscript_mm.dll",
-      "sha256": "03c405ed5a11b2987fe86754f6d8da1a9e41a12c971908d86574c62d73261d94",
+      "sha256": "3d0b26afc01f68e62dbdf3dac2e1e66aecc54d539fd3430b27780e7f3b9d1faa",
       "note": "build 1.75"
     },
     {
       "kind": "meta",
       "file": "rcbot_mm.dll",
-      "sha256": "6a9b5d6b8f500dd6344680cde5367b82b09536a590ed624452065b2d4c4495d7",
+      "sha256": "69bf537fc29e19c7cfe884fdaf044c51dde841f829769e054c7a70b171bbae10",
       "note": "build 1.75"
     },
     {
@@ -604,7 +610,7 @@
     {
       "kind": "module",
       "file": "tsx_amxx.dll",
-      "sha256": "a416766ed5630199d3f9ce0c83c3c13e468a44ff295834848d9649365a5f0932",
+      "sha256": "adb6afb3649ca8a9bbd5fc50653cb8e224a62cf6cdff1631284eb86c79cbce1f",
       "note": "build 1.75"
     }
   ]

@@ -14,6 +14,7 @@
 #include "player.h"
 #include "monsters.h"
 #include "h9_gore.h"
+#include "h9_instance.h" // H9Instance_Apart
 #include "game.h" // h9_corpse_dm
 #define H9UINFO_SERVER
 #include "h9_uinfo.h" // the one-flag userinfo keys, packed in _h9f or not
@@ -95,7 +96,7 @@ static void TellLook(CBasePlayer *pPlayer, CBaseEntity *pBody)
 		if (pEnt == NULL || (pEnt->pev->flags & (FL_FAKECLIENT | FL_PROXY)) != 0)
 			continue;
 		const char *knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9corpse");
-		if (knows == NULL || knows[0] < '1')
+		if (knows == NULL || knows[0] < '1' || H9Instance_Apart(pEnt->pev, pPlayer->pev))
 			continue;
 		MESSAGE_BEGIN(MSG_ONE, gmsgH9Corpse, NULL, pEnt->edict());
 		WRITE_SHORT(ENTINDEX(pBody->edict()));
@@ -114,6 +115,7 @@ CBaseEntity *TSCreateDeadCorpse(CBasePlayer *pPlayer, float lifetime)
 {
 	if ((pPlayer->pev->effects & EF_NODRAW) != 0)
 		return NULL; // @0x70234 gate: no corpse off an already-hidden player
+	H9Actor acts(pPlayer->edict()); // H9: a body of his instance
 	CBaseEntity *pCorpse = CBaseEntity::Create("deadcorpse", pPlayer->pev->origin, pPlayer->pev->angles, NULL);
 	if (!pCorpse)
 		return NULL;

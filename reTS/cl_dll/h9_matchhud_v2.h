@@ -88,7 +88,7 @@ inline void Where(const char* level, char* out, size_t cap)
 	{
 		const char *pre, *mode;
 	} k[] = {{"h9_te_", "TEAM ELIMINATION"}, {"h9_siege_", "SIEGE"}, {"h9_up_", "UPLINK"}, {"h9_as_", "ASSAULT"}, {"h9_ctf_", "CAPTURE THE FLAG"},
-		{"h9_ws_", "WAVE SURVIVAL"}, {"h9_mw_", "MECH WARRIOR"}, {"h9_tdm_", "TEAM DEATHMATCH"}};
+		{"h9_ws_", "WAVE SURVIVAL"}, {"h9_mw_", "MECH WARRIOR"}, {"h9_tdm_", "TEAM DEATHMATCH"}, {"ts_duel_", "DUEL"}};
 	char m[64];
 	MapName(level, m, sizeof(m));
 	const char *mode = "", *map = m;

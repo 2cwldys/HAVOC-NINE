@@ -79,7 +79,7 @@ void EXT_FUNC mutil_LogConsole(plid_t plid, const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	size_t len = Q_vsnprintf(buf, sizeof buf - 1, fmt, ap);
+	size_t len = format_text(buf, sizeof buf - 1, fmt, ap);
 	va_end(ap);
 
 	buf[len] = '\n';
@@ -95,7 +95,7 @@ void EXT_FUNC mutil_LogMessage(plid_t plid, const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
+	format_text(buf, sizeof buf, fmt, ap);
 	va_end(ap);
 
 	ALERT(at_logged, "[%s] %s\n", plid->logtag, buf);
@@ -108,7 +108,7 @@ void EXT_FUNC mutil_LogError(plid_t plid, const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
+	format_text(buf, sizeof buf, fmt, ap);
 	va_end(ap);
 
 	ALERT(at_logged, "[%s] ERROR: %s\n", plid->logtag, buf);
@@ -124,7 +124,7 @@ void EXT_FUNC mutil_LogDeveloper(plid_t plid, const char* fmt, ...)
 
 	va_list ap;
 	va_start(ap, fmt);
-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
+	format_text(buf, sizeof buf, fmt, ap);
 	va_end(ap);
 
 	ALERT(at_logged, "[%s] dev: %s\n", plid->logtag, buf);
@@ -135,7 +135,7 @@ void EXT_FUNC mutil_LogDeveloper(plid_t plid, const char* fmt, ...)
 void EXT_FUNC mutil_CenterSayVarargs(plid_t plid, hudtextparms_t tparms, const char* fmt, va_list ap)
 {
 	char buf[MAX_LOGMSG_LEN];
-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
+	format_text(buf, sizeof buf, fmt, ap);
 
 	mutil_LogMessage(plid, "(centersay) %s", buf);
 

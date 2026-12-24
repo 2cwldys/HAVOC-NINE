@@ -85,6 +85,8 @@ bool CHudTSPowerUp::MsgFunc_PwUp(const char* pszName, int iSize, void* pbuf)
 	{
 		if ((type & TS_PWUP_SUPERJUMP_BIT) != 0)
 			m_bSuperJump = false;
+		if ((type & TS_PWUP_KUNGFU_BIT) != 0) // and with the kung fu bit that one: a duel of specialists is over
+			m_bKungFu = false;
 		return true;
 	}
 	if ((type & (TS_PWUP_KUNGFU_BIT | TS_PWUP_SUPERJUMP_BIT)) == 0)

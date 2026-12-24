@@ -1304,22 +1304,22 @@ void compile_weapons_info()
     SetSpartaWeapon(TSW_FLASHLIGHT, 0.0f, 0.0f, 0.0f, 0.0f);
   }
 
-  // Strategy's five held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit, medpack, sentrykit, satchel). Each
+  // Strategy's six held tools (H9 additions, TS_IsStrategyTool; docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit, medpack, sentrykit, satchel, teleporter). Each
   // row starts as its donor's, whole: the models are the donor's with our tool on its bones, so the hands, the draw, the idle, the
   // bash and the third-person grip ("twohanded") are the donor's. Their own: name, models, no shot (no caliber, clip, fire mode,
   // sound, shell, attachment or zoom), no hold stance, no price (TS_IsNotForSale) and no slot (the owner's rule: they take no room
   // of the kit; GetSpeedBySlots does not feel them). Neither fires a round: CTSGun::PrimaryAttack plays events/h9_stwork.sc instead
   // (TS_STWORK_*), which the client draws and the plugin st_tools hands to st_build (the medpack's, st_medic). Only on a Strategy map
   // (TS_StrategyToolsHere). The medpack's donor is the Glock-18: held in one hand ("onehanded"), its draw and idle.
-  // The sentry kit (h9_sentrykit.cpp) has sequences of its own and counts its kits as a stack (the blades' way: the clip is how many); so has and does the satchel.
-  for (int k = 0; k < 5; k++)
+  // The sentry kit (h9_sentrykit.cpp) has sequences of its own and counts its kits as a stack (the blades' way: the clip is how many); so have and do the satchel and the teleporter kit.
+  for (int k = 0; k < 6; k++)
   {
-    static const tsweapon_t ids[5] = {TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK, TSW_SENTRYKIT, TSW_SATCHEL};
-    static const tsweapon_t donors[5] = {TSW_MAC10, TSW_MP5K, TSW_GLOCK18, TSW_MP5K, TSW_GLOCK18};
-    static const char *const names[5] = {"Sapper's Torch", "Construction Kit", "Medpack", "Sentry Kit", "Satchel"};
-    static const char *const vModels[5] = {"models/h9/v_sapperstorch.mdl", "models/h9/v_buildkit.mdl", "models/h9/v_medpack.mdl", "models/h9/v_sentrykit.mdl", "models/h9/v_satchel.mdl"};
-    static const char *const pModels[5] = {"models/h9/p_sapperstorch.mdl", "models/h9/p_buildkit.mdl", "models/h9/p_medpack.mdl", "models/h9/p_sentrykit.mdl", "models/h9/p_satchel.mdl"};
-    static const char *const wModels[5] = {"models/h9/w_sapperstorch.mdl", "models/h9/w_buildkit.mdl", "models/h9/w_medpack.mdl", "models/h9/w_sentrykit.mdl", "models/h9/w_satchel.mdl"};
+    static const tsweapon_t ids[6] = {TSW_SAPPERSTORCH, TSW_BUILDKIT, TSW_MEDPACK, TSW_SENTRYKIT, TSW_SATCHEL, TSW_TELEPORTER};
+    static const tsweapon_t donors[6] = {TSW_MAC10, TSW_MP5K, TSW_GLOCK18, TSW_MP5K, TSW_GLOCK18, TSW_MP5K};
+    static const char *const names[6] = {"Sapper's Torch", "Construction Kit", "Medpack", "Sentry Kit", "Satchel", "Teleporter"};
+    static const char *const vModels[6] = {"models/h9/v_sapperstorch.mdl", "models/h9/v_buildkit.mdl", "models/h9/v_medpack.mdl", "models/h9/v_sentrykit.mdl", "models/h9/v_satchel.mdl", "models/h9/v_teleporter.mdl"};
+    static const char *const pModels[6] = {"models/h9/p_sapperstorch.mdl", "models/h9/p_buildkit.mdl", "models/h9/p_medpack.mdl", "models/h9/p_sentrykit.mdl", "models/h9/p_satchel.mdl", "models/h9/p_teleporter.mdl"};
+    static const char *const wModels[6] = {"models/h9/w_sapperstorch.mdl", "models/h9/w_buildkit.mdl", "models/h9/w_medpack.mdl", "models/h9/w_sentrykit.mdl", "models/h9/w_satchel.mdl", "models/h9/w_teleporter.mdl"};
     const tsweapon_t id = ids[k];
     s_weapon_info &t = g_weaponInfo[id];
     t = g_weaponInfo[donors[k]];
@@ -1361,10 +1361,10 @@ void compile_weapons_info()
       t.animBlockHold[b] = -1;
     // the torch's whack is the UMP's bash (its stock forward); the others do not bash (0: no coldcock)
     t.iColdCockDamage = k == 0 ? TS_SAPPERSTORCH_WHACK : 0;
-    if (id == TSW_SENTRYKIT || id == TSW_SATCHEL)
+    if (TS_IsPlacedKit(id))
     {
       t.iStackable = 1;               // the weapon bar and the HUD show the clip as a count
-      t.iPellets = id == TSW_SATCHEL ? TS_SATCHEL_MOST : TS_SENTRYKIT_MOST; // the most one may carry
+      t.iPellets = id == TSW_SATCHEL ? TS_SATCHEL_MOST : id == TSW_TELEPORTER ? TS_TELEPORTER_MOST : TS_SENTRYKIT_MOST; // the most one may carry
       t.iIdleAnim = 0;
       for (int b = 0; b < 29; b++)
         t.animBlock[b] = -1; // the donor's numbers mean nothing in our own model

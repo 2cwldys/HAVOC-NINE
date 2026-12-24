@@ -410,6 +410,7 @@ private:
 	int m_iHome[4];     // its own place
 	void LayoutV2(bool on);
 	void PressedV2();
+
 	int SlotUnderMouse(bool* picture);
 	void ToggleMute(int player);
 	int m_iSpecPlayers[MAX_PLAYERS_HUD];
@@ -465,6 +466,7 @@ public:
 
 	// InputSignal overrides.
 public:
+	bool ShowsV2() const { return m_bV2; }
 	void mousePressed(MouseCode code, Panel* panel) override;
 	void mouseDoublePressed(MouseCode code, Panel* panel) override; // H9 PROFILES
 	void cursorMoved(int x, int y, Panel* panel) override;

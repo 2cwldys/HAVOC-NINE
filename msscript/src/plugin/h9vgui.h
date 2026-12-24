@@ -23,6 +23,8 @@
 #define H9V_MAX_CTRLS 48
 
 bool MSSheet_Supported(edict_t *pEdict); // the player's game draws H9 VGUI
+// It does, with h9_customvgui on (_h9look 1): a line that a panel shows as well goes to his console alone. With 0, or an older game, he keeps it
+bool MSNote_Quiet(edict_t *pEdict);
 // A message to one player: the op and the panel's id; the caller writes the rest and ends it (MESSAGE_END)
 void MSVgui_Begin(edict_t *pEdict, int Op, const char *pszId);
 // A notice over a progress bar (h9_vgui.inc h9vgui_notice_bar): Permille 0 to 1000, y in thousandths of the screen. False: this player's game draws none

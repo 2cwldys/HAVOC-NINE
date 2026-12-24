@@ -3,6 +3,7 @@
 #include <fakemeta>
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
+#include <h9_uinfo> // h9_look_on: his game has h9_customvgui on
 #define ARPVGUI_PAGED
 #include <ApolloRP_VGui>
 #include <ApolloRP_H9Ctx>
@@ -123,7 +124,7 @@ say(id,const fmt[],any:...)
 	client_print(id,print_chat,"%s",text)
 }
 
-// The same on his screen, in a panel of its own, and in the chat
+// The same on his screen, in a panel of its own; in the chat only for a game that draws no panel (the console keeps it)
 pop(id,bool:good,const fmt[],any:...)
 {
 	static text[160]
@@ -135,7 +136,10 @@ pop(id,bool:good,const fmt[],any:...)
 		h9vgui_notice(id,"arptags.note",H9V_NOTICE_BANNER,text,5.0,0.5,200,160,255,-1.0,0.3)
 	else
 		h9vgui_notice(id,"arptags.note",H9V_NOTICE_BANNER,text,5.0,0.5,255,200,120,-1.0,0.3)
-	say(id,"%s",text)
+	if(h9vgui_supported(id) && h9_look_on(id))
+		client_print(id,print_console,"[ARP] %s",text)
+	else
+		say(id,"%s",text)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- for other plugins

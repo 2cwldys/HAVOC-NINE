@@ -7,8 +7,8 @@ show on it as on any gun. The phaser in others' hands and on the ground is EntMo
 
   build\models.mjs                 node export-weapons/entmover/build/models.mjs [--out folder] [--at x,y,z] [--scale n] [--wide n] [--turn pitch,yaw]
                                    takes v_glock18.mdl's arms and draw, empties the gun out of it, puts the phaser on its bone with SMAK, and parks
-                                   the left arm below the picture, as the held flashlight does (the wrist raise needs it there). The thumb lies
-                                   just behind the white buttons: --at and --scale move the phaser in the hand
+                                   the left arm below the picture, as the held flashlight does (the wrist raise needs it there). The handle
+                                   runs down through the fist, the thumb beside its ribs, the body clear of the hand: --at and --scale move the phaser in the hand
   ts\models\h9\v_entmover.mdl      the result: sequences 0 to 8 stand still, 9 draws, 10 puts away
 
 After a change: copy it to H9XASH\ts\models\h9 and xash3d-h9-patches\overlay\ts\models\h9, make the default hands' copy (node

@@ -32,6 +32,21 @@ again (git apply), in this order.
                       The comparison is exact now. Also: a frame whose saved globals lie at
                       offset 0 is read right (the instruction has no displacement then).
 
+  h9-smallfixes.patch
+                      Small faults, after the fixes of Metamod-P v1.21p119 by Jussi
+                      Kivilinna (jkivilin) and [APG]RoboCop
+                      (https://github.com/Bots-United/metamod-p, pull requests 115 and
+                      117), written for this code. metamod\src\utils.cpp, format_text: a
+                      text too long for its buffer is cut and ended, wherever Metamod
+                      formats one (the console, the log, a client's console, the texts of
+                      the engine's functions); Windows left it without an end, and a line
+                      feed was then written outside the buffer. mplugin.cpp: two error
+                      messages named no plugin. osdep_linkent_win32.cpp: memory that could
+                      not be had is told, not used. metamod.cpp: a game folder with no
+                      slash in its path still has a name. Safer, not faster: Metamod-P's
+                      speed work is for its own hooks, and Metamod-R already calls a hooked
+                      function directly.
+
 Building (Windows): msvc\metamod.sln, Release|Win32, with the toolset of the Visual
 Studio at hand (/p:PlatformToolset=v145 for Visual Studio 2026; the project names only
 v120 to v142). Output: msvc\Release\metamod.dll. Interface version 5:13, the one

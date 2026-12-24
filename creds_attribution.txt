@@ -234,6 +234,11 @@
   RCBotOld
       agprobocop, wootguy, jpiolho, Cheeseh
 
+      Also      the fixes, the bursts and the grenade dodging of RCBot
+                v1.51b14 by [APG]RoboCop, fitted to H9's weapons and to 128
+                players
+      See       https://github.com/APGRoboCop/rcbotold/releases/tag/v1.51b14
+
   Compts ELO plugin backend
       xjiro
 
@@ -377,6 +382,22 @@
                 holders ask
       Changes   played backwards
 
+  "Analog Caves" and "Echoless Footsteps", in the main menu and in the
+  ambient music of the matches
+      GoatBoy, from "A Legion EP"
+
+      Files     ts\sound\music\analogcaves.mp3,
+                ts\sound\music\echolessfootsteps.mp3
+      Changes   none
+
+  "Oriental Somber", in the Duel dojo
+      Tozan
+
+      Files     ts\sound\h9\dojo\music.wav
+      Source    opengameart.org/content/oriental-somber
+      Licence   CC0 1.0 (public domain)
+      Changes   its first 110 seconds, levelled, as a loop with a pause
+
   "Surviving Hope"
       2cwldys
 
@@ -429,6 +450,9 @@
       Kivilinna
 
       Licence   GPLv3
+      Also      small fixes after Metamod-P v1.21p119 by Jussi Kivilinna
+                (jkivilin) and [APG]RoboCop
+      See       https://github.com/Bots-United/metamod-p/releases/tag/v1.21p119
 
   AmxxEasyHttp, the web requests of the server plugins
       Igor Minin

@@ -37,6 +37,7 @@
 #include "h9_sthud.h" // H9 Strategy: the clusters in the command look
 #include "../dlls/ts_weapon_info.h" // get_weapon_info, get_ammo_info
 #include "ms/weaponslots.h"        // MSSlots_HeldName: the adventure item a TS weapon stands in for
+#include "h9_blade_hud.h" // H9: the katana's directional fight
 
 #include <stdio.h>
 
@@ -168,7 +169,7 @@ void CHudTSAmmo::Think()
 		m_iLastKeyBits = gHUD.m_iKeyBits;
 	}
 
-	if (m_flMeleeBar < 100.0f)
+	if (m_flMeleeBar < 100.0f && !H9Blade_Rests()) // H9: not while a katana is raised or on guard, nor just after a cut
 	{
 		extern float g_flClientSlow; // ts_powerup_hud.cpp — the eased local slow factor
 		float dt = (float)gHUD.m_flTimeDelta * (g_flClientSlow < 0.01f ? 0.01f : g_flClientSlow);
@@ -222,13 +223,14 @@ void CHudTSAmmo::Think()
 	// the melee bar breathe2.wav starts at 0.7 (it is loop-marked, so it keeps going); back at 50 it
 	// fades, 0.005 a frame, re-sent with SND_CHANGE_VOL, and stops at 0. Falling below 50 while it
 	// fades starts it again at 0.7. Channel 502, attenuation 0.8, pitch 25 + 75 x the slow factor,
-	// +-5.
+	// +-5. H9: TS's sample is a woman's voice, for everybody; a woman keeps it, a man and a droid each have
+	// their own (OwnBreath), and its pitch is one for each time he is out of breath, not a new one a frame.
 	if (m_flMeleeBar < 50.0f)
 	{
 		if (m_iBreathState == 0 || m_iBreathState == 1)
 		{
 			m_flBreathVolume = 0.7f;
-			PlayLoop(502, "player/breathe2.wav", m_flBreathVolume, m_iBreathState == 1 ? TS_SND_CHANGE_VOL : 0);
+			PlayBreath(m_flBreathVolume, m_iBreathState == 1 ? TS_SND_CHANGE_VOL : 0);
 			m_iBreathState = 2;
 		}
 	}
@@ -240,8 +242,60 @@ void CHudTSAmmo::Think()
 		if (m_flBreathVolume <= 0.0f)
 			m_iBreathState = 0;
 		else
-			PlayLoop(502, "player/breathe2.wav", m_flBreathVolume, TS_SND_CHANGE_VOL);
+			PlayBreath(m_flBreathVolume, TS_SND_CHANGE_VOL);
 	}
+}
+
+// H9: the breathing of whom he plays, by his model's name, with the words h9_tts.sma knows a voice by; null: the game has no such file
+static const char* OwnBreath()
+{
+	static const char* const s_files[3] = {"h9/breath/man.wav", "player/breathe2.wav", "h9/breath/droid.wav"};
+	static int s_have = -1;
+	if (s_have < 0)
+	{
+		s_have = 1;
+		for (const char* f : s_files)
+		{
+			char path[64];
+			snprintf(path, sizeof(path), "sound/%s", f);
+			byte* p = gEngfuncs.COM_LoadFile(path, 5, nullptr);
+			if (p == nullptr)
+				s_have = 0;
+			else
+				gEngfuncs.COM_FreeFile(p);
+		}
+	}
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (s_have == 0 || me == nullptr || me->index < 1 || me->index > MAX_PLAYERS_HUD)
+		return nullptr;
+	char name[64] = "";
+	const char* model = g_PlayerInfoList[me->index].model;
+	for (int i = 0; model != nullptr && model[i] != 0 && i < 63; i++)
+		name[i] = (char)tolower((unsigned char)model[i]), name[i + 1] = 0;
+	for (const char* w : {"mech", "ed209", "droid", "robo", "_bot"})
+		if (strstr(name, w) != nullptr)
+			return s_files[2];
+	for (const char* w : {"fem", "woman", "women", "girl", "lady"})
+		if (strstr(name, w) != nullptr)
+			return s_files[1];
+	return s_files[0];
+}
+
+void CHudTSAmmo::PlayBreath(float volume, int flags)
+{
+	extern float g_flClientSlow;
+	static const char* s_file;
+	static int s_jitter;
+	if (flags == 0) // it starts: his model may have changed since the last time
+	{
+		s_file = OwnBreath();
+		s_jitter = gEngfuncs.pfnRandomLong(-3, 3);
+	}
+	cl_entity_t* lp = gEngfuncs.GetLocalPlayer();
+	if (s_file == nullptr || lp == nullptr)
+		PlayLoop(502, "player/breathe2.wav", volume, flags);
+	else
+		gEngfuncs.pEventAPI->EV_PlaySound(lp->index, lp->origin, 502, s_file, volume, 0.8f, flags, s_jitter + 25 + (int)(g_flClientSlow * 75.0f));
 }
 
 // The heartbeat's and the breathing's sound: on the local player, attenuation 0.8, pitch 25 + 75 x
@@ -294,7 +348,7 @@ bool CHudTSAmmo::Draw(float flTime)
 		return true;
 	if (m_iWeaponType == 0)
 	{
-		if (H9StHud_On())
+		if (H9StHud_Parts())
 			H9StHud_Weapon(0, 0, 0, "", "", 0, 0, m_flMeleeBar);
 		else
 			DrawKungFu();
@@ -305,7 +359,7 @@ bool CHudTSAmmo::Draw(float flTime)
 
 	static const char* const s_mode[6] = {"#HUD_FullAuto", "#HUD_SemiAuto", "#HUD_Burst", "#HUD_PumpAction", "#HUD_FreeSemi", "#HUD_FreeFull"};
 	const int mode = (m_iFireMode >= 1 && m_iFireMode <= 5) ? m_iFireMode : 0;
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 	{
 		const s_weapon_info* gun = get_weapon_info((tsweapon_t)m_iWeaponType);
 		const bool rocket = TS_IsRocketWeapon(m_iWeaponType);

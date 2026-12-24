@@ -22,6 +22,7 @@ const KEYS = new Map([
   ["assault", "Assault"],
   ["ctf", "Capture the Flag"],
   ["strategy", "Strategy"],
+  ["duel", "Duel"],
   ["legacy", "Legacy Roleplay"],
 ]);
 
@@ -43,6 +44,7 @@ const MAP_PREFIXES = [
   ["h9_tdm_", "Team Deathmatch"],
   ["h9_ctb_", "Capture the Briefcase"],
   ["h9_ctf_", "Capture the Flag"],
+  ["ts_duel_", "Duel"],
 ];
 
 // A roleplay map, as ts_matchmode's roleplay_map() has it: rp_ or tsrp_ at the start, _rp_ or

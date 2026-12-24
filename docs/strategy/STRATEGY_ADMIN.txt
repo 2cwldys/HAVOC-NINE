@@ -12,7 +12,7 @@ WHAT STRATEGY NEEDS
 -------------------
 
  * The H9 game libraries (mp.dll and client.dll built for this branch) and the H9XASH engine. Vehicles, the Sapper's Torch, the
-   construction kit, the medpack and the sentry kit are made by the game library and exist on h9_st_ maps only.
+   construction kit, the medpack, the sentry kit and the teleporter are made by the game library and exist on h9_st_ maps only.
  * The plugin set. The Strategy preset's plugin list (H9XASH\presets\plugins.Strategy.ini) loads, besides the usual admin
    plugins and the match-mode core:
 
@@ -21,6 +21,7 @@ WHAT STRATEGY NEEDS
      st_loadout          kits and the spawn screen        st_build        buildings, research, razing
      st_tools            reads the torch and kit events   st_medic        the medpack
      st_sentry           the Engineer's sentry turret
+     st_tpad             the teleporters
      st_factory          the factory and depot            st_vmod         vehicle models by cvar
      st_bots             bot fill: makes way for people
      st_forcewave        the commander's forced respawn wave
@@ -146,6 +147,11 @@ TOWERS AND GUNS (STRATEGY_BUILDINGS.txt)
   Anti-Tank Gun: st_atgun 1, st_atgun_max 4, st_atgun_damage 850, st_atgun_reload 5, st_atgun_range 3000, st_atgun_spread 0.3,
   st_atgun_splash 60, st_atgun_radius 120, st_atgun_turn 40, st_atgun_aim_time 1.0, st_atgun_man 2. Not tried in a game
   Anti-Air Tower: st_aa_tower_max 2, st_aa_tower_reload 8
+
+THE TELEPORTERS (st_tpad.amxx; STRATEGY.txt 5.1b)
+  st_tpad 1 (0: only the Engineer's pad under his feet, as before), st_tpad_carry 2 (a player's at a time), st_tpad_engineer 1 (free for
+  Combat Engineers), st_tpad_cost 60 (at an Armory, for the others). A side's most: the last number of st_cost pad (16).
+  The pads themselves: tsm_transporter_hp 200, tsm_transporter_resist 0.5, tsm_transporter_cooldown 3; tsm_transporter 0 takes them away.
 
 THE ENGINEER'S SENTRY (st_sentry.amxx; STRATEGY.txt 5.1 and 18.5)
   st_sentry_carry 2, st_sentry_respawn_restock 1, st_sentry_hp 400, st_sentry_resist 0.5, st_sentry_range 1200,
@@ -428,7 +434,7 @@ through cvars only, and only on a map it claimed. At the map's end each is put b
   tsm_live_gate                 1        ts_strategy   only when it was 0: the match mode never starts the match itself
   tsm_classchange               0        st_loadout    the match mode's class menu is never offered
   tsm_medic_range               0        st_medic      the Medic perk's E-heal is off; the medpack is the one heal
-  tsm_transporter_per_engineer  64       st_build      only for the moment a pad is placed
+  tsm_transporter_per_engineer  64       st_build      only for the moment a pad is placed with st_tpad 0
 
 A server.cfg or mapconfig line for these is overridden on a Strategy map and back in force on the next map. The warmup bar
 shows the lobby's line ("STRATEGY LOBBY -- MATCH IN 63 s"), written by ts_strategy. A running Strategy match with nobody on

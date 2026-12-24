@@ -62,6 +62,11 @@ void MSSlots_VidInit()
 	H9Sheen_VidInit();
 }
 
+bool MSSlots_On()
+{
+	return s_state.on;
+}
+
 int MSSlots_Column(int t, int tsColumn)
 {
 	return msslots::Column(s_state, t, tsColumn);

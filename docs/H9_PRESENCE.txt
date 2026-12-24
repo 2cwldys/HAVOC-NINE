@@ -59,7 +59,7 @@
  at a map's start as well. A report holds:
    * the map, and the mode named the way the Discord card names it (Team
      Elimination, Siege, Capture the Uplink, Wave Survival, Mech Warrior,
-     Assault, Capture the Flag, Strategy, Roleplay, Match Mode, Deathmatch), with the mode's progress where
+     Assault, Capture the Flag, Strategy, Duel, Roleplay, Match Mode, Deathmatch), with the mode's progress where
      there is one ("Siege - Insurgents attacking: 2 of 5 objectives", "Assault
      - points: Middle Sea Republic 2, Insurrectionists 1 of 5"). Its sides go by the
      names the game itself shows (h9_presence 1.7): entries 1 and 2 of

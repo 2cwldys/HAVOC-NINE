@@ -71,6 +71,7 @@ weapon_t weaponData[] = {
 	{ 1,"Sentry Kit","sentry_kit",1 }, // 50, H9's reTS Strategy turret in the hands, no hit (it is placed): TSWEAPON_SENTRYKIT
 	{ 1,"Satchel","satchel",1 }, // 51, H9's reTS Strategy satchel in the hand, no hit (the charge is an entity of its own): TSWEAPON_SATCHEL
 	{ 1,"Entity Mover","entity_mover",1 }, // 52, H9's reTS: EntMod's phaser in the hand, no hit: TSWEAPON_ENTMOVER
+	{ 1,"Teleporter","teleporter",1 }, // 53, H9's reTS: Strategy's teleporter kit, no hit: TSWEAPON_TELEPORTER
 	{ 1,"Kung Fu","kung_fu",2 }, // TSWEAPON_KUNGFU_STATS: kung fu's own stats, slot 0 holds every weapon's 
 };
 

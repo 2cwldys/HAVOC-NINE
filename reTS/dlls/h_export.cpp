@@ -24,6 +24,7 @@
 #include "util.h"
 
 #include "cbase.h"
+#include "h9_instance.h"
 
 #undef DLLEXPORT
 #ifdef WIN32
@@ -36,4 +37,5 @@ extern "C" void DLLEXPORT GiveFnptrsToDll(enginefuncs_t* pengfuncsFromEngine, gl
 {
 	memcpy(&g_engfuncs, pengfuncsFromEngine, sizeof(enginefuncs_t));
 	gpGlobals = pGlobals;
+	H9Instance_Init(); // H9
 }

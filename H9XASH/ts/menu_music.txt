@@ -14,3 +14,5 @@ prophecy_theme.mp3
 rachels_song.mp3
 surviving_hope.mp3
 yellowplanetreversed.mp3
+analogcaves.mp3
+echolessfootsteps.mp3

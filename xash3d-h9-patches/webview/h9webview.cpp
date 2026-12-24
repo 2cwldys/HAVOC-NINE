@@ -9,7 +9,7 @@ missing or fails, the engine shows the page's picture or text and an OPEN PAGE b
 
 The view is locked down:
   * a private (InPrivate) session: no cookies, storage or history are kept. The browser's own
-    files live in <this DLL's folder>\webview2\data;
+    files live in <this DLL's folder>\webview2\data (data2 and on when another game has it);
   * no host objects and no web messages: the page has no way into the game (havoc9.org's mods
     pages may send one kind of message, below);
   * downloads cancelled; every permission request denied (camera, microphone, location,
@@ -699,6 +699,9 @@ struct View
 
 	bool mods = false;    // Browse Content: kMods and nothing else, with messages
 	std::string ticket;   // for kEnter, once
+	std::wstring runtime; // what its browser is started with, and which of the folders it has
+	ComPtr<ICoreWebView2EnvironmentOptions> options;
+	int folder = 0;
 	ULONGLONG clicked = 0; // when the engine last passed a click on (H9WV_Click)
 
 	bool closed = false;
@@ -1163,6 +1166,53 @@ void ControllerReady( const std::shared_ptr<View> &v, ICoreWebView2Controller *c
 		v->Fail( "WebView2 refused the address" );
 }
 
+// The browser in a folder of its own: webview2\data, or data2 to data8 while another holds it. Every game's browser runs with options of
+// its own (the proxy's port), and WebView2 refuses a folder in use with other options, here or when the view is made: a second game on
+// this machine, or the one closed a moment ago whose browser is still on its way out.
+const int kFolders = 8;
+
+void EnvironmentReady( const std::shared_ptr<View> &v, ICoreWebView2Environment *env );
+
+bool NextFolder( const std::shared_ptr<View> &v, HRESULT hr );
+
+HRESULT EnvironmentStart( const std::shared_ptr<View> &v )
+{
+	const std::wstring name = v->folder ? L"webview2\\data" + std::to_wstring( v->folder + 1 ) : std::wstring( L"webview2\\data" );
+	std::weak_ptr<View> weak = v;
+
+	return CreateCoreWebView2EnvironmentWithOptions( v->runtime.empty() ? nullptr : v->runtime.c_str(), Beside( name.c_str()).c_str(), v->options.Get(),
+		Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+		[weak]( HRESULT result, ICoreWebView2Environment *env ) -> HRESULT
+		{
+			auto view = weak.lock();
+
+			if( !view || view->closed )
+				return S_OK;
+
+			if( SUCCEEDED( result ) && env )
+				EnvironmentReady( view, env );
+			else if( !NextFolder( view, result ))
+				view->Fail( result == HRESULT_FROM_WIN32( ERROR_FILE_NOT_FOUND ) ? std::string( "no WebView2 runtime" ) :
+					"WebView2 did not start (0x" + HexResult( result ) + ")" );
+			return S_OK;
+		} ).Get());
+}
+
+// true: this folder is another's, and the next one is being tried
+bool NextFolder( const std::shared_ptr<View> &v, HRESULT hr )
+{
+	if( hr != HRESULT_FROM_WIN32( ERROR_INVALID_STATE ) && hr != HRESULT_FROM_WIN32( ERROR_BUSY ))
+		return false;
+
+	if( v->folder + 1 >= kFolders )
+		return false;
+
+	v->folder++;
+	v->env.Reset();
+	hr = EnvironmentStart( v );
+	return SUCCEEDED( hr ) || NextFolder( v, hr );
+}
+
 void EnvironmentReady( const std::shared_ptr<View> &v, ICoreWebView2Environment *env )
 {
 	ComPtr<ICoreWebView2Environment10> env10;
@@ -1203,7 +1253,8 @@ void EnvironmentReady( const std::shared_ptr<View> &v, ICoreWebView2Environment 
 
 			if( FAILED( result ) || !controller )
 			{
-				view->Fail( "WebView2 could not make the view (0x" + HexResult( result ) + ")" );
+				if( !NextFolder( view, result ))
+					view->Fail( "WebView2 could not make the view (0x" + HexResult( result ) + ")" );
 				return S_OK;
 			}
 
@@ -1211,7 +1262,7 @@ void EnvironmentReady( const std::shared_ptr<View> &v, ICoreWebView2Environment 
 			return S_OK;
 		} ).Get());
 
-	if( FAILED( hr ))
+	if( FAILED( hr ) && !NextFolder( v, hr ))
 		v->Fail( "WebView2 could not start the view" );
 }
 
@@ -1308,9 +1359,8 @@ static void *Open( void *parent, const char *url, const char *ticket, int flags,
 	}
 
 	std::wstring runtime = RuntimeFolder();
-	std::wstring data = Beside( L"webview2\\data" );
 
-	if( data.empty())
+	if( Beside( L"webview2" ).empty())
 	{
 		Copy( why, whysize, "no folder for the browser's files" );
 		return nullptr;
@@ -1367,28 +1417,13 @@ static void *Open( void *parent, const char *url, const char *ticket, int flags,
 	view->mods = ticket != nullptr;
 	view->ticket = ticket ? ticket : "";
 
-	std::weak_ptr<View> weak = view;
+	view->runtime = runtime;
+	view->options = options;
 
-	HRESULT hr = CreateCoreWebView2EnvironmentWithOptions( runtime.empty() ? nullptr : runtime.c_str(), data.c_str(), options.Get(),
-		Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
-		[weak]( HRESULT result, ICoreWebView2Environment *env ) -> HRESULT
-		{
-			auto v = weak.lock();
+	HRESULT hr = EnvironmentStart( view );
 
-			if( !v || v->closed )
-				return S_OK;
-
-			if( FAILED( result ) || !env )
-			{
-				if( result == HRESULT_FROM_WIN32( ERROR_FILE_NOT_FOUND ))
-					v->Fail( "no WebView2 runtime" );
-				else v->Fail( "WebView2 did not start (0x" + HexResult( result ) + ")" );
-				return S_OK;
-			}
-
-			EnvironmentReady( v, env );
-			return S_OK;
-		} ).Get());
+	if( FAILED( hr ) && NextFolder( view, hr ))
+		hr = S_OK;
 
 	if( FAILED( hr ))
 	{

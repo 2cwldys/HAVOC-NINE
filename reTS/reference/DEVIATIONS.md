@@ -554,6 +554,39 @@ EntMod's phaser is a weapon of the game: it is held, kept, switched to and from,
 `h9_entmover <slot> <1|0>` gives and takes it; `h9_entmover_answer` says what came of it. EntMod calls it after its own check of who may. TSX counts
 weapons up to 52, so its slots for custom weapons begin one later. Code: `dlls/h9_entmover.cpp`, `dlls/ts_weapon_info.cpp`. 2026-12-23.
 
+### The teleporter kit (weapon 53)
+
+Strategy's transporter pad, held in the hands before it is laid, as the sentry kit (50) is: it neither shoots nor strikes, is never dropped, sold
+or picked up, and its count is how many are carried. The server command `h9_teleporter_set <slot> <count> [select|place]` gives and takes it; the
+cvar `h9_teleporter` is 1 when its models are on the server. Who has how many is the plugin's (`st_tpad.sma`). TSX counts weapons up to 53, so its
+slots for custom weapons begin one later. Code: `dlls/h9_sentrykit.cpp`, `dlls/ts_weapon_info.cpp`. 2026-12-24.
+
+### The katana's aimed cuts and held guard: h9_blade (server cvar, default 1; server and client)
+
+The attack key raises the katana and letting go of it cuts, from the left, the right, above, or as a thrust; a quick cut does 0.3 times TS's
+damage, a held one up to 1.6 times. The right mouse button and the reload key hold a guard that stops only what comes from its side; the throw
+is guard and middle mouse. Two cuts at the same moment clash and hurt nobody. Cuts, guards and blocks take from TS's melee bar, and with none
+left the next blow takes the katana away. The rule is `common/h9_blade.h`, the server's half `dlls/h9_blade.cpp`, called from `ts_gun.cpp`.
+The backward sweep, the crouched and stunt slashes, the quick airborne one from above, punches, kicks and the disarm are TS's; the other cuts in a jump keep the jump and move the arms alone. `h9_blade 0` is TS's own katana and knives.
+The combat knife and the seal knife hold the same guard with one hand, and are thrown by guard and middle mouse; their stabs are TS's, key held or
+not. A knife's guard on the right side leaves a katana's blow the difference of the two blades' damage and parries nothing. It holds in every mode; in Adventure msscript
+asks for it by name (`H9Blade_On`, `H9Blade_Weight`, `H9Blade_Leaves`). `cl_dll/tests/blade_test.cpp` checks the rule.
+
+### The breathing when out of stamina (client)
+
+TS plays `player/breathe2.wav`, one woman's voice, for everybody. Here a woman keeps it, and a man and a droid each have their own, `sound/h9/breath/`, picked by
+the name of the player's model (`cl_dll/ts_ammo.cpp`, OwnBreath); `modelling/make-breath-sounds.py` makes them. Without the files TS's plays. 2026-12-24.
+
+### The light about whoever is healed: h9_healfx (server cvar, default 1; server and client)
+
+TS shows nothing when a player gains health. `dlls/h9_heal.cpp` sends `H9Heal` to the H9 clients that can see him, `cl_dll/h9_healfx.cpp` draws
+it. Not on Strategy maps. `h9_healfx 0` is TS's way. 2026-12-24.
+
+### Instances (server and client)
+
+Players of different instances (`pev->groupinfo`, set by a plugin; `dlls/h9_instance.cpp`) neither see, touch, hear nor slow each other. Only
+the Duel mode (`src/ts_duel.sma`) sets it. Where nobody does, everything is as before.
+
 ### Enter while spectating (client)
 
 In TS 3.0's client Enter opens the team menu for a spectator. On a roleplay map, and where msscript runs an adventure

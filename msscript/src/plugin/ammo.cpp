@@ -154,7 +154,7 @@ static const tsgun_t s_Weapons[] = {
 #undef P
 #undef S
 #undef H
-#define AMMO_TSW_MAX 53 // TS's ids 0..52 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana, 46 the flashlight, 47 to 51 Strategy's tools, 52 EntMod's entity mover: no rounds)
+#define AMMO_TSW_MAX 54 // TS's ids 0..53 (24 the grenade, 25 and 35 knives, 29 the flag, 34 the katana, 46 the flashlight, 47 to 51 Strategy's tools, 52 EntMod's entity mover, 53 Strategy's teleporter kit: no rounds)
 #define AMMO_GUNS (sizeof(s_Weapons) / sizeof(s_Weapons[0]))
 
 static const tsgun_t *TSGun(int Id)

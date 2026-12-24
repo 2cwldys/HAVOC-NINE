@@ -1,0 +1,265 @@
+diff --git a/metamod/src/callback_jit.cpp b/metamod/src/callback_jit.cpp
+index f18bc1005..6bff871dd 100644
+--- a/metamod/src/callback_jit.cpp
++++ b/metamod/src/callback_jit.cpp
+@@ -83,7 +83,7 @@ void CForwardCallbackJIT::naked_main()
+ 			lea(eax, dword_ptr[esp + strbuf_offset]); // buf ptr
+ 		else
+ 			mov(eax, esp);
+-		mov(ecx, size_t(Q_vsnprintf));
++		mov(ecx, size_t(format_text));
+ 
+ 		push(edx);
+ 		push(dword_ptr[ebp + first_arg_offset + (m_jitdata->args_count - 1) * sizeof(int)]); // last arg of pfn (format string)
+@@ -330,7 +330,7 @@ void CForwardCallbackJIT::jit_debug(const char* format, ...)
+ 	char string[1024] = "";
+ 
+ 	va_start(argptr, format);
+-	Q_vsnprintf(string, sizeof string, format, argptr);
++	format_text(string, sizeof string, format, argptr);
+ 	va_end(argptr);
+ 
+ 	char* memory_leak = Q_strdup(string); // yes, I'm lazy
+diff --git a/metamod/src/log_meta.cpp b/metamod/src/log_meta.cpp
+index 3d0678b15..022e2dec5 100644
+--- a/metamod/src/log_meta.cpp
++++ b/metamod/src/log_meta.cpp
+@@ -26,7 +26,7 @@ void META_CONS(const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	size_t len = Q_vsnprintf(buf, sizeof buf - 1, fmt, ap);
++	size_t len = format_text(buf, sizeof buf - 1, fmt, ap);
+ 	va_end(ap);
+ 
+ 	buf[len] = '\n';
+@@ -83,7 +83,7 @@ void NOINLINE META_DEBUG_(int level, const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
++	format_text(buf, sizeof buf, fmt, ap);
+ 	va_end(ap);
+ 
+ 	ALERT(at_logged, "[META] (debug:%i) %s\n", level, buf);
+@@ -96,7 +96,7 @@ void META_CLIENT(edict_t* pEntity, const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	size_t len = Q_vsnprintf(buf, sizeof buf - 1, fmt, ap);
++	size_t len = format_text(buf, sizeof buf - 1, fmt, ap);
+ 	va_end(ap);
+ 
+ 	buf[len] = '\n';
+@@ -122,7 +122,7 @@ void buffered_ALERT(MLOG_SERVICE service, ALERT_TYPE atype, const char* prefix,
+ 	char buf[MAX_LOGMSG_LEN];
+ 
+ 	if (g_engfuncs.pfnAlertMessage) {
+-		Q_vsnprintf(buf, sizeof buf, fmt, ap);
++		format_text(buf, sizeof buf, fmt, ap);
+ 		ALERT(atype, "%s %s\n", prefix, buf);
+ 		return;
+ 	}
+@@ -137,7 +137,7 @@ void buffered_ALERT(MLOG_SERVICE service, ALERT_TYPE atype, const char* prefix,
+ 	msg->service = service;
+ 	msg->atype = atype;
+ 	msg->prefix = prefix;
+-	Q_vsnprintf(msg->buf, sizeof buf, fmt, ap);
++	format_text(msg->buf, sizeof msg->buf, fmt, ap);
+ 	msg->next = nullptr;
+ 
+ 	if (!g_messageQueueEnd) {
+diff --git a/metamod/src/mdebug.cpp b/metamod/src/mdebug.cpp
+index 83eb30dc9..a940c44d0 100644
+--- a/metamod/src/mdebug.cpp
++++ b/metamod/src/mdebug.cpp
+@@ -6,7 +6,7 @@ void mdebug_to_file(const char* fmt, ...)
+ 
+ 	va_list argptr;
+ 	va_start(argptr, fmt);
+-	Q_vsnprintf(buf, sizeof buf, fmt, argptr);
++	format_text(buf, sizeof buf, fmt, argptr);
+ 	va_end(argptr);
+ 
+ 	FILE* fp = fopen("mdebug.log", "a");
+diff --git a/metamod/src/metamod.cpp b/metamod/src/metamod.cpp
+index 60276d669..5b9db96b9 100644
+--- a/metamod/src/metamod.cpp
++++ b/metamod/src/metamod.cpp
+@@ -299,6 +299,10 @@ bool meta_init_gamedll()
+ 		if (cp) {
+ 			Q_strlcpy(g_GameDLL.name, cp + 1);
+ 		}
++		else {
++			// a path with no slash ("D:game")
++			Q_strlcpy(g_GameDLL.name, gamedir);
++		}
+ 	}
+ 	else {
+ 		// New style; GET_GAME_DIR returned game name.  Copy this into our
+diff --git a/metamod/src/mplugin.cpp b/metamod/src/mplugin.cpp
+index fb8e89d28..9c029da1c 100644
+--- a/metamod/src/mplugin.cpp
++++ b/metamod/src/mplugin.cpp
+@@ -943,7 +943,7 @@ bool MPlugin::attach(PLUG_LOADTIME now)
+ 	if (g_GameDLL.funcs.dllapi_table && !m_gamedll_funcs.dllapi_table) {
+ 		m_gamedll_funcs.dllapi_table = (DLL_FUNCTIONS *)malloc(sizeof(DLL_FUNCTIONS));
+ 		if (!m_gamedll_funcs.dllapi_table) {
+-			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for dllapi_table");
++			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for dllapi_table", m_desc);
+ 			return false;
+ 		}
+ 		Q_memcpy(m_gamedll_funcs.dllapi_table, g_GameDLL.funcs.dllapi_table, sizeof(DLL_FUNCTIONS));
+@@ -951,7 +951,7 @@ bool MPlugin::attach(PLUG_LOADTIME now)
+ 	if (g_GameDLL.funcs.newapi_table && !m_gamedll_funcs.newapi_table) {
+ 		m_gamedll_funcs.newapi_table = (NEW_DLL_FUNCTIONS *)malloc(sizeof(NEW_DLL_FUNCTIONS));
+ 		if (!m_gamedll_funcs.newapi_table) {
+-			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for newapi_table");
++			META_ERROR("dll: Failed attach plugin '%s': Failed malloc() for newapi_table", m_desc);
+ 			return false;
+ 		}
+ 		Q_memcpy(m_gamedll_funcs.newapi_table, g_GameDLL.funcs.newapi_table, sizeof(NEW_DLL_FUNCTIONS));
+diff --git a/metamod/src/mutil.cpp b/metamod/src/mutil.cpp
+index 000edeb4c..a0c00424b 100644
+--- a/metamod/src/mutil.cpp
++++ b/metamod/src/mutil.cpp
+@@ -79,7 +79,7 @@ void EXT_FUNC mutil_LogConsole(plid_t plid, const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	size_t len = Q_vsnprintf(buf, sizeof buf - 1, fmt, ap);
++	size_t len = format_text(buf, sizeof buf - 1, fmt, ap);
+ 	va_end(ap);
+ 
+ 	buf[len] = '\n';
+@@ -95,7 +95,7 @@ void EXT_FUNC mutil_LogMessage(plid_t plid, const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
++	format_text(buf, sizeof buf, fmt, ap);
+ 	va_end(ap);
+ 
+ 	ALERT(at_logged, "[%s] %s\n", plid->logtag, buf);
+@@ -108,7 +108,7 @@ void EXT_FUNC mutil_LogError(plid_t plid, const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
++	format_text(buf, sizeof buf, fmt, ap);
+ 	va_end(ap);
+ 
+ 	ALERT(at_logged, "[%s] ERROR: %s\n", plid->logtag, buf);
+@@ -124,7 +124,7 @@ void EXT_FUNC mutil_LogDeveloper(plid_t plid, const char* fmt, ...)
+ 
+ 	va_list ap;
+ 	va_start(ap, fmt);
+-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
++	format_text(buf, sizeof buf, fmt, ap);
+ 	va_end(ap);
+ 
+ 	ALERT(at_logged, "[%s] dev: %s\n", plid->logtag, buf);
+@@ -135,7 +135,7 @@ void EXT_FUNC mutil_LogDeveloper(plid_t plid, const char* fmt, ...)
+ void EXT_FUNC mutil_CenterSayVarargs(plid_t plid, hudtextparms_t tparms, const char* fmt, va_list ap)
+ {
+ 	char buf[MAX_LOGMSG_LEN];
+-	Q_vsnprintf(buf, sizeof buf, fmt, ap);
++	format_text(buf, sizeof buf, fmt, ap);
+ 
+ 	mutil_LogMessage(plid, "(centersay) %s", buf);
+ 
+diff --git a/metamod/src/osdep_linkent_win32.cpp b/metamod/src/osdep_linkent_win32.cpp
+index 0479a9c50..47f15df21 100644
+--- a/metamod/src/osdep_linkent_win32.cpp
++++ b/metamod/src/osdep_linkent_win32.cpp
+@@ -156,6 +156,13 @@ static bool combine_module_export_tables(CSysModule *meta_module, CSysModule *ga
+ 	// alloc lists
+ 	*(void**)&newFunctions = calloc(1, newNumberOfFunctions * sizeof(*newFunctions));
+ 	*(void**)&newSort      = calloc(1, newNumberOfNames * sizeof(*newSort));
++	if (!newFunctions || !newSort)
++	{
++		META_ERROR("Couldn't initialize dynamic linkents, out of memory.  Exiting...");
++		free(newFunctions);
++		free(newSort);
++		return false;
++	}
+ 
+ 	// copy moduleMeta to new export
+ 	for (funcCount = 0; funcCount < exportMM->NumberOfFunctions; funcCount++)
+@@ -203,6 +210,13 @@ static bool combine_module_export_tables(CSysModule *meta_module, CSysModule *ga
+ 	//make newNames and newNameOrdinals lists (VirtualAlloc so we dont waste heap memory to stuff that isn't freed)
+ 	*(void**)&newNames        = VirtualAlloc(0, newNumberOfNames * sizeof(*newNames), MEM_COMMIT, PAGE_READWRITE);
+ 	*(void**)&newNameOrdinals = VirtualAlloc(0, newNumberOfNames * sizeof(*newNameOrdinals), MEM_COMMIT, PAGE_READWRITE);
++	if (!newNames || !newNameOrdinals)
++	{
++		META_ERROR("Couldn't initialize dynamic linkents, out of memory.  Exiting...");
++		free(newFunctions);
++		free(newSort);
++		return false;
++	}
+ 
+ 	for (i = 0; i < newNumberOfNames; i++)
+ 	{
+diff --git a/metamod/src/sdk_util.cpp b/metamod/src/sdk_util.cpp
+index 51a4dbc76..883c1b209 100644
+--- a/metamod/src/sdk_util.cpp
++++ b/metamod/src/sdk_util.cpp
+@@ -6,7 +6,7 @@ char* UTIL_VarArgs(const char* format, ...)
+ 	static char string[1024];
+ 
+ 	va_start(argptr, format);
+-	Q_vsnprintf(string, sizeof string, format, argptr);
++	format_text(string, sizeof string, format, argptr);
+ 	va_end(argptr);
+ 
+ 	return string;
+diff --git a/metamod/src/utils.cpp b/metamod/src/utils.cpp
+index af421d439..1af53d961 100644
+--- a/metamod/src/utils.cpp
++++ b/metamod/src/utils.cpp
+@@ -8,6 +8,21 @@ const char* g_platform_postfixes[4] =
+ 	"_i686.so",
+ };
+ 
++int format_text(char* dest, size_t size, const char* format, va_list ap)
++{
++	if (!size)
++		return 0;
++
++	int len = vsnprintf(dest, size, format, ap);
++	if (len < 0)
++		len = 0;
++	else if ((size_t)len >= size)
++		len = (int)size - 1;
++
++	dest[len] = '\0';
++	return len;
++}
++
+ bool is_yes(const char* str)
+ {
+ 	return !Q_strcmp(str, "true") || !Q_strcmp(str, "yes") || !Q_strcmp(str, "1");
+@@ -200,7 +215,7 @@ void NORETURN Sys_Error(const char *error, ...)
+ 	static char text[1024];
+ 
+ 	va_start(argptr, error);
+-	Q_vsnprintf(text, sizeof(text), error, argptr);
++	format_text(text, sizeof(text), error, argptr);
+ 	va_end(argptr);
+ 
+ 	META_CONS("FATAL ERROR (shutting down): %s\n", text);
+diff --git a/metamod/src/utils.h b/metamod/src/utils.h
+index a0d538dc9..a0c11ce1e 100644
+--- a/metamod/src/utils.h
++++ b/metamod/src/utils.h
+@@ -16,6 +16,10 @@ template <typename T, size_t N>
+ char(&ArraySizeHelper(T(&array)[N]))[N];
+ #define arraysize(array) (sizeof(ArraySizeHelper(array)))
+ 
++// vsnprintf that always ends the text and returns the length really written. Windows' _vsnprintf returns -1 for a text too long
++// and leaves it without an end; Linux's returns the length it would have had: both are no index into the buffer.
++int format_text(char* dest, size_t size, const char* format, va_list ap);
++
+ bool is_yes(const char* str);
+ bool is_no(const char* str);
+ 

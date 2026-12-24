@@ -22,6 +22,7 @@
 #include "ts_gun.h"     // GetPlayerTSGun / CTSGun::m_weaponType (jump-kick active-weapon gate)
 #include "game.h"       // friendlyfire (run-through teammate gate)
 #include "gamerules.h"  // g_pGameRules->PlayerRelationship / GR_TEAMMATE
+#include "h9_blade_srv.h"
 #include "ts_gamerules.h" // Victim{Kungfu,Katana,Knife}Hold (run-through deflects)
 
 int gmsgTSNextStunt = 0; // "NextStunt" 1 (registered centrally in LinkUserMessages) — stunt-meter byte (client: CHudTSReticle::MsgFunc_NextStunt)
@@ -234,7 +235,8 @@ void CTSStunt::HandleStunt()
 	m_pPlayer->m_flWhiffLungeForce = 0.0f;
 	m_pPlayer->m_iWhiffLungeType = 0;
 
-	const bool altPressed = (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0; // +alt1 edge
+	// +alt1 edge; H9: with a blade on guard it throws the blade (CTSGun::BladeFrame)
+	const bool altPressed = (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0 && !H9Blade_Guards(m_pPlayer);
 	const bool jumpHeld = (pev->button & IN_JUMP) != 0;
 
 	if (!jumpHeld)
@@ -775,6 +777,8 @@ int CTSStunt::CloseAttack()
 	CTSGun *pGun = GetPlayerTSGun(m_pPlayer);
 	if (!pGun || pGun->m_weaponType == TSW_MELEE)
 		return 0;
+	if (!H9Blade_MayKick(m_pPlayer)) // H9: with a katana or a knife a longer wait (h9_blade_kick_wait); the jump itself goes on
+		return 0;
 
 	// speed-scaled melee damage: clamp(|velocity| / 15, 10, 20), ×2 under the kung-fu powerup.
 	float spd = pev->velocity.Length() * (1.0f / 15.0f);
@@ -800,6 +804,7 @@ int CTSStunt::CloseAttack()
 	// (circfront/latback/circback = ids 0xa/0xe/0xd), re-arm the global attack gate, play the
 	// close-combat swing sound, drain the melee bar.
 	m_flStunCooldown = 0.7f; // one kick per ~0.7s (also gates roll/wheel)
+	H9Blade_Kicked(m_pPlayer); // H9
 	static const int kickActs[3] = { TSA_CC_CIRCFRONT, TSA_CC_LATBACK, TSA_CC_CIRCBACK };
 	// H9: who has not learned the air kicks (an adventure map's Martial Arts level) kicks the plain way
 	static const int plainActs[2] = { TSA_CC_CIRCKICK, TSA_CC_CIRCKICKLOW };
@@ -943,16 +948,24 @@ void CTSStunt::CheckForBreakables()
 			else if (m_pPlayer->m_iWhiffLungeType == 2) // KATANA — hold check + sound only
 			{
 				if (!VictimKatanaHold(m_pPlayer, pHit, dmg))
+				{
+					if (pHit->IsPlayer())
+						dmg = H9Blade_PastKnife((CBasePlayer *)pHit, m_pPlayer, dmg); // H9
 					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/katana/hit-body.wav", VOL_NORM,
 						0.8f, 0, 95 + RANDOM_LONG(0, 31));
+					H9Blade_Struck((CBasePlayer *)pHit); // H9
+				}
 				else
 					bApply = false;
 			}
 			else // KNIFE (1)
 			{
 				if (!VictimKnifeHold(m_pPlayer, pHit, dmg))
+				{
 					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/knife/knife_hitbody.wav", VOL_NORM,
 						0.8f, 0, 95 + RANDOM_LONG(0, 31));
+					H9Blade_Struck((CBasePlayer *)pHit); // H9
+				}
 				else
 					bApply = false;
 			}

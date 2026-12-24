@@ -156,6 +156,13 @@ static bool combine_module_export_tables(CSysModule *meta_module, CSysModule *ga
 	// alloc lists
 	*(void**)&newFunctions = calloc(1, newNumberOfFunctions * sizeof(*newFunctions));
 	*(void**)&newSort      = calloc(1, newNumberOfNames * sizeof(*newSort));
+	if (!newFunctions || !newSort)
+	{
+		META_ERROR("Couldn't initialize dynamic linkents, out of memory.  Exiting...");
+		free(newFunctions);
+		free(newSort);
+		return false;
+	}
 
 	// copy moduleMeta to new export
 	for (funcCount = 0; funcCount < exportMM->NumberOfFunctions; funcCount++)
@@ -203,6 +210,13 @@ static bool combine_module_export_tables(CSysModule *meta_module, CSysModule *ga
 	//make newNames and newNameOrdinals lists (VirtualAlloc so we dont waste heap memory to stuff that isn't freed)
 	*(void**)&newNames        = VirtualAlloc(0, newNumberOfNames * sizeof(*newNames), MEM_COMMIT, PAGE_READWRITE);
 	*(void**)&newNameOrdinals = VirtualAlloc(0, newNumberOfNames * sizeof(*newNameOrdinals), MEM_COMMIT, PAGE_READWRITE);
+	if (!newNames || !newNameOrdinals)
+	{
+		META_ERROR("Couldn't initialize dynamic linkents, out of memory.  Exiting...");
+		free(newFunctions);
+		free(newSort);
+		return false;
+	}
 
 	for (i = 0; i < newNumberOfNames; i++)
 	{

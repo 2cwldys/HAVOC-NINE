@@ -572,6 +572,12 @@ void OpPanel()
 	const int timeout = READ_BYTE();
 	if (!READ_OK())
 		return;
+	// Duel's question is a window of the new look: with TS's own look the server is told to put it as text (src/ts_duel.sma)
+	if (0 == strcmp(id, "duel.ask") && h9customvgui::Stock())
+	{
+		SendReply(id, 9, "1");
+		return;
+	}
 
 	PanelSlot* p = FindPanel(id);
 	if (!p)

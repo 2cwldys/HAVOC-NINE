@@ -3,6 +3,7 @@
 #include "../plugin/dialog.cpp"
 
 bool MSSheet_Supported(edict_t *pEdict) { return false; }
+bool MSNote_Quiet(edict_t *pEdict) { return false; }
 void MSSheet_Close(CBasePlayer *pPlayer) {}
 void MSVgui_Begin(edict_t *pEdict, int Op, const char *pszId) {}
 void MSVgui_Ctrl(edict_t *pEdict, const char *pszId, int Ctl, int Type, int x, int y, int w, int h, int Font, int Align, int Key, const char *pszText, bool Hidden, int Colour) {}

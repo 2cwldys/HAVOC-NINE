@@ -15,6 +15,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "../h9_sthud.h" // H9StHud_StoryEdges, H9StHud_OverVitals
 
 namespace
 {
@@ -89,6 +90,13 @@ public:
 		TSHud_Color(hr, hg, hb);
 		const int strips = n + (shown.scrolled ? 1 : 0);
 		mslog::Box panel = mslog::Panel(ScreenWidth, ScreenHeight, gHUD.m_iTeamplay != 0, strips, widest);
+		int left, right, top;
+		if (H9StHud_StoryEdges(left, right, top)) // over the new look's vitals, as over TS's box
+		{
+			int w = panel.w;
+			H9StHud_OverVitals(panel.x, top, w, 0);
+			panel.y = top + 4 - mslog::SHIELD_ROOM - panel.h;
+		}
 		H9Win_Show(s_iWin, panel.w, panel.h, panel.x, panel.y);
 		for (int i = 0; i < n; i++)
 		{

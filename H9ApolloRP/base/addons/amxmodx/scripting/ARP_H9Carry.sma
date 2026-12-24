@@ -45,7 +45,7 @@
 
 #define MAX_KINDS     2048               // the item numbers a weight is kept for (ARP_Inventory's INV_MAX_KINDS is 2047)
 #define MAX_RULES     256                // lines of weights.ini
-#define WEAPONS       53                 // TS's weapons, 0 to 52 (TSW_ENTMOVER)
+#define WEAPONS       54                 // TS's weapons, 0 to 53 (TSW_TELEPORTER)
 #define TICK          0.25
 #define FULL_EVERY    30.0               // seconds between two counts from the start
 #define STRENGTH_EVERY 10.0
@@ -134,7 +134,8 @@ new const W_CLASS[WEAPONS] =
 	GC_NONE,          // 49 Strategy's medpack: likewise
 	GC_NONE,          // 50 Strategy's sentry kit: likewise
 	GC_NONE,          // 51 Strategy's satchel: likewise
-	GC_NONE           // 52 EntMod's entity mover: an admin's tool, never carried
+	GC_NONE,          // 52 EntMod's entity mover: an admin's tool, never carried
+	GC_NONE           // 53 Strategy's teleporter kit: likewise
 }
 
 // the pairs: a single gun and the pair of it TS gives when a second one is picked up; TS holds the single beside the pair (ts_gun.cpp), which counts as the pair

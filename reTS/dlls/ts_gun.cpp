@@ -50,6 +50,13 @@ bool H9SentryKit_Think(CTSGun *gun); // h9_sentrykit.cpp
 
 #include "ts_gun.h" // the CTSGun class (extracted so the client prediction harness can instantiate it)
 #include "h9_gore.h"
+#ifdef CLIENT_DLL
+#include "../cl_dll/h9_blade_hud.h" // H9: the katana's directional fight, what the prediction reads
+#else
+#include "game.h"         // friendlyfire
+#include "gamerules.h"
+#include "h9_blade_srv.h"
+#endif
 #include "h9_parachute.h" // H9 Strategy: a gun fired under a parachute (both libraries have H9Para_Spread)
 #ifdef CLIENT_DLL
 #include "../cl_dll/ts_recoil.h" // TS_TriggerViewShake and TS_AddViewRecoil (client only)
@@ -217,13 +224,13 @@ void GetCloseCombatVectors(int a0, Vector &vecSrc, Vector &vecOut, Vector &vecFo
 // is the always-owned fallback. Recovered verbatim from the .so.
 static const int g_iWeaponPriority[TSW_COUNT] = {
 	18, 32, 42, 13, 5, 40, 15, 27, 11, 20, 4, 26, 33, 16, 37, 6, 23, 39, 7, 3, 17, 19, 44,
-	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 51, 52, 38, 0,
+	10, 8, 21, 30, 31, 12, 36, 22, 9, 2, 14, 28, 1, 43, 34, 25, 35, 24, 29, 41, 45, 46, 47, 48, 49, 50, 51, 53, 52, 38, 0,
 };
 // [42] the MG42 comes after the M60, so that the Heavy spawns with it in hand (a bot, which picks no weapon, fires it as held).
 // [43] the smart pistol after its donor the Glock-18, [44] the smart SMG after its donor the MP7-PDW.
 // [45] the mining laser, a tool, after every weapon (the Mech's launcher aside): a dropped gun never hands it over first.
 // [46] the held flashlight after it: a light, not a weapon.
-// [47] the Sapper's Torch, [48] the construction kit, [49] the medpack, [50] the sentry kit and [51] the satchel, Strategy's tools, after it: a player is never handed one in
+// [47] the Sapper's Torch, [48] the construction kit, [49] the medpack, [50] the sentry kit, [51] the satchel and [53] the teleporter kit, Strategy's tools, after it: a player is never handed one in
 // place of a gun. [52] EntMod's entity mover likewise.
 
 // The one weapon_tsgun in a player's inventory (the whole TS arsenal), or NULL.
@@ -325,6 +332,7 @@ void CTSGun::Reset()
 	if (m_pPlayer)
 		m_pPlayer->pev->iuser3 &= ~MG42_IU3_BITS;
 
+	SetBlade(h9blade::Fresh()); // H9
 	// combo / melee state
 	m_comboStep = 0;
 	m_kickCombo = 0;
@@ -435,12 +443,12 @@ bool CTSGun::TakeWeapon(tsweapon_t type, const TSItem *pStatus, int iAttach)
 	if (!wi->pszViewModel)
 		return false; // invalid weapon (e.g. the unused flag slot 29)
 #ifndef CLIENT_DLL
-	if (TS_IsStrategyTool(type) && !TS_StrategyToolsHere())
-		return false; // H9: Strategy's tools exist only on a Strategy map (their models are precached nowhere else)
+	if (TS_IsStrategyTool(type) && !TS_ToolHere(type))
+		return false; // H9: Strategy's tools exist only on a Strategy map, the Engineer's kits on a match map too (their models are precached nowhere else)
 	if (type == TSW_ENTMOVER && (!s_giveEntMover || m_items[type].owned))
 		return false; // H9: EntMod's phaser, from EntMod alone (h9_entmover.cpp) and once
-	if (type == TSW_SENTRYKIT && NoToolInHand())
-		return false; // H9: no bot has the sentry kit (h9_sentrykit.cpp)
+	if ((type == TSW_SENTRYKIT || type == TSW_TELEPORTER) && NoToolInHand())
+		return false; // H9: no bot has the sentry kit or the teleporter kit (h9_sentrykit.cpp)
 #endif
 
 	// NB (@0x70a04, decompile-exact): the third arg is an ATTACHMENT MASK (BuyWeapon passes the
@@ -626,7 +634,7 @@ bool CTSGun::MultiplyClips()
 // sequence names — the original looks it up at init into the weapon anim set, item+0x28 +4).
 static const int s_drawSeq[TSW_COUNT] = {
 	1, 2, 4, 2, 5, 2, 4, 2, 2, 4, 5, 2, 2, 2, 2, 1, 4, 1, 2, 2,
-	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW, TS_SATCHEL_SEQ_DRAW, TS_ENTMOVER_SEQ_DRAW};
+	5, 2, 2, 1, 1, 2, 7, 2, 3, 2, 1, 3, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 2, 2, 1, TS_FLASHLIGHT_SEQ_DRAW, 1, 2, 2, TS_SENTRYKIT_SEQ_DRAW, TS_SATCHEL_SEQ_DRAW, TS_ENTMOVER_SEQ_DRAW, TS_SENTRYKIT_SEQ_DRAW};
 // [47] sapperstorch draw = seq 1 "draw" of its donor's model (v_ump), [48] buildkit draw = seq 2 "draw" of its donor's (v_mp5k),
 // [49] medpack draw = seq 2 "draw" of its donor's (v_glock18).
 // [46] flashlight draw = v_flashlight.mdl seq 1 "draw" (its own model: 0 idle, 1 draw, 2 holster, 3 toggle, 4 swing, 5 swing2).
@@ -696,6 +704,7 @@ void CTSGun::HolsterWeapon()
 		}
 	}
 
+	SetBlade(h9blade::Fresh()); // H9: the raised blade and the guard end with the katana in the hands
 	m_weaponType = TSW_MELEE; // bare hands
 	// @0x75698 nulls the active pointers inline (cont81 holster.c; fold-plan G5)
 	m_pActiveInfo = get_weapon_info((tsweapon_t)m_weaponType); // gun+0xd0
@@ -948,7 +957,7 @@ void CTSGun::SecondaryAttack()
 			ColdCock();
 		else if (m_weaponType == TSW_MEDPACK)
 			MedpackUse(true);
-		else if (m_weaponType == TSW_SENTRYKIT || m_weaponType == TSW_SATCHEL)
+		else if (TS_IsPlacedKit(m_weaponType))
 		{
 			{
 				const int kit = m_weaponType;
@@ -1174,7 +1183,7 @@ void CTSGun::PrimaryAttack()
 	{
 		if (m_weaponType == TSW_MEDPACK)
 			MedpackUse(false); // the medpack: a heal of the teammate pointed at, once a press
-		else if (m_weaponType == TSW_SENTRYKIT || m_weaponType == TSW_SATCHEL)
+		else if (TS_IsPlacedKit(m_weaponType))
 		{
 			{
 				const int kit = m_weaponType;
@@ -2402,21 +2411,18 @@ void CTSGun::GrenadeIdle(int fForce)
 // plays hit-body.wav on the VICTIM; a miss arms the whiff-lunge (0.25s window, SIGNED force, type 2).
 // katana.sc plays EVERY swing (FEV_NOTHOST, iparam1=vmAnim, iparam2=bloody) — the whoosh/viewmodel
 // presentation is CLIENT-side; the server emits no swing sound and sends no SendWeaponAnim.
-void CTSGun::KatanaFire()
+CTSGun::KatanaSwing CTSGun::KatanaStance(bool back)
 {
-	if (m_weaponType == TSW_MELEE) // original gate: m_pActiveItem == NULL
-		return;
 	entvars_t *ppev = m_pPlayer->pev;
-	TSItem &it = m_items[m_weaponType];
-
-	UTIL_MakeVectors(ppev->v_angle);
 	const bool stunting = (ppev->iuser4 & 0x70c30) != 0;
 	const bool onGround = (ppev->flags & FL_ONGROUND) != 0;
 	const float speed = ppev->velocity.Length();
 
 	// moving backward: slow -> the +back key; fast -> velocity vs facing (dot <= -0.5).
 	bool movingBack;
-	if (speed <= 100.0f)
+	if (!back)
+		movingBack = false; // H9: a held cut goes where he asks
+	else if (speed <= 100.0f)
 		movingBack = (ppev->button & IN_BACK) != 0;
 	else
 		movingBack = DotProduct(gpGlobals->v_forward, ppev->velocity * (1.0f / speed)) <= -0.5f;
@@ -2465,8 +2471,24 @@ void CTSGun::KatanaFire()
 		if (dmg < 35.0f) dmg = 35.0f;
 		if (dmg > 55.0f) dmg = 55.0f;
 	}
+	return {reach, vmAnim, bodyAnim, dmg, delay, lock};
+}
 
-	m_pPlayer->m_TSAnim.Animate(m_pPlayer, bodyAnim); // -1 (stunt) is a no-op
+void CTSGun::KatanaFire()
+{
+	if (m_weaponType == TSW_MELEE) // original gate: m_pActiveItem == NULL
+		return;
+	entvars_t *ppev = m_pPlayer->pev;
+	TSItem &it = m_items[m_weaponType];
+
+	UTIL_MakeVectors(ppev->v_angle);
+	const KatanaSwing sw = KatanaStance(true);
+	const int reach = sw.reach, vmAnim = sw.vmAnim;
+	float dmg = sw.dmg;
+	const float delay = sw.delay;
+	const bool lock = sw.lock;
+
+	m_pPlayer->m_TSAnim.Animate(m_pPlayer, sw.bodyAnim); // -1 (stunt) is a no-op
 
 #ifndef CLIENT_DLL // hit resolution is server-authoritative (house pattern, see ColdCock/CCombatAttack)
 	dmg *= m_pPlayer->GetMeleeMultiplier();
@@ -2479,37 +2501,7 @@ void CTSGun::KatanaFire()
 	if (dmg > 0 && (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO))
 		H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 80.0f, ppev, dmg, DMG_SLASH); // H9: at a body on the ground
 
-	bool whiff = true;
-	if (tr.flFraction < 1.0f)
-	{
-		CBaseEntity *pEnt = tr.pHit ? CBaseEntity::Instance(tr.pHit) : nullptr;
-		if (pEnt && !pEnt->IsAlive())
-			H9Veh_WreckClang(pEnt); // H9
-		if (pEnt && pEnt->IsAlive() && !(pEnt->pev->effects & EF_NODRAW))
-		{
-			whiff = false;
-			if (!VictimKatanaHold(m_pPlayer, pEnt, dmg))
-			{
-				ClearMultiDamage();
-				pEnt->TraceAttack(ppev, fabsf(dmg), gpGlobals->v_forward, &tr, DMG_CLUB | DMG_NEVERGIB);
-				ApplyMultiDamage(ppev, ppev);
-				if (pEnt->IsPlayer())
-				{
-					it.bloody = 1;   // item+0x8 — bloody blade (rides the event as iparam2)
-					pev->body = 1;   // bloody katana w_/p_ submodel
-					EMIT_SOUND_DYN(ENT(pEnt->pev), CHAN_BODY, "weapons/katana/hit-body.wav",
-						VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31)); // from the VICTIM's edict
-				}
-			}
-		}
-	}
-	if (whiff)
-	{
-		// miss (or a dead/nodraw target): arm the whiff-lunge — SIGNED force, katana flavor.
-		m_pPlayer->m_flWhiffLungeTime = 0.25f;
-		m_pPlayer->m_flWhiffLungeForce = dmg;
-		m_pPlayer->m_iWhiffLungeType = 2;
-	}
+	KatanaStrike(tr, dmg);
 
 	// post-swing root (back/duck slash): skipped when STOP is already up (the duck branch set it).
 	if (lock && !(ppev->iuser4 & TSSTUNT_STOP))
@@ -2526,6 +2518,220 @@ void CTSGun::KatanaFire()
 	m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + delay;
 	m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + 3.0f;
 	m_pPlayer->m_flLastMeleeRate = delay; // player+0x4f8
+}
+
+// What the blade does to whom the trace found (gpGlobals->v_forward is the aim)
+int CTSGun::KatanaStrike(TraceResult &tr, float dmg)
+{
+#ifndef CLIENT_DLL
+	entvars_t *ppev = m_pPlayer->pev;
+	TSItem &it = m_items[m_weaponType];
+	if (tr.flFraction < 1.0f)
+	{
+		CBaseEntity *pEnt = tr.pHit ? CBaseEntity::Instance(tr.pHit) : nullptr;
+		if (pEnt && !pEnt->IsAlive())
+			H9Veh_WreckClang(pEnt); // H9
+		if (pEnt && pEnt->IsAlive() && !(pEnt->pev->effects & EF_NODRAW))
+		{
+			if (VictimKatanaHold(m_pPlayer, pEnt, dmg))
+				return 2;
+			if (pEnt->IsPlayer())
+				dmg = H9Blade_PastKnife((CBasePlayer *)pEnt, m_pPlayer, dmg); // H9
+			ClearMultiDamage();
+			pEnt->TraceAttack(ppev, fabsf(dmg), gpGlobals->v_forward, &tr, DMG_CLUB | DMG_NEVERGIB);
+			ApplyMultiDamage(ppev, ppev);
+			if (pEnt->IsPlayer())
+			{
+				it.bloody = 1;   // item+0x8 — bloody blade (rides the event as iparam2)
+				pev->body = 1;   // bloody katana w_/p_ submodel
+				EMIT_SOUND_DYN(ENT(pEnt->pev), CHAN_BODY, "weapons/katana/hit-body.wav",
+					VOL_NORM, 0.8f, 0, 95 + RANDOM_LONG(0, 31)); // from the VICTIM's edict
+				H9Blade_Struck((CBasePlayer *)pEnt); // H9: who has no stamina left loses his katana to it
+			}
+			return 1;
+		}
+	}
+	// miss (or a dead/nodraw target): arm the whiff-lunge — SIGNED force, katana flavor.
+	m_pPlayer->m_flWhiffLungeTime = 0.25f;
+	m_pPlayer->m_flWhiffLungeForce = dmg;
+	m_pPlayer->m_iWhiffLungeType = 2;
+#endif
+	return 0;
+}
+
+// H9: the edge gets there: the points of its arc in their order, the first of them that touches somebody alive; with none, the straight
+// trace of TS's own slash, whose hull is wide enough for who stands beside the line.
+void CTSGun::BladeLand(const h9blade::State &s)
+{
+#ifndef CLIENT_DLL
+	entvars_t *ppev = m_pPlayer->pev;
+	const float dmg = m_bladeDamage * h9blade::DamageScale(s, H9Blade_ChargeLeast(), H9Blade_ChargeMost()) * m_pPlayer->GetMeleeMultiplier();
+	const Vector vecSrc = m_pPlayer->GetGunPosition();
+	TraceResult tr;
+	bool found = false;
+	for (int i = 0; dmg > 0 && i < h9blade::ARC && !found; i++)
+	{
+		float yaw, pitch;
+		h9blade::ArcPoint(s.dir, i, yaw, pitch);
+		Vector dir;
+		g_engfuncs.pfnAngleVectors(ppev->v_angle + Vector(pitch, yaw, 0), dir, nullptr, nullptr);
+		UTIL_TraceLine(vecSrc, vecSrc + dir * (float)m_bladeReach, dont_ignore_monsters, m_pPlayer->edict(), &tr);
+		CBaseEntity *pEnt = tr.flFraction < 1.0f && tr.pHit ? CBaseEntity::Instance(tr.pHit) : nullptr;
+		if (!pEnt || !pEnt->IsAlive() || pEnt->pev->takedamage == DAMAGE_NO || (pEnt->pev->effects & EF_NODRAW))
+			continue;
+		// a mate beside the enemy does not stop the blade
+		found = !(pEnt->IsPlayer() && friendlyfire.value == 0.0f && g_pGameRules->PlayerRelationship(m_pPlayer, pEnt) == GR_TEAMMATE);
+	}
+	UTIL_MakeVectors(ppev->v_angle);
+	if (!found)
+	{
+		m_pPlayer->CheckHull(vecSrc, vecSrc + gpGlobals->v_forward * (dmg < 0 ? -(float)m_bladeReach : (float)m_bladeReach), tr, dmg < 0 ? 1 : 3);
+		if (dmg > 0 && (tr.pHit == nullptr || tr.pHit->v.takedamage == DAMAGE_NO))
+			H9Gore_Line(vecSrc, vecSrc + gpGlobals->v_forward * 80.0f, ppev, dmg, DMG_SLASH);
+	}
+	const int met = KatanaStrike(tr, dmg);
+	H9Blade_LogCut(m_pPlayer, s, met, dmg);
+	if (met != 2) // a cut that was held off has another price
+		H9Blade_Pay(m_pPlayer, h9blade::EVENT_LAND, s.charged);
+#endif
+}
+
+// H9: a guard that was hit, a cut that was stopped: only the server knows, his own view shows it (cl_dll/h9_blade_hud.cpp)
+void CTSGun::BladeTold(int kind, int dir)
+{
+#ifndef CLIENT_DLL
+	PLAYBACK_EVENT_FULL(0, m_pPlayer->edict(), m_usKatana, 0.0, g_vecZero, g_vecZero, 0.0, 0.0, 17 | dir << 5 | kind << 8,
+		m_items[h9blade::Fights(m_weaponType) ? m_weaponType : TSW_KATANA].bloody, 0, 0);
+#endif
+}
+
+// H9: the directional fight of the katana and the knives, one command of it, on the server and in the client's prediction alike (common/h9_blade.h).
+// What it needs besides the keys differs: the server has the cvars, his command's direction and his stamina, the client the physinfo
+// key, its own command and none of the stamina (when it runs out the server lowers the guard and locks him out).
+bool CTSGun::BladeFrame()
+{
+	using namespace h9blade;
+	Numbers n;
+	if (!Fights(m_weaponType) || !m_pActiveItem || !H9Blade_Numbers(m_pPlayer, n))
+		return false;
+	entvars_t *ppev = m_pPlayer->pev;
+	const bool small = Small(m_weaponType);
+	State s = Blade();
+	Input in;
+#ifdef CLIENT_DLL
+	const int stunt = H9Blade_Stunt();
+	in.dt = H9Blade_Dt();
+	const bool strong = true;
+#else
+	const int stunt = ppev->iuser4;
+	in.dt = V_max(ppev->fuser1, 0.01f) * gpGlobals->frametime * ((m_pPlayer->m_iPowerups & 0x10) != 0 ? 1.5f : 1.0f); // as the weapon's timers
+	const bool strong = m_pPlayer->m_flMeleeBar >= 0.01f;
+#endif
+	in.attack = (ppev->button & IN_ATTACK) != 0;
+	in.guard = (ppev->button & (IN_ATTACK2 | IN_RELOAD)) != 0;
+	in.toss = !n.bound && (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0;
+	in.wish = H9Blade_Wish(m_pPlayer);
+	bool stab = small && in.attack; // a knife's attack stays TS's: no raised blade
+#ifndef CLIENT_DLL
+	if ((ppev->flags & FL_FAKECLIENT) != 0)
+	{
+		if (small && !n.bound && !n.rests && (ppev->button & IN_ATTACK2) != 0 && m_flNextSecondaryAttack <= UTIL_WeaponTimeBase())
+		{
+			m_items[m_weaponType].altMode = 1; // a bot's program throws knives with the right button, as it always has
+			KnifeFire();
+			return true;
+		}
+		H9Blade_Bot(m_pPlayer, s, in);
+		in.toss = in.toss && !n.bound;
+	}
+#endif
+	if (small)
+		in.attack = false;
+	if (n.rests)
+		in.attack = in.guard = in.toss = stab = false;
+	in.canCut = m_flNextPrimaryAttack <= UTIL_WeaponTimeBase();
+	in.canGuard = strong && (stunt & 0x70c30) == 0 && (s.phase == PHASE_GUARD || m_flNextSecondaryAttack <= UTIL_WeaponTimeBase());
+
+	const int ev = Step(s, in, n);
+	SetBlade(s); // before what follows from it, which may change it: a disarm, an empty bar
+	int kind = 0;
+	int vmAnim = 17;
+	bool drawn = false; // the others' games move his arms through the cut
+	switch (ev)
+	{
+	case EVENT_RAISE:
+		kind = H9BLADE_EV_RAISE;
+		break;
+	case EVENT_GUARD:
+	case EVENT_FEINT:
+		kind = H9BLADE_EV_GUARD;
+		m_pPlayer->m_TSAnim.Animate(m_pPlayer, TSA_CC_BLOCK);
+		break;
+	case EVENT_RELEASE:
+	{
+		UTIL_MakeVectors(ppev->v_angle);
+		// TS's sweep behind him: a quick cut while he backs up. Held, or a thrust asked for (the key back is the thrust's too), it goes where he asks
+		const KatanaSwing sw = KatanaStance(!s.charged && !(s.chosen && s.dir == DIR_THRUST));
+		m_bladeReach = sw.reach;
+		m_bladeDamage = sw.dmg;
+		int body = sw.bodyAnim;
+		if (body == TSA_CC_KATANA1 || body == TSA_CC_KATANA2)
+		{
+			drawn = s.dir == DIR_THRUST || (s.dir == DIR_OVER && s.charged); // TS has none: the arms are h9_blade_pose.h's, over its slash
+			body = s.dir == DIR_LEFT ? TSA_CC_KATANA2 : (s.dir == DIR_OVER && !s.charged ? TSA_CC_KATANAAIR : TSA_CC_KATANA1);
+		}
+		else if (body == TSA_CC_KATANAAIR && (s.charged || s.dir != DIR_OVER))
+			drawn = true, body = -1; // the jump goes on under the arms
+		m_pPlayer->m_TSAnim.Animate(m_pPlayer, body);
+#ifndef CLIENT_DLL
+		if (sw.lock && !(ppev->iuser4 & TSSTUNT_STOP))
+		{
+			m_pPlayer->m_flBlockTime = sw.delay * 0.9f;
+			ppev->iuser4 |= TSSTUNT_STOP;
+		}
+#endif
+		m_flNextPrimaryAttack = UTIL_WeaponTimeBase() + sw.delay;
+		m_flNextSecondaryAttack = UTIL_WeaponTimeBase() + n.strike + 0.25f; // the guard is back before the next cut
+		m_pPlayer->m_flLastMeleeRate = sw.delay;
+		vmAnim = sw.vmAnim;
+		kind = H9BLADE_EV_CUT;
+		break;
+	}
+	case EVENT_LAND:
+		kind = H9BLADE_EV_LAND;
+		break;
+	default:
+		break;
+	}
+	if (ev != EVENT_NONE || s.phase != PHASE_IDLE)
+		m_flTimeWeaponIdle = UTIL_WeaponTimeBase() + (ev == EVENT_LOWER ? 0.1f : 3.0f);
+	if (kind != 0) // sound and view model are the client's (ev_ts.cpp EV_TSKatana)
+		PLAYBACK_EVENT_FULL(FEV_NOTHOST, m_pPlayer->edict(), m_usKatana, 0.0, g_vecZero, g_vecZero,
+			0.0, 0.0, vmAnim | s.dir << 5 | kind << 8, m_items[m_weaponType].bloody, drawn ? 1 : 0, 0);
+#ifndef CLIENT_DLL
+	if (ev == EVENT_GUARD || ev == EVENT_FEINT)
+		H9Blade_Pay(m_pPlayer, ev, false);
+#endif
+	if (ev == EVENT_LAND)
+		BladeLand(s);
+	if (ev == EVENT_THROW)
+	{
+		if (small)
+		{
+			m_items[m_weaponType].altMode = 1;
+			KnifeFire();
+		}
+		else
+			KatanaThrow();
+	}
+	else if (small && s.phase == PHASE_IDLE)
+	{
+		if (stab && in.canCut)
+			PrimaryAttack();
+		else if ((ppev->button & IN_CANCEL) != 0 && m_flNextAlternateAttack <= UTIL_WeaponTimeBase())
+			AlternateAttack();
+	}
+	return true;
 }
 
 // @ KatanaThrow__6CTSGun @0x73b68 — right-click with the katana HURLS it: a 1000 u/s CTSKnife
@@ -3212,7 +3418,7 @@ void CTSGun::WeaponIdle()
 		Reload(); // the shell-by-shell continuation (-> ShotgunReload)
 		return;
 	}
-	if ((m_weaponType == TSW_SENTRYKIT || m_weaponType == TSW_SATCHEL) && SentryKitThink())
+	if (TS_IsPlacedKit(m_weaponType) && SentryKitThink())
 		return;
 	if (m_weaponType == TSW_FLASHLIGHT || TS_IsHeldTool(m_weaponType))
 	{
@@ -3745,7 +3951,7 @@ bool CBasePlayer::DropWeapon(int type, float flDamage)
 				thr = (sc < 21) ? 20 : (sc < 50 ? sc : 50); // clamp(slotCost, 20, 50)
 			}
 		}
-		if (m_flDisarmPressure < (float)thr)
+		if (m_flDisarmPressure < (float)thr && !H9Blade_Spent(this)) // H9: a katana without the stamina to hold it goes at once
 			return false;
 		fThrow = false;
 		m_flDisarmPressure = 0.0f;

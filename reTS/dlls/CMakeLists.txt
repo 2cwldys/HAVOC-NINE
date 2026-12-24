@@ -103,6 +103,11 @@ target_sources(hl PRIVATE
 	h9_shielding.cpp
 	h9_smartlink.cpp
 	h9_gore.cpp
+	h9_blade.cpp
+	h9_blade_srv.h
+	h9_heal.cpp
+	h9_instance.cpp
+	h9_instance.h
 	h9_quickthrow.cpp
 	h9_shiptrip.cpp
 	h9_subbsp.cpp

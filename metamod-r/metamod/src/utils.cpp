@@ -8,6 +8,21 @@ const char* g_platform_postfixes[4] =
 	"_i686.so",
 };
 
+int format_text(char* dest, size_t size, const char* format, va_list ap)
+{
+	if (!size)
+		return 0;
+
+	int len = vsnprintf(dest, size, format, ap);
+	if (len < 0)
+		len = 0;
+	else if ((size_t)len >= size)
+		len = (int)size - 1;
+
+	dest[len] = '\0';
+	return len;
+}
+
 bool is_yes(const char* str)
 {
 	return !Q_strcmp(str, "true") || !Q_strcmp(str, "yes") || !Q_strcmp(str, "1");
@@ -200,7 +215,7 @@ void NORETURN Sys_Error(const char *error, ...)
 	static char text[1024];
 
 	va_start(argptr, error);
-	Q_vsnprintf(text, sizeof(text), error, argptr);
+	format_text(text, sizeof(text), error, argptr);
 	va_end(argptr);
 
 	META_CONS("FATAL ERROR (shutting down): %s\n", text);

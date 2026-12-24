@@ -22,6 +22,7 @@
 #include "ts_slowmotionpoint.h" // the spectacular-explosion slow bubble
 #include "ts_gamerules.h"       // DoSpectacularNess
 #include "game.h"               // g_flWeaponCheat (sv_cheats as the map started)
+#include "h9_blade_srv.h"        // H9Blade_Deflects
 #include "ts_worldgun.h"         // CTSWorldGun (a blast throws dropped guns)
 #include "h9_quickthrow.h"       // H9: who a thrown M61's blast spares (H9Grenade_*)
 
@@ -685,6 +686,13 @@ void CTSKnife::BounceTouch(CBaseEntity *pOther)
 	// in bodies in TS). Attacker credit goes to the thrower.
 	if (pOther->pev->takedamage != DAMAGE_NO && pOther->IsPlayer())
 	{
+		if (m_bInFlight && H9Blade_Deflects((CBasePlayer *)pOther, this, m_knifeType)) // H9: it lies on the floor as a dropped one
+		{
+			SetTouch(nullptr);
+			RemoveEntityFromSlowedArray(this);
+			UTIL_Remove(this);
+			return;
+		}
 		entvars_t *pevOwner = m_pThrower ? VARS(m_pThrower) : pev; // orig @0x6e0b3: knife+0x8c
 		ClearMultiDamage();
 		pOther->TraceAttack(pevOwner, StabDamage(), flyDir, &tr, DMG_CLUB | DMG_NEVERGIB);

@@ -507,6 +507,18 @@ describe("compete: deathmatch, the pair cap, abandon and decay", () => {
     assert.equal(p.kills, 3);
   });
 
+  test("on a Duel map a kill is a duel won: experience for both, the pair's daily cap the same, a bot's nothing", async () => {
+    const r = await call(t, "start", { ladder: "dm", map: "ts_duel_katanadojo", mode: "deathmatch", humans: 2, bots: 1, players: [] });
+    assert.equal(r.status, 200, r.text);
+    const m = r.json.match;
+    const was = [xpOf(t, "gus"), xpOf(t, "dee")];
+    const k = [cid(t, "gus"), cid(t, "dee"), 0, 0];
+    await call(t, "kills", { match: m, seq: 1, kills: [k] });
+    assert.deepEqual([xpOf(t, "gus"), xpOf(t, "dee")], [was[0] + 10, was[1] + 4]);
+    await call(t, "kills", { match: m, seq: 2, kills: [k, k, k] });
+    assert.deepEqual([xpOf(t, "gus"), xpOf(t, "dee")], [was[0] + 20, was[1] + 8], "two a day in this test's settings");
+  });
+
   test("a match nobody hears of for six hours is abandoned; 30 idle days cost 10 a day, once", async () => {
     t.advance(7 * 3600);
     let s = t.p.compete.sweep(t.sec());

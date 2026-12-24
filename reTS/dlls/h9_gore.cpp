@@ -26,6 +26,7 @@
 #include "UserMessages.h"
 
 #include "h9_gore.h"
+#include "h9_instance.h" // H9Instance_Apart
 #include "h9_gore_rule.h"
 #include "h9_gore_wire.h"
 
@@ -615,6 +616,8 @@ static void Tell(int what, edict_t* ed, const Victim& v, int blood, const Cuts* 
 		const char* knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9gore");
 		if (knows == nullptr || knows[0] < '1')
 			continue;
+		if (H9Instance_Apart(pEnt->pev, &ed->v)) // another instance's blood
+			continue;
 		if (pEnt->edict() != ed)
 		{
 			const Vector eye = pEnt->pev->origin + pEnt->pev->view_ofs;
@@ -1057,7 +1060,7 @@ bool H9Gore_MachineHit(CBasePlayer* pPlayer, const Vector& vecAt, const Vector& 
 		// PTakeDam with no damage is the smoke alone; a client without the gore's userinfo key would bleed at it
 		const char* knows = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEnt->edict()), "_h9gore");
 		Vector around = pEnt->pev->origin + pEnt->pev->view_ofs;
-		if (knows == nullptr || knows[0] == 0 || !ENGINE_CHECK_VISIBILITY(pPlayer->edict(), ENGINE_SET_PVS(around)))
+		if (knows == nullptr || knows[0] == 0 || H9Instance_Apart(pEnt->pev, pPlayer->pev) || !ENGINE_CHECK_VISIBILITY(pPlayer->edict(), ENGINE_SET_PVS(around)))
 			continue;
 		MESSAGE_BEGIN(MSG_ONE_UNRELIABLE, gmsgTSTakeDamage, nullptr, pEnt->edict());
 		WRITE_COORD(vecAt.x);

@@ -43,9 +43,9 @@ Built by      : reTS\scripts\build-win32-dropin.ps1 with RETS_REBUILD=1
                 the build of 2026-12-19 for the play folder is both, a clean build of 462dd0c9's tree (changes 97, 122, 140 to 146)
                 the build of 2026-12-21 for the play folder is both, a clean build of beaf1a9d's tree (changes 147, 148, 130; with client.dll items 264, 321, 242, 243, 244, 350, 357)
                 the build of 2026-12-21 later is both, from strategy-mode e128b8fa's tree with change 150 (client.dll item 360), under the heavy-job lock
-Size          : 1662464 bytes
-SHA256        : 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4
-MD5           : AB04F78FFBB2B4EFF0A11F4A1D3B7AA7
+Size          : 1690624 bytes
+SHA256        : 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316
+MD5           : 04A8208B873A397AB899914B0FC2C530
 client.dll    : 3670016 bytes (its own client.dll.patch)
 SHA256        : 07F1192D18FB06CAA078C9A973E3072004015D52D154050BBAFD1D72FEFFAC58
 Source base   : goldsrc-net/the-specialists main through bd3f6c3c1aa3 (2026-10-29),
@@ -1844,3 +1844,91 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Races and rallies hold 128 players in every table (race_book.h, race.h, race.cpp, h9_rally_srv.cpp, h9_rally_snd.cpp, pm_shared\h9_rally.cpp).
    Tests: race_test 123, rally_test 158 checks. Tried hidden with puppets on ts_dojo and the_betterthanbest_entmap.
    INSTALLED 2026-12-23 as one pair (no game running): mp.dll SHA256 3DFE714EEA9BFB50D8CA38AE05756548BA2E73D90A0C14B47021F04AE93338A4, client.dll SHA256 4B32830D9FEB26BCCBF238EFE865D1DD9A5B838E0DC12F68AE4C537C6194B5BE.
+169 (2026-12-24; branch melee-rework; with client.dll item 379)
+   The katana fights in four directions (h9_blade, default 1; not in Roleplay and Adventure): dlls\h9_blade.cpp and h9_blade_srv.h (new), the rule in
+   common\h9_blade.h (new), called from ts_gun.cpp, TS_gamerules.cpp, ts_stunt.cpp, player.cpp, ts_player.cpp, weapons_shared.cpp, client.cpp, game.cpp.
+   Instances for a game mode (pev->groupinfo): dlls\h9_instance.cpp, .h (new), client.cpp, cbase.cpp, world.cpp, observer.cpp, TS_entities.cpp,
+   h9_rally_srv.cpp, h_export.cpp. Nobody is in one until a plugin says so (src\ts_duel.sma). No powerups for bots with nopowerup 1.
+   Tests: blade_test 2303 checks, 0 failed. Hidden games with bots. Not tried: more than one human player, 100 ms of lag.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
+   147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
+170 (2026-12-24; branch melee-rework; with client.dll item 380)
+   Weapon 53, Strategy's teleporter kit (docs\STRATEGY.txt 5.1b): held and carried by number as the sentry kit (50), never dropped, sold or picked up;
+   it neither shoots nor strikes. ts_weapon_info.h/.cpp (TSW_TELEPORTER, TS_IsPlacedKit), ts_gun.cpp, h9_sentrykit.cpp (server command
+   h9_teleporter_set <slot> <count> [select|place]), game.cpp (cvar h9_teleporter: 1 when its models are on the server). Who has them is st_tpad.sma's.
+   Tests: weapon_tables_check PASS (54 ids). Hidden server with bots. Not tried: the weapon in a player's hands.
+   BUILT 2026-12-24 as one pair from an empty folder, with item 171 in it (cmake Release, target hl client): mp.dll SHA256
+   102A83B923B1B8E4678F07F9E61111CD0DA14CA370F83F50372FA03658205586, client.dll SHA256
+   7D06687853D25B51BD6166C2DE51EB64EC6B8C0B22069881F5910621BB13EC54.
+
+171. The katana in every mode, knives against it, the healing light, nothing leaks out of a duel (2026-12-24; branch melee-rework; with client.dll
+   item 381 and msscript_mm.dll item 85)
+   h9_blade 1 holds in Roleplay and Adventure too (there is no 2 any more). dlls\h9_blade.cpp: what a weapon weighs on the stamina; a guard asks what is
+   left of a blow; exported for msscript: H9Blade_On, H9Blade_Weight, H9Blade_Leaves. common\h9_blade.h: an item's stand-in is never thrown.
+   A knife's block (ts_gun.cpp, ts_stunt.cpp) takes only its share off a katana's blow and does not parry it.
+   dlls\h9_heal.cpp (new; h9_healfx, default 1): whoever gains health is shown with the light to the H9 players of his instance that can see him.
+   Instances: blood, decals, corpses and respawn sounds stay in theirs, say_team too (h9_instance.cpp, h9_gore.cpp, ts_deadcorpse.cpp, player.cpp,
+   client.cpp). Tests: blade_test 2303 checks, 0 failed. Hidden games on ts_duel_katanadojo, ts_awaken and adv_test, h9_blade 0 and 1.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   2C2DF5FF29670D0F405C14DB9AE593D2CE19FE30EC2275F27ABBDA06DA61437A, client.dll SHA256
+   BFEC4EEE49154795C26301660CA60485F1EBA4B64C4F3A92F2EE4FC62D0AF63D.
+
+172. The match mode's Combat Engineer holds his turret and his pads (2026-12-24; ts_matchmode's tsm_kit_weapons; the client is unchanged)
+   Weapons 50 and 53 exist on a match map too when ts_matchmode asked for them as the map loaded: the new server cvar h9_matchkits
+   (game.cpp), latched once a map by H9MatchKits_MapStart (h9_sentrykit.cpp, from CWorld::Precache), 0 again when the turret kit's
+   models are not on the disk, and put back to 0 as the map ends (client.cpp). TS_ToolHere (ts_weapons.cpp) answers whether a tool exists on this
+   map, and takes TS_StrategyToolsHere's place where one weapon is asked about (TS_util.cpp, ts_gun.cpp, ts_worldgun.cpp, the precache).
+   Everything else is as on Strategy's maps: no slot, no drop, no throw, no disarm, nothing left by a dead man, none for a bot.
+   Tests: a hidden game on h9_te_neuropolis, bots as people: every step of the kits passed. Built --clean-first.
+   mp.dll SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316.
+
+173. The combat knife and the seal knife guard in directions, with one hand (2026-12-24; branch melee-rework; with client.dll item 382 and
+   msscript_mm.dll item 86; built from the sources of item 172)
+   common\h9_blade.h (Small, Fights), dlls\ts_gun.cpp (BladeFrame), weapons_shared.cpp, h9_blade.cpp: the right button or reload holds the guard, guard
+   and middle mouse throws. The attack key held goes on stabbing as TS's knife does; no held cut. A guard on the right side takes only the knife's
+   share off a katana's blow and parries nothing, on the wrong side the whole blow lands; another knife is stopped. Bots throw knives as before.
+   h9_blade 0 is TS's own knife. Tests: blade_test 2303 checks, 0 failed. Hidden games on ts_awaken (h9_blade 0 and 1) and adv_test.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   59ED4896EB97F3C0771461CAF2003619E714CE3A2EF874E4B0DB2E4E8B29EEAF, client.dll SHA256
+   119A6CFF6572A684E33D8667FED95ABE642F8D370A460F56321DCB41996F40C2.
+
+174. Watching a duel, bots that face the one they fight, parries with the katana's hit1, knife duels (2026-12-24; branch melee-rework; with
+   client.dll item 383; built from the sources of item 173)
+   dlls\h9_instance.cpp: who looks on passes through nobody, so the fighters are solid to him: the camera follows them and the view through their
+   eyes is not laid on its side. dlls\h9_blade.cpp: a respawn or a teleport left fixangle set on a bot for good and the engine took no view from its
+   command, so it cut wherever RCBot's own mind looked; it is cleared now, a cut begins only when the bot faces its enemy, and it circles less.
+   Watching a duel starts with the free camera, beside the one picked; a chase begun or thrown more than 200 units away is brought to its fighter
+   (the engine's movement list ends at 256, and the camera stayed where it was).
+   Blade on blade is weapons\katana\hit1.wav: a clash at its own pitch, a parry at 112, one just in time at 130, a knife's guard at 106. In a duel a
+   bot has its feet, eyes and hands from here with a combat knife too, and guards against stabs now and then.
+   A guard is held longer: h9_blade_cost_guard 8 to 3, _hold 12 to 5 a second, _block 15 to 8, _block_charged 25 to 14, _perfect 5 to -8, which gives stamina back.
+   Such a guard takes the katana of an attacker with no stamina left for his cut.
+   ts_grenades.cpp BounceTouch, H9Blade_Deflects: a perfect block strikes a thrown knife or katana to the floor, where it can be picked up.
+   ts_gun.cpp BladeFrame: in the air only a quick cut from above plays katana_air; the others leave the jump to the body and their event tells the
+   clients (bparam1) to move the arms, as for the thrust and a held cut from above on the ground, which TS has no animation for. A quick thrust
+   asked for by the keys is a thrust, no sweep behind him. A bot whose enemy is out of sight holds its blade still.
+   h9_instance.cpp H9Instance_Opens (doors.cpp, client.cpp AddToFullPack): a door is open, and heard, only in the instance of who opened it.
+   Tests: blade_test 2348 checks, 0 failed. Hidden duels of nine bots: more than 40 degrees off their enemy in 1 of 100 looks, 57 before.
+   h9_uinfo.h: the list of packed userinfo keys has _h9look (place 24); mp.dll reads none of it.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   040D151473FC0827AD96C4EA37DEA784F1C0CE575B0E9B2B046E1F838FA747BB, client.dll SHA256
+   79C6D2D21F30EB0DCF51D94631829BB6B8B238BC0BA6A1BE030A1CC1D4D4B4AD.
+
+175. A wait between jump kicks with a blade in the hands (2026-12-24; branch melee-rework; with client.dll item 384; built from the sources of item 174)
+   h9_blade.cpp h9_blade_kick_wait (3 seconds; 0: TS's 0.7), H9Blade_MayKick, H9Blade_Kicked; ts_stunt.cpp CloseAttack asks them. It runs from a kick that
+   hits, with a katana or a knife in the hands and h9_blade 1. The jump itself, rolls, flips and kicks with bare hands are as before.
+   Test: jump held for 7 seconds in front of somebody: 3 kicks with the katana, 3 with the knife; 10 with the wait 0, and 10 with h9_blade 0.
+   INSTALLED 2026-12-24 (cmake Release, no game running): mp.dll SHA256
+   EBDE5798C001AA93361B192105B680B585B9FC1994BB8ED68A2BB9CA91456EFC.
+
+176. Bots throw their blades, strike thrown ones down and stop running in circles; a feint costs more (2026-12-24; branch melee-rework; with
+   client.dll item 384; built from the sources of item 175)
+   h9_blade.cpp H9Blade_Bot, Coming: a bot in a sword fight throws its blade at an enemy 160 to 500 units off now and then (h9_blade_bot_throw 4, percent
+   a second), its guard up for 0.4 seconds first, aimed where he will be and above the drop (BotFeet). A blade in the air that will hit it, it strikes
+   down half the time with a guard raised just in time (h9_blade_bot_catch 50). ts_gun.cpp BladeFrame: not with an Adventure item's stand-in.
+   BotFeet: a tired bot stands and breathes (MOOD_HOLD) instead of fleeing, never goes away or round twice in a row, and stops at a wall instead of
+   running along it. Hidden duels: circling 35 percent of the time before, 0 to 5 after.
+   h9_blade_cost_feint 5 to 12.
+   INSTALLED 2026-12-24 (cmake Release, no game running): mp.dll SHA256
+   5E42548D34FEE8399150AC757FB75C7B00D932BCF53A08D06AD77699A656F84E.

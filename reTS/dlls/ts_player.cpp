@@ -6,6 +6,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "h9_instance.h" // H9Instance_Apart
 #include "ts_gamerules.h" // TS_PWUP_* bit constants
 #include "ts_player.h"
 #include "ts_utils.h"     // TSHudMessageOne/All
@@ -20,6 +21,7 @@
 #include "gamerules.h"    // g_pGameRules->PlayerRelationship
 #include "weapons.h"      // ClearMultiDamage/ApplyMultiDamage
 #include "h9_vehicle.h" // H9Veh_WreckClang
+#include "h9_blade_srv.h"
 #include "h9_gore.h"      // H9Gore_Line: a melee blow on a body on the ground
 
 extern int gmsgTSHaveFlag; // wire name "TSFlag" (4) — defined in ts_flag.cpp
@@ -170,18 +172,22 @@ float TSThrowSlow(CBasePlayer *pPlayer)
 	return (pPlayer->m_flSlowMotionRamp != 0.0f) ? pPlayer->m_flSlowMotionRamp : pPlayer->GiveSlowMul();
 }
 
-// A bot (FL_FAKECLIENT) while ts_matchmode's match mode is on (tsm_enabled) and tsm_bot_powerups is 0 or less. Both cvars are
+// H9: also everybody in the Duel mode with duel_powerups 0, and a bot with nopowerup 1. Else a bot (FL_FAKECLIENT) while ts_matchmode's match mode is on (tsm_enabled) and tsm_bot_powerups is 0 or less. Both cvars are
 // read by name, as nopowerup is, and read 0 when the plugin is not loaded: then nothing is kept from a bot. Read when a kill
 // is scored, never every frame.
-bool TSBotKeptOffPowerups(const entvars_t *pev)
+bool TSKeptOffPowerups(const entvars_t *pev)
 {
-	return pev != NULL && (pev->flags & FL_FAKECLIENT) != 0 && CVAR_GET_FLOAT("tsm_enabled") > 0.0f &&
-		CVAR_GET_FLOAT("tsm_bot_powerups") <= 0.0f;
+	if (pev == NULL)
+		return false;
+	const bool bot = (pev->flags & FL_FAKECLIENT) != 0;
+	if (pev->groupinfo != 0) // the Duel mode (h9_instance.cpp): its fights are at one speed, unless duel_powerups lets the players
+		return bot || CVAR_GET_FLOAT("duel_powerups") <= 0.0f;
+	return bot && (CVAR_GET_FLOAT("nopowerup") > 0.0f || (CVAR_GET_FLOAT("tsm_enabled") > 0.0f && CVAR_GET_FLOAT("tsm_bot_powerups") <= 0.0f));
 }
 
-bool TSBotKeptOffPowerups(const CBasePlayer *pPlayer)
+bool TSKeptOffPowerups(const CBasePlayer *pPlayer)
 {
-	return pPlayer != NULL && TSBotKeptOffPowerups(pPlayer->pev);
+	return pPlayer != NULL && TSKeptOffPowerups(pPlayer->pev);
 }
 
 // @ InSlow__11CBasePlayer — is this player currently slowed?
@@ -238,7 +244,7 @@ static void TSSlowProjectiles(CBasePlayer *pPlayer, const char *pszClassname, bo
 			break;
 		if (bMovingOnly && pEnt->pev->velocity == g_vecZero)
 			continue;
-		if (UTIL_EntInArray(pPlayer->m_pSlowedEnts, 32, pEnt) != -1)
+		if (UTIL_EntInArray(pPlayer->m_pSlowedEnts, 32, pEnt) != -1 || H9Instance_Apart(pEnt->pev, pPlayer->pev))
 			continue;
 		TraceResult tr;
 		UTIL_TraceLine(pPlayer->pev->origin + pPlayer->pev->view_ofs, pEnt->pev->origin, ignore_monsters,
@@ -270,6 +276,13 @@ void CBasePlayer::SlowMotionFlow()
 	for (int i = 1; i <= gpGlobals->maxClients && i <= MAX_PLAYERS && !overridden; i++)
 	{
 		CBaseEntity *cached = SlowPlayer(i - 1);
+		if (cached && H9Instance_Apart(cached->pev, pev)) // H9: he has gone to another instance (h9_instance.cpp)
+		{
+			if (((CBasePlayer *)cached)->m_flSlowMotionScale == 0.0f)
+				((CBasePlayer *)cached)->GoSlow(1.0f, 0);
+			SlowPlayer(i - 1) = NULL;
+			cached = NULL;
+		}
 		if (cached)
 		{
 			if (((CBasePlayer *)cached)->m_flSlowMotionScale == 0.0f)
@@ -277,7 +290,7 @@ void CBasePlayer::SlowMotionFlow()
 			SlowPlayer(i - 1) = NULL; // they started self-slowing → drop & re-resolve
 		}
 		CBasePlayer *other = (CBasePlayer *)UTIL_PlayerByIndex(i);
-		if (!other || !other->IsPlayer() || other == this)
+		if (!other || !other->IsPlayer() || other == this || H9Instance_Apart(other->pev, pev))
 			continue;
 		if (other->m_flSlowMotionScale != 0.0f && other->m_flSlowMotionRamp == m_flSlowMotionRamp)
 			continue;                // already slowed at my tier by someone
@@ -334,6 +347,8 @@ bool CBasePlayer::UsePowerUp()
 		return false;
 	if (m_iHeldPowerup == 0 || m_iPowerups != 0)
 		return false; // nothing held, or one is already active
+	if (TSKeptOffPowerups(pev))
+		return false; // H9: the Duel mode, and a bot while the server has none (nopowerup) or keeps them from bots
 
 	// @0x859df: the original refuses a slow powerup with "You can't use Slow-Motion now!" while a rules
 	// flag (rules+0x18) is set, but CTSGameRules::Init clears it (@0x67e22) and nothing sets it, so a
@@ -743,6 +758,7 @@ void CBasePlayer::TSInit()
 	m_flKungFuBlock = 0;     // 0x7a8
 	m_flKnifeBlock = 0;      // 0x7ac
 	m_flKatanaBlock = 0;     // 0x7b0
+	H9Blade_Spawned(this);   // H9
 	m_flDisarmPressure = 0;  // 0x7b4
 	if (m_bTheOne && pRules)
 		pRules->m_bTheOneActive = false; // rules+0x5878 — the One left the field
@@ -788,6 +804,7 @@ void CBasePlayer::UpdateMeleeBar(float flAmount)
 	{
 		m_flMeleeBar = 0.0f;
 		m_flNextAttack = 1.5f; // depleted: 1.5s global attack lockout (raw store; CLIENT_WEAPONS base 0)
+		H9Blade_Emptied(this); // H9: a katana's guard falls
 	}
 	MESSAGE_BEGIN(MSG_ONE, gmsgKFuPower, NULL, pev);
 	WRITE_CHAR((int)(m_flMeleeBar + 0.5f));

@@ -22,6 +22,7 @@
 #include "StudioModelRenderer.h"
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
+#include "h9_blade_hud.h" // H9: the katana in its owner's view
 #include "h9_ctxanim.h" // H9: the contextual animations (cl_h9_wrist, cl_h9_gestures)
 #include "h9_flashlightpose.h" // H9: another player's right arm holding the ARP Flashlight, the torch in his fist
 #include "h9_shielding.h" // H9: combat shielding
@@ -222,12 +223,12 @@ void H9BodyLook_Clear()
 	s_bodyLook = NULL;
 }
 
-// H9 Strategy: the sentry kit, the satchel and the light rocket launcher in a player's hands (v_ and p_ models) wear his side's colours: a skin a side, 0 for neither.
+// H9 Strategy: the sentry kit, the satchel, the teleporter kit and the light rocket launcher in a player's hands (v_ and p_ models) wear his side's colours: a skin a side, 0 for neither.
 // -1 for any other model.
 int H9Board_SideOf(int slot); // vgui_ScorePanel.cpp
 static int H9KitSkin(const model_t* model, const studiohdr_t* header, int slot)
 {
-	if (model == NULL || header == NULL || (strstr(model->name, "_sentrykit.mdl") == NULL && strstr(model->name, "_satchel.mdl") == NULL && strstr(model->name, "_lightrocket.mdl") == NULL))
+	if (model == NULL || header == NULL || (strstr(model->name, "_sentrykit.mdl") == NULL && strstr(model->name, "_satchel.mdl") == NULL && strstr(model->name, "_teleporter.mdl") == NULL && strstr(model->name, "_lightrocket.mdl") == NULL))
 		return -1;
 	const int side = H9Board_SideOf(slot);
 	return side < header->numskinfamilies ? side : 0;
@@ -1605,6 +1606,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
 	{
 		H9Body_NoteViewModel(m_pStudioHeader, *m_pbonetransform, m_nFrameCount, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
+		H9Blade_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix); // H9: the katana held where the fight has it
 		// H9: a contextual animation on: the left arm leaves the weapon for it (h9_ctxanim.cpp, cl_h9_wrist)
 		H9CtxAnim_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix);
 	}
@@ -2078,6 +2080,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	if (h9Ctx)
 	{
 		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+		H9Blade_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]); // a katana raised or on guard
 		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->angles[YAW]); // where his shell belongs
 	}
 	// H9: a dying player's ragdoll, or his body's, over the pose; H9Gore_Pose folds what is gone off it (h9_ragdoll.cpp, cl_h9_ragdoll).

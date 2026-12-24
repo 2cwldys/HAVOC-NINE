@@ -58,7 +58,7 @@ static const int s_weaponColumn[] = {
 	/*40 laserrifle*/ 4, /*41 mechrocket*/ 4, /*42 mg42      */ 4, /*43 smartpistol*/2,
 	/*44 smartsmg  */ 3, /*45 mininglaser*/4, /*46 flashlight*/ 1, /*47 sapperstorch*/1,
 	/*48 buildkit  */ 1, /*49 medpack   */ 1, /*50 sentrykit */ 1, /*51 satchel   */ 1,
-	/*52 entmover  */ 1,
+	/*52 entmover  */ 1, /*53 teleporter*/ 1,
 };
 
 // Per-tsweapon_t select-grid row (0..16), each weapon's s_weapon_info +0x85 byte, read from every
@@ -81,6 +81,7 @@ static const int s_weaponRow[] = {
 	/*47 sapperstorch*/8, /*48 buildkit  */ 9, // Strategy's tools: the melee column's next free rows
 	/*49 medpack   */ 10, /*50 sentrykit */ 11, /*51 satchel   */ 12, // and the medpack, the sentry kit and the satchel, the rows after them
 	/*52 entmover  */ 13, // EntMod's entity mover, the row after those
+	/*53 teleporter*/ 14, // Strategy's teleporter kit, the next one (16 is the shield's)
 };
 
 // Per-tsweapon_t icon sprite base name → sprites/weapons/<name>.spr (the files the
@@ -99,6 +100,7 @@ static const char* const s_spriteName[] = {
 	"sentrykit", // 50: Strategy's sentry kit, its own picture (export-weapons/sentrykit, through smartpistol's hudsprite.mjs)
 	"satchel", // 51: Strategy's satchel, its own picture once it is drawn (none: its name)
 	"entmover", // 52: EntMod's entity mover, its own picture (EntMod4, p_phaser.mdl through smartpistol's hudsprite.mjs)
+	"teleporter", // 53: Strategy's teleporter kit, its own picture (export-weapons/teleporter/build/previews.mjs)
 };
 // Strategy: his combat shield is the last cell of the tools' column while he has one (h9_sthud.h H9ST_BAR_SHIELD)
 static const int SHIELD_COL = 1, SHIELD_ROW = 16;
@@ -550,7 +552,7 @@ bool CHudTSWeaponBar::Draw(float flTime)
 		return true;
 	if (TSHud_NoHud() || TSHud_PlayerPartsHidden())
 	{
-		if (H9StHud_On()) // Strategy: a death shuts the open bar, so he does not respawn into it
+		if (H9StHud_Parts()) // Strategy: a death shuts the open bar, so he does not respawn into it
 			CloseSelect();
 		return true;
 	}
@@ -563,7 +565,7 @@ bool CHudTSWeaponBar::Draw(float flTime)
 			return true;
 		gHUD.m_TSBuyMenu.Close();
 	}
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 	{
 		// Strategy's bar (previews ui_v2\\19b) while the select is open, else the row of what he carries (cl_showequipment)
 		if (H9StNote_Live(2)) // a ghost stands: a click places it, so the bar and its hints go
@@ -748,7 +750,7 @@ int CHudTSWeaponBar::DrawnBottom(int x0, int x1) const
 		return 0;
 	if (gHUD.m_TSBuyMenu.IsUp() && !gHUD.m_TSBuyMenu.AtChangeTeam() && H9BuyWindow_KeepsMenu())
 		return 0;
-	if (H9StHud_On())
+	if (H9StHud_Parts())
 		return 0; // Strategy's bar opens at the bottom of the screen
 	const bool passive = !m_selecting || 0 != gEngfuncs.pDemoAPI->IsPlayingback();
 	if (passive)

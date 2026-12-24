@@ -37,6 +37,8 @@ place from the first second, on a Steam hlds server and on H9XASH alike.
   ctb_<name>, or         the same: ctb_ or ctf_ at the start of the  teamplay
   <x>_ctb_<y>,           name, or _ctb_ or _ctf_ anywhere in it
   ctf_<name>, <x>_ctf_<y>  (the stock ctb_deadheat, ts_ctf_<name>)
+  ts_duel_<name>         Duel: swordsmen one against one, each duel  deathmatch
+                         in an instance of its own (ts_duel.amxx)
   ts_<name>, and any     the game as it ships: TS's deathmatch       deathmatch
   other name
   roleplay names         the game as it ships, whatever else the     deathmatch
@@ -200,7 +202,9 @@ MECH WARRIOR  (ts_mechwarrior.amxx, configs\ts_mechwarrior.cfg)
                The lives need tsm_respawns 1.
   Engineer     tsm_mw_engineer (1; 0 leaves him out): the Combat Engineer is played at his
                class's own limit a side (tsm_class_limits) and lives (tsm_class_lives). His
-               sentry turret (.turret), transporter pads (.transporter) and ammunition
+               sentry turret and transporter pads (weapons in his hands; .turret and
+               .transporter take them there; E on his own: repair, pick up or destroy)
+               and ammunition
                resupply (+USE on a teammate) work as in any match, and the resupply is what
                fills a Mech's ammo bay again. Every bot stays a Mech: only people play him.
   Mech ammo    a Mech's spare rounds are tsm_mech_ammo_mult (2.0) times what it is armed
@@ -470,6 +474,12 @@ LATE JOINERS AND CLASS CHANGES  (ts_matchmode.amxx; tsm_latejoin, tsm_classchang
   Settings     tsm_latejoin and tsm_classchange, 0, 1 or 2 (ts_matchmode.cfg and the presets; the
                other rows of COMMANDS.txt). amx_tsm_whystuck <target> shows a player's late and
                held-class state (late=, class=, next=).
+
+DUEL  (ts_duel.amxx; the maps called ts_duel_<name>; DUEL.txt)
+  One against one, over TS's deathmatch, not a mode of ts_matchmode. In the menu (M) a player picks an opponent on the
+  scoreboard and the kind: katana, hand to hand, specialist or knife. Every duel is in an instance of its own on the one server,
+  others see, hear and touch nothing of it. A map needs four info_target entities: the two marks (h9_dojo_a, h9_dojo_b)
+  and two corners of the square (h9_ring_a, h9_ring_b). DUEL.txt has the settings and how to make a map.
 
 3. SETTING UP A MAP
 -------------------

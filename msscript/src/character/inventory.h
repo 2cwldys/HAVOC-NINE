@@ -39,6 +39,7 @@ struct msitemkind_t
 	// ammo item it names (GUN_AMMO: ammo_primary); its skill is GUN_STAT when the script names one, else its class's
 	// (GUN_CLASS primary: Primaries; Primaries too when the class is none of the five)
 	int TSWeapon; // -1: not a gun
+	float BladeStamina; // BLADE_STAMINA: times what swinging and guarding with it costs, held as the katana; else by MELEE_ENERGY
 	int Blade;	  // BLADE_WEAPON: the TS weapon a melee item is held as, 0: the one its skill says (plugin/equip.cpp)
 	msstring Ammo;
 	msstring GunClass; // GUN_CLASS: sidearm, primary, special, heavy, energy

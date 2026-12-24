@@ -107,6 +107,8 @@ this is the stock table.
   Medic) hurts nobody either: it heals a teammate (left click) or its holder (right click) by st_medic's rules
   (docs\STRATEGY.txt 10.3; st_medpack_heal 40 a heal). Nor does the sentry kit (id 50): it is the packed turret a Combat
   Engineer or the commander holds before he places it (docs\STRATEGY.txt 5.1); what stands then shoots by st_sentry's rules.
+  Nor does the teleporter (id 53), a pad carried before it is laid (docs\STRATEGY.txt 5.1b). The match mode's Combat Engineer
+  holds these two (50 and 53) on its other maps as well (tsm_kit_weapons).
 
   The Mech's rocket launcher (id 41) is no gun of the table: a shoulder-fired rocket launcher that only the Mech
   class carries (tsm_class9), in no buy menu and never dropped (the Mech's M60 neither, by any route: tsm_mech_nodrop
@@ -204,6 +206,12 @@ full bar and x0.5 at an empty one (the kung-fu blows are flat). A fist or a blad
   35  Seal Knife      slash                                     20
                       thrown, touching a player                 50
   34  Katana          slash, on the ground                      45
+                      with h9_blade 1 (the default; in every mode): a cut aimed with
+                      a click does x0.3 of it (14), one held 0.6 s or longer x1.6 (72); between
+                      0.2 and 0.6 s it grows with the time held (docs\COMMANDS.txt, KATANA). On a
+                      knife's guard of the right side x0.33 of the blow passes (Combat Knife), x0.56
+                      (Seal Knife); on the wrong side all of it. A knife's own damage is the same
+                      with h9_blade 0 and 1
                       slash, ducking                            65
                       slash while moving backward               75, swung behind the player
                       slash in the air                          speed x 2/13, from 35 to 55

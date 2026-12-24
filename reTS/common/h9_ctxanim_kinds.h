@@ -10,7 +10,16 @@ enum
 	H9CA_SHOVE, // both hands pushed out and back: a shove (h9_shovemod). Never a state: the plugin's event events/h9_shove.sc starts it on
 	            // every game that sees the shover (cl_dll/h9_ctxanim.cpp, H9CtxAnim_Shove), so no game library sends or plays it
 	H9CA_PRESS, // one hand pushed out a little and back: a lift button or a door used (h9_shovemod), the same event as the shove
-	H9CA_COUNT  // 15 at most: the number travels in a player's playerclass, 4 bits of delta.lst
+	H9CA_COUNT  // 7 at most: the number travels in a player's playerclass, 4 bits of delta.lst, and the blade's are 8 to 15
+};
+
+// The katana's directional fight (h9_blade.h): a blade raised for a cut or held as a guard, four directions each, in the order of its
+// DIR_*. These travel in playerclass too, on every map and whatever h9_anim says; they are no kinds of the table.
+enum
+{
+	H9CA_BLADE_RAISE = 8,
+	H9CA_BLADE_GUARD = 12,
+	H9CA_BLADE_END = 16
 };
 
 // What the game library lets a game ask for itself with the command "h9anim <number>"; any other only the server starts.

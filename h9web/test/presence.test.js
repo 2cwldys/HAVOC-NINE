@@ -1244,6 +1244,9 @@ describe("presence: map pictures and mode names", () => {
     assert.equal(modeFor("tsrp_hive", ""), "Roleplay");
     assert.equal(modeFor("alexandria_msr_b5", "match"), "Match Mode");
     assert.equal(modeFor("ts_blitz", ""), "Deathmatch");
+    assert.equal(modeFor("ts_duel_katanadojo", ""), "Duel", "before the other ts_ maps");
+    assert.equal(modeFor("TS_Duel_KatanaDojo", "match"), "Duel");
+    assert.equal(keyFromDescription("Duel"), "duel");
     assert.equal(modeFor("xenoncity_final", ""), "Deathmatch");
     assert.equal(modeFor("H9_TE_Meridian", ""), "Team Elimination");
     assert.equal(keyFromDescription("Match Mode"), "match");

@@ -282,3 +282,23 @@ index a35325265fcc63ae27da54cd16e5cce097e0b86b..d790154a4c0e4b37d9c70ffd165c0745
  
  std::FILE* fpMapConfig = nullptr;
  
+diff --git a/dlls/rcbot_meta_api.cpp b/dlls/rcbot_meta_api.cpp
+index f4ca10b66464ac783bcfd3db95704404e3da4d32..675d5b4c7e371a493dd5032648bc5624cdf37e8b 100644
+--- a/dlls/rcbot_meta_api.cpp
++++ b/dlls/rcbot_meta_api.cpp
+@@ -63,6 +63,7 @@ meta_globals_t* gpMetaGlobals;      // metamod globals
+ 
+ // From SDK dlls/h_export.cpp:
+ extern cvar_t bot_ver_cvar;
++extern cvar_t bot_kitonly_cvar;
+ //! Holds engine functionality callbacks
+ enginefuncs_t g_engfuncs;
+ globalvars_t* gpGlobals;
+@@ -381,6 +382,7 @@ C_DLLEXPORT int Meta_Attach(PLUG_LOADTIME now, META_FUNCTIONS* pFunctionTable, m
+ 	LOG_MESSAGE(PLID, "%s: plugin attaching", Plugin_info.name);
+ 
+ 	CVAR_REGISTER(&bot_ver_cvar);
++	CVAR_REGISTER(&bot_kitonly_cvar);
+ 	// ask the engine to register the CVARs this plugin uses
+ 	/*CVAR_REGISTER (&cheesys_cvar_1);
+ 	CVAR_REGISTER (&cheesys_cvar_2);

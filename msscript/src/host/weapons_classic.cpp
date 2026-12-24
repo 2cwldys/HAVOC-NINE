@@ -342,6 +342,10 @@ CBaseEntity *DoDamage(damage_t &Damage, CBaseEntity *pTarget)
 			}
 		}
 
+		// A guard raised with a katana, a club or a machete takes a creature's blow whole, and all that comes with it
+		if (Damage.AttackHit && pTarget->IsPlayer() && MSBlow_IsMelee(pEntityAttacker, Damage) && MSBlade_Stops(pTarget, pEntityAttacker, Damage.flDamage))
+			Damage.AttackHit = fReportHit = false;
+
 		SetDebugProgress(ItemThinkProgress, "DoDamage - Check if damage is dealt");
 		bool fDodged = false;
 		if (Damage.AttackHit) //check again, because it might have been canceled in game_damaged_other

@@ -25,6 +25,7 @@
 #include <meta_api.h>
 #include "eventlog.h" // MSEventLog_Notice: the player's lines in the event log
 bool MSNote_Banner(edict_t *pEdict, const char *pszSlot, const char *pszText, int Colour, float Hold, int y); // statsheet.cpp
+bool MSNote_Quiet(edict_t *pEdict); // statsheet.cpp
 
 CBaseEntity *MSHost_Entity(int idx);
 void *MSHost_Private(edict_t *pent);
@@ -668,7 +669,7 @@ void MSPickups_AnnounceRolled(CBasePlayer *pPlayer, const msitemkind_t *pKind, u
 	htp.holdTime = Tier >= MSTIER_PRIZED ? 4.0f : 2.5f;
 	if (!MSNote_Banner(pPlayer->edict(), "ms.pickup", Text.c_str(), (T.R << 16) | (T.G << 8) | T.B, htp.holdTime, 620))
 		UTIL_HudMessage(pPlayer, htp, Text.c_str());
-	if (MSEventLog_Supported(pPlayer->edict())) // the event log keeps it too (the tier's flash above stays for every game)
+	if (MSEventLog_Supported(pPlayer->edict()) && !MSNote_Quiet(pPlayer->edict())) // the event log keeps it too, where the banner does not do (the console line below is every game's)
 		MSEventLog_Send(pPlayer->edict(), Tier >= MSTIER_PRIZED ? MSLOG_BLUE : MSLOG_NORMAL, Text.c_str());
 	CLIENT_PRINTF(pPlayer->edict(), print_console, (Text + ". " + MSRoll_Desc(pKind, Roll) + "\n").c_str());
 	EMIT_SOUND_DYN2(pPlayer->edict(), CHAN_ITEM, T.Sound, 1.0f, ATTN_NORM, 0, PITCH_NORM);

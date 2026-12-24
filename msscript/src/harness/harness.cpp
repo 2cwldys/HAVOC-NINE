@@ -115,6 +115,7 @@ bool MSItemModels_Text(const char *, const char **, const char **) { return fals
 const char *MSItemModels_Element(const char *) { return NULL; }
 // The plugin's banners (plugin/statsheet.cpp) and its cloak (plugin/cloaksight.cpp) are not in the harness: no banner is shown, nobody is cloaked
 bool MSNote_Banner(edict_t *, const char *, const char *, int, float, int) { return false; }
+bool MSNote_Quiet(edict_t *) { return false; }
 bool MSHost_Cloaked(entvars_t *) { return false; }
 // Apollo RP's menu of the use key on an NPC (plugin/guards.cpp) is not in the harness: the use key is the NPC's own
 bool MSCtx_NpcUsed(CMSMonster *, CBaseEntity *) { return false; }

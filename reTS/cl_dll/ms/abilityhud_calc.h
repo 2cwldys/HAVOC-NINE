@@ -241,11 +241,19 @@ const int GAP = 6;
 const int LEFT_END = 0x88 + 0x7f; // TS's left column ends here (the free slots and credits boxes)
 const int RIGHT_W = 0x88;		  // TS's ammo column starts this far from the right edge
 
+// What stands at the two sides: TS's columns, or the new look's wider ones (h9_sthud.h)
+struct Beside
+{
+	int left = LEFT_END; // the left one's right edge
+	int right = RIGHT_W; // where the right one starts, from the right edge
+	int tall = 0x58 - BAR_H - 9; // how high they are
+};
+
 // Three meters in a row at the bottom middle, on TS's lowest row (ScreenHeight - 28) between its left column and its
 // ammo column; on a screen too narrow for that, the row above the left column's boxes (ScreenHeight - 88)
-inline void Layout(int sw, int sh, Box out[METERS])
+inline void Layout(int sw, int sh, Box out[METERS], const Beside& has = Beside())
 {
-	const int room = sw - 2 * (LEFT_END + 8) - 2 * GAP;
+	const int room = sw - 2 * (has.left + 8) - 2 * GAP;
 	int w = room / 3;
 	if (w > BAR_W_MAX)
 		w = BAR_W_MAX;
@@ -254,7 +262,7 @@ inline void Layout(int sw, int sh, Box out[METERS])
 		w = BAR_W_MIN;
 	const int total = 3 * w + 2 * GAP;
 	const int x0 = sw / 2 - total / 2;
-	const int y = fits ? sh - 0x1c : sh - 0x58;
+	const int y = fits ? sh - 0x1c : sh - has.tall - BAR_H - 9;
 	for (int i = 0; i < METERS; i++)
 	{
 		out[i].x = x0 + i * (w + GAP);

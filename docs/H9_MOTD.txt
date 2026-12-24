@@ -130,7 +130,8 @@
                          prefix where 1 shows a blank or black page
      On Windows cl_h9_motd_wine does nothing.
      Folders: H9XASH\webview2\data (the embedded browser's own files, no
-     cookies or history kept) and H9XASH\webview2\runtime (optional: a
+     cookies or history kept; data2 to data8 for a second game that
+     runs at the same time) and H9XASH\webview2\runtime (optional: a
      Fixed Version WebView2 runtime the player puts there).
 
    Both are kept in config.cfg (in the web client, config.cfg is kept in

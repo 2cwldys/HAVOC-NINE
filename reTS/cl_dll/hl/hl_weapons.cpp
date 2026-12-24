@@ -32,6 +32,7 @@
 
 #include "ts_gun.h" // CTSGun — predicted client-side so its viewmodel anims stick (step 3b)
 #include "h9_vehicle_view.h" // H9Veh_InSeat: a vehicle's crew fires the vehicle's guns, not his own
+#include "h9_blade_hud.h" // H9: the katana's directional fight
 
 // Pool of client side entities/entvars_t
 static entvars_t ev[MAX_WEAPONS + 1];
@@ -853,9 +854,14 @@ void HUD_WeaponsPostThink(local_state_s* from, local_state_s* to, usercmd_t* cmd
 	{
 		if (player.m_flNextAttack <= 0)
 		{
+			// H9: what the katana's directions need of this command (h9_blade_hud.cpp); its length is that of the timers below
+			H9Blade_Command(cmd->impact_index, from->client.iuser4,
+				cmd->msec * 0.001f * (from->client.fuser1 < 0.01f ? 0.01f : from->client.fuser1) * ((player.m_iPowerups & 0x10) != 0 ? 1.5f : 1.0f));
 			pWeapon->ItemPostFrame();
 		}
 	}
+
+	H9Blade_Predicted(h9blade::Fights(g_TSGun.m_weaponType) ? g_TSGun.Blade() : h9blade::Fresh()); // H9
 
 	// Assume that we are not going to switch weapons
 	to->client.m_iId = from->client.m_iId;
