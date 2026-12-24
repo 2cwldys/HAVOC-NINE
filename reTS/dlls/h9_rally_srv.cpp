@@ -25,6 +25,7 @@
 #include "race.h"
 #include "h9_rally.h" // the settings HL Rally's server runs with
 #include "pm_defs.h"
+#include "h9_instance.h"
 #include "pm_shared.h" // PM_Move: H9RallyPMMove calls it
 #include "h9_rally_shop_srv.h" // the car menu's rules: money, parts, the car chosen
 #include "UserMessages.h"
@@ -106,7 +107,10 @@ void H9RallyPMMove(struct playermove_s* ppmove, qboolean server)
 	const bool want = server != 0 && h9_rally_log.value != 0;
 	g_h9RallyLogWanted = want;
 	g_h9RallyLogRec.valid = false;
-	PM_Move(ppmove, server);
+	{
+		H9Steps steps(ppmove, server != 0); // h9_instance.h
+		PM_Move(ppmove, server);
+	}
 	g_h9RallyLogWanted = false;
 	if (!want)
 	{

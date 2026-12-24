@@ -34,6 +34,7 @@
 #include "h9_commander_view.h" // H9 Strategy: H9Commander_IsUp, the commander's top-down view
 #include "h9_vehicle_view.h" // H9 Strategy: H9Veh_InSeat, a vehicle's seat
 #include "h9_vehicle_pred.h" // H9 Strategy: H9VehPred_CreateMove, the driver's commands carry a tag
+#include "h9_blade_hud.h" // H9: the katana's directional fight
 
 
 extern bool g_iAlive;
@@ -898,6 +899,7 @@ void DLLEXPORT CL_CreateMove(float frametime, struct usercmd_s* cmd, int active)
 	// set button and flag bits
 	//
 	cmd->buttons = CL_ButtonBits(true);
+	cmd->impact_index = H9Blade_CreateMove(frametime, cmd); // H9: the direction asked of the katana (h9_blade_hud.cpp)
 	// H9 Strategy: in a vehicle's seat he does not move (the vehicle holds him); the buttons go, for the vehicle reads them (h9_vehicle_view.cpp)
 	if (H9Veh_InSeat())
 	{

@@ -1,0 +1,678 @@
+/***
+ *
+ *	HAVOC 9: the katana's directional fight, the server's half (h9_blade 1). The rule is common/h9_blade.h; the cut, the guard and the
+ *	throw themselves are CTSGun::BladeFrame's (ts_gun.cpp), which the client predicts. Here: the cvars, who stops whose cut, the
+ *	stamina, the disarm, what the others see, and the bots.
+ *
+ *	A player's state lives in his gun, in the four slots of weapon_data that go to his own game (CTSGun::Blade).
+ *	ASCII only.
+ *
+ ****/
+
+#include "extdll.h"
+#include "util.h"
+#include "cbase.h"
+#include "player.h"
+#include "weapons.h"
+#include "gamerules.h"
+#include "usercmd.h"
+#include "game.h"
+#include "ts_gun.h"
+#include "h9_blade_srv.h"
+#include "h9_instance.h"
+#include "h9_ctxanim_kinds.h"
+
+using namespace h9blade;
+
+static cvar_t h9_blade = {"h9_blade", "1", FCVAR_SERVER}; // 1: the katana cuts and guards in directions; not on roleplay and adventure maps. 2: there too. 0: TS's own katana
+static cvar_t h9_blade_strike = {"h9_blade_strike", "0.15"};          // seconds from letting go to the hit: the window of a clash too
+static cvar_t h9_blade_quick = {"h9_blade_quick", "0.2"};             // held no longer than this it is a quick cut
+static cvar_t h9_blade_full = {"h9_blade_full", "0.6"};               // held this long it is as hard as it gets
+static cvar_t h9_blade_quick_damage = {"h9_blade_quick_damage", "0.3"}; // times the katana's damage of a quick cut; it grows from there with the time held
+static cvar_t h9_blade_charge = {"h9_blade_charge", "1.6"};           // times the katana's damage at full charge
+static cvar_t h9_blade_arc = {"h9_blade_arc", "120"};                 // degrees a guard covers
+static cvar_t h9_blade_perfect = {"h9_blade_perfect", "0.2"};         // a guard not older than this blocks for h9_blade_cost_perfect
+static cvar_t h9_blade_cost_quick = {"h9_blade_cost_quick", "8"};     // stamina (of 100): a quick cut
+static cvar_t h9_blade_cost_charged = {"h9_blade_cost_charged", "15"};
+static cvar_t h9_blade_cost_guard = {"h9_blade_cost_guard", "8"};     // raising the guard
+static cvar_t h9_blade_cost_hold = {"h9_blade_cost_hold", "12"};      // holding it, a second
+static cvar_t h9_blade_cost_feint = {"h9_blade_cost_feint", "5"};
+static cvar_t h9_blade_cost_block = {"h9_blade_cost_block", "15"};    // blocking a quick cut or a knife
+static cvar_t h9_blade_cost_block_charged = {"h9_blade_cost_block_charged", "25"};
+static cvar_t h9_blade_cost_perfect = {"h9_blade_cost_perfect", "5"};
+static cvar_t h9_blade_cost_auto = {"h9_blade_cost_auto", "1.5"};     // times the price of a block whose side the player's own game picked (cl_h9_blade_block 3)
+static cvar_t h9_blade_cost_blocked = {"h9_blade_cost_blocked", "33"}; // a cut that was blocked, instead of the cut's own price
+static cvar_t h9_blade_cost_clash = {"h9_blade_cost_clash", "10"};    // each, instead of the cut's own price
+static cvar_t h9_blade_rest = {"h9_blade_rest", "0.6"};               // seconds after a cut before the stamina refills
+static cvar_t h9_blade_bot_parry = {"h9_blade_bot_parry", "50"};      // percent of the raised blades a bot guards against on the right side
+static cvar_t h9_blade_bot_windup = {"h9_blade_bot_windup", "0.3"};   // seconds a bot's blade is up at the least before it cuts: long enough to see its side
+static cvar_t h9_duel_indicators = {"h9_duel_indicators", "1"};       // 0: no player's game shows the directions of cuts and guards, his own or an enemy's
+static cvar_t h9_blade_log = {"h9_blade_log", "0"};                   // 1: every cut, block, clash and disarm in the console
+
+static cvar_t* const s_cvars[] = {&h9_blade, &h9_blade_strike, &h9_blade_quick, &h9_blade_full, &h9_blade_quick_damage, &h9_duel_indicators, &h9_blade_charge, &h9_blade_arc, &h9_blade_perfect,
+	&h9_blade_cost_quick, &h9_blade_cost_charged, &h9_blade_cost_guard, &h9_blade_cost_hold, &h9_blade_cost_feint, &h9_blade_cost_block,
+	&h9_blade_cost_block_charged, &h9_blade_cost_perfect, &h9_blade_cost_auto, &h9_blade_cost_blocked, &h9_blade_cost_clash, &h9_blade_rest, &h9_blade_bot_parry, &h9_blade_bot_windup, &h9_blade_log};
+
+static const int MAX_SLOT = 128;
+static const float SPENT_UNTIL = 20.0f; // stamina at which he has his grip back
+static const float SEND_EVERY = 0.15f;  // seconds between two messages of the bar while a guard is held
+static const float BOT_SEES = 110.0f;   // units: how near a raised blade is to be a bot's business
+
+struct Slot
+{
+	int wish;
+	bool spent;
+	bool rested;   // the bar was told after the last pause
+	float rest;    // seconds until it refills
+	float send;
+	char told[24]; // the physinfo key's value
+	// a bot
+	float hold;    // how long it holds this cut
+	int threat;    // whose raised blade it answers, and how
+	int answer;    // the guard's direction, DIR_NONE for no answer
+	float answerIn;
+	int foe;       // the swordsman it walks up to, 0 none
+	float foeAt;   // how far off he is
+	int mood;      // its feet: MOOD_*
+	float moodFor; // seconds left of it
+	float side;    // which way round him, -1 or 1
+	Vector eyes;   // where it looks: RCBot turns v_angle its own way every frame
+	Vector to;     // where it strolls while its katana rests
+	float walk;    // seconds left of that walk; below 0 it stands, until 0
+	bool strolls;
+};
+
+// A bot's feet in a sword fight
+enum
+{
+	MOOD_PRESS, // up to him, to cut
+	MOOD_CIRCLE, // round him, just out of reach
+	MOOD_BACK, // away, to breathe
+};
+static const float FEET_SEE = 900.0f;  // units: from here on they face and close in
+static const float FEET_NEAR = 220.0f; // within this it does not jump, duck or dive any more
+static const float FEET_CUT = 74.0f;   // a cut let go here still lands (the reach is 50 from the eyes to his skin)
+
+static Slot s_slot[MAX_SLOT + 1];
+static bool s_story; // a roleplay or adventure map
+
+static Slot& Of(CBasePlayer* p)
+{
+	const int i = p->entindex();
+	return s_slot[i >= 1 && i <= MAX_SLOT ? i : 0];
+}
+
+static void Log(const char* text)
+{
+	if (h9_blade_log.value != 0.0f)
+		g_engfuncs.pfnServerPrint(text);
+}
+
+static const char* Name(int dir)
+{
+	static const char* const names[DIR_COUNT] = {"none", "left", "right", "overhead", "thrust"};
+	return names[IsDir(dir) ? dir : 0];
+}
+
+void H9Blade_LogCut(CBasePlayer* pPlayer, const State& s, int met, float dmg)
+{
+	static const char* const what[3] = {"misses", "hits", "is held off"};
+	Log(UTIL_VarArgs("blade: %s cuts from the %s, charge %d, %.0f: %s\n", STRING(pPlayer->pev->netname), Name(s.dir), s.charge, dmg, what[met]));
+}
+
+bool H9Blade_Here()
+{
+	return h9_blade.value >= 2.0f || (h9_blade.value >= 1.0f && !s_story);
+}
+
+// The gun of a living player with the katana in his hands, while the directions are on
+static CTSGun* Gun(CBasePlayer* p)
+{
+	if (p == nullptr || !H9Blade_Here() || !p->IsAlive())
+		return nullptr;
+	CTSGun* g = GetPlayerTSGun(p);
+	return g != nullptr && g->m_weaponType == TSW_KATANA && p->m_pActiveItem == g ? g : nullptr;
+}
+
+static void Lower(CTSGun* g, bool refuse)
+{
+	State s = g->Blade();
+	Go(s, PHASE_IDLE);
+	if (refuse)
+		s.refused = s.dir;
+	g->SetBlade(s);
+}
+
+void H9Blade_Init()
+{
+	for (cvar_t* c : s_cvars)
+		CVAR_REGISTER(c);
+}
+
+void H9Blade_Leave(int slot)
+{
+	if (slot < 1 || slot > MAX_SLOT)
+		return;
+	s_slot[slot] = Slot();
+	s_slot[slot].told[0] = '?'; // whatever the slot's physinfo holds, he is told again
+}
+
+void H9Blade_Spawned(CBasePlayer* pPlayer)
+{
+	Slot& t = Of(pPlayer);
+	t.spent = false;
+	t.rest = 0.0f;
+	t.threat = 0;
+	if (CTSGun* g = GetPlayerTSGun(pPlayer))
+		g->SetBlade(Fresh());
+}
+
+void H9Blade_MapStart()
+{
+	s_story = H9_StoryMap();
+	for (int i = 1; i <= MAX_SLOT; i++)
+		H9Blade_Leave(i);
+}
+
+// The Specialists' own sounds, all precached with the weapons (TS_util.cpp): a blow stopped has the clang TS's block has, two blades that
+// meet the katana's on a hard wall
+static const char* const kParry = "weapons/knife/knife_hit.wav";
+static const char* const kClash[] = {"weapons/katana/hit.wav", "weapons/katana/hit1.wav"};
+static const char* const kDisarm = "weapons/katana/hit1.wav";
+
+// Blade on blade: a shower off the edge, away from the one who struck, and its light on both of them. `hard`: a clash, a charged cut
+// stopped, a guard raised just in time.
+static void Clang(CBasePlayer* a, CBasePlayer* b, const char* sample, int pitch, int dir, bool hard)
+{
+	const Vector at = (a->pev->origin + b->pev->origin) * 0.5f + Vector(0, 0, dir == DIR_OVER ? 32 : (dir == DIR_THRUST ? 12 : 20));
+	const Vector away = (b->pev->origin - a->pev->origin).Normalize() * 0.35f + Vector(0, 0, 0.6f);
+	UTIL_Sparks(at);
+	if (hard)
+		UTIL_Sparks(at);
+	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, at);
+	WRITE_BYTE(TE_STREAK_SPLASH);
+	WRITE_COORD(at.x);
+	WRITE_COORD(at.y);
+	WRITE_COORD(at.z);
+	WRITE_COORD(away.x);
+	WRITE_COORD(away.y);
+	WRITE_COORD(away.z);
+	WRITE_BYTE(5); // the orange of the engine's own sparks
+	WRITE_SHORT(hard ? 46 : 22);
+	WRITE_SHORT(hard ? 150 : 110);
+	WRITE_SHORT(hard ? 190 : 130);
+	MESSAGE_END();
+	MESSAGE_BEGIN(MSG_PVS, SVC_TEMPENTITY, at);
+	WRITE_BYTE(TE_DLIGHT);
+	WRITE_COORD(at.x);
+	WRITE_COORD(at.y);
+	WRITE_COORD(at.z);
+	WRITE_BYTE(hard ? 16 : 10); // tens of units
+	WRITE_BYTE(255);
+	WRITE_BYTE(190);
+	WRITE_BYTE(110);
+	WRITE_BYTE(hard ? 2 : 1); // tenths of a second
+	WRITE_BYTE(60);
+	MESSAGE_END();
+	EMIT_SOUND_DYN(ENT(a->pev), CHAN_BODY, sample, VOL_NORM, 0.8f, 0, pitch + RANDOM_LONG(-3, 3));
+}
+
+static bool BareHands(CBasePlayer* p)
+{
+	CTSGun* g = GetPlayerTSGun(p);
+	return g != nullptr && g->m_weaponType == TSW_MELEE;
+}
+
+// In the group room of the Duel mode a bot nobody fights walks about: a stretch in some direction where the floor goes on, a stop, another.
+static void Stroll(CBasePlayer* p, usercmd_s* cmd)
+{
+	Slot& t = Of(p);
+	const float dt = cmd->msec * 0.001f;
+	if (!t.strolls)
+	{
+		t.strolls = true;
+		t.eyes = p->pev->v_angle;
+		t.walk = -RANDOM_FLOAT(0.2f, 2.0f);
+		t.to = p->pev->origin;
+	}
+	const Vector way = t.to - p->pev->origin;
+	if (t.walk > 0.0f)
+	{
+		t.walk -= dt;
+		TraceResult tr;
+		UTIL_TraceLine(p->pev->origin, p->pev->origin + Vector(way.x, way.y, 0).Normalize() * 44.0f, dont_ignore_monsters, p->edict(), &tr);
+		if (t.walk <= 0.0f || way.Length2D() < 24.0f || tr.flFraction < 1.0f)
+			t.walk = -RANDOM_FLOAT(0.8f, 4.0f);
+	}
+	else if ((t.walk += dt) >= 0.0f)
+	{
+		t.walk = -0.3f;
+		const float yaw = RANDOM_FLOAT(0.0f, 6.2831f), far = RANDOM_FLOAT(120.0f, 420.0f);
+		const Vector ahead(cosf(yaw), sinf(yaw), 0);
+		TraceResult tr;
+		UTIL_TraceHull(p->pev->origin, p->pev->origin + ahead * far, ignore_monsters, human_hull, p->edict(), &tr);
+		const float clear = tr.flFraction * far - 24.0f;
+		bool floor = clear > 70.0f;
+		for (float d = 40.0f; floor && d <= clear; d += 40.0f)
+		{
+			const Vector at = p->pev->origin + ahead * d;
+			UTIL_TraceLine(at, at - Vector(0, 0, 60), ignore_monsters, p->edict(), &tr);
+			floor = tr.flFraction < 1.0f && UTIL_PointContents(tr.vecEndPos + Vector(0, 0, 2)) != CONTENTS_WATER;
+		}
+		if (floor)
+		{
+			t.to = p->pev->origin + ahead * clear;
+			t.walk = clear / 80.0f + 1.0f;
+		}
+	}
+	const float want = t.walk > 0.0f ? UTIL_VecToYaw(way) : t.eyes.y, turn = 160.0f * dt;
+	const float off = UTIL_AngleDiff(want, t.eyes.y);
+	t.eyes.y = UTIL_AngleMod(t.eyes.y + V_min(V_max(off, -turn), turn));
+	t.eyes.x = t.eyes.z = 0.0f;
+	cmd->viewangles = t.eyes;
+	cmd->forwardmove = t.walk > 0.0f && fabs(off) < 50.0f ? 110.0f : 0.0f;
+	cmd->sidemove = cmd->upmove = 0.0f;
+	cmd->buttons = cmd->forwardmove > 0.0f ? IN_FORWARD : 0;
+}
+
+// RCBot walks up to an enemy with a hand weapon in Natural Selection only: here two of them with katanas circled each other for good.
+// So a bot in a sword fight (a katana against a katana, or one of the two knocked out of his hands) has its feet, its eyes and the
+// start of its cuts from here. The command is the engine's own copy (pfnRunPlayerMove) and is read after CmdStart.
+static void BotFeet(CBasePlayer* p, usercmd_s* cmd)
+{
+	Slot& t = Of(p);
+	const int last = t.foe;
+	t.foe = 0;
+	if ((p->pev->flags & (FL_FAKECLIENT | FL_FROZEN)) != FL_FAKECLIENT || !H9Blade_Here() || !p->IsAlive() || p->pev->iuser1 != 0)
+		return;
+	CTSGun* mine = Gun(p);
+	if (mine == nullptr && !BareHands(p))
+		return;
+	const char* rests = g_engfuncs.pfnGetPhysicsKeyValue(p->edict(), H9BLADE_REST_KEY);
+	if (rests != nullptr && rests[0] == '1')
+	{
+		Stroll(p, cmd);
+		return;
+	}
+	t.strolls = false;
+	const char* only = g_engfuncs.pfnGetPhysicsKeyValue(p->edict(), H9BLADE_FOE_KEY);
+	const int one = only != nullptr ? atoi(only) : 0;
+
+	CBasePlayer* foe = nullptr;
+	float best = FEET_SEE;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		CBasePlayer* o = one == 0 || one == i ? (CBasePlayer*)UTIL_PlayerByIndex(i) : nullptr;
+		if (o == nullptr || o == p || !o->IsAlive() || o->pev->iuser1 != 0 || (o->pev->effects & EF_NODRAW) != 0 || o->pev->solid == SOLID_NOT || H9Instance_Apart(o->pev, p->pev))
+			continue;
+		if (one == 0 && Gun(o) == nullptr && (mine == nullptr || !BareHands(o)))
+			continue;
+		float d = (o->pev->origin - p->pev->origin).Length();
+		if (i == last)
+			d *= 0.7f; // it stays with the one it fights
+		if (d < best && fabs(o->pev->origin.z - p->pev->origin.z) < 60.0f && g_pGameRules->PlayerRelationship(p, o) != GR_TEAMMATE && p->FVisible(o))
+		{
+			best = d;
+			foe = o;
+		}
+	}
+	if (foe == nullptr)
+		return;
+	t.foe = foe->entindex();
+	const float dt = cmd->msec * 0.001f;
+	const Vector to = foe->pev->origin - p->pev->origin;
+	const float dist = to.Length2D();
+	t.foeAt = dist;
+
+	// its eyes: on his chest, no faster than a hand turns
+	const Vector want = UTIL_VecToAngles(foe->pev->origin + Vector(0, 0, 8) - p->EyePosition());
+	const float turn = 420.0f * dt;
+	Vector look = last != 0 ? t.eyes : p->pev->v_angle;
+	look.y += V_min(V_max(UTIL_AngleDiff(want.y, look.y), -turn), turn);
+	look.x += V_min(V_max(UTIL_AngleDiff(-want.x, look.x), -turn), turn);
+	look.y = UTIL_AngleMod(look.y);
+	look.z = 0.0f;
+	t.eyes = look;
+	cmd->viewangles = look;
+
+	// its mind
+	const int phase = mine != nullptr ? mine->Blade().phase : (int)PHASE_IDLE;
+	const bool tired = p->m_flMeleeBar < 30.0f;
+	t.moodFor -= dt;
+	if (t.moodFor <= 0.0f || last != t.foe || (tired && t.mood == MOOD_PRESS && phase == PHASE_IDLE))
+	{
+		const int dice = RANDOM_LONG(0, 99);
+		t.mood = tired ? (dice < 70 ? MOOD_BACK : MOOD_CIRCLE) : (dice < 65 ? MOOD_PRESS : (dice < 90 ? MOOD_CIRCLE : MOOD_BACK));
+		t.moodFor = t.mood == MOOD_PRESS ? RANDOM_FLOAT(0.9f, 2.0f) : RANDOM_FLOAT(0.4f, 1.0f);
+		t.side = RANDOM_LONG(0, 1) != 0 ? 1.0f : -1.0f;
+	}
+
+	// its feet
+	const float pace = p->pev->maxspeed > 1.0f ? p->pev->maxspeed : 270.0f;
+	const float keep = t.mood == MOOD_PRESS ? 52.0f : (t.mood == MOOD_CIRCLE ? 100.0f : 150.0f);
+	float ahead = dist > keep + 12.0f ? 1.0f : (dist < keep - 12.0f ? -0.7f : 0.0f);
+	float side = dist < 170.0f ? t.side * (t.mood == MOOD_PRESS ? 0.35f : 0.75f) : 0.0f;
+	UTIL_MakeVectors(Vector(0, look.y, 0));
+	TraceResult tr;
+	if (ahead < 0.0f)
+	{
+		UTIL_TraceLine(p->pev->origin, p->pev->origin - gpGlobals->v_forward * 48.0f, dont_ignore_monsters, p->edict(), &tr);
+		if (tr.flFraction < 1.0f) // his back to the wall: out along it
+		{
+			ahead = 0.0f;
+			side = t.side;
+		}
+	}
+	if (side != 0.0f)
+	{
+		UTIL_TraceLine(p->pev->origin, p->pev->origin + gpGlobals->v_right * (t.side * 48.0f), dont_ignore_monsters, p->edict(), &tr);
+		if (tr.flFraction < 1.0f)
+			t.side = -t.side;
+	}
+	cmd->forwardmove = ahead * pace;
+	cmd->sidemove = side * pace;
+	if (dist < FEET_NEAR || one != 0) // and in a duel never: a dive takes it out of the square
+		cmd->buttons &= ~(IN_JUMP | IN_DUCK | IN_ALT1);
+
+	// its hands: a cut begins as he comes within a step; H9Blade_Bot ends it
+	cmd->buttons &= ~(IN_ATTACK | IN_ATTACK2 | IN_RELOAD);
+	if (mine == nullptr)
+	{
+		if (dist < 64.0f && RANDOM_LONG(0, 5) == 0)
+			cmd->buttons |= RANDOM_LONG(0, 2) != 0 ? IN_ATTACK : IN_ATTACK2;
+	}
+	else if (t.mood == MOOD_PRESS && dist < FEET_CUT + 45.0f && !tired)
+		cmd->buttons |= IN_ATTACK;
+}
+
+void H9Blade_CmdStart(CBasePlayer* pPlayer, const usercmd_s* cmd)
+{
+	Of(pPlayer).wish = cmd->impact_index;
+	if ((pPlayer->pev->flags & FL_FAKECLIENT) != 0)
+		BotFeet(pPlayer, const_cast<usercmd_s*>(cmd));
+}
+
+int H9Blade_Wish(CBasePlayer* pPlayer)
+{
+	return Of(pPlayer).wish;
+}
+
+float H9Blade_ChargeLeast()
+{
+	return V_max(h9_blade_quick_damage.value, 0.0f);
+}
+
+float H9Blade_ChargeMost()
+{
+	return h9_blade_charge.value;
+}
+
+bool H9Blade_Numbers(CBasePlayer* pPlayer, Numbers& n)
+{
+	if (!H9Blade_Here())
+		return false;
+	const char* rests = g_engfuncs.pfnGetPhysicsKeyValue(pPlayer->edict(), H9BLADE_REST_KEY);
+	n.rests = rests != nullptr && rests[0] == '1';
+	n.strike = V_min(V_max(h9_blade_strike.value, 0.0f), 1.0f);
+	n.quick = V_min(V_max(h9_blade_quick.value, 0.0f), 2.0f);
+	n.full = V_min(V_max(h9_blade_full.value, 0.0f), 5.0f);
+	n.marks = h9_duel_indicators.value != 0.0f;
+	return true;
+}
+
+// ---- stamina -------------------------------------------------------------------------------------------------------------------
+
+static void Drain(CBasePlayer* p, float amount)
+{
+	if (amount > 0.0f)
+		p->UpdateMeleeBar(amount);
+}
+
+void H9Blade_Emptied(CBasePlayer* pPlayer)
+{
+	CTSGun* g = Gun(pPlayer);
+	if (g == nullptr)
+		return;
+	Lower(g, false);
+	Of(pPlayer).spent = true;
+}
+
+bool H9Blade_Spent(CBasePlayer* pPlayer)
+{
+	return Of(pPlayer).spent && Gun(pPlayer) != nullptr;
+}
+
+static void Disarm(CBasePlayer* p)
+{
+	if (p->m_flSpawnProtectTime >= gpGlobals->time || !p->DropWeapon(-2, 1000.0f))
+		return;
+	Of(p).spent = false;
+	EMIT_SOUND_DYN(ENT(p->pev), CHAN_ITEM, kDisarm, VOL_NORM, 0.8f, 0, 85); // lower: the katana flies out of his hands
+	Log(UTIL_VarArgs("blade: %s is disarmed\n", STRING(p->pev->netname)));
+}
+
+void H9Blade_Struck(CBasePlayer* pPlayer)
+{
+	if (pPlayer->IsAlive() && H9Blade_Spent(pPlayer))
+		Disarm(pPlayer);
+}
+
+void H9Blade_Pay(CBasePlayer* pPlayer, int ev, bool charged)
+{
+	switch (ev)
+	{
+	case EVENT_GUARD: Drain(pPlayer, h9_blade_cost_guard.value); break;
+	case EVENT_FEINT: Drain(pPlayer, h9_blade_cost_feint.value); break;
+	case EVENT_LAND: Drain(pPlayer, charged ? h9_blade_cost_charged.value : h9_blade_cost_quick.value); break;
+	default: break;
+	}
+}
+
+bool H9Blade_Stamina(CBasePlayer* p, float dt)
+{
+	Slot& t = Of(p);
+	// what his own game may know of it (common/h9_blade.h ReadKey)
+	{
+		char key[24] = "";
+		Numbers n;
+		if (H9Blade_Numbers(p, n))
+			WriteKey(key, sizeof(key), n);
+		if (0 != strcmp(key, t.told))
+		{
+			strcpy(t.told, key);
+			g_engfuncs.pfnSetPhysicsKeyValue(p->edict(), H9BLADE_KEY, key);
+		}
+	}
+	if (p->m_flMeleeBar >= SPENT_UNTIL)
+		t.spent = false;
+	CTSGun* g = Gun(p);
+	if (g == nullptr)
+	{
+		t.rest = 0.0f;
+		return false;
+	}
+	const State s = g->Blade();
+	if (s.phase == PHASE_GUARD)
+	{
+		t.send -= dt;
+		p->m_flMeleeBar -= V_max(h9_blade_cost_hold.value, 0.0f) * dt;
+		if (p->m_flMeleeBar < 0.01f || t.send <= 0.0f)
+		{
+			t.send = SEND_EVERY;
+			p->UpdateMeleeBar(0.0f); // tells him; empty: the lockout, and H9Blade_Emptied
+		}
+		t.rested = false;
+		return true;
+	}
+	if (s.phase == PHASE_CHARGE || s.phase == PHASE_STRIKE)
+	{
+		t.rest = h9_blade_rest.value;
+		t.rested = false;
+		return true;
+	}
+	if (t.rest > 0.0f)
+	{
+		t.rest -= dt;
+		return true;
+	}
+	if (!t.rested && p->m_flMeleeBar >= 0.01f) // an empty bar told again would lock him out again
+	{
+		t.rested = true;
+		p->UpdateMeleeBar(0.0f); // from here his game refills it as this one does
+	}
+	return false;
+}
+
+// ---- a blow and who stops it ---------------------------------------------------------------------------------------------------
+
+static bool Faces(CBasePlayer* p, CBasePlayer* other)
+{
+	const Vector d = other->pev->origin - p->pev->origin;
+	return InFront(p->pev->v_angle.y, d.x, d.y, h9_blade_arc.value);
+}
+
+static void Blocked(CBasePlayer* pAttacker, CTSGun* a, CBasePlayer* pVictim, CTSGun* v, bool charged)
+{
+	const bool helped = (Of(pVictim).wish & WISH_AUTO) != 0;
+	const bool perfect = !helped && v->Blade().t <= h9_blade_perfect.value;
+	Clang(pAttacker, pVictim, kParry, perfect ? 112 : 100, v->Blade().dir, perfect || charged);
+	Log(UTIL_VarArgs("blade: %s blocks %s from the %s%s\n", STRING(pVictim->pev->netname), STRING(pAttacker->pev->netname), Name(v->Blade().dir),
+		perfect ? ", just in time" : ""));
+	v->BladeTold(H9BLADE_EV_JOLT, v->Blade().dir);
+	if (a != nullptr)
+		a->BladeTold(H9BLADE_EV_STOPPED, a->Blade().dir);
+	pAttacker->m_flWhiffLungeForce = 0.0f;
+	v->m_flNextPrimaryAttack = V_max(v->m_flNextPrimaryAttack, 0.35f); // his answer, before the other can cut again
+	if (a != nullptr)
+	{
+		a->m_flNextPrimaryAttack = 0.75f;
+		a->m_flNextSecondaryAttack = 0.45f; // and in time to guard against it
+		Lower(a, true);
+	}
+	else
+		pAttacker->m_flNextAttack = 0.5f; // a knife's, as VictimKnifeHold has it
+	pAttacker->UpdateMeleeBar(h9_blade_cost_blocked.value);
+	pVictim->UpdateMeleeBar(perfect ? h9_blade_cost_perfect.value :
+		(charged ? h9_blade_cost_block_charged.value : h9_blade_cost_block.value) * (helped ? V_max(h9_blade_cost_auto.value, 0.0f) : 1.0f));
+	if (pVictim->m_flMeleeBar < 0.01f)
+		Disarm(pVictim); // the blow was the last his arms could take
+}
+
+bool H9Blade_Hold(CBasePlayer* pAttacker, CBasePlayer* pVictim)
+{
+	CTSGun *a = Gun(pAttacker), *v = Gun(pVictim);
+	if (a == nullptr || v == nullptr)
+		return false;
+	const State mine = a->Blade(), his = v->Blade();
+	if (his.phase == PHASE_STRIKE && Faces(pVictim, pAttacker))
+	{
+		float me, him;
+		ClashTimes(mine.charge, his.charge, me, him);
+		Clang(pAttacker, pVictim, kClash[RANDOM_LONG(0, 1)], 100, mine.dir, true);
+		Log(UTIL_VarArgs("blade: %s (%s, %d) and %s (%s, %d) clash\n", STRING(pAttacker->pev->netname), Name(mine.dir), mine.charge,
+			STRING(pVictim->pev->netname), Name(his.dir), his.charge));
+		CBasePlayer* const both[2] = {pAttacker, pVictim};
+		CTSGun* const guns[2] = {a, v};
+		const float after[2] = {me, him};
+		for (int i = 0; i < 2; i++)
+		{
+			both[i]->m_flWhiffLungeForce = 0.0f;
+			guns[i]->BladeTold(H9BLADE_EV_STOPPED, guns[i]->Blade().dir);
+			Lower(guns[i], true);
+			guns[i]->m_flNextPrimaryAttack = after[i];
+			guns[i]->m_flNextSecondaryAttack = after[i] * 0.6f; // the later one can still guard against the earlier
+			const bool was = Of(both[i]).spent;
+			both[i]->UpdateMeleeBar(h9_blade_cost_clash.value);
+			Of(both[i]).spent = was; // a clash alone takes nobody's katana
+		}
+		return true;
+	}
+	if (his.phase != PHASE_GUARD || pVictim->m_flMeleeBar <= 0.1f || !Faces(pVictim, pAttacker) || !GuardStops(his.dir, mine.dir))
+		return false;
+	Blocked(pAttacker, a, pVictim, v, mine.charged);
+	return true;
+}
+
+bool H9Blade_HoldKnife(CBasePlayer* pAttacker, CBasePlayer* pVictim)
+{
+	CTSGun* v = Gun(pVictim);
+	if (v == nullptr || v->Blade().phase != PHASE_GUARD || pVictim->m_flMeleeBar <= 0.1f || !Faces(pVictim, pAttacker))
+		return false;
+	Blocked(pAttacker, nullptr, pVictim, v, false);
+	return true;
+}
+
+// ---- what the others see -------------------------------------------------------------------------------------------------------
+
+int H9Blade_Shown(CBasePlayer* pPlayer)
+{
+	CTSGun* g = Gun(pPlayer);
+	if (g == nullptr)
+		return 0;
+	const State s = g->Blade();
+	if (!IsDir(s.dir))
+		return 0;
+	return s.phase == PHASE_CHARGE ? H9CA_BLADE_RAISE + s.dir - 1 : (s.phase == PHASE_GUARD ? H9CA_BLADE_GUARD + s.dir - 1 : 0);
+}
+
+bool H9Blade_Guards(CBasePlayer* pPlayer)
+{
+	CTSGun* g = Gun(pPlayer);
+	return g != nullptr && g->Blade().phase == PHASE_GUARD;
+}
+
+// ---- the bots ------------------------------------------------------------------------------------------------------------------
+
+// A bot's program only presses attack, as it did for TS's katana. Here it gets a direction, lets go (soon or charged) and guards when
+// a blade is raised at it: now and then on the wrong side, after a moment.
+void H9Blade_Bot(CBasePlayer* p, const State& s, Input& in)
+{
+	Slot& t = Of(p);
+	in.wish = 0;
+	in.guard = false;
+	if (s.phase != PHASE_CHARGE)
+		t.hold = -1.0f;
+	else if (t.hold < 0.0f)
+		t.hold = V_max(h9_blade_bot_windup.value, 0.05f) + (RANDOM_LONG(0, 1) != 0 ? RANDOM_FLOAT(0.0f, 0.1f) : RANDOM_FLOAT(0.15f, 0.6f));
+	if (s.phase == PHASE_CHARGE)
+		in.attack = s.t < t.hold || (t.foe != 0 && t.foeAt > FEET_CUT && s.t < 1.2f); // not let go before he is in reach
+	else if (s.phase == PHASE_IDLE)
+		in.wish = RANDOM_LONG(DIR_LEFT, DIR_THRUST);
+
+	int from = 0, dir = DIR_NONE;
+	float best = BOT_SEES;
+	for (int i = 1; i <= gpGlobals->maxClients; i++)
+	{
+		CBasePlayer* o = (CBasePlayer*)UTIL_PlayerByIndex(i);
+		if (o == nullptr || o == p || o->pev->solid == SOLID_NOT || H9Instance_Apart(o->pev, p->pev))
+			continue;
+		CTSGun* g = Gun(o);
+		if (g == nullptr || (g->Blade().phase != PHASE_CHARGE && g->Blade().phase != PHASE_STRIKE))
+			continue;
+		const float d = (o->pev->origin - p->pev->origin).Length();
+		if (d >= best || !Faces(p, o) || !Faces(o, p) || g_pGameRules->PlayerRelationship(p, o) == GR_TEAMMATE)
+			continue;
+		best = d;
+		from = i;
+		dir = g->Blade().dir;
+	}
+	if (from != t.threat)
+	{
+		t.threat = from;
+		t.answer = DIR_NONE;
+		if (from != 0 && s.phase != PHASE_STRIKE && RANDOM_LONG(0, 99) < 75 && p->m_flMeleeBar > 25.0f)
+		{
+			t.answer = RANDOM_LONG(0, 99) < (int)h9_blade_bot_parry.value ? Mirror(dir) : RANDOM_LONG(DIR_LEFT, DIR_THRUST);
+			t.answerIn = RANDOM_FLOAT(0.12f, 0.3f);
+		}
+	}
+	if (from == 0 || t.answer == DIR_NONE)
+		return;
+	t.answerIn -= in.dt;
+	if (t.answerIn > 0.0f)
+		return;
+	in.guard = true;
+	in.wish = t.answer;
+	t.mood = MOOD_PRESS; // and then its own turn
+	t.moodFor = 0.9f;
+}

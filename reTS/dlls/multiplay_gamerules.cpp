@@ -946,7 +946,7 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 		// @0x7a3bb: a spectacular kill (the killer stunting, a close-combat blow, or 3 points or more)
 		// may leave a slow-motion bubble where the victim fell, as the spectacularness roll decides. A bot ts_matchmode keeps off
 		// powerups leaves none.
-		if (((pKiller->iuser4 & 0x10c10) != 0 || glast_closecombat || pts > 2) && !TSBotKeptOffPowerups(pKiller))
+		if (((pKiller->iuser4 & 0x10c10) != 0 || glast_closecombat || pts > 2) && !TSKeptOffPowerups(pKiller))
 		{
 			if (DoSpectacularNess())
 				CTSSlowMotionPoint::CreateSlowMotionPoint(pVictim->pev->origin, 0.25f, 1.0f, 0.0f, false);
@@ -984,7 +984,7 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 				{
 					pts += 5;
 					TSHudMessageAll(0, 0xff, 0, 1, 30, UTIL_VarArgs("%i #TS_Frg #TS_FrgFr %s, #TS_KilledTheSpecialist", pts, pszKiller));
-					if (peKiller->m_iPowerups == 0 && peKiller->m_iHeldPowerup == 0 && !TSBotKeptOffPowerups(peKiller))
+					if (peKiller->m_iPowerups == 0 && peKiller->m_iHeldPowerup == 0 && !TSKeptOffPowerups(peKiller))
 					{
 						peKiller->m_iPowerups = 0;
 						peKiller->m_iHeldPowerup = 8; // the slow motion powerup (@0x7a69f)
@@ -1012,7 +1012,7 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 				if (peKiller->pev->health < 150.0f)
 					peKiller->pev->health = 150.0f;
 				// the powerups of it are not for a bot ts_matchmode keeps off powerups: it keeps the 150 health
-				if (!TSBotKeptOffPowerups(peKiller))
+				if (!TSKeptOffPowerups(peKiller))
 				{
 					peKiller->m_iKungFu = 1;
 					peKiller->m_bLowGravity = 1;
@@ -1084,7 +1084,7 @@ void CHalfLifeMultiplay::PlayerKilled(CBasePlayer* pVictim, entvars_t* pKiller, 
 		// @0x7ac15: with slowmatch at 1, a scoring kill hands the killer a slow motion powerup to
 		// hold, if he has none active and holds none or a slow motion one, adding a second to its
 		// hold, up to 3.
-		if (slowmatch.value == 1.0f && peKiller && pts > 0 && !TSBotKeptOffPowerups(peKiller) &&
+		if (slowmatch.value == 1.0f && peKiller && pts > 0 && !TSKeptOffPowerups(peKiller) &&
 			(peKiller->m_iHeldPowerup == 0 || (peKiller->m_iHeldPowerup & 1) != 0) && peKiller->m_iPowerups == 0)
 		{
 			peKiller->m_iPowerups = 0;

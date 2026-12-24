@@ -22,6 +22,7 @@
 #include "StudioModelRenderer.h"
 #include "ts_gunanchor.h"
 #include "h9_body.h" // H9: the first-person body (cl_h9_body)
+#include "h9_blade_hud.h" // H9: the katana in its owner's view
 #include "h9_ctxanim.h" // H9: the contextual animations (cl_h9_wrist, cl_h9_gestures)
 #include "h9_flashlightpose.h" // H9: another player's right arm holding the ARP Flashlight, the torch in his fist
 #include "h9_shielding.h" // H9: combat shielding
@@ -1605,6 +1606,7 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 	if (m_pCurrentEntity == gEngfuncs.GetViewModel())
 	{
 		H9Body_NoteViewModel(m_pStudioHeader, *m_pbonetransform, m_nFrameCount, m_vRenderOrigin, m_vNormal, m_vRight, m_vUp);
+		H9Blade_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix); // H9: the katana held where the fight has it
 		// H9: a contextual animation on: the left arm leaves the weapon for it (h9_ctxanim.cpp, cl_h9_wrist)
 		H9CtxAnim_View(m_pStudioHeader, *m_pbonetransform, *m_plighttransform, *m_protationmatrix);
 	}
@@ -2078,6 +2080,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	if (h9Ctx)
 	{
 		H9CtxAnim_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]);
+		H9Blade_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, *m_plighttransform, m_pCurrentEntity->angles[YAW]); // a katana raised or on guard
 		H9Shielding_Player(m_pCurrentEntity->index, m_pStudioHeader, *m_pbonetransform, m_pCurrentEntity->angles[YAW]); // where his shell belongs
 	}
 	// H9: a dying player's ragdoll, or his body's, over the pose; H9Gore_Pose folds what is gone off it (h9_ragdoll.cpp, cl_h9_ragdoll).

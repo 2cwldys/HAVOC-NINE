@@ -15,6 +15,7 @@
 #include "extdll.h"
 #include "eiface.h"
 #include "util.h"
+#include "h9_instance.h"
 #include "client.h"
 #include "game.h"
 #include "race.h"
@@ -299,6 +300,7 @@ static void cmd_saveweapons()
 
 void H9SubBsp_Init(); // h9_subbsp.cpp
 void H9CtxAnim_Init(); // h9_ctxanim.cpp: the contextual animations, the command h9_anim
+void H9Blade_Init(); // h9_blade.cpp: the katana's directional fight, the cvars h9_blade*
 void H9Gore_Init(); // h9_gore.cpp: what a blow takes off, the cvars h9_gore*
 void H9Factions_Init(); // h9_factions.cpp: factions that players make, the command h9_faction
 void H9Shielding_Init(); // h9_shielding.cpp: combat shielding, the command h9_shielding
@@ -321,6 +323,7 @@ void GameDLLInit()
 	H9Factions_Init();
 	H9Shielding_Init();
 	H9Gore_Init();
+	H9Blade_Init();
 	H9Attach_Init();
 	H9EntMover_Init();
 	H9SentryKit_Init();
@@ -330,6 +333,7 @@ void GameDLLInit()
 	H9TowerMan_Init();
 	H9Para_Init();
 	// @0xb5aa0: the server commands first, then the engine cvar pointers, then the cvars
+	H9Instance_Commands(); // H9: h9_duel, for src/ts_duel.sma
 	g_engfuncs.pfnAddServerCommand("addbot", cmd_addbot);
 	g_engfuncs.pfnAddServerCommand("addcustombot", cmd_addcustombot);
 	g_engfuncs.pfnAddServerCommand("globalslow", cmd_globalslow);

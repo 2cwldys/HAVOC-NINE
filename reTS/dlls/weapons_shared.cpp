@@ -212,6 +212,13 @@ void CBasePlayerWeapon::ItemPostFrame()
 	if (gun->m_weaponType == TSW_MG42)
 		gun->MG42Frame();
 
+	// H9: the katana's directional fight takes all its keys
+	if (gun->m_weaponType == TSW_KATANA && gun->BladeFrame())
+	{
+		WeaponIdle();
+		return;
+	}
+
 	// 2. DISPATCH.
 	bool idleDirect = false;
 	if ((m_pPlayer->pev->button & IN_ATTACK2) != 0 &&

@@ -1,0 +1,252 @@
+// The katana's directional fight without a game: common/h9_blade.h.
+#include "h9_blade.h"
+
+using namespace h9blade;
+
+static int s_checks, s_bad;
+#define CHECK(x) do { s_checks++; if (!(x)) { s_bad++; printf("FAIL line %d: %s\n", __LINE__, #x); } } while (0)
+
+static const Numbers N = {0.15f, 0.2f, 0.6f};
+static const float DT = 0.01f;
+
+static Input In(bool attack, bool guard, int wish = 0, bool toss = false)
+{
+	Input in = {attack, guard, toss, true, true, wish, DT};
+	return in;
+}
+
+// the same input for some seconds; how often each event came
+struct Seen { int n[EVENT_THROW + 1]; };
+static Seen Run(State& s, const Input& in, float seconds)
+{
+	Seen e = {};
+	for (int i = 0; i < (int)(seconds / in.dt + 0.5f); i++)
+		e.n[Step(s, in, N)]++;
+	return e;
+}
+
+static void Cuts()
+{
+	State s = Fresh();
+	Input press = In(true, false, DIR_OVER);
+	CHECK(Step(s, press, N) == EVENT_RAISE && s.phase == PHASE_CHARGE && s.dir == DIR_OVER && s.chosen);
+	Run(s, press, 0.08f);
+	CHECK(Step(s, In(false, false), N) == EVENT_RELEASE && !s.charged && DamageScale(s, 0.3f, 1.6f) == 0.3f);
+	Seen e = Run(s, In(false, false), 0.5f);
+	CHECK(e.n[EVENT_LAND] == 1 && s.phase == PHASE_IDLE); // once
+
+	float last = 0.3f;
+	for (float held = 0.25f; held < 1.2f; held += 0.05f) // it grows from 0.3, to 1.6 and no further
+	{
+		s = Fresh();
+		Run(s, In(true, false), held);
+		Step(s, In(false, false), N);
+		const float d = DamageScale(s, 0.3f, 1.6f);
+		CHECK(s.charged && d >= last - 0.001f && d <= 1.6001f);
+		last = d;
+	}
+	CHECK(fabsf(last - 1.6f) < 0.001f);
+
+	s = Fresh(); // held for ever: never lets go by itself
+	CHECK(Run(s, In(true, false), 30.0f).n[EVENT_LAND] == 0 && s.phase == PHASE_CHARGE);
+
+	s = Fresh(); // left and right in turn with no flick
+	int before = 0;
+	for (int i = 0; i < 6; i++)
+	{
+		Step(s, In(true, false), N);
+		CHECK((s.dir == DIR_LEFT || s.dir == DIR_RIGHT) && s.dir != before && !s.chosen);
+		before = s.dir;
+		Run(s, In(false, false), 0.4f);
+	}
+
+	s = Fresh(); // the flick may come a moment after the press, not later
+	Step(s, In(true, false), N);
+	Run(s, In(true, false), 0.05f);
+	Step(s, In(true, false, DIR_THRUST), N);
+	CHECK(s.dir == DIR_THRUST);
+	Run(s, In(true, false), 0.3f);
+	Step(s, In(true, false, DIR_LEFT), N);
+	CHECK(s.dir == DIR_THRUST);
+
+	s = Fresh(); // not while he may not
+	Input no = In(true, false);
+	no.canCut = false;
+	CHECK(Run(s, no, 1.0f).n[EVENT_RAISE] == 0);
+}
+
+static void Guards()
+{
+	for (int cut = DIR_LEFT; cut < DIR_COUNT; cut++)
+		for (int guard = DIR_LEFT; guard < DIR_COUNT; guard++)
+		{
+			const bool want = (cut == DIR_LEFT && guard == DIR_RIGHT) || (cut == DIR_RIGHT && guard == DIR_LEFT) ||
+				(cut == guard && (cut == DIR_OVER || cut == DIR_THRUST));
+			CHECK(GuardStops(guard, cut) == want);
+		}
+	CHECK(!GuardStops(DIR_NONE, DIR_NONE));
+
+	State s = Fresh();
+	CHECK(Step(s, In(false, true, DIR_LEFT), N) == EVENT_GUARD && s.dir == DIR_LEFT);
+	CHECK(Run(s, In(false, true), 5.0f).n[EVENT_NONE] == 500 && s.phase == PHASE_GUARD && s.t > 4.9f); // it stays up
+	CHECK(Step(s, In(false, true, DIR_OVER), N) == EVENT_TURN && s.dir == DIR_OVER && s.t > 4.9f);      // turned, not raised anew
+	CHECK(Run(s, In(true, true), 1.0f).n[EVENT_RAISE] == 0);                                            // no cut with the guard up
+	CHECK(Step(s, In(false, false), N) == EVENT_LOWER && s.phase == PHASE_IDLE);
+
+	s = Fresh(); // a feint does no cut
+	Run(s, In(true, false), 0.4f);
+	CHECK(Step(s, In(true, true), N) == EVENT_FEINT && s.phase == PHASE_GUARD);
+	CHECK(Run(s, In(false, true), 1.0f).n[EVENT_LAND] == 0);
+
+	s = Fresh(); // the throw needs the guard
+	CHECK(Step(s, In(false, false, 0, true), N) == EVENT_NONE);
+	Step(s, In(false, true), N);
+	CHECK(Step(s, In(false, true, 0, true), N) == EVENT_THROW && s.phase == PHASE_IDLE);
+
+	s = Fresh(); // a stunt takes the guard down
+	Step(s, In(false, true), N);
+	Input stunt = In(false, true);
+	stunt.canGuard = false;
+	CHECK(Step(s, stunt, N) == EVENT_LOWER);
+	CHECK(Step(s, stunt, N) == EVENT_NONE);
+
+	for (int yaw = -180; yaw <= 180; yaw += 15) // 120 degrees: 60 to each side
+		for (int off = -180; off < 180; off += 10)
+		{
+			const float a = (yaw + off) * 0.017453293f;
+			CHECK(InFront((float)yaw, cosf(a) * 50, sinf(a) * 50, 120.0f) == (abs(off) <= 60));
+		}
+}
+
+static void Refused()
+{
+	for (int d = DIR_LEFT; d < DIR_COUNT; d++)
+	{
+		State s = Fresh();
+		s.refused = d;
+		Step(s, In(true, false, d), N);
+		CHECK(s.dir != d && IsDir(s.dir));
+		Run(s, In(false, false), 0.5f);
+		CHECK(s.refused == DIR_NONE);
+		Step(s, In(true, false, d), N); // the one after that may
+		CHECK(s.dir == d);
+	}
+}
+
+static void Clashes()
+{
+	// two cuts let go "gap" seconds apart: the one that lands first finds the other on its way when the gap is under the strike time
+	for (int gap = 0; gap <= 30; gap++)
+	{
+		State a = Fresh(), b = Fresh();
+		Step(a, In(true, false), N);
+		Step(b, In(true, false), N);
+		bool met = false, landed = false;
+		for (int i = 0; i < 100 && !landed; i++)
+		{
+			const int eb = Step(b, In(i < gap, false), N), ea = Step(a, In(false, false), N);
+			if (ea == EVENT_LAND)
+			{
+				landed = true;
+				met = b.phase == PHASE_STRIKE || eb == EVENT_LAND;
+			}
+		}
+		CHECK(landed && (gap == 15 || met == (gap < 15)));
+	}
+	float me, him;
+	ClashTimes(0, 0, me, him);
+	CHECK(me == him);
+	ClashTimes(100, 0, me, him);
+	CHECK(me < him);
+	ClashTimes(0, 100, me, him);
+	CHECK(me > him);
+	for (int i = 0; i <= 100; i += 5)
+		for (int j = 0; j <= 100; j += 5)
+		{
+			float x, y, p, q;
+			ClashTimes(i, j, x, y);
+			ClashTimes(j, i, p, q);
+			CHECK(x == q && y == p); // it does not matter who is asked
+		}
+}
+
+static void Arcs()
+{
+	float y, p, y0, p0;
+	ArcPoint(DIR_LEFT, 0, y0, p0);
+	ArcPoint(DIR_LEFT, ARC - 1, y, p);
+	CHECK(y0 > 20 && y < -20);
+	ArcPoint(DIR_RIGHT, 0, y0, p0);
+	CHECK(y0 < -20);
+	ArcPoint(DIR_OVER, 0, y0, p0);
+	ArcPoint(DIR_OVER, ARC - 1, y, p);
+	CHECK(p0 < -20 && p > 10 && y == 0);
+	for (int i = 0; i < ARC; i++)
+	{
+		ArcPoint(DIR_THRUST, i, y, p);
+		CHECK(y == 0 && p == 0);
+	}
+}
+
+static void Wire()
+{
+	for (int ph = 0; ph < PHASE_COUNT; ph++)
+		for (int d = 0; d < DIR_COUNT; d++)
+			for (int k = 0; k < 4; k++)
+				for (int r = 0; r < DIR_COUNT; r++)
+				{
+					State s = {ph, d, (k & 1) != 0, (k & 2) != 0, 37 * k % 101, r, DIR_RIGHT, 0.5f};
+					int a, b, c;
+					float f;
+					Pack(s, a, b, c, f);
+					CHECK(a >= 0 && a < 512 && b >= 0 && b < 512 && c >= 0 && c < 512); // ten bits with a sign
+					const State q = Unpack(a, b, c, f);
+					CHECK(q.phase == s.phase && q.dir == s.dir && q.chosen == s.chosen && q.charged == s.charged && q.charge == s.charge &&
+						q.refused == s.refused && q.side == s.side && q.t == s.t);
+				}
+	CHECK(Unpack(-1, 0, 0, 0).phase == PHASE_IDLE && Unpack(7, 0, 0, 0).phase == PHASE_IDLE && Unpack(511, 511, 511, -3).t >= 0);
+	char key[32];
+	WriteKey(key, sizeof(key), N);
+	Numbers n;
+	CHECK(ReadKey(key, n) && fabsf(n.strike - N.strike) < 0.0006f && fabsf(n.quick - N.quick) < 0.0006f && fabsf(n.full - N.full) < 0.0006f);
+	n.marks = false;
+	WriteKey(key, sizeof(key), n);
+	n.marks = true;
+	CHECK(ReadKey(key, n) && !n.marks && ReadKey("150,200,600", n) && n.marks);
+	CHECK(!ReadKey("", n) && !ReadKey(nullptr, n) && !ReadKey("x", n) && !ReadKey("1,2", n) && !ReadKey("-1,2,3", n));
+}
+
+static void Flicks()
+{
+	const struct { float x, y; int dir; } rows[] = {{1, 0.2f, DIR_LEFT}, {-1, 0.2f, DIR_RIGHT}, {0.1f, 1, DIR_OVER}, {0.1f, -1, DIR_THRUST}};
+	for (int fps = 30; fps <= 300; fps *= 3)
+		for (const auto& r : rows)
+		{
+			Flick f = {};
+			int d = 0;
+			for (int i = 0; i < fps / 20 + 1; i++) // 100 degrees a second for a twentieth
+				d = FlickStep(f, r.x * 100.0f / fps, r.y * 100.0f / fps, 1.0f / fps);
+			CHECK(d == r.dir);
+			for (int i = 0; i < fps; i++)
+				d = FlickStep(f, 0, 0, 1.0f / fps);
+			CHECK(d == DIR_NONE); // forgotten
+			for (int i = 0; i < fps; i++)
+				d = FlickStep(f, r.x * 5.0f / fps, r.y * 5.0f / fps, 1.0f / fps);
+			CHECK(d == DIR_NONE); // aiming slowly is no flick
+		}
+	CHECK(KeysDir(true, false, true, false) == DIR_LEFT && KeysDir(false, true, false, false) == DIR_RIGHT);
+	CHECK(KeysDir(false, false, true, false) == DIR_OVER && KeysDir(true, true, false, true) == DIR_THRUST && KeysDir(false, false, false, false) == DIR_NONE);
+}
+
+int main()
+{
+	Cuts();
+	Guards();
+	Refused();
+	Clashes();
+	Arcs();
+	Wire();
+	Flicks();
+	printf("%d checks, %d failed\n", s_checks, s_bad);
+	return s_bad != 0;
+}

@@ -22,6 +22,7 @@
 #include "ts_gun.h"     // GetPlayerTSGun / CTSGun::m_weaponType (jump-kick active-weapon gate)
 #include "game.h"       // friendlyfire (run-through teammate gate)
 #include "gamerules.h"  // g_pGameRules->PlayerRelationship / GR_TEAMMATE
+#include "h9_blade_srv.h"
 #include "ts_gamerules.h" // Victim{Kungfu,Katana,Knife}Hold (run-through deflects)
 
 int gmsgTSNextStunt = 0; // "NextStunt" 1 (registered centrally in LinkUserMessages) — stunt-meter byte (client: CHudTSReticle::MsgFunc_NextStunt)
@@ -234,7 +235,8 @@ void CTSStunt::HandleStunt()
 	m_pPlayer->m_flWhiffLungeForce = 0.0f;
 	m_pPlayer->m_iWhiffLungeType = 0;
 
-	const bool altPressed = (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0; // +alt1 edge
+	// +alt1 edge; H9: with a katana on guard it throws the katana (CTSGun::BladeFrame)
+	const bool altPressed = (m_pPlayer->m_afButtonPressed & IN_ALT1) != 0 && !H9Blade_Guards(m_pPlayer);
 	const bool jumpHeld = (pev->button & IN_JUMP) != 0;
 
 	if (!jumpHeld)
@@ -943,16 +945,22 @@ void CTSStunt::CheckForBreakables()
 			else if (m_pPlayer->m_iWhiffLungeType == 2) // KATANA — hold check + sound only
 			{
 				if (!VictimKatanaHold(m_pPlayer, pHit, dmg))
+				{
 					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/katana/hit-body.wav", VOL_NORM,
 						0.8f, 0, 95 + RANDOM_LONG(0, 31));
+					H9Blade_Struck((CBasePlayer *)pHit); // H9
+				}
 				else
 					bApply = false;
 			}
 			else // KNIFE (1)
 			{
 				if (!VictimKnifeHold(m_pPlayer, pHit, dmg))
+				{
 					EMIT_SOUND_DYN(ENT(pHit->pev), CHAN_BODY, "weapons/knife/knife_hitbody.wav", VOL_NORM,
 						0.8f, 0, 95 + RANDOM_LONG(0, 31));
+					H9Blade_Struck((CBasePlayer *)pHit); // H9
+				}
 				else
 					bApply = false;
 			}

@@ -77,6 +77,7 @@ One rule, no list of menus: it is up while any of these is open, and stays up fr
   a menu of AMX Mod X                drawn as text or as an H9 panel, put up by a plugin that includes ApolloRP.inc:
                                      shopkeepers, terminals, items, jobs, doors
 
+The Duel mode's menu (ts_duel.amxx) raises it as well, by the server command h9_anim menu.
 A menu of any other plugin (admin, vote, map chooser) does not raise it. A page shown with show_motd does not either: the
 server is never told when that is closed.
 

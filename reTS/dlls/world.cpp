@@ -242,6 +242,7 @@ void CopyToBodyQue(entvars_t* pev)
 	pevHead->movetype = MOVETYPE_TOSS;
 	pevHead->velocity = pev->velocity;
 	pevHead->flags = 0;
+	pevHead->groupinfo = pev->groupinfo; // H9: a body of his instance (h9_instance.h)
 	pevHead->deadflag = pev->deadflag;
 	pevHead->renderfx = kRenderFxDeadPlayer;
 	pevHead->renderamt = ENTINDEX(ENT(pev));

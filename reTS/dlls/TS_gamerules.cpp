@@ -16,6 +16,7 @@
 #include "ts_gamerules.h" // Victim*Hold prototypes
 #include "ts_weapons.h"   // TSPlayerFreeSlots (GetAccelBySlots)
 #include "game.h"         // the cvars
+#include "h9_blade_srv.h"
 #include <string.h>
 
 // @0x67148 HaveFlag — is this player carrying a CTF flag? (free fn). The carry
@@ -268,6 +269,8 @@ bool VictimKatanaHold(CBasePlayer *pAttacker, CBaseEntity *pVictim, float flDama
 	if (!pVictim->IsPlayer())
 		return false;
 	CBasePlayer *pBlocker = (CBasePlayer *)pVictim;
+	if (H9Blade_Here())
+		return H9Blade_Hold(pAttacker, pBlocker); // H9: by direction
 	if (pBlocker->m_flKatanaBlock <= 0.0f || pBlocker->m_flMeleeBar <= 0.1f)
 		return false;
 
@@ -287,6 +290,8 @@ bool VictimKnifeHold(CBasePlayer *pAttacker, CBaseEntity *pVictim, float flDamag
 	if (!pVictim->IsPlayer())
 		return false;
 	CBasePlayer *pBlocker = (CBasePlayer *)pVictim;
+	if (H9Blade_HoldKnife(pAttacker, pBlocker))
+		return true; // H9: a katana's guard, from any side
 	if (!(pBlocker->m_flKnifeBlock > 0.0f ||
 		  (pBlocker->m_flKatanaBlock > 0.0f && pBlocker->m_flMeleeBar > 0.1f)))
 		return false;

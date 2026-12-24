@@ -42,6 +42,8 @@
 #include "teamplay_gamerules.h" // R1: jointeam dispatches to the TS-patched ChangePlayerTeam // TSGameRules (the `motd` re-send passthrough)
 #include "ts_utils.h"     // TSPlayerDisconnect (ClientDisconnected)
 #include "ts_worldgun.h"  // CTSWorldGun::m_pDropper (AddToFullPack's glow for the dropper)
+#include "h9_blade_srv.h"
+#include "h9_instance.h"
 #include "h9_ctxanim.h" // the contextual animations
 #include "h9_factions.h" // factions that players make
 #include "h9_shielding.h" // combat shielding
@@ -137,6 +139,7 @@ GLOBALS ASSUMED SET:  g_fGameOver
 void ClientDisconnect(edict_t* pEntity)
 {
 	H9CtxAnim_Leave(ENTINDEX(pEntity)); // H9: the contextual animations (h9_ctxanim.cpp)
+	H9Blade_Leave(ENTINDEX(pEntity)); H9Instance_Leave(ENTINDEX(pEntity));
 	H9Factions_Leave(ENTINDEX(pEntity)); // H9: he is in no faction (h9_factions.cpp)
 	H9Shielding_Leave(ENTINDEX(pEntity)); // H9: his combat shielding goes with him (h9_shielding.cpp)
 	H9Smart_Clear(ENTINDEX(pEntity)); // H9: and his smart gun's locks (h9_smartlink.cpp)
@@ -274,6 +277,7 @@ void ClientPutInServer(edict_t* pEntity)
 	// H9 rally: his own money ($600 every map), no car chosen, no parts (never TS's m_iCash)
 	H9RallyShopJoin(ENTINDEX(pEntity));
 	H9CtxAnim_Leave(ENTINDEX(pEntity)); // nothing of the slot's last player
+	H9Blade_Leave(ENTINDEX(pEntity)); H9Instance_Leave(ENTINDEX(pEntity));
 	H9Smart_Clear(ENTINDEX(pEntity)); // nor his smart gun's locks
 
 	// @0x9cf44: a plain Spawn — the joiner is a live player until his first UpdateClientData, where
@@ -712,6 +716,10 @@ void ClientCommand(edict_t* pEntity)
 		{
 			// H9 rally race map: nobody plays before he has chosen a car (the main menu opens again), nor in a race he sits out
 		}
+		else if (H9Instance_Watches(player->pev))
+		{
+			// H9: he looks on at a duel; src/ts_duel.sma brings him back
+		}
 		else if (player->pev->iuser1 != 0) // @0x9da2a: a player in any spectator mode
 		{
 			if (TSWatchTeam(player->m_szTeamName)) // H9: he chose to watch
@@ -1005,6 +1013,7 @@ void ServerActivate(edict_t* pEdictList, int edictCount, int clientMax)
 	g_serveractive = 1;
 	H9Vehicle_ServerActivate(); // H9: from here a vehicle spawns only where its assets were precached (h9_vehicle.cpp)
 	H9CtxAnim_MapStart();
+	H9Blade_MapStart();
 	H9Factions_MapStart();
 	H9Shielding_MapStart();
 	H9Gore_MapStart();
@@ -1474,6 +1483,9 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 			return 0;
 	}
 
+	if (H9Instance_Apart(&ent->v, &host->v))
+		return 0; // H9: of another instance, or by himself
+
 	if (0 != host->v.groupinfo)
 	{
 		UTIL_SetGroupTrace(host->v.groupinfo, GROUP_OP_AND);
@@ -1576,7 +1588,7 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 		state->eflags |= entity->m_EFlags;
 
 	state->scale = ent->v.scale;
-	state->solid = ent->v.solid;
+	state->solid = 0 != player && ent != host && H9Instance_Passes(host) ? SOLID_NOT : ent->v.solid; // H9: his own prediction walks through them too
 	state->colormap = ent->v.colormap;
 
 	state->movetype = ent->v.movetype;
@@ -1670,7 +1682,10 @@ int AddToFullPack(struct entity_state_s* state, int e, edict_t* ent, edict_t* ho
 			if (rallyClass > 0 && rallyClass <= 15)
 				state->playerclass = rallyClass;
 			else // or the contextual animation he shows (h9_ctxanim.cpp); a car has none
-				state->playerclass = H9CtxAnim_Shown(ENTINDEX(ent));
+			{
+				const int blade = H9Blade_Shown((CBasePlayer*)CBaseEntity::Instance(const_cast<edict_t*>(ent))); // a katana raised or on guard (h9_blade.cpp) comes first
+				state->playerclass = blade != 0 ? blade : H9CtxAnim_Shown(ENTINDEX(ent));
+			}
 		}
 	}
 
@@ -2284,6 +2299,8 @@ void CmdStart(const edict_t* player, const struct usercmd_s* cmd, unsigned int r
 	}
 
 	pl->random_seed = random_seed;
+	H9Instance_Acts(player); // H9: what his command does is of his instance (h9_instance.cpp)
+	H9Blade_CmdStart(pl, cmd); // H9: the direction he asks for (h9_blade.cpp)
 	H9Vehicle_CmdStart(player, cmd); // H9 Strategy: a driver's command steps his vehicle, by its own length (h9_vehicle.cpp)
 }
 
@@ -2296,6 +2313,7 @@ Each cmdstart is exactly matched with a cmd end, clean up any group trace flags,
 */
 void CmdEnd(const edict_t* player)
 {
+	H9Instance_Acts(nullptr); // H9
 	entvars_t* pev = (entvars_t*)&player->v;
 	CBasePlayer* pl = dynamic_cast<CBasePlayer*>(CBasePlayer::Instance(pev));
 

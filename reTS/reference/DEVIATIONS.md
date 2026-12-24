@@ -554,6 +554,20 @@ EntMod's phaser is a weapon of the game: it is held, kept, switched to and from,
 `h9_entmover <slot> <1|0>` gives and takes it; `h9_entmover_answer` says what came of it. EntMod calls it after its own check of who may. TSX counts
 weapons up to 52, so its slots for custom weapons begin one later. Code: `dlls/h9_entmover.cpp`, `dlls/ts_weapon_info.cpp`. 2026-12-23.
 
+### The katana's aimed cuts and held guard: h9_blade (server cvar, default 1; server and client)
+
+The attack key raises the katana and letting go of it cuts, from the left, the right, above, or as a thrust; a quick cut does 0.3 times TS's
+damage, a held one up to 1.6 times. The right mouse button and the reload key hold a guard that stops only what comes from its side; the throw
+is guard and middle mouse. Two cuts at the same moment clash and hurt nobody. Cuts, guards and blocks take from TS's melee bar, and with none
+left the next blow takes the katana away. The rule is `common/h9_blade.h`, the server's half `dlls/h9_blade.cpp`, called from `ts_gun.cpp`.
+The backward sweep, the crouched, airborne and stunt slashes, punches, kicks and the disarm are TS's. `h9_blade 0` is TS's own katana, and
+Roleplay and Adventure keep that one unless it is 2. `cl_dll/tests/blade_test.cpp` checks the rule.
+
+### Instances (server and client)
+
+Players of different instances (`pev->groupinfo`, set by a plugin; `dlls/h9_instance.cpp`) neither see, touch, hear nor slow each other. Only
+the Duel mode (`src/ts_duel.sma`) sets it. Where nobody does, everything is as before.
+
 ### Enter while spectating (client)
 
 In TS 3.0's client Enter opens the team menu for a spectator. On a roleplay map, and where msscript runs an adventure

@@ -15,6 +15,7 @@
 #include "extdll.h"
 #include "util.h"
 #include "cbase.h"
+#include "h9_instance.h"
 #include "monsters.h"
 #include "saverestore.h"
 #include "client.h"
@@ -227,7 +228,10 @@ void DispatchTouch(edict_t* pentTouched, edict_t* pentOther)
 	CBaseEntity* pOther = (CBaseEntity*)GET_PRIVATE(pentOther);
 
 	if (pEntity && pOther && ((pEntity->pev->flags | pOther->pev->flags) & FL_KILLME) == 0)
+	{
+		H9Actor of(pentTouched), by(pentOther); // H9 (h9_instance.h)
 		pEntity->Touch(pOther);
+	}
 }
 
 
@@ -248,6 +252,7 @@ void DispatchThink(edict_t* pent)
 		if (FBitSet(pEntity->pev->flags, FL_DORMANT))
 			ALERT(at_error, "Dormant entity %s is thinking!!\n", STRING(pEntity->pev->classname));
 
+		H9Actor of(pent); // H9 (h9_instance.h)
 		pEntity->Think();
 	}
 }

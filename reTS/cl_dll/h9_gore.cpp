@@ -646,8 +646,9 @@ bool DressOf(int e, Dressed& d)
 	}
 	if (player >= 1 && player <= gEngfuncs.GetMaxClients() && player <= MAX_PLAYERS)
 	{
-		d.model = IEngineStudio.SetupPlayerModel(player - 1);
 		const player_info_t* info = IEngineStudio.PlayerInfo(player - 1);
+		// a player with no model of his own: the renderer would take the entity it draws, and here, between the frames, it draws none (a crash)
+		d.model = info != nullptr && info->model[0] != 0 ? IEngineStudio.SetupPlayerModel(player - 1) : ent->model;
 		d.top = info != nullptr ? info->topcolor : 0;
 		d.bottom = info != nullptr ? info->bottomcolor : 0;
 		d.body = s_players[player].body;

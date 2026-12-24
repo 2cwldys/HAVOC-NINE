@@ -204,6 +204,9 @@ target_sources(client PRIVATE
 	h9_minimize.cpp
 	h9_windows.cpp
 	h9_martial.cpp
+	h9_blade_hud.cpp
+	h9_blade_hud.h
+	h9_blade_marker.h
 	h9_buywindow.cpp
 	h9_racefx.cpp
 	h9_rallyfx.cpp
@@ -697,6 +700,10 @@ set_target_properties(render_sttab_v2 PROPERTIES CXX_STANDARD 17)
 add_executable(render_radar_v2 EXCLUDE_FROM_ALL tests/render_radar_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_radar_v2.h h9_strategy_draw.h h9_strategy_calc.h)
 target_include_directories(render_radar_v2 PRIVATE . ../dlls)
 set_target_properties(render_radar_v2 PROPERTIES CXX_STANDARD 17)
+# The katana's direction markers (h9_blade_marker.h): render_blademarker <fonts folder> <out.ppm>
+add_executable(render_blademarker EXCLUDE_FROM_ALL tests/render_blademarker.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_blade_marker.h ../common/h9_blade.h)
+target_include_directories(render_blademarker PRIVATE . ../common ../dlls)
+set_target_properties(render_blademarker PROPERTIES CXX_STANDARD 17)
 # Strategy's name plates and the commander's star (h9_stplates_v2.h): render_stplates <fonts folder> <out folder> [backdrop.ppm] [W H]
 add_executable(render_stplates EXCLUDE_FROM_ALL tests/render_stplates.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_stplates_v2.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_stplates PRIVATE . ../dlls)
@@ -1001,6 +1008,17 @@ set_target_properties(gore_test gore_pic PROPERTIES CXX_STANDARD 17)
 #   cmake --build <dir> --target ragdoll_test --config Release, then run ragdoll_test
 add_executable(ragdoll_test EXCLUDE_FROM_ALL tests/ragdoll_test.cpp h9_ragdoll_solve.h ../dlls/h9_gore_parts.h)
 set_target_properties(ragdoll_test PROPERTIES CXX_STANDARD 17)
+
+# The katana's directional fight (common/h9_blade.h): cuts, charge, guards, feints, clashes, the flick, and what goes over the wire.
+#   cmake --build <dir> --target blade_test --config Release, then run blade_test
+add_executable(blade_test EXCLUDE_FROM_ALL tests/blade_test.cpp ../common/h9_blade.h)
+target_include_directories(blade_test PRIVATE ../common)
+set_target_properties(blade_test PROPERTIES CXX_STANDARD 17)
+# The katana in its owner's own view (h9_blade_pose.h): every move of a fight on the game's view models, or one written out for a clip.
+#   cmake --build <dir> --target bladepose_test --config Release, then run bladepose_test view <game folder>/models
+add_executable(bladepose_test EXCLUDE_FROM_ALL tests/bladepose_test.cpp h9_blade_pose.h h9_ctxanim_pose.h ../common/h9_blade.h)
+target_include_directories(bladepose_test PRIVATE . ../common)
+set_target_properties(bladepose_test PROPERTIES CXX_STANDARD 17)
 
 # Armed walkers (h9_npcgait.h): a weapon's grip and pose, the walking sequences, the spine, and the split of the legs' pose from the
 # upper body's.   cmake --build <dir> --target npcgait_test --config Release, then run npcgait_test

@@ -8,6 +8,7 @@
 #include "util.h"
 #include "cbase.h"
 #include "player.h"
+#include "h9_instance.h" // H9Instance_Apart
 #include "gamerules.h"
 #include "ts_gamerules.h"
 #include "ts_utils.h"        // TSHudMessageAll
@@ -360,7 +361,7 @@ void CTSSlowMotionPoint::WaitThink()
 	for (int i = 1; i <= gpGlobals->maxClients; i++)
 	{
 		CBasePlayer *p = (CBasePlayer *)UTIL_PlayerByIndex(i);
-		if (!p || !p->IsPlayer() || p->InSlow())
+		if (!p || !p->IsPlayer() || p->InSlow() || H9Instance_Apart(p->pev, pev)) // H9: the bubble is of the instance it was made in
 			continue;
 
 		TraceResult tr;

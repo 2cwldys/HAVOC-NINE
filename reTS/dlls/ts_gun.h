@@ -11,6 +11,7 @@
 
 #include "weapons.h"     // CBasePlayerWeapon, ItemInfo, weapon_data_t
 #include "ts_weapons.h"  // tsweapon_t, s_weapon_info, TSW_*, TSFM_*, TS_NUM_CALIBERS
+#include "h9_blade.h"    // H9: the katana's directional fight (common/)
 
 #define TSGUN_WEAPON_ID 16 // CTSGun::GetItemInfo @0x85dd0 sets iId = 0x10
 #define TSGUN_WEIGHT 15
@@ -127,6 +128,21 @@ public:
 	void GrenadeIdle(int fForce);                // @GrenadeIdle @0x74f18 — the cook machine: throw on release
 	                                             // (fForce=1 = holster put-away throw), post-throw consume
 	void KatanaFire();                           // @KatanaFire__6CTSGun @0x733f0 — the 5-stance katana slash
+	struct KatanaSwing                           // what the stance makes of a slash
+	{
+		int reach, vmAnim, bodyAnim;
+		float dmg, delay; // dmg below 0: behind the player
+		bool lock;
+	};
+	KatanaSwing KatanaStance(bool back);         // back: moving backward counts
+	int KatanaStrike(TraceResult &tr, float dmg); // server: 0 nobody there, 1 struck, 2 held off
+	// H9: the katana's directional fight (common/h9_blade.h, h9_blade.cpp): one command of it. False: the katana is TS's own
+	bool BladeFrame();
+	void BladeLand(const h9blade::State &s);
+	h9blade::State Blade() const { return h9blade::Unpack(m_chargeReady, m_fInAttack, m_fireState, m_flStartThrow); }
+	void SetBlade(const h9blade::State &s) { h9blade::Pack(s, m_chargeReady, m_fInAttack, m_fireState, m_flStartThrow); }
+	int m_bladeReach = 0; // of the cut on its way (server)
+	float m_bladeDamage = 0;
 	void KatanaThrow();                          // @KatanaThrow__6CTSGun @0x73b68 — right-click HURLS the katana
 	bool AkimboFire(const s_weapon_info *wi);    // dual-wield fire-types (4/5); false = dry (Fire skips the anim)
 	void SwitchFireMode();                       // cycle the held weapon's fire-mode
@@ -204,6 +220,7 @@ public:
 	unsigned short m_usFire = 0; // events/fire.sc handle (predicted fire: sound/flash/anim)
 	unsigned short m_usDraw = 0; // events/draw.sc handle (deploy: seed the client param cache)
 	unsigned short m_usMelee = 0; // events/knife.sc handle (gun+0x972): every knife slash, iparam1=weaponType, iparam2=bloody
+	void BladeTold(int kind, int dir); // H9: the server tells his game what a blow did to his blade (H9BLADE_EV_*)
 	unsigned short m_usKatana = 0; // events/katana.sc handle (gun+0x974): every katana swing, iparam1=vmAnim, iparam2=bloody
 	unsigned short m_usGrenade = 0; // events/grenade.sc handle (gun+0x978): iparam1 = 19 pin / 20 overhand / 21 underhand
 	unsigned short m_usColdCock = 0; // events/coldcock.sc handle (gun+0x966): every bash, iparam1=type,

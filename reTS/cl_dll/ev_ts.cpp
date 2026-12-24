@@ -51,6 +51,7 @@
 #include "com_model.h"           // mod_brush (a smart shot on a brush entity is a miss)
 #include "h9_flashlightpose.h"   // H9: the held flashlight's smack swings his arm in the third person
 #include "h9_medpack_fx.h"       // H9 Strategy: the medpack's heal effects (EV_H9StWork hands TS_STWORK_HEAL_* to them)
+#include "h9_blade_hud.h" // H9: the katana's directional fight
 
 #include <string.h>
 #include <math.h>
@@ -804,8 +805,84 @@ void EV_TSKnife(event_args_t* args)
 // the whoosh on a miss (miss/miss1.wav 50/50), the surface impact (texture note + 12 metal glints +
 // sparks + hit/hit1.wav 50/50 on hard surfaces; silent on flesh, which forces the blade bloody),
 // and the viewmodel anim — the swing id REMAPPED through the katana's anim block (body = bloody).
+// H9: the same event while the katana cuts by directions (common/h9_blade.h H9BLADE_EV_*): the blade going up, a guard, the cut let go
+// and the cut landing are told apart, for the last two are a moment apart. Its iparam1 has the kind, the direction and TS's swing id.
+static void EV_H9Blade(event_args_t* args)
+{
+	const int idx = args->entindex, kind = args->iparam1 >> 8, vm = args->iparam1 & 31, dir = args->iparam1 >> 5 & 7;
+	const bool own = (EV_IsLocal(idx) || TS_InEyeSpectating(idx)) && 0 == CL_IsThirdPerson();
+	const s_weapon_info* wi = get_weapon_info(TSW_KATANA);
+	H9Blade_Told(idx, kind, dir);
+	if (own && kind == H9BLADE_EV_CUT && vm == 15)
+		H9Blade_Swept();
+	const bool posed = H9Blade_ViewPosed(); // the view's blade follows the fight itself (h9_blade_pose.h)
+	if (kind == H9BLADE_EV_RAISE || kind == H9BLADE_EV_GUARD)
+	{
+		if (own && !posed && kind == H9BLADE_EV_GUARD)
+			TS_EvWeaponAnim(5, args->iparam2); // v_katana.mdl's block
+		return;
+	}
+	if (kind == H9BLADE_EV_CUT)
+	{
+		gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON,
+			gEngfuncs.pfnRandomLong(0, 1) ? "weapons/katana/miss.wav" : "weapons/katana/miss1.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
+		if (own && !posed && vm >= 15 && vm < 18)
+			TS_EvWeaponAnim(wi->iSwingAnims[vm - 15], args->iparam2);
+		if (EV_IsLocal(idx))
+			TS_TriggerViewShake(wi->flDamage * 0.15f);
+		return;
+	}
+	if (kind != H9BLADE_EV_LAND)
+		return;
+	// what the edge meets on its way: somebody (the server's to tell), else a wall
+	Vector gun;
+	EV_GetGunPosition(args, gun, args->origin);
+	gEngfuncs.pEventAPI->EV_SetUpPlayerPrediction(0, 1);
+	gEngfuncs.pEventAPI->EV_PushPMStates();
+	gEngfuncs.pEventAPI->EV_SetSolidPlayers(idx - 1);
+	gEngfuncs.pEventAPI->EV_SetTraceHull(2);
+	pmtrace_t tr, wall;
+	Vector wallEnd;
+	bool flesh = false, hit = false;
+	for (int i = 0; i < h9blade::ARC && !flesh; i++)
+	{
+		float yaw, pitch;
+		h9blade::ArcPoint(dir, i, yaw, pitch);
+		Vector angles = args->angles, fwd, right, up, end;
+		angles[0] += pitch;
+		angles[1] += yaw;
+		AngleVectors(angles, fwd, right, up);
+		for (int k = 0; k < 3; k++)
+			end[k] = gun[k] + fwd[k] * 50.0f;
+		gEngfuncs.pEventAPI->EV_PlayerTrace(gun, end, PM_STUDIO_BOX, -1, &tr);
+		if (tr.fraction >= 1.0f)
+			continue;
+		const int who = gEngfuncs.pEventAPI->EV_IndexFromTrace(&tr);
+		flesh = who >= 1 && who <= gEngfuncs.GetMaxClients();
+		if (!hit || i == h9blade::ARC / 2)
+			wall = tr, wallEnd = end;
+		hit = true;
+	}
+	if (hit && !flesh)
+	{
+		const char chType = TS_MeleePlayTextureSound(&wall, gun, wallEnd);
+		if (chType != CHAR_TEX_FLESH && chType != 0 && chType != CHAR_TEX_DIRT && chType != CHAR_TEX_WOOD)
+		{
+			TS_MeleeImpact(wall.endpos, wall.plane.normal, chType, 12);
+			gEngfuncs.pEventAPI->EV_PlaySound(idx, args->origin, CHAN_WEAPON,
+				gEngfuncs.pfnRandomLong(0, 1) ? "weapons/katana/hit.wav" : "weapons/katana/hit1.wav", TS_MeleeVolume(), 0.8f, 0, TS_MeleeSoundPitch());
+		}
+	}
+	gEngfuncs.pEventAPI->EV_PopPMStates();
+}
+
 void EV_TSKatana(event_args_t* args)
 {
+	if (args->iparam1 >= 256)
+	{
+		EV_H9Blade(args); // H9
+		return;
+	}
 	const int idx = args->entindex;
 	const int animId = args->iparam1;
 	int bloody = args->iparam2;
