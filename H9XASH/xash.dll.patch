@@ -7,9 +7,10 @@ Rebuilt 2026-12-23 from the whole chain (122 patches of xash3d-h9-patches/patche
 Rebuilt 2026-12-23 (later): engine-h9-modcfg.patch: a mod may bring map configs (mapconfigs/*.cfg) that do not have the name of one of the game's own. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (last): engine-h9-modfiles.patch: h9_mod files lists a mod's files for the menu, h9_mod folder opens its folder, and which HAVOC 9 a mod is made for. Built with waf from the whole chain in a folder of its own.
 Rebuilt 2026-12-23 (night): engine-h9-winicon.patch: the window takes its icon from ts/h9_logo.ico, each size in its own picture. Built with waf from the whole chain in a folder of its own.
+Rebuilt 2026-12-23 (late night): engine-h9-menuversion.patch: no engine version text at the start, after Alt+Tab or in screenshots unless cl_h9_menuversion is 1.
 Size          : 4248064 bytes
-SHA256        : DA49F35EE5AEA374668D2E7F73E8D9142AD24A0E3A8CA5B66B09A553517B2521
-MD5           : A974B66DCF896AB9683F174FA850C9FB
+SHA256        : 818BB60A9DC912DF59869E77801E68C3136A71519809F4BBE27DA02F57797003
+MD5           : B86726FAB353062D9E73590EC5309625
 
 Upstream: FWGS master e8d773ea. Built: branch h9 at 7129989e, plus uncommitted changes in engine/server (a one-off install, not from a commit).
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.

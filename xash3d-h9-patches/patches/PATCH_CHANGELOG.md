@@ -3938,3 +3938,8 @@ Tried in the game on ts_dojo, 1280x720, team deathmatch, the scoreboard open: th
 - The .tga's pixels are freed after SDL has read them. Upstream frees them before, so the icon was read from freed memory.
 - `engine-h9-presence.patch`: `game_launch/havoc9.ico` is the new helmet with the glowing eyes, in nine sizes from 16 to 256 (it was one of 32 x 32).
 - Nothing changes in the browser build.
+
+### 2026-12-23 -- engine-h9-menuversion.patch (edited): no engine version text anywhere
+
+- `engine/client/console.c` (`Con_DrawVersion`): `cl_h9_menuversion` 0, the default, hides the engine's version line everywhere, not in the main menu alone: it
+  still came up for some seconds at the start, after Alt+Tab, and in screenshots. `cl_h9_menuversion 1` draws it in all of these, unless `scr_drawversion` is 0.

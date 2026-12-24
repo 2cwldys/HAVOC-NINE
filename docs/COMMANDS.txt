@@ -5978,12 +5978,11 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
      What the game and the renderer tell each other of the weather. Not to be
      set by hand (docs\WEATHER.txt).
 
- cl_h9_menuversion           0         1: the engine's version in the corner of
-                                      the main menu
- scr_drawversion             1         0: no engine version (Xash3D, its build)
-                                      in the lower right corner, neither when
-                                      the game starts nor when you come back
-                                      to it with Alt+Tab. It is kept
+ cl_h9_menuversion           0         1: the engine's version (Xash3D, its
+                                      build) in the lower right corner: in the
+                                      main menu, when the game starts, when
+                                      you come back to it with Alt+Tab, and in
+                                      screenshots. 0: nowhere
  con_shownotify              0         1: the console's lines drawn over the
                                       game
  h9_r_speedslog              0         1: once a second in the console, the

@@ -31,7 +31,7 @@ The Xash3D FWGS engine of H9XASH, with the H9 patch chain in `xash3d-h9-patches/
 | `cl_h9_chat_mouselook` | `1` | H9: the mouse turns the view while the say or say_team line is open (0: it does not) | `engine-h9-cursor.patch` |
 | `cl_h9_cloakfix` | `1` | H9: show a server-side cloak on your own model instead of the client dll's own third person transparency | `engine-h9-cloak.patch` |
 | `cl_h9_joinscreen` | `1` | H9: the menu's join screen while a server is joined (0: the console, as upstream) | `engine-h9-joinscreen.patch` |
-| `cl_h9_menuversion` | `0` | H9: the engine's own version line in the main menu's corner (0 hidden: the menu shows the game's build there; 1 drawn, under scr_drawversion) | `engine-h9-menuversion.patch` |
+| `cl_h9_menuversion` | `0` | H9: the engine's own version text in the corner: main menu, start, Alt+Tab, screenshots (0 hidden, 1 drawn, unless scr_drawversion is 0) | `engine-h9-menuversion.patch` |
 | `cl_h9_motd` | `1` | H9: show a server's splash MOTD (a picture or a web page) in place of its text MOTD: 1 = on, 0 = the text MOTD | `engine-h9-motd.patch` |
 | `cl_h9_motd_debug` | `0` | H9: 1 writes what the splash MOTD's web page does, with the time, to h9_motd_debug.log in the game folder | `engine-h9-motd.patch` |
 | `cl_h9_motd_wine` | `0` | H9: under Wine or Proton, show a server's web page inside the game with Edge WebView2, without Chromium's sandbox: 0 = no, its picture or text and OPEN PAGE; 1 = yes; 2 = yes, with the GPU off | `engine-h9-motd.patch` |

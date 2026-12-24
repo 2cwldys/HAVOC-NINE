@@ -4,9 +4,9 @@ The launcher, game_launch's own xash3d.exe target, copied in under H9's name by 
 
 Rebuilt 2026-12-18 by the same engine build (xash.dll's h9_st_ mode names); this binary's source is the same as before, so it differs from the one before it only as any rebuild does.
 Rebuilt 2026-12-23 (night): the new helmet icon in nine sizes (game_launch/havoc9.ico, as engine-h9-presence.patch now brings it; the diff below still holds the one before). Built with waf from the whole chain in a folder of its own.
-Size          : 642048 bytes
-SHA256        : CC7C5631039E2F21A6073B919F63F3DED7971A278170EEED0CCFB1F820424069
-MD5           : 2DCD5262E5AE2DD04E5895873CD38EA2
+Size          : 641536 bytes
+SHA256        : 01DE699CC0FB3C1C13324A3DA57AC8AD4ED0AB4F34C62ADADA12C15A3A75935A
+MD5           : 427BF6A829758E61C468C645F62E029C
 
 Below is the whole source change, paths from the xash3d-fwgs root; "git apply" replays it on a clone.
 
