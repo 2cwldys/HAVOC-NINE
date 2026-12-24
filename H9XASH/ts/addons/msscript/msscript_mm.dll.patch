@@ -871,3 +871,10 @@ History
     plugin\equip.cpp, ammo.cpp: one weapon more; it is never given, sold or kept by msscript.
 
     msscript_mm.dll MD5 : 07f62fa49f950b2b57e4c551bcab7794
+
+85. A raised blade guards against creatures' and soldiers' melee blows (2026-12-24; with mp.dll item 171)
+    host\shielding.cpp (MSBlade_Stops, MSBlow_IsMelee), weapons_classic.cpp (DoDamage), plugin\guards.cpp, tsgame.cpp (H9Blade_On, H9Blade_Weight,
+    H9Blade_Leaves of mp.dll by name), equip.cpp (the right button stays while h9_blade is on; a skill level takes 3 percent off a block's price),
+    character\inventory.cpp (const BLADE_STAMINA, else MELEE_ENERGY). With h9_blade 0, or an older mp.dll, all is as before.
+
+    msscript_mm.dll MD5 : 4799fef218d2987279c8d49d9c503151

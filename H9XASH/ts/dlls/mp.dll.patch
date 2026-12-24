@@ -1853,3 +1853,15 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
    147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
+
+171. The katana in every mode, knives against it, the healing light, nothing leaks out of a duel (2026-12-24; branch melee-rework; with client.dll
+   item 381 and msscript_mm.dll item 85)
+   h9_blade 1 holds in Roleplay and Adventure too (there is no 2 any more). dlls\h9_blade.cpp: what a weapon weighs on the stamina; a guard asks what is
+   left of a blow; exported for msscript: H9Blade_On, H9Blade_Weight, H9Blade_Leaves. common\h9_blade.h: an item's stand-in is never thrown.
+   A knife's block (ts_gun.cpp, ts_stunt.cpp) takes only its share off a katana's blow and does not parry it.
+   dlls\h9_heal.cpp (new; h9_healfx, default 1): whoever gains health is shown with the light to the H9 players of his instance that can see him.
+   Instances: blood, decals, corpses and respawn sounds stay in theirs, say_team too (h9_instance.cpp, h9_gore.cpp, ts_deadcorpse.cpp, player.cpp,
+   client.cpp). Tests: blade_test 2303 checks, 0 failed. Hidden games on ts_duel_katanadojo, ts_awaken and adv_test, h9_blade 0 and 1.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   2C2DF5FF29670D0F405C14DB9AE593D2CE19FE30EC2275F27ABBDA06DA61437A, client.dll SHA256
+   BFEC4EEE49154795C26301660CA60485F1EBA4B64C4F3A92F2EE4FC62D0AF63D.

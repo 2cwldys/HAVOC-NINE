@@ -3517,3 +3517,12 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    3F4C3161EBA2979ECC94D9359A7CFED2B1EBCCE934826065B7AE119703C5F99D, client.dll SHA256
    147362A2C2EF7400D86BD7B6AE19C71DB5A3AF03BD4FADCC2BD28B507139C22F.
+
+381. The raised blade and the guard are seen on one's own body, elbows and head stay whole, the healing light (2026-12-24; branch melee-rework; with
+   mp.dll item 171)
+   h9_blade_hud.cpp, h9_blade_pose.h: the poses in one's own third person view, machete and baton stand-ins, no arm through the head or behind the back.
+   h9_healfx.cpp, .h (new), hud.cpp, entity.cpp: a cyan light and red crosses about whoever is being healed (sprites h9_heal, h9_healcross).
+   Tests: bladepose_test on 424 player models: 4 mechs hold no katana; HeavyTengu, HF_Lieutenant, insdroid_bot, msrdroid_bot are slightly off.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   2C2DF5FF29670D0F405C14DB9AE593D2CE19FE30EC2275F27ABBDA06DA61437A, client.dll SHA256
+   BFEC4EEE49154795C26301660CA60485F1EBA4B64C4F3A92F2EE4FC62D0AF63D.
