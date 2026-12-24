@@ -3533,3 +3533,11 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    2C2DF5FF29670D0F405C14DB9AE593D2CE19FE30EC2275F27ABBDA06DA61437A, client.dll SHA256
    BFEC4EEE49154795C26301660CA60485F1EBA4B64C4F3A92F2EE4FC62D0AF63D.
+
+382. The knives' one-handed guards are seen, in one's own view and on every body (2026-12-24; branch melee-rework; with mp.dll item 173)
+   h9_blade_hud.cpp, h9_blade_pose.h (SmallGuard, SmallBodyOf), hl_weapons.cpp, ev_ts.cpp: four guards for the combat knife and the seal knife; the
+   arrows and the guard mark hold for them too. Tests: bladepose_test, 19 knife view models 0 failed; 424 player models, 4 failed, the mechs that hold
+   no knife (ed209_ts, mech_bm_bot, mech_ins_bot, mech_msr_bot).
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   59ED4896EB97F3C0771461CAF2003619E714CE3A2EF874E4B0DB2E4E8B29EEAF, client.dll SHA256
+   119A6CFF6572A684E33D8667FED95ABE642F8D370A460F56321DCB41996F40C2.

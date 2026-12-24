@@ -885,3 +885,9 @@ History
     character\inventory.cpp (const BLADE_STAMINA, else MELEE_ENERGY). With h9_blade 0, or an older mp.dll, all is as before.
 
     msscript_mm.dll MD5 : 4799fef218d2987279c8d49d9c503151
+
+86. The Combat Knife guards against creatures as the other blades do (2026-12-24; with mp.dll item 173)
+    plugin\equip.cpp: the stamina weight, and the right button that stays, hold for the knives' stand-ins too. Its guard takes a part off the blow
+    (on adv_test 5 came down to 3); the item is still never thrown.
+
+    msscript_mm.dll MD5 : d8673536d06f5b61e2cb9d720dd6a2f1

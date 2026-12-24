@@ -1882,3 +1882,13 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    Everything else is as on Strategy's maps: no slot, no drop, no throw, no disarm, nothing left by a dead man, none for a bot.
    Tests: a hidden game on h9_te_neuropolis, bots as people: every step of the kits passed. Built --clean-first.
    mp.dll SHA256 4DAAA6D1A402711559D535FD0A66AA42CAAF6D99F526084B9E043140186F1316.
+
+173. The combat knife and the seal knife guard in directions, with one hand (2026-12-24; branch melee-rework; with client.dll item 382 and
+   msscript_mm.dll item 86; built from the sources of item 172)
+   common\h9_blade.h (Small, Fights), dlls\ts_gun.cpp (BladeFrame), weapons_shared.cpp, h9_blade.cpp: the right button or reload holds the guard, guard
+   and middle mouse throws. The attack key held goes on stabbing as TS's knife does; no held cut. A guard on the right side takes only the knife's
+   share off a katana's blow and parries nothing, on the wrong side the whole blow lands; another knife is stopped. Bots throw knives as before.
+   h9_blade 0 is TS's own knife. Tests: blade_test 2303 checks, 0 failed. Hidden games on ts_awaken (h9_blade 0 and 1) and adv_test.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   59ED4896EB97F3C0771461CAF2003619E714CE3A2EF874E4B0DB2E4E8B29EEAF, client.dll SHA256
+   119A6CFF6572A684E33D8667FED95ABE642F8D370A460F56321DCB41996F40C2.
