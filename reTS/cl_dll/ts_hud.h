@@ -83,6 +83,9 @@ void TSHud_MeleeBar(int x, int y, float bar);
 // Last health value received (TSHealth). Set by CHudTSStatus, read by the ammo HUD so
 // the health bar can be drawn stacked above the ammo box exactly as the original does.
 extern int g_iTSHealth;
+// H9: the local player's health as the engine's client data has it (HUD_TxferLocalOverrides). TSHealth is a byte, so a Mech's 300 arrives there as 44;
+// the new HUD's vitals take the full number from here.
+extern float g_flTSOwnHealth;
 
 // Active weapon tsweapon_t (from WeaponInfo). Set by the ammo HUD, read by the weapon-
 // select bar to highlight the held weapon's slot.

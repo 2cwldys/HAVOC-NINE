@@ -49,6 +49,7 @@
 #include "h9_stnote_calc.h"
 #include "h9_teamsel.h" // the sides' emblems
 #include "h9_strategy_calc.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_strategy_hud.h"
 
 extern hud_player_info_t g_PlayerInfoList[MAX_PLAYERS_HUD + 1];	   // player info from the engine
@@ -207,12 +208,19 @@ bool H9Board_IsBot(int slot)
 
 // The side a player is on, 1 to 4: by his team's name, which every joiner and every bot is sent at once (TeamInfo); his number comes only with his
 // first score (ScoreInfo).
+// H9: he watches: TS calls the watchers a team named "Spectator", whose number is the next after the sides'
+static bool H9Board_Watches(int slot) { return 0 == stricmp(g_PlayerExtraInfo[slot].teamname, "Spectator") || 0 == stricmp(g_PlayerExtraInfo[slot].teamname, "Spectators"); }
+
 int H9Board_SideOf(int slot)
 {
 	if (slot < 1 || slot > MAX_PLAYERS_HUD)
 		return 0;
+	if (H9Board_Watches(slot))
+		return 0;
 	const extra_player_info_t& p = g_PlayerExtraInfo[slot];
-	const int sides = H9Strategy_Model().sides > 2 ? H9Strategy_Model().sides : 2;
+	const int sides = H9MatchUi_On() ? 4 : (H9Strategy_Model().sides > 2 ? H9Strategy_Model().sides : 2);
+	if (sides == 4 && H9MatchUi_On() && p.teamnumber >= 1 && p.teamnumber <= 4)
+		return p.teamnumber;
 	for (int s = 1; s <= sides && p.teamname[0]; s++)
 		if ((gViewPort && !stricmp(p.teamname, gViewPort->GetTeamName(s))) || !stricmp(p.teamname, H9Strategy_Model().sideName[s]))
 			return s;
@@ -2290,8 +2298,47 @@ void H9Board_Init()
 	gHUD.AddHudElem(&s_BoardHud);
 }
 
+// The match modes: as many sides as teams have players, two at least; 0 where the new board has no room for them (more than four).
+static int MatchSides()
+{
+	int most = 2;
+	for (int i = 1; i <= MAX_PLAYERS_HUD; i++)
+		if (g_PlayerInfoList[i].name && g_PlayerExtraInfo[i].teamnumber > most && !H9Board_Watches(i))
+			most = g_PlayerExtraInfo[i].teamnumber;
+	return most <= 4 ? most : 0;
+}
+
+// A side's names there: the short one of the match bar, the long one of its players' team, or of the side menu while nobody is on it.
+static void MatchSideNames(int side, h9board::Side& d)
+{
+	snprintf(d.tag, sizeof(d.tag), "%s", H9Vgui_MatchTag(side));
+	const char* name = "";
+	for (int i = 1; i <= MAX_PLAYERS_HUD && !name[0]; i++)
+		if (g_PlayerInfoList[i].name && g_PlayerExtraInfo[i].teamnumber == side && !H9Board_Watches(i))
+			name = g_PlayerExtraInfo[i].teamname;
+	snprintf(d.name, sizeof(d.name), "%s", name);
+	if (!d.name[0])
+		H9TeamSel_NameFromMenu(side, d.name, sizeof(d.name));
+	if (!d.name[0] && gViewPort)
+		snprintf(d.name, sizeof(d.name), "%s", gViewPort->GetTeamName(side));
+	if (0 == strcmp(d.name, d.tag)) // a server without the short names: said once
+		d.name[0] = 0;
+	if (!d.tag[0]) // no match bar here (h9_tdm_): the name is all there is
+	{
+		if (d.name[0])
+			snprintf(d.tag, sizeof(d.tag), "%s", d.name), d.name[0] = 0;
+		else
+			snprintf(d.tag, sizeof(d.tag), "SIDE %d", side);
+		for (char* c = d.tag; *c; c++)
+			if (*c >= 'a' && *c <= 'z')
+				*c -= 32;
+	}
+}
+
 bool ScorePanel::V2()
 {
+	if (H9MatchUi_On())
+		return gHUD.m_Teamplay ? MatchSides() > 0 : H9MatchUi_Open(); // a race and an EntMod map: one list of everybody
 	return H9CmdUi_On() && H9Strategy_OnMap() && gHUD.m_Teamplay && !H9CmdUi_Frame().PlainMode();
 }
 
@@ -2336,19 +2383,23 @@ void ScorePanel::DrawV2()
 	const h9note::Sides& sides = H9StNote_Sides();
 	const h9note::Status& status = H9StNote_Status();
 	// the reinforcements only where the respawns cost tickets
-	const bool pool = g_bScorePool && (status.flags & h9note::S_TICKETS) != 0;
+	const bool match = H9MatchUi_On();
+	const bool pool = g_bScorePool && (match || (status.flags & h9note::S_TICKETS) != 0);
 	int shown = 0;
 	static const char* const none[4] = {"SIDE 1", "SIDE 2", "SIDE 3", "SIDE 4"};
-	m.sides = st.sides > 2 ? V_min(st.sides, 4) : 2;
+	const bool open = match && !gHUD.m_Teamplay;
+	m.sides = open ? 0 : match ? MatchSides() : (st.sides > 2 ? V_min(st.sides, 4) : 2);
 	for (int s = 0; s < m.sides; s++)
 	{
 		h9board::Side& d = m.side[s];
 		d.team = s + 1;
 		snprintf(d.name, sizeof(d.name), "%s", h9st::SideName(st, s + 1));
 		snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s + 1][0] ? st.sideTag[s + 1] : none[s]);
-		if (m.sides > 2)
+		if (match)
+			MatchSideNames(s + 1, d);
+		if (m.sides > 2 && !match)
 			H9TeamSel_EmblemName(s + 1, d.emblem, sizeof(d.emblem));
-		d.zones = sides.have ? sides.zones[s + 1] : -1;
+		d.zones = !match && sides.have ? sides.zones[s + 1] : -1;
 		if (pool && g_iScorePoolStart[s + 1] > 0)
 			d.pool = g_iScorePoolLeft[s + 1], d.poolMax = g_iScorePoolStart[s + 1];
 		for (int b = 0; b < m_iNumBlocks; b++)
@@ -2366,20 +2417,41 @@ void ScorePanel::DrawV2()
 			}
 		}
 	}
+	if (open)
+	{
+		m.sides = 1;
+		h9board::Side& d = m.side[0];
+		d.team = 0;
+		snprintf(d.tag, sizeof(d.tag), "%s", FreeForAllLabel()); // the old board's own word
+		for (char* c = d.tag; *c; c++)
+			if (*c >= 'a' && *c <= 'z')
+				*c -= 32;
+		for (int i = 0; m_iNumBlocks > 0 && i < m_Blocks[0].count; i++)
+		{
+			const int slot = m_Blocks[0].players[i];
+			if (!g_PlayerInfoList[slot].name)
+				continue;
+			d.rows.emplace_back();
+			FillBoardRow(d.rows.back(), slot, 0, slot == m_iLastKilledBy && 0 != m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime);
+			shown++;
+		}
+	}
 	m.kills = g_bScoreKills, m.assists = g_bScoreAssists;
+	if (match && !m.kills)
+		m.scoreCap = "K"; // as on the old board
 	// the lives only where somebody's are counted: with none the column would be all "-"
 	for (const h9board::Side& d : m.side)
 		for (const h9board::Row& r : d.rows)
 			m.lives = m.lives || (g_bScoreLives && !g_bScorePool && r.livesMax > 0 && r.lives >= 0);
-	size_t at = 0;
-	for (int i = 0; i < m_iNumSpec; i++)
+	for (int i = 1; i <= MAX_PLAYERS_HUD; i++)
 	{
-		const char* name = g_PlayerInfoList[m_iSpecPlayers[i]].name;
-		if (!name)
+		bool watches = m.sides > 0 && H9Board_Watches(i); // on a team of its own for TS, so not among m_iSpecPlayers
+		for (int k = 0; k < m_iNumSpec && !watches; k++)
+			watches = m_iSpecPlayers[k] == i;
+		if (!watches || !g_PlayerInfoList[i].name)
 			continue;
-		m.numSpectators++;
-		if (at < sizeof(m.spectators) - 1)
-			at += snprintf(m.spectators + at, sizeof(m.spectators) - at, "%s%s", at ? ", " : "", name);
+		m.watchers.emplace_back();
+		FillBoardRow(m.watchers.back(), i, 0, false); // his career badge among it
 	}
 	const char* level = gEngfuncs.pfnGetLevelName();
 	const char* base = level ? strrchr(level, '/') : nullptr;
@@ -2387,7 +2459,7 @@ void ScorePanel::DrawV2()
 	snprintf(map, sizeof(map), "%s", base ? base + 1 : (level ? level : ""));
 	if (char* ext = strrchr(map, '.'))
 		*ext = 0;
-	snprintf(m.where, sizeof(m.where), "%s%s%s  /  %d of %d", gViewPort->m_szServerName, gViewPort->m_szServerName[0] ? "  /  " : "", map, shown + m.numSpectators, gEngfuncs.GetMaxClients());
+	snprintf(m.where, sizeof(m.where), "%s%s%s  /  %d of %d", gViewPort->m_szServerName, gViewPort->m_szServerName[0] ? "  /  " : "", map, shown + (int)m.watchers.size(), gEngfuncs.GetMaxClients());
 	m.close = gViewPort->m_pSpectatorPanel && gViewPort->m_pSpectatorPanel->m_menuVisible && !gHUD.m_iIntermission;
 	m.scroll = m_flScroll[0];
 	bool picture = false;

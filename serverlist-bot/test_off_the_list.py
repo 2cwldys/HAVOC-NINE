@@ -51,7 +51,7 @@ class OffTheList(Quiet):
 class DiscordStatus(unittest.TestCase):
     def test_nothing_is_called_unreachable_but_the_list_itself(self):
         self.assertEqual(bot.status_for(0, 0, 0, True), ("idle", "no servers to track"))
-        self.assertEqual(bot.status_for(2, 2, 0, True), ("online", "Tracking 2 servers"))
+        self.assertEqual(bot.status_for(2, 2, 0, True), ("online", "tracking 2 servers"))
         self.assertEqual(bot.status_for(0, 0, 1, True), ("idle", "no servers to track"), "a silent server is not on the list")
         self.assertEqual(bot.status_for(1, 1, 0, False), ("dnd", "server list unreachable"))
 

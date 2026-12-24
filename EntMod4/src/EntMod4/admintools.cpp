@@ -222,7 +222,7 @@ int DFEntAdmin(edict_t *player)
 		{
 			char msg[1024];
 			snprintf(msg, sizeof(msg), "Looking at '%s' '%i'\n",
-				STRING(pEnt->v.classname), pEnt->v.health);
+				STRING(pEnt->v.classname), (int)ceilf(pEnt->v.health)); // H9: a float; the original gave it to %i as it was, which reads 0
 			ClientPrint2(player, 1, msg);
 			snprintf(msg, sizeof(msg), "MODEL:'%s'('%i') '%i' FLAGS: %i DEADFLAG: %i\n",
 				STRING(pEnt->v.model), pEnt->v.model, pEnt->v.modelindex, pEnt->v.flags, pEnt->v.deadflag);

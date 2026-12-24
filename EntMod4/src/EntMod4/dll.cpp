@@ -84,6 +84,27 @@ int DFClientCommand(edict_t *player)
 		return 1;
 	}
 
+	// H9: where the game has the phaser as a weapon, weapon_entmover gives it and puts it in the hand; typed with it in the
+	// hand, it is taken away again. In between it is a weapon like any other, changed on the weapon bar.
+	if (FStrEq(cmd, "weapon_entmover") && GameHasMover())
+	{
+		if (MoverInHand(player))
+		{
+			if (NW(idx, 4))
+				WeaponForceOff(player);
+			NW(idx, 0) = 0;
+			GameMover(player, 0);
+			return 1;
+		}
+		if (IsAlive(player) && IsAdmin(player, 0))
+		{
+			GameMover(player, 1);
+			WeaponSync(player);
+			return 1;
+		}
+		return 0;
+	}
+
 	// H9: typing weapon_entmover again while the tool is already out puts it away (a toggle), holstering
 	// it and restoring the player's real weapon and view/weapon models.
 	if (FStrEq(cmd, "weapon_entmover") && NW(idx, 0) >= 0x5a)

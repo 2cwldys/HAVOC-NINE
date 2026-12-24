@@ -695,7 +695,20 @@ void Baker::Request(const std::string& path, int kind, int priority)
 	priority = std::min(std::max(priority, 0), 2);
 	const std::string key = Impl::Key(path, kind, p->gen.load());
 	if (!p->pending.insert(key).second)
+	{
+		// one that waits behind others is wanted sooner now
+		for (int q = priority + 1; q < 3; q++)
+			for (auto it = p->queue[q].begin(); it != p->queue[q].end(); ++it)
+				if (it->type == kBakeJob && it->kind == kind && it->view == path && it->gen == p->gen.load())
+				{
+					Job sooner = *it;
+					p->queue[q].erase(it);
+					sooner.priority = priority;
+					p->queue[priority].push_back(sooner);
+					return;
+				}
 		return;
+	}
 	Job job;
 	job.type = kBakeJob;
 	job.gen = p->gen.load();

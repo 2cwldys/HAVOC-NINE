@@ -1,0 +1,85 @@
+===============================================================================
+ SEARCH ENGINES -- getting havoc9.org found on Google and Bing, for free
+===============================================================================
+
+ Nothing is installed on the server and there is no search box to set up. Google
+ and Bing read the public site themselves; the free tools below tell them it
+ exists and show what they found. Neither charges anything.
+
+
+ 1. WHAT IS IN PLACE (in havoc9.org\, live after the next site deploy)
+ ---------------------------------------------------------------------------
+   robots.txt    public pages open; the accounts, the admin panel, the API (but
+                 for what public pages read to draw themselves), the server
+                 list, the updater's files and the big downloads kept out
+   sitemap.xml   the public pages
+   heads         a title and description per page, canonical links, and on the
+                 home page the name HAVOC 9, The Specialists and schema.org
+                 structured data
+   test          h9web\test\site-search.test.js (runs with the h9web tests)
+
+   A new public page: give it its own <title> and description, add it to
+   sitemap.xml, and add <link rel="canonical"> only if the address has no
+   ?query views of its own (mods, media, ladder and communities have them).
+   A page that reads a new /api/ address needs an Allow line in robots.txt.
+
+   Deploy:   .\deploy-vps.ps1 -SiteOnly   (see what else the branch would ship)
+   Then check in a browser:  https://havoc9.org/robots.txt
+                             https://havoc9.org/sitemap.xml
+   Cloudflare sits in front of the site and may add its own lines above ours in
+   robots.txt. That is fine for search. In the Cloudflare dashboard, do not
+   turn on any setting that blocks search engine crawlers.
+
+
+ 2. GOOGLE SEARCH CONSOLE  (your own Google account, after the deploy)
+ ---------------------------------------------------------------------------
+   a. Open https://search.google.com/search-console and sign in.
+   b. Property selector (top left) > + Add property > Website property >
+      Domain. Type:   havoc9.org   (no https://, no www).
+   c. It shows a TXT record. In Cloudflare: havoc9.org > DNS > Records >
+      Add record. Type TXT, Name @, Content = the string Google shows. Save.
+   d. Back in Search Console, click Verify. If it fails, wait and try again
+      (it can take up to two or three days). Keep the TXT record for good.
+
+      Without DNS access: add a "URL prefix" property for
+      https://havoc9.org/ instead, choose "HTML file", put the downloaded file
+      unchanged in havoc9.org\, deploy, then click Verify. Keep the file.
+
+   e. Sitemaps (left menu) > "Add a new sitemap" >
+      https://havoc9.org/sitemap.xml > Submit. Status should say Success.
+   f. Paste https://havoc9.org/ into the search bar at the top (URL
+      Inspection) > Request indexing. Repeat for a few main pages
+      (downloads/, servers/, forum/). There is a daily limit; the sitemap
+      covers the rest.
+
+
+ 3. BING WEBMASTER TOOLS  (also feeds other search engines that use Bing)
+ ---------------------------------------------------------------------------
+   a. Open https://www.bing.com/webmasters and sign in.
+   b. Choose "Import from Google Search Console" (do section 2 first), allow
+      it, tick havoc9.org, Import. No second verification is needed.
+      Or add https://havoc9.org/ by hand and verify with its DNS or XML file
+      way.
+   c. Sitemaps (left menu) > Submit sitemap >
+      https://havoc9.org/sitemap.xml  (an import may have brought it already).
+   d. URL Submission (left menu) > Submit URLs >  https://havoc9.org/
+
+
+ 4. WHAT TO EXPECT
+ ---------------------------------------------------------------------------
+   * First results usually appear within days to a few weeks. Nothing is
+     guaranteed, and requesting indexing does not force it.
+   * "havoc9.org" and "HAVOC 9" should be the first to work.
+   * "the specialists" is a general phrase that many other sites use (films,
+     companies, the original mod's own pages). Appearing for it, or ranking
+     high, cannot be guaranteed. "the specialists mod" or "havoc 9 the
+     specialists" are far more likely.
+   * What helps most is real links to https://havoc9.org/ from other places:
+     the GitHub repository's "About" website field and README, the Discord
+     server, mod databases and video descriptions.
+   * Look after a week or two: Search Console > Pages (what is indexed) and
+     Performance (the searches that showed the site).
+
+ Steps checked 2026-12-23 against support.google.com/webmasters (answers
+ 34592, 9008080, 7451001, 9012289) and blogs.bing.com/webmaster (the import).
+ Menu names change now and then.

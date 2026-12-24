@@ -35,13 +35,13 @@
 #include "h9_ownweapons.h" // H9: the player's own weapon models over the custom hands copies
 #include "parsemsg.h"
 
-Vector g_tsPlayerGunAtt[65][4];
-float g_tsPlayerGunAttTime[65];
+Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4];
+float g_tsPlayerGunAttTime[MAX_PLAYERS_HUD];
 
 const float* TS_PlayerGunAtt(int idx, int n)
 {
 	static Vector fallback;
-	if (idx >= 1 && idx <= 64 && n >= 0 && n < 4 && g_tsPlayerGunAttTime[idx] > 0.0f)
+	if (idx >= 1 && idx < MAX_PLAYERS_HUD && n >= 0 && n < 4 && g_tsPlayerGunAttTime[idx] > 0.0f)
 		return g_tsPlayerGunAtt[idx][n];
 	cl_entity_t* ent = gEngfuncs.GetEntityByIndex(idx);
 	fallback = ent ? Vector(ent->origin) : Vector(0, 0, 0);
@@ -1656,8 +1656,9 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 			H9Body_HideViewLegs(m_pStudioHeader, true);
 		// H9: the view model's arms (and v_melee's kick legs) in the local player's own model's colours (h9_hands.cpp)
 		const bool h9Hands = m_pCurrentEntity == gEngfuncs.GetViewModel();
+		bool h9HandsShow = true; // false: its generated picture is not there yet
 		if (h9Hands)
-			H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
+			h9HandsShow = H9Hands_Begin(m_pRenderModel, m_pStudioHeader);
 		else // H9: what a creature's body lacks, and its wounds (h9_gore.cpp)
 			H9Gore_Pose(m_pCurrentEntity, m_pRenderModel, m_pStudioHeader, *m_pbonetransform, 0, false, m_nTopColor, m_nBottomColor);
 		// H9: the rarity sheen of the weapon in the view model (h9_sheen.cpp; the renderer leaves the arms out)
@@ -1670,7 +1671,8 @@ bool CStudioModelRenderer::StudioDrawModel(int flags)
 		const int h9Skin = m_pCurrentEntity->curstate.skin;
 		if (h9Kit >= 0)
 			m_pCurrentEntity->curstate.skin = h9Kit;
-		StudioRenderModel();
+		if (h9HandsShow)
+			StudioRenderModel();
 		m_pCurrentEntity->curstate.skin = h9Skin;
 		H9TeamPaint_End(m_pStudioHeader);
 		if (h9Sheen)
@@ -2096,7 +2098,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 	// the pelvis bug); the muzzle flare / brass / magazines / laser read the cache instead.
 	StudioCalcAttachments();
 	// (the first-person body's attachments stay its own: the gun anchors are the view model's in first person)
-	if (!m_bH9Body && m_pCurrentEntity->index > 0 && m_pCurrentEntity->index <= 64)
+	if (!m_bH9Body && m_pCurrentEntity->index > 0 && m_pCurrentEntity->index < MAX_PLAYERS_HUD)
 	{
 		for (int a = 0; a < 4; a++)
 			g_tsPlayerGunAtt[m_pCurrentEntity->index][a] = m_pCurrentEntity->attachment[a];
@@ -2201,7 +2203,7 @@ bool CStudioModelRenderer::StudioDrawPlayer(int flags, entity_state_t* pplayer)
 			StudioCalcAttachments();
 			// H9: the held flashlight's light comes from its lens (attachment 0, and 1 ahead of it): the gun anchors the spot reads;
 			// so do Strategy's tools' flame and light, from their tips
-			if ((h9Torch || h9StTool) && saveent.index > 0 && saveent.index <= 64)
+			if ((h9Torch || h9StTool) && saveent.index > 0 && saveent.index < MAX_PLAYERS_HUD)
 				for (int a = 0; a < 2; a++)
 					g_tsPlayerGunAtt[saveent.index][a] = m_pCurrentEntity->attachment[a];
 

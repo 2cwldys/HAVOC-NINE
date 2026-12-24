@@ -46,6 +46,7 @@
 #include "h9_sttab.h"       // H9 Strategy tablet: H9StTab_Init, the Strategy menu on the menu key
 #include "h9_stnote.h"      // H9 Strategy notices: H9StNote_Init, the toasts under the radar and their history
 #include "h9_strategy_hud.h" // H9Strategy_TeamColour
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_cmdui_engine.h" // H9 Strategy UI v2: H9CmdUi_Init, H9CmdUi_Reset, the look of Strategy's screens (client.dll item 250)
 #include "ms/ms_charsel.h" // H9 adventure: MSCharSel_Init, Master Sword's character screen
 #include "ms/abilityhud.h" // H9 adventure: MSAbilityHud_Init, the ability meters
@@ -518,6 +519,7 @@ void CHud::Init()
 	GetClientVoiceMgr()->Init(&g_VoiceStatusHelper, (vgui::Panel**)&gViewPort);
 
 	m_Menu.Init();
+	H9MatchUi_Init(); // H9: cl_h9_match_ui, the match modes' UI v2 look (h9_matchui.cpp)
 	H9CmdUi_Init(); // H9 Strategy UI v2: cl_h9_st_ui, cl_h9_st_uiscale (h9_cmdui_engine.cpp)
 	H9Vgui_Init(); // H9: server panels, the H9Vgui message and cl_h9_vgui (h9_vgui.cpp, H9 VGUI)
 	H9Tts_Init();  // H9: spoken chat, the H9Tts message, cl_h9_tts and cl_h9_tts_volume (h9_tts.cpp)

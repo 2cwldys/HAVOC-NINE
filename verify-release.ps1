@@ -69,21 +69,24 @@ if ($bf -eq $build) { Result PASS 'downloads build file' $bf } else { Result FAI
 # C:\havoc9\logs rotate daily, and the bot writes a line every poll, so the last About Me line
 # left that window within hours and this check warned on every delivery that kept the version.
 $bio = ''
+$bioWant = '^' + [regex]::Escape($build) + '[a-z]?$'   # with the letter of a patch, 1.75b
 $deadline = (Get-Date).AddSeconds($BioSeconds)
 do {
     $log = OnHost 'powershell -NoProfile -Command "$p = ''C:\havoc9\data\serverlist\serverlist.log''; if (Test-Path $p) { (Select-String -Path $p -Pattern ''About Me now names'' | Select-Object -Last 1).Line }"'
     if ($log -match 'About Me now names H9XASH (\S+)') { $bio = $Matches[1] }
-    if ($bio -eq $build) { break }
+    if ($bio -match $bioWant) { break }
     Start-Sleep -Seconds 10
 } while ((Get-Date) -lt $deadline)
-if ($bio -eq $build) { Result PASS 'server list bot About Me' "H9XASH $bio" }
+if ($bio -match $bioWant) { Result PASS 'server list bot About Me' "H9XASH $bio" }
 elseif ($bio) { Result FAIL 'server list bot About Me' "names H9XASH $bio after $BioSeconds s; the build is $build (is havoc9-serverlist running? start-all.ps1 on the host)" }
 else { Result WARN 'server list bot About Me' "no 'About Me now names' line in C:\havoc9\data\serverlist\serverlist.log (is the bot running, and is discord_token in serverlist.cfg?)" }
 
 # 4. the versioned downloads
 $files = OnHost 'dir /b C:\havoc9\site\downloads\files'
 foreach ($n in @("H9XASH-$build.zip", "H9XASH-linux-$build.zip", "H9XASH-linux-server-$build.zip", "H9XASH-Updater-$build.exe")) {
-    if ($files -match [regex]::Escape($n)) { Result PASS 'versioned download' $n } else { Result FAIL 'versioned download' "$n is not in site\downloads\files" }
+    # a patch's files have its letter in their names: H9XASH-1.75b.zip
+    $there = [regex]::Match(($files -join "`n"), '(?m)^' + [regex]::Escape($n.Substring(0, $n.Length - 4)) + '[a-z]?' + [regex]::Escape($n.Substring($n.Length - 4)) + '\s*$')
+    if ($there.Success) { Result PASS 'versioned download' $there.Value.Trim() } else { Result FAIL 'versioned download' "$n is not in site\downloads\files" }
 }
 
 # 4b. the public file index holds no host package (the site's own installer and code: not a download)

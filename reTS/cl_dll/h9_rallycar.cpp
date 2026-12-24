@@ -53,7 +53,7 @@ namespace
 
 const char* const INTERIOR_MODEL = "models/h9/rally_interior.mdl";
 const char* const CHROME_MODEL = "models/h9/rally_interior_chrome.mdl";
-const int MAX_SLOTS = 66;
+const int MAX_SLOTS = MAX_PLAYERS + 2;
 
 cvar_t *s_cvView, *s_cvBack, *s_cvPivot, *s_cvPitch, *s_cvFov, *s_cvMouse, *s_cvRear, *s_cvChrome, *s_cvManual;
 

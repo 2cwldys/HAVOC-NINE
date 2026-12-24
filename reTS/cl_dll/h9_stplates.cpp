@@ -248,7 +248,7 @@ public:
 		s_aimed = 0; // said again every frame the crosshair is on somebody
 		cl_entity_t* local = gEngfuncs.GetLocalPlayer();
 		const h9st::Model& m = H9Strategy_Model();
-		if (!local || !H9StHud_On() || TSHud_NoHud() || gHUD.m_iIntermission || H9Commander_IsUp() || H9FullMap_IsUp() || H9StHud_UnderBoard() || (m.side != 1 && m.side != 2))
+		if (!local || !H9StHud_On() || !H9Strategy_Active() || TSHud_NoHud() || gHUD.m_iIntermission || H9Commander_IsUp() || H9FullMap_IsUp() || H9StHud_UnderBoard() || (m.side != 1 && m.side != 2))
 			return true;
 		const float now = gEngfuncs.GetClientTime(), dt = (float)gHUD.m_flTimeDelta;
 		s_aimed = aimed;
@@ -295,7 +295,7 @@ CHudH9StPlates s_Hud;
 
 bool H9StPlates_On()
 {
-	return s_cvPlates != nullptr && s_cvPlates->value != 0 && H9StHud_On();
+	return s_cvPlates != nullptr && s_cvPlates->value != 0 && H9StHud_On() && H9Strategy_Active();
 }
 
 void H9StPlates_NoteVehicle(const cl_entity_t* ent)

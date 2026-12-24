@@ -229,6 +229,76 @@ static void Shown(const char* fonts, int na, int nb, int W, int H)
 	CHECK((int)all.size() == na + nb);
 }
 
+// Who watches, in the foot: each one shown has his career badge and can be clicked, nobody stands over the hints or outside the slab, and one alone is always there.
+static int AskedLevel(void* ctx, int kind, int id, int)
+{
+	if (kind == IMG_LEVEL)
+		((std::vector<int>*)ctx)->push_back(id);
+	return 0;
+}
+static Row Watcher(int slot, const char* name, int level)
+{
+	Row r;
+	r.slot = slot, r.level = level;
+	snprintf(r.name, sizeof(r.name), "%s", name);
+	return r;
+}
+static void Watchers(const char* fonts)
+{
+	const int size[][2] = {{1920, 1080}, {1280, 720}, {2560, 1440}, {1024, 768}, {800, 600}};
+	for (const auto& z : size)
+		for (int n : {1, 2, 5, 40, 128})
+		{
+			RasterGfx g(z[0], z[1], fonts);
+			cmdui::Ui ui(g);
+			ui.Begin(1.0f);
+			Model m;
+			for (int i = 0; i < n; i++)
+				m.watchers.push_back(Watcher(i + 1, i % 3 ? "Lindqvist" : "Brandt the Unbreakable Warlord", i % 4 == 3 ? -1 : i % 100));
+			const Layout L = Build(ui, m, ui.S(90));
+			std::vector<Hit> hits;
+			std::vector<int> asked;
+			Painter(ui, AskedLevel, &asked, &hits).Draw(m, L);
+			CHECK(!hits.empty() && (int)hits.size() <= n);
+			if (n <= 2 && z[0] >= 1280)
+				CHECK((int)hits.size() == n);
+			size_t badges = 0;
+			float x = L.X;
+			for (size_t i = 0; i < hits.size(); i++)
+			{
+				const Hit& h = hits[i];
+				CHECK(h.slot == (int)i + 1 && h.x >= x && h.x + h.w <= L.X + L.W && h.y >= L.foot - 1 && h.y + h.h <= L.Y + L.H + 1);
+				CHECK((h.picture > 0) == (m.watchers[i].level >= 0));
+				badges += m.watchers[i].level >= 0;
+				x = h.x + h.w;
+			}
+			CHECK(asked.size() == badges);
+		}
+}
+
+// One list of everybody (races, EntMod maps): every length of it at the usual screens.
+static void LayoutsOne(const char* fonts)
+{
+	const int size[][2] = {{1920, 1080}, {1280, 720}, {2560, 1440}, {3840, 2160}, {1024, 768}, {1280, 1024}, {2560, 1080}, {5120, 1440}};
+	for (const auto& z : size)
+	{
+		RasterGfx g(z[0], z[1], fonts);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		for (int n = 0; n <= 128; n++)
+		{
+			Model m;
+			m.sides = 1;
+			m.side[0].rows.resize(n);
+			const Layout L = Build(ui, m, ui.S(90));
+			CHECK(L.X >= 0 && L.X + L.W <= z[0] && L.rowH >= 18);
+			CHECK(L.each * L.per[0] >= n && L.per[0] <= L.rowsShown + L.scrollMax);
+			CHECK(L.y0 + L.rowsShown * L.rowH <= L.foot);
+			CHECK(L.each * L.colW <= L.sideW + 0.5f);
+		}
+	}
+}
+
 // Three and four sides: the layout for all kinds of splits at the usual screens, wide ones too.
 static void LayoutsMany(const char* fonts)
 {
@@ -270,11 +340,11 @@ static void ShownMany(const char* fonts, const int (&n)[4], int mySide, int me, 
 	cmdui::Ui ui(g);
 	ui.Begin(1.0f);
 	Model m;
-	m.sides = n[3] >= 0 ? 4 : 3;
+	m.sides = n[3] >= 0 ? 4 : (n[1] < 0 ? 1 : 3);
 	int slot = 1, mine = 0;
 	for (int s = 0; s < m.sides; s++)
 	{
-		Fill(m.side[s], s + 1, n[s], n[s] / 4, slot, s == mySide ? me : -1, true);
+		Fill(m.side[s], m.sides == 1 ? 0 : s + 1, n[s], n[s] / 4, slot, s == mySide ? me : -1, true);
 		mine = s == mySide ? slot + me : mine;
 		slot += n[s];
 	}
@@ -313,6 +383,14 @@ int main(int argc, char** argv)
 		Shown(argv[1], 64, 64, 1280, 720);
 		Shown(argv[1], 127, 1, 1024, 768);
 		LayoutsMany(argv[1]);
+		Watchers(argv[1]);
+		LayoutsOne(argv[1]);
+		for (int n : {1, 9, 32, 64, 128})
+		{
+			const int list[4] = {n, -1, -1, -1};
+			for (int me : {0, n / 2, n - 1})
+				ShownMany(argv[1], list, 0, me, 1920, 1080), ShownMany(argv[1], list, 0, me, 1280, 720), ShownMany(argv[1], list, 0, me, 1024, 768);
+		}
 		const int even[4] = {32, 32, 32, 32}, one[4] = {125, 1, 1, 1}, late[4] = {10, 90, 20, 8}, three[4] = {43, 43, 42, -1};
 		for (int W2 : {1920, 1024, 3440})
 			for (int me : {0, 5, 20, 31})
@@ -334,8 +412,7 @@ int main(int argc, char** argv)
 		Fill(m.side[0], 1, s[0], s[0] / 4, 1, s[0] == 32 ? 0 : s[0] * 2 / 3, true); // 32: he commands
 		Fill(m.side[1], 2, s[1], s[1] / 4, 1 + s[0], -1, true);
 		snprintf(m.where, sizeof(m.where), "HAVOC 9 Strategy  /  h9_st_rustwater  /  %d of 128", s[0] + s[1]);
-		snprintf(m.spectators, sizeof(m.spectators), "Lindqvist, Osei, Tamsin");
-		m.numSpectators = 3;
+		m.watchers = {Watcher(121, "Lindqvist", 12), Watcher(122, "Osei", -1), Watcher(123, "Tamsin", 87)};
 		const Layout L = Build(ui, m, ui.S(90));
 		std::vector<Hit> hits;
 		const char* ts = getenv("H9_TS");
@@ -372,8 +449,7 @@ int main(int argc, char** argv)
 			slot += s[i];
 		}
 		snprintf(m.where, sizeof(m.where), "HAVOC 9 Strategy  /  h9_st_rustwater  /  %d of 128", slot - 1);
-		snprintf(m.spectators, sizeof(m.spectators), "Lindqvist, Osei, Tamsin");
-		m.numSpectators = 3;
+		m.watchers = {Watcher(121, "Lindqvist", 12), Watcher(122, "Osei", -1), Watcher(123, "Tamsin", 87)};
 		m.scroll = s[0] == 32 ? 4.0f : 0.0f;
 		const Layout L = Build(ui, m, ui.S(90));
 		std::vector<Hit> hits;

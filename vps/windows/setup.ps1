@@ -174,7 +174,7 @@ function Test-Http([string]$Url)
 # page's three files (and the native Linux server, kept in site\downloads too but on no button) are
 # symbolic links there, so the disk holds one copy and a link always opens the file downloads\
 # holds now, whatever replaced it. With the build in site\downloads\.build (receive-deploy.ps1
-# writes it, a dot file nobody is served) each link carries it in its name, H9XASH-1.61.zip, and
+# writes it, a dot file nobody is served) each link carries it in its name, H9XASH-1.61.zip (a patch with its letter, H9XASH-1.75b.zip), and
 # the link of another build goes; without one the link has the file's own name. Each link is made
 # again when it is missing or points elsewhere, then checked: its SHA-256 must be that of the file
 # in downloads\. A file not there yet is skipped (an old link to it goes). Last, SHA256SUMS.txt
@@ -189,6 +189,12 @@ function Sync-Downloads
     $build = ''
     $bf = Join-Path $dl '.build'
     if (Test-Path -LiteralPath $bf) { $b = ([IO.File]::ReadAllText($bf)).Trim(); if ($b -match '^[0-9][A-Za-z0-9._-]{0,31}$') { $build = $b } }
+    # the letter of the patch this build has had since, 1.75b: release.json beside it (receive-deploy.ps1 writes both)
+    $rf = Join-Path $dl 'release.json'
+    if ($build -and (Test-Path -LiteralPath $rf)) {
+        try { $r = [IO.File]::ReadAllText($rf) | ConvertFrom-Json; if ([string]$r.build -ceq $build -and [string]$r.patch -cmatch '^[a-z]$') { $build += [string]$r.patch } }
+        catch { Note "downloads\release.json cannot be read: the names carry the build alone" }
+    }
     $sums = @{}
     # the index is public: a host package (the site's installer and code) is never in it, whoever put it there
     foreach ($p in @(Get-ChildItem -LiteralPath $idx -File -Force | Where-Object { $_.Name -like 'havoc9-vps-*' })) {
@@ -639,11 +645,25 @@ foreach ($n in $ServiceNames) {
     elseif ($n -eq 'havoc9-caddy' -and $caddyChanged) { Note ('{0,-20} does not stop: its new Caddyfile goes in by a reload at the end of step 10' -f $n) }
     else { Note ('{0,-20} does not stop: nothing it runs changed' -f $n) }
 }
+# Stops a service. WinSW 2.12 sometimes fails there although the program ended: it was gone before WinSW looked for its children ("The handle
+# is invalid" in the wrapper's log). Windows then starts the service again after 10 s, in the middle of the copy, so wait for that and stop it anew.
+function Stop-Sure([string]$Name)
+{
+    for ($try = 1; ; $try++) {
+        try { Stop-Service -Name $Name -Force -ErrorAction Stop; return }
+        catch {
+            if ($try -ge 4) { throw }
+            Note "$Name did not stop cleanly ($($_.Exception.Message)): once more when Windows has it running again"
+            Start-Sleep -Seconds 2
+            for ($s = 0; $s -lt 25 -and (Get-ServiceState $Name) -ne 'Running'; $s++) { Start-Sleep -Seconds 1 }
+        }
+    }
+}
 # what happens to each service, for the line printed about it at the end, and which ones this run stops, starts or restarts
 $Outcome = @{}
 $Cycled = @{}
 if ($stopThese.Count) {
-    Step ('stop ' + ($stopThese -join ', ') + ' for the update') { foreach ($n in $stopThese) { if (Get-Service $n -ErrorAction SilentlyContinue) { Stop-Service $n -Force } } }
+    Step ('stop ' + ($stopThese -join ', ') + ' for the update') { foreach ($n in $stopThese) { if (Get-Service $n -ErrorAction SilentlyContinue) { Stop-Sure $n } } }
     foreach ($n in $stopThese) { $Cycled[$n] = $true }
 } else {
     Note 'nothing stops for this update'
@@ -653,7 +673,7 @@ if ($stopThese.Count) {
 function Restart-Changed([string]$Name, [string]$Reason)
 {
     if ((Get-ServiceState $Name) -ne 'Running') { Note "$Name is not running: it takes the new code when it starts"; return }
-    Step "restart $Name ($Reason)" { Restart-Service -Name $Name -Force }
+    Step "restart $Name ($Reason)" { Stop-Sure $Name; Start-Service -Name $Name }
     $Outcome[$Name] = "restarted ($Reason)"
     $Cycled[$Name] = $true
     Warn "$Name was restarted: $Reason"

@@ -91,6 +91,7 @@ bool TSHud_NoHud()
 }
 
 int g_iTSHealth = 100;
+float g_flTSOwnHealth = 0.0f;
 int g_iTSActiveWeapon = -1;
 
 // The melee bar (client.dll @0x1004d5f0), from the bar value (this+0x3700, -100..100) and the raw

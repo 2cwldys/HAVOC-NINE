@@ -370,6 +370,11 @@
    ts\gameinfo.txt and liblist.gam (Xash reads gameinfo.txt; the build's own
    say gamedll_linux "addons/metamod/dlls/metamod_i386.so", as the Windows
    ones name metamod.dll, and Metamod then loads dlls/ts_i386.so).
+   Laying the build over a full H9XASH by hand instead of using the package:
+   delete ts/dlls/ts.so and ts/dlls/ts_i686.so first. They are the old stock
+   libraries, and Metamod takes ts_i686.so before ts_i386.so. The right one
+   says "[TSX] The game library is reTS ... version 12" at the start; an old
+   one says version 5 and does not know the newer commands.
    What the folder holds: the engine (xash3d, xashds, libxash.so,
    libref_gl.so, libmenu.so, filesystem_stdio.so, vgui.so), libSDL2-2.0.so.0
    and the FFmpeg .so files; ts\cl_dlls\client.so, ts\dlls\ts_i386.so,

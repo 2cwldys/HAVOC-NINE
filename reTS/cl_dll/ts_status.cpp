@@ -290,7 +290,11 @@ bool CHudTSStatus::Draw(float flTime)
 
 	if (H9StHud_On())
 	{
-		H9StHud_Vitals(m_iHealth, m_iArmor, m_iState, m_iSpace, m_iCash);
+		int health = m_iHealth;
+		const int full = (int)g_flTSOwnHealth, off = (full & 255) - m_iHealth;
+		if (full > 255 && off >= -1 && off <= 1) // more than the message's byte holds
+			health = full;
+		H9StHud_Vitals(health, m_iArmor, m_iState, m_iSpace, m_iCash);
 		return true;
 	}
 

@@ -57,6 +57,9 @@ struct Vitals
 	int credits = 0;
 	bool haveIncome = false;
 	int income = 0;
+	const char* team = nullptr;        // a mode without classes: his team's name stands in the class's place; "" none
+	const char* creditsName = "TEAM CREDITS";
+	int creditsLow = 100;              // red under this
 	int slots = -1; // free carry slots; -1 no limit, not shown
 };
 
@@ -141,8 +144,9 @@ struct HudPainter
 		const cmdui::Rgb side = cmdui::SideCol(v.side), hc = HealthCol(v.hp);
 		Cluster(x, top, W, H);
 		ui.Rect(x + 1, top + ui.S(12), ui.S(4), H - ui.S(13), side, 255);
-		ui.Icon(ClassIcon(v.cls), x + ui.S(18), top + ui.S(12), ui.S(22), side);
-		int e = ui.Text(x + ui.S(48), top + ui.S(23), v.seat[0] ? v.seat : ClassName(v.cls), cmdui::F_DISPLAY, 14, cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true, true, ui.S(280));
+		ui.Icon(v.team ? (v.team[0] ? "team" : "soldier") : ClassIcon(v.cls), x + ui.S(18), top + ui.S(12), ui.S(22), side);
+		const bool team = v.team && !v.seat[0];
+		int e = ui.Text(x + ui.S(48), top + ui.S(23), v.seat[0] ? v.seat : (team ? v.team : ClassName(v.cls)), cmdui::F_DISPLAY, 14, team ? side : cmdui::TEXT, 255, cmdui::AL_LEFT, 1.5f, true, true, ui.S(280));
 		if (v.stance > 0 && !v.seat[0])
 			ui.Text(e + ui.S(12), top + ui.S(23), v.stance == 2 ? "PRONE" : "CROUCHED", cmdui::F_MONO, 14, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
 		ui.Text(right - ui.S(14), top + ui.S(23), v.tag, cmdui::F_DISPLAY, 13, side, 255, cmdui::AL_RIGHT, 1.5f, true, true, ui.S(110));
@@ -156,14 +160,15 @@ struct HudPainter
 		ui.Text(x + ui.S(130), top + ui.S(80), t, cmdui::F_MONO, 16, cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);
 		kit.SegBar(x + ui.S(230), top + ui.S(77), ui.S(50), ui.S(5), v.armour / 100.0f, cmdui::SIDE1, cmdui::LINE, 4, 2);
 		// the side's credits
-		ui.Rect(x + ui.S(296), top + ui.S(44), 1, ui.S(48), cmdui::LINE, 255);
+		if (v.haveCredits || v.haveIncome || v.slots >= 0)
+			ui.Rect(x + ui.S(296), top + ui.S(44), 1, ui.S(48), cmdui::LINE, 255);
 		const float cx = x + ui.S(310);
 		if (v.haveCredits)
 		{
 			char g[24];
-			ui.Text(cx, top + ui.S(50), "TEAM CREDITS", cmdui::F_DISPLAY, 10, cmdui::MUTED, 255, cmdui::AL_LEFT, 0.8f, true, false);
+			ui.Text(cx, top + ui.S(50), v.creditsName, cmdui::F_DISPLAY, 10, cmdui::MUTED, 255, cmdui::AL_LEFT, 0.8f, true, false);
 			snprintf(t, sizeof(t), "\xA2%s", Grouped(v.credits, g, sizeof(g)));
-			ui.Text(cx, top + ui.S(72), t, cmdui::F_MONO, 24, v.credits < 100 ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
+			ui.Text(cx, top + ui.S(72), t, cmdui::F_MONO, 24, v.credits < v.creditsLow ? cmdui::BAD : cmdui::TEXT, 255, cmdui::AL_LEFT, 0, true);
 		}
 		if (v.haveIncome)
 		{

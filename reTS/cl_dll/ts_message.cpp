@@ -6,6 +6,9 @@
 #include "cl_util.h"
 #include "parsemsg.h"
 #include "ts_hud.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "ts_message.h"
 #include "h9_vgui.h"
 #include "h9_stnote.h" // H9 Strategy: TS's notices as notices
@@ -133,6 +136,24 @@ bool CHudTSMessage::MsgFunc_TSMessage(const char* pszName, int iSize, void* pbuf
 	return true;
 }
 
+// H9, the match modes' new look: a notice on its plate, as many places from its row's start as TS gave it (16 px each), the rows clear of the match bar,
+// the crosshair, the chat and the clusters at the bottom.
+static void DrawMatchNote(const char* text, int y, int flags, int below, cmdui::Rgb c, float k)
+{
+	cmdui::Ui& ui = H9CmdUi_Frame();
+	const float step = ui.S(h9match::TextPainter::NOTE_STEP), W = (float)ScreenWidth, H = (float)ScreenHeight;
+	const bool side = (flags & 6) != 0;
+	float at;
+	if ((flags & 1) != 0)
+		at = fmaxf(below > 0 ? (float)below + ui.S(4) : 0.0f, ui.S(side ? 190.0f : 24.0f)) + (y - 0x20) / 16 * step;
+	else if ((flags & 8) != 0)
+		at = H - ui.S(side ? 330.0f : 64.0f) - (ScreenHeight - 0x40 - y) / 16 * step;
+	else
+		at = H * 0.44f - step - (ScreenHeight / 2 - y) / 16 * step;
+	const float x = (flags & 2) != 0 ? ui.S(28) : ((flags & 4) != 0 ? W - ui.S(28) : W / 2);
+	h9match::TextPainter(ui).Note(x, at, (flags & 2) != 0 ? cmdui::AL_LEFT : ((flags & 4) != 0 ? cmdui::AL_RIGHT : cmdui::AL_CENTRE), text, c, k);
+}
+
 // client.dll 0x1004af40, from the status draw after its nohud test: each live notice no further
 // than 10 s from its end, in its colour (the HUD colour for 0, 0, 0) faded over its last second, in
 // the TS font at its place.
@@ -146,6 +167,7 @@ bool CHudTSMessage::Draw(float flTime)
 	// shows something at the top, the match mode's bar and banners; with none they keep their place.
 	const int below = H9Vgui_StackBottom();
 	const int shift = below > 0x20 ? below - 0x20 : 0;
+	const bool look = H9MatchUi_On(); // the match modes' new look
 	for (auto& m : m_msgs)
 	{
 		if (!(gHUD.m_flTime < m.die))
@@ -159,6 +181,11 @@ bool CHudTSMessage::Draw(float flTime)
 		const int r = (int)((hud ? hr : m.r) * k);
 		const int g = (int)((hud ? hg : m.g) * k);
 		const int b = (int)((hud ? hb : m.b) * k);
+		if (look)
+		{
+			DrawMatchNote(m.text, m.y, m.flags, below, hud ? cmdui::TEXT : cmdui::Rgb{(uint8_t)m.r, (uint8_t)m.g, (uint8_t)m.b}, k);
+			continue;
+		}
 		TSHud_DrawString(m.x, (m.flags & 1) != 0 ? m.y + shift : m.y, ScreenWidth, m.text, r, g, b);
 	}
 	return true;

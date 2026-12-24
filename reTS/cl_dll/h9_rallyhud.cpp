@@ -232,13 +232,25 @@ bool H9RallyHud_DrawBack(bool third)
 		SPR_Set(d.h, 255, 255, 255);
 		SPR_DrawHoles(0, l.dialsX, l.dialsY, &rc);
 	}
-	if (s_map.model)
-	{
-		const float x = (float)l.mapX, y = (float)l.mapY;
-		const float v[4][2] = {{x, y + 128}, {x, y}, {x + 128, y}, {x + 128, y + 128}}; // rally_hud_radar.cpp:157-175
-		Quad(s_map.model, v);
-	}
+	H9RallyHud_DrawMap();
 	return s_map.model != nullptr;
+}
+
+bool H9RallyHud_HaveMap()
+{
+	EnsureArt();
+	return s_map.model != nullptr;
+}
+
+void H9RallyHud_DrawMap()
+{
+	EnsureArt();
+	if (!s_map.model)
+		return;
+	const RallyLayout l = RallyLayoutFor(ScreenWidth, ScreenHeight);
+	const float x = (float)l.mapX, y = (float)l.mapY;
+	const float v[4][2] = {{x, y + 128}, {x, y}, {x + 128, y}, {x + 128, y + 128}}; // rally_hud_radar.cpp:157-175
+	Quad(s_map.model, v);
 }
 
 void H9RallyHud_DrawNeedle(float rpm)

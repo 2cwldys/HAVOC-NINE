@@ -6276,17 +6276,26 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  255, cl_h9_vgui_color #28a0ff, cl_h9_vgui_color
                                  default (the purple again); with no argument it
                                  prints the colour
- h9_customvgui 0|1               H9's purple (1), or The Specialists 3.0's own
-                                 colours (0): TS's own menus and scoreboard in
+ h9_customvgui 0|1|2             how the game's menus and HUD look: 1 H9's dark
+                                 look in every mode, 2 H9's purple with the HUD,
+                                 menus and scoreboard of before, 0 The
+                                 Specialists 3.0's own. The dark look is the HUD,
+                                 scoreboard, side window, chat, kill lines and
+                                 equipment menu, in the match modes, races and
+                                 rallies, EntMod maps, and plain Deathmatch, Team
+                                 Deathmatch and Capture the Briefcase; 2 has them
+                                 exactly as they were. With 0 TS's own menus and
+                                 scoreboard are in
                                  Half-Life's orange and in Arial, as TS 3.0
                                  has them; H9's panels, the HUD and its
                                  crosshair in TS's grey-blue, 125 150 165 (the
                                  panels with white text), and the console in
                                  Xash's own colour, where they are H9's purple
                                  (a colour a player set stays). The menus and
-                                 the scoreboard change at the next start of
-                                 the game, the rest at once. Saved.
-                                 H9XASH's client.dll (docs\H9_VGUI.txt 4l)
+                                 the scoreboard take 0's colours at the next
+                                 start of the game, the rest at once, and 1 and 2
+                                 change at once. Saved. H9XASH's client.dll
+                                 (docs\H9_VGUI.txt 4j and 4l)
  cl_h9_marks 0|1                 the marks a server shows through the walls (1):
                                  Assault's capture points, Capture the
                                  Uplink's zones and uplink, Capture the
@@ -6451,6 +6460,18 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  crosshair (1); 0 the old green names and
                                  dots. H9's client.dll; saved
                                  (docs\STRATEGY.txt 15.2b)
+ cl_h9_match_ui 0|1              the match modes (Team Elimination, Siege,
+                                 Uplink, Assault, Capture the Flag, Wave
+                                 Survival, Mech Warrior, every h9_tdm_ map)
+                                 and the race and rally maps wear the dark
+                                 HUD, side window and scoreboard of Strategy
+                                 (1); 0 their look before. For these modes alone:
+                                 h9_customvgui 2 gives every mode its look
+                                 before. H9's client.dll; saved
+                                 (docs\H9_VGUI.txt 4j)
+ cl_h9_entmod_ui                 is h9_customvgui now: the look of EntMod maps goes
+                                 with every other mode's. A 0 saved by an older
+                                 game becomes h9_customvgui 2 once, by itself
  cl_h9_st_teamcolors 0|1         Strategy: vehicles and buildings of a side
                                  whose colour is not the shipped blue or red
                                  (st_side1_color to st_side4_color) wear that
@@ -10569,6 +10590,12 @@ INTERNAL VALUES (set by the game, a server or a plugin, not settings to change)
    h9_attach_answer  (cvar, default empty; server library)
        The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the
        weapon's attachments, or why not (off, noplayer, dead, nogun, busy).
+   h9_entmover <slot> <1|0>  (server command; server library)
+       Gives the player in that slot the entity mover (weapon 52, EntMod's phaser) and puts it in his hand, or takes it from him. For
+       EntMod, which asks when a player with the right to it says weapon_entmover; the answer is in h9_entmover_answer.
+   h9_entmover_answer  (cvar, default empty; server library)
+       The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). Its being there tells EntMod
+       that the game has the weapon; without it EntMod holds the phaser itself, as it always did.
    _h9_shippw  (cvar, default empty; Apollo RP's ships, kept by the engine across a map change)
        The password of a player's own game while it runs his ship (ARP_H9Ships); havoc9.org gives it only to those it lets in.
    _h9_shippw_was  (cvar, default empty; as above)

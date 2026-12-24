@@ -20,11 +20,15 @@ patches in that folder (metamod-r\H9-SOURCE.txt):
                       "any byte", could pick another callback, and the server crashed while
                       starting (seldom: it depends on where Windows puts the memory).
 
+  src\mplugin.cpp     "meta list" (2026-12-23, bc024cd49): a plugin's load time is looked up only when it is one of the
+                      known ones, else it prints UNK-<number>. Before, any value was used as an index; it ended
+                      the Linux server when the list reached RCBot.
+
 Deployed file : metamod.dll
-Size          : 353792 bytes
-SHA256        : 06566B6C54C0B90DEB9C6A9429FBD18E16BA828EF726378D8D7A4DFA2318CBB5
-Built         : 2026-12-07, MSBuild metamod\msvc\metamod.vcxproj, Release|Win32, toolset
-                v145 (Visual Studio 2026), from a copy of TSM\metamod-r (its pre-build step
+Size          : 351232 bytes
+SHA256        : 36A655720ADF88F1230345243D0F0DACE7D60516F5846A1679254EC8538B01EE
+Built         : 2026-12-23, MSBuild metamod\msvc\metamod.vcxproj, Release|Win32, toolset
+                v143 (VS 2022 Build Tools), from a copy of metamod-r (its pre-build step
                 writes version files into the tree). Interface version 5:13; version string
                 1.3.0.0 (the copy has no git history to count).
 

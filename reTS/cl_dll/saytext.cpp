@@ -33,6 +33,11 @@
 
 extern float* GetClientColor(int clientIndex);
 
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_entmod_v2.h" // CHAT_PREFIX
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
+
 #define MAX_LINES 5
 #define MAX_CHARS_PER_LINE 256 /* it can be less than this, depending on char size */
 
@@ -104,6 +109,54 @@ int ScrollTextUp()
 	return 1;
 }
 
+// H9, the match modes' new look: the same lines on plates, the last one over the vitals (h9_matchtext_v2.h).
+static void DrawMatchChat()
+{
+	cmdui::Ui& ui = H9CmdUi_Frame();
+	h9match::TextPainter p(ui);
+	// a player's own con_color holds; the engine's orange is the new look's white
+	cmdui::Rgb text = cmdui::TEXT;
+	cvar_t* con = gEngfuncs.pfnGetCvarPointer("con_color");
+	if (int r, g, b; con && sscanf(con->string, "%i %i %i", &r, &g, &b) == 3 && !(r == 255 && g == 180 && b == 30))
+		text = {(uint8_t)r, (uint8_t)g, (uint8_t)b};
+	const float step = ui.S(h9match::TextPainter::CHAT_H), y = ScreenHeight - fmaxf(ui.S(28 + 104), H9RaceHud_MapTall()) - ui.S(12) - MAX_LINES * step; // and over a race's map
+	const bool entmod = H9MatchUi_EntMod();
+	for (int i = 0; i < MAX_LINES; i++)
+	{
+		const char* s = g_szLineBuffer[i];
+		if (!*s)
+			continue;
+		char name[MAX_CHARS_PER_LINE]{};
+		cmdui::Rgb c = cmdui::NEUTRAL;
+		if (*s == 2 && g_pflNameColors[i])
+		{
+			const int n = V_min(g_iNameLengths[i], (int)sizeof(name) - 1);
+			memcpy(name, s, n);
+			c = {(uint8_t)(g_pflNameColors[i][0] * 255.0f + 0.5f), (uint8_t)(g_pflNameColors[i][1] * 255.0f + 0.5f), (uint8_t)(g_pflNameColors[i][2] * 255.0f + 0.5f)};
+			s += V_min((int)strlen(s), g_iNameLengths[i]);
+		}
+		else if (entmod && 0 == strncmp(s, h9entmod::CHAT_PREFIX, strlen(h9entmod::CHAT_PREFIX))) // EntMod's own lines: its name, and what it says
+		{
+			snprintf(name, sizeof(name), "ENT MOD  ");
+			c = cmdui::ORANGE;
+			s += strlen(h9entmod::CHAT_PREFIX);
+		}
+		p.Chat(ui.S(28), y + i * step, name, c, s, text);
+	}
+}
+
+// The width of a chat line as it is drawn: the console font's, or the match modes' new look's.
+static void ChatSize(const char* s, int* w, int* h)
+{
+	GetConsoleStringSize(s, w, h);
+	if (H9MatchUi_On())
+	{
+		char t[MAX_CHARS_PER_LINE];
+		h9match::Clean(t, sizeof(t), s);
+		*w = h9match::TextPainter(H9CmdUi_Frame()).ChatW(t);
+	}
+}
+
 bool CHudSayText::Draw(float flTime)
 {
 	int y = Y_START;
@@ -146,6 +199,12 @@ bool CHudSayText::Draw(float flTime)
 	if (int r, g, b; sscanf(m_con_color->string, "%i %i %i", &r, &g, &b) == 3)
 	{
 		gEngfuncs.pfnDrawSetTextColor(r / 255.0f, g / 255.0f, b / 255.0f);
+	}
+
+	if (H9MatchUi_On())
+	{
+		DrawMatchChat();
+		return true;
 	}
 
 	char line[MAX_CHARS_PER_LINE]{};
@@ -277,7 +336,7 @@ void CHudSayText::SayTextPrint(const char* pszBuf, int iBufSize, int clientIndex
 void CHudSayText::EnsureTextFitsInOneLineAndWrapIfHaveTo(int line)
 {
 	int line_width = 0;
-	GetConsoleStringSize(g_szLineBuffer[line], &line_width, &line_height);
+	ChatSize(g_szLineBuffer[line], &line_width, &line_height);
 
 	if ((line_width + LINE_START) > MAX_LINE_WIDTH)
 	{ // string is too long to fit on line
@@ -309,7 +368,7 @@ void CHudSayText::EnsureTextFitsInOneLineAndWrapIfHaveTo(int line)
 				last_break = x;
 
 			buf[0] = *x; // get the length of the current character
-			GetConsoleStringSize(buf, &tmp_len, &line_height);
+			ChatSize(buf, &tmp_len, &line_height);
 			length += tmp_len;
 
 			if (length > MAX_LINE_WIDTH)

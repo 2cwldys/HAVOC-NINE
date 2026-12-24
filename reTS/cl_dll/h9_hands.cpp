@@ -13,9 +13,10 @@ sends them (h9hg is not 1 on them).
 NOTHING OF THE BAKE RUNS ON THE DRAWING THREAD. h9_handsbake.cpp has a worker thread that reads the model files, analyses the
 player model, bakes the pictures and keeps them in files; this file only asks it (a mutex held for a moment) and takes the
 finished pictures back, one a frame, to make the textures (the engine's GL calls are the main thread's). Until a view model's
-picture for the current player model has landed it is drawn with what it had: the picture of the player model before, or the
-default set's own. A new player model calls off the work in flight for the one before; the held weapon is baked first, v_melee
-(the kicks) next, any other weapon when it is first drawn.
+picture for the current player model has landed it is drawn with the picture of the player model before; when it has none yet it
+is not drawn at all (for kHoldSeconds at most), so the default set's own hands never show for a moment before the generated ones.
+A new player model calls off the work in flight for the one before; the held weapon is baked first, v_melee (the kicks) next,
+then the other weapons the player carries (H9Hands_Carry, from the weapon bar), any other when it is first drawn.
 
 THE FILES (made by the worker; the folder, the names and when they are made again are in h9_handsbake.cpp): the baked picture of
 a view model for a player model, in the player model's own folder, models/player/<model>/<model>_h9hands_<view>_<w>x<h>_... .
@@ -36,6 +37,8 @@ model's own texture again. Without the render interface, or without a worker thr
 #include "h9_handsgen.h"
 #include "h9_handsbake.h"
 #include "h9_gore.h" // H9Gore_ViewHands
+#include "ts_weapon_info.h"
+#include "event_api.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -156,6 +159,8 @@ struct ViewEntry
 	std::string texName[2];
 	std::string asked[2];      // the player model its picture was asked for
 	std::string failedFor[2];  // and the one it could not be made for
+	std::string urgentFor[2];  // and the one it was asked for as the held weapon
+	std::string landedFor[2];  // and the one the texture drawn now is of
 	ViewEntry() : infoAsked(false), infoReady(false)
 	{
 		memset(&info, 0, sizeof(info));
@@ -166,6 +171,14 @@ struct ViewEntry
 std::vector<ViewEntry> s_views;
 std::string s_player;   // the player model the bakes are for
 std::string s_meleeFor; // the player model v_melee was queued for
+bool s_carry[TSW_COUNT];             // the weapons the server says he has
+std::string s_carryFor[TSW_COUNT];   // the player model each one's picture was queued for
+
+// how long a view model with no generated picture yet is kept off the screen before it is drawn with the default set's hands
+const double kHoldSeconds = 1.0;
+std::string s_holdView;
+double s_holdSince = 0.0;
+bool s_noKey = false; // the server never said whether the hands are generated (it is not H9's, or an old one): nothing waits for it
 bool s_started = false;
 
 struct Swap
@@ -269,6 +282,7 @@ void FreeTexture(ViewEntry& v, int kind)
 	}
 	v.tex[kind] = 0;
 	v.texName[kind].clear();
+	v.landedFor[kind].clear();
 }
 
 // A baked picture lands: the texture is made (the one main-thread cost of it) and takes the place of the one before it.
@@ -294,15 +308,54 @@ void Land(const h9hg::BakeResult& r)
 		if ((info.flags[r.kind] & STUDIO_NF_MASKED) != 0)
 			flags |= TF_HAS_ALPHA;
 	}
+	// The one before goes first: the engine answers a name it has with the texture it has, so when a player model changed and changed
+	// back, freeing it afterwards took away the texture just "made", and the default hands blinked in until it was baked again.
+	FreeTexture(*v, r.kind);
 	const int tex = s_api->GL_CreateTexture(name, r.width, r.height, r.rgba.data(), flags);
 	if (tex <= 0)
 	{
 		v->failedFor[r.kind] = s_player;
 		return;
 	}
-	FreeTexture(*v, r.kind);
 	v->tex[r.kind] = tex;
 	v->texName[r.kind] = name;
+	v->landedFor[r.kind] = s_player;
+}
+
+// Whether this view model is still to be kept off the screen: it waits for its picture, or for the server's word.
+bool Hold(const char* viewName)
+{
+	const double now = gEngfuncs.GetClientTime();
+	if (s_holdView != viewName || now < s_holdSince)
+	{
+		s_holdView = viewName;
+		s_holdSince = now;
+	}
+	return now - s_holdSince < kHoldSeconds;
+}
+
+// The weapons he carries, one a frame, behind the held one: their pictures are there before they are drawn
+void AskCarried(h9hg::Baker& b)
+{
+	const char* const root = "models/";
+	for (int t = 0; t < TSW_COUNT; t++)
+	{
+		if (!s_carry[t] || s_carryFor[t] == s_player)
+			continue;
+		s_carryFor[t] = s_player;
+		const s_weapon_info* wi = get_weapon_info((tsweapon_t)t);
+		if (wi == nullptr || wi->pszViewModel == nullptr || !StartsWith(wi->pszViewModel, root))
+			continue;
+		const std::string copy = std::string("models/matchmode/default/") + (wi->pszViewModel + strlen(root));
+		if (gEngfuncs.pEventAPI->EV_FindModelIndex(copy.c_str()) <= 0)
+			continue; // the server has no such copy
+		ViewEntry* v = FindView(copy);
+		if (v->asked[h9hg::kArms] == s_player || v->landedFor[h9hg::kArms] == s_player)
+			continue;
+		v->asked[h9hg::kArms] = s_player;
+		b.Request(copy, h9hg::kArms, 2);
+		return;
+	}
 }
 
 // Once a frame: a file the worker wants through the engine (one), and a finished picture (one).
@@ -330,24 +383,39 @@ void Tick()
 }
 } // namespace
 
-void H9Hands_Begin(struct model_s* model, void* studiohdr)
+void H9Hands_Carry(int type, bool owned)
+{
+	if (type >= 0 && type < TSW_COUNT)
+		s_carry[type] = owned;
+}
+
+bool H9Hands_Begin(struct model_s* model, void* studiohdr)
 {
 	s_swaps = 0;
 	H9Gore_ViewHands(studiohdr); // H9: the blood on this player's hands (h9_gore.cpp, h9_nr_bloodmodels)
 	studiohdr_t* hdr = (studiohdr_t*)studiohdr;
 	if (s_api == nullptr || s_api->GL_CreateTexture == nullptr || model == nullptr || hdr == nullptr)
-		return;
-	if (!StartsWith(model->name, "models/matchmode/") && !StartsWith(model->name, kScriptRoot))
-		return;
-	const char* key = gEngfuncs.PhysInfo_ValueForKey(kKey);
-	if (key == nullptr || strcmp(key, "1") != 0)
-		return;
-	const std::string player = LocalModel();
-	if (player.empty())
-		return;
+		return true;
+	// the default set's copies alone: any other set's hands are what the server wants seen
+	if (!StartsWith(model->name, "models/matchmode/default/") && !StartsWith(model->name, kScriptRoot))
+		return true;
 	h9hg::Baker& b = Bk();
 	if (!b.Usable())
-		return;
+		return true;
+	const char* key = gEngfuncs.PhysInfo_ValueForKey(kKey);
+	if (key == nullptr || key[0] == '\0')
+	{
+		if (!s_noKey && Hold(model->name))
+			return false;
+		s_noKey = true;
+		return true;
+	}
+	s_noKey = false;
+	if (strcmp(key, "1") != 0)
+		return true;
+	const std::string player = LocalModel();
+	if (player.empty())
+		return !Hold(model->name);
 
 	// a new player model: the work for the one before is called off, and what each view model has stays on the screen until the new
 	// picture lands
@@ -356,10 +424,11 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 		s_player = player;
 		s_meleeFor.clear();
 		for (ViewEntry& e : s_views)
-			e.asked[0].clear(), e.asked[1].clear();
+			e.asked[0].clear(), e.asked[1].clear(), e.urgentFor[0].clear(), e.urgentFor[1].clear();
 		b.ChangePlayer(player);
 	}
 	Tick();
+	AskCarried(b);
 
 	ViewEntry* v = FindView(model->name);
 	if (!v->infoAsked)
@@ -370,16 +439,16 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 	if (!v->infoReady)
 	{
 		if (!b.GetView(v->name, v->info))
-			return;
+			return !Hold(model->name);
 		v->infoReady = true;
 	}
 
 	// the held weapon's pictures first, v_melee's (the kicks) next; any other weapon waits for its first draw
 	for (int kind = 0; kind < 2; kind++)
-		if (v->info.has[kind] && v->asked[kind] != s_player && v->failedFor[kind] != s_player)
+		if (v->info.has[kind] && v->landedFor[kind] != s_player && (v->asked[kind] != s_player || v->urgentFor[kind] != s_player) && v->failedFor[kind] != s_player)
 		{
 			b.Request(v->name, kind, 0);
-			v->asked[kind] = s_player;
+			v->asked[kind] = v->urgentFor[kind] = s_player;
 		}
 	if (s_meleeFor != s_player)
 	{
@@ -387,10 +456,11 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 		const std::string melee = MeleeOf(model->name);
 		if (!melee.empty() && melee != v->name)
 		{
-			b.WantView(melee);
-			b.Request(melee, h9hg::kBody, 1);
-			b.Request(melee, h9hg::kArms, 1);
 			ViewEntry* m = FindView(melee);
+			b.WantView(melee);
+			for (int kind : {h9hg::kBody, h9hg::kArms})
+				if (m->landedFor[kind] != s_player)
+					b.Request(melee, kind, 1);
 			m->asked[0] = m->asked[1] = s_player;
 			v = FindView(model->name);
 		}
@@ -409,6 +479,8 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 				// the renderer started again: the picture is asked for again (it is in its file)
 				v->tex[kind] = 0;
 				v->asked[kind].clear();
+				v->urgentFor[kind].clear();
+				v->landedFor[kind].clear();
 				continue;
 			}
 		}
@@ -420,6 +492,13 @@ void H9Hands_Begin(struct model_s* model, void* studiohdr)
 		s_swaps++;
 		ptexture[slot].index = v->tex[kind];
 	}
+
+	// a picture that has not landed yet: never the default set's hands first
+	for (int kind = 0; kind < 2; kind++)
+		if (v->info.has[kind] && v->tex[kind] <= 0 && v->failedFor[kind] != s_player)
+			return !Hold(model->name);
+	s_holdView.clear();
+	return true;
 }
 
 void H9Hands_End(void* studiohdr)

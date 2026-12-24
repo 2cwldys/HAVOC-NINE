@@ -76,7 +76,8 @@ enum tsweapon_t
 	TSW_MEDPACK = 49,      // H9 addition: the medpack, Strategy's Medic tool (the Glock-18's row, our own models on its bones): heals a teammate, no shot
 	TSW_SENTRYKIT = 50,    // H9 addition: the sentry kit, a packed turret in both hands (the MP5K's row, our own models): shows where it would stand and places it, no shot
 	TSW_SATCHEL = 51,      // H9 addition: the satchel charge in the hand (the Glock-18's row, our own models): sticks or throws one, the right button sets them off, no shot
-	TSW_COUNT = 52
+	TSW_ENTMOVER = 52,     // H9 addition: EntMod's entity mover, the phaser (the Glock-18's row, EntMod's models): grabs and moves the map's things, no shot; EntMod alone hands it out
+	TSW_COUNT = 53
 };
 
 // The laser rifle fires plasma, not bullets: no brass is ejected and the client draws a plasma bolt and trail in
@@ -139,7 +140,7 @@ inline bool TS_IsSmartWeapon(int t) { return t == TSW_SMARTPISTOL || t == TSW_SM
 // Weapons The Specialists' buy menu never sells (s_roster leaves them out and BuyWeapon refuses them, so a typed tkw cannot buy
 // one either): the smart guns, the mining laser, a tool Apollo RP's Dock Master sells and the Crafting Bench makes, the held
 // flashlight, Apollo RP's Flashlight item in the hand, and Strategy's five tools.
-inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL; }
+inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MININGLASER || t == TSW_FLASHLIGHT || t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL || t == TSW_ENTMOVER; }
 // Strategy's held tools (docs/STRATEGY.txt 5.2; export-weapons/sapperstorch, buildkit): the Sapper's Torch every player carries and the
 // construction kit of the commander and the Combat Engineers, both handed out by the plugin st_loadout (st_tool_weapon, st_kit_weapon).
 // They exist only on a Strategy map (a map named h9_st_): only there are their models precached and only there does the arsenal take
@@ -151,6 +152,12 @@ inline bool TS_IsNotForSale(int t) { return TS_IsSmartWeapon(t) || t == TSW_MINI
 // kits he has. The plugins give it, count it and take it with the server command h9_sentrykit_set (h9_sentrykit.cpp); while it is held
 // st_build shows the turret's ghost and places it on a click, so its triggers do nothing here.
 inline bool TS_IsStrategyTool(int t) { return t == TSW_SAPPERSTORCH || t == TSW_BUILDKIT || t == TSW_MEDPACK || t == TSW_SENTRYKIT || t == TSW_SATCHEL; }
+// EntMod's entity mover (weapon 52): the phaser as a weapon of its own, with its place on the weapon bar. Only the server command h9_entmover
+// (h9_entmover.cpp), which EntMod runs for an admin who types weapon_entmover, puts one into an arsenal; nothing sells, drops or spawns it. It
+// fires nothing here: EntMod reads the buttons of whoever holds it (weaponcore.cpp WeaponSync) and moves the map's things.
+#define TS_ENTMOVER_SEQ_DRAW 9 // v_entmover.mdl and EntMod's v_phaser.mdl alike: 0 idle, 9 draw, 10 holster
+// A tool in the hand that has no trigger, no reload and no drop of its own.
+inline bool TS_IsHeldTool(int t) { return TS_IsStrategyTool(t) || t == TSW_ENTMOVER; }
 // v_sentrykit.mdl's sequences: 0 idle, 1 draw, 2 holster, 3 place (lowered to the ground, ends out of sight: a draw or another weapon follows)
 #define TS_SENTRYKIT_MOST 4 // st_sentry's SN_KITS
 #define TS_SENTRYKIT_SEQ_DRAW 1

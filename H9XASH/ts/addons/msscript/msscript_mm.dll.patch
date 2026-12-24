@@ -17,8 +17,8 @@ Built by      : node msscript\build.mjs plugin (clang-cl --target=i686-pc-window
                 /MACHINE:X86; LLVM, Visual Studio's x86 C++ libraries and the Windows SDK)
 Installed by  : node msscript\tools\package.mjs H9XASH\ts --plugins-ini (the plugin, its scripts, models, sounds,
                 sprites and the licence texts beside them; addons\metamod\plugins.ini gets its win32 line)
-Size          : 2621440 bytes (the build of 2026-12-22, item 82)
-SHA256        : 3529EE088AE3AB98CA57425ECE75E6F5872C910C20FBB73158A6283C21BF8598
+Size          : 2621440 bytes (the build of 2026-12-23, item 83)
+SHA256        : 03C405ED5A11B2987FE86754F6D8DA1A9E41A12C971908D86574C62D73261D94
 Platform      : 32-bit Windows only for now (docs\LINUX_SUPPORT.txt); linux\build-linux.sh gives its plugins.ini line
                 no linux line
 
@@ -866,3 +866,8 @@ History
     Two sides as before.
 
     msscript_mm.dll MD5 : 08f511ab8536f88e1db5dd044092036d
+
+83. Weapon 52, the entity mover (EntMod's phaser), is known to the ammunition and equipment tables (2026-12-23)
+    plugin\equip.cpp, ammo.cpp: one weapon more; it is never given, sold or kept by msscript.
+
+    msscript_mm.dll MD5 : 07f62fa49f950b2b57e4c551bcab7794

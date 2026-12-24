@@ -7,6 +7,8 @@
 //    bubbles, the marks): TS 3.0's HUD grey-blue in place of the purple, with white text (h9_theme.h, PanelText), at once.
 //  - The TS HUD and its crosshair: TS 3.0's own colour where hud_r, hud_g and hud_b are H9's purple (ts_hud.cpp), at once.
 //  - The console and chat text: Xash's own colour where con_color is H9's purple (Frame), at once.
+//  - The match modes', the races', TS's own modes' and the EntMod maps' new menus, HUD and scoreboard (h9_matchui.cpp): only with 1, at once.
+// 2 is H9's purple as 1 is, with those modes' menus, HUD and scoreboard as they were before the new ones.
 // The main menu is the engine's own (H9's mainui) and stays as it is.
 #pragma once
 
@@ -33,6 +35,13 @@ inline bool Stock()
 {
 	cvar_t* c = Cvar() ? Cvar() : gEngfuncs.pfnGetCvarPointer("h9_customvgui");
 	return c != nullptr && c->value == 0.0f;
+}
+
+// The new menus, HUD and scoreboard of the match modes, the races, TS's own modes and the EntMod maps (h9_matchui.cpp): not with 0 and not with 2.
+inline bool NewLook()
+{
+	cvar_t* c = Cvar() ? Cvar() : gEngfuncs.pfnGetCvarPointer("h9_customvgui");
+	return c == nullptr || (c->value != 0.0f && c->value != 2.0f);
 }
 
 // The text colour of H9's own panels (vgui_H9Panel.cpp, h9_arphud.cpp, h9_chatbubble.cpp) with h9_customvgui 0: white, on TS 3.0's
@@ -73,6 +82,8 @@ inline void Frame()
 {
 	static int last = -1;
 	const int mode = Stock() ? 0 : 1;
+	static int lastNew = -1;
+	const int isNew = NewLook() ? 1 : 0;
 	cvar_t* con = gEngfuncs.pfnGetCvarPointer("con_color");
 	if (con != nullptr && con->string != nullptr)
 	{
@@ -89,6 +100,9 @@ inline void Frame()
 								 : "h9_customvgui 1: H9's purple. H9's panels, the HUD and the console change now; TS's own menus and "
 								   "scoreboard the next time the game starts.\n");
 	}
+	else if (last >= 0 && isNew != lastNew)
+		gEngfuncs.Con_Printf(isNew != 0 ? "h9_customvgui 1: H9's new menus, HUD and scoreboard.\n" : "h9_customvgui 2: H9's purple, with the menus, the HUD and the scoreboard as they were before the new ones.\n");
 	last = mode;
+	lastNew = isNew;
 }
 } // namespace h9customvgui

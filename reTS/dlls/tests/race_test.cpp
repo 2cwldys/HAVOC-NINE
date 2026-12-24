@@ -352,6 +352,29 @@ int main()
 		Check(RallyJoinRuleFor(true, true, true) == RALLY_JOIN_OUT, "join: a race running and he has finished (or used selectcar): observer until the next");
 	}
 
+	// a full server: 128 racers, everybody has a place of his own and the results hold them all
+	{
+		static RaceBook full;
+		full.Configure(4, 1);
+		bool all = true;
+		for (int id = 1; id <= 128; id++)
+			all = full.Add(id) && all;
+		Check(all && full.Count() == 128, "128 racers join");
+		Check(!full.Add(129), "and a 129th does not");
+		full.Start(10.0f);
+		for (int id = 1; id <= 128; id++)
+			full.Progress(id, 100.0f * id, 0.1f);
+		full.Rank();
+		const RaceRacer* order[RACE_MAX_RACERS];
+		bool right = full.Order(order, RACE_MAX_RACERS) == 128;
+		for (int i = 0; i < 128 && right; i++)
+			right = order[i]->id == i + 1 && order[i]->place == i + 1;
+		Check(right, "their places go from 1 to 128, the nearest first");
+		bool used[130] = {};
+		for (int slot = 1; slot <= 127; slot++)
+			used[slot] = true;
+		Check(RaceLowestFreeSlot(used, 128) == 128, "the last grid place is found");
+	}
 	if (g_failed)
 		printf("FAIL: %d of %d checks\n", g_failed, g_checks);
 	else

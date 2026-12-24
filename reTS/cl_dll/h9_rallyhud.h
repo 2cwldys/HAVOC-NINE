@@ -26,6 +26,10 @@ bool H9RallyHud_DrawBack(bool third);
 // The rev needle, over the numbers (HL Rally draws it last: tri.cpp). Only in the views that show the car.
 void H9RallyHud_DrawNeedle(float rpm);
 
+// The new look (h9_racehud_v2.h) draws its own dial: only whether this map has a picture, and the picture.
+bool H9RallyHud_HaveMap();
+void H9RallyHud_DrawMap();
+
 // The countdown: Start when a countdown begins (the client's time it began at), Think each frame while the local player is a car.
 void H9RallyHud_CountdownStart(float clientStart);
 void H9RallyHud_CountdownThink();

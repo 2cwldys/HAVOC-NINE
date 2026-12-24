@@ -82,7 +82,8 @@ Entmod is now completely setup.
 Enter these into console in game.
 
 # The Essentials
-• weapon_entmover - Pull out the ent mover
+• weapon_entmover - Pull out the ent mover (with HAVOC 9's game library a weapon of its own, number 52: it is in the weapon bar,
+  lastinv goes back to the gun before it, and your own right hand holds it; with any other TS library as it always was)
 primary fire: grab an entity
 secondary fire: delete an entity
 • +copyent - copy an entity you are looking at (best to bind this to a key)

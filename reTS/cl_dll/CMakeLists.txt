@@ -191,6 +191,7 @@ target_sources(client PRIVATE
 	h9_cmdui.cpp
 	h9_cmdui_engine.cpp
 	h9_sthud.cpp
+	h9_matchui.cpp
 	h9_respawn.cpp
 	h9_teamsel.cpp
 	h9_teampaint.cpp
@@ -708,6 +709,15 @@ set_target_properties(render_teampaint PROPERTIES CXX_STANDARD 17)
 add_executable(render_sthud_v2 EXCLUDE_FROM_ALL tests/render_sthud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_sthud_v2.h h9_stnote_calc.h h9_strategy_calc.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_sthud_v2 PRIVATE . ../dlls)
 set_target_properties(render_sthud_v2 PROPERTIES CXX_STANDARD 17)
+# The race and rally HUD in the UI v2 look (h9_racehud_v2.h), every scene, and that no piece meets another: render_race_v2 <fonts folder> [<out folder> [backdrop.ppm|-]]
+add_executable(render_race_v2 EXCLUDE_FROM_ALL tests/render_race_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_racehud_v2.h h9_racehud_draw.h h9_rallyhud_draw.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_race_v2 PRIVATE . ../dlls)
+set_target_properties(render_race_v2 PROPERTIES CXX_STANDARD 17)
+
+# The match modes' bar, wave strip and marks (h9_matchhud_v2.h), and the rule of who gets them: render_match_v2 [<fonts folder> <out folder> [backdrop.ppm|-] [W H]]
+add_executable(render_match_v2 EXCLUDE_FROM_ALL tests/render_match_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_matchhud_v2.h h9_cmdui.h h9_cmdui_kit.h)
+target_include_directories(render_match_v2 PRIVATE . ../dlls)
+set_target_properties(render_match_v2 PROPERTIES CXX_STANDARD 17)
 # The crew's HUD in a vehicle (h9_vehhud_v2.h): render_vehhud_v2 <fonts folder> <out folder> [backdrop.ppm|-] [W H]
 add_executable(render_vehhud_v2 EXCLUDE_FROM_ALL tests/render_vehhud_v2.cpp tests/cmdui_raster.h h9_cmdui.cpp h9_vehhud_v2.h h9_cmdui.h h9_cmdui_kit.h)
 target_include_directories(render_vehhud_v2 PRIVATE . ../dlls)

@@ -25,4 +25,15 @@
       })
       .catch(function () { /* no answer: leave the button as it is */ });
   });
+
+  // "Version 1.75" gets the letter of the patch that is handed out, 1.75b (release.json, written with every delivery)
+  fetch("release.json", { cache: "no-store", credentials: "same-origin" })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (r) {
+      if (!r || typeof r.patch !== "string" || !/^[a-z]$/.test(r.patch)) return;
+      Array.prototype.forEach.call(document.querySelectorAll(".download-note"), function (note) {
+        if (note.textContent.trim() === "Version " + r.build) note.textContent = "Version " + r.build + r.patch;
+      });
+    })
+    .catch(function () { /* no answer: the build alone */ });
 })();

@@ -107,7 +107,7 @@ int DLLEXPORT HUD_AddEntity(int type, struct cl_entity_s* ent, const char* model
 	}
 	// client.dll's HUD_AddEntity (0x100447f0) leaves out players the Spectator table marks spectating and
 	// notes every other player it lets through for the teammate dots (0x1004485a).
-	if (type == ET_PLAYER && ent->index >= 0 && ent->index < 0x22)
+	if (type == ET_PLAYER && ent->index >= 0 && ent->index < MAX_PLAYERS_HUD) // H9: every slot (0x22 there: the original knows 32 players)
 	{
 		extern bool TS_PlayerSpectating(int idx);
 		extern void TSHud_PlayerSeen(int index);
@@ -198,12 +198,14 @@ playerstate update in entity_state_t.  In order for these overrides to eventuall
 structure, we need to copy them into the state structure at this point.
 =========================
 */
+extern float g_flTSOwnHealth; // ts_hud.cpp
 float g_tsLocalFov = 0.0f; // the LIVE local fov from clientdata (pev->fov travels here, NOT via
                            // the SetFOV msg — gHUD.m_iFOV never sees the TS scope zoom)
 
 void DLLEXPORT HUD_TxferLocalOverrides(struct entity_state_s* state, const struct clientdata_s* client)
 {
 	g_tsLocalFov = client->fov;
+	g_flTSOwnHealth = client->health; // H9: ts_hud.h
 	//	RecClTxferLocalOverrides(state, client);
 
 	VectorCopy(client->origin, state->origin);

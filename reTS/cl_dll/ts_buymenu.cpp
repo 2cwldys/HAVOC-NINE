@@ -14,6 +14,10 @@
 #include "cl_util.h"
 #include "ts_hud.h"
 #include "ts_buymenu.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
+#include "h9_vgui.h"    // H9Vgui_StackBottom
+#include "h9_cmdui_engine.h"
+#include "h9_matchtext_v2.h"
 #include "h9_buywindow.h" // H9BuyWindow_KeepsMenu / _MenuClosed: a menu a buy window put up
 #include "ts_weapon_info.h" // get_weapon_info — CustomWP live prices + tunables
 #include "parsemsg.h"
@@ -109,7 +113,8 @@ static const signed char s_weaponCaliber[TSW_COUNT] = {
 	/*45*/ 17,    // the mining laser (mining cells): likewise never on the menu (TS_IsNotForSale)
 	/*46*/ 0,     // the held flashlight: no ammunition, never on the menu (TS_IsNotForSale)
 	/*47*/ 0, 0,  // Strategy's Sapper's Torch and construction kit: likewise
-	/*49*/ 0, 0, 0}; // its medpack, its sentry kit and its satchel
+	/*49*/ 0, 0, 0, // its medpack, its sentry kit and its satchel
+	/*52*/ 0};      // EntMod's entity mover
 static int WeaponCaliber(int id) { return (id >= 0 && id < TSW_COUNT) ? s_weaponCaliber[id] : 0; }
 static_assert(sizeof(s_weaponCaliber) / sizeof(s_weaponCaliber[0]) >= TSW_COUNT, "the buy menu's caliber table must hold every weapon id");
 
@@ -963,6 +968,43 @@ void CHudTSBuyMenu::MouseToEntry(int mx, int my, int& level, int& key)
 
 //----------------------------------- rendering -----------------------------------
 
+// A line and a ground of the menu: TS's own, or the match modes' new look at the same place.
+// The player's own HUD colour, whatever it is, is no more than "a plain line" there.
+static void PlainTone(int& r, int& g, int& b)
+{
+	int hr, hg, hb;
+	TSHud_Color(hr, hg, hb);
+	if ((r == hr && g == hg && b == hb) || (r == hr / 2 && g == hg / 2 && b == hb / 2))
+		r = g = b = 255;
+}
+static void MenuText(int x, int y, const char* s, int r, int g, int b)
+{
+	if (H9MatchUi_On())
+	{
+		PlainTone(r, g, b);
+		const cmdui::Rgb c = h9match::TextPainter::BuyTone(r, g, b);
+		h9match::TextPainter(H9CmdUi_Frame()).BuyText((float)x + 4, (float)y, 19, s, c);
+		return;
+	}
+	TSHud_DrawString(x, y, ScreenWidth, s, r, g, b);
+}
+// How far down the head and the bought things go: under the match bar and what hangs from it, where the screen is too narrow for both. The rows
+// below, which the mouse finds, stay where they are.
+static int HeadDrop()
+{
+	int x, y, w, h;
+	if (!H9MatchUi_On() || !H9Vgui_MatchBar(x, y, w, h) || x > 8 + 0x280)
+		return 0;
+	return V_max(H9Vgui_StackBottom(), y + h);
+}
+static void MenuBox(int x, int y, int w, int h, int r, int g, int b, int a)
+{
+	if (H9MatchUi_On())
+		h9match::TextPainter(H9CmdUi_Frame()).BuyBox((float)x, (float)y, (float)w, (float)h);
+	else
+		FillRGBA(x, y, w, h, r, g, b, a);
+}
+
 void CHudTSBuyMenu::SetCursor(Cursor& c, int x, int y, int rowH, int width)
 {
 	c.x = x;
@@ -973,9 +1015,16 @@ void CHudTSBuyMenu::SetCursor(Cursor& c, int x, int y, int rowH, int width)
 
 void CHudTSBuyMenu::DrawEntry(Cursor& c, const char* text, int r, int g, int b)
 {
-	FillRGBA(c.x, c.y, c.width - 1, c.rowH - 1, r, g, b, 0x32);
+	if (H9MatchUi_On())
+	{
+		PlainTone(r, g, b);
+		h9match::TextPainter(H9CmdUi_Frame()).BuyRow((float)c.x, (float)c.y, (float)(c.width - 1), (float)(c.rowH - 1), CHudTextMessage::BufferedLocaliseTextString(text), r, g, b);
+		c.y += c.rowH;
+		return;
+	}
+	MenuBox(c.x, c.y, c.width - 1, c.rowH - 1, r, g, b, 0x32);
 	// 0x1004ff10 localises the entry (titles.txt tokens, 0x100349a0) before it draws it
-	TSHud_DrawString(c.x, c.y, ScreenWidth, CHudTextMessage::BufferedLocaliseTextString(text), r, g, b);
+	MenuText(c.x, c.y, CHudTextMessage::BufferedLocaliseTextString(text), r, g, b);
 	c.y += c.rowH;
 }
 
@@ -984,20 +1033,21 @@ void CHudTSBuyMenu::DrawHeader()
 {
 	int dr, dg, db;
 	ColDim(dr, dg, db);
-	FillRGBA(8, 8, 0x280, 0x13, dr, dg, db, 0x32);
+	const int top = 8 + HeadDrop();
+	MenuBox(8, top, 0x280, 0x13, dr, dg, db, 0x32);
 
 	char buf[64];
 	int r, g, b;
 	sprintf(buf, CHudTextMessage::BufferedLocaliseTextString("#Buy_Total"), m_spent);
 	if (m_spent > TS_BUDGET) { COL_RED; } else { r = dr; g = dg; b = db; }
-	TSHud_DrawString(8, 8, ScreenWidth, buf, r, g, b);
+	MenuText(8, top, buf, r, g, b);
 
 	// "Free Slots" shows the REMAINING slots (cap - used), red when overspent — confirmed by the
 	// reference images (Glock slot 10 -> 81-10 = 71; FUN_10036af0).
 	int freeSlots = TS_SLOTCAP - m_slotsUsed;
 	sprintf(buf, CHudTextMessage::BufferedLocaliseTextString("#Buy_FreeSlots"), freeSlots);
 	if (freeSlots < 0) { COL_RED; } else { r = dr; g = dg; b = db; }
-	TSHud_DrawString(0x108, 8, ScreenWidth, buf, r, g, b);
+	MenuText(0x108, top, buf, r, g, b);
 
 	DrawLoadoutPreview();
 }
@@ -1013,19 +1063,23 @@ void CHudTSBuyMenu::DrawLoadoutPreview()
 {
 	int hr, hg, hb;
 	TSHud_Color(hr, hg, hb);
+	const int top = 0x1c + HeadDrop();
 	static const char* const ab[4] = {"#Buy_Sil", "#Buy_Las", "#Buy_Fla", "#Buy_Sco"};
 
 	for (int col = 1; col <= 5; col++)
 	{
 		const int x = col * TS_COLW - 0x78;
 		// column header box + the slot number (1..5), centered like the weapon-select bar.
-		FillRGBA(x, 0x1c, TS_COLW, TS_ROWH, hr / 2, hg / 2, hb / 2, 0x32);
+		MenuBox(x, top, TS_COLW, TS_ROWH, hr / 2, hg / 2, hb / 2, 0x32);
 		char num[2] = {(char)('0' + col), '\0'};
 		int nw, nh;
 		GetConsoleStringSize(num, &nw, &nh);
-		gHUD.DrawHudString(x + (TS_COLW - nw) / 2, 0x1c + 2, x + TS_COLW, num, hr, hg, hb);
+		if (H9MatchUi_On())
+			h9match::TextPainter(H9CmdUi_Frame()).BuyText(x + TS_COLW / 2.0f, (float)top, TS_ROWH - 1, num, cmdui::PURPLE, 0, cmdui::AL_CENTRE);
+		else
+			gHUD.DrawHudString(x + (TS_COLW - nw) / 2, top + 2, x + TS_COLW, num, hr, hg, hb);
 
-		int y = 0x1c + TS_ROWH + 4;
+		int y = top + TS_ROWH + 4;
 		for (const auto& s : m_slots)
 		{
 			if (!s.used)
@@ -1035,7 +1089,7 @@ void CHudTSBuyMenu::DrawLoadoutPreview()
 				if (col == 1) // accessories live in column 1, in add-order with the melee items
 				{
 					const char* nm = (s.weaponId == TS_ACC_KEVLAR) ? "Kevlar" : "Stealth Shoes";
-					TSHud_DrawString(x, y + 4, ScreenWidth, nm, hr, hg, hb);
+					MenuText(x, y + 4, nm, hr, hg, hb);
 					y += 0x30;
 				}
 				continue;
@@ -1069,7 +1123,7 @@ void CHudTSBuyMenu::DrawLoadoutPreview()
 			{
 				char cnt[8];
 				sprintf(cnt, "%d", lead);
-				TSHud_DrawString(x, y + 4, ScreenWidth, cnt, hr, hg, hb);
+				MenuText(x, y + 4, cnt, hr, hg, hb);
 				iconX = x + 0x18;
 			}
 			if (m_hIcon[dispId])
@@ -1079,7 +1133,7 @@ void CHudTSBuyMenu::DrawLoadoutPreview()
 			}
 			else
 			{
-				TSHud_DrawString(iconX, y, ScreenWidth, w->name, hr, hg, hb);
+				MenuText(iconX, y, w->name, hr, hg, hb);
 			}
 			// attachments under the icon (0x100368f0): "(" then each one's localised abbreviation with a
 			// "," between them, then ")"
@@ -1097,7 +1151,7 @@ void CHudTSBuyMenu::DrawLoadoutPreview()
 					any = true;
 				}
 				strncat(at, ")", sizeof(at) - strlen(at) - 1);
-				TSHud_DrawString(x, y + 0x14, ScreenWidth, at, hr / 2, hg / 2, hb / 2);
+				MenuText(x, y + 0x14, at, hr / 2, hg / 2, hb / 2);
 			}
 			y += 0x30;
 		}
@@ -1323,7 +1377,7 @@ void CHudTSBuyMenu::DrawWeaponPreview(int id)
 	int r, g, b;
 	TSHud_Color(r, g, b);
 	int y = ScreenMidY() - 0x30;
-	FillRGBA(0x108, y, 0xff, 0x2f, r, g, b, 0x19);
+	MenuBox(0x108, y, 0xff, 0x2f, r, g, b, 0x19);
 
 	// H9: the gun's picture in the left half of the box (the text is drawn from 0x80 in), the same
 	// sprites\weapons icon the bought-loadout preview uses.
@@ -1335,9 +1389,9 @@ void CHudTSBuyMenu::DrawWeaponPreview(int id)
 
 	char buf[32];
 	sprintf(buf, CHudTextMessage::BufferedLocaliseTextString("#Buy_Credits"), LivePrice(w));
-	TSHud_DrawString(0x108 + 0x80, y, ScreenWidth, buf, r / 2, g / 2, b / 2);
+	MenuText(0x108 + 0x80, y, buf, r / 2, g / 2, b / 2);
 	sprintf(buf, CHudTextMessage::BufferedLocaliseTextString("#Buy_Slots"), w->slot);
-	TSHud_DrawString(0x108 + 0x80, y + 0x14, ScreenWidth, buf, r / 2, g / 2, b / 2);
+	MenuText(0x108 + 0x80, y + 0x14, buf, r / 2, g / 2, b / 2);
 }
 
 void CHudTSBuyMenu::DrawColumnChangeTeam()

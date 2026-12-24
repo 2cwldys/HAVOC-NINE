@@ -61,6 +61,30 @@ when that has lost it, so what a saved config's setinfo lines do to the userinfo
 a server that has no plugins' release to give. The plugins carry the release they were BUILT with.
 
 
+2a. A PATCH WITH A LETTER: 1.75a, 1.75b (optional)
+--------------------------------------------------
+What goes out after a release without a new build number (a shadow patch) may have a letter. Without one it is part of the build, as before. The
+letter is the first word of H9XASH\ts\h9_patch.txt, "1.75a", which ships with the game:
+
+    node tools\patch-letter.mjs                says which patch this tree is
+    node tools\patch-letter.mjs --next         a after the plain build, then b, c ...; --set c, --none
+    ... --after <commit>                       with the first letter, when patches without one went out before it: the last commit they had
+                                               (the same --after with another letter: the letter before it was never handed out)
+
+  the main menu     the corner says H9XASH 1.75a (mainui-h9-letter.patch)
+  the patch notes   node tools\player-notes.mjs writes notes of its own for 1.75a, from the commits no notes tell yet. With the automatic notes
+                    on, the site puts them over 1.75's when the patch is handed out, at patchnotes\#1.75a (docs\RELEASE_NOTES.txt, 4)
+  CHANGELOG.txt     a section "Build 1.75a" over the build's: what was committed since the patch before, up to the commit that
+                    writes the new letter, so write it last
+  the updater       manifest.json and downloads\release.json have "patch": "a"
+  the downloads     the page says Version 1.75a and the files in downloads\files\ are named H9XASH-1.75a.zip ..., both from release.json
+  the deploy        deploy-vps.ps1 stops when game files changed and the version is the live one (tools\updater\letter_check.py): --next first,
+                    or deploy-vps.ps1 -SameLetter to send them unannounced. A delivery of the site alone needs no letter.
+The join gate does not look at it: 1.75, 1.75a and 1.75b play together. Whatever must keep older games out needs a new build. The letter names its
+build, so a new build is plain again by itself. The Discord bot names the letter in its About Me and announces the patch as it does a build, with
+the link to its notes (serverlist-bot\README.md).
+
+
 3. THE CVARS (h9_presence.amxx registers both; a cvar in h9_presence.cfg or server.cfg changes them)
 ------------------------------------------------------------------------------------------------------
 

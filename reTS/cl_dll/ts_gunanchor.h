@@ -8,8 +8,8 @@
 ***/
 #pragma once
 
-extern Vector g_tsPlayerGunAtt[65][4];   // [entity index 1..64][attachment 0..3]
-extern float g_tsPlayerGunAttTime[65];   // client time of the last refresh (staleness check)
+extern Vector g_tsPlayerGunAtt[MAX_PLAYERS_HUD][4]; // [entity index 1..128][attachment 0..3]
+extern float g_tsPlayerGunAttTime[MAX_PLAYERS_HUD];   // client time of the last refresh (staleness check)
 
 // The anchor for player idx, attachment n — falls back to the entity origin when the player
 // has not been drawn yet this session.

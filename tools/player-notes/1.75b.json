@@ -1,0 +1,91 @@
+{
+ "version": "1.75b",
+ "title": "The new look everywhere, and fixes",
+ "date": "",
+ "lines": [
+  {
+   "id": 1,
+   "section": "Menus and screen",
+   "text": "The new dark look is now in Deathmatch, Team Deathmatch and Capture the Briefcase too: health and weapon boxes, scoreboard, chat, kill messages and equipment menu."
+  },
+  {
+   "id": 2,
+   "section": "Menus and screen",
+   "text": "One setting picks the look everywhere: h9_customvgui 1 is the new one, 2 is the purple one from before, 0 is the look of The Specialists 3.0."
+  },
+  {
+   "id": 3,
+   "section": "Menus and screen",
+   "text": "The main menu's corner shows the letter of a patch after the version, such as 1.75b."
+  },
+  {
+   "id": 4,
+   "section": "New",
+   "text": "The entity mover of EntMod maps is a weapon of its own now: you hold it in your own right hand, switch away from it and back, and it shows in the weapon bar."
+  },
+  {
+   "id": 5,
+   "section": "Fixes",
+   "text": "The career badges are back beside the names on the new scoreboard."
+  },
+  {
+   "id": 6,
+   "section": "Fixes",
+   "text": "Whoever joins Team Deathmatch or Capture the Briefcase is no longer listed as a spectator after spawning with a team."
+  },
+  {
+   "id": 7,
+   "section": "Fixes",
+   "text": "Players who only watch have a place of their own on the scoreboard."
+  },
+  {
+   "id": 8,
+   "section": "Fixes",
+   "text": "Your hands no longer flicker between the ones made from your player model and the default ones."
+  },
+  {
+   "id": 9,
+   "section": "Fixes",
+   "text": "EntMod maps no longer put you on a team in the display: they are free for all, and the scoreboard says so."
+  },
+  {
+   "id": 10,
+   "section": "Fixes",
+   "text": "EntMod shows the real health of the thing you look at. It used to say 0."
+  },
+  {
+   "id": 11,
+   "section": "Graphics and sound",
+   "text": "Panels no longer have a diagonal edge across them."
+  },
+  {
+   "id": 12,
+   "section": "Fixes",
+   "text": "Races and rallies work with up to 128 players on a server; before, players past the 32nd were left out of parts of them."
+  },
+  {
+   "id": 13,
+   "section": "Servers and hosting",
+   "text": "The server console's list of plugins no longer reads a wrong value for RCBot's load time."
+  }
+ ],
+ "commits": {
+  "be7cf977d1": 0,
+  "e4a27fdfb9": 0,
+  "3482171d31": 0,
+  "f2232b9dbf": 0,
+  "53462e8183": 3,
+  "30511bf5ba": 1,
+  "788fcfed95": 0,
+  "0eb51d7d72": 0,
+  "04015c0dff": 0,
+  "516b4a73c9": 0,
+  "1ce8028778": 0,
+  "9526214676": 0,
+  "2fbf50002a": 0,
+  "27530e5207": 0,
+  "6379cce002": 0,
+  "072833403e": 0,
+  "25659ea546": 0
+ }
+}

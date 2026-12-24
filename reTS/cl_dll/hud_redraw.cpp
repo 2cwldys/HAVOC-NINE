@@ -151,6 +151,7 @@ bool CHud::Redraw(float flTime, bool intermission)
 	// Bring up the scoreboard during intermission
 	if (gViewPort)
 	{
+		gViewPort->RallyWelcome();
 		if (m_iIntermission && !intermission)
 		{
 			// Have to do this here so the scoreboard goes away

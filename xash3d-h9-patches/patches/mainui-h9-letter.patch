@@ -1,0 +1,43 @@
+diff --git a/menus/Main.cpp b/menus/Main.cpp
+index a6f18b1..039f1ec 100644
+--- a/menus/Main.cpp
++++ b/menus/Main.cpp
+@@ -1100,6 +1100,29 @@ void CMenuMain::Think()
+ 	CMenuFramework::Think();
+ }
+ 
++// H9: this game's version for the corner: its build, or the build with the letter of the patch it has since (1.75a, 1.75b), as the
++// first word of ts/h9_patch.txt has it. A patch of another build, anything else there or no file: the build alone. Read once, an
++// update runs with the game closed
++static const char *H9_Version( const char *build )
++{
++	static char version[40];
++	static bool looked = false;
++	if( !looked )
++	{
++		looked = true;
++		int len = 0;
++		const int n = (int)strlen( build );
++		byte *data = EngFuncs::COM_LoadFile( "h9_patch.txt", &len );
++		if( data )
++		{
++			if( len > n && n < 32 && !strncmp( (const char *)data, build, n ) && data[n] >= 'a' && data[n] <= 'z' && ( len == n + 1 || data[n + 1] <= ' ' ))
++				snprintf( version, sizeof( version ), "%s%c", build, data[n] );
++			EngFuncs::COM_FreeFile( data );
++		}
++	}
++	return version[0] ? version : build;
++}
++
+ // H9: the game's build in the bottom right corner, over the background's video or pictures (cl_h9update.c's _h9upd_have),
+ // with the H9 helmet (gfx/vgui/h9_helmet.tga, tools\make_menu_helmet.py) to its left
+ void CMenuMain::Draw()
+@@ -1114,7 +1137,7 @@ void CMenuMain::Draw()
+ 		char text[64];
+ 		const int h = uiStatic.hDefaultFont ? (int)( 20 * uiStatic.scaleY ) : 16;
+ 		const int y = ScreenHeight - h - h / 2;
+-		snprintf( text, sizeof( text ), "H9XASH %s", have );
++		snprintf( text, sizeof( text ), "H9XASH %s", H9_Version( have ));
+ 		UI_DrawString( uiStatic.hDefaultFont, 0, y, ScreenWidth - h, h, text, uiColorHelp, h, QM_RIGHT, ETF_SHADOW );
+ 
+ 		if( !looked )

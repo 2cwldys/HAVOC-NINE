@@ -61,7 +61,8 @@
 #define RACE_GREEN_TIME 3.0f     // the gantry stays green this long
 #define RACE_JUMP 512.0f         // a move longer than this in one frame is a car put elsewhere, not a drive
 #define RACE_BOX_MARGIN 8.0f     // a checkpoint's box is taken this much larger (a car's origin is on the floor)
-#define RACE_MAX_PLAYERS 32
+#define RACE_MAX_PLAYERS RACE_MAX_RACERS // 128
+static_assert(RACE_MAX_PLAYERS >= MAX_PLAYERS, "a race has room for every player slot");
 
 static cvar_t mp_racelaps = {"mp_racelaps", "0", FCVAR_SERVER};
 static cvar_t mp_racewarmup = {"mp_racewarmup", "10", FCVAR_SERVER};
@@ -70,7 +71,9 @@ static cvar_t mp_racewarmup = {"mp_racewarmup", "10", FCVAR_SERVER};
 static cvar_t mp_joinmidrace = {"mp_joinmidrace", "1", FCVAR_ARCHIVE};
 
 // Out of the race until the next one is set up (HL Rally's `pev->iuser3 = numlaps` after selectcar), by player index.
-static bool s_sitOut[33];
+static bool s_sitOut[RACE_MAX_PLAYERS + 1];
+
+static bool RaceMapGridSlot(int slot, Vector& origin, Vector& angles);
 
 void RaceRegisterCvars()
 {
@@ -287,6 +290,15 @@ public:
 	// the countdown's length: in rally mode HL Rally's own (dlls/rally_rounds.h: COUNTDOWN_TIME 3.6), whatever the map says
 	float CountdownLen() const { return Rally() ? 3.6f : m_flCountdown; }
 	bool RallyKey() const { return m_bRallyKey; }
+	// a place added behind the map's grid (AddGrid)
+	bool AddedGridSlot(int slot, Vector& origin, Vector& angles) const
+	{
+		if (slot <= m_iMapGrid || slot > m_iGrid)
+			return false;
+		origin = m_addedAt[slot];
+		angles = Vector(0, m_addedYaw[slot], 0);
+		return true;
+	}
 	bool HudOn(int index) const { return index >= 1 && index <= RACE_MAX_PLAYERS && m_hud[index].on; }
 
 private:
@@ -335,7 +347,13 @@ private:
 
 	// rally mode
 	bool m_bWasRally = false;   // the mode the seats were made for
-	int m_iGrid = 0;            // grid slots the map has (1..m_iGrid, no gaps)
+	int m_iGrid = 0;            // grid slots there are (1..m_iGrid, no gaps): the map's, and in rally mode those added behind them
+	int m_iMapGrid = 0;         // ... and how many of them are the map's
+	Vector m_addedAt[RACE_MAX_PLAYERS + 1]; // by slot, from m_iMapGrid + 1
+	float m_addedYaw[RACE_MAX_PLAYERS + 1] = {};
+	bool GridPlaceFree(const Vector& at, const Vector& ahead, float side, Vector& stand) const;
+	void AddGrid();
+	void LineAt(float along, Vector& at, Vector& ahead) const;
 	float m_flRallyDt = 0;
 	void RallyRoster();
 	void RallyFrame(float dt);
@@ -594,8 +612,9 @@ void CRaceRules::Survey()
 	m_iGrid = 0;
 	{
 		Vector o, a;
-		while (m_iGrid < RACE_MAX_PLAYERS && RaceGridSlot(m_iGrid + 1, o, a))
+		while (m_iGrid < RACE_MAX_PLAYERS && RaceMapGridSlot(m_iGrid + 1, o, a))
 			m_iGrid++;
+		m_iMapGrid = m_iGrid;
 	}
 	if (Rally())
 	{
@@ -610,8 +629,9 @@ void CRaceRules::Survey()
 				pCar->pev->solid = SOLID_NOT;
 				hidden++;
 			}
-		ALERT(at_console, "race_rules: rally mode (class %d): racers are players; %d grid h9_cars are not used, %d grid places\n",
-			RaceRallyClass(), hidden, m_iGrid);
+		AddGrid();
+		ALERT(at_console, "race_rules: rally mode (class %d): racers are players; %d grid h9_cars are not used, %d grid places, %d of them added behind the map's\n",
+			RaceRallyClass(), hidden, m_iGrid, m_iGrid - m_iMapGrid);
 		if (m_iGrid == 0)
 			ALERT(at_error, "race_rules: rally mode and the map has no race_grid: nobody can race\n");
 	}
@@ -707,6 +727,100 @@ float CRaceRules::Along(const Vector& at) const
 	if (along >= m_flLine)
 		along -= m_flLine;
 	return along;
+}
+
+// The point of the lap's line that far along it, and the way it goes there.
+void CRaceRules::LineAt(float along, Vector& at, Vector& ahead) const
+{
+	while (along < 0)
+		along += m_flLine;
+	while (along >= m_flLine)
+		along -= m_flLine;
+	int i = m_iMarks - 1;
+	while (i > 0 && m_marks[i].along > along)
+		i--;
+	const Vector step = m_marks[(i + 1) % m_iMarks].at - m_marks[i].at;
+	const float length = step.Length2D();
+	at = length > 0 ? m_marks[i].at + step * ((along - m_marks[i].along) / length) : m_marks[i].at;
+	ahead = Vector(step.x, step.y, 0).Normalize();
+}
+
+// Whether a car can stand that far to the right of a point of the lap's line: on flat enough open ground, free before and behind it, with
+// nothing between it and the line. stand = where a player's hull comes to rest there.
+bool CRaceRules::GridPlaceFree(const Vector& at, const Vector& ahead, float side, Vector& stand) const
+{
+	TraceResult tr, nose, road;
+	const Vector place = at + Vector(ahead.y, -ahead.x, 0) * side;
+	UTIL_TraceHull(place + Vector(0, 0, 64), place - Vector(0, 0, 256), dont_ignore_monsters, human_hull, ENT(pev), &tr);
+	if (tr.fStartSolid || tr.fAllSolid || tr.flFraction >= 1 || tr.vecPlaneNormal.z < 0.7f)
+		return false;
+	stand = tr.vecEndPos;
+	if (UTIL_PointContents(stand) != CONTENTS_EMPTY)
+		return false;
+	UTIL_TraceHull(stand + ahead * 64 + Vector(0, 0, 24), stand - ahead * 64 + Vector(0, 0, 24), dont_ignore_monsters, human_hull, ENT(pev), &nose);
+	UTIL_TraceLine(at + Vector(0, 0, 48), stand + Vector(0, 0, 24), ignore_monsters, ENT(pev), &road);
+	return !nose.fStartSolid && nose.flFraction >= 1 && !road.fStartSolid && road.flFraction >= 1;
+}
+
+// More drivers than the map has grid places (rc_rally01 has 8): in rally mode the grid goes on behind the map's last row, in the same
+// columns and the same distance apart, back along the lap's line for half a lap at most. A place is taken only where a car stands free
+// on the ground and the road between is open. With no more players than the map has places nothing is added.
+void CRaceRules::AddGrid()
+{
+	const int want = gpGlobals->maxClients < RACE_MAX_PLAYERS ? gpGlobals->maxClients : RACE_MAX_PLAYERS;
+	if (m_iMapGrid < 4 || m_iMapGrid >= want || m_iMarks < 3 || m_flLine <= 0)
+		return;
+	Vector last[4], angles; // the last two rows
+	for (int i = 0; i < 4; i++)
+		if (!RaceMapGridSlot(m_iMapGrid - 3 + i, last[i], angles))
+			return;
+	float row = Along(last[0]) - Along(last[2]);
+	if (row < 0)
+		row += m_flLine;
+	if (row < 160 || row > 500)
+		row = 230;
+	float side[2], lift = 0;
+	for (int i = 0; i < 2; i++)
+	{
+		Vector at, ahead;
+		LineAt(Along(last[2 + i]), at, ahead);
+		side[i] = DotProduct(last[2 + i] - at, Vector(ahead.y, -ahead.x, 0));
+	}
+	TraceResult tr;
+	UTIL_TraceHull(last[2] + Vector(0, 0, 64), last[2] - Vector(0, 0, 256), dont_ignore_monsters, human_hull, edict(), &tr);
+	if (!tr.fStartSolid && tr.flFraction < 1)
+		lift = last[2].z - tr.vecEndPos.z; // how high the map's own places are over what this trace says
+	const float from = Along(last[2]);
+	for (float back = row; back < m_flLine * 0.5f && m_iGrid < want; back += row)
+	{
+		Vector at, ahead;
+		LineAt(from - back, at, ahead);
+		// the road may lie more to one side here: the whole row moves over to where most of its places are free
+		static const float over[] = {0, 48, -48, 96, -96, 144, -144, 192, -192};
+		Vector stand[2], best[2];
+		int most = 0;
+		for (unsigned int k = 0; k < ARRAYSIZE(over) && most < 2; k++)
+		{
+			int count = 0;
+			for (int i = 0; i < 2; i++)
+				if (GridPlaceFree(at, ahead, side[i] + over[k], stand[count]))
+					count++;
+			if (count > most)
+			{
+				most = count;
+				best[0] = stand[0];
+				best[1] = stand[1];
+			}
+		}
+		for (int i = 0; i < most && m_iGrid < want; i++)
+		{
+			m_iGrid++;
+			m_addedAt[m_iGrid] = best[i] + Vector(0, 0, lift);
+			m_addedYaw[m_iGrid] = UTIL_VecToYaw(ahead);
+		}
+	}
+	if (m_iGrid < want)
+		ALERT(at_console, "race_rules: room for %d drivers on this grid, the server has %d places: the rest drive free\n", m_iGrid, want);
 }
 
 // A racer's way to go to a checkpoint: along the lap's line where the map has one, else straight.
@@ -1247,7 +1361,9 @@ void CRaceRules::PutBack(CBasePlayer* pPlayer)
 		return;
 	Vector origin, angles;
 	const RaceRacer* racer = m_book.Find(index);
-	if (racer && m_book.Running())
+	// one who starts far behind the line and is not over it yet goes back to his own place, not ahead to the line
+	const bool behind = racer && !racer->offGrid && racer->last < 0 && SlotOf(pPlayer) > m_iMapGrid;
+	if (racer && m_book.Running() && !behind)
 	{
 		const int number = racer->last >= 0 ? racer->last : 0;
 		CBaseEntity* pEntity = NULL;
@@ -1690,6 +1806,11 @@ float CRaceRules::HudProgress(const RaceRacer& racer) const
 	return racer.lap * m_flLine + toNext - racer.distance;
 }
 
+static int HudPlace(const RaceRacer& racer)
+{
+	return racer.finished ? racer.finishPlace : racer.place;
+}
+
 // Where every racer is, his place, and how far behind the first still racing.
 void CRaceRules::HudSendPositions(CBasePlayer* pPlayer)
 {
@@ -1710,26 +1831,35 @@ void CRaceRules::HudSendPositions(CBasePlayer* pPlayer)
 			hasLead = true;
 		}
 	}
-	int index = 1;
+	// a place goes in 6 bits: the racers from place 64 on go in parts of their own (RACE_PF_HIGH)
 	bool first = true;
-	do
+	for (int part = 0, index = 1, high = 0; part < 64; part++)
 	{
+		if (index > RACE_MAX_PLAYERS)
+		{
+			if (high != 0)
+				break;
+			high = 1, index = 1;
+		}
 		// the racers of this part
 		int ids[RACE_HUD_POS_RACERS];
 		int count = 0;
 		for (; index <= RACE_MAX_PLAYERS && count < RACE_HUD_POS_RACERS; index++)
 		{
-			if (m_seats[index].in && m_book.Find(index) && RacePlayer(index))
+			const RaceRacer* racer = m_seats[index].in ? m_book.Find(index) : NULL;
+			if (racer && RacePlayer(index) && (running && HudPlace(*racer) > RACE_PP_PLACE) == (high != 0))
 				ids[count++] = index;
 		}
+		if (count == 0 && !first)
+			continue; // nobody left in this half of the places
 		MESSAGE_BEGIN(MSG_ONE_UNRELIABLE, gmsgRacePos, NULL, pPlayer->pev);
-		WRITE_BYTE(first ? RACE_PF_FIRST : 0);
+		WRITE_BYTE((first ? RACE_PF_FIRST : 0) | (high != 0 ? RACE_PF_HIGH : 0));
 		WRITE_BYTE(count);
 		for (int i = 0; i < count; i++)
 		{
 			const RaceRacer* racer = m_book.Find(ids[i]);
 			const Vector at = RacePosition(RacePlayer(ids[i]));
-			int place = running ? ((racer->finished ? racer->finishPlace : racer->place) & RACE_PP_PLACE) : 0;
+			int place = running ? (HudPlace(*racer) & RACE_PP_PLACE) : 0;
 			if (running && racer->finished)
 				place |= RACE_PP_FINISHED;
 			if (running && racer->retired)
@@ -1748,7 +1878,7 @@ void CRaceRules::HudSendPositions(CBasePlayer* pPlayer)
 		}
 		MESSAGE_END();
 		first = false;
-	} while (index <= RACE_MAX_PLAYERS);
+	}
 }
 
 // The results, in the order of the places, RACE_HUD_RES_ROWS to a message.
@@ -1884,6 +2014,11 @@ int RacePlayerSlot(CBasePlayer* pPlayer)
 }
 
 bool RaceGridSlot(int slot, Vector& origin, Vector& angles)
+{
+	return RaceMapGridSlot(slot, origin, angles) || (g_pRace && g_pRace->AddedGridSlot(slot, origin, angles));
+}
+
+static bool RaceMapGridSlot(int slot, Vector& origin, Vector& angles)
 {
 	CBaseEntity* pEntity = NULL;
 	while ((pEntity = UTIL_FindEntityByClassname(pEntity, "race_grid")) != NULL)

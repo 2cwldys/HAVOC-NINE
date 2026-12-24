@@ -10,6 +10,8 @@
 #include "h9_stnote_calc.h"     // Sides: the commanders, the zones and the balance rule, from the server
 #include "h9_strategy_calc.h"
 #include "h9_strategy_hud.h"
+#include "h9_matchhud_v2.h"
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_teamsel.h"
 #include "h9_teamsel_v2.h"
 #include "h9_teamsel_pics.h"
@@ -76,6 +78,18 @@ void Fill()
 		: "You can change side until the match starts.  .team opens this again.");
 	s_model.gap = sd.have ? sd.gap : -1;
 	s_model.sides = st.sides;
+	const bool match = H9MatchUi_On();
+	if (match)
+	{
+		h9match::Where(gEngfuncs.pfnGetLevelName(), s_model.sub, sizeof(s_model.sub));
+		snprintf(s_model.foot, sizeof(s_model.foot), ".team opens this again.");
+		s_model.gap = -1; // the server says it when he picks
+		s_model.sides = 2;
+		if (const H9MenuDef* menu = H9Vgui_Menu("tsm.side"))
+			for (int i = 0; i < menu->numRows; i++)
+				if (0 == strncmp(menu->rows[i].label, "Join ", 5) && menu->rows[i].key > s_model.sides && menu->rows[i].key <= SIDES)
+					s_model.sides = menu->rows[i].key;
+	}
 	for (int s = 1; s <= s_model.sides; s++)
 	{
 		Side& d = s_model.side[s];
@@ -83,6 +97,14 @@ void Fill()
 			snprintf(d.name, sizeof(d.name), "%s", st.sideName[s]);
 		else
 			NameFromMenu(s, d.name, sizeof(d.name));
+		if (match)
+		{
+			snprintf(d.tag, sizeof(d.tag), "%s", H9Vgui_MatchTag(s));
+			if (!d.tag[0])
+				h9match::ShortName(d.name, d.tag, sizeof(d.tag));
+			s_pics.ByTag(d.tag, d.model, sizeof(d.model), d.emblem, sizeof(d.emblem));
+			continue;
+		}
 		if (st.sideTag[s][0])
 			snprintf(d.tag, sizeof(d.tag), "%s", st.sideTag[s]);
 		else
@@ -201,6 +223,11 @@ public:
 CHudH9TeamSel s_Hud;
 } // namespace
 
+void H9TeamSel_NameFromMenu(int side, char* out, size_t cap)
+{
+	NameFromMenu(side, out, cap);
+}
+
 void H9TeamSel_Init()
 {
 	s_Hud.Init();
@@ -209,7 +236,7 @@ void H9TeamSel_Init()
 
 bool H9TeamSel_Takes(const char* menuId)
 {
-	return menuId && 0 == strcmp(menuId, "tsm.side") && H9CmdUi_On() && H9Strategy_OnMap();
+	return menuId && 0 == strcmp(menuId, "tsm.side") && ((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On());
 }
 
 bool H9TeamSel_IsSideText(const char* text)

@@ -49,6 +49,7 @@
 #include "UserMessages.h"
 #include "client.h"
 #include "ts_utils.h" // TSHudMessageOne (the `respawn`-gate "wait" message)
+#include "teamplay_gamerules.h" // H9: TSWatchTeam
 #include "ts_gamerules.h" // TSGameRules — armor_absorb (kevlar damage reduction)
 #include "ts_powerup.h" // PlayerAddPowerUp: a mech pilot's superjump (H9MechJump)
 #include "ts_weapons.h" // TS weapon helpers
@@ -2244,7 +2245,9 @@ void CBasePlayer::PreThink()
 			// in double, exact as the original's x87 difference is: a float difference can round up to
 			// the next whole second (5 - 2^-22 to 5.0) and show a number the original does not
 			const double rem = (double)m_flTSRespawnTime - (double)gpGlobals->time;
-			if ((int)rem <= 0)
+			if (TSWatchTeam(m_szTeamName)) // H9: he chose to watch: nothing counts down for him
+				TSHudMessageOne(0, 0, 0, 16, 20, TS_WATCH_LINE, pev);
+			else if ((int)rem <= 0)
 				TSHudMessageOne(0, 0, 0, 16, 30, "Press Fire To Play!", pev);
 			else
 				TSHudMessageOne(0, 0, 0, 16, 20, UTIL_VarArgs("%i", (int)(rem > 30.0 ? 30.0 : rem)), pev);

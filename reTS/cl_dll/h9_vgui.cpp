@@ -18,6 +18,8 @@
 #include "h9_faction.h"
 #include "h9_arpctx.h" // H9ArpCtx_Wanted: and whether it has the context menu
 #include "vgui_H9Panel.h"
+#include "h9_matchui.h"      // H9MatchUi_On: the match modes in the new look
+#include "h9_matchhud_v2.h"  // the match bar, the marks
 #include "h9_cmdui_engine.h" // H9CmdUi_On, H9CmdUi_Frame: the UI v2 look
 #include "h9_sttab.h"       // H9StTab_Box: the notices at the top stay off the Strategy window
 #include "h9_strategy_hud.h" // H9Strategy_OnMap: where it is worn
@@ -828,7 +830,7 @@ void OpMark()
 // ---- the message ------------------------------------------------------------------------------
 
 // H9Look (protocol 5): byte 1, byte flags (bit 0: no teammate's name, the server shows a plaque of him; bit 1: no name at all; bit 2: no green dot over a
-// teammate). The server says it again every few seconds.
+// teammate; bit 4: the server says with bit 3 whether the match mode plays on this map). The server says it again every few seconds.
 int __MsgFunc_H9Look(const char* pszName, int iSize, void* pbuf)
 {
 	if (iSize < 2)
@@ -842,6 +844,8 @@ int __MsgFunc_H9Look(const char* pszName, int iSize, void* pbuf)
 	s_bLookMate = (flags & 1) != 0;
 	s_bLookAll = (flags & 2) != 0;
 	s_bLookDots = (flags & 4) != 0;
+	if ((flags & 16) != 0) // this server says whether the match mode plays here (bit 3)
+		H9MatchUi_Heard((flags & 8) != 0);
 	s_flLookAt = gHUD.m_flTime;
 	return 1;
 }
@@ -1029,6 +1033,94 @@ void MarkScreen(const H9Mark& m, int& sx, int& sy, bool& inView)
 	sy = ScreenHeight / 2 - (int)(dy * k);
 }
 
+// ---- the match modes' bar in the new look (h9_matchhud_v2.h) ----------------------------------
+// It stands for the server's "tsm.bar", its wave notice and the row of the marks; the rest of the stack goes under it, and the player moves all of
+// it as one ("notices" in cl_h9_windows).
+
+h9match::Tags s_BarTags;     // the sides' short names, as the bar last said them
+int s_iBarX, s_iBarY, s_iBarW, s_iBarH; // where it was drawn last, before the player's own move
+int s_iBarDx, s_iBarDy;      // that move
+bool s_bBar;                 // it stands this frame
+float s_flBarAt = -1.0f;     // when it was last drawn
+int s_iWaveLongest, s_iWaveLast; // the wave's clock at its longest since it last began
+
+const H9NoticeDef* NoticeOf(const char* slot)
+{
+	for (const H9NoticeDef& n : s_Notices)
+		if (n.used && 0 == strcmp(n.slot, slot))
+			return &n;
+	return nullptr;
+}
+
+bool StripOn()
+{
+	return s_cvStrip && s_cvStrip->value != 0.0f;
+}
+
+int CopyMarks(h9match::Mark* out)
+{
+	int n = 0;
+	for (int i = 1; i <= H9V_MAX_MARKS; i++)
+	{
+		const H9Mark& m = s_Marks[i];
+		if (!m.used)
+			continue;
+		h9match::Mark& o = out[n++];
+		snprintf(o.label, sizeof(o.label), "%s", m.label);
+		o.owner = m.owner, o.state = m.state, o.side = m.side, o.pct = m.pct;
+	}
+	return n;
+}
+
+h9match::Bar BarNow(const H9NoticeDef& n, float now)
+{
+	h9match::Bar b = h9match::ReadBar(n.text, NoticeClock(n, now));
+	s_BarTags.Learn(b);
+	return b;
+}
+
+void DrawMatchBar(float now)
+{
+	const H9NoticeDef* n = NoticeOf("tsm.bar");
+	if (!s_bBar || !n)
+		return;
+	cmdui::Ui& ui = H9PanelV2_Frame();
+	h9match::Painter p(ui);
+	p.ox = (float)s_iBarDx;
+	h9match::Mark marks[H9V_MAX_MARKS];
+	const h9match::Bar b = BarNow(*n, now);
+	const int num = s_bMarksShown && StripOn() ? CopyMarks(marks) : 0;
+	int sx0, sy0, sx1, sy1;
+	H9Vgui_SafeArea(sx0, sy0, sx1, sy1);
+	const float top = fmaxf((float)sy0, ui.S(18));
+	float half = 0, y = p.DrawBar(b, marks, num >= 2 ? num : 0, H9MatchUi_Side(), h9match::Painter::Accent(n->r, n->g, n->b), now, top + s_iBarDy, &half);
+	if (!b.sided && num >= 2)
+		y = p.Row(marks, num, y, now);
+	h9match::Wave w;
+	const H9NoticeDef* wave = NoticeOf("tsm.wave");
+	if (wave && h9match::ReadWave(wave->text, w))
+	{
+		if (w.secs > s_iWaveLast)
+			s_iWaveLongest = w.secs;
+		s_iWaveLast = w.secs;
+		ui.Fade(NoticeDrawAlpha(*wave, now) / 255.0f);
+		y = p.DrawWave(w, y, s_iWaveLongest);
+		ui.Fade(1.0f);
+		half = fmaxf(half, ui.S(150));
+	}
+	s_iBarW = (int)(2 * half + 0.5f);
+	s_iBarX = ScreenWidth / 2 - s_iBarW / 2;
+	s_iBarY = (int)(top - ui.S(10)); // the tab on its edge
+	s_iBarH = (int)y - s_iBarDy - s_iBarY;
+	s_flBarAt = now;
+}
+
+bool BarFresh()
+{
+	const float since = gHUD.m_flTime - s_flBarAt;
+	return s_bBar && s_flBarAt >= 0.0f && since >= 0.0f && since < 0.25f;
+}
+
 // The panels, made under the viewport the first time it exists (and again if it was replaced).
 bool EnsurePanels()
 {
@@ -1086,7 +1178,7 @@ void Frame()
 	const float now = gHUD.m_flTime;
 	// H9 UI v2: on a Strategy map everything the server shows is in the command UI's look, drawn by DrawV2 from the HUD
 	// on a Roleplay or an Adventure map too (cl_h9_arp_ui)
-	const float ui = (H9CmdUi_On() && H9Strategy_OnMap()) || H9PanelV2_Arp() ? H9PanelV2_Frame().Scale() : 0.0f;
+	const float ui = (H9CmdUi_On() && H9Strategy_OnMap()) || H9PanelV2_Arp() || H9MatchUi_On() ? H9PanelV2_Frame().Scale() : 0.0f;
 	const bool look = ui != s_flV2;
 	s_flV2 = ui;
 	CH9Surface::SetV2(ui > 0.0f);
@@ -1159,6 +1251,9 @@ void Frame()
 	// statuses first, then the rest, oldest first.
 	const bool noHud = TSHud_NoHud();
 	int order[H9V_MAX_NOTICES], count = 0;
+	const H9NoticeDef* bar = H9MatchUi_On() && !teamSel ? NoticeOf("tsm.bar") : nullptr; // the match modes: drawn by DrawMatchBar
+	s_bBar = bar && shown && !noHud;
+	h9match::Wave wave;
 	for (int i = 0; i < H9V_MAX_NOTICES; i++)
 	{
 		if (s_Notices[i].used && NoticeAlpha(s_Notices[i], now) <= 0)
@@ -1166,7 +1261,8 @@ void Frame()
 		// Strategy's objective cluster shows the match bar's and the wave notice's lines itself (h9_sthud.h)
 		const bool inCluster = H9StHud_ObjectiveShown() && (0 == strcmp(s_Notices[i].slot, "tsm.bar") || 0 == strcmp(s_Notices[i].slot, "tsm.wave"));
 		const bool inStrip = H9Respawn_OwnsWatch() && 0 == strcmp(s_Notices[i].slot, "tsm.spec");
-		if (!s_Notices[i].used || inCluster || inStrip || teamSel)
+		const bool inBar = bar && (0 == strcmp(s_Notices[i].slot, "tsm.bar") || (0 == strcmp(s_Notices[i].slot, "tsm.wave") && h9match::ReadWave(s_Notices[i].text, wave)));
+		if (!s_Notices[i].used || inCluster || inStrip || inBar || teamSel)
 		{
 			s_pNoticePanels[i]->setVisible(false);
 			continue;
@@ -1193,6 +1289,12 @@ void Frame()
 	int stackY = sy0;
 	int stackEnd = 0; // the lowest edge of what shows in the top stack
 	int stackX0 = ScreenWidth, stackX1 = 0; // and its sides
+	int stackTop = sy0;
+	if (BarFresh()) // the match bar is the stack's first; where the player has put it, it is in the frame's own measure here
+	{
+		stackY = Max(stackY, s_iBarY + s_iBarH);
+		stackTop = s_iBarY, stackEnd = s_iBarY + s_iBarH, stackX0 = s_iBarX, stackX1 = s_iBarX + s_iBarW;
+	}
 	bool first = true;
 	int mx0, my0 = 0, mw, mh = 0;
 	const bool stratWin = H9Strategy_OnMap() && H9CmdUi_On() && (H9StTab_Box(mx0, my0, mw, mh) || H9Vgui_MenuWindow(mx0, my0, mw, mh));
@@ -1268,9 +1370,10 @@ void Frame()
 	if (stackEnd > 0)
 	{
 		// the stack is moved as one; away from its own place it is no more what the rest of the top stands under
-		int x = stackX0, y = sy0;
-		H9Win_Show(s_iStackWin, stackX1 - stackX0, stackEnd - sy0, x, y);
-		if (x != stackX0 || y != sy0)
+		int x = stackX0, y = stackTop;
+		H9Win_Show(s_iStackWin, stackX1 - stackX0, stackEnd - stackTop, x, y);
+		s_iBarDx = x - stackX0, s_iBarDy = y - stackTop;
+		if (x != stackX0 || y != stackTop)
 		{
 			for (int k = 0; k < count; k++)
 			{
@@ -1278,7 +1381,7 @@ void Frame()
 					continue;
 				int px, py;
 				s_pNoticePanels[order[k]]->getPos(px, py);
-				s_pNoticePanels[order[k]]->setPos(px + x - stackX0, py + y - sy0);
+				s_pNoticePanels[order[k]]->setPos(px + x - stackX0, py + y - stackTop);
 			}
 			stackEnd = 0;
 		}
@@ -1344,9 +1447,18 @@ void Frame()
 		if (s_Marks[i].used)
 			marks++;
 	}
-	s_bMarksShown = shown && !noHud && MarksOn() && marks > 0;
+	s_bMarksShown = shown && !noHud && MarksOn() && marks > 0 && !(teamSel && H9MatchUi_On()); // the side window stands over them there
 	s_iStripTall = 0;
-	if (s_bMarksShown && marks >= 2 && s_cvStrip && s_cvStrip->value != 0.0f)
+	if (s_bMarksShown && marks >= 2 && StripOn() && H9MatchUi_On())
+	{
+		if (!bar) // else they stand in the bar
+		{
+			s_iStripTall = H9PanelV2_Frame().Si(h9match::Painter::ROW_H);
+			s_iStripY = stackEnd > 0 ? stackEnd + 2 : Max(sy0, H9PanelV2_Frame().Si(18));
+			stackEnd = s_iStripY + s_iStripTall;
+		}
+	}
+	else if (s_bMarksShown && marks >= 2 && StripOn())
 	{
 		const int size = Max(12, MarkSize() * 3 / 4);
 		const int gap = StripGap(size);
@@ -1377,6 +1489,7 @@ public:
 	{
 		if (!CH9Surface::V2() || !s_pMenuPanel || !Enabled())
 			return true;
+		DrawMatchBar(gHUD.m_flTime);
 		cmdui::Ui& ui = H9PanelV2_Frame();
 		for (int i = 0; i < H9V_MAX_NOTICES; i++)
 			if (s_pNoticePanels[i]->isVisible())
@@ -1461,6 +1574,27 @@ void DrawMarks(float now)
 {
 	if (!s_bMarksShown)
 		return;
+	if (H9MatchUi_On())
+	{
+		h9match::Painter p(H9PanelV2_Frame());
+		h9match::Mark list[H9V_MAX_MARKS];
+		const int num = CopyMarks(list);
+		int at = 0;
+		for (int i = 1; i <= H9V_MAX_MARKS && ZonesOn(); i++)
+		{
+			if (!s_Marks[i].used)
+				continue;
+			const h9match::Mark& m = list[at++];
+			int sx, sy;
+			bool inView;
+			MarkScreen(s_Marks[i], sx, sy, inView);
+			const float room = p.MarkHalfW(m, inView) + 2;
+			p.WorldMark(m, fminf(fmaxf((float)sx, room), ScreenWidth - room), (float)sy, inView, now);
+		}
+		if (s_iStripTall > 0)
+			p.Row(list, num, (float)s_iStripY, now);
+		return;
+	}
 	const bool blink = ((int)(now * 4.0f) & 1) != 0;
 	const int size = MarkSize();
 	for (int i = 1; i <= H9V_MAX_MARKS && ZonesOn(); i++)
@@ -1534,6 +1668,9 @@ public:
 		// InitHUD. Forgetting it here left that menu, and every re-offer, to the text menu. A new server starts with a cold cache and sends
 		// each definition again before its first TWIN.
 		CloseAll(false);
+		s_BarTags = h9match::Tags();
+		s_flBarAt = -1.0f;
+		s_iWaveLongest = s_iWaveLast = 0;
 	}
 };
 CHudH9Vgui s_Hud;
@@ -1576,6 +1713,42 @@ void H9Vgui_InitV2()
 {
 	s_V2Hud.Init();
 	gHUD.AddHudElem(&s_V2Hud);
+}
+
+const char* H9Vgui_MatchTag(int side)
+{
+	return side == 1 || side == 2 ? s_BarTags.tag[side - 1] : "";
+}
+
+bool H9Vgui_MatchBar(int& x, int& y, int& w, int& h)
+{
+	if (!BarFresh() || s_iBarDx != 0 || s_iBarDy != 0) // away from its own place nothing at the top stands under it
+		return false;
+	x = s_iBarX, y = 0, w = s_iBarW, h = s_iBarY + s_iBarH;
+	return true;
+}
+
+bool H9Vgui_CentreText(const char* text)
+{
+	const float now = gHUD.m_flTime;
+	if (!text || !Enabled() || !H9MatchUi_On() || TSHud_NoHud() || gHUD.m_iIntermission || now < s_flLastHudDraw || now - s_flLastHudDraw > 0.5f)
+		return false;
+	H9NoticeDef n;
+	memset(&n, 0, sizeof(n));
+	n.style = H9V_NOTICE_TEXT;
+	n.anchor = H9V_C;
+	n.y = 330; // the engine's own begins at 0.35 of the height
+	n.hold = 2.5f;
+	n.fade = 0.3f;
+	n.value = n.clock = -1;
+	size_t o = 0;
+	for (const char* c = text; *c && o + 1 < sizeof(n.text); c++)
+		if (*c == '\n' || (unsigned char)*c >= ' ')
+			n.text[o++] = *c;
+	while (o > 0 && (n.text[o - 1] == '\n' || n.text[o - 1] == ' '))
+		n.text[--o] = 0;
+	StoreNotice("centre", n);
+	return true;
 }
 
 bool H9Look_HideAimName(bool teammate)
@@ -1721,7 +1894,7 @@ static void RowsOfText(int keys, const char* text, H9MenuDef& m)
 
 void H9Vgui_MenuText(int keys, const char* text)
 {
-	if (s_bSkinned || !text || !Enabled() || !H9CmdUi_On() || !H9Strategy_OnMap() || !EnsurePanels())
+	if (s_bSkinned || !text || !Enabled() || !((H9CmdUi_On() && H9Strategy_OnMap()) || H9MatchUi_On()) || !EnsurePanels())
 		return;
 	H9MenuDef m;
 	RowsOfText(keys, text, m);

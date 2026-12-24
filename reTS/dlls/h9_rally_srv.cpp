@@ -144,12 +144,12 @@ int H9RallyCvarClass()
 }
 
 // What the server keeps of each player, by entity index: the car he chose, his money, his parts (h9_rally_shop_srv.h).
-static RallyShop s_shop[33];
+static RallyShop s_shop[MAX_PLAYERS + 1];
 static int g_gmsgRallyMoney = 0, g_gmsgRallyParts = 0, g_gmsgRallyCar = 0;
 
 static bool ValidIndex(int index)
 {
-	return index >= 1 && index <= 32;
+	return index >= 1 && index <= MAX_PLAYERS;
 }
 
 // The class asked for, for this player: the cvar's (a server override that wins), else the car he chose, else the one a race map in
@@ -478,9 +478,9 @@ void H9RallyServerThink(CBasePlayer* pl)
 	// the headlights: HL Rally's flashlight impulse (100; its player.cpp:3565-3595 tells every client), read here before
 	// ImpulseCommands clears it
 	{
-		static bool s_lights[33];
+		static bool s_lights[MAX_PLAYERS + 1];
 		const int idx = pl->entindex();
-		if (pev->impulse == 100 && idx >= 1 && idx <= 32 && gmsgRallyLight != 0)
+		if (pev->impulse == 100 && idx >= 1 && idx <= MAX_PLAYERS && gmsgRallyLight != 0)
 		{
 			s_lights[idx] = !s_lights[idx];
 			MESSAGE_BEGIN(MSG_ALL, gmsgRallyLight);

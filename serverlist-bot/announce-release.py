@@ -69,6 +69,15 @@ def main():
                 build = f.readline().strip()
         except OSError as e:
             die("cannot read %s (%s)" % (build_file, e))
+        # a patch's letter, 1.75b, as the bot reads it: release.json beside the build's file
+        try:
+            with io.open(os.path.join(os.path.dirname(build_file), "release.json"), encoding="ascii", errors="replace") as f:
+                release = json.load(f)
+            letter = release.get("patch") if release.get("build") == build else ""
+            if isinstance(letter, str) and len(letter) == 1 and "a" <= letter <= "z":
+                build += letter
+        except (OSError, ValueError, AttributeError):
+            pass
     import re
     if not re.fullmatch(BUILD_RE, build or ""):
         die("%r does not look like a build number" % build)

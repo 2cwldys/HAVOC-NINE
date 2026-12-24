@@ -32,6 +32,7 @@
 
 #include "vgui_TeamFortressViewport.h"
 #include "ms/eventlog.h" // H9: MSEventLog_ArpLine
+#include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_stnote.h"     // H9: on a Strategy map, a plugin's chat and centre lines as notices
 
 DECLARE_MESSAGE(m_TextMessage, TextMsg);
@@ -222,7 +223,10 @@ bool CHudTextMessage::MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf
 		safe_sprintf(psz, MSG_BUF_SIZE, msg_text, sstr1, sstr2, sstr3, sstr4);
 		ConvertCRtoNL(psz);
 		if (!H9StNote_TextMsg(true, psz)) // H9: on a Strategy map a plugin's centre line is a notice (h9_stnote.cpp)
-			CenterPrint(psz);
+		{
+			if (!H9Vgui_CentreText(psz)) // H9: in the match modes' new look it is one of its notices (h9_vgui.cpp)
+				CenterPrint(psz);
+		}
 		break;
 
 	case HUD_PRINTNOTIFY:
@@ -232,6 +236,11 @@ bool CHudTextMessage::MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf
 		if (H9StNote_TextMsg(false, psz + 1)) // H9: on a Strategy map a plugin's print_notify line is a notice too (h9_stnote.cpp)
 		{
 			ConsolePrint(psz + 1); // and stays in the console, out of the notify area
+			break;
+		}
+		if (H9MatchUi_EntLine(psz + 1)) // H9: EntMod's words about an entity stand on a card in the new look (h9_entmod_v2.h)
+		{
+			ConsolePrint(psz + 1);
 			break;
 		}
 		ConsolePrint(psz);

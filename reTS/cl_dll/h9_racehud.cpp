@@ -21,6 +21,10 @@
 #include "h9_rallycar.h" // H9RallyCar_LocalSpeed
 #include "h9_rallysnd.h" // H9RallySnd_RaceState, H9RallySnd_RaceNote
 #include "h9_carmenu.h" // H9CarMenu_MenuUp
+#include "h9_racehud_v2.h" // both in the UI v2 look
+#include "h9_cmdui_engine.h" // H9CmdUi_Frame
+#include "h9_matchui.h" // H9MatchUi_On
+#include "h9_sthud.h" // H9StHud_UnderBoard
 
 #include <string.h>
 #include <stdio.h>
@@ -36,6 +40,7 @@ RallyModel s_rm; // what HL Rally's HUD keeps (checkpoint counter, last lap, the
 cvar_t* s_cvOn;   // cl_h9_racehud
 cvar_t* s_cvInfo; // _h9race: the userinfo key the server reads
 bool s_bInited;
+float s_flMapTall; // the new look's map plate, as last drawn
 
 bool Enabled()
 {
@@ -225,7 +230,7 @@ int MsgPos(const char* pszName, int iSize, void* pbuf)
 		Dot& d = s_m.dots[s_m.dotCount++];
 		d.index = READ_BYTE();
 		const int place = READ_BYTE();
-		d.place = place & RACE_PP_PLACE;
+		d.place = (place & RACE_PP_PLACE) + ((flags & RACE_PF_HIGH) != 0 ? RACE_PP_PLACE + 1 : 0);
 		d.finished = (place & RACE_PP_FINISHED) != 0;
 		d.retired = (place & RACE_PP_RETIRED) != 0;
 		d.x = (short)READ_SHORT();
@@ -323,10 +328,13 @@ public:
 	}
 	bool Draw(float flTime) override
 	{
+		s_flMapTall = 0;
 		if (!Enabled())
 			return true;
 		if (H9CarMenu_MenuUp())
 			return true; // HL Rally draws no HUD under its menus
+		if (H9StHud_UnderBoard())
+			return true; // the new look's scoreboard is drawn in the HUD too, over all of the screen
 		if (H9RallyCam_LocalIsCar())
 		{
 			DrawRally(flTime);
@@ -351,6 +359,13 @@ public:
 		s_m.gauge += (s_m.speed - s_m.gauge) * ClampF(dt * 12.0f, 0, 1);
 		cl_entity_t* player = gEngfuncs.GetLocalPlayer();
 		s_m.local = player ? player->index : 0;
+		if (H9MatchUi_On())
+		{
+			racehud2::Painter p(H9CmdUi_Frame(), s_m, flTime);
+			p.Paint();
+			s_flMapTall = p.map.w > 0 ? ScreenHeight - p.map.y : 0;
+			return true;
+		}
 		h9theme::Refresh(); // the player's colour, once for the whole HUD
 		Painter painter(s_Canvas, s_m, flTime);
 		painter.Paint();
@@ -382,6 +397,20 @@ public:
 		cl_entity_t* player = gEngfuncs.GetLocalPlayer();
 		s_m.local = player ? player->index : 0;
 		H9RallyHud_CountdownThink();
+		if (H9MatchUi_On())
+		{
+			s_rm.mapSprite = H9RallyHud_HaveMap();
+			racehud2::Painter p(H9CmdUi_Frame(), s_m, flTime);
+			if (s_rm.mapSprite)
+			{
+				p.PictureBack((float)RadarMapX(), (float)RadarMapY(ScreenHeight));
+				H9RallyHud_DrawMap();
+				RallyPainter(s_Canvas, s_m, s_rm, flTime).RadarSquares();
+			}
+			p.PaintRally(s_rm, rpm, s_rm.mapSprite);
+			s_flMapTall = p.map.w > 0 ? ScreenHeight - p.map.y : 0;
+			return;
+		}
 		s_rm.mapSprite = H9RallyHud_DrawBack(s_rm.third);
 		h9theme::Refresh();
 		RallyPainter painter(s_Canvas, s_m, s_rm, flTime);
@@ -411,6 +440,10 @@ bool H9RaceHud_Driving()
 {
 	return s_bInited && Enabled() && racehud::IsRacing(s_m, gHUD.m_flTime);
 }
+
+bool H9RaceHud_Here() { return s_bInited && s_m.haveState; }
+
+float H9RaceHud_MapTall() { return s_flMapTall; }
 
 int H9RaceHud_ChatLeft()
 {

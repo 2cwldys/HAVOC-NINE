@@ -481,8 +481,8 @@ void PhysicsToss(Dbg& d)
 
 void DebugLine(const Dbg& d, bool held, const Vector& org0)
 {
-	static float s_next[33]; // debug only: when each player's next line is due
-	const int who = pmove->player_index >= 0 && pmove->player_index < 33 ? pmove->player_index : 0;
+	static float s_next[129]; // debug only: when each player's next line is due
+	const int who = pmove->player_index >= 0 && pmove->player_index < 129 ? pmove->player_index : 0;
 	const float now = (float)pmove->Sys_FloatTime();
 	if (now < s_next[who] && now > s_next[who] - 5.0f)
 		return;

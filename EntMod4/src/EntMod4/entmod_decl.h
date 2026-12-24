@@ -207,6 +207,10 @@ void  WeaponDeploy(edict_t *player);                              // @0x58480 (c
 void  WeaponHolster(edict_t *player);                             // @0x584d0 (custom)
 void  WeaponSpecial(edict_t *player);                             // @0x584e0 (custom)
 void  WeaponForceOff(edict_t *player);                            // @0x58520 (custom)
+int   GameHasMover(void);                                         // H9: the game has the phaser as a weapon (weaponcore.cpp)
+int   GameMover(edict_t *player, int have);                       // H9: give it and draw it, or take it away
+int   MoverInHand(edict_t *player);                               // H9
+void  WeaponSync(edict_t *player);                                // H9: the tool works while it is in the hand
 void  WeaponCheck(edict_t *player);                               // @0x58550 (custom)
 void  WeaponDisconnect(edict_t *player);                          // @0x58560 (custom)
 const char *DFWeaponForId(int weaponId);                          // @0x58600 (custom)

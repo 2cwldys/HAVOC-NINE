@@ -348,6 +348,19 @@ def main():
     finally:
         srv.shutdown()
 
+    print('a patch with a letter (ts/h9_patch.txt): the manifest\'s "patch"')
+    lstage = os.path.join(base, 'letter', 'stage')
+    write(os.path.join(lstage, 'HAVOC 9.exe'), b'MZ')
+    write(os.path.join(lstage, 'ts/liblist.gam'), 'game "TS"\r\n')
+    for text, want in ((None, None), ('1.75a after acafc704e3af\r\n', 'a'), ('1.75b', 'b'), ('1.74c\r\n', None), ('1.75ab', None), ('1.755', None)):
+        if text is not None:
+            write(os.path.join(lstage, 'ts/h9_patch.txt'), text)
+        lfiles = os.path.join(base, 'letter', 'files')
+        subprocess.run([sys.executable, '-I', os.path.join(HERE, 'publish_files.py'), lstage, lfiles, '--build', '1.75'],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        lman = json.load(open(os.path.join(lfiles, 'manifest.json')))
+        check(lman['build'] == '1.75' and lman.get('patch') == want, 'letter of %r is %r' % (text, want))
+
     print('web source: stage-h9xash.ps1\'s publish step and the site\'s files/')
     wstage = os.path.join(base, 'web', 'stage', 'H9XASH')
     wfiles = os.path.join(base, 'web', 'files')

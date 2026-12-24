@@ -163,7 +163,7 @@ struct EngRng : Rng
 
 // ---- what is kept ---------------------------------------------------------------------------------------------------------------
 
-const int MAX_IDX = 40;
+const int MAX_IDX = 129; // player slots 1 to 128
 float s_dustAccum[MAX_IDX]; // HL Rally frames not yet made into puffs, for each car
 bool s_headOn[MAX_IDX];     // the headlights each car's server says are on
 
@@ -516,10 +516,11 @@ void H9RallyFx_Frame(const H9RallyFxCar* cars, int n, float now, float dt)
 	const bool dustOn = Cv(s_cvSpray), marksOn = Cv(s_cvMarks), lightsOn = Cv(s_cvLights);
 
 	// ---- per car: the dust and (local) the revs, the keys and the skid step ------------------------------------------------------
-	bool onGround[64];
-	V3 vel[64];
-	if (n > 64)
-		n = 64;
+	const int MOST = 128; // h9_racefx.cpp's MAX_CARS
+	bool onGround[MOST];
+	V3 vel[MOST];
+	if (n > MOST)
+		n = MOST;
 	for (int i = 0; i < n; i++)
 	{
 		const H9RallyFxCar& c = cars[i];
@@ -609,7 +610,10 @@ void H9RallyFx_Frame(const H9RallyFxCar* cars, int n, float now, float dt)
 		const bool isLocal = localOn && &c == localCar;
 		const float yaw = isLocal ? note.heading : c.yaw;
 		const V3 ho(c.origin[0], c.origin[1], c.origin[2] + kHlrHull);
-		DrawShadow(yaw, ho, onGround[i], now);
+		// a shadow is up to 144 traces: in a crowd, not those too far off to be seen
+		const bool farOff = n > 16 && localEnt != nullptr && fabsf(ho.x - localEnt->origin[0]) + fabsf(ho.y - localEnt->origin[1]) > 4096.0f;
+		if (!farOff)
+			DrawShadow(yaw, ho, onGround[i], now);
 		if (!isLocal)
 			continue;
 		// the exhaust flame, for the 0.15 s the sounds' backfire window lasts: only where the car's model gave an exhaust this frame

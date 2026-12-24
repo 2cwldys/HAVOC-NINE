@@ -141,6 +141,7 @@ public:
 	void Reset();                     // @0x705e0 — wipe the whole arsenal + active state to bare kung-fu
 
 	// arsenal (the items-by-tsweapon_t array). @ TakeWeapon/SelectWeapon/DropWeapon__6CTSGun.
+	static bool s_giveEntMover; // H9: true while h9_entmover hands out the entity mover; every other way in is refused
 	bool IsOwned(int type) const { return type >= 0 && type < TSW_COUNT && m_items[type].owned; }
 	// (OwnedCount deleted — no original counterpart; fold-plan Y1.)
 	// @TakeWeapon @0x70a04 — install into the arsenal: akimbo combine (attach/active unions),
