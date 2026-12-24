@@ -1,0 +1,38 @@
+name: Credits
+
+# creds_attribution.txt is the project's credits, and havoc9.org/credits/ shows them (tools/make_credits.mjs writes the page and the copy
+# beside it). Whoever changes the one without the other fails here, and so does a page edited by hand. The h9web tests hold the same rule
+# (h9web/test/credits.test.js); this check stands by itself, with what to do about it. No secret, so it runs for forks' pull requests too.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'creds_attribution.txt'
+      - 'havoc9.org/credits/**'
+      - 'tools/make_credits.mjs'
+      - '.github/workflows/credits.yml'
+  pull_request:
+    paths:
+      - 'creds_attribution.txt'
+      - 'havoc9.org/credits/**'
+      - 'tools/make_credits.mjs'
+      - '.github/workflows/credits.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  credits:
+    name: the website's credits are the repository's
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: the Credits page holds what creds_attribution.txt holds
+        run: node tools/make_credits.mjs --check || { echo "::error file=creds_attribution.txt::The website's Credits page is not what creds_attribution.txt says. Run 'node tools/make_credits.mjs' and commit havoc9.org/credits/ with it."; exit 1; }

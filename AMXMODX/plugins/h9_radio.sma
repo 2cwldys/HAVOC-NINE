@@ -75,7 +75,7 @@ new g_station_url[MAX_STATIONS][MAX_URL];
 new g_stations;
 
 // ---------------------------------------------------------------- ambient rotation
-// The same sixteen tracks ts_matchmode plays, with the same lengths. If a track is added
+// The same eighteen tracks ts_matchmode plays, with the same lengths. If a track is added
 // there it must be added here, or the rotation here will not know about it.
 
 new const g_music_mp3[][] =
@@ -84,13 +84,14 @@ new const g_music_mp3[][] =
 	"twoplustwo.mp3", "contaminated.wav", "vangelis.wav", "floatingmuseum.mp3",
 	"grammaton_cleric.mp3", "burned.mp3", "supression.mp3", "alwaysknew.mp3",
 	"equilibrium_suite.mp3", "equilibrium_final_countdown.mp3", "prophecy_theme.mp3",
-	"rachels_song.mp3"
+	"rachels_song.mp3", "analogcaves.mp3", "echolessfootsteps.mp3"
 };
 
 new const Float:g_music_len[] =
 {
 	70.1, 73.7, 42.2, 107.5, 42.2, 304.0, 618.8, 305.6,
-	78.5, 129.9, 147.9, 306.9, 1105.2, 858.0, 261.3, 288.0
+	78.5, 129.9, 147.9, 306.9, 1105.2, 858.0, 261.3, 288.0,
+	328.3, 199.5
 };
 
 new bool:g_music_played[sizeof g_music_mp3];

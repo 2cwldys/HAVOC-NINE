@@ -377,6 +377,22 @@
                 holders ask
       Changes   played backwards
 
+  "Analog Caves" and "Echoless Footsteps", in the main menu and in the
+  ambient music of the matches
+      GoatBoy, from "A Legion EP"
+
+      Files     ts\sound\music\analogcaves.mp3,
+                ts\sound\music\echolessfootsteps.mp3
+      Changes   none
+
+  "Oriental Somber", in the Duel dojo
+      Tozan
+
+      Files     ts\sound\h9\dojo\music.wav
+      Source    opengameart.org/content/oriental-somber
+      Licence   CC0 1.0 (public domain)
+      Changes   its first 110 seconds, levelled, as a loop with a pause
+
   "Surviving Hope"
       2cwldys
 
