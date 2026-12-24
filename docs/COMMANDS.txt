@@ -9331,6 +9331,13 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                       by their bones only where one stands before
                                       it; 0: everything every time, by the bones
                                       (rcbot_mm.dll)
+ rcbot_bursts              1          1: from 768 units on bots fire automatics in
+                                      short bursts, by how much each gun kicks;
+                                      0: they hold the trigger (rcbot_mm.dll)
+ rcbot_dodge_grenades      1          1: bots on foot run from a live grenade near
+                                      them, behind something if they can; not when
+                                      ordered to hold; 0: they do not
+                                      (rcbot_mm.dll)
  rcbot_st_gunners          1          1: bot gunners of tanks, APCs, trucks and
                                       buggies lead what moves and hold fire
                                       with their own side in the line; 0: they
