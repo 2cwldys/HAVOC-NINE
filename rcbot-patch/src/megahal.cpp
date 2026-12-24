@@ -461,7 +461,7 @@ void BotHALGenerateReply(CBot* pBot, char* output)
 				for (j = 0; j < replywords->entry[i].length; ++j)
 					output_template[length++] = replywords->entry[i].word[j];
 
-			if (length > BOT_CHAT_MESSAGE_LENGTH)
+			if (length > BOT_CHAT_MESSAGE_LENGTH - 1) // as below: the end mark needs a place too (CHANGE 55)
 				output_template[BOT_CHAT_MESSAGE_LENGTH - 1] = 0; // disallow strings to be longer than BOT_CHAT_MESSAGE_LENGTH chars
 			else
 				output_template[length] = 0; // terminate the string

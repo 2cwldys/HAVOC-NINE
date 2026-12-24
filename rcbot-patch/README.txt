@@ -79,6 +79,7 @@ with this install -- with additive changes:
      the tank's driver lays the turret and fires while nobody sits in the gunner's seat (see CHANGE 32)
  27. Friendly vehicles: a vehicle is an enemy only of the other side's bots, standing and taking damage -- never the bot's own
      side's, nobody's or any out of a Strategy match (see CHANGE 33)
+ 28. Long names: a player's model name of any length is read safely (see CHANGE 55)
 
 Win32, MetaMod Release, MSVC v145.
 
@@ -1686,6 +1687,16 @@ Tested: rcbot-patch\test\test_bot_sight.cpp, 3720 checks, 0 failed (built as a l
 Not tried in a game when it was written. rcbot_st_sight 0: as before.
 
 ===============================================================================
+CHANGE 55: LONG MODEL NAMES (rcbot-ts-longnames.patch)
+===============================================================================
+
+    CBot::IsEnemy (bot.cpp); UTIL_GetTeam, UTIL_GetClass (util.cpp); BotHALGenerateReply (megahal.cpp)
+
+A player's model name is read where the engine keeps it, as the rest of the bot code does, and no longer copied. UTIL_GetClass copied it and never
+used it. A chat answer of the greatest length is cut one character earlier, as the second branch already did. Nothing else changes.
+Tested: the ten rule tests of rcbot-patch\test, 0 failed, and a hidden dedicated server with ten bots and long names. Not tried with real players.
+
+===============================================================================
 REBUILDING
 ===============================================================================
 
@@ -1738,14 +1749,20 @@ REBUILDING
     git apply rcbot-ts-sight.patch
     git apply rcbot-ts-out.patch
     git apply rcbot-ts-boxes.patch
+    git apply rcbot-ts-longnames.patch
     MSBuild dlls\HPB_bot.vcxproj /p:Configuration="MetaMod Release" /p:Platform=Win32
 
-In this order. The forty-six together give, file for file, the source in src\;
+In this order. The forty-seven together give, file for file, the source in src\;
 without the third the tree does not compile. On a clone with core.autocrlf true, apply
 with --index, all but models, strategy, orders, vehicles and drive, whose lines carry CRLF:
-apply those to the working tree, without --index (all forty-six applied to the working
+apply those to the working tree, without --index (all forty-seven applied to the working
 tree without --index give the same). The shipped rcbot_mm.dll (and rcbot_mm.dll.patch) is
-the build of all forty-six, CHANGE 54 included.
+the build of all forty-seven, CHANGE 55 included.
+
+Two lines are in src\ and in no patch (seen 2026-12-23): rcbot-ts-gadgets.patch does not apply until they are put into dlls\rcbot_meta_api.cpp by hand,
+    extern cvar_t bot_kitonly_cvar;            after the line    extern cvar_t bot_ver_cvar;
+    CVAR_REGISTER(&bot_kitonly_cvar);          after the line    CVAR_REGISTER(&bot_ver_cvar);
+With them all forty-seven apply and give src\ exactly. A build from src\ needs none of this.
 
 The project asks for the toolset v145; with Visual Studio 2022's Build Tools add
 /p:PlatformToolset=v143 (the builds of 2026-12-15, CHANGE 26, 2026-12-16, CHANGE 27, and 2026-12-18, CHANGES 28 to 31, were made that way).
