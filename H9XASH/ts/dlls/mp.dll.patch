@@ -1892,3 +1892,25 @@ mp.dll MD5 : ec013f6a7d28e83282d48bb5ba506b34
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    59ED4896EB97F3C0771461CAF2003619E714CE3A2EF874E4B0DB2E4E8B29EEAF, client.dll SHA256
    119A6CFF6572A684E33D8667FED95ABE642F8D370A460F56321DCB41996F40C2.
+
+174. Watching a duel, bots that face the one they fight, parries with the katana's hit1, knife duels (2026-12-24; branch melee-rework; with
+   client.dll item 383; built from the sources of item 173)
+   dlls\h9_instance.cpp: who looks on passes through nobody, so the fighters are solid to him: the camera follows them and the view through their
+   eyes is not laid on its side. dlls\h9_blade.cpp: a respawn or a teleport left fixangle set on a bot for good and the engine took no view from its
+   command, so it cut wherever RCBot's own mind looked; it is cleared now, a cut begins only when the bot faces its enemy, and it circles less.
+   Watching a duel starts with the free camera, beside the one picked; a chase begun or thrown more than 200 units away is brought to its fighter
+   (the engine's movement list ends at 256, and the camera stayed where it was).
+   Blade on blade is weapons\katana\hit1.wav: a clash at its own pitch, a parry at 112, one just in time at 130, a knife's guard at 106. In a duel a
+   bot has its feet, eyes and hands from here with a combat knife too, and guards against stabs now and then.
+   A guard is held longer: h9_blade_cost_guard 8 to 3, _hold 12 to 5 a second, _block 15 to 8, _block_charged 25 to 14, _perfect 5 to -8, which gives stamina back.
+   Such a guard takes the katana of an attacker with no stamina left for his cut.
+   ts_grenades.cpp BounceTouch, H9Blade_Deflects: a perfect block strikes a thrown knife or katana to the floor, where it can be picked up.
+   ts_gun.cpp BladeFrame: in the air only a quick cut from above plays katana_air; the others leave the jump to the body and their event tells the
+   clients (bparam1) to move the arms, as for the thrust and a held cut from above on the ground, which TS has no animation for. A quick thrust
+   asked for by the keys is a thrust, no sweep behind him. A bot whose enemy is out of sight holds its blade still.
+   h9_instance.cpp H9Instance_Opens (doors.cpp, client.cpp AddToFullPack): a door is open, and heard, only in the instance of who opened it.
+   Tests: blade_test 2348 checks, 0 failed. Hidden duels of nine bots: more than 40 degrees off their enemy in 1 of 100 looks, 57 before.
+   h9_uinfo.h: the list of packed userinfo keys has _h9look (place 24); mp.dll reads none of it.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   040D151473FC0827AD96C4EA37DEA784F1C0CE575B0E9B2B046E1F838FA747BB, client.dll SHA256
+   79C6D2D21F30EB0DCF51D94631829BB6B8B238BC0BA6A1BE030A1CC1D4D4B4AD.

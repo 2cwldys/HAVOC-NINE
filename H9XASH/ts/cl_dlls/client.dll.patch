@@ -3541,3 +3541,20 @@ client.dll MD5 : acc028e5ab3e6f866f0058b44ca761da
    INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
    59ED4896EB97F3C0771461CAF2003619E714CE3A2EF874E4B0DB2E4E8B29EEAF, client.dll SHA256
    119A6CFF6572A684E33D8667FED95ABE642F8D370A460F56321DCB41996F40C2.
+
+383. The view through a duellist's eyes, the raised katana clear of the head, breathing by model (2026-12-24; branch melee-rework; with mp.dll
+   item 174; built from the sources of item 382)
+   view.cpp: the watched player's weapon is turned with the view (curstate.angles, which only one's own view kept), without the watcher's old bob;
+   his model's lean is a quarter in the view. h9_blade_hud.cpp H9Blade_Watched: his blade rests in its idle. h9_blade_pose.h: the raises from the
+   left and above, the guard above and the knife's guard above fitted again, with the skin of head and sleeves (tests\bladepose_test.cpp).
+   ts_ammo.cpp OwnBreath: sound\h9\breath\man.wav, woman.wav or droid.wav by the name of the player's model, TS's breathe2.wav without the files.
+   h9_blade_hud.cpp Others: directions are shown of the one he duels only, elsewhere of enemies who face him, and to nobody who looks on.
+   h9_blade.h FlickStep: bringing the aim back after a flick does not turn a guard that is up; it turns from 3 degrees (4).
+   h9_blade_pose.h SwingOf, BodyMotion::Swing: the arms of the thrust, of a held cut from above and of cuts in a jump, over the body's own animation.
+   h9_gore.cpp EngineHost::Trace: blood lies on the world and brushes, never on the box of a thing or a player, where it stayed in the air.
+   Tests: bladepose_test player: The Specialists' seven duel models clear in every pose; of all 424 some hooded, long-haired and bulky ones still
+   touch by 1 to 6 units. View and knife poses: 9 view models 0 failed.
+   h9_customvgui.h, h9_uinfo.h: _h9look in the packed userinfo keys (place 24) tells the server whether h9_customvgui is on.
+   INSTALLED 2026-12-24 as one pair (cmake Release, no game running): mp.dll SHA256
+   040D151473FC0827AD96C4EA37DEA784F1C0CE575B0E9B2B046E1F838FA747BB, client.dll SHA256
+   79C6D2D21F30EB0DCF51D94631829BB6B8B238BC0BA6A1BE030A1CC1D4D4B4AD.

@@ -891,3 +891,10 @@ History
     (on adv_test 5 came down to 3); the item is still never thrown.
 
     msscript_mm.dll MD5 : d8673536d06f5b61e2cb9d720dd6a2f1
+
+87. A line that a panel shows as well stays out of the chat and the event log (2026-12-24; with client.dll's _h9look)
+    plugin\statsheet.cpp (MSNote_Quiet: the game draws H9 VGUI and has h9_customvgui on), dialog.cpp, travel.cpp, charwindow.cpp, pickups.cpp,
+    character\playerskills_classic.cpp: a talk window's words, "Traveling to", leaving and staying, a rolled item, a skill's point. The console
+    keeps each line. With h9_customvgui 0, or an older client.dll, they show as before. plugin\h9_uinfo.h: _h9look, place 24.
+
+    msscript_mm.dll MD5 : 6c95879f56135f24d31ad7830f136a4d
