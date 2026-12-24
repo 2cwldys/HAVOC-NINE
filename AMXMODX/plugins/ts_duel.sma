@@ -7,7 +7,8 @@
  *   - everything is in instances of the one map, on the one server: each duel, each player by himself, and the group room, where those who
  *     chose it in the menu see each other. Who is in one neither sees, touches nor hears another. An instance is a bit of pev_groupinfo,
  *     the engine's own groups; the game library takes sounds, sparks and blood along (reTS dlls/h9_instance.cpp);
- *   - three kinds of duel, picked with the name: katanas; hand to hand; and specialists: katanas, with The Specialists' kung fu powerup from the start;
+ *   - four kinds of duel, picked with the name: katanas; hand to hand; specialists: katanas, with The Specialists' kung fu powerup from the start;
+ *     and combat knives;
  *   - "Watch a duel" makes a player a spectator inside that duel's instance until it is over;
  *   - both duellists are put on their marks (the info_targets h9_dojo_a and h9_dojo_b, else where they stand), healed, and held there for
  *     the duel_countdown seconds; then they fight until one of them falls. Afterwards each is back where he was, menu and all;
@@ -39,6 +40,7 @@
 #define AUTHOR "H9"
 
 #define KATANA 34
+#define KNIFE 25 // the combat knife
 #define KUNGFU 36
 #define ASK_PANEL "duel.ask"
 #define STAY_PANEL "duel.stay"
@@ -62,18 +64,26 @@
 #define OVER_FOR 3	// seconds the two are still by themselves after it
 
 enum { FREE = 0, COUNTING, FIGHTING, OVER }
-enum { KATANAS = 0, HANDS, SPECIALISTS, KINDS }
+enum { KATANAS = 0, HANDS, SPECIALISTS, KNIVES, KINDS }
 enum { LIST = 0, PEOPLE, PICK, SETTINGS } // what his menu shows
 #define TAG_DUEL 12	// the scoreboard's word beside a name (reTS cl_dll/vgui_ScorePanel.cpp)
 #define TAG_WATCH 13
+// What a bot is there for, and what stands before its name
+enum { DUELIST = 0, BRAWLER, SPARRER } // duels anybody; fights in the group room and takes a duel only there; duels players only, no bots
+new const TAGS[][] = { "", "[No Duel] ", "[Players Only] " }
+#define PICKS_AT 700.0	// units: whom such a bot goes for
+#define USE_AT 110.0	// units: who may be asked with the use key
 
 new bool:g_on
-new g_cOn, g_cBots, g_cCountdown, g_cAuto, g_cLimit
+new g_cOn, g_cBots, g_cCountdown, g_cAuto, g_cLimit, g_cBrawl, g_cSpar
+new g_type[MAX_PLAYERS + 1], Float:g_calm[MAX_PLAYERS + 1] // DUELIST and so on; nobody of the group room picks a fight with him until then
+new bool:g_asks[MAX_PLAYERS + 1] // the use key brought up his hidden menu
+new bool:g_face[MAX_PLAYERS + 1] // whom he picked he stands before: a [No Duel] bot says yes to that
 // a duel is its two players: each has the other in g_foe, and both the same state
 new g_state[MAX_PLAYERS + 1], g_foe[MAX_PLAYERS + 1], g_left[MAX_PLAYERS + 1], Float:g_ends[MAX_PLAYERS + 1]
 new g_kind[MAX_PLAYERS + 1] // of his duel
 new g_watch[MAX_PLAYERS + 1] // whose duel he looks on at
-new g_angry[MAX_PLAYERS + 1], Float:g_angryTill[MAX_PLAYERS + 1] // a bot of the group room: who struck it
+new g_angry[MAX_PLAYERS + 1], Float:g_angryTill[MAX_PLAYERS + 1] // in the group room: whom he trades blows with
 new g_wantKind[MAX_PLAYERS + 1], g_view[MAX_PLAYERS + 1], g_pick[MAX_PLAYERS + 1], g_foeTold[MAX_PLAYERS + 1]
 new g_set[MAX_PLAYERS + 1][4], Float:g_hint[MAX_PLAYERS + 1] // his own game's settings, -1 not known; when he was last told of the menu
 public duel_brawl // 1 while somebody of the group room dies: h9_compete leaves that kill out
@@ -108,6 +118,8 @@ public plugin_init()
 	g_cBots = register_cvar("duel_bots", "1")	// how many bots are kept on a Duel map while somebody plays
 	g_cCountdown = register_cvar("duel_countdown", "10")	// seconds from the yes to the fight
 	g_cAuto = register_cvar("duel_auto", "0")	// how many duels the bots keep going among themselves (each needs two of duel_bots)
+	g_cBrawl = register_cvar("duel_brawlers", "0")	// how many more bots refuse duels and fight each other, and the players, in the group room
+	g_cSpar = register_cvar("duel_sparring", "0")	// how many more bots duel players only, never each other: always one free
 	g_cLimit = register_cvar("duel_limit", "180")	// seconds after which a duel is a draw, 0 never
 	register_cvar("duel_powerups", "0")	// 1: the players have The Specialists' powerups and slow motion on a Duel map; bots never
 	if (!g_on)
@@ -181,10 +193,12 @@ public client_putinserver(id)
 		engfunc(EngFunc_SetPhysicsKeyValue, id, "h9foe", "")
 		return
 	}
-	g_told[id] = false
+	g_type[id] = DUELIST
+	g_told[id] = g_asks[id] = false
+	g_calm[id] = get_gametime() + 5.0
 	g_rests[id] = 0
 	g_wins[id] = g_losses[id] = 0
-	g_room[id] = is_user_bot(id) != 0
+	g_room[id] = false // a bot for duels is by itself between them; one for the group room goes there in brawlers()
 	g_hidden[id] = false
 	g_page[id] = 0
 	g_drawn[id][0] = 0
@@ -224,19 +238,23 @@ public client_disconnected(id)
 
 clear(id)
 {
+	new bool:over = g_state[id] == OVER
 	g_state[id] = FREE
 	g_foe[id] = 0
 	g_up[id] = false
+	sweep(g_bit[id])
 	g_bit[id] = g_room[id] ? ROOM : ALONE
 	for (new i = 1; i <= MaxClients; i++) // what they looked on at is over
 		if (g_watch[i] == id)
 			unwatch(i)
+	if (over && is_user_connected(id) && is_user_alive(id))
+		blade(id)
 }
 
-// Katana duels, bare hands, or both with the kung fu powerup
+// Katana duels, bare hands, both with the kung fu powerup, or knives
 kind_name(kind, name[], len)
 {
-	static const NAMES[KINDS][] = { "Katana", "Hand to hand", "Specialist" }
+	static const NAMES[KINDS][] = { "Katana", "Hand to hand", "Specialist", "Knife" }
 	copy(name, len, NAMES[kind])
 }
 
@@ -263,11 +281,45 @@ free_bit()
 	return -1
 }
 
+// What lies on the floor of a duel's instance goes with the duel. The instances are used again, and a knife duel was fought among the katanas of
+// all who had lost theirs there: he picked one up at every step
+sweep(bit)
+{
+	if (bit < 0 || bit == ROOM || bit == ALONE)
+		return
+	new e = -1
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", "WorldGun")) > 0)
+		if (pev(e, pev_groupinfo) == 1 << bit)
+			set_pev(e, pev_flags, pev(e, pev_flags) | FL_KILLME)
+}
+
+// In the group room, where there is no end to clear up after, what somebody lost is gone a while later
+#define LIES_FOR 15.0
+sweep_room()
+{
+	static Float:since[4096]
+	new e = -1, Float:now = get_gametime()
+	while ((e = engfunc(EngFunc_FindEntityByString, e, "classname", "WorldGun")) > 0)
+	{
+		if (e >= sizeof since || pev(e, pev_groupinfo) != 1 << ROOM)
+			continue
+		if (since[e] <= 0.0 || now - since[e] > LIES_FOR + 3.0 || now < since[e]) // another one with that number
+			since[e] = now
+		else if (now - since[e] > LIES_FOR)
+		{
+			since[e] = 0.0
+			set_pev(e, pev_flags, pev(e, pev_flags) | FL_KILLME)
+		}
+	}
+}
+
 // ---- once a second: the countdowns, the bots, the katanas ---------------------------------------------------------------------------
 
 public tick()
 {
 	bots()
+	brawl()
+	sweep_room()
 	new players[MAX_PLAYERS], num
 	get_players(players, num, "a")
 	for (new i = 0; i < num; i++)
@@ -395,6 +447,9 @@ step(a, b)
 	rest(b, false)
 	big(a, "FIGHT", "", 2, 255, 70, 40)
 	big(b, "FIGHT", "", 2, 255, 70, 40)
+	for (new i = 1; i <= MaxClients; i++)
+		if (g_watch[i] == a || g_watch[i] == b) // or their countdown stays at 1
+			big(i, "FIGHT", "", 2, 255, 70, 40)
 	sound_to(a, b, "spk buttons/bell1")
 }
 
@@ -491,11 +546,21 @@ public cmd_no_board(id)
 	return PLUGIN_HANDLED
 }
 
-// Somebody chosen: his duel is watched, or he is asked for one
-pick(id, who)
+refuses(id, who)
 {
+	new name[32]
+	get_user_name(who, name, charsmax(name))
+	tell(id, "%s takes duels in the group room only: walk up and press E", name[tag_of(name)])
+}
+
+// Somebody chosen: his duel is watched, or he is asked for one
+pick(id, who, bool:face = false)
+{
+	g_face[id] = face
 	if (going(who))
 		watch(id, who)
+	else if (g_type[who] == BRAWLER && !face)
+		refuses(id, who)
 	else if (g_state[who] != FREE || g_watch[who])
 	{
 		new name[32]
@@ -591,7 +656,7 @@ front(id, text[], size, &keys)
 			continue
 		if (going(i))
 			duels += i < g_foe[i] ? 1 : 0
-		else if (g_state[i] == FREE && !g_watch[i])
+		else if (g_state[i] == FREE && !g_watch[i] && g_type[i] != BRAWLER)
 			free++
 		if (g_bit[i] == ROOM)
 			inside++
@@ -642,11 +707,13 @@ people(id, text[], size, &keys)
 			formatex(says, charsmax(says), "%d-%d  fights: watch", g_wins[who], g_losses[who])
 		else if (g_watch[who])
 			formatex(says, charsmax(says), "%d-%d  watches", g_wins[who], g_losses[who])
+		else if (g_type[who] == BRAWLER)
+			copy(says, charsmax(says), "group room only")
 		else if (wants(id, who))
 			formatex(says, charsmax(says), "%d-%d  asked", g_wins[who], g_losses[who])
 		else
 			formatex(says, charsmax(says), "%d-%d", g_wins[who], g_losses[who])
-		new bool:can = going(who) || (g_state[who] == FREE && !g_watch[who] && !wants(id, who))
+		new bool:can = going(who) || (g_state[who] == FREE && !g_watch[who] && g_type[who] != BRAWLER && !wants(id, who))
 		if (can)
 		{
 			keys |= 1 << k
@@ -680,10 +747,11 @@ picking(id, text[], size, &keys)
 	formatex(title, charsmax(title), "Duel %s", name)
 	h9vgui_menu_begin(LOBBY_PANEL, title)
 	formatex(text, size, "\y%s^n^n", title)
-	keys = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 9
+	keys = 1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 9
 	row(text, size, 1, 0, "Katana", "blades")
 	row(text, size, 2, 0, "Hand to hand", "fists and feet")
 	row(text, size, 3, 0, "Specialist", "katana, and the kung fu powerup")
+	row(text, size, 4, 0, "Knife", "combat knives")
 	row(text, size, 10, H9V_GAP, "Back", "")
 }
 
@@ -756,6 +824,7 @@ unwatch(id)
 		return
 	g_bit[id] = g_room[id] ? ROOM : ALONE
 	g_drawn[id][0] = 0
+	h9vgui_close(id, COUNT_PANEL) // of the duel he looked on at
 	server_cmd("h9_duel back %d", id)
 }
 
@@ -857,8 +926,10 @@ public key_lobby(id, key)
 	{
 		new who = find_player("k", g_pick[id])
 		g_view[id] = LIST
+		if (g_asks[id])
+			g_asks[id] = false, g_hidden[id] = true
 		if (who && key < KINDS)
-			ask(id, who, key)
+			ask(id, who, key, g_face[id])
 	}
 	else if (g_view[id] == SETTINGS)
 	{
@@ -880,6 +951,8 @@ public key_lobby(id, key)
 		else if (key == 2)
 		{
 			g_room[id] = !g_room[id]
+			g_calm[id] = get_gametime() + 4.0
+			g_angry[id] = 0
 			clear(id)
 			if (g_room[id])
 				tell(id, "Fight anybody here: nothing is counted")
@@ -933,7 +1006,8 @@ bots()
 	new Float:now = get_gametime()
 	if (now < g_nextBot)
 		return
-	new want = humans > 0 || get_pcvar_num(g_cAuto) ? get_pcvar_num(g_cBots) : 0
+	new duelists = get_pcvar_num(g_cBots), want = humans > 0 || get_pcvar_num(g_cAuto) ? duelists + max(get_pcvar_num(g_cBrawl), 0) + max(get_pcvar_num(g_cSpar), 0) : 0
+	kinds(players, num, duelists)
 	want = min(want, max(MaxClients - humans - 1, 1)) // a place stays open for the next player
 	if (num < want)
 	{
@@ -945,6 +1019,98 @@ bots()
 		server_cmd("kick #%d", get_user_userid(players[num - 1]))
 		g_nextBot = now + 2.0
 	}
+}
+
+// Which bot is what: those beyond duel_bots, up to duel_brawlers and duel_sparring; on a small server two of four or more and one of three or more all the same
+kinds(const players[], num, duelists)
+{
+	new want[3], have[3]
+	want[BRAWLER] = clamp(max(num - duelists, num >= 4 ? 2 : 0), 0, max(get_pcvar_num(g_cBrawl), 0))
+	want[SPARRER] = clamp(max(num - duelists - want[BRAWLER], num >= 3 ? 1 : 0), 0, max(get_pcvar_num(g_cSpar), 0))
+	want[DUELIST] = num - want[BRAWLER] - want[SPARRER]
+	for (new i = 0; i < num; i++)
+		have[g_type[players[i]]]++
+	for (new i = num - 1; i >= 0; i--)
+	{
+		new id = players[i], was = g_type[id], now = was
+		if (g_state[id] != FREE || have[was] <= want[was])
+			continue
+		for (new t = 0; t < 3; t++)
+			if (have[t] < want[t])
+				now = t
+		if (now == was)
+			continue
+		have[was]--
+		have[now]++
+		g_type[id] = now
+		g_angry[id] = 0
+		g_room[id] = now == BRAWLER
+		clear(id)
+		new name[32], bare[32]
+		get_user_name(id, name, charsmax(name))
+		copy(bare, charsmax(bare), name[tag_of(name)])
+		formatex(name, charsmax(name), "%s%s", TAGS[now], bare)
+		set_user_info(id, "name", name)
+	}
+}
+
+// How long the tag before a bot's name is
+tag_of(const name[])
+{
+	for (new t = 1; t < 3; t++)
+		if (equal(name, TAGS[t], strlen(TAGS[t])))
+			return strlen(TAGS[t])
+	return 0
+}
+
+// One of them with nothing to do goes for somebody of the group room he sees: another of them or a player, whom nobody else is at
+brawl()
+{
+	new Float:now = get_gametime()
+	for (new id = 1; id <= MaxClients; id++)
+	{
+		if (g_type[id] != BRAWLER || !is_user_alive(id) || !in_room(id) || g_angry[id] || now < g_calm[id])
+			continue
+		new best = 0, Float:least = PICKS_AT, Float:at[3], Float:his[3]
+		pev(id, pev_origin, at)
+		for (new i = 1; i <= MaxClients; i++)
+		{
+			if (i == id || !is_user_connected(i) || !is_user_alive(i) || !in_room(i) || now < g_calm[i] || g_angry[i] || (is_user_bot(i) && g_type[i] != BRAWLER))
+				continue
+			pev(i, pev_origin, his)
+			new Float:far = get_distance_f(at, his) * random_float(0.7, 1.3)
+			if (far < least && ExecuteHam(Ham_FVisible, id, i))
+				least = far, best = i
+		}
+		if (best)
+		{
+			g_angry[id] = best, g_angry[best] = id
+			g_angryTill[id] = g_angryTill[best] = now + 15.0
+		}
+	}
+}
+
+// Whom a player of the group room stands before
+before(id)
+{
+	new Float:at[3], Float:look[3], Float:way[3], Float:his[3], best = 0, Float:least = 0.5
+	pev(id, pev_origin, at)
+	pev(id, pev_v_angle, look)
+	look[0] = 0.0
+	angle_vector(look, ANGLEVECTOR_FORWARD, way)
+	for (new i = 1; i <= MaxClients; i++)
+	{
+		if (i == id || !is_user_connected(i) || !is_user_alive(i) || !in_room(i))
+			continue
+		pev(i, pev_origin, his)
+		new Float:far = get_distance_f(at, his), Float:x = his[0] - at[0], Float:y = his[1] - at[1], Float:flat = floatsqroot(x * x + y * y)
+		if (far > USE_AT || flat < 1.0)
+			continue
+		new Float:ahead = (x * way[0] + y * way[1]) / flat
+		if (ahead > least)
+			least = ahead, best = i
+	}
+	return best
 }
 
 // A bot looks like one of The Specialists 3.0's own characters, and so does a player whose model is a machine or nothing at all
@@ -977,25 +1143,36 @@ public client_infochanged(id)
 		dress(id)
 }
 
-// Blades and fists: whatever else he has got hold of is taken away, once a second. In a hand to hand duel a katana too
+// The blade he may have now, 0 for none: a duel's own, a katana out of one
+blade_of(id)
+{
+	if (g_state[id] != COUNTING && g_state[id] != FIGHTING)
+		return KATANA
+	return g_kind[id] == HANDS ? 0 : (g_kind[id] == KNIVES ? KNIFE : KATANA)
+}
+
+// That blade and fists: whatever else he has got hold of is taken away, once a second
 arm(id)
 {
-	new info[TSWS_SIZE], bool:bare = g_kind[id] == HANDS && (g_state[id] == COUNTING || g_state[id] == FIGHTING)
+	new info[TSWS_SIZE], own = blade_of(id)
 	for (new w = 1; w <= 52; w++)
-		if (w != KUNGFU && (w != KATANA || bare) && ts_weaponstate(id, w, info))
+		if (w != KUNGFU && w != own && ts_weaponstate(id, w, info))
 			ts_takeweapon(id, w, info)
-	if (is_user_bot(id) && g_state[id] == FREE && !g_angry[id]) // a bot does not look for the one it lost
-		katana(id)
+	if (is_user_bot(id) && g_state[id] == FREE && (g_type[id] != BRAWLER || ts_weaponstate(id, own, info))) // for its next duel; one of the group room has lost his until he falls
+		blade(id)
 }
 
 // Into his hands
-katana(id)
+blade(id)
 {
-	new info[TSWS_SIZE], clip, ammo
-	if (!ts_weaponstate(id, KATANA, info))
-		ts_giveweapon(id, KATANA, 1, 0)
-	if (get_user_weapon(id, clip, ammo) != KATANA)
-		engclient_cmd(id, "weapon_34")
+	new info[TSWS_SIZE], clip, ammo, own = blade_of(id), name[12]
+	if (!own)
+		return
+	if (!ts_weaponstate(id, own, info))
+		ts_giveweapon(id, own, 1, 0)
+	formatex(name, charsmax(name), "weapon_%d", own)
+	if (get_user_weapon(id, clip, ammo) != own)
+		engclient_cmd(id, name)
 }
 
 // His katana rests: the game library and his own game's prediction both read it
@@ -1010,7 +1187,7 @@ rest(id, how)
 	engfunc(EngFunc_SetPhysicsKeyValue, id, "h9rest", text)
 }
 
-// The one a bot fights, 0 for nobody (its feet and hands are the game library's, h9_blade.cpp)
+// The one he fights, 0 for nobody (a bot's feet and hands are the game library's, h9_blade.cpp)
 foe_of(id, who)
 {
 	if (g_foeTold[id] == who)
@@ -1032,17 +1209,20 @@ public fw_CmdStart(id, handle)
 {
 	if (!is_user_alive(id))
 		return FMRES_IGNORED
+	new foe = g_state[id] == FIGHTING ? g_foe[id] : 0
+	if (in_room(id) && g_angry[id])
+	{
+		if (get_gametime() < g_angryTill[id] && in_room(g_angry[id]) && is_user_alive(g_angry[id]))
+			foe = g_angry[id]
+		else
+		{
+			g_angry[id] = 0
+			g_calm[id] = get_gametime() + random_float(2.0, 6.0)
+		}
+	}
+	foe_of(id, foe) // a bot fights him; a player's game shows him that one's cuts and guards, nobody else's
 	if (is_user_bot(id))
 	{
-		new foe = g_state[id] == FIGHTING ? g_foe[id] : 0
-		if (in_room(id) && g_angry[id])
-		{
-			if (get_gametime() < g_angryTill[id] && in_room(g_angry[id]) && is_user_alive(g_angry[id]))
-				foe = g_angry[id]
-			else
-				g_angry[id] = 0
-		}
-		foe_of(id, foe)
 		rest(id, foe == 0 ? 1 : 0)
 		if (!foe) // RCBot's own mind is on whoever it sees: the library walks it about instead
 		{
@@ -1053,7 +1233,23 @@ public fw_CmdStart(id, handle)
 		}
 		return FMRES_IGNORED
 	}
-	new bool:still = g_state[id] != FIGHTING && !in_room(id), buttons = get_uc(handle, UC_Buttons), bool:alone = g_state[id] == FREE && !g_watch[id]
+	new buttons = get_uc(handle, UC_Buttons)
+	if ((buttons & IN_USE) && !(pev(id, pev_oldbuttons) & IN_USE) && in_room(id) && !g_wantBy[id] && !g_board[id])
+	{
+		new who = before(id)
+		if (who)
+		{
+			pick(id, who, true)
+			if (g_view[id] == PICK)
+			{
+				g_asks[id] = g_asks[id] || g_hidden[id]
+				g_hidden[id] = false
+				g_drawn[id][0] = 0
+				lobby(id)
+			}
+		}
+	}
+	new bool:still = g_state[id] != FIGHTING && !in_room(id), bool:alone = g_state[id] == FREE && !g_watch[id]
 	rest(id, !still ? 0 : (alone ? 2 : 1))
 	if (still)
 	{
@@ -1068,7 +1264,7 @@ public fw_CmdStart(id, handle)
 	return FMRES_IGNORED
 }
 
-ask(id, who, kind)
+ask(id, who, kind, bool:face = false)
 {
 	new name[32], his[32]
 	get_user_name(id, name, charsmax(name))
@@ -1081,6 +1277,11 @@ ask(id, who, kind)
 	if (!is_user_alive(id) || !is_user_alive(who) || g_state[who] != FREE || g_wantBy[who])
 	{
 		tell(id, g_state[who] != FREE ? "%s is in a duel" : "%s cannot answer now", his)
+		return
+	}
+	if (g_type[who] == BRAWLER && !face)
+	{
+		refuses(id, who)
 		return
 	}
 	if (is_user_bot(who))
@@ -1179,7 +1380,7 @@ two_bots()
 			if (is_user_bot(g_foe[players[i]]) && players[i] < g_foe[players[i]])
 				duels++
 		}
-		else if (is_user_alive(players[i]))
+		else if (is_user_alive(players[i]) && g_type[players[i]] == DUELIST)
 			players[idle++] = players[i]
 	}
 	for (new want = min(get_pcvar_num(g_cAuto), DUELS - KEEP_FREE); duels < want && idle >= 2; duels++)
@@ -1214,6 +1415,7 @@ start(a, b, kind)
 	for (new i = 1; i <= MaxClients; i++) // what was asked of them, and what they asked of others
 		if (g_wantBy[i] && (i == a || i == b || g_wantBy[i] == a || g_wantBy[i] == b))
 			unask(i)
+	sweep(bit)
 	g_bit[a] = g_bit[b] = bit
 	if (!is_user_bot(a))
 		lobby(a)
@@ -1232,7 +1434,7 @@ ready(id)
 	if (g_kind[id] == HANDS)
 		engclient_cmd(id, "weapon_36")
 	else
-		katana(id)
+		blade(id)
 	server_cmd("h9_duel kungfu %d %d", id, g_kind[id] == SPECIALISTS ? 1 : 0)
 }
 
@@ -1284,11 +1486,8 @@ finish(winner, one, const why[])
 			continue
 		big(id, text, under, 4, 255, 210, 120)
 		server_cmd("h9_duel kungfu %d 0", id)
-		if (is_user_alive(id))
-		{
+		if (is_user_alive(id)) // who lost his katana has it back when he leaves this place, in clear()
 			set_user_health(id, 100)
-			katana(id)
-		}
 	}
 	for (new i = 1; i <= MaxClients; i++)
 		if (g_watch[i] == one || g_watch[i] == two)
@@ -1359,6 +1558,16 @@ public ham_TakeDamage(victim, inflictor, attacker, Float:damage, bits)
 			g_angry[victim] = attacker
 			g_angryTill[victim] = get_gametime() + BRAWL_FOR
 		}
+		else if (!g_angry[victim] || g_angry[victim] == attacker || get_gametime() > g_angryTill[victim])
+		{
+			g_angry[victim] = attacker
+			g_angryTill[victim] = get_gametime() + BRAWL_FOR
+		}
+		if (!is_user_bot(attacker) || g_angry[attacker] == victim)
+		{
+			g_angry[attacker] = victim
+			g_angryTill[attacker] = get_gametime() + BRAWL_FOR
+		}
 		return HAM_IGNORED
 	}
 	return HAM_SUPERCEDE
@@ -1394,6 +1603,7 @@ public ham_Killed(victim, killer, gib)
 	else // in the group room: what TS made of it is taken back
 	{
 		g_angry[victim] = 0
+		g_calm[victim] = get_gametime() + 6.0
 		score(victim)
 		if (killer >= 1 && killer <= MaxClients)
 			score(killer)
@@ -1407,7 +1617,7 @@ public ham_Spawn(id)
 	{
 		arm(id)
 		if (g_state[id] == FREE || g_state[id] == OVER)
-			katana(id)
+			blade(id)
 	}
 	return HAM_IGNORED
 }
