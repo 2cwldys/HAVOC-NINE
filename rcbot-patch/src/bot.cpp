@@ -14436,7 +14436,7 @@ void CBot::DodgeThink()
 		const float fYaw = (fAway + fWay) * frag::RAD;
 		const Vector vDir(std::cos(fYaw), std::sin(fYaw), 0.0f);
 
-		TRACE_HULL(pev->origin, pev->origin + vDir * fight::RUN, TRUE, (pev->flags & FL_DUCKING) ? head_hull : human_hull, m_pEdict, &tr);
+		TRACE_HULL(pev->origin, pev->origin + vDir * fight::RUN, true, (pev->flags & FL_DUCKING) ? head_hull : human_hull, m_pEdict, &tr);
 
 		const Vector vEnd = tr.vecEndPos;
 		const float fFree = (vEnd - pev->origin).Length();

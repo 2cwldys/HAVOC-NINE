@@ -322,7 +322,7 @@ index fb752f3b3e76d22bf5a31008fd531ecc4a2d2736..68a151a87a4397717a19b0aa25641cc0
 +		const float fYaw = (fAway + fWay) * frag::RAD;
 +		const Vector vDir(std::cos(fYaw), std::sin(fYaw), 0.0f);
 +
-+		TRACE_HULL(pev->origin, pev->origin + vDir * fight::RUN, TRUE, (pev->flags & FL_DUCKING) ? head_hull : human_hull, m_pEdict, &tr);
++		TRACE_HULL(pev->origin, pev->origin + vDir * fight::RUN, true, (pev->flags & FL_DUCKING) ? head_hull : human_hull, m_pEdict, &tr);
 +
 +		const Vector vEnd = tr.vecEndPos;
 +		const float fFree = (vEnd - pev->origin).Length();
