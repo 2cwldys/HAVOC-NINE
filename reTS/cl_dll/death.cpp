@@ -24,6 +24,7 @@
 #include <stdio.h>
 
 #include "vgui_TeamFortressViewport.h"
+#include "h9_blade_hud.h"
 #include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
 #include "h9_cmdui_engine.h"
 #include "h9_matchtext_v2.h"
@@ -259,6 +260,9 @@ bool CHudDeathNotice::MsgFunc_DeathMsg(const char* pszName, int iSize, void* pbu
 
 	if (gViewPort)
 		gViewPort->DeathMsg(killer, victim);
+	const cl_entity_t* me = gEngfuncs.GetLocalPlayer();
+	if (me != nullptr && killer != me->index && victim != me->index && H9Blade_Dueling())
+		return true; // H9: in a duel there is nobody else (src/ts_duel.sma)
 
 	gHUD.m_Spectator.DeathMessage(victim);
 	int i;

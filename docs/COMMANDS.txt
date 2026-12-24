@@ -7050,6 +7050,25 @@ ITS TRANSPORTER PADS (docs\ARP_TRANSPORTERS.txt).
                                  salesman's, arp_npc_cursor) brings the cursor
                                  up while it is open (1); 0 keeps it keys-only.
                                  Saved. H9's client.dll
+ cl_h9_blade_dir 0|1             how you pick the katana's direction (0): 0 the
+                                 way the mouse was flicked as you press (left,
+                                 right, up the cut from above, down the thrust),
+                                 1 the movement keys (left, right, forward the
+                                 cut from above, back the thrust). Saved. H9's
+                                 client.dll
+ cl_h9_blade_block 0|1|2|3       how you pick the side the guard covers (0): 0 as
+                                 cl_h9_blade_dir, 1 the mouse, 2 the movement
+                                 keys, 3 by itself, the side the blow comes from,
+                                 for more stamina (h9_blade_cost_auto). Saved
+ cl_h9_blade_marker 0|1          the marker of your katana's direction at the
+                                 crosshair (1). Saved
+ cl_h9_blade_enemymarker 0|1     an enemy's katana: a purple arrow around the
+                                 crosshair on the side to block, green once your
+                                 guard is there, and a bar on him while he guards
+                                 (1). Saved. A server can turn these markers off
+                                 (h9_duel_indicators 0)
+ h9_katana <what> <value>        sets one of the four above, for a server's menu
+                                 too: dir, block, marker or enemymarker
  cl_h9_gore 0|1|2                what you see of a server's gore (2): 0 nothing, 1
                                  blood alone, 2 limbs too. Saved. H9's client.dll
  cl_h9_gore_log 0|1              each of its messages in the console (0)
@@ -10313,6 +10332,114 @@ st_side4_picture          ""         the same, side 4
 
  tsrp_roambots_follow   (cvar, default empty)
      Set by tsrp_roambots for RCBot: which soldier goes with which player, as bot:player.
+
+
+ KATANA  (the game library; server.cfg or the server console; the rule is reTS common\h9_blade.h)
+
+ Hold the attack key and let go: a cut, harder the longer it was held. Hold
+ +attack2 or +reload: a guard, which stops a cut only from the side it faces. The
+ purple arrow around the crosshair is a blow that comes: guard to that side. +alt1 (the
+ middle mouse button) while on guard throws the katana. A raised cut and a guard
+ stop the stamina from refilling. With none left the guard falls, and the next
+ blow takes the katana out of his hands. Punches and kicks go through a guard.
+ A guard also stops a knife from any side, but a knife stops no katana, and only two katanas clash.
+ What a player sets himself: cl_h9_blade_dir, cl_h9_blade_block and the two markers.
+
+ h9_blade                  1          1: the katana cuts and guards in four
+                                      directions (left, right, overhead,
+                                      thrust), on every map but roleplay and
+                                      adventure ones. 2: on those too. 0: TS
+                                      3.0's own katana
+ h9_blade_strike           0.15       seconds from letting go of the attack key
+                                      to the hit; two who cut within it of each
+                                      other clash and neither is hurt
+ h9_blade_quick            0.2        held no longer than this it is a quick
+                                      cut
+ h9_blade_quick_damage     0.3        times the katana's damage a quick cut does; it
+                                      grows from there with the time held
+ h9_blade_full             0.6        seconds the key is held for the hardest
+                                      cut
+ h9_blade_charge           1.6        times the katana's damage that one does
+ h9_blade_arc              120        degrees in front of him a guard covers
+ h9_blade_perfect          0.2        a guard raised no longer ago than this
+                                      blocks for h9_blade_cost_perfect
+ h9_blade_cost_quick       8          stamina (of 100) a quick cut costs
+ h9_blade_cost_charged     15         stamina a held cut costs
+ h9_blade_cost_guard       8          stamina raising the guard costs
+ h9_blade_cost_hold        12         holding it, for each second
+ h9_blade_cost_feint       5          turning a raised cut into a guard
+ h9_blade_cost_block       15         blocking a quick cut or a knife
+ h9_blade_cost_block_charged  25      blocking a held cut
+ h9_blade_cost_perfect     5          blocking just in time
+ h9_blade_cost_blocked     33         to him whose cut was blocked, instead of
+                                      the cut's own price
+ h9_blade_cost_clash       10         to each of two whose cuts met, instead of
+                                      the cut's own price
+ h9_blade_cost_auto        1.5        times the price of a block whose side the
+                                      player's game picked (cl_h9_blade_block 3)
+ h9_blade_rest             0.6        seconds after a cut before the stamina
+                                      refills (15 a second, TS's own)
+ h9_blade_bot_parry        50         percent of the blades raised at a bot
+                                      that it guards against on the right side,
+                                      when it guards
+ h9_blade_bot_windup       0.3        seconds a bot's blade is up at the least
+                                      before it cuts, so that its side can be seen
+ h9_duel_indicators        1          0: no player's game shows the directions of
+                                      cuts and guards, his own or an enemy's, on
+                                      any map
+ h9_blade_log              0          1: every cut, block, clash and disarm in
+                                      the server console
+
+
+ DUEL  (ts_duel.amxx; the maps called ts_duel_<name>, as ts_duel_katanadojo)
+
+ Blades and fists only: no guns, no buy menu. Alone nobody can strike or be hurt. While you fight no
+ duel a menu is open. "Begin a duel" puts the scoreboard up with the mouse free, everybody on it with
+ the duels won and lost; a name in grey with DUEL beside it is fighting. Click a free name and choose:
+ katana, hand to hand, or specialist (katana, and the kung fu powerup from the start). A bot says yes at
+ once, a player gets a window with ACCEPT and DECLINE (12 seconds). Click who is in a duel to watch it.
+ Both are put on their marks and healed, held there while the seconds are counted down, and they fight
+ until one falls.
+
+ The menu key (M, arp_menu)           hides and shows the menu, and closes the scoreboard. While the
+                                      menu is open the left wrist is up, for the others in the group
+                                      room too
+ 1, 2, 3, 4, 0                        begin a duel, watch one, into the group room or out of it, how
+                                      you aim cuts and guards and what is shown of them, hide
+ say /duel                            the menu; say /duel <part of a name> asks that player
+
+ Each duel is in an instance of its own on the one map and server: its two see, hear and touch nobody
+ else, and nobody them; slow motion stays in its instance too. Who fights none is by himself, or in the
+ group room with all who chose it. There anybody may fight anybody with katana or fists, and nothing of
+ it counts; the bots walk about and strike only at who has struck them. A katana that is dropped or
+ knocked away stays gone until the next duel or respawn.
+ 29 duels at once, on up to 128 slots; a 30th pair is told to wait. A duel is fought in its square:
+ who leaves it brings both back to their marks ("Stay in the battle"), their health as it is. A
+ hot spring heals nobody who is in a duel, and the use key does not shove here (h9_shovemod).
+
+ The scoreboard counts duels won and lost. Between two proven players a duel counts for the career
+ too (docs\H9_COMPETITIVE.txt, 8a). Bots wear the player models of The Specialists 3.0 itself; a player
+ whose model is a mech or another machine is seen as one of those as well. With
+ cl_h9_vgui 0 or h9_customvgui 0 the menu and the question are plain text menus, and the names are in the
+ menu itself, five to a page.
+
+ duel_enabled              1          1: Duel on the maps called ts_duel_<name>,
+                                      2: on every map, 0: never. Read as a map loads
+ duel_bots                 1          how many bots RCBot keeps on a Duel map while
+                                      somebody plays
+ duel_countdown            10         seconds from the yes to the fight
+ duel_limit                180        seconds after which a duel is a draw, 0 never
+ duel_auto                 0          how many duels the bots keep going among
+                                      themselves, each in an instance of its own
+                                      (20 at most). Each takes two of duel_bots; the
+                                      others are free for the players. The dojo's own
+                                      config sets duel_bots 9 and duel_auto 4: four
+                                      duels and one bot free. One place on the server
+                                      always stays open for a player
+ duel_powerups             0          1: players may use The Specialists' powerups on
+                                      a Duel map. Bots never do there, nor anywhere
+                                      with nopowerup 1. The specialist duel has its
+                                      kung fu either way
 
 
  GORE  (the game library; server.cfg or the server console)

@@ -65,6 +65,8 @@
 // adjustments, compete_adjustments) comes from play that counts for the H9 ladder, so from every
 // mode on every enrolled server but not from roleplay maps or UNRANKED servers:
 //   a kill   killXp to the killer of a proven player (not a team kill, not past the pair cap)
+//   a duel   on a Duel map (ts_duel_) a kill is a duel won: duelXp to the winner and duelLossXp to the
+//            loser in place of killXp, the pair cap the same
 //   a match  to each proven player who plays it out (half its rounds or more, not leaving) in a
 //            match that finished and lasted minSeconds, and on a deathmatch map to each one who
 //            was there at its end and played minSeconds of it: (matchXp, and winXp for a result
@@ -195,6 +197,8 @@ export const LEVEL_DEFAULTS = Object.freeze({
   eloMultMin: 0.5,
   eloMultMax: 2,
   killXp: 1,
+  duelXp: 10,
+  duelLossXp: 4,
   characterXp: 10,
   xpBase: 20,
   xpPower: 2.3,
@@ -203,7 +207,7 @@ export const LEVEL_DEFAULTS = Object.freeze({
 const LEVEL_RANGES = {
   matchXp: [0, 100000], winXp: [0, 100000],
   kdaMin: [0, 100], kdaMax: [0, 100], eloMultMin: [0, 100], eloMultMax: [0, 100],
-  killXp: [0, 1000], characterXp: [0, 10000], xpBase: [1, 1000000], xpPower: [1, 5],
+  killXp: [0, 1000], duelXp: [0, 1000], duelLossXp: [0, 1000], characterXp: [0, 10000], xpBase: [1, 1000000], xpPower: [1, 5],
 };
 
 // A typical hour of active play, for the LEVELS tab's estimate (levelEstimate): this many matches
@@ -798,9 +802,13 @@ export function createCompete(deps) {
       }
     }
     const cfg = levelConfig();
-    if (cfg.killXp > 0 && m.scopes.split(" ").includes("n")) {
-      giveXp(m.id, ka, cfg.killXp, t, server);
-      if (touched) touched.add(ka);
+    if (m.scopes.split(" ").includes("n")) {
+      const duel = /^ts_duel_/i.test(m.map || "");
+      for (const [account, xp] of duel ? [[ka, cfg.duelXp], [va, cfg.duelLossXp]] : [[ka, cfg.killXp]]) {
+        if (!(xp > 0)) continue;
+        giveXp(m.id, account, xp, t, server);
+        if (touched) touched.add(account);
+      }
     }
     return true;
   }

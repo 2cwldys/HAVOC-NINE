@@ -219,6 +219,10 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_arpvgui` | `1` | Apollo RP's menus as panels (1); 0: its text menus, the other panels as they are. | client library |
 | `cl_h9_bank_place` | (empty) | where the player put the bank window; the game writes it | client library |
 | `cl_h9_bankwin` | `1` | a bank and an ATM as a window (1), where the server has it (arp_h9_bank_window); 0: their text menus. | client library |
+| `cl_h9_blade_block` | `0` | how you pick the side the guard covers (0): 0 as cl_h9_blade_dir, 1 the mouse, 2 the movement keys, 3 by itself, the side the blow comes from, for more stamina (h9_blade_cost_auto). | client library |
+| `cl_h9_blade_dir` | `0` | the katana's direction: 0 the way the mouse was flicked, 1 the movement keys | client library |
+| `cl_h9_blade_enemymarker` | `1` | an enemy's katana: a purple arrow around the crosshair on the side to block, green once your guard is there, and a bar on him while he guards (1). | client library |
+| `cl_h9_blade_marker` | `1` | the marker of your katana's direction at the crosshair (1). | client library |
 | `cl_h9_body` | `1` | your own legs and lower body when you look down in first person (1); 0: none, as in TS 3.0. | client library |
 | `cl_h9_body_back` | `16` | how far behind your eyes your first-person body stands (16) | client library |
 | `cl_h9_body_cut` | `14` | how far under your eyes your first-person body begins (14) | client library |
@@ -371,12 +375,36 @@ reTS is the mod's game library (`mp.dll`) and client library (`client.dll`), reb
 | `cl_h9_windows` | (empty) | "": every window in its own place | client library |
 | `cl_h9_wrist` | `1` | your left wrist comes up with its light, and you hear it, while a window or menu of Apollo RP is open (1); 0: your own view stays as it is, the others still see it on you. | client library |
 | `h9_attach_answer` | (empty) | The game library's answer to h9_attach (the held weapon's attachments), read by the plugin h9_attachments: ok and the weapon's attachments, or why not (off, noplayer, dead, nogun, busy). | server library |
+| `h9_blade` | `1` | 1: the katana cuts and guards in four directions (left, right, overhead, thrust), on every map but roleplay and adventure ones. | server library |
+| `h9_blade_arc` | `120` | degrees in front of him a guard covers | server library |
+| `h9_blade_bot_parry` | `50` | percent of the blades raised at a bot that it guards against on the right side, when it guards | server library |
+| `h9_blade_bot_windup` | `0.3` | seconds a bot's blade is up at the least before it cuts, so that its side can be seen | server library |
+| `h9_blade_charge` | `1.6` | times the katana's damage that one does | server library |
+| `h9_blade_cost_auto` | `1.5` | times the price of a block whose side the player's game picked (cl_h9_blade_block 3) | server library |
+| `h9_blade_cost_block` | `15` | blocking a quick cut or a knife | server library |
+| `h9_blade_cost_block_charged` | `25` | blocking a held cut | server library |
+| `h9_blade_cost_blocked` | `33` | to him whose cut was blocked, instead of the cut's own price | server library |
+| `h9_blade_cost_charged` | `15` | stamina a held cut costs | server library |
+| `h9_blade_cost_clash` | `10` | to each of two whose cuts met, instead of the cut's own price | server library |
+| `h9_blade_cost_feint` | `5` | turning a raised cut into a guard | server library |
+| `h9_blade_cost_guard` | `8` | stamina raising the guard costs | server library |
+| `h9_blade_cost_hold` | `12` | holding it, for each second | server library |
+| `h9_blade_cost_perfect` | `5` | blocking just in time | server library |
+| `h9_blade_cost_quick` | `8` | stamina (of 100) a quick cut costs | server library |
+| `h9_blade_full` | `0.6` | seconds the key is held for the hardest cut | server library |
+| `h9_blade_log` | `0` | 1: every cut, block, clash and disarm in the server console | server library |
+| `h9_blade_perfect` | `0.2` | a guard raised no longer ago than this blocks for h9_blade_cost_perfect | server library |
+| `h9_blade_quick` | `0.2` | held no longer than this it is a quick cut | server library |
+| `h9_blade_quick_damage` | `0.3` | times the katana's damage a quick cut does; it grows from there with the time held | server library |
+| `h9_blade_rest` | `0.6` | seconds after a cut before the stamina refills (15 a second, TS's own) | server library |
+| `h9_blade_strike` | `0.15` | seconds from letting go of the attack key to the hit; two who cut within it of each other clash and neither is hurt | server library |
 | `h9_buildkit` | `1` | the same for Strategy's construction kit (weapon 48): h9_st_ maps only; st_loadout gives it to the commander and the Combat Engineers (st_kit_weapon). | server library |
 | `h9_corpse` | `15` | the same on every other map (TS's own was 10); at least 1. | server library |
 | `h9_corpse_dm` | `10` | the seconds a dead player's body lies on a map of TS's own deathmatch (its name begins ts_), fading over the last two thirds; at least 1. | server library |
 | `h9_ctxanim` | `1` | Says that this game library has the contextual animations; ARP_H9Anim looks for it. | server library |
 | `h9_customvgui` | `1` | how the game's menus and HUD look: 1 H9's dark look in every mode, 2 H9's purple with the HUD, menus and scoreboard of before, 0 The Specialists 3.0's own. | client library |
 | `h9_customweapons` | `1` | 1: the weapons H9 adds to TS (the PPSh-41, the laser rifle, the Mech's rocket launcher, the red laser MG42, and any it adds later) are in play. | server library |
+| `h9_duel_indicators` | `1` | 0: no player's game shows the directions of cuts and guards, his own or an enemy's, on any map | server library |
 | `h9_entmover_answer` | (empty) | The answer to the last h9_entmover: held, gone, or why not (noplayer, dead, bot, nomodels, refused). | server library |
 | `h9_factions` | `1` | the game library's half: 0 makes everybody on team 4 teammates | server library |
 | `h9_flashlight` | `1` | the same for the held flashlight (weapon 46), Apollo RP's Flashlight item in the hand. | server library |
@@ -1407,6 +1435,19 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `tsm_cf_wave` | `20` | seconds between both sides' respawn waves on a flag map |
 | `tsm_ctf_mode` | `1` | the mode on, on every map with both pads |
 | `tsm_gamedesc_ctf` | `Capture the Flag` | What the server browser, the server-list bot, the adverts and the Discord card call the game while the mode runs. |
+
+#### ts_duel
+
+`src/ts_duel.sma`. 6 cvars.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `duel_auto` | `0` | how many duels the bots keep going among themselves, each in an instance of its own (20 at most). |
+| `duel_bots` | `1` | how many bots RCBot keeps on a Duel map while somebody plays |
+| `duel_countdown` | `10` | seconds from the yes to the fight |
+| `duel_enabled` | `1` | 1: Duel on the maps called ts_duel_&lt;name&gt;, 2: on every map, 0: never. |
+| `duel_limit` | `180` | seconds after which a duel is a draw, 0 never |
+| `duel_powerups` | `0` | 1: players may use The Specialists' powerups on a Duel map. |
 
 #### ts_floatchat
 

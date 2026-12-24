@@ -3461,6 +3461,10 @@ mode_name(const map[], const key[], const siege[], out[], len)
 	{
 		copy(out, len, "Capture the Flag");
 	}
+	else if (equal(name, "ts_duel_", 8))
+	{
+		copy(out, len, "Duel");
+	}
 	else if (equal(name, "adv_", 4))
 	{
 		copy(out, len, "Adventure");

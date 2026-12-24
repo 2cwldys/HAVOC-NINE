@@ -37,6 +37,8 @@ place from the first second, on a Steam hlds server and on H9XASH alike.
   ctb_<name>, or         the same: ctb_ or ctf_ at the start of the  teamplay
   <x>_ctb_<y>,           name, or _ctb_ or _ctf_ anywhere in it
   ctf_<name>, <x>_ctf_<y>  (the stock ctb_deadheat, ts_ctf_<name>)
+  ts_duel_<name>         Duel: swordsmen one against one, each duel  deathmatch
+                         in an instance of its own (ts_duel.amxx)
   ts_<name>, and any     the game as it ships: TS's deathmatch       deathmatch
   other name
   roleplay names         the game as it ships, whatever else the     deathmatch

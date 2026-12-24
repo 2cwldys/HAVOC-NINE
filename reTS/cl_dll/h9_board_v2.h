@@ -56,7 +56,10 @@ struct Model
 	char where[160] = {}; // the server, the map, how many play
 	std::vector<Row> watchers; // who watches: the foot has their names and career badges
 	bool kills = true, assists = true, lives = false; // the columns the server feeds
+	const char* deathCap = "D";		// "LOST" on a Duel map
 	const char* scoreCap = "SCORE"; // "K" where the frags are kills and nothing else is counted
+	const char* title = "SCOREBOARD";
+	bool pick = false; // a click chooses somebody (h9_duel_pick)
 	bool close = false;                               // a box to close it with (a spectator's board stays up)
 	int hover = 0;                                    // the slot under the mouse
 	float scroll = 0; // rows
@@ -375,12 +378,12 @@ struct Painter
 		{
 			edge[i] = on[i] ? r : 0;
 			if (on[i])
-				r -= P(w[i]);
+				r -= P(i == C_DEATHS && m.deathCap[1] != 0 ? 36.0f : w[i]); // "LOST" is wider than "D"
 		}
 		left = r;
 	}
 
-	void Head(const Side& d, float x, float y, float w, float h, bool kills, bool name = true, const char* scoreCap = "SCORE")
+	void Head(const Side& d, float x, float y, float w, float h, bool kills, bool name = true, const char* scoreCap = "SCORE", const char* deathCap = "D")
 	{
 		const cmdui::Rgb col = ColOf(d);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
@@ -413,7 +416,7 @@ struct Painter
 		add(scoreCap, true, "%d", score);
 		if (kills)
 			add("K", false, "%d", kill);
-		add("D", false, "%d", deaths);
+		add(deathCap, false, "%d", deaths);
 		if (people > 0)
 			add("PING", false, "%d", ping / people);
 		const float tagW = (float)ui.TextW(d.tag, cmdui::F_DISPLAY, F(22), 2), mid = y + h / 2;
@@ -445,7 +448,7 @@ struct Painter
 	}
 
 	// The same head where a side has a quarter of the screen: the emblem, the tag and the name, and every total on a line of its own under them.
-	void HeadTall(const Side& d, int at, float x, float y, float w, float h, bool kills, const char* scoreCap = "SCORE")
+	void HeadTall(const Side& d, int at, float x, float y, float w, float h, bool kills, const char* scoreCap = "SCORE", const char* deathCap = "D")
 	{
 		const cmdui::Rgb col = ColOf(d);
 		kit.Slab(x, y, w, h, 9, cmdui::SURFACE, 235, &col, 200);
@@ -489,7 +492,7 @@ struct Painter
 		add(scoreCap, score);
 		if (kills)
 			add("K", kill);
-		add("D", deaths);
+		add(deathCap, deaths);
 		add("PING", people ? ping / people : 0);
 		// as large as they stand beside each other: first the line's own size, then a smaller one
 		float gap = 0, cs = 9, vs = 21, sp = 1;
@@ -671,10 +674,10 @@ struct Painter
 			const int n = (int)d.rows.size(), per = L.per[s] > 0 ? L.per[s] : 1, most = per > L.rowsShown ? per - L.rowsShown : 0, first = scroll < most ? scroll : most;
 			const float x = L.X + P(14) + (s % L.across) * (L.sideW + L.gap), down = (s / L.across) * L.bandStep, y0 = floorf(L.y0 + down), capY = L.capY + down;
 			if (L.across > 2)
-				HeadTall(d, s, x, L.top + down, L.sideW, L.headH, m.kills, m.scoreCap);
+				HeadTall(d, s, x, L.top + down, L.sideW, L.headH, m.kills, m.scoreCap, m.deathCap);
 			else
 			{
-				Head(d, x, L.top + down, L.sideW, L.headH, m.kills, false, m.scoreCap);
+				Head(d, x, L.top + down, L.sideW, L.headH, m.kills, false, m.scoreCap, m.deathCap);
 				char fit[64];
 				ui.Fit(fit, sizeof(fit), d.name, cmdui::F_BODY_BOLD, F(16), L.colW - P(210)); // under the head: the totals leave it no room there
 				ui.Text(x + P(6), capY, fit, cmdui::F_BODY_BOLD, F(16), cmdui::Mix(cmdui::SideCol(d.team), cmdui::TEXT, 0.55f), 255, cmdui::AL_LEFT, 0, true, false);
@@ -687,7 +690,7 @@ struct Painter
 				const float cx = x + c * (L.colW + L.colGap), right = cx + L.colW - P(6) - (most && c == L.each - 1 ? P(6) : 0);
 				float edge[C_COUNT], left;
 				Figures(m, right, edge, left);
-				const char* const cap[C_COUNT] = {m.scoreCap, "K", "D", "A", "LIVES", "PING"};
+				const char* const cap[C_COUNT] = {m.scoreCap, "K", m.deathCap, "A", "LIVES", "PING"};
 				if (c * per < n || c == 0)
 					for (int i = 0; i < C_COUNT; i++)
 						if (edge[i] > 0)
@@ -778,7 +781,7 @@ struct Painter
 
 	void Captions(const Model& m, const float* edge, float mid)
 	{
-		const char* const cap[C_COUNT] = {m.scoreCap, "K", "D", "A", "LIVES", "PING"};
+		const char* const cap[C_COUNT] = {m.scoreCap, "K", m.deathCap, "A", "LIVES", "PING"};
 		for (int i = 0; i < C_COUNT; i++)
 			if (edge[i] > 0)
 				ui.Text(edge[i], mid, cap[i], cmdui::F_DISPLAY, F(8), cmdui::MUTED, 255, cmdui::AL_RIGHT, 0, true, false);
@@ -833,7 +836,7 @@ struct Painter
 		if (hits)
 			hits->clear();
 		kit.Panel(L.X, L.Y, L.W, L.H, 16);
-		ui.Text(L.X + P(20), L.Y + P(20), "SCOREBOARD", cmdui::F_DISPLAY, F(18), cmdui::TEXT, 255, cmdui::AL_LEFT, 3, true);
+		ui.Text(L.X + P(20), L.Y + P(20), m.title, cmdui::F_DISPLAY, F(18), cmdui::TEXT, 255, cmdui::AL_LEFT, 3, true);
 		char line[256];
 		const float wx = m.close ? L.closeX - P(10) : L.X + L.W - P(20);
 		if (m.close)
@@ -857,7 +860,7 @@ struct Painter
 			const Side& d = m.side[s];
 			const int nc = L.cols[s], n = (int)d.rows.size(), per = L.perCol[s] > 0 ? L.perCol[s] : 1;
 			const float w = nc * L.colW + (nc - 1) * L.colGap;
-			Head(d, x, L.top, w, L.headH, m.kills, true, m.scoreCap);
+			Head(d, x, L.top, w, L.headH, m.kills, true, m.scoreCap, m.deathCap);
 			int me = -1;
 			for (int i = 0; i < n; i++)
 				me = d.rows[i].me ? i : me;
@@ -869,7 +872,7 @@ struct Painter
 				const float cx = x + c * (L.colW + L.colGap), right = cx + L.colW - P(6) - (bar && c == nc - 1 ? P(6) : 0);
 				float edge[C_COUNT], left;
 				Figures(m, right, edge, left);
-				const char* const cap[C_COUNT] = {m.scoreCap, "K", "D", "A", "LIVES", "PING"};
+				const char* const cap[C_COUNT] = {m.scoreCap, "K", m.deathCap, "A", "LIVES", "PING"};
 				if (c * per < n || c == 0)
 					for (int i = 0; i < C_COUNT; i++)
 						if (edge[i] > 0)
@@ -897,9 +900,9 @@ struct Painter
 		// the foot: who watches, and what the mouse does
 		const float fm = L.foot + P(17);
 		ui.Rect(L.X + 1, L.foot, L.W - 2, 1, cmdui::LINE, 255);
-		static const char* const hint[3][2] = {{"WHEEL", "scroll"}, {"CLICK", "mute a player"}, {"2x CLICK", "a picture: open the profile"}};
+		const char* const hint[3][2] = {{"WHEEL", "scroll"}, {"CLICK", m.pick ? "a name: duel them, or watch their duel" : "mute a player"}, {"2x CLICK", "a picture: open the profile"}};
 		float hx = L.X + L.W - P(20);
-		for (int i = 2; i >= (L.scrollMax > 0 ? 0 : 1); i--)
+		for (int i = m.pick ? 1 : 2; i >= (L.scrollMax > 0 ? 0 : 1); i--)
 		{
 			const float tw = (float)ui.TextW(hint[i][1], cmdui::F_BODY, F(17)), kw = ui.TextW(hint[i][0], cmdui::F_MONO, F(12)) + ui.S(12);
 			ui.Text(hx - tw, fm, hint[i][1], cmdui::F_BODY, F(17), cmdui::MUTED, 255, cmdui::AL_LEFT, 0, true);

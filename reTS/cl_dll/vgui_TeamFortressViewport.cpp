@@ -1119,6 +1119,8 @@ void TeamFortressViewport::HideScoreBoard()
 	{
 		m_pScoreBoard->setVisible(false);
 		m_pScoreBoard->ResetScroll(); // H9 SCROLL
+		extern void H9Board_Hidden();
+		H9Board_Hidden();
 
 		GetClientVoiceMgr()->StopSquelchMode();
 

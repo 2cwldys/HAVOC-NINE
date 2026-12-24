@@ -12,6 +12,7 @@
 
 #include "hud.h"
 #include "cl_util.h"
+#include "h9_blade_hud.h" // H9Blade_Duel
 #include "ts_hud.h"
 #include "ts_buymenu.h"
 #include "h9_matchui.h" // H9MatchUi_On: the match modes' new look
@@ -283,6 +284,8 @@ void CHudTSBuyMenu::Reset()
 // config ("Use Last Config").
 void CHudTSBuyMenu::Open(bool forWindow)
 {
+	if (H9Blade_Duel())
+		return; // H9: nothing is bought in the Duel mode
 	if (m_active)
 		return; // already open — don't reload/re-randomize (FUN_10036670 guards on obj[0]==0). The
 	            // server resends the spectate message each countdown tick, so Open() is called repeatedly.

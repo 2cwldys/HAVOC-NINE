@@ -64,6 +64,7 @@ repository as a git submodule of its own repository.
 > - `h9_customweapons 0` gives TS 3.0's own weapons.
 > - `h9_customhands 0` gives its own hands.
 > - `h9_customvgui 0` gives its own look: its menus and scoreboard, the HUD and crosshair, and the console in TS 3.0's colours.
+> - `h9_blade 0` gives its own katana: TS 3.0's cuts, block and throw. 1 (the default) is HAVOC 9's directional katana combat: aimed cuts, held guards, charged swings and stamina. It is the server's setting.
 > - `h9_newrenderer 0` (the default) gives its own renderer; 1 turns on HAVOC 9's: per-pixel light, reflections, shadows and water.
 > - The H9 game modes run only on maps named for them (`h9_te_`, `h9_siege_` and so on), and a race only on a map with a `race_rules` entity. Any other map plays as TS plays it.
 >
@@ -99,6 +100,7 @@ The name of a map decides which game it plays; [docs/GAME_MODES.txt](docs/GAME_M
 | **Capture the Flag** | `h9_ctf_` | H9's own: each side has a flag on its pad. Take the enemy's, carry it to your own pad, and it scores. |
 | **Strategy** | `h9_st_` | Large-scale team war on a big wasteland, for humans, bots and AI soldiers together. Each side votes in a commander, who runs it from a top-down view in the command truck: refineries on the map's resource nodes fill the side's credits, and he spends them on buildings, defences, research and vehicles (buggies, APCs, tanks, artillery and the Mech walker). Everyone else fights as one of eight classes with a chosen kit and comes back with the side's next wave. There is no clock by default: a side wins by holding every node and zone, destroying the enemy's command truck and every enemy building. The first map is `h9_st_rustwater`. |
 | **Race and Rally** | `rc_` | A map with a `race_rules` entity runs a race: a countdown, checkpoints in order, laps and places. In rally mode each player is a rally car, picked and tuned in the car menu, with chase, bonnet, TV and interior views. The kill key puts the car back at the last checkpoint. The test stage is `rc_rally01`. |
+| **Duel** | `ts_duel_` | One against one in the dojo, with katanas, hand to hand, or as specialists with the kung fu powerup. In the menu (M) choose "Begin a duel" and click a name on the scoreboard, watch somebody else's duel, or meet and spar with the others in the group room. Each duel is in an instance of its own on the one server, so its two fighters see and hear nobody else. Bots always say yes, and a duel between two players counts for their career level. The first map is `ts_duel_katanadojo`. |
 | **The game as it ships** | `dm_`, `tdm_`, `ts_`, `h9_dm_`, `h9_tdm_`, `h9_ctb_`, `ctb_`, `ctf_` | The Specialists' own deathmatch, team deathmatch and Capture the Briefcase, left as TS plays them. A map with any other name plays the game as it ships too. |
 | **Roleplay** | `rp_`, `tsrp_` | Includes the Apollo RP scripts, played on the roleplay maps. It plays as normal Apollo RP or with H9's additions, by cvar. |
 | **Adventure** | `adv_` | Make a character and fight through a map of monsters, alone or with others: levels, skills, abilities and a recharging shield, locked arenas with waves, and a boss with a chest of rolled gear at the end. A fallen player comes back at the last checkpoint. The first strike is `adv_mars`. |
@@ -382,7 +384,7 @@ with `H9_CONTENT=release` and everything comes from the published package instea
 
 Configure it with environment variables in `server.env`; anything you leave unset keeps the launcher's own
 default. The map chooses the game mode (`h9_te_` Team Elimination, `h9_siege_` Siege, `h9_as_` Assault, `h9_up_` Uplink,
-`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior, `h9_ctf_` Capture the Flag, `h9_st_` Strategy, `rc_` Race and Rally, `rp_` and `tsrp_` Roleplay,
+`h9_ws_` Wave Survival, `h9_mw_` Mech Warrior, `h9_ctf_` Capture the Flag, `h9_st_` Strategy, `rc_` Race and Rally, `ts_duel_` Duel, `rp_` and `tsrp_` Roleplay,
 `adv_` Adventure), so there is no separate mode setting. [CVARS.md](CVARS.md)
 is the full index of every cvar.
 

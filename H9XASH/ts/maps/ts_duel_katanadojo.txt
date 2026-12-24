@@ -1,0 +1,7 @@
+Duel: The Katana Dojo
+
+Katanas only. Pick somebody in the duel menu (M) to ask for a duel.
+It begins ten seconds later.
+
+The hot spring behind the blue cloth heals you: press E on the plate beside
+its door.

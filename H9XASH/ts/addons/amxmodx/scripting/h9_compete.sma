@@ -891,6 +891,11 @@ public ev_death()
 	}
 	new killer = read_data(1);
 	new victim = read_data(2);
+	new brawl = get_xvar_id("duel_brawl"); // ts_duel: a fight in the Duel mode's group room, which counts for nothing
+	if (brawl != -1 && get_xvar_num(brawl))
+	{
+		return;
+	}
 	if (killer == victim || !is_human(killer) || !is_human(victim))
 	{
 		return;
