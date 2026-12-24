@@ -937,8 +937,7 @@ int UTIL_GetTeam(edict_t* pEntity)
 		if (std::strncmp("tm_", STRING(gpGlobals->mapname), 3) == 0)
 		{
 			char* infobuffer = (*g_engfuncs.pfnGetInfoKeyBuffer)(pEntity);
-			char model[64];
-			std::strcpy(model, g_engfuncs.pfnInfoKeyValue(infobuffer, const_cast<char*>("model")));
+			const char* model = g_engfuncs.pfnInfoKeyValue(infobuffer, const_cast<char*>("model")); // (CHANGE 55)
 
 			if (FStrEq(model, "merc"))
 				return 0;
@@ -955,9 +954,8 @@ int UTIL_GetTeam(edict_t* pEntity)
 		if (std::strncmp("op4ctf_", STRING(gpGlobals->mapname), 7) == 0 ||
 			std::strncmp("op4cp_", STRING(gpGlobals->mapname), 6) == 0)
 		{
-			char model_name[32];
 			char* infobuffer = GET_INFOKEYBUFFER(pEntity);
-			std::strcpy(model_name, INFOKEY_VALUE(infobuffer, const_cast<char*>("model")));
+			const char* model_name = INFOKEY_VALUE(infobuffer, const_cast<char*>("model")); // (CHANGE 55)
 
 			if (!std::strcmp(model_name, "ctf_barney") || !std::strcmp(model_name, "cl_suit") || !std::strcmp(model_name, "ctf_gina") ||
 				!std::strcmp(model_name, "ctf_gordon") || !std::strcmp(model_name, "otis") || !std::strcmp(model_name, "ctf_scientist"))
@@ -1052,11 +1050,7 @@ void UTIL_GetArgsFromString(char* szString, char* szArg1, char* szArg2, char* sz
 // return class number 0 through N
 int UTIL_GetClass(edict_t* pEntity)
 {
-	char model_name[32];
-
-	char* infobuffer = (*g_engfuncs.pfnGetInfoKeyBuffer)(pEntity);
-	std::strcpy(model_name, g_engfuncs.pfnInfoKeyValue(infobuffer, "model"));
-
+	// It read the player's model into a small array and never used it (CHANGE 55)
 	return 0;
 }
 

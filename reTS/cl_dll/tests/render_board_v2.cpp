@@ -367,6 +367,120 @@ static void ShownMany(const char* fonts, const int (&n)[4], int mySide, int me, 
 	CHECK((int)all.size() == slot - 1); // and everybody else can be reached
 }
 
+// Roleplay's teams and player-made factions: Apollo RP's three teams first, then as many factions as asked for.
+static int Groups(Model& m, const std::vector<int>& sizes, int me)
+{
+	static const char* const name[] = {"Civilians", "Middle Sea Republic", "Insurrection", "The Red Harbour Company", "Kestrel Salvage", "Order of the Long Night", "Free Traders of Xenon", "Dockside 9",
+		"Iron Chapel", "Westgate Mutual Aid Society"};
+	static const cmdui::Rgb col[4] = {{125, 165, 210}, {200, 90, 70}, {225, 205, 45}, {145, 215, 140}};
+	m.sides = 1, m.assists = false;
+	int slot = 1;
+	for (int i = 0; i < (int)sizes.size(); i++)
+	{
+		m.groups.emplace_back();
+		Side& d = m.groups.back();
+		Fill(d, 1 + i % 2, sizes[i], sizes[i] / 4, slot, me >= slot && me < slot + sizes[i] ? me - slot : -1, false);
+		for (Row& r : d.rows)
+			r.cls = 0;
+		d.ownCol = true, d.col = col[i < 3 ? i : 3], d.zones = -1;
+		if (i < 10)
+			snprintf(d.name, sizeof(d.name), "%s", name[i]);
+		else
+			snprintf(d.name, sizeof(d.name), "Faction number %d", i);
+		slot += sizes[i];
+	}
+	return slot - 1;
+}
+
+static std::vector<std::vector<int>> GroupCases()
+{
+	std::vector<std::vector<int>> all = {{1}, {12, 6, 5}, {20, 9, 8, 5, 4, 3, 1}, {40, 20, 18, 12, 9, 8, 7, 6, 4, 3, 1}, {128}, {100, 28}, {1, 100, 1, 1, 25}, {35, 35, 35, 23}, {30, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}};
+	all.push_back(std::vector<int>(64, 2)); // the client's most teams, everybody on
+	all.push_back(std::vector<int>(64, 1));
+	all.push_back(std::vector<int>(25, 5));
+	unsigned seed = 9;
+	for (int n = 0; n < 24; n++)
+	{
+		std::vector<int> g;
+		int left = 128;
+		while (left > 0 && g.size() < 64)
+		{
+			seed = seed * 1103515245u + 12345u;
+			int k = 1 + (int)((seed >> 16) % (4 + n * 2));
+			k = k > left ? left : k;
+			g.push_back(k), left -= k;
+		}
+		all.push_back(g);
+	}
+	return all;
+}
+
+// Every split of groups at the usual screens: everybody has a line that can be scrolled to, his own row is always there, nothing leaves the slab,
+// and with what fits nothing scrolls.
+static void ShownGroups(const char* fonts, int only)
+{
+	const int size[][2] = {{1920, 1080}, {1280, 720}, {1024, 768}, {800, 600}, {3440, 1440}};
+	const std::vector<std::vector<int>> cases = GroupCases();
+	for (const auto& z : size)
+	{
+		if (only >= 0 && &z != &size[only])
+			continue;
+		RasterGfx g(z[0], z[1], fonts);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		for (size_t c = 0; c < cases.size(); c++)
+			for (int who = 0; who < 3; who++)
+			{
+				Model m;
+				int total = 0;
+				for (int n : cases[c])
+					total += n;
+				const int me = who == 0 ? 1 : (who == 1 ? total : total / 2 + 1);
+				CHECK(Groups(m, cases[c], me) == total);
+				const Layout L = Build(ui, m, ui.S(48));
+				CHECK(L.across >= 1 && L.across <= 8 && L.rowH >= 18 && L.y0 + L.rowsShown * L.rowH <= L.foot);
+				Model cut = m;
+				cut.end = z[1] * 0.9f;
+				const Layout C = Build(ui, cut, ui.S(48));
+				CHECK(C.Y + C.H <= cut.end && C.y0 + C.rowsShown * C.rowH <= C.foot);
+				CHECK(L.X >= 0 && L.X + L.W <= z[0] && L.X + 14 * L.k + L.across * L.colW + (L.across - 1) * L.gap <= L.X + L.W + 0.5f);
+				if (total <= 60 && z[1] >= 1080)
+					CHECK(L.scrollMax == 0);
+				std::vector<int> heads(cases[c].size()), rows(cases[c].size());
+				for (int k = 0; k < L.across; k++)
+				{
+					CHECK((int)L.flow[k].size() <= L.rowsShown + L.scrollMax);
+					for (size_t i = 0; i < L.flow[k].size(); i++)
+					{
+						const Line& l = L.flow[k][i];
+						heads[l.group] += l.row == LINE_HEAD, rows[l.group] += l.row >= 0;
+						if (l.row == LINE_HEAD)
+							CHECK(i + 2 < L.flow[k].size() && L.flow[k][i + 1].row == LINE_HEAD2 && L.flow[k][i + 2].row == 0);
+						CHECK(i > 0 || l.row < 0); // no column starts without a name
+					}
+				}
+				for (size_t i = 0; i < cases[c].size(); i++)
+					CHECK(heads[i] == 1 && rows[i] == cases[c][i]);
+				std::set<int> all;
+				std::vector<Hit> hits;
+				for (int at = 0; at <= L.scrollMax; at += at + 3 < L.scrollMax && z[0] != 1280 ? 3 : 1)
+				{
+					m.scroll = (float)at;
+					Painter(ui, nullptr, nullptr, &hits).Draw(m, L);
+					std::set<int> now;
+					for (const Hit& h : hits)
+					{
+						CHECK(now.insert(h.slot).second);
+						CHECK(h.x >= L.X && h.x + h.w <= L.X + L.W && h.y >= L.y0 - 1 && h.y + h.h <= L.foot + 1);
+						all.insert(h.slot);
+					}
+					CHECK(now.count(me) == 1);
+				}
+				CHECK((int)all.size() == total);
+			}
+	}
+}
+
 int main(int argc, char** argv)
 {
 	if (argc < 3)
@@ -375,6 +489,14 @@ int main(int argc, char** argv)
 		return 2;
 	}
 	const int W = argc > 5 ? atoi(argv[4]) : 1920, H = argc > 5 ? atoi(argv[5]) : 1080;
+	// H9_PART 1 to 5: the groups at one screen each, 6: all the rest, so that they can run beside each other; without it, everything
+	const int part = getenv("H9_PART") ? atoi(getenv("H9_PART")) : 0;
+	if (part >= 1 && part <= 5)
+	{
+		ShownGroups(argv[1], part - 1);
+		printf("%s\n", s_failed ? "render_board_v2: FAILED" : "render_board_v2: ok");
+		return s_failed ? 1 : 0;
+	}
 	if (argc <= 5)
 	{
 		Layouts(argv[1]);
@@ -385,6 +507,8 @@ int main(int argc, char** argv)
 		LayoutsMany(argv[1]);
 		Watchers(argv[1]);
 		LayoutsOne(argv[1]);
+		if (!part)
+			ShownGroups(argv[1], -1);
 		for (int n : {1, 9, 32, 64, 128})
 		{
 			const int list[4] = {n, -1, -1, -1};
@@ -458,6 +582,29 @@ int main(int argc, char** argv)
 			L.scrollMax, (int)hits.size());
 		char name[64];
 		snprintf(name, sizeof(name), "/board_%dsides_%d_%dx%d.ppm", m.sides, s[0], W, H);
+		g.SavePpm((std::string(argv[2]) + name).c_str());
+	}
+	const std::vector<int> rp[4] = {{12, 6, 5}, {14, 9, 8, 5, 4, 3, 1}, {40, 20, 18, 12, 9, 8, 7, 6, 4, 3, 1}, std::vector<int>(40, 3)};
+	for (int i = 0; i < 4; i++)
+	{
+		RasterGfx g(W, H, argv[1]);
+		if (argc > 3 && argv[3][0] != '-')
+			g.LoadPpm(argv[3]);
+		cmdui::Ui ui(g);
+		ui.Begin(1.0f);
+		Model m;
+		const int total = Groups(m, rp[i], i == 3 ? 7 : 16);
+		snprintf(m.where, sizeof(m.where), "HAVOC 9 Roleplay  /  h9_tsrp_hive  /  %d of 128", total);
+		m.kills = false, m.scoreCap = "K";
+		m.watchers = {Watcher(126, "Lindqvist", 12), Watcher(127, "Osei", -1)};
+		const char* ts = getenv("H9_TS");
+		Pics pics = {g, ts ? ts : ""};
+		m.scroll = i == 3 ? 5.0f : 0.0f;
+		const Layout L = Build(ui, m, ui.S(48));
+		Painter(ui, ts ? Pics::Image : nullptr, &pics, nullptr).Draw(m, L);
+		printf("%d groups, %d players at %dx%d: %d columns of %.0f px, %d lines of %.0f px, scrolls %d\n", (int)rp[i].size(), total, W, H, L.across, L.colW, L.rowsShown, L.rowH, L.scrollMax);
+		char name[64];
+		snprintf(name, sizeof(name), "/board_rp%d_%dx%d.ppm", (int)rp[i].size(), W, H);
 		g.SavePpm((std::string(argv[2]) + name).c_str());
 	}
 	printf("%s\n", s_failed ? "render_board_v2: FAILED" : "render_board_v2: ok");

@@ -75,6 +75,10 @@
     "mainui-h9-letter.patch": {
       "status": "native-only",
       "why": "The letter after the build in the main menu's corner (1.75a). The browser build does not show the build there; it always runs what the site serves."
+    },
+    "engine-h9-winicon.patch": {
+      "status": "native-only",
+      "why": "The Windows window's icon, read from ts/h9_logo.ico. In a browser the tab's icon is the page's own."
     }
   }
 }

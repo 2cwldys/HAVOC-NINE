@@ -67,6 +67,36 @@
    "id": 13,
    "section": "Servers and hosting",
    "text": "The server console's list of plugins no longer reads a wrong value for RCBot's load time."
+  },
+  {
+   "id": 14,
+   "section": "Roleplay and Adventure",
+   "text": "Roleplay and Adventure have the new scoreboard too; with team play, each team and player-made faction gets its own block with its name, count and totals."
+  },
+  {
+   "id": 15,
+   "section": "Maps",
+   "text": "In the Hive, the vent recruiter's guard now stands beside him under the duct, no longer at the ladder under the manhole."
+  },
+  {
+   "id": 16,
+   "section": "Graphics and sound",
+   "text": "The game, its launcher and its updater have a new icon, the helmet with glowing eyes. It is sharp in every size, in the window's title bar and the taskbar too."
+  },
+  {
+   "id": 17,
+   "section": "Website",
+   "text": "The website's front page now shows only how many are online, without servers or names; the servers page keeps its list."
+  },
+  {
+   "id": 18,
+   "section": "Menus and screen",
+   "text": "The engine's version text no longer shows in the lower right corner when the game starts or when you come back to it with Alt+Tab. cl_h9_menuversion 1 brings it back."
+  },
+  {
+   "id": 19,
+   "section": "Bots",
+   "text": "Servers with bots are more stable: one cause of a crash is gone."
   }
  ],
  "commits": {
@@ -86,6 +116,16 @@
   "27530e5207": 0,
   "6379cce002": 0,
   "072833403e": 0,
-  "25659ea546": 0
+  "25659ea546": 0,
+  "03f99781ba": 14,
+  "ef1d2ee87a": 15,
+  "25d6b01274": 16,
+  "d6cf5dfd0a": 17,
+  "6a1f74b3a5": 0,
+  "5ecbdb4c36": 0,
+  "c81342529c": 0,
+  "7934fbd60c": 0,
+  "ff1e6dccd8": 0,
+  "9242ce3def": 18
  }
 }

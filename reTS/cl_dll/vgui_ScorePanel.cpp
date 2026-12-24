@@ -44,6 +44,8 @@
 #include "vgui_SpectatorPanel.h"
 #include "h9_cmdui_engine.h" // H9 UI v2: the board on a Strategy map
 #include "h9_board_v2.h"
+#include "h9_customvgui.h" // NewLook
+#include "vgui_H9Panel.h"	// H9PanelV2_Arp
 #include "h9_sthud.h"
 #include "h9_stnote.h"
 #include "h9_stnote_calc.h"
@@ -154,6 +156,17 @@ static const char* FreeForAllLabel()
 	return "Free for all";
 }
 // ---- end H9 BOARD
+
+// What a block of the board is called: its team, a player-made faction, or the one list
+static const char* BlockName(const team_info_t* team)
+{
+	const char* name = team ? gViewPort->GetTeamName(team->teamnumber) : FreeForAllLabel(); // H9 BOARD
+	if (!name || !name[0])
+		name = team ? team->name : "";
+	if (FactionBlock(team)) // H9 FACTIONS
+		name = team->name;
+	return name;
+}
 
 // Bitmaps a new picture replaced during the level: a cell may still hold one until its next fill, so
 // they are freed with the level's own (ScorePanel::Initialize).
@@ -1778,11 +1791,7 @@ void ScorePanel::FillRow(int r)
 		}
 		const int count = block ? block->count : 0;
 
-		const char* name = team ? gViewPort->GetTeamName(team->teamnumber) : FreeForAllLabel(); // H9 BOARD
-		if (!name || !name[0])
-			name = team ? team->name : "";
-		if (FactionBlock(team)) // H9 FACTIONS
-			name = team->name;
+		const char* name = BlockName(team);
 		if (row.kind == ROW_CONT)
 			snprintf(sz, sizeof(sz), "%s (cont.)", name);
 		else
@@ -2114,6 +2123,8 @@ void ScorePanel::RebuildTeams()
 				if (g_TeamInfo[j].name[0] == '\0')
 					break;
 			}
+			if (j > MAX_TEAMS) // H9 FACTIONS: more teams than the table holds; he stands with those of no team
+				continue;
 			m_iNumTeams = V_max(j, m_iNumTeams);
 
 			strncpy(g_TeamInfo[j].name, g_PlayerExtraInfo[i].teamname, MAX_TEAM_NAME);
@@ -2335,10 +2346,15 @@ static void MatchSideNames(int side, h9board::Side& d)
 	}
 }
 
+// Roleplay and Adventure wear it with their windows (cl_h9_arp_ui); h9_customvgui 2 and 0 have the board of before in every mode.
+static bool BoardArp() { return H9PanelV2_Arp() && h9customvgui::NewLook(); }
+
 bool ScorePanel::V2()
 {
 	if (H9MatchUi_On())
 		return gHUD.m_Teamplay ? MatchSides() > 0 : H9MatchUi_Open(); // a race and an EntMod map: one list of everybody
+	if (BoardArp())
+		return true;
 	return H9CmdUi_On() && H9Strategy_OnMap() && gHUD.m_Teamplay && !H9CmdUi_Frame().PlainMode();
 }
 
@@ -2383,12 +2399,12 @@ void ScorePanel::DrawV2()
 	const h9note::Sides& sides = H9StNote_Sides();
 	const h9note::Status& status = H9StNote_Status();
 	// the reinforcements only where the respawns cost tickets
-	const bool match = H9MatchUi_On();
+	const bool match = H9MatchUi_On(), arp = !match && BoardArp();
 	const bool pool = g_bScorePool && (match || (status.flags & h9note::S_TICKETS) != 0);
 	int shown = 0;
 	static const char* const none[4] = {"SIDE 1", "SIDE 2", "SIDE 3", "SIDE 4"};
-	const bool open = match && !gHUD.m_Teamplay;
-	m.sides = open ? 0 : match ? MatchSides() : (st.sides > 2 ? V_min(st.sides, 4) : 2);
+	const bool open = (match || arp) && !gHUD.m_Teamplay;
+	m.sides = open || arp ? 0 : match ? MatchSides() : (st.sides > 2 ? V_min(st.sides, 4) : 2);
 	for (int s = 0; s < m.sides; s++)
 	{
 		h9board::Side& d = m.side[s];
@@ -2417,6 +2433,29 @@ void ScorePanel::DrawV2()
 			}
 		}
 	}
+	// Roleplay's teams and every player-made faction, each a block of its own as on the old board
+	for (int b = 0; arp && !open && b < m_iNumBlocks; b++)
+	{
+		const team_info_t* team = m_Blocks[b].team > 0 ? &g_TeamInfo[m_Blocks[b].team] : nullptr;
+		if (!team || m_Blocks[b].count < 1 || H9Board_Watches(m_Blocks[b].players[0])) // who watches stands in the foot
+			continue;
+		m.groups.emplace_back();
+		h9board::Side& d = m.groups.back();
+		const int* c = iTeamColors[team->teamnumber % iNumberOfTeamColors];
+		d.ownCol = true, d.col = {(uint8_t)c[0], (uint8_t)c[1], (uint8_t)c[2]};
+		snprintf(d.name, sizeof(d.name), "%s", BlockName(team));
+		for (int i = 0; i < m_Blocks[b].count; i++)
+		{
+			const int slot = m_Blocks[b].players[i];
+			if (!g_PlayerInfoList[slot].name)
+				continue;
+			d.rows.emplace_back();
+			FillBoardRow(d.rows.back(), slot, 0, slot == m_iLastKilledBy && 0 != m_fLastKillTime && m_fLastKillTime > gHUD.m_flTime);
+			shown++;
+		}
+	}
+	if (arp && !open)
+		m.sides = 1; // with no groups yet: an empty list
 	if (open)
 	{
 		m.sides = 1;
@@ -2437,7 +2476,7 @@ void ScorePanel::DrawV2()
 		}
 	}
 	m.kills = g_bScoreKills, m.assists = g_bScoreAssists;
-	if (match && !m.kills)
+	if ((match || arp) && !m.kills)
 		m.scoreCap = "K"; // as on the old board
 	// the lives only where somebody's are counted: with none the column would be all "-"
 	for (const h9board::Side& d : m.side)
@@ -2462,12 +2501,19 @@ void ScorePanel::DrawV2()
 	snprintf(m.where, sizeof(m.where), "%s%s%s  /  %d of %d", gViewPort->m_szServerName, gViewPort->m_szServerName[0] ? "  /  " : "", map, shown + (int)m.watchers.size(), gEngfuncs.GetMaxClients());
 	m.close = gViewPort->m_pSpectatorPanel && gViewPort->m_pSpectatorPanel->m_menuVisible && !gHUD.m_iIntermission;
 	m.scroll = m_flScroll[0];
+	if (SpectatorPanel* bar = arp ? gViewPort->m_pSpectatorPanel : nullptr) // the watcher's bar at the bottom is VGUI's: it lies over the board
+		if (bar->isVisible() && bar->m_BottomBorder)
+		{
+			int x = 0, y = 0;
+			bar->m_BottomBorder->getPos(x, y);
+			m.end = (float)y;
+		}
 	bool picture = false;
 	m.hover = g_iVisibleMouse && GetClientVoiceMgr()->IsInSquelchMode() ? SlotUnderMouse(&picture) : 0;
 
-	cmdui::Ui& ui = H9CmdUi_Frame();
+	cmdui::Ui& ui = arp ? H9PanelV2_ArpFrame() : H9CmdUi_Frame();
 	const float under = H9StHud_ObjectiveBottom() + ui.S(8);
-	s_v2.layout = h9board::Build(ui, m, fmaxf(ui.S(90), under));
+	s_v2.layout = h9board::Build(ui, m, fmaxf(ui.S(arp ? 48 : 90), under)); // no bar of a match at the top there
 	if (m_flScrollTarget[0] > s_v2.layout.scrollMax)
 		m_flScrollTarget[0] = (float)s_v2.layout.scrollMax;
 	h9board::Painter(ui, BoardImage, nullptr, &s_v2.hits).Draw(m, s_v2.layout);

@@ -729,6 +729,8 @@
      its players; then players in game who hide the server, and who is in the
      web client or on the site;
    * "online now": one line with the counts and the names;
+   * the landing page has the number of people online and nothing more: no
+     server, no names, no list that opens;
    * both also count who plays there WITHOUT an account: "3 playing, 1 guest"
      is three people, one of them a guest. A number only, no names (section
      5b);
