@@ -165,7 +165,10 @@ static void Show(CMSMonster *pNPC, CBasePlayer *pPlayer, const mstalkpage_t &Pag
 		Speak(pNPC, Page.Line.c_str());
 	mswords_t Log = MSTalk_LogLines(Page, TALK_LOG);
 	for (size_t i = 0; i < Log.size(); i++)
-		MSEventLog_Send(pEdict, MSLOG_BLUE, Log[i].c_str());
+		if (MSNote_Quiet(pEdict)) // H9: the talk window shows the words: the console keeps them
+			CLIENT_PRINTF(pEdict, print_console, (Log[i] + "\n").c_str());
+		else
+			MSEventLog_Send(pEdict, MSLOG_BLUE, Log[i].c_str());
 	if (FBitSet(pEdict->v.flags, FL_FAKECLIENT) && !MSSheet_Supported(pEdict))
 		return;
 	if (!MSSheet_Supported(pEdict))

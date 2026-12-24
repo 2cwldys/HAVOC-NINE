@@ -1014,7 +1014,7 @@ void MSBeam_Arrive(CBaseEntity *pEnt)
 static void LeaveSay(CBasePlayer *pPlayer, charwin_t &Win, int Left)
 {
 	Win.LeaveSaid = Left;
-	const char *psz = UTIL_VarArgs("Leaving the world in %d\nMove to stay", Left);
+	const char *psz = UTIL_VarArgs("Leaving the world in %d\nMove or type /characters to stay", Left);
 	if (!MSVgui_NoticeBar(pPlayer->edict(), "ms.leave", psz, Left * 1000 / max(Win.LeaveWait, 1), 1.6f, 300, 0xC8A0FF))
 		CLIENT_PRINTF(pPlayer->edict(), print_center, UTIL_VarArgs("Leaving the world in %d. Move to stay\n", Left));
 }
@@ -1032,7 +1032,9 @@ static void Leave(CBasePlayer *pPlayer, charwin_t &Win, int To)
 	Win.LeaveWait = Wait;
 	Win.LeaveX = pPlayer->pev->origin.x;
 	Win.LeaveY = pPlayer->pev->origin.y;
-	CLIENT_PRINTF(pPlayer->edict(), print_chat, UTIL_VarArgs("You leave the world in %d seconds. Move, or type /characters, to stay\n", Wait));
+	// H9: a game that draws the banner gets the line in its console only
+	CLIENT_PRINTF(pPlayer->edict(), MSNote_Quiet(pPlayer->edict()) ? print_console : print_chat,
+				  UTIL_VarArgs("You leave the world in %d seconds. Move, or type /characters, to stay\n", Wait));
 	LeaveSay(pPlayer, Win, Wait);
 	char sz[16];
 	snprintf(sz, sizeof(sz), "%d", Wait);
@@ -1071,7 +1073,7 @@ bool MSCharWin_Stay(edict_t *pEdict)
 		return false;
 	s_Win[pPlayer->entindex()].LeaveAt = 0;
 	Beam(pEdict, "0");
-	CLIENT_PRINTF(pEdict, print_chat, "You stay in the world\n");
+	CLIENT_PRINTF(pEdict, MSNote_Quiet(pEdict) ? print_console : print_chat, "You stay in the world\n");
 	if (!MSVgui_NoticeBar(pEdict, "ms.leave", "You stay in the world", 0, 2.0f, 300, 0x96DC96))
 		MSNote_Center(pEdict, "You stay in the world\n");
 	return true;

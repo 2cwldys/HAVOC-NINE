@@ -17,6 +17,7 @@
 #include "Stats/Stats.h"
 #include "Stats/statdefs.h"
 #include "h9vgui.h" // the protocol (h9_vgui.inc)
+#include "h9_uinfo.h" // _h9look
 #include "../character/classes.h"
 #include "../character/rolls.h"
 
@@ -108,6 +109,14 @@ bool MSSheet_Supported(edict_t *pEdict)
 	char *pInfo = g_engfuncs.pfnGetInfoKeyBuffer(pEdict);
 	const char *pszProtocol = pInfo ? g_engfuncs.pfnInfoKeyValue(pInfo, "_h9vgui") : "";
 	return pszProtocol && atoi(pszProtocol) >= 1;
+}
+
+bool MSNote_Quiet(edict_t *pEdict)
+{
+	if (!MSSheet_Supported(pEdict))
+		return false;
+	const char *pszLook = H9UInfo_Get(g_engfuncs.pfnGetInfoKeyBuffer(pEdict), "_h9look");
+	return pszLook && atoi(pszLook) == 1;
 }
 
 void MSVgui_Begin(edict_t *pEdict, int Op, const char *pszId)

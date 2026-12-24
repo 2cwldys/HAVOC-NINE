@@ -1610,7 +1610,7 @@ bool:hive_local(id)
 	copy(g_BackTo[id],31,HIVE_HERE)
 	copy(g_BackName[id],39,"the hive")
 	h9vgui_center(id,"gate.say",200,160,255,4.0,"No hive server is open: loading the hive in your own game")
-	say(id,"No hive server is open: loading the hive in your own game.")
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] No hive server is open: loading the hive in your own game.")
 	return true
 }
 
@@ -1623,7 +1623,7 @@ hive_look(id,room)
 	remove_task(HIVE_TASK + id)
 	set_task(HIVE_GIVE,"HiveLate",HIVE_TASK + id)
 	h9vgui_notice_bar(id,"gate.beam","Looking for an open hive server...",1000,HIVE_GIVE,200,160,255,-1.0,0.3)
-	say(id,"Looking for an open hive server...")
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] Looking for an open hive server...")
 	log_amx("[ARP] gate: %N's game looks for an open hive server",id)
 	engfunc(EngFunc_MessageBegin,MSG_ONE,g_MsgGo,Float:{0.0,0.0,0.0},id)
 	write_string(word)

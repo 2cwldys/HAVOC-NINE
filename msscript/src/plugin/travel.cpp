@@ -678,7 +678,18 @@ static void Notice()
 	s_Phase = PH_NOTICE;
 	s_Until = gpGlobals->time + max(0.0f, s_pNotice->value);
 	s_Beat = 0;
-	Say(MSLOG_BLUE, UTIL_VarArgs("Traveling to %s", s_Exits[s_Exit].Title));
+	// H9: a game that draws the countdown's bar (PH_NOTICE) gets this in its console only
+	char Text[128];
+	Copy(Text, UTIL_VarArgs("Traveling to %s", s_Exits[s_Exit].Title), sizeof(Text));
+	for (int idx = 1; idx <= gpGlobals->maxClients && idx <= MAXPLAYERS; idx++)
+		if (CBasePlayer *pPlayer = InPlay(idx))
+		{
+			if (s_Until > gpGlobals->time && MSNote_Quiet(pPlayer->edict()))
+				CLIENT_PRINTF(pPlayer->edict(), print_console, UTIL_VarArgs("%s\n", Text));
+			else
+				MSEventLog_Notice(pPlayer->edict(), MSLOG_BLUE, Text);
+		}
+	ALERT(at_console, "msscript: travel: %s\n", Text);
 }
 
 static void Begin(int e, int idx, CBasePlayer *pPlayer)

@@ -79,6 +79,7 @@
 #include <ApolloRP_Chat>
 #include <ApolloRP_H9Cover>
 #include <ApolloRP_H9Web>
+#include <h9_uinfo> // h9_look_on: his game has h9_customvgui on
 
 #pragma dynamic 65536
 
@@ -752,7 +753,13 @@ wait_begin(id, key)
 	g_waitLeft[id] = get_pcvar_num(p_leave)
 	pev(id, pev_origin, g_waitAt[id])
 	beam(id, g_waitLeft[id])
-	client_print(id, print_chat, "[HAVOC 9] You leave the world in %d seconds. Move to stay.", g_waitLeft[id])
+	if (h9vgui_supported(id) && h9_look_on(id)) // the banner says it: the console keeps the line
+	{
+		h9vgui_center(id,"arpcentral.leave",200,160,255,1.2,"Leaving the world in %d. Move to stay", g_waitLeft[id])
+		client_print(id, print_console, "[HAVOC 9] You leave the world in %d seconds. Move to stay.", g_waitLeft[id])
+	}
+	else
+		client_print(id, print_chat, "[HAVOC 9] You leave the world in %d seconds. Move to stay.", g_waitLeft[id])
 	remove_task(id + WAIT_TASK)
 	set_task(1.0, "WaitTick", id + WAIT_TASK, _, _, "b")
 }
@@ -6176,7 +6183,7 @@ WebNotices()
 			continue
 		g_webSaid[id] = true
 		h9vgui_notice(id, "arpweb", H9V_NOTICE_BANNER, "YOU ARE PLAYING IN THE BROWSER^nFlying a ship, the adventure gates and hosting a game need the desktop client: havoc9.org/downloads", 14.0, 0.8, 255, 220, 140, -1.0, 0.14)
-		client_print(id, print_chat, "[HAVOC 9] Browser game: ships, adventure gates and hosting need the desktop client: havoc9.org/downloads")
+		client_print(id, h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat, "[HAVOC 9] Browser game: ships, adventure gates and hosting need the desktop client: havoc9.org/downloads")
 	}
 }
 
@@ -6184,7 +6191,8 @@ notice(id, const text[], Float:hold, r, g, b)
 	h9vgui_notice(id, "central", H9V_NOTICE_BANNER, text, hold, 0.8, r, g, b, -1.0, 0.04)
 
 // The claim said that the last session of the character he plays now ended unsafely (h9web arp.js, unsafeExit): once he is in the world,
-// a banner after the one that says he is connected (in the same place, once that one's time is up), and a line in the chat.
+// a banner after the one that says he is connected (in the same place, once that one's time is up), and a line in the chat (the console,
+// for a game that draws the banner).
 // arp_h9_central_unsafe_notice 0 (the plugin's own default): nobody is told.
 UnsafeNotices()
 {
@@ -6207,7 +6215,7 @@ UnsafeNotices()
 		g_unsafe[id] = false
 		g_unsafeAt[id] = 0.0
 		notice(id, "YOU LEFT UNSAFELY LAST TIME^nUse Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your character", 12.0, 255, 120, 60)
-		client_print(id, print_chat, "[HAVOC 9] You left unsafely last time. Use Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your character.")
+		client_print(id, h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat, "[HAVOC 9] You left unsafely last time. Use Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your character.")
 	}
 }
 

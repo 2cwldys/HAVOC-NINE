@@ -15,6 +15,7 @@
 #include <ApolloRP_H9Ships>
 #include <ApolloRP_H9Box>
 #include <ApolloRP_H9Treasury>
+#include <h9_uinfo> // h9_look_on: his game has h9_customvgui on
 
 // H9: ARP_H9Ships -- ships that players own (docs\ARP_SHIPS.txt). A ship is bought from a port's NPC, stands in a bay of the map, is stashed, and comes back from
 // the NPC of any port. The game DLL places, lands and launches the ship itself (reTS\dlls\h9_subbsp.cpp) on the server commands h9_ship_*; this plugin decides who may
@@ -1221,7 +1222,7 @@ pickup_tell(i,const who[],const where[])
 	{
 		if(!g_StKnown[id] || !is_user_connected(id) || !rights_of(id,sh))
 			continue
-		say(id,"%s needs a pickup at %s.",who[0] ? who : "Your crew",where)
+		client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] %s needs a pickup at %s.",who[0] ? who : "Your crew",where)
 		say(id,"%s stays with you. It goes there by itself once its crew has left it.",sh[S_NAME])
 		h9vgui_center(id,"ship.say",255,200,120,5.0,"%s needs a pickup^n%s",who[0] ? who : "Your crew",where)
 	}
@@ -7285,7 +7286,7 @@ public H9Ships_Off(num,const member[])
 	st_commit()
 	if(c >= 0 && who)
 	{
-		say(who,"You are off the crew of %s.",sh[S_NAME])
+		client_print(who,h9vgui_supported(who) && h9_look_on(who) ? print_console : print_chat,"[ARP] You are off the crew of %s.",sh[S_NAME])
 		h9vgui_center(who,"ship.say",255,200,120,4.0,"You are off the crew of^n%s",sh[S_NAME])
 	}
 }

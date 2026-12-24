@@ -28,6 +28,7 @@ inline cvar_t*& Cvar()
 inline void Init()
 {
 	Cvar() = CVAR_CREATE("h9_customvgui", "1", FCVAR_ARCHIVE);
+	CVAR_CREATE("_h9look", "", 0); // Frame: what the server may know of it (h9_uinfo.cpp puts it in the userinfo)
 }
 
 // h9_customvgui is 0 now.
@@ -84,6 +85,8 @@ inline void Frame()
 	const int mode = Stock() ? 0 : 1;
 	static int lastNew = -1;
 	const int isNew = NewLook() ? 1 : 0;
+	if (mode != last)
+		gEngfuncs.Cvar_Set("_h9look", mode != 0 ? "1" : "0");
 	cvar_t* con = gEngfuncs.pfnGetCvarPointer("con_color");
 	if (con != nullptr && con->string != nullptr)
 	{

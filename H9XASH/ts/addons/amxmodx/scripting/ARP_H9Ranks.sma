@@ -1436,11 +1436,11 @@ bool:rank_here(id)
 
 // what the list has to say: in chat, and in the window
 // A refusal shows in the recruiter's own banner (ARP_NPCs' slot arp.recruit), so what the recruiter and the list say about it is one box that
-// the later one replaces, not two (a game without H9's panels gets the hudmessage), and the line in his chat as the recruiter's
+// the later one replaces, not two (a game without H9's panels gets the hudmessage and the line in his chat; H9's gets it in the console)
 refusal_notice(id,const text[])
 {
 	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,text,4.0,0.5,255,190,120,-1.0,0.45)
-	client_print(id,print_chat,"[ARP] %s",text)
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] %s",text)
 }
 
 rank_say(id,bool:refused,const text[],any:...)

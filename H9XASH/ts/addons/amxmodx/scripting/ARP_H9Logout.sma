@@ -4,6 +4,7 @@
 #include <ApolloRP>
 #include <ApolloRP_H9Cfg>
 #include <h9_vgui>
+#include <h9_uinfo> // h9_look_on: his game has h9_customvgui on
 
 // H9: ARP_H9Logout -- the wait before a player leaves the server, as before the character screen.
 //
@@ -98,7 +99,7 @@ public CmdLogout(id)
 	pev(id,pev_origin,g_At[id])
 	beam(id,secs)
 	bar_say(id,secs)
-	client_print(id,print_chat,"[HAVOC 9] You leave the server in %d seconds. Move to stay.",secs)
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[HAVOC 9] You leave the server in %d seconds. Move to stay.",secs)
 	set_task(1.0,"WaitTick",id + TASK_WAIT,_,_,"b")
 	return PLUGIN_HANDLED
 }

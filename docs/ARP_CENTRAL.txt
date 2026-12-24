@@ -108,7 +108,8 @@ What a player sees:
     so when the connection is lost, or when the map isn't on the central list
     (arp_h9_central_notice 0: no banner).
   - When the character's last session ended unsafely, a second banner after that one, in
-    orange, for 12 seconds, and the same in a chat line: "YOU LEFT UNSAFELY LAST TIME. Use
+    orange, for 12 seconds, and the same in a line (the console's with h9_customvgui on,
+    else the chat's): "YOU LEFT UNSAFELY LAST TIME. Use
     Disconnect and wait out the countdown: quitting the game or crashing can lose or bug your
     character". Once for each unsafe end (arp_h9_central_unsafe_notice 0, the plugin's own
     default: nobody is told; arp.cfg ships 1). Section 6 says what counts as unsafe.

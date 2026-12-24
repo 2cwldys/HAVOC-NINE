@@ -505,7 +505,8 @@ The world
   WAITING   Mutants: a log that shows whether they come, stealth ones that really hide, many more in the
             match modes.
   WAITING   NPCs and script dialogue are spoken live by Kokoro. A line may name a recorded sound, which
-            is played instead. What an NPC says also stands in the event log at the bottom left.
+            is played instead. What an NPC says also stands in the event log at the bottom left
+            (a talk window's words only in the console, while h9_customvgui is on).
   BUILT     Cuffs, /menu and the salesmen and bank terminals of a map's npcs.ini on adventure maps. No NPC
             is placed on an adventure map yet.
   BUILT     The wanted level as a panel on the screen.

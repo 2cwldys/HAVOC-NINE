@@ -86,6 +86,8 @@ Two changes cure it. Each is safe alone.
      20    _mslog          msscript (eventlog.cpp)
      21    _msobj          msscript (strike.cpp)
      22    _msslots        msscript (equip.cpp, sheen.cpp)
+     23    _h9shop         ARP_NPCs
+     24    _h9look         Apollo RP (h9_uinfo.inc h9_look_on), msscript (h9vgui.h MSNote_Quiet): 1 while h9_customvgui is not 0
 
   The list is APPEND-ONLY: a key keeps its place for ever. It is written four times, and tools\strategy\h9_uinfo.test.mjs
   fails when they differ:

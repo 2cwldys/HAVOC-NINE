@@ -49,6 +49,7 @@ static const char* const H9UINFO_KEYS[] = {
 	"_msobj",		 // 21 msscript strike.cpp
 	"_msslots",		 // 22 msscript equip.cpp, sheen.cpp
 	"_h9shop",		 // 23 ARP_NPCs
+	"_h9look",		 // 24 h9_uinfo.inc h9_look_on (Apollo RP), msscript h9vgui.h MSNote_Quiet
 };
 #define H9UINFO_COUNT ((int)(sizeof(H9UINFO_KEYS) / sizeof(H9UINFO_KEYS[0])))
 

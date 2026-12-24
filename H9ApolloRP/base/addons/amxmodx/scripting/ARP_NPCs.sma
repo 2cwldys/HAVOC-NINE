@@ -3054,12 +3054,12 @@ bool:RecruitJob(id,Npc,Ent,Results[1])
 	return true
 }
 
-// H9: something was bought: the line in his log, and a banner on his screen. It stands high, clear of the plaque of the one he is buying from
+// H9: something was bought: the line in his log (the console only, for a game that draws the banner), and a banner on his screen. It stands high, clear of the plaque of the one he is buying from
 Bought(id,const Fmt[],any:...)
 {
 	new Text[160]
 	vformat(Text,159,Fmt,3)
-	client_print(id,print_chat,"[ARP] %s",Text)
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] %s",Text)
 	h9vgui_notice(id,"arp.bought",H9V_NOTICE_BANNER,Text,3.0,0.5,150,235,160,-1.0,NOTICE_Y)
 }
 
@@ -3070,7 +3070,7 @@ RecruitSay(id,const Fmt[],any:...)
 	vformat(Text,159,Fmt,3)
 	if(Text[0] >= 'a' && Text[0] <= 'z')
 		Text[0] -= 32
-	client_print(id,print_chat,"[ARP] %s",Text)
+	client_print(id,h9vgui_supported(id) && h9_look_on(id) ? print_console : print_chat,"[ARP] %s",Text)
 	h9vgui_notice(id,"arp.recruit",H9V_NOTICE_BANNER,Text,4.0,0.5,255,190,120,-1.0,NOTICE_Y)
 }
 

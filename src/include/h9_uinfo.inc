@@ -39,7 +39,8 @@ stock const H9_UINFO_KEYS[][] = {
 	"_mslog",
 	"_msobj",
 	"_msslots",
-	"_h9shop"
+	"_h9shop",
+	"_h9look"
 };
 
 // The key's place in H9_UINFO_KEYS, -1 when it is not packed.
@@ -94,4 +95,11 @@ stock h9_uinfo_num(id, const key[])
 	new v[16];
 	h9_uinfo_get(id, key, v, charsmax(v));
 	return str_to_num(v);
+}
+
+// The player's own game has h9_customvgui on (1 or 2). Then a line that a panel of ours shows as well stays out of his chat; with 0, or an
+// older game that does not say, he keeps the line.
+stock bool:h9_look_on(id)
+{
+	return h9_uinfo_num(id, "_h9look") == 1;
 }
