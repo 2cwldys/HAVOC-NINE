@@ -1250,7 +1250,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 
 #### st_tpad
 
-`src/st_tpad.sma`. Config: `ts_strategy.cfg`. 4 cvars.
+`src/st_tpad.sma`. Config: `ts_strategy.cfg`. 5 cvars.
 
 | Cvar | Default | What it does |
 |---|---|---|
@@ -1258,6 +1258,7 @@ AMX Mod X plugins. Each section is one plugin, with the config file that carries
 | `st_tpad_carry` | `2` | teleporters a player may have, carried and lying together (0 to 2) |
 | `st_tpad_cost` | `60` | credits from the side's pool for one taken at an Armory |
 | `st_tpad_engineer` | `1` | 1: Combat Engineers get theirs free, at each spawn and at an Armory; 0: they pay too |
+| `st_tpad_torch_rate` | `40` | health a second the Sapper's Torch gives a teleporter |
 
 #### st_units
 
