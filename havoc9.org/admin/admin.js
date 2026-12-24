@@ -975,6 +975,8 @@
     ["matchXp", "XP a match or deathmatch map played out"],
     ["winXp", "More for a rated win"],
     ["killXp", "XP a kill of a proven player"],
+    ["duelXp", "XP a duel won (Duel maps)"],
+    ["duelLossXp", "XP a duel lost"],
     ["characterXp", "XP a character's new level, times the level"],
     ["kdaMin", "Lowest kills-to-deaths factor"],
     ["kdaMax", "Highest kills-to-deaths factor"],
